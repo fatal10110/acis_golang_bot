@@ -3,6 +3,7 @@ package botclient
 import (
 	"math/rand/v2"
 	"reflect"
+	"slices"
 	"testing"
 	"time"
 
@@ -270,6 +271,28 @@ func TestProjectPrivateDeposit(t *testing.T) {
 	}
 	if b.cfg.projects.open.Recipe != projRecipe || b.projectLost() {
 		t.Fatalf("project %+v, want it open with its scroll stored", b.cfg.projects.open)
+	}
+}
+
+// TestProjectNextKeeper checks that the visit's request, ended at a keeper
+// whose pages link no private warehouse (Rant, a freightman), goes at once
+// to the next keeper with the same deposit.
+func TestProjectNextKeeper(t *testing.T) {
+	b := newProjectKeeperBrain(t)
+	b.wh.private.Known = true
+	m := b.cfg.Travel
+	m.spawns[rantNPC], m.keepers[rantNPC] = []Point{{X: 100}}, true
+	b.world.Apply(NPCInfo{ObjectID: rantObj, NPCID: rantNPC, Pos: Point{X: 100}}, t0)
+	runTrainerSteps(t, b, []trainerStep{
+		{name: "select Rant", wantRule: "warehouse", wantKind: actSelect},
+		{name: "talk", at: time.Second, events: []Event{MyTargetSelected{ObjectID: rantObj}}, wantRule: "warehouse", wantKind: actTalk},
+		{name: "chat link", at: 2 * time.Second, events: []Event{keeperPage(rantObj, "Chat 1")}, wantRule: "warehouse", wantKind: actBypass, wantPayload: chatBypass(rantObj, "1")},
+		{name: "freight page: talk again", at: 3 * time.Second, events: []Event{keeperPage(rantObj, "DepositF", "WithdrawF", "Chat 0")}, wantRule: "warehouse", wantKind: actTalk},
+		{name: "first page again: the next keeper", at: 4 * time.Second, events: []Event{keeperPage(rantObj, "Chat 1")}, wantRule: "warehouse", wantKind: actSelect},
+	})
+	want := []WarehouseRow{{TemplateID: projScroll, Count: 1, Object: 110}, {TemplateID: projPart, Count: 4, Object: 111}}
+	if !b.wh.noPrivate[rantNPC] || b.wh.v.npcID != keeperNPC || b.wh.from != sourceProject || !slices.Equal(b.wh.req.Deposit, want) {
+		t.Fatalf("marks %v, request %+v from %d at keeper %d; want Rant marked and the deposit %+v at keeper %d", b.wh.noPrivate, b.wh.req, b.wh.from, b.wh.v.npcID, want, keeperNPC)
 	}
 }
 
