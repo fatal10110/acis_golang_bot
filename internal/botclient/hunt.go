@@ -1,6 +1,7 @@
 package botclient
 
 import (
+	"maps"
 	"slices"
 
 	"github.com/fatal10110/acis_golang_bot/internal/craftplan"
@@ -51,11 +52,12 @@ func indexDrops(npcs map[int32]datapack.NPC) map[int32][]itemDrop {
 // to its worth a unit in adena times its weight: a workshop's targets'
 // recipe scrolls it neither carries nor stores, each at its target's value
 // (craftplan.Target.Value) up to SpotPolicy.RecipeValueMax, and the base
-// materials of its learned targets' chains no merchant sells (the keep
-// hook's, workshopKeep) at their reference price, all by HuntWeight; and
-// for any preset the open recipe project's drop-only ingredients
-// (projectSession.hunt) at their reference price by ProjectHuntWeight. An
-// item wanted twice counts at its higher worth. Nil for none.
+// materials its learned targets' chains still lack against its inventory and
+// private warehouse that no merchant sells (huntShortfall, #826) at their
+// reference price, all by HuntWeight; and for any preset the open recipe
+// project's drop-only ingredients (projectSession.hunt) at their reference
+// price by ProjectHuntWeight. An item wanted twice counts at its higher
+// worth. Nil for none.
 func (b *Brain) huntWants() map[int32]float64 {
 	m, p := b.cfg.Travel, &b.persona.Spots
 	if m == nil {
@@ -86,7 +88,7 @@ func (b *Brain) huntWants() map[int32]float64 {
 			}
 			add(t.Scroll, float64(b.recipeWorth(t))*p.HuntWeight)
 		}
-		for id := range b.workshopKeep().base {
+		for id := range b.huntShortfall() {
 			if _, sold := m.cheapest[id]; !sold {
 				add(id, float64(m.prices[id])*p.HuntWeight)
 			}
@@ -98,6 +100,58 @@ func (b *Brain) huntWants() map[int32]float64 {
 		}
 	}
 	return want
+}
+
+// huntLacks is the hunt's shortfall cache (huntShortfall): lacks computed
+// for the book and craft levels key and the crafting stock carried and
+// stored, built once lacks is set.
+type huntLacks struct {
+	key             workshopKey
+	carried, stored map[int32]int64
+	lacks           map[int32]bool
+}
+
+// huntShortfall is the set of base materials (adena aside) the bot's learned
+// targets' chains lack against its crafting stock (craftStock) and its
+// private warehouse's craft items: each target's craftplan.Shortfall of one
+// craft, planned alone from the whole stock as the keep hook plans it
+// (workshopKeep), so a material held in full is not hunted (#826). It is
+// computed again only when the book, a craft level or that stock changed,
+// not on every spot pick.
+func (b *Brain) huntShortfall() map[int32]bool {
+	c, m, book := &b.ws.hunt, b.cfg.Travel, &b.world.Recipes
+	key := workshopKey{
+		dwarven: len(book.Dwarven), common: len(book.Common),
+		dwarvenLevel: b.world.Skills[skillCreateItem].Level, commonLevel: b.world.Skills[skillCommonCraft].Level,
+	}
+	carried := b.craftStock()
+	stored := make(map[int32]int64)
+	for _, r := range b.wh.private.Contents {
+		if m.craftItems[r.TemplateID] {
+			stored[r.TemplateID] += int64(r.Count)
+		}
+	}
+	if c.lacks != nil && c.key == key && maps.Equal(c.carried, carried) && maps.Equal(c.stored, stored) {
+		return c.lacks
+	}
+	lacks := make(map[int32]bool)
+	in := b.workshopInput(carried, stored)
+	for _, t := range craftplan.Targets(in, b.workshopGear()) {
+		if !t.Learned {
+			continue
+		}
+		need, ok := craftplan.Shortfall(in, craftplan.DefaultConfig(), t.Recipe, 1)
+		if !ok {
+			continue
+		}
+		for _, g := range need.Lacks {
+			if g.ItemID != adenaID {
+				lacks[g.ItemID] = true
+			}
+		}
+	}
+	*c = huntLacks{key: key, carried: carried, stored: stored, lacks: lacks}
+	return lacks
 }
 
 // huntValues is the hunt value of each of cands, by spot index
