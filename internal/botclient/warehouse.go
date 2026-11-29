@@ -114,8 +114,8 @@ func (r WarehouseRequest) empty() bool { return !r.Look && len(r.Withdraw) == 0 
 // (startPrivate), dropping a request that does not start, so among them
 // the rule order decides today: rule "valuables" (startLook, queueRound)
 // runs before rule "warehouse" (queueStash). The queue order binds a
-// request that stays queued (the recipe projects', #795, and the
-// workshop's, #786) against them.
+// request that stays queued (the recipe projects', #795, the customer
+// chain's, #818, and the workshop's, #786) against them.
 type privateSource uint8
 
 // Private request sources, in queue order.
@@ -129,6 +129,8 @@ const (
 	sourceValuables
 	// sourceProject is the recipe project's town visit (queueProject).
 	sourceProject
+	// sourceChain is the customer chain's withdrawal (queueChain, #818).
+	sourceChain
 	// sourceWorkshop is reserved for the workshop's look and stock (#786).
 	sourceWorkshop
 	privateSources
@@ -481,17 +483,27 @@ func (b *Brain) ruleWarehouse(now time.Time) (Action, bool) {
 	if !b.wh.running {
 		b.queueProject(now)
 	}
+	if !b.wh.running {
+		b.queueChain(now)
+	}
 	if !b.wh.running && !b.startWarehouse(now) {
 		return Action{}, false
 	}
-	project, marks := b.wh.from == sourceProject, len(b.wh.noPrivate)
+	from, marks := b.wh.from, len(b.wh.noPrivate)
 	a, ok := b.stepWarehouse(now)
-	if project && !b.wh.running && len(b.wh.noPrivate) > marks {
+	if !b.wh.running && len(b.wh.noPrivate) > marks {
 		// A keeper whose pages link no private warehouse (a freightman):
 		// the visit goes to the next unmarked one at once, as the
 		// valuables' round does.
-		b.proj.due = true
-		if b.queueProject(now); b.wh.running {
+		switch from {
+		case sourceProject:
+			b.proj.due = true
+			b.queueProject(now)
+		case sourceChain:
+			b.chain.due = true
+			b.queueChain(now)
+		}
+		if b.wh.running {
 			return b.stepWarehouse(now)
 		}
 	}

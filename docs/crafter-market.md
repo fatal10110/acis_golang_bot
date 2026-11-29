@@ -152,8 +152,8 @@ Persona defaults (D6), configurable per bot: `HuntSpell` 30-60 min, `TownSpell` 
 requests share one slot (`privateWant`) used by the valuables look and round
 (`valuables_round.go:181`, `valuables_look.go:113`) and the weight stash (`weightstash.go:120`).
 This plan turns the slot into a short **private request queue** with a fixed order: the session's
-first look, then the weight stash, then valuables, then recipe projects (7.4), then the workshop's
-stock. One request runs at a time; a source re-queues from its own state, so nothing is lost when
+first look, then the weight stash, then valuables, then recipe projects (7.4), then the customer
+chain's withdrawal (7.3, #818), then the workshop's stock. One request runs at a time; a source re-queues from its own state, so nothing is lost when
 another runs first. The valuables keep their start-now contract (`queueRound`,
 `valuables_round.go:170-185`): their ledger marks (`markDeposited`) apply when their request
 **starts**, and roll back if it is dropped, and a queued round keeps its D33 deadline. It is its
@@ -391,6 +391,16 @@ workshop's listed recipes and Create Item:
   supplies tier, so a chain never starves the bot's own supplies or its gear.
 - A customer without the scroll keeps what it loots for the chain but does not change spots for it
   (Q6).
+- **Stored materials (#818).** The chain is planned over the private warehouse too, so a town visit
+  (a supply trip's arrival) withdraws the stored materials of its next steps through the private
+  request queue (1.1) before the workshop visit, as a project's completion does (7.4): each step's
+  share, bottom-up, the carried stock and the earlier steps' products used first, a stack's count
+  split so a surplus stays stored. It takes the longest run of steps the stock covers in full whose
+  fees the adena past the reserve pays and whose materials keep the bot out of the half-speed band
+  within the request's row cap; a step the band stops is withdrawn at the next visit after the
+  workshop visit ends. Never more than those steps use. A recipe project's chain stays the project's
+  withdrawal. The weight stash leaves the materials the chain keeps carried (they go to the
+  workshop, not back to the warehouse), so a bot slowed only by them sheds nothing until it orders.
 
 #### 7.4 Recipe projects (non-crafter bots holding a recipe)
 

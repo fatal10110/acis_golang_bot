@@ -97,6 +97,10 @@ type craftChain struct {
 	// seen are the workshops in sight whose list a click read (0xd9), by
 	// owner, each for MarketPolicy.ListingTTL.
 	seen map[int32]seenWorkshop
+	// due arms the chain's withdrawal at a town visit (townArrival,
+	// queueChain); more marks steps a withdrawal by steps left in the
+	// warehouse, due again once the workshop visit ends (endOrders).
+	due, more bool
 }
 
 // seenWorkshop is a workshop's list as a click on its owner showed it.
@@ -589,11 +593,14 @@ func (b *Brain) orderAction(now time.Time) (Action, bool) {
 // endOrders ends the workshop visit, its owner left alone for Cooldown,
 // and plans the chain at the next decision. A recipe project's visit with
 // steps still in the warehouse (projectSession.more) leaves its owner free
-// and makes the next withdrawal due (queueProject).
+// and makes the next withdrawal due (queueProject); a customer chain's
+// (craftChain.more) makes its next withdrawal due (queueChain).
 func (b *Brain) endOrders(now time.Time) {
 	cool := b.persona.Market.Cooldown
 	if s := &b.proj; s.more && b.cfg.projects != nil && b.chain.recipe != 0 && b.chain.recipe == b.cfg.projects.open.Recipe {
 		cool, s.due = 0, true
+	} else if c := &b.chain; c.more && c.recipe != 0 {
+		c.more, c.due = false, true
 	}
 	b.market.end(now, cool)
 	b.chain.nextPlan = now

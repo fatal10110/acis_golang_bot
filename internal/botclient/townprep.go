@@ -29,12 +29,13 @@ func (b *Brain) armPrep() {
 }
 
 // townArrival is a supply trip's arrival in town: it arms the preparation
-// gate, the half-speed stash (stashDue, queueStash) and the recipe
-// project's visit (queueProject), then calls the trip in town hook
+// gate, the half-speed stash (stashDue, queueStash), the recipe project's
+// visit (queueProject) and the customer chain's withdrawal (queueChain),
+// then calls the trip in town hook
 // (SupplyPolicy.InTown), once per arrival.
 func (b *Brain) townArrival() {
 	b.armPrep()
-	b.stashDue, b.proj.due, b.hand.post = true, true, true
+	b.stashDue, b.proj.due, b.chain.due, b.hand.post = true, true, true, true
 	if f := b.persona.Supply.InTown; f != nil {
 		f(b.world)
 	}
