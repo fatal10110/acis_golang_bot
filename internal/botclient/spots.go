@@ -85,6 +85,12 @@ type SpotPolicy struct {
 	DeathRun     int
 	DeathWindow  time.Duration
 	DeathPenalty int32
+	// EarnGiveUp is how long the earning mode (claimEarn) may go with no
+	// kill of the bot's own before it gives up (earnGaveUp, #772): the bot
+	// gives its spot back, claims none, walks to the nearest town and
+	// reports itself stuck (Status.Stuck) until its death penalty changes.
+	// A kill restarts the window. 0 never gives up. A persona default (D6).
+	EarnGiveUp time.Duration
 	// Leash is how far from the spot's centre the bot may end a fight
 	// before it walks back, and how far from it a monster is a farm target;
 	// inside the spot's territory both hold however far it reaches (#447).
@@ -115,14 +121,16 @@ type SpotPolicy struct {
 // waiting (#137) and farming beside them past their limit (#142); a death
 // at a pack passes over its like (#281); five minutes at a spot with
 // nothing to fight moves it on (#360); three deaths in two hours, or one at
-// death penalty 3 or more, hold it off what killed it (#773). The model
-// bound takes the build's margin (Margin 0).
+// death penalty 3 or more, hold it off what killed it (#773); thirty
+// minutes of earning with no kill give the earning mode up (#772). The
+// model bound takes the build's margin (Margin 0).
 func defaultSpotPolicy() SpotPolicy {
 	return SpotPolicy{
 		Below: 2, AggroAbove: 0, Above: 3, Newbie: 5, Outlevel: 5,
 		MaxTravel: 20000, Wander: 40000, Overflow: true, Beside: true,
 		Crowd: 4, AvoidFor: 10 * time.Minute, Idle: 5 * time.Minute, DeathAvoid: 30 * time.Minute, Leash: 1500,
 		PackShare: 0.8, DeathRun: 3, DeathWindow: 2 * time.Hour, DeathPenalty: 3,
+		EarnGiveUp: 30 * time.Minute,
 	}
 }
 
@@ -274,6 +282,9 @@ type spotVisit struct {
 	// deaths are the bot's own deaths within SpotPolicy.DeathWindow,
 	// oldest first: the repeated-death breaker's record (recordDeath).
 	deaths []deathMark
+	// earn is the earning mode's measure of its own kills and its give-up
+	// (earnGaveUp, #772).
+	earn earnWindow
 	// gatherSince is when a bot member of the party the bot leads fell
 	// behind it at its spot, zero while none is (gathering).
 	gatherSince time.Time
@@ -315,6 +326,10 @@ func (b *Brain) ruleSpot(now time.Time) (Action, bool) {
 		// A town bot's town spell (townRota), a workshop's
 		// (workshopCycle): no spot.
 		return Action{}, false
+	}
+	if b.earnGaveUp(now) {
+		// The earning mode gave up: no spot, the bot holds in town.
+		return b.holdInTown(now)
 	}
 	if !v.farming() && b.preparing() {
 		// The town preparation gate: no spot before the errands ahead

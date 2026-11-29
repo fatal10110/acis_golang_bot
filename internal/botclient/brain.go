@@ -649,6 +649,7 @@ func (b *Brain) handle(batch []Event, now time.Time) error {
 		b.reweighSpot()
 		// Before the switch: the bot's own Die ends its stay (diedAtSpot).
 		b.stayEvent(ev, now)
+		b.earnEvent(ev, now)
 		switch e := ev.(type) {
 		case LeaveWorld:
 			switch {
