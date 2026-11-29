@@ -388,7 +388,11 @@ the ingredients in the warehouse while it collects.
   material's and intermediate's count; its **stock** is what the bot carries plus its warehouse
   holds of them.
 - **Warehouse.** The keep hook keeps the scroll and every needed ingredient (never sold, listed or
-  offered). Each town visit queues a private deposit (1.1). A clan member with a clan crafter on
+  offered). Each town visit queues a private deposit (1.1). The visit belongs to the arrival: it
+  still runs after the spot rule has claimed the next spot, and stops only once the bot is back
+  at that spot. When the nearest keeper has no private warehouse (a freightman such as Rant in
+  Talking Island), the visit marks that keeper and moves on to the next one at once, as the
+  valuables' round does. A clan member with a clan crafter on
   the board also keeps them in its **private** warehouse while collecting: the M9 planner takes
   from the shared pool and could use a partial stock for its own chains
   (`internal/craftplan/craftplan.go:139-157`). Only once the stock covers the need does it deposit
