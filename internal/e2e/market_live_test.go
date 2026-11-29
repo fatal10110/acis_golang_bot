@@ -162,32 +162,35 @@ func runWorkshop(t *testing.T, ctx context.Context, tg *Target, gm *GMClient, ac
 	if s.adena > 0 {
 		gmGiveAdena(t, ctx, gm, f, s.adena)
 	}
-	book := func() ([]int32, bool) {
-		var last []int32
-		read := false
-		for _, e := range f.watch.Seen(0) {
-			if l, ok := e.Event.(botclient.RecipeBookItemList); ok && l.Dwarven {
-				last, read = l.Recipes, true
-			}
-		}
-		return last, read
-	}
 	waitFor(t, ctx, f.name+" reads its recipe book", func() bool {
-		_, read := book()
+		_, read := dwarvenBook(f)
 		return read
 	})
-	known, _ := book()
+	known, _ := dwarvenBook(f)
 	for _, r := range s.recipes {
 		if !slices.Contains(known, r.id) {
 			gmGive(t, ctx, gm, f, r.scroll, 1)
 		}
 	}
 	waitFor(t, ctx, f.name+" registers its recipes", func() bool {
-		known, _ := book()
+		known, _ := dwarvenBook(f)
 		return !slices.ContainsFunc(s.recipes, func(r workshopRecipe) bool { return !slices.Contains(known, r.id) })
 	})
 	t.Logf("%s works at %v with recipes %v", f.name, f.bot.Status().Position, s.recipes)
 	return f
+}
+
+// dwarvenBook is the dwarven recipe book f last read, and whether it read
+// one.
+func dwarvenBook(f *farmer) ([]int32, bool) {
+	var last []int32
+	read := false
+	for _, e := range f.watch.Seen(0) {
+		if l, ok := e.Event.(botclient.RecipeBookItemList); ok && l.Dwarven {
+			last, read = l.Recipes, true
+		}
+	}
+	return last, read
 }
 
 // parkAt enters account's character of class as a scripted client before
