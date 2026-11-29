@@ -57,7 +57,15 @@ func FuzzDecodeEvent(f *testing.F) {
 	f.Add(packet(OpGameHennaInfo, byte(0), byte(1), byte(0), byte(0), byte(0), byte(0), int32(2), int32(1), int32(1), int32(1)))
 	f.Add(packet(OpGameChooseInventoryItem, int32(955)))
 	f.Add(packet(OpGameEnchantResult, int32(0)))
-	f.Add([]byte{0xfe, 0x2e, 0x00})
+	f.Add([]byte{0xfe, 0x1b, 0x00})
+	f.Add(buyManageList(selfID, 5000, []BuyStoreItem{threadCand}, []BuyStoreItem{swordWant}))
+	f.Add(buyListFrame(gmID, 70, threadOffer, swordUnfilled))
+	f.Add(packet(OpGamePrivateStoreMsgBuy, gmID, "Buying thread"))
+	f.Add(packet(OpGameRecipeShopManageList, selfID, int32(5000), int32(0), int32(1), recipeA, int32(1), int32(1), recipeA, int32(0), int32(100)))
+	f.Add(packet(OpGameRecipeShopSellList, gmID, int32(180), int32(240), int32(900), int32(1), recipeB, int32(0), int32(300)))
+	f.Add(packet(OpGameRecipeShopItemInfo, gmID, recipeB, int32(180), int32(240), int32(-1)))
+	f.Add(packet(OpGameRecipeShopMsg, gmID, "Arrows made"))
+	f.Add([]byte{0xfe, 0x2e, 0x00, 100, 0, 0, 0, 120, 0, 0, 0, 20, 0, 0, 0, 4, 0, 0, 0, 5, 0, 0, 0, 50, 0, 0, 0, 50, 0, 0, 0})
 	f.Fuzz(func(t *testing.T, raw []byte) {
 		if len(raw) == 0 {
 			return // GameConn.Read rejects empty frames
