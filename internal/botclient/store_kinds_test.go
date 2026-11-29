@@ -135,6 +135,19 @@ func TestStoreSessionEnds(t *testing.T) {
 			endAt: time.Minute,
 		},
 		{
+			// A follow order arriving after the quit sends no second quit:
+			// the stand finishes and the session ends.
+			name: "called after the deadline quit",
+			tail: []trainerStep{
+				{name: "quit at the deadline", at: deadline, wantRule: "store", wantKind: actStoreQuit, wantPayload: quit},
+				{name: "called: no second quit", at: deadline + time.Second, setup: func(b *Brain) { b.orders.follow = pcID }, wantRule: "store"},
+				{name: "still no second quit", at: deadline + 2*time.Second, wantRule: "store"},
+				{name: "stand up", at: deadline + 3*time.Second, setup: closed, wantRule: "store", wantKind: actSitStand},
+				{name: "stood: session over", at: deadline + 4*time.Second, events: stood},
+			},
+			endAt: deadline + 4*time.Second,
+		},
+		{
 			name: "store never closes",
 			tail: []trainerStep{
 				{name: "quit at the deadline", at: deadline, wantRule: "store", wantKind: actStoreQuit, wantPayload: quit},

@@ -459,11 +459,12 @@ func (b *Brain) called() bool {
 // after the last quit. The server leaves the bot seated
 // (privatestore.go quitPrivateStore); once it shows the store closed, the
 // follow and assist rules stand the bot up and take over. A store that
-// closed already ends in ruleStore without a quit.
+// closed already ends in ruleStore without a quit, and a session already
+// quit for an attack or its deadline (storeStand) finishes standing up.
 func (b *Brain) leaveStore(now time.Time) {
 	st, s := &b.store, &b.world.Self
 	switch {
-	case st.step == storeQuit, st.step == storeOpen && s.StoreType == 0:
+	case st.step == storeQuit, st.step == storeStand, st.step == storeOpen && s.StoreType == 0:
 	case st.step != storeIdle:
 		b.countSold()
 		st.step = storeQuit
