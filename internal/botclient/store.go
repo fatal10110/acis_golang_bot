@@ -2,6 +2,7 @@ package botclient
 
 import (
 	"math"
+	"slices"
 	"time"
 	"unicode/utf16"
 
@@ -64,6 +65,11 @@ type StorePolicy struct {
 	// Retry is how long after a store closed, or an opening failed, the
 	// bot opens no other.
 	Retry time.Duration
+	// SessionMin and SessionMax bound a store session: each opening draws
+	// a deadline between them, at which its store quits and the bot stands
+	// up (ruleStore). A SessionMax of 0 sets no deadline: the store stays
+	// open until it closes, an attack or a call.
+	SessionMin, SessionMax time.Duration
 }
 
 // defaultStorePolicy prices loot at 1.2 to 1.5 times the NPC buy-back
@@ -80,6 +86,55 @@ type listedValuable struct {
 	row    storeRow
 	key    valuableKey
 	atList int64
+}
+
+// storeKind is what a private store session does: sell, buy or craft
+// (docs/crafter-market.md "Store generalization (CM4)").
+type storeKind uint8
+
+const (
+	storeSell storeKind = iota
+	storeBuy
+	storeManufacture
+)
+
+// storeKindSpec is what one store kind sends and the store types it
+// expects. Each packet is one frame through the frame pacer, sent once per
+// step: every step waits for its answer or storeReplyTimeout, and a failed
+// opening waits StorePolicy.Retry (docs/crafter-market.md section 8).
+type storeKindSpec struct {
+	// manage asks for the manage list that starts an opening.
+	manage func() []byte
+	// title is the title packet, nil to send none.
+	title func(b *Brain) []byte
+	// list is the list packet, nil with nothing to list.
+	list func(b *Brain) []byte
+	// quit takes the store, or an opening's manage state, down.
+	quit func() []byte
+	// open are the store types UserInfo shows once the store is open.
+	open []uint8
+}
+
+// storeKinds is what each store kind sends and expects. The buy store
+// (#791) and the workshop (#790) fill their rows.
+var storeKinds = [storeManufacture + 1]storeKindSpec{
+	storeSell: {
+		manage: botwire.EncodeRequestPrivateStoreManageSell,
+		title: func(b *Brain) []byte {
+			if t := b.persona.Store.Title; t != "" && storeTitleFits(t) {
+				return botwire.EncodeSetPrivateStoreMsgSell(t)
+			}
+			return nil
+		},
+		list: func(b *Brain) []byte {
+			if rows := b.storeRows(); len(rows) > 0 {
+				return botwire.EncodeSetPrivateStoreListSell(false, rows)
+			}
+			return nil
+		},
+		quit: botwire.EncodeRequestPrivateStoreQuitSell,
+		open: []uint8{storeTypeSell, storeTypePackageSell},
+	},
 }
 
 // storeStep is where an opening or an open store stands.
@@ -101,11 +156,17 @@ const (
 	// storeQuit takes a failed opening's manage state down: the server
 	// refuses every later opening from it.
 	storeQuit
+	// storeStand ends a session quit for an attack or its deadline: once
+	// the server shows the store closed, the bot stands up, then the
+	// place goes back (standFromStore).
+	storeStand
 )
 
-// storeState is the bot's private sell store (rule "store"). It is owned
-// by the brain goroutine.
+// storeState is the bot's private store (rule "store"). It is owned by
+// the brain goroutine.
 type storeState struct {
+	// kind is the kind of the session, its row of storeKinds.
+	kind storeKind
 	step storeStep
 	// waitUntil is when an answer the step waits for is given up on.
 	waitUntil time.Time
@@ -129,20 +190,34 @@ type storeState struct {
 	// nextAt is when the bot may start the next opening; stoodAt is its
 	// last stand-up.
 	nextAt, stoodAt time.Time
+	// deadline is when the session quits, zero for none
+	// (StorePolicy.SessionMax).
+	deadline time.Time
+	// threat is a monster or a flagged player walking up to the bot during
+	// the session (storeThreat); stand has the quit under way end in
+	// storeStand.
+	threat, stand bool
 }
 
 // active reports whether an opening is under way or the store is open:
 // store mode, whatever the server shows yet.
 func (st *storeState) active() bool { return st.step != storeIdle }
 
-// ruleStore is the merchant's store: it opens a private sell store of the
-// bot's loot where it stands, then holds the bot seated in it until it
-// closes. It also holds a bot the server shows in a store it did not open.
-// A bot told to follow or assist another player leaves its store.
+// ruleStore is the bot's store session: it opens a private store of its
+// kind (storeKinds; the merchant's sell store of its loot) where the bot
+// stands, then holds the bot seated in it until it closes. It also holds a
+// bot the server shows in a store it did not open. A bot told to follow or
+// assist another player leaves its store. An attack (storeAttacked) or the
+// session's deadline quits the store and stands the bot up, then hands the
+// bot back to the play rules, which fight back or escape as usual.
 func (b *Brain) ruleStore(now time.Time) (Action, bool) {
 	st, s := &b.store, &b.world.Self
+	kind := &storeKinds[st.kind]
 	if b.called() {
 		b.leaveStore(now)
+	}
+	if st.step != storeStand && (b.storeAttacked(now) || st.pastDeadline(now)) {
+		b.endSession()
 	}
 	switch st.step {
 	case storeIdle:
@@ -155,21 +230,21 @@ func (b *Brain) ruleStore(now time.Time) (Action, bool) {
 			st.step = storeQuit
 		}
 	case storeManage:
-		if t := b.persona.Store.Title; t != "" && storeTitleFits(t) {
-			return Action{kind: actStoreTitle, payload: botwire.EncodeSetPrivateStoreMsgSell(t)}, true
+		if p := kind.title(b); p != nil {
+			return Action{kind: actStoreTitle, payload: p}, true
 		}
 		st.step = storeTitled
 		return b.ruleStore(now)
 	case storeTitled:
-		rows := b.storeRows()
-		if len(rows) == 0 {
+		p := kind.list(b)
+		if p == nil {
 			st.step = storeQuit
 			return b.ruleStore(now)
 		}
-		return Action{kind: actStoreList, payload: botwire.EncodeSetPrivateStoreListSell(false, rows)}, true
+		return Action{kind: actStoreList, payload: p}, true
 	case storeListed:
 		switch {
-		case s.StoreType == storeTypeSell || s.StoreType == storeTypePackageSell:
+		case slices.Contains(kind.open, s.StoreType):
 			st.step = storeOpen
 		case now.After(st.waitUntil):
 			st.step = storeQuit
@@ -179,11 +254,102 @@ func (b *Brain) ruleStore(now time.Time) (Action, bool) {
 			// Sold out, or closed by a teleport: the bot stays seated.
 			b.closeStore(now)
 		}
+	case storeStand:
+		return b.standFromStore(now)
 	}
 	if st.step == storeQuit {
-		return Action{kind: actStoreQuit, payload: botwire.EncodeRequestPrivateStoreQuitSell()}, true
+		return Action{kind: actStoreQuit, payload: kind.quit()}, true
 	}
 	return Action{}, true
+}
+
+// storeAttacked reports whether the bot is under attack at now: in combat,
+// hit recently, or walked up to by a monster or a flagged player during the
+// session (storeThreat).
+func (b *Brain) storeAttacked(now time.Time) bool {
+	w := b.world
+	if b.store.threat || w.Self.InCombat {
+		return true
+	}
+	for id := range w.Attackers {
+		if w.attacking(id, now) {
+			return true
+		}
+	}
+	return false
+}
+
+// storeThreat notes creature id walking up to the bot (MoveToPawn) while a
+// store session runs or the server shows a store: a monster, or a player
+// with a PvP flag or karma, is an attack coming. A customer walks up to a
+// store too, so nobody else counts.
+func (b *Brain) storeThreat(id int32) {
+	if !b.store.active() && b.world.Self.StoreType == 0 {
+		return
+	}
+	o := b.world.Objects[id]
+	switch {
+	case o == nil:
+	case o.Kind == KindNPC && o.Attackable && !o.Summon, o.Kind == KindPlayer && (o.PvPFlag != 0 || o.Karma > 0):
+		b.store.threat = true
+	}
+}
+
+// pastDeadline reports whether the session's deadline passed at now.
+func (st *storeState) pastDeadline(now time.Time) bool {
+	return !st.deadline.IsZero() && !now.Before(st.deadline)
+}
+
+// endSession ends the store session for an attack or its deadline: an
+// opening under way, an open store and a store the server shows that the
+// bot did not open quit, counting what they sold, and the bot then stands
+// up (storeStand) before the place goes back. A store that closed already
+// only stands. The server leaves the owner seated after a quit
+// (privatestore.go quitPrivateStore).
+func (b *Brain) endSession() {
+	st, s := &b.store, &b.world.Self
+	switch {
+	case st.step == storeIdle && s.StoreType == 0:
+		return
+	case st.step == storeOpen && s.StoreType == 0:
+		b.countSold()
+		st.step = storeStand
+		return
+	case st.step != storeQuit:
+		b.countSold()
+		st.step = storeQuit
+	}
+	st.stand = true
+}
+
+// standFromStore is the session's last step after its quit: it waits up
+// to storeReplyTimeout for the server to show the store closed, stands the
+// bot up (one toggle per toggleSettle), and then ends the session, which
+// gives the place back; the next decision runs the play rules.
+func (b *Brain) standFromStore(now time.Time) (Action, bool) {
+	st, s := &b.store, &b.world.Self
+	switch {
+	case s.StoreType != 0 && now.Before(st.waitUntil):
+		return Action{}, true
+	case s.StoreType == 0 && s.Sitting:
+		return b.toggle(now), true
+	}
+	b.endStore(now)
+	return Action{}, false
+}
+
+// storeDeadline draws the deadline of a session starting at now between
+// StorePolicy.SessionMin and SessionMax, zero for none.
+func (b *Brain) storeDeadline(now time.Time) time.Time {
+	p := &b.persona.Store
+	if p.SessionMax <= 0 {
+		return time.Time{}
+	}
+	d := p.SessionMin
+	if p.SessionMax > p.SessionMin {
+		d += time.Duration(b.rng.Int64N(int64(p.SessionMax-p.SessionMin) + 1))
+	}
+	return now.Add(d)
 }
 
 // startStore starts an opening when the bot may open a store: a merchant
@@ -215,7 +381,8 @@ func (b *Brain) startStore(now time.Time) (Action, bool) {
 		}
 		b.store.claim, b.store.claimed = id, true
 	}
-	return Action{kind: actStoreManage, payload: botwire.EncodeRequestPrivateStoreManageSell()}, true
+	b.store.kind = storeSell
+	return Action{kind: actStoreManage, payload: storeKinds[storeSell].manage()}, true
 }
 
 // storeReady reports whether the bot may start an opening at now: no
@@ -292,11 +459,12 @@ func (b *Brain) called() bool {
 // after the last quit. The server leaves the bot seated
 // (privatestore.go quitPrivateStore); once it shows the store closed, the
 // follow and assist rules stand the bot up and take over. A store that
-// closed already ends in ruleStore without a quit.
+// closed already ends in ruleStore without a quit, and a session already
+// quit for an attack or its deadline (storeStand) finishes standing up.
 func (b *Brain) leaveStore(now time.Time) {
 	st, s := &b.store, &b.world.Self
 	switch {
-	case st.step == storeQuit, st.step == storeOpen && s.StoreType == 0:
+	case st.step == storeQuit, st.step == storeStand, st.step == storeOpen && s.StoreType == 0:
 	case st.step != storeIdle:
 		b.countSold()
 		st.step = storeQuit
@@ -457,7 +625,7 @@ func (b *Brain) storeListed(k valuableKey) (int64, bool) {
 // (FillSell): the opening is taken down.
 func (b *Brain) storeManageList(e PrivateStoreManageListSell) {
 	st := &b.store
-	if e.OwnerID != b.world.Self.ObjectID {
+	if e.OwnerID != b.world.Self.ObjectID || st.kind != storeSell {
 		return
 	}
 	switch st.step {
@@ -474,6 +642,7 @@ func (b *Brain) storeSent(a Action, now time.Time) {
 	switch a.kind {
 	case actStoreManage:
 		st.step, st.waitUntil = storeAskManage, now.Add(storeReplyTimeout)
+		st.threat, st.deadline = false, b.storeDeadline(now)
 	case actStoreTitle:
 		st.step = storeTitled
 	case actStoreList:
@@ -483,6 +652,12 @@ func (b *Brain) storeSent(a Action, now time.Time) {
 			st.adenaAtOpen = int64(it.Count)
 		}
 	case actStoreQuit:
+		// A bot standing with no store shown, an opening's, has nothing to
+		// stand from: its session ends with the quit.
+		if s := &b.world.Self; st.stand && (s.Sitting || s.StoreType != 0) {
+			st.step, st.waitUntil = storeStand, now.Add(storeReplyTimeout)
+			return
+		}
 		b.endStore(now)
 	}
 }
@@ -533,6 +708,7 @@ func (b *Brain) endStore(now time.Time) {
 	st := &b.store
 	b.releaseStore()
 	st.step, st.candidates, st.waitUntil, st.valuables = storeIdle, nil, time.Time{}, nil
+	st.deadline, st.threat, st.stand = time.Time{}, false, false
 	st.nextAt = now.Add(b.persona.Store.Retry)
 }
 
