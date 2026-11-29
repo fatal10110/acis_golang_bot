@@ -48,6 +48,17 @@ type WorkshopPolicy struct {
 	// the merchant's buy-back of 50 %, under what the crafter values it at
 	// (D57). BuyMarkupMax 0 opens no buy store.
 	BuyMarkupMin, BuyMarkupMax int
+	// ProductMarkupMin and ProductMarkupMax bound the sell store's price of
+	// a product in percent of its reference price, drawn per session; a
+	// product a merchant sells lists under the merchant's price
+	// (docs/crafter-market.md section 4). ProductMarkupMax 0 opens no sell
+	// store.
+	ProductMarkupMin, ProductMarkupMax int
+	// Budget is the adena the workshop's sell stores of products may bring
+	// in per session (-workshop-budget, D57 Q4), apart from the merchant's
+	// StorePolicy.Budget: a store lists no more products than what is left
+	// of it.
+	Budget int64
 }
 
 // WorkshopPersona is the workshop crafter (D52, docs/crafter-market.md
@@ -57,9 +68,11 @@ type WorkshopPolicy struct {
 // and sold by the market plan, not by D31-D34 rounds) and rotates between
 // hunting spells of 30-60 minutes and town spells of 20-40 (D57 Q2) with no
 // gatekeeper hop. Its workshop sessions last 10-20 minutes and charge a fee
-// of 2 % of the product's reference price, at least 100 adena, and its buy
-// store pays 60-80 % of a material's reference price (D57). A Crafter-role bot
-// takes no part in a bot party (D26, D52). Its town spell's craft step runs
+// of 2 % of the product's reference price, at least 100 adena, its buy
+// store pays 60-80 % of a material's reference price, and its sell store
+// asks 90-120 % of a product's for up to 5000000 adena a session (D57). A
+// Crafter-role bot takes no part in a bot party (D26, D52). Its town
+// spell's craft step runs
 // the clan crafter's make loop with that crafter's breaker and planner values;
 // CheckEvery 0 keeps the clan cycle off.
 func WorkshopPersona() Persona {
@@ -76,6 +89,7 @@ func WorkshopPersona() Persona {
 		Reach: 8000,
 		Title: "Workshop", FeePercent: 2, FeeMin: 100, MPIdle: 5 * time.Minute,
 		BuyMarkupMin: 60, BuyMarkupMax: 80,
+		ProductMarkupMin: 90, ProductMarkupMax: 120, Budget: 5000000,
 	}
 	p.Store.SessionMin, p.Store.SessionMax = 10*time.Minute, 20*time.Minute
 	return p
@@ -140,6 +154,9 @@ type workshopCycle struct {
 // carried), products the learned targets' products.
 type workshopKeep struct {
 	materials, base, products map[int32]bool
+	// crystals are the units of Crystal: C-Grade the learned targets'
+	// chains take, one craft each (spareCrystals).
+	crystals int64
 }
 
 // workshopKey is what the keep sets are computed from: the book's pages and
@@ -417,6 +434,9 @@ func (b *Brain) workshopKeep() workshopKeep {
 			if g.ItemID != adenaID {
 				k.materials[g.ItemID], k.base[g.ItemID] = true, true
 			}
+			if g.ItemID == crystalC {
+				k.crystals += int64(g.Count)
+			}
 		}
 		for _, s := range need.Steps {
 			for _, g := range m.recipes[s.Recipe].Materials {
@@ -456,6 +476,7 @@ func (b *Brain) workshopScrolls() map[int32][]int32 {
 // (workshopHold), after the persona's own, and registers the store session
 // kinds' has-work predicates with the session selector.
 func (b *Brain) wireWorkshop() {
+	b.ws.sessions.register(storeSell, b.productWork)
 	b.ws.sessions.register(storeBuy, b.buyWork)
 	b.ws.sessions.register(storeManufacture, b.manufactureWork)
 	holds := b.persona.Holds

@@ -19,7 +19,6 @@ const (
 	czBoots    int32 = 40
 	czCWeapon  int32 = 71
 	czUnpriced int32 = 72
-	crystalC   int32 = 1459
 )
 
 func czMap() *TravelMap {

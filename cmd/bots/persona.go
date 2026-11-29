@@ -164,8 +164,10 @@ type shared struct {
 	challenges *botclient.ChallengeHolds
 	// nav is the navigation the walking presets walk on.
 	nav *botclient.Nav
-	// storeBudget is a merchant's store budget per session.
-	storeBudget int64
+	// storeBudget is a merchant's store budget per session, workshopBudget
+	// a workshop's for its products (-workshop-budget), 0 keeping the
+	// persona's.
+	storeBudget, workshopBudget int64
 	// ads is the ad board every merchant's valuables rounds claim their
 	// Trade lines on; valuablesBudget is a merchant's valuables budget per
 	// session (D34), 0 keeping the policy's.
@@ -215,6 +217,14 @@ func (p preset) brain(s shared) botclient.BrainConfig {
 	if p.store && s.stores != nil {
 		cfg.Stores = s.stores
 		cfg.Persona.Store.Budget = s.storeBudget
+	}
+	if p.name == presetWorkshop {
+		// The workshop's store sessions open on the registry's places, its
+		// own reserved one for its workshop and products (D57).
+		cfg.Stores = s.stores
+		if s.workshopBudget > 0 {
+			cfg.Persona.Workshop.Budget = s.workshopBudget
+		}
 	}
 	if cfg.Persona.Valuables.Enabled {
 		cfg.Ads = s.ads
