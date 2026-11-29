@@ -1,11 +1,13 @@
 package botclient
 
 import (
+	"maps"
 	"slices"
 	"testing"
 	"time"
 
 	"github.com/fatal10110/acis_golang_bot/internal/botwire"
+	"github.com/fatal10110/acis_golang_bot/internal/datapack"
 )
 
 // Worn gear of the peek tests, with wornArtisan: the best of each slot
@@ -69,6 +71,72 @@ func TestPeekBuysStoreGear(t *testing.T) {
 	}
 	if want := at(time.Second + b.persona.Market.PeekGap); !b.listings.nextPeek.Equal(want) {
 		t.Fatalf("nextPeek = %v, want %v", b.listings.nextPeek, want)
+	}
+}
+
+// mithrilShirt is a C-grade light chest (aCis_datapack items 0300-0399)
+// no merchant of the peek tests sells; shirtPrice is what a store lists it
+// at, under 1.5 times its reference price, 379000.
+const (
+	mithrilShirt int32 = 397
+	shirtPrice         = 450000
+)
+
+// TestPeekGrade reads a store list with a C-grade Mithril Shirt, a piece
+// no merchant sells, under its cap: the grade filter applies to a market
+// piece as to a merchant one, so an Expertise C bot wearing D gear makes
+// it its goal and buys it at the listed price through the peek, while an
+// Expertise D bot gets its market price but never a goal or a row.
+func TestPeekGrade(t *testing.T) {
+	shirtList := PrivateStoreListSell{OwnerID: sellerObj, BuyerAdena: 1000000, Items: []StoreItem{
+		{ObjectID: 902, TemplateID: mithrilShirt, Count: 1, Price: shirtPrice, ReferencePrice: 379000},
+	}}
+	tests := []struct {
+		name      string
+		expertise int32
+		wantBuy   bool
+	}{
+		{name: "Expertise D: priced, never wanted", expertise: 1},
+		{name: "Expertise C: bought at the listed price", expertise: 2, wantBuy: true},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			b := newPeekBrain(t, 1000000)
+			if tc.expertise != 1 {
+				b.world.Apply(SkillList{Skills: []KnownSkill{{ID: expertiseSkill, Level: tc.expertise, Passive: true}}}, t0)
+			}
+			tmpl := maps.Clone(gearTemplates)
+			tmpl[mithrilShirt] = datapack.Item{ID: mithrilShirt, Type: "Armor", BodyPart: "chest", Kind: "LIGHT", Grade: 2, Price: 379000, Stats: datapack.Stats{PDef: 90}, Enchants: []string{"pDef"}}
+			m := b.cfg.Travel
+			m.gear, m.shopGear = indexGear(tmpl, m.cheapest)
+			if goal, _ := b.gearGoal(); len(goal) != 0 {
+				t.Fatalf("gearGoal = %v before the peek, want none", goal)
+			}
+			last := trainerStep{name: "list read: nothing bought", at: 4 * time.Second, events: []Event{shirtList}}
+			if tc.wantBuy {
+				last.name, last.wantRule, last.wantKind = "list read: the shirt bought at its listed price", "market", actStoreBuy
+				last.wantPayload = botwire.EncodeRequestPrivateStoreBuy(sellerObj, []storeRow{{Object: 902, Count: 1, Price: shirtPrice}})
+			}
+			runTrainerSteps(t, b, []trainerStep{
+				{name: "store in sight: peek, select", at: time.Second, events: []Event{sellStore(sellerObj, 600)}, wantRule: "market", wantKind: actSelect},
+				{name: "second click opens the list", at: 2 * time.Second, events: []Event{MyTargetSelected{ObjectID: sellerObj}}, wantRule: "market", wantKind: actTalk},
+				{name: "wait for the list", at: 3 * time.Second, wantRule: "market"},
+				last,
+			})
+			if got := b.marketPrice(mithrilShirt); got != shirtPrice {
+				t.Fatalf("marketPrice = %d, want %d", got, shirtPrice)
+			}
+			wantGoal := []int32(nil)
+			if tc.wantBuy {
+				wantGoal = []int32{mithrilShirt}
+			}
+			if goal, _ := b.gearGoal(); !slices.Equal(goal, wantGoal) {
+				t.Fatalf("gearGoal = %v, want %v", goal, wantGoal)
+			}
+			if rows := b.marketRows(shirtList); len(rows) > 0 != tc.wantBuy {
+				t.Fatalf("marketRows = %v, want rows %v", rows, tc.wantBuy)
+			}
+		})
 	}
 }
 
