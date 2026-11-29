@@ -236,10 +236,12 @@ func (b *Brain) handoverClaim(now time.Time) bool {
 
 // ruleHandoverStore is the hand-over check of storeRules: a claim the
 // workshop holds, or makes now, ends its store session at once
-// (endSession); rule "store" then quits and stands. It never takes the
-// turn.
+// (endSession) until it stood ready for handoverWait; rule "store" then
+// quits and stands. A session started past the wait (handoverHolds let it)
+// is left alone. It never takes the turn.
 func (b *Brain) ruleHandoverStore(now time.Time) (Action, bool) {
-	if b.store.step != storeStand && b.handoverClaim(now) && !b.hand.traded {
+	if b.store.step != storeStand && b.handoverClaim(now) && !b.hand.traded &&
+		(b.hand.readyAt.IsZero() || now.Sub(b.hand.readyAt) < handoverWait) {
 		b.endSession()
 	}
 	return Action{}, false
@@ -302,7 +304,9 @@ func (b *Brain) handoverTrade(now time.Time) (crafter, ok bool) {
 		return true, true
 	}
 	if h.id != 0 && h.handed == 0 && !h.sent.IsZero() {
-		if e, live := b.boardHandover(h.id, now); live && e.state == handoverReady && e.crafter == t.PartnerID {
+		// The crafter's brain may handle its SendTradeDone first and mark
+		// the board done before this one's arrives.
+		if e, live := b.boardHandover(h.id, now); live && (e.state == handoverReady || e.state == handoverDone) && e.crafter == t.PartnerID {
 			return false, true
 		}
 	}

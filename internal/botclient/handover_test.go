@@ -85,8 +85,17 @@ func (p hoPair) state(now time.Time) (handoverState, bool) {
 // the workshop, the trade with the crafter confirming first and the
 // customer last, the registration, the forced workshop session listing the
 // recipe first, and the customer's order of it, which completes the
-// project.
+// project. Either brain may handle its SendTradeDone first.
 func TestHandoverFlow(t *testing.T) {
+	for _, tt := range []struct {
+		name         string
+		crafterFirst bool
+	}{{name: "customer done first"}, {name: "crafter done first", crafterFirst: true}} {
+		t.Run(tt.name, func(t *testing.T) { runHandoverFlow(t, tt.crafterFirst) })
+	}
+}
+
+func runHandoverFlow(t *testing.T, crafterFirst bool) {
 	p := newHandoverPair(t)
 	cust, ws := p.cust, p.ws
 
@@ -173,8 +182,19 @@ func TestHandoverFlow(t *testing.T) {
 	}
 	cust.tradeSent(tradeConfirmAction(), now)
 	now = at(7 * time.Second)
-	hoDeliver(t, cust, now, TradePressOwnOk{}, SendTradeDone{Success: true}, InventoryUpdate{Changes: []ItemChange{{State: ItemRemoved, Item: lootStack(hoScroll, projScroll, 1)}}})
-	hoDeliver(t, ws, now, TradePressOtherOk{}, SendTradeDone{Success: true}, InventoryUpdate{Changes: []ItemChange{{State: ItemAdded, Item: lootStack(0x2a01, projScroll, 1)}}})
+	custDone := func() {
+		hoDeliver(t, cust, now, TradePressOwnOk{}, SendTradeDone{Success: true}, InventoryUpdate{Changes: []ItemChange{{State: ItemRemoved, Item: lootStack(hoScroll, projScroll, 1)}}})
+	}
+	wsDone := func() {
+		hoDeliver(t, ws, now, TradePressOtherOk{}, SendTradeDone{Success: true}, InventoryUpdate{Changes: []ItemChange{{State: ItemAdded, Item: lootStack(0x2a01, projScroll, 1)}}})
+	}
+	if crafterFirst {
+		wsDone()
+		custDone()
+	} else {
+		custDone()
+		wsDone()
+	}
 	if st, _ := p.state(now); st != handoverDone || !ws.hand.traded || cust.hand.handed != projRecipe {
 		t.Fatalf("board %v workshop %+v customer %+v, want done", st, ws.hand, cust.hand)
 	}
@@ -300,6 +320,8 @@ func TestHandoverCrafterRefuses(t *testing.T) {
 			ws.world.Self.StoreType = 0
 			now := at(2 * time.Second)
 			ws.handoverHolds(now)
+			// A persona-exempt partner is refused too while the claim lives.
+			ws.persona.Trade.Exempt = func(_ *World, partner int32) bool { return partner == hoStranger }
 			if ws.acceptTrade(hoStranger, now) || !ws.acceptTrade(hoCustomer, now) {
 				t.Fatal("workshop must accept its claimed customer only")
 			}
@@ -397,6 +419,39 @@ func TestProjectCompletionRoute(t *testing.T) {
 			got.Anchor = Point{}
 			if !reflect.DeepEqual(got, want) {
 				t.Fatalf("request %+v, want %+v", got, want)
+			}
+		})
+	}
+}
+
+// TestHandoverStoreCheck checks ruleHandoverStore (7.4/5): a claim ends the
+// workshop's store session until it stood ready for handoverWait, and a
+// session started past the wait is left alone.
+func TestHandoverStoreCheck(t *testing.T) {
+	tests := []struct {
+		name     string
+		at       time.Duration
+		wantQuit bool
+	}{
+		{name: "within the wait", at: handoverWait - time.Second, wantQuit: true},
+		{name: "past the wait", at: handoverWait + time.Second},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			p := newHandoverPair(t)
+			p.cust.ruleHandover(at(time.Second))
+			ws := p.ws
+			ws.store = storeState{kind: storeSell}
+			ws.world.Self.StoreType = 0
+			if !ws.handoverHolds(at(time.Second)) {
+				t.Fatal("workshop did not claim and stand ready")
+			}
+			ws.store = storeState{kind: storeSell, step: storeAskManage}
+			if _, ok := ws.ruleHandoverStore(at(time.Second + tt.at)); ok {
+				t.Fatal("hand-over store check took the turn")
+			}
+			if quit := ws.store.step == storeQuit; quit != tt.wantQuit {
+				t.Fatalf("store step %v, want quit %v", ws.store.step, tt.wantQuit)
 			}
 		})
 	}

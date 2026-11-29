@@ -229,13 +229,17 @@ func (b *Brain) acceptTrade(partner int32, now time.Time) bool {
 	if o := w.Objects[partner]; o == nil || o.Kind != KindPlayer {
 		return false
 	}
-	if p.exempt(w, partner) || b.handoverPartner(partner, now) {
+	if b.handoverPartner(partner, now) {
 		return true
 	}
 	if b.claimLive(now) && !b.hand.traded {
 		// A workshop holding a hand-over claim trades with its customer
-		// only (docs/crafter-market.md 7.4).
+		// only (docs/crafter-market.md 7.4), an exempt partner included:
+		// its trade would make the customer's one request fail.
 		return false
+	}
+	if p.exempt(w, partner) {
+		return true
 	}
 	if last, ok := b.tradedAt[partner]; ok && now.Sub(last) < p.Every && !b.agreedDeal(partner) {
 		return false
