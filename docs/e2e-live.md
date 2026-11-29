@@ -253,7 +253,8 @@ Operational limits, not persona defaults; unit-tested with a fake target (`inter
   as many Scrolls: Recovery of the character's level band as it lacks, and the character reads
   one per 10 s reuse until the server reports the penalty lifted (SystemMessage 1917). A scroll
   the server refuses or never answers fails setup, naming the level.
-  The kit farms (`TestLiveBuildFighters`, `TestLiveBuildMixed`) lift it with the bot running
+  The kit farms (`TestLiveBuildFighters`, `TestLiveBuildMystics`, `TestLiveBuildMixed`) lift it with
+  the bot running
   instead (#812): once the farmer is at the kit level, the GM tops it up to one Scroll: Recovery
   of its band per penalty level and the bot reads them itself until its status shows level 0. A
   death to a monster raises the penalty on the server's chance roll even without karma, so these
