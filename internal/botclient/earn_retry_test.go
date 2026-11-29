@@ -87,6 +87,7 @@ func TestEarnRetryBackOff(t *testing.T) {
 // TestEarnRetryEnds checks what restarts the back-off (#820): a retry that
 // lands a kill earns on, out of the stuck state, and its next give-up
 // pauses EarnRetry again; so does one in which the death penalty changed.
+// A penalty lifted in a retry closes the window and the back-off.
 // EarnRetry 0 holds the bot stuck for good, as #772 shipped.
 func TestEarnRetryEnds(t *testing.T) {
 	tests := []struct {
@@ -94,9 +95,11 @@ func TestEarnRetryEnds(t *testing.T) {
 		retry time.Duration // SpotPolicy.EarnRetry; the default when 0
 		kill  bool          // a kill 10 minutes into the second retry
 		dies  bool          // a death 10 minutes into the second retry
+		lift  bool          // the penalty lifted 10 minutes into the second retry
 	}{
 		{name: "a kill in the retry", kill: true},
 		{name: "a death in the retry", dies: true},
+		{name: "the penalty lifted in the retry", lift: true},
 		{name: "EarnRetry 0: never retries", retry: -1},
 	}
 	for _, tt := range tests {
@@ -135,6 +138,14 @@ func TestEarnRetryEnds(t *testing.T) {
 				now = mid
 			case tt.dies:
 				b.world.Apply(SystemMessage{ID: msgDeathPenaltyLevelAdded, Number: 16}, mid)
+			case tt.lift:
+				b.world.Apply(SystemMessage{ID: msgDeathPenaltyLifted}, mid)
+				b.decide(mid)
+				b.publishStatus(mid, true)
+				if v := &b.spot; !v.earn.since.IsZero() || v.earn.stuck || b.Status().Stuck != "" || v.earn.pause != 0 {
+					t.Fatalf("after the lift: window since %v, stuck %v (Status.Stuck %q), pause %v; want closed, not stuck, pause 0", v.earn.since, v.earn.stuck, b.Status().Stuck, v.earn.pause)
+				}
+				return
 			}
 			checkPaused(t, b, now.Add(p.EarnGiveUp), 2*time.Hour)
 		})
