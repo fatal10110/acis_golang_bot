@@ -32,10 +32,6 @@ func newPanicBot(t *testing.T, n sessionNet, gate *LoginGate, clock *fakeClock, 
 	return b
 }
 
-// sessionBudget bounds the time the brain's timers may move botClock in one
-// session of runPanicBot: well under stableSession.
-const sessionBudget = stableSession / 4
-
 // runPanicBot runs b, timed by botClock, and keeps the session time a
 // panic is counted against below stableSession, which would reset the panic
 // count: botClock moves freely only while b waits out its backoff, and by at
@@ -72,30 +68,6 @@ func runPanicBot(ctx context.Context, b *Bot, botClock, gateClock *fakeClock, re
 			drive()
 		}
 	}
-}
-
-// advanceWithin moves the time on to the earliest active timer when that is
-// within limit, else leaves it; either way it fires that timer. It returns
-// how far the time moved.
-func (c *fakeClock) advanceWithin(limit time.Duration) time.Duration {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	var next *fakeTimer
-	for _, t := range c.timers {
-		if t.active && (next == nil || t.when.Before(next.when)) {
-			next = t
-		}
-	}
-	if next == nil {
-		return 0
-	}
-	var moved time.Duration
-	if d := next.when.Sub(c.now); d > 0 && d <= limit {
-		c.now, moved = next.when, d
-	}
-	next.active = false
-	next.ch <- c.now
-	return moved
 }
 
 // checkTurnBack fails unless the gate's turn is free.
