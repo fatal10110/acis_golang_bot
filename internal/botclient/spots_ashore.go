@@ -28,7 +28,9 @@ func (b *Brain) ashore(here navPoint) (navPoint, bool) {
 	}
 	h, reach := w.nav.Hier, int(w.plan.Swim)/block.CellSize
 	cx, cy := engine.GeoX(from.X), engine.GeoY(from.Y)
-	route, err := w.plan.RouteToNearest(from, func(c nav.Cell) bool {
+	plan, side := w.plan, 2*reach+1
+	plan.Budget = min(plan.Budget, side*side*block.MaxLayers)
+	route, err := plan.RouteToNearest(from, func(c nav.Cell) bool {
 		if abs(c.X-cx) > reach || abs(c.Y-cy) > reach {
 			return false
 		}
