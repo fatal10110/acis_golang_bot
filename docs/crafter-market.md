@@ -1,7 +1,8 @@
 # Crafter market: an independent crafter and the bots that use its stores
 
-Status: **draft for owner review**. The direction decisions D52-D56 are the owner's answers of
-2026-11-29; the [owner questions](#owner-questions) are still open.
+Status: **approved** (owner, 2026-11-29): the direction decisions D52-D56 and every
+[owner question](#owner-questions) answered as recommended (D57 in [`plan.md`](plan.md)). The
+implementation issues are in M15, epic #778.
 
 ## Why
 
@@ -116,7 +117,7 @@ answer, ≥ 500 ms plus jitter, the breaker; `crafter_make.go`), crystallizing f
 
 It **rotates** between a **hunting spell** at a spot (section 3) and a **town spell**, its own
 rotation, not D44's `townRota`: no gatekeeper hops (a teleport silently closes an open store,
-`S/network/privatestore.go:588-594`). Its town spell is a supply trip with its own cause (CM8 adds
+`S/network/privatestore.go:588-594`). Its town spell is a supply trip with its own cause (CM8a adds
 one beside `causeRotation`, which belongs to `townRota`, `supplytrip.go:46`) whose return leg ends
 the spell. A town spell begins on the trip's arrival and runs, in order:
 
@@ -176,8 +177,10 @@ Create Item too low, already known) are stock to sell (Q5). Book room is the rec
 ### 3. The hunt
 
 Spot choice (`claimSpot`) gains a **hunt value** among the spots that already fit (level band and
-the model). For each spot monster and each **DROP** category of its datapack list (`datapack` NPC
-drops, loaded for valuables; spoil categories are left out, see the datapack facts), the expected
+the model). For each spot monster and each **DROP** category of its datapack list (a per-NPC drop
+index on `TravelMap`, built beside `indexKillValues`, `earn.go:17-45`, which already weighs
+category × drop × mean count but keeps only aggregates; spoil categories are left out, see the
+datapack facts), the expected
 count per kill of each wanted item is category chance × drop chance × mean count; times the
 model's kills per hour at that spot; times the item's value (reference price; a recipe scroll at
 its target's margin, capped by `RecipeValueMax`). Wanted items are the targets' recipe scrolls
@@ -226,7 +229,8 @@ the manage list, send title and list, wait for UserInfo with the store type, hol
 deadline (`SessionMin`-`SessionMax`), an attack, a call (`called()`) or nothing left to do; quit;
 stand; release the place. A kind switch waits for the stand-up (`storeStandSettle`).
 
-**Which kind.** At each session start, in order: **sell** while it carries unlisted products;
+**Which kind** (the selector, CM8a; each kind registers a has-work predicate). At each session
+start, in order: **sell** while it carries unlisted products;
 **buy** while a shortfall material it holds a unit of is listable and the adena past the reserve
 covers at least one row; else **workshop** (any recipe in the book). Never the same kind twice in a
 row while another kind has work; the session right after a hand-over registration is always a
@@ -244,8 +248,10 @@ inventory as today (`countSold`).
 
 #### 5.2 Buy store (materials)
 
-- Opens with 0x90 and waits for 0xb7; **lists only templates the 0xb7 candidates show** (a row the
-  owner holds none of closes the store silently), at most the buy store limit of
+- Opens with 0x90 and waits for 0xb7; **lists only tradable templates the 0xb7 candidates show** (a
+  row the owner holds none of closes the store silently; the candidates include sellable but
+  untradable items, which the server refuses with ExceededTheMaximum,
+  `S/privatestore/views.go:76-78`, `S/privatestore/lists.go:170-171`), at most the buy store limit of
   `ExStorageMaxCount`, the shortfall's most valuable drop-only materials first. **NPC-sold
   materials are never listed** (Gemstone C, ores): the shop errand buys those.
 - Count per row: the shortfall's need; price `BuyMarkup` of reference; **the list's total is cut
@@ -362,8 +368,9 @@ the ingredients in the warehouse while it collects.
   cap one ahead, as `jumpGoal` plans), or (b) a product whose chain margin at reference prices is
   over `ProjectMinGain` (100000 adena) when no gear piece qualifies. One project at a time; a
   scroll of higher value (gear before margin, then value) replaces it, and the old one's scroll and
-  stock fall back to ordinary handling. Whether a project's hold wins over a valuable (D31 puts a
-  valuable ahead of the clan member's hold) is Q9.
+  stock fall back to ordinary handling. A project's hold wins over a valuable (Q9, D57): a scroll
+  or ingredient of the open project is never offered, listed or stored as a valuable, although D31
+  puts a valuable ahead of the clan member's hold.
 - **Ingredients.** The project's chain is the recipe graph to base materials (`craftplan`, every
   step's recipe whatever the bot can craft: a workshop crafts it). Its **need** is each base
   material's and intermediate's count; its **stock** is what the bot carries plus its warehouse
@@ -446,60 +453,64 @@ session's sales, buys, orders and fees, and any bot's open project. Counters:
 
 ## Owner questions
 
-1. **Preset.** A new `workshop` preset (recommended), or a mode of `crafter` that plays the
+All answered **as recommended** (owner, 2026-11-29, D57); the design above already assumes each
+recommended answer.
+
+1. **Preset.** *Answered: as recommended.* A new `workshop` preset (recommended), or a mode of `crafter` that plays the
    independent cycle while clanless? The new preset keeps D20 (a clanless `crafter` joins any
    clan) intact.
-2. **Rotation.** Hunting spells 30-60 min and town spells 20-40 min (recommended; longer than D44's
+2. **Rotation.** *Answered: as recommended.* Hunting spells 30-60 min and town spells 20-40 min (recommended; longer than D44's
    10-20 min town spells because store sessions run in them)?
-3. **Prices.** Products 90-120 % of reference, buy store 60-80 %, workshop fee 2 % (min 100), the
+3. **Prices.** *Answered: as recommended.* Products 90-120 % of reference, buy store 60-80 %, workshop fee 2 % (min 100), the
    workshop's own market buys at most at reference (recommended)?
-4. **Budget.** The merchant's `-store-budget` (50000 per session) caps loot sales. A separate
+4. **Budget.** *Answered: as recommended.* The merchant's `-store-budget` (50000 per session) caps loot sales. A separate
    `-workshop-budget` for product sales, default 5000000 per session (recommended: one C-grade
    piece is worth hundreds of thousands to millions)?
-5. **Spare recipe scrolls.** Sell the ones the workshop cannot register (recommended), or keep
+5. **Spare recipe scrolls.** *Answered: as recommended.* Sell the ones the workshop cannot register (recommended), or keep
    them?
-6. **Customers without a scroll.** A recipe project hunts its drop-only parts (D56). Should a
+6. **Customers without a scroll.** *Answered: as recommended.* A recipe project hunts its drop-only parts (D56). Should a
    customer without the scroll, whose gear goal a workshop lists, hunt its chain's parts too, or
    only keep what it loots (recommended)?
-7. **Grades above C.** Targets are whatever Create Item reaches (B-grade at 7, A at 8, S at 9)
+7. **Grades above C.** *Answered: as recommended.* Targets are whatever Create Item reaches (B-grade at 7, A at 8, S at 9)
    (recommended), or C only?
-8. **Recipe hand-over.** A recipe holder with no workshop listing the recipe trades the scroll to a
+8. **Recipe hand-over.** *Answered: as recommended.* A recipe holder with no workshop listing the recipe trades the scroll to a
    bot workshop paired through the board, which registers and lists it (recommended); or it sells
    the scroll to the crafter at reference price; or it only waits for a workshop that already lists
    it?
-9. **Project or valuable.** A recipe scroll that starts a project may also score as a valuable
+9. **Project or valuable.** *Answered: as recommended.* A recipe scroll that starts a project may also score as a valuable
    (D31), which a merchant would sell in rounds. Should the project hold win (recommended: the bot
    wants the product), or the valuable?
-10. **Store places.** Reserve one of each town's `-stores-per-town` places for workshops
+10. **Store places.** *Answered: as recommended.* Reserve one of each town's `-stores-per-town` places for workshops
     (recommended), or let workshops compete with merchant loot stores?
-11. **Project defaults.** One project at a time, `ProjectShare` 50 % of spare adena, hunt weight 2,
+11. **Project defaults.** *Answered: as recommended.* One project at a time, `ProjectShare` 50 % of spare adena, hunt weight 2,
     buying only once a capable workshop is known, abandoned after 7 days of play or when the product
     stops being an upgrade (recommended)?
 
-## Implementation issues (M15)
+## Implementation issues (M15, epic #778)
 
 | PR | Scope | Depends on |
 | --- | --- | --- |
-| CM1 | **Gear from stores** (7.1): peeks and the listing cache, the per-item price source, market pieces in `gearPlan` and `bestSet` but out of `gearPaid`/`planTown`/`buyRows`, the flip-flop hold; buying in sight. The Destroyer buys C-grade from any store. | - |
-| CM2 | botwire: workshop codecs (client 0xb1, 0xb2, 0xb3, 0xb5, 0xb6; server 0xd8, 0xd9, 0xda, 0xdb) with recorded fixtures; the order system messages; action 37 through `RequestActionUse`. | - |
-| CM3 | botwire: buy store codecs (client 0x90, 0x91, 0x93, 0x94, 0x96; server 0xb7, 0xb8, 0xb9) and `ExStorageMaxCount`, with fixtures; the limits in the world model. | - |
-| CM4 | Store generalization (section 5): store kinds in `storeState` and `ruleStore`, session deadline, attack step; the merchant's sell store as the sell kind. | - |
-| CM5 | Private request queue (1.1) replacing `privateWant`, with its order; valuables (marks on start, roll back on drop, D33 deadline kept) and the weight stash moved onto it. | - |
-| CM6 | Market board (section 6): listings, demand, hand-overs, version counter, lifecycle release; `bots ui` wiring and `swarm -workshops N`; the reserved workshop place. | - |
-| CM7 | `craftplan` own-stock mode, targets and shortfall (section 2). | - |
-| CM8 | `workshop` preset skeleton: no clan, valuables off, rotation without hops and its supply-trip cause, look and stock through the queue, crafting and crystallizing from own stock, keep hook (sections 1-2). | CM5, CM7 |
-| CM9 | Hunt value in spot choice: DROP categories, category × drop × mean count (section 3). | CM8 |
-| CM10 | Workshop sell sessions for products and Crystal C, published on the board (5.1). | CM4, CM6, CM8 |
-| CM11 | Workshop manufacture sessions (5.3). | CM2, CM4, CM6, CM8 |
-| CM12 | Workshop buy sessions, one unit kept per listable material (5.2). | CM3, CM4, CM6, CM8 |
-| CM13 | Customers sell junk to buy stores, board and peek (7.2). | CM1, CM3, CM6 |
-| CM14 | Customers order at workshops: peeks at type 5, chain plan, keep hook, chain tier in `marketWants`, visit, MP wait, order cap (7.3). | CM2, CM6, CM7 |
-| CM15 | Board-listed stores on supply trips; the workshop tier in `marketWants` at the planner's value (7.1, D54). | CM1, CM6, CM8 |
-| CM16 | Recipe projects: interest, need and stock, keep hook, private deposits through the queue, clan deposit only when complete, registry persistence, abandon (7.4). | CM5, CM7 |
-| CM17 | Project priority: buying gated on a capable workshop, project tier in the shop and market errands, project hunt weight. | CM6, CM9, CM16 |
-| CM18 | Project completion: withdraw by steps, workshop order, the board-paired hand-over with the crafter's trade exemption, the hand-over check in `storeRules`, both sides' held return legs. | CM11, CM14, CM16 |
-| CM19 | Panel inspect and metrics (section 9). | CM10-CM12, CM16 |
-| CM20 | e2e, in one process with farmer and workshop bots: a GM-seeded workshop (recipe, materials) sells, buys and crafts for a customer; a customer buys a C-grade piece from a bot sell store and wears it; a farmer given a recipe scroll deposits it, collects GM-seeded ingredients, hands the scroll over and gets the product. | CM10-CM14, CM18 |
+| CM1 #779 | **Gear from stores** (7.1): peeks and the listing cache, the per-item price source, market pieces in `gearPlan` and `bestSet` but out of `gearPaid`/`planTown`/`buyRows`, the flip-flop hold; buying in sight. The Destroyer buys C-grade from any store. | - |
+| CM2 #780 | botwire: workshop codecs (client 0xb1, 0xb2, 0xb3, 0xb5, 0xb6; server 0xd8, 0xd9, 0xda, 0xdb) with recorded fixtures; the order system messages; action 37 through `RequestActionUse`. | - |
+| CM3 #781 | botwire: buy store codecs (client 0x90, 0x91, 0x93, 0x94, 0x96; server 0xb7, 0xb8, 0xb9) and `ExStorageMaxCount`, with fixtures; the limits in the world model. | - |
+| CM4 #782 | Store generalization (section 5): a per-kind table in `storeState` and `ruleStore`, session deadline, attack step; the merchant's sell store as the sell kind (CM11 and CM12 fill the other kinds). | - |
+| CM5 #783 | Private request queue (1.1) replacing `privateWant`, with its order; valuables (marks on start, roll back on drop, D33 deadline kept) and the weight stash moved onto it. | - |
+| CM6 #784 | Market board (section 6): listings, demand, hand-overs, version counter, lifecycle release; `bots ui` wiring and `swarm -workshops N`; the reserved workshop place. | - |
+| CM7 #785 | `craftplan` own-stock mode, targets and shortfall (section 2). | - |
+| CM8a #786 | `workshop` preset skeleton: no clan, valuables off, rotation without hops and its supply-trip cause, look and stock through the queue, targets, keep hook, the session selector with a predicate per kind (sections 1, 2, 5). | CM5, CM7 |
+| CM8b #787 | Own-stock craft driver reusing the `crafter_make.go` loop (the clan cycle needs the board and a clan, `crafter.go:217-219,262-276`), and crystallizing from own stock. | CM8a |
+| CM9 #788 | Hunt value in spot choice: a per-NPC drop index on `TravelMap` beside `indexKillValues` (`earn.go:17-45`), DROP categories, category × drop × mean count (section 3). | CM8a |
+| CM10 #789 | Workshop sell sessions for products and Crystal C, published on the board (5.1). | CM4, CM6, CM8b |
+| CM11 #790 | Workshop manufacture sessions, the manufacture kind (5.3). | CM2, CM4, CM6, CM8a |
+| CM12 #791 | Workshop buy sessions, the buy kind, tradable templates only, one unit kept per listable material (5.2). | CM3, CM4, CM6, CM8a |
+| CM13 #792 | Customers sell junk to buy stores, board and peek (7.2). | CM1, CM3, CM6 |
+| CM14 #793 | Customers order at workshops: peeks at type 5, chain plan, keep hook, chain tier in `marketWants`, visit, MP wait, order cap (7.3). | CM1, CM2, CM6, CM7 |
+| CM15 #794 | Board-listed stores on supply trips; the workshop tier in `marketWants` at the planner's value (7.1, D54). | CM1, CM6, CM8a |
+| CM16 #795 | Recipe projects: interest, need and stock, keep hook, private deposits through the queue, clan deposit only when complete, registry persistence, abandon (7.4). | CM5, CM7 |
+| CM17 #796 | Project priority: buying gated on a capable workshop, project tier in the shop and market errands, project hunt weight. | CM6, CM9, CM14, CM16 |
+| CM18 #797 | Project completion: withdraw by steps, workshop order, the board-paired hand-over with the crafter's trade exemption, the hand-over check in `storeRules`, both sides' held return legs. | CM11, CM14, CM16 |
+| CM19 #798 | Panel inspect and metrics (section 9). | CM10-CM12, CM16 |
+| CM20 #799 | e2e, in one process with farmer and workshop bots: a GM-seeded workshop (recipe, materials) sells, buys and crafts for a customer; a customer buys a C-grade piece from a bot sell store and wears it; a farmer given a recipe scroll deposits it, collects GM-seeded ingredients, hands the scroll over and gets the product. | CM10-CM14, CM18 |
 
 ## Gaps
 

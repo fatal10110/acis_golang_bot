@@ -29,6 +29,7 @@ repository.
 | M12 - Merchant valuables | #376 | #378-#402 (`docs/valuables/`, PRs V1-V9, 13 PRs, D30-D34); follow-ups #403, #404 |
 | M13 - PvP persona | #405 | #406-#420 (`docs/pvp/`, PRs X1-X13, 15 PRs, D35-D39); follow-ups #421-#429; X14-X16 #602-#604 (`docs/pvp/war.md`, `siege.md`, `olympiad.md`; D40-D42 approved 2026-11-26); X17-X19 #612-#614 (`docs/pvp/cp-potions.md`; D43 approved 2026-11-26); X20-X28 #718-#726 (`docs/pvp/rows-second.md`, second-profession rows, #421; D50 approved 2026-11-28) |
 | M14 - Hardening and structure | #641 | #642-#661 (`docs/structure.md`, PRs HD1-HD6, RT1-RT2, BR1a-BR3, GM1-GM3, WR1, WP1-WP3, OP0, D45-D48; #661 is the backlog issue OP4; OP1, OP2 and BR1b open, not filed) |
+| M15 - Crafter market | #778 | #779-#799 (`docs/crafter-market.md`, PRs CM1-CM20 with CM8a/CM8b, 21 PRs, D52-D57) |
 
 
 Server-side prerequisites: fatal10110/acis_golang#4525, fatal10110/acis_golang#4526,
@@ -106,6 +107,7 @@ A plain-language summary of every decision below, with its reason, is in
 | D54 | Where the workshop's materials and recipes come from | All of: hunting at spots chosen for its target recipes' and key parts' drops, a buy store for materials, buying from sell stores, and customers bringing materials to its workshop. Owner, 2026-11-29. Design: `docs/crafter-market.md` |
 | D55 | Where the crafter market lands | A new milestone, M15 - Crafter market, with its own epic. Owner, 2026-11-29. Design: `docs/crafter-market.md` |
 | D56 | Non-crafter bots holding a recipe | A non-crafter bot that gets a recipe scroll of an item it is interested in, by any means, prioritizes collecting all its ingredients; the scroll and ingredients stay in the warehouse (private, or the clan's with a clan crafter) until a workshop crafts it. This adds a project tier to every bot's shop budget, ahead of the gear tier. Owner, 2026-11-29. Design: `docs/crafter-market.md` section 7.4 |
+| D57 | Crafter market owner questions | `docs/crafter-market.md` approved; all 11 owner questions answered as recommended: a new `workshop` preset; hunting spells 30-60 min, town spells 20-40 min; products 90-120 % of reference, buy store 60-80 %, workshop fee 2 % (min 100), the workshop's own market buys at most at reference; `-workshop-budget` 5000000 per session; spare recipe scrolls sold; customers without a scroll only keep what they loot; targets up to whatever Create Item reaches; the scroll hand-over by trade to a board-paired workshop; a project's hold wins over a valuable; one place per town reserved for workshops (with `-stores-per-town` ≥ 2); one project at a time, `ProjectShare` 50 %, hunt weight 2, buying only once a capable workshop is known, abandoned after 7 days of play or when no longer an upgrade. Owner, 2026-11-29 |
 
 ## Consequences of a separate repository (D5)
 
