@@ -94,6 +94,9 @@ type SelfState struct {
 	// unknown: the server refuses a pickup needing a slot past it
 	// (Brain.slotsFit).
 	InvLimit int32
+	// StorageLimits are the private store rows and recipe book places
+	// the server allows (ExStorageMaxCount), zero while unknown.
+	StorageLimits StorageLimits
 	// Noble is set for a noble (UserInfo.Noble).
 	Noble bool
 	// DeathPenalty is the death penalty level (0-15); deathPenaltyKnown
@@ -143,6 +146,15 @@ type SelfState struct {
 	// ground, when set, is the geodata the bot's own walk is simulated on
 	// (World.SetGround).
 	ground groundHeight
+}
+
+// StorageLimits are the limits of ExStorageMaxCount the market reads: the
+// rows a private sell or buy store may list (the server refuses a longer
+// list with ExceededTheMaximum) and the places of the dwarven and common
+// recipe books.
+type StorageLimits struct {
+	SellStore, BuyStore       int32
+	DwarfRecipe, CommonRecipe int32
 }
 
 // Position is where the character is at now, dead reckoned along its
@@ -908,6 +920,11 @@ func (w *World) Apply(ev Event, now time.Time) {
 		w.applyGround(ev)
 	case RecipeBookItemList:
 		w.Recipes.apply(e)
+	case ExStorageMaxCount:
+		w.Self.StorageLimits = StorageLimits{
+			SellStore: e.SellStore, BuyStore: e.BuyStore,
+			DwarfRecipe: e.DwarfRecipe, CommonRecipe: e.CommonRecipe,
+		}
 	case HennaInfo:
 		w.Symbols = Symbols{Known: true, MaxSlots: e.MaxSlots, Worn: e.Worn}
 	}

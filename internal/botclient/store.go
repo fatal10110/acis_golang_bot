@@ -27,11 +27,16 @@ const (
 	storeTitleMax = 29
 )
 
-// Store types of UserInfo and CharInfo (privatestore.OperateType) the
-// bot's store shows once open.
+// Store types of UserInfo and CharInfo (privatestore.OperateType): the
+// sell, buy and manufacture stores open for business, and the buy store
+// and the workshop being set up.
 const (
-	storeTypeSell        = 1
-	storeTypePackageSell = 8
+	storeTypeSell              = 1
+	storeTypeBuy               = 3
+	storeTypeBuyManage         = 4
+	storeTypeManufacture       = 5
+	storeTypeManufactureManage = 6
+	storeTypePackageSell       = 8
 )
 
 // StorePolicy is how a merchant bot sells its loot in a private sell store

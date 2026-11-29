@@ -1,0 +1,169 @@
+package botwire
+
+import "github.com/fatal10110/acis_golang_bot/internal/commons/wire"
+
+// The wire sizes of a workshop recipe book entry (recipe id, index) and of
+// an offered recipe (recipe id, a zero, cost).
+const (
+	workshopBookRowSize  = 2 * 4
+	workshopOfferRowSize = 3 * 4
+)
+
+// WorkshopRecipe is one recipe of the crafter's book in its workshop
+// manage window: the recipe id and its 1-based place on the book page.
+type WorkshopRecipe struct{ RecipeID, Index int32 }
+
+// WorkshopOffer is one recipe a workshop crafts and the adena a craft
+// costs.
+type WorkshopOffer struct{ RecipeID, Cost int32 }
+
+// RecipeShopManageList is the bot's workshop manage window: its recipe
+// book page (dwarven or common) and the recipes it offers.
+type RecipeShopManageList struct {
+	OwnerID int32
+	Adena   int32
+	// Dwarven is set for the dwarven book page (page 0), clear for the
+	// common one (page 1).
+	Dwarven bool
+	Book    []WorkshopRecipe
+	Offered []WorkshopOffer
+}
+
+// RecipeShopSellList is a workshop's window as its customer sees it.
+type RecipeShopSellList struct {
+	CrafterID     int32
+	MP, MaxMP     int32
+	CustomerAdena int32
+	Offered       []WorkshopOffer
+}
+
+// RecipeShopItemInfo is one recipe of a workshop as its customer sees it
+// before ordering, with the crafter's MP.
+type RecipeShopItemInfo struct {
+	CrafterID, RecipeID int32
+	MP, MaxMP           int32
+}
+
+// RecipeShopMsg is a workshop's title.
+type RecipeShopMsg struct {
+	OwnerID int32
+	Title   string
+}
+
+func (RecipeShopManageList) IsEvent() {}
+
+func (RecipeShopSellList) IsEvent() {}
+
+func (RecipeShopItemInfo) IsEvent() {}
+
+func (RecipeShopMsg) IsEvent() {}
+
+// readWorkshopOffers reads an int32 row count and the offered recipes:
+// recipe id, a zero, cost (serverpackets/privatestore.go
+// writeManufactureItems). The loop ends at the first short read.
+func readWorkshopOffers(r *wire.Reader) []WorkshopOffer {
+	n := int(r.ReadInt32())
+	offers := make([]WorkshopOffer, 0, capFor(r, n, workshopOfferRowSize))
+	for ; n > 0 && r.Err() == nil; n-- {
+		o := WorkshopOffer{RecipeID: r.ReadInt32()}
+		r.Skip(4)
+		o.Cost = r.ReadInt32()
+		offers = append(offers, o)
+	}
+	return offers
+}
+
+// decodeRecipeShopManageList: owner id, adena, the book page (0 dwarven,
+// 1 common), the book's recipes (id, 1-based index), then the offered
+// recipes (FrameRecipeShopManageList).
+func decodeRecipeShopManageList(r *wire.Reader) Event {
+	l := RecipeShopManageList{OwnerID: r.ReadInt32(), Adena: r.ReadInt32(), Dwarven: r.ReadInt32() == 0}
+	n := int(r.ReadInt32())
+	l.Book = make([]WorkshopRecipe, 0, capFor(r, n, workshopBookRowSize))
+	for ; n > 0 && r.Err() == nil; n-- {
+		l.Book = append(l.Book, WorkshopRecipe{RecipeID: r.ReadInt32(), Index: r.ReadInt32()})
+	}
+	l.Offered = readWorkshopOffers(r)
+	return l
+}
+
+// decodeRecipeShopSellList: crafter id, MP, max MP, the customer's adena,
+// then the offered recipes (FrameRecipeShopSellList).
+func decodeRecipeShopSellList(r *wire.Reader) Event {
+	l := RecipeShopSellList{CrafterID: r.ReadInt32(), MP: r.ReadInt32(), MaxMP: r.ReadInt32(), CustomerAdena: r.ReadInt32()}
+	l.Offered = readWorkshopOffers(r)
+	return l
+}
+
+// decodeRecipeShopItemInfo: crafter id, recipe id, MP, max MP and a -1
+// (FrameRecipeShopItemInfo).
+func decodeRecipeShopItemInfo(r *wire.Reader) Event {
+	info := RecipeShopItemInfo{CrafterID: r.ReadInt32(), RecipeID: r.ReadInt32(), MP: r.ReadInt32(), MaxMP: r.ReadInt32()}
+	r.Skip(4)
+	return info
+}
+
+// decodeRecipeShopMsg: owner id, title (frameStoreMessage).
+func decodeRecipeShopMsg(r *wire.Reader) Event {
+	return RecipeShopMsg{OwnerID: r.ReadInt32(), Title: r.ReadString()}
+}
+
+// The workshop senders go out through the connection's writer and its
+// frame pacer (botclient.Pacer), one frame per decision, like the sell
+// store's; an order (EncodeRequestRecipeShopMakeItem) has a gate of its
+// own.
+
+// EncodeRequestRecipeShopMessageSet sets the workshop title
+// (DecodeStoreMessage). The server drops a title over 29 UTF-16 units
+// silently (privatestore.MaxMessageLength).
+func EncodeRequestRecipeShopMessageSet(title string) []byte {
+	w := wire.NewPacketWriter(OpGameRequestRecipeShopMessageSet)
+	w.WriteString(title)
+	return w.Bytes()
+}
+
+// EncodeRequestRecipeShopListSet lists the recipes the workshop crafts:
+// row count (0 allowed), then per row recipe id and cost
+// (DecodeRequestRecipeShopListSet). The server reads no rows past
+// InventorySlots.MaxItemInPacket, and ends the connection over a recipe id
+// it has not loaded (network/privatestore_dispatch.go), so a caller lists
+// only recipe ids the server sent this session (epic #778).
+func EncodeRequestRecipeShopListSet(rows []WorkshopOffer) []byte {
+	w := wire.NewPacketWriter(OpGameRequestRecipeShopListSet)
+	w.WriteInt32(int32(len(rows)))
+	for _, r := range rows {
+		w.WriteInt32(r.RecipeID)
+		w.WriteInt32(r.Cost)
+	}
+	return w.Bytes()
+}
+
+// EncodeRequestRecipeShopManageQuit closes the workshop, or leaves its
+// set-up; no body.
+func EncodeRequestRecipeShopManageQuit() []byte {
+	return wire.NewPacketWriter(OpGameRequestRecipeShopManageQuit).Bytes()
+}
+
+// EncodeRequestRecipeShopMakeInfo asks a workshop's window for one of its
+// recipes: crafter id, recipe id (DecodeRequestRecipeShopMakeInfo).
+func EncodeRequestRecipeShopMakeInfo(crafter, recipe int32) []byte {
+	w := wire.NewPacketWriter(OpGameRequestRecipeShopMakeInfo)
+	w.WriteInt32(crafter)
+	w.WriteInt32(recipe)
+	return w.Bytes()
+}
+
+// EncodeRequestRecipeShopMakeItem orders one craft of recipe at the
+// workshop of crafter: crafter id, recipe id and an int32 the server
+// ignores, sent as 0 (DecodeRequestRecipeShopMakeItem). The server drops
+// an order inside its manufacture reuse window (ManufactureDelay, shared
+// with self crafts) silently (network/privatestore_dispatch.go), so a
+// caller spaces its orders by that window and treats a missing reply as
+// dropped.
+func EncodeRequestRecipeShopMakeItem(crafter, recipe int32) []byte {
+	w := wire.NewPacketWriter(OpGameRequestRecipeShopMakeItem)
+	w.WriteInt32(crafter)
+	w.WriteInt32(recipe)
+	w.WriteInt32(0)
+	return w.Bytes()
+}

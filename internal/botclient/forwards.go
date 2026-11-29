@@ -119,6 +119,17 @@ type (
 	PrivateStoreManageListSell     = botwire.PrivateStoreManageListSell
 	PrivateStoreListSell           = botwire.PrivateStoreListSell
 	PrivateStoreMsgSell            = botwire.PrivateStoreMsgSell
+	BuyStoreItem                   = botwire.BuyStoreItem
+	PrivateStoreManageListBuy      = botwire.PrivateStoreManageListBuy
+	PrivateStoreListBuy            = botwire.PrivateStoreListBuy
+	PrivateStoreMsgBuy             = botwire.PrivateStoreMsgBuy
+	WorkshopRecipe                 = botwire.WorkshopRecipe
+	WorkshopOffer                  = botwire.WorkshopOffer
+	RecipeShopManageList           = botwire.RecipeShopManageList
+	RecipeShopSellList             = botwire.RecipeShopSellList
+	RecipeShopItemInfo             = botwire.RecipeShopItemInfo
+	RecipeShopMsg                  = botwire.RecipeShopMsg
+	ExStorageMaxCount              = botwire.ExStorageMaxCount
 	Effect                         = botwire.Effect
 	AbnormalStatusUpdate           = botwire.AbnormalStatusUpdate
 	PartySpelled                   = botwire.PartySpelled

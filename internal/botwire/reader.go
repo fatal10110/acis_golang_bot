@@ -82,6 +82,13 @@ var eventDecoders = [256]func(*wire.Reader) Event{
 	OpGamePrivateStoreManageListSell: decodePrivateStoreManageListSell,
 	OpGamePrivateStoreListSell:       decodePrivateStoreListSell,
 	OpGamePrivateStoreMsgSell:        decodePrivateStoreMsgSell,
+	OpGamePrivateStoreManageListBuy:  decodePrivateStoreManageListBuy,
+	OpGamePrivateStoreListBuy:        decodePrivateStoreListBuy,
+	OpGamePrivateStoreMsgBuy:         decodePrivateStoreMsgBuy,
+	OpGameRecipeShopManageList:       decodeRecipeShopManageList,
+	OpGameRecipeShopSellList:         decodeRecipeShopSellList,
+	OpGameRecipeShopItemInfo:         decodeRecipeShopItemInfo,
+	OpGameRecipeShopMsg:              decodeRecipeShopMsg,
 
 	OpGameItemList:        decodeItemList,
 	OpGameInventoryUpdate: decodeInventoryUpdate,
@@ -132,6 +139,8 @@ var extEventDecoders = map[uint16]func(*wire.Reader) Event{
 	OpGameExOlympiadUserInfo: decodeExOlympiadUserInfo,
 	OpGameExOlympiadMode:     func(r *wire.Reader) Event { return ExOlympiadMode{Mode: r.ReadUint8()} },
 	OpGameExOlympiadMatchEnd: func(*wire.Reader) Event { return ExOlympiadMatchEnd{} },
+
+	OpGameExStorageMaxCount: decodeExStorageMaxCount,
 }
 
 // DecodeEvent decodes a non-empty frame; ok is false for an opcode, or an
