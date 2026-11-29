@@ -35,8 +35,11 @@ const (
 	// symbol it draws and OpRequestHennaUnequip's the symbol it removes
 	// (botwire.EncodeRequestHennaEquip, EncodeRequestHennaUnequip).
 	OpRequestPrivateStoreBuy byte = opGameRequestPrivateStoreBuy
-	OpRequestHennaEquip      byte = opGameRequestHennaEquip
-	OpRequestHennaUnequip    byte = opGameRequestHennaUnequip
+	// OpRequestPrivateStoreSell's first field is the buy store's owner
+	// (botwire.EncodeRequestPrivateStoreSell).
+	OpRequestPrivateStoreSell byte = botwire.OpGameRequestPrivateStoreSell
+	OpRequestHennaEquip       byte = opGameRequestHennaEquip
+	OpRequestHennaUnequip     byte = opGameRequestHennaUnequip
 	// OpRequestJoinPartyRoom's first field is the room it enters
 	// (botwire.EncodeRequestJoinPartyRoom).
 	OpRequestJoinPartyRoom byte = opGameRequestJoinPartyRoom
