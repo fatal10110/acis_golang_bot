@@ -331,7 +331,11 @@ worn) that a buy store wants at a price over the NPC buy-back walks there, click
 one `RequestPrivateStoreSell` with its matching rows at the listed price exactly, counts within
 what is still wanted. Buy stores are found on the board, or by peeking a store type 3 in sight
 (same `PeekGap`); one request per list the server opened; the owner is cooled down per
-`Cooldown`. It runs before the shop errand sells junk to the merchant.
+`Cooldown`. It runs before the shop errand sells junk to the merchant. A buy store the board lists in
+the town the bot stands in, its owner out of sight, is walked to as in 7.1 (legs, frame pacer,
+`visitClicks`; the listing replaces a peek), and the sale goes on once the owner is in sight: the
+0x96 is built only from the 0xb8 rows the click opened (#811). A farther town only for selling is
+backlog.
 
 #### 7.3 Workshop orders
 
@@ -348,7 +352,10 @@ workshop's listed recipes and Create Item:
 - base materials a spawned merchant sells are bought on the supply trip (the extra supply hook),
   and the chain's other materials (Crystal C among them) join `marketWants` as a **chain tier**
   after the gear tier, at most at reference price;
-- when it carries a step's full materials and the fee, it visits the workshop: click (0xd9), then
+- when it carries a step's full materials and the fee, it visits the workshop: a board workshop in the
+  town the bot stands in, its owner out of sight, is walked to as in 7.1 (legs, frame pacer,
+  `visitClicks`; #817; a farther town is backlog, and a workshop only seen in sight has no place to
+  walk to); click (0xd9), then
   one 0xb6 per craft, bottom-up, waiting for the outcome messages and 0xda before the next, at
   least `ManufactureDelay` (300 ms) plus 200-400 ms jitter apart; at most `MaxOrders` (40) orders
   per visit, separate from `visitClicks`.
