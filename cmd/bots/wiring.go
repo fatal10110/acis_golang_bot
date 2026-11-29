@@ -49,7 +49,7 @@ func buildShared(o wiringOptions, clock botclient.Clock, log *slog.Logger) (w wi
 		w.gate = botclient.NewAllowlistedLoginGate(clock, nil)
 	}
 	w.shared = shared{
-		claims: botclient.NewPartyClaims(), ground: botclient.NewGroundClaims(), challenges: botclient.NewChallengeHolds(), board: botclient.NewCraftBoard(), storeBudget: o.store.budget,
+		claims: botclient.NewPartyClaims(), ground: botclient.NewGroundClaims(), challenges: botclient.NewChallengeHolds(), board: botclient.NewCraftBoard(), storeBudget: o.store.budget, workshopBudget: o.store.workshopBudget,
 		ads: o.store.adBoard(), valuablesBudget: o.store.valuablesBudget, servitorLines: o.servitorLines,
 	}
 	outcomes, stopOutcomes, err := startOutcomeLog(o.outcomeLog, log)
