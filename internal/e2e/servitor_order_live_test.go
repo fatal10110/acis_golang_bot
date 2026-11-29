@@ -92,7 +92,7 @@ func TestLiveServitorOrder(t *testing.T) {
 		t.Fatal(err)
 	}
 	waitForBy(t, ctx, f.name+" recalled to the field", time.Now().Add(time.Minute), func() bool {
-		return near(f.bot.Status().Position, orderField, 500)
+		return within(f.bot.Status().Position, orderField, 500)
 	})
 	gmOn(t, ctx, gm, f,
 		"set level "+fmt.Sprint(summonerLevel),
@@ -207,10 +207,4 @@ func (o *orderRun) scan(t *testing.T, w *Watch) {
 			}
 		}
 	}
-}
-
-// near reports whether p is within r of q on the ground plane.
-func near(p, q botclient.Point, r int64) bool {
-	dx, dy := int64(p.X-q.X), int64(p.Y-q.Y)
-	return dx*dx+dy*dy <= r*r
 }
