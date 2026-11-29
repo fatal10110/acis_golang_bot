@@ -117,16 +117,18 @@ func TestLiveMarketProject(t *testing.T) {
 	})
 	awaitStore(t, ctx, ws, storeModeCraft, 0, 5*time.Minute)
 
-	// note logs the farmer's rule, spot and walk as they change.
+	// note logs the farmer's rule, spot and walk as they change, with its
+	// load and position.
 	var last string
 	note := func() string {
 		st := f.bot.Status()
-		now := fmt.Sprintf("rule %q spot %q walk %q at %v", st.Rule, st.Spot, st.Walk, st.Position)
+		now := fmt.Sprintf("rule %q spot %q walk %q", st.Rule, st.Spot, st.Walk)
+		cur, limit := f.load()
 		if now != last {
 			last = now
-			t.Logf("%s: %s", f.name, now)
+			t.Logf("%s: %s, load %d/%d at %v", f.name, now, cur, limit, st.Position)
 		}
-		return now
+		return fmt.Sprintf("%s, load %d/%d", now, cur, limit)
 	}
 
 	// 1. The first visit deposits the scroll: the chain lacks its
