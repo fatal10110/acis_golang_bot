@@ -51,9 +51,14 @@ func (b *Brain) claimStarter(here navPoint, now time.Time) bool {
 }
 
 // starterMode reports whether claimStarter looks for a starter spot: a
-// pre-nuke mystic (preNuke) with no death penalty that holds no spot.
+// pre-nuke mystic (preNuke) that holds no spot, with no death penalty by
+// the server's word. Until the first EtcStatusUpdate the penalty is not
+// known (deathPenaltyKnown): a UserInfo at entry comes before it, and a
+// bot that claimed then would hold an ordinary spot under a penalty, which
+// the earning mode never takes over (claimSpot claims an earning spot only
+// for a bot holding none).
 func (b *Brain) starterMode() bool {
-	if b.spot.held || b.world.Self.DeathPenalty > 0 {
+	if s := &b.world.Self; b.spot.held || !s.deathPenaltyKnown || s.DeathPenalty > 0 {
 		return false
 	}
 	bd := b.build()

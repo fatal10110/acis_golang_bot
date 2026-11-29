@@ -16,8 +16,9 @@ var novice1 = squire{level: 1, pAtk: 4, pDef: 54, evasion: 30, accuracy: 30, atk
 // TestStarterClaim checks the starter spot of a mystic its row gives no
 // nuke yet (#777): a level 1 to 6 orc mystic with no death penalty, which
 // fits no spot by its melee, claims the spot of its level with the lowest
-// monsters, never one above its band nor one it avoids, and none once its
-// deaths trip the breaker, whose own bound still prices its melee (#773).
+// monsters, never one above its band nor one it avoids, none before the
+// server told it its penalty, and none once its deaths trip the breaker,
+// whose own bound still prices its melee (#773).
 // A mystic with a level 1 nuke, an orc mystic at 7, a fighter and a bot with
 // a death penalty pick as before.
 func TestStarterClaim(t *testing.T) {
@@ -70,6 +71,10 @@ func TestStarterClaim(t *testing.T) {
 		{name: "elven mystic 1, Wind Strike: as before, none", class: 25, self: novice1, spots: band1, want: -1},
 		{name: "dark mystic 1, Wind Strike: as before, none", class: 38, self: novice1, spots: band1, want: -1},
 		{name: "orc fighter 1: as before, none", class: 44, self: novice1, spots: band1, want: -1},
+		{
+			name: "no EtcStatusUpdate yet: its penalty unknown, none", class: 49, self: novice1, spots: band1,
+			edit: func(b *Brain) { b.world.Self.deathPenaltyKnown = false }, want: -1,
+		},
 		{name: "death penalty: the earning mode's step 2", class: 49, self: novice1, dp: 1, spots: band1, want: 1, earning: true},
 	}
 	for _, tt := range tests {
@@ -139,6 +144,7 @@ func TestStarterShipped(t *testing.T) {
 		b.persona.Role = RoleDamage
 		b.world.Self.ClassID = 49
 		breakShipped(t, b, dp, 0)
+		b.world.Apply(EtcStatusUpdate{}, t0)
 		b.world.Apply(ItemList{Items: []Item{adenaStack(1000)}}, t0)
 		b.world.Skills = map[int32]KnownSkill{}
 		for _, st := range b.build().Kit.Rotation {
