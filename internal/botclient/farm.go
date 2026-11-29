@@ -93,11 +93,12 @@ func (b *Brain) farmTarget(now time.Time) int32 {
 
 // mayFarm reports whether id is a farm target at now: a monster the bot may
 // fight within the leash of spot sp's centre or inside sp's territory
-// (inTerritory). A monster another player is fighting is a target all the
+// (inTerritory), but one the repeated-death breaker shuns (deathShuns,
+// #773). A monster another player is fighting is a target all the
 // same: kill stealing is allowed (owner decision on #138, plan "Shared
 // behavior").
 func (b *Brain) mayFarm(id int32, sp *datapack.Spot, centre Point, now time.Time) bool {
-	if !b.world.monster(id) || !b.mayFight(id, now) {
+	if !b.world.monster(id) || !b.mayFight(id, now) || b.deathShuns(b.world.Objects[id].NPCID, now) {
 		return false
 	}
 	leash := int64(b.persona.Spots.Leash)

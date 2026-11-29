@@ -81,10 +81,12 @@ func (b *Brain) packFits(s *datapack.Spot, now time.Time) bool {
 // out or one it can summon (servitorModel), kills each monster with it with
 // its melee (charmodel.TimeWithServitor); the pack is still all on the bot
 // (docs/servitors.md section 3, "Pack threat"): it gives itself no credit
-// for the hate the servitor holds.
+// for the hate the servitor holds. A P.Atk of 0 is a stat all the same, not
+// one not in yet: a heavy death penalty takes a level 1 mystic's to 0
+// (#773), and its melee then kills nothing.
 func (b *Brain) packFight(s *datapack.Spot, bd *Build, margin float64, c *crew) (kill, die float64, ok bool) {
 	self := b.reported()
-	if self.PAtk <= 0 || self.PDef <= 0 || self.PAtkSpd <= 0 || self.MaxHP <= 0 {
+	if self.PDef <= 0 || self.PAtkSpd <= 0 || self.MaxHP <= 0 {
 		return 0, 0, false
 	}
 	attack, skill, priced := b.spotAttack(bd)

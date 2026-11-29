@@ -72,6 +72,19 @@ type SpotPolicy struct {
 	// likely kill it again, and it would walk straight back after the
 	// respawn (#258). 0 never avoids one.
 	DeathAvoid time.Duration
+	// DeathRun, DeathWindow and DeathPenalty are the repeated-death
+	// breaker (#773): DeathRun deaths within DeathWindow, or one within it
+	// at a death penalty of DeathPenalty or more, hold the bot off every
+	// spot that spawns a monster that killed it in the window and every
+	// spot its stats, the penalty in them, do not clear by its row's margin
+	// with every monster counted (deathBars), and off those monsters as
+	// farm targets (deathShuns), until the window has passed its deaths.
+	// With nothing left it claims no spot. A bot with no death in the
+	// window picks as before. DeathWindow 0 turns the breaker off; DeathRun
+	// 0 or DeathPenalty 0 turns that trigger off. A persona default (D6).
+	DeathRun     int
+	DeathWindow  time.Duration
+	DeathPenalty int32
 	// Leash is how far from the spot's centre the bot may end a fight
 	// before it walks back, and how far from it a monster is a farm target;
 	// inside the spot's territory both hold however far it reaches (#447).
@@ -101,14 +114,15 @@ type SpotPolicy struct {
 // fits within twice the newbie zone's reach, sharing full ones rather than
 // waiting (#137) and farming beside them past their limit (#142); a death
 // at a pack passes over its like (#281); five minutes at a spot with
-// nothing to fight moves it on (#360). The model bound takes the build's
-// margin (Margin 0).
+// nothing to fight moves it on (#360); three deaths in two hours, or one at
+// death penalty 3 or more, hold it off what killed it (#773). The model
+// bound takes the build's margin (Margin 0).
 func defaultSpotPolicy() SpotPolicy {
 	return SpotPolicy{
 		Below: 2, AggroAbove: 0, Above: 3, Newbie: 5, Outlevel: 5,
 		MaxTravel: 20000, Wander: 40000, Overflow: true, Beside: true,
 		Crowd: 4, AvoidFor: 10 * time.Minute, Idle: 5 * time.Minute, DeathAvoid: 30 * time.Minute, Leash: 1500,
-		PackShare: 0.8,
+		PackShare: 0.8, DeathRun: 3, DeathWindow: 2 * time.Hour, DeathPenalty: 3,
 	}
 }
 
@@ -129,8 +143,8 @@ func spotPack(s *datapack.Spot) float64 {
 }
 
 // spotFits reports whether s fits the bot at now: its level, no pack a
-// death taught it to pass over, and no pack too much for its stats
-// (packFits).
+// death taught it to pass over, no pack too much for its stats (packFits)
+// and nothing its repeated deaths bar (deathBars).
 func (b *Brain) spotFits(s *datapack.Spot, now time.Time) bool {
 	level := int(b.world.Self.Level)
 	return b.spotFitsBand(s, level, level, now)
@@ -140,7 +154,8 @@ func (b *Brain) spotFits(s *datapack.Spot, now time.Time) bool {
 // members (fitBand): the pack bounds stay the bot's own.
 func (b *Brain) spotFitsBand(s *datapack.Spot, lo, hi int, now time.Time) bool {
 	self := &b.world.Self
-	return b.spotOpen(s, now) && b.persona.Spots.fitsBand(s, lo, hi) && !b.spot.pack.covers(s, int(self.Level), self.RunSpeed, now) && b.packFits(s, now)
+	return b.spotOpen(s, now) && b.persona.Spots.fitsBand(s, lo, hi) && !b.spot.pack.covers(s, int(self.Level), self.RunSpeed, now) && b.packFits(s, now) &&
+		!b.deathBars(s, now)
 }
 
 // spotOpen reports whether the bot may farm s at now: a spot no event
@@ -155,13 +170,14 @@ func (b *Brain) spotOpen(s *datapack.Spot, now time.Time) bool {
 
 // lowerFits reports whether s fits the bot at now as a fallback (claimLower):
 // its monsters all under its level window (SpotPolicy.Above), no pack a
-// death taught it to pass over, and no pack too much for its stats
-// (packFits). packFits stays the gate: the fallback only widens the level
-// window downward.
+// death taught it to pass over, no pack too much for its stats (packFits)
+// and nothing its repeated deaths bar (deathBars). packFits stays the gate:
+// the fallback only widens the level window downward.
 func (b *Brain) lowerFits(s *datapack.Spot, now time.Time) bool {
 	self := &b.world.Self
 	level := int(self.Level)
-	return b.spotOpen(s, now) && s.MaxLevel < level-b.persona.Spots.Above && !b.spot.pack.covers(s, level, self.RunSpeed, now) && b.packFits(s, now)
+	return b.spotOpen(s, now) && s.MaxLevel < level-b.persona.Spots.Above && !b.spot.pack.covers(s, level, self.RunSpeed, now) && b.packFits(s, now) &&
+		!b.deathBars(s, now)
 }
 
 // packBound is the pack a death at one taught the bot to pass over
@@ -255,6 +271,9 @@ type spotVisit struct {
 	failed []int
 	// pack is the pack its deaths taught it to pass over.
 	pack packBound
+	// deaths are the bot's own deaths within SpotPolicy.DeathWindow,
+	// oldest first: the repeated-death breaker's record (recordDeath).
+	deaths []deathMark
 	// gatherSince is when a bot member of the party the bot leads fell
 	// behind it at its spot, zero while none is (gathering).
 	gatherSince time.Time

@@ -145,7 +145,7 @@ func TestPackFit(t *testing.T) {
 		set  func(b *Brain)
 		fit  bool
 	}{
-		{"stats not in yet", with(squire14, func(s *squire) { s.pAtk = 0 }), tiWolves, nil, true},
+		{"stats not in yet", with(squire14, func(s *squire) { s.atkSpd = 0 }), tiWolves, nil, true},
 		{"no monster with stats", squire14, datapack.Spot{MinLevel: 11, MaxLevel: 13}, nil, true},
 		{"a mystic row's glass cannon margin passes over it", squire14, tiWolves, func(b *Brain) { b.world.Self.ClassID = 10 }, false},
 		{"SpotPolicy.Margin below 0 turns it off", squire14, tiWolves, func(b *Brain) { b.persona.Spots.Margin = -1 }, true},

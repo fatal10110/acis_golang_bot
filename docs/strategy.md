@@ -994,6 +994,27 @@ Scrolls: Recovery first (#491: `recoveryWants`, the penalty's supply trip, rule 
 model the level 5 orc mystic of #527 with penalty 15 kills nothing in time (`TestEarnShipped`), so
 it takes step 2.
 
+#### Repeated deaths (#773)
+
+Both earning steps can walk a weak bot back to what kills it: step 1 asks a survival bound of 1,
+and step 2 none. On the real datapack a level 1 orc mystic with death penalty 1 fits no spot, and
+the earning mode sends it to the level 2 spots near its village, where by the model it dies in
+12 s and kills in 20 s; each death avoids that spot for `DeathAvoid` (30 minutes) and sends it to
+the next like it, so it dies on and its penalty climbs a level on one death in five (server
+`character_deathpenalty.go`, `DeathPenaltyChance`) (`TestDeathBreakerShipped`).
+
+The breaker (`SpotPolicy.DeathRun`, `DeathWindow`, `DeathPenalty`; the farmer's defaults: three
+deaths in two hours, or one in two hours at penalty 3 or more) records each of the bot's own
+deaths with the NPC it died to (`deathNPC`, the death log's). While it holds, every claim (a
+spot of its level, `claimLower`'s fallback and both earning steps) passes over each spot that
+spawns a monster that killed it in the window and each spot its stats as reported, the penalty
+in them, do not clear by its row's margin with every monster counted, aggressive or not
+(`deathClears`; the margin of 1 for a row without one). Those monsters are no farm target
+either; one that hits it, it still fights back. With nothing left it claims no spot and stays
+in town, buying a Scroll: Recovery as soon as it can pay (#491), until the window has passed
+its deaths. A bot with no death in the window picks as before. A P.Atk of 0, which a heavy
+penalty gives a level 1 mystic, is priced as no damage, not as stats not in yet.
+
 ## Pacing
 
 Nothing new is sent faster than today. Every cast still waits for its own `MagicSkillUse` or
