@@ -12,7 +12,8 @@ import (
 
 // The panel's inspect (#437): a one-off request in the Bot's mailbox that
 // the session's brain answers with what its world model holds of the
-// inventory, the worn gear, the penalties and the effects. The brain asks
+// inventory, the worn gear, the penalties, the effects, the valuables
+// ledger, a workshop's market state and the open recipe project. The brain asks
 // the server for the inventory once (RequestItemList) and answers once the
 // ItemList that follows is applied, or with the model as it stands, marked
 // stale, at the request's deadline: the server leaves the request
@@ -54,6 +55,11 @@ type Inspection struct {
 	// Valuables are the entries of a merchant's valuables ledger by
 	// template and enchant; none for a bot whose ValuablePolicy is off.
 	Valuables []HeldValuable
+	// Workshop is the market state of a bot that plays the workshop, nil
+	// for one that does not; Project is any bot's open recipe project, nil
+	// for none (docs/crafter-market.md section 9).
+	Workshop *WorkshopInspection
+	Project  *ProjectInspection
 }
 
 // HeldValuable is one entry of a merchant's valuables ledger
@@ -189,6 +195,7 @@ func (b *Brain) answerInspect(now time.Time, stale bool) {
 	for i, r := range s.replies {
 		if i > 0 {
 			in.Items, in.Effects, in.Valuables = slices.Clone(in.Items), slices.Clone(in.Effects), slices.Clone(in.Valuables)
+			in.Workshop, in.Project = in.Workshop.clone(), in.Project.clone()
 		}
 		r <- in
 	}
@@ -220,6 +227,12 @@ func (b *Brain) inspection(now time.Time, stale bool) Inspection {
 	}
 	slices.SortFunc(in.Effects, func(a, b Effect) int { return cmp.Compare(a.SkillID, b.SkillID) })
 	in.Valuables = b.heldValuables()
+	if w, ok := b.workshopInspection(); ok {
+		in.Workshop = &w
+	}
+	if p, ok := b.projectInspection(); ok {
+		in.Project = &p
+	}
 	return in
 }
 

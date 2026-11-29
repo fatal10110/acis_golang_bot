@@ -41,6 +41,10 @@ func record(b *Bot, n int) {
 		b.PvPDeath("pk")
 		b.Duel("won")
 		b.PvPInterrupt(InterruptCast)
+		b.MarketStoreSession(StoreKindSell)
+		b.MarketOrder(OrderMade)
+		b.MarketStoreSell()
+		b.MarketPeek()
 	}
 	b.ValuablesHeld(int64(10 * n))
 }

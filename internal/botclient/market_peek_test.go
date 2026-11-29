@@ -213,8 +213,12 @@ func TestPeekStart(t *testing.T) {
 			if tc.setup != nil {
 				tc.setup(b)
 			}
+			reg := metered(b)
 			if got := b.startPeek(at(time.Second)); got != tc.want {
 				t.Fatalf("startPeek = %v, want %v", got, tc.want)
+			}
+			if peeks := reg.Collect(at(time.Second)).MarketPeeks; peeks != map[bool]uint64{false: 0, true: 1}[tc.want] {
+				t.Fatalf("market peeks %d, want one per started peek", peeks)
 			}
 		})
 	}
