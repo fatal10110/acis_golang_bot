@@ -123,6 +123,8 @@ type workshopCycle struct {
 	craftHold time.Time
 	// sessions picks the kind of the town spell's next store session.
 	sessions sessionSelector
+	// buys are the workshop's own market buys (planWorkshopWants).
+	buys workshopBuys
 }
 
 // workshopKeep are the keep hook's templates (docs/crafter-market.md

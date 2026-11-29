@@ -11,9 +11,11 @@ import (
 // (startMarket) yet has an Expertise grade, adena past the reserve and no
 // merchant gear that beats what it wears (shopPlan), no shop visit runs
 // and MarketPolicy.PeekGap has passed since the last peek. It reports
-// whether it started one. The visit is ruleMarket's: legs and clicks pass
-// the frame pacer, at most visitClicks clicks; it buys what the list it
-// reads makes a goal, and leaves the owner alone for Cooldown. The merchant
+// whether it started one. A store the market board lists is not peeked
+// at: its listing replaces the peek (boardListings). The visit is
+// ruleMarket's: legs and clicks pass the frame pacer, at most visitClicks
+// clicks; it buys what the list it reads makes a goal, and leaves the
+// owner alone for Cooldown. The merchant
 // plan is computed last, only with a store to peek at (#493).
 func (b *Brain) startPeek(now time.Time) bool {
 	p, k := &b.persona.Market, &b.listings
@@ -32,6 +34,9 @@ func (b *Brain) startPeek(now time.Time) bool {
 	bestDist := int64(math.MaxInt64)
 	for id, o := range b.world.Objects {
 		if !sellsToBot(o) || m.cooled.held(id, now) {
+			continue
+		}
+		if _, listed := b.board.listing(id, storeSell); listed {
 			continue
 		}
 		if d := dist2(from, o.Position(now)); d < bestDist || d == bestDist && id < best {

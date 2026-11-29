@@ -1,0 +1,313 @@
+package botclient
+
+import (
+	"maps"
+	"slices"
+	"time"
+
+	"github.com/fatal10110/acis_golang_bot/internal/craftplan"
+	"github.com/fatal10110/acis_golang_bot/internal/datapack"
+)
+
+const (
+	// workshopBuysGap is how often a workshop plans its own market buys
+	// again (planWorkshopWants): the plan runs the targets and up to
+	// workshopCrafts shortfalls, too dear for every tick.
+	workshopBuysGap = time.Minute
+	// demandGap is how often a customer computes its board demand again
+	// (publishDemand).
+	demandGap = time.Minute
+)
+
+// listing is owner's listing of kind on board copy v, false for none.
+func (v *marketView) listing(owner int32, kind storeKind) (marketListing, bool) {
+	for _, l := range v.listings {
+		if l.owner == owner && l.kind == kind {
+			return l, true
+		}
+	}
+	return marketListing{}, false
+}
+
+// listedWants reports whether a sell store listing rows has a row that
+// one of wants buys: a template counting toward the want (storeUnits) at
+// or under the want's cap for it (offerCap), one of it paid by the adena
+// past the want's tier floor. Board rows carry no reference price: the
+// travel map's caps them.
+func (b *Brain) listedWants(rows []marketSellRow, wants []want) bool {
+	adena := int64(b.carried(adenaID))
+	for _, w := range wants {
+		t := w.tier
+		if _, ok := b.gearItem(w.Item); ok {
+			t = max(t, tierGear)
+		}
+		for _, r := range rows {
+			if storeUnits(w.Item, r.item) == 0 || r.count < 1 || r.price < 0 {
+				continue
+			}
+			if limit, ok := b.offerCap(w, r.item, 0); ok && int64(r.price) <= limit && int64(r.price) <= adena-b.floor(t) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// townListings are the market board's sell store listings (the brain's
+// copy, readBoard) in the town the bot stands in (StoreRegistry.town) whose
+// owner is out of sight and not the bot: what a supply trip in that town
+// walks to (docs/crafter-market.md 7.1). A listing in another town is not:
+// choosing a farther town is backlog (planTown unchanged). Nil outside a
+// town or without a board.
+func (b *Brain) townListings(now time.Time) []marketListing {
+	r := b.cfg.Market
+	if r == nil {
+		return nil
+	}
+	town, ok := r.town(b.world.Self.Position(now))
+	if !ok {
+		return nil
+	}
+	var out []marketListing
+	for _, l := range b.board.listings {
+		if l.kind == storeSell && l.town == town && l.owner != b.world.Self.ObjectID && len(l.sell) > 0 && b.world.object(l.owner) == nil {
+			out = append(out, l)
+		}
+	}
+	return out
+}
+
+// walkListed is the next leg of the market visit toward a store the market
+// board lists, its owner out of sight: through the walker (goTo, the frame
+// pacer) to where the listing stands (walkTo). It reports false, ending
+// the visit, once the listing is gone from the board or stands elsewhere,
+// the walk there is unreachable, or the bot stood there visitLook with the
+// owner still out of sight. A visit to a buy store (buyer) walks to its
+// buy listing the same way, the walk of #811.
+func (b *Brain) walkListed(now time.Time) (Action, bool) {
+	m := &b.market
+	kind := storeSell
+	if m.buyer {
+		kind = storeBuy
+	}
+	if l, ok := b.readBoard(now).listing(m.v.obj, kind); !ok || l.at != m.v.at {
+		return Action{}, false
+	}
+	return b.walkTo(&m.v, now)
+}
+
+// boardListings takes the board's sell store listings (the brain's copy)
+// into the listing cache, as a peek would read them: a board listing is
+// read without a click (docs/crafter-market.md 7.1). Each owner's rows at
+// or under their price cap (marketCap) replace its listing; an owner the
+// board no longer lists loses its board listing (endListing, the price
+// held for ListingTTL). The bot's own store is left out. readBoard calls it
+// when the board's version moved.
+func (b *Brain) boardListings(now time.Time) {
+	p, k := &b.persona.Market, &b.listings
+	if p.ListingTTL <= 0 || p.MaxOverReference <= 0 || b.cfg.Travel == nil {
+		return
+	}
+	listed := make(map[int32]bool)
+	for _, l := range b.board.listings {
+		if l.kind != storeSell || l.owner == b.world.Self.ObjectID {
+			continue
+		}
+		listed[l.owner] = true
+		b.endListing(l.owner, now)
+		var rows []listingRow
+		for _, r := range l.sell {
+			if r.count < 1 || r.price <= 0 {
+				continue
+			}
+			if limit, ok := b.marketCap(r.item, 0); ok && int64(r.price) <= limit {
+				rows = append(rows, listingRow{item: r.item, enchant: int32(r.enchant), count: r.count, price: int64(r.price)})
+			}
+		}
+		if len(rows) > 0 {
+			if k.listings == nil {
+				k.listings = make(map[int32]storeListing)
+			}
+			k.listings[l.owner] = storeListing{rows: rows, read: now, board: true}
+		}
+	}
+	for owner, l := range k.listings {
+		if l.board && !listed[owner] {
+			b.endListing(owner, now)
+		}
+	}
+	b.priceListings()
+}
+
+// workshopBuys are a workshop's own market buys (tierWorkshop, D54),
+// planned at planWorkshopWants: lacks are its crafts' shortfall and
+// carriedAt what it carried of each then, scrolls its recipe targets'
+// scrolls. It is owned by the brain goroutine.
+type workshopBuys struct {
+	next      time.Time
+	lacks     []datapack.Ingredient
+	carriedAt map[int32]int32
+	scrolls   []want
+}
+
+// planWorkshopWants plans a workshop's own market buys at now, once per
+// workshopBuysGap (docs/crafter-market.md section 4): the base materials
+// the best workshopCrafts learned targets (craftplan.Targets on the board's
+// demand, workshopGear) lack from what it carries and stores, each chain
+// checked against the stock the ones before it leave (as workshopStock);
+// and the scroll of each target not learned that it neither carries nor
+// stores and whose book page has room, at most at the target's capped
+// value (recipeWorth). Nothing before the private warehouse was looked at.
+func (b *Brain) planWorkshopWants(now time.Time) {
+	c := &b.ws.buys
+	if !b.workshops() || now.Before(c.next) {
+		return
+	}
+	*c = workshopBuys{next: now.Add(workshopBuysGap)}
+	st := &b.wh.private
+	if !st.Known {
+		return
+	}
+	carried := b.craftStock()
+	stock := make(map[int32]int64)
+	for _, r := range st.Contents {
+		stock[r.TemplateID] += int64(r.Count)
+	}
+	in := b.workshopInput(carried, stock)
+	left := in
+	left.Inventory, left.Stock = maps.Clone(carried), maps.Clone(stock)
+	lacks := make(map[int32]int32)
+	crafts := 0
+	for _, t := range craftplan.Targets(in, b.workshopGear()) {
+		if !t.Learned {
+			if w := b.scrollWant(t, stock); w.Count > 0 && !slices.ContainsFunc(c.scrolls, func(o want) bool { return o.Item == w.Item }) {
+				c.scrolls = append(c.scrolls, w)
+			}
+			continue
+		}
+		if crafts == workshopCrafts {
+			continue
+		}
+		need, ok := craftplan.Shortfall(left, craftplan.DefaultConfig(), t.Recipe, 1)
+		if !ok || need.Exhausted {
+			continue
+		}
+		crafts++
+		for _, g := range need.Takes {
+			id, n := g.ItemID, int64(g.Count)
+			from := min(n, left.Inventory[id])
+			left.Inventory[id] -= from
+			left.Stock[id] = max(0, left.Stock[id]-(n-from))
+		}
+		for _, g := range need.Lacks {
+			if g.ItemID != adenaID {
+				lacks[g.ItemID] += g.Count
+			}
+		}
+	}
+	c.carriedAt = make(map[int32]int32, len(lacks))
+	for _, id := range slices.Sorted(maps.Keys(lacks)) {
+		c.lacks = append(c.lacks, datapack.Ingredient{ItemID: id, Count: lacks[id]})
+		c.carriedAt[id] = b.carried(id)
+	}
+}
+
+// scrollWant is the market want of recipe target t's scroll, its count 0
+// when the workshop carries or stores it, its book page is full or the
+// target's capped value is none.
+func (b *Brain) scrollWant(t craftplan.Target, stock map[int32]int64) want {
+	most := b.recipeWorth(t)
+	if most <= 0 || t.Scroll == 0 || stock[t.Scroll] > 0 {
+		return want{}
+	}
+	if _, ok := b.world.Inventory.ByTemplate(t.Scroll); ok {
+		return want{}
+	}
+	dwarven, common := b.bookRoom()
+	book := &b.world.Recipes
+	if r := b.cfg.Travel.recipes[t.Recipe]; r.Dwarven && len(book.Dwarven) >= int(dwarven) || !r.Dwarven && len(book.Common) >= int(common) {
+		return want{}
+	}
+	return want{buyRow: buyRow{Item: t.Scroll, Count: 1}, tier: tierWorkshop, most: most}
+}
+
+// recipeWorth is the planner's capped value of recipe target t's scroll:
+// the target's value (craftplan.Target.Value) up to
+// SpotPolicy.RecipeValueMax.
+func (b *Brain) recipeWorth(t craftplan.Target) int64 {
+	return min(t.Value, b.persona.Spots.RecipeValueMax)
+}
+
+// workshopWants are the workshop tier's wants (planWorkshopWants): each
+// lack less what the bot carries of it over what it carried then, and the
+// recipe scrolls it still does not carry.
+func (b *Brain) workshopWants() []want {
+	c := &b.ws.buys
+	var out []want
+	for _, g := range c.lacks {
+		if n := g.Count - max(b.carried(g.ItemID)-c.carriedAt[g.ItemID], 0); n > 0 {
+			out = append(out, want{buyRow: buyRow{Item: g.ItemID, Count: n}, tier: tierWorkshop})
+		}
+	}
+	for _, w := range c.scrolls {
+		if _, ok := b.world.Inventory.ByTemplate(w.Item); !ok {
+			out = append(out, w)
+		}
+	}
+	return out
+}
+
+// customerDemand is what a customer last published to the board's demand
+// (publishDemand). It is owned by the brain goroutine.
+type customerDemand struct {
+	next time.Time
+	sent []demandPiece
+}
+
+// publishDemand publishes a customer's gear goal pieces to the market
+// board's demand at now (docs/crafter-market.md section 6), computed once
+// per demandGap and sent only when they changed. A workshop is no customer.
+// The board drops them when the bot stops (StoreRegistry.leave).
+func (b *Brain) publishDemand(now time.Time) {
+	r, d, self := b.cfg.Market, &b.demand, b.world.Self.ObjectID
+	if r == nil || self == 0 || b.workshops() || now.Before(d.next) {
+		return
+	}
+	d.next = now.Add(demandGap)
+	pieces := b.demandPieces()
+	if slices.Equal(pieces, d.sent) {
+		return
+	}
+	r.setDemand(self, pieces)
+	d.sent = pieces
+}
+
+// demandPieces are the gear goal's pieces (gearGoal) as board demand: the
+// most the bot pays for each (marketCap) and the recipe that makes it
+// (recipeFor). A piece with no cap is left out: no store sells it to the
+// bot.
+func (b *Brain) demandPieces() []demandPiece {
+	goal, _ := b.gearGoal()
+	var out []demandPiece
+	for _, id := range goal {
+		if most, ok := b.marketCap(id, 0); ok && most > 0 {
+			out = append(out, demandPiece{item: id, most: most, recipe: b.recipeFor(id)})
+		}
+	}
+	return out
+}
+
+// recipeFor is the recipe making product: the lowest level one, then the
+// lowest id; 0 for none.
+func (b *Brain) recipeFor(product int32) int32 {
+	var low *datapack.Recipe
+	for _, r := range b.cfg.Travel.recipes {
+		if r.Product.ItemID == product && (low == nil || r.Level < low.Level || r.Level == low.Level && r.ID < low.ID) {
+			low = &r
+		}
+	}
+	if low == nil {
+		return 0
+	}
+	return low.ID
+}
