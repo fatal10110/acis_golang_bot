@@ -88,9 +88,16 @@ type SpotPolicy struct {
 	// EarnGiveUp is how long the earning mode (claimEarn) may go with no
 	// kill of the bot's own before it gives up (earnGaveUp, #772): the bot
 	// gives its spot back, claims none, walks to the nearest town and
-	// reports itself stuck (Status.Stuck) until its death penalty changes.
-	// A kill restarts the window. 0 never gives up. A persona default (D6).
+	// reports itself stuck (Status.Stuck) until its death penalty changes
+	// or EarnRetry passes. A kill restarts the window. 0 never gives up. A
+	// persona default (D6).
 	EarnGiveUp time.Duration
+	// EarnRetry is how long a give-up holds the bot in town before it
+	// retries the earning mode (#820); a retry that lands no kill either
+	// gives up again for twice the pause before, up to EarnRetryMax. A
+	// kill or a change of death penalty starts the next pause at EarnRetry
+	// again. 0 never retries. Persona defaults (D6).
+	EarnRetry, EarnRetryMax time.Duration
 	// HuntWeight, ProjectHuntWeight and RecipeValueMax rank the spots that
 	// fit by the hunt (huntValues, docs/crafter-market.md section 3) before
 	// the walk there: the worth an hour of the items the bot wants that
@@ -132,7 +139,8 @@ type SpotPolicy struct {
 // at a pack passes over its like (#281); five minutes at a spot with
 // nothing to fight moves it on (#360); three deaths in two hours, or one at
 // death penalty 3 or more, hold it off what killed it (#773); thirty
-// minutes of earning with no kill give the earning mode up (#772); the
+// minutes of earning with no kill give the earning mode up (#772) for two
+// hours, then four, then eight at most, before each retry (#820); the
 // hunt weighs a workshop's wanted drops at 1 and a project's at 2, a
 // recipe scroll at most 200,000 adena (#788). The model bound takes the
 // build's margin (Margin 0).
@@ -142,7 +150,7 @@ func defaultSpotPolicy() SpotPolicy {
 		MaxTravel: 20000, Wander: 40000, Overflow: true, Beside: true,
 		Crowd: 4, AvoidFor: 10 * time.Minute, Idle: 5 * time.Minute, DeathAvoid: 30 * time.Minute, Leash: 1500,
 		PackShare: 0.8, DeathRun: 3, DeathWindow: 2 * time.Hour, DeathPenalty: 3,
-		EarnGiveUp: 30 * time.Minute,
+		EarnGiveUp: 30 * time.Minute, EarnRetry: 2 * time.Hour, EarnRetryMax: 8 * time.Hour,
 		HuntWeight: 1, ProjectHuntWeight: 2, RecipeValueMax: 200_000,
 	}
 }
