@@ -3,6 +3,7 @@ package botclient
 import (
 	"math/rand/v2"
 	"reflect"
+	"slices"
 	"testing"
 	"time"
 
@@ -273,6 +274,28 @@ func TestProjectPrivateDeposit(t *testing.T) {
 	}
 }
 
+// TestProjectNextKeeper checks that the visit's request, ended at a keeper
+// whose pages link no private warehouse (Rant, a freightman), goes at once
+// to the next keeper with the same deposit.
+func TestProjectNextKeeper(t *testing.T) {
+	b := newProjectKeeperBrain(t)
+	b.wh.private.Known = true
+	m := b.cfg.Travel
+	m.spawns[rantNPC], m.keepers[rantNPC] = []Point{{X: 100}}, true
+	b.world.Apply(NPCInfo{ObjectID: rantObj, NPCID: rantNPC, Pos: Point{X: 100}}, t0)
+	runTrainerSteps(t, b, []trainerStep{
+		{name: "select Rant", wantRule: "warehouse", wantKind: actSelect},
+		{name: "talk", at: time.Second, events: []Event{MyTargetSelected{ObjectID: rantObj}}, wantRule: "warehouse", wantKind: actTalk},
+		{name: "chat link", at: 2 * time.Second, events: []Event{keeperPage(rantObj, "Chat 1")}, wantRule: "warehouse", wantKind: actBypass, wantPayload: chatBypass(rantObj, "1")},
+		{name: "freight page: talk again", at: 3 * time.Second, events: []Event{keeperPage(rantObj, "DepositF", "WithdrawF", "Chat 0")}, wantRule: "warehouse", wantKind: actTalk},
+		{name: "first page again: the next keeper", at: 4 * time.Second, events: []Event{keeperPage(rantObj, "Chat 1")}, wantRule: "warehouse", wantKind: actSelect},
+	})
+	want := []WarehouseRow{{TemplateID: projScroll, Count: 1, Object: 110}, {TemplateID: projPart, Count: 4, Object: 111}}
+	if !b.wh.noPrivate[rantNPC] || b.wh.v.npcID != keeperNPC || b.wh.from != sourceProject || !slices.Equal(b.wh.req.Deposit, want) {
+		t.Fatalf("marks %v, request %+v from %d at keeper %d; want Rant marked and the deposit %+v at keeper %d", b.wh.noPrivate, b.wh.req, b.wh.from, b.wh.v.npcID, want, keeperNPC)
+	}
+}
+
 // TestProjectQueue checks the visit's request (queueProject): a look first
 // while the private warehouse is unknown, the rows the fee pays for, none
 // back at a spot or with no project, and the withdrawal of the stored
@@ -291,6 +314,10 @@ func TestProjectQueue(t *testing.T) {
 			b.wh.private.Known = true
 			b.world.Apply(InventoryUpdate{Changes: []ItemChange{{State: ItemModified, Item: adenaStack(warehouseFee)}}}, t0)
 		}, privateReq(WarehouseRequest{Deposit: stock[:1]})},
+		// The spot rule claims a spot in the arrival's decision, before
+		// the visit queues: only arrived at it is the bot back.
+		{"spot claimed on the way out", func(b *Brain) { b.spot.held = true }, privateReq(WarehouseRequest{Look: true, Deposit: stock})},
+		{"back at a spot", func(b *Brain) { b.spot.held, b.spot.arrived = true, true }, WarehouseRequest{}},
 		{"no project", func(b *Brain) { b.endProject("test", false) }, WarehouseRequest{}},
 		{"not due", func(b *Brain) { b.proj.due = false }, WarehouseRequest{}},
 	}

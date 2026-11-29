@@ -787,10 +787,37 @@ func (b *Brain) storeManageList(e PrivateStoreManageListSell) {
 	}
 	switch st.step {
 	case storeAskManage:
-		st.candidates, st.step = e.Candidates, storeManage
+		st.candidates, st.step = sellCandidates(e), storeManage
 	case storeTitled, storeListed:
 		st.step = storeQuit
 	}
+}
+
+// sellCandidates is what an opening may list: the manage list's
+// candidates and the rows the server kept listed from the last session.
+// The server keeps a sell store's list after it closes and leaves a listed
+// unit out of the candidates (privatestore.ItemsToSell, RefreshSell), and a
+// new list replaces the kept one (FillSell lists on the emptied list), so
+// a listed row is a candidate again: a listed item the candidates hold
+// too (a stack listed in part) counts its listed units; any other is
+// added, its reference price in its price field as a candidate's.
+func sellCandidates(e PrivateStoreManageListSell) []StoreItem {
+	if len(e.Listed) == 0 {
+		return e.Candidates
+	}
+	out := slices.Clone(e.Candidates)
+	for _, l := range e.Listed {
+		if l.Count < 1 {
+			continue
+		}
+		if i := slices.IndexFunc(out, func(c StoreItem) bool { return c.ObjectID == l.ObjectID }); i >= 0 {
+			out[i].Count += l.Count
+			continue
+		}
+		l.Price = l.ReferencePrice
+		out = append(out, l)
+	}
+	return out
 }
 
 // storeSent moves the store on once action a went out at now.

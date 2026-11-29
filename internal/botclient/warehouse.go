@@ -484,7 +484,18 @@ func (b *Brain) ruleWarehouse(now time.Time) (Action, bool) {
 	if !b.wh.running && !b.startWarehouse(now) {
 		return Action{}, false
 	}
-	return b.stepWarehouse(now)
+	project, marks := b.wh.from == sourceProject, len(b.wh.noPrivate)
+	a, ok := b.stepWarehouse(now)
+	if project && !b.wh.running && len(b.wh.noPrivate) > marks {
+		// A keeper whose pages link no private warehouse (a freightman):
+		// the visit goes to the next unmarked one at once, as the
+		// valuables' round does.
+		b.proj.due = true
+		if b.queueProject(now); b.wh.running {
+			return b.stepWarehouse(now)
+		}
+	}
+	return a, ok
 }
 
 // stepWarehouse steps the running request, under rule "warehouse" or the

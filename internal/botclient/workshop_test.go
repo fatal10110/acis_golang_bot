@@ -420,6 +420,17 @@ func TestSessionSelector(t *testing.T) {
 			},
 		},
 		{
+			name: "every kind in turn while all have work", registered: []storeKind{storeSell, storeBuy, storeManufacture},
+			picks: []pick{
+				{work: [3]bool{true, true, true}, want: storeSell, wantOK: true},
+				{work: [3]bool{true, true, true}, want: storeBuy, wantOK: true},
+				{work: [3]bool{true, true, true}, want: storeManufacture, wantOK: true},
+				{work: [3]bool{true, true, true}, want: storeSell, wantOK: true},
+				{work: [3]bool{false, true, true}, want: storeBuy, wantOK: true},
+				{work: [3]bool{true, false, true}, want: storeManufacture, wantOK: true},
+			},
+		},
+		{
 			name: "forced workshop", registered: []storeKind{storeSell, storeManufacture},
 			picks: []pick{
 				{work: [3]bool{true, false, false}, force: true, want: storeManufacture, wantOK: true},

@@ -24,28 +24,29 @@ func (s *sessionSelector) register(k storeKind, hasWork func() bool) { s.work[k]
 func (s *sessionSelector) forceWorkshop() { s.workshop = true }
 
 // next picks the next session's kind, false for none: a forced workshop
-// session when the manufacture kind is registered; else, in order, sell,
-// buy, then manufacture, the first whose predicate holds, never the kind of
-// the last session while another kind has work.
+// session when the manufacture kind is registered; else the first kind
+// whose predicate holds in the order sell, buy, manufacture, counted from
+// the kind after the last session's and around: never the last kind while
+// another has work, and no kind with work waits more than two sessions (a
+// product no customer buys keeps the sell kind's work, and must not keep
+// the workshop from opening).
 func (s *sessionSelector) next() (storeKind, bool) {
 	forced := s.workshop
 	s.workshop = false
 	if forced && s.work[storeManufacture] != nil {
 		return s.pick(storeManufacture), true
 	}
-	var has []storeKind
-	for k, f := range s.work {
-		if f != nil && f() {
-			has = append(has, storeKind(k))
+	first := 0
+	if s.picked {
+		first = int(s.last) + 1
+	}
+	for i := range len(s.work) {
+		k := (first + i) % len(s.work)
+		if f := s.work[k]; f != nil && f() {
+			return s.pick(storeKind(k)), true
 		}
 	}
-	switch {
-	case len(has) == 0:
-		return 0, false
-	case s.picked && has[0] == s.last && len(has) > 1:
-		return s.pick(has[1]), true
-	}
-	return s.pick(has[0]), true
+	return 0, false
 }
 
 // pick records k as the last session's kind and returns it.

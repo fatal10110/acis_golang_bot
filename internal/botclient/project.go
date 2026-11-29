@@ -551,8 +551,8 @@ func (b *Brain) projectClanRows() []WarehouseRow {
 // step (projectOrderable) or a board workshop of the town could register
 // the scroll (handoverTarget, the hand-over); else the project waits
 // complete in the warehouse and the carried stock goes back there (section
-// 7.4, "Completion"). Back at a spot, with no project or no keeper, nothing
-// runs.
+// 7.4, "Completion"). Back at a spot (arrived at it, not only claimed),
+// with no project or no keeper, nothing runs.
 //
 // Pacing: the errand's own (rule "warehouse"): opens MinOpenGap apart, one
 // request per open, links through the bypass gate; a visit's requests are
@@ -564,7 +564,10 @@ func (b *Brain) queueProject(now time.Time) {
 		return
 	}
 	s.due = false
-	if b.projectScroll() == 0 || b.spot.farming() || len(b.cfg.Travel.keepers) == 0 {
+	// Back at a spot means arrived there: the spot rule claims the next
+	// spot in the arrival's own decision, after rule "supply", ahead of
+	// this visit.
+	if b.projectScroll() == 0 || b.spot.farming() && b.spot.arrived || len(b.cfg.Travel.keepers) == 0 {
 		return
 	}
 	req := WarehouseRequest{Anchor: b.world.Self.Position(now), Reach: b.persona.Warehouse.Reach}

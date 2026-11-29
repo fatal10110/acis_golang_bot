@@ -232,8 +232,12 @@ stand; release the place. A kind switch waits for the stand-up (`storeStandSettl
 **Which kind** (the selector, CM8a; each kind registers a has-work predicate). At each session
 start, in order: **sell** while it carries unlisted products;
 **buy** while a shortfall material it holds a unit of is listable and the adena past the reserve
-covers at least one row; else **workshop** (any recipe in the book). Never the same kind twice in a
-row while another kind has work; the session right after a hand-over registration is always a
+covers at least one row; else **workshop** (any recipe in the book). The order counts from the
+kind after the last session's and around (#799): never the same kind twice in a row while another
+kind has work, and no kind with work waits more than two sessions, so a product no customer buys
+(the sell kind's work stays) does not keep the workshop from opening. The server keeps a sell
+store's list after it closes and leaves the listed units out of the next manage list's candidates;
+a new list replaces it, so the kept rows are candidates again. The session right after a hand-over registration is always a
 **workshop** (7.4). A claimed hand-over ends the current session at once (CM18 adds a hand-over check to
 `storeRules`, which today reads no board, `rules.go:712-718`) and keeps the bot out of any store
 for `HandoverWait` (2 min) or until the trade ends.
@@ -384,7 +388,11 @@ the ingredients in the warehouse while it collects.
   material's and intermediate's count; its **stock** is what the bot carries plus its warehouse
   holds of them.
 - **Warehouse.** The keep hook keeps the scroll and every needed ingredient (never sold, listed or
-  offered). Each town visit queues a private deposit (1.1). A clan member with a clan crafter on
+  offered). Each town visit queues a private deposit (1.1). The visit belongs to the arrival: it
+  still runs after the spot rule has claimed the next spot, and stops only once the bot is back
+  at that spot. When the nearest keeper has no private warehouse (a freightman such as Rant in
+  Talking Island), the visit marks that keeper and moves on to the next one at once, as the
+  valuables' round does. A clan member with a clan crafter on
   the board also keeps them in its **private** warehouse while collecting: the M9 planner takes
   from the shared pool and could use a partial stock for its own chains
   (`internal/craftplan/craftplan.go:139-157`). Only once the stock covers the need does it deposit
