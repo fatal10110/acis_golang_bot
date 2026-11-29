@@ -308,17 +308,23 @@ func (b *Brain) projectMargin(id int32) (int64, bool) {
 // inv and private warehouse stock: every recipe in the book, at any level
 // (projectCraftLevel), in the own-stock mode.
 func (b *Brain) projectInput(inv, stock map[int32]int64) craftplan.Input {
-	m, s := b.cfg.Travel, &b.proj
-	if s.book == nil {
-		s.book = slices.Sorted(maps.Keys(m.recipes))
-	}
+	m := b.cfg.Travel
 	if stock == nil {
 		stock = map[int32]int64{}
 	}
 	return craftplan.Input{
-		Inventory: inv, Stock: stock, Recipes: m.recipes, Prices: m.prices, Book: s.book,
+		Inventory: inv, Stock: stock, Recipes: m.recipes, Prices: m.prices, Book: b.recipeBook(),
 		DwarvenLevel: projectCraftLevel, CommonLevel: projectCraftLevel,
 	}
+}
+
+// recipeBook is every recipe id of the datapack, ascending, built once.
+func (b *Brain) recipeBook() []int32 {
+	s := &b.proj
+	if s.book == nil {
+		s.book = slices.Sorted(maps.Keys(b.cfg.Travel.recipes))
+	}
+	return s.book
 }
 
 // projectKeeps reports whether the open project keeps item template id

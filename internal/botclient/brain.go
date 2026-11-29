@@ -350,6 +350,8 @@ type Brain struct {
 	// board is the brain's copy of the market board (Config.Market,
 	// readBoard).
 	board marketView
+	// chain is the workshop chain the market errand orders (chainTick).
+	chain craftChain
 	// meter is what the bot spends of each consumable in combat
 	// (Persona.Supply).
 	meter useMeter
@@ -685,6 +687,7 @@ func (b *Brain) handle(batch []Event, now time.Time) error {
 			b.dyeRefused(e.ID, now)
 			b.lootRefused(e.ID, now)
 			b.servitorRefused(e.ID, now)
+			b.orderEvent(ev, now)
 		case ExAutoSoulShot:
 			if e.Enabled {
 				delete(b.shotOff, e.TemplateID)
@@ -849,6 +852,7 @@ func (b *Brain) handle(batch []Event, now time.Time) error {
 			b.dyeSettled()
 			b.shopEvent(ev)
 			b.marketEvent(ev)
+			b.orderEvent(ev, now)
 			b.warehouseEvent(ev, now)
 		case WarehouseDepositList, WarehouseWithdrawList:
 			b.warehouseEvent(ev, now)
@@ -873,6 +877,8 @@ func (b *Brain) handle(batch []Event, now time.Time) error {
 			b.readListing(e, now)
 		case PrivateStoreListBuy:
 			b.marketEvent(ev)
+		case RecipeShopSellList, RecipeShopItemInfo:
+			b.orderEvent(ev, now)
 		}
 		switch {
 		case !pvpAt.IsZero():
@@ -1207,6 +1213,7 @@ func (b *Brain) send(a Action, now time.Time) (bool, error) {
 	b.ench.sent(a, now)
 	b.shop.sent(a, now)
 	b.market.sent(a, now)
+	b.orderSent(a, now)
 	b.wh.sent(a, now)
 	b.learn.sent(a, &b.world.Recipes, now)
 	b.craftSent(a, now)

@@ -406,6 +406,11 @@ const (
 	actStoreBuy
 	// actStoreSell sells junk to a buy store (market_sell.go).
 	actStoreSell
+	// actOrder orders a craft at a workshop (RequestRecipeShopMakeItem),
+	// actMakeInfo asks a workshop's crafter's MP
+	// (RequestRecipeShopMakeInfo) (market_order.go).
+	actOrder
+	actMakeInfo
 	// actAnswer is a craft order's answer (a whisper or a clan chat line),
 	// actAnnounce a finished GM order's clan chat line (craftorder.go).
 	actAnswer
@@ -515,10 +520,12 @@ func (a Action) gate() gate {
 		return gateDrop
 	case actMultiSellChoose:
 		return gateMultiSell
-	case actCraft, actCrystallize:
+	case actCraft, actCrystallize, actOrder:
 		// RequestCrystallizeItem has no server gate (network/client_dispatch.go
 		// registers it whenLive, no flood protector): the crafter sends one
 		// per answer or crystallizeTimeout, and it keeps the craft gate.
+		// A workshop order shares the server's ManufactureDelay with self
+		// crafts (network/privatestore_dispatch.go).
 		return gateCraft
 	}
 	return gateNone
@@ -760,6 +767,7 @@ func (b *Brain) decide(now time.Time) (string, Action) {
 	b.syncValuables(now)
 	b.endStaleRound(now)
 	b.listingsTick(now)
+	b.chainTick(now)
 	b.summonReady = b.summonGate()
 	b.karmaTick(now)
 	karma := b.world.Self.Karma > 0

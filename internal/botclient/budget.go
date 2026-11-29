@@ -16,6 +16,11 @@ const (
 	// the dyes of the symbols the bot draws next (dyeWants), above the
 	// reserve floor.
 	tierGear
+	// tierChain is the workshop chain's base materials (chainLacks): the
+	// ones a spawned merchant sells in the shop errand, the others in the
+	// market errand at most at their reference price, above the reserve
+	// floor (docs/crafter-market.md 7.3).
+	tierChain
 	// tierComfort tops the supplies up (comfortWants), above the reserve
 	// floor. A visit saving for the gear goal skips it.
 	tierComfort
@@ -59,8 +64,9 @@ func (b *Brain) floor(t tier) int64 {
 // supplies tier (recoveryWants, the wanted spellbooks it lacks, by id, the
 // restocks of its class under their minimum, in persona order, then
 // shotWants, supplyWants, arrowWants, reagentWants and extraWants), then the gear tier
-// (gearWants, then dyeWants), then, with comfort, the comfort tier
-// (comfortWants).
+// (gearWants, then dyeWants), then the chain tier (the workshop chain's
+// base materials merchants sell, chainLacks), then, with comfort, the
+// comfort tier (comfortWants).
 func (b *Brain) wants(comfort bool) []want {
 	p := &b.persona.Shop
 	var out []want
@@ -99,6 +105,7 @@ func (b *Brain) wants(comfort bool) []want {
 	for _, r := range dyes {
 		out = append(out, want{buyRow: r, tier: tierGear, whole: true, keep: fee})
 	}
+	add(tierChain, b.chainLacks(true))
 	if comfort {
 		add(tierComfort, b.comfortWants())
 	}

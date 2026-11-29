@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/fatal10110/acis_golang_bot/internal/botwire"
+	"github.com/fatal10110/acis_golang_bot/internal/datapack"
 )
 
 // Store buying timing and reach (docs/items.md section 8).
@@ -45,14 +46,24 @@ type MarketPolicy struct {
 	// how long a template's price is held once its last listing is gone
 	// (marketBook); 0 caches none.
 	ListingTTL time.Duration
+	// MaxOrders is the most crafts one workshop visit orders
+	// (docs/crafter-market.md 7.3); 0 orders at no workshop.
+	MaxOrders int
+	// MPWait is how long the bot waits beside a workshop for its crafter's
+	// MP to pay a step's cost before it leaves.
+	MPWait time.Duration
 }
 
 // defaultMarketPolicy pays up to 1.5 times the reference price, visits a
 // store at most every 10 minutes, peeks at most every 2 minutes and keeps
 // a list read 30 minutes (docs/items.md section 8, docs/crafter-market.md
-// section 7.1).
+// section 7.1), orders at most 40 crafts a workshop visit and waits at most
+// 3 minutes for a crafter's MP (section 7.3).
 func defaultMarketPolicy() MarketPolicy {
-	return MarketPolicy{MaxOverReference: 150, Cooldown: 10 * time.Minute, PeekGap: 2 * time.Minute, ListingTTL: 30 * time.Minute}
+	return MarketPolicy{
+		MaxOverReference: 150, Cooldown: 10 * time.Minute, PeekGap: 2 * time.Minute, ListingTTL: 30 * time.Minute,
+		MaxOrders: 40, MPWait: 3 * time.Minute,
+	}
 }
 
 // marketStep is the answer a store visit waits for.
@@ -65,17 +76,23 @@ const (
 	// marketBuying waits for the deal's InventoryUpdate: a purchase from
 	// a sell store, or a sale to a buy store.
 	marketBuying
+	// marketOrdering waits for the 0xda that ends a workshop order
+	// (orderEvent).
+	marketOrdering
 )
 
 // marketVisit is the bot's errand at another player's sell store, or at a
 // buy store it sells junk to (buyer, startSale), rule 9 errand "market".
-// It is owned by the brain goroutine. v.obj is the owner's object id, 0
-// for no visit; v keeps the legs toward it (closeIn).
+// Or the bot's orders at a workshop (workshop, startOrder,
+// docs/crafter-market.md 7.3). It is owned by the brain goroutine. v.obj
+// is the owner's object id, 0 for no visit; v keeps the legs toward it
+// (closeIn).
 type marketVisit struct {
 	v    npcVisit
 	step marketStep
-	// buyer is set for a visit to a buy store.
-	buyer bool
+	// buyer is set for a visit to a buy store, workshop for one to a
+	// workshop.
+	buyer, workshop bool
 	// waitUntil is when the answer step waits for is given up on.
 	waitUntil time.Time
 	// list is the sell store window the server opened and the bot has not
@@ -87,6 +104,23 @@ type marketVisit struct {
 	// cooled are the owners visited, by object id, until when they are
 	// left alone (MarketPolicy.Cooldown).
 	cooled holds[int32]
+	// A workshop visit's state (orderAction): listed once its window
+	// came; mp is its crafter's MP the last 0xd9 or 0xda showed; orders
+	// counts the orders sent; next is the step to order, picked while
+	// picked holds; outcome is what the order in flight's messages told;
+	// missing is the last step refused with MissingS2S1; invSeen holds
+	// once an inventory update came since the last order; nextOrder is the
+	// least time of the next order, mpUntil the end of the MP wait (zero
+	// while none runs), nextInfo the least time of the next 0xb5 and
+	// invUntil the end of the wait for a craft's inventory update (zero
+	// while none runs).
+	listed, picked, invSeen                bool
+	mp                                     int32
+	orders                                 int
+	next                                   datapack.Recipe
+	outcome                                orderOutcome
+	missing                                int32
+	nextOrder, mpUntil, nextInfo, invUntil time.Time
 }
 
 // active reports whether a visit runs.
@@ -113,6 +147,11 @@ func (m *marketVisit) sent(a Action, now time.Time) {
 		m.step, m.waitUntil = marketAsked, now.Add(marketReplyTimeout)
 	case actStoreBuy, actStoreSell:
 		m.step, m.list, m.sale, m.waitUntil = marketBuying, nil, nil, now.Add(marketReplyTimeout)
+	case actOrder:
+		m.orders++
+		m.step, m.outcome, m.waitUntil, m.invSeen = marketOrdering, orderSilent, now.Add(marketReplyTimeout), false
+	case actMakeInfo:
+		m.nextInfo = now.Add(makeInfoGap)
 	}
 }
 
@@ -140,13 +179,19 @@ func sellsToBot(o *Object) bool {
 // over the merchant's buy-back (startSale): the visit reads the store's
 // PrivateStoreListBuy instead and answers it with one
 // RequestPrivateStoreSell (saleRows).
+//
+// With nothing to buy, a bot whose chain (planChain) has a step it carries
+// the materials and fee of visits a workshop in sight that lists the
+// chain's recipe (startOrder) and orders from the window its click opens
+// (orderAction); else it may peek at a workshop (startWorkshopPeek). A
+// workshop's reply times out after marketReplyTimeout too.
 func (b *Brain) ruleMarket(now time.Time) (Action, bool) {
 	m := &b.market
-	if b.world.Self.InCombat || (!m.active() && !b.startSale(now) && !b.startMarket(now) && !b.startPeek(now)) {
+	if b.world.Self.InCombat || (!m.active() && !b.startSale(now) && !b.startMarket(now) && !b.startOrder(now) && !b.startPeek(now) && !b.startWorkshopPeek(now)) {
 		return Action{}, false
 	}
 	cooldown := b.persona.Market.Cooldown
-	if o := b.world.object(m.v.obj); m.buyer && !buysFromBot(o) || !m.buyer && !sellsToBot(o) {
+	if o := b.world.object(m.v.obj); m.workshop && !worksForBot(o) || m.buyer && !buysFromBot(o) || !m.buyer && !m.workshop && !sellsToBot(o) {
 		// Out of sight, closed, sold out, dead or flagged meanwhile.
 		m.end(now, cooldown)
 		return Action{}, false
@@ -173,6 +218,9 @@ func (b *Brain) ruleMarket(now time.Time) (Action, bool) {
 		}
 		m.end(now, cooldown)
 		return Action{}, false
+	}
+	if m.workshop && m.listed {
+		return b.orderAction(now)
 	}
 	if a, ok := b.closeIn(&m.v, marketArrive, now); ok {
 		return a, true
@@ -229,7 +277,9 @@ func (b *Brain) startMarket(now time.Time) bool {
 // under SupplyPolicy.Refill percent, up to the target, wherever it is
 // sold, then the CP stock's difference (cpShort) as one want of CP
 // Potions a Greater one counts cpGreaterUnits of (storeUnits); then the
-// gear tier, the gear goal's pieces (gearGoal).
+// gear tier, the gear goal's pieces (gearGoal); then the chain tier, the
+// workshop chain's base materials no spawned merchant sells (chainLacks),
+// bought at most at their reference price (offers).
 func (b *Brain) marketWants() []want {
 	var out []want
 	for _, s := range b.supplies() {
@@ -243,6 +293,9 @@ func (b *Brain) marketWants() []want {
 	goal, _ := b.gearGoal()
 	for _, id := range goal {
 		out = append(out, want{buyRow: buyRow{Item: id, Count: 1}, tier: tierGear})
+	}
+	for _, r := range b.chainLacks(false) {
+		out = append(out, want{buyRow: r, tier: tierChain})
 	}
 	return out
 }
@@ -302,7 +355,7 @@ func (b *Brain) marketRows(l PrivateStoreListSell) []storeRow {
 			}
 		}
 		need := int64(w.Count)
-		for _, it := range b.offers(l, w.Item) {
+		for _, it := range b.offers(l, w.Item, w.tier == tierChain) {
 			u := int64(storeUnits(w.Item, it.TemplateID))
 			n := min(need/u, int64(it.Count))
 			if it.Price > 0 {
@@ -333,14 +386,23 @@ func (b *Brain) marketRows(l PrivateStoreListSell) []storeRow {
 // offers are the rows of window l listing a template that counts toward
 // want item (storeUnits) at or under its own price cap (marketCap),
 // cheapest per unit first, and of an equal price per unit the one worth
-// more units first: for the CP want, cheapest per CP, Greater first.
-func (b *Brain) offers(l PrivateStoreListSell, item int32) []StoreItem {
+// more units first: for the CP want, cheapest per CP, Greater first. With
+// atRef (the chain tier) the cap is at most the reference price.
+func (b *Brain) offers(l PrivateStoreListSell, item int32, atRef bool) []StoreItem {
 	var out []StoreItem
 	for _, it := range l.Items {
 		if storeUnits(item, it.TemplateID) == 0 || it.Count < 1 || it.Price < 0 {
 			continue
 		}
-		if limit, ok := b.marketCap(it.TemplateID, it.ReferencePrice); ok && int64(it.Price) <= limit {
+		limit, ok := b.marketCap(it.TemplateID, it.ReferencePrice)
+		if atRef {
+			ref := it.ReferencePrice
+			if ref <= 0 {
+				ref = b.cfg.Travel.prices[it.TemplateID]
+			}
+			limit, ok = min(limit, int64(ref)), ok && ref > 0
+		}
+		if ok && int64(it.Price) <= limit {
 			out = append(out, it)
 		}
 	}

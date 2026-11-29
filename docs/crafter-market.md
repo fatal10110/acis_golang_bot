@@ -354,6 +354,14 @@ workshop's listed recipes and Create Item:
 - MissingS2S1 re-plans; a reply timeout (5 s) ends the visit; a failed roll is counted and the
   chain re-planned. Crystal C comes through the chain tier from a workshop's sell store (section 4), or
   the chain waits.
+- As built (#793): orders go `craftGap` (500 ms, the craft gate the self crafts use, over
+  `ManufactureDelay`) plus 200-400 ms apart, and at least 400 ms after the last 0xda so the
+  craft's inventory change is in. A 0xda with no outcome message (a busy, dead or under-levelled
+  crafter: ActionFailed or nothing, `craft.MakeFor`) or NotEnoughAdena ends the visit, as does a
+  second MissingS2S1 for the same step. The customer's failed roll is message 1150
+  (S1FailedToCreateS2ForS3Adena), not 719. The chain's merchant-sold base materials are bought by
+  the shop errand in the chain tier, after the gear tier, rather than as Extra supplies in the
+  supplies tier, so a chain never starves the bot's own supplies or its gear.
 - A customer without the scroll keeps what it loots for the chain but does not change spots for it
   (Q6).
 
