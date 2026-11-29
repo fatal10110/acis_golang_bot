@@ -75,15 +75,18 @@ func (b *Brain) boardTown(now time.Time) (int, bool) {
 
 // handoverTarget reports whether a board workshop of town could register
 // the open project's scroll and covers its chain over inventory inv and
-// private warehouse stock by its Create Item and max MP (workshopNeed,
-// listed false): a workshop listing of another bot in that town.
+// private warehouse stock by its Create Item and max MP and by listing
+// every step but the scroll's recipe (workshopNeed): a workshop listing of
+// another bot in that town. A chain with a step no such workshop lists
+// waits complete in the warehouse (7.4, "Completion" step 3, #831): the
+// customer could not order it after the hand-over.
 func (b *Brain) handoverTarget(town int, inv, stock map[int32]int64, now time.Time) bool {
 	id, self := b.cfg.projects.open.Recipe, b.world.Self.ObjectID
 	for _, l := range b.readBoard(now).listings {
 		if l.kind != storeManufacture || l.town != town || l.owner == self {
 			continue
 		}
-		if need, ok := b.workshopNeed(b.boardWorkshop(l), id, inv, stock, false); ok && covered(need.Lacks) {
+		if need, ok := b.workshopNeed(b.boardWorkshop(l), id, inv, stock, id); ok && covered(need.Lacks) {
 			return true
 		}
 	}
@@ -148,7 +151,7 @@ func (b *Brain) ruleHandover(now time.Time) (Action, bool) {
 // of the board, no clan crafter taking the project, the scroll carried,
 // the stock covering the chain, no known workshop listing every step
 // (projectOrderable) and a board workshop of the town that could register
-// the scroll (handoverTarget).
+// the scroll and lists every other step (handoverTarget).
 func (b *Brain) postProjectHandover(now time.Time) bool {
 	h := &b.hand
 	if !h.post || !b.projectsOn() || b.cfg.projects.open.Recipe == 0 || b.memberActive() {

@@ -66,10 +66,10 @@ func (b *Brain) clearProjectPlan() {
 // projectWorkshop is recipe's chain planned from inventory inv and private
 // warehouse stock at the first known workshop that covers every step
 // (section 7.4, "buying waits for a capable workshop"): a board workshop
-// listing by its crafter's Create Item and max MP, whatever recipes it
-// lists (a board workshop can register the scroll, #797), then a seen
-// player workshop no listing names only by listing every step
-// (chainNeed). false when none does.
+// listing by its crafter's Create Item and max MP and by listing every step
+// but recipe (a board workshop can register the scroll, #797, but only the
+// scroll, #831), then a seen player workshop no listing names only by
+// listing every step (chainNeed). false when none does.
 func (b *Brain) projectWorkshop(recipe int32, inv, stock map[int32]int64, now time.Time) (craftplan.Need, bool) {
 	board := make(map[int32]bool)
 	for _, l := range b.readBoard(now).listings {
@@ -77,7 +77,7 @@ func (b *Brain) projectWorkshop(recipe int32, inv, stock map[int32]int64, now ti
 			continue
 		}
 		board[l.owner] = true
-		if need, ok := b.workshopNeed(b.boardWorkshop(l), recipe, inv, stock, false); ok {
+		if need, ok := b.workshopNeed(b.boardWorkshop(l), recipe, inv, stock, recipe); ok {
 			return need, true
 		}
 	}
