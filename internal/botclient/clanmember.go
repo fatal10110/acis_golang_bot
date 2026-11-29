@@ -24,6 +24,10 @@ type memberState struct {
 	askedAt time.Time
 	orders  map[int32]int64
 	lease   bool
+	// project is the recipe project whose stock the visit's deposit
+	// carries to the clan warehouse (projectClanRows), 0 for none: its M9
+	// order is posted once the deposit is in.
+	project int32
 	// skipWithdraw leaves the withdrawal out of the next visit after one
 	// the server left unanswered (no warehouse privilege): a silent
 	// refusal fails the whole request, and the deposit must not wait on a
@@ -416,6 +420,10 @@ func (b *Brain) memberWant(now time.Time) WarehouseRequest {
 	st.skipWithdraw = false
 	orders := b.memberOrders()
 	req.Deposit = b.memberDeposit(orders)
+	st.project = 0
+	if rows := b.projectClanRows(); len(rows) > 0 {
+		req.Deposit, st.project = append(req.Deposit, rows...), b.cfg.projects.open.Recipe
+	}
 	if req.empty() {
 		if lease {
 			board.ReleaseLease(clan, self)
@@ -430,8 +438,9 @@ func (b *Brain) memberWant(now time.Time) WarehouseRequest {
 // ruleMember is the member option's rule "member", after the warehouse
 // errand: once the visit's request ended it settles it with the board. It
 // lowers the member's credited counts by what the withdrawal moved, posts
-// the shot orders whose ore the deposit moved with their materials in, and
-// gives the warehouse lease back. It never takes the turn.
+// the shot orders whose ore the deposit moved with their materials in and
+// the recipe project's order (projectToClan), and gives the warehouse lease
+// back. It never takes the turn.
 func (b *Brain) ruleMember(now time.Time) (Action, bool) {
 	st := &b.member
 	if !st.asked || b.wh.running {
@@ -470,7 +479,8 @@ func (b *Brain) ruleMember(now time.Time) (Action, bool) {
 				board.MaterialsIn(clan, id)
 			}
 		}
+		b.projectToClan(moved)
 	}
-	st.asked, st.orders, st.lease, st.fees = false, nil, false, 0
+	st.asked, st.orders, st.lease, st.fees, st.project = false, nil, false, 0, 0
 	return Action{}, false
 }

@@ -45,6 +45,9 @@ const (
 	// (docs/pvp/finding.md "Sources"), for a persona that takes duels: it
 	// never reaches the authority.
 	cmdDuel
+	// cmdAbandon is a GM's order to abandon the open recipe project
+	// (docs/crafter-market.md section 7.4, "Abandon").
+	cmdAbandon
 )
 
 // command is a parsed whispered command; spot is the argument of "go",
@@ -57,7 +60,7 @@ type command struct {
 }
 
 // parseCommand reads text as a command: one of "follow", "assist", "stay",
-// "go <spot>", "invite me", "leave", "logout", "join" and "craft <item
+// "go <spot>", "invite me", "leave", "logout", "join", "abandon" and "craft <item
 // name> [count]", in any case, with any spacing around and between the words.
 // Any other text is no command.
 func parseCommand(text string) (command, bool) {
@@ -85,6 +88,8 @@ func parseCommand(text string) (command, bool) {
 			return command{kind: cmdJoin}, true
 		case "duel":
 			return command{kind: cmdDuel}, true
+		case "abandon":
+			return command{kind: cmdAbandon}, true
 		}
 		return command{}, false
 	}
@@ -238,6 +243,8 @@ func (b *Brain) obey(v verdict, now time.Time) {
 		}
 	case cmdCraft:
 		b.craftOrder(v.tell, OrderByGM, now)
+	case cmdAbandon:
+		b.abandonProject()
 	case cmdLogout:
 		b.logout.commanded = true
 		if !b.logout.requested {

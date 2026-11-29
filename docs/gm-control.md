@@ -13,6 +13,7 @@ authority check. The sender is the object id the server writes into the line, ne
 | `invite me` | Whispers `invite me` back. The bot invites nobody, so the GM invites it and stays the leader. |
 | `leave` | Leaves its party (nothing is sent outside a party). |
 | `logout` | Logs out and stops the bot: it stays out until the swarm restarts. |
+| `abandon` | Abandons the bot's open recipe project (`docs/crafter-market.md` section 7.4): the scroll and stock stay where they are, only the keep mark goes, and that recipe starts no project again until the process restarts. |
 
 `follow`, `assist` and `go` cancel `stay`; `follow` cancels `go`. Orders last until the bot's
 session ends.

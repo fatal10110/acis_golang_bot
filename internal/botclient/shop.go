@@ -587,9 +587,10 @@ func (b *Brain) junk() map[int32]Item {
 // ones included), the PvP cures and CP potions (keepsPvPItem), the arrows
 // the wielded bow and the one worn next shoot, the shots keepsShot keeps,
 // spellbooks wanted or held for a learn and the enchant scrolls of a grade
-// the bot wears (keepsScroll).
+// the bot wears (keepsScroll); and the open recipe project's scroll and
+// chain materials (projectKeeps), which so win over a valuable (D57 Q9).
 func (b *Brain) keeps(id int32) bool {
-	return id == adenaID || slices.Contains(b.persona.Shop.Keep, id) || b.uses(id)
+	return id == adenaID || slices.Contains(b.persona.Shop.Keep, id) || b.uses(id) || b.projectKeeps(id)
 }
 
 // uses reports whether the bot keeps item template id for its own use:
