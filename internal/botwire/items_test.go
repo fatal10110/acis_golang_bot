@@ -128,7 +128,7 @@ func TestDecodeExtendedDropped(t *testing.T) {
 	for _, raw := range [][]byte{
 		{0xfe},
 		{0xfe, 0x12},
-		{0xfe, 0x2e, 0x00, 1, 2, 3}, // ExSendManorList's sub-opcode
+		{0xfe, 0x1b, 0x00, 1, 2, 3}, // ExSendManorList's sub-opcode
 		{0xfe, 0x49, 0x00},          // ExUseSharedGroupItem, too short for its layout
 		{0xfe, 0x12, 0x01, 1, 2, 3}, // 0x0112: only the low byte matches
 	} {

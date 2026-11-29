@@ -334,6 +334,50 @@ const (
 	OpGameRequestPrivateStoreBuy        = 0x79
 )
 
+// Private buy store, both directions: PrivateStoreManageListBuy,
+// PrivateStoreListBuy and PrivateStoreMsgBuy (serverpackets/privatestore.go),
+// RequestPrivateStoreManageBuy, SetPrivateStoreListBuy,
+// RequestPrivateStoreQuitBuy, SetPrivateStoreMsgBuy and
+// RequestPrivateStoreSell (clientpackets/privatestore.go). The server's
+// 0xb7 shares its byte with the client's RequestRecipeShopManagePrev, which
+// the bot never sends.
+const (
+	OpGamePrivateStoreManageListBuy = 0xb7
+	OpGamePrivateStoreListBuy       = 0xb8
+	OpGamePrivateStoreMsgBuy        = 0xb9
+
+	OpGameRequestPrivateStoreManageBuy = 0x90
+	OpGameSetPrivateStoreListBuy       = 0x91
+	OpGameRequestPrivateStoreQuitBuy   = 0x93
+	OpGameSetPrivateStoreMsgBuy        = 0x94
+	OpGameRequestPrivateStoreSell      = 0x96
+)
+
+// Private manufacture store (workshop), both directions:
+// RecipeShopManageList, RecipeShopSellList, RecipeShopItemInfo and
+// RecipeShopMsg (serverpackets/privatestore.go),
+// RequestRecipeShopMessageSet, RequestRecipeShopListSet,
+// RequestRecipeShopManageQuit, RequestRecipeShopMakeInfo and
+// RequestRecipeShopMakeItem (clientpackets/privatestore.go). The workshop
+// opens through RequestActionUse (ActionDwarvenManufacture,
+// ActionCommonManufacture).
+const (
+	OpGameRecipeShopManageList = 0xd8
+	OpGameRecipeShopSellList   = 0xd9
+	OpGameRecipeShopItemInfo   = 0xda
+	OpGameRecipeShopMsg        = 0xdb
+
+	OpGameRequestRecipeShopMessageSet = 0xb1
+	OpGameRequestRecipeShopListSet    = 0xb2
+	OpGameRequestRecipeShopManageQuit = 0xb3
+	OpGameRequestRecipeShopMakeInfo   = 0xb5
+	OpGameRequestRecipeShopMakeItem   = 0xb6
+)
+
+// ExStorageMaxCount (serverpackets/exstorage_max_count.go), extended
+// (0xfe): the player's storage limits.
+const OpGameExStorageMaxCount uint16 = 0x002e
+
 // The Olympiad match packets (serverpackets/olympiad_match.go), extended
 // (0xfe): a competitor's match window and its mode. ExOlympiadSpelledInfo
 // (0x2a) goes to spectators only, and the bot never watches.

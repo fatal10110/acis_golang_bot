@@ -16,6 +16,12 @@ const (
 	// (docs/servitors.md section 2).
 	ActionServitorAttack int32 = 22
 	ActionServitorStop   int32 = 23
+	// ActionDwarvenManufacture and ActionCommonManufacture open the
+	// workshop (private manufacture store) set-up on the dwarven or the
+	// common recipe book page; the server refuses one it cannot open with
+	// ActionFailed (network/privatestore.go storeActionUse).
+	ActionDwarvenManufacture int32 = 37
+	ActionCommonManufacture  int32 = 51
 	// ChatAll is the Say2 channel heard around the speaker; ChatShout and
 	// ChatTrade the ones the server delivers to the players of a region.
 	ChatAll   int32 = 0
