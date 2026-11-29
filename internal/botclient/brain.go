@@ -690,6 +690,7 @@ func (b *Brain) handle(batch []Event, now time.Time) error {
 			b.lootRefused(e.ID, now)
 			b.servitorRefused(e.ID, now)
 			b.orderEvent(ev, now)
+			b.workshopOrder(e, now)
 		case ExAutoSoulShot:
 			if e.Enabled {
 				delete(b.shotOff, e.TemplateID)
@@ -874,6 +875,8 @@ func (b *Brain) handle(batch []Event, now time.Time) error {
 			b.enchantResult(e, now)
 		case PrivateStoreManageListSell:
 			b.storeManageList(e)
+		case RecipeShopManageList:
+			b.workshopManageList(e, now)
 		case PrivateStoreListSell:
 			b.marketEvent(ev)
 			b.readListing(e, now)

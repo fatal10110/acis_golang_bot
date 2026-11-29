@@ -125,7 +125,9 @@ type storeKindSpec struct {
 }
 
 // storeKinds is what each store kind sends and expects. The buy store
-// (#791) and the workshop (#790) fill their rows.
+// (#791) fills its row. The workshop's manage asks for the dwarven book
+// page (action 37); manufactureManage picks the common one (action 51) for
+// a bot with no dwarven recipe.
 var storeKinds = [storeManufacture + 1]storeKindSpec{
 	storeSell: {
 		manage: botwire.EncodeRequestPrivateStoreManageSell,
@@ -143,6 +145,23 @@ var storeKinds = [storeManufacture + 1]storeKindSpec{
 		},
 		quit: botwire.EncodeRequestPrivateStoreQuitSell,
 		open: []uint8{storeTypeSell, storeTypePackageSell},
+	},
+	storeManufacture: {
+		manage: func() []byte { return botwire.EncodeRequestActionUse(botwire.ActionDwarvenManufacture) },
+		title: func(b *Brain) []byte {
+			if t := b.persona.Workshop.Title; t != "" && storeTitleFits(t) {
+				return botwire.EncodeRequestRecipeShopMessageSet(t)
+			}
+			return nil
+		},
+		list: func(b *Brain) []byte {
+			if rows := b.workshopRows(); len(rows) > 0 {
+				return botwire.EncodeRequestRecipeShopListSet(rows)
+			}
+			return nil
+		},
+		quit: botwire.EncodeRequestRecipeShopManageQuit,
+		open: []uint8{storeTypeManufacture},
 	},
 }
 
@@ -209,6 +228,8 @@ type storeState struct {
 	// the session (storeThreat); stand has the quit under way end in
 	// storeStand.
 	threat, stand bool
+	// craft is a workshop session's state (storeManufacture).
+	craft manufactureSession
 }
 
 // active reports whether an opening is under way or the store is open:
@@ -221,14 +242,15 @@ func (st *storeState) active() bool { return st.step != storeIdle }
 // bot the server shows in a store it did not open. A bot told to follow or
 // assist another player leaves its store. An attack (storeAttacked) or the
 // session's deadline quits the store and stands the bot up, then hands the
-// bot back to the play rules, which fight back or escape as usual.
+// bot back to the play rules, which fight back or escape as usual; so does
+// a workshop idling with too little MP (workshopIdle).
 func (b *Brain) ruleStore(now time.Time) (Action, bool) {
 	st, s := &b.store, &b.world.Self
 	kind := &storeKinds[st.kind]
 	if b.called() {
 		b.leaveStore(now)
 	}
-	if st.step != storeStand && (b.storeAttacked(now) || st.pastDeadline(now)) {
+	if st.step != storeStand && (b.storeAttacked(now) || st.pastDeadline(now) || b.workshopIdle(now)) {
 		b.endSession()
 	}
 	switch st.step {
@@ -367,20 +389,31 @@ func (b *Brain) storeDeadline(now time.Time) time.Time {
 	return now.Add(d)
 }
 
-// startStore starts an opening when the bot may open a store: a merchant
+// startStore starts an opening when the bot may open a store: a workshop
+// session the town spell picked (startManufacture), else a merchant
 // (StorePolicy.Budget) with budget left and loot with a store price
 // (storeSells), in a town of the store registry with room for it, alive,
 // out of combat and PvP flag, not casting, not trading, still, and on no
-// errand. A seated bot stands up
-// first and waits for the stand to end.
+// errand.
 func (b *Brain) startStore(now time.Time) (Action, bool) {
+	if b.store.kind == storeManufacture {
+		return b.startManufacture(now)
+	}
 	if !b.storeReady(now) {
 		b.releaseStore()
 		return Action{}, false
 	}
+	return b.openStore(now, storeSell)
+}
+
+// openStore opens a store of kind k at now on a place of the store
+// registry, the town's workshop place for the workshop: a seated bot stands
+// up first and waits for the stand to end.
+func (b *Brain) openStore(now time.Time, k storeKind) (Action, bool) {
+	workshop := k == storeManufacture
 	s := &b.world.Self
 	at := s.Position(now)
-	if !b.store.claimed && !b.cfg.Stores.hasRoom(at, false) {
+	if !b.store.claimed && !b.cfg.Stores.hasRoom(at, workshop) {
 		return Action{}, false
 	}
 	if s.Sitting {
@@ -390,14 +423,17 @@ func (b *Brain) startStore(now time.Time) (Action, bool) {
 		return Action{}, true
 	}
 	if !b.store.claimed {
-		id, ok := b.cfg.Stores.claim(at, false)
+		id, ok := b.cfg.Stores.claim(at, workshop)
 		if !ok {
 			return Action{}, false
 		}
 		b.store.claim, b.store.claimed = id, true
 	}
-	b.store.kind = storeSell
-	return Action{kind: actStoreManage, payload: storeKinds[storeSell].manage()}, true
+	b.store.kind = k
+	if workshop {
+		return Action{kind: actStoreManage, payload: b.manufactureManage()}, true
+	}
+	return Action{kind: actStoreManage, payload: storeKinds[k].manage()}, true
 }
 
 // storeReady reports whether the bot may start an opening at now: no
@@ -578,7 +614,8 @@ func (b *Brain) storeRows() []storeRow {
 // publishListing sets the open store's listing on the market board at now
 // (docs/crafter-market.md section 6): each row the list carried with the
 // units it has left, its object's units at listing less still carried
-// taken off the row's. ruleStore calls it on the opening and on each
+// taken off the row's; a workshop's recipes with its craft level and max
+// MP. ruleStore calls it on the opening and on each
 // decision of the open store, so each sale shows; an unchanged listing
 // moves nothing. The place's release drops it (releaseStore).
 func (b *Brain) publishListing(now time.Time) {
@@ -595,6 +632,9 @@ func (b *Brain) publishListing(now time.Time) {
 		if left := int64(r.row.Count) - min(int64(r.row.Count), max(r.atList-kept, 0)); left > 0 {
 			l.sell = append(l.sell, marketSellRow{item: r.item, enchant: r.enchant, count: int32(left), price: r.row.Price})
 		}
+	}
+	if st.kind == storeManufacture {
+		l.craft, l.createItem, l.maxMP = st.craft.rows, b.craftLevel(st.craft.dwarven), s.MaxMP
 	}
 	b.cfg.Stores.publish(st.claim, l, now)
 }
@@ -687,11 +727,14 @@ func (b *Brain) storeSent(a Action, now time.Time) {
 	case actStoreManage:
 		st.step, st.waitUntil = storeAskManage, now.Add(storeReplyTimeout)
 		st.threat, st.deadline = false, b.storeDeadline(now)
+		if st.kind == storeManufacture {
+			st.deadline = b.workshopDeadline(st.deadline)
+		}
 	case actStoreTitle:
 		st.step = storeTitled
 	case actStoreList:
 		st.step, st.waitUntil = storeListed, now.Add(storeReplyTimeout)
-		st.adenaAtOpen = 0
+		st.craft.lastOrder, st.adenaAtOpen = now, 0
 		if it, ok := b.world.Inventory.ByTemplate(adenaID); ok {
 			st.adenaAtOpen = int64(it.Count)
 		}
@@ -717,9 +760,16 @@ func (b *Brain) closeStore(now time.Time) {
 // budget (D34)"): the units each listed valuable row sold (its object's
 // units at listing less still carried, at most the row's) times its price
 // to the valuables budget, the rest to the store's. Each valuable row that
-// sold units counts one store sale (botmetrics.ViaStore).
+// sold units counts one store sale (botmetrics.ViaStore). A workshop's
+// adena gained is its fees.
 func (b *Brain) countSold() {
 	st := &b.store
+	if st.kind == storeManufacture {
+		if it, ok := b.world.Inventory.ByTemplate(adenaID); ok && (st.step == storeOpen || st.step == storeListed) {
+			st.craft.fees += max(int64(it.Count)-st.adenaAtOpen, 0)
+		}
+		return
+	}
 	if st.step == storeOpen || st.step == storeListed {
 		if it, ok := b.world.Inventory.ByTemplate(adenaID); ok {
 			gained := max(int64(it.Count)-st.adenaAtOpen, 0)
@@ -746,13 +796,15 @@ func (b *Brain) countSold() {
 	st.valuables = nil
 }
 
-// endStore ends the opening or the store: the registry claim goes back and
-// no other opening starts before Retry.
+// endStore ends the opening or the store: the registry claim goes back,
+// the next opening is the merchant's sell kind unless the town spell picks
+// another, and no other opening starts before Retry.
 func (b *Brain) endStore(now time.Time) {
 	st := &b.store
 	b.releaseStore()
 	st.step, st.candidates, st.waitUntil, st.valuables, st.listed = storeIdle, nil, time.Time{}, nil, nil
-	st.deadline, st.threat, st.stand = time.Time{}, false, false
+	st.deadline, st.threat, st.stand, st.kind = time.Time{}, false, false, storeSell
+	st.craft.end()
 	st.nextAt = now.Add(b.persona.Store.Retry)
 }
 
