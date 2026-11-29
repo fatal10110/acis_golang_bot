@@ -447,11 +447,16 @@ func (b *Brain) projectCarried() []WarehouseRow {
 // projectStored is the project's stock in the private warehouse as the
 // bot knows it, by warehouse object.
 func (b *Brain) projectStored() []WarehouseRow {
+	return b.storedOf(b.projectKeepSet())
+}
+
+// storedOf are the private warehouse's rows of the templates keep holds, as
+// the bot knows it, by warehouse object; none while it is unknown.
+func (b *Brain) storedOf(keep map[int32]bool) []WarehouseRow {
 	st := &b.wh.private
 	if !st.Known {
 		return nil
 	}
-	keep := b.projectKeepSet()
 	var rows []WarehouseRow
 	for _, it := range st.Contents {
 		if it.Count > 0 && keep[it.TemplateID] {
@@ -652,37 +657,14 @@ func (b *Brain) projectWithdraw() []WarehouseRow {
 	if !ok {
 		return nil
 	}
-	left := make(map[int32]int64)
-	for _, t := range need.Takes {
-		left[t.ItemID] += max(int64(t.Count)-inv[t.ItemID], 0)
-	}
-	// Each step's share of what the chain takes from the warehouse, the
-	// carried stock and the steps' products used first.
-	recipes, have := b.cfg.Travel.recipes, maps.Clone(inv)
-	steps := make([]map[int32]int64, 0, len(need.Steps))
-	for _, st := range need.Steps {
-		r := recipes[st.Recipe]
-		take := make(map[int32]int64)
-		for _, g := range r.Materials {
-			n := int64(g.Count) * st.Times
-			use := min(n, have[g.ItemID])
-			have[g.ItemID] -= use
-			if t := min(n-use, left[g.ItemID]); t > 0 {
-				left[g.ItemID] -= t
-				take[g.ItemID] += t
-			}
-		}
-		have[r.Product.ItemID] += int64(max(r.Product.Count, 1)) * st.Times
-		steps = append(steps, take)
-	}
 	want := make(map[int32]int64)
 	if scroll := b.projectScroll(); inv[scroll] <= 0 {
 		want[scroll] = 1
 	}
 	rows, _ := b.withdrawRows(stored, want, false)
-	for i, take := range steps {
+	for i, sh := range b.stepShares(need, inv) {
 		next := maps.Clone(want)
-		for id, n := range take {
+		for id, n := range sh.take {
 			next[id] += n
 		}
 		got, fits := b.withdrawRows(stored, next, false)
@@ -696,6 +678,47 @@ func (b *Brain) projectWithdraw() []WarehouseRow {
 		want, rows = next, got
 	}
 	return rows
+}
+
+// stepShare is a chain step's share of what the chain takes from the
+// private warehouse (take), and short when the inventory, the earlier
+// steps' products and take do not cover its materials (a lack of the plan).
+type stepShare struct {
+	take  map[int32]int64
+	short bool
+}
+
+// stepShares are need's steps' shares, bottom-up, of what the chain takes
+// from the private warehouse: need's Takes less what inventory inv covers,
+// the carried stock and the earlier steps' products used first. Adena is no
+// step's share (D19).
+func (b *Brain) stepShares(need craftplan.Need, inv map[int32]int64) []stepShare {
+	left := make(map[int32]int64)
+	for _, t := range need.Takes {
+		left[t.ItemID] += max(int64(t.Count)-inv[t.ItemID], 0)
+	}
+	recipes, have := b.cfg.Travel.recipes, maps.Clone(inv)
+	steps := make([]stepShare, 0, len(need.Steps))
+	for _, st := range need.Steps {
+		r := recipes[st.Recipe]
+		sh := stepShare{take: make(map[int32]int64)}
+		for _, g := range r.Materials {
+			n := int64(g.Count) * st.Times
+			use := min(n, have[g.ItemID])
+			have[g.ItemID] -= use
+			t := max(min(n-use, left[g.ItemID]), 0)
+			if t > 0 {
+				left[g.ItemID] -= t
+				sh.take[g.ItemID] += t
+			}
+			if g.ItemID != adenaID && use+t < n {
+				sh.short = true
+			}
+		}
+		have[r.Product.ItemID] += int64(max(r.Product.Count, 1)) * st.Times
+		steps = append(steps, sh)
+	}
+	return steps
 }
 
 // withdrawRows are the stored rows that withdraw want, in object order,

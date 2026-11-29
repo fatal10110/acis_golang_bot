@@ -97,6 +97,10 @@ type craftChain struct {
 	// seen are the workshops in sight whose list a click read (0xd9), by
 	// owner, each for MarketPolicy.ListingTTL.
 	seen map[int32]seenWorkshop
+	// due arms the chain's withdrawal at a town visit (townArrival,
+	// queueChain); more marks steps a withdrawal by steps left in the
+	// warehouse, due again once the workshop visit ends (endOrders).
+	due, more bool
 }
 
 // seenWorkshop is a workshop's list as a click on its owner showed it.
@@ -398,16 +402,17 @@ func (b *Brain) chainLacks(sold bool) []buyRow {
 // startOrder starts a workshop visit at the nearest workshop in sight
 // whose owner is not cooling down and that lists the chain's recipe, when
 // the bot carries a step's materials and its fee (orderStep) and no shop
-// visit runs. A workshop the market board lists out of sight in the town
-// the bot stands in (townListings) counts too, at the listing's place, and
-// is walked to (walkListed, docs/crafter-market.md 7.3); one only seen in
+// visit runs, nor while the chain's withdrawal is to come (chainPending,
+// #818): the visit then orders the withdrawn steps too. A workshop the
+// market board lists out of sight in the town the bot stands in
+// (townListings) counts too, at the listing's place, and is walked to (walkListed, docs/crafter-market.md 7.3); one only seen in
 // sight (chain.seen) has no place to walk to. It reports whether it
 // started one. The visit is ruleMarket's: legs and clicks pass the frame
 // pacer, at most visitClicks clicks; the click opens the window (0xd9) and
 // orderAction orders from it. It looks once per orderCheckGap.
 func (b *Brain) startOrder(now time.Time) bool {
 	c, m := &b.chain, &b.market
-	if c.recipe == 0 || b.shop.v.active() || now.Before(c.nextCheck) {
+	if c.recipe == 0 || b.shop.v.active() || now.Before(c.nextCheck) || b.chainPending(now) {
 		return false
 	}
 	c.nextCheck = now.Add(orderCheckGap)
@@ -589,11 +594,14 @@ func (b *Brain) orderAction(now time.Time) (Action, bool) {
 // endOrders ends the workshop visit, its owner left alone for Cooldown,
 // and plans the chain at the next decision. A recipe project's visit with
 // steps still in the warehouse (projectSession.more) leaves its owner free
-// and makes the next withdrawal due (queueProject).
+// and makes the next withdrawal due (queueProject); a customer chain's
+// (craftChain.more) makes its next withdrawal due (queueChain).
 func (b *Brain) endOrders(now time.Time) {
 	cool := b.persona.Market.Cooldown
 	if s := &b.proj; s.more && b.cfg.projects != nil && b.chain.recipe != 0 && b.chain.recipe == b.cfg.projects.open.Recipe {
 		cool, s.due = 0, true
+	} else if c := &b.chain; c.more && c.recipe != 0 {
+		c.more, c.due = false, true
 	}
 	b.market.end(now, cool)
 	b.chain.nextPlan = now
