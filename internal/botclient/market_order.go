@@ -20,9 +20,10 @@ const (
 	orderJitterMin = 200 * time.Millisecond
 	orderJitterMax = 400 * time.Millisecond
 	// orderSettle is the least time from an order's answer (0xda) to the
-	// next order, so the craft's inventory change, which the server sends
-	// with its 333 ms inventory tick, is in before the next step is
-	// chosen.
+	// next order. After a roll (made or failed) the next step is also
+	// chosen only once the craft's inventory update is in: the server
+	// sends it with its 333 ms inventory tick, which may come after the
+	// 0xda; none within marketReplyTimeout ends the visit.
 	orderSettle = 400 * time.Millisecond
 	// makeInfoGap spaces RequestRecipeShopMakeInfo (0xb5) while the bot
 	// waits beside a workshop for its crafter's MP. 0xb5 has no reuse gate
@@ -499,6 +500,13 @@ func (b *Brain) orderAction(now time.Time) (Action, bool) {
 		b.endOrders(now)
 		return Action{}, false
 	}
+	if !m.invUntil.IsZero() {
+		if !now.Before(m.invUntil) {
+			b.endOrders(now)
+			return Action{}, false
+		}
+		return Action{}, true
+	}
 	if !m.picked {
 		w, ok := b.workshopOf(m.v.obj, now)
 		if ok {
@@ -551,7 +559,7 @@ func (b *Brain) orderSent(a Action, now time.Time) {
 // the crafter's MP and ends the order. A silent refusal, a payment
 // refused or a fight ends the visit; MissingS2S1 and a failed roll, which
 // is counted, plan the chain again; the inventory moving picks the next
-// step afresh.
+// step afresh, and after a roll the next step waits for it.
 func (b *Brain) orderEvent(ev Event, now time.Time) {
 	m := &b.market
 	if e, ok := ev.(RecipeShopSellList); ok {
@@ -576,6 +584,11 @@ func (b *Brain) orderEvent(ev Event, now time.Time) {
 		m.step, m.waitUntil, m.picked = marketIdle, time.Time{}, false
 		if settle := now.Add(orderSettle); m.nextOrder.Before(settle) {
 			m.nextOrder = settle
+		}
+		if (m.outcome == orderMade || m.outcome == orderFailed) && !m.invSeen {
+			// The craft's inventory update is still to come: pick the
+			// next step on a fresh inventory.
+			m.invUntil = now.Add(marketReplyTimeout)
 		}
 		switch m.outcome {
 		case orderSilent, orderNoAdena:
@@ -613,6 +626,6 @@ func (b *Brain) orderEvent(ev Event, now time.Time) {
 			b.endOrders(now)
 		}
 	case InventoryUpdate, ItemList:
-		m.picked = false
+		m.picked, m.invSeen, m.invUntil = false, true, time.Time{}
 	}
 }

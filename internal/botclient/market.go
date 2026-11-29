@@ -108,16 +108,19 @@ type marketVisit struct {
 	// came; mp is its crafter's MP the last 0xd9 or 0xda showed; orders
 	// counts the orders sent; next is the step to order, picked while
 	// picked holds; outcome is what the order in flight's messages told;
-	// missing is the last step refused with MissingS2S1; nextOrder is the
+	// missing is the last step refused with MissingS2S1; invSeen holds
+	// once an inventory update came since the last order; nextOrder is the
 	// least time of the next order, mpUntil the end of the MP wait (zero
-	// while none runs) and nextInfo the least time of the next 0xb5.
-	listed, picked               bool
-	mp                           int32
-	orders                       int
-	next                         datapack.Recipe
-	outcome                      orderOutcome
-	missing                      int32
-	nextOrder, mpUntil, nextInfo time.Time
+	// while none runs), nextInfo the least time of the next 0xb5 and
+	// invUntil the end of the wait for a craft's inventory update (zero
+	// while none runs).
+	listed, picked, invSeen                bool
+	mp                                     int32
+	orders                                 int
+	next                                   datapack.Recipe
+	outcome                                orderOutcome
+	missing                                int32
+	nextOrder, mpUntil, nextInfo, invUntil time.Time
 }
 
 // active reports whether a visit runs.
@@ -146,7 +149,7 @@ func (m *marketVisit) sent(a Action, now time.Time) {
 		m.step, m.list, m.sale, m.waitUntil = marketBuying, nil, nil, now.Add(marketReplyTimeout)
 	case actOrder:
 		m.orders++
-		m.step, m.outcome, m.waitUntil = marketOrdering, orderSilent, now.Add(marketReplyTimeout)
+		m.step, m.outcome, m.waitUntil, m.invSeen = marketOrdering, orderSilent, now.Add(marketReplyTimeout), false
 	case actMakeInfo:
 		m.nextInfo = now.Add(makeInfoGap)
 	}

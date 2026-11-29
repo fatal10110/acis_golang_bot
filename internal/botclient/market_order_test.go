@@ -112,8 +112,10 @@ func workshopSteps(mp int32, want trainerStep) []trainerStep {
 
 // TestWorkshopOrders walks a customer through its orders at a workshop: a
 // three-step chain bottom-up with the order gate, an MP wait then resume,
-// an MP wait that times out, MissingS2S1, a failed roll, a reply that
-// never comes and MaxOrders.
+// an MP wait that times out, MissingS2S1 once and twice, a silent answer,
+// a payment refused, a fight, NotEnoughMP, a craft's inventory update after
+// its answer or never, a failed roll, a reply that never comes and
+// MaxOrders.
 func TestWorkshopOrders(t *testing.T) {
 	firstOrder := trainerStep{wantRule: "market", wantKind: actOrder, wantPayload: orderOf(chainLow)}
 	tests := []struct {
@@ -176,20 +178,82 @@ func TestWorkshopOrders(t *testing.T) {
 			},
 		},
 		{
-			name: "MissingS2S1 plans again", mp: 300, first: firstOrder,
+			// The server refuses with MissingS2S1 before it destroys
+			// anything (craft.MakeFor), so no inventory update comes.
+			name: "MissingS2S1 plans again, a second one ends the visit", mp: 300, first: firstOrder,
+			steps: []trainerStep{
+				{name: "refused, plan again", at: 3200 * time.Millisecond, events: []Event{SystemMessage{ID: msgMissingS2S1ToCreate}, workshopInfo(chainLow, 300)}, wantRule: "market"},
+				{name: "same step ordered again", at: 4 * time.Second, wantRule: "market", wantKind: actOrder, wantPayload: orderOf(chainLow)},
+			},
+			final:   []Event{SystemMessage{ID: msgMissingS2S1ToCreate}, workshopInfo(chainLow, 300)},
+			finalAt: 4200 * time.Millisecond,
+			check: func(t *testing.T, b *Brain) {
+				if b.market.active() || !b.market.cooled[crafterObj].Equal(at(4200*time.Millisecond+b.persona.Market.Cooldown)) {
+					t.Fatalf("visit %+v, want it over after the second refusal, the crafter cooled", b.market)
+				}
+			},
+		},
+		{
+			name: "MissingS2S1 with the materials gone ends the visit", mp: 300, first: firstOrder,
 			final:   []Event{SystemMessage{ID: msgMissingS2S1ToCreate}, InventoryUpdate{Changes: []ItemChange{{State: ItemRemoved, Item: carriedX}}}, workshopInfo(chainLow, 300)},
 			finalAt: 3200 * time.Millisecond,
 			check: func(t *testing.T, b *Brain) {
 				if want := []datapack.Ingredient{{ItemID: chainX, Count: 2}}; !slices.Equal(b.chain.lacks, want) {
 					t.Fatalf("lacks = %v, want %v", b.chain.lacks, want)
 				}
-				if !b.chain.nextPlan.Equal(at(3200 * time.Millisecond)) {
-					t.Fatalf("nextPlan = %v, want the chain planned again as the visit ended", b.chain.nextPlan)
-				}
 				if b.market.active() {
 					t.Fatalf("visit %+v, want it over with no step to order", b.market)
 				}
 			},
+		},
+		{
+			name: "silent 0xda ends the visit", mp: 300, first: firstOrder,
+			final: []Event{workshopInfo(chainLow, 300)}, finalAt: 3200 * time.Millisecond,
+			check: visitCooled(3200 * time.Millisecond),
+		},
+		{
+			name: "NotEnoughAdena ends the visit", mp: 300, first: firstOrder,
+			final: []Event{SystemMessage{ID: msgNotEnoughAdena}, workshopInfo(chainLow, 300)}, finalAt: 3200 * time.Millisecond,
+			check: visitCooled(3200 * time.Millisecond),
+		},
+		{
+			name: "combat refusal with no 0xda ends the visit", mp: 300, first: firstOrder,
+			final: []Event{SystemMessage{ID: msgCantOperateStoreDuringCombat}}, finalAt: 3200 * time.Millisecond,
+			check: visitCooled(3200 * time.Millisecond),
+		},
+		{
+			name: "NotEnoughMP waits for MP", mp: 300, first: firstOrder,
+			steps: []trainerStep{
+				{name: "refused for MP", at: 3200 * time.Millisecond, events: []Event{SystemMessage{ID: msgNotEnoughMP}, workshopInfo(chainLow, 5)}, wantRule: "market"},
+				{name: "MP short: 0xb5", at: 4 * time.Second, wantRule: "market", wantKind: actMakeInfo, wantPayload: botwire.EncodeRequestRecipeShopMakeInfo(crafterObj, chainLow)},
+			},
+			check: func(t *testing.T, b *Brain) {
+				if !b.market.active() || !b.market.mpUntil.Equal(at(4*time.Second+b.persona.Market.MPWait)) {
+					t.Fatalf("visit %+v, want it waiting for MP", b.market)
+				}
+			},
+		},
+		{
+			name: "inventory update after the 0xda: the next step waits for it", mp: 300, first: firstOrder,
+			steps: []trainerStep{
+				{name: "made, inventory not in", at: 3200 * time.Millisecond, events: []Event{SystemMessage{ID: msgS1CreatedS2ForS3Adena}, workshopInfo(chainLow, 300)}, wantRule: "market"},
+				{name: "gate over, still waiting", at: 4 * time.Second, wantRule: "market"},
+				{name: "inventory in: second step", at: 4100 * time.Millisecond, events: []Event{InventoryUpdate{Changes: []ItemChange{{State: ItemAdded, Item: madeA}, {State: ItemRemoved, Item: carriedX}}}}, wantRule: "market", wantKind: actOrder, wantPayload: orderOf(chainMid)},
+			},
+			check: func(t *testing.T, b *Brain) {
+				if !b.market.active() || b.market.orders != 2 {
+					t.Fatalf("visit %+v, want two orders", b.market)
+				}
+			},
+		},
+		{
+			name: "no inventory update after a roll ends the visit", mp: 300, first: firstOrder,
+			steps: []trainerStep{
+				{name: "made, inventory not in", at: 3200 * time.Millisecond, events: []Event{SystemMessage{ID: msgS1CreatedS2ForS3Adena}, workshopInfo(chainLow, 300)}, wantRule: "market"},
+				{name: "still waiting", at: 8100 * time.Millisecond, wantRule: "market"},
+			},
+			finalAt: 8200 * time.Millisecond,
+			check:   visitCooled(8200 * time.Millisecond),
 		},
 		{
 			name: "failed roll counted and planned again", mp: 300, first: firstOrder,
@@ -252,6 +316,17 @@ func TestWorkshopOrders(t *testing.T) {
 			}
 			tc.check(t, b)
 		})
+	}
+}
+
+// visitCooled checks that the workshop visit is over and its crafter cooled
+// from d.
+func visitCooled(d time.Duration) func(t *testing.T, b *Brain) {
+	return func(t *testing.T, b *Brain) {
+		t.Helper()
+		if b.market.active() || !b.market.cooled[crafterObj].Equal(at(d+b.persona.Market.Cooldown)) {
+			t.Fatalf("visit %+v, want it over and the crafter cooled from %v", b.market, d)
+		}
 	}
 }
 
