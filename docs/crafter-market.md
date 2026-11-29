@@ -189,8 +189,18 @@ category × drop × mean count but keeps only aggregates; spoil categories are l
 datapack facts), the expected
 count per kill of each wanted item is category chance × drop chance × mean count; times the
 model's kills per hour at that spot; times the item's value (reference price; a recipe scroll at
-its target's margin, capped by `RecipeValueMax`). Wanted items are the targets' recipe scrolls
-and drop-only shortfall materials.
+its target's value, capped by `RecipeValueMax`). Wanted items are the targets' recipe scrolls
+the bot neither carries nor stores, and the drop-only shortfall materials: the base materials no
+merchant sells that a learned target's chain still lacks against the inventory plus the private
+warehouse (`craftplan.Shortfall`, one craft per target), so a material held in full adds no hunt
+value (#826). The shortfall is cached and planned again only when the book, a craft level or the
+crafting stock changes, never on each spot pick.
+
+A scroll is worth its target's value (`craftplan.Target.Value`, the product's reference price by
+its board demand), not the chain's margin (product less materials): at reference prices that
+margin is often not positive, which would zero the scrolls of chains whose materials are mostly
+looted rather than bought, the very chains the hunt feeds. `RecipeValueMax` caps the value so one
+expensive product does not swamp every other spot (owner decision on #826).
 
 The hunt value orders the candidates before distance, weighted by `HuntWeight` (default 1); a spot
 with no hunt value keeps today's order. The hunt never picks a spot the model rejects, never claims

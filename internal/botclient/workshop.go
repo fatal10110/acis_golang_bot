@@ -136,6 +136,8 @@ type workshopCycle struct {
 	keep    workshopKeep
 	planKey workshopKey
 	planned bool
+	// hunt is the hunt's shortfall, cached (huntShortfall).
+	hunt huntLacks
 	// scrolls maps each recipe scroll template to the recipes it teaches,
 	// built on first use.
 	scrolls map[int32][]int32
