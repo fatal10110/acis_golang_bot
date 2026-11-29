@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/fatal10110/acis_golang_bot/internal/botclient"
+	"github.com/fatal10110/acis_golang_bot/internal/botwire"
 )
 
 const (
@@ -29,6 +30,9 @@ const (
 	// the walk to town, then warehouse opens MinOpenGap apart and the
 	// trade.
 	projectVisits = 15 * time.Minute
+	// townTrace is how near its town the farmer's packets are traced: the
+	// warehouse keeper and the workshop stand within it.
+	townTrace = 4000
 )
 
 // projectFarmerPersona is the project farmer's: a customer of the market
@@ -133,7 +137,7 @@ func TestLiveMarketProject(t *testing.T) {
 		cur, limit := f.load()
 		if now != last {
 			last = now
-			t.Logf("%s: %s, load %d/%d at %v'", f.name, now, cur, limit, st.Position)
+			t.Logf("%s: %s, load %d/%d at %v", f.name, now, cur, limit, st.Position)
 		}
 		return fmt.Sprintf("%s, load %d/%d", now, cur, limit)
 	}
@@ -191,21 +195,30 @@ func TestLiveMarketProject(t *testing.T) {
 	}
 }
 
-// warehouseTrace logs f's warehouse packets sent from index sent on (the
-// keeper's links, deposits and withdrawals) and the warehouse replies and
-// system messages read from index seen on, and returns the next indexes.
+// warehouseTrace logs, while f stands within townTrace of its town, its
+// client packets sent from index sent on (but moves and position
+// reports) and the pages, warehouse lists, refusals and system messages
+// read from index seen on, and returns the next indexes.
 func warehouseTrace(t *testing.T, f *farmer, sent, seen int) (int, int) {
 	t.Helper()
-	out := f.watch.Sent()
+	out, in := f.watch.Sent(), f.watch.Seen(seen)
+	st := f.bot.Status()
+	if st.Town == nil {
+		return len(out), seen + len(in)
+	}
+	if dx, dy := int64(st.Position.X-st.Town.X), int64(st.Position.Y-st.Town.Y); dx*dx+dy*dy > townTrace*townTrace {
+		return len(out), seen + len(in)
+	}
 	for _, s := range out[min(sent, len(out)):] {
-		if s.Op == opBypass || s.Op == opWHDeposit || s.Op == opWHWithdraw {
-			t.Logf("%s sent %s 0x%02x %d bytes", f.name, s.At.Format("15:04:05.000"), s.Op, len(s.Payload))
+		if s.Op != 0x01 && s.Op != 0x48 {
+			t.Logf("%s sent %s 0x%02x to %d, %d bytes", f.name, s.At.Format("15:04:05.000"), s.Op, s.Target, len(s.Payload))
 		}
 	}
-	in := f.watch.Seen(seen)
 	for _, e := range in {
 		switch v := e.Event.(type) {
-		case botclient.WarehouseDepositList, botclient.WarehouseWithdrawList:
+		case botclient.NpcHtmlMessage:
+			t.Logf("%s read %s page of %d, %d bytes", f.name, e.At.Format("15:04:05.000"), v.ObjectID, len(v.HTML))
+		case botclient.WarehouseDepositList, botclient.WarehouseWithdrawList, botwire.ActionFailed:
 			t.Logf("%s read %s %T", f.name, e.At.Format("15:04:05.000"), v)
 		case botclient.SystemMessage:
 			t.Logf("%s read %s system message %d", f.name, e.At.Format("15:04:05.000"), v.ID)
