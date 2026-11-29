@@ -397,6 +397,8 @@ const (
 	// actCrystallize breaks an item into crystals (crystallize.go).
 	actCrystallize
 	actStoreBuy
+	// actStoreSell sells junk to a buy store (market_sell.go).
+	actStoreSell
 	// actAnswer is a craft order's answer (a whisper or a clan chat line),
 	// actAnnounce a finished GM order's clan chat line (craftorder.go).
 	actAnswer
@@ -474,7 +476,12 @@ const (
 // RequestPrivateStoreBuy has none either: a store visit sends one per
 // PrivateStoreListSell it opened, and MarketPolicy.Cooldown spaces the
 // visits to one store. A peek (startPeek) is such a visit, its clicks
-// through the frame pacer, at most one per MarketPolicy.PeekGap. RequestRecipeBookOpen has none either: the recipe errand sends one per
+// through the frame pacer, at most one per MarketPolicy.PeekGap.
+// RequestPrivateStoreSell has none either (network/privatestore_dispatch.go):
+// a visit to a buy store (startSale) sends one per PrivateStoreListBuy it
+// opened, with only that list's object ids and prices, and the same
+// Cooldown spaces the visits to one store; a buy store peeked, one no board
+// listing names, takes the same PeekGap. RequestRecipeBookOpen has none either: the recipe errand sends one per
 // page it waits for (recipeReplyTimeout). RequestHennaEquip and
 // RequestHennaUnequip have none either (network/henna.go): the dye errand
 // sends one per answer it waits for (dyeReplyTimeout), and a refused or
