@@ -216,9 +216,11 @@ func TestRuleTable(t *testing.T) {
 			wantRule: "idle", wantKind: actSitStand,
 		},
 		{
-			name:     "store mode holds in combat",
+			// An attacked store quits, then stands the bot for the play
+			// rules (#782).
+			name:     "store mode quits in combat",
 			setup:    func(b *Brain) { b.world.Self.StoreType, b.world.Self.InCombat, b.world.Self.HP = 1, true, 10 },
-			wantRule: "store",
+			wantRule: "store", wantKind: actStoreQuit,
 		},
 		{
 			name:     "store opening holds instead of idle drift",
