@@ -111,8 +111,8 @@ func testLookLooks(t *testing.T) {
 				wantRule: "valuables", wantKind: actMove, wantTo: Point{}, wantWithin: anchorArrive,
 			})
 			runTrainerSteps(t, b, steps)
-			if !b.wh.private.Known || b.wh.running || !b.wh.privateWant.empty() {
-				t.Fatalf("private status known %v, errand running %v, queued %+v; want the look done", b.wh.private.Known, b.wh.running, b.wh.privateWant)
+			if !b.wh.private.Known || b.wh.running || b.wh.queue.pending() {
+				t.Fatalf("private status known %v, errand running %v, queued %+v; want the look done", b.wh.private.Known, b.wh.running, b.wh.queue)
 			}
 			if b.walk.arrive != anchorArrive {
 				t.Errorf("walk back arrives within %d, want %d", b.walk.arrive, anchorArrive)
@@ -192,8 +192,8 @@ func testLookNoLook(t *testing.T) {
 			if ok != tt.look {
 				t.Fatalf("rule valuables matched %v, want %v", ok, tt.look)
 			}
-			if !tt.look && (b.wh.running != running || !b.wh.privateWant.empty()) {
-				t.Errorf("errand running %v queued %+v, want no request", b.wh.running, b.wh.privateWant)
+			if !tt.look && (b.wh.running != running || b.wh.queue.pending()) {
+				t.Errorf("errand running %v queued %+v, want no request", b.wh.running, b.wh.queue)
 			}
 		})
 	}
@@ -303,8 +303,8 @@ func testLookFollow(t *testing.T) {
 	b := newLookBrain(t, map[int32][]Point{keeperNPC: {{X: 2000}}}, nil)
 	runTrainerSteps(t, b, []trainerStep{{name: "walk to the keeper", wantRule: "valuables", wantKind: actMove}})
 	runTrainerSteps(t, b, []trainerStep{{name: "follow", at: time.Second, setup: func(b *Brain) { b.orders.follow = pcID }, wantRule: "follow"}})
-	if b.wh.running || !b.wh.privateWant.empty() || b.wh.private.Known || b.look.phase != lookIdle {
-		t.Fatalf("errand running %v queued %+v known %v phase %d; want the look ended, not done", b.wh.running, b.wh.privateWant, b.wh.private.Known, b.look.phase)
+	if b.wh.running || b.wh.queue.pending() || b.wh.private.Known || b.look.phase != lookIdle {
+		t.Fatalf("errand running %v queued %+v known %v phase %d; want the look ended, not done", b.wh.running, b.wh.queue, b.wh.private.Known, b.look.phase)
 	}
 	if _, ok := b.ruleValuables(at(2 * time.Second)); ok {
 		t.Fatal("rule valuables matched while following")

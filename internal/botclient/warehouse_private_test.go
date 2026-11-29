@@ -46,9 +46,10 @@ var (
 	privateWithdraw = privateReq(WarehouseRequest{Withdraw: []WarehouseRow{{TemplateID: swordTemplate, Count: 1}}})
 )
 
-// queue queues req as the private request (what rule "valuables" does).
+// queue queues req as the valuables' private request (what rule
+// "valuables" does).
 func queue(req WarehouseRequest) func(b *Brain) {
-	return func(b *Brain) { b.wh.privateWant = req }
+	return func(b *Brain) { b.wh.queue.put(sourceValuables, req) }
 }
 
 // privateOpenSteps talks to the keeper and opens its private warehouse
@@ -92,8 +93,8 @@ func testPrivateStart(t *testing.T) {
 		b := newPrivateBrain(t)
 		b.world.Clan = Clan{}
 		runTrainerSteps(t, b, []trainerStep{{name: "start", setup: queue(privateLook), wantRule: "warehouse", wantKind: actSelect}})
-		if !b.wh.running || !b.wh.req.Private || !b.wh.privateWant.empty() {
-			t.Fatalf("errand running %v req %+v slot %+v, want the private look running and the slot clear", b.wh.running, b.wh.req, b.wh.privateWant)
+		if !b.wh.running || !b.wh.req.Private || b.wh.queue.pending() {
+			t.Fatalf("errand running %v req %+v slot %+v, want the private look running and the slot clear", b.wh.running, b.wh.req, b.wh.queue)
 		}
 	})
 	t.Run("ahead of a due clan Want", func(t *testing.T) {
@@ -113,7 +114,7 @@ func testPrivateStart(t *testing.T) {
 	})
 	t.Run("stepWarehouse without rule warehouse", func(t *testing.T) {
 		b := newPrivateBrain(t)
-		b.wh.privateWant = privateLook
+		b.wh.queue.put(sourceLook, privateLook)
 		if !b.startWarehouse(t0) {
 			t.Fatal("startWarehouse: no request runs")
 		}
@@ -423,7 +424,7 @@ func testPrivateSlots(t *testing.T) {
 				b.wh.private.Contents = append(b.wh.private.Contents, WarehouseItem{ObjectID: int32(0x10000400 + i), TemplateID: int32(5000 + i), Count: 1})
 			}
 			b.wh.status = WarehouseStatus{Known: true} // an empty clan warehouse is not counted
-			b.wh.privateWant = privateReq(WarehouseRequest{Deposit: []WarehouseRow{{TemplateID: swordTemplate}}})
+			b.wh.queue.put(sourceValuables, privateReq(WarehouseRequest{Deposit: []WarehouseRow{{TemplateID: swordTemplate}}}))
 			started := b.startWarehouse(t0)
 			if full := b.wh.private.Deposit.Outcome == WarehouseFull; started == tt.full || full != tt.full {
 				t.Fatalf("started %v deposit %+v, want full %v", started, b.wh.private.Deposit, tt.full)
@@ -500,7 +501,7 @@ func testPrivateKeeper(t *testing.T) {
 			b := keeperBrain(t, tt.from, tt.spawns, tt.sight)
 			b.wh.noPrivate = tt.noPrivate
 			if tt.req.Private {
-				b.wh.privateWant = tt.req
+				b.wh.queue.put(sourceLook, tt.req)
 			} else {
 				b.persona.Warehouse.Want = (&whWants{reqs: []WarehouseRequest{tt.req}}).want
 			}
@@ -554,7 +555,8 @@ func testPrivateMarks(t *testing.T) {
 		}
 		// A new errand given the set skips Rant.
 		c := keeperBrain(t, Point{}, nil, map[int32]NPCInfo{rantObj: {NPCID: rantNPC, Pos: Point{X: 200}}, rolfeObj: {NPCID: rolfeNPC, Pos: Point{X: 300}}})
-		c.wh.noPrivate, c.wh.privateWant = handed, privateLook
+		c.wh.noPrivate = handed
+		c.wh.queue.put(sourceLook, privateLook)
 		if !c.startWarehouse(t0) || c.wh.v.npcID != rolfeNPC {
 			t.Fatalf("new errand at keeper %d, want Rolfe", c.wh.v.npcID)
 		}

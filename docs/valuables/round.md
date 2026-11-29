@@ -6,7 +6,7 @@ Rule "valuables" (persona `Valuables` enabled) sits right after "loot", ahead of
 (`rules.go:474-514`; today `rules.go:491-492`); combat, prompts, the trade window (rule 2) and earlier
 rules keep priority. During a round it matches on every decision, also while waiting, so no later
 rule walks the bot away. Rule "warehouse" sits after the errands (`rules.go:493-500`) and steps its
-errand only when reached (`warehouse.go:402-406`), so the round queues its request in `privateWant`
+errand only when reached (`warehouse.go:402-406`), so the round queues its request in the private queue (`privateQueue`)
 ([warehouse](warehouse.md#requests)), starts it with `startWarehouse` and steps it with
 `stepWarehouse`, which V3a splits out of `ruleWarehouse` (`warehouse.go:407-433`); unlike the
 crafter, which waits for rule "warehouse" (`crafter.go:279-281`). An open store runs `storeRules`

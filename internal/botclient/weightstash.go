@@ -83,19 +83,20 @@ func (b *Brain) stashOpen(now time.Time) bool {
 
 // queueStash queues and starts the stash after a supply trip's arrival
 // (stashDue), under rule "warehouse": once the shop visit and the
-// preparation gate are over, the bot still slowed, no request running and
-// an open due, it deposits stashRows in its own warehouse at the nearest
-// unmarked keeper within Warehouse.Reach of where it stands, as many rows
-// as the adena past the valuables' fees (valuableFees) pays warehouseFee
-// for, at most warehouseMaxRows. Not slowed, with nothing to stash, held
-// (stashHeld) or back at a spot, no stash runs. One that cannot start
-// records its outcome (stashed).
+// preparation gate are over, the bot still slowed, no request running or
+// queued ahead of the stash's (privateQueue) and an open due, it deposits
+// stashRows in its own warehouse at the nearest unmarked keeper within
+// Warehouse.Reach of where it stands, as many rows as the adena past the
+// valuables' fees (valuableFees) pays warehouseFee for, at most
+// warehouseMaxRows. Not slowed, with nothing to stash, held (stashHeld) or
+// back at a spot, no stash runs. One that cannot start records its outcome
+// (stashed).
 //
 // Pacing: the errand's own (rule "warehouse"): opens MinOpenGap apart, one
 // deposit per open, links through the bypass gate.
 func (b *Brain) queueStash(now time.Time) {
 	e := &b.wh
-	if !b.stashDue || e.running || !e.privateWant.empty() || b.shop.v.active() || b.preparing() ||
+	if !b.stashDue || e.running || e.queue.ahead(sourceStash) || b.shop.v.active() || b.preparing() ||
 		!e.openDue(now) || now.Before(e.retryAt) {
 		return
 	}
@@ -117,8 +118,5 @@ func (b *Brain) queueStash(now time.Time) {
 		e.stashed = WarehouseResult{Outcome: WarehouseShort, At: now}
 		return
 	}
-	e.privateWant = WarehouseRequest{Deposit: rows, Private: true, Anchor: b.world.Self.Position(now), Reach: b.persona.Warehouse.Reach, stash: true}
-	if !b.startWarehouse(now) {
-		e.privateWant = WarehouseRequest{}
-	}
+	b.startPrivate(sourceStash, WarehouseRequest{Deposit: rows, Anchor: b.world.Self.Position(now), Reach: b.persona.Warehouse.Reach, stash: true}, now)
 }
