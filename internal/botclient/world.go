@@ -943,6 +943,13 @@ func (w *World) applyUserInfo(e UserInfo, now time.Time) {
 	s.PKKills, s.PvPKills = e.PKKills, e.PvPKills
 	s.RunSpeed, s.WalkSpeed, s.Running = e.RunSpeed, e.WalkSpeed, e.Running
 	s.SwimSpeed = e.SwimSpeed
+	if e.Wet.Swim > 0 && s.water.Contains(int(e.Pos.X), int(e.Pos.Y), int(e.Pos.Z)) {
+		// Sent in water, as the server resends it on every water entry
+		// and exit (network/taskeffects.go SwimStateChanged): the
+		// multiplier is the swim one, and read on land the run speed
+		// would be the swim speed (#809).
+		s.RunSpeed, s.WalkSpeed, s.SwimSpeed = e.Wet.Run, e.Wet.Walk, e.Wet.Swim
+	}
 	s.PAtkSpd, s.CollisionRadius, s.CollisionHeight = e.PAtkSpd, e.CollisionRadius, e.CollisionHeight
 	s.PAtk, s.PDef, s.Evasion, s.Accuracy = e.PAtk, e.PDef, e.Evasion, e.Accuracy
 	s.Critical, s.MAtk, s.CastSpd, s.MDef = e.Critical, e.MAtk, e.CastSpd, e.MDef
