@@ -681,6 +681,10 @@ func (b *Brain) handle(batch []Event, now time.Time) error {
 			if e.ObjectID == self {
 				b.engaged = 0
 			}
+		case MoveToPawn:
+			if e.TargetID == self {
+				b.storeThreat(e.ObjectID)
+			}
 		case ChangeWaitType:
 			if e.ObjectID == self {
 				b.toggledAt = time.Time{}
