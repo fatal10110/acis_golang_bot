@@ -225,19 +225,54 @@ func storeModes(f *farmer) []uint8 {
 
 // awaitStore waits, for at most d, until the workshop ws has opened a
 // store of mode as its opening after the first after ones, logging the
-// workshop's rule as it changes.
+// workshop's rule as it changes and its store packets both ways
+// (storeTrace).
 func awaitStore(t *testing.T, ctx context.Context, ws *farmer, mode uint8, after int, d time.Duration) {
 	t.Helper()
 	rule := ""
+	sent, seen := len(ws.watch.Sent()), ws.watch.Len()
 	waitForBy(t, ctx, fmt.Sprintf("%s opens a store of mode %d", ws.name, mode), time.Now().Add(d), func() bool {
 		if r := ws.bot.Status().Rule; r != rule {
 			t.Logf("%s: rule %q -> %q (stores %s)", ws.name, rule, r, modeNames(storeModes(ws)))
 			rule = r
 		}
+		sent, seen = storeTrace(t, ws, sent, seen)
 		m := storeModes(ws)
 		return slices.Contains(m[min(after, len(m)):], mode)
 	})
 	t.Logf("%s opened a store of mode %d at %v (stores %s)", ws.name, mode, ws.bot.Status().Position, modeNames(storeModes(ws)))
+}
+
+// storeTraceOps are the client packets of a store session: the action use
+// that sits, stands or opens a workshop, and the sell, buy and workshop
+// store packets.
+var storeTraceOps = []byte{0x45, 0x73, 0x74, 0x76, 0x77, 0x90, 0x91, 0x93, 0x94, 0xb1, 0xb2, 0xb3}
+
+// storeTrace logs ws's store packets sent from index sent on and the store
+// replies read from index seen on, and returns the next indexes: what a
+// session the bot never opened leaves to read.
+func storeTrace(t *testing.T, ws *farmer, sent, seen int) (int, int) {
+	t.Helper()
+	out := ws.watch.Sent()
+	for _, s := range out[min(sent, len(out)):] {
+		if slices.Contains(storeTraceOps, s.Op) {
+			t.Logf("%s sent %s 0x%02x % x", ws.name, s.At.Format("15:04:05.000"), s.Op, s.Payload[:min(len(s.Payload), 6)])
+		}
+	}
+	in := ws.watch.Seen(seen)
+	for _, e := range in {
+		switch v := e.Event.(type) {
+		case botwire.RecipeShopManageList, botwire.PrivateStoreManageListSell, botwire.PrivateStoreManageListBuy, botwire.ActionFailed:
+			t.Logf("%s read %s %T", ws.name, e.At.Format("15:04:05.000"), v)
+		case botwire.SystemMessage:
+			t.Logf("%s read %s system message %d", ws.name, e.At.Format("15:04:05.000"), v.ID)
+		case botwire.ChangeWaitType:
+			if v.ObjectID == ws.id {
+				t.Logf("%s read %s wait type %d", ws.name, e.At.Format("15:04:05.000"), v.Type)
+			}
+		}
+	}
+	return len(out), seen + len(in)
 }
 
 // orderRefused fails a workshop order to crafter the server answered with
