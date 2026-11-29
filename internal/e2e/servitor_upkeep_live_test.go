@@ -25,13 +25,10 @@ const (
 // summon rule casts the summon (cast plus one upkeep step: 6 Crystal D),
 // its rebuff rule puts the buff on the new servitor (MagicSkillLaunched on
 // it). No GM command summons for a player (network/admin_summon.go), so the
-// brain's own summon brings the servitor out. Not seen live yet (#768): the
-// brain's attack order onto a monster it fights followed by the servitor's
-// swing, and Servitor Heal on a hurt servitor; no GM command hurts a
-// servitor, a monster that takes Kat the Cat's HP down kills the summoner
-// first, and an owner that walks loses sight of its servitor
-// (fatal10110/acis_golang#5589). botclient TestServitorHeal and the
-// servitor order tests cover when they are sent.
+// brain's own summon brings the servitor out. The brain's attack order and
+// the servitor's swing are TestLiveServitorOrder's; Servitor Heal on a
+// hurt servitor is not seen live yet (#768, see TestLiveServitorOrder):
+// botclient TestServitorHeal covers when it is sent.
 func TestLiveServitorUpkeep(t *testing.T) {
 	t.Parallel()
 	tg := Live(t, NeedGM, NeedDatapack)
