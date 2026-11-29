@@ -280,7 +280,10 @@ const sessionBudget = stableSession / 4
 // sessionBudget in all while one does (past that the brain's timers fire
 // without the time moving): a reader the scheduler leaves waiting while
 // the brain's timers fire must not make an aborted session a stable one,
-// which resets the abort count (#755).
+// which resets the abort count (#755). Once ctx ended clock moves freely
+// again: Run returns after the session, so its length counts for nothing,
+// and the session ends only when its unanswered Logout times out, which
+// the budget may already have spent the time for (#814).
 func runBot(ctx context.Context, b *Bot, clock *fakeClock) error {
 	errc := make(chan error, 1)
 	go func() { errc <- b.Run(ctx) }()
@@ -293,11 +296,14 @@ func runBot(ctx context.Context, b *Bot, clock *fakeClock) error {
 			b.mu.Lock()
 			playing := b.inSession
 			b.mu.Unlock()
-			if playing {
-				spent += clock.advanceWithin(sessionBudget - spent)
-			} else {
+			switch {
+			case !playing:
 				spent = 0
 				clock.advanceToNext()
+			case ctx.Err() != nil:
+				clock.advanceToNext()
+			default:
+				spent += clock.advanceWithin(sessionBudget - spent)
 			}
 		}
 	}
