@@ -45,6 +45,9 @@ const (
 	causeStash
 	// causeRotation: a town bot's farming spell is over (townRota, #618).
 	causeRotation
+	// causeWorkshop: a workshop's hunting spell is over (workshopCycle,
+	// #786); its arrival in town starts the town spell.
+	causeWorkshop
 )
 
 // supplyTrip is a farmer's trip home to restock (rule "supply", D16,
@@ -333,7 +336,8 @@ func (b *Brain) safeToEscape(now time.Time) bool {
 // member with no spot teleported away (leaderTeleported); else the triggers
 // (supplyCause), read every supplyCheck at the bot's spot, or for a join
 // member of its bot party within GatherRange of its leader (nearSlotLeader),
-// and last a town bot's farming spell over (causeRotation).
+// and last a town bot's farming spell over (causeRotation) or a workshop's
+// hunting spell (causeWorkshop).
 func (b *Brain) supplyDue(now time.Time) tripCause {
 	v := &b.supplyTrip
 	if b.cfg.Travel == nil || !v.endedAt.IsZero() && now.Sub(v.endedAt) < supplyTripGap {
@@ -350,8 +354,12 @@ func (b *Brain) supplyDue(now time.Time) tripCause {
 	if c == causeStash && !b.stashOpen(now) {
 		c = causeNone
 	}
-	if c == causeNone && b.farmOver(now) {
+	switch {
+	case c != causeNone:
+	case b.farmOver(now):
 		c = causeRotation
+	case b.huntOver(now):
+		c = causeWorkshop
 	}
 	return c
 }

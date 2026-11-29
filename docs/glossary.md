@@ -38,7 +38,7 @@ plan their routes on.
 
 **Persona, preset.** A persona is the set of rules and options that make a bot behave a certain
 way. A preset is a named persona you can pick: `farmer`, `support`, `town`, `merchant`, `crafter`,
-`pvp`.
+`workshop`, `pvp`.
 
 **Role.** What a bot does in a group: Damage (deals damage), Support (heals, buffs, tanks) or
 Crafter.

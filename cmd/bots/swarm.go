@@ -74,6 +74,9 @@ type swarmOptions struct {
 	// support is how many of a -persona farmer swarm's bots, the last
 	// accounts, play the support preset instead (-support).
 	support int
+	// workshops is how many of the swarm's bots, the last accounts after
+	// the support ones, play the workshop preset (-workshops).
+	workshops int
 	// noParties turns the bot party organizer off (-no-parties).
 	noParties bool
 	// outcomeLog is the outcome log's file (-outcome-log); empty records
@@ -103,6 +106,7 @@ func parseSwarmFlags(args []string, stderr io.Writer) (swarmOptions, error) {
 	addGeoFlags(fs, &o.geo)
 	addPersonaFlag(fs, &o.persona)
 	fs.IntVar(&o.support, "support", 0, "how many of a -persona farmer swarm's bots, the last accounts, play -persona support instead: the Support members the party organizer groups with the farmers")
+	fs.IntVar(&o.workshops, "workshops", 0, "how many of the swarm's bots, the last accounts, play -persona workshop beside the -persona (and -support) bots: workshop crafters outside any clan; the swarm then builds the store registry and market board (needs -datapack)")
 	fs.BoolVar(&o.noParties, "no-parties", false, "run no bot party organizer: the bots only join the parties players invite them to; default: farmer and support bots form bot parties")
 	inviters := fs.String("clan-inviters", "", "comma-separated character names whose clan invitation a crafter accepts while clanless; default: any player's")
 	signsMembers := addSevenSignsFlags(fs, &o.sevenSigns)
@@ -175,6 +179,14 @@ func parseSwarmFlags(args []string, stderr io.Writer) (swarmOptions, error) {
 	if o.support > 0 && o.persona != botparty.PresetFarmer {
 		return o, fmt.Errorf("-support applies to -persona farmer, not %s", o.persona)
 	}
+	if o.workshops < 0 || o.support+o.workshops > o.accounts.Count {
+		return o, fmt.Errorf("-workshops %d: want 0 to -bots %d less -support %d", o.workshops, o.accounts.Count, o.support)
+	}
+	if o.workshops > 0 {
+		if err := validatePersona(presetWorkshop, o.datapack); err != nil {
+			return o, fmt.Errorf("-workshops: %w", err)
+		}
+	}
 	if p, _ := findPreset(o.persona); !p.inviters && flagSet(fs, "clan-inviters") {
 		return o, fmt.Errorf("-clan-inviters applies to -persona crafter, not %s", o.persona)
 	}
@@ -229,7 +241,7 @@ func runSwarm(ctx context.Context, args []string, stderr io.Writer) int {
 	p, _ := findPreset(o.persona) // validated by parseSwarmFlags
 	w, cleanup, err := buildShared(wiringOptions{
 		allowlisted: o.allowlisted, outcomeLog: o.outcomeLog, datapack: o.datapack, spawnMultiplier: o.spawnMultiplier,
-		spawnEvents: o.spawnEvents, store: o.store, geo: o.geo, stores: p.store, servitorLines: o.servitorLines,
+		spawnEvents: o.spawnEvents, store: o.store, geo: o.geo, stores: p.store || o.workshops > 0, servitorLines: o.servitorLines,
 	}, clock, log)
 	if err != nil {
 		fmt.Fprintf(stderr, "bots swarm: %v\n", err)
@@ -275,9 +287,10 @@ func runSwarm(ctx context.Context, args []string, stderr io.Writer) int {
 			sh.nav.ReportCache(reg)
 		}
 	}
-	// The last -support accounts play support (validated by
-	// parseSwarmFlags: only beside farmers).
-	split := len(accounts) - o.support
+	// The last -workshops accounts play workshop, the -support accounts
+	// before them support (validated by parseSwarmFlags: only beside
+	// farmers).
+	split, wsSplit := accountSplit(len(accounts), o.support, o.workshops)
 	bots, err := newBots(cfg, p, p.brain(sh), o.marker, accounts[:split], reg)
 	if err != nil {
 		fmt.Fprintf(stderr, "bots swarm: %v\n", err)
@@ -286,13 +299,23 @@ func runSwarm(ctx context.Context, args []string, stderr io.Writer) int {
 	members := organized(bots, p.name)
 	if o.support > 0 {
 		sp, _ := findPreset(botparty.PresetSupport)
-		sb, err := newBots(cfg, sp, sp.brain(sh), o.marker, accounts[split:], reg)
+		sb, err := newBots(cfg, sp, sp.brain(sh), o.marker, accounts[split:wsSplit], reg)
 		if err != nil {
 			fmt.Fprintf(stderr, "bots swarm: %v\n", err)
 			return 1
 		}
 		bots = append(bots, sb...)
 		members = append(members, organized(sb, sp.name)...)
+	}
+	if o.workshops > 0 {
+		// Workshops take no part in a bot party (D52): not organized.
+		wp, _ := findPreset(presetWorkshop)
+		wb, err := newBots(cfg, wp, wp.brain(sh), o.marker, accounts[wsSplit:], reg)
+		if err != nil {
+			fmt.Fprintf(stderr, "bots swarm: %v\n", err)
+			return 1
+		}
+		bots = append(bots, wb...)
 	}
 	parties, err := swarmParties(o.noParties, members, clock, reg, log)
 	if err != nil {
@@ -321,7 +344,7 @@ func runSwarm(ctx context.Context, args []string, stderr io.Writer) int {
 	// Deferred after the bots are joined below: the profiles stay available
 	// until every bot returned.
 	defer servePprof(ctx, pln, log)()
-	log.Info("swarm starts", "bots", len(bots), "support", o.support, "parties", parties != nil, "prefix", o.accounts.Prefix, "persistent", o.accounts.Persistent, "allowlisted", o.allowlisted)
+	log.Info("swarm starts", "bots", len(bots), "support", o.support, "workshops", o.workshops, "parties", parties != nil, "prefix", o.accounts.Prefix, "persistent", o.accounts.Persistent, "allowlisted", o.allowlisted)
 	// The organizer plans until every bot returned (a signal, or the
 	// credential breaker), then it is stopped and joined.
 	partyCtx, stopParties := context.WithCancel(ctx)
@@ -466,4 +489,10 @@ func flagSet(fs *flag.FlagSet, name string) bool {
 	set := false
 	fs.Visit(func(f *flag.Flag) { set = set || f.Name == name })
 	return set
+}
+
+// accountSplit splits n accounts into the -persona bots' [0, split), the
+// -support bots' [split, wsSplit) and the -workshops bots' [wsSplit, n).
+func accountSplit(n, support, workshops int) (split, wsSplit int) {
+	return n - support - workshops, n - workshops
 }

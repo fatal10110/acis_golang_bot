@@ -367,6 +367,8 @@ type Brain struct {
 	learn recipeLearn
 	// craft is the clan crafter's cycle (rule "craft").
 	craft crafterCycle
+	// ws is the workshop's rotation and town spell (rule "workshop").
+	ws workshopCycle
 	// member is the clan member option (Persona.ClanMember, rule
 	// "member").
 	member memberState
@@ -514,6 +516,9 @@ func NewBrain(w *World, q *Events, out Sender, clock Clock, cfg BrainConfig) *Br
 	}
 	if cfg.Persona.ClanMember {
 		b.wireMember()
+	}
+	if cfg.Persona.Workshop.TownMax > 0 {
+		b.wireWorkshop()
 	}
 	b.walk = newWalker(cfg.Nav)
 	if cfg.Nav != nil {
