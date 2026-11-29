@@ -14,9 +14,9 @@ import (
 
 // The earning scenario's character (#530): an orc mystic at level 5, as the
 // home run's bot that stood idle under a death penalty (#527), with death
-// penalty level 1. By the bot's model of its stats three spots around Orc
-// Village fit it without the penalty and none with it, and four earn it
-// adena (TestEarnShipped's model at level 5, penalty 1).
+// penalty level 1 and no healing potion. By the bot's model of its stats
+// three spots around Orc Village fit it without the penalty and none with
+// it (TestEarnSeedPotions); healing potions would make some fit with it.
 const (
 	earnLevel   int32 = 5
 	earnPenalty int32 = 1
@@ -42,12 +42,13 @@ var earnGround = botclient.Point{X: -42666, Y: -108339, Z: -1685}
 
 // TestLiveEarn runs the earning mode (#527) against the server: an orc
 // mystic the GM levelled to 5, under death penalty level 1 a monster gave
-// it and with no adena, fits no farming spot; it claims an earning spot
-// (Status.Earning), farms it and picks up adena a kill dropped. One pickup
-// at its spot pays a Scroll: Recovery (#583: about 7,400 adena against a
-// price of 2,200 to 3,300), so the bot then walks to Orc Village for one
-// (penaltyTrip), buys it from the village trader, reads it, and its death
-// penalty lifts to 0: its spot is an ordinary one again.
+// it and with no adena and no healing potion, fits no farming spot; it
+// claims an earning spot (Status.Earning), farms it and picks up adena a
+// kill dropped. One pickup at its spot pays a Scroll: Recovery (#583:
+// about 7,400 adena against a price of 2,200 to 3,300), so the bot then
+// walks to Orc Village for one (penaltyTrip), buys it from the village
+// trader, reads it, and its death penalty lifts to 0: its spot is an
+// ordinary one again.
 func TestLiveEarn(t *testing.T) {
 	t.Parallel()
 	tg := Live(t, NeedGM, NeedDatapack)
@@ -244,8 +245,9 @@ func adenaPickup(seen []Seen, picker int32) earnPickup {
 // death penalty above earnPenalty (liftDeathPenalty), dies to a monster
 // with karma until its penalty reaches earnPenalty (a monster kill with
 // karma always raises it, character_deathpenalty.go; a GM's //kill never
-// does: its killer is a player), is set to earnLevel, destroys its adena
-// and any Scroll: Recovery of earnLevel, and logs out at earnGround with karma 0. The account is the scenario's
+// does: its killer is a player), is set to earnLevel, destroys its adena,
+// its healing potions and any Scroll: Recovery of earnLevel, and logs out
+// at earnGround with karma 0. The account is the scenario's
 // own (group "earn"): no other scenario meets its penalty.
 func seedEarner(t *testing.T, ctx context.Context, tg *Target, gm *GMClient, account string) {
 	t.Helper()
@@ -319,15 +321,26 @@ func seedEarner(t *testing.T, ctx context.Context, tg *Target, gm *GMClient, acc
 	// Scroll: Recovery of its level either: a run that failed between the
 	// purchase and the read, or a trip that bought more than one, left it
 	// one, and the bot reads it on entry (ruleRecover), lifting the penalty
-	// the earning claim needs.
+	// the earning claim needs. No healing potion either: a supply trip of an
+	// earlier run bought them with its adena, and the spot fit counts the
+	// HP they restore (potionsHeal): with 12 Lesser Healing Potions six
+	// spots fit the bot at penalty 1, and it farms one of them as an
+	// ordinary spot rather than earn (#812, TestEarnSeedPotions).
 	scroll := botclient.RecoveryScroll(earnLevel)
+	potions := botclient.DefaultPersona().Potions
 	for oid, it := range inv {
-		if (it.TemplateID != adena && it.TemplateID != scroll) || it.Count <= 0 {
+		var what string
+		switch {
+		case it.Count <= 0:
 			continue
-		}
-		what := "adena"
-		if it.TemplateID == scroll {
+		case it.TemplateID == adena:
+			what = "adena"
+		case it.TemplateID == scroll:
 			what = fmt.Sprintf("Scrolls: Recovery %d", scroll)
+		case slices.Contains(potions, it.TemplateID):
+			what = fmt.Sprintf("healing potions %d", it.TemplateID)
+		default:
+			continue
 		}
 		if err := c.Send(ctx, botwire.EncodeRequestDestroyItem(oid, it.Count)); err != nil {
 			t.Fatal(err)

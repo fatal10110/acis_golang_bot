@@ -215,9 +215,10 @@ Operational limits, not persona defaults; unit-tested with a fake target (`inter
 - `TestLiveEarn`'s orc mystic `e2eearn1` keeps its death penalty, level and loot between runs:
   each run lifts a penalty above level 1 with Scrolls: Recovery, has it die to a GM-spawned
   Lizardman with karma until the penalty is level 1 (a death with karma always raises it, the GM's
-  `//kill` never does), sets its karma back to 0 and its level to 5, and destroys its adena and any
-  Scroll: Recovery of its level (a run that failed before the read leaves one, and the bot reads it
-  on entry). Only this scenario plays the account, so no other meets the penalty. The run ends with the penalty
+  `//kill` never does), sets its karma back to 0 and its level to 5, and destroys its adena, its
+  healing potions and any Scroll: Recovery of its level (a run that failed before the read leaves
+  one, and the bot reads it on entry; the potions an earlier run's supply trip bought make spots fit
+  it at penalty 1 by the HP they restore, so it would farm one rather than earn, #812). Only this scenario plays the account, so no other meets the penalty. The run ends with the penalty
   lifted to 0 (the bot buys and reads a Scroll: Recovery, #583) and the adena left over; the next
   run seeds them all again.
 - `TestLiveArrows` makes the GM visible (`//hide` toggled off, it logs in invisible and no monster
@@ -252,6 +253,11 @@ Operational limits, not persona defaults; unit-tested with a fake target (`inter
   as many Scrolls: Recovery of the character's level band as it lacks, and the character reads
   one per 10 s reuse until the server reports the penalty lifted (SystemMessage 1917). A scroll
   the server refuses or never answers fails setup, naming the level.
+  The kit farms (`TestLiveBuildFighters`, `TestLiveBuildMixed`) lift it with the bot running
+  instead (#812): once the farmer is at the kit level, the GM tops it up to one Scroll: Recovery
+  of its band per penalty level and the bot reads them itself until its status shows level 0. A
+  death to a monster raises the penalty on the server's chance roll even without karma, so these
+  characters gather it across runs.
   `TestLiveArrows` ends with the GM visible at the Talking Island newbie spots.
 - `TestLiveFarmFight`'s GM tops the farmer's soulshots up to 500 rather than giving 500 every
   run: its pinned character keeps them, and they weigh 4 each.
@@ -286,7 +292,7 @@ Operational limits, not persona defaults; unit-tested with a fake target (`inter
 | `TestLiveRecoverLeaderLogout` | GM | #24 leader logout: `LeaderWait`, `/unstuck`, town |
 | `TestLiveFarmFight` | GM, datapack | #20 melee and Power Strike kills of a GM-spawned monster, #23 potion and auto soulshots, #29 loot pickup and junk drop |
 | `TestLiveSpots` | GM, datapack | #27 two farmers claim fitting spots within the cap, #38 an outleveled farmer leaves its spot for good |
-| `TestLiveEarn` | GM, datapack | #530 the earning mode (#527): a level 5 orc mystic under a death penalty a monster gave it with karma, and no adena, claims an earning spot and picks up adena; #583 the pickup pays a Scroll: Recovery: the bot buys it in Orc Village, reads it, its death penalty lifts 1 -> 0 (msg 1917) and `Status.Earning` turns false |
+| `TestLiveEarn` | GM, datapack | #530 the earning mode (#527): a level 5 orc mystic under a death penalty a monster gave it with karma, and no adena and no healing potion, claims an earning spot and picks up adena; #583 the pickup pays a Scroll: Recovery: the bot buys it in Orc Village, reads it, its death penalty lifts 1 -> 0 (msg 1917) and `Status.Earning` turns false |
 | `TestLiveFarmStarters` | GM, datapack | #133 a level 1 elf, dark elf and orc farmer each claim a spot of their own newbie zone and kill a monster there |
 | `TestLiveMerchantBuySell` | GM, datapack | #31 a merchant visit buys potions and sells junk: potion, adena and stem counts from the bot's inventory packets |
 | `TestLiveTownErrands` | GM, datapack | #33 the town persona's errand cycle, a merchant visit then a gatekeeper hop; #32 the hop's teleport, the bot seen by the GM at the destination |
