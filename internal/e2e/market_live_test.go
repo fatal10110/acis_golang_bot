@@ -143,6 +143,7 @@ func runWorkshop(t *testing.T, ctx context.Context, tg *Target, gm *GMClient, ac
 	trim := maps.Clone(s.trim)
 	trim[adena], trim[soulshotNG] = 0, 0
 	trimCarried(t, ctx, tg, account, &botclient.DwarvenFighter, trim)
+	parkAt(t, ctx, tg, gm, account, &botclient.DwarvenFighter, s.at)
 	f := runWatched(t, ctx, tg, account, botSetup{
 		class:   &botclient.DwarvenFighter,
 		persona: func() botclient.Persona { return workshopPersona(s.session) },
@@ -187,6 +188,33 @@ func runWorkshop(t *testing.T, ctx context.Context, tg *Target, gm *GMClient, ac
 	})
 	t.Logf("%s works at %v with recipes %v", f.name, f.bot.Status().Position, s.recipes)
 	return f
+}
+
+// parkAt enters account's character of class as a scripted client before
+// its bot does, has the GM recall it to at and logs it out there: a bot's
+// town spell begins where it logs in (its private requests' anchor), so
+// the workshop's must begin at its scenario's place, not where an earlier
+// run left it.
+func parkAt(t *testing.T, ctx context.Context, tg *Target, gm *GMClient, account string, class *botclient.StartingClass, at botclient.Point) {
+	t.Helper()
+	c, err := tg.EnterWhenFree(ctx, account, character(t, account, class), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	logoutAtEnd(t, c)
+	tg.Own(c.Self.Name, c.Self.ObjectID)
+	gmTeleport(t, ctx, gm, at)
+	recallBot(t, ctx, tg, gm, c.Self.Name)
+	if _, err := c.Await(ctx, EntryTimeout, teleportOf(c.Self.ObjectID)); err != nil {
+		t.Fatalf("park %s at %v: %v", c.Self.Name, at, err)
+	}
+	lctx, cancel := context.WithTimeout(ctx, time.Minute)
+	defer cancel()
+	if err := c.Logout(lctx); err != nil {
+		t.Fatalf("park %s: logout: %v", c.Self.Name, err)
+	}
+	c.Close()
+	t.Logf("%s parked at %v", c.Self.Name, at)
 }
 
 // workshopSetup is how runWorkshop readies a workshop.
@@ -256,13 +284,15 @@ func storeTrace(t *testing.T, ws *farmer, sent, seen int) (int, int) {
 	out := ws.watch.Sent()
 	for _, s := range out[min(sent, len(out)):] {
 		if slices.Contains(storeTraceOps, s.Op) {
-			t.Logf("%s sent %s 0x%02x % x", ws.name, s.At.Format("15:04:05.000"), s.Op, s.Payload[:min(len(s.Payload), 6)])
+			t.Logf("%s sent %s 0x%02x % x", ws.name, s.At.Format("15:04:05.000"), s.Op, s.Payload[:min(len(s.Payload), 64)])
 		}
 	}
 	in := ws.watch.Seen(seen)
 	for _, e := range in {
 		switch v := e.Event.(type) {
-		case botwire.RecipeShopManageList, botwire.PrivateStoreManageListSell, botwire.PrivateStoreManageListBuy, botwire.ActionFailed:
+		case botwire.PrivateStoreManageListSell:
+			t.Logf("%s read %s %T: candidates %s, listed %s", ws.name, e.At.Format("15:04:05.000"), v, storeItems(v.Candidates), storeItems(v.Listed))
+		case botwire.RecipeShopManageList, botwire.PrivateStoreManageListBuy, botwire.ActionFailed:
 			t.Logf("%s read %s %T", ws.name, e.At.Format("15:04:05.000"), v)
 		case botwire.SystemMessage:
 			t.Logf("%s read %s system message %d", ws.name, e.At.Format("15:04:05.000"), v.ID)
@@ -273,6 +303,15 @@ func storeTrace(t *testing.T, ws *farmer, sent, seen int) (int, int) {
 		}
 	}
 	return len(out), seen + len(in)
+}
+
+// storeItems names items as template x count (object id).
+func storeItems(items []botwire.StoreItem) string {
+	var b strings.Builder
+	for _, it := range items {
+		fmt.Fprintf(&b, "%d x%d (%d) ", it.TemplateID, it.Count, it.ObjectID)
+	}
+	return b.String()
 }
 
 // orderRefused fails a workshop order to crafter the server answered with
