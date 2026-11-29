@@ -32,8 +32,8 @@ func (v *marketView) listing(owner int32, kind storeKind) (marketListing, bool) 
 // listedWants reports whether a sell store listing rows has a row that
 // one of wants buys: a template counting toward the want (storeUnits) at
 // or under the want's cap for it (offerCap), one of it paid by the adena
-// past the want's tier floor. Board rows carry no reference price: the
-// travel map's caps them.
+// past the want's tier floor (for the project tier, its ProjectShare of
+// it). Board rows carry no reference price: the travel map's caps them.
 func (b *Brain) listedWants(rows []marketSellRow, wants []want) bool {
 	adena := int64(b.carried(adenaID))
 	for _, w := range wants {
@@ -41,11 +41,15 @@ func (b *Brain) listedWants(rows []marketSellRow, wants []want) bool {
 		if _, ok := b.gearItem(w.Item); ok {
 			t = max(t, tierGear)
 		}
+		left := adena - b.floor(t)
+		if w.tier == tierProject {
+			left = b.projectShare(left)
+		}
 		for _, r := range rows {
 			if storeUnits(w.Item, r.item) == 0 || r.count < 1 || r.price < 0 {
 				continue
 			}
-			if limit, ok := b.offerCap(w, r.item, 0); ok && int64(r.price) <= limit && int64(r.price) <= adena-b.floor(t) {
+			if limit, ok := b.offerCap(w, r.item, 0); ok && int64(r.price) <= limit && int64(r.price) <= left {
 				return true
 			}
 		}
