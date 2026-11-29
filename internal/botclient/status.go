@@ -107,8 +107,9 @@ type Status struct {
 	Walk string
 	// Stuck is "stuck: death penalty unaffordable" while the earning mode
 	// gave up on the bot (#772): its death penalty left it no kill in
-	// SpotPolicy.EarnGiveUp, so it claims no spot and holds in town; ""
-	// otherwise.
+	// SpotPolicy.EarnGiveUp, so it claims no spot and holds in town until
+	// its pause before a retry ends (SpotPolicy.EarnRetry, #820); ""
+	// otherwise, a retry included.
 	Stuck string
 	// Leader is the party leader's name, the bot's own when it leads, and
 	// Members the other members' names in order; empty outside a party.

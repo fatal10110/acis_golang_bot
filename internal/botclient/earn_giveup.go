@@ -23,6 +23,11 @@ type earnWindow struct {
 	// (holdInTown) ended.
 	stuck, home bool
 	penalty     int32
+	// pause is how long the latest give-up holds the bot before it retries
+	// the mode (#820), zero before the first or after a kill or a change of
+	// penalty; resume is when that pause ends.
+	pause  time.Duration
+	resume time.Time
 }
 
 // open starts the window at now unless one runs.
@@ -69,7 +74,7 @@ func (b *Brain) earnEvent(ev Event, now time.Time) {
 		}
 	case Die:
 		if _, ok := w.hits[e.ObjectID]; ok {
-			w.since, w.hits = now, nil
+			w.since, w.hits, w.pause = now, nil, 0
 		}
 	case DeleteObject:
 		delete(w.hits, e.ObjectID)
@@ -81,32 +86,63 @@ func (b *Brain) earnEvent(ev Event, now time.Time) {
 // (earnWindow) brought no kill of its own is too weak for every spot and too
 // poor for a Scroll: Recovery, so it would walk between earning spots
 // forever. It gives its spot back, claims none and reports itself stuck
-// (Status.Stuck) until its death penalty changes: a Scroll: Recovery read
-// (it buys one once it can pay, penaltyTrip) or a new death. The window
-// closes once the penalty is gone or the bot holds a spot that is not an
-// earning one. What else a stuck bot should do is the owner's call (D6).
+// (Status.Stuck) until its death penalty changes, a Scroll: Recovery read
+// (it buys one once it can pay, penaltyTrip) or a new death, or its pause
+// ends (#820): after SpotPolicy.EarnRetry it retries the mode with a fresh
+// window, no longer stuck, through the rules that claim as before. A retry
+// that lands no kill either gives up again for twice the pause before,
+// up to SpotPolicy.EarnRetryMax; a kill or a change of penalty starts the
+// next give-up's pause at EarnRetry again. The window closes once the
+// penalty is gone or the bot holds a spot that is not an earning one.
 func (b *Brain) earnGaveUp(now time.Time) bool {
-	v, s, d := &b.spot, &b.world.Self, b.persona.Spots.EarnGiveUp
+	v, s, p := &b.spot, &b.world.Self, &b.persona.Spots
 	w := &v.earn
 	if w.stuck {
-		if s.DeathPenalty == w.penalty {
+		switch {
+		case s.DeathPenalty != w.penalty:
+			w.stuck, w.home, w.pause = false, false, 0
+		case w.pause > 0 && !now.Before(w.resume):
+			// The pause ran out: retry, the window running from now.
+			w.stuck, w.home = false, false
+			w.open(now)
+			return false
+		default:
 			return true
 		}
-		w.stuck, w.home = false, false
 	}
 	switch {
 	case w.since.IsZero():
 		return false
 	case s.DeathPenalty <= 0 || v.farming() && !v.earning:
 		w.close()
+		w.pause = 0
 		return false
-	case d <= 0 || now.Sub(w.since) < d:
+	case p.EarnGiveUp <= 0 || now.Sub(w.since) < p.EarnGiveUp:
 		return false
 	}
 	b.leaveSpot()
 	w.close()
-	w.stuck, w.home, w.penalty = true, false, s.DeathPenalty
+	prev := w.pause
+	if s.DeathPenalty != w.penalty {
+		// The penalty changed in the retry: the back-off starts over.
+		prev = 0
+	}
+	w.pause = earnPause(prev, p.EarnRetry, p.EarnRetryMax)
+	w.stuck, w.home, w.penalty, w.resume = true, false, s.DeathPenalty, now.Add(w.pause)
 	return true
+}
+
+// earnPause is the pause of a give-up that follows one of prev (0 for the
+// first): retry, then twice prev up to limit, or retry itself when limit is
+// below it. A retry of 0 never ends the pause.
+func earnPause(prev, retry, limit time.Duration) time.Duration {
+	if retry <= 0 {
+		return 0
+	}
+	if prev <= 0 {
+		return retry
+	}
+	return min(2*prev, max(limit, retry))
 }
 
 // holdInTown walks a stuck bot (earnGaveUp) to the town nearest it, through

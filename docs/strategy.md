@@ -1002,8 +1002,13 @@ default: 30 minutes; 0 never gives up) the mode gives up: the bot gives its spot
 walks to the nearest town and holds there, and `Status.Stuck` reads `stuck: death penalty
 unaffordable` until its death penalty changes (a Scroll: Recovery read once it can pay one, or a
 new death). A level 1 orc mystic at penalty 15 punching at ×0.25 (`TestEarnGiveUp`) is that bot.
-What else a stuck bot should do is the owner's call (D6). A bot whose earning lands kills earns on
-as before.
+A stuck bot retries (#820, owner decision): after `SpotPolicy.EarnRetry` held in town (the
+farmer's default: 2 hours of the brain's clock from the give-up; 0 never retries) it leaves the
+stuck state, `Status.Stuck` clears, and the earning mode takes it again with a fresh window, walking
+and claiming through the same rules. A retry that lands no kill within `EarnGiveUp` gives up again
+for twice the pause before, capped at `SpotPolicy.EarnRetryMax` (8 hours): 2, 4, 8, 8 hours. A kill,
+or a change of its death penalty, starts the next give-up's pause at `EarnRetry` again
+(`TestEarnRetryBackOff`, `TestEarnRetryEnds`). A bot whose earning lands kills earns on as before.
 
 #### Repeated deaths (#773)
 
