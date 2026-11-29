@@ -234,8 +234,9 @@ func TestWorkshopNoHop(t *testing.T) {
 }
 
 // TestWorkshopHolds: the keep hook keeps a target's material, every recipe
-// scroll (one it cannot register too: stock to sell) and a target's product,
-// and releases a material no target needs.
+// scroll (one it cannot register too: stock to sell), a target's product
+// and Crystal C no target takes (a product to list, never junk), and
+// releases a material no target needs.
 func TestWorkshopHolds(t *testing.T) {
 	b := newWorkshopBrain(t, time.Hour, time.Hour)
 	for _, tt := range []struct {
@@ -246,11 +247,23 @@ func TestWorkshopHolds(t *testing.T) {
 		{"target material", wsOre, true},
 		{"unregistrable scroll", wsShieldScroll, true},
 		{"target product", wsSword, true},
+		{"Crystal C no target takes", crystalC, true},
 		{"material of a recipe not in the book", wsStone, false},
 	} {
 		if got := b.hold(Item{ObjectID: 1, TemplateID: tt.item, Count: 1}).Keep; got != tt.want {
 			t.Errorf("%s: keep = %v, want %v", tt.name, got, tt.want)
 		}
+	}
+	if k := b.workshopKeep(); k.materials[crystalC] {
+		t.Fatal("fixture: a target's chain takes Crystal C, want none")
+	}
+	crystals := Item{ObjectID: 2, TemplateID: crystalC, Count: 10}
+	b.world.Apply(ItemList{Items: []Item{crystals}}, t0)
+	if !b.keepsItem(crystals) {
+		t.Error("keepsItem(Crystal C) = false, want kept")
+	}
+	if _, ok := b.junk()[crystals.ObjectID]; ok {
+		t.Error("Crystal C is junk, want it kept for the sell store")
 	}
 	b.world.Recipes.Dwarven = []int32{wsHelmRcp}
 	if b.hold(Item{ObjectID: 1, TemplateID: wsOre, Count: 1}).Keep {

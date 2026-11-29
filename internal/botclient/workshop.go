@@ -491,15 +491,17 @@ func (b *Brain) wireWorkshop() {
 
 // workshopHold is the workshop's keep hook (docs/crafter-market.md section
 // 2): every recipe scroll, learnable or not (one it cannot register is
-// stock to sell, D57 Q5), every material of a learned target's chain, and
-// the learned targets' products until listed.
+// stock to sell, D57 Q5), every material of a learned target's chain, the
+// learned targets' products until listed, and Crystal C, which a target's
+// chain takes or the sell store lists (spareCrystals), so neither the
+// merchant's sale (junk) nor the overweight drop gives it away.
 func (b *Brain) workshopHold(it Item) bool {
 	if !b.workshops() || b.cfg.Travel.recipes == nil {
 		return false
 	}
 	t := it.TemplateID
 	k := b.workshopKeep()
-	return b.recipeScroll(t) || k.materials[t] || k.products[t]
+	return t == crystalC || b.recipeScroll(t) || k.materials[t] || k.products[t]
 }
 
 // workshopLearn is the workshop's recipe scroll for rule "recipe", 0 for
