@@ -9,29 +9,35 @@ import (
 	"github.com/fatal10110/acis_golang_bot/internal/botclient"
 )
 
-// TestLiveMarketGear's piece: Chain Boots (2429), C-grade boots no merchant
-// sells, made by the dwarven recipe Chain Boots (recipe 281, scroll 2990)
-// of Create Item level 4 (recipes.xml). The customer is a level-40 Human
-// Fighter with Expertise C (skill 239 level 2).
+// TestLiveMarketGear's piece: a Tower Shield (103), a C-grade shield no
+// merchant sells (reference price 258000), made by the dwarven recipe
+// Tower Shield (recipe 116, scroll 2223) of Create Item level 5 for 156 MP
+// (recipes.xml). The customer is a level-40 Human Fighter that keeps its
+// class, with Expertise C (skill 239 level 2), a Sword of Revolution (129)
+// and no shield: listed, the shield is its gear goal
+// (TestMarketScenarioGoals).
 const (
-	chainBoots       int32 = 2429
-	chainBootsRecipe int32 = 281
-	chainBootsScroll int32 = 2990
-	expertise        int32 = 239
-	gearCustLevel    int32 = 40
-	// gearCustAdena pays the boots at the top markup (120 % of their
-	// reference price) past the gear floor.
-	gearCustAdena int32 = 300000
+	towerShield       int32 = 103
+	towerShieldRecipe int32 = 116
+	towerShieldScroll int32 = 2223
+	swordOfRevolution int32 = 129
+	expertise         int32 = 239
+	gearCustLevel     int32 = 40
+	// gearWorkshopLevel gives the workshop the max MP of the recipe.
+	gearWorkshopLevel int32 = 35
+	// gearCustAdena pays the shield at the top markup (120 % of its
+	// reference price, 309600) past the gear floor.
+	gearCustAdena int32 = 350000
 )
 
 // TestLiveMarketGear has a customer bot buy C-grade gear from a bot's sell
 // store and wear it (#799 scenario 2, docs/crafter-market.md sections 5.1
-// and 7.1). The GM teaches a workshop in Gludin the Chain Boots recipe and
-// gives it a pair: a learned target's product, which its town spell lists
-// in a sell store at 90-120 % of the reference price, on the board. A
-// level-40 Human Fighter with Expertise C and no boots, recalled next to
-// it, reads the board's listing (no merchant sells C-grade gear), buys the
-// boots and wears them.
+// and 7.1). The GM teaches a workshop in Gludin the Tower Shield recipe and
+// gives it a shield: a learned target's product, which its town spell
+// lists in a sell store at 90-120 % of the reference price, on the board.
+// A level-40 Human Fighter with Expertise C and no shield, recalled next to
+// it once the store is open, reads the board's listing (no merchant sells
+// C-grade gear), buys the shield and wears it.
 func TestLiveMarketGear(t *testing.T) {
 	t.Parallel()
 	tg := Live(t, NeedGM, NeedDatapack)
@@ -41,25 +47,25 @@ func TestLiveMarketGear(t *testing.T) {
 	gm := enterGM(t, ctx, tg)
 	wsAcc, _ := tg.Account("mkg", 1)
 	custAcc, _ := tg.Account("mkg", 2)
-	strip(t, ctx, tg, gm, with(items, append(slices.Clone(consumables), chainBoots)...), custAcc, &botclient.HumanFighter,
-		stripEnd{adena: gearCustAdena, level: gearCustLevel}, squiresSword, squiresShirt, squiresPants)
+	strip(t, ctx, tg, gm, with(items, append(slices.Clone(consumables), towerShield, swordOfRevolution)...), custAcc, &botclient.HumanFighter,
+		stripEnd{adena: gearCustAdena, level: gearCustLevel}, swordOfRevolution, squiresShirt, squiresPants)
 
 	ws := runWorkshop(t, ctx, tg, gm, wsAcc, workshopSetup{
-		travel: travel, board: board, at: gludinSymbols, session: 4 * time.Minute, createItem: 4,
-		recipes: []workshopRecipe{{chainBootsRecipe, chainBootsScroll}},
-		trim:    map[int32]int{chainBoots: 0, chainBootsScroll: 0},
+		travel: travel, board: board, at: gludinSymbols, session: 4 * time.Minute,
+		level: gearWorkshopLevel, createItem: 5,
+		recipes: []workshopRecipe{{towerShieldRecipe, towerShieldScroll}},
+		trim:    map[int32]int{towerShield: 0, towerShieldScroll: 0},
 	})
-	gmGive(t, ctx, gm, ws, chainBoots, 1)
-	cust := marketCustomer(t, ctx, tg, gm, custAcc, travel, board, ws)
-	gmOn(t, ctx, gm, cust, fmt.Sprintf("skill set %d 2", expertise))
+	gmGive(t, ctx, gm, ws, towerShield, 1)
 
 	awaitStore(t, ctx, ws, storeModeSell, 0, 6*time.Minute)
-	untilServed(t, ctx, cust.name+" buys the workshop's boots", cust.watch, storeBuyRefused(cust.watch, ws.id), func() string {
+	cust := marketCustomer(t, ctx, tg, gm, custAcc, travel, board, ws, fmt.Sprintf("skill set %d 2", expertise))
+	untilServed(t, ctx, cust.name+" buys the workshop's shield", cust.watch, storeBuyRefused(cust.watch, ws.id), func() string {
 		switch {
 		case len(sentOf(cust.watch.Sent(), botclient.OpRequestPrivateStoreBuy)) == 0:
 			return fmt.Sprintf("no RequestPrivateStoreBuy (rule %q)", cust.bot.Status().Rule)
-		case !cust.wields(chainBoots):
-			return fmt.Sprintf("boots not worn (carried %d)", cust.carries(chainBoots))
+		case !cust.wields(towerShield):
+			return fmt.Sprintf("shield not worn (carried %d)", cust.carries(towerShield))
 		}
 		return ""
 	})
@@ -68,7 +74,7 @@ func TestLiveMarketGear(t *testing.T) {
 			t.Errorf("%s bought from %d, want %s's store %d", cust.name, p.Target, ws.name, ws.id)
 		}
 	}
-	if ws.carries(chainBoots) != 0 {
-		t.Errorf("%s still carries %d boots, want them sold", ws.name, ws.carries(chainBoots))
+	if ws.carries(towerShield) != 0 {
+		t.Errorf("%s still carries %d shields, want it sold", ws.name, ws.carries(towerShield))
 	}
 }

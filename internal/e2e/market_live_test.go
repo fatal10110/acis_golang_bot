@@ -3,6 +3,7 @@ package e2e
 import (
 	"context"
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 	"sync"
@@ -18,35 +19,44 @@ import (
 // process do (D53).
 //
 // TestLiveMarketWorkshop's recipes, both dwarven of Create Item level 1
-// (recipes.xml): Leather Shoes (recipe 11, scroll 1795) makes Leather Shoes
-// (37) of two Leather Shoes Textures (1921, a drop no merchant sells),
-// eight Animal Skins (1867) and a Suede (1866) for 45 MP; Leather Gloves
-// (recipe 15, scroll 1799) makes Leather Gloves (50) of three Leather
-// Gloves Textures (1925), 24 Animal Skins and three Suede for 60 MP. A
-// merchant sells both products, so the workshop's sell store lists the
-// shoes under the merchant's price (3047).
+// (recipes.xml): Hard Leather Shirt (recipe 66, scroll 2173) makes a Hard
+// Leather Shirt (27) of three Hard Leather Shirt Textures (1927, a drop no
+// merchant sells), 110 Animal Skins (1867) and 55 Animal Bones (1868) for
+// 72 MP; Hard Leather Gaiters (recipe 67, scroll 2174) makes Hard Leather
+// Gaiters (33) of three Hard Leather Gaiters Textures (1929), 55 Animal
+// Skins and 55 Animal Bones for 72 MP. A merchant sells the shirt at 40590
+// and the gaiters at 25300, so the workshop's sell store lists the shirt
+// under 40590.
 const (
-	shoesRecipe   int32 = 11
-	shoesScroll   int32 = 1795
-	leatherShoes  int32 = 37
-	shoesTexture  int32 = 1921
-	glovesRecipe  int32 = 15
-	glovesScroll  int32 = 1799
-	leatherGloves int32 = 50
-	glovesTexture int32 = 1925
-	animalSkin    int32 = 1867
-	suede         int32 = 1866
+	shirtRecipe    int32 = 66
+	shirtScroll    int32 = 2173
+	hardShirt      int32 = 27
+	shirtTexture   int32 = 1927
+	gaitersRecipe  int32 = 67
+	gaitersScroll  int32 = 2174
+	hardGaiters    int32 = 33
+	gaitersTexture int32 = 1929
+	animalSkin     int32 = 1867
+	animalBone     int32 = 1868
+	boneShield     int32 = 625
 	// marketPerTown is the board's places per town: two, so one is
 	// reserved for workshops (D57 Q10), as bots swarm -workshops builds it.
 	marketPerTown = 2
-	// workshopLevel gives the workshop the max MP of the gloves (60).
-	workshopLevel = 18
-	// workshopAdena pays the buy store a texture past the floor (10000).
+	// workshopLevel gives the workshop the max MP of both recipes (72).
+	workshopLevel = 20
+	// workshopAdena pays the buy store two textures past the floor
+	// (10000).
 	workshopAdena int32 = 20000
-	// customerAdena pays the shoes past the gear floor (10000) and the
-	// gloves' fee (100) past the reserve; under it a merchant's shoes
-	// would be no buy either way, as the customer visits none.
-	customerAdena int32 = 15000
+	// customerLevel and the worn Falchion, Bone Shield, Squire's Shirt and
+	// Squire's Pants make the shirt the customer's gear goal, then the
+	// gaiters once it wears the shirt (TestMarketScenarioGoals).
+	customerLevel int32 = 15
+	// customerAdena is exactly the gear floor (10000) and the store's
+	// highest shirt price (40589, under the merchant's): the shirt is
+	// bought at the store or nowhere, and what it leaves pays no merchant's
+	// gaiters, only the workshop's fee (2 % of the gaiters' reference
+	// price 23000) past the reserve.
+	customerAdena int32 = 50589
 	// The GM's view of a private store's mode (CharInfo.StoreType).
 	storeModeSell, storeModeBuy, storeModeCraft uint8 = 1, 3, 5
 	// opMakeItem is RequestRecipeShopMakeItem, a workshop order.
@@ -91,12 +101,14 @@ func workshopPersona(session time.Duration) botclient.Persona {
 
 // customerPersona is a customer of the market: DefaultPersona with no
 // merchant visit (Shop.Reach 0: a merchant in sight only, and the scenario
-// keeps it out of sight of one), no trainer, newbie buffs or idle drift.
+// keeps it out of sight of one), no trainer, newbie buffs, class change
+// or idle drift.
 // It buys gear at stores and orders at workshops at the defaults.
 func customerPersona(p *botclient.Persona) {
 	p.Shop.Reach = 0
 	p.LearnSkills, p.Trainers = map[int32][]int32{}, map[int32][]int32{}
 	p.Newbie = botclient.NewbiePolicy{}
+	p.ClassChange.Builds = map[int32]int32{}
 }
 
 // runWorkshop runs the workshop of account, a Dwarven Fighter on board,
@@ -210,15 +222,16 @@ func orderRefused(w *Watch, crafter int32) RefusalCheck {
 
 // TestLiveMarketWorkshop plays a workshop's three store kinds with a
 // customer bot on the same board (#799 scenario 1, docs/crafter-market.md
-// sections 5 and 7). The GM teaches a Dwarven Fighter workshop the shoes
-// and gloves recipes and gives it one pair of shoes and one shoes texture
-// of the two the shoes take. Its town spell opens, in turn: a sell store
-// listing the shoes (a learned target's product), which a Human Fighter
-// customer with no boots buys and wears; a buy store wanting the missing
-// texture, which the customer, given one as junk, sells it; and a workshop
-// listing both recipes, where the customer, given the gloves' materials,
-// orders its gloves and wears them. Store sessions are four minutes and the
-// buy and sell stores close once served, so it takes about ten.
+// sections 5 and 7). The GM teaches a Dwarven Fighter workshop the shirt
+// and gaiters recipes and gives it one shirt and one shirt texture of the
+// three the shirt takes. Its town spell opens, in turn: a sell store
+// listing the shirt (a learned target's product), which a level-15 Human
+// Fighter customer in a Squire's Shirt buys and wears; a buy store wanting
+// the two missing textures, which the customer, given them as junk, sells
+// it; and a workshop listing both recipes, where the customer, given the
+// gaiters' materials, orders its gaiters and wears them. Store sessions
+// are four minutes and the buy and sell stores close once served, so it
+// takes about ten.
 func TestLiveMarketWorkshop(t *testing.T) {
 	t.Parallel()
 	tg := Live(t, NeedGM, NeedDatapack)
@@ -229,28 +242,30 @@ func TestLiveMarketWorkshop(t *testing.T) {
 	gm := enterGM(t, ctx, tg)
 	wsAcc, _ := tg.Account("mkw", 1)
 	custAcc, _ := tg.Account("mkw", 2)
-	mats := []int32{shoesTexture, glovesTexture, animalSkin, suede, leatherShoes, leatherGloves}
+	mats := []int32{shirtTexture, gaitersTexture, animalSkin, animalBone, hardShirt, hardGaiters}
 	strip(t, ctx, tg, gm, with(items, append(slices.Clone(consumables), mats...)...), custAcc, &botclient.HumanFighter,
-		stripEnd{adena: customerAdena}, squiresSword, squiresShirt, squiresPants)
+		stripEnd{adena: customerAdena, level: customerLevel}, falchion, boneShield, squiresShirt, squiresPants)
+	capCarried(t, ctx, tg, custAcc, &botclient.HumanFighter, map[int32]int32{adena: customerAdena, shirtTexture: 0, gaitersTexture: 0, animalSkin: 0, animalBone: 0})
 
 	ws := runWorkshop(t, ctx, tg, gm, wsAcc, workshopSetup{
 		travel: travel, board: board, at: nearKeeper, session: 4 * time.Minute,
 		level: workshopLevel, createItem: 1, adena: workshopAdena,
-		recipes: []workshopRecipe{{shoesRecipe, shoesScroll}, {glovesRecipe, glovesScroll}},
-		trim:    map[int32]int{leatherShoes: 0, leatherGloves: 0, shoesTexture: 0, glovesTexture: 0, animalSkin: 0, suede: 0, shoesScroll: 0, glovesScroll: 0},
+		recipes: []workshopRecipe{{shirtRecipe, shirtScroll}, {gaitersRecipe, gaitersScroll}},
+		trim:    map[int32]int{hardShirt: 0, hardGaiters: 0, shirtTexture: 0, gaitersTexture: 0, animalSkin: 0, animalBone: 0, shirtScroll: 0, gaitersScroll: 0},
 	})
-	gmGive(t, ctx, gm, ws, leatherShoes, 1)
-	gmGive(t, ctx, gm, ws, shoesTexture, 1)
-	cust := marketCustomer(t, ctx, tg, gm, custAcc, travel, board, ws)
+	gmGive(t, ctx, gm, ws, hardShirt, 1)
+	gmGive(t, ctx, gm, ws, shirtTexture, 1)
 
-	// 1. The sell store: the customer buys the shoes and wears them.
+	// 1. The sell store: the customer, recalled to it once open, buys the
+	// shirt and wears it.
 	awaitStore(t, ctx, ws, storeModeSell, 0, 6*time.Minute)
-	untilServed(t, ctx, cust.name+" buys the workshop's shoes", cust.watch, storeBuyRefused(cust.watch, ws.id), func() string {
+	cust := marketCustomer(t, ctx, tg, gm, custAcc, travel, board, ws)
+	untilServed(t, ctx, cust.name+" buys the workshop's shirt", cust.watch, storeBuyRefused(cust.watch, ws.id), func() string {
 		switch {
 		case len(sentOf(cust.watch.Sent(), botclient.OpRequestPrivateStoreBuy)) == 0:
 			return fmt.Sprintf("no RequestPrivateStoreBuy (rule %q)", cust.bot.Status().Rule)
-		case !cust.wields(leatherShoes):
-			return fmt.Sprintf("shoes not worn (carried %d)", cust.carries(leatherShoes))
+		case !cust.wields(hardShirt):
+			return fmt.Sprintf("shirt not worn (carried %d)", cust.carries(hardShirt))
 		}
 		return ""
 	})
@@ -260,32 +275,32 @@ func TestLiveMarketWorkshop(t *testing.T) {
 		}
 	}
 
-	// 2. The buy store: the customer sells it the texture it lacks.
-	gmGive(t, ctx, gm, cust, shoesTexture, 1)
+	// 2. The buy store: the customer sells it the textures it lacks.
+	gmGive(t, ctx, gm, cust, shirtTexture, 2)
 	awaitStore(t, ctx, ws, storeModeBuy, 1, 5*time.Minute)
-	untilServed(t, ctx, cust.name+" sells the workshop a texture", cust.watch, storeSellRefused(cust.watch, ws.id), func() string {
+	untilServed(t, ctx, cust.name+" sells the workshop its textures", cust.watch, storeSellRefused(cust.watch, ws.id), func() string {
 		switch {
 		case len(sentOf(cust.watch.Sent(), botclient.OpRequestPrivateStoreSell)) == 0:
 			return fmt.Sprintf("no RequestPrivateStoreSell (rule %q)", cust.bot.Status().Rule)
-		case cust.carries(shoesTexture) != 0:
-			return fmt.Sprintf("texture still carried (%d)", cust.carries(shoesTexture))
+		case cust.carries(shirtTexture) != 0:
+			return fmt.Sprintf("textures still carried (%d)", cust.carries(shirtTexture))
 		}
 		return ""
 	})
-	waitFor(t, ctx, ws.name+" holds both textures", func() bool { return ws.carries(shoesTexture) == 2 })
+	waitFor(t, ctx, ws.name+" holds the three textures", func() bool { return ws.carries(shirtTexture) == 3 })
 
-	// 3. The workshop: the customer orders its gloves with its own
+	// 3. The workshop: the customer orders its gaiters with its own
 	// materials.
 	awaitStore(t, ctx, ws, storeModeCraft, 2, 5*time.Minute)
-	gmGive(t, ctx, gm, cust, glovesTexture, 3)
-	gmGive(t, ctx, gm, cust, animalSkin, 24)
-	gmGive(t, ctx, gm, cust, suede, 3)
-	untilServed(t, ctx, cust.name+" orders its gloves", cust.watch, orderRefused(cust.watch, ws.id), func() string {
+	gmGive(t, ctx, gm, cust, gaitersTexture, 3)
+	gmGive(t, ctx, gm, cust, animalSkin, 55)
+	gmGive(t, ctx, gm, cust, animalBone, 55)
+	untilServed(t, ctx, cust.name+" orders its gaiters", cust.watch, orderRefused(cust.watch, ws.id), func() string {
 		switch {
 		case len(sentOf(cust.watch.Sent(), opMakeItem)) == 0:
 			return fmt.Sprintf("no RequestRecipeShopMakeItem (rule %q)", cust.bot.Status().Rule)
-		case !cust.wields(leatherGloves):
-			return fmt.Sprintf("gloves not worn (carried %d, textures %d)", cust.carries(leatherGloves), cust.carries(glovesTexture))
+		case !cust.wields(hardGaiters):
+			return fmt.Sprintf("gaiters not worn (carried %d, textures %d)", cust.carries(hardGaiters), cust.carries(gaitersTexture))
 		}
 		return ""
 	})
@@ -299,9 +314,63 @@ func TestLiveMarketWorkshop(t *testing.T) {
 	}
 }
 
-// marketCustomer runs a customer of account, a Human Fighter on board,
-// recalled next to the workshop ws.
-func marketCustomer(t *testing.T, ctx context.Context, tg *Target, gm *GMClient, account string, travel *botclient.TravelMap, board *botclient.StoreRegistry, ws *farmer) *farmer {
+// capCarried enters account's character of class as a scripted client
+// before its bot does and destroys what it carries of each template of
+// most past most's count, so an earlier run's earnings or leftovers do not
+// change the scenario's premise, then logs out.
+func capCarried(t *testing.T, ctx context.Context, tg *Target, account string, class *botclient.StartingClass, most map[int32]int32) {
+	t.Helper()
+	c, err := tg.EnterWhenFree(ctx, account, character(t, account, class), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	logoutAtEnd(t, c)
+	tg.Own(c.Self.Name, c.Self.ObjectID)
+	inv := make(map[int32]botclient.Item)
+	list, err := c.Await(ctx, time.Minute, func(ev botclient.Event) bool {
+		_, ok := ev.(botclient.ItemList)
+		return ok
+	})
+	if err != nil {
+		t.Fatalf("cap %s: its ItemList: %v", c.Self.Name, err)
+	}
+	applyInventory(inv, list)
+	for _, tmpl := range slices.Sorted(maps.Keys(most)) {
+		for _, id := range slices.Sorted(maps.Keys(inv)) {
+			it, want := inv[id], most[tmpl]
+			if it.TemplateID != tmpl || carriedOf(inv, tmpl) <= want {
+				continue
+			}
+			n := min(it.Count, carriedOf(inv, tmpl)-want)
+			if err := c.Send(ctx, botwire.EncodeRequestDestroyItem(id, n)); err != nil {
+				t.Fatal(err)
+			}
+			left := carriedOf(inv, tmpl) - n
+			ev, err := c.Await(ctx, time.Minute, func(ev botclient.Event) bool {
+				applyInventory(inv, ev)
+				if m, ok := ev.(botclient.SystemMessage); ok && slices.Contains(destroyRefusals, m.ID) {
+					return true
+				}
+				return carriedOf(inv, tmpl) == left
+			})
+			if err != nil || carriedOf(inv, tmpl) != left {
+				t.Fatalf("cap %s: destroy %d of %+v: %T%+v, %v", c.Self.Name, n, it, ev, ev, err)
+			}
+		}
+		t.Logf("%s carries %d of %d", c.Self.Name, carriedOf(inv, tmpl), tmpl)
+	}
+	lctx, cancel := context.WithTimeout(ctx, time.Minute)
+	defer cancel()
+	if err := c.Logout(lctx); err != nil {
+		t.Fatalf("cap %s: logout: %v", c.Self.Name, err)
+	}
+	c.Close()
+}
+
+// marketCustomer runs a customer of account, a Human Fighter on board that
+// keeps its class, recalled next to the workshop ws. The GM runs cmds on it
+// first, where it logged in, out of the store's sight.
+func marketCustomer(t *testing.T, ctx context.Context, tg *Target, gm *GMClient, account string, travel *botclient.TravelMap, board *botclient.StoreRegistry, ws *farmer, cmds ...string) *farmer {
 	t.Helper()
 	f := runWatched(t, ctx, tg, account, botSetup{
 		class: &botclient.HumanFighter,
@@ -318,6 +387,9 @@ func marketCustomer(t *testing.T, ctx context.Context, tg *Target, gm *GMClient,
 			t.Log(f.visits())
 		}
 	})
+	if len(cmds) > 0 {
+		gmOn(t, ctx, gm, f, cmds...)
+	}
 	gmTo(t, ctx, gm, ws)
 	recallBot(t, ctx, tg, gm, f.name)
 	return f
