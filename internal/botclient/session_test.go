@@ -34,6 +34,29 @@ func (c *fakeClock) advanceToNext() {
 	c.fireLocked()
 }
 
+// advanceWithin moves the time on to the earliest active timer when that is
+// within limit, else leaves it; either way it fires that timer. It returns
+// how far the time moved.
+func (c *fakeClock) advanceWithin(limit time.Duration) time.Duration {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	var next *fakeTimer
+	for _, t := range c.timers {
+		if t.active && (next == nil || t.when.Before(next.when)) {
+			next = t
+		}
+	}
+	if next == nil {
+		return 0
+	}
+	var moved time.Duration
+	if d := next.when.Sub(c.now); d > 0 && d <= limit {
+		c.now, moved = next.when, d
+	}
+	next.fireLocked()
+	return moved
+}
+
 // fakeGame is a game connection whose server side is a script: the events
 // it queues, then a hang-up or nothing.
 type fakeGame struct {
@@ -43,6 +66,8 @@ type fakeGame struct {
 	readerDone chan struct{}
 	// answerLogout queues LeaveWorld when the brain sends Logout.
 	answerLogout bool
+	// lag, when set, runs on the reader before it reads.
+	lag func(closed <-chan struct{})
 	// entered is set once the bot entered the world over it.
 	entered bool
 
@@ -56,6 +81,9 @@ type gameScript struct {
 	// hangUp closes the connection after the events.
 	hangUp       bool
 	answerLogout bool
+	// lag, when set, holds the reader until it returns: it gets the
+	// connection's closed channel.
+	lag func(closed <-chan struct{})
 }
 
 func newFakeGame(s gameScript) *fakeGame {
@@ -64,6 +92,7 @@ func newFakeGame(s gameScript) *fakeGame {
 		closed:       make(chan struct{}),
 		readerDone:   make(chan struct{}),
 		answerLogout: s.answerLogout,
+		lag:          s.lag,
 	}
 	for _, ev := range s.events {
 		f.events <- ev
@@ -91,6 +120,9 @@ func (f *fakeGame) Close() error {
 
 func (f *fakeGame) ReadEvents(q *Events, done <-chan struct{}) error {
 	defer close(f.readerDone)
+	if f.lag != nil {
+		f.lag(f.closed)
+	}
 	for {
 		select {
 		case ev, ok := <-f.events:
@@ -239,17 +271,34 @@ func newTestBot(t *testing.T, persistent bool, n *fakeNet, gate *LoginGate, cloc
 	return b
 }
 
-// runBot runs b until it returns, moving clock to the next timer whenever
-// one is armed.
+// sessionBudget bounds the time the brain's timers may move a bot's clock
+// in one session of runBot or runPanicBot: well under stableSession.
+const sessionBudget = stableSession / 4
+
+// runBot runs b until it returns, firing clock's next timer whenever one is
+// armed. clock moves freely while no session's brain runs, and by at most
+// sessionBudget in all while one does (past that the brain's timers fire
+// without the time moving): a reader the scheduler leaves waiting while
+// the brain's timers fire must not make an aborted session a stable one,
+// which resets the abort count (#755).
 func runBot(ctx context.Context, b *Bot, clock *fakeClock) error {
 	errc := make(chan error, 1)
 	go func() { errc <- b.Run(ctx) }()
+	var spent time.Duration
 	for {
 		select {
 		case err := <-errc:
 			return err
 		case <-clock.armed:
-			clock.advanceToNext()
+			b.mu.Lock()
+			playing := b.inSession
+			b.mu.Unlock()
+			if playing {
+				spent += clock.advanceWithin(sessionBudget - spent)
+			} else {
+				spent = 0
+				clock.advanceToNext()
+			}
 		}
 	}
 }
