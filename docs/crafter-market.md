@@ -124,11 +124,17 @@ the spell. A town spell begins on the trip's arrival and runs, in order:
 1. **Look and stock.** The private warehouse's first look of the session (as the valuables ledger
    does, [`valuables/ledger.md`](valuables/ledger.md) "Every session looks first"), then a private
    request: deposit what no target needs now, withdraw what this spell's crafts need. **One unit of
-   every material the buy store may list stays carried** (section 5.2).
+   every material the buy store may list stays carried** (section 5.2). The keeper is the private
+   one nearest where the spell began, within the persona's `Workshop.Reach`; a town with no such
+   keeper skips this step (#835).
 2. **Craft.** `craftplan.Build` over its own stock (section 2), crafting the chains worth it;
    crystallize C-grade gear no target or sale wants.
 3. **Store sessions**, one kind at a time (section 5), until the spell ends; then the supply trip's
-   return leg sends it hunting.
+   return leg sends it hunting. A store opens only within `storeTownRadius` of a gatekeeper
+   (section 6), and the keeper of step 1 may stand past it (Gludin's is 3928 away), so a bot out
+   of every town walks back to where the spell began first (#835, `workshopWalkBack`): through the
+   walker, `workshopStepTimeout` at most; a walk that ends unreachable or times out is given up and
+   the sessions go on where the bot stands.
 
 **Rule placement.** Rule 9 errand `workshop`, after `craft` in `playRules` (`rules.go:690-700`).
 It never sends a warehouse or recipe packet itself: it queues a private warehouse request (section

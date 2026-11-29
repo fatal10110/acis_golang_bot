@@ -54,6 +54,9 @@ func newWorkshopBrain(t *testing.T, hunt, town time.Duration, items ...Item) *Br
 	m.recipes, m.craftItems = wsRecipes, indexCraftItems(wsRecipes)
 	m.gear = map[int32]gearItem{wsSword: {}, wsHelm: {}, wsShield: {}}
 	m.prices = map[int32]int32{wsSword: 5000, wsHelm: 3000, wsShield: 9000, wsOre: 10, wsGem: 20, wsStone: 5}
+	// A private keeper in town (the trip fixture's, at X 4000) serves the
+	// town spell's requests.
+	m.keepers, m.spawns = map[int32]bool{keeperNPC: true}, map[int32][]Point{keeperNPC: {{X: 4300}}}
 	b.world.Recipes = RecipeBook{Dwarven: []int32{wsSwordRcp, wsHelmRcp}, DwarvenKnown: true, CommonKnown: true}
 	b.world.Skills[skillCreateItem] = KnownSkill{ID: skillCreateItem, Level: 1}
 	b.wireWorkshop()

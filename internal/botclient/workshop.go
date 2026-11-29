@@ -129,6 +129,9 @@ type workshopCycle struct {
 	anchor   Point
 	deadline time.Time
 	queued   bool
+	// backBy is when the walk back to the anchor before the sessions is
+	// given up (workshopWalkBack), zero while none runs.
+	backBy time.Time
 	// keep is the keep hook's sets, computed for planKey.
 	keep    workshopKeep
 	planKey workshopKey
@@ -213,6 +216,7 @@ func (b *Brain) townSpell(now time.Time) {
 	c, p := &b.ws, &b.persona.Workshop
 	c.town, c.until = true, now.Add(b.spell(p.TownMin, p.TownMax))
 	c.step, c.anchor, c.deadline, c.queued = wsLook, b.world.Self.Position(now), now.Add(workshopStepTimeout), false
+	c.backBy = time.Time{}
 	b.wh.queue.put(sourceWorkshop, WarehouseRequest{})
 	b.leaveSpot()
 }
@@ -240,6 +244,10 @@ func (b *Brain) ruleWorkshop(now time.Time) (Action, bool) {
 	c, e := &b.ws, &b.wh
 	if c.step == wsLook {
 		switch {
+		case !b.workshopKeeper(now):
+			// No keeper serves this town: no look, no stock (#835).
+			e.queue.put(sourceWorkshop, WarehouseRequest{})
+			c.step, c.deadline = wsCraft, now.Add(workshopStepTimeout)
 		case e.private.Known:
 			e.queue.put(sourceWorkshop, WarehouseRequest{})
 			c.step, c.deadline = wsStock, now.Add(workshopStepTimeout)
@@ -278,7 +286,71 @@ func (b *Brain) ruleWorkshop(now time.Time) (Action, bool) {
 		}
 	}
 	if c.step == wsSessions {
+		if a, ok := b.workshopWalkBack(now); ok {
+			return a, true
+		}
 		b.pickSession(now)
+	}
+	return Action{}, false
+}
+
+// workshopKeeper reports whether a private keeper may serve the town
+// spell's requests, as startWarehouse picks one: a keeper in sight or a
+// keeper spawn within the persona's Reach of the anchor, not one known to
+// keep no private warehouse. Without one the warehouse steps are skipped
+// (#835): a town with no keeper in reach has nothing to look at.
+func (b *Brain) workshopKeeper(now time.Time) bool {
+	m, e := b.cfg.Travel, &b.wh
+	reach := int64(b.persona.Workshop.Reach) * int64(b.persona.Workshop.Reach)
+	near := func(npcID int32, at Point) bool {
+		return m.keepers[npcID] && !e.noPrivate[npcID] && dist2(b.ws.anchor, at) <= reach
+	}
+	for _, o := range b.world.Objects {
+		if o.Kind == KindNPC && !o.Dead && near(o.NPCID, o.Position(now)) {
+			return true
+		}
+	}
+	for npcID := range m.keepers {
+		for _, at := range m.spawns[npcID] {
+			if near(npcID, at) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// workshopWalkBack walks the bot back to where its town spell began before
+// a store session (#835): the warehouse steps walk it to the private keeper
+// nearest the anchor, which may stand past storeTownRadius from the town's
+// gatekeeper (Gludin's stands 3928 away), where the store registry has no
+// place and no session would open. It walks only out of every town of the
+// registry and to an anchor inside one, through the walker (one
+// MoveBackwardToLocation per checked segment, through the frame pacer), and
+// holds the turn while it walks. A walk that arrives ends; one that ends
+// unreachable or runs workshopStepTimeout is not tried again this spell,
+// and the sessions go on where the bot stands.
+func (b *Brain) workshopWalkBack(now time.Time) (Action, bool) {
+	c, r := &b.ws, b.cfg.Stores
+	if r == nil || b.store.active() || b.world.Self.StoreType != 0 || b.called() || !c.backBy.IsZero() && !now.Before(c.backBy) {
+		return Action{}, false
+	}
+	if _, in := r.town(b.world.Self.Position(now)); in {
+		return Action{}, false
+	}
+	if _, ok := r.town(c.anchor); !ok {
+		return Action{}, false
+	}
+	if c.backBy.IsZero() {
+		c.backBy = now.Add(workshopStepTimeout)
+	}
+	switch a, st := b.goTo(c.anchor, anchorArrive, walkPlace, now); st {
+	case walkWalking:
+		return a, true
+	case walkArrived:
+		c.backBy = time.Time{}
+	default:
+		c.backBy = now
 	}
 	return Action{}, false
 }
