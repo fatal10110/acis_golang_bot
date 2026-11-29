@@ -82,6 +82,15 @@ func defaultStorePolicy() StorePolicy {
 // listedValuable is a released valuable's row of a store list, its ledger
 // entry and the units its object held when listed (a stack may list part
 // of them).
+// listedRow is a row a sell list carried: its item and enchant, and the
+// units of its object carried when it went out.
+type listedRow struct {
+	row     storeRow
+	item    int32
+	enchant uint16
+	atList  int64
+}
+
 type listedValuable struct {
 	row    storeRow
 	key    valuableKey
@@ -187,6 +196,9 @@ type storeState struct {
 	// valuables are the released valuable rows the last list carried, by
 	// entry: their sales count in the valuables budget (countSold).
 	valuables []listedValuable
+	// listed are every row the last list carried, for the market board
+	// (publishListing).
+	listed []listedRow
 	// nextAt is when the bot may start the next opening; stoodAt is its
 	// last stand-up.
 	nextAt, stoodAt time.Time
@@ -246,6 +258,7 @@ func (b *Brain) ruleStore(now time.Time) (Action, bool) {
 		switch {
 		case slices.Contains(kind.open, s.StoreType):
 			st.step = storeOpen
+			b.publishListing(now)
 		case now.After(st.waitUntil):
 			st.step = storeQuit
 		}
@@ -253,6 +266,8 @@ func (b *Brain) ruleStore(now time.Time) (Action, bool) {
 		if s.StoreType == 0 {
 			// Sold out, or closed by a teleport: the bot stays seated.
 			b.closeStore(now)
+		} else {
+			b.publishListing(now)
 		}
 	case storeStand:
 		return b.standFromStore(now)
@@ -365,7 +380,7 @@ func (b *Brain) startStore(now time.Time) (Action, bool) {
 	}
 	s := &b.world.Self
 	at := s.Position(now)
-	if !b.store.claimed && !b.cfg.Stores.hasRoom(at) {
+	if !b.store.claimed && !b.cfg.Stores.hasRoom(at, false) {
 		return Action{}, false
 	}
 	if s.Sitting {
@@ -375,7 +390,7 @@ func (b *Brain) startStore(now time.Time) (Action, bool) {
 		return Action{}, true
 	}
 	if !b.store.claimed {
-		id, ok := b.cfg.Stores.claim(at)
+		id, ok := b.cfg.Stores.claim(at, false)
 		if !ok {
 			return Action{}, false
 		}
@@ -552,7 +567,36 @@ func (b *Brain) storeRows() []storeRow {
 		left -= n * price
 		room -= n * price
 	}
+	st.listed = st.listed[:0]
+	for _, r := range rows {
+		it := b.world.Inventory.Items[r.Object]
+		st.listed = append(st.listed, listedRow{row: r, item: it.TemplateID, enchant: it.Enchant, atList: int64(it.Count)})
+	}
 	return rows
+}
+
+// publishListing sets the open store's listing on the market board at now
+// (docs/crafter-market.md section 6): each row the list carried with the
+// units it has left, its object's units at listing less still carried
+// taken off the row's. ruleStore calls it on the opening and on each
+// decision of the open store, so each sale shows; an unchanged listing
+// moves nothing. The place's release drops it (releaseStore).
+func (b *Brain) publishListing(now time.Time) {
+	st, s := &b.store, &b.world.Self
+	if !st.claimed {
+		return
+	}
+	l := marketListing{kind: st.kind, owner: s.ObjectID, name: s.Name}
+	for _, r := range st.listed {
+		var kept int64
+		if it, ok := b.world.Inventory.Items[r.row.Object]; ok {
+			kept = int64(it.Count)
+		}
+		if left := int64(r.row.Count) - min(int64(r.row.Count), max(r.atList-kept, 0)); left > 0 {
+			l.sell = append(l.sell, marketSellRow{item: r.item, enchant: r.enchant, count: int32(left), price: r.row.Price})
+		}
+	}
+	b.cfg.Stores.publish(st.claim, l, now)
 }
 
 // valuableStoreRows are the released valuables' rows of the opening
@@ -707,17 +751,28 @@ func (b *Brain) countSold() {
 func (b *Brain) endStore(now time.Time) {
 	st := &b.store
 	b.releaseStore()
-	st.step, st.candidates, st.waitUntil, st.valuables = storeIdle, nil, time.Time{}, nil
+	st.step, st.candidates, st.waitUntil, st.valuables, st.listed = storeIdle, nil, time.Time{}, nil, nil
 	st.deadline, st.threat, st.stand = time.Time{}, false, false
 	st.nextAt = now.Add(b.persona.Store.Retry)
 }
 
-// releaseStore gives back the store registry's claim.
+// releaseStore gives back the store registry's claim, which drops the
+// store's listing from the market board.
 func (b *Brain) releaseStore() {
 	st := &b.store
 	if st.claimed {
 		b.cfg.Stores.release(st.claim)
 		st.claim, st.claimed = 0, false
+	}
+}
+
+// leaveMarket is the store rule's stop hook: when Run ends the store
+// place goes back (releaseStore), and the bot leaves the market board with
+// its listings, demand and hand-overs (StoreRegistry.leave).
+func (b *Brain) leaveMarket() {
+	b.releaseStore()
+	if m, id := b.cfg.Market, b.world.Self.ObjectID; m != nil && id != 0 {
+		m.leave(id)
 	}
 }
 

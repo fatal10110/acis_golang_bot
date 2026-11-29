@@ -90,6 +90,9 @@ func TestPresetBrain(t *testing.T) {
 			if wantStores := tt.wantBudget > 0; (cfg.Stores != nil) != wantStores || wantStores && cfg.Stores != sh.stores {
 				t.Errorf("stores %p, want shared %p: %v", cfg.Stores, sh.stores, wantStores)
 			}
+			if cfg.Market != sh.stores {
+				t.Errorf("market board %p, want the shared store registry %p", cfg.Market, sh.stores)
+			}
 			if cfg.Travel != sh.travel || cfg.PartyClaims != sh.claims || cfg.Authority != sh.auth {
 				t.Errorf("travel %p, claims %p, authority %p; want the shared %p, %p, %p", cfg.Travel, cfg.PartyClaims, cfg.Authority, sh.travel, sh.claims, sh.auth)
 			}

@@ -685,7 +685,7 @@ var playRules = []rule{
 	{name: "stay", run: (*Brain).ruleStay},
 	{name: "loot", run: (*Brain).ruleLoot},
 	{name: "valuables", run: (*Brain).ruleValuables, karma: true},
-	{name: "store", run: (*Brain).ruleStore, stop: (*Brain).releaseStore},
+	{name: "store", run: (*Brain).ruleStore, stop: (*Brain).leaveMarket},
 	{name: "assist", run: (*Brain).ruleAssist},
 	{name: "classchange", run: (*Brain).ruleClassChange, karma: true},
 	{name: "olympiad entry", run: (*Brain).ruleOlympiadEntry},

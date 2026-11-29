@@ -198,7 +198,7 @@ func TestStoreAttackedWhileOpening(t *testing.T) {
 		{
 			name: "waiting for the manage list",
 			setup: func(b *Brain) {
-				id, _ := b.cfg.Stores.claim(Point{})
+				id, _ := b.cfg.Stores.claim(Point{}, false)
 				b.store.claim, b.store.claimed, b.store.step, b.store.waitUntil = id, true, storeAskManage, at(2*time.Minute)
 			},
 			steps: []trainerStep{

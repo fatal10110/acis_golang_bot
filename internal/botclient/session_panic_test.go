@@ -364,7 +364,7 @@ func TestPanicReleasesHolds(t *testing.T) {
 		}},
 		{"store", func(t *testing.T) (*Brain, func() bool) {
 			b := newStoreBrain(t, 1000)
-			id, _ := b.cfg.Stores.claim(Point{})
+			id, _ := b.cfg.Stores.claim(Point{}, false)
 			b.store.claim, b.store.claimed, b.store.step = id, true, storeOpen
 			return b, func() bool { return b.cfg.Stores.Open() != 0 }
 		}},
