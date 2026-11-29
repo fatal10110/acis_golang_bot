@@ -31,7 +31,11 @@ func (b *Brain) craftNext(now time.Time) (Action, bool) {
 	}
 	if c.replan {
 		c.replan = false
-		b.craftPlan(now, false)
+		if c.own {
+			b.workshopReplan(now)
+		} else {
+			b.craftPlan(now, false)
+		}
 		if c.phase != craftMake {
 			return Action{}, true
 		}
@@ -42,6 +46,12 @@ func (b *Brain) craftNext(now time.Time) (Action, bool) {
 		return Action{}, true
 	}
 	if c.made && s.MaxLoad > 0 && int64(s.Load)*100 >= int64(s.MaxLoad)*crafterWeightPercent {
+		if c.own {
+			// The workshop's products stay carried for its sessions: the
+			// step ends.
+			b.finishCraftCycle(now)
+			return Action{}, true
+		}
 		if rows := b.craftDepositRows(c.remainingNeeds(b.cfg.Travel.recipes), now); len(rows) > 0 {
 			c.resume = true
 			b.beginDeposit(rows, now)
@@ -50,6 +60,10 @@ func (b *Brain) craftNext(now time.Time) (Action, bool) {
 	}
 	r := b.cfg.Travel.recipes[step.Recipe]
 	if b.craftOverloads(r) {
+		if c.own {
+			b.finishCraftCycle(now)
+			return Action{}, true
+		}
 		if rows := b.craftDepositRows(c.remainingNeeds(b.cfg.Travel.recipes), now); len(rows) > 0 {
 			c.resume = true
 			b.beginDeposit(rows, now)
@@ -168,6 +182,9 @@ func (b *Brain) craftEvent(ev Event, now time.Time) {
 			c.fails, c.made = 0, true
 			c.done++
 			b.craftAdvance(now)
+			// The workshop plans again from what a failed roll left: the
+			// chain's next step would miss its product.
+			c.replan = c.replan || c.own && m.Status != RecipeMadeSuccess
 		case c.failure == CraftNotEnoughMP:
 			b.resting = true
 			b.craftFailed(now)
@@ -187,7 +204,7 @@ func (b *Brain) noteClanMade(step craftplan.Step) {
 	c := &b.craft
 	ch := c.plan.Chains[c.chain]
 	r, ok := b.cfg.Travel.recipes[step.Recipe]
-	if ch.Order >= 0 || !ok || r.Product.ItemID != ch.Product || !b.ownSupply(ch.Product) {
+	if c.own || ch.Order >= 0 || !ok || r.Product.ItemID != ch.Product || !b.ownSupply(ch.Product) {
 		return
 	}
 	if c.clanMade == nil {
@@ -212,6 +229,10 @@ func (b *Brain) craftFailed(now time.Time) {
 // endCraftCycle replaces it with the cycle's final end.
 func (b *Brain) tripCrafter(now time.Time) {
 	c := &b.craft
+	if c.own {
+		b.tripWorkshopCraft(now)
+		return
+	}
 	c.tripped, c.crystal.stopped = true, true
 	if l := b.cfg.link; l != nil {
 		hold := max(b.persona.Crafter.BreakerHold, warehouseOpenGap)
@@ -226,6 +247,10 @@ func (b *Brain) tripCrafter(now time.Time) {
 // last knew it, so what it would withdraw again stays carried.
 func (b *Brain) finishCraftCycle(now time.Time) {
 	c := &b.craft
+	if c.own {
+		b.endWorkshopCraft()
+		return
+	}
 	c.pending, c.replan = false, false
 	next := craftplan.Build(b.craftInput(nil, b.wh.status.Known, now), b.persona.Crafter.Plan)
 	rows := b.craftDepositRows(ingredientCounts(next.Keep), now)
