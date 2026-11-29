@@ -1,0 +1,408 @@
+package botclient
+
+import "time"
+
+// The recipe scroll hand-over (docs/crafter-market.md section 7.4,
+// "Hand-over", D57 Q8): a customer whose recipe project is complete and
+// that knows no workshop listing every step of its chain, but a board
+// workshop of its town that could register the scroll, posts a hand-over
+// on the market board. A workshop of that town in its town spell claims
+// it, which ends its store session at once (the storeRules check), and
+// stands ready out of any store. The customer walks to it, sends one trade
+// request and adds the scroll; the crafter confirms once that one row is
+// in and is the claimed scroll, the customer confirms last. The crafter
+// registers the scroll (rule "recipe") and its next session is a workshop
+// one listing that recipe first; the customer then orders as 7.3. Expiry
+// on the board (handoverPostTTL, handoverClaimTTL) ends either side's part
+// and the project waits in the warehouse again.
+//
+// Pacing: one trade request per claim (the server's request expiry,
+// tradeRequestTimeout, bounds the wait for its answer), one add (the
+// scroll), one confirm per side; the claim TTL bounds every retry. The
+// walk to the crafter is paced as every goTo.
+
+// handoverWait is how long a workshop that claimed a hand-over stays out
+// of any store waiting for the customer's trade (HandoverWait,
+// docs/crafter-market.md section 5): past it, its store sessions go on and
+// a later request meets the server's store-mode refusal.
+const handoverWait = 2 * time.Minute
+
+// handoverRun is a brain's part in recipe hand-overs, as the customer and
+// as the crafter. It is owned by the brain goroutine; the board entries
+// are StoreRegistry.mu's.
+type handoverRun struct {
+	// post is armed by a supply trip's arrival in town (townArrival): the
+	// visit may post one hand-over.
+	post bool
+	// id is the board id of the customer's own hand-over, 0 for none; sent
+	// is when its one trade request went out, failed set once that request
+	// ended without a trade. handed is the recipe whose scroll changed
+	// hands: the project stays open with its scroll gone (projectLost)
+	// while the board keeps the hand-over.
+	id     int
+	sent   time.Time
+	failed bool
+	handed int32
+	// claim is the board id of the hand-over the workshop claimed, 0 for
+	// none, of customer's recipe whose scroll is template scroll. readyAt
+	// is when it stood ready out of any store; traded is set once the
+	// scroll came in, forced once the next session was made a workshop
+	// one after its registration.
+	claim            int
+	customer, recipe int32
+	scroll           int32
+	readyAt          time.Time
+	traded, forced   bool
+}
+
+// boardHandover is the board's hand-over id at now.
+func (b *Brain) boardHandover(id int, now time.Time) (marketHandover, bool) {
+	for _, h := range b.readBoard(now).handovers {
+		if h.id == id {
+			return h, true
+		}
+	}
+	return marketHandover{}, false
+}
+
+// boardTown is the market board's town the bot stands in at now.
+func (b *Brain) boardTown(now time.Time) (int, bool) {
+	if b.cfg.Market == nil {
+		return 0, false
+	}
+	return b.cfg.Market.town(b.world.Self.Position(now))
+}
+
+// handoverTarget reports whether a board workshop of town could register
+// the open project's scroll and covers its chain over inventory inv and
+// private warehouse stock by its Create Item and max MP (workshopNeed,
+// listed false): a workshop listing of another bot in that town.
+func (b *Brain) handoverTarget(town int, inv, stock map[int32]int64, now time.Time) bool {
+	id, self := b.cfg.projects.open.Recipe, b.world.Self.ObjectID
+	for _, l := range b.readBoard(now).listings {
+		if l.kind != storeManufacture || l.town != town || l.owner == self {
+			continue
+		}
+		if need, ok := b.workshopNeed(b.boardWorkshop(l), id, inv, stock, false); ok && covered(need.Lacks) {
+			return true
+		}
+	}
+	return false
+}
+
+// ruleHandover is the customer's part of a hand-over, rule "handover"
+// after the town errands and ahead of the supply trip and the return to a
+// spot. It posts the visit's hand-over (postProjectHandover), then holds
+// the turn, and so the return leg, while its post waits unclaimed and while
+// it is claimed (the board's TTLs bound both). Once the crafter stands
+// ready it walks to it and sends the claim's one trade request; the trade
+// is rule 2's (handoverStep). After the scroll changed hands it holds while
+// the project is open, so the workshop orders (rule "market") run in town.
+func (b *Brain) ruleHandover(now time.Time) (Action, bool) {
+	h := &b.hand
+	if _, ok := b.boardTown(now); !ok {
+		h.post = false
+	}
+	if h.id == 0 && !b.postProjectHandover(now) {
+		return Action{}, false
+	}
+	e, ok := b.boardHandover(h.id, now)
+	if !ok || e.customer != b.world.Self.ObjectID || !b.projectsOn() || b.cfg.projects.open.Recipe != e.recipe {
+		b.dropHandover("expired")
+		return Action{}, false
+	}
+	switch e.state {
+	case handoverPosted, handoverClaimed, handoverDone:
+		return Action{}, true
+	}
+	switch {
+	case h.failed:
+		return Action{}, false
+	case b.world.Trade.Open():
+		return Action{}, true
+	case !h.sent.IsZero():
+		if now.Sub(h.sent) < tradeRequestTimeout {
+			return Action{}, true
+		}
+		h.failed = true
+		return Action{}, false
+	}
+	o := b.world.Objects[e.crafter]
+	if o == nil || o.Kind != KindPlayer {
+		// Not in sight yet: the claim's TTL bounds the wait.
+		return Action{}, true
+	}
+	a, st := b.goTo(o.Position(now), inviteArrive, walkPlace, now)
+	switch st {
+	case walkWalking:
+		return a, true
+	case walkArrived:
+		return tradeRequestAction(e.crafter), true
+	}
+	h.failed = true
+	return Action{}, false
+}
+
+// postProjectHandover posts the open project's hand-over once per town
+// visit (handoverRun.post) and reports whether it did: the bot in a town
+// of the board, no clan crafter taking the project, the scroll carried,
+// the stock covering the chain, no known workshop listing every step
+// (projectOrderable) and a board workshop of the town that could register
+// the scroll (handoverTarget).
+func (b *Brain) postProjectHandover(now time.Time) bool {
+	h := &b.hand
+	if !h.post || !b.projectsOn() || b.cfg.projects.open.Recipe == 0 || b.memberActive() {
+		return false
+	}
+	scroll := b.projectScroll()
+	if b.carried(scroll) <= 0 || !b.projectComplete() {
+		return false
+	}
+	town, ok := b.boardTown(now)
+	if !ok {
+		return false
+	}
+	inv, stock := b.chainStock()
+	if b.projectOrderable(inv, stock, now) || !b.handoverTarget(town, inv, stock, now) {
+		return false
+	}
+	recipe := b.cfg.projects.open.Recipe
+	h.post, h.id, h.sent, h.failed, h.handed = false, b.cfg.Market.postHandover(b.world.Self.ObjectID, recipe, town, now), time.Time{}, false, 0
+	b.cfg.log.Info("recipe hand-over posted", "recipe", recipe, "town", town)
+	return true
+}
+
+// dropHandover forgets the customer's hand-over for why.
+func (b *Brain) dropHandover(why string) {
+	h := &b.hand
+	if h.id != 0 {
+		b.cfg.log.Info("recipe hand-over over", "id", h.id, "why", why)
+	}
+	h.id, h.sent, h.failed, h.handed = 0, time.Time{}, false, 0
+}
+
+// handoverHanded reports whether the open project's scroll went to a
+// workshop by a hand-over the board still keeps: projectLost holds off.
+func (b *Brain) handoverHanded() bool {
+	h := &b.hand
+	return h.handed != 0 && b.cfg.projects != nil && h.handed == b.cfg.projects.open.Recipe
+}
+
+// claimLive reports whether the workshop holds a live claim at now,
+// forgetting one the board dropped (expired, or its customer left).
+func (b *Brain) claimLive(now time.Time) bool {
+	c := &b.hand
+	if c.claim == 0 {
+		return false
+	}
+	if e, ok := b.boardHandover(c.claim, now); ok && e.crafter == b.world.Self.ObjectID {
+		return true
+	}
+	b.cfg.log.Info("recipe hand-over claim over", "id", c.claim, "traded", c.traded)
+	c.claim, c.customer, c.recipe, c.scroll, c.readyAt, c.traded, c.forced = 0, 0, 0, 0, time.Time{}, false, false
+	return false
+}
+
+// handoverClaim reports whether the workshop holds a live claim at now,
+// claiming first, when it holds none, the oldest post of its town it could
+// register the scroll of (learnable), only in its town spell's sessions
+// step.
+func (b *Brain) handoverClaim(now time.Time) bool {
+	if b.claimLive(now) {
+		return true
+	}
+	if !b.workshops() || !b.ws.town || b.ws.step != wsSessions || b.cfg.Travel.recipes == nil {
+		return false
+	}
+	town, ok := b.boardTown(now)
+	if !ok {
+		return false
+	}
+	self := b.world.Self.ObjectID
+	for _, e := range b.readBoard(now).handovers {
+		if e.state != handoverPosted || e.town != town || e.customer == self || !b.learnable(e.recipe) {
+			continue
+		}
+		if b.cfg.Market.claimHandover(e.id, self, town, now) {
+			c := &b.hand
+			c.claim, c.customer, c.recipe, c.scroll = e.id, e.customer, e.recipe, b.cfg.Travel.recipes[e.recipe].ScrollID
+			c.readyAt, c.traded, c.forced = time.Time{}, false, false
+			b.cfg.log.Info("recipe hand-over claimed", "id", e.id, "recipe", e.recipe, "customer", e.customer)
+			return true
+		}
+	}
+	return false
+}
+
+// ruleHandoverStore is the hand-over check of storeRules: a claim the
+// workshop holds, or makes now, ends its store session at once
+// (endSession) until it stood ready for handoverWait; rule "store" then
+// quits and stands. A session started past the wait (handoverHolds let it)
+// is left alone. It never takes the turn.
+func (b *Brain) ruleHandoverStore(now time.Time) (Action, bool) {
+	if b.store.step != storeStand && b.handoverClaim(now) && !b.hand.traded &&
+		(b.hand.readyAt.IsZero() || now.Sub(b.hand.readyAt) < handoverWait) {
+		b.endSession()
+	}
+	return Action{}, false
+}
+
+// handoverHolds reports whether the workshop's claim keeps it out of any
+// store at now: while a store session still closes; standing out of one,
+// marked ready on the board, for handoverWait or while the claimed
+// customer's trade is open; once the scroll came in, until its
+// registration ends (the book has the recipe, the scroll is gone or its
+// learning was refused), which makes the next session a workshop one.
+func (b *Brain) handoverHolds(now time.Time) bool {
+	c := &b.hand
+	if !b.handoverClaim(now) {
+		return false
+	}
+	if c.traded {
+		if c.forced {
+			return false
+		}
+		if b.world.Recipes.Has(c.recipe) || b.carried(c.scroll) <= 0 || b.ws.refused[c.scroll] {
+			c.forced = true
+			b.ws.sessions.forceWorkshop()
+			return false
+		}
+		return true
+	}
+	if b.store.active() || b.world.Self.StoreType != 0 {
+		return true
+	}
+	if c.readyAt.IsZero() {
+		if !b.cfg.Market.readyHandover(c.claim, b.world.Self.ObjectID, now) {
+			return false
+		}
+		c.readyAt = now
+	}
+	if t := &b.world.Trade; t.Open() && t.PartnerID == c.customer {
+		return true
+	}
+	return now.Sub(c.readyAt) < handoverWait
+}
+
+// handoverPartner reports whether partner is the customer of the claim
+// the workshop stands ready for: the board-keyed exemption of acceptTrade.
+func (b *Brain) handoverPartner(partner int32, now time.Time) bool {
+	c := &b.hand
+	return partner != 0 && partner == c.customer && !c.traded && !c.readyAt.IsZero() && b.claimLive(now)
+}
+
+// handoverTrade reports which side of a hand-over the open trade is:
+// crafter true for the workshop's trade with its claimed customer, false
+// for the customer's with the crafter of its ready hand-over; ok false for
+// any other trade.
+func (b *Brain) handoverTrade(now time.Time) (crafter, ok bool) {
+	t, h := &b.world.Trade, &b.hand
+	if !t.Open() {
+		return false, false
+	}
+	if h.claim != 0 && t.PartnerID == h.customer && !h.traded {
+		return true, true
+	}
+	if h.id != 0 && h.handed == 0 && !h.sent.IsZero() {
+		// The crafter's brain may handle its SendTradeDone first and mark
+		// the board done before this one's arrives.
+		if e, live := b.boardHandover(h.id, now); live && (e.state == handoverReady || e.state == handoverDone) && e.crafter == t.PartnerID {
+			return false, true
+		}
+	}
+	return false, false
+}
+
+// handoverStep is the bot's next move in a hand-over trade (7.4). The
+// customer adds its one scroll, takes nothing, and confirms only after the
+// crafter did; the crafter offers nothing, takes only one unit of the
+// claimed scroll in one row, and confirms once that row is in. Anything
+// else, a timeout or a fight cancels the trade.
+func (b *Brain) handoverStep(crafter bool, now time.Time) Action {
+	t, p := &b.world.Trade, &b.persona.Trade
+	if (p.Timeout > 0 && now.Sub(t.At) >= p.Timeout) || b.world.Self.InCombat {
+		return tradeCancelAction()
+	}
+	if crafter {
+		scroll := b.hand.scroll
+		if len(t.Own) > 0 || len(t.Other) > 1 || len(t.Other) == 1 && (t.Other[0].TemplateID != scroll || t.Other[0].Count != 1) {
+			return tradeCancelAction()
+		}
+		if t.OwnOk || t.confirmed || len(t.Other) == 0 || !b.inTradeRange(t.PartnerID, now) {
+			return Action{}
+		}
+		return tradeConfirmAction()
+	}
+	scroll := b.projectScroll()
+	if len(t.Other) > 0 || len(t.Own) > 1 {
+		return tradeCancelAction()
+	}
+	if t.OwnOk || t.confirmed {
+		return Action{}
+	}
+	if t.added == 0 {
+		if t.OtherOk {
+			return tradeCancelAction()
+		}
+		for _, row := range t.Offerable {
+			if row.TemplateID == scroll && row.Count > 0 {
+				return addTradeItemAction(TradeItem{ObjectID: row.ObjectID, TemplateID: scroll, Count: 1, SubCategory: row.SubCategory})
+			}
+		}
+		return tradeCancelAction()
+	}
+	if len(t.Own) == 0 || !t.OtherOk || !b.inTradeRange(t.PartnerID, now) {
+		return Action{}
+	}
+	return tradeConfirmAction()
+}
+
+// handoverEvent moves a hand-over on with ev, before the world applies
+// it: a settled hand-over trade marks the hand-over done on the board (the
+// customer's project keeps its scroll gone, handoverHanded; the crafter
+// registers it next), and a refusal of the customer's trade request ends
+// its hand-over's wait.
+func (b *Brain) handoverEvent(ev Event, now time.Time) {
+	h := &b.hand
+	switch e := ev.(type) {
+	case SendTradeDone:
+		crafter, ok := b.handoverTrade(now)
+		if !ok {
+			if h.id != 0 && !h.sent.IsZero() && h.handed == 0 {
+				h.failed = true
+			}
+			return
+		}
+		if !e.Success {
+			if !crafter {
+				h.failed = true
+			}
+			return
+		}
+		self := b.world.Self.ObjectID
+		if crafter {
+			h.traded = true
+			b.cfg.Market.doneHandover(h.claim, self, now)
+			b.cfg.log.Info("recipe hand-over scroll received", "id", h.claim, "recipe", h.recipe)
+			return
+		}
+		h.handed = b.cfg.projects.open.Recipe
+		b.cfg.Market.doneHandover(h.id, self, now)
+		b.cfg.log.Info("recipe hand-over scroll handed", "id", h.id, "recipe", h.handed)
+	case SystemMessage:
+		if h.id != 0 && !h.sent.IsZero() && !b.world.Trade.Open() && h.handed == 0 && tradeRequestRefusals[e.ID] {
+			h.failed = true
+		}
+	}
+}
+
+// handoverSent records the customer's trade request to partner at now.
+func (b *Brain) handoverSent(partner int32, now time.Time) {
+	h := &b.hand
+	if h.id == 0 || !h.sent.IsZero() {
+		return
+	}
+	if e, ok := b.boardHandover(h.id, now); ok && e.crafter == partner {
+		h.sent = now
+	}
+}

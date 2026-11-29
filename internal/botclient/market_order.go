@@ -140,11 +140,13 @@ func (b *Brain) chainTick(now time.Time) {
 	b.planChain(now)
 }
 
-// planChain plans the chain: for the first gear goal piece (gearGoal) no
-// store offers within its cap (storeOffers), the first known workshop
-// (knownWorkshops) listing a recipe that makes it and capable of its chain
-// (chainNeed) over the bot's stock (chainStock). Without a known workshop
-// the gear goal is not computed (#493).
+// planChain plans the chain: the open recipe project's when a known
+// workshop lists every step of it and the stock covers it (section 7.4,
+// "Completion", projectWorkshopOrder); else for the first gear goal piece
+// (gearGoal) no store offers within its cap (storeOffers), the first known
+// workshop (knownWorkshops) listing a recipe that makes it and capable of
+// its chain (chainNeed) over the bot's stock (chainStock). Without a known
+// workshop the gear goal is not computed (#493).
 func (b *Brain) planChain(now time.Time) {
 	c := &b.chain
 	c.recipe, c.product, c.lacks, c.carriedAt, c.keep = 0, 0, nil, nil, nil
@@ -155,8 +157,13 @@ func (b *Brain) planChain(now time.Time) {
 	if len(ws) == 0 {
 		return
 	}
-	goal, _ := b.gearGoal()
 	inv, stock := b.chainStock()
+	if b.projectsOn() && b.cfg.projects.open.Recipe != 0 && b.projectWorkshopOrder(ws, inv, stock) {
+		c.recipe, c.product = b.cfg.projects.open.Recipe, b.cfg.projects.open.Product
+		c.keep = b.projectKeepSet()
+		return
+	}
+	goal, _ := b.gearGoal()
 	recipes := b.cfg.Travel.recipes
 	for _, p := range goal {
 		if b.storeOffers(p, now) {
@@ -546,9 +553,15 @@ func (b *Brain) orderAction(now time.Time) (Action, bool) {
 }
 
 // endOrders ends the workshop visit, its owner left alone for Cooldown,
-// and plans the chain at the next decision.
+// and plans the chain at the next decision. A recipe project's visit with
+// steps still in the warehouse (projectSession.more) leaves its owner free
+// and makes the next withdrawal due (queueProject).
 func (b *Brain) endOrders(now time.Time) {
-	b.market.end(now, b.persona.Market.Cooldown)
+	cool := b.persona.Market.Cooldown
+	if s := &b.proj; s.more && b.cfg.projects != nil && b.chain.recipe != 0 && b.chain.recipe == b.cfg.projects.open.Recipe {
+		cool, s.due = 0, true
+	}
+	b.market.end(now, cool)
 	b.chain.nextPlan = now
 }
 
@@ -596,6 +609,11 @@ func (b *Brain) orderEvent(ev Event, now time.Time) {
 			// The craft's inventory update is still to come: pick the
 			// next step on a fresh inventory.
 			m.invUntil = now.Add(marketReplyTimeout)
+		}
+		if pb := b.cfg.projects; m.outcome == orderMade && pb != nil && pb.open.Recipe != 0 && m.next.ID == pb.open.Recipe {
+			// The project's product came: it is complete (section 7.4).
+			b.endProject("completed", false)
+			b.chain.nextPlan = now
 		}
 		switch m.outcome {
 		case orderSilent, orderNoAdena:

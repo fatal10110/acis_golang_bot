@@ -293,6 +293,10 @@ func (b *Brain) ruleStore(now time.Time) (Action, bool) {
 		if s.StoreType != 0 {
 			return Action{}, true
 		}
+		if b.handoverHolds(now) {
+			// A hand-over claim keeps the workshop out of any store.
+			return Action{}, false
+		}
 		return b.startStore(now)
 	case storeAskManage:
 		if now.After(st.waitUntil) {

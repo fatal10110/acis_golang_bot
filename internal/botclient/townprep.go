@@ -34,7 +34,7 @@ func (b *Brain) armPrep() {
 // (SupplyPolicy.InTown), once per arrival.
 func (b *Brain) townArrival() {
 	b.armPrep()
-	b.stashDue, b.proj.due = true, true
+	b.stashDue, b.proj.due, b.hand.post = true, true, true
 	if f := b.persona.Supply.InTown; f != nil {
 		f(b.world)
 	}

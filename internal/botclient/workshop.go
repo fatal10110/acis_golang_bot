@@ -190,7 +190,9 @@ func (b *Brain) workshopRotate(now time.Time) bool {
 		} else {
 			c.until = now.Add(b.spell(p.HuntMin, p.HuntMax))
 		}
-	case c.town && !now.Before(c.until):
+	case c.town && !now.Before(c.until) && !b.claimLive(now):
+		// A live hand-over claim holds the town spell's end, the claim
+		// TTL at most.
 		if b.cfg.Spots == nil {
 			b.townSpell(now)
 			break

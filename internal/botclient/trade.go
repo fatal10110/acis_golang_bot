@@ -229,6 +229,15 @@ func (b *Brain) acceptTrade(partner int32, now time.Time) bool {
 	if o := w.Objects[partner]; o == nil || o.Kind != KindPlayer {
 		return false
 	}
+	if b.handoverPartner(partner, now) {
+		return true
+	}
+	if b.claimLive(now) && !b.hand.traded {
+		// A workshop holding a hand-over claim trades with its customer
+		// only (docs/crafter-market.md 7.4), an exempt partner included:
+		// its trade would make the customer's one request fail.
+		return false
+	}
 	if p.exempt(w, partner) {
 		return true
 	}
@@ -260,6 +269,9 @@ func (b *Brain) tradeStep(now time.Time) Action {
 	if t.OwnOk && t.OtherOk {
 		// Settling: SendTradeDone follows.
 		return Action{}
+	}
+	if crafter, ok := b.handoverTrade(now); ok {
+		return b.handoverStep(crafter, now)
 	}
 	exempt := p.exempt(b.world, t.PartnerID)
 	if (p.Timeout > 0 && now.Sub(t.At) >= p.Timeout) || b.world.Self.InCombat || !b.tradeReceivable(exempt) {
@@ -452,5 +464,6 @@ func (b *Brain) tradeSent(a Action, now time.Time) {
 		t.cancelAt = now
 	case actTradeRequest:
 		b.inviteSent(a.object, now)
+		b.handoverSent(a.object, now)
 	}
 }
