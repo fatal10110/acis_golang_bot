@@ -72,7 +72,10 @@ func TestLiveBuyStoreSale(t *testing.T) {
 		}
 	}
 	got := seller.counts(adena, from)
-	if earned := got[len(got)-1] - slices.Min(got); earned != sellSkins*sellSkinPrice {
+	// The counts start at 0 when from comes before the ItemList: the
+	// least it held after it is what it had before it was paid.
+	held := slices.DeleteFunc(slices.Clone(got), func(n int32) bool { return n == 0 })
+	if earned := held[len(held)-1] - slices.Min(held); earned != sellSkins*sellSkinPrice {
 		t.Errorf("%s earned %d adena (%v), want %d", seller.name, earned, got, sellSkins*sellSkinPrice)
 	}
 	t.Logf("%s sold skins %v for adena %v", seller.name, seller.counts(sellSkin, from), got)
