@@ -604,7 +604,11 @@ func (b *Brain) handle(batch []Event, now time.Time) error {
 		b.karmaEvent(ev, now)
 		// Before Apply: the leader's jump is read from where it stood.
 		b.partyTripEvent(ev, now)
+		// Before Apply: the bot's own Die clears the attackers and the spot
+		// its death record reads; after it, a raised death penalty.
+		penalty := b.deathLog(ev, now)
 		b.world.Apply(ev, now)
+		b.penaltyLog(penalty)
 		b.petEvent(ev)
 		pvpAt := b.pvpEvent(ev, now)
 		b.meter.fighting = b.world.Self.InCombat
