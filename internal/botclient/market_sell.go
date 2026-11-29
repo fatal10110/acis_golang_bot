@@ -30,6 +30,7 @@ func buysFromBot(o *Object) bool {
 // leaves the owner alone for Cooldown. The junk is computed last, only with
 // a store to visit (#493). The step runs ahead of the shop errand, so
 // what a store pays more for than the merchant never reaches the merchant.
+// Walking to a listed store out of sight is #811.
 func (b *Brain) startSale(now time.Time) bool {
 	p, m, k := &b.persona, &b.market, &b.listings
 	if p.Shop.SellAt <= 0 || b.cfg.Travel == nil || b.shop.v.active() {
@@ -143,8 +144,9 @@ func overBuyBack(price, ref int32) bool {
 // with (its object id, template and enchant as listed: a row holding none
 // is skipped), at the row's price exactly and only over the merchant's
 // buy-back (the row's reference price), as many as the row offers, the
-// stack still holds and the row still wants, never more than the int32
-// total the server takes. The server refuses the whole sale for any row
+// stack still holds and the store still wants at the first row of its
+// item, enchant and price (the row the server counts), never more than
+// the int32 total the server takes. The server refuses the whole sale for any row
 // off its list (privatestore.Store.Sell), so object ids and prices come
 // only from l. A kept item is not junk and is never sold.
 func (b *Brain) saleRows(l PrivateStoreListBuy) []botwire.SaleRow {
@@ -154,7 +156,11 @@ func (b *Brain) saleRows(l PrivateStoreListBuy) []botwire.SaleRow {
 		price   int32
 	}
 	junk := b.junk()
-	asked := make(map[wantKey]int64)
+	// left is what the store still wants per (item, enchant, price): the
+	// server counts every sale row against the first buy row of that key
+	// (privatestore.Store.Sell, buyRowLocked), so a later duplicate row's
+	// own Wanted does not count.
+	left := make(map[wantKey]int64)
 	used := make(map[int32]int64)
 	var total int64
 	var rows []botwire.SaleRow
@@ -164,11 +170,16 @@ func (b *Brain) saleRows(l PrivateStoreListBuy) []botwire.SaleRow {
 			continue
 		}
 		key := wantKey{it.TemplateID, it.Enchant, it.Price}
-		n := min(int64(it.Count), int64(j.Count)-used[it.ObjectID], int64(it.Wanted)-asked[key], (math.MaxInt32-total)/int64(it.Price))
+		want, seen := left[key]
+		if !seen {
+			want = int64(it.Wanted)
+			left[key] = want
+		}
+		n := min(int64(it.Count), int64(j.Count)-used[it.ObjectID], want, (math.MaxInt32-total)/int64(it.Price))
 		if n < 1 {
 			continue
 		}
-		asked[key] += n
+		left[key] -= n
 		used[it.ObjectID] += n
 		total += n * int64(it.Price)
 		rows = append(rows, botwire.SaleRow{Object: it.ObjectID, TemplateID: it.TemplateID, Enchant: it.Enchant, Count: int32(n), Price: it.Price})

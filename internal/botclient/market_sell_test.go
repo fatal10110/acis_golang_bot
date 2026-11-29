@@ -206,6 +206,14 @@ func TestSaleRows(t *testing.T) {
 			},
 		},
 		{
+			name: "duplicate rows count against the first row's want",
+			items: []BuyStoreItem{
+				{ObjectID: threads.ObjectID, TemplateID: thread, Count: 25, ReferencePrice: 1, Price: 2, Wanted: 5},
+				{ObjectID: threads.ObjectID, TemplateID: thread, Count: 25, ReferencePrice: 1, Price: 2, Wanted: 10},
+			},
+			want: []botwire.SaleRow{{Object: threads.ObjectID, TemplateID: thread, Count: 5, Price: 2}},
+		},
+		{
 			name:  "total capped at the int32 limit",
 			items: []BuyStoreItem{{ObjectID: skin.ObjectID, TemplateID: animalSkin, Count: 10, ReferencePrice: 10, Price: math.MaxInt32 / 4, Wanted: 10}},
 			want:  []botwire.SaleRow{{Object: skin.ObjectID, TemplateID: animalSkin, Count: 4, Price: math.MaxInt32 / 4}},
