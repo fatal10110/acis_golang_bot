@@ -564,10 +564,7 @@ func (b *Brain) queueProject(now time.Time) {
 		return
 	}
 	s.due = false
-	// Back at a spot means arrived there: the spot rule claims the next
-	// spot in the arrival's own decision, after rule "supply", ahead of
-	// this visit.
-	if b.projectScroll() == 0 || b.spot.farming() && b.spot.arrived || len(b.cfg.Travel.keepers) == 0 {
+	if b.projectScroll() == 0 || b.spot.atSpot() || len(b.cfg.Travel.keepers) == 0 {
 		return
 	}
 	req := WarehouseRequest{Anchor: b.world.Self.Position(now), Reach: b.persona.Warehouse.Reach}

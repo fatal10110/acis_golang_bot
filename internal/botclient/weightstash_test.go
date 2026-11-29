@@ -180,8 +180,9 @@ func TestStashStatus(t *testing.T) {
 }
 
 // TestStashStart checks when an arrival stashes: only slowed, with kept
-// items to stash, the shop visit over and no stash held; with no keeper or
-// no adena for the fee it records why.
+// items to stash, the shop visit over, no stash held and not back at a
+// spot (a spot claimed in the arrival's decision is not reached yet); with
+// no keeper or no adena for the fee it records why.
 func TestStashStart(t *testing.T) {
 	now := at(time.Hour)
 	tests := []struct {
@@ -201,6 +202,15 @@ func TestStashStart(t *testing.T) {
 		{name: "held", items: []Item{adenaStack(1000), whCarriedSkins}, edit: func(b *Brain) {
 			b.wh.stashed = WarehouseResult{Outcome: WarehouseFull, At: now.Add(-time.Minute)}
 		}, wantStash: WarehouseFull},
+		{name: "spot claimed, not arrived", items: []Item{adenaStack(1000), whCarriedSkins}, edit: func(b *Brain) {
+			b.spot.idx, b.spot.held, b.spot.arrived = 0, true, false
+		}, running: true},
+		{name: "farming beside, not arrived", items: []Item{adenaStack(1000), whCarriedSkins}, edit: func(b *Brain) {
+			b.spot.idx, b.spot.beside, b.spot.arrived = 0, true, false
+		}, running: true},
+		{name: "arrived at its spot", items: []Item{adenaStack(1000), whCarriedSkins}, edit: func(b *Brain) {
+			b.spot.idx, b.spot.held, b.spot.arrived = 0, true, true
+		}},
 		{name: "fee short", items: []Item{adenaStack(29), whCarriedSkins}, wantStash: WarehouseShort},
 		{name: "no keeper on the map", items: []Item{adenaStack(1000), whCarriedSkins}, edit: func(b *Brain) { b.cfg.Travel.keepers = nil }, wantStash: WarehouseUnreachable},
 		{name: "no keeper within reach", items: []Item{adenaStack(1000), whCarriedSkins}, edit: func(b *Brain) {
