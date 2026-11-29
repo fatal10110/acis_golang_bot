@@ -99,14 +99,18 @@ func TestWorkshopTownStore(t *testing.T) {
 
 // TestWorkshopTownSteps covers the town spell's steps around the keeper's
 // place: a keeper in the town needs no walk back; one past the persona's
-// Reach skips the look and stock steps; a walk back that ends unreachable
-// (no navigation) is given up and the session is picked where the bot
-// stands, so the spell never hangs on it.
+// Reach, or only a shunned one, skips the look and stock steps; a walk back
+// that ends unreachable (no navigation) or runs workshopStepTimeout is given
+// up for the spell and the session is picked where the bot stands, so the
+// spell never hangs on it.
 func TestWorkshopTownSteps(t *testing.T) {
 	tests := []struct {
 		name   string
 		keeper Point
 		noNav  bool
+		// shun holds the keeper shunned; timeout decides again
+		// workshopStepTimeout after the walk back began, the walk unfinished.
+		shun, timeout bool
 		// wantLook is whether the spell's first decision queues the look;
 		// wantWalk whether, at the keeper with the stock done, the next
 		// one walks back.
@@ -115,13 +119,18 @@ func TestWorkshopTownSteps(t *testing.T) {
 		{name: "keeper in the town", keeper: Point{X: 300}, wantLook: true},
 		{name: "keeper past the town", keeper: Point{X: 3900}, wantLook: true, wantWalk: true},
 		{name: "keeper past Reach", keeper: Point{X: 9000}},
+		{name: "keeper shunned", keeper: Point{X: 300}, shun: true},
 		{name: "walk back unreachable", keeper: Point{X: 3900}, noNav: true, wantLook: true},
+		{name: "walk back times out", keeper: Point{X: 3900}, timeout: true, wantLook: true, wantWalk: true},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			b := newTownStoreBrain(t, tt.keeper)
 			if tt.noNav {
 				b.walk.nav = nil
+			}
+			if tt.shun {
+				b.wh.shunned = map[int32]time.Time{keeperNPC: at(time.Hour)}
 			}
 			b.ruleWorkshop(t0)
 			if looked := b.wh.queue[sourceWorkshop].Look; looked != tt.wantLook {
@@ -138,11 +147,26 @@ func TestWorkshopTownSteps(t *testing.T) {
 			if b.ws.step != wsSessions {
 				t.Fatalf("step %d, want the sessions step", b.ws.step)
 			}
-			if picked := b.store.kind != storeSell || b.store.products; picked == tt.wantWalk {
+			walking := tt.wantWalk
+			if tt.timeout {
+				// The segment never ran: the walk back is still walking
+				// when its deadline comes.
+				now = now.Add(workshopStepTimeout)
+				if a, ok := b.ruleWorkshop(now); ok || a.kind == actMove {
+					t.Fatalf("at the deadline: rule %v action %d, want the walk back given up", ok, a.kind)
+				}
+				walking = false
+			}
+			if picked := b.store.kind != storeSell || b.store.products; picked == walking {
 				t.Fatalf("session picked %v, want it picked only once no walk holds the turn", picked)
 			}
 			if tt.noNav && b.ws.backBy != now {
 				t.Fatalf("walk back given up at %v, want %v", b.ws.backBy, now)
+			}
+			if tt.timeout {
+				if a, ok := b.ruleWorkshop(now.Add(time.Second)); ok || a.kind == actMove {
+					t.Fatalf("after the deadline: rule %v action %d, want no new walk back this spell", ok, a.kind)
+				}
 			}
 		})
 	}

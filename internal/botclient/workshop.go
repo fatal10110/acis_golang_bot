@@ -297,13 +297,14 @@ func (b *Brain) ruleWorkshop(now time.Time) (Action, bool) {
 // workshopKeeper reports whether a private keeper may serve the town
 // spell's requests, as startWarehouse picks one: a keeper in sight or a
 // keeper spawn within the persona's Reach of the anchor, not one known to
-// keep no private warehouse. Without one the warehouse steps are skipped
+// keep no private warehouse nor one shunned. Without one the warehouse
+// steps are skipped
 // (#835): a town with no keeper in reach has nothing to look at.
 func (b *Brain) workshopKeeper(now time.Time) bool {
 	m, e := b.cfg.Travel, &b.wh
 	reach := int64(b.persona.Workshop.Reach) * int64(b.persona.Workshop.Reach)
 	near := func(npcID int32, at Point) bool {
-		return m.keepers[npcID] && !e.noPrivate[npcID] && dist2(b.ws.anchor, at) <= reach
+		return m.keepers[npcID] && !e.noPrivate[npcID] && !e.shunned.held(npcID, now) && dist2(b.ws.anchor, at) <= reach
 	}
 	for _, o := range b.world.Objects {
 		if o.Kind == KindNPC && !o.Dead && near(o.NPCID, o.Position(now)) {
