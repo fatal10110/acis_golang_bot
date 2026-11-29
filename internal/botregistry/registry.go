@@ -76,6 +76,10 @@ type Bot struct {
 	// (botclient.Status.Ledger), nil for none: the next run starts from it
 	// (docs/valuables/ledger.md "Across restarts").
 	Ledger []botclient.LedgerEntry `json:"ledger,omitempty"`
+	// Project is the bot's open recipe project as its last run ended
+	// (botclient.Status.Project), nil for none: the next run starts with it
+	// (docs/crafter-market.md section 7.4, "Persistence").
+	Project *botclient.Project `json:"project,omitempty"`
 	// PartyMode is the bot's party mode (docs/parties/organizer.md): ""
 	// takes part in bot parties, "off" (botparty.ModeOff) never.
 	PartyMode string `json:"party_mode,omitempty"`

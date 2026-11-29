@@ -163,6 +163,9 @@ type BrainConfig struct {
 	// valuables is the bot's valuables ledger and round, carried from
 	// session to session by its Bot; nil starts an empty one.
 	valuables *valuables
+	// projects is the bot's open recipe project, carried from session to
+	// session by its Bot; nil starts with none.
+	projects *projectBook
 	// link is the Bot's mailbox, standing order and status board; nil
 	// takes no panel command and publishes no status.
 	link *botLink
@@ -369,6 +372,8 @@ type Brain struct {
 	// member is the clan member option (Persona.ClanMember, rule
 	// "member").
 	member memberState
+	// proj is the session's state of the recipe project (projectTick).
+	proj projectSession
 	// store is the merchant's private sell store (rule "store").
 	store storeState
 	// gear is the gear errand (rule 9 errand "gear").
@@ -478,6 +483,9 @@ func NewBrain(w *World, q *Events, out Sender, clock Clock, cfg BrainConfig) *Br
 	}
 	if cfg.valuables == nil {
 		cfg.valuables = newValuables()
+	}
+	if cfg.projects == nil {
+		cfg.projects = restoreProject(nil)
 	}
 	if cfg.log == nil {
 		cfg.log = slog.New(slog.DiscardHandler)

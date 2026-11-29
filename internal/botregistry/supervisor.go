@@ -71,6 +71,9 @@ type Run struct {
 	// Ledger is the bot's valuables ledger (Bot.Ledger), its own copy: the
 	// bot config's (botclient.BotConfig.Ledger).
 	Ledger []botclient.LedgerEntry
+	// Project is the bot's open recipe project (Bot.Project), its own
+	// copy: the bot config's (botclient.BotConfig.Project).
+	Project *botclient.Project
 	// Markers are the markers of every prefix of the registry, for the bot
 	// filter, as of the run's start.
 	Markers botnames.Markers
@@ -454,6 +457,7 @@ func (s *Supervisor) start(account string) {
 		Branch:    b.Branch,
 		PvP:       b.PvP,
 		Ledger:    slices.Clone(b.Ledger),
+		Project:   cloneProject(b.Project),
 		Markers:   s.cfg.Registry.Markers(),
 		Metrics:   slot,
 		Learned: func(name string, classID int32) {
@@ -565,9 +569,10 @@ func (s *Supervisor) handle(e event) {
 	s.ended(e.account, st, e.err)
 }
 
-// keepProgress copies the level, class, position and valuables ledger of a
-// run's last snapshot into its registry bot (docs/plan.md section 8,
-// "Status"; docs/valuables/ledger.md "Across restarts"), so a class changed
+// keepProgress copies the level, class, position, valuables ledger and
+// recipe project of a run's last snapshot into its registry bot
+// (docs/plan.md section 8, "Status"; docs/valuables/ledger.md "Across
+// restarts"; docs/crafter-market.md section 7.4), so a class changed
 // at the class master is kept; a snapshot of a bot that never entered the
 // world (level 0) keeps the stored ones.
 func keepProgress(b *Bot, st botclient.Status) {
@@ -579,6 +584,16 @@ func keepProgress(b *Bot, st botclient.Status) {
 	b.Class = &class
 	b.Position = &Position{X: st.Position.X, Y: st.Position.Y, Z: st.Position.Z}
 	b.Ledger = slices.Clone(st.Ledger)
+	b.Project = cloneProject(st.Project)
+}
+
+// cloneProject is a copy of p, nil for nil.
+func cloneProject(p *botclient.Project) *botclient.Project {
+	if p == nil {
+		return nil
+	}
+	c := *p
+	return &c
 }
 
 // ended maps the end of a run the supervisor did not cancel to the bot's

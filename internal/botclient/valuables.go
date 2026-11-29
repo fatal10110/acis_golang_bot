@@ -414,7 +414,7 @@ func (b *Brain) valuableTemplate(template int32, enchant uint16) bool {
 // valuable test at the row's enchant without the carry checks, which
 // decide what the bot wants to carry, not what it stored.
 func (b *Brain) valuableRow(r WarehouseItem) bool {
-	return r.SubCategory != subCategoryQuest && r.Augmentation == 0 && b.valuableTemplate(r.TemplateID, r.Enchant)
+	return r.SubCategory != subCategoryQuest && r.Augmentation == 0 && !b.projectKeeps(r.TemplateID) && b.valuableTemplate(r.TemplateID, r.Enchant)
 }
 
 // carriedValuables are the units of every valuable the bot carries, by

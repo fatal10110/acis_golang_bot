@@ -142,6 +142,10 @@ type Status struct {
 	// owner keeps it across process restarts (BotConfig.Ledger): the last
 	// session's between sessions, the restored one before the first.
 	Ledger []LedgerEntry
+	// Project is the bot's open recipe project, nil for none, as its owner
+	// keeps it across process restarts (BotConfig.Project): the last
+	// session's when offline (docs/crafter-market.md section 7.4).
+	Project *Project
 	// Reconnects counts the bot's attempts after its first.
 	Reconnects int
 	// Err is why the latest attempt ended, or why the bot stopped; nil
@@ -203,7 +207,7 @@ func (b *Bot) publish(state BotState, err error) {
 	st.Character, st.Order, st.Reconnects = cmp.Or(b.char.Name, st.Character), b.link.order.cmd, b.reconnects
 	st.Party, st.Whispered, st.PartyLeft = b.link.party.String(), false, b.link.partyLeft
 	// The session's brain, which owned the ledger, has returned.
-	st.Ledger = b.valuables.ledger()
+	st.Ledger, st.Project = b.valuables.ledger(), b.projects.status()
 	if err != nil {
 		st.Err = err
 	}
@@ -245,7 +249,7 @@ func (b *Brain) publishStatus(now time.Time, force bool) {
 		st.Build = buildStatus(b.build())
 	}
 	st.PvP = b.pvpStatus()
-	st.Ledger = b.cfg.valuables.ledger()
+	st.Ledger, st.Project = b.cfg.valuables.ledger(), b.cfg.projects.status()
 	st.Leader, st.Members = "", nil
 	if p := &w.Party; p.In() {
 		if p.LeaderID == s.ObjectID {
