@@ -118,20 +118,22 @@ func TestLiveMarketProject(t *testing.T) {
 	awaitStore(t, ctx, ws, storeModeCraft, 0, 5*time.Minute)
 
 	// note logs the farmer's rule, spot and walk as they change, with its
-	// load and position.
+	// load and position, and its warehouse packets (warehouseTrace).
 	var last string
+	var sent, seen int
 	note := func() string {
+		sent, seen = warehouseTrace(t, f, sent, seen)
 		st := f.bot.Status()
 		rule := st.Rule
-		if rule == "attacked" || rule == "loot" {
-			// The fight at its spot: farming.
+		if rule == "loot" {
+			// The fight's drops: farming.
 			rule = "farm"
 		}
 		now := fmt.Sprintf("rule %q spot %q walk %q", rule, st.Spot, st.Walk)
 		cur, limit := f.load()
 		if now != last {
 			last = now
-			t.Logf("%s: %s, load %d/%d at %v", f.name, now, cur, limit, st.Position)
+			t.Logf("%s: %s, load %d/%d at %v'", f.name, now, cur, limit, st.Position)
 		}
 		return fmt.Sprintf("%s, load %d/%d", now, cur, limit)
 	}
@@ -187,4 +189,27 @@ func TestLiveMarketProject(t *testing.T) {
 	if n := f.carries(shirtTexture); n != 0 {
 		t.Errorf("%s carries %d shirt textures, want the craft to have taken them", f.name, n)
 	}
+}
+
+// warehouseTrace logs f's warehouse packets sent from index sent on (the
+// keeper's links, deposits and withdrawals) and the warehouse replies and
+// system messages read from index seen on, and returns the next indexes.
+func warehouseTrace(t *testing.T, f *farmer, sent, seen int) (int, int) {
+	t.Helper()
+	out := f.watch.Sent()
+	for _, s := range out[min(sent, len(out)):] {
+		if s.Op == opBypass || s.Op == opWHDeposit || s.Op == opWHWithdraw {
+			t.Logf("%s sent %s 0x%02x %d bytes", f.name, s.At.Format("15:04:05.000"), s.Op, len(s.Payload))
+		}
+	}
+	in := f.watch.Seen(seen)
+	for _, e := range in {
+		switch v := e.Event.(type) {
+		case botclient.WarehouseDepositList, botclient.WarehouseWithdrawList:
+			t.Logf("%s read %s %T", f.name, e.At.Format("15:04:05.000"), v)
+		case botclient.SystemMessage:
+			t.Logf("%s read %s system message %d", f.name, e.At.Format("15:04:05.000"), v.ID)
+		}
+	}
+	return len(out), seen + len(in)
 }
