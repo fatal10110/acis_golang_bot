@@ -325,7 +325,9 @@ func (b *Brain) startMarket(now time.Time) bool {
 // gear tier, the gear goal's pieces (gearGoal); then the chain tier, the
 // workshop chain's base materials no spawned merchant sells (chainLacks),
 // bought at most at their reference price (offers). A workshop's own buys
-// (workshopWants) come between the supplies and the gear tiers.
+// (workshopWants), then the project tier, the open recipe project's base
+// materials no spawned merchant sells (projectLacks) at most at their
+// reference price, come between the supplies and the gear tiers.
 func (b *Brain) marketWants() []want {
 	var out []want
 	for _, s := range b.supplies() {
@@ -337,6 +339,9 @@ func (b *Brain) marketWants() []want {
 		out = append(out, want{buyRow: buyRow{Item: itemCPPotion, Count: n}, tier: tierSupplies})
 	}
 	out = append(out, b.workshopWants()...)
+	for _, r := range b.projectLacks(false) {
+		out = append(out, want{buyRow: r, tier: tierProject})
+	}
 	goal, _ := b.gearGoal()
 	for _, id := range goal {
 		out = append(out, want{buyRow: buyRow{Item: id, Count: 1}, tier: tierGear})
@@ -368,7 +373,8 @@ func (b *Brain) marketCap(item, ref int32) (int64, bool) {
 
 // offerCap is the most want w pays for one of template id, listed at
 // reference price ref (else the travel map's): its own most when set (a
-// workshop recipe scroll); for the chain and workshop tiers the price cap
+// workshop recipe scroll); for the chain, workshop and project tiers the
+// price cap
 // (marketCap) and at most the reference price, never
 // MaxOverReference past it (D57 Q3); else the price cap. ok is false when
 // no cap is known.
@@ -376,7 +382,7 @@ func (b *Brain) offerCap(w want, id, ref int32) (int64, bool) {
 	switch {
 	case w.most > 0:
 		return w.most, true
-	case w.tier == tierChain || w.tier == tierWorkshop:
+	case w.tier == tierChain || w.tier == tierWorkshop || w.tier == tierProject:
 		limit, ok := b.marketCap(id, ref)
 		if ref <= 0 {
 			ref = b.cfg.Travel.prices[id]
@@ -392,8 +398,9 @@ func (b *Brain) offerCap(w want, id, ref int32) (int64, bool) {
 // (offers), each at its listed price exactly (the server refuses the whole
 // purchase otherwise), as many as the row lists, the want needs (a row
 // worth more units than the want still needs is passed over: the CP stock
-// is never overfilled) and the adena allows; of the
-// gear, one piece per slot, and a piece of the planned set (gearGoal) only
+// is never overfilled) and the adena allows, the project tier's rows
+// together at most its ProjectShare of the adena past its floor when it
+// starts (projectShare); of the gear, one piece per slot, and a piece of the planned set (gearGoal) only
 // with the rest of the set still paid at its price (piecePrice). A package
 // store sells only its whole list: nothing is bought from one.
 func (b *Brain) marketRows(l PrivateStoreListSell) []storeRow {
@@ -402,6 +409,7 @@ func (b *Brain) marketRows(l PrivateStoreListSell) []storeRow {
 	}
 	_, set := b.gearGoal()
 	var spent int64
+	share := int64(-1) // the project tier's adena left, set at its first row
 	var rows []storeRow
 	var got []int32 // the templates rows buy
 	var bought [slotCount]bool
@@ -427,12 +435,21 @@ func (b *Brain) marketRows(l PrivateStoreListSell) []storeRow {
 			n := min(need/u, int64(it.Count))
 			if it.Price > 0 {
 				n = min(n, (int64(l.BuyerAdena)-spent-b.floor(t)-rest)/int64(it.Price))
+				if w.tier == tierProject {
+					if share < 0 {
+						share = b.projectShare(int64(l.BuyerAdena) - spent - b.floor(tierProject))
+					}
+					n = min(n, share/int64(it.Price))
+				}
 			}
 			if n < 1 {
 				// A later row may still fit: a CP Potion where a Greater
 				// one is worth more than the want needs or costs more
 				// than the adena left.
 				continue
+			}
+			if w.tier == tierProject {
+				share -= n * int64(it.Price)
 			}
 			bought[slot] = true
 			spent += n * int64(it.Price)

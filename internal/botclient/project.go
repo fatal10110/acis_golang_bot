@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/fatal10110/acis_golang_bot/internal/craftplan"
+	"github.com/fatal10110/acis_golang_bot/internal/datapack"
 )
 
 // Recipe projects (docs/crafter-market.md section 7.4, D56, D57): a bot
@@ -16,7 +17,8 @@ import (
 // crafter on the board, hands them to the clan warehouse with the M9 order
 // once its stock covers the chain. One project is open at a time; it
 // outlives the session in the bot registry (Status.Project). The priority
-// of a project (#796) and its completion at a workshop (#797) are not here.
+// of a project (#796) is in projectPlan and the budget's project tier; its
+// completion at a workshop (#797) is not here.
 
 const (
 	// projectRejudge is how long a verdict on a recipe's interest
@@ -46,12 +48,16 @@ type ProjectPolicy struct {
 	// MaxAge is ProjectMaxAge: the play time after which an open project
 	// is abandoned.
 	MaxAge time.Duration
+	// Share is ProjectShare: the percent of the adena past the project
+	// tier's floor one shop or store visit spends on the project's
+	// ingredients (the budget's project tier).
+	Share int
 }
 
-// DefaultProjectPolicy is the option on, ProjectMinGain 100000 adena and
-// ProjectMaxAge 7 days of play (D57).
+// DefaultProjectPolicy is the option on, ProjectMinGain 100000 adena,
+// ProjectMaxAge 7 days of play and ProjectShare 50 % (D57).
 func DefaultProjectPolicy() ProjectPolicy {
-	return ProjectPolicy{Enabled: true, MinGain: 100000, MaxAge: 7 * 24 * time.Hour}
+	return ProjectPolicy{Enabled: true, MinGain: 100000, MaxAge: 7 * 24 * time.Hour, Share: 50}
 }
 
 // Project is a bot's open recipe project as its owner keeps it across
@@ -114,8 +120,19 @@ type projectSession struct {
 	due bool
 	// hunt are the open project's drop-only ingredients: the spot choice
 	// hunts them at SpotPolicy.ProjectHuntWeight (huntWants, #788) for any
-	// preset. The project's priority (#796) sets it; nil hunts none.
+	// preset. projectPlan sets it; nil hunts none.
 	hunt map[int32]bool
+	// planFor is the recipe the plan below is for (projectPlan), 0 for
+	// none, planned again at nextPlan. capable reports a known workshop
+	// covers every step of its chain (projectWorkshop): only then does
+	// the bot buy ingredients. lacks are the chain's base materials the
+	// inventory and the private warehouse lacked then; carriedAt is what
+	// the bot carried of each, so what came since nets out (projectLacks).
+	planFor   int32
+	nextPlan  time.Time
+	capable   bool
+	lacks     []datapack.Ingredient
+	carriedAt map[int32]int32
 }
 
 // projectScore is the verdict on a recipe as a project: whether it
@@ -194,6 +211,7 @@ func (b *Brain) projectTick(now time.Time) {
 		pb.open = Project{Recipe: best, Product: b.cfg.Travel.recipes[best].Product.ItemID, Started: now}
 		b.cfg.log.Info("recipe project started", "recipe", best, "product", pb.open.Product)
 	}
+	b.projectPlan(now)
 }
 
 // carriedRecipes are the recipes the carried scrolls teach, in id order.
@@ -221,6 +239,7 @@ func (b *Brain) endProject(why string, drop bool) {
 	b.cfg.log.Info("recipe project ended", "recipe", pb.open.Recipe, "product", pb.open.Product, "why", why, "played", pb.open.Played)
 	pb.open = Project{}
 	b.proj.keep, b.proj.keepFor = nil, 0
+	b.clearProjectPlan()
 }
 
 // abandonProject is a GM's "abandon": the open project ends and its recipe

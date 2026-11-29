@@ -460,9 +460,15 @@ Each shop visit plans its spending in priority order, instead of separate restoc
 
 1. **Reserve**: a trip home (the gatekeeper price of the trip back, or one SoE).
 2. **Supplies** for one trip (section 4), cheapest-sufficient first.
-3. **Gear goal**: the next upgrade from section 6. If it is unaffordable but within reach, adena is
-   **saved** for it (purchases in tier 4 are skipped).
-4. **Comfort**: buff potions, a larger supply margin.
+3. **Project**: the open recipe project's base materials (D56,
+   [`crafter-market.md`](crafter-market.md) section 7.4), only once a known workshop covers every
+   step of its chain: the ones a spawned merchant sells in the shop errand, the others from sell
+   stores at most at their reference price. The tier spends at most `ProjectShare` (50 %) of the
+   adena past its floor in one visit.
+4. **Gear goal**: the next upgrade from section 6. If it is unaffordable but within reach, adena is
+   **saved** for it (purchases in tier 5 are skipped), except for a piece of the slot the open
+   project's product fills.
+5. **Comfort**: buff potions, a larger supply margin.
 
 This replaces `shopWants`, `gearWants` and `gearReserve` (`shop.go`, `gear.go`) with one planner.
 `ShopPolicy.Restock` stays as an explicit override list; `GearPolicy.KeepAdena` becomes the reserve
