@@ -32,17 +32,12 @@ const (
 	gearCustAdena int32 = 350000
 )
 
-// gludioCentre is Gludio's teleport point (teleports.xml): its warehouse
-// keeper stands about 1900 from its gatekeeper, inside the board town
-// where the workshop's store opens after its warehouse visit. Gludin's
-// keeper stands about 3900 out, past storeTownRadius: a workshop there
-// never opens a store (#835).
-var gludioCentre = botclient.Point{X: -12694, Y: 122776, Z: -3114}
-
 // TestLiveMarketGear has a customer bot buy C-grade gear from a bot's sell
 // store and wear it (#799 scenario 2, docs/crafter-market.md sections 5.1
-// and 7.1). The GM teaches a workshop in Gludio (a store opens only in a
-// board town, within 3000 of a gatekeeper, gludioCentre) the Tower Shield
+// and 7.1). The GM teaches a workshop in Gludin (a store opens only in a
+// board town, within 3000 of a gatekeeper, gludinCentre; its warehouse
+// keeper stands about 3900 from its gatekeeper, so the workshop walks back
+// from its warehouse visit to where its town spell began, #835) the Tower Shield
 // recipe and gives it a shield: a learned target's product, which its town spell
 // lists in a sell store at 90-120 % of the reference price, on the board.
 // A level-40 Human Fighter with Expertise C and no shield, recalled next to
@@ -64,7 +59,7 @@ func TestLiveMarketGear(t *testing.T) {
 		stripEnd{adena: gearCustAdena, level: gearCustLevel}, swordOfRevolution, squiresShirt, squiresPants)
 
 	ws := runWorkshop(t, ctx, tg, gm, wsAcc, workshopSetup{
-		travel: travel, board: board, at: gludioCentre, session: marketSession,
+		travel: travel, board: board, at: gludinCentre, session: marketSession,
 		level: gearWorkshopLevel, createItem: 5, adena: workshopAdena,
 		recipes: []workshopRecipe{{towerShieldRecipe, towerShieldScroll}},
 		trim:    map[int32]int{towerShield: 0, towerShieldScroll: 0, chainBoots: 0},
