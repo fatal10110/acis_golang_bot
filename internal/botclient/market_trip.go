@@ -57,13 +57,15 @@ func (b *Brain) listedWants(rows []marketSellRow, wants []want) bool {
 	return false
 }
 
-// townListings are the market board's sell store listings (the brain's
-// copy, readBoard) in the town the bot stands in (StoreRegistry.town) whose
-// owner is out of sight and not the bot: what a supply trip in that town
-// walks to (docs/crafter-market.md 7.1). A listing in another town is not:
-// choosing a farther town is backlog (planTown unchanged). Nil outside a
-// town or without a board.
-func (b *Brain) townListings(now time.Time) []marketListing {
+// townListings are the market board's listings of kind (the brain's copy,
+// readBoard) in the town the bot stands in (StoreRegistry.town) whose
+// owner is out of sight and not the bot: what a visit in that town walks
+// to (docs/crafter-market.md 7.1 to 7.3), a sell store for a supply trip
+// (startMarket), a buy store for a sale (startSale), a workshop for a
+// chain step (startOrder). The caller checks the rows. A listing in
+// another town is not: choosing a farther town is backlog (planTown
+// unchanged). Nil outside a town or without a board.
+func (b *Brain) townListings(now time.Time, kind storeKind) []marketListing {
 	r := b.cfg.Market
 	if r == nil {
 		return nil
@@ -73,8 +75,8 @@ func (b *Brain) townListings(now time.Time) []marketListing {
 		return nil
 	}
 	var out []marketListing
-	for _, l := range b.board.listings {
-		if l.kind == storeSell && l.town == town && l.owner != b.world.Self.ObjectID && len(l.sell) > 0 && b.world.object(l.owner) == nil {
+	for _, l := range b.readBoard(now).listings {
+		if l.kind == kind && l.town == town && l.owner != b.world.Self.ObjectID && b.world.object(l.owner) == nil {
 			out = append(out, l)
 		}
 	}
@@ -83,13 +85,22 @@ func (b *Brain) townListings(now time.Time) []marketListing {
 
 // walkListed is the next leg of the market visit toward a store the market
 // board lists, its owner out of sight: through the walker (goTo, the frame
-// pacer) to where the listing stands (walkTo). It reports false, ending
-// the visit, once the listing is gone from the board or stands elsewhere,
-// the walk there is unreachable, or the bot stood there visitLook with the
-// owner still out of sight.
+// pacer) to where the listing stands (walkTo). The listing read is the
+// visit's kind: a buy store for a sale (m.buyer), a workshop for an order
+// (m.workshop), else a sell store. It reports false, ending the visit,
+// once the listing is gone from the board or stands elsewhere, the walk
+// there is unreachable, or the bot stood there visitLook with the owner
+// still out of sight.
 func (b *Brain) walkListed(now time.Time) (Action, bool) {
 	m := &b.market
-	if l, ok := b.readBoard(now).listing(m.v.obj, storeSell); !ok || l.at != m.v.at {
+	kind := storeSell
+	switch {
+	case m.buyer:
+		kind = storeBuy
+	case m.workshop:
+		kind = storeManufacture
+	}
+	if l, ok := b.readBoard(now).listing(m.v.obj, kind); !ok || l.at != m.v.at {
 		return Action{}, false
 	}
 	return b.walkTo(&m.v, now)

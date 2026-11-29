@@ -310,6 +310,12 @@ func (v *spotVisit) claimWeight() int { return max(v.weight, 1) }
 // it farms beside.
 func (v *spotVisit) farming() bool { return v.held || v.beside }
 
+// atSpot reports whether the bot is back at a spot: it farms one (farming)
+// and arrived there. A claim alone is not: the spot rule claims the next
+// spot in a supply trip's arrival decision, after rule "supply", ahead of
+// the town visits that arrival armed (queueStash, queueProject).
+func (v *spotVisit) atSpot() bool { return v.farming() && v.arrived }
+
 // ruleSpot is a rule 9 errand ahead of the persona's goal: with a spot
 // registry, the bot claims a fitting spot it can walk to (pickSpot), walks
 // there through the walker, moves on when it finds the spot crowded, walks

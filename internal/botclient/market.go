@@ -175,10 +175,13 @@ func sellsToBot(o *Object) bool {
 // instead (startPeek): the list it reads fills the listing cache
 // (readListing), and the visit buys what that makes a goal.
 //
-// A sell store the market board lists in the town the bot stands in is
-// walked to while out of sight (walkListed), the listing replacing a peek
-// (docs/crafter-market.md 7.1): its legs pass the frame pacer, and the
-// visit goes on as at a store in sight once its owner comes into sight.
+// A store the market board lists in the town the bot stands in is walked
+// to while out of sight (walkListed), the listing replacing a peek
+// (docs/crafter-market.md 7.1 to 7.3): a sell store to buy at, a buy store
+// to sell junk to, a workshop to order a chain step at. Its legs pass the
+// frame pacer, and the visit goes on as at a store in sight once its owner
+// comes into sight: a sale only from the 0xb8 its click opens, an order
+// only after the 0xd9.
 //
 // Ahead of buying, a bot carrying junk visits a buy store that wants it
 // over the merchant's buy-back (startSale): the visit reads the store's
@@ -186,8 +189,9 @@ func sellsToBot(o *Object) bool {
 // RequestPrivateStoreSell (saleRows).
 //
 // With nothing to buy, a bot whose chain (planChain) has a step it carries
-// the materials and fee of visits a workshop in sight that lists the
-// chain's recipe (startOrder) and orders from the window its click opens
+// the materials and fee of visits the nearest workshop that lists the
+// chain's recipe, in sight or walked to where the market board lists it in
+// the bot's town (startOrder), and orders from the window its click opens
 // (orderAction); else it may peek at a workshop (startWorkshopPeek). A
 // workshop's reply times out after marketReplyTimeout too.
 func (b *Brain) ruleMarket(now time.Time) (Action, bool) {
@@ -299,8 +303,8 @@ func (b *Brain) startMarket(now time.Time) bool {
 		}
 		best, bestDist = id, d
 	}
-	for _, l := range b.townListings(now) {
-		if d := dist2(from, l.at); d < bestDist && !m.cooled.held(l.owner, now) && wanted(l.sell) {
+	for _, l := range b.townListings(now, storeSell) {
+		if d := dist2(from, l.at); d < bestDist && len(l.sell) > 0 && !m.cooled.held(l.owner, now) && wanted(l.sell) {
 			best, bestAt, bestDist = l.owner, l.at, d
 		}
 	}

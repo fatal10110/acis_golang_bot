@@ -89,7 +89,8 @@ func (b *Brain) stashOpen(now time.Time) bool {
 // Warehouse.Reach of where it stands, as many rows as the adena past the
 // valuables' fees (valuableFees) pays warehouseFee for, at most
 // warehouseMaxRows. Not slowed, with nothing to stash, held (stashHeld) or
-// back at a spot, no stash runs. One that cannot start records its outcome
+// back at a spot (atSpot: a spot claimed but not reached yet still
+// stashes), no stash runs. One that cannot start records its outcome
 // (stashed).
 //
 // Pacing: the errand's own (rule "warehouse"): opens MinOpenGap apart, one
@@ -101,7 +102,7 @@ func (b *Brain) queueStash(now time.Time) {
 		return
 	}
 	b.stashDue = false
-	if b.spot.farming() || !b.slowed() || b.stashHeld(now) {
+	if b.spot.atSpot() || !b.slowed() || b.stashHeld(now) {
 		return
 	}
 	rows := b.stashRows()

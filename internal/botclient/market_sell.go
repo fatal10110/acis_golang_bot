@@ -21,7 +21,10 @@ func buysFromBot(o *Object) bool {
 // no shop visit runs. It reports whether it started one. A store the
 // market board lists (readBoard) is visited, the nearest first, when one
 // of its rows wants a junk template at a price over the merchant's
-// buy-back (overBuyBack); a store no listing names is peeked, the nearest
+// buy-back (overBuyBack), and so is such a store the board lists out of
+// sight in the town the bot stands in (townListings), walked to
+// (walkListed) as a sell store is (docs/crafter-market.md 7.2), the
+// listing replacing a peek; a store no listing names is peeked, the nearest
 // first, when the bot carries junk and MarketPolicy.PeekGap has passed
 // since the last peek, a peek at a sell store (startPeek) included, and
 // restarts it. The visit is ruleMarket's:
@@ -30,7 +33,7 @@ func buysFromBot(o *Object) bool {
 // leaves the owner alone for Cooldown. The junk is computed last, only with
 // a store to visit (#493). The step runs ahead of the shop errand, so
 // what a store pays more for than the merchant never reaches the merchant.
-// Walking to a listed store out of sight is #811.
+// Choosing a farther town only to sell is backlog.
 func (b *Brain) startSale(now time.Time) bool {
 	p, m, k := &b.persona, &b.market, &b.listings
 	if p.Shop.SellAt <= 0 || b.cfg.Travel == nil || b.shop.v.active() {
@@ -42,7 +45,8 @@ func (b *Brain) startSale(now time.Time) bool {
 			stores = append(stores, id)
 		}
 	}
-	if len(stores) == 0 {
+	walks := b.townListings(now, storeBuy)
+	if len(stores) == 0 && len(walks) == 0 {
 		return false
 	}
 	listed := b.readBoard(now).buyRows()
@@ -50,6 +54,7 @@ func (b *Brain) startSale(now time.Time) bool {
 	from := b.world.Self.Position(now)
 	var junk map[int32]Item
 	var best, peeked int32
+	var bestAt Point
 	bestDist, peekDist := int64(math.MaxInt64), int64(math.MaxInt64)
 	for _, id := range stores {
 		d := dist2(from, b.world.Objects[id].Position(now))
@@ -66,6 +71,18 @@ func (b *Brain) startSale(now time.Time) bool {
 			peeked, peekDist = id, d
 		}
 	}
+	for _, l := range walks {
+		d := dist2(from, l.at)
+		if len(l.buy) == 0 || m.cooled.held(l.owner, now) || d > bestDist || d == bestDist && l.owner > best {
+			continue
+		}
+		if junk == nil {
+			junk = b.junk()
+		}
+		if b.boardBuys(l.buy, junk) {
+			best, bestAt, bestDist = l.owner, l.at, d
+		}
+	}
 	if best == 0 && peeked != 0 {
 		if junk == nil {
 			junk = b.junk()
@@ -79,7 +96,7 @@ func (b *Brain) startSale(now time.Time) bool {
 	if best == 0 {
 		return false
 	}
-	m.v, m.buyer = npcVisit{obj: best}, true
+	m.v, m.buyer = npcVisit{obj: best, at: bestAt}, true
 	return true
 }
 
