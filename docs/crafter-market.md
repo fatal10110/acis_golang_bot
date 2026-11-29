@@ -286,7 +286,7 @@ on bot stop (the stop path that releases store places today).
   counted sale or order, and removed on close; each listing carries its update time.
 - **Demand.** Customers publish their gear goal pieces with the most they pay and the recipe each
   would need; crafters read it for targets and the workshop list.
-- **Hand-overs** (7.4): customer, crafter, recipe, state, claim expiry.
+- **Hand-overs** (7.4): customer, crafter, the workshops that may claim, recipe, state, claim expiry.
 - **Reads.** The board keeps a version counter; a brain copies only when the version moved and
   only where a market, trip, target or hand-over decision runs, never on every tick.
 - Only bot stores and bot demand: a player's store is known only when a bot sees it (D53).
@@ -408,8 +408,9 @@ the ingredients in the warehouse while it collects.
   - spot choice adds the project's drop-only ingredients to the hunt value of section 3
     (`ProjectHuntWeight` 2);
   - **buying waits for a capable workshop**: only once a known workshop (7.3) covers every step does the
-    bot buy ingredients: a board listing by Create Item, a seen player workshop only by listing
-    every step; until then it hunts
+    bot buy ingredients: a board listing by Create Item and by listing every step but the project's
+    own recipe (the hand-over registers only that one, #831), a seen player workshop only by
+    listing every step; until then it hunts
     and keeps what it loots;
   - then the shop errand buys NPC-sold ingredients in a **project tier** between supplies and gear
     (`budget.go` tiers), bounded by `ProjectShare` (50 %) of the adena past the floor, and the
@@ -419,10 +420,15 @@ the ingredients in the warehouse while it collects.
 - **Completion.** When stock covers the need, the next town visit withdraws the scroll and the
   ingredients (by steps, bottom-up, when the whole chain would pass the half-speed band), then:
   1. a workshop (board or sight) already listing every step's recipe: order it (7.3);
-  2. else a bot workshop on the board whose crafter could register the scroll: **hand it over by
-     trade** (Q8), below;
+  2. else a bot workshop on the board whose crafter could register the scroll (Create Item and max
+     MP) and whose listing (or the window a click on it read since) lists every other step of the
+     chain: **hand it over by trade** (Q8), below. The crafter registers only the handed scroll, so
+     a step it does not list could never be ordered after the trade (#831); the board publishes no
+     book beyond the listing's rows;
   3. else the project waits complete in the warehouse and re-checks each town visit.
-- **Hand-over.** The customer posts a hand-over on the board when it reaches a town. Only a
+- **Hand-over.** The customer posts a hand-over on the board when it reaches a town, naming the
+  board workshops of step 2 as its only claimants: a workshop the post does not name never claims
+  it, so the scroll never goes to a crafter whose listing misses a step (#831). Only a named
   workshop **in its town spell in the same town** may claim it (claim TTL 10 min); the claim ends
   the workshop's current session at once (section 5) and it marks itself ready. The customer's
   supply trip holds its return leg while its post waits unclaimed, at most `HandoverPost` (5 min),

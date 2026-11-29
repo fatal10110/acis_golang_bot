@@ -1,6 +1,9 @@
 package botclient
 
-import "time"
+import (
+	"slices"
+	"time"
+)
 
 // The recipe scroll hand-over (docs/crafter-market.md section 7.4,
 // "Hand-over", D57 Q8): a customer whose recipe project is complete and
@@ -73,21 +76,27 @@ func (b *Brain) boardTown(now time.Time) (int, bool) {
 	return b.cfg.Market.town(b.world.Self.Position(now))
 }
 
-// handoverTarget reports whether a board workshop of town could register
-// the open project's scroll and covers its chain over inventory inv and
-// private warehouse stock by its Create Item and max MP (workshopNeed,
-// listed false): a workshop listing of another bot in that town.
-func (b *Brain) handoverTarget(town int, inv, stock map[int32]int64, now time.Time) bool {
+// handoverTarget is the board workshops of town, by owner, that could
+// register the open project's scroll and cover its chain over inventory
+// inv and private warehouse stock by their Create Item and max MP and by
+// listing every step but the scroll's recipe (workshopNeed): workshop
+// listings of other bots in that town. The hand-over names them and only
+// they may claim it (claimHandover), so the scroll goes to a crafter the
+// customer can order the whole chain of. None, and the chain waits
+// complete in the warehouse (7.4, "Completion" step 3, #831): the customer
+// could not order it after the hand-over.
+func (b *Brain) handoverTarget(town int, inv, stock map[int32]int64, now time.Time) []int32 {
 	id, self := b.cfg.projects.open.Recipe, b.world.Self.ObjectID
+	var crafters []int32
 	for _, l := range b.readBoard(now).listings {
-		if l.kind != storeManufacture || l.town != town || l.owner == self {
+		if l.kind != storeManufacture || l.town != town || l.owner == self || slices.Contains(crafters, l.owner) {
 			continue
 		}
-		if need, ok := b.workshopNeed(b.boardWorkshop(l), id, inv, stock, false); ok && covered(need.Lacks) {
-			return true
+		if need, ok := b.workshopNeed(b.boardWorkshop(l), id, inv, stock, id); ok && covered(need.Lacks) {
+			crafters = append(crafters, l.owner)
 		}
 	}
-	return false
+	return crafters
 }
 
 // ruleHandover is the customer's part of a hand-over, rule "handover"
@@ -148,7 +157,8 @@ func (b *Brain) ruleHandover(now time.Time) (Action, bool) {
 // of the board, no clan crafter taking the project, the scroll carried,
 // the stock covering the chain, no known workshop listing every step
 // (projectOrderable) and a board workshop of the town that could register
-// the scroll (handoverTarget).
+// the scroll and lists every other step (handoverTarget), which the post
+// names as its only claimants.
 func (b *Brain) postProjectHandover(now time.Time) bool {
 	h := &b.hand
 	if !h.post || !b.projectsOn() || b.cfg.projects.open.Recipe == 0 || b.memberActive() {
@@ -163,12 +173,16 @@ func (b *Brain) postProjectHandover(now time.Time) bool {
 		return false
 	}
 	inv, stock := b.chainStock()
-	if b.projectOrderable(inv, stock, now) || !b.handoverTarget(town, inv, stock, now) {
+	if b.projectOrderable(inv, stock, now) {
+		return false
+	}
+	crafters := b.handoverTarget(town, inv, stock, now)
+	if len(crafters) == 0 {
 		return false
 	}
 	recipe := b.cfg.projects.open.Recipe
-	h.post, h.id, h.sent, h.failed, h.handed = false, b.cfg.Market.postHandover(b.world.Self.ObjectID, recipe, town, now), time.Time{}, false, 0
-	b.cfg.log.Info("recipe hand-over posted", "recipe", recipe, "town", town)
+	h.post, h.id, h.sent, h.failed, h.handed = false, b.cfg.Market.postHandover(b.world.Self.ObjectID, recipe, town, crafters, now), time.Time{}, false, 0
+	b.cfg.log.Info("recipe hand-over posted", "recipe", recipe, "town", town, "crafters", len(crafters))
 	return true
 }
 
@@ -204,9 +218,10 @@ func (b *Brain) claimLive(now time.Time) bool {
 }
 
 // handoverClaim reports whether the workshop holds a live claim at now,
-// claiming first, when it holds none, the oldest post of its town it could
-// register the scroll of (learnable), only in its town spell's sessions
-// step.
+// claiming first, when it holds none, the oldest post of its town that
+// names it (its listing covers the customer's chain, handoverTarget) and
+// it could register the scroll of (learnable), only in its town spell's
+// sessions step.
 func (b *Brain) handoverClaim(now time.Time) bool {
 	if b.claimLive(now) {
 		return true
@@ -220,7 +235,7 @@ func (b *Brain) handoverClaim(now time.Time) bool {
 	}
 	self := b.world.Self.ObjectID
 	for _, e := range b.readBoard(now).handovers {
-		if e.state != handoverPosted || e.town != town || e.customer == self || !b.learnable(e.recipe) {
+		if e.state != handoverPosted || e.town != town || e.customer == self || !slices.Contains(e.crafters, self) || !b.learnable(e.recipe) {
 			continue
 		}
 		if b.cfg.Market.claimHandover(e.id, self, town, now) {
