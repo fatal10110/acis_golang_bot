@@ -36,6 +36,22 @@ func (b *Brain) queueChain(now time.Time) {
 	b.startPrivate(sourceChain, req, now)
 }
 
+// chainPending reports whether the chain's withdrawal (queueChain) is to
+// come or under way, so the workshop visit waits for it (startOrder) and
+// orders the withdrawn steps too: its request queued or running, or due
+// with materials the chain keeps stored, a keeper to go to, the warehouse
+// not held (retryAt), away from a spot and the chain not a project's. The
+// next open consumes a due withdrawal (queueChain), one yielding nothing
+// included, so a pending one holds orders no longer than that.
+func (b *Brain) chainPending(now time.Time) bool {
+	e, c := &b.wh, &b.chain
+	if e.running && e.from == sourceChain || !e.queue[sourceChain].empty() {
+		return true
+	}
+	return c.due && c.recipe != 0 && !b.projectChain() && !b.spot.atSpot() && len(b.cfg.Travel.keepers) > 0 &&
+		!now.Before(e.retryAt) && len(b.storedOf(c.keep)) > 0
+}
+
 // projectChain reports whether the chain is the open recipe project's
 // (planChain).
 func (b *Brain) projectChain() bool {

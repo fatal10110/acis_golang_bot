@@ -402,16 +402,17 @@ func (b *Brain) chainLacks(sold bool) []buyRow {
 // startOrder starts a workshop visit at the nearest workshop in sight
 // whose owner is not cooling down and that lists the chain's recipe, when
 // the bot carries a step's materials and its fee (orderStep) and no shop
-// visit runs. A workshop the market board lists out of sight in the town
-// the bot stands in (townListings) counts too, at the listing's place, and
-// is walked to (walkListed, docs/crafter-market.md 7.3); one only seen in
+// visit runs, nor while the chain's withdrawal is to come (chainPending,
+// #818): the visit then orders the withdrawn steps too. A workshop the
+// market board lists out of sight in the town the bot stands in
+// (townListings) counts too, at the listing's place, and is walked to (walkListed, docs/crafter-market.md 7.3); one only seen in
 // sight (chain.seen) has no place to walk to. It reports whether it
 // started one. The visit is ruleMarket's: legs and clicks pass the frame
 // pacer, at most visitClicks clicks; the click opens the window (0xd9) and
 // orderAction orders from it. It looks once per orderCheckGap.
 func (b *Brain) startOrder(now time.Time) bool {
 	c, m := &b.chain, &b.market
-	if c.recipe == 0 || b.shop.v.active() || now.Before(c.nextCheck) {
+	if c.recipe == 0 || b.shop.v.active() || now.Before(c.nextCheck) || b.chainPending(now) {
 		return false
 	}
 	c.nextCheck = now.Add(orderCheckGap)

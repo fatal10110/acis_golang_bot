@@ -4,6 +4,8 @@ import (
 	"reflect"
 	"testing"
 	"time"
+
+	"github.com/fatal10110/acis_golang_bot/internal/datapack"
 )
 
 // newChainKeeperBrain is newChainBrain with crafterObj's workshop listing
@@ -148,20 +150,111 @@ func TestChainWithdrawMore(t *testing.T) {
 	}
 }
 
-// TestStashLeavesChainMaterials checks the stash's decision of #818: a
-// material the customer chain keeps (chainKeeps) stays carried, for the
-// workshop; without a chain it is stashed as any kept weighted item.
-func TestStashLeavesChainMaterials(t *testing.T) {
+// TestStashTakesChainMaterials checks the stash's decision of #818: a
+// material the customer chain keeps (chainKeeps) is stashed as any kept
+// weighted item, the chain being planned over the private warehouse and
+// its withdrawal (queueChain) bringing back each step's share within the
+// half-speed band.
+func TestStashTakesChainMaterials(t *testing.T) {
 	for _, chain := range []bool{true, false} {
 		b := newChainBrain(t, allChainFee, carriedY)
 		b.cfg.Travel.weights = map[int32]int32{chainY: 50}
 		b.planChain(t0)
 		if !chain {
 			b.chain.recipe = 0
+		} else if !b.chainKeeps(chainY) {
+			t.Fatal("chain does not keep chainY")
 		}
 		w := b.worn()
-		if got := b.stashes(carriedY, &w); got == chain {
-			t.Fatalf("chain %v: stashes(chainY) = %v, want %v", chain, got, !chain)
+		if !b.stashes(carriedY, &w) {
+			t.Fatalf("chain %v: stashes(chainY) = false, want true", chain)
 		}
+	}
+}
+
+// TestChainWithdrawBeforeOrder checks that a town visit withdraws the
+// chain's stored steps before the workshop visit even while the bot carries
+// the first step's materials (#818): rule "warehouse" goes first with the
+// stored chainY and chainZ, and once they are carried the workshop visit
+// starts and orders from the first step up.
+func TestChainWithdrawBeforeOrder(t *testing.T) {
+	stored := []WarehouseItem{{ObjectID: 901, TemplateID: chainY, Count: 1}, {ObjectID: 902, TemplateID: chainZ, Count: 1}}
+	b := newChainKeeperBrain(t, stored, carriedX)
+	b.world.Apply(workshopChar(), t0)
+	runTrainerSteps(t, b, []trainerStep{
+		{name: "the withdrawal first", wantRule: "warehouse", wantKind: actSelect},
+	})
+	want := []WarehouseRow{{TemplateID: chainY, Count: 1, Object: 901}, {TemplateID: chainZ, Count: 1, Object: 902}}
+	if !b.wh.running || b.wh.from != sourceChain || !reflect.DeepEqual(b.wh.req.Withdraw, want) {
+		t.Fatalf("request %+v from %d, want the chain's withdrawal %+v", b.wh.req, b.wh.from, want)
+	}
+	if b.market.active() {
+		t.Fatalf("market visit %+v started ahead of the withdrawal", b.market.v)
+	}
+	// The withdrawal lands: the errand over, chainY and chainZ carried.
+	now := at(time.Minute)
+	b.wh.running = false
+	b.world.Apply(InventoryUpdate{Changes: []ItemChange{{State: ItemAdded, Item: carriedY}, {State: ItemAdded, Item: carriedZ}}}, now)
+	b.world.Apply(workshopChar(), now)
+	if b.chainPending(now) {
+		t.Fatal("chain withdrawal still pending after it landed")
+	}
+	b.chain.nextCheck = time.Time{}
+	if rule, _ := b.decide(now); rule != "market" || b.market.v.obj != crafterObj {
+		t.Fatalf("decide = rule %q visit %+v, want the workshop visit", rule, b.market.v)
+	}
+	w, _ := b.workshopOf(crafterObj, now)
+	if r, ok := b.orderStep(w); !ok || r.ID != chainLow {
+		t.Fatalf("orderStep = %d %v, want chainLow", r.ID, ok)
+	}
+	for _, id := range []int32{chainMid, chainTop} {
+		for _, m := range b.cfg.Travel.recipes[id].Materials {
+			if m.ItemID != chainA && m.ItemID != chainB && !b.carriesAll([]datapack.Ingredient{m}) {
+				t.Fatalf("step %d: material %d not carried", id, m.ItemID)
+			}
+		}
+	}
+}
+
+// TestChainPendingYieldsNothing checks that a due withdrawal with nothing to
+// withdraw (the stored step short of a lack) holds the workshop visit only
+// until its open: queueChain consumes it and orders go on.
+func TestChainPendingYieldsNothing(t *testing.T) {
+	now := at(time.Hour)
+	b := newChainKeeperBrain(t, []WarehouseItem{{ObjectID: 902, TemplateID: chainZ, Count: 1}}, carriedX)
+	if !b.chainPending(now) {
+		t.Fatal("chain withdrawal not pending on arrival with chainZ stored")
+	}
+	b.queueChain(now)
+	if b.wh.running || b.chainPending(now) {
+		t.Fatalf("running %v pending %v, want nothing withdrawn and nothing pending", b.wh.running, b.chainPending(now))
+	}
+	b.world.Apply(workshopChar(), now)
+	b.chain.nextCheck = time.Time{}
+	if !b.startOrder(now) || b.market.v.obj != crafterObj {
+		t.Fatalf("startOrder: visit %+v, want the workshop visit", b.market.v)
+	}
+}
+
+// TestChainNextKeeper checks that the chain's withdrawal, ended at a keeper
+// whose pages link no private warehouse (Rant, a freightman), goes at once
+// to the next keeper with the same rows. Rant (450) is nearer the bot
+// (520) than the keeper (300).
+func TestChainNextKeeper(t *testing.T) {
+	stored := []WarehouseItem{{ObjectID: 900, TemplateID: chainX, Count: 2}, {ObjectID: 901, TemplateID: chainY, Count: 1}}
+	b := newChainKeeperBrain(t, stored)
+	m := b.cfg.Travel
+	m.spawns[rantNPC], m.keepers[rantNPC] = []Point{{X: 450}}, true
+	b.world.Apply(NPCInfo{ObjectID: rantObj, NPCID: rantNPC, Pos: Point{X: 450}}, t0)
+	runTrainerSteps(t, b, []trainerStep{
+		{name: "select Rant", wantRule: "warehouse", wantKind: actSelect},
+		{name: "talk", at: time.Second, events: []Event{MyTargetSelected{ObjectID: rantObj}}, wantRule: "warehouse", wantKind: actTalk},
+		{name: "chat link", at: 2 * time.Second, events: []Event{keeperPage(rantObj, "Chat 1")}, wantRule: "warehouse", wantKind: actBypass, wantPayload: chatBypass(rantObj, "1")},
+		{name: "freight page: talk again", at: 3 * time.Second, events: []Event{keeperPage(rantObj, "DepositF", "WithdrawF", "Chat 0")}, wantRule: "warehouse", wantKind: actTalk},
+		{name: "first page again: the next keeper", at: 4 * time.Second, events: []Event{keeperPage(rantObj, "Chat 1")}, wantRule: "warehouse", wantKind: actSelect},
+	})
+	want := []WarehouseRow{{TemplateID: chainX, Count: 2, Object: 900}, {TemplateID: chainY, Count: 1, Object: 901}}
+	if !b.wh.noPrivate[rantNPC] || b.wh.v.npcID != keeperNPC || b.wh.from != sourceChain || !reflect.DeepEqual(b.wh.req.Withdraw, want) {
+		t.Fatalf("marks %v, request %+v from %d at keeper %d; want Rant marked and the withdrawal %+v at keeper %d", b.wh.noPrivate, b.wh.req, b.wh.from, b.wh.v.npcID, want, keeperNPC)
 	}
 }

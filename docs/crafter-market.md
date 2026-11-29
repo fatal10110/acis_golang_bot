@@ -398,9 +398,14 @@ workshop's listed recipes and Create Item:
   split so a surplus stays stored. It takes the longest run of steps the stock covers in full whose
   fees the adena past the reserve pays and whose materials keep the bot out of the half-speed band
   within the request's row cap; a step the band stops is withdrawn at the next visit after the
-  workshop visit ends. Never more than those steps use. A recipe project's chain stays the project's
-  withdrawal. The weight stash leaves the materials the chain keeps carried (they go to the
-  workshop, not back to the warehouse), so a bot slowed only by them sheds nothing until it orders.
+  workshop visit ends. Never more than those steps use. The workshop visit waits while the
+  withdrawal is due with chain materials stored, queued or running, even when the bot already
+  carries a step, so the visit orders the withdrawn steps too; the next open consumes a due
+  withdrawal, so one that yields nothing holds orders no longer than that. A recipe project's chain
+  stays the project's withdrawal. The weight stash deposits the materials the chain keeps like any
+  kept weighted item: the chain is planned over the warehouse, and the withdrawal brings back each
+  step's share within the half-speed band, so a surplus the steps do not use never holds the bot
+  in the band.
 
 #### 7.4 Recipe projects (non-crafter bots holding a recipe)
 
