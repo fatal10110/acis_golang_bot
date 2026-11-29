@@ -12,6 +12,13 @@ const (
 	// then the wanted spellbooks, the Restock rows, the shots, the HP
 	// potion and Scrolls of Escape, the arrows and the Extra supplies.
 	tierSupplies tier = iota
+	// tierWorkshop is the workshop's own market buys (D54,
+	// docs/crafter-market.md section 4): its crafts' shortfall materials,
+	// each at most at its reference price, and its recipe targets' scrolls,
+	// each at most at the target's capped value (want.most), never
+	// MarketPolicy.MaxOverReference; the market errand only
+	// (workshopWants), above the reserve floor.
+	tierWorkshop
 	// tierGear is the gear goal and the other upgrades (gearWants), then
 	// the dyes of the symbols the bot draws next (dyeWants), above the
 	// reserve floor.
@@ -36,6 +43,9 @@ type want struct {
 	// Symbol Maker's fees).
 	whole bool
 	keep  int64
+	// most, when over 0, is the most one unit is paid in place of the
+	// tier's cap (a workshop recipe scroll's capped value, offerCap).
+	most int64
 }
 
 // reserve is the adena a shop visit never spends: ShopPolicy.KeepAdena,
@@ -51,8 +61,9 @@ func (b *Brain) reserve() int64 {
 }
 
 // floor is the adena the purchases of tier t never spend: the reserve, and
-// for the gear and comfort tiers at least GearPolicy.KeepAdena, the
-// reserve floor that pays the next trips' supplies.
+// for every tier past the supplies (workshop, gear, chain and comfort) at
+// least GearPolicy.KeepAdena, the reserve floor that pays the next trips'
+// supplies.
 func (b *Brain) floor(t tier) int64 {
 	if t == tierSupplies {
 		return b.reserve()

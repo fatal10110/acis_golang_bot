@@ -84,7 +84,7 @@ func (b *Brain) huntWants() map[int32]float64 {
 			if _, ok := b.world.Inventory.ByTemplate(t.Scroll); ok {
 				continue
 			}
-			add(t.Scroll, float64(min(t.Value, p.RecipeValueMax))*p.HuntWeight)
+			add(t.Scroll, float64(b.recipeWorth(t))*p.HuntWeight)
 		}
 		for id := range b.workshopKeep().base {
 			if _, sold := m.cheapest[id]; !sold {

@@ -24,10 +24,13 @@ type marketBook struct {
 	nextPeek time.Time
 }
 
-// storeListing is a sell store's list as the bot read it at read.
+// storeListing is a sell store's list as the bot read it at read; board
+// marks one taken from the market board (boardListings), which the board
+// ends instead of ListingTTL.
 type storeListing struct {
-	rows []listingRow
-	read time.Time
+	rows  []listingRow
+	read  time.Time
+	board bool
 }
 
 // listingRow is a row of a read list: count of template item at enchant,
@@ -73,10 +76,10 @@ func (b *Brain) readListing(l PrivateStoreListSell, now time.Time) {
 	b.priceListings()
 }
 
-// listingsTick ends the listings read ListingTTL ago or longer and those
-// whose owner, in sight, no longer runs a sell store, and forgets the
-// faded prices whose hold is over. An owner out of sight keeps its listing
-// until the TTL.
+// listingsTick ends the listings read ListingTTL ago or longer, but those
+// of the board (boardListings ends them), and those whose owner, in sight,
+// no longer runs a sell store, and forgets the faded prices whose hold is
+// over. An owner out of sight keeps its listing until the TTL.
 func (b *Brain) listingsTick(now time.Time) {
 	k := &b.listings
 	if len(k.listings) == 0 && len(k.faded) == 0 {
@@ -86,7 +89,7 @@ func (b *Brain) listingsTick(now time.Time) {
 	changed := false
 	for owner, l := range k.listings {
 		o := b.world.object(owner)
-		if now.Sub(l.read) >= ttl || o != nil && o.StoreType != storeTypeSell {
+		if !l.board && now.Sub(l.read) >= ttl || o != nil && o.StoreType != storeTypeSell {
 			b.endListing(owner, now)
 			changed = true
 		}

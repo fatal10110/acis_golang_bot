@@ -175,6 +175,11 @@ func sellsToBot(o *Object) bool {
 // instead (startPeek): the list it reads fills the listing cache
 // (readListing), and the visit buys what that makes a goal.
 //
+// A sell store the market board lists in the town the bot stands in is
+// walked to while out of sight (walkListed), the listing replacing a peek
+// (docs/crafter-market.md 7.1): its legs pass the frame pacer, and the
+// visit goes on as at a store in sight once its owner comes into sight.
+//
 // Ahead of buying, a bot carrying junk visits a buy store that wants it
 // over the merchant's buy-back (startSale): the visit reads the store's
 // PrivateStoreListBuy instead and answers it with one
@@ -191,6 +196,14 @@ func (b *Brain) ruleMarket(now time.Time) (Action, bool) {
 		return Action{}, false
 	}
 	cooldown := b.persona.Market.Cooldown
+	if m.v.at != (Point{}) && b.world.object(m.v.obj) == nil {
+		// A board listing out of sight: walked to (walkListed).
+		if a, ok := b.walkListed(now); ok {
+			return a, true
+		}
+		m.end(now, cooldown)
+		return Action{}, false
+	}
 	if o := b.world.object(m.v.obj); m.workshop && !worksForBot(o) || m.buyer && !buysFromBot(o) || !m.buyer && !m.workshop && !sellsToBot(o) {
 		// Out of sight, closed, sold out, dead or flagged meanwhile.
 		m.end(now, cooldown)
@@ -240,35 +253,67 @@ func (b *Brain) ruleMarket(now time.Time) (Action, bool) {
 	return talkAction(m.v.obj, from), true
 }
 
-// startMarket starts a visit at the nearest sell store in sight whose
-// owner is not cooling down, when the bot wants something (marketWants)
-// and carries adena past the reserve, no shop visit runs and the brain has
-// a travel map: the merchants' prices cap the stores'. It reports whether
-// it started one. The wants, a gear plan among them, are computed last,
-// only with a store to visit: usually none is in sight (#493).
+// startMarket starts a visit at the nearest sell store whose owner is not
+// cooling down, when the bot wants something (marketWants) and carries
+// adena past the reserve, no shop visit runs and the brain has a travel
+// map: the merchants' prices cap the stores'. The stores are those in
+// sight, a store the market board lists only when its listing has a row a
+// want would buy (listedWants), and the board's sell stores out of sight
+// in the town the bot stands in with such a row (townListings), walked to
+// (walkListed). It reports whether it started one. The wants, a gear plan
+// among them, are computed last, only with a store to visit: usually none
+// is in sight (#493).
 func (b *Brain) startMarket(now time.Time) bool {
 	m := &b.market
 	if b.persona.Market.MaxOverReference <= 0 || b.cfg.Travel == nil || b.shop.v.active() {
 		return false
 	}
+	board := b.readBoard(now)
+	b.publishDemand(now)
+	b.planWorkshopWants(now)
 	if int64(b.carried(adenaID)) <= b.reserve() {
 		return false
 	}
 	from := b.world.Self.Position(now)
+	var wants []want
+	planned := false
+	wanted := func(rows []marketSellRow) bool {
+		if !planned {
+			wants, planned = b.marketWants(), true
+		}
+		return b.listedWants(rows, wants)
+	}
 	var best int32
+	var bestAt Point
 	bestDist := int64(math.MaxInt64)
 	for id, o := range b.world.Objects {
 		if !sellsToBot(o) || m.cooled.held(id, now) {
 			continue
 		}
-		if d := dist2(from, o.Position(now)); d < bestDist {
-			best, bestDist = id, d
+		d := dist2(from, o.Position(now))
+		if d >= bestDist {
+			continue
+		}
+		if l, ok := board.listing(id, storeSell); ok && !wanted(l.sell) {
+			continue
+		}
+		best, bestDist = id, d
+	}
+	for _, l := range b.townListings(now) {
+		if d := dist2(from, l.at); d < bestDist && !m.cooled.held(l.owner, now) && wanted(l.sell) {
+			best, bestAt, bestDist = l.owner, l.at, d
 		}
 	}
-	if best == 0 || len(b.marketWants()) == 0 {
+	if best == 0 {
 		return false
 	}
-	m.v = npcVisit{obj: best}
+	if !planned {
+		wants = b.marketWants()
+	}
+	if len(wants) == 0 {
+		return false
+	}
+	m.v = npcVisit{obj: best, at: bestAt}
 	return true
 }
 
@@ -279,7 +324,8 @@ func (b *Brain) startMarket(now time.Time) bool {
 // Potions a Greater one counts cpGreaterUnits of (storeUnits); then the
 // gear tier, the gear goal's pieces (gearGoal); then the chain tier, the
 // workshop chain's base materials no spawned merchant sells (chainLacks),
-// bought at most at their reference price (offers).
+// bought at most at their reference price (offers). A workshop's own buys
+// (workshopWants) come between the supplies and the gear tiers.
 func (b *Brain) marketWants() []want {
 	var out []want
 	for _, s := range b.supplies() {
@@ -290,6 +336,7 @@ func (b *Brain) marketWants() []want {
 	if n := b.cpShort(); n > 0 {
 		out = append(out, want{buyRow: buyRow{Item: itemCPPotion, Count: n}, tier: tierSupplies})
 	}
+	out = append(out, b.workshopWants()...)
 	goal, _ := b.gearGoal()
 	for _, id := range goal {
 		out = append(out, want{buyRow: buyRow{Item: id, Count: 1}, tier: tierGear})
@@ -317,6 +364,26 @@ func (b *Brain) marketCap(item, ref int32) (int64, bool) {
 		limit, ok = int64(p), true
 	}
 	return limit, ok
+}
+
+// offerCap is the most want w pays for one of template id, listed at
+// reference price ref (else the travel map's): its own most when set (a
+// workshop recipe scroll); for the chain and workshop tiers the price cap
+// (marketCap) and at most the reference price, never
+// MaxOverReference past it (D57 Q3); else the price cap. ok is false when
+// no cap is known.
+func (b *Brain) offerCap(w want, id, ref int32) (int64, bool) {
+	switch {
+	case w.most > 0:
+		return w.most, true
+	case w.tier == tierChain || w.tier == tierWorkshop:
+		limit, ok := b.marketCap(id, ref)
+		if ref <= 0 {
+			ref = b.cfg.Travel.prices[id]
+		}
+		return min(limit, int64(ref)), ok && ref > 0
+	}
+	return b.marketCap(id, ref)
 }
 
 // marketRows is the purchase from store window l, the budget spent tier
@@ -355,7 +422,7 @@ func (b *Brain) marketRows(l PrivateStoreListSell) []storeRow {
 			}
 		}
 		need := int64(w.Count)
-		for _, it := range b.offers(l, w.Item, w.tier == tierChain) {
+		for _, it := range b.offers(l, w) {
 			u := int64(storeUnits(w.Item, it.TemplateID))
 			n := min(need/u, int64(it.Count))
 			if it.Price > 0 {
@@ -384,25 +451,18 @@ func (b *Brain) marketRows(l PrivateStoreListSell) []storeRow {
 }
 
 // offers are the rows of window l listing a template that counts toward
-// want item (storeUnits) at or under its own price cap (marketCap),
-// cheapest per unit first, and of an equal price per unit the one worth
-// more units first: for the CP want, cheapest per CP, Greater first. With
-// atRef (the chain tier) the cap is at most the reference price.
-func (b *Brain) offers(l PrivateStoreListSell, item int32, atRef bool) []StoreItem {
+// want w's item (storeUnits) at or under the want's price cap for it
+// (offerCap), cheapest per unit first, and of an equal price per unit the
+// one worth more units first: for the CP want, cheapest per CP, Greater
+// first.
+func (b *Brain) offers(l PrivateStoreListSell, w want) []StoreItem {
+	item := w.Item
 	var out []StoreItem
 	for _, it := range l.Items {
 		if storeUnits(item, it.TemplateID) == 0 || it.Count < 1 || it.Price < 0 {
 			continue
 		}
-		limit, ok := b.marketCap(it.TemplateID, it.ReferencePrice)
-		if atRef {
-			ref := it.ReferencePrice
-			if ref <= 0 {
-				ref = b.cfg.Travel.prices[it.TemplateID]
-			}
-			limit, ok = min(limit, int64(ref)), ok && ref > 0
-		}
-		if ok && int64(it.Price) <= limit {
+		if limit, ok := b.offerCap(w, it.TemplateID, it.ReferencePrice); ok && int64(it.Price) <= limit {
 			out = append(out, it)
 		}
 	}

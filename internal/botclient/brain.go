@@ -350,6 +350,9 @@ type Brain struct {
 	// board is the brain's copy of the market board (Config.Market,
 	// readBoard).
 	board marketView
+	// demand is what the bot last published to the board's demand
+	// (publishDemand).
+	demand customerDemand
 	// chain is the workshop chain the market errand orders (chainTick).
 	chain craftChain
 	// meter is what the bot spends of each consumable in combat

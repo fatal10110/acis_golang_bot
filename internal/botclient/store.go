@@ -857,6 +857,7 @@ func (b *Brain) leaveMarket() {
 	if m, id := b.cfg.Market, b.world.Self.ObjectID; m != nil && id != 0 {
 		m.leave(id)
 	}
+	b.demand = customerDemand{}
 }
 
 // storeTitleFits reports whether title is short enough for a store title.
