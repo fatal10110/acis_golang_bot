@@ -112,6 +112,10 @@ type projectSession struct {
 	// due is set by a supply trip's arrival in town: the visit's private
 	// request (queueProject) is due.
 	due bool
+	// hunt are the open project's drop-only ingredients: the spot choice
+	// hunts them at SpotPolicy.ProjectHuntWeight (huntWants, #788) for any
+	// preset. The project's priority (#796) sets it; nil hunts none.
+	hunt map[int32]bool
 }
 
 // projectScore is the verdict on a recipe as a project: whether it

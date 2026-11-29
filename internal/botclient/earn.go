@@ -70,11 +70,8 @@ func (b *Brain) earnRate(s *datapack.Spot) (float64, bool) {
 	if m == nil || len(s.Monsters) == 0 {
 		return 0, false
 	}
-	bd := b.build()
-	all := *s
-	all.Mobs = s.Monsters
-	kill, die, ok := b.packFight(&all, &bd, earnMargin, &crew{})
-	if !ok || kill <= 0 || die < earnMargin*kill {
+	kill, ok := b.killTime(s)
+	if !ok {
 		return 0, false
 	}
 	level := int(b.world.Self.Level)
@@ -88,6 +85,21 @@ func (b *Brain) earnRate(s *datapack.Spot) (float64, bool) {
 		return 0, false
 	}
 	return v / n * 3600 / kill, true
+}
+
+// killTime is the bot's mean time in seconds to kill a monster of s by the
+// earning mode's survival bound (earnMargin): packFight over every monster,
+// aggressive or not. Not ok when the bot cannot last a kill there or
+// packFight cannot judge it.
+func (b *Brain) killTime(s *datapack.Spot) (float64, bool) {
+	bd := b.build()
+	all := *s
+	all.Mobs = s.Monsters
+	kill, die, ok := b.packFight(&all, &bd, earnMargin, &crew{})
+	if !ok || kill <= 0 || die < earnMargin*kill {
+		return 0, false
+	}
+	return kill, true
 }
 
 // earnFits reports whether s may be an earning spot by its rate (claimEarn

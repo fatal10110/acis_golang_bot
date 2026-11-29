@@ -157,6 +157,10 @@ const (
 // brain goroutine.
 type crafterCycle struct {
 	phase crafterPhase
+	// own is set for the workshop's craft step (workshopCraft): the make
+	// loop from the bot's own stock, with no board, no clan and no
+	// warehouse step; its re-plan, breaker and end are the workshop's.
+	own bool
 	// req is the warehouse request of the phase, asked once
 	// (warehouseWant), askedAt when; deadline is when the phase gives up.
 	req      WarehouseRequest
