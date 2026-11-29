@@ -721,6 +721,7 @@ var playRules = []rule{
 	{name: "recipe", run: (*Brain).ruleRecipe, karma: true},
 	{name: "craft", run: (*Brain).ruleCraft, stop: (*Brain).releaseCraftBoard},
 	{name: "workshop", run: (*Brain).ruleWorkshop, karma: true},
+	{name: "handover", run: (*Brain).ruleHandover, karma: true},
 	{name: "supply", run: (*Brain).ruleSupply, karma: true},
 	{name: "arena", run: (*Brain).ruleArena, karma: true},
 	{name: "leader", run: (*Brain).ruleLeader},
@@ -741,6 +742,7 @@ var storeRules = []rule{
 	{name: "prompt", run: (*Brain).rulePrompt},
 	{name: "command", run: (*Brain).ruleCommand},
 	{name: "chat", run: (*Brain).ruleChat},
+	{name: "handover", run: (*Brain).ruleHandoverStore},
 	{name: "store", run: (*Brain).ruleStore},
 }
 

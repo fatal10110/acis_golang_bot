@@ -379,6 +379,8 @@ type Brain struct {
 	member memberState
 	// proj is the session's state of the recipe project (projectTick).
 	proj projectSession
+	// hand is the bot's part in recipe hand-overs (rule "handover").
+	hand handoverRun
 	// store is the merchant's private sell store (rule "store").
 	store storeState
 	// gear is the gear errand (rule 9 errand "gear").
@@ -629,6 +631,8 @@ func (b *Brain) handle(batch []Event, now time.Time) error {
 		b.partyLeadEvent(ev, now)
 		// Before Apply: SendTradeDone clears the trade it counts.
 		b.valuableSaleEvent(ev)
+		// Before Apply: a hand-over's SendTradeDone is told by the trade.
+		b.handoverEvent(ev, now)
 		// Before Apply: the bot's own Die clears the attackers table its
 		// killer is read from.
 		b.karmaEvent(ev, now)

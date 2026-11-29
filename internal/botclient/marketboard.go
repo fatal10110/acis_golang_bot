@@ -116,12 +116,13 @@ const (
 )
 
 // marketHandover is a recipe hand-over: customer hands recipe's scroll to
-// crafter (0 until claimed). It goes at expires: the post's end, or the
-// claim's once claimed.
+// crafter (0 until claimed) in the registry town the customer posted it
+// in. It goes at expires: the post's end, or the claim's once claimed.
 type marketHandover struct {
 	id                int
 	customer, crafter int32
 	recipe            int32
+	town              int
 	state             handoverState
 	expires           time.Time
 }
@@ -172,9 +173,10 @@ func (r *StoreRegistry) setDemand(customer int32, pieces []demandPiece) {
 	r.board.version++
 }
 
-// postHandover posts customer's hand-over of recipe at now and reports its
-// id: the live one of the same customer and recipe when there is one.
-func (r *StoreRegistry) postHandover(customer, recipe int32, now time.Time) int {
+// postHandover posts customer's hand-over of recipe in registry town at now
+// and reports its id: the live one of the same customer and recipe when
+// there is one.
+func (r *StoreRegistry) postHandover(customer, recipe int32, town int, now time.Time) int {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.expireLocked(now)
@@ -185,16 +187,18 @@ func (r *StoreRegistry) postHandover(customer, recipe int32, now time.Time) int 
 	}
 	r.board.nextID++
 	id := r.board.nextID
-	r.board.handovers[id] = marketHandover{id: id, customer: customer, recipe: recipe, state: handoverPosted, expires: now.Add(handoverPostTTL)}
+	r.board.handovers[id] = marketHandover{id: id, customer: customer, recipe: recipe, town: town, state: handoverPosted, expires: now.Add(handoverPostTTL)}
 	r.board.version++
 	return id
 }
 
-// claimHandover has crafter claim posted hand-over id at now, until
-// handoverClaimTTL; false when it is gone or claimed already.
-func (r *StoreRegistry) claimHandover(id int, crafter int32, now time.Time) bool {
+// claimHandover has crafter, in registry town, claim posted hand-over id at
+// now, until handoverClaimTTL; false when it is gone, claimed already or
+// posted in another town (docs/crafter-market.md 7.4: only a workshop of
+// the customer's town claims).
+func (r *StoreRegistry) claimHandover(id int, crafter int32, town int, now time.Time) bool {
 	return r.moveHandover(id, now, func(h *marketHandover) bool {
-		if h.state != handoverPosted || crafter == 0 {
+		if h.state != handoverPosted || crafter == 0 || h.town != town {
 			return false
 		}
 		h.state, h.crafter, h.expires = handoverClaimed, crafter, now.Add(handoverClaimTTL)

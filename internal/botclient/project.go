@@ -18,7 +18,9 @@ import (
 // once its stock covers the chain. One project is open at a time; it
 // outlives the session in the bot registry (Status.Project). The priority
 // of a project (#796) is in projectPlan and the budget's project tier; its
-// completion at a workshop (#797) is not here.
+// completion (#797) withdraws the stock by steps (projectWithdraw), orders
+// at a workshop listing every step (planChain) or hands the scroll over
+// (handover.go).
 
 const (
 	// projectRejudge is how long a verdict on a recipe's interest
@@ -136,6 +138,16 @@ type projectSession struct {
 	lacks      []datapack.Ingredient
 	carriedAt  map[int32]int32
 	stockKnown bool
+	// more is set while a withdrawal by steps (projectWithdraw) left steps
+	// of the chain in the warehouse: the step's orders or clan deposit
+	// done, the next request withdraws the next steps in the same visit.
+	more bool
+	// clanStep is set while a clan member's project withdrawal runs: once
+	// it ended the member's clan deposit is due (projectTick). clanMoved
+	// is what the member's clan deposits moved of the project's stock so
+	// far: the M9 order goes once it covers the chain (projectToClan).
+	clanStep  bool
+	clanMoved map[int32]int64
 }
 
 // projectScore is the verdict on a recipe as a project: whether it
@@ -180,6 +192,13 @@ func (b *Brain) projectTick(now time.Time) {
 		}
 	}
 	s.last = now
+	if s.clanStep && !b.wh.running {
+		// The withdrawal ended: the member's clan deposit carries it.
+		s.clanStep = false
+		if b.memberActive() {
+			b.member.due = true
+		}
+	}
 	if s.judged == nil || now.Sub(s.judgedAt) >= projectRejudge {
 		s.judged, s.judgedAt = make(map[int32]projectScore), now
 	}
@@ -241,7 +260,8 @@ func (b *Brain) endProject(why string, drop bool) {
 	}
 	b.cfg.log.Info("recipe project ended", "recipe", pb.open.Recipe, "product", pb.open.Product, "why", why, "played", pb.open.Played)
 	pb.open = Project{}
-	b.proj.keep, b.proj.keepFor = nil, 0
+	b.proj.keep, b.proj.keepFor, b.proj.more, b.proj.clanStep, b.proj.clanMoved = nil, 0, false, false, nil
+	b.dropHandover("project ended")
 	b.clearProjectPlan()
 }
 
@@ -398,10 +418,11 @@ func (b *Brain) projectScroll() int32 {
 // projectLost reports whether the open project's scroll is neither carried
 // nor stored: the private warehouse is known (the session's first look,
 // or the project's own) and no request is running, whose moves the known
-// contents could still lack.
+// contents could still lack. A scroll a clan deposit moved (clanMoved) or
+// a hand-over gave a workshop (handoverHanded) is not lost.
 func (b *Brain) projectLost() bool {
 	e, scroll := &b.wh, b.projectScroll()
-	if scroll == 0 || !e.private.Known || e.running || b.carried(scroll) > 0 {
+	if scroll == 0 || !e.private.Known || e.running || b.carried(scroll) > 0 || b.proj.clanMoved[scroll] > 0 || b.handoverHanded() {
 		return false
 	}
 	return !slices.ContainsFunc(e.private.Contents, func(it WarehouseItem) bool { return it.TemplateID == scroll && it.Count > 0 })
@@ -478,22 +499,40 @@ func rowCounts(rows []WarehouseRow) map[int32]int64 {
 
 // projectForClan reports whether the project goes to the clan warehouse
 // (section 7.4, "Warehouse"): the bot is a clan member with a clan crafter
-// on the board (memberActive) and its stock covers the chain.
+// on the board (memberActive) and its stock, with what its clan deposits
+// moved so far (clanMoved), covers the chain.
 func (b *Brain) projectForClan() bool {
-	return b.projectScroll() != 0 && b.memberActive() && b.projectComplete()
+	if b.projectScroll() == 0 || !b.memberActive() {
+		return false
+	}
+	return b.projectCovers(b.projectHeld(), rowCounts(b.projectStored()))
+}
+
+// projectHeld is the project's carried stock by template (projectCarried)
+// with what the member's clan deposits moved of it (clanMoved): the stock
+// a withdrawal by steps needs no more of.
+func (b *Brain) projectHeld() map[int32]int64 {
+	inv := rowCounts(b.projectCarried())
+	for id, n := range b.proj.clanMoved {
+		inv[id] += n
+	}
+	return inv
 }
 
 // projectClanRows are the rows the member's clan warehouse visit deposits
 // for the project (memberWant): its carried stock, once the bot is a clan
 // member with a clan crafter on the board (memberActive) and the carried
-// stock alone covers the chain (projectCovers), whatever surplus is left in
-// the private warehouse; none otherwise.
+// stock with what earlier deposits moved (clanMoved) covers the chain
+// (projectCovers), or a withdrawal by steps is under way (more, clanMoved),
+// whatever surplus is left in the private warehouse; none otherwise.
 func (b *Brain) projectClanRows() []WarehouseRow {
+	s := &b.proj
 	if b.projectScroll() == 0 || !b.memberActive() {
 		return nil
 	}
 	rows := b.projectCarried()
-	if !b.projectCovers(rowCounts(rows), nil) {
+	stepping := s.more || len(s.clanMoved) > 0
+	if len(rows) == 0 || !stepping && !b.projectCovers(rowCounts(rows), s.clanMoved) {
 		return nil
 	}
 	return rows
@@ -506,14 +545,18 @@ func (b *Brain) projectClanRows() []WarehouseRow {
 // deposits the carried stock (projectCarried), with a look first while the
 // private warehouse is unknown, as many rows as the adena past the
 // valuables' fees pays warehouseFee for, at most warehouseMaxRows. Once the
-// project goes to the clan (projectForClan) it withdraws the stored stock
-// instead, as many rows as keep the bot out of the half-speed band; the
-// member's clan visit then deposits it (projectClanRows). Back at a spot,
-// with no project or no keeper, nothing runs.
+// stock covers the chain it withdraws it by steps (projectWithdraw) when
+// the project goes to the clan (projectForClan; the member's clan visit
+// then deposits it, projectClanRows), or when a known workshop lists every
+// step (projectOrderable) or a board workshop of the town could register
+// the scroll (handoverTarget, the hand-over); else the project waits
+// complete in the warehouse and the carried stock goes back there (section
+// 7.4, "Completion"). Back at a spot, with no project or no keeper, nothing
+// runs.
 //
 // Pacing: the errand's own (rule "warehouse"): opens MinOpenGap apart, one
-// request per open, links through the bypass gate, at most one request a
-// town visit.
+// request per open, links through the bypass gate; a visit's requests are
+// one, and one more per step a withdrawal by steps left (more).
 func (b *Brain) queueProject(now time.Time) {
 	e, s := &b.wh, &b.proj
 	if !s.due || e.running || e.queue.ahead(sourceProject) || b.shop.v.active() || b.preparing() ||
@@ -525,9 +568,17 @@ func (b *Brain) queueProject(now time.Time) {
 		return
 	}
 	req := WarehouseRequest{Anchor: b.world.Self.Position(now), Reach: b.persona.Warehouse.Reach}
-	if b.projectForClan() {
+	switch {
+	case b.projectForClan():
 		req.Withdraw = b.projectWithdraw()
-	} else {
+		s.clanStep = len(req.Withdraw) > 0
+	case b.projectWorkable(now):
+		req.Withdraw = b.projectWithdraw()
+		if len(req.Withdraw) == 0 {
+			return
+		}
+	default:
+		s.more = false
 		req.Look = !e.private.Known
 		rows := b.projectCarried()
 		n := max((int64(b.carried(adenaID))-b.valuableFees())/warehouseFee, 0)
@@ -536,15 +587,67 @@ func (b *Brain) queueProject(now time.Time) {
 	b.startPrivate(sourceProject, req, now)
 }
 
+// projectWorkable reports whether a complete project, outside the clan
+// path, goes to a workshop now: one known listing every step of its chain
+// (projectOrderable), else a board workshop of the bot's town that could
+// register its scroll (handoverTarget).
+func (b *Brain) projectWorkable(now time.Time) bool {
+	if b.memberActive() || !b.projectComplete() {
+		return false
+	}
+	inv, stock := b.chainStock()
+	if b.projectOrderable(inv, stock, now) {
+		return true
+	}
+	town, ok := b.boardTown(now)
+	return ok && b.handoverTarget(town, inv, stock, now)
+}
+
+// projectOrderable reports whether a known workshop (knownWorkshops) lists
+// every step of the open project's chain planned from inventory inv and
+// private warehouse stock, and they cover it (section 7.4, "Completion",
+// step 1): the customer orders it there (planChain).
+func (b *Brain) projectOrderable(inv, stock map[int32]int64, now time.Time) bool {
+	return b.projectWorkshopOrder(b.knownWorkshops(now), inv, stock)
+}
+
+// projectWorkshopOrder reports whether one of ws lists every step of the
+// open project's chain over inv and stock, which cover it.
+func (b *Brain) projectWorkshopOrder(ws []knownWorkshop, inv, stock map[int32]int64) bool {
+	id := b.cfg.projects.open.Recipe
+	for _, w := range ws {
+		if need, ok := b.chainNeed(w, id, inv, stock); ok && covered(need.Lacks) {
+			return true
+		}
+	}
+	return false
+}
+
+// covered reports whether lacks hold nothing but adena, which no craft
+// takes from the stock (D19).
+func covered(lacks []datapack.Ingredient) bool {
+	for _, g := range lacks {
+		if g.ItemID != adenaID && g.Count > 0 {
+			return false
+		}
+	}
+	return true
+}
+
 // projectWithdraw is what the chain takes from the private warehouse
-// (projectNeed's Takes less what the inventory covers, plus the scroll when
-// it is not carried), a stack's count split where the chain needs less, so a
-// surplus stays stored. Rows go in object order, as many as keep the bot out
-// of the half-speed band, at most warehouseMaxRows. Withdrawing a chain too
-// heavy for one trip by steps is #797's.
+// (projectNeed's Takes less what the inventory covers), plus the scroll
+// when it is not carried, a stack's count split where the chain needs
+// less, so a surplus stays stored, in object order, at most
+// warehouseMaxRows rows. When the whole chain would put the bot in the
+// half-speed band it goes by steps (section 7.4, "Completion"): the
+// longest run of the chain's steps, bottom-up, whose materials keep the bot
+// out of the band, which sets more; a first step too heavy alone goes as
+// far as its rows keep the bot out of it.
 func (b *Brain) projectWithdraw() []WarehouseRow {
+	s := &b.proj
+	s.more = false
 	stored := b.projectStored()
-	inv := rowCounts(b.projectCarried())
+	inv := b.projectHeld()
 	need, ok := b.projectNeed(inv, rowCounts(stored))
 	if !ok {
 		return nil
@@ -553,11 +656,55 @@ func (b *Brain) projectWithdraw() []WarehouseRow {
 	for _, t := range need.Takes {
 		left[t.ItemID] += max(int64(t.Count)-inv[t.ItemID], 0)
 	}
-	if scroll := b.projectScroll(); inv[scroll] <= 0 {
-		left[scroll] = 1
+	// Each step's share of what the chain takes from the warehouse, the
+	// carried stock and the steps' products used first.
+	recipes, have := b.cfg.Travel.recipes, maps.Clone(inv)
+	steps := make([]map[int32]int64, 0, len(need.Steps))
+	for _, st := range need.Steps {
+		r := recipes[st.Recipe]
+		take := make(map[int32]int64)
+		for _, g := range r.Materials {
+			n := int64(g.Count) * st.Times
+			use := min(n, have[g.ItemID])
+			have[g.ItemID] -= use
+			if t := min(n-use, left[g.ItemID]); t > 0 {
+				left[g.ItemID] -= t
+				take[g.ItemID] += t
+			}
+		}
+		have[r.Product.ItemID] += int64(max(r.Product.Count, 1)) * st.Times
+		steps = append(steps, take)
 	}
+	want := make(map[int32]int64)
+	if scroll := b.projectScroll(); inv[scroll] <= 0 {
+		want[scroll] = 1
+	}
+	rows, _ := b.withdrawRows(stored, want, false)
+	for i, take := range steps {
+		next := maps.Clone(want)
+		for id, n := range take {
+			next[id] += n
+		}
+		got, fits := b.withdrawRows(stored, next, false)
+		if !fits {
+			s.more = true
+			if i == 0 {
+				rows, _ = b.withdrawRows(stored, next, true)
+			}
+			break
+		}
+		want, rows = next, got
+	}
+	return rows
+}
+
+// withdrawRows are the stored rows that withdraw want, in object order,
+// and whether they keep the bot out of the half-speed band within
+// warehouseMaxRows rows; prefix cuts them at the first row that would not,
+// instead.
+func (b *Brain) withdrawRows(stored []WarehouseRow, want map[int32]int64, prefix bool) ([]WarehouseRow, bool) {
 	self, weights := &b.world.Self, b.cfg.Travel.weights
-	load := int64(self.Load)
+	load, left := int64(self.Load), maps.Clone(want)
 	var rows []WarehouseRow
 	for _, r := range stored {
 		n := min(int64(r.Count), left[r.TemplateID])
@@ -566,32 +713,49 @@ func (b *Brain) projectWithdraw() []WarehouseRow {
 		}
 		add := int64(weights[r.TemplateID]) * n
 		if len(rows) == warehouseMaxRows || self.MaxLoad > 0 && weightBand(int32(min(load+add, 1<<31-1)), self.MaxLoad) >= slowBand {
-			break
+			if prefix {
+				return rows, false
+			}
+			return nil, false
 		}
 		load, left[r.TemplateID] = load+add, left[r.TemplateID]-n
 		rows = append(rows, WarehouseRow{TemplateID: r.TemplateID, Count: int32(n), Object: r.Object})
 	}
-	return rows
+	return rows, true
 }
 
 // projectToClan settles the member's clan deposit that carried the
-// project's stock (memberState.project, ruleMember): once the moved counts
-// cover the chain (projectCovers, the scroll in them) it posts the M9 order
-// for the product, its materials in, and ends the project, handed to the
-// clan crafter (docs/crafting.md sections 3 and 7). A deposit that moved the
-// scroll short of the chain (rows past the clan warehouse's free slots or a
-// request's row cap) posts nothing: projectLost ends the project once the
-// scroll is neither carried nor stored.
+// project's stock (memberState.project, ruleMember): what it moved adds to
+// what earlier deposits moved (clanMoved), and once that covers the chain
+// (projectCovers, the scroll in it) it posts the M9 order for the product,
+// its materials in, and ends the project, handed to the clan crafter
+// (docs/crafting.md sections 3 and 7). Short of the chain with steps left
+// in the private warehouse (more), the next withdrawal is due (queueProject)
+// in the same visit; short with none left posts nothing: projectLost ends
+// the project once the scroll is neither carried, stored nor moved.
 func (b *Brain) projectToClan(moved map[int32]int64) {
-	st, pb := &b.member, b.cfg.projects
+	st, pb, s := &b.member, b.cfg.projects, &b.proj
 	if st.project == 0 || pb == nil || pb.open.Recipe != st.project {
 		return
 	}
 	r := b.cfg.Travel.recipes[st.project]
-	if moved[r.ScrollID] <= 0 {
+	keep := b.projectKeepSet()
+	for id, n := range moved {
+		if n > 0 && keep[id] {
+			if s.clanMoved == nil {
+				s.clanMoved = make(map[int32]int64)
+			}
+			s.clanMoved[id] += n
+		}
+	}
+	if s.clanMoved[r.ScrollID] <= 0 && !s.more {
 		return
 	}
-	if !b.projectCovers(map[int32]int64{}, moved) {
+	if !b.projectCovers(map[int32]int64{}, s.clanMoved) {
+		if s.more {
+			s.due = true
+			return
+		}
 		b.cfg.log.Info("recipe project deposit short of its chain: no order", "recipe", st.project, "product", r.Product.ItemID)
 		return
 	}

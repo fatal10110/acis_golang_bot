@@ -55,7 +55,7 @@ func (b *Brain) manufactureWork() bool {
 // (storeState.products).
 func (b *Brain) pickSession(now time.Time) {
 	st := &b.store
-	if st.active() || b.world.Self.StoreType != 0 || st.kind != storeSell || st.products || now.Before(st.nextAt) {
+	if st.active() || b.world.Self.StoreType != 0 || st.kind != storeSell || st.products || now.Before(st.nextAt) || b.handoverHolds(now) {
 		return
 	}
 	if k, ok := b.ws.sessions.next(); ok {
