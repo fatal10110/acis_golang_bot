@@ -39,8 +39,9 @@ func newPanicBot(t *testing.T, n sessionNet, gate *LoginGate, clock *fakeClock, 
 // timers fire without the time moving), whichever other bot shares the
 // gate. Until ready closes (nil: from the start) a playing b's timers do
 // not fire at all, so a brain waiting for the test's cue does not spend its
-// budget. gateClock, the clock of the gate and of every other bot, moves
-// whenever a timer is armed.
+// budget. Once ctx ended botClock moves freely again, as in runBot (#814).
+// gateClock, the clock of the gate and of every other bot, moves whenever a
+// timer is armed.
 func runPanicBot(ctx context.Context, b *Bot, botClock, gateClock *fakeClock, ready <-chan struct{}) error {
 	errc := make(chan error, 1)
 	go func() { errc <- b.Run(ctx) }()
@@ -50,6 +51,8 @@ func runPanicBot(ctx context.Context, b *Bot, botClock, gateClock *fakeClock, re
 		switch {
 		case b.Status().State == StateReconnecting:
 			spent = 0
+			botClock.advanceToNext()
+		case ctx.Err() != nil:
 			botClock.advanceToNext()
 		case cued:
 			spent += botClock.advanceWithin(sessionBudget - spent)
