@@ -225,6 +225,9 @@ type Persona struct {
 	// Crafter is the clan crafter's cycle (rule "craft"); the zero
 	// CrafterPolicy crafts nothing.
 	Crafter CrafterPolicy
+	// Workshop is the workshop crafter outside a clan (docs/crafter-market.md
+	// section 1, rule "workshop"); the zero WorkshopPolicy plays none.
+	Workshop WorkshopPolicy
 	// Loot is what the bot picks up after a fight and drops when
 	// overweight (rule 8).
 	Loot LootPolicy
@@ -706,6 +709,7 @@ var playRules = []rule{
 	{name: "member", run: (*Brain).ruleMember, karma: true},
 	{name: "recipe", run: (*Brain).ruleRecipe, karma: true},
 	{name: "craft", run: (*Brain).ruleCraft, stop: (*Brain).releaseCraftBoard},
+	{name: "workshop", run: (*Brain).ruleWorkshop, karma: true},
 	{name: "supply", run: (*Brain).ruleSupply, karma: true},
 	{name: "arena", run: (*Brain).ruleArena, karma: true},
 	{name: "leader", run: (*Brain).ruleLeader},

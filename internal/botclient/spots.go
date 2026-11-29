@@ -311,8 +311,9 @@ func (b *Brain) ruleSpot(now time.Time) (Action, bool) {
 		// A member follows its leader: it never claims nor farms beside.
 		return Action{}, false
 	}
-	if b.rotate(now) {
-		// A town bot's town spell (townRota): no spot.
+	if b.rotate(now) || b.workshopRotate(now) {
+		// A town bot's town spell (townRota), a workshop's
+		// (workshopCycle): no spot.
 		return Action{}, false
 	}
 	if !v.farming() && b.preparing() {

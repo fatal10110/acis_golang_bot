@@ -51,8 +51,15 @@ var presets = []preset{
 		name: "crafter", help: "clan crafter, a Dwarven Fighter: joins the clan of any player (or only of -clan-inviters), crafts from the clan warehouse and deposits the products, farms the datapack's spots between checks (needs -datapack)",
 		datapack: true, persona: crafterPersona, farms: true, class: &botclient.DwarvenFighter, inviters: true, walks: true,
 	},
+	{
+		name: presetWorkshop, help: "workshop crafter outside any clan, a Dwarven Fighter: declines every clan invitation, hunts at the datapack's spots for 30-60 minutes, then spends 20-40 in town, where it stocks its crafts from its private warehouse and learns its recipe scrolls; never hops through a gatekeeper (needs -datapack)",
+		datapack: true, persona: botclient.WorkshopPersona, farms: true, class: &botclient.DwarvenFighter, walks: true,
+	},
 	{name: presetPvP, help: "damage dealer that farms the datapack's spots alone between fights; takes duels, fights flagged and karma players and in arenas, never PKs by default (needs -datapack: its guards read the skills and zones)", datapack: true, persona: pvpPersona, farms: true, walks: true, member: true},
 }
+
+// presetWorkshop is the workshop preset's name (-persona, -workshops).
+const presetWorkshop = "workshop"
 
 // damagePersona is the farmer and merchant presets' persona: the default
 // one in the Damage role, which farms alone and takes its race's damage

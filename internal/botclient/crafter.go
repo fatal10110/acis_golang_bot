@@ -115,9 +115,15 @@ func CrafterPersona(inviters ...string) Persona {
 	p.Role = RoleCrafter
 	p.Crafter = defaultCrafterPolicy()
 	p.JoinClan = AcceptClanFrom(inviters...)
-	// The crafter line, Artisan at 20 and Warsmith at 40 (D18), learns
-	// Create Item at the trainers whose teachTo lists its class: overrides
-	// of the build's professions, skills and trainers (Persona).
+	crafterLine(&p)
+	return p
+}
+
+// crafterLine gives p the crafter line, Artisan at 20 and Warsmith at 40
+// (D18), which learns Create Item at the trainers whose teachTo lists its
+// class: overrides of the build's professions, skills and trainers
+// (Persona). The clan crafter and the workshop share it.
+func crafterLine(p *Persona) {
 	p.ClassChange.Builds = map[int32]int32{DwarvenFighter.ID: classArtisan, classArtisan: classWarsmith}
 	p.LearnSkills, p.Trainers = make(map[int32][]int32), make(map[int32][]int32)
 	for c, trainers := range map[int32][]int32{
@@ -128,7 +134,6 @@ func CrafterPersona(inviters ...string) Persona {
 		p.LearnSkills[c] = []int32{skillCreateItem}
 		p.Trainers[c] = trainers
 	}
-	return p
 }
 
 // crafterPhase is where the crafter's cycle stands.
