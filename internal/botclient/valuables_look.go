@@ -110,12 +110,7 @@ func (b *Brain) privateKeeper(at Point) bool {
 // keeper within RoundReach of anchor. It reports whether one runs; one
 // that does not leaves nothing queued.
 func (b *Brain) startLook(anchor Point, now time.Time) bool {
-	b.wh.privateWant = WarehouseRequest{Look: true, Private: true, Anchor: anchor, Reach: b.persona.Valuables.RoundReach}
-	if !b.startWarehouse(now) {
-		b.wh.privateWant = WarehouseRequest{}
-		return false
-	}
-	return true
+	return b.startPrivate(sourceLook, WarehouseRequest{Look: true, Anchor: anchor, Reach: b.persona.Valuables.RoundReach}, now)
 }
 
 // lookTurn is rule "valuables"'s turn for the session's look

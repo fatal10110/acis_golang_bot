@@ -163,7 +163,8 @@ func (b *Brain) valuableFees() int64 {
 // withdrawal of the stored valuables (storedRows) or the deposit of the
 // carried ones (keptRows in a round, carriedRows off-round), at
 // the nearest unmarked keeper within RoundReach of the anchor. It reports
-// whether one runs; one that does not leaves nothing queued.
+// whether one runs; one that does not leaves nothing queued. A deposit
+// marks its rows (markDeposited) when it starts, not before.
 func (b *Brain) queueRound(phase roundPhase, now time.Time) bool {
 	req := WarehouseRequest{Private: true, Anchor: b.round.anchor, Reach: b.persona.Valuables.RoundReach}
 	if phase == roundWithdraw {
@@ -173,17 +174,8 @@ func (b *Brain) queueRound(phase roundPhase, now time.Time) bool {
 		if b.round.offRound {
 			req.Deposit = b.carriedRows()
 		}
-		b.cfg.valuables.markDeposited(req.Deposit)
 	}
-	if req.empty() {
-		return false
-	}
-	b.wh.privateWant = req
-	if !b.startWarehouse(now) {
-		b.wh.privateWant = WarehouseRequest{}
-		return false
-	}
-	return true
+	return b.startPrivate(sourceValuables, req, now)
 }
 
 // stepPrivate steps the round's running private request and reports

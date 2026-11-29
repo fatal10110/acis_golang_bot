@@ -108,6 +108,70 @@ type WarehouseRequest struct {
 // empty reports whether the request asks for nothing.
 func (r WarehouseRequest) empty() bool { return !r.Look && len(r.Withdraw) == 0 && len(r.Deposit) == 0 }
 
+// privateSource is a source of private warehouse requests
+// (docs/crafter-market.md section 1.1). The queue starts the lowest first.
+// The look, the stash and valuables queue and start in the same call
+// (startPrivate), dropping a request that does not start, so among them
+// the rule order decides today: rule "valuables" (startLook, queueRound)
+// runs before rule "warehouse" (queueStash). The queue order binds a
+// request that stays queued (the recipe projects', #795, and the
+// workshop's, #786) against them.
+type privateSource uint8
+
+// Private request sources, in queue order.
+const (
+	// sourceLook is the session's first look (lookTurn).
+	sourceLook privateSource = iota
+	// sourceStash is the half-speed stash (queueStash).
+	sourceStash
+	// sourceValuables is a round's or an off-round valuables request
+	// (queueRound): a deposit marks its rows (markDeposited) when it starts.
+	sourceValuables
+	// sourceProject is reserved for the recipe projects' deposits (#795).
+	sourceProject
+	// sourceWorkshop is reserved for the workshop's look and stock (#786).
+	sourceWorkshop
+	privateSources
+)
+
+// privateQueue is the private request queue: at most one request a
+// source, started lowest source first, one at a time (startWarehouse). A
+// source re-queues from its own state each tick it wants a request, so
+// one that waits while another runs loses nothing. It is owned by the
+// brain goroutine.
+type privateQueue [privateSources]WarehouseRequest
+
+// put queues req as s's request, replacing any s queued; an empty req
+// clears s's.
+func (q *privateQueue) put(s privateSource, req WarehouseRequest) {
+	if req.empty() {
+		q[s] = WarehouseRequest{}
+		return
+	}
+	req.Private = true
+	q[s] = req
+}
+
+// ahead reports whether a source before s has a request queued.
+func (q *privateQueue) ahead(s privateSource) bool {
+	return slices.ContainsFunc(q[:s], func(r WarehouseRequest) bool { return !r.empty() })
+}
+
+// pending reports whether any request is queued.
+func (q *privateQueue) pending() bool { return q.ahead(privateSources) }
+
+// take removes and returns the first queued request and its source; ok is
+// false with none queued.
+func (q *privateQueue) take() (req WarehouseRequest, s privateSource, ok bool) {
+	for s := range privateSources {
+		if !q[s].empty() {
+			req, q[s] = q[s], WarehouseRequest{}
+			return req, s, true
+		}
+	}
+	return WarehouseRequest{}, 0, false
+}
+
 // WarehouseOutcome is how a deposit or a withdrawal of an errand ended.
 type WarehouseOutcome uint8
 
@@ -193,9 +257,11 @@ const (
 type warehouseErrand struct {
 	v   npcVisit
 	req WarehouseRequest
-	// privateWant is the one private request queued for the next start,
-	// ahead of the clan's (startWarehouse); empty for none.
-	privateWant WarehouseRequest
+	// queue holds the private requests waiting for the next start, ahead
+	// of the clan's (startWarehouse); from is the source of the private
+	// request running.
+	queue privateQueue
+	from  privateSource
 	// running is set while a request runs.
 	running bool
 	step    whStep
@@ -397,7 +463,7 @@ func (b *Brain) openLink(obj int32) string {
 }
 
 // ruleWarehouse is a rule 9 errand: with a request from
-// Persona.Warehouse.Want (or a queued private one), the bot walks to the
+// Persona.Warehouse.Want (or a queued private one, privateQueue), the bot walks to the
 // nearest warehouse keeper, talks to it, follows its pages to the clan (or
 // private) warehouse link, opens the warehouse and sends one request per
 // open, the withdrawal before the deposit. Opens are at least MinOpenGap
@@ -612,32 +678,34 @@ func merges(r warehouseRow, contents []WarehouseItem) bool {
 	})
 }
 
-// startWarehouse starts a request when one is due: an open is due and the
-// queued private request (privateWant), else, the bot in a clan, the
-// crafter's cycle (warehouseWant) or Persona.Warehouse.Want asks for one.
-// A deposit whose carried items fail its checks ends before any open. The
-// keeper of a clan request is the nearest one in sight, else the nearest
-// spawn within Persona.Warehouse.Reach; of a private request the nearest
-// one in sight within the request's Reach of its Anchor, else the nearest
-// such spawn. It reports whether a request runs.
+// startWarehouse starts a request when one is due: none running, an open
+// due and the first queued private request (privateQueue), else, the bot
+// in a clan, the crafter's cycle (warehouseWant) or Persona.Warehouse.Want
+// asks for one. A valuables deposit marks its rows (markDeposited) as it
+// starts, so one dropped from the queue before (startPrivate) marks
+// nothing. A deposit whose carried items fail its checks ends before any
+// open. The keeper of a clan request is the nearest one in sight, else the
+// nearest spawn within Persona.Warehouse.Reach; of a private request the
+// nearest one in sight within the request's Reach of its Anchor, else the
+// nearest such spawn. It reports whether a request runs.
 func (b *Brain) startWarehouse(now time.Time) bool {
 	e, p := &b.wh, &b.persona.Warehouse
 	m := b.cfg.Travel
-	if (p.Want == nil && !b.crafting() && e.privateWant.empty()) || m == nil || len(m.keepers) == 0 ||
+	if e.running || (p.Want == nil && !b.crafting() && !e.queue.pending()) || m == nil || len(m.keepers) == 0 ||
 		!e.openDue(now) || now.Before(e.retryAt) {
 		return false
 	}
-	var req WarehouseRequest
-	if !e.privateWant.empty() {
-		req, e.privateWant = e.privateWant, WarehouseRequest{}
-		req.Private = true
-	} else if b.world.Clan.ID != 0 {
+	req, src, private := e.queue.take()
+	if !private && b.world.Clan.ID != 0 {
 		req = b.warehouseWant(now)
 	}
 	if req.empty() {
 		return false
 	}
-	e.req, e.running = req, true
+	e.req, e.from, e.running = req, src, true
+	if private && src == sourceValuables && len(req.Deposit) > 0 {
+		b.cfg.valuables.markDeposited(req.Deposit)
+	}
 	if e.depositing() {
 		if _, o, msg := b.depositRows(b.carriedStock()); o != WarehouseNone {
 			e.result(o, msg, now)
@@ -687,6 +755,24 @@ func (b *Brain) startWarehouse(now time.Time) bool {
 	}
 	e.v = best
 	return true
+}
+
+// startPrivate queues req as s's private request and starts the next
+// request (startWarehouse). It reports whether s's request runs; one that
+// does not is dropped from the queue, s queueing it again from its own
+// state (the start-now contract of the look, the round and the stash). An
+// empty req starts nothing.
+func (b *Brain) startPrivate(s privateSource, req WarehouseRequest, now time.Time) bool {
+	e := &b.wh
+	if req.empty() {
+		return false
+	}
+	e.queue.put(s, req)
+	if b.startWarehouse(now) && e.req.Private && e.from == s {
+		return true
+	}
+	e.queue.put(s, WarehouseRequest{})
+	return false
 }
 
 // carriedStock is what the bot carries that a deposit may pick from: its
