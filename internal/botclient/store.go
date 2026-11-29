@@ -79,9 +79,6 @@ func defaultStorePolicy() StorePolicy {
 	return StorePolicy{Title: "Loot for sale", MinMarkup: 120, MaxMarkup: 150, MaxRows: 4, Retry: 5 * time.Minute}
 }
 
-// listedValuable is a released valuable's row of a store list, its ledger
-// entry and the units its object held when listed (a stack may list part
-// of them).
 // listedRow is a row a sell list carried: its item and enchant, and the
 // units of its object carried when it went out.
 type listedRow struct {
@@ -91,6 +88,9 @@ type listedRow struct {
 	atList  int64
 }
 
+// listedValuable is a released valuable's row of a store list, its ledger
+// entry and the units its object held when listed (a stack may list part
+// of them).
 type listedValuable struct {
 	row    storeRow
 	key    valuableKey
