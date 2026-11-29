@@ -122,7 +122,12 @@ func TestLiveMarketProject(t *testing.T) {
 	var last string
 	note := func() string {
 		st := f.bot.Status()
-		now := fmt.Sprintf("rule %q spot %q walk %q", st.Rule, st.Spot, st.Walk)
+		rule := st.Rule
+		if rule == "attacked" || rule == "loot" {
+			// The fight at its spot: farming.
+			rule = "farm"
+		}
+		now := fmt.Sprintf("rule %q spot %q walk %q", rule, st.Spot, st.Walk)
 		cur, limit := f.load()
 		if now != last {
 			last = now

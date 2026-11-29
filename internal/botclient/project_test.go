@@ -291,6 +291,10 @@ func TestProjectQueue(t *testing.T) {
 			b.wh.private.Known = true
 			b.world.Apply(InventoryUpdate{Changes: []ItemChange{{State: ItemModified, Item: adenaStack(warehouseFee)}}}, t0)
 		}, privateReq(WarehouseRequest{Deposit: stock[:1]})},
+		// The spot rule claims a spot in the arrival's decision, before
+		// the visit queues: only arrived at it is the bot back.
+		{"spot claimed on the way out", func(b *Brain) { b.spot.held = true }, privateReq(WarehouseRequest{Look: true, Deposit: stock})},
+		{"back at a spot", func(b *Brain) { b.spot.held, b.spot.arrived = true, true }, WarehouseRequest{}},
 		{"no project", func(b *Brain) { b.endProject("test", false) }, WarehouseRequest{}},
 		{"not due", func(b *Brain) { b.proj.due = false }, WarehouseRequest{}},
 	}
