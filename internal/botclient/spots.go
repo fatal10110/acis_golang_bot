@@ -591,6 +591,9 @@ func (b *Brain) overRisk(now time.Time) bool {
 // no longer fits with nothing in reach and no trip (docs/parties/spots.md).
 func (b *Brain) pickSpot(now time.Time) {
 	here, ok := b.locate(b.standing(now))
+	if ok {
+		here, ok = b.ashore(here)
+	}
 	if !ok {
 		b.claimSpot(nil, now, nil)
 		return
