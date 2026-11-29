@@ -9,7 +9,7 @@ import (
 
 // TestUIMarketBoard: `bots ui` builds the store registry, and every preset
 // it runs gets it as the market board (docs/crafter-market.md section 6);
-// only the store presets open stores on it.
+// only the store presets and the workshop open stores on it.
 func TestUIMarketBoard(t *testing.T) {
 	u := uiRunner{shared: shared{stores: botclient.NewStoreRegistry(nil, 5, 150), travel: &botclient.TravelMap{}}}
 	for _, p := range presets {
@@ -17,8 +17,8 @@ func TestUIMarketBoard(t *testing.T) {
 		if cfg.Market != u.shared.stores {
 			t.Errorf("%s: market board %p, want the shared %p", p.name, cfg.Market, u.shared.stores)
 		}
-		if got := cfg.Stores != nil; got != p.store {
-			t.Errorf("%s: store registry set %v, want %v (opens stores)", p.name, got, p.store)
+		if got, want := cfg.Stores != nil, p.store || p.name == presetWorkshop; got != want {
+			t.Errorf("%s: store registry set %v, want %v (opens stores)", p.name, got, want)
 		}
 	}
 	u.shared.stores = nil

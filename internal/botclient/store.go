@@ -124,21 +124,29 @@ type storeKindSpec struct {
 	open []uint8
 }
 
-// storeKinds is what each store kind sends and expects. The buy store
-// carries the workshop's title. The workshop's manage asks for the dwarven
+// storeKinds is what each store kind sends and expects. The buy store, and
+// the sell store of a workshop's products, carry the workshop's title. The workshop's manage asks for the dwarven
 // book page (action 37); manufactureManage picks the common one (action 51)
 // for a bot with no dwarven recipe.
 var storeKinds = [storeManufacture + 1]storeKindSpec{
 	storeSell: {
 		manage: botwire.EncodeRequestPrivateStoreManageSell,
 		title: func(b *Brain) []byte {
-			if t := b.persona.Store.Title; t != "" && storeTitleFits(t) {
+			t := b.persona.Store.Title
+			if b.store.products {
+				t = b.persona.Workshop.Title
+			}
+			if t != "" && storeTitleFits(t) {
 				return botwire.EncodeSetPrivateStoreMsgSell(t)
 			}
 			return nil
 		},
 		list: func(b *Brain) []byte {
-			if rows := b.storeRows(); len(rows) > 0 {
+			rows := b.storeRows
+			if b.store.products {
+				rows = b.productRows
+			}
+			if rows := rows(); len(rows) > 0 {
 				return botwire.EncodeSetPrivateStoreListSell(false, rows)
 			}
 			return nil
@@ -221,8 +229,9 @@ type storeState struct {
 	claim   int
 	claimed bool
 	// adenaAtOpen is the adena carried when the list went out; sold is the
-	// adena the session's stores brought in (StorePolicy.Budget).
-	adenaAtOpen, sold int64
+	// adena the session's stores brought in (StorePolicy.Budget), and
+	// productsSold what its stores of products did (WorkshopPolicy.Budget).
+	adenaAtOpen, sold, productsSold int64
 	// markup is the session's markup in percent, drawn at its first
 	// opening.
 	markup int
@@ -249,6 +258,12 @@ type storeState struct {
 	craft manufactureSession
 	// buy is a buy store session's state (storeBuy).
 	buy buySession
+	// products marks a workshop's sell store session of its products, the
+	// session selector's sell kind (startProducts), apart from the
+	// merchant's of its loot; productMarkup is its markup in percent, drawn
+	// when its list goes out (productRows).
+	products      bool
+	productMarkup int
 }
 
 // active reports whether an opening is under way or the store is open:
@@ -409,9 +424,9 @@ func (b *Brain) storeDeadline(now time.Time) time.Time {
 	return now.Add(d)
 }
 
-// startStore starts an opening when the bot may open a store: a workshop
-// or buy store session the town spell picked (startManufacture, startBuy),
-// else a merchant
+// startStore starts an opening when the bot may open a store: a workshop,
+// buy store or products sell store session the town spell picked
+// (startManufacture, startBuy, startProducts), else a merchant
 // (StorePolicy.Budget) with budget left and loot with a store price
 // (storeSells), in a town of the store registry with room for it, alive,
 // out of combat and PvP flag, not casting, not trading, still, and on no
@@ -423,6 +438,9 @@ func (b *Brain) startStore(now time.Time) (Action, bool) {
 	case storeBuy:
 		return b.startBuy(now)
 	}
+	if b.store.products {
+		return b.startProducts(now)
+	}
 	if !b.storeReady(now) {
 		b.releaseStore()
 		return Action{}, false
@@ -431,10 +449,11 @@ func (b *Brain) startStore(now time.Time) (Action, bool) {
 }
 
 // openStore opens a store of kind k at now on a place of the store
-// registry, the town's workshop place for the workshop: a seated bot stands
-// up first and waits for the stand to end.
+// registry, the town's workshop place for the workshop and the sell store
+// of its products: a seated bot stands up first and waits for the stand to
+// end.
 func (b *Brain) openStore(now time.Time, k storeKind) (Action, bool) {
-	workshop := k == storeManufacture
+	workshop := k == storeManufacture || b.store.products
 	s := &b.world.Self
 	at := s.Position(now)
 	if !b.store.claimed && !b.cfg.Stores.hasRoom(at, workshop) {
@@ -454,7 +473,7 @@ func (b *Brain) openStore(now time.Time, k storeKind) (Action, bool) {
 		b.store.claim, b.store.claimed = id, true
 	}
 	b.store.kind = k
-	if workshop {
+	if k == storeManufacture {
 		return Action{kind: actStoreManage, payload: b.manufactureManage()}, true
 	}
 	return Action{kind: actStoreManage, payload: storeKinds[k].manage()}, true
@@ -627,12 +646,19 @@ func (b *Brain) storeRows() []storeRow {
 		left -= n * price
 		room -= n * price
 	}
+	b.setListed(rows)
+	return rows
+}
+
+// setListed keeps the sell list's rows in the store's listed, for the
+// market board (publishListing).
+func (b *Brain) setListed(rows []storeRow) {
+	st := &b.store
 	st.listed = st.listed[:0]
 	for _, r := range rows {
 		it := b.world.Inventory.Items[r.Object]
 		st.listed = append(st.listed, listedRow{row: r, item: it.TemplateID, enchant: it.Enchant, atList: int64(it.Count)})
 	}
-	return rows
 }
 
 // publishListing sets the open store's listing on the market board at now
@@ -754,7 +780,7 @@ func (b *Brain) storeSent(a Action, now time.Time) {
 	case actStoreManage:
 		st.step, st.waitUntil = storeAskManage, now.Add(storeReplyTimeout)
 		st.threat, st.deadline = false, b.storeDeadline(now)
-		if st.kind != storeSell {
+		if st.kind != storeSell || st.products {
 			st.deadline = b.workshopDeadline(st.deadline)
 		}
 	case actStoreTitle:
@@ -786,7 +812,8 @@ func (b *Brain) closeStore(now time.Time) {
 // sales, split between the budgets (docs/valuables/release.md "Valuables
 // budget (D34)"): the units each listed valuable row sold (its object's
 // units at listing less still carried, at most the row's) times its price
-// to the valuables budget, the rest to the store's. Each valuable row that
+// to the valuables budget, the rest to the store's, or to the workshop's
+// for a store of products (WorkshopPolicy.Budget). Each valuable row that
 // sold units counts one store sale (botmetrics.ViaStore). A workshop's
 // adena gained is its fees; a buy store sells nothing.
 func (b *Brain) countSold() {
@@ -820,7 +847,11 @@ func (b *Brain) countSold() {
 			for ; valuables > 0 && rows > 0; rows-- {
 				b.metrics.ValuablesSold(botmetrics.ViaStore)
 			}
-			st.sold += gained - valuables
+			if st.products {
+				st.productsSold += gained - valuables
+			} else {
+				st.sold += gained - valuables
+			}
 		}
 	}
 	st.valuables = nil
@@ -836,6 +867,7 @@ func (b *Brain) endStore(now time.Time) {
 	st.deadline, st.threat, st.stand, st.kind = time.Time{}, false, false, storeSell
 	st.craft.end()
 	st.buy = buySession{}
+	st.products, st.productMarkup = false, 0
 	st.nextAt = now.Add(b.persona.Store.Retry)
 }
 

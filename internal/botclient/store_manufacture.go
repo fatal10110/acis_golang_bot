@@ -49,15 +49,17 @@ func (b *Brain) manufactureWork() bool {
 }
 
 // pickSession picks the town spell's next store session at now
-// (sessionSelector) when none runs and the store may open again: the kind
-// it picks is the store's next opening, which rule "store" starts.
+// (sessionSelector) when none runs, none is picked and the store may open
+// again: the kind it picks is the store's next opening, which rule "store"
+// starts; the sell kind is a sell store of the workshop's products
+// (storeState.products).
 func (b *Brain) pickSession(now time.Time) {
 	st := &b.store
-	if st.active() || b.world.Self.StoreType != 0 || st.kind != storeSell || now.Before(st.nextAt) {
+	if st.active() || b.world.Self.StoreType != 0 || st.kind != storeSell || st.products || now.Before(st.nextAt) {
 		return
 	}
 	if k, ok := b.ws.sessions.next(); ok {
-		st.kind = k
+		st.kind, st.products = k, k == storeSell
 	}
 }
 

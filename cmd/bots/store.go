@@ -13,6 +13,10 @@ import (
 // defaultStoreBudget is a merchant's -store-budget when none is given.
 const defaultStoreBudget = 50000
 
+// defaultWorkshopBudget is a workshop's -workshop-budget when none is
+// given (D57 Q4): the workshop persona's, so the default has one source.
+var defaultWorkshopBudget = botclient.WorkshopPersona().Workshop.Budget
+
 // defaultValuablesBudget is a merchant's -valuables-budget when none is
 // given (D34, docs/valuables/release.md "Valuables budget (D34)"): the
 // default valuable policy's budget, so the default has one source.
@@ -36,6 +40,9 @@ type storeOptions struct {
 	// restart region each adRegionGap, adsPerHour an hour.
 	adRegionGap time.Duration
 	adsPerHour  int
+	// workshopBudget is the adena each workshop's sell stores of its
+	// products may bring in per session (D57 Q4), apart from budget.
+	workshopBudget int64
 }
 
 func addStoreFlags(fs *flag.FlagSet, o *storeOptions) {
@@ -45,6 +52,7 @@ func addStoreFlags(fs *flag.FlagSet, o *storeOptions) {
 	fs.Int64Var(&o.valuablesBudget, "valuables-budget", defaultValuablesBudget, "adena each merchant's valuables may sell for per session, by trade and store, apart from -store-budget (-persona merchant)")
 	fs.DurationVar(&o.adRegionGap, "ad-region-gap", botclient.DefaultAdRegionGap, "least time between two Trade ad lines of the process's merchants in one region (-persona merchant)")
 	fs.IntVar(&o.adsPerHour, "ads-per-hour", botclient.DefaultAdProcessPerHour, "most Trade ad lines the process's merchants say in an hour (-persona merchant)")
+	fs.Int64Var(&o.workshopBudget, "workshop-budget", defaultWorkshopBudget, "adena each workshop's sell stores of its products may sell for per session, apart from -store-budget (-persona workshop, -workshops)")
 }
 
 func (o storeOptions) validate() error {
@@ -61,6 +69,8 @@ func (o storeOptions) validate() error {
 		return fmt.Errorf("-ad-region-gap %v: want 1s or more", o.adRegionGap)
 	case o.adsPerHour < 1:
 		return fmt.Errorf("-ads-per-hour %d: want 1 or more", o.adsPerHour)
+	case o.workshopBudget < 1:
+		return fmt.Errorf("-workshop-budget %d: want 1 or more", o.workshopBudget)
 	}
 	return nil
 }

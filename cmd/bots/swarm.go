@@ -187,6 +187,9 @@ func parseSwarmFlags(args []string, stderr io.Writer) (swarmOptions, error) {
 			return o, fmt.Errorf("-workshops: %w", err)
 		}
 	}
+	if o.persona != presetWorkshop && o.workshops == 0 && flagSet(fs, "workshop-budget") {
+		return o, fmt.Errorf("-workshop-budget applies to -persona workshop or -workshops, not %s", o.persona)
+	}
 	if p, _ := findPreset(o.persona); !p.inviters && flagSet(fs, "clan-inviters") {
 		return o, fmt.Errorf("-clan-inviters applies to -persona crafter, not %s", o.persona)
 	}

@@ -20,10 +20,10 @@ func TestParseStoreFlags(t *testing.T) {
 		want    storeOptions
 		wantErr string
 	}{
-		{"defaults", base, storeOptions{budget: defaultStoreBudget, perTown: 5, spacing: 150, valuablesBudget: defaultValuablesBudget, adRegionGap: time.Minute, adsPerHour: 30}, ""},
+		{"defaults", base, storeOptions{budget: defaultStoreBudget, perTown: 5, spacing: 150, valuablesBudget: defaultValuablesBudget, adRegionGap: time.Minute, adsPerHour: 30, workshopBudget: 5000000}, ""},
 		{
 			"merchants", append(base, "-persona", "merchant", "-datapack", "xml", "-store-budget", "70000", "-stores-per-town", "3", "-store-spacing", "200"),
-			storeOptions{budget: 70000, perTown: 3, spacing: 200, valuablesBudget: defaultValuablesBudget, adRegionGap: time.Minute, adsPerHour: 30},
+			storeOptions{budget: 70000, perTown: 3, spacing: 200, valuablesBudget: defaultValuablesBudget, adRegionGap: time.Minute, adsPerHour: 30, workshopBudget: defaultWorkshopBudget},
 			"",
 		},
 		{"budget of another preset", append(base, "-datapack", "xml", "-store-budget", "1"), storeOptions{}, "-store-budget applies to -persona merchant"},
