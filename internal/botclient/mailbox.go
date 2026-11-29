@@ -192,6 +192,9 @@ type botLink struct {
 	// crafter is how the crafter's last cycle ended and until when its
 	// breaker holds: the next session's brain resumes from it.
 	crafter craftEnded
+	// workshopHold is until when the workshop's craft breaker holds its
+	// craft step (tripWorkshopCraft): the next session's brain resumes it.
+	workshopHold time.Time
 	// duels is the run's duel tally (Status.PvP), kept by each session's
 	// brain on Run's goroutine.
 	duels DuelTally

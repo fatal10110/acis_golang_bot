@@ -41,11 +41,15 @@ type WorkshopPolicy struct {
 // and sold by the market plan, not by D31-D34 rounds) and rotates between
 // hunting spells of 30-60 minutes and town spells of 20-40 (D57 Q2) with no
 // gatekeeper hop. A Crafter-role bot takes no part in a bot party (D26,
-// D52).
+// D52). Its town spell's craft step runs the clan crafter's make loop with
+// that crafter's breaker and planner values; CheckEvery 0 keeps the clan
+// cycle off.
 func WorkshopPersona() Persona {
 	p := DefaultPersona()
 	p.Role = RoleCrafter
 	crafterLine(&p)
+	p.Crafter = defaultCrafterPolicy()
+	p.Crafter.CheckEvery, p.Crafter.CheckJitter, p.Crafter.ReturnEvery = 0, 0, 0
 	p.JoinClan = nil
 	p.Valuables = ValuablePolicy{}
 	p.Workshop = WorkshopPolicy{
@@ -64,6 +68,8 @@ const (
 	wsLook workshopStep = iota
 	// wsStock: the stock request (workshopStock).
 	wsStock
+	// wsCraft: the craft step (workshopCraft).
+	wsCraft
 	// wsSessions: the store sessions, one kind at a time until the spell
 	// ends: the first session kind (#789) wires its sessionSelector here.
 	wsSessions
@@ -98,6 +104,9 @@ type workshopCycle struct {
 	// refused are the scrolls whose learning the server refused this
 	// session: stock to sell (D57 Q5), not learned again.
 	refused map[int32]bool
+	// craftHold is until when the craft breaker holds the craft step
+	// (tripWorkshopCraft).
+	craftHold time.Time
 }
 
 // workshopKeep are the keep hook's templates (docs/crafter-market.md
@@ -146,6 +155,7 @@ func (b *Brain) workshopRotate(now time.Time) bool {
 		}
 		c.town, c.until = false, now.Add(b.spell(p.HuntMin, p.HuntMax))
 		b.wh.queue.put(sourceWorkshop, WarehouseRequest{})
+		b.endWorkshopCraft()
 	case !c.town && !now.Before(c.until) && b.inTown(now):
 		b.townSpell(now)
 	}
@@ -155,6 +165,7 @@ func (b *Brain) workshopRotate(now time.Time) bool {
 // townSpell starts a town spell at now: no spot, and its steps from the
 // look.
 func (b *Brain) townSpell(now time.Time) {
+	b.endWorkshopCraft()
 	c, p := &b.ws, &b.persona.Workshop
 	c.town, c.until = true, now.Add(b.spell(p.TownMin, p.TownMax))
 	c.step, c.anchor, c.deadline, c.queued = wsLook, b.world.Self.Position(now), now.Add(workshopStepTimeout), false
@@ -174,8 +185,9 @@ func (b *Brain) huntOver(now time.Time) bool {
 // queues the session's first look at the private warehouse, then the stock
 // request (workshopStock), as sourceWorkshop requests of the private queue
 // that rule "warehouse" runs; recipe scrolls are rule "recipe"'s
-// (workshopLearn). It sends nothing itself and holds no turn: the store
-// sessions that will (#789-#791) are bound by the store kinds' pacing.
+// (workshopLearn). Then the craft step (workshopCraft), which holds the turn
+// while it crafts and states its own pacing; the store sessions (#789-#791)
+// are bound by the store kinds' pacing.
 func (b *Brain) ruleWorkshop(now time.Time) (Action, bool) {
 	if !b.workshops() || b.world.Self.InCombat || !b.workshopRotate(now) {
 		return Action{}, false
@@ -192,7 +204,7 @@ func (b *Brain) ruleWorkshop(now time.Time) (Action, bool) {
 			return Action{}, false
 		default:
 			e.queue.put(sourceWorkshop, WarehouseRequest{})
-			c.step = wsSessions
+			c.step, c.deadline = wsCraft, now.Add(workshopStepTimeout)
 		}
 	}
 	if c.step == wsStock {
@@ -201,7 +213,7 @@ func (b *Brain) ruleWorkshop(now time.Time) (Action, bool) {
 			b.readBoard(now)
 			req := b.workshopStock()
 			if req.empty() {
-				c.step = wsSessions
+				c.step, c.deadline = wsCraft, now.Add(workshopStepTimeout)
 				break
 			}
 			e.queue.put(sourceWorkshop, b.workshopRequest(req))
@@ -212,7 +224,12 @@ func (b *Brain) ruleWorkshop(now time.Time) (Action, bool) {
 			// It waits its turn.
 		default:
 			e.queue.put(sourceWorkshop, WarehouseRequest{})
-			c.step = wsSessions
+			c.step, c.deadline = wsCraft, now.Add(workshopStepTimeout)
+		}
+	}
+	if c.step == wsCraft {
+		if a, ok := b.workshopCraft(now); ok || c.step == wsCraft {
+			return a, ok
 		}
 	}
 	return Action{}, false
@@ -230,7 +247,8 @@ func (b *Brain) workshopRequest(req WarehouseRequest) WarehouseRequest {
 // that the bot does not carry (the best workshopCrafts learned targets the
 // stock covers), deposit the keep hook's materials no such chain takes, and
 // keep one unit of every base material carried, withdrawing one when none
-// is: what the buy store may list (#791).
+// is: what the buy store may list (#791); and withdraw the unwanted gear the
+// craft step crystallizes (workshopGearRows).
 func (b *Brain) workshopStock() WarehouseRequest {
 	keep := b.workshopKeep()
 	carried := b.craftStock()
@@ -278,6 +296,7 @@ func (b *Brain) workshopStock() WarehouseRequest {
 			req.Withdraw = append(req.Withdraw, WarehouseRow{TemplateID: id, Count: 1})
 		}
 	}
+	req.Withdraw = append(req.Withdraw, b.workshopGearRows()...)
 	for _, id := range slices.Sorted(maps.Keys(carried)) {
 		if !keep.materials[id] || keep.products[id] || b.recipeScroll(id) {
 			continue
