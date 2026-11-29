@@ -854,6 +854,7 @@ func (b *Brain) handle(batch []Event, now time.Time) error {
 			}
 			if u, ok := ev.(InventoryUpdate); ok {
 				b.signsInventory(u)
+				b.buyInventory()
 			}
 			b.dyeSettled()
 			b.shopEvent(ev)
@@ -880,6 +881,8 @@ func (b *Brain) handle(batch []Event, now time.Time) error {
 			b.storeManageList(e)
 		case RecipeShopManageList:
 			b.workshopManageList(e, now)
+		case PrivateStoreManageListBuy:
+			b.buyManageList(e)
 		case PrivateStoreListSell:
 			b.marketEvent(ev)
 			b.readListing(e, now)

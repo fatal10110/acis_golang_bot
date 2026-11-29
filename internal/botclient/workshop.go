@@ -43,6 +43,11 @@ type WorkshopPolicy struct {
 	// MPIdle ends a workshop session that took no order for MPIdle with MP
 	// under the cheapest listed recipe's cost; 0 never.
 	MPIdle time.Duration
+	// BuyMarkupMin and BuyMarkupMax bound the buy store's price of a
+	// material in percent of its reference price, drawn per session: above
+	// the merchant's buy-back of 50 %, under what the crafter values it at
+	// (D57). BuyMarkupMax 0 opens no buy store.
+	BuyMarkupMin, BuyMarkupMax int
 }
 
 // WorkshopPersona is the workshop crafter (D52, docs/crafter-market.md
@@ -52,10 +57,11 @@ type WorkshopPolicy struct {
 // and sold by the market plan, not by D31-D34 rounds) and rotates between
 // hunting spells of 30-60 minutes and town spells of 20-40 (D57 Q2) with no
 // gatekeeper hop. Its workshop sessions last 10-20 minutes and charge a fee
-// of 2 % of the product's reference price, at least 100 adena (D57). A
-// Crafter-role bot takes no part in a bot party (D26, D52). Its town spell's
-// craft step runs the clan crafter's make loop with that crafter's breaker
-// and planner values; CheckEvery 0 keeps the clan cycle off.
+// of 2 % of the product's reference price, at least 100 adena, and its buy
+// store pays 60-80 % of a material's reference price (D57). A Crafter-role bot
+// takes no part in a bot party (D26, D52). Its town spell's craft step runs
+// the clan crafter's make loop with that crafter's breaker and planner values;
+// CheckEvery 0 keeps the clan cycle off.
 func WorkshopPersona() Persona {
 	p := DefaultPersona()
 	p.Role = RoleCrafter
@@ -69,6 +75,7 @@ func WorkshopPersona() Persona {
 		TownMin: 20 * time.Minute, TownMax: 40 * time.Minute,
 		Reach: 8000,
 		Title: "Workshop", FeePercent: 2, FeeMin: 100, MPIdle: 5 * time.Minute,
+		BuyMarkupMin: 60, BuyMarkupMax: 80,
 	}
 	p.Store.SessionMin, p.Store.SessionMax = 10*time.Minute, 20*time.Minute
 	return p
@@ -449,6 +456,7 @@ func (b *Brain) workshopScrolls() map[int32][]int32 {
 // (workshopHold), after the persona's own, and registers the store session
 // kinds' has-work predicates with the session selector.
 func (b *Brain) wireWorkshop() {
+	b.ws.sessions.register(storeBuy, b.buyWork)
 	b.ws.sessions.register(storeManufacture, b.manufactureWork)
 	holds := b.persona.Holds
 	b.persona.Holds = func(w *World, it Item) Hold {
