@@ -593,7 +593,7 @@ func (b *Brain) queueProject(now time.Time) {
 // projectWorkable reports whether a complete project, outside the clan
 // path, goes to a workshop now: one known listing every step of its chain
 // (projectOrderable), else a board workshop of the bot's town that could
-// register its scroll (handoverTarget).
+// register its scroll and lists every other step (handoverTarget).
 func (b *Brain) projectWorkable(now time.Time) bool {
 	if b.memberActive() || !b.projectComplete() {
 		return false
@@ -603,7 +603,7 @@ func (b *Brain) projectWorkable(now time.Time) bool {
 		return true
 	}
 	town, ok := b.boardTown(now)
-	return ok && b.handoverTarget(town, inv, stock, now)
+	return ok && len(b.handoverTarget(town, inv, stock, now)) > 0
 }
 
 // projectOrderable reports whether a known workshop (knownWorkshops) lists

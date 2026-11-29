@@ -24,12 +24,19 @@ type hoPair struct {
 }
 
 // newHandoverPair builds the pair at t0: the workshop (newManufactureBrain)
-// in its town spell's sessions step with an open workshop of the sword and
-// helm recipes listed on the board, Create Item 3 and the project recipes
-// on its travel map; the customer carries the project's scroll and its 7
-// parts, its private warehouse known and empty, its project open and a town
-// arrival behind it. Each sees the other.
+// in its town spell's sessions step with an open workshop of the sword
+// recipe and the project's intermediate listed on the board, Create Item 3
+// and the project recipes on its travel map; the customer carries the
+// project's scroll and its 7 parts, its private warehouse known and empty,
+// its project open and a town arrival behind it. Each sees the other.
 func newHandoverPair(t *testing.T) hoPair {
+	t.Helper()
+	return newHandoverPairListing(t, []marketCraftRow{{recipe: wsSwordRcp, product: wsSword, fee: 1000}, {recipe: projMidRecipe, product: projMid, fee: 100}})
+}
+
+// newHandoverPairListing is newHandoverPair with the workshop's board
+// listing of craft rows.
+func newHandoverPairListing(t *testing.T, craft []marketCraftRow) hoPair {
 	t.Helper()
 	ws := newManufactureBrain(t)
 	r := ws.cfg.Market
@@ -41,7 +48,7 @@ func newHandoverPair(t *testing.T) hoPair {
 	claim, ok := r.claim(Point{}, true)
 	if !ok || !r.publish(claim, marketListing{
 		kind: storeManufacture, owner: selfID, createItem: 3, maxMP: 300,
-		craft: []marketCraftRow{{recipe: wsSwordRcp, product: wsSword, fee: 1000}},
+		craft: craft,
 	}, t0) {
 		t.Fatal("workshop listing not published")
 	}
