@@ -107,7 +107,7 @@ func (b *Brain) earnFits(s *datapack.Spot, now time.Time) bool {
 // and step 2's "whatever its pack" are what walk a weak bot back to the
 // packs that kill it.
 func (b *Brain) earnOrder(cands []spotCand, now time.Time) (rich, low []int) {
-	r, p := b.cfg.Spots, &b.persona.Spots
+	r := b.cfg.Spots
 	if b.deathsBroke(now) {
 		cands = slices.DeleteFunc(slices.Clone(cands), func(c spotCand) bool { return b.deathBars(&r.spots[c.i], now) })
 	}
@@ -129,6 +129,15 @@ func (b *Brain) earnOrder(cands []spotCand, now time.Time) (rich, low []int) {
 	for _, e := range ranked {
 		rich = append(rich, e.c.i)
 	}
+	return rich, b.lowestFirst(cands)
+}
+
+// lowestFirst is the spots of cands, the lowest monsters first (MaxLevel),
+// within MaxTravel before beyond it, then the nearest: the order the
+// earning mode's step 2 (earnOrder) and a pre-nuke mystic's starter spot
+// (claimStarter) claim in.
+func (b *Brain) lowestFirst(cands []spotCand) []int {
+	r, p := b.cfg.Spots, &b.persona.Spots
 	beyond := func(c spotCand) int {
 		if c.line > float64(p.MaxTravel) {
 			return 1
@@ -139,10 +148,11 @@ func (b *Brain) earnOrder(cands []spotCand, now time.Time) (rich, low []int) {
 	slices.SortStableFunc(sorted, func(x, y spotCand) int {
 		return cmp.Or(cmp.Compare(r.spots[x.i].MaxLevel, r.spots[y.i].MaxLevel), cmp.Compare(beyond(x), beyond(y)), cmp.Compare(x.d, y.d))
 	})
+	out := make([]int, 0, len(sorted))
 	for _, c := range sorted {
-		low = append(low, c.i)
+		out = append(out, c.i)
 	}
-	return rich, low
+	return out
 }
 
 // claimEarn is pickSpot's last fallback, the earning mode (#527): a bot
