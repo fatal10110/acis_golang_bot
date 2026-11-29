@@ -34,7 +34,8 @@ const (
 
 // TestLiveMarketGear has a customer bot buy C-grade gear from a bot's sell
 // store and wear it (#799 scenario 2, docs/crafter-market.md sections 5.1
-// and 7.1). The GM teaches a workshop in Gludin the Tower Shield recipe and
+// and 7.1). The GM teaches a workshop in Gludin (its centre: a store opens
+// only in a board town, within 3000 of a gatekeeper) the Tower Shield recipe and
 // gives it a shield: a learned target's product, which its town spell
 // lists in a sell store at 90-120 % of the reference price, on the board.
 // A level-40 Human Fighter with Expertise C and no shield, recalled next to
@@ -53,7 +54,7 @@ func TestLiveMarketGear(t *testing.T) {
 		stripEnd{adena: gearCustAdena, level: gearCustLevel}, swordOfRevolution, squiresShirt, squiresPants)
 
 	ws := runWorkshop(t, ctx, tg, gm, wsAcc, workshopSetup{
-		travel: travel, board: board, at: gludinSymbols, session: marketSession,
+		travel: travel, board: board, at: gludinCentre, session: marketSession,
 		level: gearWorkshopLevel, createItem: 5, adena: workshopAdena,
 		recipes: []workshopRecipe{{towerShieldRecipe, towerShieldScroll}},
 		trim:    map[int32]int{towerShield: 0, towerShieldScroll: 0, chainBoots: 0},
