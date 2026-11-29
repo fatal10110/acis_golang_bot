@@ -63,6 +63,9 @@ const (
 	// it leaves pays no merchant's piece, only the workshop's fee for the
 	// gaiters (2 % of their reference price 23000) past the reserve.
 	customerAdena int32 = 50589
+	// customerCooldown is the customers' MarketPolicy.Cooldown, a persona
+	// default (D6): each visit's clicks still pass the frame pacer.
+	customerCooldown = 30 * time.Second
 	// The GM's view of a private store's mode (CharInfo.StoreType).
 	storeModeSell, storeModeBuy, storeModeCraft uint8 = 1, 3, 5
 	// opMakeItem is RequestRecipeShopMakeItem, a workshop order.
@@ -95,11 +98,13 @@ func onBoard(travel *botclient.TravelMap, board *botclient.StoreRegistry) func(*
 // productMarkup. The GM sets Create Item, so it
 // needs no trainer; it buys nothing at a merchant and wears nothing new,
 // so the products it is given stay products. Every value is a persona
-// default (D6), not a safety limit.
+// default (D6), not a safety limit. It buys no supplies either: no shots
+// spend the adena its warehouse visits and buy store need.
 func workshopPersona(session time.Duration) botclient.Persona {
 	p := botclient.WorkshopPersona()
 	p.LearnSkills, p.Trainers = map[int32][]int32{}, map[int32][]int32{}
 	p.Shop, p.Gear, p.Newbie = botclient.ShopPolicy{}, botclient.GearPolicy{Classes: []botclient.GearClass{}}, botclient.NewbiePolicy{}
+	p.Supply = botclient.SupplyPolicy{}
 	p.IdleChance = 0
 	p.Workshop.ProductMarkupMin, p.Workshop.ProductMarkupMax = productMarkup, productMarkup
 	p.Workshop.TownMin, p.Workshop.TownMax = time.Hour, time.Hour
@@ -113,8 +118,11 @@ func workshopPersona(session time.Duration) botclient.Persona {
 // (Shop.Reach 0: a merchant in sight only), no trainer, newbie buffs,
 // class change or idle drift. A merchant in sight still sells it the gear
 // its adena past the floor pays.
-// It buys gear at stores and orders at workshops at the defaults.
+// It buys gear at stores and orders at workshops at the defaults, but leaves
+// a store's owner alone for customerCooldown, not ten minutes, after a
+// visit: the scenario's three stores are one owner's, minutes apart.
 func customerPersona(p *botclient.Persona) {
+	p.Market.Cooldown = customerCooldown
 	p.Shop.Reach = 0
 	p.LearnSkills, p.Trainers = map[int32][]int32{}, map[int32][]int32{}
 	p.Newbie = botclient.NewbiePolicy{}
@@ -131,7 +139,10 @@ func customerPersona(p *botclient.Persona) {
 // are destroyed first.
 func runWorkshop(t *testing.T, ctx context.Context, tg *Target, gm *GMClient, account string, s workshopSetup) *farmer {
 	t.Helper()
-	trimCarried(t, ctx, tg, account, &botclient.DwarvenFighter, s.trim)
+	// Its adena and shots too: an earlier run's sales and buys.
+	trim := maps.Clone(s.trim)
+	trim[adena], trim[soulshotNG] = 0, 0
+	trimCarried(t, ctx, tg, account, &botclient.DwarvenFighter, trim)
 	f := runWatched(t, ctx, tg, account, botSetup{
 		class:   &botclient.DwarvenFighter,
 		persona: func() botclient.Persona { return workshopPersona(s.session) },
@@ -213,10 +224,16 @@ func storeModes(f *farmer) []uint8 {
 }
 
 // awaitStore waits, for at most d, until the workshop ws has opened a
-// store of mode as its opening after the first after ones.
+// store of mode as its opening after the first after ones, logging the
+// workshop's rule as it changes.
 func awaitStore(t *testing.T, ctx context.Context, ws *farmer, mode uint8, after int, d time.Duration) {
 	t.Helper()
+	rule := ""
 	waitForBy(t, ctx, fmt.Sprintf("%s opens a store of mode %d", ws.name, mode), time.Now().Add(d), func() bool {
+		if r := ws.bot.Status().Rule; r != rule {
+			t.Logf("%s: rule %q -> %q (stores %s)", ws.name, rule, r, modeNames(storeModes(ws)))
+			rule = r
+		}
 		m := storeModes(ws)
 		return slices.Contains(m[min(after, len(m)):], mode)
 	})
