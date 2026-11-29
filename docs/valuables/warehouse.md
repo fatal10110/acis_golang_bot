@@ -12,8 +12,12 @@ The warehouse errand (`warehouse.go`) gains a `Private` request flag. Server fac
   !b.crafting()) || ... || b.world.Clan.ID == 0 || ...`, `warehouse.go:588-590`), and takes its
   request only from `warehouseWant` (crafter cycle, else `Want`, `crafter.go:214-224`). V3a adds
   `e.privateWant`, at most one queued `WarehouseRequest` with `Private` set, which rule "valuables"
-  fills before calling `startWarehouse` and `stepWarehouse` itself. `startWarehouse`'s guard returns
-  early only with no `Want`, no crafter cycle and no queued private request (the travel map, keeper,
+  fills before calling `startWarehouse` and `stepWarehouse` itself. CM5 (#783) turns the slot into
+  the private request queue (`privateQueue`, `docs/crafter-market.md` section 1.1): one request a
+  source, started in a fixed order (the look, the weight stash, valuables, then the recipe projects'
+  and the workshop's slots); a valuables deposit marks its rows when it starts, so one dropped from
+  the queue before it starts marks nothing. `startWarehouse`'s guard returns early only with no
+  `Want`, no crafter cycle and no queued private request (the travel map, keeper,
   `openDue` and `retryAt` checks stay), `Clan.ID == 0` refuses only a clan request, and the queued
   private request is taken before `warehouseWant`, clearing the slot when it starts.
 - **Priority and gap:** so a private request goes ahead of the clan member's and the crafter's,
