@@ -754,6 +754,19 @@ stores.
 - **Pacing:** walks and clicks through the frame pacer, one buy request per list window, and a
   per-seller cool-down (`Market.Cooldown`, default 10 min) after every visit, a refused or
   unanswered one included. The errand is rule 9 errand "market", ahead of "shop".
+- **Gear from stores (peeks, `docs/crafter-market.md` section 7.1):** a store's rows are unknown
+  until its owner is clicked. A bot with adena past the reserve, an Expertise grade and no merchant
+  gear that beats what it wears **peeks**: it visits the nearest sell store in sight as above only
+  to read its list, at most once per `Market.PeekGap` (default 2 min) and each owner once per
+  `Market.Cooldown`. The rows at or under their price cap are cached per owner for
+  `Market.ListingTTL` (default 30 min), and dropped sooner when the owner, in sight, no longer runs
+  a sell store. The cheapest live listing is the item's market price, which the gear plan
+  (`gearPlan`, `bestSet`, saving, the grade jump's worth) reads for a piece no merchant sells; a
+  goal piece only stores sell is bought by this errand where it is listed, and stays out of the
+  supply trip (`gearPaid`) and the shop's rows, as does a planned set with such a piece, while
+  merchant upgrades in other slots go on. Once a template's last listing is gone its price holds
+  for another `ListingTTL`, so a store opening and closing does not flip the goal. Board listings
+  and choosing a farther town are not part of this step.
 - This also gives the bot merchants buyers, so trading runs both ways.
 
 ### 9. Class change and dyes (D15)

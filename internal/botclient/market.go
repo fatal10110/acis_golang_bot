@@ -38,12 +38,21 @@ type MarketPolicy struct {
 	// Cooldown is how long after a visit to a store the bot leaves its
 	// owner alone, whatever the visit bought.
 	Cooldown time.Duration
+	// PeekGap is the least time between two peeks, visits only to read a
+	// store's list for gear (startPeek); 0 peeks never.
+	PeekGap time.Duration
+	// ListingTTL is how long a list read stays in the listing cache, and
+	// how long a template's price is held once its last listing is gone
+	// (marketBook); 0 caches none.
+	ListingTTL time.Duration
 }
 
-// defaultMarketPolicy pays up to 1.5 times the reference price and visits a
-// store at most every 10 minutes (docs/items.md section 8).
+// defaultMarketPolicy pays up to 1.5 times the reference price, visits a
+// store at most every 10 minutes, peeks at most every 2 minutes and keeps
+// a list read 30 minutes (docs/items.md section 8, docs/crafter-market.md
+// section 7.1).
 func defaultMarketPolicy() MarketPolicy {
-	return MarketPolicy{MaxOverReference: 150, Cooldown: 10 * time.Minute}
+	return MarketPolicy{MaxOverReference: 150, Cooldown: 10 * time.Minute, PeekGap: 2 * time.Minute, ListingTTL: 30 * time.Minute}
 }
 
 // marketStep is the answer a store visit waits for.
@@ -117,10 +126,12 @@ func sellsToBot(o *Object) bool {
 // (marketRows). Legs and clicks pass the frame pacer, a visit spending at
 // most visitClicks clicks; RequestPrivateStoreBuy has no flood protector
 // on the server and goes out once per list the server opened; an owner is
-// visited once per MarketPolicy.Cooldown.
+// visited once per MarketPolicy.Cooldown. With nothing to buy it may peek
+// instead (startPeek): the list it reads fills the listing cache
+// (readListing), and the visit buys what that makes a goal.
 func (b *Brain) ruleMarket(now time.Time) (Action, bool) {
 	m := &b.market
-	if b.world.Self.InCombat || (!m.active() && !b.startMarket(now)) {
+	if b.world.Self.InCombat || (!m.active() && !b.startMarket(now) && !b.startPeek(now)) {
 		return Action{}, false
 	}
 	cooldown := b.persona.Market.Cooldown
@@ -245,7 +256,7 @@ func (b *Brain) marketCap(item, ref int32) (int64, bool) {
 // worth more units than the want still needs is passed over: the CP stock
 // is never overfilled) and the adena allows; of the
 // gear, one piece per slot, and a piece of the planned set (gearGoal) only
-// with the rest of the set still paid at its cheapest base price. A package
+// with the rest of the set still paid at its price (piecePrice). A package
 // store sells only its whole list: nothing is bought from one.
 func (b *Brain) marketRows(l PrivateStoreListSell) []storeRow {
 	if l.Packaged {
@@ -268,7 +279,7 @@ func (b *Brain) marketRows(l PrivateStoreListSell) []storeRow {
 		if slices.Contains(set, w.Item) {
 			for _, id := range set {
 				if id != w.Item && !slices.Contains(got, id) {
-					rest += int64(b.cfg.Travel.cheapest[id])
+					rest += b.piecePrice(id)
 				}
 			}
 		}
