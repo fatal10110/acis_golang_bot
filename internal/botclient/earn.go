@@ -102,9 +102,15 @@ func (b *Brain) earnFits(s *datapack.Spot, now time.Time) bool {
 // earnOrder sorts cands (spots in reach, none avoided) for claimEarn: rich
 // are those earnFits passes that earn anything (earnRate), the best paid
 // first; low are all of cands, the lowest monsters first (MaxLevel), within
-// MaxTravel before beyond it, then the nearest.
+// MaxTravel before beyond it, then the nearest. Neither holds a spot the
+// repeated-death breaker bars (deathBars, #773): the looser bound of step 1
+// and step 2's "whatever its pack" are what walk a weak bot back to the
+// packs that kill it.
 func (b *Brain) earnOrder(cands []spotCand, now time.Time) (rich, low []int) {
 	r, p := b.cfg.Spots, &b.persona.Spots
+	if b.deathsBroke(now) {
+		cands = slices.DeleteFunc(slices.Clone(cands), func(c spotCand) bool { return b.deathBars(&r.spots[c.i], now) })
+	}
 	type paid struct {
 		c    spotCand
 		rate float64
