@@ -19,6 +19,13 @@ const (
 	// MarketPolicy.MaxOverReference; the market errand only
 	// (workshopWants), above the reserve floor.
 	tierWorkshop
+	// tierProject is the open recipe project's base materials once a known
+	// workshop covers its chain (projectLacks, docs/crafter-market.md 7.4,
+	// D56): the ones a spawned merchant sells in the shop errand, the
+	// others in the market errand at most at their reference price, above
+	// the reserve floor and at most ProjectPolicy.Share percent of the
+	// adena past it a visit (projectShare).
+	tierProject
 	// tierGear is the gear goal and the other upgrades (gearWants), then
 	// the dyes of the symbols the bot draws next (dyeWants), above the
 	// reserve floor.
@@ -61,7 +68,8 @@ func (b *Brain) reserve() int64 {
 }
 
 // floor is the adena the purchases of tier t never spend: the reserve, and
-// for every tier past the supplies (workshop, gear, chain and comfort) at
+// for every tier past the supplies (workshop, project, gear, chain and
+// comfort) at
 // least GearPolicy.KeepAdena, the reserve floor that pays the next trips'
 // supplies.
 func (b *Brain) floor(t tier) int64 {
@@ -74,8 +82,9 @@ func (b *Brain) floor(t tier) int64 {
 // wants are the shop errand's planned purchases in budget order: the
 // supplies tier (recoveryWants, the wanted spellbooks it lacks, by id, the
 // restocks of its class under their minimum, in persona order, then
-// shotWants, supplyWants, arrowWants, reagentWants and extraWants), then the gear tier
-// (gearWants, then dyeWants), then the chain tier (the workshop chain's
+// shotWants, supplyWants, arrowWants, reagentWants and extraWants), then the
+// project tier (the open recipe project's base materials merchants sell,
+// projectLacks), then the gear tier (gearWants, then dyeWants), then the chain tier (the workshop chain's
 // base materials merchants sell, chainLacks), then, with comfort, the
 // comfort tier (comfortWants).
 func (b *Brain) wants(comfort bool) []want {
@@ -111,6 +120,7 @@ func (b *Brain) wants(comfort bool) []want {
 	add(tierSupplies, b.arrowWants())
 	add(tierSupplies, b.reagentWants())
 	add(tierSupplies, b.extraWants())
+	add(tierProject, b.projectLacks(true))
 	add(tierGear, b.gearWants())
 	dyes, fee := b.dyeWants()
 	for _, r := range dyes {
@@ -123,11 +133,12 @@ func (b *Brain) wants(comfort bool) []want {
 	return out
 }
 
-// shopWants are the items the bot buys now and how many: the supplies and
-// gear tiers of wants, in order. The comfort tier never makes a visit due
-// nor opens a list: it only tops up what a window opened anyway sells
-// (buyRows). Unless anyAdena, only what the bot's adena past its tier's
-// floor buys one of at a merchant's base price is listed.
+// shopWants are the items the bot buys now and how many: the supplies,
+// project, gear and chain tiers of wants, in order. The comfort tier never
+// makes a visit due nor opens a list: it only tops up what a window opened
+// anyway sells (buyRows). Unless anyAdena, only what the bot's adena past
+// its tier's floor (for the project tier, its ProjectShare of it) buys one
+// of at a merchant's base price is listed.
 func (b *Brain) shopWants(anyAdena bool) []buyRow {
 	var rows []buyRow
 	for _, w := range b.dueWants(anyAdena) {
@@ -143,7 +154,11 @@ func (b *Brain) dueWants(anyAdena bool) []want {
 	for _, w := range b.wants(false) {
 		if !anyAdena && b.cfg.Travel != nil {
 			price, ok := b.cfg.Travel.cheapest[w.Item]
-			if !ok || int64(price) > adena-b.floor(w.tier) {
+			left := adena - b.floor(w.tier)
+			if w.tier == tierProject {
+				left = b.projectShare(left)
+			}
+			if !ok || int64(price) > left {
 				continue
 			}
 		}
@@ -154,14 +169,18 @@ func (b *Brain) dueWants(anyAdena bool) []want {
 
 // buyRows is the purchase from window l, the budget spent tier by tier:
 // per wanted item it sells at a price, as many as the window's stock and
-// the adena past the tier's floor allow; of the gear, the first piece per
+// the adena past the tier's floor allow, the project tier's rows together
+// at most its ProjectShare of the adena past its floor when it starts
+// (projectShare); of the gear, the first piece per
 // slot, a bow followed by its arrows (arrowRow) unless already wanted, and
 // a piece of the planned set (gearGoal) only with the rest of the set
-// still paid at its cheapest base price, wherever it is sold; a whole row
-// in full only, leaving its keep. The
+// still paid at its cheapest base price, wherever it is sold (but for a
+// piece of the slot the open project's product fills, unsaved); a whole
+// row in full only, leaving its keep. The
 // comfort tier is skipped while the visit saves for the gear goal, or in
-// the grade jump's window for the jump goal (jumpGoal, saves), and tops up
-// nothing an earlier row bought.
+// the grade jump's window for the jump goal (jumpGoal, saves), never for a
+// piece of the slot the open project's product fills (unsaved), and tops
+// up nothing an earlier row bought.
 func (b *Brain) buyRows(l BuyList) []buyRow {
 	var spent int64
 	var rows []buyRow
@@ -171,6 +190,9 @@ func (b *Brain) buyRows(l BuyList) []buyRow {
 	if jump := b.jumpGoal(); len(jump) > 0 {
 		goal = jump
 	}
+	// saved: the planned set's pieces the rest reserve holds.
+	goal, saved := b.unsaved(goal), b.unsaved(set)
+	share := int64(-1) // the project tier's adena left, set at its first row
 	checked, saving := false, false
 	for i := 0; i < len(wants); i++ {
 		w := wants[i]
@@ -194,7 +216,7 @@ func (b *Brain) buyRows(l BuyList) []buyRow {
 		}
 		var rest int64 // the planned set's pieces still to buy after this one
 		if slices.Contains(set, w.Item) {
-			for _, id := range set {
+			for _, id := range saved {
 				if id != w.Item && !slices.ContainsFunc(rows, func(r buyRow) bool { return r.Item == id }) {
 					rest += int64(b.cfg.Travel.cheapest[id])
 				}
@@ -210,8 +232,17 @@ func (b *Brain) buyRows(l BuyList) []buyRow {
 			n = min(n, int64(it.Count))
 		}
 		n = min(n, (int64(l.Money)-spent-b.floor(t)-rest-w.keep)/int64(it.Price))
+		if w.tier == tierProject {
+			if share < 0 {
+				share = b.projectShare(int64(l.Money) - spent - b.floor(tierProject))
+			}
+			n = min(n, share/int64(it.Price))
+		}
 		if n < 1 || w.whole && n < int64(w.Count) {
 			continue
+		}
+		if w.tier == tierProject {
+			share -= n * int64(it.Price)
 		}
 		bought[slot] = true
 		spent += n * int64(it.Price)

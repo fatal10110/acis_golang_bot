@@ -272,6 +272,13 @@ func (b *Brain) chainInput(w knownWorkshop, inv, stock map[int32]int64) craftpla
 // plan stopped short, recipe is above w's Create Item or max MP, or a step
 // is a recipe w does not list.
 func (b *Brain) chainNeed(w knownWorkshop, recipe int32, inv, stock map[int32]int64) (craftplan.Need, bool) {
+	return b.workshopNeed(w, recipe, inv, stock, true)
+}
+
+// workshopNeed is chainNeed, a step w does not list failing it only when
+// listed: a board workshop covers a recipe project's chain by its Create
+// Item and max MP alone (projectWorkshop).
+func (b *Brain) workshopNeed(w knownWorkshop, recipe int32, inv, stock map[int32]int64, listed bool) (craftplan.Need, bool) {
 	r, ok := b.cfg.Travel.recipes[recipe]
 	if !ok || r.Level > w.level || w.maxMP > 0 && r.MPCost > w.maxMP {
 		return craftplan.Need{}, false
@@ -281,7 +288,7 @@ func (b *Brain) chainNeed(w knownWorkshop, recipe int32, inv, stock map[int32]in
 		return craftplan.Need{}, false
 	}
 	for _, st := range need.Steps {
-		if !w.lists(st.Recipe) {
+		if listed && !w.lists(st.Recipe) {
 			return craftplan.Need{}, false
 		}
 	}
