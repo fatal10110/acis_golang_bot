@@ -62,20 +62,26 @@ const (
 	marketIdle marketStep = iota
 	// marketAsked waits for the list the second click opens.
 	marketAsked
-	// marketBuying waits for the purchase's InventoryUpdate.
+	// marketBuying waits for the deal's InventoryUpdate: a purchase from
+	// a sell store, or a sale to a buy store.
 	marketBuying
 )
 
-// marketVisit is the bot's errand at another player's sell store (rule 9
-// errand "market"). It is owned by the brain goroutine. v.obj is the
-// owner's object id, 0 for no visit; v keeps the legs toward it (closeIn).
+// marketVisit is the bot's errand at another player's sell store, or at a
+// buy store it sells junk to (buyer, startSale), rule 9 errand "market".
+// It is owned by the brain goroutine. v.obj is the owner's object id, 0
+// for no visit; v keeps the legs toward it (closeIn).
 type marketVisit struct {
 	v    npcVisit
 	step marketStep
+	// buyer is set for a visit to a buy store.
+	buyer bool
 	// waitUntil is when the answer step waits for is given up on.
 	waitUntil time.Time
-	// list is the window the server opened and the bot has not answered.
+	// list is the sell store window the server opened and the bot has not
+	// answered, sale the buy store one.
 	list *PrivateStoreListSell
+	sale *PrivateStoreListBuy
 	// clicks counts the visit's selections and window clicks.
 	clicks int
 	// cooled are the owners visited, by object id, until when they are
@@ -105,8 +111,8 @@ func (m *marketVisit) sent(a Action, now time.Time) {
 	case actTalk:
 		m.clicks++
 		m.step, m.waitUntil = marketAsked, now.Add(marketReplyTimeout)
-	case actStoreBuy:
-		m.step, m.list, m.waitUntil = marketBuying, nil, now.Add(marketReplyTimeout)
+	case actStoreBuy, actStoreSell:
+		m.step, m.list, m.sale, m.waitUntil = marketBuying, nil, nil, now.Add(marketReplyTimeout)
 	}
 }
 
@@ -129,13 +135,18 @@ func sellsToBot(o *Object) bool {
 // visited once per MarketPolicy.Cooldown. With nothing to buy it may peek
 // instead (startPeek): the list it reads fills the listing cache
 // (readListing), and the visit buys what that makes a goal.
+//
+// Ahead of buying, a bot carrying junk visits a buy store that wants it
+// over the merchant's buy-back (startSale): the visit reads the store's
+// PrivateStoreListBuy instead and answers it with one
+// RequestPrivateStoreSell (saleRows).
 func (b *Brain) ruleMarket(now time.Time) (Action, bool) {
 	m := &b.market
-	if b.world.Self.InCombat || (!m.active() && !b.startMarket(now) && !b.startPeek(now)) {
+	if b.world.Self.InCombat || (!m.active() && !b.startSale(now) && !b.startMarket(now) && !b.startPeek(now)) {
 		return Action{}, false
 	}
 	cooldown := b.persona.Market.Cooldown
-	if !sellsToBot(b.world.object(m.v.obj)) {
+	if o := b.world.object(m.v.obj); m.buyer && !buysFromBot(o) || !m.buyer && !sellsToBot(o) {
 		// Out of sight, closed, sold out, dead or flagged meanwhile.
 		m.end(now, cooldown)
 		return Action{}, false
@@ -152,6 +163,13 @@ func (b *Brain) ruleMarket(now time.Time) (Action, bool) {
 	if l := m.list; l != nil {
 		if rows := b.marketRows(*l); len(rows) > 0 {
 			return Action{kind: actStoreBuy, payload: botwire.EncodeRequestPrivateStoreBuy(l.OwnerID, rows), object: m.v.obj}, true
+		}
+		m.end(now, cooldown)
+		return Action{}, false
+	}
+	if l := m.sale; l != nil {
+		if rows := b.saleRows(*l); len(rows) > 0 {
+			return Action{kind: actStoreSell, payload: botwire.EncodeRequestPrivateStoreSell(l.OwnerID, rows), object: m.v.obj}, true
 		}
 		m.end(now, cooldown)
 		return Action{}, false
@@ -347,7 +365,7 @@ func storeUnits(item, id int32) int32 {
 }
 
 // marketEvent moves the visit on with the server's answer ev: the store's
-// list after the second click, and the purchase's items.
+// list after the second click, and the deal's items.
 func (b *Brain) marketEvent(ev Event) {
 	m := &b.market
 	if !m.active() {
@@ -355,8 +373,12 @@ func (b *Brain) marketEvent(ev Event) {
 	}
 	switch e := ev.(type) {
 	case PrivateStoreListSell:
-		if m.step == marketAsked && e.OwnerID == m.v.obj {
+		if m.step == marketAsked && !m.buyer && e.OwnerID == m.v.obj {
 			m.list, m.step, m.waitUntil = &e, marketIdle, time.Time{}
+		}
+	case PrivateStoreListBuy:
+		if m.step == marketAsked && m.buyer && e.OwnerID == m.v.obj {
+			m.sale, m.step, m.waitUntil = &e, marketIdle, time.Time{}
 		}
 	case InventoryUpdate, ItemList:
 		if m.step == marketBuying {

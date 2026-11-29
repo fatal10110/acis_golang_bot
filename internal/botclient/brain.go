@@ -344,6 +344,9 @@ type Brain struct {
 	market marketVisit
 	// listings are the sell store lists read (rule 9 errand "market").
 	listings marketBook
+	// board is the brain's copy of the market board (Config.Market,
+	// readBoard).
+	board marketView
 	// meter is what the bot spends of each consumable in combat
 	// (Persona.Supply).
 	meter useMeter
@@ -855,6 +858,8 @@ func (b *Brain) handle(batch []Event, now time.Time) error {
 		case PrivateStoreListSell:
 			b.marketEvent(ev)
 			b.readListing(e, now)
+		case PrivateStoreListBuy:
+			b.marketEvent(ev)
 		}
 		switch {
 		case !pvpAt.IsZero():

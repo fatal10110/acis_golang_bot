@@ -767,6 +767,20 @@ stores.
   merchant upgrades in other slots go on. Once a template's last listing is gone its price holds
   for another `ListingTTL`, so a store opening and closing does not flip the goal. Board listings
   and choosing a farther town are not part of this step.
+- **Junk to buy stores (`docs/crafter-market.md` section 7.2):** ahead of buying, and so ahead of
+  the shop errand's sale, a bot with selling on (`Shop.SellAt`) visits a buy store (store type 3)
+  in sight as above: one the market board lists with a row still wanting a junk template at a
+  price over the merchant's buy-back (half the reference price), or, when no listing names it,
+  a peek at it while the bot carries junk, sharing `Market.PeekGap` with the sell store peeks. The
+  second `Action` opens `PrivateStoreListBuy` (0xb8): each row the store buys, filled with the
+  bot's first unworn stack of that template and enchant, the units still wanted. The bot answers
+  with one `RequestPrivateStoreSell` (0x96) of the rows filled with a junk stack, over the buy-back
+  by the row's reference price, at the listed price exactly, counts within the row and what is
+  still wanted: object ids and prices come only from that list. Kept items (the keep hook
+  included) are not junk and are never sold. The server refuses a sale in silence (owner short of
+  adena, weight or slots, a row off its list); the visit then ends after the reply timeout. Every
+  visit cools its owner down for `Market.Cooldown`. Board stores in other towns are the supply
+  trip's (CM15).
 - This also gives the bot merchants buyers, so trading runs both ways.
 
 ### 9. Class change and dyes (D15)
