@@ -47,11 +47,11 @@ func chainRecipes() map[int32]datapack.Recipe {
 	}
 }
 
-// newWorkshopBrain is newPeekBrain whose gear goal is the Salamander Mail no
+// newChainBrain is newPeekBrain whose gear goal is the Salamander Mail no
 // store offers any more (its listing gone, its price held), carrying items,
 // with the chain's recipes and reference prices on its travel map and,
 // unless fees is nil, crafterObj's workshop window listing fees read at t0.
-func newWorkshopBrain(t *testing.T, fees map[int32]int32, items ...Item) *Brain {
+func newChainBrain(t *testing.T, fees map[int32]int32, items ...Item) *Brain {
 	t.Helper()
 	b := newPeekBrain(t, 1000000, items...)
 	b.readListing(mailList(sellerObj, mailPrice), t0)
@@ -297,7 +297,7 @@ func TestWorkshopOrders(t *testing.T) {
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			b := newWorkshopBrain(t, allChainFee, carriedX, carriedY, carriedZ)
+			b := newChainBrain(t, allChainFee, carriedX, carriedY, carriedZ)
 			if tc.maxOrders > 0 {
 				b.persona.Market.MaxOrders = tc.maxOrders
 			}
@@ -365,7 +365,7 @@ func TestWorkshopCapable(t *testing.T) {
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			b := newWorkshopBrain(t, tc.fees, carriedX, carriedY, carriedZ)
+			b := newChainBrain(t, tc.fees, carriedX, carriedY, carriedZ)
 			b.board = tc.board
 			b.world.Apply(workshopChar(), t0)
 			rule, a := b.decide(at(time.Second))
@@ -384,7 +384,7 @@ func TestWorkshopCapable(t *testing.T) {
 // shop errand, the other in the market errand at most at its reference
 // price.
 func TestChainMaterials(t *testing.T) {
-	b := newWorkshopBrain(t, allChainFee, carriedX)
+	b := newChainBrain(t, allChainFee, carriedX)
 	b.cfg.Travel.spawnedSold = map[int32]bool{chainZ: true}
 	b.chainTick(at(time.Second))
 	if b.chain.recipe != chainTop {
@@ -428,7 +428,7 @@ func TestChainMaterials(t *testing.T) {
 // window it reads makes the workshop known, the chain is planned at it and
 // the visit orders its first step. The peek restarts the peek gap.
 func TestWorkshopPeek(t *testing.T) {
-	b := newWorkshopBrain(t, nil, carriedX, carriedY, carriedZ)
+	b := newChainBrain(t, nil, carriedX, carriedY, carriedZ)
 	runTrainerSteps(t, b, workshopSteps(300, trainerStep{wantRule: "market", wantKind: actOrder, wantPayload: orderOf(chainLow)}))
 	if b.chain.recipe != chainTop {
 		t.Fatalf("chain recipe = %d, want %d", b.chain.recipe, chainTop)
