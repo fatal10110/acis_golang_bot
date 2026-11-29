@@ -58,9 +58,6 @@ type ServerClose struct{}
 // in its own UserInfo (server skill.AbnormalStealth, userinfo.go).
 const AbnormalStealth int32 = 0x100000
 
-// Speeds are effective run, walk and swim speeds in world units per second.
-type Speeds struct{ Run, Walk, Swim int32 }
-
 // UserInfo is the bot's own character in full. The server sends it on
 // entering the world and again whenever the character changes.
 type UserInfo struct {
@@ -88,14 +85,7 @@ type UserInfo struct {
 	// water, run or walk alike (userinfo.go writes the base swim speed
 	// twice; the server's Character.MoveSpeed swims at SwimSpeed in water).
 	RunSpeed, WalkSpeed, SwimSpeed int32
-	// Wet is the same packet read as sent with the character in water,
-	// where the multiplier is the swim speed over the land base of the run
-	// mode (character_attack.go MovementSpeedMultiplier): the speeds above
-	// then hold the swim speed as the run or walk one (#809). The packet
-	// does not say which reading holds; the world model picks by its water
-	// zones.
-	Wet     Speeds
-	Running bool
+	Running                        bool
 	// Noble is set for a noble (userinfo.go IsNoble): only nobles enter the
 	// Olympiad.
 	Noble bool

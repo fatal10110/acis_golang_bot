@@ -4,11 +4,7 @@ package botwire
 // server writer it names field by field; fields the model does not keep are
 // skipped by width, so DecodeEvent still sees the whole frame consumed.
 
-import (
-	"math"
-
-	"github.com/fatal10110/acis_golang_bot/internal/commons/wire"
-)
+import "github.com/fatal10110/acis_golang_bot/internal/commons/wire"
 
 // npcTemplateOffset is what NPCInfo adds to an NPC's template id.
 const npcTemplateOffset = 1000000
@@ -57,7 +53,6 @@ func decodeUserInfoEvent(r *wire.Reader) Event {
 	mult := r.ReadFloat64()
 	u.RunSpeed, u.WalkSpeed = effectiveSpeed(run, mult), effectiveSpeed(walk, mult)
 	u.SwimSpeed = effectiveSpeed(swim, mult)
-	speeds := Speeds{Run: run, Walk: walk, Swim: swim}
 	r.Skip(8) // attack speed multiplier
 	u.CollisionRadius, u.CollisionHeight = r.ReadFloat64(), r.ReadFloat64()
 	r.Skip(3 * 4) // hair style, hair color, face
@@ -86,32 +81,7 @@ func decodeUserInfoEvent(r *wire.Reader) Event {
 	r.Skip(2 + 3*4 + 4) // hero, fishing, fishing bait x, y, z, name color
 	u.Running = r.ReadUint8() != 0
 	r.Skip(4 * 4) // pledge class, pledge type, title color, cursed weapon stage
-	u.Wet = wetSpeeds(speeds, mult, u.Running)
 	return u
-}
-
-// wetSpeeds reads base, the template speeds UserInfo carries, and mult as
-// sent in water: there the server's multiplier is the swim speed over the
-// run base, or the walk base when walking (character_attack.go MoveSpeed,
-// MovementSpeedMultiplier), so that base times mult is the swim speed. The
-// land speeds take the swim speed's ratio to its base, the one factor the
-// server's moveSpeedFrom applies to every base. Rounded: the multiplier is
-// a float32 quotient. Zero without a swim base.
-func wetSpeeds(base Speeds, mult float64, running bool) Speeds {
-	if base.Swim <= 0 {
-		return Speeds{}
-	}
-	cur := base.Walk
-	if running {
-		cur = base.Run
-	}
-	swim := float64(cur) * mult
-	ratio := swim / float64(base.Swim)
-	return Speeds{
-		Run:  int32(math.Round(float64(base.Run) * ratio)),
-		Walk: int32(math.Round(float64(base.Walk) * ratio)),
-		Swim: int32(math.Round(swim)),
-	}
 }
 
 // decodeStatusUpdate: object id, attribute count, then a type and a value
