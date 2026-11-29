@@ -110,3 +110,33 @@ func TestHuntShortfallCache(t *testing.T) {
 		t.Fatal("ore wanted with no learned target")
 	}
 }
+
+// TestHuntScrollWorth checks the scroll rule #826 keeps: an unlearned
+// target's scroll is worth its value (product price x demand weight, 1 with
+// no board demand) capped by RecipeValueMax, by HuntWeight, whatever the
+// chain's margin. A product priced under its materials' cost (100 against
+// 2 x 300 ore) still makes the scroll wanted at the product's price.
+func TestHuntScrollWorth(t *testing.T) {
+	npcs := map[int32]datapack.NPC{huntToad: dropsOf(datapack.DropKindDrop, 70, huntPlateScroll, 2, 1, 3)}
+	tests := []struct {
+		name  string
+		price int32
+		want  float64
+	}{
+		{name: "value above the cap: RecipeValueMax", price: 1_000_000, want: 200_000},
+		{name: "value below the cap: the value", price: 50_000, want: 50_000},
+		{name: "margin not positive: the value", price: 100, want: 100},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			b := newHuntBrain(t, npcs, huntSpots()...)
+			b.cfg.Travel.prices[huntPlate] = tt.price
+			if b.persona.Spots.RecipeValueMax != 200_000 || b.persona.Spots.HuntWeight != 1 {
+				t.Fatalf("fixture cap %d weight %v, want 200000 and 1", b.persona.Spots.RecipeValueMax, b.persona.Spots.HuntWeight)
+			}
+			if got := b.huntWants()[huntPlateScroll]; got != tt.want {
+				t.Fatalf("scroll worth %v, want %v", got, tt.want)
+			}
+		})
+	}
+}
