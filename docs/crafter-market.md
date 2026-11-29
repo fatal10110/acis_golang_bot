@@ -232,8 +232,12 @@ stand; release the place. A kind switch waits for the stand-up (`storeStandSettl
 **Which kind** (the selector, CM8a; each kind registers a has-work predicate). At each session
 start, in order: **sell** while it carries unlisted products;
 **buy** while a shortfall material it holds a unit of is listable and the adena past the reserve
-covers at least one row; else **workshop** (any recipe in the book). Never the same kind twice in a
-row while another kind has work; the session right after a hand-over registration is always a
+covers at least one row; else **workshop** (any recipe in the book). The order counts from the
+kind after the last session's and around (#799): never the same kind twice in a row while another
+kind has work, and no kind with work waits more than two sessions, so a product no customer buys
+(the sell kind's work stays) does not keep the workshop from opening. The server keeps a sell
+store's list after it closes and leaves the listed units out of the next manage list's candidates;
+a new list replaces it, so the kept rows are candidates again. The session right after a hand-over registration is always a
 **workshop** (7.4). A claimed hand-over ends the current session at once (CM18 adds a hand-over check to
 `storeRules`, which today reads no board, `rules.go:712-718`) and keeps the bot out of any store
 for `HandoverWait` (2 min) or until the trade ends.

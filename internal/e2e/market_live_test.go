@@ -204,9 +204,19 @@ func parkAt(t *testing.T, ctx context.Context, tg *Target, gm *GMClient, account
 	logoutAtEnd(t, c)
 	tg.Own(c.Self.Name, c.Self.ObjectID)
 	gmTeleport(t, ctx, gm, at)
-	recallBot(t, ctx, tg, gm, c.Self.Name)
+	// The recall moves the character; it shows (the GM's CharInfo) only
+	// once its client appears, as the bot's does after a teleport.
+	if err := gm.Command(ctx, "recall "+c.Self.Name); err != nil {
+		t.Fatal(err)
+	}
 	if _, err := c.Await(ctx, EntryTimeout, teleportOf(c.Self.ObjectID)); err != nil {
 		t.Fatalf("park %s at %v: %v", c.Self.Name, at, err)
+	}
+	if err := c.Send(ctx, botwire.EncodeAppearing()); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := gm.Await(ctx, EntryTimeout, charInfoNamed(c.Self.Name)); err != nil {
+		t.Fatalf("park %s: the GM sees it recalled: %v", c.Self.Name, err)
 	}
 	lctx, cancel := context.WithTimeout(ctx, time.Minute)
 	defer cancel()
