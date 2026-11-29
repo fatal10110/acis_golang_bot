@@ -82,15 +82,10 @@ func (b *Brain) townListings(now time.Time) []marketListing {
 // pacer) to where the listing stands (walkTo). It reports false, ending
 // the visit, once the listing is gone from the board or stands elsewhere,
 // the walk there is unreachable, or the bot stood there visitLook with the
-// owner still out of sight. A visit to a buy store (buyer) walks to its
-// buy listing the same way, the walk of #811.
+// owner still out of sight.
 func (b *Brain) walkListed(now time.Time) (Action, bool) {
 	m := &b.market
-	kind := storeSell
-	if m.buyer {
-		kind = storeBuy
-	}
-	if l, ok := b.readBoard(now).listing(m.v.obj, kind); !ok || l.at != m.v.at {
+	if l, ok := b.readBoard(now).listing(m.v.obj, storeSell); !ok || l.at != m.v.at {
 		return Action{}, false
 	}
 	return b.walkTo(&m.v, now)
@@ -177,11 +172,13 @@ func (b *Brain) planWorkshopWants(now time.Time) {
 	left := in
 	left.Inventory, left.Stock = maps.Clone(carried), maps.Clone(stock)
 	lacks := make(map[int32]int32)
+	planned := make(map[bool]int) // scrolls planned per book page, by dwarven
 	crafts := 0
 	for _, t := range craftplan.Targets(in, b.workshopGear()) {
 		if !t.Learned {
-			if w := b.scrollWant(t, stock); w.Count > 0 && !slices.ContainsFunc(c.scrolls, func(o want) bool { return o.Item == w.Item }) {
+			if w := b.scrollWant(t, stock, planned); w.Count > 0 && !slices.ContainsFunc(c.scrolls, func(o want) bool { return o.Item == w.Item }) {
 				c.scrolls = append(c.scrolls, w)
+				planned[b.cfg.Travel.recipes[t.Recipe].Dwarven]++
 			}
 			continue
 		}
@@ -213,9 +210,10 @@ func (b *Brain) planWorkshopWants(now time.Time) {
 }
 
 // scrollWant is the market want of recipe target t's scroll, its count 0
-// when the workshop carries or stores it, its book page is full or the
-// target's capped value is none.
-func (b *Brain) scrollWant(t craftplan.Target, stock map[int32]int64) want {
+// when the workshop carries or stores it, its book page has no room left
+// past the recipes on it and the scrolls already planned for it (planned,
+// by dwarven page), or the target's capped value is none.
+func (b *Brain) scrollWant(t craftplan.Target, stock map[int32]int64, planned map[bool]int) want {
 	most := b.recipeWorth(t)
 	if most <= 0 || t.Scroll == 0 || stock[t.Scroll] > 0 {
 		return want{}
@@ -225,7 +223,7 @@ func (b *Brain) scrollWant(t craftplan.Target, stock map[int32]int64) want {
 	}
 	dwarven, common := b.bookRoom()
 	book := &b.world.Recipes
-	if r := b.cfg.Travel.recipes[t.Recipe]; r.Dwarven && len(book.Dwarven) >= int(dwarven) || !r.Dwarven && len(book.Common) >= int(common) {
+	if r := b.cfg.Travel.recipes[t.Recipe]; r.Dwarven && len(book.Dwarven)+planned[true] >= int(dwarven) || !r.Dwarven && len(book.Common)+planned[false] >= int(common) {
 		return want{}
 	}
 	return want{buyRow: buyRow{Item: t.Scroll, Count: 1}, tier: tierWorkshop, most: most}

@@ -245,6 +245,16 @@ func TestWorkshopWants(t *testing.T) {
 	if got := b.workshopWants(); !slices.Equal(got, want[1:]) {
 		t.Fatalf("workshopWants = %+v after the ore came, want %+v", got, want[1:])
 	}
+
+	// Room for one recipe on the dwarven page, two unlearned dwarven
+	// targets (helm, shield): one scroll, the better target's.
+	room := newBrain(true)
+	room.world.Skills[skillCreateItem] = KnownSkill{ID: skillCreateItem, Level: 5}
+	room.world.Self.StorageLimits.DwarfRecipe = 2
+	room.planWorkshopWants(t0)
+	if got := room.ws.buys.scrolls; len(got) != 1 || got[0].Item != wsShieldScroll {
+		t.Fatalf("scrolls = %+v with room for one, want the shield's %d alone", got, wsShieldScroll)
+	}
 }
 
 // TestDemandReachesWorkshop publishes a customer's gear goal, the mail the
