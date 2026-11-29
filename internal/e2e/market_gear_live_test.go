@@ -17,7 +17,9 @@ import (
 // and no shield: listed, the shield is its gear goal
 // (TestMarketScenarioGoals).
 const (
-	towerShield       int32 = 103
+	towerShield int32 = 103
+	// chainBoots are C-grade boots an earlier run's workshop may carry.
+	chainBoots        int32 = 2429
 	towerShieldRecipe int32 = 116
 	towerShieldScroll int32 = 2223
 	swordOfRevolution int32 = 129
@@ -25,8 +27,8 @@ const (
 	gearCustLevel     int32 = 40
 	// gearWorkshopLevel gives the workshop the max MP of the recipe.
 	gearWorkshopLevel int32 = 35
-	// gearCustAdena pays the shield at the top markup (120 % of its
-	// reference price, 309600) past the gear floor.
+	// gearCustAdena pays the shield at the workshop's markup
+	// (productMarkup, 283800) past the gear floor (10000).
 	gearCustAdena int32 = 350000
 )
 
@@ -54,7 +56,7 @@ func TestLiveMarketGear(t *testing.T) {
 		travel: travel, board: board, at: gludinSymbols, session: 4 * time.Minute,
 		level: gearWorkshopLevel, createItem: 5,
 		recipes: []workshopRecipe{{towerShieldRecipe, towerShieldScroll}},
-		trim:    map[int32]int{towerShield: 0, towerShieldScroll: 0},
+		trim:    map[int32]int{towerShield: 0, towerShieldScroll: 0, chainBoots: 0},
 	})
 	gmGive(t, ctx, gm, ws, towerShield, 1)
 

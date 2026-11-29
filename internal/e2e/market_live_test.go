@@ -51,11 +51,14 @@ const (
 	// Squire's Pants make the shirt the customer's gear goal, then the
 	// gaiters once it wears the shirt (TestMarketScenarioGoals).
 	customerLevel int32 = 15
-	// customerAdena is exactly the gear floor (10000) and the store's
-	// highest shirt price (40589, under the merchant's): the shirt is
-	// bought at the store or nowhere, and what it leaves pays no merchant's
-	// gaiters, only the workshop's fee (2 % of the gaiters' reference
-	// price 23000) past the reserve.
+	// productMarkup is the workshop's sell store markup, in percent of a
+	// product's reference price (D57 bounds it to 90-120): the shirt's
+	// 40590 is the merchant's price, so the store lists it at 40589.
+	productMarkup = 110
+	// customerAdena is exactly the gear floor (10000) and the store's shirt
+	// price (40589): the shirt is bought at the store or nowhere, and what
+	// it leaves pays no merchant's piece, only the workshop's fee for the
+	// gaiters (2 % of their reference price 23000) past the reserve.
 	customerAdena int32 = 50589
 	// The GM's view of a private store's mode (CharInfo.StoreType).
 	storeModeSell, storeModeBuy, storeModeCraft uint8 = 1, 3, 5
@@ -85,7 +88,8 @@ func onBoard(travel *botclient.TravelMap, board *botclient.StoreRegistry) func(*
 
 // workshopPersona is the workshop preset (WorkshopPersona) shortened for a
 // scenario: one town spell longer than the scenario, store sessions of
-// session, and Retry short between them. The GM sets Create Item, so it
+// session, and Retry short between them; its products sell at one markup,
+// productMarkup. The GM sets Create Item, so it
 // needs no trainer; it buys nothing at a merchant and wears nothing new,
 // so the products it is given stay products. Every value is a persona
 // default (D6), not a safety limit.
@@ -94,21 +98,26 @@ func workshopPersona(session time.Duration) botclient.Persona {
 	p.LearnSkills, p.Trainers = map[int32][]int32{}, map[int32][]int32{}
 	p.Shop, p.Gear, p.Newbie = botclient.ShopPolicy{}, botclient.GearPolicy{Classes: []botclient.GearClass{}}, botclient.NewbiePolicy{}
 	p.IdleChance = 0
+	p.Workshop.ProductMarkupMin, p.Workshop.ProductMarkupMax = productMarkup, productMarkup
 	p.Workshop.TownMin, p.Workshop.TownMax = time.Hour, time.Hour
 	p.Store.SessionMin, p.Store.SessionMax, p.Store.Retry = session, session, 20*time.Second
 	return p
 }
 
 // customerPersona is a customer of the market: DefaultPersona with no
-// merchant visit (Shop.Reach 0: a merchant in sight only, and the scenario
-// keeps it out of sight of one), no trainer, newbie buffs, class change
-// or idle drift.
+// supplies to buy (no restock, shots or trip targets), so the adena past
+// its gear floor is what the market errand spends, no merchant walk
+// (Shop.Reach 0: a merchant in sight only), no trainer, newbie buffs,
+// class change or idle drift. A merchant in sight still sells it the gear
+// its adena past the floor pays.
 // It buys gear at stores and orders at workshops at the defaults.
 func customerPersona(p *botclient.Persona) {
 	p.Shop.Reach = 0
 	p.LearnSkills, p.Trainers = map[int32][]int32{}, map[int32][]int32{}
 	p.Newbie = botclient.NewbiePolicy{}
 	p.ClassChange.Builds = map[int32]int32{}
+	p.Shop.Restock, p.Shop.Soulshots, p.Shop.Spiritshots = nil, botclient.ShotStock{}, botclient.ShotStock{}
+	p.Supply = botclient.SupplyPolicy{}
 }
 
 // runWorkshop runs the workshop of account, a Dwarven Fighter on board,
@@ -127,10 +136,13 @@ func runWorkshop(t *testing.T, ctx context.Context, tg *Target, gm *GMClient, ac
 	})
 	gmTeleport(t, ctx, gm, s.at)
 	recallBot(t, ctx, tg, gm, f.name)
-	cmds := []string{fmt.Sprintf("skill set %d %d", createItem, s.createItem)}
+	// The level first: a level up rewards the Create Item level of the new
+	// level, which would undo a higher one set before it.
+	var cmds []string
 	if s.level > 0 {
 		cmds = append(cmds, fmt.Sprintf("set level %d", s.level))
 	}
+	cmds = append(cmds, fmt.Sprintf("skill set %d %d", createItem, s.createItem))
 	gmOn(t, ctx, gm, f, cmds...)
 	if s.adena > 0 {
 		gmGiveAdena(t, ctx, gm, f, s.adena)
