@@ -2,6 +2,7 @@ package botclient
 
 import (
 	"bytes"
+	"maps"
 	"slices"
 	"testing"
 	"time"
@@ -302,6 +303,39 @@ func TestWorkshopStock(t *testing.T) {
 	}
 }
 
+// TestWorkshopStockShared: two picked crafts never count the same
+// material. Three learned crafts take 2 ore each and the warehouse holds 2:
+// the first takes them, the next two are short, and the helm (3 gem) is the
+// spell's second craft, its gems withdrawn in full.
+func TestWorkshopStockShared(t *testing.T) {
+	const (
+		axe, bow           int32 = 9104, 9105
+		axeRcp, bowRcp     int32 = 9124, 9125
+		axeScroll, bowScrl int32 = 9134, 9135
+	)
+	recipes := maps.Clone(wsRecipes)
+	recipes[axeRcp] = datapack.Recipe{
+		ID: axeRcp, ScrollID: axeScroll, Level: 1, SuccessRate: 100, Dwarven: true,
+		Materials: []datapack.Ingredient{{ItemID: wsOre, Count: 2}}, Product: datapack.Ingredient{ItemID: axe, Count: 1},
+	}
+	recipes[bowRcp] = datapack.Recipe{
+		ID: bowRcp, ScrollID: bowScrl, Level: 1, SuccessRate: 100, Dwarven: true,
+		Materials: []datapack.Ingredient{{ItemID: wsOre, Count: 2}}, Product: datapack.Ingredient{ItemID: bow, Count: 1},
+	}
+	b := newWorkshopBrain(t, time.Hour, time.Hour)
+	m := b.cfg.Travel
+	m.recipes, m.craftItems = recipes, indexCraftItems(recipes)
+	m.gear[axe], m.gear[bow] = gearItem{}, gearItem{}
+	m.prices[axe], m.prices[bow] = 4500, 4000
+	b.world.Recipes.Dwarven = []int32{wsSwordRcp, wsHelmRcp, axeRcp, bowRcp}
+	b.wh.private = WarehouseStatus{Known: true, Contents: []WarehouseItem{{ObjectID: 700, TemplateID: wsOre, Count: 2}, {ObjectID: 701, TemplateID: wsGem, Count: 3}}}
+	got := b.workshopStock()
+	want := []WarehouseRow{{TemplateID: wsOre, Count: 2}, {TemplateID: wsGem, Count: 3}}
+	if !slices.Equal(got.Withdraw, want) || len(got.Deposit) != 0 {
+		t.Fatalf("stock = withdraw %v deposit %v, want withdraw %v", got.Withdraw, got.Deposit, want)
+	}
+}
+
 // TestWorkshopLearn: the workshop hands rule "recipe" a carried scroll of a
 // recipe it can register; none out of its Create Item's reach, already in
 // the book, with its page full (ExStorageMaxCount), or refused this
@@ -321,7 +355,10 @@ func TestWorkshopLearn(t *testing.T) {
 		{name: "already known", items: []Item{scroll(wsSwordScroll)}, book: []int32{wsSwordRcp}},
 		{name: "page full", items: []Item{scroll(wsHelmScroll)}, book: []int32{wsSwordRcp}, room: 1},
 		{name: "room left", items: []Item{scroll(wsHelmScroll)}, book: []int32{wsSwordRcp}, room: 2, want: wsHelmScroll},
-		{name: "refused", items: []Item{scroll(wsHelmScroll)}, book: []int32{wsSwordRcp}, last: LearnResult{Scroll: wsHelmScroll, Outcome: LearnRefused}},
+		{name: "refused", items: []Item{scroll(wsHelmScroll)}, book: []int32{wsSwordRcp}, last: LearnResult{Scroll: wsHelmScroll, Outcome: LearnRefused, Msg: msgCreateLvlTooLowToRegister}},
+		{name: "refused, already registered", items: []Item{scroll(wsHelmScroll)}, book: []int32{wsSwordRcp}, last: LearnResult{Scroll: wsHelmScroll, Outcome: LearnRefused, Msg: msgRecipeAlreadyRegistered}},
+		{name: "store open, retried", items: []Item{scroll(wsHelmScroll)}, book: []int32{wsSwordRcp}, last: LearnResult{Scroll: wsHelmScroll, Outcome: LearnRefused, Msg: msgCantAlterRecipeBook}, want: wsHelmScroll},
+		{name: "casting, retried", items: []Item{scroll(wsHelmScroll)}, book: []int32{wsSwordRcp}, last: LearnResult{Scroll: wsHelmScroll, Outcome: LearnRefused, Msg: msgNoRecipeBookWhileCasting}, want: wsHelmScroll},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

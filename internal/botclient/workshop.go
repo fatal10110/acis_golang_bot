@@ -239,6 +239,10 @@ func (b *Brain) workshopStock() WarehouseRequest {
 		stock[r.TemplateID] += int64(r.Count)
 	}
 	in := b.workshopInput(carried, stock)
+	// left is the stock the crafts picked so far leave: each next craft is
+	// checked against it, so two crafts never count the same material.
+	left := in
+	left.Inventory, left.Stock = maps.Clone(carried), maps.Clone(stock)
 	takes := make(map[int32]int64)
 	crafts := 0
 	for _, t := range craftplan.Targets(in, b.workshopGear()) {
@@ -248,12 +252,16 @@ func (b *Brain) workshopStock() WarehouseRequest {
 		if !t.Learned {
 			continue
 		}
-		need, ok := craftplan.Shortfall(in, craftplan.DefaultConfig(), t.Recipe, 1)
+		need, ok := craftplan.Shortfall(left, craftplan.DefaultConfig(), t.Recipe, 1)
 		if !ok || need.Exhausted || slices.ContainsFunc(need.Lacks, func(g datapack.Ingredient) bool { return g.ItemID != adenaID }) {
 			continue
 		}
 		for _, g := range need.Takes {
-			takes[g.ItemID] += int64(g.Count)
+			id, n := g.ItemID, int64(g.Count)
+			takes[id] += n
+			from := min(n, left.Inventory[id])
+			left.Inventory[id] -= from
+			left.Stock[id] = max(0, left.Stock[id]-(n-from))
 		}
 		crafts++
 	}
@@ -425,14 +433,16 @@ func (b *Brain) workshopHold(it Item) bool {
 // workshopLearn is the workshop's recipe scroll for rule "recipe", 0 for
 // none: the first carried scroll, by template, of a recipe not in the book
 // whose level its craft reaches, with room on its page (bookRoom) and not
-// refused this session. last is the errand's last attempt: a refusal marks
-// its scroll refused.
+// refused this session. last is the errand's last attempt: a lasting
+// refusal (learnLasting) marks its scroll refused; a passing one (the book
+// open refused mid-cast, the book locked by an open manufacture store)
+// leaves it to the errand's next attempt, after learnRetry.
 func (b *Brain) workshopLearn(last LearnResult) int32 {
 	if !b.workshops() || b.cfg.Travel.recipes == nil {
 		return 0
 	}
 	c := &b.ws
-	if last.Outcome == LearnRefused && last.Scroll != 0 {
+	if last.Outcome == LearnRefused && last.Scroll != 0 && slices.Contains(learnLasting, last.Msg) {
 		if c.refused == nil {
 			c.refused = make(map[int32]bool)
 		}
@@ -451,6 +461,16 @@ func (b *Brain) workshopLearn(last LearnResult) int32 {
 		}
 	}
 	return 0
+}
+
+// learnLasting are the learn refusals that hold for the session (server
+// craft/craft.go Register): the recipe is in the book, no craft ability for
+// its page, the Create Item level is below the recipe's, the page is full.
+// msgCantAlterRecipeBook (a manufacture store is open) and
+// msgNoRecipeBookWhileCasting pass.
+var learnLasting = []int32{
+	msgRecipeAlreadyRegistered, msgCantRegisterNoAbilityToCraft,
+	msgCreateLvlTooLowToRegister, msgUpToS1RecipesCanRegister,
 }
 
 // learnable reports whether the bot can register recipe id: not in the
