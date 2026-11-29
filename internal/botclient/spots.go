@@ -543,7 +543,9 @@ func (b *Brain) overRisk(now time.Time) bool {
 // trip either and no spot of its level that passes the model, it falls back
 // to the highest spot under its level window that does (claimLower, #446),
 // and a bot with a death penalty and no such fallback that holds no spot
-// (or an earning one) farms for adena (claimEarn, #527);
+// (or an earning one) farms for adena (claimEarn, #527), and a mystic its
+// row gives no nuke yet with no penalty that holds no spot claims a starter
+// spot by its level alone (claimStarter, #777);
 // else a bot holding no spot that fits shares, past its cap, the spot in
 // Wander its bots fill least (SpotPolicy.Overflow), one with every such spot
 // at its limit farms beside one (SpotPolicy.Beside, farmBeside), and one
@@ -655,7 +657,7 @@ func (b *Brain) claimSpot(cands []spotCand, now time.Time, here *navPoint) {
 					b.leaveSpot()
 					return
 				}
-			} else if b.claimLower(*here, now) {
+			} else if b.claimLower(*here, now) || b.claimStarter(*here, now) {
 				return
 			} else if (!v.held || v.earning) && b.claimEarn(*here, now) {
 				return
