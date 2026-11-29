@@ -4,6 +4,11 @@
 // the board's orders and reservations, to what to withdraw, which recipe
 // scrolls to learn, the crafts to run and what to keep. It sends nothing
 // and keeps no state: the crafter re-plans every cycle from fresh lists.
+//
+// The same planner serves a crafter outside a clan (docs/crafter-market.md,
+// section 2): Input.Stock in place of the clan warehouse, Targets for the
+// products to aim at, and Shortfall for what a chain still lacks, planned
+// with whichever crafter's book and Create Item level the Input names.
 package craftplan
 
 import (
@@ -45,6 +50,12 @@ type Input struct {
 	// (products delivered to or reserved for them): never in the pool, so
 	// the compressed shot packs never eat a member's shots.
 	Reserved map[int32]int64
+	// Stock, when non-nil, is the own-stock mode of a crafter outside a
+	// clan: its private warehouse as its last fresh list showed it, in
+	// place of Warehouse and Reserved (nothing in it is held for anyone).
+	// With Inventory it is the crafter's whole stock; Plan.Withdraw then
+	// lists what to take from the private warehouse.
+	Stock map[int32]int64
 	// Recipes are every recipe by id (datapack.Datapack.Recipes).
 	Recipes map[int32]datapack.Recipe
 	// Prices are the datapack reference prices (datapack.Datapack.Prices);
@@ -178,6 +189,9 @@ type planner struct {
 	pool      pool
 	work      int
 	exhausted bool
+	// short makes need record what neither the pool nor a recipe covers
+	// in the pool's lack instead of failing (Shortfall).
+	short bool
 }
 
 func newPlanner(in Input, cfg Config) *planner {
@@ -194,15 +208,19 @@ func newPlanner(in Input, cfg Config) *planner {
 	}
 	p.pool = pool{
 		made: map[int32]int64{}, inv: map[int32]int64{}, wh: map[int32]int64{},
-		invUsed: map[int32]int64{}, whUsed: map[int32]int64{},
+		invUsed: map[int32]int64{}, whUsed: map[int32]int64{}, lack: map[int32]int64{},
 	}
 	for id, n := range in.Inventory {
 		if n > 0 && id != adenaID {
 			p.pool.inv[id] = n
 		}
 	}
-	for id, n := range in.Warehouse {
-		if n -= in.Reserved[id]; n > 0 && id != adenaID {
+	wh, reserved := in.Warehouse, in.Reserved
+	if in.Stock != nil {
+		wh, reserved = in.Stock, nil
+	}
+	for id, n := range wh {
+		if n -= reserved[id]; n > 0 && id != adenaID {
 			p.pool.wh[id] = n
 		}
 	}
@@ -422,17 +440,22 @@ func (p *planner) need(item int32, n int64, open bool, depth int) (int64, []Step
 	if rest == 0 {
 		return used, nil, true
 	}
-	if depth >= maxDepth {
-		return 0, nil, false
-	}
 	var makers []datapack.Recipe
-	for _, r := range p.makers[item] {
-		if r.SuccessRate >= 100 {
-			makers = append(makers, r)
+	if depth < maxDepth {
+		for _, r := range p.makers[item] {
+			if r.SuccessRate >= 100 {
+				makers = append(makers, r)
+			}
 		}
 	}
 	switch len(makers) {
 	case 0:
+		if p.short {
+			// A base material for this chain: what it lacks counts at its
+			// value, so a maker lacking more is not the cheaper one.
+			p.pool.owe(item, rest)
+			return used + rest*p.value(item), nil, true
+		}
 		return 0, nil, false
 	case 1:
 		c, s, ok := p.craft(makers[0], item, rest, open, depth)
@@ -488,14 +511,16 @@ func (p *planner) priced(item int32) bool {
 type pool struct {
 	made, inv, wh   map[int32]int64
 	invUsed, whUsed map[int32]int64
-	log             []move
+	// lack is what a Shortfall chain needs that no layer holds.
+	lack map[int32]int64
+	log  []move
 }
 
 // move is one change: the units taken from each layer (a credit is a
-// negative take from made).
+// negative take from made) and the units owed.
 type move struct {
-	item          int32
-	made, inv, wh int64
+	item                int32
+	made, inv, wh, lack int64
 }
 
 // take takes up to n units of item and returns how many. stock is false
@@ -523,12 +548,22 @@ func (p *pool) credit(item int32, n int64) {
 	p.log = append(p.log, m)
 }
 
+// owe records n units of item a chain needs and nothing holds.
+func (p *pool) owe(item int32, n int64) {
+	m := move{item: item, lack: n}
+	p.apply(m, 1)
+	p.log = append(p.log, m)
+}
+
 func (p *pool) apply(m move, sign int64) {
 	p.made[m.item] -= sign * m.made
 	p.inv[m.item] -= sign * m.inv
 	p.wh[m.item] -= sign * m.wh
 	p.invUsed[m.item] += sign * m.inv
 	p.whUsed[m.item] += sign * m.wh
+	if m.lack != 0 {
+		p.lack[m.item] += sign * m.lack
+	}
 }
 
 func (p *pool) mark() int { return len(p.log) }
