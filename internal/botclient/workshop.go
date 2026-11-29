@@ -324,9 +324,11 @@ func (b *Brain) workshopKeeper(now time.Time) bool {
 // a store session (#835): the warehouse steps walk it to the private keeper
 // nearest the anchor, which may stand past storeTownRadius from the town's
 // gatekeeper (Gludin's stands 3928 away), where the store registry has no
-// place and no session would open. It walks only out of every town of the
-// registry and to an anchor inside one, through the walker (one
-// MoveBackwardToLocation per checked segment, through the frame pacer), and
+// place and no session would open. It starts only out of every town of
+// the registry, to an anchor inside one, and once started walks all the
+// way, so the store opens at the anchor and not on the town's edge, the
+// bot at a standstill. It walks through the walker (one
+// MoveBackwardToLocation per checked segment, through the frame pacer) and
 // holds the turn while it walks. A walk that arrives ends; one that ends
 // unreachable or runs workshopStepTimeout is not tried again this spell,
 // and the sessions go on where the bot stands.
@@ -335,13 +337,13 @@ func (b *Brain) workshopWalkBack(now time.Time) (Action, bool) {
 	if r == nil || b.store.active() || b.world.Self.StoreType != 0 || b.called() || !c.backBy.IsZero() && !now.Before(c.backBy) {
 		return Action{}, false
 	}
-	if _, in := r.town(b.world.Self.Position(now)); in {
-		return Action{}, false
-	}
-	if _, ok := r.town(c.anchor); !ok {
-		return Action{}, false
-	}
 	if c.backBy.IsZero() {
+		if _, in := r.town(b.world.Self.Position(now)); in {
+			return Action{}, false
+		}
+		if _, ok := r.town(c.anchor); !ok {
+			return Action{}, false
+		}
 		c.backBy = now.Add(workshopStepTimeout)
 	}
 	switch a, st := b.goTo(c.anchor, anchorArrive, walkPlace, now); st {

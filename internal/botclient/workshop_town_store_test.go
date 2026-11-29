@@ -30,7 +30,7 @@ func landAtKeeper(b *Brain, keeper Point) {
 // keeper stands 3900 from the gatekeeper, past storeTownRadius as Gludin's
 // does (#835): the look goes to that keeper, the stock and craft steps end
 // there, then rule "workshop" walks the bot back to where the spell began,
-// and only there does the town spell pick its session and rule "store"
+// past the town's edge, and only there does the town spell pick its session and rule "store"
 // open the workshop, inside the town.
 func TestWorkshopTownStore(t *testing.T) {
 	keeper := Point{X: 3900}
@@ -46,15 +46,49 @@ func TestWorkshopTownStore(t *testing.T) {
 	if b.cfg.Stores.hasRoom(keeper, true) {
 		t.Fatal("the store registry has room at the keeper, want none past storeTownRadius")
 	}
-	steps := []trainerStep{
-		{name: "back from the keeper", at: time.Second, wantRule: "workshop", wantKind: actMove, wantTo: Point{}, wantWithin: anchorArrive},
-	}
-	for i, st := range manufactureOpenSteps() {
-		if i == 0 {
-			// The walk arrived: the town spell picks the workshop there.
-			st.setup = func(b *Brain) { b.world.Self.move = stopAt(Point{X: 50}) }
+	// The walk back: each segment the walker sends is answered as the
+	// server answers it and run to its end; the session waits for the
+	// anchor, also past the town's edge.
+	now, edge := at(time.Second), false
+	for i := 0; ; i++ {
+		if i > 200 {
+			t.Fatal("no arrival after 200 decisions")
 		}
-		st.at += time.Second
+		rule, a := b.decide(now)
+		if rule != "workshop" {
+			break
+		}
+		if picked := b.store.kind != storeSell || b.store.products; picked || b.walk.dest != (Point{}) {
+			t.Fatalf("decision %d: walk to %+v, session picked %v: want the walk to the anchor and no session", i, b.walk.dest, picked)
+		}
+		if a.kind == actHold {
+			// The walker waits a position tick past a segment's end.
+			now = now.Add(positionTick)
+			continue
+		}
+		if a.kind != actMove || !a.walk {
+			t.Fatalf("decision %d: action %d walk %v, want a walk segment or a hold", i, a.kind, a.walk)
+		}
+		if sent, err := b.send(a, now); err != nil || !sent {
+			t.Fatalf("decision %d: send = %v, %v", i, sent, err)
+		}
+		from, to := moveOrigin(a.payload), moveTarget(a.payload)
+		if _, in := b.cfg.Stores.town(from); in {
+			edge = true
+		}
+		if err := b.handle([]Event{segAnswer(from, to)}, now); err != nil {
+			t.Fatal(err)
+		}
+		now = now.Add(runFor(from, to))
+	}
+	if pos := b.world.Self.Position(now); !edge || horizontal2(pos, Point{}) > anchorArrive*anchorArrive {
+		t.Fatalf("walk ended at %+v (a segment sent inside the town %v), want the anchor past the town's edge", pos, edge)
+	}
+	// The town spell picked the workshop at the anchor (the first of
+	// manufactureOpenSteps); the opening follows.
+	var steps []trainerStep
+	for _, st := range manufactureOpenSteps()[1:] {
+		st.at += now.Sub(at(time.Second))
 		steps = append(steps, st)
 	}
 	runTrainerSteps(t, b, steps)
