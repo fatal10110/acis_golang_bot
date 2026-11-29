@@ -110,6 +110,12 @@ func (r WarehouseRequest) empty() bool { return !r.Look && len(r.Withdraw) == 0 
 
 // privateSource is a source of private warehouse requests
 // (docs/crafter-market.md section 1.1). The queue starts the lowest first.
+// The look, the stash and valuables queue and start in the same call
+// (startPrivate), dropping a request that does not start, so among them
+// the rule order decides today: rule "valuables" (startLook, queueRound)
+// runs before rule "warehouse" (queueStash). The queue order binds a
+// request that stays queued (the recipe projects', #795, and the
+// workshop's, #786) against them.
 type privateSource uint8
 
 // Private request sources, in queue order.
@@ -678,11 +684,10 @@ func merges(r warehouseRow, contents []WarehouseItem) bool {
 // asks for one. A valuables deposit marks its rows (markDeposited) as it
 // starts, so one dropped from the queue before (startPrivate) marks
 // nothing. A deposit whose carried items fail its checks ends before any
-// open. The
-// keeper of a clan request is the nearest one in sight, else the nearest
-// spawn within Persona.Warehouse.Reach; of a private request the nearest
-// one in sight within the request's Reach of its Anchor, else the nearest
-// such spawn. It reports whether a request runs.
+// open. The keeper of a clan request is the nearest one in sight, else the
+// nearest spawn within Persona.Warehouse.Reach; of a private request the
+// nearest one in sight within the request's Reach of its Anchor, else the
+// nearest such spawn. It reports whether a request runs.
 func (b *Brain) startWarehouse(now time.Time) bool {
 	e, p := &b.wh, &b.persona.Warehouse
 	m := b.cfg.Travel

@@ -125,3 +125,30 @@ func TestPrivateQueueMarks(t *testing.T) {
 		})
 	}
 }
+
+// TestStashQueueOrder checks queueStash against the private queue: a
+// request queued ahead of the stash (the look's) keeps it waiting, stashDue
+// still set; one queued behind it (a recipe project's) lets the stash start
+// first and stays queued.
+func TestStashQueueOrder(t *testing.T) {
+	now := at(time.Hour)
+	t.Run("look queued ahead", func(t *testing.T) {
+		b := newStashBrain(t, adenaStack(1000), whCarriedSkins)
+		b.wh.queue.put(sourceLook, privateLook)
+		b.queueStash(now)
+		if b.wh.running || !b.stashDue || b.wh.queue[sourceLook].empty() {
+			t.Fatalf("running %v stashDue %v queue %+v, want no start, the stash still due, the look queued", b.wh.running, b.stashDue, b.wh.queue)
+		}
+	})
+	t.Run("project queued behind", func(t *testing.T) {
+		b := newStashBrain(t, adenaStack(1000), whCarriedSkins)
+		b.wh.queue.put(sourceProject, privateWithdraw)
+		b.queueStash(now)
+		if !b.wh.running || b.wh.from != sourceStash || !b.wh.req.stash || b.stashDue {
+			t.Fatalf("running %v from %d req %+v stashDue %v, want the stash running", b.wh.running, b.wh.from, b.wh.req, b.stashDue)
+		}
+		if b.wh.queue[sourceProject].empty() || b.wh.queue.ahead(sourceProject) {
+			t.Fatalf("queue %+v, want only the project's request left queued", b.wh.queue)
+		}
+	})
+}

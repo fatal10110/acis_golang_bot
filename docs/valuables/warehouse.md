@@ -16,7 +16,10 @@ The warehouse errand (`warehouse.go`) gains a `Private` request flag. Server fac
   the private request queue (`privateQueue`, `docs/crafter-market.md` section 1.1): one request a
   source, started in a fixed order (the look, the weight stash, valuables, then the recipe projects'
   and the workshop's slots); a valuables deposit marks its rows when it starts, so one dropped from
-  the queue before it starts marks nothing. `startWarehouse`'s guard returns early only with no
+  the queue before it starts marks nothing. The look, the stash and valuables queue and start in
+  one call and drop a request that does not start, so among them the rule order decides today
+  (rule "valuables" before rule "warehouse"); the queue order binds the requests that stay queued
+  (the recipe projects', #795, and the workshop's, #786) against them. `startWarehouse`'s guard returns early only with no
   `Want`, no crafter cycle and no queued private request (the travel map, keeper,
   `openDue` and `retryAt` checks stay), `Clan.ID == 0` refuses only a clan request, and the queued
   private request is taken before `warehouseWant`, clearing the slot when it starts.

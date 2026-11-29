@@ -146,8 +146,8 @@ func (b *Brain) releaseDue(now time.Time) bool {
 // startOffRound starts the off-round errand of phase, anchored where the
 // bot stands, at the keeper a round's request takes: the deposit of every
 // carried valuable, which once started waits for a new find (queueRound's
-// request marks the rows as it starts), or the release withdrawal of the released stored ones.
-// It reports whether the request runs.
+// request marks the rows as it starts), or the release withdrawal of the
+// released stored ones. It reports whether the request runs.
 func (b *Brain) startOffRound(phase roundPhase, now time.Time) bool {
 	b.round = sessionRound{anchor: b.world.Self.Position(now), request: b.round.request, offRound: true}
 	if !b.queueRound(phase, now) {

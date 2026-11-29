@@ -84,12 +84,13 @@ func (b *Brain) stashOpen(now time.Time) bool {
 // queueStash queues and starts the stash after a supply trip's arrival
 // (stashDue), under rule "warehouse": once the shop visit and the
 // preparation gate are over, the bot still slowed, no request running or
-// queued ahead of the stash's (privateQueue) and an open due, it deposits stashRows in its own warehouse at the nearest
-// unmarked keeper within Warehouse.Reach of where it stands, as many rows
-// as the adena past the valuables' fees (valuableFees) pays warehouseFee
-// for, at most warehouseMaxRows. Not slowed, with nothing to stash, held
-// (stashHeld) or back at a spot, no stash runs. One that cannot start
-// records its outcome (stashed).
+// queued ahead of the stash's (privateQueue) and an open due, it deposits
+// stashRows in its own warehouse at the nearest unmarked keeper within
+// Warehouse.Reach of where it stands, as many rows as the adena past the
+// valuables' fees (valuableFees) pays warehouseFee for, at most
+// warehouseMaxRows. Not slowed, with nothing to stash, held (stashHeld) or
+// back at a spot, no stash runs. One that cannot start records its outcome
+// (stashed).
 //
 // Pacing: the errand's own (rule "warehouse"): opens MinOpenGap apart, one
 // deposit per open, links through the bypass gate.
