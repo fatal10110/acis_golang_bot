@@ -105,6 +105,11 @@ type Status struct {
 	// with no route that holds (blocked, desync, door, watchdog, no route,
 	// isolated, no nav), "" otherwise (docs/navigation.md, "Walker").
 	Walk string
+	// Stuck is "stuck: death penalty unaffordable" while the earning mode
+	// gave up on the bot (#772): its death penalty left it no kill in
+	// SpotPolicy.EarnGiveUp, so it claims no spot and holds in town; ""
+	// otherwise.
+	Stuck string
 	// Leader is the party leader's name, the bot's own when it leads, and
 	// Members the other members' names in order; empty outside a party.
 	Leader  string
@@ -203,7 +208,7 @@ func (b *Bot) Status() Status { return b.link.board.load() }
 // goroutine.
 func (b *Bot) publish(state BotState, err error) {
 	st := b.link.board.load()
-	st.At, st.State, st.Rule, st.Spot, st.Walk, st.Crafter = b.cfg.Clock.Now(), state, "", "", "", nil
+	st.At, st.State, st.Rule, st.Spot, st.Walk, st.Stuck, st.Crafter = b.cfg.Clock.Now(), state, "", "", "", "", nil
 	st.Character, st.Order, st.Reconnects = cmp.Or(b.char.Name, st.Character), b.link.order.cmd, b.reconnects
 	st.Party, st.Whispered, st.PartyLeft = b.link.party.String(), false, b.link.partyLeft
 	// The session's brain, which owned the ledger, has returned.
@@ -226,7 +231,10 @@ func (b *Brain) publishStatus(now time.Time, force bool) {
 	s := &w.Self
 	st.At, st.State, st.Rule, st.Order = now, StateOnline, b.lastRule, l.order.cmd
 	st.Party, st.Whispered, st.PartyLeft = l.party.String(), b.orders.whispered, l.partyLeft
-	st.Spot, st.Earning, st.Walk = "", false, b.walk.failed()
+	st.Spot, st.Earning, st.Walk, st.Stuck = "", false, b.walk.failed(), ""
+	if b.spot.earn.stuck {
+		st.Stuck = stuckEarning
+	}
 	if b.spot.farming() {
 		st.Spot, st.Earning = b.cfg.Spots.spots[b.spot.idx].Maker, b.spot.earning
 	}

@@ -168,8 +168,10 @@ func (b *Brain) lowestFirst(cands []spotCand) []int {
 // an earning spot keeps it while its penalty lasts; pickSpot looks every
 // spotRetry for a spot that fits, which ends the mode, as does the penalty
 // lifted: the spot it holds is then an ordinary one. What it earns buys
-// Scrolls: Recovery first (penaltyTrip, recoveryWants). It reports whether
-// the bot holds an earning spot.
+// Scrolls: Recovery first (penaltyTrip, recoveryWants). The first claim
+// opens the mode's window of kills (earnWindow): with none in
+// SpotPolicy.EarnGiveUp the mode gives up (earnGaveUp, #772). It reports
+// whether the bot holds an earning spot.
 func (b *Brain) claimEarn(here navPoint, now time.Time) bool {
 	r, v := b.cfg.Spots, &b.spot
 	if b.world.Self.DeathPenalty <= 0 {
@@ -191,5 +193,6 @@ func (b *Brain) claimEarn(here navPoint, now time.Time) bool {
 	b.trip.onward = 0
 	b.leaveSpot()
 	v.idx, v.held, v.earning, v.at = i, true, true, candAt(all, i)
+	v.earn.open(now)
 	return true
 }

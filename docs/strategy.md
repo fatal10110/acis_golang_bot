@@ -994,6 +994,17 @@ Scrolls: Recovery first (#491: `recoveryWants`, the penalty's supply trip, rule 
 model the level 5 orc mystic of #527 with penalty 15 kills nothing in time (`TestEarnShipped`), so
 it takes step 2.
 
+The mode measures its own kills (#772): its first earning claim opens a window, and each monster
+the bot hit that dies restarts it. The window spans every earning spot of the mode, as moving on
+(`Idle`, `DeathAvoid`) or a death hands the bot the next, and it runs on while the repeated-death
+breaker holds the bot off every spot. With no kill in `SpotPolicy.EarnGiveUp` (the farmer's
+default: 30 minutes; 0 never gives up) the mode gives up: the bot gives its spot back, claims none,
+walks to the nearest town and holds there, and `Status.Stuck` reads `stuck: death penalty
+unaffordable` until its death penalty changes (a Scroll: Recovery read once it can pay one, or a
+new death). A level 1 orc mystic at penalty 15 punching at ×0.25 (`TestEarnGiveUp`) is that bot.
+What else a stuck bot should do is the owner's call (D6). A bot whose earning lands kills earns on
+as before.
+
 #### Repeated deaths (#773)
 
 Both earning steps can walk a weak bot back to what kills it: step 1 asks a survival bound of 1,

@@ -146,6 +146,10 @@ func TestDeathBreakerRun(t *testing.T) {
 	for _, breaker := range []bool{true, false} {
 		b := newEarnBrain(t, penal6, 1, nil,
 			breakWolves("wolves 3", 1000, 3, breakWolf3), breakWolves("wolves 4", 2000, 4, breakWolf4), breakWolves("wolves 5", 3000, 5, breakWolf5))
+		// The breaker alone: its deaths land no kill, so the earning
+		// mode's give-up (#772) would hold the bot stuck before the window
+		// passed.
+		b.persona.Spots.EarnGiveUp = 0
 		if !breaker {
 			b.persona.Spots.DeathWindow = 0
 		}
