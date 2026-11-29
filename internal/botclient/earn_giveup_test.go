@@ -191,3 +191,42 @@ func TestEarnHoldsInTown(t *testing.T) {
 		t.Fatalf("held: ruleSpot = %v (action %d), home %v; want none, home", ok, a.kind, b.spot.earn.home)
 	}
 }
+
+// TestEarnHeldIdle checks that a held bot's idle drift stays in town
+// (#772, review r1): the anchor ruleIdle drifts around last stood at the
+// spot given up, so without the walk's end moving it, the drift would walk
+// the bot back among the monsters. Every drift decide picks after the hold
+// lands within IdleRadius of the town.
+func TestEarnHeldIdle(t *testing.T) {
+	b := newHz58(t)
+	town := Point{X: 5000}
+	b.cfg.Travel.gatekeepers = []gatekeeper{{npcID: 30006, at: town}}
+	b.decide(at(time.Second))
+	now := at(b.persona.Spots.EarnGiveUp + time.Second)
+	b.world.Self.move = stopAt(Point{X: 1000})
+	if _, ok := b.ruleSpot(now); !ok || !b.spot.earn.stuck {
+		t.Fatalf("ruleSpot = %v, stuck %v; want the give-up's walk to town", ok, b.spot.earn.stuck)
+	}
+	b.world.Self.move = stopAt(town)
+	now = now.Add(time.Minute)
+	b.decide(now)
+	if !b.spot.earn.home || b.anchor != town {
+		t.Fatalf("at the town: home %v, anchor %v; want home, anchor %v", b.spot.earn.home, b.anchor, town)
+	}
+	b.persona.IdleChance = 1
+	r := int64(b.persona.IdleRadius)
+	drifts := 0
+	for range 50 {
+		now = now.Add(spotRetry)
+		b.decide(now)
+		if w := &b.walk; w.purpose == walkIdle && w.status == walkWalking {
+			drifts++
+			if horizontal2(w.dest, town) > r*r {
+				t.Fatalf("idle drift to %v, more than %d from the town %v", w.dest, r, town)
+			}
+		}
+	}
+	if drifts == 0 {
+		t.Fatal("no idle drift in 50 decisions; want some")
+	}
+}

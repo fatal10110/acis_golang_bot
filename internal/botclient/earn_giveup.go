@@ -112,18 +112,22 @@ func (b *Brain) earnGaveUp(now time.Time) bool {
 // holdInTown walks a stuck bot (earnGaveUp) to the town nearest it, through
 // the walker (goTo: one MoveBackwardToLocation per checked segment through
 // the frame pacer), and holds it there: once the walk ended, arrived or not,
-// it sends nothing more and leaves the turn to the rules after it. With no
+// it sends nothing more and leaves the turn to the rules after it. The idle
+// drift (ruleIdle, idleCenter) then stays around the town: the walk's end
+// moves the anchor there, which last stood at the spot given up. With no
 // town known it holds where it stands.
 func (b *Brain) holdInTown(now time.Time) (Action, bool) {
 	w := &b.spot.earn
 	if w.home {
 		return Action{}, false
 	}
-	if t := b.nearestTown(b.world.Self.Position(now)); t != nil {
+	at := b.world.Self.Position(now)
+	if t := b.nearestTown(at); t != nil {
 		if a, st := b.goTo(*t, townArrive, walkPlace, now); st == walkWalking {
 			return a, true
 		}
+		at = *t
 	}
-	w.home = true
+	w.home, b.anchor = true, at
 	return Action{}, false
 }
