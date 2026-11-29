@@ -2,6 +2,7 @@ package e2e
 
 import (
 	"context"
+	"encoding/binary"
 	"fmt"
 	"maps"
 	"slices"
@@ -70,6 +71,12 @@ const (
 	storeModeSell, storeModeBuy, storeModeCraft uint8 = 1, 3, 5
 	// opMakeItem is RequestRecipeShopMakeItem, a workshop order.
 	opMakeItem = botwire.OpGameRequestRecipeShopMakeItem
+	// opRecipeBookDestroy is RequestRecipeBookDestroy: the recipe id, an
+	// int32, leaves the book (clientpackets/recipe.go).
+	opRecipeBookDestroy byte = 0xad
+	// forgetAnswer bounds the wait for the book page a deleted recipe's
+	// RequestRecipeBookDestroy brings.
+	forgetAnswer = 15 * time.Second
 )
 
 // marketTI keeps the market scenarios that open bot stores in Talking
@@ -143,7 +150,7 @@ func runWorkshop(t *testing.T, ctx context.Context, tg *Target, gm *GMClient, ac
 	trim := maps.Clone(s.trim)
 	trim[adena], trim[soulshotNG] = 0, 0
 	trimCarried(t, ctx, tg, account, &botclient.DwarvenFighter, trim)
-	parkAt(t, ctx, tg, gm, account, &botclient.DwarvenFighter, s.at)
+	parkAt(t, ctx, tg, gm, account, &botclient.DwarvenFighter, s.at, s.forget...)
 	f := runWatched(t, ctx, tg, account, botSetup{
 		class:   &botclient.DwarvenFighter,
 		persona: func() botclient.Persona { return workshopPersona(s.session) },
@@ -197,8 +204,9 @@ func dwarvenBook(f *farmer) ([]int32, bool) {
 // its bot does, has the GM recall it to at and logs it out there: a bot's
 // town spell begins where it logs in (its private requests' anchor), so
 // the workshop's must begin at its scenario's place, not where an earlier
-// run left it.
-func parkAt(t *testing.T, ctx context.Context, tg *Target, gm *GMClient, account string, class *botclient.StartingClass, at botclient.Point) {
+// run left it. It first deletes the recipes of forget from its book
+// (RequestRecipeBookDestroy), which an earlier run taught it.
+func parkAt(t *testing.T, ctx context.Context, tg *Target, gm *GMClient, account string, class *botclient.StartingClass, at botclient.Point, forget ...int32) {
 	t.Helper()
 	c, err := tg.EnterWhenFree(ctx, account, character(t, account, class), nil)
 	if err != nil {
@@ -206,6 +214,19 @@ func parkAt(t *testing.T, ctx context.Context, tg *Target, gm *GMClient, account
 	}
 	logoutAtEnd(t, c)
 	tg.Own(c.Self.Name, c.Self.ObjectID)
+	for _, id := range forget {
+		if err := c.Send(ctx, binary.LittleEndian.AppendUint32([]byte{opRecipeBookDestroy}, uint32(id))); err != nil {
+			t.Fatal(err)
+		}
+		// A recipe the book holds goes with its page sent again; one it
+		// lacks is dropped without a word (network/recipe.go destroyRecipe).
+		if _, err := c.Await(ctx, forgetAnswer, func(ev botclient.Event) bool {
+			l, ok := ev.(botclient.RecipeBookItemList)
+			return ok && !slices.Contains(l.Recipes, id)
+		}); err == nil {
+			t.Logf("%s forgot recipe %d", c.Self.Name, id)
+		}
+	}
 	gmTeleport(t, ctx, gm, at)
 	// The recall moves the character; it shows (the GM's CharInfo) only
 	// once its client appears, as the bot's does after a teleport.
@@ -241,6 +262,9 @@ type workshopSetup struct {
 	adena             int32
 	recipes           []workshopRecipe
 	trim              map[int32]int
+	// forget are recipes an earlier run taught the workshop that the
+	// scenario has it learn (parkAt).
+	forget []int32
 }
 
 // workshopRecipe is a recipe the workshop registers and its scroll.

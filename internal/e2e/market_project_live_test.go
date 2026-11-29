@@ -88,8 +88,8 @@ func TestLiveMarketProject(t *testing.T) {
 	ws := runWorkshop(t, ctx, tg, gm, wsAcc, workshopSetup{
 		travel: travel, board: board, at: nearKeeper, session: projectSession,
 		level: workshopLevel, createItem: 1, adena: workshopAdena,
-		recipes: []workshopRecipe{{gaitersRecipe, gaitersScroll}},
-		trim:    map[int32]int{hardShirt: 0, hardGaiters: 0, shirtTexture: 0, gaitersTexture: 0, animalSkin: 0, animalBone: 0, shirtScroll: 0, gaitersScroll: 0},
+		recipes: []workshopRecipe{{gaitersRecipe, gaitersScroll}}, forget: []int32{shirtRecipe},
+		trim: map[int32]int{hardShirt: 0, hardGaiters: 0, shirtTexture: 0, gaitersTexture: 0, animalSkin: 0, animalBone: 0, shirtScroll: 0, gaitersScroll: 0},
 	})
 	if known, _ := dwarvenBook(ws); slices.Contains(known, shirtRecipe) {
 		t.Fatalf("%s knows the shirt recipe %d already (book %v): the hand-over needs a workshop that learns it", ws.name, shirtRecipe, known)
