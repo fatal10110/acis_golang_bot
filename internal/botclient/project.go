@@ -603,7 +603,7 @@ func (b *Brain) projectWorkable(now time.Time) bool {
 		return true
 	}
 	town, ok := b.boardTown(now)
-	return ok && b.handoverTarget(town, inv, stock, now)
+	return ok && len(b.handoverTarget(town, inv, stock, now)) > 0
 }
 
 // projectOrderable reports whether a known workshop (knownWorkshops) lists

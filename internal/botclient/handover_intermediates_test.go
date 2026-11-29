@@ -122,3 +122,57 @@ func TestProjectWorkshopListsSteps(t *testing.T) {
 		})
 	}
 }
+
+// TestHandoverClaimNamedWorkshop checks the hand-over's claimants (section
+// 7.4, "Hand-over", #831): the post names the board workshops of the town
+// whose listing covers the chain, and a workshop it does not name never
+// claims it, so the customer sends no trade and keeps its scroll while a
+// named workshop may claim.
+func TestHandoverClaimNamedWorkshop(t *testing.T) {
+	const other int32 = 0x10000c03 // a second workshop of the town
+	tests := []struct {
+		name      string
+		craft     []int32 // the claiming workshop's (selfID) listing
+		want      []int32 // the post's claimants
+		wantClaim bool
+	}{
+		{name: "only the other workshop lists the intermediate", craft: []int32{wsSwordRcp}, want: []int32{other}},
+		{name: "both list it", craft: []int32{wsSwordRcp, projMidRecipe}, want: []int32{selfID, other}, wantClaim: true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			p := newHandoverPairListing(t, hoRows(tt.craft...))
+			cust, ws := p.cust, p.ws
+			claim, ok := p.r.claim(Point{X: 400}, true)
+			if !ok || !p.r.publish(claim, marketListing{kind: storeManufacture, owner: other, createItem: 3, maxMP: 300, craft: hoRows(wsSwordRcp, projMidRecipe)}, t0) {
+				t.Fatal("second workshop listing not published")
+			}
+
+			now := at(time.Second)
+			if _, ok := cust.ruleHandover(now); !ok || cust.hand.id == 0 {
+				t.Fatalf("customer hand-over %+v, want posted and held", cust.hand)
+			}
+			v, _ := p.r.snapshot(0, now)
+			if len(v.handovers) != 1 || !reflect.DeepEqual(v.handovers[0].crafters, tt.want) {
+				t.Fatalf("hand-overs %+v, want one naming %v", v.handovers, tt.want)
+			}
+
+			now = at(2 * time.Second)
+			ws.decide(now)
+			st, _ := p.state(now)
+			if claimed := ws.hand.claim != 0; claimed != tt.wantClaim || (st == handoverClaimed) != tt.wantClaim {
+				t.Fatalf("board %v claim %+v, want claimed %v", st, ws.hand, tt.wantClaim)
+			}
+			if tt.wantClaim {
+				return
+			}
+			now = at(4 * time.Second)
+			if a, held := cust.ruleHandover(now); !held || a.kind != 0 {
+				t.Fatalf("customer action %+v held %v, want held with no trade request", a, held)
+			}
+			if cust.carried(projScroll) != 1 || cust.hand.handed != 0 {
+				t.Fatalf("scroll carried %d handed %d, want kept", cust.carried(projScroll), cust.hand.handed)
+			}
+		})
+	}
+}

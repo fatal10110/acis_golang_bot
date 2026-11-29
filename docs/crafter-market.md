@@ -286,7 +286,7 @@ on bot stop (the stop path that releases store places today).
   counted sale or order, and removed on close; each listing carries its update time.
 - **Demand.** Customers publish their gear goal pieces with the most they pay and the recipe each
   would need; crafters read it for targets and the workshop list.
-- **Hand-overs** (7.4): customer, crafter, recipe, state, claim expiry.
+- **Hand-overs** (7.4): customer, crafter, the workshops that may claim, recipe, state, claim expiry.
 - **Reads.** The board keeps a version counter; a brain copies only when the version moved and
   only where a market, trip, target or hand-over decision runs, never on every tick.
 - Only bot stores and bot demand: a player's store is known only when a bot sees it (D53).
@@ -426,7 +426,9 @@ the ingredients in the warehouse while it collects.
      a step it does not list could never be ordered after the trade (#831); the board publishes no
      book beyond the listing's rows;
   3. else the project waits complete in the warehouse and re-checks each town visit.
-- **Hand-over.** The customer posts a hand-over on the board when it reaches a town. Only a
+- **Hand-over.** The customer posts a hand-over on the board when it reaches a town, naming the
+  board workshops of step 2 as its only claimants: a workshop the post does not name never claims
+  it, so the scroll never goes to a crafter whose listing misses a step (#831). Only a named
   workshop **in its town spell in the same town** may claim it (claim TTL 10 min); the claim ends
   the workshop's current session at once (section 5) and it marks itself ready. The customer's
   supply trip holds its return leg while its post waits unclaimed, at most `HandoverPost` (5 min),
