@@ -15,7 +15,7 @@ func TestStoreLeavesOnOrder(t *testing.T) {
 	quit := botwire.EncodeRequestPrivateStoreQuitSell()
 	opened := func(step storeStep) func(b *Brain) {
 		return func(b *Brain) {
-			id, _ := b.cfg.Stores.claim(Point{})
+			id, _ := b.cfg.Stores.claim(Point{}, false)
 			b.store.claim, b.store.claimed, b.store.step = id, true, step
 			b.store.adenaAtOpen = 10
 			b.world.Self.StoreType = storeTypeSell

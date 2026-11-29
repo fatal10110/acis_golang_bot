@@ -104,6 +104,12 @@ type BrainConfig struct {
 	// the bot stores open there (rule "store"), shared by every bot of the
 	// process. Nil opens no store.
 	Stores *StoreRegistry
+	// Market, when set, is the market board (docs/crafter-market.md
+	// section 6) the bot reads and posts its demand and hand-overs on: the
+	// process's store registry, set for every preset whether or not it
+	// opens stores (Stores). The bot leaves it when Run ends. Nil reads and
+	// posts nothing.
+	Market *StoreRegistry
 	// Ads, when set, is the ad board a merchant's valuables round claims
 	// its Trade lines on (docs/valuables/ads.md "Ad board"), shared by every
 	// bot of the process. Nil says no ad.

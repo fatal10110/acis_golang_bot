@@ -115,7 +115,7 @@ func TestValuablesRoundStart(t *testing.T) {
 	t.Run("a full town within storeTownRadius", func(t *testing.T) {
 		b := newRoundBrain(t, nearKeeper, nil, swordUnit(101, 0))
 		b.cfg.Stores = NewStoreRegistry([]Point{{X: storeTownRadius - 100}}, 1, 150)
-		if _, ok := b.cfg.Stores.claim(Point{X: storeTownRadius}); !ok || b.cfg.Stores.hasRoom(Point{}) {
+		if _, ok := b.cfg.Stores.claim(Point{X: storeTownRadius}, false); !ok || b.cfg.Stores.hasRoom(Point{}, false) {
 			t.Fatal("fixture: the town is not full")
 		}
 		firstLine(t, b)

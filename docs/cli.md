@@ -120,7 +120,7 @@ Used by `swarm` and `ui`; they bound the `merchant` persona.
 | --- | --- | --- |
 | `-store-budget N` | `50000` | Adena each merchant's private store may sell for per session. |
 | `-valuables-budget N` | `2000000` | Adena each merchant's valuables may sell for per session, by trade and store, apart from `-store-budget` ([valuables](valuables/README.md)). |
-| `-stores-per-town N` | `5` | Most bot stores open in one town at a time. |
+| `-stores-per-town N` | `5` | Most bot stores open in one town at a time. With 2 or more, one place per town is kept for a workshop: other stores take it only while a workshop holds a place there ([crafter market](crafter-market.md), Q10). |
 | `-store-spacing N` | `150` | Least distance between two bot stores, in game units. |
 | `-ad-region-gap D` | `1m` | Least time between two Trade ad lines of the process's merchants in one region. |
 | `-ads-per-hour N` | `30` | Most Trade ad lines the process's merchants say in an hour. |

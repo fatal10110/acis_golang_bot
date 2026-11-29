@@ -11,9 +11,13 @@ import (
 // town zones, and the server needs none (jail is its only no-store zone).
 const storeTownRadius = 3000
 
-// StoreRegistry is the bot stores of a process: in which town each stands
-// and where. Every bot of the process shares one. The towns and limits are
-// read-only after NewStoreRegistry; mu owns the stores.
+// StoreRegistry is the bot stores of a process and its market board
+// (docs/crafter-market.md section 6): in which town each store stands and
+// where, the listings of the open stores, the customers' demand and the
+// recipe hand-overs (marketboard.go). Every bot of the process shares one.
+// The towns and limits are read-only after NewStoreRegistry; mu owns the
+// rest. It starts no goroutine and sends nothing: its callers hold no lock
+// of it across a send.
 type StoreRegistry struct {
 	towns   []Point
 	perTown int
@@ -22,18 +26,21 @@ type StoreRegistry struct {
 	mu     sync.Mutex
 	stores map[int]storePlace
 	nextID int
+	board  marketBoard
 }
 
-// storePlace is where a bot store stands, and in which town.
+// storePlace is where a bot store stands, and in which town; workshop
+// marks a workshop's (roomLocked).
 type storePlace struct {
-	town int
-	at   Point
+	town     int
+	at       Point
+	workshop bool
 }
 
 // NewStoreRegistry returns a registry of stores in towns (TravelMap.Towns),
 // at most perTown in each and none within spacing of another.
 func NewStoreRegistry(towns []Point, perTown int, spacing int32) *StoreRegistry {
-	return &StoreRegistry{towns: towns, perTown: perTown, spacing: spacing, stores: make(map[int]storePlace)}
+	return &StoreRegistry{towns: towns, perTown: perTown, spacing: spacing, stores: make(map[int]storePlace), board: newMarketBoard()}
 }
 
 // Towns is the number of towns.
@@ -58,52 +65,62 @@ func (r *StoreRegistry) town(at Point) (int, bool) {
 }
 
 // roomLocked reports the town a store at at would stand in, and whether it
-// may: in a town with fewer than perTown stores, none within spacing.
-// r.mu must be held.
-func (r *StoreRegistry) roomLocked(at Point) (int, bool) {
+// may: in a town with fewer than perTown stores, none within spacing. With
+// perTown 2 or more one place of each town is a workshop's
+// (docs/crafter-market.md, Q10): a store that is not a workshop's takes
+// it only while a workshop holds another place of the town, so merchant
+// loot stores cannot starve the workshops. r.mu must be held.
+func (r *StoreRegistry) roomLocked(at Point, workshop bool) (int, bool) {
 	town, ok := r.town(at)
 	if !ok {
 		return 0, false
 	}
-	n := 0
+	n, workshops := 0, 0
 	for _, s := range r.stores {
 		if s.town == town {
 			n++
+			if s.workshop {
+				workshops++
+			}
 		}
 		if dist2D(at, s.at) < float64(r.spacing) {
 			return 0, false
 		}
 	}
+	if !workshop && r.perTown >= 2 && workshops == 0 {
+		n++
+	}
 	return town, n < r.perTown
 }
 
-// hasRoom reports whether a store may open at at.
-func (r *StoreRegistry) hasRoom(at Point) bool {
+// hasRoom reports whether a store, a workshop's or not, may open at at.
+func (r *StoreRegistry) hasRoom(at Point, workshop bool) bool {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	_, ok := r.roomLocked(at)
+	_, ok := r.roomLocked(at, workshop)
 	return ok
 }
 
-// claim takes the place of a store at at and reports its claim id; none
-// when it may not open there.
-func (r *StoreRegistry) claim(at Point) (int, bool) {
+// claim takes the place of a store, a workshop's or not, at at and reports
+// its claim id; none when it may not open there.
+func (r *StoreRegistry) claim(at Point, workshop bool) (int, bool) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	town, ok := r.roomLocked(at)
+	town, ok := r.roomLocked(at, workshop)
 	if !ok {
 		return 0, false
 	}
 	r.nextID++
-	r.stores[r.nextID] = storePlace{town: town, at: at}
+	r.stores[r.nextID] = storePlace{town: town, at: at, workshop: workshop}
 	return r.nextID, true
 }
 
-// release gives back the place claim took.
+// release gives back the place claim took, and drops its listing.
 func (r *StoreRegistry) release(id int) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	delete(r.stores, id)
+	r.unlistLocked(id)
 }
 
 // dist2D is the horizontal distance between a and b.
