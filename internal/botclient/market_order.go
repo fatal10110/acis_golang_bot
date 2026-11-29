@@ -398,10 +398,13 @@ func (b *Brain) chainLacks(sold bool) []buyRow {
 // startOrder starts a workshop visit at the nearest workshop in sight
 // whose owner is not cooling down and that lists the chain's recipe, when
 // the bot carries a step's materials and its fee (orderStep) and no shop
-// visit runs. It reports whether it started one. The visit is ruleMarket's:
-// legs and clicks pass the frame pacer, at most visitClicks clicks; the
-// click opens the window (0xd9) and orderAction orders from it. It looks
-// once per orderCheckGap.
+// visit runs. A workshop the market board lists out of sight in the town
+// the bot stands in (townListings) counts too, at the listing's place, and
+// is walked to (walkListed, docs/crafter-market.md 7.3); one only seen in
+// sight (chain.seen) has no place to walk to. It reports whether it
+// started one. The visit is ruleMarket's: legs and clicks pass the frame
+// pacer, at most visitClicks clicks; the click opens the window (0xd9) and
+// orderAction orders from it. It looks once per orderCheckGap.
 func (b *Brain) startOrder(now time.Time) bool {
 	c, m := &b.chain, &b.market
 	if c.recipe == 0 || b.shop.v.active() || now.Before(c.nextCheck) {
@@ -410,6 +413,7 @@ func (b *Brain) startOrder(now time.Time) bool {
 	c.nextCheck = now.Add(orderCheckGap)
 	from := b.world.Self.Position(now)
 	var best knownWorkshop
+	var bestAt Point
 	var bestDist int64
 	for _, w := range b.knownWorkshops(now) {
 		o := b.world.object(w.owner)
@@ -420,13 +424,21 @@ func (b *Brain) startOrder(now time.Time) bool {
 			best, bestDist = w, d
 		}
 	}
+	for _, l := range b.townListings(now, storeManufacture) {
+		if m.cooled.held(l.owner, now) {
+			continue
+		}
+		if w, d := b.boardWorkshop(l), dist2(from, l.at); w.lists(c.recipe) && (best.owner == 0 || d < bestDist) {
+			best, bestAt, bestDist = w, l.at, d
+		}
+	}
 	if best.owner == 0 {
 		return false
 	}
 	if _, ok := b.orderStep(best); !ok {
 		return false
 	}
-	m.v, m.workshop = npcVisit{obj: best.owner}, true
+	m.v, m.workshop = npcVisit{obj: best.owner, at: bestAt}, true
 	return true
 }
 
