@@ -51,5 +51,6 @@ func (b *Brain) startPeek(now time.Time) bool {
 	}
 	m.v = npcVisit{obj: best}
 	k.nextPeek = now.Add(p.PeekGap)
+	b.metrics.MarketPeek()
 	return true
 }

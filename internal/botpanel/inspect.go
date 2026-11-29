@@ -97,6 +97,11 @@ type inspectView struct {
 	// Valuables are a merchant's held valuables (docs/valuables/preset.md
 	// "Wiring"), absent for a bot holding none.
 	Valuables []valuableView `json:"valuables,omitempty"`
+	// Workshop is a workshop bot's market state and Project any bot's open
+	// recipe project (docs/crafter-market.md section 9), absent for a bot
+	// with none.
+	Workshop *workshopView `json:"workshop,omitempty"`
+	Project  *projectView  `json:"project,omitempty"`
 }
 
 // valuableView is one held valuable: where it is (carried, stored, or
@@ -284,6 +289,12 @@ func inspectViewOf(in botclient.Inspection, state string, cat *Catalog) inspectV
 			ID: h.TemplateID, Name: cat.itemName(h.TemplateID), Enchant: h.Enchant, Place: valuablePlace(h),
 			Carried: h.Carried, Stored: h.Stored, Rounds: h.Rounds, Ask: h.Ask, Released: h.Released,
 		})
+	}
+	if w := in.Workshop; w != nil {
+		v.Workshop = workshopViewOf(w, cat)
+	}
+	if p := in.Project; p != nil {
+		v.Project = projectViewOf(p, cat)
 	}
 	return v
 }

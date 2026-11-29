@@ -207,6 +207,15 @@ type Snapshot struct {
 	PvPDeaths     map[string]uint64 `json:"pvp_deaths_total"`
 	Duels         map[string]uint64 `json:"duels_total"`
 	PvPInterrupts map[string]uint64 `json:"pvp_interrupts_total"`
+	// The crafter market counters (docs/crafter-market.md section 9): the
+	// private stores opened by kind (sell, buy, manufacture), the workshop
+	// orders the bots placed by outcome (made, failed, missing, no_adena,
+	// no_mp, silent; every label present), the sell store rows that sold
+	// and the stores peeked at.
+	MarketStoreSessions map[string]uint64 `json:"market_store_sessions_total"`
+	MarketOrders        map[string]uint64 `json:"market_orders_total"`
+	MarketStoreSells    uint64            `json:"market_store_sells_total"`
+	MarketPeeks         uint64            `json:"market_peeks_total"`
 }
 
 // The via labels of Snapshot.ValuablesSold.
@@ -297,6 +306,9 @@ func (r *Registry) Collect(at time.Time) *Snapshot {
 	var pvp pvpSums
 	pvp.add(&sum.pvp)
 	pvp.fill(s)
+	var market marketSums
+	market.add(&sum.market)
+	market.fill(s)
 	r.collectNavCache(s)
 	for i, name := range r.rules {
 		s.Rules[name] = sum.rules[i].Load()
@@ -317,6 +329,7 @@ func (r *Registry) Last() *Snapshot {
 	}
 	s := &Snapshot{Rules: map[string]uint64{}, NavPlans: plans, NavLocates: navLocates(NavCache{}), ValuablesSold: map[string]uint64{ViaTrade: 0, ViaStore: 0}, DecodeErrors: map[string]uint64{}}
 	(&pvpSums{}).fill(s)
+	(&marketSums{}).fill(s)
 	return s
 }
 
@@ -349,6 +362,7 @@ type Bot struct {
 	valuablesDeposits, valuablesReleased    atomic.Uint64
 	valuablesHeld                           atomic.Int64
 	pvp                                     pvpCounters
+	market                                  marketCounters
 	rules                                   []atomic.Uint64 // indexed like reg.rules
 	depth                                   Histogram
 	wakeLag                                 Histogram // microseconds
@@ -357,7 +371,7 @@ type Bot struct {
 	planTime                                Histogram // microseconds
 }
 
-// fold adds src's counters, rule hits, PvP counters and histograms to b:
+// fold adds src's counters, rule hits, PvP and market counters and histograms to b:
 // every count Collect sums, and not the valuablesHeld gauge. src is a Bot of
 // b's registry, so its rules index like b's.
 func (b *Bot) fold(src *Bot) {
@@ -384,6 +398,7 @@ func (b *Bot) fold(src *Bot) {
 	b.valuablesDeposits.Add(src.valuablesDeposits.Load())
 	b.valuablesReleased.Add(src.valuablesReleased.Load())
 	b.pvp.fold(&src.pvp)
+	b.market.fold(&src.market)
 	for i := range src.rules {
 		b.rules[i].Add(src.rules[i].Load())
 	}

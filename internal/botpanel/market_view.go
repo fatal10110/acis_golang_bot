@@ -1,0 +1,113 @@
+package botpanel
+
+import (
+	"time"
+
+	"github.com/fatal10110/acis_golang_bot/internal/botclient"
+)
+
+// workshopView is a workshop bot's market state in an inspect answer: the
+// products it aims at, the materials it lacks, its recipe book, its
+// private store and the session's totals.
+type workshopView struct {
+	Targets []targetView   `json:"targets"`
+	Lacks   []materialView `json:"lacks"`
+	Book    bookView       `json:"book"`
+	// Store is the kind of the opening or open store: sell, products, buy
+	// or manufacture; empty for none, and Gain the adena it has brought in
+	// since its list went out.
+	Store string `json:"store,omitempty"`
+	Gain  int64  `json:"gain,omitempty"`
+	// Session is what the bot's stores did since it logged in, counted as
+	// each store closes (orders as they come).
+	Session sessionView `json:"session"`
+}
+
+// targetView is one product the workshop aims at.
+type targetView struct {
+	Product int32  `json:"product"`
+	Name    string `json:"name"`
+	Recipe  int32  `json:"recipe"`
+	Learned bool   `json:"learned"`
+	Value   int64  `json:"value"`
+}
+
+// materialView is a count of a template.
+type materialView struct {
+	ID    int32  `json:"id"`
+	Name  string `json:"name"`
+	Count int64  `json:"count"`
+}
+
+// bookView is the recipe book: the recipes on each page and its places.
+type bookView struct {
+	Dwarven     int   `json:"dwarven"`
+	Common      int   `json:"common"`
+	DwarvenRoom int32 `json:"dwarven_room"`
+	CommonRoom  int32 `json:"common_room"`
+}
+
+// sessionView is the session's market totals: the adena its sell stores
+// brought in, the units its buy stores took in and what they cost, the
+// orders its workshops took and the fees those brought in.
+type sessionView struct {
+	Sales  int64 `json:"sales"`
+	Bought int64 `json:"bought"`
+	Spent  int64 `json:"spent"`
+	Orders int   `json:"orders"`
+	Fees   int64 `json:"fees"`
+}
+
+// projectView is a bot's open recipe project: what it makes, its age
+// against the age it is abandoned at, and what its chain needs against the
+// stock.
+type projectView struct {
+	Recipe    int32       `json:"recipe"`
+	Product   int32       `json:"product"`
+	Name      string      `json:"name"`
+	AgeS      int64       `json:"age_s"`
+	MaxAgeS   int64       `json:"max_age_s,omitempty"`
+	Complete  bool        `json:"complete"`
+	Materials []stockView `json:"materials"`
+	Scroll    int32       `json:"scroll,omitempty"`
+}
+
+// stockView is one item of a project's chain: the units the chain uses and
+// the units carried and stored.
+type stockView struct {
+	ID    int32  `json:"id"`
+	Name  string `json:"name"`
+	Need  int64  `json:"need"`
+	Stock int64  `json:"stock"`
+}
+
+// workshopViewOf is the view of w, named by cat.
+func workshopViewOf(w *botclient.WorkshopInspection, cat *Catalog) *workshopView {
+	v := &workshopView{
+		Targets: make([]targetView, 0, len(w.Targets)),
+		Lacks:   make([]materialView, 0, len(w.Lacks)),
+		Book:    bookView{Dwarven: w.Dwarven, Common: w.Common, DwarvenRoom: w.DwarvenRoom, CommonRoom: w.CommonRoom},
+		Store:   w.Store, Gain: w.Gain,
+		Session: sessionView{Sales: w.Sales, Bought: w.Bought, Spent: w.Spent, Orders: w.Orders, Fees: w.Fees},
+	}
+	for _, t := range w.Targets {
+		v.Targets = append(v.Targets, targetView{Product: t.Product, Name: cat.itemName(t.Product), Recipe: t.Recipe, Learned: t.Learned, Value: t.Value})
+	}
+	for _, m := range w.Lacks {
+		v.Lacks = append(v.Lacks, materialView{ID: m.TemplateID, Name: cat.itemName(m.TemplateID), Count: m.Count})
+	}
+	return v
+}
+
+// projectViewOf is the view of p, named by cat.
+func projectViewOf(p *botclient.ProjectInspection, cat *Catalog) *projectView {
+	v := &projectView{
+		Recipe: p.Recipe, Product: p.Product, Name: cat.itemName(p.Product), Scroll: p.Scroll,
+		AgeS: int64(p.Age / time.Second), MaxAgeS: int64(p.MaxAge / time.Second), Complete: p.Complete,
+		Materials: make([]stockView, 0, len(p.Materials)),
+	}
+	for _, m := range p.Materials {
+		v.Materials = append(v.Materials, stockView{ID: m.TemplateID, Name: cat.itemName(m.TemplateID), Need: m.Need, Stock: m.Stock})
+	}
+	return v
+}
