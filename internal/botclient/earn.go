@@ -108,7 +108,9 @@ func (b *Brain) earnFits(s *datapack.Spot, now time.Time) bool {
 // packs that kill it.
 func (b *Brain) earnOrder(cands []spotCand, now time.Time) (rich, low []int) {
 	r, p := b.cfg.Spots, &b.persona.Spots
-	cands = slices.DeleteFunc(slices.Clone(cands), func(c spotCand) bool { return b.deathBars(&r.spots[c.i], now) })
+	if b.deathsBroke(now) {
+		cands = slices.DeleteFunc(slices.Clone(cands), func(c spotCand) bool { return b.deathBars(&r.spots[c.i], now) })
+	}
 	type paid struct {
 		c    spotCand
 		rate float64

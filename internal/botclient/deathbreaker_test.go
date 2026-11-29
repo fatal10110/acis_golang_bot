@@ -341,11 +341,11 @@ func TestDeathBreakerShipped(t *testing.T) {
 			continue
 		}
 		if i >= 0 {
-			if sp := &b.cfg.Spots.spots[i]; b.deathBars(sp, now) {
-				t.Fatalf("breaker: picks %s, which it bars", sp.Maker)
-			}
-			t.Logf("breaker: drops to %s", b.cfg.Spots.spots[i].Maker)
-			continue
+			sp := &b.cfg.Spots.spots[i]
+			all := *sp
+			all.Mobs = sp.Monsters
+			kill, die, ok := b.packFight(&all, &bd, earnMargin, &crew{})
+			t.Fatalf("breaker: picks %s (levels %d-%d, kill %.0f s, die %.0f s, ok %v) at penalty %d, want it to hold in town", sp.Maker, sp.MinLevel, sp.MaxLevel, kill, die, ok, b.world.Self.DeathPenalty)
 		}
 		t.Logf("breaker: no spot clears its stats at penalty %d: it holds in town", b.world.Self.DeathPenalty)
 	}
