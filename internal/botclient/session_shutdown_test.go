@@ -14,22 +14,32 @@ import (
 func TestSessionLateCancelEnds(t *testing.T) {
 	var clock *fakeClock
 	var cancel func()
+	var n *fakeNet
 	lag := func(closed <-chan struct{}) {
+		g := n.played[0]
 		clock.mu.Lock()
 		from := clock.fires
 		clock.mu.Unlock()
 		// Under 1s brain ticks lagFires fires spend the budget many times.
 		clock.waitFor(closed, func(_ time.Time, fires int) bool { return fires-from >= lagFires })
 		cancel()
-		clock.waitFor(closed, func(_ time.Time, fires int) bool { return fires-from >= 10*lagFires })
+		// When the goroutine that closes the brain's logout runs is up to
+		// the scheduler, so no fire count bounds it. The bound starts at the
+		// Logout: from then on only the time reaching the logout's limit
+		// ends the session.
+		clock.waitFor(closed, func(time.Time, int) bool { return g.sentOpcode(opGameLogout) })
+		clock.mu.Lock()
+		from = clock.fires
+		clock.mu.Unlock()
+		clock.waitFor(closed, func(_ time.Time, fires int) bool { return fires-from >= lagFires })
 		select {
 		case <-closed:
 		default:
 			// The hang-up after it ends the session.
-			t.Error("the session did not end after its ctx did: its timers fire, the time stands")
+			t.Error("the session did not end after its Logout: its timers fire, the time stands")
 		}
 	}
-	n := &fakeNet{games: []gameScript{{hangUp: true, lag: lag}}}
+	n = &fakeNet{games: []gameScript{{hangUp: true, lag: lag}}}
 	b, c, ctx := startBot(t, true, n)
 	clock, cancel = c, n.cancel
 	if err := runBot(ctx, b, clock); err != nil {
