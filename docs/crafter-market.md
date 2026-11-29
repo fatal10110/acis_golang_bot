@@ -505,7 +505,7 @@ session's sales, buys, orders and fees, and any bot's open project. Counters:
 
 - **Gear multisells** (the D-weapon upgrade with D crystals and adena, `D/multisell/1001.xml`; the
   crystal and quest-item exchanges) are another C-grade source the bots do not use. Not in this
-  plan; to be filed as its own issue.
+  plan: #776 (M8).
 - **No offline store** on the server: not needed here (bots stay online while their store runs),
   so not filed as a server gap.
 - **Recipe scrolls are on no spawned NPC's list**: the datapack's choice, not a server gap; the
