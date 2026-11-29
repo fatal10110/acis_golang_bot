@@ -473,7 +473,8 @@ const (
 // once per answer it waits for, and StorePolicy.Retry spaces the openings.
 // RequestPrivateStoreBuy has none either: a store visit sends one per
 // PrivateStoreListSell it opened, and MarketPolicy.Cooldown spaces the
-// visits to one store. RequestRecipeBookOpen has none either: the recipe errand sends one per
+// visits to one store. A peek (startPeek) is such a visit, its clicks
+// through the frame pacer, at most one per MarketPolicy.PeekGap. RequestRecipeBookOpen has none either: the recipe errand sends one per
 // page it waits for (recipeReplyTimeout). RequestHennaEquip and
 // RequestHennaUnequip have none either (network/henna.go): the dye errand
 // sends one per answer it waits for (dyeReplyTimeout), and a refused or
@@ -742,6 +743,7 @@ func (b *Brain) decide(now time.Time) (string, Action) {
 	}
 	b.syncValuables(now)
 	b.endStaleRound(now)
+	b.listingsTick(now)
 	b.summonReady = b.summonGate()
 	b.karmaTick(now)
 	karma := b.world.Self.Karma > 0

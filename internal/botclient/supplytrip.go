@@ -499,7 +499,8 @@ func (b *Brain) shed() int64 {
 }
 
 // gearPaid reports whether the adena the bot carries past the gear tier's
-// floor pays its gear goal at the cheapest base prices (gearGoal), and the
+// floor pays its merchant gear goal at the cheapest base prices (shopGoal:
+// a piece only stores sell never sends it to town), and the
 // goal fits under the half-speed band on top of the load it carries now
 // (loadFits), as the shop errand's gearWants requires: a goal it would not
 // buy never sends it to town.
@@ -507,7 +508,7 @@ func (b *Brain) gearPaid() bool {
 	if !b.persona.Gear.Buy {
 		return false
 	}
-	goal, _ := b.gearGoal()
+	goal := b.shopGoal()
 	if len(goal) == 0 || !b.loadFits(oneEach(goal)...) {
 		return false
 	}

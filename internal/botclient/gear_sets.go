@@ -326,17 +326,18 @@ func (b *Brain) wearPool() map[int32]Item {
 	return pool
 }
 
-// shopPool is wearPool with every armor piece merchants sell that the bot
-// does not carry, a zero object id marking it to buy (GearPolicy.Buy).
+// shopPool is wearPool with every armor piece merchants sell, or a store
+// lists (planPieces, piecePrice), that the bot does not carry, a zero
+// object id marking it to buy (GearPolicy.Buy).
 func (b *Brain) shopPool() map[int32]Item {
 	pool := b.wearPool()
 	if pool == nil || !b.persona.Gear.Buy {
 		return pool
 	}
 	m := b.cfg.Travel
-	for _, id := range m.shopGear {
+	for _, id := range b.planPieces() {
 		g := m.gear[id]
-		if s := slotOf(g.part); s < slotShield || s > slotFeet || m.cheapest[id] <= 0 || b.gear.refused[id] || g.grade > b.gearGrade() {
+		if s := slotOf(g.part); s < slotShield || s > slotFeet || b.piecePrice(id) <= 0 || b.gear.refused[id] || g.grade > b.gearGrade() {
 			continue
 		}
 		if _, ok := pool[id]; !ok {
