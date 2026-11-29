@@ -16,6 +16,8 @@ export interface Live {
   character?: string;
   class_id: number;
   level: number;
+  /** The death penalty level (EtcStatusUpdate); 0 for none. */
+  death_penalty: number;
   hp: number;
   max_hp: number;
   mp: number;
