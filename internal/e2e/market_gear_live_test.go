@@ -56,7 +56,10 @@ func TestLiveMarketGear(t *testing.T) {
 	board := marketBoard(travel)
 	gm := enterGM(t, ctx, tg)
 	wsAcc, _ := tg.Account("mkg", 1)
-	custAcc, _ := tg.Account("mkg", 2)
+	// The third account, not the second: the second's character became a
+	// Paladin in an early run, and a class the GM cannot set back never
+	// wants the shield (TestMarketScenarioGoals).
+	custAcc, _ := tg.Account("mkg", 3)
 	strip(t, ctx, tg, gm, with(items, append(slices.Clone(consumables), towerShield, swordOfRevolution)...), custAcc, &botclient.HumanFighter,
 		stripEnd{adena: gearCustAdena, level: gearCustLevel}, swordOfRevolution, squiresShirt, squiresPants)
 

@@ -20,7 +20,7 @@ func TestMarketScenarioGoals(t *testing.T) {
 		t.Fatal(err)
 	}
 	const (
-		falchion, boneShield, squireShirt, squirePants = 68, 625, 1146, 1147
+		falchion, boneShield, squireShirt, squirePants  = 68, 625, 1146, 1147
 		hardShirt, hardGaiters, towerShield, revolution = 27, 33, 103, 129
 	)
 	tests := []struct {
