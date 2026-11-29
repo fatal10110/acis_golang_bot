@@ -6,6 +6,7 @@ export function live(over: Partial<Live> = {}): Live {
     state: "online",
     class_id: 0,
     level: 1,
+    death_penalty: 0,
     hp: 50,
     max_hp: 100,
     mp: 20,

@@ -37,6 +37,21 @@ describe("BotsTable", () => {
     expect(screen.getByText("farm / go Wolves")).toBeInTheDocument();
   });
 
+  it("shows the death penalty beside the level only when raised", () => {
+    render(
+      <BotsTable
+        bots={[
+          bot("hz1", { online: true, live: live({ level: 40, death_penalty: 2 }) }),
+          bot("hz2", { online: true, live: live({ level: 41 }) }),
+        ]}
+        names={names}
+        onBulk={vi.fn()}
+      />,
+    );
+    expect(screen.getByText("DP 2")).toBeInTheDocument();
+    expect(screen.queryAllByText(/^DP /)).toHaveLength(1);
+  });
+
   it("sorts by a column, both ways, accounts in natural order", async () => {
     const user = userEvent.setup();
     render(<BotsTable bots={bots} names={names} onBulk={vi.fn()} />);
