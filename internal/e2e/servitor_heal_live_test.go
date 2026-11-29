@@ -12,26 +12,14 @@ import (
 )
 
 // The servitor heal scenario's seed (aCis_datapack/data/xml):
-//   - classWarlockID is the Warlock (classes), the summoner row (WK) whose
-//     kit switches Transfer Pain on in a fight while its servitor is out;
-//     classHumanMysticID the class the run character is set back to.
-//   - skillTransferPain is Transfer Pain (skills/1200-1299.xml 1262), a
-//     toggle: level 5 moves 50 % of every hit another creature lands on the
-//     owner onto its servitor within reach, never taking the servitor
-//     under 1 HP (model/actor/player/character_stats.go
-//     shareDamageWithServitor).
 //   - skillWindStrike is Wind Strike (skills/1100-1199.xml 1177): the
-//     owner's only nuke, cast from where it stands.
+//     summoner's only nuke, cast from where it stands.
 //   - goraWerewolf is a level 16 monster (npcs/20000-20999.xml 20012) of
 //     the server's WarriorAggressive AI (script/ai/warrior/aggressive.go):
 //     it attacks the players and summons it sees.
 const (
-	classWarlockID     = 14
-	classHumanMysticID = 10
-	skillTransferPain  = 1262
-	transferPainLevel  = 5
-	skillWindStrike    = 1177
-	goraWerewolf       = 20012
+	skillWindStrike = 1177
+	goraWerewolf    = 20012
 )
 
 // healField is the Elven Forest's teleport point (teleports.xml): open
@@ -51,18 +39,17 @@ const (
 	healWait  = 45 * time.Second
 )
 
-// TestLiveServitorHeal runs a brain-run summoner through a fight to its
+// TestLiveServitorHeal runs a brain-run summoner through fights to its
 // servitor's heal (#768): a Human Mystic recalled to healField, then set
-// to level 40 and Warlock by the GM and given Summon Kat the Cat level 5,
-// Servitor Heal, Transfer Pain, Wind Strike and Crystal D, with Kat the Cat
-// as its summon, Servitor Heal as its servitor heal, Wind Strike as its
-// rotation and ServitorHealHP 100. It never walks: an owner that walks
-// loses sight of its servitor (fatal10110/acis_golang#5589). Once its
-// servitor is out the GM spawns aggressive werewolves on it, a wave at a
-// time. Checked live:
-//   - the brain's attack order (RequestActionUse 22) onto a werewolf it
-//     fights, from its guard or its fight step, followed by the
-//     servitor's swing at a werewolf, with no refusal (SystemMessage 1864);
+// to level 40 by the GM and given Summon Kat the Cat level 5, Servitor
+// Heal, Wind Strike and Crystal D, with Kat the Cat as its summon, Servitor
+// Heal as its servitor heal, Wind Strike as its rotation and
+// ServitorHealHP 100. It never walks: an owner that walks loses sight of
+// its servitor (fatal10110/acis_golang#5589). Once its servitor is out the
+// GM spawns aggressive werewolves on it, a wave at a time. Checked live:
+//   - the brain's attack order (RequestActionUse 22) onto a werewolf, from
+//     its guard or its fight step, followed by the servitor's swing at a
+//     werewolf, with no refusal (SystemMessage 1864);
 //   - Servitor Heal landing on the servitor (MagicSkillLaunched on it)
 //     after the servitor lost HP.
 //
@@ -70,9 +57,8 @@ const (
 // takes Kat the Cat's 2673 HP under the default 50 % kills a level 40
 // summoner first, so the seed is the persona's threshold: at 100 any HP
 // the servitor misses is a heal once the fight is over (in combat the
-// rule waits for half of it, botclient TestServitorHeal), and Transfer
-// Pain moves half of what the werewolves land on the owner onto the
-// servitor whichever of the two they go for.
+// rule waits for half of it, botclient TestServitorHeal). The werewolves
+// go for the servitor too, on sight or for the hate of its swings.
 func TestLiveServitorHeal(t *testing.T) {
 	t.Parallel()
 	tg := Live(t, NeedGM, NeedDatapack)
@@ -105,9 +91,6 @@ func TestLiveServitorHeal(t *testing.T) {
 		// travel map's skills, as cmd/bots' bots have it.
 		brain: func(cfg *botclient.BrainConfig) { cfg.Travel = travel },
 	})
-	// Cleanups run last first: the level goes back to 1 next to the
-	// character, then its class to the Human Mystic it was made as.
-	t.Cleanup(func() { backToMystic(t, gm, f) })
 	t.Cleanup(func() { backToLevel1(t, gm, f) })
 	t.Cleanup(func() { forgetKilled(gm, f) })
 
@@ -122,10 +105,8 @@ func TestLiveServitorHeal(t *testing.T) {
 	})
 	gmOn(t, ctx, gm, f,
 		"set level "+fmt.Sprint(summonerLevel),
-		fmt.Sprintf("set class %d", classWarlockID),
 		fmt.Sprintf("skill set %d %d", skillSummonKat, summonKatLevel),
 		fmt.Sprintf("skill set %d 1", skillServitorHeal),
-		fmt.Sprintf("skill set %d %d", skillTransferPain, transferPainLevel),
 		fmt.Sprintf("skill set %d 1", skillWindStrike),
 		fmt.Sprintf("give %d 20", crystalD),
 		"heal",
@@ -163,8 +144,8 @@ func TestLiveServitorHeal(t *testing.T) {
 			return h.allDead(pack)
 		})
 		forgetKilled(gm, f)
-		t.Logf("wave %d killed: %d orders 22, servitor swung after one %v, servitor HP down to %d/%d, %d Transfer Pain casts",
-			wave, h.orders, h.struck, h.lowest, h.maxHP, h.transferPain)
+		t.Logf("wave %d killed: %d orders 22, servitor swung after one %v, servitor HP down to %d/%d",
+			wave, h.orders, h.struck, h.lowest, h.maxHP)
 		h.await(ctx, t, f.watch, time.Now().Add(healWait))
 	}
 	if h.orders == 0 {
@@ -197,7 +178,6 @@ type healRun struct {
 	orders, orderAt int
 	struck          bool
 	dead            map[int32]bool
-	transferPain    int
 	// hurtAt is the servitor's HP when a heal went out on it hurt; heals
 	// counts the Servitor Heal casts on it; landed tells one landed on it
 	// hurt.
@@ -262,10 +242,7 @@ func (h *healRun) scan(t *testing.T, w *Watch) {
 			if e.CasterID != h.self {
 				break
 			}
-			switch {
-			case e.SkillID == skillTransferPain:
-				h.transferPain++
-			case e.SkillID == skillServitorHeal && e.TargetID == h.servitor:
+			if e.SkillID == skillServitorHeal && e.TargetID == h.servitor {
 				h.heals++
 				if h.hp < h.maxHP && h.hurtAt == 0 {
 					h.hurtAt = h.hp
@@ -308,14 +285,4 @@ func (h *healRun) await(ctx context.Context, t *testing.T, w *Watch, due time.Ti
 func near(p, q botclient.Point, r int64) bool {
 	dx, dy := int64(p.X-q.X), int64(p.Y-q.Y)
 	return dx*dx+dy*dy <= r*r
-}
-
-// backToMystic sets f's class back to the Human Mystic its character was
-// made as, the GM next to it (backToLevel1 brought it there).
-func backToMystic(t *testing.T, gm *GMClient, f *farmer) {
-	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
-	defer cancel()
-	if err := gm.OnTarget(ctx, f.id, fmt.Sprintf("set class %d", classHumanMysticID)); err != nil {
-		t.Logf("cleanup: class of %s: %v", f.name, err)
-	}
 }
