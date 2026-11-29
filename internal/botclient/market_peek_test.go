@@ -75,12 +75,12 @@ func TestPeekBuysStoreGear(t *testing.T) {
 }
 
 // mithrilShirt is a C-grade light chest (aCis_datapack items 0300-0399)
-// no merchant of the peek tests sells; shirtPrice is what a store lists it
-// at, under 1.5 times its reference price, 379000.
-const (
-	mithrilShirt int32 = 397
-	shirtPrice         = 450000
-)
+// no merchant of the peek tests sells.
+const mithrilShirt int32 = 397
+
+// shirtPrice is what a store lists the Mithril Shirt at: under 1.5 times
+// its reference price, 379000.
+const shirtPrice = 450000
 
 // TestPeekGrade reads a store list with a C-grade Mithril Shirt, a piece
 // no merchant sells, under its cap: the grade filter applies to a market
