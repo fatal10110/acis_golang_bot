@@ -1,0 +1,486 @@
+package botclient
+
+import (
+	"maps"
+	"math"
+	"slices"
+	"time"
+
+	"github.com/fatal10110/acis_golang_bot/internal/craftplan"
+	"github.com/fatal10110/acis_golang_bot/internal/datapack"
+)
+
+const (
+	// workshopStepTimeout bounds how long the town spell's look or stock
+	// request waits for its turn in the private request queue before the
+	// spell goes on without it.
+	workshopStepTimeout = 5 * time.Minute
+	// workshopCrafts is how many of the best targets one town spell stocks
+	// the materials of.
+	workshopCrafts = 3
+)
+
+// WorkshopPolicy is the workshop crafter outside a clan
+// (docs/crafter-market.md section 1): its rotation between hunting spells
+// at a spot and town spells, which stock its crafts from its private
+// warehouse. Every value is a configurable default (D6).
+type WorkshopPolicy struct {
+	// HuntMin and HuntMax bound the hunting spell, TownMin and TownMax the
+	// town spell; TownMax 0 plays no workshop.
+	HuntMin, HuntMax time.Duration
+	TownMin, TownMax time.Duration
+	// Reach is how far from where its town spell began the private
+	// warehouse keeper of the spell's look and stock may stand.
+	Reach int32
+}
+
+// WorkshopPersona is the workshop crafter (D52, docs/crafter-market.md
+// section 1): a Dwarven Fighter in the Crafter role on the crafter line
+// (Create Item, Artisan and Warsmith), which declines every clan
+// invitation (JoinClan nil), keeps its valuables off (products are priced
+// and sold by the market plan, not by D31-D34 rounds) and rotates between
+// hunting spells of 30-60 minutes and town spells of 20-40 (D57 Q2) with no
+// gatekeeper hop. A Crafter-role bot takes no part in a bot party (D26,
+// D52).
+func WorkshopPersona() Persona {
+	p := DefaultPersona()
+	p.Role = RoleCrafter
+	crafterLine(&p)
+	p.JoinClan = nil
+	p.Valuables = ValuablePolicy{}
+	p.Workshop = WorkshopPolicy{
+		HuntMin: 30 * time.Minute, HuntMax: 60 * time.Minute,
+		TownMin: 20 * time.Minute, TownMax: 40 * time.Minute,
+		Reach: 8000,
+	}
+	return p
+}
+
+// workshopStep is where a town spell stands.
+type workshopStep uint8
+
+const (
+	// wsLook: the session's first look at the private warehouse.
+	wsLook workshopStep = iota
+	// wsStock: the stock request (workshopStock).
+	wsStock
+	// wsSessions: the store sessions, one kind at a time until the spell
+	// ends: the first session kind (#789) wires its sessionSelector here.
+	wsSessions
+)
+
+// workshopCycle is the workshop's rotation and town spell (rule
+// "workshop"). The town spell starts when the bot is in town with its
+// hunting spell over (the supply trip home, causeWorkshop, or a death) and
+// claims no spot (ruleSpot); its end starts the hunting spell, whose walk
+// back to a spot is the trip's return leg. It is owned by the brain
+// goroutine; every time is the injected clock's.
+type workshopCycle struct {
+	// town is set during the town spell; until is when the spell under way
+	// ends, zero before the first decision.
+	town  bool
+	until time.Time
+	// step is the town spell's step, anchor where the bot stood when it
+	// began (the private requests' Anchor), deadline when a request
+	// still queued is given up, queued set once the stock request went in
+	// the queue.
+	step     workshopStep
+	anchor   Point
+	deadline time.Time
+	queued   bool
+	// keep is the keep hook's sets, computed for planKey.
+	keep    workshopKeep
+	planKey workshopKey
+	planned bool
+	// scrolls maps each recipe scroll template to the recipes it teaches,
+	// built on first use.
+	scrolls map[int32][]int32
+	// refused are the scrolls whose learning the server refused this
+	// session: stock to sell (D57 Q5), not learned again.
+	refused map[int32]bool
+}
+
+// workshopKeep are the keep hook's templates (docs/crafter-market.md
+// section 2): materials every material of a learned target's chain, base
+// the base materials among them (what the buy store may list, one unit
+// carried), products the learned targets' products.
+type workshopKeep struct {
+	materials, base, products map[int32]bool
+}
+
+// workshopKey is what the keep sets are computed from: the book's pages and
+// the craft levels.
+type workshopKey struct {
+	dwarven, common           int
+	dwarvenLevel, commonLevel int32
+}
+
+// workshops reports whether the brain plays the workshop: its persona has
+// town spells and the travel map is there.
+func (b *Brain) workshops() bool {
+	return b.persona.Workshop.TownMax > 0 && b.cfg.Travel != nil
+}
+
+// workshopRotate advances the workshop's rotation at now and reports
+// whether the bot is in its town spell. The first decision starts a town
+// spell in town, else a hunting spell; a town spell over starts the hunting
+// spell (without a spot registry the next town spell); a hunting spell over
+// with the bot in town starts the town spell. False for a brain that plays
+// no workshop.
+func (b *Brain) workshopRotate(now time.Time) bool {
+	if !b.workshops() {
+		return false
+	}
+	c, p := &b.ws, &b.persona.Workshop
+	switch {
+	case c.until.IsZero():
+		if b.cfg.Spots == nil || b.inTown(now) {
+			b.townSpell(now)
+		} else {
+			c.until = now.Add(b.spell(p.HuntMin, p.HuntMax))
+		}
+	case c.town && !now.Before(c.until):
+		if b.cfg.Spots == nil {
+			b.townSpell(now)
+			break
+		}
+		c.town, c.until = false, now.Add(b.spell(p.HuntMin, p.HuntMax))
+		b.wh.queue.put(sourceWorkshop, WarehouseRequest{})
+	case !c.town && !now.Before(c.until) && b.inTown(now):
+		b.townSpell(now)
+	}
+	return c.town
+}
+
+// townSpell starts a town spell at now: no spot, and its steps from the
+// look.
+func (b *Brain) townSpell(now time.Time) {
+	c, p := &b.ws, &b.persona.Workshop
+	c.town, c.until = true, now.Add(b.spell(p.TownMin, p.TownMax))
+	c.step, c.anchor, c.deadline, c.queued = wsLook, b.world.Self.Position(now), now.Add(workshopStepTimeout), false
+	b.wh.queue.put(sourceWorkshop, WarehouseRequest{})
+	b.leaveSpot()
+}
+
+// huntOver reports whether a workshop's hunting spell is over at now: the
+// supply trip's workshop cause (causeWorkshop).
+func (b *Brain) huntOver(now time.Time) bool {
+	c := &b.ws
+	return b.workshops() && b.cfg.Spots != nil && !c.town && !c.until.IsZero() && !now.Before(c.until)
+}
+
+// ruleWorkshop is the workshop's rule 9 errand "workshop"
+// (docs/crafter-market.md section 1), after "craft": in its town spell it
+// queues the session's first look at the private warehouse, then the stock
+// request (workshopStock), as sourceWorkshop requests of the private queue
+// that rule "warehouse" runs; recipe scrolls are rule "recipe"'s
+// (workshopLearn). It sends nothing itself and holds no turn: the store
+// sessions that will (#789-#791) are bound by the store kinds' pacing.
+func (b *Brain) ruleWorkshop(now time.Time) (Action, bool) {
+	if !b.workshops() || b.world.Self.InCombat || !b.workshopRotate(now) {
+		return Action{}, false
+	}
+	c, e := &b.ws, &b.wh
+	if c.step == wsLook {
+		switch {
+		case e.private.Known:
+			e.queue.put(sourceWorkshop, WarehouseRequest{})
+			c.step, c.deadline = wsStock, now.Add(workshopStepTimeout)
+		case now.Before(c.deadline):
+			// Queued again from its own state each tick until it ran.
+			e.queue.put(sourceWorkshop, b.workshopRequest(WarehouseRequest{Look: true}))
+			return Action{}, false
+		default:
+			e.queue.put(sourceWorkshop, WarehouseRequest{})
+			c.step = wsSessions
+		}
+	}
+	if c.step == wsStock {
+		switch {
+		case !c.queued:
+			b.readBoard(now)
+			req := b.workshopStock()
+			if req.empty() {
+				c.step = wsSessions
+				break
+			}
+			e.queue.put(sourceWorkshop, b.workshopRequest(req))
+			c.queued = true
+		case e.running && e.from == sourceWorkshop:
+			// The errand runs it.
+		case !e.queue[sourceWorkshop].empty() && now.Before(c.deadline):
+			// It waits its turn.
+		default:
+			e.queue.put(sourceWorkshop, WarehouseRequest{})
+			c.step = wsSessions
+		}
+	}
+	return Action{}, false
+}
+
+// workshopRequest is req at the private keeper nearest where the town
+// spell began.
+func (b *Brain) workshopRequest(req WarehouseRequest) WarehouseRequest {
+	req.Anchor, req.Reach = b.ws.anchor, b.persona.Workshop.Reach
+	return req
+}
+
+// workshopStock is the town spell's stock request (docs/crafter-market.md
+// section 1, step 1): withdraw what the chains of this spell's crafts take
+// that the bot does not carry (the best workshopCrafts learned targets the
+// stock covers), deposit the keep hook's materials no such chain takes, and
+// keep one unit of every base material carried, withdrawing one when none
+// is: what the buy store may list (#791).
+func (b *Brain) workshopStock() WarehouseRequest {
+	keep := b.workshopKeep()
+	carried := b.craftStock()
+	stock := make(map[int32]int64)
+	for _, r := range b.wh.private.Contents {
+		stock[r.TemplateID] += int64(r.Count)
+	}
+	in := b.workshopInput(carried, stock)
+	// left is the stock the crafts picked so far leave: each next craft is
+	// checked against it, so two crafts never count the same material.
+	left := in
+	left.Inventory, left.Stock = maps.Clone(carried), maps.Clone(stock)
+	takes := make(map[int32]int64)
+	crafts := 0
+	for _, t := range craftplan.Targets(in, b.workshopGear()) {
+		if crafts == workshopCrafts {
+			break
+		}
+		if !t.Learned {
+			continue
+		}
+		need, ok := craftplan.Shortfall(left, craftplan.DefaultConfig(), t.Recipe, 1)
+		if !ok || need.Exhausted || slices.ContainsFunc(need.Lacks, func(g datapack.Ingredient) bool { return g.ItemID != adenaID }) {
+			continue
+		}
+		for _, g := range need.Takes {
+			id, n := g.ItemID, int64(g.Count)
+			takes[id] += n
+			from := min(n, left.Inventory[id])
+			left.Inventory[id] -= from
+			left.Stock[id] = max(0, left.Stock[id]-(n-from))
+		}
+		crafts++
+	}
+	var req WarehouseRequest
+	withdrawn := make(map[int32]bool)
+	for _, id := range slices.Sorted(maps.Keys(takes)) {
+		if n := min(stock[id], takes[id]-carried[id]); n > 0 {
+			req.Withdraw = append(req.Withdraw, WarehouseRow{TemplateID: id, Count: rowCount(n)})
+			withdrawn[id] = true
+		}
+	}
+	for _, id := range slices.Sorted(maps.Keys(keep.base)) {
+		if carried[id] == 0 && !withdrawn[id] && stock[id] > 0 {
+			req.Withdraw = append(req.Withdraw, WarehouseRow{TemplateID: id, Count: 1})
+		}
+	}
+	for _, id := range slices.Sorted(maps.Keys(carried)) {
+		if !keep.materials[id] || keep.products[id] || b.recipeScroll(id) {
+			continue
+		}
+		hold := takes[id]
+		if keep.base[id] {
+			hold = max(hold, 1)
+		}
+		if n := carried[id] - hold; n > 0 {
+			req.Deposit = append(req.Deposit, WarehouseRow{TemplateID: id, Count: rowCount(n)})
+		}
+	}
+	return req
+}
+
+// rowCount is n as a warehouse row's count, at most the largest int32.
+func rowCount(n int64) int32 { return int32(min(n, math.MaxInt32)) }
+
+// workshopInput is the planner's own-stock input (craftplan.Input.Stock):
+// inventory and stock, the recipes and reference prices, the book with its
+// room (bookRoom) and the craft levels.
+func (b *Brain) workshopInput(inventory, stock map[int32]int64) craftplan.Input {
+	m, book := b.cfg.Travel, &b.world.Recipes
+	dwarven, common := b.bookRoom()
+	return craftplan.Input{
+		Inventory: inventory, Stock: stock, Recipes: m.recipes, Prices: m.prices,
+		Book:         slices.Concat(book.Dwarven, book.Common),
+		DwarvenLevel: b.world.Skills[skillCreateItem].Level, CommonLevel: b.world.Skills[skillCommonCraft].Level,
+		DwarvenLimit: int(dwarven), CommonLimit: int(common),
+		MaxMP: b.world.Self.MaxMP,
+	}
+}
+
+// bookRoom is each recipe book page's places: ExStorageMaxCount's
+// (World.Self.StorageLimits) once the server sent it, else recipeBookRoom.
+func (b *Brain) bookRoom() (dwarven, common int32) {
+	l := &b.world.Self.StorageLimits
+	dwarven, common = l.DwarfRecipe, l.CommonRecipe
+	if dwarven <= 0 {
+		dwarven = recipeBookRoom
+	}
+	if common <= 0 {
+		common = recipeBookRoom
+	}
+	return dwarven, common
+}
+
+// workshopGear is the targets' candidate products (craftplan.Targets): the
+// travel map's weapons and armor, any grade (D57 Q7), each weighted 1 plus
+// the market board's demand pieces naming it.
+func (b *Brain) workshopGear() map[int32]int64 {
+	gear := make(map[int32]int64, len(b.cfg.Travel.gear))
+	for id := range b.cfg.Travel.gear {
+		gear[id] = 1
+	}
+	for _, d := range b.board.demand {
+		if _, ok := gear[d.item]; ok {
+			gear[d.item]++
+		}
+	}
+	return gear
+}
+
+// workshopKeep are the keep hook's sets, computed again when the book or a
+// craft level changed: for every learned target, the materials of its chain
+// planned from no stock, so the base ones are its shortfall.
+func (b *Brain) workshopKeep() workshopKeep {
+	c, m, book := &b.ws, b.cfg.Travel, &b.world.Recipes
+	key := workshopKey{
+		dwarven: len(book.Dwarven), common: len(book.Common),
+		dwarvenLevel: b.world.Skills[skillCreateItem].Level, commonLevel: b.world.Skills[skillCommonCraft].Level,
+	}
+	if c.planned && c.planKey == key {
+		return c.keep
+	}
+	c.planned, c.planKey = true, key
+	k := workshopKeep{materials: make(map[int32]bool), base: make(map[int32]bool), products: make(map[int32]bool)}
+	in := b.workshopInput(map[int32]int64{}, map[int32]int64{})
+	for _, t := range craftplan.Targets(in, b.workshopGear()) {
+		if !t.Learned {
+			continue
+		}
+		k.products[t.Product] = true
+		need, ok := craftplan.Shortfall(in, craftplan.DefaultConfig(), t.Recipe, 1)
+		if !ok {
+			continue
+		}
+		for _, g := range need.Lacks {
+			if g.ItemID != adenaID {
+				k.materials[g.ItemID], k.base[g.ItemID] = true, true
+			}
+		}
+		for _, s := range need.Steps {
+			for _, g := range m.recipes[s.Recipe].Materials {
+				if g.ItemID != adenaID {
+					k.materials[g.ItemID] = true
+				}
+			}
+		}
+	}
+	c.keep = k
+	return k
+}
+
+// recipeScroll reports whether template t is a recipe scroll of the travel
+// map.
+func (b *Brain) recipeScroll(t int32) bool {
+	_, ok := b.workshopScrolls()[t]
+	return ok
+}
+
+// workshopScrolls maps each recipe scroll template to the recipes it
+// teaches, built on first use.
+func (b *Brain) workshopScrolls() map[int32][]int32 {
+	c := &b.ws
+	if c.scrolls == nil {
+		c.scrolls = make(map[int32][]int32)
+		for _, id := range slices.Sorted(maps.Keys(b.cfg.Travel.recipes)) {
+			if s := b.cfg.Travel.recipes[id].ScrollID; s != 0 {
+				c.scrolls[s] = append(c.scrolls[s], id)
+			}
+		}
+	}
+	return c.scrolls
+}
+
+// wireWorkshop wraps the persona's keep hook (Holds) with the workshop's
+// (workshopHold), after the persona's own.
+func (b *Brain) wireWorkshop() {
+	holds := b.persona.Holds
+	b.persona.Holds = func(w *World, it Item) Hold {
+		var h Hold
+		if holds != nil {
+			h = holds(w, it)
+		}
+		return Hold{Keep: h.Keep || b.workshopHold(it), NoWear: h.NoWear}
+	}
+}
+
+// workshopHold is the workshop's keep hook (docs/crafter-market.md section
+// 2): every recipe scroll, learnable or not (one it cannot register is
+// stock to sell, D57 Q5), every material of a learned target's chain, and
+// the learned targets' products until listed.
+func (b *Brain) workshopHold(it Item) bool {
+	if !b.workshops() || b.cfg.Travel.recipes == nil {
+		return false
+	}
+	t := it.TemplateID
+	k := b.workshopKeep()
+	return b.recipeScroll(t) || k.materials[t] || k.products[t]
+}
+
+// workshopLearn is the workshop's recipe scroll for rule "recipe", 0 for
+// none: the first carried scroll, by template, of a recipe not in the book
+// whose level its craft reaches, with room on its page (bookRoom) and not
+// refused this session. last is the errand's last attempt: a lasting
+// refusal (learnLasting) marks its scroll refused; a passing one (the book
+// open refused mid-cast, the book locked by an open manufacture store)
+// leaves it to the errand's next attempt, after learnRetry.
+func (b *Brain) workshopLearn(last LearnResult) int32 {
+	if !b.workshops() || b.cfg.Travel.recipes == nil {
+		return 0
+	}
+	c := &b.ws
+	if last.Outcome == LearnRefused && last.Scroll != 0 && slices.Contains(learnLasting, last.Msg) {
+		if c.refused == nil {
+			c.refused = make(map[int32]bool)
+		}
+		c.refused[last.Scroll] = true
+	}
+	scrolls := b.workshopScrolls()
+	carried := make(map[int32]bool)
+	for _, it := range b.world.Inventory.Items {
+		if _, ok := scrolls[it.TemplateID]; ok && !c.refused[it.TemplateID] {
+			carried[it.TemplateID] = true
+		}
+	}
+	for _, s := range slices.Sorted(maps.Keys(carried)) {
+		if slices.ContainsFunc(scrolls[s], b.learnable) {
+			return s
+		}
+	}
+	return 0
+}
+
+// learnLasting are the learn refusals that hold for the session (server
+// craft/craft.go Register): the recipe is in the book, no craft ability for
+// its page, the Create Item level is below the recipe's, the page is full.
+// msgCantAlterRecipeBook (a manufacture store is open) and
+// msgNoRecipeBookWhileCasting pass.
+var learnLasting = []int32{
+	msgRecipeAlreadyRegistered, msgCantRegisterNoAbilityToCraft,
+	msgCreateLvlTooLowToRegister, msgUpToS1RecipesCanRegister,
+}
+
+// learnable reports whether the bot can register recipe id: not in the
+// book, its craft at the recipe's level or above, a place left on its page.
+func (b *Brain) learnable(id int32) bool {
+	r, book := b.cfg.Travel.recipes[id], &b.world.Recipes
+	dwarven, common := b.bookRoom()
+	lvl, page, room := b.world.Skills[skillCommonCraft].Level, len(book.Common), common
+	if r.Dwarven {
+		lvl, page, room = b.world.Skills[skillCreateItem].Level, len(book.Dwarven), dwarven
+	}
+	return !book.Has(id) && lvl > 0 && r.Level <= lvl && int32(page) < room
+}
