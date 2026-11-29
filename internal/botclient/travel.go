@@ -153,6 +153,10 @@ type TravelMap struct {
 	// anything is worth (indexKillValues): what the earning mode ranks
 	// spots by (earnRate, #527).
 	killValues map[int32]float64
+	// drops are the items of each NPC template's DROP categories with their
+	// expected count a kill (indexDrops): what the hunt values a spot's
+	// wanted drops by (huntValues, #788).
+	drops map[int32][]itemDrop
 	// products maps the lower-case name of each recipe product to its
 	// template (indexProductNames): what a craft order names. itemNames
 	// maps each such product and every priced template to its name: the
@@ -235,6 +239,7 @@ func NewTravelMap(dp *datapack.Datapack, supply SupplyConfig) *TravelMap {
 	m.aggro = indexAggro(dp.NPCs)
 	m.servitors = indexServitors(dp.NPCs)
 	m.killValues = indexKillValues(dp.NPCs, dp.Prices)
+	m.drops = indexDrops(dp.NPCs)
 	m.products, m.itemNames = indexProductNames(dp.Recipes, dp.Items, dp.EtcItems)
 	for id, name := range dp.Names {
 		if _, ok := m.itemNames[id]; !ok {
