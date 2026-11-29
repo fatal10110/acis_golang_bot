@@ -401,13 +401,15 @@ func (b *Brain) offerCap(w want, id, ref int32) (int64, bool) {
 // is never overfilled) and the adena allows, the project tier's rows
 // together at most its ProjectShare of the adena past its floor when it
 // starts (projectShare); of the gear, one piece per slot, and a piece of the planned set (gearGoal) only
-// with the rest of the set still paid at its price (piecePrice). A package
+// with the rest of the set still paid at its price (piecePrice), but for a
+// piece of the slot the open project's product fills (unsaved). A package
 // store sells only its whole list: nothing is bought from one.
 func (b *Brain) marketRows(l PrivateStoreListSell) []storeRow {
 	if l.Packaged {
 		return nil
 	}
 	_, set := b.gearGoal()
+	saved := b.unsaved(set) // the set's pieces the rest reserve holds
 	var spent int64
 	share := int64(-1) // the project tier's adena left, set at its first row
 	var rows []storeRow
@@ -423,7 +425,7 @@ func (b *Brain) marketRows(l PrivateStoreListSell) []storeRow {
 		}
 		var rest int64 // the planned set's pieces still to buy after this one
 		if slices.Contains(set, w.Item) {
-			for _, id := range set {
+			for _, id := range saved {
 				if id != w.Item && !slices.Contains(got, id) {
 					rest += b.piecePrice(id)
 				}

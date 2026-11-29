@@ -95,6 +95,18 @@ func TestProjectShopTier(t *testing.T) {
 		{name: "the project ahead of the gear goal, which it saves for", past: 250000, edit: seenWorkshopOf(projAllFees), want: []buyRow{parts(7)}, tier: true},
 		{name: "ProjectShare bounds the tier", past: 10000, edit: seenWorkshopOf(projAllFees), want: []buyRow{parts(5), soe}, tier: true},
 		{
+			name: "a keeper, the warehouse unknown: the gear goal", past: 400000, want: []buyRow{falch, soe},
+			edit: func(b *Brain) { seenWorkshopOf(projAllFees)(b); b.cfg.Travel.keepers = map[int32]bool{keeperNPC: true} },
+		},
+		{
+			name: "a keeper, the warehouse known empty: parts then gear", past: 400000, want: []buyRow{parts(7), falch, soe}, tier: true,
+			edit: func(b *Brain) {
+				seenWorkshopOf(projAllFees)(b)
+				b.cfg.Travel.keepers = map[int32]bool{keeperNPC: true}
+				b.wh.private.Known = true
+			},
+		},
+		{
 			name: "ProjectShare 0 buys none", past: 400000, want: []buyRow{falch, soe},
 			edit: func(b *Brain) { seenWorkshopOf(projAllFees)(b); b.persona.Project.Share = 0 },
 			tier: true,
@@ -202,6 +214,51 @@ func TestProjectGearSaving(t *testing.T) {
 				t.Fatalf("buyRows = %v, want %v", got, tt.want)
 			}
 		})
+	}
+}
+
+// TestProjectSetRest checks the planned set's rest reserve holds no
+// piece of the slot the open project's product fills: with the set's legs
+// the product, a window selling only the chest buys it once the adena
+// pays the chest, head and shield.
+func TestProjectSetRest(t *testing.T) {
+	const keep = 10000
+	old := []Item{wornAt(1, oldShirt, partChest), wornAt(2, oldPants, partLegs)}
+	window := shopItems(setShop[:1]) // the chest only
+	tests := []struct {
+		name    string
+		product int32
+		want    []buyRow
+	}{
+		{name: "no project: the legs reserved too"},
+		{name: "the legs' project: chest, head and shield paid", product: setLegs, want: []buyRow{{Item: setChest, Count: 1}}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			b := withProjects(newSetBrain(t, setShop, append(slices.Clone(old), adenaStack(keep+2900))...))
+			if tt.product != 0 {
+				b.cfg.projects.open = Project{Recipe: projRecipe, Product: tt.product, Started: t0}
+			}
+			if rows := b.buyRows(BuyList{Money: keep + 2500, ListID: 1, Items: window}); !slices.Equal(rows, tt.want) {
+				t.Fatalf("buyRows = %v, want %v", rows, tt.want)
+			}
+		})
+	}
+}
+
+// TestProjectPlanStock checks the plan is made again the moment the
+// private warehouse's contents become known, inside chainReplan: the
+// parts the warehouse holds are no longer bought.
+func TestProjectPlanStock(t *testing.T) {
+	b := newPriorityBrain(t, projGearKeep+400000, false, func(b *Brain) {
+		seenWorkshopOf(projAllFees)(b)
+		b.cfg.Travel.keepers = map[int32]bool{keeperNPC: true}
+	})
+	b.wh.private.Known = true
+	b.wh.private.Contents = []WarehouseItem{{ObjectID: 902, TemplateID: projPart, Count: 7}}
+	b.projectPlan(t0.Add(time.Second))
+	if got := b.projectLacks(true); len(got) != 0 {
+		t.Fatalf("projectLacks = %v, want none: the warehouse holds the parts", got)
 	}
 }
 

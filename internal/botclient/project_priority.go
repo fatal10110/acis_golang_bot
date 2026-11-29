@@ -18,7 +18,8 @@ import (
 // nothing here sends.
 
 // projectPlan plans the open project's chain over the bot's stock
-// (chainStock) when the project changed or every chainReplan: at the
+// (chainStock) when the project changed, the private warehouse's contents
+// became known or every chainReplan: at the
 // first known workshop that covers every step (projectWorkshop), else at
 // any level (projectInput); its base materials no merchant sells are what
 // the spot choice hunts. With no open project the plan is cleared.
@@ -28,10 +29,10 @@ func (b *Brain) projectPlan(now time.Time) {
 		b.clearProjectPlan()
 		return
 	}
-	if s.planFor == id && now.Before(s.nextPlan) {
+	if s.planFor == id && now.Before(s.nextPlan) && s.stockKnown == b.wh.private.Known {
 		return
 	}
-	s.planFor, s.nextPlan = id, now.Add(chainReplan)
+	s.planFor, s.nextPlan, s.stockKnown = id, now.Add(chainReplan), b.wh.private.Known
 	inv, stock := b.chainStock()
 	need, capable := b.projectWorkshop(id, inv, stock, now)
 	if !capable {
@@ -59,7 +60,7 @@ func (b *Brain) projectPlan(now time.Time) {
 // for it.
 func (b *Brain) clearProjectPlan() {
 	s := &b.proj
-	s.planFor, s.nextPlan, s.capable, s.lacks, s.carriedAt, s.hunt = 0, time.Time{}, false, nil, nil, nil
+	s.planFor, s.nextPlan, s.capable, s.lacks, s.carriedAt, s.hunt, s.stockKnown = 0, time.Time{}, false, nil, nil, nil, false
 }
 
 // projectWorkshop is recipe's chain planned from inventory inv and private
@@ -95,10 +96,14 @@ func (b *Brain) projectWorkshop(recipe int32, inv, stock map[int32]int64, now ti
 // capable workshop is known (projectPlan): each lack of the plan less what
 // the bot carries of it over what it carried then; those a spawned
 // merchant sells when sold, the others when not. Adena is never a
-// material.
+// material. None while a reachable private warehouse's contents are
+// unknown: the session's first town visit runs the shop and market
+// errands ahead of the project's warehouse look (queueProject), and the
+// warehouse may hold the lacks.
 func (b *Brain) projectLacks(sold bool) []buyRow {
 	s := &b.proj
-	if !b.projectsOn() || !s.capable || s.planFor == 0 || s.planFor != b.cfg.projects.open.Recipe {
+	if !b.projectsOn() || !s.capable || s.planFor == 0 || s.planFor != b.cfg.projects.open.Recipe ||
+		!b.wh.private.Known && len(b.cfg.Travel.keepers) > 0 {
 		return nil
 	}
 	var out []buyRow

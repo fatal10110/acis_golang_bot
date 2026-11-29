@@ -174,8 +174,9 @@ func (b *Brain) dueWants(anyAdena bool) []want {
 // (projectShare); of the gear, the first piece per
 // slot, a bow followed by its arrows (arrowRow) unless already wanted, and
 // a piece of the planned set (gearGoal) only with the rest of the set
-// still paid at its cheapest base price, wherever it is sold; a whole row
-// in full only, leaving its keep. The
+// still paid at its cheapest base price, wherever it is sold (but for a
+// piece of the slot the open project's product fills, unsaved); a whole
+// row in full only, leaving its keep. The
 // comfort tier is skipped while the visit saves for the gear goal, or in
 // the grade jump's window for the jump goal (jumpGoal, saves), never for a
 // piece of the slot the open project's product fills (unsaved), and tops
@@ -189,7 +190,8 @@ func (b *Brain) buyRows(l BuyList) []buyRow {
 	if jump := b.jumpGoal(); len(jump) > 0 {
 		goal = jump
 	}
-	goal = b.unsaved(goal)
+	// saved: the planned set's pieces the rest reserve holds.
+	goal, saved := b.unsaved(goal), b.unsaved(set)
 	share := int64(-1) // the project tier's adena left, set at its first row
 	checked, saving := false, false
 	for i := 0; i < len(wants); i++ {
@@ -214,7 +216,7 @@ func (b *Brain) buyRows(l BuyList) []buyRow {
 		}
 		var rest int64 // the planned set's pieces still to buy after this one
 		if slices.Contains(set, w.Item) {
-			for _, id := range set {
+			for _, id := range saved {
 				if id != w.Item && !slices.ContainsFunc(rows, func(r buyRow) bool { return r.Item == id }) {
 					rest += int64(b.cfg.Travel.cheapest[id])
 				}

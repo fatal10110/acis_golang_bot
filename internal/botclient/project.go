@@ -128,11 +128,14 @@ type projectSession struct {
 	// the bot buy ingredients. lacks are the chain's base materials the
 	// inventory and the private warehouse lacked then; carriedAt is what
 	// the bot carried of each, so what came since nets out (projectLacks).
-	planFor   int32
-	nextPlan  time.Time
-	capable   bool
-	lacks     []datapack.Ingredient
-	carriedAt map[int32]int32
+	// stockKnown reports the private warehouse's contents were known then:
+	// the plan is made again the moment they become known.
+	planFor    int32
+	nextPlan   time.Time
+	capable    bool
+	lacks      []datapack.Ingredient
+	carriedAt  map[int32]int32
+	stockKnown bool
 }
 
 // projectScore is the verdict on a recipe as a project: whether it
