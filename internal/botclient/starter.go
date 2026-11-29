@@ -7,15 +7,20 @@ import (
 	"github.com/fatal10110/acis_golang_bot/internal/datapack"
 )
 
-// preNuke reports whether bd gives the bot, a mystic, no attack it casts on
-// its target at its level: a step that is no sustain step (sustainStep), the
-// one rule spotAttack prices by. The orc mystic's row starts its nukes at 7
-// (Chill Flame, orcMystic.xml minLvl 7), so from 1 to 6 it melees with
-// Training Gloves and fits no spot by the model (#777). The human, elven and
-// dark mystics' rows nuke from 1 (Wind Strike) and a fighter melees by its
-// row, so neither is pre-nuke.
+// preNuke reports whether bd gives the bot, a base mystic class playing a
+// role, no attack it casts on its target at its level: a step that is no
+// sustain step (sustainStep), the one rule spotAttack prices by. The orc
+// mystic's row starts its nukes at 7 (Chill Flame, orcMystic.xml minLvl 7),
+// so from 1 to 6 it melees with Training Gloves and fits no spot by the
+// model (#777). The human, elven and dark mystics' rows nuke from 1 (Wind
+// Strike) and a fighter melees by its row, so neither is pre-nuke. A
+// profession is never pre-nuke: the healer professions' rows (Cleric,
+// Bishop, Elven Oracle, Shillien Oracle and the rest) compile no attack at
+// any level, in any role, and they pick spots by the model as before; nor is
+// a bot with RoleNone, whose Build is the zero Build (CompileBuild).
 func (b *Brain) preNuke(bd *Build) bool {
-	if !slices.Contains(mysticClasses, b.world.Self.ClassID) {
+	class := b.world.Self.ClassID
+	if parent, _ := datapack.ParentClass(class); parent >= 0 || bd.Role == RoleNone || !slices.Contains(mysticClasses, class) {
 		return false
 	}
 	return !slices.ContainsFunc(bd.Kit.Rotation, func(st Step) bool { return st.Target == TargetEnemy && !sustainStep(st) })
@@ -78,6 +83,7 @@ func (b *Brain) takeStarter(cands []spotCand) bool {
 		return false
 	}
 	b.trip.onward = 0
+	b.leaveSpot()
 	v.idx, v.held, v.at, v.weight = i, true, candAt(cands, i), 1
 	return true
 }

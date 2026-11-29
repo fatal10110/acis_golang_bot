@@ -1,6 +1,7 @@
 package botclient
 
 import (
+	"cmp"
 	"math"
 	"os"
 	"testing"
@@ -38,6 +39,7 @@ func TestStarterClaim(t *testing.T) {
 	tests := []struct {
 		name    string
 		class   int32
+		role    Role // RoleDamage when unset
 		self    squire
 		dp      int32
 		spots   []datapack.Spot
@@ -71,6 +73,17 @@ func TestStarterClaim(t *testing.T) {
 		{name: "elven mystic 1, Wind Strike: as before, none", class: 25, self: novice1, spots: band1, want: -1},
 		{name: "dark mystic 1, Wind Strike: as before, none", class: 38, self: novice1, spots: band1, want: -1},
 		{name: "orc fighter 1: as before, none", class: 44, self: novice1, spots: band1, want: -1},
+		// The band the orc mystic 6 row claims from: a healer profession's
+		// row compiles no attack at any level, yet it is no pre-nuke mystic.
+		{name: "bishop, damage: a profession, as before, none", class: 16, self: lv6, spots: band6, want: -1},
+		{name: "bishop, support: a profession, as before, none", class: 16, role: RoleSupport, self: lv6, spots: band6, want: -1},
+		{name: "shillien oracle, support: a profession, as before, none", class: 42, role: RoleSupport, self: lv6, spots: band6, want: -1},
+		{
+			// The zero Build prices no attack, so the model's pick stands:
+			// spot 0, not the starter's lowest monsters (spot 1).
+			name: "orc mystic 1, RoleNone: the zero Build, its pick as before", class: 49, self: novice1, spots: band1,
+			edit: func(b *Brain) { b.persona.Role = RoleNone }, want: 0,
+		},
 		{
 			name: "no EtcStatusUpdate yet: its penalty unknown, none", class: 49, self: novice1, spots: band1,
 			edit: func(b *Brain) { b.world.Self.deathPenaltyKnown = false }, want: -1,
@@ -81,7 +94,7 @@ func TestStarterClaim(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			b := newEarnBrain(t, tt.self, tt.dp, nil, tt.spots...)
 			b.world.Self.ClassID = tt.class
-			b.persona.Role = RoleDamage
+			b.persona.Role = cmp.Or(tt.role, RoleDamage)
 			if tt.edit != nil {
 				tt.edit(b)
 			}
@@ -200,5 +213,33 @@ func TestStarterShipped(t *testing.T) {
 
 	if b := newMystic(7); b.starterMode() {
 		t.Fatal("level 7, Chill Flame known: looking for a starter spot")
+	}
+}
+
+// TestStarterLeavesBeside checks a pre-nuke orc mystic farming beside a full
+// spot gives that count back when it claims a starter spot, as claimLower
+// and claimEarn do: the registry counts it beside no spot after.
+func TestStarterLeavesBeside(t *testing.T) {
+	b := newEarnBrain(t, novice1, 0, nil, wolfSpot("wolves 3", 1000, 3), wolfSpot("wolves 2", 3000, 2))
+	b.world.Self.ClassID = 49
+	b.persona.Role = RoleDamage
+	r, v := b.cfg.Spots, &b.spot
+	if _, ok := r.farmBesideN([]int{0}, 1); !ok {
+		t.Fatal("farmBesideN: no spot")
+	}
+	v.idx, v.beside, v.weight = 0, true, 1
+	now := at(time.Second)
+	here, ok := b.locate(b.standing(now))
+	if !ok {
+		t.Fatal("locate: the bot stands off the graph")
+	}
+	if !b.claimStarter(here, now) {
+		t.Fatal("claimStarter = false, want a starter spot")
+	}
+	if !v.held || v.beside || v.idx != 1 {
+		t.Fatalf("spot %d held %v beside %v, want spot 1 held", v.idx, v.held, v.beside)
+	}
+	if n := r.Beside(0); n != 0 {
+		t.Fatalf("Beside(0) = %d, want 0", n)
 	}
 }

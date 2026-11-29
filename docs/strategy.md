@@ -1021,9 +1021,11 @@ The orc mystic's row starts its nukes at 7 (Chill Flame, `orcMystic.xml` minLvl 
 6 the fit prices its melee in Training Gloves (P.Atk 4). On the real datapack by Orc Village, a
 level 1 to 4 orc mystic with no death penalty fits no spot by its row's margin 2 (level 1 at the
 level 1-3 spot: kill 16.6 s, die 12.9 s), has no spot under its window, and the earning mode
-needs a penalty: it stood in town until its first nuke. A mystic its row gives no attack on its
-target at its level (`preNuke`: no rotation step cast on the target that is not a sustain step;
-the human, elven and dark mystics nuke from 1 with Wind Strike, so only the orc mystic under 7),
+needs a penalty: it stood in town until its first nuke. A base mystic class playing a role that
+its row gives no attack on its target at its level (`preNuke`: no rotation step cast on the target
+that is not a sustain step; the human, elven and dark mystics nuke from 1 with Wind Strike, so
+only the orc mystic under 7; the healer professions, whose rows compile no attack at any level,
+and a bot with no role are never pre-nuke and pick spots by the model as before),
 with no death penalty and holding no spot, finding nothing else, claims a spot of its level by
 the level alone (`claimStarter`): the band of `SpotPolicy.Below` and the newbie aggro rule, the
 lowest monsters first as the earning mode's step 2, under its cap and past it with
