@@ -245,6 +245,10 @@ type Persona struct {
 	// clan crafters are a shot source. NewBrain wraps the persona's hooks
 	// for it (wireMember).
 	ClanMember bool
+	// Project is the recipe project option (docs/crafter-market.md section
+	// 7.4): a carried recipe scroll of an interesting product makes its
+	// chain's ingredients kept and stored (projectTick, queueProject).
+	Project ProjectPolicy
 	// Goal is the persona's goal (rule 9). It reports false when it has
 	// nothing to do, which leaves the turn to idle drift.
 	Goal func(w *World, now time.Time) (Action, bool)
@@ -748,6 +752,7 @@ func (b *Brain) decide(now time.Time) (string, Action) {
 	if b.store.active() || b.world.Self.StoreType != 0 {
 		rules = storeRules
 	}
+	b.projectTick(now)
 	b.syncValuables(now)
 	b.endStaleRound(now)
 	b.listingsTick(now)

@@ -127,7 +127,7 @@ const (
 	// sourceValuables is a round's or an off-round valuables request
 	// (queueRound): a deposit marks its rows (markDeposited) when it starts.
 	sourceValuables
-	// sourceProject is reserved for the recipe projects' deposits (#795).
+	// sourceProject is the recipe project's town visit (queueProject).
 	sourceProject
 	// sourceWorkshop is reserved for the workshop's look and stock (#786).
 	sourceWorkshop
@@ -477,6 +477,9 @@ func (b *Brain) ruleWarehouse(now time.Time) (Action, bool) {
 	}
 	if !b.wh.running {
 		b.queueStash(now)
+	}
+	if !b.wh.running {
+		b.queueProject(now)
 	}
 	if !b.wh.running && !b.startWarehouse(now) {
 		return Action{}, false

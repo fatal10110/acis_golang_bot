@@ -173,6 +173,10 @@ type BotConfig struct {
 	// run (Status.Ledger), nil for none: the Bot starts its ledger from it
 	// (docs/valuables/ledger.md "Across restarts").
 	Ledger []LedgerEntry
+	// Project is the recipe project its owner kept from the bot's last run
+	// (Status.Project), nil for none: the Bot starts with it open
+	// (docs/crafter-market.md section 7.4, "Persistence").
+	Project *Project
 }
 
 // Bot is one account's player: a loop of session attempts, one at a time,
@@ -210,6 +214,9 @@ type Bot struct {
 	// valuables is the valuables ledger and round of every session; each
 	// session's brain owns it while it runs.
 	valuables *valuables
+	// projects is the open recipe project of every session; each session's
+	// brain owns it while it runs.
+	projects *projectBook
 	// reconnects counts the attempts after the first.
 	reconnects int
 
@@ -247,10 +254,11 @@ func NewBot(cfg SessionConfig, account, password string, bot BotConfig, rng *ran
 		retry:     backoff{base: retryBase, max: retryMax},
 		chat:      newChatLog(),
 		valuables: restoreValuables(bot.Ledger),
+		projects:  restoreProject(bot.Project),
 	}
 	b.net = netDialer{cfg: &b.cfg}
 	b.link.mail = make(chan mail, mailboxSize)
-	b.link.board.store(Status{State: StateNew, Character: ch.Name, Preset: bot.Preset, Ledger: b.valuables.ledger()})
+	b.link.board.store(Status{State: StateNew, Character: ch.Name, Preset: bot.Preset, Ledger: b.valuables.ledger(), Project: b.projects.status()})
 	return b, nil
 }
 
@@ -442,7 +450,7 @@ func (b *Bot) play(ctx context.Context, g gameSession, self Self) error {
 	cfg.Rand = rand.New(rand.NewPCG(b.rng.Uint64(), b.rng.Uint64()))
 	cfg.LogoutLimit = shutdownGrace
 	cfg.markers, cfg.chat, cfg.valuables, cfg.link, cfg.log = b.cfg.Markers, b.chat, b.valuables, &b.link, b.log
-	cfg.account, cfg.burstSkips = b.account, skips
+	cfg.account, cfg.burstSkips, cfg.projects = b.account, skips, b.projects
 	brain := NewBrain(w, q, g, b.cfg.Clock, cfg)
 	stop := context.AfterFunc(ctx, func() { close(logout) })
 	defer stop()
