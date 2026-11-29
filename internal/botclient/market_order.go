@@ -5,6 +5,7 @@ import (
 	"slices"
 	"time"
 
+	"github.com/fatal10110/acis_golang_bot/internal/botmetrics"
 	"github.com/fatal10110/acis_golang_bot/internal/botwire"
 	"github.com/fatal10110/acis_golang_bot/internal/craftplan"
 	"github.com/fatal10110/acis_golang_bot/internal/datapack"
@@ -53,6 +54,24 @@ const (
 	orderNoAdena
 	orderNoMP
 )
+
+// label is the outcome's label of the market counters
+// (botmetrics.Bot.MarketOrder).
+func (o orderOutcome) label() string {
+	switch o {
+	case orderMade:
+		return botmetrics.OrderMade
+	case orderFailed:
+		return botmetrics.OrderFailed
+	case orderMissing:
+		return botmetrics.OrderMissing
+	case orderNoAdena:
+		return botmetrics.OrderNoAdena
+	case orderNoMP:
+		return botmetrics.OrderNoMP
+	}
+	return botmetrics.OrderSilent
+}
 
 // craftChain is the customer's workshop chain (docs/crafter-market.md
 // section 7.3, D52): the gear goal piece a known workshop crafts and no
@@ -615,6 +634,7 @@ func (b *Brain) orderEvent(ev Event, now time.Time) {
 			b.endProject("completed", false)
 			b.chain.nextPlan = now
 		}
+		b.metrics.MarketOrder(m.outcome.label())
 		switch m.outcome {
 		case orderSilent, orderNoAdena:
 			b.endOrders(now)

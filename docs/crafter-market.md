@@ -459,6 +459,20 @@ session's sales, buys, orders and fees, and any bot's open project. Counters:
 `market_store_sessions_total{kind}`, `market_orders_total{outcome}`, `market_store_sells_total`,
 `market_peeks_total`. A board page is backlog.
 
+Built (CM19): the inspect answer carries `workshop` for a bot that plays the workshop (the ten best
+targets with their value and whether the recipe is learned, the shortfall the buy store lists, the
+book's recipes and places per page, the opening or open store's kind (`sell`, `products`, `buy`,
+`manufacture`) with the adena it has brought in so far, and the session's totals: sales, buys and
+their cost, orders and fees, counted as each store closes except the orders) and `project` for any
+bot with an open project (product, age against `MaxAge`, each item of its chain with the units it
+needs and the units carried and stored). The counters fold into the metrics snapshot with every
+label present: `market_store_sessions_total{kind=sell|buy|manufacture}` when the server shows a
+store open (a sell store of products is `sell`), `market_orders_total{outcome=made|failed|missing|
+no_adena|no_mp|silent}` for the orders the bot places as a customer, at the order's `0xda`,
+`market_store_sells_total` per listed row of a closed sell store that sold units, and
+`market_peeks_total` per peek visit started. A workshop's own orders show in the inspect view, not
+in `market_orders_total`, so two bots of ours on both sides of an order count it once.
+
 ## Owner questions
 
 All answered **as recommended** (owner, 2026-11-29, D57); the design above already assumes each

@@ -107,6 +107,18 @@ const (
 	storeManufacture
 )
 
+// label is the kind's label of the market counters
+// (botmetrics.Bot.MarketStoreSession).
+func (k storeKind) label() string {
+	switch k {
+	case storeBuy:
+		return botmetrics.StoreKindBuy
+	case storeManufacture:
+		return botmetrics.StoreKindManufacture
+	}
+	return botmetrics.StoreKindSell
+}
+
 // storeKindSpec is what one store kind sends and the store types it
 // expects. Each packet is one frame through the frame pacer, sent once per
 // step: every step waits for its answer or storeReplyTimeout, and a failed
@@ -232,6 +244,9 @@ type storeState struct {
 	// adena the session's stores brought in (StorePolicy.Budget), and
 	// productsSold what its stores of products did (WorkshopPolicy.Budget).
 	adenaAtOpen, sold, productsSold int64
+	// bought and spent are the units the session's buy stores took in and
+	// the adena they cost (countSold), for the panel.
+	bought, spent int64
 	// markup is the session's markup in percent, drawn at its first
 	// opening.
 	markup int
@@ -319,6 +334,7 @@ func (b *Brain) ruleStore(now time.Time) (Action, bool) {
 		switch {
 		case slices.Contains(kind.open, s.StoreType):
 			st.step = storeOpen
+			b.metrics.MarketStoreSession(st.kind.label())
 			b.publishListing(now)
 		case now.After(st.waitUntil):
 			st.step = storeQuit
@@ -819,10 +835,13 @@ func (b *Brain) closeStore(now time.Time) {
 // to the valuables budget, the rest to the store's, or to the workshop's
 // for a store of products (WorkshopPolicy.Budget). Each valuable row that
 // sold units counts one store sale (botmetrics.ViaStore). A workshop's
-// adena gained is its fees; a buy store sells nothing.
+// adena gained is its fees; a buy store sells nothing but counts the units
+// it bought (countBought). Each listed row that
+// sold units counts one market store sell (botmetrics.Bot.MarketStoreSell).
 func (b *Brain) countSold() {
 	st := &b.store
 	if st.kind == storeBuy {
+		b.countBought()
 		return
 	}
 	if st.kind == storeManufacture {
@@ -846,6 +865,15 @@ func (b *Brain) countSold() {
 					rows++
 				}
 			}
+			for _, l := range st.listed {
+				var kept int64
+				if it, ok := b.world.Inventory.Items[l.row.Object]; ok {
+					kept = int64(it.Count)
+				}
+				if l.atList > kept {
+					b.metrics.MarketStoreSell()
+				}
+			}
 			valuables = min(valuables, gained)
 			b.valuablesSold += valuables
 			for ; valuables > 0 && rows > 0; rows-- {
@@ -859,6 +887,22 @@ func (b *Brain) countSold() {
 		}
 	}
 	st.valuables = nil
+}
+
+// countBought adds the units an open or listed buy store took in to the
+// session's buys: each listed row's template carried over the units
+// carried when the list went out, at most the row's count, at the row's
+// price. It counts the session once: its rows are spent.
+func (b *Brain) countBought() {
+	st := &b.store
+	if st.step == storeOpen || st.step == storeListed {
+		for _, l := range st.buy.rows {
+			n := int64(l.row.Count - l.wanted(b.carriedLoose(l.row.TemplateID)))
+			st.bought += n
+			st.spent += n * int64(l.row.Price)
+		}
+	}
+	st.buy.rows = nil
 }
 
 // endStore ends the opening or the store: the registry claim goes back,
