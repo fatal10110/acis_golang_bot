@@ -175,7 +175,8 @@ type shared struct {
 // brain returns the BrainConfig of a bot of p over s; the caller sets its
 // Metrics. A preset leaves out the pieces it does not use: only farming
 // presets get the spot registry and the outcome queue, only merchants the store registry and,
-// with their valuables policy, the ad board and valuables budget; every
+// with their valuables policy, the ad board and valuables budget; every preset gets the
+// store registry as its market board (BrainConfig.Market) when the process built one; every
 // preset gets the craft board, the ground item claims and the challenge holds, and the farmer,
 // support and merchant presets the
 // clan member option that orders from it (preset.member). With
@@ -192,6 +193,9 @@ func (p preset) brain(s shared) botclient.BrainConfig {
 	}
 	if p.farms {
 		cfg.Spots, cfg.Outcomes = s.spots, s.outcomes
+	}
+	if s.stores != nil {
+		cfg.Market = s.stores
 	}
 	if p.store && s.stores != nil {
 		cfg.Stores = s.stores
