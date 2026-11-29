@@ -66,8 +66,8 @@ func newHuntBrain(t *testing.T, npcs map[int32]datapack.NPC, spots ...datapack.S
 // ahead of a nearer one without; a spoil-only source, an item held or
 // learned, a merchant's item or HuntWeight 0 adds nothing, so the nearer
 // spot is claimed as before; a spot the model rejects or one full to its cap
-// is never claimed for its drops; the project hook adds its ingredients for
-// any preset.
+// is never claimed for its drops, nor one beyond MaxTravel ahead of one
+// within it; the project hook adds its ingredients for any preset.
 func TestHuntClaim(t *testing.T) {
 	scroll := map[int32]datapack.NPC{huntToad: dropsOf(datapack.DropKindDrop, 70, huntPlateScroll, 1, 1, 1)}
 	ore := map[int32]datapack.NPC{huntToad: dropsOf(datapack.DropKindDrop, 50, wsOre, 20, 1, 3)}
@@ -105,6 +105,9 @@ func TestHuntClaim(t *testing.T) {
 			spots: []datapack.Spot{earnSpot("near", 1000), wolfSpot("wolves", 3000, 6)},
 			want:  0,
 		},
+		{name: "the drop spot beyond MaxTravel, inside Wander: the nearer", npcs: scroll, edit: func(b *Brain) {
+			b.persona.Spots.MaxTravel = 2000
+		}, want: 0},
 		{name: "the drop spot full: the nearer", npcs: scroll, edit: func(b *Brain) {
 			for {
 				if _, ok := b.cfg.Spots.claimN([]int{1}, 1); !ok {
