@@ -4,9 +4,8 @@ package botclient
 // (docs/crafter-market.md section 5, "Which kind"). Each kind registers
 // whether it has work: the sell sessions (#789), the manufacture sessions
 // (#790) and the buy sessions (#791) register theirs as they land, so the
-// selector runs whichever kinds have; the first of them (#789) puts it in
-// workshopCycle at the town spell's sessions step. It is owned by the brain
-// goroutine.
+// selector runs whichever kinds have; workshopCycle runs it at the town
+// spell's sessions step (pickSession). It is owned by the brain goroutine.
 type sessionSelector struct {
 	// work is each kind's has-work predicate, nil for a kind not
 	// registered.
