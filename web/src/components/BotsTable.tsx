@@ -190,7 +190,14 @@ export function BotsTable({ bots, names, onBulk }: BotsTableProps) {
                 </td>
                 <td className="px-3 py-2">{characterOf(b)}</td>
                 <td className="hidden px-3 py-2 md:table-cell">{className(names, classOf(b))}</td>
-                <td className="px-3 py-2 tabular-nums">{levelOf(b) || ""}</td>
+                <td className="px-3 py-2 tabular-nums">
+                  {levelOf(b) || ""}
+                  {b.live && b.live.death_penalty > 0 && (
+                    <span className="ml-1 text-xs text-rose-700 dark:text-rose-400" title="death penalty level">
+                      DP {b.live.death_penalty}
+                    </span>
+                  )}
+                </td>
                 <td className="px-3 py-2">
                   {b.live && b.live.max_hp > 0 ? (
                     <div className="space-y-0.5">

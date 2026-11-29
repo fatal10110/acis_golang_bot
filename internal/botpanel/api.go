@@ -67,16 +67,18 @@ type live struct {
 	Character string    `json:"character,omitempty"`
 	ClassID   int32     `json:"class_id"`
 	Level     int32     `json:"level"`
-	HP        int32     `json:"hp"`
-	MaxHP     int32     `json:"max_hp"`
-	MP        int32     `json:"mp"`
-	MaxMP     int32     `json:"max_mp"`
-	CP        int32     `json:"cp"`
-	MaxCP     int32     `json:"max_cp"`
-	Position  point     `json:"position"`
-	Town      *point    `json:"town,omitempty"`
-	Preset    string    `json:"preset,omitempty"`
-	Rule      string    `json:"rule,omitempty"`
+	// DeathPenalty is the bot's death penalty level (botclient.Status).
+	DeathPenalty int32  `json:"death_penalty"`
+	HP           int32  `json:"hp"`
+	MaxHP        int32  `json:"max_hp"`
+	MP           int32  `json:"mp"`
+	MaxMP        int32  `json:"max_mp"`
+	CP           int32  `json:"cp"`
+	MaxCP        int32  `json:"max_cp"`
+	Position     point  `json:"position"`
+	Town         *point `json:"town,omitempty"`
+	Preset       string `json:"preset,omitempty"`
+	Rule         string `json:"rule,omitempty"`
 	// Spot is the npcmaker name of the farming spot the bot holds, absent
 	// while it holds none; Walk is "unreachable: <reason>" after its latest
 	// walk found no route that holds, absent otherwise (botclient.Status).
@@ -213,7 +215,8 @@ func viewOf(s botregistry.Status) botView {
 	if st := s.Live; st != nil {
 		l := &live{
 			At: st.At, State: st.State.String(), Character: st.Character, ClassID: st.ClassID, Level: st.Level,
-			HP: st.HP, MaxHP: st.MaxHP, MP: st.MP, MaxMP: st.MaxMP, CP: st.CP, MaxCP: st.MaxCP,
+			DeathPenalty: st.DeathPenalty,
+			HP:           st.HP, MaxHP: st.MaxHP, MP: st.MP, MaxMP: st.MaxMP, CP: st.CP, MaxCP: st.MaxCP,
 			Position: point(st.Position), Preset: st.Preset, Rule: st.Rule, Spot: st.Spot, Walk: st.Walk, Leader: st.Leader, Members: st.Members,
 			Order: st.Order.String(), Party: st.Party, Reconnects: st.Reconnects, Crafter: crafterOf(st.Crafter),
 			Build: buildOf(st.Build), PvP: pvpOf(st.PvP),
