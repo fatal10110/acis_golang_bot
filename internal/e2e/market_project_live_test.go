@@ -217,7 +217,7 @@ func warehouseTrace(t *testing.T, f *farmer, sent, seen int) (int, int) {
 	for _, e := range in {
 		switch v := e.Event.(type) {
 		case botclient.NpcHtmlMessage:
-			t.Logf("%s read %s page of %d, %d bytes", f.name, e.At.Format("15:04:05.000"), v.ObjectID, len(v.HTML))
+			t.Logf("%s read %s page of %d: %q", f.name, e.At.Format("15:04:05.000"), v.ObjectID, v.HTML[:min(len(v.HTML), 600)])
 		case botclient.WarehouseDepositList, botclient.WarehouseWithdrawList, botwire.ActionFailed:
 			t.Logf("%s read %s %T", f.name, e.At.Format("15:04:05.000"), v)
 		case botclient.SystemMessage:
