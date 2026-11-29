@@ -751,9 +751,9 @@ func (b *Brain) ruleGear(now time.Time) (Action, bool) {
 }
 
 // gearWants are the pieces the shop errand buys in the gear tier, one of
-// each: the gearCandidates the adena past the reserve floor buys at their
-// cheapest base price, best first; the planned set's pieces (gearPlan)
-// only when it buys all of them, so the bot saves for a set rather than
+// each: the merchant pieces of the plan (shopPlan) the adena past the
+// reserve floor buys at their cheapest base price, best first; the planned
+// set's pieces only when it buys all of them, so the bot saves for a set rather than
 // buy part of it. None takes the load into the half-speed band (gearFits):
 // the set fits as a whole or is left out, and the other pieces fit on top
 // of it, best first.
@@ -762,7 +762,7 @@ func (b *Brain) gearWants() []buyRow {
 	if budget <= 0 {
 		return nil
 	}
-	ids, set := b.gearPlan()
+	ids, set := b.shopPlan()
 	var chosen []buyRow
 	if setRows := oneEach(set); b.price(set) <= budget && b.loadFits(setRows...) {
 		chosen = setRows
@@ -782,11 +782,12 @@ func (b *Brain) gearWants() []buyRow {
 	return rows
 }
 
-// price is the cost of one of each of ids at their cheapest base price.
+// price is the cost of one of each of ids at their cheapest base price,
+// else their market price (piecePrice).
 func (b *Brain) price(ids []int32) int64 {
 	var sum int64
 	for _, id := range ids {
-		sum += int64(b.cfg.Travel.cheapest[id])
+		sum += b.piecePrice(id)
 	}
 	return sum
 }
@@ -798,8 +799,9 @@ func (b *Brain) gearCandidates() []int32 {
 }
 
 // gearPlan is what the gear errand would buy (GearPolicy.Buy): per slot
-// without a carried upgrade, every piece merchants sell that beats the worn
-// one, by slot then score, best first. In a slot the armor set the bot
+// without a carried upgrade, every piece merchants sell, or a store lists
+// (planPieces, priced by piecePrice), that beats the worn one, by slot then
+// score, best first. In a slot the armor set the bot
 // buys towards decides (bestSet on shopPool), the set's piece is the only
 // one, a carried upgrade there notwithstanding, and set are those pieces:
 // the ones the bot neither wears nor carries. The bot buys towards the set
@@ -841,7 +843,7 @@ func (b *Brain) planGear(jump int64) (ids, set []int32) {
 		price := b.price(missing)
 		planned = (price <= budget || b.reaches(price, budget)) && b.worthBefore(missing, &w, jump)
 	}
-	for _, id := range b.cfg.Travel.shopGear {
+	for _, id := range b.planPieces() {
 		g := b.cfg.Travel.gear[id]
 		s := slotOf(g.part)
 		if planned && plan.decides(s) {
@@ -851,7 +853,7 @@ func (b *Brain) planGear(jump int64) (ids, set []int32) {
 			}
 			continue
 		}
-		if held[s] || b.cfg.Travel.cheapest[id] <= 0 {
+		if held[s] || b.piecePrice(id) <= 0 {
 			continue
 		}
 		if b.unarmedBow(id) || !b.beats(id, &w) || !b.worthBefore([]int32{id}, &w, jump) {
