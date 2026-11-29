@@ -91,6 +91,16 @@ type SpotPolicy struct {
 	// reports itself stuck (Status.Stuck) until its death penalty changes.
 	// A kill restarts the window. 0 never gives up. A persona default (D6).
 	EarnGiveUp time.Duration
+	// HuntWeight, ProjectHuntWeight and RecipeValueMax rank the spots that
+	// fit by the hunt (huntValues, docs/crafter-market.md section 3) before
+	// the walk there: the worth an hour of the items the bot wants that
+	// their monsters drop. A workshop's recipe scrolls and drop-only target
+	// materials count at HuntWeight, an open recipe project's drop-only
+	// ingredients at ProjectHuntWeight; a recipe scroll is worth its
+	// target's value up to RecipeValueMax adena. 0 leaves those items out.
+	// Persona defaults (D6).
+	HuntWeight, ProjectHuntWeight float64
+	RecipeValueMax                int64
 	// Leash is how far from the spot's centre the bot may end a fight
 	// before it walks back, and how far from it a monster is a farm target;
 	// inside the spot's territory both hold however far it reaches (#447).
@@ -122,8 +132,10 @@ type SpotPolicy struct {
 // at a pack passes over its like (#281); five minutes at a spot with
 // nothing to fight moves it on (#360); three deaths in two hours, or one at
 // death penalty 3 or more, hold it off what killed it (#773); thirty
-// minutes of earning with no kill give the earning mode up (#772). The
-// model bound takes the build's margin (Margin 0).
+// minutes of earning with no kill give the earning mode up (#772); the
+// hunt weighs a workshop's wanted drops at 1 and a project's at 2, a
+// recipe scroll at most 200,000 adena (#788). The model bound takes the
+// build's margin (Margin 0).
 func defaultSpotPolicy() SpotPolicy {
 	return SpotPolicy{
 		Below: 2, AggroAbove: 0, Above: 3, Newbie: 5, Outlevel: 5,
@@ -131,6 +143,7 @@ func defaultSpotPolicy() SpotPolicy {
 		Crowd: 4, AvoidFor: 10 * time.Minute, Idle: 5 * time.Minute, DeathAvoid: 30 * time.Minute, Leash: 1500,
 		PackShare: 0.8, DeathRun: 3, DeathWindow: 2 * time.Hour, DeathPenalty: 3,
 		EarnGiveUp: 30 * time.Minute,
+		HuntWeight: 1, ProjectHuntWeight: 2, RecipeValueMax: 200_000,
 	}
 }
 
@@ -632,7 +645,12 @@ func (b *Brain) candsWhere(here navPoint, now time.Time, fit func(*datapack.Spot
 // stands for a trip, nil for none.
 func (b *Brain) claimSpot(cands []spotCand, now time.Time, here *navPoint) {
 	r, v, p := b.cfg.Spots, &b.spot, &b.persona.Spots
-	slices.SortStableFunc(cands, func(a, b spotCand) int { return cmp.Compare(a.d, b.d) })
+	// The hunt (huntValues) ranks first, then the walk: with no hunt value
+	// the order is the walk's alone.
+	hunt := b.huntValues(cands)
+	slices.SortStableFunc(cands, func(x, y spotCand) int {
+		return cmp.Or(cmp.Compare(hunt[y.i], hunt[x.i]), cmp.Compare(x.d, y.d))
+	})
 	order := make([]int, 0, len(cands))
 	var beyond []int
 	for _, c := range cands {
