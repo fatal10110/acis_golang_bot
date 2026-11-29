@@ -78,7 +78,8 @@ func TestLiveBuildMixed(t *testing.T) {
 }
 
 // farmKits runs one kit farm of classes, the accounts of group, each a
-// farmerPersona with the travel map and all the spots; they go back to
+// farmerPersona with the travel map and all the spots, the death penalty
+// earlier runs left them lifted (liftFarmerPenalty); they go back to
 // level 1 at the end (runFresh).
 func farmKits(t *testing.T, group string, classes ...*botclient.StartingClass) {
 	tg := Live(t, NeedGM, NeedDatapack)
@@ -106,6 +107,7 @@ func farmKits(t *testing.T, group string, classes ...*botclient.StartingClass) {
 		logSpotOnFail(t, spots, f)
 		kit := kitOf(t, class.ID, kitLevel, account)
 		levelTo(t, ctx, gm, f, kitLevel)
+		liftFarmerPenalty(t, ctx, gm, f)
 		gmOn(t, ctx, gm, f, kit.grants()...)
 		farmers[i] = kitFarmer{f: f, kit: kit, from: f.seen()}
 	}
