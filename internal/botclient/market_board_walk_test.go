@@ -1,23 +1,39 @@
 package botclient
 
 import (
+	"cmp"
 	"testing"
 	"time"
 
 	"github.com/fatal10110/acis_golang_bot/internal/botwire"
 )
 
+// otherOwner is a second store owner, out of a bot's sight.
+const otherOwner = int32(0x10000061)
+
 // boardRegistry is a store registry of a town at the origin and another at
-// (100000, 0) whose board lists l at (boardStoreX, 0), out of a bot's sight
-// at (520, 0).
-func boardRegistry(t *testing.T, l marketListing) *StoreRegistry {
+// (100000, 0) whose board lists ls, the first under claim 1, each at its
+// place or else at (boardStoreX, 0), out of a bot's sight at (520, 0).
+func boardRegistry(t *testing.T, ls ...marketListing) *StoreRegistry {
 	t.Helper()
 	r := NewStoreRegistry([]Point{{}, {X: 100000}}, 5, 150)
-	claim, ok := r.claim(Point{X: boardStoreX}, l.kind == storeManufacture)
-	if !ok || !r.publish(claim, l, t0) {
-		t.Fatal("claim or publish refused")
+	for _, l := range ls {
+		at := l.at
+		if at == (Point{}) {
+			at = Point{X: boardStoreX}
+		}
+		claim, ok := r.claim(at, l.kind == storeManufacture)
+		if !ok || !r.publish(claim, l, t0) {
+			t.Fatal("claim or publish refused")
+		}
 	}
 	return r
+}
+
+// placed is l at x on the x axis.
+func placed(l marketListing, x int32) marketListing {
+	l.at = Point{X: x}
+	return l
 }
 
 // skinBuyer is buyerObj's buy store listing wanting 20 animal skins at
@@ -70,15 +86,18 @@ func TestBoardWalkSale(t *testing.T) {
 // TestBoardWalkSaleStart checks which board buy store listings a sale
 // walks to: only one in the town the bot stands in, out of sight, not its
 // own, not cooling down, wanting a junk template over the merchant's
-// buy-back; one in sight is visited where it stands; a walk ends with the
-// listing gone, the owner cooling down.
+// buy-back; one in sight is visited where it stands; the nearer of a
+// listing and a listed store in sight wins; a walk ends with the listing
+// gone, the owner cooling down.
 func TestBoardWalkSaleStart(t *testing.T) {
 	tests := []struct {
-		name   string
-		l      marketListing
-		setup  func(b *Brain)
-		want   bool
-		wantAt Point
+		name    string
+		l       marketListing
+		more    []marketListing
+		setup   func(b *Brain)
+		want    bool
+		wantObj int32
+		wantAt  Point
 	}{
 		{name: "over the buy-back: walked to", l: skinBuyer(buyerObj, 7), want: true, wantAt: Point{X: boardStoreX}},
 		{name: "at the buy-back: ignored", l: skinBuyer(buyerObj, 5)},
@@ -94,11 +113,23 @@ func TestBoardWalkSaleStart(t *testing.T) {
 		{name: "in sight: visited where it stands", l: skinBuyer(buyerObj, 7), setup: func(b *Brain) {
 			b.world.Apply(buyStore(buyerObj, 600), t0)
 		}, want: true},
+		{
+			name: "listed store in sight nearer than a listing: visited where it stands",
+			l:    placed(skinBuyer(buyerObj, 7), 600), more: []marketListing{skinBuyer(otherOwner, 7)},
+			setup: func(b *Brain) { b.world.Apply(buyStore(buyerObj, 600), t0) },
+			want:  true,
+		},
+		{
+			name: "listing nearer than a listed store in sight: walked to",
+			l:    placed(skinBuyer(buyerObj, 7), 2900), more: []marketListing{skinBuyer(otherOwner, 7)},
+			setup: func(b *Brain) { b.world.Apply(buyStore(buyerObj, 2900), t0) },
+			want:  true, wantObj: otherOwner, wantAt: Point{X: boardStoreX},
+		},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
 			b := newSaleBrain(t, skin)
-			b.cfg.Market = boardRegistry(t, tc.l)
+			b.cfg.Market = boardRegistry(t, append([]marketListing{tc.l}, tc.more...)...)
 			if tc.setup != nil {
 				tc.setup(b)
 			}
@@ -106,8 +137,9 @@ func TestBoardWalkSaleStart(t *testing.T) {
 			if got := b.startSale(now); got != tc.want {
 				t.Fatalf("startSale = %v (visit %+v), want %v", got, b.market.v, tc.want)
 			}
-			if tc.want && (!b.market.buyer || b.market.v.at != tc.wantAt) {
-				t.Fatalf("visit %+v, want a sale at %v", b.market, tc.wantAt)
+			wantObj := cmp.Or(tc.wantObj, buyerObj)
+			if tc.want && (!b.market.buyer || b.market.v.obj != wantObj || b.market.v.at != tc.wantAt) {
+				t.Fatalf("visit %+v, want a sale to %#x at %v", b.market, wantObj, tc.wantAt)
 			}
 			if !b.listings.nextPeek.IsZero() {
 				t.Fatalf("nextPeek = %v, want no peek", b.listings.nextPeek)
@@ -145,15 +177,19 @@ func TestBoardWalkOrder(t *testing.T) {
 
 // TestBoardWalkOrderStart checks which board workshops an order walks to:
 // only one in the town the bot stands in, out of sight, not cooling down,
-// listing the chain's recipe; one in sight is visited where it stands.
+// listing the chain's recipe; one in sight is visited where it stands; the
+// nearer of a listing and a workshop in sight wins.
 func TestBoardWalkOrderStart(t *testing.T) {
 	all := chainWorkshop(crafterObj, chainLow, chainMid, chainTop)
+	other := chainWorkshop(otherOwner, chainLow, chainMid, chainTop)
 	tests := []struct {
-		name   string
-		l      marketListing
-		setup  func(b *Brain)
-		want   bool
-		wantAt Point
+		name    string
+		l       marketListing
+		more    []marketListing
+		setup   func(b *Brain)
+		want    bool
+		wantObj int32
+		wantAt  Point
 	}{
 		{name: "listing the recipe: walked to", l: all, want: true, wantAt: Point{X: boardStoreX}},
 		{name: "owner cooling down", l: all, setup: func(b *Brain) {
@@ -165,11 +201,32 @@ func TestBoardWalkOrderStart(t *testing.T) {
 		{name: "in sight: visited where it stands", l: all, setup: func(b *Brain) {
 			b.world.Apply(workshopChar(), t0)
 		}, want: true},
+		{name: "not listing the recipe", l: all, setup: func(b *Brain) {
+			if !b.cfg.Market.publish(1, chainWorkshop(crafterObj, chainLow), t0) {
+				t.Fatal("publish refused")
+			}
+		}},
+		{
+			name: "workshop in sight nearer than a listing: visited where it stands",
+			l:    placed(all, 600), more: []marketListing{other},
+			setup: func(b *Brain) { b.world.Apply(workshopChar(), t0) },
+			want:  true,
+		},
+		{
+			name: "listing nearer than a workshop in sight: walked to",
+			l:    placed(all, 2900), more: []marketListing{other},
+			setup: func(b *Brain) {
+				c := workshopChar()
+				c.Pos = Point{X: 2900}
+				b.world.Apply(c, t0)
+			},
+			want: true, wantObj: otherOwner, wantAt: Point{X: boardStoreX},
+		},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
 			b := newChainBrain(t, nil, carriedX, carriedY, carriedZ)
-			b.cfg.Market = boardRegistry(t, tc.l)
+			b.cfg.Market = boardRegistry(t, append([]marketListing{tc.l}, tc.more...)...)
 			now := at(time.Second)
 			b.planChain(now)
 			if b.chain.recipe != chainTop {
@@ -181,8 +238,9 @@ func TestBoardWalkOrderStart(t *testing.T) {
 			if got := b.startOrder(now); got != tc.want {
 				t.Fatalf("startOrder = %v (visit %+v), want %v", got, b.market.v, tc.want)
 			}
-			if tc.want && (!b.market.workshop || b.market.v.at != tc.wantAt) {
-				t.Fatalf("visit %+v, want an order at %v", b.market, tc.wantAt)
+			wantObj := cmp.Or(tc.wantObj, crafterObj)
+			if tc.want && (!b.market.workshop || b.market.v.obj != wantObj || b.market.v.at != tc.wantAt) {
+				t.Fatalf("visit %+v, want an order from %#x at %v", b.market, wantObj, tc.wantAt)
 			}
 		})
 	}

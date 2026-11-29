@@ -189,8 +189,9 @@ func sellsToBot(o *Object) bool {
 // RequestPrivateStoreSell (saleRows).
 //
 // With nothing to buy, a bot whose chain (planChain) has a step it carries
-// the materials and fee of visits a workshop in sight that lists the
-// chain's recipe (startOrder) and orders from the window its click opens
+// the materials and fee of visits the nearest workshop that lists the
+// chain's recipe, in sight or walked to where the market board lists it in
+// the bot's town (startOrder), and orders from the window its click opens
 // (orderAction); else it may peek at a workshop (startWorkshopPeek). A
 // workshop's reply times out after marketReplyTimeout too.
 func (b *Brain) ruleMarket(now time.Time) (Action, bool) {
