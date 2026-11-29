@@ -39,13 +39,16 @@ const (
 	animalSkin     int32 = 1867
 	animalBone     int32 = 1868
 	boneShield     int32 = 625
+	// marketSession is a workshop store session: the sell, buy and
+	// workshop sessions of one town spell, in turn, fit a scenario.
+	marketSession = 150 * time.Second
 	// marketPerTown is the board's places per town: two, so one is
 	// reserved for workshops (D57 Q10), as bots swarm -workshops builds it.
 	marketPerTown = 2
 	// workshopLevel gives the workshop the max MP of both recipes (72).
 	workshopLevel = 20
-	// workshopAdena pays the buy store two textures past the floor
-	// (10000).
+	// workshopAdena pays the town spell's warehouse visits and the buy
+	// store two textures past the floor (10000).
 	workshopAdena int32 = 20000
 	// customerLevel and the worn Falchion, Bone Shield, Squire's Shirt and
 	// Squire's Pants make the shirt the customer's gear goal, then the
@@ -242,8 +245,7 @@ func orderRefused(w *Watch, crafter int32) RefusalCheck {
 // the two missing textures, which the customer, given them as junk, sells
 // it; and a workshop listing both recipes, where the customer, given the
 // gaiters' materials, orders its gaiters and wears them. Store sessions
-// are four minutes and the buy and sell stores close once served, so it
-// takes about ten.
+// are marketSession long, so it takes about ten minutes.
 func TestLiveMarketWorkshop(t *testing.T) {
 	t.Parallel()
 	tg := Live(t, NeedGM, NeedDatapack)
@@ -260,7 +262,7 @@ func TestLiveMarketWorkshop(t *testing.T) {
 	capCarried(t, ctx, tg, custAcc, &botclient.HumanFighter, map[int32]int32{adena: customerAdena, shirtTexture: 0, gaitersTexture: 0, animalSkin: 0, animalBone: 0})
 
 	ws := runWorkshop(t, ctx, tg, gm, wsAcc, workshopSetup{
-		travel: travel, board: board, at: nearKeeper, session: 4 * time.Minute,
+		travel: travel, board: board, at: nearKeeper, session: marketSession,
 		level: workshopLevel, createItem: 1, adena: workshopAdena,
 		recipes: []workshopRecipe{{shirtRecipe, shirtScroll}, {gaitersRecipe, gaitersScroll}},
 		trim:    map[int32]int{hardShirt: 0, hardGaiters: 0, shirtTexture: 0, gaitersTexture: 0, animalSkin: 0, animalBone: 0, shirtScroll: 0, gaitersScroll: 0},

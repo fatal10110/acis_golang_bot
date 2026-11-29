@@ -43,7 +43,7 @@ const (
 func TestLiveMarketGear(t *testing.T) {
 	t.Parallel()
 	tg := Live(t, NeedGM, NeedDatapack)
-	ctx := scenarioCtx(t, 12*time.Minute)
+	ctx := scenarioCtx(t, 14*time.Minute)
 	travel, items := townData(t, tg)
 	board := marketBoard(travel)
 	gm := enterGM(t, ctx, tg)
@@ -53,14 +53,14 @@ func TestLiveMarketGear(t *testing.T) {
 		stripEnd{adena: gearCustAdena, level: gearCustLevel}, swordOfRevolution, squiresShirt, squiresPants)
 
 	ws := runWorkshop(t, ctx, tg, gm, wsAcc, workshopSetup{
-		travel: travel, board: board, at: gludinSymbols, session: 4 * time.Minute,
-		level: gearWorkshopLevel, createItem: 5,
+		travel: travel, board: board, at: gludinSymbols, session: marketSession,
+		level: gearWorkshopLevel, createItem: 5, adena: workshopAdena,
 		recipes: []workshopRecipe{{towerShieldRecipe, towerShieldScroll}},
 		trim:    map[int32]int{towerShield: 0, towerShieldScroll: 0, chainBoots: 0},
 	})
 	gmGive(t, ctx, gm, ws, towerShield, 1)
 
-	awaitStore(t, ctx, ws, storeModeSell, 0, 6*time.Minute)
+	awaitStore(t, ctx, ws, storeModeSell, 0, 8*time.Minute)
 	cust := marketCustomer(t, ctx, tg, gm, custAcc, travel, board, ws, fmt.Sprintf("skill set %d 2", expertise))
 	untilServed(t, ctx, cust.name+" buys the workshop's shield", cust.watch, storeBuyRefused(cust.watch, ws.id), func() string {
 		switch {
