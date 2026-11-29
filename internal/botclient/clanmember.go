@@ -85,7 +85,7 @@ func (b *Brain) wireMember() {
 		}
 		if b.memberActive() {
 			b.member.due = true
-			b.member.fees = depositFees(b.memberDeposit(b.memberOrders()))
+			b.member.fees = depositFees(append(b.memberDeposit(b.memberOrders()), b.projectClanRows()...))
 		}
 	}
 	p.Supply.HandOff = func(w *World) int64 {

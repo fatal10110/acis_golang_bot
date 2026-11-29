@@ -410,25 +410,38 @@ func (b *Brain) projectStored() []WarehouseRow {
 }
 
 // projectComplete reports whether the project's stock (carried, projectCarried,
-// plus stored, projectStored) covers its chain: the scroll is in it and the
-// chain planned from it lacks nothing.
+// plus stored, projectStored) covers its chain (projectCovers).
 func (b *Brain) projectComplete() bool {
+	return b.projectCovers(rowCounts(b.projectCarried()), rowCounts(b.projectStored()))
+}
+
+// projectCovers reports whether inventory inv plus private warehouse stock
+// cover the open project's chain: its scroll is in them and the chain
+// planned from them lacks nothing.
+func (b *Brain) projectCovers(inv, stock map[int32]int64) bool {
+	_, ok := b.projectNeed(inv, stock)
+	return ok
+}
+
+// projectNeed is the open project's chain planned from inventory inv and
+// private warehouse stock; false when there is no project, its scroll is in
+// neither, or the chain lacks something.
+func (b *Brain) projectNeed(inv, stock map[int32]int64) (craftplan.Need, bool) {
 	scroll := b.projectScroll()
-	if scroll == 0 {
-		return false
-	}
-	inv, stock := make(map[int32]int64), make(map[int32]int64)
-	for _, r := range b.projectCarried() {
-		inv[r.TemplateID] += int64(r.Count)
-	}
-	for _, r := range b.projectStored() {
-		stock[r.TemplateID] += int64(r.Count)
-	}
-	if inv[scroll]+stock[scroll] <= 0 {
-		return false
+	if scroll == 0 || inv[scroll]+stock[scroll] <= 0 {
+		return craftplan.Need{}, false
 	}
 	need, ok := craftplan.Shortfall(b.projectInput(inv, stock), craftplan.DefaultConfig(), b.cfg.projects.open.Recipe, 1)
-	return ok && !need.Exhausted && len(need.Lacks) == 0
+	return need, ok && !need.Exhausted && len(need.Lacks) == 0
+}
+
+// rowCounts sums rows' counts by template.
+func rowCounts(rows []WarehouseRow) map[int32]int64 {
+	out := make(map[int32]int64)
+	for _, r := range rows {
+		out[r.TemplateID] += int64(r.Count)
+	}
+	return out
 }
 
 // projectForClan reports whether the project goes to the clan warehouse
@@ -439,14 +452,19 @@ func (b *Brain) projectForClan() bool {
 }
 
 // projectClanRows are the rows the member's clan warehouse visit deposits
-// for the project (memberWant): its carried stock, once the project goes to
-// the clan (projectForClan) and nothing of it is left in the private
-// warehouse; none otherwise.
+// for the project (memberWant): its carried stock, once the bot is a clan
+// member with a clan crafter on the board (memberActive) and the carried
+// stock alone covers the chain (projectCovers), whatever surplus is left in
+// the private warehouse; none otherwise.
 func (b *Brain) projectClanRows() []WarehouseRow {
-	if !b.projectForClan() || len(b.projectStored()) > 0 {
+	if b.projectScroll() == 0 || !b.memberActive() {
 		return nil
 	}
-	return b.projectCarried()
+	rows := b.projectCarried()
+	if !b.projectCovers(rowCounts(rows), nil) {
+		return nil
+	}
+	return rows
 }
 
 // queueProject queues and starts the project's private request after a
@@ -486,28 +504,52 @@ func (b *Brain) queueProject(now time.Time) {
 	b.startPrivate(sourceProject, req, now)
 }
 
-// projectWithdraw is the stored stock the bot can carry without entering
-// the half-speed band, in object order, at most warehouseMaxRows rows.
-// Withdrawing a chain too heavy for one trip by steps is #797's.
+// projectWithdraw is what the chain takes from the private warehouse
+// (projectNeed's Takes less what the inventory covers, plus the scroll when
+// it is not carried), a stack's count split where the chain needs less, so a
+// surplus stays stored. Rows go in object order, as many as keep the bot out
+// of the half-speed band, at most warehouseMaxRows. Withdrawing a chain too
+// heavy for one trip by steps is #797's.
 func (b *Brain) projectWithdraw() []WarehouseRow {
+	stored := b.projectStored()
+	inv := rowCounts(b.projectCarried())
+	need, ok := b.projectNeed(inv, rowCounts(stored))
+	if !ok {
+		return nil
+	}
+	left := make(map[int32]int64)
+	for _, t := range need.Takes {
+		left[t.ItemID] += max(int64(t.Count)-inv[t.ItemID], 0)
+	}
+	if scroll := b.projectScroll(); inv[scroll] <= 0 {
+		left[scroll] = 1
+	}
 	self, weights := &b.world.Self, b.cfg.Travel.weights
 	load := int64(self.Load)
 	var rows []WarehouseRow
-	for _, r := range b.projectStored() {
-		add := int64(weights[r.TemplateID]) * int64(max(r.Count, 1))
+	for _, r := range stored {
+		n := min(int64(r.Count), left[r.TemplateID])
+		if n <= 0 {
+			continue
+		}
+		add := int64(weights[r.TemplateID]) * n
 		if len(rows) == warehouseMaxRows || self.MaxLoad > 0 && weightBand(int32(min(load+add, 1<<31-1)), self.MaxLoad) >= slowBand {
 			break
 		}
-		load += add
-		rows = append(rows, r)
+		load, left[r.TemplateID] = load+add, left[r.TemplateID]-n
+		rows = append(rows, WarehouseRow{TemplateID: r.TemplateID, Count: int32(n), Object: r.Object})
 	}
 	return rows
 }
 
 // projectToClan settles the member's clan deposit that carried the
-// project's stock (memberState.project, ruleMember): once its scroll moved
-// it posts the M9 order for the product, its materials in, and ends the
-// project, handed to the clan crafter (docs/crafting.md sections 3 and 7).
+// project's stock (memberState.project, ruleMember): once the moved counts
+// cover the chain (projectCovers, the scroll in them) it posts the M9 order
+// for the product, its materials in, and ends the project, handed to the
+// clan crafter (docs/crafting.md sections 3 and 7). A deposit that moved the
+// scroll short of the chain (rows past the clan warehouse's free slots or a
+// request's row cap) posts nothing: projectLost ends the project once the
+// scroll is neither carried nor stored.
 func (b *Brain) projectToClan(moved map[int32]int64) {
 	st, pb := &b.member, b.cfg.projects
 	if st.project == 0 || pb == nil || pb.open.Recipe != st.project {
@@ -515,6 +557,10 @@ func (b *Brain) projectToClan(moved map[int32]int64) {
 	}
 	r := b.cfg.Travel.recipes[st.project]
 	if moved[r.ScrollID] <= 0 {
+		return
+	}
+	if !b.projectCovers(map[int32]int64{}, moved) {
+		b.cfg.log.Info("recipe project deposit short of its chain: no order", "recipe", st.project, "product", r.Product.ItemID)
 		return
 	}
 	board, clan := b.cfg.CraftBoard, b.world.Clan.ID

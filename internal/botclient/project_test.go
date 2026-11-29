@@ -372,33 +372,61 @@ func TestProjectClanMember(t *testing.T) {
 			t.Fatalf("clan visit %+v, want no project rows while stored", req)
 		}
 		b.queueProject(now)
-		want := []WarehouseRow{{TemplateID: ironScroll, Count: 1, Object: 900}, {TemplateID: ironOre, Count: 7, Object: 901}}
+		want := []WarehouseRow{{TemplateID: ironScroll, Count: 1, Object: 900}, {TemplateID: ironOre, Count: 2, Object: 901}}
 		if !b.wh.running || !reflect.DeepEqual(b.wh.req.Withdraw, want) || len(b.wh.req.Deposit) != 0 {
-			t.Fatalf("private visit %+v, want the stock withdrawn", b.wh.req)
+			t.Fatalf("private visit %+v, want the chain's stock withdrawn", b.wh.req)
 		}
 	})
-	t.Run("complete and carried", func(t *testing.T) {
-		b := newProjectMemberBrain(t, wielded(1, dSword), scroll, ore, adenaStack(5000))
+	t.Run("heavy surplus stored ahead of the scroll", func(t *testing.T) {
+		b := newProjectMemberBrain(t, wielded(1, dSword), adenaStack(5000))
+		b.world.Self.Load, b.world.Self.MaxLoad = 0, 10000
+		b.wh.private.Known = true
+		b.wh.private.Contents = []WarehouseItem{{ObjectID: 899, TemplateID: ironOre, Count: 5000}, {ObjectID: 900, TemplateID: ironScroll, Count: 1}}
+		b.townArrival()
+		b.queueProject(now)
+		want := []WarehouseRow{{TemplateID: ironOre, Count: 2, Object: 899}, {TemplateID: ironScroll, Count: 1, Object: 900}}
+		if !b.wh.running || !reflect.DeepEqual(b.wh.req.Withdraw, want) {
+			t.Fatalf("private visit %+v, want the scroll and only the chain's ore", b.wh.req)
+		}
+	})
+	t.Run("carried covers, surplus stored", func(t *testing.T) {
+		b := newProjectMemberBrain(t, wielded(1, dSword), scroll, lootStack(10, ironOre, 2), adenaStack(5000))
+		b.wh.private.Known = true
+		b.wh.private.Contents = []WarehouseItem{{ObjectID: 899, TemplateID: ironOre, Count: 5000}}
 		b.townArrival()
 		req := b.persona.Warehouse.Want(b.world, b.wh.status, now)
 		if !hasRow(req.Deposit, ironScroll) || !hasRow(req.Deposit, ironOre) || b.member.project != ironRecipe {
-			t.Fatalf("clan visit %+v, want the project's stock", req)
+			t.Fatalf("clan visit %+v, want the carried stock", req)
 		}
-		board := b.cfg.CraftBoard
-		end := now.Add(10 * time.Second)
-		b.wh.status.Deposit = WarehouseResult{Outcome: WarehouseDone, At: end, Rows: req.Deposit}
-		b.ruleMember(end)
-		var posted []CraftOrder
-		for _, o := range board.Orders(memberClan, end) {
-			if o.Product == steel {
-				posted = append(posted, o)
+	})
+	t.Run("fees held for the project rows", func(t *testing.T) {
+		b := newProjectMemberBrain(t, wielded(1, dSword), scroll, ore, adenaStack(5000))
+		b.persona.Supply.InTown(b.world)
+		rows := b.projectClanRows()
+		if len(rows) == 0 || b.memberFees() < depositFees(rows) {
+			t.Fatalf("fees %d, want at least the project rows' %d", b.memberFees(), depositFees(rows))
+		}
+	})
+	t.Run("deposit short of a material: no order", func(t *testing.T) {
+		b := newProjectMemberBrain(t, wielded(1, dSword), scroll, ore, adenaStack(5000))
+		b.townArrival()
+		req := b.persona.Warehouse.Want(b.world, b.wh.status, now)
+		var rows []WarehouseRow
+		for _, r := range req.Deposit {
+			if r.TemplateID != ironOre {
+				rows = append(rows, r)
 			}
 		}
-		if len(posted) != 1 || posted[0].Count != 1 || posted[0].Member != memberName || posted[0].State != OrderMaterialsIn {
-			t.Fatalf("orders %+v, want one Steel order with its materials in", posted)
+		end := now.Add(10 * time.Second)
+		b.wh.status.Deposit = WarehouseResult{Outcome: WarehouseDone, At: end, Rows: rows}
+		b.ruleMember(end)
+		for _, o := range b.cfg.CraftBoard.Orders(memberClan, end) {
+			if o.Product == steel {
+				t.Fatalf("orders %+v, want no Steel order", b.cfg.CraftBoard.Orders(memberClan, end))
+			}
 		}
-		if b.cfg.projects.open.Recipe != 0 || b.member.project != 0 {
-			t.Fatalf("project %+v, want it handed to the clan crafter", b.cfg.projects.open)
+		if b.member.project != 0 {
+			t.Fatalf("member project %d, want it settled", b.member.project)
 		}
 	})
 	t.Run("deposit refused: no order", func(t *testing.T) {
