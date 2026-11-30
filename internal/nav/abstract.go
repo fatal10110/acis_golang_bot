@@ -173,7 +173,10 @@ func (h *Hierarchy) abstractSearch(s *scratch, a, b Member, sp *span, closed fun
 //
 // Two ends of one cluster keep the free cell search, up to the cluster's
 // columns; past them the route is seated and runs over the entrance nodes
-// as between two clusters (sameCluster, #648).
+// as between two clusters (sameCluster, #648). Two ends of neighbouring
+// clusters, at most a cluster side apart along either axis, try the free
+// cell search first, capped at sameClusterCap, and fall back to the
+// hierarchy when it finds no route (nearRoute, #640).
 func (h *Hierarchy) Route(p *Planner, from, to location.Location, closed func(door int) bool) ([]location.Location, error) {
 	return h.route(p, from, to, closed, false)
 }
@@ -226,6 +229,9 @@ func (h *Hierarchy) route(p *Planner, from, to location.Location, closed func(do
 		return []location.Location{from, to}, nil
 	}
 	b := routeBudget{cells: p.Budget, nodes: abstractBudget}
+	if route, ok := h.nearRoute(s, p, &q, &b); ok {
+		return slices.Clone(route), nil
+	}
 	route, err := h.search(s, p, &q, closed, &b)
 	if err == nil {
 		return slices.Clone(route), nil
@@ -499,6 +505,32 @@ func (h *Hierarchy) sameCluster(s *scratch, p *Planner, q *routeQuery, start, go
 	}
 	cells, more, err := h.firstLeg(s, p, q, start, goal, budget-used, nil)
 	return cells, used + more, err
+}
+
+// nearRoute plans a route between two ends of neighbouring clusters, at
+// most a cluster side apart along either axis, by the free cell search
+// alone, with at most sameClusterCap cells charged to b, as sameCluster
+// does for two ends of one cluster (#640). The abstract search joins an end
+// to its cluster's entrance nodes by straight lines, blind to the covered
+// ground between them, so between near ends it picks crossings whose legs
+// cut through a building the free search goes round. It reports false,
+// leaving the route to the hierarchy, when the ends are not near, or the
+// search ends without a route or the route does not pull.
+func (h *Hierarchy) nearRoute(s *scratch, p *Planner, q *routeQuery, b *routeBudget) ([]location.Location, bool) {
+	size := h.graph.key.ClusterCells
+	if q.a.res.cluster == q.b.res.cluster || max(abs(q.start.X-q.goal.X), abs(q.start.Y-q.goal.Y)) > size {
+		return nil, false
+	}
+	cells, used, err := p.search(s, q.start, q.goal, min(h.sameClusterCap(), b.cells), nil, anywhere)
+	b.cells -= used
+	if err != nil {
+		return nil, false
+	}
+	s.farEnd = s.work + farWork
+	if _, ok := p.pull(s, cells, q.from, q.to); !ok {
+		return nil, false
+	}
+	return s.route, true
 }
 
 // seats returns the nodes of m's cluster whose representative the last
