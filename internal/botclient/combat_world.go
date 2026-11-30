@@ -54,6 +54,10 @@ func (w *World) hitBy(id int32, damage int32, now time.Time) {
 	}
 	a.Damage += int64(max(damage, 0))
 	a.Last = now
+	w.lastHit = lastHit{id: id, at: now}
+	if o := w.object(id); o != nil && o.Kind != KindPlayer {
+		w.lastHit.npc = o.NPCID
+	}
 }
 
 // applyAttack records every hit on the bot, misses included, against the
