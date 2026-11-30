@@ -22,6 +22,7 @@ type partyBotView struct {
 	Online    bool   `json:"online"`
 	Slot      string `json:"slot,omitempty"`
 	Town      *point `json:"town,omitempty"`
+	TownName  string `json:"town_name,omitempty"`
 }
 
 // partyView is a bot party (botregistry.PartyInfo).
@@ -49,7 +50,7 @@ type partiesView struct {
 func partyBotOf(b botregistry.PartyBot) partyBotView {
 	v := partyBotView{
 		Account: b.Account, Character: b.Character, ClassID: b.ClassID, Level: b.Level, Preset: b.Preset,
-		Role: b.Role, Online: b.Online, Slot: b.Slot,
+		Role: b.Role, Online: b.Online, Slot: b.Slot, TownName: b.TownName,
 	}
 	if b.Town != nil {
 		t := point(*b.Town)

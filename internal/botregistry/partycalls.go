@@ -43,6 +43,8 @@ type PartyBot struct {
 	Slot string
 	// Town is the town of the travel map nearest the bot, nil for none.
 	Town *botclient.Point
+	// TownName is the name of Town, "" for none or an unnamed town.
+	TownName string
 }
 
 // PartyInfo is one bot party of the organizer.
@@ -155,6 +157,7 @@ func (s *Supervisor) partyBot(account string) PartyBot {
 	if v.Town != nil {
 		t := *v.Town
 		pb.Town = &t
+		pb.TownName = v.TownName
 	}
 	return pb
 }

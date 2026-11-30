@@ -14,9 +14,10 @@ import { useRun } from "../lib/useRun";
 
 const stateTones: Record<Party["state"], Tone> = { forming: "amber", active: "green", broken: "red" };
 
-/** townOf names a free bot's town by its coordinates, "no town" for none. */
+/** townOf names a free bot's town: "<name> (x, y)", "town (x, y)" for an unnamed one, "no town" for none. */
 export function townOf(b: PartyBot): string {
-  return b.town ? `town (${b.town.x}, ${b.town.y})` : "no town";
+  if (!b.town) return "no town";
+  return `${b.town_name || "town"} (${b.town.x}, ${b.town.y})`;
 }
 
 /** freeByTown groups the free pool by town, towns in name order. */
