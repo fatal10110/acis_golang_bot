@@ -1,4 +1,4 @@
-import type { Answer, Bot, ClassInfo, Inspection, LogLine, Parties, Presets, PvPModes, Spot } from "./types";
+import type { Answer, Bot, ClassInfo, Inspection, LogLine, Parties, Presets, PvPModes, Settings, Spot } from "./types";
 
 /** ApiError is a refused request: its HTTP status and the panel's reason. */
 export class ApiError extends Error {
@@ -51,6 +51,9 @@ export const api = {
   inspect: (account: string) => request<Inspection>("GET", `${bot(account)}/inspect`),
   resumeLogins: () => request<Answer>("POST", "/api/resume-logins"),
   setLoginSpacing: (ms: number) => request<Answer>("POST", "/api/login-spacing", { ms }),
+  settings: () => request<Settings>("GET", "/api/settings"),
+  /** setSettings saves the settings patch names, keyed by setting name, and answers every setting. */
+  setSettings: (patch: Record<string, number | boolean | number[]>) => request<Settings>("POST", "/api/settings", patch),
   parties: () => request<Parties>("GET", "/api/parties"),
   formParty: (leader: string, members: string[], pin: boolean) =>
     request<{ id: number }>("POST", "/api/parties", { leader, members, pin }),

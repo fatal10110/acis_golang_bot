@@ -191,7 +191,7 @@ func TestRegistryRefusesABadFile(t *testing.T) {
 	tests := []struct {
 		name, content, wantErr string
 	}{
-		{"unknown version", `{"version": 2, "prefixes": [], "bots": []}`, "version 2"},
+		{"unknown version", `{"version": 3, "prefixes": [], "bots": []}`, "version 3"},
 		{"no version", `{"prefixes": [], "bots": []}`, "version 0"},
 		{"unknown prefix", `{"version": 1, "prefixes": [], "bots": [{"account": "hz1", "prefix": "hz"}]}`, "not listed"},
 		{"bad placement", `{"version": 1, "prefixes": [{"name": "hz", "marker": {"text": "Bot", "placement": "middle"}}]}`, "placement"},

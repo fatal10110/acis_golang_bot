@@ -165,6 +165,27 @@ export interface Dashboard {
   out?: OutReason[];
 }
 
+/** When a changed setting takes effect (botregistry.Applies). */
+export type Applies = "now" | "next_session" | "new_spawns" | "new_stores";
+
+/** A `bots ui` flag the panel changes while the bots run (GET /api/settings). */
+export interface Setting {
+  name: string;
+  flag: string;
+  /** A number, a switch, or the commanders' object ids. */
+  value: number | boolean | number[];
+  /** "panel" once saved here, which wins over the flag; "flag" until then. */
+  source: "panel" | "flag";
+  applies: Applies;
+  /** A number setting's bounds: its flag's. */
+  min?: number;
+  max?: number;
+}
+
+export interface Settings {
+  settings: Setting[];
+}
+
 /** Bots marked online with no run playing: their run state and the reason their last run ended. */
 export interface OutReason {
   run: RunState;

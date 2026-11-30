@@ -1,0 +1,93 @@
+package main
+
+import (
+	"slices"
+	"sync"
+	"time"
+
+	"github.com/fatal10110/acis_golang_bot/internal/botclient"
+	"github.com/fatal10110/acis_golang_bot/internal/botregistry"
+)
+
+// flagSettings are the values of the panel's settings' flags (#855).
+func (o uiOptions) flagSettings() botregistry.Settings {
+	ids := append([]int32{}, o.gm.commanders...)
+	servitorLines := o.servitorLines
+	num := func(v int64) *int64 { return &v }
+	return botregistry.Settings{
+		Commanders:      &ids,
+		GMMinLevel:      num(int64(o.gm.minLevel)),
+		MaxOnline:       num(int64(o.maxOnline)),
+		ServitorLines:   &servitorLines,
+		StoreBudget:     num(o.store.budget),
+		ValuablesBudget: num(o.store.valuablesBudget),
+		WorkshopBudget:  num(o.store.workshopBudget),
+		StoresPerTown:   num(int64(o.store.perTown)),
+		StoreSpacing:    num(int64(o.store.spacing)),
+		AdsPerHour:      num(int64(o.store.adsPerHour)),
+		AdRegionGapMS:   num(o.store.adRegionGap.Milliseconds()),
+	}
+}
+
+// useSettings sets o's flag values to s, the settings the start runs with
+// (botregistry.Registry.StartSettings), every field set.
+func (o *uiOptions) useSettings(s botregistry.Settings) {
+	o.gm.commanders = slices.Clone(*s.Commanders)
+	o.gm.minLevel = int(*s.GMMinLevel)
+	o.maxOnline = int(*s.MaxOnline)
+	o.servitorLines = *s.ServitorLines
+	o.store.budget, o.store.valuablesBudget, o.store.workshopBudget = *s.StoreBudget, *s.ValuablesBudget, *s.WorkshopBudget
+	o.store.perTown, o.store.spacing = int(*s.StoresPerTown), int(*s.StoreSpacing)
+	o.store.adsPerHour, o.store.adRegionGap = int(*s.AdsPerHour), time.Duration(*s.AdRegionGapMS)*time.Millisecond
+}
+
+// liveSettings applies the panel's settings while the bots run (#855):
+// the commanders and minimum level to the authority, the store limits to
+// the store registry and the ad limits to the ad board, each under its own
+// lock, and the values each bot reads when its next session starts, which
+// mu owns. The online cap is the supervisor's own.
+type liveSettings struct {
+	auth *botclient.Authority
+	// stores is nil without -datapack.
+	stores *botclient.StoreRegistry
+	ads    *botclient.AdBoard
+
+	mu      sync.Mutex
+	session sessionSettings
+}
+
+// sessionSettings are the settings a bot reads when its session starts.
+type sessionSettings struct {
+	storeBudget, workshopBudget, valuablesBudget int64
+	servitorLines                                bool
+}
+
+// apply is the supervisor's botregistry.Config.ApplySettings: s has every
+// field set, each in its flag's bounds.
+func (l *liveSettings) apply(s botregistry.Settings) error {
+	// The one that can refuse goes first, so a refusal changes nothing.
+	if err := l.ads.SetLimits(time.Duration(*s.AdRegionGapMS)*time.Millisecond, int(*s.AdsPerHour)); err != nil {
+		return err
+	}
+	l.auth.SetCommanders(*s.Commanders)
+	l.auth.SetMinLevel(int32(*s.GMMinLevel))
+	if l.stores != nil {
+		l.stores.SetLimits(int(*s.StoresPerTown), int32(*s.StoreSpacing))
+	}
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	l.session = sessionSettings{
+		storeBudget: *s.StoreBudget, workshopBudget: *s.WorkshopBudget, valuablesBudget: *s.ValuablesBudget,
+		servitorLines: *s.ServitorLines,
+	}
+	return nil
+}
+
+// onSession sets sh's per-session values to the settings in effect, for a
+// session starting now.
+func (l *liveSettings) onSession(sh *shared) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	sh.storeBudget, sh.workshopBudget, sh.valuablesBudget = l.session.storeBudget, l.session.workshopBudget, l.session.valuablesBudget
+	sh.servitorLines = l.session.servitorLines
+}

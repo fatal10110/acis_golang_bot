@@ -30,7 +30,7 @@ func (p *Panel) events(w http.ResponseWriter, r *http.Request) {
 		if err != nil {
 			return
 		}
-		b, err := json.Marshal(update{Bots: l, Dashboard: p.dashboardOf(l)})
+		b, err := json.Marshal(update{Bots: l, Dashboard: p.dashboardOf(l, p.cfg.Supervisor.MaxOnline())})
 		if err != nil {
 			return
 		}

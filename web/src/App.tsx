@@ -13,11 +13,13 @@ import { BotsPage } from "./pages/BotsPage";
 import { Dashboard } from "./pages/Dashboard";
 import { PartiesPage } from "./pages/PartiesPage";
 import { LogsPage } from "./pages/LogsPage";
+import { SettingsPage } from "./pages/SettingsPage";
 
 const nav: { route: Route; label: string }[] = [
   { route: { page: "bots" }, label: "Bots" },
   { route: { page: "parties" }, label: "Parties" },
   { route: { page: "dashboard" }, label: "Dashboard" },
+  { route: { page: "settings" }, label: "Settings" },
   { route: { page: "logs" }, label: "Logs" },
 ];
 
@@ -83,6 +85,7 @@ export function App() {
         {route.page === "bot" && <BotDetail key={route.account} account={route.account} bots={bots} ask={setConfirm} />}
         {route.page === "parties" && <PartiesPage ask={setConfirm} />}
         {route.page === "dashboard" && <Dashboard dash={update?.dashboard} samples={samples} ask={setConfirm} />}
+        {route.page === "settings" && <SettingsPage />}
         {route.page === "logs" && <LogsPage bots={bots} />}
       </main>
       <ConfirmDialog

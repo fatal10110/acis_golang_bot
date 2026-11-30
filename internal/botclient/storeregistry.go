@@ -15,15 +15,16 @@ const storeTownRadius = 3000
 // (docs/crafter-market.md section 6): in which town each store stands and
 // where, the listings of the open stores, the customers' demand and the
 // recipe hand-overs (marketboard.go). Every bot of the process shares one.
-// The towns and limits are read-only after NewStoreRegistry; mu owns the
-// rest. It starts no goroutine and sends nothing: its callers hold no lock
+// The towns are read-only after NewStoreRegistry; mu owns the rest, the
+// limits (SetLimits) too. It starts no goroutine and sends nothing: its callers hold no lock
 // of it across a send.
 type StoreRegistry struct {
-	towns   []Point
+	towns []Point
+
+	mu      sync.Mutex
 	perTown int
 	spacing int32
 
-	mu     sync.Mutex
 	stores map[int]storePlace
 	nextID int
 	board  marketBoard
@@ -41,6 +42,23 @@ type storePlace struct {
 // at most perTown in each and none within spacing of another.
 func NewStoreRegistry(towns []Point, perTown int, spacing int32) *StoreRegistry {
 	return &StoreRegistry{towns: towns, perTown: perTown, spacing: spacing, stores: make(map[int]storePlace), board: newMarketBoard()}
+}
+
+// SetLimits sets the most stores a town holds and the least distance
+// between two, for the stores opened from now on: lowering either closes no
+// store open.
+func (r *StoreRegistry) SetLimits(perTown int, spacing int32) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.perTown, r.spacing = perTown, spacing
+}
+
+// Limits returns the most stores a town holds and the least distance
+// between two.
+func (r *StoreRegistry) Limits() (int, int32) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return r.perTown, r.spacing
 }
 
 // Towns is the number of towns.

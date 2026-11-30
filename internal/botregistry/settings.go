@@ -1,0 +1,220 @@
+package botregistry
+
+import (
+	"errors"
+	"fmt"
+	"log/slog"
+	"math"
+	"reflect"
+	"slices"
+	"time"
+
+	"github.com/fatal10110/acis_golang_bot/internal/botclient"
+)
+
+// ErrSetting reports a setting the panel refuses: a value out of its flag's
+// bounds.
+var ErrSetting = errors.New("setting refused")
+
+// Applies is when a changed setting takes effect.
+type Applies string
+
+const (
+	// AppliesNow takes effect at once.
+	AppliesNow Applies = "now"
+	// AppliesNextSession takes effect on each bot's next session.
+	AppliesNextSession Applies = "next_session"
+	// AppliesNewSpawns bounds the spawns from now on; no bot online is
+	// logged out.
+	AppliesNewSpawns Applies = "new_spawns"
+	// AppliesNewStores bounds the stores opened from now on; no open store
+	// is closed.
+	AppliesNewStores Applies = "new_stores"
+)
+
+// Settings are the `bots ui` flags the panel may change while the bots run
+// (#855). Each field is its flag's value; nil is unset. In the registry file
+// a set field is a value the panel saved, which wins over the flag, given or
+// default: the flag only seeds a setting the panel never saved. Nothing
+// secret is ever a setting.
+type Settings struct {
+	// Commanders are the object ids of the GMs who command the bots by
+	// whisper with no database check (-commanders), sorted, each once.
+	Commanders *[]int32 `json:"commanders,omitempty"`
+	// GMMinLevel is the access level from which a character commands the
+	// bots, 0 for the server's isGM levels (-gm-min-level); it applies with
+	// a database only.
+	GMMinLevel *int64 `json:"gm_min_level,omitempty"`
+	// MaxOnline bounds the bots online at once (-max-online).
+	MaxOnline *int64 `json:"max_online,omitempty"`
+	// ServitorLines is every bot's persona switch ServitorLines
+	// (-servitor-lines).
+	ServitorLines   *bool  `json:"servitor_lines,omitempty"`
+	StoreBudget     *int64 `json:"store_budget,omitempty"`
+	ValuablesBudget *int64 `json:"valuables_budget,omitempty"`
+	WorkshopBudget  *int64 `json:"workshop_budget,omitempty"`
+	StoresPerTown   *int64 `json:"stores_per_town,omitempty"`
+	StoreSpacing    *int64 `json:"store_spacing,omitempty"`
+	AdsPerHour      *int64 `json:"ads_per_hour,omitempty"`
+	// AdRegionGapMS is -ad-region-gap in milliseconds.
+	AdRegionGapMS *int64 `json:"ad_region_gap_ms,omitempty"`
+}
+
+// Setting describes one field of Settings: its name in the API and the
+// registry file, its flag, when a change applies and, for a number, its
+// flag's bounds.
+type Setting struct {
+	Name    string
+	Flag    string
+	Applies Applies
+	// Min and Max bound a number setting; both 0 for the others.
+	Min, Max int64
+	// num points at a number setting's field, nil for the others.
+	num func(*Settings) **int64
+}
+
+// maxGapMS is the longest -ad-region-gap in milliseconds a time.Duration
+// holds.
+const maxGapMS = math.MaxInt64 / int64(time.Millisecond)
+
+// settingList is every setting, in the panel's order. The bounds are the
+// flags' (cmd/bots); a count capped at math.MaxInt32 is past any use.
+var settingList = []Setting{
+	{Name: "commanders", Flag: "commanders", Applies: AppliesNow},
+	{Name: "gm_min_level", Flag: "gm-min-level", Applies: AppliesNow, Min: 0, Max: 8, num: func(s *Settings) **int64 { return &s.GMMinLevel }},
+	{Name: "max_online", Flag: "max-online", Applies: AppliesNewSpawns, Min: 1, Max: math.MaxInt32, num: func(s *Settings) **int64 { return &s.MaxOnline }},
+	{Name: "servitor_lines", Flag: "servitor-lines", Applies: AppliesNextSession},
+	{Name: "store_budget", Flag: "store-budget", Applies: AppliesNextSession, Min: 1, Max: math.MaxInt64, num: func(s *Settings) **int64 { return &s.StoreBudget }},
+	{Name: "valuables_budget", Flag: "valuables-budget", Applies: AppliesNextSession, Min: 1, Max: math.MaxInt64, num: func(s *Settings) **int64 { return &s.ValuablesBudget }},
+	{Name: "workshop_budget", Flag: "workshop-budget", Applies: AppliesNextSession, Min: 1, Max: math.MaxInt64, num: func(s *Settings) **int64 { return &s.WorkshopBudget }},
+	{Name: "stores_per_town", Flag: "stores-per-town", Applies: AppliesNewStores, Min: 1, Max: math.MaxInt32, num: func(s *Settings) **int64 { return &s.StoresPerTown }},
+	{Name: "store_spacing", Flag: "store-spacing", Applies: AppliesNewStores, Min: 0, Max: math.MaxInt32, num: func(s *Settings) **int64 { return &s.StoreSpacing }},
+	{Name: "ads_per_hour", Flag: "ads-per-hour", Applies: AppliesNow, Min: 1, Max: math.MaxInt32, num: func(s *Settings) **int64 { return &s.AdsPerHour }},
+	{Name: "ad_region_gap_ms", Flag: "ad-region-gap", Applies: AppliesNow, Min: botclient.MinAdRegionGap.Milliseconds(), Max: maxGapMS, num: func(s *Settings) **int64 { return &s.AdRegionGapMS }},
+}
+
+// SettingList returns every setting, in the panel's order.
+func SettingList() []Setting { return slices.Clone(settingList) }
+
+// Value is st's value in s, nil when s does not set it: an int64, a bool
+// or a []int32.
+func (st Setting) Value(s Settings) any {
+	switch {
+	case st.num != nil:
+		if p := *st.num(&s); p != nil {
+			return *p
+		}
+	case st.Name == "commanders":
+		if s.Commanders != nil {
+			return slices.Clone(*s.Commanders)
+		}
+	case st.Name == "servitor_lines":
+		if s.ServitorLines != nil {
+			return *s.ServitorLines
+		}
+	}
+	return nil
+}
+
+// Validate refuses a set field out of its flag's bounds with ErrSetting.
+func (s Settings) Validate() error {
+	for _, st := range settingList {
+		if st.num == nil {
+			continue
+		}
+		if p := *st.num(&s); p != nil && (*p < st.Min || *p > st.Max) {
+			return fmt.Errorf("%w: %s %d: want %d to %d", ErrSetting, st.Name, *p, st.Min, st.Max)
+		}
+	}
+	if s.Commanders != nil {
+		for _, id := range *s.Commanders {
+			if id <= 0 {
+				return fmt.Errorf("%w: commanders: object id %d: want a positive number", ErrSetting, id)
+			}
+		}
+	}
+	return nil
+}
+
+// Merge returns s with every field over sets taken from over. The result
+// shares no memory with either.
+func (s Settings) Merge(over Settings) Settings {
+	out := Settings{}
+	for _, st := range settingList {
+		if st.num == nil {
+			continue
+		}
+		if p := pick(*st.num(&s), *st.num(&over)); p != nil {
+			v := *p
+			*st.num(&out) = &v
+		}
+	}
+	if ids := pick(s.Commanders, over.Commanders); ids != nil {
+		c := commanderList(*ids)
+		out.Commanders = &c
+	}
+	if b := pick(s.ServitorLines, over.ServitorLines); b != nil {
+		v := *b
+		out.ServitorLines = &v
+	}
+	return out
+}
+
+// pick is over when set, else base.
+func pick[T any](base, over *T) *T {
+	if over != nil {
+		return over
+	}
+	return base
+}
+
+// commanderList is ids sorted, each once, never nil.
+func commanderList(ids []int32) []int32 {
+	c := append([]int32{}, ids...)
+	slices.Sort(c)
+	return slices.Compact(c)
+}
+
+// changes calls fn for every setting whose value differs between old and
+// next, with both values (nil when unset).
+func changes(old, next Settings, fn func(st Setting, was, now any)) {
+	for _, st := range settingList {
+		was, now := st.Value(old), st.Value(next)
+		if !reflect.DeepEqual(was, now) {
+			fn(st, was, now)
+		}
+	}
+}
+
+// Settings returns the settings the panel saved (SetSettings): a field it
+// never saved is unset.
+func (r *Registry) Settings() Settings { return Settings{}.Merge(r.data.Settings) }
+
+// SetSettings keeps s as the settings the panel saved, for the next start.
+// A value out of its flag's bounds is ErrSetting, and nothing is kept.
+func (r *Registry) SetSettings(s Settings) error {
+	if err := s.Validate(); err != nil {
+		return err
+	}
+	s = Settings{}.Merge(s)
+	if reflect.DeepEqual(s, r.data.Settings) {
+		return nil
+	}
+	r.data.Settings = s
+	return r.save()
+}
+
+// StartSettings returns the settings a start runs with: flags, the flags'
+// values, with every setting the panel saved in place of its flag's. A
+// saved value wins over a flag given on the command line (explicit) too,
+// and a Warn names the value used.
+func (r *Registry) StartSettings(flags Settings, explicit func(flag string) bool, log *slog.Logger) Settings {
+	saved := r.Settings()
+	flags = Settings{}.Merge(flags)
+	changes(flags, flags.Merge(saved), func(st Setting, was, now any) {
+		if explicit(st.Flag) {
+			log.Warn("flag overridden by the panel's saved setting", "flag", st.Flag, "flag_value", was, "used", now)
+		}
+	})
+	return flags.Merge(saved)
+}

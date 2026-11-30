@@ -49,6 +49,8 @@ func (p *Panel) routes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/dashboard", p.dashboard)
 	mux.HandleFunc("POST /api/resume-logins", p.resumeLogins)
 	mux.HandleFunc("POST /api/login-spacing", p.setLoginSpacing)
+	mux.HandleFunc("GET /api/settings", p.settings)
+	mux.HandleFunc("POST /api/settings", p.setSettings)
 	mux.HandleFunc("GET /api/logs", p.logs)
 	mux.HandleFunc("GET /api/events", p.events)
 }
@@ -524,13 +526,15 @@ func (p *Panel) importBots(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"added": len(added)})
 }
 
-func (p *Panel) dashboardOf(l []botView) dashboardView {
+// dashboardOf is the dashboard of the bots l under the online cap
+// maxOnline.
+func (p *Panel) dashboardOf(l []botView, maxOnline int) dashboardView {
 	d := dashboardView{
 		LoginSpacing:    p.cfg.Gate.Spacing().Milliseconds(),
 		LoginSpacingMin: p.cfg.Gate.MinSpacing().Milliseconds(),
 		LoginSpacingMax: botclient.MaxLoginSpacing.Milliseconds(),
 		Bots:            len(l),
-		MaxOnline:       p.cfg.MaxOnline,
+		MaxOnline:       maxOnline,
 		Metrics:         p.cfg.Metrics.Last(),
 	}
 	st := make([]botregistry.Status, len(l))
@@ -556,7 +560,7 @@ func (p *Panel) dashboard(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, p.dashboardOf(l))
+	writeJSON(w, http.StatusOK, p.dashboardOf(l, p.cfg.Supervisor.MaxOnline()))
 }
 
 func (p *Panel) resumeLogins(w http.ResponseWriter, r *http.Request) {
@@ -615,7 +619,8 @@ func statusOf(err error) int {
 	var re requestError
 	switch {
 	case errors.As(err, &re), errors.Is(err, botclient.ErrBadCommand), errors.Is(err, botregistry.ErrBranch),
-		errors.Is(err, botregistry.ErrPresetClass), errors.Is(err, botregistry.ErrBadParty), errors.Is(err, botclient.ErrSpacing):
+		errors.Is(err, botregistry.ErrPresetClass), errors.Is(err, botregistry.ErrBadParty), errors.Is(err, botclient.ErrSpacing),
+		errors.Is(err, botregistry.ErrSetting):
 		return http.StatusBadRequest
 	case errors.Is(err, botregistry.ErrNoBot), errors.Is(err, botregistry.ErrNoParty):
 		return http.StatusNotFound
