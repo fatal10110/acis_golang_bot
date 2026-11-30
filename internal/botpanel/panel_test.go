@@ -65,6 +65,8 @@ type rig struct {
 	// bodies are every response body read, for the secret check.
 	mu     sync.Mutex
 	bodies []string
+	// applied are the settings the supervisor applied, under mu.
+	applied []botregistry.Settings
 }
 
 type lockedBuffer struct {
@@ -135,6 +137,13 @@ func newRig(t *testing.T, cfg Config) *rig {
 		Rand:  rand.New(rand.NewPCG(3, 4)),
 		Log:   log,
 		Party: &party,
+		Flags: rigFlags(),
+		ApplySettings: func(s botregistry.Settings) error {
+			g.mu.Lock()
+			defer g.mu.Unlock()
+			g.applied = append(g.applied, s)
+			return nil
+		},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -150,7 +159,7 @@ func newRig(t *testing.T, cfg Config) *rig {
 	// registry closes, also when the test failed before g.stop (#582).
 	// Cleanups run last in, first out, so this runs before reg.Close.
 	t.Cleanup(g.join)
-	cfg.Supervisor, cfg.Gate, cfg.Metrics, cfg.Logs, cfg.MaxOnline, cfg.Log = sup, gate, metrics, g.ring, 3, log
+	cfg.Supervisor, cfg.Gate, cfg.Metrics, cfg.Logs, cfg.Log = sup, gate, metrics, g.ring, log
 	if cfg.Presets == nil {
 		cfg.Presets = []Preset{{Name: "support", Help: "farms"}, {Name: "town", Help: "idles"}}
 	}

@@ -3,6 +3,7 @@ package botclient
 import (
 	"context"
 	"log/slog"
+	"slices"
 	"sync"
 	"time"
 )
@@ -52,8 +53,8 @@ type LevelLookup interface {
 }
 
 // AuthorityConfig configures an Authority: Commanders (the no-database
-// allowlist of GM object ids) or Lookup (the database check), not both.
-// With neither every command is refused.
+// allowlist of GM object ids) and Lookup (the database check of every other
+// sender). With neither every command is refused.
 type AuthorityConfig struct {
 	Commanders []int32
 	Lookup     LevelLookup
@@ -68,17 +69,19 @@ type AuthorityConfig struct {
 // Authority decides who may command bots by whisper (docs/plan.md, "In-game
 // control"). One is shared by every bot of a process. Commanders are
 // answered at once; a database check runs on one of Run's workers and its
-// verdict goes back to the asking brain. The configuration is read-only
-// after NewAuthority; mu owns the per-sender state.
+// verdict goes back to the asking brain. The clock, log, lookup and queue
+// are read-only after NewAuthority; mu owns the commanders and the minimum
+// level (SetCommanders, SetMinLevel) and the per-sender state.
 type Authority struct {
-	clock      Clock
-	log        *slog.Logger
-	commanders map[int32]bool
-	lookup     LevelLookup
-	minLevel   int32
-	queue      chan authRequest
+	clock  Clock
+	log    *slog.Logger
+	lookup LevelLookup
+	queue  chan authRequest
 
-	mu      sync.Mutex
+	mu         sync.Mutex
+	commanders map[int32]bool
+	minLevel   int32
+
 	buckets map[int32]*tokenBucket
 	// denied is the negative cache: senders refused until a time.
 	denied map[int32]time.Time
@@ -130,6 +133,56 @@ func NewAuthority(cfg AuthorityConfig) *Authority {
 		a.commanders[id] = true
 	}
 	return a
+}
+
+// SetCommanders makes ids the commanders, answered at once from the next
+// command on. A sender no longer one is forgotten as a known GM at once, so
+// none of its party, clan or trade hooks holds either; a database check may
+// still confirm it.
+func (a *Authority) SetCommanders(ids []int32) {
+	next := make(map[int32]bool, len(ids))
+	for _, id := range ids {
+		next[id] = true
+	}
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	for id := range a.commanders {
+		if !next[id] {
+			delete(a.known, id)
+		}
+	}
+	a.commanders = next
+}
+
+// Commanders returns the commanders' object ids, sorted.
+func (a *Authority) Commanders() []int32 {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	ids := make([]int32, 0, len(a.commanders))
+	for id := range a.commanders {
+		ids = append(ids, id)
+	}
+	slices.Sort(ids)
+	return ids
+}
+
+// SetMinLevel sets the access level from which a character commands bots,
+// 0 for the server's isGM levels, for the database checks from now on. A
+// change drops every verdict the checks cached, refusals and known GMs but
+// the commanders, so each sender is checked again at the new level.
+func (a *Authority) SetMinLevel(level int32) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if level == a.minLevel {
+		return
+	}
+	a.minLevel = level
+	clear(a.denied)
+	for id := range a.known {
+		if !a.commanders[id] {
+			delete(a.known, id)
+		}
+	}
 }
 
 // Run answers database checks on authWorkers goroutines until ctx ends,
@@ -193,9 +246,9 @@ func (a *Authority) check(ctx context.Context, r authRequest) {
 	ctx, cancel := context.WithTimeout(ctx, lookupTimeout)
 	level, deleted, err := a.lookup.AccessLevel(ctx, r.sender)
 	cancel()
-	ok := err == nil && !deleted && a.grants(level)
 	now := a.clock.Now()
 	a.mu.Lock()
+	ok := err == nil && !deleted && a.grantsLocked(level)
 	switch {
 	case ok:
 		a.known[r.sender] = knownGM{name: r.name, at: now}
@@ -214,11 +267,11 @@ func (a *Authority) check(ctx context.Context, r authRequest) {
 	}
 }
 
-// grants reports whether a character at access level commands bots: a
-// game master's level of the server's table, or MinLevel and above when
+// grantsLocked reports whether a character at access level commands bots:
+// a game master's level of the server's table, or MinLevel and above when
 // set. A negative level is refused, and a level the table does not define
-// plays as the user level.
-func (a *Authority) grants(level int32) bool {
+// plays as the user level. mu is held.
+func (a *Authority) grantsLocked(level int32) bool {
 	if level < 0 {
 		return false
 	}

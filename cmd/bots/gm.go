@@ -112,16 +112,15 @@ func readDSNFile(path string) (string, error) {
 // startAuthority builds the authority o describes and, with a database,
 // runs its checks on a goroutine. The returned stop ends the checks, joins
 // the goroutine and closes the database; call it after every bot returned.
-// With neither commanders nor a database it returns a nil authority: no
-// bot obeys anyone.
+// The authority is never nil, so the panel can change its commanders while
+// the bots run (#855): with neither commanders nor a database no bot obeys
+// anyone, as with none. The commanders are answered with no database check
+// and the database checks every other sender; the flags give one or the
+// other, the panel's saved commanders (bots ui) may join a database.
 func startAuthority(ctx context.Context, o gmOptions, clock botclient.Clock, log *slog.Logger) (*botclient.Authority, func(), error) {
-	switch {
-	case len(o.commanders) > 0:
-		log.Info("gm authority", "commanders", len(o.commanders))
+	if o.dsnFile == "" {
+		log.Info("gm authority", "commanders", len(o.commanders), "database", false)
 		return botclient.NewAuthority(botclient.AuthorityConfig{Commanders: o.commanders, Clock: clock}), func() {}, nil
-	case o.dsnFile == "":
-		log.Info("gm authority", "commanders", 0, "database", false)
-		return nil, func() {}, nil
 	}
 	dsn, err := readDSNFile(o.dsnFile)
 	if err != nil {
@@ -131,13 +130,13 @@ func startAuthority(ctx context.Context, o gmOptions, clock botclient.Clock, log
 	if err != nil {
 		return nil, nil, err
 	}
-	a := botclient.NewAuthority(botclient.AuthorityConfig{Lookup: levels, MinLevel: int32(o.minLevel), Clock: clock, Log: log})
+	a := botclient.NewAuthority(botclient.AuthorityConfig{Commanders: o.commanders, Lookup: levels, MinLevel: int32(o.minLevel), Clock: clock, Log: log})
 	// Commands still arrive while the bots log out after ctx ends: the
 	// checks run until stop.
 	ctx, cancel := context.WithCancel(context.WithoutCancel(ctx))
 	var wg sync.WaitGroup
 	wg.Go(func() { a.Run(ctx) })
-	log.Info("gm authority", "database", true, "min_level", o.minLevel)
+	log.Info("gm authority", "database", true, "min_level", o.minLevel, "commanders", len(o.commanders))
 	return a, func() {
 		cancel()
 		wg.Wait()

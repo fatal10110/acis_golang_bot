@@ -34,7 +34,10 @@ gate every whisper of the bot shares.
 Pick one of two flags of `bots swarm`. With neither, every command is refused.
 
 - `-commanders 268435457,268435458`: the object ids of the GMs, with no database. The list is
-  trusted as given until the swarm restarts.
+  trusted as given until the swarm restarts. Under `bots ui` the Settings page edits the list while
+  the bots run: an added commander is obeyed at once, a removed one refused at once. Commanders
+  saved there are obeyed with no database check even beside `-gm-dsn-file`, which checks every
+  other sender; a new `-gm-min-level` saved there drops the cached verdicts.
 - `-gm-dsn-file /etc/acis-bots/gm-dsn`: the database check. For every command the swarm runs
   `SELECT accesslevel, deletetime FROM characters WHERE obj_Id = ?`, with no cache. A character
   commands if its level is a GM level of the server's `accessLevels.xml` (7 Admin, 8 Master; a

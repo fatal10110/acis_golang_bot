@@ -6,6 +6,7 @@ export type Route =
   | { page: "bot"; account: string }
   | { page: "parties" }
   | { page: "dashboard" }
+  | { page: "settings" }
   | { page: "logs" };
 
 export function parseRoute(hash: string): Route {
@@ -16,6 +17,7 @@ export function parseRoute(hash: string): Route {
   }
   if (h === "parties") return { page: "parties" };
   if (h === "dashboard") return { page: "dashboard" };
+  if (h === "settings") return { page: "settings" };
   if (h === "logs") return { page: "logs" };
   return { page: "bots" };
 }

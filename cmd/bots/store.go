@@ -65,7 +65,7 @@ func (o storeOptions) validate() error {
 		return fmt.Errorf("-store-spacing %d: want 0 to %d", o.spacing, math.MaxInt32)
 	case o.valuablesBudget < 1:
 		return fmt.Errorf("-valuables-budget %d: want 1 or more", o.valuablesBudget)
-	case o.adRegionGap < time.Second:
+	case o.adRegionGap < botclient.MinAdRegionGap:
 		return fmt.Errorf("-ad-region-gap %v: want 1s or more", o.adRegionGap)
 	case o.adsPerHour < 1:
 		return fmt.Errorf("-ads-per-hour %d: want 1 or more", o.adsPerHour)

@@ -16,7 +16,7 @@ import (
 // does not play and names why, grouped, the largest group first (#847).
 func TestDashboardOut(t *testing.T) {
 	gate := botclient.NewLoginGate(botclient.SystemClock{}, rand.New(rand.NewPCG(1, 2)))
-	p := &Panel{cfg: Config{Gate: gate, Metrics: botmetrics.NewRegistry(), MaxOnline: 5}}
+	p := &Panel{cfg: Config{Gate: gate, Metrics: botmetrics.NewRegistry()}}
 	view := func(account string, online bool, run botregistry.RunState, reason string) botView {
 		return botView{Bot: botregistry.Bot{Account: account, Online: online, StopReason: reason}, Run: run}
 	}
@@ -27,7 +27,7 @@ func TestDashboardOut(t *testing.T) {
 		view("hz3", true, botregistry.RunHalted, halted),
 		view("hz4", true, botregistry.RunCoolingDown, "repeated aborts"),
 		view("hz5", false, botregistry.RunNone, "commanded logout"),
-	})
+	}, 5)
 	want := []botregistry.OutReason{
 		{Run: botregistry.RunHalted, Reason: halted, Bots: 2},
 		{Run: botregistry.RunCoolingDown, Reason: "repeated aborts", Bots: 1},

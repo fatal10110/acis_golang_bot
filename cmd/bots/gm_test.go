@@ -120,7 +120,7 @@ func TestStartAuthority(t *testing.T) {
 		wantAuth bool
 		wantErr  string
 	}{
-		{"none", gmOptions{}, false, ""},
+		{"none", gmOptions{}, true, ""},
 		{"commanders", gmOptions{commanders: []int32{7}}, true, ""},
 		{"database", gmOptions{dsnFile: writeDSN(t, testDSN, 0o600), minLevel: 7}, true, ""},
 		{"malformed database", gmOptions{dsnFile: writeDSN(t, "acisbot:hunter2@tcp(127.0.0.1", 0o600)}, false, "malformed"},

@@ -2,6 +2,8 @@ package botclient
 
 import (
 	"cmp"
+	"errors"
+	"fmt"
 	"slices"
 	"strings"
 	"sync"
@@ -20,6 +22,14 @@ const (
 	DefaultAdProcessPerHour = 30
 )
 
+// MinAdRegionGap is the least region gap a board takes (-ad-region-gap):
+// the Trade ad lines are the bots' own chat pacing, and no setting goes
+// under it.
+const MinAdRegionGap = time.Second
+
+// ErrAdLimits reports ad board limits under their floors.
+var ErrAdLimits = errors.New("ad limits")
+
 // adKeep is how long the board keeps a claim it counts toward the hour cap:
 // twice the hour, so a brain whose clock lags another's never misses a claim
 // the other pruned.
@@ -28,13 +38,12 @@ const adKeep = 2 * time.Hour
 // AdBoard is the Trade ad lines of a process (docs/valuables/ads.md "Ad
 // board"): a line goes out only when no bot of the process said one in its
 // restart region within regionGap and the process said fewer than perHour
-// in the last hour. Every bot of the process shares one. The limits are
-// read-only after NewAdBoard; mu owns the claims.
+// in the last hour. Every bot of the process shares one. mu owns the limits
+// (SetLimits) and the claims.
 type AdBoard struct {
+	mu        sync.Mutex
 	regionGap time.Duration
 	perHour   int
-
-	mu sync.Mutex
 	// last is the last line claimed in each region.
 	last map[int]time.Time
 	// lines are the claims of the last adKeep, in claim order.
@@ -45,6 +54,27 @@ type AdBoard struct {
 // perHour lines an hour.
 func NewAdBoard(regionGap time.Duration, perHour int) *AdBoard {
 	return &AdBoard{regionGap: regionGap, perHour: perHour, last: make(map[int]time.Time)}
+}
+
+// SetLimits sets the board's limits from the next Free or Claim on; the
+// claims already made count under the new ones. A region gap under
+// MinAdRegionGap or fewer than one line an hour is ErrAdLimits, and the
+// board keeps its own.
+func (a *AdBoard) SetLimits(regionGap time.Duration, perHour int) error {
+	if regionGap < MinAdRegionGap || perHour < 1 {
+		return fmt.Errorf("%w: region gap %s, %d an hour: want %s or more and 1 or more", ErrAdLimits, regionGap, perHour, MinAdRegionGap)
+	}
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	a.regionGap, a.perHour = regionGap, perHour
+	return nil
+}
+
+// Limits returns the board's region gap and lines an hour.
+func (a *AdBoard) Limits() (time.Duration, int) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	return a.regionGap, a.perHour
 }
 
 // Free reports whether a line in region may go out at now. It is only a

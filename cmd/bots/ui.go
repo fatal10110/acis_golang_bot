@@ -74,6 +74,8 @@ type uiOptions struct {
 	gm            gmOptions
 	store         storeOptions
 	geo           geoOptions
+	// explicit are the flags given on the command line.
+	explicit map[string]bool
 }
 
 func parseUIFlags(args []string, stderr io.Writer) (uiOptions, error) {
@@ -113,6 +115,8 @@ func parseUIFlags(args []string, stderr io.Writer) (uiOptions, error) {
 	if fs.NArg() > 0 {
 		return o, fmt.Errorf("unexpected arguments %q", fs.Args())
 	}
+	o.explicit = make(map[string]bool)
+	fs.Visit(func(f *flag.Flag) { o.explicit[f.Name] = true })
 	var err error
 	if o.marker.Placement, err = botnames.ParsePlacement(*placement); err != nil {
 		return o, fmt.Errorf("-name-marker-at: %w", err)
@@ -213,6 +217,8 @@ type uiRunner struct {
 	secret botaccounts.Secret
 	// datapack is set when the panel loaded one.
 	datapack string
+	// live sets each session's per-session settings (#855).
+	live *liveSettings
 }
 
 // run is a botregistry.RunFunc. The password derives from the secret here
@@ -246,9 +252,13 @@ func (u uiRunner) run(ctx context.Context, r botregistry.Run) error {
 
 // brain is the BrainConfig of r's bot of preset p: the preset's, with the
 // run's metrics slot, the bot's pinned branch (D22) and its PvP mode
-// switches (docs/pvp/modes.md).
+// switches (docs/pvp/modes.md), over the per-session settings in effect.
 func (u uiRunner) brain(p preset, r botregistry.Run) botclient.BrainConfig {
-	cfg := p.brain(u.shared)
+	sh := u.shared
+	if u.live != nil {
+		u.live.onSession(&sh)
+	}
+	cfg := p.brain(sh)
 	cfg.Metrics, cfg.Branch = r.Metrics, r.Branch
 	if m := r.PvP; m != nil {
 		v := &cfg.Persona.PvP
@@ -310,6 +320,10 @@ func playUI(ctx context.Context, o uiOptions, stderr io.Writer) error {
 	if err := prepareRegistry(reg, o, log); err != nil {
 		return err
 	}
+	// The panel's saved settings win over their flags (#855).
+	flags := o.flagSettings()
+	effective := reg.StartSettings(flags, func(f string) bool { return o.explicit[f] }, log)
+	o.useSettings(effective)
 	dialOpt, _ := botclient.ParseLocalAddr(o.localAddr) // validated by parseUIFlags
 	clock := botclient.SystemClock{}
 	w, cleanup, err := buildShared(wiringOptions{
@@ -352,6 +366,11 @@ func playUI(ctx context.Context, o uiOptions, stderr io.Writer) error {
 	// every bot returned.
 	defer stopAuth()
 	runner.shared.auth = auth
+	live := &liveSettings{auth: auth, stores: runner.shared.stores, ads: runner.shared.ads}
+	if err := live.apply(effective); err != nil {
+		return err
+	}
+	runner.live = live
 	// The dashboard shows the metrics: the registry runs with or without
 	// -metrics, which only adds their endpoint.
 	metrics := botmetrics.NewRegistry(botclient.RuleNames()...)
@@ -373,6 +392,8 @@ func playUI(ctx context.Context, o uiOptions, stderr io.Writer) error {
 		PresetClasses: presetClasses,
 		Log:           log,
 		Party:         &party,
+		Flags:         flags,
+		ApplySettings: live.apply,
 	})
 	if err != nil {
 		return err
@@ -381,7 +402,6 @@ func playUI(ctx context.Context, o uiOptions, stderr io.Writer) error {
 		Supervisor: sup,
 		Gate:       gate,
 		Metrics:    metrics,
-		MaxOnline:  o.maxOnline,
 		Presets:    offeredPresets(o.datapack, runner.shared.nav != nil),
 		Spots:      runner.shared.spots,
 		Catalog:    catalog,
