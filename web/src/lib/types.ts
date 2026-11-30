@@ -219,6 +219,8 @@ export interface PartyBot {
   online: boolean;
   slot?: string;
   town?: Point;
+  /** The town's name, absent far from a town or for an unnamed one. */
+  town_name?: string;
 }
 
 /** A bot party of the organizer (botregistry.PartyInfo); times are RFC 3339. */

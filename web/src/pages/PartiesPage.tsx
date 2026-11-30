@@ -14,19 +14,34 @@ import { useRun } from "../lib/useRun";
 
 const stateTones: Record<Party["state"], Tone> = { forming: "amber", active: "green", broken: "red" };
 
-/** townOf names a free bot's town by its coordinates, "no town" for none. */
-export function townOf(b: PartyBot): string {
-  return b.town ? `town (${b.town.x}, ${b.town.y})` : "no town";
+/** townKey is the grouping key of a free bot's town: its point, as the server's town travel map has it (D25). */
+function townKey(b: PartyBot): string {
+  return b.town ? `${b.town.x},${b.town.y}` : "none";
 }
 
-/** freeByTown groups the free pool by town, towns in name order. */
+/** townOf names a free bot's town: "<name> (x, y)", "town (x, y)" for an unnamed one, "no town" for none. */
+export function townOf(b: PartyBot): string {
+  if (!b.town) return "no town";
+  return `${b.town_name || "town"} (${b.town.x}, ${b.town.y})`;
+}
+
+/**
+ * freeByTown groups the free pool by town point, towns in heading order. A group is headed with the
+ * first town name among its bots (a bot far from its town carries none), else "town (x, y)".
+ */
 export function freeByTown(free: readonly PartyBot[]): [string, PartyBot[]][] {
-  const m = new Map<string, PartyBot[]>();
+  const m = new Map<string, { head: string; named: boolean; bots: PartyBot[] }>();
   for (const b of free) {
-    const t = townOf(b);
-    m.set(t, [...(m.get(t) ?? []), b]);
+    const k = townKey(b);
+    const g = m.get(k) ?? { head: townOf(b), named: false, bots: [] };
+    if (b.town_name && !g.named) {
+      g.head = townOf(b);
+      g.named = true;
+    }
+    g.bots.push(b);
+    m.set(k, g);
   }
-  return [...m.entries()].sort(([a], [b]) => a.localeCompare(b));
+  return [...m.values()].map((g): [string, PartyBot[]] => [g.head, g.bots]).sort(([a], [b]) => a.localeCompare(b));
 }
 
 function BotLine({ b, names, lead }: { b: PartyBot; names: ClassNames; lead?: boolean }) {
