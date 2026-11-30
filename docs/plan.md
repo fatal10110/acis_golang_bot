@@ -22,7 +22,7 @@ repository.
 | M5 - Progression | #37 | #38-#40 |
 | M6 - Home run and control panel | to be filed | to be filed (PR breakdown, rows 6a-6d) |
 | M7 - Own navigation | #151 | #152-#162 (`docs/navigation.md`, PRs N0-N8 and two gap issues) |
-| M8 - Items and loadout | #166 | #167-#182 (`docs/items.md`, PRs I0-I13 with I8b, and the enchant backlog issue) |
+| M8 - Items and loadout | #166 | #167-#182 (`docs/items.md`, PRs I0-I13 with I8b, and the enchant backlog issue); gear multisells #776 (`docs/multisell.md`, proposed, MS1-MS6 not filed) |
 | M9 - Clan crafter | #184 | #185-#194 (`docs/crafting.md`, PRs C1-C10) |
 | M10 - Race and class strategy | #319 | #320-#333 (`docs/strategy.md`, PR #318; backlog #332); second professions epic #624 (#625-#636, S17 deferred); servitor lines #592 (`docs/servitors.md`, D51; #757-#762) |
 | M11 - Bot parties | #371 | #373-#392 (`docs/parties/`, PRs P1a-P8, 13 PRs, D25-D29); follow-ups #395, #397, #398, #438 |
