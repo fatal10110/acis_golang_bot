@@ -31,6 +31,10 @@ type preset struct {
 	// class, when set, is the starting class of every character the bots
 	// create; nil draws one.
 	class *botclient.StartingClass
+	// line, set with class, is the classes the bots may have, class first:
+	// the panel gives a new bot class and refuses the preset to a bot of a
+	// class off line or not known yet (botregistry.Config.PresetClasses).
+	line []int32
 	// inviters makes the bots join the clan of the players named by
 	// -clan-inviters only, when it names some (botclient.AcceptClanFrom).
 	inviters bool
@@ -54,11 +58,11 @@ var presets = []preset{
 	{name: "merchant", help: "damage dealer that farms the datapack's spots alone for loot and sells it in a town store, up to -store-budget a session; keeps its valuables in its private warehouse and sells them by Trade ads, whispers and trades, up to -valuables-budget a session (needs -datapack)", datapack: true, persona: merchantPersona, farms: true, store: true, walks: true, member: true, projects: true},
 	{
 		name: "crafter", help: "clan crafter, a Dwarven Fighter: joins the clan of any player (or only of -clan-inviters), crafts from the clan warehouse and deposits the products, farms the datapack's spots between checks (needs -datapack)",
-		datapack: true, persona: crafterPersona, farms: true, class: &botclient.DwarvenFighter, inviters: true, walks: true,
+		datapack: true, persona: crafterPersona, farms: true, class: &botclient.DwarvenFighter, line: botclient.CrafterLine(), inviters: true, walks: true,
 	},
 	{
 		name: presetWorkshop, help: "workshop crafter outside any clan, a Dwarven Fighter: declines every clan invitation, hunts at the datapack's spots for 30-60 minutes, then spends 20-40 in town, where it stocks its crafts from its private warehouse and learns its recipe scrolls; never hops through a gatekeeper (needs -datapack)",
-		datapack: true, persona: botclient.WorkshopPersona, farms: true, class: &botclient.DwarvenFighter, walks: true,
+		datapack: true, persona: botclient.WorkshopPersona, farms: true, class: &botclient.DwarvenFighter, line: botclient.CrafterLine(), walks: true,
 	},
 	{name: presetPvP, help: "damage dealer that farms the datapack's spots alone between fights; takes duels, fights flagged and karma players and in arenas, never PKs by default (needs -datapack: its guards read the skills and zones)", datapack: true, persona: pvpPersona, farms: true, walks: true, member: true, projects: true},
 }

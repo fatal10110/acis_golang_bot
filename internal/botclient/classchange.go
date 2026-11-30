@@ -51,6 +51,7 @@ type ClassChangePolicy struct {
 const (
 	classArtisan  int32 = 56
 	classWarsmith int32 = 57
+	classMaestro  int32 = 118
 )
 
 // defaultClassChangePolicy changes class at the class master to the

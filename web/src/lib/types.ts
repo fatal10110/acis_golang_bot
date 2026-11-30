@@ -219,6 +219,8 @@ export interface Preset {
   help: string;
   /** Why the panel does not offer it; absent when it does. */
   disabled?: string;
+  /** The starting class the preset fixes; absent when it fixes none. */
+  class?: number;
 }
 
 export interface Presets {
