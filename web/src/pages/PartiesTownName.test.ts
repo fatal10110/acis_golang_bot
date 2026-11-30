@@ -34,4 +34,12 @@ describe("freeByTown with names", () => {
       ["town (100, 200)", ["c"]],
     ]);
   });
+
+  it("keeps one group per point when only some of its bots carry the name", () => {
+    const giran = { x: 83400, y: 147900, z: 0 };
+    const free = [bot("a", { town: giran }), bot("b", { town: giran, town_name: "Giran" })];
+    expect(freeByTown(free).map(([t, bs]) => [t, bs.map((b) => b.account)])).toEqual([
+      ["Giran (83400, 147900)", ["a", "b"]],
+    ]);
+  });
 });
