@@ -674,15 +674,33 @@ type tripLabel struct {
 // than the rest of the last, so a chain of trips ends. Labels are kept per
 // node while no other there is as cheap, as dear and as short in teleports,
 // so the budget never prunes the only path within it.
-func (b *Brain) planTrip(here navPoint, now time.Time) {
-	b.planPath(here, now, nil, 0)
+//
+// full lets a leader of bot members (spotWeight its party) with no spot
+// of the band in reach to claim or farm beside fall back, when no path
+// reaches a spot with room for its party under the cap (#860): to one its
+// party fits within the spot's limit, as claimOverN takes it
+// (SpotPolicy.Overflow), else to any, where it farms beside
+// (SpotPolicy.Beside, farmBeside). Each is a search of its own after the
+// last found nothing, so a spot with room under the cap comes first however
+// dearer its path.
+func (b *Brain) planTrip(here navPoint, now time.Time, full bool) {
+	r, p, w := b.cfg.Spots, &b.persona.Spots, b.spotWeight()
+	tiers := []func(int) bool{func(i int) bool { return r.hasRoomFor(i, w) }}
+	if full && p.Overflow {
+		tiers = append(tiers, func(i int) bool { return r.withinLimit(i, w) })
+	}
+	if full && p.Beside {
+		tiers = append(tiers, func(int) bool { return true })
+	}
+	b.planPath(here, now, nil, 0, tiers...)
 }
 
-// planPath is planTrip's search, its goal a fitting spot with room when
-// towns is nil, else a landing in one of towns: a destination within
-// within of it (storeTownRadius for planTown, arenaLanding for planArena).
-// It reports whether it planned a trip.
-func (b *Brain) planPath(here navPoint, now time.Time, towns []Point, within float64) bool {
+// planPath is planTrip's search, its goal a fitting spot that one of
+// tiers passes when towns is nil, each tier a search of its own in order,
+// else a landing in one of towns: a destination within within of it
+// (storeTownRadius for planTown, arenaLanding for planArena). It reports
+// whether it planned a trip.
+func (b *Brain) planPath(here navPoint, now time.Time, towns []Point, within float64, tiers ...func(int) bool) bool {
 	m, tr, p, s := b.cfg.Travel, &b.trip, &b.persona.Travel, &b.world.Self
 	onward := tr.onward
 	// A karma bot takes no gatekeeper (players.properties KarmaPlayerCanUseGK,
@@ -710,83 +728,88 @@ func (b *Brain) planPath(here navPoint, now time.Time, towns []Point, within flo
 		ok bool
 	}
 	gks := make(map[int]located)
-	labels := make(map[tripKey][]tripLabel)
-	open := []tripLabel{{key: tripKey{kind: tripHere}, p: here, gk: -1}}
-	push := func(l tripLabel) {
-		for _, o := range labels[l.key] {
-			if o.cost <= l.cost && o.price <= l.price && o.hops <= l.hops {
-				return
-			}
-		}
-		labels[l.key] = append(labels[l.key], l)
-		open = append(open, l)
+	if towns != nil {
+		tiers = []func(int) bool{nil}
 	}
-	for expanded := 0; len(open) > 0 && expanded < tripExpand; {
-		k := 0
-		for j := range open {
-			if open[j].cost < open[k].cost {
-				k = j
+	for _, fits := range tiers {
+		labels := make(map[tripKey][]tripLabel)
+		open := []tripLabel{{key: tripKey{kind: tripHere}, p: here, gk: -1}}
+		push := func(l tripLabel) {
+			for _, o := range labels[l.key] {
+				if o.cost <= l.cost && o.price <= l.price && o.hops <= l.hops {
+					return
+				}
 			}
+			labels[l.key] = append(labels[l.key], l)
+			open = append(open, l)
 		}
-		l := open[k]
-		open[k] = open[len(open)-1]
-		open = open[:len(open)-1]
-		expanded++
-		switch l.key.kind {
-		case tripSpot, tripTown:
-			g := m.gate(l.gk)
-			tr.v = npcVisit{npcID: g.npcID, at: g.at}
-			tr.step, tr.gk, tr.dest, tr.onward = tripTalk, l.gk, l.dest, l.hops-1
-			return true
-		case tripGatekeeper:
-			if l.hops >= maxHops {
-				continue
+		for expanded := 0; len(open) > 0 && expanded < tripExpand; {
+			k := 0
+			for j := range open {
+				if open[j].cost < open[k].cost {
+					k = j
+				}
 			}
-			for _, d := range m.gate(l.key.i).dests {
-				price := l.price + d.price
-				if price > budget {
+			l := open[k]
+			open[k] = open[len(open)-1]
+			open = open[:len(open)-1]
+			expanded++
+			switch l.key.kind {
+			case tripSpot, tripTown:
+				g := m.gate(l.gk)
+				tr.v = npcVisit{npcID: g.npcID, at: g.at}
+				tr.step, tr.gk, tr.dest, tr.onward = tripTalk, l.gk, l.dest, l.hops-1
+				return true
+			case tripGatekeeper:
+				if l.hops >= maxHops {
 					continue
 				}
-				dp, ok := b.locatePlace(d.at)
-				if !ok {
-					continue
-				}
-				gk, first := l.gk, l.dest
-				if gk < 0 {
-					gk, first = l.key.i, d
-				}
-				dl := tripLabel{key: tripKey{kind: tripDestination, at: d.at}, p: dp, cost: l.cost + float64(d.price), price: price, hops: l.hops + 1, gk: gk, dest: first}
-				push(dl)
-				for ti, t := range towns {
-					if dist2D(d.at, t) <= within {
-						dl.key = tripKey{kind: tripTown, i: ti}
-						push(dl)
+				for _, d := range m.gate(l.key.i).dests {
+					price := l.price + d.price
+					if price > budget {
+						continue
+					}
+					dp, ok := b.locatePlace(d.at)
+					if !ok {
+						continue
+					}
+					gk, first := l.gk, l.dest
+					if gk < 0 {
+						gk, first = l.key.i, d
+					}
+					dl := tripLabel{key: tripKey{kind: tripDestination, at: d.at}, p: dp, cost: l.cost + float64(d.price), price: price, hops: l.hops + 1, gk: gk, dest: first}
+					push(dl)
+					for ti, t := range towns {
+						if dist2D(d.at, t) <= within {
+							dl.key = tripKey{kind: tripTown, i: ti}
+							push(dl)
+						}
 					}
 				}
-			}
-			continue
-		}
-		// Where the bot stands or a destination: walks to the gatekeepers in
-		// reach, and from a destination to the spots.
-		for gi := range len(m.gatekeepers) + len(m.dungeonGates) {
-			g := m.gate(gi)
-			if tr.shunned.held(gi, now) || horizontal2(l.p.at, g.at) > reach || !b.gateOpen(gi, now) {
 				continue
 			}
-			at, seen := gks[gi]
-			if !seen {
-				at.p, at.ok = b.locatePlace(g.at)
-				gks[gi] = at
+			// Where the bot stands or a destination: walks to the gatekeepers in
+			// reach, and from a destination to the spots.
+			for gi := range len(m.gatekeepers) + len(m.dungeonGates) {
+				g := m.gate(gi)
+				if tr.shunned.held(gi, now) || horizontal2(l.p.at, g.at) > reach || !b.gateOpen(gi, now) {
+					continue
+				}
+				at, seen := gks[gi]
+				if !seen {
+					at.p, at.ok = b.locatePlace(g.at)
+					gks[gi] = at
+				}
+				if !at.ok {
+					continue
+				}
+				if d, ok := b.navDistance(l.p, at.p); ok {
+					push(tripLabel{key: tripKey{kind: tripGatekeeper, i: gi}, p: at.p, cost: l.cost + walk(d), price: l.price, hops: l.hops, gk: l.gk, dest: l.dest})
+				}
 			}
-			if !at.ok {
-				continue
+			if l.key.kind == tripDestination && towns == nil {
+				b.tripSpots(l, reach, walk, now, fits, push)
 			}
-			if d, ok := b.navDistance(l.p, at.p); ok {
-				push(tripLabel{key: tripKey{kind: tripGatekeeper, i: gi}, p: at.p, cost: l.cost + walk(d), price: l.price, hops: l.hops, gk: l.gk, dest: l.dest})
-			}
-		}
-		if l.key.kind == tripDestination && towns == nil {
-			b.tripSpots(l, reach, walk, now, push)
 		}
 	}
 	return false
@@ -794,15 +817,14 @@ func (b *Brain) planPath(here navPoint, now time.Time, towns []Point, within flo
 
 // tripSpots pushes the walks from destination l to the spots within reach
 // (squared, straight line) of it that fit the bot's level (a leader: its
-// bot members' band, fitBand), are not avoided, have room for its weight
-// (spotWeight) and lie in its SCC.
-func (b *Brain) tripSpots(l tripLabel, reach int64, walk func(float64) float64, now time.Time, push func(tripLabel)) {
+// bot members' band, fitBand), are not avoided, pass fits (planTrip's tier:
+// room for its weight, spotWeight, under the cap first) and lie in its SCC.
+func (b *Brain) tripSpots(l tripLabel, reach int64, walk func(float64) float64, now time.Time, fits func(int) bool, push func(tripLabel)) {
 	r, v := b.cfg.Spots, &b.spot
 	lo, hi, _ := b.fitBand()
-	w := b.spotWeight()
 	for i := range r.spots {
 		sp := &r.spots[i]
-		if v.avoid.held(i, now) || !b.spotFitsBand(sp, lo, hi, now) || !r.hasRoomFor(i, w) ||
+		if v.avoid.held(i, now) || !b.spotFitsBand(sp, lo, hi, now) || !fits(i) ||
 			horizontal2(l.p.at, Point{X: sp.Center.X, Y: sp.Center.Y}) > reach {
 			continue
 		}

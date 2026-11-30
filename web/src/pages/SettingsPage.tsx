@@ -4,16 +4,17 @@ import { Button } from "../components/ui/Button";
 import { Card } from "../components/ui/Card";
 import { Input } from "../components/ui/Field";
 import { Failed, Loading } from "../components/ui/States";
+import { useToast } from "../components/Toaster";
 import { api } from "../lib/api";
 import { useSettings } from "../lib/queries";
-import type { Applies, Setting, Settings } from "../lib/types";
+import type { Applies, FoundPlayer, Setting, Settings } from "../lib/types";
 import { useRun } from "../lib/useRun";
 
 /** What each setting is, for the page; the panel gives the values and bounds. */
 const about: Record<string, { label: string; help: string }> = {
   commanders: {
     label: "Commanders",
-    help: "object ids of the GMs who command the bots by whisper with no database check, comma-separated; empty for none",
+    help: "object ids of the GMs who command the bots by whisper with no database check, comma-separated; empty for none. Find puts in the id of a character an online bot has in sight; Save saves it",
   },
   gm_min_level: {
     label: "GM minimum level",
@@ -65,6 +66,84 @@ export function parseIDs(text: string): number[] | null {
     ids.push(n);
   }
   return ids;
+}
+
+/** addID is the ids text with id appended, unchanged when it already lists id. */
+export function addID(text: string, id: number): string {
+  if (parseIDs(text)?.includes(id)) return text;
+  const kept = text.trim().replace(/,$/, "").trim();
+  return kept === "" ? String(id) : `${kept}, ${id}`;
+}
+
+/**
+ * FindPlayer resolves a character name to the object id of a player an
+ * online bot has in sight; add puts a found id in the commanders' field,
+ * unsaved. A miss or a name with two ids adds nothing.
+ */
+function FindPlayer({ add }: { add: (id: number) => void }) {
+  const toast = useToast();
+  const [name, setName] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [found, setFound] = useState<FoundPlayer | null>(null);
+  const find = async () => {
+    setBusy(true);
+    try {
+      setFound(await api.findPlayer(name.trim()));
+    } catch (e) {
+      setFound(null);
+      toast({ title: "Find a character", description: e instanceof Error ? e.message : String(e), tone: "error" });
+    } finally {
+      setBusy(false);
+    }
+  };
+  const id = found?.state === "found" ? found.id : undefined;
+  return (
+    <form
+      role="search"
+      aria-label="Find a commander"
+      className="flex flex-wrap items-center justify-end gap-2 text-sm"
+      onSubmit={(e) => {
+        e.preventDefault();
+        void find();
+      }}
+    >
+      {found && id !== undefined && (
+        <>
+          <span>
+            {found.name}: <code>{id}</code>
+          </span>
+          <Button
+            aria-label={`Add ${found.name}`}
+            onClick={() => {
+              add(id);
+            }}
+          >
+            Add
+          </Button>
+        </>
+      )}
+      {found?.state === "none" && <span className="text-slate-500">{found.name} is in sight of no bot</span>}
+      {found?.state === "conflict" && (
+        <span className="text-amber-600">
+          {found.name} has several ids in sight ({found.ids?.join(", ")}): none added
+        </span>
+      )}
+      <Input
+        type="search"
+        aria-label="Character name"
+        placeholder="character name"
+        className="w-40"
+        value={name}
+        onChange={(e) => {
+          setName(e.target.value);
+          setFound(null);
+        }}
+      />
+      <Button type="submit" disabled={busy || name.trim() === ""}>
+        Find
+      </Button>
+    </form>
+  );
 }
 
 /** draftOf is a setting's value as its field shows it. */
@@ -123,26 +202,35 @@ function SettingRow({ s, changed }: { s: Setting; changed: (next: Settings) => v
           </Button>
         </div>
       ) : (
-        <form
-          className="flex items-end gap-2"
-          onSubmit={(e) => {
-            e.preventDefault();
-            if (parsed !== null) save(parsed);
-          }}
-        >
-          <Input
-            aria-labelledby={`setting-${s.name}`}
-            className="w-56"
-            inputMode={Array.isArray(s.value) ? "text" : "numeric"}
-            value={draft}
-            onChange={(e) => {
-              setDraft(e.target.value);
+        <div className="flex flex-col items-end gap-2">
+          <form
+            className="flex items-end gap-2"
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (parsed !== null) save(parsed);
             }}
-          />
-          <Button type="submit" aria-label={`Save ${info.label}`} disabled={busy || parsed === null || draft === draftOf(s)}>
-            Save
-          </Button>
-        </form>
+          >
+            <Input
+              aria-labelledby={`setting-${s.name}`}
+              className="w-56"
+              inputMode={Array.isArray(s.value) ? "text" : "numeric"}
+              value={draft}
+              onChange={(e) => {
+                setDraft(e.target.value);
+              }}
+            />
+            <Button type="submit" aria-label={`Save ${info.label}`} disabled={busy || parsed === null || draft === draftOf(s)}>
+              Save
+            </Button>
+          </form>
+          {s.name === "commanders" && (
+            <FindPlayer
+              add={(id) => {
+                setDraft((d) => addID(d, id));
+              }}
+            />
+          )}
+        </div>
       )}
     </li>
   );

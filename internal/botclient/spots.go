@@ -677,7 +677,12 @@ func (b *Brain) claimSpot(cands []spotCand, now time.Time, here *navPoint) {
 		v.retryAt, v.failed = now.Add(spotRetry), v.failed[:0]
 		if here != nil {
 			// A leader's members take the same teleport (partytravel.go).
-			b.planTrip(*here, now)
+			// With no spot of the band in reach, and none of the band held
+			// or farmed beside, it may travel to one at its cap or limit
+			// (#860): a band spot in reach it overflows or farms beside
+			// here, and one it holds or farms beside it keeps, rather than
+			// teleport from one full spot to another.
+			b.planTrip(*here, now, party && len(cands) == 0 && !b.farmsBand())
 		}
 		if b.trip.v.active() {
 			// A bot on a trip farms near its destination: it gives back the
