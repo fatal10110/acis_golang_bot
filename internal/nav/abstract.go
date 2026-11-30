@@ -173,7 +173,10 @@ func (h *Hierarchy) abstractSearch(s *scratch, a, b Member, sp *span, closed fun
 //
 // Two ends of one cluster keep the free cell search, up to the cluster's
 // columns; past them the route is seated and runs over the entrance nodes
-// as between two clusters (sameCluster, #648).
+// as between two clusters (sameCluster, #648). Two ends of neighbouring
+// clusters, at most a cluster side apart along either axis, try the free
+// cell search first, capped at sameClusterCap, and fall back to the
+// hierarchy when it finds no route (nearRoute, #640).
 func (h *Hierarchy) Route(p *Planner, from, to location.Location, closed func(door int) bool) ([]location.Location, error) {
 	return h.route(p, from, to, closed, false)
 }
