@@ -229,6 +229,23 @@ func indexAggro(npcs map[int32]datapack.NPC) map[int32]int {
 	return out
 }
 
+// indexNPCLevels are the levels of the NPC templates.
+func indexNPCLevels(npcs map[int32]datapack.NPC) map[int32]int {
+	out := make(map[int32]int, len(npcs))
+	for id, n := range npcs {
+		out[id] = n.Level
+	}
+	return out
+}
+
+// levelOf is NPC template npcID's level, 0 for one the map lacks.
+func (m *TravelMap) levelOf(npcID int32) int {
+	if m == nil {
+		return 0
+	}
+	return m.npcLevels[npcID]
+}
+
 // aggroOf is NPC template npcID's aggro range, 0 for a passive one or one
 // the map lacks.
 func (m *TravelMap) aggroOf(npcID int32) int {
