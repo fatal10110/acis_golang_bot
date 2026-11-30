@@ -166,6 +166,13 @@ type statElement struct {
 	Val     string `xml:"val,attr"`
 }
 
+// ItemInfo is the name and weight every item template carries, whatever its
+// type.
+type ItemInfo struct {
+	Name   string
+	Weight int32
+}
+
 // ItemTables are the item template tables LoadItems reads.
 type ItemTables struct {
 	// Items are the weapons, armor and arrows.
@@ -176,6 +183,9 @@ type ItemTables struct {
 	Prices map[int32]int32
 	// Names are the names of the templates in Prices, whatever their type.
 	Names map[int32]string
+	// Infos are the name and weight of every template read, priced or not,
+	// whatever its type (Adena, untyped etc items).
+	Infos map[int32]ItemInfo
 	// Stackable are the templates in Prices that stack (is_stackable): the
 	// server stores one row of each, not one per unit.
 	Stackable map[int32]bool
@@ -199,7 +209,7 @@ func LoadItems(dir string) (ItemTables, error) {
 	t := ItemTables{
 		Items: make(map[int32]Item), Etc: make(map[int32]EtcItem),
 		Prices: make(map[int32]int32), Names: make(map[int32]string), Stackable: make(map[int32]bool),
-		Herbs: make(map[int32]bool),
+		Herbs: make(map[int32]bool), Infos: make(map[int32]ItemInfo),
 	}
 	for _, path := range paths {
 		var f itemFile
@@ -223,10 +233,17 @@ func (t ItemTables) add(el itemElement) error {
 	}
 	delete(t.Prices, id)
 	delete(t.Names, id)
+	delete(t.Infos, id)
 	delete(t.Stackable, id)
 	delete(t.Herbs, id)
 	delete(t.Items, id)
 	delete(t.Etc, id)
+	wa := itemAttrs(el)
+	weight := wa.int32Default("weight", 0)
+	if wa.err != nil {
+		return fmt.Errorf("item %d: %w", id, wa.err)
+	}
+	t.Infos[id] = ItemInfo{Name: name, Weight: weight}
 	if priced {
 		t.Prices[id], t.Names[id] = price, name
 		if itemAttrs(el).boolDefault("is_stackable", false) {

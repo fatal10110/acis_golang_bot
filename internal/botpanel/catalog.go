@@ -31,10 +31,11 @@ type catalogItem struct {
 
 // NewCatalog takes the names, weights, grades and base speeds the inspect
 // view needs from dp. The datapack reads every weapon, armor and arrow
-// template but only the etc items bots use: the others stay unnamed.
+// template but only the etc items bots use; any other template (Adena,
+// untyped etc items) is named and weighed from its Infos.
 func NewCatalog(dp *datapack.Datapack) *Catalog {
 	c := &Catalog{
-		items:     make(map[int32]catalogItem, len(dp.Items)+len(dp.EtcItems)),
+		items:     make(map[int32]catalogItem, len(dp.Items)+len(dp.EtcItems)+len(dp.Infos)),
 		skills:    make(map[int32]string),
 		runSpeeds: make(map[int32]int32, len(dp.Classes)),
 	}
@@ -47,6 +48,11 @@ func NewCatalog(dp *datapack.Datapack) *Catalog {
 	for id, it := range dp.EtcItems {
 		if _, ok := c.items[id]; !ok {
 			c.items[id] = catalogItem{name: it.Name, weight: it.Weight, grade: it.Grade}
+		}
+	}
+	for id, info := range dp.Infos {
+		if _, ok := c.items[id]; !ok {
+			c.items[id] = catalogItem{name: info.Name, weight: info.Weight}
 		}
 	}
 	// A skill's name is its lowest level's.
