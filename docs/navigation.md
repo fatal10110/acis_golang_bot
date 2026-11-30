@@ -989,6 +989,17 @@ world units):
   `walkBudget` cells. Only a follower swims to a destination in water: a bot left standing in
   water drowns once its breath runs out, so any other walk to a place in water stays
   unreachable, as before. A bot in water always swims out.
+- **Out of the water** (#809): a bot in water whose walk the swimming cell planner cannot route
+  within one breath swims to the nearest dry landing instead (`Brain.swimOut`:
+  `RouteToNearest` with no breath limit, `walkBudget` cells), and plans on from there once it
+  lands. Staying in water ends in drowning anyway, so a swim past one breath is still the way
+  out: a drowning ends in the death and restart flow, and the long swim is logged once at INFO
+  with its length and the breath. A walk lands in its destination's SCC; a bot picking a spot
+  from the water (`Brain.ashore`) lands in an SCC that holds a spot within its travel, since the
+  nearest landing may be a beach cut off from the rest of the island: on the owner's data the
+  landing nearest hz509 of #809 (-79912,250104) holds none. `TestOwnerSwimAshore` (local only:
+  `BOT_NAV_GEODATA`, `BOT_NAV_GEOENGINE`, `BOT_NAV_GEODATA_CACHE`, `BOT_NAV_CACHE`,
+  `BOT_NAV_DATAPACK`) starts the three bots of #809 where the home run left them.
 - **Spots**: no farmer can hold a spot whose centre snaps to a wet cell (`Planner.WetAt`), so with
   the navigation loaded the spot registry leaves those out at start (`Nav.DrySpots`, #275) and logs
   how many (`wet_dropped`): 120 of 4664 on the owner's data, 113 of them region 21_24's sea floor,
