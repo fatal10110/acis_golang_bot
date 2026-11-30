@@ -68,22 +68,22 @@ type live struct {
 	ClassID   int32     `json:"class_id"`
 	Level     int32     `json:"level"`
 	// DeathPenalty is the bot's death penalty level (botclient.Status).
+	DeathPenalty int32 `json:"death_penalty"`
+	HP           int32 `json:"hp"`
+	MaxHP        int32 `json:"max_hp"`
+	MP           int32 `json:"mp"`
+	MaxMP        int32 `json:"max_mp"`
+	CP           int32 `json:"cp"`
+	MaxCP        int32 `json:"max_cp"`
+	Position     point `json:"position"`
 	// Town is the nearest town's point; TownName its name, absent far from
-	// it or for a town the server names not, and InTown set inside its town
-	// zone (botclient.Status).
-	DeathPenalty int32  `json:"death_penalty"`
-	HP           int32  `json:"hp"`
-	MaxHP        int32  `json:"max_hp"`
-	MP           int32  `json:"mp"`
-	MaxMP        int32  `json:"max_mp"`
-	CP           int32  `json:"cp"`
-	MaxCP        int32  `json:"max_cp"`
-	Position     point  `json:"position"`
-	Town         *point `json:"town,omitempty"`
-	TownName     string `json:"town_name,omitempty"`
-	InTown       bool   `json:"in_town,omitempty"`
-	Preset       string `json:"preset,omitempty"`
-	Rule         string `json:"rule,omitempty"`
+	// it or for a town the server does not name, and InTown set inside its
+	// town zone (botclient.Status).
+	Town     *point `json:"town,omitempty"`
+	TownName string `json:"town_name,omitempty"`
+	InTown   bool   `json:"in_town,omitempty"`
+	Preset   string `json:"preset,omitempty"`
+	Rule     string `json:"rule,omitempty"`
 	// Spot is the npcmaker name of the farming spot the bot holds, absent
 	// while it holds none; Walk is "unreachable: <reason>" after its latest
 	// walk found no route that holds, absent otherwise; Stuck is "stuck:
