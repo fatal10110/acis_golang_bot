@@ -67,7 +67,9 @@ func (b *Brain) botLevels() (lo, hi int, ok bool) {
 
 // fitBand is the levels a spot must fit (SpotPolicy.fitsBand): those of the
 // bot members it leads (botLevels) while a spot of the map fits them, by
-// level only; else the bot's own. band reports the members'.
+// level only; else the bot's own. band reports the members'. Band spots
+// only beyond reach leave the candidates empty: claimSpot then takes a trip
+// to one, else falls back to the bot's own level (claimOwn, #849).
 func (b *Brain) fitBand() (lo, hi int, band bool) {
 	own := int(b.world.Self.Level)
 	lo, hi, ok := b.botLevels()
@@ -87,7 +89,9 @@ func (b *Brain) fitBand() (lo, hi int, band bool) {
 
 // misfit reports whether the spot the bot holds fails its members' band
 // while a spot of the map fits it: the leader looks for one that does, as
-// an outlevelled bot does. A spot farmed beside is no claim to keep.
+// an outlevelled bot does, every spotRetry, and keeps it while it fits its
+// own level and none of the band is in reach (claimOwn). A spot farmed
+// beside is no claim to keep.
 func (b *Brain) misfit() bool {
 	v := &b.spot
 	if !v.held {

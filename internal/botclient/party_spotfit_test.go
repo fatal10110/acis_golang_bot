@@ -54,7 +54,8 @@ func TestPartySpotFitByLevels(t *testing.T) {
 // TestPartyHeldSpotMisfit: a leader holding a spot its bot members' band
 // fails while a spot of the map fits it looks for one that does, as an
 // outlevelled bot does, keeps it while every fitting one is too near its
-// limit, and with none in reach gives it back (docs/parties/spots.md,
+// limit, and with none in reach keeps it while it fits its own level
+// (#849, docs/parties/spots.md,
 // "Misfit" and "No gatekeeper trip").
 func TestPartyHeldSpotMisfit(t *testing.T) {
 	s17, s13, s16 := testSpot("s17", 1000, 0, 15, 17, 9), testSpot("s13", 0, 3000, 11, 13, 9), testSpot("s16", 3000, 0, 14, 16, 9)
@@ -99,16 +100,16 @@ func TestPartyHeldSpotMisfit(t *testing.T) {
 			},
 		},
 		{
-			name: "band-fitting spots only beyond reach: gives its spot back", level: 15, ms: member12, spots: []datapack.Spot{s17, s16, s13far},
+			name: "band-fitting spots only beyond reach: keeps its own level's", level: 15, ms: member12, spots: []datapack.Spot{s17, s16, s13far},
 			run: func(t *testing.T, b *Brain) {
 				spotAt(b, 0, false, 2)
 				b.ruleSpot(at(time.Second))
-				if b.spot.farming() {
-					t.Fatalf("spot %+v: want none", b.spot)
+				if !b.spot.held || b.spot.idx != 0 || !b.spot.retryAt.Equal(at(time.Second+spotRetry)) {
+					t.Fatalf("spot %+v: want s17 kept, a re-pick after spotRetry", b.spot)
 				}
-				for i := range 3 {
-					wantCounts(t, b, "given back", i, 0, 0)
-				}
+				wantCounts(t, b, "kept", 0, 2, 0)
+				wantCounts(t, b, "kept", 1, 0, 0)
+				wantCounts(t, b, "kept", 2, 0, 0)
 			},
 		},
 		{
