@@ -284,7 +284,7 @@ func (t *Target) enter(ctx context.Context, account, password string, ch botclie
 		return nil, botclient.Self{}, err
 	}
 	defer turn.Done()
-	if err := turn.Dial(ctx); err != nil {
+	if err := turn.Dial(ctx, botclient.LoginServer); err != nil {
 		return nil, botclient.Self{}, err
 	}
 	res, err := t.net.login(ctx, account, password)
@@ -296,7 +296,7 @@ func (t *Target) enter(ctx context.Context, account, password string, ch botclie
 		}
 		return nil, botclient.Self{}, fmt.Errorf("login: %w", err)
 	}
-	if err := turn.Dial(ctx); err != nil {
+	if err := turn.Dial(ctx, botclient.GameServer); err != nil {
 		return nil, botclient.Self{}, err
 	}
 	conn, err := t.net.dialGame(ctx, res.GameAddr)
@@ -330,7 +330,7 @@ func (t *Target) checkCredentials(ctx context.Context, account, password string,
 		return err
 	}
 	defer turn.Done()
-	if err := turn.Dial(ctx); err != nil {
+	if err := turn.Dial(ctx, botclient.LoginServer); err != nil {
 		return err
 	}
 	err = t.net.checkCredentials(ctx, account, password)

@@ -16,19 +16,25 @@ import (
 
 // Login gate timing.
 const (
-	// dialSpacing is the least time between two dial starts of the process.
-	// The servers' accept filter (server internal/commons/netutil/
-	// acceptfilter.go, DefaultAcceptFilterConfig) counts a try for every
-	// connection from an IP that arrives under BurstWindow (1 s) after the
-	// previous one, never clears a try on a slower connection, and bans the
-	// IP on the burst connection after BurstLimit (3) tries until 300 s pass
-	// with no connection. Every bot of a process dials from the same source
-	// address, so on a spaced gate every login and game dial starts at least
-	// this long after the previous one and no connection ever counts a try:
-	// tries left by an earlier `bots accounts` run never add up. The 250 ms
-	// above the window absorb timer and scheduling lag; dialJitter is added on
-	// top. An allowlisted gate skips the spacing (NewAllowlistedLoginGate).
-	// It is the floor of a spaced gate's spacing: SetSpacing only raises it.
+	// dialSpacing is the least time between two dial starts of the process
+	// to one server. The servers' accept filter (server internal/commons/
+	// netutil/acceptfilter.go, DefaultAcceptFilterConfig) counts a try for
+	// every connection from an IP that arrives under BurstWindow (1 s) after
+	// the previous one, never clears a try on a slower connection, and bans
+	// the IP on the burst connection after BurstLimit (3) tries until 300 s
+	// pass with no connection. The login and game servers each run a filter
+	// of their own that sees only its own listener's accepts (server cmd/
+	// loginserver/main.go provideAcceptFilter, cmd/gameserver/network.go
+	// provideClientBans). Every bot of a process dials from the same source
+	// address, so on a spaced gate every login dial starts at least this long
+	// after the previous login dial, and every game dial after the previous
+	// game dial, and no connection ever counts a try: tries left by an
+	// earlier `bots accounts` run never add up. A login dial right after a
+	// game dial, or a game dial right after a login dial, does not wait. The
+	// 250 ms above the window absorb timer and scheduling lag; dialJitter is
+	// added on top. An allowlisted gate skips the spacing
+	// (NewAllowlistedLoginGate). It is the floor of a spaced gate's spacing:
+	// SetSpacing only raises it.
 	dialSpacing = 1250 * time.Millisecond
 	dialJitter  = 500 * time.Millisecond
 	// MaxLoginSpacing is the most SetSpacing raises a gate's spacing to.
@@ -60,8 +66,8 @@ var ErrSpacing = errors.New("login spacing out of bounds")
 
 // LoginGate is the process-wide gate every bot passes to dial the login and
 // game servers. A bot takes a turn, during which no other bot dials, and
-// spaces each dial of its turn under the accept filter (dialSpacing), unless
-// the gate is unspaced (NewAllowlistedLoginGate). One backoff spaces every
+// spaces each dial of its turn under the accept filter of the server it
+// dials (dialSpacing), unless the gate is unspaced (NewAllowlistedLoginGate). One backoff spaces every
 // bot while the servers are not ready: refused dials and not-ready endings
 // of different bots step it, an entry into the world resets it. A dial
 // closed at accept keeps every bot quiet for banQuiet. The credential
@@ -73,7 +79,8 @@ type LoginGate struct {
 	// once an allowlisted gate saw a dial closed at accept; it is never
 	// cleared. It is written under mu, with spacing, and loaded anywhere.
 	spaced atomic.Bool
-	// spacing is the least time between two dial starts, in nanoseconds:
+	// spacing is the least time between two dial starts to one server, in
+	// nanoseconds:
 	// MinSpacing to MaxLoginSpacing. SetSpacing and the turn holder store
 	// it under mu; the turn holder loads it in Dial.
 	spacing atomic.Int64
@@ -83,8 +90,10 @@ type LoginGate struct {
 	// rng, next, refused, notReadySeen and notReadyBy are owned by the turn
 	// holder.
 	rng *rand.Rand
-	// next is the earliest start of the next dial.
-	next time.Time
+	// next is the earliest start of the next dial to each server: the
+	// spacing after the previous dial to it, raised for every server by the
+	// fleet backoff and the quiet after a dial closed at accept.
+	next [serverCount]time.Time
 	// refused is the fleet backoff while the servers are not ready.
 	refused backoff
 	// notReadySeen is set once a not-ready ending came since the last entry
@@ -141,6 +150,27 @@ func newLoginGate(clock Clock, rng *rand.Rand) *LoginGate {
 	return g
 }
 
+// Server is the server a dial goes to. Each runs an accept filter of its
+// own, so the gate spaces the dials to each apart (dialSpacing).
+type Server uint8
+
+// The servers a bot dials.
+const (
+	LoginServer Server = iota
+	GameServer
+	serverCount
+)
+
+func (s Server) String() string {
+	switch s {
+	case LoginServer:
+		return "login"
+	case GameServer:
+		return "game"
+	}
+	return fmt.Sprintf("Server(%d)", s)
+}
+
 // Turn is one bot's exclusive use of the gate. Dial before every connection
 // it opens and Dialed after it, Entered once it has entered the world, Done
 // once it has entered or given up.
@@ -176,26 +206,28 @@ func (g *LoginGate) Take(ctx context.Context, who string) (*Turn, error) {
 	}
 }
 
-// Dial waits until the turn may start its next dial: the gate's spacing
-// after the previous dial start of the process, plus a jitter on a spaced
-// gate, and past the fleet backoff and any quiet period. It fails once the breaker has tripped or ctx
-// ends; a breaker that trips and is reset while Dial waits does not fail it.
-func (t *Turn) Dial(ctx context.Context) error {
+// Dial waits until the turn may start its next dial, to server s: the gate's
+// spacing after the previous dial start of the process to s, plus a jitter on
+// a spaced gate, and past the fleet backoff and any quiet period. It fails
+// once the breaker has tripped or ctx ends; a breaker that trips and is reset
+// while Dial waits does not fail it.
+func (t *Turn) Dial(ctx context.Context, s Server) error {
 	g := t.g
+	next := &g.next[s]
 	for {
 		halt, err := g.breaker()
 		if err := cmp.Or(err, ctx.Err()); err != nil {
 			return err
 		}
 		now := g.clock.Now()
-		if !now.Before(g.next) {
-			g.next = now.Add(g.Spacing())
+		if !now.Before(*next) {
+			*next = now.Add(g.Spacing())
 			if g.spaced.Load() {
-				g.next = g.next.Add(jitter(g.rng, dialJitter))
+				*next = next.Add(jitter(g.rng, dialJitter))
 			}
 			return nil
 		}
-		timer := g.clock.NewTimer(g.next.Sub(now))
+		timer := g.clock.NewTimer(next.Sub(now))
 		select {
 		case <-ctx.Done():
 			timer.Stop()
@@ -218,13 +250,14 @@ func (g *LoginGate) MinSpacing() time.Duration {
 	return 0
 }
 
-// Spacing is the least time between two dial starts of the process; a
-// spaced gate adds a jitter of up to dialJitter on top.
+// Spacing is the least time between two dial starts of the process to one
+// server; a spaced gate adds a jitter of up to dialJitter on top.
 func (g *LoginGate) Spacing() time.Duration {
 	return time.Duration(g.spacing.Load())
 }
 
-// SetSpacing sets the gate's spacing from the next dial on. It refuses a
+// SetSpacing sets the gate's spacing, to both servers, from the next dial on.
+// It refuses a
 // spacing under MinSpacing or over MaxLoginSpacing with ErrSpacing, so the
 // spacing never drops under the accept filter's limit.
 func (g *LoginGate) SetSpacing(d time.Duration) error {
@@ -275,20 +308,26 @@ func (t *Turn) Entered() {
 	g.notReadySeen, g.notReadyBy = false, ""
 }
 
-// step pushes the next dial out by the fleet backoff's next step; the turn
-// holder calls it.
+// step pushes the next dial to every server out by the fleet backoff's next
+// step; the turn holder calls it.
 func (g *LoginGate) step() {
-	if at := g.clock.Now().Add(g.refused.next(g.rng)); at.After(g.next) {
-		g.next = at
+	g.holdAll(g.clock.Now().Add(g.refused.next(g.rng)))
+}
+
+// holdAll keeps every dial, to either server, from starting before at; the
+// turn holder calls it.
+func (g *LoginGate) holdAll(at time.Time) {
+	for i := range g.next {
+		if at.After(g.next[i]) {
+			g.next[i] = at
+		}
 	}
 }
 
 // closedAtAccept starts a quiet period of banQuiet, turns the spacing on and
 // counts the dial; the turn holder calls it.
 func (g *LoginGate) closedAtAccept() {
-	if at := g.clock.Now().Add(banQuiet); at.After(g.next) {
-		g.next = at
-	}
+	g.holdAll(g.clock.Now().Add(banQuiet))
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	if !g.spaced.Load() {

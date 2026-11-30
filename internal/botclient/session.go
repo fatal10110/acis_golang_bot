@@ -339,7 +339,7 @@ func (b *Bot) attempt(ctx context.Context) (entered bool, played time.Duration, 
 // enter logs in and enters the world, each dial paced by turn, and reports
 // how each ended and the entry to it.
 func (b *Bot) enter(ctx context.Context, turn *Turn) (gameSession, Self, error) {
-	if err := turn.Dial(ctx); err != nil {
+	if err := turn.Dial(ctx, LoginServer); err != nil {
 		return nil, Self{}, err
 	}
 	res, err := b.net.login(ctx, b.account, b.password)
@@ -357,7 +357,7 @@ func (b *Bot) enter(ctx context.Context, turn *Turn) (gameSession, Self, error) 
 	// What ends this attempt now is a kick or not (a failed game entry is
 	// not): either starts a new AccountInUse window.
 	b.inUseSince, b.kicked = time.Time{}, false
-	if err := turn.Dial(ctx); err != nil {
+	if err := turn.Dial(ctx, GameServer); err != nil {
 		return nil, Self{}, err
 	}
 	addr := cmp.Or(b.cfg.GameAddr, res.GameAddr)

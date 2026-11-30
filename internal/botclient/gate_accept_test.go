@@ -105,14 +105,14 @@ func TestLoginGateClosedAtAccept(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if err := turn.Dial(t.Context()); err != nil {
+			if err := turn.Dial(t.Context(), LoginServer); err != nil {
 				t.Fatal(err)
 			}
 			for probe := range 2 {
 				start := clock.Now()
 				turn.Dialed(errAcceptClosed)
 				done := make(chan error, 1)
-				go func() { done <- turn.Dial(t.Context()) }()
+				go func() { done <- turn.Dial(t.Context(), LoginServer) }()
 				select {
 				case <-clock.armed:
 				case err := <-done:
@@ -138,7 +138,7 @@ func TestLoginGateClosedAtAccept(t *testing.T) {
 			// A probe that connects ends the quiet: the next dial waits
 			// only the spacing.
 			turn.Dialed(nil)
-			if wait := g.next.Sub(clock.Now()); wait >= banQuiet || wait > dialSpacing+dialJitter {
+			if wait := g.next[LoginServer].Sub(clock.Now()); wait >= banQuiet || wait > dialSpacing+dialJitter {
 				t.Errorf("after a probe that connected the next dial is in %s, want the spacing", wait)
 			}
 			turn.Done()
@@ -173,7 +173,7 @@ func TestLoginGateSpacedAfterClosedAtAccept(t *testing.T) {
 	clock.Advance(banQuiet)
 	var last time.Time
 	for i := range 4 {
-		if err := turn.Dial(t.Context()); err != nil {
+		if err := turn.Dial(t.Context(), LoginServer); err != nil {
 			t.Fatal(err)
 		}
 		now := clock.Now()
@@ -184,7 +184,7 @@ func TestLoginGateSpacedAfterClosedAtAccept(t *testing.T) {
 		}
 		last = now
 		turn.Dialed(nil)
-		clock.Advance(g.next.Sub(now))
+		clock.Advance(g.next[LoginServer].Sub(now))
 	}
 
 	// A higher spacing stays.

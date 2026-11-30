@@ -119,9 +119,12 @@ turn before it connects, and only one bot holds a turn at a time.
 While holding the turn, the bot waits for three things before it dials:
 
 - **Spacing.** At least 1.25 seconds (plus up to half a second of random jitter) since the
-  previous connection. The server bans an IP that opens four connections less than a second apart.
-  A bot host on the server's allowlist (`-allowlisted`) skips the spacing until the first time the
-  server closes a connection on accept.
+  previous connection to the same server: login dials are spaced from login dials, game dials from
+  game dials. A server bans an IP that opens four connections to it less than a second apart, and
+  the login and game servers each count only their own connections (each runs its own accept
+  filter), so a bot's game dial right after its login dial does not wait. A bot host on the
+  servers' allowlist (`-allowlisted`) skips the spacing until the first time a server closes a
+  connection on accept.
 - **Server backoff.** While the servers refuse connections or are not ready, every bot waits a
   shared delay that starts at 2 seconds and doubles up to 2 minutes. It resets as soon as any bot
   gets into the world.
