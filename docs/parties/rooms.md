@@ -1,8 +1,8 @@
 # Party-matching rooms (#438)
 
-A partyless support bot volunteers for the party-matching rooms (Alt+L) players open near it: it
-asks to enter a room, then waits there for the leader's party invitation, which it answers as any
-invitation. Entering a room is not entering the party: the leader still invites
+A partyless support bot volunteers for the party-matching rooms (Alt+L) opened near it: it asks to
+enter a room, or accepts a room leader's invitation into one, then waits there for the leader's
+party invitation, which it answers as any invitation. Entering a room is not entering the party: the leader still invites
 (`RequestJoinParty`). The bot never invites anyone here, so D29 (a bot invites only its assigned
 bots and the players who whisper `join`) is untouched.
 
@@ -25,13 +25,17 @@ no other claim, and on no errand or trip (`onErrand`).
    1, `Location` -2 NearMe, `LevelMode` 0 LevelsMine). The server puts the bot on its waiting list
    and answers `PartyMatchList` (`0x96`) with the rooms whose leader stands in the bot's world
    region, whose level range holds its level and that are not full.
-2. **Pick** the first room whose leader is a player (no name with the bot marker: bot parties are
-   the organizer's), not the bot, that has a place and fits its level, whose leader is not in the
-   bot's retry list, and whose leader the bot claims in the claim table (one bot per leader, as for
-   invitations).
+2. **Pick** the first room, not the bot's, that has a place and fits its level, whose leader is not
+   in the bot's retry list, and either:
+   - whose leader is a GM the bot knows (`Authority.knowsName`: a commander or a GM a database check
+     confirmed, in sight or a known sender), and fewer bots of the process asked to enter it than
+     the room has free places (`MaxMembers - Members` of the bot's list; `PartyClaims.claimRoom`), or
+   - whose leader is a player (no name with the bot marker: bot parties are the organizer's) the bot
+     claims in the claim table (one bot per leader, as for invitations).
 3. **Join**: `RequestJoinPartyRoom` (`0x71`: room id, -2, 0). Entering answers `PartyMatchDetail`
    (`0x97`) and takes the bot off the waiting list; a refusal (full, level, no such room) is system
-   message 1413; a bot off the waiting list hears nothing.
+   message 1413; a bot off the waiting list hears nothing. A bot that entered a GM's room counts
+   among its members and no longer among the bots asking to enter it.
 4. **Wait** `Wait` (default 2 min) for the leader's `AskJoinParty`; rule `prompt` answers it through
    the persona's `JoinParty`, whose claim the bot already holds. The claim's 15 s lapse
    (`tidyPartyClaim`) skips the room join's leader while it waits.
@@ -44,6 +48,27 @@ no other claim, and on no errand or trip (`onErrand`).
    A bot in the room that joins a party its leader does not lead (it took another invitation)
    withdraws too: the server takes a room member out only when it leaves its party.
 
+## Room invitations
+
+A room leader may invite the bot into its room (`RequestAskJoinPartyRoom`, `d0:0014`): the server
+sends the bot `ExAskJoinPartyRoom` (`fe:0034`, the requester's name), which holds the bot's one
+request slot (shared with party, trade, duel and friend requests) for 15 s
+(`request.RequestTimeout`). Rule `prompt` answers it with `AnswerJoinPartyRoom` (`d0:0015`, int32
+1 accepts, 0 declines), so no fight holds it past its lapse:
+
+1. **Decide** once per invitation: accept when the bot may volunteer (as above, apart from the list
+   cadence and list turn), keeps no store, asked to enter no room and is in none, and the persona's
+   `JoinParty` accepts the requester. A known GM passes through `Authority.Hooks` and takes no
+   claim; a player is claimed for the bot, so a player's room still gets one bot. Decline otherwise.
+2. **Re-list**: the server enters an accepting bot only while it is on the waiting list
+   (`partymatch` `JoinNotWaiting`, silent), so a bot off it sends `RequestListPartyWaiting` first,
+   taking a list turn; the rule picks nothing from that list's answer.
+3. **Answer** 1 on the next tick. With no list turn within 10 s of the invitation
+   (`roomInviteLast`), the bot declines and gives the claim back: an invitation left to lapse
+   would keep the slot busy for the leader's party invitation.
+4. **Wait** as after a join, with the requester as the room's leader. A refusal (1413: full, or a
+   level out of range) puts the requester in the retry list and exits the waiting list.
+
 ## Pacing
 
 The server limits none of these packets beyond the connection's frame flood gate
@@ -51,13 +76,18 @@ The server limits none of these packets beyond the connection's frame flood gate
 (D6): `ListEvery` is at least 30 s (`roomListMin`) per bot, the bots of one process list at most
 once per 500 ms together (`roomListGap`, `PartyClaims.listTurn`), one join per list and per leader
 per `Retry` (at least 2 min, `roomRetryMin`), one exit per list or refusal and one withdrawal per
-room; everything under the frame bucket.
+room; per invitation at most one list (under the same turn) and one answer; everything under the
+frame bucket.
 
 ## Decisions
 
-- **One bot per leader.** The issue asks for up to the room's free places; `docs/plan.md` section 3
-  keeps "at most one support bot per non-GM leader", which outranks it, so a room gets at most one
-  volunteer of a process. A GM's room is claimed like any other: volunteering is unasked, unlike a
-  GM commander's invitation.
+- **A GM's room fills, a player's room gets one bot** (owner, #845). A room whose leader is a GM
+  the bot knows takes volunteers of the process up to its free places, counted across the process;
+  the free places come from each bot's latest list, so a join past them is the server's to refuse
+  (1413). A player's room keeps one bot per leader (`docs/plan.md` section 3). A GM out of sight
+  who never whispered the bot looks like a player and gets one bot; a GM fill needs the swarm's
+  `-commanders` or `-gm-dsn`.
+- **Room invitations follow `JoinParty`** (owner, #845), plus the volunteer conditions. A room
+  invitation is not a bot invite, so D29 is untouched.
 - **Rooms that list bot parties** (the other direction: a bot leader opening a room) stay out of
   scope.

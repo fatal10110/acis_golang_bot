@@ -131,14 +131,17 @@ const (
 // partymatch.go and clientpackets/partymatch.go). The uint16 server
 // sub-opcodes follow OpGameExtended, the client ones OpGameClientExtended.
 const (
-	OpGamePartyMatchList          = 0x96
-	OpGamePartyMatchDetail        = 0x97
-	OpGameExClosePartyRoom uint16 = 0x000f
+	OpGamePartyMatchList            = 0x96
+	OpGamePartyMatchDetail          = 0x97
+	OpGameExClosePartyRoom   uint16 = 0x000f
+	OpGameExAskJoinPartyRoom uint16 = 0x0034
 
 	OpGameRequestListPartyWaiting                    = 0x6f
 	OpGameRequestManagePartyRoom                     = 0x70
 	OpGameRequestJoinPartyRoom                       = 0x71
 	OpGameRequestWithdrawPartyRoom            uint16 = 0x0003
+	OpGameRequestAskJoinPartyRoom             uint16 = 0x0014
+	OpGameAnswerJoinPartyRoom                 uint16 = 0x0015
 	OpGameRequestExitPartyMatchingWaitingRoom uint16 = 0x0017
 )
 

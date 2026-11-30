@@ -121,8 +121,9 @@ var eventDecoders = [256]func(*wire.Reader) Event{
 // extEventDecoders holds a decoder per extended (0xfe) sub-opcode the brain
 // consumes, like eventDecoders; every other extended frame is dropped.
 var extEventDecoders = map[uint16]func(*wire.Reader) Event{
-	OpGameExAutoSoulShot:   decodeExAutoSoulShot,
-	OpGameExClosePartyRoom: func(*wire.Reader) Event { return ExClosePartyRoom{} },
+	OpGameExAutoSoulShot:     decodeExAutoSoulShot,
+	OpGameExClosePartyRoom:   func(*wire.Reader) Event { return ExClosePartyRoom{} },
+	OpGameExAskJoinPartyRoom: func(r *wire.Reader) Event { return ExAskJoinPartyRoom{Requester: r.ReadString()} },
 
 	OpGameExOpenMPCC:                     func(*wire.Reader) Event { return ExOpenMPCC{} },
 	OpGameExCloseMPCC:                    func(*wire.Reader) Event { return ExCloseMPCC{} },

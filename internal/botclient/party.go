@@ -77,6 +77,8 @@ func (w *World) applyParty(ev Event, now time.Time) {
 	switch e := ev.(type) {
 	case AskJoinParty:
 		w.Prompts.Party = PartyInvite{Open: true, Requester: e.Requester, Loot: e.Loot, At: now}
+	case ExAskJoinPartyRoom:
+		w.Prompts.Room = RoomInvite{Open: true, Requester: e.Requester, At: now}
 	case PartySmallWindowAll:
 		w.Prompts.Party = PartyInvite{}
 		old := p.Members

@@ -29,11 +29,20 @@ type PartyMatchDetail struct {
 // was ousted, or the room was disbanded.
 type ExClosePartyRoom struct{}
 
+// ExAskJoinPartyRoom invites the receiver into the room of the player named
+// Requester (FrameExAskJoinPartyRoom). The invitation holds the receiver's
+// one request slot, shared with party, trade, duel and friend requests,
+// until AnswerJoinPartyRoom takes it or it lapses after 15 s
+// (request.RequestTimeout).
+type ExAskJoinPartyRoom struct{ Requester string }
+
 func (PartyMatchList) IsEvent() {}
 
 func (PartyMatchDetail) IsEvent() {}
 
 func (ExClosePartyRoom) IsEvent() {}
+
+func (ExAskJoinPartyRoom) IsEvent() {}
 
 // decodePartyMatchList: a flag (1 when rows follow), the row count, then
 // per row id, title, location, min level, max level, members, max members
@@ -113,5 +122,31 @@ func EncodeRequestWithdrawPartyRoom(roomID int32) []byte {
 func EncodeRequestExitPartyMatchingWaitingRoom() []byte {
 	w := wire.NewPacketWriter(OpGameClientExtended)
 	w.WriteUint16(OpGameRequestExitPartyMatchingWaitingRoom)
+	return w.Bytes()
+}
+
+// EncodeRequestAskJoinPartyRoom invites the player named target into the
+// sender's room: the name (clientpackets DecodeRequestAskJoinPartyRoom). A
+// target not online answers system message 145, a busy one S1IsBusyTryLater;
+// else the target gets ExAskJoinPartyRoom.
+func EncodeRequestAskJoinPartyRoom(target string) []byte {
+	w := wire.NewPacketWriter(OpGameClientExtended)
+	w.WriteUint16(OpGameRequestAskJoinPartyRoom)
+	w.WriteString(target)
+	return w.Bytes()
+}
+
+// EncodeAnswerJoinPartyRoom answers the pending room invitation: int32 1
+// accepts, 0 declines (clientpackets DecodeAnswerJoinPartyRoom). An accepted
+// invitation enters the room only while the sender is on the waiting list;
+// a full room or a level out of its range answers system message 1413.
+func EncodeAnswerJoinPartyRoom(accept bool) []byte {
+	w := wire.NewPacketWriter(OpGameClientExtended)
+	w.WriteUint16(OpGameAnswerJoinPartyRoom)
+	var v int32
+	if accept {
+		v = 1
+	}
+	w.WriteInt32(v)
 	return w.Bytes()
 }
