@@ -46,15 +46,14 @@ const (
 // order (RequestActionUse 22) onto a werewolf, from its guard or its fight
 // step, then the servitor's swing at a werewolf, with no refusal
 // (SystemMessage 1864), and the pack killed with the summoner and its
-// servitor alive. Servitor Heal on a hurt servitor is not seen live yet
-// (#768): the werewolves never hit the servitor (2673 of 2673 HP through
-// three packs), no GM command hurts one (network/admin_*.go), and the
-// Transfer Pain of a Warlock would move the owner's damage onto it but
-// needs a //set class the harness does not send; botclient TestServitorHeal
-// covers when the heal goes out.
+// servitor alive. The werewolves never hit the servitor (2673 of 2673 HP
+// through three packs): Servitor Heal on a hurt servitor is
+// TestLiveServitorHeal's, whose Warlock's Transfer Pain moves the owner's
+// damage onto it.
 func TestLiveServitorOrder(t *testing.T) {
 	t.Parallel()
 	tg := Live(t, NeedGM, NeedDatapack)
+	alone(t, &servitorField)
 	ctx := scenarioCtx(t, 10*time.Minute)
 	travel := travelMap(t, tg)
 	gm := enterGM(t, ctx, tg)
@@ -148,6 +147,10 @@ type orderRun struct {
 	// seen after it.
 	orders, orderAt int
 	struck          bool
+	// pains counts the Transfer Pain casts sent since the spawn; healed
+	// tells the summoner's Servitor Heal seen on its servitor.
+	pains  int
+	healed bool
 }
 
 func (o *orderRun) allDead() bool {
@@ -170,6 +173,9 @@ func (o *orderRun) scan(t *testing.T, w *Watch) {
 				o.orderAt = i
 			}
 		}
+		if p := sent[i]; p.Op == botclient.OpRequestMagicSkillUse && p.Target == skillTransferPain {
+			o.pains++
+		}
 	}
 	o.sentSeen = max(o.sentSeen, len(sent))
 	seen := w.Seen(o.from)
@@ -191,6 +197,10 @@ func (o *orderRun) scan(t *testing.T, w *Watch) {
 			if o.servitor != 0 && e.AttackerID == o.servitor && len(e.Hits) > 0 && slices.Contains(o.mobs, e.Hits[0].TargetID) &&
 				o.orderAt >= 0 && s.SentBefore > o.orderAt {
 				o.struck = true
+			}
+		case botclient.MagicSkillLaunched:
+			if o.servitor != 0 && e.CasterID == o.self && e.SkillID == skillServitorHeal && slices.Contains(e.Targets, o.servitor) {
+				o.healed = true
 			}
 		case botclient.SystemMessage:
 			if e.ID == msgPetRefusingOrder && len(o.mobs) > 0 {
