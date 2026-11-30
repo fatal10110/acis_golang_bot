@@ -154,6 +154,8 @@ func (s *Scope) owns(objectID int32) bool { return s.npcs[objectID] || s.isCharI
 //	kill|res|heal|cancel [NAME] a run character, or with no name the GM's target
 //	set level N          the GM's target, a run character
 //	set sp N             the GM's target, a run character; N 0 to maxSP
+//	set class ID         the GM's target, a run character; ID a player class,
+//	                     0 to maxClassID (#833)
 //	set karma 0          the GM's own karma, with no target only: with one
 //	                     the server sets the target's (admin_set.go)
 //	set karma N          the GM's target, a run character; N 0 to maxKarma:
@@ -202,7 +204,7 @@ func (s *Scope) check(cmd string) error {
 	case "kill", "res", "heal", "cancel":
 		ok = len(args) == 1 && s.isChar(args[0]) || len(args) == 0 && s.owns(s.target)
 	case "set":
-		ok = len(args) == 2 && (args[0] == "level" && allInts(args[1:]) || args[0] == "sp" && validSP(args[1])) && s.isCharID(s.target) ||
+		ok = len(args) == 2 && (args[0] == "level" && allInts(args[1:]) || args[0] == "sp" && validSP(args[1]) || args[0] == "class" && validClass(args[1])) && s.isCharID(s.target) ||
 			len(args) == 2 && args[0] == "karma" && (args[1] == "0" && s.target == 0 || validKarma(args[1]) && s.isCharID(s.target))
 	case "skill":
 		ok = (len(args) == 3 && args[0] == "set" && allInts(args[1:]) ||
@@ -268,6 +270,18 @@ const maxKarma = 1000
 func validKarma(karma string) bool {
 	n, err := strconv.Atoi(karma)
 	return err == nil && n >= 0 && n <= maxKarma
+}
+
+// maxClassID is the highest player class id the server sets with //set
+// class (player/class.go MaxClassID); admin_set_fields.go adminSetClass
+// opens the class list for one past it and answers nothing beyond.
+const maxClassID = 118
+
+// validClass reports whether class is a player class id //set class takes
+// (#833: the owner allows it on a run character only).
+func validClass(class string) bool {
+	n, err := strconv.Atoi(class)
+	return err == nil && n >= 0 && n <= maxClassID
 }
 
 // validClanName reports a clan name the server founds: 2 to 16 letters or

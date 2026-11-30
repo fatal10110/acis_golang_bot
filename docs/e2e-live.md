@@ -163,7 +163,7 @@ Operational limits, not persona defaults; unit-tested with a fake target (`inter
   characters out in cleanup.
 - **GM commands** (`e2e.Scope`) touch only the scenario's characters and the monsters it spawned:
   `teleport X Y Z`, `teleportto|recall|kick NAME`, `kill|res|heal|cancel [NAME]`, `set level N`,
-  `set sp N` (at most 100000), `skill set` and `give ID [COUNT]` (at most 10000) on a targeted run
+  `set sp N` (at most 100000), `set class ID` (a player class, 0 to 118), `skill set` and `give ID [COUNT]` (at most 10000) on a targeted run
   character, `hide` (the GM's own invisibility), `set karma 0` with no target (the GM's own karma), `set karma N` (at most 1000) on a targeted run character, `spawn ID`, `delete` and `para` (paralysis) on a spawned monster. The forms
   that reach others (`kick all`, `recall party|clan`, a radius) and every server-wide command
   (announce, shutdown, reload) are refused before anything is sent. `set access` is refused to
