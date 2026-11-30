@@ -1,4 +1,4 @@
-import type { Answer, Bot, ClassInfo, Inspection, LogLine, Parties, Presets, PvPModes, Settings, Spot } from "./types";
+import type { Answer, Bot, ClassInfo, FoundPlayer, Inspection, LogLine, Parties, Presets, PvPModes, Settings, Spot } from "./types";
 
 /** ApiError is a refused request: its HTTP status and the panel's reason. */
 export class ApiError extends Error {
@@ -54,6 +54,8 @@ export const api = {
   settings: () => request<Settings>("GET", "/api/settings"),
   /** setSettings saves the settings patch names, keyed by setting name, and answers every setting. */
   setSettings: (patch: Record<string, number | boolean | number[]>) => request<Settings>("POST", "/api/settings", patch),
+  /** findPlayer resolves a character name to the object id of a player an online bot has in sight. */
+  findPlayer: (name: string) => request<FoundPlayer>("GET", `/api/players/find?name=${encodeURIComponent(name)}`),
   parties: () => request<Parties>("GET", "/api/parties"),
   formParty: (leader: string, members: string[], pin: boolean) =>
     request<{ id: number }>("POST", "/api/parties", { leader, members, pin }),

@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { Toaster } from "../components/Toaster";
 import type { Settings } from "../lib/types";
-import { parseIDs, SettingsView } from "./SettingsPage";
+import { addID, parseIDs, SettingsView } from "./SettingsPage";
 
 const data: Settings = {
   settings: [
@@ -51,6 +51,16 @@ describe("parseIDs", () => {
     expect(parseIDs("-5")).toBeNull();
     expect(parseIDs("2147483648")).toBeNull();
     expect(parseIDs("abc")).toBeNull();
+  });
+});
+
+describe("addID", () => {
+  it("appends an id the text does not list yet", () => {
+    expect(addID("", 7)).toBe("7");
+    expect(addID("5, ", 7)).toBe("5, 7");
+    expect(addID("5,", 7)).toBe("5, 7");
+    expect(addID("5 9", 7)).toBe("5 9, 7");
+    expect(addID("5, 7", 7)).toBe("5, 7");
   });
 });
 
@@ -122,5 +132,55 @@ describe("SettingsView", () => {
     await user.click(screen.getByRole("button", { name: "Turn Servitor lines on" }));
     expect(await screen.findByText(/setting refused/)).toBeInTheDocument();
     expect(calls).toEqual([{ url: "/api/settings", method: "POST", body: { servitor_lines: true } }]);
+  });
+
+  it("finds a character's id and adds it to the commanders unsaved", async () => {
+    const user = userEvent.setup();
+    const calls = answers([200, { name: "Ann", state: "found", id: 268435007 }], [200, data]);
+    show();
+    const commanders = row("Commanders");
+    await user.type(within(commanders).getByRole("searchbox", { name: "Character name" }), " ann ");
+    await user.click(within(commanders).getByRole("button", { name: "Find" }));
+    expect(await within(commanders).findByText("268435007")).toBeInTheDocument();
+    expect(calls).toEqual([{ url: "/api/players/find?name=ann", method: "GET", body: undefined }]);
+    await user.click(within(commanders).getByRole("button", { name: "Add Ann" }));
+    expect(within(commanders).getByRole("textbox")).toHaveValue("268435001, 268435007");
+    expect(calls).toHaveLength(1);
+    await user.click(screen.getByRole("button", { name: "Save Commanders" }));
+    expect(calls[1]).toEqual({ url: "/api/settings", method: "POST", body: { commanders: [268435001, 268435007] } });
+  });
+
+  it("says a name is in sight of no bot and adds nothing", async () => {
+    const user = userEvent.setup();
+    answers([200, { name: "Nobody", state: "none" }]);
+    show();
+    const commanders = row("Commanders");
+    await user.type(within(commanders).getByRole("searchbox"), "Nobody");
+    await user.click(within(commanders).getByRole("button", { name: "Find" }));
+    expect(await within(commanders).findByText("Nobody is in sight of no bot")).toBeInTheDocument();
+    expect(within(commanders).queryByRole("button", { name: /^Add/ })).toBeNull();
+    expect(within(commanders).getByRole("textbox")).toHaveValue("268435001");
+  });
+
+  it("shows a name with two ids as a conflict and offers neither", async () => {
+    const user = userEvent.setup();
+    answers([200, { name: "ann", state: "conflict", ids: [268435007, 268435009] }]);
+    show();
+    const commanders = row("Commanders");
+    await user.type(within(commanders).getByRole("searchbox"), "ann");
+    await user.click(within(commanders).getByRole("button", { name: "Find" }));
+    expect(await within(commanders).findByText(/ann has several ids in sight \(268435007, 268435009\)/)).toBeInTheDocument();
+    expect(within(commanders).queryByRole("button", { name: /^Add/ })).toBeNull();
+    expect(within(commanders).getByRole("textbox")).toHaveValue("268435001");
+  });
+
+  it("toasts a refused find", async () => {
+    const user = userEvent.setup();
+    answers([400, { error: "no name" }]);
+    show();
+    const commanders = row("Commanders");
+    await user.type(within(commanders).getByRole("searchbox"), "x");
+    await user.click(within(commanders).getByRole("button", { name: "Find" }));
+    expect(await screen.findByText(/no name/)).toBeInTheDocument();
   });
 });

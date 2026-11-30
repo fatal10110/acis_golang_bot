@@ -276,6 +276,11 @@ the bots run, each inside its flag's bounds: `-commanders`, `-gm-min-level`, `-m
   `-stores-per-town` under 2 keeps no place for a workshop: other stores may then fill a town.
 - Every change is logged at Info with the old and new value. No path, address or secret is a
   setting.
+- Beside the commanders, a find box (`GET /api/players/find?name=`) resolves a character name,
+  trimmed and in any case, to the object id of a player an online bot has in sight, and Add puts
+  the id in the field for Save. It reads the bots' snapshots only: it sends no packet and logs
+  nothing. A name no bot sees is said so; a name with two ids is shown as a conflict, and neither
+  is offered.
 
 ## Personas
 
