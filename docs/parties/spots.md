@@ -99,7 +99,15 @@ leaving the fit is no candidate and `farmBeside` leaves it (`spots.go:550-553`).
 Changed by #397; before it a leader with members took no gatekeeper trip and its members followed by
 walking only. The leader now plans its trip as a solo bot does (`claimSpot` calls `planTrip` with
 no party gate): `tripSpots` takes only spots that fit its bot members' band (`fitBand`) with room
-for its weight (`hasRoomFor`, `spotWeight`), and the budget is its own adena. There is no party
+for its weight (`hasRoomFor`, `spotWeight`), and the budget is its own adena. With no band spot in
+reach, and none of the band held or farmed beside (`farmsBand`), a leader of bot members whose
+search finds no such spot searches again (#860): for a band spot its party fits within the limit
+(`withinLimit`, as `claimOverN`; `SpotPolicy.Overflow`), then for any band spot, where it farms
+beside (`SpotPolicy.Beside`). Each tier is a search of its own after the last found nothing, so a
+spot with room under the cap wins however dearer its path. On landing the spot rule claims past the
+cap or farms beside as anywhere (`claimSpot`). A band spot in reach at its cap is shared or farmed
+beside where the party stands, and a held band spot past its cap kept, rather than teleport from
+one full spot to another; a solo bot plans as before. There is no party
 teleport on the server: every member talks to the gatekeeper and pays its own fee (server
 `gatekeeper.go` `Service.Teleport`, `pay`), and no bot of the party whispers another (D29). So:
 
@@ -131,7 +139,7 @@ answered by the members' own recall or walk (P2b). The leader does not wait for 
 gather gate holds it at its next spot.
 
 An `outleveled` or `misfit` holder with no candidate in reach and **no trip** either (no fitting spot
-with room for its party past reach, or no adena) first falls back to its own level
+past reach with room for its party, within its limit or to farm beside, or no adena) first falls back to its own level
 ([Fit by level](#fit-by-level), #849): a `misfit` spot its own level fits is kept. A spot that fits
 neither, with no spot of its level to claim or farm beside, would be kept for good, so it gives the
 spot back (`leaveSpot`, the whole weight), farms beside nothing, and `NoSpotSince` starts; the spot
@@ -182,10 +190,16 @@ member beyond `FarAway` (10000) does not hold it.
   spot (aggro 7: the band's, not its own level's) with a free spot of its level in reach: it keeps
   the band spot.
 - `TestPartyGatekeeperTrip` (#397): a leader with members plans its trip as alone; none when the
-  spot past reach has no room for its party; leader of 3 at 21 on a top-15 spot (past `Outlevel` 5),
+  spot past reach has no room for its party with `Overflow` and `Beside` off; leader of 3 at 21 on a top-15 spot (past `Outlevel` 5),
   nothing in reach: a trip, spot given back (held -3); with no adena: no trip, spot given back, not
   reclaimed; one candidate in reach too near its limit for 3 and no trip: spot kept, re-pick every
   `spotRetry`; a solo bot as today.
+- `TestPartyTripFallback` (#860): a leader of 3 whose only band spot past reach is at its cap (3
+  of 3, limit 9) plans the trip and claims past the cap on landing (held 6); one at its limit plans
+  it and farms beside on landing (beside 3), as does one at its cap with `Overflow` off; none with
+  `Beside` off at the limit, both off, solo, or no adena; a spot with room under the cap by a dearer
+  path (3050 against 1230) wins; a band spot in reach at its cap is shared there and a held band
+  spot past its cap kept, with no trip; a held spot off the band is given back for the trip.
 - `TestPartyTripGather` (#397): the destination's link held for a member at 2000 until 60 s; at
   once for one within 1200, past 10000, or none.
 - `TestPartyTripRegroup` (#397): landed, the leader holds while its member is reported at the start
