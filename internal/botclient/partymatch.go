@@ -46,6 +46,12 @@ const (
 	// roomRetryMin is the shortest RoomPolicy.Retry: one room join per bot
 	// per leader within it.
 	roomRetryMin = 2 * time.Minute
+	// roomInviteLast is how long after a room invitation came a bot that
+	// accepts it still waits for a list turn to get back on the waiting
+	// list; then it declines. The invitation lapses after
+	// partyInviteTimeout, holding the bot's one request slot the leader's
+	// party invitation needs, so the bot never lets it lapse.
+	roomInviteLast = 10 * time.Second
 )
 
 // RoomPolicy is how a partyless support bot volunteers for the
@@ -110,6 +116,33 @@ type roomVolunteer struct {
 	roomLeader string
 	// retry holds each leader the bot asked, until it may ask again.
 	retry holds[string]
+	// invite is the bot's answer to the open room invitation, once
+	// decided.
+	invite roomAnswer
+}
+
+// roomAnswer is the bot's answer to the room invitation that came at at
+// from requester.
+type roomAnswer struct {
+	at        time.Time
+	requester string
+	accept    bool
+}
+
+// RoomInvite is a party-matching room invitation waiting for the bot's
+// answer (ExAskJoinPartyRoom).
+type RoomInvite struct {
+	Open      bool
+	Requester string
+	// At is when the invitation arrived.
+	At time.Time
+}
+
+// Pending reports whether the invitation is open and still answerable at
+// now: the server keeps it as long as a party invitation
+// (request.RequestTimeout).
+func (p RoomInvite) Pending(now time.Time) bool {
+	return p.Open && now.Sub(p.At) < partyInviteTimeout
 }
 
 // roomAsk is a room join the bot sent.
@@ -148,9 +181,11 @@ func (b *Brain) ruleRooms(now time.Time) (Action, bool) {
 		if !inParty {
 			b.roomGiveUp(now, pol)
 		}
+		b.releaseRoomJoin()
 		v.asked = roomAsk{}
 	}
-	if v.asked.leader != "" {
+	// An accepted room invitation waits for its answer (answerRoomInvite).
+	if v.asked.leader != "" || v.invite.accept && b.world.Prompts.Room.Pending(now) {
 		return Action{}, false
 	}
 	// The bot leaves its room once it is in no party, or in one its room's
@@ -167,6 +202,7 @@ func (b *Brain) ruleRooms(now time.Time) (Action, bool) {
 			return Action{kind: actRoomJoin, payload: botwire.EncodeRequestJoinPartyRoom(r.ID, roomsNearMe, roomsLevelsMine)}, true
 		}
 		v.pick, v.listedAt, v.list, v.got = PartyRoom{}, time.Time{}, nil, false
+		b.releaseRoomJoin()
 	}
 	if !v.listedAt.IsZero() {
 		return Action{}, false
@@ -231,26 +267,113 @@ func (b *Brain) onErrand() bool {
 }
 
 // pickRoom returns the first room of the list in flight the bot may ask to
-// enter at now, claiming its leader for the bot: a player leads it (no
-// name with the bot marker, so no bot party), it has a place, the bot's
-// level fits its range, its leader waits for no retry and no other bot of
-// the process holds the leader.
+// enter at now, claiming its leader for the bot: it has a place, the bot's
+// level fits its range and its leader waits for no retry; a GM the bot
+// knows (Authority.knowsName) leads it and fewer bots of the process asked
+// to enter it than it has free places (PartyClaims.claimRoom), or a player
+// leads it (no name with the bot marker, so no bot party) and no other bot
+// of the process holds the player.
 func (b *Brain) pickRoom(now time.Time) (PartyRoom, bool) {
 	v, self, c := &b.rooms, &b.world.Self, b.cfg.PartyClaims
 	if c == nil {
 		return PartyRoom{}, false
 	}
 	for _, r := range v.list {
-		if r.Leader == "" || strings.EqualFold(r.Leader, self.Name) || b.cfg.markers.Marks(r.Leader) ||
+		if r.Leader == "" || strings.EqualFold(r.Leader, self.Name) ||
 			r.Members >= r.MaxMembers || self.Level < r.MinLevel || self.Level > r.MaxLevel ||
 			v.retry.held(r.Leader, now) {
 			continue
 		}
-		if c.claim(r.Leader, self.ObjectID, now) {
+		if b.knownGM(r.Leader, now) {
+			if c.claimRoom(r.Leader, self.ObjectID, r.MaxMembers-r.Members) {
+				return r, true
+			}
+			continue
+		}
+		if !b.cfg.markers.Marks(r.Leader) && c.claim(r.Leader, self.ObjectID, now) {
 			return r, true
 		}
 	}
 	return PartyRoom{}, false
+}
+
+// knownGM reports whether name is a GM the bot knows at now: a commander or
+// a GM a database check confirmed, in sight or a known sender
+// (Authority.knowsName). A GM out of sight who never whispered the bot
+// looks like a player.
+func (b *Brain) knownGM(name string, now time.Time) bool {
+	a := b.cfg.Authority
+	return a != nil && a.knowsName(b.world, name, now)
+}
+
+// releaseRoomJoin gives back the bot's place among the bots asking to
+// enter a GM's room (PartyClaims.claimRoom), if any.
+func (b *Brain) releaseRoomJoin() {
+	if c := b.cfg.PartyClaims; c != nil {
+		c.releaseRoom(b.world.Self.ObjectID)
+	}
+}
+
+// answerRoomInvite answers the open room invitation (rule "prompt", so no
+// fight holds it past its lapse): it accepts one whose requester the
+// persona's JoinParty accepts (a GM the bot knows passes through
+// Authority.Hooks; a player is claimed for the bot, as its party
+// invitation would be) while the bot may volunteer and has no room join of
+// its own (mayAnswerRoom), and declines every other. The server enters an
+// accepting bot into the room only while it is on the waiting list
+// (partymatch JoinNotWaiting), so a bot off it lists the rooms first,
+// taking a list turn (PartyClaims.listTurn); with no turn within
+// roomInviteLast it declines, so the invitation never lapses. An accepted
+// invitation waits RoomPolicy.Wait for the leader's party invitation, as a
+// room join does (ruleRooms).
+//
+// Pacing: per invitation at most one RequestListPartyWaiting, within
+// roomListGap per process, and one AnswerJoinPartyRoom, under the frame
+// bucket; the server gates neither beyond the frame flood limits
+// (network/client_dispatch.go).
+func (b *Brain) answerRoomInvite(now time.Time) (Action, bool) {
+	inv, v := b.world.Prompts.Room, &b.rooms
+	if !inv.Pending(now) {
+		return Action{}, false
+	}
+	if !v.invite.at.Equal(inv.At) || v.invite.requester != inv.Requester {
+		v.invite = roomAnswer{at: inv.At, requester: inv.Requester, accept: b.mayAnswerRoom(inv.Requester, now)}
+	}
+	switch {
+	case !v.invite.accept:
+		return roomAnswerAction(false), true
+	case v.waiting:
+		return roomAnswerAction(true), true
+	case b.cfg.PartyClaims.listTurn(now):
+		return Action{kind: actRoomRelist, payload: roomListAction().payload}, true
+	case now.Sub(inv.At) >= roomInviteLast:
+		v.invite.accept = false
+		if c := b.cfg.PartyClaims; c != nil {
+			if leader, _, ok := c.held(b.world.Self.ObjectID); ok && leader == inv.Requester {
+				c.release(b.world.Self.ObjectID)
+			}
+		}
+		return roomAnswerAction(false), true
+	}
+	return Action{}, false
+}
+
+// mayAnswerRoom reports whether the bot accepts the room invitation of
+// requester at now: it may volunteer (mayVolunteer), keeps no store (store
+// mode runs no rule "rooms"), asked to enter no room and is in none, and
+// the persona's JoinParty accepts requester.
+func (b *Brain) mayAnswerRoom(requester string, now time.Time) bool {
+	v := &b.rooms
+	if requester == "" || strings.EqualFold(requester, b.world.Self.Name) || b.store.active() || b.world.Self.StoreType != 0 ||
+		v.asked.leader != "" || v.inRoom != 0 || !b.mayVolunteer(now) {
+		return false
+	}
+	return b.persona.JoinParty(b.world, requester, now)
+}
+
+// roomAnswerAction answers the open room invitation.
+func roomAnswerAction(accept bool) Action {
+	return Action{kind: actRoomAnswer, payload: botwire.EncodeAnswerJoinPartyRoom(accept), yes: accept}
 }
 
 // roomGiveUp ends the room join in flight with no party from it: its
@@ -265,6 +388,7 @@ func (b *Brain) roomGiveUp(now time.Time, pol RoomPolicy) {
 		if leader, _, ok := c.held(b.world.Self.ObjectID); ok && leader == v.asked.leader {
 			c.release(b.world.Self.ObjectID)
 		}
+		c.releaseRoom(b.world.Self.ObjectID)
 	}
 }
 
@@ -286,10 +410,14 @@ func (b *Brain) roomEvent(ev Event, now time.Time) {
 	case PartyMatchDetail:
 		// Entering a room takes the bot off the waiting list
 		// (partymatch join). A detail of the room the bot is in revises its
-		// terms and keeps its leader.
+		// terms and keeps its leader. An accepted invitation names no room
+		// (asked.room 0): the room it enters is its requester's. A bot in a
+		// GM's room counts among its members, no longer among the bots
+		// asking to enter it.
 		switch {
-		case v.asked.leader != "" && v.asked.room == e.RoomID:
+		case v.asked.leader != "" && e.RoomID != v.inRoom && (v.asked.room == e.RoomID || v.asked.room == 0):
 			v.roomLeader = v.asked.leader
+			b.releaseRoomJoin()
 		case e.RoomID != v.inRoom:
 			v.roomLeader = ""
 		}
@@ -321,5 +449,16 @@ func (b *Brain) roomSent(a Action, now time.Time) {
 		v.waiting = false
 	case actRoomWithdraw:
 		v.inRoom, v.roomLeader = 0, ""
+	case actRoomRelist:
+		// The list's answer is no rooms window the rule picks from: the
+		// invitation names its room.
+		v.waiting = true
+	case actRoomAnswer:
+		// The server takes the invitation with the answer.
+		if a.yes {
+			v.asked = roomAsk{leader: b.world.Prompts.Room.Requester, at: now}
+			v.pick, v.listedAt, v.list, v.got = PartyRoom{}, time.Time{}, nil, false
+		}
+		b.world.Prompts.Room, v.invite = RoomInvite{}, roomAnswer{}
 	}
 }

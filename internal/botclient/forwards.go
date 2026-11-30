@@ -107,6 +107,7 @@ type (
 	PartyMatchList                 = botwire.PartyMatchList
 	PartyMatchDetail               = botwire.PartyMatchDetail
 	ExClosePartyRoom               = botwire.ExClosePartyRoom
+	ExAskJoinPartyRoom             = botwire.ExAskJoinPartyRoom
 	RecipeBookItemList             = botwire.RecipeBookItemList
 	RecipeItemMakeInfo             = botwire.RecipeItemMakeInfo
 	ShopItem                       = botwire.ShopItem

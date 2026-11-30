@@ -21,6 +21,9 @@ type PartyClaims struct {
 	// listed is when a bot of the process last asked for the
 	// party-matching rooms (listTurn).
 	listed time.Time
+	// roomJoins is the GM whose room each bot asked to enter, until it
+	// entered the room or gave up (claimRoom).
+	roomJoins map[int32]string
 }
 
 // partyClaim is the bot holding a leader, and when it last claimed it.
@@ -34,7 +37,7 @@ type partyClaim struct {
 
 // NewPartyClaims returns an empty claim table.
 func NewPartyClaims() *PartyClaims {
-	return &PartyClaims{byLeader: make(map[string]partyClaim), byBot: make(map[int32]string)}
+	return &PartyClaims{byLeader: make(map[string]partyClaim), byBot: make(map[int32]string), roomJoins: make(map[int32]string)}
 }
 
 // Apply points cfg at c: the brain gives its claim back (BrainConfig
@@ -133,6 +136,36 @@ func (c *PartyClaims) listTurn(now time.Time) bool {
 	return true
 }
 
+// claimRoom counts bot among the bots of the process asking to enter the
+// room of the GM named leader, which has free places: it reports false,
+// counting nothing, when as many other bots ask to enter it already. A GM's
+// room takes bots up to its places, not one (docs/parties/rooms.md); the
+// free places come from the bot's latest list, so a join past them is the
+// server's to refuse.
+func (c *PartyClaims) claimRoom(leader string, bot int32, free int32) bool {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	var n int32
+	for b, l := range c.roomJoins {
+		if b != bot && l == leader {
+			n++
+		}
+	}
+	if n >= free {
+		return false
+	}
+	c.roomJoins[bot] = leader
+	return true
+}
+
+// releaseRoom drops bot from the bots asking to enter a GM's room, if it
+// is one.
+func (c *PartyClaims) releaseRoom(bot int32) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	delete(c.roomJoins, bot)
+}
+
 // release gives back the leader bot holds, if any.
 func (c *PartyClaims) release(bot int32) {
 	c.mu.Lock()
@@ -184,5 +217,6 @@ func (b *Brain) partyClaimEvent(ev Event) {
 func (b *Brain) releasePartyClaim() {
 	if c := b.cfg.PartyClaims; c != nil {
 		c.release(b.world.Self.ObjectID)
+		c.releaseRoom(b.world.Self.ObjectID)
 	}
 }

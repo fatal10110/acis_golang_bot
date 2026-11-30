@@ -1,6 +1,9 @@
 package e2e
 
 import (
+	"bytes"
+	"context"
+	"slices"
 	"testing"
 	"time"
 
@@ -98,4 +101,131 @@ func TestLivePartyRoomJoin(t *testing.T) {
 		t.Fatalf("%s answered the room leader's invitation %d, want 1", name, r)
 	}
 	watchUntil(t, ctx, leader, "the room leader leading the bot's party", leaderIs(b, leader.Self.Name), nil)
+}
+
+// openRoom puts c on the waiting list, as its window does, then opens a
+// room with places for levels 1-80 and maxMembers members.
+func openRoom(t *testing.T, ctx context.Context, c *Client, maxMembers int32) {
+	t.Helper()
+	if err := c.Send(ctx, botclient.EncodeRequestListPartyWaiting(botclient.RoomsAnywhere, botclient.RoomsAnyLevel)); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := c.Await(ctx, EntryTimeout, func(ev botclient.Event) bool {
+		_, ok := ev.(botclient.PartyMatchList)
+		return ok
+	}); err != nil {
+		t.Fatalf("%s's rooms list: %v", c.Self.Name, err)
+	}
+	if err := c.Send(ctx, botwire.EncodeRequestManagePartyRoom(0, maxMembers, 1, 80, 0, "e2e room")); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := c.Await(ctx, EntryTimeout, func(ev botclient.Event) bool {
+		m, ok := ev.(botclient.SystemMessage)
+		return ok && m.ID == msgPartyRoomCreated
+	}); err != nil {
+		t.Fatalf("%s's room opened: %v", c.Self.Name, err)
+	}
+}
+
+// heardEntered waits until c hears every bot of names entered its room.
+func heardEntered(t *testing.T, ctx context.Context, c *Client, names ...string) {
+	t.Helper()
+	left := slices.Clone(names)
+	if _, err := c.Await(ctx, roomJoinBound, func(ev botclient.Event) bool {
+		if m, ok := ev.(botclient.SystemMessage); ok && m.ID == msgEnteredPartyRoom && len(m.Text) > 0 {
+			left = slices.DeleteFunc(left, func(n string) bool { return n == m.Text[0] })
+		}
+		return len(left) == 0
+	}); err != nil {
+		t.Fatalf("%s hears %v entered its room: %v", c.Self.Name, left, err)
+	}
+}
+
+// TestLivePartyRoomInvite has a player with an unmarked name invite a
+// partyless support bot into its room (RequestAskJoinPartyRoom): the bot,
+// off the waiting list, lists the rooms, accepts the invitation and enters
+// the room, then accepts the player's party invitation (#845). Its own
+// lists are a day apart, so it enters by the invitation alone.
+func TestLivePartyRoomInvite(t *testing.T) {
+	t.Parallel()
+	tg := Live(t, NeedGM)
+	ctx := scenarioCtx(t, 6*time.Minute)
+	gm := enterGM(t, ctx, tg)
+	gmToOpenGround(t, ctx, gm)
+	w := NewWatch(botclient.SystemClock{})
+	acc, _ := tg.Account("pr", 3)
+	invitee := func() botclient.Persona {
+		p := partyPersona()
+		p.Rooms.ListEvery = 24 * time.Hour
+		return p
+	}
+	claims := botclient.NewPartyClaims()
+	b := runBotWith(t, ctx, tg, acc, botSetup{persona: invitee, tap: w, brain: claims.Apply})
+	name := botOnline(t, ctx, tg, b)
+	leaderAcc, _ := tg.Account("pr", 4)
+	leader := enter(t, ctx, tg, leaderAcc, unmarkedCharacter(t, leaderAcc, roomLeaderNames), nil)
+	if botnames.DefaultMarker.Marks(leader.Self.Name) {
+		t.Fatalf("the room leader %s carries the bot marker", leader.Self.Name)
+	}
+	recallClient(t, ctx, gm, leader)
+	recallBot(t, ctx, tg, gm, name)
+	openRoom(t, ctx, leader, 4)
+
+	from := len(w.Sent())
+	if err := leader.Send(ctx, botwire.EncodeRequestAskJoinPartyRoom(name)); err != nil {
+		t.Fatal(err)
+	}
+	heardEntered(t, ctx, leader, name)
+	answered := false
+	for _, s := range w.Sent()[from:] {
+		answered = answered || bytes.Equal(s.Payload, botwire.EncodeAnswerJoinPartyRoom(true))
+	}
+	if !answered {
+		t.Fatalf("%s entered the room with no accepted invitation (AnswerJoinPartyRoom 1)", name)
+	}
+	if r := invite(t, ctx, leader, name); r != 1 {
+		t.Fatalf("%s answered the room leader's invitation %d, want 1", name, r)
+	}
+	watchUntil(t, ctx, leader, "the room leader leading the bot's party", leaderIs(b, leader.Self.Name), nil)
+}
+
+// TestLivePartyRoomGMFill has the GM, a commander of two partyless support
+// bots of one process, open a room with three free places next to them:
+// both bots list the rooms and enter it, past the one bot per player
+// leader, and accept the GM's party invitation (#845).
+func TestLivePartyRoomGMFill(t *testing.T) {
+	t.Parallel()
+	tg := Live(t, NeedGM)
+	ctx := scenarioCtx(t, 7*time.Minute)
+	gm := enterGM(t, ctx, tg)
+	gmToOpenGround(t, ctx, gm)
+	volunteer := func() botclient.Persona {
+		p := partyPersona()
+		p.Rooms.ListEvery = 30 * time.Second
+		return p
+	}
+	claims := botclient.NewPartyClaims()
+	setup := func(cfg *botclient.BrainConfig) {
+		claims.Apply(cfg)
+		commandedBy(gm)(cfg)
+	}
+	var bots []*botclient.Bot
+	var names []string
+	for i := range 2 {
+		acc, _ := tg.Account("pr", 5+i)
+		b := runBotWith(t, ctx, tg, acc, botSetup{persona: volunteer, brain: setup})
+		bots = append(bots, b)
+		names = append(names, botOnline(t, ctx, tg, b))
+	}
+	openRoom(t, ctx, gm.Client, 4)
+	for _, name := range names {
+		recallBot(t, ctx, tg, gm, name)
+	}
+	heardEntered(t, ctx, gm.Client, names...)
+	for i, name := range names {
+		if r := invite(t, ctx, gm.Client, name); r != 1 {
+			t.Fatalf("%s answered the GM's invitation %d, want 1", name, r)
+		}
+		watchUntil(t, ctx, gm.Client, name+" in the GM's party", leaderIs(bots[i], gm.Self.Name), nil)
+	}
 }
