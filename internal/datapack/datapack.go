@@ -50,6 +50,9 @@ type Datapack struct {
 	Prices map[int32]int32
 	// Names maps the id of every template in Prices to its name.
 	Names map[int32]string
+	// Infos maps the id of every item template read, priced or not,
+	// whatever its type, to its name and weight.
+	Infos map[int32]ItemInfo
 	// Stackable are the templates in Prices that stack.
 	Stackable map[int32]bool
 	// Herbs are the herb templates: they take no inventory slot.
@@ -143,7 +146,7 @@ func Load(xmlDir string) (*Datapack, error) {
 	}
 	return &Datapack{
 		NPCs: npcs, Spawnlist: spawns, Teleports: teleports, InstantTeleports: instant, BuyLists: buyLists,
-		Items: items.Items, EtcItems: items.Etc, Prices: items.Prices, Names: items.Names, Stackable: items.Stackable, Herbs: items.Herbs,
+		Items: items.Items, EtcItems: items.Etc, Prices: items.Prices, Names: items.Names, Infos: items.Infos, Stackable: items.Stackable, Herbs: items.Herbs,
 		Skills: skills, Recipes: recipes, ArmorSets: armorSets, Hennas: hennas, WaterZones: water, Zones: zones,
 		Classes: classes, Multisells: multisells, RestartPoints: restarts,
 	}, nil
