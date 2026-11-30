@@ -216,14 +216,17 @@ func checkRecord(t *testing.T, got, want map[string]any) {
 }
 
 // TestStandDieLine checks the stand-and-die line (#853): standDieTicks
-// decisions in a row taking no rule while in combat, HP never rising and
+// decisions in a row sending nothing while in combat, HP never rising and
 // ending lower, write one INFO line, at most one per standDieEvery; a rule
-// taken, leaving combat or a heal restarts the count.
+// that acts, leaving combat or a heal restarts the count. A hold counts only
+// with no creature attacking the bot, no rule matched with or without one.
 func TestStandDieLine(t *testing.T) {
 	type tick struct {
 		rule   string
 		combat bool
 		hp     int32
+		// act is a rule's action other than a hold.
+		act bool
 	}
 	falling := func(n int, from int32) []tick {
 		out := make([]tick, n)
@@ -232,33 +235,45 @@ func TestStandDieLine(t *testing.T) {
 		}
 		return out
 	}
+	held := func(n int, from int32) []tick {
+		out := falling(n, from)
+		for i := range out {
+			out[i].rule = "attacked"
+		}
+		return out
+	}
 	tests := []struct {
 		name  string
 		ticks []tick
 		// every is the time between two ticks.
 		every time.Duration
-		want  int
+		// hit has a creature attacking the bot throughout.
+		hit  bool
+		want int
 	}{
 		{name: "falling HP for standDieTicks ticks", ticks: falling(standDieTicks, 100), every: time.Second, want: 1},
 		{name: "one tick short", ticks: falling(standDieTicks-1, 100), every: time.Second},
-		{name: "steady HP", ticks: []tick{{"", true, 80}, {"", true, 80}, {"", true, 80}, {"", true, 80}, {"", true, 80}, {"", true, 80}}, every: time.Second},
+		{name: "steady HP", ticks: []tick{{"", true, 80, false}, {"", true, 80, false}, {"", true, 80, false}, {"", true, 80, false}, {"", true, 80, false}, {"", true, 80, false}}, every: time.Second},
 		{
 			name:  "a rule taken restarts the count",
-			ticks: []tick{{"", true, 100}, {"", true, 95}, {"attack", true, 90}, {"", true, 85}, {"", true, 80}, {"", true, 75}, {"", true, 70}},
+			ticks: []tick{{"", true, 100, false}, {"", true, 95, false}, {"attacked", true, 90, true}, {"", true, 85, false}, {"", true, 80, false}, {"", true, 75, false}, {"", true, 70, false}},
 			every: time.Second,
 		},
 		{
 			name:  "out of combat",
-			ticks: []tick{{"", false, 100}, {"", false, 95}, {"", false, 90}, {"", false, 85}, {"", false, 80}},
+			ticks: []tick{{"", false, 100, false}, {"", false, 95, false}, {"", false, 90, false}, {"", false, 85, false}, {"", false, 80, false}},
 			every: time.Second,
 		},
 		{
 			name:  "a heal restarts the count",
-			ticks: []tick{{"", true, 100}, {"", true, 95}, {"", true, 99}, {"", true, 95}, {"", true, 90}, {"", true, 85}},
+			ticks: []tick{{"", true, 100, false}, {"", true, 95, false}, {"", true, 99, false}, {"", true, 95, false}, {"", true, 90, false}, {"", true, 85, false}},
 			every: time.Second,
 		},
 		{name: "rate limited within standDieEvery", ticks: falling(15, 100), every: time.Second, want: 1},
 		{name: "again past standDieEvery", ticks: falling(15, 100), every: standDieEvery / 10, want: 2},
+		{name: "no rule while hit", ticks: falling(standDieTicks, 100), every: time.Second, hit: true, want: 1},
+		{name: "a hold with no attacker", ticks: held(standDieTicks, 100), every: time.Second, want: 1},
+		{name: "a hold while hit", ticks: held(standDieTicks, 100), every: time.Second, hit: true},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -266,15 +281,27 @@ func TestStandDieLine(t *testing.T) {
 			b, _ := newTestBrain(t, DefaultPersona())
 			b.log = slog.New(slog.NewJSONHandler(&buf, nil))
 			for i, tk := range tt.ticks {
+				now := at(time.Duration(i) * tt.every)
 				b.world.Self.InCombat, b.world.Self.HP = tk.combat, tk.hp
-				b.standDieCheck(tk.rule, at(time.Duration(i)*tt.every))
+				if tt.hit {
+					b.world.Attackers = map[int32]*Attacker{npcID: {Last: now}}
+				}
+				var a Action
+				if tk.act {
+					a.kind = actAttack
+				}
+				b.standDieCheck(tk.rule, a, now)
 			}
 			got := deathRecords(t, &buf, "bot: standing in combat")
 			if len(got) != tt.want {
 				t.Fatalf("%d lines %v, want %d", len(got), got, tt.want)
 			}
 			if tt.want > 0 {
-				checkRecord(t, got[0], map[string]any{"hp_from": 100, "hp": 100 - 5*(standDieTicks-1), "ticks": standDieTicks, "attackers": 0})
+				attackers := 0
+				if tt.hit {
+					attackers = 1
+				}
+				checkRecord(t, got[0], map[string]any{"hp_from": 100, "hp": 100 - 5*(standDieTicks-1), "ticks": standDieTicks, "attackers": attackers})
 			}
 		})
 	}
@@ -293,5 +320,48 @@ func TestIndexNPCLevels(t *testing.T) {
 		if got := tt.m.levelOf(tt.npc); got != tt.want {
 			t.Errorf("levelOf(%d) = %d, want %d", tt.npc, got, tt.want)
 		}
+	}
+}
+
+// TestStandDieWake drives the stand-and-die line and last_rule through the
+// brain's own decisions (#853): a bot low on MP rests out of combat, then
+// stands in combat with no attacker, potion or heal while its HP falls, so
+// rule "attacked" holds it for standDieTicks wakes; it writes one line, and
+// its death record names the rule it last took.
+func TestStandDieWake(t *testing.T) {
+	var buf bytes.Buffer
+	p := DefaultPersona()
+	p.IdleChance = 0
+	b, _ := newTestBrain(t, p)
+	b.log = slog.New(slog.NewJSONHandler(&buf, nil))
+	b.world.Self.MP = 20
+	decideAt(t, b, 0)
+	if b.lastRule != "rest" {
+		t.Fatalf("rule %q out of combat on low MP, want rest", b.lastRule)
+	}
+	b.world.Self.InCombat = true
+	for i := range standDieTicks + 2 {
+		now := time.Second + time.Duration(i)*time.Second
+		if err := b.handle([]Event{StatusUpdate{ObjectID: selfID, Set: StatusHP, HP: int32(100 - 5*i)}}, at(now)); err != nil {
+			t.Fatal(err)
+		}
+		decideAt(t, b, now)
+		if b.lastRule != "attacked" {
+			t.Fatalf("wake %d took rule %q in combat, want attacked", i, b.lastRule)
+		}
+	}
+	lines := deathRecords(t, &buf, "bot: standing in combat")
+	if len(lines) != 1 {
+		t.Fatalf("%d stand lines %v, want 1", len(lines), lines)
+	}
+	checkRecord(t, lines[0], map[string]any{
+		"rule": "attacked", "hp_from": 100, "hp": 100 - 5*(standDieTicks-1), "ticks": standDieTicks,
+		"attackers": 0, "last_rule": "attacked", "last_rule_ago": "0s",
+	})
+	die := time.Duration(standDieTicks+3) * time.Second
+	got := dieRecord(t, b, &buf, at(die))
+	checkRecord(t, got, map[string]any{"rule": "attacked", "last_rule": "attacked", "last_rule_ago": "1s", "in_combat": true})
+	if b.trail.hpN != 0 || b.trail.zN != 0 {
+		t.Errorf("trail after the death holds %d HP and %d Z samples, want an empty trail", b.trail.hpN, b.trail.zN)
 	}
 }

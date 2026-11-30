@@ -647,7 +647,11 @@ func (b *Brain) handle(batch []Event, now time.Time) error {
 		penalty := b.deathLog(ev, now)
 		b.recordDeath(ev, now)
 		b.world.Apply(ev, now)
-		b.trail.observe(&b.world.Self, now)
+		if !b.world.Self.Dead {
+			// A dead bot's HP 0 and corpse Z start no new life's trail
+			// (deathLog reset it).
+			b.trail.observe(&b.world.Self, now)
+		}
 		b.penaltyLog(penalty)
 		b.petEvent(ev)
 		pvpAt := b.pvpEvent(ev, now)
@@ -1025,7 +1029,7 @@ func (b *Brain) wake(now time.Time) error {
 		name, a := b.decide(now)
 		b.lastRule = name
 		b.trail.ruled(name, now)
-		b.standDieCheck(name, now)
+		b.standDieCheck(name, a, now)
 		b.metrics.Rule(name)
 		b.publishStatus(now, false)
 		if a.kind != actHold {

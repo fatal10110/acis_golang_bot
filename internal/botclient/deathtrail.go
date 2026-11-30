@@ -47,7 +47,7 @@ type zSample struct {
 	z  int32
 }
 
-// standStreak counts the decisions in a row that took no rule while the
+// standStreak counts the decisions in a row that sent nothing while the
 // bot was in combat and its HP never rose (Brain.standDieCheck).
 type standStreak struct {
 	ticks int
@@ -173,13 +173,23 @@ func (b *Brain) debuffs(now time.Time) string {
 	return strings.Join(out, ",")
 }
 
-// standDieCheck counts the decision at now that matched rule name toward
-// the stand-and-die streak (#853): standDieTicks decisions in a row taking
-// no rule while in combat, HP never rising and ending below where it
-// started, write one INFO line, at most one per standDieEvery.
-func (b *Brain) standDieCheck(name string, now time.Time) {
+// standDieCheck counts the decision at now, rule name's action a, toward
+// the stand-and-die streak (#853): standDieTicks decisions in a row that
+// send nothing while in combat, HP never rising and ending below where it
+// started, write one INFO line, at most one per standDieEvery. A decision
+// sends nothing when it matched no rule, or held (actHold) with no creature
+// attacking the bot: rule "attacked" holds a bot in combat with no one left
+// to fight, which is how a bot draining under a poison stands.
+func (b *Brain) standDieCheck(name string, a Action, now time.Time) {
 	s, st := &b.world.Self, &b.trail.stand
-	if name != "" || !s.InCombat || s.Dead {
+	attackers := 0
+	for id := range b.world.Attackers {
+		if b.world.attacking(id, now) {
+			attackers++
+		}
+	}
+	idle := a.kind == actHold && (name == "" || attackers == 0)
+	if !idle || !s.InCombat || s.Dead {
 		*st = standStreak{next: st.next}
 		return
 	}
@@ -192,16 +202,10 @@ func (b *Brain) standDieCheck(name string, now time.Time) {
 		return
 	}
 	st.next = now.Add(standDieEvery)
-	attackers := 0
-	for id := range b.world.Attackers {
-		if b.world.attacking(id, now) {
-			attackers++
-		}
-	}
 	p := s.Position(now)
 	b.log.Info("bot: standing in combat",
 		"character", s.Name, "char_level", s.Level,
-		"hp", s.HP, "max_hp", s.MaxHP, "hp_from", st.fromHP, "ticks", st.ticks,
+		"rule", name, "hp", s.HP, "max_hp", s.MaxHP, "hp_from", st.fromHP, "ticks", st.ticks,
 		"attackers", attackers, "target", b.world.Target, "debuffs", b.debuffs(now),
 		"x", p.X, "y", p.Y, "z", p.Z,
 		"last_rule", b.trail.rule, "last_rule_ago", b.trail.lastRuleAgo(now))
