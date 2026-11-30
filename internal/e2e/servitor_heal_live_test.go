@@ -42,9 +42,9 @@ var servitorField sync.Mutex
 // the GM heals it before each pack and whenever it drops under
 // healGuardHP percent.
 const (
-	healPacks   = 4
-	healPack    = 3
-	healWait    = time.Minute
+	healPacks    = 4
+	healPack     = 3
+	healWait     = time.Minute
 	healGuardHP  = 50
 	healGuardGap = 3 * time.Second
 )
