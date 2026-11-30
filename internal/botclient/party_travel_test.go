@@ -359,8 +359,11 @@ func TestPartyGatekeeperTrip(t *testing.T) {
 			},
 		},
 		{
-			name: "no room there for its party: none", level: 20, ms: []PartyMember{mate(abelID, 20)}, spots: []datapack.Spot{low, far},
+			// With Overflow or Beside on, a trip there falls back to past
+			// the cap or beside (#860, TestPartyTripFallback).
+			name: "no room there for its party, overflow and beside off: none", level: 20, ms: []PartyMember{mate(abelID, 20)}, spots: []datapack.Spot{low, far},
 			run: func(t *testing.T, b *Brain) {
+				b.persona.Spots.Overflow, b.persona.Spots.Beside = false, false
 				b.cfg.Spots.held[1] = b.cfg.Spots.caps[1] - 1
 				b.ruleSpot(at(time.Second))
 				if b.trip.v.active() || b.spot.farming() {

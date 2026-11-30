@@ -101,6 +101,18 @@ func (b *Brain) misfit() bool {
 	return band && !b.persona.Spots.fitsBand(&b.cfg.Spots.spots[v.idx], lo, hi)
 }
 
+// farmsBand reports whether the bot holds or farms beside a spot that fits
+// the levels it seeks (fitBand): a leader there takes no trip to a full spot
+// (planTrip's full).
+func (b *Brain) farmsBand() bool {
+	v := &b.spot
+	if !v.farming() {
+		return false
+	}
+	lo, hi, _ := b.fitBand()
+	return b.persona.Spots.fitsBand(&b.cfg.Spots.spots[v.idx], lo, hi)
+}
+
 // leadsBotMembers reports whether the bot leads its bot party with a bot
 // member in it: such a leader gathers them before its gatekeeper teleport
 // and regroups them after it (docs/parties/spots.md, "Gatekeeper trip").

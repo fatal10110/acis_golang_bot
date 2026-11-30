@@ -217,6 +217,14 @@ func (r *SpotRegistry) hasRoomFor(i, n int) bool {
 	return r.held[i]+n <= r.caps[i]
 }
 
+// withinLimit reports whether n more fit spot i within its limit, as
+// claimOverN takes them.
+func (r *SpotRegistry) withinLimit(i, n int) bool {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return r.held[i]+n <= r.limits[i]
+}
+
 // release gives back one claim took.
 func (r *SpotRegistry) release(i int) { r.releaseN(i, 1) }
 
