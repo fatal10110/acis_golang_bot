@@ -62,11 +62,13 @@ Used by `accounts`, `swarm` and `ui`.
 | `-local-addr IP` | OS picks | Source IP of every dial, when the host has several and only one is allowlisted. |
 | `-allowlisted` | off | The source address is on `AcceptFilterAllowlist` of both servers, so logins are not spaced. Never pass it from an address the servers do not allowlist. |
 
-**How logins are paced.** The server bans an IP that opens four connections less than a second
-apart. So, without `-allowlisted`, the bots leave at least 1.25 seconds (plus a little random
-jitter) between connections. With `-allowlisted` there is no spacing, until the first time the
-server closes a connection the moment it opens; from then on the spacing is back for the rest of
-the run. Either way, bots log in one at a time, and the first refused password stops all further
+**How logins are paced.** A server bans an IP that opens four connections to it less than a second
+apart, and the login and game servers each count only their own. So, without `-allowlisted`, the
+bots leave at least 1.25 seconds (plus a little random jitter) between two connections to the same
+server: between login dials, and between game dials. A bot's game dial right after its login dial
+does not wait, so a swarm logs in at about one bot per 1.25-1.75 seconds, or slower when a login
+and game entry take longer. With `-allowlisted` there is no spacing, until the first time a server
+closes a connection the moment it opens; from then on the spacing is back for the rest of the run. Either way, bots log in one at a time, and the first refused password stops all further
 logins (the credential breaker).
 
 ### Accounts and names

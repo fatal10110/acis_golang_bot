@@ -247,7 +247,7 @@ func TestSessionDecodeErrorBeforeWorld(t *testing.T) {
 		if log := buf.String(); !strings.Contains(log, "undecodable packet: attempt ends") || !strings.Contains(log, "packet="+tt.packet) {
 			t.Errorf("attempt %d: no decode error line of %s:\n%s", i, tt.packet, log)
 		}
-		clock.Advance(max(gate.next.Sub(clock.Now()), 0))
+		clock.Advance(max(gate.next[LoginServer].Sub(clock.Now()), 0))
 	}
 	want := map[string]uint64{"0x04": 2, "login:0x00": 1, "0x26": 1}
 	if s := reg.Collect(clock.Now()); !maps.Equal(s.DecodeErrors, want) || s.Aborts != 0 {

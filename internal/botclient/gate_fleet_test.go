@@ -86,7 +86,7 @@ func TestLoginGateFleetBackoff(t *testing.T) {
 				}
 				before := g.refused.n
 				for _, err := range te.errs {
-					if err := turn.Dial(t.Context()); err != nil {
+					if err := turn.Dial(t.Context(), LoginServer); err != nil {
 						t.Fatal(err)
 					}
 					turn.Dialed(err)
@@ -102,11 +102,11 @@ func TestLoginGateFleetBackoff(t *testing.T) {
 					// A step pushes the next dial of every bot out by its
 					// window: base doubled per earlier step, capped.
 					d := min(refusedBase<<(te.steps-1), refusedMax)
-					if wait := g.next.Sub(clock.Now()); wait < d/2 || wait >= d {
+					if wait := g.next[LoginServer].Sub(clock.Now()); wait < d/2 || wait >= d {
 						t.Fatalf("turn %d (%s): next dial in %s, want in [%s, %s)", i, te.who, wait, d/2, d)
 					}
 				}
-				clock.Advance(max(g.next.Sub(clock.Now()), 0))
+				clock.Advance(max(g.next[LoginServer].Sub(clock.Now()), 0))
 			}
 		})
 	}
@@ -124,13 +124,13 @@ func TestLoginGateFleetBackoffCap(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if err := turn.Dial(t.Context()); err != nil {
+		if err := turn.Dial(t.Context(), LoginServer); err != nil {
 			t.Fatal(err)
 		}
 		turn.Dialed(playFail)
 		turn.Done()
-		most = max(most, g.next.Sub(clock.Now()))
-		clock.Advance(g.next.Sub(clock.Now()))
+		most = max(most, g.next[LoginServer].Sub(clock.Now()))
+		clock.Advance(g.next[LoginServer].Sub(clock.Now()))
 	}
 	if most < refusedMax/2 || most >= refusedMax {
 		t.Errorf("longest wait %s, want in [%s, %s)", most, refusedMax/2, refusedMax)
