@@ -3,6 +3,7 @@ package e2e
 import (
 	"bytes"
 	"context"
+	"encoding/binary"
 	"slices"
 	"testing"
 	"time"
@@ -18,6 +19,9 @@ const (
 	msgPartyRoomCreated   = 1388
 	msgCantEnterPartyRoom = 1413
 	msgEnteredPartyRoom   = 1900
+	// msgTargetNotFound answers a room invitation answer that reaches no
+	// invitation (SystemMessageTargetNotFound).
+	msgTargetNotFound = 145
 )
 
 // roomJoinBound bounds the bot's room join: its first list comes within
@@ -171,10 +175,26 @@ func TestLivePartyRoomInvite(t *testing.T) {
 	recallBot(t, ctx, tg, gm, name)
 	openRoom(t, ctx, leader, 4)
 
-	from := len(w.Sent())
+	from, seen := len(w.Sent()), w.Len()
 	if err := leader.Send(ctx, botwire.EncodeRequestAskJoinPartyRoom(name)); err != nil {
 		t.Fatal(err)
 	}
+	// The invitation lapses after 15 s: the bot answers well within it.
+	untilServedBy(t, ctx, name+" enters the leader's room by its invitation", time.Now().Add(20*time.Second), w, RefusalCheck{
+		From: from,
+		Packet: func(s Sent) bool {
+			return s.Op == botwire.OpGameClientExtended && len(s.Payload) >= 3 &&
+				binary.LittleEndian.Uint16(s.Payload[1:3]) == botwire.OpGameAnswerJoinPartyRoom
+		},
+		Messages: []int32{msgCantEnterPartyRoom, msgTargetNotFound},
+	}, func() string {
+		for _, s := range w.Seen(seen) {
+			if _, ok := s.Event.(botclient.PartyMatchDetail); ok {
+				return ""
+			}
+		}
+		return "the room's terms (PartyMatchDetail)"
+	})
 	heardEntered(t, ctx, leader, name)
 	answered := false
 	for _, s := range w.Sent()[from:] {
@@ -211,15 +231,31 @@ func TestLivePartyRoomGMFill(t *testing.T) {
 	}
 	var bots []*botclient.Bot
 	var names []string
+	var watches []*Watch
 	for i := range 2 {
 		acc, _ := tg.Account("pr", 5+i)
-		b := runBotWith(t, ctx, tg, acc, botSetup{persona: volunteer, brain: setup})
-		bots = append(bots, b)
+		w := NewWatch(botclient.SystemClock{})
+		b := runBotWith(t, ctx, tg, acc, botSetup{persona: volunteer, tap: w, brain: setup})
+		bots, watches = append(bots, b), append(watches, w)
 		names = append(names, botOnline(t, ctx, tg, b))
 	}
 	openRoom(t, ctx, gm.Client, 4)
 	for _, name := range names {
 		recallBot(t, ctx, tg, gm, name)
+	}
+	due := time.Now().Add(roomJoinBound)
+	for i, w := range watches {
+		untilServedBy(t, ctx, names[i]+" enters the GM's room", due, w, RefusalCheck{
+			Packet:   func(s Sent) bool { return s.Op == botclient.OpRequestJoinPartyRoom },
+			Messages: []int32{msgCantEnterPartyRoom},
+		}, func() string {
+			for _, s := range w.Seen(0) {
+				if _, ok := s.Event.(botclient.PartyMatchDetail); ok {
+					return ""
+				}
+			}
+			return "the room's terms (PartyMatchDetail)"
+		})
 	}
 	heardEntered(t, ctx, gm.Client, names...)
 	for i, name := range names {
