@@ -42,7 +42,7 @@ the reference. For a summary of the decisions, see [`decisions.md`](decisions.md
 | --- | --- | --- |
 | M0-M6 | [`plan.md`](plan.md) | The master plan: goals, all owner decisions, the overall architecture, the first personas (support, farmer, town, merchant), progression, names, sessions and accounts, GM control, metrics, the control panel. |
 | M7 | [`navigation.md`](navigation.md), [`walking.md`](walking.md) | Bots planning their own routes on the server's map data; walking smoothly. |
-| M8 | [`items.md`](items.md) | Gear, supplies and consumables, managed like a real player. |
+| M8 | [`items.md`](items.md), [`multisell.md`](multisell.md) | Gear, supplies and consumables, managed like a real player; NPC multisells as a gear source (plan, #776). |
 | M9 | [`crafting.md`](crafting.md) | A dwarf bot that crafts for its clan. |
 | M10 | [`strategy.md`](strategy.md), [`servitors.md`](servitors.md) | Each bot playing its race, class and role; the servitor lines (plan, #592). |
 | M11 | [`parties/`](parties/README.md) | Bots forming parties with each other and with players. |
