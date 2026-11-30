@@ -88,8 +88,13 @@ type Status struct {
 	GradePenalty bool
 	DeathPenalty int32
 	// Town is the town of the travel map nearest to Position, nil without
-	// a travel map (BrainConfig.Travel).
-	Town *Point
+	// a travel map (BrainConfig.Travel). TownName is its name (townNames)
+	// while Position lies in its town zone, InTown then set, or within
+	// nearTownRadius of it; "" farther, and for a town the server has no
+	// name for.
+	Town     *Point
+	TownName string
+	InTown   bool
 	// Preset is the persona preset the bot plays (BotConfig.Preset).
 	Preset string
 	// Rule is the rule of the latest decision while online.
@@ -249,7 +254,7 @@ func (b *Brain) publishStatus(now time.Time, force bool) {
 	st.WeightPenalty, st.GradePenalty, st.DeathPenalty = weightBand(s.Load, s.MaxLoad), w.gradePenalty(), s.DeathPenalty
 	st.Stash = b.wh.stashed
 	st.Stash.Rows = slices.Clone(st.Stash.Rows)
-	st.Town = b.nearestTown(st.Position)
+	b.townStatus(&st)
 	st.ClanID, st.ClanLeader = w.Clan.ID, w.Clan.Leader
 	st.Heals = rowHeals(s.ClassID, w.Skills)
 	st.Crafter = b.crafterStatus(now)

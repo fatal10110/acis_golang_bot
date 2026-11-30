@@ -7,8 +7,8 @@ import (
 
 // storeTownRadius is how far from its town's centre a bot store opens: a
 // town is the spawn of a gatekeeper (TravelMap.Towns), and the gatekeepers
-// of one town within it are one town. The datapack the bot reads has no
-// town zones, and the server needs none (jail is its only no-store zone).
+// of one town within it are one town. The server needs no town zone for a
+// store (jail is its only no-store zone).
 const storeTownRadius = 3000
 
 // StoreRegistry is the bot stores of a process and its market board
