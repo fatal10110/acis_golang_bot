@@ -120,7 +120,10 @@ const coverClear = 64
 // DefaultCoveredCost/costCardinal times the covered stretch longer, and still
 // enters where an end is inside (docs/navigation.md, "Covered ground"). It is
 // a nav build parameter (BuildConfig.CoveredCost), recorded in the nav cache.
-const DefaultCoveredCost = 10
+// It is maxCoveredCost, ten cells: routes avoid buildings as far as the
+// weight takes them (#640, owner decision of 2026-11-30); 200 took 29 more
+// of 5992 town routes round and doubled the long routes' cold p99.
+const DefaultCoveredCost = 100
 
 // coveredCost returns the extra cost of a step out of covered ground.
 func (p *Planner) coveredCost() int32 {

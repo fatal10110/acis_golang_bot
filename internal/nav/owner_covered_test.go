@@ -79,8 +79,9 @@ func nearestOpen(t *testing.T, h *Hierarchy, p *Planner, at location.Location, t
 // under one. Run it against nav caches built with different -covered costs
 // to compare. The west building is the village's east-west passage: its
 // flanking pair's only way round circles the village (8764 units for a line
-// of 2304), so the pair keeps the hall below a covered cost of about 60. It
-// fails when a route fails or the trainers' route never enters the building.
+// of 2304) and leaves the pair's cluster, so the pair keeps the hall at every
+// covered cost (#893). It fails when a route fails or the trainers' route
+// never enters the building.
 func TestOwnerOrcCovered(t *testing.T) {
 	e, g, w := ownerNav(t)
 	h := NewHierarchy(g, e, w, 1<<30)

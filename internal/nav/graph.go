@@ -44,10 +44,12 @@ import (
 //
 // The graph is read in place from the read-only mapping; nothing is decoded
 // onto the heap. A file built for another geodata cache, doors.xml, cluster
-// side or water is stale and refused, as is a corrupt one.
+// side or water is stale and refused, as is a corrupt one. Format 9 (#640)
+// keeps format 8's layout: it refuses the caches built before the default
+// covered cost rose from 10 to 100.
 const (
 	navMagic       = "ACISNAV\x00"
-	navVersion     = 8
+	navVersion     = 9
 	navHeaderSize  = 72
 	clusterRecSize = 12
 	nodeRecSize    = 28

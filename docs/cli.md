@@ -184,7 +184,7 @@ every bots update that changes the cache format (the bots will tell you).
 | `-datapack DIR` | | The datapack's `data/xml`. |
 | `-out FILE` | `nav.cache` | Cache to write. |
 | `-workers N` | half the cores | Clusters built at once. |
-| `-covered N` | `10` | Extra cost, in tenths of a cell, of a step out of covered ground (under a roof or an upper floor). |
+| `-covered N` | `100` | Extra cost, in tenths of a cell, of a step out of covered ground (under a roof or an upper floor), at most 100; 0 weighs none. |
 
 ## `bots geoquery`
 

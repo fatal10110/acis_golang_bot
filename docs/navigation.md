@@ -402,20 +402,63 @@ server's pathfinder.
     1000.
 - **Covered ground** (#640): a cell with a layer of its column more than 64 over its floor
   (`coverClear`, the walker's open test of #617) lies under a roof, an upper floor or a deck. A
-  step out of it costs `DefaultCoveredCost` (10, one cell) more, in the cell search and in the
-  build's intra-cluster edge costs. So a route between two outdoor points goes round a building
-  whenever the way round is less than about the covered stretch longer, and a route to a point
-  inside still enters, paying for its own covered cells only. The string pull and the straight
+  step out of it costs `DefaultCoveredCost` (100, ten cells; 10 before format 9) more, in the cell
+  search and in the build's intra-cluster edge costs. So a route between two outdoor points goes
+  round a building whenever the way round is less than about ten times the covered stretch
+  longer, and a route to a point inside still enters, paying for its own covered cells only. The
+  owner's rule (2026-11-30) is that routes avoid buildings as much as possible in every town, so
+  the default is the bound, `maxCoveredCost`. The string pull and the straight
   shortcut (#565) refuse a segment whose line leaves covered ground where its cell path does not
   (`coveredAsPath`), as they refuse drops: without it a pulled segment cut back through a
   building's two doorways. A border crossing pays no covered weight: it is one step, ranked by the
   straight line as before. The cost is a build parameter (`bots navbuild -covered`, 0 weighs
-  none, at most 100) recorded in the nav cache header (format 7), and a hierarchy's legs weigh
+  none, at most 100) recorded in the nav cache header (format 7; format 9 keeps the layout and
+  refuses the caches built at the old default), and a hierarchy's legs weigh
   covered ground as its cache was built; a planner without a hierarchy weighs the default. The
   walker's own planner (its swim route and its drop search, `walker.go`) takes the graph's cost
   from `Hierarchy.Planner` (#698), so its searches weigh covered ground as the legs do. The
   weight covers the whole route, not the stretches near its ends: the abstract graph's costs are
   built before any end is known, and a pass-through is often chosen there.
+- **Near routes** (#640): the abstract search joins an end to its cluster's entrance nodes by
+  straight lines, blind to the covered ground between them, and refines each leg inside its
+  clusters' box. Between near ends it picked crossings whose legs cut through a building the free
+  search goes round (Schuttgart's town point lies 40 units from a cluster border). A route whose
+  ends lie in two clusters at most a cluster side apart on each axis (`Hierarchy.nearRoute`) runs
+  the free cell search first, capped at `sameClusterCap` cells (65,536) as #648's same-cluster
+  routes are, and only past the cap, or without a route, goes through the hierarchy. Routes
+  farther apart are unchanged.
+  - **Measured on the owner's data, every town** (`TestOwnerTownsCovered`, local only:
+    `ownerNav`'s variables and `BOT_NAV_DATAPACK`). From open ground next to each town point of
+    the home run (`gatekeeperTowns`, 20 with open ground; the Dark Elven village, a cave, and
+    Oren's Verona stand on covered ground and are skipped) to open ground on a 200-unit grid
+    within 2500: 5992 routes. A route runs *through a building* when 8 points in a row (128
+    units) lie under a roof; shorter runs pass under eaves and arches. It is *avoidable* when a
+    cell search weighing covered ground at 500 (`roundCost`) finds a way with no covered cell;
+    the factor is that way's length over the route's.
+
+    | Variant | Under a roof (eaves only) | Through a building (cell planner) | Avoidable (way round) | Length over lines | Route p50 / p99 |
+    | --- | --- | --- | --- | --- | --- |
+    | cost 10 (format 8) | 2060 (976) | 1084 (871) | 426 (1.44x) | 2.372x | 4.8 / 212 ms |
+    | cost 100 | 1569 (724) | 845 (576) | 203 (1.38x) | 2.406x | 5.8 / 215 ms |
+    | cost 100, near routes (format 9) | 1340 (584) | 756 (644) | 65 (2.46x) | 2.257x | 4.3 / 258 ms |
+    | cost 200, near routes | 1277 (550) | 727 (613) | 37 (2.68x) | 2.263x | 4.4 / 262 ms |
+
+    Most routes left through a building have no open way round: the town point's own square
+    lies under an arch or a covered street (Talking Island 158, Oren 153, Gludin 141 of their
+    routes). The 65 avoidable ones are the Dwarven village's (29 and more), the Orc village's and
+    Aden's, each way round 2.4 to 3.5 times the route. At cost 100 the near routes take Dion's 15
+    routes through a building round, 28 of Rune's 33 and 91 of Schuttgart's 125. `BenchmarkOwnerNav` (cold p50 / p99; warm p50 / p99; the short
+    pairs' p99): cost 10 84 / 438, 58 / 418, 251 ms; cost 100 86 / 441, 60 / 413, 322 ms; cost
+    200 105 / 900, 76 / 496, 438 ms, its cold p99 past the 750 ms ceiling, so the default stops at
+    100. The near routes leave them as they were (cost 100 without them: 82 / 439, 62 / 411, 330
+    ms). Every cost fails the same 6 of 400 sample routes. `BenchmarkOwnerCovered`'s sample runs
+    under a roof 117 times at cost 10, 71 at 100 and 63 at 200. A build at 200 took 18 minutes
+    against 12 to 15, with 8050 crossings costed by a bound against 7507.
+  - **Left through the hall** (#893): the Orc village's flank pair (`TestOwnerOrcCovered`)
+    takes the west hall at every cost, 200 included. Both ends lie in one cluster and the way
+    round (8764 units) leaves it. At cost 100 the weighted free search would need about 900,000
+    cells to find it, since the straight-line estimate does not see the weight, and the box
+    search after it can only take the hall.
   - **Measured on the owner's data** (`TestOwnerOrcCovered` and `BenchmarkOwnerCovered`, local
     only; one cache per cost). Village: routes from the Orc village's town point to open ground
     on a 200-unit grid within 2500 of it (320 routes). Sample: `BenchmarkOwnerNav`'s 200 pairs
@@ -615,7 +658,7 @@ server's pathfinder.
   largest SCC (`navLandmarks`; the first is the node farthest from the SCC's first node, each next
   one the node whose nearest landmark, there and back, is farthest) and stores every node's
   distance from each and to each over the all-open edge costs, node-major so one node's 16
-  distances share a cache line (nav cache format 6, 7 since #640's covered cost and 8 since #575's crossing costs; 6.4 MB per
+  distances share a cache line (nav cache format 6, 7 since #640's covered cost, 8 since #575's crossing costs and 9 since #640's default cost of 100; 6.4 MB per
   landmark on the owner's 804,918 nodes). The goal is reached from its cluster's goal nodes `m` at the straight-line cost `s(m)`,
   so for landmark `L` the cost from node `v` is at least `min_m(d(L,m) + s(m)) − d(L,v)` and at
   least `d(v,L) − max_m(d(m,L) − s(m))`; the second needs every goal node to reach `L`, and then a
