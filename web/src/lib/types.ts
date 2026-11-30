@@ -25,7 +25,10 @@ export interface Live {
   cp: number;
   max_cp: number;
   position: Point;
+  /** The nearest town's point; town_name its name, absent far from it or for a town the server names not; in_town set inside its town zone. */
   town?: Point;
+  town_name?: string;
+  in_town?: boolean;
   preset?: string;
   rule?: string;
   /** The npcmaker name of the farming spot the bot holds; absent for none. */

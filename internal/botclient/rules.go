@@ -341,8 +341,8 @@ type Action struct {
 	// walk marks a move that is one of the walker's segments (goTo), or
 	// the walker's own /unstuck.
 	walk bool
-	// yes marks a duel answer that accepts the challenge, or a
-	// challenge to a party duel.
+	// yes marks a duel answer that accepts the challenge, a challenge to a
+	// party duel, or a room invitation answer that accepts it.
 	yes bool
 	// interrupts marks a cast that answers an opponent's cast
 	// (Brain.interruptCast), what bot_pvp_interrupts_total counts.
@@ -431,11 +431,14 @@ const (
 	actChangeLeader
 	// actRoomList lists the party-matching rooms, actRoomJoin asks to
 	// enter one, actRoomExit leaves the waiting list and actRoomWithdraw a
-	// room (partymatch.go).
+	// room; actRoomRelist puts the bot back on the waiting list for a room
+	// invitation and actRoomAnswer answers one (partymatch.go).
 	actRoomList
 	actRoomJoin
 	actRoomExit
 	actRoomWithdraw
+	actRoomRelist
+	actRoomAnswer
 	// actTargetCancel is the Esc key the guards stop the bot's own cast
 	// with (pvp_guards.go), actDuelAnswer the answer to a duel challenge
 	// (Brain.declineDuel), actDuelStart the bot's challenge
@@ -812,9 +815,10 @@ func (b *Brain) ruleDead(now time.Time) (Action, bool) {
 
 // rulePrompt is rule 2: an open prompt waits for the persona's answer. A
 // party invitation still answerable is accepted or declined at once, per
-// the party slot (slotAnswer), else the persona, then a clan invitation,
-// then a trade request, and an open trade holds the bot (ruleTrade); the
-// restart prompt opens only while dead, so rule 1 answers it first.
+// the party slot (slotAnswer), else the persona, then a room invitation
+// (answerRoomInvite), then a clan invitation, then a trade request, and an
+// open trade holds the bot (ruleTrade); the restart prompt opens only while
+// dead, so rule 1 answers it first.
 func (b *Brain) rulePrompt(now time.Time) (Action, bool) {
 	if inv := b.world.Prompts.Party; inv.Pending(now) {
 		if accept, ok := b.slotAnswer(inv.Requester); ok {
@@ -822,6 +826,9 @@ func (b *Brain) rulePrompt(now time.Time) (Action, bool) {
 		}
 		join := b.persona.JoinParty
 		return answerPartyAction(join != nil && join(b.world, inv.Requester, now)), true
+	}
+	if a, ok := b.answerRoomInvite(now); ok {
+		return a, true
 	}
 	if inv := b.world.Prompts.Clan; inv.Pending(now) {
 		join := b.persona.JoinClan

@@ -6,8 +6,9 @@ import (
 	"testing"
 )
 
-// roomLeaderNames are the candidate names of TestLivePartyRoomJoin's room
-// leader (<prefix>pr2), tried in order. None carries the bot marker: a bot
+// roomLeaderNames are the candidate names of the room leaders of
+// TestLivePartyRoomJoin (<prefix>pr2) and TestLivePartyRoomInvite
+// (<prefix>pr4), tried in order. None carries the bot marker: a bot
 // asks to enter no room whose leader's name is marked, and every GM is
 // marked (#485). Disjoint from buyerNames and speakerNames, so no two
 // scenarios contend for a name.

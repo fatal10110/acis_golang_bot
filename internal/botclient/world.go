@@ -355,6 +355,9 @@ type Prompts struct {
 	// Trade is open from a trade request until the bot answers it or a
 	// trade window opens.
 	Trade TradeInvite
+	// Room is open from a party-matching room invitation until the bot
+	// answers it.
+	Room RoomInvite
 	// Resurrect is open from a resurrection offered to the dead bot until
 	// it answers the offer or revives.
 	Resurrect ResurrectOffer
@@ -903,7 +906,7 @@ func (w *World) Apply(ev Event, now time.Time) {
 		w.Dialog = Dialog{ObjectID: e.ObjectID, Links: dialogLinks(e.HTML)}
 	case ConfirmDlg:
 		w.applyConfirmDlg(e)
-	case AskJoinParty, PartySmallWindowAll, PartySmallWindowAdd, PartySmallWindowUpdate,
+	case AskJoinParty, ExAskJoinPartyRoom, PartySmallWindowAll, PartySmallWindowAdd, PartySmallWindowUpdate,
 		PartySmallWindowDelete, PartySmallWindowDeleteAll, PartyMemberPosition:
 		w.applyParty(ev, now)
 	case ExOpenMPCC, ExCloseMPCC, ExMPCCPartyInfoUpdate, ExMPCCShowPartyMemberInfo, ExMultiPartyCommandChannelInfo:

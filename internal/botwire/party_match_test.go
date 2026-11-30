@@ -40,6 +40,9 @@ func TestDecodePartyMatchEvents(t *testing.T) {
 			PartyMatchDetail{RoomID: 5, MaxMembers: 4, MinLevel: 1, MaxLevel: 20, Loot: 2, Location: 7, Title: "exp"},
 		},
 		{"ExClosePartyRoom", []byte{0xfe, 0x0f, 0x00}, ExClosePartyRoom{}},
+		// FrameExAskJoinPartyRoom("L"): 0xfe, sub-opcode 0x0034, the
+		// requester's name.
+		{"ExAskJoinPartyRoom bytes", []byte{0xfe, 0x34, 0x00, 'L', 0, 0, 0}, ExAskJoinPartyRoom{Requester: "L"}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -67,6 +70,8 @@ func TestDecodePartyMatchEventsRejects(t *testing.T) {
 		{"list trailing", append(list, 0), ErrTrailingBytes},
 		{"detail without title", packet(OpGamePartyMatchDetail, 5, 4, 1, 20, 2, 7), wire.ErrShortPacket},
 		{"close trailing", []byte{0xfe, 0x0f, 0x00, 0}, ErrTrailingBytes},
+		{"room invitation without name", []byte{0xfe, 0x34, 0x00, 'L', 0}, wire.ErrShortPacket},
+		{"room invitation trailing", []byte{0xfe, 0x34, 0x00, 'L', 0, 0, 0, 0}, ErrTrailingBytes},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
