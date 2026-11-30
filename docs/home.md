@@ -152,7 +152,10 @@ GOMEMLIMIT=1GiB bots swarm \
 - `-allowlisted`: the address the bots dial from is in `AcceptFilterAllowlist` of both servers
   (section 2), so logins are not spaced. It no longer needs `-local-addr`: leave the source address
   to the OS. Never pass it from an address the servers do not allowlist.
-- Bots still log in one at a time. The credential breaker stops every later login at the first
+- Bots still log in one at a time, and without `-allowlisted` the login dials, and the game dials,
+  are each spaced 1.25-1.75 s apart; a game dial does not wait on the login dial before it, so a
+  swarm enters at about one bot per 1.25-1.75 s, or per login and game entry when those take longer.
+  The credential breaker stops every later login at the first
   refused credential (three in a row ban the IP for 10 minutes), and the swarm then exits with
   code 3: do not restart it in a loop.
 - A connection the server closes before its first byte (a ban at accept, a credential or admin
@@ -273,9 +276,11 @@ bots ui -secret-file ~/.config/acis-bots/secret -prefix home -login <server>:210
   login spacing, online count against `-max-online`, the metrics and their charts), Logs (filter, search,
   pause). Live state comes over server-sent events; the header shows when the stream reconnects.
   Light and dark themes follow the system until toggled.
-- Login spacing (Dashboard) is the least time between two login or game dials of the panel. It
-  only goes up from the gate's floor: 1250 ms (plus up to 500 ms jitter) without `-allowlisted`,
-  which keeps every dial out of the accept filter's burst window, and 0 with it until a connection
+- Login spacing (Dashboard) is the least time between two login dials of the panel, and between two
+  game dials: each server runs its own accept filter and counts only its own connections, so a
+  game dial right after a login dial does not wait. It only goes up from the gate's floor: 1250 ms
+  (plus up to 500 ms jitter) without `-allowlisted`, which keeps every dial out of its server's
+  accept filter burst window, and 0 with it until a connection
   is closed at accept, which raises the floor to 1250 ms for the rest of the run; at most one
   minute. The panel keeps it in `bots.json` and applies it on the next start; a kept value under
   the floor of that start's gate leaves the floor.

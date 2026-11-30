@@ -108,7 +108,9 @@ func newRig(t *testing.T, cfg Config) *rig {
 	gate := botclient.NewLoginGate(clock, rand.New(rand.NewPCG(1, 2)))
 	g.gate = gate
 	metrics := botmetrics.NewRegistry()
-	presets := []string{"support", "town"}
+	// The crafter and workshop presets fix the crafter line as in the
+	// `bots ui` catalog; a test offers them through cfg.Presets.
+	presets := []string{"support", "town", "crafter", "workshop"}
 	// The organizer runs as in `bots ui` (D25).
 	party := botparty.DefaultPolicy()
 	sup, err := botregistry.New(botregistry.Config{
@@ -121,6 +123,12 @@ func newRig(t *testing.T, cfg Config) *rig {
 		CheckPreset: func(p string) error {
 			if !slices.Contains(presets, p) {
 				return fmt.Errorf("preset %q needs -datapack", p)
+			}
+			return nil
+		},
+		PresetClasses: func(p string) []int32 {
+			if p == "crafter" || p == "workshop" {
+				return botclient.CrafterLine()
 			}
 			return nil
 		},

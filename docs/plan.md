@@ -421,9 +421,11 @@ These keep the server and the bot host working; they are operational, not player
 - One session object per attempt: join its reader before dialing again; start a fresh world model.
 - A dropped character stays in the world 100 ms, or 15 s in combat; login meanwhile answers
   AccountInUse, which is retryable with backoff.
-- One process-wide login rate limit with jitter: each login and game dial starts at least 1.25 s
-  plus up to 0.5 s of jitter after the previous one, under the accept filter's burst window; with
-  `-allowlisted` the dials are not spaced.
+- One process-wide login gate, its dials rate-limited with jitter per server: each login dial starts
+  at least 1.25 s plus up to 0.5 s of jitter after the previous login dial, and each game dial
+  after the previous game dial, under the burst window of that server's accept filter (the login
+  and game servers each run their own and count only their own accepts); with `-allowlisted` the
+  dials are not spaced.
   While the server is down (connection refused) all bots back off exponentially, re-jittered.
 - Process-wide credential breaker: the login ban counts failures per IP, not per bot (3 in a row ban
   the IP for 10 minutes; under D9 that is the home IP, so the ban also locks out the owner's own

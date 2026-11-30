@@ -61,7 +61,7 @@ func TestLoginGateSpacesDials(t *testing.T) {
 			}
 			defer turn.Done()
 			for range dialsPerTurn {
-				if err := turn.Dial(t.Context()); err != nil {
+				if err := turn.Dial(t.Context(), LoginServer); err != nil {
 					t.Error(err)
 					return
 				}
@@ -104,7 +104,7 @@ func TestAllowlistedLoginGate(t *testing.T) {
 		t.Fatal(err)
 	}
 	for i := range 3 {
-		if err := turn.Dial(t.Context()); err != nil {
+		if err := turn.Dial(t.Context(), LoginServer); err != nil {
 			t.Fatal(err)
 		}
 		if now := clock.Now(); !now.Equal(t0) {
@@ -118,7 +118,7 @@ func TestAllowlistedLoginGate(t *testing.T) {
 	}
 	// A refused dial still backs every bot off.
 	turn.Dialed(errRefused)
-	if wait := g.next.Sub(t0); wait < refusedBase/2 || wait >= refusedBase {
+	if wait := g.next[LoginServer].Sub(t0); wait < refusedBase/2 || wait >= refusedBase {
 		t.Errorf("after a refusal the next dial is in %s, want in [%s, %s)", wait, refusedBase/2, refusedBase)
 	}
 	turn.Done()
@@ -131,12 +131,12 @@ func TestLoginGateRefusedBackoff(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := turn.Dial(t.Context()); err != nil {
+	if err := turn.Dial(t.Context(), LoginServer); err != nil {
 		t.Fatal(err)
 	}
 	for i, d := range []time.Duration{2 * time.Second, 4 * time.Second, 8 * time.Second, 16 * time.Second, 32 * time.Second, 64 * time.Second, 2 * time.Minute, 2 * time.Minute} {
 		turn.Dialed(errRefused)
-		if wait := g.next.Sub(t0); wait < d/2 || wait >= d {
+		if wait := g.next[LoginServer].Sub(t0); wait < d/2 || wait >= d {
 			t.Errorf("refusal %d: next dial in %s, want in [%s, %s)", i+1, wait, d/2, d)
 		}
 	}
@@ -186,11 +186,11 @@ func TestLoginGateHalt(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if err := turn.Dial(t.Context()); err != nil {
+		if err := turn.Dial(t.Context(), LoginServer); err != nil {
 			t.Fatal(err)
 		}
 		errc := make(chan error, 1)
-		go func() { errc <- turn.Dial(t.Context()) }()
+		go func() { errc <- turn.Dial(t.Context(), LoginServer) }()
 		<-clock.armed
 		g.Halt(cause)
 		if err := <-errc; !errors.Is(err, ErrLoginsHalted) {
@@ -210,8 +210,8 @@ func TestLoginGateHalt(t *testing.T) {
 			_, err := g.Take(ctx, "bot1")
 			errc <- err
 		}()
-		_ = turn.Dial(ctx)
-		go func() { errc <- turn.Dial(ctx) }()
+		_ = turn.Dial(ctx, LoginServer)
+		go func() { errc <- turn.Dial(ctx, LoginServer) }()
 		<-clock.armed
 		cancel()
 		for range 2 {

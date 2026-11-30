@@ -58,7 +58,7 @@ func TestLoginGateSetSpacing(t *testing.T) {
 			var starts []time.Time
 			for range 3 {
 				dialed := make(chan error, 1)
-				go func() { dialed <- turn.Dial(t.Context()) }()
+				go func() { dialed <- turn.Dial(t.Context(), LoginServer) }()
 				for waiting := true; waiting; {
 					select {
 					case err := <-dialed:

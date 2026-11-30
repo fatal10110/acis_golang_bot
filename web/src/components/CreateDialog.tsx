@@ -34,9 +34,11 @@ export function CreateDialog({
   const [cls, setCls] = useState("");
   const { run, busy } = useRun();
   const chosen = presets.find((p) => p.name === preset);
+  // A preset that fixes its class (the crafter's Dwarven Fighter) locks it.
+  const fixed = chosen?.class;
   const submit = async (e: SyntheticEvent) => {
     e.preventDefault();
-    const ok = await run("Create bot", () => api.create(preset, cls === "" ? null : Number(cls)));
+    const ok = await run("Create bot", () => api.create(preset, fixed ?? (cls === "" ? null : Number(cls))));
     if (ok) onClose();
   };
   return (
@@ -53,9 +55,13 @@ export function CreateDialog({
             <PresetOptions presets={presets} />
           </Select>
         </Field>
-        <Field label="Starting class" hint="A new account and character are created; the bot logs in at the gate's pace.">
+        <Field
+          label="Starting class"
+          hint={`${fixed === undefined ? "" : "The preset plays this class only. "}A new account and character are created; the bot logs in at the gate's pace.`}
+        >
           <Select
-            value={cls}
+            value={fixed === undefined ? cls : String(fixed)}
+            disabled={fixed !== undefined}
             onChange={(e) => {
               setCls(e.target.value);
             }}

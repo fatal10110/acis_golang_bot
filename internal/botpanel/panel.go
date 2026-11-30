@@ -61,6 +61,10 @@ type Preset struct {
 	// Disabled is why the panel does not offer the preset (it needs
 	// -datapack); empty when it does.
 	Disabled string `json:"disabled,omitempty"`
+	// Class is the starting class the preset fixes (the crafter's Dwarven
+	// Fighter): the create dialog preselects and locks it. Nil for a
+	// preset that fixes none.
+	Class *int32 `json:"class,omitempty"`
 }
 
 // Config is what a Panel serves.

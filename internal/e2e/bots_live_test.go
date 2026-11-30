@@ -33,6 +33,8 @@ type botSetup struct {
 	brain func(*botclient.BrainConfig)
 	// tap, when set, sees every frame the bot reads and writes (a Watch).
 	tap botclient.FrameTap
+	// log, when set, is the bot's logger; nil logs text to stderr.
+	log *slog.Logger
 }
 
 // runBotWith runs a whole Bot of account as setup says, on the run's gate
@@ -54,7 +56,11 @@ func startBot(t *testing.T, ctx context.Context, tg *Target, account string, set
 	if err != nil {
 		t.Fatal(err)
 	}
-	cfg := tg.SessionConfig(slog.New(slog.NewTextHandler(os.Stderr, nil)))
+	log := setup.log
+	if log == nil {
+		log = slog.New(slog.NewTextHandler(os.Stderr, nil))
+	}
+	cfg := tg.SessionConfig(log)
 	cfg.Persistent = setup.persistent
 	cfg.Recorder = setup.tap
 	persona := botclient.DefaultPersona

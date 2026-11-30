@@ -43,10 +43,10 @@ func TestLoginGateResetStaleHalt(t *testing.T) {
 				if err != nil {
 					t.Fatal(err)
 				}
-				if err := turn.Dial(t.Context()); err != nil {
+				if err := turn.Dial(t.Context(), LoginServer); err != nil {
 					t.Fatal(err)
 				}
-				go func() { errc <- turn.Dial(t.Context()) }()
+				go func() { errc <- turn.Dial(t.Context(), LoginServer) }()
 				return func() { clock.Advance(dialSpacing + dialJitter) }
 			},
 		},
@@ -114,7 +114,7 @@ func TestLoginGateReset(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Take after Reset = %v, want a turn", err)
 	}
-	if err := turn.Dial(t.Context()); err != nil {
+	if err := turn.Dial(t.Context(), LoginServer); err != nil {
 		t.Fatalf("Dial after Reset = %v", err)
 	}
 	turn.Done()
@@ -160,7 +160,7 @@ func TestLoginGateResetRace(t *testing.T) {
 				if err != nil {
 					continue
 				}
-				if err := turn.Dial(t.Context()); err != nil && !errors.Is(err, ErrLoginsHalted) {
+				if err := turn.Dial(t.Context(), LoginServer); err != nil && !errors.Is(err, ErrLoginsHalted) {
 					t.Errorf("Dial = %v, want nil or %v", err, ErrLoginsHalted)
 				}
 				turn.Done()

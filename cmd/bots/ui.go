@@ -12,6 +12,7 @@ import (
 	"net"
 	"os"
 	"path/filepath"
+	"slices"
 	"sync"
 	"time"
 
@@ -362,15 +363,16 @@ func playUI(ctx context.Context, o uiOptions, stderr io.Writer) error {
 	// every botregistry.PartyTick.
 	party := botparty.DefaultPolicy()
 	sup, err := botregistry.New(botregistry.Config{
-		Registry:    reg,
-		Run:         runner.run,
-		Gate:        gate,
-		Clock:       clock,
-		MaxOnline:   o.maxOnline,
-		Metrics:     metrics,
-		CheckPreset: func(name string) error { return validatePersona(name, o.datapack) },
-		Log:         log,
-		Party:       &party,
+		Registry:      reg,
+		Run:           runner.run,
+		Gate:          gate,
+		Clock:         clock,
+		MaxOnline:     o.maxOnline,
+		Metrics:       metrics,
+		CheckPreset:   func(name string) error { return validatePersona(name, o.datapack) },
+		PresetClasses: presetClasses,
+		Log:           log,
+		Party:         &party,
 	})
 	if err != nil {
 		return err
@@ -427,12 +429,26 @@ func playUI(ctx context.Context, o uiOptions, stderr io.Writer) error {
 	return err
 }
 
+// presetClasses is the line of classes the named preset fixes, nil for a
+// preset that fixes none or a name the catalog does not hold.
+func presetClasses(name string) []int32 {
+	i := slices.IndexFunc(presets, func(p preset) bool { return p.name == name })
+	if i < 0 {
+		return nil
+	}
+	return slices.Clone(presets[i].line)
+}
+
 // offeredPresets are the presets of the catalog the panel lists: those that
 // need the datapack are disabled, with the reason, without it.
 func offeredPresets(datapack string, walkable bool) []botpanel.Preset {
 	var out []botpanel.Preset
 	for _, p := range presets {
 		bp := botpanel.Preset{Name: p.name, Help: p.help}
+		if p.class != nil {
+			id := p.class.ID
+			bp.Class = &id
+		}
 		switch {
 		case p.datapack && datapack == "":
 			bp.Disabled = "needs -datapack"
