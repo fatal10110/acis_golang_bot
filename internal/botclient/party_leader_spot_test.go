@@ -78,6 +78,11 @@ func TestPartyLeaderOwnLevelSpot(t *testing.T) {
 			spot:  "s16", counts: [][2]int{{0, 0}, {0, 0}, {2, 0}}, level: "DEBUG", kept: true,
 		},
 		{
+			name: "held misfit of neither, its level's at their limit: farms beside one", spots: []datapack.Spot{s13far, s20, s16},
+			setup: func(b *Brain) { spotAt(b, 1, false, 2); b.cfg.Spots.held[2] = 9 },
+			spot:  "s16", beside: true, counts: [][2]int{{0, 0}, {0, 0}, {9, 2}}, level: "DEBUG", kept: true,
+		},
+		{
 			name: "held misfit of neither, nothing of its level in reach: gives it back", spots: []datapack.Spot{s13far, s20},
 			setup:  func(b *Brain) { spotAt(b, 1, false, 2) },
 			counts: [][2]int{{0, 0}, {0, 0}}, level: "INFO",
@@ -120,4 +125,24 @@ func TestPartyLeaderOwnLevelSpot(t *testing.T) {
 			}
 		})
 	}
+}
+
+// TestPartyLeaderKeepsBandSpot (#849): a leader re-picking past the cap of
+// the band spot it holds, with no other spot of the band in reach, keeps it
+// though its own level does not fit it, rather than hop to a spot of its
+// level. Leader 6, member 5: band [5, 6] lets aggro 7 in (Newbie), the
+// leader's own level does not; s8 (top 8) fits its own level only.
+func TestPartyLeaderKeepsBandSpot(t *testing.T) {
+	band := testSpot("band", 0, 1000, 5, 7, 9)
+	band.AggroLevel = 7
+	s8 := testSpot("s8", 1000, 0, 6, 8, 9)
+	b := newLeadSpotBrain(t, 6, []PartyMember{mate(abelID, 5)}, band, s8)
+	spotAt(b, 0, false, 2)
+	b.cfg.Spots.held[0] = 4 // past its cap 3
+	b.ruleSpot(at(time.Second))
+	if v := &b.spot; !v.held || v.idx != 0 {
+		t.Fatalf("spot %+v, want the band spot kept", *v)
+	}
+	wantCounts(t, b, "re-pick", 0, 4, 0)
+	wantCounts(t, b, "re-pick", 1, 0, 0)
 }

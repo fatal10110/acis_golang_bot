@@ -750,12 +750,14 @@ func (b *Brain) claimOrder(cands []spotCand) (order []int, n int) {
 // claimOwn is claimSpot's fallback for a leader whose bot members' band
 // (fitBand) fits spots of the map but none it can claim from here, with no
 // trip either (#849): it fits spots by its own level, as a solo bot does,
-// for its whole party (spotWeight). It keeps a held spot its own level fits
-// (by level, as misfit reads it), so it does not hop between spots of its
-// level while it looks for one of the band every spotRetry; else it claims
-// one of its level (spotCands' test), past its cap with every one full
-// (SpotPolicy.Overflow), or holding none farms beside one (farmBeside). It
-// reports whether the bot holds or farms beside such a spot.
+// for its whole party (spotWeight). It keeps a held spot the band or its
+// own level fits (by level, as misfit reads it): one of the band left on a
+// re-pick (overCap, overRisk) with no other in reach, and one of its level
+// so it does not hop between spots of its level while it looks for one of
+// the band every spotRetry. Else it claims one of its level (spotCands'
+// test), past its cap with every one full (SpotPolicy.Overflow), or farms
+// beside one (farmBeside), giving back a held spot that fits neither in the
+// same pick. It reports whether the bot holds or farms beside such a spot.
 func (b *Brain) claimOwn(here navPoint, now time.Time) bool {
 	r, v, p := b.cfg.Spots, &b.spot, &b.persona.Spots
 	own := int(b.world.Self.Level)
@@ -763,7 +765,7 @@ func (b *Brain) claimOwn(here navPoint, now time.Time) bool {
 		// The candidates were already its own level's.
 		return false
 	}
-	if v.held && p.fits(&r.spots[v.idx], own) {
+	if v.held && (!b.misfit() || p.fits(&r.spots[v.idx], own)) {
 		return true
 	}
 	cands := b.candsWhere(here, now, b.spotFits)
@@ -777,7 +779,8 @@ func (b *Brain) claimOwn(here navPoint, now time.Time) bool {
 		i, ok = r.claimOverN(order, w)
 	}
 	if !ok {
-		if !v.held && len(order) > 0 {
+		if len(order) > 0 {
+			// A spot still held here fits neither: farmBeside gives it back.
 			b.farmBeside(cands, order, w)
 			return v.beside
 		}

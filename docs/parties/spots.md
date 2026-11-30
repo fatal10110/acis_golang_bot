@@ -68,9 +68,11 @@ the map fits that band, the leader fits by its own level. The test (`fitBand`) i
 level only (`SpotPolicy.fitsBand`), not reach, avoidance or pack risk as `spotCands`: band-fitting
 spots only beyond reach (another SCC, past `Wander`, avoided, barred by the model) leave the
 candidates empty. The leader then takes a [gatekeeper trip](#gatekeeper-trip) to one, and with no
-trip falls back to its own level (`claimOwn`, #849): it keeps a held spot its own level fits (by
-level), else claims a spot of its level in reach for its whole party, past its cap with every one
-full (`Overflow`), or holding none farms beside one (`Beside`). It never idles into `NoSpotFor`
+trip falls back to its own level (`claimOwn`, #849): it keeps a held spot the band or its own
+level fits (by level; a band spot left on an `overCap` or `overRisk` re-pick with no other band spot
+in reach stays held), else claims a spot of its level in reach for its whole party, past its cap
+with every one full (`Overflow`), or farms beside one (`Beside`), giving back a held spot that fits
+neither in the same pick. It never idles into `NoSpotFor`
 while a spot of its level is in reach, and re-picks every `spotRetry` (`misfit`) for a band spot
 coming in reach. Each fruitless band search logs one line (band, the spot farmed instead), at INFO
 while it farms none, else DEBUG, at most once per `spotRetry`. No pin flag is needed: a pin past
@@ -173,8 +175,12 @@ member beyond `FarAway` (10000) does not hold it.
   or avoided, no trip: it claims a spot of its level (held 2), shares a full one within its limit
   (6 to 8), farms beside one at its limit (beside 2); a band spot in reach at its limit: beside it;
   a held misfit of its own level is kept past `spotRetry` with another of its level free (no hop);
-  a held spot of neither is left for one of its level, and given back with none (INFO line, `Spot`
-  empty); every fruitless band search logs one line.
+  a held spot of neither is left for one of its level, for beside one at its limit in the same
+  pick, and given back with none (INFO line, `Spot` empty); every fruitless band search logs one
+  line.
+- `TestPartyLeaderKeepsBandSpot` (#849): leader 6, member 5, re-picking past the cap of its band
+  spot (aggro 7: the band's, not its own level's) with a free spot of its level in reach: it keeps
+  the band spot.
 - `TestPartyGatekeeperTrip` (#397): a leader with members plans its trip as alone; none when the
   spot past reach has no room for its party; leader of 3 at 21 on a top-15 spot (past `Outlevel` 5),
   nothing in reach: a trip, spot given back (held -3); with no adena: no trip, spot given back, not
