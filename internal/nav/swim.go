@@ -185,18 +185,27 @@ func (p *Planner) swimLeg(a, b location.Location) bool {
 // p.Swim: the in-water part of each segment, measured in 3D as the server
 // measures a swimmer's leg, adds up until a segment ends out of water.
 func (p *Planner) breathOK(route []location.Location) bool {
-	run := 0.0
+	return p.LongestSwim(route) <= p.Swim
+}
+
+// LongestSwim is the longest stretch of route in water, measured as breathOK
+// measures it: the in-water part of each segment in 3D, added up until a
+// segment ends out of water. Zero for a route that never enters water, and
+// for a planner without water.
+func (p *Planner) LongestSwim(route []location.Location) float64 {
+	run, longest := 0.0, 0.0
+	if p.Water == nil {
+		return 0
+	}
 	for i := 1; i < len(route); i++ {
 		a, b := route[i-1], route[i]
 		if t0, t1, ok := p.Water.Span(a, b); ok {
 			run += (t1 - t0) * newLine3(a, b).length()
 		}
-		if run > p.Swim {
-			return false
-		}
+		longest = max(longest, run)
 		if !p.inWater(b) {
 			run = 0
 		}
 	}
-	return true
+	return longest
 }

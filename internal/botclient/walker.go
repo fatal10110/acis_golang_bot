@@ -264,6 +264,10 @@ type walker struct {
 	escaping      bool
 	escapeAt      time.Time
 	escapeRefused bool
+	// swamFrom is the standing point of the last swim ashore past one
+	// breath logged (Brain.swimOut), so a pick and the walk from the same
+	// point log it once.
+	swamFrom location.Location
 	// meter measures the walk for the walking-efficiency metrics.
 	meter walkMeter
 	// asked is set when a decision called goTo, cleared at the start of
@@ -628,9 +632,15 @@ func (b *Brain) planRoute(pos Point, now time.Time) (Action, bool) {
 	switch cur.Kind() {
 	case nav.Isolated:
 		// The hierarchy keeps out of water, so a bot in water stands on
-		// ground it calls isolated: it swims out.
+		// ground it calls isolated: it swims out, to the destination when
+		// one breath's swim reaches it, else to the nearest landing however
+		// far (swimOut), and plans on from there once it lands.
 		if w.nav.Water.Contains(from.X, from.Y, from.Z) {
 			if route, ok := w.swimRoute(from); ok {
+				w.take(route)
+				return Action{}, true
+			}
+			if route, ok := b.swimOut(from, w.landsFor()); ok {
 				w.take(route)
 				return Action{}, true
 			}
@@ -728,6 +738,26 @@ func (w *walker) swimRoute(from location.Location) ([]location.Location, bool) {
 	}
 	route, err := w.plan.Route(from, to)
 	return route, err == nil && len(route) >= 2
+}
+
+// landsFor is the landing a walk swimming out (Brain.swimOut) takes: one the
+// walk's next plan routes on to its destination from, in the destination's
+// SCC, or reaching it one way for a walk that may take one-way drops
+// (walker.target); any when the destination is in no abstract SCC (a
+// follower's leader in water).
+func (w *walker) landsFor() func(navPoint) bool {
+	h := w.nav.Hier
+	c, ok := w.plan.Locate(toLoc(w.dest))
+	if !ok {
+		return func(navPoint) bool { return true }
+	}
+	dest, err := h.Locate(c, nil)
+	if err != nil || dest.Kind() != nav.InSCC {
+		return func(navPoint) bool { return true }
+	}
+	return func(land navPoint) bool {
+		return h.SameSCC(land.m, dest) || w.purpose.drops() && h.Reachable(land.m, dest)
+	}
 }
 
 // target is dest on walkable ground in the bot's SCC: dest itself, or the
