@@ -42,6 +42,7 @@ relative to this repository. The datapack numbers below were computed by a scrip
 | --- | --- |
 | An html link `bypass -h npc_%objectId%_multisell <list>` opens list `<list>` at that NPC. A merchant also answers `Multisell`, `Exc_Multisell` (inventory-only) and `Newbie_Exc_Multisell` (low-level newbies only). | `S/model/actor/npc/folk_bypass.go:473-474,679-696` |
 | `Multisell_Shadow` answers a page by the talker's level: under 40 a text-only page, 40-45 `shadow_item_mi_c.htm` (list 319463001), 46-51 `shadow_item_hi_c.htm` (319463002), 52 and up `shadow_item_b.htm` (319463003). | `S/model/actor/npc/folk_bypass.go:697-708`; `H/common/shadow_item_*.htm` |
+| A list's **wire id** is not its file name number: it is the 31-polynomial string hash of the file name without `.xml` (int32 wraparound), e.g. `"500"` -> 52469, `"1001"` -> 1507424, `"319463001"` -> -1899248645, `"300974001"` -> 1399408846. The html bypass `multisell <name>` sends the name; `MultiSellList` carries the hash and `MultiSellChoose` must send it back. | `S/data/xml/multisell.go:71`; `S/multisell/multisell.go:72,213-214`; `S/network/serverpackets/multisell.go:25`; `internal/commons/legacyhash.go:20` (server repository) |
 | Opening sends the `MultiSellList` pages (0xd0) and remembers the list as the one shown. An unknown list, or an NPC the list does not name, opens nothing (an empty NPC list allows any NPC). | `S/network/multisell.go:16-28`; `S/multisell/multisell.go:68-80`; `S/model/multisell/multisell.go:221` |
 | Prices as shown: every adena ingredient of an entry is merged into one adena ingredient at the end. A **tax ingredient** adds its count times the castle tax rate of the NPC's castle, rounded half up, and only on a list with `applyTaxes="true"`; elsewhere it adds 0. The castle collects the tax. | `S/model/multisell/multisell.go:106-130,205-212`; `S/network/multisell.go:17,92-94` |
 | `MultiSellChoose` (0xa7: list id, entry id 1-based, amount) is rate-gated by `MultisellDelay` (100 ms default). A choice inside the window drops the shown list **without a word**, so every later choice is silent too. | `S/network/client_ingame.go:217-228`; `S/network/multisell.go:30-44` |
@@ -117,8 +118,10 @@ conditional spawn, or no gear product).
 
 ### 2. Index (datapack, offline)
 
-`internal/datapack` gains a multisell reader: list id (the file name), `applyTaxes`, NPC ids, and
-entries (products, ingredients with `isTaxIngredient`). `TravelMap` indexes, per product template,
+`internal/datapack` gains a multisell reader: list name (the file name without `.xml`, what the
+html bypass `multisell <name>` sends), wire id (the string hash of that name, section "Server
+behavior this rests on"; the bot's own copy of the hash, tested on the fixed vectors there), `applyTaxes`, NPC
+ids, and entries (products, ingredients with `isTaxIngredient`). `TravelMap` indexes, per product template,
 its **multisell sources**: list, entry index, ingredients, and the spawned NPCs whose page reaches
 the list. Reachability is read from the html, as the bot plays it: a list counts only when a page
 of a spawned NPC links it (`multisell <id>` directly, `Link common/duals_01.htm` then `multisell
@@ -148,9 +151,17 @@ A **shadow weapon** is not a piece the planner ranks against permanent gear: it 
 gear errand may rent one when (a) the class wields its type (`GearClass.Weapons`, magic kinds as
 `kind/MAGIC`), (b) it beats the worn weapon, and (c) the weapon slot has no permanent upgrade that
 is affordable or within reach. Its price is the shown adena per 300 minutes; it never makes the bot
-save. At most one shadow weapon is held. It is renewed when the mana left drops under 10 minutes
-(`ManaLeft`, decoded in `internal/botwire/items.go:77`), and never unequipped while worn except for
-a permanent upgrade (each re-equip costs a minute).
+save. At most one shadow weapon is held, and it is never unequipped while worn except for a
+permanent upgrade (each re-equip costs a minute).
+
+- **The replaced weapon is kept.** At 0 mana the server unequips and destroys the shadow weapon
+  (`S/task/shadowitem.go`), so the bot must not be left weaponless. While a rental is worn, the
+  permanent weapon it replaced stays in the **keep set** (never junk: the junk rule would otherwise
+  sell it, since it no longer beats what is worn), and the bot re-equips it as soon as the shadow
+  weapon disappears from the inventory.
+- **Renewal is decided at the errand visit**, not in the field: the bot renews when the mana left
+  (`ManaLeft`, minutes, decoded in `internal/botwire/items.go:77`) is under the expected time until
+  its next errand visit, else lets the rental run out and falls back to the kept weapon.
 
 ### 4. Fit with the shop errand's tiers and M15
 
@@ -164,7 +175,8 @@ a permanent upgrade (each re-equip costs a minute).
   merchants, then the multisell trip. One multisell trip per errand visit.
 - **Shadow weapons and junk.** They cannot be sold, traded, dropped or crystallized, and the
   valuables already skip them (`internal/botclient/valuables.go:351`, `indexShadows`). The junk
-  rule must skip them too; an expired one simply disappears.
+  rule must skip them too; an expired one simply disappears, and the kept permanent weapon goes
+  back on (section 3).
 - **M15.** Crystal D and C come from the market (customers' market errand, CM1 #779, priced by
   `marketPrice`) and from crafter bots that crystallize (CM8b #787 crystallizes own stock, CM10 #789
   sells Crystal C). Nothing in M15 sells Crystal D yet; until something does, 1001 is planned only
@@ -175,12 +187,15 @@ a permanent upgrade (each re-equip costs a minute).
 
 **No new codec.** `MultiSellList` is decoded (`internal/botwire/multisell.go`, opcodes in
 `internal/botwire/opcodes.go`, events at `internal/botclient/brain.go:884`) and
-`EncodeMultiSellChoose` exists (used at `internal/botclient/sevensigns_priest.go:186`).
+`EncodeMultiSellChoose` exists (used at `internal/botclient/sevensigns_priest.go:186`). What is
+missing is the list's wire id: the priest trip compares and sends the raw number 500, which the
+server never uses (bug #882); the driver below uses the hash.
 
 A **multisell trip driver** generalizes the Dusk Priestess trip
 (`internal/botclient/sevensigns_priest.go`): walk to the NPC, talk, follow the page's links to the
-list (`Link` steps included), wait for every page of `MultiSellList`, pick the entry, choose, and
-confirm by the inventory change and "Successfully traded".
+list (`Link` steps included), wait for every page of `MultiSellList` whose list id is the wire id
+of the name it asked for, pick the entry, send `MultiSellChoose` with that wire id, and confirm by
+the inventory change and "Successfully traded".
 
 - The entry is matched by **product template and ingredient set** in the received list, never by a
   stored entry number. Its shown ingredient counts and adena (tax included) are checked against
@@ -214,12 +229,15 @@ re-open at most once per trip: at most a handful of packets per visit.
 
 ### 8. Testing
 
-- Unit: the multisell reader on a fixture list (taxed and untaxed, pages, NPC filter); the html
+- Unit: the list-name hash on the fixed vectors of section "Server behavior this rests on"; the
+  multisell reader on a fixture list (taxed and untaxed, pages, NPC filter); the html
   reachability index (shadow level bands, the duals `Link` step, an unlinked page); pricing (tax,
   crystals unpriced, shadow rent); the trip driver as events and an injected clock in, packets out
-  (pages, entry matching, refusal messages, a silent drop and its one re-open), on the recorded
-  frames of `internal/botwire/multisell_test.go`; the gear plan choosing a shadow rental only when
-  no permanent weapon upgrade is affordable or within reach; a Gladiator planning 1001.
+  (pages, entry matching, refusal messages, a silent drop and its one re-open), on `MultiSellList`
+  frames recorded from the server (the frames in `internal/botwire/multisell_test.go` are hand-built
+  with id 500, #882); the gear plan choosing a shadow rental only when no permanent weapon upgrade
+  is affordable or within reach; a shadow rental expiring (the kept weapon re-equipped, not sold)
+  and renewed or not at a visit by the mana left; a Gladiator planning 1001.
 - e2e on the shared stack: a level 46 fighter with GM-seeded adena rents a shadow weapon at a Giran
   merchant (30084) and wears it; a Gladiator with two GM-seeded Crimson Swords and 54 Crystal D
   exchanges them at a 1001 blacksmith and wears the dual. Each step under test with a refusal
@@ -229,6 +247,11 @@ re-open at most once per trip: at most a handful of packets per visit.
 
 - **Silent drop.** A choice too early or not matching kills the list without a word; the driver
   must re-open, never loop. Covered by `multiSellGap` and the bounded re-open.
+- **Wrong list id.** The wire id is the hash of the list name, not the name's number; a driver that
+  sends the number is dropped silently (the priest trip today, #882). MS2 tests the hash on fixed
+  vectors and drives from recorded frames.
+- **Left weaponless.** An expiring shadow weapon is destroyed; the replaced permanent weapon stays
+  in the keep set and goes back on (section 3).
 - **Wrong entry.** Entry ids are positions in the list as prepared for the talker; matching by
   product and ingredients guards against a datapack reload or an inventory-only list.
 - **Spending on a rental.** A shadow weapon lasts 300 minutes of wear; renting must never stall
@@ -247,7 +270,9 @@ Each has a recommended answer; the design above assumes it.
    crystal lists only once crystals have a market price (M15); Mammon, Life Crystal, coupon, quest
    and castle lists out.
 2. **Shadow weapon rule.** *Recommended:* rent only when no permanent weapon upgrade is affordable
-   or within reach, at most one held, renewed under 10 minutes of mana, never saved for; on by
+   or within reach, at most one held, the replaced weapon kept and re-equipped at expiry, renewed at
+   an errand visit only when the mana left is under the expected time until the next visit, never
+   saved for; on by
    default for every class whose weapon type a list offers (persona default, D6).
 3. **Crystal prices.** *Recommended:* held crystals at their opportunity cost, missing ones at the
    M15 market price; no price, no plan.
@@ -264,9 +289,9 @@ To be filed on approval; not filed by this PR.
 
 | PR | Scope | Depends on |
 | --- | --- | --- |
-| MS1 | `internal/datapack` multisell reader (list id, `applyTaxes`, NPCs, entries, tax ingredients) and the `TravelMap` index of multisell sources with html reachability (direct links, `Link` steps, `Multisell_Shadow` level bands, spawned NPCs only). | - |
-| MS2 | Multisell trip driver generalizing the priest trip: talk, page links, all `MultiSellList` pages, entry matching by product and ingredients, amount 1, confirmation, refusal and silent-drop handling, pacing; table tests with an injected clock. | MS1 |
-| MS3 | Shadow weapon rental: the rule of section 3, mana tracking from `ManaLeft`, renewal, junk and crystallize skip, panel line. | MS1, MS2 |
+| MS1 | `internal/datapack` multisell reader (list name, wire id as the name's string hash with fixed-vector tests, `applyTaxes`, NPCs, entries, tax ingredients) and the `TravelMap` index of multisell sources with html reachability (direct links, `Link` steps, `Multisell_Shadow` level bands, spawned NPCs only). | - |
+| MS2 | Multisell trip driver generalizing the priest trip (folds in or follows the list-id fix #882): talk, page links, all `MultiSellList` pages of the asked list's wire id, `MultiSellChoose` with that wire id, entry matching by product and ingredients, amount 1, confirmation, refusal and silent-drop handling, pacing; table tests with an injected clock. | MS1 |
+| MS3 | Shadow weapon rental: the rule of section 3, the replaced weapon in the keep set and re-equipped at expiry, renewal decided at the errand visit from `ManaLeft`, junk and crystallize skip, panel line; tests for expiry and renewal. | MS1, MS2 |
 | MS4 | Dual-sword upgrade for the DUAL classes: 1001 as a priced source in `piecePrice`, ingredient purchase in the gear tier, keep set, the exchange trip. | MS1, MS2 |
 | MS5 | Crystals as ingredients: Crystal D/C priced from the market and own stock; the luxury lists 300974001/300984001 as sources once priced. | MS4, CM1 #779, CM10 #789 |
 | MS6 | e2e on the shared stack: shadow rental at Giran 30084, 1001 exchange with GM-seeded swords and Crystal D. | MS3, MS4 |
@@ -276,6 +301,8 @@ The decision row (D58) goes in with the approval.
 ## Gaps
 
 - **No server gap.** Multisell opening, choosing, tax, the reuse gate and shadow mana are ported.
+- **The priest trip sends list id 500** where the server uses the name hash 52469, so it never
+  trades on the real server: bug #882 (M13). MS2 depends on or folds in its fix.
 - **DUAL classes have no merchant weapon** (section "Why"): MS3 and MS4 are the answer; until they
   land, Gladiators and Bladedancers keep whatever weapon they hold.
 - **Crystal D has no seller** (D49): MS5 and the CM10 amendment of owner question 4. #636 stays
