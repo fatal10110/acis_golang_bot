@@ -126,6 +126,10 @@ type Config struct {
 	// PartyTick (docs/parties/organizer.md); nil runs none. The control
 	// panel sets it; `bots swarm` runs an Organizer instead (D25).
 	Party *botparty.Policy
+	// OutAlarm is how long no bot may be in the world while bots are
+	// marked online before the supervisor logs one Error naming why
+	// (watchWorld); zero is DefaultOutAlarm.
+	OutAlarm time.Duration
 }
 
 // PartyTick is how often the organizer plans the bot parties.
@@ -245,6 +249,12 @@ type Supervisor struct {
 	// without an organizer (Config.Party).
 	party      botparty.State
 	partyTimer botclient.Timer
+	// watch is the WatchTick timer of watchWorld; inWorldAt is when a bot
+	// was last seen in the world, or none was marked online; outAlarmed is
+	// set once the OutAlarm Error was logged, until a bot is back.
+	watch      botclient.Timer
+	inWorldAt  time.Time
+	outAlarmed bool
 	base       context.Context
 	closing    bool
 	rng        *rand.Rand
@@ -260,6 +270,11 @@ func New(cfg Config) (*Supervisor, error) {
 		return nil, fmt.Errorf("supervisor: max online %d: want 1 or more", cfg.MaxOnline)
 	case cfg.Party != nil && (cfg.Party.Size < 2 || cfg.Party.Size > botparty.MaxSize):
 		return nil, fmt.Errorf("supervisor: party size %d: want 2 to %d", cfg.Party.Size, botparty.MaxSize)
+	case cfg.OutAlarm < 0:
+		return nil, fmt.Errorf("supervisor: out alarm %s: want 0 or more", cfg.OutAlarm)
+	}
+	if cfg.OutAlarm == 0 {
+		cfg.OutAlarm = DefaultOutAlarm
 	}
 	rng := cfg.Rand
 	if rng == nil {
@@ -300,6 +315,8 @@ func (s *Supervisor) Run(ctx context.Context) error {
 	if s.cfg.Party != nil {
 		s.partyTimer = s.cfg.Clock.NewTimer(PartyTick)
 	}
+	s.inWorldAt = s.cfg.Clock.Now()
+	s.watch = s.cfg.Clock.NewTimer(WatchTick)
 	for {
 		var tick, flush, party <-chan time.Time
 		if s.timer != nil {
@@ -327,6 +344,9 @@ func (s *Supervisor) Run(ctx context.Context) error {
 		case <-party:
 			s.partyPass()
 			s.partyTimer.Reset(PartyTick)
+		case <-s.watch.C():
+			s.watchWorld()
+			s.watch.Reset(WatchTick)
 		}
 	}
 }
@@ -344,6 +364,7 @@ func (s *Supervisor) shutdown() {
 	if s.partyTimer != nil {
 		s.partyTimer.Stop()
 	}
+	s.watch.Stop()
 	for _, st := range s.runs {
 		if st.cancel != nil {
 			st.cancel()
@@ -406,6 +427,7 @@ func (s *Supervisor) restore() {
 			continue
 		}
 		if started >= s.cfg.MaxOnline {
+			s.log.Warn("bot not restored", "account", b.Account, "why", reasonOverCap)
 			s.stopped(b.Account, false, reasonOverCap)
 			continue
 		}
@@ -602,29 +624,41 @@ func cloneProject(p *botclient.Project) *botclient.Project {
 // once when the breaker was reset since; repeated aborts restart after
 // CoolDown; an account holding characters of no bot is dropped and the new
 // bot moves to the next account; every other end is stopped with its
-// reason.
+// reason. It logs the end, its reason and what follows: at Warn unless the
+// end was commanded, so a bot left out of the world shows in the log.
 func (s *Supervisor) ended(account string, st *runState, err error) {
 	if err == nil {
 		err = errors.New("run ended")
 	}
 	b, _ := s.cfg.Registry.Bot(account)
-	s.log.Info("bot ended", "account", account, "err", err)
+	logEnd := func(level slog.Level, then string, args ...any) {
+		s.log.Log(context.Background(), level, "bot ended", append([]any{"account", account, "then", then, "err", err}, args...)...)
+	}
 	switch {
 	case errors.Is(err, botclient.ErrLoginsHalted):
 		if s.cfg.Gate.Err() == nil {
+			logEnd(slog.LevelWarn, "restarts: the breaker was reset since")
 			s.start(account)
 			return
 		}
+		logEnd(slog.LevelWarn, "waits for resume logins")
 		st.halted = true
 		s.stopped(account, true, err.Error())
 	case errors.Is(err, botclient.ErrRepeatedAborts):
 		st.retryAt = s.cfg.Clock.Now().Add(CoolDown)
+		logEnd(slog.LevelWarn, "restarts after the cool-down", "at", st.retryAt)
 		s.stopped(account, true, err.Error())
 		s.arm()
 	case errors.Is(err, botclient.ErrAccountHasCharacters) && b.Name == "" && !b.NeverCreate:
+		logEnd(slog.LevelWarn, "moves to the next account")
 		delete(s.runs, account)
 		s.replace(b, err)
 	default:
+		level := slog.LevelWarn
+		if errors.Is(err, botclient.ErrCommandedLogout) {
+			level = slog.LevelInfo
+		}
+		logEnd(level, "stays offline")
 		delete(s.runs, account)
 		s.stopped(account, false, err.Error())
 	}
@@ -674,6 +708,7 @@ func (s *Supervisor) wake() {
 	for account, st := range s.runs {
 		if !st.retryAt.IsZero() && !st.retryAt.After(now) {
 			st.retryAt = time.Time{}
+			s.log.Info("bot restarts after its cool-down", "account", account)
 			s.start(account)
 		}
 	}
@@ -968,12 +1003,15 @@ func (s *Supervisor) dropSlot(account string) {
 func (s *Supervisor) ResumeLogins(ctx context.Context) error {
 	return s.request(ctx, func() error {
 		s.cfg.Gate.Reset()
+		n := 0
 		for account, st := range s.runs {
 			if st.halted {
 				st.halted = false
 				s.start(account)
+				n++
 			}
 		}
+		s.log.Info("logins resumed", "restarted", n)
 		return nil
 	})
 }
