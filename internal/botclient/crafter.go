@@ -119,6 +119,14 @@ func CrafterPersona(inviters ...string) Persona {
 	return p
 }
 
+// CrafterLine is the crafter line's classes (D18), the starting class
+// first: the Dwarven Fighter, the Artisan, the Warsmith and the Maestro. The
+// clan crafter and the workshop play these only: the Scavenger's line learns
+// no Create Item.
+func CrafterLine() []int32 {
+	return []int32{DwarvenFighter.ID, classArtisan, classWarsmith, classMaestro}
+}
+
 // crafterLine gives p the crafter line, Artisan at 20 and Warsmith at 40
 // (D18), which learns Create Item at the trainers whose teachTo lists its
 // class: overrides of the build's professions, skills and trainers

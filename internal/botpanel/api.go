@@ -615,7 +615,7 @@ func statusOf(err error) int {
 	var re requestError
 	switch {
 	case errors.As(err, &re), errors.Is(err, botclient.ErrBadCommand), errors.Is(err, botregistry.ErrBranch),
-		errors.Is(err, botregistry.ErrBadParty), errors.Is(err, botclient.ErrSpacing):
+		errors.Is(err, botregistry.ErrPresetClass), errors.Is(err, botregistry.ErrBadParty), errors.Is(err, botclient.ErrSpacing):
 		return http.StatusBadRequest
 	case errors.Is(err, botregistry.ErrNoBot), errors.Is(err, botregistry.ErrNoParty):
 		return http.StatusNotFound

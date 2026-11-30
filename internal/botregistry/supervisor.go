@@ -53,6 +53,11 @@ var (
 	// ErrBranch refuses a branch pin that is not a first profession of the
 	// bot's base class (botclient.BranchPins).
 	ErrBranch = errors.New("not a branch of the bot's class")
+	// ErrPresetClass refuses a preset to a bot of a class it does not play:
+	// a new bot of another class than the one the preset fixes, or a preset
+	// change of a bot whose class is off the preset's line or not known yet
+	// (Config.PresetClasses).
+	ErrPresetClass = errors.New("preset does not play the bot's class")
 )
 
 // Run is one run of a registry bot: what a RunFunc plays.
@@ -117,6 +122,11 @@ type Config struct {
 	Metrics *botmetrics.Registry
 	// CheckPreset reports a preset the panel cannot run; nil takes any.
 	CheckPreset func(name string) error
+	// PresetClasses gives the classes a bot of a preset may have, the
+	// starting class the preset fixes first (the crafter line for the
+	// crafter and workshop presets); nil, or an empty list, is any class.
+	// A new bot of such a preset with no class takes the first one.
+	PresetClasses func(name string) []int32
 	// Rand draws new bots' classes and appearances; nil is seeded at
 	// random.
 	Rand *rand.Rand
@@ -750,8 +760,10 @@ func (s *Supervisor) List(ctx context.Context) ([]Status, error) {
 }
 
 // Create adds a new bot of preset on the next account of the panel's prefix
-// and spawns it. A nil class draws one of the starting classes; either way
-// the registry stores it. It is refused at MaxOnline.
+// and spawns it. A nil class is the one the preset fixes
+// (Config.PresetClasses), else one of the starting classes drawn at random;
+// either way the registry stores it. A class the preset does not play is
+// refused (ErrPresetClass), and so is a new bot at MaxOnline.
 func (s *Supervisor) Create(ctx context.Context, preset string, class *int32) (Bot, error) {
 	var b Bot
 	var err error
@@ -773,6 +785,14 @@ func (s *Supervisor) create(preset string, class *int32) (Bot, error) {
 		}
 		c = *class
 	}
+	if line := s.presetClasses(preset); len(line) > 0 {
+		switch {
+		case class == nil:
+			c = line[0]
+		case !slices.Contains(line, c):
+			return Bot{}, fmt.Errorf("%w: preset %q fixes class %d, not %d", ErrPresetClass, preset, line[0], c)
+		}
+	}
 	if s.online() >= s.cfg.MaxOnline {
 		return Bot{}, ErrMaxOnline
 	}
@@ -789,6 +809,29 @@ func (s *Supervisor) checkPreset(preset string) error {
 		return nil
 	}
 	return s.cfg.CheckPreset(preset)
+}
+
+func (s *Supervisor) presetClasses(preset string) []int32 {
+	if s.cfg.PresetClasses == nil {
+		return nil
+	}
+	return s.cfg.PresetClasses(preset)
+}
+
+// checkPresetClass refuses preset for b when the preset fixes a line of
+// classes (Config.PresetClasses) and b's class is off it, or not known yet
+// (an imported bot that has not logged in).
+func (s *Supervisor) checkPresetClass(b Bot, preset string) error {
+	line := s.presetClasses(preset)
+	switch {
+	case len(line) == 0:
+		return nil
+	case b.Class == nil:
+		return fmt.Errorf("%w: preset %q needs a bot of class %v, and the bot's class is not known yet", ErrPresetClass, preset, line)
+	case !slices.Contains(line, *b.Class):
+		return fmt.Errorf("%w: preset %q needs a bot of class %v, the bot's class is %d", ErrPresetClass, preset, line, *b.Class)
+	}
+	return nil
 }
 
 // Import adds accounts 1 to n of prefix, whose names carry marker m, as
@@ -874,7 +917,9 @@ func (s *Supervisor) respawn(account string) error {
 	return nil
 }
 
-// SetPreset changes a bot's preset; an online bot respawns with it.
+// SetPreset changes a bot's preset; an online bot respawns with it. A
+// preset that fixes a line of classes is refused to a bot off it, or whose
+// class is not known yet (ErrPresetClass).
 func (s *Supervisor) SetPreset(ctx context.Context, account, preset string) error {
 	return s.request(ctx, func() error {
 		b, ok := s.cfg.Registry.Bot(account)
@@ -882,6 +927,9 @@ func (s *Supervisor) SetPreset(ctx context.Context, account, preset string) erro
 			return ErrNoBot
 		}
 		if err := s.checkPreset(preset); err != nil {
+			return err
+		}
+		if err := s.checkPresetClass(b, preset); err != nil {
 			return err
 		}
 		if err := s.cfg.Registry.Update(account, func(b *Bot) { b.Preset = preset }); err != nil {
