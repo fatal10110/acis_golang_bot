@@ -51,8 +51,8 @@ describe("InspectView", () => {
     const potion = screen.getByText("Lesser Healing Potion").closest("tr");
     expect(potion?.textContent).toBe("Lesser Healing Potion1470");
     expect(screen.getByText("item #57").closest("tr")?.textContent).toBe("item #57900?");
-    expect(row("weapon")).toBe("+3 Claymore (C grade)");
-    expect(row("head")).toBe("item #500");
+    expect(screen.getByRole("group", { name: "weapon" }).textContent).toBe("weapon+3 ClaymoreC grade");
+    expect(screen.getByRole("group", { name: "head" }).textContent).toBe("headitem #500");
     expect(row("Weight penalty")).toBe("level 1");
     expect(row("Grade penalty")).toBe("on: weapon, 3 armor pieces");
     expect(row("Death penalty")).toBe("level 2");

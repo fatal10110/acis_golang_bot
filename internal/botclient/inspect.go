@@ -39,7 +39,11 @@ type Inspection struct {
 	// Effects are the bot's own effects (AbnormalStatusUpdate) by skill
 	// id, Left counted from At.
 	Effects []Effect
-	ClassID int32
+	// ClassID and Level are the character's class and level.
+	ClassID, Level int32
+	// HP, MP and CP are the vitals the server gave last, against their
+	// maximums.
+	HP, MaxHP, MP, MaxMP, CP, MaxCP int32
 	// Load and MaxLoad are the carried weight and the weight limit, and
 	// WeightPenalty the weight band (weightBand), as in Status.
 	Load, MaxLoad, WeightPenalty int32
@@ -208,7 +212,8 @@ func (b *Brain) inspection(now time.Time, stale bool) Inspection {
 	s := &w.Self
 	in := Inspection{
 		At: now, Stale: stale,
-		ClassID: s.ClassID, Load: s.Load, MaxLoad: s.MaxLoad, WeightPenalty: weightBand(s.Load, s.MaxLoad),
+		ClassID: s.ClassID, Level: s.Level, HP: s.HP, MaxHP: s.MaxHP, MP: s.MP, MaxMP: s.MaxMP, CP: s.CP, MaxCP: s.MaxCP,
+		Load: s.Load, MaxLoad: s.MaxLoad, WeightPenalty: weightBand(s.Load, s.MaxLoad),
 		GradePenalty: w.gradePenalty(), Expertise: w.Skills[expertiseSkill].Level,
 		DeathPenalty: s.DeathPenalty, RunSpeed: s.RunSpeed,
 	}
@@ -256,12 +261,37 @@ func (b *Brain) heldValuables() []HeldValuable {
 	return held
 }
 
-// bodySlotNames name the body part masks ItemList reports for a worn item
-// (bodyParts).
+// Body part masks the gear model leaves alone, as a template's slot
+// carries them (model/item/item.go Slot): the pet slots are negative
+// sentinels, and "chest,legs" is a mask of two parts.
+const (
+	partNone      int32 = 0
+	partUnderwear int32 = 0x0001
+	partChestLegs int32 = partChest | partLegs
+	partBack      int32 = 0x2000
+	partFace      int32 = 0x010000
+	partAllDress  int32 = 0x020000
+	partHair      int32 = 0x040000
+	partHairAll   int32 = 0x080000
+	partWolf      int32 = -100
+	partHatchling int32 = -101
+	partStrider   int32 = -102
+	partBabyPet   int32 = -103
+)
+
+// bodySlotNames name every body part mask ItemList can report (bodyParts,
+// model/item/item.go slotNames). ItemList reports a template's mask, not
+// the side an earring or ring is worn on: the one-side masks name a
+// template of one side only, which the datapack does not ship.
 var bodySlotNames = map[int32]string{
-	partHead: "head", partRHand: "weapon", partLRHand: "two-handed weapon", partLHand: "shield",
-	partChest: "chest", partFullArmor: "full armor", partLegs: "legs", partGloves: "gloves", partFeet: "feet",
-	partNeck: "necklace", partLREar: "earring", partLRFinger: "ring",
+	partNone: "none", partUnderwear: "underwear",
+	partREar: "right earring", partLEar: "left earring", partLREar: "earring", partNeck: "necklace",
+	partRFinger: "right ring", partLFinger: "left ring", partLRFinger: "ring",
+	partHead: "head", partRHand: "weapon", partLHand: "shield", partGloves: "gloves",
+	partChest: "chest", partLegs: "legs", partChestLegs: "chest and legs", partFeet: "feet", partBack: "back",
+	partLRHand: "two-handed weapon", partFullArmor: "full armor", partFace: "face", partAllDress: "full dress",
+	partHair: "hair", partHairAll: "hair and face",
+	partWolf: "wolf", partHatchling: "hatchling", partStrider: "strider", partBabyPet: "baby pet",
 }
 
 // BodySlotName names the body part mask of a worn Item (Item.BodySlot).
