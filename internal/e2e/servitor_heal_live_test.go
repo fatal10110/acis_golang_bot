@@ -45,9 +45,9 @@ var servitorField sync.Mutex
 // the first wave and whenever it drops under healGuardHP percent, at most
 // once per healGuardGap.
 const (
-	healWaves    = 6
+	healWaves    = 8
 	healPack     = 3
-	healHurt     = 400
+	healHurt     = 300
 	healWait     = time.Minute
 	healGuardHP  = 50
 	healGuardGap = 3 * time.Second
