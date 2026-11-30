@@ -189,6 +189,18 @@ export interface Settings {
   settings: Setting[];
 }
 
+/**
+ * A character name resolved over the players the online bots have in sight
+ * (GET /api/players/find): found with its object id, none, or a conflict
+ * listing every id the name has.
+ */
+export interface FoundPlayer {
+  name: string;
+  state: "found" | "none" | "conflict";
+  id?: number;
+  ids?: number[];
+}
+
 /** Bots marked online with no run playing: their run state and the reason their last run ended. */
 export interface OutReason {
   run: RunState;

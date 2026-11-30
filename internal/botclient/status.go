@@ -120,6 +120,10 @@ type Status struct {
 	// Members the other members' names in order; empty outside a party.
 	Leader  string
 	Members []string
+	// Sighted is every named player in sight, sorted by name then object
+	// id, while online; nil offline. The panel resolves a character name
+	// to its object id over it (#868).
+	Sighted []SightedPlayer
 	// ClanID is the bot's clan, 0 for none, and ClanLeader its leader's
 	// name, "" until the clan's roster arrived.
 	ClanID     int32
@@ -217,6 +221,8 @@ func (b *Bot) publish(state BotState, err error) {
 	st.At, st.State, st.Rule, st.Spot, st.Walk, st.Stuck, st.Crafter = b.cfg.Clock.Now(), state, "", "", "", "", nil
 	st.Character, st.Order, st.Reconnects = cmp.Or(b.char.Name, st.Character), b.link.order.cmd, b.reconnects
 	st.Party, st.Whispered, st.PartyLeft = b.link.party.String(), false, b.link.partyLeft
+	// An offline bot has nothing in sight.
+	st.Sighted = nil
 	// The session's brain, which owned the ledger, has returned.
 	st.Ledger, st.Project = b.valuables.ledger(), b.projects.status()
 	if err != nil {
@@ -276,7 +282,29 @@ func (b *Brain) publishStatus(now time.Time, force bool) {
 		}
 		slices.Sort(st.Members)
 	}
+	st.Sighted = sightedPlayers(w.Objects)
 	l.board.store(st)
+}
+
+// SightedPlayer is a player in a bot's sight.
+type SightedPlayer struct {
+	ObjectID int32
+	Name     string
+}
+
+// sightedPlayers lists the named players of objs, sorted by name then
+// object id, in a new slice: the snapshot is immutable once published.
+func sightedPlayers(objs map[int32]*Object) []SightedPlayer {
+	var out []SightedPlayer
+	for id, o := range objs {
+		if o.Kind == KindPlayer && o.Name != "" {
+			out = append(out, SightedPlayer{ObjectID: id, Name: o.Name})
+		}
+	}
+	slices.SortFunc(out, func(a, b SightedPlayer) int {
+		return cmp.Or(cmp.Compare(a.Name, b.Name), cmp.Compare(a.ObjectID, b.ObjectID))
+	})
+	return out
 }
 
 // classProphet is the Cleric's buffer profession (data/xml/classes): its

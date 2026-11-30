@@ -51,6 +51,7 @@ func (p *Panel) routes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/login-spacing", p.setLoginSpacing)
 	mux.HandleFunc("GET /api/settings", p.settings)
 	mux.HandleFunc("POST /api/settings", p.setSettings)
+	mux.HandleFunc("GET /api/players/find", p.findPlayer)
 	mux.HandleFunc("GET /api/logs", p.logs)
 	mux.HandleFunc("GET /api/events", p.events)
 }
