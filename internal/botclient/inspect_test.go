@@ -227,6 +227,7 @@ func TestBrainInspect(t *testing.T) {
 			}}, t0)
 			s := &w.Self
 			s.ClassID, s.Load, s.MaxLoad, s.DeathPenalty, s.RunSpeed = 1, 7000, 10000, 2, 63
+			s.Level, s.HP, s.MaxHP, s.MP, s.MaxMP, s.CP, s.MaxCP = 21, 300, 400, 50, 120, 90, 200
 			out.frames = nil
 			ms := make([]mail, tc.mails)
 			for i := range ms {
@@ -259,7 +260,10 @@ func TestBrainInspect(t *testing.T) {
 				if !reflect.DeepEqual(in.Effects, wantFx) {
 					t.Errorf("inspect %d: effects %+v, want %+v", i, in.Effects, wantFx)
 				}
-				want := Inspection{ClassID: 1, Load: 7000, MaxLoad: 10000, WeightPenalty: 2, GradePenalty: true, Expertise: 1, DeathPenalty: 2, RunSpeed: 63}
+				want := Inspection{
+					ClassID: 1, Level: 21, HP: 300, MaxHP: 400, MP: 50, MaxMP: 120, CP: 90, MaxCP: 200,
+					Load: 7000, MaxLoad: 10000, WeightPenalty: 2, GradePenalty: true, Expertise: 1, DeathPenalty: 2, RunSpeed: 63,
+				}
 				got := in
 				got.At, got.Stale, got.Items, got.Effects = time.Time{}, false, nil, nil
 				if !reflect.DeepEqual(got, want) {

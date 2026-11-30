@@ -13,7 +13,7 @@ import { Card } from "../components/ui/Card";
 import { Select } from "../components/ui/Field";
 import { Empty, Failed, Loading } from "../components/ui/States";
 import { api } from "../lib/api";
-import { activityOf, characterOf, className, classOf, levelOf, partyOf, statusOf, time, whereOf } from "../lib/format";
+import { activityOf, characterOf, className, classOf, levelOf, partyOf, statusOf, time, whereOf, type ClassNames } from "../lib/format";
 import { useClassNames, useInspection, useLogs, usePresets, useSpots } from "../lib/queries";
 import type { Bot } from "../lib/types";
 import { useRun } from "../lib/useRun";
@@ -39,12 +39,12 @@ function Gauge({ kind, value, max }: { kind: "hp" | "mp" | "cp"; value: number; 
 }
 
 /** InspectCard asks the bot for its inventory, gear, penalties and effects when the page opens, and again on Refresh. */
-function InspectCard({ account }: { account: string }) {
+function InspectCard({ account, names }: { account: string; names: ClassNames }) {
   const q = useInspection(account);
   let body: ReactNode;
   if (q.isPending) body = <Loading what="the inspect" />;
   else if (q.isError) body = <Failed error={q.error} retry={() => void q.refetch()} />;
-  else body = <InspectView inspection={q.data} />;
+  else body = <InspectView inspection={q.data} classNames={names} />;
   return (
     <Card
       title={
@@ -202,7 +202,7 @@ export function BotDetail({ account, bots, ask }: { account: string; bots: Bot[]
         </Card>
         <PvPCard bot={b} />
       </div>
-      <InspectCard account={account} />
+      <InspectCard account={account} names={names} />
       <Card title="Log">
         {logs.error ? <Failed error={logs.error} retry={() => void logs.refetch()} /> : <LogView lines={logs.data ?? []} />}
       </Card>

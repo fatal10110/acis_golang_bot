@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
-import { time } from "../lib/format";
-import type { HeldValuable, InspectEffect, Inspection, Penalties } from "../lib/types";
+import { time, type ClassNames } from "../lib/format";
+import type { HeldValuable, InspectEffect, Inspection } from "../lib/types";
+import { named, Paperdoll } from "./Paperdoll";
 
 function Row({ label, children }: { label: string; children: ReactNode }) {
   return (
@@ -29,20 +30,6 @@ export function leftOf(e: InspectEffect): string {
   return `${s}s`;
 }
 
-/** gradePenaltyOf is the grade penalty: what is over the Expertise grade, or "none". */
-export function gradePenaltyOf(p: Penalties): string {
-  if (!p.grade) return "none";
-  const parts = [];
-  if (p.grade_weapon) parts.push("weapon");
-  if (p.grade_armor > 0) parts.push(`${p.grade_armor} armor ${p.grade_armor === 1 ? "piece" : "pieces"}`);
-  return parts.length > 0 ? `on: ${parts.join(", ")}` : "on";
-}
-
-/** runSpeedOf is the run speed against the class's base one, when known. */
-export function runSpeedOf(p: Penalties): string {
-  return p.base_run_speed ? `${p.run_speed} of base ${p.base_run_speed}` : String(p.run_speed);
-}
-
 /** valuableOf is a held valuable's place, units, unsold rounds and ask, and whether the cap released it to the store. */
 export function valuableOf(h: HeldValuable): string {
   const units = h.place === "carried, stored" ? `${h.carried} carried, ${h.stored} stored` : `${h.carried + h.stored} ${h.place}`;
@@ -50,12 +37,11 @@ export function valuableOf(h: HeldValuable): string {
   return `${units}, ${rounds}, ask ${h.ask}${h.released ? ", released to the store" : ""}`;
 }
 
-function named(name: string, enchant?: number): string {
-  return enchant ? `+${enchant} ${name}` : name;
-}
-
-/** InspectView is a bot's inventory, worn gear, penalties, effects and held valuables as its inspect answered them. */
-export function InspectView({ inspection: v }: { inspection: Inspection }) {
+/**
+ * InspectView is a bot's inventory, worn gear as a paperdoll with its vitals and penalties, effects and held valuables
+ * as its inspect answered them; classNames name its class.
+ */
+export function InspectView({ inspection: v, classNames }: { inspection: Inspection; classNames?: ClassNames }) {
   if (v.state === "offline") return <p className="text-sm text-slate-500">The bot is offline: no live data to show.</p>;
   if (v.state === "unresponsive") return <p className="text-sm text-amber-700">The bot did not answer the inspect.</p>;
   const inv = v.inventory;
@@ -95,30 +81,9 @@ export function InspectView({ inspection: v }: { inspection: Inspection }) {
           )}
         </Section>
       )}
-      {v.equipment && (
-        <Section title="Equipment">
-          <dl>
-            {v.equipment.length === 0 ? (
-              <p className="text-sm text-slate-500">Nothing worn.</p>
-            ) : (
-              v.equipment.map((it, i) => (
-                <Row key={i} label={it.slot}>
-                  {named(it.name, it.enchant)}
-                  {it.grade && ` (${it.grade} grade)`}
-                </Row>
-              ))
-            )}
-          </dl>
-        </Section>
-      )}
-      {p && (
-        <Section title="Penalties">
-          <dl>
-            <Row label="Weight penalty">{p.weight_level > 0 ? `level ${p.weight_level}` : "none"}</Row>
-            <Row label="Grade penalty">{gradePenaltyOf(p)}</Row>
-            <Row label="Death penalty">{p.death > 0 ? `level ${p.death}` : "none"}</Row>
-            <Row label="Run speed">{runSpeedOf(p)}</Row>
-          </dl>
+      {(v.equipment || p) && (
+        <Section title="Gear and vitals">
+          <Paperdoll inspection={v} classNames={classNames} />
         </Section>
       )}
       {v.effects && (

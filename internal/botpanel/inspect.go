@@ -92,6 +92,7 @@ type inspectView struct {
 	At        *time.Time     `json:"at,omitempty"`
 	Inventory *inventoryView `json:"inventory,omitempty"`
 	Equipment []wornView     `json:"equipment,omitempty"`
+	Vitals    *vitalsView    `json:"vitals,omitempty"`
 	Penalties *penaltyView   `json:"penalties,omitempty"`
 	Effects   []effectView   `json:"effects,omitempty"`
 	// Valuables are a merchant's held valuables (docs/valuables/preset.md
@@ -145,6 +146,21 @@ type wornView struct {
 	Enchant int32  `json:"enchant,omitempty"`
 	// Grade is none, D, C, B, A or S; "" when the catalog does not know it.
 	Grade string `json:"grade"`
+	// OverGrade is set for a piece the grade penalty counts: of a grade
+	// above the bot's Expertise, and not an arrow.
+	OverGrade bool `json:"over_grade,omitempty"`
+}
+
+// vitalsView is the bot's level, class and vitals as its inspect held them.
+type vitalsView struct {
+	Level   int32 `json:"level"`
+	ClassID int32 `json:"class_id"`
+	HP      int32 `json:"hp"`
+	MaxHP   int32 `json:"max_hp"`
+	MP      int32 `json:"mp"`
+	MaxMP   int32 `json:"max_mp"`
+	CP      int32 `json:"cp"`
+	MaxCP   int32 `json:"max_cp"`
 }
 
 // penaltyView is what slows the bot. GradeWeapon and GradeArmor are the
@@ -239,6 +255,9 @@ func inspectViewOf(in botclient.Inspection, state string, cat *Catalog) inspectV
 		State: state, At: &at,
 		Inventory: &inventoryView{Items: []itemView{}, Load: in.Load, MaxLoad: in.MaxLoad},
 		Equipment: []wornView{},
+		Vitals: &vitalsView{
+			Level: in.Level, ClassID: in.ClassID, HP: in.HP, MaxHP: in.MaxHP, MP: in.MP, MaxMP: in.MaxMP, CP: in.CP, MaxCP: in.MaxCP,
+		},
 		Penalties: &penaltyView{
 			WeightLevel: in.WeightPenalty, Grade: in.GradePenalty, Expertise: in.Expertise, Death: in.DeathPenalty,
 			RunSpeed: in.RunSpeed, BaseRunSpeed: cat.runSpeed(in.ClassID),
@@ -264,6 +283,7 @@ func inspectViewOf(in botclient.Inspection, state string, cat *Catalog) inspectV
 		if known {
 			wv.Grade = gradeName(tmpl.grade)
 			if !tmpl.arrow && int32(tmpl.grade) > in.Expertise {
+				wv.OverGrade = true
 				switch {
 				case tmpl.weapon:
 					pen.GradeWeapon = true

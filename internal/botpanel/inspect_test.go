@@ -49,7 +49,7 @@ func testCatalog() *Catalog {
 func TestInspectView(t *testing.T) {
 	at := time.Date(2026, 11, 25, 10, 0, 0, 0, time.UTC)
 	in := botclient.Inspection{
-		At: at, ClassID: 1, Load: 13000, MaxLoad: 20000, WeightPenalty: 1, GradePenalty: true, Expertise: 1,
+		At: at, ClassID: 1, Level: 21, HP: 300, MaxHP: 400, MP: 50, MaxMP: 120, CP: 90, MaxCP: 200, Load: 13000, MaxLoad: 20000, WeightPenalty: 1, GradePenalty: true, Expertise: 1,
 		DeathPenalty: 2, RunSpeed: 97,
 		Items: []botclient.Item{
 			{ObjectID: 1, TemplateID: 57, Count: 900},
@@ -78,9 +78,10 @@ func TestInspectView(t *testing.T) {
 					{"id":1060,"name":"Lesser Healing Potion","count":14,"weight":70}],
 					"load":13000,"max_load":20000,"percent":65},
 				"equipment":[
-					{"slot":"weapon","id":70,"name":"Claymore","enchant":3,"grade":"C"},
-					{"slot":"full armor","id":356,"name":"Full Plate Armor","grade":"C"},
-					{"slot":"head","id":500,"name":"Great Helmet","grade":"C"}],
+					{"slot":"weapon","id":70,"name":"Claymore","enchant":3,"grade":"C","over_grade":true},
+					{"slot":"full armor","id":356,"name":"Full Plate Armor","grade":"C","over_grade":true},
+					{"slot":"head","id":500,"name":"Great Helmet","grade":"C","over_grade":true}],
+				"vitals":{"level":21,"class_id":1,"hp":300,"max_hp":400,"mp":50,"max_mp":120,"cp":90,"max_cp":200},
 				"penalties":{"weight_level":1,"grade":true,"grade_weapon":true,"grade_armor":3,"expertise":1,
 					"death":2,"run_speed":97,"base_run_speed":115},
 				"effects":[
@@ -98,6 +99,7 @@ func TestInspectView(t *testing.T) {
 					{"slot":"weapon","id":70,"name":"item #70","enchant":3,"grade":""},
 					{"slot":"full armor","id":356,"name":"item #356","grade":""},
 					{"slot":"head","id":500,"name":"item #500","grade":""}],
+				"vitals":{"level":21,"class_id":1,"hp":300,"max_hp":400,"mp":50,"max_mp":120,"cp":90,"max_cp":200},
 				"penalties":{"weight_level":1,"grade":true,"grade_weapon":false,"grade_armor":0,"expertise":1,
 					"death":2,"run_speed":97},
 				"effects":[
@@ -135,9 +137,17 @@ func TestInspectGradeArmorCap(t *testing.T) {
 		{ObjectID: 4, TemplateID: 2, Equipped: true, BodySlot: maskRHand},
 		{ObjectID: 5, TemplateID: 17, Equipped: true, BodySlot: 0x0100},
 	}}
-	pen := inspectViewOf(in, inspectFresh, testCatalog()).Penalties
+	v := inspectViewOf(in, inspectFresh, testCatalog())
+	pen := v.Penalties
 	if pen.GradeArmor != 4 || pen.GradeWeapon {
 		t.Fatalf("armor %d, weapon %v; want 4, false", pen.GradeArmor, pen.GradeWeapon)
+	}
+	var over []bool
+	for _, w := range v.Equipment {
+		over = append(over, w.OverGrade)
+	}
+	if want := []bool{true, true, true, false, false}; !reflect.DeepEqual(over, want) {
+		t.Fatalf("over grade %v, want %v", over, want)
 	}
 }
 

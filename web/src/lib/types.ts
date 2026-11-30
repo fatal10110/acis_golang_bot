@@ -262,13 +262,26 @@ export interface InspectItem {
   weight?: number;
 }
 
-/** A worn item of an inspect; grade is "" when unknown. */
+/** A worn item of an inspect; grade is "" when unknown, over_grade set when the grade penalty counts it. */
 export interface WornItem {
   slot: string;
   id: number;
   name: string;
   enchant?: number;
   grade: string;
+  over_grade?: boolean;
+}
+
+/** A bot's level, class and vitals as its inspect held them. */
+export interface Vitals {
+  level: number;
+  class_id: number;
+  hp: number;
+  max_hp: number;
+  mp: number;
+  max_mp: number;
+  cp: number;
+  max_cp: number;
 }
 
 export interface Penalties {
@@ -311,6 +324,7 @@ export interface Inspection {
   at?: string;
   inventory?: { items: InspectItem[]; load: number; max_load: number; percent: number };
   equipment?: WornItem[];
+  vitals?: Vitals;
   penalties?: Penalties;
   effects?: InspectEffect[];
   valuables?: HeldValuable[];
