@@ -16,7 +16,11 @@ type penaltyMark struct {
 // deathLog writes the INFO record of the bot's own death with ev at now
 // (#774), before the World applies it: the Die clears the attackers table
 // (applyDie) and the spot (diedAtSpot) the record reads, and the penalty it
-// carries is the level before the death. It returns the penalty level
+// carries is the level before the death. Beyond those it gives the trail of
+// the life it ends (#853): the last HP values, the last rule taken, the last
+// attacker past attackerWindow, poison and bleed effects, and the Z dropped
+// in the last zDropWindow; the killer's level falls back on its template's
+// off the spot (#852). It returns the penalty level
 // before ev for penaltyLog. One record per death: a Die for a bot already
 // dead writes none.
 func (b *Brain) deathLog(ev Event, now time.Time) penaltyMark {
@@ -30,17 +34,25 @@ func (b *Brain) deathLog(ev Event, now time.Time) penaltyMark {
 		spot, earning = b.cfg.Spots.spots[b.spot.idx].Maker, b.spot.earning
 	}
 	npc := b.deathNPC(now)
-	var level int
-	if npc != 0 {
-		level = b.spotMobLevel(npc)
+	level, ofSpot := b.spotMobLevel(npc)
+	if !ofSpot {
+		level = b.cfg.Travel.levelOf(npc)
 	}
 	p := s.Position(now)
+	hit := b.world.lastHit
 	b.log.Info("bot: died",
 		"character", s.Name, "char_level", s.Level, "class", s.ClassID,
 		"x", p.X, "y", p.Y, "z", p.Z,
 		"spot", spot, "earning", earning, "rule", b.lastRule,
-		"npc", npc, "npc_level", level, "player", b.killer(now),
-		"death_penalty", s.DeathPenalty)
+		"npc", npc, "npc_level", level, "npc_of_spot", ofSpot,
+		"npc_aggro", b.cfg.Travel.aggroOf(npc) > 0, "player", b.killer(now),
+		"death_penalty", s.DeathPenalty,
+		"hp_trail", b.trail.hpTrail(now), "in_combat", s.InCombat, "moving", s.Moving(now),
+		"last_rule", b.trail.rule, "last_rule_ago", b.trail.lastRuleAgo(now),
+		"debuffs", b.debuffs(now),
+		"last_attacker", hit.id, "last_attacker_npc", hit.npc, "last_attacker_ago", hit.ago(now),
+		"z_drop", b.trail.zDrop(p.Z, now))
+	b.trail.reset()
 	return mark
 }
 
@@ -88,19 +100,19 @@ func (b *Brain) deathNPC(now time.Time) int32 {
 }
 
 // spotMobLevel is the level of the monster template npc at the spot the bot
-// farms, 0 when it farms none or the spot spawns no such monster: the brain
-// holds no NPC template table beyond its spots.
-func (b *Brain) spotMobLevel(npc int32) int {
-	if !b.spot.farming() {
-		return 0
+// farms, which may override its template's; ok is false when it farms none,
+// npc is 0, or the spot spawns no such monster.
+func (b *Brain) spotMobLevel(npc int32) (level int, ok bool) {
+	if npc == 0 || !b.spot.farming() {
+		return 0, false
 	}
 	sp := &b.cfg.Spots.spots[b.spot.idx]
 	for _, mobs := range [][]datapack.Mob{sp.Monsters, sp.Mobs} {
 		for _, m := range mobs {
 			if m.NPCID == npc {
-				return m.Level
+				return m.Level, true
 			}
 		}
 	}
-	return 0
+	return 0, false
 }

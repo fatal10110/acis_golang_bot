@@ -431,6 +431,9 @@ type Brain struct {
 	announce []Action
 	// lastRule is the rule that matched the latest decision.
 	lastRule string
+	// trail is the recent HP, Z and rules the death record and the
+	// stand-and-die line read (#853).
+	trail deathTrail
 	// metrics is written only by this loop (BrainConfig.Metrics).
 	metrics *botmetrics.Bot
 	// decodeLogged holds the opcodes whose undecodable frames the session
@@ -644,6 +647,11 @@ func (b *Brain) handle(batch []Event, now time.Time) error {
 		penalty := b.deathLog(ev, now)
 		b.recordDeath(ev, now)
 		b.world.Apply(ev, now)
+		if !b.world.Self.Dead {
+			// A dead bot's HP 0 and corpse Z start no new life's trail
+			// (deathLog reset it).
+			b.trail.observe(&b.world.Self, now)
+		}
 		b.penaltyLog(penalty)
 		b.petEvent(ev)
 		pvpAt := b.pvpEvent(ev, now)
@@ -1020,6 +1028,8 @@ func (b *Brain) wake(now time.Time) error {
 		b.walk.asked = false
 		name, a := b.decide(now)
 		b.lastRule = name
+		b.trail.ruled(name, now)
+		b.standDieCheck(name, a, now)
 		b.metrics.Rule(name)
 		b.publishStatus(now, false)
 		if a.kind != actHold {

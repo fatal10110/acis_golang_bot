@@ -38,7 +38,10 @@ type World struct {
 	skillReady map[int32]time.Time
 	// Attackers are the creatures that hit the bot recently, by object id.
 	Attackers map[int32]*Attacker
-	Party     Party
+	// lastHit is the creature that last hit the bot this life, kept past
+	// attackerWindow for the death record (#853).
+	lastHit lastHit
+	Party   Party
 	// Channel is the command channel the bot's party is in (channel.go).
 	Channel Channel
 	// Clan is the bot's clan; clanInviter the inviter the last clan
@@ -1086,6 +1089,7 @@ func (w *World) applyDie(e Die, now time.Time) {
 		w.Self.move = stopAt(w.Self.move.at(now))
 		w.Self.castEnd = time.Time{}
 		clear(w.Attackers)
+		w.lastHit = lastHit{}
 		w.Prompts.Restart = RestartPrompt{Open: true, Points: e.Restart, At: now}
 		return
 	}
