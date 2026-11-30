@@ -32,8 +32,10 @@ export function statusOf(b: Bot): Status {
   return b.online ? "online" : "offline";
 }
 
+/** whereOf is "in <town> (x, y)" inside the town's zone, "near <town> (x, y)" near it, else the bot's position. */
 export function whereOf(b: Bot): string {
-  if (b.live?.town) return `near town (${b.live.town.x}, ${b.live.town.y})`;
+  const l = b.live;
+  if (l?.town && l.town_name) return `${l.in_town ? "in" : "near"} ${l.town_name} (${l.town.x}, ${l.town.y})`;
   const p = b.live?.position ?? b.position;
   return p ? `${p.x}, ${p.y}, ${p.z}` : "";
 }
