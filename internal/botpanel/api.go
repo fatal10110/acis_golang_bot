@@ -251,6 +251,12 @@ type dashboardView struct {
 	Running         int                  `json:"running"`
 	MaxOnline       int                  `json:"max_online"`
 	Metrics         *botmetrics.Snapshot `json:"metrics"`
+
+	// OutBots counts the bots marked online whose run does not play; Out
+	// groups them by run state and end reason, the largest group first
+	// (botregistry.Out).
+	OutBots int                     `json:"out_bots"`
+	Out     []botregistry.OutReason `json:"out,omitempty"`
 }
 
 func (p *Panel) presets(w http.ResponseWriter, _ *http.Request) {
@@ -527,10 +533,16 @@ func (p *Panel) dashboardOf(l []botView) dashboardView {
 		MaxOnline:       p.cfg.MaxOnline,
 		Metrics:         p.cfg.Metrics.Last(),
 	}
-	for _, v := range l {
+	st := make([]botregistry.Status, len(l))
+	for i, v := range l {
 		if v.Run == botregistry.RunActive {
 			d.Running++
 		}
+		st[i] = botregistry.Status{Bot: v.Bot, Run: v.Run}
+	}
+	d.Out = botregistry.Out(st)
+	for _, o := range d.Out {
+		d.OutBots += o.Bots
 	}
 	if err := p.cfg.Gate.Err(); err != nil {
 		d.Halted, d.HaltErr = true, err.Error()
