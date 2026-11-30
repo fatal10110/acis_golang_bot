@@ -2,6 +2,8 @@ package botclient
 
 import (
 	"cmp"
+	"context"
+	"log/slog"
 	"math"
 	"slices"
 	"time"
@@ -595,8 +597,9 @@ func (b *Brain) overRisk(now time.Time) bool {
 // that holds a spot that fits keeps it. A spot in another SCC is never
 // claimed. A leader of its bot party claims for its whole party
 // (spotWeight), fits its bot members' band (fitBand, misfit), takes its trip
-// with its party (partytravel.go) and no fallback, and gives back a spot it
-// no longer fits with nothing in reach and no trip (docs/parties/spots.md).
+// with its party (partytravel.go), with nothing of the band in reach and no
+// trip falls back to its own level (claimOwn, #849) and to no other
+// fallback, and gives back a spot that fits neither (docs/parties/spots.md).
 func (b *Brain) pickSpot(now time.Time) {
 	here, ok := b.locate(b.standing(now))
 	if ok {
@@ -662,23 +665,8 @@ func (b *Brain) candsWhere(here navPoint, now time.Time, fit func(*datapack.Spot
 // stands for a trip, nil for none.
 func (b *Brain) claimSpot(cands []spotCand, now time.Time, here *navPoint) {
 	r, v, p := b.cfg.Spots, &b.spot, &b.persona.Spots
-	// The hunt (huntValues) ranks first, then the walk: with no hunt value
-	// the order is the walk's alone.
-	hunt := b.huntValues(cands)
-	slices.SortStableFunc(cands, func(x, y spotCand) int {
-		return cmp.Or(cmp.Compare(hunt[y.i], hunt[x.i]), cmp.Compare(x.d, y.d))
-	})
-	order := make([]int, 0, len(cands))
-	var beyond []int
-	for _, c := range cands {
-		if c.line <= float64(p.MaxTravel) {
-			order = append(order, c.i)
-		} else {
-			beyond = append(beyond, c.i)
-		}
-	}
-	n, w, party := len(order), b.spotWeight(), b.leadsBotMembers()
-	order = append(order, beyond...)
+	order, n := b.claimOrder(cands)
+	w, party := b.spotWeight(), b.leadsBotMembers()
 	i, ok := r.claimN(order[:n], w)
 	if !ok {
 		i, ok = r.claimN(order[n:], w)
@@ -701,11 +689,17 @@ func (b *Brain) claimSpot(cands []spotCand, now time.Time, here *navPoint) {
 		unfit := b.outleveled() || b.misfit()
 		if len(cands) == 0 && here != nil {
 			if party {
-				// The give-back: a leader with no trip either gives back a
-				// spot it no longer fits rather than keep it for good; the
-				// spot fails the fit, so it is not claimed again.
-				if unfit {
+				// Its members' band fits no spot in reach (#849): it falls
+				// back to a spot of its own level, kept or claimed, else
+				// gives back a spot that fits neither rather than keep it
+				// for good; the spot fails the fit, so it is not claimed
+				// again.
+				own := b.claimOwn(*here, now)
+				if !own && unfit {
 					b.leaveSpot()
+				}
+				b.logNoBandSpot(now)
+				if own || unfit {
 					return
 				}
 			} else if b.claimLower(*here, now) || b.claimStarter(*here, now) {
@@ -731,6 +725,85 @@ func (b *Brain) claimSpot(cands []spotCand, now time.Time, here *navPoint) {
 	b.trip.onward = 0
 	b.leaveSpot()
 	v.idx, v.held, v.at, v.weight = i, true, candAt(cands, i), w
+}
+
+// claimOrder is the order claimSpot claims cands in, their indexes: the
+// hunt (huntValues) first, then the walk (with no hunt value the walk's
+// alone), the n within MaxTravel in straight line before those beyond.
+func (b *Brain) claimOrder(cands []spotCand) (order []int, n int) {
+	hunt := b.huntValues(cands)
+	slices.SortStableFunc(cands, func(x, y spotCand) int {
+		return cmp.Or(cmp.Compare(hunt[y.i], hunt[x.i]), cmp.Compare(x.d, y.d))
+	})
+	order = make([]int, 0, len(cands))
+	var beyond []int
+	for _, c := range cands {
+		if c.line <= float64(b.persona.Spots.MaxTravel) {
+			order = append(order, c.i)
+		} else {
+			beyond = append(beyond, c.i)
+		}
+	}
+	return append(order, beyond...), len(order)
+}
+
+// claimOwn is claimSpot's fallback for a leader whose bot members' band
+// (fitBand) fits spots of the map but none it can claim from here, with no
+// trip either (#849): it fits spots by its own level, as a solo bot does,
+// for its whole party (spotWeight). It keeps a held spot its own level fits
+// (by level, as misfit reads it), so it does not hop between spots of its
+// level while it looks for one of the band every spotRetry; else it claims
+// one of its level (spotCands' test), past its cap with every one full
+// (SpotPolicy.Overflow), or holding none farms beside one (farmBeside). It
+// reports whether the bot holds or farms beside such a spot.
+func (b *Brain) claimOwn(here navPoint, now time.Time) bool {
+	r, v, p := b.cfg.Spots, &b.spot, &b.persona.Spots
+	own := int(b.world.Self.Level)
+	if _, _, band := b.fitBand(); !band {
+		// The candidates were already its own level's.
+		return false
+	}
+	if v.held && p.fits(&r.spots[v.idx], own) {
+		return true
+	}
+	cands := b.candsWhere(here, now, b.spotFits)
+	order, n := b.claimOrder(cands)
+	w := b.spotWeight()
+	i, ok := r.claimN(order[:n], w)
+	if !ok {
+		i, ok = r.claimN(order[n:], w)
+	}
+	if !ok && p.Overflow {
+		i, ok = r.claimOverN(order, w)
+	}
+	if !ok {
+		if !v.held && len(order) > 0 {
+			b.farmBeside(cands, order, w)
+			return v.beside
+		}
+		return false
+	}
+	b.trip.onward = 0
+	b.leaveSpot()
+	v.idx, v.held, v.at, v.weight = i, true, candAt(cands, i), w
+	return true
+}
+
+// logNoBandSpot logs that the leader found no spot of its members' band to
+// claim from where it stands and no trip (#849): its band and the spot it
+// farms instead, at INFO while it farms none, else at DEBUG. claimSpot
+// runs it once per spotRetry at most (retryAt).
+func (b *Brain) logNoBandSpot(now time.Time) {
+	lo, hi, band := b.fitBand()
+	v, level := &b.spot, slog.LevelDebug
+	spot := ""
+	if v.farming() {
+		spot = b.cfg.Spots.spots[v.idx].Maker
+	} else {
+		level = slog.LevelInfo
+	}
+	b.cfg.log.Log(context.Background(), level, "party leader: no spot of its band in reach, no trip",
+		"lo", lo, "hi", hi, "band", band, "spot", spot, "beside", v.beside, "retry", b.spot.retryAt.Sub(now))
 }
 
 // claimLower is pickSpot's fallback for a bot with no spot of its level to

@@ -64,11 +64,17 @@ subtracts the party's whole beside weight.
 The leader tells bot members from players by its `lead` list; spot fit and the [model](model.md)
 use only bot members. A spot fits when `Below` and `AggroAbove` hold against the lowest bot
 member's level and `Above` and `Outlevel` against the highest (`PartyMember.Level`). When no spot of
-the map fits that band, the leader fits by its own level. The test is map-wide, by level only
-(`SpotPolicy.fits`, `spots.go:120-125`), not reach, avoidance or pack risk as `spotCands`
-(`spots.go:466-491`): band-fitting spots only beyond reach leave the candidates empty even if one
-in reach fits the leader's level, so the party idles until `NoSpotFor`. No pin flag is needed: a
-pin past `MaxSpread`, or an auto party up to one `PartyTick` after a level-up past it, sees no fit.
+the map fits that band, the leader fits by its own level. The test (`fitBand`) is map-wide, by
+level only (`SpotPolicy.fitsBand`), not reach, avoidance or pack risk as `spotCands`: band-fitting
+spots only beyond reach (another SCC, past `Wander`, avoided, barred by the model) leave the
+candidates empty. The leader then takes a [gatekeeper trip](#gatekeeper-trip) to one, and with no
+trip falls back to its own level (`claimOwn`, #849): it keeps a held spot its own level fits (by
+level), else claims a spot of its level in reach for its whole party, past its cap with every one
+full (`Overflow`), or holding none farms beside one (`Beside`). It never idles into `NoSpotFor`
+while a spot of its level is in reach, and re-picks every `spotRetry` (`misfit`) for a band spot
+coming in reach. Each fruitless band search logs one line (band, the spot farmed instead), at INFO
+while it farms none, else DEBUG, at most once per `spotRetry`. No pin flag is needed: a pin past
+`MaxSpread`, or an auto party up to one `PartyTick` after a level-up past it, sees no fit.
 
 ## Misfit
 
@@ -81,8 +87,9 @@ members, the held spot fails the band fit while some spot of the map fits it. It
 `claimSpot` keeps only while `!b.outleveled() && !b.misfit()`, so the leader claims a band-fitting
 spot, past its cap if needed (`claimOverN`), keeps the misfit spot only while every band-fitting
 candidate is too near its limit for `n` (as a solo bot keeps an outlevelled spot with no trip,
-`spots.go:513-535`; re-picking every `spotRetry`), and with none in reach
-gives it back (below). Like `outleveled` (`spots.go:425`) it reads only a held claim; a beside spot
+`spots.go:513-535`; re-picking every `spotRetry`), and with none in reach and no trip keeps it
+while its own level fits it, else falls back to its own level ([above](#fit-by-level)) or gives it
+back (below). Like `outleveled` (`spots.go:425`) it reads only a held claim; a beside spot
 leaving the fit is no candidate and `farmBeside` leaves it (`spots.go:550-553`).
 
 ## Gatekeeper trip
@@ -122,10 +129,12 @@ answered by the members' own recall or walk (P2b). The leader does not wait for 
 gather gate holds it at its next spot.
 
 An `outleveled` or `misfit` holder with no candidate in reach and **no trip** either (no fitting spot
-with room for its party past reach, or no adena) would keep its spot for good, so it gives the spot
-back (`leaveSpot`, the whole weight), farms beside nothing, and `NoSpotSince` starts; the spot fails
-the fit, so it is not reclaimed, until `NoSpotFor` ([organizer](organizer.md#breaks-and-drops))
-breaks the party.
+with room for its party past reach, or no adena) first falls back to its own level
+([Fit by level](#fit-by-level), #849): a `misfit` spot its own level fits is kept. A spot that fits
+neither, with no spot of its level to claim or farm beside, would be kept for good, so it gives the
+spot back (`leaveSpot`, the whole weight), farms beside nothing, and `NoSpotSince` starts; the spot
+fails the fit, so it is not reclaimed, until `NoSpotFor`
+([organizer](organizer.md#breaks-and-drops)) breaks the party.
 
 ## Gather gate
 
@@ -155,12 +164,17 @@ member beyond `FarAway` (10000) does not hold it.
 - `TestPartyHeldSpotMisfit`: leader 15 on a top-17 solo spot, member 12 (band `[12, 14]`): a free
   top-13 spot in reach (no aggressive above 12) is claimed, also at cap with room for 2 within its
   limit; with no spot of the map fitting the band it keeps its own; with band-fitting spots only
-  beyond reach and an own-level one in reach it claims neither, gives its spot back (held -2),
-  `Spot` empty. Leader 15 on a top-15 spot (no aggressive above 12), member 12, the top-13 spot too
+  beyond reach it keeps its own-level spot (held 2), re-picking every `spotRetry` (#849). Leader 15 on a top-15 spot (no aggressive above 12), member 12, the top-13 spot too
   near its limit for 2: it keeps the misfit spot, re-picking every `spotRetry`; the member reaching
   13 (band `[12, 15]`) clears `misfit`, and it stays when the top-13 spot frees. A member 12 joining
   14 and 15 at a top-16 spot re-picks the next decision; a beside spot leaving the fit is left at
   the next re-pick; a solo held spot is kept as today.
+- `TestPartyLeaderOwnLevelSpot` (#849): leader 15, member 12, the band's only spot in another SCC
+  or avoided, no trip: it claims a spot of its level (held 2), shares a full one within its limit
+  (6 to 8), farms beside one at its limit (beside 2); a band spot in reach at its limit: beside it;
+  a held misfit of its own level is kept past `spotRetry` with another of its level free (no hop);
+  a held spot of neither is left for one of its level, and given back with none (INFO line, `Spot`
+  empty); every fruitless band search logs one line.
 - `TestPartyGatekeeperTrip` (#397): a leader with members plans its trip as alone; none when the
   spot past reach has no room for its party; leader of 3 at 21 on a top-15 spot (past `Outlevel` 5),
   nothing in reach: a trip, spot given back (held -3); with no adena: no trip, spot given back, not
