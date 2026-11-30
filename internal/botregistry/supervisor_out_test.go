@@ -198,11 +198,15 @@ func TestSupervisorEndLogs(t *testing.T) {
 		err       error
 		wantLevel slog.Level
 		wantThen  string
+		// runsOn: the supervisor starts a run at once (a restart or the
+		// next account) instead of settling the bot.
+		runsOn bool
 	}{
 		{name: "commanded logout", err: botclient.ErrCommandedLogout, wantLevel: slog.LevelInfo, wantThen: "stays offline"},
 		{name: "repeated aborts", err: botclient.ErrRepeatedAborts, wantLevel: slog.LevelWarn, wantThen: "restarts after the cool-down"},
 		{name: "account taken", err: botclient.ErrAccountTaken, wantLevel: slog.LevelWarn, wantThen: "stays offline"},
-		{name: "halted, breaker reset since", err: botclient.ErrLoginsHalted, wantLevel: slog.LevelWarn, wantThen: "restarts: the breaker was reset since"},
+		{name: "halted, breaker reset since", err: botclient.ErrLoginsHalted, wantLevel: slog.LevelWarn, wantThen: "restarts: the breaker was reset since", runsOn: true},
+		{name: "account has characters", err: botclient.ErrAccountHasCharacters, wantLevel: slog.LevelWarn, wantThen: "moves to the next account", runsOn: true},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -211,7 +215,7 @@ func TestSupervisorEndLogs(t *testing.T) {
 			_, r := h.create(t, "town", nil)
 			r.end <- tt.err
 			var live []*fakeRun
-			if tt.wantThen == "restarts: the breaker was reset since" {
+			if tt.runsOn {
 				live = append(live, h.next(t))
 			} else {
 				h.settle(t, "hz1", RunActive)

@@ -18,20 +18,36 @@ import (
 // home run's swarm stayed out about 13 hours (#847).
 const outage = 14 * time.Hour
 
+// backBound is the longest a bot of TestSessionLongOutage may take to log
+// in once the servers answer again: its own backoff at its cap, a quiet
+// after a close at accept, the fleet backoff at its cap, and the gate's
+// spacing for every bot of the swarm. A bot retrying hours apart (the
+// 13 h symptom of #847) is far outside it.
+func backBound(swarm int) time.Duration {
+	return retryMax + banQuiet + refusedMax + time.Duration(swarm)*MaxLoginSpacing
+}
+
 // outageNet fails every login with err from the first entry's end until
-// the clock reaches until, then plays as its fakeNet.
+// the clock reaches until, then plays as its fakeNet; back is the time of
+// the first login after the outage.
 type outageNet struct {
 	*fakeNet
 	clock  *fakeClock
 	until  time.Time
 	err    error
 	failed int
+	back   time.Time
 }
 
 func (n *outageNet) login(ctx context.Context, account, password string) (LoginResult, error) {
-	if n.entered > 0 && n.clock.Now().Before(n.until) {
-		n.failed++
-		return LoginResult{}, n.err
+	if n.entered > 0 {
+		if n.clock.Now().Before(n.until) {
+			n.failed++
+			return LoginResult{}, n.err
+		}
+		if n.back.IsZero() {
+			n.back = n.clock.Now()
+		}
 	}
 	return n.fakeNet.login(ctx, account, password)
 }
@@ -158,6 +174,9 @@ func TestSessionLongOutage(t *testing.T) {
 					t.Errorf("bot %d: entered %d times after %d failed logins, want back in the world after failures", i+1, n.entered, n.failed)
 				}
 				checkJoined(t, n.fakeNet)
+				if late := n.back.Sub(n.until); n.back.IsZero() || late > backBound(swarm) {
+					t.Errorf("bot %d logged in again %v after the outage (at %v), want within %v", i+1, late, n.back, backBound(swarm))
+				}
 			}
 			if got := clock.Now().Sub(t0); got < outage {
 				t.Fatalf("back after %v, inside the outage", got)
