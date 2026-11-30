@@ -17,12 +17,14 @@ import (
 // nearest landing, past one breath, and hz687 at the surface 153 units over
 // the sea floor, above the zone's top, about 540 from its landing. At the
 // swim speed the bot reads (#850: about 20 in water) and the template's 50,
-// each claims a spot that fits it and swims out until it stands on dry
-// ground the hierarchy routes from, every segment one the server walks
-// straight from where it holds the bot: the reported position for the
-// first, the head of the previous segment's end after it
+// each claims a spot that fits it, swims out and walks on until it stands
+// at its spot, every segment one the server walks straight from where it
+// holds the bot: the reported position for the first, the head of the
+// previous segment's end after it
 // (move/creature.go resolvePathLocked: CanMove, and for a swimmer a floor
-// at or below the target). It reads the owner's geodata, so it skips unless
+// at or below the target). hz687 also walks to gludio32_1725_01m1, the spot
+// whose walk ended "unreachable: blocked" on the home run, as the only spot
+// it may claim. It reads the owner's geodata, so it skips unless
 // BOT_NAV_GEODATA, BOT_NAV_GEOENGINE, BOT_NAV_GEODATA_CACHE, BOT_NAV_CACHE
 // (the nav cache built with the datapack's water) and BOT_NAV_DATAPACK (the
 // xml directory) are set.
@@ -53,14 +55,28 @@ func TestOwnerSwimAshore(t *testing.T) {
 		name  string
 		pos   Point
 		level int32
+		spot  string // the only spot the bot may claim; any when empty
 	}{
-		{"hz509", Point{X: -78270, Y: 250063, Z: -3886}, 1},
-		{"hz553", Point{X: -78014, Y: 249728, Z: -4311}, 1},
-		{"hz687", Point{X: -79196, Y: 248933, Z: -3751}, 2},
+		{"hz509", Point{X: -78270, Y: 250063, Z: -3886}, 1, ""},
+		{"hz553", Point{X: -78014, Y: 249728, Z: -4311}, 1, ""},
+		{"hz687", Point{X: -79196, Y: 248933, Z: -3751}, 2, ""},
+		{"hz687-01m1", Point{X: -79196, Y: 248933, Z: -3751}, 2, "gludio32_1725_01m1"},
 	} {
+		pick := spots
+		if tc.spot != "" {
+			pick = nil
+			for _, sp := range spots {
+				if sp.Maker == tc.spot {
+					pick = append(pick, sp)
+				}
+			}
+			if len(pick) == 0 {
+				t.Fatalf("no spot %s in the datapack", tc.spot)
+			}
+		}
 		for _, swim := range []int32{20, 50} {
 			t.Run(fmt.Sprintf("%s/swim%d", tc.name, swim), func(t *testing.T) {
-				ownerSwimAshore(t, n, spots, tc.pos, tc.level, swim)
+				ownerSwimAshore(t, n, pick, tc.pos, tc.level, swim)
 			})
 		}
 	}
@@ -72,15 +88,22 @@ func ownerSwimAshore(t *testing.T, n *Nav, spots []datapack.Spot, pos Point, lev
 	b, _, reg := newNavBrain(t, n, p, pos)
 	b.world.Self.Level, b.world.Self.SwimSpeed = level, swim
 	b.cfg.Spots = NewSpotRegistry(spots, 1)
-	held := pos
+	held, landed := pos, false
 	now := at(time.Second)
 	for i := 0; ; i++ {
-		if i > 200 {
-			t.Fatalf("still in water after 200 decisions, at %+v", held)
+		if i > 400 {
+			t.Fatalf("not at the spot after 400 decisions, at %+v (ashore %v)", held, landed)
 		}
 		a, ok := b.ruleSpot(now)
 		if !b.spot.held {
 			t.Fatalf("decision %d: no spot claimed (walk %q)", i, b.walk.failed())
+		}
+		if b.spot.arrived {
+			if !landed {
+				t.Fatalf("at the spot %s, at %+v, never ashore", spots[b.spot.idx].Maker, held)
+			}
+			t.Logf("at the spot %s, at %+v, after %d segments", spots[b.spot.idx].Maker, held, i)
+			break
 		}
 		if !ok || a.kind != actMove {
 			t.Fatalf("decision %d: rule took %v, kind %v (walk %q), want a move", i, ok, a.kind, b.walk.failed())
@@ -102,9 +125,9 @@ func ownerSwimAshore(t *testing.T, n *Nav, spots []datapack.Spot, pos Point, lev
 		ans := segAnswer(moveOrigin(a.payload), to)
 		b.handle([]Event{ans}, now)
 		now, held = now.Add(b.world.Self.arrival().Sub(now)+positionTick+time.Millisecond), ans.Dest
-		if here, ok := b.locate(b.standing(now)); ok && here.m.Kind() == nav.InSCC && !n.Water.Contains(int(here.at.X), int(here.at.Y), int(here.at.Z)) {
+		if here, ok := b.locate(b.standing(now)); ok && !landed && here.m.Kind() == nav.InSCC && !n.Water.Contains(int(here.at.X), int(here.at.Y), int(here.at.Z)) {
+			landed = true
 			t.Logf("ashore at %+v after %d segments, spot %s", here.at, i+1, spots[b.spot.idx].Maker)
-			break
 		}
 	}
 	if s := reg.Collect(now); s.NavBlocked+s.NavDesync != 0 {

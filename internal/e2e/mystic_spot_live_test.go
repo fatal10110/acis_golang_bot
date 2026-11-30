@@ -15,9 +15,10 @@ import (
 // TestLiveMysticSpot runs a level 1 human mystic on Talking Island with the
 // datapack's spots, once from its start point, once from the pond beside it
 // and once from each sea position of #809's home-run bots: within a few
-// minutes it holds a spot that fits its level and stands at it (#809). The home run saw human mystics there hold no spot for half an
-// hour at run speed 50, their swim speed: they stood in the water, where the
-// hierarchy has no SCC to pick a spot from. Each bot records every frame it
+// minutes it holds a spot that fits its level and stands at it (#809). The
+// home run saw human mystics there hold no spot for half an hour at run
+// speed 50, their swim speed: they stood in the water, where the hierarchy
+// has no SCC to pick a spot from. Each bot records every frame it
 // reads into the mysticspot<n> directory of BOT_E2E_RECORD when set, else a
 // temporary one.
 func TestLiveMysticSpot(t *testing.T) {

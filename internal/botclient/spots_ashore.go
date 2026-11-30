@@ -25,15 +25,9 @@ func (b *Brain) ashore(here navPoint) (navPoint, bool) {
 	if !w.nav.Water.Contains(from.X, from.Y, from.Z) {
 		return here, true
 	}
-	seen := map[int32]bool{}
-	route, ok := b.swimOut(from, func(land navPoint) bool {
-		ok, done := seen[land.m.SCC()]
-		if !done {
-			ok = b.spotsFrom(land)
-			seen[land.m.SCC()] = ok
-		}
-		return ok
-	})
+	// Per landing, not per SCC: an SCC as large as the island holds spots
+	// out of travel from some of its shores and in travel from others.
+	route, ok := b.swimOut(from, b.spotsFrom)
 	if !ok {
 		return navPoint{}, false
 	}
@@ -42,7 +36,9 @@ func (b *Brain) ashore(here navPoint) (navPoint, bool) {
 
 // spotsFrom reports whether any spot within the bot's travel of here (the
 // straight line candsWhere bounds) lies in here's SCC (spotPoint), whether
-// it fits the bot or not: the claim's fallbacks take spots that do not.
+// it fits the bot or not: the claim's fallbacks take spots that do not. The
+// distance comes first, so only spots near here cost a spotPoint, and that
+// is cached per spot and SCC.
 func (b *Brain) spotsFrom(here navPoint) bool {
 	r, p := b.cfg.Spots, &b.persona.Spots
 	far := max(float64(p.MaxTravel), float64(p.Wander))
