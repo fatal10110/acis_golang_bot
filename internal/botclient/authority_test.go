@@ -82,7 +82,7 @@ func TestAuthorityGrants(t *testing.T) {
 	}
 	for _, tt := range tests {
 		a := NewAuthority(AuthorityConfig{MinLevel: tt.min})
-		if got := a.grants(tt.level); got != tt.want {
+		if got := a.grantsLocked(tt.level); got != tt.want {
 			t.Errorf("grants(%d) with min %d = %v, want %v", tt.level, tt.min, got, tt.want)
 		}
 	}

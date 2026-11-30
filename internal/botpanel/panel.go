@@ -76,8 +76,6 @@ type Config struct {
 	// Metrics is the metrics registry the dashboard shows; its owner
 	// collects it.
 	Metrics *botmetrics.Registry
-	// MaxOnline is the supervisor's online cap, for the dashboard.
-	MaxOnline int
 	// Presets are the catalog's presets; those that need the datapack are
 	// Disabled without it.
 	Presets []Preset

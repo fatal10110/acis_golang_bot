@@ -273,7 +273,7 @@ bots ui -secret-file ~/.config/acis-bots/secret -prefix home -login <server>:210
   snapshot with HP, MP and CP, persona change, spawn, despawn, delete, commands `stay`,
   `go <spot>` from a spot picker, `follow <player>`, `assist <player>`, `leave`, `logout`, each
   answered in a toast, and its log), Dashboard (login gate and breaker with "resume logins",
-  login spacing, online count against `-max-online`, the metrics and their charts), Logs (filter, search,
+  login spacing, online count against `-max-online`, the metrics and their charts), Settings, Logs (filter, search,
   pause). Live state comes over server-sent events; the header shows when the stream reconnects.
   Light and dark themes follow the system until toggled.
 - Login spacing (Dashboard) is the least time between two login dials of the panel, and between two
@@ -284,6 +284,14 @@ bots ui -secret-file ~/.config/acis-bots/secret -prefix home -login <server>:210
   is closed at accept, which raises the floor to 1250 ms for the rest of the run; at most one
   minute. The panel keeps it in `bots.json` and applies it on the next start; a kept value under
   the floor of that start's gate leaves the floor.
+- Settings changes the panel's flags that may change while the bots run (`docs/cli.md`, `bots ui`,
+  Settings): the commanders and GM level, `-max-online`, `-servitor-lines`, the merchant budgets,
+  the store limits and the ad limits. Each stays inside its flag's bounds; the ad limits are the
+  bots' own chat pacing and never go looser than the flags allow. The page shows whether a change
+  applies now, on each bot's next session, or only to new spawns or stores, and whether the value
+  was saved in the panel or comes from the flag. A saved value wins over the flag at every later
+  start (a given flag that differs logs a warning). Raising `-max-online` here also needs the
+  server's `MaximumOnlineUsers` to cover it.
 - The page is a React application (`web/`). Release binaries embed it. A binary built from source
   embeds it only after `make ui` (Node.js 22 and npm), run before `go build ./cmd/bots`; without
   it the panel serves a page that says so, and the API still works. `npm run dev` in `web/`

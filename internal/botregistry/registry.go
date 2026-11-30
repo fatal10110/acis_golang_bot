@@ -25,8 +25,10 @@ const (
 	// LockName is the file the panel holds its lock on. It is not
 	// FileName, which every save replaces.
 	LockName = "bots.lock"
-	// Version is the registry file format this package reads and writes.
-	Version = 1
+	// Version is the registry file format this package writes. Version 2
+	// added the panel's settings (Settings); a version 1 file still loads,
+	// with none saved.
+	Version = 2
 )
 
 // ErrLocked reports a data directory another process holds: two panels
@@ -134,10 +136,13 @@ type file struct {
 	// LoginSpacing is the login gate's spacing the panel set, in
 	// milliseconds (SetLoginSpacing); 0 until set, which keeps the gate's
 	// own.
-	LoginSpacing int64       `json:"login_spacing_ms,omitempty"`
-	Prefixes     []Prefix    `json:"prefixes"`
-	Bots         []Bot       `json:"bots"`
-	Tombstones   []Tombstone `json:"tombstones,omitempty"`
+	LoginSpacing int64 `json:"login_spacing_ms,omitempty"`
+	// Settings are the flags' values the panel saved (SetSettings); a
+	// field it never saved is unset.
+	Settings   Settings    `json:"settings"`
+	Prefixes   []Prefix    `json:"prefixes"`
+	Bots       []Bot       `json:"bots"`
+	Tombstones []Tombstone `json:"tombstones,omitempty"`
 }
 
 // Registry is the open registry of one data directory, locked for the
@@ -216,14 +221,16 @@ func (r *Registry) load() error {
 	if err := f.validate(); err != nil {
 		return fmt.Errorf("registry %s: %w", path, err)
 	}
+	// The next save writes the current version.
+	f.Version = Version
 	r.data = f
 	return nil
 }
 
 // validate reports a file this package cannot use.
 func (f file) validate() error {
-	if f.Version != Version {
-		return fmt.Errorf("version %d: want %d", f.Version, Version)
+	if f.Version != 1 && f.Version != Version {
+		return fmt.Errorf("version %d: want 1 to %d", f.Version, Version)
 	}
 	prefixes := make(map[string]bool, len(f.Prefixes))
 	for _, p := range f.Prefixes {
@@ -263,7 +270,7 @@ func (f file) validate() error {
 	if f.LoginSpacing < 0 || f.LoginSpacing > botclient.MaxLoginSpacing.Milliseconds() {
 		return fmt.Errorf("login spacing %d ms: want 0 to %d", f.LoginSpacing, botclient.MaxLoginSpacing.Milliseconds())
 	}
-	return nil
+	return f.Settings.Validate()
 }
 
 // save writes the registry atomically: a temp file in the data directory,

@@ -112,7 +112,10 @@ Used by `swarm` and `ui`. See [`gm-control.md`](gm-control.md).
 | `-gm-min-level N` | Access level (1-8) from which a character commands the bots, in place of the server's `isGM` levels. Needs `-gm-dsn-file`. |
 
 With neither flag, bots ignore command whispers. Who may command a bot, and why, is explained in
-[D3](decisions.md#d3-only-gms-command-bots).
+[D3](decisions.md#d3-only-gms-command-bots). Under `bots ui` the Settings page can change
+`-commanders` and `-gm-min-level` while the bots run; commanders saved there are obeyed with no
+database check even beside `-gm-dsn-file`, which still checks every other sender (see
+[`bots ui`](#bots-ui), Settings).
 
 ### Merchants
 
@@ -127,6 +130,9 @@ Used by `swarm` and `ui`; they bound the `merchant` persona.
 | `-store-spacing N` | `150` | Least distance between two bot stores, in game units. |
 | `-ad-region-gap D` | `1m` | Least time between two Trade ad lines of the process's merchants in one region. |
 | `-ads-per-hour N` | `30` | Most Trade ad lines the process's merchants say in an hour. |
+
+Under `bots ui` the Settings page can change each of these while the bots run, inside the same
+bounds (see [`bots ui`](#bots-ui), Settings).
 
 ### Diagnostics
 
@@ -255,6 +261,22 @@ section 8.
 A binary built from source embeds the panel's page only after `make ui`; without it the panel
 serves a page that says so, and the API still works.
 
+**Settings.** The panel's Settings page (`GET` and `POST /api/settings`) changes these flags while
+the bots run, each inside its flag's bounds: `-commanders`, `-gm-min-level`, `-max-online`,
+`-servitor-lines`, `-store-budget`, `-valuables-budget`, `-workshop-budget`, `-stores-per-town`,
+`-store-spacing`, `-ads-per-hour` and `-ad-region-gap` (in milliseconds there, 1000 or more).
+
+- A value saved on the page is kept in `bots.json` and wins over its flag at every later start,
+  whether the flag is given or left at its default; the flag only seeds a setting never saved. A
+  start whose command line gives a flag that differs from the saved value logs a warning naming the
+  value used. The page marks each value "saved in panel" or "from flag".
+- When a change applies: the commanders, the GM level and the ad limits at once; `-max-online` to
+  new spawns (lowering it logs no bot out); the store limits to new stores (lowering them closes no
+  store); the budgets and `-servitor-lines` on each bot's next session. As with the flag,
+  `-stores-per-town` under 2 keeps no place for a workshop: other stores may then fill a town.
+- Every change is logged at Info with the old and new value. No path, address or secret is a
+  setting.
+
 ## Personas
 
 `-persona` (for `swarm`) and the panel's preset picker choose from the same list
@@ -281,6 +303,6 @@ persona defaults, which can be changed
 | --- | --- | --- |
 | secret file | the owner | `0600`, never in the repository. Every password derives from it: losing it loses the accounts. |
 | `geodata.cache`, `nav.cache` | `geopack`, `navbuild` | Rebuild after geodata, `doors.xml` or format changes. |
-| `<data-dir>/bots.json` | `ui` | The registry: bots, presets, online flags, login spacing. |
+| `<data-dir>/bots.json` | `ui` | The registry: bots, presets, online flags, login spacing, the Settings page's saved values (file version 2; a version 1 file still loads). |
 | `crash.log`, `crash.log.1` | `swarm`, `ui` | `0600`; rotated past 1 MiB. |
 | outcome log | `-outcome-log` | JSON lines, rotated past 64 MiB. |

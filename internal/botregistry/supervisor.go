@@ -8,6 +8,7 @@ import (
 	"math/rand/v2"
 	"slices"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/fatal10110/acis_golang_bot/internal/botclient"
@@ -116,8 +117,19 @@ type Config struct {
 	Gate *botclient.LoginGate
 	// Clock times the cool-down, the registry flush and the stop times.
 	Clock botclient.Clock
-	// MaxOnline bounds the bots online at once, on spawn and on restore.
+	// MaxOnline bounds the bots online at once, on spawn and on restore:
+	// the start's value, the panel's saved one or else the flag's
+	// (Registry.StartSettings). SetSettings changes it.
 	MaxOnline int
+	// Flags are the values of every setting's flag (Settings): a setting
+	// the panel never saved has its flag's. Settings reports them, and
+	// SetSettings changes them for the running bots through ApplySettings.
+	Flags Settings
+	// ApplySettings, when set, applies the settings in effect, every field
+	// set, to their owners: called on the supervisor goroutine by
+	// SetSettings before it keeps them, so it only takes the owners' own
+	// locks and never waits on a run. An error refuses the change.
+	ApplySettings func(Settings) error
 	// Metrics, when set, gets one slot per registry bot.
 	Metrics *botmetrics.Registry
 	// CheckPreset reports a preset the panel cannot run; nil takes any.
@@ -237,13 +249,18 @@ type event struct {
 // Supervisor owns the registry, its file and every bot's run (docs/plan.md
 // section 8, "Ownership"). Run is its goroutine; the request methods (List,
 // Create, Import, Spawn, Despawn, Respawn, SetPreset, Delete, ResumeLogins,
-// SetLoginSpacing, Command)
+// SetLoginSpacing, Settings, SetSettings, Command)
 // are safe from any goroutine and answer at once, without waiting on a run.
 // It sends no packet: every run logs in through the login gate, which paces
 // it.
 type Supervisor struct {
 	cfg  Config
 	reqs chan func()
+	// maxOnline is the online cap (Config.MaxOnline): Run reads it and
+	// SetSettings, on the supervisor goroutine, stores it; MaxOnline reads
+	// it from any goroutine.
+	maxOnline atomic.Int64
+
 	mail *mailbox
 	done chan struct{}
 	wg   sync.WaitGroup
@@ -301,7 +318,7 @@ func New(cfg Config) (*Supervisor, error) {
 			log.Warn("kept login spacing not applied", "err", err, "spacing", cfg.Gate.Spacing())
 		}
 	}
-	return &Supervisor{
+	s := &Supervisor{
 		cfg:   cfg,
 		reqs:  make(chan func()),
 		mail:  newMailbox(),
@@ -310,7 +327,9 @@ func New(cfg Config) (*Supervisor, error) {
 		slots: make(map[string]*botmetrics.Bot),
 		rng:   rng,
 		log:   log,
-	}, nil
+	}
+	s.maxOnline.Store(int64(cfg.MaxOnline))
+	return s, nil
 }
 
 // Run restores the bots marked online, up to MaxOnline, then serves
@@ -436,7 +455,7 @@ func (s *Supervisor) restore() {
 		if !b.Online {
 			continue
 		}
-		if started >= s.cfg.MaxOnline {
+		if started >= s.MaxOnline() {
 			s.log.Warn("bot not restored", "account", b.Account, "why", reasonOverCap)
 			s.stopped(b.Account, false, reasonOverCap)
 			continue
@@ -793,7 +812,7 @@ func (s *Supervisor) create(preset string, class *int32) (Bot, error) {
 			return Bot{}, fmt.Errorf("%w: preset %q fixes class %d, not %d", ErrPresetClass, preset, line[0], c)
 		}
 	}
-	if s.online() >= s.cfg.MaxOnline {
+	if s.online() >= s.MaxOnline() {
 		return Bot{}, ErrMaxOnline
 	}
 	b, err := s.cfg.Registry.NewBot(Bot{Class: &c, Preset: preset, Online: true})
@@ -857,7 +876,7 @@ func (s *Supervisor) Spawn(ctx context.Context, account string) error {
 			return ErrOnline
 		}
 		st := s.runs[account]
-		if (st == nil || st.cancel == nil) && s.online() >= s.cfg.MaxOnline {
+		if (st == nil || st.cancel == nil) && s.online() >= s.MaxOnline() {
 			return ErrMaxOnline
 		}
 		s.update(account, func(b *Bot) { b.Online, b.StopReason = true, "" })
@@ -1075,6 +1094,48 @@ func (s *Supervisor) SetLoginSpacing(ctx context.Context, d time.Duration) error
 		}
 		s.log.Info("login spacing set", "spacing", d)
 		return s.cfg.Registry.SetLoginSpacing(d)
+	})
+}
+
+// MaxOnline is the online cap in effect.
+func (s *Supervisor) MaxOnline() int { return int(s.maxOnline.Load()) }
+
+// Settings returns the settings in effect, every field set (the flags',
+// with the panel's saved ones in their place), and the saved ones: a field
+// saved is set.
+func (s *Supervisor) Settings(ctx context.Context) (effective, saved Settings, err error) {
+	err = s.request(ctx, func() error {
+		saved = s.cfg.Registry.Settings()
+		effective = s.cfg.Flags.Merge(saved)
+		return nil
+	})
+	return effective, saved, err
+}
+
+// SetSettings saves the fields patch sets and applies them while the bots
+// run: through ApplySettings to their owners, and the online cap here, which
+// refuses new spawns past it and logs no bot out. A value out of its flag's
+// bounds is ErrSetting, and nothing changes. Each change is logged at Info.
+func (s *Supervisor) SetSettings(ctx context.Context, patch Settings) error {
+	if err := patch.Validate(); err != nil {
+		return err
+	}
+	return s.request(ctx, func() error {
+		saved := s.cfg.Registry.Settings()
+		old := s.cfg.Flags.Merge(saved)
+		next := old.Merge(patch)
+		if s.cfg.ApplySettings != nil {
+			if err := s.cfg.ApplySettings(next); err != nil {
+				return err
+			}
+		}
+		if next.MaxOnline != nil {
+			s.maxOnline.Store(*next.MaxOnline)
+		}
+		changes(old, next, func(st Setting, was, now any) {
+			s.log.Info("setting changed", "setting", st.Name, "old", was, "new", now)
+		})
+		return s.cfg.Registry.SetSettings(saved.Merge(patch))
 	})
 }
 
