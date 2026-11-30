@@ -160,6 +160,16 @@ export interface Dashboard {
   running: number;
   max_online: number;
   metrics: Metrics | null;
+  /** Bots marked online whose run does not play, and why, grouped (botregistry.OutReason). */
+  out_bots: number;
+  out?: OutReason[];
+}
+
+/** Bots marked online with no run playing: their run state and the reason their last run ended. */
+export interface OutReason {
+  run: RunState;
+  reason: string;
+  bots: number;
 }
 
 /** A bot of a party or of the free pool (botregistry.PartyBot). */

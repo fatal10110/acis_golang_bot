@@ -74,6 +74,32 @@ export function Dashboard({ dash, samples, ask }: { dash: DashboardData | undefi
           <LoginSpacing dash={dash} />
         </div>
       </Card>
+      {dash.out_bots > 0 && (
+        <Card title={`Online but not running: ${dash.out_bots}`}>
+          <table className="w-full text-sm">
+            <thead>
+              <tr className="text-left text-xs text-slate-500 uppercase">
+                <th scope="col">State</th>
+                <th scope="col">Why the last run ended</th>
+                <th scope="col" className="text-right">
+                  Bots
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {(dash.out ?? []).map((o) => (
+                <tr key={`${o.run}:${o.reason}`} className="border-t border-slate-100 dark:border-slate-800">
+                  <td>
+                    <Badge tone={o.run === "halted" ? "red" : "amber"}>{o.run}</Badge>
+                  </td>
+                  <td className="break-all">{o.reason}</td>
+                  <td className="text-right tabular-nums">{o.bots}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </Card>
+      )}
       <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
         <Stat label="Online" value={`${dash.running} / ${dash.max_online}`} hint="running of the online cap" />
         <Stat label="Bots" value={dash.bots} hint="in the registry" />

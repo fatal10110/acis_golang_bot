@@ -192,6 +192,13 @@ A PC that sleeps or a home IP change leaves the bots' sessions on a dead line.
   The bot retries AccountInUse with backoff, at most 30 s apart, for 3 minutes from the first one,
   then stops as "account in use". After the server's ServerClose kick (another login took the
   account), the first AccountInUse stops it.
+- An outage of any length (connections refused, reset or timing out, a name that does not
+  resolve) stops no bot: each keeps trying on its own backoff, at most 5 minutes apart, through
+  the login gate. What keeps a bot out for good is the credential breaker: once it tripped, even
+  hours earlier while every bot played, each bot that drops ends at its next login and stays
+  halted until "resume logins". In `bots ui` every run end is logged with its reason and what
+  follows, the dashboard counts the bots marked online but not running with their reasons, and
+  after 10 minutes with no bot in the world one Error names how many are out and why.
 
 ## 6. GM control over the SSH tunnel
 
