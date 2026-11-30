@@ -32,12 +32,21 @@ const (
 var servitorField sync.Mutex
 
 // healPacks bounds the werewolf packs the GM spawns until the Warlock heals
-// its servitor, and healWait how long after a pack's last death the heal
-// may take: the fight's attack stance (the brain heals in combat only under
-// half of ServitorHealHP) and Servitor Heal's 4 s cast.
+// its servitor, healPack is a pack's size and healWait how long after a
+// pack's last death the heal may take: the fight's attack stance (the brain
+// heals in combat only under half of ServitorHealHP) and Servitor Heal's
+// 4 s cast. Transfer Pain goes on only once the summoner fights, after its
+// servitor's orders, and Kat the Cat kills a werewolf in about two seconds:
+// a pack of three lasts long enough for hits to land under it. A level 40
+// summoner outlives a pack of three at full HP (TestLiveServitorOrder), so
+// the GM heals it before each pack and whenever it drops under
+// healGuardHP percent.
 const (
-	healPacks = 3
-	healWait  = time.Minute
+	healPacks   = 4
+	healPack    = 3
+	healWait    = time.Minute
+	healGuardHP  = 50
+	healGuardGap = 3 * time.Second
 )
 
 // TestLiveServitorHeal runs a brain-run Warlock through a fight that hurts
@@ -48,8 +57,8 @@ const (
 // Cat as its summon, Wind Strike as its rotation and a ServitorHealHP of
 // 100; its row's Transfer Pain and Servitor Heal are the Warlock kit's. It
 // never walks (fatal10110/acis_golang#5589). Once its servitor is out the
-// GM spawns a pack of werewolves on it, the owner GM-healed before each
-// further pack: they hit the owner, Transfer Pain moves half of each hit
+// GM spawns packs of werewolves on it, the owner GM-healed before each
+// pack and under healGuardHP: they hit the owner, Transfer Pain moves half of each hit
 // onto the servitor, and once the fight is over the brain casts Servitor
 // Heal on the hurt servitor, seen live as the summoner's MagicSkillLaunched
 // on it. The summoner or its servitor dying fails the run.
@@ -125,13 +134,10 @@ func TestLiveServitorHeal(t *testing.T) {
 	t.Logf("%s summoned servitor %d (HP %d/%d)", f.name, o.servitor, o.hp, o.maxHP)
 
 	o.sentFrom = len(f.watch.Sent())
+	var guardAt time.Time
 	for pack := 1; pack <= healPacks && !o.healed; pack++ {
-		if pack > 1 {
-			if err := gm.Command(ctx, "heal "+f.name); err != nil {
-				t.Fatal(err)
-			}
-		}
-		for range orderPack {
+		healOwner(t, ctx, gm, f)
+		for range healPack {
 			mob, err := gm.Spawn(ctx, goraWerewolf)
 			if err != nil {
 				t.Fatal(err)
@@ -141,6 +147,13 @@ func TestLiveServitorHeal(t *testing.T) {
 		}
 		waitForBy(t, ctx, fmt.Sprintf("werewolf pack %d killed", pack), time.Now().Add(orderFight), func() bool {
 			o.scan(t, f.watch)
+			// One guard heal per healGuardGap: the bot's HP shows the last
+			// one only once its StatusUpdate is read.
+			if s := f.bot.Status(); hpUnder(s.HP, s.MaxHP, healGuardHP) && time.Since(guardAt) >= healGuardGap {
+				healOwner(t, ctx, gm, f)
+				guardAt = time.Now()
+				t.Logf("%s at HP %d/%d: healed by the GM", f.name, s.HP, s.MaxHP)
+			}
 			return o.allDead()
 		})
 		t.Logf("pack %d killed: %d Transfer Pain casts sent, servitor HP down to %d/%d, now %d",
@@ -155,6 +168,22 @@ func TestLiveServitorHeal(t *testing.T) {
 			f.name, o.servitor, healPacks, o.pains, o.lowest, o.maxHP, o.hp)
 	}
 	t.Logf("%s healed servitor %d (HP down to %d/%d)", f.name, o.servitor, o.lowest, o.maxHP)
+}
+
+// healOwner has the GM restore the summoner f's HP and MP, its servitor's
+// left as they are (network/admin_manage.go acts on the named creature
+// alone).
+func healOwner(t *testing.T, ctx context.Context, gm *GMClient, f *farmer) {
+	t.Helper()
+	if err := gm.Command(ctx, "heal "+f.name); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// hpUnder reports whether cur is under pct percent of maxV; never for an
+// unknown maximum.
+func hpUnder(cur, maxV int32, pct int64) bool {
+	return maxV > 0 && int64(cur)*100 < int64(maxV)*pct
 }
 
 // pollFor polls cond every half second until it holds, d passes or ctx
