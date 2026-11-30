@@ -30,7 +30,10 @@ const about: Record<string, { label: string; help: string }> = {
     help: "adena each merchant's valuables may sell for per session, apart from the store budget",
   },
   workshop_budget: { label: "Workshop budget", help: "adena each workshop's stores of its products may sell for per session" },
-  stores_per_town: { label: "Stores per town", help: "most bot stores open in one town at a time; lowering closes no store" },
+  stores_per_town: {
+    label: "Stores per town",
+    help: "most bot stores open in one town at a time; lowering closes no store; under 2 keeps no place for a workshop",
+  },
   store_spacing: { label: "Store spacing", help: "least distance between two bot stores, in game units; raising it closes no store" },
   ads_per_hour: {
     label: "Ads per hour",

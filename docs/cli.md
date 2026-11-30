@@ -272,7 +272,8 @@ the bots run, each inside its flag's bounds: `-commanders`, `-gm-min-level`, `-m
   value used. The page marks each value "saved in panel" or "from flag".
 - When a change applies: the commanders, the GM level and the ad limits at once; `-max-online` to
   new spawns (lowering it logs no bot out); the store limits to new stores (lowering them closes no
-  store); the budgets and `-servitor-lines` on each bot's next session.
+  store); the budgets and `-servitor-lines` on each bot's next session. As with the flag,
+  `-stores-per-town` under 2 keeps no place for a workshop: other stores may then fill a town.
 - Every change is logged at Info with the old and new value. No path, address or secret is a
   setting.
 

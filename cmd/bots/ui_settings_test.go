@@ -81,9 +81,9 @@ func TestUISavedSettingWinsOverFlag(t *testing.T) {
 	}
 }
 
-// TestLiveSettings: a change reaches the authority, the store registry and
+// TestUISettingsApplyWhileRunning: a change reaches the authority, the store registry and
 // the ad board at once, and each bot's next session.
-func TestLiveSettings(t *testing.T) {
+func TestUISettingsApplyWhileRunning(t *testing.T) {
 	o, err := parseUIFlags([]string{"-secret-file", "s", "-commanders", "5"}, io.Discard)
 	if err != nil {
 		t.Fatal(err)
