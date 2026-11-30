@@ -344,9 +344,9 @@ func (b *Brain) answerRoomInvite(now time.Time) (Action, bool) {
 		return roomAnswerAction(false), true
 	case v.waiting:
 		return roomAnswerAction(true), true
-	case b.cfg.PartyClaims.listTurn(now):
-		return Action{kind: actRoomRelist, payload: roomListAction().payload}, true
 	case now.Sub(inv.At) >= roomInviteLast:
+		// Checked before a list turn: a re-list this late would answer on
+		// the next tick, after the invitation lapsed.
 		v.invite.accept = false
 		if c := b.cfg.PartyClaims; c != nil {
 			if leader, _, ok := c.held(b.world.Self.ObjectID); ok && leader == inv.Requester {
@@ -354,6 +354,8 @@ func (b *Brain) answerRoomInvite(now time.Time) (Action, bool) {
 			}
 		}
 		return roomAnswerAction(false), true
+	case b.cfg.PartyClaims.listTurn(now):
+		return Action{kind: actRoomRelist, payload: roomListAction().payload}, true
 	}
 	return Action{}, false
 }

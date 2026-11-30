@@ -97,6 +97,26 @@ func TestRoomInviteNoListTurn(t *testing.T) {
 	}
 }
 
+// TestRoomInviteLateListTurn checks a list turn that frees up only after
+// roomInviteLast: the bot declines instead of re-listing, since the answer
+// after a re-list would go out on the next tick, after the invitation lapsed.
+func TestRoomInviteLateListTurn(t *testing.T) {
+	claims := NewPartyClaims()
+	b, out := roomBrain(t, selfID, claims)
+	handleAt(t, b, t0, ExAskJoinPartyRoom{Requester: "Lea"})
+	for d := time.Duration(0); d < roomInviteLast; d += time.Second {
+		claims.listTurn(at(d)) // another bot of the process takes every turn
+		promptStep(t, b, at(d))
+	}
+	late := roomInviteLast + roomListGap // the turn is free again
+	promptStep(t, b, at(late))
+	promptStep(t, b, at(late+time.Second))
+	wantFrames(t, out, roomDeclineFrame)
+	if n := claims.Held(); n != 0 {
+		t.Fatalf("%d claims held after the decline, want 0", n)
+	}
+}
+
 // TestRoomInviteThenParty checks an accepted invitation: the room it enters
 // is its requester's, and the requester's party invitation is accepted
 // within RoomPolicy.Wait, past the 15 s claim lapse.
