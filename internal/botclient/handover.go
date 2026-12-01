@@ -276,8 +276,14 @@ func (b *Brain) takesHandover(e marketHandover) bool {
 	if e.price <= 0 {
 		return b.learnable(e.recipe)
 	}
-	scroll := b.cfg.Travel.recipes[e.recipe].ScrollID
-	return b.buysScroll(scroll) && int64(b.carried(adenaID))-b.floor(tierWorkshop) >= int64(e.price)
+	return b.buysScroll(b.cfg.Travel.recipes[e.recipe].ScrollID) && b.salePays(e.price)
+}
+
+// salePays reports whether the workshop's adena past its workshop tier's
+// floor pays price: the claim's test, and again before the trade's add,
+// so the floor holds whatever the workshop spent since its claim.
+func (b *Brain) salePays(price int32) bool {
+	return int64(b.carried(adenaID))-b.floor(tierWorkshop) >= int64(price)
 }
 
 // ruleHandoverStore is the hand-over check of storeRules: a claim the
@@ -308,15 +314,15 @@ func (b *Brain) handoverHolds(now time.Time) bool {
 		if c.forced {
 			return false
 		}
+		if b.world.Recipes.Has(c.recipe) || b.carried(c.scroll) <= 0 || b.ws.refused[c.scroll] {
+			c.forced = true
+			b.ws.sessions.forceWorkshop()
+			return false
+		}
 		if c.pays > 0 && !slices.ContainsFunc(b.recipeScrolls()[c.scroll], b.learnable) {
 			// A bought scroll one craft level up: kept until the craft
 			// reaches it (spareScroll), no registration to wait for.
 			c.forced = true
-			return false
-		}
-		if b.world.Recipes.Has(c.recipe) || b.carried(c.scroll) <= 0 || b.ws.refused[c.scroll] {
-			c.forced = true
-			b.ws.sessions.forceWorkshop()
 			return false
 		}
 		return true
@@ -369,7 +375,8 @@ func (b *Brain) handoverTrade(now time.Time) (crafter, ok bool) {
 // customer adds its one scroll, takes nothing, and confirms only after the
 // crafter did; the crafter offers nothing, takes only one unit of the
 // claimed scroll in one row, and confirms once that row is in. In a sale
-// (#903) the crafter offers the price in one adena row, added first, and
+// (#903) the crafter offers the price in one adena row, added first and
+// only from adena past its floor (salePays), and
 // the customer takes only that row, of at least its price. Anything else,
 // a timeout or a fight cancels the trade.
 func (b *Brain) handoverStep(crafter bool, now time.Time) Action {
@@ -386,6 +393,9 @@ func (b *Brain) handoverStep(crafter bool, now time.Time) Action {
 		case pays <= 0 && len(t.Own) > 0, pays > 0 && len(t.Own) > 0 && !salePaid(t.Own, pays):
 			return tradeCancelAction()
 		case pays > 0 && t.added == 0:
+			if !b.salePays(pays) {
+				return tradeCancelAction()
+			}
 			for _, row := range t.Offerable {
 				if row.TemplateID == adenaID && row.Count >= pays {
 					return addTradeItemAction(TradeItem{ObjectID: row.ObjectID, TemplateID: adenaID, Count: pays})

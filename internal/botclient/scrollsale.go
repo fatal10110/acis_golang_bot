@@ -49,27 +49,25 @@ func (b *Brain) saleScroll(t int32) bool {
 	})
 }
 
-// firstSaleScroll is the lowest template of the carried sale scrolls, 0 for
-// none.
-func (b *Brain) firstSaleScroll() int32 {
-	var first int32
+// saleScrolls are the templates of the carried sale scrolls, lowest
+// first.
+func (b *Brain) saleScrolls() []int32 {
+	var out []int32
 	for _, it := range b.world.Inventory.Items {
-		if t := it.TemplateID; (first == 0 || t < first) && it.Count > 0 && b.saleScroll(t) {
-			first = t
+		if t := it.TemplateID; it.Count > 0 && !slices.Contains(out, t) && b.saleScroll(t) {
+			out = append(out, t)
 		}
 	}
-	return first
+	slices.Sort(out)
+	return out
 }
 
-// postScrollSale posts a sale hand-over of the first carried sale scroll
-// (firstSaleScroll) once per town visit (handoverRun.post) and reports
-// whether it did: the bot in a town of the board where another bot's
-// workshop listing names a Create Item level at most one below the
-// scroll's lowest recipe level (a workshop's buysScroll level) and lists
-// no workshop row of that recipe. Those owners are named; each claims only
-// a scroll it buys (buysScroll), so a post no one can take never holds the
-// customer in town (ruleHandover holds while it waits). The price is the
-// scroll's reference price, over the merchant's buy-back.
+// postScrollSale posts a sale hand-over of a carried sale scroll
+// (saleScrolls) once per town visit (handoverRun.post) and reports whether
+// it did: the bot in a town of the board, the lowest template some
+// workshop of the town may buy (saleOwners), so a scroll no one there
+// takes never keeps another from its sale. The price is the scroll's
+// reference price, over the merchant's buy-back.
 func (b *Brain) postScrollSale(now time.Time) bool {
 	h := &b.hand
 	if !h.post || !b.scrollSaleOn() {
@@ -79,10 +77,28 @@ func (b *Brain) postScrollSale(now time.Time) bool {
 	if !ok {
 		return false
 	}
-	scroll := b.firstSaleScroll()
-	if scroll == 0 {
-		return false
+	m, self := b.cfg.Travel, b.world.Self.ObjectID
+	for _, scroll := range b.saleScrolls() {
+		owners := b.saleOwners(scroll, town, now)
+		if len(owners) == 0 {
+			continue
+		}
+		recipe, price := b.recipeScrolls()[scroll][0], int32(m.prices[scroll])
+		id := b.cfg.Market.postHandover(self, recipe, town, owners, price, now)
+		h.post, h.id, h.sent, h.failed, h.handed, h.sale, h.price = false, id, time.Time{}, false, 0, scroll, price
+		b.cfg.log.Info("recipe scroll sale posted", "scroll", scroll, "price", price, "town", town, "owners", len(owners))
+		return true
 	}
+	return false
+}
+
+// saleOwners are the owners, sorted, of another bot's workshop listings in
+// town that name a Create Item level at most one below the lowest level of
+// the recipes scroll teaches (a workshop's buysScroll level) and list no
+// workshop row of them. The post names them; each claims only a scroll it
+// buys (buysScroll), so a post no one can take never holds the customer in
+// town (ruleHandover holds while it waits).
+func (b *Brain) saleOwners(scroll int32, town int, now time.Time) []int32 {
 	m, self := b.cfg.Travel, b.world.Self.ObjectID
 	recipes := b.recipeScrolls()[scroll]
 	level := m.recipes[recipes[0]].Level
@@ -98,15 +114,8 @@ func (b *Brain) postScrollSale(now time.Time) bool {
 			owners = append(owners, l.owner)
 		}
 	}
-	if len(owners) == 0 {
-		return false
-	}
 	slices.Sort(owners)
-	recipe, price := recipes[0], int32(m.prices[scroll])
-	id := b.cfg.Market.postHandover(self, recipe, town, owners, price, now)
-	h.post, h.id, h.sent, h.failed, h.handed, h.sale, h.price = false, id, time.Time{}, false, 0, scroll, price
-	b.cfg.log.Info("recipe scroll sale posted", "scroll", scroll, "price", price, "town", town, "owners", len(owners))
-	return true
+	return owners
 }
 
 // buysScroll reports whether the workshop buys recipe scroll t on sale:

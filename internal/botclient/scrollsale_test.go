@@ -87,6 +87,11 @@ func TestSaleScrollKept(t *testing.T) {
 		{name: "projects off", scroll: artisanScroll, edit: func(b *Brain) { b.persona.Project.Enabled = false }, want: true},
 		{name: "the open project's scroll", scroll: artisanScroll, edit: func(b *Brain) { openProject(b, artisanRecipe, t0) }},
 		{name: "a workshop", scroll: artisanScroll, edit: func(b *Brain) { b.persona.Workshop.TownMax = 1 }},
+		{name: "a clan member under a crafter", scroll: artisanScroll, edit: func(b *Brain) {
+			b.world.Clan.ID, b.persona.ClanMember = memberClan, true
+			b.cfg.CraftBoard = NewCraftBoard()
+			b.cfg.CraftBoard.Publish(memberClan, CrafterEntry{Bot: memberCrafty, Name: "crafter"})
+		}},
 		{name: "no reference price", scroll: artisanScroll, edit: func(b *Brain) { delete(b.cfg.Travel.prices, artisanScroll) }},
 	}
 	for _, tt := range tests {
@@ -100,6 +105,11 @@ func TestSaleScrollKept(t *testing.T) {
 				t.Fatalf("saleScroll %v, want %v", got, tt.want)
 			}
 			_, junk := b.junk()[saleScrollObj]
+			b.cfg.Travel.weights = map[int32]int32{tt.scroll: 30}
+			w := b.worn()
+			if b.stashes(b.world.Inventory.Items[saleScrollObj], &w) && tt.want {
+				t.Fatal("the weight stash takes a scroll kept for a sale")
+			}
 			if b.projectKeeps(tt.scroll) {
 				return
 			}
@@ -293,9 +303,15 @@ func TestScrollSaleTradeRefuses(t *testing.T) {
 		name       string
 		crafter    bool
 		own, other []TradeItem
+		offerable  []TradeItem
 		otherOk    bool
+		edit       func(b *Brain)
 		want       actionKind
 	}{
+		{name: "crafter: adds the price", crafter: true, offerable: []TradeItem{{ObjectID: 100, TemplateID: adenaID, Count: saleWsAdena}}, want: actTradeAdd},
+		{name: "crafter: no adena row to add", crafter: true, offerable: []TradeItem{{ObjectID: 100, TemplateID: adenaID, Count: salePrice - 1}}, want: actTradeCancel},
+		{name: "crafter: adena under its floor since the claim", crafter: true, offerable: []TradeItem{{ObjectID: 100, TemplateID: adenaID, Count: saleWsAdena}},
+			edit: func(b *Brain) { b.world.Inventory.Items[100] = adenaStack(salePrice) }, want: actTradeCancel},
 		{name: "crafter: the scroll in", crafter: true, own: []TradeItem{pay}, other: []TradeItem{scroll}, want: actTradeConfirm},
 		{name: "crafter: two scrolls", crafter: true, own: []TradeItem{pay}, other: []TradeItem{{ObjectID: 5, TemplateID: artisanScroll, Count: 2}}, want: actTradeCancel},
 		{name: "crafter: another item", crafter: true, own: []TradeItem{pay}, other: []TradeItem{{ObjectID: 6, TemplateID: projPart, Count: 1}}, want: actTradeCancel},
@@ -326,13 +342,75 @@ func TestScrollSaleTradeRefuses(t *testing.T) {
 				p.ws.handoverHolds(now)
 				b.hand.sent = now
 			}
-			b.world.Trade = Trade{PartnerID: hoCustomer, Own: tt.own, Other: tt.other, OtherOk: tt.otherOk, At: now, added: len(tt.own)}
+			b.world.Trade = Trade{PartnerID: hoCustomer, Offerable: tt.offerable, Own: tt.own, Other: tt.other, OtherOk: tt.otherOk, At: now, added: len(tt.own)}
 			if !tt.crafter {
 				b.world.Trade.PartnerID = selfID
+			}
+			if tt.edit != nil {
+				tt.edit(b)
 			}
 			if a := b.handoverStep(tt.crafter, now); a.kind != tt.want {
 				t.Fatalf("step %v, want %v", a.kind, tt.want)
 			}
 		})
+	}
+}
+
+// TestScrollSalePostSkipsUntaken checks that a carried sale scroll no
+// workshop of the town may buy keeps no other from its sale: the Falchion's
+// scroll, a lower template the workshop's listing already lists, is passed
+// over and the Artisan's Sword's posted.
+func TestScrollSalePostSkipsUntaken(t *testing.T) {
+	listed := marketListing{createItem: 3, craft: []marketCraftRow{{recipe: falchRecipe, product: falchion, fee: 100}}}
+	p := newSalePair(t, 3, listed)
+	cust := p.cust
+	cust.cfg.Travel.crystals[falchion] = crystalYield{grade: 2}
+	cust.world.Inventory.Items[0x10000d03] = lootStack(0x10000d03, falchScroll, 1)
+	if got := cust.saleScrolls(); !reflect.DeepEqual(got, []int32{falchScroll, artisanScroll}) {
+		t.Fatalf("sale scrolls %v, want both, lowest first", got)
+	}
+	if _, held := cust.ruleHandover(at(time.Second)); !held || cust.hand.sale != artisanScroll {
+		t.Fatalf("held %v hand-over %+v, want the Artisan's Sword's scroll posted", held, cust.hand)
+	}
+}
+
+// TestScrollSaleCustomerDrops checks that the customer's sale ends once
+// its scroll is gone, whatever took it: no hold on a post it cannot honor.
+func TestScrollSaleCustomerDrops(t *testing.T) {
+	p := newSalePair(t, 3, saleListing)
+	cust := p.cust
+	if _, held := cust.ruleHandover(at(time.Second)); !held || cust.hand.id == 0 {
+		t.Fatalf("hand-over %+v, want posted and held", cust.hand)
+	}
+	delete(cust.world.Inventory.Items, saleScrollObj)
+	if _, held := cust.ruleHandover(at(2 * time.Second)); held || cust.hand.id != 0 || cust.hand.sale != 0 {
+		t.Fatalf("held %v hand-over %+v, want the sale over", held, cust.hand)
+	}
+}
+
+// TestScrollSaleRegisters checks the workshop's part after a sale of a
+// scroll its craft reaches now: it holds out of any store until the
+// registration ends, as after a project hand-over, then forces a workshop
+// session.
+func TestScrollSaleRegisters(t *testing.T) {
+	p := newSalePair(t, 4, saleListing)
+	ws := p.ws
+	now := at(time.Second)
+	if _, ok := p.cust.ruleHandover(now); !ok {
+		t.Fatal("no post")
+	}
+	ws.store = storeState{kind: storeSell}
+	ws.world.Self.StoreType = 0
+	if !ws.handoverHolds(now) || ws.hand.pays != salePrice {
+		t.Fatalf("workshop hand %+v, want its claim of the sale", ws.hand)
+	}
+	ws.hand.traded = true
+	ws.world.Inventory.Items[0x2a01] = lootStack(0x2a01, artisanScroll, 1)
+	if !ws.handoverHolds(now) || ws.hand.forced {
+		t.Fatalf("workshop hand %+v, want held for the registration", ws.hand)
+	}
+	ws.world.Recipes.Dwarven = append(ws.world.Recipes.Dwarven, artisanRecipe)
+	if ws.handoverHolds(now) || !ws.hand.forced || !ws.ws.sessions.workshop {
+		t.Fatalf("workshop hand %+v sessions %+v, want the registration over and a workshop session forced", ws.hand, ws.ws.sessions)
 	}
 }

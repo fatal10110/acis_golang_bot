@@ -514,17 +514,20 @@ them to a merchant, a buy store, a valuables round or the weight stash. The open
 stays the project's.
 
 On a supply trip's arrival in a board town it posts a **sale hand-over** of one such scroll at its
-reference price. It names the owners of the town's workshop listings whose Create Item level is at
-most one below the recipe's and that list no row of it; every workshop listing carries its Create
-Item level for this.
+reference price: the lowest template that some workshop of the town may buy, so a scroll no one
+there takes never blocks another. It names the owners of the town's workshop listings whose Create
+Item level is at most one below the recipe's and that list no row of it; every workshop listing
+carries its Create Item level for this.
 
 A workshop in its town spell claims the post when it can register the scroll now or at its next
 craft level and its adena past the workshop tier's floor pays the price. The hand-over trade
 carries the price:
-- the crafter adds one adena row of the price first and confirms once the scroll is in;
+- the crafter adds one adena row of the price first, only while its adena past the floor still pays
+  it, and confirms once the scroll is in;
 - the customer confirms last, once that row is in.
 
-A scroll one craft level up stays carried until the craft reaches it (`spareScroll`). A buy store
+A scroll the craft reaches now is registered and forces a workshop session, as after a project
+hand-over. A scroll one craft level up stays carried until the craft reaches it (`spareScroll`). A buy store
 cannot take this role: it lists only templates its owner already carries. A scroll no workshop of
 the town takes stays carried; a sale to another town is backlog.
 
