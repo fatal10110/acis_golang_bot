@@ -749,8 +749,10 @@ func (b *Brain) ruleGear(now time.Time) (Action, bool) {
 	// (live_player.go clearNextIntentionLocked), so the piece would be
 	// refused below. A swing starts before the hit that sends
 	// AutoAttackStart (targeting.go startLiveAutoAttack), so InCombat
-	// does not cover it (#911).
-	if !b.persona.Gear.Equip || b.cfg.Travel == nil || self.Dead || self.InCombat || self.Moving(now) || self.Swinging(now) || self.Casting(now) || b.world.Trade.Open() {
+	// does not cover it (#911). Its own sit-down or stand-up defers the
+	// toggle the same way (item_skill_cast.go inPostureTransition), and the
+	// farm click after "rest" stands it up replaces it (#918).
+	if !b.persona.Gear.Equip || b.cfg.Travel == nil || self.Dead || self.InCombat || self.Moving(now) || self.Swinging(now) || self.Casting(now) || self.InTransition(now) || b.world.Trade.Open() {
 		return Action{}, false
 	}
 	if g.obj != 0 {
