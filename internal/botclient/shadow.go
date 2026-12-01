@@ -157,11 +157,23 @@ func (b *Brain) shadowWears(it Item, w *worn) bool {
 	return b.beatsAs(it, g, w, true)
 }
 
-// shadowToWear is the carried shadow weapon the gear errand wears next,
-// the zero Item for none: none while one is worn (its renewal waits for
-// its expiry, and each equip after the first costs a minute of mana), else
-// the best one that beats the worn permanent weapon (shadowWears).
+// shadowToWear is the carried shadow weapon the gear errand wears now
+// (shadowNext), the zero Item for none or for a bow the bot carries no
+// arrows of (bowWaits): it stays carried until the shop errand has bought
+// them (arrowWants, nextBowArrows).
 func (b *Brain) shadowToWear(w *worn) Item {
+	if it := b.shadowNext(w); it.ObjectID != 0 && !b.bowWaits(it) {
+		return it
+	}
+	return Item{}
+}
+
+// shadowNext is the carried shadow weapon the gear errand wears next, its
+// arrows aside, the zero Item for none: none while one is worn (its
+// renewal waits for its expiry, and each equip after the first costs a
+// minute of mana), else the best one that beats the worn permanent weapon
+// (shadowWears).
+func (b *Brain) shadowNext(w *worn) Item {
 	if b.isShadow(w[slotWeapon].TemplateID) {
 		return Item{}
 	}
@@ -313,7 +325,8 @@ func rowAdena(row datapack.MultisellRow) (int64, bool) {
 // 3, D58), false for none: with GearPolicy.Shadow and Equip, holding no
 // live shadow weapon (shadowsHeld), or only the worn one due for renewal
 // (renews); with no permanent weapon upgrade near (weaponNear); the best
-// shadow weapon, by score, that beats the permanent weapon (shadowWears),
+// shadow weapon, by score, that beats the permanent weapon (shadowWears)
+// and is no bow the shop errand never buys the arrows of (unarmedBow),
 // offered for adena alone on a list a spawned merchant opens at the bot's
 // level, its price before the castle tax paid from the adena past the
 // gear tier's floor and its weight under the half-speed band (loadFits).
@@ -340,7 +353,7 @@ func (b *Brain) rental(now time.Time) (shadowOffer, bool) {
 	var bestScore float64
 	for _, id := range slices.Sorted(maps.Keys(m.shadowWeapons)) {
 		it := Item{TemplateID: id}
-		if !b.shadowWears(it, &perm) || !b.loadFits(buyRow{Item: id, Count: 1}) {
+		if !b.shadowWears(it, &perm) || b.unarmedBow(id) || !b.loadFits(buyRow{Item: id, Count: 1}) {
 			continue
 		}
 		g := m.shadowWeapons[id]

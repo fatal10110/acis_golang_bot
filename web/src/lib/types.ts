@@ -363,6 +363,17 @@ export interface Inspection {
   penalties?: Penalties;
   effects?: InspectEffect[];
   valuables?: HeldValuable[];
+  shadow?: ShadowRental;
+}
+
+/** A worn shadow weapon: its mana left in minutes, the permanent weapon kept for its expiry, and whether the next visit renews it. */
+export interface ShadowRental {
+  id: number;
+  name: string;
+  mana_left: number;
+  kept?: number;
+  kept_name?: string;
+  renews?: boolean;
 }
 
 export interface Answer {
