@@ -250,9 +250,9 @@ a D target's scroll that drops in the band keeps its weight (#788).
   sells D-grade or better shots, so the stores are every non-clan bot's source of them. The
   targets' candidates hold the shots no spawned merchant sells (`workshopShot`), each target
   valued per craft (reference price × count, so 156 Soulshot D are worth 1560) times the demand weight:
-every customer whose wielded, next or goal weapon charges a shot no spawned merchant sells publishes
-that shot as a board demand piece (`demandShots`, #948), so the shot recipe's scroll is worth one
-craft per asking customer, up to `RecipeValueMax`, in the hunt and on the market. Beside the
+  every customer whose wielded, next or goal weapon charges a shot no spawned merchant sells
+  publishes that shot as a board demand piece (`demandShots`, #948), so the shot recipe's scroll is
+  worth one craft per asking customer, up to `RecipeValueMax`, in the hunt and on the market. Beside the
   `workshopCrafts` gear crafts, the workshop plans one craft per learned shot recipe **only when
   it holds the crystal**, carried or stored. A shot lacking its crystal is no material want at
   all: the shop errand, the buy store and the hunt never seek its crystal or ore

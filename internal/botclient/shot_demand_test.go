@@ -48,6 +48,44 @@ func TestDemandShots(t *testing.T) {
 	}
 }
 
+// TestDemandShotsGoal (#948): the weapons of the gear goal ask for their
+// shots too, beside the wielded one, and a shot that the wielded weapon and
+// a goal weapon (or two goal weapons) both charge is asked for once, at its
+// market cap and with the recipe making it.
+func TestDemandShotsGoal(t *testing.T) {
+	const notWeapon int32 = 12345
+	tests := []struct {
+		name   string
+		weapon int32
+		goal   []int32
+		want   []int32
+	}{
+		{name: "no-grade wielded, D-grade goal", weapon: ngSword, goal: []int32{dSword}, want: []int32{dSoulshot}},
+		{name: "wielded and goal charge the same shot", weapon: dSword, goal: []int32{dBlade}, want: []int32{dSoulshot}},
+		{name: "two goal weapons charge the same shot", weapon: ngSword, goal: []int32{dSword, dBlade}, want: []int32{dSoulshot}},
+		{name: "goal piece that is no weapon", weapon: ngSword, goal: []int32{notWeapon}},
+		{name: "no-grade wielded, no goal", weapon: ngSword},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			b := newShotBrain(t, classHumanFight, false, wielded(1, tt.weapon))
+			m := b.cfg.Travel
+			m.prices = map[int32]int32{dSoulshot: 10, dSpiritshot: 18, soulshotNoGrade: 7}
+			m.recipes = maps.Clone(shotRecipes)
+			b.persona.Market.MaxOverReference = 150
+			got := b.demandShots(tt.goal)
+			if !slices.Equal(got, tt.want) {
+				t.Fatalf("demandShots(%v) = %v, want %v", tt.goal, got, tt.want)
+			}
+			for _, id := range got {
+				if most, ok := b.marketCap(id, 0); !ok || most != 15 || b.recipeFor(id) != 20 {
+					t.Errorf("shot %d: cap %d (%v), recipe %d, want cap 15 and recipe 20", id, most, ok, b.recipeFor(id))
+				}
+			}
+		})
+	}
+}
+
 // TestShotDemandRecipeWorth (#948): a workshop without the Soulshot D
 // recipe values its scroll (1804) by the customers asking for the shot on
 // the market board: one craft's 156 shots (1560) times one plus their
