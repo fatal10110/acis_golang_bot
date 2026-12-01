@@ -172,6 +172,10 @@ type TravelMap struct {
 	// shadows are the shadow item templates (a mana Duration): never
 	// valuable.
 	shadows map[int32]bool
+	// multisells are the rows of the multisell lists a spawned NPC's
+	// dialog opens, by product template (indexMultisells): the gear
+	// multisell sources (docs/multisell.md).
+	multisells map[int32][]multisellSource
 }
 
 // gatekeeper is one spawned gatekeeper and its adena-priced standard
@@ -211,7 +215,9 @@ type destination struct {
 // ranges, the warehouse keepers, the craft recipes, the crystals gear
 // breaks into and the dye symbols, and the supply of every priced template,
 // computed with supply, the restart regions, and the priced templates'
-// names and stackability and the shadow items the valuables read.
+// names and stackability and the shadow items the valuables read, and the
+// multisell rows a spawned NPC's dialog opens, read from the html pages
+// of dp.HTMLDir.
 func NewTravelMap(dp *datapack.Datapack, supply SupplyConfig) *TravelMap {
 	m := &TravelMap{spawns: make(map[int32][]Point)}
 	m.shops, m.cheapest = indexShops(dp.BuyLists)
@@ -264,6 +270,7 @@ func NewTravelMap(dp *datapack.Datapack, supply SupplyConfig) *TravelMap {
 		}
 	}
 	m.spawnedSold = spawnedSold(m.shops, m.spawns)
+	m.multisells = indexMultisells(dp, m.spawns)
 	m.supply = indexSupply(dp, m.spawns, supply)
 	m.regions = indexRegions(dp.RestartPoints)
 	m.bosses = make(map[int32]bool)
