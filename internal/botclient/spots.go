@@ -701,8 +701,13 @@ func (b *Brain) claimSpot(cands []spotCand, now time.Time, here *navPoint) {
 			// here, and one it holds or farms beside it keeps, rather than
 			// teleport from one full spot to another. A pre-nuke mystic's
 			// starter trip (starterTrip) takes the onward count it had.
+			// A leader carrying a stranded member (carrying, #946) takes
+			// none: the member cannot pay the fee, so the party skips the
+			// jump and walks.
 			onward = b.trip.onward
-			b.planTrip(*here, now, party && len(cands) == 0 && !b.farmsBand())
+			if !party || !b.carrying() {
+				b.planTrip(*here, now, party && len(cands) == 0 && !b.farmsBand())
+			}
 		}
 		if b.trip.v.active() {
 			// A bot on a trip farms near its destination: it gives back the

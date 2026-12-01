@@ -172,7 +172,9 @@ func (b *Brain) arenaReady(now time.Time) bool {
 
 // ruleArena is the arena trip, a rule 9 errand after the supply trip: due
 // and ready, the bot releases its spot (as a supply trip, D16) and goes to
-// its arena (pickArena, arenaWalk); inside it by arenaEdge it holds every
+// its arena (pickArena, arenaWalk), unless that arena is out of walking
+// reach and its adena does not pay the fare there and the way back
+// (arenaPays, #947): then the trip is skipped until the next is due; inside it by arenaEdge it holds every
 // later rule while it stays (ruleArenaFight attacks), and leaves
 // (arenaLeave) after arenaAlone with no other player inside or arenaStay
 // in all. Walks are the walker's (goTo, the frame pacer); a gatekeeper trip
@@ -197,6 +199,12 @@ func (b *Brain) ruleArena(now time.Time) (Action, bool) {
 		from := b.world.Self.Position(now)
 		*t = arenaTrip{due: t.due, since: now, from: from}
 		b.pickArena(from, now)
+		if !t.gate && !b.onFoot(from, t.to) && !b.arenaPays(from, t.to) {
+			b.log.Info("arena: skipped, its adena pays no way back from the arena's town to a spot of its level",
+				"char_level", b.world.Self.Level, "adena", b.adena())
+			b.arenaEnd(now)
+			return Action{}, false
+		}
 		b.leaveSpot()
 	}
 	if t.leaving {
@@ -288,15 +296,37 @@ func (b *Brain) arenaWalk(now time.Time) (Action, bool) {
 }
 
 // planArena plans a gatekeeper trip toward the trip's arena from where the
-// bot stands (planPath) and marks the trip a gatekeeper's.
+// bot stands (planPath), only one that leaves it its way back (arenaPays),
+// and marks the trip a gatekeeper's.
 func (b *Brain) planArena(now time.Time) bool {
 	t := &b.pvp.arena
-	here, ok := b.locate(b.world.Self.Position(now))
-	if !ok || !b.planPath(here, now, []Point{t.to}, arenaLanding) {
+	at := b.world.Self.Position(now)
+	here, ok := b.locate(at)
+	if !ok || !b.arenaPays(at, t.to) || !b.planPath(here, now, []Point{t.to}, arenaLanding) {
 		return false
 	}
 	t.gate, t.gated = true, true
 	return true
+}
+
+// arenaPays reports whether the bot's adena pays a gatekeeper trip from
+// from to the arena at to and, on top of it, its way back from the
+// arena's town to a spot of its level (wayBack, #947), as tripTown pays a
+// gear town: the fare between the travel-map towns nearest each
+// (townFare) plus the way back. The home run left 33 PvP bots at the Aden
+// Coliseum, none of their level in walking reach and no fare left. Without
+// a travel map's towns nothing strands the bot.
+func (b *Brain) arenaPays(from, to Point) bool {
+	near, town := b.nearestTown(from), b.nearestTown(to)
+	if near == nil || town == nil {
+		return true
+	}
+	fare, ok := b.townFare(*near, *town)
+	if !ok {
+		return false
+	}
+	back, ok := b.wayBack(*town)
+	return ok && fare+back <= b.adena()
 }
 
 // arenaTeleported ends the arena trip on the bot's own loading-screen

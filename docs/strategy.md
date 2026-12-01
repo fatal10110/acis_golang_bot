@@ -1097,6 +1097,29 @@ A stranded bot gets three ways out, and the trips that stranded it keep its way 
   says so (`noSpotRoute`). On the owner's data all five #905 bots stay with that reason when
   broke (`TestOwnerTownStuck`), and take the trip with 20,000 adena, the pre-nuke orcs toward a
   starter spot.
+- **Through a party (#946).** The home run on `e6064ab` still had the five stranded with 125 to
+  1,037 adena. By the owner's decision a stranded bot is carried out by a party with a higher-level
+  leader: it volunteers for the party-matching rooms whatever its role, the organizer gives it first
+  to a party whose leader is above it within `MaxSpread`, and in that party the way-back checks no
+  longer take it out; its bot leader skips the gatekeeper trips it cannot pay and walks
+  ([rooms, stranding](parties/rooms.md#stranding)). With no party it stays in town with its reason.
+  `TestOwnerTownStranded` replays the five with their adena as Damage bots.
+
+Every rule that starts a trip either keeps the way back or is exempt (#947):
+
+| Trip | Way back |
+| --- | --- |
+| Spot trip (`planTrip`, `starterTrip`) | exempt: it lands by a spot of the bot's level, its goal |
+| Far walk (`claimFar`) | exempt: on foot to a spot of its level along a safe route |
+| Join member following its leader's gatekeeper trip | `wayBack` at the landing (`partyTripEvent`); fee only for a carried member |
+| Party member led on foot | `strandsAt` at the leader (`partyStrandTick`, #933); not for a carried member |
+| Gear goal's town, multisell town (`tripTown`) | `wayBack` on top of the fare |
+| Supply trip | toward the gear goal's town (`towardGoal`, chosen by `tripTown`), else the town nearest the bot at its spot; a gatekeeper fallback only to a town that farms (`planTown`, `farmsNear`) |
+| Town bot's hop (`planHop`) | only to a town that farms (`hopFarms`) |
+| Arena trip (`ruleArena`, `planArena`) | out of walking reach, `wayBack` from the arena's town on top of the fare (`arenaPays`) |
+| Hunt (`ruleHunt`) | exempt: on foot, at players in sight off town ground, no fare spent |
+| Siege (`ruleSiege`) | exempt: on foot into its own castle's battlefield (the castle town's gatekeepers refuse it while the siege runs), no fare spent |
+| Olympiad entry (`ruleOlympiadEntry`) | exempt: the server ports the bot back where it stood (`olympiad_match.go`, saved location) |
 
 ## Pacing
 

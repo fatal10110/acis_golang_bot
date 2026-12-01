@@ -688,7 +688,7 @@ func (b *Brain) handle(batch []Event, now time.Time) error {
 		b.leaderEvent(ev, now)
 		b.slotPartyEvent(ev, now)
 		b.spotJoinEvent(ev, inParty)
-		b.partyEndEvent(member, now)
+		b.partyEndEvent(inParty, member, now)
 		b.partyClaimEvent(ev)
 		b.inviteEvent(ev)
 		b.roomEvent(ev, now)

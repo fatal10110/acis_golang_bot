@@ -29,8 +29,12 @@ func (g *group) add(c *Candidate) {
 // size is the party size grouping fills to.
 func (pl *planner) size() int { return min(max(pl.p.Size, 2), MaxSize) }
 
+// carries reports c a stranded candidate (#946) below g's leader: g carries it out, and takes it
+// first.
+func carries(g *group, c *Candidate) bool { return c.Stranded && c.Level < g.lead.Level }
+
 // fits reports c a member of g: in its leader's town within MaxTravel, within Band of every bot
-// member, banned with none.
+// member (MaxSpread for one g carries: the party's exp band), banned with none.
 func (pl *planner) fits(g *group, c *Candidate) bool {
 	if c.Town == nil || g.lead.Town == nil || *c.Town != *g.lead.Town {
 		return false
@@ -39,8 +43,12 @@ func (pl *planner) fits(g *group, c *Candidate) bool {
 	if dist2(c.Position, g.lead.Position) > reach {
 		return false
 	}
+	band := pl.p.Band
+	if carries(g, c) {
+		band = max(band, pl.p.MaxSpread)
+	}
 	for _, l := range g.levels {
-		if d := l - c.Level; d > pl.p.Band || -d > pl.p.Band {
+		if d := l - c.Level; d > band || -d > band {
 			return false
 		}
 	}
@@ -52,18 +60,19 @@ func (pl *planner) fits(g *group, c *Candidate) bool {
 	return true
 }
 
-// nearest is the candidate of pool nearest g's leader that is unused, wanted and fits, nil for
-// none.
+// nearest is the candidate of pool that is unused, wanted and fits g, nil for none: one g carries
+// (carries, #946) before any other, then the nearest g's leader.
 func (pl *planner) nearest(g *group, pool []*Candidate, used map[string]bool, want func(*Candidate) bool) *Candidate {
 	var best *Candidate
 	var bestD int64
+	var bestCarried bool
 	for _, c := range pool {
 		if used[c.Account] || !want(c) || !pl.fits(g, c) {
 			continue
 		}
-		d := dist2(c.Position, g.lead.Position)
-		if best == nil || d < bestD || d == bestD && c.Account < best.Account {
-			best, bestD = c, d
+		d, carried := dist2(c.Position, g.lead.Position), carries(g, c)
+		if best == nil || carried && !bestCarried || carried == bestCarried && (d < bestD || d == bestD && c.Account < best.Account) {
+			best, bestD, bestCarried = c, d, carried
 		}
 	}
 	return best
@@ -71,10 +80,12 @@ func (pl *planner) nearest(g *group, pool []*Candidate, used map[string]bool, wa
 
 // group forms new parties and fills short ones (composition.md, "Grouping") from the eligible
 // bots with a known name in no party, holding no slot, with no order pending and none refused
-// (never resent), not cooling down. Damage candidates from the highest level down each take the
-// nearest free healer, else are healerless; the first FormPerPass groups and the short auto
-// parties then, in the same order, take the nearest free Support candidate, else the nearest
-// healerless Damage candidate. A waiting group's members are neither; a short party takes one
+// (never resent), not cooling down. Damage candidates from the highest level down, but a
+// stranded one, each take the nearest free healer, else are healerless; the first FormPerPass
+// groups and the short auto parties then, in the same order, take the nearest free stranded
+// candidate below their leader (carries, #946), else the nearest free Support candidate, else the
+// nearest healerless Damage candidate. A candidate a group carries comes first at every pick
+// and may stand MaxSpread below. A waiting group's members are neither; a short party takes one
 // member a pass.
 func (pl *planner) group() {
 	if pl.st.AutoOff {
@@ -98,7 +109,8 @@ func (pl *planner) group() {
 	var groups []*group
 	var healerless []*Candidate
 	for _, d := range free {
-		if d.Preset != PresetFarmer {
+		// A stranded farmer leads none: it waits for a party above it to carry it.
+		if d.Preset != PresetFarmer || d.Stranded {
 			continue
 		}
 		g := &group{lead: d, accounts: []string{d.Account}, levels: []int32{d.Level}, take: size - 1}
@@ -140,7 +152,10 @@ func (pl *planner) group() {
 			if g.take <= 0 || len(g.accounts) >= size {
 				continue
 			}
-			c := pl.nearest(g, free, used, support)
+			c := pl.nearest(g, free, used, func(c *Candidate) bool { return carries(g, c) })
+			if c == nil {
+				c = pl.nearest(g, free, used, support)
+			}
 			if c == nil {
 				c = pl.nearest(g, healerless, used, anyone)
 			}
