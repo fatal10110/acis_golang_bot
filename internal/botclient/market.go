@@ -348,6 +348,16 @@ func (b *Brain) marketWants() []want {
 	}
 	goal, _ := b.gearGoal()
 	for _, id := range goal {
+		if b.viaDual(id) {
+			// Made at list 1001: its missing Crystal D from a store, once
+			// the adena past the gear floor pays the rest too
+			// (dualWants buys the weapons after).
+			o, _ := b.dualOffer(id)
+			if o.short > 0 && o.cost <= int64(b.carried(adenaID))-b.floor(tierGear) {
+				out = append(out, want{buyRow: buyRow{Item: crystalD, Count: int32(o.short)}, tier: tierGear})
+			}
+			continue
+		}
 		out = append(out, want{buyRow: buyRow{Item: id, Count: 1}, tier: tierGear})
 	}
 	for _, r := range b.chainLacks(false) {

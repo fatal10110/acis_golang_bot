@@ -540,7 +540,7 @@ func (b *Brain) startShop(now time.Time) bool {
 	// The gear goal's merchant first when the gear tier is first: the
 	// piece the trip came for (gearTown) before the tier's others.
 	var best shopVisit
-	if g := b.shopGoal(); len(g) > 0 {
+	if g := b.merchantGoal(b.shopGoal()); len(g) > 0 {
 		if goal := slices.DeleteFunc(slices.Clone(first), func(r buyRow) bool { return !slices.Contains(g, r.Item) }); len(goal) > 0 {
 			best = pick(goal, false)
 		}
