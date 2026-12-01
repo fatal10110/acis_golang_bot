@@ -124,6 +124,42 @@ describe("InspectView", () => {
     expect(screen.queryByText("Shadow weapon")).not.toBeInTheDocument();
   });
 
+  it("shows a workshop's empty book and its targets' missing scrolls with their sources", () => {
+    const workshop = {
+      targets: [
+        {
+          product: 2414,
+          name: "Full Plate Helmet",
+          recipe: 1,
+          learned: false,
+          value: 90000,
+          scroll: 2300,
+          scroll_name: "Recipe: Full Plate Helmet",
+          sources: [
+            { npc: 20557, name: "Ogre", level: 38, chance: 0.5, spoil: true },
+            { npc: 20556, name: "Giant Monster Eye", level: 42, chance: 0.030000000000000002 },
+          ],
+        },
+        { product: 2302, name: "Silver Axe", recipe: 2, learned: false, value: 80000, scroll: 2303 },
+        { product: 70, name: "Claymore", recipe: 3, learned: true, value: 1200 },
+      ],
+      book: { dwarven: 0, common: 0, dwarven_room: 20, common_room: 10 },
+      farms: true,
+    };
+    const { rerender } = render(<InspectView inspection={{ ...fresh, workshop }} />);
+    expect(screen.getByText("Workshop")).toBeInTheDocument();
+    expect(row("Recipe book")).toBe("empty, farming to level up");
+    expect(row("Full Plate Helmet")).toBe(
+      "Recipe: Full Plate Helmet missing; Ogre (level 38, 0.5% spoil), Giant Monster Eye (level 42, 0.03% drop)",
+    );
+    expect(row("Silver Axe")).toBe("item #2303 missing; no monster drops it");
+    expect(screen.queryByText("Claymore")).not.toBeInTheDocument();
+    rerender(<InspectView inspection={{ ...fresh, workshop: { targets: [], book: { dwarven: 3, common: 1, dwarven_room: 20, common_room: 10 } } }} />);
+    expect(row("Recipe book")).toBe("3/20 dwarven, 1/10 common");
+    rerender(<InspectView inspection={fresh} />);
+    expect(screen.queryByText("Workshop")).not.toBeInTheDocument();
+  });
+
   it("shows an offline and an unresponsive bot", () => {
     const { rerender } = render(<InspectView inspection={{ state: "offline" }} />);
     expect(screen.getByText(/The bot is offline/)).toBeInTheDocument();

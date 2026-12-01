@@ -138,6 +138,15 @@ the spell. A town spell begins on the trip's arrival and runs, in order:
    walker, `workshopStepTimeout` at most; a walk that ends unreachable or times out is given up and
    the sessions go on where the bot stands.
 
+**Farm path (#901, owner decision 2026-12-01).** A workshop whose book holds no recipe of a
+target and has no scroll it can register within reach (carried or in its private warehouse,
+learnable now and not refused this session, or a posted sale hand-over naming it that it would
+claim) farms like a farmer to level up (`workshopFarms`): its hunting spell's end sends it home on
+no workshop supply trip (`huntOver`), and a town spell it starts anyway (a farmer's supply trip, a
+death) runs the look, the stock and the craft step, then ends at the sessions step as soon as no
+store session has work (`sessionsIdle`) instead of idling until the spell's end. Its craft levels
+bring its targets' scrolls within reach of its hunt (section 3); no scroll is seeded.
+
 **Rule placement.** Rule 9 errand `workshop`, after `craft` in `playRules` (`rules.go:690-700`).
 It never sends a warehouse or recipe packet itself: it queues a private warehouse request (section
 1.1) and leaves scrolls to `ruleRecipe`, both earlier in the rule list, so they run on the next
@@ -187,8 +196,9 @@ Create Item too low, already known) are stock to sell (Q5). Book room is the rec
 Spot choice (`claimSpot`) gains a **hunt value** among the spots that already fit (level band and
 the model). For each spot monster and each **DROP** category of its datapack list (a per-NPC drop
 index on `TravelMap`, built beside `indexKillValues`, `earn.go:17-45`, which already weighs
-category × drop × mean count but keeps only aggregates; spoil categories are left out, see the
-datapack facts), the expected
+category × drop × mean count but keeps only aggregates), and each **SPOIL** category for a bot
+whose kit spoils and sweeps (`spoilsKills`: the workshop's Dwarven Fighter kit casts Spoil on a
+fresh target from 10, Artisan and Warsmith keep it; #901), the expected
 count per kill of each wanted item is category chance × drop chance × mean count; times the
 model's kills per hour at that spot; times the item's value (reference price; a recipe scroll at
 its target's value, capped by `RecipeValueMax`). Wanted items are the targets' recipe scrolls
@@ -209,6 +219,20 @@ with no hunt value keeps today's order. The hunt never picks a spot the model re
 a held spot (the spot registry is unchanged), and still earns XP: the crafter has to reach 49 for a
 level 6 recipe. Raid and grand bosses are never in the spot registry
 (`internal/datapack/spots.go:87`), so the Temper's raid drop is not hunted.
+
+Rates and the spoil (#901): both kinds count at `RateDropItems` 1, the server's level penalty
+(`dropShare`) cuts both (`S/model/item/reward.go` `RollKillReward` rolls every category with it),
+and a SPOIL category counts by the chance the kill ends spoiled (`spoilKill`). One cast lands at
+`spoilLands`, the server's `MagicSuccessRate` in `S/skill/formulas/rate.go`: a 1 % resist up to
+the skill's `magicLvl` + `lvlDepend`, growing 16.6 % a level past it, 99 % at most. A resisted
+Spoil is cast again at the skill's reuse (10 s for Spoil) while the monster lives, so a fight of
+the model's kill time holds 1 + kill time / reuse casts, rounded down. Spoil level 1 (`magicLvl`
+10) lands about one cast in three on the level 38 Ogre (about 60 % over a 15 s fight) and one in
+a hundred from level 45.
+The C-grade scrolls drop from monsters of level 40-45 and the Silver Axe's is spoil only (Ogre,
+38), so they enter a workshop's fitting spots from about level 40; a 0.03 % drop of a C scroll then
+moves the choice whenever no spot in reach is worth more an hour. No level gate is added: below 40
+a D target's scroll that drops in the band keeps its weight (#788).
 
 ### 4. Pricing (persona defaults, D6; Q3)
 
@@ -572,6 +596,13 @@ no_adena|no_mp|silent}` for the orders the bot places as a customer, at the orde
 `market_peeks_total` per peek visit started. A workshop's own orders show in the inspect view, not
 in `market_orders_total`, so two bots of ours on both sides of an order count it once.
 
+The workshop part also shows the book's state (#901): `farms` while the workshop is on the farm
+path (section 1), and for each target not learned its missing scroll by name with its sources, the
+monsters whose DROP or SPOIL categories name it, from the datapack (name, level and the chance in
+percent a kill, category × drop chance; six at most, the likeliest first). The panel's inspect
+renders them in a "Workshop" section: the book ("empty" with no recipe) and one row per missing
+scroll.
+
 ## Owner questions
 
 All answered **as recommended** (owner, 2026-11-29, D57); the design above already assumes each
@@ -642,8 +673,9 @@ recommended answer.
   so not filed as a server gap.
 - **Recipe scrolls are on no spawned NPC's list**: the datapack's choice, not a server gap; the
   hunt and the stores are this plan's answer.
-- **Spoil sources** of recipes and parts are out of the workshop's hunt (Spoil level 1 only). A
-  spoiler persona feeding buy stores is backlog.
+- **Spoil sources** of recipes and parts count in the hunt of a bot that spoils (section 3), by
+  the chance its Spoil casts of the fight land: Spoil level 1 for the workshop line, which seldom lands past level
+  40. A spoiler persona feeding buy stores is backlog.
 - Crystal C (140 per Full Plate) comes only from crystallizing C-grade gear, and Crystal D (one per
   Soulshot D craft) only from D-grade gear; throughput stays low until enough graded gear
   circulates. That is the economy, not a defect.

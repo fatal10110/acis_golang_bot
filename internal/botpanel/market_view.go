@@ -1,6 +1,7 @@
 package botpanel
 
 import (
+	"fmt"
 	"time"
 
 	"github.com/fatal10110/acis_golang_bot/internal/botclient"
@@ -13,6 +14,10 @@ type workshopView struct {
 	Targets []targetView   `json:"targets"`
 	Lacks   []materialView `json:"lacks"`
 	Book    bookView       `json:"book"`
+	// Farms is set while the workshop levels like a farmer: no target's
+	// recipe in its book and no scroll it can register within reach
+	// (#901).
+	Farms bool `json:"farms,omitempty"`
 	// Store is the kind of the opening or open store: sell, products, buy
 	// or manufacture; empty for none, and Gain the adena it has brought in
 	// since its list went out.
@@ -23,13 +28,27 @@ type workshopView struct {
 	Session sessionView `json:"session"`
 }
 
-// targetView is one product the workshop aims at.
+// targetView is one product the workshop aims at; for one not learned,
+// its missing scroll and the monsters that scroll comes from.
 type targetView struct {
-	Product int32  `json:"product"`
-	Name    string `json:"name"`
-	Recipe  int32  `json:"recipe"`
-	Learned bool   `json:"learned"`
-	Value   int64  `json:"value"`
+	Product    int32        `json:"product"`
+	Name       string       `json:"name"`
+	Recipe     int32        `json:"recipe"`
+	Learned    bool         `json:"learned"`
+	Value      int64        `json:"value"`
+	Scroll     int32        `json:"scroll,omitempty"`
+	ScrollName string       `json:"scroll_name,omitempty"`
+	Sources    []sourceView `json:"sources,omitempty"`
+}
+
+// sourceView is a monster a missing scroll comes from: its name and level
+// and the scroll's chance in percent a kill, of a spoiled kill for a spoil.
+type sourceView struct {
+	NPC    int32   `json:"npc"`
+	Name   string  `json:"name"`
+	Level  int     `json:"level"`
+	Chance float64 `json:"chance"`
+	Spoil  bool    `json:"spoil,omitempty"`
 }
 
 // materialView is a count of a template.
@@ -87,11 +106,22 @@ func workshopViewOf(w *botclient.WorkshopInspection, cat *Catalog) *workshopView
 		Targets: make([]targetView, 0, len(w.Targets)),
 		Lacks:   make([]materialView, 0, len(w.Lacks)),
 		Book:    bookView{Dwarven: w.Dwarven, Common: w.Common, DwarvenRoom: w.DwarvenRoom, CommonRoom: w.CommonRoom},
-		Store:   w.Store, Gain: w.Gain,
+		Farms:   w.Farms, Store: w.Store, Gain: w.Gain,
 		Session: sessionView{Sales: w.Sales, Bought: w.Bought, Spent: w.Spent, Orders: w.Orders, Fees: w.Fees},
 	}
 	for _, t := range w.Targets {
-		v.Targets = append(v.Targets, targetView{Product: t.Product, Name: cat.itemName(t.Product), Recipe: t.Recipe, Learned: t.Learned, Value: t.Value})
+		tv := targetView{Product: t.Product, Name: cat.itemName(t.Product), Recipe: t.Recipe, Learned: t.Learned, Value: t.Value}
+		if !t.Learned && t.Scroll != 0 {
+			tv.Scroll, tv.ScrollName = t.Scroll, cat.itemName(t.Scroll)
+			for _, s := range t.Sources {
+				name := s.Name
+				if name == "" {
+					name = fmt.Sprintf("npc #%d", s.NPC)
+				}
+				tv.Sources = append(tv.Sources, sourceView{NPC: s.NPC, Name: name, Level: s.Level, Chance: s.Chance, Spoil: s.Spoil})
+			}
+		}
+		v.Targets = append(v.Targets, tv)
 	}
 	for _, m := range w.Lacks {
 		v.Lacks = append(v.Lacks, materialView{ID: m.TemplateID, Name: cat.itemName(m.TemplateID), Count: m.Count})

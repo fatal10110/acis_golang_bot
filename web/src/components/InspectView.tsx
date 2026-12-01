@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { time, type ClassNames } from "../lib/format";
-import type { HeldValuable, InspectEffect, Inspection, ShadowRental } from "../lib/types";
+import type { HeldValuable, InspectEffect, Inspection, ShadowRental, WorkshopState, WorkshopTarget } from "../lib/types";
 import { named, Paperdoll } from "./Paperdoll";
 
 function Row({ label, children }: { label: string; children: ReactNode }) {
@@ -43,9 +43,23 @@ export function shadowOf(r: ShadowRental): string {
   return `${r.mana_left} min of mana left${kept}${r.renews ? ", renewed at the next visit" : ""}`;
 }
 
+/** bookOf is a workshop's recipe book: its pages' recipes and places, "empty" with none, and the farm path. */
+export function bookOf(w: WorkshopState): string {
+  const b = w.book;
+  const pages = b.dwarven + b.common === 0 ? "empty" : `${b.dwarven}/${b.dwarven_room} dwarven, ${b.common}/${b.common_room} common`;
+  return `${pages}${w.farms ? ", farming to level up" : ""}`;
+}
+
+/** scrollOf is a target's missing scroll and the monsters it comes from, the likeliest first. */
+export function scrollOf(t: WorkshopTarget): string {
+  const scroll = t.scroll_name || `item #${t.scroll}`;
+  const sources = (t.sources ?? []).map((s) => `${s.name} (level ${s.level}, ${Number(s.chance.toPrecision(3))}% ${s.spoil ? "spoil" : "drop"})`);
+  return `${scroll} missing; ${sources.length > 0 ? sources.join(", ") : "no monster drops it"}`;
+}
+
 /**
  * InspectView is a bot's inventory, worn gear as a paperdoll with its vitals and penalties, effects, held valuables and
- * shadow weapon rental as its inspect answered them; classNames name its class.
+ * shadow weapon rental, and a workshop's recipe book with its targets' missing scrolls, as its inspect answered them; classNames name its class.
  */
 export function InspectView({ inspection: v, classNames }: { inspection: Inspection; classNames?: ClassNames }) {
   if (v.state === "offline") return <p className="text-sm text-slate-500">The bot is offline: no live data to show.</p>;
@@ -111,6 +125,20 @@ export function InspectView({ inspection: v, classNames }: { inspection: Inspect
         <Section title="Shadow weapon">
           <dl>
             <Row label={v.shadow.name}>{shadowOf(v.shadow)}</Row>
+          </dl>
+        </Section>
+      )}
+      {v.workshop && (
+        <Section title="Workshop">
+          <dl>
+            <Row label="Recipe book">{bookOf(v.workshop)}</Row>
+            {v.workshop.targets
+              .filter((t) => !t.learned && t.scroll)
+              .map((t) => (
+                <Row key={t.product} label={t.name}>
+                  {scrollOf(t)}
+                </Row>
+              ))}
           </dl>
         </Section>
       )}
