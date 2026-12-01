@@ -243,7 +243,7 @@ func supportPart(part RolePart, attacks ...int32) RolePart {
 var (
 	// clericKit (CL): the healers' heals; Wind Strike on the leader's
 	// target; Might, Shield, Wind Walk, Acumen on the mystic members and
-	// Concentration; Resurrection from 20, cast by ruleRaise in a bot party.
+	// Concentration; Resurrection from 20, cast by ruleRaise in any party.
 	clericKit = ClassKit{
 		Skills: []int32{
 			skillHeal, skillBattleHeal, skillGroupHeal, skillMight, skillShield, skillWindWalk,
