@@ -86,10 +86,14 @@ type GearPolicy struct {
 	// ShotFactor multiplies a weapon's score where Equip and Buy compare it
 	// with the wielded one, when the bot can keep it charged and not the
 	// other: a shot source has shots of its grade for the class (a spawned
-	// merchant), or the bot carries ShopPolicy's restock minimum of them,
-	// any while it wields a weapon firing the same shots (shotsBacked). So a
-	// no-grade weapon with shots beats a D-grade one without them until the
-	// D one's score wins on its own. 1 or less compares scores alone.
+	// merchant, the clan's crafters for a clan member, or a sell store of
+	// the market within the bot's price cap: shotSources), or the bot
+	// carries ShopPolicy's restock minimum of them, any while it wields a
+	// weapon firing the same shots (shotsBacked). No spawned merchant sells
+	// D-grade or better shots, so with no other source a no-grade weapon
+	// with shots beats a D-grade one without them until the D one's score
+	// wins on its own, as it should: an uncharged weapon hits for half.
+	// 1 or less compares scores alone.
 	ShotFactor float64
 	// SetBonus values a complete armor set (armorSets.xml) at its pieces'
 	// score times one plus this fraction, the set shield's too while it is

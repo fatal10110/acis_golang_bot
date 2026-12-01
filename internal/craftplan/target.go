@@ -17,14 +17,15 @@ type Target struct {
 	// Learned reports Recipe is in the book. A target not learned is a
 	// recipe target: Scroll is what to hunt or buy.
 	Learned bool
-	// Value is Product's reference price times its demand weight.
+	// Value is one craft's worth: Product's reference price times the
+	// count the recipe makes times its demand weight.
 	Value int64
 }
 
 // Targets lists, best value first, every product of gear made by a recipe
 // whose level the crafter's craft level reaches now or at its next level.
 // gear maps each candidate product (the caller's weapon and armor
-// templates; craftplan has no item kinds) to its demand weight from the
+// templates, and the shots it sells; craftplan has no item kinds) to its demand weight from the
 // market board, 1 for a product nobody asks for. A product made by several
 // recipes is one target: a recipe in the book first, then the surer one,
 // then the lower id.
@@ -47,7 +48,7 @@ func Targets(in Input, gear map[int32]int64) []Target {
 		}
 		t := Target{
 			Product: r.Product.ItemID, Recipe: r.ID, Scroll: r.ScrollID, Learned: book[r.ID],
-			Value: int64(in.Prices[r.Product.ItemID]) * weight,
+			Value: int64(in.Prices[r.Product.ItemID]) * int64(r.Product.Count) * weight,
 		}
 		old, seen := best[t.Product]
 		if seen && (old.Learned && !t.Learned || old.Learned == t.Learned && rate[t.Product] >= r.SuccessRate) {

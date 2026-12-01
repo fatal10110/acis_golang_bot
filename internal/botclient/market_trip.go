@@ -149,13 +149,16 @@ func (b *Brain) boardListings(now time.Time) {
 	b.priceListings()
 }
 
-// workshopBuys are a workshop's own market buys (tierWorkshop, D54),
-// planned at planWorkshopWants: lacks are its crafts' shortfall and
-// carriedAt what it carried of each then, scrolls its recipe targets'
-// scrolls. It is owned by the brain goroutine.
+// workshopBuys are a workshop's own buys (tierWorkshop, D54), planned at
+// planWorkshopWants: lacks are its crafts' shortfall the market errand
+// buys, ore its shot crafts' shortfall a spawned merchant sells, which the
+// shop errand buys (workshopOre), and carriedAt what it carried of each
+// then; scrolls its recipe targets' scrolls. It is owned by the brain
+// goroutine.
 type workshopBuys struct {
 	next      time.Time
 	lacks     []datapack.Ingredient
+	ore       []datapack.Ingredient
 	carriedAt map[int32]int32
 	scrolls   []want
 }
@@ -165,9 +168,13 @@ type workshopBuys struct {
 // the best workshopCrafts learned targets (craftplan.Targets on the board's
 // demand, workshopGear) lack from what it carries and stores, each chain
 // checked against the stock the ones before it leave (as workshopStock);
-// and the scroll of each target not learned that it neither carries nor
-// stores and whose book page has room, at most at the target's capped
-// value (recipeWorth). Nothing before the private warehouse was looked at.
+// beside those, one craft of each learned shot target (workshopShot) whose
+// crystal the stock holds, its ore a spawned merchant sells for the shop
+// errand (ore), so no ore is bought for a crystal the workshop lacks and no
+// crystal is bought for a shot; and the scroll of each target not learned
+// that it neither carries nor stores and whose book page has room, at most
+// at the target's capped value (recipeWorth). Nothing before the private
+// warehouse was looked at.
 func (b *Brain) planWorkshopWants(now time.Time) {
 	c := &b.ws.buys
 	if !b.workshops() || now.Before(c.next) {
@@ -186,7 +193,7 @@ func (b *Brain) planWorkshopWants(now time.Time) {
 	in := b.workshopInput(carried, stock)
 	left := in
 	left.Inventory, left.Stock = maps.Clone(carried), maps.Clone(stock)
-	lacks := make(map[int32]int32)
+	lacks, ore := make(map[int32]int32), make(map[int32]int32)
 	planned := make(map[bool]int) // scrolls planned per book page, by dwarven
 	crafts := 0
 	for _, t := range craftplan.Targets(in, b.workshopGear()) {
@@ -197,14 +204,17 @@ func (b *Brain) planWorkshopWants(now time.Time) {
 			}
 			continue
 		}
-		if crafts == workshopCrafts {
+		shot := b.workshopShot(t.Product)
+		if crafts == workshopCrafts && !shot {
 			continue
 		}
 		need, ok := craftplan.Shortfall(left, craftplan.DefaultConfig(), t.Recipe, 1)
-		if !ok || need.Exhausted {
+		if !ok || need.Exhausted || b.shotWithoutCrystal(t.Product, need.Lacks) {
 			continue
 		}
-		crafts++
+		if !shot {
+			crafts++
+		}
 		for _, g := range need.Takes {
 			id, n := g.ItemID, int64(g.Count)
 			from := min(n, left.Inventory[id])
@@ -212,14 +222,22 @@ func (b *Brain) planWorkshopWants(now time.Time) {
 			left.Stock[id] = max(0, left.Stock[id]-(n-from))
 		}
 		for _, g := range need.Lacks {
-			if g.ItemID != adenaID {
+			switch {
+			case g.ItemID == adenaID:
+			case shot && b.cfg.Travel.spawnedSold[g.ItemID]:
+				ore[g.ItemID] += g.Count
+			default:
 				lacks[g.ItemID] += g.Count
 			}
 		}
 	}
-	c.carriedAt = make(map[int32]int32, len(lacks))
+	c.carriedAt = make(map[int32]int32, len(lacks)+len(ore))
 	for _, id := range slices.Sorted(maps.Keys(lacks)) {
 		c.lacks = append(c.lacks, datapack.Ingredient{ItemID: id, Count: lacks[id]})
+		c.carriedAt[id] = b.carried(id)
+	}
+	for _, id := range slices.Sorted(maps.Keys(ore)) {
+		c.ore = append(c.ore, datapack.Ingredient{ItemID: id, Count: ore[id]})
 		c.carriedAt[id] = b.carried(id)
 	}
 }
@@ -249,6 +267,22 @@ func (b *Brain) scrollWant(t craftplan.Target, stock map[int32]int64, planned ma
 // SpotPolicy.RecipeValueMax.
 func (b *Brain) recipeWorth(t craftplan.Target) int64 {
 	return min(t.Value, b.persona.Spots.RecipeValueMax)
+}
+
+// workshopOre are the shop errand's workshop tier rows (planWorkshopWants):
+// the shot crafts' ore a spawned merchant sells, each less what the bot
+// carries of it over what it carried then. The merchant's base price bounds
+// what a row costs; the workshop's own adena above the tier's floor pays,
+// never the clan's (D19).
+func (b *Brain) workshopOre() []buyRow {
+	c := &b.ws.buys
+	var out []buyRow
+	for _, g := range c.ore {
+		if n := g.Count - max(b.carried(g.ItemID)-c.carriedAt[g.ItemID], 0); n > 0 {
+			out = append(out, buyRow{Item: g.ItemID, Count: n})
+		}
+	}
+	return out
 }
 
 // workshopWants are the workshop tier's wants (planWorkshopWants): each

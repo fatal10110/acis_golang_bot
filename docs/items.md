@@ -65,6 +65,16 @@ wrong.
    (31075), list 300511 is the GM shop, and no multisell has them. They come only from Dwarven
    recipes or other players' stores. So from 20, a bot with a D weapon has no shots, while the
    best no-grade weapon with shots might hit harder.
+
+   The gear errand's shot factor (`GearPolicy.ShotFactor`, `shots.go` `shotValues`) weighs this:
+   a weapon counts as charged only when a shot source has its grade's shots (`shotSources`) or
+   the bot carries them. The sources are a spawned merchant, the clan's crafters for a clan member
+   (`clanShots`), and a sell store the market lists within the bot's price cap (`marketShots`,
+   #879: the listing cache, the market board's sell listings of every registry town and the
+   stores read in sight). The workshop crafts Soulshot D and Spiritshot D from the Crystal D it
+   crystallizes and ore a grocer sells, and lists them
+   ([`crafter-market.md`](crafter-market.md) section 4). With no source, the no-grade weapon with
+   shots stays, which is correct.
 2. **Mystics buy plain spiritshots.** Grocers also sell Blessed Spiritshots (3947, no grade, in 29
    lists), the kind casters use. Finding 1's grade problem applies to them too.
 3. **Farmers never restock or go home.** A spot is usually farther than 8000 from a merchant's
@@ -116,7 +126,7 @@ server. The gaps are in data and spawns, not in code.
 | Shots per charge are the weapon's `soulshots` / `spiritshots` count (a random roll can lower the soulshot count). | `model/item/shots.go:59-65`, `data/xml/item.go:275-276` |
 | Beginner shots 5789/5790 have no grade (they fit only no-grade weapons) and cannot be sold or traded. | `items/5700-5799.xml:1014-1035` |
 | Expertise (239) is free, granted at 20/40/52/61/76 even with `AutoLearnSkills` off. | `classes/*.xml` (cost 0); `model/actor/player/template.go:203-224` |
-| D-grade and higher shots: only list 5720 (unspawned Sales Cat 31075) and the GM list 300511 sell them, and no multisell does. Dwarven recipes make them at Create Item 2 (Artisan, class 56). | `buyLists.xml:10871,16366`; `recipes.xml:22,319,325` |
+| D-grade and higher shots: only list 5720 (unspawned Sales Cat 31075) and the GM list 300511 sell them, and no multisell does. Dwarven recipes make them at Create Item 2 (Artisan, class 56): Soulshot D (recipe 20) from 3 Soul Ore (1785) and a Crystal D, 156 a craft; Spiritshot D (317) from 3 Spirit Ore (3031) and a Crystal D, 100 a craft. Grocers sell both ores (Soul Ore 288-375, Spirit Ore 460-600). | `buyLists.xml:10871,16366,395-396`; `recipes.xml:22,319,325` |
 | Spawned grocers sell 1060, 1061, 734 (Haste), 735 (Alacrity), 6035 (Magic Haste), 736 (SoE), and no-grade 1835, 2509, 3947. 1539, 728 and 5591/5592 are not on any spawned list. | `buyLists.xml` (lists 14, 20-23, ...) |
 | HP potions: 10 s reuse, and the stronger heal-over-time replaces the weaker (`hp_recover`). | `items/1000-1099.xml:492`, `skills/2000-2099.xml:251` |
 | Buff potions: 500 ms reuse, 1200 s effect. Alacrity (skill 2012) is `attack_time_down` order 1, the same type as Haste (1086) and Haste for Beginners (4327, Newbie Guide). Magic Haste (2169) is `casting_time_down`, the same type as Acumen (1085) and Acumen for Beginners (4329). The higher order wins. Some skills give the order per level through a `#stackOrder` table (Haste 1086, Magic Haste 2169), so the order depends on the effect's level. | `skills/2000-2099.xml:127`, `skills/2100-2199.xml:714,725`, `skills/1000-1099.xml:1548,1566,1586`, `skills/4300-4399.xml` (4327 order 2, 4329 order 4) |
