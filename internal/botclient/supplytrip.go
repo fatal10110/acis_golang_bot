@@ -1,6 +1,9 @@
 package botclient
 
-import "time"
+import (
+	"slices"
+	"time"
+)
 
 const (
 	// supplyCheck is how often a farmer at its spot reads the supply trip's
@@ -303,7 +306,8 @@ func (b *Brain) onFoot(at, town Point) bool {
 
 // planTown plans the supply trip's gatekeeper trip from where the bot
 // stands (planPath): the cheapest path whose last teleport lands in the
-// trip's town, else in any town of the travel map, within Travel.MaxPrice
+// trip's town, else in any town of the travel map within Wander of a spot
+// of its level (farmsNear, #915: none that strands it), within Travel.MaxPrice
 // and the adena carried, and after Travel.Gap since the last trip unless a
 // landing on the way plans the next teleport. It reports whether it planned
 // one, and marks the trip a gatekeeper's.
@@ -316,7 +320,8 @@ func (b *Brain) planTown(now time.Time) bool {
 	onward := tr.onward
 	if !b.planPath(here, now, []Point{v.town}, storeTownRadius) {
 		tr.onward = onward
-		if !b.planPath(here, now, b.towns, storeTownRadius) {
+		farms := slices.DeleteFunc(slices.Clone(b.travelTowns()), func(t Point) bool { return !b.farmsNear(t) })
+		if len(farms) == 0 || !b.planPath(here, now, farms, storeTownRadius) {
 			return false
 		}
 	}

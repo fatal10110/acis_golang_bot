@@ -1067,6 +1067,37 @@ following its leader. A rotating town bot's hop (`planHop`) takes it only to a t
 `SpotPolicy.Wander` of a spot of its level (`hopFarms`), so the hop no longer strands it where its
 farming spells find nothing, and one already stranded hops back once it can pay.
 
+A stranded bot gets three ways out, and the trips that stranded it keep its way back (#915):
+
+- **No trip strands it.** No death lines were logged for the five, and every spot of levels 1-9
+  lies in a restart region whose town has a spot of that level within Wander. So dying at a
+  fitting spot never strands a bot. Three other trips can leave a low-level bot in a town it
+  cannot farm from:
+  - a join member following its leader's gatekeeper trip, which is the likely path of the three
+    support bots;
+  - the gear goal's town (#880), whose way back was "paid from the floor";
+  - the supply trip's fallback to any town.
+
+  Each now keeps the way back. `farmsNear` says whether a spot of the bot's level lies within
+  Wander of a place. `wayBack` is 0 where one does, else the least fare from the nearest town to
+  a town that farms. A member follows the leader's teleport only if its adena pays the fee and
+  the way back, else it leaves the party where it stands. The gear goal's town is paid only on
+  top of the way back. The supply trip falls back only to a town that farms.
+- **Starter trips.** An orc mystic under 7 (pre-nuke) that has no starter spot in walking reach
+  plans a gatekeeper trip to one (`starterTrip`). The trip's tiers carry the fit, so the starter
+  spot is the goal. It runs after `claimStarter`, so a bot with a starter spot nearby never
+  teleports away from it.
+- **Route-aware far walk.** A solo bot with no spot within Wander, no trip and no fallback walks
+  to a fitting spot up to `SpotPolicy.FarWalk` (120,000) away, nearest first (`claimFar`). It
+  does so only when the walker's route there (`Hierarchy.Route`) keeps every leg out of the aggro
+  range of any spot whose aggressive monsters are above the fit's bound (level plus
+  `aggroAbove`). Each spot's route is planned once and the verdict is kept for the bot's level
+  and place. A pick plans at most three new routes, so a stranded bot covers its candidates over
+  its next picks. When every route it found crosses such a spot, the bot stays and the reason
+  says so (`noSpotRoute`). On the owner's data all five #905 bots stay with that reason when
+  broke (`TestOwnerTownStuck`), and take the trip with 20,000 adena, the pre-nuke orcs toward a
+  starter spot.
+
 ## Pacing
 
 Nothing new is sent faster than today. Every cast still waits for its own `MagicSkillUse` or

@@ -120,7 +120,8 @@ type Status struct {
 	// travels to one or Stuck says why: "no spot: <reason>", a party
 	// member following its leader, a town spell, the town preparation, or
 	// its latest pick finding every spot of its level in reach full, none
-	// in walking reach nor by a trip its adena pays, or no place on the
+	// in walking reach nor by a trip its adena pays (and every far walk to
+	// one past Wander unsafe, claimFar, #915), or no place on the
 	// navigation.
 	NoSpot string
 	// Leader is the party leader's name, the bot's own when it leads, and
@@ -342,19 +343,23 @@ func hasSkill(skills map[int32]KnownSkill, id int32) bool {
 	return ok
 }
 
+// travelTowns are the travel map's towns (Brain.towns, filled on first
+// use), none without a travel map.
+func (b *Brain) travelTowns() []Point {
+	if b.towns == nil && b.cfg.Travel != nil {
+		b.towns = b.cfg.Travel.Towns()
+	}
+	return b.towns
+}
+
 // nearestTown is the town of the travel map nearest to at, nil without a
 // travel map or towns.
 func (b *Brain) nearestTown(at Point) *Point {
-	if b.cfg.Travel == nil {
-		return nil
-	}
-	if b.towns == nil {
-		b.towns = b.cfg.Travel.Towns()
-	}
+	towns := b.travelTowns()
 	var best *Point
-	for i := range b.towns {
-		if best == nil || dist2D(at, b.towns[i]) < dist2D(at, *best) {
-			best = &b.towns[i]
+	for i := range towns {
+		if best == nil || dist2D(at, towns[i]) < dist2D(at, *best) {
+			best = &towns[i]
 		}
 	}
 	if best == nil {

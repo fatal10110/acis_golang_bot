@@ -17,10 +17,13 @@ import "time"
 // heads (nearestTown, the one walkHome reaches) when that town sells the
 // goal (townSells), or no town of the travel map does. Else it is the town
 // selling the goal its gatekeepers take the bot to for the least adena
-// (townFare), and that fare is paid from the adena too: the way back is the
-// spot rule's trip, paid from the floor like any other. A goal no town the
+// (townFare), and that fare is paid from the adena too, with the way back
+// to a spot of its level (wayBack, #915): a town with none within Wander
+// keeps the fare from there to one that has, so the purchase does not leave
+// a low-level bot broke in a town it cannot farm from. A goal no town the
 // gatekeepers reach sells (no fare within Travel.MaxPrice, or a bot with
-// karma, which takes no gatekeeper) is not paid.
+// karma, which takes no gatekeeper), or sold only in towns with no way
+// back, is not paid.
 //
 // With no gear goal paid, the trip goes to a list's NPC instead: a shadow
 // rental due, then a planned exchange ready (multisellTown, #913, #925).
@@ -63,9 +66,11 @@ func (b *Brain) goalTown() (Point, bool) {
 // fare there: the zero point and no fare for the town nearest where the
 // bot stands or heads (nearestTown) when it sells everything (townSells),
 // else the town selling it its gatekeepers take the bot to for the least
-// adena (townFare). The fare is below 0, the town the zero point, for no
-// such town within Travel.MaxPrice, or for a bot with karma, which takes
-// no gatekeeper. sold reports whether a town sells it, false too with no
+// adena (townFare), its way back to a spot of its level (wayBack, #915)
+// counted in the fare: a low-level bot is not left broke in a town it
+// cannot farm from. The fare is below 0, the town the zero point, for no
+// such town within Travel.MaxPrice, none with a way back, or for a bot
+// with karma, which takes no gatekeeper. sold reports whether a town sells it, false too with no
 // town at all.
 func (b *Brain) tripTown(sellers [][]Point) (town Point, fare int64, sold bool) {
 	near := b.nearestTown(b.world.Self.move.to)
@@ -81,8 +86,12 @@ func (b *Brain) tripTown(sellers [][]Point) (town Point, fare int64, sold bool) 
 			continue
 		}
 		sold = true
-		if f, ok := b.townFare(*near, t); ok && (fare < 0 || f < fare) {
-			town, fare = t, f
+		f, ok := b.townFare(*near, t)
+		if !ok {
+			continue
+		}
+		if back, ok := b.wayBack(t); ok && (fare < 0 || f+back < fare) {
+			town, fare = t, f+back
 		}
 	}
 	if fare < 0 || b.world.Self.Karma > 0 {

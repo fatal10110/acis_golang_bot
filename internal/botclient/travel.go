@@ -706,14 +706,40 @@ type tripLabel struct {
 // dearer its path.
 func (b *Brain) planTrip(here navPoint, now time.Time, full bool) {
 	r, p, w := b.cfg.Spots, &b.persona.Spots, b.spotWeight()
-	tiers := []func(int) bool{func(i int) bool { return r.hasRoomFor(i, w) }}
+	lo, hi, _ := b.fitBand()
+	band := func(i int) bool { return b.spotFitsBand(&r.spots[i], lo, hi, now) }
+	tiers := []func(int) bool{func(i int) bool { return band(i) && r.hasRoomFor(i, w) }}
 	if full && p.Overflow {
-		tiers = append(tiers, func(i int) bool { return r.withinLimit(i, w) })
+		tiers = append(tiers, func(i int) bool { return band(i) && r.withinLimit(i, w) })
 	}
 	if full && p.Beside {
-		tiers = append(tiers, func(int) bool { return true })
+		tiers = append(tiers, band)
 	}
 	b.planPath(here, now, nil, 0, tiers...)
+}
+
+// starterTrip is planTrip for a pre-nuke mystic (starterMode, #915) that
+// fits no spot by the model and has no starter spot in walking reach
+// (claimStarter found none): its goal is a starter spot (starterFits) with
+// room for it under the cap, else, with SpotPolicy.Overflow, within the
+// spot's limit, so an orc mystic under 7 left in a town far from its
+// village takes the gatekeeper back to one. It reports whether it planned
+// a trip.
+//
+// onward is the trip's onward count before planTrip took it: a landing on
+// the way plans the next teleport at once (travelTrip.onward).
+func (b *Brain) starterTrip(here navPoint, now time.Time, onward int) bool {
+	if !b.starterMode() {
+		return false
+	}
+	r := b.cfg.Spots
+	b.trip.onward = onward
+	starter := func(i int) bool { return b.starterFits(&r.spots[i], now) }
+	tiers := []func(int) bool{func(i int) bool { return starter(i) && r.hasRoomFor(i, 1) }}
+	if b.persona.Spots.Overflow {
+		tiers = append(tiers, func(i int) bool { return starter(i) && r.withinLimit(i, 1) })
+	}
+	return b.planPath(here, now, nil, 0, tiers...)
 }
 
 // planPath is planTrip's search, its goal a fitting spot that one of
@@ -837,15 +863,15 @@ func (b *Brain) planPath(here navPoint, now time.Time, towns []Point, within flo
 }
 
 // tripSpots pushes the walks from destination l to the spots within reach
-// (squared, straight line) of it that fit the bot's level (a leader: its
-// bot members' band, fitBand), are not avoided, pass fits (planTrip's tier:
-// room for its weight, spotWeight, under the cap first) and lie in its SCC.
+// (squared, straight line) of it that are not avoided, pass fits (planTrip's
+// tier: the bot's level, a leader its bot members' band, fitBand, with room
+// for its weight, spotWeight, under the cap first; starterTrip's: a starter
+// spot) and lie in its SCC.
 func (b *Brain) tripSpots(l tripLabel, reach int64, walk func(float64) float64, now time.Time, fits func(int) bool, push func(tripLabel)) {
 	r, v := b.cfg.Spots, &b.spot
-	lo, hi, _ := b.fitBand()
 	for i := range r.spots {
 		sp := &r.spots[i]
-		if v.avoid.held(i, now) || !b.spotFitsBand(sp, lo, hi, now) || !fits(i) ||
+		if v.avoid.held(i, now) || !fits(i) ||
 			horizontal2(l.p.at, Point{X: sp.Center.X, Y: sp.Center.Y}) > reach {
 			continue
 		}
