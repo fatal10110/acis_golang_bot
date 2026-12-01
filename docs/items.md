@@ -536,6 +536,12 @@ grocer lists).
   - A set's bonus is the value its set skill adds (and its shield skill with the shield worn), so a
     Demon set (−270 max HP) is worth less than a Doom Robe set to a low-HP dark mystic;
     `Gear.SetBonus` only adds its fraction of the stat score as a tie-break.
+  - Armor (shield to feet) compares whole wardrobes: a piece is worn when the arrangement the bot
+    would end in scores above the one it wears, a set's bonus gained and one lost counted on both
+    sides (`armorGain`), and a set plan beats both what the bot wears and what it would wear piece
+    by piece (#944). The comparison is antisymmetric, so the bot settles on one wardrobe: a
+    stronger single chest that breaks a complete set is worn only when the wardrobe after it beats
+    the set's.
   - Armor kinds come from the class (`GearClass.Armor`) and the race profile
     (`RaceProfile.MysticArmor`): an orc mystic's Support build may wear light armor once it knows
     Light Armor Mastery (from 7) and heavy armor once it knows Heavy Armor Mastery (from 14), when
@@ -564,6 +570,12 @@ grocer lists).
   unanswered too (#928): a swing the server starts before its Attack reaches the bot defers the
   first UseItem, and the bot's next click replaces it. That is at most one extra UseItem per
   template per session.
+- A piece the gear errand takes off for another (and the legs under full armor, the shield under
+  a two-handed weapon) is not put back in the session while the bot's inventory (each object's
+  template, count and enchant, worn or not), level and class are what they were at the take-off
+  (#944): a purchase, loot, sale or the shots a fight spends free it, wearing does not. A put-back
+  the guard holds is a comparison that flipped with nothing changed: it is logged once per pair as
+  a WARN naming both templates, and costs one swap instead of a UseItem every decision.
 
 ### 7. Supply trip and preparation
 

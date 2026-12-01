@@ -451,6 +451,92 @@ type gearState struct {
 	// planning is set while planGear runs: the keep set it asks
 	// (plannedExchange) reads the last plan kept instead of planning again.
 	planning bool
+	// off are the templates ruleGear took off for another piece, each with
+	// the stamp (gearStamp) it was taken off at: it is not put back while
+	// that stamp holds, so a comparison that flips with nothing changed
+	// costs one swap, not a loop (#944).
+	off map[int32]gearStamp
+	// looped are the put-backs off held, by the template held and the one
+	// worn over it: each is warned of once.
+	looped map[[2]int32]bool
+}
+
+// gearStamp is what a gear take-off is held against (gearState.off): the
+// bot's class and level, and what it carries, worn or not (each object's
+// template, count and enchant), so a level or class change, and buying,
+// looting, selling, enchanting, losing or spending anything (the shots a
+// weapon's score counts among them, shotValues) frees it. Wearing and
+// taking off change none of it.
+type gearStamp struct {
+	class, level int32
+	inv          uint64
+}
+
+// gearStamp is the bot's gear stamp now.
+func (b *Brain) gearStamp() gearStamp {
+	st := gearStamp{class: b.world.Self.ClassID, level: b.world.Self.Level}
+	for _, it := range b.world.Inventory.Items {
+		// An order-free sum of a mix of each object (splitmix64's).
+		x := uint64(uint32(it.ObjectID))<<32 | uint64(uint32(it.TemplateID))
+		x += uint64(it.Count)*0x9e3779b97f4a7c15 + uint64(uint32(it.Enchant))*0xd6e8feb86659fd93
+		x = (x ^ x>>30) * 0xbf58476d1ce4e5b9
+		x = (x ^ x>>27) * 0x94d049bb133111eb
+		st.inv += x ^ x>>31
+	}
+	return st
+}
+
+// tookOff records the worn pieces ruleGear takes off wearing gear gi over
+// w (gearState.off): the one in its slot, the legs under full armor, the
+// shield under a two-handed weapon.
+func (b *Brain) tookOff(gi *gearItem, w *worn) {
+	s := slotOf(gi.part)
+	off := []Item{w[s]}
+	switch gi.part {
+	case partFullArmor:
+		off = append(off, w[slotLegs])
+	case partLRHand:
+		off = append(off, w[slotShield])
+	}
+	g := &b.gear
+	var st gearStamp
+	for _, it := range off {
+		if it.ObjectID == 0 {
+			continue
+		}
+		if g.off == nil {
+			g.off = make(map[int32]gearStamp)
+		}
+		if st == (gearStamp{}) {
+			st = b.gearStamp()
+		}
+		g.off[it.TemplateID] = st
+	}
+}
+
+// putsBack reports whether wearing carried item it, gear gi, over w puts
+// back a piece ruleGear took off at stamp st (gearState.off): it is held,
+// and warned of once per pair as a loop the comparison let through. A
+// take-off whose stamp no longer holds is dropped.
+func (b *Brain) putsBack(it Item, gi *gearItem, w *worn, st gearStamp) bool {
+	g := &b.gear
+	at, ok := g.off[it.TemplateID]
+	if !ok {
+		return false
+	}
+	if at != st {
+		delete(g.off, it.TemplateID)
+		return false
+	}
+	over := w[slotOf(gi.part)].TemplateID
+	if pair := [2]int32{it.TemplateID, over}; !g.looped[pair] {
+		if g.looped == nil {
+			g.looped = make(map[[2]int32]bool)
+		}
+		g.looped[pair] = true
+		b.log.Warn("gear loop held: a piece the gear errand took off would go back on", "template", it.TemplateID, "over", over)
+	}
+	return true
 }
 
 // sent records a gear UseItem that went out at now.
@@ -565,9 +651,9 @@ func (b *Brain) beatsBy(it Item, w *worn, carried bool) bool {
 }
 
 // beatsPiece is beatsBy for it alone: the scores of it and the worn piece,
-// and for armor the bonus of the set the bot wears with it against the
-// worn set's (setBonus), so a piece that breaks a set must beat its bonus
-// too.
+// and for armor the arrangement the bot wears with it against w
+// (armorGain), a set's bonus gained and one lost counted, so a piece that
+// breaks a set must beat its bonus too.
 func (b *Brain) beatsPiece(it Item, w *worn, carried bool) bool {
 	g, ok := b.gearItem(it.TemplateID)
 	return ok && b.beatsAs(it, g, w, carried)
@@ -628,6 +714,20 @@ func (b *Brain) beatsAs(it Item, g gearItem, w *worn, carried bool) bool {
 	if s == slotWeapon && len(class.Weapons) > 0 && !slices.Contains(class.Weapons, c.kind) {
 		return b.leavesUnlisted(g, w, &class)
 	}
+	if s >= slotShield && s <= slotFeet {
+		// Armor: the arrangement it ends in against w (armorGain), full
+		// armor taking the legs off (wearing).
+		if c.kind != g.kind {
+			return false
+		}
+		if l := w[slotLegs]; g.part == partFullArmor && l.ObjectID != 0 {
+			if _, ok := b.gearItem(l.TemplateID); !ok {
+				return false
+			}
+		}
+		next := wearing(w, it, &g)
+		return b.armorGain(&next, w) > 0
+	}
 	gs, cs := b.pieceScore(w, &g, it), b.pieceScore(w, &c, cur)
 	gain, value := gs, cs
 	switch {
@@ -657,20 +757,9 @@ func (b *Brain) beatsAs(it Item, g gearItem, w *worn, carried bool) bool {
 		}
 	case c.kind != g.kind:
 		return false
-	case g.part == partFullArmor && c.part == partChest && w[slotLegs].ObjectID != 0:
-		// Full armor replaces the legs too.
-		legs, ok := b.gearItem(w[slotLegs].TemplateID)
-		if !ok {
-			return false
-		}
-		value += b.pieceScore(w, &legs, w[slotLegs])
 	}
 	if s == slotWeapon {
 		gain, value = b.shotValues(id, cur.TemplateID, gs, cs, gain, value, carried)
-	} else if s >= slotShield && s <= slotFeet {
-		next := wearing(w, it, &g)
-		gain += b.setBonus(&next)
-		value += b.setBonus(w)
 	}
 	return gain > value
 }
@@ -749,8 +838,10 @@ func (b *Brain) wearsNext(it Item) bool {
 // room for, is used once more after the bot's swing, cast or posture
 // transition ends (retried), and is refused for good when the server
 // ignores that too. So each template is used at most twice more than it is
-// worn: the retry is one extra UseItem per template per session. The frame
-// pacer bounds the rest.
+// worn: the retry is one extra UseItem per template per session. A piece it
+// takes off for another is not put back while the bot's inventory, level
+// and class hold (gearState.off), so no two pieces swap forever (#944). The
+// frame pacer bounds the rest.
 func (b *Brain) ruleGear(now time.Time) (Action, bool) {
 	g, self := &b.gear, &b.world.Self
 	// Never while moving: a weapon used during a cast's approach is
@@ -815,12 +906,19 @@ func (b *Brain) ruleGear(now time.Time) (Action, bool) {
 	}
 	var best Item
 	var bestG gearItem
+	var st gearStamp
+	if len(g.off) > 0 {
+		st = b.gearStamp()
+	}
 	class := b.gearClass()
 	for _, it := range b.world.Inventory.Items {
 		if !b.upgrade(it, &w) || b.bowWaits(it) {
 			continue
 		}
 		gi, _ := b.gearItem(it.TemplateID)
+		if b.putsBack(it, &gi, &w, st) {
+			continue
+		}
 		if best.ObjectID == 0 || cmp.Or(cmp.Compare(slotOf(gi.part), slotOf(bestG.part)), cmp.Compare(b.pieceScore(&w, &bestG, best), b.pieceScore(&w, &gi, it)), cmp.Compare(class.weaponRank(gi.kind), class.weaponRank(bestG.kind)), cmp.Compare(it.ObjectID, best.ObjectID)) < 0 {
 			best, bestG = it, gi
 		}
@@ -828,6 +926,7 @@ func (b *Brain) ruleGear(now time.Time) (Action, bool) {
 	if best.ObjectID == 0 {
 		return Action{}, false
 	}
+	b.tookOff(&bestG, &w)
 	g.room = 0
 	if s := slotOf(bestG.part); (s == slotEar || s == slotFinger) && w[s].ObjectID != 0 {
 		// The server would replace the left piece of the pair
