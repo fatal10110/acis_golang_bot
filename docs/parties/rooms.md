@@ -85,7 +85,8 @@ moves there (#933, after #915; code `internal/botclient/partystrand.go`).
   clears its slot as `left`; any other withdraws (`RequestWithdrawParty`, one per party left, under
   the frame bucket). It joins that leader again neither by room nor by invitation (room or party)
   for 15 min (`partyStrandHold`). A member on its leader's gatekeeper trip is checked at the landing
-  instead ([members](members.md#events)).
+  instead ([members](members.md#events)). A member by the same travel-map town as its leader stays:
+  it is already there, and leaving would only churn through the local rooms.
 - **Head back.** A member whose party ended (dispersed, withdrawn, dismissed) and that stands where
   no spot of its level lies within `max(MaxTravel, Wander)` plans its way back at once, while it
   still carries the fare: the trip its spot pick would take (`planTrip`, else a pre-nuke mystic's

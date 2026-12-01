@@ -77,8 +77,9 @@ func (b *Brain) adena() int64 {
 // drops it) and forgets its leader, as one that cannot follow its leader's
 // gatekeeper trip (leaveParty); any other withdraws (orders.withdraw). The
 // leader is held partyStrandHold. A member on a trip (its leader's
-// gatekeeper trip, whose landing partyTripEvent checked) or already
-// withdrawing is left alone.
+// gatekeeper trip, whose landing partyTripEvent checked), already
+// withdrawing, or by the same town as its leader (already there: leaving
+// gains it nothing) is left alone.
 //
 // Pacing: one RequestWithdrawParty per party left, sent by ruleCommand
 // under the frame bucket (the server gates it no further,
@@ -94,7 +95,16 @@ func (b *Brain) partyStrandTick(now time.Time) {
 		return
 	}
 	lead, ok := b.leader(p.LeaderID, now)
-	if !ok || !b.strandsAt(lead.pos) {
+	if !ok {
+		return
+	}
+	// A member by the same town as its leader is already where the party
+	// takes it: leaving strands it no less, and would only churn through
+	// the local rooms; a party may yet carry it out.
+	if town, here := b.nearestTown(lead.pos), b.nearestTown(s.Position(now)); town != nil && here != nil && *town == *here {
+		return
+	}
+	if !b.strandsAt(lead.pos) {
 		return
 	}
 	b.log.Info("party: leaving, its leader leads it where it has no way back to a spot of its level",
@@ -172,6 +182,11 @@ func (b *Brain) headBackTick(now time.Time) {
 	if !tr.v.active() {
 		b.starterTrip(here, now, 0)
 	}
+	if !tr.v.active() {
+		b.log.Info("party ended far from a spot of its level: no way back its adena pays",
+			"char_level", w.Self.Level, "adena", b.adena(), "trip_max", b.persona.Travel.MaxPrice)
+		return
+	}
 	b.log.Info("party ended far from a spot of its level: heading back",
-		"trip", tr.v.active(), "char_level", w.Self.Level, "adena", b.adena(), "trip_max", b.persona.Travel.MaxPrice)
+		"char_level", w.Self.Level, "adena", b.adena(), "trip_max", b.persona.Travel.MaxPrice)
 }

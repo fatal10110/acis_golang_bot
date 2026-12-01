@@ -71,6 +71,18 @@ func TestPartyStrandLeave(t *testing.T) {
 		{name: "dead", level: 20, lead: &far, edit: func(b *Brain) { b.world.Self.Dead = true }},
 		{name: "bot party member", slot: true, level: 20, lead: &far, leaves: true},
 		{name: "bot party member with the fare", adena: strandFare, slot: true, level: 20, lead: &far},
+		{
+			name: "member by the leader's town", level: 20, lead: &far,
+			edit: func(b *Brain) { b.world.Self.move = stopAt(Point{X: strandTown - 500}) },
+		},
+		{
+			name: "known GM leader", level: 20, lead: &far,
+			edit: func(b *Brain) {
+				b.cfg.Authority = NewAuthority(AuthorityConfig{Commanders: []int32{slotLeaderID}, Clock: b.clock})
+				b.cfg.Authority.known[slotLeaderID] = knownGM{name: "Leader", at: t0}
+			},
+		},
+		{name: "on a trip", level: 20, lead: &far, edit: func(b *Brain) { b.trip.v.npcID = townGK }},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -145,17 +157,40 @@ func TestHeadBack(t *testing.T) {
 		adena  int32
 		leader int32
 		edit   func(b *Brain)
-		// slot is set at the party's end and cleared at slotUntil.
-		slot      bool
-		trip      bool
-		tickAfter time.Duration
+		// hold, when set, holds the bot back at its first tick; release
+		// clears it for the second.
+		hold, release func(b *Brain)
+		trip          bool
+		tickAfter     time.Duration
 	}{
 		{name: "fare carried", adena: 1000, leader: pcID, trip: true},
 		{name: "fare short", adena: 999, leader: pcID},
 		{name: "it led the party", adena: 1000, leader: selfID},
 		{name: "a spot of its level near", adena: 1000, leader: pcID, edit: func(b *Brain) { b.persona.Spots.Wander = 40000 }},
 		{name: "within the settle", adena: 1000, leader: pcID, tickAfter: partyEndSettle - time.Millisecond},
-		{name: "join hold, then cleared", adena: 1000, leader: pcID, slot: true, trip: true},
+		{
+			name: "join hold, then cleared", adena: 1000, leader: pcID, trip: true,
+			hold:    func(b *Brain) { linkBrain(b, standing{}).party = joinSlot },
+			release: func(b *Brain) { b.cfg.link.party = Command{} },
+		},
+		{
+			name: "dead, then up", adena: 1000, leader: pcID, trip: true,
+			hold:    func(b *Brain) { b.world.Self.Dead = true },
+			release: func(b *Brain) { b.world.Self.Dead = false },
+		},
+		{
+			name: "in combat, then out", adena: 1000, leader: pcID, trip: true,
+			hold:    func(b *Brain) { b.world.Self.InCombat = true },
+			release: func(b *Brain) { b.world.Self.InCombat = false },
+		},
+		{
+			name: "within the trip gap, then past it", adena: 1000, leader: pcID, trip: true,
+			hold: func(b *Brain) {
+				b.persona.Travel.Gap = time.Minute
+				b.trip.endedAt = at(time.Second)
+			},
+			release: func(b *Brain) { b.trip.endedAt = at(time.Second - time.Minute) },
+		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -171,13 +206,13 @@ func TestHeadBack(t *testing.T) {
 			if after == 0 {
 				after = partyEndSettle
 			}
-			if tt.slot {
-				linkBrain(b, standing{}).party = joinSlot
+			if tt.hold != nil {
+				tt.hold(b)
 				b.headBackTick(ended.Add(after))
 				if b.trip.v.active() || !b.partyStrand.home {
-					t.Fatal("headed back while its join hold runs")
+					t.Fatal("headed back while held")
 				}
-				b.cfg.link.party = Command{}
+				tt.release(b)
 			}
 			b.headBackTick(ended.Add(after))
 			if got := b.trip.v.active(); got != tt.trip || tt.trip && b.trip.dest.at.X != travelDest {
