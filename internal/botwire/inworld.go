@@ -20,6 +20,21 @@ func skipCubics(r *wire.Reader) {
 	r.Skip(int(r.ReadUint16()) * 2)
 }
 
+// readCubics reads a cubic list (userinfo.go CubicIDs): a uint16 count,
+// then a uint16 id each, in grant order; nil for none.
+func readCubics(r *wire.Reader) []int32 {
+	n := int(r.ReadUint16())
+	if n == 0 || r.Remaining() < 2*n {
+		r.Skip(2 * n)
+		return nil
+	}
+	ids := make([]int32, n)
+	for i := range ids {
+		ids[i] = int32(r.ReadUint16())
+	}
+	return ids
+}
+
 // decodeUserInfoEvent decodes the full UserInfo (serverpackets/userinfo.go,
 // writeUserInfo).
 func decodeUserInfoEvent(r *wire.Reader) Event {
@@ -67,7 +82,7 @@ func decodeUserInfoEvent(r *wire.Reader) Event {
 	u.StoreType = r.ReadUint8()
 	r.Skip(1) // can crystallize
 	u.PKKills, u.PvPKills = r.ReadInt32(), r.ReadInt32()
-	skipCubics(r)
+	u.Cubics = readCubics(r)
 	r.Skip(1) // party room
 	u.Abnormal = r.ReadInt32()
 	r.Skip(1 + 4)   // 0, clan privileges

@@ -1,5 +1,7 @@
 package botclient
 
+import "slices"
+
 // Skill ids of the tank rows PL, TK and SK (docs/strategy.md "Second
 // professions (levels 40+)"; data/xml/skills).
 const (
@@ -12,6 +14,36 @@ const (
 	skillTribunal        int32 = 400
 	skillJudgment        int32 = 401
 	skillShackle         int32 = 403
+	// The cubic summons and Cubic Mastery, the skill that raises the cubic
+	// cap (docs/strategy.md rows TK and SK, column 6, S17).
+	skillStormCubic    int32 = 10
+	skillVampiricCubic int32 = 22
+	skillPhantomCubic  int32 = 33
+	skillLifeCubic     int32 = 67
+	skillCubicMastery  int32 = 143
+)
+
+// The cubic ids the summons grant (their datapack npcId; userinfo.go
+// CubicIDs lists them).
+const (
+	cubicStorm    int32 = 1
+	cubicVampiric int32 = 2
+	cubicLife     int32 = 3
+	cubicPhantom  int32 = 5
+)
+
+// The tanks' cubics (docs/strategy.md rows TK and SK, column 6): TK keeps
+// Storm Cubic up from 40 and Life Cubic from 43, SK Phantom Cubic from 40
+// and Vampiric Cubic from 43, the level Cubic Mastery raises the cap to two.
+var (
+	templeKnightCubics = []Buff{
+		{Skill: skillStormCubic, Cubic: cubicStorm, Self: true},
+		{Skill: skillLifeCubic, Cubic: cubicLife, From: 43, Self: true},
+	}
+	shillienKnightCubics = []Buff{
+		{Skill: skillPhantomCubic, Cubic: cubicPhantom, Self: true},
+		{Skill: skillVampiricCubic, Cubic: cubicVampiric, From: 43, Self: true},
+	}
 )
 
 // The tanks' combat toggles (docs/strategy.md, Design section 9): Guard
@@ -64,13 +96,13 @@ var (
 	// templeKnightKit (TK, from EK): Elemental Heal under 50 % HP, Ultimate
 	// Defense under 20 %; Aggression opens, else Entangle; Aura of Hate with
 	// two attackers, Tribunal from 55, Power Strike (fixed); the auras and
-	// Spirit Barrier; Guard Stance from 43 and Shield Fortress from 64;
-	// sits plainly. No cubic (S17, #636).
+	// Spirit Barrier; Storm Cubic, and Life Cubic from 43, kept up; Guard
+	// Stance from 43 and Shield Fortress from 64; sits plainly.
 	templeKnightKit = ClassKit{
 		Skills: []int32{
 			skillAggression, skillEntangle, skillAuraOfHate, skillTribunal, skillPowerStrike, skillElementalHeal,
-			skillUltimateDefense, skillDefenseAura, skillAttackAura, skillSpiritBarrier, skillGuardStance,
-			skillShieldFortress, skillDeflectArrow, skillArrest,
+			skillUltimateDefense, skillDefenseAura, skillAttackAura, skillSpiritBarrier, skillStormCubic, skillLifeCubic,
+			skillCubicMastery, skillGuardStance, skillShieldFortress, skillDeflectArrow, skillArrest,
 		},
 		Rotation: []Step{
 			{Skill: skillElementalHeal, Target: TargetSelf, SelfHPBelow: 50},
@@ -82,7 +114,7 @@ var (
 			{Skill: skillPowerStrike, Weapons: meleeWeapons},
 		},
 		PvP:     templeKnightPvP,
-		Buffs:   append(append([]Buff{}, fighterAuras...), Buff{Skill: skillSpiritBarrier, Self: true}),
+		Buffs:   slices.Concat(fighterAuras, []Buff{{Skill: skillSpiritBarrier, Self: true}}, templeKnightCubics),
 		Toggles: []Toggle{guardStance, shieldFortress},
 		Base:    []int32{skillDefenseAura, skillAttackAura},
 		Fixed:   []int32{skillPowerStrike},
@@ -97,13 +129,15 @@ var (
 	// Health under 60 %, Ultimate Defense under 20 %; Aggression opens, else
 	// Drain Health; Aura of Hate with two attackers, Life Leech, Judgment
 	// from 55, Lightning Strike from 58, Sting with its weapons, Freezing
-	// Strike, Power Strike (fixed); the auras; Guard Stance from 43 and
-	// Shield Fortress from 64; sits plainly. No cubic (S17, #636).
+	// Strike, Power Strike (fixed); the auras; Phantom Cubic, and Vampiric
+	// Cubic from 43, kept up; Guard Stance from 43 and Shield Fortress from
+	// 64; sits plainly.
 	shillienKnightKit = ClassKit{
 		Skills: []int32{
 			skillAggression, skillDrainHealth, skillAuraOfHate, skillLifeLeech, skillJudgment, skillLightningStrike,
 			skillSting, skillFreezingStrike, skillPowerStrike, skillUltimateDefense, skillDefenseAura, skillAttackAura,
-			skillGuardStance, skillShieldFortress, skillDeflectArrow, skillPoison, skillPowerBreak, skillArrest,
+			skillPhantomCubic, skillVampiricCubic, skillCubicMastery, skillGuardStance, skillShieldFortress,
+			skillDeflectArrow, skillPoison, skillPowerBreak, skillArrest,
 		},
 		Rotation: []Step{
 			{Skill: skillLifeLeech, SelfHPBelow: 70},
@@ -120,7 +154,7 @@ var (
 			{Skill: skillPowerStrike, Weapons: meleeWeapons},
 		},
 		PvP:     shillienKnightPvP,
-		Buffs:   fighterAuras,
+		Buffs:   slices.Concat(fighterAuras, shillienKnightCubics),
 		Toggles: []Toggle{guardStance, shieldFortress},
 		Base:    []int32{skillDefenseAura, skillAttackAura},
 		Fixed:   []int32{skillPowerStrike},

@@ -29,7 +29,7 @@ func TestUserInfoSiegeRelation(t *testing.T) {
 		t.Run("UserInfo "+tc.name, func(t *testing.T) {
 			u := testUserInfo
 			u.Relation = tc.relation
-			raw := userInfoPacket(u, 120, 80, 1.3, 0)
+			raw := userInfoPacket(u, 120, 80, 1.3)
 			ev, ok, err := DecodeEvent(raw)
 			if err != nil || !ok {
 				t.Fatalf("DecodeEvent = %v, %v", ok, err)
