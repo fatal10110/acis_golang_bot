@@ -6,6 +6,42 @@ import (
 	"github.com/fatal10110/acis_golang_bot/internal/datapack"
 )
 
+// entryPhase is how far a session is in entering the world (#853).
+type entryPhase uint8
+
+const (
+	// entryNew is a session that has seen no UserInfo and made no decision.
+	entryNew entryPhase = iota
+	// entryEntering is one whose UserInfo arrived and that has made no
+	// decision yet: the server's enter-world burst (UserInfo, the item
+	// list, the shortcuts, then Die for a dead character) is still being
+	// read.
+	entryEntering
+	// entrySettled is one that has made a decision.
+	entrySettled
+)
+
+// enteredDeadEvent reports whether ev is the bot's own Die as it entered
+// the world dead (#853): the server sends it right after UserInfo for a
+// character that was dead when its last session ended
+// (network/character_flow.go, enter world), before the bot's first decision.
+// Such a Die is no death of this session: its record says so
+// (entered_dead), and the counters of a session's deaths skip it (the
+// stay's, the siege's, the arena's, the PvP metric's and the repeated-death
+// breaker's). It also moves the phase on from the session's first UserInfo.
+func (b *Brain) enteredDeadEvent(ev Event) bool {
+	switch e := ev.(type) {
+	case UserInfo:
+		if b.entry == entryNew {
+			b.entry = entryEntering
+		}
+	case Die:
+		s := &b.world.Self
+		return b.entry == entryEntering && e.ObjectID == s.ObjectID && !s.Dead
+	}
+	return false
+}
+
 // penaltyMark is the bot's death penalty level as the World knew it before
 // an event: penaltyLog compares the level after it.
 type penaltyMark struct {
@@ -22,7 +58,8 @@ type penaltyMark struct {
 // in the last zDropWindow; the killer's level falls back on its template's
 // off the spot (#852). It returns the penalty level
 // before ev for penaltyLog. One record per death: a Die for a bot already
-// dead writes none.
+// dead writes none. A bot that entered the world dead (enteredDie) gets its
+// record flagged entered_dead, with the empty trail of a life not yet begun.
 func (b *Brain) deathLog(ev Event, now time.Time) penaltyMark {
 	s := &b.world.Self
 	mark := penaltyMark{level: s.DeathPenalty, known: s.deathPenaltyKnown}
@@ -41,7 +78,7 @@ func (b *Brain) deathLog(ev Event, now time.Time) penaltyMark {
 	p := s.Position(now)
 	hit := b.world.lastHit
 	b.log.Info("bot: died",
-		"character", s.Name, "char_level", s.Level, "class", s.ClassID,
+		"entered_dead", b.enteredDie, "character", s.Name, "char_level", s.Level, "class", s.ClassID,
 		"x", p.X, "y", p.Y, "z", p.Z,
 		"spot", spot, "earning", earning, "rule", b.lastRule,
 		"npc", npc, "npc_level", level, "npc_of_spot", ofSpot,

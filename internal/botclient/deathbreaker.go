@@ -19,10 +19,11 @@ type deathMark struct {
 // before the World applies it: the Die clears the attackers table deathNPC
 // reads its killer from. Deaths past SpotPolicy.DeathWindow are dropped, so
 // the record holds a window's deaths at most. A Die for a bot already dead
-// records none, nor does any death with no window.
+// records none, nor does any death with no window or one the bot entered the world with
+// (enteredDeadEvent).
 func (b *Brain) recordDeath(ev Event, now time.Time) {
 	s, w := &b.world.Self, b.persona.Spots.DeathWindow
-	if e, ok := ev.(Die); !ok || e.ObjectID != s.ObjectID || s.Dead || w <= 0 {
+	if e, ok := ev.(Die); !ok || e.ObjectID != s.ObjectID || s.Dead || w <= 0 || b.enteredDie {
 		return
 	}
 	v := &b.spot
