@@ -40,7 +40,7 @@ func newSaleTownBrain(t *testing.T, adena int32, l marketListing, at ...Point) (
 // (saleTown): Giran when only a Giran workshop may buy it and its price
 // pays the fare there; the trip's own town otherwise, as for an Oren
 // workshop that may buy it, a Giran one that lists its recipe or is two
-// craft levels short, a fare over the price, under the adena or past
+// craft levels short, a fare at or over the price, under the adena or past
 // Travel.MaxPrice, a bot with karma, or the sale option off.
 func TestSaleTown(t *testing.T) {
 	tests := []struct {
@@ -59,7 +59,7 @@ func TestSaleTown(t *testing.T) {
 			listing: marketListing{createItem: 3, craft: []marketCraftRow{{recipe: artisanRecipe, product: artisansSword, fee: 1000}}},
 		},
 		{name: "the Giran workshop two levels short", listing: marketListing{createItem: 2}},
-		{name: "a fare over the price", setup: func(b *Brain) { b.cfg.Travel.prices[artisanScroll] = giranFare }},
+		{name: "a fare at or over the price", setup: func(b *Brain) { b.cfg.Travel.prices[artisanScroll] = giranFare }},
 		{name: "adena under the fare", adena: giranFare - 1},
 		{name: "no fare within MaxPrice", setup: func(b *Brain) { b.persona.Travel.MaxPrice = giranFare - 1 }},
 		{name: "karma", setup: func(b *Brain) { b.world.Self.Karma = 100 }},
@@ -95,25 +95,48 @@ func at0() time.Time { return at(time.Minute) }
 // potions are gone: with only a Giran workshop buying its sale scroll it
 // walks to the Oren gatekeeper on a trip that lands in Giran; with an Oren
 // workshop buying it, it walks home to Oren. The gear goal's trip keeps
-// the gear goal's town.
+// the gear goal's town: with the Titan Sword the nearest town sells, it
+// walks home to Oren though only Giran buys the scroll.
 func TestSaleTownTrip(t *testing.T) {
 	tests := []struct {
-		name     string
-		at       []Point
-		wantTown Point
-		wantGate bool
+		name      string
+		adena     int32
+		at        []Point
+		setup     func(b *Brain)
+		wantCause tripCause
+		wantTown  Point
+		wantGate  bool
 	}{
-		{name: "only Giran buys it: to Giran", at: []Point{giranTown}, wantTown: giranTown, wantGate: true},
-		{name: "Oren buys it: home", at: []Point{giranTown, orenTown}, wantTown: orenTown},
+		{name: "only Giran buys it: to Giran", at: []Point{giranTown}, wantCause: causePotions, wantTown: giranTown, wantGate: true},
+		{name: "Oren buys it: home", at: []Point{giranTown, orenTown}, wantCause: causePotions, wantTown: orenTown},
+		{
+			name: "a gear trip to the nearest town: home", adena: 300_000_000, at: []Point{giranTown},
+			wantCause: causeGear, wantTown: orenTown,
+			setup: func(b *Brain) {
+				b.persona.Gear.Buy = true
+				b.persona.Potions, b.supplyTrip.potions = nil, false
+				b.cfg.Travel.spawns[giranSmith] = append(b.cfg.Travel.spawns[giranSmith], Point{X: 4000, Y: -2500})
+			},
+		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			b, _ := newSaleTownBrain(t, 100_000, saleListing, tt.at...)
+			adena := tt.adena
+			if adena == 0 {
+				adena = 100_000
+			}
+			b, _ := newSaleTownBrain(t, adena, saleListing, tt.at...)
+			if tt.setup != nil {
+				tt.setup(b)
+			}
+			if got := b.saleTown(at0()); tt.wantCause == causeGear && got != giranTown {
+				t.Fatalf("saleTown = %v, want Giran's", got)
+			}
 			rule, a := b.decide(at0())
 			v := &b.supplyTrip
-			if rule != "supply" || a.kind != actMove || v.cause != causePotions || v.town != tt.wantTown || v.gate != tt.wantGate {
-				t.Fatalf("decide = rule %q action %d, trip cause %d to %v gate %v: want a potions trip's move to %v, gate %v",
-					rule, a.kind, v.cause, v.town, v.gate, tt.wantTown, tt.wantGate)
+			if rule != "supply" || a.kind != actMove || v.cause != tt.wantCause || v.town != tt.wantTown || v.gate != tt.wantGate {
+				t.Fatalf("decide = rule %q action %d, trip cause %d to %v gate %v: want a cause %d trip's move to %v, gate %v",
+					rule, a.kind, v.cause, v.town, v.gate, tt.wantCause, tt.wantTown, tt.wantGate)
 			}
 			if tt.wantGate && (!b.trip.v.active() || b.trip.dest.index != 3 || b.trip.dest.price != giranFare) {
 				t.Fatalf("travel trip %v to destination %d at %d: want the Oren gatekeeper's to Giran", b.trip.v.active(), b.trip.dest.index, b.trip.dest.price)
