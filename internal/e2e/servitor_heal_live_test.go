@@ -60,7 +60,7 @@ const (
 // Strike, Servitor Heal, Transfer Pain level 5 and Crystal D, with Kat the
 // Cat as its summon, Wind Strike as its rotation and a ServitorHealHP of
 // 100; its row's Transfer Pain and Servitor Heal are the Warlock kit's. It
-// never walks (fatal10110/acis_golang#5589). Once its servitor is out the
+// never walks, which keeps the scenario's spot fixed. Once its servitor is out the
 // GM spawns waves of werewolves on it, the owner GM-healed under
 // healGuardHP: they hit the owner, Transfer Pain moves half of each hit
 // onto the servitor, and once the fight is over the brain casts Servitor
@@ -83,7 +83,7 @@ func TestLiveServitorHeal(t *testing.T) {
 			p.ServitorBuffs = []int32{}
 			p.AttackSkills = []int32{skillWindStrike}
 			p.ServitorHealHP = 100
-			// Nothing walks it off orderField (fatal10110/acis_golang#5589).
+			// Nothing walks it off orderField: the spot stays fixed.
 			p.Loot.Pickup = false
 			p.Gear.Buy = false
 			p.Shop.Reach = 0
