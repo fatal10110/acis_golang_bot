@@ -414,8 +414,10 @@ type Brain struct {
 	// orderPending is set while the standing follow or assist waits for
 	// its player to come in sight (resolveOrder).
 	orderPending bool
-	// towns are the travel map's towns, for the status (nearestTown).
+	// towns are the travel map's towns, for the status (nearestTown), and
+	// fares the cheapest teleport between two of them (townFares).
 	towns []Point
+	fares [][]int64
 	// chat is the whisper reply waiting for its time (rule "chat").
 	chat chatReply
 	// whispers are the valuables responder's replies waiting for their
@@ -766,7 +768,7 @@ func (b *Brain) handle(batch []Event, now time.Time) error {
 					b.siegeTeleported()
 					b.tripTeleported(now)
 					b.shop.teleported(now)
-					if b.supplyTrip.teleported(now, gk, b.trip.onward) {
+					if b.supplyTeleported(now, gk) {
 						b.townArrival()
 					}
 				}

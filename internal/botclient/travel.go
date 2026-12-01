@@ -39,8 +39,8 @@ type TravelMap struct {
 	shops    map[int32][]shopList
 	cheapest map[int32]int32
 	// gear are the weapon and armor templates bots may wear, and shopGear
-	// the ones merchants sell, by slot then price (gearCandidates ranks
-	// them by score).
+	// the ones spawned merchants sell, in any town, by slot then price
+	// (gearCandidates ranks them by score).
 	gear     map[int32]gearItem
 	shopGear []int32
 	// sets are the armor sets of gear pieces, by chest (indexSets), and
@@ -264,6 +264,9 @@ func NewTravelMap(dp *datapack.Datapack, supply SupplyConfig) *TravelMap {
 		}
 	}
 	m.spawnedSold = spawnedSold(m.shops, m.spawns)
+	// The gear plan ranks what a spawned merchant sells, in any town
+	// (#880): a list no spawned merchant opens sells nothing.
+	m.shopGear = slices.DeleteFunc(m.shopGear, func(id int32) bool { return !m.spawnedSold[id] })
 	m.supply = indexSupply(dp, m.spawns, supply)
 	m.regions = indexRegions(dp.RestartPoints)
 	m.bosses = make(map[int32]bool)
