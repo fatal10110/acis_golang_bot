@@ -15,7 +15,6 @@ const (
 	soulshotD   int32 = 1463
 	spiritshotD int32 = 2510
 	spiritOre   int32 = 3031
-	crystalD    int32 = 1458
 )
 
 var shotRecipes = map[int32]datapack.Recipe{
