@@ -108,3 +108,54 @@ func TestWaterPickUpSeaFloor(t *testing.T) {
 		})
 	}
 }
+
+// TestWaterChase is the second way in (#884): the attack went out on dry
+// ground and the server chases the monster, which then steps into the lake
+// or past a breath across it. The next decision while the bot still moves
+// ends the chase: a walk to a dry stand point, or a move to where the bot
+// stands with the monster given up; a monster still on dry ground is chased
+// on with no packet.
+func TestWaterChase(t *testing.T) {
+	n, err := buildTestNavWater(geotest.Scenes(), navWindow(0, 0, 1, 0), nav.NewWater([]nav.WaterBox{swimLake}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	shore, near := Point{X: 3500, Y: 500}, Point{X: 3700, Y: 500}
+	for _, tc := range []struct {
+		name string
+		to   Point
+		swim int32
+		// move is whether a move goes out; lost whether the monster is
+		// blacklisted.
+		move, lost bool
+	}{
+		{name: "dry", to: near, swim: 50},
+		{name: "into the lake", to: Point{X: 5500, Y: 500}, swim: 50, move: true, lost: true},
+		{name: "off the shore", to: Point{X: 5200, Y: 500}, swim: 50, move: true, lost: true},
+		{name: "across the lake past a breath", to: Point{X: 6500, Y: 500}, swim: 20, move: true, lost: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			b, _, _ := newNavBrain(t, n, Persona{BlacklistFor: time.Minute}, shore)
+			b.world.Self.SwimSpeed = tc.swim
+			b.world.Apply(NPCInfo{ObjectID: engageMob, NPCID: 20001, Attackable: true, Pos: near}, t0)
+			b.world.Target = engageMob
+			if a := b.fight(engageMob, t0); a.kind != actAttack {
+				t.Fatalf("first fight = kind %v, want the attack", a.kind)
+			}
+			b.engaged = engageMob
+			b.world.Apply(MoveToLocation{ObjectID: b.world.Self.ObjectID, Origin: shore, Dest: Point{X: 3680, Y: 500}}, t0)
+			b.world.Apply(StopMove{ObjectID: engageMob, Pos: tc.to}, t0)
+			now := t0.Add(100 * time.Millisecond)
+			if !b.world.Self.Moving(now) {
+				t.Fatal("bot not moving, want it chasing")
+			}
+			a := b.fight(engageMob, now)
+			if move := a.kind == actMove; move != tc.move || !tc.move && a.kind != 0 {
+				t.Fatalf("chase fight = kind %v walk %v (%s), want move %v", a.kind, a.walk, b.walk.reason, tc.move)
+			}
+			if lost := now.Before(b.blacklist[engageMob]); lost != tc.lost {
+				t.Errorf("blacklisted %v, want %v", lost, tc.lost)
+			}
+		})
+	}
+}

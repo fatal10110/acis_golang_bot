@@ -1139,14 +1139,28 @@ func (w *walker) lineOpen(from, to Point) bool {
 	if w.nav == nil {
 		return true
 	}
-	a, b := toLoc(from), toLoc(to)
-	if c, ok := w.plan.Locate(b); ok {
-		b.Z = int(c.Z)
-	}
-	if c, ok := w.plan.Locate(a); ok {
-		a.Z = int(c.Z)
-	}
+	a, b := w.onFloor(from), w.onFloor(to)
 	return !w.wetLine(a, b, to) && w.segmentOK(fromLoc(a), fromLoc(b))
+}
+
+// onFloor is p on the floor the plan locates under it, p as is where none.
+func (w *walker) onFloor(p Point) location.Location {
+	l := toLoc(p)
+	if c, ok := w.plan.Locate(l); ok {
+		l.Z = int(c.Z)
+	}
+	return l
+}
+
+// chaseWet reports whether the server's follow of an attacked target, from
+// the bot at from to the target now at to, walks into water as wetLine
+// tells (#884): the target stepped in after the attack went out, and the
+// server's MoveToPawn chase has no breath limit. Without geodata it is false.
+func (w *walker) chaseWet(from, to Point) bool {
+	if w.nav == nil {
+		return false
+	}
+	return w.wetLine(w.onFloor(from), w.onFloor(to), to)
 }
 
 // wetLine reports whether the server's straight walk from a to b, both on
