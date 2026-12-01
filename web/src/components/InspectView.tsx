@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { time, type ClassNames } from "../lib/format";
-import type { HeldValuable, InspectEffect, Inspection } from "../lib/types";
+import type { HeldValuable, InspectEffect, Inspection, ShadowRental } from "../lib/types";
 import { named, Paperdoll } from "./Paperdoll";
 
 function Row({ label, children }: { label: string; children: ReactNode }) {
@@ -37,9 +37,15 @@ export function valuableOf(h: HeldValuable): string {
   return `${units}, ${rounds}, ask ${h.ask}${h.released ? ", released to the store" : ""}`;
 }
 
+/** shadowOf is a worn shadow weapon's mana left, the weapon kept for its expiry, and whether the next visit renews it. */
+export function shadowOf(r: ShadowRental): string {
+  const kept = r.kept ? `, ${r.kept_name || `item #${r.kept}`} kept for its expiry` : "";
+  return `${r.mana_left} min of mana left${kept}${r.renews ? ", renewed at the next visit" : ""}`;
+}
+
 /**
- * InspectView is a bot's inventory, worn gear as a paperdoll with its vitals and penalties, effects and held valuables
- * as its inspect answered them; classNames name its class.
+ * InspectView is a bot's inventory, worn gear as a paperdoll with its vitals and penalties, effects, held valuables and
+ * shadow weapon rental as its inspect answered them; classNames name its class.
  */
 export function InspectView({ inspection: v, classNames }: { inspection: Inspection; classNames?: ClassNames }) {
   if (v.state === "offline") return <p className="text-sm text-slate-500">The bot is offline: no live data to show.</p>;
@@ -98,6 +104,13 @@ export function InspectView({ inspection: v, classNames }: { inspection: Inspect
                 </Row>
               ))
             )}
+          </dl>
+        </Section>
+      )}
+      {v.shadow && (
+        <Section title="Shadow weapon">
+          <dl>
+            <Row label={v.shadow.name}>{shadowOf(v.shadow)}</Row>
           </dl>
         </Section>
       )}

@@ -16,8 +16,9 @@ const (
 	// docs/crafter-market.md section 4): its crafts' shortfall materials,
 	// each at most at its reference price, and its recipe targets' scrolls,
 	// each at most at the target's capped value (want.most), never
-	// MarketPolicy.MaxOverReference; the market errand only
-	// (workshopWants), above the reserve floor.
+	// MarketPolicy.MaxOverReference, in the market errand (workshopWants);
+	// and its shot crafts' ore a spawned merchant sells, in the shop errand
+	// (workshopOre, #879); above the reserve floor.
 	tierWorkshop
 	// tierProject is the open recipe project's base materials once a known
 	// workshop covers its chain (projectLacks, docs/crafter-market.md 7.4,
@@ -83,10 +84,11 @@ func (b *Brain) floor(t tier) int64 {
 // supplies tier (recoveryWants, the wanted spellbooks it lacks, by id, the
 // restocks of its class under their minimum, in persona order, then
 // shotWants, supplyWants, arrowWants, reagentWants and extraWants), then the
-// project tier (the open recipe project's base materials merchants sell,
-// projectLacks), then the gear tier (gearWants, then dyeWants), then the chain tier (the workshop chain's
-// base materials merchants sell, chainLacks), then, with comfort, the
-// comfort tier (comfortWants).
+// workshop tier (the shot crafts' ore, workshopOre), then the project tier
+// (the open recipe project's base materials merchants sell, projectLacks),
+// then the gear tier (gearWants, then dyeWants), then the chain tier (the
+// workshop chain's base materials merchants sell, chainLacks), then, with
+// comfort, the comfort tier (comfortWants).
 func (b *Brain) wants(comfort bool) []want {
 	p := &b.persona.Shop
 	var out []want
@@ -120,6 +122,7 @@ func (b *Brain) wants(comfort bool) []want {
 	add(tierSupplies, b.arrowWants())
 	add(tierSupplies, b.reagentWants())
 	add(tierSupplies, b.extraWants())
+	add(tierWorkshop, b.workshopOre())
 	add(tierProject, b.projectLacks(true))
 	add(tierGear, b.gearWants())
 	dyes, fee := b.dyeWants()

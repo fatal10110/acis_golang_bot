@@ -61,11 +61,14 @@ const (
 	// priestGreet: the talk after the exchange went out, the greeting
 	// awaited.
 	priestGreet
-	// priestList: multisell 500 went out; the list awaited, then traded.
-	priestList
-	// priestChose: a MultiSellChoose went out, its InventoryUpdate awaited.
-	priestChose
+	// priestTrip: multisell 500 went out; the trip to it runs (s.trip,
+	// multisell_trip.go).
+	priestTrip
 )
+
+// priestPays are the ingredients of the CP rows of multisell 500, adena
+// aside (the castle tax, multisellTrip.entry).
+var priestPays = []int32{itemAncientAdena}
 
 // sealStones is how many seal stones of any color the bot carries.
 func (b *Brain) sealStones() int32 {
@@ -104,6 +107,9 @@ func (b *Brain) priestNext(now time.Time) string {
 		if b.sealStones() > 0 {
 			return priestExchange
 		}
+	case priestTrip:
+		// The trip re-opening the list after a silent drop.
+		return s.trip.link(b.world.Dialog)
 	case priestGreet:
 		// The Ancient Adena the exchange paid is counted when the list
 		// is traded, past the bypass gate: the InventoryUpdate that
@@ -121,8 +127,8 @@ func (b *Brain) priestNext(now time.Time) string {
 // now, and only then, so a link, talk or choice the pacer holds is offered
 // again: a link to where it goes, the first one starting the stop (one a
 // signsFresh, however it ends); the talk after the stone exchange to the
-// greeting; a MultiSellChoose past its row, awaiting its InventoryUpdate
-// for trainerReplyTimeout.
+// greeting; multisell 500 to the trip to it (multisellTrip), which every
+// packet then moves on; a MultiSellChoose past its row.
 func (s *signsErrand) priestSent(a Action, now time.Time) {
 	link := func(cmd string) bool {
 		return a.kind == actBypass && bytes.Equal(a.payload, botwire.EncodeRequestBypassToServer(npcBypass(s.v.obj, cmd)))
@@ -135,7 +141,7 @@ func (s *signsErrand) priestSent(a Action, now time.Time) {
 	}
 	switch {
 	case a.kind == actMultiSellChoose:
-		s.step, s.row, s.chooses, s.v.waitUntil = priestChose, s.row+1, s.chooses+1, now.Add(trainerReplyTimeout)
+		s.row++
 	case a.kind == actTalk:
 		if s.step == priestExchanged {
 			s.step = priestGreet
@@ -144,16 +150,18 @@ func (s *signsErrand) priestSent(a Action, now time.Time) {
 		s.step = priestExchanged
 	case link(priestExchange):
 		start(priestExchanging)
-	case link(priestShop):
-		start(priestList)
+	case link(priestShop) && s.step != priestTrip:
+		start(priestTrip)
+		s.trip.start(s.v.obj, priestListID, []string{priestShop})
 	}
+	s.trip.sent(a, now)
 }
 
-// priestTalk talks to the priest again once the stone exchange answered:
-// that page links nothing the stop goes on with, and the server accepts
-// multisell 500 only as a link of the last page it sent (bypass.go). The
-// talk also keeps the priestess the server's last selected NPC, whose
-// list a MultiSellChoose must match.
+// priestTalk talks to the priest again once the stone exchange answered,
+// or once the trip lost the list in silence (msTalk): neither page links
+// multisell 500, and the server accepts it only as a link of the last page
+// it sent (bypass.go). The talk also keeps the priestess the server's last
+// selected NPC, whose list a MultiSellChoose must match.
 func (b *Brain) priestTalk(now time.Time) (Action, bool) {
 	s := &b.signs
 	o := b.world.object(s.v.obj)
@@ -165,52 +173,61 @@ func (b *Brain) priestTalk(now time.Time) (Action, bool) {
 	return talkAction(s.v.obj, b.world.Self.Position(now)), true
 }
 
-// priestTrade trades the shown multisell 500: one MultiSellChoose per
-// answer (the InventoryUpdate of the one before), the Greater CP row then
-// the plain one, at most priestChooses a trip, each passing the multisell
-// gate (gateMultiSell, multiSellGap above the server's MultisellTime). No
-// InventoryUpdate within trainerReplyTimeout is a silent drop or a
-// refusal (weight, slots, items): the stop ends, as it does once no row
-// has an amount left.
+// priestTrade runs the trip to multisell 500 once its link went out:
+// awaiting the list and each answer (multisellTrip.waiting), a talk to
+// re-open the list after a silent drop (the dropped row offered again),
+// then one MultiSellChoose per
+// confirmed answer, the Greater CP row then the plain one, at most
+// priestChooses a trip, each passing the multisell gate (gateMultiSell,
+// multiSellGap above the server's MultisellDelay). A refusal, a second
+// silent drop, or no row with an amount left ends the stop; the next is
+// due no sooner than signsFresh after this one started (stopUntil).
 func (b *Brain) priestTrade(now time.Time) (Action, bool) {
 	s := &b.signs
-	if s.step == priestChose {
-		if now.Before(s.v.waitUntil) {
-			return Action{}, true
-		}
-		s.end(now, signsFresh)
-		return Action{}, false
+	t := &s.trip
+	chose := t.step == msChose
+	if t.waiting(now) {
+		return Action{}, true
 	}
-	for i := s.row; s.chooses < priestChooses && i < len(priestRows); i++ {
-		r := priestRows[i]
-		if id, n := b.priestAmount(r.item, r.units); n > 0 {
-			// The row moves on once the choice goes out (priestSent).
-			s.row = i
-			return Action{kind: actMultiSellChoose, payload: botwire.EncodeMultiSellChoose(priestListID, id, n), object: s.v.obj}, true
+	switch t.step {
+	case msTalk:
+		// A dropped choice traded nothing: its row (the one before s.row,
+		// priestSent) is offered again on the re-opened list, its amount
+		// counted on the holdings again. A list lost before any choice
+		// keeps the rows already traded behind.
+		if chose && s.row > 0 {
+			s.row--
+		}
+		return b.priestTalk(now)
+	case msListed:
+		for i := s.row; t.chooses < priestChooses && i < len(priestRows); i++ {
+			r := priestRows[i]
+			if e, n := b.priestAmount(r.item, r.units); n > 0 {
+				if a, ok := b.tripChoose(t, e, n); ok {
+					// The row moves on once the choice goes out (priestSent).
+					s.row = i
+					return a, true
+				}
+			}
 		}
 	}
 	s.end(now, signsFresh)
 	return Action{}, false
 }
 
-// priestAmount is the entry id of the shown list's row trading item, and
-// how many units of it the stop buys: what the CP stock lacks (cpLack,
+// priestAmount is the received row of multisell 500 trading item for
+// Ancient Adena (multisellTrip.entry), and how many units of it the stop
+// buys: what the CP stock lacks (cpLack,
 // itself bounded by the weight under Supply.BuyLoad) in whole units worth
 // units CP Potions each, bounded by every ingredient the bot holds (the
 // Ancient Adena, and the adena, the castle tax included, past the reserve:
 // the server shows them per unit, multisell.Entry.prepare), by the weight
 // left under the weight limit, and by the server's caps (multiSellMaxAmount,
 // one unit of a non-stackable row). 0 when the list has no such row.
-func (b *Brain) priestAmount(item, units int32) (int32, int32) {
-	var e *MultiSellEntry
-	for i := range b.signs.list {
-		if r := &b.signs.list[i]; len(r.Products) == 1 && r.Products[0].ItemID == item && r.Products[0].Count > 0 {
-			e = r
-			break
-		}
-	}
-	if e == nil {
-		return 0, 0
+func (b *Brain) priestAmount(item, units int32) (*MultiSellEntry, int32) {
+	e := b.signs.trip.entry([]int32{item}, priestPays)
+	if e == nil || e.Products[0].Count <= 0 {
+		return nil, 0
 	}
 	per := int64(units) * int64(e.Products[0].Count)
 	n := int64(b.cpLack()) / per
@@ -232,30 +249,23 @@ func (b *Brain) priestAmount(item, units int32) (int32, int32) {
 	if !e.Stackable {
 		n = min(n, 1)
 	}
-	return e.ID, int32(min(n, multiSellMaxAmount))
+	return e, int32(min(n, multiSellMaxAmount))
 }
 
-// signsList takes a page of multisell 500 the stop asked for.
+// signsList takes a page of a multisell list for the priest stop's trip.
 func (b *Brain) signsList(ev MultiSellList) {
-	s := &b.signs
-	if !s.v.active() || s.step != priestList || s.listed || ev.ListID != priestListID {
-		return
+	if s := &b.signs; s.v.active() && s.step == priestTrip {
+		s.trip.page(ev)
 	}
-	s.list = append(s.list, ev.Entries...)
-	s.listed = ev.Finished
 }
 
-// signsInventory moves the stop on with an InventoryUpdate reporting a CP
-// potion: the answer to its MultiSellChoose.
+// signsInventory and signsMessage take an InventoryUpdate and a
+// SystemMessage for the priest stop's trip: the answers to its
+// MultiSellChoose.
 func (b *Brain) signsInventory(ev InventoryUpdate) {
-	s := &b.signs
-	if s.step != priestChose {
-		return
-	}
-	for _, c := range ev.Changes {
-		if id := c.Item.TemplateID; id == itemCPPotion || id == itemGreaterCPPotion {
-			s.step, s.v.waitUntil = priestList, time.Time{}
-			return
-		}
-	}
+	b.signs.trip.inventory(ev)
+}
+
+func (b *Brain) signsMessage(id int32) {
+	b.signs.trip.message(id)
 }

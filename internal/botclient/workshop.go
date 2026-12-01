@@ -370,7 +370,8 @@ func (b *Brain) workshopRequest(req WarehouseRequest) WarehouseRequest {
 // workshopStock is the town spell's stock request (docs/crafter-market.md
 // section 1, step 1): withdraw what the chains of this spell's crafts take
 // that the bot does not carry (the best workshopCrafts learned targets the
-// stock covers), deposit the keep hook's materials no such chain takes, and
+// stock covers, and beside them one craft of each learned shot target,
+// workshopShot, the stock covers), deposit the keep hook's materials no such chain takes, and
 // keep one unit of every base material carried, withdrawing one when none
 // is: what the buy store may list (#791); and withdraw the unwanted gear the
 // craft step crystallizes (workshopGearRows).
@@ -389,10 +390,8 @@ func (b *Brain) workshopStock() WarehouseRequest {
 	takes := make(map[int32]int64)
 	crafts := 0
 	for _, t := range craftplan.Targets(in, b.workshopGear()) {
-		if crafts == workshopCrafts {
-			break
-		}
-		if !t.Learned {
+		shot := b.workshopShot(t.Product)
+		if !t.Learned || crafts == workshopCrafts && !shot {
 			continue
 		}
 		need, ok := craftplan.Shortfall(left, craftplan.DefaultConfig(), t.Recipe, 1)
@@ -406,7 +405,9 @@ func (b *Brain) workshopStock() WarehouseRequest {
 			left.Inventory[id] -= from
 			left.Stock[id] = max(0, left.Stock[id]-(n-from))
 		}
-		crafts++
+		if !shot {
+			crafts++
+		}
 	}
 	var req WarehouseRequest
 	withdrawn := make(map[int32]bool)
@@ -441,13 +442,13 @@ func (b *Brain) workshopStock() WarehouseRequest {
 func rowCount(n int64) int32 { return int32(min(n, math.MaxInt32)) }
 
 // workshopInput is the planner's own-stock input (craftplan.Input.Stock):
-// inventory and stock, the recipes and reference prices, the book with its
-// room (bookRoom) and the craft levels.
+// inventory and stock, the recipes and reference prices, the shots' demand
+// (shotDemand), the book with its room (bookRoom) and the craft levels.
 func (b *Brain) workshopInput(inventory, stock map[int32]int64) craftplan.Input {
 	m, book := b.cfg.Travel, &b.world.Recipes
 	dwarven, common := b.bookRoom()
 	return craftplan.Input{
-		Inventory: inventory, Stock: stock, Recipes: m.recipes, Prices: m.prices,
+		Inventory: inventory, Stock: stock, Recipes: m.recipes, Prices: m.prices, Demand: b.shotDemand(),
 		Book:         slices.Concat(book.Dwarven, book.Common),
 		DwarvenLevel: b.world.Skills[skillCreateItem].Level, CommonLevel: b.world.Skills[skillCommonCraft].Level,
 		DwarvenLimit: int(dwarven), CommonLimit: int(common),
@@ -471,11 +472,17 @@ func (b *Brain) bookRoom() (dwarven, common int32) {
 
 // workshopGear is the targets' candidate products (craftplan.Targets): the
 // travel map's weapons and armor, any grade (D57 Q7), each weighted 1 plus
-// the market board's demand pieces naming it.
+// the market board's demand pieces naming it, and the shots no spawned
+// merchant sells (workshopShot), weighted 1.
 func (b *Brain) workshopGear() map[int32]int64 {
 	gear := make(map[int32]int64, len(b.cfg.Travel.gear))
 	for id := range b.cfg.Travel.gear {
 		gear[id] = 1
+	}
+	for id := range b.shotTable() {
+		if b.workshopShot(id) {
+			gear[id] = 1
+		}
 	}
 	for _, d := range b.board.demand {
 		if _, ok := gear[d.item]; ok {
@@ -483,6 +490,52 @@ func (b *Brain) workshopGear() map[int32]int64 {
 		}
 	}
 	return gear
+}
+
+// workshopShot reports whether template id is a shot the workshop crafts
+// for the market (#879, docs/crafter-market.md section 4): one of the travel
+// map's shot templates, no beginner's, that no spawned merchant sells, the
+// D-grade and better ones (Soulshot D, recipe 20; Spiritshot D, recipe
+// 317), whose only other seller is the unspawned Sales Cat. Its craft is
+// planned beside the workshopCrafts gear crafts, and only once the
+// workshop holds its crystal (planWorkshopWants, workshopStock): the
+// crystal comes from crystallizing (workshopCrystal), the ore from a
+// grocer (workshopOre).
+func (b *Brain) workshopShot(id int32) bool {
+	s, ok := b.shotTable()[id]
+	return ok && !s.beginner && !b.cfg.Travel.spawnedSold[id]
+}
+
+// shotWithoutCrystal reports whether target product's craft lacks a crystal
+// (isCrystal) and is a workshop shot (workshopShot): the workshop plans a
+// shot only from the Crystal D it holds, so such a craft is no material want
+// of any kind, bought (planWorkshopWants, buyNeeds) or hunted
+// (huntShortfall).
+func (b *Brain) shotWithoutCrystal(product int32, lacks []datapack.Ingredient) bool {
+	return slices.ContainsFunc(lacks, func(g datapack.Ingredient) bool { return isCrystal(g.ItemID) }) && b.workshopShot(product)
+}
+
+// shotDemand is the planner's demand on the workshop's shots
+// (craftplan.Input.Demand): per shot of workshopShot, its reference price
+// times WorkshopPolicy.ProductMarkupMax past 100 percent, the most its sell
+// store lists one at (productPrice). No merchant competes for them, and at
+// reference prices the Spiritshot D craft (100 shots at 18 for three Spirit
+// Ore at 400 and a Crystal D at 650) has no margin (craftplan.Build).
+func (b *Brain) shotDemand() map[int32]int64 {
+	over := int64(b.persona.Workshop.ProductMarkupMax) - 100
+	if over <= 0 || !b.workshops() {
+		return nil
+	}
+	var out map[int32]int64
+	for id := range b.shotTable() {
+		if d := int64(b.cfg.Travel.prices[id]) * over / 100; d > 0 && b.workshopShot(id) {
+			if out == nil {
+				out = make(map[int32]int64)
+			}
+			out[id] = d
+		}
+	}
+	return out
 }
 
 // workshopKeep are the keep hook's sets, computed again when the book or a

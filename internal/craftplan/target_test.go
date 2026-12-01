@@ -197,6 +197,17 @@ func TestTargets(t *testing.T) {
 			want: []Target{{Product: fullPlate, Recipe: 124, Scroll: 2231, Value: 3000000}},
 		},
 		{
+			name: "a craft making many is worth all of them",
+			in: Input{
+				Recipes:      map[int32]datapack.Recipe{20: {ID: 20, ScrollID: 1804, Level: 2, SuccessRate: 100, Dwarven: true, Product: datapack.Ingredient{ItemID: 1463, Count: 156}}},
+				Prices:       map[int32]int32{1463: 10},
+				Book:         []int32{20},
+				DwarvenLevel: 2,
+			},
+			gear: map[int32]int64{1463: 1},
+			want: []Target{{Product: 1463, Recipe: 20, Scroll: 1804, Learned: true, Value: 1560}},
+		},
+		{
 			name: "full plate armor in the book",
 			in:   Input{Recipes: fpaRecipes, Prices: map[int32]int32{fullPlate: 1000000}, Book: fpaBook, DwarvenLevel: 6},
 			gear: map[int32]int64{fullPlate: 1},

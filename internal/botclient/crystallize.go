@@ -74,10 +74,11 @@ func indexCrystals(items map[int32]datapack.Item) map[int32]crystalYield {
 // worthCrystallizing reports whether the crafter crystallizes a +0 item of
 // template t with Crystallize at level (docs/crafting.md section 6): t's
 // grade within the skill's, and its crystals worth more than the item by
-// reference prices; an unpriced item or crystal never is.
+// reference prices; an unpriced item or crystal never is, nor a shadow
+// item, which the server never crystallizes (model/item/crystal.go).
 func (m *TravelMap) worthCrystallizing(t, level int32) (crystalYield, bool) {
 	y, ok := m.crystals[t]
-	if !ok || int32(y.grade) > level {
+	if !ok || m.shadows[t] || int32(y.grade) > level {
 		return crystalYield{}, false
 	}
 	price, crystal := m.prices[t], m.prices[y.crystal]

@@ -214,15 +214,11 @@ type signsErrand struct {
 	// restUntil is when the next visit may start.
 	restUntil time.Time
 	// The priest stop (X19, sevensigns_priest.go): step is where it is,
-	// list the rows of multisell 500 shown and listed whether its last
-	// page came, row the next CP row it trades (priestRows), chooses how
-	// many MultiSellChoose it sent, and stopUntil when the next stop may
-	// start.
+	// trip its trip to multisell 500, row the next CP row it trades
+	// (priestRows), and stopUntil when the next stop may start.
 	step      priestStep
-	list      []MultiSellEntry
-	listed    bool
+	trip      multisellTrip
 	row       int
-	chooses   int
 	stopUntil time.Time
 	// shunned are the priests, by template id, that served the bot
 	// nothing, and refused the seals whose dungeon gatekeeper turned the
@@ -234,7 +230,7 @@ type signsErrand struct {
 // end ends the visit; the next one starts no sooner than rest from now.
 func (s *signsErrand) end(now time.Time, rest time.Duration) {
 	s.v, s.page, s.held, s.statusRead, s.bypasses = npcVisit{}, signsLinks, nil, false, 0
-	s.step, s.list, s.listed, s.row, s.chooses = priestNone, nil, false, 0, 0
+	s.step, s.trip, s.row = priestNone, multisellTrip{}, 0
 	s.restUntil = now.Add(rest)
 }
 
@@ -335,7 +331,7 @@ func (b *Brain) ruleSigns(now time.Time) (Action, bool) {
 	}
 	v := &s.v
 	switch {
-	case s.step == priestChose || s.listed:
+	case s.step == priestTrip && s.trip.step != msPath:
 		return b.priestTrade(now)
 	case v.opened && s.step == priestExchanged:
 		return b.priestTalk(now)

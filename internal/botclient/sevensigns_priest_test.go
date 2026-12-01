@@ -148,7 +148,7 @@ func TestSevenSignsPriestTrip(t *testing.T) {
 	if err := b.handle([]Event{changed(cpOf(itemCPPotion, 1)), changed(ancientAA(60))}, at(8*time.Second)); err != nil {
 		t.Fatal(err)
 	}
-	if rule, _ := b.decide(at(9 * time.Second)); rule == "signs" || s.v.active() || s.chooses != 0 {
+	if rule, _ := b.decide(at(9 * time.Second)); rule == "signs" || s.v.active() || s.trip.chooses != 0 {
 		t.Fatalf("after two choices: rule %q visit %+v, want the stop over", rule, s.v)
 	}
 	if b.priestDue(at(time.Hour)) || b.startSigns(at(time.Hour)) {
@@ -249,43 +249,44 @@ func TestSevenSignsPriestAmount(t *testing.T) {
 		},
 		{
 			name: "no such row", items: []Item{ancientAA(100000), priestAdena(100000)}, row: priestRows[0],
-			setup: func(b *Brain) { b.signs.list = []MultiSellEntry{priestCPRow} },
+			setup: func(b *Brain) { b.signs.trip.list = []MultiSellEntry{priestCPRow} },
 		},
 		{
 			name: "a non-stackable row: one", items: []Item{ancientAA(100000), priestAdena(100000)}, row: priestRows[1], wantID: 33, want: 1,
 			setup: func(b *Brain) {
 				r := priestCPRow
 				r.Stackable = false
-				b.signs.list = []MultiSellEntry{r}
+				b.signs.trip.list = []MultiSellEntry{r}
 			},
 		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			b := priestBrain(t, tt.items...)
-			b.signs.list = priestShopPage.Entries
+			b.signs.trip.list = priestShopPage.Entries
 			if tt.setup != nil {
 				tt.setup(b)
 			}
-			if id, n := b.priestAmount(tt.row.item, tt.row.units); n != tt.want || (n > 0 && id != tt.wantID) {
-				t.Fatalf("priestAmount = entry %d, %d, want entry %d, %d", id, n, tt.wantID, tt.want)
+			if e, n := b.priestAmount(tt.row.item, tt.row.units); n != tt.want || (n > 0 && e.ID != tt.wantID) {
+				t.Fatalf("priestAmount = entry %+v, %d, want entry %d, %d", e, n, tt.wantID, tt.want)
 			}
 		})
 	}
 }
 
-// TestSevenSignsPriestSilentDrop checks that a MultiSellChoose answered by
-// no InventoryUpdate within trainerReplyTimeout (the server dropped the
-// list in silence, or refused with a SystemMessage) ends the stop: no
-// second choice, no stop due again within signsFresh. An InventoryUpdate
-// of another item is no answer.
+// TestSevenSignsPriestSilentDrop checks a MultiSellChoose answered by no
+// inventory change of its product within multisellAnswerWait (the server
+// dropped the list in silence): the trip talks to the priestess again,
+// follows multisell 500 from her greeting and chooses again, once; a
+// second silent drop ends the stop, not due again within signsFresh. An
+// InventoryUpdate of another item is no answer.
 func TestSevenSignsPriestSilentDrop(t *testing.T) {
 	b := priestBrain(t, ancientAA(6000), priestAdena(10000))
 	s := &b.signs
 	validated(s)
 	s.v = npcVisit{npcID: 31085, at: Point{X: 200}, obj: priestObj}
 	b.handleOne(t, NpcHtmlMessage{ObjectID: priestObj, HTML: duskPriest2a}, t0)
-	sendSigns := func(now time.Time, want actionKind) {
+	sendSigns := func(now time.Time, want actionKind) Action {
 		t.Helper()
 		a, ok := b.ruleSigns(now)
 		if !ok || a.kind != want {
@@ -294,16 +295,27 @@ func TestSevenSignsPriestSilentDrop(t *testing.T) {
 		if sent, err := b.send(a, now); err != nil || !sent {
 			t.Fatalf("send = %v, %v", sent, err)
 		}
+		return a
 	}
 	sendSigns(at(time.Second), actBypass)
 	b.handleOne(t, priestShopPage, at(2*time.Second))
 	sendSigns(at(2*time.Second), actMultiSellChoose)
 	b.handleOne(t, changed(priestAdena(9000)), at(3*time.Second))
 	if a, ok := b.ruleSigns(at(6 * time.Second)); !ok || a.kind != actHold {
-		t.Fatalf("within the reply timeout: ruleSigns = %d %v, want a hold", a.kind, ok)
+		t.Fatalf("within the answer wait: ruleSigns = %d %v, want a hold", a.kind, ok)
 	}
-	if _, ok := b.ruleSigns(at(8 * time.Second)); ok || s.v.active() || s.chooses != 0 {
-		t.Fatalf("after the reply timeout: visit %+v, want the stop over", s.v)
+	// The drop: the list re-opens through the greeting.
+	sendSigns(at(8*time.Second), actTalk)
+	b.handleOne(t, NpcHtmlMessage{ObjectID: priestObj, HTML: duskPriest2a}, at(9*time.Second))
+	if a := sendSigns(at(9*time.Second), actBypass); !bytes.Equal(a.payload, priestBypass(priestShop)) {
+		t.Fatalf("re-open: bypass % x, want multisell 500", a.payload)
+	}
+	b.handleOne(t, priestShopPage, at(10*time.Second))
+	if a := sendSigns(at(10*time.Second), actMultiSellChoose); !bytes.Equal(a.payload, choose(34, 10)) {
+		t.Fatalf("after the re-open: choice % x, want the Greater CP row for 10", a.payload)
+	}
+	if _, ok := b.ruleSigns(at(16 * time.Second)); ok || s.v.active() || s.trip.chooses != 0 {
+		t.Fatalf("after a second drop: visit %+v, want the stop over", s.v)
 	}
 	if b.priestDue(at(time.Hour)) {
 		t.Fatal("a priest stop due again within signsFresh after a silent drop")

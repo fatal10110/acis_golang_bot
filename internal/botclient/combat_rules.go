@@ -344,6 +344,15 @@ func (b *Brain) fight(id int32, now time.Time) Action {
 		return attackAction(id, from)
 	}
 	if s.Moving(now) {
+		// The server chases the target as it moves; one that stepped into
+		// water would pull the bot in past its breath (#884): walk to a dry
+		// stand point instead, or give the target up and stop where the bot
+		// stands.
+		if o := b.world.object(id); o != nil && b.walker().chaseWet(s.Position(now), o.Position(now)) {
+			if a, walk := b.engageWalk(id, r, now); walk {
+				return b.orStay(a, now)
+			}
+		}
 		b.progressAt = now
 		return Action{}
 	}

@@ -116,6 +116,13 @@ type Status struct {
 	// its pause before a retry ends (SpotPolicy.EarnRetry, #820); ""
 	// otherwise, a retry included.
 	Stuck string
+	// NoSpot is why the bot holds no spot (#905), "" while it farms one,
+	// travels to one or Stuck says why: "no spot: <reason>", a party
+	// member following its leader, a town spell, the town preparation, or
+	// its latest pick finding every spot of its level in reach full, none
+	// in walking reach nor by a trip its adena pays, or no place on the
+	// navigation.
+	NoSpot string
 	// Leader is the party leader's name, the bot's own when it leads, and
 	// Members the other members' names in order; empty outside a party.
 	Leader  string
@@ -247,6 +254,7 @@ func (b *Brain) publishStatus(now time.Time, force bool) {
 	if b.spot.earn.stuck {
 		st.Stuck = stuckEarning
 	}
+	st.NoSpot = b.spotWhy()
 	if b.spot.farming() {
 		st.Spot, st.Earning = b.cfg.Spots.spots[b.spot.idx].Maker, b.spot.earning
 	}

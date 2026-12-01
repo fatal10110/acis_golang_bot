@@ -332,7 +332,7 @@ type Action struct {
 	// the item a gear UseItem puts on or takes off.
 	object int32
 	// item is the template id of the item a UseItem or RequestAutoSoulShot
-	// acts on.
+	// acts on, or the row id a MultiSellChoose names.
 	item int32
 	// skill is the skill a cast casts; opens marks a cast of an attack
 	// step, which uses up the target's opener (Brain.opened).
@@ -717,6 +717,7 @@ var playRules = []rule{
 	{name: "gear", run: (*Brain).ruleGear, karma: true},
 	{name: "market", run: (*Brain).ruleMarket, karma: true},
 	{name: "shop", run: (*Brain).ruleShop, karma: true},
+	{name: "shadow", run: (*Brain).ruleShadow, karma: true},
 	{name: "dyes", run: (*Brain).ruleDyes, karma: true},
 	{name: "warehouse", run: (*Brain).ruleWarehouse, karma: true},
 	{name: "enchant", run: (*Brain).ruleEnchant},

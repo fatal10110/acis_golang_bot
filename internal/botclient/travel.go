@@ -39,8 +39,8 @@ type TravelMap struct {
 	shops    map[int32][]shopList
 	cheapest map[int32]int32
 	// gear are the weapon and armor templates bots may wear, and shopGear
-	// the ones merchants sell, by slot then price (gearCandidates ranks
-	// them by score).
+	// the ones spawned merchants sell, in any town, by slot then price
+	// (gearCandidates ranks them by score).
 	gear     map[int32]gearItem
 	shopGear []int32
 	// sets are the armor sets of gear pieces, by chest (indexSets), and
@@ -170,8 +170,14 @@ type TravelMap struct {
 	// stores one row of each, not one per unit (valuables.rows).
 	stackable map[int32]bool
 	// shadows are the shadow item templates (a mana Duration): never
-	// valuable.
-	shadows map[int32]bool
+	// valuable, sold, crystallized or saved for; shadowWeapons are the
+	// weapons among them a class wields, the rental's (shadow.go).
+	shadows       map[int32]bool
+	shadowWeapons map[int32]gearItem
+	// multisells are the rows of the multisell lists a spawned NPC's
+	// dialog opens, by product template (indexMultisells): the gear
+	// multisell sources (docs/multisell.md).
+	multisells map[int32][]multisellSource
 }
 
 // gatekeeper is one spawned gatekeeper and its adena-priced standard
@@ -211,7 +217,9 @@ type destination struct {
 // ranges, the warehouse keepers, the craft recipes, the crystals gear
 // breaks into and the dye symbols, and the supply of every priced template,
 // computed with supply, the restart regions, and the priced templates'
-// names and stackability and the shadow items the valuables read.
+// names and stackability and the shadow items the valuables read, and the
+// multisell rows a spawned NPC's dialog opens, read from the html pages
+// of dp.HTMLDir.
 func NewTravelMap(dp *datapack.Datapack, supply SupplyConfig) *TravelMap {
 	m := &TravelMap{spawns: make(map[int32][]Point)}
 	m.shops, m.cheapest = indexShops(dp.BuyLists)
@@ -250,7 +258,7 @@ func NewTravelMap(dp *datapack.Datapack, supply SupplyConfig) *TravelMap {
 			m.itemNames[id] = name
 		}
 	}
-	m.stackable, m.shadows = dp.Stackable, indexShadows(dp.Items)
+	m.stackable, m.shadows, m.shadowWeapons = dp.Stackable, indexShadows(dp.Items), indexShadowWeapons(dp.Items)
 	for _, mk := range dp.Spawnlist.Makers {
 		if mk.Event != "" {
 			continue
@@ -264,6 +272,10 @@ func NewTravelMap(dp *datapack.Datapack, supply SupplyConfig) *TravelMap {
 		}
 	}
 	m.spawnedSold = spawnedSold(m.shops, m.spawns)
+	// The gear plan ranks what a spawned merchant sells, in any town
+	// (#880): a list no spawned merchant opens sells nothing.
+	m.shopGear = slices.DeleteFunc(m.shopGear, func(id int32) bool { return !m.spawnedSold[id] })
+	m.multisells = indexMultisells(dp, m.spawns)
 	m.supply = indexSupply(dp, m.spawns, supply)
 	m.regions = indexRegions(dp.RestartPoints)
 	m.bosses = make(map[int32]bool)

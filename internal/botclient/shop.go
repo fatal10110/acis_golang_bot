@@ -450,9 +450,11 @@ func (b *Brain) wantsElsewhere(npcID int32) bool {
 }
 
 // startShop starts a visit when one is due: at the merchant in sight, else
-// at the merchant spawn within Reach, nearest the bot that sells something
+// at the merchant spawn within Reach (of the bot, or in a town of its
+// gatekeeper), nearest the bot that sells something
 // of the first tier it wants (the budget's order, buyRows, kept across
-// merchants: supplies at the grocer before gear at the armorer, #441), else
+// merchants: supplies at the grocer before gear at the armorer, #441), the
+// gear goal (shopGoal) first among the gear tier's, else
 // something it wants, or for a visit only to sell, at any merchant. It
 // reports whether it started one.
 func (b *Brain) startShop(now time.Time) bool {
@@ -497,6 +499,17 @@ func (b *Brain) startShop(now time.Time) bool {
 		}
 		return ids, ok || (anyMerchant && sellDue && len(shops[npcID]) > 0)
 	}
+	// within reports whether a merchant spawned at at is in the visit's
+	// reach: within Reach of the bot, or, in a town, of its gatekeeper,
+	// the reach the gear goal's town was picked by (townSells).
+	reach := int64(p.Reach) * int64(p.Reach)
+	town := b.nearestTown(from)
+	if town != nil && dist2D(from, *town) > storeTownRadius {
+		town = nil
+	}
+	within := func(at Point) bool {
+		return dist2(from, at) <= reach || town != nil && dist2(*town, at) <= reach
+	}
 	pick := func(need []buyRow, anyMerchant bool) (best shopVisit) {
 		bestDist := int64(math.MaxInt64)
 		for id, o := range b.world.Objects {
@@ -513,10 +526,9 @@ func (b *Brain) startShop(now time.Time) bool {
 		if best.v.active() {
 			return best
 		}
-		reach := int64(p.Reach) * int64(p.Reach)
 		for npcID := range shops {
 			for _, at := range b.cfg.Travel.spawns[npcID] {
-				if d := dist2(from, at); d <= reach && d < bestDist {
+				if d := dist2(from, at); within(at) && d < bestDist {
 					if ids, ok := lists(npcID, need, anyMerchant); ok {
 						best, bestDist = shopVisit{v: npcVisit{npcID: npcID, at: at}, lists: ids}, d
 					}
@@ -525,7 +537,17 @@ func (b *Brain) startShop(now time.Time) bool {
 		}
 		return best
 	}
-	best := pick(first, false)
+	// The gear goal's merchant first when the gear tier is first: the
+	// piece the trip came for (gearTown) before the tier's others.
+	var best shopVisit
+	if g := b.shopGoal(); len(g) > 0 {
+		if goal := slices.DeleteFunc(slices.Clone(first), func(r buyRow) bool { return !slices.Contains(g, r.Item) }); len(goal) > 0 {
+			best = pick(goal, false)
+		}
+	}
+	if !best.v.active() {
+		best = pick(first, false)
+	}
 	if !best.v.active() {
 		best = pick(want, true)
 	}
@@ -587,7 +609,8 @@ func (b *Brain) junk() map[int32]Item {
 // ones included), the PvP cures and CP potions (keepsPvPItem), the arrows
 // the wielded bow and the one worn next shoot, the shots keepsShot keeps,
 // spellbooks wanted or held for a learn and the enchant scrolls of a grade
-// the bot wears (keepsScroll); and the open recipe project's scroll and
+// the bot wears (keepsScroll), and shadow items, which the server never
+// buys, trades or crystallizes; and the open recipe project's scroll and
 // chain materials (projectKeeps), which so win over a valuable (D57 Q9);
 // the workshop chain's materials (chainKeeps); and the recipe scrolls kept
 // for a sale to a workshop (saleScroll, #903), which so go to no merchant,
@@ -604,7 +627,7 @@ func (b *Brain) uses(id int32) bool {
 	if _, shot := b.shotTable()[id]; shot && b.keepsShot(id) {
 		return true
 	}
-	return b.inKeepSet(id) || slices.Contains(p.Potions, id) ||
+	return b.inKeepSet(id) || b.isShadow(id) || slices.Contains(p.Potions, id) ||
 		slices.Contains(p.Shots, id) || b.shop.books[id] || b.shop.held[id] ||
 		slices.ContainsFunc(p.Shop.Restock, func(r Restock) bool { return r.Item == id }) ||
 		id == b.bowArrows() || id == b.nextBowArrows() || b.keepsScroll(id) || b.keepsPvPItem(id) || b.usesReagent(id) ||

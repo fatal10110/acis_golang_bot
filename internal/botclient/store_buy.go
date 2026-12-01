@@ -69,7 +69,8 @@ func (b *Brain) buyWork() bool {
 // each in target order, planned over what the bot carries and its private
 // warehouse holds (each next target against what the earlier ones leave):
 // every base material none of it covers, by template, with the units
-// lacking. Adena is never a material.
+// lacking. Adena is never a material, and a shot lacking its crystal is no
+// target (shotWithoutCrystal): the buy store never lists a crystal for it.
 func (b *Brain) buyNeeds() map[int32]int64 {
 	carried := b.craftStock()
 	stock := make(map[int32]int64)
@@ -85,7 +86,7 @@ func (b *Brain) buyNeeds() map[int32]int64 {
 			continue
 		}
 		n, ok := craftplan.Shortfall(left, craftplan.DefaultConfig(), t.Recipe, 1)
-		if !ok || n.Exhausted {
+		if !ok || n.Exhausted || b.shotWithoutCrystal(t.Product, n.Lacks) {
 			continue
 		}
 		for _, g := range n.Takes {

@@ -189,6 +189,20 @@ func TestLoadMultisells(t *testing.T) {
 				Products:    []MultisellItem{{ItemID: 71, Count: 1}, {ItemID: 17, Count: 20}},
 			},
 		},
+	}, {
+		// applyTaxes and isTaxIngredient read true only as a
+		// case-insensitive "true", as on the server.
+		Name: "003", ApplyTaxes: true, NPCs: []int32{30084},
+		Rows: []MultisellRow{
+			{
+				Ingredients: []MultisellItem{{ItemID: 57, Count: 87600}, {ItemID: 57, Count: 87600, TaxIngredient: true}},
+				Products:    []MultisellItem{{ItemID: 8837, Count: 1}},
+			},
+			{
+				Ingredients: []MultisellItem{{ItemID: 57, Count: 900}},
+				Products:    []MultisellItem{{ItemID: 1539, Count: 1}},
+			},
+		},
 	}}
 	if !reflect.DeepEqual(dp.Multisells, want) {
 		t.Errorf("Multisells = %+v, want %+v", dp.Multisells, want)

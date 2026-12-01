@@ -215,10 +215,27 @@ level 6 recipe. Raid and grand bosses are never in the spot registry
 - **Products** in the sell store: `ProductMarkup` 90-120 % of the reference price, drawn per
   session as the merchant's markup is. Customers pay up to `MarketPolicy.MaxOverReference` (150 %),
   so the store is inside every bot's cap. A product with a merchant price (D-grade and below) lists
-  under that price, or not at all. **Crystal D and Crystal C** it does not need are products too,
+  under that price, or not at all; only a spawned merchant's price counts, as for the buyers' cap
+  (the Sales Cat never spawns, #908). **Crystal D and Crystal C** it does not need are products too,
   priced the same way: customers' chains (Soulshot D, the D-grade dual upgrade, Full Plate) have
   no other source of them. Each is cut to its own spare units: carried, less what the learned
   targets' chains take of it, net of what the private warehouse holds (#892).
+- **Soulshot D and Spiritshot D** are products too (#879), priced the same way. No spawned merchant
+  sells D-grade or better shots, so the stores are every non-clan bot's source of them. The
+  targets' candidates hold the shots no spawned merchant sells (`workshopShot`), each target
+  valued per craft (reference price × count, so 156 Soulshot D are worth 1560). Beside the
+  `workshopCrafts` gear crafts, the workshop plans one craft per learned shot recipe **only when
+  it holds the crystal**, carried or stored. A shot lacking its crystal is no material want at
+  all: the shop errand, the buy store and the hunt never seek its crystal or ore
+  (`shotWithoutCrystal`). The Crystal D comes from crystallizing (#892). The shot recipe's ore, sold by a spawned grocer, is bought on the
+  shop errand in the workshop tier (`workshopOre`), with the workshop's own adena, never the
+  clan's (D19). The planner values the shots at the top markup (`ProductMarkupMax`): at reference
+  prices the Spiritshot D craft (100 × 18 for 3 × 400 + 650) has no margin. The keep hook holds
+  one Crystal D per learned shot recipe back from the sell store.
+- **The market as a shot source.** A shot that a sell store lists within the bot's price cap (the
+  listing cache: the board's sell listings in every registry town and the stores read in sight,
+  a gone listing held `ListingTTL`) backs a weapon of its grade for the gear errand's shot factor
+  (`marketShots`, docs/items.md). The market errand then buys it there as a supply.
 - **Materials** in the buy store: `BuyMarkup` 60-80 % of reference: above the NPC buy-back (50 %),
   so a bot gains by selling there instead of to a merchant, under what the crafter values them at.
 - **The workshop's own market buys** (D54): its shortfall materials and recipe targets feed

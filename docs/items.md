@@ -48,7 +48,7 @@ wrong.
 | Shots | Turns on auto-use for **every** shot template it carries (`shotTemplates`, all grades). Restocks only **no-grade** soulshots (fighters, 100-500) or no-grade spiritshots (mystics, 50-200). | `items.go` `ruleShots`, `shop.go` `defaultShopPolicy` |
 | Potions | Drinks the best of 1539, 1061, 1060 below 20 % HP in combat. Restocks only Lesser Healing Potion (5-20). | `items.go` `drinkPotion`, `rules.go` `ruleCritical` |
 | Arrows | Grade-matched arrows for the worn bow and for the next bow, 200-1000. They are supplies, so a bot carrying a bow that waits for them visits their merchant before a merchant selling only gear (#370). This is done right. | `arrows.go` |
-| Restocking | Only when a merchant is in sight or its spawn is within `Shop.Reach` (8000), at most every 5 min. A miss pushes the next try 5 min out. A loading-screen teleport (a recall, a restart, an escape) drops a visit under way without shunning its merchant, and the next visit, near the landing, is due at once (#732). | `shop.go` `startShop`, `shopVisit.teleported` |
+| Restocking | Only when a merchant is in sight or its spawn is within `Shop.Reach` (8000) of the bot, or, in a town, of the town's gatekeeper (#880), at most every 5 min. The gear goal's merchant comes first among the gear tier's. A miss pushes the next try 5 min out. A loading-screen teleport (a recall, a restart, an escape) drops a visit under way without shunning its merchant, and the next visit, near the landing, is due at once (#732). | `shop.go` `startShop`, `shopVisit.teleported` |
 | Selling | Everything not kept is junk and goes to an NPC merchant. Enchant scrolls of a grade and kind the bot wears are kept (section 10). Merchants sell loot in their store. | `shop.go` `junk`, `store.go` |
 | Enchant | Enchants the worn gear to the safe level in town (section 10). | `enchant.go` |
 | Dyes, class change, crafting, buying from player stores | None. | — |
@@ -65,6 +65,16 @@ wrong.
    (31075), list 300511 is the GM shop, and no multisell has them. They come only from Dwarven
    recipes or other players' stores. So from 20, a bot with a D weapon has no shots, while the
    best no-grade weapon with shots might hit harder.
+
+   The gear errand's shot factor (`GearPolicy.ShotFactor`, `shots.go` `shotValues`) weighs this:
+   a weapon counts as charged only when a shot source has its grade's shots (`shotSources`) or
+   the bot carries them. The sources are a spawned merchant, the clan's crafters for a clan member
+   (`clanShots`), and a sell store the market lists within the bot's price cap (`marketShots`,
+   #879: the listing cache, the market board's sell listings of every registry town and the
+   stores read in sight). The workshop crafts Soulshot D and Spiritshot D from the Crystal D it
+   crystallizes and ore a grocer sells, and lists them
+   ([`crafter-market.md`](crafter-market.md) section 4). With no source, the no-grade weapon with
+   shots stays, which is correct.
 2. **Mystics buy plain spiritshots.** Grocers also sell Blessed Spiritshots (3947, no grade, in 29
    lists), the kind casters use. Finding 1's grade problem applies to them too.
 3. **Farmers never restock or go home.** A spot is usually farther than 8000 from a merchant's
@@ -116,7 +126,7 @@ server. The gaps are in data and spawns, not in code.
 | Shots per charge are the weapon's `soulshots` / `spiritshots` count (a random roll can lower the soulshot count). | `model/item/shots.go:59-65`, `data/xml/item.go:275-276` |
 | Beginner shots 5789/5790 have no grade (they fit only no-grade weapons) and cannot be sold or traded. | `items/5700-5799.xml:1014-1035` |
 | Expertise (239) is free, granted at 20/40/52/61/76 even with `AutoLearnSkills` off. | `classes/*.xml` (cost 0); `model/actor/player/template.go:203-224` |
-| D-grade and higher shots: only list 5720 (unspawned Sales Cat 31075) and the GM list 300511 sell them, and no multisell does. Dwarven recipes make them at Create Item 2 (Artisan, class 56). | `buyLists.xml:10871,16366`; `recipes.xml:22,319,325` |
+| D-grade and higher shots: only list 5720 (unspawned Sales Cat 31075) and the GM list 300511 sell them, and no multisell does. Dwarven recipes make them at Create Item 2 (Artisan, class 56): Soulshot D (recipe 20) from 3 Soul Ore (1785) and a Crystal D, 156 a craft; Spiritshot D (317) from 3 Spirit Ore (3031) and a Crystal D, 100 a craft. Grocers sell both ores (Soul Ore 288-375, Spirit Ore 460-600). | `buyLists.xml:10871,16366,395-396`; `recipes.xml:22,319,325` |
 | Spawned grocers sell 1060, 1061, 734 (Haste), 735 (Alacrity), 6035 (Magic Haste), 736 (SoE), and no-grade 1835, 2509, 3947. 1539, 728 and 5591/5592 are not on any spawned list. | `buyLists.xml` (lists 14, 20-23, ...) |
 | HP potions: 10 s reuse, and the stronger heal-over-time replaces the weaker (`hp_recover`). | `items/1000-1099.xml:492`, `skills/2000-2099.xml:251` |
 | Buff potions: 500 ms reuse, 1200 s effect. Alacrity (skill 2012) is `attack_time_down` order 1, the same type as Haste (1086) and Haste for Beginners (4327, Newbie Guide). Magic Haste (2169) is `casting_time_down`, the same type as Acumen (1085) and Acumen for Beginners (4329). The higher order wins. Some skills give the order per level through a `#stackOrder` table (Haste 1086, Magic Haste 2169), so the order depends on the effect's level. | `skills/2000-2099.xml:127`, `skills/2100-2199.xml:714,725`, `skills/1000-1099.xml:1548,1566,1586`, `skills/4300-4399.xml` (4327 order 2, 4329 order 4) |
@@ -565,7 +575,13 @@ grocer lists).
     nowhere to go do not send it home after every return. In the half-speed band (66.6 % and up,
     a GM grant, a trade or a lower limit after a level change put it there) anything to shed
     sends it home, under `ShedMin` too (#436);
-  - the saved adena covers the gear goal;
+  - the saved adena covers the gear goal. The gear plan ranks every piece a spawned merchant
+    sells, in any town (#880). The goal's town is the nearest one when a merchant spawned within
+    `Shop.Reach` of its gatekeeper sells the goal (or no town does); else it is the town that
+    sells it whose gatekeepers take the bot there for the least adena (Dijkstra over the towns'
+    single-teleport fares), with no cap on distance. That fare is paid from the adena too, and a
+    fare past `Travel.MaxPrice`, no gatekeeper path there, or karma (no gatekeeper) leaves the goal
+    unpaid. The way back is the spot rule's trip, paid from the floor like any other;
   - last, in the half-speed band past `Supply.ReturnLoad` with nothing to shed, it carries kept
     items it does not use (the stash, #449).
 
@@ -710,6 +726,12 @@ grocer lists).
   landing on the way plans the next teleport at once; the last ends the trip, as the SoE landing
   does. With no such trip a town out of reach is walked to all the same, and one the walker
   cannot reach ends the trip.
+- **The gear goal's town (#880).** A trip the gear goal started (`causeGear`) whose goal another
+  town sells goes on there by gatekeeper (`towardGoal`): the travel errand's trip search, its goal
+  a landing within the town radius of that town, under the same pacing. The SoE landing short of
+  it does not end the trip; the bot plans the trip from where it landed. Without SoE it plans it
+  from where it starts walking, else from the town it walks to. With no such trip it arrives in
+  the town it reached.
 - **Spot.** The trip releases its hold in the spot registry, so another bot may take the spot; the
   returning bot picks again, as at a level-up.
 - **In town.** Arrival resets `shop.nextAt`, because a miss from the spot would otherwise push the

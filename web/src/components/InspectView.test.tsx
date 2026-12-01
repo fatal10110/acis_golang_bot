@@ -107,6 +107,23 @@ describe("InspectView", () => {
     expect(screen.queryByText("Valuables")).not.toBeInTheDocument();
   });
 
+  it("shows the worn shadow weapon's rental", () => {
+    const { rerender } = render(
+      <InspectView
+        inspection={{
+          ...fresh,
+          shadow: { id: 8820, name: "Shadow Item: Sword of Revolution", mana_left: 100, kept: 159, kept_name: "Bonebreaker", renews: true },
+        }}
+      />,
+    );
+    expect(screen.getByText("Shadow weapon")).toBeInTheDocument();
+    expect(row("Shadow Item: Sword of Revolution")).toBe("100 min of mana left, Bonebreaker kept for its expiry, renewed at the next visit");
+    rerender(<InspectView inspection={{ ...fresh, shadow: { id: 8820, name: "Shadow Item: Sword of Revolution", mana_left: 250 } }} />);
+    expect(row("Shadow Item: Sword of Revolution")).toBe("250 min of mana left");
+    rerender(<InspectView inspection={fresh} />);
+    expect(screen.queryByText("Shadow weapon")).not.toBeInTheDocument();
+  });
+
   it("shows an offline and an unresponsive bot", () => {
     const { rerender } = render(<InspectView inspection={{ state: "offline" }} />);
     expect(screen.getByText(/The bot is offline/)).toBeInTheDocument();

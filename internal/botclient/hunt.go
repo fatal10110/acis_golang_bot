@@ -115,7 +115,8 @@ type huntLacks struct {
 // targets' chains lack against its crafting stock (craftStock) and its
 // private warehouse's craft items: each target's craftplan.Shortfall of one
 // craft, planned alone from the whole stock as the keep hook plans it
-// (workshopKeep), so a material held in full is not hunted (#826). It is
+// (workshopKeep), so a material held in full is not hunted (#826), nor one
+// of a shot lacking its crystal (shotWithoutCrystal). It is
 // computed again only when the book, a craft level or that stock changed,
 // not on every spot pick.
 func (b *Brain) huntShortfall() map[int32]bool {
@@ -141,7 +142,7 @@ func (b *Brain) huntShortfall() map[int32]bool {
 			continue
 		}
 		need, ok := craftplan.Shortfall(in, craftplan.DefaultConfig(), t.Recipe, 1)
-		if !ok {
+		if !ok || b.shotWithoutCrystal(t.Product, need.Lacks) {
 			continue
 		}
 		for _, g := range need.Lacks {

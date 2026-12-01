@@ -318,6 +318,8 @@ type Brain struct {
 	// signs is the Seven Signs errand and what the priests told (rule 9
 	// errand "signs").
 	signs signsErrand
+	// shadow is the shadow weapon rental's visit (rule 9 errand "shadow").
+	shadow shadowErrand
 	// class is the class master visit (rule 9 errand "classchange").
 	class classVisit
 	// oly is the bot's Olympiad registration and match (pvp_olympiad.go).
@@ -414,8 +416,10 @@ type Brain struct {
 	// orderPending is set while the standing follow or assist waits for
 	// its player to come in sight (resolveOrder).
 	orderPending bool
-	// towns are the travel map's towns, for the status (nearestTown).
+	// towns are the travel map's towns, for the status (nearestTown), and
+	// fares the cheapest teleport between two of them (townFares).
 	towns []Point
+	fares [][]int64
 	// chat is the whisper reply waiting for its time (rule "chat").
 	chat chatReply
 	// whispers are the valuables responder's replies waiting for their
@@ -518,6 +522,7 @@ func NewBrain(w *World, q *Events, out Sender, clock Clock, cfg BrainConfig) *Br
 		spot:     spotVisit{avoid: make(holds[int])}, trip: travelTrip{shunned: make(holds[int])},
 		shop: shopVisit{shunned: make(holds[int32])}, newbie: newbieVisit{shunned: make(holds[int32])},
 		signs:  signsErrand{shunned: make(holds[int32]), refused: make(holds[Seal])},
+		shadow: shadowErrand{shunned: make(holds[int32])},
 		train:  trainerVisit{shunned: make(holds[int32]), walkShunned: make(holds[int32])},
 		market: marketVisit{cooled: make(holds[int32])}, wh: warehouseErrand{shunned: make(holds[int32])},
 		partyLead: partyLead{heard: make(holds[string]), retry: make(holds[string])},
@@ -712,6 +717,8 @@ func (b *Brain) handle(batch []Event, now time.Time) error {
 			b.servitorRefused(e.ID, now)
 			b.orderEvent(ev, now)
 			b.workshopOrder(e, now)
+			b.signsMessage(e.ID)
+			b.shadowMessage(e.ID)
 		case ExAutoSoulShot:
 			if e.Enabled {
 				delete(b.shotOff, e.TemplateID)
@@ -766,7 +773,8 @@ func (b *Brain) handle(batch []Event, now time.Time) error {
 					b.siegeTeleported()
 					b.tripTeleported(now)
 					b.shop.teleported(now)
-					if b.supplyTrip.teleported(now, gk, b.trip.onward) {
+					b.shadowTeleported()
+					if b.supplyTeleported(now, gk) {
 						b.townArrival()
 					}
 				}
@@ -857,6 +865,7 @@ func (b *Brain) handle(batch []Event, now time.Time) error {
 			b.tripPage(e, now)
 			b.newbiePage(e)
 			b.signsPage(e)
+			b.shadowPage(e)
 			b.classPage(e)
 			b.olympiadPage(e)
 			b.dyePage(e)
@@ -870,8 +879,10 @@ func (b *Brain) handle(batch []Event, now time.Time) error {
 			if _, ok := ev.(ItemList); ok {
 				b.answerInspect(now, false)
 			}
+			b.shadowSeen(ev, now)
 			if u, ok := ev.(InventoryUpdate); ok {
 				b.signsInventory(u)
+				b.shadowInventory(u)
 				b.buyInventory()
 			}
 			b.dyeSettled()
@@ -889,6 +900,7 @@ func (b *Brain) handle(batch []Event, now time.Time) error {
 			b.dyeList(e)
 		case MultiSellList:
 			b.signsList(e)
+			b.shadowList(e)
 		case HennaInfo:
 			b.dyeAnswered()
 		case ChooseInventoryItem:
@@ -1238,6 +1250,7 @@ func (b *Brain) send(a Action, now time.Time) (bool, error) {
 	b.trip.sent(a, now)
 	b.newbie.sent(a, now, b.world.Self.Level)
 	b.signs.sent(a, now)
+	b.shadow.sent(a, now)
 	b.class.sent(a, now)
 	b.olympiadSent(a, now)
 	b.siegeSent(a, now)
