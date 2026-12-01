@@ -78,6 +78,27 @@ func decodeMultiSellList(r *wire.Reader) Event {
 	return l
 }
 
+// MultiSellListID is the wire id of the multisell list in file name.xml:
+// the server keys a list by the 31-polynomial hash of its file name
+// without ".xml", over UTF-16 code units with int32 wraparound
+// (commons.LegacyStringHash, data/xml/multisell.go), so "500" is 52469.
+// MultiSellList carries this id and MultiSellChoose must send it back;
+// the bypass "multisell <name>" sends the name itself.
+func MultiSellListID(name string) int32 {
+	var h int32
+	for _, r := range name {
+		if r > 0xFFFF {
+			// A rune past the BMP is two UTF-16 code units: a surrogate pair.
+			r -= 0x10000
+			h = 31*h + 0xD800 + r>>10
+			h = 31*h + 0xDC00 + r&0x3FF
+			continue
+		}
+		h = 31*h + r
+	}
+	return h
+}
+
 // EncodeMultiSellChoose trades amount units of entry entryID of the
 // multisell list listID the server last showed: list id, entry id and
 // amount (clientpackets/multisell.go).
