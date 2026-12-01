@@ -106,16 +106,20 @@ func TestProductRows(t *testing.T) {
 			{Object: pdCrystals.ObjectID, Count: 1, Price: 3000},
 			{Object: pdSwordScroll.ObjectID, Count: 1, Price: 1000},
 		}},
-		{name: "markup 120 and a merchant selling the helm", setup: func(b *Brain) {
+		{name: "markup 120 and a spawned merchant selling the helm", setup: func(b *Brain) {
 			b.persona.Workshop.ProductMarkupMin, b.persona.Workshop.ProductMarkupMax = 120, 120
 			b.cfg.Travel.cheapest[wsHelm] = 2500
+			b.cfg.Travel.spawnedSold = map[int32]bool{wsHelm: true}
 		}, want: []storeRow{
 			{Object: pdSword.ObjectID, Count: 1, Price: 60000},
 			{Object: pdCrystals.ObjectID, Count: 10, Price: 3600},
 			{Object: pdHelm.ObjectID, Count: 1, Price: 2499},
 			{Object: pdSwordScroll.ObjectID, Count: 1, Price: 1200},
 		}},
-		{name: "a merchant price leaving no room under it", setup: func(b *Brain) { b.cfg.Travel.cheapest[wsHelm] = 1 }, want: []storeRow{all[0], all[1], all[3]}},
+		{name: "a spawned merchant's price leaving no room under it", setup: func(b *Brain) {
+			b.cfg.Travel.cheapest[wsHelm] = 1
+			b.cfg.Travel.spawnedSold = map[int32]bool{wsHelm: true}
+		}, want: []storeRow{all[0], all[1], all[3]}},
 		{name: "the targets take four crystals", setup: crystalsTaken(4), want: []storeRow{
 			all[0], {Object: pdCrystals.ObjectID, Count: 6, Price: 3000}, all[2], all[3],
 		}},
