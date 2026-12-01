@@ -1,0 +1,127 @@
+package botclient
+
+import (
+	"slices"
+	"time"
+)
+
+// The recipe scroll sale (#903): a bot that is no workshop keeps the
+// recipe scrolls of a C-grade product or above (ProjectPolicy.SellScrolls,
+// SellGrade) from merchants and buy stores, and sells them to a workshop
+// of its town through the recipe hand-over (handover.go) with a price: on
+// a supply trip's arrival in a board town it posts a sale hand-over of one
+// such scroll, every board store owner of the town named; a workshop that
+// can register the scroll now or at its next craft level claims it, adds
+// the price in adena to the trade and confirms once the scroll is in; the
+// customer confirms last, once that adena is in. No merchant sells a
+// C-grade piece and a buy store lists only what its owner carries, so
+// this is how a looted scroll reaches a workshop's book (#901). A scroll
+// no workshop of the town takes stays carried.
+//
+// Pacing: the project hand-over's (one trade request per claim, one add
+// and one confirm per side).
+
+// scrollSaleOn reports whether the bot sells its high-grade recipe scrolls
+// to workshops: the option on, a travel map with the recipes, and the bot
+// neither a workshop (it registers its scrolls, spareScroll) nor a clan
+// member whose clan crafters keep every scroll (memberHold).
+func (b *Brain) scrollSaleOn() bool {
+	m := b.cfg.Travel
+	return b.persona.Project.SellScrolls && m != nil && m.recipes != nil && !b.workshops() && !b.memberActive()
+}
+
+// saleScroll reports whether template t is a scroll the bot keeps for a
+// sale (scrollSaleOn): a recipe scroll with a reference price, one of
+// whose recipes makes a product of ProjectPolicy.SellGrade or above (its
+// crystal grade, indexCrystals), that is not the open project's scroll.
+func (b *Brain) saleScroll(t int32) bool {
+	m := b.cfg.Travel
+	if m == nil || m.recipes == nil {
+		return false
+	}
+	ids, ok := b.recipeScrolls()[t]
+	if !ok || m.prices[t] <= 0 || !b.scrollSaleOn() || t == b.projectScroll() {
+		return false
+	}
+	return slices.ContainsFunc(ids, func(id int32) bool {
+		y, graded := m.crystals[m.recipes[id].Product.ItemID]
+		return graded && int32(y.grade) >= b.persona.Project.SellGrade
+	})
+}
+
+// firstSaleScroll is the lowest template of the carried sale scrolls, 0 for
+// none.
+func (b *Brain) firstSaleScroll() int32 {
+	var first int32
+	for _, it := range b.world.Inventory.Items {
+		if t := it.TemplateID; (first == 0 || t < first) && it.Count > 0 && b.saleScroll(t) {
+			first = t
+		}
+	}
+	return first
+}
+
+// postScrollSale posts a sale hand-over of the first carried sale scroll
+// (firstSaleScroll) once per town visit (handoverRun.post) and reports
+// whether it did: the bot in a town of the board where another bot's
+// workshop listing names a Create Item level at most one below the
+// scroll's lowest recipe level (a workshop's buysScroll level) and lists
+// no workshop row of that recipe. Those owners are named; each claims only
+// a scroll it buys (buysScroll), so a post no one can take never holds the
+// customer in town (ruleHandover holds while it waits). The price is the
+// scroll's reference price, over the merchant's buy-back.
+func (b *Brain) postScrollSale(now time.Time) bool {
+	h := &b.hand
+	if !h.post || !b.scrollSaleOn() {
+		return false
+	}
+	town, ok := b.boardTown(now)
+	if !ok {
+		return false
+	}
+	scroll := b.firstSaleScroll()
+	if scroll == 0 {
+		return false
+	}
+	m, self := b.cfg.Travel, b.world.Self.ObjectID
+	recipes := b.recipeScrolls()[scroll]
+	level := m.recipes[recipes[0]].Level
+	for _, id := range recipes[1:] {
+		level = min(level, m.recipes[id].Level)
+	}
+	var owners []int32
+	for _, l := range b.readBoard(now).listings {
+		if l.town != town || l.owner == self || l.createItem <= 0 || l.createItem+1 < level || slices.Contains(owners, l.owner) {
+			continue
+		}
+		if !slices.ContainsFunc(l.craft, func(r marketCraftRow) bool { return slices.Contains(recipes, r.recipe) }) {
+			owners = append(owners, l.owner)
+		}
+	}
+	if len(owners) == 0 {
+		return false
+	}
+	slices.Sort(owners)
+	recipe, price := recipes[0], int32(m.prices[scroll])
+	id := b.cfg.Market.postHandover(self, recipe, town, owners, price, now)
+	h.post, h.id, h.sent, h.failed, h.handed, h.sale, h.price = false, id, time.Time{}, false, 0, scroll, price
+	b.cfg.log.Info("recipe scroll sale posted", "scroll", scroll, "price", price, "town", town, "owners", len(owners))
+	return true
+}
+
+// buysScroll reports whether the workshop buys recipe scroll t on sale:
+// it neither carries one nor had it refused, and one recipe it teaches is
+// learnable now or at the next craft level (learnableBy), as its targets
+// are; spareScroll keeps a scroll one level up until the craft reaches it.
+func (b *Brain) buysScroll(t int32) bool {
+	if b.carried(t) > 0 || b.ws.refused[t] {
+		return false
+	}
+	return slices.ContainsFunc(b.recipeScrolls()[t], func(id int32) bool { return b.learnableBy(id, 1) })
+}
+
+// salePaid reports whether trade offer rows other are the sale's pay: one
+// row of adena of at least price.
+func salePaid(other []TradeItem, price int32) bool {
+	return len(other) == 1 && other[0].TemplateID == adenaID && other[0].Count >= price
+}

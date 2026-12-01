@@ -46,6 +46,9 @@ type handoverRun struct {
 	sent   time.Time
 	failed bool
 	handed int32
+	// sale is the scroll template of the customer's sale hand-over
+	// (postScrollSale), 0 for a project's, and price its price.
+	sale, price int32
 	// claim is the board id of the hand-over the workshop claimed, 0 for
 	// none, of customer's recipe whose scroll is template scroll. readyAt
 	// is when it stood ready out of any store; traded is set once the
@@ -56,6 +59,9 @@ type handoverRun struct {
 	scroll           int32
 	readyAt          time.Time
 	traded, forced   bool
+	// pays is the claimed sale's price, the adena the workshop adds; 0
+	// for a project's hand-over.
+	pays int32
 }
 
 // boardHandover is the board's hand-over id at now.
@@ -112,11 +118,11 @@ func (b *Brain) ruleHandover(now time.Time) (Action, bool) {
 	if _, ok := b.boardTown(now); !ok {
 		h.post = false
 	}
-	if h.id == 0 && !b.postProjectHandover(now) {
+	if h.id == 0 && !b.postProjectHandover(now) && !b.postScrollSale(now) {
 		return Action{}, false
 	}
 	e, ok := b.boardHandover(h.id, now)
-	if !ok || e.customer != b.world.Self.ObjectID || !b.projectsOn() || b.cfg.projects.open.Recipe != e.recipe {
+	if !ok || e.customer != b.world.Self.ObjectID || !b.handoverStands(e) {
 		b.dropHandover("expired")
 		return Action{}, false
 	}
@@ -152,6 +158,16 @@ func (b *Brain) ruleHandover(now time.Time) (Action, bool) {
 	return Action{}, false
 }
 
+// handoverStands reports whether the customer's hand-over e still stands
+// on its side: a sale's scroll is still carried, a project's recipe is
+// still the open project's.
+func (b *Brain) handoverStands(e marketHandover) bool {
+	if h := &b.hand; h.sale != 0 {
+		return b.carried(h.sale) > 0
+	}
+	return b.projectsOn() && b.cfg.projects.open.Recipe == e.recipe
+}
+
 // postProjectHandover posts the open project's hand-over once per town
 // visit (handoverRun.post) and reports whether it did: the bot in a town
 // of the board, no clan crafter taking the project, the scroll carried,
@@ -181,7 +197,8 @@ func (b *Brain) postProjectHandover(now time.Time) bool {
 		return false
 	}
 	recipe := b.cfg.projects.open.Recipe
-	h.post, h.id, h.sent, h.failed, h.handed = false, b.cfg.Market.postHandover(b.world.Self.ObjectID, recipe, town, crafters, now), time.Time{}, false, 0
+	h.post, h.id, h.sent, h.failed, h.handed = false, b.cfg.Market.postHandover(b.world.Self.ObjectID, recipe, town, crafters, 0, now), time.Time{}, false, 0
+	h.sale, h.price = 0, 0
 	b.cfg.log.Info("recipe hand-over posted", "recipe", recipe, "town", town, "crafters", len(crafters))
 	return true
 }
@@ -192,7 +209,7 @@ func (b *Brain) dropHandover(why string) {
 	if h.id != 0 {
 		b.cfg.log.Info("recipe hand-over over", "id", h.id, "why", why)
 	}
-	h.id, h.sent, h.failed, h.handed = 0, time.Time{}, false, 0
+	h.id, h.sent, h.failed, h.handed, h.sale, h.price = 0, time.Time{}, false, 0, 0, 0
 }
 
 // handoverHanded reports whether the open project's scroll went to a
@@ -213,7 +230,7 @@ func (b *Brain) claimLive(now time.Time) bool {
 		return true
 	}
 	b.cfg.log.Info("recipe hand-over claim over", "id", c.claim, "traded", c.traded)
-	c.claim, c.customer, c.recipe, c.scroll, c.readyAt, c.traded, c.forced = 0, 0, 0, 0, time.Time{}, false, false
+	c.claim, c.customer, c.recipe, c.scroll, c.readyAt, c.traded, c.forced, c.pays = 0, 0, 0, 0, time.Time{}, false, false, 0
 	return false
 }
 
@@ -221,7 +238,9 @@ func (b *Brain) claimLive(now time.Time) bool {
 // claiming first, when it holds none, the oldest post of its town that
 // names it (its listing covers the customer's chain, handoverTarget) and
 // it could register the scroll of (learnable), only in its town spell's
-// sessions step.
+// sessions step. A sale post (a price) it claims when it buys the scroll
+// (buysScroll) and the adena past its workshop tier's floor pays the
+// price.
 func (b *Brain) handoverClaim(now time.Time) bool {
 	if b.claimLive(now) {
 		return true
@@ -235,18 +254,30 @@ func (b *Brain) handoverClaim(now time.Time) bool {
 	}
 	self := b.world.Self.ObjectID
 	for _, e := range b.readBoard(now).handovers {
-		if e.state != handoverPosted || e.town != town || e.customer == self || !slices.Contains(e.crafters, self) || !b.learnable(e.recipe) {
+		if e.state != handoverPosted || e.town != town || e.customer == self || !slices.Contains(e.crafters, self) || !b.takesHandover(e) {
 			continue
 		}
 		if b.cfg.Market.claimHandover(e.id, self, town, now) {
 			c := &b.hand
 			c.claim, c.customer, c.recipe, c.scroll = e.id, e.customer, e.recipe, b.cfg.Travel.recipes[e.recipe].ScrollID
-			c.readyAt, c.traded, c.forced = time.Time{}, false, false
-			b.cfg.log.Info("recipe hand-over claimed", "id", e.id, "recipe", e.recipe, "customer", e.customer)
+			c.readyAt, c.traded, c.forced, c.pays = time.Time{}, false, false, e.price
+			b.cfg.log.Info("recipe hand-over claimed", "id", e.id, "recipe", e.recipe, "customer", e.customer, "price", e.price)
 			return true
 		}
 	}
 	return false
+}
+
+// takesHandover reports whether the workshop would claim posted hand-over
+// e: a project's when it can register the scroll now (learnable), a
+// sale's when it buys the scroll (buysScroll) and the adena past its
+// workshop tier's floor pays the price.
+func (b *Brain) takesHandover(e marketHandover) bool {
+	if e.price <= 0 {
+		return b.learnable(e.recipe)
+	}
+	scroll := b.cfg.Travel.recipes[e.recipe].ScrollID
+	return b.buysScroll(scroll) && int64(b.carried(adenaID))-b.floor(tierWorkshop) >= int64(e.price)
 }
 
 // ruleHandoverStore is the hand-over check of storeRules: a claim the
@@ -275,6 +306,12 @@ func (b *Brain) handoverHolds(now time.Time) bool {
 	}
 	if c.traded {
 		if c.forced {
+			return false
+		}
+		if c.pays > 0 && !slices.ContainsFunc(b.recipeScrolls()[c.scroll], b.learnable) {
+			// A bought scroll one craft level up: kept until the craft
+			// reaches it (spareScroll), no registration to wait for.
+			c.forced = true
 			return false
 		}
 		if b.world.Recipes.Has(c.recipe) || b.carried(c.scroll) <= 0 || b.ws.refused[c.scroll] {
@@ -331,25 +368,41 @@ func (b *Brain) handoverTrade(now time.Time) (crafter, ok bool) {
 // handoverStep is the bot's next move in a hand-over trade (7.4). The
 // customer adds its one scroll, takes nothing, and confirms only after the
 // crafter did; the crafter offers nothing, takes only one unit of the
-// claimed scroll in one row, and confirms once that row is in. Anything
-// else, a timeout or a fight cancels the trade.
+// claimed scroll in one row, and confirms once that row is in. In a sale
+// (#903) the crafter offers the price in one adena row, added first, and
+// the customer takes only that row, of at least its price. Anything else,
+// a timeout or a fight cancels the trade.
 func (b *Brain) handoverStep(crafter bool, now time.Time) Action {
 	t, p := &b.world.Trade, &b.persona.Trade
 	if (p.Timeout > 0 && now.Sub(t.At) >= p.Timeout) || b.world.Self.InCombat {
 		return tradeCancelAction()
 	}
 	if crafter {
-		scroll := b.hand.scroll
-		if len(t.Own) > 0 || len(t.Other) > 1 || len(t.Other) == 1 && (t.Other[0].TemplateID != scroll || t.Other[0].Count != 1) {
+		scroll, pays := b.hand.scroll, b.hand.pays
+		if len(t.Other) > 1 || len(t.Other) == 1 && (t.Other[0].TemplateID != scroll || t.Other[0].Count != 1) {
 			return tradeCancelAction()
 		}
-		if t.OwnOk || t.confirmed || len(t.Other) == 0 || !b.inTradeRange(t.PartnerID, now) {
+		switch {
+		case pays <= 0 && len(t.Own) > 0, pays > 0 && len(t.Own) > 0 && !salePaid(t.Own, pays):
+			return tradeCancelAction()
+		case pays > 0 && t.added == 0:
+			for _, row := range t.Offerable {
+				if row.TemplateID == adenaID && row.Count >= pays {
+					return addTradeItemAction(TradeItem{ObjectID: row.ObjectID, TemplateID: adenaID, Count: pays})
+				}
+			}
+			return tradeCancelAction()
+		}
+		if t.OwnOk || t.confirmed || len(t.Other) == 0 || pays > 0 && len(t.Own) == 0 || !b.inTradeRange(t.PartnerID, now) {
 			return Action{}
 		}
 		return tradeConfirmAction()
 	}
-	scroll := b.projectScroll()
-	if len(t.Other) > 0 || len(t.Own) > 1 {
+	scroll, price := b.projectScroll(), int32(0)
+	if h := &b.hand; h.sale != 0 {
+		scroll, price = h.sale, h.price
+	}
+	if len(t.Own) > 1 || price <= 0 && len(t.Other) > 0 || price > 0 && len(t.Other) > 0 && !salePaid(t.Other, price) {
 		return tradeCancelAction()
 	}
 	if t.OwnOk || t.confirmed {
@@ -366,7 +419,7 @@ func (b *Brain) handoverStep(crafter bool, now time.Time) Action {
 		}
 		return tradeCancelAction()
 	}
-	if len(t.Own) == 0 || !t.OtherOk || !b.inTradeRange(t.PartnerID, now) {
+	if len(t.Own) == 0 || !t.OtherOk || price > 0 && len(t.Other) == 0 || !b.inTradeRange(t.PartnerID, now) {
 		return Action{}
 	}
 	return tradeConfirmAction()
@@ -398,7 +451,13 @@ func (b *Brain) handoverEvent(ev Event, now time.Time) {
 		if crafter {
 			h.traded = true
 			b.cfg.Market.doneHandover(h.claim, self, now)
-			b.cfg.log.Info("recipe hand-over scroll received", "id", h.claim, "recipe", h.recipe)
+			b.cfg.log.Info("recipe hand-over scroll received", "id", h.claim, "recipe", h.recipe, "paid", h.pays)
+			return
+		}
+		if h.sale != 0 {
+			b.cfg.Market.doneHandover(h.id, self, now)
+			b.cfg.log.Info("recipe scroll sold", "id", h.id, "scroll", h.sale, "price", h.price)
+			b.dropHandover("sold")
 			return
 		}
 		h.handed = b.cfg.projects.open.Recipe

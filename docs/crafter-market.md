@@ -489,6 +489,28 @@ the ingredients in the warehouse while it collects.
   days of play, counted in the registry) without completion, or by a GM command. The stock stays
   where it is; only its keep mark goes.
 
+#### 7.5 Scroll sales (#903)
+
+A bot that is no workshop, and no clan member whose crafters keep every scroll, keeps the recipe
+scrolls of a product at `ProjectPolicy.SellGrade` or above (default C) out of junk. It never sells
+them to a merchant, a buy store, a valuables round or the weight stash. The open project's scroll
+stays the project's.
+
+On a supply trip's arrival in a board town it posts a **sale hand-over** of one such scroll at its
+reference price. It names the owners of the town's workshop listings whose Create Item level is at
+most one below the recipe's and that list no row of it; every workshop listing carries its Create
+Item level for this.
+
+A workshop in its town spell claims the post when it can register the scroll now or at its next
+craft level and its adena past the workshop tier's floor pays the price. The hand-over trade
+carries the price:
+- the crafter adds one adena row of the price first and confirms once the scroll is in;
+- the customer confirms last, once that row is in.
+
+A scroll one craft level up stays carried until the craft reaches it (`spareScroll`). A buy store
+cannot take this role: it lists only templates its owner already carries. A scroll no workshop of
+the town takes stays carried; a sale to another town is backlog.
+
 ### 8. Pacing and safety
 
 Every new sender and the limit that bounds it:

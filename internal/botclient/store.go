@@ -703,6 +703,11 @@ func (b *Brain) publishListing(now time.Time) {
 			l.sell = append(l.sell, marketSellRow{item: r.item, enchant: r.enchant, count: int32(left), price: r.row.Price})
 		}
 	}
+	if b.workshops() {
+		// Every listing of a workshop names its Create Item level: a
+		// scroll sale reads it (postScrollSale, #903).
+		l.createItem = b.craftLevel(true)
+	}
 	switch st.kind {
 	case storeManufacture:
 		l.craft, l.createItem, l.maxMP = st.craft.rows, b.craftLevel(st.craft.dwarven), s.MaxMP
