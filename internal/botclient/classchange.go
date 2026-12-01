@@ -43,7 +43,7 @@ type ClassChangePolicy struct {
 	// RetryAfter is how long the bot leaves the masters alone after a visit
 	// that changed nothing: a master not at its spawn or out of reach, a
 	// page without the build's profession, or a transfer unanswered within
-	// trainerReplyTimeout.
+	// trainerReplyTimeout. A class change ends the wait.
 	RetryAfter time.Duration
 }
 
@@ -84,7 +84,8 @@ func transferTier(class int32) (int32, string) {
 type classVisit struct {
 	v npcVisit
 	// from is the class the visit started at: a UserInfo with another
-	// class ends it changed.
+	// class ends it changed, and ends the wait (retryAt) of a visit that
+	// changed nothing at it.
 	from int32
 	// menu is set once the visit sent the tier's menu link, asked once
 	// set when a bypass went out and its answer is still awaited.
@@ -94,12 +95,12 @@ type classVisit struct {
 	// awaited.
 	nobleAsked, nobling bool
 	// retryAt is when the next visit may start after one that changed
-	// nothing.
+	// nothing at class from.
 	retryAt time.Time
 }
 
 // backOff ends the visit, changing nothing, and leaves the masters alone
-// for RetryAfter.
+// for RetryAfter while the class stays from.
 func (c *classVisit) backOff(now time.Time, d time.Duration) {
 	c.v, c.menu, c.asked, c.nobling, c.retryAt = npcVisit{}, false, false, false, now.Add(d)
 }
@@ -194,10 +195,14 @@ func (b *Brain) classChanged() {
 
 // startClassChange starts a visit when the build's next profession is due
 // at the bot's level, or an Olympiad bot's noblesse (nobleDue), at a master
-// nearby (pickVisit), reporting whether it did.
+// nearby (pickVisit), reporting whether it did. The wait after a visit that
+// changed nothing holds only at the class it was taken at: a new class
+// (the GM's //set class, which hides the world for the server's
+// adminRespawnDelay and so fails a visit then running, #883) has its own
+// links on the master's pages.
 func (b *Brain) startClassChange(now time.Time) bool {
 	c, s, p := &b.class, &b.world.Self, &b.persona.ClassChange
-	if now.Before(c.retryAt) || !b.professionDue() && !b.nobleDue() {
+	if now.Before(c.retryAt) && s.ClassID == c.from || !b.professionDue() && !b.nobleDue() {
 		return false
 	}
 	best, ok := b.pickVisit(p.Masters, p.Reach, now)
