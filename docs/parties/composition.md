@@ -47,12 +47,25 @@ within `Band` of one another (a leader at 20 with a healer at 17 takes a third f
 2. *Third members:* groups in the same order each take the nearest free Support candidate, else the
    nearest healerless Damage candidate. A Damage candidate with a healer always leads its own group.
 
+A stranded candidate (`Status.Stranded`, #946: no spot of its level in walking reach, no trip its
+adena pays; [rooms, stranding](rooms.md#stranding)) leads no group, and a group whose leader is
+above it *carries* it: at every pick of that group (healer, third member) it comes before any
+nearer candidate, and it may stand as far as `MaxSpread` (5, the party's exp band) below every bot
+member instead of `Band` (3). Step 2 takes such a candidate first, then a Support candidate, then a
+healerless Damage one. So "higher level" is the leader's level above the stranded bot's, within the
+spread that keeps the party whole ([breaks](organizer.md#breaks-and-drops)). Only the `farmer` and
+`support` presets take part; a stranded `pvp` bot gets out by the rooms.
+
 At most `FormPerPass` (2) new parties a pass, the first groups in that order; a Damage candidate
 whose group waits is neither healerless nor a third meanwhile. A fill takes one member a pass in
 step 2's order.
 
 ## Tests (planner unit, table-driven)
 
+- `TestPlanStranded`: a stranded support 5 under the farmer comes before a nearer support, a
+  stranded farmer before a nearer healerless one, a stranded healer before a nearer healer; one 6
+  under the farmer or its healer, or at the farmer's level, is taken as any other; a stranded farmer
+  leads none.
 - `TestPlanLeaderIsDamage`: two farmers, one healer and one other support of one town form one
   party, the higher farmer leading.
 - `TestPlanNeedsHealer`: a farmer with an orc-mystic support forms nothing, nor with a level-6

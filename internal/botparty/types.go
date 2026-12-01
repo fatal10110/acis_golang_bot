@@ -121,6 +121,9 @@ type Candidate struct {
 	Members []string
 	// Spot is the spot held or farmed beside, "" for none.
 	Spot string
+	// Stranded is botclient.Status.Stranded: in no party, the bot has no spot of its level in
+	// walking reach and no trip its adena pays (#946). Grouping carries it first.
+	Stranded bool
 	// Slot is the party slot (botclient.Status.Party), PartyLeft why the bot cleared it itself.
 	Slot      string
 	PartyLeft string

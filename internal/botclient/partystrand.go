@@ -18,6 +18,17 @@ import "time"
 // A party room names no spot, only the region its leader opened it in,
 // and the bot lists only the rooms of its own region (roomsNearMe): where
 // a party hunts is known only once its leader moves there.
+//
+// A bot already stranded (#946: stranded, no spot of its level in walking
+// reach, no trip its adena pays, no safe far walk) gets out through a
+// party: it volunteers for the rooms whatever its role, listing at once
+// (mayVolunteer, ruleRooms), the organizer gives it first to a party whose
+// leader is above it (botparty, composition.md), and a bot that joined its
+// party stranded is carried (partyStrand.carried): partyStrandTick never
+// takes it out, its leader's gatekeeper trip asks no way back of it, and a
+// bot leader carrying one takes no gatekeeper trip at all (carrying), so
+// the party walks it out rather than leave it behind at a fee it cannot
+// pay.
 
 // partyStrandHold is how long the bot does not join again a leader whose
 // party it left as stranding it (partyStrand.left): it picks no room of
@@ -37,6 +48,14 @@ type partyStrand struct {
 	// none.
 	home    bool
 	endedAt time.Time
+	// carried is set while the bot is in a party it joined stranded
+	// (stranded, #946), mirrored in PartyClaims for its bot leader
+	// (carrying). It outlives the party's end by partyEndSettle, from
+	// carryEnd: a leader change resets the party windows too, and the
+	// party that comes back on it is the same party (partyEndEvent,
+	// carryTick).
+	carried  bool
+	carryEnd time.Time
 }
 
 // partyEndSettle is how long after its party ended headBackTick waits: the
@@ -78,8 +97,9 @@ func (b *Brain) adena() int64 {
 // gatekeeper trip (leaveParty); any other withdraws (orders.withdraw). The
 // leader is held partyStrandHold. A member on a trip (its leader's
 // gatekeeper trip, whose landing partyTripEvent checked), already
-// withdrawing, or by the same town as its leader (already there: leaving
-// gains it nothing) is left alone.
+// withdrawing, by the same town as its leader (already there: leaving
+// gains it nothing), or carried (it joined stranded, #946: the party is
+// its way out) is left alone.
 //
 // Pacing: one RequestWithdrawParty per party left, sent by ruleCommand
 // under the frame bucket (the server gates it no further,
@@ -87,7 +107,8 @@ func (b *Brain) adena() int64 {
 func (b *Brain) partyStrandTick(now time.Time) {
 	w := b.world
 	p, s := &w.Party, &w.Self
-	if !p.In() || p.LeaderID == s.ObjectID || s.Dead || b.orders.withdraw || b.trip.v.active() || b.cfg.Spots == nil {
+	if !p.In() || p.LeaderID == s.ObjectID || s.Dead || b.orders.withdraw || b.trip.v.active() || b.cfg.Spots == nil ||
+		b.partyStrand.carried {
 		return
 	}
 	m := p.Members[p.LeaderID]
@@ -132,16 +153,86 @@ func (b *Brain) strandLeft(leader string, now time.Time) bool {
 // partyEndEvent arms headBackTick at now when the event just applied ended
 // the party the bot was a member of (member, before it): its leader
 // dispersed it, the bot withdrew or was dismissed. A party joined again,
-// or the window of a leader change, disarms it.
-func (b *Brain) partyEndEvent(member bool, now time.Time) {
+// or the window of a leader change, disarms it. A party joined (in no
+// party before the event, wasIn) carries the bot when it joined stranded
+// (partyStrand.carried, #946), or when it was carried in the party that
+// ended within partyEndSettle before: that is a leader change
+// (PartySmallWindowDeleteAll, then PartySmallWindowAll), and the bot may
+// by then follow its leader's jump or hold a spot, which stranded does
+// not count. Past partyEndSettle out of a party, carryTick ends the carry.
+func (b *Brain) partyEndEvent(wasIn, member bool, now time.Time) {
 	v := &b.partyStrand
 	switch {
 	case b.world.Party.In():
 		v.home = false
-	case member:
+		if !wasIn {
+			kept := v.carried && !v.carryEnd.IsZero() && now.Sub(v.carryEnd) < partyEndSettle
+			v.carryEnd = time.Time{}
+			b.setCarried(kept || b.stranded())
+		}
+		return
+	case wasIn && v.carried:
+		v.carryEnd = now
+		b.wakeBy(now.Add(partyEndSettle))
+	}
+	if member {
 		v.home, v.endedAt = true, now
 		b.wakeBy(now.Add(partyEndSettle))
 	}
+}
+
+// carryTick ends the carry of a bot whose party ended partyEndSettle ago
+// and did not come back (partyEndEvent): the party ended, not its leader
+// changed.
+func (b *Brain) carryTick(now time.Time) {
+	v := &b.partyStrand
+	if !v.carried || v.carryEnd.IsZero() || b.world.Party.In() || now.Sub(v.carryEnd) < partyEndSettle {
+		return
+	}
+	v.carryEnd = time.Time{}
+	b.setCarried(false)
+}
+
+// stranded reports whether the bot is stranded where it stands (#946):
+// holding no spot and on no trip, its latest pick found none of its level
+// in walking reach and no trip its adena pays (noSpotNone, noSpotRoute
+// when every far walk was unsafe), or none on the map that fits it
+// (noSpotUnfit). The earning mode's give-up is no stranding: it holds in
+// town on its own pause.
+func (b *Brain) stranded() bool {
+	if b.cfg.Spots == nil || b.spot.farming() || b.trip.v.active() || b.spot.earn.stuck {
+		return false
+	}
+	switch b.spot.why {
+	case noSpotNone, noSpotRoute, noSpotUnfit:
+		return true
+	}
+	return false
+}
+
+// setCarried sets partyStrand.carried and its PartyClaims mirror under the
+// bot's name, which its bot leader reads (carrying).
+func (b *Brain) setCarried(on bool) {
+	b.partyStrand.carried = on
+	if c, name := b.cfg.PartyClaims, b.world.Self.Name; c != nil && name != "" {
+		c.carry(name, on)
+	}
+}
+
+// carrying reports whether the bot leads a party a member of which joined
+// it stranded (PartyClaims.carried, #946): such a member is broke, so the
+// leader takes no gatekeeper trip it would be left behind by (claimSpot):
+// the party skips the jump and farms what it walks to.
+func (b *Brain) carrying() bool {
+	c, p := b.cfg.PartyClaims, &b.world.Party
+	if c == nil || !p.In() || p.LeaderID != b.world.Self.ObjectID {
+		return false
+	}
+	names := make([]string, 0, len(p.Members))
+	for _, m := range p.Members {
+		names = append(names, m.Name)
+	}
+	return c.carries(names)
 }
 
 // headBackTick plans, once its party ended with it a member

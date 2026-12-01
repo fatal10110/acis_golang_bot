@@ -24,6 +24,10 @@ type PartyClaims struct {
 	// roomJoins is the GM whose room each bot asked to enter, until it
 	// entered the room or gave up (claimRoom).
 	roomJoins map[int32]string
+	// carried is the bots of the process, by character name, in a party
+	// they joined stranded (#946), so their bot leader knows to carry
+	// them (Brain.carrying).
+	carried map[string]bool
 }
 
 // partyClaim is the bot holding a leader, and when it last claimed it.
@@ -37,7 +41,33 @@ type partyClaim struct {
 
 // NewPartyClaims returns an empty claim table.
 func NewPartyClaims() *PartyClaims {
-	return &PartyClaims{byLeader: make(map[string]partyClaim), byBot: make(map[int32]string), roomJoins: make(map[int32]string)}
+	return &PartyClaims{
+		byLeader: make(map[string]partyClaim), byBot: make(map[int32]string), roomJoins: make(map[int32]string),
+		carried: make(map[string]bool),
+	}
+}
+
+// carry marks the bot named name carried by its party (on) or not.
+func (c *PartyClaims) carry(name string, on bool) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if on {
+		c.carried[name] = true
+	} else {
+		delete(c.carried, name)
+	}
+}
+
+// carries reports whether a bot of names is carried by its party.
+func (c *PartyClaims) carries(names []string) bool {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	for _, n := range names {
+		if c.carried[n] {
+			return true
+		}
+	}
+	return false
 }
 
 // Apply points cfg at c: the brain gives its claim back (BrainConfig

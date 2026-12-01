@@ -126,6 +126,11 @@ type BrainConfig struct {
 	// after (GroundClaims), shared by every bot of the process, so no two
 	// chase one item. Nil leaves that to the server.
 	Ground *GroundClaims
+	// Raises, when set, are the corpses the bots of the process are
+	// raising (RaiseClaims), shared by every bot of the process, so no two
+	// raise one corpse. Nil leaves that to the server's refusal of a second
+	// offer.
+	Raises *RaiseClaims
 	// Outcomes, when set, is the queue the brain hands a record of each
 	// spot stay to (Outcome, OP0), shared by every bot of the process and
 	// written by the command that opened the log. Nil records nothing.
@@ -489,6 +494,8 @@ type Brain struct {
 	engage engageState
 	// unseen is the last cast the server refused for sight (sightWalk).
 	unseen unseenState
+	// raise is the bot's memory of its raises (ruleRaise).
+	raise raiseState
 	// doors reports the doors the bot sees to the door table, nil without
 	// one.
 	doors *DoorReporter
@@ -700,7 +707,7 @@ func (b *Brain) handle(batch []Event, now time.Time) error {
 		b.leaderEvent(ev, now)
 		b.slotPartyEvent(ev, now)
 		b.spotJoinEvent(ev, inParty)
-		b.partyEndEvent(member, now)
+		b.partyEndEvent(inParty, member, now)
 		b.partyClaimEvent(ev)
 		b.inviteEvent(ev)
 		b.roomEvent(ev, now)
@@ -739,6 +746,7 @@ func (b *Brain) handle(batch []Event, now time.Time) error {
 			// Before castRefused, which ends the cast in flight on 109.
 			b.corpseEvent(ev, now)
 			b.castRefused(e.ID, now)
+			b.raiseProposed(e.ID, now)
 			b.warehouseEvent(ev, now)
 			b.recipeEvent(ev, now)
 			b.craftEvent(ev, now)
@@ -1207,6 +1215,7 @@ func (b *Brain) send(a Action, now time.Time) (bool, error) {
 		b.world.holdSkill(a.skill, now.Add(castTimeout))
 		b.buffSent(a, now)
 		b.upkeepSent(a, now)
+		b.raiseSent(a, now)
 		if a.interrupts {
 			b.interruptSent(a.object)
 		}
@@ -1263,6 +1272,7 @@ func (b *Brain) send(a Action, now time.Time) (bool, error) {
 		b.usedAt[a.item] = now
 		b.supplyTrip.sent(a, now)
 		b.cureSent(a.item, now)
+		b.raiseSent(a, now)
 	case actAutoShot:
 		b.shotAsked[a.item] = shotAsk{at: now, on: true}
 	case actAutoShotOff:

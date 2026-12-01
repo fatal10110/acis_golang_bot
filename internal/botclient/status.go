@@ -124,6 +124,11 @@ type Status struct {
 	// one past Wander unsafe, claimFar, #915), or no place on the
 	// navigation.
 	NoSpot string
+	// Stranded is true while the bot, in no party, is stranded where it
+	// stands (#946: NoSpot says none of its level in walking reach and no
+	// trip its adena pays, or none fits it): the organizer gives it first
+	// to a party whose leader is above it.
+	Stranded bool
 	// Leader is the party leader's name, the bot's own when it leads, and
 	// Members the other members' names in order; empty outside a party.
 	Leader  string
@@ -262,6 +267,7 @@ func (b *Brain) publishStatus(now time.Time, force bool) {
 		st.Stuck = stuckEarning
 	}
 	st.NoSpot = b.spotWhy()
+	st.Stranded = !w.Party.In() && b.stranded()
 	if b.spot.farming() {
 		st.Spot, st.Earning = b.cfg.Spots.spots[b.spot.idx].Maker, b.spot.earning
 	}

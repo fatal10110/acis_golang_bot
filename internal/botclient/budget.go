@@ -57,6 +57,9 @@ type want struct {
 	// ingredient marks gear bought as an ingredient of the planned
 	// exchange (exchangeWants): it fills no slot of its own.
 	ingredient bool
+	// rider marks a want that makes no visit due on its own (dueWants):
+	// it is bought only in a visit another want makes due.
+	rider bool
 }
 
 // reserve is the adena a shop visit never spends: ShopPolicy.KeepAdena,
@@ -86,7 +89,8 @@ func (b *Brain) floor(t tier) int64 {
 // wants are the shop errand's planned purchases in budget order: the
 // supplies tier (recoveryWants, the wanted spellbooks it lacks, by id, the
 // restocks of its class under their minimum, in persona order, then
-// shotWants, supplyWants, arrowWants, reagentWants and extraWants), then the
+// shotWants, supplyWants, arrowWants, reagentWants, extraWants and
+// raiseScrollWants), then the
 // workshop tier (the shot crafts' ore, workshopOre), then the project tier
 // (the open recipe project's base materials merchants sell, projectLacks),
 // then the gear tier (gearWants, then dyeWants), then the chain tier (the
@@ -125,6 +129,9 @@ func (b *Brain) wants(comfort bool) []want {
 	add(tierSupplies, b.arrowWants())
 	add(tierSupplies, b.reagentWants())
 	add(tierSupplies, b.extraWants())
+	for _, r := range b.raiseScrollWants() {
+		out = append(out, want{buyRow: r, tier: tierSupplies, rider: true})
+	}
 	add(tierWorkshop, b.workshopOre())
 	add(tierProject, b.projectLacks(true))
 	for _, r := range b.exchangeWants() {
@@ -156,7 +163,8 @@ func (b *Brain) shopWants(anyAdena bool) []buyRow {
 	return rows
 }
 
-// dueWants are shopWants with their tiers, in budget order.
+// dueWants are shopWants with their tiers, in budget order; none when
+// every one is a rider.
 func (b *Brain) dueWants(anyAdena bool) []want {
 	adena := int64(b.carried(adenaID))
 	var out []want
@@ -172,6 +180,9 @@ func (b *Brain) dueWants(anyAdena bool) []want {
 			}
 		}
 		out = append(out, w)
+	}
+	if !slices.ContainsFunc(out, func(w want) bool { return !w.rider }) {
+		return nil
 	}
 	return out
 }
@@ -334,11 +345,11 @@ func (b *Brain) comfortWants() []buyRow {
 
 // inKeepSet reports whether template id is in the loadout's keep set: what
 // the bot buys beyond its trip targets and never sells. The Scroll of
-// Escape is, the trip home, the build's buff potion
+// Escape is, the trip home, the resurrection scrolls (raiseScrolls), the build's buff potion
 // (GearClass.BuffPotion), the dyes of the symbols the bot draws next
 // until they are drawn (plannedDye), the Scroll: Recovery of its level
 // band (keepsRecovery), and the planned exchange's gear and crystals
 // (exchangeKeeps).
 func (b *Brain) inKeepSet(id int32) bool {
-	return id == scrollOfEscape || id != 0 && id == b.gearClass().BuffPotion || b.plannedDye(id) || b.keepsRecovery(id) || b.exchangeKeeps(id)
+	return id == scrollOfEscape || slices.ContainsFunc(raiseScrolls, func(r raiseScroll) bool { return r.item == id }) || id != 0 && id == b.gearClass().BuffPotion || b.plannedDye(id) || b.keepsRecovery(id) || b.exchangeKeeps(id)
 }

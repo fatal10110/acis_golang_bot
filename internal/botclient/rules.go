@@ -598,8 +598,9 @@ type rule struct {
 // before any new fight; "summon" summons the servitor out of combat after
 // "rest", so the bot summons rested, and ahead of "rebuff", whose servitor
 // buffs then go on it (servitor_upkeep.go);
-// "raise" casts Resurrection out of combat on a dead member of the bot's
-// own bot party, right after "heal" so a living member's heal goes first;
+// "raise" raises a dead member of the bot's party (any party, #943) out of
+// combat, by a raise skill or, with no raise skill, a resurrection scroll
+// (ruleRaise), right after "heal" so a living member's heal goes first;
 // "assist" (a monster hitting a party mate, then the leader's target),
 // "classchange" (the class master, ahead
 // of the trainer so the new class learns its skills there), "train" (the
@@ -798,6 +799,7 @@ func (b *Brain) decide(now time.Time) (string, Action) {
 	b.summonReady = b.summonGate()
 	b.karmaTick(now)
 	b.partyStrandTick(now)
+	b.carryTick(now)
 	b.headBackTick(now)
 	karma, stays := b.world.Self.Karma > 0, b.bufferStays(now)
 	for _, r := range rules {

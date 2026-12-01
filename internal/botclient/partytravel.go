@@ -44,8 +44,10 @@ func (b *Brain) partyTrip() bool {
 // one that cannot leaves the party (leaveParty), as does one whose adena
 // past the fee does not pay its way back from there to a spot of its level
 // (wayBack, #915): a low-level member led far from any would be left broke
-// there once the party ends. Any other teleport of the leader is left to
-// its loss (leaderEvent).
+// there once the party ends. A carried member (it joined stranded, #946)
+// is asked the fee only: it is stranded where it stands already, and its
+// leader takes no trip while it knows of it (carrying). Any other
+// teleport of the leader is left to its loss (leaderEvent).
 func (b *Brain) partyTripEvent(ev Event, now time.Time) {
 	e, ok := ev.(TeleportToLocation)
 	l, w := b.cfg.link, b.world
@@ -73,7 +75,7 @@ func (b *Brain) partyTripEvent(ev Event, now time.Time) {
 		b.leaveParty("cannot follow its leader's gatekeeper trip", d.price)
 		return
 	}
-	if back, ok := b.wayBack(d.at); !ok || int64(d.price)+back > int64(adena) {
+	if back, ok := b.wayBack(d.at); !b.partyStrand.carried && (!ok || int64(d.price)+back > int64(adena)) {
 		b.leaveParty("its leader's gatekeeper trip leaves it no way back to a spot of its level", d.price)
 		return
 	}

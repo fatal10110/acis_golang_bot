@@ -214,7 +214,11 @@ func (b *Brain) ruleRooms(now time.Time) (Action, bool) {
 		return Action{}, false
 	}
 	if v.next.IsZero() {
-		v.next = now.Add(b.between(0, pol.ListEvery))
+		// A stranded bot (#946) lists at once: the rooms are its way out.
+		v.next = now
+		if !b.stranded() {
+			v.next = now.Add(b.between(0, pol.ListEvery))
+		}
 	}
 	if now.Before(v.next) || !b.cfg.PartyClaims.listTurn(now) {
 		return Action{}, false
@@ -238,13 +242,13 @@ func (b *Brain) ledByOther(leader string) bool {
 }
 
 // mayVolunteer reports whether the bot may list rooms and ask to enter one
-// at now: its persona volunteers (RoomPolicy.Join, RoleSupport, a JoinParty
-// hook) in a process with a claim table; it is alive, out of combat, in no
-// party, holds no party slot or claim, has no invitation open, and runs no
-// errand or trip.
+// at now: its persona volunteers (RoomPolicy.Join, RoleSupport or the bot
+// stranded, #946, a JoinParty hook) in a process with a claim table; it is
+// alive, out of combat, in no party, holds no party slot or claim, has no
+// invitation open, and runs no errand or trip.
 func (b *Brain) mayVolunteer(now time.Time) bool {
 	c, p, w := b.cfg.PartyClaims, &b.persona, b.world
-	if c == nil || !p.Rooms.Join || p.Role != RoleSupport || p.JoinParty == nil {
+	if c == nil || !p.Rooms.Join || p.Role != RoleSupport && !b.stranded() || p.JoinParty == nil {
 		return false
 	}
 	if w.Self.Dead || w.Self.InCombat || w.Party.In() || b.slotted() || w.Prompts.Party.Pending(now) {
