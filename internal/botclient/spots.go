@@ -43,6 +43,12 @@ type SpotPolicy struct {
 	// every spot that fits it within MaxTravel is full; a smaller one than
 	// MaxTravel adds nothing.
 	Wander int32
+	// FarWalk is the farthest spot, in straight line, a solo bot holding
+	// none walks to when no spot within Wander fits it, no trip its adena
+	// pays reaches one and no fallback claims one (claimFar, #905): a low
+	// level bot left in a town far from every spot of its level walks
+	// there rather than stand in town. 0 walks to none.
+	FarWalk int32
 	// Overflow: once every spot that fits the bot within Wander is full and
 	// it takes no trip, it shares the one its bots fill least for its cap,
 	// up to one bot per monster the server keeps there, rather than wait
@@ -149,7 +155,7 @@ type SpotPolicy struct {
 func defaultSpotPolicy() SpotPolicy {
 	return SpotPolicy{
 		Below: 2, AggroAbove: 0, Above: 3, Newbie: 5, Outlevel: 5,
-		MaxTravel: 20000, Wander: 40000, Overflow: true, Beside: true,
+		MaxTravel: 20000, Wander: 40000, FarWalk: 160000, Overflow: true, Beside: true,
 		Crowd: 4, AvoidFor: 10 * time.Minute, Idle: 5 * time.Minute, DeathAvoid: 30 * time.Minute, Leash: 1500,
 		PackShare: 0.8, DeathRun: 3, DeathWindow: 2 * time.Hour, DeathPenalty: 3,
 		EarnGiveUp: 30 * time.Minute, EarnRetry: 2 * time.Hour, EarnRetryMax: 8 * time.Hour,
@@ -311,6 +317,11 @@ type spotVisit struct {
 	// gatherSince is when a bot member of the party the bot leads fell
 	// behind it at its spot, zero while none is (gathering).
 	gatherSince time.Time
+	// why is why the bot's latest pick left it no spot (logNoSpot, #905),
+	// "" after a pick that claimed one; logged and loggedAt are the reason
+	// the last INFO line gave and when.
+	why, logged string
+	loggedAt    time.Time
 }
 
 // claimWeight is how many places the spot farmed takes in the registry.
@@ -636,10 +647,17 @@ func (b *Brain) lowerCands(here navPoint, now time.Time) []spotCand {
 	return b.candsWhere(here, now, b.lowerFits)
 }
 
-// candsWhere are the spots fit passes, as spotCands.
+// candsWhere are the spots fit passes within MaxTravel or Wander in
+// straight line, as spotCands.
 func (b *Brain) candsWhere(here navPoint, now time.Time, fit func(*datapack.Spot, time.Time) bool) []spotCand {
-	r, v, p := b.cfg.Spots, &b.spot, &b.persona.Spots
-	far := max(float64(p.MaxTravel), float64(p.Wander))
+	p := &b.persona.Spots
+	return b.candsWithin(here, now, max(float64(p.MaxTravel), float64(p.Wander)), fit)
+}
+
+// candsWithin are the spots fit passes within far in straight line, as
+// spotCands.
+func (b *Brain) candsWithin(here navPoint, now time.Time, far float64, fit func(*datapack.Spot, time.Time) bool) []spotCand {
+	r, v := b.cfg.Spots, &b.spot
 	var cands []spotCand
 	for i := range r.spots {
 		sp := &r.spots[i]
@@ -665,6 +683,7 @@ func (b *Brain) candsWhere(here navPoint, now time.Time, fit func(*datapack.Spot
 // stands for a trip, nil for none.
 func (b *Brain) claimSpot(cands []spotCand, now time.Time, here *navPoint) {
 	r, v, p := b.cfg.Spots, &b.spot, &b.persona.Spots
+	v.why = ""
 	order, n := b.claimOrder(cands)
 	w, party := b.spotWeight(), b.leadsBotMembers()
 	i, ok := r.claimN(order[:n], w)
@@ -711,6 +730,8 @@ func (b *Brain) claimSpot(cands []spotCand, now time.Time, here *navPoint) {
 				return
 			} else if (!v.held || v.earning) && b.claimEarn(*here, now) {
 				return
+			} else if !v.held && b.claimFar(*here, now) {
+				return
 			}
 		}
 		if v.held && !unfit {
@@ -722,6 +743,9 @@ func (b *Brain) claimSpot(cands []spotCand, now time.Time, here *navPoint) {
 		if !ok {
 			if !v.held {
 				b.farmBeside(cands, order, w)
+			}
+			if !v.farming() && !party {
+				b.logNoSpot(now, len(cands), here)
 			}
 			return
 		}

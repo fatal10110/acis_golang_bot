@@ -1052,6 +1052,18 @@ penalty hands the bot to the earning mode instead. It keeps the spot as any othe
 by the model (at 5 the level 1-3 spots do) or it outlevels it (`TestStarterShipped`). Every other
 class picks as before.
 
+A solo bot that still holds nothing, with no spot of its level within `SpotPolicy.Wander`, no
+trip its adena pays and no fallback above, walks to a far spot (`claimFar`, #905): the home run
+left five level 4-7 mystics standing 13 hours in Gludio, Dion and Schuttgart, every spot of their
+level 40,000 to 100,000 units off and the teleport toward one (Gludio to the elven village, 9,200
+adena) past their few hundred adena. It claims the spot within `SpotPolicy.FarWalk` (160,000 in
+straight line) in its SCC that fits it, else one under its level window (a fallback, as
+`claimLower`'s), else a starter spot, the nearest walk first, and walks there: 8 to 17 minutes
+for those five (`TestOwnerTownStuck`). A death on the way avoids the spot as any other. A pick
+that leaves the bot no spot logs why (`logNoSpot`: INFO when the reason changes or every 10
+minutes, DEBUG in between) and the panel shows it (`Status.NoSpot`, `no_spot`), as it shows a
+town spell, the town preparation or a party member following its leader.
+
 ## Pacing
 
 Nothing new is sent faster than today. Every cast still waits for its own `MagicSkillUse` or
