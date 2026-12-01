@@ -24,10 +24,13 @@ const (
 	priestAllStone = "SevenSigns 17 4" // "Exchange all seal stones."
 )
 
+// priestListID is the wire id of multisell 500, "Purchase consumable
+// items" (multisell/500.xml; its npcs hold every Dusk Priestess): the hash
+// of its name, 52469, which MultiSellList carries and MultiSellChoose
+// sends back, never the number 500.
+var priestListID = botwire.MultiSellListID("500")
+
 const (
-	// priestListID is multisell 500, "Purchase consumable items"
-	// (multisell/500.xml; its npcs hold every Dusk Priestess).
-	priestListID int32 = 500
 	// priestChooses caps the MultiSellChoose of a trip: the Greater CP row,
 	// then the plain one.
 	priestChooses = 2
