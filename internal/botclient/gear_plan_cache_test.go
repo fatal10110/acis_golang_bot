@@ -26,6 +26,7 @@ func freshGearPlan(b *Brain) (ids, set []int32) {
 func TestPlanCacheInputs(t *testing.T) {
 	tests := []struct {
 		name   string
+		member bool // the clan member bot of memberPlanBrain
 		setup  func(b *Brain)
 		change func(b *Brain)
 		plans  bool // whether the change plans again
@@ -79,6 +80,36 @@ func TestPlanCacheInputs(t *testing.T) {
 		{name: "keep hook", plans: true, setup: func(b *Brain) {
 			b.persona.Holds = func(*World, Item) Hold { return Hold{NoWear: b.member.fees > 0} }
 		}, change: func(b *Brain) { b.member.fees = 1 }},
+		{name: "max load", plans: true, change: func(b *Brain) { b.world.Self.MaxLoad += 10 }},
+		{name: "clan", plans: true, change: func(b *Brain) { b.world.Clan.ID = memberClan }},
+		{name: "dwarven recipe book", plans: true, change: func(b *Brain) { b.world.Recipes.Dwarven = []int32{ironRecipe} }},
+		{name: "common recipe book", plans: true, change: func(b *Brain) { b.world.Recipes.Common = []int32{ironRecipe} }},
+		{name: "pvp gear weight", plans: true, change: func(b *Brain) {
+			// The gear model takes its PvP side at the next event (gearPvP).
+			b.persona.PvP.GearWeight = 0.5
+			b.world.Apply(Die{ObjectID: 999}, t0)
+		}},
+		{name: "member: another object's death", member: true, change: func(b *Brain) { b.world.Apply(Die{ObjectID: 999}, t0) }},
+		{name: "member: crafter's book", member: true, plans: true, change: func(b *Brain) {
+			b.cfg.CraftBoard.Publish(memberClan, CrafterEntry{Bot: memberCrafty, Name: "crafter", Recipes: []int32{ironRecipe, spiritRecipe}, ShotGrades: []int{1}})
+		}},
+		{name: "member: scroll seen in the warehouse", member: true, plans: true, change: func(b *Brain) {
+			b.wh.status.Known, b.wh.status.Contents = true, []WarehouseItem{{ObjectID: 0x10000500, TemplateID: spiritScroll, Count: 1}}
+		}},
+		{name: "member: crafter leaves", member: true, plans: true, change: func(b *Brain) {
+			b.cfg.CraftBoard = NewCraftBoard()
+		}},
+		{name: "member: valuable kept", member: true, plans: true, setup: func(b *Brain) {
+			m := b.cfg.Travel
+			m.crystals[dSword] = crystalYield{grade: 1, crystal: crystalD, count: 100}
+			m.prices = map[int32]int32{dSword: 150000}
+			m.supply = map[int32]itemSupply{dSword: {perHour: 1}}
+			b.persona.Valuables = DefaultValuablePolicy()
+			b.world.Inventory.Items[403] = Item{ObjectID: 403, TemplateID: dSword, Count: 1, BodySlot: partRHand}
+			if !b.valuable(b.world.Inventory.Items[403]) {
+				t.Fatal("the carried D sword is no valuable")
+			}
+		}, change: func(b *Brain) { b.persona.Shop.Keep = []int32{dSword} }},
 		{name: "caller writes the plan", change: func(b *Brain) {
 			ids, _ := b.gearPlan()
 			for i := range ids {
@@ -89,6 +120,9 @@ func TestPlanCacheInputs(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			b := marketPlanBrain(t)
+			if tt.member {
+				b = memberPlanBrain(t)
+			}
 			if tt.setup != nil {
 				tt.setup(b)
 			}
@@ -186,15 +220,64 @@ func TestPlanCacheGearPolicyKey(t *testing.T) {
 	}
 }
 
+// The second recipe of memberPlanBrain's clan, Spirit Ore into Steel,
+// taught by its own scroll and in no crafter's book at first.
+const (
+	spiritRecipe int32 = 601
+	spiritScroll int32 = 7102
+)
+
+// memberPlanBrain is the market bot of marketPlanBrain in the clan member
+// option (newMemberBrain's clan and crafter, who has the iron recipe in its
+// book), carrying the light armor, graded: the member's keep hook weighs
+// each carried piece against the gear the bot would wear.
+func memberPlanBrain(tb testing.TB) *Brain {
+	tb.Helper()
+	b := marketPlanBrain(tb)
+	b.world.Clan.ID = memberClan
+	m := b.cfg.Travel
+	m.recipes = map[int32]datapack.Recipe{
+		ironRecipe: {
+			ID: ironRecipe, ScrollID: ironScroll, Level: 1, SuccessRate: 100, Dwarven: true,
+			Materials: []datapack.Ingredient{{ItemID: ironOre, Count: 2}}, Product: datapack.Ingredient{ItemID: steel, Count: 1},
+		},
+		spiritRecipe: {
+			ID: spiritRecipe, ScrollID: spiritScroll, Level: 1, SuccessRate: 100, Dwarven: true,
+			Materials: []datapack.Ingredient{{ItemID: spiritOre, Count: 2}}, Product: datapack.Ingredient{ItemID: steel, Count: 1},
+		},
+	}
+	m.crystals = map[int32]crystalYield{lightTop: {grade: 1, crystal: crystalD, count: 100}, lightBottom: {grade: 1, crystal: crystalD, count: 80}}
+	b.cfg.CraftBoard = NewCraftBoard()
+	b.cfg.CraftBoard.Publish(memberClan, CrafterEntry{Bot: memberCrafty, Name: "crafter", Recipes: []int32{ironRecipe}, ShotGrades: []int{1}})
+	b.persona.ClanMember = true
+	b.wireMember()
+	b.world.Apply(ItemList{Items: []Item{
+		wornItem(301, robeTop), wornItem(302, robeBottom), adenaStack(1000000),
+		{ObjectID: 401, TemplateID: lightTop, Count: 1},
+		{ObjectID: 402, TemplateID: lightBottom, Count: 1},
+	}}, t0)
+	if !b.memberActive() {
+		tb.Fatal("the clan member option is not active")
+	}
+	return b
+}
+
 // BenchmarkGearPlan reads the gear goal of the market bot with a full shop
-// pool after another player's event, with the plan kept and with none.
+// pool after another player's event, with the plan kept and with none,
+// also as a clan member carrying graded pieces (memberPlanBrain).
 func BenchmarkGearPlan(bm *testing.B) {
 	for _, bc := range []struct {
 		name   string
+		brain  func(testing.TB) *Brain
 		forget bool
-	}{{"kept", false}, {"fresh", true}} {
+	}{
+		{"kept", marketPlanBrain, false},
+		{"fresh", marketPlanBrain, true},
+		{"member_kept", memberPlanBrain, false},
+		{"member_fresh", memberPlanBrain, true},
+	} {
 		bm.Run(bc.name, func(bm *testing.B) {
-			b := marketPlanBrain(bm)
+			b := bc.brain(bm)
 			bm.ReportAllocs()
 			for bm.Loop() {
 				b.world.Apply(Die{ObjectID: 999}, t0)

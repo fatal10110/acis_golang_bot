@@ -43,10 +43,12 @@ type planCache struct {
 type planInputs struct {
 	key planKey
 	// noWear are the carried items the keep hook holds back from wearing
-	// (Hold.NoWear, read by upgrade and wearPool), by object id: a clan
-	// member's answer follows the shared craft board and the clan
-	// warehouse.
+	// (Hold.NoWear, read by upgrade and wearPool), by object id: the
+	// persona's own hook's answers, the clan member's hold left out when
+	// it is wired (member stands for it).
 	noWear map[int32]bool
+	// member are the clan member hold's inputs (memberInputs).
+	member memberInputs
 	// grades are the shot grades the clan's crafters make (sourced,
 	// through shotsBacked): the shared craft board's.
 	grades []int
@@ -92,8 +94,12 @@ func (b *Brain) planInputsOf(jump int64) planInputs {
 		in.key.model, in.key.pvp = v, v.pvp
 	}
 	if b.persona.Holds != nil {
+		own := b.hold
+		if b.member.wired {
+			own, in.member = b.ownHold, b.memberInputsOf()
+		}
 		for _, it := range b.world.Inventory.Items {
-			if !it.Equipped && it.Augmentation == 0 && b.hold(it).NoWear {
+			if !it.Equipped && it.Augmentation == 0 && own(it).NoWear {
 				if in.noWear == nil {
 					in.noWear = make(map[int32]bool)
 				}
@@ -104,11 +110,50 @@ func (b *Brain) planInputsOf(jump int64) planInputs {
 	return in
 }
 
+// memberInputs are what the clan member's keep hook (memberKeep) reads
+// beside the plan's other inputs, so its answers need no asking while they
+// and those hold: each answer weighs the item against the gear the bot
+// would wear (upgrade, fallsBack, keepsForSet), which is the plan's work
+// over again (#881). The rest it reads (the recipe scrolls, the graded
+// templates) are the travel map's.
+type memberInputs struct {
+	// active is memberActive, and false while the hook is being asked.
+	active bool
+	// materials are the materials the member keeps (memberMaterials): the
+	// clan crafters' books and the clan warehouse as last seen.
+	materials map[int32]bool
+	// valued are the carried graded items that pass the valuable test but
+	// its gear part (valuableUnworn), by object id: a valuable is not held.
+	valued map[int32]bool
+}
+
+// memberInputsOf are the clan member hold's inputs now.
+func (b *Brain) memberInputsOf() memberInputs {
+	if b.member.inHold || !b.memberActive() {
+		return memberInputs{}
+	}
+	in := memberInputs{active: true, materials: b.memberMaterials()}
+	for _, it := range b.world.Inventory.Items {
+		if _, graded := b.cfg.Travel.crystals[it.TemplateID]; graded && b.valuableUnworn(it) {
+			if in.valued == nil {
+				in.valued = make(map[int32]bool)
+			}
+			in.valued[it.ObjectID] = true
+		}
+	}
+	return in
+}
+
+// equal reports whether m and o are the same inputs.
+func (m *memberInputs) equal(o *memberInputs) bool {
+	return m.active == o.active && maps.Equal(m.materials, o.materials) && maps.Equal(m.valued, o.valued)
+}
+
 // holds reports whether c's plan was made from inputs that all hold now,
 // in and the brain's state.
 func (c *planCache) holds(b *Brain, in *planInputs) bool {
 	l := &b.listings
-	return c.ok && c.key == in.key && maps.Equal(c.noWear, in.noWear) && slices.Equal(c.grades, in.grades) &&
+	return c.ok && c.key == in.key && maps.Equal(c.noWear, in.noWear) && c.member.equal(&in.member) && slices.Equal(c.grades, in.grades) &&
 		maps.Equal(c.items, b.world.Inventory.Items) && maps.Equal(c.skills, b.world.Skills) &&
 		maps.Equal(c.prices, l.prices) && slices.Equal(c.storeItems, l.items) &&
 		maps.Equal(c.refused, b.gear.refused)

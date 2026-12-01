@@ -380,14 +380,21 @@ func (b *Brain) ownHold(it Item) Hold {
 // clan member's hold comes after it (memberKeep). The zero policy finds
 // none.
 func (b *Brain) valuable(it Item) bool {
-	if it.Equipped || it.SubCategory == subCategoryQuest || it.Augmentation != 0 || !b.valuableTemplate(it.TemplateID, it.Enchant) {
-		return false
-	}
-	if b.keeps(it.TemplateID) || b.ownHold(it).Keep {
+	if !b.valuableUnworn(it) {
 		return false
 	}
 	w := b.worn()
 	return !b.upgrade(it, &w) && !b.fallsBack(it, &w) && !b.keepsForSet(it, &w)
+}
+
+// valuableUnworn is the valuable test but its gear errand part (upgrade,
+// fallsBack, keepsForSet): what the bot's keeps and the persona's own keep
+// hook leave of it. The kept gear plan keys it (memberInputs).
+func (b *Brain) valuableUnworn(it Item) bool {
+	if it.Equipped || it.SubCategory == subCategoryQuest || it.Augmentation != 0 || !b.valuableTemplate(it.TemplateID, it.Enchant) {
+		return false
+	}
+	return !b.keeps(it.TemplateID) && !b.ownHold(it).Keep
 }
 
 // valuableTemplate reports whether template at enchant passes the parts of
