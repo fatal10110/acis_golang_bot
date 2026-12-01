@@ -68,6 +68,13 @@ type Planner struct {
 	// zero Planner weighs covered ground as a default build does.
 	covered    int32
 	coveredSet bool
+	// outdoor refuses every step out of covered ground, so a search never
+	// passes under a roof, and costBound, when set, ends a search with
+	// ErrUnreachable once its cheapest open cell costs at least that much:
+	// the outdoor pass of a route between two outdoor ends (roundRoute).
+	// outdoor needs a covered cost; set on a copy only.
+	outdoor   bool
+	costBound int32
 }
 
 // Locate snaps a world point to its cell and the layer nearest its Z, as the
@@ -292,6 +299,9 @@ func (p *Planner) neighbours(dst []neighbour, c Cell) []neighbour {
 	}
 	var buf [block.MaxLayers]block.Cell
 	extra := p.coverExtra(c, &buf)
+	if p.outdoor && extra > 0 {
+		return dst // an outdoor pass never leaves covered ground
+	}
 	if edge {
 		extra += costClearance
 	}

@@ -136,6 +136,7 @@ func TestCrystalDListingOnBoard(t *testing.T) {
 	rows := []storeRow{{Object: pdCrystals.ObjectID, Count: 10, Price: 3000}, {Object: pdCrystalsD.ObjectID, Count: 50, Price: 650}}
 	manage := PrivateStoreManageListSell{OwnerID: selfID, Adena: 1000, Candidates: []StoreItem{pdCand(pdCrystalsD), pdCand(pdCrystals)}}
 	b := newCrystalProductBrain(t)
+	b.world.Skills[skillCreateItem] = KnownSkill{ID: skillCreateItem, Level: 3}
 	runTrainerSteps(t, b, []trainerStep{
 		{name: "the town spell picks the sell store", at: time.Second},
 		{name: "open", at: 2 * time.Second, wantRule: "store", wantKind: actStoreManage, wantPayload: botwire.EncodeRequestPrivateStoreManageSell()},
@@ -154,7 +155,9 @@ func TestCrystalDListingOnBoard(t *testing.T) {
 	buyer.cfg.Market = b.cfg.Stores
 	v := buyer.readBoard(at(7 * time.Second))
 	want := []marketSellRow{{item: crystalC, count: 10, price: 3000}, {item: crystalD, count: 50, price: 650}}
-	if len(v.listings) != 1 || v.listings[0].kind != storeSell || v.listings[0].owner != selfID || !reflect.DeepEqual(v.listings[0].sell, want) {
-		t.Fatalf("buyer's board listings %+v, want the workshop's crystal rows %+v", v.listings, want)
+	// Every workshop listing names its Create Item level (a scroll sale
+	// reads it, #903).
+	if len(v.listings) != 1 || v.listings[0].kind != storeSell || v.listings[0].owner != selfID || !reflect.DeepEqual(v.listings[0].sell, want) || v.listings[0].createItem != 3 {
+		t.Fatalf("buyer's board listings %+v, want the workshop's crystal rows %+v at Create Item 3", v.listings, want)
 	}
 }

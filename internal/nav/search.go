@@ -183,6 +183,9 @@ func (p *Planner) search(s *scratch, start, goal Cell, budget int, avoid map[edg
 		if n.closed || it.g != n.g {
 			continue
 		}
+		if p.costBound > 0 && it.f >= p.costBound {
+			return nil, expanded, ErrUnreachable
+		}
 		cur, g := n.cell(), n.g
 		if cur == goal {
 			return s.trace(it.idx), expanded, nil
@@ -304,6 +307,28 @@ func (p *Planner) reachers(s *scratch, goal Cell, box cellBox) int {
 		}
 	}
 	return len(s.cells)
+}
+
+// pathCost returns what the cell search pays along cells, a path of
+// neighbouring cells, and how many of its steps leave covered ground.
+func (p *Planner) pathCost(s *scratch, cells []Cell) (cost int32, covered int) {
+	var buf [block.MaxLayers]block.Cell
+	for i := 1; i < len(cells); i++ {
+		a, c := cells[i-1], cells[i]
+		if p.isCovered(a, &buf) {
+			covered++
+		}
+		step := heuristic(a, c)
+		s.edges = p.neighbours(s.edges[:0], a)
+		for _, e := range s.edges {
+			if e.cell == c {
+				step = e.cost
+				break
+			}
+		}
+		cost += step
+	}
+	return cost, covered
 }
 
 // goalCost is the cost of the path the last search found to goal.
