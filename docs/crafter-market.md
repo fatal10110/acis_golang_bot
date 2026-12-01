@@ -84,7 +84,7 @@ Read from the server code; nothing here is client lore.
 | Example: Full Plate Armor (356, reference price 2090000) is recipe 124, level 6, 165 MP: Full Plate Armor Temper 1986 ×11, Blacksmith's Frame 1892 ×4, Mithril Alloy 1890 ×36, Varnish of Purity 1887 ×12, Crystal C 1459 ×140, Gemstone C 2131 ×73. Through a workshop that is about 113 orders (Varnish 68, Mithril Alloy 36, Frame 4, Silver Mold 4, the armor 1) and about 3200 crafter MP. | `D/recipes.xml:37,40,42,126`, `D/items/0300-0399.xml:1258` |
 | No spawned NPC sells a recipe scroll: Recipe: Full Plate Armor (2231) is only on the GM list. It drops or is spoiled from 10 monsters; drop chances in the XML are **within a category** (Tarlk Basilisk: category 25.2 % × 0.0928 %), and its two best sources are **spoil** categories, which the Artisan/Warsmith line can hardly use (it keeps only Spoil level 1; levels 2+ are Scavenger's). | `D/buyLists.xml:13560`, `D/npcs/20000-20999.xml:52147,64678`, `D/npcs/21000-21999.xml:70284`, `D/classes/dwarfFighter.xml:48-49,297-300` |
 | Key parts like the Full Plate Armor Temper are on no buylist; they drop from ordinary monsters and a raid boss (3-9 at 54.5 %). | `D/buyLists.xml:14178`, `D/npcs/20000-20999.xml:80900`, `D/npcs/22000-22999.xml:8142`, `D/npcs/25000-25999.xml:21041` |
-| Intermediates have dwarven recipes: Varnish of Purity (35, level 2), Mithril Alloy (38, level 4), Blacksmith's Frame (40, level 4). Gemstone C is sold by 9 spawned merchants (3000-3600). Crystal C comes only from crystallizing C-grade gear (Sales Cat 31075, which sells it, is not spawned: [`items.md`](items.md)), a dwarven skill. | `D/recipes.xml:37,40,42`, `D/buyLists.xml:731,4210` |
+| Intermediates have dwarven recipes: Varnish of Purity (35, level 2), Mithril Alloy (38, level 4), Blacksmith's Frame (40, level 4). Gemstone C is sold by 9 spawned merchants (3000-3600). Crystal C comes only from crystallizing C-grade gear, and Crystal D (650) from D-grade gear (Sales Cat 31075, which sells both, is not spawned: [`items.md`](items.md)), a dwarven skill. | `D/recipes.xml:37,40,42`, `D/buyLists.xml:731,4210` |
 
 So a C-grade chain needs a high-level crafter, a rare recipe, drop-only key parts, a long material
 list and crystals only a dwarf can make. No single bot gathers that quickly; the plan spreads the
@@ -128,7 +128,9 @@ the spell. A town spell begins on the trip's arrival and runs, in order:
    one nearest where the spell began, within the persona's `Workshop.Reach`; a town with no such
    keeper skips this step (#835).
 2. **Craft.** `craftplan.Build` over its own stock (section 2), crafting the chains worth it;
-   crystallize C-grade gear no target or sale wants.
+   crystallize D- and C-grade gear no target or sale wants (within skill 248's grade: D from the
+   Artisan on, C from the Warsmith on), one `RequestCrystallizeItem` per answer, before any store
+   session (the server refuses it while a private store is open, `S/network/inventory.go:839-880`).
 3. **Store sessions**, one kind at a time (section 5), until the spell ends; then the supply trip's
    return leg sends it hunting. A store opens only within `storeTownRadius` of a gatekeeper
    (section 6), and the keeper of step 1 may stand past it (Gludin's is 3928 away), so a bot out
@@ -213,8 +215,10 @@ level 6 recipe. Raid and grand bosses are never in the spot registry
 - **Products** in the sell store: `ProductMarkup` 90-120 % of the reference price, drawn per
   session as the merchant's markup is. Customers pay up to `MarketPolicy.MaxOverReference` (150 %),
   so the store is inside every bot's cap. A product with a merchant price (D-grade and below) lists
-  under that price, or not at all. **Crystal C** it does not need is a product too: customers'
-  chains have no other source of it.
+  under that price, or not at all. **Crystal D and Crystal C** it does not need are products too,
+  priced the same way: customers' chains (Soulshot D, the D-grade dual upgrade, Full Plate) have
+  no other source of them. Each is cut to its own spare units: carried, less what the learned
+  targets' chains take of it, net of what the private warehouse holds (#892).
 - **Materials** in the buy store: `BuyMarkup` 60-80 % of reference: above the NPC buy-back (50 %),
   so a bot gains by selling there instead of to a merchant, under what the crafter values them at.
 - **The workshop's own market buys** (D54): its shortfall materials and recipe targets feed
@@ -263,7 +267,8 @@ for `HandoverWait` (2 min) or until the trade ends.
 The sell kind, fed product rows (`storeRows` gains a product source beside loot), at
 `ProductMarkup`, under the session budget `WorkshopBudget` (Q4), up to the sell store limit of
 `ExStorageMaxCount`, the list cut so the owner's adena plus every row's price stays within int32
-(the server's sell-list cap, `S/privatestore/lists.go:101-108`). Sold rows are counted from the
+(the server's sell-list cap, `S/privatestore/lists.go:101-108`). Crystal D and C rows list only their spare
+units (section 4). Sold rows are counted from the
 inventory as today (`countSold`).
 
 #### 5.2 Buy store (materials)
@@ -366,7 +371,7 @@ workshop's listed recipes and Create Item:
 
 - the **keep hook** keeps the chain's materials, so its looted materials stop going to merchants;
 - base materials a spawned merchant sells are bought on the supply trip (the extra supply hook),
-  and the chain's other materials (Crystal C among them) join `marketWants` as a **chain tier**
+  and the chain's other materials (Crystal D and C among them) join `marketWants` as a **chain tier**
   after the gear tier, at most at reference price;
 - when it carries a step's full materials and the fee, it visits the workshop: a board workshop in the
   town the bot stands in, its owner out of sight, is walked to as in 7.1 (legs, frame pacer,
@@ -379,7 +384,7 @@ workshop's listed recipes and Create Item:
   cost it waits beside the workshop up to `MPWait` (3 min) for the next 0xda (sent with every
   0xb5, at most one 0xb5 per 10 s), then leaves and cools the crafter down.
 - MissingS2S1 re-plans; a reply timeout (5 s) ends the visit; a failed roll is counted and the
-  chain re-planned. Crystal C comes through the chain tier from a workshop's sell store (section 4), or
+  chain re-planned. Crystal D and C come through the chain tier from a workshop's sell store (section 4), or
   the chain waits.
 - As built (#793): orders go `craftGap` (500 ms, the craft gate the self crafts use, over
   `ManufactureDelay`) plus 200-400 ms apart, and at least 400 ms after the last 0xda so the
@@ -574,7 +579,7 @@ recommended answer.
 | CM8a #786 | `workshop` preset skeleton: no clan, valuables off, rotation without hops and its supply-trip cause, look and stock through the queue, targets, keep hook, the session selector with a predicate per kind (sections 1, 2, 5). | CM5, CM7 |
 | CM8b #787 | Own-stock craft driver reusing the `crafter_make.go` loop (the clan cycle needs the board and a clan, `crafter.go:217-219,262-276`), and crystallizing from own stock. | CM8a |
 | CM9 #788 | Hunt value in spot choice: a per-NPC drop index on `TravelMap` beside `indexKillValues` (`earn.go:17-45`), DROP categories, category × drop × mean count (section 3). | CM8a |
-| CM10 #789 | Workshop sell sessions for products and Crystal C, published on the board (5.1). | CM4, CM6, CM8b |
+| CM10 #789 | Workshop sell sessions for products and Crystal C, published on the board (5.1). Amended by #892: Crystal D too (#776 owner question 4). | CM4, CM6, CM8b |
 | CM11 #790 | Workshop manufacture sessions, the manufacture kind (5.3). | CM2, CM4, CM6, CM8a |
 | CM12 #791 | Workshop buy sessions, the buy kind, tradable templates only, one unit kept per listable material (5.2). | CM3, CM4, CM6, CM8a |
 | CM13 #792 | Customers sell junk to buy stores, board and peek (7.2). | CM1, CM3, CM6 |
@@ -597,5 +602,6 @@ recommended answer.
   hunt and the stores are this plan's answer.
 - **Spoil sources** of recipes and parts are out of the workshop's hunt (Spoil level 1 only). A
   spoiler persona feeding buy stores is backlog.
-- Crystal C (140 per Full Plate) comes only from crystallizing C-grade gear; throughput stays low
-  until enough C-grade gear circulates. That is the economy, not a defect.
+- Crystal C (140 per Full Plate) comes only from crystallizing C-grade gear, and Crystal D (one per
+  Soulshot D craft) only from D-grade gear; throughput stays low until enough graded gear
+  circulates. That is the economy, not a defect.

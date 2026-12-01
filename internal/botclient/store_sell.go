@@ -7,11 +7,20 @@ import (
 	"time"
 )
 
-// crystalC is the Crystal: C-Grade template (datapack
-// items/1400-1499.xml): the workshop sells what its learned targets' chains
-// do not take, as customers' chains have no other source of it
+// The Crystal: D-Grade and Crystal: C-Grade templates (datapack
+// items/1400-1499.xml, crystalItem 1 and 2): the crystals the workshop
+// crystallizes its unwanted gear into (unwantedGear, D-grade from the
+// Artisan on, C-grade from the Warsmith on) and sells past what its learned
+// targets' chains take, as customers' chains have no other source of them
 // (docs/crafter-market.md section 4).
-const crystalC int32 = 1459
+const (
+	crystalD int32 = 1458
+	crystalC int32 = 1459
+)
+
+// soldCrystal reports whether template t is a crystal the workshop sells
+// (crystalD, crystalC).
+func soldCrystal(t int32) bool { return t == crystalD || t == crystalC }
 
 // The sell store's row limits before ExStorageMaxCount names them: the
 // server's shipped MaxPvtStoreSlotsDwarf and MaxPvtStoreSlotsOther
@@ -24,7 +33,7 @@ const (
 
 // productWork is the sell kind's has-work predicate for the session
 // selector (docs/crafter-market.md section 5, "Which kind"): the workshop
-// carries a product (productItem; Crystal C only past what its targets
+// carries a product (productItem; a sold crystal only past what its targets
 // take, spareCrystals) whose price at ProductMarkupMax the workshop budget
 // left (WorkshopPolicy.Budget) covers a unit of. Between sessions no
 // product is listed.
@@ -35,7 +44,7 @@ func (b *Brain) productWork() bool {
 	}
 	left, markup := p.Budget-b.store.productsSold, max(p.ProductMarkupMax, p.ProductMarkupMin)
 	for _, it := range b.world.Inventory.Items {
-		if !b.productItem(it) || it.TemplateID == crystalC && b.spareCrystals() < 1 {
+		if !b.productItem(it) || soldCrystal(it.TemplateID) && b.spareCrystals(it.TemplateID) < 1 {
 			continue
 		}
 		if price := b.productPrice(it.TemplateID, markup); price > 0 && left >= int64(price) {
@@ -71,8 +80,8 @@ func (b *Brain) startProducts(now time.Time) (Action, bool) {
 // with a reference price (tradable: the travel map's prices hold only
 // those), not worn nor worn next, no quest item nor augmented, that is a
 // learned target's product no target's chain takes, a recipe scroll it
-// cannot register (spareScroll, D57 Q5), or Crystal C (cut to
-// spareCrystals). The keep hook holds all of them (workshopHold), so the
+// cannot register (spareScroll, D57 Q5), or Crystal D or C (soldCrystal,
+// cut to spareCrystals). The keep hook holds all of them (workshopHold), so the
 // merchant's loot test (storeLoot) never lists them.
 func (b *Brain) productItem(it Item) bool {
 	m := b.cfg.Travel
@@ -83,7 +92,7 @@ func (b *Brain) productItem(it Item) bool {
 		return false
 	}
 	switch t := it.TemplateID; {
-	case t == crystalC:
+	case soldCrystal(t):
 		return true
 	case b.recipeScroll(t):
 		return b.spareScroll(t)
@@ -105,17 +114,17 @@ func (b *Brain) spareScroll(t int32) bool {
 	return !slices.ContainsFunc(b.workshopScrolls()[t], func(id int32) bool { return !book.Has(id) })
 }
 
-// spareCrystals are the carried units of Crystal C past what the learned
-// targets' chains take, one craft each (workshopKeep), less what the
-// private warehouse holds of it.
-func (b *Brain) spareCrystals() int64 {
-	need := b.workshopKeep().crystals
+// spareCrystals are the carried units of sold crystal t past what the
+// learned targets' chains take of it, one craft each (workshopKeep), less
+// what the private warehouse holds of it.
+func (b *Brain) spareCrystals(t int32) int64 {
+	need := b.workshopKeep().crystals[t]
 	for _, r := range b.wh.private.Contents {
-		if r.TemplateID == crystalC {
+		if r.TemplateID == t {
 			need -= int64(r.Count)
 		}
 	}
-	return max(b.carriedLoose(crystalC)-max(need, 0), 0)
+	return max(b.carriedLoose(t)-max(need, 0), 0)
 }
 
 // productPrice is the sell store's unit price of product template t at
@@ -152,7 +161,7 @@ func (b *Brain) sellRowLimit() int {
 // are products (productItem), the most valuable first (reference price,
 // then template), each at the session's markup (productPrice, drawn
 // between ProductMarkupMin and ProductMarkupMax at the session's first
-// list), Crystal C cut to spareCrystals. A row lists the units the
+// list), each sold crystal cut to its spareCrystals. A row lists the units the
 // workshop budget left covers (WorkshopPolicy.Budget), the list cut so the
 // adena carried plus every row's total stays within the largest int32
 // (privatestore/lists.go FillSell, which refuses the list past it); at
@@ -176,7 +185,8 @@ func (b *Brain) productRows() []storeRow {
 	if it, ok := b.world.Inventory.ByTemplate(adenaID); ok {
 		adena = int64(it.Count)
 	}
-	left, room, spare := p.Budget-st.productsSold, math.MaxInt32-adena, b.spareCrystals()
+	left, room := p.Budget-st.productsSold, math.MaxInt32-adena
+	spare := map[int32]int64{crystalD: b.spareCrystals(crystalD), crystalC: b.spareCrystals(crystalC)}
 	limit := b.sellRowLimit()
 	var rows []storeRow
 	for _, c := range cands {
@@ -188,8 +198,8 @@ func (b *Brain) productRows() []storeRow {
 			continue
 		}
 		n := min(int64(c.Count), left/price, room/price)
-		if c.TemplateID == crystalC {
-			n = min(n, spare)
+		if s, ok := spare[c.TemplateID]; ok {
+			n = min(n, s)
 		}
 		if n < 1 {
 			continue
@@ -197,8 +207,8 @@ func (b *Brain) productRows() []storeRow {
 		rows = append(rows, storeRow{Object: c.ObjectID, Count: int32(n), Price: int32(price)})
 		left -= n * price
 		room -= n * price
-		if c.TemplateID == crystalC {
-			spare -= n
+		if _, ok := spare[c.TemplateID]; ok {
+			spare[c.TemplateID] -= n
 		}
 	}
 	b.setListed(rows)

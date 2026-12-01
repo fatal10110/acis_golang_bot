@@ -238,7 +238,7 @@ func TestWorkshopNoHop(t *testing.T) {
 
 // TestWorkshopHolds: the keep hook keeps a target's material, every recipe
 // scroll (one it cannot register too: stock to sell), a target's product
-// and Crystal C no target takes (a product to list, never junk), and
+// and Crystal D and C no target takes (products to list, never junk), and
 // releases a material no target needs.
 func TestWorkshopHolds(t *testing.T) {
 	b := newWorkshopBrain(t, time.Hour, time.Hour)
@@ -251,6 +251,7 @@ func TestWorkshopHolds(t *testing.T) {
 		{"unregistrable scroll", wsShieldScroll, true},
 		{"target product", wsSword, true},
 		{"Crystal C no target takes", crystalC, true},
+		{"Crystal D no target takes", crystalD, true},
 		{"material of a recipe not in the book", wsStone, false},
 	} {
 		if got := b.hold(Item{ObjectID: 1, TemplateID: tt.item, Count: 1}).Keep; got != tt.want {

@@ -214,7 +214,9 @@ Graded shots are D14 (b), and their inputs cannot be looted.
 - **Crystals.** From Artisan on, the crafter crystallizes graded gear of the clan pool whose
   crystals are worth more than the item (reference prices), within skill 248's grade, one
   `RequestCrystallizeItem` per answer. It never crystallizes a member's ledger items. Members
-  deposit graded gear they do not wear instead of selling it, through the keep hook.
+  deposit graded gear they do not wear instead of selling it, through the keep hook. The workshop
+  (an Artisan or higher) does the same from its own stock and sells the Crystal D and C its targets
+  do not take ([`crafter-market.md`](crafter-market.md) section 4).
 - **Ore.** A member buys the Soul Ore or Spirit Ore its shot orders need at a grocer: M9 fills I3's
   extra supply hook (#170, template → count), and I4 (#171) buys it in the supplies tier and keeps
   it out of junk, after the bot's own shots, potions and SoE. Ore counts toward neither the town
