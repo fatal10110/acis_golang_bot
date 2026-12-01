@@ -15,10 +15,12 @@ import (
 // The Temple Knight's cubics (datapack skills/0000-0099.xml, classes
 // elvenFighter.xml): Summon Storm Cubic (cubic 1) and Summon Life Cubic
 // (cubic 3), 5 and 6 Crystal: D-Grade a cast at level 1; Cubic Mastery
-// level 1, learned at 43, raises the cap to two cubics.
+// level 1, learned at 43, raises the cap to two cubics. The knight plays
+// at 45: the experience its death loses never takes it under 43, where its
+// row keeps Storm Cubic only.
 const (
 	classTempleKnight int32 = 20
-	cubicKnightLevel        = 43
+	cubicKnightLevel        = 45
 	skillStormCubic   int32 = 10
 	skillLifeCubic    int32 = 67
 	skillCubicMastery int32 = 143
@@ -80,7 +82,7 @@ func (c *cubicRun) keeps(t *testing.T, ctx context.Context, f *farmer, what stri
 // TestLiveCubics runs a brain-run Temple Knight keeping its two cubics up
 // (#636, docs/strategy.md row TK). A fresh Elven Fighter, recalled to
 // orderField, is made a Temple Knight by the GM (//set class), set to level
-// 43 and given Summon Storm Cubic, Summon Life Cubic, Cubic Mastery and
+// 45 and given Summon Storm Cubic, Summon Life Cubic, Cubic Mastery and
 // Crystal D. Out of combat it summons both, and its UserInfo lists cubics
 // 1 and 3; while both are listed it sends no summon for cubicHold. Killed
 // by the GM (a death stops every cubic with no packet, network/cubic.go
