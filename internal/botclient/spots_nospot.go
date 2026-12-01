@@ -10,6 +10,7 @@ import (
 const (
 	noSpotFull     = "no spot: every spot of its level in reach is full"
 	noSpotNone     = "no spot: none of its level in walking reach, no trip its adena pays"
+	noSpotUnfit    = "no spot: none on the map fits it by the model, none of its level in walking reach"
 	noSpotUnplaced = "no spot: not on the navigation"
 	noSpotTown     = "no spot: town spell"
 	noSpotPrep     = "no spot: preparing in town"
@@ -24,7 +25,9 @@ const noSpotLogEvery = 10 * time.Minute
 // logNoSpot records and logs why a solo bot's pick left it no spot
 // (#905): every spot of its level in reach full (n candidates), none of
 // its level within Wander and no trip its adena and the persona pay toward
-// one, or no place on the navigation (here nil). The home run left five
+// one, none on the map that fits it by the model (fitsNone: no trip at any
+// price, as an orc mystic before its nuke at 7 whose starter spots lie past
+// Wander), or no place on the navigation (here nil). The home run left five
 // level 4-7 mystics in Gludio, Dion and Schuttgart 13 hours on the second
 // reason with nothing logged: every spot of their level 40,000 to 100,000
 // units off, the teleport toward one (Gludio to the elven village 9,200)
@@ -40,6 +43,8 @@ func (b *Brain) logNoSpot(now time.Time, n int, here *navPoint) {
 		v.why = noSpotUnplaced
 	case n > 0:
 		v.why = noSpotFull
+	case b.fitsNone(now):
+		v.why = noSpotUnfit
 	default:
 		v.why = noSpotNone
 	}
@@ -53,7 +58,21 @@ func (b *Brain) logNoSpot(now time.Time, n int, here *navPoint) {
 	}
 	s := &b.world.Self
 	b.cfg.log.Log(context.Background(), level, v.why,
-		"level", s.Level, "class", s.ClassID, "adena", adena, "trip_max", b.persona.Travel.MaxPrice, "retry", v.retryAt.Sub(now))
+		"char_level", s.Level, "class", s.ClassID, "adena", adena, "trip_max", b.persona.Travel.MaxPrice, "retry", v.retryAt.Sub(now))
+}
+
+// fitsNone reports whether no spot of the map fits the bot at now
+// (spotFitsBand with the levels spotCands seeks, fitBand), wherever it
+// lies: planTrip, which takes the same fit, finds no trip at any price.
+func (b *Brain) fitsNone(now time.Time) bool {
+	r := b.cfg.Spots
+	lo, hi, _ := b.fitBand()
+	for i := range r.spots {
+		if b.spotFitsBand(&r.spots[i], lo, hi, now) {
+			return false
+		}
+	}
+	return true
 }
 
 // spotWhy is why the bot holds no spot now, for Status.NoSpot (#905): ""

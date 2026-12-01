@@ -149,3 +149,50 @@ func TestHopFarms(t *testing.T) {
 		})
 	}
 }
+
+// TestNoSpotReason checks the reason a solo bot's empty pick records and
+// logs at INFO (#905): no place on the navigation, a spot of its level only
+// past walking reach, and no spot of the map that fits it by the model.
+func TestNoSpotReason(t *testing.T) {
+	tests := []struct {
+		name  string
+		brain func(t *testing.T) *Brain
+		want  string
+	}{
+		{name: "off the navigation", brain: func(t *testing.T) *Brain {
+			p := DefaultPersona()
+			p.IdleChance = 0
+			b, _ := newTestBrain(t, p)
+			b.world.Self.Level = 5
+			b.cfg.Spots = NewSpotRegistry([]datapack.Spot{testSpot("near", 500, 0, 4, 6, 9)}, 1)
+			return b
+		}, want: noSpotUnplaced},
+		{name: "past reach", brain: func(t *testing.T) *Brain {
+			b := newSpotBrain(t, 5, testSpot("far", 8000, 8000, 4, 6, 9))
+			nearPolicy(b)
+			return b
+		}, want: noSpotNone},
+		{name: "none fits", brain: func(t *testing.T) *Brain {
+			b := newSpotBrain(t, 5, testSpot("high", 8000, 8000, 20, 25, 9))
+			nearPolicy(b)
+			return b
+		}, want: noSpotUnfit},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			b := tt.brain(t)
+			var logs bytes.Buffer
+			b.cfg.log = slog.New(slog.NewTextHandler(&logs, &slog.HandlerOptions{Level: slog.LevelDebug}))
+			b.ruleSpot(at(time.Second))
+			if want := `level=INFO msg="` + tt.want + `"`; !strings.Contains(logs.String(), want) {
+				t.Fatalf("logged %q, want %s", logs.String(), want)
+			}
+			if !strings.Contains(logs.String(), " char_level=5 ") {
+				t.Fatalf("logged %q, want char_level=5", logs.String())
+			}
+			if why := b.spotWhy(); why != tt.want {
+				t.Fatalf("spotWhy = %q, want %q", why, tt.want)
+			}
+		})
+	}
+}

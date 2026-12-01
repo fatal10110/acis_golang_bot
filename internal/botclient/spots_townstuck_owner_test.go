@@ -18,7 +18,8 @@ import (
 // Gludio, Dion and Schuttgart. Every spot of their level (or, for an orc
 // mystic before its nuke at 7, every starter spot) lies past Wander, and
 // with 300 adena no teleport toward one is paid (Gludio to the elven
-// village costs 9,200): the pick finds nothing and says so (noSpotNone).
+// village costs 9,200): the pick finds nothing and says so (noSpotNone,
+// noSpotUnfit for the pre-nuke orcs).
 // With 20,000 adena the ones a spot fits by the model take the trip. It
 // reads the owner's geodata, so it skips unless BOT_NAV_GEODATA,
 // BOT_NAV_GEOENGINE, BOT_NAV_GEODATA_CACHE, BOT_NAV_CACHE and
@@ -88,15 +89,22 @@ func TestOwnerTownStuck(t *testing.T) {
 			if _, ok := b.ruleSpot(now); ok || b.spot.farming() || b.trip.v.active() {
 				t.Fatalf("300 adena: spot %v, trip %v, want none", b.spot.farming(), b.trip.v.active())
 			}
-			if why := b.spotWhy(); why != noSpotNone {
-				t.Fatalf("300 adena: spotWhy = %q, want %q", why, noSpotNone)
+			// An orc mystic before its nuke at 7 (preNuke) fits no spot by
+			// its melee: no trip at any price, and the reason says so.
+			bd := b.build()
+			want := noSpotNone
+			if b.preNuke(&bd) {
+				want = noSpotUnfit
+			}
+			if why := b.spotWhy(); why != want {
+				t.Fatalf("300 adena: spotWhy = %q, want %q", why, want)
 			}
 			// With the adena, the bots a spot of their level fits by the
 			// model take the trip; an orc mystic before its nuke at 7
 			// (preNuke) fits none by its melee and takes no trip at any price.
 			b = stuck(20000)
 			b.ruleSpot(now)
-			bd := b.build()
+			bd = b.build()
 			if trip := b.trip.v.active(); trip == b.preNuke(&bd) {
 				t.Fatalf("20,000 adena: trip %v, pre-nuke %v", trip, b.preNuke(&bd))
 			}
