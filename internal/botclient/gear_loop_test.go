@@ -118,18 +118,22 @@ func settle(t *testing.T, b *Brain, at time.Time, limit int) ([]int32, time.Time
 	return nil, at
 }
 
-// wear is the server wearing carried object obj (itemcontainer/inventory.go
-// equipItemLocked): the piece in its slot comes off.
+// wear is the server using object obj (network/inventory.go
+// toggleEquipItem): a worn one comes off; a carried one goes on
+// (itemcontainer/inventory.go equipItemLocked), the piece in its slot
+// coming off but for an earring or ring, which the bot uses with a side
+// free.
 func wear(b *Brain, obj int32, at time.Time) {
 	it := b.world.Inventory.Items[obj]
 	var changes []ItemChange
+	s := slotOf(it.BodySlot)
 	for _, o := range b.world.Inventory.Items {
-		if o.Equipped && slotOf(o.BodySlot) == slotOf(it.BodySlot) {
+		if !it.Equipped && s != slotEar && s != slotFinger && o.Equipped && slotOf(o.BodySlot) == s {
 			o.Equipped = false
 			changes = append(changes, ItemChange{State: ItemModified, Item: o})
 		}
 	}
-	it.Equipped = true
+	it.Equipped = !it.Equipped
 	b.world.Apply(InventoryUpdate{Changes: append(changes, ItemChange{State: ItemModified, Item: it})}, at)
 }
 
@@ -263,5 +267,22 @@ func TestGearLoopGuard(t *testing.T) {
 				t.Fatalf("used %v after the change, want the Mithril Breastplate back %v", used, tt.back)
 			}
 		})
+	}
+}
+
+// TestGearLoopPairSwap checks that the take-off guard leaves the ring pair
+// swap alone (TestLiveGearWear's): with two Magic Rings worn, the lesser
+// comes off, the Ring of Knowledge goes on in the freed side, and the ring
+// taken off, though it would fill that side too, is no loop to warn of.
+func TestGearLoopPairSwap(t *testing.T) {
+	b := newSlotsBrain(t, classMysticHuman, wornAt(208, magicRing, partLRFinger), wornAt(209, magicRing, partLRFinger), carried(210, ringOfKnowledge, partLRFinger))
+	var logs bytes.Buffer
+	b.log = slog.New(slog.NewTextHandler(&logs, nil))
+	used, _ := settle(t, b, t0, 2)
+	if len(used) != 2 || used[1] != 210 {
+		t.Fatalf("used %v, want a Magic Ring off, then the Ring of Knowledge (210)", used)
+	}
+	if strings.Contains(logs.String(), "level=WARN") || len(b.gear.looped) > 0 {
+		t.Errorf("logs %q, held %v: want no loop", logs.String(), b.gear.looped)
 	}
 }

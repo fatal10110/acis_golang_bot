@@ -514,29 +514,33 @@ func (b *Brain) tookOff(gi *gearItem, w *worn) {
 	}
 }
 
-// putsBack reports whether wearing carried item it, gear gi, over w puts
-// back a piece ruleGear took off at stamp st (gearState.off): it is held,
-// and warned of once per pair as a loop the comparison let through. A
+// heldBack reports whether carried template id is a piece ruleGear took
+// off at stamp st (gearState.off), held back from going on again. A
 // take-off whose stamp no longer holds is dropped.
-func (b *Brain) putsBack(it Item, gi *gearItem, w *worn, st gearStamp) bool {
+func (g *gearState) heldBack(id int32, st gearStamp) bool {
+	at, ok := g.off[id]
+	if ok && at != st {
+		delete(g.off, id)
+		return false
+	}
+	return ok
+}
+
+// warnLoop warns, once per pair, of carried item it, gear gi, that ruleGear
+// would have put back over w but for the take-off guard (heldBack): a
+// comparison that flipped with nothing changed (#944).
+func (b *Brain) warnLoop(it Item, gi *gearItem, w *worn) {
 	g := &b.gear
-	at, ok := g.off[it.TemplateID]
-	if !ok {
-		return false
-	}
-	if at != st {
-		delete(g.off, it.TemplateID)
-		return false
-	}
 	over := w[slotOf(gi.part)].TemplateID
-	if pair := [2]int32{it.TemplateID, over}; !g.looped[pair] {
-		if g.looped == nil {
-			g.looped = make(map[[2]int32]bool)
-		}
-		g.looped[pair] = true
-		b.log.Warn("gear loop held: a piece the gear errand took off would go back on", "template", it.TemplateID, "over", over)
+	pair := [2]int32{it.TemplateID, over}
+	if g.looped[pair] {
+		return
 	}
-	return true
+	if g.looped == nil {
+		g.looped = make(map[[2]int32]bool)
+	}
+	g.looped[pair] = true
+	b.log.Warn("gear loop held: a piece the gear errand took off would go back on", "template", it.TemplateID, "over", over)
 }
 
 // sent records a gear UseItem that went out at now.
@@ -904,24 +908,34 @@ func (b *Brain) ruleGear(now time.Time) (Action, bool) {
 		a.object = it.ObjectID
 		return a, true
 	}
-	var best Item
-	var bestG gearItem
+	// best is the piece worn next, held the best of those the take-off
+	// guard holds back (heldBack).
+	var best, held Item
+	var bestG, heldG gearItem
 	var st gearStamp
 	if len(g.off) > 0 {
 		st = b.gearStamp()
 	}
 	class := b.gearClass()
+	before := func(it Item, gi *gearItem, other Item, og *gearItem) bool {
+		return other.ObjectID == 0 || cmp.Or(cmp.Compare(slotOf(gi.part), slotOf(og.part)), cmp.Compare(b.pieceScore(&w, og, other), b.pieceScore(&w, gi, it)), cmp.Compare(class.weaponRank(gi.kind), class.weaponRank(og.kind)), cmp.Compare(it.ObjectID, other.ObjectID)) < 0
+	}
 	for _, it := range b.world.Inventory.Items {
 		if !b.upgrade(it, &w) || b.bowWaits(it) {
 			continue
 		}
 		gi, _ := b.gearItem(it.TemplateID)
-		if b.putsBack(it, &gi, &w, st) {
-			continue
-		}
-		if best.ObjectID == 0 || cmp.Or(cmp.Compare(slotOf(gi.part), slotOf(bestG.part)), cmp.Compare(b.pieceScore(&w, &bestG, best), b.pieceScore(&w, &gi, it)), cmp.Compare(class.weaponRank(gi.kind), class.weaponRank(bestG.kind)), cmp.Compare(it.ObjectID, best.ObjectID)) < 0 {
+		switch {
+		case g.heldBack(it.TemplateID, st):
+			if before(it, &gi, held, &heldG) {
+				held, heldG = it, gi
+			}
+		case before(it, &gi, best, &bestG):
 			best, bestG = it, gi
 		}
+	}
+	if held.ObjectID != 0 && before(held, &heldG, best, &bestG) {
+		b.warnLoop(held, &heldG, &w)
 	}
 	if best.ObjectID == 0 {
 		return Action{}, false
