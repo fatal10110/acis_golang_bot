@@ -43,6 +43,12 @@ type SpotPolicy struct {
 	// every spot that fits it within MaxTravel is full; a smaller one than
 	// MaxTravel adds nothing.
 	Wander int32
+	// FarWalk is the farthest spot, in straight line, a solo bot with no
+	// spot of its level within Wander, no trip and no fallback walks to
+	// (claimFar, #915), and only along a route that passes no aggressive
+	// spot whose monsters outlevel it (routeSafe). 0 walks no farther than
+	// Wander.
+	FarWalk int32
 	// Overflow: once every spot that fits the bot within Wander is full and
 	// it takes no trip, it shares the one its bots fill least for its cap,
 	// up to one bot per monster the server keeps there, rather than wait
@@ -149,7 +155,7 @@ type SpotPolicy struct {
 func defaultSpotPolicy() SpotPolicy {
 	return SpotPolicy{
 		Below: 2, AggroAbove: 0, Above: 3, Newbie: 5, Outlevel: 5,
-		MaxTravel: 20000, Wander: 40000, Overflow: true, Beside: true,
+		MaxTravel: 20000, Wander: 40000, FarWalk: 120000, Overflow: true, Beside: true,
 		Crowd: 4, AvoidFor: 10 * time.Minute, Idle: 5 * time.Minute, DeathAvoid: 30 * time.Minute, Leash: 1500,
 		PackShare: 0.8, DeathRun: 3, DeathWindow: 2 * time.Hour, DeathPenalty: 3,
 		EarnGiveUp: 30 * time.Minute, EarnRetry: 2 * time.Hour, EarnRetryMax: 8 * time.Hour,
@@ -316,6 +322,11 @@ type spotVisit struct {
 	// the last INFO line gave and when.
 	why, logged string
 	loggedAt    time.Time
+	// far are the far walk's route verdicts by spot (claimFar, #915);
+	// farUnsafe is set when the latest pick routed far spots and found no
+	// walk to one safe.
+	far       map[int]farRoute
+	farUnsafe bool
 }
 
 // claimWeight is how many places the spot farmed takes in the registry.
@@ -670,7 +681,7 @@ func (b *Brain) candsWhere(here navPoint, now time.Time, fit func(*datapack.Spot
 // stands for a trip, nil for none.
 func (b *Brain) claimSpot(cands []spotCand, now time.Time, here *navPoint) {
 	r, v, p := b.cfg.Spots, &b.spot, &b.persona.Spots
-	v.why = ""
+	v.why, v.farUnsafe = "", false
 	order, n := b.claimOrder(cands)
 	w, party := b.spotWeight(), b.leadsBotMembers()
 	i, ok := r.claimN(order[:n], w)
@@ -678,6 +689,7 @@ func (b *Brain) claimSpot(cands []spotCand, now time.Time, here *navPoint) {
 		i, ok = r.claimN(order[n:], w)
 	}
 	if !ok {
+		onward := 0
 		// No candidate left: the run of unreachable walks ends, its spots
 		// avoided only as long as moveOn said.
 		v.retryAt, v.failed = now.Add(spotRetry), v.failed[:0]
@@ -687,7 +699,9 @@ func (b *Brain) claimSpot(cands []spotCand, now time.Time, here *navPoint) {
 			// or farmed beside, it may travel to one at its cap or limit
 			// (#860): a band spot in reach it overflows or farms beside
 			// here, and one it holds or farms beside it keeps, rather than
-			// teleport from one full spot to another.
+			// teleport from one full spot to another. A pre-nuke mystic's
+			// starter trip (starterTrip) takes the onward count it had.
+			onward = b.trip.onward
 			b.planTrip(*here, now, party && len(cands) == 0 && !b.farmsBand())
 		}
 		if b.trip.v.active() {
@@ -713,9 +727,11 @@ func (b *Brain) claimSpot(cands []spotCand, now time.Time, here *navPoint) {
 				if own || unfit {
 					return
 				}
-			} else if b.claimLower(*here, now) || b.claimStarter(*here, now) {
+			} else if b.claimLower(*here, now) || b.claimStarter(*here, now) || b.starterTrip(*here, now, onward) {
 				return
 			} else if (!v.held || v.earning) && b.claimEarn(*here, now) {
+				return
+			} else if b.claimFar(*here, now) {
 				return
 			}
 		}

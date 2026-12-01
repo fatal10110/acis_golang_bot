@@ -11,10 +11,10 @@ import (
 )
 
 // nearPolicy shrinks the reach of b's persona to the split navigation:
-// spots within 2000 claimed, 3000 wandered to.
+// spots within 2000 claimed, 3000 wandered to, no far walk (claimFar).
 func nearPolicy(b *Brain) {
 	p := &b.persona.Spots
-	p.MaxTravel, p.Wander = 2000, 3000
+	p.MaxTravel, p.Wander, p.FarWalk = 2000, 3000, 0
 }
 
 // TestNoSpotLog checks logNoSpot's rate (#905): a bot whose pick finds no

@@ -1,6 +1,9 @@
 package botclient
 
-import "time"
+import (
+	"slices"
+	"time"
+)
 
 const (
 	// supplyCheck is how often a farmer at its spot reads the supply trip's
@@ -128,7 +131,9 @@ func (b *Brain) escaping(now time.Time) bool {
 // scroll, with no safe moment within Supply.SafeWait, or after a recall
 // that took it nowhere, it walks to the nearest town (walkHome), or takes a
 // gatekeeper when it cannot walk there (planTown). A trip for the gear goal
-// that another town sells (gearTown), or a restock or load trip carrying a
+// that another town sells (gearTown), or for a shadow rental or a ready
+// exchange whose list's NPC stands in another town (multisellTown), or a
+// restock or load trip carrying a
 // sale scroll only another board town's workshop buys (saleTown), goes on
 // there by gatekeeper from where the recall lands or the walk starts
 // (towardGoal). Back in town the spot rule picks again, as at a level-up.
@@ -301,7 +306,8 @@ func (b *Brain) onFoot(at, town Point) bool {
 
 // planTown plans the supply trip's gatekeeper trip from where the bot
 // stands (planPath): the cheapest path whose last teleport lands in the
-// trip's town, else in any town of the travel map, within Travel.MaxPrice
+// trip's town, else in any town of the travel map within Wander of a spot
+// of its level (farmsNear, #915: none that strands it), within Travel.MaxPrice
 // and the adena carried, and after Travel.Gap since the last trip unless a
 // landing on the way plans the next teleport. It reports whether it planned
 // one, and marks the trip a gatekeeper's.
@@ -314,7 +320,8 @@ func (b *Brain) planTown(now time.Time) bool {
 	onward := tr.onward
 	if !b.planPath(here, now, []Point{v.town}, storeTownRadius) {
 		tr.onward = onward
-		if !b.planPath(here, now, b.towns, storeTownRadius) {
+		farms := slices.DeleteFunc(slices.Clone(b.travelTowns()), func(t Point) bool { return !b.farmsNear(t) })
+		if len(farms) == 0 || !b.planPath(here, now, farms, storeTownRadius) {
 			return false
 		}
 	}
@@ -538,7 +545,9 @@ func (b *Brain) shed() int64 {
 // fare to the town that sells it (gearTown), and the
 // goal fits under the half-speed band on top of the load it carries now
 // (loadFits), as the shop errand's gearWants requires: a goal it would not
-// buy never sends it to town.
+// buy never sends it to town. With no gear goal paid, a shadow rental due
+// or a ready exchange paid with the fare to its NPC's town counts too
+// (multisellTown).
 func (b *Brain) gearPaid() bool {
 	_, paid := b.gearTown()
 	return paid

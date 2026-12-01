@@ -427,6 +427,8 @@ type Brain struct {
 	// fares the cheapest teleport between two of them (townFares).
 	towns []Point
 	fares [][]int64
+	// strand memoizes farmsNear and wayBack at the bot's level (#915).
+	strand strandCache
 	// chat is the whisper reply waiting for its time (rule "chat").
 	chat chatReply
 	// whispers are the valuables responder's replies waiting for their

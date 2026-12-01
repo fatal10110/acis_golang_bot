@@ -15,6 +15,7 @@ const (
 	noSpotTown     = "no spot: town spell"
 	noSpotPrep     = "no spot: preparing in town"
 	noSpotMember   = "no spot: follows its party leader"
+	noSpotRoute    = "no spot: none of its level in walking reach, no trip its adena pays, every walk to a farther one passes aggressive monsters above its level"
 )
 
 // noSpotLogEvery is how often logNoSpot repeats an unchanged reason at
@@ -24,10 +25,12 @@ const noSpotLogEvery = 10 * time.Minute
 
 // logNoSpot records and logs why a solo bot's pick left it no spot
 // (#905): every spot of its level in reach full (n candidates), none of
-// its level within Wander and no trip its adena and the persona pay toward
-// one, none on the map that fits it by the model (fitsNone: no trip at any
-// price, as an orc mystic before its nuke at 7 whose starter spots lie past
-// Wander), or no place on the navigation (here nil). The home run left five
+// its level within Wander, no trip its adena and the persona pay toward
+// one and every far walk to one unsafe (claimFar, #915), the same without
+// the far walk, none on the map that fits it by the model (fitsNone: no
+// trip at any price; an orc mystic before its nuke at 7 has its starter
+// trip, starterTrip, so its reason is the adena), or no place on the
+// navigation (here nil). The home run left five
 // level 4-7 mystics in Gludio, Dion and Schuttgart 13 hours on the second
 // reason with nothing logged: every spot of their level 40,000 to 100,000
 // units off, the teleport toward one (Gludio to the elven village 9,200)
@@ -43,7 +46,9 @@ func (b *Brain) logNoSpot(now time.Time, n int, here *navPoint) {
 		v.why = noSpotUnplaced
 	case n > 0:
 		v.why = noSpotFull
-	case b.fitsNone(now):
+	case v.farUnsafe:
+		v.why = noSpotRoute
+	case b.fitsNone(now) && !b.starterMode():
 		v.why = noSpotUnfit
 	default:
 		v.why = noSpotNone
@@ -102,17 +107,5 @@ func (b *Brain) spotWhy() string {
 // units from the nearest, stood there for good. A bot that does not
 // rotate farms nothing and hops anywhere.
 func (b *Brain) hopFarms(at Point) bool {
-	r := b.cfg.Spots
-	if !b.rotates() {
-		return true
-	}
-	p, level := &b.persona.Spots, int(b.world.Self.Level)
-	far := int64(max(p.MaxTravel, p.Wander))
-	for i := range r.spots {
-		sp := &r.spots[i]
-		if p.fits(sp, level) && horizontal2(at, Point{X: sp.Center.X, Y: sp.Center.Y}) <= far*far {
-			return true
-		}
-	}
-	return false
+	return !b.rotates() || b.farmsNear(at)
 }

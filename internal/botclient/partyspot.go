@@ -177,9 +177,14 @@ func (b *Brain) memberBehind(now time.Time, pol LeadPolicy) bool {
 // fitsBand reports whether s fits bots of levels lo to hi: Below and
 // AggroAbove (Newbie) against lo, Above against hi. fits is a band of one.
 func (p *SpotPolicy) fitsBand(s *datapack.Spot, lo, hi int) bool {
-	aggro := p.AggroAbove
-	if lo <= p.Newbie {
-		aggro = max(aggro, p.Below)
+	return s.MaxLevel <= lo+p.Below && s.AggroLevel <= lo+p.aggroAbove(lo) && s.MaxLevel >= hi-p.Above
+}
+
+// aggroAbove is how far above level an aggressive monster may be for a bot
+// of level: AggroAbove, or Below up to Newbie.
+func (p *SpotPolicy) aggroAbove(level int) int {
+	if level <= p.Newbie {
+		return max(p.AggroAbove, p.Below)
 	}
-	return s.MaxLevel <= lo+p.Below && s.AggroLevel <= lo+aggro && s.MaxLevel >= hi-p.Above
+	return p.AggroAbove
 }

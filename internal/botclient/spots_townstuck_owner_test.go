@@ -18,9 +18,13 @@ import (
 // Gludio, Dion and Schuttgart. Every spot of their level (or, for an orc
 // mystic before its nuke at 7, every starter spot) lies past Wander, and
 // with 300 adena no teleport toward one is paid (Gludio to the elven
-// village costs 9,200): the pick finds nothing and says so (noSpotNone,
-// noSpotUnfit for the pre-nuke orcs).
-// With 20,000 adena the ones a spot fits by the model take the trip. It
+// village costs 9,200). The far walk (#915) claims one past Wander only
+// along a route that passes no aggressive spot outlevelling the bot: the
+// claimed walk is checked again here; else, after half an hour of picks
+// (spotRetry), the pick says why (noSpotRoute
+// when a route was found and every one was unsafe, noSpotNone otherwise).
+// With 20,000 adena every one takes the trip, the pre-nuke orcs toward a
+// starter spot (starterTrip, #915). It
 // reads the owner's geodata, so it skips unless BOT_NAV_GEODATA,
 // BOT_NAV_GEOENGINE, BOT_NAV_GEODATA_CACHE, BOT_NAV_CACHE and
 // BOT_NAV_DATAPACK are set.
@@ -85,32 +89,41 @@ func TestOwnerTownStuck(t *testing.T) {
 				return b
 			}
 			now := at(time.Second)
+			// A pick routes farRoutes far spots it has no verdict on; the
+			// picks of the next half hour route the rest.
 			b := stuck(300)
-			if _, ok := b.ruleSpot(now); ok || b.spot.farming() || b.trip.v.active() {
-				t.Fatalf("300 adena: spot %v, trip %v, want none", b.spot.farming(), b.trip.v.active())
-			}
-			// An orc mystic before its nuke at 7 (preNuke) fits no spot by
-			// its melee: no trip at any price, and the reason says so.
-			bd := b.build()
-			want := noSpotNone
-			if b.preNuke(&bd) {
-				want = noSpotUnfit
-			}
-			if why := b.spotWhy(); why != want {
-				t.Fatalf("300 adena: spotWhy = %q, want %q", why, want)
-			}
-			// With the adena, the bots a spot of their level fits by the
-			// model take the trip; an orc mystic before its nuke at 7
-			// (preNuke) fits none by its melee and takes no trip at any price.
-			b = stuck(20000)
-			b.ruleSpot(now)
-			bd = b.build()
-			if trip := b.trip.v.active(); trip == b.preNuke(&bd) {
-				t.Fatalf("20,000 adena: trip %v, pre-nuke %v", trip, b.preNuke(&bd))
+			for k := range 30 {
+				if b.ruleSpot(now.Add(time.Duration(k) * spotRetry)); b.spot.held || b.trip.v.active() {
+					break
+				}
 			}
 			if b.trip.v.active() {
-				t.Logf("20,000 adena: teleports from %d to %+v for %d", b.trip.v.npcID, b.trip.dest.at, b.trip.dest.price)
+				t.Fatalf("300 adena: trip %+v, want none", b.trip.dest)
 			}
+			if b.spot.held {
+				// The far walk: the route it claimed by is safe.
+				here, _ := b.locate(tc.pos)
+				c := b.spot.far[b.spot.idx]
+				sp := &b.cfg.Spots.spots[b.spot.idx]
+				if !c.safe || !c.routed {
+					t.Fatalf("300 adena: far walk to %s on verdict %+v", sp.Maker, c)
+				}
+				t.Logf("300 adena: far walk to %s (%d,%d) levels %d-%d, %.0f off", sp.Maker, sp.Center.X, sp.Center.Y, sp.MinLevel, sp.MaxLevel,
+					dist2D(here.at, Point{X: sp.Center.X, Y: sp.Center.Y}))
+			} else if why := b.spotWhy(); why != noSpotRoute && why != noSpotNone {
+				t.Fatalf("300 adena: spotWhy = %q, want the far walk's or the adena's reason", why)
+			} else {
+				t.Logf("300 adena: %s (%d far routes planned)", why, len(b.spot.far))
+			}
+			// With the adena every one takes the trip, a pre-nuke orc
+			// (preNuke) toward a starter spot.
+			b = stuck(20000)
+			b.ruleSpot(now)
+			if !b.trip.v.active() {
+				t.Fatalf("20,000 adena: no trip, spotWhy %q", b.spotWhy())
+			}
+			bd := b.build()
+			t.Logf("20,000 adena: pre-nuke %v teleports from %d to %+v for %d", b.preNuke(&bd), b.trip.v.npcID, b.trip.dest.at, b.trip.dest.price)
 		})
 	}
 }

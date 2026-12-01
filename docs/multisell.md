@@ -179,8 +179,12 @@ permanent upgrade (each re-equip costs a minute).
   bought at the visit and carried unworn (its mana does not tick) until the worn one expires, so
   at most one live shadow weapon is held besides a worn one due for renewal. The server sends no
   mana update while it ticks, so the bot counts the minutes worn since the last `ManaLeft` it was
-  sent. The rental visits a merchant within `Shop.Reach`; routing a supply trip to a town whose
-  merchants rent is a follow-up.
+  sent. The rental visits a merchant within `Shop.Reach`. With no gear goal paid and none there,
+  a farmer holding no live shadow weapon whose rental is due takes a supply trip (`causeGear`) to
+  the town renting at its level whose gatekeepers take it there for the least adena, the fare paid
+  on top of the rental from the adena past the gear floor (`rentalTown`, #913). A renewal sends no
+  trip, nor does a rental resting after a visit that rented nothing (`shadowRest`, read on the
+  brain's clock) or whose merchants are shunned.
 
 ### 4. Fit with the shop errand's tiers and M15
 
@@ -232,8 +236,12 @@ permanent upgrade (each re-equip costs a minute).
   merchant sells (the C one-handers of the C×C duals) first, once the adena past the gear floor
   pays the whole row; the gear tier then buys the merchants' gear. The keep set holds the planned
   row's gear and both crystals; the trip matches the row by product and ingredients and refuses
-  more Crystal D or C than planned. The errand reaches a list's NPC only within `Shop.Reach` (the
-  luxury shop is in Giran alone).
+  more Crystal D or C than planned. The errand reaches a list's NPC within `Shop.Reach`. With
+  none there, no gear goal paid and no rental due, a ready exchange (`exchangeReady`) takes a
+  supply trip to the town of an NPC opening its list (the luxury shop is in Giran alone, list
+  1001's blacksmiths in most towns) whose gatekeepers take the bot there for the least adena, the
+  fare paid from the adena past the gear floor (`exchangeTown`, #925); none while the exchange
+  rests.
 - **As built (MS6, #891, `internal/e2e/multisell_live_test.go`).** Two live scenarios on the
   shared stack, inside the harness GM scope (no new command). `TestLiveShadowRental`: a level 46
   Human Fighter wearing a Short Sword, given Expertise C and 150,000 adena, recalled in front of
