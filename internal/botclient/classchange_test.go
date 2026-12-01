@@ -126,8 +126,12 @@ func TestClassChangeDue(t *testing.T) {
 		}},
 		{name: "backing off", class: classHumanMystic, level: 20, setup: func(b *Brain) {
 			masterInSight(b)
-			b.class.retryAt = at(time.Hour)
+			b.class.retryAt, b.class.from = at(time.Hour), classHumanMystic
 		}},
+		{name: "backing off at another class", class: classHumanMystic, level: 20, setup: func(b *Brain) {
+			masterInSight(b)
+			b.class.retryAt, b.class.from = at(time.Hour), HumanFighter.ID
+		}, wantKind: actTalk},
 		{name: "in combat", class: classHumanMystic, level: 20, setup: func(b *Brain) {
 			masterInSight(b)
 			b.world.Self.InCombat = true
