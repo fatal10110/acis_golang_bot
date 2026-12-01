@@ -19,8 +19,9 @@ const (
 	// whatever its outcome (the server's targeting.go and pickup.go), so
 	// only the item leaving the ground tells a pickup worked.
 	lootRetry = 3 * time.Second
-	// lootFoughtFor is how long after its last blow exchanged with the bot a
-	// creature's drops count as the bot's loot.
+	// lootFoughtFor is how long after its last blow exchanged with the bot,
+	// or a party mate's last blow at it, a creature's drops count as the
+	// bot's loot.
 	lootFoughtFor = time.Minute
 	// dropRetry is how long the bot waits before asking again to drop a
 	// stack it already asked to drop: a refused drop answers a message or
@@ -83,7 +84,9 @@ type LootPolicy struct {
 	Radius  int32
 	Timeout time.Duration
 	// LeaveFindersKeepers leaves the loot alone while the bot is a member,
-	// not the leader, of a finders keepers party.
+	// not the leader, of a finders keepers party. Off by default (owner
+	// decision on #940): a member picks up under finders keepers too, and
+	// GroundClaims keeps two bots of the process off one item.
 	LeaveFindersKeepers bool
 	// StopAbove is the weight percent (SelfState.Load of MaxLoad) a pickup
 	// never brings the bot to: a queued item that would is given up, so a
@@ -110,7 +113,7 @@ type LootPolicy struct {
 // Junk is dropped from there.
 func defaultLootPolicy() LootPolicy {
 	return LootPolicy{
-		Pickup: true, Radius: 1000, Timeout: 15 * time.Second, LeaveFindersKeepers: true,
+		Pickup: true, Radius: 1000, Timeout: 15 * time.Second,
 		StopAbove: 65, DropAbove: 65, Ground: GroundFit,
 	}
 }
@@ -156,6 +159,9 @@ type lootQueue struct {
 	pending bool
 	// fought is when the bot last exchanged a blow with each creature.
 	fought map[int32]time.Time
+	// mateFought is when a party mate last hit, or cast at, each monster
+	// (mateFought): the drops of those the server may reserve to the party.
+	mateFought map[int32]time.Time
 	// dropped is when the bot last asked to drop each carried stack.
 	dropped map[int32]time.Time
 	// stand is the stand point the bot walks to before it picks up item
@@ -247,6 +253,8 @@ func (b *Brain) lootEvent(ev Event, now time.Time) {
 				b.fought(h.TargetID, now)
 			case h.TargetID:
 				b.fought(e.AttackerID, now)
+			default:
+				b.mateFought(e.AttackerID, h.TargetID, now)
 			}
 		}
 	case MagicSkillUse:
@@ -255,6 +263,8 @@ func (b *Brain) lootEvent(ev Event, now time.Time) {
 			b.fought(e.TargetID, now)
 		case e.TargetID:
 			b.fought(e.CasterID, now)
+		default:
+			b.mateFought(e.CasterID, e.TargetID, now)
 		}
 	case SpawnItem:
 		b.groundSeen(e.Item.ObjectID, now, lootGrace)
@@ -327,15 +337,37 @@ func (b *Brain) fought(id int32, now time.Time) {
 	l.fought[id] = now
 }
 
+// mateFought records a hit or cast at now by party mate on target when
+// target is a monster. The server gives a kill's drops to its top damage
+// dealer, any member of whose party may pick them up (npcs_rewards.go
+// CalculateRewards, inventory/service.go LootLocked); the wire names
+// neither the dealer nor the owner, so a monster a mate hit counts as the
+// party's. One whose top dealer was outside the party answers the pickup
+// with ActionFailed, which retires the item (lootFailed). A heal or buff
+// on a mate is no hit: its target is no monster. lootFoughtFor bounds the
+// record, like fought.
+func (b *Brain) mateFought(mate, target int32, now time.Time) {
+	if !b.partyMate(mate) || !b.world.monster(target) {
+		return
+	}
+	l := &b.loot
+	if l.mateFought == nil {
+		l.mateFought = make(map[int32]time.Time)
+	}
+	maps.DeleteFunc(l.mateFought, func(_ int32, t time.Time) bool { return now.Sub(t) > lootFoughtFor })
+	l.mateFought[target] = now
+}
+
 // lootable reports whether the bot queues drop e: dropped by a creature it
-// fought, within its loot radius, outside a finders keepers party it does
-// not lead when the policy leaves those alone.
+// fought, or, while in a party, by a monster a mate hit (mateFought),
+// within its loot radius, outside a finders keepers party it does not lead
+// when the policy leaves those alone.
 func (b *Brain) lootable(e DropItem, now time.Time) bool {
 	p, w := &b.persona.Loot, b.world
 	if !p.Pickup || e.DropperID == w.Self.ObjectID {
 		return false
 	}
-	if t, ok := b.loot.fought[e.DropperID]; !ok || now.Sub(t) > lootFoughtFor {
+	if !b.foughtFor(e.DropperID, now) {
 		return false
 	}
 	if b.leavesLoot() {
@@ -343,6 +375,17 @@ func (b *Brain) lootable(e DropItem, now time.Time) bool {
 	}
 	r := int64(p.Radius)
 	return dist2(w.Self.Position(now), e.Item.Pos) <= r*r
+}
+
+// foughtFor reports whether the drops of dropper count as the bot's loot at
+// now: the bot exchanged a blow with it, or, while the bot is in a party, a
+// mate hit it, within lootFoughtFor.
+func (b *Brain) foughtFor(dropper int32, now time.Time) bool {
+	if t, ok := b.loot.fought[dropper]; ok && now.Sub(t) <= lootFoughtFor {
+		return true
+	}
+	t, ok := b.loot.mateFought[dropper]
+	return ok && b.world.Party.In() && now.Sub(t) <= lootFoughtFor
 }
 
 // leavesLoot reports whether the policy leaves the loot alone: the bot is

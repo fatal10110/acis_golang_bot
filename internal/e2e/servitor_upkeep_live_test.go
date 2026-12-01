@@ -44,9 +44,8 @@ func TestLiveServitorUpkeep(t *testing.T) {
 			p.Summons = []int32{skillSummonKat}
 			p.ServitorHeal = skillServitorHeal
 			p.ServitorBuffs = []int32{skillServitorPDef}
-			// Nothing walks it off the place the GM finds it at: the
-			// server stops showing a servitor to an owner that walked
-			// (fatal10110/acis_golang#5589).
+			// Nothing walks it off the place the GM finds it at, which
+			// keeps the scenario's spot fixed.
 			p.Loot.Pickup = false
 			p.Gear.Buy = false
 			p.Shop.Reach = 0

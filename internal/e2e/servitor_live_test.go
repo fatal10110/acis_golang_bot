@@ -35,18 +35,17 @@ const summonCast = 40 * time.Second
 
 // TestLiveServitorSummon records a real summon for the servitor world
 // model's replay (#757): a run character given Summon Kat the Cat and
-// crystals by the GM summons, orders the servitor onto a spawned orc
-// (RequestActionUse 22), lets it kill the orc, then unsummons it
-// (RequestActionUse 52). The character never walks and the orc stands
-// next to it: in runs where the owner walked off, before or after the
-// summon, the server sent it the servitor's DeleteObject and no frame of
-// the servitor after but its remaining time (fatal10110/acis_golang#5589),
-// so the servitor's follow walk is not in the recording yet. The attack
-// order is the brain's own encoding (botwire.ActionServitorAttack, #758):
-// a 1864 refusal fails the step at once, and the servitor's swing at the
-// orc serves it. Every frame about the servitor or
-// the orc, after the character's first UserInfo, goes in order into the
-// servitor directory of BOT_E2E_RECORD when set, else a temporary one, as
+// crystals by the GM summons on open ground, the GM spawns an orc next to
+// it, and the character walks ownerWalk off: the servitor follows it
+// (a DeleteObject of the servitor instead was fatal10110/acis_golang#5589,
+// fixed in v0.2.11). The character then orders the servitor onto the orc
+// (RequestActionUse 22): it walks to the orc, kills it, walks back to its owner (ai/summon.go
+// FinishedAttack), and is unsummoned (RequestActionUse 52) (#766). The
+// attack order is the brain's own encoding (botwire.ActionServitorAttack,
+// #758): a 1864 refusal fails the step at once, and the servitor's swing
+// at the orc serves it. Every frame about the servitor or the orc, after
+// the character's first UserInfo, goes in order into the servitor
+// directory of BOT_E2E_RECORD when set, else a temporary one, as
 // NNN-OP.bin: those are botclient's testdata/servitor_summon fixtures.
 // The orders are the scenario's own, sent as a player's client sends them,
 // paced like the brain's; the brain's choice of when to send them is unit
@@ -61,6 +60,7 @@ func TestLiveServitorSummon(t *testing.T) {
 	tap := &summonTap{}
 	c := enter(t, ctx, tg, acc, character(t, acc, &botclient.HumanMystic), tap)
 	self := c.Self.ObjectID
+	gmToOpenGround(t, ctx, gm)
 	recallClient(t, ctx, gm, c)
 	onBot(t, ctx, gm, self,
 		"set level "+strconv.Itoa(summonerLevel),
@@ -75,7 +75,11 @@ func TestLiveServitorSummon(t *testing.T) {
 		struck      bool // the servitor swung at the orc after it
 		refused     bool // the server answered an order with 1864
 		mobDied     bool
-		followed    bool
+		walked      bool // the owner set off
+		followed    bool // the servitor walked after its owner, before the order
+		chased      bool // the servitor walked onto the orc after the order
+		back        bool // the servitor walked back to its owner after the kill
+		lost        bool // the server deleted the servitor from its owner's view
 		deleted     bool
 	)
 	track := func(ev botclient.Event) {
@@ -93,8 +97,36 @@ func TestLiveServitorSummon(t *testing.T) {
 			refused = refused || (ordered && e.ID == msgPetRefusingOrder)
 		case botclient.Die:
 			mobDied = mobDied || (mob != 0 && e.ObjectID == mob)
+		case botclient.MoveToLocation:
+			// A summon follows and chases with plain moves, as an npc does
+			// (move/controller.go MaybeStartFriendlyFollow: only a player
+			// follows by pawn).
+			if summon == 0 || e.ObjectID != summon {
+				break
+			}
+			closer := dist(e.Dest, c.Pos()) < dist(e.Origin, c.Pos())
+			switch {
+			case mobDied:
+				back = back || closer
+			case ordered:
+				chased = chased || !struck
+			case walked:
+				followed = followed || closer
+			}
 		case botclient.MoveToPawn:
-			followed = followed || (ordered && summon != 0 && e.ObjectID == summon && e.TargetID == self)
+			if summon == 0 || e.ObjectID != summon {
+				break
+			}
+			switch {
+			case e.TargetID == self && mobDied:
+				back = true
+			case e.TargetID == self && walked && !ordered:
+				followed = true
+			case e.TargetID == mob && ordered && !struck:
+				chased = true
+			}
+		case botclient.DeleteObject:
+			lost = lost || (summon != 0 && e.ObjectID == summon)
 		case botclient.PetDelete:
 			deleted = deleted || (summon != 0 && e.ObjectID == summon)
 		}
@@ -120,6 +152,19 @@ func TestLiveServitorSummon(t *testing.T) {
 		t.Fatal(err)
 	}
 	mob = spawned
+
+	// The owner walks off the orc and the servitor follows it: the walk
+	// that brought the servitor's DeleteObject before the server's fix.
+	walked = true
+	walkOffBy(t, ctx, c, c.Pos(), ownerWalk, track)
+	watchUntil(t, ctx, c, "the servitor following its owner", func() bool { return followed || lost }, track)
+	if err := c.Watch(ctx, servitorSettle, track); err != nil {
+		t.Fatal(err)
+	}
+	if lost {
+		t.Fatal("the server deleted the servitor from its owner's view after the owner walked off (fatal10110/acis_golang#5589)")
+	}
+
 	if err := c.Send(ctx, botwire.EncodeAction(mob, c.Pos())); err != nil {
 		t.Fatal(err)
 	}
@@ -128,18 +173,25 @@ func TestLiveServitorSummon(t *testing.T) {
 		t.Fatal(err)
 	}
 	ordered = true
-	watchUntil(t, ctx, c, "the servitor swinging at the orc", func() bool { return struck || refused }, track)
-	if refused {
+	watchUntil(t, ctx, c, "the servitor swinging at the orc", func() bool { return struck || refused || lost }, track)
+	switch {
+	case refused:
 		t.Fatal("the server refused the attack order: SystemMessage 1864")
+	case lost:
+		t.Fatal("the server deleted the servitor from its owner's view on its way to the orc")
+	case !chased:
+		t.Errorf("the servitor swung at the orc %.0f off its owner with no walk onto it", ownerWalk)
 	}
 	watchUntilBy(t, ctx, c, "the servitor killing the orc", time.Now().Add(2*time.Minute), func() bool { return mobDied }, track)
 	gm.Forget(mob)
+	watchUntil(t, ctx, c, "the servitor walking back to its owner", func() bool { return back || lost }, track)
+	if lost {
+		t.Fatal("the server deleted the servitor from its owner's view on its way back")
+	}
 	// The server refuses an unsummon while the servitor is in combat
 	// (summon/command.go resolveUnsummonServitor): its stance outlasts the
 	// fight by about 15 s. The order goes out again every unsummonEvery,
-	// one frame each, until the PetDelete. The wait also takes the
-	// servitor's follow walk back to its owner (ai/summon.go
-	// FinishedAttack), which a servitor standing next to it may skip.
+	// one frame each, until the PetDelete.
 	next := time.Now()
 	watchUntilBy(t, ctx, c, "the servitor unsummoned", time.Now().Add(unsummonBound), func() bool {
 		if !deleted && time.Now().After(next) {
@@ -150,8 +202,16 @@ func TestLiveServitorSummon(t *testing.T) {
 		}
 		return deleted
 	}, track)
-	t.Logf("follow walk back to the owner seen: %v", followed)
 }
+
+// ownerWalk is how far the owner walks off its servitor and the orc: well
+// past the servitor's follow offset (70, ai/summon.go summonFollowOffset)
+// and the walk of the gap's report (fatal10110/acis_golang#5589).
+// servitorSettle lets the servitor's follow walk end before the order.
+const (
+	ownerWalk      float64 = 250
+	servitorSettle         = 3 * time.Second
+)
 
 // unsummonEvery spaces the unsummon orders; unsummonBound bounds them
 // (the combat stance and a margin).
@@ -169,10 +229,12 @@ type summonTap struct {
 	frames [][]byte // guarded by mu
 }
 
-// summonOps are the opcodes the servitor's world model reads, and the
-// character's UserInfo, which the replay builds its world from.
+// summonOps are the opcodes the servitor's world model reads, the
+// character's UserInfo, which the replay builds its world from, and the
+// moves of the character, the servitor and the orc, the walks the replay
+// checks.
 var summonOps = map[byte]bool{
-	botwire.OpGameUserInfo: true, botwire.OpGameAttack: true, botwire.OpGameDie: true,
+	botwire.OpGameUserInfo: true, botwire.OpGameMoveToLocation: true, botwire.OpGameAttack: true, botwire.OpGameDie: true,
 	botwire.OpGameRevive: true, botwire.OpGameMoveToPawn: true, botwire.OpGameDeleteObject: true,
 	botwire.OpGameAutoAttackStart: true, botwire.OpGameAutoAttackStop: true,
 	botwire.OpGamePetStatusShow: true, botwire.OpGamePetInfo: true, botwire.OpGamePetStatusUpdate: true,
@@ -191,7 +253,7 @@ func (s *summonTap) Record(payload []byte) {
 func (*summonTap) RecordSent([]byte) {}
 
 // write writes the character's first UserInfo and then every frame about
-// the servitor or the orc into dir as NNN-OP.bin, and returns how many.
+// the servitor or the orc, and the character's moves, into dir as NNN-OP.bin, and returns how many.
 func (s *summonTap) write(dir string, self, summon, mob int32) (int, error) {
 	s.mu.Lock()
 	frames := slices.Clone(s.frames)
@@ -226,6 +288,8 @@ func (s *summonTap) write(dir string, self, summon, mob int32) (int, error) {
 				ids = append(ids, h.TargetID)
 			}
 			keep = n > 0 && about(ids...)
+		case botclient.MoveToLocation:
+			keep = n > 0 && (e.ObjectID == self || about(e.ObjectID))
 		case botclient.MoveToPawn:
 			keep = n > 0 && about(e.ObjectID, e.TargetID)
 		case botclient.Die:

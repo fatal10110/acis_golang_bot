@@ -20,7 +20,17 @@ slot, `join` or `lead` (players first, D28; [orders](orders.md#slot-clearing)).
 
 On joining any party it does not lead, a bot gives back its spot or beside count (`leaveSpot`,
 `spots.go:601-610`), which fixes today's member keeping an unused spot. Play is follow, assist,
-heals and buffs, plus the defence and pull below; under rule 3 every member may pick up loot.
+heals and buffs, plus the defence and pull below.
+
+Every member picks up loot under every rule, finders keepers included (`LeaveFindersKeepers`, off by
+default; owner decision on #940). It queues the drops of a monster it hit or that hit it, and, while
+in a party, of a monster a mate hit or cast at (`mateFought`, `loot.go`), each for `lootFoughtFor`
+(1 minute) after the last blow. The server gives a kill's drops to its top damage dealer, and any
+member of that dealer's party may take them ([server](server.md), Drops); the wire names neither the
+dealer nor the owner, so a drop of a monster a mate hit whose top dealer was outside the party is
+refused with `ActionFailed`, which retires it (`lootFailed`, #709). The bots of one process share
+`GroundClaims`, so no two of them walk to one item; another process's bot is left to the server,
+which gives the item to the first pickup.
 
 Members also start fights (`party_pull.go`):
 

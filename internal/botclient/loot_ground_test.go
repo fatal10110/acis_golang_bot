@@ -40,11 +40,19 @@ func TestLootGround(t *testing.T) {
 		{name: "farmer leaves it picked up by another", persona: anyLoot, evs: append(stray(strayDrop), timed{time.Second, GetItem{PickerID: pcID, ObjectID: junkDrop}})},
 		{name: "farmer leaves it out of sight", persona: anyLoot, evs: append(stray(strayDrop), timed{time.Second, DeleteObject{ObjectID: junkDrop}})},
 		{
-			name: "farmer in a finders keepers party it does not lead leaves it", persona: anyLoot,
+			name:    "farmer in a finders keepers party it does not lead leaves it when the persona says so",
+			persona: func(p *Persona) { anyLoot(p); p.Loot.LeaveFindersKeepers = true },
 			setup: func(b *Brain) {
 				b.world.Party = Party{LeaderID: pcID, Loot: partyLootFindersKeepers, Members: map[int32]*PartyMate{pcID: {}}}
 			},
 			evs: stray(strayDrop),
+		},
+		{
+			name: "farmer in a finders keepers party it does not lead takes it by default", persona: anyLoot,
+			setup: func(b *Brain) {
+				b.world.Party = Party{LeaderID: pcID, Loot: partyLootFindersKeepers, Members: map[int32]*PartyMate{pcID: {}}}
+			},
+			evs: stray(strayDrop), want: junkDrop,
 		},
 		{name: "loot off", persona: func(p *Persona) { anyLoot(p); p.Loot.Pickup = false }, evs: stray(strayDrop)},
 		{name: "GroundNone leaves it", persona: func(p *Persona) { p.Loot.Ground = GroundNone }, evs: stray(adenaOnGround)},
