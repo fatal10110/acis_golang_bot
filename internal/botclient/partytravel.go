@@ -41,8 +41,11 @@ func (b *Brain) partyTrip() bool {
 // partyTripLandRange of one of its destinations. A member carrying the fee
 // (within its TravelPolicy.MaxPrice) and free of karma
 // (KarmaPlayerCanUseGK) plans the same destination of the same gatekeeper;
-// one that cannot leaves the party (leaveParty). Any other teleport of the
-// leader is left to its loss (leaderEvent).
+// one that cannot leaves the party (leaveParty), as does one whose adena
+// past the fee does not pay its way back from there to a spot of its level
+// (wayBack, #915): a low-level member led far from any would be left broke
+// there once the party ends. Any other teleport of the leader is left to
+// its loss (leaderEvent).
 func (b *Brain) partyTripEvent(ev Event, now time.Time) {
 	e, ok := ev.(TeleportToLocation)
 	l, w := b.cfg.link, b.world
@@ -61,12 +64,17 @@ func (b *Brain) partyTripEvent(ev Event, now time.Time) {
 	if !ok {
 		return
 	}
-	var budget int32
+	var budget, adena int32
 	if it, ok := w.Inventory.ByTemplate(adenaID); ok {
-		budget = min(b.persona.Travel.MaxPrice, it.Count)
+		adena = it.Count
+		budget = min(b.persona.Travel.MaxPrice, adena)
 	}
 	if d.price > budget || w.Self.Karma > 0 {
 		b.leaveParty("cannot follow its leader's gatekeeper trip", d.price)
+		return
+	}
+	if back, ok := b.wayBack(d.at); !ok || int64(d.price)+back > int64(adena) {
+		b.leaveParty("its leader's gatekeeper trip leaves it no way back to a spot of its level", d.price)
 		return
 	}
 	g := &b.cfg.Travel.gatekeepers[gi]

@@ -12,24 +12,31 @@ import (
 // (teleports.xml), in town.
 var gludioLanding = botclient.Point{X: -12787, Y: 122779, Z: -3114}
 
-// noSpotNone is Status.NoSpot for a bot with no spot of its level in
-// walking reach and no trip its adena pays (botclient logNoSpot).
-const noSpotNone = "no spot: none of its level in walking reach, no trip its adena pays"
+// noSpotNone and noSpotRoute are Status.NoSpot for a bot with no spot of
+// its level in walking reach and no trip its adena pays, and for one whose
+// every far walk to a farther one passes aggressive monsters above its
+// level (botclient logNoSpot, claimFar).
+const (
+	noSpotNone  = "no spot: none of its level in walking reach, no trip its adena pays"
+	noSpotRoute = noSpotNone + ", every walk to a farther one passes aggressive monsters above its level"
+)
 
-// TestLiveTownStuck replays #905 live: a level 1 Elven Mystic playing
-// support (the support preset's role), solo, with no adena, enters the
-// world in Gludio, where every spot of its level lies past Wander and the
-// teleport toward one (the elven village, 9,200) costs more than it
-// carries. It claims no spot and its status says why (Status.NoSpot); it
-// stays in town rather than walk out into the fields, whose aggressive
-// monsters killed a level 1 elf of this scenario 7,000 units out of
-// Gludio when it walked to the elven forest (an earlier attempt at #905).
+// TestLiveTownStuck replays #905 and #915 live: a level 1 Elven Mystic
+// playing support (the support preset's role), solo, with no adena, enters
+// the world in Gludio, where every spot of its level lies past Wander and
+// the teleport toward one (the elven village, 9,200) costs more than it
+// carries. Either it claims a spot past Wander by the far walk (claimFar,
+// #915), whose route passes no aggressive spot outlevelling it, and
+// reaches it alive, or it stays in town and its status says why
+// (Status.NoSpot): it does not walk out along a route like the one whose
+// aggressive monsters killed a level 1 elf of this scenario 7,000 units
+// out of Gludio (an earlier attempt at #905).
 // The bot is recalled to Gludio and logged out first, so its new brain
 // picks from Gludio with no spot held. It goes back to level 1 at the end.
 func TestLiveTownStuck(t *testing.T) {
 	t.Parallel()
 	tg := Live(t, NeedGM, NeedDatapack)
-	ctx := scenarioCtx(t, 12*time.Minute)
+	ctx := scenarioCtx(t, 28*time.Minute)
 	dp, err := datapack.Load(tg.Config().Datapack)
 	if err != nil {
 		t.Fatal(err)
@@ -70,16 +77,32 @@ func TestLiveTownStuck(t *testing.T) {
 		t.Fatalf("%s entered at %v, not in Gludio", f.name, at)
 	}
 
-	waitForBy(t, ctx, f.name+" says why it holds no spot", time.Now().Add(5*time.Minute), func() bool {
+	waitForBy(t, ctx, f.name+" claims a far spot or says why it holds none", time.Now().Add(5*time.Minute), func() bool {
 		st := f.bot.Status()
-		if st.Spot != "" {
-			t.Fatalf("%s holds %s from Gludio, want none", f.name, st.Spot)
-		}
-		return st.NoSpot == noSpotNone
+		return st.Spot != "" || st.NoSpot == noSpotNone || st.NoSpot == noSpotRoute
 	})
 	st := f.bot.Status()
-	if !within(st.Position, gludioLanding, 3000) {
-		t.Fatalf("%s at %v, not in Gludio", f.name, st.Position)
+	if st.Spot == "" {
+		if !within(st.Position, gludioLanding, 3000) {
+			t.Fatalf("%s at %v, not in Gludio", f.name, st.Position)
+		}
+		t.Logf("%s in Gludio at %v: %s", f.name, st.Position, st.NoSpot)
+		return
 	}
-	t.Logf("%s in Gludio at %v: %s", f.name, st.Position, st.NoSpot)
+	// The far walk: it reaches the spot alive.
+	var center botclient.Point
+	for _, sp := range dp.Spots() {
+		if sp.Maker == st.Spot {
+			center = botclient.Point{X: sp.Center.X, Y: sp.Center.Y}
+		}
+	}
+	t.Logf("%s walks from %v to %s at %v", f.name, st.Position, st.Spot, center)
+	waitForBy(t, ctx, f.name+" at "+st.Spot, time.Now().Add(18*time.Minute), func() bool {
+		st := f.bot.Status()
+		if st.MaxHP > 0 && st.HP == 0 {
+			t.Fatalf("%s died at %v on its far walk to %s", f.name, st.Position, st.Spot)
+		}
+		return within(st.Position, center, 2000)
+	})
+	t.Logf("%s reached %s at %v", f.name, st.Spot, f.bot.Status().Position)
 }

@@ -17,10 +17,13 @@ import "time"
 // heads (nearestTown, the one walkHome reaches) when that town sells the
 // goal (townSells), or no town of the travel map does. Else it is the town
 // selling the goal its gatekeepers take the bot to for the least adena
-// (townFare), and that fare is paid from the adena too: the way back is the
-// spot rule's trip, paid from the floor like any other. A goal no town the
+// (townFare), and that fare is paid from the adena too, with the way back
+// to a spot of its level (wayBack, #915): a town with none within Wander
+// keeps the fare from there to one that has, so the purchase does not leave
+// a low-level bot broke in a town it cannot farm from. A goal no town the
 // gatekeepers reach sells (no fare within Travel.MaxPrice, or a bot with
-// karma, which takes no gatekeeper) is not paid.
+// karma, which takes no gatekeeper), or sold only in a town with no way
+// back, is not paid.
 func (b *Brain) gearTown() (town Point, paid bool) {
 	if !b.persona.Gear.Buy || b.cfg.Travel == nil {
 		return Point{}, false
@@ -55,7 +58,11 @@ func (b *Brain) gearTown() (town Point, paid bool) {
 	case fare < 0 || b.world.Self.Karma > 0:
 		return Point{}, false
 	}
-	return town, left-fare >= price
+	back, ok := b.wayBack(town)
+	if !ok {
+		return Point{}, false
+	}
+	return town, left-fare-back >= price
 }
 
 // goalSellers are, per piece of goal, the spawn points of the merchants

@@ -120,7 +120,8 @@ type Status struct {
 	// travels to one or Stuck says why: "no spot: <reason>", a party
 	// member following its leader, a town spell, the town preparation, or
 	// its latest pick finding every spot of its level in reach full, none
-	// in walking reach nor by a trip its adena pays, or no place on the
+	// in walking reach nor by a trip its adena pays (and every far walk to
+	// one past Wander unsafe, claimFar, #915), or no place on the
 	// navigation.
 	NoSpot string
 	// Leader is the party leader's name, the bot's own when it leads, and
