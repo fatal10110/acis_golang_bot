@@ -6,17 +6,17 @@ import (
 	"github.com/fatal10110/acis_golang_bot/internal/datapack"
 )
 
-// entryPhase is how far a session is in entering the world (#853).
+// entryPhase is how far a session is in entering the world (#853). The zero
+// value is a Brain just built: the game connection has already consumed the
+// enter-world burst's UserInfo into the World (GameConn.enterGame), so the
+// brain starts entering.
 type entryPhase uint8
 
 const (
-	// entryNew is a session that has seen no UserInfo and made no decision.
-	entryNew entryPhase = iota
-	// entryEntering is one whose UserInfo arrived and that has made no
-	// decision yet: the server's enter-world burst (UserInfo, the item
-	// list, the shortcuts, then Die for a dead character) is still being
-	// read.
-	entryEntering
+	// entryEntering is a session that has made no decision yet: the rest of
+	// the server's enter-world burst (the item list, the shortcuts, then Die
+	// for a dead character) is still being read.
+	entryEntering entryPhase = iota
 	// entrySettled is one that has made a decision.
 	entrySettled
 )
@@ -28,18 +28,11 @@ const (
 // Such a Die is no death of this session: its record says so
 // (entered_dead), and the counters of a session's deaths skip it (the
 // stay's, the siege's, the arena's, the PvP metric's and the repeated-death
-// breaker's). It also moves the phase on from the session's first UserInfo.
+// breaker's).
 func (b *Brain) enteredDeadEvent(ev Event) bool {
-	switch e := ev.(type) {
-	case UserInfo:
-		if b.entry == entryNew {
-			b.entry = entryEntering
-		}
-	case Die:
-		s := &b.world.Self
-		return b.entry == entryEntering && e.ObjectID == s.ObjectID && !s.Dead
-	}
-	return false
+	e, ok := ev.(Die)
+	s := &b.world.Self
+	return ok && b.entry == entryEntering && e.ObjectID == s.ObjectID && !s.Dead
 }
 
 // penaltyMark is the bot's death penalty level as the World knew it before
