@@ -338,6 +338,7 @@ func (b *Brain) panelOrder(c Command, queued bool, now time.Time) error {
 func (b *Brain) holdStill() {
 	b.orders = orders{stay: true, reply: b.orders.reply, withdraw: b.orders.withdraw}
 	b.assist = assistPlan{}
+	b.defend = defendPlan{}
 }
 
 // orderPlayer makes the player id, 0 for one not seen yet, the one the bot

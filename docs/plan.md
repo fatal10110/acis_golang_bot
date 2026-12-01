@@ -25,7 +25,7 @@ repository.
 | M8 - Items and loadout | #166 | #167-#182 (`docs/items.md`, PRs I0-I13 with I8b, and the enchant backlog issue); gear multisells #776 (`docs/multisell.md`, PRs MS1-MS6 #886-#891, D58) |
 | M9 - Clan crafter | #184 | #185-#194 (`docs/crafting.md`, PRs C1-C10) |
 | M10 - Race and class strategy | #319 | #320-#333 (`docs/strategy.md`, PR #318; backlog #332); second professions epic #624 (#625-#636; S17 cubics un-deferred 2026-12-01, Crystal D from stores); servitor lines #592 (`docs/servitors.md`, D51; #757-#762) |
-| M11 - Bot parties | #371 | #373-#392 (`docs/parties/`, PRs P1a-P8, 13 PRs, D25-D29); follow-ups #395, #397, #398, #438 |
+| M11 - Bot parties | #371 | #373-#392 (`docs/parties/`, PRs P1a-P8, 13 PRs, D25-D29); follow-ups #395, #397, #398, #438; member pulls and defence #938, #939 |
 | M12 - Merchant valuables | #376 | #378-#402 (`docs/valuables/`, PRs V1-V9, 13 PRs, D30-D34); follow-ups #403, #404 |
 | M13 - PvP persona | #405 | #406-#420 (`docs/pvp/`, PRs X1-X13, 15 PRs, D35-D39); follow-ups #421-#429; X14-X16 #602-#604 (`docs/pvp/war.md`, `siege.md`, `olympiad.md`; D40-D42 approved 2026-11-26); X17-X19 #612-#614 (`docs/pvp/cp-potions.md`; D43 approved 2026-11-26); X20-X28 #718-#726 (`docs/pvp/rows-second.md`, second-profession rows, #421; D50 approved 2026-11-28) |
 | M14 - Hardening and structure | #641 | #642-#661 (`docs/structure.md`, PRs HD1-HD6, RT1-RT2, BR1a-BR3, GM1-GM3, WR1, WP1-WP3, OP0, D45-D48; #661 is the backlog issue OP4; OP1, OP2 and BR1b open, not filed) |
@@ -311,7 +311,13 @@ sidesteps, detours, hops and the hour-long spot avoid are gone. The live scenari
   leader moves more than ~250 units from the last anchor, after 200-800 ms; matches walk/run.
   Server-side follow (second `Action`, offset 70) is not used: it glues the bot to the leader;
 - assists only after the leader's `Attack` or `MagicSkillUse` hits a valid target (PvP defaults
-  above), after 0.5-1.5 s; no assist on a bare target selection;
+  above), after 0.5-1.5 s; no assist on a bare target selection; after the same delay, every member
+  first defends a party mate in sight (the leader included) from a monster hitting or casting at
+  it (#939), behind its own attacker and its heals and buffs; a player hitting a mate stays under
+  the PvP policy. A Damage member also pulls: at its follow slot, out of combat, with no assist or
+  defence pending, it attacks the monster nearest it within `Party.PullRange` (600) of the leader,
+  and a bot party's member holds its fresh pulls while the leader's gather would (#938, owner
+  decision 2026-12-01; `Party.Pull`, on by default; off is assist only);
 - heals party members only (others' HP is not visible): leader below 60 % with Heal, below 35 % with
   Battle Heal, then self, then others; keeps an MP reserve (no nukes below ~50 % MP); rebuffs from
   `PartySpelled` timers;
@@ -320,7 +326,8 @@ sidesteps, detours, hops and the hour-long spot avoid are gone. The live scenari
   N minutes, whisper once, then fall back to town;
 - loot follows the leader's party loot rule; under finders-keepers the support never loots;
 - role by class: human, elven or dark elven mystic heals and buffs (Heal, Might, Shield from level 7,
-  Battle Heal from 14); orc mystic buffs only; fighters assist only. Skills are learned at the
+  Battle Heal from 14); orc mystic buffs only; fighters assist, defend and,
+  in the Damage role, pull (#938). Skills are learned at the
   trainer with SP (`AutoLearnSkills` is off), from PR2b. M10 (`docs/strategy.md`)
   replaces this list with the Support rows of "Behavior per class": fighters fight with their own
   skills and take a tank line, and the orc mystic also burns and drains.
