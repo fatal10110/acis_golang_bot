@@ -113,37 +113,17 @@ const opBypass = 0x21
 
 // visits is f's NPC dealings in order, for a failed scenario: the clicks
 // and links it sent (an NPC as object/template, a ground item as
-// object/item template), the items it used (object/item template), the
-// pages, buy lists, SystemMessages, ActionFailed answers and auto shot
-// toggles it read, and its own swings and combat stance going on and off.
+// object/item template), the pages, buy lists and SystemMessages it read.
 func (f *farmer) visits() string {
 	npcs := make(map[int32]int32)
 	ground := make(map[int32]int32)
-	carried := make(map[int32]botclient.Item)
 	type line struct {
 		at   time.Time
 		text string
 	}
 	var lines []line
 	for _, e := range f.watch.Seen(0) {
-		applyInventory(carried, e.Event)
 		switch ev := e.Event.(type) {
-		case botclient.ActionFailed:
-			lines = append(lines, line{e.At, "action failed"})
-		case botclient.Attack:
-			if ev.AttackerID == f.id {
-				lines = append(lines, line{e.At, "swing"})
-			}
-		case botclient.AutoAttackStart:
-			if ev.ObjectID == f.id {
-				lines = append(lines, line{e.At, "combat on"})
-			}
-		case botclient.AutoAttackStop:
-			if ev.ObjectID == f.id {
-				lines = append(lines, line{e.At, "combat off"})
-			}
-		case botclient.ExAutoSoulShot:
-			lines = append(lines, line{e.At, fmt.Sprintf("auto shot %d %v", ev.TemplateID, ev.Enabled)})
 		case botclient.NPCInfo:
 			npcs[ev.ObjectID] = ev.NPCID
 		case botclient.SpawnItem:
@@ -180,8 +160,6 @@ func (f *farmer) visits() string {
 			lines = append(lines, line{p.At, fmt.Sprintf("link %q", b.String())})
 		case botclient.OpRequestBuyItem, botclient.OpRequestSellItem:
 			lines = append(lines, line{p.At, fmt.Sprintf("op %#02x list %d", p.Op, p.Target)})
-		case botclient.OpUseItem:
-			lines = append(lines, line{p.At, fmt.Sprintf("use %d/item %d", p.Target, carried[p.Target].TemplateID)})
 		}
 	}
 	slices.SortStableFunc(lines, func(a, b line) int { return a.at.Compare(b.at) })
