@@ -29,7 +29,7 @@ func (b *Brain) gearTown() (town Point, paid bool) {
 	if len(goal) == 0 || !b.loadFits(oneEach(goal)...) {
 		return Point{}, false
 	}
-	price := b.price(goal)
+	price := b.spend(goal)
 	if price <= 0 {
 		return Point{}, false
 	}

@@ -312,3 +312,87 @@ func TestLuxuryExchange(t *testing.T) {
 		})
 	}
 }
+
+// TestLuxuryWorkshopCrystals checks a workshop's crystals between its
+// recipes, a planned luxury exchange and its sell store: the exchange
+// takes only the crystals past what the learned targets' chains take
+// (freeCrystals), and the store lists only the ones neither takes
+// (spareCrystals), so it never sells what the market errand buys back.
+func TestLuxuryWorkshopCrystals(t *testing.T) {
+	const reserve = 3 // Crystal C the workshop's learned targets take
+	tests := []struct {
+		name    string
+		c       int32 // Crystal C carried
+		listed  map[int32]int64
+		setup   func(b *Brain)
+		planned bool
+		short   int64 // Crystal C the exchange buys
+		spare   int64 // Crystal C the sell store lists
+	}{
+		{name: "the exchange's crystals past the recipes'", c: luxuryC + reserve, planned: true},
+		{name: "the recipes' crystals are not the exchange's", c: luxuryC + 1, listed: map[int32]int64{crystalC: 1000, crystalD: 300}, planned: true, short: 2},
+		{name: "the recipes' crystals unlisted leave the exchange unpriced", c: luxuryC + 1, spare: luxuryC - 2},
+		{name: "crystals past both are spare", c: luxuryC + reserve + 2, planned: true, spare: 2},
+		{name: "buying off", c: luxuryC + reserve, setup: func(b *Brain) { b.persona.Gear.Buy = false }, spare: luxuryC},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			b := newLuxuryBrain(t, crystalCStack(tt.c), dualCrystalStack(luxuryD))
+			b.listings.prices = tt.listed
+			if tt.setup != nil {
+				tt.setup(b)
+			}
+			b.persona.Workshop.TownMax = 1
+			b.cfg.Travel.recipes = map[int32]datapack.Recipe{}
+			b.workshopKeep()
+			b.ws.keep.crystals = map[int32]int64{crystalC: reserve}
+			o, ok := b.plannedExchange()
+			if ok != tt.planned || o.short[1] != tt.short {
+				t.Fatalf("planned exchange %v short %v, want %v short %d Crystal C", ok, o.short, tt.planned, tt.short)
+			}
+			if got := b.spareCrystals(crystalC); got != tt.spare {
+				t.Errorf("spare Crystal C = %d, want %d", got, tt.spare)
+			}
+			if want := int64(0); tt.planned && b.spareCrystals(crystalD) != want {
+				t.Errorf("spare Crystal D = %d, want none: the exchange takes them", b.spareCrystals(crystalD))
+			}
+		})
+	}
+}
+
+// TestLuxurySetSpend checks a set piece a luxury list makes from carried
+// crystals: it takes no adena, so the adena tests (set planning, saves)
+// weigh what the set still takes (spend), not the crystals' forgone sale,
+// which only the worth tests weigh (price).
+func TestLuxurySetSpend(t *testing.T) {
+	products := slices.DeleteFunc(slices.Clone(setShop), func(p datapack.Product) bool { return p.ItemID == setChest })
+	b := newSetBrain(t, products, adenaStack(12000), crystalCStack(luxuryC), dualCrystalStack(luxuryD))
+	m := b.cfg.Travel
+	m.prices = crystalRefs
+	const alexandria int32 = 30098
+	list := &multisellList{
+		name: luxuryLists[1], id: botwire.MultiSellListID(luxuryLists[1]),
+		rows: []datapack.MultisellRow{{
+			Ingredients: []datapack.MultisellItem{{ItemID: crystalC, Count: luxuryC}, {ItemID: crystalD, Count: luxuryD}},
+			Products:    []datapack.MultisellItem{{ItemID: setChest, Count: 1}},
+		}},
+		reach: []multisellReach{{npc: alexandria, bypasses: []string{"multisell " + luxuryLists[1]}}},
+	}
+	m.multisells = map[int32][]multisellSource{setChest: {{list: list}}}
+	m.luxuryGear = indexExchangeGear(m.multisells, m.gear, luxuryLists...)
+	m.spawns[alexandria] = []Point{{X: 3000}}
+
+	pair := []int32{setChest, setLegs}
+	if got, want := b.spend(pair), int64(800); got != want {
+		t.Fatalf("spend = %d, want %d: the legs' base price alone", got, want)
+	}
+	if got, want := b.price(pair), int64(800+luxuryC*1500+luxuryD*325); got != want {
+		t.Fatalf("price = %d, want %d: the crystals at their opportunity cost", got, want)
+	}
+	if !b.saves(pair, 1000, nil) {
+		t.Error("saves = false, want the set within reach of the adena")
+	}
+	if _, set := b.gearPlan(); !slices.Contains(set, setChest) || !slices.Contains(set, setLegs) {
+		t.Fatalf("planned set = %v, want the luxury chest and the legs", set)
+	}
+}

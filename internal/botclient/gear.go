@@ -829,7 +829,7 @@ func (b *Brain) gearWants() []buyRow {
 	}
 	ids, set := b.shopPlan()
 	var chosen []buyRow
-	if setRows := oneEach(set); b.price(set) <= budget && b.loadFits(setRows...) {
+	if setRows := oneEach(set); b.spend(set) <= budget && b.loadFits(setRows...) {
 		chosen = setRows
 	}
 	for _, id := range ids {
@@ -853,6 +853,18 @@ func (b *Brain) price(ids []int32) int64 {
 	var sum int64
 	for _, id := range ids {
 		sum += b.piecePrice(id)
+	}
+	return sum
+}
+
+// spend is the adena one of each of ids still takes (pieceSpend): price
+// without the carried crystals' opportunity cost, what an affordability
+// test weighs against the adena.
+func (b *Brain) spend(ids []int32) int64 {
+	var sum int64
+	for _, id := range ids {
+		p, _ := b.pieceSpend(id)
+		sum += p
 	}
 	return sum
 }
@@ -923,7 +935,7 @@ func (b *Brain) freshPlan(jump int64) (ids, set []int32) {
 			}
 		}
 		budget := int64(b.carried(adenaID)) - b.floor(tierGear)
-		price := b.price(missing)
+		price := b.spend(missing)
 		planned = (price <= budget || b.reaches(price, budget)) && b.worthBefore(missing, &w, jump)
 	}
 	for _, id := range b.planPieces() {

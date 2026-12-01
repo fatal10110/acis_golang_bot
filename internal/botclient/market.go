@@ -443,7 +443,8 @@ func (b *Brain) marketRows(l PrivateStoreListSell) []storeRow {
 		if slices.Contains(set, w.Item) {
 			for _, id := range saved {
 				if id != w.Item && !slices.Contains(got, id) {
-					rest += b.piecePrice(id)
+					p, _ := b.pieceSpend(id)
+					rest += p
 				}
 			}
 		}

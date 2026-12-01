@@ -187,8 +187,9 @@ func (b *Brain) exchangeOffer(id int32) (exchangeOffer, bool) {
 // (docs/multisell.md section 3, owner questions 3 and 4): the gear it
 // carries unworn counts for nothing, the missing pieces at the cheapest
 // base price of a spawned merchant, else at their market price
-// (marketPrice); the crystals it carries at their opportunity cost
-// (heldCrystalCost), the missing ones at their market price. ok is false
+// (marketPrice); the crystals it carries past a workshop's recipes'
+// (freeCrystals) at their opportunity cost (heldCrystalCost), the missing
+// ones at their market price. ok is false
 // when a missing piece or missing crystals have no price: no price, no
 // plan.
 func (b *Brain) priceExchange(id int32, src multisellSource) (exchangeOffer, bool) {
@@ -223,7 +224,7 @@ func (b *Brain) priceExchange(id int32, src multisellSource) (exchangeOffer, boo
 	var forgone int64
 	for i, n := range crystals {
 		t := exchangeCrystals[i]
-		have := min(n, b.carriedLoose(t))
+		have := min(n, b.freeCrystals(t))
 		forgone += have * b.heldCrystalCost(t)
 		if short := n - have; short > 0 {
 			p := b.marketPrice(t)

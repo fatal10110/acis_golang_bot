@@ -114,10 +114,30 @@ func (b *Brain) spareScroll(t int32) bool {
 	return !slices.ContainsFunc(b.workshopScrolls()[t], func(id int32) bool { return !book.Has(id) })
 }
 
-// spareCrystals are the carried units of sold crystal t past what the
-// learned targets' chains take of it, one craft each (workshopKeep), less
-// what the private warehouse holds of it.
+// spareCrystals are the carried units of sold crystal t the sell store
+// lists: past what the learned targets' chains take of it (freeCrystals)
+// and what the planned exchange takes of it (plannedExchange, which the
+// keep set holds, exchangeKeeps), so the store never sells the crystals
+// the market errand would buy back.
 func (b *Brain) spareCrystals(t int32) int64 {
+	spare := b.freeCrystals(t)
+	if i := slices.Index(exchangeCrystals[:], t); i >= 0 {
+		if o, ok := b.plannedExchange(); ok {
+			spare -= o.crystals[i]
+		}
+	}
+	return max(spare, 0)
+}
+
+// freeCrystals are the carried units of crystal t past what a workshop's
+// learned targets' chains take of it, one craft each (workshopKeep), less
+// what the private warehouse holds of it: the units an exchange may take
+// (priceExchange) or the sell store list. A bot not playing the workshop
+// frees every carried unit.
+func (b *Brain) freeCrystals(t int32) int64 {
+	if !b.workshops() || b.cfg.Travel.recipes == nil {
+		return b.carriedLoose(t)
+	}
 	need := b.workshopKeep().crystals[t]
 	for _, r := range b.wh.private.Contents {
 		if r.TemplateID == t {

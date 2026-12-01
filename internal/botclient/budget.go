@@ -271,8 +271,8 @@ func (b *Brain) buyRows(l BuyList) []buyRow {
 
 // saves reports whether a visit that bought rows saves for gear goal
 // (gearGoal), so it skips the comfort tier: part of the goal is not among
-// rows and left, the adena past the reserve floor, has that part's
-// cheapest base price within reach (reaches).
+// rows and left, the adena past the reserve floor, has the adena that part
+// still takes (spend) within reach (reaches).
 func (b *Brain) saves(goal []int32, left int64, rows []buyRow) bool {
 	var rest []int32
 	for _, id := range goal {
@@ -280,7 +280,7 @@ func (b *Brain) saves(goal []int32, left int64, rows []buyRow) bool {
 			rest = append(rest, id)
 		}
 	}
-	return len(rest) > 0 && b.reaches(b.price(rest), left)
+	return len(rest) > 0 && b.reaches(b.spend(rest), left)
 }
 
 // reaches reports whether left adena has a goal costing price within
