@@ -133,6 +133,11 @@ type marketHandover struct {
 	crafters          []int32
 	state             handoverState
 	expires           time.Time
+	// at is where the crafter stood when it marked the hand-over ready
+	// (readyHandover): its store place, which its listing named until the
+	// claim ended the session. The customer walks there while the crafter
+	// is out of its sight (#921).
+	at Point
 }
 
 // marketView is a copy of the board at version: the listings by claim
@@ -221,13 +226,14 @@ func (r *StoreRegistry) claimHandover(id int, crafter int32, town int, now time.
 	})
 }
 
-// readyHandover marks hand-over id, which crafter claimed, ready at now.
-func (r *StoreRegistry) readyHandover(id int, crafter int32, now time.Time) bool {
+// readyHandover marks hand-over id, which crafter claimed, ready at now,
+// the crafter standing at at.
+func (r *StoreRegistry) readyHandover(id int, crafter int32, at Point, now time.Time) bool {
 	return r.moveHandover(id, now, func(h *marketHandover) bool {
 		if h.state != handoverClaimed || h.crafter != crafter {
 			return false
 		}
-		h.state = handoverReady
+		h.state, h.at = handoverReady, at
 		return true
 	})
 }
