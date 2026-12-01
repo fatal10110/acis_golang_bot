@@ -310,8 +310,10 @@ func TestScrollSaleTradeRefuses(t *testing.T) {
 	}{
 		{name: "crafter: adds the price", crafter: true, offerable: []TradeItem{{ObjectID: 100, TemplateID: adenaID, Count: saleWsAdena}}, want: actTradeAdd},
 		{name: "crafter: no adena row to add", crafter: true, offerable: []TradeItem{{ObjectID: 100, TemplateID: adenaID, Count: salePrice - 1}}, want: actTradeCancel},
-		{name: "crafter: adena under its floor since the claim", crafter: true, offerable: []TradeItem{{ObjectID: 100, TemplateID: adenaID, Count: saleWsAdena}},
-			edit: func(b *Brain) { b.world.Inventory.Items[100] = adenaStack(salePrice) }, want: actTradeCancel},
+		{
+			name: "crafter: adena under its floor since the claim", crafter: true, offerable: []TradeItem{{ObjectID: 100, TemplateID: adenaID, Count: saleWsAdena}},
+			edit: func(b *Brain) { b.world.Inventory.Items[100] = adenaStack(salePrice) }, want: actTradeCancel,
+		},
 		{name: "crafter: the scroll in", crafter: true, own: []TradeItem{pay}, other: []TradeItem{scroll}, want: actTradeConfirm},
 		{name: "crafter: two scrolls", crafter: true, own: []TradeItem{pay}, other: []TradeItem{{ObjectID: 5, TemplateID: artisanScroll, Count: 2}}, want: actTradeCancel},
 		{name: "crafter: another item", crafter: true, own: []TradeItem{pay}, other: []TradeItem{{ObjectID: 6, TemplateID: projPart, Count: 1}}, want: actTradeCancel},
