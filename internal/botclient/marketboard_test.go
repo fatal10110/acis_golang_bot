@@ -128,6 +128,9 @@ func TestMarketBoardDemand(t *testing.T) {
 // post and claim expiry on the caller's clock.
 func TestMarketBoardHandovers(t *testing.T) {
 	const customer, crafter, other, recipe = 1, 2, 3, 77
+	// readyAt is where the crafter stands ready: the board keeps it for
+	// the customer's walk.
+	readyAt := Point{X: 300, Y: -40}
 	r := NewStoreRegistry(nil, 5, 150)
 	var id int
 	steps := []struct {
@@ -147,7 +150,7 @@ func TestMarketBoardHandovers(t *testing.T) {
 		{name: "posted again", at: time.Minute, do: func(now time.Time) bool { return r.postHandover(customer, recipe, 0, []int32{crafter}, 0, now) == id }, want: true, state: []marketHandover{
 			{id: 1, customer: customer, recipe: recipe, crafters: []int32{crafter}, state: handoverPosted, expires: at(handoverPostTTL)},
 		}},
-		{name: "ready before a claim", at: time.Minute, do: func(now time.Time) bool { return r.readyHandover(id, crafter, now) }, state: []marketHandover{
+		{name: "ready before a claim", at: time.Minute, do: func(now time.Time) bool { return r.readyHandover(id, crafter, readyAt, now) }, state: []marketHandover{
 			{id: 1, customer: customer, recipe: recipe, crafters: []int32{crafter}, state: handoverPosted, expires: at(handoverPostTTL)},
 		}},
 		{name: "claim by a workshop the post does not name", at: 2 * time.Minute, do: func(now time.Time) bool { return r.claimHandover(id, other, 0, now) }, state: []marketHandover{
@@ -159,17 +162,17 @@ func TestMarketBoardHandovers(t *testing.T) {
 		{name: "claimed already", at: 3 * time.Minute, do: func(now time.Time) bool { return r.claimHandover(id, other, 0, now) }, state: []marketHandover{
 			{id: 1, customer: customer, crafter: crafter, recipe: recipe, crafters: []int32{crafter}, state: handoverClaimed, expires: at(2*time.Minute + handoverClaimTTL)},
 		}},
-		{name: "ready by another crafter", at: 3 * time.Minute, do: func(now time.Time) bool { return r.readyHandover(id, other, now) }, state: []marketHandover{
+		{name: "ready by another crafter", at: 3 * time.Minute, do: func(now time.Time) bool { return r.readyHandover(id, other, readyAt, now) }, state: []marketHandover{
 			{id: 1, customer: customer, crafter: crafter, recipe: recipe, crafters: []int32{crafter}, state: handoverClaimed, expires: at(2*time.Minute + handoverClaimTTL)},
 		}},
-		{name: "ready", at: 4 * time.Minute, do: func(now time.Time) bool { return r.readyHandover(id, crafter, now) }, want: true, moved: true, state: []marketHandover{
-			{id: 1, customer: customer, crafter: crafter, recipe: recipe, crafters: []int32{crafter}, state: handoverReady, expires: at(2*time.Minute + handoverClaimTTL)},
+		{name: "ready", at: 4 * time.Minute, do: func(now time.Time) bool { return r.readyHandover(id, crafter, readyAt, now) }, want: true, moved: true, state: []marketHandover{
+			{id: 1, customer: customer, crafter: crafter, recipe: recipe, crafters: []int32{crafter}, state: handoverReady, expires: at(2*time.Minute + handoverClaimTTL), at: readyAt},
 		}},
 		{name: "done by a stranger", at: 5 * time.Minute, do: func(now time.Time) bool { return r.doneHandover(id, other, now) }, state: []marketHandover{
-			{id: 1, customer: customer, crafter: crafter, recipe: recipe, crafters: []int32{crafter}, state: handoverReady, expires: at(2*time.Minute + handoverClaimTTL)},
+			{id: 1, customer: customer, crafter: crafter, recipe: recipe, crafters: []int32{crafter}, state: handoverReady, expires: at(2*time.Minute + handoverClaimTTL), at: readyAt},
 		}},
 		{name: "done", at: 5 * time.Minute, do: func(now time.Time) bool { return r.doneHandover(id, customer, now) }, want: true, moved: true, state: []marketHandover{
-			{id: 1, customer: customer, crafter: crafter, recipe: recipe, crafters: []int32{crafter}, state: handoverDone, expires: at(2*time.Minute + handoverClaimTTL)},
+			{id: 1, customer: customer, crafter: crafter, recipe: recipe, crafters: []int32{crafter}, state: handoverDone, expires: at(2*time.Minute + handoverClaimTTL), at: readyAt},
 		}},
 		{name: "the claim ends", at: 2*time.Minute + handoverClaimTTL, do: func(time.Time) bool { return true }, want: true, moved: true},
 		{name: "a second post", at: 13 * time.Minute, do: func(now time.Time) bool {

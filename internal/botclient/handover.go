@@ -11,7 +11,10 @@ import (
 // workshop of its town that could register the scroll, posts a hand-over
 // on the market board. A workshop of that town in its town spell claims
 // it, which ends its store session at once (the storeRules check), and
-// stands ready out of any store. The customer walks to it, sends one trade
+// stands ready out of any store, the board keeping where it stands. The
+// customer walks there until the crafter is in its sight (a store place
+// may be two regions from where the customer posted, out of the server's
+// view), then to the crafter itself, and sends one trade
 // request and adds the scroll; the crafter confirms once that one row is
 // in and is the claimed scroll, the customer confirms last. The crafter
 // registers the scroll (rule "recipe") and its next session is a workshop
@@ -144,7 +147,11 @@ func (b *Brain) ruleHandover(now time.Time) (Action, bool) {
 	}
 	o := b.world.Objects[e.crafter]
 	if o == nil || o.Kind != KindPlayer {
-		// Not in sight yet: the claim's TTL bounds the wait.
+		// Not in sight yet: it walks to where the crafter stands ready
+		// (#921); the claim's TTL bounds the wait.
+		if a, st := b.goTo(e.at, inviteArrive, walkPlace, now); st == walkWalking {
+			return a, true
+		}
 		return Action{}, true
 	}
 	a, st := b.goTo(o.Position(now), inviteArrive, walkPlace, now)
@@ -331,7 +338,7 @@ func (b *Brain) handoverHolds(now time.Time) bool {
 		return true
 	}
 	if c.readyAt.IsZero() {
-		if !b.cfg.Market.readyHandover(c.claim, b.world.Self.ObjectID, now) {
+		if !b.cfg.Market.readyHandover(c.claim, b.world.Self.ObjectID, b.world.Self.Position(now), now) {
 			return false
 		}
 		c.readyAt = now
