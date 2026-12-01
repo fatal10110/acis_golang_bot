@@ -797,7 +797,8 @@ stores.
   stands within 150 of the master and clicks only links of the last page it got, since the server
   drops any other. Pacing: `bypassGap` (500 ms). The page's answer, a new page or the class change
   in `UserInfo`, is waited for 5 s; then the visit backs off for `ClassChange.RetryAfter` (10
-  min). A menu without the build's profession also backs off: the bot never takes another class.
+  min), a wait a class change ends (#883). A menu without the build's profession also backs off:
+  the bot never takes another class.
   The build table includes the dwarf crafter line the clan crafter plan (M9) needs: 53 → 56
   Artisan (20) → 57 Warsmith (40); the crafter learns Create Item (172) as 53, 56 and 57, each at
   the dwarven trainers whose `teachTo` lists that class (23 for 56, 22 for 57).
