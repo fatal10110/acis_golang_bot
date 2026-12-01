@@ -440,7 +440,7 @@ type gearState struct {
 	// do not displace each other.
 	plan [2]planCache
 	// planning is set while planGear runs: the keep set it asks
-	// (plannedDual) reads the last plan kept instead of planning again.
+	// (plannedExchange) reads the last plan kept instead of planning again.
 	planning bool
 }
 

@@ -170,19 +170,30 @@ func (b *Brain) piecePrice(id int32) int64 {
 }
 
 // pieceCost is the price of one of gear template id: the merchants'
-// cheapest base price, else the lower of its market price and the adena a
-// priced row of list 1001 still takes (dualOffer, docs/multisell.md
-// section 3), which is 0 once every ingredient is carried. ok is false
-// when nothing prices it.
+// cheapest base price, else the lower of its market price and the price of
+// its cheapest priced exchange row (exchangeOffer, docs/multisell.md
+// section 3): the adena the row still takes and the carried crystals'
+// opportunity cost. ok is false when nothing prices it.
 func (b *Brain) pieceCost(id int32) (int64, bool) {
 	if p := b.cfg.Travel.cheapest[id]; p > 0 {
 		return int64(p), true
 	}
 	market := b.marketPrice(id)
-	if o, ok := b.dualOffer(id); ok && (market <= 0 || o.cost <= market) {
+	if o, ok := b.exchangeOffer(id); ok && (market <= 0 || o.cost <= market) {
 		return o.cost, true
 	}
 	return market, market > 0
+}
+
+// pieceSpend is the adena one of gear template id still takes (pieceCost
+// without the carried crystals' opportunity cost): what an affordability
+// test weighs against the adena.
+func (b *Brain) pieceSpend(id int32) (int64, bool) {
+	if b.cfg.Travel.cheapest[id] <= 0 && b.viaExchange(id) {
+		o, _ := b.exchangeOffer(id)
+		return o.spend, true
+	}
+	return b.pieceCost(id)
 }
 
 // storeOnly reports whether gear template id is priced by the stores
@@ -191,25 +202,29 @@ func (b *Brain) storeOnly(id int32) bool { return b.cfg.Travel.cheapest[id] <= 0
 
 // planPieces are the gear templates the gear plan ranks: the ones
 // merchants sell (shopGear), then the store-only ones listed (items),
-// then for a class wielding duals (dualsOn) the dual swords list 1001
-// makes that no store lists (dualGear).
+// then the pieces the exchange lists make that no merchant sells nor store
+// lists: for a class wielding duals (dualsOn) the dual swords of list 1001
+// (dualGear), and the luxury lists' (luxuryGear).
 func (b *Brain) planPieces() []int32 {
 	m, items := b.cfg.Travel, b.listings.items
-	var duals []int32
+	var made []int32
 	if b.dualsOn() {
-		duals = slices.DeleteFunc(slices.Clone(m.dualGear), func(id int32) bool { return slices.Contains(items, id) })
+		made = slices.Clone(m.dualGear)
 	}
-	if len(items) == 0 && len(duals) == 0 {
+	made = slices.DeleteFunc(append(made, m.luxuryGear...), func(id int32) bool {
+		return m.cheapest[id] > 0 || slices.Contains(items, id)
+	})
+	if len(items) == 0 && len(made) == 0 {
 		return m.shopGear
 	}
-	return slices.Concat(m.shopGear, items, duals)
+	return slices.Concat(m.shopGear, items, made)
 }
 
 // shopPlan is gearPlan kept to what merchants sell, the plan the shop
 // errand and the supply trip read: no store-only piece, and no piece of a
 // planned set with one, which the market errand buys first; merchant
-// pieces of the other slots go on, and a dual sword got at list 1001
-// (viaDual), whose weapons merchants sell (dualWants).
+// pieces of the other slots go on, and a piece got at an exchange list
+// (viaExchange), whose gear ingredients merchants sell (exchangeWants).
 func (b *Brain) shopPlan() (ids, set []int32) {
 	ids, set = b.gearPlan()
 	if len(b.listings.items) == 0 {
@@ -217,7 +232,7 @@ func (b *Brain) shopPlan() (ids, set []int32) {
 	}
 	mixed := slices.ContainsFunc(set, b.storeOnly)
 	ids = slices.DeleteFunc(slices.Clone(ids), func(id int32) bool {
-		return b.storeOnly(id) && !b.viaDual(id) || mixed && slices.Contains(set, id)
+		return b.storeOnly(id) && !b.viaExchange(id) || mixed && slices.Contains(set, id)
 	})
 	if mixed {
 		set = nil

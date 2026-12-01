@@ -207,7 +207,7 @@ func TestPvPPKCap(t *testing.T) {
 			}
 		}
 		want := []string{
-			"challenge", "valuables", "classchange", "train", "gear", "market", "shop", "shadow", "dual", "dyes",
+			"challenge", "valuables", "classchange", "train", "gear", "market", "shop", "shadow", "exchange", "dyes",
 			"warehouse", "member", "recipe", "workshop", "handover", "supply", "arena", "newbie", "signs", "travel",
 		}
 		if !slices.Equal(held, want) {

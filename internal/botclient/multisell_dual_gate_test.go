@@ -30,8 +30,8 @@ func TestDualMerchantGoal(t *testing.T) {
 			if tt.listed {
 				b.listings.prices = map[int32]int64{crystalD: 99}
 			}
-			if goal := b.shopGoal(); !slices.Equal(goal, []int32{dualSword}) || !b.viaDual(dualSword) {
-				t.Fatalf("shopGoal = %v (via 1001 %v), want the dual", goal, b.viaDual(dualSword))
+			if goal := b.shopGoal(); !slices.Equal(goal, []int32{dualSword}) || !b.viaExchange(dualSword) {
+				t.Fatalf("shopGoal = %v (via 1001 %v), want the dual", goal, b.viaExchange(dualSword))
 			}
 			if got := b.merchantGoal(b.shopGoal()); !slices.Equal(got, tt.want) {
 				t.Fatalf("merchantGoal = %v, want %v", got, tt.want)
@@ -70,7 +70,7 @@ func TestDualAdenaGate(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			b := newDualBrain(t, dualReadyItems()...)
 			b.persona.Shop.KeepAdena, b.persona.Gear.KeepAdena = 0, tt.keep
-			if _, ok := b.dualReady(); !ok {
+			if _, ok := b.exchangeReady(); !ok {
 				t.Fatal("no exchange ready with every ingredient carried")
 			}
 			dualVisit(t, b)
@@ -88,13 +88,13 @@ func TestDualAdenaGate(t *testing.T) {
 				dualStep(t, b, end, actMultiSellChoose, botwire.EncodeMultiSellChoose(dualListID, 2, 1))
 				return
 			}
-			if a, ok := b.ruleDual(end); ok || b.dual.v.active() {
-				t.Fatalf("ruleDual = %d %v, visit %+v, want it over with nothing chosen", a.kind, ok, b.dual.v)
+			if a, ok := b.ruleExchange(end); ok || b.exchange.v.active() {
+				t.Fatalf("ruleExchange = %d %v, visit %+v, want it over with nothing chosen", a.kind, ok, b.exchange.v)
 			}
-			if !b.dual.shunned.held(dualSmith, end) || !b.dual.restUntil.Equal(end.Add(dualRest)) {
-				t.Fatalf("blacksmith shunned %v, rest until %v, want both", b.dual.shunned.held(dualSmith, end), b.dual.restUntil)
+			if !b.exchange.shunned.held(dualSmith, end) || !b.exchange.restUntil.Equal(end.Add(exchangeRest)) {
+				t.Fatalf("blacksmith shunned %v, rest until %v, want both", b.exchange.shunned.held(dualSmith, end), b.exchange.restUntil)
 			}
-			if b.dual.refused[b.cfg.Travel.multisellSources(dualSword)[0]] {
+			if b.exchange.refused[b.cfg.Travel.multisellSources(dualSword)[0]] {
 				t.Fatal("the row refused for good over its adena")
 			}
 		})

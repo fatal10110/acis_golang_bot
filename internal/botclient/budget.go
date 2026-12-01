@@ -54,8 +54,8 @@ type want struct {
 	// most, when over 0, is the most one unit is paid in place of the
 	// tier's cap (a workshop recipe scroll's capped value, offerCap).
 	most int64
-	// ingredient marks a weapon bought as an ingredient of the planned
-	// dual sword (dualWants): it fills no slot of its own.
+	// ingredient marks gear bought as an ingredient of the planned
+	// exchange (exchangeWants): it fills no slot of its own.
 	ingredient bool
 }
 
@@ -127,7 +127,7 @@ func (b *Brain) wants(comfort bool) []want {
 	add(tierSupplies, b.extraWants())
 	add(tierWorkshop, b.workshopOre())
 	add(tierProject, b.projectLacks(true))
-	for _, r := range b.dualWants() {
+	for _, r := range b.exchangeWants() {
 		out = append(out, want{buyRow: r, tier: tierGear, whole: true, ingredient: true})
 	}
 	add(tierGear, b.gearWants())
@@ -337,8 +337,8 @@ func (b *Brain) comfortWants() []buyRow {
 // Escape is, the trip home, the build's buff potion
 // (GearClass.BuffPotion), the dyes of the symbols the bot draws next
 // until they are drawn (plannedDye), the Scroll: Recovery of its level
-// band (keepsRecovery), and the planned dual sword's weapons and Crystal D
-// (dualKeeps).
+// band (keepsRecovery), and the planned exchange's gear and crystals
+// (exchangeKeeps).
 func (b *Brain) inKeepSet(id int32) bool {
-	return id == scrollOfEscape || id != 0 && id == b.gearClass().BuffPotion || b.plannedDye(id) || b.keepsRecovery(id) || b.dualKeeps(id)
+	return id == scrollOfEscape || id != 0 && id == b.gearClass().BuffPotion || b.plannedDye(id) || b.keepsRecovery(id) || b.exchangeKeeps(id)
 }

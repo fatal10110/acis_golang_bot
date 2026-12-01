@@ -326,7 +326,8 @@ func (b *Brain) startMarket(now time.Time) bool {
 // under SupplyPolicy.Refill percent, up to the target, wherever it is
 // sold, then the CP stock's difference (cpShort) as one want of CP
 // Potions a Greater one counts cpGreaterUnits of (storeUnits); then the
-// gear tier, the gear goal's pieces (gearGoal); then the chain tier, the
+// gear tier, the gear goal's pieces (gearGoal), of a piece made at an exchange
+// list its store-bought ingredients (exchangeStoreWants); then the chain tier, the
 // workshop chain's base materials no spawned merchant sells (chainLacks),
 // bought at most at their reference price (offers). A workshop's own buys
 // (workshopWants), then the project tier, the open recipe project's base
@@ -348,13 +349,14 @@ func (b *Brain) marketWants() []want {
 	}
 	goal, _ := b.gearGoal()
 	for _, id := range goal {
-		if b.viaDual(id) {
-			// Made at list 1001: its missing Crystal D from a store, once
-			// the adena past the gear floor pays the rest too
-			// (dualWants buys the weapons after).
-			o, _ := b.dualOffer(id)
-			if o.short > 0 && o.cost <= int64(b.carried(adenaID))-b.floor(tierGear) {
-				out = append(out, want{buyRow: buyRow{Item: crystalD, Count: int32(o.short)}, tier: tierGear})
+		if b.viaExchange(id) {
+			// Made at an exchange list: its gear no spawned merchant sells
+			// and its missing crystals from a store, once the adena past
+			// the gear floor pays the rest too (exchangeWants buys the
+			// merchants' gear after).
+			o, _ := b.exchangeOffer(id)
+			if o.fromStores() && o.spend <= int64(b.carried(adenaID))-b.floor(tierGear) {
+				out = append(out, exchangeStoreWants(&o)...)
 			}
 			continue
 		}

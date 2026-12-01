@@ -198,25 +198,42 @@ permanent upgrade (each re-equip costs a minute).
   back on (section 3).
 - **M15.** Crystal D and C come from the market (customers' market errand, CM1 #779, priced by
   `marketPrice`) and from crafter bots that crystallize (CM8b #787 crystallizes own stock, CM10 #789
-  sells Crystal C). Nothing in M15 sells Crystal D yet; until something does, 1001 is planned only
-  by a bot that already holds Crystal D or crystallizes it itself (section "Owner questions",
-  4). A C piece both a store lists and a multisell makes is bought where it is cheaper.
-- **As built (MS4, `internal/botclient/dual.go`).** For a class whose `GearClass.Weapons` lists
+  sells Crystal C, #892 adds Crystal D to the workshop's sell sessions). A C piece both a store
+  lists and a multisell makes is bought where it is cheaper.
+- **As built (MS4, `internal/botclient/dual.go`, now `exchange.go`).** For a class whose `GearClass.Weapons` lists
   `DUAL`, with `GearPolicy.Buy` and `Equip` (no flag of its own), the dual swords of 1001
   (`TravelMap.dualGear`) join the pieces the gear plan ranks. `pieceCost` prices one at the adena
-  its cheapest row still takes: carried unworn weapons and Crystal D count for nothing (their
-  opportunity cost is MS5 #890), a missing weapon at a spawned merchant's base price, missing
+  its cheapest row still takes: carried unworn weapons count for nothing, carried Crystal D at its
+  opportunity cost (MS5 below), a missing weapon at a spawned merchant's base price, missing
   Crystal D at its market price; a missing weapon no spawned merchant sells (the C one-handers) or
   missing crystals no store lists leave the row unpriced, so it is never planned. A store listing
   the dual for less wins (`viaDual`). The market errand buys the missing Crystal D first, once the
   adena past the gear floor pays the whole row; the gear tier then buys the weapons at merchants,
   all in one visit or none (`dualWants`); the supply trip's goal is those weapons
   (`merchantGoal`). The planned row's weapons and Crystal D are in the keep set (`dualKeeps`).
-  With every ingredient carried, the rule 9 errand `dual` visits a blacksmith within
+  With every ingredient carried, the rule 9 errand `exchange` (named `dual` in MS4) visits a blacksmith within
   `Shop.Reach`, follows `Link common/duals_01.htm` and `multisell 1001`, and chooses the row by
   product and ingredients, refusing more Crystal D than planned or adena past the gear floor. A
   refusal, a second silent drop or a list without the row refuses the row for the brain's life,
   like `gear.refused`.
+- **As built (MS5, #890, `internal/botclient/exchange.go`).** The 1001 offer became an
+  exchange offer covering list 1001 and the luxury lists 300974001/300984001
+  (`TravelMap.luxuryGear`, ranked for every class with `GearPolicy.Buy` and `Equip`, a piece no
+  merchant sells nor store lists). A row's price splits in two: the **adena it still takes**
+  (`spend`: missing gear at a spawned merchant's cheapest base price, else at its market price;
+  missing Crystal D and C at their market price; the row's adena) and its **plan price** (`cost`:
+  `spend` plus every carried crystal it takes at its opportunity cost). The opportunity cost of a
+  carried crystal is the sale the bot gives up, the higher of its market price and a merchant's
+  price, half the reference price (650 for D, 3,000 for C: 325 and 1,500; the server's
+  `inventory/sell.go`). A missing gear piece or crystal with no price leaves the row unpriced:
+  no price, no plan. `pieceCost` and `viaExchange` weigh `cost`; every adena test (the market
+  errand's, the gear tier's, the trip's readiness, the shadow rental's `weaponNear` through
+  `pieceSpend`) weighs `spend`. The market errand buys the missing crystals and the gear no spawned
+  merchant sells (the C one-handers of the C×C duals) first, once the adena past the gear floor
+  pays the whole row; the gear tier then buys the merchants' gear. The keep set holds the planned
+  row's gear and both crystals; the trip matches the row by product and ingredients and refuses
+  more Crystal D or C than planned. The errand reaches a list's NPC only within `Shop.Reach` (the
+  luxury shop is in Giran alone).
 
 ### 5. Wire and the trip
 
