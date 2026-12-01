@@ -31,7 +31,7 @@ func TestSevenSignsPriestHeld(t *testing.T) {
 		{
 			name: "shop from the greeting", items: []Item{ancientAA(2400), priestAdena(10000)},
 			page: duskPriest2a, at: 2 * time.Second, gateAt: 1900 * time.Millisecond,
-			want: priestShop, wantStep: priestList,
+			want: priestShop, wantStep: priestTrip,
 		},
 		{
 			name: "all stones from the exchange page", items: []Item{redStones(30), ancientAA(2400), priestAdena(10000)},
