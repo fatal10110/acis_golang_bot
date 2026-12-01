@@ -12,6 +12,10 @@ import (
 // value first.
 const inspectTargets = 10
 
+// inspectSources is the most sources of a missing scroll a WorkshopTarget
+// lists.
+const inspectSources = 6
+
 // WorkshopInspection is a workshop bot's market state when it answered an
 // inspect (docs/crafter-market.md section 9). Its slices are the
 // receiver's own.
@@ -27,6 +31,10 @@ type WorkshopInspection struct {
 	// and CommonRoom the places of each.
 	Dwarven, Common         int
 	DwarvenRoom, CommonRoom int32
+	// Farms reports the workshop is on the farm path (workshopFarms, #901):
+	// no target's recipe in its book and no scroll it can register within
+	// reach, so it levels like a farmer.
+	Farms bool
 	// Store is the kind of the private store the bot has opening or open:
 	// "sell" (its loot), "products" (the workshop's products), "buy" or
 	// "manufacture"; empty for none.
@@ -50,6 +58,10 @@ type WorkshopTarget struct {
 	Learned bool
 	// Value is the product's reference price times its demand weight.
 	Value int64
+	// Sources are, for a target not learned, the monsters its scroll drops
+	// or is spoiled from (indexScrollSources), at most inspectSources, the
+	// likeliest first.
+	Sources []ScrollSource
 }
 
 // MaterialCount is a count of a template.
@@ -82,7 +94,7 @@ type ProjectMaterial struct {
 
 // workshopInspection is the workshop's state at now; false for a bot that
 // plays none.
-func (b *Brain) workshopInspection() (WorkshopInspection, bool) {
+func (b *Brain) workshopInspection(now time.Time) (WorkshopInspection, bool) {
 	if !b.workshops() {
 		return WorkshopInspection{}, false
 	}
@@ -91,7 +103,7 @@ func (b *Brain) workshopInspection() (WorkshopInspection, bool) {
 	w := WorkshopInspection{
 		Dwarven: len(book.Dwarven), Common: len(book.Common),
 		Sales: st.sold + st.productsSold, Fees: st.craft.fees, Orders: st.craft.orders,
-		Spent: st.spent, Bought: st.bought,
+		Spent: st.spent, Bought: st.bought, Farms: b.workshopFarms(now),
 	}
 	w.DwarvenRoom, w.CommonRoom = b.bookRoom()
 	carried, stock := b.craftStock(), make(map[int32]int64)
@@ -102,7 +114,12 @@ func (b *Brain) workshopInspection() (WorkshopInspection, bool) {
 		if len(w.Targets) == inspectTargets {
 			break
 		}
-		w.Targets = append(w.Targets, WorkshopTarget{Product: t.Product, Recipe: t.Recipe, Scroll: t.Scroll, Learned: t.Learned, Value: t.Value})
+		wt := WorkshopTarget{Product: t.Product, Recipe: t.Recipe, Scroll: t.Scroll, Learned: t.Learned, Value: t.Value}
+		if !t.Learned {
+			src := b.cfg.Travel.scrollSources[t.Scroll]
+			wt.Sources = slices.Clone(src[:min(len(src), inspectSources)])
+		}
+		w.Targets = append(w.Targets, wt)
 	}
 	need := b.buyNeeds()
 	for _, id := range slices.Sorted(maps.Keys(need)) {
@@ -179,6 +196,9 @@ func (w *WorkshopInspection) clone() *WorkshopInspection {
 	}
 	c := *w
 	c.Targets, c.Lacks = slices.Clone(w.Targets), slices.Clone(w.Lacks)
+	for i := range c.Targets {
+		c.Targets[i].Sources = slices.Clone(c.Targets[i].Sources)
+	}
 	return &c
 }
 

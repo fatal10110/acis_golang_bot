@@ -364,6 +364,35 @@ export interface Inspection {
   effects?: InspectEffect[];
   valuables?: HeldValuable[];
   shadow?: ShadowRental;
+  workshop?: WorkshopState;
+}
+
+/** A monster a missing recipe scroll comes from: its level and the scroll's chance in percent a kill, of a spoiled kill for a spoil. */
+export interface ScrollSource {
+  npc: number;
+  name: string;
+  level: number;
+  chance: number;
+  spoil?: boolean;
+}
+
+/** A product a workshop aims at; one not learned names its missing scroll and that scroll's sources. */
+export interface WorkshopTarget {
+  product: number;
+  name: string;
+  recipe: number;
+  learned: boolean;
+  value: number;
+  scroll?: number;
+  scroll_name?: string;
+  sources?: ScrollSource[];
+}
+
+/** A workshop's recipe book and targets as its inspect answered them; farms while it levels like a farmer (an empty book). */
+export interface WorkshopState {
+  targets: WorkshopTarget[];
+  book: { dwarven: number; common: number; dwarven_room: number; common_room: number };
+  farms?: boolean;
 }
 
 /** A worn shadow weapon: its mana left in minutes, the permanent weapon kept for its expiry, and whether the next visit renews it. */

@@ -63,7 +63,8 @@ func newHuntBrain(t *testing.T, npcs map[int32]datapack.NPC, spots ...datapack.S
 
 // TestHuntClaim checks the hunt in spot choice (#788): among the spots that
 // fit, the one whose monsters drop a wanted item in a DROP category ranks
-// ahead of a nearer one without; a spoil-only source, an item held or
+// ahead of a nearer one without; a spoil-only source for a bot that does
+// not spoil (spots_hunt_scroll_test.go has one that does), an item held or
 // learned, a merchant's item or HuntWeight 0 adds nothing, so the nearer
 // spot is claimed as before; a spot the model rejects or one full to its cap
 // is never claimed for its drops, nor one beyond MaxTravel ahead of one
@@ -159,31 +160,39 @@ func TestHuntValue(t *testing.T) {
 	}
 }
 
-// TestIndexDrops checks the per-NPC DROP index: category x drop x mean
-// count, an item named by two DROP categories summed, and SPOIL, HERB and
-// CURRENCY categories left out with templates dropping nothing.
+// TestIndexDrops checks the per-NPC DROP and SPOIL index: category x drop
+// x mean count, an item named by two categories of a kind summed, a SPOIL
+// entry apart from a DROP one, and HERB and CURRENCY categories left out
+// with templates dropping nothing.
 func TestIndexDrops(t *testing.T) {
 	npcs := map[int32]datapack.NPC{
 		1: {Drops: []datapack.DropCategory{
 			{Kind: datapack.DropKindDrop, Chance: 50, Drops: []datapack.Drop{{ItemID: huntPlateScroll, Min: 1, Max: 3, Chance: 10}, {ItemID: wsOre, Min: 2, Max: 2, Chance: 90}}},
 			{Kind: datapack.DropKindDrop, Chance: 100, Drops: []datapack.Drop{{ItemID: huntPlateScroll, Min: 1, Max: 1, Chance: 100}}},
-			{Kind: datapack.DropKindSpoil, Chance: 100, Drops: []datapack.Drop{{ItemID: wsGem, Min: 1, Max: 1, Chance: 100}}},
+			{Kind: datapack.DropKindSpoil, Chance: 100, Drops: []datapack.Drop{{ItemID: wsGem, Min: 1, Max: 1, Chance: 100}, {ItemID: wsOre, Min: 1, Max: 1, Chance: 40}}},
 			{Kind: datapack.DropKindHerb, Chance: 100, Drops: []datapack.Drop{{ItemID: 8600, Min: 1, Max: 1, Chance: 100}}},
 			{Kind: datapack.DropKindCurrency, Chance: 70, Drops: []datapack.Drop{{ItemID: adenaID, Min: 10, Max: 20, Chance: 100}}},
 		}},
 		2: dropsOf(datapack.DropKindSpoil, 100, huntPlateScroll, 100, 1, 1),
+		3: dropsOf(datapack.DropKindHerb, 100, 8600, 100, 1, 1),
 	}
 	got := indexDrops(npcs)
-	if _, ok := got[2]; ok || len(got) != 1 {
-		t.Fatalf("index %v, want template 1 alone", got)
+	if _, ok := got[3]; ok || len(got) != 2 {
+		t.Fatalf("index %v, want templates 1 and 2", got)
 	}
-	want := map[int32]float64{huntPlateScroll: 0.5*0.1*2 + 1, wsOre: 0.5 * 0.9 * 2}
-	if len(got[1]) != len(want) {
-		t.Fatalf("template 1 drops %v, want %v", got[1], want)
+	want := map[int32][]itemDrop{
+		1: {{item: huntPlateScroll, each: 0.5*0.1*2 + 1}, {item: wsOre, each: 0.5 * 0.9 * 2}, {item: wsGem, each: 1, spoil: true}, {item: wsOre, each: 0.4, spoil: true}},
+		2: {{item: huntPlateScroll, each: 1, spoil: true}},
 	}
-	for _, d := range got[1] {
-		if math.Abs(d.each-want[d.item]) > 1e-9 {
-			t.Fatalf("item %d each %v, want %v", d.item, d.each, want[d.item])
+	for id, ds := range want {
+		if len(got[id]) != len(ds) {
+			t.Fatalf("template %d drops %v, want %v", id, got[id], ds)
+		}
+		for i, d := range ds {
+			g := got[id][i]
+			if g.item != d.item || g.spoil != d.spoil || math.Abs(g.each-d.each) > 1e-9 {
+				t.Fatalf("template %d drop %d = %+v, want %+v", id, i, g, d)
+			}
 		}
 	}
 }
