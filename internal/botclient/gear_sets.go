@@ -73,17 +73,30 @@ func (s *armorSet) complete(w *worn) bool {
 // part counted when worn (the server grants the shield skill only with the
 // set complete, skill/persistence.go armorSetGrants): with the model
 // (valuer), the value its skills add (setFuncs) as a fraction of the value
-// of what the bot wears now, plus GearPolicy.SetBonus of its worn pieces'
-// StatWeights score as a tie-break (statTieBreak); without, that fraction
-// of their score alone. 0 without a complete set.
+// of what the bot wears now, plus its share of the StatWeights score
+// (setStat) as a tie-break (statTieBreak); without, that share alone. 0
+// without a complete set.
 func (b *Brain) setBonus(w *worn) float64 {
 	m := b.cfg.Travel
 	if m == nil {
 		return 0
 	}
-	v := b.valuer()
+	if s, ok := m.sets[w[slotBody].TemplateID]; !ok || !s.complete(w) {
+		return 0
+	}
+	bonus := b.setStat(w) * b.statFactor()
+	if v := b.valuer(); v != nil {
+		bonus += v.gain(m, w, w, true, false)
+	}
+	return bonus
+}
+
+// setStat is GearPolicy.SetBonus of the StatWeights score of the pieces
+// of the armor set w completes, its enchant counted; 0 without one.
+func (b *Brain) setStat(w *worn) float64 {
+	m := b.cfg.Travel
 	f := max(b.persona.Gear.SetBonus, 0)
-	if f == 0 && v == nil {
+	if m == nil || f == 0 {
 		return 0
 	}
 	s, ok := m.sets[w[slotBody].TemplateID]
@@ -99,11 +112,56 @@ func (b *Brain) setBonus(w *worn) float64 {
 			sum += wt.score(&g.tmpl, int(w[slot].Enchant))
 		}
 	}
-	bonus := f * sum * b.statFactor()
-	if v != nil {
-		bonus += v.gain(m, w, w, true, false)
+	return f * sum
+}
+
+// armorGain is what the armor (shield to feet) of arrangement to scores
+// over from's, both whole wardrobes the bot would end in (#944): with the
+// model (valuer), the value to adds over from, a complete set's skills
+// counted on both sides, as a fraction of the value of what the bot wears
+// now, plus the StatWeights difference (armorStat) as a tie-break
+// (statTieBreak); without, that difference alone. It is antisymmetric, the
+// gain of from over to its negation, so a piece one arrangement wears over
+// another is never taken off for it again: a set bonus gained and one
+// lost weigh alike, and no piece weighs in an arrangement it does not end
+// in.
+func (b *Brain) armorGain(to, from *worn) float64 {
+	return b.armorGainSets(to, from, true)
+}
+
+// armorGainSets is armorGain with the bonus of a set to completes counted
+// only when sets is set: what piece by piece upgrades gain without a set
+// (bestSet's mix).
+func (b *Brain) armorGainSets(to, from *worn, sets bool) float64 {
+	stat := b.armorStat(to, sets) - b.armorStat(from, true)
+	v := b.valuer()
+	if v == nil {
+		return stat
 	}
-	return bonus
+	return v.gain(b.cfg.Travel, to, from, sets, true) + statTieBreak*stat
+}
+
+// armorStat is the StatWeights score of the armor w wears (shield to
+// feet), enchant counted, and with sets its set's share (setStat).
+func (b *Brain) armorStat(w *worn, sets bool) float64 {
+	m := b.cfg.Travel
+	if m == nil {
+		return 0
+	}
+	class := b.gearClass()
+	wt := class.weights()
+	var sum float64
+	for s := slotShield; s <= slotFeet; s++ {
+		if it := w[s]; it.TemplateID != 0 {
+			if g, ok := m.gear[it.TemplateID]; ok {
+				sum += wt.score(&g.tmpl, int(it.Enchant))
+			}
+		}
+	}
+	if sets {
+		sum += b.setStat(w)
+	}
+	return sum
 }
 
 // wearing is w with gear template g worn as item it: full armor takes the
@@ -136,12 +194,12 @@ func (p *setPlan) decides(s gearSlot) bool { return s < slotCount && p.covers[s]
 
 // bestSet is the armor set, or armor pair, the bot wears over w from what
 // it wears and pool, the eligible templates it could wear (wearPool,
-// shopPool), each with the instance it would: the plan gaining the most,
-// by value (its pieces' score worn together, its shield's where that beats
-// the best other shield, plus the set's bonus, setBonus) over the slots it
-// decides, against the more of what the bot wears there, a worn set's
-// bonus counted, and the best piece per slot of what it wears and the
-// pool's pieces that beat it (beatsPiece). A set's chest fits the armor
+// shopPool), each with the instance it would: the plan gaining the most
+// by the arrangement it ends in (armorGain: its pieces worn together, its
+// shield where that beats the best other shield, the set's bonus counted)
+// over the more of what the bot wears, a worn set's bonus counted, and
+// what it would wear piece by piece in the slots the plan decides, the
+// pool's piece that beats the worn one most in each (beatsPiece). A set's chest fits the armor
 // kind the bot wears, or its class's with none (GearClass.Armor), as in
 // beatsPiece; a set that decides the legs too may also be of another kind
 // the bot may wear (armorKinds), as may an armor pair (pairPlans): the bot
@@ -169,24 +227,29 @@ func (b *Brain) bestSet(w *worn, pool map[int32]Item) (setPlan, bool) {
 		return setPlan{}, false
 	}
 	class := b.gearClass()
-	var cur, best [slotCount]float64
 	for s := slotShield; s <= slotFeet; s++ {
 		if it := w[s]; it.ObjectID != 0 {
-			g, ok := m.gear[it.TemplateID]
-			if !ok {
+			if _, ok := m.gear[it.TemplateID]; !ok {
 				return setPlan{}, false
 			}
-			cur[s] = b.pieceScore(w, &g, it)
 		}
 	}
-	best = cur
+	// mix is what the bot wears over w piece by piece: in each slot the
+	// pool's piece that beats the worn one (beatsPiece) by the most, ties to
+	// the lower template id, else the worn one.
+	mix := *w
+	var mixGain [slotCount]float64
 	for id, it := range pool {
 		g := m.gear[id]
-		if s := slotOf(g.part); s >= slotShield && s <= slotFeet && b.beatsPiece(it, w, true) {
-			best[s] = max(best[s], b.pieceScore(w, &g, it))
+		s := slotOf(g.part)
+		if s < slotShield || s > slotFeet || !b.beatsPiece(it, w, true) {
+			continue
+		}
+		next := wearing(w, it, &g)
+		if x := b.armorGain(&next, w); mix[s].TemplateID == w[s].TemplateID || cmp.Or(cmp.Compare(mixGain[s], x), cmp.Compare(id, mix[s].TemplateID)) < 0 {
+			mix[s], mixGain[s] = next[s], x
 		}
 	}
-	wornBonus := b.setBonus(w)
 	have := func(s gearSlot, id int32) (Item, bool) {
 		if w[s].TemplateID == id {
 			return w[s], true
@@ -199,10 +262,12 @@ func (b *Brain) bestSet(w *worn, pool map[int32]Item) (setPlan, bool) {
 	var planChest int32
 	found := false
 	// consider weighs plan p, its shield left to decide when set is
-	// non-nil.
+	// non-nil: the arrangement it ends in (armorGain) against the more of
+	// w and the one mix ends in over the slots p decides, a set mix
+	// completes left out (armorGainSets): the plan is how the bot gains a
+	// set.
 	consider := func(p setPlan, set *armorSet) {
-		next := *w
-		next[slotShield] = Item{}
+		next, alt := *w, *w
 		for _, s := range setSlots {
 			if p.covers[s] {
 				it, _ := have(s, p.pieces[s])
@@ -210,35 +275,24 @@ func (b *Brain) bestSet(w *worn, pool map[int32]Item) (setPlan, bool) {
 				if p.pieces[s] == 0 {
 					it = Item{}
 				}
-				next[s] = it
+				next[s], alt[s] = it, mix[s]
 			}
 		}
-		var value, mix, now float64
-		for _, s := range setSlots {
-			if !p.covers[s] {
-				continue
-			}
-			mix, now = mix+best[s], now+cur[s]
-			if id := p.pieces[s]; id != 0 {
-				g := m.gear[id]
-				value += b.pieceScore(&next, &g, next[s])
-			}
-		}
-		value += b.setBonus(&next)
 		if set != nil {
 			if id := set.pieces[slotShield]; id != 0 && class.Shield && w[slotWeapon].BodySlot != partLRHand {
 				if it, has := have(slotShield, id); has {
-					g := m.gear[id]
-					withShield := next
-					it.TemplateID, it.BodySlot = id, g.part
-					withShield[slotShield] = it
-					if v := b.pieceScore(&withShield, &g, it) + b.setBonus(&withShield) - b.setBonus(&next); v > best[slotShield] {
-						value += v
+					it.TemplateID, it.BodySlot = id, m.gear[id].part
+					withShield, other := next, next
+					withShield[slotShield], other[slotShield] = it, mix[slotShield]
+					if b.armorGain(&withShield, &other) > 0 {
+						next, alt[slotShield] = withShield, mix[slotShield]
 						p.pieces[slotShield], p.covers[slotShield], p.missing[slotShield] = id, true, it.ObjectID == 0
-						mix, now = mix+best[slotShield], now+cur[slotShield]
 					}
 				}
 			}
+		}
+		if alt[slotBody].BodySlot == partFullArmor {
+			alt[slotLegs] = Item{}
 		}
 		worn := true
 		for s, id := range p.pieces {
@@ -246,8 +300,11 @@ func (b *Brain) bestSet(w *worn, pool map[int32]Item) (setPlan, bool) {
 				worn = false
 			}
 		}
-		gain := value - max(mix, now+wornBonus)
-		if worn || gain <= 0 {
+		if worn {
+			return
+		}
+		gain := b.armorGain(&next, w) - max(b.armorGainSets(&alt, w, false), 0)
+		if gain <= 0 {
 			return
 		}
 		chest := p.pieces[slotBody]
