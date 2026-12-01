@@ -23,6 +23,9 @@ a player invites a bot expecting 1 (`party_live_test.go:56`, `support_live_test.
   in its bot party under P2b's lifted errand gate. `//set level` gives no SP and 1016 costs 3300 SP,
   so the GM gives it with `//skill set 1016 1` (P3's learn table is unit-tested); the Cleric raises
   the killed leader.
+- `TestLiveBotPartyScrollRaise` (#943): a human fighter member, which learns no raise skill, is given
+  one Scroll of Resurrection (737) by the GM and reads it on the killed leader; the leader's Revive
+  follows the member's `MagicSkillUse` 2014.
 - `TestLiveBotPartyPlayers` (2 bots, the harness's GM and a plain player whose name carries the
   marker): the player's `join` gets an invitation all the same; the GM's `invite me` takes a member
   out and it whispers back.

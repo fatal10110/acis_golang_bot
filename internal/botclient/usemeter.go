@@ -59,6 +59,10 @@ type SupplyPolicy struct {
 	PotionsPerHour float64
 	// Escapes is how many Scrolls of Escape the bot carries.
 	Escapes int32
+	// RaiseScrolls is how many Scrolls of Resurrection (737) a bot of
+	// raiseScrollLevel or over that knows no raise skill keeps while in a
+	// party (raiseScrollWants); 0 buys none.
+	RaiseScrolls int32
 	// The supply trip home (rule "supply", docs/items.md section 7) starts
 	// when a consumable runs out within ReturnMinutes of fighting (0 never),
 	// or the load passes ReturnLoad percent of the weight limit (0 never)
@@ -94,7 +98,7 @@ type SupplyPolicy struct {
 // safe moment to read its scroll.
 func defaultSupplyPolicy() SupplyPolicy {
 	return SupplyPolicy{
-		TripMinutes: 60, Margin: 20, BuyLoad: 45, Refill: 25, PotionsPerHour: 10, Escapes: 2,
+		TripMinutes: 60, Margin: 20, BuyLoad: 45, Refill: 25, PotionsPerHour: 10, Escapes: 2, RaiseScrolls: 2,
 		ReturnMinutes: 10, ReturnLoad: 60, ShedMin: 10, SafeWait: 2 * time.Minute,
 	}
 }

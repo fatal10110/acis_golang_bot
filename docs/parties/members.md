@@ -59,7 +59,7 @@ Members also start fights (`party_pull.go`):
 
 | Event | What the bots do |
 | --- | --- |
-| A member dies | A Support member with Resurrection (Cleric, Elven Oracle, Shillien Oracle, from 20) casts it out of combat on a dead member in sight, the leader first (a new rule `raise` after `heal`; 1016 joins their learn tables, P3). The dead bot accepts (`AcceptResurrection`) within `ResurrectWait` (2 min in a party). Unraised, it restarts in the village and follows the leader's reported position back. |
+| A member dies | A member with Resurrection (Cleric, Elven Oracle, Shillien Oracle, from 20) casts it out of combat on a dead member in sight, the leader first, in any party, a player's included (rule `raise` after `heal`; 1016 joins their learn tables, P3; #943). A member with no raise skill reads a Scroll of Resurrection it carries instead (737, then a looted Blessed one, 3936; the corpse selected first); from level 20 it keeps 2 x 737 (`Supply.RaiseScrolls`), bought only while in a party, in a shop visit due anyway, from the adena its supplies leave. A corpse out of cast range is walked to: the server walks a cast or scroll asked without shift to `castRange` (`network/magic_skill.go` `walkToCastTarget`). One bot of the process raises a corpse (`RaiseClaims`, renewed while it walks and casts, 30 s past); a raise the server answers `ResHasAlreadyBeenProposed` (1513: another raiser's offer is open) leaves that corpse alone for a minute. Mass Resurrection (1254) raises clan and alliance corpses only and is not used. The dead bot accepts (`AcceptResurrection`) within `ResurrectWait` (2 min in a party). Unraised, it restarts in the village and follows the leader's reported position back. |
 | The leader dies | Members sit by the body as today (`byLeaderBody`), and a raiser raises it. Unraised, the leader restarts in the village (a teleport). |
 | The leader teleports away (a restart, its supply trip) | The member skips `ruleLeader`'s wait, whisper and `/unstuck`, and starts its own supply trip when it has a Scroll of Escape and nothing attacks it, else walks to the leader's last reported position. `supplyDue` (`supplytrip.go:322-324`) needs a spot farmed, held or beside (`farming()`, `spots.go:229`), and reached, so P2b adds a trip cause, the bot leader's teleport, for a `join` member with no spot, skipping that test; the trip is today's. The gather gate holds the leader at its next spot. |
 | The leader teleports by gatekeeper (#397) | A member that saw the jump from a gatekeeper to one of its destinations takes the same destination of the same gatekeeper and pays its own fee, under rule `travel`, skipping the answer above; short of the fee (or past `MaxPrice`, or with karma), short of the fee plus its way back from a landing with no spot of its level within Wander to a town that has one (`wayBack`, #915; a member carried since it joined stranded is asked the fee only, and its leader takes no such trip, [stranding](rooms.md#stranding), #946), or refused, it leaves the party cleanly: slot cleared (`left`), withdrawal, no whisper or `/unstuck`. The leader gathers it before and regroups it after ([gatekeeper trip](spots.md#gatekeeper-trip)). |
@@ -142,6 +142,9 @@ or the dropped `withdraw` flag, each resetting the watch
   within `TrainerReach`, learns, follows again; at 20 to a class master out of sight, with dyes due
   to a dye maker; a `lead` leader likewise, members following; a bot in a player's party or told to
   follow: none out of sight.
-- `TestPartyRaise` (P3): a level-20 Cleric member out of combat, the leader dead in sight, selects
-  it and casts 1016; not in combat; a level-19 Elven Mystic never
-  (`classes/elvenMystic.xml:266-267,362`).
+- `TestPartyRaise` (P3, #943): a level-20 Cleric member out of combat, the leader dead in sight,
+  selects it and casts 1016, in its bot party or a player's; not in combat; a level-19 Elven Mystic
+  never (`classes/elvenMystic.xml:266-267,362`). `TestRaiseScroll`: a member with no raise skill
+  reads 737 (else 3936) on a selected corpse, out of cast range too; not in combat, nor on a corpse
+  already offered. `TestRaiseClaims`: of two raisers one casts. `TestRaiseScrollWants`: 2 x 737 from
+  20 with no raise skill, in a party, riding a visit due anyway.
