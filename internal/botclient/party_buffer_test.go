@@ -334,6 +334,35 @@ func TestBufferReach(t *testing.T) {
 	}
 }
 
+// TestBufferReachWalk: the buffer's walk re-aims at the due member only
+// once it moved past Follow.Repath (250) from where the walk aimed, and a
+// walk the walker finds unreachable holds the rule for buffRetry (#949,
+// item 3).
+func TestBufferReachWalk(t *testing.T) {
+	b := walkOn(t, newBufferBrain(t))
+	b.world.Apply(PartySpelled{ObjectID: bethID}, at(time.Second))
+	report := func(x int32, d time.Duration) {
+		b.world.Apply(PartyMemberPosition{Members: []PartyMemberAt{{ObjectID: bethID, Pos: Point{X: x}}}}, at(d))
+	}
+	for _, s := range []struct {
+		x      int32
+		d      time.Duration
+		anchor int32
+	}{{x: 1800, d: 2 * time.Second, anchor: 1800}, {x: 1900, d: 3 * time.Second, anchor: 1800}, {x: 2100, d: 4 * time.Second, anchor: 2100}} {
+		report(s.x, s.d)
+		if rule, a := b.decide(at(s.d)); rule != "buff reach" || b.buffWalk.anchor.X != s.anchor {
+			t.Fatalf("Beth at %d: decide = %q %d aiming at %v, want buff reach at X %d", s.x, rule, a.kind, b.buffWalk.anchor, s.anchor)
+		}
+	}
+	b.walk.unreachable(reasonBlocked)
+	if rule, _ := b.decide(at(5 * time.Second)); rule == "buff reach" || !b.buffWalk.heldUntil.Equal(at(5*time.Second).Add(buffRetry)) {
+		t.Fatalf("unreachable: decide = %q held until %v, want no walk until %v", rule, b.buffWalk.heldUntil, at(5*time.Second).Add(buffRetry))
+	}
+	if rule, _ := b.decide(at(6 * time.Second)); rule == "buff reach" {
+		t.Fatal("walked again before buffRetry")
+	}
+}
+
 // TestBufferDeathRebuff: a member's death strips its effects (Die, then an
 // empty PartySpelled): each kit buff it held counts as lapsed, the buffer
 // skips it while dead, and once it is revived in reach the buffer heals it
