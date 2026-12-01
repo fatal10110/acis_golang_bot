@@ -582,7 +582,10 @@ grocer lists).
     sells it whose gatekeepers take the bot there for the least adena (Dijkstra over the towns'
     single-teleport fares), with no cap on distance. That fare is paid from the adena too, and a
     fare past `Travel.MaxPrice`, no gatekeeper path there, or karma (no gatekeeper) leaves the goal
-    unpaid. The way back is the spot rule's trip, paid from the floor like any other;
+    unpaid. The way back is the spot rule's trip, paid from the floor like any other. With no
+    gear goal paid, a shadow rental due or a ready exchange whose list's NPC is out of reach
+    sends the bot the same way to a town whose NPC opens the list (docs/multisell.md, #913,
+    #925);
   - last, in the half-speed band past `Supply.ReturnLoad` with nothing to shed, it carries kept
     items it does not use (the stash, #449).
 
@@ -733,6 +736,12 @@ grocer lists).
   it does not end the trip; the bot plans the trip from where it landed. Without SoE it plans it
   from where it starts walking, else from the town it walks to. With no such trip it arrives in
   the town it reached.
+- **The sale scrolls' town (#920).** A trip a restock or the load started (`causeRunOut`,
+  `causePotions`, `causeLoad`, `causeStash`) by a bot carrying recipe scrolls for sale
+  (docs/crafter-market.md 7.5) goes on the same way to another town of the market board when no
+  workshop of its own town may buy any of them and a workshop there may buy one whose price is
+  over the fare (`saleTown`): the cheapest such fare, within `Travel.MaxPrice` and paid by the
+  adena past the gear floor; a bot with karma stays. The sale starts no trip of its own.
 - **Spot.** The trip releases its hold in the spot registry, so another bot may take the spot; the
   returning bot picks again, as at a level-up.
 - **In town.** Arrival resets `shop.nextAt`, because a miss from the spot would otherwise push the

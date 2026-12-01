@@ -102,7 +102,9 @@ type Heal struct {
 // From is the level the buff starts at, as Step.From; Replaces is the
 // buff it replaces from that level (a row's "replaced by"): CompileBuild
 // leaves that one out. Role puts it in that role's buffs only, as
-// Step.Role.
+// Step.Role. Cubic, when not 0, makes it a cubic summon (a Self one): the
+// id of the cubic its cast grants, kept up while UserInfo does not list it
+// (cubicDue) in place of the effect rule (buffDue).
 type Buff struct {
 	Skill   int32
 	Party   bool
@@ -113,6 +115,7 @@ type Buff struct {
 	Replaces int32
 	Self     bool
 	Role     Role
+	Cubic    int32
 }
 
 // assistPlan is the creature the party leader last attacked: the bot
@@ -374,7 +377,7 @@ func (b *Brain) ruleRebuff(now time.Time) (Action, bool) {
 			}
 			sk, known := b.skillData(bf.Skill)
 			centred := !bf.Party && known && casterCentered(sk.Target)
-			if (bf.Self || centred) && id != s.ObjectID || !bf.fits(weapon, b.classOf(id)) || !b.buffDue(id, bf.Skill, now) ||
+			if (bf.Self || centred) && id != s.ObjectID || !bf.fits(weapon, b.classOf(id)) || !b.kitBuffDue(id, bf, now) ||
 				!b.castReady(bf.Skill, now) || now.Sub(b.buffedAt[buffKey{on, bf.Skill}]) < buffRetry {
 				continue
 			}
@@ -382,6 +385,51 @@ func (b *Brain) ruleRebuff(now time.Time) (Action, bool) {
 		}
 	}
 	return Action{}, false
+}
+
+// kitBuffDue reports whether kit buff bf is due on id at now: a cubic
+// summon's by cubicDue, any other's by the effect rule (buffDue).
+func (b *Brain) kitBuffDue(id int32, bf Buff, now time.Time) bool {
+	if bf.Cubic != 0 {
+		return b.cubicDue(bf)
+	}
+	return b.buffDue(id, bf.Skill, now)
+}
+
+// cubicDue reports whether the bot summons cubic buff bf's cubic: it is
+// missing from Self.Cubics (no effect lists a cubic, and no packet tells
+// its time left, so it is summoned again only once the UserInfo after its
+// 15 minutes drops it), the bot holds fewer cubics than its cap
+// (cubicCap: past it the server evicts the oldest, which the bot would
+// summon back in a loop), and it carries the summon's reagent, Crystal: D
+// (affords). One it does not is skipped, logged once until the bot carries
+// it again; the other rules go on. A refused or unanswered summon waits out
+// buffRetry, as any kit buff.
+func (b *Brain) cubicDue(bf Buff) bool {
+	s := &b.world.Self
+	if slices.Contains(s.Cubics, bf.Cubic) || len(s.Cubics) >= b.cubicCap() {
+		return false
+	}
+	if !b.affords(bf.Skill) {
+		if !b.cubicStarved[bf.Skill] {
+			if b.cubicStarved == nil {
+				b.cubicStarved = make(map[int32]bool)
+			}
+			b.cubicStarved[bf.Skill] = true
+			r := b.reagentOf(bf.Skill)
+			b.log.Info("cubic skipped: no reagent", "skill", bf.Skill, "cubic", bf.Cubic, "item", r.item, "needs", r.count, "carried", b.carried(r.item))
+		}
+		return false
+	}
+	delete(b.cubicStarved, bf.Skill)
+	return true
+}
+
+// cubicCap is how many cubics the bot holds at once: one, and one more per
+// level of Cubic Mastery it knows (player/character_cubic.go
+// cubicMaxSlots, cubic.List.AddOrRefresh).
+func (b *Brain) cubicCap() int {
+	return 1 + int(b.world.Skills[skillCubicMastery].Level)
 }
 
 // buffKey is a buff on one target.

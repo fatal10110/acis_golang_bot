@@ -11,7 +11,7 @@ import (
 
 // userInfoPacket writes UserInfo for u; run and walk are the base speeds
 // and mult the movement multiplier (userinfo.go, writeUserInfo).
-func userInfoPacket(u UserInfo, run, walk int32, mult float64, cubics int) []byte {
+func userInfoPacket(u UserInfo, run, walk int32, mult float64) []byte {
 	w := wire.NewPacketWriter(opGameUserInfo)
 	w.WriteInt32(u.Pos.X)
 	w.WriteInt32(u.Pos.Y)
@@ -65,7 +65,7 @@ func userInfoPacket(u UserInfo, run, walk int32, mult float64, cubics int) []byt
 	w.WriteUint8(1)
 	w.WriteInt32(u.PKKills)
 	w.WriteInt32(u.PvPKills)
-	writeCubics(w, cubics)
+	writeCubicIDs(w, u.Cubics)
 	w.WriteUint8(1)
 	w.WriteInt32(u.Abnormal)
 	w.WriteUint8(0)
@@ -216,6 +216,14 @@ var testUserInfo = UserInfo{
 func fillUint16(w *wire.Writer, n int) {
 	for i := range n {
 		w.WriteUint16(uint16(0x100 + i))
+	}
+}
+
+// writeCubicIDs writes a cubic list of ids (userinfo.go CubicIDs).
+func writeCubicIDs(w *wire.Writer, ids []int32) {
+	w.WriteUint16(uint16(len(ids)))
+	for _, id := range ids {
+		w.WriteUint16(uint16(id))
 	}
 }
 

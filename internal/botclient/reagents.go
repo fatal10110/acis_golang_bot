@@ -172,11 +172,37 @@ func (b *Brain) reagentNeeds() []reagentNeed {
 // ReagentCastsMin, ReagentCastsMax): each the list of a spawned merchant
 // sells, up to its max once fewer than its min are carried. A reagent no
 // spawned merchant sells (Crystal D, only the unspawned Sales Cat's) is not
-// bought: the gate keeps its skills silent (affords).
+// bought here: the gate keeps its skills silent (affords), and the market
+// errand buys a cubic summon's from the stores (cubicWants).
 func (b *Brain) reagentWants() []buyRow {
 	var rows []buyRow
 	for _, n := range b.reagentNeeds() {
 		if have := b.carried(n.item); have < n.min && n.max > have && b.cfg.Travel.spawnedSold[n.item] {
+			rows = append(rows, buyRow{Item: n.item, Count: n.max - have})
+		}
+	}
+	return rows
+}
+
+// cubicWants are the reagents of the kit's cubic summons (Buff.Cubic,
+// Crystal: D) no spawned merchant sells, which the market errand buys from
+// players' sell stores in the supplies tier (marketWants): each up to its
+// ReagentCastsMax sum once fewer than its ReagentCastsMin sum are carried,
+// as reagentWants sizes a merchant's. A bot that finds none skips its
+// cubics (cubicDue).
+func (b *Brain) cubicWants() []buyRow {
+	var items []int32
+	for _, bf := range b.build().Kit.Buffs {
+		if r := b.reagentOf(bf.Skill); bf.Cubic != 0 && r.count > 0 {
+			items = append(items, r.item)
+		}
+	}
+	if len(items) == 0 {
+		return nil
+	}
+	var rows []buyRow
+	for _, n := range b.reagentNeeds() {
+		if have := b.carried(n.item); slices.Contains(items, n.item) && have < n.min && n.max > have && !b.cfg.Travel.spawnedSold[n.item] {
 			rows = append(rows, buyRow{Item: n.item, Count: n.max - have})
 		}
 	}

@@ -31,7 +31,7 @@ func versionCheck(dynamic []byte, enabled bool) []byte {
 func userInfo(x, y, z, heading, objectID int32) []byte {
 	u := testUserInfo
 	u.Pos, u.Heading, u.ObjectID = Point{X: x, Y: y, Z: z}, heading, objectID
-	return userInfoPacket(u, 120, 80, 1.3, 0)
+	return userInfoPacket(u, 120, 80, 1.3)
 }
 
 // userInfoHead is the leading part of UserInfo alone: x, y, z, heading,

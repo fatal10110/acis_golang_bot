@@ -140,6 +140,11 @@ type SelfState struct {
 	// its own melee swing in progress ends, postureEnd when its own sit-down
 	// or stand-up ends.
 	castEnd, swingEnd, postureEnd time.Time
+	// Cubics are the ids of the bot's active cubics in grant order
+	// (UserInfo.Cubics): every UserInfo replaces them, and its own death,
+	// which stops every cubic with no packet (network/cubic.go
+	// removeAllCubics), clears them.
+	Cubics []int32
 	// PAtkSpd, CollisionHeight, the combat stats and the base stats are
 	// UserInfo's; every UserInfo replaces them.
 	PAtkSpd                          int32
@@ -967,6 +972,7 @@ func (w *World) applyUserInfo(e UserInfo, now time.Time) {
 	s.Critical, s.MAtk, s.CastSpd, s.MDef = e.Critical, e.MAtk, e.CastSpd, e.MDef
 	s.STR, s.DEX, s.CON, s.INT, s.WIT, s.MEN = e.STR, e.DEX, e.CON, e.INT, e.WIT, e.MEN
 	s.Heading = e.Heading
+	s.Cubics = e.Cubics
 	w.applyClanID(e.ClanID)
 	s.resample(now, e.Pos)
 	delete(w.Objects, e.ObjectID)
@@ -1104,6 +1110,7 @@ func (w *World) applyDie(e Die, now time.Time) {
 		w.Self.Dead = true
 		w.Self.move = stopAt(w.Self.move.at(now))
 		w.Self.castEnd = time.Time{}
+		w.Self.Cubics = nil
 		clear(w.Attackers)
 		w.lastHit = lastHit{}
 		w.Prompts.Restart = RestartPrompt{Open: true, Points: e.Restart, At: now}

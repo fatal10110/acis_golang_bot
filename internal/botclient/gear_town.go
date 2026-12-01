@@ -22,12 +22,26 @@ import "time"
 // keeps the fare from there to one that has, so the purchase does not leave
 // a low-level bot broke in a town it cannot farm from. A goal no town the
 // gatekeepers reach sells (no fare within Travel.MaxPrice, or a bot with
-// karma, which takes no gatekeeper), or sold only in a town with no way
+// karma, which takes no gatekeeper), or sold only in towns with no way
 // back, is not paid.
+//
+// With no gear goal paid, the trip goes to a list's NPC instead: a shadow
+// rental due, then a planned exchange ready (multisellTown, #913, #925).
 func (b *Brain) gearTown() (town Point, paid bool) {
 	if !b.persona.Gear.Buy || b.cfg.Travel == nil {
 		return Point{}, false
 	}
+	if town, paid = b.goalTown(); paid {
+		return town, true
+	}
+	if t, ok := b.multisellTown(); ok {
+		return t, true
+	}
+	return town, false
+}
+
+// goalTown is gearTown for the merchant gear goal alone.
+func (b *Brain) goalTown() (Point, bool) {
 	goal := b.merchantGoal(b.shopGoal())
 	if len(goal) == 0 || !b.loadFits(oneEach(goal)...) {
 		return Point{}, false
@@ -37,32 +51,53 @@ func (b *Brain) gearTown() (town Point, paid bool) {
 		return Point{}, false
 	}
 	left := int64(b.carried(adenaID)) - b.floor(tierGear)
-	near := b.nearestTown(b.world.Self.move.to)
-	sellers := b.goalSellers(goal)
-	if near == nil || b.townSells(*near, sellers) {
+	town, fare, sold := b.tripTown(b.goalSellers(goal))
+	switch {
+	case !sold:
 		return Point{}, left >= price
+	case fare < 0:
+		return Point{}, false
 	}
-	fare, sold := int64(-1), false
+	return town, left-fare >= price
+}
+
+// tripTown is the town a supply trip fetches what sellers sell from
+// (goalSellers' shape: every piece's spawn points) and the gatekeepers'
+// fare there: the zero point and no fare for the town nearest where the
+// bot stands or heads (nearestTown) when it sells everything (townSells),
+// else the town selling it its gatekeepers take the bot to for the least
+// adena (townFare), its way back to a spot of its level (wayBack, #915)
+// counted in the fare: a low-level bot is not left broke in a town it
+// cannot farm from. The fare is below 0, the town the zero point, for no
+// such town within Travel.MaxPrice, none with a way back, or for a bot
+// with karma, which takes no gatekeeper. sold reports whether a town sells it, false too with no
+// town at all.
+func (b *Brain) tripTown(sellers [][]Point) (town Point, fare int64, sold bool) {
+	near := b.nearestTown(b.world.Self.move.to)
+	switch {
+	case near == nil:
+		return Point{}, 0, false
+	case b.townSells(*near, sellers):
+		return Point{}, 0, true
+	}
+	fare = -1
 	for _, t := range b.towns {
 		if !b.townSells(t, sellers) {
 			continue
 		}
 		sold = true
-		if f, ok := b.townFare(*near, t); ok && (fare < 0 || f < fare) {
-			town, fare = t, f
+		f, ok := b.townFare(*near, t)
+		if !ok {
+			continue
+		}
+		if back, ok := b.wayBack(t); ok && (fare < 0 || f+back < fare) {
+			town, fare = t, f+back
 		}
 	}
-	switch {
-	case !sold:
-		return Point{}, left >= price
-	case fare < 0 || b.world.Self.Karma > 0:
-		return Point{}, false
+	if fare < 0 || b.world.Self.Karma > 0 {
+		return Point{}, -1, sold
 	}
-	back, ok := b.wayBack(town)
-	if !ok {
-		return Point{}, false
-	}
-	return town, left-fare-back >= price
+	return town, fare, sold
 }
 
 // goalSellers are, per piece of goal, the spawn points of the merchants
@@ -182,7 +217,8 @@ func (b *Brain) townFares() [][]int64 {
 }
 
 // towardGoal plans the supply trip's gatekeeper trip from where the bot
-// stands to the gear goal's town (supplyTrip.goal) when it stands in none
+// stands to the goal's town (supplyTrip.goal: the gear goal's, gearTown, or
+// the sale scrolls', saleTown) when it stands in none
 // of its towns: the cheapest path whose last teleport lands there
 // (planPath, within Travel.MaxPrice, the adena carried and Travel.Gap). It
 // reports whether it planned one, and makes the goal's town the trip's,

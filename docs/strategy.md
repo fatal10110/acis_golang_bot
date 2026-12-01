@@ -503,8 +503,8 @@ professions): the column lists, per direction, the +1 symbol of each price tier 
 | Row | 3. Opener | 4. Rotation (priority order, gates) | 5. Sustain | 6. Self-buffs and toggles | 7. Rest |
 | --- | --- | --- | --- | --- | --- |
 | PL | 28 Aggression from 400, a pull. | 28 Aggression open; 18 Aura of Hate A≥2; 92 Shield Stun [SHIELD]; 400 Tribunal [SWORD, BLUNT, BIGBLUNT, BIGSWORD] @55; 3 Power Strike [SWORD, BLUNT, BIGSWORD, BIGBLUNT] (fixed); melee. Heals: 262 Holy Blessing under 50 % (party, rule 3 order). | 262 Holy Blessing S<50 (on itself); 70 Drain Health (fixed) S<60; 45 Divine Heal (fixed) S<40; 110 Ultimate Defense S<20 | 82 Majesty, 72 Iron Will @43 (out of combat); 322 Shield Fortress @64 (combat toggle, MP>30) | HP; 226 Relax (base tree) |
-| TK | 28 Aggression from 400, a pull. | 28 Aggression open; 102 Entangle open; 18 Aura of Hate A≥2; 400 Tribunal [SWORD, BLUNT, BIGBLUNT, BIGSWORD] @55; 3 Power Strike (fixed); melee. | 58 Elemental Heal S<50; 110 Ultimate Defense S<20 | 91 Defense Aura, 77 Attack Aura (base); 123 Spirit Barrier; cubics 10 Storm Cubic and 67 Life Cubic @43 (kept up, S17, deferred: no cubics in M10); 288 Guard Stance @43 and 322 Shield Fortress @64 (combat toggles, MP>30) | HP; plain sit |
-| SK | 28 Aggression from 400, a pull. | 28 Aggression open; 70 Drain Health open; 18 Aura of Hate A≥2; 289 Life Leech; 401 Judgment [SWORD, BLUNT, BIGBLUNT, BIGSWORD] @55; 279 Lightning Strike @58; 223 Sting [SWORD, DAGGER, DUAL, BIGSWORD]; 105 Freezing Strike; 3 Power Strike (fixed); melee. | 289 Life Leech S<70; 70 Drain Health S<60; 110 Ultimate Defense S<20 | Auras 91, 77 (base); cubics 33 Phantom Cubic and 22 Vampiric Cubic @43 (kept up, S17, deferred: no cubics in M10); 288 Guard Stance @43 and 322 Shield Fortress @64 (combat toggles, MP>30) | HP; plain sit |
+| TK | 28 Aggression from 400, a pull. | 28 Aggression open; 102 Entangle open; 18 Aura of Hate A≥2; 400 Tribunal [SWORD, BLUNT, BIGBLUNT, BIGSWORD] @55; 3 Power Strike (fixed); melee. | 58 Elemental Heal S<50; 110 Ultimate Defense S<20 | 91 Defense Aura, 77 Attack Aura (base); 123 Spirit Barrier; cubics 10 Storm Cubic and 67 Life Cubic @43 (kept up, S17); 288 Guard Stance @43 and 322 Shield Fortress @64 (combat toggles, MP>30) | HP; plain sit |
+| SK | 28 Aggression from 400, a pull. | 28 Aggression open; 70 Drain Health open; 18 Aura of Hate A≥2; 289 Life Leech; 401 Judgment [SWORD, BLUNT, BIGBLUNT, BIGSWORD] @55; 279 Lightning Strike @58; 223 Sting [SWORD, DAGGER, DUAL, BIGSWORD]; 105 Freezing Strike; 3 Power Strike (fixed); melee. | 289 Life Leech S<70; 70 Drain Health S<60; 110 Ultimate Defense S<20 | Auras 91, 77 (base); cubics 33 Phantom Cubic and 22 Vampiric Cubic @43 (kept up, S17); 288 Guard Stance @43 and 322 Shield Fortress @64 (combat toggles, MP>30) | HP; plain sit |
 | SS | 28 Aggression from 400, a pull. | 28 Aggression open; 102 Entangle open; 3 Power Strike (fixed); melee. | 58 Elemental Heal S<50; 110 Ultimate Defense S<20 | Auras 91, 77 (base); 123 Spirit Barrier; party songs, out of combat: 267 Song of Warding, 268 Song of Wind @46, 269 Song of Hunter @49, 264 Song of Earth @55, 304 Song of Vitality @66 | HP; plain sit |
 | GL | 6 Sonic Blaster @43 C≥2 from 600, a pull; before 43 walks in. | 8 Sonic Focus C<max out of combat; 6 Sonic Blaster @43 open C≥2; 261 Triple Sonic Slash [DUAL] @55 C≥4; 5 Double Sonic Slash [DUAL] @49 C≥3; 9 Sonic Buster @43 A≥2 C≥2; 7 Sonic Storm @49 A≥2 C≥2; 1 Triple Slash [DUAL]; 8 Sonic Focus C<max; melee. | 121 Battle Roar S<30 | 78 War Cry in combat; 297 Duelist Spirit [DUAL] @64 in combat; 256 Accuracy, 312 Vicious Stance and 424 War Frenzy @58 (combat toggles, MP>30) | HP; 226 Relax (base tree) |
 | WL | Walks in. | 48 Thunder Storm [POLE]; 36 Whirlwind [POLE]; 245 Wild Sweep [POLE] A≥2; melee. | 121 Battle Roar S<30; 181 Revival @55 S<15 | 78 War Cry and 421 Fell Swoop [POLE] @58 in combat; 256 Accuracy, 312 Vicious Stance, 422 Polearm Accuracy [POLE] @58 and 424 War Frenzy @58 (combat toggles, MP>30) | HP; 226 Relax (base tree) |
@@ -570,8 +570,8 @@ cast):
 | Row | 8. MPReserve | Sit HP / MP | Stand HP / MP | Critical | Crowded | Outmatched | 10. Spot | 12. Plays like |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | PL | 20 | 35 / 20 | 90 / 80 | 15 | 60 | 30 | tank 1.5 | A holy shield tank: pulls with Aggression, holds a pack with Aura of Hate, heals itself and its party with Holy Blessing. |
-| TK | 25 | 45 / 25 | 90 / 80 | 20 | 75 | 45 | tank 1.5 | An elven tank: Guard Stance and Elemental Heal keep it standing (its Life Cubic once S17 lands). |
-| SK | 25 | 50 / 25 | 95 / 80 | 25 | 80 | 50 | tank 1.5 | A dark tank that drains twice (Drain Health, Life Leech); its cubics wear the target down once S17 lands. |
+| TK | 25 | 45 / 25 | 90 / 80 | 20 | 75 | 45 | tank 1.5 | An elven tank: Guard Stance and Elemental Heal keep it standing (and its Life Cubic). |
+| SK | 25 | 50 / 25 | 95 / 80 | 25 | 80 | 50 | tank 1.5 | A dark tank that drains twice (Drain Health, Life Leech); its cubics wear the target down. |
 | SS | 30 | 45 / 25 | 90 / 80 | 20 | 75 | 45 | normal 2.0 | A singing swordsman: songs up before every pull, a sword and shield in the fight. |
 | GL | 10 | 35 / 20 | 90 / 80 | 15 | 60 | 30 | normal 2.0 | A dual-sword duelist: charges between fights, spends them on Sonic Slashes, Battle Roar when low. |
 | WL | 10 | 35 / 20 | 90 / 80 | 15 | 50 | 25 | normal 2.0 | A polearm sweeper that hits a whole pack with Thunder Storm and Whirlwind. |
@@ -773,8 +773,9 @@ type Build struct {
   Restock sizes at the defaults: Spellsinger 1500 Spirit Ore, Warcryer 1200, Prophet 600,
   Bishop 500, Elven Elder 300; Gladiator 600 Energy Stones, Tyrant 400;
   Spellhowler 100 Cursed Bones (Death Spike; Cema, buy list 73). Crystal D, the cubics' reagent,
-  is sold only by the unspawned Sales Cat: it is never bought and the gate keeps the cubic
-  summons silent (S17, #636, deferred).
+  is sold only by the unspawned Sales Cat: the shop errand never buys it, the market errand buys
+  it from players' sell stores in the supplies tier at the same sizes (TK at 43: 220 / 1100), and
+  a cubic is skipped, logged once, while the bot carries too few (S17, #636).
 - **Role:** `Support` plays for a party: mystics take the healer and buffer professions, fighters
   the tank line where their race has one (Knight, Elven Knight, Palus Knight); the orc and dwarven
   fighters, which have none, take Orc Raider and Scavenger. `Damage` farms alone and takes the
@@ -1116,7 +1117,8 @@ Approved by the owner on 2026-11-24, as proposed (also in `docs/plan.md`, "Owner
 | D24 | May the rewrite change today's behavior? | Yes, per PR: S4 lands behavior-neutral, every later PR states the behavior it changes. |
 
 Second professions (owner, 2026-11-26, epic #624): no cubics in M10 until a Crystal: D-Grade source
-exists (S17 deferred); skill reagents are bought (S13c, an amendment to this plan); Sword Symphony,
+exists (S17 deferred; un-deferred 2026-12-01 once workshops list Crystal D and the market prices
+it, #636); skill reagents are bought (S13c, an amendment to this plan); Sword Symphony,
 Shock Stomp, Focus Attack and Sand Bomb are dropped and Surrender To Fire is cast once per target;
 `ruleCritical` tries Life Leech, Steal Essence, Vampiric Claw and Revival before a potion; named B-
 and A-grade sets are left to the gear model (no follow-up); the servitor issue #592 has no milestone yet.
@@ -1203,7 +1205,7 @@ and A-grade sets are left to the gear model (no follow-up); the servitor issue #
 | S13a (#625) | Second-profession foundation: row start 40, the `(fixed)` tag and its one-way check, `Step.Filler` (charge steps after every attack), `Step.Once`, `critSustain` gains Life Leech, Steal Essence, Vampiric Claw and Revival. | S6b, S7, S8 |
 | S13b (#626) | Second-profession gear and dyes (columns 1, 2, 9 and 11 of the 24 rows): C-grade sets, the 3-slot dye rows. | S13a, S5 |
 | S13c (#627) | Skill reagents (owner amendment, 2026-11-26): the reagent gate and the restock of Spirit Ore, Energy Stones and Cursed Bones (`ReagentCastsMin` 20, `ReagentCastsMax` 100, after potions and shots). | — |
-| S14a (#628) | Tanks PL, TK, SK (TK and SK without cubics). | S13a |
+| S14a (#628) | Tanks PL, TK, SK (TK and SK without cubics, which S17 adds). | S13a |
 | S14b (#629) | Songs and dances SS, BD. | S13a |
 | S14c (#630) | GL, WL, DS, BH. | S13a, S13c |
 | S15a (#631) | Daggers TH, PW, AW; Chameleon Rest from 46. | S13a |
@@ -1211,7 +1213,7 @@ and A-grade sets are left to the gear model (no follow-up); the servitor issue #
 | S15c (#633) | Tyrant TY: force charges, the totem chain. | S13a, S13c |
 | S16a (#634) | Nukers SN, SG, SH and the Warcryer WC. | S13a, S13c |
 | S16b (#635) | Healers and buffers BI, PP, EE, SE: heals from a level, Recharge, member buffs. | S13a, S13c |
-| S17 (#636) | Cubics for TK and SK, deferred (owner, 2026-11-26): no cubics in M10 until a Crystal: D-Grade source exists. | S14a, S13c, a crystal source |
+| S17 (#636) | Cubics for TK and SK: UserInfo's cubic ids, cubic buffs kept up under the Cubic Mastery cap, Crystal D bought from stores (owner, 2026-12-01: un-deferred once a source existed). | S14a, S13c, a crystal source |
 | M10 (#592) | Servitor lines with summon control (D51); plan: [`servitors.md`](servitors.md); the five rows #761, the corpse rule #762. | #757-#760 |
 
 Most urgent: S1, S2 and S4 unblock everything; S6 and S6b give half the bots their skills.
@@ -1234,5 +1236,5 @@ Most urgent: S1, S2 and S4 unblock everything; S6 and S6b give half the bots the
 
 ## Gaps
 
-- Second-profession rows: S13a-S17 (epic #624, #625-#636); S17 cubics deferred until a Crystal: D-Grade source exists; servitor professions: #592, a later milestone (D23).
+- Second-profession rows: S13a-S17 (epic #624, #625-#636); S17 cubics, un-deferred 2026-12-01 (Crystal D from stores); servitor professions: #592, a later milestone (D23).
 - Kiting (step back from a melee monster) is out of scope.

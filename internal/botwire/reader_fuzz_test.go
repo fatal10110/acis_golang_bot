@@ -19,7 +19,7 @@ func FuzzDecodeEvent(f *testing.F) {
 	f.Add(packet(OpGameTeleportToLocation, 1, 2, 3, 4))
 	f.Add(packet(OpGameLeaveWorld))
 	f.Add([]byte{OpGameUserInfo, 1})
-	f.Add(userInfoPacket(testUserInfo, 120, 80, 1.3, 2))
+	f.Add(userInfoPacket(withCubics(testUserInfo, 1, 3), 120, 80, 1.3))
 	f.Add(charInfoPacket(testCharInfo, 120, 80, 1.3, 1))
 	f.Add(npcInfoPacket(testNPCInfo, 130, 40, 1.5))
 	f.Add(packet(OpGameStatusUpdate, 7, 2, 9, 300, 18, 333))
