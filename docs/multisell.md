@@ -213,6 +213,14 @@ the inventory change and "Successfully traded".
   for the session, like `gear.refused`. No answer within a bounded wait means a silent drop: the
   driver re-opens the list through the page at most once, then gives up and marks it refused.
 
+The driver is `multisellTrip` (`internal/botclient/multisell_trip.go`, MS2 #887); the priest stop
+runs on it. A choice is confirmed by the `InventoryUpdate` reporting one of its products, so the
+next choice counts on the server's holdings; "Successfully traded" (1656) without that update
+counts as confirmed once the wait is over, and is never re-opened as a drop. The refusals are
+system messages 422, 129, 1036, 212, 236, 1860 and 351 (`requestMultiSellChoose`). Pages are
+taken only for the asked wire id, in page order, row ids rising; a list missing a page is never
+traded and its wait runs out like a drop.
+
 ### 6. Pacing
 
 | Sender | Limit that bounds it |
