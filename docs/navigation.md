@@ -1043,6 +1043,12 @@ world units):
   landing nearest hz509 of #809 (-79912,250104) holds none. `TestOwnerSwimAshore` (local only:
   `BOT_NAV_GEODATA`, `BOT_NAV_GEOENGINE`, `BOT_NAV_GEODATA_CACHE`, `BOT_NAV_CACHE`,
   `BOT_NAV_DATAPACK`) starts the three bots of #809 where the home run left them.
+- **Clicks** (#884): the server walks an attack approach or a pick-up straight, unchecked, so the
+  bot sends one only when that line ends dry and swims no longer than `Swim` on the way
+  (`walker.wetLine` in `lineOpen` and `pickUpOpen`, measured as `LongestSwim` measures a route).
+  Otherwise it walks to a stand point, which keeps out of wet cells, or gives the target up: a
+  monster in the sea is blacklisted, an item in it is left. A pick-up within `pickupStand` sends no
+  walk and is not checked. The swim-out above stays the only swim past a breath.
 - **Spots**: no farmer can hold a spot whose centre snaps to a wet cell (`Planner.WetAt`), so with
   the navigation loaded the spot registry leaves those out at start (`Nav.DrySpots`, #275) and logs
   how many (`wet_dropped`): 120 of 4664 on the owner's data, 113 of them region 21_24's sea floor,

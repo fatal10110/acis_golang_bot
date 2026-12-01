@@ -1132,20 +1132,53 @@ func (b *Brain) talkBlocked() {
 
 // lineOpen reports whether the straight line from the bot at from to a
 // target at to holds for the server's straight, un-routed walks (a click on
-// a creature or NPC, MoveToPawn): CanMove and the step-chain check. Without
-// geodata there is nothing to check against: the bot acts as it would.
+// a creature or NPC, MoveToPawn): CanMove and the step-chain check, and the
+// line keeps out of water (wetLine). Without geodata there is nothing to
+// check against: the bot acts as it would.
 func (w *walker) lineOpen(from, to Point) bool {
 	if w.nav == nil {
 		return true
 	}
-	a, b := toLoc(from), toLoc(to)
-	if c, ok := w.plan.Locate(b); ok {
-		b.Z = int(c.Z)
+	a, b := w.onFloor(from), w.onFloor(to)
+	return !w.wetLine(a, b, to) && w.segmentOK(fromLoc(a), fromLoc(b))
+}
+
+// onFloor is p on the floor the plan locates under it, p as is where none.
+func (w *walker) onFloor(p Point) location.Location {
+	l := toLoc(p)
+	if c, ok := w.plan.Locate(l); ok {
+		l.Z = int(c.Z)
 	}
-	if c, ok := w.plan.Locate(a); ok {
-		a.Z = int(c.Z)
+	return l
+}
+
+// chaseWet reports whether the server's follow of an attacked target, from
+// the bot at from to the target now at to, walks into water as wetLine
+// tells (#884): the target stepped in after the attack went out, and the
+// server's MoveToPawn chase has no breath limit. Without geodata it is false.
+func (w *walker) chaseWet(from, to Point) bool {
+	if w.nav == nil {
+		return false
 	}
-	return w.segmentOK(fromLoc(a), fromLoc(b))
+	return w.wetLine(w.onFloor(from), w.onFloor(to), to)
+}
+
+// wetLine reports whether the server's straight walk from a to b, both on
+// their floors, ends in water or swims longer than one breath (plan.Swim) on
+// the way, the in-water part measured as LongestSwim measures a route (#884):
+// the walker keeps its routes out of water but for one-breath swim legs, and
+// a click the server walks straight must not take the bot further out. raw
+// is the target as seen, which a swimming one holds above its floor; the
+// walk ends in water when either lies in a zone. Without water it is false.
+func (w *walker) wetLine(a, b location.Location, raw Point) bool {
+	water := w.plan.Water
+	if water == nil {
+		return false
+	}
+	if water.Contains(b.X, b.Y, b.Z) || water.Contains(int(raw.X), int(raw.Y), int(raw.Z)) {
+		return true
+	}
+	return w.plan.LongestSwim([]location.Location{a, b}) > w.plan.Swim
 }
 
 // sightOpen reports whether the bot at from sees a target of collision
@@ -1167,7 +1200,10 @@ func (w *walker) sightOpen(from, to Point, height float64) bool {
 // must also lie in the bot's SCC: a straight walk down a ledge or into a
 // pit would leave it on ground its walks never climb back from (#278). An
 // item whose membership the hierarchy cannot tell is left to the straight
-// check. Without geodata it is true.
+// check. A walk onto an item in water, or one that swims past a breath on
+// the way, never goes out either (wetLine, #884): the bot picks it up from a
+// dry stand point within pickupStand or gives it up. Without geodata it is
+// true.
 func (w *walker) pickUpOpen(from, item Point) bool {
 	if w.nav == nil {
 		return true
@@ -1180,11 +1216,18 @@ func (w *walker) pickUpOpen(from, item Point) bool {
 	if !w.segmentOK(fromLoc(a), item) {
 		return false
 	}
-	if !located || within3(fromLoc(a), item, pickupStand) {
+	if within3(fromLoc(a), item, pickupStand) {
 		return true
 	}
 	ic, ok := w.plan.Locate(toLoc(item))
-	if !ok {
+	end := toLoc(item)
+	if ok {
+		end.Z = int(ic.Z)
+	}
+	if w.wetLine(a, end, item) {
+		return false
+	}
+	if !located || !ok {
 		return true
 	}
 	h := w.nav.Hier
