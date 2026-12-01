@@ -501,14 +501,16 @@ func (b *Brain) startShop(now time.Time) bool {
 	}
 	// within reports whether a merchant spawned at at is in the visit's
 	// reach: within Reach of the bot, or, in a town, of its gatekeeper,
-	// the reach the gear goal's town was picked by (townSells).
+	// the reach the gear goal's town was picked by (townSells), and one a
+	// member of a player's party may walk to (spawnWalk).
 	reach := int64(p.Reach) * int64(p.Reach)
 	town := b.nearestTown(from)
 	if town != nil && dist2D(from, *town) > storeTownRadius {
 		town = nil
 	}
+	walk := b.spawnWalk(now)
 	within := func(at Point) bool {
-		return dist2(from, at) <= reach || town != nil && dist2(*town, at) <= reach
+		return (dist2(from, at) <= reach || town != nil && dist2(*town, at) <= reach) && walk(at)
 	}
 	pick := func(need []buyRow, anyMerchant bool) (best shopVisit) {
 		bestDist := int64(math.MaxInt64)

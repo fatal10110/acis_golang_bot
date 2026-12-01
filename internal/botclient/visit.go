@@ -92,8 +92,15 @@ func (v *npcVisit) page(ev NpcHtmlMessage) bool {
 // reporting whether there is one. A member of a party other than its own
 // bot party (inBotParty) stays with its party and a bot told to follow
 // stays with its commander: neither walks to an NPC out of sight
-// (docs/parties/members.md, "Errands in a bot party").
+// (docs/parties/members.md, "Errands in a bot party"), but for a member of
+// a player's party standing in its leader's town, which walks to any of
+// that town's (spawnWalk); one whose leader left its town visits none
+// (#941).
 func (b *Brain) pickVisit(npcs []int32, reach int32, now time.Time) (npcVisit, bool) {
+	leash := b.townLeash(now)
+	if leash == leashLeft {
+		return npcVisit{}, false
+	}
 	from := b.world.Self.Position(now)
 	var best npcVisit
 	bestDist := int64(math.MaxInt64)
@@ -105,11 +112,12 @@ func (b *Brain) pickVisit(npcs []int32, reach int32, now time.Time) (npcVisit, b
 			}
 		}
 	}
-	if !best.active() && b.cfg.Travel != nil && (!b.world.Party.In() || b.inBotParty()) && b.orders.follow == 0 {
+	if !best.active() && b.cfg.Travel != nil && ((!b.world.Party.In() || b.inBotParty()) && b.orders.follow == 0 || leash == leashTown) {
 		r := int64(reach) * int64(reach)
+		walk := b.spawnWalk(now)
 		for _, npcID := range npcs {
 			for _, at := range b.cfg.Travel.spawns[npcID] {
-				if d := dist2(from, at); d <= r && d < bestDist {
+				if d := dist2(from, at); d <= r && d < bestDist && walk(at) {
 					best, bestDist = npcVisit{npcID: npcID, at: at}, d
 				}
 			}

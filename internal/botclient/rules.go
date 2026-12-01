@@ -582,7 +582,9 @@ type rule struct {
 	karma bool
 	// stays marks an errand a buffer staying with its bot party skips
 	// (bufferStays, #949): one that would walk it away from the party
-	// farming out of town. One under way finishes.
+	// farming out of town. One under way finishes. A member of a player's
+	// party skips them too once its leader left its town (playerTownTick,
+	// #941), its errands dropped after the step in flight.
 	stays bool
 	// stop gives back what the rule holds in a registry shared with other
 	// bots (a spot, a store place, a party claim, a craft board entry) when
@@ -802,6 +804,7 @@ func (b *Brain) decide(now time.Time) (string, Action) {
 	b.carryTick(now)
 	b.headBackTick(now)
 	karma, stays := b.world.Self.Karma > 0, b.bufferStays(now)
+	stays = b.playerTownTick(now) || stays
 	for _, r := range rules {
 		if karma && r.karma || stays && r.stays {
 			continue
