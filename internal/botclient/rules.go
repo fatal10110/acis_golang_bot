@@ -580,6 +580,10 @@ type rule struct {
 	// it (folk_bypass.go, players.properties KarmaPlayerCanShop, CanUseGK).
 	// Its hunts are ruleHunt's own gate.
 	karma bool
+	// stays marks an errand a buffer staying with its bot party skips
+	// (bufferStays, #949): one that would walk it away from the party
+	// farming out of town. One under way finishes.
+	stays bool
 	// stop gives back what the rule holds in a registry shared with other
 	// bots (a spot, a store place, a party claim, a craft board entry) when
 	// Run ends. Run calls it on every playRules row, karma or not.
@@ -671,6 +675,11 @@ type rule struct {
 // holds them, and the fight against the party's enemy (the enemy healer
 // first), right after "sweep": "outnumbered" leaves its target to it once
 // past its flee, and it goes ahead of "attacked" and "assist".
+// "combat rebuff" renews a buffer's kit buffs between swings in a long
+// fight, ahead of "attacked" (which holds every turn in combat) and only
+// while nothing hits it; "buff reach" walks a buffer to a member out of its
+// buffs' reach, right after "rebuff"; the errands marked stays wait while a
+// buffer stays with its bot party (party_buffer.go, #949).
 // "olympiad" is MayFight rule 0's fight, right after "duel"; "olympiad
 // wait" holds every rule after the rest and buff rules in an Olympiad match
 // and on its waiting list; "olympiad entry" is the registration errand
@@ -699,6 +708,7 @@ var playRules = []rule{
 	{name: "shots", run: (*Brain).ruleShots},
 	{name: "overweight", run: (*Brain).ruleOverweight},
 	{name: "arena leave", run: (*Brain).ruleArenaLeave},
+	{name: "combat rebuff", run: (*Brain).ruleCombatRebuff},
 	{name: "attacked", run: (*Brain).ruleAttacked},
 	{name: "siege leave", run: (*Brain).ruleSiegeLeave},
 	{name: "overweight hold", run: (*Brain).ruleOverweightHold},
@@ -706,6 +716,7 @@ var playRules = []rule{
 	{name: "rest", run: (*Brain).ruleRest},
 	{name: "summon", run: (*Brain).ruleSummon},
 	{name: "rebuff", run: (*Brain).ruleRebuff},
+	{name: "buff reach", run: (*Brain).ruleBuffReach},
 	{name: "buffpotion", run: (*Brain).ruleBuffPotion},
 	{name: "olympiad wait", run: (*Brain).ruleOlympiadWait},
 	{name: "arena fight", run: (*Brain).ruleArenaFight},
@@ -721,14 +732,14 @@ var playRules = []rule{
 	{name: "assist", run: (*Brain).ruleAssist},
 	{name: "classchange", run: (*Brain).ruleClassChange, karma: true},
 	{name: "olympiad entry", run: (*Brain).ruleOlympiadEntry},
-	{name: "train", run: (*Brain).ruleTrain, karma: true},
-	{name: "gear", run: (*Brain).ruleGear, karma: true},
-	{name: "market", run: (*Brain).ruleMarket, karma: true},
-	{name: "shop", run: (*Brain).ruleShop, karma: true},
-	{name: "shadow", run: (*Brain).ruleShadow, karma: true},
-	{name: "exchange", run: (*Brain).ruleExchange, karma: true},
-	{name: "dyes", run: (*Brain).ruleDyes, karma: true},
-	{name: "warehouse", run: (*Brain).ruleWarehouse, karma: true},
+	{name: "train", run: (*Brain).ruleTrain, karma: true, stays: true},
+	{name: "gear", run: (*Brain).ruleGear, karma: true, stays: true},
+	{name: "market", run: (*Brain).ruleMarket, karma: true, stays: true},
+	{name: "shop", run: (*Brain).ruleShop, karma: true, stays: true},
+	{name: "shadow", run: (*Brain).ruleShadow, karma: true, stays: true},
+	{name: "exchange", run: (*Brain).ruleExchange, karma: true, stays: true},
+	{name: "dyes", run: (*Brain).ruleDyes, karma: true, stays: true},
+	{name: "warehouse", run: (*Brain).ruleWarehouse, karma: true, stays: true},
 	{name: "enchant", run: (*Brain).ruleEnchant},
 	{name: "member", run: (*Brain).ruleMember, karma: true},
 	{name: "recipe", run: (*Brain).ruleRecipe, karma: true},
@@ -788,9 +799,9 @@ func (b *Brain) decide(now time.Time) (string, Action) {
 	b.karmaTick(now)
 	b.partyStrandTick(now)
 	b.headBackTick(now)
-	karma := b.world.Self.Karma > 0
+	karma, stays := b.world.Self.Karma > 0, b.bufferStays(now)
 	for _, r := range rules {
-		if karma && r.karma {
+		if karma && r.karma || stays && r.stays {
 			continue
 		}
 		if a, ok := r.run(b, now); ok {

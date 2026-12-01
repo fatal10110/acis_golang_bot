@@ -122,10 +122,15 @@ func (b *Brain) leadsBotMembers() bool {
 }
 
 // gathering reports whether the leader at its spot holds its next farm
-// target for a bot member behind (memberBehind): at most GatherWait from
-// when the member fell behind.
+// target for a bot member behind (memberBehind), or for a buff of a buffer
+// member due on the party (slotBuffsDue, #949): each at most GatherWait from
+// when it began, on a clock of its own, so a buff that never lands ends
+// only its own hold.
 func (b *Brain) gathering(now time.Time) bool {
-	return b.gatherHold(&b.spot.gatherSince, now)
+	v := &b.spot
+	behind := b.gatherHold(&v.gatherSince, now)
+	due := b.holdSince(b.leadsBotParty() && b.slotBuffsDue(b.cfg.link.party, now), &v.buffSince, now)
+	return behind || due
 }
 
 // gatherHold reports whether the leader holds for a bot member behind
@@ -157,15 +162,21 @@ func (b *Brain) memberBehind(now time.Time, pol LeadPolicy) bool {
 }
 
 // botsBehind reports whether a living party member slot names is farther
-// from from than GatherRange and no farther than FarAway: where it is in
-// sight, else where it was last reported (PartyMemberPosition, every 12 s).
-// A member neither in sight nor reported yet, or dead, holds nothing.
+// from from than GatherRange, a buffer (bufferMate) than partyBuffReach
+// (#949), and no farther than FarAway: where it is in sight, else where it
+// was last reported (PartyMemberPosition, every 12 s). A member neither in
+// sight nor reported yet, or dead, holds nothing.
 func (b *Brain) botsBehind(slot Command, from Point, now time.Time, pol LeadPolicy) bool {
-	near, far := int64(pol.GatherRange)*int64(pol.GatherRange), int64(pol.FarAway)*int64(pol.FarAway)
+	far := int64(pol.FarAway) * int64(pol.FarAway)
 	for id, m := range b.world.Party.Members {
 		if !slotNames(slot, m.Name) || m.HP <= 0 {
 			continue
 		}
+		near := int64(pol.GatherRange)
+		if bufferMate(m) {
+			near = min(near, partyBuffReach)
+		}
+		near *= near
 		pos := m.Pos
 		if o := b.world.Objects[id]; o != nil {
 			if o.Dead {

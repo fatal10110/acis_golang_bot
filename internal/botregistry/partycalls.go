@@ -45,6 +45,9 @@ type PartyBot struct {
 	Town *botclient.Point
 	// TownName is the name of Town, "" for none or an unnamed town.
 	TownName string
+	// MissingBuffs are the kit buffs its party's buffers miss on it, by
+	// skill id, ascending (botclient.Status.BuffsMissing, #949).
+	MissingBuffs []int32
 }
 
 // PartyInfo is one bot party of the organizer.
@@ -63,6 +66,9 @@ type PartyInfo struct {
 	FormedAt time.Time
 	Pinned   bool
 	Group    string
+	// BuffsLapsed counts the kit buffs its buffers put on members that
+	// lapsed within the last hour (botclient.Status.BuffsLapsed).
+	BuffsLapsed int
 }
 
 // Parties is the organizer's view: the auto switch, every party and the
@@ -110,6 +116,7 @@ func (s *Supervisor) parties() Parties {
 				}
 			}
 		}
+		partyBuffs(&info, s.snapshot)
 		if pt.State != botparty.Broken {
 			inParty[pt.Leader.Account] = true
 			for _, m := range pt.Members {
@@ -127,6 +134,34 @@ func (s *Supervisor) parties() Parties {
 		out.Free = append(out.Free, s.partyBot(b.Account))
 	}
 	return out
+}
+
+// partyBuffs fills info's missing kit buffs per bot and its lapsed buffs
+// from the snapshots of its bots (snapshot, by account): each buffer
+// reports what it misses on each member by name
+// (botclient.Status.BuffsMissing).
+func partyBuffs(info *PartyInfo, snapshot func(account string) (botclient.Status, bool)) {
+	bots := []*PartyBot{&info.Leader}
+	for i := range info.Members {
+		bots = append(bots, &info.Members[i])
+	}
+	missing := make(map[string][]int32)
+	for _, pb := range bots {
+		v, ok := snapshot(pb.Account)
+		if !ok {
+			continue
+		}
+		info.BuffsLapsed += v.BuffsLapsed
+		for name, skills := range v.BuffsMissing {
+			missing[name] = append(missing[name], skills...)
+		}
+	}
+	for _, pb := range bots {
+		if l := missing[pb.Character]; len(l) > 0 {
+			slices.Sort(l)
+			pb.MissingBuffs = slices.Compact(l)
+		}
+	}
 }
 
 // snapshot is the latest snapshot of account's live run.

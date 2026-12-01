@@ -161,6 +161,12 @@ type Status struct {
 	// mystic, Cleric, Elven Oracle or Shillien Oracle line, 1229 for an
 	// Orc Shaman line. Between sessions it keeps the last session's.
 	Heals bool
+	// BuffsMissing are a buffer's kit buffs missing on each member of its
+	// party, itself included, by name (buffsMissing); nil for a bot that is
+	// no buffer or in no party. BuffsLapsed counts the kit buffs it put on
+	// members that lapsed within the last hour (buffLapseEvent).
+	BuffsMissing map[string][]int32
+	BuffsLapsed  int
 	// Ledger is the bot's valuables ledger, by template and enchant, as its
 	// owner keeps it across process restarts (BotConfig.Ledger): the last
 	// session's between sessions, the restored one before the first.
@@ -272,6 +278,7 @@ func (b *Brain) publishStatus(now time.Time, force bool) {
 	b.townStatus(&st)
 	st.ClanID, st.ClanLeader = w.Clan.ID, w.Clan.Leader
 	st.Heals = rowHeals(s.ClassID, w.Skills)
+	st.BuffsMissing, st.BuffsLapsed = b.buffsMissing(now), len(b.lapsesWithin(now))
 	st.Crafter = b.crafterStatus(now)
 	st.Build = nil
 	if b.persona.Role != RoleNone {

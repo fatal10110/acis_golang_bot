@@ -59,7 +59,7 @@ Members also start fights (`party_pull.go`):
 
 | Event | What the bots do |
 | --- | --- |
-| A member dies | A Support member with Resurrection (Cleric, Elven Oracle, Shillien Oracle, from 20) casts it out of combat on a dead member in sight, the leader first (a new rule `raise` after `heal`; 1016 joins their learn tables, P3). The dead bot accepts (`AcceptResurrection`) within `ResurrectWait` (2 min in a party). Unraised, it restarts in the village and follows the leader's reported position back. |
+| A member dies | A Support member with Resurrection (Cleric, Elven Oracle, Shillien Oracle, from 20) casts it out of combat on a dead member in sight, the leader first (a new rule `raise` after `heal`; 1016 joins their learn tables, P3). The dead bot accepts (`AcceptResurrection`) within `ResurrectWait` (2 min in a party). Unraised, it restarts in the village and follows the leader's reported position back. Its death strips its effects (`StopOnDeath`, then an empty `PartySpelled`), so every kit buff is due on it again: once raised in reach, or back in reach after its walk, a buffer heals it first while it is under the heal's HP, then rebuffs it in kit order, and the leader starts no fresh pull meanwhile ([buffers](#buffers)). |
 | The leader dies | Members sit by the body as today (`byLeaderBody`), and a raiser raises it. Unraised, the leader restarts in the village (a teleport). |
 | The leader teleports away (a restart, its supply trip) | The member skips `ruleLeader`'s wait, whisper and `/unstuck`, and starts its own supply trip when it has a Scroll of Escape and nothing attacks it, else walks to the leader's last reported position. `supplyDue` (`supplytrip.go:322-324`) needs a spot farmed, held or beside (`farming()`, `spots.go:229`), and reached, so P2b adds a trip cause, the bot leader's teleport, for a `join` member with no spot, skipping that test; the trip is today's. The gather gate holds the leader at its next spot. |
 | The leader teleports by gatekeeper (#397) | A member that saw the jump from a gatekeeper to one of its destinations takes the same destination of the same gatekeeper and pays its own fee, under rule `travel`, skipping the answer above; short of the fee (or past `MaxPrice`, or with karma), short of the fee plus its way back from a landing with no spot of its level within Wander to a town that has one (`wayBack`, #915), or refused, it leaves the party cleanly: slot cleared (`left`), withdrawal, no whisper or `/unstuck`. The leader gathers it before and regroups it after ([gatekeeper trip](spots.md#gatekeeper-trip)). |
@@ -68,6 +68,46 @@ Members also start fights (`party_pull.go`):
 | A member falls behind | Out of the 1500 party range for `BehindFor` (10 min): dropped, ousted, the pair banned for `RePairAfter` (30 min) ([organizer](organizer.md#breaks-and-drops)). |
 | A member logs out | The server takes it out (a party of two disperses). Its slot stays with its `Bot`; the leader re-invites it, `InviteRetry` after it left at the earliest; a new run gets the slot from the organizer, which keeps its place for `LeaderGone`. |
 | The leader logs out | The server hands the party to the first other member. A bot made leader of bots leaves, dispersing it; the members keep their slot in the join hold until re-invited. A party a player now leads is the player's ([players](players.md#handover-to-a-player)). After `LeaderGone` the organizer frees the members that kept their slot. |
+
+## Buffers
+
+A buffer is a member whose kit puts a buff on other members (a kit buff neither `Self` nor a cubic;
+#949, owner report 2026-12-01: buffers always set and renew buffs). Another bot cannot read its
+persona, so the leader and the pulling members take a bot member of the slot for a buffer when its
+class's Support kit at its level (`classBuffs`) has such a buff; a Damage persona of such a class
+costs at most one `GatherWait`.
+
+- **It stays.** A `join` buffer of its bot party, not leading, skips the errands that would walk it
+  away from the party (`stays` rows: train, gear, market, shop, shadow, exchange, dyes, warehouse)
+  while it and its leader are out of town; in town, or once its leader is, it takes them. One under
+  way finishes. The class change (D15), the supply trip (consumables, potions, load) and the death
+  penalty's Scroll: Recovery are not held. "The leader waits" (resting) is not read: a member cannot
+  see the leader's hold.
+- **No unbuffed pulls.** The gather gate holds for a buffer farther than `partyBuffReach` (1000, the
+  chants' radius) from the leader, not only `GatherRange`, still not beyond `FarAway`; and while a
+  buff a living buffer of the slot casts is due (`buffDue`: missing, or under `RebuffBefore`) on the
+  leader or a living bot member of the slot, the leader picks no fresh farm target and a Damage
+  member starts no fresh pull (`pullGathering`, #938). Each hold lasts at most `GatherWait` on a
+  clock of its own, so a buff that never lands (unlearned, refused) ends only its own hold.
+- **It reaches due members.** Out of combat, a `join` buffer not leading, under no order and on no
+  errand or party trip, walks toward the first member (by object id) on whom a kit buff is due but
+  out of reach: a Party buff past `partyBuffReach`, or any buff with the member out of sight (its
+  `PartyMemberPosition` report), within `GatherRange` plus `partyBuffReach` (2200) of it; a member
+  farther is behind, and the gather brings it in. The walk (rule `buff reach`, after `rebuff`) ends
+  `partyBuffReach`/2 from the member, re-aims when it moved past `Follow.Repath`, and an unreachable
+  one holds the next for `buffRetry`; rule `rebuff` casts once the member is in reach.
+- **Long fights.** In combat a buffer in a party renews kit buffs between swings (rule `combat
+  rebuff`, ahead of `attacked`): only while nothing hits it, no cast is in flight, it stands, and its
+  MP is at or above `SitMP` (the heals' reserve). Toggles, Idle steps and servitor buffs wait for the
+  fight's end. Rule `heal` still runs first.
+- **Panel and metric.** Each buffer publishes the kit buffs it knows that are missing on each member
+  (by stack type: `buffDue` with no `RebuffBefore`) and the kit buffs it put on members that lapsed
+  (its last list held the buff, the next does not: expiry or a death) within the last hour; the
+  panel's party view merges them (`missing_buffs` per bot, `buffs_lapsed_hour` per party) and the
+  snapshot counts `party_buffs_lapsed_total`. Two buffers of one kit count a lapse twice.
+
+Pacing: the casts are rule `rebuff`'s (one at a time, `castReady`, `buffRetry` per buff and target,
+the frame pacer); the walks are the walker's. No new packet.
 
 ## Errands in a bot party
 
@@ -78,7 +118,8 @@ both read `b.world.Party.In() && !b.inBotParty()`; the `orders.follow` gate stay
 run before `leader` and `follow` (`rules.go:494-507`). Members follow a walking leader by the
 window's positions (`follow.go:154-161`) and take their own errands in town; a member walks within
 the rule's reach (8000: `TrainerReach`, `rules.go:239`; `Reach`, `classchange.go:83`, `dyes.go:77`)
-and back, under the gather gate and `BehindFor`.
+and back, under the gather gate and `BehindFor`. A buffer's own errands wait for town
+([buffers](#buffers)).
 
 ## Join hold
 

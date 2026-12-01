@@ -310,6 +310,14 @@ type Brain struct {
 	// pullGatherSince is when a bot member of the party fell behind the
 	// leader, holding the bot's fresh pulls (pullGathering); zero for none.
 	pullGatherSince time.Time
+	// pullBuffSince is when a buff of a buffer member fell due on the
+	// party, holding the bot's fresh pulls (pullGathering); zero for none.
+	pullBuffSince time.Time
+	// buffWalk is the buffer's walk to a member out of reach
+	// (ruleBuffReach); buffLapses when the kit buffs it put on members
+	// lapsed within buffLapseWindow, oldest first (buffLapseEvent).
+	buffWalk   buffWalk
+	buffLapses []time.Time
 	// buffedAt is when the bot last cast each buff on each target
 	// (buffRetry).
 	buffedAt map[buffKey]time.Time
@@ -675,6 +683,9 @@ func (b *Brain) handle(batch []Event, now time.Time) error {
 		// raised death penalty.
 		penalty := b.deathLog(ev, now)
 		b.recordDeath(ev, now)
+		// Before Apply: a PartySpelled replaces the list the lapses are
+		// read from.
+		b.buffLapseEvent(ev, now)
 		b.world.Apply(ev, now)
 		if !b.world.Self.Dead {
 			// A dead bot's HP 0 and corpse Z start no new life's trail

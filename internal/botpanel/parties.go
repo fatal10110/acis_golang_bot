@@ -23,6 +23,9 @@ type partyBotView struct {
 	Slot      string `json:"slot,omitempty"`
 	Town      *point `json:"town,omitempty"`
 	TownName  string `json:"town_name,omitempty"`
+	// MissingBuffs are the skill ids of the kit buffs its party's buffers
+	// miss on it (#949).
+	MissingBuffs []int32 `json:"missing_buffs,omitempty"`
 }
 
 // partyView is a bot party (botregistry.PartyInfo).
@@ -38,6 +41,9 @@ type partyView struct {
 	FormedAt time.Time      `json:"formed_at"`
 	Pinned   bool           `json:"pinned"`
 	Group    string         `json:"group,omitempty"`
+	// BuffsLapsed counts its buffers' kit buffs that lapsed on members
+	// within the last hour (#949).
+	BuffsLapsed int `json:"buffs_lapsed_hour"`
 }
 
 // partiesView is the organizer's view (botregistry.Parties).
@@ -50,7 +56,7 @@ type partiesView struct {
 func partyBotOf(b botregistry.PartyBot) partyBotView {
 	v := partyBotView{
 		Account: b.Account, Character: b.Character, ClassID: b.ClassID, Level: b.Level, Preset: b.Preset,
-		Role: b.Role, Online: b.Online, Slot: b.Slot, TownName: b.TownName,
+		Role: b.Role, Online: b.Online, Slot: b.Slot, TownName: b.TownName, MissingBuffs: b.MissingBuffs,
 	}
 	if b.Town != nil {
 		t := point(*b.Town)
@@ -76,7 +82,7 @@ func partiesOf(ps botregistry.Parties) partiesView {
 		}
 		v.Parties = append(v.Parties, partyView{
 			ID: p.ID, Leader: partyBotOf(p.Leader), Members: partyBotsOf(p.Members), Players: players, Spot: p.Spot,
-			State: p.State, Why: p.Why, Since: p.Since, FormedAt: p.FormedAt, Pinned: p.Pinned, Group: p.Group,
+			State: p.State, Why: p.Why, Since: p.Since, FormedAt: p.FormedAt, Pinned: p.Pinned, Group: p.Group, BuffsLapsed: p.BuffsLapsed,
 		})
 	}
 	return v

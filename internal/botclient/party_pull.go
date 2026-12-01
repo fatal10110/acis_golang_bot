@@ -195,10 +195,14 @@ func (b *Brain) mayPull(id int32, lead Point, now time.Time) bool {
 // pullGathering reports whether a member of a bot party holds its fresh
 // pulls the way its leader holds its farm target (gathering): a bot member
 // of the slot farther than GatherRange from the leader at lead, at most
-// GatherWait from when it fell behind. The member cannot read the leader's
-// hold, so it measures from the leader's position itself.
+// GatherWait from when it fell behind; and a buff of a buffer member of
+// the slot due on the party (slotBuffsDue, #949), at most GatherWait on a
+// clock of its own. The member cannot read the leader's hold, so it
+// measures from the leader's position itself.
 func (b *Brain) pullGathering(lead Point, now time.Time) bool {
 	l := b.cfg.link
-	behind := l != nil && l.party.Kind == CommandJoin && b.botsBehind(l.party, lead, now, b.persona.Lead.withDefaults())
-	return b.holdSince(behind, &b.pullGatherSince, now)
+	slot := l != nil && l.party.Kind == CommandJoin
+	behind := b.holdSince(slot && b.botsBehind(l.party, lead, now, b.persona.Lead.withDefaults()), &b.pullGatherSince, now)
+	due := b.holdSince(slot && b.slotBuffsDue(l.party, now), &b.pullBuffSince, now)
+	return behind || due
 }
