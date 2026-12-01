@@ -682,12 +682,16 @@ var learnLasting = []int32{
 
 // learnable reports whether the bot can register recipe id: not in the
 // book, its craft at the recipe's level or above, a place left on its page.
-func (b *Brain) learnable(id int32) bool {
+func (b *Brain) learnable(id int32) bool { return b.learnableBy(id, 0) }
+
+// learnableBy is learnable with the craft ahead levels higher: a recipe up
+// to ahead levels above the craft passes.
+func (b *Brain) learnableBy(id, ahead int32) bool {
 	r, book := b.cfg.Travel.recipes[id], &b.world.Recipes
 	dwarven, common := b.bookRoom()
 	lvl, page, room := b.world.Skills[skillCommonCraft].Level, len(book.Common), common
 	if r.Dwarven {
 		lvl, page, room = b.world.Skills[skillCreateItem].Level, len(book.Dwarven), dwarven
 	}
-	return !book.Has(id) && lvl > 0 && r.Level <= lvl && int32(page) < room
+	return !book.Has(id) && lvl > 0 && r.Level <= lvl+ahead && int32(page) < room
 }

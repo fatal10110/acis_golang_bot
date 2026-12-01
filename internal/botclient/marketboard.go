@@ -49,7 +49,9 @@ type marketListing struct {
 	buy   []marketBuyRow
 	craft []marketCraftRow
 	// createItem and maxMP are a workshop's crafter's Create Item level
-	// and max MP, which bound what it can make for a customer.
+	// and max MP, which bound what it can make for a customer; every
+	// listing of a workshop carries createItem (a scroll sale reads it),
+	// a manufacture listing maxMP too.
 	createItem, maxMP int32
 	updated           time.Time
 }
@@ -120,11 +122,13 @@ const (
 // in. Only a workshop of crafters may claim it: those whose listing covers
 // every other step of the customer's chain (handoverTarget, #831). It goes
 // at expires: the post's end, or the claim's once claimed. crafters is
-// never changed in place, so a view may share it.
+// never changed in place, so a view may share it. price is a sale
+// hand-over's price (#903, scrollsale.go), the adena the crafter adds to
+// the trade; 0 for a project's.
 type marketHandover struct {
 	id                int
 	customer, crafter int32
-	recipe            int32
+	recipe, price     int32
 	town              int
 	crafters          []int32
 	state             handoverState
@@ -178,10 +182,11 @@ func (r *StoreRegistry) setDemand(customer int32, pieces []demandPiece) {
 }
 
 // postHandover posts customer's hand-over of recipe in registry town at
-// now, claimable by the workshops of crafters, and reports its id: the live
-// one of the same customer and recipe when there is one, its crafters set
-// while it is still unclaimed.
-func (r *StoreRegistry) postHandover(customer, recipe int32, town int, crafters []int32, now time.Time) int {
+// now, claimable by the workshops of crafters, for price adena (0 for a
+// project's hand-over), and reports its id: the live one of the same
+// customer and recipe when there is one, its crafters set while it is
+// still unclaimed.
+func (r *StoreRegistry) postHandover(customer, recipe int32, town int, crafters []int32, price int32, now time.Time) int {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.expireLocked(now)
@@ -197,7 +202,7 @@ func (r *StoreRegistry) postHandover(customer, recipe int32, town int, crafters 
 	}
 	r.board.nextID++
 	id := r.board.nextID
-	r.board.handovers[id] = marketHandover{id: id, customer: customer, recipe: recipe, town: town, crafters: slices.Clone(crafters), state: handoverPosted, expires: now.Add(handoverPostTTL)}
+	r.board.handovers[id] = marketHandover{id: id, customer: customer, recipe: recipe, price: price, town: town, crafters: slices.Clone(crafters), state: handoverPosted, expires: now.Add(handoverPostTTL)}
 	r.board.version++
 	return id
 }

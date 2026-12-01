@@ -25,14 +25,15 @@ const stashRetry = time.Hour
 // above zero. Never
 // a worn item, adena, a quest item, a valuable (the valuables ledger's,
 // D33), what the keep hook keeps (the clan member's deposit, D17/D19), a
-// supply, shot, potion or keep-set item (uses), nor gear the bot wears
-// next, falls back to or keeps for a set.
+// supply, shot, potion or keep-set item (uses), a recipe scroll kept for a
+// sale to a workshop (saleScroll, #903: the sale needs it carried), nor
+// gear the bot wears next, falls back to or keeps for a set.
 func (b *Brain) stashes(it Item, w *worn) bool {
 	t := b.cfg.Travel
 	if t == nil || it.Equipped || it.TemplateID == adenaID || it.SubCategory == subCategoryQuest || t.weights[it.TemplateID] <= 0 {
 		return false
 	}
-	return !b.uses(it.TemplateID) && !b.valuable(it) && !b.hold(it).Keep &&
+	return !b.uses(it.TemplateID) && !b.saleScroll(it.TemplateID) && !b.valuable(it) && !b.hold(it).Keep &&
 		!b.upgrade(it, w) && !b.fallsBack(it, w) && !b.keepsForSet(it, w)
 }
 
