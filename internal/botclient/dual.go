@@ -322,11 +322,13 @@ func (r *dualErrand) sent(a Action, now time.Time) {
 }
 
 // dualReady is the planned dual sword the bot trades for now
-// (plannedDual): every ingredient carried unworn, and the row's adena paid
-// from the adena past the gear tier's floor.
+// (plannedDual): every ingredient carried unworn, and the row's adena, when
+// it takes any, paid from the adena past the gear tier's floor. A row
+// taking no adena is ready whatever the bot carries: the floor guards
+// spending, and the exchange spends none.
 func (b *Brain) dualReady() (dualOffer, bool) {
 	o, ok := b.plannedDual()
-	if !ok || len(o.buy) > 0 || o.short > 0 || o.cost > int64(b.carried(adenaID))-b.floor(tierGear) {
+	if !ok || len(o.buy) > 0 || o.short > 0 || o.cost > 0 && o.cost > int64(b.carried(adenaID))-b.floor(tierGear) {
 		return dualOffer{}, false
 	}
 	return o, true
@@ -448,8 +450,9 @@ func (b *Brain) dualTrade(now time.Time) (Action, bool) {
 
 // dualChoose is the MultiSellChoose of one unit of received row e: only
 // when the Crystal D it shows is no more than the plan's row takes and the
-// adena it shows, the castle tax included, is paid from the adena past the
-// gear tier's floor (tripChoose checks every ingredient carried unworn).
+// adena it shows, the castle tax included, if any, is paid from the adena
+// past the gear tier's floor (tripChoose checks every ingredient carried
+// unworn).
 func (b *Brain) dualChoose(e *MultiSellEntry) (Action, bool) {
 	r := &b.dual
 	var adena, crystals int64
@@ -461,7 +464,7 @@ func (b *Brain) dualChoose(e *MultiSellEntry) (Action, bool) {
 			crystals += int64(in.Count)
 		}
 	}
-	if crystals > r.offer.crystals || adena > int64(b.carried(adenaID))-b.floor(tierGear) {
+	if crystals > r.offer.crystals || adena > 0 && adena > int64(b.carried(adenaID))-b.floor(tierGear) {
 		return Action{}, false
 	}
 	return b.tripChoose(&r.trip, e, 1)
