@@ -164,6 +164,8 @@ type shared struct {
 	board  *botclient.CraftBoard
 	// ground are the ground items the bots are after (#435).
 	ground *botclient.GroundClaims
+	// raises are the corpses the bots are raising (#943).
+	raises *botclient.RaiseClaims
 	// challenges are the challenge holds every bot's duels share (#425).
 	challenges *botclient.ChallengeHolds
 	// nav is the navigation the walking presets walk on.
@@ -195,13 +197,13 @@ type shared struct {
 // presets get the spot registry and the outcome queue, only merchants the store registry and,
 // with their valuables policy, the ad board and valuables budget; every preset gets the
 // store registry as its market board (BrainConfig.Market) when the process built one; every
-// preset gets the craft board, the ground item claims and the challenge holds, and the farmer,
+// preset gets the craft board, the ground item and raise claims and the challenge holds, and the farmer,
 // support and merchant presets the
 // clan member option that orders from it (preset.member). With
 // the travel map the persona drinks and shoots the datapack's healing
 // potions and shots.
 func (p preset) brain(s shared) botclient.BrainConfig {
-	cfg := botclient.BrainConfig{Persona: p.persona(), Travel: s.travel, CraftBoard: s.board, Ground: s.ground, Challenges: s.challenges}
+	cfg := botclient.BrainConfig{Persona: p.persona(), Travel: s.travel, CraftBoard: s.board, Ground: s.ground, Raises: s.raises, Challenges: s.challenges}
 	cfg.Persona.ClanMember, cfg.Persona.ServitorLines = p.member, s.servitorLines
 	if p.projects {
 		cfg.Persona.Project = botclient.DefaultProjectPolicy()

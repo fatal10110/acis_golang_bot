@@ -28,8 +28,9 @@ func raiseParty(b *Brain, slot Command, leader int32, dead ...int32) {
 
 // TestPartyRaise checks the raise rule (docs/parties/members.md, "Events"):
 // a level-20 Cleric member out of combat, the leader dead in sight, selects
-// it and casts Resurrection, the leader first; not in combat, not outside
-// its bot party, not on reuse, not under SitMP, not a flagged member
+// it and casts Resurrection, the leader first, in any party, its own bot
+// party or a player's (#943); not in combat, not on reuse, not under
+// SitMP, not a flagged member
 // unless the PvP policy supports one; a cast in flight is waited
 // out; a level-19 Elven Mystic never.
 func TestPartyRaise(t *testing.T) {
@@ -69,8 +70,8 @@ func TestPartyRaise(t *testing.T) {
 			},
 			want: actSelect, object: pcID,
 		},
-		{name: "a player's party", slot: &Command{}, dead: []int32{pcID}},
-		{name: "another leader's party", slot: &Command{Kind: CommandJoin, Arg: "someone"}, dead: []int32{pcID}},
+		{name: "a player's party: selects its dead leader", slot: &Command{}, dead: []int32{pcID}, want: actSelect, object: pcID},
+		{name: "another leader's party", slot: &Command{Kind: CommandJoin, Arg: "someone"}, dead: []int32{pcID}, setup: target(pcID), want: actCast, object: pcID},
 		{
 			name: "on reuse", dead: []int32{pcID},
 			setup: func(b *Brain) { b.world.skillReady[skillResurrection] = now.Add(time.Minute) },

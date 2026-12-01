@@ -25,7 +25,7 @@ repository.
 | M8 - Items and loadout | #166 | #167-#182 (`docs/items.md`, PRs I0-I13 with I8b, and the enchant backlog issue); gear multisells #776 (`docs/multisell.md`, PRs MS1-MS6 #886-#891, D58) |
 | M9 - Clan crafter | #184 | #185-#194 (`docs/crafting.md`, PRs C1-C10) |
 | M10 - Race and class strategy | #319 | #320-#333 (`docs/strategy.md`, PR #318; backlog #332); second professions epic #624 (#625-#636; S17 cubics un-deferred 2026-12-01, Crystal D from stores); servitor lines #592 (`docs/servitors.md`, D51; #757-#762) |
-| M11 - Bot parties | #371 | #373-#392 (`docs/parties/`, PRs P1a-P8, 13 PRs, D25-D29); follow-ups #395, #397, #398, #438; member pulls and defence #938, #939 |
+| M11 - Bot parties | #371 | #373-#392 (`docs/parties/`, PRs P1a-P8, 13 PRs, D25-D29); follow-ups #395, #397, #398, #438; member pulls and defence #938, #939; raises in any party #943 |
 | M12 - Merchant valuables | #376 | #378-#402 (`docs/valuables/`, PRs V1-V9, 13 PRs, D30-D34); follow-ups #403, #404 |
 | M13 - PvP persona | #405 | #406-#420 (`docs/pvp/`, PRs X1-X13, 15 PRs, D35-D39); follow-ups #421-#429; X14-X16 #602-#604 (`docs/pvp/war.md`, `siege.md`, `olympiad.md`; D40-D42 approved 2026-11-26); X17-X19 #612-#614 (`docs/pvp/cp-potions.md`; D43 approved 2026-11-26); X20-X28 #718-#726 (`docs/pvp/rows-second.md`, second-profession rows, #421; D50 approved 2026-11-28) |
 | M14 - Hardening and structure | #641 | #642-#661 (`docs/structure.md`, PRs HD1-HD6, RT1-RT2, BR1a-BR3, GM1-GM3, WR1, WP1-WP3, OP0, D45-D48; #661 is the backlog issue OP4; OP1, OP2 and BR1b open, not filed) |
@@ -324,6 +324,14 @@ sidesteps, detours, hops and the hour-long spot avoid are gone. The live scenari
 - leader out of sight: travel to the last `PartyMemberPosition`; leader dead: stay by the body and
   sit (base mystics have no resurrection); leader teleported, logged out or left the party: wait
   N minutes, whisper once, then fall back to town;
+- raises in any party, a player's included (#943, owner decision 2026-12-01): out of combat, a
+  member raises a dead member in sight, the leader first, with Resurrection (1016) or, knowing no
+  raise skill, a Scroll of Resurrection it carries (737, then a looted Blessed one, 3936); a corpse
+  out of cast range is walked to (the server walks a cast asked without shift); one bot of the
+  process raises a corpse. A member of level 20 or over with no raise skill keeps 2 x 737
+  (`Supply.RaiseScrolls`), bought only while in a party, in a visit due anyway, from the adena its
+  supplies leave; 3936 is never bought. A corpse known only from `PartyMemberPosition` is not
+  raised;
 - loot follows the leader's party loot rule, finders keepers included (owner decision on #940,
   2026-12-01; this replaces "under finders-keepers the support never loots"): a member picks up the
   drops of monsters it hit and of monsters a mate hit, which the server reserves to the party when
