@@ -5,14 +5,51 @@ package botclient
 // leave it there (the gear goal's town, a leader's gatekeeper trip followed
 // as a join member, the supply trip's any-town fallback) keep its way back.
 
+// strandCache memoizes, at one level of the bot, farmsNear and wayBack by
+// the point asked: gearPaid asks them of every seller town on each supply
+// check (supplyCause, every few seconds), and each answer scans the spot
+// registry, wayBack a fare search per town besides. Every caller asks of a
+// travel map point (a town, a gatekeeper destination's landing), so the
+// maps stay bounded by the travel map. The persona and the travel map do
+// not change in a session; a level change empties both maps. The brain
+// loop owns it.
+type strandCache struct {
+	level int32
+	farms map[Point]bool
+	// back is wayBack's adena per point, -1 for no way back.
+	back map[Point]int64
+}
+
+// strandFor is the brain's strandCache for the bot's level now, emptied
+// when the level changed since it was filled.
+func (b *Brain) strandFor() *strandCache {
+	c := &b.strand
+	if level := b.world.Self.Level; c.farms == nil || c.level != level {
+		*c = strandCache{level: level, farms: map[Point]bool{}, back: map[Point]int64{}}
+	}
+	return c
+}
+
 // farmsNear reports whether a spot of the bot's level (SpotPolicy.fits)
 // lies within max(MaxTravel, Wander) of at in straight line: a bot standing
 // there finds one to walk to. Without a spot registry every place farms.
+// The answer is memoized at the bot's level (strandCache).
 func (b *Brain) farmsNear(at Point) bool {
-	r := b.cfg.Spots
-	if r == nil {
+	if b.cfg.Spots == nil {
 		return true
 	}
+	c := b.strandFor()
+	ok, seen := c.farms[at]
+	if !seen {
+		ok = b.spotNear(at)
+		c.farms[at] = ok
+	}
+	return ok
+}
+
+// spotNear is farmsNear unmemoized.
+func (b *Brain) spotNear(at Point) bool {
+	r := b.cfg.Spots
 	p, level := &b.persona.Spots, int(b.world.Self.Level)
 	far := int64(max(p.MaxTravel, p.Wander))
 	for i := range r.spots {
@@ -29,14 +66,26 @@ func (b *Brain) farmsNear(at Point) bool {
 // from the town nearest at (the one its walk home reaches) to a town that
 // farms (townFare, within Travel.MaxPrice). It reports false for no such
 // town in the gatekeepers' reach: a bot left there is stranded at any
-// price.
+// price. The answer is memoized at the bot's level (strandCache).
 func (b *Brain) wayBack(at Point) (int64, bool) {
 	if b.farmsNear(at) {
 		return 0, true
 	}
+	c := b.strandFor()
+	fare, seen := c.back[at]
+	if !seen {
+		fare = b.fareBack(at)
+		c.back[at] = fare
+	}
+	return max(fare, 0), fare >= 0
+}
+
+// fareBack is wayBack's fare unmemoized for a place that does not farm,
+// -1 for no way back.
+func (b *Brain) fareBack(at Point) int64 {
 	town := b.nearestTown(at)
 	if town == nil {
-		return 0, false
+		return -1
 	}
 	best := int64(-1)
 	for _, t := range b.towns {
@@ -47,5 +96,5 @@ func (b *Brain) wayBack(at Point) (int64, bool) {
 			best = f
 		}
 	}
-	return best, best >= 0
+	return best
 }

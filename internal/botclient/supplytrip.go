@@ -320,7 +320,7 @@ func (b *Brain) planTown(now time.Time) bool {
 	onward := tr.onward
 	if !b.planPath(here, now, []Point{v.town}, storeTownRadius) {
 		tr.onward = onward
-		farms := slices.DeleteFunc(slices.Clone(b.towns), func(t Point) bool { return !b.farmsNear(t) })
+		farms := slices.DeleteFunc(slices.Clone(b.travelTowns()), func(t Point) bool { return !b.farmsNear(t) })
 		if len(farms) == 0 || !b.planPath(here, now, farms, storeTownRadius) {
 			return false
 		}
