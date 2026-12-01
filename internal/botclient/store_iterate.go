@@ -5,13 +5,15 @@ package botclient
 // gives it up to the NPC shop errand (#945, owner decision).
 const storeUnsoldSessions = 3
 
-// unsoldLoot is the store's memory of a loot template its last stores
-// that reached their deadline listed and sold none of (expireStore).
+// unsoldLoot is the store's memory of a loot template a store that
+// reached its deadline listed and sold none of (expireStore), kept at its
+// lowered markup while the bot carries the template.
 type unsoldLoot struct {
 	// markup is the markup in percent the next store lists it at.
 	markup int
 	// sessions is how many of those stores in a row listed it unsold;
-	// storeUnsoldSessions of them hand it off (handedOff).
+	// storeUnsoldSessions of them hand it off (handedOff). A sale resets
+	// it to 0 and keeps markup.
 	sessions int
 }
 
@@ -46,7 +48,7 @@ func lowerMarkup(m int) int {
 // (ruleStore): each loot template its list carried that sold no unit is
 // listed unsold once more (unsoldLoot) at a lower markup (lowerMarkup) and
 // its price is dropped so the next list prices it anew; one that sold any
-// is remembered no longer. Templates the bot carries no more are
+// keeps its price and markup and starts its unsold run over. Templates the bot carries no more are
 // forgotten, so new loot of them lists at the session's markup. The next
 // opening then waits for the bot to leave town and come back
 // (awayFromTown). Only an open sell store of loot expires: a workshop's,
@@ -70,7 +72,12 @@ func (b *Brain) expireStore() {
 	}
 	for id, sold := range soldAny {
 		if sold {
-			delete(st.unsold, id)
+			// The row keeps the markup it sold at, so a later unsold
+			// session lowers it from there and never lists it dearer;
+			// only its run of unsold sessions starts over.
+			if u, ok := st.unsold[id]; ok {
+				st.unsold[id] = unsoldLoot{markup: u.markup}
+			}
 			continue
 		}
 		u, ok := st.unsold[id]

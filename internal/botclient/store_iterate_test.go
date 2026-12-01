@@ -73,11 +73,20 @@ func TestStoreExpire(t *testing.T) {
 			wantAway:   true,
 		},
 		{
-			name:       "a row sold in part is forgotten at its price",
+			name:       "a row sold in part keeps its price and markup",
 			setup:      sold(ItemChange{State: ItemModified, Item: Item{ObjectID: 102, TemplateID: animalSkin, Count: 4, SubCategory: 5}}),
-			unsold:     map[int32]unsoldLoot{animalSkin: {markup: 126, sessions: 1}},
-			want:       map[int32]unsoldLoot{stoneSword: {markup: 126, sessions: 1}},
+			unsold:     map[int32]unsoldLoot{animalSkin: {markup: 117, sessions: 2}},
+			want:       map[int32]unsoldLoot{animalSkin: {markup: 117}, stoneSword: {markup: 126, sessions: 1}},
 			wantPrices: map[int32]int32{animalSkin: 7},
+			wantAway:   true,
+		},
+		{
+			// After the partial sale above, the next unsold session lowers
+			// the markup it sold at, never the session's 140 again.
+			name:       "an unsold session after a partial sale lowers its sold markup",
+			unsold:     map[int32]unsoldLoot{animalSkin: {markup: 117}},
+			want:       map[int32]unsoldLoot{animalSkin: {markup: 111, sessions: 1}, stoneSword: {markup: 126, sessions: 1}},
+			wantPrices: map[int32]int32{},
 			wantAway:   true,
 		},
 		{
