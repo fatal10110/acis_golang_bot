@@ -311,6 +311,11 @@ type spotVisit struct {
 	// gatherSince is when a bot member of the party the bot leads fell
 	// behind it at its spot, zero while none is (gathering).
 	gatherSince time.Time
+	// why is why the bot's latest pick left it no spot (logNoSpot, #905),
+	// "" after a pick that claimed one; logged and loggedAt are the reason
+	// the last INFO line gave and when.
+	why, logged string
+	loggedAt    time.Time
 }
 
 // claimWeight is how many places the spot farmed takes in the registry.
@@ -665,6 +670,7 @@ func (b *Brain) candsWhere(here navPoint, now time.Time, fit func(*datapack.Spot
 // stands for a trip, nil for none.
 func (b *Brain) claimSpot(cands []spotCand, now time.Time, here *navPoint) {
 	r, v, p := b.cfg.Spots, &b.spot, &b.persona.Spots
+	v.why = ""
 	order, n := b.claimOrder(cands)
 	w, party := b.spotWeight(), b.leadsBotMembers()
 	i, ok := r.claimN(order[:n], w)
@@ -722,6 +728,9 @@ func (b *Brain) claimSpot(cands []spotCand, now time.Time, here *navPoint) {
 		if !ok {
 			if !v.held {
 				b.farmBeside(cands, order, w)
+			}
+			if !v.farming() && !party {
+				b.logNoSpot(now, len(cands), here)
 			}
 			return
 		}

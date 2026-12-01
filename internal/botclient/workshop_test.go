@@ -221,7 +221,9 @@ func TestWorkshopNoHop(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			b := newTownBrain(t, 5000)
 			b.persona.Town.StayMin, b.persona.Town.StayMax = 10*time.Minute, 10*time.Minute
-			b.cfg.Spots = NewSpotRegistry(nil, 1)
+			// A spot of its level by the hop's town (hopFarms).
+			b.world.Self.Level = 5
+			b.cfg.Spots = NewSpotRegistry([]datapack.Spot{testSpot("by the hop", 95000, 0, 4, 6, 9)}, 1)
 			if tt.workshop {
 				b.persona.Workshop = wsPolicy(30*time.Minute, 20*time.Minute)
 			}

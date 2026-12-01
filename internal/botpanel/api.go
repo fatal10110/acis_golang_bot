@@ -90,10 +90,13 @@ type live struct {
 	// Spot is the npcmaker name of the farming spot the bot holds, absent
 	// while it holds none; Walk is "unreachable: <reason>" after its latest
 	// walk found no route that holds, absent otherwise; Stuck is "stuck:
-	// <reason>" while the earning mode gave up on the bot (botclient.Status).
+	// <reason>" while the earning mode gave up on the bot; NoSpot is "no
+	// spot: <reason>" while it holds none for another reason (#905),
+	// absent otherwise (botclient.Status).
 	Spot    string   `json:"spot,omitempty"`
 	Walk    string   `json:"walk,omitempty"`
 	Stuck   string   `json:"stuck,omitempty"`
+	NoSpot  string   `json:"no_spot,omitempty"`
 	Leader  string   `json:"leader,omitempty"`
 	Members []string `json:"members,omitempty"`
 	Order   string   `json:"order,omitempty"`
@@ -227,7 +230,7 @@ func viewOf(s botregistry.Status) botView {
 			At: st.At, State: st.State.String(), Character: st.Character, ClassID: st.ClassID, Level: st.Level,
 			DeathPenalty: st.DeathPenalty,
 			HP:           st.HP, MaxHP: st.MaxHP, MP: st.MP, MaxMP: st.MaxMP, CP: st.CP, MaxCP: st.MaxCP,
-			Position: point(st.Position), Preset: st.Preset, Rule: st.Rule, Spot: st.Spot, Walk: st.Walk, Stuck: st.Stuck, Leader: st.Leader, Members: st.Members,
+			Position: point(st.Position), Preset: st.Preset, Rule: st.Rule, Spot: st.Spot, Walk: st.Walk, Stuck: st.Stuck, NoSpot: st.NoSpot, Leader: st.Leader, Members: st.Members,
 			Order: st.Order.String(), Party: st.Party, Reconnects: st.Reconnects, Crafter: crafterOf(st.Crafter),
 			Build: buildOf(st.Build), PvP: pvpOf(st.PvP),
 		}
