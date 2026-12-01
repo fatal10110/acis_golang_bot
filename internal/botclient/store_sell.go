@@ -129,12 +129,14 @@ func (b *Brain) spareCrystals(t int32) int64 {
 
 // productPrice is the sell store's unit price of product template t at
 // markup percent of its reference price (docs/crafter-market.md section
-// 4), under the base price of a merchant selling it (TravelMap.cheapest);
-// 0 lists it not.
+// 4), under the base price of a merchant selling it (TravelMap.cheapest)
+// when a spawned one does (TravelMap.spawnedSold): a list of an NPC with no
+// spawn, the Sales Cat's selling Crystal D and C, caps nothing (#908); 0
+// lists it not.
 func (b *Brain) productPrice(t int32, markup int) int32 {
 	m := b.cfg.Travel
 	p := int64(m.prices[t]) * int64(markup) / 100
-	if c, ok := m.cheapest[t]; ok && p >= int64(c) {
+	if c, ok := m.cheapest[t]; ok && m.spawnedSold[t] && p >= int64(c) {
 		p = int64(c) - 1
 	}
 	if p < 1 {

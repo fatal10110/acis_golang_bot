@@ -215,7 +215,8 @@ level 6 recipe. Raid and grand bosses are never in the spot registry
 - **Products** in the sell store: `ProductMarkup` 90-120 % of the reference price, drawn per
   session as the merchant's markup is. Customers pay up to `MarketPolicy.MaxOverReference` (150 %),
   so the store is inside every bot's cap. A product with a merchant price (D-grade and below) lists
-  under that price, or not at all. **Crystal D and Crystal C** it does not need are products too,
+  under that price, or not at all; only a spawned merchant's price counts, as for the buyers' cap
+  (the Sales Cat never spawns, #908). **Crystal D and Crystal C** it does not need are products too,
   priced the same way: customers' chains (Soulshot D, the D-grade dual upgrade, Full Plate) have
   no other source of them. Each is cut to its own spare units: carried, less what the learned
   targets' chains take of it, net of what the private warehouse holds (#892).
