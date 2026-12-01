@@ -582,7 +582,10 @@ grocer lists).
     sells it whose gatekeepers take the bot there for the least adena (Dijkstra over the towns'
     single-teleport fares), with no cap on distance. That fare is paid from the adena too, and a
     fare past `Travel.MaxPrice`, no gatekeeper path there, or karma (no gatekeeper) leaves the goal
-    unpaid. The way back is the spot rule's trip, paid from the floor like any other;
+    unpaid. The way back is the spot rule's trip, paid from the floor like any other. With no
+    gear goal paid, a shadow rental due or a ready exchange whose list's NPC is out of reach
+    sends the bot the same way to a town whose NPC opens the list (docs/multisell.md, #913,
+    #925);
   - last, in the half-speed band past `Supply.ReturnLoad` with nothing to shed, it carries kept
     items it does not use (the stash, #449).
 
