@@ -325,7 +325,8 @@ func (b *Brain) startMarket(now time.Time) bool {
 // supplies tier, each trip target of the use meter (supplies) carried
 // under SupplyPolicy.Refill percent, up to the target, wherever it is
 // sold, then the CP stock's difference (cpShort) as one want of CP
-// Potions a Greater one counts cpGreaterUnits of (storeUnits); then the
+// Potions a Greater one counts cpGreaterUnits of (storeUnits), then the
+// cubic summons' Crystal: D no spawned merchant sells (cubicWants); then the
 // gear tier, the gear goal's pieces (gearGoal), of a piece made at an exchange
 // list its store-bought ingredients (exchangeStoreWants); then the chain tier, the
 // workshop chain's base materials no spawned merchant sells (chainLacks),
@@ -342,6 +343,9 @@ func (b *Brain) marketWants() []want {
 	}
 	if n := b.cpShort(); n > 0 {
 		out = append(out, want{buyRow: buyRow{Item: itemCPPotion, Count: n}, tier: tierSupplies})
+	}
+	for _, r := range b.cubicWants() {
+		out = append(out, want{buyRow: r, tier: tierSupplies})
 	}
 	out = append(out, b.workshopWants()...)
 	for _, r := range b.projectLacks(false) {

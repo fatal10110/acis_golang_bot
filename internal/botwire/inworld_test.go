@@ -2,6 +2,7 @@ package botwire
 
 import (
 	"errors"
+	"reflect"
 	"testing"
 
 	"github.com/fatal10110/acis_golang_bot/internal/commons/wire"
@@ -9,7 +10,7 @@ import (
 
 // userInfoPacket writes UserInfo for u; run and walk are the base speeds
 // and mult the movement multiplier (userinfo.go, writeUserInfo).
-func userInfoPacket(u UserInfo, run, walk int32, mult float64, cubics int) []byte {
+func userInfoPacket(u UserInfo, run, walk int32, mult float64) []byte {
 	w := wire.NewPacketWriter(OpGameUserInfo)
 	w.WriteInt32(u.Pos.X)
 	w.WriteInt32(u.Pos.Y)
@@ -63,7 +64,7 @@ func userInfoPacket(u UserInfo, run, walk int32, mult float64, cubics int) []byt
 	w.WriteUint8(1)
 	w.WriteInt32(u.PKKills)
 	w.WriteInt32(u.PvPKills)
-	writeCubics(w, cubics)
+	writeCubicIDs(w, u.Cubics)
 	w.WriteUint8(1)
 	w.WriteInt32(u.Abnormal)
 	w.WriteUint8(0)
@@ -207,6 +208,14 @@ func fillUint16(w *wire.Writer, n int) {
 	}
 }
 
+// writeCubicIDs writes a cubic list of ids (userinfo.go CubicIDs).
+func writeCubicIDs(w *wire.Writer, ids []int32) {
+	w.WriteUint16(uint16(len(ids)))
+	for _, id := range ids {
+		w.WriteUint16(uint16(id))
+	}
+}
+
 func writeCubics(w *wire.Writer, n int) {
 	w.WriteUint16(uint16(n))
 	for i := range n {
@@ -237,6 +246,12 @@ var (
 	}
 )
 
+// withCubics is u with the active cubics ids, in grant order.
+func withCubics(u UserInfo, ids ...int32) UserInfo {
+	u.Cubics = ids
+	return u
+}
+
 // inworldCases are well-formed frames of every in-world decoder.
 func inworldCases() []struct {
 	name string
@@ -249,8 +264,9 @@ func inworldCases() []struct {
 		raw  []byte
 		want Event
 	}{
-		{"UserInfo", userInfoPacket(testUserInfo, 120, 80, 1.3, 0), testUserInfo},
-		{"UserInfo cubics", userInfoPacket(testUserInfo, 120, 80, 1.3, 3), testUserInfo},
+		{"UserInfo", userInfoPacket(testUserInfo, 120, 80, 1.3), testUserInfo},
+		{"UserInfo one cubic", userInfoPacket(withCubics(testUserInfo, 1), 120, 80, 1.3), withCubics(testUserInfo, 1)},
+		{"UserInfo two cubics", userInfoPacket(withCubics(testUserInfo, 5, 2), 120, 80, 1.3), withCubics(testUserInfo, 5, 2)},
 		{"CharInfo", charInfoPacket(testCharInfo, 120, 80, 1.3, 2), testCharInfo},
 		{"CharInfo standing", charInfoPacket(CharInfo{ObjectID: 9, Running: true, Dead: true}, 0, 0, 1, 0), CharInfo{ObjectID: 9, Running: true, Dead: true}},
 		{"NPCInfo", npcInfoPacket(testNPCInfo, 130, 40, 1.5), testNPCInfo},
@@ -290,7 +306,7 @@ func TestDecodeInWorldEvent(t *testing.T) {
 			if err != nil || !ok {
 				t.Fatalf("DecodeEvent = %v, %v, %v", got, ok, err)
 			}
-			if got != tt.want {
+			if !reflect.DeepEqual(got, tt.want) {
 				t.Fatalf("DecodeEvent = %#v, want %#v", got, tt.want)
 			}
 		})

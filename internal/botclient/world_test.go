@@ -339,7 +339,7 @@ func TestNewWorldReplaysBurst(t *testing.T) {
 			charInfoPacket(pc, 120, 80, 1.3, 0),
 			packet(opGameChangeWaitType, selfID, 0, ui.Pos.X, ui.Pos.Y, ui.Pos.Z),
 		},
-		UserInfo: userInfoPacket(ui, 120, 80, 1.3, 0),
+		UserInfo: userInfoPacket(ui, 120, 80, 1.3),
 	}
 	w, skips := NewWorld(self, t0)
 	if len(skips) != 0 {

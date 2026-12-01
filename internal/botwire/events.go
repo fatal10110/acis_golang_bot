@@ -123,6 +123,9 @@ type UserInfo struct {
 	// PKKills and PvPKills count the players it killed without and with
 	// a flag.
 	PKKills, PvPKills int32
+	// Cubics are the ids of the character's active cubics in grant order
+	// (userinfo.go CubicIDs); nil for none.
+	Cubics []int32
 }
 
 // StatusFields is a set of StatusUpdate fields.
