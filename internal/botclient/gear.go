@@ -104,6 +104,19 @@ type GearPolicy struct {
 	// counted (setPlan); a piece that breaks a worn set must beat the
 	// set's bonus too. 0 ignores sets.
 	SetBonus float64
+	// Shadow rents a shadow weapon (docs/multisell.md section 3, D58) when
+	// no permanent weapon upgrade is affordable or within reach: one of a
+	// type the class wields (GearClass.Weapons) that beats its weapon,
+	// from a merchant's Multisell_Shadow list of its level, paid from the
+	// adena past the gear tier's floor and never saved for. At most one is
+	// held; the weapon it replaces is kept and worn again at its expiry.
+	// It needs Equip.
+	Shadow bool
+	// ShadowRenew is the expected time, in minutes, until the bot's next
+	// visit: a visit renews the worn shadow weapon when its mana left is
+	// under it, else lets it run out. The renewal is carried unworn, its
+	// mana untouched, until the worn one expires.
+	ShadowRenew int32
 }
 
 // defaultGearPolicy wears and buys gear and jewelry up to the bot's
@@ -114,9 +127,11 @@ type GearPolicy struct {
 // complete armor set is worth 15 % more than its pieces. Two levels before
 // a grade jump it saves for the next grade, buying a piece of its grade
 // only when its score gain is at least the share of the jump goal's price
-// it costs (docs/items.md section 6).
+// it costs (docs/items.md section 6). It rents a shadow weapon when no
+// permanent weapon upgrade is near, renewing it at a visit with under two
+// hours of mana left.
 func defaultGearPolicy() GearPolicy {
-	return GearPolicy{Equip: true, Jewelry: true, Buy: true, MaxGrade: 5, KeepAdena: 10000, SaveFrom: 50, SaveBefore: 2, SaveWorth: 1, ShotFactor: 2, SetBonus: 0.15}
+	return GearPolicy{Equip: true, Jewelry: true, Buy: true, MaxGrade: 5, KeepAdena: 10000, SaveFrom: 50, SaveBefore: 2, SaveWorth: 1, ShotFactor: 2, SetBonus: 0.15, Shadow: true, ShadowRenew: 120}
 }
 
 // GearClass is a build: what classes wear where no worn piece gives a type
@@ -357,13 +372,11 @@ func indexGear(items map[int32]datapack.Item, cheapest map[int32]int32) (map[int
 		g := gearItem{part: part, grade: int32(it.Grade), tmpl: it}
 		switch slotOf(part) {
 		case slotWeapon:
-			if it.Type != "Weapon" || slices.Contains([]string{"", "NONE", "ETC", "PET", "FISHINGROD"}, it.Kind) {
+			kind, ok := weaponKind(it)
+			if !ok {
 				continue
 			}
-			g.kind = it.Kind
-			if it.Magical {
-				g.kind += "/MAGIC"
-			}
+			g.kind = kind
 		case slotBody, slotLegs:
 			if it.Type != "Armor" || !slices.Contains([]string{"LIGHT", "HEAVY", "MAGIC"}, it.Kind) {
 				continue
@@ -387,6 +400,19 @@ func indexGear(items map[int32]datapack.Item, cheapest map[int32]int32) (map[int
 		return cmp.Or(cmp.Compare(slotOf(ga.part), slotOf(gb.part)), cmp.Compare(gb.tmpl.Price, ga.tmpl.Price), cmp.Compare(a, b))
 	})
 	return gear, sold
+}
+
+// weaponKind is weapon template it's type as gearItem.kind holds it,
+// "/MAGIC" added for a magical one, false for no weapon a class wields
+// (none, an etc, a pet's or a fishing rod).
+func weaponKind(it datapack.Item) (string, bool) {
+	if it.Type != "Weapon" || slices.Contains([]string{"", "NONE", "ETC", "PET", "FISHINGROD"}, it.Kind) {
+		return "", false
+	}
+	if it.Magical {
+		return it.Kind + "/MAGIC", true
+	}
+	return it.Kind, true
 }
 
 // gearState is the gear errand's state, owned by the brain goroutine.
@@ -531,9 +557,17 @@ func (b *Brain) beatsBy(it Item, w *worn, carried bool) bool {
 // worn set's (setBonus), so a piece that breaks a set must beat its bonus
 // too.
 func (b *Brain) beatsPiece(it Item, w *worn, carried bool) bool {
+	g, ok := b.gearItem(it.TemplateID)
+	return ok && b.beatsAs(it, g, w, carried)
+}
+
+// beatsAs is beatsPiece for it weighed as gear g, a shadow weapon's too
+// (shadowWears). A worn shadow weapon is a rental: in the weapon slot it
+// weighs as the permanent weapon it replaced (keptWeapon), so the gear
+// plan ranks and keeps permanent weapons against that one.
+func (b *Brain) beatsAs(it Item, g gearItem, w *worn, carried bool) bool {
 	id := it.TemplateID
-	g, ok := b.gearItem(id)
-	if !ok || b.gear.refused[id] || g.grade > b.gearGrade() {
+	if b.gear.refused[id] || g.grade > b.gearGrade() {
 		return false
 	}
 	class := b.gearClass()
@@ -555,6 +589,9 @@ func (b *Brain) beatsPiece(it Item, w *worn, carried bool) bool {
 		}
 	}
 	cur := w[s]
+	if s == slotWeapon && b.isShadow(cur.TemplateID) {
+		cur = b.keptWeapon(w)
+	}
 	if cur.ObjectID == 0 {
 		switch s {
 		case slotWeapon:
@@ -731,6 +768,16 @@ func (b *Brain) ruleGear(now time.Time) (Action, bool) {
 		g.room = off.TemplateID
 		a := useItemAction(off)
 		a.object = off.ObjectID
+		return a, true
+	}
+	if it := cmp.Or(b.keptOverShadow(&w), b.shadowToWear(&w)); it.ObjectID != 0 {
+		// The permanent weapon kept for the worn shadow weapon's expiry
+		// once it beats that one, else a rented shadow weapon, or the
+		// renewal carried for the expiry of the worn one (shadow.go). No
+		// other permanent weapon beats the kept one (keptWeapon).
+		g.room = 0
+		a := useItemAction(it)
+		a.object = it.ObjectID
 		return a, true
 	}
 	var best Item

@@ -64,6 +64,9 @@ type Inspection struct {
 	// for none (docs/crafter-market.md section 9).
 	Workshop *WorkshopInspection
 	Project  *ProjectInspection
+	// Shadow is the worn shadow weapon's rental, nil for none
+	// (docs/multisell.md section 3).
+	Shadow *ShadowInspection
 }
 
 // HeldValuable is one entry of a merchant's valuables ledger
@@ -237,6 +240,9 @@ func (b *Brain) inspection(now time.Time, stale bool) Inspection {
 	}
 	if p, ok := b.projectInspection(); ok {
 		in.Project = &p
+	}
+	if r, ok := b.shadowInspection(now); ok {
+		in.Shadow = &r
 	}
 	return in
 }
