@@ -159,3 +159,54 @@ func TestWaterChase(t *testing.T) {
 		})
 	}
 }
+
+// TestWaterChaseStand is the chase ending in a walk to a dry stand point
+// (#884): the monster stops just inside the lake, within melee reach of the
+// shore. The walk replaces the attack (engaged drops with the move sent), so
+// the decisions while its segment is in flight take the engageWalk path
+// before the attack and send nothing: the segment is not stopped, and the
+// monster is not given up.
+func TestWaterChaseStand(t *testing.T) {
+	n, err := buildTestNavWater(geotest.Scenes(), navWindow(0, 0, 1, 0), nav.NewWater([]nav.WaterBox{swimLake}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	shore, near, wet := Point{X: 3500, Y: 500}, Point{X: 3700, Y: 500}, Point{X: 5010, Y: 500}
+	b, _, _ := newNavBrain(t, n, Persona{BlacklistFor: time.Minute}, shore)
+	b.world.Self.SwimSpeed = 50
+	self := b.world.Self.ObjectID
+	b.world.Apply(NPCInfo{ObjectID: engageMob, NPCID: 20001, Attackable: true, Pos: near}, t0)
+	b.world.Target = engageMob
+	a := b.fight(engageMob, t0)
+	if sent, err := b.send(a, t0); a.kind != actAttack || !sent || err != nil {
+		t.Fatalf("first fight = kind %v sent %v %v, want the attack sent", a.kind, sent, err)
+	}
+	// The server chases; the monster steps just into the lake.
+	b.world.Apply(MoveToLocation{ObjectID: self, Origin: shore, Dest: Point{X: 3680, Y: 500}}, t0)
+	b.world.Apply(StopMove{ObjectID: engageMob, Pos: wet}, t0)
+	now := t0.Add(100 * time.Millisecond)
+	a = b.fight(engageMob, now)
+	if a.kind != actMove || b.engage.stand == (Point{}) || int(b.engage.stand.X) >= swimLake.X1 {
+		t.Fatalf("chase fight = kind %v walk %v (%s), stand %+v, want the walk to a dry stand point", a.kind, a.walk, b.walk.reason, b.engage.stand)
+	}
+	if sent, err := b.send(a, now); !sent || err != nil {
+		t.Fatalf("stand walk not sent: %v %v", sent, err)
+	}
+	if b.engaged != 0 {
+		t.Fatalf("engaged %d after the stand walk, want the attack dropped", b.engaged)
+	}
+	pos := b.world.Self.Position(now)
+	b.world.Apply(MoveToLocation{ObjectID: self, Origin: pos, Dest: b.engage.stand}, now)
+	for _, d := range []time.Duration{100 * time.Millisecond, time.Second} {
+		at := now.Add(d)
+		if !b.world.Self.Moving(at) {
+			t.Fatalf("bot not moving at +%v, want the stand walk in flight", d)
+		}
+		if a := b.fight(engageMob, at); a.kind != 0 {
+			t.Fatalf("fight at +%v during the stand walk = kind %v walk %v (%s), want nothing", d, a.kind, a.walk, b.walk.reason)
+		}
+	}
+	if now.Before(b.blacklist[engageMob]) {
+		t.Error("monster blacklisted, want it fought from the stand point")
+	}
+}
