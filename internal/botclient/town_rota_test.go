@@ -3,6 +3,8 @@ package botclient
 import (
 	"testing"
 	"time"
+
+	"github.com/fatal10110/acis_golang_bot/internal/datapack"
 )
 
 // rotaPolicy is a town policy whose spells are fixed: a town spell of
@@ -232,7 +234,9 @@ func TestTownRotationHop(t *testing.T) {
 			b := newTownBrain(t, 5000)
 			b.persona.Town.StayMin, b.persona.Town.StayMax = 10*time.Minute, 10*time.Minute
 			b.persona.Town.FarmMin, b.persona.Town.FarmMax = 30*time.Minute, 30*time.Minute
-			b.cfg.Spots = NewSpotRegistry(nil, 1)
+			// A spot of its level by the hop's town (hopFarms).
+			b.world.Self.Level = 5
+			b.cfg.Spots = NewSpotRegistry([]datapack.Spot{testSpot("by the hop", 95000, 0, 4, 6, 9)}, 1)
 			tc.setup(b)
 			next := now.Add(time.Second)
 			if got := b.planHop(next); got != tc.wantHop {
