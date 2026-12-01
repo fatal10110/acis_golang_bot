@@ -4,6 +4,7 @@ import (
 	"flag"
 	"fmt"
 	"strings"
+	"time"
 
 	"github.com/fatal10110/acis_golang_bot/internal/botclient"
 	"github.com/fatal10110/acis_golang_bot/internal/charmodel"
@@ -55,7 +56,7 @@ var presets = []preset{
 	{name: "farmer", help: "damage dealer that farms the datapack's spots alone", persona: damagePersona, farms: true, walks: true, member: true, projects: true},
 	{name: "support", help: "party support that farms the datapack's spots", persona: botclient.DefaultPersona, farms: true, walks: true, member: true, projects: true},
 	{name: "town", help: "idles in town and runs errands (merchants, trainer, Newbie Helper, gatekeeper hops) for 10-20 minutes, then farms the datapack's spots for 30-60 (needs -datapack)", datapack: true, persona: botclient.TownPersona, farms: true, walks: true, projects: true},
-	{name: "merchant", help: "damage dealer that farms the datapack's spots alone for loot and sells it in a town store, up to -store-budget a session; keeps its valuables in its private warehouse and sells them by Trade ads, whispers and trades, up to -valuables-budget a session (needs -datapack)", datapack: true, persona: merchantPersona, farms: true, store: true, walks: true, member: true, projects: true},
+	{name: "merchant", help: "damage dealer that farms the datapack's spots alone for loot and sells it in a town store for 15-30 minutes a town visit, up to -store-budget a session, repricing unsold loot toward the NPC buy-back price and selling it to an NPC shop after 3 unsold sessions; keeps its valuables in its private warehouse and sells them by Trade ads, whispers and trades, up to -valuables-budget a session (needs -datapack)", datapack: true, persona: merchantPersona, farms: true, store: true, walks: true, member: true, projects: true},
 	{
 		name: "crafter", help: "clan crafter, a Dwarven Fighter: joins the clan of any player (or only of -clan-inviters), crafts from the clan warehouse and deposits the products, farms the datapack's spots between checks (needs -datapack)",
 		datapack: true, persona: crafterPersona, farms: true, class: &botclient.DwarvenFighter, line: botclient.CrafterLine(), inviters: true, walks: true,
@@ -104,12 +105,22 @@ var pvpPolicy = botclient.PvPPolicy{
 
 // merchantPersona is the merchant preset's persona: the damage persona
 // with the valuables policy enabled at its defaults (docs/valuables/
-// preset.md "Wiring"), the only preset that enables it.
+// preset.md "Wiring"), the only preset that enables it, and a store
+// session of 15 to 30 minutes a town visit (#945, docs/plan.md, merchant
+// persona).
 func merchantPersona() botclient.Persona {
 	p := damagePersona()
 	p.Valuables = botclient.DefaultValuablePolicy()
+	p.Store.SessionMin, p.Store.SessionMax = merchantSessionMin, merchantSessionMax
 	return p
 }
+
+// merchantSessionMin and merchantSessionMax bound the merchant preset's
+// store session (botclient.StorePolicy.SessionMin, owner decision on #945).
+const (
+	merchantSessionMin = 15 * time.Minute
+	merchantSessionMax = 30 * time.Minute
+)
 
 // crafterPersona is the crafter preset's persona: botclient.CrafterPersona
 // accepting any player's clan invitation; preset.brain narrows it to

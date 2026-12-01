@@ -252,7 +252,7 @@ Decision each tick (base interval plus uniform jitter), first match wins:
 10. idle drift (small moves, turns, sit, emote).
 
 Store mode (merchant persona) replaces rules 3-10: the bot stays seated in its store and only
-watches for the store closing.
+watches for the store closing, an attack or the session's deadline.
 
 Combat pacing: melee sends `Action`/`AttackRequest` once per target (the server repeats the swing);
 skills are paced from `MagicSkillUse` hit time plus reuse, with a safety timeout.
@@ -406,7 +406,17 @@ ends the town spell at once and starts a farming spell there.
   least the reference price, twice the buy-back) under the valuables budget (D33, D34,
   `docs/valuables/release.md`);
 - a process-wide registry keeps spacing between bot stores and at most about 5 bot stores per town;
-  a per-bot sales budget per session.
+  a per-bot sales budget per session;
+- a store session is bounded (#945, owner decision 2026-12-01): the merchant preset draws a deadline
+  of 15 to 30 minutes at each opening (`StorePolicy.SessionMin`/`SessionMax`; no deadline when
+  `SessionMax` is 0). At the deadline the store quits, the bot stands up and goes back to farming;
+  it opens no other store before it has left every store town and come back, so its next town visit
+  reopens with new loot and the unsold rows. A loot template a session listed and sold none of is
+  listed next session at its markup lowered by a third of the way left to the NPC buy-back price
+  (100 %), never under it; one that sold any units keeps its price. A template unsold after 3 such
+  sessions is no store loot any more and stays junk for the NPC shop errand. The memory is per
+  template, on the brain's store state, and forgets templates the bot no longer carries. Released
+  valuables keep their own rules (`docs/valuables/release.md`).
 
 **trade defaults** (every persona, configurable):
 
