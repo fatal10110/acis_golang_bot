@@ -420,7 +420,8 @@ func (b *Brain) pairKind(w *worn) string {
 // pairPlans are the plans that put on a chest and legs of an armor kind
 // the bot may wear (armorKinds) other than the pair it wears (pairKind):
 // for each such kind, the best scoring full armor, or chest and legs
-// together, of what it wears and pool, each scored as worn with the other.
+// together, of what it wears and pool, each scored by the arrangement it
+// ends in (armorGain).
 // The server counts a chest's or legs' kind only with the other of the
 // same kind (itemcontainer/inventory.go setPaperdollItemLocked), so the
 // bot changes kinds only by the pair.
@@ -458,11 +459,10 @@ func (b *Brain) pairPlans(w *worn, pool map[int32]Item) []setPlan {
 			next[slotBody] = body
 			next[slotBody].BodySlot = gb.part
 			next[slotLegs] = legs
-			score := b.pieceScore(&next, &gb, body)
 			if legs.TemplateID != 0 {
-				gl := m.gear[legs.TemplateID]
-				score += b.pieceScore(&next, &gl, legs)
+				next[slotLegs].BodySlot = m.gear[legs.TemplateID].part
 			}
+			score := b.armorGain(&next, w)
 			if found && score <= bestScore {
 				return
 			}
