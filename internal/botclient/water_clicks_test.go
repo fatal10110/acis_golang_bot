@@ -1,0 +1,110 @@
+package botclient
+
+import (
+	"testing"
+	"time"
+
+	"github.com/fatal10110/acis_golang_bot/internal/geo/geotest"
+	"github.com/fatal10110/acis_golang_bot/internal/nav"
+)
+
+// TestWaterClicks checks the clicks the server walks straight, an attack on
+// a monster and a pick-up of an item, against the lake over open ground
+// (#884): a click whose line ends in water, or swims longer than one breath
+// on the way, never goes out. A monster in the lake has no dry stand point
+// and is blacklisted, an item there is given up; a line that swims less
+// than a breath to the far shore goes out as before.
+func TestWaterClicks(t *testing.T) {
+	n, err := buildTestNavWater(geotest.Scenes(), navWindow(0, 0, 1, 0), nav.NewWater([]nav.WaterBox{swimLake}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	shore, near, lake, far := Point{X: 3500, Y: 500}, Point{X: 3700, Y: 500}, Point{X: 5500, Y: 500}, Point{X: 6500, Y: 500}
+	edge, wade, deep := Point{X: 4950, Y: 500}, Point{X: 5200, Y: 500}, Point{X: 5700, Y: 500}
+	for _, tc := range []struct {
+		name string
+		from Point
+		at   Point
+		swim int32
+		// attack and pickUp are whether the click goes out.
+		attack, pickUp bool
+		// lost is whether the target is given up: the monster
+		// blacklisted, the item dropped from the queue.
+		lost bool
+	}{
+		{name: "dry", from: shore, at: near, swim: 50, attack: true, pickUp: true},
+		{name: "in the lake", from: shore, at: lake, swim: 50, lost: true},
+		{name: "in the lake, cannot swim", from: shore, at: lake, swim: 0, lost: true},
+		{name: "across the lake within a breath", from: shore, at: far, swim: 50, attack: true},
+		{name: "across the lake, cannot swim", from: shore, at: far, swim: 0},
+		{name: "across the lake past a breath", from: shore, at: far, swim: 20},
+		{name: "off the shore", from: edge, at: wade, swim: 50, lost: true},
+		{name: "off the shore, cannot swim", from: edge, at: wade, swim: 0, lost: true},
+		{name: "swimming, deeper in", from: lake, at: deep, swim: 50, lost: true},
+	} {
+		t.Run("attack "+tc.name, func(t *testing.T) {
+			b, _, _ := newNavBrain(t, n, Persona{BlacklistFor: time.Minute}, tc.from)
+			b.world.Self.SwimSpeed = tc.swim
+			b.world.Apply(NPCInfo{ObjectID: engageMob, NPCID: 20001, Attackable: true, Pos: tc.at}, t0)
+			b.world.Target = engageMob
+			now := t0.Add(time.Second)
+			a := b.fight(engageMob, now)
+			if attack := a.kind == actAttack; attack != tc.attack {
+				t.Fatalf("fight = kind %v walk %v (%s), attack %v, want %v", a.kind, a.walk, b.walk.reason, attack, tc.attack)
+			}
+			if lost := now.Before(b.blacklist[engageMob]); tc.lost && !lost {
+				t.Errorf("monster not blacklisted, want it given up")
+			}
+		})
+		t.Run("pick-up "+tc.name, func(t *testing.T) {
+			b, _, _ := newNavBrain(t, n, Persona{Loot: defaultLootPolicy()}, tc.from)
+			b.world.Self.SwimSpeed = tc.swim
+			delete(b.world.Objects, npcID)
+			b.world.Ground = map[int32]GroundItem{engageItem: {ObjectID: engageItem, TemplateID: 57, Pos: tc.at, Count: 1}}
+			b.loot.items = []int32{engageItem}
+			a, ok := b.ruleLoot(t0.Add(time.Second))
+			if pick := ok && a.kind == actPickup; pick != tc.pickUp {
+				t.Fatalf("ruleLoot = kind %v walk %v ok %v (%s), pick-up %v, want %v", a.kind, a.walk, ok, b.walk.reason, pick, tc.pickUp)
+			}
+			if lost := len(b.loot.items) == 0; tc.lost && !lost {
+				t.Errorf("item still queued, want it given up")
+			}
+		})
+	}
+}
+
+// TestWaterPickUpSeaFloor is the pick-up on a hierarchy built without the
+// lake, so its floor is ground of the shore's SCC: the SCC rule lets the
+// walk out there, as it does on the owner's data for a wet cell whose
+// membership the hierarchy cannot tell, and only the water check keeps the
+// bot from being walked onto an item in the lake, or across it past a
+// breath (#884).
+func TestWaterPickUpSeaFloor(t *testing.T) {
+	dry, err := buildTestNav(geotest.Scenes(), navWindow(0, 0, 1, 0))
+	if err != nil {
+		t.Fatal(err)
+	}
+	n := &Nav{Engine: dry.Engine, Hier: dry.Hier, Water: nav.NewWater([]nav.WaterBox{swimLake})}
+	shore := Point{X: 3500, Y: 500}
+	for _, tc := range []struct {
+		name string
+		item Point
+		swim int32
+		want bool
+	}{
+		{"dry", Point{X: 3700, Y: 500}, 50, true},
+		{"off the shore", Point{X: 5200, Y: 500}, 50, false},
+		{"in the lake", Point{X: 5500, Y: 500}, 50, false},
+		{"across within a breath", Point{X: 6500, Y: 500}, 50, true},
+		{"across past a breath", Point{X: 6500, Y: 500}, 20, false},
+		{"across, cannot swim", Point{X: 6500, Y: 500}, 0, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			b, _, _ := newNavBrain(t, n, Persona{}, shore)
+			b.world.Self.SwimSpeed = tc.swim
+			if got := b.walker().pickUpOpen(shore, tc.item); got != tc.want {
+				t.Errorf("pickUpOpen(%+v) = %v, want %v", tc.item, got, tc.want)
+			}
+		})
+	}
+}
