@@ -559,7 +559,11 @@ grocer lists).
     Artisan's Sword) waits, a Falchion over a Short Sword or a cheap shirt does not. The shot factor
     and set bonus are left out of that comparison.
 - Kept as they are: bows wait for their arrows, refused templates stay refused, and one UseItem
-  waits at a time.
+  waits at a time. A template the server leaves unequipped past the 5 s wait is used once more
+  after the bot's swing, cast or posture transition ends, and refused only when that one goes
+  unanswered too (#928): a swing the server starts before its Attack reaches the bot defers the
+  first UseItem, and the bot's next click replaces it. That is at most one extra UseItem per
+  template per session.
 
 ### 7. Supply trip and preparation
 

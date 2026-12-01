@@ -140,7 +140,8 @@ func TestGearGradePenalty(t *testing.T) {
 
 // TestBrainGearGradePenaltySwap takes an over-grade sword off, waits for
 // it to come off, then wears the carried sword of the bot's grade; a
-// take-off the server ignores past gearTimeout is given up for good.
+// take-off the server ignores past gearTimeout twice, the retry included
+// (#928), is given up for good.
 func TestBrainGearGradePenaltySwap(t *testing.T) {
 	off := InventoryUpdate{Changes: []ItemChange{{State: ItemModified, Item: Item{ObjectID: wornArtisan.ObjectID, TemplateID: artisansSword, Count: 1, BodySlot: partRHand}}}}
 	t.Run("swap", func(t *testing.T) {
@@ -155,7 +156,8 @@ func TestBrainGearGradePenaltySwap(t *testing.T) {
 		b := newPenaltyBrain(t, 0, true, wornArtisan, spareSword)
 		runTrainerSteps(t, b, []trainerStep{
 			{name: "take off", at: time.Second, wantRule: "gear", wantKind: actUseItem, wantPayload: botwire.EncodeUseItem(wornArtisan.ObjectID)},
-			{name: "given up", at: time.Second + gearTimeout},
+			{name: "retry", at: time.Second + gearTimeout, wantRule: "gear", wantKind: actUseItem, wantPayload: botwire.EncodeUseItem(wornArtisan.ObjectID)},
+			{name: "given up", at: time.Second + 2*gearTimeout},
 			{name: "not again", at: time.Minute},
 		})
 		if !b.gear.refused[artisansSword] {
