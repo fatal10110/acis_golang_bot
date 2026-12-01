@@ -137,8 +137,9 @@ type SelfState struct {
 	// water is the water zones the bot's own moves swim in; nil is none.
 	water *nav.Water
 	// castEnd is when the bot's own cast in progress hits, swingEnd when
-	// its own melee swing in progress ends.
-	castEnd, swingEnd time.Time
+	// its own melee swing in progress ends, postureEnd when its own sit-down
+	// or stand-up ends.
+	castEnd, swingEnd, postureEnd time.Time
 	// PAtkSpd, CollisionHeight, the combat stats and the base stats are
 	// UserInfo's; every UserInfo replaces them.
 	PAtkSpd                          int32
@@ -292,6 +293,18 @@ func scale(origin, from, dest Point) float64 {
 // the server defers a move asked during it (network/movement.go
 // tryLiveMoveTo) and answers ActionFailed.
 func (s *SelfState) Swinging(now time.Time) bool { return now.Before(s.swingEnd) }
+
+// postureTransition is how long the server holds a sit-down or stand-up
+// (player/character_state.go sitStandDelay). ChangeWaitType starts it and no
+// packet ends it, so the bot counts it from that packet's arrival, which
+// ends no earlier than the server's.
+const postureTransition = 2500 * time.Millisecond
+
+// InTransition reports whether the bot's own sit-down or stand-up is in
+// progress at now: the server defers a UseItem asked during it as the next
+// intention (network/item_skill_cast.go inPostureTransition), where the
+// bot's next click replaces it.
+func (s *SelfState) InTransition(now time.Time) bool { return now.Before(s.postureEnd) }
 
 // Moving reports whether the character is still on its way at now, a
 // move stalled at speed 0 included (Stalled).
@@ -1118,6 +1131,7 @@ func (w *World) applyWaitType(e ChangeWaitType, now time.Time) {
 		if self {
 			w.Self.Sitting = sitting
 			w.Self.move = stopAt(e.Pos)
+			w.Self.postureEnd = now.Add(postureTransition)
 		} else {
 			o.Sitting = sitting
 			o.move = stopAt(e.Pos)
