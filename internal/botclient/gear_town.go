@@ -9,7 +9,9 @@ import "time"
 // gearTown is the town a supply trip fetches the gear goal (shopGoal) from,
 // and whether the adena past the gear tier's floor pays the goal there
 // (gearPaid), the goal fitting under the half-speed band on top of the load
-// carried (loadFits) as the shop errand's gearWants requires.
+// carried (loadFits) as the shop errand's gearWants requires. A dual sword
+// got at list 1001 stands for the weapons merchants sell it from
+// (merchantGoal).
 //
 // The town is the zero point for the town nearest where the bot stands or
 // heads (nearestTown, the one walkHome reaches) when that town sells the
@@ -23,7 +25,7 @@ func (b *Brain) gearTown() (town Point, paid bool) {
 	if !b.persona.Gear.Buy || b.cfg.Travel == nil {
 		return Point{}, false
 	}
-	goal := b.shopGoal()
+	goal := b.merchantGoal(b.shopGoal())
 	if len(goal) == 0 || !b.loadFits(oneEach(goal)...) {
 		return Point{}, false
 	}

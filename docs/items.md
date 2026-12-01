@@ -488,7 +488,8 @@ The junk rule (`keeps`) learns everything the loadout buys. Today it keeps only 
 `Restock`, `Keep`, books and arrows, so a sell visit would sell the SoE, buff potions and dyes the
 bot just bought. It now keeps every template with a trip target (section 4), plus a **keep set**
 that later PRs add to: the build's buff potion (I9), the planned dyes until they are drawn
-(I12), and the Scroll: Recovery of the bot's level band (#299), each tested there.
+(I12), the Scroll: Recovery of the bot's level band (#299), and the planned 1001 dual sword's
+weapons and Crystal D (MS4 #889, [`multisell.md`](multisell.md) section 4), each tested there.
 
 A persona **keep hook** lets the clan crafter plan (M9) keep more, with no clan logic in M8:
 

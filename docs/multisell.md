@@ -201,6 +201,22 @@ permanent upgrade (each re-equip costs a minute).
   sells Crystal C). Nothing in M15 sells Crystal D yet; until something does, 1001 is planned only
   by a bot that already holds Crystal D or crystallizes it itself (section "Owner questions",
   4). A C piece both a store lists and a multisell makes is bought where it is cheaper.
+- **As built (MS4, `internal/botclient/dual.go`).** For a class whose `GearClass.Weapons` lists
+  `DUAL`, with `GearPolicy.Buy` and `Equip` (no flag of its own), the dual swords of 1001
+  (`TravelMap.dualGear`) join the pieces the gear plan ranks. `pieceCost` prices one at the adena
+  its cheapest row still takes: carried unworn weapons and Crystal D count for nothing (their
+  opportunity cost is MS5 #890), a missing weapon at a spawned merchant's base price, missing
+  Crystal D at its market price; a missing weapon no spawned merchant sells (the C one-handers) or
+  missing crystals no store lists leave the row unpriced, so it is never planned. A store listing
+  the dual for less wins (`viaDual`). The market errand buys the missing Crystal D first, once the
+  adena past the gear floor pays the whole row; the gear tier then buys the weapons at merchants,
+  all in one visit or none (`dualWants`); the supply trip's goal is those weapons
+  (`merchantGoal`). The planned row's weapons and Crystal D are in the keep set (`dualKeeps`).
+  With every ingredient carried, the rule 9 errand `dual` visits a blacksmith within
+  `Shop.Reach`, follows `Link common/duals_01.htm` and `multisell 1001`, and chooses the row by
+  product and ingredients, refusing more Crystal D than planned or adena past the gear floor. A
+  refusal, a second silent drop or a list without the row refuses the row for the brain's life,
+  like `gear.refused`.
 
 ### 5. Wire and the trip
 
