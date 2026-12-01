@@ -295,10 +295,10 @@ func TestLeaderLossPolicyOff(t *testing.T) {
 	}
 }
 
-// TestSupportLeavesFindersKeepers checks the support persona's default
-// loot rule: under finders-keepers in another's party it never loots.
-func TestSupportLeavesFindersKeepers(t *testing.T) {
-	if !DefaultPersona().Loot.LeaveFindersKeepers {
-		t.Fatal("default persona loots under finders-keepers")
+// TestDefaultLootsFindersKeepers checks the default persona's loot rule:
+// a member of another's finders keepers party loots too (#940).
+func TestDefaultLootsFindersKeepers(t *testing.T) {
+	if DefaultPersona().Loot.LeaveFindersKeepers {
+		t.Fatal("default persona leaves the loot alone under finders-keepers")
 	}
 }

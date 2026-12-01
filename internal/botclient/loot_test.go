@@ -156,7 +156,8 @@ func TestRuleLoot(t *testing.T) {
 		{name: "out of sight", evs: append(kill(adenaOnGround), timed{0, DeleteObject{ObjectID: adenaDrop}})},
 		{name: "oldest drop first", evs: kill(junkOnGround, adenaOnGround), wantRule: "loot", want: botwire.EncodeAction(junkDrop, Point{})},
 		{
-			name: "finders keepers party member leaves it",
+			name:    "finders keepers party member leaves it when the persona says so",
+			persona: func(p *Persona) { p.Loot.LeaveFindersKeepers = true },
 			setup: func(b *Brain) {
 				b.world.Party = Party{LeaderID: pcID, Loot: partyLootFindersKeepers, Members: map[int32]*PartyMate{pcID: {}}}
 			},
@@ -179,8 +180,7 @@ func TestRuleLoot(t *testing.T) {
 			wantRule: "loot", want: botwire.EncodeAction(adenaDrop, Point{}),
 		},
 		{
-			name:    "finders keepers member loots when the persona says so",
-			persona: func(p *Persona) { p.Loot.LeaveFindersKeepers = false },
+			name: "finders keepers party member loots by default",
 			setup: func(b *Brain) {
 				b.world.Party = Party{LeaderID: pcID, Loot: partyLootFindersKeepers, Members: map[int32]*PartyMate{pcID: {}}}
 			},

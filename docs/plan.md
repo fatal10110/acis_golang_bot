@@ -324,7 +324,11 @@ sidesteps, detours, hops and the hour-long spot avoid are gone. The live scenari
 - leader out of sight: travel to the last `PartyMemberPosition`; leader dead: stay by the body and
   sit (base mystics have no resurrection); leader teleported, logged out or left the party: wait
   N minutes, whisper once, then fall back to town;
-- loot follows the leader's party loot rule; under finders-keepers the support never loots;
+- loot follows the leader's party loot rule, finders keepers included (owner decision on #940,
+  2026-12-01; this replaces "under finders-keepers the support never loots"): a member picks up the
+  drops of monsters it hit and of monsters a mate hit, which the server reserves to the party when
+  the top damage dealer is in it (`LootLocked`, `IsLooterOrInLooterParty`); a pickup the server
+  refuses retires the item, and `GroundClaims` keeps two bots of the process off one item;
 - role by class: human, elven or dark elven mystic heals and buffs (Heal, Might, Shield from level 7,
   Battle Heal from 14); orc mystic buffs only; fighters assist, defend and,
   in the Damage role, pull (#938). Skills are learned at the
