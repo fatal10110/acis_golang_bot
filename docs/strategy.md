@@ -1052,17 +1052,19 @@ penalty hands the bot to the earning mode instead. It keeps the spot as any othe
 by the model (at 5 the level 1-3 spots do) or it outlevels it (`TestStarterShipped`). Every other
 class picks as before.
 
-A solo bot that still holds nothing, with no spot of its level within `SpotPolicy.Wander`, no
-trip its adena pays and no fallback above, walks to a far spot (`claimFar`, #905): the home run
-left five level 4-7 mystics standing 13 hours in Gludio, Dion and Schuttgart, every spot of their
-level 40,000 to 100,000 units off and the teleport toward one (Gludio to the elven village, 9,200
-adena) past their few hundred adena. It claims the spot within `SpotPolicy.FarWalk` (160,000 in
-straight line) in its SCC that fits it, else one under its level window (a fallback, as
-`claimLower`'s), else a starter spot, the nearest walk first, and walks there: 8 to 17 minutes
-for those five (`TestOwnerTownStuck`). A death on the way avoids the spot as any other. A pick
-that leaves the bot no spot logs why (`logNoSpot`: INFO when the reason changes or every 10
-minutes, DEBUG in between) and the panel shows it (`Status.NoSpot`, `no_spot`), as it shows a
-town spell, the town preparation or a party member following its leader.
+A pick that leaves a solo bot no spot says why (#905): the home run left five level 4-7 mystics
+standing 13 hours in Gludio, Dion and Schuttgart with nothing logged, every spot of their level
+40,000 to 100,000 units off and the teleport toward one (Gludio to the elven village, 9,200 adena)
+past their few hundred adena (`TestOwnerTownStuck`). Walking there is no remedy: the fields around
+those towns are full of aggressive monsters 10 to 15 levels above them, and a level 1 elf walking
+out of Gludio toward the elven forest died to the first 7,000 units out, taking a death penalty.
+`logNoSpot` logs the reason (every spot of its level in reach full, none in walking reach and no
+trip its adena pays, or no place on the navigation) with the bot's level, class and adena, at INFO
+when it changes or every 10 minutes and at DEBUG in between, and the panel shows it
+(`Status.NoSpot`, `no_spot`), as it shows a town spell, the town preparation or a party member
+following its leader. A rotating town bot's hop (`planHop`) takes it only to a town within
+`SpotPolicy.Wander` of a spot of its level (`hopFarms`), so the hop no longer strands it where its
+farming spells find nothing, and one already stranded hops back once it can pay.
 
 ## Pacing
 

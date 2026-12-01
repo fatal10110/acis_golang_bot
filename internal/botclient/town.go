@@ -2,6 +2,7 @@ package botclient
 
 import (
 	"math"
+	"slices"
 	"time"
 )
 
@@ -160,7 +161,8 @@ func (b *Brain) hopSpell() time.Duration {
 // planHop plans a town hop when one is due, reporting whether it did: from
 // the nearest gatekeeper in walking reach with a destination in another
 // town at a price the bot carries and the persona allows, to one of those
-// destinations at random. The idle spell to the next hop starts at the
+// destinations at random; a rotating bot only to one within Wander of a
+// spot of its level (hopFarms). The idle spell to the next hop starts at the
 // bot's first decision and again once the trip is over; a hop with no
 // gatekeeper to take it waits a spell as well. A rotating bot hops only in
 // its town spells (townRota), a workshop never.
@@ -194,7 +196,8 @@ func (b *Brain) planHop(now time.Time) bool {
 		if d > reach || d >= bestDist || tr.shunned.held(gi, now) {
 			continue
 		}
-		if dests := m.hopDests(g, budget); len(dests) > 0 {
+		dests := slices.DeleteFunc(m.hopDests(g, budget), func(d destination) bool { return !b.hopFarms(d.at) })
+		if len(dests) > 0 {
 			best, bestDist, bestDests = gi, d, dests
 		}
 	}

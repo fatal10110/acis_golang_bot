@@ -15,15 +15,14 @@ import (
 // levels 4 to 7, Orc Mystic (49) and Elven Mystic (25), solo, death
 // penalty 0, the support and town presets (RoleSupport, a town bot in its
 // farming spell), where the home run left them standing for 13 hours in
-// Gludio, Dion and Schuttgart with 300 adena. Every spot of their level
-// (or, for an orc mystic before its nuke at 7, every starter spot) lies
-// past Wander, and every teleport toward one costs more than they carry
-// (Gludio to the elven village 9,200): without claimFar (FarWalk 0) the
-// pick finds nothing and says so (noSpotNone). With it each claims a far
-// spot that fits it in its SCC and walks there, every segment one the
-// geodata lets through, until it stands at the spot. It reads the owner's
-// geodata, so it skips unless BOT_NAV_GEODATA, BOT_NAV_GEOENGINE,
-// BOT_NAV_GEODATA_CACHE, BOT_NAV_CACHE and BOT_NAV_DATAPACK are set.
+// Gludio, Dion and Schuttgart. Every spot of their level (or, for an orc
+// mystic before its nuke at 7, every starter spot) lies past Wander, and
+// with 300 adena no teleport toward one is paid (Gludio to the elven
+// village costs 9,200): the pick finds nothing and says so (noSpotNone).
+// With 20,000 adena the ones a spot fits by the model take the trip. It
+// reads the owner's geodata, so it skips unless BOT_NAV_GEODATA,
+// BOT_NAV_GEOENGINE, BOT_NAV_GEODATA_CACHE, BOT_NAV_CACHE and
+// BOT_NAV_DATAPACK are set.
 func TestOwnerTownStuck(t *testing.T) {
 	env := func(k string) string {
 		v := os.Getenv(k)
@@ -60,12 +59,12 @@ func TestOwnerTownStuck(t *testing.T) {
 		{"hz830", 49, 4, true, Point{X: 88253, Y: -140136, Z: -1800}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			stuck := func(farWalk int32) *Brain {
+			stuck := func(adena int32) *Brain {
 				p := DefaultPersona()
 				if tc.town {
 					p = TownPersona()
 				}
-				p.IdleChance, p.Role, p.Spots.FarWalk = 0, RoleSupport, farWalk
+				p.IdleChance, p.Role = 0, RoleSupport
 				b, _, _ := newNavBrain(t, n, p, tc.pos)
 				b.cfg.Spots, b.cfg.Travel = NewSpotRegistry(dp.Spots(), 1), travel
 				s := &b.world.Self
@@ -76,7 +75,7 @@ func TestOwnerTownStuck(t *testing.T) {
 				s.PDef, s.MDef, s.Accuracy, s.Evasion, s.Critical = int32(m.PDef), int32(m.MDef), int32(m.Accuracy), int32(m.Evasion), int32(m.Critical)
 				s.RunSpeed = int32(m.RunSpeed)
 				b.world.Apply(EtcStatusUpdate{}, t0)
-				b.world.Apply(ItemList{Items: []Item{adenaStack(300)}}, t0)
+				b.world.Apply(ItemList{Items: []Item{adenaStack(adena)}}, t0)
 				b.world.Skills = map[int32]KnownSkill{}
 				for _, st := range b.build().Kit.Rotation {
 					b.world.Skills[st.Skill] = KnownSkill{ID: st.Skill, Level: 1}
@@ -85,51 +84,24 @@ func TestOwnerTownStuck(t *testing.T) {
 				return b
 			}
 			now := at(time.Second)
-
-			b := stuck(0)
+			b := stuck(300)
 			if _, ok := b.ruleSpot(now); ok || b.spot.farming() || b.trip.v.active() {
-				t.Fatalf("FarWalk 0: spot %v, trip %v, want none", b.spot.farming(), b.trip.v.active())
+				t.Fatalf("300 adena: spot %v, trip %v, want none", b.spot.farming(), b.trip.v.active())
 			}
 			if why := b.spotWhy(); why != noSpotNone {
-				t.Fatalf("FarWalk 0: spotWhy = %q, want %q", why, noSpotNone)
+				t.Fatalf("300 adena: spotWhy = %q, want %q", why, noSpotNone)
 			}
-
-			b = stuck(defaultSpotPolicy().FarWalk)
-			held := tc.pos
-			for i := 0; ; i++ {
-				if i > 3000 {
-					t.Fatalf("not at the spot after 3000 decisions, at %+v", held)
-				}
-				a, ok := b.ruleSpot(now)
-				if !b.spot.held {
-					t.Fatalf("decision %d: no spot claimed (%q, walk %q)", i, b.spotWhy(), b.walk.failed())
-				}
-				if i == 0 {
-					sp := &b.cfg.Spots.spots[b.spot.idx]
-					if !b.persona.Spots.fits(sp, int(tc.level)) {
-						t.Fatalf("claimed %s (levels %d-%d), not of level %d", sp.Maker, sp.MinLevel, sp.MaxLevel, tc.level)
-					}
-					t.Logf("claimed %s (levels %d-%d, lower %v) %.0f away", sp.Maker, sp.MinLevel, sp.MaxLevel, b.spot.lower, dist2D(tc.pos, b.spot.at))
-				}
-				if b.spot.arrived {
-					t.Logf("at the spot after %d segments, %v", i, now.Sub(t0))
-					break
-				}
-				if !ok || a.kind != actMove {
-					t.Fatalf("decision %d: rule took %v, kind %v (walk %q), want a move", i, ok, a.kind, b.walk.failed())
-				}
-				if ok, err := b.send(a, now); !ok || err != nil {
-					t.Fatalf("send: sent %v, %v", ok, err)
-				}
-				to := moveTarget(a.payload)
-				head, from := toLoc(to), toLoc(held)
-				head.Z += defaultCollisionHeight
-				if !n.Engine.CanMove(from.X, from.Y, from.Z, head.X, head.Y, head.Z) {
-					t.Fatalf("decision %d: the server stops the bot held at %+v short of %+v", i, held, to)
-				}
-				ans := segAnswer(moveOrigin(a.payload), to)
-				b.handle([]Event{ans}, now)
-				now, held = now.Add(b.world.Self.arrival().Sub(now)+positionTick+time.Millisecond), ans.Dest
+			// With the adena, the bots a spot of their level fits by the
+			// model take the trip; an orc mystic before its nuke at 7
+			// (preNuke) fits none by its melee and takes no trip at any price.
+			b = stuck(20000)
+			b.ruleSpot(now)
+			bd := b.build()
+			if trip := b.trip.v.active(); trip == b.preNuke(&bd) {
+				t.Fatalf("20,000 adena: trip %v, pre-nuke %v", trip, b.preNuke(&bd))
+			}
+			if b.trip.v.active() {
+				t.Logf("20,000 adena: teleports from %d to %+v for %d", b.trip.v.npcID, b.trip.dest.at, b.trip.dest.price)
 			}
 		})
 	}

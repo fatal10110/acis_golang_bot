@@ -10,89 +10,11 @@ import (
 	"github.com/fatal10110/acis_golang_bot/internal/datapack"
 )
 
-// farPolicy shrinks the reach of b's persona to the split navigation:
-// spots within 2000 claimed, 3000 wandered to, farWalk walked to (#905).
-func farPolicy(b *Brain, farWalk int32) {
+// nearPolicy shrinks the reach of b's persona to the split navigation:
+// spots within 2000 claimed, 3000 wandered to.
+func nearPolicy(b *Brain) {
 	p := &b.persona.Spots
-	p.MaxTravel, p.Wander, p.FarWalk = 2000, 3000, farWalk
-}
-
-// TestClaimFar checks claimFar (#905) on the split navigation: a solo bot
-// at the origin with no spot of its level within Wander and no trip walks
-// to the nearest one in its SCC within FarWalk, else to one under its level
-// window as a fallback, and to none past FarWalk, across the wall, or with
-// FarWalk off: then its pick says why (spotWhy).
-func TestClaimFar(t *testing.T) {
-	tests := []struct {
-		name    string
-		level   int32
-		farWalk int32
-		spots   []datapack.Spot
-		// taken are the spots other bots hold, one each.
-		taken []int
-		want  string
-		lower bool
-	}{
-		{
-			name: "far spot of its level", level: 5, farWalk: 12000,
-			spots: []datapack.Spot{testSpot("high", 1000, 0, 30, 32, 9), testSpot("far", 8000, 8000, 4, 6, 9)}, want: "far",
-		},
-		{
-			name: "nearest walk first", level: 5, farWalk: 12000,
-			spots: []datapack.Spot{testSpot("far", 8000, 8000, 4, 6, 9), testSpot("north", 0, 5000, 4, 6, 9)}, want: "north",
-		},
-		{
-			name: "full one passed over", level: 5, farWalk: 12000,
-			spots: []datapack.Spot{testSpot("north", 0, 5000, 4, 6, 1), testSpot("far", 8000, 8000, 4, 6, 9)}, taken: []int{0}, want: "far",
-		},
-		{
-			name: "its level before a lower one", level: 10, farWalk: 12000,
-			spots: []datapack.Spot{testSpot("low", 0, 5000, 1, 3, 9), testSpot("far", 8000, 8000, 9, 11, 9)}, want: "far",
-		},
-		{
-			name: "a lower one as a fallback", level: 10, farWalk: 12000,
-			spots: []datapack.Spot{testSpot("low", 0, 5000, 1, 3, 9)}, want: "low", lower: true,
-		},
-		{
-			name: "past FarWalk", level: 5, farWalk: 10000,
-			spots: []datapack.Spot{testSpot("far", 8000, 8000, 4, 6, 9)},
-		},
-		{
-			name: "across the wall", level: 5, farWalk: 20000,
-			spots: []datapack.Spot{testSpot("east", 16000, 8000, 4, 6, 9)},
-		},
-		{
-			name: "FarWalk off", level: 5, farWalk: 0,
-			spots: []datapack.Spot{testSpot("far", 8000, 8000, 4, 6, 9)},
-		},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			b := newSpotBrain(t, tt.level, tt.spots...)
-			farPolicy(b, tt.farWalk)
-			for _, i := range tt.taken {
-				if _, ok := b.cfg.Spots.claimN([]int{i}, 1); !ok {
-					t.Fatalf("spot %d: no room", i)
-				}
-			}
-			b.ruleSpot(at(time.Second))
-			v := &b.spot
-			got := ""
-			if v.held {
-				got = tt.spots[v.idx].Maker
-			}
-			if got != tt.want || v.lower != tt.lower {
-				t.Fatalf("spot %q lower %v, want %q lower %v", got, v.lower, tt.want, tt.lower)
-			}
-			wantWhy := ""
-			if tt.want == "" {
-				wantWhy = noSpotNone
-			}
-			if why := b.spotWhy(); why != wantWhy {
-				t.Fatalf("spotWhy = %q, want %q", why, wantWhy)
-			}
-		})
-	}
+	p.MaxTravel, p.Wander = 2000, 3000
 }
 
 // TestNoSpotLog checks logNoSpot's rate (#905): a bot whose pick finds no
@@ -101,7 +23,7 @@ func TestClaimFar(t *testing.T) {
 // once; a pick that claims a spot clears the reason.
 func TestNoSpotLog(t *testing.T) {
 	b := newSpotBrain(t, 5, testSpot("far", 8000, 8000, 4, 6, 9))
-	farPolicy(b, 10000)
+	nearPolicy(b)
 	var logs bytes.Buffer
 	b.cfg.log = slog.New(slog.NewTextHandler(&logs, &slog.HandlerOptions{Level: slog.LevelDebug}))
 	steps := []struct {
@@ -136,7 +58,7 @@ func TestNoSpotLog(t *testing.T) {
 			t.Fatalf("at %v: spotWhy = %q, want %q", st.at, why, st.why)
 		}
 	}
-	b.cfg.Spots = NewSpotRegistry([]datapack.Spot{testSpot("north", 0, 5000, 4, 6, 9)}, 1)
+	b.cfg.Spots = NewSpotRegistry([]datapack.Spot{testSpot("north", 0, 2500, 4, 6, 9)}, 1)
 	b.ruleSpot(at(time.Second + 13*spotRetry))
 	if !b.spot.held || b.spot.why != "" || b.spotWhy() != "" {
 		t.Fatalf("after a claim: held %v, why %q, spotWhy %q, want held and no reason", b.spot.held, b.spot.why, b.spotWhy())
@@ -176,6 +98,53 @@ func TestSpotWhy(t *testing.T) {
 			}
 			if got := b.spotWhy(); got != tt.want {
 				t.Fatalf("spotWhy = %q, want %q", got, tt.want)
+			}
+		})
+	}
+}
+
+// TestHopFarms checks the town hop's guard (#905): a rotating town bot of
+// level 5 hops only to a town within Wander of a spot of its level, so it
+// is not left where its farming spells find none; a town bot that does not
+// rotate (no spot registry) hops anywhere it can pay.
+func TestHopFarms(t *testing.T) {
+	now := at(time.Hour)
+	tests := []struct {
+		name    string
+		spots   []datapack.Spot
+		rotates bool
+		wantHop bool
+	}{
+		{
+			name: "spot of its level by the town", rotates: true, wantHop: true,
+			spots: []datapack.Spot{testSpot("by the hop", 95000+30000, 0, 4, 6, 9)},
+		},
+		{
+			name: "spot of its level past Wander", rotates: true,
+			spots: []datapack.Spot{testSpot("past wander", 95000+50000, 0, 4, 6, 9)},
+		},
+		{
+			name: "spot by the town above its level", rotates: true,
+			spots: []datapack.Spot{testSpot("high", 95000, 0, 20, 22, 9)},
+		},
+		{name: "no rotation", wantHop: true},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			// 5000 adena pays the hop to the town at X 95000 only
+			// (townTravelMap).
+			b := newTownBrain(t, 5000)
+			b.world.Self.Level = 5
+			if tc.rotates {
+				b.cfg.Spots = NewSpotRegistry(tc.spots, 1)
+				b.rota = townRota{until: now.Add(time.Minute)}
+			}
+			b.trip.hopAt = now
+			if got := b.planHop(now); got != tc.wantHop {
+				t.Fatalf("planHop = %v, want %v", got, tc.wantHop)
+			}
+			if tc.wantHop && b.trip.dest.at.X != 95000 {
+				t.Fatalf("hop to %+v, want the town at X 95000", b.trip.dest.at)
 			}
 		})
 	}

@@ -1,8 +1,6 @@
 package e2e
 
 import (
-	"math"
-	"slices"
 	"testing"
 	"time"
 
@@ -14,25 +12,31 @@ import (
 // (teleports.xml), in town.
 var gludioLanding = botclient.Point{X: -12787, Y: 122779, Z: -3114}
 
+// noSpotNone is Status.NoSpot for a bot with no spot of its level in
+// walking reach and no trip its adena pays (botclient logNoSpot).
+const noSpotNone = "no spot: none of its level in walking reach, no trip its adena pays"
+
 // TestLiveTownStuck replays #905 live: a level 1 Elven Mystic playing
 // support (the support preset's role), solo, with no adena, enters the
 // world in Gludio, where every spot of its level lies past Wander and the
-// teleport toward one costs more than it carries. It claims a far spot of
-// its level (claimFar) and walks there through its walker until it stands
-// at it; runWatched checks its walker never desynced. The bot is recalled
-// to Gludio and logged out first, so its new brain picks from Gludio with
-// no spot held. It goes back to level 1 at the end.
+// teleport toward one (the elven village, 9,200) costs more than it
+// carries. It claims no spot and its status says why (Status.NoSpot); it
+// stays in town rather than walk out into the fields, whose aggressive
+// monsters killed a level 1 elf of this scenario 7,000 units out of
+// Gludio when it walked to the elven forest (an earlier attempt at #905).
+// The bot is recalled to Gludio and logged out first, so its new brain
+// picks from Gludio with no spot held. It goes back to level 1 at the end.
 func TestLiveTownStuck(t *testing.T) {
 	t.Parallel()
 	tg := Live(t, NeedGM, NeedDatapack)
-	ctx := scenarioCtx(t, 32*time.Minute)
+	ctx := scenarioCtx(t, 12*time.Minute)
 	dp, err := datapack.Load(tg.Config().Datapack)
 	if err != nil {
 		t.Fatal(err)
 	}
 	spots, travel := botclient.NewSpotRegistry(dp.Spots(), 1), travelMap(t, tg)
 	gm := enterGM(t, ctx, tg)
-	account, _ := tg.Account("ts", 1)
+	account, _ := tg.Account("tn", 1)
 	setup := botSetup{
 		class: &botclient.ElvenMystic,
 		persona: func() botclient.Persona {
@@ -66,36 +70,16 @@ func TestLiveTownStuck(t *testing.T) {
 		t.Fatalf("%s entered at %v, not in Gludio", f.name, at)
 	}
 
-	p := botclient.DefaultPersona().Spots
-	all := dp.Spots()
-	var held datapack.Spot
-	waitFor(t, ctx, f.name+" claims a spot", func() bool {
+	waitForBy(t, ctx, f.name+" says why it holds no spot", time.Now().Add(5*time.Minute), func() bool {
 		st := f.bot.Status()
-		if st.Spot == "" {
-			return false
+		if st.Spot != "" {
+			t.Fatalf("%s holds %s from Gludio, want none", f.name, st.Spot)
 		}
-		i := slices.IndexFunc(all, func(s datapack.Spot) bool { return s.Maker == st.Spot })
-		if i < 0 {
-			t.Fatalf("%s holds %q, not a spot of the registry", f.name, st.Spot)
-		}
-		held = all[i]
-		return true
+		return st.NoSpot == noSpotNone
 	})
-	line := math.Hypot(float64(held.Center.X-gludioLanding.X), float64(held.Center.Y-gludioLanding.Y))
-	t.Logf("%s holds %s: levels %d-%d, %.0f from Gludio", f.name, held.Maker, held.MinLevel, held.MaxLevel, line)
-	if !fitsAny(botclient.SpotStatus{MinLevel: held.MinLevel, MaxLevel: held.MaxLevel, AggroLevel: held.AggroLevel}, []int{1}) {
-		t.Fatalf("%s holds %s, which does not fit level 1", f.name, held.Maker)
+	st := f.bot.Status()
+	if !within(st.Position, gludioLanding, 3000) {
+		t.Fatalf("%s at %v, not in Gludio", f.name, st.Position)
 	}
-	if line <= float64(p.Wander) || line > float64(p.FarWalk) {
-		t.Fatalf("%s holds %s, %.0f from Gludio, not past Wander %d within FarWalk %d", f.name, held.Maker, line, p.Wander, p.FarWalk)
-	}
-	leash := float64(p.Leash)
-	waitForBy(t, ctx, f.name+" at "+held.Maker, time.Now().Add(26*time.Minute), func() bool {
-		st := f.bot.Status()
-		if st.Spot != held.Maker {
-			t.Fatalf("%s gave %s up for %q (walk %q, no spot %q)", f.name, held.Maker, st.Spot, st.Walk, st.NoSpot)
-		}
-		return math.Hypot(float64(st.Position.X-held.Center.X), float64(st.Position.Y-held.Center.Y)) <= leash
-	})
-	t.Logf("%s reached %s at %v", f.name, held.Maker, f.bot.Status().Position)
+	t.Logf("%s in Gludio at %v: %s", f.name, st.Position, st.NoSpot)
 }
