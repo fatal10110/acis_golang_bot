@@ -49,6 +49,16 @@ func (s *sessionSelector) next() (storeKind, bool) {
 	return 0, false
 }
 
+// idle reports whether no registered kind has work.
+func (s *sessionSelector) idle() bool {
+	for _, f := range s.work {
+		if f != nil && f() {
+			return false
+		}
+	}
+	return true
+}
+
 // pick records k as the last session's kind and returns it.
 func (s *sessionSelector) pick(k storeKind) storeKind {
 	s.last, s.picked = k, true

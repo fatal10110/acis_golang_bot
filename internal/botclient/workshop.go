@@ -181,8 +181,9 @@ func (b *Brain) workshops() bool {
 // whether the bot is in its town spell. The first decision starts a town
 // spell in town, else a hunting spell; a town spell over starts the hunting
 // spell (without a spot registry the next town spell); a hunting spell over
-// with the bot in town starts the town spell. False for a brain that plays
-// no workshop.
+// with the bot in town starts the town spell. A workshop on the farm path
+// (workshopFarms) ends its town spell at the sessions step once no store
+// session has work. False for a brain that plays no workshop.
 func (b *Brain) workshopRotate(now time.Time) bool {
 	if !b.workshops() {
 		return false
@@ -195,6 +196,10 @@ func (b *Brain) workshopRotate(now time.Time) bool {
 		} else {
 			c.until = now.Add(b.spell(p.HuntMin, p.HuntMax))
 		}
+	case c.town && b.cfg.Spots != nil && c.step == wsSessions && b.workshopFarms(now) && b.sessionsIdle() && !b.claimLive(now):
+		// An empty book with nothing left to sell or buy: the farm path
+		// (#901) cuts the town spell short.
+		b.huntSpell(now)
 	case c.town && !now.Before(c.until) && !b.claimLive(now):
 		// A live hand-over claim holds the town spell's end, the claim
 		// TTL at most.
@@ -202,13 +207,77 @@ func (b *Brain) workshopRotate(now time.Time) bool {
 			b.townSpell(now)
 			break
 		}
-		c.town, c.until = false, now.Add(b.spell(p.HuntMin, p.HuntMax))
-		b.wh.queue.put(sourceWorkshop, WarehouseRequest{})
-		b.endWorkshopCraft()
+		b.huntSpell(now)
 	case !c.town && !now.Before(c.until) && b.inTown(now):
 		b.townSpell(now)
 	}
 	return c.town
+}
+
+// huntSpell ends the town spell at now and starts the hunting spell, whose
+// walk back to a spot is the trip's return leg.
+func (b *Brain) huntSpell(now time.Time) {
+	c, p := &b.ws, &b.persona.Workshop
+	c.town, c.until = false, now.Add(b.spell(p.HuntMin, p.HuntMax))
+	b.wh.queue.put(sourceWorkshop, WarehouseRequest{})
+	b.endWorkshopCraft()
+}
+
+// workshopFarms reports whether the workshop takes the farm path at now
+// (#901, docs/crafter-market.md section 1): its book holds no recipe of a
+// target (craftplan.Targets, workshopKeep) and no scroll of a recipe it can
+// register is within its reach (scrollInReach). Its hunting spell's end
+// then sends it home on no supply trip (huntOver), and a town spell whose
+// store sessions have nothing to sell or buy (sessionsIdle) ends there
+// (workshopRotate): it farms and levels like a farmer, its craft levels
+// bringing its targets' scrolls within reach, instead of idling in town.
+// Its town visits (a supply trip, a death) still run the look, the stock
+// and the craft step and any store session with work.
+func (b *Brain) workshopFarms(now time.Time) bool {
+	if !b.workshops() || b.cfg.Travel.recipes == nil || len(b.workshopKeep().products) > 0 {
+		return false
+	}
+	return !b.scrollInReach(now)
+}
+
+// scrollInReach reports whether a recipe scroll the workshop can register
+// now (learnable), not refused this session, is carried or stored in its
+// private warehouse, or whether a posted hand-over names it that it would
+// claim (takesHandover): a sale's scroll at its next craft level counts, as
+// the claim does (buysScroll).
+func (b *Brain) scrollInReach(now time.Time) bool {
+	scrolls := b.workshopScrolls()
+	reach := func(t int32) bool {
+		return !b.ws.refused[t] && slices.ContainsFunc(scrolls[t], b.learnable)
+	}
+	for _, it := range b.world.Inventory.Items {
+		if it.Count > 0 && reach(it.TemplateID) {
+			return true
+		}
+	}
+	for _, r := range b.wh.private.Contents {
+		if reach(r.TemplateID) {
+			return true
+		}
+	}
+	if b.cfg.Market == nil {
+		return false
+	}
+	self := b.world.Self.ObjectID
+	for _, e := range b.readBoard(now).handovers {
+		if e.state == handoverPosted && e.customer != self && slices.Contains(e.crafters, self) && b.takesHandover(e) {
+			return true
+		}
+	}
+	return false
+}
+
+// sessionsIdle reports whether the town spell's store sessions have nothing
+// to do: no store opening or open, none picked, and no session kind with
+// work (sessionSelector.idle).
+func (b *Brain) sessionsIdle() bool {
+	st := &b.store
+	return !st.active() && b.world.Self.StoreType == 0 && st.kind == storeSell && !st.products && b.ws.sessions.idle()
 }
 
 // townSpell starts a town spell at now: no spot, and its steps from the
@@ -224,10 +293,11 @@ func (b *Brain) townSpell(now time.Time) {
 }
 
 // huntOver reports whether a workshop's hunting spell is over at now: the
-// supply trip's workshop cause (causeWorkshop).
+// supply trip's workshop cause (causeWorkshop). A workshop on the farm path
+// (workshopFarms) takes no such trip: it goes home as a farmer does.
 func (b *Brain) huntOver(now time.Time) bool {
 	c := &b.ws
-	return b.workshops() && b.cfg.Spots != nil && !c.town && !c.until.IsZero() && !now.Before(c.until)
+	return b.workshops() && b.cfg.Spots != nil && !c.town && !c.until.IsZero() && !now.Before(c.until) && !b.workshopFarms(now)
 }
 
 // ruleWorkshop is the workshop's rule 9 errand "workshop"

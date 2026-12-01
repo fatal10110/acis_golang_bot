@@ -235,7 +235,7 @@ func (b *Brain) inspection(now time.Time, stale bool) Inspection {
 	}
 	slices.SortFunc(in.Effects, func(a, b Effect) int { return cmp.Compare(a.SkillID, b.SkillID) })
 	in.Valuables = b.heldValuables()
-	if w, ok := b.workshopInspection(); ok {
+	if w, ok := b.workshopInspection(now); ok {
 		in.Workshop = &w
 	}
 	if p, ok := b.projectInspection(); ok {

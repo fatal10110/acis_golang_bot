@@ -1,32 +1,40 @@
 package botclient
 
 import (
+	"cmp"
 	"maps"
+	"math"
 	"slices"
 
 	"github.com/fatal10110/acis_golang_bot/internal/craftplan"
 	"github.com/fatal10110/acis_golang_bot/internal/datapack"
 )
 
-// itemDrop is an item an NPC template's DROP categories give and its
-// expected count a kill.
+// itemDrop is an item an NPC template's DROP categories, or its SPOIL ones
+// when spoil is set, give and its expected count a kill (a spoiled kill
+// for a spoil).
 type itemDrop struct {
-	item int32
-	each float64
+	item  int32
+	each  float64
+	spoil bool
 }
 
-// indexDrops is each NPC template's DROP items with their expected count a
-// kill: each category's chance times the item's chance in it and its mean
-// quantity, summed over the categories naming it, as indexKillValues weighs
-// them (docs/crafter-market.md section 3). SPOIL, HERB and CURRENCY
-// categories are left out: a kill alone does not take a spoil, and herbs
+// indexDrops is each NPC template's DROP and SPOIL items with their
+// expected count a kill: each category's chance times the item's chance in
+// it and its mean quantity, summed over the categories of a kind naming it,
+// as indexKillValues weighs them (docs/crafter-market.md section 3). A
+// SPOIL category rolls only on a spoiled kill (server item/reward.go
+// RollKillReward), so a spoil entry counts for a bot that spoils
+// (spoilsKills), by its Spoil cast's chance to land (spoilLands, applied by
+// huntValue); the rate is RateDropItems' 1 for both kinds. HERB and CURRENCY categories are left out: herbs
 // and adena are no wanted item. Templates dropping nothing are left out.
 func indexDrops(npcs map[int32]datapack.NPC) map[int32][]itemDrop {
 	out := make(map[int32][]itemDrop)
 	for id, n := range npcs {
 		var ds []itemDrop
 		for _, cat := range n.Drops {
-			if cat.Kind != datapack.DropKindDrop {
+			spoil := cat.Kind == datapack.DropKindSpoil
+			if cat.Kind != datapack.DropKindDrop && !spoil {
 				continue
 			}
 			for _, d := range cat.Drops {
@@ -34,10 +42,10 @@ func indexDrops(npcs map[int32]datapack.NPC) map[int32][]itemDrop {
 				if each <= 0 {
 					continue
 				}
-				if i := slices.IndexFunc(ds, func(x itemDrop) bool { return x.item == d.ItemID }); i >= 0 {
+				if i := slices.IndexFunc(ds, func(x itemDrop) bool { return x.item == d.ItemID && x.spoil == spoil }); i >= 0 {
 					ds[i].each += each
 				} else {
-					ds = append(ds, itemDrop{item: d.ItemID, each: each})
+					ds = append(ds, itemDrop{item: d.ItemID, each: each, spoil: spoil})
 				}
 			}
 		}
@@ -46,6 +54,104 @@ func indexDrops(npcs map[int32]datapack.NPC) map[int32][]itemDrop {
 		}
 	}
 	return out
+}
+
+// ScrollSource is a monster a recipe scroll comes from: its template, name
+// and level, and the scroll's chance in percent a kill, of a spoiled kill
+// when Spoil is set (category chance times drop chance, at RateDropItems 1).
+type ScrollSource struct {
+	NPC    int32
+	Name   string
+	Level  int
+	Chance float64
+	Spoil  bool
+}
+
+// indexScrollSources maps each recipe scroll of recipes to the monsters
+// whose DROP or SPOIL categories name it, one source per template and
+// kind with the chances of its categories summed, the likeliest first, the
+// lower level on a tie.
+func indexScrollSources(npcs map[int32]datapack.NPC, recipes map[int32]datapack.Recipe) map[int32][]ScrollSource {
+	scrolls := make(map[int32]bool)
+	for _, r := range recipes {
+		if r.ScrollID != 0 {
+			scrolls[r.ScrollID] = true
+		}
+	}
+	out := make(map[int32][]ScrollSource)
+	for id, n := range npcs {
+		for _, cat := range n.Drops {
+			spoil := cat.Kind == datapack.DropKindSpoil
+			if cat.Kind != datapack.DropKindDrop && !spoil {
+				continue
+			}
+			for _, d := range cat.Drops {
+				chance := cat.Chance * d.Chance / 100
+				if !scrolls[d.ItemID] || chance <= 0 {
+					continue
+				}
+				ss := out[d.ItemID]
+				if i := slices.IndexFunc(ss, func(x ScrollSource) bool { return x.NPC == id && x.Spoil == spoil }); i >= 0 {
+					ss[i].Chance += chance
+					continue
+				}
+				out[d.ItemID] = append(ss, ScrollSource{NPC: id, Name: n.Name, Level: n.Level, Chance: chance, Spoil: spoil})
+			}
+		}
+	}
+	kind := func(s ScrollSource) int {
+		if s.Spoil {
+			return 1
+		}
+		return 0
+	}
+	for _, ss := range out {
+		slices.SortFunc(ss, func(x, y ScrollSource) int {
+			return cmp.Or(cmp.Compare(y.Chance, x.Chance), cmp.Compare(x.Level, y.Level), cmp.Compare(x.NPC, y.NPC), cmp.Compare(kind(x), kind(y)))
+		})
+	}
+	return out
+}
+
+// spoilsKills reports whether the bot spoils the monsters it fights, and
+// its Spoil skill's landing levels: its kit sweeps (ClassKit.Sweep) and a
+// Spoil step of its rotation casts a skill it knows, as the workshop's
+// Dwarven Fighter kit does from 10. magic is the skill's magicLvl and
+// depend its lvlDepend at the known level (datapack), both 0 for a skill
+// the travel map lacks.
+func (b *Brain) spoilsKills() (magic, depend int, ok bool) {
+	k := b.build().Kit
+	if _, known := b.world.Skills[k.Sweep]; k.Sweep == 0 || !known {
+		return 0, 0, false
+	}
+	for _, st := range k.Rotation {
+		ks, known := b.world.Skills[st.Skill]
+		if !st.Spoil || !known {
+			continue
+		}
+		if m := b.cfg.Travel; m != nil {
+			sk := m.skills[datapack.SkillRef{ID: st.Skill, Level: ks.Level}]
+			return sk.MagicLevel, sk.LevelDepend, true
+		}
+		return 0, 0, true
+	}
+	return 0, 0, false
+}
+
+// spoilLands is the chance a Spoil cast of magicLvl magic and lvlDepend
+// depend by a bot of level killer lands on a monster of level mob (server
+// skill/formulas/rate.go MagicSuccessRate, skill/effect/hooks_status.go):
+// the resist is 1 % up to the cast's level (magic, the bot's level for
+// none, plus depend) and grows 16.6 % a level past it, to 99 % at most.
+func spoilLands(magic, depend, killer, mob int) float64 {
+	if magic <= 0 {
+		magic = killer
+	}
+	resist := 100.0
+	if d := mob - (magic + depend); d > 0 {
+		resist = math.Pow(1.166, float64(d)) * 100
+	}
+	return 1 - min(resist, 9900)/10000
 }
 
 // huntWants maps each item the bot hunts (docs/crafter-market.md section 3)
@@ -157,8 +263,10 @@ func (b *Brain) huntShortfall() map[int32]bool {
 
 // huntValues is the hunt value of each of cands, by spot index
 // (docs/crafter-market.md section 3): for every monster of the spot and
-// every wanted item (huntWants) of its DROP categories (TravelMap.drops),
-// its expected count a kill cut by dropShare, times the item's weighted
+// every wanted item (huntWants) of its DROP categories, and of its SPOIL
+// ones for a bot that spoils (spoilsKills) (TravelMap.drops), its expected
+// count a kill cut by dropShare (the server's level penalty cuts both), a
+// spoil's by its Spoil cast's chance to land on the monster (spoilLands), times the item's weighted
 // worth, averaged over the spot's monsters by their spawn totals, times the
 // bot's kills an hour there (killTime, as earnRate). A spot packFight
 // cannot judge, or that drops no wanted item, has none and is left out:
@@ -188,13 +296,19 @@ func (b *Brain) huntValues(cands []spotCand) map[int]float64 {
 // huntValue is s's hunt value for want (huntValues).
 func (b *Brain) huntValue(s *datapack.Spot, want map[int32]float64) float64 {
 	drops, level := b.cfg.Travel.drops, int(b.world.Self.Level)
+	magic, depend, spoils := b.spoilsKills()
 	var n, v float64
 	for _, mob := range s.Monsters {
 		c := float64(mob.Count)
 		n += c
 		share := dropShare(level, mob.Level)
 		for _, d := range drops[mob.NPCID] {
-			v += c * d.each * share * want[d.item]
+			switch {
+			case !d.spoil:
+				v += c * d.each * share * want[d.item]
+			case spoils:
+				v += c * d.each * share * spoilLands(magic, depend, level, mob.Level) * want[d.item]
+			}
 		}
 	}
 	if v <= 0 || n == 0 {
