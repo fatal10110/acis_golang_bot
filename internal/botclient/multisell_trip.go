@@ -87,7 +87,8 @@ type multisellTrip struct {
 	chosen []int32
 	traded bool
 	// reopened is set once the trip re-opened the list after a silent
-	// drop; chooses counts the MultiSellChoose that went out.
+	// drop; chooses counts the MultiSellChoose that went out, less one a
+	// silent drop lost.
 	reopened bool
 	chooses  int
 }
@@ -202,7 +203,8 @@ func (t *multisellTrip) message(id int32) {
 // inventory change did not come counts as confirmed; anything else is a
 // silent drop (the server forgets the list without a word,
 // multisell.Choose), which re-opens the list through the NPC's first page
-// once (msTalk), and the second refuses the trip.
+// once (msTalk), the dropped choice no longer counted in chooses, and the
+// second refuses the trip.
 func (t *multisellTrip) waiting(now time.Time) bool {
 	if t.step != msList && t.step != msChose {
 		return false
@@ -214,6 +216,11 @@ func (t *multisellTrip) waiting(now time.Time) bool {
 	case t.step == msChose && t.traded:
 		t.step = msListed
 	case !t.reopened:
+		if t.step == msChose {
+			// The dropped choice traded nothing: it is not one of the
+			// trip's choices, and its row is due again.
+			t.chooses--
+		}
 		t.step, t.reopened, t.hop, t.pages, t.list = msTalk, true, 0, 0, nil
 	default:
 		t.step = msRefused

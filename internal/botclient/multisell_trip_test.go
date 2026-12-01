@@ -2,6 +2,7 @@ package botclient
 
 import (
 	"bytes"
+	"fmt"
 	"slices"
 	"testing"
 	"time"
@@ -208,8 +209,8 @@ func TestMultisellTripAnswer(t *testing.T) {
 			if tr.step != tt.want || waiting != (tt.want == msChose) {
 				t.Fatalf("step %d, waiting %v, want %d", tr.step, waiting, tt.want)
 			}
-			if tt.want == msTalk && (tr.list != nil || tr.link(Dialog{}) != "") {
-				t.Fatal("a re-opening trip kept its list or linked off no page")
+			if tt.want == msTalk && (tr.list != nil || tr.link(Dialog{}) != "" || tr.chooses != 0) {
+				t.Fatalf("a re-opening trip kept its list, linked off no page or counted the dropped choice (%d)", tr.chooses)
 			}
 		})
 	}
@@ -271,5 +272,61 @@ func TestSevenSignsPriestMultiPage(t *testing.T) {
 	b.handleOne(t, second, at(1600*time.Millisecond))
 	if a, ok := b.ruleSigns(at(1600 * time.Millisecond)); !ok || !bytes.Equal(a.payload, choose(priestGreaterRow.ID, 10)) {
 		t.Fatalf("on the last page: ruleSigns = %d %v % x, want the Greater CP row for 10", a.kind, ok, a.payload)
+	}
+}
+
+// TestSevenSignsPriestDropRow checks a silent drop of either choice of the
+// priest stop (2700 Ancient Adena: 4 Greater CP Potions, then 1 CP Potion
+// for the 300 left): the dropped choice is not counted against
+// priestChooses and its row is offered again on the re-opened list, so the
+// stop still trades both rows, each once, then ends.
+func TestSevenSignsPriestDropRow(t *testing.T) {
+	greater := []Event{changed(cpOf(itemGreaterCPPotion, 4)), changed(ancientAA(300)), changed(priestAdena(9800))}
+	plain := []Event{changed(cpOf(itemCPPotion, 1)), changed(ancientAA(60))}
+	choices := []struct {
+		payload []byte
+		answer  []Event
+	}{{choose(34, 4), greater}, {choose(33, 1), plain}}
+	for drop := range choices {
+		t.Run(fmt.Sprintf("choice %d dropped", drop+1), func(t *testing.T) {
+			b := priestBrain(t, ancientAA(2700), priestAdena(10000))
+			s := &b.signs
+			validated(s)
+			s.v = npcVisit{npcID: 31085, at: Point{X: 200}, obj: priestObj}
+			now := t0
+			step := func() time.Time { now = now.Add(time.Second); return now }
+			b.handleOne(t, NpcHtmlMessage{ObjectID: priestObj, HTML: duskPriest2a}, now)
+			send := func(want actionKind, payload []byte) {
+				t.Helper()
+				a, ok := b.ruleSigns(now)
+				if !ok || a.kind != want || (payload != nil && !bytes.Equal(a.payload, payload)) {
+					t.Fatalf("ruleSigns = %d % x %v, want %d % x", a.kind, a.payload, ok, want, payload)
+				}
+				if sent, err := b.send(a, now); err != nil || !sent {
+					t.Fatalf("send = %v, %v", sent, err)
+				}
+			}
+			step()
+			send(actBypass, priestBypass(priestShop))
+			b.handleOne(t, priestShopPage, step())
+			for i, c := range choices {
+				send(actMultiSellChoose, c.payload)
+				if i == drop {
+					now = now.Add(multisellAnswerWait + time.Second)
+					send(actTalk, nil)
+					b.handleOne(t, NpcHtmlMessage{ObjectID: priestObj, HTML: duskPriest2a}, step())
+					send(actBypass, priestBypass(priestShop))
+					b.handleOne(t, priestShopPage, step())
+					send(actMultiSellChoose, c.payload)
+				}
+				if err := b.handle(c.answer, step()); err != nil {
+					t.Fatal(err)
+				}
+				step()
+			}
+			if rule, _ := b.decide(now); rule == "signs" || s.v.active() || s.trip.chooses != 0 {
+				t.Fatalf("after both rows: rule %q visit %+v, want the stop over", rule, s.v)
+			}
+		})
 	}
 }

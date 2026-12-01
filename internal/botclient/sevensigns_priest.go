@@ -175,7 +175,8 @@ func (b *Brain) priestTalk(now time.Time) (Action, bool) {
 
 // priestTrade runs the trip to multisell 500 once its link went out:
 // awaiting the list and each answer (multisellTrip.waiting), a talk to
-// re-open the list after a silent drop, then one MultiSellChoose per
+// re-open the list after a silent drop (the dropped row offered again),
+// then one MultiSellChoose per
 // confirmed answer, the Greater CP row then the plain one, at most
 // priestChooses a trip, each passing the multisell gate (gateMultiSell,
 // multiSellGap above the server's MultisellDelay). A refusal, a second
@@ -184,14 +185,19 @@ func (b *Brain) priestTalk(now time.Time) (Action, bool) {
 func (b *Brain) priestTrade(now time.Time) (Action, bool) {
 	s := &b.signs
 	t := &s.trip
+	chose := t.step == msChose
 	if t.waiting(now) {
 		return Action{}, true
 	}
 	switch t.step {
 	case msTalk:
-		// The dropped choice traded nothing: the rows start over on the
-		// re-opened list, their amounts counted on the holdings again.
-		s.row = 0
+		// A dropped choice traded nothing: its row (the one before s.row,
+		// priestSent) is offered again on the re-opened list, its amount
+		// counted on the holdings again. A list lost before any choice
+		// keeps the rows already traded behind.
+		if chose && s.row > 0 {
+			s.row--
+		}
 		return b.priestTalk(now)
 	case msListed:
 		for i := s.row; t.chooses < priestChooses && i < len(priestRows); i++ {
