@@ -268,7 +268,8 @@ func (b *Brain) onErrand() bool {
 
 // pickRoom returns the first room of the list in flight the bot may ask to
 // enter at now, claiming its leader for the bot: it has a place, the bot's
-// level fits its range and its leader waits for no retry; a GM the bot
+// level fits its range and its leader waits for no retry, nor leads a
+// party the bot left as stranding it (strandLeft, #933); a GM the bot
 // knows (Authority.knowsName) leads it and fewer bots of the process asked
 // to enter it than it has free places (PartyClaims.claimRoom), or a player
 // leads it (no name with the bot marker, so no bot party) and no other bot
@@ -281,7 +282,7 @@ func (b *Brain) pickRoom(now time.Time) (PartyRoom, bool) {
 	for _, r := range v.list {
 		if r.Leader == "" || strings.EqualFold(r.Leader, self.Name) ||
 			r.Members >= r.MaxMembers || self.Level < r.MinLevel || self.Level > r.MaxLevel ||
-			v.retry.held(r.Leader, now) {
+			v.retry.held(r.Leader, now) || b.strandLeft(r.Leader, now) {
 			continue
 		}
 		if b.knownGM(r.Leader, now) {
@@ -362,12 +363,13 @@ func (b *Brain) answerRoomInvite(now time.Time) (Action, bool) {
 
 // mayAnswerRoom reports whether the bot accepts the room invitation of
 // requester at now: it may volunteer (mayVolunteer), keeps no store (store
-// mode runs no rule "rooms"), asked to enter no room and is in none, and
+// mode runs no rule "rooms"), asked to enter no room and is in none,
+// did not leave requester's party as stranding it (strandLeft, #933), and
 // the persona's JoinParty accepts requester.
 func (b *Brain) mayAnswerRoom(requester string, now time.Time) bool {
 	v := &b.rooms
 	if requester == "" || strings.EqualFold(requester, b.world.Self.Name) || b.store.active() || b.world.Self.StoreType != 0 ||
-		v.asked.leader != "" || v.inRoom != 0 || !b.mayVolunteer(now) {
+		v.asked.leader != "" || v.inRoom != 0 || b.strandLeft(requester, now) || !b.mayVolunteer(now) {
 		return false
 	}
 	return b.persona.JoinParty(b.world, requester, now)

@@ -429,6 +429,8 @@ type Brain struct {
 	fares [][]int64
 	// strand memoizes farmsNear and wayBack at the bot's level (#915).
 	strand strandCache
+	// partyStrand is its stranding state as a party member (#933).
+	partyStrand partyStrand
 	// chat is the whisper reply waiting for its time (rule "chat").
 	chat chatReply
 	// whispers are the valuables responder's replies waiting for their
@@ -650,6 +652,7 @@ func (b *Brain) handle(batch []Event, now time.Time) error {
 			b.doors.Observe(ev)
 		}
 		inParty := b.world.Party.In()
+		member := inParty && b.world.Party.LeaderID != self
 		b.partyLeadEvent(ev, now)
 		// Before Apply: SendTradeDone clears the trade it counts.
 		b.valuableSaleEvent(ev)
@@ -679,6 +682,7 @@ func (b *Brain) handle(batch []Event, now time.Time) error {
 		b.leaderEvent(ev, now)
 		b.slotPartyEvent(ev, now)
 		b.spotJoinEvent(ev, inParty)
+		b.partyEndEvent(member, now)
 		b.partyClaimEvent(ev)
 		b.inviteEvent(ev)
 		b.roomEvent(ev, now)

@@ -26,7 +26,8 @@ no other claim, and on no errand or trip (`onErrand`).
    and answers `PartyMatchList` (`0x96`) with the rooms whose leader stands in the bot's world
    region, whose level range holds its level and that are not full.
 2. **Pick** the first room, not the bot's, that has a place and fits its level, whose leader is not
-   in the bot's retry list, and either:
+   in the bot's retry list nor leads a party the bot left as stranding it ([stranding](#stranding)),
+   and either:
    - whose leader is a GM the bot knows (`Authority.knowsName`: a commander or a GM a database check
      confirmed, in sight or a known sender), and fewer bots of the process asked to enter it than
      the room has free places (`MaxMembers - Members` of the bot's list; `PartyClaims.claimRoom`), or
@@ -57,8 +58,9 @@ request slot (shared with party, trade, duel and friend requests) for 15 s
 1 accepts, 0 declines), so no fight holds it past its lapse:
 
 1. **Decide** once per invitation: accept when the bot may volunteer (as above, apart from the list
-   cadence and list turn), keeps no store, asked to enter no room and is in none, and the persona's
-   `JoinParty` accepts the requester. A known GM passes through `Authority.Hooks` and takes no
+   cadence and list turn), keeps no store, asked to enter no room and is in none, did not leave the
+   requester's party as stranding it ([stranding](#stranding)), and the persona's `JoinParty`
+   accepts the requester. A known GM passes through `Authority.Hooks` and takes no
    claim; a player is claimed for the bot, so a player's room still gets one bot. Decline otherwise.
 2. **Re-list**: the server enters an accepting bot only while it is on the waiting list
    (`partymatch` `JoinNotWaiting`, silent), so a bot off it sends `RequestListPartyWaiting` first,
@@ -68,6 +70,29 @@ request slot (shared with party, trade, duel and friend requests) for 15 s
    would keep the slot busy for the leader's party invitation.
 4. **Wait** as after a join, with the requester as the room's leader. A refusal (1413: full, or a
    level out of range) puts the requester in the retry list and exits the waiting list.
+
+## Stranding
+
+A room names no spot: `PartyMatchList` carries only the region its leader opened it in, and the bot
+lists only its own region's rooms (NearMe), so where a party hunts is known only once its leader
+moves there (#933, after #915; code `internal/botclient/partystrand.go`).
+
+- **Stay.** A living member of any party below its leader's level (by the party window), whose
+  leader is no GM it knows, leaves the party once the leader stands, in sight or at its last
+  `PartyMemberPosition`, where the member would be stranded: the travel-map town nearest the leader
+  (where a death there restarts it and its walk home ends) has no spot of its level within
+  `max(MaxTravel, Wander)` and no way back to one (`wayBack`) its adena pays. A bot party member
+  clears its slot as `left`; any other withdraws (`RequestWithdrawParty`, one per party left, under
+  the frame bucket). It joins that leader again neither by room nor by invitation (room or party)
+  for 15 min (`partyStrandHold`). A member on its leader's gatekeeper trip is checked at the landing
+  instead ([members](members.md#events)).
+- **Head back.** A member whose party ended (dispersed, withdrawn, dismissed) and that stands where
+  no spot of its level lies within `max(MaxTravel, Wander)` plans its way back at once, while it
+  still carries the fare: the trip its spot pick would take (`planTrip`, else a pre-nuke mystic's
+  `starterTrip`), ahead of the errands that run before rule `spot` and could spend the fare. It
+  waits 2 s after the party's end (a leader change resets the windows too), and while dead,
+  fighting, in a bot party's join hold, or within the trip gap; with no trip its adena pays, its
+  spot pick goes on as any solo bot's.
 
 ## Pacing
 

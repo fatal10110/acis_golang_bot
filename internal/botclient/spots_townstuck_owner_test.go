@@ -24,7 +24,8 @@ import (
 // (spotRetry), the pick says why (noSpotRoute
 // when a route was found and every one was unsafe, noSpotNone otherwise).
 // With 20,000 adena every one takes the trip, the pre-nuke orcs toward a
-// starter spot (starterTrip, #915). It
+// starter spot (starterTrip, #915). A party member led there with 300
+// adena would be stranded, with 20,000 not (strandsAt, #933). It
 // reads the owner's geodata, so it skips unless BOT_NAV_GEODATA,
 // BOT_NAV_GEOENGINE, BOT_NAV_GEODATA_CACHE, BOT_NAV_CACHE and
 // BOT_NAV_DATAPACK are set.
@@ -92,6 +93,12 @@ func TestOwnerTownStuck(t *testing.T) {
 			// A pick routes farRoutes far spots it has no verdict on; the
 			// picks of the next half hour route the rest.
 			b := stuck(300)
+			// A member a party led here would be stranded (#933): the town
+			// nearest has no spot of its level, and 300 adena pays no way
+			// back from it, so it leaves such a party (partyStrandTick).
+			if !b.strandsAt(tc.pos) {
+				t.Fatal("300 adena: strandsAt = false, want a party member led here stranded")
+			}
 			for k := range 30 {
 				if b.ruleSpot(now.Add(time.Duration(k) * spotRetry)); b.spot.held || b.trip.v.active() {
 					break
@@ -118,6 +125,12 @@ func TestOwnerTownStuck(t *testing.T) {
 			// With the adena every one takes the trip, a pre-nuke orc
 			// (preNuke) toward a starter spot.
 			b = stuck(20000)
+			town := b.nearestTown(tc.pos)
+			back, ok := b.wayBack(*town)
+			if b.strandsAt(tc.pos) {
+				t.Fatalf("20,000 adena: way back from %+v %d %v: a party member led here stranded", *town, back, ok)
+			}
+			t.Logf("20,000 adena: way back from %+v for %d", *town, back)
 			b.ruleSpot(now)
 			if !b.trip.v.active() {
 				t.Fatalf("20,000 adena: no trip, spotWhy %q", b.spotWhy())
