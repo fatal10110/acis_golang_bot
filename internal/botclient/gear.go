@@ -402,8 +402,13 @@ type gearState struct {
 	ahead bool
 	// plans counts the gear plans computed (planGear), the expensive part
 	// of a decision; the tests read it to keep plans off the hot paths
-	// that do not need one (#493).
+	// that do not need one (#493), and that a plan whose inputs hold is
+	// not computed again (#881).
 	plans int
+	// plan are the last plans made (planCache), one grade above the bot's
+	// (ahead) in plan[1], so jumpGoal's plan and the one priced against it
+	// do not displace each other.
+	plan [2]planCache
 }
 
 // sent records a gear UseItem that went out at now.
@@ -816,13 +821,28 @@ func (b *Brain) gearPlan() (ids, set []int32) {
 }
 
 // planGear is gearPlan with the grade jump's goal priced at jump; 0 for
-// none, which buys every piece that beats the worn one.
+// none, which buys every piece that beats the worn one. The last plan is
+// returned again, copied, while every input it read holds (planCache).
 func (b *Brain) planGear(jump int64) (ids, set []int32) {
-	b.gear.plans++
 	p := &b.persona.Gear
 	if !p.Buy || !p.Equip || b.cfg.Travel == nil {
+		b.gear.plans++
 		return nil, nil
 	}
+	c := &b.gear.plan[0]
+	if b.gear.ahead {
+		c = &b.gear.plan[1]
+	}
+	if in := b.planInputsOf(jump); !c.holds(b, &in) {
+		ids, set := b.freshPlan(jump)
+		c.keep(b, in, ids, set)
+	}
+	return slices.Clone(c.ids), slices.Clone(c.set)
+}
+
+// freshPlan computes planGear's plan.
+func (b *Brain) freshPlan(jump int64) (ids, set []int32) {
+	b.gear.plans++
 	w := b.worn()
 	var held [slotCount]bool
 	for _, it := range b.world.Inventory.Items {

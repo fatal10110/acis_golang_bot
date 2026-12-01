@@ -227,7 +227,7 @@ func (b *Brain) stayEvent(ev Event, now time.Time) {
 	if !st.open {
 		return
 	}
-	if d, ok := ev.(Die); ok && d.ObjectID == self {
+	if d, ok := ev.(Die); ok && d.ObjectID == self && !b.enteredDie {
 		st.rec.Deaths++
 	}
 	if !st.running() {
