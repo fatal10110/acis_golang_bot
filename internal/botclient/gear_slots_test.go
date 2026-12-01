@@ -232,14 +232,15 @@ func TestBrainGearPairSwap(t *testing.T) {
 }
 
 // TestBrainGearPairStuck gives up on a ring when the server does not take
-// the lesser one off within gearTimeout.
+// the lesser one off within gearTimeout twice, the retry included (#928).
 func TestBrainGearPairStuck(t *testing.T) {
 	low, high := wornAt(208, magicRing, partLRFinger), wornAt(209, ringOfAnguish, partLRFinger)
 	b := newSlotsBrain(t, classMysticHuman, high, low, carried(210, ringOfKnowledge, partLRFinger))
 	runTrainerSteps(t, b, []trainerStep{
 		{name: "take off", at: time.Second, wantRule: "gear", wantKind: actUseItem, wantPayload: botwire.EncodeUseItem(low.ObjectID)},
 		{name: "waiting", at: time.Second + gearTimeout - time.Millisecond},
-		{name: "still worn", at: time.Second + gearTimeout},
+		{name: "retry", at: time.Second + gearTimeout, wantRule: "gear", wantKind: actUseItem, wantPayload: botwire.EncodeUseItem(low.ObjectID)},
+		{name: "still worn", at: time.Second + 2*gearTimeout},
 		{name: "not again", at: time.Minute},
 	})
 	if !b.gear.refused[ringOfKnowledge] || b.gear.refused[magicRing] {

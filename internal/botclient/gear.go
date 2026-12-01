@@ -25,8 +25,10 @@ var expertiseLevels = [...]int32{20, 40, 52, 61, 76}
 
 // gearTimeout is how long the bot waits for an item it used to show up
 // equipped (an InventoryUpdate). The server defers the use of a weapon
-// while the bot casts (network/use_item_intention.go), and answers a
-// refusal with a system message or ActionFailed only.
+// while the bot casts (network/use_item_intention.go), drops the use of an
+// item in reuse in silence (network/inventory.go), and answers a refusal
+// with a system message or ActionFailed only. The first silent timeout of a
+// template is retried once (gearState.retried).
 const gearTimeout = 5 * time.Second
 
 // GearPolicy is how the bot wears and buys better weapons, shields, armor
@@ -425,8 +427,15 @@ type gearState struct {
 	// or the template taken off for the grade penalty (overGrade).
 	room int32
 	// refused are the templates the server left unequipped past
-	// gearTimeout: never worn, bought or kept again.
+	// gearTimeout twice: never worn, bought or kept again.
 	refused map[int32]bool
+	// retried are the templates whose first silent gearTimeout was used
+	// again (#928), for the session: a swing the server starts while its
+	// Attack is still on the way defers the UseItem (use_item_intention.go
+	// tryToUseItem), and the bot's next click replaces it (live_player.go
+	// clearNextIntentionLocked), so the first timeout is not a refusal. The
+	// bot sees no refusal for gear, so every first timeout is retried, once.
+	retried map[int32]bool
 	// ahead plans one grade above the bot's (gearGrade) while jumpGoal
 	// runs, and is false otherwise.
 	ahead bool
@@ -737,8 +746,11 @@ func (b *Brain) wearsNext(it Item) bool {
 // freed side next. A bow waits for arrows of its grade (bowWaits). One
 // UseItem is waited for at a time, up to
 // gearTimeout; a template the server leaves unequipped, or does not make
-// room for, is refused for good, so each template is used at most once
-// more than it is worn. The frame pacer bounds the rest.
+// room for, is used once more after the bot's swing, cast or posture
+// transition ends (retried), and is refused for good when the server
+// ignores that too. So each template is used at most twice more than it is
+// worn: the retry is one extra UseItem per template per session. The frame
+// pacer bounds the rest.
 func (b *Brain) ruleGear(now time.Time) (Action, bool) {
 	g, self := &b.gear, &b.world.Self
 	// Never while moving: a weapon used during a cast's approach is
@@ -766,10 +778,20 @@ func (b *Brain) ruleGear(now time.Time) (Action, bool) {
 		case now.Before(g.until):
 			return Action{}, false
 		default:
-			if g.refused == nil {
-				g.refused = make(map[int32]bool)
+			// Timed out with the bot idle (the hold above): the template is
+			// planned and used again once below, then refused.
+			t := cmp.Or(g.room, it.TemplateID)
+			if g.retried[t] {
+				if g.refused == nil {
+					g.refused = make(map[int32]bool)
+				}
+				g.refused[t] = true
+			} else {
+				if g.retried == nil {
+					g.retried = make(map[int32]bool)
+				}
+				g.retried[t] = true
 			}
-			g.refused[cmp.Or(g.room, it.TemplateID)] = true
 			g.obj = 0
 		}
 	}
