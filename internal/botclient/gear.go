@@ -740,8 +740,14 @@ func (b *Brain) ruleGear(now time.Time) (Action, bool) {
 	g, self := &b.gear, &b.world.Self
 	// Never while moving: a weapon used during a cast's approach is
 	// toggled again on arrival (use_item_intention.go), leaving the bot
-	// unarmed.
-	if !b.persona.Gear.Equip || b.cfg.Travel == nil || self.Dead || self.InCombat || self.Moving(now) || b.world.Trade.Open() {
+	// unarmed. Never during its own swing or cast either: the server
+	// queues the toggle as the next intention (tryToUseItem), and the
+	// bot's next click, a loot pick-up after the kill, replaces it
+	// (live_player.go clearNextIntentionLocked), so the piece would be
+	// refused below. A swing starts before the hit that sends
+	// AutoAttackStart (targeting.go startLiveAutoAttack), so InCombat
+	// does not cover it (#911).
+	if !b.persona.Gear.Equip || b.cfg.Travel == nil || self.Dead || self.InCombat || self.Moving(now) || self.Swinging(now) || self.Casting(now) || b.world.Trade.Open() {
 		return Action{}, false
 	}
 	if g.obj != 0 {
