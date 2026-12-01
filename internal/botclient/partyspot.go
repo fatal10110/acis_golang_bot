@@ -124,13 +124,16 @@ func (b *Brain) leadsBotMembers() bool {
 // gathering reports whether the leader at its spot holds its next farm
 // target for a bot member behind (memberBehind), or for a buff of a buffer
 // member due on the party (slotBuffsDue, #949): each at most GatherWait from
-// when it began, on a clock of its own, so a buff that never lands ends
-// only its own hold.
+// when it began, on a clock of its own (each due buff on its own, buffHold),
+// so a buff that never lands ends only its own hold.
 func (b *Brain) gathering(now time.Time) bool {
 	v := &b.spot
 	behind := b.gatherHold(&v.gatherSince, now)
-	due := b.holdSince(b.leadsBotParty() && b.slotBuffsDue(b.cfg.link.party, now), &v.buffSince, now)
-	return behind || due
+	var due []buffKey
+	if b.leadsBotParty() {
+		due = b.slotBuffsDue(b.cfg.link.party, now)
+	}
+	return b.buffHold(due, &v.buffSince, now) || behind
 }
 
 // gatherHold reports whether the leader holds for a bot member behind

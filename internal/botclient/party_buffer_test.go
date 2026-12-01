@@ -98,8 +98,37 @@ func TestBufferStays(t *testing.T) {
 			stays = append(stays, r.name)
 		}
 	}
-	if want := []string{"train", "gear", "market", "shop", "shadow", "exchange", "dyes", "warehouse"}; !slices.Equal(stays, want) {
+	if want := []string{"train", "gear", "market", "shop", "shadow", "exchange", "dyes", "warehouse", "newbie", "signs"}; !slices.Equal(stays, want) {
 		t.Fatalf("errands a buffer holds = %v, want %v", stays, want)
+	}
+}
+
+// TestBufferStaysDecide: a buffer join member due a trainer visit does not
+// walk to the trainer while it and its leader are out of town (decide skips
+// the stays rows); in town it does, and so does a member with no member
+// buff (#949, item 1).
+func TestBufferStaysDecide(t *testing.T) {
+	tests := []struct {
+		name  string
+		towns []Point
+		buffs []Buff
+		train bool
+	}{
+		{name: "a buffer out of town with its leader", buffs: []Buff{{Skill: skillMight}}},
+		{name: "a buffer in town", towns: []Point{{}}, buffs: []Buff{{Skill: skillMight}}, train: true},
+		{name: "no member buff out of town", buffs: []Buff{}, train: true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			b := newTrainerWalkBrain(t)
+			b.persona.Buffs = tt.buffs
+			joinMember(t, b, joinSlot, memberParty, Point{X: -300})
+			b.towns = tt.towns
+			rule, a := b.decide(at(time.Second))
+			if train := rule == "train"; train != tt.train {
+				t.Fatalf("decide = %q %d, want train %v", rule, a.kind, tt.train)
+			}
+		})
 	}
 }
 
@@ -107,13 +136,15 @@ func TestBufferStays(t *testing.T) {
 // while a buffer member is farther than partyBuffReach (1000) from it, or
 // while a buff of a living buffer member is due on the party (a member's
 // list stripped by its death, then its town restart's walk back), each for
-// at most GatherWait (#949, item 2); a member rebuffed frees it at once.
+// at most GatherWait (#949, item 2); a member rebuffed frees it at once. A
+// buff that never lands ends only its own hold: a later strip holds again.
 func TestBufferGatherHold(t *testing.T) {
 	const mob = 0x5001
 	type step struct {
-		d    time.Duration
-		farm bool
-		evs  []Event
+		d     time.Duration
+		farm  bool
+		strip bool // Beth's list stripped at d
+		evs   []Event
 	}
 	tests := []struct {
 		name    string
@@ -121,6 +152,7 @@ func TestBufferGatherHold(t *testing.T) {
 		x       int32 // Cole's reported X; the bot stands at 2000
 		strip   bool  // Beth's list stripped (her death)
 		noBuffs bool  // the leader's own list empty
+		lack    bool  // the leader's own list lacks one buff for good
 		steps   []step
 	}{
 		{name: "a buffer at 1100 holds it 60 s", cole: buffer(coleID), x: 3100, steps: []step{{d: 2 * time.Second}, {d: 61 * time.Second}, {d: 62 * time.Second, farm: true}}},
@@ -134,6 +166,14 @@ func TestBufferGatherHold(t *testing.T) {
 			{d: 2 * time.Second}, {d: 61 * time.Second}, {d: 62 * time.Second, farm: true},
 		}},
 		{name: "the leader's own list empty holds it", cole: buffer(coleID), x: 2900, noBuffs: true, steps: []step{{d: 2 * time.Second}}},
+		{name: "a buff never landing ends only its own hold", cole: buffer(coleID), x: 2900, lack: true, steps: []step{
+			{d: 2 * time.Second},
+			{d: 61 * time.Second},
+			{d: 62 * time.Second, farm: true},
+			{d: 63 * time.Second, strip: true},
+			{d: 122 * time.Second},
+			{d: 123 * time.Second, farm: true},
+		}},
 		{name: "a stripped member with no buffer holds nothing", cole: mate(coleID, 20), x: 2900, strip: true, steps: []step{{d: 2 * time.Second, farm: true}}},
 	}
 	for _, tt := range tests {
@@ -149,6 +189,9 @@ func TestBufferGatherHold(t *testing.T) {
 			if tt.noBuffs {
 				own = nil
 			}
+			if tt.lack {
+				own = hour[1:]
+			}
 			beth := hour
 			if tt.strip {
 				beth = nil
@@ -159,6 +202,9 @@ func TestBufferGatherHold(t *testing.T) {
 				PartySpelled{ObjectID: coleID, Effects: hour},
 				PartyMemberPosition{Members: []PartyMemberAt{{ObjectID: bethID, Pos: Point{X: 2500}}, {ObjectID: coleID, Pos: Point{X: tt.x}}}})
 			for _, s := range tt.steps {
+				if s.strip {
+					feed(t, b, s.d, PartySpelled{ObjectID: bethID})
+				}
 				if len(s.evs) > 0 {
 					for i, ev := range s.evs {
 						if e, ok := ev.(PartySpelled); ok {
@@ -183,15 +229,21 @@ func TestBufferGatherHold(t *testing.T) {
 // with #938's member hold).
 func TestBufferPullHold(t *testing.T) {
 	tests := []struct {
-		name  string
-		cole  PartyMember
-		x     int32 // Cole's reported X; Abel stands at 200
-		strip bool
-		at    []time.Duration
-		pulls []bool
+		name    string
+		cole    PartyMember
+		x       int32 // Cole's reported X; Abel stands at 200
+		strip   bool
+		lack    bool          // the bot's own list lacks one buff for good
+		stripAt time.Duration // Beth's list stripped at this step
+		at      []time.Duration
+		pulls   []bool
 	}{
 		{name: "a buffer at 1100 holds 60 s", cole: buffer(coleID), x: 1300, at: []time.Duration{time.Second, 60 * time.Second, 61 * time.Second}, pulls: []bool{false, false, true}},
 		{name: "a buffer at 500 holds nothing", cole: buffer(coleID), x: 700, at: []time.Duration{time.Second}, pulls: []bool{true}},
+		{
+			name: "a buff never landing ends only its own hold", cole: buffer(coleID), x: 700, lack: true, stripAt: 62 * time.Second,
+			at: []time.Duration{time.Second, 61 * time.Second, 62 * time.Second, 122 * time.Second}, pulls: []bool{false, true, false, true},
+		},
 		{name: "a stripped mate holds 60 s", cole: buffer(coleID), x: 700, strip: true, at: []time.Duration{time.Second, 61 * time.Second}, pulls: []bool{false, true}},
 	}
 	for _, tt := range tests {
@@ -206,13 +258,20 @@ func TestBufferPullHold(t *testing.T) {
 			if tt.strip {
 				beth = nil
 			}
-			b.world.Apply(AbnormalStatusUpdate{Effects: hour}, t0)
+			own := hour
+			if tt.lack {
+				own = hour[1:]
+			}
+			b.world.Apply(AbnormalStatusUpdate{Effects: own}, t0)
 			b.world.Apply(PartySpelled{ObjectID: abelID, Effects: hour}, t0)
 			b.world.Apply(PartySpelled{ObjectID: bethID, Effects: beth}, t0)
 			b.world.Apply(PartySpelled{ObjectID: coleID, Effects: hour}, t0)
 			b.world.Apply(PartyMemberPosition{Members: []PartyMemberAt{{ObjectID: coleID, Pos: Point{X: tt.x}}}}, t0)
 			spawn(b, pullNear, 600)
 			for i, d := range tt.at {
+				if tt.stripAt != 0 && d == tt.stripAt {
+					b.world.Apply(PartySpelled{ObjectID: bethID}, at(d))
+				}
 				if pulled := b.pullTarget(at(d)) == pullNear; pulled != tt.pulls[i] {
 					t.Fatalf("at %v: pulled %v, want %v", d, pulled, tt.pulls[i])
 				}

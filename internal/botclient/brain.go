@@ -310,9 +310,10 @@ type Brain struct {
 	// pullGatherSince is when a bot member of the party fell behind the
 	// leader, holding the bot's fresh pulls (pullGathering); zero for none.
 	pullGatherSince time.Time
-	// pullBuffSince is when a buff of a buffer member fell due on the
-	// party, holding the bot's fresh pulls (pullGathering); zero for none.
-	pullBuffSince time.Time
+	// pullBuffSince is when each buff of a buffer member fell due on a
+	// member of the party, holding the bot's fresh pulls (pullGathering,
+	// buffHold); a pair no longer due drops out.
+	pullBuffSince map[buffKey]time.Time
 	// buffWalk is the buffer's walk to a member out of reach
 	// (ruleBuffReach); buffLapses when the kit buffs it put on members
 	// lapsed within buffLapseWindow, oldest first (buffLapseEvent).

@@ -78,7 +78,8 @@ class's Support kit at its level (`classBuffs`) has such a buff; a Damage person
 costs at most one `GatherWait`.
 
 - **It stays.** A `join` buffer of its bot party, not leading, skips the errands that would walk it
-  away from the party (`stays` rows: train, gear, market, shop, shadow, exchange, dyes, warehouse)
+  away from the party (`stays` rows: train, gear, market, shop, shadow, exchange, dyes, warehouse, and the Newbie Guide
+  and Seven Signs visits, `pickVisit` walks within reach)
   while it and its leader are out of town; in town, or once its leader is, it takes them. One under
   way finishes. The class change (D15), the supply trip (consumables, potions, load) and the death
   penalty's Scroll: Recovery are not held. "The leader waits" (resting) is not read: a member cannot
@@ -88,7 +89,9 @@ costs at most one `GatherWait`.
   buff a living buffer of the slot casts is due (`buffDue`: missing, or under `RebuffBefore`) on the
   leader or a living bot member of the slot, the leader picks no fresh farm target and a Damage
   member starts no fresh pull (`pullGathering`, #938). Each hold lasts at most `GatherWait` on a
-  clock of its own, so a buff that never lands (unlearned, refused) ends only its own hold.
+  clock of its own, and each due (member, buff) pair on its own (`buffHold`), so a buff that never
+  lands (unlearned with `AutoLearnSkills` off, refused) ends only its own hold, never a later death's
+  or town restart's.
 - **It reaches due members.** Out of combat, a `join` buffer not leading, under no order and on no
   errand or party trip, walks toward the first member (by object id) on whom a kit buff is due but
   out of reach: a Party buff past `partyBuffReach`, or any buff with the member out of sight (its

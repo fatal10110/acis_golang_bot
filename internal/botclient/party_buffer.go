@@ -55,36 +55,64 @@ func (b *Brain) buffsMembers() bool {
 	return slices.ContainsFunc(b.build().Kit.Buffs, memberBuff)
 }
 
-// slotBuffsDue reports whether a buff of a living buffer member of the bot
-// party slot names (classBuffs) is due at now (buffDue: missing, or ending
-// within RebuffBefore) on the bot or on a living bot member of the slot:
-// the party then waits for the buffer before a fresh pull (gathering,
-// pullGathering). A buff for other classes (Buff.Members) is due only on
-// those.
-func (b *Brain) slotBuffsDue(slot Command, now time.Time) bool {
+// slotBuffsDue lists the (member, skill) pairs where a buff of a living
+// buffer member of the bot party slot names (classBuffs) is due at now
+// (buffDue: missing, or ending within RebuffBefore), on the bot or on a
+// living bot member of the slot: the party then waits for the buffer before
+// a fresh pull (gathering, pullGathering, buffHold). A buff for other
+// classes (Buff.Members) is due only on those.
+func (b *Brain) slotBuffsDue(slot Command, now time.Time) []buffKey {
 	var kit []Buff
 	for _, m := range b.world.Party.Members {
 		if slotNames(slot, m.Name) && bufferMate(m) {
 			kit = append(kit, classBuffs(m.ClassID, m.Level)...)
 		}
 	}
-	if len(kit) == 0 {
-		return false
-	}
-	due := func(id, class int32) bool {
-		return slices.ContainsFunc(kit, func(bf Buff) bool {
-			return (len(bf.Members) == 0 || slices.Contains(bf.Members, class)) && b.buffDue(id, bf.Skill, now)
-		})
-	}
-	if s := &b.world.Self; due(s.ObjectID, s.ClassID) {
-		return true
-	}
-	for id, m := range b.world.Party.Members {
-		if slotNames(slot, m.Name) && m.HP > 0 && due(id, m.ClassID) {
-			return true
+	var out []buffKey
+	add := func(id, class int32) {
+		for _, bf := range kit {
+			k := buffKey{target: id, skill: bf.Skill}
+			if (len(bf.Members) == 0 || slices.Contains(bf.Members, class)) && !slices.Contains(out, k) && b.buffDue(id, bf.Skill, now) {
+				out = append(out, k)
+			}
 		}
 	}
-	return false
+	if len(kit) == 0 {
+		return nil
+	}
+	s := &b.world.Self
+	add(s.ObjectID, s.ClassID)
+	for id, m := range b.world.Party.Members {
+		if slotNames(slot, m.Name) && m.HP > 0 {
+			add(id, m.ClassID)
+		}
+	}
+	return out
+}
+
+// buffHold reports whether a due (member, skill) pair holds the party's
+// fresh pulls at now: each pair at most GatherWait from when it fell due,
+// on a clock of its own in since, which drops the pairs no longer due. A
+// buff that never lands (one the buffer has not learned, AutoLearnSkills
+// off) so ends only its own hold, never a later strip's (#949).
+func (b *Brain) buffHold(due []buffKey, since *map[buffKey]time.Time, now time.Time) bool {
+	maps.DeleteFunc(*since, func(k buffKey, _ time.Time) bool { return !slices.Contains(due, k) })
+	if len(due) == 0 {
+		return false
+	}
+	if *since == nil {
+		*since = map[buffKey]time.Time{}
+	}
+	wait, hold := b.persona.Lead.withDefaults().GatherWait, false
+	for _, k := range due {
+		t, ok := (*since)[k]
+		if !ok {
+			t = now
+			(*since)[k] = t
+		}
+		hold = hold || now.Sub(t) < wait
+	}
+	return hold
 }
 
 // bufferStays reports whether the bot is a buffer staying with its bot
