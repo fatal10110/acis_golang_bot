@@ -714,6 +714,7 @@ func (b *Brain) handle(batch []Event, now time.Time) error {
 			b.servitorRefused(e.ID, now)
 			b.orderEvent(ev, now)
 			b.workshopOrder(e, now)
+			b.signsMessage(e.ID)
 		case ExAutoSoulShot:
 			if e.Enabled {
 				delete(b.shotOff, e.TemplateID)
