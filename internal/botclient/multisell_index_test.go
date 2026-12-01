@@ -64,6 +64,8 @@ func TestIndexMultisells(t *testing.T) {
 		notListed      = 30085 // links the list, not on it
 		excTrainer     = 30298 // exc_multisell only
 		capitalFolk    = 30300 // "Multisell 1001" at a non-merchant
+		priest         = 31092 // type without a modeled first page
+		deepMerchant   = 30086 // lists three and four commands deep
 	)
 	html := writeHTMLPages(t, map[string]string{
 		"merchant/30084.htm":              links("Buy 25", "Multisell_Shadow", "Sell"),
@@ -82,6 +84,11 @@ func TestIndexMultisells(t *testing.T) {
 		"merchant/30085.htm":              links("multisell duals"),
 		"trainer/30298.htm":               links("exc_multisell duals"),
 		"default/30300.htm":               links("Multisell duals"),
+		"default/31092.htm":               links("multisell priest"),
+		"merchant/30086.htm":              links("Link common/deep_1.htm"),
+		"common/deep_1.htm":               links("Link common/deep_2.htm"),
+		"common/deep_2.htm":               links("multisell near", "Link common/deep_3.htm"),
+		"common/deep_3.htm":               links("multisell far"),
 	})
 	npcs := map[int32]datapack.NPC{
 		shadowMerchant: {ID: shadowMerchant, Type: "Merchant"},
@@ -94,6 +101,8 @@ func TestIndexMultisells(t *testing.T) {
 		notListed:      {ID: notListed, Type: "Merchant"},
 		excTrainer:     {ID: excTrainer, Type: "Trainer"},
 		capitalFolk:    {ID: capitalFolk, Type: "Folk"},
+		priest:         {ID: priest, Type: "SignsPriest"},
+		deepMerchant:   {ID: deepMerchant, Type: "Merchant"},
 	}
 	spawn := func(id int32) datapack.Spawn {
 		return datapack.Spawn{NPCID: id, Total: 1, Positions: []datapack.Position{{X: id}}}
@@ -110,7 +119,7 @@ func TestIndexMultisells(t *testing.T) {
 		Spawnlist: &datapack.Spawnlist{Makers: []*datapack.Maker{
 			{Name: "town", Spawns: []datapack.Spawn{
 				spawn(shadowMerchant), spawn(blacksmith), spawn(chatMerchant), spawn(bareFolk), spawn(noLink),
-				spawn(notListed), spawn(excTrainer), spawn(capitalFolk),
+				spawn(notListed), spawn(excTrainer), spawn(capitalFolk), spawn(priest), spawn(deepMerchant),
 			}},
 			{Name: "seal", Event: "ssq_event", Spawns: []datapack.Spawn{spawn(eventOnly)}},
 		}},
@@ -122,6 +131,9 @@ func TestIndexMultisells(t *testing.T) {
 			{Name: "luxury", NPCs: []int32{chatMerchant}, Rows: []datapack.MultisellRow{row(2516), row(71)}},
 			{Name: "nobody", NPCs: []int32{noLink, unspawned}, Rows: []datapack.MultisellRow{row(72)}},
 			{Name: "anyone", Rows: []datapack.MultisellRow{row(73)}},
+			{Name: "priest", NPCs: []int32{priest}, Rows: []datapack.MultisellRow{row(74)}},
+			{Name: "near", NPCs: []int32{deepMerchant}, Rows: []datapack.MultisellRow{row(75)}},
+			{Name: "far", NPCs: []int32{deepMerchant}, Rows: []datapack.MultisellRow{row(76)}},
 		},
 		HTMLDir: html,
 	}
@@ -152,6 +164,9 @@ func TestIndexMultisells(t *testing.T) {
 		{"Multisell_Shadow 52 on", 8839, []source{{"shadow_b", botwire.MultiSellListID("shadow_b"), true, 0, []reached{{shadowMerchant, []string{"Multisell_Shadow", "multisell shadow_b"}, 52, 0}}}}},
 		{"no page links it", 72, nil},
 		{"list naming no NPC", 73, nil},
+		{"NPC type without a modeled page", 74, nil},
+		{"three commands deep", 75, []source{{"near", botwire.MultiSellListID("near"), false, 0, []reached{{deepMerchant, []string{"Link common/deep_1.htm", "Link common/deep_2.htm", "multisell near"}, 0, 0}}}}},
+		{"four commands deep", 76, nil},
 		{"not a multisell product", 57, nil},
 	}
 	for _, tt := range tests {

@@ -69,6 +69,10 @@ type supplyTrip struct {
 	// nowhere), and town is the town it walks to.
 	walk bool
 	town Point
+	// goal is the gear goal's town when it is not the nearest one
+	// (gearTown), zero otherwise: a trip fetching the goal goes on there
+	// from the town it reaches (towardGoal).
+	goal Point
 	// gate is set once the trip takes a gatekeeper instead of the walk
 	// (planTown): the travel errand's trip (Brain.trip) carries it, and its
 	// last teleport ends the trip in town.
@@ -121,7 +125,9 @@ func (b *Brain) escaping(now time.Time) bool {
 // (ruleEscape) takes over until the teleport, which ends the trip. With no
 // scroll, with no safe moment within Supply.SafeWait, or after a recall
 // that took it nowhere, it walks to the nearest town (walkHome), or takes a
-// gatekeeper when it cannot walk there (planTown). Back in town the spot
+// gatekeeper when it cannot walk there (planTown). A trip for the gear goal
+// that another town sells (gearTown) goes on there by gatekeeper from where
+// the recall lands or the walk starts (towardGoal). Back in town the spot
 // rule picks again, as at a level-up.
 //
 // The UseItem has no server gate but the item's own (network/item_use_gate.go):
@@ -136,6 +142,9 @@ func (b *Brain) ruleSupply(now time.Time) (Action, bool) {
 			return Action{}, false
 		}
 		v.since, v.cause = now, cause
+		if cause == causeGear {
+			v.goal, _ = b.gearTown()
+		}
 		b.leaveSpot()
 	}
 	if v.walk {
@@ -202,13 +211,20 @@ func (t *supplyTrip) teleported(now time.Time, gk bool, onward int) bool {
 // it to a gatekeeper (planTown, gateHome); with
 // no trip to take either, a town out of reach is walked to all the same
 // (the walker decides), and one it cannot walk to ends the trip there: the
-// bot farms on and tries again after supplyTripGap.
+// bot farms on and tries again after supplyTripGap. A trip fetching the gear
+// goal from another town (supplyTrip.goal) takes a gatekeeper trip there
+// instead (towardGoal), from where it starts walking or, with none to take
+// from there, from the town it walks to; with none from there either it
+// arrives in that town.
 func (b *Brain) walkHome(now time.Time) (Action, bool) {
 	v := &b.supplyTrip
 	if v.gate {
 		return b.gateHome(now)
 	}
 	if v.town == (Point{}) {
+		if b.towardGoal(now) {
+			return b.gateHome(now)
+		}
 		at := b.world.Self.Position(now)
 		t := b.nearestTown(at)
 		if t == nil {
@@ -227,6 +243,10 @@ func (b *Brain) walkHome(now time.Time) (Action, bool) {
 	case walkUnreachable:
 		b.shunTown(now)
 		if b.planTown(now) {
+			return b.gateHome(now)
+		}
+	case walkArrived:
+		if b.towardGoal(now) {
 			return b.gateHome(now)
 		}
 	}
@@ -508,18 +528,12 @@ func (b *Brain) shed() int64 {
 
 // gearPaid reports whether the adena the bot carries past the gear tier's
 // floor pays its merchant gear goal at the cheapest base prices (shopGoal:
-// a piece only stores sell never sends it to town), and the
+// a piece only stores sell never sends it to town) and the gatekeepers'
+// fare to the town that sells it (gearTown), and the
 // goal fits under the half-speed band on top of the load it carries now
 // (loadFits), as the shop errand's gearWants requires: a goal it would not
 // buy never sends it to town.
 func (b *Brain) gearPaid() bool {
-	if !b.persona.Gear.Buy {
-		return false
-	}
-	goal := b.shopGoal()
-	if len(goal) == 0 || !b.loadFits(oneEach(goal)...) {
-		return false
-	}
-	price := b.price(goal)
-	return price > 0 && int64(b.carried(adenaID))-b.floor(tierGear) >= price
+	_, paid := b.gearTown()
+	return paid
 }

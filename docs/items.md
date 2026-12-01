@@ -48,7 +48,7 @@ wrong.
 | Shots | Turns on auto-use for **every** shot template it carries (`shotTemplates`, all grades). Restocks only **no-grade** soulshots (fighters, 100-500) or no-grade spiritshots (mystics, 50-200). | `items.go` `ruleShots`, `shop.go` `defaultShopPolicy` |
 | Potions | Drinks the best of 1539, 1061, 1060 below 20 % HP in combat. Restocks only Lesser Healing Potion (5-20). | `items.go` `drinkPotion`, `rules.go` `ruleCritical` |
 | Arrows | Grade-matched arrows for the worn bow and for the next bow, 200-1000. They are supplies, so a bot carrying a bow that waits for them visits their merchant before a merchant selling only gear (#370). This is done right. | `arrows.go` |
-| Restocking | Only when a merchant is in sight or its spawn is within `Shop.Reach` (8000), at most every 5 min. A miss pushes the next try 5 min out. A loading-screen teleport (a recall, a restart, an escape) drops a visit under way without shunning its merchant, and the next visit, near the landing, is due at once (#732). | `shop.go` `startShop`, `shopVisit.teleported` |
+| Restocking | Only when a merchant is in sight or its spawn is within `Shop.Reach` (8000) of the bot, or, in a town, of the town's gatekeeper (#880), at most every 5 min. The gear goal's merchant comes first among the gear tier's. A miss pushes the next try 5 min out. A loading-screen teleport (a recall, a restart, an escape) drops a visit under way without shunning its merchant, and the next visit, near the landing, is due at once (#732). | `shop.go` `startShop`, `shopVisit.teleported` |
 | Selling | Everything not kept is junk and goes to an NPC merchant. Enchant scrolls of a grade and kind the bot wears are kept (section 10). Merchants sell loot in their store. | `shop.go` `junk`, `store.go` |
 | Enchant | Enchants the worn gear to the safe level in town (section 10). | `enchant.go` |
 | Dyes, class change, crafting, buying from player stores | None. | — |
@@ -565,7 +565,13 @@ grocer lists).
     nowhere to go do not send it home after every return. In the half-speed band (66.6 % and up,
     a GM grant, a trade or a lower limit after a level change put it there) anything to shed
     sends it home, under `ShedMin` too (#436);
-  - the saved adena covers the gear goal;
+  - the saved adena covers the gear goal. The gear plan ranks every piece a spawned merchant
+    sells, in any town (#880). The goal's town is the nearest one when a merchant spawned within
+    `Shop.Reach` of its gatekeeper sells the goal (or no town does); else it is the town that
+    sells it whose gatekeepers take the bot there for the least adena (Dijkstra over the towns'
+    single-teleport fares), with no cap on distance. That fare is paid from the adena too, and a
+    fare past `Travel.MaxPrice`, no gatekeeper path there, or karma (no gatekeeper) leaves the goal
+    unpaid. The way back is the spot rule's trip, paid from the floor like any other;
   - last, in the half-speed band past `Supply.ReturnLoad` with nothing to shed, it carries kept
     items it does not use (the stash, #449).
 
@@ -710,6 +716,12 @@ grocer lists).
   landing on the way plans the next teleport at once; the last ends the trip, as the SoE landing
   does. With no such trip a town out of reach is walked to all the same, and one the walker
   cannot reach ends the trip.
+- **The gear goal's town (#880).** A trip the gear goal started (`causeGear`) whose goal another
+  town sells goes on there by gatekeeper (`towardGoal`): the travel errand's trip search, its goal
+  a landing within the town radius of that town, under the same pacing. The SoE landing short of
+  it does not end the trip; the bot plans the trip from where it landed. Without SoE it plans it
+  from where it starts walking, else from the town it walks to. With no such trip it arrives in
+  the town it reached.
 - **Spot.** The trip releases its hold in the spot registry, so another bot may take the spot; the
   returning bot picks again, as at a level-up.
 - **In town.** Arrival resets `shop.nextAt`, because a miss from the spot would otherwise push the
