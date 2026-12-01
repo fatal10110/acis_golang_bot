@@ -9,6 +9,7 @@ import (
 	"os"
 	"syscall"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/fatal10110/acis_golang_bot/internal/botnames"
@@ -70,8 +71,13 @@ func newOutageBot(t *testing.T, account string, n sessionNet, gate *LoginGate, c
 }
 
 // runBots runs every bot of bots on its ctx until all returned, as runBot
-// does one: clock moves freely while no bot plays a session its ctx still
-// wants, and by at most sessionBudget in all while one does.
+// does one, inside the synctest bubble of its caller. It moves clock only
+// once every goroutine of the bubble is parked (synctest.Wait): on a timer,
+// the gate's turn, or its end. A bot still running between a failed login
+// and the timer it is about to arm thus never sees the time jump to the
+// other bots' timers first, which on a busy machine left it retrying tens of
+// minutes late (#897). clock moves freely while no bot plays a session its
+// ctx still wants, and by at most sessionBudget in all while one does.
 func runBots(ctxs []context.Context, bots []*Bot, clock *fakeClock) []error {
 	type end struct {
 		i   int
@@ -84,28 +90,33 @@ func runBots(ctxs []context.Context, bots []*Bot, clock *fakeClock) []error {
 	errs := make([]error, len(bots))
 	var spent time.Duration
 	for left := len(bots); left > 0; {
+		synctest.Wait()
 		select {
 		case e := <-ends:
 			errs[e.i] = e.err
 			left--
-		case <-clock.armed:
-			playing := false
-			for i, b := range bots {
-				b.mu.Lock()
-				playing = playing || b.inSession && ctxs[i].Err() == nil
-				b.mu.Unlock()
-			}
-			if !playing {
-				spent = 0
-				clock.advanceToNext()
-			} else {
-				spent += clock.advanceWithin(sessionBudget - spent)
-			}
-			// armed holds one signal: the timers of the other bots armed
-			// meanwhile still wait for theirs.
-			if clock.pending() {
-				signal(clock.armed)
-			}
+			continue
+		default:
+		}
+		if !clock.pending() {
+			// Every bot left waits on something clock does not fire: a
+			// bubble that stays blocked fails as a deadlock.
+			e := <-ends
+			errs[e.i] = e.err
+			left--
+			continue
+		}
+		playing := false
+		for i, b := range bots {
+			b.mu.Lock()
+			playing = playing || b.inSession && ctxs[i].Err() == nil
+			b.mu.Unlock()
+		}
+		if !playing {
+			spent = 0
+			clock.advanceToNext()
+		} else {
+			spent += clock.advanceWithin(sessionBudget - spent)
 		}
 	}
 	return errs
@@ -147,41 +158,47 @@ func TestSessionLongOutage(t *testing.T) {
 	const swarm = 3
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			clock := newFakeClock(t0)
-			gate := NewLoginGate(clock, rand.New(rand.NewPCG(3, 4)))
-			nets := make([]*outageNet, swarm)
-			bots := make([]*Bot, swarm)
-			ctxs := make([]context.Context, swarm)
-			for i := range swarm {
-				ctx, cancel := context.WithCancel(t.Context())
-				t.Cleanup(cancel)
-				// The first session drops; the second, after the outage,
-				// stays in the world until the test cancels it.
-				fn := &fakeNet{t: t, games: []gameScript{abortEnd}, cancelAt: 2, cancel: cancel}
-				nets[i] = &outageNet{fakeNet: fn, clock: clock, until: t0.Add(outage), err: tt.err}
-				bots[i] = newOutageBot(t, fmt.Sprintf("bot%d", i+1), nets[i], gate, clock, uint64(i+1))
-				ctxs[i] = ctx
-			}
-			errs := runBots(ctxs, bots, clock)
-			if gate.Err() != nil {
-				t.Fatalf("breaker tripped: %v", gate.Err())
-			}
-			for i, n := range nets {
-				if errs[i] != nil {
-					t.Errorf("bot %d stopped: %v", i+1, errs[i])
-				}
-				if n.entered != 2 || n.failed == 0 {
-					t.Errorf("bot %d: entered %d times after %d failed logins, want back in the world after failures", i+1, n.entered, n.failed)
-				}
-				checkJoined(t, n.fakeNet)
-				if late := n.back.Sub(n.until); n.back.IsZero() || late > backBound(swarm) {
-					t.Errorf("bot %d logged in again %v after the outage (at %v), want within %v", i+1, late, n.back, backBound(swarm))
-				}
-			}
-			if got := clock.Now().Sub(t0); got < outage {
-				t.Fatalf("back after %v, inside the outage", got)
-			}
+			synctest.Test(t, func(t *testing.T) { testLongOutage(t, tt.err, swarm) })
 		})
+	}
+}
+
+// testLongOutage runs one case of TestSessionLongOutage: swarm bots over an
+// outage failing every login with err.
+func testLongOutage(t *testing.T, outageErr error, swarm int) {
+	clock := newFakeClock(t0)
+	gate := NewLoginGate(clock, rand.New(rand.NewPCG(3, 4)))
+	nets := make([]*outageNet, swarm)
+	bots := make([]*Bot, swarm)
+	ctxs := make([]context.Context, swarm)
+	for i := range swarm {
+		ctx, cancel := context.WithCancel(t.Context())
+		t.Cleanup(cancel)
+		// The first session drops; the second, after the outage,
+		// stays in the world until the test cancels it.
+		fn := &fakeNet{t: t, games: []gameScript{abortEnd}, cancelAt: 2, cancel: cancel}
+		nets[i] = &outageNet{fakeNet: fn, clock: clock, until: t0.Add(outage), err: outageErr}
+		bots[i] = newOutageBot(t, fmt.Sprintf("bot%d", i+1), nets[i], gate, clock, uint64(i+1))
+		ctxs[i] = ctx
+	}
+	errs := runBots(ctxs, bots, clock)
+	if gate.Err() != nil {
+		t.Fatalf("breaker tripped: %v", gate.Err())
+	}
+	for i, n := range nets {
+		if errs[i] != nil {
+			t.Errorf("bot %d stopped: %v", i+1, errs[i])
+		}
+		if n.entered != 2 || n.failed == 0 {
+			t.Errorf("bot %d: entered %d times after %d failed logins, want back in the world after failures", i+1, n.entered, n.failed)
+		}
+		checkJoined(t, n.fakeNet)
+		if late := n.back.Sub(n.until); n.back.IsZero() || late > backBound(swarm) {
+			t.Errorf("bot %d logged in again %v after the outage (at %v), want within %v", i+1, late, n.back, backBound(swarm))
+		}
+	}
+	if got := clock.Now().Sub(t0); got < outage {
+		t.Fatalf("back after %v, inside the outage", got)
 	}
 }
 
@@ -193,6 +210,12 @@ func TestSessionLongOutage(t *testing.T) {
 // for its first turn ends at once). The supervisor keeps
 // them halted until "resume logins" (docs/plan.md section 8).
 func TestSessionDropUnderHaltedBreaker(t *testing.T) {
+	synctest.Test(t, testDropUnderHaltedBreaker)
+}
+
+// testDropUnderHaltedBreaker is TestSessionDropUnderHaltedBreaker in its
+// bubble.
+func testDropUnderHaltedBreaker(t *testing.T) {
 	clock := newFakeClock(t0)
 	gate := NewLoginGate(clock, rand.New(rand.NewPCG(3, 4)))
 	const swarm = 3
