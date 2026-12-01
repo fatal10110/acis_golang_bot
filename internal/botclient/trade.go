@@ -354,7 +354,7 @@ func (b *Brain) tradeReceivable(exempt bool) bool {
 
 // tradePrice is the unit price the bot sells carried item it at in a
 // trade: the policy's price, or else its store's price of that loot
-// (storePrice): the one its store's manage lists showed, else the one of
+// (lootPrice): the one its store's manage lists showed, else the one of
 // the travel map's reference price, so its store and its trades sell at
 // the same prices. An item an NPC shop sells, or the bot keeps, has no
 // store price; one the keep hook keeps (Persona.Holds) has none at all.
@@ -380,7 +380,7 @@ func (b *Brain) tradePrice(it Item) (int32, bool) {
 	if !ok {
 		return 0, false
 	}
-	p := b.storePrice(ref)
+	p := b.lootPrice(id, ref)
 	return p, p > 0
 }
 

@@ -84,6 +84,10 @@ func TestPresetBrain(t *testing.T) {
 			if got := cfg.Persona.Store.Budget; got != tt.wantBudget {
 				t.Errorf("store budget %d, want %d", got, tt.wantBudget)
 			}
+			// Only the merchant's loot store sits a bounded session (#945).
+			if lo, hi := cfg.Persona.Store.SessionMin, cfg.Persona.Store.SessionMax; tt.preset == "merchant" && (lo != 15*time.Minute || hi != 30*time.Minute) || tt.preset != "merchant" && hi != 0 {
+				t.Errorf("store session %v to %v, want 15m to 30m for the merchant, none otherwise", lo, hi)
+			}
 			if got := cfg.Spots != nil; got != tt.wantSpots || got && cfg.Spots != sh.spots {
 				t.Errorf("spots %p, want shared %p: %v", cfg.Spots, sh.spots, tt.wantSpots)
 			}
