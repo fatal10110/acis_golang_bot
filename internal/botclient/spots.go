@@ -317,6 +317,9 @@ type spotVisit struct {
 	// gatherSince is when a bot member of the party the bot leads fell
 	// behind it at its spot, zero while none is (gathering).
 	gatherSince time.Time
+	// buffSince is when each buff of a buffer member fell due on a member
+	// of the party the bot leads (gathering, buffHold, #949).
+	buffSince map[buffKey]time.Time
 	// why is why the bot's latest pick left it no spot (logNoSpot, #905),
 	// "" after a pick that claimed one; logged and loggedAt are the reason
 	// the last INFO line gave and when.
@@ -997,5 +1000,5 @@ func (b *Brain) leaveSpot() {
 		b.cfg.Spots.leaveBesideN(v.idx, v.claimWeight())
 	}
 	v.idx, v.held, v.beside, v.lower, v.earning, v.at, v.arrived, v.weight = 0, false, false, false, false, Point{}, false, 0
-	v.idleSince, v.idleSeen, v.gatherSince = time.Time{}, time.Time{}, time.Time{}
+	v.idleSince, v.idleSeen, v.gatherSince, v.buffSince = time.Time{}, time.Time{}, time.Time{}, nil
 }

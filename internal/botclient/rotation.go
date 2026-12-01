@@ -409,8 +409,13 @@ func (b *Brain) effectsOf(id int32) (Buffs, map[int32]int32) {
 // (no travel map, no stacking effect) is due while its own effect is
 // missing or ends within RebuffBefore.
 func (b *Brain) buffDue(id, skill int32, now time.Time) bool {
+	return b.buffDueWithin(id, skill, b.persona.RebuffBefore, now)
+}
+
+// buffDueWithin is buffDue with before in place of RebuffBefore: with none,
+// whether the buff is missing (Status.BuffsMissing).
+func (b *Brain) buffDueWithin(id, skill int32, before time.Duration, now time.Time) bool {
 	buffs, levels := b.effectsOf(id)
-	before := b.persona.RebuffBefore
 	m := b.cfg.Travel
 	mine, ok := m.skillStackOf(skill, b.world.Skills[skill].Level)
 	if !ok {
