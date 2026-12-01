@@ -787,6 +787,7 @@ func (b *Brain) decide(now time.Time) (string, Action) {
 	b.summonReady = b.summonGate()
 	b.karmaTick(now)
 	b.partyStrandTick(now)
+	b.carryTick(now)
 	b.headBackTick(now)
 	karma := b.world.Self.Karma > 0
 	for _, r := range rules {
