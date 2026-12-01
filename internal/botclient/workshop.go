@@ -506,6 +506,15 @@ func (b *Brain) workshopShot(id int32) bool {
 	return ok && !s.beginner && !b.cfg.Travel.spawnedSold[id]
 }
 
+// shotWithoutCrystal reports whether target product's craft lacks a crystal
+// (isCrystal) and is a workshop shot (workshopShot): the workshop plans a
+// shot only from the Crystal D it holds, so such a craft is no material want
+// of any kind, bought (planWorkshopWants, buyNeeds) or hunted
+// (huntShortfall).
+func (b *Brain) shotWithoutCrystal(product int32, lacks []datapack.Ingredient) bool {
+	return slices.ContainsFunc(lacks, func(g datapack.Ingredient) bool { return isCrystal(g.ItemID) }) && b.workshopShot(product)
+}
+
 // shotDemand is the planner's demand on the workshop's shots
 // (craftplan.Input.Demand): per shot of workshopShot, its reference price
 // times WorkshopPolicy.ProductMarkupMax past 100 percent, the most its sell

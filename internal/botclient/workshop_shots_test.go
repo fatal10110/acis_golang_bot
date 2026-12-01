@@ -127,3 +127,34 @@ func TestWorkshopShotCraft(t *testing.T) {
 		t.Errorf("spare Crystal D = %d, want 3: one held for each shot recipe", got)
 	}
 }
+
+// TestWorkshopShotNoCrystalWant (#879): a shot recipe lacking its Crystal D
+// is no material want: neither the buy store's needs (buyNeeds) nor the
+// hunt's shortfall (huntShortfall) name the crystal, or the shot's ore,
+// until the workshop holds the crystal; then only the ore is lacking.
+func TestWorkshopShotNoCrystalWant(t *testing.T) {
+	crystal := Item{ObjectID: 900, TemplateID: crystalD, Count: 1}
+	tests := []struct {
+		name  string
+		items []Item
+		ore   bool
+	}{
+		{name: "no Crystal D"},
+		{name: "one Crystal D carried", items: []Item{crystal}, ore: true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			b := newShotWorkshopBrain(t, nil, tt.items...)
+			buy, hunt := b.buyNeeds(), b.huntShortfall()
+			if buy[crystalD] > 0 || hunt[crystalD] {
+				t.Errorf("buy needs %v, hunt lacks %v: want no Crystal D", buy, hunt)
+			}
+			if got := buy[soulOre] > 0 || buy[spiritOre] > 0; got != tt.ore {
+				t.Errorf("buy needs %v: shot ore %v, want %v", buy, got, tt.ore)
+			}
+			if got := hunt[soulOre] || hunt[spiritOre]; got != tt.ore {
+				t.Errorf("hunt lacks %v: shot ore %v, want %v", hunt, got, tt.ore)
+			}
+		})
+	}
+}

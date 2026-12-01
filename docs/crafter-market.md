@@ -224,8 +224,9 @@ level 6 recipe. Raid and grand bosses are never in the spot registry
   targets' candidates hold the shots no spawned merchant sells (`workshopShot`), each target
   valued per craft (reference price × count, so 156 Soulshot D are worth 1560). Beside the
   `workshopCrafts` gear crafts, the workshop plans one craft per learned shot recipe **only when
-  it holds the crystal**, carried or stored. It never buys a crystal for a shot: the Crystal D
-  comes from crystallizing (#892). The shot recipe's ore, sold by a spawned grocer, is bought on the
+  it holds the crystal**, carried or stored. A shot lacking its crystal is no material want at
+  all: the shop errand, the buy store and the hunt never seek its crystal or ore
+  (`shotWithoutCrystal`). The Crystal D comes from crystallizing (#892). The shot recipe's ore, sold by a spawned grocer, is bought on the
   shop errand in the workshop tier (`workshopOre`), with the workshop's own adena, never the
   clan's (D19). The planner values the shots at the top markup (`ProductMarkupMax`): at reference
   prices the Spiritshot D craft (100 × 18 for 3 × 400 + 650) has no margin. The keep hook holds

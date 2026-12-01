@@ -209,7 +209,7 @@ func (b *Brain) planWorkshopWants(now time.Time) {
 			continue
 		}
 		need, ok := craftplan.Shortfall(left, craftplan.DefaultConfig(), t.Recipe, 1)
-		if !ok || need.Exhausted || shot && slices.ContainsFunc(need.Lacks, func(g datapack.Ingredient) bool { return isCrystal(g.ItemID) }) {
+		if !ok || need.Exhausted || b.shotWithoutCrystal(t.Product, need.Lacks) {
 			continue
 		}
 		if !shot {
