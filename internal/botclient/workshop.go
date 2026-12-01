@@ -159,9 +159,9 @@ type workshopCycle struct {
 // carried), products the learned targets' products.
 type workshopKeep struct {
 	materials, base, products map[int32]bool
-	// crystals are the units of Crystal: C-Grade the learned targets'
-	// chains take, one craft each (spareCrystals).
-	crystals int64
+	// crystals are the units of each sold crystal (soldCrystal) the
+	// learned targets' chains take, one craft each (spareCrystals).
+	crystals map[int32]int64
 }
 
 // workshopKey is what the keep sets are computed from: the book's pages and
@@ -498,7 +498,7 @@ func (b *Brain) workshopKeep() workshopKeep {
 		return c.keep
 	}
 	c.planned, c.planKey = true, key
-	k := workshopKeep{materials: make(map[int32]bool), base: make(map[int32]bool), products: make(map[int32]bool)}
+	k := workshopKeep{materials: make(map[int32]bool), base: make(map[int32]bool), products: make(map[int32]bool), crystals: make(map[int32]int64)}
 	in := b.workshopInput(map[int32]int64{}, map[int32]int64{})
 	for _, t := range craftplan.Targets(in, b.workshopGear()) {
 		if !t.Learned {
@@ -513,8 +513,8 @@ func (b *Brain) workshopKeep() workshopKeep {
 			if g.ItemID != adenaID {
 				k.materials[g.ItemID], k.base[g.ItemID] = true, true
 			}
-			if g.ItemID == crystalC {
-				k.crystals += int64(g.Count)
+			if soldCrystal(g.ItemID) {
+				k.crystals[g.ItemID] += int64(g.Count)
 			}
 		}
 		for _, s := range need.Steps {
@@ -571,16 +571,17 @@ func (b *Brain) wireWorkshop() {
 // workshopHold is the workshop's keep hook (docs/crafter-market.md section
 // 2): every recipe scroll, learnable or not (one it cannot register is
 // stock to sell, D57 Q5), every material of a learned target's chain, the
-// learned targets' products until listed, and Crystal C, which a target's
-// chain takes or the sell store lists (spareCrystals), so neither the
-// merchant's sale (junk) nor the overweight drop gives it away.
+// learned targets' products until listed, and Crystal D and C
+// (soldCrystal), which a target's chain takes or the sell store lists
+// (spareCrystals), so neither the merchant's sale (junk) nor the overweight
+// drop gives them away.
 func (b *Brain) workshopHold(it Item) bool {
 	if !b.workshops() || b.cfg.Travel.recipes == nil {
 		return false
 	}
 	t := it.TemplateID
 	k := b.workshopKeep()
-	return t == crystalC || b.recipeScroll(t) || k.materials[t] || k.products[t]
+	return soldCrystal(t) || b.recipeScroll(t) || k.materials[t] || k.products[t]
 }
 
 // workshopLearn is the workshop's recipe scroll for rule "recipe", 0 for
