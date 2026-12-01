@@ -264,13 +264,16 @@ func TestGearStoreLoot(t *testing.T) {
 }
 
 // TestBrainGearRefused gives up on a piece the server does not equip
-// within gearTimeout: it is never used again and is junk.
+// within gearTimeout twice, the retry included (#928): it is never used
+// again and is junk.
 func TestBrainGearRefused(t *testing.T) {
 	b := newGearBrain(t, 0, wornSword, newSword)
 	runTrainerSteps(t, b, []trainerStep{
 		{name: "wear", at: time.Second, wantRule: "gear", wantKind: actUseItem, wantPayload: botwire.EncodeUseItem(newSword.ObjectID)},
 		{name: "waiting", at: time.Second + gearTimeout - time.Millisecond},
-		{name: "refused", at: time.Second + gearTimeout},
+		{name: "retry", at: time.Second + gearTimeout, wantRule: "gear", wantKind: actUseItem, wantPayload: botwire.EncodeUseItem(newSword.ObjectID)},
+		{name: "waiting again", at: time.Second + 2*gearTimeout - time.Millisecond},
+		{name: "refused", at: time.Second + 2*gearTimeout},
 		{name: "not again", at: time.Minute},
 	})
 	if !b.gear.refused[longSword] {
