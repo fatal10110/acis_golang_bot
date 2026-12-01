@@ -86,14 +86,15 @@ moves there (#933, after #915; code `internal/botclient/partystrand.go`).
   bot party whose leader is above it ([composition](composition.md#grouping)). With no party it
   stays in town, alive, its reason on the panel (`no_spot`).
 - **Carried.** A bot that joins a party stranded (on the party window that puts it in one) is
-  carried until that party ends: the stay rule below never takes it out, its bot leader's gatekeeper
+  carried until that party ends (a leader change resets the party windows, `PartySmallWindowDeleteAll`
+  then `PartySmallWindowAll`; a party back within 2 s keeps the carry): the stay rule below never takes it out, its bot leader's gatekeeper
   trip asks it the fee only, not the way back, and a bot leader carrying one takes no gatekeeper trip
   for its spot pick (`carrying`): the party skips the jump the broke member cannot pay (the
   gatekeeper takes each member's own fee, `gatekeeper.go` `Teleport`) and farms what it walks to,
   the spots of its band or its own level in reach. The carry is shared through the process's claim
   table (`PartyClaims.carried`, by character name) for the leader to read. A room's leader level is
   not in `PartyMatchList`; the room's range, which the server enforces, is the player's band.
-- **Stay.** A living member of any party below its leader's level, not carried, (by the party window), whose
+- **Stay.** A living member of any party below its leader's level (by the party window) and not carried, whose
   leader is no GM it knows, leaves the party once the leader stands, in sight or at its last
   `PartyMemberPosition`, where the member would be stranded: the travel-map town nearest the leader
   (where a death there restarts it and its walk home ends) has no spot of its level within

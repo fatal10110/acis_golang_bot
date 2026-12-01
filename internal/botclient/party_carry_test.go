@@ -43,7 +43,7 @@ func newCarryMember(t *testing.T, stranded, slot bool, lead Point, claims *Party
 // no party (partyStrandTick), a bot party's or a player's, while one that
 // joined with a spot of its level in reach leaves (#933). The carry is in
 // the process's claims under its name for its bot leader (carrying), and
-// ends with the party.
+// ends with the party, partyEndSettle after its windows are gone.
 func TestPartyCarried(t *testing.T) {
 	far := Point{X: strandTown - 1000}
 	tests := []struct {
@@ -69,8 +69,55 @@ func TestPartyCarried(t *testing.T) {
 				t.Fatalf("decide sent kind %d, strandLeft %v: want leaving %v", a.kind, b.strandLeft("Leader", now), !tt.stranded)
 			}
 			handleAt(t, b, at(3*time.Second), PartySmallWindowDeleteAll{})
+			if b.partyStrand.carried != tt.stranded {
+				t.Fatalf("carried %v within the settle: want %v", b.partyStrand.carried, tt.stranded)
+			}
+			b.decide(at(3 * time.Second).Add(partyEndSettle))
 			if b.partyStrand.carried || claims.carries([]string{"Carried"}) {
 				t.Fatal("carried after the party ended")
+			}
+		})
+	}
+}
+
+// TestPartyCarriedLeaderChange checks a leader change keeps the carry
+// (#946): the server resets the party windows on it
+// (PartySmallWindowDeleteAll, then PartySmallWindowAll, party/party.go
+// changeLeader), and the bot, by then following its leader's jump or
+// holding a spot, is not stranded where it stands; a party back within
+// partyEndSettle is the same party. One back past it is a new party, which
+// carries the bot only stranded.
+func TestPartyCarriedLeaderChange(t *testing.T) {
+	far := Point{X: strandTown - 1000}
+	tests := []struct {
+		name    string
+		slot    bool
+		back    time.Duration
+		carried bool
+	}{
+		{name: "a player's party, back at once", back: 0, carried: true},
+		{name: "a bot party, back at once", slot: true, back: 0, carried: true},
+		{name: "a player's party, back within the settle", back: partyEndSettle - time.Millisecond, carried: true},
+		{name: "a player's party, back past the settle", back: partyEndSettle},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			claims := NewPartyClaims()
+			b := newCarryMember(t, true, tt.slot, far, claims)
+			// Not stranded where it stands any more: it follows its
+			// leader, and holds a spot through the windows' reset.
+			b.spot.why, b.spot.held = noSpotMember, true
+			end := at(3 * time.Second)
+			handleAt(t, b, end, PartySmallWindowDeleteAll{})
+			if tt.back > 0 {
+				b.carryTick(end.Add(tt.back))
+			}
+			handleAt(t, b, end.Add(tt.back), PartySmallWindowAll{LeaderID: slotMateID, Loot: 1, Members: []PartyMember{
+				{ObjectID: slotLeaderID, Name: "Leader", Level: 20},
+				{ObjectID: slotMateID, Name: "Mate", Level: 21},
+			}})
+			if b.partyStrand.carried != tt.carried || claims.carries([]string{"Carried"}) != tt.carried {
+				t.Fatalf("carried %v, claims %v: want %v", b.partyStrand.carried, claims.carries([]string{"Carried"}), tt.carried)
 			}
 		})
 	}

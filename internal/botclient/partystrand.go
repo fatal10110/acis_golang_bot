@@ -50,8 +50,12 @@ type partyStrand struct {
 	endedAt time.Time
 	// carried is set while the bot is in a party it joined stranded
 	// (stranded, #946), mirrored in PartyClaims for its bot leader
-	// (carrying).
-	carried bool
+	// (carrying). It outlives the party's end by partyEndSettle, from
+	// carryEnd: a leader change resets the party windows too, and the
+	// party that comes back on it is the same party (partyEndEvent,
+	// carryTick).
+	carried  bool
+	carryEnd time.Time
 }
 
 // partyEndSettle is how long after its party ended headBackTick waits: the
@@ -151,23 +155,42 @@ func (b *Brain) strandLeft(leader string, now time.Time) bool {
 // dispersed it, the bot withdrew or was dismissed. A party joined again,
 // or the window of a leader change, disarms it. A party joined (in no
 // party before the event, wasIn) carries the bot when it joined stranded
-// (partyStrand.carried, #946); any party's end ends the carry.
+// (partyStrand.carried, #946), or when it was carried in the party that
+// ended within partyEndSettle before: that is a leader change
+// (PartySmallWindowDeleteAll, then PartySmallWindowAll), and the bot may
+// by then follow its leader's jump or hold a spot, which stranded does
+// not count. Past partyEndSettle out of a party, carryTick ends the carry.
 func (b *Brain) partyEndEvent(wasIn, member bool, now time.Time) {
 	v := &b.partyStrand
 	switch {
 	case b.world.Party.In():
 		v.home = false
 		if !wasIn {
-			b.setCarried(b.stranded())
+			kept := v.carried && !v.carryEnd.IsZero() && now.Sub(v.carryEnd) < partyEndSettle
+			v.carryEnd = time.Time{}
+			b.setCarried(kept || b.stranded())
 		}
 		return
-	case wasIn:
-		b.setCarried(false)
+	case wasIn && v.carried:
+		v.carryEnd = now
+		b.wakeBy(now.Add(partyEndSettle))
 	}
 	if member {
 		v.home, v.endedAt = true, now
 		b.wakeBy(now.Add(partyEndSettle))
 	}
+}
+
+// carryTick ends the carry of a bot whose party ended partyEndSettle ago
+// and did not come back (partyEndEvent): the party ended, not its leader
+// changed.
+func (b *Brain) carryTick(now time.Time) {
+	v := &b.partyStrand
+	if !v.carried || v.carryEnd.IsZero() || b.world.Party.In() || now.Sub(v.carryEnd) < partyEndSettle {
+		return
+	}
+	v.carryEnd = time.Time{}
+	b.setCarried(false)
 }
 
 // stranded reports whether the bot is stranded where it stands (#946):
