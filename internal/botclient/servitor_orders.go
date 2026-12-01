@@ -84,9 +84,10 @@ func (b *Brain) servitorStop(target int32, now time.Time) (Action, bool) {
 
 // servitorSent records an order a sent at now. A stop drops the servitor's
 // target in the world at once: the server makes the servitor idle
-// (summon/live_accessors.go), and the follow walk that would tell the bot so
-// may never come (a servitor already within its follow offset, acis_golang
-// #5589), so a later fight on the same target still orders it. A refused
+// (summon/live_accessors.go), and no walk tells the bot so: a servitor
+// within its follow offset does not walk, and the world does not read a
+// summon's follow walk, a plain MoveToLocation, yet (#959). So a later
+// fight on the same target still orders it. A refused
 // stop gets the target back from the servitor's next swing.
 func (b *Brain) servitorSent(a Action, now time.Time) {
 	o, s := &b.servitorOrders, b.world.Servitor
