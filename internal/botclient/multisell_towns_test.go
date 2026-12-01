@@ -4,6 +4,8 @@ import (
 	"slices"
 	"testing"
 	"time"
+
+	"github.com/fatal10110/acis_golang_bot/internal/datapack"
 )
 
 // The multisell trip's town tests (#913, #925): the bot farms by Oren
@@ -159,8 +161,8 @@ func TestRentalTownRest(t *testing.T) {
 // TestExchangeTown checks the supply trip of a ready luxury exchange
 // (#925): a bot by Oren goes to Giran's luxury shop, the row taking no
 // adena, the fare paid from the adena past the gear floor; none with the
-// NPC in reach, while the exchange rests, with no exchange ready, or with
-// karma.
+// NPC in reach, while the exchange rests, with its NPC shunned, with no
+// exchange ready, or with karma.
 func TestExchangeTown(t *testing.T) {
 	tests := []struct {
 		name     string
@@ -185,6 +187,10 @@ func TestExchangeTown(t *testing.T) {
 			},
 		},
 		{name: "resting", adena: giranFare, crystals: true, setup: func(b *Brain) { b.exchange.end(t0, exchangeRest) }},
+		{
+			name: "the NPC shunned", adena: giranFare, crystals: true,
+			setup: func(b *Brain) { b.exchange.shunned.set(luxuryMerchant, t0.Add(visitShunFor)) },
+		},
 		{name: "no exchange ready", adena: giranFare},
 		{name: "karma", adena: giranFare, crystals: true, setup: func(b *Brain) { b.world.Self.Karma = 100 }},
 	}
@@ -210,4 +216,85 @@ func TestExchangeTown(t *testing.T) {
 			}
 		})
 	}
+}
+
+// cHood is a C helmet no merchant sells: the luxury list of
+// TestMultisellTownOrder makes it.
+const cHood int32 = 9001
+
+// TestMultisellTownOrder checks the order of a supply trip's causes
+// (gearTown, docs/multisell.md section 4): a gear goal paid comes first,
+// then a shadow rental due, then a ready exchange. The bot by Oren rents
+// in Giran; the gear goal's merchant and the luxury NPC stand in Aden.
+func TestMultisellTownOrder(t *testing.T) {
+	tests := []struct {
+		name     string
+		setup    func(t *testing.T, b *Brain)
+		wantTown Point
+	}{
+		{
+			name: "a paid gear goal before the rental", wantTown: adenTown,
+			setup: func(t *testing.T, b *Brain) {
+				b.cfg.Travel.spawns[gearMerchant] = []Point{adenNPCAt}
+				b.cfg.Travel.shopGear = shadowBrainShopGear(t)
+				if town, paid := b.goalTown(); town != adenTown || !paid {
+					t.Fatalf("goalTown = %v %v, want Aden paid", town, paid)
+				}
+			},
+		},
+		{
+			name: "the rental before a ready exchange", wantTown: giranTown,
+			setup: func(t *testing.T, b *Brain) {
+				withHoodExchange(b)
+				b.cfg.Travel.spawns[luxuryMerchant] = []Point{adenNPCAt}
+				if town, ok := b.exchangeTown(t0); town != adenTown || !ok {
+					t.Fatalf("exchangeTown = %v %v, want Aden paid", town, ok)
+				}
+			},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			b := newRentalTownBrain(t, adenaStack(200000), shWornArtisan, crystalCStack(luxuryC), dualCrystalStack(luxuryD))
+			tt.setup(t, b)
+			if town, ok := b.rentalTown(t0); town != giranTown || !ok {
+				t.Fatalf("rentalTown = %v %v, want Giran paid", town, ok)
+			}
+			if town, paid := b.gearTown(); town != tt.wantTown || !paid {
+				t.Fatalf("gearTown = %v %v, want %v paid", town, paid, tt.wantTown)
+			}
+		})
+	}
+}
+
+// shadowBrainShopGear is newShadowBrain's shopGear, its merchant's armor
+// in the gear plan.
+func shadowBrainShopGear(t *testing.T) []int32 {
+	t.Helper()
+	return newShadowBrain(t).cfg.Travel.shopGear
+}
+
+// withHoodExchange gives b's travel map a luxury list making cHood from
+// Crystal C and D, opened by merchant 30097.
+func withHoodExchange(b *Brain) {
+	m := b.cfg.Travel
+	m.prices = crystalRefs
+	all := make(map[int32]datapack.Item, len(gearTemplates)+len(shadowTemplates)+1)
+	for _, src := range []map[int32]datapack.Item{gearTemplates, shadowTemplates} {
+		for id, it := range src {
+			all[id] = it
+		}
+	}
+	all[cHood] = datapack.Item{ID: cHood, Type: "Armor", BodyPart: "head", Grade: 2, Price: 300000, Stats: datapack.Stats{PDef: 50}}
+	m.gear, _ = indexGear(all, m.cheapest)
+	row := datapack.MultisellRow{
+		Ingredients: []datapack.MultisellItem{{ItemID: crystalC, Count: luxuryC}, {ItemID: crystalD, Count: luxuryD}},
+		Products:    []datapack.MultisellItem{{ItemID: cHood, Count: 1}},
+	}
+	list := &multisellList{
+		name: luxuryLists[0], id: luxuryListID, rows: []datapack.MultisellRow{row},
+		reach: []multisellReach{{npc: luxuryMerchant, bypasses: []string{"multisell " + luxuryLists[0]}}},
+	}
+	m.multisells[cHood] = []multisellSource{{list: list}}
+	m.luxuryGear = indexExchangeGear(m.multisells, m.gear, luxuryLists...)
 }
