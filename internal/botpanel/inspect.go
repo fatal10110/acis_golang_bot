@@ -103,6 +103,21 @@ type inspectView struct {
 	// with none.
 	Workshop *workshopView `json:"workshop,omitempty"`
 	Project  *projectView  `json:"project,omitempty"`
+	// Shadow is the worn shadow weapon's rental (docs/multisell.md section
+	// 3), absent for a bot wearing none.
+	Shadow *shadowView `json:"shadow,omitempty"`
+}
+
+// shadowView is a worn shadow weapon: its mana left in minutes, the
+// permanent weapon kept for its expiry, and whether the bot's next visit
+// renews it.
+type shadowView struct {
+	ID       int32  `json:"id"`
+	Name     string `json:"name"`
+	ManaLeft int32  `json:"mana_left"`
+	Kept     int32  `json:"kept,omitempty"`
+	KeptName string `json:"kept_name,omitempty"`
+	Renews   bool   `json:"renews,omitempty"`
 }
 
 // valuableView is one held valuable: where it is (carried, stored, or
@@ -315,6 +330,12 @@ func inspectViewOf(in botclient.Inspection, state string, cat *Catalog) inspectV
 	}
 	if p := in.Project; p != nil {
 		v.Project = projectViewOf(p, cat)
+	}
+	if r := in.Shadow; r != nil {
+		v.Shadow = &shadowView{ID: r.TemplateID, Name: cat.itemName(r.TemplateID), ManaLeft: r.ManaLeft, Kept: r.Kept, Renews: r.Renews}
+		if r.Kept != 0 {
+			v.Shadow.KeptName = cat.itemName(r.Kept)
+		}
 	}
 	return v
 }

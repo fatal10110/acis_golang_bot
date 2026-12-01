@@ -609,7 +609,8 @@ func (b *Brain) junk() map[int32]Item {
 // ones included), the PvP cures and CP potions (keepsPvPItem), the arrows
 // the wielded bow and the one worn next shoot, the shots keepsShot keeps,
 // spellbooks wanted or held for a learn and the enchant scrolls of a grade
-// the bot wears (keepsScroll); and the open recipe project's scroll and
+// the bot wears (keepsScroll), and shadow items, which the server never
+// buys, trades or crystallizes; and the open recipe project's scroll and
 // chain materials (projectKeeps), which so win over a valuable (D57 Q9);
 // and the workshop chain's materials (chainKeeps).
 func (b *Brain) keeps(id int32) bool {
@@ -624,7 +625,7 @@ func (b *Brain) uses(id int32) bool {
 	if _, shot := b.shotTable()[id]; shot && b.keepsShot(id) {
 		return true
 	}
-	return b.inKeepSet(id) || slices.Contains(p.Potions, id) ||
+	return b.inKeepSet(id) || b.isShadow(id) || slices.Contains(p.Potions, id) ||
 		slices.Contains(p.Shots, id) || b.shop.books[id] || b.shop.held[id] ||
 		slices.ContainsFunc(p.Shop.Restock, func(r Restock) bool { return r.Item == id }) ||
 		id == b.bowArrows() || id == b.nextBowArrows() || b.keepsScroll(id) || b.keepsPvPItem(id) || b.usesReagent(id) ||

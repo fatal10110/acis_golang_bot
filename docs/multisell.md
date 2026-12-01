@@ -170,6 +170,17 @@ permanent upgrade (each re-equip costs a minute).
 - **Renewal is decided at the errand visit**, not in the field: the bot renews when the mana left
   (`ManaLeft`, minutes, decoded in `internal/botwire/items.go:77`) is under the expected time until
   its next errand visit, else lets the rental run out and falls back to the kept weapon.
+- **As built (MS3, `internal/botclient/shadow.go`).** `GearPolicy.Shadow` (on) and
+  `GearPolicy.ShadowRenew` (120 minutes, the expected time to the next visit) are persona
+  defaults. The kept weapon is the best carried permanent weapon the gear errand would wear in an
+  empty weapon slot; while a shadow weapon is worn, permanent weapons are weighed against it, so
+  the gear plan still ranks permanent upgrades. A permanent weapon that beats the shadow weapon
+  itself puts it away; one that beats only the kept weapon waits for the expiry. A renewal is
+  bought at the visit and carried unworn (its mana does not tick) until the worn one expires, so
+  at most one live shadow weapon is held besides a worn one due for renewal. The server sends no
+  mana update while it ticks, so the bot counts the minutes worn since the last `ManaLeft` it was
+  sent. The rental visits a merchant within `Shop.Reach`; routing a supply trip to a town whose
+  merchants rent is a follow-up.
 
 ### 4. Fit with the shop errand's tiers and M15
 

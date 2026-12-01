@@ -415,10 +415,17 @@ func (b *Brain) carriedOnly(w *worn) bool {
 
 // fallsBack reports whether carried item it is a weapon the gear errand
 // would wear over w once the carried shots the wielded weapon relies on
-// run out (carriedOnly): it is kept, not junk, so the bot switches back.
+// run out (carriedOnly), or once the worn shadow weapon expires (the one it
+// replaced, keptWeapon): it is kept, not junk, so the bot switches back.
 func (b *Brain) fallsBack(it Item, w *worn) bool {
 	g, ok := b.gearItem(it.TemplateID)
-	if !ok || slotOf(g.part) != slotWeapon || it.Equipped || it.Augmentation != 0 || !b.persona.Gear.Equip || b.hold(it).NoWear || !b.carriedOnly(w) {
+	if !ok || slotOf(g.part) != slotWeapon || it.Equipped || it.Augmentation != 0 || !b.persona.Gear.Equip || b.hold(it).NoWear {
+		return false
+	}
+	if b.isShadow(w[slotWeapon].TemplateID) {
+		return it.ObjectID == b.keptWeapon(w).ObjectID
+	}
+	if !b.carriedOnly(w) {
 		return false
 	}
 	return b.beatsBy(it, w, false)

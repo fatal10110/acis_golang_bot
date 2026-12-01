@@ -57,12 +57,18 @@ func (b *Brain) bowArrows() int32 {
 }
 
 // nextBowArrows is the arrow template of the bow the gear errand wears
-// next (nextWeapon), when it is a bow; 0 otherwise.
+// next, when it is a bow; 0 otherwise. A carried shadow weapon it wears
+// (shadowNext) goes before a permanent one (nextWeapon), as in ruleGear.
 func (b *Brain) nextBowArrows() int32 {
 	if b.cfg.Travel == nil {
 		return 0
 	}
-	return b.cfg.Travel.arrows[b.nextWeapon().TemplateID]
+	w := b.worn()
+	next := b.shadowNext(&w)
+	if next.ObjectID == 0 {
+		next = b.nextWeapon()
+	}
+	return b.cfg.Travel.arrows[next.TemplateID]
 }
 
 // nextWeapon is the weapon the gear errand wears next: the best carried
