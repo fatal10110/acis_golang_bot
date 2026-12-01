@@ -174,15 +174,15 @@ func (c *planCache) keep(b *Brain, in planInputs, ids, set []int32) {
 // class entry (gearClass) stands for: it follows the class and the level,
 // and a persona is compiled once.
 type gearPolicyKey struct {
-	equip, jewelry, buy                   bool
-	maxGrade, keepAdena, saveFrom, before int32
-	saveWorth, shotFactor, setBonus       float64
+	equip, jewelry, buy, shadow                        bool
+	maxGrade, keepAdena, saveFrom, before, shadowRenew int32
+	saveWorth, shotFactor, setBonus                    float64
 }
 
 func gearKeyOf(p *GearPolicy) gearPolicyKey {
 	return gearPolicyKey{
-		equip: p.Equip, jewelry: p.Jewelry, buy: p.Buy,
-		maxGrade: p.MaxGrade, keepAdena: p.KeepAdena, saveFrom: p.SaveFrom, before: p.SaveBefore,
+		equip: p.Equip, jewelry: p.Jewelry, buy: p.Buy, shadow: p.Shadow,
+		maxGrade: p.MaxGrade, keepAdena: p.KeepAdena, saveFrom: p.SaveFrom, before: p.SaveBefore, shadowRenew: p.ShadowRenew,
 		saveWorth: p.SaveWorth, shotFactor: p.ShotFactor, setBonus: p.SetBonus,
 	}
 }

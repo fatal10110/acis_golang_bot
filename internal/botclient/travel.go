@@ -170,8 +170,10 @@ type TravelMap struct {
 	// stores one row of each, not one per unit (valuables.rows).
 	stackable map[int32]bool
 	// shadows are the shadow item templates (a mana Duration): never
-	// valuable.
-	shadows map[int32]bool
+	// valuable, sold, crystallized or saved for; shadowWeapons are the
+	// weapons among them a class wields, the rental's (shadow.go).
+	shadows       map[int32]bool
+	shadowWeapons map[int32]gearItem
 	// multisells are the rows of the multisell lists a spawned NPC's
 	// dialog opens, by product template (indexMultisells): the gear
 	// multisell sources (docs/multisell.md).
@@ -256,7 +258,7 @@ func NewTravelMap(dp *datapack.Datapack, supply SupplyConfig) *TravelMap {
 			m.itemNames[id] = name
 		}
 	}
-	m.stackable, m.shadows = dp.Stackable, indexShadows(dp.Items)
+	m.stackable, m.shadows, m.shadowWeapons = dp.Stackable, indexShadows(dp.Items), indexShadowWeapons(dp.Items)
 	for _, mk := range dp.Spawnlist.Makers {
 		if mk.Event != "" {
 			continue
