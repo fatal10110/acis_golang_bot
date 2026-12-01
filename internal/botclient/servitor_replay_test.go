@@ -79,11 +79,14 @@ func TestServitorRecordedReplay(t *testing.T) {
 				t.Errorf("frame %d SetSummonRemainTime: servitor %+v", i+1, s)
 			}
 		case Attack:
-			if e.AttackerID == summon && len(e.Hits) > 0 && !fought {
+			if e.AttackerID != summon || len(e.Hits) == 0 {
+				break
+			}
+			if hit := e.Hits[0].TargetID; s.Target != hit {
+				t.Errorf("frame %d: the servitor swung at %d, target %d", i+1, hit, s.Target)
+			}
+			if !fought {
 				mob, fought = e.Hits[0].TargetID, true
-				if s.Target != mob {
-					t.Errorf("frame %d: the servitor swung at %d, target %d", i+1, mob, s.Target)
-				}
 				if !slices.ContainsFunc(ends, func(p Point) bool { return dist2D(p, e.Pos) <= chaseNear }) {
 					t.Errorf("frame %d: the servitor swung at %v, no walk onto the orc before (walks ending at %v)", i+1, e.Pos, ends)
 				}

@@ -40,8 +40,7 @@ const (
 // its servitor (#768): a Human Mystic recalled to orderField, then set to
 // level 40 by the GM and given Summon Kat the Cat level 5, Wind Strike and
 // Crystal D, with Kat the Cat as its summon and Wind Strike as its
-// rotation. It never walks: an owner that walks loses sight of its
-// servitor (fatal10110/acis_golang#5589). Once its servitor is out the GM
+// rotation. It never walks, which keeps the scenario's spot fixed. Once its servitor is out the GM
 // spawns aggressive werewolves on it. Checked live: the brain's attack
 // order (RequestActionUse 22) onto a werewolf, from its guard or its fight
 // step, then the servitor's swing at a werewolf, with no refusal
@@ -66,7 +65,7 @@ func TestLiveServitorOrder(t *testing.T) {
 			p.Summons = []int32{skillSummonKat}
 			p.ServitorBuffs = []int32{}
 			p.AttackSkills = []int32{skillWindStrike}
-			// Nothing walks it off orderField (fatal10110/acis_golang#5589).
+			// Nothing walks it off orderField: the spot stays fixed.
 			p.Loot.Pickup = false
 			p.Gear.Buy = false
 			p.Shop.Reach = 0
