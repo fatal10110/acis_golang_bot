@@ -199,6 +199,12 @@ type Snapshot struct {
 	// the reason (docs/parties/panel.md, "Metrics").
 	PartiesFormed uint64            `json:"parties_formed_total"`
 	PartiesBroken map[string]uint64 `json:"parties_broken_total"`
+	// PartyBuffsLapsed counts the kit buffs a buffer put on a party member
+	// that lapsed (expired or stripped by a death; docs/parties/members.md,
+	// "Buffers"): its rate over an hour divided by the parties is the lapsed
+	// buffs per party per hour, and each party's last hour is on the panel
+	// (PartyInfo.BuffsLapsed).
+	PartyBuffsLapsed uint64 `json:"party_buffs_lapsed_total"`
 	// The PvP counters (docs/pvp/modes.md "Panel and metrics (X12)"),
 	// every label present: the first attack on each opponent by its kind,
 	// the deaths to a player by the killer's kind, the duels by result and
@@ -287,6 +293,7 @@ func (r *Registry) Collect(at time.Time) *Snapshot {
 	s.ValuablesReplies = sum.valuablesReplies.Load()
 	s.ValuablesDeposits = sum.valuablesDeposits.Load()
 	s.ValuablesReleased = sum.valuablesReleased.Load()
+	s.PartyBuffsLapsed = sum.buffsLapsed.Load()
 	s.ValuablesSold = map[string]uint64{ViaTrade: sum.valuablesSoldTrade.Load(), ViaStore: sum.valuablesSoldStore.Load()}
 	s.QueueDepth.add(&sum.depth)
 	s.WakeLagMicros.add(&sum.wakeLag)
@@ -360,6 +367,7 @@ type Bot struct {
 	valuablesAds, valuablesReplies          atomic.Uint64
 	valuablesSoldTrade, valuablesSoldStore  atomic.Uint64
 	valuablesDeposits, valuablesReleased    atomic.Uint64
+	buffsLapsed                             atomic.Uint64
 	valuablesHeld                           atomic.Int64
 	pvp                                     pvpCounters
 	market                                  marketCounters
@@ -397,6 +405,7 @@ func (b *Bot) fold(src *Bot) {
 	b.valuablesSoldStore.Add(src.valuablesSoldStore.Load())
 	b.valuablesDeposits.Add(src.valuablesDeposits.Load())
 	b.valuablesReleased.Add(src.valuablesReleased.Load())
+	b.buffsLapsed.Add(src.buffsLapsed.Load())
 	b.pvp.fold(&src.pvp)
 	b.market.fold(&src.market)
 	for i := range src.rules {
@@ -471,6 +480,14 @@ func (b *Bot) Abort() {
 func (b *Bot) Panic() {
 	if b != nil {
 		b.panics.Add(1)
+	}
+}
+
+// BuffLapsed records a kit buff the bot put on a party member that lapsed
+// (botclient's buffLapseEvent).
+func (b *Bot) BuffLapsed() {
+	if b != nil {
+		b.buffsLapsed.Add(1)
 	}
 }
 

@@ -56,5 +56,8 @@ Ships in P7. Party mode and pins: [organizer](organizer.md#pinned-parties).
 - `DissolveParty` and a record broken by `FormParty` (`Party.Dissolve`) break on the next pass, so
   the sweep sends `unparty` leader first. The auto switch is `State.AutoOff`, in the supervisor's
   memory like the auto parties: every panel start has it on.
-- Metrics: `parties_formed_total` and `parties_broken_total` (by reason) on the dashboard snapshot.
+- Metrics: `parties_formed_total` and `parties_broken_total` (by reason) on the dashboard snapshot;
+  `party_buffs_lapsed_total`, the kit buffs a buffer put on a member that lapsed (#949). Each party
+  shows `buffs_lapsed_hour` (its buffers' lapses of the last hour) and each of its bots
+  `missing_buffs`, the kit buffs its buffers miss on it ([members](members.md#buffers)).
 - API errors: a malformed call 400, an unknown party 404, a refused bot or no organizer 409.

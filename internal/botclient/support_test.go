@@ -271,11 +271,31 @@ func TestSupportRules(t *testing.T) {
 			wantRule: "",
 		},
 		{
-			name: "no rebuff in combat",
+			name: "in combat with nothing hitting it a buffer renews between swings",
+			setup: func(b *Brain) {
+				healer(b, 100, 100)
+				b.world.Target = selfID
+				b.world.Apply(AbnormalStatusUpdate{}, t0)
+				b.world.Self.InCombat = true
+			},
+			wantRule: "combat rebuff", wantKind: actCast, wantObject: selfID, wantSkill: skillMight,
+		},
+		{
+			name: "no rebuff in combat while hit",
 			setup: func(b *Brain) {
 				healer(b, 100, 100)
 				b.world.Apply(AbnormalStatusUpdate{}, t0)
 				b.world.Self.InCombat = true
+				b.world.Apply(Attack{AttackerID: npcID, Hits: []AttackHit{{TargetID: selfID, Damage: 5}}}, t0)
+			},
+			wantRule: "attacked", wantKind: actSelect, wantObject: npcID,
+		},
+		{
+			name: "no rebuff in combat under SitMP",
+			setup: func(b *Brain) {
+				healer(b, 100, 100)
+				b.world.Apply(AbnormalStatusUpdate{}, t0)
+				b.world.Self.InCombat, b.world.Self.MP = true, 10
 			},
 			wantRule: "attacked", wantKind: actHold,
 		},

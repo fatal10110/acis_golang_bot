@@ -21,6 +21,7 @@ func record(b *Bot, n int) {
 		b.Abort()
 		b.Panic()
 		b.NavSegment()
+		b.BuffLapsed()
 		b.NavWalkIdle(5 * time.Millisecond)
 		b.NavWalkEfficiency(800)
 		b.NavPlan(PlanOK, 40*time.Microsecond)

@@ -361,14 +361,24 @@ func (b *Brain) ruleRebuff(now time.Time) (Action, bool) {
 	if a, ok := b.servitorBuff(now); ok {
 		return a, true
 	}
-	if len(kit.Buffs) == 0 {
+	return b.kitRebuff(kit.Buffs, now)
+}
+
+// kitRebuff puts up a kit buff of buffs due on a patient, ruleRebuff's last
+// step and ruleCombatRebuff's only one: a Party buff on the bot while some
+// patient within partyBuffReach needs it, a Self or caster-centred one on
+// the bot only, any other on the patient; one cast at a time, each buff on
+// each target at most every buffRetry.
+func (b *Brain) kitRebuff(buffs []Buff, now time.Time) (Action, bool) {
+	if len(buffs) == 0 {
 		return Action{}, false
 	}
-	weapon := b.buffWeapon(kit.Buffs)
+	s := &b.world.Self
+	weapon := b.buffWeapon(buffs)
 	from := s.Position(now)
 	held := b.partySkillHeld(now)
 	for _, id := range b.patients(now) {
-		for _, bf := range kit.Buffs {
+		for _, bf := range buffs {
 			on := id
 			if bf.Party {
 				if held {
