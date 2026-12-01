@@ -187,9 +187,9 @@ permanent upgrade (each re-equip costs a minute).
 
 **No new codec.** `MultiSellList` is decoded (`internal/botwire/multisell.go`, opcodes in
 `internal/botwire/opcodes.go`, events at `internal/botclient/brain.go:884`) and
-`EncodeMultiSellChoose` exists (used at `internal/botclient/sevensigns_priest.go:186`). What is
-missing is the list's wire id: the priest trip compares and sends the raw number 500, which the
-server never uses (bug #882); the driver below uses the hash.
+`EncodeMultiSellChoose` exists (used at `internal/botclient/sevensigns_priest.go:186`). The list's
+wire id is `botwire.MultiSellListID(name)`, the bot's copy of the server's name hash; the priest
+trip uses it since #882 (it sent the raw number 500 before), and the driver below uses it too.
 
 A **multisell trip driver** generalizes the Dusk Priestess trip
 (`internal/botclient/sevensigns_priest.go`): walk to the NPC, talk, follow the page's links to the
@@ -234,10 +234,12 @@ re-open at most once per trip: at most a handful of packets per visit.
   reachability index (shadow level bands, the duals `Link` step, an unlinked page); pricing (tax,
   crystals unpriced, shadow rent); the trip driver as events and an injected clock in, packets out
   (pages, entry matching, refusal messages, a silent drop and its one re-open), on `MultiSellList`
-  frames recorded from the server (the frames in `internal/botwire/multisell_test.go` are hand-built
-  with id 500, #882); the gear plan choosing a shadow rental only when no permanent weapon upgrade
-  is affordable or within reach; a shadow rental expiring (the kept weapon re-equipped, not sold)
-  and renewed or not at a visit by the mana left; a Gladiator planning 1001.
+  frames recorded from the server (the frames in `internal/botwire/multisell_test.go` follow the
+  header and row layout of the server's `FrameMultiSellList` with the wire id 52469, #882, but
+  their rows are hand-built: entry ids are not 500.xml positions); the gear plan choosing a shadow
+  rental only when no permanent weapon upgrade is affordable or within reach; a shadow rental
+  expiring (the kept weapon re-equipped, not sold) and renewed or not at a visit by the mana left;
+  a Gladiator planning 1001.
 - e2e on the shared stack: a level 46 fighter with GM-seeded adena rents a shadow weapon at a Giran
   merchant (30084) and wears it; a Gladiator with two GM-seeded Crimson Swords and 54 Crystal D
   exchanges them at a 1001 blacksmith and wears the dual. Each step under test with a refusal
@@ -248,8 +250,8 @@ re-open at most once per trip: at most a handful of packets per visit.
 - **Silent drop.** A choice too early or not matching kills the list without a word; the driver
   must re-open, never loop. Covered by `multiSellGap` and the bounded re-open.
 - **Wrong list id.** The wire id is the hash of the list name, not the name's number; a driver that
-  sends the number is dropped silently (the priest trip today, #882). MS2 tests the hash on fixed
-  vectors and drives from recorded frames.
+  sends the number is dropped silently (the priest trip before #882). `MultiSellListID` is tested
+  on the server's fixed vectors; MS2 drives from recorded frames.
 - **Left weaponless.** An expiring shadow weapon is destroyed; the replaced permanent weapon stays
   in the keep set and goes back on (section 3).
 - **Wrong entry.** Entry ids are positions in the list as prepared for the talker; matching by
@@ -301,8 +303,8 @@ The decision row (D58) goes in with the approval.
 ## Gaps
 
 - **No server gap.** Multisell opening, choosing, tax, the reuse gate and shadow mana are ported.
-- **The priest trip sends list id 500** where the server uses the name hash 52469, so it never
-  trades on the real server: bug #882 (M13). MS2 depends on or folds in its fix.
+- **The priest trip sent list id 500** where the server uses the name hash 52469, so it never
+  traded on the real server: fixed by #882 (M13), `botwire.MultiSellListID`.
 - **DUAL classes have no merchant weapon** (section "Why"): MS3 and MS4 are the answer; until they
   land, Gladiators and Bladedancers keep whatever weapon they hold.
 - **Crystal D has no seller** (D49): MS5 and the CM10 amendment of owner question 4. #636 stays

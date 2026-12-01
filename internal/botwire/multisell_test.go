@@ -56,22 +56,28 @@ func TestDecodeMultiSellList(t *testing.T) {
 		raw  []byte
 		want MultiSellList
 	}{
-		// List 500, page 1 of 1, one row: the Greater CP Potion.
+		// List "500" (wire id 52469), page 1 of 1, one row: the Greater
+		// CP Potion. The header and row layout follow the server's
+		// FrameMultiSellList (serverpackets/multisell.go) with wire id
+		// 52469; the single row is hand-built, so its entry id (34) is not
+		// its 500.xml position (the real page carries 34 rows, Greater CP
+		// at entry 7). No live capture: a list 500 page needs Seal
+		// Validation with a known winner.
 		{
 			"bytes",
 			[]byte{
-				0xd0, 0xf4, 0x01, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 40, 0, 0, 0, 1, 0, 0, 0,
+				0xd0, 0xf5, 0xcc, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 40, 0, 0, 0, 1, 0, 0, 0,
 				34, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 0, 2, 0,
 				0xd8, 0x15, 0, 0, 0, 0, 5, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
 				0xc7, 0x15, 4, 0, 0x58, 0x02, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
 				0x39, 0, 4, 0, 50, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
 			},
-			MultiSellList{ListID: 500, Page: 1, Finished: true, PageSize: 40, Entries: []MultiSellEntry{greaterCPRow}},
+			MultiSellList{ListID: 52469, Page: 1, Finished: true, PageSize: 40, Entries: []MultiSellEntry{greaterCPRow}},
 		},
 		{
 			"two rows",
-			multiSellPage(500, 1, 1, 2, cpRow, greaterCPRow),
-			MultiSellList{ListID: 500, Page: 1, Finished: true, PageSize: 40, Entries: []MultiSellEntry{cpRow, greaterCPRow}},
+			multiSellPage(52469, 1, 1, 2, cpRow, greaterCPRow),
+			MultiSellList{ListID: 52469, Page: 1, Finished: true, PageSize: 40, Entries: []MultiSellEntry{cpRow, greaterCPRow}},
 		},
 		{
 			"not the last page",
@@ -80,8 +86,8 @@ func TestDecodeMultiSellList(t *testing.T) {
 		},
 		{
 			"empty page",
-			multiSellPage(500, 1, 1, 0),
-			MultiSellList{ListID: 500, Page: 1, Finished: true, PageSize: 40, Entries: []MultiSellEntry{}},
+			multiSellPage(52469, 1, 1, 0),
+			MultiSellList{ListID: 52469, Page: 1, Finished: true, PageSize: 40, Entries: []MultiSellEntry{}},
 		},
 	}
 	for _, tt := range tests {
@@ -128,7 +134,7 @@ func TestEncodeMultiSellChoose(t *testing.T) {
 		got, want []byte
 	}{
 		{"server vector", EncodeMultiSellChoose(1002, 2, 9999), []byte{0xa7, 0xea, 0x03, 0, 0, 2, 0, 0, 0, 0x0f, 0x27, 0, 0}},
-		{"Greater CP", EncodeMultiSellChoose(500, 34, 12), []byte{0xa7, 0xf4, 0x01, 0, 0, 34, 0, 0, 0, 12, 0, 0, 0}},
+		{"Greater CP", EncodeMultiSellChoose(MultiSellListID("500"), 34, 12), []byte{0xa7, 0xf5, 0xcc, 0, 0, 34, 0, 0, 0, 12, 0, 0, 0}},
 	}
 	for _, tt := range tests {
 		if !bytes.Equal(tt.got, tt.want) {
