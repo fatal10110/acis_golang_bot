@@ -292,7 +292,7 @@ func (b *Brain) weaponNear(w *worn) bool {
 	ids, _ := b.gearPlan()
 	for _, id := range slices.Concat(ids, b.jumpGoal()) {
 		if g, ok := b.gearItem(id); ok && slotOf(g.part) == slotWeapon {
-			if p, ok := b.pieceCost(id); ok && (p <= left || b.reaches(p, left)) {
+			if p, ok := b.pieceSpend(id); ok && (p <= left || b.reaches(p, left)) {
 				return true
 			}
 		}

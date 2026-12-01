@@ -320,8 +320,9 @@ type Brain struct {
 	signs signsErrand
 	// shadow is the shadow weapon rental's visit (rule 9 errand "shadow").
 	shadow shadowErrand
-	// dual is the dual-sword exchange's visit (rule 9 errand "dual").
-	dual dualErrand
+	// exchange is the multisell exchange's visit (rule 9 errand
+	// "exchange"): list 1001's dual swords, the luxury lists' C gear.
+	exchange exchangeErrand
 	// class is the class master visit (rule 9 errand "classchange").
 	class classVisit
 	// oly is the bot's Olympiad registration and match (pvp_olympiad.go).
@@ -524,7 +525,7 @@ func NewBrain(w *World, q *Events, out Sender, clock Clock, cfg BrainConfig) *Br
 		spot:     spotVisit{avoid: make(holds[int])}, trip: travelTrip{shunned: make(holds[int])},
 		shop: shopVisit{shunned: make(holds[int32])}, newbie: newbieVisit{shunned: make(holds[int32])},
 		signs:  signsErrand{shunned: make(holds[int32]), refused: make(holds[Seal])},
-		shadow: shadowErrand{shunned: make(holds[int32])}, dual: dualErrand{shunned: make(holds[int32])},
+		shadow: shadowErrand{shunned: make(holds[int32])}, exchange: exchangeErrand{shunned: make(holds[int32])},
 		train:  trainerVisit{shunned: make(holds[int32]), walkShunned: make(holds[int32])},
 		market: marketVisit{cooled: make(holds[int32])}, wh: warehouseErrand{shunned: make(holds[int32])},
 		partyLead: partyLead{heard: make(holds[string]), retry: make(holds[string])},
@@ -721,7 +722,7 @@ func (b *Brain) handle(batch []Event, now time.Time) error {
 			b.workshopOrder(e, now)
 			b.signsMessage(e.ID)
 			b.shadowMessage(e.ID)
-			b.dualMessage(e.ID)
+			b.exchangeMessage(e.ID)
 		case ExAutoSoulShot:
 			if e.Enabled {
 				delete(b.shotOff, e.TemplateID)
@@ -777,7 +778,7 @@ func (b *Brain) handle(batch []Event, now time.Time) error {
 					b.tripTeleported(now)
 					b.shop.teleported(now)
 					b.shadowTeleported()
-					b.dualTeleported()
+					b.exchangeTeleported()
 					if b.supplyTeleported(now, gk) {
 						b.townArrival()
 					}
@@ -870,7 +871,7 @@ func (b *Brain) handle(batch []Event, now time.Time) error {
 			b.newbiePage(e)
 			b.signsPage(e)
 			b.shadowPage(e)
-			b.dualPage(e)
+			b.exchangePage(e)
 			b.classPage(e)
 			b.olympiadPage(e)
 			b.dyePage(e)
@@ -888,7 +889,7 @@ func (b *Brain) handle(batch []Event, now time.Time) error {
 			if u, ok := ev.(InventoryUpdate); ok {
 				b.signsInventory(u)
 				b.shadowInventory(u)
-				b.dualInventory(u)
+				b.exchangeInventory(u)
 				b.buyInventory()
 			}
 			b.dyeSettled()
@@ -907,7 +908,7 @@ func (b *Brain) handle(batch []Event, now time.Time) error {
 		case MultiSellList:
 			b.signsList(e)
 			b.shadowList(e)
-			b.dualList(e)
+			b.exchangeListPage(e)
 		case HennaInfo:
 			b.dyeAnswered()
 		case ChooseInventoryItem:
@@ -1258,7 +1259,7 @@ func (b *Brain) send(a Action, now time.Time) (bool, error) {
 	b.newbie.sent(a, now, b.world.Self.Level)
 	b.signs.sent(a, now)
 	b.shadow.sent(a, now)
-	b.dual.sent(a, now)
+	b.exchange.sent(a, now)
 	b.class.sent(a, now)
 	b.olympiadSent(a, now)
 	b.siegeSent(a, now)

@@ -718,7 +718,7 @@ var playRules = []rule{
 	{name: "market", run: (*Brain).ruleMarket, karma: true},
 	{name: "shop", run: (*Brain).ruleShop, karma: true},
 	{name: "shadow", run: (*Brain).ruleShadow, karma: true},
-	{name: "dual", run: (*Brain).ruleDual, karma: true},
+	{name: "exchange", run: (*Brain).ruleExchange, karma: true},
 	{name: "dyes", run: (*Brain).ruleDyes, karma: true},
 	{name: "warehouse", run: (*Brain).ruleWarehouse, karma: true},
 	{name: "enchant", run: (*Brain).ruleEnchant},

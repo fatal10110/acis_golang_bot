@@ -68,7 +68,7 @@ func newDualBrain(t *testing.T, items ...Item) *Brain {
 		reach: []multisellReach{{npc: dualSmith, bypasses: []string{"Link common/duals_01.htm", "multisell 1001"}}},
 	}
 	m.multisells = map[int32][]multisellSource{dualSword: {{list: list, entry: 0}}, dualSwordC: {{list: list, entry: 1}}}
-	m.dualGear = indexDualGear(m.multisells, m.gear)
+	m.dualGear = indexExchangeGear(m.multisells, m.gear, dualList)
 	m.spawns[dualSmith] = []Point{{X: 3000}}
 	return b
 }
@@ -90,7 +90,7 @@ func TestIndexDualGear(t *testing.T) {
 	}
 	// A shadow list's row is no dual recipe.
 	shadow := &multisellList{name: "319463001", rows: []datapack.MultisellRow{shadowRow(dualSword)}}
-	if got := indexDualGear(map[int32][]multisellSource{dualSword: {{list: shadow}}}, b.cfg.Travel.gear); len(got) != 0 {
+	if got := indexExchangeGear(map[int32][]multisellSource{dualSword: {{list: shadow}}}, b.cfg.Travel.gear, dualList); len(got) != 0 {
 		t.Fatalf("dualGear = %v from a shadow list", got)
 	}
 }
@@ -98,7 +98,7 @@ func TestIndexDualGear(t *testing.T) {
 // TestDualPlan checks when the gear plan holds list 1001's dual (owner
 // question 4): a class wielding duals with the Crystal D carried or listed
 // in a store, the missing weapons sold by a spawned merchant; at the adena
-// the row still takes.
+// the row still takes and the carried crystals' opportunity cost (MS5).
 func TestDualPlan(t *testing.T) {
 	tests := []struct {
 		name  string
@@ -109,7 +109,8 @@ func TestDualPlan(t *testing.T) {
 	}{
 		{name: "crystals carried", items: []Item{adenaStack(2000000), dualCrystalStack(dualCrystals)}, want: dualSword, price: dualPair},
 		{name: "crystals listed", items: []Item{adenaStack(2000000)}, setup: func(b *Brain) { b.listings.prices = map[int32]int64{crystalD: 99} }, want: dualSword, price: dualPair + dualCrystals*99},
-		{name: "some crystals carried, the rest listed", items: []Item{adenaStack(2000000), dualCrystalStack(100)}, setup: func(b *Brain) { b.listings.prices = map[int32]int64{crystalD: 99} }, want: dualSword, price: dualPair + 45*99},
+		{name: "some crystals carried, the rest listed", items: []Item{adenaStack(2000000), dualCrystalStack(100)}, setup: func(b *Brain) { b.listings.prices = map[int32]int64{crystalD: 99} }, want: dualSword, price: dualPair + dualCrystals*99},
+		{name: "crystals carried at their opportunity cost", items: []Item{adenaStack(2000000), dualCrystalStack(dualCrystals)}, setup: func(b *Brain) { b.cfg.Travel.prices = map[int32]int32{crystalD: 650} }, want: dualSword, price: dualPair + dualCrystals*325},
 		{name: "too few crystals, none listed", items: []Item{adenaStack(2000000), dualCrystalStack(100)}},
 		{name: "no crystals", items: []Item{adenaStack(2000000)}},
 		{name: "one sword carried", items: []Item{adenaStack(2000000), dualCrystalStack(dualCrystals), dualArtisan1}, want: dualSword, price: dualPair / 2},
@@ -118,7 +119,7 @@ func TestDualPlan(t *testing.T) {
 		{name: "a human fighter", items: []Item{adenaStack(2000000), dualCrystalStack(dualCrystals)}, setup: func(b *Brain) { b.world.Self.ClassID = 0 }},
 		{name: "buying off", items: []Item{adenaStack(2000000), dualCrystalStack(dualCrystals)}, setup: func(b *Brain) { b.persona.Gear.Buy = false }},
 		{name: "the row refused", items: []Item{adenaStack(2000000), dualCrystalStack(dualCrystals)}, setup: func(b *Brain) {
-			b.dual.refused = map[multisellSource]bool{b.cfg.Travel.multisellSources(dualSword)[0]: true}
+			b.exchange.refused = map[multisellSource]bool{b.cfg.Travel.multisellSources(dualSword)[0]: true}
 		}},
 		{name: "the merchant not spawned", items: []Item{adenaStack(2000000), dualCrystalStack(dualCrystals)}, setup: func(b *Brain) { b.cfg.Travel.spawnedSold = nil }},
 		// Expertise C: no merchant sells the C sword, so the C dual is
@@ -140,8 +141,8 @@ func TestDualPlan(t *testing.T) {
 				}
 				return
 			}
-			if !slices.Equal(goal, []int32{tt.want}) || !b.viaDual(tt.want) {
-				t.Fatalf("gear goal = %v (via 1001 %v), want %d", goal, b.viaDual(tt.want), tt.want)
+			if !slices.Equal(goal, []int32{tt.want}) || !b.viaExchange(tt.want) {
+				t.Fatalf("gear goal = %v (via 1001 %v), want %d", goal, b.viaExchange(tt.want), tt.want)
 			}
 			if p, ok := b.pieceCost(tt.want); !ok || p != tt.price {
 				t.Fatalf("pieceCost = %d %v, want %d", p, ok, tt.price)
@@ -163,7 +164,7 @@ func TestDualStoreCheaper(t *testing.T) {
 	b := newDualBrain(t, adenaStack(2000000))
 	b.listings.prices = map[int32]int64{crystalD: 99, dualSword: 900000}
 	b.listings.items = []int32{dualSword}
-	if b.viaDual(dualSword) {
+	if b.viaExchange(dualSword) {
 		t.Fatal("via 1001 with a store listing the dual for less")
 	}
 	if p := b.piecePrice(dualSword); p != 900000 {
@@ -238,7 +239,7 @@ func TestDualKeeps(t *testing.T) {
 		t.Fatal("keeps: want the crystals and the sword, not another sword")
 	}
 	b = newDualBrain(t, items...)
-	b.dual.refused = map[multisellSource]bool{b.cfg.Travel.multisellSources(dualSword)[0]: true}
+	b.exchange.refused = map[multisellSource]bool{b.cfg.Travel.multisellSources(dualSword)[0]: true}
 	if _, ok := b.junk()[dualArtisan1.ObjectID]; !ok {
 		t.Fatal("the Artisan's Sword kept with no dual planned")
 	}
@@ -266,8 +267,8 @@ func dualVisit(t *testing.T, b *Brain) {
 	t.Helper()
 	b.world.Apply(NPCInfo{ObjectID: dualObj, NPCID: dualSmith, Pos: Point{X: 200}}, t0)
 	b.world.Target = dualObj
-	if !b.startDual(t0) || b.dual.v.obj != dualObj {
-		t.Fatalf("no visit to the blacksmith in sight: %+v", b.dual.v)
+	if !b.startExchange(t0) || b.exchange.v.obj != dualObj {
+		t.Fatalf("no visit to the blacksmith in sight: %+v", b.exchange.v)
 	}
 	b.handleOne(t, dualPage, t0)
 }
@@ -276,9 +277,9 @@ func dualVisit(t *testing.T, b *Brain) {
 // and sends it.
 func dualStep(t *testing.T, b *Brain, now time.Time, kind actionKind, payload []byte) {
 	t.Helper()
-	a, ok := b.ruleDual(now)
+	a, ok := b.ruleExchange(now)
 	if !ok || a.kind != kind || payload != nil && !bytes.Equal(a.payload, payload) {
-		t.Fatalf("ruleDual = %d %v % x, want %d % x", a.kind, ok, a.payload, kind, payload)
+		t.Fatalf("ruleExchange = %d %v % x, want %d % x", a.kind, ok, a.payload, kind, payload)
 	}
 	if kind == actHold {
 		return
@@ -299,7 +300,7 @@ func dualReadyItems() []Item {
 // and the gear errand wearing it.
 func TestDualExchange(t *testing.T) {
 	b := newDualBrain(t, dualReadyItems()...)
-	if _, ok := b.dualReady(); !ok {
+	if _, ok := b.exchangeReady(); !ok {
 		t.Fatal("no exchange ready with every ingredient carried")
 	}
 	dualVisit(t, b)
@@ -319,10 +320,10 @@ func TestDualExchange(t *testing.T) {
 		{State: ItemAdded, Item: made},
 	}}, at(4*time.Second))
 	b.handleOne(t, SystemMessage{ID: msgTradedWithNpc}, at(4*time.Second))
-	if a, ok := b.ruleDual(at(5 * time.Second)); ok || b.dual.v.active() || !b.dual.restUntil.Equal(at(5*time.Second+shopRetry)) {
-		t.Fatalf("after the exchange: ruleDual = %d %v, visit %+v, rest until %v", a.kind, ok, b.dual.v, b.dual.restUntil)
+	if a, ok := b.ruleExchange(at(5 * time.Second)); ok || b.exchange.v.active() || !b.exchange.restUntil.Equal(at(5*time.Second+shopRetry)) {
+		t.Fatalf("after the exchange: ruleDual = %d %v, visit %+v, rest until %v", a.kind, ok, b.exchange.v, b.exchange.restUntil)
 	}
-	if _, ok := b.dualReady(); ok {
+	if _, ok := b.exchangeReady(); ok {
 		t.Fatal("an exchange ready with the dual carried")
 	}
 	a, ok := b.ruleGear(at(6 * time.Second))
@@ -363,11 +364,11 @@ func TestDualExchangeEnds(t *testing.T) {
 				b.handleOne(t, SystemMessage{ID: tt.msg}, at(3500*time.Millisecond))
 				end = at(4 * time.Second)
 			}
-			if a, ok := b.ruleDual(end); ok || b.dual.v.active() {
-				t.Fatalf("ruleDual = %d %v, visit %+v, want it over", a.kind, ok, b.dual.v)
+			if a, ok := b.ruleExchange(end); ok || b.exchange.v.active() {
+				t.Fatalf("ruleExchange = %d %v, visit %+v, want it over", a.kind, ok, b.exchange.v)
 			}
-			if !b.dual.shunned.held(dualSmith, end) || !b.dual.restUntil.Equal(end.Add(dualRest)) {
-				t.Fatalf("blacksmith shunned %v, rest until %v, want both", b.dual.shunned.held(dualSmith, end), b.dual.restUntil)
+			if !b.exchange.shunned.held(dualSmith, end) || !b.exchange.restUntil.Equal(end.Add(exchangeRest)) {
+				t.Fatalf("blacksmith shunned %v, rest until %v, want both", b.exchange.shunned.held(dualSmith, end), b.exchange.restUntil)
 			}
 			goal, _ := b.gearGoal()
 			if planned := slices.Contains(goal, dualSword); planned == tt.refused {

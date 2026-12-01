@@ -181,8 +181,9 @@ type TravelMap struct {
 	// dialog opens, by product template (indexMultisells): the gear
 	// multisell sources (docs/multisell.md).
 	multisells map[int32][]multisellSource
-	// dualGear are the dual swords list 1001 makes (indexDualGear).
-	dualGear []int32
+	// dualGear are the dual swords list 1001 makes, and luxuryGear the
+	// pieces the luxury lists make (indexExchangeGear).
+	dualGear, luxuryGear []int32
 }
 
 // gatekeeper is one spawned gatekeeper and its adena-priced standard
@@ -282,7 +283,8 @@ func NewTravelMap(dp *datapack.Datapack, supply SupplyConfig) *TravelMap {
 	// (#880): a list no spawned merchant opens sells nothing.
 	m.shopGear = slices.DeleteFunc(m.shopGear, func(id int32) bool { return !m.spawnedSold[id] })
 	m.multisells = indexMultisells(dp, m.spawns)
-	m.dualGear = indexDualGear(m.multisells, m.gear)
+	m.dualGear = indexExchangeGear(m.multisells, m.gear, dualList)
+	m.luxuryGear = indexExchangeGear(m.multisells, m.gear, luxuryLists...)
 	m.supply = indexSupply(dp, m.spawns, supply)
 	m.regions = indexRegions(dp.RestartPoints)
 	m.bosses = make(map[int32]bool)
