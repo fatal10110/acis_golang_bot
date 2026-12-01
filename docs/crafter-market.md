@@ -552,8 +552,16 @@ carries the price:
 
 A scroll the craft reaches now is registered and forces a workshop session, as after a project
 hand-over. A scroll one craft level up stays carried until the craft reaches it (`spareScroll`). A buy store
-cannot take this role: it lists only templates its owner already carries. A scroll no workshop of
-the town takes stays carried; a sale to another town is backlog.
+cannot take this role: it lists only templates its owner already carries.
+
+A scroll no workshop of the bot's own town takes goes to a workshop of another board town (#920):
+a supply trip a restock or the load started, while no workshop of the town it would reach may buy
+any carried sale scroll, goes on by gatekeeper to the board town where a workshop may buy one
+whose price is over the fare (the cheapest such fare, within `Travel.MaxPrice`, paid by the adena
+past the gear floor; a bot with karma stays), as a gear goal's trip does (docs/items.md section
+7). Its arrival posts the sale there, naming that town's workshops. The sale starts no trip of
+its own, and the bot is never held in a town where no workshop may buy the scroll: with none
+there on arrival nothing is posted. Pacing stays the hand-over's and the supply trip's.
 
 ### 8. Pacing and safety
 

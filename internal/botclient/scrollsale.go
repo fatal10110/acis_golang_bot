@@ -16,10 +16,13 @@ import (
 // customer confirms last, once that adena is in. No merchant sells a
 // C-grade piece and a buy store lists only what its owner carries, so
 // this is how a looted scroll reaches a workshop's book (#901). A scroll
-// no workshop of the town takes stays carried.
+// no workshop of the bot's own town takes goes to another board town's on
+// a supply trip that is due anyway (saleTown, #920): the trip lands there
+// and the post names that town's workshops.
 //
 // Pacing: the project hand-over's (one trade request per claim, one add
-// and one confirm per side).
+// and one confirm per side); a trip to another town is the supply trip's
+// (supplyTripGap, the gatekeeper trip's Travel.Gap and MaxPrice).
 
 // scrollSaleOn reports whether the bot sells its high-grade recipe scrolls
 // to workshops: the option on, a travel map with the recipes, and the bot
@@ -90,6 +93,52 @@ func (b *Brain) postScrollSale(now time.Time) bool {
 		return true
 	}
 	return false
+}
+
+// saleTown is the town a supply trip takes the carried sale scrolls to
+// (#920), the zero point for the trip's own town: the town nearest where
+// the bot stands or heads (nearestTown, the one walkHome reaches). It is
+// another town of the board only when no workshop of the own town may buy
+// any of them (saleOwners) and a workshop of that town may buy one whose
+// price is over the gatekeepers' fare there (townFare, within
+// Travel.MaxPrice), a fare the adena past the gear floor pays: the
+// cheapest such fare. A bot with karma takes no gatekeeper. The sale adds
+// no trip of its own: ruleSupply asks only for a trip a restock or the
+// load started, so a scroll is never what sends the bot to town, and once
+// there the post (postScrollSale) holds it only when some workshop of that
+// town may buy the scroll.
+func (b *Brain) saleTown(now time.Time) Point {
+	r, m := b.cfg.Market, b.cfg.Travel
+	if r == nil || m == nil || b.world.Self.Karma > 0 || !b.scrollSaleOn() {
+		return Point{}
+	}
+	scrolls := b.saleScrolls()
+	near := b.nearestTown(b.world.Self.move.to)
+	if len(scrolls) == 0 || near == nil {
+		return Point{}
+	}
+	home, inBoard := r.town(*near)
+	takes := func(town int, fare int64) bool {
+		return slices.ContainsFunc(scrolls, func(t int32) bool {
+			return int64(m.prices[t]) > fare && len(b.saleOwners(t, town, now)) > 0
+		})
+	}
+	if inBoard && takes(home, -1) {
+		return Point{}
+	}
+	left := int64(b.carried(adenaID)) - b.floor(tierGear)
+	town, best := Point{}, int64(-1)
+	for i := range r.Towns() {
+		if inBoard && i == home {
+			continue
+		}
+		at := r.townPoint(i)
+		fare, ok := b.townFare(*near, at)
+		if ok && fare <= left && (best < 0 || fare < best) && takes(i, fare) {
+			town, best = at, fare
+		}
+	}
+	return town
 }
 
 // saleOwners are the owners, sorted, of another bot's workshop listings in

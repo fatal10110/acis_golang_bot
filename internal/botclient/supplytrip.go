@@ -70,8 +70,10 @@ type supplyTrip struct {
 	walk bool
 	town Point
 	// goal is the gear goal's town when it is not the nearest one
-	// (gearTown), zero otherwise: a trip fetching the goal goes on there
-	// from the town it reaches (towardGoal).
+	// (gearTown), or, for a restock or load trip, the board town where a
+	// workshop buys a carried sale scroll none of the nearest one buys
+	// (saleTown); zero otherwise: the trip goes on there from the town it
+	// reaches (towardGoal).
 	goal Point
 	// gate is set once the trip takes a gatekeeper instead of the walk
 	// (planTown): the travel errand's trip (Brain.trip) carries it, and its
@@ -126,9 +128,10 @@ func (b *Brain) escaping(now time.Time) bool {
 // scroll, with no safe moment within Supply.SafeWait, or after a recall
 // that took it nowhere, it walks to the nearest town (walkHome), or takes a
 // gatekeeper when it cannot walk there (planTown). A trip for the gear goal
-// that another town sells (gearTown) goes on there by gatekeeper from where
-// the recall lands or the walk starts (towardGoal). Back in town the spot
-// rule picks again, as at a level-up.
+// that another town sells (gearTown), or a restock or load trip carrying a
+// sale scroll only another board town's workshop buys (saleTown), goes on
+// there by gatekeeper from where the recall lands or the walk starts
+// (towardGoal). Back in town the spot rule picks again, as at a level-up.
 //
 // The UseItem has no server gate but the item's own (network/item_use_gate.go):
 // it goes out once, and no other before the recall ends or escapeRetry
@@ -142,8 +145,11 @@ func (b *Brain) ruleSupply(now time.Time) (Action, bool) {
 			return Action{}, false
 		}
 		v.since, v.cause = now, cause
-		if cause == causeGear {
+		switch cause {
+		case causeGear:
 			v.goal, _ = b.gearTown()
+		case causeRunOut, causePotions, causeLoad, causeStash:
+			v.goal = b.saleTown(now)
 		}
 		b.leaveSpot()
 	}
