@@ -128,7 +128,9 @@ func (b *Brain) escaping(now time.Time) bool {
 // scroll, with no safe moment within Supply.SafeWait, or after a recall
 // that took it nowhere, it walks to the nearest town (walkHome), or takes a
 // gatekeeper when it cannot walk there (planTown). A trip for the gear goal
-// that another town sells (gearTown), or a restock or load trip carrying a
+// that another town sells (gearTown), or for a shadow rental or a ready
+// exchange whose list's NPC stands in another town (multisellTown), or a
+// restock or load trip carrying a
 // sale scroll only another board town's workshop buys (saleTown), goes on
 // there by gatekeeper from where the recall lands or the walk starts
 // (towardGoal). Back in town the spot rule picks again, as at a level-up.
@@ -538,7 +540,9 @@ func (b *Brain) shed() int64 {
 // fare to the town that sells it (gearTown), and the
 // goal fits under the half-speed band on top of the load it carries now
 // (loadFits), as the shop errand's gearWants requires: a goal it would not
-// buy never sends it to town.
+// buy never sends it to town. With no gear goal paid, a shadow rental due
+// or a ready exchange paid with the fare to its NPC's town counts too
+// (multisellTown).
 func (b *Brain) gearPaid() bool {
 	_, paid := b.gearTown()
 	return paid
