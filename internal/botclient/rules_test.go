@@ -32,6 +32,9 @@ func newTestBrain(t *testing.T, p Persona) (*Brain, *recordSender) {
 		withKit(b, supportKit)
 	}
 	b.start(t0)
+	// A running session: it has decided before the events the tests feed
+	// it (entering the world is TestEnteredDead's).
+	b.entry = entrySettled
 	return b, out
 }
 

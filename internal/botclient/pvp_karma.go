@@ -79,13 +79,14 @@ func (b *Brain) karmaEvent(ev Event, now time.Time) {
 }
 
 // diedPvP keeps the bot's own death at now (docs/pvp/karma.md "By fight"):
-// none in a duel; else a death to a player counted by its kind
+// none in a duel or for a bot that entered the world dead (enteredDeadEvent);
+// else a death to a player counted by its kind
 // (deathCounted), and in an arena the arena death (arenaDied), in the open
 // world the player who killed it avoided for avoidAfterDeath.
 func (b *Brain) diedPvP(now time.Time) {
 	k := &b.karma
 	k.victim = 0
-	if b.inDuel(now) {
+	if b.enteredDie || b.inDuel(now) {
 		return
 	}
 	name := b.killer(now)

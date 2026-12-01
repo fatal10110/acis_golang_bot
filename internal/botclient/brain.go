@@ -431,6 +431,11 @@ type Brain struct {
 	announce []Action
 	// lastRule is the rule that matched the latest decision.
 	lastRule string
+	// entry is where the session stands in entering the world, and
+	// enteredDie whether the event being handled is the bot's own Die as it
+	// entered dead (enteredDeadEvent, #853). The brain loop owns both.
+	entry      entryPhase
+	enteredDie bool
 	// trail is the recent HP, Z and rules the death record and the
 	// stand-and-die line read (#853).
 	trail deathTrail
@@ -638,6 +643,7 @@ func (b *Brain) handle(batch []Event, now time.Time) error {
 		b.handoverEvent(ev, now)
 		// Before Apply: the bot's own Die clears the attackers table its
 		// killer is read from.
+		b.enteredDie = b.enteredDeadEvent(ev)
 		b.karmaEvent(ev, now)
 		// Before Apply: the leader's jump is read from where it stood.
 		b.partyTripEvent(ev, now)
@@ -1027,6 +1033,7 @@ func (b *Brain) wake(now time.Time) error {
 		b.resolveOrder()
 		b.walk.asked = false
 		name, a := b.decide(now)
+		b.entry = entrySettled
 		b.lastRule = name
 		b.trail.ruled(name, now)
 		b.standDieCheck(name, a, now)
