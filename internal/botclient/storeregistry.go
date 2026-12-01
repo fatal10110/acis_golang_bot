@@ -71,6 +71,10 @@ func (r *StoreRegistry) Open() int {
 	return len(r.stores)
 }
 
+// townPoint is where town i stands (the i-th of the towns the registry
+// was made with, i below Towns).
+func (r *StoreRegistry) townPoint(i int) Point { return r.towns[i] }
+
 // town is the town at is in: the nearest one within storeTownRadius.
 func (r *StoreRegistry) town(at Point) (int, bool) {
 	best, bestDist := 0, math.Inf(1)

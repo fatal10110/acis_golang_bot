@@ -733,6 +733,12 @@ grocer lists).
   it does not end the trip; the bot plans the trip from where it landed. Without SoE it plans it
   from where it starts walking, else from the town it walks to. With no such trip it arrives in
   the town it reached.
+- **The sale scrolls' town (#920).** A trip a restock or the load started (`causeRunOut`,
+  `causePotions`, `causeLoad`, `causeStash`) by a bot carrying recipe scrolls for sale
+  (docs/crafter-market.md 7.5) goes on the same way to another town of the market board when no
+  workshop of its own town may buy any of them and a workshop there may buy one whose price is
+  over the fare (`saleTown`): the cheapest such fare, within `Travel.MaxPrice` and paid by the
+  adena past the gear floor; a bot with karma stays. The sale starts no trip of its own.
 - **Spot.** The trip releases its hold in the spot registry, so another bot may take the spot; the
   returning bot picks again, as at a level-up.
 - **In town.** Arrival resets `shop.nextAt`, because a miss from the spot would otherwise push the

@@ -175,7 +175,8 @@ func (b *Brain) townFares() [][]int64 {
 }
 
 // towardGoal plans the supply trip's gatekeeper trip from where the bot
-// stands to the gear goal's town (supplyTrip.goal) when it stands in none
+// stands to the goal's town (supplyTrip.goal: the gear goal's, gearTown, or
+// the sale scrolls', saleTown) when it stands in none
 // of its towns: the cheapest path whose last teleport lands there
 // (planPath, within Travel.MaxPrice, the adena carried and Travel.Gap). It
 // reports whether it planned one, and makes the goal's town the trip's,
