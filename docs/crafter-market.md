@@ -222,10 +222,13 @@ level 6 recipe. Raid and grand bosses are never in the spot registry
 
 Rates and the spoil (#901): both kinds count at `RateDropItems` 1, the server's level penalty
 (`dropShare`) cuts both (`S/model/item/reward.go` `RollKillReward` rolls every category with it),
-and a SPOIL category counts by the chance one Spoil cast lands on the monster (`spoilLands`, the
-server's `MagicSuccessRate` in `S/skill/formulas/rate.go`: a 1 % resist up to the skill's
-`magicLvl` + `lvlDepend`, growing 16.6 % a level past it, 99 % at most). Spoil level 1 (`magicLvl`
-10) lands about one cast in three on the level 38 Ogre and one in a hundred from level 45.
+and a SPOIL category counts by the chance the kill ends spoiled (`spoilKill`). One cast lands at
+`spoilLands`, the server's `MagicSuccessRate` in `S/skill/formulas/rate.go`: a 1 % resist up to
+the skill's `magicLvl` + `lvlDepend`, growing 16.6 % a level past it, 99 % at most. A resisted
+Spoil is cast again at the skill's reuse (10 s for Spoil) while the monster lives, so a fight of
+the model's kill time holds 1 + kill time / reuse casts, rounded down. Spoil level 1 (`magicLvl`
+10) lands about one cast in three on the level 38 Ogre (about 60 % over a 15 s fight) and one in
+a hundred from level 45.
 The C-grade scrolls drop from monsters of level 40-45 and the Silver Axe's is spoil only (Ogre,
 38), so they enter a workshop's fitting spots from about level 40; a 0.03 % drop of a C scroll then
 moves the choice whenever no spot in reach is worth more an hour. No level gate is added: below 40
@@ -671,7 +674,7 @@ recommended answer.
 - **Recipe scrolls are on no spawned NPC's list**: the datapack's choice, not a server gap; the
   hunt and the stores are this plan's answer.
 - **Spoil sources** of recipes and parts count in the hunt of a bot that spoils (section 3), by
-  its Spoil's chance to land: Spoil level 1 for the workshop line, which seldom lands past level
+  the chance its Spoil casts of the fight land: Spoil level 1 for the workshop line, which seldom lands past level
   40. A spoiler persona feeding buy stores is backlog.
 - Crystal C (140 per Full Plate) comes only from crystallizing C-grade gear, and Crystal D (one per
   Soulshot D craft) only from D-grade gear; throughput stays low until enough graded gear

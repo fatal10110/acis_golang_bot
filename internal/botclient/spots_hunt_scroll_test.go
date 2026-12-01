@@ -4,6 +4,7 @@ import (
 	"math"
 	"slices"
 	"testing"
+	"time"
 
 	"github.com/fatal10110/acis_golang_bot/internal/datapack"
 )
@@ -63,8 +64,8 @@ func newHuntCBrain(t *testing.T, spoiler bool) *Brain {
 
 // TestHuntScrollEV checks the level 40 workshop's hunt over its C target's
 // scroll (#901): each spot's value is the scroll's expected count a kill
-// (category x drop chance, a SPOIL category's for a bot that spoils by its
-// Spoil's chance to land) cut by the level penalty times its worth, times the kills an hour, and the spots are claimed in that
+// (category x drop chance, a SPOIL category's for a bot that spoils by the
+// chance its Spoil casts of the fight land, spoilKill) cut by the level penalty times its worth, times the kills an hour, and the spots are claimed in that
 // order ahead of the walk's. A bot that does not spoil gains nothing from
 // the spoil source, so the drop spot leads and the spoil spot falls back to
 // its distance.
@@ -72,16 +73,18 @@ func TestHuntScrollEV(t *testing.T) {
 	tests := []struct {
 		name    string
 		spoiler bool
-		each    [3]float64
+		each    [3]float64 // a drop's count a kill; a spoil's before spoilKill
+		spoil   [3]bool
 		order   []int
 	}{
 		{name: "no spoil", each: [3]float64{0, 0.0003, 0}, order: []int{1, 0, 2}},
-		{name: "a spoiler", spoiler: true, each: [3]float64{0, 0.0003, 0.001 * spoilLands(0, 0, 40, 5)}, order: []int{2, 1, 0}},
+		{name: "a spoiler", spoiler: true, each: [3]float64{0, 0.0003, 0.001}, spoil: [3]bool{2: true}, order: []int{2, 1, 0}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			b := newHuntCBrain(t, tt.spoiler)
-			if _, _, got := b.spoilsKills(); got != tt.spoiler {
+			cast, got := b.spoilsKills()
+			if got != tt.spoiler {
 				t.Fatalf("spoilsKills = %v, want %v", got, tt.spoiler)
 			}
 			want := b.huntWants()
@@ -99,6 +102,9 @@ func TestHuntScrollEV(t *testing.T) {
 				kill, ok := b.killTime(&b.cfg.Spots.spots[i])
 				if !ok {
 					t.Fatalf("spot %d: no kill time", i)
+				}
+				if tt.spoil[i] {
+					each *= spoilKill(cast, 40, 5, kill)
 				}
 				if exp := each * dropShare(40, 5) * worth * 3600 / kill; math.Abs(hunt[i]-exp) > 1e-9*max(exp, 1) {
 					t.Fatalf("spot %d hunt value %v, want %v", i, hunt[i], exp)
@@ -133,5 +139,37 @@ func TestSpoilLands(t *testing.T) {
 		if got := spoilLands(tt.magic, tt.depend, tt.killer, tt.mob); math.Abs(got-tt.want) > 1e-9 {
 			t.Errorf("spoilLands(%d, %d, %d, %d) = %v, want %v", tt.magic, tt.depend, tt.killer, tt.mob, got, tt.want)
 		}
+	}
+}
+
+// TestSpoilKill checks the chance a kill ends spoiled (#901 review): the
+// Spoil step casts at the fight's start and recasts a resisted Spoil at the
+// skill's reuse while the monster lives, so a fight of kill seconds holds
+// 1 + kill / reuse casts (rounded down), each landing at spoilLands. Spoil
+// level 1 (reuse 10 s) on the level 38 ogre lands about 37 % a cast, about
+// 60 % over a 15 s fight. A skill with no known reuse casts once.
+func TestSpoilKill(t *testing.T) {
+	spoil1 := spoilCast{magic: 10, depend: 1, reuse: 10 * time.Second}
+	ogre := spoilLands(10, 1, 40, 38)
+	tests := []struct {
+		name string
+		cast spoilCast
+		mob  int
+		kill float64
+		want float64
+	}{
+		{name: "short fight one cast", cast: spoil1, mob: 38, kill: 9.9, want: ogre},
+		{name: "two casts", cast: spoil1, mob: 38, kill: 15, want: 1 - math.Pow(1-ogre, 2)},
+		{name: "three casts", cast: spoil1, mob: 38, kill: 20, want: 1 - math.Pow(1-ogre, 3)},
+		{name: "no reuse known", cast: spoilCast{magic: 10, depend: 1}, mob: 38, kill: 60, want: ogre},
+		{name: "low monster", cast: spoil1, mob: 11, kill: 15, want: 1 - math.Pow(0.01, 2)},
+	}
+	for _, tt := range tests {
+		if got := spoilKill(tt.cast, 40, tt.mob, tt.kill); math.Abs(got-tt.want) > 1e-9 {
+			t.Errorf("%s: spoilKill = %v, want %v", tt.name, got, tt.want)
+		}
+	}
+	if two := spoilKill(spoil1, 40, 38, 15); two < 0.59 || two > 0.61 {
+		t.Errorf("ogre over a 15 s fight = %v, want about 0.60", two)
 	}
 }

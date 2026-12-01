@@ -5,6 +5,7 @@ import (
 	"maps"
 	"math"
 	"slices"
+	"time"
 
 	"github.com/fatal10110/acis_golang_bot/internal/craftplan"
 	"github.com/fatal10110/acis_golang_bot/internal/datapack"
@@ -25,8 +26,8 @@ type itemDrop struct {
 // as indexKillValues weighs them (docs/crafter-market.md section 3). A
 // SPOIL category rolls only on a spoiled kill (server item/reward.go
 // RollKillReward), so a spoil entry counts for a bot that spoils
-// (spoilsKills), by its Spoil cast's chance to land (spoilLands, applied by
-// huntValue); the rate is RateDropItems' 1 for both kinds. HERB and CURRENCY categories are left out: herbs
+// (spoilsKills), by the chance the fight's Spoil casts land (spoilKill,
+// applied by huntValue); the rate is RateDropItems' 1 for both kinds. HERB and CURRENCY categories are left out: herbs
 // and adena are no wanted item. Templates dropping nothing are left out.
 func indexDrops(npcs map[int32]datapack.NPC) map[int32][]itemDrop {
 	out := make(map[int32][]itemDrop)
@@ -113,16 +114,22 @@ func indexScrollSources(npcs map[int32]datapack.NPC, recipes map[int32]datapack.
 	return out
 }
 
+// spoilCast is the bot's Spoil skill at its known level (datapack): magic
+// its magicLvl, depend its lvlDepend, reuse its reuseDelay; all zero for a
+// skill the travel map lacks.
+type spoilCast struct {
+	magic, depend int
+	reuse         time.Duration
+}
+
 // spoilsKills reports whether the bot spoils the monsters it fights, and
-// its Spoil skill's landing levels: its kit sweeps (ClassKit.Sweep) and a
-// Spoil step of its rotation casts a skill it knows, as the workshop's
-// Dwarven Fighter kit does from 10. magic is the skill's magicLvl and
-// depend its lvlDepend at the known level (datapack), both 0 for a skill
-// the travel map lacks.
-func (b *Brain) spoilsKills() (magic, depend int, ok bool) {
+// its Spoil skill (spoilCast): its kit sweeps (ClassKit.Sweep) and a Spoil
+// step of its rotation casts a skill it knows, as the workshop's Dwarven
+// Fighter kit does from 10.
+func (b *Brain) spoilsKills() (spoilCast, bool) {
 	k := b.build().Kit
 	if _, known := b.world.Skills[k.Sweep]; k.Sweep == 0 || !known {
-		return 0, 0, false
+		return spoilCast{}, false
 	}
 	for _, st := range k.Rotation {
 		ks, known := b.world.Skills[st.Skill]
@@ -131,11 +138,26 @@ func (b *Brain) spoilsKills() (magic, depend int, ok bool) {
 		}
 		if m := b.cfg.Travel; m != nil {
 			sk := m.skills[datapack.SkillRef{ID: st.Skill, Level: ks.Level}]
-			return sk.MagicLevel, sk.LevelDepend, true
+			return spoilCast{magic: sk.MagicLevel, depend: sk.LevelDepend, reuse: sk.ReuseDelay}, true
 		}
-		return 0, 0, true
+		return spoilCast{}, true
 	}
-	return 0, 0, false
+	return spoilCast{}, false
+}
+
+// spoilKill is the chance a kill of a monster of level mob by a bot of
+// level killer ends spoiled when the fight lasts kill seconds: a Spoil step
+// casts at the fight's start and, while resisted, again at the skill's
+// reuse as long as the monster lives (spoilResisted), so 1 + kill / reuse
+// (rounded down) casts each land at spoilLands. One cast for a skill whose
+// reuse the travel map lacks.
+func spoilKill(c spoilCast, killer, mob int, kill float64) float64 {
+	p := spoilLands(c.magic, c.depend, killer, mob)
+	casts := 1.0
+	if r := c.reuse.Seconds(); r > 0 && kill > 0 {
+		casts += math.Floor(kill / r)
+	}
+	return 1 - math.Pow(1-p, casts)
 }
 
 // spoilLands is the chance a Spoil cast of magicLvl magic and lvlDepend
@@ -293,29 +315,44 @@ func (b *Brain) huntValues(cands []spotCand) map[int]float64 {
 	return out
 }
 
-// huntValue is s's hunt value for want (huntValues).
+// huntValue is s's hunt value for want (huntValues). A spoil entry's
+// worth waits for the kill time (spoilKill), which is judged only for a spot
+// that drops a wanted item.
 func (b *Brain) huntValue(s *datapack.Spot, want map[int32]float64) float64 {
 	drops, level := b.cfg.Travel.drops, int(b.world.Self.Level)
-	magic, depend, spoils := b.spoilsKills()
+	cast, spoils := b.spoilsKills()
+	type spoiled struct {
+		mob int
+		v   float64
+	}
+	var sp []spoiled
 	var n, v float64
 	for _, mob := range s.Monsters {
 		c := float64(mob.Count)
 		n += c
 		share := dropShare(level, mob.Level)
 		for _, d := range drops[mob.NPCID] {
+			w := want[d.item]
 			switch {
+			case w <= 0:
 			case !d.spoil:
-				v += c * d.each * share * want[d.item]
+				v += c * d.each * share * w
 			case spoils:
-				v += c * d.each * share * spoilLands(magic, depend, level, mob.Level) * want[d.item]
+				sp = append(sp, spoiled{mob: mob.Level, v: c * d.each * share * w})
 			}
 		}
 	}
-	if v <= 0 || n == 0 {
+	if (v <= 0 && len(sp) == 0) || n == 0 {
 		return 0
 	}
 	kill, ok := b.killTime(s)
 	if !ok {
+		return 0
+	}
+	for _, x := range sp {
+		v += x.v * spoilKill(cast, level, x.mob, kill)
+	}
+	if v <= 0 {
 		return 0
 	}
 	return v / n * 3600 / kill
