@@ -234,6 +234,16 @@ permanent upgrade (each re-equip costs a minute).
   row's gear and both crystals; the trip matches the row by product and ingredients and refuses
   more Crystal D or C than planned. The errand reaches a list's NPC only within `Shop.Reach` (the
   luxury shop is in Giran alone).
+- **As built (MS6, #891, `internal/e2e/multisell_live_test.go`).** Two live scenarios on the
+  shared stack, inside the harness GM scope (no new command). `TestLiveShadowRental`: a level 46
+  Human Fighter wearing a Short Sword, given Expertise C and 150,000 adena, recalled in front of
+  Graham (30084), rents a C shadow weapon from list 319463002 and wears it; the Short Sword stays
+  carried. Its gear buys are off, so the seeded adena goes to the rental alone (`weaponNear` is the
+  unit tests'). `TestLiveDualExchange`: a level 46 Gladiator given Expertise C, 54 Crystal D and,
+  after its class change, two Crimson Swords, recalled in front of Giran's blacksmiths (Pushkin
+  30300, Rupio 30471), exchanges them for Crimson Sword*Crimson Sword (2551) from list 1001 and
+  wears it; its shadow rental is off. Each choice runs under a refusal check on `MultiSellChoose`
+  (NotEnoughItems, weight, slots, quantity); a silent drop fails at the step's deadline.
 
 ### 5. Wire and the trip
 
