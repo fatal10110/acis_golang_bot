@@ -44,7 +44,9 @@ func spawn(b *Brain, id, x int32) {
 // leader in sight, with no assist or defence pending, attacks the monster
 // nearest it within PullRange (600) of the leader (#938). Every gate line
 // closed means no pull, the member then follows; a Support member never
-// pulls; Pull off is today's assist-only play.
+// pulls; Pull off is today's assist-only play. A member sitting rested
+// stands up first, a cast in flight holds the turn, and a member resting
+// (rule "rest") pulls nothing.
 func TestPartyPull(t *testing.T) {
 	tests := []struct {
 		name  string
@@ -52,6 +54,11 @@ func TestPartyPull(t *testing.T) {
 		setup func(b *Brain)
 		// want is the monster pulled, 0 for no pull.
 		want int32
+		// stand: rule "pull" stands up first (RequestActionUse); hold: rule
+		// "pull" holds the turn and sends nothing; rule: the rule that takes
+		// the turn instead of a pull.
+		stand, hold bool
+		rule        string
 	}{
 		{name: "the nearest monster near the leader", role: RoleDamage, want: pullNear},
 		{name: "its target goes first", role: RoleDamage, setup: func(b *Brain) { b.world.Target = pullNext }, want: pullNext},
@@ -79,6 +86,16 @@ func TestPartyPull(t *testing.T) {
 		{name: "the party leader", role: RoleDamage, setup: func(b *Brain) {
 			b.world.Apply(PartySmallWindowAll{LeaderID: selfID, Members: []PartyMember{mate(abelID, 20), mate(bethID, 20)}}, t0)
 		}},
+		{name: "sitting rested stands up first", role: RoleDamage, setup: func(b *Brain) {
+			s := &b.world.Self
+			s.HP, s.MaxHP, s.MP, s.MaxMP, s.Sitting = 100, 100, 100, 100, true
+		}, stand: true},
+		{name: "a cast in flight holds", role: RoleDamage, setup: func(b *Brain) { b.world.Self.castEnd = at(3 * time.Second) }, hold: true},
+		{name: "a cast asked for holds", role: RoleDamage, setup: func(b *Brain) { b.castAt = at(900 * time.Millisecond) }, hold: true},
+		{name: "resting pulls nothing", role: RoleDamage, setup: func(b *Brain) {
+			s := &b.world.Self
+			s.HP, s.MaxHP, s.MP, s.MaxMP = 20, 100, 100, 100
+		}, rule: "rest"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -90,6 +107,20 @@ func TestPartyPull(t *testing.T) {
 				tt.setup(b)
 			}
 			rule, a := b.decide(at(time.Second))
+			switch {
+			case tt.stand:
+				if rule != "pull" || a.kind != actSitStand {
+					t.Fatalf("rule %q action %d, want rule pull standing up", rule, a.kind)
+				}
+				return
+			case tt.hold:
+				if rule != "pull" || a.payload != nil {
+					t.Fatalf("rule %q action %d, want rule pull holding the turn", rule, a.kind)
+				}
+				return
+			case tt.rule != "" && rule != tt.rule:
+				t.Fatalf("rule %q, want %q", rule, tt.rule)
+			}
 			if pulled := rule == "pull"; pulled != (tt.want != 0) || pulled && a.object != tt.want {
 				t.Fatalf("rule %q action %d on %#x, want a pull of %#x", rule, a.kind, a.object, tt.want)
 			}
@@ -136,8 +167,9 @@ func TestPartyPullGather(t *testing.T) {
 // TestPartyDefend: a member defends a party mate (the leader or another)
 // from a monster hitting it, after the assist delay (1 s), whatever its role
 // (#939): ahead of the leader's assist and a fresh pull, behind its own
-// attacker and a support's heal. A player hitting a mate, a stale hit and a
-// hit on no mate start nothing.
+// attacker and a support's heal. A player hitting a mate, a stale hit, a
+// hit on no mate or on a dead mate, and a hit before the bot left the party
+// start nothing.
 func TestPartyDefend(t *testing.T) {
 	hit := func(by, on int32) Event { return Attack{AttackerID: by, Hits: []AttackHit{{TargetID: on, Damage: 20}}} }
 	tests := []struct {
@@ -149,6 +181,8 @@ func TestPartyDefend(t *testing.T) {
 		d        time.Duration
 		wantRule string
 		wantObj  int32
+		// noPlan: the hits leave no defence planned.
+		noPlan bool
 	}{
 		{name: "a monster hitting a mate", role: RoleSupport, evs: []Event{hit(pullFar, bethID)}, d: 2 * time.Second, wantRule: "assist", wantObj: pullFar},
 		{name: "a monster hitting the leader", role: RoleSupport, evs: []Event{hit(pullFar, abelID)}, d: 2 * time.Second, wantRule: "assist", wantObj: pullFar},
@@ -160,6 +194,8 @@ func TestPartyDefend(t *testing.T) {
 		{name: "a player hitting a mate", role: RoleSupport, evs: []Event{hit(talbotID, bethID)}, d: 2 * time.Second},
 		{name: "a player casting at a mate", role: RoleSupport, evs: []Event{MagicSkillUse{CasterID: talbotID, TargetID: bethID, SkillID: 4001, Level: 1}}, d: 2 * time.Second},
 		{name: "a monster hitting no mate", role: RoleSupport, evs: []Event{hit(pullFar, zedID)}, d: 2 * time.Second},
+		{name: "a monster hitting a dead mate", role: RoleSupport, setup: func(b *Brain) { b.world.Objects[bethID].Dead = true }, evs: []Event{hit(pullFar, bethID)}, d: 2 * time.Second, noPlan: true},
+		{name: "left the party before the delay", role: RoleSupport, evs: []Event{hit(pullFar, bethID), PartySmallWindowDeleteAll{}}, d: 2 * time.Second},
 		{name: "assist delay 0 defends no one", role: RoleSupport, setup: func(b *Brain) { b.persona.AssistMax = 0 }, evs: []Event{hit(pullFar, bethID)}, d: 2 * time.Second},
 		{name: "ahead of the leader's assist", role: RoleSupport, evs: []Event{hit(abelID, pullNext), hit(pullFar, bethID)}, d: 2 * time.Second, wantRule: "assist", wantObj: pullFar},
 		{name: "the first monster is kept", role: RoleSupport, evs: []Event{hit(pullFar, bethID), hit(pullNext, abelID)}, d: 2 * time.Second, wantRule: "assist", wantObj: pullFar},
@@ -183,10 +219,14 @@ func TestPartyDefend(t *testing.T) {
 			for _, ev := range tt.evs {
 				b.handleOne(t, ev, at(time.Second))
 			}
+			planned := b.defend.target
 			rule, a := b.decide(at(tt.d))
 			if tt.wantRule == "" {
-				if rule == "assist" || rule == "pull" || rule == "attacked" {
+				if rule == "assist" || rule == "pull" || rule == "attacked" || a.object == pullFar {
 					t.Fatalf("rule %q action %d on %#x, want no fight", rule, a.kind, a.object)
+				}
+				if tt.noPlan && planned != 0 {
+					t.Fatalf("defend plan on %#x, want none for a dead mate", planned)
 				}
 				return
 			}

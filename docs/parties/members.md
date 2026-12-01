@@ -19,8 +19,8 @@ other invitation goes to the persona and the claim table as today, and accepting
 slot, `join` or `lead` (players first, D28; [orders](orders.md#slot-clearing)).
 
 On joining any party it does not lead, a bot gives back its spot or beside count (`leaveSpot`,
-`spots.go:601-610`), which fixes today's member keeping an unused spot. Play is today's follow,
-assist, heals and buffs; under rule 3 every member may pick up loot.
+`spots.go:601-610`), which fixes today's member keeping an unused spot. Play is follow, assist,
+heals and buffs, plus the defence and pull below; under rule 3 every member may pick up loot.
 
 Members also start fights (`party_pull.go`):
 
