@@ -79,8 +79,8 @@ func spawnedSold(shops map[int32][]shopList, spawns map[int32][]Point) map[int32
 }
 
 // shotSource is where the bot gets more of a shot template than it
-// carries: the merchants of the travel map, and the clan crafters of a
-// clan member (clanShots).
+// carries: the merchants of the travel map, the clan crafters of a clan
+// member (clanShots), and the sell stores of the market (marketShots).
 type shotSource interface {
 	sellsShot(id int32) bool
 }
@@ -88,8 +88,27 @@ type shotSource interface {
 // sellsShot reports whether a spawned merchant sells shot template id.
 func (m *TravelMap) sellsShot(id int32) bool { return m.spawnedSold[id] }
 
+// marketShots is the market as a shot source (#879): a shot a sell store
+// lists within the bot's price cap, by its market price (marketPrice): the
+// listing cache of the stores the bot read in sight and of the market
+// board's sell listings in every registry town, a listing gone held for
+// MarketPolicy.ListingTTL. It is the reach the gear plan prices store-only
+// gear by, and the market errand buys the shot there (marketWants, through
+// supplies). No spawned merchant sells D-grade or better shots: the
+// workshops' crafts are their source (docs/crafter-market.md section 4).
+type marketShots struct {
+	prices map[int32]int64
+	table  map[int32]shotItem
+}
+
+func (m marketShots) sellsShot(id int32) bool {
+	s, ok := m.table[id]
+	return ok && !s.beginner && m.prices[id] > 0
+}
+
 // shotSources are the bot's shot sources: the travel map's merchants,
-// then, for a clan member, the grades its clan's crafters make now.
+// then, for a clan member, the grades its clan's crafters make now, then
+// the market's sell stores once a listing is known.
 func (b *Brain) shotSources() []shotSource {
 	if b.cfg.Travel == nil {
 		return nil
@@ -97,6 +116,9 @@ func (b *Brain) shotSources() []shotSource {
 	out := []shotSource{b.cfg.Travel}
 	if g := b.memberShotGrades(); len(g) > 0 {
 		out = append(out, clanShots{grades: g, table: b.shotTable()})
+	}
+	if p := b.listings.prices; len(p) > 0 {
+		out = append(out, marketShots{prices: p, table: b.shotTable()})
 	}
 	return out
 }
