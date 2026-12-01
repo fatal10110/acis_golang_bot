@@ -8,6 +8,12 @@ import (
 	"github.com/fatal10110/acis_golang_bot/internal/botwire"
 )
 
+// strangerID is a player outside the bot's party; mate2ID a second mate.
+const (
+	strangerID = pcID + 1
+	mate2ID    = pcID + 2
+)
+
 // mateKill is party mate pcID's swing at npcID, its death and its drop of
 // items: a monster the bot never fought.
 func mateKill(items ...GroundItem) []timed {
@@ -66,11 +72,34 @@ func TestLootPartyKill(t *testing.T) {
 			},
 		},
 		{
-			name:  "a mate's heal on the bot is no hit",
+			name:  "a player outside the party hits it",
 			setup: lootParty(partyLootFindersKeepers),
 			evs: []timed{
-				{0, MagicSkillUse{CasterID: pcID, TargetID: selfID, SkillID: 1011}},
+				{0, Attack{AttackerID: strangerID, Hits: []AttackHit{{TargetID: npcID, Damage: 30}}}},
+				{0, Die{ObjectID: npcID}},
 				{0, DropItem{DropperID: npcID, Item: adenaOnGround}},
+			},
+		},
+		{
+			name:  "a mate's hit on a player is no monster's",
+			setup: lootParty(partyLootFindersKeepers),
+			evs: []timed{
+				{0, CharInfo{ObjectID: strangerID, Name: "pk", Pos: Point{Y: 500}, RunSpeed: 100}},
+				{0, Attack{AttackerID: pcID, Hits: []AttackHit{{TargetID: strangerID, Damage: 30}}}},
+				{0, Die{ObjectID: strangerID}},
+				{0, DropItem{DropperID: strangerID, Item: adenaOnGround}},
+			},
+		},
+		{
+			name: "a mate's heal on another mate is no hit",
+			setup: func(b *Brain) {
+				lootParty(partyLootFindersKeepers)(b)
+				b.world.Party.Members[mate2ID] = &PartyMate{}
+			},
+			evs: []timed{
+				{0, CharInfo{ObjectID: mate2ID, Name: "mate2", Pos: Point{Y: 500}, RunSpeed: 100}},
+				{0, MagicSkillUse{CasterID: pcID, TargetID: mate2ID, SkillID: 1011}},
+				{0, DropItem{DropperID: mate2ID, Item: adenaOnGround}},
 			},
 		},
 		{
