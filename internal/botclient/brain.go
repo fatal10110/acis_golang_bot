@@ -304,6 +304,12 @@ type Brain struct {
 	stay spotStay
 	// assist is the creature the party leader attacked (rule 9 assist).
 	assist assistPlan
+	// defend is the monster seen hitting a party mate (rule 9 assist,
+	// mateHit).
+	defend defendPlan
+	// pullGatherSince is when a bot member of the party fell behind the
+	// leader, holding the bot's fresh pulls (pullGathering); zero for none.
+	pullGatherSince time.Time
 	// buffedAt is when the bot last cast each buff on each target
 	// (buffRetry).
 	buffedAt map[buffKey]time.Time
@@ -819,6 +825,9 @@ func (b *Brain) handle(batch []Event, now time.Time) error {
 			if len(e.Hits) > 0 {
 				b.leaderHit(e.AttackerID, e.Hits[0].TargetID, now)
 			}
+			for _, h := range e.Hits {
+				b.mateHit(e.AttackerID, h.TargetID, now)
+			}
 			b.lootEvent(ev, now)
 		case MagicSkillUse:
 			if e.CasterID == self {
@@ -835,6 +844,7 @@ func (b *Brain) handle(batch []Event, now time.Time) error {
 				b.corpseEvent(ev, now)
 			}
 			b.leaderHit(e.CasterID, e.TargetID, now)
+			b.mateHit(e.CasterID, e.TargetID, now)
 			b.lootEvent(ev, now)
 		case MagicSkillCanceled:
 			b.servitorBuffCanceled(e, now)
@@ -1116,10 +1126,11 @@ func (b *Brain) decisionAt() time.Time {
 	return t
 }
 
-// alarms are the wake-ups of the leader's assist, the follow re-path and
-// the canned whisper reply, which decisionAt reads and wake spends.
-func (b *Brain) alarms() [3]*alarm {
-	return [3]*alarm{&b.assist.alarm, &b.follow.alarm, &b.chat.alarm}
+// alarms are the wake-ups of the leader's assist, a mate's defence, the
+// follow re-path and the canned whisper reply, which decisionAt reads and
+// wake spends.
+func (b *Brain) alarms() [4]*alarm {
+	return [4]*alarm{&b.assist.alarm, &b.defend.alarm, &b.follow.alarm, &b.chat.alarm}
 }
 
 // due is when the loop must wake next.

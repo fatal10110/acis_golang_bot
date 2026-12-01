@@ -22,6 +22,29 @@ On joining any party it does not lead, a bot gives back its spot or beside count
 `spots.go:601-610`), which fixes today's member keeping an unused spot. Play is today's follow,
 assist, heals and buffs; under rule 3 every member may pick up loot.
 
+Members also start fights (`party_pull.go`):
+
+- **Defending a mate** (#939). Every member, whatever its role, attacks a monster it sees hitting or
+  casting at a party mate in sight, the leader included, after the persona's assist delay
+  (`AssistMin` to `AssistMax`, 0.5-1.5 s; `AssistMax` 0 never). The hit is kept apart from the bot's
+  own attackers (`World.Attackers` stays the bot's), for the same `attackerWindow` (10 s); one
+  monster at a time. Order: the bot's own attacker (rule `attacked`) > defending a mate > the
+  leader's assist (both rule `assist`) > a fresh pull. A Support member's heal and buff rules run
+  ahead of all of it. A player hitting a mate stays under the PvP policy (party PvP,
+  `docs/pvp/party.md`); the defence starts nothing for one.
+- **Pulling** (#938, owner decision 2026-12-01). A Damage member with `Party.Pull` on (the default;
+  off is assist-only play) attacks the monster nearest it within `Party.PullRange` (600: the follow
+  slot's 350 plus a 250 leash, inside `GatherRange` 1200 and the server's 1500 party range) of the
+  leader, in a new rule `pull` between `leader` and `follow`. It pulls only out of combat, with no
+  assist or defence pending, in no duel and on no party trip, following its party leader under no
+  order, with that leader in sight and alive, and at its follow slot (not walking to it, the leader
+  not moved past `Follow.Repath`, no farther than `MaxDist` plus `Repath`); a pull it started goes
+  on to the same monster. A member of a bot party holds its fresh pulls while a bot of its slot is
+  farther than `GatherRange` from the leader, for at most `GatherWait`: the leader's own gather
+  hold, measured by the member from the leader's position (the member cannot read the leader's
+  flag). Pacing is `b.fight`'s: one selection or attack per decision through the frame pacer; no
+  new packet.
+
 ## Events
 
 | Event | What the bots do |
