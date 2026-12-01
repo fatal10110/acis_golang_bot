@@ -57,9 +57,12 @@ func TestDecodeMultiSellList(t *testing.T) {
 		want MultiSellList
 	}{
 		// List "500" (wire id 52469), page 1 of 1, one row: the Greater
-		// CP Potion, byte for byte as the server's FrameMultiSellList
-		// (serverpackets/multisell.go) writes it. No live capture: a list
-		// 500 page needs Seal Validation with a known winner.
+		// CP Potion. The header and row layout follow the server's
+		// FrameMultiSellList (serverpackets/multisell.go) with wire id
+		// 52469; the single row is hand-built, so its entry id (34) is not
+		// its 500.xml position (the real page carries 34 rows, Greater CP
+		// at entry 7). No live capture: a list 500 page needs Seal
+		// Validation with a known winner.
 		{
 			"bytes",
 			[]byte{

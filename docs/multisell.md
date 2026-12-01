@@ -234,10 +234,12 @@ re-open at most once per trip: at most a handful of packets per visit.
   reachability index (shadow level bands, the duals `Link` step, an unlinked page); pricing (tax,
   crystals unpriced, shadow rent); the trip driver as events and an injected clock in, packets out
   (pages, entry matching, refusal messages, a silent drop and its one re-open), on `MultiSellList`
-  frames recorded from the server (the frames in `internal/botwire/multisell_test.go` are derived
-  from the server's `FrameMultiSellList` with the wire id 52469, #882); the gear plan choosing a shadow rental only when no permanent weapon upgrade
-  is affordable or within reach; a shadow rental expiring (the kept weapon re-equipped, not sold)
-  and renewed or not at a visit by the mana left; a Gladiator planning 1001.
+  frames recorded from the server (the frames in `internal/botwire/multisell_test.go` follow the
+  header and row layout of the server's `FrameMultiSellList` with the wire id 52469, #882, but
+  their rows are hand-built: entry ids are not 500.xml positions); the gear plan choosing a shadow
+  rental only when no permanent weapon upgrade is affordable or within reach; a shadow rental
+  expiring (the kept weapon re-equipped, not sold) and renewed or not at a visit by the mana left;
+  a Gladiator planning 1001.
 - e2e on the shared stack: a level 46 fighter with GM-seeded adena rents a shadow weapon at a Giran
   merchant (30084) and wears it; a Gladiator with two GM-seeded Crimson Swords and 54 Crystal D
   exchanges them at a 1001 blacksmith and wears the dual. Each step under test with a refusal
