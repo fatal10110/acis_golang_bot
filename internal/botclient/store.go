@@ -68,7 +68,10 @@ type StorePolicy struct {
 	// SessionMin and SessionMax bound a store session: each opening draws
 	// a deadline between them, at which its store quits and the bot stands
 	// up (ruleStore). A SessionMax of 0 sets no deadline: the store stays
-	// open until it closes, an attack or a call.
+	// open until it closes, an attack or a call. A loot store that reaches
+	// its deadline reprices its unsold rows and opens no other before the
+	// bot left town and came back (expireStore, #945); the merchant preset
+	// sets 15 to 30 minutes.
 	SessionMin, SessionMax time.Duration
 }
 
@@ -253,6 +256,14 @@ type storeState struct {
 	// prices are the unit prices of the loot templates the store sells,
 	// from the manage lists; trades sell at them too.
 	prices map[int32]int32
+	// unsold are the loot templates the last stores that reached their
+	// deadline listed and sold none of, with their lowered markup
+	// (expireStore); they outlive the sessions, as markup and prices do.
+	unsold map[int32]unsoldLoot
+	// awayFromTown holds the next loot store after one that reached its
+	// deadline until the bot stood out of every store town (startStore):
+	// it goes farming and opens again on its next town visit.
+	awayFromTown bool
 	// valuables are the released valuable rows the last list carried, by
 	// entry: their sales count in the valuables budget (countSold).
 	valuables []listedValuable
@@ -300,8 +311,14 @@ func (b *Brain) ruleStore(now time.Time) (Action, bool) {
 	if b.called() {
 		b.leaveStore(now)
 	}
-	if st.step != storeStand && (b.storeAttacked(now) || st.pastDeadline(now) || b.workshopIdle(now)) {
-		b.endSession()
+	if st.step != storeStand {
+		expired := st.pastDeadline(now)
+		if expired {
+			b.expireStore()
+		}
+		if b.storeAttacked(now) || expired || b.workshopIdle(now) {
+			b.endSession()
+		}
 	}
 	switch st.step {
 	case storeIdle:
@@ -461,6 +478,11 @@ func (b *Brain) startStore(now time.Time) (Action, bool) {
 	if b.store.products {
 		return b.startProducts(now)
 	}
+	if st := &b.store; st.awayFromTown {
+		if _, in := b.cfg.Stores.town(b.world.Self.Position(now)); !in {
+			st.awayFromTown = false
+		}
+	}
 	if !b.storeReady(now) {
 		b.releaseStore()
 		return Action{}, false
@@ -500,13 +522,13 @@ func (b *Brain) openStore(now time.Time, k storeKind) (Action, bool) {
 }
 
 // storeReady reports whether the bot may start an opening at now: no
-// reopen wait, tradeReady, loot it sells with the store budget left or a
+// reopen wait nor town visit wait (awayFromTown), tradeReady, loot it sells with the store budget left or a
 // released valuable with the valuables budget left
 // (docs/valuables/release.md "Release to the store"), and neither its own
 // trade request awaiting an answer (ownTradeRequest) nor a pending
 // valuables round or release withdrawal holding the store (storeHeld).
 func (b *Brain) storeReady(now time.Time) bool {
-	if now.Before(b.store.nextAt) || !b.tradeReady(now) {
+	if now.Before(b.store.nextAt) || b.store.awayFromTown || !b.tradeReady(now) {
 		return false
 	}
 	loot, valuables := b.persona.Store.Budget > b.store.sold, b.valuablesLeft() > 0
@@ -541,22 +563,23 @@ func (b *Brain) tradeReady(now time.Time) bool {
 }
 
 // storeSells reports whether the bot's store sells it: a released valuable
-// (releasedValuable), or loot (storeLoot) with a store price, the one its
-// store's manage lists showed, else the one of the travel map's reference
-// price, the test storeRows applies. An opening with no such item lists
+// (releasedValuable), or loot (storeLoot) the store has not given up to
+// the NPC shop errand (handedOff) with a store price, the one its store's
+// manage lists showed, else the one of the travel map's reference price
+// (lootPrice), the test storeRows applies. An opening with no such item lists
 // nothing: its manage list and title go out for no store.
 func (b *Brain) storeSells(it Item) bool {
 	if b.releasedValuable(it) {
 		return true
 	}
-	if !b.storeLoot(it) {
+	if !b.storeLoot(it) || b.store.handedOff(it.TemplateID) {
 		return false
 	}
 	if _, ok := b.store.prices[it.TemplateID]; ok {
 		return true
 	}
 	ref, ok := b.cfg.Travel.prices[it.TemplateID]
-	return ok && b.storePrice(ref) > 0
+	return ok && b.lootPrice(it.TemplateID, ref) > 0
 }
 
 // called reports whether the bot follows or assists another player (a GM
@@ -616,7 +639,13 @@ func (b *Brain) storePrice(ref int32) int32 {
 		lo, hi := max(p.MinMarkup, 1), max(p.MaxMarkup, p.MinMarkup, 1)
 		st.markup = lo + b.rng.IntN(hi-lo+1)
 	}
-	price := int64(ref/2) * int64(st.markup) / 100
+	return markupPrice(ref, st.markup)
+}
+
+// markupPrice is markup percent of the NPC buy-back price of reference
+// price ref (half of it), under ref; 0 sells it not.
+func markupPrice(ref int32, markup int) int32 {
+	price := int64(ref/2) * int64(markup) / 100
 	if price <= 0 || price >= int64(ref) {
 		return 0
 	}
@@ -626,9 +655,10 @@ func (b *Brain) storePrice(ref int32) int32 {
 // storeRows is the list of the opening, at most MaxRows and, with the
 // adena carried, within the largest int32 the server takes (privatestore
 // FillSell): first the released valuables (valuableStoreRows), kept in
-// the store's valuables for countSold; then the candidates that are loot,
-// priced (storePrice of the reference price the manage list shows, kept in
-// the store's prices), within the store budget left.
+// the store's valuables for countSold; then the candidates that are loot
+// not handed off to the NPC shop errand (handedOff), priced (lootPrice of
+// the reference price the manage list shows, kept in the store's prices),
+// within the store budget left.
 func (b *Brain) storeRows() []storeRow {
 	st, p := &b.store, &b.persona.Store
 	left := p.Budget - st.sold
@@ -643,14 +673,14 @@ func (b *Brain) storeRows() []storeRow {
 			break
 		}
 		it, ok := b.world.Inventory.Items[c.ObjectID]
-		if !ok || !b.storeLoot(it) {
+		if !ok || !b.storeLoot(it) || st.handedOff(c.TemplateID) {
 			continue
 		}
 		if _, ok := st.prices[c.TemplateID]; !ok {
 			if st.prices == nil {
 				st.prices = make(map[int32]int32)
 			}
-			if price := b.storePrice(c.ReferencePrice); price > 0 {
+			if price := b.lootPrice(c.TemplateID, c.ReferencePrice); price > 0 {
 				st.prices[c.TemplateID] = price
 			}
 		}
