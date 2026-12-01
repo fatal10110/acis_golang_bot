@@ -14,6 +14,10 @@ type Multisell struct {
 	// Name is the file name without ".xml", the list's identity on the
 	// server (which keys the list by a hash of it).
 	Name string
+	// ApplyTaxes is the list's applyTaxes attribute (false when absent):
+	// on such a list every tax ingredient costs its count plus the castle
+	// tax on it (model/multisell/multisell.go).
+	ApplyTaxes bool
 	// NPCs are the template ids of <npcs><npc>, in file order; nil for none.
 	NPCs []int32
 	// Rows are its <item> rows in file order.
@@ -32,11 +36,16 @@ type MultisellRow struct {
 type MultisellItem struct {
 	ItemID int32
 	Count  int
+	// TaxIngredient is the isTaxIngredient attribute (false when absent):
+	// an ingredient the castle tax is charged in, only on an ApplyTaxes
+	// list.
+	TaxIngredient bool
 }
 
 type multisellFile struct {
-	NPCs []npcIDText       `xml:"npcs>npc"`
-	Rows []multisellRowElt `xml:"item"`
+	Attrs []xml.Attr        `xml:",any,attr"`
+	NPCs  []npcIDText       `xml:"npcs>npc"`
+	Rows  []multisellRowElt `xml:"item"`
 }
 
 type multisellRowElt struct {
@@ -65,7 +74,8 @@ func (n *npcIDText) UnmarshalXML(d *xml.Decoder, start xml.StartElement) error {
 // LoadMultisells reads every *.xml multisell file directly under dir, in
 // sorted file order, the way the server's LoadMultiSellLists does
 // (data/xml/multisell.go): an <ingredient> or <production> needs its id and
-// count, both base-10. A file that is not well-formed, or a row missing or
+// count, both base-10, and the list's applyTaxes and an item's
+// isTaxIngredient read true only as a case-insensitive "true". A file that is not well-formed, or a row missing or
 // mangling one, fails the whole load.
 func LoadMultisells(dir string) ([]Multisell, error) {
 	paths, err := xmlFiles(dir, "multisell")
@@ -78,7 +88,11 @@ func LoadMultisells(dir string) ([]Multisell, error) {
 		if err := decodeFile(path, &f); err != nil {
 			return nil, err
 		}
-		m := Multisell{Name: strings.TrimSuffix(filepath.Base(path), ".xml"), Rows: make([]MultisellRow, 0, len(f.Rows))}
+		m := Multisell{
+			Name:       strings.TrimSuffix(filepath.Base(path), ".xml"),
+			ApplyTaxes: foldAttrs(f.Attrs).boolDefault("applyTaxes", false),
+			Rows:       make([]MultisellRow, 0, len(f.Rows)),
+		}
 		for _, id := range f.NPCs {
 			m.NPCs = append(m.NPCs, int32(id))
 		}
@@ -102,7 +116,7 @@ func buildMultisellItems(els []attrsElement) ([]MultisellItem, error) {
 	out := make([]MultisellItem, 0, len(els))
 	for _, el := range els {
 		a := foldAttrs(el.Attrs)
-		it := MultisellItem{ItemID: a.int32("id"), Count: a.int("count")}
+		it := MultisellItem{ItemID: a.int32("id"), Count: a.int("count"), TaxIngredient: a.boolDefault("isTaxIngredient", false)}
 		if a.err != nil {
 			return nil, a.err
 		}

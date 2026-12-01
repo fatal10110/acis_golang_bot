@@ -74,6 +74,10 @@ type Datapack struct {
 	Multisells []Multisell
 	// RestartPoints are the restart points in file order.
 	RestartPoints []RestartPoint
+	// HTMLDir is the datapack's html directory (data/html, the sibling of
+	// the XML directory), whose pages are read on demand with
+	// LoadPageBypasses; empty for a datapack not read by Load.
+	HTMLDir string
 }
 
 // Load reads the datapack whose XML directory is xmlDir (the server's
@@ -81,8 +85,9 @@ type Datapack struct {
 // and skills/*.xml file directly under it, its teleports.xml, its instantTeleports.xml, its
 // buyLists.xml, its recipes.xml, its armorSets.xml, its hennas.xml, its
 // zones/WaterZone.xml, the six zone files LoadZones reads, every
-// classes/*.xml and multisell/*.xml file and its restartPointAreas.xml.
-// xmlDir is configuration; the bot ships no datapack of its own.
+// classes/*.xml and multisell/*.xml file and its restartPointAreas.xml. It
+// reads no html page: HTMLDir names <xmlDir>/../html, where pages are read
+// on demand, and a page missing there links nothing. xmlDir is configuration; the bot ships no datapack of its own.
 func Load(xmlDir string) (*Datapack, error) {
 	npcs, err := LoadNPCs(filepath.Join(xmlDir, "npcs"))
 	if err != nil {
@@ -149,6 +154,7 @@ func Load(xmlDir string) (*Datapack, error) {
 		Items: items.Items, EtcItems: items.Etc, Prices: items.Prices, Names: items.Names, Infos: items.Infos, Stackable: items.Stackable, Herbs: items.Herbs,
 		Skills: skills, Recipes: recipes, ArmorSets: armorSets, Hennas: hennas, WaterZones: water, Zones: zones,
 		Classes: classes, Multisells: multisells, RestartPoints: restarts,
+		HTMLDir: filepath.Join(xmlDir, "..", "html"),
 	}, nil
 }
 

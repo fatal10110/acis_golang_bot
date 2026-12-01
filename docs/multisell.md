@@ -1,8 +1,8 @@
 # NPC multisells as a gear source
 
-Status: **proposed**, awaiting owner approval (#776, M8). No code before approval. The approval adds
-a decision row (D58) to [`plan.md`](plan.md) in a later PR, and the
-[implementation issues](#implementation-issues-m8-epic-166) are filed then.
+Status: **approved** by the owner on 2026-11-30 (#776 comment): all six
+[owner questions](#owner-questions) answered as recommended, recorded as decision D58 in
+[`plan.md`](plan.md). The [implementation issues](#implementation-issues-m8-epic-166) are #886-#891.
 
 ## Why
 
@@ -128,6 +128,14 @@ of a spawned NPC links it (`multisell <id>` directly, `Link common/duals_01.htm`
 1001`, or `Multisell_Shadow` with the level band of `folk_bypass.go:697-708`). An unspawned NPC or a
 page without the link never counts (the Oren and Hunters Village merchants of 319463xxx, the
 seal-event Mammon blacksmith).
+
+MS1 (#886) reads the first chat page from the NPC type's html folder as `npc/folk_chat.go` does
+(`merchant/`, `trainer/`, `fisherman/`, `adventurer_guildsman/`, and `default/` for the `Folk`
+blacksmiths), follows `Chat <n>`, `Link <path>` and a merchant's `Multisell_Shadow` up to three pages
+deep, and records per NPC the dialog commands to send and the level band. The inventory-only and
+newbie commands (`exc_multisell`, `Exc_Multisell`, `Newbie_Exc_Multisell`) do not count, nor do the
+types whose first page is game state (Seven Signs priests, castle NPCs). The wire id is
+`botwire.MultiSellListID` (#882).
 
 The offline index plans; the trip trusts only the received `MultiSellList` (section 5).
 
@@ -266,7 +274,8 @@ re-open at most once per trip: at most a handful of packets per visit.
 
 ## Owner questions
 
-Each has a recommended answer; the design above assumes it.
+Each has a recommended answer; the design above assumes it. The owner approved all six as
+recommended (2026-11-30, D58).
 
 1. **Which sources?** *Recommended:* shadow weapons and the 1001 dual upgrade now; the luxury
    crystal lists only once crystals have a market price (M15); Mammon, Life Crystal, coupon, quest
@@ -287,18 +296,18 @@ Each has a recommended answer; the design above assumes it.
 
 ## Implementation issues (M8, epic #166)
 
-To be filed on approval; not filed by this PR.
+Filed on approval as #886-#891.
 
 | PR | Scope | Depends on |
 | --- | --- | --- |
-| MS1 | `internal/datapack` multisell reader (list name, wire id as the name's string hash with fixed-vector tests, `applyTaxes`, NPCs, entries, tax ingredients) and the `TravelMap` index of multisell sources with html reachability (direct links, `Link` steps, `Multisell_Shadow` level bands, spawned NPCs only). | - |
-| MS2 | Multisell trip driver generalizing the priest trip (folds in or follows the list-id fix #882): talk, page links, all `MultiSellList` pages of the asked list's wire id, `MultiSellChoose` with that wire id, entry matching by product and ingredients, amount 1, confirmation, refusal and silent-drop handling, pacing; table tests with an injected clock. | MS1 |
-| MS3 | Shadow weapon rental: the rule of section 3, the replaced weapon in the keep set and re-equipped at expiry, renewal decided at the errand visit from `ManaLeft`, junk and crystallize skip, panel line; tests for expiry and renewal. | MS1, MS2 |
-| MS4 | Dual-sword upgrade for the DUAL classes: 1001 as a priced source in `piecePrice`, ingredient purchase in the gear tier, keep set, the exchange trip. | MS1, MS2 |
-| MS5 | Crystals as ingredients: Crystal D/C priced from the market and own stock; the luxury lists 300974001/300984001 as sources once priced. | MS4, CM1 #779, CM10 #789 |
-| MS6 | e2e on the shared stack: shadow rental at Giran 30084, 1001 exchange with GM-seeded swords and Crystal D. | MS3, MS4 |
+| MS1 #886 | `internal/datapack` multisell reader (list name, wire id as the name's string hash with fixed-vector tests, `applyTaxes`, NPCs, entries, tax ingredients) and the `TravelMap` index of multisell sources with html reachability (direct links, `Link` steps, `Multisell_Shadow` level bands, spawned NPCs only). | - |
+| MS2 #887 | Multisell trip driver generalizing the priest trip (folds in or follows the list-id fix #882): talk, page links, all `MultiSellList` pages of the asked list's wire id, `MultiSellChoose` with that wire id, entry matching by product and ingredients, amount 1, confirmation, refusal and silent-drop handling, pacing; table tests with an injected clock. | MS1 |
+| MS3 #888 | Shadow weapon rental: the rule of section 3, the replaced weapon in the keep set and re-equipped at expiry, renewal decided at the errand visit from `ManaLeft`, junk and crystallize skip, panel line; tests for expiry and renewal. | MS1, MS2 |
+| MS4 #889 | Dual-sword upgrade for the DUAL classes: 1001 as a priced source in `piecePrice`, ingredient purchase in the gear tier, keep set, the exchange trip. | MS1, MS2 |
+| MS5 #890 | Crystals as ingredients: Crystal D/C priced from the market and own stock; the luxury lists 300974001/300984001 as sources once priced. | MS4, CM1 #779, CM10 #789 |
+| MS6 #891 | e2e on the shared stack: shadow rental at Giran 30084, 1001 exchange with GM-seeded swords and Crystal D. | MS3, MS4 |
 
-The decision row (D58) goes in with the approval.
+The approval is decision D58 in [`plan.md`](plan.md).
 
 ## Gaps
 

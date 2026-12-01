@@ -1,0 +1,15 @@
+<?xml version='1.0' encoding='utf-8'?>
+<list applyTaxes="TRUE">
+	<npcs>
+		<npc>30084</npc>
+	</npcs>
+	<item>
+		<ingredient id="57" count="87600"/>
+		<production id="8837" count="1"/>
+		<ingredient id="57" count="87600" isTaxIngredient="true"/>
+	</item>
+	<item>
+		<ingredient id="57" count="900" isTaxIngredient="yes"/>
+		<production id="1539" count="1"/>
+	</item>
+</list>
