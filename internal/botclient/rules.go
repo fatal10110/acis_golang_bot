@@ -180,6 +180,9 @@ type Persona struct {
 	// Follow is how the bot follows the leader of its party (rule
 	// "follow").
 	Follow FollowPolicy
+	// Party is how the bot plays in a party it does not lead: a Damage
+	// member's pulls (rule "pull").
+	Party PartyPolicy
 	// Newbie is when the bot asks a Newbie Guide for the newbie buffs
 	// (rule 9 errand "newbie").
 	Newbie NewbiePolicy
@@ -303,6 +306,7 @@ func DefaultPersona() Persona {
 		ServitorHealHP:      50,
 		ServitorDeathWindow: 10 * time.Minute,
 		Follow:              defaultFollowPolicy(),
+		Party:               defaultPartyPolicy(),
 		Newbie:              defaultNewbiePolicy(),
 		ClassChange:         defaultClassChangePolicy(),
 		Olympiad:            defaultOlympiadPolicy(),
@@ -592,7 +596,8 @@ type rule struct {
 // buffs then go on it (servitor_upkeep.go);
 // "raise" casts Resurrection out of combat on a dead member of the bot's
 // own bot party, right after "heal" so a living member's heal goes first;
-// "assist" (the leader's target), "classchange" (the class master, ahead
+// "assist" (a monster hitting a party mate, then the leader's target),
+// "classchange" (the class master, ahead
 // of the trainer so the new class learns its skills there), "train" (the
 // trainer), "gear" (wearing
 // better gear, ahead of the shop so a bought piece is worn before the next
@@ -602,11 +607,14 @@ type rule struct {
 // warehouse errand), "member" (settling a clan member's warehouse visit
 // with the craft board; it never takes the turn), "recipe" (recipe learning), "craft" (the clan
 // crafter's cycle, after the two errands that run its warehouse requests and
-// its recipe scrolls; it holds the turn while a cycle runs), "follow" (the slot behind the party leader), "newbie" (the Newbie Guide's buffs), "travel"
+// its recipe scrolls; it holds the turn while a cycle runs), "pull" (a Damage member's
+// fight with a monster near its leader, ahead of "follow" so its slot is
+// where it pulls from), "follow" (the slot behind the party leader), "newbie" (the Newbie Guide's buffs), "travel"
 // (a gatekeeper trip to a spot out of walking reach), "spot" (getting to the
 // farming spot) and "farm" (attacking a monster there) are rule 9 errands,
-// ahead of the persona's goal: a party member assists its leader, visits its
-// trainer, then follows instead of farming. "loot" is rule 8, after the
+// ahead of the persona's goal: a party member defends its mates and assists
+// its leader, visits its trainer, pulls when it is a Damage member, then
+// follows instead of farming. "loot" is rule 8, after the
 // rebuff and ahead of every errand. "valuables" runs a merchant's
 // look at its private warehouse and its valuables rounds, holding the turn
 // while one runs (docs/valuables/round.md), after "loot" and ahead of
@@ -730,6 +738,7 @@ var playRules = []rule{
 	{name: "supply", run: (*Brain).ruleSupply, karma: true},
 	{name: "arena", run: (*Brain).ruleArena, karma: true},
 	{name: "leader", run: (*Brain).ruleLeader},
+	{name: "pull", run: (*Brain).rulePull},
 	{name: "follow", run: (*Brain).ruleFollow},
 	{name: "newbie", run: (*Brain).ruleNewbie, karma: true},
 	{name: "signs", run: (*Brain).ruleSigns, karma: true},
@@ -1013,7 +1022,8 @@ func (b *Brain) fleePoint(id int32, now time.Time) Point {
 // hitting the bot; otherwise the hardest hitter is selected. An attack on a
 // target the policy no longer allows (a player who unflagged) is dropped.
 // Hit only by creatures it may not fight (blacklisted), the bot runs away.
-// With no one left to fight, it assists the party leader, or else leaves
+// With no one left to fight, it defends a party mate (defendTarget), then
+// assists the party leader, or else leaves
 // the turn to the loot it queued (rule 8).
 func (b *Brain) ruleAttacked(now time.Time) (Action, bool) {
 	s := &b.world.Self
@@ -1040,6 +1050,9 @@ func (b *Brain) ruleAttacked(now time.Time) (Action, bool) {
 	}
 	if id := b.unfought(now); id != 0 {
 		return b.flee(id, now), true
+	}
+	if id := b.defendTarget(now); id != 0 {
+		return b.fight(id, now), true
 	}
 	if id := b.assistTarget(now); id != 0 {
 		return b.fight(id, now), true

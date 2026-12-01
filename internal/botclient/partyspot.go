@@ -132,27 +132,35 @@ func (b *Brain) gathering(now time.Time) bool {
 // (memberBehind), at most GatherWait from since, when it fell behind: at its
 // spot (gathering) and at the gatekeeper before its teleport (ruleTravel).
 func (b *Brain) gatherHold(since *time.Time, now time.Time) bool {
-	pol := b.persona.Lead.withDefaults()
-	if !b.memberBehind(now, pol) {
+	return b.holdSince(b.memberBehind(now, b.persona.Lead.withDefaults()), since, now)
+}
+
+// holdSince reports whether a gather hold runs at now: a member is behind,
+// at most GatherWait from since, when it fell behind; since is cleared once
+// none is.
+func (b *Brain) holdSince(behind bool, since *time.Time, now time.Time) bool {
+	if !behind {
 		*since = time.Time{}
 		return false
 	}
 	if since.IsZero() {
 		*since = now
 	}
-	return now.Sub(*since) < pol.GatherWait
+	return now.Sub(*since) < b.persona.Lead.withDefaults().GatherWait
 }
 
 // memberBehind reports whether a living bot member of the party the bot
-// leads is farther from it than GatherRange and no farther than FarAway:
-// where it is in sight, else where it was last reported
-// (PartyMemberPosition, every 12 s). A member neither in sight nor reported
-// yet, or dead, holds nothing.
+// leads is farther from it than GatherRange and no farther than FarAway
+// (botsBehind).
 func (b *Brain) memberBehind(now time.Time, pol LeadPolicy) bool {
-	if !b.leadsBotParty() {
-		return false
-	}
-	slot, from := b.cfg.link.party, b.world.Self.Position(now)
+	return b.leadsBotParty() && b.botsBehind(b.cfg.link.party, b.world.Self.Position(now), now, pol)
+}
+
+// botsBehind reports whether a living party member slot names is farther
+// from from than GatherRange and no farther than FarAway: where it is in
+// sight, else where it was last reported (PartyMemberPosition, every 12 s).
+// A member neither in sight nor reported yet, or dead, holds nothing.
+func (b *Brain) botsBehind(slot Command, from Point, now time.Time, pol LeadPolicy) bool {
 	near, far := int64(pol.GatherRange)*int64(pol.GatherRange), int64(pol.FarAway)*int64(pol.FarAway)
 	for id, m := range b.world.Party.Members {
 		if !slotNames(slot, m.Name) || m.HP <= 0 {
