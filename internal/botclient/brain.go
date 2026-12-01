@@ -307,6 +307,10 @@ type Brain struct {
 	// buffedAt is when the bot last cast each buff on each target
 	// (buffRetry).
 	buffedAt map[buffKey]time.Time
+	// cubicStarved are the cubic summons skipped for want of their
+	// reagent, logged once until the bot carries it again (cubicDue); nil
+	// is none.
+	cubicStarved map[int32]bool
 	// follow is the slot behind the party leader (rule 9 errand).
 	follow followState
 	// fleeing is the run away from an attacker under way (flee).

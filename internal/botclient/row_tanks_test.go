@@ -278,8 +278,8 @@ func TestRowSK(t *testing.T) {
 }
 
 // TestCompileTankBuilds checks the tank rows compile, at every level and in
-// both roles, none of the skills the plan leaves out: no cubic summon (S17,
-// #636) and none of PL's, TK's or SK's other dropped skills; Shackle (PL)
+// both roles, none of the skills the plan leaves out: no third cubic
+// summon (S17, #636) and none of PL's, TK's or SK's other dropped skills; Shackle (PL)
 // and Arrest (TK, SK) only as PvP steps (docs/pvp/rows-second.md O1, D50),
 // never in the rotation against a monster.
 func TestCompileTankBuilds(t *testing.T) {
@@ -291,11 +291,10 @@ func TestCompileTankBuilds(t *testing.T) {
 	}{
 		// Holy Strike, Sanctuary, Banish Undead, Mass Shackling, Sacrifice.
 		{classPaladin, RaceHuman, []int32{49, 97, 405, 404, 69}, skillShackle},
-		// Holy Aura, Summon Attractive Cubic, Storm Cubic, Life Cubic.
-		{classTempleKnight, RaceElf, []int32{107, 449, 10, 67}, skillArrest},
-		// Corpse Plague, Hex, Summon Viper Cubic, Phantom Cubic, Vampiric
-		// Cubic.
-		{classShillienKnight, RaceDarkElf, []int32{103, 122, 278, 33, 22}, skillArrest},
+		// Holy Aura, Summon Attractive Cubic.
+		{classTempleKnight, RaceElf, []int32{107, 449}, skillArrest},
+		// Corpse Plague, Hex, Summon Viper Cubic.
+		{classShillienKnight, RaceDarkElf, []int32{103, 122, 278}, skillArrest},
 	} {
 		for _, level := range []int32{40, 55, 64, 75} {
 			for _, role := range []Role{RoleDamage, RoleSupport} {
