@@ -439,6 +439,9 @@ type gearState struct {
 	// (ahead) in plan[1], so jumpGoal's plan and the one priced against it
 	// do not displace each other.
 	plan [2]planCache
+	// planning is set while planGear runs: the keep set it asks
+	// (plannedDual) reads the last plan kept instead of planning again.
+	planning bool
 }
 
 // sent records a gear UseItem that went out at now.
@@ -890,6 +893,9 @@ func (b *Brain) planGear(jump int64) (ids, set []int32) {
 	if b.gear.ahead {
 		c = &b.gear.plan[1]
 	}
+	was := b.gear.planning
+	b.gear.planning = true
+	defer func() { b.gear.planning = was }()
 	if in := b.planInputsOf(jump); !c.holds(b, &in) {
 		ids, set := b.freshPlan(jump)
 		c.keep(b, in, ids, set)
@@ -930,7 +936,7 @@ func (b *Brain) freshPlan(jump int64) (ids, set []int32) {
 			}
 			continue
 		}
-		if held[s] || b.piecePrice(id) <= 0 {
+		if _, priced := b.pieceCost(id); held[s] || !priced {
 			continue
 		}
 		if b.unarmedBow(id) || !b.beats(id, &w) || !b.worthBefore([]int32{id}, &w, jump) {
