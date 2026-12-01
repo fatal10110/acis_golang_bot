@@ -85,6 +85,12 @@ const offReach = 2*followReach + followRepath
 // moves (geodata may cut each short), each awaited to its arrival.
 func walkOff(t *testing.T, ctx context.Context, c *Client, from botclient.Point, d float64) {
 	t.Helper()
+	walkOffBy(t, ctx, c, from, d, func(botclient.Event) {})
+}
+
+// walkOffBy is walkOff handing fn every event c reads on the way.
+func walkOffBy(t *testing.T, ctx context.Context, c *Client, from botclient.Point, d float64, fn func(botclient.Event)) {
+	t.Helper()
 	ui := userInfo(t, c)
 	speed := ui.RunSpeed
 	if !ui.Running {
@@ -104,7 +110,7 @@ func walkOff(t *testing.T, ctx context.Context, c *Client, from botclient.Point,
 			t.Fatal(err)
 		}
 		travel := time.Duration(dist(m.Origin, m.Dest) / float64(speed) * float64(time.Second))
-		if err := c.Watch(ctx, travel+time.Second, func(botclient.Event) {}); err != nil {
+		if err := c.Watch(ctx, travel+time.Second, fn); err != nil {
 			t.Fatal(err)
 		}
 	}
