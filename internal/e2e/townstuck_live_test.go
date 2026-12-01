@@ -61,8 +61,9 @@ func TestLiveTownStuck(t *testing.T) {
 	f.stop()
 	f = run()
 	t.Cleanup(func() { backToLevel1(t, gm, f) })
-	if !within(f.bot.Status().Position, gludioLanding, 3000) {
-		t.Fatalf("%s entered at %v, not in Gludio", f.name, f.bot.Status().Position)
+	waitFor(t, ctx, f.name+"'s position", func() bool { return f.bot.Status().Position != botclient.Point{} })
+	if at := f.bot.Status().Position; !within(at, gludioLanding, 3000) {
+		t.Fatalf("%s entered at %v, not in Gludio", f.name, at)
 	}
 
 	p := botclient.DefaultPersona().Spots
