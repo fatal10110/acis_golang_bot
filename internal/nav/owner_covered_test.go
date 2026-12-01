@@ -79,9 +79,10 @@ func nearestOpen(t *testing.T, h *Hierarchy, p *Planner, at location.Location, t
 // under one. Run it against nav caches built with different -covered costs
 // to compare. The west building is the village's east-west passage: its
 // flanking pair's only way round circles the village (8764 units for a line
-// of 2304) and leaves the pair's cluster, so the pair keeps the hall at every
-// covered cost (#893). It fails when a route fails or the trainers' route
-// never enters the building.
+// of 2304) and leaves the pair's cluster: the outdoor pass (roundRoute) finds
+// it, cheaper than the hall from a covered cost of about 45 (#893). It fails
+// when a route fails, a flank route passes under a roof at the default cost
+// or more, or the trainers' route never enters the building.
 func TestOwnerOrcCovered(t *testing.T) {
 	e, g, w := ownerNav(t)
 	h := NewHierarchy(g, e, w, 1<<30)
@@ -114,6 +115,9 @@ func TestOwnerOrcCovered(t *testing.T) {
 		}
 		line, l, in := segLen(pair[0], pair[1]), routeLength(r), coveredPoints(&ps, r)
 		t.Logf("flank %v -> %v: %d covered points, length %.0f (line %.0f, %.2fx), %d segments, %s", pair[0], pair[1], in, l, line, l/line, len(r)-1, took.Round(time.Microsecond))
+		if in > 0 && g.CoveredCost() >= DefaultCoveredCost {
+			t.Errorf("flank %v -> %v runs %d points under the west hall's roof, want the way round", pair[0], pair[1], in)
+		}
 	}
 	r, took, err := route(orcTown, orcTrainers)
 	if err != nil {

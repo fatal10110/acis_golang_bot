@@ -454,11 +454,50 @@ server's pathfinder.
     ms). Every cost fails the same 6 of 400 sample routes. `BenchmarkOwnerCovered`'s sample runs
     under a roof 117 times at cost 10, 71 at 100 and 63 at 200. A build at 200 took 18 minutes
     against 12 to 15, with 8050 crossings costed by a bound against 7507.
-  - **Left through the hall** (#893): the Orc village's flank pair (`TestOwnerOrcCovered`)
-    takes the west hall at every cost, 200 included. Both ends lie in one cluster and the way
-    round (8764 units) leaves it. At cost 100 the weighted free search would need about 900,000
-    cells to find it, since the straight-line estimate does not see the weight, and the box
-    search after it can only take the hall.
+  - **The way round out of the cluster** (#893): the Orc village's flank pair
+    (`TestOwnerOrcCovered`, (-47704,-113656) and (-45400,-113656)) took the west hall at every
+    cost, 200 included. Both ends lie in one cluster and the way round (8764 units against a line
+    of 2304, cheaper than the hall from a cost of about 45) leaves it. At cost 100 the weighted
+    free search would need about 900,000 cells to find it, since the straight-line estimate does
+    not see the weight; the box search after it can only take the hall, and the abstract search
+    joins an end to its cluster's nodes by straight lines, blind to the hall. A route between two
+    ends at most a cluster side apart on each axis (`Hierarchy.roundRoute`), both in the open,
+    whose cell path leaves covered ground now runs an **outdoor pass** after it: a cell search
+    that refuses every step out of covered ground (`Planner.outdoor`), keeping only a path cheaper
+    than the one found as the covered weight prices it (`Planner.costBound`, the found path's
+    `pathCost`). So it takes exactly the way round the uncapped weighted search would take when
+    that way has no covered cell, never a longer one, and a route under eaves keeps them when the
+    way round costs more. It expands at most 8 times the square of the line in cells
+    (`roundArea`) and 2^18 (`roundCap`), charged to the route's budget; finding nothing, the route
+    found stands. It is query time only: the nav cache (format 9) is unchanged.
+
+    Both options of the issue were measured on main's `nav-main-v9.cache` (cost 100), in one
+    session, against main. Covered-aware seating (A) floods the cluster's box from each end with
+    the weighted search, starts the abstract search from those real seat costs and keeps its
+    route when cheaper; the outdoor pass (B) is the one above, first with a flat cap of 2^18.
+
+    | Variant | Flank pair (covered points, length, time) | Towns: through a building, avoidable | Towns route p50 / p99 | Orc village p99 | `RouteCold` p50 / p99 | `RouteWarm` p50 / p99 | Short p99 |
+    | --- | --- | --- | --- | --- | --- | --- | --- |
+    | main | 98 and 98, 2304, 89 / 76 ms | 756, 65 | 4.6 / 333 ms | 93 ms | 89 / 442 ms | 66 / 455 ms | 421 ms |
+    | A, seat costs | 0 and 0, 10265 / 9310, 237 / 230 ms | 753, 62 | 4.3 / 367 ms | 377 ms | 86 / 444 ms | 63 / 424 ms | 375 ms |
+    | B, cap 2^18 | 0 and 0, 8764 / 8762, 208 / 162 ms | 753, 62 | 4.2 / 390 ms | 167 ms | 96 / 526 ms | 61 / 418 ms | 385 ms |
+    | B, cap 8 x line squared (shipped) | 0 and 0, 8764 / 8762, 178 / 162 ms | 753, 62 | 4.1 / 282 ms | 155 ms | 82 / 441 ms | 64 / 405 ms | 330 ms |
+
+    B ships: A finds the same routes round, longer (its goal seats are costed by a flood out of
+    the goal, not back to it) and slower, and needs the abstract search to take seat costs. Over
+    the town routes B's pass ran 1350 times: 15 found a way round, each within 4.8 times the
+    square of the line (100,937 cells at most); 1197 ended at the cost bound or found none, a
+    median 14,715 cells; 138 ran out of the flat cap, a median 228,578 cells, 14.5 times the square
+    of the line. The line-scaled cap cuts those, which is why the shipped row's p99 sits under
+    main's (the box is noisy: route times vary up to 70% between runs). The long sample
+    (`RouteCold`, `RouteWarm`, 40,000 units) has no near ends, so the pass never runs there.
+
+    The 62 routes left through a building with an open way round (the Dwarven village's 55, the
+    Orc village's 5, Aden's 2) are not cluster cases: the cell planner alone, weighing covered
+    ground at 100 with no cap, takes the same building (the "cell planner" column). Their ways
+    round, 2.0 to 3.5 times the route, cost more than ten cells per covered step (the Dwarven
+    village's routes pass 12 or 13 points under a roof). Only a higher covered cost moves them,
+    and cost 200 put the cold p99 over its ceiling (above).
   - **Measured on the owner's data** (`TestOwnerOrcCovered` and `BenchmarkOwnerCovered`, local
     only; one cache per cost). Village: routes from the Orc village's town point to open ground
     on a 200-unit grid within 2500 of it (320 routes). Sample: `BenchmarkOwnerNav`'s 200 pairs
@@ -635,6 +674,10 @@ server's pathfinder.
     alone. A pair whose free search ran out of the budget gets a route (or still `ErrBudget`); one
     the free search routed past the cap gets the hierarchy's route, which may be longer. `Distance`
     keeps the straight line for two ends of one cluster;
+  - **the way round** (#893): a route between two outdoor ends at most a cluster side apart
+    whose cell path leaves covered ground runs an outdoor pass after it, a cell search that never
+    leaves covered ground and keeps only a cheaper path (`Hierarchy.roundRoute`, "Covered
+    ground" above);
   - string pulling with the copied `CanMove`, where a segment drops past `dropBound` only when
     the cell path it stands for drops: a straight line from a wall's walkway passes `CanMove`
     over its edge even when the cell path went down the ramp (#504);

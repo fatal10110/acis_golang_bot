@@ -4,6 +4,7 @@ import (
 	"errors"
 	"slices"
 
+	"github.com/fatal10110/acis_golang_bot/internal/geo/block"
 	"github.com/fatal10110/acis_golang_bot/internal/geo/location"
 )
 
@@ -176,7 +177,9 @@ func (h *Hierarchy) abstractSearch(s *scratch, a, b Member, sp *span, closed fun
 // as between two clusters (sameCluster, #648). Two ends of neighbouring
 // clusters, at most a cluster side apart along either axis, try the free
 // cell search first, capped at sameClusterCap, and fall back to the
-// hierarchy when it finds no route (nearRoute, #640).
+// hierarchy when it finds no route (nearRoute, #640). Either way, a route
+// between two such ends in the open whose cell path leaves covered ground
+// then looks for a cheaper way round it (roundRoute, #893).
 func (h *Hierarchy) Route(p *Planner, from, to location.Location, closed func(door int) bool) ([]location.Location, error) {
 	return h.route(p, from, to, closed, false)
 }
@@ -229,25 +232,37 @@ func (h *Hierarchy) route(p *Planner, from, to location.Location, closed func(do
 		return []location.Location{from, to}, nil
 	}
 	b := routeBudget{cells: p.Budget, nodes: abstractBudget}
-	if route, ok := h.nearRoute(s, p, &q, &b); ok {
-		return slices.Clone(route), nil
+	route, ok := h.nearRoute(s, p, &q, &b)
+	if !ok {
+		var err error
+		if route, err = h.search(s, p, &q, closed, &b); err != nil {
+			return nil, h.searchFailed(s, p, &q, &b, err)
+		}
 	}
-	route, err := h.search(s, p, &q, closed, &b)
-	if err == nil {
-		return slices.Clone(route), nil
+	route = slices.Clone(route)
+	if round, ok := h.roundRoute(s, p, &q, &b); ok {
+		return slices.Clone(round), nil
 	}
+	return route, nil
+}
+
+// searchFailed is Route's answer when its search under the door state ended
+// in err: unless err is ErrUnreachable, err; else ErrDoor when a search with
+// every door open finds a way, ErrBudget when it runs out, ErrUnreachable
+// otherwise.
+func (h *Hierarchy) searchFailed(s *scratch, p *Planner, q *routeQuery, b *routeBudget, err error) error {
 	if !errors.Is(err, ErrUnreachable) {
-		return nil, err
+		return err
 	}
 	open := h.openPlanner(p)
 	q.seat = seating{} // seated under the door state closed
-	switch _, err := h.search(s, &open, &q, nil, &b); {
+	switch _, err := h.search(s, &open, q, nil, b); {
 	case err == nil:
-		return nil, ErrDoor
+		return ErrDoor
 	case errors.Is(err, ErrBudget):
-		return nil, ErrBudget
+		return ErrBudget
 	}
-	return nil, ErrUnreachable
+	return ErrUnreachable
 }
 
 // routeQuery is one Route's endpoints: the members, their cells, and the
@@ -522,6 +537,60 @@ func (h *Hierarchy) nearRoute(s *scratch, p *Planner, q *routeQuery, b *routeBud
 		return nil, false
 	}
 	cells, used, err := p.search(s, q.start, q.goal, min(h.sameClusterCap(), b.cells), nil, anywhere)
+	b.cells -= used
+	if err != nil {
+		return nil, false
+	}
+	s.path = append(s.path[:0], cells...) // for roundRoute
+	s.farEnd = s.work + farWork
+	if _, ok := p.pull(s, cells, q.from, q.to); !ok {
+		return nil, false
+	}
+	return s.route, true
+}
+
+// The cells the outdoor pass of a route may expand (roundRoute): roundArea
+// times the square of the ends' line in cells, at most roundCap. On the
+// owner's data every way round it found took at most 4.8 times the square
+// of the line (100,937 cells at most), while the passes that ran out at
+// 1<<18 cells, finding none, had spent a median 14.5 times it (#893,
+// docs/navigation.md "Covered ground").
+const (
+	roundArea = 8
+	roundCap  = 1 << 18
+)
+
+// roundRoute looks for a way round the covered ground a near route's cell
+// path, in s.path, passes under (#893). A route between two ends at most a
+// cluster side apart on each axis, through nearRoute or sameCluster, finds a
+// way round a building only inside their free search's cap or inside a
+// cluster's box: the weighted search's straight-line estimate does not see
+// the covered weight, so a way round that leaves the ends' clusters (the
+// Orc village's west hall, 3.8 times the line) is never reached and the box
+// search takes the building. When both ends lie in the open and the path
+// leaves covered ground, an outdoor pass refuses every step out of it and
+// keeps only a path cheaper than the one found, as the covered weight
+// prices it: what the uncapped weighted search would find when its best way
+// has no covered cell. It expands at most roundArea times the square of the
+// line and at most roundCap cells, charged to b, and reports false, keeping
+// the route found, when it finds nothing cheaper or its path does not pull.
+func (h *Hierarchy) roundRoute(s *scratch, p *Planner, q *routeQuery, b *routeBudget) ([]location.Location, bool) {
+	size := h.graph.key.ClusterCells
+	if p.coveredCost() == 0 || max(abs(q.start.X-q.goal.X), abs(q.start.Y-q.goal.Y)) > size {
+		return nil, false
+	}
+	var buf [block.MaxLayers]block.Cell
+	if p.isCovered(q.start, &buf) || p.isCovered(q.goal, &buf) {
+		return nil, false
+	}
+	cost, covered := p.pathCost(s, s.path)
+	if covered == 0 {
+		return nil, false
+	}
+	line := int(heuristic(q.start, q.goal) / costCardinal)
+	lp := *p
+	lp.outdoor, lp.costBound = true, cost
+	cells, used, err := lp.search(s, q.start, q.goal, min(roundArea*line*line, roundCap, b.cells), nil, anywhere)
 	b.cells -= used
 	if err != nil {
 		return nil, false
