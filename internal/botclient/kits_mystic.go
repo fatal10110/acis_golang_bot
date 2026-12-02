@@ -151,7 +151,7 @@ var (
 		Skills: []int32{skillWindShackle, skillIceBolt, skillWindStrike, skillSelfHeal, skillCurseWeakness},
 		Rotation: []Step{
 			{Skill: skillSelfHeal, Target: TargetSelf, SelfHPBelow: 50},
-			{Skill: skillWindShackle, From: 14, Opener: true, MPAbove: 50, Role: RoleDamage},
+			{Skill: skillWindShackle, From: 14, Opener: true, MPAbove: 50, Role: RoleDamage, Debuff: true},
 			{Skill: skillIceBolt, From: 7},
 			{Skill: skillWindStrike},
 		},
@@ -175,7 +175,7 @@ var (
 		Rotation: []Step{
 			{Skill: skillVampiricTouch, From: 14, SelfHPBelow: 70},
 			{Skill: skillSelfHeal, Target: TargetSelf, SelfHPBelow: 40},
-			{Skill: skillCursePoison, From: 7, Opener: true, MPAbove: 60, Role: RoleDamage},
+			{Skill: skillCursePoison, From: 7, Opener: true, MPAbove: 60, Role: RoleDamage, Debuff: true},
 			{Skill: skillIceBolt, From: 7},
 			{Skill: skillWindStrike},
 		},
@@ -313,7 +313,7 @@ var (
 		},
 		Rotation: []Step{
 			{Skill: skillDryadRoot, From: 25, Target: TargetOtherAttacker, Attackers: 2},
-			{Skill: skillWindShackle, Target: TargetLeaderTarget, Opener: true},
+			{Skill: skillWindShackle, Target: TargetLeaderTarget, Opener: true, Debuff: true},
 			disruptUndead,
 			{Skill: skillWindStrike, Target: TargetLeaderTarget},
 		},
@@ -365,7 +365,7 @@ var (
 		},
 		Rotation: []Step{
 			{Skill: skillSelfHeal, Target: TargetSelf, SelfHPBelow: 40},
-			{Skill: skillWindShackle, Opener: true, MPAbove: 50},
+			{Skill: skillWindShackle, Opener: true, MPAbove: 50, Debuff: true},
 			{Skill: skillSolarSpark, From: 25},
 			{Skill: skillAquaSwirl},
 			{Skill: skillIceBolt},
@@ -393,7 +393,7 @@ var (
 		Rotation: []Step{
 			{Skill: skillVampiricTouch, SelfHPBelow: 70},
 			{Skill: skillBodyToMind, From: 25, Target: TargetSelf, MPBelow: 30, SelfHPAbove: 70},
-			{Skill: skillCursePoison, Opener: true, MPAbove: 60},
+			{Skill: skillCursePoison, Opener: true, MPAbove: 60, Debuff: true},
 			{Skill: skillShadowSpark, From: 25},
 			{Skill: skillTwister},
 			{Skill: skillIceBolt},

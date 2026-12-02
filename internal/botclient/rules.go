@@ -79,6 +79,14 @@ type Persona struct {
 	// with under RebuffBefore left (rule 7). Only known skills are cast.
 	Buffs        []Buff
 	RebuffBefore time.Duration
+	// FinisherMargin is how much a magic attack step's modeled damage must
+	// exceed a monster's HP left to count as a kill: rotationCast casts the
+	// cheapest ready step that kills first (finisherCast; #979). 0 or less
+	// casts no finisher. DebuffFloor is the monster's HP percent under which
+	// no Step.Debuff opener or debuff goes; 0 or less never holds one. Both
+	// are play style (D6), not a safety limit.
+	FinisherMargin float64
+	DebuffFloor    int
 	// AssistMin and AssistMax bound the delay after the party leader's
 	// attack or hostile cast on a creature the bot may fight before the
 	// bot attacks it too (rule 9 assist); a bare selection by the leader
@@ -301,6 +309,8 @@ func DefaultPersona() Persona {
 		TrainerReach:        8000,
 		Spots:               defaultSpotPolicy(),
 		RebuffBefore:        time.Minute,
+		FinisherMargin:      1.1,
+		DebuffFloor:         50,
 		AssistMin:           500 * time.Millisecond,
 		AssistMax:           1500 * time.Millisecond,
 		ServitorLead:        1500 * time.Millisecond,

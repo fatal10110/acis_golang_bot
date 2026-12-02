@@ -171,7 +171,7 @@ var (
 			{Skill: skillVampiricClaw, SelfHPBelow: 70},
 			{Skill: skillVampiricTouch, SelfHPBelow: 60},
 			nukerBodyToMind,
-			{Skill: skillCursePoison, Opener: true, MPAbove: 60},
+			{Skill: skillCursePoison, Opener: true, MPAbove: 60, Debuff: true},
 			{Skill: skillDeathSpike, From: 44},
 			{Skill: skillVampiricClaw},
 			{Skill: skillBlaze},
@@ -207,7 +207,7 @@ var (
 		},
 		Rotation: []Step{
 			{Skill: skillSelfHeal, Target: TargetSelf, SelfHPBelow: 40},
-			{Skill: skillWindShackle, Opener: true, MPAbove: 50},
+			{Skill: skillWindShackle, Opener: true, MPAbove: 50, Debuff: true},
 			{Skill: skillSolarSpark},
 			{Skill: skillAquaSwirl},
 			{Skill: skillIceBolt},
@@ -242,7 +242,7 @@ var (
 		Rotation: []Step{
 			{Skill: skillVampiricTouch, SelfHPBelow: 70},
 			nukerBodyToMind,
-			{Skill: skillWindShackle, Opener: true, MPAbove: 50},
+			{Skill: skillWindShackle, Opener: true, MPAbove: 50, Debuff: true},
 			{Skill: skillShadowSpark},
 			{Skill: skillTwister},
 			{Skill: skillIceBolt},

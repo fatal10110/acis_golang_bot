@@ -152,6 +152,9 @@ type TravelMap struct {
 	// undead are the undead NPC templates (indexUndead): the targets of a
 	// Step.Undead step and the spots an undead hunter prefers (undeadOf).
 	undead map[int32]bool
+	// monsters are the NPC templates' final stats (indexMonsters): the max
+	// HP and M.Def the finisher kills by (finisherCast).
+	monsters map[int32]charmodel.Profile
 	// servitors are the NPC templates of type Servitor (indexServitors): the
 	// stats the model counts a servitor with (servitorModel).
 	servitors map[int32]datapack.NPC
@@ -263,6 +266,7 @@ func NewTravelMap(dp *datapack.Datapack, supply SupplyConfig) *TravelMap {
 	m.aggro = indexAggro(dp.NPCs)
 	m.npcLevels = indexNPCLevels(dp.NPCs)
 	m.undead = indexUndead(dp.NPCs)
+	m.monsters = indexMonsters(dp.NPCs)
 	m.servitors = indexServitors(dp.NPCs)
 	m.killValues = indexKillValues(dp.NPCs, dp.Prices)
 	m.spoilValues = indexSpoilValues(dp.NPCs, dp.Prices)
