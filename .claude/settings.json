@@ -1,0 +1,10 @@
+{
+  "extraKnownMarketplaces": {
+    "lanewright": {
+      "source": {"source": "github", "repo": "fatal10110/lanewright"}
+    }
+  },
+  "enabledPlugins": {
+    "lanewright@lanewright": true
+  }
+}

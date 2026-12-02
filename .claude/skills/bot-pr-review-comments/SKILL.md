@@ -6,7 +6,7 @@ description: >
   docs/plan.md and the server reference before touching anything, fix only confirmed in-scope
   findings with tests, file follow-ups for the rest, and reply with evidence on every thread. Use
   when the user asks to address, fix or answer review feedback on this repository's PR, or when a
-  bot-waves implementation agent gets a review round. Do not use to produce a review
+  lanewright implementation agent gets a review round. Do not use to produce a review
   (bot-pr-review).
 ---
 

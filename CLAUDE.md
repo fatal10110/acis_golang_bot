@@ -13,7 +13,7 @@ them.
 | Path | What it is | Agent may write? |
 | --- | --- | --- |
 | this repository's primary checkout | the bot module | no; write through a linked worktree |
-| a linked worktree of this repository (`.claude/worktrees/<task>/`, or `<repo>-worktrees/<task>/` for wave runs) | one per task | yes |
+| a linked worktree of this repository (`.claude/worktrees/<task>/`, or `<repo>-worktrees/wf-<slug>/` for lanewright lanes) | one per task | yes |
 | the acis_golang server checkout (`acis_public/acis_golang` on the owner's machine) | protocol and behavior reference | no, never |
 
 - Run `git -C <worktree> …` and `go -C <worktree> …` with absolute paths; do not `cd`
@@ -101,8 +101,9 @@ server first, `gh` as fallback. Details: `docs/agents/tooling.md`.
 - `look.py <spec>...`: several lookups in one call with capped output: ranges (`FILE:A-B`), Go
   declarations by name (`go:PATH:Type.Method`), bounded rg (`rg:PATH:PATTERN`). Every tool call
   re-sends the whole context, so batch lookups.
-- `wave_mail.py`: file mailbox, lane state, merge queue and barrier for `bot-waves` runs; also
-  `worktree`, `pr-state`, `ci-wait`, `logwait`, `validate`.
+- `lane_tools.py`: `logwait` (wait on a background command's log; returns the moment a line
+  matches or the writer exits) and `stopcheck` (the STOP banner of a stopping lanewright run, which
+  `heavy` and `look.py` print).
 - `rtk`: compresses noisy output (`rtk go -C <worktree> test|build|vet`); `jq` for JSON fields.
 - `golangci-lint fmt --diff` / `golangci-lint run`: must report nothing.
 
@@ -117,7 +118,7 @@ server first, `gh` as fallback. Details: `docs/agents/tooling.md`.
 3. **Deliver.** Unless the user asked for local-only work: a linked worktree on a non-`main`
    branch, only in-scope files staged, commit, push, and a PR against `main` with the closing
    keyword and verification evidence. Never merge or close issues without explicit authorization
-   (a `bot-waves` run is that authorization for its lanes).
+   (a lanewright run is that authorization for its lanes).
 
 **Done** means: the acceptance criteria are met or each unmet one is tracked; every packet touched
 matches the server; every goroutine added has an owner and a shutdown path; the required gates
@@ -153,5 +154,7 @@ Guides live in `docs/agents/`. Load only the one the task needs.
 ## 10. Claude Code notes
 
 Project skills are in `.claude/skills/`: `bot-issue` (implement one issue), `bot-pr-review` and
-`bot-pr-review-comments` (review a PR, address its comments), `bot-waves` (multi-PR wave runs on
-the Workflow tool). Wave agent types are in `.claude/agents/wave-*.md`.
+`bot-pr-review-comments` (review a PR, address its comments). Multi-PR runs use the lanewright
+plugin (`lanewright@lanewright`, enabled in `.claude/settings.json`): its `plan` and `run` skills,
+its `lw-*` agent types, and this project's profile in `.lanewright/profile.json` (prompt text in
+`.lanewright/prompts/`). The profile's `researcher` helper runs as `.claude/agents/bot-researcher.md`.

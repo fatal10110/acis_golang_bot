@@ -6,7 +6,7 @@ description: >
   rate, credentials, resource caps), correctness, tests, and whether the PR actually satisfies the
   acceptance criteria of the issue it closes and its docs/plan.md row. Submit every evidence-backed
   defect as an inline GitHub review comment and end with an explicit bottom line. Use when the user
-  says "review PR N" for this repository, or when a bot-waves review agent loads it. Do not use
+  says "review PR N" for this repository, or when a lanewright review agent loads it. Do not use
   for addressing comments on a PR (bot-pr-review-comments).
 ---
 
@@ -80,9 +80,9 @@ issue requires has a gap, and the gap is a finding.
 
 Run the checks yourself in the review worktree; they are evidence, not the author's word:
 `go build ./...`, `go vet ./...`, and the scoped tests of the changed packages without `-race`
-(through `scripts/agent-tools/heavy` when running inside a wave). Run the related e2e scenarios
+(through `scripts/agent-tools/heavy` when running inside a lanewright lane). Run the related e2e scenarios
 when the stack is reachable, except one the author's full `go test -v` log at the reviewed head
-shows passing (in a wave, the lane's `logs/e2e-<head>*.log`): cite that log instead. Still rerun a
+shows passing (in a lanewright lane, the lane's `logs/e2e-<head>*.log`): cite that log instead. Still rerun a
 scenario that failed, timed out or was flaky in an earlier round, and one the change reaches that
 the author did not run. Record exactly what ran, what passed, which logs you accepted, and what
 you skipped and why.

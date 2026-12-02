@@ -1,6 +1,6 @@
 #!/bin/bash
 # Hang guard and serializer for heavy gates (scoped go test, e2e suites, golangci-lint).
-# Runs are serialized through a flock, so parallel wave lanes on a small box do not run
+# Runs are serialized through a flock, so parallel lanes on a small box do not run
 # test suites side by side and OOM the machine. Two lanes of locks: e2e runs (any argument
 # naming internal/e2e, an e2e-live make target or a TestLive scenario) take the e2e lock,
 # everything else the unit lock, so a long live run never blocks unit tests and lint.
@@ -9,9 +9,9 @@
 # HEAVY_LOCK overrides the lock file (a parallel live run with its own GMs, docs/e2e-live.md).
 # Usage: heavy <command> [args...]
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
-# bot-waves: once a run is stopping, refuse runs from its lane and review worktrees, so
+# lanewright: once a run is stopping, refuse runs from its lane and review worktrees, so
 # agents learn about the stop from a command they run anyway (no turn of their own).
-stop=$(python3 "$here/wave_mail.py" stopcheck "$PWD" "$@" 2>/dev/null)
+stop=$(python3 "$here/lane_tools.py" stopcheck "$PWD" "$@" 2>/dev/null)
 if [ -n "$stop" ]; then echo "$stop"; echo "$stop" >&2; exit 75; fi
 kind=unit
 for a in "$@"; do
