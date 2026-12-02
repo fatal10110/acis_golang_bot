@@ -2,6 +2,8 @@ package botclient
 
 import (
 	"math"
+	"slices"
+	"sync"
 
 	"github.com/fatal10110/acis_golang_bot/internal/geo/location"
 	"github.com/fatal10110/acis_golang_bot/internal/nav"
@@ -15,7 +17,8 @@ import (
 // its travel (spotsFrom): the nearest landing may be a beach cut off from
 // the island, where nothing is to be claimed. The walk to the spot swims out
 // from where the bot stands (Brain.planRoute). False when no landing is in
-// reach.
+// reach (#971): the pick names that case (spotState.adrift) and the bot
+// leaves the water another way (Brain.leaveWater).
 func (b *Brain) ashore(here navPoint) (navPoint, bool) {
 	if here.m.Kind() != nav.Isolated {
 		return here, true
@@ -27,11 +30,44 @@ func (b *Brain) ashore(here navPoint) (navPoint, bool) {
 	}
 	// Per landing, not per SCC: an SCC as large as the island holds spots
 	// out of travel from some of its shores and in travel from others.
-	route, ok := b.swimOut(from, b.spotsFrom)
+	route, ok := b.swimOut(from, swimFor{}, b.spotsFrom)
 	if !ok {
 		return navPoint{}, false
 	}
 	return b.locate(fromLoc(route[len(route)-1]))
+}
+
+// swimOutBudget caps the cells swimOut's search expands, five times
+// walkBudget: the open sea off Talking Island has no landing within
+// walkBudget cells of hz950's point (#971), and one within 2,000,000. The
+// search expands outward with no heuristic, so open sea spends cells
+// fast. One search past walkBudget spends about two seconds of one core
+// (hz950's point on the owner's box) and allocates about 0.2-0.25 GB of
+// scratch (the search's open set and cell index, pprof alloc_space on
+// TestOwnerWaterEscape), which the planner does not keep past 32 MB:
+// swimOutGate runs one at a time in the process.
+const swimOutBudget = 5 * walkBudget
+
+// swimOutGate lets one swimOut search run at a time in the process, so the
+// searches of several bots in water at once (a swarm restarted in open
+// sea) hold at most one search's scratch, about 0.25 GB, inside the
+// swarm's GOMEMLIMIT of 1 GiB (docs/home.md), and one core. A bot waiting
+// on it holds its brain for each search ahead of it, about two seconds
+// each at most. It is held while the search calls its land predicate, which
+// takes the spot-point cache's lock (spotPoints.mu, through spotsFrom): that
+// lock is a leaf and nothing takes swimOutGate under another lock, so the
+// order is swimOutGate, then spotPoints.mu.
+var swimOutGate sync.Mutex
+
+// swimFor names what a swimOut search looked for, as its land predicate
+// depends on it: the pick's landing in an SCC that holds a spot within
+// travel (the zero value, ashore), or the landing of a walk to dest
+// (walker.swimFor, landsFor). A search's failure holds only for the one it
+// ran for.
+type swimFor struct {
+	walk  bool
+	dest  Point
+	drops bool
 }
 
 // spotsFrom reports whether any spot within the bot's travel of here (the
@@ -62,19 +98,41 @@ func (b *Brain) spotsFrom(here navPoint) bool {
 // and a drowning ends in the death and restart flow (#809). The search
 // spends at most the walk's budget. A swim past one breath is logged once
 // per standing point (walker.swamFrom), at INFO. False without a swim speed
-// or with no landing within the budget. The caller ran walker().
-func (b *Brain) swimOut(from location.Location, land func(navPoint) bool) ([]location.Location, bool) {
+// or with no landing within swimOutBudget cells.
+//
+// A search spends up to about two seconds of one core on the owner's box
+// (hz950's, #971) and runs under swimOutGate, so from the standing point of
+// the last one run with no avoided columns none runs again (walker.out):
+// its route is taken again when land takes its landing, as the walk to the
+// spot the pick swam out to does (ashore, then planRoute), and its failure
+// stands only for what it looked for (want): a pick, or a walk to the same
+// destination, from a point no landing was found from leaves the water
+// another way (leaveWater, the walker's /unstuck), while a search for
+// another land runs. The caller ran walker().
+func (b *Brain) swimOut(from location.Location, want swimFor, land func(navPoint) bool) ([]location.Location, bool) {
 	w := &b.walk
 	if w.plan.Swim <= 0 {
 		return nil, false
 	}
-	h, far := w.nav.Hier, w.plan
-	far.Swim = math.Inf(1)
-	route, err := far.RouteToNearest(from, func(c nav.Cell) bool {
-		m, err := h.Locate(c, nil)
-		return err == nil && m.Kind() == nav.InSCC && land(navPoint{at: fromLoc(c.World()), m: m})
-	})
+	fresh := w.plan.Avoid.Len() == 0
+	if o := &w.out; fresh && o.ok && o.from == from {
+		if o.route == nil && o.want == want {
+			return nil, false
+		}
+		if o.route != nil {
+			if l, ok := b.locate(fromLoc(o.route[len(o.route)-1])); ok && land(l) {
+				return slices.Clone(o.route), true
+			}
+		}
+	}
+	route, err := w.swimOutSearch(from, land)
 	if err != nil || len(route) < 2 {
+		route = nil
+	}
+	if fresh {
+		w.out.from, w.out.want, w.out.route, w.out.ok = from, want, slices.Clone(route), true
+	}
+	if route == nil {
 		return nil, false
 	}
 	if swim := w.plan.LongestSwim(route); swim > w.plan.Swim && w.swamFrom != from {
@@ -83,4 +141,19 @@ func (b *Brain) swimOut(from location.Location, land func(navPoint) bool) ([]loc
 			"landing", logPoint(fromLoc(route[len(route)-1])), "swim", int(swim), "breath", int(w.plan.Swim))
 	}
 	return route, true
+}
+
+// swimOutSearch runs swimOut's search under swimOutGate, released on a
+// panic too: Bot.attempt recovers one bot's panic and leaves the others
+// playing, and a gate left locked would hold every other bot's next swimOut
+// for good.
+func (w *walker) swimOutSearch(from location.Location, land func(navPoint) bool) ([]location.Location, error) {
+	h, far := w.nav.Hier, w.plan
+	far.Swim, far.Budget = math.Inf(1), swimOutBudget
+	swimOutGate.Lock()
+	defer swimOutGate.Unlock()
+	return far.RouteToNearest(from, func(c nav.Cell) bool {
+		m, err := h.Locate(c, nil)
+		return err == nil && m.Kind() == nav.InSCC && land(navPoint{at: fromLoc(c.World()), m: m})
+	})
 }
