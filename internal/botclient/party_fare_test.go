@@ -215,3 +215,29 @@ func TestPartyFareFarWalk(t *testing.T) {
 		})
 	}
 }
+
+// TestPartyLeaderNotCarried checks a stranded bot that forms its own party
+// as its leader is not carried, so it may hand the fares (#970); one that
+// joins another's party stranded is.
+func TestPartyLeaderNotCarried(t *testing.T) {
+	tests := []struct {
+		name    string
+		window  PartySmallWindowAll
+		carried bool
+	}{
+		{name: "leads", window: leadWindow(mate(abelID, 20))},
+		{name: "joins", window: PartySmallWindowAll{LeaderID: abelID, Loot: lootByTurn, Members: []PartyMember{mate(abelID, 20)}}, carried: true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			b := newSpotBrain(t, 8)
+			b.world.Self.Name = "Lead"
+			b.cfg.PartyClaims = NewPartyClaims()
+			b.spot.why = noSpotNone
+			feed(t, b, 0, tt.window)
+			if b.partyStrand.carried != tt.carried {
+				t.Fatalf("carried %v, want %v", b.partyStrand.carried, tt.carried)
+			}
+		})
+	}
+}

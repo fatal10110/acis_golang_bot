@@ -762,7 +762,7 @@ var playRules = []rule{
 	{name: "handover", run: (*Brain).ruleHandover, karma: true},
 	{name: "supply", run: (*Brain).ruleSupply, karma: true},
 	{name: "arena", run: (*Brain).ruleArena, karma: true},
-	{name: "fare", run: (*Brain).ruleFare, karma: true},
+	{name: "fare", run: (*Brain).ruleFare},
 	{name: "leader", run: (*Brain).ruleLeader},
 	{name: "pull", run: (*Brain).rulePull},
 	{name: "follow", run: (*Brain).ruleFollow},

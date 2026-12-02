@@ -168,7 +168,9 @@ func (b *Brain) partyEndEvent(wasIn, member bool, now time.Time) {
 		if !wasIn {
 			kept := v.carried && !v.carryEnd.IsZero() && now.Sub(v.carryEnd) < partyEndSettle
 			v.carryEnd = time.Time{}
-			b.setCarried(kept || b.stranded())
+			// A leader is never carried: a stranded bot that formed its own
+			// party leads it out, and hands the fares (#970).
+			b.setCarried(!b.leading() && (kept || b.stranded()))
 		}
 		return
 	case wasIn && v.carried:
