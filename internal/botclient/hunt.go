@@ -301,6 +301,12 @@ func (b *Brain) huntShortfall() map[int32]bool {
 // claimSpot's order the walk's alone. The candidates already fit
 // (spotFitsBand), so the value never picks a spot the model rejects.
 func (b *Brain) huntValues(cands []spotCand) map[int]float64 {
+	return b.huntValuesBy(cands, b.killTime)
+}
+
+// huntValuesBy is huntValues with kill the kill time of a spot (killTime
+// alone, crewKill for a workshop leading its party, claimHunt).
+func (b *Brain) huntValuesBy(cands []spotCand, kill func(*datapack.Spot) (float64, bool)) map[int]float64 {
 	if len(cands) == 0 || b.cfg.Travel == nil {
 		return nil
 	}
@@ -310,7 +316,7 @@ func (b *Brain) huntValues(cands []spotCand) map[int]float64 {
 	}
 	var out map[int]float64
 	for _, c := range cands {
-		if v := b.huntValue(c.i, want); v > 0 {
+		if v := b.huntValueBy(c.i, want, kill); v > 0 {
 			if out == nil {
 				out = make(map[int]float64)
 			}
@@ -324,6 +330,11 @@ func (b *Brain) huntValues(cands []spotCand) map[int]float64 {
 // for the kill time (spoilKill), which is judged only for a spot worth
 // anything a kill.
 func (b *Brain) huntValue(i int, want map[int32]float64) float64 {
+	return b.huntValueBy(i, want, b.killTime)
+}
+
+// huntValueBy is huntValue with kill the kill time of a spot.
+func (b *Brain) huntValueBy(i int, want map[int32]float64, kill func(*datapack.Spot) (float64, bool)) float64 {
 	s, m := &b.cfg.Spots.spots[i], b.cfg.Travel
 	level, hw := int(b.world.Self.Level), max(b.persona.Spots.HuntWeight, 0)
 	cast, spoils := b.spoilsKills()
@@ -356,15 +367,15 @@ func (b *Brain) huntValue(i int, want map[int32]float64) float64 {
 	if v <= 0 && len(sp) == 0 {
 		return 0
 	}
-	kill, ok := b.killTime(s)
+	t, ok := kill(s)
 	if !ok {
 		return 0
 	}
 	for _, x := range sp {
-		v += x.v * spoilKill(cast, level, x.level, kill)
+		v += x.v * spoilKill(cast, level, x.level, t)
 	}
 	if v <= 0 {
 		return 0
 	}
-	return v * 3600 / kill
+	return v * 3600 / t
 }

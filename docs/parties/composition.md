@@ -87,7 +87,9 @@ with loot rule 0, finders keepers (`Party.Keepers`): its leader's `lead` carries
 every invitation offers rule 0, and the server keeps the rule of the invitation that formed the
 party. The rule is set before the lead is first ordered (a new group, a pin, a party formed on the
 panel) and kept. A workshop fits only a new group or a `Keepers` party, never a short party formed
-by turn, and declines a by-turn invitation from its own `join` slot's leader.
+by turn, and declines a by-turn invitation from its own `join` slot's leader. In the party it
+collects the crafting-related drops ([members](members.md), loot). The organizer does not yet weight
+a workshop up for a party whose spot drops its hunt targets: it has no spot input (#1019).
 
 Per town, in two steps; a member is taken only when the group's bot members, it included, stay
 within `Band` of one another (a leader at 20 with a healer at 17 takes a third from 17 to 20).
