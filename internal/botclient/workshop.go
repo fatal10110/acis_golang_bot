@@ -166,9 +166,13 @@ type workshopCycle struct {
 	// productSeen is when the town spell first saw each carried D-grade
 	// gear product, by object id, aged the ones carried ProductAge since
 	// (stampProducts); bought the objects the buy store's gear rows bought
-	// (noteBought). Both are crystallized (releasedGear).
+	// (noteBought) and the shop errand's crystalGearWants rows bought
+	// (noteShopGear). Both are crystallized (releasedGear).
 	productSeen  map[int32]time.Time
 	aged, bought map[int32]bool
+	// shopGear is the shop errand's last purchase of crystalGearWants' gear
+	// (noteShopBuy).
+	shopGear shopGearBuy
 }
 
 // workshopKeep are the keep hook's templates (docs/crafter-market.md
@@ -461,8 +465,9 @@ func (b *Brain) workshopRequest(req WarehouseRequest) WarehouseRequest {
 // stock covers, and beside them one craft of each learned shot target,
 // workshopShot, the stock covers), deposit the keep hook's materials no such chain takes, and
 // keep one unit of every base material carried, withdrawing one when none
-// is: what the buy store may list (#791); and withdraw the unwanted gear the
-// craft step crystallizes (workshopGearRows).
+// is: what the buy store may list (#791); withdraw the unwanted gear the
+// craft step crystallizes (workshopGearRows); and withdraw and keep the
+// planned exchange's crystals (the Crystal C batch, crystalExchange).
 func (b *Brain) workshopStock() WarehouseRequest {
 	keep := b.workshopKeep()
 	carried := b.craftStock()
@@ -495,6 +500,13 @@ func (b *Brain) workshopStock() WarehouseRequest {
 		}
 		if !shot {
 			crafts++
+		}
+	}
+	// The planned exchange's crystals (the Crystal C batch, crystalExchange)
+	// are carried to it: withdrawn, never deposited.
+	if o, ok := b.plannedExchange(); ok {
+		for i, n := range o.crystals {
+			takes[exchangeCrystals[i]] += n
 		}
 	}
 	var req WarehouseRequest
@@ -694,7 +706,9 @@ func (b *Brain) workshopScrolls() map[int32][]int32 {
 
 // wireWorkshop wraps the persona's keep hook (Holds) with the workshop's
 // (workshopHold), after the persona's own, and registers the store session
-// kinds' has-work predicates with the session selector.
+// kinds' has-work predicates with the session selector. The gear errand
+// wears neither a piece bought to crystallize (ws.bought) nor an
+// ingredient of the Crystal C batch (crystalExchange, #982).
 func (b *Brain) wireWorkshop() {
 	b.ws.sessions.register(storeSell, b.productWork)
 	b.ws.sessions.register(storeBuy, b.buyWork)
@@ -703,6 +717,7 @@ func (b *Brain) wireWorkshop() {
 	b.persona.Holds = func(w *World, it Item) Hold {
 		h := b.keptHold(w, it)
 		h.Keep = h.Keep || b.crystalLoot(it)
+		h.NoWear = h.NoWear || b.ws.bought[it.ObjectID] || b.batchGear(it.TemplateID)
 		return h
 	}
 }
@@ -726,9 +741,18 @@ func (b *Brain) keptHold(w *World, it Item) Hold {
 // merchant's sale of junk (SellAt), a store sale nor the overweight drop
 // takes the looted D-grade piece before the town spell's craft step,
 // which crystallizes it unless the gear errand wears it next
-// (unwantedGear): crystallizing is the workshop's only Crystal D source,
-// the Soulshot D craft's (docs/crafter-market.md section 4).
+// (unwantedGear): crystallizing is the workshop's only Crystal D and C
+// source, the Soulshot D craft's (docs/crafter-market.md section 4). A
+// planned exchange's gear ingredient (exchangeKeeps: the Crystal C batch's
+// swords, #982) is kept for the exchange, not to crystallize.
 func (b *Brain) crystalLoot(it Item) bool {
+	return b.crystalWorth(it) && !b.exchangeKeeps(it.TemplateID)
+}
+
+// crystalWorth is crystalLoot but for the planned exchange: gear item it's
+// crystals worth more than it at the bot's Crystallize level
+// (worthCrystallizing) and no customer asking for it on the market board.
+func (b *Brain) crystalWorth(it Item) bool {
 	if !b.workshops() {
 		return false
 	}

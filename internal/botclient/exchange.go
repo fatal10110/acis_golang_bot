@@ -77,6 +77,9 @@ type exchangeOffer struct {
 	// cost is the product's price in the gear plan: spend, and the
 	// crystals carried at their opportunity cost (heldCrystalCost).
 	cost int64
+	// batch marks the workshop's Crystal C batch (crystalExchange, #982):
+	// a dual made to crystallize, no gear plan's piece.
+	batch bool
 }
 
 // fromStores reports whether the market errand still buys some of o's
@@ -262,10 +265,19 @@ func (b *Brain) viaExchange(id int32) bool {
 }
 
 // plannedExchange is the offer of the first piece of the gear plan the bot
-// gets at an exchange list (viaExchange), false for none. While a plan is
-// being made (gearState.planning: the plan's inputs ask the keep set) it
-// reads the last plan kept instead of planning again.
+// gets at an exchange list (viaExchange), else a workshop's Crystal C batch
+// (crystalExchange, #982), false for none. While a plan is being made
+// (gearState.planning: the plan's inputs ask the keep set) it reads the
+// last plan kept instead of planning again.
 func (b *Brain) plannedExchange() (exchangeOffer, bool) {
+	if o, ok := b.gearExchange(); ok {
+		return o, true
+	}
+	return b.crystalExchange()
+}
+
+// gearExchange is plannedExchange's gear plan piece.
+func (b *Brain) gearExchange() (exchangeOffer, bool) {
 	if !b.exchangeable() {
 		return exchangeOffer{}, false
 	}
@@ -438,14 +450,21 @@ func (r *exchangeErrand) sent(a Action, now time.Time) {
 }
 
 // exchangeReady is the planned exchange the bot trades for now
-// (plannedExchange): every ingredient carried unworn, and the row's adena,
-// when it takes any, paid from the adena past the gear tier's floor. A row
-// taking no adena is ready whatever the bot carries: the floor guards
-// spending, and the exchange spends none.
+// (plannedExchange): every ingredient carried unworn, its crystals too (the
+// Crystal C batch's Crystal D comes from the workshop's own sources,
+// crystalDLack, not a store), and the row's adena, when it takes any, paid
+// from the adena past the gear tier's floor. A row taking no adena is ready
+// whatever the bot carries: the floor guards spending, and the exchange
+// spends none.
 func (b *Brain) exchangeReady() (exchangeOffer, bool) {
 	o, ok := b.plannedExchange()
 	if !ok || len(o.buy) > 0 || o.fromStores() || o.spend > 0 && o.spend > int64(b.carried(adenaID))-b.floor(tierGear) {
 		return exchangeOffer{}, false
+	}
+	for i, n := range o.crystals {
+		if b.carriedLoose(exchangeCrystals[i]) < n {
+			return exchangeOffer{}, false
+		}
 	}
 	return o, true
 }

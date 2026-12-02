@@ -17,8 +17,9 @@ const (
 	// each at most at its reference price, and its recipe targets' scrolls,
 	// each at most at the target's capped value (want.most), never
 	// MarketPolicy.MaxOverReference, in the market errand (workshopWants);
-	// and its shot crafts' ore a spawned merchant sells, in the shop errand
-	// (workshopOre, #879); above the reserve floor.
+	// and in the shop errand the D-grade gear a spawned merchant sells to
+	// crystallize while it lacks Crystal D (crystalGearWants, #981), then
+	// its shot crafts' ore (workshopOre, #879); above the reserve floor.
 	tierWorkshop
 	// tierProject is the open recipe project's base materials once a known
 	// workshop covers its chain (projectLacks, docs/crafter-market.md 7.4,
@@ -55,7 +56,8 @@ type want struct {
 	// tier's cap (a workshop recipe scroll's capped value, offerCap).
 	most int64
 	// ingredient marks gear bought as an ingredient of the planned
-	// exchange (exchangeWants): it fills no slot of its own.
+	// exchange (exchangeWants) or to crystallize (crystalGearWants): it
+	// fills no slot of its own.
 	ingredient bool
 	// rider marks a want that makes no visit due on its own (dueWants):
 	// it is bought only in a visit another want makes due.
@@ -91,7 +93,8 @@ func (b *Brain) floor(t tier) int64 {
 // restocks of its class under their minimum, in persona order, then
 // shotWants, supplyWants, arrowWants, reagentWants, extraWants and
 // raiseScrollWants), then the
-// workshop tier (the shot crafts' ore, workshopOre), then the project tier
+// workshop tier (the D-grade gear to crystallize, crystalGearWants, then
+// the shot crafts' ore, workshopOre), then the project tier
 // (the open recipe project's base materials merchants sell, projectLacks),
 // then the gear tier (gearWants, then dyeWants), then the chain tier (the
 // workshop chain's base materials merchants sell, chainLacks), then, with
@@ -131,6 +134,11 @@ func (b *Brain) wants(comfort bool) []want {
 	add(tierSupplies, b.extraWants())
 	for _, r := range b.raiseScrollWants() {
 		out = append(out, want{buyRow: r, tier: tierSupplies, rider: true})
+	}
+	// The D-grade gear to crystallize goes before the shot crafts' ore: the
+	// workshop plans no ore for a shot without its crystal (#981).
+	for _, r := range b.crystalGearWants() {
+		out = append(out, want{buyRow: r, tier: tierWorkshop, ingredient: true})
 	}
 	add(tierWorkshop, b.workshopOre())
 	add(tierProject, b.projectLacks(true))
@@ -187,6 +195,18 @@ func (b *Brain) dueWants(anyAdena bool) []want {
 	return out
 }
 
+// piece reports whether id is a weapon or armor template (wearable, or
+// one that crystallizes), which never stacks: merchants sell it a row a
+// unit (buyRows).
+func (b *Brain) piece(id int32) bool {
+	m := b.cfg.Travel
+	if m == nil || m.stackable[id] {
+		return false
+	}
+	_, gear := m.gear[id]
+	return gear || m.crystals[id].count > 0
+}
+
 // buyRows is the purchase from window l, the budget spent tier by tier:
 // per wanted item it sells at a price, as many as the window's stock and
 // the adena past the tier's floor allow, the project tier's rows together
@@ -196,7 +216,8 @@ func (b *Brain) dueWants(anyAdena bool) []want {
 // a piece of the planned set (gearGoal) only with the rest of the set
 // still paid at its cheapest base price, wherever it is sold (but for a
 // piece of the slot the open project's product fills, unsaved); a whole
-// row in full only, leaving its keep. The
+// row in full only, leaving its keep; a piece (a weapon or armor) a row a
+// unit. The
 // comfort tier is skipped while the visit saves for the gear goal, or in
 // the grade jump's window for the jump goal (jumpGoal, saves), never for a
 // piece of the slot the open project's product fills (unsaved), and tops
@@ -252,6 +273,13 @@ func (b *Brain) buyRows(l BuyList) []buyRow {
 			n = min(n, int64(it.Count))
 		}
 		n = min(n, (int64(l.Money)-spent-b.floor(t)-rest-w.keep)/int64(it.Price))
+		// The server refuses a row of more than one of a non-stackable item
+		// (merchant.Service.Buy, BuyQuantityExceeded): a piece goes a row a
+		// unit, as many as the request's rows still allow.
+		piece := b.piece(w.Item)
+		if piece {
+			n = min(n, int64(shopMaxRows-len(rows)))
+		}
 		if w.tier == tierProject {
 			if share < 0 {
 				share = b.projectShare(int64(l.Money) - spent - b.floor(tierProject))
@@ -266,7 +294,13 @@ func (b *Brain) buyRows(l BuyList) []buyRow {
 		}
 		bought[slot] = true
 		spent += n * int64(it.Price)
-		rows = append(rows, buyRow{Item: w.Item, Count: int32(n)})
+		if piece {
+			for range n {
+				rows = append(rows, buyRow{Item: w.Item, Count: 1})
+			}
+		} else {
+			rows = append(rows, buyRow{Item: w.Item, Count: int32(n)})
+		}
 		if slot == slotWeapon {
 			r, ok := b.arrowRow(b.cfg.Travel.arrows[w.Item])
 			if ok && !slices.ContainsFunc(wants, func(x want) bool { return x.Item == r.Item }) {

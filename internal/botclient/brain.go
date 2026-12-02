@@ -935,6 +935,10 @@ func (b *Brain) handle(batch []Event, now time.Time) error {
 		case BuyList, SellList, ItemList, InventoryUpdate:
 			if _, ok := ev.(ItemList); ok {
 				b.answerInspect(now, false)
+				// The server answers a RequestBuyItem with an ItemList
+				// (network/merchant.go), which drains the queued
+				// InventoryUpdate.
+				b.noteShopGear()
 			}
 			b.shadowSeen(ev, now)
 			if u, ok := ev.(InventoryUpdate); ok {
@@ -942,6 +946,7 @@ func (b *Brain) handle(batch []Event, now time.Time) error {
 				b.shadowInventory(u)
 				b.exchangeInventory(u)
 				b.buyInventory()
+				b.noteShopGear()
 			}
 			b.dyeSettled()
 			b.shopEvent(ev)

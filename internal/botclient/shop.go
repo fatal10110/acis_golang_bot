@@ -369,6 +369,7 @@ func (b *Brain) ruleShop(now time.Time) (Action, bool) {
 	}
 	if l := sh.buyList; l != nil {
 		if rows := b.buyRows(*l); len(rows) > 0 {
+			b.noteShopBuy(rows)
 			return Action{kind: actBuyItem, payload: botwire.EncodeRequestBuyItem(l.ListID, rows), object: v.obj}, true
 		}
 		sh.buyList = nil

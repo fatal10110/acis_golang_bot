@@ -82,7 +82,7 @@ teleport, fishing, pet, newbie, quest-reward or manor goods (002, 003, 009, 010,
 | One-handed D weapons for 1001 | Spawned weaponsmiths sell Saber (449,900), Bastard Sword and Artisan's Sword (708,400), Crimson Sword and Elven Sword (1,063,700), Sword of Revolution (1,540,000). Spinebone Sword, Knight's Sword and Elven Long Sword are on no spawned list. | `D/buyLists.xml` |
 | C weapons for the C×C duals of 1001 | None from merchants; M15 stores or drops. | `D/buyLists.xml` |
 | Crystal D (1458) | No spawned seller (list 5720 is the unspawned Sales Cat 31075, 300534 the GM shop) and no monster drops it. Only crystallizing D gear: buying D gear at merchants and crystallizing costs about 605 adena per crystal (Brigandine Gaiters 205,700 → 340); crystallizing a looted D piece gives up its NPC sale, at best about 275 adena per crystal. Only an Artisan or Warsmith crystallizes. | `D/buyLists.xml`; `D/npcs/*.xml`; `internal/botclient/crystallize.go` |
-| Crystal C (1459) | No spawned seller and no merchant-sold C gear: only crystallizing looted C gear (Warsmith), about 1,250 adena of forgone sale per crystal. M15 sells it from workshops (CM10 #789). | [`crafter-market.md`](crafter-market.md) "Datapack facts", "Gaps" |
+| Crystal C (1459) | No spawned seller and no merchant-sold C gear: only crystallizing looted C gear (Warsmith), about 1,250 adena of forgone sale per crystal. Or a C dual of 1001 made from merchant D swords and crystallized, about 2,755 adena a crystal with its Crystal D (#982). M15 sells it from workshops (CM10 #789). | [`crafter-market.md`](crafter-market.md) "Datapack facts", "Gaps" |
 
 Worked prices, as a bot would pay them:
 
@@ -242,6 +242,15 @@ permanent upgrade (each re-equip costs a minute).
   1001's blacksmiths in most towns) whose gatekeepers take the bot there for the least adena, the
   fare paid from the adena past the gear floor (`exchangeTown`, #925); none while the exchange
   rests.
+- **1001 as a crystal source (#982).** A Warsmith's workshop (no DUAL class, so `dualsOn` is off
+  for it) short of Crystal C plans one row of 1001 as a batch (`crystalExchange`,
+  [`crafter-market.md`](crafter-market.md) section 4, "Crystal C supply"): the C dual cheapest
+  per Crystal C (its Crystal D counted at about 605 a crystal) from two D swords spawned merchants
+  sell and Crystal D, crystallized at its next
+  craft step rather than worn. It runs through the same planned exchange: `exchangeWants` buys the
+  swords, the keep set holds them and the crystals, `exchangeReady` waits for every ingredient,
+  the crystals too, carried unworn, and the errand and trip are unchanged. Its Crystal D comes
+  from the workshop's own sources, never a store.
 - **As built (MS6, #891, `internal/e2e/multisell_live_test.go`).** Two live scenarios on the
   shared stack, inside the harness GM scope (no new command). `TestLiveShadowRental`: a level 46
   Human Fighter wearing a Short Sword, given Expertise C and 150,000 adena, recalled in front of
