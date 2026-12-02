@@ -126,16 +126,22 @@ func cleared(c *Candidate, pt *Party) bool {
 // partyPreset reports a preset that takes part in bot parties.
 func partyPreset(preset string) bool { return preset == PresetFarmer || preset == PresetSupport }
 
-// offOnPurpose reports a bot made ineligible on purpose: mode off, a preset out of farmer and
-// support, a standing or whispered order.
+// partyBot reports c a bot that takes part in bot parties: a farmer or support, or a pvp bot
+// stranded or carried (#957), which grouping takes only to carry it (carries) and none leads.
+func partyBot(c *Candidate) bool {
+	return partyPreset(c.Preset) || c.Preset == PresetPvP && (c.Stranded || c.Carried)
+}
+
+// offOnPurpose reports a bot made ineligible on purpose: mode off, out of the party bots
+// (partyBot), a standing or whispered order.
 func offOnPurpose(c *Candidate) bool {
-	return c.Mode == ModeOff || !partyPreset(c.Preset) || c.Order != "" || c.Whispered
+	return c.Mode == ModeOff || !partyBot(c) || c.Order != "" || c.Whispered
 }
 
 // leftPin reports a pinned bot that leaves its pin: its delivered slot reads empty with PartyLeft
-// left, or the panel set it off or out of farmer and support.
+// left, or the panel set it off or out of the party bots (partyBot).
 func leftPin(c *Candidate, pt *Party) bool {
-	return c.Mode == ModeOff || !partyPreset(c.Preset) || cleared(c, pt) && c.PartyLeft == LeftLeft
+	return c.Mode == ModeOff || !partyBot(c) || cleared(c, pt) && c.PartyLeft == LeftLeft
 }
 
 // online is the candidate of account online in the world, nil for none.

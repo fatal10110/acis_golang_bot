@@ -10,10 +10,12 @@ import (
 	"time"
 )
 
-// Presets that take part in bot parties (D26): a farmer is Damage and leads, a support joins.
+// Presets that take part in bot parties (D26): a farmer is Damage and leads, a support joins. A
+// pvp bot takes part only to be carried out stranded (#957): a member, never a leader.
 const (
 	PresetFarmer  = "farmer"
 	PresetSupport = "support"
+	PresetPvP     = "pvp"
 )
 
 // ModeOff is the registry party mode that keeps a bot out of auto parties and pins.
@@ -124,6 +126,9 @@ type Candidate struct {
 	// Stranded is botclient.Status.Stranded: in no party, the bot has no spot of its level in
 	// walking reach and no trip its adena pays (#946). Grouping carries it first.
 	Stranded bool
+	// Carried is botclient.Status.Carried: in a party it joined stranded (#946), which carries
+	// it until the party ends. It keeps a carried pvp bot in its party (#957).
+	Carried bool
 	// Slot is the party slot (botclient.Status.Party), PartyLeft why the bot cleared it itself.
 	Slot      string
 	PartyLeft string

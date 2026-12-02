@@ -161,12 +161,12 @@ func (b *Brain) walkReach(at, to Point) bool {
 }
 
 // arenaReady reports whether an arena trip may start at now: the bot farms
-// at its spot, leads no party nor follows one, is out of combat, has no
-// karma (everyone's target there, docs/pvp/karma.md) and is on no other
-// trip.
+// at its spot, leads no party nor follows one, is carried by none (#957),
+// is out of combat, has no karma (everyone's target there,
+// docs/pvp/karma.md) and is on no other trip.
 func (b *Brain) arenaReady(now time.Time) bool {
 	v := &b.spot
-	return v.farming() && v.arrived && !b.inBotParty() && !b.world.Self.InCombat && b.world.Self.Karma == 0 &&
+	return v.farming() && v.arrived && !b.inBotParty() && !b.partyStrand.carried && !b.world.Self.InCombat && b.world.Self.Karma == 0 &&
 		!b.supplyTrip.active() && !b.trip.v.active() && b.duel(now).Phase == DuelIdle
 }
 

@@ -53,8 +53,11 @@ above it *carries* it: at every pick of that group (healer, third member) it com
 nearer candidate, and it may stand as far as `MaxSpread` (5, the party's exp band) below every bot
 member instead of `Band` (3). Step 2 takes such a candidate first, then a Support candidate, then a
 healerless Damage one. So "higher level" is the leader's level above the stranded bot's, within the
-spread that keeps the party whole ([breaks](organizer.md#breaks-and-drops)). Only the `farmer` and
-`support` presets take part; a stranded `pvp` bot gets out by the rooms.
+spread that keeps the party whole ([breaks](organizer.md#breaks-and-drops)). The `farmer` and
+`support` presets take part, and a `pvp` bot only while stranded or carried (#957, owner decision
+on #946/#947: stranded bots get out through a party): grouping takes one only as a candidate a
+group carries, it leads none and is no healer, and its party keeps it while `Status.Carried` holds
+(in the party it joined stranded, it is no longer `Stranded`).
 
 At most `FormPerPass` (2) new parties a pass, the first groups in that order; a Damage candidate
 whose group waits is neither healerless nor a third meanwhile. A fill takes one member a pass in

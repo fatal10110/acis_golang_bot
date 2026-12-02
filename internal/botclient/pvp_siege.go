@@ -459,10 +459,11 @@ func (b *Brain) ruleSiegeLeave(now time.Time) (Action, bool) {
 // then it walks into that castle's battlefield on foot (the castle towns'
 // gatekeepers refuse a trip there while the siege runs) and holds every
 // later rule inside it while it takes part ("siege fight" fights). No list
-// holding its clan, or no way in, and it takes no part.
+// holding its clan, or no way in, and it takes no part. A bot its party
+// carries (#957) takes none either: its party leads it.
 func (b *Brain) ruleSiege(now time.Time) (Action, bool) {
 	s, self := &b.pvp.siege, &b.world.Self
-	if !b.siegeOn() || self.Dead || b.inOlympiad(now) || b.inDuel(now) {
+	if !b.siegeOn() || b.partyStrand.carried || self.Dead || b.inOlympiad(now) || b.inDuel(now) {
 		return Action{}, false
 	}
 	if s.castle == 0 {

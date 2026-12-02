@@ -21,7 +21,8 @@ stayed there.
 
 - **It never registers.** A bot sends no 0xa4 or 0xa5: it is a member of a player's clan (D20),
   never its leader, and holds no siege privilege unless a player grants it; registering stays the
-  clan leader's call. It takes part only when its clan is registered and the siege runs.
+  clan leader's call. It takes part only when its clan is registered and the siege runs, and
+  never while a party carries it ([stranding](../parties/rooms.md#stranding), #957).
 - **Telling 283 and 284 apart.** By position (X2's zone reader): inside an arena polygon they are
   the arena's; inside a siege polygon they mean that siege runs (from 283 to 284 or the siege's
   end); inside an Olympiad stadium during a match they are the stadium's ([Olympiad](olympiad.md));

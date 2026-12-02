@@ -83,7 +83,8 @@ moves there (#933, after #915; code `internal/botclient/partystrand.go`).
   (`noSpotNone`, `noSpotRoute` when every far walk was unsafe) or none on the map that fits it
   (`noSpotUnfit`); `Status.Stranded`. It gets out through a party (#946, owner decision): it
   volunteers for the rooms whatever its role and lists at once, and the organizer gives it first to a
-  bot party whose leader is above it ([composition](composition.md#grouping)). With no party it
+  bot party whose leader is above it ([composition](composition.md#grouping)), a `pvp` bot too
+  (#957). With no party it
   stays in town, alive, its reason on the panel (`no_spot`).
 - **Carried.** A bot that joins a party stranded (on the party window that puts it in one) is
   carried until that party ends (a leader change resets the party windows, `PartySmallWindowDeleteAll`
@@ -92,7 +93,11 @@ moves there (#933, after #915; code `internal/botclient/partystrand.go`).
   for its spot pick (`carrying`): the party skips the jump the broke member cannot pay (the
   gatekeeper takes each member's own fee, `gatekeeper.go` `Teleport`) and farms what it walks to,
   the spots of its band or its own level in reach. The carry is shared through the process's claim
-  table (`PartyClaims.carried`, by character name) for the leader to read. A room's leader level is
+  table (`PartyClaims.carried`, by character name) for the leader to read, and reaches the organizer
+  as `Status.Carried` (in the party, #957), which keeps a carried `pvp` member in its bot party.
+  While carried a bot starts no hunt, own challenge, duel, arena trip or siege, and answers every
+  duel no: its PvP rules would pull it away from the party leading it out (#957). It still fights
+  back. A room's leader level is
   not in `PartyMatchList`; the room's range, which the server enforces, is the player's band.
 - **Stay.** A living member of any party below its leader's level (by the party window) and not carried, whose
   leader is no GM it knows, leaves the party once the leader stands, in sight or at its last
