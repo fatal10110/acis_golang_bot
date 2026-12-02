@@ -99,8 +99,9 @@ moves there (#933, after #915; code `internal/botclient/partystrand.go`).
   and hands the missing adena over by one trade: one adena row, its confirm first; the member
   accepts only its giver's request, offers nothing, takes adena only and confirms after it (both
   within the server's 150, `network/trade.go` `handleTradeDone`). Once every carried member holds the
-  fees the party jumps together. A debt nobody takes in 15 s, a refused or unsettled trade, or a call
-  not paid in 2 min ends the trip: for 10 min the leader plans none and takes the far walk to a spot
+  fees the party jumps together. A giver hands the debts over one after another, so a debt nobody
+  takes in 15 s while no giver holds one unsettled (the wait restarts at each settled fare), a
+  refused or unsettled trade, or a call not paid in 2 min a debt ends the trip: for 10 min the leader plans none and takes the far walk to a spot
   of the band on a route safe for its lowest member (`claimFar`), else farms what is in reach.
   Pacing: one trade request per debt (the server's request slot, 15 s, bounds its answer), one add
   and one confirm a side, at most one call per 10 min after a failure. The carry and each carried

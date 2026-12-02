@@ -13,8 +13,8 @@ import "time"
 // nothing. The giver keeps the trip's fees for itself and its own way back
 // from the landing (wayBack). Once every carried member holds the fees the
 // party jumps together (partyTripEvent asks a carried member the fee only).
-// A debt nobody takes in fareClaimWait, a trade that fails, or a call not
-// paid in fareWait ends the trip: the leader plans none for fareRetry and
+// A debt nobody takes in fareClaimWait while no giver hands a fare over,
+// a trade that fails, or a call not paid in fareWait a debt ends the trip: the leader plans none for fareRetry and
 // takes the far walk on a route safe for its lowest member (claimFar).
 //
 // Pacing: one trade request per debt, sent within inviteArrive of the
@@ -27,10 +27,12 @@ import "time"
 
 const (
 	// fareClaimWait is how long a fare call waits for a bot of the party to
-	// take a debt.
+	// take a debt while no giver hands a fare over: a giver takes the next
+	// debt once its hand-over settled, so the wait restarts then.
 	fareClaimWait = 15 * time.Second
-	// fareWait bounds a fare call: the giver's walk to the receiver, its
-	// request's answer (tradeRequestTimeout) and the trade.
+	// fareWait bounds a fare call per debt it calls: the giver's walk to
+	// the receiver, its request's answer (tradeRequestTimeout) and the
+	// trade, one hand-over after another (a live hand-over took 37 s).
 	fareWait = 2 * time.Minute
 	// fareRetry is how long the leader plans no gatekeeper trip after a fare
 	// call failed: its party takes the far walk.
@@ -132,18 +134,23 @@ func (c *PartyClaims) settleFare(name string, giver int32, paid bool) {
 	}
 }
 
-// fareState reports whether one of leader's debts failed and whether one
-// is untaken.
-func (c *PartyClaims) fareState(leader string) (failed, untaken bool) {
+// fareState reports whether one of leader's debts failed, whether one is
+// untaken, whether one is in a giver's hands, taken and not settled, and
+// how many are paid.
+func (c *PartyClaims) fareState(leader string) (failed, untaken, busy bool, paid int) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	for _, d := range c.fares {
 		if d.leader == leader {
 			failed = failed || d.failed
 			untaken = untaken || d.giver == 0
+			busy = busy || d.giver != 0 && !d.paid && !d.failed
+			if d.paid {
+				paid++
+			}
 		}
 	}
-	return failed, untaken
+	return failed, untaken, busy, paid
 }
 
 // dropFares drops leader's debts, or the one owed to name with name set.
@@ -182,9 +189,10 @@ func (b *Brain) purseTick() {
 // it for the fares of its carried members (#970): it calls, once a trip,
 // the fare of each living carried bot member whose adena is short of the
 // trip's fees (fareShorts), and holds until each holds them. A debt nobody
-// takes in fareClaimWait, one whose trade failed, or a call not paid in
-// fareWait ends the trip, and the leader plans none for fareRetry
-// (claimSpot takes the far walk, claimFar).
+// takes in fareClaimWait while no giver hands a fare over (a giver hands
+// the debts over one after another), one whose trade failed, or a call
+// not paid in fareWait a debt ends the trip, and the leader plans none for
+// fareRetry (claimSpot takes the far walk, claimFar).
 func (b *Brain) fareHold(now time.Time) bool {
 	tr, c := &b.trip, b.cfg.PartyClaims
 	if tr.follow || c == nil || !b.leadsBotParty() || !b.carrying() {
@@ -197,12 +205,12 @@ func (b *Brain) fareHold(now time.Time) bool {
 		if !tr.fareAt.IsZero() {
 			b.log.Info("party fare: carried members hold the trip's fees", "price", price)
 			c.dropFares(self, "")
-			tr.fareAt = time.Time{}
+			tr.fareAt, tr.fareIdle, tr.fares, tr.farePaid = time.Time{}, time.Time{}, 0, 0
 		}
 		return false
 	}
 	if tr.fareAt.IsZero() {
-		tr.fareAt = now
+		tr.fareAt, tr.fareIdle, tr.fares = now, now, len(shorts)
 		for _, d := range shorts {
 			d.leader, d.price, d.at = self, price, tr.goal
 			if d.at == (Point{}) {
@@ -213,8 +221,12 @@ func (b *Brain) fareHold(now time.Time) bool {
 		}
 		return true
 	}
-	failed, untaken := c.fareState(self)
-	if since := now.Sub(tr.fareAt); failed || untaken && since >= fareClaimWait || since >= fareWait {
+	failed, untaken, busy, paid := c.fareState(self)
+	if busy || paid != tr.farePaid {
+		tr.fareIdle, tr.farePaid = now, paid
+	}
+	idle := untaken && !busy && now.Sub(tr.fareIdle) >= fareClaimWait
+	if failed || idle || now.Sub(tr.fareAt) >= fareWait*time.Duration(tr.fares) {
 		b.log.Info("party fare: no bot of the party pays the fare, far walk", "failed", failed, "untaken", untaken,
 			"price", price, "adena", b.adena())
 		c.dropFares(self, "")

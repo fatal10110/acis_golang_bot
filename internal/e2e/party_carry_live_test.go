@@ -2,6 +2,7 @@ package e2e
 
 import (
 	"fmt"
+	"slices"
 	"testing"
 	"time"
 
@@ -192,18 +193,28 @@ func TestLiveStrandedCarry(t *testing.T) {
 	})
 	t.Logf("%s holds the fare: %d adena", mystic.name, mystic.carries(adena))
 
-	var spot string
+	var (
+		spot  string
+		level int
+	)
 	waitForBy(t, ctx, mystic.name+" at a spot of its level with "+leader.name, time.Now().Add(carryFarmBound), func() bool {
 		alive()
 		ls, ms := leader.bot.Status(), mystic.bot.Status()
-		spot = ls.Spot
+		spot, level = ls.Spot, int(ms.Level)
 		return spot != "" && !within(ms.Position, gludioLanding, carryAway) && within(ms.Position, ls.Position, carryNear)
 	})
-	for _, s := range spots.Statuses() {
-		if s.Name == spot {
-			t.Logf("%s farms %s (levels %d-%d, aggressive %d) with %s", mystic.name, spot, s.MinLevel, s.MaxLevel, s.AggroLevel, leader.name)
-		}
+	// The spot is the mystic's, not one of the leader's level the party
+	// would hold without it (claimOwn).
+	all := spots.Statuses()
+	i := slices.IndexFunc(all, func(s botclient.SpotStatus) bool { return s.Name == spot })
+	if i < 0 {
+		t.Fatalf("%s's spot %q is not in the spot table", leader.name, spot)
 	}
+	s := all[i]
+	if level < s.MinLevel || level > s.MaxLevel {
+		t.Fatalf("%s farms %s (levels %d-%d) with %s: not a spot of its level %d", mystic.name, spot, s.MinLevel, s.MaxLevel, leader.name, level)
+	}
+	t.Logf("%s, level %d, farms %s (levels %d-%d, aggressive %d) with %s", mystic.name, level, spot, s.MinLevel, s.MaxLevel, s.AggroLevel, leader.name)
 
 	end := time.Now().Add(carryHold)
 	waitForBy(t, ctx, mystic.name+" farms carried for "+carryHold.String(), end.Add(time.Minute), func() bool {

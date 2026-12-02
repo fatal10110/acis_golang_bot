@@ -506,12 +506,15 @@ type travelTrip struct {
 	// price is the planned path's fees, all its teleports' (planPath), 0
 	// for a trip planned otherwise, and goal where the path ends: the spot
 	// it heads for, or the town. fareAt is when the leader called its
-	// carried members' fares for the trip (fareHold, #970), zero before;
-	// unpaidUntil is when a leader whose fare call failed may plan a trip
-	// again (claimSpot).
-	price               int64
-	goal                Point
-	fareAt, unpaidUntil time.Time
+	// carried members' fares for the trip (fareHold, #970), zero before,
+	// fares how many it called, farePaid how many it saw paid, and fareIdle
+	// when it last saw a giver hold one unsettled or one paid (the call,
+	// before any); unpaidUntil is when a leader whose fare call failed may
+	// plan a trip again (claimSpot).
+	price                         int64
+	goal                          Point
+	fares, farePaid               int
+	fareAt, fareIdle, unpaidUntil time.Time
 }
 
 // end ends the trip at now; a positive shunFor leaves its gatekeeper alone
@@ -521,7 +524,8 @@ func (tr *travelTrip) end(now time.Time, shunFor time.Duration) {
 		tr.shunned.set(tr.gk, now.Add(shunFor))
 	}
 	tr.v, tr.step, tr.dest, tr.link, tr.endedAt, tr.onward = npcVisit{}, tripTalk, destination{}, "", now, 0
-	tr.follow, tr.gatherSince, tr.price, tr.goal, tr.fareAt = false, time.Time{}, 0, Point{}, time.Time{}
+	tr.follow, tr.gatherSince, tr.price, tr.goal = false, time.Time{}, 0, Point{}
+	tr.fareAt, tr.fareIdle, tr.fares, tr.farePaid = time.Time{}, time.Time{}, 0, 0
 }
 
 // sent records a packet of the trip that went out at now.
