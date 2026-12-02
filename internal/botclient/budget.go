@@ -17,8 +17,9 @@ const (
 	// each at most at its reference price, and its recipe targets' scrolls,
 	// each at most at the target's capped value (want.most), never
 	// MarketPolicy.MaxOverReference, in the market errand (workshopWants);
-	// and its shot crafts' ore a spawned merchant sells, in the shop errand
-	// (workshopOre, #879); above the reserve floor.
+	// and in the shop errand the D-grade gear a spawned merchant sells to
+	// crystallize while it lacks Crystal D (crystalGearWants, #981), then
+	// its shot crafts' ore (workshopOre, #879); above the reserve floor.
 	tierWorkshop
 	// tierProject is the open recipe project's base materials once a known
 	// workshop covers its chain (projectLacks, docs/crafter-market.md 7.4,
@@ -55,7 +56,8 @@ type want struct {
 	// tier's cap (a workshop recipe scroll's capped value, offerCap).
 	most int64
 	// ingredient marks gear bought as an ingredient of the planned
-	// exchange (exchangeWants): it fills no slot of its own.
+	// exchange (exchangeWants) or to crystallize (crystalGearWants): it
+	// fills no slot of its own.
 	ingredient bool
 	// rider marks a want that makes no visit due on its own (dueWants):
 	// it is bought only in a visit another want makes due.
@@ -91,7 +93,8 @@ func (b *Brain) floor(t tier) int64 {
 // restocks of its class under their minimum, in persona order, then
 // shotWants, supplyWants, arrowWants, reagentWants, extraWants and
 // raiseScrollWants), then the
-// workshop tier (the shot crafts' ore, workshopOre), then the project tier
+// workshop tier (the D-grade gear to crystallize, crystalGearWants, then
+// the shot crafts' ore, workshopOre), then the project tier
 // (the open recipe project's base materials merchants sell, projectLacks),
 // then the gear tier (gearWants, then dyeWants), then the chain tier (the
 // workshop chain's base materials merchants sell, chainLacks), then, with
@@ -131,6 +134,11 @@ func (b *Brain) wants(comfort bool) []want {
 	add(tierSupplies, b.extraWants())
 	for _, r := range b.raiseScrollWants() {
 		out = append(out, want{buyRow: r, tier: tierSupplies, rider: true})
+	}
+	// The D-grade gear to crystallize goes before the shot crafts' ore: the
+	// workshop plans no ore for a shot without its crystal (#981).
+	for _, r := range b.crystalGearWants() {
+		out = append(out, want{buyRow: r, tier: tierWorkshop, ingredient: true})
 	}
 	add(tierWorkshop, b.workshopOre())
 	add(tierProject, b.projectLacks(true))

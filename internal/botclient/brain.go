@@ -942,6 +942,7 @@ func (b *Brain) handle(batch []Event, now time.Time) error {
 				b.shadowInventory(u)
 				b.exchangeInventory(u)
 				b.buyInventory()
+				b.noteShopGear()
 			}
 			b.dyeSettled()
 			b.shopEvent(ev)
