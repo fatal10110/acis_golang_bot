@@ -467,8 +467,28 @@ func (b *Brain) fareStep(giver bool, now time.Time) Action {
 		}
 		return tradeCancelAction()
 	}
-	if t.OwnOk || t.confirmed || len(t.Own) == 0 || !b.inTradeRange(t.PartnerID, now) {
+	if t.OwnOk || t.confirmed || len(t.Own) == 0 {
 		return Action{}
 	}
+	if !b.inTradeRange(t.PartnerID, now) {
+		return b.fareCloser(t.PartnerID, now)
+	}
 	return tradeConfirmAction()
+}
+
+// fareCloser walks the giver back within inviteArrive of its receiver,
+// which stands beyond the trade's range: a receiver that accepts while it
+// still walks after its leader ends its walk out of range, and the server
+// refuses a confirm past it (network/trade.go handleTradeDone) but cancels
+// no trade for a move. A receiver out of sight holds the giver until the
+// trade's timeout cancels it.
+func (b *Brain) fareCloser(partner int32, now time.Time) Action {
+	o := b.world.Objects[partner]
+	if o == nil {
+		return Action{}
+	}
+	if a, st := b.goTo(o.Position(now), inviteArrive, walkPlace, now); st == walkWalking {
+		return a
+	}
+	return Action{}
 }

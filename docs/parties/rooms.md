@@ -96,7 +96,9 @@ moves there (#933, after #915; code `internal/botclient/partystrand.go`).
   a debt on the claim table (`PartyClaims.fares`; no whisper, D29). A bot of the party with adena to
   spare past the path's fees and its own way back from the landing (`wayBack`), the leader first in
   practice, takes it (rule `fare`, ahead of `leader` and `follow`), walks within 100 of the member
-  and hands the missing adena over by one trade: one adena row, its confirm first; the member
+  and hands the missing adena over by one trade: one adena row, its confirm first (walking back
+  within 100 of a member that stands past the trade's range by then: the server cancels no trade
+  for a move, but refuses a confirm out of range); the member
   accepts only its giver's request, offers nothing, takes adena only and confirms after it (both
   within the server's 150, `network/trade.go` `handleTradeDone`). Once every carried member holds the
   fees the party jumps together. A giver hands the debts over one after another, so a debt nobody

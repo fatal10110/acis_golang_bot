@@ -147,3 +147,31 @@ func TestPartyFareOtherGiver(t *testing.T) {
 		})
 	}
 }
+
+// TestPartyFareGiverCloses checks the giver walks back within reach of a
+// receiver that ended its walk out of the trade's range (#970, live run
+// 5f2a978: the mystic accepted while it followed on and stood 315 off its
+// leader, which held its confirm until the trade timed out), and confirms
+// once in range.
+func TestPartyFareGiverCloses(t *testing.T) {
+	b := fareLeader(t, 5000, 200)
+	adenaRow := botwire.TradeItem{ObjectID: 1, TemplateID: adenaID, Count: 5000}
+	away := Point{X: 315}
+	runTrainerSteps(t, b, []trainerStep{
+		{name: "the call holds the trip", at: 2 * time.Second, wantRule: "travel"},
+		{name: "trade request", at: 3 * time.Second, wantRule: "fare", wantKind: actTradeRequest},
+		{
+			name: "adds the fare, the receiver walked on", at: 5 * time.Second,
+			events:   []Event{CharInfo{ObjectID: abelID, Name: "Abel", Pos: away, RunSpeed: 100, WalkSpeed: 50}, TradeStart{PartnerID: abelID, Items: []TradeItem{adenaRow}}},
+			wantRule: "prompt", wantKind: actTradeAdd, wantPayload: botwire.EncodeAddTradeItem(1, 800),
+		},
+		{
+			name: "out of range: walks to it", at: 6 * time.Second, events: []Event{TradeOwnAdd{Item: TradeItem{ObjectID: 1, TemplateID: adenaID, Count: 800}}},
+			wantRule: "prompt", wantKind: actMove, wantTo: away, wantWithin: inviteArrive,
+		},
+		{
+			name: "in range: confirms", at: 8 * time.Second, events: []Event{StopMove{ObjectID: selfID, Pos: Point{X: 250}}},
+			wantRule: "prompt", wantKind: actTradeConfirm, wantPayload: botwire.EncodeTradeDone(true),
+		},
+	})
+}
