@@ -1,8 +1,10 @@
 package botclient
 
 import (
+	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"math"
 	"slices"
 	"time"
@@ -85,6 +87,19 @@ const (
 	// lie for a walk the hierarchy cannot route to try the swimming cell
 	// planner: the hierarchy keeps out of water.
 	walkSwimNear = 1000
+	// swimDetourRatio and swimDetourMin are how much longer than the swim a
+	// follower's dry route must be, both at once, for the follower to swim
+	// instead (walker.swimAcross, #942): a swim is slower than a run and
+	// spends the breath, so a short or near-straight detour stays dry.
+	// Lengths are horizontal, the swim's dives not counted.
+	swimDetourRatio = 1.5
+	swimDetourMin   = 3000
+	// swimReweigh is how far the bot or its leader moves from where a
+	// follower's swim search last kept the dry route before the follower
+	// searches a swim again (walker.keptDry): a moving leader's follower
+	// plans again every segment, and a swim past one breath costs two cell
+	// searches of up to walkBudget cells each.
+	swimReweigh = 1000
 	// walkRetry is how long a walk that ended unreachable stays so for the
 	// same destination and purpose: a consumer asking again after it
 	// gives up gets a fresh walk.
@@ -270,6 +285,17 @@ type walker struct {
 	swamFrom location.Location
 	// meter measures the walk for the walking-efficiency metrics.
 	meter walkMeter
+	// weighed is the dry and the swim route length the last plan weighed
+	// for a follower (walker.swimAcross), zero when it weighed none: the
+	// follow plan's log line shows them.
+	weighed struct{ dry, swim float64 }
+	// keptDry is the standing point and destination of the last follow
+	// plan whose swim search kept the dry route (walker.swimAcross), set
+	// when ok. A new walk keeps it: a moving leader's every move starts one.
+	keptDry struct {
+		from, to location.Location
+		ok       bool
+	}
 	// asked is set when a decision called goTo, cleared at the start of
 	// each decision; wokeAt is when the walk wake last fired (walkWake).
 	asked  bool
@@ -564,7 +590,48 @@ func (b *Brain) planWalk(pos Point, now time.Time) (Action, bool) {
 		a, ok = b.planRoute(pos, now)
 	}
 	b.metrics.NavPlan(w.planOutcome(ok), b.clock.Now().Sub(start))
+	if w.purpose.follows() {
+		b.logFollowPlan(pos, ok)
+	}
 	return a, ok
+}
+
+// logFollowPlan logs, at debug, how a follower's plan from pos that just ran
+// ended (#942): the route's kind (dry or swim), its horizontal length and
+// its ratio to the straight line to the leader, with the dry and swim
+// lengths it weighed (walker.swimAcross); else unreachable with the reason,
+// or the /unstuck asked on isolated ground.
+func (b *Brain) logFollowPlan(pos Point, ok bool) {
+	if !b.log.Enabled(context.Background(), slog.LevelDebug) {
+		return
+	}
+	w := &b.walk
+	line := math.Sqrt(float64(horizontal2(pos, w.dest)))
+	args := []any{"from", pos, "to", w.dest, "straight", int(math.Round(line))}
+	switch {
+	case ok:
+		route := make([]location.Location, len(w.planned))
+		for i, p := range w.planned {
+			route[i] = toLoc(p)
+		}
+		kind := "dry"
+		if w.plan.LongestSwim(route) > 0 {
+			kind = "swim"
+		}
+		n := routeLength(route)
+		args = append(args, "kind", kind, "length", int(math.Round(n)))
+		if line > 0 {
+			args = append(args, "ratio", math.Round(100*n/line)/100)
+		}
+		if w.weighed.dry > 0 {
+			args = append(args, "weighed_dry", int(math.Round(w.weighed.dry)), "weighed_swim", int(math.Round(w.weighed.swim)))
+		}
+	case w.status == walkUnreachable:
+		args = append(args, "kind", "unreachable", "reason", w.reason)
+	default:
+		args = append(args, "kind", "unstuck")
+	}
+	b.log.Debug("follow plan", args...)
 }
 
 // joinAreas is the planner area holding the columns a or c holds, nil when
@@ -624,6 +691,7 @@ func (b *Brain) planRoute(pos Point, now time.Time) (Action, bool) {
 		return Action{}, false
 	}
 	w.pins.Current = cur
+	w.weighed.dry, w.weighed.swim = 0, 0
 	// The door count is read before the search reads the door state, so a
 	// door toggled while it runs leaves the route's segments to be checked.
 	doors := w.nav.doorChanges()
@@ -686,6 +754,11 @@ func (b *Brain) planRoute(pos Point, now time.Time) (Action, bool) {
 			route, err, hier = r, nil, false
 		}
 	}
+	if hier && err == nil {
+		if r, ok := w.swimAcross(from, route); ok {
+			route, hier = r, false
+		}
+	}
 	switch {
 	case errors.Is(err, nav.ErrDoor):
 		w.unreachable(reasonDoor)
@@ -738,6 +811,63 @@ func (w *walker) swimRoute(from location.Location) ([]location.Location, bool) {
 	}
 	route, err := w.plan.Route(from, to)
 	return route, err == nil && len(route) >= 2
+}
+
+// swimAcross is the swimming planner's route for a follower whose dry route
+// dry goes far around water to the leader, a river with a far bridge: the
+// hierarchy keeps out of water, so it finds a dry way of any length first.
+// The swim wins when one breath covers each stretch of it (Planner.Route,
+// swimRoute) and dry is both swimDetourRatio times and swimDetourMin units
+// longer than it (swimPays), lengths measured horizontally. A swim is never
+// shorter than the straight line, so a dry route that does not pay against
+// the straight line skips the swim search: a moving leader's follower
+// plans again every segment, and a failed search spends walkBudget cells;
+// nor is it searched again near where one kept the dry route (keptDry).
+// Any other walk keeps its dry route (docs/navigation.md, "Swimming").
+func (w *walker) swimAcross(from location.Location, dry []location.Location) ([]location.Location, bool) {
+	if !w.purpose.follows() || len(dry) < 2 {
+		return nil, false
+	}
+	d := routeLength(dry)
+	if !swimPays(d, horizontalDist(dry[0], dry[len(dry)-1])) {
+		return nil, false
+	}
+	to, k := toLoc(w.dest), &w.keptDry
+	if k.ok && horizontalDist(k.from, from) < swimReweigh && horizontalDist(k.to, to) < swimReweigh {
+		return nil, false
+	}
+	swim, ok := w.swimRoute(from)
+	// Past one breath the planner falls back to a dry cell route: no swim.
+	if ok && w.plan.LongestSwim(swim) > 0 {
+		s := routeLength(swim)
+		w.weighed.dry, w.weighed.swim = d, s
+		if swimPays(d, s) {
+			k.ok = false
+			return swim, true
+		}
+	}
+	k.from, k.to, k.ok = from, to, true
+	return nil, false
+}
+
+// swimPays reports whether a dry route dry units long is long enough past a
+// swim swim units long for a follower to swim (walker.swimAcross).
+func swimPays(dry, swim float64) bool {
+	return dry >= swimDetourRatio*swim && dry-swim >= swimDetourMin
+}
+
+// routeLength is the horizontal length of route.
+func routeLength(route []location.Location) float64 {
+	var n float64
+	for i := 1; i < len(route); i++ {
+		n += horizontalDist(route[i-1], route[i])
+	}
+	return n
+}
+
+// horizontalDist is the horizontal distance from a to b.
+func horizontalDist(a, b location.Location) float64 {
+	return math.Hypot(float64(b.X-a.X), float64(b.Y-a.Y))
 }
 
 // landsFor is the landing a walk swimming out (Brain.swimOut) takes: one the
