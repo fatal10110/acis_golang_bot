@@ -133,6 +133,11 @@ type Step struct {
 	// MagicSkillUse within castTimeout); a refused one does not, and a new
 	// target starts afresh.
 	Once bool
+	// Undead casts only on an undead monster: a template whose race skill
+	// is 4290 (TravelMap.undeadOf). The server refuses a skill of datapack
+	// target UNDEAD on any other living target (handler/target
+	// cast_rejection.go undeadCastRejection; #978).
+	Undead bool
 	// Filler casts only when no self, sustain or attack step passes (a
 	// fourth pass, rankFiller, whatever its Target): a charging self skill
 	// fed between the attacks it charges (GL's Sonic Focus, TY's Focused
@@ -181,6 +186,8 @@ type stepState struct {
 	// (Brain.opened); spoilable whether a Spoil step may cast on it
 	// (Brain.spoilable).
 	fresh, spoilable bool
+	// undead is whether the target is an undead monster (Step.Undead).
+	undead bool
 	// player is whether the target is a player, vs its archetype (Melee
 	// when unknown); interrupt is set in the PvP order's interrupt pass,
 	// breaking while the bot breaks off (X6b), peel on an enemy attacking
@@ -220,6 +227,7 @@ func (s Step) passes(st stepState) bool {
 		s.Opener && !st.fresh,
 		s.Once && slices.Contains(st.onced, s.Skill),
 		s.Spoil && !st.spoilable,
+		s.Undead && !st.undead,
 		slices.Contains(st.monsterOnly, s.Skill),
 		len(s.Vs) > 0 && (!st.player || !slices.Contains(s.Vs, st.vs)),
 		s.PvP && !st.player,
@@ -240,9 +248,10 @@ const (
 	MeleeAlways MeleePolicy = iota
 	// MeleeUnderReserve melees only with MP under MPReserve (casters).
 	MeleeUnderReserve
-	// MeleeAloneUnderReserve melees only out of a party and with MP under
-	// MPReserve (healers).
-	MeleeAloneUnderReserve
+	// MeleeAlone melees only out of a party, whatever its MP
+	// (healers): a healer fighting alone melees between its casts, one in
+	// a party keeps its MP for its heals (owner decision on #975).
+	MeleeAlone
 )
 
 // allows reports whether the policy melees with MP under the reserve or
@@ -251,8 +260,8 @@ func (m MeleePolicy) allows(underReserve, alone bool) bool {
 	switch m {
 	case MeleeUnderReserve:
 		return underReserve
-	case MeleeAloneUnderReserve:
-		return underReserve && alone
+	case MeleeAlone:
+		return alone
 	}
 	return true
 }
@@ -335,6 +344,10 @@ type ClassKit struct {
 	// without one, leaves the model bound off; SpotPolicy.Margin replaces
 	// it.
 	SpotMargin float64
+	// UndeadSpots makes a bot in no party claim the undead spots of its
+	// level in reach first (claimOrder, undeadSpots): the Cleric's and the
+	// Bishop's, whose own attacks are undead-only (owner decision on #975).
+	UndeadSpots bool
 	// ServitorSpotMargin replaces SpotMargin while the bot has a servitor
 	// out or can summon one (spotMargin): a summoner row's normal 2.0 over
 	// its glass cannon 3.0 (docs/servitors.md section 5). 0 keeps
@@ -545,7 +558,7 @@ func CompileBuild(race, class, level int32, role Role, choice BranchChoice) Buil
 	}
 	k.Sweep, k.SpotMargin, k.ServitorSpotMargin = line.Sweep, line.SpotMargin, line.ServitorSpotMargin
 	k.ServitorLead, k.Summons, k.ServitorHeal, k.ServitorBuffs = line.ServitorLead, line.Summons, line.ServitorHeal, line.ServitorBuffs
-	k.Corpse = line.Corpse
+	k.Corpse, k.UndeadSpots = line.Corpse, line.UndeadSpots
 	if line.Thresholds != (Thresholds{}) {
 		bd.Thresholds = line.Thresholds
 	}
@@ -717,6 +730,7 @@ func (b *Brain) stepState(id int32, steps []Step, now time.Time) stepState {
 			st.targetHP, st.targetMaxHP = o.HP, o.MaxHP
 		}
 		st.dist = int32(math.Sqrt(float64(dist2(from, o.Position(now)))))
+		st.undead = o.Kind != KindPlayer && b.cfg.Travel.undeadOf(o.NPCID)
 	}
 	if slices.ContainsFunc(steps, func(x Step) bool { return len(x.Weapons) > 0 }) {
 		st.weapon, st.shield = b.wornKind()

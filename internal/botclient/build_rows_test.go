@@ -129,6 +129,12 @@ func checkRow(r behaviorRow, classes map[int32]datapack.Class, skills map[datapa
 			if len(st.Weapons) > 0 && !st.Branch && !slices.Equal(slices.Sorted(slices.Values(st.Weapons)), slices.Sorted(slices.Values(sk.WeaponsAllowed))) {
 				fail("skill %d level %d allows %v, the step's bracket gate is %v", g.ID, g.Level, sk.WeaponsAllowed, st.Weapons)
 			}
+			// An Undead step casts a skill the server takes only on an
+			// undead target, and such a skill goes only as an Undead step
+			// (#978).
+			if undead := sk.Target == "UNDEAD" || sk.Target == "AURA_UNDEAD"; st.Undead != undead {
+				fail("skill %d level %d targets %s, the step's Undead gate is %v", g.ID, g.Level, sk.Target, st.Undead)
+			}
 			wantCharges, wantToMax := 0, sk.Charges.Not
 			if !sk.Charges.Not {
 				wantCharges = sk.Charges.Min

@@ -58,7 +58,8 @@ var (
 	// paladinKit (PL, from KN): Divine Heal (fixed) under 40 % HP, Ultimate
 	// Defense under 20 %, Drain Health (fixed) under 60 %; Aggression opens
 	// (from its 400 cast range), Aura of Hate with two attackers, Shield
-	// Stun with a shield, Tribunal from 55, Power Strike (fixed); Holy
+	// Stun with a shield, Holy Strike from 46 on an undead target (#978),
+	// Tribunal from 55, Power Strike (fixed); Holy
 	// Blessing on the first patient under 50 % HP (rule 3, itself among
 	// them); Majesty and Iron Will from 43 out of combat; Shield Fortress
 	// from 64; rests with Relax. Its Support role is a tank, not a healer
@@ -67,7 +68,7 @@ var (
 		Skills: []int32{
 			skillAggression, skillAuraOfHate, skillDrainHealth, skillShieldStun, skillTribunal, skillPowerStrike,
 			skillHolyBlessing, skillDivineHeal, skillUltimateDefense, skillMajesty, skillIronWill,
-			skillShieldFortress, skillRelax, skillDeflectArrow, skillShackle,
+			skillShieldFortress, skillRelax, skillDeflectArrow, skillShackle, skillHolyStrike,
 		},
 		Rotation: []Step{
 			{Skill: skillDivineHeal, Target: TargetSelf, SelfHPBelow: 40},
@@ -76,6 +77,7 @@ var (
 			{Skill: skillAggression, Opener: true},
 			{Skill: skillAuraOfHate, Attackers: 2},
 			{Skill: skillShieldStun, Weapons: []string{"SHIELD"}},
+			{Skill: skillHolyStrike, From: 46, Undead: true},
 			{Skill: skillTribunal, From: 55, Weapons: smashWeapons},
 			{Skill: skillPowerStrike, Weapons: meleeWeapons},
 		},

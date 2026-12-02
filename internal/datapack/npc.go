@@ -29,6 +29,10 @@ type NPC struct {
 	ClanRange int
 	// Combat is what the NPC fights with.
 	Combat Combat
+	// Undead is whether its race is undead (the server's npc.RaceUndead):
+	// what a skill of datapack target UNDEAD needs of a living target
+	// (handler/target/cast_rejection.go undeadCastRejection).
+	Undead bool
 	// CorpseTime is how long the NPC's corpse stays after death (corpseTime,
 	// 7 s when absent): the window a spoiler has to sweep it.
 	CorpseTime time.Duration
@@ -108,6 +112,7 @@ type npcElement struct {
 	TeachTo  *attrsElement     `xml:"teachTo"`
 	Drops    []categoryElement `xml:"drops>category"`
 	Privates []attrsElement    `xml:"privates>private"`
+	Skills   []attrsElement    `xml:"skills>skill"`
 }
 
 // categoryElement is one <drops><category>: its type and chance and its
@@ -207,6 +212,11 @@ func buildNPC(el npcElement) (NPC, error) {
 		return NPC{}, fmt.Errorf("npc %d: %w", npc.ID, err)
 	}
 	npc.Drops = drops
+	undead, err := npcUndead(el.Skills)
+	if err != nil {
+		return NPC{}, fmt.Errorf("npc %d: %w", npc.ID, err)
+	}
+	npc.Undead = undead
 	for _, p := range el.Privates {
 		private, err := buildNPCPrivate(p)
 		if err != nil {
@@ -215,6 +225,38 @@ func buildNPC(el npcElement) (NPC, error) {
 		npc.Privates = append(npc.Privates, private)
 	}
 	return npc, nil
+}
+
+// The race skills of an NPC template (the server's npc/race.go): the
+// race-marker skills 4290 (undead) to 4302 name a race, and raceSkill's
+// level is the race's ordinal, 1 undead.
+const (
+	raceUndeadSkill = 4290
+	raceLastSkill   = 4302
+	raceSkill       = 4416
+	raceUndead      = 1
+)
+
+// npcUndead mirrors the server's race read (data/xml/npc.go
+// buildNPCTemplate): in file order a race-marker skill sets the race, the
+// last one winning, and raceSkill sets it from its level only while no race
+// is set. Each skill's id and level are required integer literals.
+func npcUndead(els []attrsElement) (bool, error) {
+	var undead, set bool
+	for _, el := range els {
+		a := foldAttrs(el.Attrs)
+		id, level := a.literal("id"), a.literal("level")
+		if a.err != nil {
+			return false, fmt.Errorf("skill: %w", a.err)
+		}
+		switch {
+		case id >= raceUndeadSkill && id <= raceLastSkill:
+			undead, set = id == raceUndeadSkill, true
+		case id == raceSkill && !set:
+			undead, set = level == raceUndead, true
+		}
+	}
+	return undead, nil
 }
 
 // dropKinds are the category types the server accepts.

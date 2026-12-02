@@ -481,7 +481,7 @@ func TestCompileProfessionBuild(t *testing.T) {
 			t.Errorf("palus knight %v thresholds %+v, want the row's", tt.role, bd.Thresholds)
 		}
 	}
-	if bd := CompileBuild(RaceHuman, classCleric, 25, RoleSupport, BranchChoice{}); !slices.Equal(stepSkills(bd.Kit.Rotation), []int32{skillWindStrike}) {
+	if bd := CompileBuild(RaceHuman, classCleric, 25, RoleSupport, BranchChoice{}); !slices.Equal(stepSkills(bd.Kit.Rotation), []int32{skillDryadRoot, skillDisruptUndead, skillWindStrike}) {
 		t.Errorf("cleric rotation %v, want the cleric row's", stepSkills(bd.Kit.Rotation))
 	}
 }

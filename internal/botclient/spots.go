@@ -766,12 +766,13 @@ func (b *Brain) claimSpot(cands []spotCand, now time.Time, here *navPoint) {
 }
 
 // claimOrder is the order claimSpot claims cands in, their indexes: the
-// hunt (huntValues) first, then the walk (with no hunt value the walk's
-// alone), the n within MaxTravel in straight line before those beyond.
+// hunt (huntValues) first, then an undead hunter's undead spots
+// (undeadSpots), then the walk (with neither the walk's alone), the n
+// within MaxTravel in straight line before those beyond.
 func (b *Brain) claimOrder(cands []spotCand) (order []int, n int) {
-	hunt := b.huntValues(cands)
+	hunt, undead := b.huntValues(cands), b.undeadSpots(cands)
 	slices.SortStableFunc(cands, func(x, y spotCand) int {
-		return cmp.Or(cmp.Compare(hunt[y.i], hunt[x.i]), cmp.Compare(x.d, y.d))
+		return cmp.Or(cmp.Compare(hunt[y.i], hunt[x.i]), boolCmp(undead[y.i], undead[x.i]), cmp.Compare(x.d, y.d))
 	})
 	order = make([]int, 0, len(cands))
 	var beyond []int
