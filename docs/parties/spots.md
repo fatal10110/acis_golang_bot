@@ -111,6 +111,10 @@ one full spot to another; a solo bot plans as before. There is no party
 teleport on the server: every member talks to the gatekeeper and pays its own fee (server
 `gatekeeper.go` `Service.Teleport`, `pay`), and no bot of the party whispers another (D29). So:
 
+0. **Fare.** A leader carrying a stranded member (#970) holds the trip before its walk to the
+   gatekeeper until each carried member holds the path's fees, a bot of the party handing it the
+   adena it lacks by trade; a call none pays ends the trip, and the party takes the far walk on a
+   route safe for its lowest member ([stranding](rooms.md#stranding)).
 1. **Gather.** At the gatekeeper, its list open, the leader holds the destination's link while a
    living bot member stands beyond `GatherRange` from it but within `FarAway` (the
    [gather gate](#gather-gate), `gatherHold`), at most `GatherWait`. Members walk to it under rule

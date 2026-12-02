@@ -89,10 +89,25 @@ moves there (#933, after #915; code `internal/botclient/partystrand.go`).
 - **Carried.** A bot that joins a party stranded (on the party window that puts it in one) is
   carried until that party ends (a leader change resets the party windows, `PartySmallWindowDeleteAll`
   then `PartySmallWindowAll`; a party back within 2 s keeps the carry): the stay rule below never takes it out, its bot leader's gatekeeper
-  trip asks it the fee only, not the way back, and a bot leader carrying one takes no gatekeeper trip
-  for its spot pick (`carrying`): the party skips the jump the broke member cannot pay (the
-  gatekeeper takes each member's own fee, `gatekeeper.go` `Teleport`) and farms what it walks to,
-  the spots of its band or its own level in reach. The carry is shared through the process's claim
+  trip asks it the fee only, not the way back, and a bot leader carrying one (`carrying`) has the
+  fee handed to it before the jump (#970, owner decision; the gatekeeper takes each member's own
+  fee, `gatekeeper.go` `Teleport`): the leader plans its trip as any leader, and before it walks to
+  the gatekeeper it calls the fare of each carried member whose adena is short of the path's fees,
+  a debt on the claim table (`PartyClaims.fares`; no whisper, D29). A bot of the party with adena to
+  spare past the path's fees and its own way back from the landing (`wayBack`), the leader first in
+  practice, takes it (rule `fare`, ahead of `leader` and `follow`), walks within 100 of the member
+  and hands the missing adena over by one trade: one adena row, its confirm first (walking back
+  within 100 of a member that stands past the trade's range by then: the server cancels no trade
+  for a move, but refuses a confirm out of range); the member
+  accepts only its giver's request, offers nothing, takes adena only and confirms after it (both
+  within the server's 150, `network/trade.go` `handleTradeDone`). Once every carried member holds the
+  fees the party jumps together. A giver hands the debts over one after another, so a debt nobody
+  takes in 15 s while no giver holds one unsettled (the wait restarts at each settled fare), a
+  refused or unsettled trade, or a call not paid in 2 min a debt ends the trip: for 10 min the leader plans none and takes the far walk to a spot
+  of the band on a route safe for its lowest member (`claimFar`), else farms what is in reach.
+  Pacing: one trade request per debt (the server's request slot, 15 s, bounds its answer), one add
+  and one confirm a side, at most one call per 10 min after a failure. The carry and each carried
+  bot's adena are shared through the process's claim
   table (`PartyClaims.carried`, by character name) for the leader to read, and reaches the organizer
   as `Status.Carried` (in the party, #957), which keeps a carried `pvp` member in its bot party.
   While carried a bot starts no hunt, own challenge, duel, arena trip or siege, and answers every

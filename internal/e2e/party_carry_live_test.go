@@ -2,6 +2,7 @@ package e2e
 
 import (
 	"fmt"
+	"slices"
 	"testing"
 	"time"
 
@@ -27,11 +28,46 @@ const (
 	// and its leader's, 4 above (#956: 3-5).
 	carryMysticLevel, carryLeaderLevel int32 = 4, 8
 	// carryStrandBound bounds the mystic's spot pick in Gludio,
-	// carryJoinBound its join, and carryHold is how long it stays carried.
+	// carryJoinBound its join, carryFareBound the leader's fare call and
+	// hand-over, carryFarmBound the party's way to a spot of the band, and
+	// carryHold is how long the mystic farms there carried.
 	carryStrandBound = 5 * time.Minute
 	carryJoinBound   = 2 * time.Minute
+	carryFareBound   = 4 * time.Minute
+	carryFarmBound   = 12 * time.Minute
 	carryHold        = 2 * time.Minute
+	// carryLeaderAdena is what the GM gives the leader once the party
+	// formed: its own fees on a path within TravelPolicy.MaxPrice (50,000)
+	// and the mystic's fare on it.
+	carryLeaderAdena int32 = 100_000
+	// carryAway is how far from the Gludio landing the spot the party
+	// farms lies at least: none of the band is nearer (#970).
+	carryAway = 10_000
+	// carryNear is how near its leader the mystic farms.
+	carryNear = 2_000
 )
+
+// Trade request refusals (network/trade.go handleTradeRequest): declined,
+// not in the requester's sight, already trading, busy, a store set up or
+// running.
+const (
+	msgTradeDeclined    int32 = 119
+	msgTargetIncorrect  int32 = 144
+	msgAlreadyTrading   int32 = 142
+	msgStoreUnderWay    int32 = 340
+	msgTradeInStoreMode int32 = 1065
+)
+
+// tradeRequestRefused is what refuses the leader's TradeRequest.
+func tradeRequestRefused(w *Watch) RefusalCheck {
+	return RefusalCheck{
+		From:   len(w.Sent()),
+		Packet: func(s Sent) bool { return s.Op == botwire.OpGameTradeRequest },
+		Messages: []int32{
+			msgTradeDeclined, msgTargetIncorrect, msgAlreadyTrading, msgS1IsBusyTryLater, msgStoreUnderWay, msgTradeInStoreMode,
+		},
+	}
+}
 
 // partyInviteRefused is what refuses the leader's RequestJoinParty
 // (network/party.go requestJoinParty).
@@ -53,12 +89,14 @@ func partyInviteRefused(w *Watch) RefusalCheck {
 // adena pays); it joins the bot party of a level 8 human fighter (the
 // organizer's formation order, bpForm, the invitation under a refusal
 // check), and its status then reads Carried, not Stranded, the carry
-// reaching the organizer (#957); it stays in the party, alive, for
-// carryHold. Both are fresh characters, so neither has adena or a spot
-// from an earlier run. Where the party takes the mystic is not asserted:
-// Gludio has no spot of level 10 or under within 57,000 and no jump
-// under 1,000 adena reaches one, and a leader carrying a broke member
-// takes no jump (#970).
+// reaching the organizer (#957). Gludio has no spot of level 10 or under
+// within 57,000 and no jump under 1,000 adena reaches one: the GM gives
+// the leader adena, and the leader hands the mystic the fare it lacks by a
+// trade inside the party (#970, under a refusal check), the party jumps
+// together, and the mystic farms a spot of the band carryAway from Gludio
+// within carryNear of its leader, alive and carried, for carryHold. It
+// never dies on the way. Both are fresh characters, so neither has adena
+// or a spot from an earlier run.
 func TestLiveStrandedCarry(t *testing.T) {
 	t.Parallel()
 	tg := Live(t, NeedGM, NeedDatapack)
@@ -129,8 +167,7 @@ func TestLiveStrandedCarry(t *testing.T) {
 		return ""
 	})
 
-	end := time.Now().Add(carryHold)
-	waitForBy(t, ctx, mystic.name+" carried for "+carryHold.String(), end.Add(time.Minute), func() bool {
+	alive := func() {
 		st := mystic.bot.Status()
 		switch {
 		case st.MaxHP > 0 && st.HP == 0:
@@ -138,7 +175,51 @@ func TestLiveStrandedCarry(t *testing.T) {
 		case st.Leader != leader.name || !st.Carried:
 			t.Fatalf("%s left the carry: leader %q Carried %v left %q", mystic.name, st.Leader, st.Carried, st.PartyLeft)
 		}
+	}
+
+	// The leader's fees and the mystic's fare (#970).
+	gmTo(t, ctx, gm, leader)
+	gmGiveAdena(t, ctx, gm, leader, carryLeaderAdena)
+	trade := tradeRequestRefused(leader.watch)
+	seen := mystic.watch.Len()
+	untilServedBy(t, ctx, leader.name+" hands "+mystic.name+" its fare", time.Now().Add(carryFareBound), leader.watch, trade, func() string {
+		alive()
+		for _, s := range mystic.watch.Seen(seen) {
+			if d, ok := s.Event.(botclient.SendTradeDone); ok && d.Success {
+				return ""
+			}
+		}
+		return fmt.Sprintf("no settled trade, %s carries %d adena", mystic.name, mystic.carries(adena))
+	})
+	t.Logf("%s holds the fare: %d adena", mystic.name, mystic.carries(adena))
+
+	var (
+		spot  string
+		level int
+	)
+	waitForBy(t, ctx, mystic.name+" at a spot of its level with "+leader.name, time.Now().Add(carryFarmBound), func() bool {
+		alive()
+		ls, ms := leader.bot.Status(), mystic.bot.Status()
+		spot, level = ls.Spot, int(ms.Level)
+		return spot != "" && !within(ms.Position, gludioLanding, carryAway) && within(ms.Position, ls.Position, carryNear)
+	})
+	// The spot is the mystic's, not one of the leader's level the party
+	// would hold without it (claimOwn).
+	all := spots.Statuses()
+	i := slices.IndexFunc(all, func(s botclient.SpotStatus) bool { return s.Name == spot })
+	if i < 0 {
+		t.Fatalf("%s's spot %q is not in the spot table", leader.name, spot)
+	}
+	s := all[i]
+	if level < s.MinLevel || level > s.MaxLevel {
+		t.Fatalf("%s farms %s (levels %d-%d) with %s: not a spot of its level %d", mystic.name, spot, s.MinLevel, s.MaxLevel, leader.name, level)
+	}
+	t.Logf("%s, level %d, farms %s (levels %d-%d, aggressive %d) with %s", mystic.name, level, spot, s.MinLevel, s.MaxLevel, s.AggroLevel, leader.name)
+
+	end := time.Now().Add(carryHold)
+	waitForBy(t, ctx, mystic.name+" farms carried for "+carryHold.String(), end.Add(time.Minute), func() bool {
+		alive()
 		return !time.Now().Before(end)
 	})
-	t.Logf("%s carried by %s at %v", mystic.name, leader.name, mystic.bot.Status().Position)
+	t.Logf("%s farmed carried by %s at %v", mystic.name, leader.name, mystic.bot.Status().Position)
 }

@@ -229,7 +229,7 @@ func (b *Brain) acceptTrade(partner int32, now time.Time) bool {
 	if o := w.Objects[partner]; o == nil || o.Kind != KindPlayer {
 		return false
 	}
-	if b.handoverPartner(partner, now) {
+	if b.handoverPartner(partner, now) || b.fareFrom(partner) {
 		return true
 	}
 	if b.claimLive(now) && !b.hand.traded {
@@ -272,6 +272,9 @@ func (b *Brain) tradeStep(now time.Time) Action {
 	}
 	if crafter, ok := b.handoverTrade(now); ok {
 		return b.handoverStep(crafter, now)
+	}
+	if giver, ok := b.fareTrade(); ok {
+		return b.fareStep(giver, now)
 	}
 	exempt := p.exempt(b.world, t.PartnerID)
 	if (p.Timeout > 0 && now.Sub(t.At) >= p.Timeout) || b.world.Self.InCombat || !b.tradeReceivable(exempt) {
@@ -465,5 +468,6 @@ func (b *Brain) tradeSent(a Action, now time.Time) {
 	case actTradeRequest:
 		b.inviteSent(a.object, now)
 		b.handoverSent(a.object, now)
+		b.fareSent(a.object, now)
 	}
 }

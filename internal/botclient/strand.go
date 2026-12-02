@@ -9,8 +9,9 @@ package botclient
 // the point asked: gearPaid asks them of every seller town on each supply
 // check (supplyCause, every few seconds), and each answer scans the spot
 // registry, wayBack a fare search per town besides. Every caller asks of a
-// travel map point (a town, a gatekeeper destination's landing), so the
-// maps stay bounded by the travel map. The persona and the travel map do
+// travel map point (a town, a gatekeeper destination's landing) or a
+// spot's (a party fare's goal, #970), so the maps stay bounded by the
+// travel map and the spot registry. The persona and the travel map do
 // not change in a session; a level change empties both maps. The brain
 // loop owns it.
 type strandCache struct {
