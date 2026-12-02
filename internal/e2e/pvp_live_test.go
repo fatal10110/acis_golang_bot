@@ -60,6 +60,15 @@ var (
 	// gludinArenaMiddle is the middle of the Gludin arena (ArenaZone.xml
 	// gludin_pvp); its Z is the geodata floor's (arenaFloor).
 	gludinArenaMiddle = botclient.Point{X: -87920, Y: 142220, Z: -3600}
+	// gludinArenaWest and gludinArenaEast are the arena bots' own spots
+	// (#961): open ground outside the Gludin arena, west and east of it,
+	// 5000 apart (two grid regions of 2048 and more: neither bot sees the
+	// other) and over 6000 from pvpGround in Y. Their walks into the arena
+	// are about 5100 and 2700 long; no monster spawns within 9000 of the
+	// arena, and Gludin's guards stand over 5000 from either. Their Z is
+	// the geodata floor's (arenaFloor).
+	gludinArenaWest = botclient.Point{X: -90920, Y: 139220, Z: -3736}
+	gludinArenaEast = botclient.Point{X: -85920, Y: 142220, Z: -3408}
 	// gludinTown is a Gludin village restart point (restartPointAreas.xml
 	// gludin_town), in its peace zone: the GM waits there, out of the
 	// arena bots' reach.
@@ -385,17 +394,17 @@ func arenaFloor(t *testing.T, tg *Target, p botclient.Point) botclient.Point {
 	return p
 }
 
-// arenaSpot is a spot at the middle of the Gludin arena, of level
-// pvpArenaLevel and no monster: a bot farming it sets out on its arena trip
-// from there (arenaReady wants a spot reached), already inside.
-func arenaSpot(mid botclient.Point) *botclient.SpotRegistry {
+// arenaSpot is a spot named name centred on at, outside the Gludin arena,
+// of level pvpArenaLevel and no monster: a bot farming it sets out on its
+// arena trip from there (arenaReady wants a spot reached) and walks in.
+func arenaSpot(name string, at botclient.Point) *botclient.SpotRegistry {
 	spot := datapack.Spot{
-		Maker: "e2e_gludin_arena",
-		Territory: &datapack.Territory{Name: "e2e_gludin_arena", MinZ: mid.Z - 100, MaxZ: mid.Z + 100, Nodes: []datapack.Point{
-			{X: mid.X - 300, Y: mid.Y - 300}, {X: mid.X + 300, Y: mid.Y - 300}, {X: mid.X + 300, Y: mid.Y + 300}, {X: mid.X - 300, Y: mid.Y + 300},
+		Maker: name,
+		Territory: &datapack.Territory{Name: name, MinZ: at.Z - 300, MaxZ: at.Z + 300, Nodes: []datapack.Point{
+			{X: at.X - 300, Y: at.Y - 300}, {X: at.X + 300, Y: at.Y - 300}, {X: at.X + 300, Y: at.Y + 300}, {X: at.X - 300, Y: at.Y + 300},
 		}},
-		Center:   datapack.Point{X: mid.X, Y: mid.Y},
-		Z:        mid.Z,
+		Center:   datapack.Point{X: at.X, Y: at.Y},
+		Z:        at.Z,
 		MinLevel: pvpArenaLevel, MaxLevel: pvpArenaLevel, MaximumNPCs: 1,
 	}
 	return botclient.NewSpotRegistry([]datapack.Spot{spot}, 1)
@@ -403,7 +412,11 @@ func arenaSpot(mid botclient.Point) *botclient.SpotRegistry {
 
 // TestLivePvPArena has two pvp bots of a fighter row and a client fight in
 // the Gludin arena (docs/pvp/guards.md, X4b, X5, X11). The arena trip is
-// due at once (BrainConfig.ArenaFirst) from a spot in the arena's middle.
+// due at once (BrainConfig.ArenaFirst) from each bot's own spot outside the
+// arena, out of the other's sight (#961): a bot is an arena target only
+// inside the arena, so neither fights before both set out, and no fight
+// before the trip leaves one restarted in the village, broke, with no spot
+// of its level to start the trip from.
 // Once both bots fought, one dies, the GM killing it unless a fight did:
 // an arena death to a player costs no experience
 // (character_death_exp_karma.go deathLossExemption), and the bot restarts
@@ -422,16 +435,17 @@ func TestLivePvPArena(t *testing.T) {
 	acc := func(n int) string { a, _ := tg.Account("pva", n); return a }
 	persona := func() botclient.Persona {
 		p := pvpPersona()
-		// The arena's other players stand at the spot: never too crowded.
+		// The GM stands at the spot to recall the bot: never too crowded.
 		p.Spots.Crowd = 0
 		// No raise comes: the restart need not wait for one.
 		p.Recover.ResurrectWait = 5 * time.Second
 		return p
 	}
+	spots := []botclient.Point{arenaFloor(t, tg, gludinArenaWest), arenaFloor(t, tg, gludinArenaEast)}
 	run := func(n int) *farmer {
-		spots := arenaSpot(mid)
+		own := arenaSpot(fmt.Sprintf("e2e_gludin_arena_%d", n), spots[n-1])
 		return bpRun(t, ctx, tg, acc(n), &botclient.HumanFighter, persona, func(cfg *botclient.BrainConfig) {
-			cfg.Travel, cfg.Spots, cfg.ArenaFirst = travel, spots, time.Second
+			cfg.Travel, cfg.Spots, cfg.ArenaFirst = travel, own, time.Second
 		})
 	}
 	a, b := run(1), run(2)
@@ -440,9 +454,6 @@ func TestLivePvPArena(t *testing.T) {
 	levelTo(t, ctx, gm, b, pvpArenaLevel)
 
 	gmTeleport(t, ctx, gm, mid)
-	for _, f := range []*farmer{a, b} {
-		recallBot(t, ctx, tg, gm, f.name)
-	}
 	recallClient(t, ctx, gm, c)
 	if err := gm.Select(ctx, c.Self.ObjectID); err != nil {
 		t.Fatal(err)
@@ -452,7 +463,12 @@ func TestLivePvPArena(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	// Out of the arena, where the bots would take the GM for a target.
+	// Each bot to its own spot, then the GM out of the arena's way, where
+	// the bots would take it for a target.
+	for i, f := range []*farmer{a, b} {
+		gmTeleport(t, ctx, gm, spots[i])
+		recallBot(t, ctx, tg, gm, f.name)
+	}
 	gmTeleport(t, ctx, gm, town)
 
 	trip := map[*farmer]bool{}
@@ -464,8 +480,8 @@ func TestLivePvPArena(t *testing.T) {
 		}
 		return trip[a] && trip[b]
 	}
-	// The spot retry (a minute) after an unreachable pick from the
-	// village the bot entered in, then the walk to the spot's centre.
+	// The spot retry (a minute) after an unreachable pick from where the
+	// bot entered, the walk to the spot's centre, then the walk in.
 	watchUntilBy(t, ctx, c, "both bots on their arena trip", time.Now().Add(4*time.Minute), onTrip, nil)
 	exp := bpExpAll(a, b)
 	if exp[a] < 0 || exp[b] < 0 {
