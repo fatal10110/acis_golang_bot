@@ -843,8 +843,10 @@ func (w *World) Apply(ev Event, now time.Time) {
 			}
 		}
 	case StopMove:
+		w.servitorStopped(e.ObjectID, e.Pos)
 		w.stop(e.ObjectID, e.Pos, e.Heading, now)
 	case ValidateLocation:
+		w.servitorPlaced(e.ObjectID, e.Pos, now)
 		if e.ObjectID == w.Self.ObjectID {
 			w.Self.correct(now, e.Pos)
 			w.Self.Heading = e.Heading

@@ -90,6 +90,21 @@ func TestWorldServitorWalk(t *testing.T) {
 			wantTarget: npcID, wantStruck: npcID, wantAt2s: Point{X: 560}, want: Point{X: 560},
 		},
 		{
+			name: "its StopMove stands it where the server stopped it", target: npcID,
+			events:     []Event{walk(Point{X: 600}), StopMove{ObjectID: ownServitor, Pos: Point{X: 250}}},
+			wantTarget: npcID, wantAt2s: Point{X: 250}, want: Point{X: 250},
+		},
+		{
+			name: "its ValidateLocation carries the walk on from the corrected place", target: npcID,
+			events:     []Event{walk(Point{X: 600}), ValidateLocation{ObjectID: ownServitor, Pos: Point{X: 120}}},
+			wantTarget: npcID, wantAt2s: Point{X: 320}, want: Point{X: 600},
+		},
+		{
+			name:     "another's StopMove leaves it",
+			events:   []Event{StopMove{ObjectID: npcID, Pos: Point{X: 300}}},
+			wantAt2s: Point{X: 50, Y: 50}, want: Point{X: 50, Y: 50},
+		},
+		{
 			name:   "another's walk leaves it",
 			events: []Event{MoveToLocation{ObjectID: npcID, Origin: Point{X: 600}, Dest: Point{X: 100}}},
 			// PetInfo put it at X 50, Y 50.

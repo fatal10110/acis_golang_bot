@@ -173,9 +173,28 @@ func (w *World) servitorWalks(e MoveToLocation, now time.Time) {
 	}
 }
 
-// servitorTargets takes the servitor's target from its walk to an object.
-// Its walk to the bot is the follow (move/controller.go FollowTarget, sent
-// as MoveToPawn after the summon and after every fight): no target.
+// servitorStopped stands the servitor at pos: the server sends StopMove of
+// a summon that stops short of its walk's end (network/summon_events.go,
+// event.Stopped), so its walk ends there.
+func (w *World) servitorStopped(id int32, pos Point) {
+	if s := w.Servitor; s != nil && s.ObjectID == id {
+		s.Pos, s.walk = pos, nil
+	}
+}
+
+// servitorPlaced corrects the servitor's place to pos (ValidateLocation,
+// network/summon_events.go event.PositionCorrected): a walk under way
+// carries on from there.
+func (w *World) servitorPlaced(id int32, pos Point, now time.Time) {
+	if s := w.Servitor; s != nil && s.ObjectID == id {
+		s.placed(pos, now)
+	}
+}
+
+// servitorTargets takes the servitor's target from its MoveToPawn toward an
+// object, which a summon sends only on a refused cast (ai/summon.go); its
+// follow is a MoveToLocation (World.servitorWalks). Toward the bot: no
+// target.
 func (w *World) servitorTargets(mover, target int32) {
 	if s := w.Servitor; s != nil && s.ObjectID == mover {
 		s.Target = target
