@@ -114,13 +114,18 @@ func (b *Brain) buyGear(t int32, price int32) bool {
 // gearWork reports whether the buy store has D-grade gear to list while
 // Crystal D is short (crystalDShort): a template the bot holds (worn or
 // carried) it would buy (buyGear) at BuyMarkupMax, one unit of which budget
-// covers.
+// covers. An enchanted piece lists no row (buyListRows: the server's
+// CanPassBuy needs the template's first instance at the row's enchant, and
+// a row is +0), so it is no work.
 func (b *Brain) gearWork(budget int64) bool {
 	markup := b.persona.Workshop.BuyMarkupMax
 	if !b.crystalDShort() {
 		return false
 	}
 	for _, it := range b.world.Inventory.Items {
+		if it.Enchant != 0 {
+			continue
+		}
 		if p := b.buyPrice(it.TemplateID, markup); budget >= int64(p) && b.buyGear(it.TemplateID, p) {
 			return true
 		}

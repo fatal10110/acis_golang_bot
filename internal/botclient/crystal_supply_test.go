@@ -2,6 +2,7 @@ package botclient
 
 import (
 	"maps"
+	"slices"
 	"testing"
 	"time"
 
@@ -198,6 +199,13 @@ func TestBuyGearRows(t *testing.T) {
 		{"a customer asks for it", func(b *Brain) {
 			b.board.demand = []marketDemand{{demandPiece: demandPiece{item: czWeapon, most: 1}}}
 		}},
+		{"only enchanted", func(b *Brain) {
+			it := b.world.Inventory.Items[9510]
+			it.Enchant = 3
+			b.world.Inventory.Items[9510] = it
+			c := &b.store.buy.candidates[len(b.store.buy.candidates)-1]
+			c.Enchant = 3
+		}},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			b := gearBuyBrain(t)
@@ -211,5 +219,48 @@ func TestBuyGearRows(t *testing.T) {
 				t.Error("gearWork = true, want no gear to buy")
 			}
 		})
+	}
+}
+
+// TestBoughtProductCrystallized (#948): a piece a fighter sells the buy store
+// whose template is a learned target's product is marked bought and kept to
+// crystallize, never listed; the craft step crystallizes it, not the
+// workshop's own unit of the template, which stays a listed product.
+func TestBoughtProductCrystallized(t *testing.T) {
+	own := Item{ObjectID: 9601, TemplateID: czWeapon, Count: 1}
+	sold := Item{ObjectID: 9600, TemplateID: czWeapon, Count: 1}
+	b := gearBuyBrain(t, own)
+	learnCzWeapon(b)
+	b.stampProducts(t0)
+	if rows := b.buyListRows(); !slices.ContainsFunc(rows, func(r botwire.BuyListRow) bool { return r.TemplateID == czWeapon }) {
+		t.Fatalf("rows %+v, want a gear row for the product template", rows)
+	}
+	b.store.kind, b.store.step, b.world.Self.StoreType = storeBuy, storeOpen, 3
+	b.world.Apply(InventoryUpdate{Changes: []ItemChange{{State: ItemAdded, Item: sold}}}, t0)
+	b.buyInventory()
+	if !b.ws.bought[sold.ObjectID] || b.ws.bought[own.ObjectID] {
+		t.Fatalf("bought %v, want only the sold piece %d", b.ws.bought, sold.ObjectID)
+	}
+
+	// The craft step's brain: the bought marks as the buy store left them.
+	c := crystalBrain(t, 1, adenaStack(1000), own, sold)
+	learnCzWeapon(c)
+	c.persona.Gear.Equip = false
+	c.persona.Workshop.ProductMarkupMin, c.persona.Workshop.ProductMarkupMax, c.persona.Workshop.Budget = 100, 100, 5000000
+	c.ws.bought = maps.Clone(b.ws.bought)
+	c.stampProducts(t0)
+	if !c.unwantedGear(sold) || c.productItem(sold) || !c.hold(sold).Keep {
+		t.Errorf("sold piece: unwanted %v product %v, want it kept to crystallize, not listed", c.unwantedGear(sold), c.productItem(sold))
+	}
+	if c.unwantedGear(own) || !c.productItem(own) {
+		t.Errorf("own unit: unwanted %v product %v, want it a listed product", c.unwantedGear(own), c.productItem(own))
+	}
+	now := at(time.Minute)
+	c.ws.step, c.ws.deadline, c.ws.until = wsCraft, now.Add(workshopStepTimeout), now.Add(time.Hour)
+	if a, _ := craftStep(t, c, now); a.kind != actCrystallize || a.object != sold.ObjectID {
+		t.Fatalf("craft step: action %d object %d, want the crystallize of the bought piece %d", a.kind, a.object, sold.ObjectID)
+	}
+	if c.unwantedGear(own) || !c.productItem(own) {
+		t.Errorf("own unit after the craft step: unwanted %v product %v, want it a listed product", c.unwantedGear(own), c.productItem(own))
 	}
 }
