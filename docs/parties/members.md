@@ -54,6 +54,13 @@ Members also start fights (`party_pull.go`):
   hold, measured by the member from the leader's position (the member cannot read the leader's
   flag). Pacing is `b.fight`'s: one selection or attack per decision through the frame pacer; no
   new packet.
+- **Joining from a rest** (#976, owner decision 2026-12-02). A member of a bot party seated by rule
+  `rest` stands once its leader engages (an attack or cast on a creature the member may fight, the
+  assist plan `leaderHit` keeps, within `attackerWindow`), with its HP and MP above their sit
+  levels (`SitHP`, `max(SitMP, MPReserve)` for a kit that casts its attacks); then it assists. Under
+  a sit level, in a player's party, or with assist off (`AssistMax` 0) it rests on. Rule `rest`
+  itself holds the seat per resource: HP sat for waits for `StandHP`, MP sat for for `StandMP`. One
+  stand toggle, paced by `toggleSettle`; no new packet.
 
 ## Events
 

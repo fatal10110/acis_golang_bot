@@ -266,8 +266,10 @@ type Brain struct {
 	// targets given up on until a time (Persona.BlacklistAfter).
 	tries     map[int32]int
 	blacklist holds[int32]
-	// resting is set while rule 6 has the bot sit until recovered.
+	// resting is set while rule 6 has the bot sit until recovered; restFor
+	// is what it sat for (0 for both).
 	resting bool
+	restFor restCause
 	// toggledAt is the last sit/stand toggle not yet confirmed.
 	toggledAt time.Time
 	// appearing is set from the bot's own loading-screen teleport until its
