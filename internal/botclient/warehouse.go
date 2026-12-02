@@ -764,9 +764,10 @@ func (b *Brain) startWarehouse(now time.Time) bool {
 		}
 	}
 	if !best.active() {
+		walk := b.spawnWalk(now)
 		for npcID := range m.keepers {
 			for _, at := range m.spawns[npcID] {
-				if !usable(npcID, at) {
+				if !usable(npcID, at) || !walk(at) {
 					continue
 				}
 				if d := dist2(from, at); (req.Private || d <= reach) && (!best.active() || d < bestDist) {

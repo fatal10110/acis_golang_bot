@@ -237,9 +237,8 @@ func (b *Brain) enchantFree(now time.Time) bool {
 // inTown reports whether the bot stands in a town: within storeTownRadius
 // of a town of the travel map (TravelMap.Towns, the gatekeepers' spawns).
 func (b *Brain) inTown(now time.Time) bool {
-	at := b.world.Self.Position(now)
-	t := b.nearestTown(at)
-	return t != nil && dist2D(at, *t) <= storeTownRadius
+	_, ok := b.townOf(b.world.Self.Position(now))
+	return ok
 }
 
 // enchantCap is the level the bot enchants worn item it up to, excluded:

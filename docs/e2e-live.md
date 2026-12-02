@@ -291,6 +291,7 @@ Operational limits, not persona defaults; unit-tested with a fake target (`inter
 | `TestLiveSupport` | GM | #22 buffs, heal under 60 %, assist after the leader's hit, renewal |
 | `TestLiveRecoverVillageRestart` | GM | #24 village restart after `ResurrectWait`, back to the GM |
 | `TestLiveRecoverLeaderLogout` | GM | #24 leader logout: `LeaderWait`, `/unstuck`, town |
+| `TestLivePlayerPartyRecall` | GM | #941 the GM leads a bot out of town and teleports in its sight: the bot reads its Scroll of Escape within 30 s, lands in the village, stays in the party |
 | `TestLiveFarmFight` | GM, datapack | #20 melee and Power Strike kills of a GM-spawned monster, #23 potion and auto soulshots, #29 loot pickup and junk drop |
 | `TestLiveSpots` | GM, datapack | #27 two farmers claim fitting spots within the cap, #38 an outleveled farmer leaves its spot for good |
 | `TestLiveEarn` | GM, datapack | #530 the earning mode (#527): a level 5 orc mystic under a death penalty a monster gave it with karma, and no adena and no healing potion, claims an earning spot and picks up adena; #583 the pickup pays a Scroll: Recovery: the bot buys it in Orc Village, reads it, its death penalty lifts 1 -> 0 (msg 1917) and `Status.Earning` turns false |

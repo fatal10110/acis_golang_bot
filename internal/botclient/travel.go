@@ -479,8 +479,12 @@ type travelTrip struct {
 	// idle spell to it started.
 	hopAt time.Time
 	// follow marks a member's trip on its leader's gatekeeper teleport
-	// (partyTripEvent): refused, it leaves the party.
+	// (partyTripEvent), or on a player leader to its town
+	// (tripToLeaderTown): refused, it cannot follow (cannotFollowTrip).
 	follow bool
+	// leaderTownAt holds the next plan of a trip to a player leader's town
+	// after one found none (tripToLeaderTown, townTripRetry).
+	leaderTownAt time.Time
 	// gatherSince is when the leader, its destination's link ready, began
 	// to hold it for a bot member behind (the gather gate), zero while none
 	// is; regroupUntil is when its hold at the landing for its bot members
@@ -560,8 +564,10 @@ func (b *Brain) ruleTravel(now time.Time) (Action, bool) {
 		}
 		follow := tr.follow
 		tr.end(now, visitShunFor)
-		if follow {
-			b.leaveParty("its leader's gatekeeper trip refused", tr.dest.price)
+		// A trip to a player leader's town (tripToLeaderTown) followed
+		// no teleport of the leader's: refused, it is only shunned.
+		if follow && (b.inBotParty() || b.lead.teleported) {
+			b.cannotFollowTrip("its leader's gatekeeper trip refused", tr.dest.price)
 		}
 		return Action{}, false
 	}

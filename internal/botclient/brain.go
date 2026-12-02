@@ -1271,6 +1271,9 @@ func (b *Brain) send(a Action, now time.Time) (bool, error) {
 	case actUseItem:
 		b.usedAt[a.item] = now
 		b.supplyTrip.sent(a, now)
+		if a.item == scrollOfEscape && !b.supplyTrip.active() && b.lead.teleported {
+			b.lead.scrollAt = now
+		}
 		b.cureSent(a.item, now)
 		b.raiseSent(a, now)
 	case actAutoShot:

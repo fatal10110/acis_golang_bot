@@ -115,7 +115,9 @@ type leaderView struct {
 // (sent every 12 s); a bot that died and came back in town walks back to it
 // the same way. While following, the rule holds the turn: no farming spot,
 // goal or idle drift pulls the bot away. Server-side follow (a second Action
-// on the leader) is not used: it glues the bot to the leader.
+// on the leader) is not used: it glues the bot to the leader. A member of a
+// player's party running an errand in its leader's town holds the turn
+// without a slot (townErrand).
 //
 // The slot is snapped into the leader's SCC (walker.inSCC) and walked
 // through the walker (D13), which may take one-way drops toward it
@@ -139,6 +141,12 @@ func (b *Brain) ruleFollow(now time.Time) (Action, bool) {
 	if p.MaxDist <= 0 || id == 0 || id == w.Self.ObjectID || b.partyTrip() {
 		v.leader = 0
 		return Action{}, false
+	}
+	// A member of a player's party on an errand in its leader's town holds
+	// no slot (#941): it goes back to one once the errand ends.
+	if b.townErrand(now) {
+		v.leader = 0
+		return Action{}, true
 	}
 	if v.leader != id {
 		*v = followState{

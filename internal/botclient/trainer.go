@@ -315,17 +315,20 @@ func (b *Brain) startVisit(now time.Time) bool {
 // whether one runs. A walk the bot left the reach of (a teleport) is
 // dropped. A member of a player's party (or of no bot party of its own)
 // stays with its party and a bot told to follow stays with its commander:
-// neither walks to a trainer out of sight. A bot in its own bot party
+// neither walks to a trainer out of sight, but for a member standing in
+// its leader's town, which walks to a trainer of that town (spawnWalk,
+// #941). A bot in its own bot party
 // (inBotParty) walks within the reach and back, its party following or
 // gathering (docs/parties/members.md, "Errands in a bot party"). After a
 // walk that got nowhere, none starts again before the next level.
 func (b *Brain) startTrainerWalk(from Point, now time.Time) bool {
 	t, m := &b.train, b.cfg.Travel
 	reach := int64(b.persona.TrainerReach) * int64(b.persona.TrainerReach)
-	if m == nil || reach == 0 || b.world.Party.In() && !b.inBotParty() || b.orders.follow != 0 {
+	if m == nil || reach == 0 || b.world.Party.In() && !b.inBotParty() && b.townLeash(now) != leashTown || b.orders.follow != 0 {
 		t.walk = npcVisit{}
 		return false
 	}
+	walk := b.spawnWalk(now)
 	if t.walk.active() && dist2(from, t.walk.at) <= reach {
 		return true
 	}
@@ -336,7 +339,7 @@ func (b *Brain) startTrainerWalk(from Point, now time.Time) bool {
 			continue
 		}
 		for _, at := range m.spawns[npcID] {
-			if d := dist2(from, at); d <= reach && d < bestDist {
+			if d := dist2(from, at); d <= reach && d < bestDist && walk(at) {
 				best, bestDist = npcVisit{npcID: npcID, at: at}, d
 			}
 		}

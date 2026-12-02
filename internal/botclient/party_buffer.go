@@ -134,8 +134,8 @@ func (b *Brain) bufferStays(now time.Time) bool {
 // townAt reports whether at lies in a town: within storeTownRadius of a
 // town of the travel map (inTown).
 func (b *Brain) townAt(at Point) bool {
-	t := b.nearestTown(at)
-	return t != nil && dist2D(at, *t) <= storeTownRadius
+	_, ok := b.townOf(at)
+	return ok
 }
 
 // mateAt is where party member id stands at now: in sight (seen), else where

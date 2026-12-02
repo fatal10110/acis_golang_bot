@@ -286,8 +286,9 @@ func TestPartyTripMemberLeaves(t *testing.T) {
 // TestPartyTripMemberOther checks the leader's teleports a member does not
 // read as a gatekeeper trip, left to its loss (P2b, TestPartyLeaderTeleported):
 // a recall away from every gatekeeper, a landing at none of the
-// gatekeeper's destinations, the leader out of sight, and a leader not its
-// slot's.
+// gatekeeper's destinations, the leader out of sight, and a bot with no
+// slot told to follow a commander (a member of a player's party takes the
+// trip, TestPlayerPartyGatekeeperTrip).
 func TestPartyTripMemberOther(t *testing.T) {
 	tests := []struct {
 		name     string
@@ -303,8 +304,8 @@ func TestPartyTripMemberOther(t *testing.T) {
 			},
 		},
 		{
-			name: "no slot", lead: Point{X: 2100}, to: leaderLanding,
-			edit: func(t *testing.T, b *Brain) { b.cfg.link.party = Command{} },
+			name: "no slot, following a commander", lead: Point{X: 2100}, to: leaderLanding,
+			edit: func(t *testing.T, b *Brain) { b.cfg.link.party, b.orders.follow = Command{}, pcID },
 		},
 	}
 	for _, tt := range tests {

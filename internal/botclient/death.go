@@ -76,6 +76,11 @@ type RecoverPolicy struct {
 	// falls back to the nearest town with /unstuck. 0 never falls back.
 	LeaderWait time.Duration
 	Whisper    string
+	// FeeWhisper is whispered once to the player leading the bot's party
+	// when the bot cannot pay or take the gatekeeper trip its leader took
+	// ("" whispers nothing); the bot stays in the party and waits out the
+	// loss as above, with no second whisper (#941).
+	FeeWhisper string
 	// JoinWait bounds the join hold (docs/parties/members.md, "Join hold"):
 	// a bot holding a join slot in no party holds where it stands, whispering
 	// nothing, until its leader invites it again or the organizer's unparty
@@ -103,6 +108,7 @@ func defaultRecoverPolicy() RecoverPolicy {
 		SitByLeader:        true,
 		LeaderWait:         5 * time.Minute,
 		Whisper:            "where did you go?",
+		FeeWhisper:         "can't pay that teleport",
 		JoinWait:           6 * time.Minute,
 		LiftDeathPenalty:   true,
 	}
@@ -130,6 +136,15 @@ type leaderWatch struct {
 	escapeAt time.Time
 	refused  bool
 	home     bool
+	// broke is set when a member of a player's party saw its leader jump by
+	// gatekeeper and could not pay or take that trip (partyTripEvent): it
+	// whispers FeeWhisper once and waits out the loss. scrollAt is the last
+	// Scroll of Escape the member read after its leader (chaseRecall).
+	broke    bool
+	scrollAt time.Time
+	// landing is where the leader's teleport took it (TeleportToLocation's
+	// destination): a member recalls after it only to a town (chaseRecall).
+	landing Point
 	// sat is set while the bot sits by its dead leader.
 	sat bool
 	// partyless is when the bot, holding a join slot, found itself in no
@@ -199,7 +214,7 @@ func (b *Brain) leaderEvent(ev Event, now time.Time) {
 			}
 			v.home, v.refused = true, false
 		case e.ObjectID == v.id && v.id != 0 && !e.Fast && v.lost.IsZero():
-			v.lost, v.teleported, v.seen = now, true, false
+			v.lost, v.teleported, v.seen, v.landing = now, true, false, e.Pos
 		}
 	case CharInfo:
 		if e.ObjectID == v.id && v.teleported {
@@ -236,6 +251,14 @@ func (b *Brain) leaderEvent(ev Event, now time.Time) {
 // matters. A bot holding a join slot in no party holds in the join hold
 // instead (joinHold).
 //
+// A member of a player's party (playerLed) whose leader teleported away does
+// not wait (#941): out of town, it recalls after leaderRecallDelay
+// (chaseRecall), by Scroll of Escape (recallAfterLeader) else /unstuck;
+// once a PartyMemberPosition shows where the leader went, rule "follow"
+// walks it there (leaderReported). One short of its leader's gatekeeper
+// fee whispers FeeWhisper once and waits out the loss. On its leader's
+// gatekeeper trip (partyTrip) the rule leaves it to rule "travel".
+//
 // The whisper passes the chat gate (gateChat). /unstuck (RequestUserCommand)
 // has no server gate: escapeRetry spaces a repeat while no recall cast runs,
 // the brain's escapeBreaker (shared with the walker) allows at most
@@ -251,19 +274,21 @@ func (b *Brain) ruleLeader(now time.Time) (Action, bool) {
 		return Action{}, true
 	}
 	v, p, s := &b.lead, &b.persona.Recover, &b.world.Self
-	if v.lost.IsZero() || p.LeaderWait <= 0 || b.orders.follow != 0 || b.slotLeaderLost() {
+	if v.lost.IsZero() || p.LeaderWait <= 0 || b.orders.follow != 0 || b.slotLeaderLost() || b.partyTrip() {
 		return Action{}, false
 	}
+	scroll, chase := b.chaseRecall(now)
 	switch {
-	case now.Before(v.lost.Add(p.LeaderWait)):
+	case v.broke && !v.told && p.FeeWhisper != "" && v.name != "":
+		return b.tellLeader(p.FeeWhisper, now), true
+	case chase && scroll:
+		return b.recallAfterLeader(now), true
+	case !chase && b.leaderReported():
+		return Action{}, false
+	case !chase && now.Before(v.lost.Add(p.LeaderWait)):
 		return Action{}, true
-	case !v.told && p.Whisper != "" && v.name != "":
-		a := tellAction(v.name, p.Whisper)
-		if !b.pace.allow(a.gate(), now) {
-			return Action{}, true
-		}
-		v.told = true
-		return a, true
+	case !chase && !v.told && p.Whisper != "" && v.name != "":
+		return b.tellLeader(p.Whisper, now), true
 	case v.home:
 		// In town: wait there for a leader still the party's.
 		return Action{}, b.followed() == v.id
@@ -275,6 +300,17 @@ func (b *Brain) ruleLeader(now time.Time) (Action, bool) {
 		return b.toggle(now), true
 	}
 	return escapeAction(), true
+}
+
+// tellLeader whispers text to the lost leader once (leaderWatch.told),
+// through the chat gate.
+func (b *Brain) tellLeader(text string, now time.Time) Action {
+	a := tellAction(b.lead.name, text)
+	if !b.pace.allow(a.gate(), now) {
+		return Action{}
+	}
+	b.lead.told = true
+	return a
 }
 
 // joinHold reports whether the join hold keeps the bot where it stands
