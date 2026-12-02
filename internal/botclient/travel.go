@@ -149,6 +149,9 @@ type TravelMap struct {
 	// npcLevels are the levels of the NPC templates (indexNPCLevels): the
 	// death record's killer level off the spot (levelOf).
 	npcLevels map[int32]int
+	// undead are the undead NPC templates (indexUndead): the targets of a
+	// Step.Undead step and the spots an undead hunter prefers (undeadOf).
+	undead map[int32]bool
 	// servitors are the NPC templates of type Servitor (indexServitors): the
 	// stats the model counts a servitor with (servitorModel).
 	servitors map[int32]datapack.NPC
@@ -255,6 +258,7 @@ func NewTravelMap(dp *datapack.Datapack, supply SupplyConfig) *TravelMap {
 	m.corpseTimes = indexCorpseTimes(dp.NPCs)
 	m.aggro = indexAggro(dp.NPCs)
 	m.npcLevels = indexNPCLevels(dp.NPCs)
+	m.undead = indexUndead(dp.NPCs)
 	m.servitors = indexServitors(dp.NPCs)
 	m.killValues = indexKillValues(dp.NPCs, dp.Prices)
 	m.drops = indexDrops(dp.NPCs)

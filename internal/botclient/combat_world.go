@@ -83,7 +83,10 @@ func (w *World) applyAttack(e Attack, now time.Time) {
 }
 
 // applyMagicSkillUse starts the bot's own cast and its skill's reuse: the
-// skill is ready again hit time plus reuse after the cast starts. A cast at
+// cast lasts the hit time, and the skill is ready again its reuse after the
+// cast starts, as the server disables it at the cast's start
+// (cast/controller.go chargeStart: DisableSkill(plan.ReuseKey,
+// plan.ReuseDelay); #975). A cast at
 // the bot by a monster counts as a hit; a player's or a summon's counts only
 // when its skill is offensive, which the brain tells from the datapack
 // (Brain.castSeen).
@@ -94,7 +97,7 @@ func (w *World) applyAttack(e Attack, now time.Time) {
 func (w *World) applyMagicSkillUse(e MagicSkillUse, now time.Time) {
 	if e.CasterID == w.Self.ObjectID {
 		w.Self.castEnd = now.Add(e.HitTime)
-		w.holdSkill(e.SkillID, now.Add(e.HitTime+e.Reuse))
+		w.holdSkill(e.SkillID, now.Add(e.Reuse))
 		return
 	}
 	// A monster, folk NPC, summon, pet or player stops before a cast whose

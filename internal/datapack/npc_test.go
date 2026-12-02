@@ -19,6 +19,7 @@ func TestLoadNPCsRejects(t *testing.T) {
 		{"teachTo empty part", `<npc id="1" name="x" type="Trainer"><teachTo classes="0;"/></npc>`, `"classes"`},
 		{"teachTo range", `<npc id="1" name="x" type="Trainer"><teachTo classes="0;119"/></npc>`, "class id 119 out of range"},
 		{"teachTo negative", `<npc id="1" name="x" type="Trainer"><teachTo classes="-1"/></npc>`, "class id -1 out of range"},
+		{"skill level", `<npc id="1" name="x" type="Monster"><skills><skill id="4290" type="PASSIVE"/></skills></npc>`, `"level"`},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

@@ -100,7 +100,7 @@ func TestWorldCombat(t *testing.T) {
 			},
 		},
 		{
-			name: "own cast: casting for the hit time, skill held for hit time plus reuse",
+			name: "own cast: casting for the hit time, skill held for its reuse from the cast's start",
 			steps: []step{
 				{0, SkillList{Skills: []KnownSkill{{ID: 1177, Level: 3}}}},
 				{time.Second, MagicSkillUse{CasterID: selfID, TargetID: npcID, SkillID: 1177, HitTime: 2 * time.Second, Reuse: 5 * time.Second}},
@@ -109,8 +109,8 @@ func TestWorldCombat(t *testing.T) {
 				if !w.Self.Casting(at(2999*time.Millisecond)) || w.Self.Casting(at(3*time.Second)) {
 					t.Error("cast does not end at the hit time")
 				}
-				if w.SkillReady(1177, at(7999*time.Millisecond)) || !w.SkillReady(1177, at(8*time.Second)) {
-					t.Error("skill not ready exactly hit time plus reuse after the cast")
+				if w.SkillReady(1177, at(5999*time.Millisecond)) || !w.SkillReady(1177, at(6*time.Second)) {
+					t.Error("skill not ready exactly its reuse after the cast's start")
 				}
 			},
 		},

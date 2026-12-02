@@ -289,8 +289,9 @@ func TestCompileTankBuilds(t *testing.T) {
 		never []int32
 		pvp   int32
 	}{
-		// Holy Strike, Sanctuary, Banish Undead, Mass Shackling, Sacrifice.
-		{classPaladin, RaceHuman, []int32{49, 97, 405, 404, 69}, skillShackle},
+		// Sanctuary, Banish Undead, Mass Shackling, Sacrifice (Holy Strike
+		// is an undead step, #978).
+		{classPaladin, RaceHuman, []int32{97, 405, 404, 69}, skillShackle},
 		// Holy Aura, Summon Attractive Cubic.
 		{classTempleKnight, RaceElf, []int32{107, 449}, skillArrest},
 		// Corpse Plague, Hex, Summon Viper Cubic.
