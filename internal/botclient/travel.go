@@ -503,6 +503,13 @@ type travelTrip struct {
 	// is; regroupUntil is when its hold at the landing for its bot members
 	// ends (regrouping), zero for none.
 	gatherSince, regroupUntil time.Time
+	// price is the planned path's fees, all its teleports' (planPath), 0
+	// for a trip planned otherwise. fareAt is when the leader called its
+	// carried members' fares for the trip (fareHold, #970), zero before;
+	// unpaidUntil is when a leader whose fare call failed may plan a trip
+	// again (claimSpot).
+	price               int64
+	fareAt, unpaidUntil time.Time
 }
 
 // end ends the trip at now; a positive shunFor leaves its gatekeeper alone
@@ -512,7 +519,7 @@ func (tr *travelTrip) end(now time.Time, shunFor time.Duration) {
 		tr.shunned.set(tr.gk, now.Add(shunFor))
 	}
 	tr.v, tr.step, tr.dest, tr.link, tr.endedAt, tr.onward = npcVisit{}, tripTalk, destination{}, "", now, 0
-	tr.follow, tr.gatherSince = false, time.Time{}
+	tr.follow, tr.gatherSince, tr.price, tr.fareAt = false, time.Time{}, 0, time.Time{}
 }
 
 // sent records a packet of the trip that went out at now.
@@ -604,6 +611,14 @@ func (b *Brain) ruleTravel(now time.Time) (Action, bool) {
 		// Unanswered, or another page replaced the gatekeeper's: the server
 		// would refuse the link, so talk again.
 		tr.step, v.waitUntil = tripTalk, time.Time{}
+	}
+	// A leader carrying a stranded member waits for its fare before it
+	// walks to the gatekeeper (#970); a call that failed ended the trip.
+	if b.fareHold(now) {
+		return Action{}, true
+	}
+	if !v.active() {
+		return Action{}, false
 	}
 	a, ok := b.approach(v, now)
 	if !ok {
@@ -824,7 +839,7 @@ func (b *Brain) planPath(here navPoint, now time.Time, towns []Point, within flo
 			case tripSpot, tripTown:
 				g := m.gate(l.gk)
 				tr.v = npcVisit{npcID: g.npcID, at: g.at}
-				tr.step, tr.gk, tr.dest, tr.onward = tripTalk, l.gk, l.dest, l.hops-1
+				tr.step, tr.gk, tr.dest, tr.onward, tr.price = tripTalk, l.gk, l.dest, l.hops-1, int64(l.price)
 				return true
 			case tripGatekeeper:
 				if l.hops >= maxHops {

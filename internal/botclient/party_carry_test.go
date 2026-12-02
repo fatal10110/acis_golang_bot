@@ -155,17 +155,20 @@ func TestPartyCarriedTrip(t *testing.T) {
 }
 
 // TestPartyCarryingLeader checks a bot leader carrying a stranded member
-// (#946) takes no gatekeeper trip: with no spot of its party in walking
-// reach the trip it would plan is skipped, the party walks; a member of
+// (#946) plans its gatekeeper trip with no spot of its party in walking
+// reach, its fare handed over before the jump (#970), but none within
+// fareRetry of a fare call that failed: the party walks; a member of
 // another party carried changes nothing.
 func TestPartyCarryingLeader(t *testing.T) {
 	tests := []struct {
 		name    string
 		carried string
+		unpaid  bool
 		trip    bool
 	}{
 		{name: "nobody carried", trip: true},
-		{name: "its member carried", carried: "Abel"},
+		{name: "its member carried", carried: "Abel", trip: true},
+		{name: "its member carried, a fare call failed", carried: "Abel", unpaid: true},
 		{name: "another party's member carried", carried: "Zed", trip: true},
 	}
 	for _, tt := range tests {
@@ -173,7 +176,10 @@ func TestPartyCarryingLeader(t *testing.T) {
 			b := newPartyTripLeader(t, mate(abelID, 20))
 			b.cfg.PartyClaims = NewPartyClaims()
 			if tt.carried != "" {
-				b.cfg.PartyClaims.carry(tt.carried, true)
+				b.cfg.PartyClaims.carry(tt.carried, true, 0)
+			}
+			if tt.unpaid {
+				b.trip.unpaidUntil = at(time.Second + fareRetry)
 			}
 			b.ruleSpot(at(time.Second))
 			if got := b.trip.v.active(); got != tt.trip {

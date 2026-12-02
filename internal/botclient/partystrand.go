@@ -26,9 +26,9 @@ import "time"
 // leader is above it (botparty, composition.md), and a bot that joined its
 // party stranded is carried (partyStrand.carried): partyStrandTick never
 // takes it out, its leader's gatekeeper trip asks no way back of it, and a
-// bot leader carrying one takes no gatekeeper trip at all (carrying), so
-// the party walks it out rather than leave it behind at a fee it cannot
-// pay.
+// bot of its party hands it the fee it cannot pay before the party jumps
+// (partyfare.go, #970), else the party walks it out on a route safe for
+// it (claimFar) rather than leave it behind.
 
 // partyStrandHold is how long the bot does not join again a leader whose
 // party it left as stranding it (partyStrand.left): it picks no room of
@@ -215,14 +215,15 @@ func (b *Brain) stranded() bool {
 func (b *Brain) setCarried(on bool) {
 	b.partyStrand.carried = on
 	if c, name := b.cfg.PartyClaims, b.world.Self.Name; c != nil && name != "" {
-		c.carry(name, on)
+		c.carry(name, on, b.adena())
 	}
 }
 
 // carrying reports whether the bot leads a party a member of which joined
 // it stranded (PartyClaims.carried, #946): such a member is broke, so the
-// leader takes no gatekeeper trip it would be left behind by (claimSpot):
-// the party skips the jump and farms what it walks to.
+// leader's gatekeeper trip waits for the bots of its party to hand it the
+// fare (fareHold, #970), and a party none of whose bots can spare it takes
+// the far walk instead (claimSpot, claimFar).
 func (b *Brain) carrying() bool {
 	c, p := b.cfg.PartyClaims, &b.world.Party
 	if c == nil || !p.In() || p.LeaderID != b.world.Self.ObjectID {

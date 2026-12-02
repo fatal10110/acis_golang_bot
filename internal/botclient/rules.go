@@ -762,6 +762,7 @@ var playRules = []rule{
 	{name: "handover", run: (*Brain).ruleHandover, karma: true},
 	{name: "supply", run: (*Brain).ruleSupply, karma: true},
 	{name: "arena", run: (*Brain).ruleArena, karma: true},
+	{name: "fare", run: (*Brain).ruleFare, karma: true},
 	{name: "leader", run: (*Brain).ruleLeader},
 	{name: "pull", run: (*Brain).rulePull},
 	{name: "follow", run: (*Brain).ruleFollow},
@@ -813,6 +814,7 @@ func (b *Brain) decide(now time.Time) (string, Action) {
 	b.karmaTick(now)
 	b.partyStrandTick(now)
 	b.carryTick(now)
+	b.purseTick()
 	b.headBackTick(now)
 	karma, stays := b.world.Self.Karma > 0, b.bufferStays(now)
 	stays = b.playerTownTick(now) || stays

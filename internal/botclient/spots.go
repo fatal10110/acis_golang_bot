@@ -724,10 +724,11 @@ func (b *Brain) claimSpot(cands []spotCand, now time.Time, here *navPoint) {
 			// teleport from one full spot to another. A pre-nuke mystic's
 			// starter trip (starterTrip) takes the onward count it had.
 			// A leader carrying a stranded member (carrying, #946) takes
-			// none: the member cannot pay the fee, so the party skips the
-			// jump and walks.
+			// one too: the bots of its party hand the member the fee it
+			// lacks before the jump (fareHold, #970). After a call none
+			// paid it takes none for fareRetry, and walks (claimFar).
 			onward = b.trip.onward
-			if !party || !b.carrying() {
+			if !party || !b.carrying() || !now.Before(b.trip.unpaidUntil) {
 				b.planTrip(*here, now, party && len(cands) == 0 && !b.farmsBand())
 			}
 		}
@@ -741,6 +742,12 @@ func (b *Brain) claimSpot(cands []spotCand, now time.Time, here *navPoint) {
 		unfit := b.outleveled() || b.misfit()
 		if len(cands) == 0 && here != nil {
 			if party {
+				// A leader carrying a stranded member with no trip takes
+				// the far walk to a spot of the band on a route safe for
+				// its lowest member (#970).
+				if b.carrying() && b.claimFar(*here, now) {
+					return
+				}
 				// Its members' band fits no spot in reach (#849): it falls
 				// back to a spot of its own level, kept or claimed, else
 				// gives back a spot that fits neither rather than keep it

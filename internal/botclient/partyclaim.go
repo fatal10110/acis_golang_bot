@@ -26,8 +26,12 @@ type PartyClaims struct {
 	roomJoins map[int32]string
 	// carried is the bots of the process, by character name, in a party
 	// they joined stranded (#946), so their bot leader knows to carry
-	// them (Brain.carrying).
-	carried map[string]bool
+	// them (Brain.carrying), and the adena each carries, so it knows the
+	// fare each is short of (#970, Brain.fareShorts).
+	carried map[string]int64
+	// fares is the gatekeeper fares the bot parties of the process owe
+	// their carried members (#970), by the member's name (partyfare.go).
+	fares map[string]fareDebt
 }
 
 // partyClaim is the bot holding a leader, and when it last claimed it.
@@ -43,16 +47,17 @@ type partyClaim struct {
 func NewPartyClaims() *PartyClaims {
 	return &PartyClaims{
 		byLeader: make(map[string]partyClaim), byBot: make(map[int32]string), roomJoins: make(map[int32]string),
-		carried: make(map[string]bool),
+		carried: make(map[string]int64), fares: make(map[string]fareDebt),
 	}
 }
 
-// carry marks the bot named name carried by its party (on) or not.
-func (c *PartyClaims) carry(name string, on bool) {
+// carry marks the bot named name carried by its party (on), carrying
+// adena, or not.
+func (c *PartyClaims) carry(name string, on bool, adena int64) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	if on {
-		c.carried[name] = true
+		c.carried[name] = adena
 	} else {
 		delete(c.carried, name)
 	}
@@ -63,7 +68,7 @@ func (c *PartyClaims) carries(names []string) bool {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	for _, n := range names {
-		if c.carried[n] {
+		if _, ok := c.carried[n]; ok {
 			return true
 		}
 	}

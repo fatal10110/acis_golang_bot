@@ -35,22 +35,29 @@ type farRoute struct {
 	routed, safe bool
 }
 
-// claimFar is pickSpot's last fallback for a solo bot holding no spot (#915):
-// of the spots that fit it (spotFitsBand, a pre-nuke mystic also a starter
+// claimFar is pickSpot's last fallback for a solo bot holding no spot (#915),
+// and for a leader carrying a stranded member with no trip (#970), which
+// may give back a spot that fails its band (misfit): of the spots that fit
+// it (spotFitsBand, the leader's band, a pre-nuke mystic also a starter
 // spot, starterFits) past Wander and within SpotPolicy.FarWalk in straight
-// line, with room for it under the cap, it claims the nearest whose walk is
-// safe (farSafe). Each spot's route is planned once (farSafe keeps the
+// line, with room for it (spotWeight) under the cap, it claims the nearest
+// whose walk is safe (farSafe) for the lowest of it and its bot members
+// (botLevels). Each spot's route is planned once (farSafe keeps the
 // verdict) and at most farRoutes new ones a pick. It records whether a
 // route it found to one was unsafe (spotVisit.farUnsafe, logNoSpot's
 // reason). It reports whether it claimed one.
 func (b *Brain) claimFar(here navPoint, now time.Time) bool {
 	r, v, p := b.cfg.Spots, &b.spot, &b.persona.Spots
 	v.farUnsafe = false
-	if p.FarWalk <= 0 || v.held || b.walk.nav == nil || b.walk.nav.Hier == nil {
+	if p.FarWalk <= 0 || v.held && !(b.carrying() && b.misfit()) || b.walk.nav == nil || b.walk.nav.Hier == nil {
 		return false
 	}
 	near := float64(max(p.MaxTravel, p.Wander))
 	lo, hi, _ := b.fitBand()
+	safe, w := int32(lo), b.spotWeight()
+	if low, _, ok := b.botLevels(); ok {
+		safe = min(safe, int32(low))
+	}
 	starter := b.starterMode()
 	type far struct {
 		i    int
@@ -59,7 +66,7 @@ func (b *Brain) claimFar(here navPoint, now time.Time) bool {
 	var fars []far
 	for i := range r.spots {
 		sp := &r.spots[i]
-		if v.avoid.held(i, now) || !r.hasRoomFor(i, 1) || !(b.spotFitsBand(sp, lo, hi, now) || starter && b.starterFits(sp, now)) {
+		if v.avoid.held(i, now) || !r.hasRoomFor(i, w) || !(b.spotFitsBand(sp, lo, hi, now) || starter && b.starterFits(sp, now)) {
 			continue
 		}
 		line := math.Sqrt(float64(horizontal2(here.at, Point{X: sp.Center.X, Y: sp.Center.Y})))
@@ -70,45 +77,46 @@ func (b *Brain) claimFar(here navPoint, now time.Time) bool {
 	slices.SortFunc(fars, func(x, y far) int { return cmp.Compare(x.line, y.line) })
 	routed := 0
 	for _, f := range fars {
-		c, known := b.farKnown(f.i, here.at)
+		c, known := b.farKnown(f.i, here.at, safe)
 		if !known {
 			if routed == farRoutes {
 				break
 			}
 			routed++
-			c = b.farSafe(f.i, here)
+			c = b.farSafe(f.i, here, safe)
 		}
 		if !c.safe {
 			v.farUnsafe = v.farUnsafe || c.routed
 			continue
 		}
-		i, ok := r.claimN([]int{f.i}, 1)
+		i, ok := r.claimN([]int{f.i}, w)
 		if !ok {
 			continue
 		}
 		b.trip.onward = 0
 		b.leaveSpot()
-		v.idx, v.held, v.at, v.weight, v.farUnsafe = i, true, c.at, 1, false
-		b.log.Info("spot: far walk", "maker", r.spots[i].Maker, "line", int(f.line), "char_level", b.world.Self.Level)
+		v.idx, v.held, v.at, v.weight, v.farUnsafe = i, true, c.at, w, false
+		b.log.Info("spot: far walk", "maker", r.spots[i].Maker, "line", int(f.line), "char_level", b.world.Self.Level,
+			"safe_level", safe)
 		return true
 	}
 	return false
 }
 
 // farKnown is the verdict farSafe keeps for spot i, and whether it holds
-// for the bot standing at at its level now.
-func (b *Brain) farKnown(i int, at Point) (farRoute, bool) {
+// for the bot standing at at for a walker of level.
+func (b *Brain) farKnown(i int, at Point, level int32) (farRoute, bool) {
 	c, ok := b.spot.far[i]
-	return c, ok && c.level == b.world.Self.Level && dist2D(c.from, at) <= farReuse
+	return c, ok && c.level == level && dist2D(c.from, at) <= farReuse
 }
 
 // farSafe plans the walker's route from here to spot i's point on walkable
 // ground (spotPoint) as the walker plans it (Hierarchy.Route, the doors as
 // they stand) and keeps the verdict: safe when the route exists and passes
-// routeSafe.
-func (b *Brain) farSafe(i int, here navPoint) farRoute {
+// routeSafe for a walker of level.
+func (b *Brain) farSafe(i int, here navPoint, level int32) farRoute {
 	v, w := &b.spot, &b.walk
-	c := farRoute{from: here.at, level: b.world.Self.Level}
+	c := farRoute{from: here.at, level: level}
 	if at, ok := b.spotPoint(i, here); ok {
 		c.at = at.at
 		route, err := w.nav.Hier.Route(&w.plan, toLoc(here.at), toLoc(at.at), w.nav.closed())
