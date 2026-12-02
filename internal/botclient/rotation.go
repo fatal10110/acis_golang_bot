@@ -54,7 +54,9 @@ var critSustain = []int32{
 // step only under the stack rule (buffDue), an attack or a filler only with
 // MP at the reserve or more (underReserve false), a step on the leader's target only
 // on that target in a party (leaderTarget), a step on another attacker on
-// one the bot is not fighting (otherCast). Idle steps are ruleRebuff's. ok
+// one the bot is not fighting (otherCast). The attack pass first tries the
+// cheapest attack that kills a nearly dead monster (finisherCast). Idle
+// steps are ruleRebuff's. ok
 // is false when none is; a hold (Action{}, true) when id ran out of
 // attempts.
 func (b *Brain) rotationCast(id int32, rot []Step, underReserve bool, now time.Time) (Action, bool) {
@@ -63,6 +65,11 @@ func (b *Brain) rotationCast(id int32, rot []Step, underReserve bool, now time.T
 	}
 	st := b.stepState(id, rot, now)
 	for pass := rankSelf; pass <= rankFiller; pass++ {
+		if pass == rankAttack {
+			if a, ok := b.finisherCast(id, rot, st, underReserve, now); ok {
+				return a, true
+			}
+		}
 		for _, step := range rot {
 			if step.rank() != pass {
 				continue

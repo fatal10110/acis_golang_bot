@@ -215,7 +215,7 @@ var (
 		},
 		Rotation: []Step{
 			{Skill: skillDryadRoot, Target: TargetOtherAttacker, Attackers: 2},
-			{Skill: skillWindShackle, Target: TargetLeaderTarget, Opener: true},
+			{Skill: skillWindShackle, Target: TargetLeaderTarget, Opener: true, Debuff: true},
 			disruptUndead,
 			{Skill: skillWindStrike, Target: TargetLeaderTarget},
 		},

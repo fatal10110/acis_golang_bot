@@ -50,7 +50,7 @@ var (
 	// sorcererAttacks: Prominence to Aura Flare (sorcererKit).
 	sorcererAttacks = []Step{
 		{Skill: skillProminence},
-		{Skill: skillSurrenderToFire, MinTargetHP: 70, MPAbove: 50, Once: true},
+		{Skill: skillSurrenderToFire, MinTargetHP: 70, MPAbove: 50, Once: true, Debuff: true},
 		{Skill: skillRainOfFire, From: 58, Attackers: 2},
 		auraBolt,
 		auraFlare,
@@ -130,7 +130,7 @@ var (
 		},
 		Rotation: slices.Concat([]Step{
 			{Skill: skillSelfHeal, Target: TargetSelf, SelfHPBelow: 40},
-			{Skill: skillWindShackle, Opener: true, MPAbove: 50},
+			{Skill: skillWindShackle, Opener: true, MPAbove: 50, Debuff: true},
 		}, spellsingerAttacks, []Step{
 			{Skill: skillSolarSpark},
 			{Skill: skillAquaSwirl},
@@ -165,7 +165,7 @@ var (
 			{Skill: skillVampiricClaw, SelfHPBelow: 70},
 			{Skill: skillVampiricTouch, SelfHPBelow: 60},
 			nukerBodyToMind,
-			{Skill: skillCursePoison, Opener: true, MPAbove: 60},
+			{Skill: skillCursePoison, Opener: true, MPAbove: 60, Debuff: true},
 		}, spellhowlerAttacks),
 		Buffs: selfConcentration,
 		Melee: MeleeUnderReserve,
