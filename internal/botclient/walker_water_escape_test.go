@@ -335,3 +335,30 @@ func TestSwimOutGate(t *testing.T) {
 		t.Errorf("%d land predicates beside another, %d without the gate: want none", overlapped.Load(), ungated.Load())
 	}
 }
+
+// TestSwimOutGatePanic: a search whose land predicate panics releases
+// swimOutGate: the bot's panic is recovered (Bot.attempt) and the other
+// bots' searches still run.
+func TestSwimOutGatePanic(t *testing.T) {
+	n, err := buildTestNavWater(geotest.Scenes(), navWindow(0, 0, 1, 0), nav.NewWater([]nav.WaterBox{swimLake}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	lake := Point{X: 5500, Y: 500}
+	b, _, _ := newNavBrain(t, n, Persona{}, lake)
+	b.world.Self.SwimSpeed = 50
+	b.walker()
+	from := toLoc(mustLocate(t, b, lake).at)
+	func() {
+		defer func() {
+			if recover() == nil {
+				t.Fatal("the land predicate's panic did not reach the caller")
+			}
+		}()
+		b.swimOut(from, swimFor{}, func(navPoint) bool { panic("land") })
+	}()
+	if !swimOutGate.TryLock() {
+		t.Fatal("swimOutGate held after a search's panic")
+	}
+	swimOutGate.Unlock()
+}

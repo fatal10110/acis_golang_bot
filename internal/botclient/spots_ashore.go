@@ -125,14 +125,7 @@ func (b *Brain) swimOut(from location.Location, want swimFor, land func(navPoint
 			}
 		}
 	}
-	h, far := w.nav.Hier, w.plan
-	far.Swim, far.Budget = math.Inf(1), swimOutBudget
-	swimOutGate.Lock()
-	route, err := far.RouteToNearest(from, func(c nav.Cell) bool {
-		m, err := h.Locate(c, nil)
-		return err == nil && m.Kind() == nav.InSCC && land(navPoint{at: fromLoc(c.World()), m: m})
-	})
-	swimOutGate.Unlock()
+	route, err := w.swimOutSearch(from, land)
 	if err != nil || len(route) < 2 {
 		route = nil
 	}
@@ -148,4 +141,19 @@ func (b *Brain) swimOut(from location.Location, want swimFor, land func(navPoint
 			"landing", logPoint(fromLoc(route[len(route)-1])), "swim", int(swim), "breath", int(w.plan.Swim))
 	}
 	return route, true
+}
+
+// swimOutSearch runs swimOut's search under swimOutGate, released on a
+// panic too: Bot.attempt recovers one bot's panic and leaves the others
+// playing, and a gate left locked would hold every other bot's next swimOut
+// for good.
+func (w *walker) swimOutSearch(from location.Location, land func(navPoint) bool) ([]location.Location, error) {
+	h, far := w.nav.Hier, w.plan
+	far.Swim, far.Budget = math.Inf(1), swimOutBudget
+	swimOutGate.Lock()
+	defer swimOutGate.Unlock()
+	return far.RouteToNearest(from, func(c nav.Cell) bool {
+		m, err := h.Locate(c, nil)
+		return err == nil && m.Kind() == nav.InSCC && land(navPoint{at: fromLoc(c.World()), m: m})
+	})
 }
