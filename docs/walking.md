@@ -226,6 +226,10 @@ Table-driven, with an injected clock:
     flight runs out (it cannot be cut short) and the walk replans from its end with the cap. A
     leader that stands still again for `followStill` turns the walk back to long segments the same
     way.
+- **A leader across water (#942).** A follower swims to a leader across water when one breath
+  covers the swim and the dry route is at least 1.5 times and 3000 units longer than it, else it
+  walks dry; every other walk keeps its dry route. Each follow plan logs its route kind, length
+  and ratio to the straight line at DEBUG (`docs/navigation.md`, "Swimming").
 - **Tests.**
   - The leader moves `Repath` while the bot is mid-route: during the delay, the bot is never idle
     past its segment's end + 100 ms.
