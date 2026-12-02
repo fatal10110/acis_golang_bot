@@ -12,6 +12,7 @@ const (
 	noSpotNone     = "no spot: none of its level in walking reach, no trip its adena pays"
 	noSpotUnfit    = "no spot: none on the map fits it by the model, none of its level in walking reach"
 	noSpotUnplaced = "no spot: not on the navigation"
+	noSpotWater    = "no spot: in water, no landing in reach"
 	noSpotTown     = "no spot: town spell"
 	noSpotPrep     = "no spot: preparing in town"
 	noSpotMember   = "no spot: follows its party leader"
@@ -30,7 +31,8 @@ const noSpotLogEvery = 10 * time.Minute
 // the far walk, none on the map that fits it by the model (fitsNone: no
 // trip at any price; an orc mystic before its nuke at 7 has its starter
 // trip, starterTrip, so its reason is the adena), or no place on the
-// navigation (here nil). The home run left five
+// navigation (here nil): in water, no landing within swimOutBudget (#971),
+// or off it. The home run left five
 // level 4-7 mystics in Gludio, Dion and Schuttgart 13 hours on the second
 // reason with nothing logged: every spot of their level 40,000 to 100,000
 // units off, the teleport toward one (Gludio to the elven village 9,200)
@@ -42,6 +44,8 @@ const noSpotLogEvery = 10 * time.Minute
 func (b *Brain) logNoSpot(now time.Time, n int, here *navPoint) {
 	v := &b.spot
 	switch {
+	case here == nil && v.adrift:
+		v.why = noSpotWater
 	case here == nil:
 		v.why = noSpotUnplaced
 	case n > 0:

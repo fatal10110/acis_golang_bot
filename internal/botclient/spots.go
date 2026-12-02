@@ -330,6 +330,10 @@ type spotVisit struct {
 	// walk to one safe.
 	far       map[int]farRoute
 	farUnsafe bool
+	// adrift is set when the latest pick found the bot in water with no
+	// landing in reach (Brain.ashore, #971): the spot rule gets it out
+	// another way (Brain.leaveWater).
+	adrift bool
 }
 
 // claimWeight is how many places the spot farmed takes in the registry.
@@ -394,6 +398,12 @@ func (b *Brain) ruleSpot(now time.Time) (Action, bool) {
 		b.pickSpot(now)
 	}
 	if !v.farming() {
+		if v.adrift {
+			// In water with no landing in reach (#971): the pick has no
+			// walk to plan, so the bot reads a Scroll of Escape or asks
+			// /unstuck.
+			return b.leaveWater(now)
+		}
 		return Action{}, false
 	}
 	if v.arrived {
@@ -621,8 +631,12 @@ func (b *Brain) overRisk(now time.Time) bool {
 // fallback, and gives back a spot that fits neither (docs/parties/spots.md).
 func (b *Brain) pickSpot(now time.Time) {
 	here, ok := b.locate(b.standing(now))
+	b.spot.adrift = false
 	if ok {
 		here, ok = b.ashore(here)
+		// Without a swim speed (its stats not in yet) no search ran: the
+		// pick looks again, the bot is not adrift.
+		b.spot.adrift = !ok && b.walk.plan.Swim > 0
 	}
 	if !ok {
 		b.claimSpot(nil, now, nil)

@@ -13,8 +13,9 @@ import (
 // swims out to it. The hierarchy keeps out of water and calls that ground
 // isolated, so the human mystics of #809 standing in the pond by their
 // start point (WaterZone.xml 17_25_water1) picked from no SCC, claimed
-// nothing and sent no move for half an hour. Without a swim speed no
-// landing is in reach: no claim, and a look again spotRetry later.
+// nothing and sent no move for half an hour. Without a swim speed (its
+// stats not in yet) no landing is in reach: no claim, no escape out of the
+// water (leaveWater), and a look again spotRetry later.
 func TestSpotFromWater(t *testing.T) {
 	n, err := buildTestNavWater(geotest.Scenes(), navWindow(0, 0, 1, 0), nav.NewWater([]nav.WaterBox{swimLake}))
 	if err != nil {

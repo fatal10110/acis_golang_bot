@@ -2,6 +2,7 @@ package botclient
 
 import (
 	"math"
+	"slices"
 
 	"github.com/fatal10110/acis_golang_bot/internal/geo/location"
 	"github.com/fatal10110/acis_golang_bot/internal/nav"
@@ -15,7 +16,8 @@ import (
 // its travel (spotsFrom): the nearest landing may be a beach cut off from
 // the island, where nothing is to be claimed. The walk to the spot swims out
 // from where the bot stands (Brain.planRoute). False when no landing is in
-// reach.
+// reach (#971): the pick names that case (spotState.adrift) and the bot
+// leaves the water another way (Brain.leaveWater).
 func (b *Brain) ashore(here navPoint) (navPoint, bool) {
 	if here.m.Kind() != nav.Isolated {
 		return here, true
@@ -33,6 +35,13 @@ func (b *Brain) ashore(here navPoint) (navPoint, bool) {
 	}
 	return b.locate(fromLoc(route[len(route)-1]))
 }
+
+// swimOutBudget caps the cells swimOut's search expands, five times
+// walkBudget: the open sea off Talking Island has no landing within
+// walkBudget cells of hz950's point (#971), and one within 2,000,000. The
+// search expands outward with no heuristic, so open sea spends cells
+// fast.
+const swimOutBudget = 5 * walkBudget
 
 // spotsFrom reports whether any spot within the bot's travel of here (the
 // straight line candsWhere bounds) lies in here's SCC (spotPoint), whether
@@ -62,19 +71,43 @@ func (b *Brain) spotsFrom(here navPoint) bool {
 // and a drowning ends in the death and restart flow (#809). The search
 // spends at most the walk's budget. A swim past one breath is logged once
 // per standing point (walker.swamFrom), at INFO. False without a swim speed
-// or with no landing within the budget. The caller ran walker().
+// or with no landing within swimOutBudget cells.
+//
+// A search spends up to about two seconds of one core on the owner's box
+// (hz950's, #971), so from the standing point of the last one run with no
+// avoided columns none runs again (walker.out): its route is taken again
+// when land takes its landing, as the walk to the spot the pick swam out
+// to does (ashore, then planRoute), and its failure stands for any land,
+// so a pick, or a walk, from a point no landing was found from leaves the
+// water another way (leaveWater, the walker's /unstuck). The caller ran
+// walker().
 func (b *Brain) swimOut(from location.Location, land func(navPoint) bool) ([]location.Location, bool) {
 	w := &b.walk
 	if w.plan.Swim <= 0 {
 		return nil, false
 	}
+	fresh := w.plan.Avoid.Len() == 0
+	if o := &w.out; fresh && o.ok && o.from == from {
+		if o.route == nil {
+			return nil, false
+		}
+		if l, ok := b.locate(fromLoc(o.route[len(o.route)-1])); ok && land(l) {
+			return slices.Clone(o.route), true
+		}
+	}
 	h, far := w.nav.Hier, w.plan
-	far.Swim = math.Inf(1)
+	far.Swim, far.Budget = math.Inf(1), swimOutBudget
 	route, err := far.RouteToNearest(from, func(c nav.Cell) bool {
 		m, err := h.Locate(c, nil)
 		return err == nil && m.Kind() == nav.InSCC && land(navPoint{at: fromLoc(c.World()), m: m})
 	})
 	if err != nil || len(route) < 2 {
+		route = nil
+	}
+	if fresh {
+		w.out.from, w.out.route, w.out.ok = from, slices.Clone(route), true
+	}
+	if route == nil {
 		return nil, false
 	}
 	if swim := w.plan.LongestSwim(route); swim > w.plan.Swim && w.swamFrom != from {

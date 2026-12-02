@@ -71,6 +71,11 @@ const (
 	walkMaxDesync   = 3
 	walkMaxWatchdog = 3
 	walkMaxDoor     = 8
+	// walkPinnedWalks is how many walks in a row ending blocked where the
+	// server holds the bot, no step of theirs taken (walker.pinned), end the
+	// next in /unstuck (#972): three walks, each walkMaxBlocked refused
+	// segments, one walkRetry or a new destination apart.
+	walkPinnedWalks = 3
 	// walkBudget caps the cells one route search expands: the budget the
 	// water measurement of #161 routed up to 8000 units with. The 6800
 	// units from the human start point to Talking Island's trainers take
@@ -279,10 +284,32 @@ type walker struct {
 	escaping      bool
 	escapeAt      time.Time
 	escapeRefused bool
+	// scrollAt is when the Scroll of Escape the bot read in water with no
+	// landing in reach went out (Brain.leaveWater), zero before it and
+	// after the bot's next teleport.
+	scrollAt time.Time
+	// pinned is where the server held the bot when its last walk ended
+	// blocked without moving it (its last refused segment stopped at its
+	// start, the server's stop == start, #972), and how many walks in a row
+	// did so there. It outlives a reset: walkPinnedWalks of them end the
+	// last in /unstuck. A segment the server walks, or the bot's teleport,
+	// clears it.
+	pinned struct {
+		at    Point
+		walks int
+	}
 	// swamFrom is the standing point of the last swim ashore past one
 	// breath logged (Brain.swimOut), so a pick and the walk from the same
 	// point log it once.
 	swamFrom location.Location
+	// out is the standing point of the last swimOut search run with no
+	// avoided columns and its route, nil when it found no landing, set when
+	// ok (Brain.swimOut): from the same point a search is not run again.
+	out struct {
+		from  location.Location
+		route []location.Location
+		ok    bool
+	}
 	// meter measures the walk for the walking-efficiency metrics.
 	meter walkMeter
 	// weighed is the dry and the swim route length the last plan weighed
@@ -360,9 +387,10 @@ func (w *walker) failed() string {
 // click-ahead, so at most 10 walker moves a second (16-unit segments) and
 // about one a second typically, far below the server's 80 frames/s.
 // /unstuck (RequestUserCommand) has no server gate (client_ingame.go
-// handleRequestUserCommand): on isolated ground the walker asks it at least
-// escapeRetry apart while no recall cast runs, and at most escapeTries times
-// in escapeEvery.
+// handleRequestUserCommand): where no route leaves (planRoute: isolated
+// ground, water it cannot swim out of, a pinned standing point) the walker
+// asks it at least escapeRetry apart while no recall cast runs, and at most
+// escapeTries times in escapeEvery.
 //
 // A walk that ended unreachable stays so for walkRetry, then a goTo to the
 // same place starts afresh; a new destination or purpose, or the bot's own
@@ -673,11 +701,19 @@ func (w *walker) planOutcome(ok bool) botmetrics.PlanOutcome {
 
 // planRoute plans the route from pos, the bot standing there, to the walk's
 // destination. Isolated ground takes /unstuck, asked again while the recall
-// does not land the bot, under the breaker; one-way-out ground first
-// drops into the nearest abstract SCC it reaches. It reports false with the
-// packet to send (none, or the /unstuck) when there is no route to walk yet.
+// does not land the bot, under the breaker, and so does the standing point
+// walkPinnedWalks walks in a row ended blocked at (walker.pinned, #972);
+// one-way-out ground first drops into the nearest abstract SCC it reaches.
+// It reports false with the packet to send (none, or the /unstuck) when
+// there is no route to walk yet.
 func (b *Brain) planRoute(pos Point, now time.Time) (Action, bool) {
 	w := &b.walk
+	if w.pinned.walks >= walkPinnedWalks && horizontal2(pos, w.pinned.at) <= walkSlop*walkSlop {
+		// Every way the planner finds from here the server ends at its
+		// start: its step differs from every check the planner makes (a
+		// bot held over water under a deck, acis_golang#5637).
+		return b.walkEscape(pos, reasonBlocked, "walks end blocked where it stands", now)
+	}
 	h := w.nav.Hier
 	from := toLoc(pos)
 	cell, ok := w.plan.Locate(from)
@@ -702,30 +738,30 @@ func (b *Brain) planRoute(pos Point, now time.Time) (Action, bool) {
 		// The hierarchy keeps out of water, so a bot in water stands on
 		// ground it calls isolated: it swims out, to the destination when
 		// one breath's swim reaches it, else to the nearest landing however
-		// far (swimOut), and plans on from there once it lands.
+		// far (swimOut), and plans on from there once it lands. The server
+		// swims it only while the zone holds the height it holds the bot
+		// at (move/creature.go, the swim flag at the leg's origin): one held
+		// above the zone's top over a floor in water steps as on ground,
+		// from that height, which the floor-snapped plan does not model
+		// (#972, acis_golang#5637).
+		why := "isolated ground"
 		if w.nav.Water.Contains(from.X, from.Y, from.Z) {
-			if route, ok := w.swimRoute(from); ok {
-				w.take(route)
-				return Action{}, true
-			}
-			if route, ok := b.swimOut(from, w.landsFor()); ok {
-				w.take(route)
-				return Action{}, true
+			why = "held above the water"
+			if w.nav.Water.Contains(from.X, from.Y, int(b.world.Self.Position(now).Z)) {
+				if route, ok := w.swimRoute(from); ok {
+					w.take(route)
+					return Action{}, true
+				}
+				if route, ok := b.swimOut(from, w.landsFor()); ok {
+					w.take(route)
+					return Action{}, true
+				}
+				why = "in water, no landing in reach"
 			}
 		}
 		// No abstract SCC is reachable from here (a closed pit, the restart
-		// area of acis_golang#5412): only /unstuck leaves it, unless the
-		// server refused it for good or the breaker is open. Between two
-		// asks the walker waits escapeRetry from the ask, or from the end of
-		// the recall cast when one ran.
-		if w.escapeRefused || b.escape.open(now) {
-			w.unreachable(reasonIsolated)
-			return Action{}, false
-		}
-		w.escaping = true
-		a := escapeAction()
-		a.walk = true
-		return a, false
+		// area of acis_golang#5412): only /unstuck leaves it.
+		return b.walkEscape(pos, reasonIsolated, why, now)
 	default:
 		to, same, ok := w.target(w.dest)
 		switch {
@@ -779,6 +815,25 @@ func (b *Brain) planRoute(pos Point, now time.Time) (Action, bool) {
 		w.checked = planCheck{ok: true, doors: doors, lmax: w.plan.Lmax, height: w.plan.CollisionHeight}
 	}
 	return Action{}, true
+}
+
+// walkEscape asks /unstuck for the walk from pos, which no route leaves
+// (why), unless the server refused it for good or the breaker is open: then
+// the walk ends unreachable with reason. Between two asks the walker waits
+// escapeRetry from the ask, or from the end of the recall cast when one ran
+// (walkStep). Each ask logs one INFO line, so at most escapeTries in
+// escapeEvery.
+func (b *Brain) walkEscape(pos Point, reason, why string, now time.Time) (Action, bool) {
+	w := &b.walk
+	if w.escapeRefused || b.escape.open(now) {
+		w.unreachable(reason)
+		return Action{}, false
+	}
+	w.escaping = true
+	b.log.Info("walk asks /unstuck", "at", logPoint(pos), "why", why, "blocked_walks", w.pinned.walks)
+	a := escapeAction()
+	a.walk = true
+	return a, false
 }
 
 // take makes route, from the bot's standing point on, the walk's route,
@@ -1054,6 +1109,8 @@ func (w *walker) sent(a Action, now time.Time) {
 		w.meter = walkMeter{}
 	case a.kind == actUserCommand && a.walk:
 		w.escapeAt = now
+	case a.kind == actUseItem && a.walk:
+		w.scrollAt = now
 	}
 }
 
@@ -1109,6 +1166,7 @@ func (b *Brain) observeWalk(ev Event, now time.Time) {
 				if seg.ahead {
 					b.aheadAnswered(e.Origin)
 				}
+				w.pinned.walks = 0
 				// The arrival model Apply builds from this answer next.
 				end := s.moved(now, e.Origin, e.Dest).end()
 				seg.deadline = end.Add(end.Sub(now)/2 + walkSlack)
@@ -1167,7 +1225,7 @@ func (b *Brain) observeWalk(ev Event, now time.Time) {
 				b.escape.landed(now)
 			}
 			w.seg, w.route, w.escaping, w.held = segment{}, nil, false, false
-			w.escapeRefused = false
+			w.escapeRefused, w.scrollAt, w.pinned.walks = false, time.Time{}, 0
 			w.dest = Point{}
 		}
 	case SystemMessage:
@@ -1177,7 +1235,7 @@ func (b *Brain) observeWalk(ev Event, now time.Time) {
 		// refusal of rule "leader"'s ask is that rule's own (#335).
 		if e.ID == msgNoUnstuckPetition && b.escape.walker && !w.escapeRefused {
 			w.escaping, w.escapeRefused = false, true
-			b.log.Warn("unstuck refused: walks off isolated ground given up until a teleport")
+			b.log.Warn("unstuck refused: the walker asks no more until a teleport")
 		}
 	}
 }
@@ -1195,13 +1253,27 @@ func (b *Brain) walkBlocked(stop Point) {
 }
 
 // chargeBlocked takes a blocked stop at stop of seg (walkBlocked): it counts
-// it, avoids the refused part of seg and drops the route.
+// it, avoids the refused part of seg and drops the route. The walk's
+// walkMaxBlocked-th ends it unreachable, unless it is the walkPinnedWalks-th
+// walk in a row to end so where the server holds the bot (walker.pinned):
+// that one plans again, into /unstuck (planRoute, #972).
 func (b *Brain) chargeBlocked(seg segment, stop Point) {
 	w := &b.walk
 	b.metrics.NavBlocked()
 	w.plan.Avoid.AddLine(toLoc(stop), w.plan.BlockedEnd(toLoc(seg.from), toLoc(seg.to), toLoc(stop)))
 	w.route = nil
-	if w.blocked++; w.blocked >= walkMaxBlocked {
+	if w.blocked++; w.blocked < walkMaxBlocked {
+		return
+	}
+	switch {
+	case horizontal2(stop, seg.from) > walkSlop*walkSlop:
+		w.pinned.walks = 0
+	case w.pinned.walks > 0 && horizontal2(stop, w.pinned.at) <= walkSlop*walkSlop:
+		w.pinned.walks++
+	default:
+		w.pinned.at, w.pinned.walks = stop, 1
+	}
+	if w.pinned.walks < walkPinnedWalks {
 		w.unreachable(reasonBlocked)
 	}
 }
