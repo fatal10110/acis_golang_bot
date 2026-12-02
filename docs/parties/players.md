@@ -85,7 +85,14 @@ GM's, a room party's; no `join` slot names the leader, so it comes from the part
 `Party.Members[LeaderID]`) plays by the town and its leader's teleports (#941, owner decisions of
 2026-12-01). Bot parties keep their own rules ([members](members.md#events)). One test of being in
 a town serves the bot and its leader's place, in sight or last reported (`PartyMemberPosition`):
-within `storeTownRadius` of the nearest town of the travel map (`townOf`).
+the town of the travel map whose town zone (`zones/TownZone.xml`) holds the place's ground plan,
+else within `storeTownRadius` of the nearest town of the travel map (`townOf`, #974). The zone
+carries a town past the circle where it reaches farther (Gludio's west part: its gates stand 4,000
+and more from its gatekeeper); the circle still holds where it reaches past the zone, and for a
+town with no zone. A town errand keeps its town (`homeTown`, `holdErrandTown`): started with the
+leader in one town, it holds the bot in that town while it runs, so a walk that leaves the town's
+edge on its way, round by a gate (#894), keeps the errand and holds no follow slot; a boundary
+crossing alone flips neither. Its leader leaving that town still drops it (`leashLeft`).
 
 - **Same town** (`leashTown`): no following. The bot runs its own town errands (shop, gear,
   warehouse, trainer, class change, dyes, multisell lists, enchant) and walks to any NPC spawn of
@@ -172,5 +179,10 @@ gate, `Travel.Gap`); walks are the walker's.
   Newbie Guide visit or own trip ends on joining, the leader's trip goes on.
   `TestPlayerPartyTownVisit`, `TestPlayerPartyTownErrand`: spawns of the leader's town only, none
   with the leader out of town; no follow slot on an errand; the step in flight finishing before the
-  drop. Live: `TestLivePlayerPartyRecall` (the GM leads, teleports in sight, the bot reads its
+  drop. `TestPlayerPartyTownEdge` (#974): the leader in Gludio 2,900 from its town point, a merchant
+  3,900 from it, a lap out by the west gate and back by the south gate: with the town zone the
+  errand runs the whole way and reaches the merchant, with the circle alone the bot follows, never
+  more than one `shop`/`follow` flip. `TestPlayerPartyErrandTown`: past the town's edge on an
+  errand the town holds; the leader gone drops the errand; with none, out of town as before.
+  Live: `TestLivePlayerPartyRecall` (the GM leads, teleports in sight, the bot reads its
   scroll within 30 s and lands in the village, still in the party).

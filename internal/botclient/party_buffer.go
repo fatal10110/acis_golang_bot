@@ -131,8 +131,8 @@ func (b *Brain) bufferStays(now time.Time) bool {
 	return !ok || !b.townAt(at)
 }
 
-// townAt reports whether at lies in a town: within storeTownRadius of a
-// town of the travel map (inTown).
+// townAt reports whether at lies in a town (townOf, as inTown): in a town
+// zone of the travel map, or within storeTownRadius of one of its towns.
 func (b *Brain) townAt(at Point) bool {
 	_, ok := b.townOf(at)
 	return ok
