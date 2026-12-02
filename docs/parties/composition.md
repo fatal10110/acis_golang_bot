@@ -29,11 +29,14 @@ ships in P5b, and a bot that trains later counts from the next pass (inside a bo
 - **Size:** 3 by default, at most `MaxSize` 4 (persona defaults, D6), easy on spot caps (a third of
   a maker's `maximumNpcs`, `spotregistry.go` `spotCap`) and visibility (plan, "Where the cost is").
 - **Level band:** forms only with every bot member within `Band` (3) levels of every other, breaks
-  once the spread exceeds `MaxSpread` (5): exp falls once the party level is more than 5 above the
+  once the spread exceeds `MaxSpread` (5). Both are flags (`-party-band`, `-party-max-spread`) and
+  panel settings (#1006, [cli](../cli.md#bot-parties)), `0 <= Band <= MaxSpread <= 80`; the
+  defaults are the design's: exp falls once the party level is more than 5 above the
   monster, and under today's `SpotPolicy` (`Below` 2, `Above` 3, `spots.go:110-117`, `fits` at
   `spots.go:120-125`) a spot fits `Lmin` and `Lmax` only while its top monster lies in `[Lmax-3,
   Lmin+2]`, empty once `Lmax - Lmin > 5`. The 2 levels between are hysteresis; the server's
-  20-level cutoff never bites. Players are not counted.
+  20-level cutoff never bites. Players are not counted. A `MaxSpread` raised past 5 lets a party
+  form and carry wider, but no spot fits it yet, so it breaks on `NoSpotFor` (#1007).
 - **Location:** members share the leader's town (`Status.Town`) within `MaxTravel` (20000, straight
   line), the farmer's own reach for a spot.
 

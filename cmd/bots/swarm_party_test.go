@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/fatal10110/acis_golang_bot/internal/botclient"
+	"github.com/fatal10110/acis_golang_bot/internal/botparty"
 	"github.com/fatal10110/acis_golang_bot/internal/botregistry"
 )
 
@@ -70,7 +71,7 @@ func TestSwarmParties(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			o, err := swarmParties(tt.off, tt.bots, botclient.SystemClock{}, nil, nil)
+			o, err := swarmParties(tt.off, botparty.DefaultPolicy(), tt.bots, botclient.SystemClock{}, nil, nil)
 			if err != nil {
 				t.Fatal(err)
 			}

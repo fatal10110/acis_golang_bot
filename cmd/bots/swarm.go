@@ -79,6 +79,9 @@ type swarmOptions struct {
 	workshops int
 	// noParties turns the bot party organizer off (-no-parties).
 	noParties bool
+	// party is the organizer's band and spread (-party-band,
+	// -party-max-spread).
+	party partyOptions
 	// outcomeLog is the outcome log's file (-outcome-log); empty records
 	// nothing.
 	outcomeLog string
@@ -108,6 +111,7 @@ func parseSwarmFlags(args []string, stderr io.Writer) (swarmOptions, error) {
 	fs.IntVar(&o.support, "support", 0, "how many of a -persona farmer swarm's bots, the last accounts, play -persona support instead: the Support members the party organizer groups with the farmers")
 	fs.IntVar(&o.workshops, "workshops", 0, "how many of the swarm's bots, the last accounts, play -persona workshop beside the -persona (and -support) bots: workshop crafters outside any clan; the swarm then builds the store registry and market board (needs -datapack)")
 	fs.BoolVar(&o.noParties, "no-parties", false, "run no bot party organizer: the bots only join the parties players invite them to; default: farmer and support bots form bot parties")
+	addPartyFlags(fs, &o.party)
 	inviters := fs.String("clan-inviters", "", "comma-separated character names whose clan invitation a crafter accepts while clanless; default: any player's")
 	signsMembers := addSevenSignsFlags(fs, &o.sevenSigns)
 	fs.StringVar(&o.datapack, "datapack", "", "server datapack XML directory (aCis_datapack/data/xml) the bots pick farming spots from; default: farm nowhere")
@@ -151,6 +155,9 @@ func parseSwarmFlags(args []string, stderr io.Writer) (swarmOptions, error) {
 		return o, err
 	}
 	if err := o.store.validate(); err != nil {
+		return o, err
+	}
+	if err := o.party.validate(); err != nil {
 		return o, err
 	}
 	if err := validatePersona(o.persona, o.datapack); err != nil {
@@ -320,7 +327,7 @@ func runSwarm(ctx context.Context, args []string, stderr io.Writer) int {
 		}
 		bots = append(bots, wb...)
 	}
-	parties, err := swarmParties(o.noParties, members, clock, reg, log)
+	parties, err := swarmParties(o.noParties, o.party.policy(), members, clock, reg, log)
 	if err != nil {
 		fmt.Fprintf(stderr, "bots swarm: %v\n", err)
 		return 1

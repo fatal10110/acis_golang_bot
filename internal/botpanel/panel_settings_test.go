@@ -18,6 +18,7 @@ func rigFlags() botregistry.Settings {
 		Commanders: to([]int32{}), GMMinLevel: to[int64](0), MaxOnline: to[int64](3), ServitorLines: to(false),
 		StoreBudget: to[int64](500000), ValuablesBudget: to[int64](2000000), WorkshopBudget: to[int64](3000000),
 		StoresPerTown: to[int64](5), StoreSpacing: to[int64](150), AdsPerHour: to[int64](30), AdRegionGapMS: to[int64](60000),
+		PartyBand: to[int64](3), PartyMaxSpread: to[int64](5),
 	}
 }
 
@@ -95,7 +96,7 @@ func TestPanelSettings(t *testing.T) {
 	body := map[string]any{
 		"commanders": []int{268435999, 268435001}, "gm_min_level": 5, "max_online": 2, "servitor_lines": true,
 		"store_budget": 7, "valuables_budget": 8, "workshop_budget": 9, "stores_per_town": 1, "store_spacing": 0,
-		"ads_per_hour": 4, "ad_region_gap_ms": 1000,
+		"ads_per_hour": 4, "ad_region_gap_ms": 1000, "party_band": 4, "party_max_spread": 25,
 	}
 	got = settingsOf(t, g.want(http.StatusOK, "POST", "/api/settings", body))
 	for name, s := range got {

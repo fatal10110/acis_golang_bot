@@ -41,6 +41,7 @@ func flagSettings() Settings {
 		Commanders: to([]int32{}), GMMinLevel: to[int64](0), MaxOnline: to[int64](10), ServitorLines: to(false),
 		StoreBudget: to[int64](500000), ValuablesBudget: to[int64](2000000), WorkshopBudget: to[int64](3000000),
 		StoresPerTown: to[int64](5), StoreSpacing: to[int64](150), AdsPerHour: to[int64](30), AdRegionGapMS: to[int64](60000),
+		PartyBand: to[int64](3), PartyMaxSpread: to[int64](5),
 	}
 }
 

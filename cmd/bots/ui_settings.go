@@ -1,6 +1,7 @@
 package main
 
 import (
+	"fmt"
 	"slices"
 	"sync"
 	"time"
@@ -26,6 +27,8 @@ func (o uiOptions) flagSettings() botregistry.Settings {
 		StoreSpacing:    num(int64(o.store.spacing)),
 		AdsPerHour:      num(int64(o.store.adsPerHour)),
 		AdRegionGapMS:   num(o.store.adRegionGap.Milliseconds()),
+		PartyBand:       num(int64(o.party.band)),
+		PartyMaxSpread:  num(int64(o.party.maxSpread)),
 	}
 }
 
@@ -39,13 +42,26 @@ func (o *uiOptions) useSettings(s botregistry.Settings) {
 	o.store.budget, o.store.valuablesBudget, o.store.workshopBudget = *s.StoreBudget, *s.ValuablesBudget, *s.WorkshopBudget
 	o.store.perTown, o.store.spacing = int(*s.StoresPerTown), int(*s.StoreSpacing)
 	o.store.adsPerHour, o.store.adRegionGap = int(*s.AdsPerHour), time.Duration(*s.AdRegionGapMS)*time.Millisecond
+	o.party.band, o.party.maxSpread = int(*s.PartyBand), int(*s.PartyMaxSpread)
+}
+
+// checkStartParty refuses the band and spread the start runs with, after
+// useSettings, and says a saved panel setting may be one side of the pair:
+// a saved band with a given -party-max-spread (or the reverse) is checked
+// only here.
+func (o *uiOptions) checkStartParty() error {
+	if err := o.party.validate(); err != nil {
+		return fmt.Errorf("%w (with the panel's saved settings, which win over their flags: change the saved value on the Settings page or in bots.json)", err)
+	}
+	return nil
 }
 
 // liveSettings applies the panel's settings while the bots run (#855):
 // the commanders and minimum level to the authority, the store limits to
 // the store registry and the ad limits to the ad board, each under its own
 // lock, and the values each bot reads when its next session starts, which
-// mu owns. The online cap is the supervisor's own.
+// mu owns. The online cap and the party band and spread are the
+// supervisor's own.
 type liveSettings struct {
 	auth *botclient.Authority
 	// stores is nil without -datapack.

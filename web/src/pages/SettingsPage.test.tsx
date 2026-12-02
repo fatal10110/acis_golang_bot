@@ -12,6 +12,7 @@ const data: Settings = {
     { name: "servitor_lines", flag: "servitor-lines", value: false, source: "flag", applies: "next_session" },
     { name: "store_budget", flag: "store-budget", value: 500000, source: "flag", applies: "next_session", min: 1, max: 2 ** 63 },
     { name: "stores_per_town", flag: "stores-per-town", value: 5, source: "flag", applies: "new_stores", min: 1, max: 2147483647 },
+    { name: "party_max_spread", flag: "party-max-spread", value: 5, source: "flag", applies: "now", min: 0, max: 80 },
   ],
 };
 
@@ -78,6 +79,14 @@ describe("SettingsView", () => {
     expect(within(row("Stores per town")).getByText("new stores only")).toBeInTheDocument();
     expect(within(row("Store budget")).getByText(/\(1 or more\)/)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Save Max online" })).toBeDisabled();
+  });
+
+  it("says a lowered party max spread breaks the parties over it on the next pass", () => {
+    show();
+    const spread = row("Party max spread");
+    expect(within(spread).getByText("applies now")).toBeInTheDocument();
+    expect(within(spread).getByText(/breaks every auto party over it on the next party pass, as level spread; a party formed on the panel is kept/)).toBeInTheDocument();
+    expect(within(spread).getByRole("textbox")).toHaveValue("5");
   });
 
   it("saves a changed number and hands the answer over", async () => {

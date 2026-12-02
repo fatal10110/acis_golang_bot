@@ -146,7 +146,9 @@ type Config struct {
 	Log *slog.Logger
 	// Party, when set, runs the bot party organizer on its policy every
 	// PartyTick (docs/parties/organizer.md); nil runs none. The control
-	// panel sets it; `bots swarm` runs an Organizer instead (D25).
+	// panel sets it; `bots swarm` runs an Organizer instead (D25). New
+	// copies the policy: the supervisor goroutine owns its copy, which
+	// SetSettings changes (party_band, party_max_spread) for the next pass.
 	Party *botparty.Policy
 	// OutAlarm is how long no bot may be in the world while bots are
 	// marked online before the supervisor logs one Error naming why
@@ -299,6 +301,14 @@ func New(cfg Config) (*Supervisor, error) {
 		return nil, fmt.Errorf("supervisor: party size %d: want 2 to %d", cfg.Party.Size, botparty.MaxSize)
 	case cfg.OutAlarm < 0:
 		return nil, fmt.Errorf("supervisor: out alarm %s: want 0 or more", cfg.OutAlarm)
+	}
+	if cfg.Party != nil {
+		if err := botparty.CheckSpread(int64(cfg.Party.Band), int64(cfg.Party.MaxSpread)); err != nil {
+			return nil, fmt.Errorf("supervisor: %w", err)
+		}
+		// The caller keeps no handle on the policy the pass reads.
+		p := *cfg.Party
+		cfg.Party = &p
 	}
 	if cfg.OutAlarm == 0 {
 		cfg.OutAlarm = DefaultOutAlarm
@@ -1113,9 +1123,12 @@ func (s *Supervisor) Settings(ctx context.Context) (effective, saved Settings, e
 }
 
 // SetSettings saves the fields patch sets and applies them while the bots
-// run: through ApplySettings to their owners, and the online cap here, which
-// refuses new spawns past it and logs no bot out. A value out of its flag's
-// bounds is ErrSetting, and nothing changes. Each change is logged at Info.
+// run: through ApplySettings to their owners, and here the online cap, which
+// refuses new spawns past it and logs no bot out, and the party policy, which
+// the next party pass reads: a party over a lowered max spread breaks then as
+// botparty.WhySpread. A value out of its flag's bounds, or a party band over
+// the max spread in effect, is ErrSetting, and nothing changes. Each change
+// is logged at Info.
 func (s *Supervisor) SetSettings(ctx context.Context, patch Settings) error {
 	if err := patch.Validate(); err != nil {
 		return err
@@ -1124,6 +1137,18 @@ func (s *Supervisor) SetSettings(ctx context.Context, patch Settings) error {
 		saved := s.cfg.Registry.Settings()
 		old := s.cfg.Flags.Merge(saved)
 		next := old.Merge(patch)
+		// A patch may set one of the pair.
+		if err := next.checkParty(); err != nil {
+			return err
+		}
+		var party botparty.Policy
+		if s.cfg.Party != nil {
+			// The policy may run on values Flags does not set.
+			party = next.partyPolicy(*s.cfg.Party)
+			if err := botparty.CheckSpread(int64(party.Band), int64(party.MaxSpread)); err != nil {
+				return fmt.Errorf("%w: %w", ErrSetting, err)
+			}
+		}
 		if s.cfg.ApplySettings != nil {
 			if err := s.cfg.ApplySettings(next); err != nil {
 				return err
@@ -1131,6 +1156,9 @@ func (s *Supervisor) SetSettings(ctx context.Context, patch Settings) error {
 		}
 		if next.MaxOnline != nil {
 			s.maxOnline.Store(*next.MaxOnline)
+		}
+		if s.cfg.Party != nil {
+			*s.cfg.Party = party
 		}
 		changes(old, next, func(st Setting, was, now any) {
 			s.log.Info("setting changed", "setting", st.Name, "old", was, "new", now)

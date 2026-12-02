@@ -27,6 +27,11 @@ Ships in P7. Party mode and pins: [organizer](organizer.md#pinned-parties).
   members' names, the spot, its state; the free pool by town; form by hand, dissolve, auto on or
   off), and the party slot on the Bots table and the Bot detail.
 - **Metrics:** parties formed and broken by reason.
+- **Band and spread** (#1006): the Settings page's `party_band` and `party_max_spread` (flags
+  `-party-band`, `-party-max-spread`; [cli](../cli.md#bot-parties)). The supervisor owns its copy
+  of the policy: `SetSettings` changes it on the supervisor goroutine, and the next pass and
+  `FormParty` read it. A band over the spread in effect is refused (`ErrSetting`); a lowered spread
+  breaks every auto party over it on the next pass as `level spread`.
 
 ## Tests
 
