@@ -4,7 +4,10 @@ import (
 	"bytes"
 	"log/slog"
 	"math"
+	"runtime"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -18,7 +21,8 @@ import (
 // stop == start), end the walkPinnedWalks-th in /unstuck under the breaker,
 // as on isolated ground: the home run's hz687 over the river under a deck
 // swam out, blocked at step 0, for good (#972). A refusal stops the asks
-// until a teleport; a landing clears the count. A walk whose blocked stops
+// until a teleport; a landing clears the count, as does a segment the
+// server walks before it holds the bot at its start again. A walk whose blocked stops
 // move the bot never asks: it replans around them as before. A bot the
 // server holds above the water zone's top over a floor in water is walked
 // as on ground: it asks /unstuck at once rather than swim out from the
@@ -40,7 +44,10 @@ func TestWalkerPinnedEscape(t *testing.T) {
 		return Point{X: origin.X + int32(f*float64(to.X-origin.X)), Y: origin.Y + int32(f*float64(to.Y-origin.Y)), Z: origin.Z}
 	}
 	petition := []Event{SystemMessage{ID: msgNoUnstuckPetition}}
-	teleport := []Event{TeleportToLocation{ObjectID: selfID, Pos: Point{X: 3000, Y: 500}}}
+	// The landing is back onto the pinned point: only the count's reset
+	// lets its next walk move rather than end at the open breaker.
+	teleport := []Event{TeleportToLocation{ObjectID: selfID, Pos: lake}}
+	pinned := walkPinnedWalks * walkMaxBlocked
 	for _, tc := range []struct {
 		name  string
 		pos   Point
@@ -51,12 +58,18 @@ func TestWalkerPinnedEscape(t *testing.T) {
 		// again: after the events, the next walk asks again (true) or
 		// sends no /unstuck (false).
 		again bool
+		// walked is the segment (1-based) the server walks before it
+		// holds the bot at its start, 0 none; moved: after the events the
+		// next walk sends a move.
+		walked int
+		moved  bool
 	}{
-		{"swim-out blocked at its start", lake, atStart, walkPinnedWalks * walkMaxBlocked, "walks end blocked where it stands", nil, true},
-		{"refusal stops the asks", lake, atStart, walkPinnedWalks * walkMaxBlocked, "walks end blocked where it stands", petition, false},
-		{"a landing clears the count", lake, atStart, walkPinnedWalks * walkMaxBlocked, "walks end blocked where it stands", teleport, false},
-		{"blocked stops that move the bot replan", lake, along, -1, "", nil, false},
-		{"held above the water zone", Point{X: lake.X, Y: lake.Y, Z: int32(swimLake.MaxZ) + 30}, atStart, 0, "held above the water", nil, true},
+		{"swim-out blocked at its start", lake, atStart, pinned, "walks end blocked where it stands", nil, true, 0, false},
+		{"refusal stops the asks", lake, atStart, pinned, "walks end blocked where it stands", petition, false, 0, false},
+		{"a landing clears the count", lake, atStart, pinned, "walks end blocked where it stands", teleport, false, 0, true},
+		{"a walked segment clears the count", lake, atStart, pinned + 2*walkMaxBlocked, "walks end blocked where it stands", nil, true, 2*walkMaxBlocked + 1, false},
+		{"blocked stops that move the bot replan", lake, along, -1, "", nil, false, 0, false},
+		{"held above the water zone", Point{X: lake.X, Y: lake.Y, Z: int32(swimLake.MaxZ) + 30}, atStart, 0, "held above the water", nil, true, 0, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			b, _, _ := newNavBrain(t, n, Persona{}, tc.pos)
@@ -88,8 +101,13 @@ func TestWalkerPinnedEscape(t *testing.T) {
 					t.Fatalf("decision %d: kind %v status %v, want a move", i, a.kind, st)
 				}
 				moves++
-				stop := tc.stop(moveOrigin(a.payload), moveTarget(a.payload))
-				if err := b.handle([]Event{MoveToLocation{ObjectID: selfID, Origin: stop, Dest: stop}}, now); err != nil {
+				origin, to := moveOrigin(a.payload), moveTarget(a.payload)
+				stop := tc.stop(origin, to)
+				answer := []Event{MoveToLocation{ObjectID: selfID, Origin: stop, Dest: stop}}
+				if moves == tc.walked {
+					answer = append([]Event{MoveToLocation{ObjectID: selfID, Origin: origin, Dest: to}}, answer...)
+				}
+				if err := b.handle(answer, now); err != nil {
 					t.Fatal(err)
 				}
 				now = now.Add(time.Second)
@@ -108,6 +126,11 @@ func TestWalkerPinnedEscape(t *testing.T) {
 			}
 			if err := b.handle(tc.after, now.Add(time.Second)); err != nil {
 				t.Fatal(err)
+			}
+			if tc.moved {
+				if a, st := walkStep(t, b, shore, now.Add(2*time.Second)); a.kind != actMove {
+					t.Fatalf("after %d events: kind %v status %v, want a move", len(tc.after), a.kind, st)
+				}
 			}
 			// No recall: the walk asks again past escapeRetry, unless the
 			// server refused it or the bot landed.
@@ -224,5 +247,91 @@ func TestLeaveWater(t *testing.T) {
 				t.Errorf("search kept %v route %v, want its failure kept", o.ok, o.route)
 			}
 		})
+	}
+}
+
+// TestSwimOutKeptFailure: a swimOut search's failure kept for its standing
+// point answers only a search for the same land: a pick's for the pick, a
+// walk's for a walk to the same destination. A search for another land
+// from the same point runs, so a pick's failure does not send a walk's
+// landing to /unstuck, nor a walk's failure a pick adrift.
+func TestSwimOutKeptFailure(t *testing.T) {
+	n, err := buildTestNavWater(geotest.Scenes(), navWindow(0, 0, 1, 0), nav.NewWater([]nav.WaterBox{swimLake}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	lake, shore := Point{X: 5500, Y: 500}, Point{X: 3500, Y: 500}
+	pick, walk := swimFor{}, swimFor{walk: true, dest: shore}
+	for _, tc := range []struct {
+		name       string
+		kept, want swimFor
+		runs       bool
+	}{
+		{"a pick's failure answers the pick", pick, pick, false},
+		{"a walk's failure answers a walk to its destination", walk, walk, false},
+		{"a pick's failure does not answer a walk", pick, walk, true},
+		{"a walk's failure does not answer a pick", walk, pick, true},
+		{"a walk's failure does not answer a walk elsewhere", walk, swimFor{walk: true, dest: Point{X: 3500, Y: 900}}, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			b, _, _ := newNavBrain(t, n, Persona{}, lake)
+			b.world.Self.SwimSpeed = 50
+			b.walker()
+			from := toLoc(mustLocate(t, b, lake).at)
+			b.walk.out.from, b.walk.out.want, b.walk.out.route, b.walk.out.ok = from, tc.kept, nil, true
+			calls := 0
+			route, ok := b.swimOut(from, tc.want, func(navPoint) bool { calls++; return true })
+			if ran := calls > 0; ran != tc.runs || ok != tc.runs {
+				t.Fatalf("search ran %v (route %v, %d points), want %v", ran, ok, len(route), tc.runs)
+			}
+			if o := b.walk.out; tc.runs && (o.want != tc.want || o.route == nil) {
+				t.Errorf("kept %+v route %v, want this search's", o.want, o.route)
+			}
+		})
+	}
+}
+
+// TestSwimOutGate: swimOut searches of two bots at once run one at a time
+// (swimOutGate): no land predicate of one runs while the other's search
+// does, and the gate is held while it runs, the predicate taking the
+// spot-point cache's lock under it (spotsFrom).
+func TestSwimOutGate(t *testing.T) {
+	n, err := buildTestNavWater(geotest.Scenes(), navWindow(0, 0, 1, 0), nav.NewWater([]nav.WaterBox{swimLake}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	lake := Point{X: 5500, Y: 500}
+	spots := NewSpotRegistry([]datapack.Spot{testSpot("shore", 3000, 500, 3, 6, 9)}, 1)
+	var inside, overlapped, ungated atomic.Int32
+	var wg sync.WaitGroup
+	for range 2 {
+		p := DefaultPersona()
+		p.Spots.MaxTravel, p.Spots.Wander = 800, 200
+		b, _, _ := newNavBrain(t, n, p, lake)
+		b.world.Self.SwimSpeed = 50
+		b.cfg.Spots = spots
+		b.walker()
+		from := toLoc(mustLocate(t, b, lake).at)
+		wg.Go(func() {
+			calls := 0
+			b.swimOut(from, swimFor{}, func(l navPoint) bool {
+				if inside.Add(1) > 1 {
+					overlapped.Add(1)
+				}
+				defer inside.Add(-1)
+				if swimOutGate.TryLock() {
+					swimOutGate.Unlock()
+					ungated.Add(1)
+				}
+				b.spotsFrom(l)
+				runtime.Gosched()
+				calls++
+				return calls > 50
+			})
+		})
+	}
+	wg.Wait()
+	if overlapped.Load() != 0 || ungated.Load() != 0 {
+		t.Errorf("%d land predicates beside another, %d without the gate: want none", overlapped.Load(), ungated.Load())
 	}
 }

@@ -1106,9 +1106,15 @@ world units):
   - **Budget** (#971): the open sea off Talking Island holds no landing within `walkBudget`
     (400,000) cells of hz950's point, and one within 2,000,000 (13 points, a 14,984-unit swim):
     `swimOutBudget` is 2,000,000. Such a search takes about two seconds of one core on the
-    owner's box. The last search run with no avoided columns is kept with its standing point
-    (`walker.out`): the walk to the spot the pick swam out to takes the pick's route again, and a
-    search that found nothing is not run again from the same point.
+    owner's box and allocates about 0.2-0.25 GB of scratch (pprof `alloc_space` on
+    `TestOwnerWaterEscape`), which the planner does not keep past 32 MB: `swimOutGate` runs one
+    search at a time in the process, so bots in water at once (a swarm restarted in open sea)
+    hold one search's scratch inside the swarm's `GOMEMLIMIT` of 1 GiB (docs/home.md), each
+    waiting about two seconds per search ahead of it. The last search run with no avoided columns
+    is kept with its standing point and what it looked for (`walker.out`, `swimFor`): the walk to
+    the spot the pick swam out to takes the pick's route again when its landing suits the walk,
+    and a search that found nothing is not run again from the same point for the same caller (the
+    pick, or a walk to the same destination); another caller's search still runs.
   - **No landing in reach** (#971): a pick from water with no landing in reach claims nothing
     and names the case (`no spot: in water, no landing in reach`, `spotState.adrift`). With no
     spot there is no walk, so the spot rule gets the bot out itself (`Brain.leaveWater`): it reads

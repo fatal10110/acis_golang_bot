@@ -303,10 +303,13 @@ type walker struct {
 	// point log it once.
 	swamFrom location.Location
 	// out is the standing point of the last swimOut search run with no
-	// avoided columns and its route, nil when it found no landing, set when
-	// ok (Brain.swimOut): from the same point a search is not run again.
+	// avoided columns, what it looked for and its route, nil when it found
+	// no landing, set when ok (Brain.swimOut): from the same point its route
+	// is taken again for any land that takes its landing, and its failure
+	// for the same swimFor only.
 	out struct {
 		from  location.Location
+		want  swimFor
 		route []location.Location
 		ok    bool
 	}
@@ -752,7 +755,7 @@ func (b *Brain) planRoute(pos Point, now time.Time) (Action, bool) {
 					w.take(route)
 					return Action{}, true
 				}
-				if route, ok := b.swimOut(from, w.landsFor()); ok {
+				if route, ok := b.swimOut(from, w.swimFor(), w.landsFor()); ok {
 					w.take(route)
 					return Action{}, true
 				}
@@ -923,6 +926,12 @@ func routeLength(route []location.Location) float64 {
 // horizontalDist is the horizontal distance from a to b.
 func horizontalDist(a, b location.Location) float64 {
 	return math.Hypot(float64(b.X-a.X), float64(b.Y-a.Y))
+}
+
+// swimFor is what the walk's swimOut search looks for (landsFor depends on
+// the destination and on whether the walk may take one-way drops).
+func (w *walker) swimFor() swimFor {
+	return swimFor{walk: true, dest: w.dest, drops: w.purpose.drops()}
 }
 
 // landsFor is the landing a walk swimming out (Brain.swimOut) takes: one the
