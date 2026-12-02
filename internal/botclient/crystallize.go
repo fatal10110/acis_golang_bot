@@ -71,6 +71,26 @@ func indexCrystals(items map[int32]datapack.Item) map[int32]crystalYield {
 	return out
 }
 
+// indexGrades is the crystal grade, 1 D to 5 S, of every item and etc
+// item template that has one, by its crystal_type (datapack Item.Grade,
+// EtcItem.Grade): the grade of a recipe's product (saleScroll), shots and
+// the other etc items included, crystallizable or not. A yield is
+// indexCrystals'.
+func indexGrades(items map[int32]datapack.Item, etc map[int32]datapack.EtcItem) map[int32]int {
+	out := make(map[int32]int)
+	for id, it := range items {
+		if it.Grade > 0 {
+			out[id] = it.Grade
+		}
+	}
+	for id, it := range etc {
+		if it.Grade > 0 {
+			out[id] = it.Grade
+		}
+	}
+	return out
+}
+
 // worthCrystallizing reports whether the crafter crystallizes a +0 item of
 // template t with Crystallize at level (docs/crafting.md section 6): t's
 // grade within the skill's, and its crystals worth more than the item by

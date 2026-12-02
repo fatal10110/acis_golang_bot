@@ -119,6 +119,10 @@ type TravelMap struct {
 	// a +0 one gives (indexCrystals): what the crafter weighs to
 	// crystallize.
 	crystals map[int32]crystalYield
+	// grades are the crystal grades of the item and etc item templates
+	// that have one (indexGrades): a recipe product's grade, where
+	// crystals is only the crystallizable gear's.
+	grades map[int32]int
 	// hennas are the dye symbols by id (datapack.Datapack.Hennas): what
 	// the dye errand checks prices, dyes and class lists with; dyes are the
 	// dye templates they draw with (setHennas).
@@ -257,6 +261,7 @@ func NewTravelMap(dp *datapack.Datapack, supply SupplyConfig) *TravelMap {
 	m.herbs = dp.Herbs
 	m.recipes, m.craftItems = dp.Recipes, indexCraftItems(dp.Recipes)
 	m.crystals = indexCrystals(dp.Items)
+	m.grades = indexGrades(dp.Items, dp.EtcItems)
 	m.setHennas(dp.Hennas)
 	m.classes, m.skills = dp.Classes, dp.Skills
 	m.zones = dp.Zones
