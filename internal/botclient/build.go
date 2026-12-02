@@ -138,6 +138,10 @@ type Step struct {
 	// target UNDEAD on any other living target (handler/target
 	// cast_rejection.go undeadCastRejection; #978).
 	Undead bool
+	// Debuff marks an opener or debuff a nearly dead monster is not worth:
+	// it casts only on a monster at the persona's DebuffFloor HP percent or
+	// more (any player, and a monster whose HP the bot has not seen; #979).
+	Debuff bool
 	// Filler casts only when no self, sustain or attack step passes (a
 	// fourth pass, rankFiller, whatever its Target): a charging self skill
 	// fed between the attacks it charges (GL's Sonic Focus, TY's Focused
@@ -188,6 +192,8 @@ type stepState struct {
 	fresh, spoilable bool
 	// undead is whether the target is an undead monster (Step.Undead).
 	undead bool
+	// debuffFloor is the persona's DebuffFloor (Step.Debuff).
+	debuffFloor int
 	// player is whether the target is a player, vs its archetype (Melee
 	// when unknown); interrupt is set in the PvP order's interrupt pass,
 	// breaking while the bot breaks off (X6b), peel on an enemy attacking
@@ -228,6 +234,7 @@ func (s Step) passes(st stepState) bool {
 		s.Once && slices.Contains(st.onced, s.Skill),
 		s.Spoil && !st.spoilable,
 		s.Undead && !st.undead,
+		s.Debuff && !st.player && st.debuffFloor > 0 && below(st.targetHP, st.targetMaxHP, st.debuffFloor),
 		slices.Contains(st.monsterOnly, s.Skill),
 		len(s.Vs) > 0 && (!st.player || !slices.Contains(s.Vs, st.vs)),
 		s.PvP && !st.player,
@@ -701,7 +708,7 @@ func (b *Brain) stepState(id int32, steps []Step, now time.Time) stepState {
 	st := stepState{
 		hp: s.HP, maxHP: s.MaxHP, mp: s.MP, maxMP: s.MaxMP, targetHP: 1, targetMaxHP: 1,
 		attackers: len(b.attackers(now)), inCombat: s.InCombat, fresh: b.opened != id && b.engaged != id,
-		charges: int(s.Charges),
+		charges: int(s.Charges), debuffFloor: b.persona.DebuffFloor,
 	}
 	st.spoilable = b.spoilable(id, st.fresh)
 	if b.once.target == id {

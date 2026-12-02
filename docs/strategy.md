@@ -897,6 +897,15 @@ ship its own ("Second professions (levels 40+)").
   of its potions (the crowded one and the critical one), and drinks only when none is ready.
 - **Finishers and fillers:** Power Strike, Mortal Blow, Iron Punch, Wind Strike, Ice Bolt, Power
   Shot at their reuse, with the weapon gate.
+- **Kill shot and debuff floor (#979):** on a monster whose HP the bot has seen, the attack pass
+  first tries the cheapest ready magic attack step (by MP) whose modeled damage
+  (`charmodel.SkillDamage`: the bot's M.Atk, the template's M.Def, x2 with a spiritshot charged)
+  is at least `Persona.FinisherMargin` (1.1) times the HP left (its HP percent of the template's
+  max HP), so a Wizard finishes with Wind Strike, not Blaze; otherwise rotation order. Only magic
+  steps count: the margin covers the server's variance, crit and resist. The `Step.Debuff`
+  openers and debuffs (Wind Shackle, Curse: Poison, Surrender To Fire) go only on a monster at
+  `Persona.DebuffFloor` (50) HP percent or more. Both are persona defaults (D6), not limits
+  (`finisher.go`).
 - **Self-buffs:** Attack Aura and Defense Aura as self buffs out of combat (rule 7).
 - **Range:** casters and archers fight from their cast or bow range (M7 stand points); melee kits
   walk in.
