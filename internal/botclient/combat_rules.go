@@ -10,8 +10,9 @@ import (
 )
 
 // Combat timing. Melee clicks a target once (engaged) and the server
-// repeats the swing; a cast waits for its MagicSkillUse, then the skill
-// waits out hit time plus reuse (World.SkillReady). Both go through
+// repeats the swing; a cast waits for its MagicSkillUse, then out its hit
+// time (SelfState.Casting), and the skill its reuse from the cast's start
+// (World.SkillReady). Both go through
 // Brain.send and the frame bucket; neither has a server reuse gate of its
 // own beyond the skill's reuse, which the bot waits out.
 const (
@@ -208,8 +209,9 @@ func (b *Brain) mayFlee(now time.Time) bool {
 }
 
 // ruleOutnumbered is rule 4: hit by two or more attackers, flee from the
-// hardest hitter with HP under OutmatchedHP while it may (mayFlee), else
-// fight it. A target that
+// hardest hitter with HP under OutmatchedHP while it may (mayFlee), after
+// the kit's step on another attacker roots or sleeps the next one
+// (restrainOther), else fight it. A target that
 // is one of the attackers is kept until the hardest hitter has dealt more
 // than switchFactor times its damage.
 func (b *Brain) ruleOutnumbered(now time.Time) (Action, bool) {
@@ -222,6 +224,9 @@ func (b *Brain) ruleOutnumbered(now time.Time) (Action, bool) {
 		return Action{}, false
 	}
 	if below(s.HP, s.MaxHP, b.build().Thresholds.OutmatchedHP) && b.mayFlee(now) {
+		if a, ok := b.restrainOther(hits[0], now); ok {
+			return a, true
+		}
 		return b.flee(hits[0], now), true
 	}
 	if !b.selfHealer() && b.partyFoe(now) != 0 {
@@ -247,6 +252,28 @@ func (b *Brain) knowsAttackSkill() bool {
 		}
 	}
 	return false
+}
+
+// restrainOther is the cast of the kit's first step on another attacker
+// (TargetOtherAttacker: Dryad Root) that goes at now, the bot fleeing id:
+// an outnumbered healer roots or sleeps the second attacker before it
+// leaves (owner decision on #975), once per attacker (otherCast). It holds
+// while that cast is in flight on the attacker it selected, so the flee's
+// move does not cut it. The MP reserve does not hold it: the bot is
+// leaving the fight. ok is false with no such step that goes.
+func (b *Brain) restrainOther(id int32, now time.Time) (Action, bool) {
+	bd := b.build()
+	other := slices.DeleteFunc(slices.Clone(bd.Kit.Rotation), func(st Step) bool { return st.Target != TargetOtherAttacker })
+	if len(other) == 0 {
+		return Action{}, false
+	}
+	if a, ok := b.sideCasting(b.world.Target, now); ok {
+		return a, true
+	}
+	if t := b.world.Target; t != 0 && t == b.sided && (b.world.Self.Casting(now) || b.castPending(now)) {
+		return Action{}, true
+	}
+	return b.rotationCast(id, other, false, now)
 }
 
 // knowsNuke reports whether the character knows the skill of one of rot's

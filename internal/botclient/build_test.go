@@ -279,7 +279,7 @@ func TestMeleePolicy(t *testing.T) {
 		{MeleeUnderReserve, false, true, false},
 		{MeleeUnderReserve, true, false, true},
 		{MeleeAloneUnderReserve, true, false, false},
-		{MeleeAloneUnderReserve, false, true, false},
+		{MeleeAloneUnderReserve, false, true, true},
 		{MeleeAloneUnderReserve, true, true, true},
 	}
 	for _, tt := range tests {

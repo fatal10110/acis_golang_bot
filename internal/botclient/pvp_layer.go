@@ -316,12 +316,16 @@ func (b *Brain) pvpCast(id int32, rot []Step, underReserve bool, now time.Time) 
 // pvpSteps are the steps a row plays against a player (docs/pvp/rows.md:
 // a row lists only what differs from M10): its PvP row's steps, then its
 // rotation's steps of the skills the PvP row does not name, and its side
-// casts on another attacker (TargetOtherAttacker, EO's Dryad Root). A PvP
+// casts on another attacker (TargetOtherAttacker, EO's Dryad Root), but
+// its undead-only steps (Step.Undead), which never go at a player. A PvP
 // row naming a skill plays it only as its own steps say (KN's Aggression
 // only as a Peel, Ultimate Defense only vs M; a mystic opener's Vs gate).
 func pvpSteps(pvp, rot []Step) []Step {
 	out := slices.Clip(pvp)
 	for _, st := range rot {
+		if st.Undead {
+			continue
+		}
 		if st.Target == TargetOtherAttacker || !slices.ContainsFunc(pvp, func(p Step) bool { return p.Skill == st.Skill }) {
 			out = append(out, st)
 		}
@@ -687,9 +691,10 @@ func pvpRowTable(m *TravelMap, kits []map[int32]ClassKit, level int) charmodel.R
 // level, from the later of st.From and the first grant's level; ok is
 // false for a step not played at level, of another role, not granted by
 // then, neither damage, DOT nor control, or not cast in a plain fight (a
-// Break, Peel or Interrupt step, a side cast on another attacker).
+// Break, Peel or Interrupt step, a side cast on another attacker) or not
+// at a player (an undead-only step).
 func (m *TravelMap) refStep(class int32, st Step, level int) (charmodel.RefStep, bool) {
-	if int(st.From) > level || st.Role != RoleNone && st.Role != RoleDamage || st.Break || st.Peel || st.Interrupt || st.Target == TargetOtherAttacker {
+	if int(st.From) > level || st.Role != RoleNone && st.Role != RoleDamage || st.Break || st.Peel || st.Interrupt || st.Target == TargetOtherAttacker || st.Undead {
 		return charmodel.RefStep{}, false
 	}
 	skill, first := 0, 0

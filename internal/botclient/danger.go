@@ -35,10 +35,12 @@ func sustainStep(st Step) bool {
 // mpConsume as the server charges them (cast/controller.go CanCast): the
 // one rule the solo spot fit (spotAttack), the party fit (memberModel) and
 // the gear model (gearRole) take the first such step of a rotation by. Not
-// ok for a sustain step (sustainStep) or a skill that deals its target no
-// damage (damageSkillTypes, power above 0).
+// ok for a sustain step (sustainStep), an undead-only one (Step.Undead: it
+// kills no other monster, so the models price the next step on every
+// spot), or a skill that deals its target no damage (damageSkillTypes,
+// power above 0).
 func killAttack(st Step, sk datapack.Skill) (charmodel.Attack, bool) {
-	if sustainStep(st) || sk.Power <= 0 || !slices.Contains(damageSkillTypes, sk.Type) {
+	if sustainStep(st) || st.Undead || sk.Power <= 0 || !slices.Contains(damageSkillTypes, sk.Type) {
 		return charmodel.Attack{}, false
 	}
 	return charmodel.Attack{Magic: slices.Contains(magicSkillTypes, sk.Type), Power: sk.Power, HitTime: sk.HitTime, Reuse: sk.ReuseDelay, MPCost: float64(sk.MPInitialConsume + sk.MPConsume)}, true

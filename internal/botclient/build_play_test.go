@@ -78,7 +78,7 @@ func TestFightMeleePolicy(t *testing.T) {
 		{"under reserve above it", MeleeUnderReserve, 80, false, false, 0},
 		{"under reserve under it", MeleeUnderReserve, 20, false, false, actAttack},
 		{"under reserve in a party", MeleeUnderReserve, 20, true, false, actAttack},
-		{"alone above reserve", MeleeAloneUnderReserve, 80, false, false, 0},
+		{"alone above reserve", MeleeAloneUnderReserve, 80, false, false, actAttack},
 		{"alone under reserve", MeleeAloneUnderReserve, 20, false, false, actAttack},
 		{"alone under reserve in a party", MeleeAloneUnderReserve, 20, true, false, 0},
 		{"under reserve above it knowing no nuke", MeleeUnderReserve, 80, false, true, actAttack},

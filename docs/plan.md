@@ -255,7 +255,8 @@ Store mode (merchant persona) replaces rules 3-10: the bot stays seated in its s
 watches for the store closing, an attack or the session's deadline.
 
 Combat pacing: melee sends `Action`/`AttackRequest` once per target (the server repeats the swing);
-skills are paced from `MagicSkillUse` hit time plus reuse, with a safety timeout.
+skills are paced from `MagicSkillUse`: the cast lasts its hit time and the skill's reuse runs from the
+cast's start, as the server's does (#975), with a safety timeout.
 
 Shared behavior in every persona:
 

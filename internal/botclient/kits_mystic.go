@@ -238,39 +238,55 @@ func supportPart(part RolePart, attacks ...int32) RolePart {
 // class", columns 3-8), registered in professionKits; a second profession
 // plays its first profession's (#332). The healers (CL EO SO) heal the
 // leader first and nuke the leader's target above their 50 % MPReserve,
-// meleeing only alone and under it; the wizards (HW EW DW) nuke down to
+// meleeing only alone, whatever their MP (owner decision on #975), with
+// Disrupt Undead on an undead target ahead of Wind Strike; the wizards (HW EW DW) nuke down to
 // 10 % and melee only under it.
 var (
-	// clericKit (CL): the healers' heals; Wind Strike on the leader's
-	// target; Might, Shield, Wind Walk, Acumen on the mystic members and
-	// Concentration; Resurrection from 20, cast by ruleRaise in any party.
+	// clericKit (CL): the healers' heals; Dryad Root from 25 on a second
+	// attacker, Disrupt Undead on an undead leader's target, Wind Strike on
+	// the leader's target; Might, Shield, Wind Walk, Acumen on the mystic
+	// members and Concentration, on itself Holy Weapon from 25 and
+	// Berserker Spirit from 35; Resurrection from 20, cast by ruleRaise in
+	// any party. Alone it melees between its casts and prefers undead
+	// spots (owner decision on #975).
 	clericKit = ClassKit{
 		Skills: []int32{
 			skillHeal, skillBattleHeal, skillGroupHeal, skillMight, skillShield, skillWindWalk,
-			skillAcumen, skillConcentration, skillWindStrike, skillResurrection, skillDryadRoot, skillIceBolt, skillMentalShield,
+			skillAcumen, skillConcentration, skillWindStrike, skillDisruptUndead, skillResurrection, skillDryadRoot,
+			skillHolyWeapon, skillBerserkerSpirit, skillIceBolt, skillMentalShield,
 		},
-		Rotation: []Step{{Skill: skillWindStrike, Target: TargetLeaderTarget}},
-		Heals:    healerHeals,
+		Rotation: []Step{
+			{Skill: skillDryadRoot, From: 25, Target: TargetOtherAttacker, Attackers: 2},
+			disruptUndead,
+			{Skill: skillWindStrike, Target: TargetLeaderTarget},
+		},
+		Heals: healerHeals,
 		Buffs: slices.Concat(healerBuffs, []Buff{
-			{Skill: skillAcumen, Members: mysticClasses}, {Skill: skillConcentration},
+			{Skill: skillAcumen, Members: mysticClasses},
+			{Skill: skillConcentration},
+			{Skill: skillHolyWeapon, From: 25, Self: true},
+			{Skill: skillBerserkerSpirit, From: 35, Self: true},
 		}),
-		Melee:      MeleeAloneUnderReserve,
-		Base:       []int32{skillMight, skillShield},
-		Thresholds: healerThresholds,
-		PvP:        clericPvP,
-		SpotMargin: marginGlassCannon,
+		Melee:       MeleeAloneUnderReserve,
+		Base:        []int32{skillMight, skillShield},
+		Thresholds:  healerThresholds,
+		PvP:         clericPvP,
+		SpotMargin:  marginGlassCannon,
+		UndeadSpots: true,
 	}
 	// elvenOracleKit (EO): the healers' heals; Dryad Root from 25 on a
-	// second attacker, Wind Strike on the leader's target; Might, Shield,
+	// second attacker, Disrupt Undead on an undead leader's target, Wind
+	// Strike on the leader's target; Might, Shield,
 	// Wind Walk, Agility and Holy Weapon from 25; Resurrection as the Cleric.
 	elvenOracleKit = ClassKit{
 		Skills: []int32{
 			skillHeal, skillBattleHeal, skillGroupHeal, skillMight, skillShield, skillWindWalk,
-			skillAgility, skillHolyWeapon, skillDryadRoot, skillWindStrike, skillResurrection, skillWindShackle, skillIceBolt,
-			skillMentalShield,
+			skillAgility, skillHolyWeapon, skillDryadRoot, skillWindStrike, skillDisruptUndead, skillResurrection, skillWindShackle,
+			skillIceBolt, skillMentalShield,
 		},
 		Rotation: []Step{
 			{Skill: skillDryadRoot, From: 25, Target: TargetOtherAttacker, Attackers: 2},
+			disruptUndead,
 			{Skill: skillWindStrike, Target: TargetLeaderTarget},
 		},
 		Heals: healerHeals,
@@ -283,18 +299,22 @@ var (
 		PvP:        elvenOraclePvP,
 		SpotMargin: marginGlassCannon,
 	}
-	// shillienOracleKit (SO): the healers' heals; Wind Shackle once on the
-	// leader's target, then Wind Strike; Might, Shield, Wind Walk, Greater
+	// shillienOracleKit (SO): the healers' heals; Dryad Root from 25 on a
+	// second attacker; Wind Shackle once on the leader's target, then
+	// Disrupt Undead on an undead one, then Wind Strike; Might, Shield,
+	// Wind Walk, Greater
 	// Empower and Focus from 25, Vampiric Rage from 30; Resurrection as the
 	// Cleric.
 	shillienOracleKit = ClassKit{
 		Skills: []int32{
 			skillHeal, skillBattleHeal, skillGroupHeal, skillMight, skillShield, skillWindWalk,
-			skillGreaterEmpower, skillFocus, skillVampiricRage, skillWindShackle, skillWindStrike,
+			skillGreaterEmpower, skillFocus, skillVampiricRage, skillWindShackle, skillWindStrike, skillDisruptUndead,
 			skillResurrection, skillDryadRoot, skillCursePoison, skillIceBolt, skillMentalShield, skillVampiricTouch,
 		},
 		Rotation: []Step{
+			{Skill: skillDryadRoot, From: 25, Target: TargetOtherAttacker, Attackers: 2},
 			{Skill: skillWindShackle, Target: TargetLeaderTarget, Opener: true},
+			disruptUndead,
 			{Skill: skillWindStrike, Target: TargetLeaderTarget},
 		},
 		Heals: healerHeals,

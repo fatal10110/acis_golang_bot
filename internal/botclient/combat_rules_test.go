@@ -490,11 +490,12 @@ func TestBrainCombatFlow(t *testing.T) {
 	if got := last(); got[0] != opGameAction || b.engaged != npcID {
 		t.Fatalf("after the cast % x engaged %#x, want a melee click", got, b.engaged)
 	}
-	step(7999*time.Millisecond, Attack{AttackerID: selfID, Hits: []AttackHit{{TargetID: npcID, Damage: 9}}})
+	// The reuse runs from the cast's start (3 s), not its end (#975).
+	step(6999*time.Millisecond, Attack{AttackerID: selfID, Hits: []AttackHit{{TargetID: npcID, Damage: 9}}})
 	if len(out.frames) != sent+1 {
 		t.Fatalf("sent % x before the skill's reuse ended", last())
 	}
-	step(8 * time.Second)
+	step(7 * time.Second)
 	if got := last(); !bytes.Equal(got, botwire.EncodeRequestMagicSkillUse(1177, false)) {
 		t.Fatalf("packet % x at reuse end, want the cast", got)
 	}

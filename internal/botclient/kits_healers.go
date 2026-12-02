@@ -52,25 +52,37 @@ var recharge = Heal{Skill: skillRecharge, HP: 40, MP: true}
 
 // The healer and buffer second professions (docs/strategy.md "Second
 // professions (levels 40+)", rows BI PP EE SE), registered in
-// professionKits. Each heals the leader first, nukes the leader's target
-// with Wind Strike above its 50 % MPReserve and melees only alone and under
-// it; Resurrection is cast by ruleRaise as the Cleric's. BI and EE play
+// professionKits. Each heals the leader first, roots a second attacker,
+// nukes the leader's target above its 50 % MPReserve (an undead one with
+// Disrupt Undead (fixed) first, BI and EE with Might of Heaven ahead of
+// it) and melees only alone, whatever its MP (owner decision on #975);
+// Resurrection is cast by ruleRaise as the Cleric's. BI and EE play
 // their own PvP rows (kits_pvp_healers.go, X28); PP plays the Cleric's and
 // SE the Shillien Oracle's (docs/pvp/rows-second.md, O3).
 var (
 	// bishopKit (BI, from CL): Restore Life from 44 under 20 % HP, Greater
 	// Battle Heal under 35 %, Major Group Heal from 58 with two members
 	// under 60 %, else Greater Group Heal, Major Heal from 56 under 60 %,
-	// else Greater Heal, else Vitalize from 48; Wind Strike (fixed) on the
-	// leader's target; Might, Shield (base), Wind Walk, Acumen on the
-	// mystic members, Concentration, and Prayer from 66.
+	// else Greater Heal, else Vitalize from 48; Dryad Root (fixed) on a
+	// second attacker; on an undead leader's target Might of Heaven, then
+	// Disrupt Undead (fixed); Wind Strike (fixed) on the leader's target;
+	// Might, Shield (base), Wind Walk, Acumen on the mystic members,
+	// Concentration, and Prayer from 66, on itself Holy Weapon and
+	// Berserker Spirit. Alone it prefers undead spots (owner decision on
+	// #975, #978).
 	bishopKit = ClassKit{
 		Skills: []int32{
 			skillRestoreLife, skillGreaterBattleHeal, skillMajorGroupHeal, skillGreaterGroupHeal, skillMajorHeal,
 			skillGreaterHeal, skillVitalize, skillMight, skillShield, skillWindWalk, skillAcumen, skillConcentration,
-			skillPrayer, skillWindStrike, skillResurrection, skillDryadRoot, skillIceBolt, skillMentalShield, skillTrance,
+			skillPrayer, skillMightOfHeaven, skillDisruptUndead, skillWindStrike, skillResurrection, skillDryadRoot,
+			skillHolyWeapon, skillBerserkerSpirit, skillIceBolt, skillMentalShield, skillTrance,
 		},
-		Rotation: []Step{{Skill: skillWindStrike, Target: TargetLeaderTarget}},
+		Rotation: []Step{
+			{Skill: skillDryadRoot, Target: TargetOtherAttacker, Attackers: 2},
+			{Skill: skillMightOfHeaven, Target: TargetLeaderTarget, Undead: true},
+			disruptUndead,
+			{Skill: skillWindStrike, Target: TargetLeaderTarget},
+		},
 		Heals: []Heal{
 			{Skill: skillRestoreLife, From: 44, HP: 20},
 			{Skill: skillGreaterBattleHeal, HP: 35},
@@ -84,18 +96,22 @@ var (
 			{Skill: skillAcumen, Members: mysticClasses},
 			{Skill: skillConcentration},
 			{Skill: skillPrayer, From: 66, Party: true},
+			{Skill: skillHolyWeapon, Self: true},
+			{Skill: skillBerserkerSpirit, Self: true},
 		}),
-		Melee:      MeleeAloneUnderReserve,
-		Base:       []int32{skillMight, skillShield},
-		Fixed:      []int32{skillWindStrike},
-		Thresholds: healerThresholds,
-		PvP:        bishopPvP,
-		SpotMargin: marginGlassCannon,
+		Melee:       MeleeAloneUnderReserve,
+		Base:        []int32{skillMight, skillShield},
+		Fixed:       []int32{skillWindStrike, skillDisruptUndead, skillDryadRoot},
+		Thresholds:  healerThresholds,
+		PvP:         bishopPvP,
+		SpotMargin:  marginGlassCannon,
+		UndeadSpots: true,
 	}
 
 	// prophetKit (PP, from CL): the Cleric's heals (fixed); Dryad Root on
-	// a second attacker, Wind Strike (fixed) on the leader's target; the
-	// Cleric's buffs, Bless Shield, Blessed Body and Magic Barrier from 44;
+	// a second attacker, Disrupt Undead (fixed) on an undead leader's
+	// target, Wind Strike (fixed) on the leader's target; the Cleric's
+	// buffs, on itself Holy Weapon and Berserker Spirit, Bless Shield, Blessed Body and Magic Barrier from 44;
 	// on the fighter members Haste from 44, Guidance, Death Whisper and
 	// Greater Might from 58; on the mystic members Blessed Soul from 44 and
 	// Greater Shield from 58 (one stack with Greater Might: the stack rule
@@ -104,17 +120,20 @@ var (
 		Skills: []int32{
 			skillHeal, skillBattleHeal, skillGroupHeal, skillMight, skillShield, skillWindWalk, skillAcumen,
 			skillConcentration, skillBlessShield, skillBlessedBody, skillMagicBarrier, skillHaste, skillGuidance,
-			skillDeathWhisper, skillGreaterMight, skillBlessedSoul, skillGreaterShield, skillDryadRoot, skillWindStrike,
-			skillResurrection, skillIceBolt, skillMentalShield,
+			skillDeathWhisper, skillGreaterMight, skillBlessedSoul, skillGreaterShield, skillDryadRoot, skillDisruptUndead,
+			skillWindStrike, skillResurrection, skillHolyWeapon, skillBerserkerSpirit, skillIceBolt, skillMentalShield,
 		},
 		Rotation: []Step{
 			{Skill: skillDryadRoot, Target: TargetOtherAttacker, Attackers: 2},
+			disruptUndead,
 			{Skill: skillWindStrike, Target: TargetLeaderTarget},
 		},
 		Heals: healerHeals,
 		Buffs: slices.Concat(healerBuffs, []Buff{
 			{Skill: skillAcumen, Members: mysticClasses},
 			{Skill: skillConcentration},
+			{Skill: skillHolyWeapon, Self: true},
+			{Skill: skillBerserkerSpirit, Self: true},
 			{Skill: skillBlessShield},
 			{Skill: skillBlessedBody, From: 44},
 			{Skill: skillMagicBarrier, From: 44},
@@ -127,7 +146,7 @@ var (
 		}),
 		Melee:      MeleeAloneUnderReserve,
 		Base:       []int32{skillMight, skillShield},
-		Fixed:      []int32{skillBattleHeal, skillGroupHeal, skillHeal, skillWindStrike},
+		Fixed:      []int32{skillBattleHeal, skillGroupHeal, skillHeal, skillWindStrike, skillDisruptUndead},
 		Thresholds: healerThresholds,
 		PvP:        clericPvP,
 		SpotMargin: marginGlassCannon,
@@ -136,19 +155,22 @@ var (
 	// elvenElderKit (EE, from EO): the healers' Battle Heal and Group
 	// Heal, then Major Heal from 56, Greater Heal and Vitalize from 48
 	// ahead of Heal; Recharge on another member under 40 % MP once no
-	// patient needs an HP heal; Dryad Root on a second attacker, Wind
-	// Strike (fixed) on the leader's target; the Oracle's buffs, Bless
+	// patient needs an HP heal; Dryad Root on a second attacker, on an
+	// undead leader's target Might of Heaven, then Disrupt Undead (fixed),
+	// Wind Strike (fixed) on the leader's target; the Oracle's buffs, Bless
 	// Shield, Advanced Block from 58; on the mystic members Clarity from 58
 	// and Wild Magic from 62.
 	elvenElderKit = ClassKit{
 		Skills: []int32{
 			skillHeal, skillBattleHeal, skillGroupHeal, skillMajorHeal, skillGreaterHeal, skillVitalize, skillRecharge,
 			skillMight, skillShield, skillWindWalk, skillAgility, skillHolyWeapon, skillBlessShield, skillAdvancedBlock,
-			skillClarity, skillWildMagic, skillDryadRoot, skillWindStrike, skillResurrection, skillWindShackle,
-			skillIceBolt, skillMentalShield, skillTrance,
+			skillClarity, skillWildMagic, skillDryadRoot, skillMightOfHeaven, skillDisruptUndead, skillWindStrike,
+			skillResurrection, skillWindShackle, skillIceBolt, skillMentalShield, skillTrance,
 		},
 		Rotation: []Step{
 			{Skill: skillDryadRoot, Target: TargetOtherAttacker, Attackers: 2},
+			{Skill: skillMightOfHeaven, Target: TargetLeaderTarget, Undead: true},
+			disruptUndead,
 			{Skill: skillWindStrike, Target: TargetLeaderTarget},
 		},
 		Heals: []Heal{
@@ -170,7 +192,7 @@ var (
 		}),
 		Melee:      MeleeAloneUnderReserve,
 		Base:       []int32{skillMight, skillShield},
-		Fixed:      []int32{skillWindStrike},
+		Fixed:      []int32{skillWindStrike, skillDisruptUndead},
 		Thresholds: healerThresholds,
 		PvP:        elvenElderPvP,
 		SpotMargin: marginGlassCannon,
@@ -178,19 +200,23 @@ var (
 
 	// shillienElderKit (SE, from SO): Battle Heal, Greater Group Heal from
 	// 48 with two members under 60 % ahead of Group Heal, Greater Heal from
-	// 48 ahead of Heal; Recharge as the Elven Elder; Wind Shackle once on
-	// the leader's target, then Wind Strike; the Oracle's buffs; on the
+	// 48 ahead of Heal; Recharge as the Elven Elder; Dryad Root on a second
+	// attacker; Wind Shackle once on the leader's target, then Disrupt
+	// Undead (fixed) on an undead one, then Wind Strike; the Oracle's
+	// buffs; on the
 	// fighter members Guidance and Death Whisper, on the mystic members Wild
 	// Magic from 62.
 	shillienElderKit = ClassKit{
 		Skills: []int32{
 			skillHeal, skillBattleHeal, skillGroupHeal, skillGreaterGroupHeal, skillGreaterHeal, skillRecharge,
 			skillMight, skillShield, skillWindWalk, skillGreaterEmpower, skillFocus, skillVampiricRage, skillGuidance,
-			skillDeathWhisper, skillWildMagic, skillWindShackle, skillWindStrike, skillResurrection, skillDryadRoot,
-			skillCursePoison, skillIceBolt, skillMentalShield, skillVampiricTouch,
+			skillDeathWhisper, skillWildMagic, skillWindShackle, skillDisruptUndead, skillWindStrike, skillResurrection,
+			skillDryadRoot, skillCursePoison, skillIceBolt, skillMentalShield, skillVampiricTouch,
 		},
 		Rotation: []Step{
+			{Skill: skillDryadRoot, Target: TargetOtherAttacker, Attackers: 2},
 			{Skill: skillWindShackle, Target: TargetLeaderTarget, Opener: true},
+			disruptUndead,
 			{Skill: skillWindStrike, Target: TargetLeaderTarget},
 		},
 		Heals: []Heal{
@@ -211,6 +237,7 @@ var (
 		}),
 		Melee: MeleeAloneUnderReserve,
 		Base:  []int32{skillMight, skillShield},
+		Fixed: []int32{skillDisruptUndead},
 		Thresholds: Thresholds{
 			CriticalHP: 35, CrowdedHP: 90, OutmatchedHP: 65, MPReserve: 50,
 			SitHP: 55, SitMP: 30, StandHP: 95, StandMP: 90,
