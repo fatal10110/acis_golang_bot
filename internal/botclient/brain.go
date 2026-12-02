@@ -475,6 +475,10 @@ type Brain struct {
 	announce []Action
 	// lastRule is the rule that matched the latest decision.
 	lastRule string
+	// hunted is the player rule "hunt" last chose to fight, 0 for none;
+	// the fight is on while the bot holds it alive as its target
+	// (Brain.hunting, Status.PartyCall).
+	hunted int32
 	// entry is where the session stands in entering the world, and
 	// enteredDie whether the event being handled is the bot's own Die as it
 	// entered dead (enteredDeadEvent, #853). The brain loop owns both.

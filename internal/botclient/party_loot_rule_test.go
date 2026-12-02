@@ -73,7 +73,7 @@ func TestPartyWorkshopJoinsKeepersOnly(t *testing.T) {
 // TestPartyCall checks why a preset holds the bot out of its farming phase
 // (Status.PartyCall, #1008): a workshop before its first spell, in its town
 // spell or with its hunting spell over, not in its hunting spell; a store; a
-// pvp bot's arena trip or hunt.
+// pvp bot's arena trip (a hunt: TestPartyCallHunt).
 func TestPartyCall(t *testing.T) {
 	const hunt, town = 30 * time.Minute, 20 * time.Minute
 	now := at(time.Second)
@@ -91,7 +91,6 @@ func TestPartyCall(t *testing.T) {
 		{name: "farmer", set: func(*Brain) {}, at: now},
 		{name: "store", set: func(b *Brain) { b.world.Self.StoreType = 1 }, at: now, want: "store"},
 		{name: "arena trip", set: func(b *Brain) { b.pvp.arena.since = now }, at: now, want: "arena"},
-		{name: "hunt", set: func(b *Brain) { b.lastRule = "hunt" }, at: now, want: "hunt"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

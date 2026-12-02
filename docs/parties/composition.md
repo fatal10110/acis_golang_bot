@@ -76,7 +76,8 @@ the follow-up lane of #1008).
 **Farming phase** (#1008): a bot is free only while its preset farms (`Status.PartyCall` empty,
 `botclient/partycall.go`): a store session open (`store`); a workshop in its town spell, before
 its first spell or with its hunting spell over, and a `town` bot in its town spell (`town
-spell`); a `pvp` bot on an arena trip (`arena`), in a duel (`duel`) or hunting a player (`hunt`).
+spell`); a `pvp` bot on an arena trip (`arena`), in a duel (`duel`) or in a fight with a player
+it hunted (`hunt`, for as long as it holds that player alive as its target).
 When its preset calls it back, the next pass drops it from its auto party (`unparty`, cooled
 down) or breaks the party it leads (`leader called back by its preset`); the party fills or breaks
 under the rules below. A pin keeps such a bot, as it keeps one band or composition would not group.
