@@ -283,29 +283,34 @@ func (b *Brain) huntShortfall() map[int32]bool {
 	return lacks
 }
 
-// huntValues is the hunt value of each of cands, by spot index
-// (docs/crafter-market.md section 3): for every monster of the spot and
-// every wanted item (huntWants) of its DROP categories, and of its SPOIL
-// ones for a bot that spoils (spoilsKills) (TravelMap.drops), its expected
-// count a kill cut by dropShare (the server's level penalty cuts both), a
-// spoil's by its Spoil cast's chance to land on the monster (spoilLands), times the item's weighted
-// worth, averaged over the spot's monsters by their spawn totals, times the
-// bot's kills an hour there (killTime, as earnRate). A spot packFight
-// cannot judge, or that drops no wanted item, has none and is left out:
-// nil when no candidate has one, which leaves claimSpot's order the walk's
-// alone. The candidates already fit (spotFitsBand), so the hunt never picks
-// a spot the model rejects.
+// huntValues is the spot value of each of cands, by spot index
+// (docs/strategy.md Design section 11, docs/crafter-market.md section 3):
+// the adena an hour the bot earns there, by HuntWeight (#980), plus the
+// worth an hour of the items it hunts there (#788). The adena are each
+// monster's worth a kill (spotWorth: its DROP and CURRENCY categories,
+// killValues, and for a bot that spoils, spoilsKills, its SPOIL ones,
+// spoilValues, by the chance the fight's Spoil casts land, spoilKill), cut
+// by dropShare (the server's level penalty cuts both), averaged over the
+// spot's monsters by their spawn totals, times the bot's kills an hour
+// there (killTime, as earnRate). A wanted item (huntWants) of the DROP
+// categories, and of the SPOIL ones for a bot that spoils
+// (TravelMap.drops), adds its expected count a kill times what its worth
+// is above its sell price by HuntWeight, so it counts at the higher of the
+// two, never at both. A spot packFight cannot judge, or worth nothing, has
+// no value and is left out: nil when no candidate has one, which leaves
+// claimSpot's order the walk's alone. The candidates already fit
+// (spotFitsBand), so the value never picks a spot the model rejects.
 func (b *Brain) huntValues(cands []spotCand) map[int]float64 {
-	if len(cands) == 0 {
+	if len(cands) == 0 || b.cfg.Travel == nil {
 		return nil
 	}
 	want := b.huntWants()
-	if len(want) == 0 {
+	if len(want) == 0 && b.persona.Spots.HuntWeight <= 0 {
 		return nil
 	}
 	var out map[int]float64
 	for _, c := range cands {
-		if v := b.huntValue(&b.cfg.Spots.spots[c.i], want); v > 0 {
+		if v := b.huntValue(c.i, want); v > 0 {
 			if out == nil {
 				out = make(map[int]float64)
 			}
@@ -315,34 +320,40 @@ func (b *Brain) huntValues(cands []spotCand) map[int]float64 {
 	return out
 }
 
-// huntValue is s's hunt value for want (huntValues). A spoil entry's
-// worth waits for the kill time (spoilKill), which is judged only for a spot
-// that drops a wanted item.
-func (b *Brain) huntValue(s *datapack.Spot, want map[int32]float64) float64 {
-	drops, level := b.cfg.Travel.drops, int(b.world.Self.Level)
+// huntValue is spot i's value for want (huntValues). A spoil's worth waits
+// for the kill time (spoilKill), which is judged only for a spot worth
+// anything a kill.
+func (b *Brain) huntValue(i int, want map[int32]float64) float64 {
+	s, m := &b.cfg.Spots.spots[i], b.cfg.Travel
+	level, hw := int(b.world.Self.Level), max(b.persona.Spots.HuntWeight, 0)
 	cast, spoils := b.spoilsKills()
-	type spoiled struct {
-		mob int
-		v   float64
+	w := b.spotWorth(i)
+	if w.n == 0 {
+		return 0
 	}
-	var sp []spoiled
-	var n, v float64
-	for _, mob := range s.Monsters {
-		c := float64(mob.Count)
-		n += c
-		share := dropShare(level, mob.Level)
-		for _, d := range drops[mob.NPCID] {
-			w := want[d.item]
-			switch {
-			case w <= 0:
-			case !d.spoil:
-				v += c * d.each * share * w
-			case spoils:
-				sp = append(sp, spoiled{mob: mob.Level, v: c * d.each * share * w})
+	v := hw * w.drop
+	var sp []mobWorth
+	if spoils && hw > 0 {
+		for _, x := range w.spoil {
+			sp = append(sp, mobWorth{level: x.level, v: hw * x.v})
+		}
+	}
+	if len(want) > 0 {
+		for _, mob := range s.Monsters {
+			c := float64(mob.Count) / w.n * dropShare(level, mob.Level)
+			for _, d := range m.drops[mob.NPCID] {
+				x := want[d.item] - hw*sellValue(d.item, m.prices)
+				switch {
+				case x <= 0:
+				case !d.spoil:
+					v += c * d.each * x
+				case spoils:
+					sp = append(sp, mobWorth{level: mob.Level, v: c * d.each * x})
+				}
 			}
 		}
 	}
-	if (v <= 0 && len(sp) == 0) || n == 0 {
+	if v <= 0 && len(sp) == 0 {
 		return 0
 	}
 	kill, ok := b.killTime(s)
@@ -350,10 +361,10 @@ func (b *Brain) huntValue(s *datapack.Spot, want map[int32]float64) float64 {
 		return 0
 	}
 	for _, x := range sp {
-		v += x.v * spoilKill(cast, level, x.mob, kill)
+		v += x.v * spoilKill(cast, level, x.level, kill)
 	}
 	if v <= 0 {
 		return 0
 	}
-	return v / n * 3600 / kill
+	return v * 3600 / kill
 }

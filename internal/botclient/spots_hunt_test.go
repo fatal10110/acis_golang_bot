@@ -152,10 +152,10 @@ func TestHuntValue(t *testing.T) {
 		t.Fatal("no kill time at the far toads")
 	}
 	each := 0.70 * 0.02 * 2.0
-	if got, exp := b.huntValue(s, want), each*want[huntPlateScroll]*3600/kill; math.Abs(got-exp) > 1e-6*exp {
+	if got, exp := b.huntValue(1, want), each*want[huntPlateScroll]*3600/kill; math.Abs(got-exp) > 1e-6*exp {
 		t.Fatalf("hunt value %v, want %v", got, exp)
 	}
-	if got := b.huntValue(&b.cfg.Spots.spots[0], want); got != 0 {
+	if got := b.huntValue(0, want); got != 0 {
 		t.Fatalf("near toads hunt value %v, want 0", got)
 	}
 }

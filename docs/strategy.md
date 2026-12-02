@@ -983,6 +983,28 @@ reach, leaves the bot nothing to fight. The farmer takes farm targets anywhere i
 territory, not only within the leash of its centre (#447), and moves on after
 `SpotPolicy.Idle` (5 minutes) with none (#360).
 
+#### Spot value (#980)
+
+Among the spots that fit (level band, the model, reach, not held), every farmer ranks by the
+adena an hour it earns there before the walk (`huntValues`, owner decision on #980), by
+`SpotPolicy.HuntWeight`, the workshop hunt's weight (`docs/crafter-market.md` section 3); 0 leaves
+the walk's order. A kill is worth its DROP and CURRENCY categories as the earning mode prices them
+(`killValues`); a bot whose kit spoils and sweeps (`spoilsKills`: Scavenger, Bounty Hunter, the
+workshop's Dwarven Fighter kit from 10) adds its SPOIL categories, priced alike (`spoilValues`), by
+the chance the fight's Spoil casts land (`spoilKill`). Both are cut by the level penalty
+(`dropShare`), averaged over the spot's monsters by their spawn totals, and times the model's kills
+an hour (`killTime`, the earning mode's survival bound of 1). The items a bot hunts add their worth
+above their sell price, so a wanted item counts once, at the higher of the two. A spot the model
+cannot judge has no value and keeps its place by the walk. An undead hunter's undead spots still
+come first (`undeadSpots`), then the value, then the walk; spots within `MaxTravel` still come
+before those beyond.
+
+The drop tables are walked once, at load (`killValues`, `spoilValues` per NPC template); a spot's
+worth a kill is cached by spot for the bot's level (`spotWorth`). A pick then costs, per candidate,
+one `packFight` over the spot's monsters (as the fit already runs) and a Spoil chance per monster
+level: about 2 µs a candidate (297 fitting spots of the shipped datapack for a level 36 Scavenger
+in 0.65 ms).
+
 #### Earning mode (#527)
 
 A death penalty (skill 5076: at level 15 P./M.Atk and both speeds ×0.25, both defences ×0.4) can

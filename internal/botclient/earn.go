@@ -19,23 +19,35 @@ const earnMargin = 1.0
 // categories at what a merchant pays for it, half its reference price
 // (server inventory/sell.go), each by its category's chance times its own
 // and its mean quantity, as supplyPerHour weighs them. SPOIL and HERB drops
-// count nothing: a kill alone does not take them. An item a bot keeps is
-// counted at its sell price all the same: what it saves the bot buying.
-// Templates worth nothing are left out.
+// count nothing: a kill alone does not take them (indexSpoilValues prices
+// SPOIL). An item a bot keeps is counted at its sell price all the same:
+// what it saves the bot buying. Templates worth nothing are left out.
 func indexKillValues(npcs map[int32]datapack.NPC, prices map[int32]int32) map[int32]float64 {
+	return indexDropValues(npcs, prices, datapack.DropKindDrop, datapack.DropKindCurrency)
+}
+
+// indexSpoilValues is what a spoiled kill of each NPC template adds in
+// adena by its SPOIL categories, priced as indexKillValues prices drops: a
+// SPOIL category rolls only on a spoiled kill (server item/reward.go
+// RollKillReward), so a spoiler's spot value (huntValues, spotWorth, #980)
+// weighs it by the chance its Spoil casts land (spoilKill). Templates worth
+// nothing are left out.
+func indexSpoilValues(npcs map[int32]datapack.NPC, prices map[int32]int32) map[int32]float64 {
+	return indexDropValues(npcs, prices, datapack.DropKindSpoil)
+}
+
+// indexDropValues is the worth in adena of each NPC template's categories
+// of kinds (indexKillValues).
+func indexDropValues(npcs map[int32]datapack.NPC, prices map[int32]int32, kinds ...datapack.DropKind) map[int32]float64 {
 	out := make(map[int32]float64)
 	for id, n := range npcs {
 		v := 0.0
 		for _, cat := range n.Drops {
-			if cat.Kind != datapack.DropKindDrop && cat.Kind != datapack.DropKindCurrency {
+			if !slices.Contains(kinds, cat.Kind) {
 				continue
 			}
 			for _, d := range cat.Drops {
-				each := 1.0
-				if d.ItemID != adenaID {
-					each = float64(prices[d.ItemID] / 2)
-				}
-				v += cat.Chance * d.Chance / 10000 * float64(d.Min+d.Max) / 2 * each
+				v += cat.Chance * d.Chance / 10000 * float64(d.Min+d.Max) / 2 * sellValue(d.ItemID, prices)
 			}
 		}
 		if v > 0 {
@@ -43,6 +55,16 @@ func indexKillValues(npcs map[int32]datapack.NPC, prices map[int32]int32) map[in
 		}
 	}
 	return out
+}
+
+// sellValue is what a unit of item is worth sold: adena at face value, any
+// other item half its reference price, what a merchant pays (server
+// inventory/sell.go).
+func sellValue(item int32, prices map[int32]int32) float64 {
+	if item == adenaID {
+		return 1
+	}
+	return float64(prices[item] / 2)
 }
 
 // dropShare is the share of its drops a monster of level mob gives a
