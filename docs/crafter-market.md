@@ -617,14 +617,17 @@ the ingredients in the warehouse while it collects.
 #### 7.5 Scroll sales (#903)
 
 A bot that is no workshop, and no clan member whose crafters keep every scroll, keeps the recipe
-scrolls of a product at `ProjectPolicy.SellGrade` or above (default C) out of junk. It never sells
+scrolls of a product at `ProjectPolicy.SellGrade` or above (default D, #1003) out of junk: the
+product's grade is its `crystal_type`, whatever the product's type, so the Soulshot D and
+Spiritshot D recipes' scrolls (20 and 317, which no spawned merchant sells) and the D-grade and up
+Elixirs' are kept too, though neither crystallizes. It never sells
 them to a merchant, a buy store, a valuables round or the weight stash. The open project's scroll
 stays the project's.
 
 On a supply trip's arrival in a board town it posts a **sale hand-over** of one such scroll at its
-reference price: the lowest template that some workshop of the town may buy, so a scroll no one
-there takes never blocks another. It names the town's workshops whose Create Item level is at most
-one below the recipe's and that hold none of its recipes: the owners of the town's workshop
+reference price: the first that some workshop of the town may buy, a shot recipe's scroll before
+the others and then the lowest template, so a scroll no one there takes never blocks another. It
+names the town's workshops whose Create Item level is at most one below the recipe's and that hold none of its recipes: the owners of the town's workshop
 listings that list no row of it (every workshop listing carries its Create Item level for this),
 and the board's roster entries of the town (section 6, #1005) whose book has none of them, so a
 workshop with no store open, out hunting or on the farm path, is named too. A workshop whose
@@ -641,11 +644,13 @@ that window; a named workshop that cannot pay the price or no longer buys the sc
 and the post goes at its end.
 
 A workshop in its town spell claims the post when it can register the scroll now or at its next
-craft level and its adena past the workshop tier's floor pays the price. The hand-over trade
+craft level and its adena past the workshop tier's floor pays the price. A workshop whose book holds
+no shot recipe tries the town's sales of a shot recipe's scroll before the other posts: a learned
+shot recipe starts its Crystal D chain (`crystalDShort`, #981). The hand-over trade
 carries the price:
 - the crafter adds one adena row of the price first, only while its adena past the floor still pays
   it, and confirms once the scroll is in;
-- the customer confirms last, once that row is in.
+- the customer adds the scroll only once that row is in, and confirms last (#1015).
 
 A scroll the craft reaches now is registered and forces a workshop session, as after a project
 hand-over. A scroll one craft level up stays carried until the craft reaches it (`spareScroll`). A buy store

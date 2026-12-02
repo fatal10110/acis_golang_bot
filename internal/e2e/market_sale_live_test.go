@@ -28,7 +28,7 @@ const (
 // saleFarmerPersona is the sale farmer's: the project farmer's
 // (projectFarmerPersona) with the recipe project off, so the scroll it
 // carries is a sale scroll, never a project's (saleScroll); the scroll
-// sale stays on at its defaults (SellScrolls, SellGrade C). Every value is
+// sale stays on at its defaults (SellScrolls, SellGrade D). Every value is
 // a persona default (D6), not a safety limit.
 func saleFarmerPersona() botclient.Persona {
 	p := projectFarmerPersona()
