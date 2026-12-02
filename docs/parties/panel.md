@@ -10,7 +10,8 @@ Ships in P7. Party mode and pins: [organizer](organizer.md#pinned-parties).
   only. `FormParty(ctx, leader, members, pin)`, `DissolveParty(ctx, id)`, `SetPartyMode(ctx,
   account, mode)` and the organizer's on/off switch go through `request` like the others.
 - **`FormParty`:** refuses a bot offline, in a party the organizer did not form, set `off`, or
-  with a preset other than `farmer` and `support` (D26). It takes each
+  one the party weights put at 0 (#1008; an auto party also a leader that is no Damage bot, or a
+  bot its preset calls back, `PartyCall`). It takes each
   named bot out of any other record as a drop without cool-down (that record breaks when the bot
   led it or was its last bot member, a pin's rows rewritten as [pins](organizer.md#pinned-parties)
   say), and the new record orders such a bot only once that `unparty` was answered nil and its
@@ -37,6 +38,13 @@ Ships in P7. Party mode and pins: [organizer](organizer.md#pinned-parties).
   `level 20`); one the server does not name is refused (`ErrSetting`). The next pass and
   `FormParty` read it: an auto party with a bot member a stricter one leaves out breaks as
   `xp cutoff`, and `FormParty` refuses such an auto party.
+- **Weights** (#1008): the Settings page's `party_weights` (flag `-party-weights`), a text setting of
+  `preset=weight` entries and optional `role:damage|healer|support` factors
+  ([composition](composition.md#grouping)), saved in one form (presets, then roles, each in name
+  order); an unknown name, one named twice or a value out of 0 to 100 is refused (`ErrSetting`).
+  The next pass reads it: a member weighted to 0 is dropped and a party whose leader is breaks as
+  `leader ineligible`. The free pool lists only bots that weigh more than 0 and whose preset
+  farms.
 
 ## Tests
 

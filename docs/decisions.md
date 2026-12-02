@@ -392,13 +392,22 @@ levels or roles. Leaders searching on their own would compete with each other an
 bot to bot. The supervisor already knows every bot's preset, class, level, position and state, and
 decides in one place.
 
+**Amended 2026-12-02 (#1008).** The supervisor ranks the free bots by configurable weights (a
+weight per preset times a factor per role, the `party_weights` panel setting and `-party-weights`
+flag) instead of a preset filter; a bot is free only while its preset farms, and its preset's own
+schedule (a workshop's town spell, a store, a pvp trip) takes it out of the party.
+
 **Source.** [`parties/`](parties/README.md). Approved 2026-11-25; swarm organizer 2026-11-26.
 
 ### D26: Who is in a bot party
 
-**Decision.** A damage bot (`farmer`) leads, and support bots join, at least one of them a healer.
-A party has 3 bots, at most 4. `merchant`, `crafter` and `town` bots never take part, and the panel
-can keep any bot out or set a party by hand.
+**Decision.** A damage bot leads, and support bots join, at least one of them a healer. A party has
+3 bots, at most 4. The panel can keep any bot out or set a party by hand.
+
+**Amended 2026-12-02 (#1008).** Every preset may take part by its weight: a weight of 0 keeps a
+preset out (by default `town` and `crafter`), the heavier Damage bot leads first and the heavier
+bot is taken first, after a stranded bot a party carries. Any preset but `support` is a damage bot
+(`farmer`, `workshop`, `merchant`, `pvp`).
 
 **Why.** Small parties stay within a farming spot's capacity and keep down the cost of bots that
 see each other.
@@ -408,7 +417,9 @@ see each other.
 ### D27: Loot and level range
 
 **Decision.** Items are looted in turn, the server splits adena, and a spoil stays with whoever
-swept it. A party forms only from bots within 3 levels of each other and breaks when they drift
+swept it. Amended 2026-12-02 (#1008): a party that seats a workshop is formed finders keepers
+(loot rule 0), so the workshop can collect its crafting loot; a workshop never joins a party
+formed in turn. A party forms only from bots within 3 levels of each other and breaks when they drift
 more than 5 apart. Players in the party are not counted.
 
 **Why.** Experience falls once the party's level is more than 5 above the monster's, and no farming

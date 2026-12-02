@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { Toaster } from "../components/Toaster";
 import type { Settings } from "../lib/types";
-import { addID, parseCutoff, parseIDs, SettingsView } from "./SettingsPage";
+import { addID, parseCutoff, parseIDs, parseWeights, SettingsView } from "./SettingsPage";
 
 const data: Settings = {
   settings: [
@@ -14,6 +14,7 @@ const data: Settings = {
     { name: "stores_per_town", flag: "stores-per-town", value: 5, source: "flag", applies: "new_stores", min: 1, max: 2147483647 },
     { name: "party_max_spread", flag: "party-max-spread", value: 5, source: "flag", applies: "now", min: 0, max: 80 },
     { name: "party_xp_cutoff", flag: "party-xp-cutoff", value: "level 20", source: "flag", applies: "now" },
+    { name: "party_weights", flag: "party-weights", value: "farmer=1 merchant=1 pvp=1 support=1 workshop=1", source: "flag", applies: "now" },
   ],
 };
 
@@ -68,6 +69,17 @@ describe("parseCutoff", () => {
   });
 });
 
+describe("parseWeights", () => {
+  it("reads weights in one form, presets then roles", () => {
+    expect(parseWeights(" Workshop=2, farmer=1.5 role:Healer=3 town=0")).toBe("farmer=1.5 town=0 workshop=2 role:healer=3");
+    expect(parseWeights("farmer=100")).toBe("farmer=100");
+  });
+  it("refuses an unknown name, a name twice and a value out of bounds", () => {
+    for (const t of ["", "farmer", "farmer=-1", "farmer=101", "wizard=1", "role:tank=1", "farmer=1 farmer=2", "role:damage=1,role:damage=2"])
+      expect(parseWeights(t)).toBeNull();
+  });
+});
+
 describe("addID", () => {
   it("appends an id the text does not list yet", () => {
     expect(addID("", 7)).toBe("7");
@@ -119,6 +131,25 @@ describe("SettingsView", () => {
     await user.click(screen.getByRole("button", { name: "Save Party xp cutoff" }));
     expect(await screen.findByText("done")).toBeInTheDocument();
     expect(calls).toEqual([{ url: "/api/settings", method: "POST", body: { party_xp_cutoff: "none" } }]);
+  });
+
+  it("saves the party weights in one form, refusing an unknown preset or a weight past 100", async () => {
+    const user = userEvent.setup();
+    const next: Settings = { settings: data.settings.map((s) => (s.name === "party_weights" ? { ...s, value: "farmer=1 workshop=2" } : s)) };
+    const calls = answers([200, next]);
+    show();
+    const weights = row("Party weights");
+    expect(within(weights).getByText(/0 is never in a bot party/)).toBeInTheDocument();
+    const field = within(weights).getByRole("textbox");
+    expect(field).toHaveValue("farmer=1 merchant=1 pvp=1 support=1 workshop=1");
+    await user.clear(field);
+    await user.type(field, "wizard=1");
+    expect(screen.getByRole("button", { name: "Save Party weights" })).toBeDisabled();
+    await user.clear(field);
+    await user.type(field, "Workshop=2, farmer=1");
+    await user.click(screen.getByRole("button", { name: "Save Party weights" }));
+    expect(await screen.findByText("done")).toBeInTheDocument();
+    expect(calls).toEqual([{ url: "/api/settings", method: "POST", body: { party_weights: "farmer=1 workshop=2" } }]);
   });
 
   it("saves a changed number and hands the answer over", async () => {

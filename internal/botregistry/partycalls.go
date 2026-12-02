@@ -128,7 +128,7 @@ func (s *Supervisor) parties() Parties {
 	for _, b := range s.cfg.Registry.Bots() {
 		v, ok := s.snapshot(b.Account)
 		if !ok || inParty[b.Account] || v.State != botclient.StateOnline || b.PartyMode == botparty.ModeOff ||
-			!partyPreset(b.Preset) || v.Leader != "" || v.Order.String() != "" || v.Whispered {
+			s.weight(b.Account, b.Preset, v) <= 0 || v.PartyCall != "" || v.Leader != "" || v.Order.String() != "" || v.Whispered {
 			continue
 		}
 		out.Free = append(out.Free, s.partyBot(b.Account))
@@ -197,17 +197,28 @@ func (s *Supervisor) partyBot(account string) PartyBot {
 	return pb
 }
 
-func partyPreset(preset string) bool {
-	return preset == botparty.PresetFarmer || preset == botparty.PresetSupport
+// weight is what account's bot of preset weighs in its snapshot v by the
+// party policy's Weights (#1008): 0 is never in a bot party.
+func (s *Supervisor) weight(account, preset string, v botclient.Status) float64 {
+	c := partyCandidate(account, preset, v, &partyLink{})
+	return s.cfg.Party.Weights.Of(&c)
+}
+
+// leads reports account's bot of preset, in its snapshot v, Damage: the
+// role that leads an auto party (#1008).
+func leads(account, preset string, v botclient.Status) bool {
+	c := partyCandidate(account, preset, v, &partyLink{})
+	return c.Role() == botparty.RoleDamage
 }
 
 // FormParty forms a party by hand: the bot of account leader leads the
 // bots of members, a pin when pin is set (its registry rows written, kept
 // over restarts), else an auto party that band, composition, every break
 // and the auto switch govern. It refuses a bot offline, set off, in a party
-// the organizer did not form, or of a preset other than farmer and support
-// (D26); an auto party also a leader that is no farmer, a bot with a
-// standing order, a level spread over MaxSpread, a bot member the XPCutoff
+// the organizer did not form, or one the party weights put at 0 (#1008);
+// an auto party also a leader that is no Damage bot, a bot with a standing
+// order or its preset calling it back (PartyCall), a level spread over
+// MaxSpread, a bot member the XPCutoff
 // leaves out of a kill's share (#1007) and any while auto parties are off. A whispered bot is
 // refused either way: no pin order replaces a whispered one. Each bot
 // leaves its other party; the next pass orders the new one
@@ -310,14 +321,16 @@ func (s *Supervisor) formable(account string, isLeader, pin bool) (botparty.Memb
 		return refuse("is offline")
 	case b.PartyMode == botparty.ModeOff:
 		return refuse("is set off")
-	case !partyPreset(b.Preset):
-		return refuse(fmt.Sprintf("plays %q, not farmer or support", b.Preset))
-	case !pin && isLeader && b.Preset != botparty.PresetFarmer:
-		return refuse("is no farmer to lead an auto party")
+	case s.weight(account, b.Preset, v) <= 0:
+		return refuse(fmt.Sprintf("plays %q, which the party weights put at 0", b.Preset))
+	case !pin && isLeader && !leads(account, b.Preset, v):
+		return refuse("is no Damage bot to lead an auto party")
 	case v.Whispered:
 		return refuse("follows a whispered order")
 	case !pin && v.Order.String() != "":
 		return refuse("has a standing order")
+	case !pin && v.PartyCall != "":
+		return refuse(fmt.Sprintf("is called back by its preset (%s)", v.PartyCall))
 	case v.Leader != "" && !s.organized(account, v.Leader):
 		return refuse("is in a party the organizer did not form")
 	}

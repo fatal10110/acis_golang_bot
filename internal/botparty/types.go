@@ -11,8 +11,8 @@ import (
 	"time"
 )
 
-// Presets that take part in bot parties (D26): a farmer is Damage and leads, a support joins. A
-// pvp bot takes part only to be carried out stranded (#957): a member, never a leader.
+// The presets bot parties were made of (D26): a farmer is Damage, a support Support or a healer. A
+// pvp bot is Damage. Every preset takes part by its weight (Weights, #1008).
 const (
 	PresetFarmer  = "farmer"
 	PresetSupport = "support"
@@ -68,6 +68,9 @@ type Order struct {
 	Account string
 	Kind    OrderKind
 	Names   []string
+	// Keepers is set on the lead of a Party.Keepers party: its invitations carry loot rule 0,
+	// finders keepers, instead of by turn (D27, #1008). The slot does not read it.
+	Keepers bool
 }
 
 // Slot is the order as the bot's party slot reads it (botclient.Status.Party): "lead A B",
@@ -130,6 +133,10 @@ type Candidate struct {
 	// Carried is botclient.Status.Carried: in a party it joined stranded (#946), which carries
 	// it until the party ends. It keeps a carried pvp bot in its party (#957).
 	Carried bool
+	// PartyCall is botclient.Status.PartyCall: why the bot's preset holds it out of its farming
+	// phase ("town spell", "store", "arena", "duel", "hunt"), "" while it farms (#1008). Such a
+	// bot is not free, and an auto party drops it.
+	PartyCall string
 	// Slot is the party slot (botclient.Status.Party), PartyLeft why the bot cleared it itself.
 	Slot      string
 	PartyLeft string
@@ -200,6 +207,10 @@ type Party struct {
 	// Pinned is a pin of the panel; Group its name.
 	Pinned bool
 	Group  string
+	// Keepers is a party formed with loot rule 0, finders keepers (#1008): it seats a workshop,
+	// which joins no other party. The server keeps the rule of the invitation that formed a party,
+	// so it is set before its lead is first ordered and kept.
+	Keepers bool
 	// NoHealerSince: no living healer member online.
 	NoHealerSince time.Time
 	// NoSpotSince: the leader online in the world with no spot.
@@ -309,6 +320,8 @@ type Policy struct {
 	// XPCutoff is the server's party exp cutoff (#1007): no auto party is formed or kept with a
 	// bot member it leaves out of a kill's share, on top of Band and MaxSpread.
 	XPCutoff XPCutoff
+	// Weights rank the free candidates (#1008): who is grouped, who leads and who is taken first.
+	Weights Weights
 }
 
 // SpreadLimit is the most a Policy's MaxSpread, and so its Band, may be: 80 levels, past any
@@ -345,5 +358,6 @@ func DefaultPolicy() Policy {
 		NoSpotFor:   15 * time.Minute,
 		NoHealerFor: 10 * time.Minute,
 		XPCutoff:    DefaultXPCutoff,
+		Weights:     DefaultWeights(),
 	}
 }

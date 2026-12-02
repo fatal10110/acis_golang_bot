@@ -24,8 +24,9 @@ starts when it processes the request, so 2 s margin). Then:
 | A listed member left (`MsgLeftParty` for a withdrawal or a disconnect, `party/party.go:354-360`), or the party it led dispersed (a party of two when the member left: `PartySmallWindowDeleteAll` and 203, no `MsgLeftParty`, `party/party.go:337-338,370-386`), every former member counting as left | Invited back only after `InviteRetry`, so the organizer can drop one that left on purpose. |
 
 A `join` player gets no `InviteRetry`: any end takes it off the queue, except a 164, which puts it
-back at the head. Every invitation carries loot rule 3, by turn (D27); the server keeps the
-party's rule for later ones. The bot names all five loot rules as constants (today
+back at the head. Every invitation carries loot rule 3, by turn (D27), but a `Keepers` lead's,
+which carries rule 0, finders keepers: the organizer's party seats a workshop (#1008,
+[composition](composition.md#grouping)); the server keeps the party's rule for later ones. The bot names all five loot rules as constants (today
 `encodeRequestJoinParty`'s comment lists three).
 
 ## Oust

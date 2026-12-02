@@ -54,10 +54,13 @@ func (k CommandKind) String() string {
 // Command is an order of the control panel to one bot. Arg is the spot of
 // a go and the player's name of a follow or an assist, the character names
 // of a lead or a join (the leader first), single-spaced, and empty for the
-// others. The zero Command is no order.
+// others. Keepers, a lead's only, makes its invitations carry loot rule 0,
+// finders keepers, instead of partyLoot: the organizer's party seats a
+// workshop (#1008). String does not read it. The zero Command is no order.
 type Command struct {
-	Kind CommandKind
-	Arg  string
+	Kind    CommandKind
+	Arg     string
+	Keepers bool
 }
 
 // String is the command as the panel writes it: "stay", "go Wolves",
@@ -72,8 +75,12 @@ func (c Command) String() string {
 	return c.Kind.String() + " " + c.Arg
 }
 
-// valid reports a known command with the argument it takes.
+// valid reports a known command with the argument it takes, Keepers on a
+// lead only.
 func (c Command) valid() bool {
+	if c.Keepers && c.Kind != CommandLead {
+		return false
+	}
 	switch c.Kind {
 	case CommandStay, CommandLeave, CommandLogout, CommandUnparty:
 		return c.Arg == ""
