@@ -22,7 +22,12 @@ import (
 // off, onto the orc, and back to its owner after the kill. A summon walks
 // with plain moves, never a MoveToPawn (move/controller.go
 // MaybeStartFriendlyFollow), so a walk is told by where it ends: by its
-// owner's walk end, or where the servitor swung first.
+// owner's walk end, or where the servitor swung first. The world reads
+// them so (#959): the follow walks drop the target, the walk onto the orc
+// the bot selected takes it as the attack order's answer, and the walks
+// carry the servitor to where the next PetInfo shows it. The recording
+// holds neither the orc's NPCInfo nor the bot's selection of it: both are
+// seeded from the orc's first walk.
 func TestServitorRecordedReplay(t *testing.T) {
 	paths, err := filepath.Glob(filepath.Join("testdata", "servitor_summon", "*.bin"))
 	if err != nil {
@@ -66,11 +71,21 @@ func TestServitorRecordedReplay(t *testing.T) {
 		ends      []Point
 	)
 	for i, ev := range frames[1:] {
-		w.Apply(ev, at(time.Duration(i+1)*100*time.Millisecond))
+		now := at(time.Duration(i+1) * 100 * time.Millisecond)
+		if e, ok := ev.(MoveToLocation); ok && summon != 0 && e.ObjectID != ui.ObjectID && e.ObjectID != summon && w.Target == 0 {
+			w.Apply(NPCInfo{ObjectID: e.ObjectID, NPCID: 20001, Attackable: true, Pos: e.Origin}, now)
+			w.Target = e.ObjectID
+		}
+		if p, ok := ev.(PetInfo); ok && w.Servitor != nil {
+			if got := w.Servitor.Position(now.Add(time.Minute)); got != p.Pos {
+				t.Errorf("frame %d PetInfo at %v: the servitor's walks put it at %v", i+1, p.Pos, got)
+			}
+		}
+		w.Apply(ev, now)
 		s := w.Servitor
 		switch e := ev.(type) {
 		case PetInfo:
-			if s == nil || s.ObjectID != e.ObjectID || s.TemplateID != 14115 || s.MaxHP <= 0 || s.PAtk <= 0 || s.Level <= 0 {
+			if s == nil || s.ObjectID != e.ObjectID || s.TemplateID != 14115 || s.MaxHP <= 0 || s.PAtk <= 0 || s.Level <= 0 || s.Speed <= 0 {
 				t.Fatalf("frame %d PetInfo: servitor %+v", i+1, s)
 			}
 			summon = s.ObjectID
@@ -110,6 +125,9 @@ func TestServitorRecordedReplay(t *testing.T) {
 				}
 			case !fought:
 				ends = append(ends, e.Dest)
+				if s.Target != w.Target {
+					t.Errorf("frame %d: the servitor walks onto the orc, target %d, want %d", i+1, s.Target, w.Target)
+				}
 			}
 		case PetDelete:
 			if s != nil {

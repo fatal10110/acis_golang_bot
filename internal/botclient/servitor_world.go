@@ -1,6 +1,9 @@
 package botclient
 
-import "time"
+import (
+	"math"
+	"time"
+)
 
 // Servitor is the bot's own servitor as its owner-only packets tell it
 // (PetInfo, PetStatusUpdate, SetSummonRemainTime, PetDelete; docs/servitors.md
@@ -12,8 +15,11 @@ type Servitor struct {
 	// TemplateID is its NPC template id.
 	TemplateID int32
 	Level      int32
-	// Pos is where the last PetInfo, PetStatusUpdate or swing put it.
-	Pos                    Point
+	// Pos is where the last PetInfo, PetStatusUpdate, swing or walk start
+	// (MoveToLocation) put it; Position is where it is at a moment.
+	Pos Point
+	// Speed is the move speed its walks go at (PetInfo).
+	Speed                  int32
 	HP, MaxHP, MP, MaxMP   int32
 	PAtk, PDef, MAtk, MDef int32
 	PAtkSpd                int32
@@ -23,21 +29,49 @@ type Servitor struct {
 	// Remaining and Lifetime are the last lifetime bar's remaining and
 	// whole lifetime, zero before the first.
 	Remaining, Lifetime time.Duration
-	// Target is the object it last swung at or walked to (Attack,
-	// MoveToPawn), 0 for none; no pet packet carries it. Struck is Target
-	// once the servitor swung at it, 0 before (ServitorLead).
+	// Target is the object it last swung at or walked to (Attack, its
+	// chase MoveToLocation, MoveToPawn), 0 for none or once it walks back
+	// to the bot; no pet packet carries it. Struck is Target once the
+	// servitor swung at it, 0 before (ServitorLead).
 	Target, Struck int32
 	// AttackedBy is the last creature that swung at the servitor, at
 	// AttackedAt (the guard, ruleServitor).
 	AttackedBy int32
 	AttackedAt time.Time
+	// walk is its walk from Pos (MoveToLocation), nil while it stands at
+	// Pos.
+	walk *motion
+}
+
+// summonFollowOffset is how far from its owner a summon stops following
+// (ai/summon.go summonFollowOffset).
+const summonFollowOffset = 70
+
+// Position is where the servitor is at now: along its walk, else at Pos.
+func (s *Servitor) Position(now time.Time) Point {
+	if s.walk != nil {
+		return s.walk.at(now)
+	}
+	return s.Pos
+}
+
+// placed puts the servitor at p, reported at now: a walk under way carries
+// on toward its end from p.
+func (s *Servitor) placed(p Point, now time.Time) {
+	s.Pos = p
+	if s.walk == nil || !s.walk.moving(now) {
+		s.walk = nil
+		return
+	}
+	walk := stopAt(p).moveTo(now, p, s.walk.to, s.Speed)
+	s.walk = &walk
 }
 
 // applyServitor applies one of the servitor's own packets. A pet's (summon
 // type 2) are ignored: the bot keeps servitors only (Brain.petEvent logs
 // them). PetDelete is the removal; a dead servitor stays until its corpse
 // goes.
-func (w *World) applyServitor(ev Event) {
+func (w *World) applyServitor(ev Event, now time.Time) {
 	switch e := ev.(type) {
 	case PetInfo:
 		if e.SummonType != SummonServitor {
@@ -48,14 +82,16 @@ func (w *World) applyServitor(ev Event) {
 			s = &Servitor{ObjectID: e.ObjectID}
 			w.Servitor = s
 		}
-		s.TemplateID, s.Level, s.Pos = e.TemplateID, e.Level, e.Pos
+		s.TemplateID, s.Level, s.Speed = e.TemplateID, e.Level, e.MoveSpeed
+		s.placed(e.Pos, now)
 		s.HP, s.MaxHP, s.MP, s.MaxMP = e.CurHP, e.MaxHP, e.CurMP, e.MaxMP
 		s.PAtk, s.PDef, s.MAtk, s.MDef = e.PAtk, e.PDef, e.MAtk, e.MDef
 		s.PAtkSpd, s.CollisionRadius, s.AbnormalMask = e.PAtkSpd, e.CollisionRadius, e.AbnormalMask
 		s.InCombat, s.Dead = e.InCombat, e.Dead
 	case PetStatusUpdate:
 		if s := w.servitor(e.SummonType, e.ObjectID); s != nil {
-			s.Pos, s.Level = e.Pos, e.Level
+			s.placed(e.Pos, now)
+			s.Level = e.Level
 			s.HP, s.MaxHP, s.MP, s.MaxMP = e.CurHP, e.MaxHP, e.CurMP, e.MaxMP
 		}
 	case PetDelete:
@@ -95,13 +131,70 @@ func (w *World) servitorAttack(e Attack, now time.Time) {
 		}
 		return
 	}
-	s.Target, s.Pos = e.Hits[0].TargetID, e.Pos
+	s.Target, s.Pos, s.walk = e.Hits[0].TargetID, e.Pos, nil
 	s.Struck = s.Target
 }
 
-// servitorTargets takes the servitor's target from its walk to an object.
-// Its walk to the bot is the follow (move/controller.go FollowTarget, sent
-// as MoveToPawn after the summon and after every fight): no target.
+// servitorWalks follows the servitor's walk e at now. A summon follows its
+// owner and chases its target with plain MoveToLocations, never a
+// MoveToPawn (move/controller.go MaybeStartFriendlyFollow,
+// maybeStartFollow), each toward the position the server held the one it
+// walks to at; so a walk is told by where it ends. One ending at the bot
+// is the follow (ai/summon.go: after the summon, a stop, a lost target or
+// a fight): no target, even when the server dropped the target with no
+// Die. One ending at the bot's target, nearer it than the bot, is the
+// chase the attack order (22) sent it on (summon/command.go resolveAttack
+// gives it its owner's target): that target, the order's answer. Near is
+// within the follow offset and both footprints, a margin for the bot's
+// estimate of where the server held either. Any other walk (a pathfinding
+// leg) keeps the target.
+func (w *World) servitorWalks(e MoveToLocation, now time.Time) {
+	s := w.Servitor
+	if s == nil || s.ObjectID != e.ObjectID {
+		return
+	}
+	s.Pos = e.Origin
+	walk := stopAt(e.Origin).moveTo(now, e.Origin, e.Dest, s.Speed)
+	s.walk = &walk
+	near := summonFollowOffset + s.CollisionRadius + w.Self.CollisionRadius
+	toOwner := pointSeg(e.Dest, w.Self.Position(now), w.Self.move.to)
+	toTarget := math.Inf(1)
+	if t := w.Target; w.monster(t) {
+		o := w.Objects[t]
+		toTarget = pointSeg(e.Dest, o.Position(now), o.move.to)
+	}
+	switch {
+	case toTarget <= near && toTarget <= toOwner:
+		if s.Target != w.Target {
+			s.Target, s.Struck = w.Target, 0
+		}
+	case toOwner <= near:
+		s.Target, s.Struck = 0, 0
+	}
+}
+
+// servitorStopped stands the servitor at pos: the server sends StopMove of
+// a summon that stops short of its walk's end (network/summon_events.go,
+// event.Stopped), so its walk ends there.
+func (w *World) servitorStopped(id int32, pos Point) {
+	if s := w.Servitor; s != nil && s.ObjectID == id {
+		s.Pos, s.walk = pos, nil
+	}
+}
+
+// servitorPlaced corrects the servitor's place to pos (ValidateLocation,
+// network/summon_events.go event.PositionCorrected): a walk under way
+// carries on from there.
+func (w *World) servitorPlaced(id int32, pos Point, now time.Time) {
+	if s := w.Servitor; s != nil && s.ObjectID == id {
+		s.placed(pos, now)
+	}
+}
+
+// servitorTargets takes the servitor's target from its MoveToPawn toward an
+// object, which a summon sends only on a refused cast (ai/summon.go); its
+// follow is a MoveToLocation (World.servitorWalks). Toward the bot: no
+// target.
 func (w *World) servitorTargets(mover, target int32) {
 	if s := w.Servitor; s != nil && s.ObjectID == mover {
 		s.Target = target
