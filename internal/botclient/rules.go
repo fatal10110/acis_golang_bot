@@ -133,8 +133,9 @@ type Persona struct {
 	// preset names any.
 	SevenSigns SevenSignsPolicy
 	// SitHP and SitMP are the percents under which a bot out of combat sits
-	// to rest; it stands once both reach StandHP and StandMP (rule 6). 0
-	// never sits for that resource.
+	// to rest; it stands once the one it sat for reaches StandHP or StandMP
+	// (rule 6, #976), both when it sat for both. 0 never sits for that
+	// resource.
 	SitHP, SitMP     int
 	StandHP, StandMP int
 	// IdleChance is the chance per decision (0 to 1) of an idle drift (rule
@@ -1088,11 +1089,25 @@ func (b *Brain) ruleAttacked(now time.Time) (Action, bool) {
 	return Action{}, !b.lootQueued(now)
 }
 
-// ruleRest is rule 6: out of combat with HP or MP low, sit until both
-// recover, then stand, by the build's thresholds; it sits with Relax where
-// the kit has it, its combat toggles off first (sitDown). A bot that knows
-// one of its rotation's skills also sits under MPReserve: there fight casts
-// no attack, and the next pull would be all melee.
+// restCause is the resources a rest is held for, a set of restHP and
+// restMP. 0 is both: the hold of a rest set outside rule 6 (the crafter's
+// short MP).
+type restCause uint8
+
+const (
+	restHP restCause = 1 << iota
+	restMP
+)
+
+// ruleRest is rule 6: out of combat with HP or MP low, sit until the
+// resources it sat for recover, then stand, by the build's thresholds
+// (#976): HP under SitHP holds the seat to StandHP, MP under its sit level
+// to StandMP; a resource above its sit level holds nothing. It sits with
+// Relax where the kit has it, its combat toggles off first (sitDown). A bot
+// that knows one of its rotation's skills also sits under MPReserve: there
+// fight casts no attack, and the next pull would be all melee. A member of
+// a bot party whose leader engages (leaderEngaged) stands before it
+// recovered, once HP and MP are above their sit levels.
 func (b *Brain) ruleRest(now time.Time) (Action, bool) {
 	s, p := &b.world.Self, b.build().Thresholds
 	if s.InCombat {
@@ -1102,8 +1117,22 @@ func (b *Brain) ruleRest(now time.Time) (Action, bool) {
 	if b.knowsAttackSkill() {
 		sitMP = max(sitMP, p.MPReserve)
 	}
+	lowHP, lowMP := below(s.HP, s.MaxHP, p.SitHP), below(s.MP, s.MaxMP, sitMP)
 	if b.resting {
-		if below(s.HP, s.MaxHP, p.StandHP) || below(s.MP, s.MaxMP, max(p.StandMP, sitMP)) {
+		c := b.restFor
+		if c == 0 {
+			c = restHP | restMP
+		}
+		if lowHP {
+			c |= restHP
+		}
+		if lowMP {
+			c |= restMP
+		}
+		b.restFor = c
+		hold := c&restHP != 0 && below(s.HP, s.MaxHP, p.StandHP) ||
+			c&restMP != 0 && below(s.MP, s.MaxMP, max(p.StandMP, sitMP))
+		if hold && (lowHP || lowMP || !b.leaderEngaged(now)) {
 			if !s.Sitting && !s.Moving(now) {
 				return b.sitDown(now), true
 			}
@@ -1112,17 +1141,33 @@ func (b *Brain) ruleRest(now time.Time) (Action, bool) {
 		if s.Sitting {
 			return b.toggle(now), true
 		}
-		b.resting = false
+		b.resting, b.restFor = false, 0
 		return Action{}, false
 	}
-	if !below(s.HP, s.MaxHP, p.SitHP) && !below(s.MP, s.MaxMP, sitMP) {
+	if !lowHP && !lowMP {
 		return Action{}, false
 	}
-	b.resting = true
+	b.resting, b.restFor = true, 0
+	if lowHP {
+		b.restFor |= restHP
+	}
+	if lowMP {
+		b.restFor |= restMP
+	}
 	if s.Sitting || s.Moving(now) {
 		return Action{}, true
 	}
 	return b.sitDown(now), true
+}
+
+// leaderEngaged reports whether the leader of the bot's bot party attacked
+// or cast at a creature the bot may fight within attackerWindow of now: the
+// assist plan leaderHit keeps (#976). A commander's hit, a player's party
+// and assist off (AssistMax 0) are no engage.
+func (b *Brain) leaderEngaged(now time.Time) bool {
+	a := b.assist
+	return a.target != 0 && now.Sub(a.seen) <= attackerWindow && b.inBotParty() &&
+		b.assisted() == b.world.Party.LeaderID && b.mayFight(a.target, now)
 }
 
 // ruleGoal is rule 9: the persona's goal.
