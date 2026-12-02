@@ -71,8 +71,8 @@ func TestRestPerResource(t *testing.T) {
 // TestRestLeaderEngages checks a seated member of a bot party (#976, owner
 // decision 2026-12-02): once its leader attacks a monster it stands to join
 // before it recovered, with HP and MP above their sit levels. Low HP or MP,
-// no engage or a stale one, a hit on a party mate, a player's party and
-// assist off keep it seated.
+// no engage or a stale one, a hit on a party mate, a commander's hit, a
+// player's party and assist off keep it seated.
 func TestRestLeaderEngages(t *testing.T) {
 	leaderHit := func(target int32) Event {
 		return Attack{AttackerID: abelID, Hits: []AttackHit{{TargetID: target, Damage: 30}}}
@@ -98,6 +98,10 @@ func TestRestLeaderEngages(t *testing.T) {
 		{name: "a hit on a party mate", hp: 60, mp: 100, evs: []Event{leaderHit(bethID)}, d: 2 * time.Second},
 		{name: "a player's party", hp: 60, mp: 100, setup: func(b *Brain) { b.cfg.link = nil }, evs: []Event{leaderHit(pullNear)}, d: 2 * time.Second},
 		{name: "assist off", hp: 60, mp: 100, setup: func(b *Brain) { b.persona.AssistMax = 0 }, evs: []Event{leaderHit(pullNear)}, d: 2 * time.Second},
+		{
+			name: "a commander's hit", hp: 60, mp: 100, setup: func(b *Brain) { b.orders.assist = talbotID }, d: 2 * time.Second,
+			evs: []Event{Attack{AttackerID: talbotID, Hits: []AttackHit{{TargetID: pullNear, Damage: 30}}}},
+		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
