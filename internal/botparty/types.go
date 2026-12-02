@@ -6,6 +6,7 @@
 package botparty
 
 import (
+	"fmt"
 	"strings"
 	"time"
 )
@@ -305,6 +306,24 @@ type Policy struct {
 	Cooldown, RePairAfter time.Duration
 	// LeaderGone, BehindFor, NoSpotFor and NoHealerFor are the timers' limits.
 	LeaderGone, BehindFor, NoSpotFor, NoHealerFor time.Duration
+}
+
+// SpreadLimit is the most a Policy's MaxSpread, and so its Band, may be: 80 levels, past any
+// level gap between two characters of the game.
+const SpreadLimit = 80
+
+// CheckSpread refuses a Band and MaxSpread out of 0 <= band <= maxSpread <= SpreadLimit, with
+// the reason (#1006).
+func CheckSpread(band, maxSpread int64) error {
+	switch {
+	case band < 0:
+		return fmt.Errorf("party band %d: want 0 or more", band)
+	case maxSpread > SpreadLimit:
+		return fmt.Errorf("party max spread %d: want at most %d", maxSpread, SpreadLimit)
+	case band > maxSpread:
+		return fmt.Errorf("party band %d over the max spread %d: want the band at most the spread", band, maxSpread)
+	}
+	return nil
 }
 
 // DefaultPolicy is the design's tuning.

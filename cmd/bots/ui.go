@@ -21,7 +21,6 @@ import (
 	"github.com/fatal10110/acis_golang_bot/internal/botmetrics"
 	"github.com/fatal10110/acis_golang_bot/internal/botnames"
 	"github.com/fatal10110/acis_golang_bot/internal/botpanel"
-	"github.com/fatal10110/acis_golang_bot/internal/botparty"
 	"github.com/fatal10110/acis_golang_bot/internal/botregistry"
 )
 
@@ -74,6 +73,9 @@ type uiOptions struct {
 	gm            gmOptions
 	store         storeOptions
 	geo           geoOptions
+	// party is the organizer's band and spread (-party-band,
+	// -party-max-spread), panel settings.
+	party partyOptions
 	// explicit are the flags given on the command line.
 	explicit map[string]bool
 }
@@ -105,6 +107,7 @@ func parseUIFlags(args []string, stderr io.Writer) (uiOptions, error) {
 	fs.Float64Var(&o.spawnMultiplier, "spawn-multiplier", 1, "the server's SpawnMultiplier (npcs.properties), which scales how many bots a farming spot takes")
 	addSpawnEventsFlag(fs, &o.spawnEvents)
 	addServitorLinesFlag(fs, &o.servitorLines)
+	addPartyFlags(fs, &o.party)
 	fs.StringVar(&o.metrics, "metrics", "", "loopback address (for example 127.0.0.1:6060) that serves live metrics at "+botmetrics.VarsPath+"; default: serve none (the panel's dashboard shows them)")
 	fs.StringVar(&o.pprof, "pprof", "", pprofUsage)
 	addOutcomeLogFlag(fs, &o.outcomeLog)
@@ -141,6 +144,9 @@ func parseUIFlags(args []string, stderr io.Writer) (uiOptions, error) {
 		return o, fmt.Errorf("-timeout %s: want a positive duration", o.timeout)
 	case o.spawnMultiplier <= 0 || math.IsNaN(o.spawnMultiplier) || math.IsInf(o.spawnMultiplier, 1):
 		return o, fmt.Errorf("-spawn-multiplier %g: want a positive number", o.spawnMultiplier)
+	}
+	if err := o.party.validate(); err != nil {
+		return o, err
 	}
 	if o.prefix != "" {
 		if err := botaccounts.ValidatePrefix(o.prefix, 1); err != nil {
@@ -379,8 +385,9 @@ func playUI(ctx context.Context, o uiOptions, stderr io.Writer) error {
 		n.ReportCache(metrics)
 	}
 	// The panel's bots form bot parties (D25): the organizer plans them
-	// every botregistry.PartyTick.
-	party := botparty.DefaultPolicy()
+	// every botregistry.PartyTick, on the band and spread the start runs
+	// with; the supervisor owns its copy of the policy (SetSettings).
+	party := o.party.policy()
 	sup, err := botregistry.New(botregistry.Config{
 		Registry:      reg,
 		Run:           runner.run,

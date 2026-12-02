@@ -134,6 +134,19 @@ Used by `swarm` and `ui`; they bound the `merchant` persona.
 Under `bots ui` the Settings page can change each of these while the bots run, inside the same
 bounds (see [`bots ui`](#bots-ui), Settings).
 
+### Bot parties
+
+Used by `swarm` and `ui`; they tune the bot party organizer
+([composition](parties/composition.md#size-band-location)).
+
+| Flag | Default | Meaning |
+| --- | --- | --- |
+| `-party-band N` | `3` | Most levels apart the bot members of a forming bot party may be; 0 to `-party-max-spread`. |
+| `-party-max-spread N` | `5` | Most levels apart the bot members of a bot party may be before it breaks as `level spread`, and how far below its members a party carries a stranded bot; `-party-band` to 80. Past 5 a party finds no spot that fits it yet and breaks on `NoSpotFor` (#1007). |
+
+A band over the spread, a negative band or a spread over 80 is refused at start. Under `bots ui`
+the Settings page can change both while the bots run (see [`bots ui`](#bots-ui), Settings).
+
 ### Diagnostics
 
 Used by `swarm` and `ui`. All endpoints accept loopback addresses only.
@@ -264,7 +277,8 @@ serves a page that says so, and the API still works.
 **Settings.** The panel's Settings page (`GET` and `POST /api/settings`) changes these flags while
 the bots run, each inside its flag's bounds: `-commanders`, `-gm-min-level`, `-max-online`,
 `-servitor-lines`, `-store-budget`, `-valuables-budget`, `-workshop-budget`, `-stores-per-town`,
-`-store-spacing`, `-ads-per-hour` and `-ad-region-gap` (in milliseconds there, 1000 or more).
+`-store-spacing`, `-ads-per-hour`, `-ad-region-gap` (in milliseconds there, 1000 or more),
+`-party-band` and `-party-max-spread` (a band over the spread in effect is refused).
 
 - A value saved on the page is kept in `bots.json` and wins over its flag at every later start,
   whether the flag is given or left at its default; the flag only seeds a setting never saved. A
@@ -272,7 +286,9 @@ the bots run, each inside its flag's bounds: `-commanders`, `-gm-min-level`, `-m
   value used. The page marks each value "saved in panel" or "from flag".
 - When a change applies: the commanders, the GM level and the ad limits at once; `-max-online` to
   new spawns (lowering it logs no bot out); the store limits to new stores (lowering them closes no
-  store); the budgets and `-servitor-lines` on each bot's next session. As with the flag,
+  store); the budgets and `-servitor-lines` on each bot's next session; the party band and spread
+  on the next party pass (every 30 s), which breaks every auto party over a lowered spread as
+  `level spread` and forms with the new band (a band change breaks no party). As with the flag,
   `-stores-per-town` under 2 keeps no place for a workshop: other stores may then fill a town.
 - Every change is logged at Info with the old and new value. No path, address or secret is a
   setting.

@@ -44,6 +44,14 @@ const about: Record<string, { label: string; help: string }> = {
     label: "Ad region gap (ms)",
     help: "least time between two Trade ad lines of the merchants in one region: the bots' own chat pacing",
   },
+  party_band: {
+    label: "Party band",
+    help: "most levels apart the bot members of a forming bot party may be, at most the max spread; the next party pass forms with it, and no party breaks for it",
+  },
+  party_max_spread: {
+    label: "Party max spread",
+    help: "most levels apart the bot members of a bot party may be, and how far below them a party carries a stranded bot; at least the band, at most 80. Lowering it breaks every party over it on the next party pass, as level spread",
+  },
 };
 
 const appliesText: Record<Applies, string> = {
