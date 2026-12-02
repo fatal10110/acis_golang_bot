@@ -45,8 +45,9 @@ type fareDebt struct {
 	leader   string
 	receiver int32
 	// amount is the adena the giver hands over; price is the trip's fees,
-	// which the giver keeps for its own jump, and at the trip's landing,
-	// from which it keeps its way back (wayBack).
+	// which the giver keeps for its own jumps, and at where the trip ends
+	// (the spot the party heads for, else its first landing), from which
+	// it keeps its way back (wayBack).
 	amount, price int64
 	at            Point
 	// giver is the taker's object id, 0 while none took it; paid and
@@ -159,13 +160,15 @@ func (c *PartyClaims) dropFares(leader, name string) {
 // fareGive is the bot's part as the giver of a fare (#970): the debt it
 // took, owed to name (object id to), of amount, from adena past keep (the
 // trip's fees and its way back); sent is when its trade request went out.
-// The brain loop owns it.
+// passed is the member whose fare the bot last could not spare, logged
+// once. The brain loop owns it.
 type fareGive struct {
 	name   string
 	to     int32
 	amount int64
 	keep   int64
 	sent   time.Time
+	passed string
 }
 
 // purseTick publishes a carried bot's adena to its leader (fareShorts).
@@ -201,7 +204,10 @@ func (b *Brain) fareHold(now time.Time) bool {
 	if tr.fareAt.IsZero() {
 		tr.fareAt = now
 		for _, d := range shorts {
-			d.leader, d.price, d.at = self, price, tr.dest.at
+			d.leader, d.price, d.at = self, price, tr.goal
+			if d.at == (Point{}) {
+				d.at = tr.dest.at
+			}
 			c.callFare(d.name, d.fareDebt)
 			b.log.Info("party fare: calling a carried member's fare", "member", d.name, "short", d.amount, "price", price)
 		}
@@ -330,11 +336,16 @@ func (b *Brain) takeFare() bool {
 	}
 	for _, d := range c.openFares(leader) {
 		back, ok := b.wayBack(d.at)
-		if !ok {
+		keep := d.price + back
+		if !ok || b.adena()-keep < d.amount {
+			if b.give.passed != d.name {
+				b.give.passed = d.name
+				b.log.Info("party fare: cannot spare a carried member's fare", "member", d.name, "amount", d.amount,
+					"adena", b.adena(), "price", d.price, "way_back", back, "way_back_known", ok)
+			}
 			continue
 		}
-		keep := d.price + back
-		if b.adena()-keep < d.amount || !c.takeFare(d.name, leader, w.Self.ObjectID) {
+		if !c.takeFare(d.name, leader, w.Self.ObjectID) {
 			continue
 		}
 		b.give = fareGive{name: d.name, to: d.receiver, amount: d.amount, keep: keep}
