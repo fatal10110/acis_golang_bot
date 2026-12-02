@@ -46,9 +46,13 @@ type Zone struct {
 // MinZ..MaxZ, and its X and Y inside the box, edges inclusive, or inside
 // the polygon by the server's even-odd ray cast.
 func (z Zone) Contains(x, y, h int32) bool {
-	if h < z.MinZ || h > z.MaxZ {
-		return false
-	}
+	return h >= z.MinZ && h <= z.MaxZ && z.HoldsXY(x, y)
+}
+
+// HoldsXY reports whether the point's X and Y lie inside the zone's box or
+// polygon, whatever its height: the zone's ground plan (Contains less the
+// MinZ..MaxZ band).
+func (z Zone) HoldsXY(x, y int32) bool {
 	if z.Cuboid {
 		return x >= z.X[0] && x <= z.X[1] && y >= z.Y[0] && y <= z.Y[1]
 	}

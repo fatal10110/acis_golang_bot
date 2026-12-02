@@ -504,13 +504,10 @@ func (b *Brain) startShop(now time.Time) bool {
 	// the reach the gear goal's town was picked by (townSells), and one a
 	// member of a player's party may walk to (spawnWalk).
 	reach := int64(p.Reach) * int64(p.Reach)
-	town := b.nearestTown(from)
-	if town != nil && dist2D(from, *town) > storeTownRadius {
-		town = nil
-	}
+	town, inTown := b.townOf(from)
 	walk := b.spawnWalk(now)
 	within := func(at Point) bool {
-		return (dist2(from, at) <= reach || town != nil && dist2(*town, at) <= reach) && walk(at)
+		return (dist2(from, at) <= reach || inTown && dist2(town, at) <= reach) && walk(at)
 	}
 	pick := func(need []buyRow, anyMerchant bool) (best shopVisit) {
 		bestDist := int64(math.MaxInt64)
