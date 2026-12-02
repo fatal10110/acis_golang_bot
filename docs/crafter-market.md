@@ -650,7 +650,7 @@ shot recipe starts its Crystal D chain (`crystalDShort`, #981). The hand-over tr
 carries the price:
 - the crafter adds one adena row of the price first, only while its adena past the floor still pays
   it, and confirms once the scroll is in;
-- the customer confirms last, once that row is in.
+- the customer adds the scroll only once that row is in, and confirms last (#1015).
 
 A scroll the craft reaches now is registered and forces a workshop session, as after a project
 hand-over. A scroll one craft level up stays carried until the craft reaches it (`spareScroll`). A buy store

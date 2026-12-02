@@ -237,8 +237,11 @@ func TestScrollSaleFlow(t *testing.T) {
 	hoDeliver(t, cust, now, TradeStart{PartnerID: selfID, Items: []TradeItem{{ObjectID: 100, TemplateID: adenaID, Count: 1000}, scrollRow}})
 	hoDeliver(t, ws, now, TradeStart{PartnerID: hoCustomer, Items: []TradeItem{{ObjectID: 100, TemplateID: adenaID, Count: saleWsAdena}}})
 
-	// The workshop adds the price first.
+	// The workshop adds the price first; the customer waits for it (#1015).
 	now = at(6 * time.Second)
+	if a := cust.tradeStep(now); a.kind != 0 {
+		t.Fatalf("customer step %+v before the price, want none", a)
+	}
 	a = ws.tradeStep(now)
 	if a.kind != actTradeAdd || !reflect.DeepEqual(a.payload, botwire.EncodeAddTradeItem(100, salePrice)) {
 		t.Fatalf("workshop step %+v, want the price's add", a)

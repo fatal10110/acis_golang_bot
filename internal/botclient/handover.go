@@ -429,6 +429,9 @@ func (b *Brain) handoverStep(crafter bool, now time.Time) Action {
 		if t.OtherOk {
 			return tradeCancelAction()
 		}
+		if price > 0 && len(t.Other) == 0 {
+			return Action{} // a sale: the crafter's price row comes first
+		}
 		for _, row := range t.Offerable {
 			if row.TemplateID == scroll && row.Count > 0 {
 				return addTradeItemAction(TradeItem{ObjectID: row.ObjectID, TemplateID: scroll, Count: 1, SubCategory: row.SubCategory})
