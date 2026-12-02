@@ -230,11 +230,8 @@ func (b *Brain) crystalGearWants() []buyRow {
 			continue
 		}
 		c := int64(m.crystals[t].count)
-		if best != 0 {
-			// Cheaper per crystal, then fewer crystals, then the lower id.
-			if d := p*bc - bp*c; d > 0 || d == 0 && (c > bc || c == bc && t > best) {
-				continue
-			}
+		if best != 0 && !cheaperPerCrystal(t, p, c, best, bp, bc) {
+			continue
 		}
 		if k.materials[t] || !b.crystalLoot(Item{TemplateID: t, Count: 1}) {
 			continue
@@ -246,6 +243,33 @@ func (b *Brain) crystalGearWants() []buyRow {
 	}
 	n := min((lack+bc-1)/bc, left/bp)
 	return []buyRow{{Item: best, Count: int32(min(n, math.MaxInt32))}}
+}
+
+// cheaperPerCrystal reports whether D-grade gear t at price p for c
+// crystals ranks before best at bp for bc (crystalGearWants): cheaper per
+// crystal, then fewer crystals (the smaller piece), then the lower id.
+func cheaperPerCrystal(t int32, p, c int64, best int32, bp, bc int64) bool {
+	d := p*bc - bp*c
+	return d < 0 || d == 0 && (c < bc || c == bc && t < best)
+}
+
+// crystalDCost is what a Crystal D costs the workshop as p adena for c
+// crystals: the D-grade gear spawned merchants sell cheapest per crystal
+// at their cheapest base price (dGear, cheaperPerCrystal), about 605 a
+// crystal; without one, Crystal D's reference price.
+func (b *Brain) crystalDCost() (p, c int64) {
+	m := b.cfg.Travel
+	var best int32
+	for t, sold := range m.spawnedSold {
+		tp, tc := int64(m.cheapest[t]), int64(m.crystals[t].count)
+		if sold && tp > 0 && b.dGear(t) && (best == 0 || cheaperPerCrystal(t, tp, tc, best, p, c)) {
+			best, p, c = t, tp, tc
+		}
+	}
+	if best == 0 {
+		return int64(m.prices[crystalD]), 1
+	}
+	return p, c
 }
 
 // shopGearBuy is the shop errand's last buy of crystalGearWants' gear: its

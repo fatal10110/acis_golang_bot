@@ -1,8 +1,10 @@
 package botclient
 
 import (
+	"os"
 	"slices"
 	"testing"
+	"time"
 
 	"github.com/fatal10110/acis_golang_bot/internal/datapack"
 )
@@ -202,6 +204,13 @@ const (
 	csSword2     int32 = 9310
 	csDual2      int32 = 9311
 	csCPair            = 2 * 1063700
+	// soulshotCRecipe is Recipe: Soulshot C (recipes.xml recipe 21: 15
+	// Soul Ore and a Crystal C, Create Item 4); dLeatherBoots and
+	// dLeatherGloves are the smallest D-grade gear merchants sell, 22,990
+	// for 38 Crystal D.
+	soulshotCRecipe int32 = 21
+	dLeatherBoots   int32 = 40
+	dLeatherGloves  int32 = 604
 )
 
 // crystalCBrain is crystalSourceBrain as a Warsmith's workshop
@@ -320,5 +329,39 @@ func TestCrystalCBatch(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+// TestCrystalExchangeDatapack (#982): on the datapack, a Warsmith's
+// workshop with Soulshot C learned and no Crystal C plans list 1001's
+// Crimson Sword × Crimson Sword, the cheapest per Crystal C with the
+// Crystal D it takes at the merchants' D gear's 605 a crystal (Saber ×
+// Sword of Revolution's pair is cheaper per crystal, but takes 362 Crystal
+// D), and Leather Boots or Crafted Leather Gloves as the D gear.
+func TestCrystalExchangeDatapack(t *testing.T) {
+	dir := os.Getenv("BOT_DATAPACK_XML")
+	if dir == "" {
+		t.Skip("BOT_DATAPACK_XML not set")
+	}
+	dp, err := datapack.Load(dir)
+	if err != nil {
+		t.Fatalf("Load(%s): %v", dir, err)
+	}
+	b := newWorkshopBrain(t, time.Hour, time.Hour, adenaStack(5000000))
+	b.cfg.Travel = NewTravelMap(dp, DefaultSupplyConfig())
+	b.world.Recipes = RecipeBook{Dwarven: []int32{soulshotCRecipe}, DwarvenKnown: true, CommonKnown: true}
+	b.world.Skills[skillCreateItem] = KnownSkill{ID: skillCreateItem, Level: 4}
+	b.world.Skills[skillCrystallize] = KnownSkill{ID: skillCrystallize, Level: 2}
+	b.wh.private = WarehouseStatus{Known: true}
+	b.ws.planned = false
+	o, ok := b.plannedExchange()
+	if !ok || o.item != csCrimsonDue || !slices.Equal(o.gear, []int32{csCrimson, csCrimson}) || o.crystals != [2]int64{54, 0} || o.spend != 2*1063700 {
+		t.Fatalf("planned exchange %+v (ok %v), want the Crimson Sword dual for two Crimson Swords and 54 Crystal D", o, ok)
+	}
+	if p, c := b.crystalDCost(); p*38 != c*22990 {
+		t.Fatalf("crystalDCost = %d for %d, want 605 a crystal", p, c)
+	}
+	if g := b.crystalGearWants(); len(g) != 1 || g[0].Count != 2 || g[0].Item != dLeatherBoots && g[0].Item != dLeatherGloves {
+		t.Fatalf("crystalGearWants = %+v, want two 38-crystal pieces for the 54 Crystal D", g)
 	}
 }

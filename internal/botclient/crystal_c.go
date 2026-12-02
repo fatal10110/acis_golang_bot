@@ -55,9 +55,11 @@ func (b *Brain) crystalCDue() int64 {
 // (crystalCLevel), the row of list 1001 making the C-grade dual it
 // crystallizes at a gain (worthCrystallizing) from swords spawned merchants
 // sell and Crystal D, no Crystal C, cheapest per crystal C: the swords at
-// the merchants' cheapest base price with the row's adena that is no tax
-// ingredient, over the dual's crystals; the fewest Crystal D of equal
-// ones, then the lowest template. A row the server refused
+// the merchants' cheapest base price, the row's adena that is no tax
+// ingredient and its Crystal D at what the workshop's D-grade gear makes
+// it for (crystalDCost), over the dual's crystals (Crimson Sword ×
+// Crimson Sword: 2 × 1,063,700 and 54 × 605 for 784, about 2,755 a
+// crystal); the fewest Crystal D of equal ones, then the lowest template. A row the server refused
 // (exchangeErrand.refused) is out. The offer buys the swords the bot does
 // not carry unworn (buy, at spend), and is false when the adena past the
 // workshop tier's floor does not pay spend: the workshop's own adena,
@@ -69,8 +71,9 @@ func (b *Brain) crystalExchange() (exchangeOffer, bool) {
 	if !b.workshops() || m.recipes == nil || level < crystalCLevel || len(m.dualGear) == 0 || !b.crystalCShort() {
 		return exchangeOffer{}, false
 	}
+	dp, dc := b.crystalDCost()
 	var best exchangeOffer
-	var bestPair, bestYield int64
+	var bestCost, bestYield int64 // best's cost, in 1/dc adena, and Crystal C
 	found := false
 	for _, id := range m.dualGear {
 		y, ok := m.worthCrystallizing(id, level)
@@ -97,15 +100,15 @@ func (b *Brain) crystalExchange() (exchangeOffer, bool) {
 			if pair < 0 {
 				continue
 			}
-			c := int64(y.count)
+			cost, c := pair*dc+crystals[0]*dp, int64(y.count)
 			if found {
-				d := pair*bestYield - bestPair*c
+				d := cost*bestYield - bestCost*c
 				if d > 0 || d == 0 && (crystals[0] > best.crystals[0] || crystals[0] == best.crystals[0] && id > best.item) {
 					continue
 				}
 			}
 			best = exchangeOffer{item: id, src: src, gear: pieces, crystals: crystals, spend: adena}
-			bestPair, bestYield, found = pair, c, true
+			bestCost, bestYield, found = cost, c, true
 		}
 	}
 	if !found {

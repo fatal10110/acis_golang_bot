@@ -310,8 +310,10 @@ a D target's scroll that drops in the band keeps its weight (#788).
   stored, with what the C-grade gear it holds to crystallize gives, is below one craft of each
   learned target's chain (`crystalCShort`) plans one batch of list 1001 (`crystalExchange`): the
   C-grade dual it crystallizes at a gain made of two D-grade swords spawned merchants sell and
-  Crystal D, cheapest per Crystal C (Crimson Sword × Crimson Sword: 2 × 1,063,700 and 54 Crystal D
-  for 784 Crystal C, about 2,713 adena a crystal), the fewest Crystal D of equal ones. It is a
+  Crystal D, cheapest per Crystal C with its Crystal D at what the merchants' D gear makes it for
+  (`crystalDCost`, 605): Crimson Sword × Crimson Sword, 2 × 1,063,700 and 54 × 605 for 784 Crystal
+  C, about 2,755 adena a crystal (Saber × Sword of Revolution's pair is cheaper per crystal, but
+  takes 362 Crystal D); the fewest Crystal D of equal ones. It is a
   planned exchange like a gear plan's (`plannedExchange`, docs/multisell.md section 4): the gear
   tier buys both swords in one visit (`exchangeWants`) only when the adena past the floor pays
   them, the Crystal D comes from the sources above (the batch's count joins `crystalDLack`; the
