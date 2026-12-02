@@ -1,6 +1,10 @@
 package botclient
 
-import "time"
+import (
+	"time"
+
+	"github.com/fatal10110/acis_golang_bot/internal/datapack"
+)
 
 // A member of a player's party in town (#941, docs/parties/players.md, "A
 // player's party"). A bot following the leader of a party that is not its
@@ -47,16 +51,78 @@ func (b *Brain) playerLed() bool {
 	return p.In() && p.LeaderID != s.ObjectID && b.persona.Follow.MaxDist > 0 && b.followed() == p.LeaderID && !b.inBotParty()
 }
 
-// townOf is the town at lies in: the town of the travel map nearest to it
-// (nearestTown) within storeTownRadius; false outside every town. It is
-// the one test of being in town for the bot (inTown) and for a party
-// member's place (townAt).
+// townOf is the town at lies in: the town of the travel map (a
+// gatekeeper's place, travelTowns) whose town zone (zones/TownZone.xml,
+// Zones.Towns) holds at's ground plan, else the one nearest to at
+// (nearestTown) within storeTownRadius; false outside every town. The
+// zone carries a town past the circle where it reaches farther (Gludio's
+// west part: its gates stand 4,000 and more from its gatekeeper, #974);
+// the circle still holds where it reaches past the zone, and for a town
+// with no zone or a map loaded with none. It is the one test of being in
+// town for the bot (inTown) and for a party member's place (townAt).
 func (b *Brain) townOf(at Point) (Point, bool) {
+	if b.cfg.Travel != nil {
+		for _, z := range b.cfg.Travel.zones.Towns {
+			if !z.HoldsXY(at.X, at.Y) {
+				continue
+			}
+			if t, ok := zoneTown(z, b.travelTowns(), at); ok {
+				return t, true
+			}
+		}
+	}
 	t := b.nearestTown(at)
 	if t == nil || dist2D(at, *t) > storeTownRadius {
 		return Point{}, false
 	}
 	return *t, true
+}
+
+// zoneTown is the town of towns that zone z holds nearest to at; false
+// for a zone that holds none (a town zone with no gatekeeper).
+func zoneTown(z datapack.Zone, towns []Point, at Point) (Point, bool) {
+	var best Point
+	found := false
+	for _, t := range towns {
+		if z.HoldsXY(t.X, t.Y) && (!found || dist2D(at, t) < dist2D(at, best)) {
+			best, found = t, true
+		}
+	}
+	return best, found
+}
+
+// homeTown is the town a member of a player's party stands in at now, for
+// its leash (townLeash, spawnWalk): the town of its place (townOf), else,
+// out of every town on a town errand it started in one (holdErrandTown),
+// that town. A walk to that town's NPC that leaves the town's edge on its
+// way, round by a gate (#894), keeps its leash and so its errand: a
+// boundary crossing alone flips neither (#974).
+func (b *Brain) homeTown(now time.Time) (Point, bool) {
+	if t, ok := b.townOf(b.world.Self.Position(now)); ok {
+		return t, true
+	}
+	if b.errandHeld && b.townErrandUp() {
+		return b.errandTown, true
+	}
+	return Point{}, false
+}
+
+// holdErrandTown keeps the town a member of a player's party runs its town
+// errand in (homeTown): set when an errand runs and it stands with its
+// leader in that town (leashTown), kept while the errand runs, cleared
+// when it ends or the bot is no such member. It runs ahead of the rules
+// (playerTownTick).
+func (b *Brain) holdErrandTown(now time.Time) {
+	if !b.playerLed() || !b.townErrandUp() {
+		b.errandHeld = false
+		return
+	}
+	if b.errandHeld {
+		return
+	}
+	if t, ok := b.townOf(b.world.Self.Position(now)); ok && b.townLeash(now) == leashTown {
+		b.errandTown, b.errandHeld = t, true
+	}
 }
 
 // townLeash reads where the bot stands toward its leader's town at now:
@@ -65,7 +131,7 @@ func (b *Brain) townLeash(now time.Time) townLeash {
 	if !b.playerLed() {
 		return leashNone
 	}
-	home, ok := b.townOf(b.world.Self.Position(now))
+	home, ok := b.homeTown(now)
 	if !ok {
 		return leashNone
 	}
@@ -97,7 +163,7 @@ func (b *Brain) spawnWalk(now time.Time) func(Point) bool {
 	if b.townLeash(now) != leashTown {
 		return func(Point) bool { return false }
 	}
-	home, _ := b.townOf(b.world.Self.Position(now))
+	home, _ := b.homeTown(now)
 	return func(at Point) bool {
 		t, ok := b.townOf(at)
 		return ok && t == home
@@ -110,9 +176,15 @@ func (b *Brain) spawnWalk(now time.Time) func(Point) bool {
 // Guide visit and any gatekeeper trip, which rules "newbie" and "travel"
 // below it run): holding the turn for one of those would freeze the member.
 func (b *Brain) townErrand(now time.Time) bool {
+	return b.townErrandUp() && b.townLeash(now) == leashTown
+}
+
+// townErrandUp reports whether an errand whose rule runs above "follow"
+// runs (townErrand), no gatekeeper trip with it.
+func (b *Brain) townErrandUp() bool {
 	upper := b.errandRunning() || b.train.npc != 0 || b.shop.v.active() || b.class.v.active() ||
 		b.dyes.v.active() || b.supplyTrip.active() || b.pvp.arena.active() || b.round.phase != roundIdle
-	return upper && !b.trip.v.active() && b.townLeash(now) == leashTown
+	return upper && !b.trip.v.active()
 }
 
 // endOwnVisits ends what a bot that became a member of a player's party
@@ -162,6 +234,7 @@ func (b *Brain) townStep(now time.Time) bool {
 // marked stays wait this turn: rule "follow" takes the member after its
 // leader.
 func (b *Brain) playerTownTick(now time.Time) bool {
+	b.holdErrandTown(now)
 	if !b.playerLed() {
 		return false
 	}

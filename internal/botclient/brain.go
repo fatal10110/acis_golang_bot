@@ -447,6 +447,11 @@ type Brain struct {
 	// fares the cheapest teleport between two of them (townFares).
 	towns []Point
 	fares [][]int64
+	// errandTown is the town a member of a player's party holds to while
+	// a town errand it started there runs, errandHeld set (holdErrandTown,
+	// #974).
+	errandTown Point
+	errandHeld bool
 	// strand memoizes farmsNear and wayBack at the bot's level (#915).
 	strand strandCache
 	// partyStrand is its stranding state as a party member (#933).

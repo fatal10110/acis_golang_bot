@@ -234,8 +234,9 @@ func (b *Brain) enchantFree(now time.Time) bool {
 		!b.world.Trade.Open() && !now.Before(b.gear.until) && b.inTown(now)
 }
 
-// inTown reports whether the bot stands in a town: within storeTownRadius
-// of a town of the travel map (TravelMap.Towns, the gatekeepers' spawns).
+// inTown reports whether the bot stands in a town (townOf): in the town zone
+// of a town of the travel map (TravelMap.Towns, the gatekeepers' spawns), or
+// within storeTownRadius of one.
 func (b *Brain) inTown(now time.Time) bool {
 	_, ok := b.townOf(b.world.Self.Position(now))
 	return ok
