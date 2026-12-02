@@ -26,6 +26,9 @@ a player invites a bot expecting 1 (`party_live_test.go:56`, `support_live_test.
 - `TestLiveBotPartyScrollRaise` (#943): a human fighter member, which learns no raise skill, is given
   one Scroll of Resurrection (737) by the GM and reads it on the killed leader; the leader's Revive
   follows the member's `MagicSkillUse` 2014.
+- `TestLiveStrandedCarry` (2 bots, #956 in part, #957): a broke level 4 human mystic stranded in
+  Gludio joins a level 8 fighter's bot party, reads `Status.Carried` (not `Stranded`) and stays in
+  it alive; the walk to a spot of its level is #970.
 - `TestLiveBotPartyPlayers` (2 bots, the harness's GM and a plain player whose name carries the
   marker): the player's `join` gets an invitation all the same; the GM's `invite me` takes a member
   out and it whispers back.

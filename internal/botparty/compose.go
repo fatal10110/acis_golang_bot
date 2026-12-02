@@ -85,8 +85,8 @@ func (pl *planner) nearest(g *group, pool []*Candidate, used map[string]bool, wa
 // groups and the short auto parties then, in the same order, take the nearest free stranded
 // candidate below their leader (carries, #946), else the nearest free Support candidate, else the
 // nearest healerless Damage candidate. A candidate a group carries comes first at every pick
-// and may stand MaxSpread below. A waiting group's members are neither; a short party takes one
-// member a pass.
+// and may stand MaxSpread below; a stranded pvp bot is taken only so (#957). A waiting group's
+// members are neither; a short party takes one member a pass.
 func (pl *planner) group() {
 	if pl.st.AutoOff {
 		return

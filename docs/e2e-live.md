@@ -327,6 +327,7 @@ Operational limits, not persona defaults; unit-tested with a fake target (`inter
 | `TestLivePvPFightBack` | GM, datapack | #420 (X4) GM, client, `pvp` bot: the client force-attacks the bot, which fights back; the client stops, its flag runs out, and the bot leaves it be |
 | `TestLivePvPArena` | GM, datapack | #420 (X4b, X5, X11) GM, client, two `pvp` fighter bots sent on their arena trip into the Gludin arena: a bot that dies there keeps its experience, restarts in Gludin village and walks back into the arena |
 | `TestLivePvPHealer` | GM, datapack, class master | #420 (X9, M11) GM, client, an M11 bot party of a `farmer` leader and a `support` Cleric (`SupportFlagged`): the GM attacks the leader and the client heals the GM (flagging itself); the leader fights back and targets the client, and the Cleric heals the flagged leader |
+| `TestLiveStrandedCarry` | GM, datapack | #956 (part), #957 a broke level 4 human mystic (Damage, 1,000 adena, fresh) recalled to Gludio and logged in again is stranded (`Status.Stranded`); it joins a fresh level 8 fighter's bot party (the invitation under a refusal check), reads `Status.Carried`, not `Stranded`, and stays in the party alive for 2 minutes. Where the party takes it is not asserted: Gludio has no spot of level 10 or under within 57,000 and no jump under 1,000 adena reaches one (#970) |
 
 CharCreateFail 2 is exercised on the run that creates `e2ec6`'s character; later runs adopt it.
 

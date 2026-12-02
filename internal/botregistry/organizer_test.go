@@ -87,6 +87,14 @@ func TestOrganizerPass(t *testing.T) {
 			presets: []string{"town", "merchant", "pvp"},
 			want:    [][]string{nil, nil, nil},
 		},
+		{
+			name:    "a stranded pvp bot below the farmer is carried (#957)",
+			presets: []string{farmer, support, "pvp"},
+			setup: func(f []*fakeBot) {
+				f[2].set(func(s *botclient.Status) { s.Stranded, s.Level, s.ClassID = true, 16, 0 })
+			},
+			want: [][]string{nil, {"join Bot1 Bot3"}, {"join Bot1 Bot2"}},
+		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

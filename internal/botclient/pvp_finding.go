@@ -173,10 +173,10 @@ func (b *Brain) unableSeen(now time.Time) {
 }
 
 // mayDuel reports whether the bot may answer yes to a duel, or challenge,
-// at now: ready by its pre-checks, on allowed ground, clear of monsters and
-// not held by an unexplained 1940.
+// at now: ready by its pre-checks, carried by no party (#957), on allowed
+// ground, clear of monsters and not held by an unexplained 1940.
 func (b *Brain) mayDuel(now time.Time) bool {
-	return b.duelReady() && b.duelGround(b.world.Self.Position(now)) && b.clearOfMonsters(now) && !b.duelBlocked(now)
+	return b.duelReady() && !b.partyStrand.carried && b.duelGround(b.world.Self.Position(now)) && b.clearOfMonsters(now) && !b.duelBlocked(now)
 }
 
 // foeMayDuel reports whether player id may duel the bot at now by what the
@@ -352,13 +352,14 @@ func (b *Brain) noHunt(p Point) bool {
 // nearest flagged or karma player of its tier rule 6 lets it fight, or
 // mutual-war enemy rule 6b does (docs/pvp/war.md "Hunting"), off
 // that ground too, not avoided after a death (avoidAfterDeath), that the
-// engage estimate passes; else, in PK mode, its PK victim (pkHunt). The
-// fight is the fight rules' (fight): the attack's own frame pacing; PK
-// mode's limits bound the PKs.
+// engage estimate passes; else, in PK mode, its PK victim (pkHunt). A bot
+// its party carries (#957) hunts none: its party leads it. The fight is
+// the fight rules' (fight): the attack's own frame pacing; PK mode's limits
+// bound the PKs.
 func (b *Brain) ruleHunt(now time.Time) (Action, bool) {
 	p, s := b.persona.PvP, &b.world.Self
 	hunt := p.Hunt && (p.FightFlagged || p.FightWar)
-	if !(hunt || p.ForceAttack) || s.InCombat || s.Dead || s.Karma > 0 || b.duel(now).Phase != DuelIdle ||
+	if !(hunt || p.ForceAttack) || b.partyStrand.carried || s.InCombat || s.Dead || s.Karma > 0 || b.duel(now).Phase != DuelIdle ||
 		len(b.attackers(now)) > 0 || !b.aboveStand() || b.noHunt(s.Position(now)) {
 		return Action{}, false
 	}

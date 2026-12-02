@@ -92,6 +92,7 @@ func partyCandidate(account, preset string, v botclient.Status, l *partyLink) bo
 		Members:   v.Members,
 		Spot:      v.Spot,
 		Stranded:  v.Stranded,
+		Carried:   v.Carried,
 		Slot:      v.Party,
 		PartyLeft: v.PartyLeft,
 		NewRun:    l.newRun,

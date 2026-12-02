@@ -49,7 +49,8 @@ Attacking a player that has not touched the bot also needs, for rules 6 and 6b (
 the bot's (`CharInfo` has no level); the bot's HP and MP above `StandHP` and `StandMP`; neither in a
 peace zone, town or the Derby track (X2; the server refuses with 84, 85,
 `model/zone/kinds.go:394-406`); the [engage estimate](model.md#engage-estimate) passing. A PK-mode
-victim needs the same four plus the D39 limits. Fighting back needs none.
+victim needs the same four plus the D39 limits. A bot its party carries hunts none
+([stranding](../parties/rooms.md#stranding), #957). Fighting back needs none.
 
 ## Arena targets
 

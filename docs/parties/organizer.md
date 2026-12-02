@@ -16,7 +16,8 @@ func Plan(s State, cands []Candidate, p Policy, now time.Time) (State, []Order)
 
 - **Candidate** (one per registry bot with a live run): account, character name, role (preset,
   D21), class id, level, healer flag and `Status.Heals` ([composition](composition.md#healer)),
-  town, position, HP, live party (leader and member names), slot (`Status.Party`),
+  town, position, HP, live party (leader and member names), `Status.Stranded` and
+  `Status.Carried` ([stranding](rooms.md#stranding)), slot (`Status.Party`),
   `Status.PartyLeft`, `NewRun`, `Sent` (below), the panel's standing order, `Status.Whispered`,
   run state (online in the world, or reconnecting), registry party mode. It holds only what the
   supervisor reads this pass; every timer lives in `State`.
@@ -95,7 +96,8 @@ every remaining member its `join`; a fill sends the new and longer `join`s befor
 
 ## Eligible bots
 
-Online in the world, preset `farmer` (Damage) or `support` (Support), party mode not `off`, no
+Online in the world, preset `farmer` (Damage) or `support` (Support), or `pvp` while stranded or
+carried (#957: only to be carried, [composition](composition.md#grouping)), party mode not `off`, no
 standing panel order (`stay`, `go`, `follow`, `assist`), `Status.Whispered` false (`Order` shows only the standing order,
 `status.go:91,137`; a whispered one lives in the brain's `orders`, `command.go:183-193`), in no
 party but a bot party the organizer formed, and with a town (a travel map). `merchant`, `crafter`
@@ -106,7 +108,8 @@ and `town` never take part.
 A member is **dropped** (that pass) when it cleared its slot, was gone past `LeaderGone` (5 min, the
 plan's leader wait; back sooner, it is re-invited), fell behind (past `BehindFor`, 10 min; the pair
 banned for `RePairAfter`, the leader ousting it) or was made ineligible on purpose (mode `off`,
-preset out of `farmer` and `support`, a standing or whispered order): out of the record, cooled
+preset out of `farmer` and `support` but a `pvp` bot stranded or carried, a standing or whispered
+order; a carried `pvp` member is kept until its carry ends): out of the record, cooled
 down, `unparty` if it has a live run and no order pending (else once answered; meanwhile at most a
 `PartyTick` in the [join hold](members.md#join-hold)), shorter `join`s and `lead` to the rest. One
 fitting free candidate a pass fills a short party; working parties are never merged or reshuffled.
