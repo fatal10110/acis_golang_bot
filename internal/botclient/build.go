@@ -248,10 +248,10 @@ const (
 	MeleeAlways MeleePolicy = iota
 	// MeleeUnderReserve melees only with MP under MPReserve (casters).
 	MeleeUnderReserve
-	// MeleeAloneUnderReserve melees only out of a party, whatever its MP
+	// MeleeAlone melees only out of a party, whatever its MP
 	// (healers): a healer fighting alone melees between its casts, one in
 	// a party keeps its MP for its heals (owner decision on #975).
-	MeleeAloneUnderReserve
+	MeleeAlone
 )
 
 // allows reports whether the policy melees with MP under the reserve or
@@ -260,7 +260,7 @@ func (m MeleePolicy) allows(underReserve, alone bool) bool {
 	switch m {
 	case MeleeUnderReserve:
 		return underReserve
-	case MeleeAloneUnderReserve:
+	case MeleeAlone:
 		return alone
 	}
 	return true

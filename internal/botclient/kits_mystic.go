@@ -267,7 +267,7 @@ var (
 			{Skill: skillHolyWeapon, From: 25, Self: true},
 			{Skill: skillBerserkerSpirit, From: 35, Self: true},
 		}),
-		Melee:       MeleeAloneUnderReserve,
+		Melee:       MeleeAlone,
 		Base:        []int32{skillMight, skillShield},
 		Thresholds:  healerThresholds,
 		PvP:         clericPvP,
@@ -293,7 +293,7 @@ var (
 		Buffs: slices.Concat(healerBuffs, []Buff{
 			{Skill: skillAgility, From: 25}, {Skill: skillHolyWeapon, From: 25},
 		}),
-		Melee:      MeleeAloneUnderReserve,
+		Melee:      MeleeAlone,
 		Base:       []int32{skillMight, skillShield},
 		Thresholds: healerThresholds,
 		PvP:        elvenOraclePvP,
@@ -321,7 +321,7 @@ var (
 		Buffs: slices.Concat(healerBuffs, []Buff{
 			{Skill: skillGreaterEmpower, From: 25}, {Skill: skillFocus, From: 25}, {Skill: skillVampiricRage, From: 30},
 		}),
-		Melee: MeleeAloneUnderReserve,
+		Melee: MeleeAlone,
 		Base:  []int32{skillMight, skillShield},
 		Thresholds: Thresholds{
 			CriticalHP: 35, CrowdedHP: 90, OutmatchedHP: 65, MPReserve: 50,

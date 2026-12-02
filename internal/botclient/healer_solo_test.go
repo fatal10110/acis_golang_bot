@@ -1,6 +1,7 @@
 package botclient
 
 import (
+	"fmt"
 	"testing"
 	"time"
 
@@ -132,29 +133,34 @@ func TestPaladinHolyStrike(t *testing.T) {
 // TestOutnumberedRootsBeforeFlee checks an outnumbered healer under its
 // OutmatchedHP: it selects the second attacker and roots it with Dryad
 // Root before it flees, holds while the root is cast, and flees once it
-// went out; one that does not know Dryad Root flees at once (owner decision
-// on #975).
+// went out, whatever its MP (the MP reserve does not gate the root); one
+// that does not know Dryad Root flees at once (owner decision on #975).
 func TestOutnumberedRootsBeforeFlee(t *testing.T) {
 	now := at(time.Second)
-	b := soloHealer(t, classCleric, 25, false, skillWindStrike, skillDryadRoot)
-	hitByTwo(b)
-	b.world.Self.HP = 40
-	a, ok := b.ruleOutnumbered(now)
-	if !ok || a.kind != actSelect || a.object != rowNPC2 {
-		t.Fatalf("ruleOutnumbered = kind %d object %#x (%v), want a select of the second attacker", a.kind, a.object, ok)
-	}
-	b.world.Target = rowNPC2
-	a, _ = b.ruleOutnumbered(now)
-	wantCast(t, a, skillDryadRoot, rowNPC2)
-	mustHandle(t, b, now, MagicSkillUse{CasterID: selfID, TargetID: rowNPC2, SkillID: skillDryadRoot, Level: 1, HitTime: 2500 * time.Millisecond, Reuse: 8 * time.Second})
-	if a, ok := b.ruleOutnumbered(now.Add(time.Second)); !ok || a.kind != 0 {
-		t.Fatalf("mid-root: ruleOutnumbered = kind %d (%v), want a hold", a.kind, ok)
-	}
-	if a, ok := b.ruleOutnumbered(now.Add(3 * time.Second)); !ok || a.kind == actCast || a.kind == actSelect || b.fleeing.from == 0 {
-		t.Fatalf("rooted: ruleOutnumbered = kind %d (%v) fleeing from %#x, want the flee", a.kind, ok, b.fleeing.from)
+	for _, mp := range []int32{90, 20} {
+		t.Run(fmt.Sprintf("mp %v%%", mp), func(t *testing.T) {
+			b := soloHealer(t, classCleric, 25, false, skillWindStrike, skillDryadRoot)
+			hitByTwo(b)
+			b.world.Self.HP = 40
+			b.world.Self.MP, b.world.Self.MaxMP = mp, 100
+			a, ok := b.ruleOutnumbered(now)
+			if !ok || a.kind != actSelect || a.object != rowNPC2 {
+				t.Fatalf("ruleOutnumbered = kind %d object %#x (%v), want a select of the second attacker", a.kind, a.object, ok)
+			}
+			b.world.Target = rowNPC2
+			a, _ = b.ruleOutnumbered(now)
+			wantCast(t, a, skillDryadRoot, rowNPC2)
+			mustHandle(t, b, now, MagicSkillUse{CasterID: selfID, TargetID: rowNPC2, SkillID: skillDryadRoot, Level: 1, HitTime: 2500 * time.Millisecond, Reuse: 8 * time.Second})
+			if a, ok := b.ruleOutnumbered(now.Add(time.Second)); !ok || a.kind != 0 {
+				t.Fatalf("mid-root: ruleOutnumbered = kind %d (%v), want a hold", a.kind, ok)
+			}
+			if a, ok := b.ruleOutnumbered(now.Add(3 * time.Second)); !ok || a.kind == actCast || a.kind == actSelect || b.fleeing.from == 0 {
+				t.Fatalf("rooted: ruleOutnumbered = kind %d (%v) fleeing from %#x, want the flee", a.kind, ok, b.fleeing.from)
+			}
+		})
 	}
 
-	b = soloHealer(t, classCleric, 25, false, skillWindStrike)
+	b := soloHealer(t, classCleric, 25, false, skillWindStrike)
 	hitByTwo(b)
 	b.world.Self.HP = 40
 	if a, ok := b.ruleOutnumbered(now); !ok || a.kind == actCast || a.kind == actSelect || b.fleeing.from == 0 {

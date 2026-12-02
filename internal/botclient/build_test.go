@@ -278,9 +278,9 @@ func TestMeleePolicy(t *testing.T) {
 		{MeleeAlways, false, false, true},
 		{MeleeUnderReserve, false, true, false},
 		{MeleeUnderReserve, true, false, true},
-		{MeleeAloneUnderReserve, true, false, false},
-		{MeleeAloneUnderReserve, false, true, true},
-		{MeleeAloneUnderReserve, true, true, true},
+		{MeleeAlone, true, false, false},
+		{MeleeAlone, false, true, true},
+		{MeleeAlone, true, true, true},
 	}
 	for _, tt := range tests {
 		if got := tt.m.allows(tt.underReserve, tt.alone); got != tt.want {
