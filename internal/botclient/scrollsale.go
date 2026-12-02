@@ -1,22 +1,27 @@
 package botclient
 
 import (
+	"cmp"
 	"slices"
 	"time"
 )
 
 // The recipe scroll sale (#903): a bot that is no workshop keeps the
-// recipe scrolls of a C-grade product or above (ProjectPolicy.SellScrolls,
-// SellGrade) from merchants and buy stores, and sells them to a workshop
+// recipe scrolls of a D-grade product or above (ProjectPolicy.SellScrolls,
+// SellGrade; #1003), shots included, from merchants and buy stores, and
+// sells them to a workshop
 // of its town through the recipe hand-over (handover.go) with a price: on
 // a supply trip's arrival in a board town it posts a sale hand-over of one
 // such scroll, every workshop of the town named, its store open or not
 // (the board's roster, #1005); a workshop that
 // can register the scroll now or at its next craft level claims it, adds
 // the price in adena to the trade and confirms once the scroll is in; the
-// customer confirms last, once that adena is in. No merchant sells a
-// C-grade piece and a buy store lists only what its owner carries, so
-// this is how a looted scroll reaches a workshop's book (#901). A scroll
+// customer confirms last, once that adena is in. No spawned merchant sells
+// a C-grade piece nor a D-grade shot recipe's scroll, and a buy store
+// lists only what its owner carries, so this is how a looted scroll
+// reaches a workshop's book (#901, #1003). A shot recipe's scroll goes
+// first, on both sides (saleScrolls, handoverOrder): it starts a workshop's
+// Crystal D chain (crystalDShort, #981). A scroll
 // no workshop of the bot's own town takes goes to another board town's on
 // a supply trip that is due anyway (saleTown, #920): the trip lands there
 // and the post names that town's workshops. A named workshop out hunting
@@ -29,7 +34,7 @@ import (
 // (supplyTripGap, the gatekeeper trip's Travel.Gap and MaxPrice), as is a
 // named workshop's trip home (supplyTripGap after its last).
 
-// scrollSaleOn reports whether the bot sells its high-grade recipe scrolls
+// scrollSaleOn reports whether the bot sells its graded recipe scrolls
 // to workshops: the option on, a travel map with the recipes, and the bot
 // neither a workshop (it registers its scrolls, spareScroll) nor a clan
 // member whose clan crafters keep every scroll (memberHold).
@@ -41,7 +46,9 @@ func (b *Brain) scrollSaleOn() bool {
 // saleScroll reports whether template t is a scroll the bot keeps for a
 // sale (scrollSaleOn): a recipe scroll with a reference price, one of
 // whose recipes makes a product of ProjectPolicy.SellGrade or above (its
-// crystal grade, indexCrystals), that is not the open project's scroll.
+// crystal_type, datapack.Datapack.Grades: a shot's or an Elixir's too,
+// though neither crystallizes),
+// that is not the open project's scroll.
 func (b *Brain) saleScroll(t int32) bool {
 	m := b.cfg.Travel
 	if m == nil || m.recipes == nil {
@@ -52,13 +59,25 @@ func (b *Brain) saleScroll(t int32) bool {
 		return false
 	}
 	return slices.ContainsFunc(ids, func(id int32) bool {
-		y, graded := m.crystals[m.recipes[id].Product.ItemID]
-		return graded && int32(y.grade) >= b.persona.Project.SellGrade
+		g, graded := m.grades[m.recipes[id].Product.ItemID]
+		return graded && int32(g) >= b.persona.Project.SellGrade
 	})
 }
 
-// saleScrolls are the templates of the carried sale scrolls, lowest
-// first.
+// makesShot reports whether recipe id makes a player's shot (shotTable).
+func (b *Brain) makesShot(id int32) bool {
+	_, ok := b.shotTable()[b.cfg.Travel.recipes[id].Product.ItemID]
+	return ok
+}
+
+// shotScroll reports whether recipe scroll t teaches a shot recipe
+// (makesShot).
+func (b *Brain) shotScroll(t int32) bool {
+	return slices.ContainsFunc(b.recipeScrolls()[t], b.makesShot)
+}
+
+// saleScrolls are the templates of the carried sale scrolls, the shot
+// recipes' first (shotScroll), then lowest first.
 func (b *Brain) saleScrolls() []int32 {
 	var out []int32
 	for _, it := range b.world.Inventory.Items {
@@ -66,14 +85,17 @@ func (b *Brain) saleScrolls() []int32 {
 			out = append(out, t)
 		}
 	}
-	slices.Sort(out)
+	slices.SortFunc(out, func(x, y int32) int {
+		return cmp.Or(boolCmp(b.shotScroll(y), b.shotScroll(x)), cmp.Compare(x, y))
+	})
 	return out
 }
 
 // postScrollSale posts a sale hand-over of a carried sale scroll
 // (saleScrolls) once per town visit (handoverRun.post) and reports whether
-// it did: the bot in a town of the board, the lowest template some
-// workshop of the town may buy (saleOwners), so a scroll no one there
+// it did: the bot in a town of the board, the first in saleScrolls' order
+// (a shot recipe's, then the lowest template) some workshop of the town
+// may buy (saleOwners), so a scroll no one there
 // takes never keeps another from its sale. The price is the scroll's
 // reference price, over the merchant's buy-back. A post naming a workshop
 // with no listing in the town (one the roster names, out hunting or out of
@@ -218,6 +240,21 @@ func (b *Brain) buysScroll(t int32) bool {
 		return false
 	}
 	return slices.ContainsFunc(b.recipeScrolls()[t], func(id int32) bool { return b.learnableBy(id, 1) })
+}
+
+// handoverOrder is the order in which the workshop tries the board's
+// hand-overs hs (handoverClaim): the board's, oldest first, but while its
+// book holds no shot recipe (makesShot) a sale of a shot recipe's scroll
+// goes before every other post, so it never takes a gear scroll first.
+func (b *Brain) handoverOrder(hs []marketHandover) []marketHandover {
+	book := &b.world.Recipes
+	if slices.ContainsFunc(book.Dwarven, b.makesShot) || slices.ContainsFunc(book.Common, b.makesShot) {
+		return hs
+	}
+	shot := func(e marketHandover) bool { return e.price > 0 && b.makesShot(e.recipe) }
+	out := slices.Clone(hs)
+	slices.SortStableFunc(out, func(x, y marketHandover) int { return boolCmp(shot(y), shot(x)) })
+	return out
 }
 
 // salePaid reports whether trade offer rows other are the sale's pay: one

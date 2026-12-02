@@ -245,9 +245,9 @@ func (b *Brain) claimLive(now time.Time) bool {
 // claiming first, when it holds none, the oldest post of its town that
 // names it (its listing covers the customer's chain, handoverTarget) and
 // it could register the scroll of (learnable), only in its town spell's
-// sessions step. A sale post (a price) it claims when it buys the scroll
-// (buysScroll) and the adena past its workshop tier's floor pays the
-// price.
+// sessions step, a shot recipe's sale first (handoverOrder). A sale post (a
+// price) it claims when it buys the scroll (buysScroll) and the adena past
+// its workshop tier's floor pays the price.
 func (b *Brain) handoverClaim(now time.Time) bool {
 	if b.claimLive(now) {
 		return true
@@ -260,7 +260,7 @@ func (b *Brain) handoverClaim(now time.Time) bool {
 		return false
 	}
 	self := b.world.Self.ObjectID
-	for _, e := range b.readBoard(now).handovers {
+	for _, e := range b.handoverOrder(b.readBoard(now).handovers) {
 		if e.state != handoverPosted || e.town != town || e.customer == self || !slices.Contains(e.crafters, self) || !b.takesHandover(e) {
 			continue
 		}
@@ -428,6 +428,9 @@ func (b *Brain) handoverStep(crafter bool, now time.Time) Action {
 	if t.added == 0 {
 		if t.OtherOk {
 			return tradeCancelAction()
+		}
+		if price > 0 && len(t.Other) == 0 {
+			return Action{} // a sale: the crafter's price row comes first
 		}
 		for _, row := range t.Offerable {
 			if row.TemplateID == scroll && row.Count > 0 {

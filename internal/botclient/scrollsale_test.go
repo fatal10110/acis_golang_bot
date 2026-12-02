@@ -26,6 +26,7 @@ func withSale(b *Brain) *Brain {
 	m.prices = maps.Clone(projPrices)
 	m.prices[artisanScroll], m.prices[falchScroll] = salePrice, 9000
 	m.crystals = map[int32]crystalYield{artisansSword: {grade: 2}, falchion: {grade: 1}}
+	m.grades = map[int32]int{artisansSword: 2, falchion: 1}
 	return b
 }
 
@@ -70,9 +71,10 @@ func newSalePair(t *testing.T, level int32, l marketListing) hoPair {
 var saleListing = marketListing{createItem: 3, maxMP: 300, craft: []marketCraftRow{{recipe: wsSwordRcp, product: wsSword, fee: 1000}}}
 
 // TestSaleScrollKept checks which recipe scroll a bot keeps from merchants
-// for a sale (saleScroll): a scroll of a C-grade product with a reference
-// price, the option on, the bot no workshop, the scroll not its open
-// project's. A kept one is never junk; a D-grade one is.
+// for a sale (saleScroll): a scroll of a D-grade product or above (the
+// default SellGrade, #1003) with a reference price, the option on, the bot
+// no workshop, the scroll not its open project's. A kept one is never
+// junk; a D-grade one under a C-grade SellGrade is.
 func TestSaleScrollKept(t *testing.T) {
 	tests := []struct {
 		name   string
@@ -81,8 +83,8 @@ func TestSaleScrollKept(t *testing.T) {
 		want   bool
 	}{
 		{name: "C-grade product", scroll: artisanScroll, want: true},
-		{name: "D-grade product", scroll: falchScroll},
-		{name: "D-grade product, sale from D", scroll: falchScroll, edit: func(b *Brain) { b.persona.Project.SellGrade = 1 }, want: true},
+		{name: "D-grade product", scroll: falchScroll, want: true},
+		{name: "D-grade product, sale from C", scroll: falchScroll, edit: func(b *Brain) { b.persona.Project.SellGrade = 2 }},
 		{name: "option off", scroll: artisanScroll, edit: func(b *Brain) { b.persona.Project.SellScrolls = false }},
 		{name: "projects off", scroll: artisanScroll, edit: func(b *Brain) { b.persona.Project.Enabled = false }, want: true},
 		{name: "the open project's scroll", scroll: artisanScroll, edit: func(b *Brain) { openProject(b, artisanRecipe, t0) }},
@@ -235,8 +237,11 @@ func TestScrollSaleFlow(t *testing.T) {
 	hoDeliver(t, cust, now, TradeStart{PartnerID: selfID, Items: []TradeItem{{ObjectID: 100, TemplateID: adenaID, Count: 1000}, scrollRow}})
 	hoDeliver(t, ws, now, TradeStart{PartnerID: hoCustomer, Items: []TradeItem{{ObjectID: 100, TemplateID: adenaID, Count: saleWsAdena}}})
 
-	// The workshop adds the price first.
+	// The workshop adds the price first; the customer waits for it (#1015).
 	now = at(6 * time.Second)
+	if a := cust.tradeStep(now); a.kind != 0 {
+		t.Fatalf("customer step %+v before the price, want none", a)
+	}
 	a = ws.tradeStep(now)
 	if a.kind != actTradeAdd || !reflect.DeepEqual(a.payload, botwire.EncodeAddTradeItem(100, salePrice)) {
 		t.Fatalf("workshop step %+v, want the price's add", a)
@@ -366,7 +371,6 @@ func TestScrollSalePostSkipsUntaken(t *testing.T) {
 	listed := marketListing{createItem: 3, craft: []marketCraftRow{{recipe: falchRecipe, product: falchion, fee: 100}}}
 	p := newSalePair(t, 3, listed)
 	cust := p.cust
-	cust.cfg.Travel.crystals[falchion] = crystalYield{grade: 2}
 	cust.world.Inventory.Items[0x10000d03] = lootStack(0x10000d03, falchScroll, 1)
 	if got := cust.saleScrolls(); !reflect.DeepEqual(got, []int32{falchScroll, artisanScroll}) {
 		t.Fatalf("sale scrolls %v, want both, lowest first", got)

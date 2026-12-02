@@ -56,21 +56,23 @@ type ProjectPolicy struct {
 	Share int
 	// SellScrolls keeps the recipe scrolls of SellGrade or above from
 	// merchants and sells them to a workshop of the town by a sale
-	// hand-over (#903, scrollsale.go): no merchant sells a C-grade piece,
-	// so a scroll a farmer loots is a workshop's only way to one. It works
+	// hand-over (#903, scrollsale.go): no spawned merchant sells a C-grade
+	// piece nor a D-grade shot recipe's scroll, so a scroll a farmer loots
+	// is a workshop's only way to one. It works
 	// whether Enabled is on or off; the open project's scroll stays the
 	// project's.
 	SellScrolls bool
 	// SellGrade is the lowest crystal grade, 1 D to 5 S, of a recipe's
-	// product whose scroll SellScrolls keeps and sells.
+	// product (its crystal_type, shots included) whose scroll SellScrolls
+	// keeps and sells.
 	SellGrade int32
 }
 
 // DefaultProjectPolicy is the option on, ProjectMinGain 100000 adena,
 // ProjectMaxAge 7 days of play and ProjectShare 50 % (D57), and the scroll
-// sale on from C-grade products (#903).
+// sale on from D-grade products (#903, #1003).
 func DefaultProjectPolicy() ProjectPolicy {
-	return ProjectPolicy{Enabled: true, MinGain: 100000, MaxAge: 7 * 24 * time.Hour, Share: 50, SellScrolls: true, SellGrade: 2}
+	return ProjectPolicy{Enabled: true, MinGain: 100000, MaxAge: 7 * 24 * time.Hour, Share: 50, SellScrolls: true, SellGrade: 1}
 }
 
 // Project is a bot's open recipe project as its owner keeps it across
