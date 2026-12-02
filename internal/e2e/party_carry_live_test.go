@@ -79,8 +79,10 @@ func TestLiveStrandedCarry(t *testing.T) {
 	mystic := run(mysticAcc, &botclient.HumanMystic, mysticPersona)
 	leader := run(leaderAcc, &botclient.HumanFighter, bpLeaderPersona)
 	levelTo(t, ctx, gm, mystic, carryMysticLevel)
-	levelTo(t, ctx, gm, leader, carryLeaderLevel)
+	// The GM gives to a bot in its sight.
+	gmTo(t, ctx, gm, mystic)
 	gmGiveAdena(t, ctx, gm, mystic, 1000)
+	levelTo(t, ctx, gm, leader, carryLeaderLevel)
 
 	// Both recalled to Gludio and logged out, so their new brains pick from
 	// there with no spot held.
