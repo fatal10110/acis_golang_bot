@@ -319,9 +319,18 @@ a tank with Holy Blessing known (gearRole).
   more HP than its STR adds, in either role, and it is model-chosen (TH, PW and AW take Mithril
   Light). Against a harmless target its STR gains for the Damage builds of HK, SR, PR and TY (TY's
   with its own row, #633; PR's since its Drain Health under 60 % HP is passed over for Stunning
-  Shot, #676); for TH, PW and AW's (their rows, #631: their first damage step at 40 is Deadly
-  Blow, whose kill the STR does not speed past the tie-break) and every Support build (a tank), it
-  is model-chosen.
+  Shot, #676); for TH, PW and AW's (their rows, #631) and every Support build (a tank), it is
+  model-chosen.
+- TH, PW, AW, Plated Leather or Mithril Light (#983, owner option c: teach the model, keep the
+  winner). The model prices TH and PW's first damage step at 40, Deadly Blow (power 1176,
+  `baseLandRate` 200, no `baseCritRate`), as a blow: its landing roll on DEX and its damage on P.Atk
+  plus the power; AW's is Drain Health, a magic drain. Naked, the bots' P.Atk is a sliver of the
+  power and Plated Leather's STR stays under the tie-break. With a Crystal Dagger in the Damage
+  role, as a value fraction of the naked bot's: against a harmless target Plated Leather gains
+  0.033 (TH) and 0.028 (PW), 0.00003 (AW); against the reference monster Plated Leather gains
+  0.0004 (TH), −0.0007 (PW), −0.085 (AW) and Mithril Light 0.044, 0.050 and 0.309. The bot compares
+  sets against the reference monster, so Mithril Light wins and the rows name it first
+  (`TestRowDaggerSetsArmed`, `TestRow<ID>SetValue`).
 - SN and SG, Demon: its -270 max HP and -1 WIT lose value against the reference monster in either
   role, and Karmian's cast speed outranks its +4 INT at 40, 52 and 60, at every max HP, naked or
   with a C-grade magic weapon, so Demon is model-chosen and the rows name Karmian (#676: the rule
@@ -487,11 +496,11 @@ professions): the column lists, per direction, the +1 symbol of each price tier 
 | DS | Destroyer (46), Support and Damage ← OR | BIGBLUNT or BIGSWORD: Crush of Doom takes both; Hammer Crush only the blunt, so BIGBLUNT first. | Heavy; Full Plate Set without its shield. | Melee | STR+1 CON− (37, 49, 109): orc CON 47 |
 | BD | Bladedancer (34), Damage ← PK | DUAL: every dance and both blade dances take only DUAL; Sting takes DUAL. | Heavy; Full Plate Set without its shield. | Melee; Drain Health 600; Freezing Strike 600 | STR+1 DEX− (38, 50, 110): CON 32 is too low to pay with |
 | BH | Bounty Hunter (55), Support and Damage ← SC | BLUNT with a shield (Hammer Crush, Stun Attack). | Heavy; Composite Set (+5795 weight: the spoil haul), else Full Plate. | Melee (Spoil 40, Sweeper 20) | STR+1 CON− (37, 49, 109): dwarven CON 45 |
-| TH | Treasure Hunter (8), Damage ← RO | DAGGER (Deadly Blow, Critical Blow). | Light; Plated Leather Set (chest 398, legs 418, feet 2431: +4 STR −1 CON), else Mithril Light (397, 2387, feet 62: +4 evasion). | Melee; Lure 400 | DEX+1 CON− (42, 54, 114) and STR+1 CON− (37, 49, 109) |
+| TH | Treasure Hunter (8), Damage ← RO | DAGGER (Deadly Blow, Critical Blow). | Light; Mithril Light Set (chest 397, legs 2387, feet 62: +4 evasion); Plated Leather (398, 418, feet 2431: +4 STR −1 CON) model-chosen (#983). | Melee; Lure 400 | DEX+1 CON− (42, 54, 114) and STR+1 CON− (37, 49, 109) |
 | HK | Hawkeye (9), Damage ← RO | BOW (Double Shot, Burst Shot, Stunning Shot). | Light; Plated Leather Set. | Bow 500; Double Shot and Stunning Shot 900 | DEX+1 CON− (42, 54, 114) and STR+1 CON− (37, 49, 109) |
-| PW | Plains Walker (23), Damage ← ES | DAGGER. | Light; Plated Leather, else Mithril Light. | Melee; Lure 400 | STR+1 DEX− (38, 50, 110) |
+| PW | Plains Walker (23), Damage ← ES | DAGGER. | Light; Mithril Light; Plated Leather model-chosen (#983). | Melee; Lure 400 | STR+1 DEX− (38, 50, 110) |
 | SR | Silver Ranger (24), Damage ← ES | BOW. | Light; Plated Leather Set. | Bow 500; Double Shot and Stunning Shot 900 | STR+1 DEX− (38, 50, 110) |
-| AW | Abyss Walker (36), Damage ← AS | DAGGER. | Light; Plated Leather, else Mithril Light. | Melee; Drain Health 600 | STR+1 DEX− (38, 50, 110) |
+| AW | Abyss Walker (36), Damage ← AS | DAGGER. | Light; Mithril Light; Plated Leather model-chosen (#983). | Melee; Drain Health 600 | STR+1 DEX− (38, 50, 110) |
 | PR | Phantom Ranger (37), Damage ← AS | BOW. | Light; Plated Leather Set. | Bow 500; Double Shot, Stunning Shot and Fatal Counter 900; Drain Health 600 | STR+1 DEX− (38, 50, 110) |
 | TY | Tyrant (48), Damage ← MO | DUALFIST (every Tyrant skill). | Light; Plated Leather Set. | Melee; Force Blaster 600; Force Storm 500 | STR+1 CON− (37, 49, 109) |
 | BI | Bishop (16), Support ← CL | BLUNT/MAGIC or SWORD/MAGIC. | Robe; Divine Set (chest 442, legs 473, gloves 2463: +171 MP, +1 WIT −1 INT), else Karmian (439, 471, gloves 2454: ×1.15 cast). | Cast 600 | WIT+1 MEN− (48, 60, 120): heal cast speed |
@@ -683,7 +692,12 @@ behavior").
   survival floor (#369). A damage role fights with its first known rotation step that deals
   damage (not a heal or a bleed), passing over a step gated on its own HP (`SelfHPBelow`, a drain
   it casts only when hurt: the mystics', HW's, DW's and SN's Vampiric Touch, SH's Vampiric Claw,
-  SK's Life Leech, PL's and PR's Drain Health; #676). Cast speed shortens a magic cast's
+  SK's Life Leech, PL's and PR's Drain Health; #676). A physical skill crits on its
+  `baseCritRate`×10×STR bonus per mille, doubling its damage (`creature/formula.go`
+  PhysicalSkillCrit); a blow (`BLOW`: Deadly Blow, Backstab) lands on its `baseLandRate`×2×DEX
+  bonus per mille, at most 800, from the target's front where a monster fighting the bot faces it,
+  and deals (P.Atk + power)×77/P.Def (`formulas/damage.go` BlowSucceeds, BlowDamage), nothing when
+  it misses (#983). Cast speed shortens a magic cast's
   reuse as it does its cast time (`cast/controller.go` buildPlan, unless the skill's reuse is
   static), so it counts for a reuse-bound nuke too. A role's weights are persona defaults (D6).
 
@@ -825,7 +839,13 @@ type Build struct {
   stay as factors.
 - **Armor kinds** come from the race profile: the orc mystic's Support role wears light armor from 7
   and heavy from 14 (rows OM and OS) when they score higher, its Damage role a robe; other mystics stay in robes, where the model's Spellcraft
-  penalty already ranks every other kind far below.
+  penalty already ranks every other kind far below. A fighter's class kind (`GearClass.Armor`) is
+  its preferred one; with `GearPolicy.OtherArmor` (persona, default off, D6) a light or heavy class
+  that wears no shield may also take the other of the two when the model values the whole
+  wardrobe higher, its armor mastery's bonus counted only in its own kind (Heavy Armor Mastery
+  231/232 in heavy, Light Armor Mastery 233 in light), so a Gladiator leaves Full Plate for a light
+  set only when the light set outweighs the mastery it loses (#984). Shield classes (the knights,
+  BH) and mystics keep their kind.
 - **Chest and legs as a pair.** The server counts an armor kind only for a matching chest and legs
   or a full-body piece (section "Server behavior"), so the model scores the chest and legs slots
   together: a robe top over light legs loses the mystic's `MAGIC` kind and halves its cast speed,

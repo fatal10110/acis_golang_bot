@@ -545,7 +545,15 @@ grocer lists).
   - Armor kinds come from the class (`GearClass.Armor`) and the race profile
     (`RaceProfile.MysticArmor`): an orc mystic's Support build may wear light armor once it knows
     Light Armor Mastery (from 7) and heavy armor once it knows Heavy Armor Mastery (from 14), when
-    they score higher; every other mystic stays in robes.
+    they score higher; every other mystic stays in robes. The class's kind is the preferred one:
+    a bot wearing no body or legs piece takes it, and the PvP rows' reference gear is of it. With
+    `Gear.OtherArmor` (default off, D6) a class wearing light or heavy armor and no shield may also
+    wear the other of the two, when the model values the whole wardrobe after it higher (#984):
+    the armor masteries add their bonus only in their own kind (231 and 232 in heavy, 233 in
+    light), so a heavy class in light armor loses its mastery and the model counts it. The #944
+    comparison keeps the choice stable (it is antisymmetric, and a piece taken off is not put back
+    in the session unless the inventory, level or class changed). Shield classes and mystics keep
+    their kind; without the model (no travel map) no class takes another kind.
   - Chest and legs are a pair: a single piece of another kind than the other worn one is never
     worn or bought (the server counts a chest's kind only with legs of the same kind). The bot
     changes kinds only by a whole pair, or a set covering both, planned and bought like a set

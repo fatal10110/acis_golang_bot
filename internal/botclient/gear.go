@@ -119,6 +119,17 @@ type GearPolicy struct {
 	// under it, else lets it run out. The renewal is carried unworn, its
 	// mana untouched, until the worn one expires.
 	ShadowRenew int32
+	// OtherArmor lets a class that wears light or heavy armor
+	// (GearClass.Armor) and no shield also wear the other of the two,
+	// changed by the whole pair (pairPlans) when the model values the
+	// wardrobe after it higher: the class's armor mastery adds its bonus
+	// only in its own kind, so a heavy class in light armor loses it, and
+	// the model counts that (armorKinds). The class's kind stays the
+	// preferred one: what a bot wearing no body or legs piece takes, and
+	// its PvP row's reference gear. Mystics keep their robes, and a shield
+	// class (the knights) its kind. A persona choice, not a safety limit
+	// (D6).
+	OtherArmor bool
 }
 
 // defaultGearPolicy wears and buys gear and jewelry up to the bot's
@@ -131,7 +142,8 @@ type GearPolicy struct {
 // only when its score gain is at least the share of the jump goal's price
 // it costs (docs/items.md section 6). It rents a shadow weapon when no
 // permanent weapon upgrade is near, renewing it at a visit with under two
-// hours of mana left.
+// hours of mana left. It wears its class's armor kind only (OtherArmor
+// off).
 func defaultGearPolicy() GearPolicy {
 	return GearPolicy{Equip: true, Jewelry: true, Buy: true, MaxGrade: 5, KeepAdena: 10000, SaveFrom: 50, SaveBefore: 2, SaveWorth: 1, ShotFactor: 2, SetBonus: 0.15, Shadow: true, ShadowRenew: 120}
 }
@@ -156,8 +168,10 @@ type GearClass struct {
 	// replaces it, and nothing unlisted replaces a listed one, so the bot
 	// never swaps back. A class listing none keeps whatever it wields.
 	Weapons []string
-	// Armor is the armor type (LIGHT, HEAVY or MAGIC) of the body and
-	// legs pieces a bot wearing neither wears.
+	// Armor is the preferred armor type (LIGHT, HEAVY or MAGIC): that of
+	// the body and legs pieces a bot wearing neither wears, and the only
+	// one but where GearPolicy.OtherArmor or the race profile
+	// (RaceProfile.MysticArmor) adds another (armorKinds).
 	Armor string
 	// Shield wears a shield with a one-handed weapon or none.
 	Shield bool

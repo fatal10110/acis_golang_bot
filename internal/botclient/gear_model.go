@@ -289,7 +289,7 @@ func (b *Brain) reported() charmodel.Profile {
 		MaxHP: float64(s.MaxHP), MaxMP: float64(s.MaxMP), PAtk: float64(s.PAtk), MAtk: float64(s.MAtk),
 		PAtkSpd: float64(s.PAtkSpd), MAtkSpd: float64(s.CastSpd), Critical: float64(s.Critical),
 		Accuracy: float64(s.Accuracy), Evasion: float64(s.Evasion), PDef: float64(s.PDef), MDef: float64(s.MDef),
-		RunSpeed: float64(s.RunSpeed), WeightLimit: float64(s.MaxLoad),
+		RunSpeed: float64(s.RunSpeed), WeightLimit: float64(s.MaxLoad), STR: int(s.STR), DEX: int(s.DEX),
 	}
 }
 
@@ -386,12 +386,21 @@ func (b *Brain) gearRole() (role charmodel.Role, tank bool) {
 	return role, tank
 }
 
+// otherArmor is the other non-robe armor kind of each (GearPolicy.OtherArmor).
+var otherArmor = map[string]string{"HEAVY": "LIGHT", "LIGHT": "HEAVY"}
+
 // armorKinds are the body and legs armor kinds the bot may wear: its
-// class's (GearClass.Armor) first, then each of its race's mystic grants
+// class's (GearClass.Armor) first; with GearPolicy.OtherArmor and the
+// model to value it (valuer), the other non-robe kind of a class that
+// wears no shield; then each of its race's mystic grants
 // (RaceProfile.MysticArmor) whose mastery it knows.
 func (b *Brain) armorKinds() []string {
 	bd := b.build()
-	kinds := []string{bd.Kit.Gear.Armor}
+	g := &bd.Kit.Gear
+	kinds := []string{g.Armor}
+	if other, ok := otherArmor[g.Armor]; ok && b.persona.Gear.OtherArmor && !g.Shield && b.valuer() != nil {
+		kinds = append(kinds, other)
+	}
 	for _, g := range bd.Race.MysticArmor {
 		if _, ok := b.world.Skills[g.Mastery]; ok && !slices.Contains(kinds, g.Kind) {
 			kinds = append(kinds, g.Kind)

@@ -67,7 +67,7 @@ func TestLoadSkills(t *testing.T) {
 		return Skill{
 			Name: "Hurricane Assault", Type: "CHARGEDAM", OperateType: "ACTIVE", Target: "ONE", WeaponsAllowed: []string{"DUALFIST"},
 			CastRange: 40, HitTime: 1360 * time.Millisecond, ReuseDelay: 17 * time.Second, MPConsume: mp, MPInitialConsume: initMP, Power: power,
-			NumCharges: 2, Charges: ChargeCond{Min: 2},
+			BaseCritRate: 15, NumCharges: 2, Charges: ChargeCond{Min: 2},
 		}
 	}
 	passive := func(name string, funcs ...StatFunc) Skill {
@@ -130,6 +130,8 @@ func TestLoadSkillsRejects(t *testing.T) {
 		{"reuse delay", `<skill id="1" levels="1" name="x"><set name="reuseDelay" val="soon"/></skill>`, `"reuseDelay"`},
 		{"mp consume", `<skill id="1" levels="1" name="x"><set name="mpConsume" val="1.5"/></skill>`, `"mpConsume"`},
 		{"power", `<skill id="1" levels="1" name="x"><set name="power" val="strong"/></skill>`, `"power"`},
+		{"base land rate", `<skill id="1" levels="1" name="x"><set name="baseLandRate" val="high"/></skill>`, `"baseLandRate"`},
+		{"base crit rate", `<skill id="1" levels="1" name="x"><set name="baseCritRate" val="1.5"/></skill>`, `"baseCritRate"`},
 		{"power table", `<skill id="1" levels="2" name="x"><table name="#power"> 10 </table><set name="power" val="#power"/></skill>`, "no row 2"},
 		{"max charges", `<skill id="1" levels="1" name="x"><set name="maxCharges" val="#max"/></skill>`, "undefined table"},
 		{"num charges", `<skill id="1" levels="1" name="x"><set name="numCharges" val="two"/></skill>`, `"numCharges"`},

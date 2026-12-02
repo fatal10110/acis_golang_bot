@@ -60,6 +60,28 @@ func shippedSetBonusHP(t *testing.T, class, level int32, role Role, chest int32,
 // value, so only its sign and its rank against another set's read.
 func shippedSetBonusArmed(t *testing.T, class, level int32, role Role, chest int32, harmless bool, maxHP, weapon int32) float64 {
 	t.Helper()
+	b := shippedBrain(t, class, level, role, harmless, maxHP)
+	m := b.cfg.Travel
+	set, ok := m.sets[chest]
+	if !ok {
+		t.Fatalf("set of chest %d not indexed", chest)
+	}
+	var w worn
+	for _, slot := range setSlots {
+		if id := set.pieces[slot]; id != 0 {
+			w[slot] = Item{ObjectID: 400 + int32(slot), TemplateID: id, Count: 1, Equipped: true}
+		}
+	}
+	if weapon != 0 {
+		w[slotWeapon] = Item{ObjectID: 399, TemplateID: weapon, Count: 1, Equipped: true}
+	}
+	return b.setBonus(&w)
+}
+
+// shippedBrain is the bot of shippedSetBonusHP carrying items, its gear
+// valued against the shipped datapack. It skips without BOT_DATAPACK_XML.
+func shippedBrain(t *testing.T, class, level int32, role Role, harmless bool, maxHP int32, items ...Item) *Brain {
+	t.Helper()
 	if os.Getenv("BOT_DATAPACK_XML") == "" {
 		t.Skip("BOT_DATAPACK_XML not set")
 	}
@@ -76,7 +98,7 @@ func shippedSetBonusArmed(t *testing.T, class, level int32, role Role, chest int
 		target.PAtk, target.MAtk = 0, 0
 	}
 	m.refMobs = map[int]charmodel.Profile{int(level): target}
-	b := newGearBrain(t, 0)
+	b := newGearBrain(t, 0, items...)
 	b.persona.Gear.Classes = nil
 	b.persona.Role = role
 	s := &b.world.Self
@@ -95,20 +117,7 @@ func shippedSetBonusArmed(t *testing.T, class, level int32, role Role, chest int
 	}
 	b.world.Apply(SkillList{Skills: known}, t0)
 	b.cfg.Travel = &m
-	set, ok := m.sets[chest]
-	if !ok {
-		t.Fatalf("set of chest %d not indexed", chest)
-	}
-	var w worn
-	for _, slot := range setSlots {
-		if id := set.pieces[slot]; id != 0 {
-			w[slot] = Item{ObjectID: 400 + int32(slot), TemplateID: id, Count: 1, Equipped: true}
-		}
-	}
-	if weapon != 0 {
-		w[slotWeapon] = Item{ObjectID: 399, TemplateID: weapon, Count: 1, Equipped: true}
-	}
-	return b.setBonus(&w)
+	return b
 }
 
 // statTieBreakOnly is the largest set bonus the StatWeights tie-break

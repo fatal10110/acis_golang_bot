@@ -65,6 +65,7 @@
 		<set name="mpConsume" val="#mpConsume"/>
 		<set name="mpInitialConsume" val="#mpInitialConsume"/>
 		<set name="power" val="#power"/>
+		<set name="baseCritRate" val="15"/>
 		<set name="target" val="ONE"/>
 		<set name="reuseDelay" val="17000"/>
 		<set name="hitTime" val="1360"/>

@@ -80,17 +80,25 @@ func TestRowBHSetValue(t *testing.T) {
 // set is model-chosen; against a harmless target the STR gains for the
 // Damage builds of HK, SR, PR and TY (strDamage; TY's with its own row,
 // #633; PR's since its Drain Health under 60 % HP is passed over for
-// Stunning Shot, #676) and stays at the tie-break for TH, PW and AW's (the
-// daggers' first damage step at 40 is Deadly Blow, #631) and every Support
-// build (a tank: no heal the model times), model-chosen. Mithril Light (+4 evasion) gains against the
-// reference monster and is model-chosen against a harmless one.
+// Stunning Shot, #676) and stays at the tie-break for TH, PW and AW's and
+// every Support build (a tank: no heal the model times), model-chosen. TH
+// and PW's first damage step at 40 is Deadly Blow (#631), priced as a blow
+// (#983: its landing roll on DEX, its damage on P. Atk plus its power):
+// naked, as these tests wear no weapon, their P. Atk is a sliver of its
+// 1176 power and the STR moves the kill under the tie-break; armed it
+// gains (TestRowDaggerSetsArmed). AW's is Drain Health, a magic drain no
+// STR speeds. Mithril Light (+4 evasion) gains against the reference
+// monster and is model-chosen against a harmless one.
 func platedLeatherVerdicts(strDamage bool) [][]setGain {
 	return [][]setGain{setVerdict(RoleDamage, setPlatedLeather, strDamage, false), setVerdict(RoleSupport, setPlatedLeather, false, false)}
 }
 
 var mithrilLightVerdicts = bothRoles(setMithrilLight, false, true)
 
-// TestRowTHSetValue: Plated Leather, else Mithril Light (kit: TH's).
+// TestRowTHSetValue: Mithril Light, Plated Leather model-chosen (kit:
+// TH's). With blows and skill criticals in the model (#983, owner option
+// c) Mithril Light still gains more against the reference monster, armed
+// too (TestRowDaggerSetsArmed), so the bot keeps it.
 func TestRowTHSetValue(t *testing.T) {
 	checkSecondSets(t, 8, append(platedLeatherVerdicts(false), mithrilLightVerdicts)...)
 }
@@ -98,7 +106,10 @@ func TestRowTHSetValue(t *testing.T) {
 // TestRowHKSetValue: Plated Leather (kit: HK's).
 func TestRowHKSetValue(t *testing.T) { checkSecondSets(t, 9, platedLeatherVerdicts(true)...) }
 
-// TestRowPWSetValue: Plated Leather, else Mithril Light (kit: PW's).
+// TestRowPWSetValue: Mithril Light, Plated Leather model-chosen (kit:
+// PW's). With blows and skill criticals in the model (#983, owner option
+// c) Mithril Light still gains more against the reference monster, armed
+// too (TestRowDaggerSetsArmed), so the bot keeps it.
 func TestRowPWSetValue(t *testing.T) {
 	checkSecondSets(t, 23, append(platedLeatherVerdicts(false), mithrilLightVerdicts)...)
 }
@@ -106,7 +117,10 @@ func TestRowPWSetValue(t *testing.T) {
 // TestRowSRSetValue: Plated Leather (kit: SR's).
 func TestRowSRSetValue(t *testing.T) { checkSecondSets(t, 24, platedLeatherVerdicts(true)...) }
 
-// TestRowAWSetValue: Plated Leather, else Mithril Light (kit: AW's).
+// TestRowAWSetValue: Mithril Light, Plated Leather model-chosen (kit:
+// AW's). With blows and skill criticals in the model (#983, owner option
+// c) Mithril Light still gains more against the reference monster, armed
+// too (TestRowDaggerSetsArmed), so the bot keeps it.
 func TestRowAWSetValue(t *testing.T) {
 	checkSecondSets(t, 36, append(platedLeatherVerdicts(false), mithrilLightVerdicts)...)
 }
