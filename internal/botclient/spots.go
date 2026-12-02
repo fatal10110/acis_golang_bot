@@ -107,12 +107,14 @@ type SpotPolicy struct {
 	// again. 0 never retries. Persona defaults (D6).
 	EarnRetry, EarnRetryMax time.Duration
 	// HuntWeight, ProjectHuntWeight and RecipeValueMax rank the spots that
-	// fit by the hunt (huntValues, docs/crafter-market.md section 3) before
-	// the walk there: the worth an hour of the items the bot wants that
-	// their monsters drop. A workshop's recipe scrolls and drop-only target
-	// materials count at HuntWeight, an open recipe project's drop-only
-	// ingredients at ProjectHuntWeight; a recipe scroll is worth its
-	// target's value up to RecipeValueMax adena. 0 leaves those items out.
+	// fit by their value (huntValues, docs/strategy.md Design section 11,
+	// docs/crafter-market.md section 3) before the walk there: the adena an
+	// hour the bot earns there, its SPOIL tables' for a bot that spoils, by
+	// HuntWeight (#980), and the worth an hour of the items the bot wants
+	// that their monsters drop. A workshop's recipe scrolls and drop-only
+	// target materials count at HuntWeight, an open recipe project's
+	// drop-only ingredients at ProjectHuntWeight; a recipe scroll is worth
+	// its target's value up to RecipeValueMax adena. 0 leaves those out.
 	// Persona defaults (D6).
 	HuntWeight, ProjectHuntWeight float64
 	RecipeValueMax                int64
@@ -149,8 +151,9 @@ type SpotPolicy struct {
 // death penalty 3 or more, hold it off what killed it (#773); thirty
 // minutes of earning with no kill give the earning mode up (#772) for two
 // hours, then four, then eight at most, before each retry (#820); the
-// hunt weighs a workshop's wanted drops at 1 and a project's at 2, a
-// recipe scroll at most 200,000 adena (#788). The model bound takes the
+// spot value weighs the adena an hour and a workshop's wanted drops at 1
+// (#980) and a project's at 2, a recipe scroll at most 200,000 adena
+// (#788). The model bound takes the
 // build's margin (Margin 0).
 func defaultSpotPolicy() SpotPolicy {
 	return SpotPolicy{
@@ -330,6 +333,8 @@ type spotVisit struct {
 	// walk to one safe.
 	far       map[int]farRoute
 	farUnsafe bool
+	// worth are the spots' worth a kill at the bot's level (spotWorth).
+	worth spotWorths
 }
 
 // claimWeight is how many places the spot farmed takes in the registry.
@@ -765,14 +770,15 @@ func (b *Brain) claimSpot(cands []spotCand, now time.Time, here *navPoint) {
 	v.idx, v.held, v.at, v.weight = i, true, candAt(cands, i), w
 }
 
-// claimOrder is the order claimSpot claims cands in, their indexes: the
-// hunt (huntValues) first, then an undead hunter's undead spots
-// (undeadSpots), then the walk (with neither the walk's alone), the n
-// within MaxTravel in straight line before those beyond.
+// claimOrder is the order claimSpot claims cands in, their indexes: an
+// undead hunter's undead spots (undeadSpots) first, then the spot value
+// (huntValues: the adena an hour and the hunt, #980), then the walk (with
+// neither the walk's alone), the n within MaxTravel in straight line before
+// those beyond.
 func (b *Brain) claimOrder(cands []spotCand) (order []int, n int) {
 	hunt, undead := b.huntValues(cands), b.undeadSpots(cands)
 	slices.SortStableFunc(cands, func(x, y spotCand) int {
-		return cmp.Or(cmp.Compare(hunt[y.i], hunt[x.i]), boolCmp(undead[y.i], undead[x.i]), cmp.Compare(x.d, y.d))
+		return cmp.Or(boolCmp(undead[y.i], undead[x.i]), cmp.Compare(hunt[y.i], hunt[x.i]), cmp.Compare(x.d, y.d))
 	})
 	order = make([]int, 0, len(cands))
 	var beyond []int

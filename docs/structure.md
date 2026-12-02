@@ -516,7 +516,7 @@ Every estimate the bots act on is a closed formula that is never compared with w
 | Decision | Today | What the bot sees and drops |
 | --- | --- | --- |
 | "Can I take this pack" (`packFight`, `packFits`, `danger.go`) | modeled time to kill against modeled time to die for the spot's likely pack, with a fixed margin 1.5, 2 or 3 per row | every hit (`Attack`), its own HP (`StatusUpdate`), deaths (`Die`), experience (`UserInfo.Exp`) |
-| Spot choice (`candsWhere`, `claimSpot`) | level window and `packFits`, then the nearest by `Distance`, first fit | experience and adena gained per hour at the spot, deaths there |
+| Spot choice (`candsWhere`, `claimSpot`) | level window and `packFits`, then the spot value (`huntValues`: adena an hour, spoils, hunted items, #980), then the nearest by `Distance`, first fit | experience and adena gained per hour at the spot, deaths there |
 | Gear (`pieceScore`, `bestSet`) | marginal modeled kills a minute against one reference monster | the rate before and after a change |
 | Valuables price (`valuables.go`) | ask by rarity, 10 points off per unsold round | rounds unsold and the ask are kept in the ledger; agreed prices and counter-offers are not |
 
