@@ -86,7 +86,10 @@ func (pl *planner) nearest(g *group, pool []*Candidate, used map[string]bool, wa
 // candidate below their leader (carries, #946), else the nearest free Support candidate, else the
 // nearest healerless Damage candidate. A candidate a group carries comes first at every pick
 // and may stand MaxSpread below; a stranded pvp bot is taken only so (#957). A waiting group's
-// members are neither; a short party takes one member a pass.
+// members are neither; a short party takes one member a pass. Last, the same groups and the auto
+// parties at Size, in the same order, each seat the nearest free healer still left up to
+// MaxSize, a fourth member and a second healer (#977), and every free healer left out gets its
+// reason in State.Unseated (unseated).
 func (pl *planner) group() {
 	if pl.st.AutoOff {
 		return
@@ -113,7 +116,7 @@ func (pl *planner) group() {
 		if d.Preset != PresetFarmer || d.Stranded {
 			continue
 		}
-		g := &group{lead: d, accounts: []string{d.Account}, levels: []int32{d.Level}, take: size - 1}
+		g := &group{lead: d, accounts: []string{d.Account}, levels: []int32{d.Level}, take: MaxSize - 1}
 		h := pl.nearest(g, free, used, (*Candidate).healer)
 		if h == nil {
 			healerless = append(healerless, d)
@@ -126,20 +129,12 @@ func (pl *planner) group() {
 	fillers := groups[:min(len(groups), max(pl.p.FormPerPass, 0))]
 	for i := range pl.st.Parties {
 		pt := &pl.st.Parties[i]
-		if pt.State == Broken || pt.Pinned || pl.changed[pt.ID] || 1+len(pt.Members) >= size {
+		if 1+len(pt.Members) >= MaxSize {
 			continue
 		}
-		lead := pl.online(pt.Leader.Account)
-		if lead == nil || lead.Town == nil {
-			continue
+		if g := pl.autoGroup(pt); g != nil {
+			fillers = append(fillers, g)
 		}
-		g := &group{pt: pt, lead: lead, accounts: pt.accounts(), take: 1}
-		for _, a := range g.accounts {
-			if c := pl.by[a]; c != nil {
-				g.levels = append(g.levels, c.Level)
-			}
-		}
-		fillers = append(fillers, g)
 	}
 	slices.SortStableFunc(fillers, func(a, b *group) int {
 		return cmp.Or(cmp.Compare(b.lead.Level, a.lead.Level), cmp.Compare(a.lead.Account, b.lead.Account))
@@ -167,6 +162,21 @@ func (pl *planner) group() {
 			progress = true
 		}
 	}
+	// Surplus healers (#977): a group at Size seats one more, up to MaxSize.
+	for progress := true; progress; {
+		progress = false
+		for _, g := range fillers {
+			if g.take <= 0 || len(g.accounts) >= MaxSize {
+				continue
+			}
+			if h := pl.nearest(g, free, used, (*Candidate).healer); h != nil {
+				used[h.Account] = true
+				g.add(h)
+				progress = true
+			}
+		}
+	}
+	pl.unseated(free, fillers, used)
 	// Fills first: a new party's append moves the parties the fills point into.
 	for _, g := range fillers {
 		if g.pt != nil {
@@ -188,6 +198,25 @@ func (pl *planner) group() {
 			pl.st.NextID++
 		}
 	}
+}
+
+// autoGroup is pt as a group to fill, taking one member a pass; nil for a party grouping leaves
+// alone: broken, pinned, changed this pass, or its leader offline or out of town.
+func (pl *planner) autoGroup(pt *Party) *group {
+	if pt.State == Broken || pt.Pinned || pl.changed[pt.ID] {
+		return nil
+	}
+	lead := pl.online(pt.Leader.Account)
+	if lead == nil || lead.Town == nil {
+		return nil
+	}
+	g := &group{pt: pt, lead: lead, accounts: pt.accounts(), take: 1}
+	for _, a := range g.accounts {
+		if c := pl.by[a]; c != nil {
+			g.levels = append(g.levels, c.Level)
+		}
+	}
+	return g
 }
 
 // members are cs as party members.
@@ -251,5 +280,50 @@ func (pl *planner) pins() {
 		for _, a := range pt.accounts() {
 			live[a] = true
 		}
+	}
+}
+
+// unseated records in State.Unseated why each free healer grouping left in no party (#977): its
+// group waits for FormPerPass; a party it fits takes no more this pass (one member a pass); every
+// party it fits is at MaxSize; or no party of its town takes it (reach, band, pair bans).
+func (pl *planner) unseated(free []*Candidate, fillers []*group, used map[string]bool) {
+	seated := make(map[string]bool)
+	for _, g := range fillers {
+		seated[g.lead.Account] = true
+		for _, c := range g.added {
+			seated[c.Account] = true
+		}
+	}
+	groups := slices.Clone(fillers)
+	for i := range pl.st.Parties {
+		if pt := &pl.st.Parties[i]; 1+len(pt.Members) >= MaxSize {
+			if g := pl.autoGroup(pt); g != nil {
+				groups = append(groups, g)
+			}
+		}
+	}
+	for _, c := range free {
+		if !c.healer() || seated[c.Account] {
+			continue
+		}
+		why := WhySeatNone
+		if used[c.Account] {
+			why = WhySeatWaits
+		} else {
+			for _, g := range groups {
+				if !pl.fits(g, c) {
+					continue
+				}
+				if len(g.accounts) < MaxSize {
+					why = WhySeatNextPass
+					break
+				}
+				why = WhySeatFull
+			}
+		}
+		if pl.st.Unseated == nil {
+			pl.st.Unseated = make(map[string]string)
+		}
+		pl.st.Unseated[c.Account] = why
 	}
 }

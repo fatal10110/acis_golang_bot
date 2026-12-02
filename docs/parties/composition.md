@@ -7,7 +7,7 @@ Who the [organizer](organizer.md) groups. Ships in P5a.
 | Leader | A Damage-role bot (preset `farmer`), the highest-level Damage candidate of its group by [Grouping](#grouping); a Support member may stand above it | It farms alone today, picks spots and pulls; its kit is the damage. |
 | Healer (required) | A Support bot with the [healer flag](#healer) | Keeps the leader up, so the party rests less and takes stronger packs. |
 | Third (optional) | Any other Support bot (a second healer, an orc mystic with its chants, a Support fighter), else a second Damage bot with no healer to lead with | Buffs, a second target for packs, more damage. |
-| Fourth (optional, off by default) | Any of the above | Size up to `MaxSize`. |
+| Fourth (optional) | Any of the above at `Size` 4; at the default `Size` 3 only a surplus healer ([Grouping](#grouping) step 3, #977) | Size up to `MaxSize`; a healer left out farms solo with one nuke. |
 
 ## Healer
 
@@ -46,6 +46,15 @@ within `Band` of one another (a leader at 20 with a healer at 17 takes a third f
    healer; with none, no party, and the Damage candidate is *healerless*.
 2. *Third members:* groups in the same order each take the nearest free Support candidate, else the
    nearest healerless Damage candidate. A Damage candidate with a healer always leads its own group.
+3. *Surplus healers* (owner decision on #977): the same groups, and the auto parties at `Size`, in
+   the same order, each seat the nearest free healer still left, up to `MaxSize`: at the default
+   `Size` 3 it is the party's fourth member, and with the healer every party holds, its second
+   healer (or third, after a healer third). Support thirds and healerless Damage candidates keep
+   their step-2 priority; a healer goes to another town only by the follow-up (#995), and a healer
+   left out farms solo by today's rules until #996. Every free healer still in no party gets its
+   reason in `State.Unseated` (`WhySeat*`, `plan.go`; the supervisor logs each change): its group
+   waits (`FormPerPass`); a party it fits took a member this pass (one a pass); every party it fits
+   is at `MaxSize`; or no party of its town fits it (reach, band, pair bans).
 
 A stranded candidate (`Status.Stranded`, #946: no spot of its level in walking reach, no trip its
 adena pays; [rooms, stranding](rooms.md#stranding)) leads no group, and a group whose leader is
@@ -61,7 +70,8 @@ group carries, it leads none and is no healer, and its party keeps it while `Sta
 
 At most `FormPerPass` (2) new parties a pass, the first groups in that order; a Damage candidate
 whose group waits is neither healerless nor a third meanwhile. A fill takes one member a pass in
-step 2's order.
+step 2's order, then step 3's: a party at `Size` takes one surplus healer a pass, a new group any
+up to `MaxSize`.
 
 ## Tests (planner unit, table-driven)
 
@@ -84,3 +94,10 @@ step 2's order.
 - `TestPlanSameTown`: bots of two towns, or beyond `MaxTravel`, never share a party.
 - `TestPlanFormPerPass`: six ready groups form two parties a pass.
 - `TestPlanFillsSlot`: a short party gains one fitting free support per pass.
+- `TestPlanHealerSeat` (#977): 3 farmers and 5 healers of one town and band end with every healer
+  in a party, each pass listing a reason for every free healer left out, no party past `MaxSize`.
+  `TestPlanHealerSeatOne`: a new party seats healers up to `MaxSize`, the next one full; a support
+  third keeps its seat and the healer is fourth; an established party at `Size` takes a fourth, one
+  at `MaxSize` none; a short party that filled this pass leaves the healer for the next; a waiting
+  group's healer waits; out of band, of another town or pair-banned: no party; a stranded healer
+  below is seated first.

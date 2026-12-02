@@ -131,6 +131,7 @@ func countParties(st botparty.State, next int, m *botmetrics.Registry, log *slog
 // planPass is the step of an organizer pass the supervisor's (partyPass)
 // and the Organizer's share (docs/parties/organizer.md): it plans cands
 // over st with policy at now, counts the parties formed and broken into m,
+// logs each healer left out whose reason changed (State.Unseated, #977),
 // clears the new-run mark of every candidate's record and hands each order
 // to its account's bot. link resolves an account to its record and its bot,
 // both nil for an account with no live bot, which gets no order. planPass
@@ -138,9 +139,14 @@ func countParties(st botparty.State, next int, m *botmetrics.Registry, log *slog
 // which owns st and the records, and returns the state for the caller to
 // keep, whose Unpin the caller applies or ignores.
 func planPass(st botparty.State, cands []botparty.Candidate, policy botparty.Policy, now time.Time, m *botmetrics.Registry, log *slog.Logger, link func(account string) (*partyLink, Orderable)) botparty.State {
-	next := st.NextID
+	next, unseated := st.NextID, st.Unseated
 	st, orders := botparty.Plan(st, cands, policy, now)
 	countParties(st, next, m, log)
+	for a, why := range st.Unseated {
+		if unseated[a] != why {
+			log.Info("healer left out", "account", a, "why", why)
+		}
+	}
 	for _, c := range cands {
 		if l, _ := link(c.Account); l != nil {
 			l.newRun = false
