@@ -4,7 +4,7 @@ Who the [organizer](organizer.md) groups. Ships in P5a.
 
 | Slot | Who | Why |
 | --- | --- | --- |
-| Leader | A Damage-role bot (preset `farmer`), the highest-level Damage candidate of its group by [Grouping](#grouping); a Support member may stand above it | It farms alone today, picks spots and pulls; its kit is the damage. |
+| Leader | A Damage-role bot (any preset but `support`: `farmer`, `workshop`, `merchant`, `pvp`, ...), the heaviest then highest-level Damage candidate of its group by [Grouping](#grouping); a Support member may stand above it | It farms alone today, picks spots and pulls; its kit is the damage. |
 | Healer (required) | A Support bot with the [healer flag](#healer) | Keeps the leader up, so the party rests less and takes stronger packs. |
 | Third (optional) | Any other Support bot (a second healer, an orc mystic with its chants, a Support fighter), else a second Damage bot with no healer to lead with | Buffs, a second target for packs, more damage. |
 | Fourth (optional) | Any of the above at `Size` 4; at the default `Size` 3 only a surplus healer ([Grouping](#grouping) step 3, #977) | Size up to `MaxSize`; a healer left out farms solo with one nuke. |
@@ -56,13 +56,47 @@ ships in P5b, and a bot that trains later counts from the next pass (inside a bo
 
 ## Grouping
 
+**Weights** (owner decision on #1008, amending D25): every preset may take part; the organizer
+ranks the free candidates by a weight instead of a preset filter. A candidate weighs its preset's
+weight times its role's factor (`Policy.Weights`, `botparty/weights.go`): the role is healer (a
+`support` bot with the [healer flag](#healer)), Support (any other `support` bot) or Damage (every
+other preset). The weights are the `-party-weights` flag and the `party_weights` panel setting (D6,
+applies on the next pass): space- or comma-separated `preset=weight` entries (`crafter`, `farmer`,
+`merchant`, `pvp`, `support`, `town`, `workshop`; 0 to 100; a preset left out weighs 0) and
+optional `role:damage`, `role:healer`, `role:support` factors (0 to 100; 1 when left out). The
+default is `farmer=1 merchant=1 pvp=1 support=1 workshop=1`: `town` and `crafter` weigh 0, and equal
+weights keep the level order below, so a pool of farmers and supports groups as before. A candidate
+that weighs 0 is never grouped (nor pinned, nor formed on the panel), and the next pass drops such
+a member and breaks an auto party it leads (`leader ineligible`). Among the others the heavier
+Damage candidate leads first and the heavier candidate is taken first at every pick; the carry
+rule (#946) still comes first. A leader is a Damage candidate that is not stranded: one that can
+pick a spot for the group by today's spot choice (a workshop leader's spot by its hunt targets is
+the follow-up lane of #1008).
+
+**Farming phase** (#1008): a bot is free only while its preset farms (`Status.PartyCall` empty,
+`botclient/partycall.go`): a store session open (`store`); a workshop in its town spell, before
+its first spell or with its hunting spell over, and a `town` bot in its town spell (`town
+spell`); a `pvp` bot on an arena trip (`arena`), in a duel (`duel`) or hunting a player (`hunt`).
+When its preset calls it back, the next pass drops it from its auto party (`unparty`, cooled
+down) or breaks the party it leads (`leader called back by its preset`); the party fills or breaks
+under the rules below. A pin keeps such a bot, as it keeps one band or composition would not group.
+
+**Loot rule** (owner decision on #1008, amending D27): a party that seats a `workshop` is formed
+with loot rule 0, finders keepers (`Party.Keepers`): its leader's `lead` carries `Keepers`, so
+every invitation offers rule 0, and the server keeps the rule of the invitation that formed the
+party. The rule is set before the lead is first ordered (a new group, a pin, a party formed on the
+panel) and kept. A workshop fits only a new group or a `Keepers` party, never a short party formed
+by turn, and declines a by-turn invitation from its own `join` slot's leader.
+
 Per town, in two steps; a member is taken only when the group's bot members, it included, stay
 within `Band` of one another (a leader at 20 with a healer at 17 takes a third from 17 to 20).
 
-1. *Leaders and healers:* Damage candidates from the highest level down each take the nearest free
-   healer; with none, no party, and the Damage candidate is *healerless*.
-2. *Third members:* groups in the same order each take the nearest free Support candidate, else the
-   nearest healerless Damage candidate. A Damage candidate with a healer always leads its own group.
+1. *Leaders and healers:* Damage candidates from the heaviest down, of a weight from the highest
+   level down, each take the heaviest, then nearest, free healer; with none, no party, and the
+   Damage candidate is *healerless*.
+2. *Third members:* groups in the same order each take the heaviest of the free Support candidates
+   and the healerless Damage candidates, a Support one first of a weight, then the nearest. A
+   Damage candidate with a healer always leads its own group.
 3. *Surplus healers* (owner decision on #977): the same groups, and the auto parties at `Size`, in
    the same order, each seat the nearest free healer still left, up to `MaxSize`: at the default
    `Size` 3 it is the party's fourth member, and with the healer every party holds, its second
@@ -79,11 +113,9 @@ above it *carries* it: at every pick of that group (healer, third member) it com
 nearer candidate, and it may stand as far as `MaxSpread` (5, the party's exp band) below every bot
 member instead of `Band` (3), as long as the exp cutoff counts it. Step 2 takes such a candidate first, then a Support candidate, then a
 healerless Damage one. So "higher level" is the leader's level above the stranded bot's, within the
-spread that keeps the party whole ([breaks](organizer.md#breaks-and-drops)). The `farmer` and
-`support` presets take part, and a `pvp` bot only while stranded or carried (#957, owner decision
-on #946/#947: stranded bots get out through a party): grouping takes one only as a candidate a
-group carries, it leads none and is no healer, and its party keeps it while `Status.Carried` holds
-(in the party it joined stranded, it is no longer `Stranded`).
+spread that keeps the party whole ([breaks](organizer.md#breaks-and-drops)). A `pvp` bot is a
+Damage candidate by its weight (#1008; before it, only while stranded or carried, #957): stranded,
+it is carried as any other, and it is never a healer.
 
 At most `FormPerPass` (2) new parties a pass, the first groups in that order; a Damage candidate
 whose group waits is neither healerless nor a third meanwhile. A fill takes one member a pass in

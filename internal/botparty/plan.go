@@ -11,6 +11,7 @@ const (
 	WhyBadCommand    = "bad command"
 	WhyLeaderCleared = "leader cleared its slot"
 	WhyLeaderOff     = "leader ineligible"
+	WhyLeaderCalled  = "leader called back by its preset"
 	WhyLeaderGone    = "leader gone"
 	WhyLeaderLeft    = "leader left the pin"
 	WhyNoMember      = "no bot member"
@@ -133,25 +134,31 @@ func cleared(c *Candidate, pt *Party) bool {
 	return !pending(c) && c.Slot == "" && delivered(c, pt)
 }
 
-// partyPreset reports a preset that takes part in bot parties.
-func partyPreset(preset string) bool { return preset == PresetFarmer || preset == PresetSupport }
-
-// partyBot reports c a bot that takes part in bot parties: a farmer or support, or a pvp bot
-// stranded or carried (#957), which grouping takes only to carry it (carries) and none leads.
-func partyBot(c *Candidate) bool {
-	return partyPreset(c.Preset) || c.Preset == PresetPvP && (c.Stranded || c.Carried)
-}
+// partyBot reports c a bot that takes part in bot parties: one its weight (Policy.Weights) puts
+// above 0 (#1008).
+func (pl *planner) partyBot(c *Candidate) bool { return pl.p.Weights.Of(c) > 0 }
 
 // offOnPurpose reports a bot made ineligible on purpose: mode off, out of the party bots
-// (partyBot), a standing or whispered order.
-func offOnPurpose(c *Candidate) bool {
-	return c.Mode == ModeOff || !partyBot(c) || c.Order != "" || c.Whispered
+// (partyBot), called back by its preset (PartyCall, #1008), a standing or whispered order.
+func (pl *planner) offOnPurpose(c *Candidate) bool {
+	return c.Mode == ModeOff || !pl.partyBot(c) || c.PartyCall != "" || c.Order != "" || c.Whispered
 }
 
 // leftPin reports a pinned bot that leaves its pin: its delivered slot reads empty with PartyLeft
-// left, or the panel set it off or out of the party bots (partyBot).
-func leftPin(c *Candidate, pt *Party) bool {
-	return c.Mode == ModeOff || !partyBot(c) || cleared(c, pt) && c.PartyLeft == LeftLeft
+// left, or the panel set it off or out of the party bots (partyBot). A pin keeps a bot its preset
+// calls back (PartyCall), as it keeps one band or composition would not group.
+func (pl *planner) leftPin(c *Candidate, pt *Party) bool {
+	return c.Mode == ModeOff || !pl.partyBot(c) || cleared(c, pt) && c.PartyLeft == LeftLeft
+}
+
+// seatsWorkshop reports a workshop among pt's bots (#1008): pt is formed with loot rule 0.
+func (pl *planner) seatsWorkshop(pt *Party) bool {
+	for _, a := range pt.accounts() {
+		if c := pl.by[a]; c != nil && c.Preset == PresetWorkshop {
+			return true
+		}
+	}
+	return false
 }
 
 // online is the candidate of account online in the world, nil for none.
@@ -276,7 +283,7 @@ func (pl *planner) tend(pt *Party) {
 
 	if pt.Pinned {
 		switch {
-		case leader != nil && leftPin(leader, pt):
+		case leader != nil && pl.leftPin(leader, pt):
 			pl.breakParty(pt, WhyLeaderLeft)
 		case len(pt.Members) == 0:
 			pl.breakParty(pt, WhyNoMember)
@@ -286,7 +293,9 @@ func (pl *planner) tend(pt *Party) {
 	switch {
 	case leader != nil && cleared(leader, pt):
 		pl.breakParty(pt, WhyLeaderCleared)
-	case leader != nil && (offOnPurpose(leader) || leader.Preset != PresetFarmer):
+	case leader != nil && leader.PartyCall != "":
+		pl.breakParty(pt, WhyLeaderCalled)
+	case leader != nil && (pl.offOnPurpose(leader) || leader.Role() != RoleDamage):
 		pl.breakParty(pt, WhyLeaderOff)
 	case pl.since(pt.LeaderGoneSince, pl.p.LeaderGone):
 		pl.breakParty(pt, WhyLeaderGone)
@@ -330,14 +339,14 @@ func (pl *planner) dropped(pt *Party, m Member, c *Candidate) bool {
 		return true
 	}
 	if pt.Pinned {
-		if c != nil && leftPin(c, pt) {
+		if c != nil && pl.leftPin(c, pt) {
 			pl.st.Unpin = append(pl.st.Unpin, m.Account)
 			return true
 		}
 		return false
 	}
 	switch {
-	case c != nil && (cleared(c, pt) || offOnPurpose(c)):
+	case c != nil && (cleared(c, pt) || pl.offOnPurpose(c)):
 		return true
 	case pl.since(pt.GoneSince[m.Account], pl.p.LeaderGone):
 		return true
@@ -444,7 +453,12 @@ func (pl *planner) order(pt *Party) {
 	if leader == nil || pl.awaiting(pt, leader) || pending(leader) || pt.Pinned && leader.Whispered {
 		return
 	}
-	o := Order{Account: leader.Account, Kind: OrderLead, Names: pt.memberNames()}
+	if !pt.Ordered[leader.Account] {
+		// The rule of the party's first invitation is the server's for good: set before the lead
+		// is first ordered (#1008).
+		pt.Keepers = pt.Keepers || pl.seatsWorkshop(pt)
+	}
+	o := Order{Account: leader.Account, Kind: OrderLead, Names: pt.memberNames(), Keepers: pt.Keepers}
 	if leader.Slot == o.Slot() {
 		return
 	}

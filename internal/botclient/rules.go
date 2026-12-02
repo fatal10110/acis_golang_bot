@@ -865,6 +865,11 @@ func (b *Brain) ruleDead(now time.Time) (Action, bool) {
 func (b *Brain) rulePrompt(now time.Time) (Action, bool) {
 	if inv := b.world.Prompts.Party; inv.Pending(now) {
 		if accept, ok := b.slotAnswer(inv.Requester); ok {
+			if accept && b.workshops() && inv.Loot != lootFindersKeepers {
+				// A workshop joins a party formed finders keepers only (#1008).
+				b.log.Info("party invitation declined: a workshop joins finders keepers only", "leader", inv.Requester, "loot", inv.Loot)
+				accept = false
+			}
 			return answerPartyAction(accept), true
 		}
 		join := b.persona.JoinParty

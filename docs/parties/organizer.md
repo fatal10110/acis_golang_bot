@@ -59,9 +59,9 @@ does (the shared `partyLink`, `botregistry/organizer.go`), every `PartyTick` on 
 on `DefaultPolicy`. Every bot is a `NewRun` on the first pass only: a swarm bot keeps one `Bot`
 (and its mailbox) for the whole process. With no registry there is no party mode and no pin, so
 `Unpin` is ignored and no panel call exists. A swarm runs one preset (`-persona`), and grouping
-needs a `farmer` and a `support` healer, so `-support N` makes the last N bots of a `farmer` swarm
-play `support`; a swarm of one preset forms nothing. `-no-parties` runs no organizer; a swarm of
-no party preset (`town`, `merchant`, `crafter`, `pvp`) starts none.
+needs a Damage bot and a `support` healer, so `-support N` makes the last N bots of a `farmer` swarm
+play `support`; a swarm of one preset forms nothing. `-no-parties` runs no organizer; a swarm whose
+preset the weights put at 0 (`town`, `crafter` by default) starts none.
 
 ## Which orders arrived
 
@@ -96,28 +96,30 @@ every remaining member its `join`; a fill sends the new and longer `join`s befor
 
 ## Eligible bots
 
-Online in the world, preset `farmer` (Damage) or `support` (Support), or `pvp` while stranded or
-carried (#957: only to be carried, [composition](composition.md#grouping)), party mode not `off`, no
+Online in the world, a weight above 0 (`Policy.Weights`, #1008: the `-party-weights` flag and
+the `party_weights` panel setting; by default every preset but `town` and `crafter`,
+[composition](composition.md#grouping)), its preset in a farming phase (`Status.PartyCall`
+empty), party mode not `off`, no
 standing panel order (`stay`, `go`, `follow`, `assist`), `Status.Whispered` false (`Order` shows only the standing order,
 `status.go:91,137`; a whispered one lives in the brain's `orders`, `command.go:183-193`), in no
-party but a bot party the organizer formed, and with a town (a travel map). `merchant`, `crafter`
-and `town` never take part.
+party but a bot party the organizer formed, and with a town (a travel map).
 
 ## Breaks and drops
 
 A member is **dropped** (that pass) when it cleared its slot, was gone past `LeaderGone` (5 min, the
 plan's leader wait; back sooner, it is re-invited), fell behind (past `BehindFor`, 10 min; the pair
 banned for `RePairAfter`, the leader ousting it) or was made ineligible on purpose (mode `off`,
-preset out of `farmer` and `support` but a `pvp` bot stranded or carried, a standing or whispered
-order; a carried `pvp` member is kept until its carry ends): out of the record, cooled
+weighted to 0, called back by its preset (`PartyCall`), a standing or whispered order): out of
+the record, cooled
 down, `unparty` if it has a live run and no order pending (else once answered; meanwhile at most a
 `PartyTick` in the [join hold](members.md#join-hold)), shorter `join`s and `lead` to the rest. One
 fitting free candidate a pass fills a short party; working parties are never merged or reshuffled.
 
 An auto party is **broken** (an `unparty` to every member, the leader first) when:
 
-- the leader is gone past `LeaderGone` (`LeaderGoneSince`), made ineligible on purpose or cleared
-  its slot itself;
+- the leader is gone past `LeaderGone` (`LeaderGoneSince`), made ineligible on purpose (weighted
+  to 0 or no Damage bot, `leader ineligible`), called back by its preset (`PartyCall`, `leader
+  called back by its preset`, #1008) or cleared its slot itself;
 - no living healer member has been online for 10 minutes (`NoHealerSince`);
 - the online leader has had no spot, held or beside, for `NoSpotFor` (15 minutes, longer than a
   death, supply trip or errands; [spots](spots.md#gatekeeper-trip)); leader and members are then
@@ -197,6 +199,16 @@ Planner (unit, table-driven: `State`, candidates, fixed `now` in; `State` and or
 - `TestSupervisorPartyXPCutoff`: a `party_xp_cutoff` the server does not name is refused; an auto
   party of spread 21 is refused under `level 20`, forms under `none` and breaks as `xp cutoff` once
   the setting is back at `level 20`.
+- `TestPlanWeights`, `TestPlanCalledBack`, `TestPlanKeepers`, `TestParseWeights` (#1008): weight
+  0 never grouped (`town`, `crafter` by default; a preset or a role factor set to 0); the heavier
+  leads first and is taken first, though lower or farther; equal weights take a Support before a
+  Damage candidate; a Damage factor reverses it; the carry rule before a heavier candidate; a bot
+  its preset calls back is not free, dropped as a member, breaks the party it leads, kept by a
+  pin; a new party seating a workshop is `Keepers` and its lead says so, one without is by turn,
+  and a short by-turn party never takes a workshop where a `Keepers` one does.
+  `TestSupervisorPartyWeights`: refused weights, the free pool and `FormParty` by weight and
+  `PartyCall`, a workshop leader's lead under finders keepers, and a party broken once its leader
+  is weighted to 0.
 - `TestPlanCooldown`: a freed bot is not grouped before 5 minutes, nor re-paired with the member
   that fell behind before 30.
 - `TestPlanPinned`: a pin forms out of band and no break applies (a bot gone past `LeaderGone`, no

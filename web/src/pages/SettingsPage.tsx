@@ -56,6 +56,10 @@ const about: Record<string, { label: string; help: string }> = {
     label: "Party xp cutoff",
     help: "the game server's party exp cutoff (players.properties PartyXpCutoffMethod): none, auto, level N (0 to 80) or percentage P (0 to 100). No auto party is formed or kept with a bot member it leaves out of a kill's share; a stricter one breaks such a party on the next party pass, as xp cutoff",
   },
+  party_weights: {
+    label: "Party weights",
+    help: "preset=weight entries (crafter, farmer, merchant, pvp, support, town, workshop; 0 to 100, a preset left out weighs 0) and optional role:damage, role:healer or role:support factors (0 to 100, 1 when left out). A bot weighs its preset's weight times its role's factor: 0 is never in a bot party, and the heavier Damage bot leads first and the heavier bot is taken first. The next party pass drops a member weighted to 0 and breaks an auto party whose leader is, as leader ineligible",
+  },
 };
 
 const appliesText: Record<Applies, string> = {
@@ -173,9 +177,36 @@ export function parseCutoff(text: string): string | null {
   return t;
 }
 
+const weightPresets = ["crafter", "farmer", "merchant", "pvp", "support", "town", "workshop"];
+const weightRoles = ["damage", "healer", "support"];
+
+/** parseWeights is party weights' text in one form (presets, then roles, each in name order), or null when it names a preset or role twice or none known, or a value out of 0 to 100. */
+export function parseWeights(text: string): string | null {
+  const fields = text
+    .toLowerCase()
+    .split(/[\s,]+/)
+    .filter((f) => f !== "");
+  if (fields.length === 0) return null;
+  const presets = new Map<string, number>();
+  const roles = new Map<string, number>();
+  for (const f of fields) {
+    const m = /^(role:)?([a-z]+)=(\d+(?:\.\d+)?)$/.exec(f);
+    if (m === null) return null;
+    const role = m[1] !== undefined;
+    const name = m[2] ?? "";
+    const n = Number(m[3]);
+    const into = role ? roles : presets;
+    if (n > 100 || into.has(name) || !(role ? weightRoles : weightPresets).includes(name)) return null;
+    into.set(name, n);
+  }
+  const out = weightPresets.filter((p) => presets.has(p)).map((p) => `${p}=${presets.get(p)}`);
+  return [...out, ...weightRoles.filter((r) => roles.has(r)).map((r) => `role:${r}=${roles.get(r)}`)].join(" ");
+}
+
 /** parseDraft is the value a field's text sets, or null when it is out of the setting's bounds. */
 function parseDraft(s: Setting, text: string): number | number[] | string | null {
   if (Array.isArray(s.value)) return parseIDs(text);
+  if (s.name === "party_weights") return parseWeights(text);
   if (typeof s.value === "string") return parseCutoff(text);
   if (!/^-?\d+$/.test(text.trim())) return null;
   const n = Number(text.trim());
