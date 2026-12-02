@@ -14,7 +14,7 @@ lookups you need now as arguments:
   rgg:GLOB:PATH:PATTERN      rg -n restricted to GLOB
 
 Relative paths resolve against --root (default: the current directory).
-Prints "### STOP" first when the run that owns the worktree is stopping.
+Prints "### STOP" first when the lanewright run that owns the worktree is stopping.
 """
 
 import argparse
@@ -26,9 +26,9 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
-import wave_mail  # noqa: E402
+import lane_tools  # noqa: E402
 
-TOOLS = Path(os.environ.get("WAVES_ROOT", wave_mail.DEFAULT_ROOT)).parent / ".tools"
+TOOLS = lane_tools.TOOLS
 
 
 def godecl_bin():
@@ -118,7 +118,7 @@ def main(argv=None):
     p.add_argument("--total", type=int, default=600, help="line cap for the whole output")
     a = p.parse_args(argv)
     lines = []
-    stop = wave_mail.stop_banner([a.root] + re.findall(r"(/[^:\s]+)", " ".join(a.specs)))
+    stop = lane_tools.stop_banner([a.root] + re.findall(r"(/[^:\s]+)", " ".join(a.specs)))
     if stop:
         lines.append(stop)
     for spec in a.specs:

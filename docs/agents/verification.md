@@ -69,8 +69,9 @@ When only Markdown, JSON, YAML or agent configuration changes, the Go gates are 
 Instead:
 
 - parse every changed JSON and YAML file;
-- for the waves tooling, run `node .claude/skills/bot-waves/waves_sim.mjs` and
-  `python3 -m unittest discover -s scripts/agent-tools -p 'test_*.py'`;
+- for the agent tools, run `python3 -m unittest discover -s scripts/agent-tools -p 'test_*.py'`;
+  for the lanewright profile, `node <plugin>/cli/lw.mjs profile --file .lanewright/profile.json`
+  (prints the resolved profile, writes nothing);
 - check Markdown links and stale paths;
 - verify no source file changed.
 

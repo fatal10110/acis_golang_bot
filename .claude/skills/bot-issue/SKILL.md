@@ -4,7 +4,7 @@ description: >
   Implement one fatal10110/acis_golang_bot issue end to end: resolve it live, map it to its
   docs/plan.md row, check the server behavior it depends on, write the code and tests in a linked
   worktree, run the scoped gates and open the PR. Use when the user gives an issue number of this
-  repository ("implement #12", "do issue 17", "next issue in M1"), or when a bot-waves lane loads
+  repository ("implement #12", "do issue 17", "next issue in M1"), or when a lanewright lane loads
   it. Do not use for reviewing a PR (bot-pr-review) or addressing review comments
   (bot-pr-review-comments).
 ---
@@ -53,8 +53,8 @@ server code or a focused reproduction, and report what you could not verify.
 7. **Deliver.** Stage only in-scope files, commit, push, and open the PR against `main` with
    "Closes #n" per fully resolved issue ("Part of #n" otherwise), the verification evidence, a
    "Decisions" section for every choice the issue left open, and the gap audit line
-   (`Gap audit: no shipped gaps`, or each shipped gap mapped to its issue). A wave lane opens it
-   ready for review; outside a wave, open it as a draft unless the user says otherwise.
+   (`Gap audit: no shipped gaps`, or each shipped gap mapped to its issue). A lanewright lane opens it
+   ready for review; outside a run, open it as a draft unless the user says otherwise.
 
 ## Done means
 
