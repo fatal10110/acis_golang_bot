@@ -160,7 +160,8 @@ func (b *Brain) saleTown(now time.Time) Point {
 // none of them: another bot's workshop listings in town that list no
 // workshop row of them, and the board's roster entries of town (#1005)
 // whose book has none of them, so a workshop with no store open, out
-// hunting among them, is named too. away is set when one named has no
+// hunting among them, is named too. A roster entry that skips the scroll
+// (rosterSkips) keeps its owner off the post. away is set when one named has no
 // listing in town. The post names them; each claims only a scroll it buys
 // (buysScroll), so a post no one can take never holds the customer in town
 // past its window (ruleHandover holds while it waits).
@@ -181,6 +182,13 @@ func (b *Brain) saleOwners(scroll int32, town int, now time.Time) (owners []int3
 		listed = append(listed, l.owner)
 		if slices.ContainsFunc(l.craft, func(r marketCraftRow) bool { return taught(r.recipe) }) {
 			holds = append(holds, l.owner)
+		}
+	}
+	for _, e := range board.roster {
+		// One that carries the scroll or had it refused buys it on no
+		// sale (buysScroll): its listing names it neither.
+		if e.town == town && slices.Contains(e.skip, scroll) {
+			holds = append(holds, e.owner)
 		}
 	}
 	buys := func(o, createItem int32) bool {

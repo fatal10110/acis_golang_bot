@@ -67,18 +67,33 @@ type marketListing struct {
 
 // rosterEntry is a workshop's roster entry (#1005, docs/crafter-market.md
 // 7.5), on the board apart from any store listing: the board town it is
-// in or returns to, its Create Item level and the recipes of its book. A
-// scroll sale names it with no store of it open.
+// in or returns to, its Create Item level, the recipes of its book and
+// the recipe scrolls, sorted, it buys on no sale (skip: one it carries or
+// had its registration refused, buysScroll). A scroll sale names it with
+// no store of it open.
 type rosterEntry struct {
 	owner      int32
 	town       int
 	createItem int32
 	book       []int32
+	skip       []int32
 }
 
 // same reports whether e and o name the same entry.
 func (e *rosterEntry) same(o *rosterEntry) bool {
-	return e.owner == o.owner && e.town == o.town && e.createItem == o.createItem && slices.Equal(e.book, o.book)
+	return e.sameHead(o) && slices.Equal(e.book, o.book)
+}
+
+// sameHead reports whether e and o match but for their books.
+func (e *rosterEntry) sameHead(o *rosterEntry) bool {
+	return e.owner == o.owner && e.town == o.town && e.createItem == o.createItem && slices.Equal(e.skip, o.skip)
+}
+
+// bookIs reports whether e's book is the pages dwarven then common, with
+// no copy of them.
+func (e *rosterEntry) bookIs(dwarven, common []int32) bool {
+	n := len(dwarven)
+	return len(e.book) == n+len(common) && slices.Equal(e.book[:n], dwarven) && slices.Equal(e.book[n:], common)
 }
 
 // marketSellRow is a sell store's row: count units of item at price each.
@@ -231,7 +246,7 @@ func (r *StoreRegistry) setRoster(owner int32, e *rosterEntry) {
 	if had && old.same(&n) {
 		return
 	}
-	n.book = slices.Clone(n.book)
+	n.book, n.skip = slices.Clone(n.book), slices.Clone(n.skip)
 	r.board.roster[owner] = n
 	r.board.version++
 }
@@ -368,8 +383,8 @@ func (r *StoreRegistry) snapshot(since uint64, now time.Time) (marketView, bool)
 	}
 	v.handovers = slices.SortedFunc(maps.Values(b.handovers), func(a, b marketHandover) int { return cmp.Compare(a.id, b.id) })
 	for _, o := range slices.Sorted(maps.Keys(b.roster)) {
-		// An entry's book is never changed in place (setRoster), so the
-		// view shares it.
+		// An entry's book and skip are never changed in place
+		// (setRoster), so the view shares them.
 		v.roster = append(v.roster, b.roster[o])
 	}
 	return v, true

@@ -327,9 +327,10 @@ func (b *Brain) saleCalls(now time.Time) bool {
 // (#1005, docs/crafter-market.md 7.5), so a scroll sale names it with no
 // store of it open: the board town it stands in, else the board town of
 // the town nearest to it (where its trip home lands, walkHome), its Create
-// Item level and its book's recipes. It goes to the board only when it
-// changed, and off it with no Create Item or no board town; the board drops
-// it when the bot stops (StoreRegistry.leave).
+// Item level, its book's recipes and the scrolls it buys on no sale
+// (rosterSkips). It goes to the board only when it changed (the book
+// compared in place), and off it with no Create Item or no board town; the
+// board drops it when the bot stops (StoreRegistry.leave).
 func (b *Brain) publishRoster(now time.Time) {
 	r, c, self := b.cfg.Market, &b.ws, b.world.Self.ObjectID
 	if r == nil || self == 0 {
@@ -343,19 +344,41 @@ func (b *Brain) publishRoster(now time.Time) {
 		}
 	}
 	ok = ok && e.createItem > 0
+	book := &b.world.Recipes
 	if ok {
-		book := &b.world.Recipes
-		e.town, e.book = town, slices.Concat(book.Dwarven, book.Common)
+		e.town, e.skip = town, b.rosterSkips()
 	}
-	if ok == c.rostered && (!ok || c.roster.same(&e)) {
+	if ok == c.rostered && (!ok || c.roster.sameHead(&e) && c.roster.bookIs(book.Dwarven, book.Common)) {
 		return
 	}
 	if ok {
+		e.book = slices.Concat(book.Dwarven, book.Common)
 		r.setRoster(self, &e)
 	} else {
 		r.setRoster(self, nil)
 	}
 	c.roster, c.rostered = e, ok
+}
+
+// rosterSkips are the recipe scroll templates, sorted, the workshop buys on
+// no sale whatever it teaches (buysScroll): one it carries (kept for its
+// next Create Item level, spareScroll, or not yet registered) and one whose
+// registration was refused this session. Nil for none.
+func (b *Brain) rosterSkips() []int32 {
+	scrolls := b.recipeScrolls()
+	var skip []int32
+	for t, refused := range b.ws.refused {
+		if refused {
+			skip = append(skip, t)
+		}
+	}
+	for _, it := range b.world.Inventory.Items {
+		if _, ok := scrolls[it.TemplateID]; ok && it.Count > 0 {
+			skip = append(skip, it.TemplateID)
+		}
+	}
+	slices.Sort(skip)
+	return slices.Compact(skip)
 }
 
 // sessionsIdle reports whether the town spell's store sessions have nothing

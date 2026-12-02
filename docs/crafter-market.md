@@ -427,8 +427,9 @@ on bot stop (the stop path that releases store places today).
   read it for targets and the workshop list.
 - **Hand-overs** (7.4): customer, crafter, the workshops that may claim, recipe, state, claim expiry.
 - **Roster** (#1005): each workshop's entry apart from its store listings: its board town (the
-  one it stands in, else the one nearest to it, where its trip home lands), its Create Item level
-  and its book's recipes. The workshop keeps it at every rotation decision, in town and hunting,
+  one it stands in, else the one nearest to it, where its trip home lands), its Create Item level,
+  its book's recipes and the recipe scrolls it buys on no sale (one it carries or had its
+  registration refused, `rosterSkips`). The workshop keeps it at every rotation decision, in town and hunting,
   and sends it only when it changed (`publishRoster`); the board drops it when the bot stops. A
   scroll sale (7.5) names a workshop from it with no store of it open.
 - **Reads.** The board keeps a version counter; a brain copies only when the version moved and
@@ -626,7 +627,9 @@ there takes never blocks another. It names the town's workshops whose Create Ite
 one below the recipe's and that hold none of its recipes: the owners of the town's workshop
 listings that list no row of it (every workshop listing carries its Create Item level for this),
 and the board's roster entries of the town (section 6, #1005) whose book has none of them, so a
-workshop with no store open, out hunting or on the farm path, is named too.
+workshop with no store open, out hunting or on the farm path, is named too. A workshop whose
+roster entry skips the scroll (it carries one or had it refused) is named neither by its entry nor
+by its listing.
 
 A post that names a workshop with no listing in the town waits `saleRosterTTL` (20 min) instead of
 `HandoverPost`: long enough for a workshop out hunting to come and claim it. Such a workshop, seeing
