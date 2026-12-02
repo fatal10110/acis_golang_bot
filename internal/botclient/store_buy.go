@@ -28,16 +28,19 @@ type buySession struct {
 	// price, drawn when the manage list comes.
 	markup int
 	// rows are the rows the list carried, for the market board and the
-	// still-wanted counts.
+	// still-wanted counts; held the object ids the bot carried when the
+	// list named gear rows, so what came since is bought (noteBought).
 	rows []buyListed
+	held map[int32]bool
 }
 
 // buyListed is a row the buy store's list carried and how many of its
 // template the bot carried at listing: what came since is what the store
-// bought.
+// bought. gear marks a row of D-grade gear to crystallize (buyGear).
 type buyListed struct {
 	row    botwire.BuyListRow
 	atList int64
+	gear   bool
 }
 
 // wanted is how many units row l still buys at carried units of its
@@ -50,7 +53,8 @@ func (l buyListed) wanted(carried int64) int32 {
 // (docs/crafter-market.md section 5, "Which kind"): a shortfall material
 // (buyNeeds) the bot holds a unit of is listable (buyListable) and the
 // adena past the reserve floor (buyBudget) covers one unit of it at
-// BuyMarkupMax.
+// BuyMarkupMax; or D-grade gear to crystallize while Crystal D is short
+// (gearWork).
 func (b *Brain) buyWork() bool {
 	p := &b.persona.Workshop
 	if p.BuyMarkupMax <= 0 || b.cfg.Travel == nil {
@@ -62,7 +66,7 @@ func (b *Brain) buyWork() bool {
 			return true
 		}
 	}
-	return false
+	return b.gearWork(budget)
 }
 
 // buyNeeds is the shortfall of the workshop's learned targets, one craft
@@ -192,7 +196,10 @@ func (b *Brain) buyManageList(e PrivateStoreManageListBuy) {
 // template), each at the session's markup (buyPrice) for the units lacking
 // (one for a template that does not stack, as the server refuses more),
 // cut so the list's total stays within the adena past the reserve floor
-// (buyBudget): a row it cannot cover in full lists the units it covers. At
+// (buyBudget): a row it cannot cover in full lists the units it covers.
+// The rows left take, while Crystal D is short (crystalDShort), one unit of
+// each +0 candidate of D-grade gear to crystallize (buyGear) at the same
+// markup, the most valuable first, noting what the bot carries (held). At
 // most buyRowLimit rows. It keeps them for the market board.
 func (b *Brain) buyListRows() []botwire.BuyListRow {
 	m, st := b.cfg.Travel, &b.store
@@ -227,6 +234,38 @@ func (b *Brain) buyListRows() []botwire.BuyListRow {
 		st.buy.rows = append(st.buy.rows, buyListed{row: r, atList: b.carriedLoose(c.TemplateID)})
 		left -= n * int64(price)
 	}
+	st.buy.held = nil
+	if len(rows) == limit || !b.crystalDShort() {
+		return rows
+	}
+	var gear []botwire.BuyStoreItem
+	for _, c := range st.buy.candidates {
+		if c.Count > 0 && c.Enchant == 0 && need[c.TemplateID] == 0 && b.buyGear(c.TemplateID, b.buyPrice(c.TemplateID, st.buy.markup)) {
+			gear = append(gear, c)
+		}
+	}
+	slices.SortStableFunc(gear, func(x, y botwire.BuyStoreItem) int {
+		return cmp.Or(cmp.Compare(m.prices[y.TemplateID], m.prices[x.TemplateID]), cmp.Compare(x.TemplateID, y.TemplateID))
+	})
+	for _, c := range gear {
+		if len(rows) == limit {
+			break
+		}
+		price := b.buyPrice(c.TemplateID, st.buy.markup)
+		if left < int64(price) {
+			continue
+		}
+		r := botwire.BuyListRow{TemplateID: c.TemplateID, Count: 1, Price: price}
+		rows = append(rows, r)
+		st.buy.rows = append(st.buy.rows, buyListed{row: r, atList: b.carriedLoose(c.TemplateID), gear: true})
+		left -= int64(price)
+		if st.buy.held == nil {
+			st.buy.held = make(map[int32]bool, len(b.world.Inventory.Items))
+			for id := range b.world.Inventory.Items {
+				st.buy.held[id] = true
+			}
+		}
+	}
 	return rows
 }
 
@@ -241,15 +280,23 @@ func (b *Brain) buyMarketRows() []marketBuyRow {
 }
 
 // buyInventory checks the open buy store's shortfall on each
-// InventoryUpdate: once no listed template is lacking any more (buyNeeds),
-// the session ends (endSession), its quit standing the bot up.
+// InventoryUpdate, after noting the gear it bought (noteBought): once no
+// listed template is lacking any more (buyNeeds), nor a gear row still
+// wanted while Crystal D is short (crystalDShort), the session ends
+// (endSession), its quit standing the bot up.
 func (b *Brain) buyInventory() {
 	st := &b.store
 	if st.kind != storeBuy || st.step != storeOpen || b.world.Self.StoreType == 0 {
 		return
 	}
-	need := b.buyNeeds()
-	if !slices.ContainsFunc(st.buy.rows, func(l buyListed) bool { return need[l.row.TemplateID] > 0 }) {
+	b.noteBought()
+	need, short := b.buyNeeds(), b.crystalDShort()
+	if !slices.ContainsFunc(st.buy.rows, func(l buyListed) bool {
+		if l.gear {
+			return short && l.wanted(b.carriedLoose(l.row.TemplateID)) > 0
+		}
+		return need[l.row.TemplateID] > 0
+	}) {
 		b.endSession()
 	}
 }

@@ -59,6 +59,12 @@ type WorkshopPolicy struct {
 	// StorePolicy.Budget: a store lists no more products than what is left
 	// of it.
 	Budget int64
+	// ProductAge is how long a D-grade gear product the workshop crafted
+	// may stay unsold before its craft step crystallizes it for Crystal D
+	// (#948, stampProducts), counted from the first town spell step that
+	// saw it carried; a product a customer asks for on the board stays.
+	// 0 crystallizes none.
+	ProductAge time.Duration
 }
 
 // WorkshopPersona is the workshop crafter (D52, docs/crafter-market.md
@@ -70,7 +76,10 @@ type WorkshopPolicy struct {
 // gatekeeper hop. Its workshop sessions last 10-20 minutes and charge a fee
 // of 2 % of the product's reference price, at least 100 adena, its buy
 // store pays 60-80 % of a material's reference price, and its sell store
-// asks 90-120 % of a product's for up to 5000000 adena a session (D57). A
+// asks 90-120 % of a product's for up to 5000000 adena a session (D57).
+// A D-grade gear product unsold for 2 hours is crystallized (#948): two
+// rotations at the shortest, about one at the longest, so it meets one or
+// two town spells' sell sessions first. A
 // Crafter-role bot takes no part in a bot party (D26, D52). Its town
 // spell's craft step runs
 // the clan crafter's make loop with that crafter's breaker and planner values;
@@ -90,6 +99,7 @@ func WorkshopPersona() Persona {
 		Title: "Workshop", FeePercent: 2, FeeMin: 100, MPIdle: 5 * time.Minute,
 		BuyMarkupMin: 60, BuyMarkupMax: 80,
 		ProductMarkupMin: 90, ProductMarkupMax: 120, Budget: 5000000,
+		ProductAge: 2 * time.Hour,
 	}
 	p.Store.SessionMin, p.Store.SessionMax = 10*time.Minute, 20*time.Minute
 	return p
@@ -153,6 +163,12 @@ type workshopCycle struct {
 	buys workshopBuys
 	// holds is the persona's keep hook as wireWorkshop found it (keptHold).
 	holds func(*World, Item) Hold
+	// productSeen is when the town spell first saw each carried D-grade
+	// gear product, by object id, aged the ones carried ProductAge since
+	// (stampProducts); bought the objects the buy store's gear rows bought
+	// (noteBought). Both are crystallized (releasedGear).
+	productSeen  map[int32]time.Time
+	aged, bought map[int32]bool
 }
 
 // workshopKeep are the keep hook's templates (docs/crafter-market.md
@@ -725,7 +741,8 @@ func (b *Brain) crystalLoot(it Item) bool {
 // workshopHold is the workshop's keep hook (docs/crafter-market.md section
 // 2): every recipe scroll, learnable or not (one it cannot register is
 // stock to sell, D57 Q5), every material of a learned target's chain, the
-// learned targets' products until listed, and Crystal D and C
+// learned targets' products until listed or released to crystallize
+// (releasedGear), and Crystal D and C
 // (soldCrystal), which a target's chain takes or the sell store lists
 // (spareCrystals), so neither the merchant's sale (junk) nor the overweight
 // drop gives them away.
@@ -735,7 +752,7 @@ func (b *Brain) workshopHold(it Item) bool {
 	}
 	t := it.TemplateID
 	k := b.workshopKeep()
-	return soldCrystal(t) || b.recipeScroll(t) || k.materials[t] || k.products[t]
+	return soldCrystal(t) || b.recipeScroll(t) || k.materials[t] || k.products[t] && !b.releasedGear(it)
 }
 
 // workshopLearn is the workshop's recipe scroll for rule "recipe", 0 for
