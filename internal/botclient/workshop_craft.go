@@ -129,20 +129,15 @@ func (b *Brain) workshopCrystal() crystalStep {
 }
 
 // unwantedGear reports whether the workshop crystallizes gear item it
-// (docs/crafter-market.md section 1, step 2): its crystals worth more than
-// it at the Crystallize level the bot has (worthCrystallizing: D-grade from
-// the Artisan on, C-grade from the Warsmith on), and no target, sale or wear
-// wants it: not kept by the keep hook (a learned target's product or
-// material, a scroll), not wanted by the market board's demand, not the
-// gear errand's next piece to wear (wearsNext).
+// (docs/crafter-market.md section 1, step 2): gear its keep hook keeps to
+// crystallize (crystalLoot: its crystals worth more than it at the
+// Crystallize level the bot has, D-grade from the Artisan on, C-grade from
+// the Warsmith on, and no customer asking for it on the market board) that
+// nothing else keeps (keptHold: a learned target's product or material, a
+// scroll, the persona's own hook) and the gear errand does not wear next
+// (wearsNext).
 func (b *Brain) unwantedGear(it Item) bool {
-	if _, ok := b.cfg.Travel.worthCrystallizing(it.TemplateID, b.world.Skills[skillCrystallize].Level); !ok {
-		return false
-	}
-	if b.hold(it).Keep || b.wearsNext(it) {
-		return false
-	}
-	return !slices.ContainsFunc(b.board.demand, func(d marketDemand) bool { return d.item == it.TemplateID })
+	return b.crystalLoot(it) && !b.keptHold(b.world, it).Keep && !b.wearsNext(it)
 }
 
 // workshopGearRows are the stock request's withdrawal rows of the private

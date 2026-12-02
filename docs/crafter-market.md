@@ -187,7 +187,9 @@ publish (template, the most they would pay). A target needs its recipe in the bo
   wants (7.1), the keep hook and the hunt.
 
 The **keep hook** (`Persona.Holds`) keeps every recipe scroll, every material in a target chain's
-shortfall or stock, and the products until listed. Recipe scrolls it cannot register (book full,
+shortfall or stock, and the products until listed; on a workshop with Crystallize it also keeps the
+gear the craft step would crystallize (`crystalLoot`: worth more as crystals, no customer asking
+for it), so the merchant's sale of junk never takes a looted D-grade piece first (#948). Recipe scrolls it cannot register (book full,
 Create Item too low, already known) are stock to sell (Q5). Book room is the recipe limit
 `ExStorageMaxCount` carries.
 
@@ -247,7 +249,10 @@ a D target's scroll that drops in the band keeps its weight (#788).
 - **Soulshot D and Spiritshot D** are products too (#879), priced the same way. No spawned merchant
   sells D-grade or better shots, so the stores are every non-clan bot's source of them. The
   targets' candidates hold the shots no spawned merchant sells (`workshopShot`), each target
-  valued per craft (reference price × count, so 156 Soulshot D are worth 1560). Beside the
+  valued per craft (reference price × count, so 156 Soulshot D are worth 1560) times the demand weight:
+  every customer whose wielded, next or goal weapon charges a shot no spawned merchant sells
+  publishes that shot as a board demand piece (`demandShots`, #948), so the shot recipe's scroll is
+  worth one craft per asking customer, up to `RecipeValueMax`, in the hunt and on the market. Beside the
   `workshopCrafts` gear crafts, the workshop plans one craft per learned shot recipe **only when
   it holds the crystal**, carried or stored. A shot lacking its crystal is no material want at
   all: the shop errand, the buy store and the hunt never seek its crystal or ore
@@ -347,7 +352,8 @@ on bot stop (the stop path that releases store places today).
   workshop (recipe, product, fee, the crafter's Create Item and max MP). Updated on open, on each
   counted sale or order, and removed on close; each listing carries its update time.
 - **Demand.** Customers publish their gear goal pieces with the most they pay and the recipe each
-  would need; crafters read it for targets and the workshop list.
+  would need, and the workshop-made shots their weapons charge (`demandShots`, #948); crafters
+  read it for targets and the workshop list.
 - **Hand-overs** (7.4): customer, crafter, the workshops that may claim, recipe, state, claim expiry.
 - **Reads.** The board keeps a version counter; a brain copies only when the version moved and
   only where a market, trip, target or hand-over decision runs, never on every tick.

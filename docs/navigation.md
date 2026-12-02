@@ -1075,6 +1075,23 @@ world units):
   `walkBudget` cells. Only a follower swims to a destination in water: a bot left standing in
   water drowns once its breath runs out, so any other walk to a place in water stays
   unreachable, as before. A bot in water always swims out.
+- **Follower across water** (#942): the hierarchy finds a dry route of any length first, so a
+  follower whose leader stands across a river would take a far bridge (3.4x the straight line on
+  the Gludio castle river, where the swim is 1.04x). When the hierarchy routes a follow, the
+  walker weighs the swim too (`walker.swimAcross`): the follower swims when the swimming cell
+  planner's route swims within one breath (`Planner.Swim`; a swim past it falls back to a dry cell
+  route, which is not taken) and the dry route is both at least `swimDetourRatio` (1.5) times and
+  at least `swimDetourMin` (3000 units) longer than the swim; otherwise it walks dry. Lengths are
+  horizontal (`routeLength`), as the issue's probe measured them; a swim's dives are not counted.
+  A swim is never shorter than the straight line, so a dry route that does not pay against the
+  straight line skips the swim search, and a search that kept the dry route is not repeated until
+  the bot or its leader moves `swimReweigh` (1000) from where it ran (`walker.keptDry`): a moving
+  leader's follower plans again every segment. Any other walk keeps its dry route. Each follow plan
+  logs one DEBUG line `follow plan` with its kind (`dry`, `swim`, `unreachable` with the reason,
+  or `unstuck`), its length, its ratio to the straight line and the dry and swim lengths it
+  weighed (`Brain.logFollowPlan`). The hierarchy and the nav cache are unchanged.
+  `TestFollowerSwimsAcrossRiver` and `TestFollowerSwimReweighs` pin it on a river with a far
+  bridge.
 - **Out of the water** (#809): a bot in water whose walk the swimming cell planner cannot route
   within one breath swims to the nearest dry landing instead (`Brain.swimOut`:
   `RouteToNearest` with no breath limit, `walkBudget` cells), and plans on from there once it

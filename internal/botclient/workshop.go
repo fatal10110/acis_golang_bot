@@ -151,6 +151,8 @@ type workshopCycle struct {
 	sessions sessionSelector
 	// buys are the workshop's own market buys (planWorkshopWants).
 	buys workshopBuys
+	// holds is the persona's keep hook as wireWorkshop found it (keptHold).
+	holds func(*World, Item) Hold
 }
 
 // workshopKeep are the keep hook's templates (docs/crafter-market.md
@@ -681,14 +683,43 @@ func (b *Brain) wireWorkshop() {
 	b.ws.sessions.register(storeSell, b.productWork)
 	b.ws.sessions.register(storeBuy, b.buyWork)
 	b.ws.sessions.register(storeManufacture, b.manufactureWork)
-	holds := b.persona.Holds
+	b.ws.holds = b.persona.Holds
 	b.persona.Holds = func(w *World, it Item) Hold {
-		var h Hold
-		if holds != nil {
-			h = holds(w, it)
-		}
-		return Hold{Keep: h.Keep || b.workshopHold(it), NoWear: h.NoWear}
+		h := b.keptHold(w, it)
+		h.Keep = h.Keep || b.crystalLoot(it)
+		return h
 	}
+}
+
+// keptHold is the workshop's keep hook's answer for item it but for the
+// gear it keeps to crystallize (crystalLoot): the persona's own hook's
+// (ws.holds), kept as well by workshopHold.
+func (b *Brain) keptHold(w *World, it Item) Hold {
+	var h Hold
+	if b.ws.holds != nil {
+		h = b.ws.holds(w, it)
+	}
+	h.Keep = h.Keep || b.workshopHold(it)
+	return h
+}
+
+// crystalLoot reports whether the workshop's keep hook keeps gear item it
+// for the craft step to crystallize (#948): its crystals worth more than
+// it at the bot's Crystallize level (worthCrystallizing) and no customer
+// asking for it on the market board. The hook keeps it so neither the
+// merchant's sale of junk (SellAt), a store sale nor the overweight drop
+// takes the looted D-grade piece before the town spell's craft step,
+// which crystallizes it unless the gear errand wears it next
+// (unwantedGear): crystallizing is the workshop's only Crystal D source,
+// the Soulshot D craft's (docs/crafter-market.md section 4).
+func (b *Brain) crystalLoot(it Item) bool {
+	if !b.workshops() {
+		return false
+	}
+	if _, ok := b.cfg.Travel.worthCrystallizing(it.TemplateID, b.world.Skills[skillCrystallize].Level); !ok {
+		return false
+	}
+	return !slices.ContainsFunc(b.board.demand, func(d marketDemand) bool { return d.item == it.TemplateID })
 }
 
 // workshopHold is the workshop's keep hook (docs/crafter-market.md section
