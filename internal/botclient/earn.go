@@ -29,9 +29,9 @@ func indexKillValues(npcs map[int32]datapack.NPC, prices map[int32]int32) map[in
 // indexSpoilValues is what a spoiled kill of each NPC template adds in
 // adena by its SPOIL categories, priced as indexKillValues prices drops: a
 // SPOIL category rolls only on a spoiled kill (server item/reward.go
-// RollKillReward), so a spoiler's spot value (spotValues, #980) weighs it
-// by the chance its Spoil casts land (spoilKill). Templates worth nothing
-// are left out.
+// RollKillReward), so a spoiler's spot value (huntValues, spotWorth, #980)
+// weighs it by the chance its Spoil casts land (spoilKill). Templates worth
+// nothing are left out.
 func indexSpoilValues(npcs map[int32]datapack.NPC, prices map[int32]int32) map[int32]float64 {
 	return indexDropValues(npcs, prices, datapack.DropKindSpoil)
 }

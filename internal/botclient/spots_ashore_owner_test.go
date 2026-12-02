@@ -11,20 +11,18 @@ import (
 	"github.com/fatal10110/acis_golang_bot/internal/nav"
 )
 
-// TestOwnerSwimAshore starts the three bots of #809 the home run left in
+// TestOwnerSwimAshore starts two of the bots of #809 the home run left in
 // the sea off Talking Island (WaterZone.xml 17_25_water1) where they stood,
 // on the owner's data: hz509 and hz553 1640 and 1890 units of swim from the
-// nearest landing, past one breath, and hz687 at the surface 153 units over
-// the sea floor, above the zone's top, about 540 from its landing. At the
-// swim speed the bot reads (#850: about 20 in water) and the template's 50,
-// each claims a spot that fits it, swims out and walks on until it stands
-// at its spot, every segment one the server walks straight from where it
-// holds the bot: the reported position for the first, the head of the
-// previous segment's end after it
+// nearest landing, past one breath. At the swim speed the bot reads (#850:
+// about 20 in water) and the template's 50, each claims a spot that fits
+// it, swims out and walks on until it stands at its spot, every segment one
+// the server walks straight from where it holds the bot: the reported
+// position for the first, the head of the previous segment's end after it
 // (move/creature.go resolvePathLocked: CanMove, and for a swimmer a floor
-// at or below the target). hz687 also walks to gludio32_1725_01m1, the spot
-// whose walk ended "unreachable: blocked" on the home run, as the only spot
-// it may claim. It reads the owner's geodata, so it skips unless
+// at or below the target). The third, hz687, held above the zone's top
+// under a deck, the server walks as on ground and never lets out: it asks
+// /unstuck (TestOwnerWaterEscape, #972). It reads the owner's geodata, so it skips unless
 // BOT_NAV_GEODATA, BOT_NAV_GEOENGINE, BOT_NAV_GEODATA_CACHE, BOT_NAV_CACHE
 // (the nav cache built with the datapack's water) and BOT_NAV_DATAPACK (the
 // xml directory) are set.
@@ -59,8 +57,6 @@ func TestOwnerSwimAshore(t *testing.T) {
 	}{
 		{"hz509", Point{X: -78270, Y: 250063, Z: -3886}, 1, ""},
 		{"hz553", Point{X: -78014, Y: 249728, Z: -4311}, 1, ""},
-		{"hz687", Point{X: -79196, Y: 248933, Z: -3751}, 2, ""},
-		{"hz687-01m1", Point{X: -79196, Y: 248933, Z: -3751}, 2, "gludio32_1725_01m1"},
 	} {
 		pick := spots
 		if tc.spot != "" {

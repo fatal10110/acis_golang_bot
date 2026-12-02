@@ -1094,15 +1094,43 @@ world units):
   bridge.
 - **Out of the water** (#809): a bot in water whose walk the swimming cell planner cannot route
   within one breath swims to the nearest dry landing instead (`Brain.swimOut`:
-  `RouteToNearest` with no breath limit, `walkBudget` cells), and plans on from there once it
-  lands. Staying in water ends in drowning anyway, so a swim past one breath is still the way
+  `RouteToNearest` with no breath limit, `swimOutBudget` cells, five times `walkBudget`), and
+  plans on from there once it lands. Staying in water ends in drowning anyway, so a swim past one breath is still the way
   out: a drowning ends in the death and restart flow, and the long swim is logged once at INFO
   with its length and the breath. A walk lands in its destination's SCC; a bot picking a spot
   from the water (`Brain.ashore`) lands in an SCC that holds a spot within its travel, since the
   nearest landing may be a beach cut off from the rest of the island: on the owner's data the
   landing nearest hz509 of #809 (-79912,250104) holds none. `TestOwnerSwimAshore` (local only:
   `BOT_NAV_GEODATA`, `BOT_NAV_GEOENGINE`, `BOT_NAV_GEODATA_CACHE`, `BOT_NAV_CACHE`,
-  `BOT_NAV_DATAPACK`) starts the three bots of #809 where the home run left them.
+  `BOT_NAV_DATAPACK`) starts two bots of #809 where the home run left them.
+  - **Budget** (#971): the open sea off Talking Island holds no landing within `walkBudget`
+    (400,000) cells of hz950's point, and one within 2,000,000 (13 points, a 14,984-unit swim):
+    `swimOutBudget` is 2,000,000. Such a search takes about two seconds of one core on the
+    owner's box and allocates about 0.2-0.25 GB of scratch (pprof `alloc_space` on
+    `TestOwnerWaterEscape`), which the planner does not keep past 32 MB: `swimOutGate` runs one
+    search at a time in the process, so bots in water at once (a swarm restarted in open sea)
+    hold one search's scratch inside the swarm's `GOMEMLIMIT` of 1 GiB (docs/home.md), each
+    waiting about two seconds per search ahead of it. The last search run with no avoided columns
+    is kept with its standing point and what it looked for (`walker.out`, `swimFor`): the walk to
+    the spot the pick swam out to takes the pick's route again when its landing suits the walk,
+    and a search that found nothing is not run again from the same point for the same caller (the
+    pick, or a walk to the same destination); another caller's search still runs.
+  - **No landing in reach** (#971): a pick from water with no landing in reach claims nothing
+    and names the case (`no spot: in water, no landing in reach`, `spotState.adrift`). With no
+    spot there is no walk, so the spot rule gets the bot out itself (`Brain.leaveWater`): it reads
+    a Scroll of Escape when it carries one and nothing attacks it, once until its next teleport,
+    then asks `/unstuck` under the walker's breaker and petition refusal, and holds while either
+    runs. Each logs one INFO line naming the case. A bot whose swim speed is not in yet is not
+    adrift: its pick looks again.
+  - **Held above the water** (#972): the server swims a player only while the zone holds the
+    height it holds it at. hz687 stood at -3751 over the river NE of Talking Island Village,
+    between the sea floor at -3904 and a deck at -3568, above the zone's top (-3779). The server
+    stepped it as on ground from there: each step's height is the layer nearest 16 above it, the
+    deck, which `CanMove` refuses, so every move ended at its start (acis_golang#5637). The walker
+    plans from the floor under the bot, so it swims out only while the zone also holds the
+    server's height (`Self.Position`); a bot held above it on isolated ground asks `/unstuck`
+    (Recovery, below). `TestOwnerWaterEscape` (local only, the same variables) starts hz687 and
+    hz950 of #971 where the home run left them.
 - **Clicks** (#884): the server walks an attack approach or a pick-up straight, unchecked, so the
   bot sends one only when that line ends dry and swims no longer than `Swim` on the way
   (`walker.wetLine` in `lineOpen` and `pickUpOpen`, measured as `LongestSwim` measures a route).
@@ -1350,6 +1378,12 @@ unreachable (with a reason).
     the whole rest of the segment, as before #307. The route's own start and goal columns stay
     allowed; a new destination clears the set. When the set cuts every way, the walk ends
     unreachable as blocked.
+  - **Pinned** (#972): when a walk ends blocked and its last refused segment stopped at its start
+    (the server never moved the bot), the walker counts it against that standing point
+    (`walker.pinned`, which outlives the walk). The `walkPinnedWalks`-th (3) such walk in a row
+    at the same point does not end unreachable: it plans again into `/unstuck` (Recovery). A
+    segment the server walks, a blocked stop away from the segment's start, or the bot's teleport
+    clears the count, so a walk that progresses still replans around its blocked stops as above.
   - A `MoveToLocation` answering the bot's click with another destination is a **desync**. The
     server routed or truncated, so the bot's geodata or door state differs from the server's. The
     walker counts `nav_desync_total`, logs the segment (from, to) with the server's origin and
@@ -1433,8 +1467,11 @@ unreachable (with a reason).
   - A bot standing on one-way-out ground first drops, with one checked route, into an abstract
     SCC it reaches: one search outward in path-cost order (`Planner.RouteToNearest`, at most the
     walk's budget) lands on the first click target within 32 cells of the bot in such an SCC.
-  - `/unstuck` is kept for isolated ground only, which reaches no abstract SCC (a closed pit, the
-    restart area of acis_golang#5412).
+  - `/unstuck` is kept for a bot no route leaves: isolated ground, which reaches no abstract SCC
+    (a closed pit, the restart area of acis_golang#5412), ground in water the bot cannot swim out
+    of (no landing within `swimOutBudget`, or held above the zone, #972), and a standing point
+    where walks keep ending pinned (above). Each ask logs one INFO line `walk asks /unstuck` with
+    the standing point, the reason and the pinned walk count.
     The server's recall is a five-minute cast; the walker holds every walk while it runs.
     A refused or cut-short recall is asked again `escapeRetry` (30 s) after the ask or the cast's
     end, at most three times in ten minutes; a recall that lands stops the asks for ten minutes
@@ -1575,8 +1612,8 @@ geodata is committed here, and CI never sees it.**
   - another destination counts a desync, or a door replan on a door segment;
   - no move during the bot's own swing or cast;
   - the watchdog;
-  - a bot on one-way-out ground drops into the nearest SCC, and only one on isolated ground uses
-    `/unstuck`.
+  - a bot on one-way-out ground drops into the nearest SCC, and only one on isolated ground (or
+    pinned, #972) uses `/unstuck`.
 - **Consumers**: today's rule tests rewritten against a nav built from the synthetic regions, so
   they no longer pin heuristics.
 - **e2e** against the live server (`docs/e2e-live.md`), with the owner's geodata:
