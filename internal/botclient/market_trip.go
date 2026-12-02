@@ -331,16 +331,44 @@ func (b *Brain) publishDemand(now time.Time) {
 
 // demandPieces are the gear goal's pieces (gearGoal) as board demand: the
 // most the bot pays for each (marketCap) and the recipe that makes it
-// (recipeFor). A piece with no cap is left out: no store sells it to the
-// bot.
+// (recipeFor), then the shots the workshops craft for its weapons
+// (demandShots) the same way. A piece with no cap is left out: no store
+// sells it to the bot.
 func (b *Brain) demandPieces() []demandPiece {
 	goal, _ := b.gearGoal()
 	var out []demandPiece
-	for _, id := range goal {
+	for _, id := range slices.Concat(goal, b.demandShots(goal)) {
 		if most, ok := b.marketCap(id, 0); ok && most > 0 {
 			out = append(out, demandPiece{item: id, most: most, recipe: b.recipeFor(id)})
 		}
 	}
+	return out
+}
+
+// demandShots are the shot templates the bot asks the workshops for
+// (#948), lowest first: per weapon it wields or wears next (shotWeapons)
+// and per weapon of its gear goal, the shots it charges (shotsFor) that a
+// workshop crafts (workshopShot: no spawned merchant sells them) and a
+// recipe makes. Each such customer adds one to the shot's demand weight
+// (workshopGear), so the workshops value its recipe by the fighters that
+// need it, not by one craft's 156 shots: the scroll's worth in the hunt
+// and on the market (recipeWorth) grows with them.
+func (b *Brain) demandShots(goal []int32) []int32 {
+	ws := b.shotWeapons()
+	for _, id := range goal {
+		if w, ok := b.cfg.Travel.weapons[id]; ok {
+			ws = append(ws, w)
+		}
+	}
+	var out []int32
+	for _, w := range ws {
+		for _, id := range b.shotsFor(w) {
+			if !slices.Contains(out, id) && b.workshopShot(id) && b.recipeFor(id) != 0 {
+				out = append(out, id)
+			}
+		}
+	}
+	slices.Sort(out)
 	return out
 }
 
