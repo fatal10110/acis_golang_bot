@@ -301,7 +301,8 @@ func (b *Brain) noteShopBuy(rows []buyRow) {
 	}
 }
 
-// noteShopGear marks bought, on an InventoryUpdate, the carried objects of
+// noteShopGear marks bought, on an ItemList (the server's answer to the
+// buy) or an InventoryUpdate, the carried objects of
 // the shop errand's crystalGearWants purchase (noteShopBuy) the bot did not
 // carry when it sent it: the craft step crystallizes them (releasedGear)
 // even when their template is a product, and the gear errand never wears

@@ -217,7 +217,10 @@ func TestDualPurchases(t *testing.T) {
 			var swords int32
 			for _, r := range b.buyRows(l) {
 				if r.Item == artisansSword {
-					swords = r.Count
+					if r.Count != 1 {
+						t.Fatalf("buyRows row %+v, want a row a sword (non-stackable)", r)
+					}
+					swords += r.Count
 				}
 			}
 			if swords != tt.swords {

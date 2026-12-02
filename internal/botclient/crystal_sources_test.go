@@ -160,9 +160,16 @@ func TestShopGearCrystallized(t *testing.T) {
 		t.Fatalf("buyRows = %+v, want one pair of boots", rows)
 	}
 	b.noteShopBuy(rows)
+	// The server answers the RequestBuyItem with an ItemList
+	// (network/merchant.go), which drains the queued InventoryUpdate.
 	got := Item{ObjectID: 950, TemplateID: csBoots, Count: 1, BodySlot: partFeet}
-	b.world.Apply(InventoryUpdate{Changes: []ItemChange{{State: ItemAdded, Item: got}}}, t0)
-	b.noteShopGear()
+	items := []Item{got}
+	for _, it := range b.world.Inventory.Items {
+		items = append(items, it)
+	}
+	if err := b.handle([]Event{ItemList{Items: items}}, t0); err != nil {
+		t.Fatal(err)
+	}
 	if !b.ws.bought[got.ObjectID] || b.ws.bought[own.ObjectID] {
 		t.Fatalf("bought %v, want only the piece the merchant sold, %d", b.ws.bought, got.ObjectID)
 	}
@@ -310,6 +317,19 @@ func TestCrystalCBatch(t *testing.T) {
 			if swords != tt.swords {
 				t.Fatalf("exchangeWants buy %d swords, want %d", swords, tt.swords)
 			}
+			if tt.swords > 0 {
+				// The merchant's rows: a row a sword (non-stackable).
+				shop := BuyList{Money: b.carried(adenaID), ListID: 1, Items: []ShopItem{{TemplateID: o.gear[0], Price: b.cfg.Travel.cheapest[o.gear[0]]}}}
+				var rows []buyRow
+				for _, r := range b.buyRows(shop) {
+					if r.Item == o.gear[0] {
+						rows = append(rows, r)
+					}
+				}
+				if len(rows) != int(tt.swords) || slices.ContainsFunc(rows, func(r buyRow) bool { return r.Count != 1 }) {
+					t.Fatalf("buyRows swords %+v, want %d rows of one", rows, tt.swords)
+				}
+			}
 			if got := b.crystalGearWants(); !slices.Equal(got, tt.gear) {
 				t.Fatalf("crystalGearWants = %+v, want %+v", got, tt.gear)
 			}
@@ -363,5 +383,44 @@ func TestCrystalExchangeDatapack(t *testing.T) {
 	}
 	if g := b.crystalGearWants(); len(g) != 1 || g[0].Count != 2 || g[0].Item != dLeatherBoots && g[0].Item != dLeatherGloves {
 		t.Fatalf("crystalGearWants = %+v, want two 38-crystal pieces for the 54 Crystal D", g)
+	}
+}
+
+// TestBuyRowsPiecesOneARow (#981, #982): the server refuses a buy row of
+// more than one of a non-stackable item (merchant.Service.Buy,
+// BuyQuantityExceeded), so the shop errand buys the gear to crystallize
+// and the batch's swords a row a piece, never a row of two.
+func TestBuyRowsPiecesOneARow(t *testing.T) {
+	tests := []struct {
+		name  string
+		setup func(b *Brain)
+		items []ShopItem
+		item  int32
+		want  int
+	}{
+		{
+			name: "two pairs of boots to crystallize", setup: func(b *Brain) { takeShotCrystals(b, 40) },
+			items: []ShopItem{{TemplateID: csBoots, Price: 22990}}, item: csBoots, want: 2,
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			b := crystalSourceBrain(t, 1)
+			tt.setup(b)
+			b.planWorkshopWants(t0)
+			rows := b.buyRows(BuyList{Money: 1000000, ListID: 1, Items: tt.items})
+			n := 0
+			for _, r := range rows {
+				if b.piece(r.Item) && r.Count != 1 {
+					t.Fatalf("buyRows = %+v, want a row a piece", rows)
+				}
+				if r.Item == tt.item {
+					n++
+				}
+			}
+			if n != tt.want {
+				t.Fatalf("buyRows = %+v, want %d rows of %d", rows, tt.want, tt.item)
+			}
+		})
 	}
 }
