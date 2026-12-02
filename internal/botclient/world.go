@@ -805,6 +805,7 @@ func (w *World) Apply(ev Event, now time.Time) {
 	case NPCInfo:
 		w.applyNPCInfo(e, now)
 	case MoveToLocation:
+		w.servitorWalks(e, now)
 		if e.ObjectID == w.Self.ObjectID {
 			w.Self.move = w.Self.moved(now, e.Origin, e.Dest)
 		} else if m := w.motionOf(e.ObjectID); m != nil {
@@ -896,7 +897,7 @@ func (w *World) Apply(ev Event, now time.Time) {
 		w.servitorAttack(e, now)
 		w.applyAttack(e, now)
 	case PetInfo, PetStatusUpdate, PetDelete, SetSummonRemainTime:
-		w.applyServitor(e)
+		w.applyServitor(e, now)
 	case MagicSkillUse:
 		w.applyMagicSkillUse(e, now)
 	case MagicSkillCanceled:

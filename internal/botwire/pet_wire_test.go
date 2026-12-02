@@ -163,19 +163,19 @@ func TestPetDecoders(t *testing.T) {
 			SummonType: SummonServitor, ObjectID: 0x10000123, TemplateID: 14111,
 			Pos: Point{82000, 148000, -3400}, PAtkSpd: 278, CollisionRadius: 11.5, InCombat: true,
 			CurHP: 1200, MaxHP: 1500, CurMP: 300, MaxMP: 450, Level: 40,
-			PAtk: 401, PDef: 402, MAtk: 403, MDef: 404, AbnormalMask: 0x2010,
+			PAtk: 401, PDef: 402, MAtk: 403, MDef: 404, AbnormalMask: 0x2010, MoveSpeed: 408,
 		}},
 		{"PetInfo of a dead servitor, no names", petInfoPacket(dead), PetInfo{
 			SummonType: SummonServitor, ObjectID: 0x10000123, TemplateID: 14111,
 			Pos: Point{82000, 148000, -3400}, PAtkSpd: 278, CollisionRadius: 11.5, Dead: true,
 			CurHP: 1200, MaxHP: 1500, CurMP: 300, MaxMP: 450, Level: 40,
-			PAtk: 401, PDef: 402, MAtk: 403, MDef: 404, AbnormalMask: 0x2010,
+			PAtk: 401, PDef: 402, MAtk: 403, MDef: 404, AbnormalMask: 0x2010, MoveSpeed: 408,
 		}},
 		{"PetInfo of a pet", petInfoPacket(pet), PetInfo{
 			SummonType: SummonPet, ObjectID: 0x10000123, TemplateID: 14111,
 			Pos: Point{82000, 148000, -3400}, PAtkSpd: 278, CollisionRadius: 11.5, InCombat: true,
 			CurHP: 1200, MaxHP: 1500, CurMP: 300, MaxMP: 450, Level: 40,
-			PAtk: 401, PDef: 402, MAtk: 403, MDef: 404, AbnormalMask: 0x2010,
+			PAtk: 401, PDef: 402, MAtk: 403, MDef: 404, AbnormalMask: 0x2010, MoveSpeed: 408,
 		}},
 		{"PetStatusUpdate", petStatusUpdatePacket(testServitor), PetStatusUpdate{
 			SummonType: SummonServitor, ObjectID: 0x10000123, Pos: Point{82000, 148000, -3400},
