@@ -157,7 +157,7 @@ Read in the Go server on 2026-11-23; every design choice below rests on these.
 | Armor kind of a `using kind` condition | A chest piece counts its armor kind only while the legs are of the same kind, and the legs likewise; a full-body armor counts alone. Mixed or half-worn armor is of no kind, so a robe top over light legs is not `MAGIC` and triggers Spellcraft. | `skill/conditions/compile.go:61-62`, `conditions/skill.go:17-24`, `model/itemcontainer/inventory.go:751-755,790-802` |
 | Wrong weapon for `weaponsAllowed` | `RequestMagicSkillUse` is answered SystemMessage 113 (S1 cannot be used) with no `ActionFailed`. The bot's `castRefused` already holds the skill 10 s on 113, so an ungated step would cost 10 s of that skill each try. | `model/actor/cast/conditions.go:112-118`, `network/magic_skill.go:380-395,867-868` |
 | Blow land rate | `baseLandRate × 2 × DEX bonus × blow rate × position`, position 1.15 behind, 1.1 side, 1.0 front, capped at 800 per mille. Mortal Blow's base rate is 200. Position adds at most 15 %, so the bot does not walk behind a target. | `skill/formulas/damage.go:195-213`, `skills/0000-0099.xml:352` |
-| Physical damage | Melee `pAtk × mods × 77 / pDef`, ×2 with a soulshot; skill `(pAtk × ss + power) × mods × 77 / pDef`, ss 2.04; critical ×2. | `skill/formulas/damage.go:71-79,148-153` |
+| Physical damage | Melee `pAtk × mods × 77 / pDef`, ×2 with a soulshot; skill `(pAtk × ss + power) × mods × 77 / pDef`, ss 2.04; critical ×2. A blow `(pAtk × ss + power) × mods × 77 / pDef`, ss 2, at least 1, ×2 on its critical; on a player it divides by 70 and takes `pvpPhysSkillsDmg`. A physical skill's reuse runs on attack speed; the bot swings its weapon while the skill is on reuse. | `skill/formulas/damage.go:71-79,148-153,219-240`, `creature/formula.go` ResolveBlowInput |
 | Magic damage | `91 × sqrt(mAtk × shot) / mDef × power`, shot 2 for a spiritshot and 4 for a blessed one; magic critical ×4. M.Atk counts by its square root. | `skill/formulas/damage.go:313-328` |
 | Spoil | Success SystemMessage 612; 357 when the monster is already spoiled by anyone, the bot included, so a 357 on a monster the bot has no 612 for means another spoiler; 139 is the generic "S1 resisted your S2", sent for any resisted skill, so it is matched to the Spoil cast in flight. The spoiler's id marks the monster; its spoil drops roll at death. | `handler/skill/spoil.go:27-69`, `model/item/spoil.go:55`, `model/item/reward.go:33-48` |
 | Sweep window | A corpse decays after its template `corpseTime` (default 7 s), doubled for a spoiled one; the spoil flag also lifts the corpse-too-old check. | `model/actor/npc/hostile_rewards.go:121-133`, `handler/target/target_predicates.go:63-78` |
@@ -215,7 +215,8 @@ its MP for its heals). A step marked "undead" (`Step.Undead`, #978) goes only on
 a template whose race skill is 4290 (the server's `npc.RaceUndead`); the server refuses a skill
 of target `UNDEAD` on any other living target (`cast_rejection.go` `undeadCastRejection`). The
 spot, party and gear models never price an undead step (`killAttack`), and the PvP order leaves
-it out.
+it out. They price a physical step with the melee hits that fit in its reuse (#1000): the rotation
+ends in melee, so the bot swings while the skill is on reuse.
 
 Column 5: a sustain skill cast on the enemy (Drain Health, Vampiric Touch, Life Drain) is a step
 ranked first among the attacks while its `S<` gate passes; it does not use up the opener. A
@@ -319,27 +320,29 @@ a tank with Holy Blessing known (gearRole).
   more HP than its STR adds, in either role, and it is model-chosen (TH, PW and AW take Mithril
   Light). Against a harmless target its STR gains for the Damage builds of HK, SR, PR and TY (TY's
   with its own row, #633; PR's since its Drain Health under 60 % HP is passed over for Stunning
-  Shot, #676); for TH, PW and AW's (their rows, #631) and every Support build (a tank), it is
-  model-chosen.
+  Shot, #676), and of TH and PW (their Deadly Blow is priced with the melee hits in its reuse,
+  #1000); for AW's (its row, #631, opens with Drain Health, a magic drain) and every Support build
+  (a tank), it is model-chosen.
 - TH, PW, AW, Plated Leather or Mithril Light (#983, owner option c: teach the model, keep the
   winner). The model prices TH and PW's first damage step at 40, Deadly Blow (power 1176,
   `baseLandRate` 200, no `baseCritRate`), as a blow: its landing roll on DEX and its damage on P.Atk
-  plus the power; AW's is Drain Health, a magic drain. Naked, the bots' P.Atk is a sliver of the
-  power and Plated Leather's STR stays under the tie-break. With a Crystal Dagger in the Damage
-  role, as a value fraction of the naked bot's: against a harmless target Plated Leather gains
-  0.033 (TH) and 0.028 (PW), 0.00003 (AW); against the reference monster Plated Leather gains
-  0.0004 (TH), −0.0007 (PW), −0.085 (AW) and Mithril Light 0.044, 0.050 and 0.309. The bot compares
-  sets against the reference monster, so Mithril Light wins and the rows name it first
-  (`TestRowDaggerSetsArmed`, `TestRow<ID>SetValue`).
+  plus the power, with the melee hits that fit in its 11 s reuse (#1000); AW's is Drain Health, a
+  magic drain. Naked, Plated Leather's STR gains 0.011 for TH and PW against a harmless target, the
+  melee hits in the reuse growing with P.Atk. With a Crystal Dagger in the Damage role, as a value
+  fraction of the naked bot's: against a harmless target Plated Leather gains 0.499 (TH) and 0.443
+  (PW), 0.00003 (AW); against the reference monster Plated Leather gains 0.148 (TH), 0.133 (PW),
+  −0.085 (AW) and Mithril Light 0.164, 0.174 and 0.309. The bot compares sets against the reference
+  monster, so Mithril Light wins and the rows name it first (`TestRowDaggerSetsArmed`,
+  `TestRow<ID>SetValue`).
 - SN and SG, Demon: its -270 max HP and -1 WIT lose value against the reference monster in either
   role, and Karmian's cast speed outranks its +4 INT at 40, 52 and 60, at every max HP, naked or
   with a C-grade magic weapon, so Demon is model-chosen and the rows name Karmian (#676: the rule
   "Demon once max HP covers the loss, over 810" is dropped, not hand-coded). The server shortens a
   nuke's reuse by cast speed as it does its cast time (`cast/controller.go` buildPlan), so a
-  reuse-bound Prominence casts more often with Karmian, while -1 WIT takes back 5 % of the cast
-  speed that +4 INT's 8 % damage would add. The sorcerer's and the spellhowler's model attacks are
-  Prominence and Hurricane: their Vampiric Touch and Claw, cast only under an HP threshold, are
-  passed over (Design section 3, Value).
+  reuse-bound Prominence casts more often with Karmian (a magic skill leaves no melee in its reuse
+  to the model), while -1 WIT takes back 5 % of the cast speed that +4 INT's 8 % damage would add.
+  The sorcerer's and the spellhowler's model attacks are Prominence and Hurricane: their Vampiric
+  Touch and Claw, cast only under an HP threshold, are passed over (Design section 3, Value).
 - SN, SG, SH and WC, Karmian, Support: the build is a tank, whose P. Def gain counts against the
   reference monster; against a harmless target the set is model-chosen. WC's Damage build: the same.
 - BI, PP, EE and SE, Divine and Karmian: they gain in both roles against either target (at 40 the
@@ -697,7 +700,12 @@ behavior").
   PhysicalSkillCrit); a blow (`BLOW`: Deadly Blow, Backstab) lands on its `baseLandRate`×2×DEX
   bonus per mille, at most 800, from the target's front where a monster fighting the bot faces it,
   and deals (P.Atk + power)×77/P.Def (`formulas/damage.go` BlowSucceeds, BlowDamage), nothing when
-  it misses (#983). Cast speed shortens a magic cast's
+  it misses (#983). A physical skill whose reuse, scaled by attack speed, outlasts its cast time
+  leaves the bot swinging its weapon until the skill is ready again: each period is the cast plus
+  the melee hits that fit in the rest of the reuse at the attack interval, counted fractionally,
+  each weighed by hit rate and critical rate and charged with the same shot (#1000; the kits end
+  every rotation in melee). A magic skill and a skill whose cast time covers its reuse are priced
+  alone, and the MP a kill takes counts the casts only. Cast speed shortens a magic cast's
   reuse as it does its cast time (`cast/controller.go` buildPlan, unless the skill's reuse is
   static), so it counts for a reuse-bound nuke too. A role's weights are persona defaults (D6).
 

@@ -95,23 +95,27 @@ func platedLeatherVerdicts(strDamage bool) [][]setGain {
 
 var mithrilLightVerdicts = bothRoles(setMithrilLight, false, true)
 
-// TestRowTHSetValue: Mithril Light, Plated Leather model-chosen (kit:
-// TH's). With blows and skill criticals in the model (#983, owner option
-// c) Mithril Light still gains more against the reference monster, armed
-// too (TestRowDaggerSetsArmed), so the bot keeps it.
+// TestRowTHSetValue: Mithril Light (kit: TH's). With blows and skill
+// criticals in the model (#983, owner option c) Mithril Light still gains
+// more against the reference monster, armed too (TestRowDaggerSetsArmed),
+// so the bot keeps it. With the melee hits in Deadly Blow's reuse in the
+// model (#1000), Plated Leather's STR gains against a harmless target in
+// the Damage role, as HK's does.
 func TestRowTHSetValue(t *testing.T) {
-	checkSecondSets(t, 8, append(platedLeatherVerdicts(false), mithrilLightVerdicts)...)
+	checkSecondSets(t, 8, append(platedLeatherVerdicts(true), mithrilLightVerdicts)...)
 }
 
 // TestRowHKSetValue: Plated Leather (kit: HK's).
 func TestRowHKSetValue(t *testing.T) { checkSecondSets(t, 9, platedLeatherVerdicts(true)...) }
 
-// TestRowPWSetValue: Mithril Light, Plated Leather model-chosen (kit:
-// PW's). With blows and skill criticals in the model (#983, owner option
-// c) Mithril Light still gains more against the reference monster, armed
-// too (TestRowDaggerSetsArmed), so the bot keeps it.
+// TestRowPWSetValue: Mithril Light (kit: PW's). With blows and skill
+// criticals in the model (#983, owner option c) Mithril Light still gains
+// more against the reference monster, armed too (TestRowDaggerSetsArmed),
+// so the bot keeps it. With the melee hits in Deadly Blow's reuse in the
+// model (#1000), Plated Leather's STR gains against a harmless target in
+// the Damage role, as HK's does.
 func TestRowPWSetValue(t *testing.T) {
-	checkSecondSets(t, 23, append(platedLeatherVerdicts(false), mithrilLightVerdicts)...)
+	checkSecondSets(t, 23, append(platedLeatherVerdicts(true), mithrilLightVerdicts)...)
 }
 
 // TestRowSRSetValue: Plated Leather (kit: SR's).

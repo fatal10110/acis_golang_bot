@@ -52,11 +52,13 @@ func TestBlowDamage(t *testing.T) {
 
 // TestTimeToKillSkills checks a physical skill's kill time with its
 // critical and a blow's with its landing roll: STR speeds a skill that
-// crits, DEX a blow, and a blow that never lands never kills.
+// crits, DEX a blow, and a blow that never lands never kills. Each skill's
+// cast time is its reuse, so no melee hit fits between two casts and the
+// skill is priced alone (skillmelee_test.go prices the reuse gap).
 func TestTimeToKillSkills(t *testing.T) {
 	target := Profile{MaxHP: 5060, PDef: 77}
-	blow := Attack{Blow: true, Power: 1000, LandRate: 200, HitTime: time.Second, Reuse: 10 * time.Second}
-	strike := Attack{Power: 100, CritRate: 15, HitTime: time.Second, Reuse: 10 * time.Second}
+	blow := Attack{Blow: true, Power: 1000, LandRate: 200, HitTime: 10 * time.Second, Reuse: 10 * time.Second}
+	strike := Attack{Power: 100, CritRate: 15, HitTime: 10 * time.Second, Reuse: 10 * time.Second}
 	tests := []struct {
 		name   string
 		p      Profile
@@ -67,11 +69,11 @@ func TestTimeToKillSkills(t *testing.T) {
 		// 1100 landing 46 %: 506 a cast, 10 casts 10 s apart.
 		{"blow", Profile{PAtk: 100, PAtkSpd: 333, DEX: 35}, blow, target, 100 * time.Second},
 		// a blow with no landing rate.
-		{"blow never lands", Profile{PAtk: 100, PAtkSpd: 333, DEX: 35}, Attack{Blow: true, Power: 1000, Reuse: 10 * time.Second}, target, never},
+		{"blow never lands", Profile{PAtk: 100, PAtkSpd: 333, DEX: 35}, Attack{Blow: true, Power: 1000, HitTime: 10 * time.Second, Reuse: 10 * time.Second}, target, never},
 		// 200 critical 18 %: 236 a cast, 10 casts.
 		{"skill critical", Profile{PAtk: 100, PAtkSpd: 333, STR: 40}, strike, Profile{MaxHP: 2360, PDef: 77}, 100 * time.Second},
 		// no critical rate: 200 a cast.
-		{"skill no critical", Profile{PAtk: 100, PAtkSpd: 333, STR: 40}, Attack{Power: 100, HitTime: time.Second, Reuse: 10 * time.Second}, Profile{MaxHP: 2000, PDef: 77}, 100 * time.Second},
+		{"skill no critical", Profile{PAtk: 100, PAtkSpd: 333, STR: 40}, Attack{Power: 100, HitTime: 10 * time.Second, Reuse: 10 * time.Second}, Profile{MaxHP: 2000, PDef: 77}, 100 * time.Second},
 	}
 	for _, tt := range tests {
 		got := TimeToKill(tt.p, tt.a, tt.target)

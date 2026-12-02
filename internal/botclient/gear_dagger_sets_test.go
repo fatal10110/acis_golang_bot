@@ -55,15 +55,15 @@ const crystalDagger int32 = 228
 // model's blows and skill criticals (#983, owner option c), against the
 // shipped datapack at 40 with a Crystal Dagger worn, in the Damage role:
 // Plated Leather's +4 STR gains against a harmless target for TH and PW
-// (Deadly Blow's damage grows with P. Atk), but against the level's
-// reference monster Mithril Light's +4 evasion gains more for TH, PW and
-// AW, so the bots keep Mithril Light. AW's first damage step at 40 is
+// (Deadly Blow's damage and the melee hits in its reuse grow with P. Atk),
+// but against the level's reference monster Mithril Light's +4 evasion
+// gains more for TH, PW and AW, so the bots keep Mithril Light. AW's first damage step at 40 is
 // Drain Health (magic), which no STR speeds.
 //
-// The re-run numbers (wardrobe score gain, TH / PW / AW): against the
-// reference monster Plated Leather 0.0004 / -0.0007 / -0.085 and Mithril
-// Light 0.044 / 0.050 / 0.309; against a harmless target Plated Leather
-// 0.033 / 0.028 / 0.00003.
+// The re-run numbers with the melee hits in Deadly Blow's reuse (#1000;
+// wardrobe score gain, TH / PW / AW): against the reference monster Plated
+// Leather 0.148 / 0.133 / -0.085 and Mithril Light 0.164 / 0.174 / 0.309;
+// against a harmless target Plated Leather 0.499 / 0.443 / 0.00003.
 func TestRowDaggerSetsArmed(t *testing.T) {
 	for _, class := range []int32{8, 23, 36} {
 		plated := shippedSetBonusArmed(t, class, 40, RoleDamage, setPlatedLeather, false, 0, crystalDagger)
