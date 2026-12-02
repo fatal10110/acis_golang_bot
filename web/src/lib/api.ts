@@ -53,7 +53,7 @@ export const api = {
   setLoginSpacing: (ms: number) => request<Answer>("POST", "/api/login-spacing", { ms }),
   settings: () => request<Settings>("GET", "/api/settings"),
   /** setSettings saves the settings patch names, keyed by setting name, and answers every setting. */
-  setSettings: (patch: Record<string, number | boolean | number[]>) => request<Settings>("POST", "/api/settings", patch),
+  setSettings: (patch: Record<string, number | boolean | number[] | string>) => request<Settings>("POST", "/api/settings", patch),
   /** findPlayer resolves a character name to the object id of a player an online bot has in sight. */
   findPlayer: (name: string) => request<FoundPlayer>("GET", `/api/players/find?name=${encodeURIComponent(name)}`),
   parties: () => request<Parties>("GET", "/api/parties"),

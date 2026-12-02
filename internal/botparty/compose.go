@@ -34,7 +34,8 @@ func (pl *planner) size() int { return min(max(pl.p.Size, 2), MaxSize) }
 func carries(g *group, c *Candidate) bool { return c.Stranded && c.Level < g.lead.Level }
 
 // fits reports c a member of g: in its leader's town within MaxTravel, within Band of every bot
-// member (MaxSpread for one g carries: the party's exp band), banned with none.
+// member (MaxSpread for one g carries: the party's exp band), banned with none, and counted in a
+// kill's share by the XPCutoff with every bot member of g, as each of them stays (#1007).
 func (pl *planner) fits(g *group, c *Candidate) bool {
 	if c.Town == nil || g.lead.Town == nil || *c.Town != *g.lead.Town {
 		return false
@@ -57,7 +58,7 @@ func (pl *planner) fits(g *group, c *Candidate) bool {
 			return false
 		}
 	}
-	return true
+	return pl.p.XPCutoff.Counts(append(slices.Clone(g.levels), c.Level))
 }
 
 // nearest is the candidate of pool that is unused, wanted and fits g, nil for none: one g carries

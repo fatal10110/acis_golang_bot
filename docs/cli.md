@@ -142,9 +142,11 @@ Used by `swarm` and `ui`; they tune the bot party organizer
 | Flag | Default | Meaning |
 | --- | --- | --- |
 | `-party-band N` | `3` | Most levels apart the bot members of a forming bot party may be; 0 to `-party-max-spread`. |
-| `-party-max-spread N` | `5` | Most levels apart the bot members of a bot party may be before it breaks as `level spread`, and how far below its members a party carries a stranded bot; `-party-band` to 80. Past 5 a party finds no spot that fits it yet and breaks on `NoSpotFor` (#1007). |
+| `-party-max-spread N` | `5` | Most levels apart the bot members of a bot party may be before it breaks as `level spread`, and how far below its members a party carries a stranded bot; `-party-band` to 80. Past 5 the leader takes the spots safe for its lowest member, ranked by the exp an hour the server's falloff leaves the party (#1007). |
+| `-party-xp-cutoff C` | `level 20` | The game server's party exp cutoff (`players.properties` `PartyXpCutoffMethod` with `PartyXpCutoffLevel` or `PartyXpCutoffPercent`): `none`, `auto`, `level N` (0 to 80) or `percentage P` (0 to 100). No auto party is formed or kept with a bot member it leaves out of a kill's share; such a party breaks as `xp cutoff` (#1007). Set it to the server's: the default is the server's default. |
 
-A band over the spread, a negative band or a spread over 80 is refused at start. Under `bots ui`
+A band over the spread, a negative band, a spread over 80 or a cutoff the server does not name is
+refused at start. Under `bots ui`
 the Settings page can change both while the bots run (see [`bots ui`](#bots-ui), Settings).
 
 ### Diagnostics
@@ -288,7 +290,9 @@ the bots run, each inside its flag's bounds: `-commanders`, `-gm-min-level`, `-m
   new spawns (lowering it logs no bot out); the store limits to new stores (lowering them closes no
   store); the budgets and `-servitor-lines` on each bot's next session; the party band and spread
   on the next party pass (every 30 s), which breaks every auto party over a lowered spread as
-  `level spread` and forms with the new band (a band change breaks no party). As with the flag,
+  `level spread` and forms with the new band (a band change breaks no party); the party xp cutoff
+  on the next party pass too, which breaks every auto party with a bot member a stricter one leaves
+  out as `xp cutoff`. As with the flag,
   `-stores-per-town` under 2 keeps no place for a workshop: other stores may then fill a town.
 - Every change is logged at Info with the old and new value. No path, address or secret is a
   setting.

@@ -7,11 +7,12 @@ import (
 
 // TestPlanSpreadSettings checks grouping on a Band and MaxSpread changed from the defaults
 // (#1006): MaxSpread 25 lets a group carry a stranded candidate 21 levels below its leader, the
-// defaults and MaxSpread 20 do not; Band 4 lets a healer 4 levels under the farmer join.
+// defaults and MaxSpread 20 do not; Band 4 lets a healer 4 levels under the farmer join. The
+// cutoff is none: the server's default level 20 keeps a member 21 below out (TestPlanXPCutoff).
 func TestPlanSpreadSettings(t *testing.T) {
 	policy := func(band, spread int32) Policy {
 		p := DefaultPolicy()
-		p.Band, p.MaxSpread = band, spread
+		p.Band, p.MaxSpread, p.XPCutoff = band, spread, XPCutoff{Method: CutoffNone}
 		return p
 	}
 	carried := []Candidate{farmer("F", 26, 0), healer("H", 25, 100), stranded(support("Str", 5, 900))}

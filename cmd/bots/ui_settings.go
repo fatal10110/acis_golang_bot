@@ -13,7 +13,7 @@ import (
 // flagSettings are the values of the panel's settings' flags (#855).
 func (o uiOptions) flagSettings() botregistry.Settings {
 	ids := append([]int32{}, o.gm.commanders...)
-	servitorLines := o.servitorLines
+	servitorLines, xpCutoff := o.servitorLines, o.party.xpCutoff
 	num := func(v int64) *int64 { return &v }
 	return botregistry.Settings{
 		Commanders:      &ids,
@@ -29,6 +29,7 @@ func (o uiOptions) flagSettings() botregistry.Settings {
 		AdRegionGapMS:   num(o.store.adRegionGap.Milliseconds()),
 		PartyBand:       num(int64(o.party.band)),
 		PartyMaxSpread:  num(int64(o.party.maxSpread)),
+		PartyXPCutoff:   &xpCutoff,
 	}
 }
 
@@ -42,7 +43,7 @@ func (o *uiOptions) useSettings(s botregistry.Settings) {
 	o.store.budget, o.store.valuablesBudget, o.store.workshopBudget = *s.StoreBudget, *s.ValuablesBudget, *s.WorkshopBudget
 	o.store.perTown, o.store.spacing = int(*s.StoresPerTown), int(*s.StoreSpacing)
 	o.store.adsPerHour, o.store.adRegionGap = int(*s.AdsPerHour), time.Duration(*s.AdRegionGapMS)*time.Millisecond
-	o.party.band, o.party.maxSpread = int(*s.PartyBand), int(*s.PartyMaxSpread)
+	o.party.band, o.party.maxSpread, o.party.xpCutoff = int(*s.PartyBand), int(*s.PartyMaxSpread), *s.PartyXPCutoff
 }
 
 // checkStartParty refuses the band and spread the start runs with, after
@@ -60,7 +61,7 @@ func (o *uiOptions) checkStartParty() error {
 // the commanders and minimum level to the authority, the store limits to
 // the store registry and the ad limits to the ad board, each under its own
 // lock, and the values each bot reads when its next session starts, which
-// mu owns. The online cap and the party band and spread are the
+// mu owns. The online cap and the party band, spread and xp cutoff are the
 // supervisor's own.
 type liveSettings struct {
 	auth *botclient.Authority

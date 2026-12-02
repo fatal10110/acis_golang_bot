@@ -113,7 +113,7 @@ func TestSpotValue(t *testing.T) {
 					t.Fatalf("spot %d value %v, want %v", i, value[i], exp)
 				}
 			}
-			if order, _ := b.claimOrder(cands); !slices.Equal(order, tt.order) {
+			if order, _ := b.claimOrder(cands, at(0)); !slices.Equal(order, tt.order) {
 				t.Fatalf("claim order %v, want %v", order, tt.order)
 			}
 		})
@@ -268,11 +268,11 @@ func TestSpotValueShipped(t *testing.T) {
 	}
 	// y the farther: the walk alone would claim x.
 	pair := func() []spotCand { return []spotCand{{i: y, d: 2000, line: 2000}, {i: x, d: 1000, line: 1000}} }
-	if order, _ := b.claimOrder(pair()); order[0] != y {
+	if order, _ := b.claimOrder(pair(), at(0)); order[0] != y {
 		t.Fatalf("a spoiler's claim order %v, want %d first", order, y)
 	}
 	delete(b.world.Skills, skillSweeper)
-	if order, _ := b.claimOrder(pair()); order[0] != x {
+	if order, _ := b.claimOrder(pair(), at(0)); order[0] != x {
 		t.Fatalf("without Sweeper the claim order %v, want %d first", order, x)
 	}
 }

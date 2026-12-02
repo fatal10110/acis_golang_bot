@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { Toaster } from "../components/Toaster";
 import type { Settings } from "../lib/types";
-import { addID, parseIDs, SettingsView } from "./SettingsPage";
+import { addID, parseCutoff, parseIDs, SettingsView } from "./SettingsPage";
 
 const data: Settings = {
   settings: [
@@ -13,6 +13,7 @@ const data: Settings = {
     { name: "store_budget", flag: "store-budget", value: 500000, source: "flag", applies: "next_session", min: 1, max: 2 ** 63 },
     { name: "stores_per_town", flag: "stores-per-town", value: 5, source: "flag", applies: "new_stores", min: 1, max: 2147483647 },
     { name: "party_max_spread", flag: "party-max-spread", value: 5, source: "flag", applies: "now", min: 0, max: 80 },
+    { name: "party_xp_cutoff", flag: "party-xp-cutoff", value: "level 20", source: "flag", applies: "now" },
   ],
 };
 
@@ -55,6 +56,18 @@ describe("parseIDs", () => {
   });
 });
 
+describe("parseCutoff", () => {
+  it("reads the server's cutoffs in one form", () => {
+    expect(parseCutoff(" Level  20 ")).toBe("level 20");
+    expect(parseCutoff("percentage 2.5")).toBe("percentage 2.5");
+    expect(parseCutoff("auto")).toBe("auto");
+    expect(parseCutoff("none")).toBe("none");
+  });
+  it("refuses a method the server does not name and a number out of bounds", () => {
+    for (const t of ["", "bogus", "level", "level 81", "level -1", "percentage 101", "none 3"]) expect(parseCutoff(t)).toBeNull();
+  });
+});
+
 describe("addID", () => {
   it("appends an id the text does not list yet", () => {
     expect(addID("", 7)).toBe("7");
@@ -87,6 +100,25 @@ describe("SettingsView", () => {
     expect(within(spread).getByText("applies now")).toBeInTheDocument();
     expect(within(spread).getByText(/breaks every auto party over it on the next party pass, as level spread; a party formed on the panel is kept/)).toBeInTheDocument();
     expect(within(spread).getByRole("textbox")).toHaveValue("5");
+  });
+
+  it("saves the party xp cutoff as its text, refusing one the server does not name", async () => {
+    const user = userEvent.setup();
+    const next: Settings = { settings: data.settings.map((s) => (s.name === "party_xp_cutoff" ? { ...s, value: "none" } : s)) };
+    const calls = answers([200, next]);
+    show();
+    const cutoff = row("Party xp cutoff");
+    expect(within(cutoff).getByText(/no auto party is formed or kept with a bot member it leaves out of a kill's share/i)).toBeInTheDocument();
+    const field = within(cutoff).getByRole("textbox");
+    expect(field).toHaveValue("level 20");
+    await user.clear(field);
+    await user.type(field, "level 81");
+    expect(screen.getByRole("button", { name: "Save Party xp cutoff" })).toBeDisabled();
+    await user.clear(field);
+    await user.type(field, " None ");
+    await user.click(screen.getByRole("button", { name: "Save Party xp cutoff" }));
+    expect(await screen.findByText("done")).toBeInTheDocument();
+    expect(calls).toEqual([{ url: "/api/settings", method: "POST", body: { party_xp_cutoff: "none" } }]);
   });
 
   it("saves a changed number and hands the answer over", async () => {

@@ -43,11 +43,13 @@ type Spot struct {
 }
 
 // Mob is one kind of monster a spot spawns: its template, its level, its
-// combat stats and how many of it the spawn declares.
+// combat stats, how many of it the spawn declares and the exp a kill
+// rewards (NPC.Exp).
 type Mob struct {
 	NPCID        int32
 	Level, Count int
 	Combat       Combat
+	Exp          float64
 }
 
 // Spots lists the makers of d fit for farming, in spawnlist order. It
@@ -97,7 +99,7 @@ func (d *Datapack) spot(m *Maker) (Spot, bool) {
 			s.MinLevel = npc.Level
 		}
 		s.MaxLevel = max(s.MaxLevel, npc.Level)
-		mob := Mob{NPCID: sp.NPCID, Level: npc.Level, Count: sp.Total, Combat: npc.Combat}
+		mob := Mob{NPCID: sp.NPCID, Level: npc.Level, Count: sp.Total, Combat: npc.Combat, Exp: npc.Exp}
 		if sp.Total > 0 {
 			s.Monsters = append(s.Monsters, mob)
 		}
