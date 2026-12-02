@@ -229,14 +229,8 @@ func TestLeaderTeleported(t *testing.T) {
 	if b.lead.lost.IsZero() || !b.lead.teleported {
 		t.Fatalf("watch = %+v, want the leader lost by teleport", b.lead)
 	}
-	if name, a := deathStep(t, b, lost.Add(time.Second)); name != "leader" || a.kind != actHold {
-		t.Fatalf("within leaderRecallDelay: %q kind %d, want leader holding", name, a.kind)
-	}
-	// A player's (here a GM's) party: the member out of town with no
-	// Scroll of Escape recalls by /unstuck at once, not after LeaderWait
-	// (#941).
-	if name, a := deathStep(t, b, lost.Add(time.Minute)); name != "leader" || a.kind != actUserCommand {
-		t.Fatalf("past leaderRecallDelay: %q kind %d, want leader asking /unstuck", name, a.kind)
+	if name, a := deathStep(t, b, lost.Add(time.Minute)); name != "leader" || a.kind != actHold {
+		t.Fatalf("in the wait: %q kind %d, want leader holding", name, a.kind)
 	}
 	b.lead.told, b.lead.home = true, true
 	if name, a := deathStep(t, b, lost.Add(10*time.Minute)); name != "leader" || a.kind != actHold {

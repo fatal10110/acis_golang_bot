@@ -142,6 +142,9 @@ type leaderWatch struct {
 	// Scroll of Escape the member read after its leader (chaseRecall).
 	broke    bool
 	scrollAt time.Time
+	// landing is where the leader's teleport took it (TeleportToLocation's
+	// destination): a member recalls after it only to a town (chaseRecall).
+	landing Point
 	// sat is set while the bot sits by its dead leader.
 	sat bool
 	// partyless is when the bot, holding a join slot, found itself in no
@@ -211,7 +214,7 @@ func (b *Brain) leaderEvent(ev Event, now time.Time) {
 			}
 			v.home, v.refused = true, false
 		case e.ObjectID == v.id && v.id != 0 && !e.Fast && v.lost.IsZero():
-			v.lost, v.teleported, v.seen = now, true, false
+			v.lost, v.teleported, v.seen, v.landing = now, true, false, e.Pos
 		}
 	case CharInfo:
 		if e.ObjectID == v.id && v.teleported {

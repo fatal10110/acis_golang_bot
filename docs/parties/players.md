@@ -91,7 +91,14 @@ within `storeTownRadius` of the nearest town of the travel map (`townOf`).
   warehouse, trainer, class change, dyes, multisell lists, enchant) and walks to any NPC spawn of
   that town, not only one in sight, never past its edge (`spawnWalk`, read by `pickVisit`,
   `startTrainerWalk`, the merchant and keeper picks). While an errand runs, rule `follow` holds no
-  slot (`townErrand`); it takes one again when the errand ends. A trip to another town for a list's
+  slot (`townErrand`); it takes one again when the errand ends. Only errands whose rules run above
+  `follow` count: a Newbie Guide visit or an own gatekeeper trip (rules `newbie` and `travel`,
+  below it) the bot started before it joined ends when it joins (`endOwnVisits`), so the turn is
+  never held for a rule that cannot run. "No following" is read as no following *while an errand
+  runs*: an idle member keeps its slot beside its leader in town. Yielding the turn when idle
+  would let rules `spot`, `farm` and `goal` below `follow` take the bot out of town, and holding in
+  place would leave it standing wherever its last errand ended, far from a leader about to walk
+  out. A trip to another town for a list's
   NPC (`multisellTown`) stays out: it would leave the leader.
 - **The leader leaves the town** (`leashLeft`: its place outside the bot's town, in the field or in
   another town, or teleported away and not reported since): the step in flight finishes (an open
@@ -102,8 +109,9 @@ within `storeTownRadius` of the nearest town of the travel map (`townOf`).
   of walking reach is reached by gatekeeper (`tripToLeaderTown`: `planPath`, within
   `Travel.MaxPrice` and the adena carried, as the leader's trip; none found, it walks and plans
   again after a minute). Out of town the bot follows as before: no NPC out of sight.
-- **The leader teleports away** in the bot's sight (a recall, a restart, a GM's teleport;
-  `TeleportToLocation`, shown to every player in sight of the jumper): a bot out of town recalls
+- **The leader teleports to a town** in the bot's sight (a recall, a restart, a GM's teleport;
+  `TeleportToLocation`, shown to every player in sight of the jumper, carries the destination,
+  `leaderWatch.landing`): a bot out of town recalls
   `leaderRecallDelay` (2 s) later under rule `leader`, not after `LeaderWait`: a Scroll of Escape
   when it carries one and nothing attacks it (`safeToEscape`), else `/unstuck` (`chaseRecall`).
   One `UseItem`, again only `escapeRetry` after the recall cast ended with no teleport; `/unstuck`
@@ -113,7 +121,9 @@ within `storeTownRadius` of the nearest town of the travel map (`townOf`).
   to the leader's place once a report after the loss shows it (`leaderReported`), or takes the
   gatekeeper there as above; only with neither does the lost-leader wait and whisper run. A leader
   that teleports out of the bot's sight shows only in its next report (every 12 s): the bot then
-  follows it, on foot or by gatekeeper.
+  follows it, on foot or by gatekeeper. A leader teleported into the field (a zone teleporter, a
+  GM's teleport to a hunting ground) is no recall: a Scroll of Escape would land the bot in a town
+  away from it, so the bot follows the next report, else waits as before.
 - **The leader jumps by gatekeeper** in its sight: the bot takes the same destination of the same
   gatekeeper and pays its own fee, as a bot party's member does ([members](members.md#events)),
   karma refusing it; no way back is asked of it. Short of the fee, past `MaxPrice`, with karma or
@@ -150,11 +160,16 @@ gate, `Travel.Gap`); walks are the walker's.
   no slot whose player leader changes to another player stays unclaimed, no withdrawal
   (`partyclaim.go:111-121`).
 - `TestPlayerPartyLeaderRecall`, `TestPlayerPartyLeaderRecallTwice`, `TestPlayerPartyLeaderBody`:
-  the recall after the leader's teleport (scroll, `/unstuck`, standing up first, none in town, none
+  the recall after the leader's teleport to a town (scroll, `/unstuck`, standing up first, none to a
+  field landing, none in town, none
   after landing, the report followed with no recall left), its pacing, and the dead leader sat by
   until its restart. `TestPlayerPartyGatekeeperTrip`: the same destination with the fee; short of
   it or with karma, kept in the party, one whisper, `/unstuck` past `LeaderWait`.
-  `TestPlayerPartyLeaderTown`: the gatekeeper to the leader's town out of sight, errands dropped.
+  `TestPlayerPartyLeaderTown`: the gatekeeper to the leader's town out of sight, errands dropped;
+  `TestPlayerPartyLeaderTownRetry`: no plan again before a minute when none was found.
+  `TestPlayerPartyTripRefused`: the leader's trip refused keeps the bot in the party with one
+  whisper; a refused trip to the leader's town is only shunned. `TestPlayerPartyOwnVisits`: a
+  Newbie Guide visit or own trip ends on joining, the leader's trip goes on.
   `TestPlayerPartyTownVisit`, `TestPlayerPartyTownErrand`: spawns of the leader's town only, none
   with the leader out of town; no follow slot on an errand; the step in flight finishing before the
   drop. Live: `TestLivePlayerPartyRecall` (the GM leads, teleports in sight, the bot reads its

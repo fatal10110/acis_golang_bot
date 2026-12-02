@@ -32,17 +32,20 @@ func playerMember(t *testing.T, self, lead Point, gks []gatekeeper, items ...Ite
 var twoTowns = []gatekeeper{{npcID: townGK, at: town}, {npcID: 30059, at: Point{X: 40000}}}
 
 // TestPlayerPartyLeaderRecall checks a member of a player's party whose
-// leader teleported away (#941): out of town, leaderRecallDelay later, it
+// leader teleported to a town (#941): out of town, leaderRecallDelay later, it
 // reads its Scroll of Escape with nothing attacking it, else asks /unstuck,
 // under rule "leader", with no LeaderWait and no whisper; in town it waits
 // the loss out; with no recall left (refused), told where the leader went
-// since, it follows there, else it waits.
+// since, it follows there, else it waits. A leader teleported into the
+// field is no recall: the member waits for its report.
 func TestPlayerPartyLeaderRecall(t *testing.T) {
 	lost := at(time.Minute)
-	field := Point{X: -2000}
+	field, east := Point{X: -2000}, Point{X: 40000}
 	tests := []struct {
-		name  string
-		self  Point
+		name string
+		self Point
+		// land is where the leader teleported, the east town if zero.
+		land  Point
 		items []Item
 		edit  func(t *testing.T, b *Brain)
 		// want is the action kind of the decision at lost+3s (anyKind: any),
@@ -54,6 +57,8 @@ func TestPlayerPartyLeaderRecall(t *testing.T) {
 	}{
 		{name: "a scroll: reads it", self: field, items: []Item{soeStack(2)}, rule: "leader", want: actUseItem, item: scrollOfEscape},
 		{name: "no scroll: /unstuck", self: field, rule: "leader", want: actUserCommand},
+		{name: "teleport to no town: waits", self: field, land: Point{X: 90000}, items: []Item{soeStack(2)}, rule: "leader", want: actHold},
+		{name: "teleport to no town, no scroll: waits", self: field, land: Point{X: 90000}, rule: "leader", want: actHold},
 		{
 			name: "attacked with a scroll: /unstuck", self: field, items: []Item{soeStack(2)}, rule: "leader", want: actUserCommand,
 			edit: func(t *testing.T, b *Brain) {
@@ -85,7 +90,11 @@ func TestPlayerPartyLeaderRecall(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			b := playerMember(t, tt.self, Point{X: tt.self.X + 300}, twoTowns, tt.items...)
-			handleAt(t, b, lost, TeleportToLocation{ObjectID: slotLeaderID, Pos: Point{X: 90000}}, DeleteObject{ObjectID: slotLeaderID})
+			land := tt.land
+			if land == (Point{}) {
+				land = east
+			}
+			handleAt(t, b, lost, TeleportToLocation{ObjectID: slotLeaderID, Pos: land}, DeleteObject{ObjectID: slotLeaderID})
 			if !b.lead.teleported {
 				t.Fatalf("watch = %+v, want the leader lost by teleport", b.lead)
 			}
@@ -112,7 +121,7 @@ func TestPlayerPartyLeaderRecall(t *testing.T) {
 func TestPlayerPartyLeaderRecallTwice(t *testing.T) {
 	lost := at(time.Minute)
 	b := playerMember(t, Point{X: -2000}, Point{X: -1700}, twoTowns, soeStack(2))
-	handleAt(t, b, lost, TeleportToLocation{ObjectID: slotLeaderID, Pos: Point{X: 90000}}, DeleteObject{ObjectID: slotLeaderID})
+	handleAt(t, b, lost, TeleportToLocation{ObjectID: slotLeaderID, Pos: Point{X: 40000}}, DeleteObject{ObjectID: slotLeaderID})
 	read := lost.Add(3 * time.Second)
 	if rule, a := decideSend(t, b, read); rule != "leader" || a.kind != actUseItem {
 		t.Fatalf("decide = rule %q kind %d, want the scroll", rule, a.kind)

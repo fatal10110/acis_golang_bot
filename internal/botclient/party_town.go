@@ -105,9 +105,31 @@ func (b *Brain) spawnWalk(now time.Time) func(Point) bool {
 }
 
 // townErrand reports whether a member of a player's party runs an errand in
-// its leader's town at now: rule "follow" then holds no slot.
+// its leader's town at now: rule "follow" then holds no slot. Only the
+// errands whose rules run above "follow" count (onErrand less the Newbie
+// Guide visit and any gatekeeper trip, which rules "newbie" and "travel"
+// below it run): holding the turn for one of those would freeze the member.
 func (b *Brain) townErrand(now time.Time) bool {
-	return b.onErrand() && b.townLeash(now) == leashTown
+	upper := b.errandRunning() || b.train.npc != 0 || b.shop.v.active() || b.class.v.active() ||
+		b.dyes.v.active() || b.supplyTrip.active() || b.pvp.arena.active() || b.round.phase != roundIdle
+	return upper && !b.trip.v.active() && b.townLeash(now) == leashTown
+}
+
+// endOwnVisits ends what a bot that became a member of a player's party
+// (playerLed) started on its own under a rule below "follow", which takes
+// the turn from now on: a Newbie Guide visit, and a gatekeeper trip that is
+// neither its leader's (travelTrip.follow) nor one a rule above "follow"
+// owns (a supply or arena trip). Left on, a stale trip would also bar its
+// leader's trip (partyTripEvent) and the trip to its leader's town
+// (tripToLeaderTown). No NPC is shunned for it.
+func (b *Brain) endOwnVisits(now time.Time) {
+	if b.newbie.v.active() {
+		b.newbie.v = npcVisit{}
+	}
+	if tr := &b.trip; tr.v.active() && !tr.follow && !b.supplyTrip.active() && !b.pvp.arena.active() {
+		b.log.Info("party: a player's party member ends its own gatekeeper trip")
+		tr.end(now, 0)
+	}
 }
 
 // townVisits are the NPC visits of the errands a member of a player's
@@ -143,6 +165,7 @@ func (b *Brain) playerTownTick(now time.Time) bool {
 	if !b.playerLed() {
 		return false
 	}
+	b.endOwnVisits(now)
 	trip := b.partyTrip()
 	if !trip && b.townLeash(now) != leashLeft || b.townStep(now) {
 		return false
@@ -216,8 +239,10 @@ func (b *Brain) tripToLeaderTown(now time.Time) {
 
 // chaseRecall reports whether a member of a player's party recalls after
 // its leader at now (ruleLeader): its leader teleported away
-// (leaderWatch.teleported, not seen since), leaderRecallDelay ago, the
-// member out of town and not yet landed, not on its leader's gatekeeper
+// (leaderWatch.teleported, not seen since) to a town (leaderWatch.landing:
+// a recall or a restart; a teleport into the field is left to the report
+// and the wait), leaderRecallDelay ago, the member out of town and not yet
+// landed, not on its leader's gatekeeper
 // trip (partyTrip) nor short of its fee (leaderWatch.broke), and it can
 // recall: a Scroll of Escape it may read (safeToEscape), else /unstuck the
 // server has not refused and the escape breaker allows. A leader lying
@@ -227,6 +252,9 @@ func (b *Brain) chaseRecall(now time.Time) (scroll bool, ok bool) {
 	v := &b.lead
 	if !b.playerLed() || !v.teleported || v.seen || v.home || v.broke || b.partyTrip() ||
 		now.Sub(v.lost) < leaderRecallDelay || b.inTown(now) {
+		return false, false
+	}
+	if _, town := b.townOf(v.landing); !town {
 		return false, false
 	}
 	if _, has := b.world.Inventory.ByTemplate(scrollOfEscape); has && b.safeToEscape(now) {
