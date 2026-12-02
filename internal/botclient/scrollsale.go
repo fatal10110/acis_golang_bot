@@ -10,7 +10,8 @@ import (
 // SellGrade) from merchants and buy stores, and sells them to a workshop
 // of its town through the recipe hand-over (handover.go) with a price: on
 // a supply trip's arrival in a board town it posts a sale hand-over of one
-// such scroll, every board store owner of the town named; a workshop that
+// such scroll, every workshop of the town named, its store open or not
+// (the board's roster, #1005); a workshop that
 // can register the scroll now or at its next craft level claims it, adds
 // the price in adena to the trade and confirms once the scroll is in; the
 // customer confirms last, once that adena is in. No merchant sells a
@@ -18,11 +19,15 @@ import (
 // this is how a looted scroll reaches a workshop's book (#901). A scroll
 // no workshop of the bot's own town takes goes to another board town's on
 // a supply trip that is due anyway (saleTown, #920): the trip lands there
-// and the post names that town's workshops.
+// and the post names that town's workshops. A named workshop out hunting
+// cuts its hunting spell and comes home to claim (saleCalls), within the
+// longer post window of a sale naming a workshop with no store open
+// (saleRosterTTL).
 //
 // Pacing: the project hand-over's (one trade request per claim, one add
 // and one confirm per side); a trip to another town is the supply trip's
-// (supplyTripGap, the gatekeeper trip's Travel.Gap and MaxPrice).
+// (supplyTripGap, the gatekeeper trip's Travel.Gap and MaxPrice), as is a
+// named workshop's trip home (supplyTripGap after its last).
 
 // scrollSaleOn reports whether the bot sells its high-grade recipe scrolls
 // to workshops: the option on, a travel map with the recipes, and the bot
@@ -70,7 +75,10 @@ func (b *Brain) saleScrolls() []int32 {
 // it did: the bot in a town of the board, the lowest template some
 // workshop of the town may buy (saleOwners), so a scroll no one there
 // takes never keeps another from its sale. The price is the scroll's
-// reference price, over the merchant's buy-back.
+// reference price, over the merchant's buy-back. A post naming a workshop
+// with no listing in the town (one the roster names, out hunting or out of
+// its store) waits saleRosterTTL instead of handoverPostTTL, the time it
+// takes to come and claim it.
 func (b *Brain) postScrollSale(now time.Time) bool {
 	h := &b.hand
 	if !h.post || !b.scrollSaleOn() {
@@ -82,14 +90,18 @@ func (b *Brain) postScrollSale(now time.Time) bool {
 	}
 	m, self := b.cfg.Travel, b.world.Self.ObjectID
 	for _, scroll := range b.saleScrolls() {
-		owners := b.saleOwners(scroll, town, now)
+		owners, away := b.saleOwners(scroll, town, now)
 		if len(owners) == 0 {
 			continue
 		}
+		ttl := handoverPostTTL
+		if away {
+			ttl = saleRosterTTL
+		}
 		recipe, price := b.recipeScrolls()[scroll][0], int32(m.prices[scroll])
-		id := b.cfg.Market.postHandover(self, recipe, town, owners, price, now)
+		id := b.cfg.Market.postHandoverFor(self, recipe, town, owners, price, ttl, now)
 		h.post, h.id, h.sent, h.failed, h.handed, h.sale, h.price = false, id, time.Time{}, false, 0, scroll, price
-		b.cfg.log.Info("recipe scroll sale posted", "scroll", scroll, "price", price, "town", town, "owners", len(owners))
+		b.cfg.log.Info("recipe scroll sale posted", "scroll", scroll, "price", price, "town", town, "owners", len(owners), "away", away)
 		return true
 	}
 	return false
@@ -120,7 +132,8 @@ func (b *Brain) saleTown(now time.Time) Point {
 	home, inBoard := r.town(*near)
 	takes := func(town int, fare int64) bool {
 		return slices.ContainsFunc(scrolls, func(t int32) bool {
-			return int64(m.prices[t]) > fare && len(b.saleOwners(t, town, now)) > 0
+			owners, _ := b.saleOwners(t, town, now)
+			return int64(m.prices[t]) > fare && len(owners) > 0
 		})
 	}
 	if inBoard && takes(home, -1) {
@@ -141,30 +154,59 @@ func (b *Brain) saleTown(now time.Time) Point {
 	return town
 }
 
-// saleOwners are the owners, sorted, of another bot's workshop listings in
-// town that name a Create Item level at most one below the lowest level of
-// the recipes scroll teaches (a workshop's buysScroll level) and list no
-// workshop row of them. The post names them; each claims only a scroll it
-// buys (buysScroll), so a post no one can take never holds the customer in
-// town (ruleHandover holds while it waits).
-func (b *Brain) saleOwners(scroll int32, town int, now time.Time) []int32 {
+// saleOwners are the owners, sorted, of the workshops of town other than
+// the bot that name a Create Item level at most one below the lowest level
+// of the recipes scroll teaches (a workshop's buysScroll level) and hold
+// none of them: another bot's workshop listings in town that list no
+// workshop row of them, and the board's roster entries of town (#1005)
+// whose book has none of them, so a workshop with no store open, out
+// hunting among them, is named too. A roster entry that skips the scroll
+// (rosterSkips) keeps its owner off the post. away is set when one named has no
+// listing in town. The post names them; each claims only a scroll it buys
+// (buysScroll), so a post no one can take never holds the customer in town
+// past its window (ruleHandover holds while it waits).
+func (b *Brain) saleOwners(scroll int32, town int, now time.Time) (owners []int32, away bool) {
 	m, self := b.cfg.Travel, b.world.Self.ObjectID
 	recipes := b.recipeScrolls()[scroll]
 	level := m.recipes[recipes[0]].Level
 	for _, id := range recipes[1:] {
 		level = min(level, m.recipes[id].Level)
 	}
-	var owners []int32
-	for _, l := range b.readBoard(now).listings {
-		if l.town != town || l.owner == self || l.createItem <= 0 || l.createItem+1 < level || slices.Contains(owners, l.owner) {
+	taught := func(id int32) bool { return slices.Contains(recipes, id) }
+	board := b.readBoard(now)
+	var listed, holds []int32
+	for _, l := range board.listings {
+		if l.town != town || l.owner == self {
 			continue
 		}
-		if !slices.ContainsFunc(l.craft, func(r marketCraftRow) bool { return slices.Contains(recipes, r.recipe) }) {
+		listed = append(listed, l.owner)
+		if slices.ContainsFunc(l.craft, func(r marketCraftRow) bool { return taught(r.recipe) }) {
+			holds = append(holds, l.owner)
+		}
+	}
+	for _, e := range board.roster {
+		// One that carries the scroll or had it refused buys it on no
+		// sale (buysScroll): its listing names it neither.
+		if e.town == town && slices.Contains(e.skip, scroll) {
+			holds = append(holds, e.owner)
+		}
+	}
+	buys := func(o, createItem int32) bool {
+		return createItem > 0 && createItem+1 >= level && !slices.Contains(holds, o) && !slices.Contains(owners, o)
+	}
+	for _, l := range board.listings {
+		if l.town == town && l.owner != self && buys(l.owner, l.createItem) {
 			owners = append(owners, l.owner)
 		}
 	}
+	for _, e := range board.roster {
+		if e.town == town && e.owner != self && !slices.ContainsFunc(e.book, taught) && buys(e.owner, e.createItem) {
+			owners = append(owners, e.owner)
+			away = away || !slices.Contains(listed, e.owner)
+		}
+	}
 	slices.Sort(owners)
-	return owners
+	return owners, away
 }
 
 // buysScroll reports whether the workshop buys recipe scroll t on sale:
