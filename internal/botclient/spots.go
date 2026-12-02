@@ -20,7 +20,11 @@ import (
 type SpotPolicy struct {
 	// A spot fits a bot of level L when none of its monsters is above
 	// L+Below, none of its aggressive ones (aggroRange above 0) above
-	// L+AggroAbove, and its highest one is at least L-Above.
+	// L+AggroAbove, and its highest one is at least L-Above. A leader's
+	// bot members of levels lo to hi take Below and AggroAbove against lo
+	// and Above against hi; a band wider than Below+Above takes the spots
+	// safe for lo, ranked by the exp an hour the server's falloff leaves the
+	// party (fitsBand, #1007). Solo, Above and Outlevel stand.
 	Below, AggroAbove, Above int
 	// Newbie is the highest level at which aggressive monsters are bound
 	// by Below rather than AggroAbove: the server takes any monster whose
@@ -597,10 +601,17 @@ func (b *Brain) crowded(at Point, now time.Time) bool {
 }
 
 // outleveled reports whether the bot's level is past its spot's highest
-// monster by more than Persona.Spots.Outlevel.
+// monster by more than Persona.Spots.Outlevel: a solo bot's rule, and a
+// leader's at a spot its members' band does not fit. A leader of a wide band
+// (leadsWide) at a spot of it outlevels none (#1007).
 func (b *Brain) outleveled() bool {
 	v := &b.spot
-	return v.held && int(b.world.Self.Level) > b.cfg.Spots.spots[v.idx].MaxLevel+b.persona.Spots.Outlevel
+	if !v.held || int(b.world.Self.Level) <= b.cfg.Spots.spots[v.idx].MaxLevel+b.persona.Spots.Outlevel {
+		return false
+	}
+	// A leader of a wide band holds a spot safe for its lowest member,
+	// under its own level by design (#1007): misfit judges it.
+	return !b.leadsWide() || !b.farmsBand()
 }
 
 // overRisk reports whether the pack of the spot the bot holds no longer
@@ -704,7 +715,7 @@ func (b *Brain) candsWhere(here navPoint, now time.Time, fit func(*datapack.Spot
 func (b *Brain) claimSpot(cands []spotCand, now time.Time, here *navPoint) {
 	r, v, p := b.cfg.Spots, &b.spot, &b.persona.Spots
 	v.why, v.farUnsafe = "", false
-	order, n := b.claimOrder(cands)
+	order, n := b.claimOrder(cands, now)
 	w, party := b.spotWeight(), b.leadsBotMembers()
 	i, ok := r.claimN(order[:n], w)
 	if !ok {
@@ -791,15 +802,20 @@ func (b *Brain) claimSpot(cands []spotCand, now time.Time, here *navPoint) {
 	v.idx, v.held, v.at, v.weight = i, true, candAt(cands, i), w
 }
 
-// claimOrder is the order claimSpot claims cands in, their indexes: an
-// undead hunter's undead spots (undeadSpots) first, then the spot value
-// (huntValues: the adena an hour and the hunt, #980), then the walk (with
-// neither the walk's alone), the n within MaxTravel in straight line before
-// those beyond.
-func (b *Brain) claimOrder(cands []spotCand) (order []int, n int) {
+// claimOrder is the order claimSpot claims cands in at now, their indexes:
+// an undead hunter's undead spots (undeadSpots) first, then for a leader of
+// a wide band (leadsWide) the exp an hour the party earns there
+// (partyExpRates, #1007), then the spot value (huntValues: the adena an hour
+// and the hunt, #980), then the walk (with none of them the walk's alone),
+// the n within MaxTravel in straight line before those beyond.
+func (b *Brain) claimOrder(cands []spotCand, now time.Time) (order []int, n int) {
 	hunt, undead := b.huntValues(cands), b.undeadSpots(cands)
+	var exp map[int]float64
+	if b.leadsWide() {
+		exp = b.partyExpRates(cands, now)
+	}
 	slices.SortStableFunc(cands, func(x, y spotCand) int {
-		return cmp.Or(boolCmp(undead[y.i], undead[x.i]), cmp.Compare(hunt[y.i], hunt[x.i]), cmp.Compare(x.d, y.d))
+		return cmp.Or(boolCmp(undead[y.i], undead[x.i]), cmp.Compare(exp[y.i], exp[x.i]), cmp.Compare(hunt[y.i], hunt[x.i]), cmp.Compare(x.d, y.d))
 	})
 	order = make([]int, 0, len(cands))
 	var beyond []int
@@ -835,7 +851,7 @@ func (b *Brain) claimOwn(here navPoint, now time.Time) bool {
 		return true
 	}
 	cands := b.candsWhere(here, now, b.spotFits)
-	order, n := b.claimOrder(cands)
+	order, n := b.claimOrder(cands, now)
 	w := b.spotWeight()
 	i, ok := r.claimN(order[:n], w)
 	if !ok {

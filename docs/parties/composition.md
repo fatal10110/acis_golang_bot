@@ -33,10 +33,24 @@ ships in P5b, and a bot that trains later counts from the next pass (inside a bo
   panel settings (#1006, [cli](../cli.md#bot-parties)), `0 <= Band <= MaxSpread <= 80`; the
   defaults are the design's: exp falls once the party level is more than 5 above the
   monster, and under today's `SpotPolicy` (`Below` 2, `Above` 3, `spots.go:110-117`, `fits` at
-  `spots.go:120-125`) a spot fits `Lmin` and `Lmax` only while its top monster lies in `[Lmax-3,
-  Lmin+2]`, empty once `Lmax - Lmin > 5`. The 2 levels between are hysteresis; the server's
-  20-level cutoff never bites. Players are not counted. A `MaxSpread` raised past 5 lets a party
-  form and carry wider, but no spot fits it yet, so it breaks on `NoSpotFor` (#1007).
+  `spots.go:120-125`) a spot keeps the top member out of the falloff while its top monster lies in
+  `[Lmax-3, Lmin+2]`, empty once `Lmax - Lmin > 5`. The 2 levels between are hysteresis. Players
+  are not counted. A `MaxSpread` raised past 5 lets a party form and carry wider: its leader
+  then prices the falloff instead of finding no spot (#1007, [spots](spots.md#fit-by-level)),
+  taking the spots safe for `Lmin` ranked by the exp an hour the server pays the party at `Lmax`.
+- **Exp cutoff:** the server's party exp cutoff (`players.properties` `PartyXpCutoffMethod`,
+  `PartyXpCutoffLevel`, `PartyXpCutoffPercent`; server `player/party_reward.go` `Shares`) leaves a
+  member out of a kill's share, so it earns nothing there. The organizer runs on the same rule
+  (`Policy.XPCutoff`, flag `-party-xp-cutoff` and panel setting, #1007, [cli](../cli.md#bot-parties)):
+  no auto party is formed, filled or kept with a bot member the cutoff leaves out, measured over
+  its bot members (players are not counted), and one that a level-up or a stricter setting puts
+  out breaks on the next pass as `xp cutoff`. `level N` (the server's default, 20, so the e2e
+  stack is unchanged) counts a member at most N levels under the top one; `percentage P` one whose
+  squared level is at least P % of the members' summed squared levels; `auto` one whose squared
+  level outweighs the bonus the last member to join adds (`1 - 1/(1 + bonus[n] - bonus[n-1])` of
+  the sum, the server's bonus table); `none` every member, so the band and spread alone bound the
+  party. The cutoff adds to `Band` and `MaxSpread`, never widens them. A pin is kept as with every
+  other break.
 - **Location:** members share the leader's town (`Status.Town`) within `MaxTravel` (20000, straight
   line), the farmer's own reach for a spot.
 
@@ -63,7 +77,7 @@ A stranded candidate (`Status.Stranded`, #946: no spot of its level in walking r
 adena pays; [rooms, stranding](rooms.md#stranding)) leads no group, and a group whose leader is
 above it *carries* it: at every pick of that group (healer, third member) it comes before any
 nearer candidate, and it may stand as far as `MaxSpread` (5, the party's exp band) below every bot
-member instead of `Band` (3). Step 2 takes such a candidate first, then a Support candidate, then a
+member instead of `Band` (3), as long as the exp cutoff counts it. Step 2 takes such a candidate first, then a Support candidate, then a
 healerless Damage one. So "higher level" is the leader's level above the stranded bot's, within the
 spread that keeps the party whole ([breaks](organizer.md#breaks-and-drops)). The `farmer` and
 `support` presets take part, and a `pvp` bot only while stranded or carried (#957, owner decision

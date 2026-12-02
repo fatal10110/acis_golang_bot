@@ -148,7 +148,8 @@ type Config struct {
 	// PartyTick (docs/parties/organizer.md); nil runs none. The control
 	// panel sets it; `bots swarm` runs an Organizer instead (D25). New
 	// copies the policy: the supervisor goroutine owns its copy, which
-	// SetSettings changes (party_band, party_max_spread) for the next pass.
+	// SetSettings changes (party_band, party_max_spread, party_xp_cutoff)
+	// for the next pass.
 	Party *botparty.Policy
 	// OutAlarm is how long no bot may be in the world while bots are
 	// marked online before the supervisor logs one Error naming why
@@ -1126,9 +1127,11 @@ func (s *Supervisor) Settings(ctx context.Context) (effective, saved Settings, e
 // run: through ApplySettings to their owners, and here the online cap, which
 // refuses new spawns past it and logs no bot out, and the party policy, which
 // the next party pass reads: a party over a lowered max spread breaks then as
-// botparty.WhySpread. A value out of its flag's bounds, or a party band over
-// the max spread in effect, is ErrSetting, and nothing changes. Each change
-// is logged at Info.
+// botparty.WhySpread, one with a bot member a stricter xp cutoff leaves out of
+// a kill's share as botparty.WhyCutoff. A value out of its flag's bounds, a
+// party band over the max spread in effect, or an xp cutoff the server does
+// not name, is ErrSetting, and nothing changes. Each change is logged at
+// Info.
 func (s *Supervisor) SetSettings(ctx context.Context, patch Settings) error {
 	if err := patch.Validate(); err != nil {
 		return err

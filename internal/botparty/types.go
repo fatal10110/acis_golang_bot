@@ -306,6 +306,9 @@ type Policy struct {
 	Cooldown, RePairAfter time.Duration
 	// LeaderGone, BehindFor, NoSpotFor and NoHealerFor are the timers' limits.
 	LeaderGone, BehindFor, NoSpotFor, NoHealerFor time.Duration
+	// XPCutoff is the server's party exp cutoff (#1007): no auto party is formed or kept with a
+	// bot member it leaves out of a kill's share, on top of Band and MaxSpread.
+	XPCutoff XPCutoff
 }
 
 // SpreadLimit is the most a Policy's MaxSpread, and so its Band, may be: 80 levels, past any
@@ -341,5 +344,6 @@ func DefaultPolicy() Policy {
 		BehindFor:   10 * time.Minute,
 		NoSpotFor:   15 * time.Minute,
 		NoHealerFor: 10 * time.Minute,
+		XPCutoff:    DefaultXPCutoff,
 	}
 }

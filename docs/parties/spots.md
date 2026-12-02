@@ -63,8 +63,19 @@ subtracts the party's whole beside weight.
 
 The leader tells bot members from players by its `lead` list; spot fit and the [model](model.md)
 use only bot members. A spot fits when `Below` and `AggroAbove` hold against the lowest bot
-member's level and `Above` and `Outlevel` against the highest (`PartyMember.Level`). When no spot of
-the map fits that band, the leader fits by its own level. The test (`fitBand`) is map-wide, by
+member's level and `Above` against the highest (`PartyMember.Level`): safe for the lowest, the top
+member out of the server's kill exp falloff. A band wider than `Below + Above` (`wideBand`, 5 by
+default) has no such spot; it fits every spot safe for its lowest member instead, and the leader
+prices the falloff (#1007): it ranks the fitting spots by the exp an hour the server pays the
+party there (`partyExpRates`), ahead of the adena an hour (`claimOrder`): each monster's kill exp
+(the datapack's `exp`) times `(5/6)^(top - mob - 5)` past 5 levels, `top` the party's highest member,
+players included (server `npcs_party_rewards.go` `grantParty`, `reward.go`), averaged by spawn
+totals, times the party's kills an hour (`packFight` with the bot members present). The party bonus
+and the cutoff scale every spot of one party alike, so the rank leaves them out. The gap 5 and the
+factor 5/6 are constants until the server makes them configurable (acis_golang#5638). Such a
+leader outlevels none of its band's spots (`outleveled`); solo bots keep `Above` and `Outlevel`. A
+band within `Below + Above` fits and ranks as before. When no spot of the map fits the band, the
+leader fits by its own level. The test (`fitBand`) is map-wide, by
 level only (`SpotPolicy.fitsBand`), not reach, avoidance or pack risk as `spotCands`: band-fitting
 spots only beyond reach (another SCC, past `Wander`, avoided, barred by the model) leave the
 candidates empty. The leader then takes a [gatekeeper trip](#gatekeeper-trip) to one, and with no
@@ -76,7 +87,8 @@ neither in the same pick. It never idles into `NoSpotFor`
 while a spot of its level is in reach, and re-picks every `spotRetry` (`misfit`) for a band spot
 coming in reach. Each fruitless band search logs one line (band, the spot farmed instead), at INFO
 while it farms none, else DEBUG, at most once per `spotRetry`. No pin flag is needed: a pin past
-`MaxSpread`, or an auto party up to one `PartyTick` after a level-up past it, sees no fit.
+`MaxSpread`, or an auto party up to one `PartyTick` after a level-up past it, sees the wide band's
+fit.
 
 ## Misfit
 

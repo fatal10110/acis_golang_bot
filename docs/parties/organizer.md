@@ -126,6 +126,8 @@ An auto party is **broken** (an `unparty` to every member, the leader first) whe
   (`mailbox.go:137-139`);
 - the bot members' spread exceeds `MaxSpread` (5, `-party-max-spread`; a panel setting the
   supervisor's next pass reads, so a lowered one breaks the parties over it then);
+- the server's party exp cutoff (`XPCutoff`, `-party-xp-cutoff`, a panel setting too) leaves a bot
+  member out of a kill's share, `xp cutoff` (#1007, [composition](composition.md#size-band-location));
 - the panel dissolves it or switches auto parties off ([panel](panel.md)).
 
 A freed bot waits `Cooldown` (5 min from `Freed`) before it is grouped again. Auto parties live in
@@ -182,11 +184,19 @@ Planner (unit, table-driven: `State`, candidates, fixed `now` in; `State` and or
   leader gets its shorter `lead`); a leader so breaks the party.
 - `TestPlanSlotDiffers`: a delivered member whose slot names another leader is ordered its recorded
   slot; an `ErrBadCommand` record breaks its party and is not resent.
-- `TestPlanSpreadSettings`: with `MaxSpread` 25 a group carries a stranded candidate 21 levels below
-  its leader, not with 20 or the defaults; `Band` 4 takes a healer 4 levels under the farmer.
+- `TestPlanSpreadSettings`: with `MaxSpread` 25 (cutoff `none`) a group carries a stranded candidate
+  21 levels below its leader, not with 20 or the defaults; `Band` 4 takes a healer 4 levels under
+  the farmer.
 - `TestSupervisorPartySettings`: `party_band` and `party_max_spread` out of bounds, or a band over
   the spread in effect, are refused with nothing saved or applied; a raised spread lets an auto
   party of spread 6 form and stay, and lowered again the next pass breaks it as `level spread`.
+- `TestXPCutoffCounts`, `TestPlanXPCutoff`, `TestPlanXPCutoffKeeps`: the cutoff against the
+  server's `Shares` as a table; a stranded candidate 25 below is carried under `none` and `level
+  25`, never under `level 20`; a party kept under `none` breaks as `xp cutoff` once it is `level
+  20`.
+- `TestSupervisorPartyXPCutoff`: a `party_xp_cutoff` the server does not name is refused; an auto
+  party of spread 21 is refused under `level 20`, forms under `none` and breaks as `xp cutoff` once
+  the setting is back at `level 20`.
 - `TestPlanCooldown`: a freed bot is not grouped before 5 minutes, nor re-paired with the member
   that fell behind before 30.
 - `TestPlanPinned`: a pin forms out of band and no break applies (a bot gone past `LeaderGone`, no

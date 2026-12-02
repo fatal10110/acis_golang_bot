@@ -207,8 +207,8 @@ func partyPreset(preset string) bool {
 // and the auto switch govern. It refuses a bot offline, set off, in a party
 // the organizer did not form, or of a preset other than farmer and support
 // (D26); an auto party also a leader that is no farmer, a bot with a
-// standing order, a level spread over MaxSpread and any while auto parties
-// are off. A whispered bot is
+// standing order, a level spread over MaxSpread, a bot member the XPCutoff
+// leaves out of a kill's share (#1007) and any while auto parties are off. A whispered bot is
 // refused either way: no pin order replaces a whispered one. Each bot
 // leaves its other party; the next pass orders the new one
 // (docs/parties/panel.md). It returns the party's id.
@@ -256,6 +256,9 @@ func (s *Supervisor) formParty(leader string, members []string, pin bool) (int, 
 		if sp := s.levelSpread(accounts); sp > s.cfg.Party.MaxSpread {
 			return 0, fmt.Errorf("%w: a level spread of %d, over %d for an auto party", ErrPartyRefused, sp, s.cfg.Party.MaxSpread)
 		}
+		if x := s.cfg.Party.XPCutoff; !x.Counts(s.levels(accounts)) {
+			return 0, fmt.Errorf("%w: the party xp cutoff %s leaves a bot member out of a kill's share, for an auto party", ErrPartyRefused, x)
+		}
 	}
 	st, id := botparty.Form(s.party, lead, ms, pin, lead.Character, s.cfg.Clock.Now())
 	s.unpin(st.Unpin)
@@ -277,15 +280,18 @@ func (s *Supervisor) formParty(leader string, members []string, pin bool) (int, 
 
 // levelSpread is the most levels the snapshots of accounts lie apart.
 func (s *Supervisor) levelSpread(accounts []string) int32 {
-	var lo, hi int32
-	for i, a := range accounts {
+	ls := s.levels(accounts)
+	return slices.Max(ls) - slices.Min(ls)
+}
+
+// levels are the levels of accounts' bots, in their order.
+func (s *Supervisor) levels(accounts []string) []int32 {
+	ls := make([]int32, 0, len(accounts))
+	for _, a := range accounts {
 		v, _ := s.snapshot(a)
-		if i == 0 {
-			lo, hi = v.Level, v.Level
-		}
-		lo, hi = min(lo, v.Level), max(hi, v.Level)
+		ls = append(ls, v.Level)
 	}
-	return hi - lo
+	return ls
 }
 
 // formable is the party member of account, or why it cannot join a

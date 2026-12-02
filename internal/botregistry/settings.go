@@ -14,7 +14,8 @@ import (
 )
 
 // ErrSetting reports a setting the panel refuses: a value out of its flag's
-// bounds, or a party band over the party max spread.
+// bounds, a party band over the party max spread, or a party xp cutoff the
+// server does not name.
 var ErrSetting = errors.New("setting refused")
 
 // Applies is when a changed setting takes effect.
@@ -66,6 +67,11 @@ type Settings struct {
 	// still (botparty.CheckSpread).
 	PartyBand      *int64 `json:"party_band,omitempty"`
 	PartyMaxSpread *int64 `json:"party_max_spread,omitempty"`
+	// PartyXPCutoff is the party organizer's XPCutoff in its text form
+	// (-party-xp-cutoff; botparty.ParseXPCutoff: none, auto, level N or
+	// percentage P): the supervisor's party pass reads it from its next pass
+	// (#1007).
+	PartyXPCutoff *string `json:"party_xp_cutoff,omitempty"`
 }
 
 // Setting describes one field of Settings: its name in the API and the
@@ -101,13 +107,14 @@ var settingList = []Setting{
 	{Name: "ad_region_gap_ms", Flag: "ad-region-gap", Applies: AppliesNow, Min: botclient.MinAdRegionGap.Milliseconds(), Max: maxGapMS, num: func(s *Settings) **int64 { return &s.AdRegionGapMS }},
 	{Name: "party_band", Flag: "party-band", Applies: AppliesNow, Min: 0, Max: botparty.SpreadLimit, num: func(s *Settings) **int64 { return &s.PartyBand }},
 	{Name: "party_max_spread", Flag: "party-max-spread", Applies: AppliesNow, Min: 0, Max: botparty.SpreadLimit, num: func(s *Settings) **int64 { return &s.PartyMaxSpread }},
+	{Name: "party_xp_cutoff", Flag: "party-xp-cutoff", Applies: AppliesNow},
 }
 
 // SettingList returns every setting, in the panel's order.
 func SettingList() []Setting { return slices.Clone(settingList) }
 
-// Value is st's value in s, nil when s does not set it: an int64, a bool
-// or a []int32.
+// Value is st's value in s, nil when s does not set it: an int64, a bool,
+// a []int32 or a string.
 func (st Setting) Value(s Settings) any {
 	switch {
 	case st.num != nil:
@@ -122,12 +129,17 @@ func (st Setting) Value(s Settings) any {
 		if s.ServitorLines != nil {
 			return *s.ServitorLines
 		}
+	case st.Name == "party_xp_cutoff":
+		if s.PartyXPCutoff != nil {
+			return *s.PartyXPCutoff
+		}
 	}
 	return nil
 }
 
-// Validate refuses a set field out of its flag's bounds, and a party band
-// over the party max spread when both are set, with ErrSetting.
+// Validate refuses a set field out of its flag's bounds, a party band over
+// the party max spread when both are set, and a party xp cutoff
+// botparty.ParseXPCutoff refuses, with ErrSetting.
 func (s Settings) Validate() error {
 	for _, st := range settingList {
 		if st.num == nil {
@@ -142,6 +154,11 @@ func (s Settings) Validate() error {
 			if id <= 0 {
 				return fmt.Errorf("%w: commanders: object id %d: want a positive number", ErrSetting, id)
 			}
+		}
+	}
+	if s.PartyXPCutoff != nil {
+		if _, err := botparty.ParseXPCutoff(*s.PartyXPCutoff); err != nil {
+			return fmt.Errorf("%w: %w", ErrSetting, err)
 		}
 	}
 	return s.checkParty()
@@ -168,6 +185,12 @@ func (s Settings) partyPolicy(p botparty.Policy) botparty.Policy {
 	if s.PartyMaxSpread != nil {
 		p.MaxSpread = int32(*s.PartyMaxSpread)
 	}
+	if s.PartyXPCutoff != nil {
+		// Validate passed it.
+		if x, err := botparty.ParseXPCutoff(*s.PartyXPCutoff); err == nil {
+			p.XPCutoff = x
+		}
+	}
 	return p
 }
 
@@ -191,6 +214,15 @@ func (s Settings) Merge(over Settings) Settings {
 	if b := pick(s.ServitorLines, over.ServitorLines); b != nil {
 		v := *b
 		out.ServitorLines = &v
+	}
+	if x := pick(s.PartyXPCutoff, over.PartyXPCutoff); x != nil {
+		v := *x
+		// The text ParseXPCutoff reads, in its one form ("Level  20" is
+		// "level 20").
+		if c, err := botparty.ParseXPCutoff(v); err == nil {
+			v = c.String()
+		}
+		out.PartyXPCutoff = &v
 	}
 	return out
 }

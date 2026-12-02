@@ -227,7 +227,7 @@ func TestUndeadSpotFirst(t *testing.T) {
 			if tt.party {
 				inParty(b, 100, 100)
 			}
-			order, _ := b.claimOrder([]spotCand{{i: 0, d: 100}, {i: 1, d: 500}})
+			order, _ := b.claimOrder([]spotCand{{i: 0, d: 100}, {i: 1, d: 500}}, at(0))
 			if len(order) != 2 || order[0] != tt.want[0] || order[1] != tt.want[1] {
 				t.Errorf("claimOrder = %v, want %v", order, tt.want)
 			}

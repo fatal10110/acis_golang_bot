@@ -1,9 +1,21 @@
 package botclient
 
 import (
+	"math"
 	"time"
 
 	"github.com/fatal10110/acis_golang_bot/internal/datapack"
+)
+
+// The server's kill exp falloff (player/reward.go killLevelPenaltyThreshold
+// and killLevelPenaltyBase, copied): a kill's exp falls by killFalloffBase a
+// level once its killer, for a party its top member, is more than
+// killFalloffGap levels above the monster, with no floor. The server does not
+// make them configurable yet (acis_golang#5638); once it does, the bot reads
+// them as settings.
+const (
+	killFalloffGap  = 5
+	killFalloffBase = 5.0 / 6.0
 )
 
 // A leader's spot for its bot party (docs/parties/spots.md): it claims room
@@ -69,7 +81,9 @@ func (b *Brain) botLevels() (lo, hi int, ok bool) {
 // bot members it leads (botLevels) while a spot of the map fits them, by
 // level only; else the bot's own. band reports the members'. Band spots
 // only beyond reach leave the candidates empty: claimSpot then takes a trip
-// to one, else falls back to the bot's own level (claimOwn, #849).
+// to one, else falls back to the bot's own level (claimOwn, #849). A band
+// wider than any spot keeps its top member near (SpotPolicy.wideBand) fits
+// every spot safe for its lowest member (#1007).
 func (b *Brain) fitBand() (lo, hi int, band bool) {
 	own := int(b.world.Self.Level)
 	lo, hi, ok := b.botLevels()
@@ -197,9 +211,87 @@ func (b *Brain) botsBehind(slot Command, from Point, now time.Time, pol LeadPoli
 }
 
 // fitsBand reports whether s fits bots of levels lo to hi: Below and
-// AggroAbove (Newbie) against lo, Above against hi. fits is a band of one.
+// AggroAbove (Newbie) against lo, so it is safe for the lowest, and Above
+// against hi, which keeps the top member close to the monsters' level, short
+// of the server's kill exp falloff (killFalloffGap). A band wider than Below
+// plus Above (wideBand) has no spot that does both: it fits every spot safe
+// for lo, and its leader prices the falloff instead, ranking them by the exp
+// an hour they pay the party (partyExpRates, #1007), rather than finding
+// none. fits is a band of one.
 func (p *SpotPolicy) fitsBand(s *datapack.Spot, lo, hi int) bool {
-	return s.MaxLevel <= lo+p.Below && s.AggroLevel <= lo+p.aggroAbove(lo) && s.MaxLevel >= hi-p.Above
+	return s.MaxLevel <= lo+p.Below && s.AggroLevel <= lo+p.aggroAbove(lo) && (s.MaxLevel >= hi-p.Above || p.wideBand(lo, hi))
+}
+
+// wideBand reports whether no spot fits bots of levels lo to hi by both
+// bounds of fitsBand: its lowest is more than Below plus Above under its top.
+func (p *SpotPolicy) wideBand(lo, hi int) bool { return hi-lo > p.Below+p.Above }
+
+// leadsWide reports whether the bot leads bot members whose band is wide
+// (SpotPolicy.wideBand) while a spot of the map fits it (fitBand): its spots
+// rank by the party's exp an hour first (claimOrder) and it outlevels none of
+// them (outleveled).
+func (b *Brain) leadsWide() bool {
+	lo, hi, band := b.fitBand()
+	return band && b.persona.Spots.wideBand(lo, hi)
+}
+
+// partyTop is the party level the server's falloff prices a kill at: its
+// highest member's, the bot's and every party window member's, players too
+// (server npcs_party_rewards.go grantParty: the highest rewarded member).
+func (b *Brain) partyTop() int {
+	top := int(b.world.Self.Level)
+	for _, m := range b.world.Party.Members {
+		top = max(top, int(m.Level))
+	}
+	return top
+}
+
+// killFalloff is the share of a kill's exp the server pays a killer, or a
+// party, of level top for a monster of level mob (KillRewardExpAndSp).
+func killFalloff(top, mob int) float64 {
+	if d := top - mob; d > killFalloffGap {
+		return math.Pow(killFalloffBase, float64(d-killFalloffGap))
+	}
+	return 1
+}
+
+// partyExpRates is the exp an hour each of cands pays the party the bot leads,
+// by spot index, as the server pays it (#1007): each monster's kill exp
+// (datapack.Mob.Exp) cut by the falloff at the party's top level (partyTop,
+// killFalloff), averaged over the spot's monsters by their spawn totals,
+// times the party's kills an hour there: packFight with the bot members
+// present (partyCrew) by the earning mode's survival bound, as killTime. The
+// party bonus, and the cutoff that decides who counts for it, scale every
+// spot of one party alike, so the rank leaves them out. A spot packFight
+// cannot judge, or that pays nothing, has no rate and is left out.
+func (b *Brain) partyExpRates(cands []spotCand, now time.Time) map[int]float64 {
+	if len(cands) == 0 {
+		return nil
+	}
+	top, bd, c := b.partyTop(), b.build(), b.partyCrew(now)
+	var out map[int]float64
+	for _, cd := range cands {
+		s := &b.cfg.Spots.spots[cd.i]
+		var n, exp float64
+		for _, mob := range s.Monsters {
+			n += float64(mob.Count)
+			exp += float64(mob.Count) * mob.Exp * killFalloff(top, mob.Level)
+		}
+		if n == 0 || exp <= 0 {
+			continue
+		}
+		all := *s
+		all.Mobs = s.Monsters
+		kill, die, ok := b.packFight(&all, &bd, earnMargin, &c)
+		if !ok || kill <= 0 || die < earnMargin*kill {
+			continue
+		}
+		if out == nil {
+			out = make(map[int]float64)
+		}
+		out[cd.i] = exp / n * 3600 / kill
+	}
+	return out
 }
 
 // aggroAbove is how far above level an aggressive monster may be for a bot

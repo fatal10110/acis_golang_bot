@@ -9,9 +9,9 @@ import (
 )
 
 // TestPartySpotFitByLevels: a leader fits spots to its bot members' band,
-// Below and AggroAbove against the lowest, Above against the highest, by
-// its own level when no spot of the map fits the band; a player member
-// counts for none (docs/parties/spots.md, "Fit by level").
+// Below and AggroAbove against the lowest, Above against the highest, a band
+// wider than Below+Above the spots safe for its lowest (#1007); a player
+// member counts for none (docs/parties/spots.md, "Fit by level").
 func TestPartySpotFitByLevels(t *testing.T) {
 	spots := []datapack.Spot{
 		testSpot("top11", 1000, 0, 9, 11, 9), testSpot("top12", 0, 3000, 10, 12, 9), testSpot("top13", 3000, 3000, 11, 13, 9),
@@ -27,7 +27,9 @@ func TestPartySpotFitByLevels(t *testing.T) {
 		{name: "solo 10", level: 10, fit: []string{"top11", "top12"}, claim: "top11"},
 		{name: "bots at 10 and 15", level: 10, ms: []PartyMember{mate(abelID, 15)}, band: true, fit: []string{"top12"}, claim: "top12"},
 		{name: "bots at 15 and 10", level: 15, ms: []PartyMember{mate(abelID, 10)}, band: true, fit: []string{"top12"}, claim: "top12"},
-		{name: "bots at 10 and 16: its own level", level: 10, ms: []PartyMember{mate(abelID, 16)}, fit: []string{"top11", "top12"}, claim: "top11"},
+		// A band wider than Below+Above fits the spots safe for its lowest (#1007).
+		{name: "bots at 10 and 16: safe for 10", level: 10, ms: []PartyMember{mate(abelID, 16)}, band: true, fit: []string{"top11", "top12"}, claim: "top11"},
+		{name: "bots at 16 and 10: safe for 10", level: 16, ms: []PartyMember{mate(abelID, 10)}, band: true, fit: []string{"top11", "top12"}, claim: "top11"},
 		{name: "a player at 30 changes nothing", level: 10, ms: []PartyMember{mate(abelID, 15), mate(talbotID, 30)}, band: true, fit: []string{"top12"}, claim: "top12"},
 	}
 	for _, tt := range tests {
