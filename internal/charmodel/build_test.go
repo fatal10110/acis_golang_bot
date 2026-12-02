@@ -52,7 +52,7 @@ func TestModelNaked(t *testing.T) {
 	got := Model(Build{Class: humanMystic, Level: 20, Mage: true})
 	want := Profile{
 		MaxHP: 415, MaxMP: 284, PAtk: 2, MAtk: 10, PAtkSpd: 303, MAtkSpd: 333, Critical: 40,
-		Accuracy: 47, Evasion: 47, PDef: 58, MDef: 66, RunSpeed: 120 * 1.01, WeightLimit: 67620,
+		Accuracy: 47, Evasion: 47, PDef: 58, MDef: 66, RunSpeed: 120 * 1.01, WeightLimit: 67620, STR: 22, DEX: 21,
 	}
 	if got != want {
 		t.Errorf("Model = %+v, want %+v", got, want)

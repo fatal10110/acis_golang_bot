@@ -64,6 +64,11 @@ type Skill struct {
 	ExpPenalty float64
 	// Power is power (default 0), the skill's base damage or heal.
 	Power float64
+	// BaseLandRate is baseLandRate (default 0): a blow's base landing
+	// chance (creature/formula.go ResolveBlowInput), a blow of 0 never
+	// lands. BaseCritRate is baseCritRate (default 0): a physical skill's
+	// base critical chance, which STR scales (PhysicalSkillCrit).
+	BaseLandRate, BaseCritRate int
 	// NumCharges is numCharges, the charges a cast spends (or a charging
 	// skill adds), and MaxCharges maxCharges, the most a charging skill
 	// holds; both default to 0.
@@ -285,7 +290,7 @@ func buildSkill(el skillElement, skills map[SkillRef]Skill) error {
 		res := resolver{tables: tables, row: level}
 		r := res.reader(sets, "isPotion", "castRange", "skillType", "operateType", "target", "weaponsAllowed",
 			"hitTime", "reuseDelay", "mpConsume", "mpInitialConsume", "itemConsumeId", "itemConsumeCount", "npcId",
-			"itemConsumeIdOT", "itemConsumeCountOT", "itemConsumeSteps", "summonTotalLifeTime", "summonTimeLostIdle", "summonTimeLostActive", "expPenalty", "power", "numCharges", "maxCharges", "skillRadius", "isMagic",
+			"itemConsumeIdOT", "itemConsumeCountOT", "itemConsumeSteps", "summonTotalLifeTime", "summonTimeLostIdle", "summonTimeLostActive", "expPenalty", "power", "baseLandRate", "baseCritRate", "numCharges", "maxCharges", "skillRadius", "isMagic",
 			"isDebuff", "offensive", "nextActionAttack", "magicLvl", "lvlDepend", "abnormalLvl", "effectAbnormalLvl",
 			"effectType", "effectPower", "negateStats", "negateLvl")
 		sk := Skill{
@@ -303,7 +308,8 @@ func buildSkill(el skillElement, skills map[SkillRef]Skill) error {
 			SummonLostActive: time.Duration(r.intDefault("summonTimeLostActive", 0)) * time.Millisecond,
 			ExpPenalty:       r.floatDefault("expPenalty", 0),
 			Power:            r.floatDefault("power", 0),
-			NumCharges:       r.intDefault("numCharges", 0), MaxCharges: r.intDefault("maxCharges", 0),
+			BaseLandRate:     r.intDefault("baseLandRate", 0), BaseCritRate: r.intDefault("baseCritRate", 0),
+			NumCharges: r.intDefault("numCharges", 0), MaxCharges: r.intDefault("maxCharges", 0),
 			Charges: chargeCond(el.Conds, &res),
 			Radius:  r.int32Default("skillRadius", 80), Magic: r.boolDefault("isMagic", false),
 			Debuff: r.boolDefault("isDebuff", false), NextActionAttack: r.boolDefault("nextActionAttack", false),

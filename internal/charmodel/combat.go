@@ -31,6 +31,14 @@ type Attack struct {
 	// MPCost is the MP one cast takes.
 	MPCost float64
 	Shot   Shot
+	// Blow marks a physical skill of type BLOW (Deadly Blow, Backstab): it
+	// lands on a roll of LandRate and the caster's DEX (BlowLandRate) and
+	// deals BlowDamage when it does.
+	Blow bool
+	// LandRate is a blow's baseLandRate; CritRate is a physical skill's
+	// (PDAM or BLOW) baseCritRate, the base of the critical STR scales
+	// (SkillCritRate). Both are 0 for none.
+	LandRate, CritRate float64
 }
 
 // never is the time a fight that deals no damage takes.
@@ -55,6 +63,34 @@ func PhysicalSkillDamage(pAtk, power, pDef float64, soulshot bool) float64 {
 		ss = 2.04
 	}
 	return (pAtk*ss + power) * 77 / max(pDef, 1)
+}
+
+// BlowDamage is a landed blow's damage (BlowDamage) on a monster, before
+// its own critical: (pAtk*ss+power)*77/pDef, ss 2 with a soulshot, at
+// least 1. The random factor averages 1, and the critical damage and
+// position factors are 1 from the front with no buff or toggle the model
+// leaves out (stat.CriticalDamage, CriticalDamagePos, CriticalDamageAdd).
+func BlowDamage(pAtk, power, pDef float64, soulshot bool) float64 {
+	if soulshot {
+		pAtk *= 2
+	}
+	return max((pAtk+power)*77/max(pDef, 1), 1)
+}
+
+// BlowLandRate is the per mille chance a blow of base rate base lands for
+// a caster of DEX dex (formulas/damage.go BlowSucceeds) from the target's
+// front, where a monster fighting the caster faces it:
+// base*2*DEXBonus(dex), at most 800; 0 for a base of 0.
+func BlowLandRate(base float64, dex int) float64 {
+	return min(base*2*DEXBonus(dex), 800)
+}
+
+// SkillCritRate is the per mille chance a physical skill of base critical
+// rate base crits for a caster of STR str (creature/formula.go
+// PhysicalSkillCrit), doubling its damage: base*10*STRBonus(str), at most
+// 1000; 0 for a base of 0.
+func SkillCritRate(base float64, str int) float64 {
+	return min(max(base, 0)*10*STRBonus(str), 1000)
 }
 
 // MagicDamage is a magic skill's damage (MagicDamage) when it neither
@@ -118,13 +154,19 @@ func castSpeed(p Profile, a Attack) float64 {
 
 // hitDamage is the expected damage of one action of a by p on target: a
 // melee hit weighed by its hit rate and critical rate (a critical doubles
-// it), a skill's plain damage.
+// it), a magic skill's plain damage, a physical skill's weighed by its
+// critical rate (SkillCritRate, a critical doubles it), a blow's also by
+// its landing rate (BlowLandRate: a blow that does not land deals
+// nothing).
 func hitDamage(p Profile, a Attack, target Profile) float64 {
 	switch {
 	case a.Magic:
 		return MagicDamage(p.MAtk, target.MDef, a.Power, a.Shot)
+	case a.Blow:
+		d := BlowDamage(p.PAtk, a.Power, target.PDef, a.Shot != NoShot)
+		return d * BlowLandRate(a.LandRate, p.DEX) / 1000 * (1 + SkillCritRate(a.CritRate, p.STR)/1000)
 	case a.Power > 0:
-		return PhysicalSkillDamage(p.PAtk, a.Power, target.PDef, a.Shot != NoShot)
+		return PhysicalSkillDamage(p.PAtk, a.Power, target.PDef, a.Shot != NoShot) * (1 + SkillCritRate(a.CritRate, p.STR)/1000)
 	}
 	d := PhysicalDamage(p.PAtk, target.PDef, a.Shot != NoShot)
 	return d * HitRate(p.Accuracy, target.Evasion) / 1000 * (1 + p.Critical/1000)

@@ -38,12 +38,20 @@ func sustainStep(st Step) bool {
 // ok for a sustain step (sustainStep), an undead-only one (Step.Undead: it
 // kills no other monster, so the models price the next step on every
 // spot), or a skill that deals its target no damage (damageSkillTypes,
-// power above 0).
+// power above 0). A physical skill carries its critical rate, a blow its
+// landing rate too (charmodel.Attack): STR and DEX roll them.
 func killAttack(st Step, sk datapack.Skill) (charmodel.Attack, bool) {
 	if sustainStep(st) || st.Undead || sk.Power <= 0 || !slices.Contains(damageSkillTypes, sk.Type) {
 		return charmodel.Attack{}, false
 	}
-	return charmodel.Attack{Magic: slices.Contains(magicSkillTypes, sk.Type), Power: sk.Power, HitTime: sk.HitTime, Reuse: sk.ReuseDelay, MPCost: float64(sk.MPInitialConsume + sk.MPConsume)}, true
+	a := charmodel.Attack{Magic: slices.Contains(magicSkillTypes, sk.Type), Power: sk.Power, HitTime: sk.HitTime, Reuse: sk.ReuseDelay, MPCost: float64(sk.MPInitialConsume + sk.MPConsume)}
+	if !a.Magic {
+		a.Blow, a.CritRate = sk.Type == "BLOW", float64(sk.BaseCritRate)
+		if a.Blow {
+			a.LandRate = float64(sk.BaseLandRate)
+		}
+	}
+	return a, true
 }
 
 // packFits reports whether s fits the bot's stats by the model

@@ -20,6 +20,10 @@ type Profile struct {
 	PDef, MDef       float64
 	RunSpeed         float64
 	WeightLimit      float64
+	// STR and DEX are the final base stats, which a physical skill's
+	// critical (STR) and a blow's landing (DEX) roll on; 0 for a profile
+	// that has none (a monster's). Calibration leaves them as modeled.
+	STR, DEX int
 }
 
 // The creature defaults the server uses where neither the template nor a
@@ -120,6 +124,7 @@ func derive(b Build) (Profile, Attrs, calc) {
 	p.MDef = math.Trunc(c.stat("mDef", positive(cl.MDef), func(v float64) float64 { return (v - mDefPenalty) * MENBonus(a.MEN) * lm }))
 	p.RunSpeed = c.stat("runSpd", cl.RunSpeed, mul(DEXBonus(a.DEX)))
 	p.WeightLimit = math.Trunc(c.stat("weightLimit", baseWeightLimit*CONBonus(a.CON), nil))
+	p.STR, p.DEX = a.STR, a.DEX
 	return p, a, c
 }
 
