@@ -260,6 +260,9 @@ type State struct {
 	// AutoOff is the panel's switch of auto parties off: a pass forms and fills none and breaks
 	// every auto party; pins are kept.
 	AutoOff bool
+	// Unseated is why each free healer the pass grouped into no party stays out (WhySeat*, #977),
+	// by account; nil for none. Each pass sets its own.
+	Unseated map[string]string
 }
 
 func (s State) clone() State {
