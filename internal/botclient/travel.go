@@ -159,6 +159,10 @@ type TravelMap struct {
 	// anything is worth (indexKillValues): what the earning mode ranks
 	// spots by (earnRate, #527).
 	killValues map[int32]float64
+	// spoilValues are the adena a spoiled kill of each NPC template adds by
+	// its SPOIL categories (indexSpoilValues): what a spoiler's spot value
+	// weighs on top of killValues (huntValues, spotWorth, #980).
+	spoilValues map[int32]float64
 	// drops are the items of each NPC template's DROP categories with their
 	// expected count a kill (indexDrops): what the hunt values a spot's
 	// wanted drops by (huntValues, #788).
@@ -261,6 +265,7 @@ func NewTravelMap(dp *datapack.Datapack, supply SupplyConfig) *TravelMap {
 	m.undead = indexUndead(dp.NPCs)
 	m.servitors = indexServitors(dp.NPCs)
 	m.killValues = indexKillValues(dp.NPCs, dp.Prices)
+	m.spoilValues = indexSpoilValues(dp.NPCs, dp.Prices)
 	m.drops = indexDrops(dp.NPCs)
 	m.scrollSources = indexScrollSources(dp.NPCs, dp.Recipes)
 	m.products, m.itemNames = indexProductNames(dp.Recipes, dp.Items, dp.EtcItems)

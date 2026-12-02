@@ -219,7 +219,10 @@ looted rather than bought, the very chains the hunt feeds. `RecipeValueMax` caps
 expensive product does not swamp every other spot (owner decision on #826).
 
 The hunt value orders the candidates before distance, weighted by `HuntWeight` (default 1); a spot
-with no hunt value keeps today's order. The hunt never picks a spot the model rejects, never claims
+with no hunt value keeps today's order. Since #980 it is part of every farmer's spot value
+(`docs/strategy.md` Design section 11, "Spot value"): the adena an hour by `HuntWeight`, the
+SPOIL tables for a bot that spoils, plus the wanted items, each counted once at the higher of its
+wanted worth and its sell price. The hunt never picks a spot the model rejects, never claims
 a held spot (the spot registry is unchanged), and still earns XP: the crafter has to reach 49 for a
 level 6 recipe. Raid and grand bosses are never in the spot registry
 (`internal/datapack/spots.go:87`), so the Temper's raid drop is not hunted.
