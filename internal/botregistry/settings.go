@@ -10,10 +10,11 @@ import (
 	"time"
 
 	"github.com/fatal10110/acis_golang_bot/internal/botclient"
+	"github.com/fatal10110/acis_golang_bot/internal/botparty"
 )
 
 // ErrSetting reports a setting the panel refuses: a value out of its flag's
-// bounds.
+// bounds, or a party band over the party max spread.
 var ErrSetting = errors.New("setting refused")
 
 // Applies is when a changed setting takes effect.
@@ -58,6 +59,13 @@ type Settings struct {
 	AdsPerHour      *int64 `json:"ads_per_hour,omitempty"`
 	// AdRegionGapMS is -ad-region-gap in milliseconds.
 	AdRegionGapMS *int64 `json:"ad_region_gap_ms,omitempty"`
+	// PartyBand and PartyMaxSpread are the party organizer's Band and
+	// MaxSpread (-party-band, -party-max-spread; botparty.Policy): the
+	// supervisor's party pass reads them from its next pass (#1006). Within
+	// a setting's bounds a pair with the band over the spread is refused
+	// still (botparty.CheckSpread).
+	PartyBand      *int64 `json:"party_band,omitempty"`
+	PartyMaxSpread *int64 `json:"party_max_spread,omitempty"`
 }
 
 // Setting describes one field of Settings: its name in the API and the
@@ -91,6 +99,8 @@ var settingList = []Setting{
 	{Name: "store_spacing", Flag: "store-spacing", Applies: AppliesNewStores, Min: 0, Max: math.MaxInt32, num: func(s *Settings) **int64 { return &s.StoreSpacing }},
 	{Name: "ads_per_hour", Flag: "ads-per-hour", Applies: AppliesNow, Min: 1, Max: math.MaxInt32, num: func(s *Settings) **int64 { return &s.AdsPerHour }},
 	{Name: "ad_region_gap_ms", Flag: "ad-region-gap", Applies: AppliesNow, Min: botclient.MinAdRegionGap.Milliseconds(), Max: maxGapMS, num: func(s *Settings) **int64 { return &s.AdRegionGapMS }},
+	{Name: "party_band", Flag: "party-band", Applies: AppliesNow, Min: 0, Max: botparty.SpreadLimit, num: func(s *Settings) **int64 { return &s.PartyBand }},
+	{Name: "party_max_spread", Flag: "party-max-spread", Applies: AppliesNow, Min: 0, Max: botparty.SpreadLimit, num: func(s *Settings) **int64 { return &s.PartyMaxSpread }},
 }
 
 // SettingList returns every setting, in the panel's order.
@@ -116,7 +126,8 @@ func (st Setting) Value(s Settings) any {
 	return nil
 }
 
-// Validate refuses a set field out of its flag's bounds with ErrSetting.
+// Validate refuses a set field out of its flag's bounds, and a party band
+// over the party max spread when both are set, with ErrSetting.
 func (s Settings) Validate() error {
 	for _, st := range settingList {
 		if st.num == nil {
@@ -133,7 +144,31 @@ func (s Settings) Validate() error {
 			}
 		}
 	}
+	return s.checkParty()
+}
+
+// checkParty refuses a party band over the party max spread, both set, with
+// ErrSetting.
+func (s Settings) checkParty() error {
+	if s.PartyBand == nil || s.PartyMaxSpread == nil {
+		return nil
+	}
+	if err := botparty.CheckSpread(*s.PartyBand, *s.PartyMaxSpread); err != nil {
+		return fmt.Errorf("%w: %w", ErrSetting, err)
+	}
 	return nil
+}
+
+// partyPolicy returns p with every party setting s sets in place of its
+// field.
+func (s Settings) partyPolicy(p botparty.Policy) botparty.Policy {
+	if s.PartyBand != nil {
+		p.Band = int32(*s.PartyBand)
+	}
+	if s.PartyMaxSpread != nil {
+		p.MaxSpread = int32(*s.PartyMaxSpread)
+	}
+	return p
 }
 
 // Merge returns s with every field over sets taken from over. The result

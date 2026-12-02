@@ -124,7 +124,8 @@ An auto party is **broken** (an `unparty` to every member, the leader first) whe
   paired no more for `RePairAfter` (30 minutes, `PairBans`);
 - no bot member is left: `unparty` to the leader alone, never an empty `lead`
   (`mailbox.go:137-139`);
-- the bot members' spread exceeds `MaxSpread` (5);
+- the bot members' spread exceeds `MaxSpread` (5, `-party-max-spread`; a panel setting the
+  supervisor's next pass reads, so a lowered one breaks the parties over it then);
 - the panel dissolves it or switches auto parties off ([panel](panel.md)).
 
 A freed bot waits `Cooldown` (5 min from `Freed`) before it is grouped again. Auto parties live in
@@ -181,6 +182,11 @@ Planner (unit, table-driven: `State`, candidates, fixed `now` in; `State` and or
   leader gets its shorter `lead`); a leader so breaks the party.
 - `TestPlanSlotDiffers`: a delivered member whose slot names another leader is ordered its recorded
   slot; an `ErrBadCommand` record breaks its party and is not resent.
+- `TestPlanSpreadSettings`: with `MaxSpread` 25 a group carries a stranded candidate 21 levels below
+  its leader, not with 20 or the defaults; `Band` 4 takes a healer 4 levels under the farmer.
+- `TestSupervisorPartySettings`: `party_band` and `party_max_spread` out of bounds, or a band over
+  the spread in effect, are refused with nothing saved or applied; a raised spread lets an auto
+  party of spread 6 form and stay, and lowered again the next pass breaks it as `level spread`.
 - `TestPlanCooldown`: a freed bot is not grouped before 5 minutes, nor re-paired with the member
   that fell behind before 30.
 - `TestPlanPinned`: a pin forms out of band and no break applies (a bot gone past `LeaderGone`, no
