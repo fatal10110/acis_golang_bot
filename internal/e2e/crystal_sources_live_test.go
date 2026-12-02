@@ -3,6 +3,7 @@ package e2e
 import (
 	"context"
 	"fmt"
+	"slices"
 	"testing"
 	"time"
 
@@ -34,9 +35,10 @@ const (
 // crystals in at the blacksmith for the C-grade Crimson Sword*Crimson Sword
 // (one MultiSellChoose of 1001, as MS6 #891 does), and its town spell's
 // craft step crystallizes the dual (one RequestCrystallizeItem) into 784
-// Crystal C. Everything is seeded before the bot's login, so the exchange,
-// ready once the recipe is learned, comes before the craft step (rule
-// "exchange" runs before rule "workshop").
+// Crystal C. The swords and crystals are seeded before the bot's login and
+// the skills again right after it, so the exchange, ready once the recipe
+// is learned, comes before the town spell's craft step, which first walks
+// to a keeper 2,200 away (rule "exchange" runs before rule "workshop").
 func TestLiveWorkshopCrystalC(t *testing.T) {
 	t.Parallel()
 	tg := Live(t, NeedGM, NeedDatapack)
@@ -58,6 +60,13 @@ func TestLiveWorkshopCrystalC(t *testing.T) {
 		class:   class,
 		persona: func() botclient.Persona { return workshopPersona(marketSession) },
 		brain:   onBoard(travel, board),
+	})
+	// The skills again: the login rewards the level's Create Item, which
+	// undoes a higher one set before it (runWorkshop).
+	gmOn(t, ctx, gm, f, fmt.Sprintf("skill set %d 4", createItem), fmt.Sprintf("skill set %d 2", crystallize))
+	waitFor(t, ctx, f.name+" registers Soulshot C", func() bool {
+		known, _ := dwarvenBook(f)
+		return slices.Contains(known, soulshotCRecipe)
 	})
 	t.Logf("%s at %v carries %d Crimson Swords, %d Crystal D and %d Crystal C", f.name, f.bot.Status().Position,
 		f.carries(crimsonSword), f.carries(crystalD), f.carries(crystalC))

@@ -84,7 +84,7 @@ Read from the server code; nothing here is client lore.
 | Example: Full Plate Armor (356, reference price 2090000) is recipe 124, level 6, 165 MP: Full Plate Armor Temper 1986 ×11, Blacksmith's Frame 1892 ×4, Mithril Alloy 1890 ×36, Varnish of Purity 1887 ×12, Crystal C 1459 ×140, Gemstone C 2131 ×73. Through a workshop that is about 113 orders (Varnish 68, Mithril Alloy 36, Frame 4, Silver Mold 4, the armor 1) and about 3200 crafter MP. | `D/recipes.xml:37,40,42,126`, `D/items/0300-0399.xml:1258` |
 | No spawned NPC sells a recipe scroll: Recipe: Full Plate Armor (2231) is only on the GM list. It drops or is spoiled from 10 monsters; drop chances in the XML are **within a category** (Tarlk Basilisk: category 25.2 % × 0.0928 %), and its two best sources are **spoil** categories, which the Artisan/Warsmith line can hardly use (it keeps only Spoil level 1; levels 2+ are Scavenger's). | `D/buyLists.xml:13560`, `D/npcs/20000-20999.xml:52147,64678`, `D/npcs/21000-21999.xml:70284`, `D/classes/dwarfFighter.xml:48-49,297-300` |
 | Key parts like the Full Plate Armor Temper are on no buylist; they drop from ordinary monsters and a raid boss (3-9 at 54.5 %). | `D/buyLists.xml:14178`, `D/npcs/20000-20999.xml:80900`, `D/npcs/22000-22999.xml:8142`, `D/npcs/25000-25999.xml:21041` |
-| Intermediates have dwarven recipes: Varnish of Purity (35, level 2), Mithril Alloy (38, level 4), Blacksmith's Frame (40, level 4). Gemstone C is sold by 9 spawned merchants (3000-3600). Crystal C comes only from crystallizing C-grade gear, and Crystal D (650) from D-grade gear (Sales Cat 31075, which sells both, is not spawned: [`items.md`](items.md)), a dwarven skill. | `D/recipes.xml:37,40,42`, `D/buyLists.xml:731,4210` |
+| Intermediates have dwarven recipes: Varnish of Purity (35, level 2), Mithril Alloy (38, level 4), Blacksmith's Frame (40, level 4). Gemstone C is sold by 9 spawned merchants (3000-3600). Crystal C comes only from crystallizing C-grade gear (a Warsmith makes the gear through list 1001, #982), and Crystal D (650) from D-grade gear (Sales Cat 31075, which sells both, is not spawned: [`items.md`](items.md)), a dwarven skill. | `D/recipes.xml:37,40,42`, `D/buyLists.xml:731,4210` |
 
 So a C-grade chain needs a high-level crafter, a rare recipe, drop-only key parts, a long material
 list and crystals only a dwarf can make. No single bot gathers that quickly; the plan spreads the
@@ -266,10 +266,11 @@ a D target's scroll that drops in the band keeps its weight (#788).
   clan's (D19). The planner values the shots at the top markup (`ProductMarkupMax`): at reference
   prices the Spiritshot D craft (100 × 18 for 3 × 400 + 650) has no margin. The keep hook holds
   one Crystal D per learned shot recipe back from the sell store.
-- **Crystal D supply** (#948, owner decision 2026-12-02). No spawned merchant sells Crystal D, and
-  the workshop never buys it (`shotWithoutCrystal` stays). Beside the looted D-grade gear its keep
-  hook holds to crystallize (`crystalLoot`), two sources feed the craft step's crystallizing; both
-  only for D-grade gear worth more as crystals (`dGear`) that no customer asks for on the board:
+- **Crystal D supply** (#948, #981, owner decisions 2026-12-02). No spawned merchant sells Crystal
+  D, and the workshop never buys it (`shotWithoutCrystal` stays). Beside the looted D-grade gear
+  its keep hook holds to crystallize (`crystalLoot`), three sources feed the craft step's
+  crystallizing; all only for D-grade gear worth more as crystals (`dGear`) that no customer asks
+  for on the board:
   - **Aged products.** The town spell stamps each carried D-grade gear product when it first sees
     it (`stampProducts`, at the craft step and the sell session's start); one carried
     `WorkshopPolicy.ProductAge` since (default **2 hours**: two rotations at the shortest, about
@@ -288,6 +289,39 @@ a D target's scroll that drops in the band keeps its weight (#788).
     products and kept loot at +0. The objects it did not carry at listing are bought
     (`noteBought`) and crystallized at the next craft step, a product template's too. The session
     ends once no material row lacks and no gear row still buys.
+  - **Merchants' D gear** (#981). While the workshop lacks Crystal D (`crystalDLack`: one craft of
+    each learned target's chain and the planned Crystal C batch's, below, less what it holds,
+    carried and stored, and what the D-grade gear it holds to crystallize gives), its shop errand
+    buys D-grade gear a spawned merchant sells (`crystalGearWants`), first in the workshop tier,
+    before the shot crafts' ore: the piece cheapest per crystal at the merchants' cheapest base
+    price, the smallest of equal ones (every one of the 126 spawned-sold D pieces costs about 605
+    adena a crystal; Leather Boots and Crafted Leather Gloves, 22,990 for 38, are the smallest),
+    as many as the lack takes, rounded up to a whole piece, within the adena past the workshop
+    tier's floor (the workshop's own, never the clan's, D19). The row fills no gear slot. The
+    objects it got are marked bought on the InventoryUpdate after the RequestBuyItem
+    (`noteShopGear`), so the next craft step crystallizes them, a product template's too, and the
+    gear errand never wears them (the hook's `NoWear`). Gear before ore follows from
+    `shotWithoutCrystal`: no ore is planned until the crystals are held. Pacing is the shop
+    errand's (one RequestBuyItem a window) and the craft step's (one RequestCrystallizeItem an
+    answer).
+- **Crystal C supply** (#982, owner decision 2026-12-02, "keep a stock floor"). No spawned merchant
+  sells Crystal C or C-grade gear. A Warsmith's workshop (Crystallize 2: the server crystallizes C
+  only past level 1, `S/model/item/crystal.go` `CanCrystallize`) whose Crystal C, carried and
+  stored, with what the C-grade gear it holds to crystallize gives, is below one craft of each
+  learned target's chain (`crystalCShort`) plans one batch of list 1001 (`crystalExchange`): the
+  C-grade dual it crystallizes at a gain made of two D-grade swords spawned merchants sell and
+  Crystal D, cheapest per Crystal C (Crimson Sword × Crimson Sword: 2 × 1,063,700 and 54 Crystal D
+  for 784 Crystal C, about 2,713 adena a crystal), the fewest Crystal D of equal ones. It is a
+  planned exchange like a gear plan's (`plannedExchange`, docs/multisell.md section 4): the gear
+  tier buys both swords in one visit (`exchangeWants`) only when the adena past the floor pays
+  them, the Crystal D comes from the sources above (the batch's count joins `crystalDLack`; the
+  stock request withdraws and keeps it), the keep set holds the swords and the crystals, the
+  hook never lets the craft step crystallize a sword nor the gear errand wear one, and with all
+  carried the rule 9 errand `exchange` trades them in at a blacksmith within `Shop.Reach`. The
+  dual carried counts toward the floor, so no second batch starts before the craft step
+  crystallizes it (one batch at a time). Pacing: the shop errand's buy, the trip's one
+  MultiSellChoose a visit (multisell gate), the craft step's RequestCrystallizeItem. Live:
+  `TestLiveWorkshopCrystalC` (`internal/e2e/crystal_sources_live_test.go`).
 - **The shot row.** When a customer asks for a workshop shot on the board (`demandShots`), the sell
   list keeps one of its rows (`sellRowLimit`, 5 for a Dwarf) for that shot ahead of the price
   ranking (`askedShot`, #948): Soulshot D's reference price (10) ranks it under most products.
@@ -710,6 +744,8 @@ recommended answer.
 | CM18 #797 | Project completion: withdraw by steps, workshop order, the board-paired hand-over with the crafter's trade exemption, the hand-over check in `storeRules`, both sides' held return legs. | CM11, CM14, CM16 |
 | CM19 #798 | Panel inspect and metrics (section 9). | CM10-CM12, CM16 |
 | CM20 #799 | e2e, in one process with farmer and workshop bots: a GM-seeded workshop (recipe, materials) sells, buys and crafts for a customer; a customer buys a C-grade piece from a bot sell store and wears it; a farmer given a recipe scroll deposits it, collects GM-seeded ingredients, hands the scroll over and gets the product. | CM10-CM14, CM18 |
+| #981 | Crystal D from D-grade gear spawned merchants sell, bought on the shop errand's workshop tier and crystallized (section 4, "Crystal D supply"). | #948 |
+| #982 | Crystal C through list 1001: the Warsmith's stock floor, a sword pair exchanged at a blacksmith and the dual crystallized (section 4, "Crystal C supply"). | #887, #889, #981 |
 
 ## Gaps
 
