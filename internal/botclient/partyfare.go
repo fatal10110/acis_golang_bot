@@ -211,7 +211,6 @@ func (b *Brain) fareHold(now time.Time) bool {
 			c.callFare(d.name, d.fareDebt)
 			b.log.Info("party fare: calling a carried member's fare", "member", d.name, "short", d.amount, "price", price)
 		}
-		b.wakeBy(now.Add(fareClaimWait))
 		return true
 	}
 	failed, untaken := c.fareState(self)
@@ -224,7 +223,6 @@ func (b *Brain) fareHold(now time.Time) bool {
 		b.spot.retryAt = now
 		return false
 	}
-	b.wakeBy(tr.fareAt.Add(fareWait))
 	return true
 }
 
