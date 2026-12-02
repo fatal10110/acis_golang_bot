@@ -52,6 +52,7 @@ func (b *Brain) workshopCraft(now time.Time) (Action, bool) {
 			return b.openBook(now)
 		}
 		*c = crafterCycle{own: true, phase: craftMake, deadline: now.Add(crafterPhaseTimeout), bookAt: c.bookAt, ended: c.ended}
+		b.stampProducts(now)
 		c.crystal = b.workshopCrystal()
 		b.workshopMakePlan(now)
 		if _, ok := c.current(); !ok && len(b.crystalTargets()) == 0 {
@@ -116,13 +117,17 @@ func (b *Brain) endWorkshopCraft() {
 }
 
 // workshopCrystal is the craft step's crystallizing: every unequipped item
-// the bot carries of the templates it does not want (unwantedGear). The
-// make loop asks for the +0 unaugmented ones worth it (crystalTargets).
+// the bot carries that it does not want (unwantedGear), every other one its
+// own: a product released to crystallize (releasedGear) goes, a fresh one of
+// its template stays. The make loop asks for the +0 unaugmented ones worth
+// it (crystalTargets).
 func (b *Brain) workshopCrystal() crystalStep {
 	cz := crystalStep{own: make(map[int32]bool), want: make(map[int32]int32)}
 	for _, it := range b.world.Inventory.Items {
 		if !it.Equipped && b.unwantedGear(it) {
 			cz.want[it.TemplateID] += it.Count
+		} else {
+			cz.own[it.ObjectID] = true
 		}
 	}
 	return cz

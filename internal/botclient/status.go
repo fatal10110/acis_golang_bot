@@ -129,6 +129,10 @@ type Status struct {
 	// trip its adena pays, or none fits it): the organizer gives it first
 	// to a party whose leader is above it.
 	Stranded bool
+	// Carried is true while the bot is in a party it joined stranded
+	// (#946), which carries it until the party ends: the organizer keeps a
+	// carried pvp bot in its party (#957).
+	Carried bool
 	// Leader is the party leader's name, the bot's own when it leads, and
 	// Members the other members' names in order; empty outside a party.
 	Leader  string
@@ -268,6 +272,7 @@ func (b *Brain) publishStatus(now time.Time, force bool) {
 	}
 	st.NoSpot = b.spotWhy()
 	st.Stranded = !w.Party.In() && b.stranded()
+	st.Carried = w.Party.In() && b.partyStrand.carried
 	if b.spot.farming() {
 		st.Spot, st.Earning = b.cfg.Spots.spots[b.spot.idx].Maker, b.spot.earning
 	}

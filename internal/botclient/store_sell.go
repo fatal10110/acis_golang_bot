@@ -63,6 +63,7 @@ func (b *Brain) productWork() bool {
 // through the frame pacer, one per step (docs/crafter-market.md section 8).
 func (b *Brain) startProducts(now time.Time) (Action, bool) {
 	st := &b.store
+	b.stampProducts(now)
 	if now.Before(st.nextAt) || !b.tradeReady(now) || !b.productWork() || b.ownTradeRequest(now) {
 		st.products = false
 		b.releaseStore()
@@ -79,7 +80,8 @@ func (b *Brain) startProducts(now time.Time) (Action, bool) {
 // sell store of products (docs/crafter-market.md section 5.1): a template
 // with a reference price (tradable: the travel map's prices hold only
 // those), not worn nor worn next, no quest item nor augmented, that is a
-// learned target's product no target's chain takes, a recipe scroll it
+// learned target's product no target's chain takes and not released to
+// crystallize (releasedGear), a recipe scroll it
 // cannot register (spareScroll, D57 Q5), or Crystal D or C (soldCrystal,
 // cut to spareCrystals). The keep hook holds all of them (workshopHold), so the
 // merchant's loot test (storeLoot) never lists them.
@@ -98,7 +100,7 @@ func (b *Brain) productItem(it Item) bool {
 		return b.spareScroll(t)
 	default:
 		k := b.workshopKeep()
-		return k.products[t] && !k.materials[t]
+		return k.products[t] && !k.materials[t] && !b.releasedGear(it)
 	}
 }
 
@@ -181,7 +183,9 @@ func (b *Brain) sellRowLimit() int {
 // productRows is the sell store's list of the workshop's products
 // (docs/crafter-market.md section 5.1): the manage list's candidates that
 // are products (productItem), the most valuable first (reference price,
-// then template), each at the session's markup (productPrice, drawn
+// then template) but for one row reserved ahead of them for a shot
+// customers ask for on the board (askedShot, #948), each at the session's
+// markup (productPrice, drawn
 // between ProductMarkupMin and ProductMarkupMax at the session's first
 // list), each sold crystal cut to its spareCrystals. A row lists the units the
 // workshop budget left covers (WorkshopPolicy.Budget), the list cut so the
@@ -203,6 +207,10 @@ func (b *Brain) productRows() []storeRow {
 	slices.SortStableFunc(cands, func(x, y StoreItem) int {
 		return cmp.Or(cmp.Compare(m.prices[y.TemplateID], m.prices[x.TemplateID]), cmp.Compare(x.TemplateID, y.TemplateID))
 	})
+	if i := slices.IndexFunc(cands, func(c StoreItem) bool { return b.askedShot(c.TemplateID) }); i > 0 {
+		shot := cands[i]
+		cands = slices.Insert(slices.Delete(cands, i, i+1), 0, shot)
+	}
 	var adena int64
 	if it, ok := b.world.Inventory.ByTemplate(adenaID); ok {
 		adena = int64(it.Count)
@@ -235,4 +243,12 @@ func (b *Brain) productRows() []storeRow {
 	}
 	b.setListed(rows)
 	return rows
+}
+
+// askedShot reports whether template t is a workshop shot (workshopShot) a
+// customer asks for on the market board (demandShots): the sell list keeps
+// one row for it ahead of the price ranking (productRows), as a shot's
+// reference price ranks it under most products.
+func (b *Brain) askedShot(t int32) bool {
+	return b.workshopShot(t) && slices.ContainsFunc(b.board.demand, func(d marketDemand) bool { return d.item == t })
 }

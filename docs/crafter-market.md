@@ -130,7 +130,8 @@ the spell. A town spell begins on the trip's arrival and runs, in order:
 2. **Craft.** `craftplan.Build` over its own stock (section 2), crafting the chains worth it;
    crystallize D- and C-grade gear no target or sale wants (within skill 248's grade: D from the
    Artisan on, C from the Warsmith on), one `RequestCrystallizeItem` per answer, before any store
-   session (the server refuses it while a private store is open, `S/network/inventory.go:839-880`).
+   session; that includes a D-grade gear product unsold for `ProductAge` and the D-grade gear its
+   buy store bought to crystallize (section 4, "Crystal D supply", #948) (the server refuses it while a private store is open, `S/network/inventory.go:839-880`).
 3. **Store sessions**, one kind at a time (section 5), until the spell ends; then the supply trip's
    return leg sends it hunting. A store opens only within `storeTownRadius` of a gatekeeper
    (section 6), and the keeper of step 1 may stand past it (Gludin's is 3928 away), so a bot out
@@ -187,7 +188,8 @@ publish (template, the most they would pay). A target needs its recipe in the bo
   wants (7.1), the keep hook and the hunt.
 
 The **keep hook** (`Persona.Holds`) keeps every recipe scroll, every material in a target chain's
-shortfall or stock, and the products until listed; on a workshop with Crystallize it also keeps the
+shortfall or stock, and the products until listed or released to crystallize (`releasedGear`,
+section 4); on a workshop with Crystallize it also keeps the
 gear the craft step would crystallize (`crystalLoot`: worth more as crystals, no customer asking
 for it), so the merchant's sale of junk never takes a looted D-grade piece first (#948). Recipe scrolls it cannot register (book full,
 Create Item too low, already known) are stock to sell (Q5). Book room is the recipe limit
@@ -256,11 +258,36 @@ a D target's scroll that drops in the band keeps its weight (#788).
   `workshopCrafts` gear crafts, the workshop plans one craft per learned shot recipe **only when
   it holds the crystal**, carried or stored. A shot lacking its crystal is no material want at
   all: the shop errand, the buy store and the hunt never seek its crystal or ore
-  (`shotWithoutCrystal`). The Crystal D comes from crystallizing (#892). The shot recipe's ore, sold by a spawned grocer, is bought on the
+  (`shotWithoutCrystal`). The Crystal D comes from crystallizing (#892; "Crystal D supply" below). The shot recipe's ore, sold by a spawned grocer, is bought on the
   shop errand in the workshop tier (`workshopOre`), with the workshop's own adena, never the
   clan's (D19). The planner values the shots at the top markup (`ProductMarkupMax`): at reference
   prices the Spiritshot D craft (100 × 18 for 3 × 400 + 650) has no margin. The keep hook holds
   one Crystal D per learned shot recipe back from the sell store.
+- **Crystal D supply** (#948, owner decision 2026-12-02). No spawned merchant sells Crystal D, and
+  the workshop never buys it (`shotWithoutCrystal` stays). Beside the looted D-grade gear its keep
+  hook holds to crystallize (`crystalLoot`), two sources feed the craft step's crystallizing; both
+  only for D-grade gear worth more as crystals (`dGear`) that no customer asks for on the board:
+  - **Aged products.** The town spell stamps each carried D-grade gear product when it first sees
+    it (`stampProducts`, at the craft step and the sell session's start); one carried
+    `WorkshopPolicy.ProductAge` since (default **2 hours**: two rotations at the shortest, about
+    one at the longest, so one or two town spells' sell sessions offer it first; 0 never) leaves
+    the products (`releasedGear`): the sell store no longer lists it and the next craft step
+    crystallizes it, never a fresh unit of its template. The stamps are the brain's and start
+    again on a new game session.
+  - **Fighters' replaced gear.** While the workshop holds less Crystal D, carried and stored, than
+    one craft of each learned target's chain takes (`crystalDShort`), the buy store is work
+    (`gearWork`) and its rows left after the materials take one +0 unit of each D-grade gear
+    template among its candidates (`buyGear`) at `BuyMarkup` (over the merchant's 50 % buy-back,
+    so the fighters' sale errand sells their junk there; under the crystals' worth). The server
+    names only templates the owner holds in the candidates, worn ones included
+    (`S/privatestore/views.go:60-86`), and refuses a row whose template's first instance is at
+    another enchant (`S/privatestore/lists.go:78-89`), so the rows are the workshop's own gear,
+    products and kept loot at +0. The objects it did not carry at listing are bought
+    (`noteBought`) and crystallized at the next craft step, a product template's too. The session
+    ends once no material row lacks and no gear row still buys.
+- **The shot row.** When a customer asks for a workshop shot on the board (`demandShots`), the sell
+  list keeps one of its rows (`sellRowLimit`, 5 for a Dwarf) for that shot ahead of the price
+  ranking (`askedShot`, #948): Soulshot D's reference price (10) ranks it under most products.
 - **The market as a shot source.** A shot that a sell store lists within the bot's price cap (the
   listing cache: the board's sell listings in every registry town and the stores read in sight,
   a gone listing held `ListingTTL`) backs a weapon of its grade for the gear errand's shot factor
@@ -298,7 +325,7 @@ stand; release the place. A kind switch waits for the stand-up (`storeStandSettl
 **Which kind** (the selector, CM8a; each kind registers a has-work predicate). At each session
 start, in order: **sell** while it carries unlisted products;
 **buy** while a shortfall material it holds a unit of is listable and the adena past the reserve
-covers at least one row; else **workshop** (any recipe in the book). The order counts from the
+covers at least one row, or D-grade gear to crystallize while Crystal D is short (section 4); else **workshop** (any recipe in the book). The order counts from the
 kind after the last session's and around (#799): never the same kind twice in a row while another
 kind has work, and no kind with work waits more than two sessions, so a product no customer buys
 (the sell kind's work stays) does not keep the workshop from opening. The server keeps a sell
@@ -314,7 +341,8 @@ The sell kind, fed product rows (`storeRows` gains a product source beside loot)
 `ProductMarkup`, under the session budget `WorkshopBudget` (Q4), up to the sell store limit of
 `ExStorageMaxCount`, the list cut so the owner's adena plus every row's price stays within int32
 (the server's sell-list cap, `S/privatestore/lists.go:101-108`). Crystal D and C rows list only their spare
-units (section 4). Sold rows are counted from the
+units (section 4). One row goes first to a shot customers ask for on the board (section 4, "The
+shot row"); a D-grade gear product released to crystallize is never listed. Sold rows are counted from the
 inventory as today (`countSold`).
 
 #### 5.2 Buy store (materials)
@@ -327,8 +355,10 @@ inventory as today (`countSold`).
   materials are never listed** (Gemstone C, ores): the shop errand buys those.
 - Count per row: the shortfall's need; price `BuyMarkup` of reference; **the list's total is cut
   to the adena past the reserve floor** before sending.
+- While Crystal D is short, the rows left take D-grade gear to crystallize (section 4, "Crystal D
+  supply").
 - Closes when the server empties it (store type back to 0), at the deadline, or when the shortfall
-  is met (re-checked on each InventoryUpdate).
+  is met and no gear row still buys (re-checked on each InventoryUpdate).
 
 #### 5.3 Workshop (manufacture)
 
@@ -692,4 +722,5 @@ recommended answer.
   40. A spoiler persona feeding buy stores is backlog.
 - Crystal C (140 per Full Plate) comes only from crystallizing C-grade gear, and Crystal D (one per
   Soulshot D craft) only from D-grade gear; throughput stays low until enough graded gear
-  circulates. That is the economy, not a defect.
+  circulates. That is the economy, not a defect. The workshop widens the Crystal D side with its
+  aged D products and the fighters' replaced D gear its buy store takes (section 4, #948).
