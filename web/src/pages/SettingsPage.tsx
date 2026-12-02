@@ -50,7 +50,7 @@ const about: Record<string, { label: string; help: string }> = {
   },
   party_max_spread: {
     label: "Party max spread",
-    help: "most levels apart the bot members of a bot party may be, and how far below them a party carries a stranded bot; at least the band, at most 80. Lowering it breaks every party over it on the next party pass, as level spread",
+    help: "most levels apart the bot members of a bot party may be, and how far below them a party carries a stranded bot; at least the band, at most 80. Lowering it breaks every auto party over it on the next party pass, as level spread; a party formed on the panel is kept",
   },
 };
 

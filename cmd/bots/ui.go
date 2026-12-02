@@ -330,6 +330,9 @@ func playUI(ctx context.Context, o uiOptions, stderr io.Writer) error {
 	flags := o.flagSettings()
 	effective := reg.StartSettings(flags, func(f string) bool { return o.explicit[f] }, log)
 	o.useSettings(effective)
+	if err := o.checkStartParty(); err != nil {
+		return err
+	}
 	dialOpt, _ := botclient.ParseLocalAddr(o.localAddr) // validated by parseUIFlags
 	clock := botclient.SystemClock{}
 	w, cleanup, err := buildShared(wiringOptions{

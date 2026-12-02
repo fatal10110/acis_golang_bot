@@ -81,3 +81,20 @@ func TestUIPartySettings(t *testing.T) {
 		t.Fatalf("policy band %d spread %d, want the saved 4 and 30", p.Band, p.MaxSpread)
 	}
 }
+
+// TestUIStartPartyPair: a saved band with a given -party-max-spread that
+// together break the pair refuses the start and names the saved settings.
+func TestUIStartPartyPair(t *testing.T) {
+	o, err := parseUIFlags([]string{"-secret-file", "s", "-party-max-spread", "5"}, io.Discard)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := o.checkStartParty(); err != nil {
+		t.Fatalf("flags alone: %v", err)
+	}
+	o.useSettings(o.flagSettings().Merge(botregistry.Settings{PartyBand: new(int64(8))}))
+	err = o.checkStartParty()
+	if err == nil || !strings.Contains(err.Error(), "-party-band 8, -party-max-spread 5") || !strings.Contains(err.Error(), "saved settings") {
+		t.Fatalf("err %v, want the pair and the saved settings named", err)
+	}
+}

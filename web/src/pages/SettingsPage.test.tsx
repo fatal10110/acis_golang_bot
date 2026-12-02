@@ -85,7 +85,7 @@ describe("SettingsView", () => {
     show();
     const spread = row("Party max spread");
     expect(within(spread).getByText("applies now")).toBeInTheDocument();
-    expect(within(spread).getByText(/breaks every party over it on the next party pass, as level spread/)).toBeInTheDocument();
+    expect(within(spread).getByText(/breaks every auto party over it on the next party pass, as level spread; a party formed on the panel is kept/)).toBeInTheDocument();
     expect(within(spread).getByRole("textbox")).toHaveValue("5");
   });
 
