@@ -175,8 +175,8 @@ export type Applies = "now" | "next_session" | "new_spawns" | "new_stores";
 export interface Setting {
   name: string;
   flag: string;
-  /** A number, a switch, or the commanders' object ids. */
-  value: number | boolean | number[];
+  /** A number, a switch, the commanders' object ids, or a text such as the party xp cutoff. */
+  value: number | boolean | number[] | string;
   /** "panel" once saved here, which wins over the flag; "flag" until then. */
   source: "panel" | "flag";
   applies: Applies;

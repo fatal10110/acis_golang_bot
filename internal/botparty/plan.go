@@ -17,6 +17,7 @@ const (
 	WhyNoHealer      = "no healer"
 	WhyNoSpot        = "no spot"
 	WhySpread        = "level spread"
+	WhyCutoff        = "xp cutoff"
 	WhyDissolved     = "dissolved by the panel"
 	WhyAutoOff       = "auto parties off"
 	WhyTaken         = "a bot taken by the panel"
@@ -300,6 +301,9 @@ func (pl *planner) tend(pt *Party) {
 		pl.breakParty(pt, WhyNoSpot)
 	case pl.spread(pt) > pl.p.MaxSpread:
 		pl.breakParty(pt, WhySpread)
+	case !pl.p.XPCutoff.Counts(pl.levels(pt)):
+		// A bot member the server's cutoff leaves out earns nothing there (#1007).
+		pl.breakParty(pt, WhyCutoff)
 	}
 }
 
@@ -346,19 +350,22 @@ func (pl *planner) dropped(pt *Party, m Member, c *Candidate) bool {
 
 // spread is the level spread of the party's bot members with a live run.
 func (pl *planner) spread(pt *Party) int32 {
-	var lo, hi int32
-	first := true
-	for _, a := range pt.accounts() {
-		c := pl.by[a]
-		if c == nil {
-			continue
-		}
-		if first {
-			lo, hi, first = c.Level, c.Level, false
-		}
-		lo, hi = min(lo, c.Level), max(hi, c.Level)
+	ls := pl.levels(pt)
+	if len(ls) == 0 {
+		return 0
 	}
-	return hi - lo
+	return slices.Max(ls) - slices.Min(ls)
+}
+
+// levels are the levels of pt's bot members with a candidate this pass.
+func (pl *planner) levels(pt *Party) []int32 {
+	var ls []int32
+	for _, a := range pt.accounts() {
+		if c := pl.by[a]; c != nil {
+			ls = append(ls, c.Level)
+		}
+	}
+	return ls
 }
 
 // breakParty breaks pt: every member is freed, a pin's rows are cleared, and the sweep sends

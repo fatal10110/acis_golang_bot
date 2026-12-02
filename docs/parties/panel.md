@@ -32,6 +32,11 @@ Ships in P7. Party mode and pins: [organizer](organizer.md#pinned-parties).
   of the policy: `SetSettings` changes it on the supervisor goroutine, and the next pass and
   `FormParty` read it. A band over the spread in effect is refused (`ErrSetting`); a lowered spread
   breaks every auto party over it on the next pass as `level spread`.
+- **Exp cutoff** (#1007): the Settings page's `party_xp_cutoff` (flag `-party-xp-cutoff`), a text
+  setting: `none`, `auto`, `level N` or `percentage P`, saved in one form (`Level  20` is
+  `level 20`); one the server does not name is refused (`ErrSetting`). The next pass and
+  `FormParty` read it: an auto party with a bot member a stricter one leaves out breaks as
+  `xp cutoff`, and `FormParty` refuses such an auto party.
 
 ## Tests
 

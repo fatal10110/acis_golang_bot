@@ -110,7 +110,7 @@ func TestHuntScrollEV(t *testing.T) {
 					t.Fatalf("spot %d hunt value %v, want %v", i, hunt[i], exp)
 				}
 			}
-			if order, _ := b.claimOrder(cands); !slices.Equal(order, tt.order) {
+			if order, _ := b.claimOrder(cands, at(0)); !slices.Equal(order, tt.order) {
 				t.Fatalf("claim order %v, want %v", order, tt.order)
 			}
 		})

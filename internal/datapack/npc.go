@@ -18,6 +18,10 @@ type NPC struct {
 	// "GrandBoss", "Folk" or "Merchant".
 	Type  string
 	Level int
+	// Exp is the exp a kill of the NPC rewards before the server's rates,
+	// the party bonus and the level falloff (exp, 0 when absent; server
+	// data/xml/npc.go RewardExp).
+	Exp float64
 	// AggroRange is the distance at which the NPC attacks on sight; 0 means
 	// it is passive.
 	AggroRange int
@@ -178,6 +182,7 @@ func buildNPC(el npcElement) (NPC, error) {
 		Alias:      a.strDefault("alias", ""),
 		Type:       a.str("type"),
 		Level:      a.intDefault("level", 1),
+		Exp:        a.floatDefault("exp", 0),
 		AggroRange: a.intDefault("aggroRange", 0),
 		RunSpeed:   a.floatDefault("runSpd", 0),
 		Combat: Combat{

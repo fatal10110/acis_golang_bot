@@ -52,6 +52,10 @@ const about: Record<string, { label: string; help: string }> = {
     label: "Party max spread",
     help: "most levels apart the bot members of a bot party may be, and how far below them a party carries a stranded bot; at least the band, at most 80. Lowering it breaks every auto party over it on the next party pass, as level spread; a party formed on the panel is kept",
   },
+  party_xp_cutoff: {
+    label: "Party xp cutoff",
+    help: "the game server's party exp cutoff (players.properties PartyXpCutoffMethod): none, auto, level N (0 to 80) or percentage P (0 to 100). No auto party is formed or kept with a bot member it leaves out of a kill's share; a stricter one breaks such a party on the next party pass, as xp cutoff",
+  },
 };
 
 const appliesText: Record<Applies, string> = {
@@ -159,9 +163,20 @@ function draftOf(s: Setting): string {
   return Array.isArray(s.value) ? s.value.join(", ") : String(s.value);
 }
 
+/** parseCutoff is a party xp cutoff's text in one form ("Level  20" is "level 20"), or null when it names no cutoff the server knows. */
+export function parseCutoff(text: string): string | null {
+  const t = text.trim().toLowerCase().split(/\s+/).join(" ");
+  const m = /^(none|auto|level (\d+)|percentage (\d+(?:\.\d+)?))$/.exec(t);
+  if (m === null) return null;
+  if (m[2] !== undefined && Number(m[2]) > 80) return null;
+  if (m[3] !== undefined && Number(m[3]) > 100) return null;
+  return t;
+}
+
 /** parseDraft is the value a field's text sets, or null when it is out of the setting's bounds. */
-function parseDraft(s: Setting, text: string): number | number[] | null {
+function parseDraft(s: Setting, text: string): number | number[] | string | null {
   if (Array.isArray(s.value)) return parseIDs(text);
+  if (typeof s.value === "string") return parseCutoff(text);
   if (!/^-?\d+$/.test(text.trim())) return null;
   const n = Number(text.trim());
   if ((s.min !== undefined && n < s.min) || (s.max !== undefined && n > s.max)) return null;
@@ -172,7 +187,7 @@ function SettingRow({ s, changed }: { s: Setting; changed: (next: Settings) => v
   const { run, busy } = useRun();
   const [draft, setDraft] = useState(draftOf(s));
   const info = about[s.name] ?? { label: s.name, help: "" };
-  const save = (value: number | boolean | number[]) => {
+  const save = (value: number | boolean | number[] | string) => {
     void run(info.label, async () => {
       changed(await api.setSettings({ [s.name]: value }));
     });
@@ -221,7 +236,7 @@ function SettingRow({ s, changed }: { s: Setting; changed: (next: Settings) => v
             <Input
               aria-labelledby={`setting-${s.name}`}
               className="w-56"
-              inputMode={Array.isArray(s.value) ? "text" : "numeric"}
+              inputMode={typeof s.value === "number" ? "numeric" : "text"}
               value={draft}
               onChange={(e) => {
                 setDraft(e.target.value);

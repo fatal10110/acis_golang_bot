@@ -18,7 +18,7 @@ func rigFlags() botregistry.Settings {
 		Commanders: to([]int32{}), GMMinLevel: to[int64](0), MaxOnline: to[int64](3), ServitorLines: to(false),
 		StoreBudget: to[int64](500000), ValuablesBudget: to[int64](2000000), WorkshopBudget: to[int64](3000000),
 		StoresPerTown: to[int64](5), StoreSpacing: to[int64](150), AdsPerHour: to[int64](30), AdRegionGapMS: to[int64](60000),
-		PartyBand: to[int64](3), PartyMaxSpread: to[int64](5),
+		PartyBand: to[int64](3), PartyMaxSpread: to[int64](5), PartyXPCutoff: to("level 20"),
 	}
 }
 
@@ -82,6 +82,8 @@ func TestPanelSettings(t *testing.T) {
 		{"commander past int32", map[string]any{"commanders": []int64{1 << 31}}},
 		{"servitor lines not a bool", map[string]any{"servitor_lines": "yes"}},
 		{"one bad of two", map[string]any{"max_online": 2, "ads_per_hour": 0}},
+		{"xp cutoff the server does not name", map[string]any{"party_xp_cutoff": "bogus"}},
+		{"xp cutoff not a string", map[string]any{"party_xp_cutoff": 20}},
 	}
 	for _, tt := range refused {
 		g.want(http.StatusBadRequest, "POST", "/api/settings", tt.body)
@@ -97,6 +99,7 @@ func TestPanelSettings(t *testing.T) {
 		"commanders": []int{268435999, 268435001}, "gm_min_level": 5, "max_online": 2, "servitor_lines": true,
 		"store_budget": 7, "valuables_budget": 8, "workshop_budget": 9, "stores_per_town": 1, "store_spacing": 0,
 		"ads_per_hour": 4, "ad_region_gap_ms": 1000, "party_band": 4, "party_max_spread": 25,
+		"party_xp_cutoff": "None",
 	}
 	got = settingsOf(t, g.want(http.StatusOK, "POST", "/api/settings", body))
 	for name, s := range got {
@@ -106,6 +109,9 @@ func TestPanelSettings(t *testing.T) {
 	}
 	if ids, _ := got["commanders"].Value.([]any); len(ids) != 2 || ids[0] != float64(268435001) {
 		t.Fatalf("commanders %v, want both, sorted", got["commanders"].Value)
+	}
+	if got["party_xp_cutoff"].Value != "none" {
+		t.Fatalf("saved party_xp_cutoff %v, want none", got["party_xp_cutoff"].Value)
 	}
 	if got["store_spacing"].Value != float64(0) || got["servitor_lines"].Value != true {
 		t.Fatalf("saved store_spacing %v servitor_lines %v", got["store_spacing"].Value, got["servitor_lines"].Value)
