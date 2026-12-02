@@ -147,9 +147,9 @@ func TestGearOtherArmorBuy(t *testing.T) {
 // TestRowGLOtherArmor checks the acceptance of #984 against the shipped
 // datapack: a Gladiator carrying Full Plate (356 with its helmet) and Doom
 // Light (2392 with its helmet, gloves and boots), naked otherwise, wears
-// the one the model values higher with OtherArmor on, and Full Plate with
-// it off. Doom Light is B grade, so the bot is level 52, where it wears
-// both.
+// Doom Light (the model values it higher) with OtherArmor on, and Full
+// Plate with it off. Doom Light is B grade, so the bot is level 52, where
+// it wears both; the level 40 case of the issue is TestGearOtherArmorPair.
 func TestRowGLOtherArmor(t *testing.T) {
 	fullPlate, doomLight := []int32{356, 2414}, []int32{2392, 2417, 5723, 5739}
 	var items []Item
@@ -171,9 +171,14 @@ func TestRowGLOtherArmor(t *testing.T) {
 		var naked worn
 		plate, doom := wearing(fullPlate), wearing(doomLight)
 		plateGain, doomGain := b.armorGain(&plate, &naked), b.armorGain(&doom, &naked)
+		// The shipped verdict: Doom Light 7.45 against Full Plate 6.96, so
+		// the flag turns the Gladiator to Doom Light.
 		want := int32(356)
-		if other && doomGain > plateGain {
+		if other {
 			want = 2392
+			if doomGain <= plateGain {
+				t.Errorf("Doom Light gain %v, Full Plate %v; want Doom Light ahead", doomGain, plateGain)
+			}
 		}
 		plan, ok := b.wearSet(&naked)
 		if !ok || plan.pieces[slotBody] != want {

@@ -392,7 +392,7 @@ var otherArmor = map[string]string{"HEAVY": "LIGHT", "LIGHT": "HEAVY"}
 // armorKinds are the body and legs armor kinds the bot may wear: its
 // class's (GearClass.Armor) first; with GearPolicy.OtherArmor and the
 // model to value it (valuer), the other non-robe kind of a class that
-// wears none of a shield; then each of its race's mystic grants
+// wears no shield; then each of its race's mystic grants
 // (RaceProfile.MysticArmor) whose mastery it knows.
 func (b *Brain) armorKinds() []string {
 	bd := b.build()
