@@ -1,7 +1,11 @@
 package e2e
 
 import (
+	"cmp"
 	"context"
+	"fmt"
+	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -36,6 +40,7 @@ func TestLiveGroundLoot(t *testing.T) {
 		p.Loot.Ground = botclient.GroundAny
 		p.Loot.StopAbove = 0 // the weight cap is the unit tests'
 	})
+	rules := traceRules(t, f.bot)
 	for i := range groundKills {
 		gmOn(t, ctx, gm, f)
 		mob, err := gm.Spawn(ctx, wolf)
@@ -75,7 +80,7 @@ func TestLiveGroundLoot(t *testing.T) {
 		})
 		cancel()
 		if err != nil {
-			t.Fatalf("kill %d: %s picks up a drop of wolf %d (%d items): %v\n%s", i, f.name, mob, len(drops), err, f.digest())
+			t.Fatalf("kill %d: %s picks up a drop of wolf %d (%d items): %v\n%s\nrules: %s\ndrops: %s", i, f.name, mob, len(drops), err, f.digest(), rules, dropFates(f, drops))
 		}
 		item := got.Event.(botclient.GetItem).ObjectID
 		dropped := drops[item]
@@ -110,4 +115,28 @@ func groundDrops(f *farmer, mob int32) (map[int32]time.Time, bool) {
 		}
 	}
 	return drops, fought
+}
+
+// dropFates is what f saw become of each drop: who picked it up, or when
+// it left f's sight, timed from the drop; "kept" while it still lies there.
+func dropFates(f *farmer, drops map[int32]time.Time) string {
+	fate := map[int32]string{}
+	for _, s := range f.watch.Seen(0) {
+		switch e := s.Event.(type) {
+		case botclient.GetItem:
+			if at, ok := drops[e.ObjectID]; ok {
+				fate[e.ObjectID] = fmt.Sprintf("picked up by %d %v after", e.PickerID, s.At.Sub(at))
+			}
+		case botclient.DeleteObject:
+			if at, ok := drops[e.ObjectID]; ok && fate[e.ObjectID] == "" {
+				fate[e.ObjectID] = fmt.Sprintf("gone %v after", s.At.Sub(at))
+			}
+		}
+	}
+	var out []string
+	for id := range drops {
+		out = append(out, fmt.Sprintf("%d %s", id, cmp.Or(fate[id], "kept")))
+	}
+	slices.Sort(out)
+	return strings.Join(out, "; ")
 }

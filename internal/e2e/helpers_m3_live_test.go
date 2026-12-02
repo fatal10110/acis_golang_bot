@@ -238,6 +238,10 @@ func (f *farmer) trail(n int) string {
 		switch p.Op {
 		case botclient.OpAction:
 			lines = append(lines, line{p.At, fmt.Sprintf("click %d", p.Target)})
+		case botclient.OpAttackRequest:
+			lines = append(lines, line{p.At, fmt.Sprintf("attack %d", p.Target)})
+		case botclient.OpRequestMagicSkillUse:
+			lines = append(lines, line{p.At, fmt.Sprintf("cast %d", p.Target)})
 		case botclient.OpMoveBackwardToLocation:
 			if len(p.Payload) >= 9 {
 				x, y := int32(binary.LittleEndian.Uint32(p.Payload[1:5])), int32(binary.LittleEndian.Uint32(p.Payload[5:9]))

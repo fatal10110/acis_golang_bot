@@ -2,7 +2,9 @@ package e2e
 
 import (
 	"context"
+	"fmt"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -228,7 +230,9 @@ func TestLiveSupport(t *testing.T) {
 	acc, _ := tg.Account("su", 3)
 	leader := enter(t, ctx, tg, acc, character(t, acc, &botclient.HumanFighter), nil)
 	account, _ := tg.Account("su", 2)
+	bw := NewWatch(botclient.SystemClock{})
 	b := runBotWith(t, ctx, tg, account, botSetup{
+		tap:   bw,
 		class: &botclient.HumanMystic,
 		persona: func() botclient.Persona {
 			p := partyPersona()
@@ -239,6 +243,7 @@ func TestLiveSupport(t *testing.T) {
 	name := botOnline(t, ctx, tg, b)
 	recallClient(t, ctx, gm, leader)
 	botID := recallBot(t, ctx, tg, gm, name)
+	rules := traceRules(t, b)
 
 	// Effects outlast a logout: a bot or leader that kept Might and Shield
 	// from an earlier run would renew them on that run's clock, minutes
@@ -264,6 +269,9 @@ func TestLiveSupport(t *testing.T) {
 		t.Logf("bot: state %v level %d HP %d/%d MP %d/%d rule %q leader %q members %v, %.0f from the leader",
 			st.State, st.Level, st.HP, st.MaxHP, st.MP, st.MaxMP, st.Rule, st.Leader, st.Members, dist(st.Position, leader.Pos()))
 		seen.between(t, botID, start, now)
+		t.Logf("bot rules: %s", rules)
+		t.Logf("bot trail: %s", (&farmer{bot: b, watch: bw, id: botID, name: name}).trail(trailLen))
+		t.Logf("the leader to the bot: %s", sightOf(bw, self, start))
 		t.Logf("leader: HP %d/%d, under 60 %% at %v", hp, maxHP, hurtAt.Sub(start))
 		for _, s := range seen.all(self, death) {
 			t.Logf("leader %v: %T", s.at.Sub(start), s.ev)
@@ -517,4 +525,38 @@ func firstAfter(seen []castSeen, t time.Time) time.Time {
 		}
 	}
 	return time.Time{}
+}
+
+// sightOf is what w read of object id from start on that puts it in or out
+// of the bot's sight or party: its CharInfo, DeleteObject, teleport and the
+// party window's rows, each timed from start.
+func sightOf(w *Watch, id int32, start time.Time) string {
+	var out []string
+	for _, s := range w.Seen(0) {
+		var text string
+		switch e := s.Event.(type) {
+		case botclient.CharInfo:
+			if e.ObjectID == id {
+				text = fmt.Sprintf("in sight at %v", e.Pos)
+			}
+		case botclient.DeleteObject:
+			if e.ObjectID == id {
+				text = "deleted"
+			}
+		case botclient.TeleportToLocation:
+			if e.ObjectID == id {
+				text = fmt.Sprintf("teleported to %v", e.Pos)
+			}
+		case botclient.PartySmallWindowAll, botclient.PartySmallWindowAdd, botclient.PartySmallWindowDelete, botclient.PartySmallWindowDeleteAll:
+			text = fmt.Sprintf("%T", e)
+		case botclient.Die:
+			if e.ObjectID == id {
+				text = "died"
+			}
+		}
+		if text != "" && !s.At.Before(start) {
+			out = append(out, fmt.Sprintf("%v %s", s.At.Sub(start).Round(time.Millisecond), text))
+		}
+	}
+	return strings.Join(out, "; ")
 }
