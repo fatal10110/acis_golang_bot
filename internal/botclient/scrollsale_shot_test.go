@@ -20,64 +20,46 @@ const (
 	noGradeScroll   int32 = 7931
 	noGradeProduct  int32 = 7981
 	shotScrollObj   int32 = 0x10000d04
+	elixirRecipe    int32 = 827
+	elixirScroll    int32 = 8641
+	elixirD         int32 = 8623
 )
 
 // shotSaleRecipes are projRecipes with the shot recipes, the low gear
-// scroll's and the no-grade product's.
+// scroll's, Elixir of Life (D-Grade)'s and the no-grade product's.
 func shotSaleRecipes() map[int32]datapack.Recipe {
 	out := maps.Clone(projRecipes)
 	maps.Copy(out, shotRecipes)
 	out[lowGearRecipe] = datapack.Recipe{ID: lowGearRecipe, ScrollID: lowGearScroll, Level: 2, SuccessRate: 100, Dwarven: true, Product: datapack.Ingredient{ItemID: falchion, Count: 1}}
+	out[elixirRecipe] = datapack.Recipe{ID: elixirRecipe, ScrollID: elixirScroll, Level: 2, SuccessRate: 100, Product: datapack.Ingredient{ItemID: elixirD, Count: 1}}
 	out[noGradeRecipe] = datapack.Recipe{ID: noGradeRecipe, ScrollID: noGradeScroll, Level: 1, SuccessRate: 100, Dwarven: true, Product: datapack.Ingredient{ItemID: noGradeProduct, Count: 1}}
 	return out
 }
 
-// shotSaleItems are the datapack templates the tests grade: the Falchion
-// a D-grade weapon, Soulshot D and Spiritshot D D-grade etc items, the
-// no-grade product a no-grade etc item.
-var (
-	shotSaleItems = map[int32]datapack.Item{
-		falchion:      {ID: falchion, Type: "Weapon", Grade: 1, CrystalCount: 18},
-		artisansSword: {ID: artisansSword, Type: "Weapon", Grade: 2, CrystalCount: 100},
-	}
-	shotSaleEtc = map[int32]datapack.EtcItem{
-		soulshotD:      {ID: soulshotD, Kind: datapack.EtcSoulshot, Grade: 1, Sellable: true},
-		spiritshotD:    {ID: spiritshotD, Kind: datapack.EtcSpiritshot, Grade: 1, Sellable: true},
-		noGradeProduct: {ID: noGradeProduct, Kind: datapack.EtcMaterial},
-	}
-)
+// shotSaleGrades are the datapack grades (datapack.Datapack.Grades) the
+// tests read: the Falchion and the Artisan's Sword gear, Soulshot D and
+// Spiritshot D shots, Elixir of Life (D-Grade) an etc item the datapack
+// keeps no EtcItem of; the no-grade product has none.
+var shotSaleGrades = map[int32]int{falchion: 1, artisansSword: 2, soulshotD: 1, spiritshotD: 1, elixirD: 1}
 
 // withShotSale gives b the sale fixture (withSale) with shotSaleRecipes,
-// the grades of shotSaleItems and shotSaleEtc, and every scroll priced at
+// shotSaleGrades, and every scroll priced at
 // salePrice.
 func withShotSale(b *Brain) *Brain {
 	withSale(b)
 	m := b.cfg.Travel
 	m.recipes = shotSaleRecipes()
-	m.grades = indexGrades(shotSaleItems, shotSaleEtc)
-	for _, s := range []int32{soulshotDScroll, 3032, lowGearScroll, noGradeScroll} {
+	m.grades = shotSaleGrades
+	for _, s := range []int32{soulshotDScroll, 3032, lowGearScroll, elixirScroll, noGradeScroll} {
 		m.prices[s] = salePrice
 	}
 	b.member.scrolls = nil
 	return b
 }
 
-// TestIndexGrades checks the product grades: every item and etc item with
-// a crystal_type, shots included though none crystallizes, and no
-// no-grade one; the crystallize yields stay gear only.
-func TestIndexGrades(t *testing.T) {
-	got := indexGrades(shotSaleItems, shotSaleEtc)
-	want := map[int32]int{falchion: 1, artisansSword: 2, soulshotD: 1, spiritshotD: 1}
-	if !reflect.DeepEqual(got, want) {
-		t.Fatalf("indexGrades = %v, want %v", got, want)
-	}
-	if _, ok := indexCrystals(shotSaleItems)[falchion]; !ok {
-		t.Error("indexCrystals lost the Falchion's yield")
-	}
-}
-
 // TestShotScrollKept checks the default sale scrolls (#1003): a D-grade
-// gear product's scroll and Soulshot D's are kept from merchants, a
+// gear product's scroll, Soulshot D's and Elixir of Life (D-Grade)'s are
+// kept from merchants, a
 // no-grade product's is junk; and the carried ones go shot recipe first.
 func TestShotScrollKept(t *testing.T) {
 	tests := []struct {
@@ -88,6 +70,7 @@ func TestShotScrollKept(t *testing.T) {
 		{name: "D-grade gear product", scroll: falchScroll, want: true},
 		{name: "Soulshot D", scroll: soulshotDScroll, want: true},
 		{name: "Spiritshot D", scroll: 3032, want: true},
+		{name: "Elixir D", scroll: elixirScroll, want: true},
 		{name: "no-grade product", scroll: noGradeScroll},
 	}
 	for _, tt := range tests {

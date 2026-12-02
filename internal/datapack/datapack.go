@@ -57,6 +57,9 @@ type Datapack struct {
 	Stackable map[int32]bool
 	// Herbs are the herb templates: they take no inventory slot.
 	Herbs map[int32]bool
+	// Grades maps the id of every item template with a crystal_type of D
+	// or up, whatever its type, to its grade (Item.Grade).
+	Grades map[int32]int
 	// Recipes maps a craft recipe id to its recipe.
 	Recipes map[int32]Recipe
 	// ArmorSets maps an armor set's chest template id to the set.
@@ -151,7 +154,7 @@ func Load(xmlDir string) (*Datapack, error) {
 	}
 	return &Datapack{
 		NPCs: npcs, Spawnlist: spawns, Teleports: teleports, InstantTeleports: instant, BuyLists: buyLists,
-		Items: items.Items, EtcItems: items.Etc, Prices: items.Prices, Names: items.Names, Infos: items.Infos, Stackable: items.Stackable, Herbs: items.Herbs,
+		Items: items.Items, EtcItems: items.Etc, Prices: items.Prices, Names: items.Names, Infos: items.Infos, Stackable: items.Stackable, Herbs: items.Herbs, Grades: items.Grades,
 		Skills: skills, Recipes: recipes, ArmorSets: armorSets, Hennas: hennas, WaterZones: water, Zones: zones,
 		Classes: classes, Multisells: multisells, RestartPoints: restarts,
 		HTMLDir: filepath.Join(xmlDir, "..", "html"),

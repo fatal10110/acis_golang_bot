@@ -46,7 +46,8 @@ func (b *Brain) scrollSaleOn() bool {
 // saleScroll reports whether template t is a scroll the bot keeps for a
 // sale (scrollSaleOn): a recipe scroll with a reference price, one of
 // whose recipes makes a product of ProjectPolicy.SellGrade or above (its
-// crystal_type, indexGrades: a shot's too, though no shot crystallizes),
+// crystal_type, datapack.Datapack.Grades: a shot's or an Elixir's too,
+// though neither crystallizes),
 // that is not the open project's scroll.
 func (b *Brain) saleScroll(t int32) bool {
 	m := b.cfg.Travel

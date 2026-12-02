@@ -193,6 +193,10 @@ type ItemTables struct {
 	// one at pickup, so it takes no inventory slot
 	// (itemcontainer.Inventory.SlotsNeededFor).
 	Herbs map[int32]bool
+	// Grades are the crystal grades (Item.Grade), D and up, of every
+	// template read whose crystal_type is not none, whatever its type:
+	// gear, shots and the etc items Etc leaves out (Elixirs).
+	Grades map[int32]int
 }
 
 // LoadItems reads every *.xml item template file directly under dir, in
@@ -209,7 +213,7 @@ func LoadItems(dir string) (ItemTables, error) {
 	t := ItemTables{
 		Items: make(map[int32]Item), Etc: make(map[int32]EtcItem),
 		Prices: make(map[int32]int32), Names: make(map[int32]string), Stackable: make(map[int32]bool),
-		Herbs: make(map[int32]bool), Infos: make(map[int32]ItemInfo),
+		Herbs: make(map[int32]bool), Infos: make(map[int32]ItemInfo), Grades: make(map[int32]int),
 	}
 	for _, path := range paths {
 		var f itemFile
@@ -236,6 +240,7 @@ func (t ItemTables) add(el itemElement) error {
 	delete(t.Infos, id)
 	delete(t.Stackable, id)
 	delete(t.Herbs, id)
+	delete(t.Grades, id)
 	delete(t.Items, id)
 	delete(t.Etc, id)
 	wa := itemAttrs(el)
@@ -244,6 +249,13 @@ func (t ItemTables) add(el itemElement) error {
 		return fmt.Errorf("item %d: %w", id, wa.err)
 	}
 	t.Infos[id] = ItemInfo{Name: name, Weight: weight}
+	grade, ok := grades[wa.strDefault("crystal_type", "NONE")]
+	if !ok {
+		return fmt.Errorf("item %d: crystal_type %q", id, wa.vals["crystal_type"])
+	}
+	if grade > 0 {
+		t.Grades[id] = grade
+	}
 	if priced {
 		t.Prices[id], t.Names[id] = price, name
 		if itemAttrs(el).boolDefault("is_stackable", false) {
