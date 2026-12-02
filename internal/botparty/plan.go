@@ -23,6 +23,15 @@ const (
 	WhyPlayerParty   = "leader in a player's party"
 )
 
+// Why a free healer is in no party after a pass (State.Unseated, #977; composition.md,
+// "Grouping"; the supervisor logs each change).
+const (
+	WhySeatWaits    = "its group waits (FormPerPass)"
+	WhySeatNextPass = "a party it fits takes one member a pass"
+	WhySeatFull     = "every party it fits is full (MaxSize)"
+	WhySeatNone     = "no party of its town and band"
+)
+
 // Plan returns the organizer's next state and the orders that move the parties toward the groups
 // policy wants, given its current state and every candidate bot, at now. It never mutates s.
 //
