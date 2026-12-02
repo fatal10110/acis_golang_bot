@@ -146,7 +146,9 @@ claim) farms like a farmer to level up (`workshopFarms`): its hunting spell's en
 no workshop supply trip (`huntOver`), and a town spell it starts anyway (a farmer's supply trip, a
 death) runs the look, the stock and the craft step, then ends at the sessions step as soon as no
 store session has work (`sessionsIdle`) instead of idling until the spell's end. Its craft levels
-bring its targets' scrolls within reach of its hunt (section 3); no scroll is seeded.
+bring its targets' scrolls within reach of its hunt (section 3); no scroll is seeded. A posted
+sale that names it (7.5, its roster entry) ends its hunting spell at once (`saleCalls`, #1005): the
+workshop supply trip takes it home and its town spell claims the sale.
 
 **Rule placement.** Rule 9 errand `workshop`, after `craft` in `playRules` (`rules.go:690-700`).
 It never sends a warehouse or recipe packet itself: it queues a private warehouse request (section
@@ -424,6 +426,11 @@ on bot stop (the stop path that releases store places today).
   would need, and the workshop-made shots their weapons charge (`demandShots`, #948); crafters
   read it for targets and the workshop list.
 - **Hand-overs** (7.4): customer, crafter, the workshops that may claim, recipe, state, claim expiry.
+- **Roster** (#1005): each workshop's entry apart from its store listings: its board town (the
+  one it stands in, else the one nearest to it, where its trip home lands), its Create Item level
+  and its book's recipes. The workshop keeps it at every rotation decision, in town and hunting,
+  and sends it only when it changed (`publishRoster`); the board drops it when the bot stops. A
+  scroll sale (7.5) names a workshop from it with no store of it open.
 - **Reads.** The board keeps a version counter; a brain copies only when the version moved and
   only where a market, trip, target or hand-over decision runs, never on every tick.
 - Only bot stores and bot demand: a player's store is known only when a bot sees it (D53).
@@ -590,7 +597,8 @@ the ingredients in the warehouse while it collects.
   it, so the scroll never goes to a crafter whose listing misses a step (#831). Only a named
   workshop **in its town spell in the same town** may claim it (claim TTL 10 min); the claim ends
   the workshop's current session at once (section 5) and it marks itself ready. The customer's
-  supply trip holds its return leg while its post waits unclaimed, at most `HandoverPost` (5 min),
+  supply trip holds its return leg while its post waits unclaimed, at most `HandoverPost` (5 min;
+  a sale naming a workshop with no listing in the town, `saleRosterTTL`, 7.5),
   and while it is claimed, at most the claim TTL; the workshop holds its own return leg (its town
   spell's end) while it holds a live claim, at most the claim TTL. The
   customer walks to the workshop, sends one trade request and adds the scroll (one row); the
@@ -614,9 +622,20 @@ stays the project's.
 
 On a supply trip's arrival in a board town it posts a **sale hand-over** of one such scroll at its
 reference price: the lowest template that some workshop of the town may buy, so a scroll no one
-there takes never blocks another. It names the owners of the town's workshop listings whose Create
-Item level is at most one below the recipe's and that list no row of it; every workshop listing
-carries its Create Item level for this.
+there takes never blocks another. It names the town's workshops whose Create Item level is at most
+one below the recipe's and that hold none of its recipes: the owners of the town's workshop
+listings that list no row of it (every workshop listing carries its Create Item level for this),
+and the board's roster entries of the town (section 6, #1005) whose book has none of them, so a
+workshop with no store open, out hunting or on the farm path, is named too.
+
+A post that names a workshop with no listing in the town waits `saleRosterTTL` (20 min) instead of
+`HandoverPost`: long enough for a workshop out hunting to come and claim it. Such a workshop, seeing
+a posted sale in its roster town that it would claim, ends its hunting spell at once (`saleCalls`);
+the spell's end sends it home on the workshop supply trip (no farm path while the sale is in
+reach, `scrollInReach`, and the trip waits `supplyTripGap` after its last), and its town spell
+claims the sale at the sessions step. The customer holds in town while the post waits, at most
+that window; a named workshop that cannot pay the price or no longer buys the scroll never comes,
+and the post goes at its end.
 
 A workshop in its town spell claims the post when it can register the scroll now or at its next
 craft level and its adena past the workshop tier's floor pays the price. The hand-over trade

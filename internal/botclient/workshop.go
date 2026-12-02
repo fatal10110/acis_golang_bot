@@ -173,6 +173,10 @@ type workshopCycle struct {
 	// shopGear is the shop errand's last purchase of crystalGearWants' gear
 	// (noteShopBuy).
 	shopGear shopGearBuy
+	// roster is the roster entry last published (publishRoster), rostered
+	// set while the board holds it.
+	roster   rosterEntry
+	rostered bool
 }
 
 // workshopKeep are the keep hook's templates (docs/crafter-market.md
@@ -205,11 +209,14 @@ func (b *Brain) workshops() bool {
 // spell (without a spot registry the next town spell); a hunting spell over
 // with the bot in town starts the town spell. A workshop on the farm path
 // (workshopFarms) ends its town spell at the sessions step once no store
-// session has work. False for a brain that plays no workshop.
+// session has work. A posted sale that calls the workshop (saleCalls)
+// ends its hunting spell at once (#1005). Every call keeps its roster
+// entry (publishRoster). False for a brain that plays no workshop.
 func (b *Brain) workshopRotate(now time.Time) bool {
 	if !b.workshops() {
 		return false
 	}
+	b.publishRoster(now)
 	c, p := &b.ws, &b.persona.Workshop
 	switch {
 	case c.until.IsZero():
@@ -218,6 +225,11 @@ func (b *Brain) workshopRotate(now time.Time) bool {
 		} else {
 			c.until = now.Add(b.spell(p.HuntMin, p.HuntMax))
 		}
+	case !c.town && b.cfg.Spots != nil && now.Before(c.until) && b.saleCalls(now):
+		// A sale names it (#1005): the hunting spell's end sends it home
+		// on the workshop supply trip (huntOver) to claim it.
+		c.until = now
+		b.cfg.log.Info("workshop hunting spell cut for a scroll sale")
 	case c.town && b.cfg.Spots != nil && c.step == wsSessions && b.workshopFarms(now) && b.sessionsIdle() && !b.claimLive(now):
 		// An empty book with nothing left to sell or buy: the farm path
 		// (#901) cuts the town spell short.
@@ -292,6 +304,58 @@ func (b *Brain) scrollInReach(now time.Time) bool {
 		}
 	}
 	return false
+}
+
+// saleCalls reports whether a posted sale hand-over names the workshop in
+// its roster town (publishRoster) that it would claim (takesHandover): the
+// sale that cuts its hunting spell (workshopRotate) and so keeps it off the
+// farm path (scrollInReach) until it claims in its town spell.
+func (b *Brain) saleCalls(now time.Time) bool {
+	c, self := &b.ws, b.world.Self.ObjectID
+	if b.cfg.Market == nil || !c.rostered {
+		return false
+	}
+	for _, e := range b.readBoard(now).handovers {
+		if e.state == handoverPosted && e.price > 0 && e.town == c.roster.town && e.customer != self && slices.Contains(e.crafters, self) && b.takesHandover(e) {
+			return true
+		}
+	}
+	return false
+}
+
+// publishRoster keeps the workshop's roster entry on the market board
+// (#1005, docs/crafter-market.md 7.5), so a scroll sale names it with no
+// store of it open: the board town it stands in, else the board town of
+// the town nearest to it (where its trip home lands, walkHome), its Create
+// Item level and its book's recipes. It goes to the board only when it
+// changed, and off it with no Create Item or no board town; the board drops
+// it when the bot stops (StoreRegistry.leave).
+func (b *Brain) publishRoster(now time.Time) {
+	r, c, self := b.cfg.Market, &b.ws, b.world.Self.ObjectID
+	if r == nil || self == 0 {
+		return
+	}
+	e := rosterEntry{owner: self, createItem: b.craftLevel(true)}
+	town, ok := b.boardTown(now)
+	if !ok {
+		if t := b.nearestTown(b.world.Self.Position(now)); t != nil {
+			town, ok = r.town(*t)
+		}
+	}
+	ok = ok && e.createItem > 0
+	if ok {
+		book := &b.world.Recipes
+		e.town, e.book = town, slices.Concat(book.Dwarven, book.Common)
+	}
+	if ok == c.rostered && (!ok || c.roster.same(&e)) {
+		return
+	}
+	if ok {
+		r.setRoster(self, &e)
+	} else {
+		r.setRoster(self, nil)
+	}
+	c.roster, c.rostered = e, ok
 }
 
 // sessionsIdle reports whether the town spell's store sessions have nothing
