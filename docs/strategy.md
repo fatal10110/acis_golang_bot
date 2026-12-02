@@ -902,7 +902,9 @@ ship its own ("Second professions (levels 40+)").
   (`charmodel.SkillDamage`: the bot's M.Atk, the template's M.Def, x2 with a spiritshot charged)
   is at least `Persona.FinisherMargin` (1.1) times the HP left (its HP percent of the template's
   max HP), so a Wizard finishes with Wind Strike, not Blaze; otherwise rotation order. Only magic
-  steps count: the margin covers the server's variance, crit and resist. The `Step.Debuff`
+  steps count: the server's magic damage has no random factor, so the margin covers the unmodeled
+  elemental multiplier and template-to-live stat drift (a resist, half damage or 1, is beyond any
+  margin). The `Step.Debuff`
   openers and debuffs (Wind Shackle, Curse: Poison, Surrender To Fire) go only on a monster at
   `Persona.DebuffFloor` (50) HP percent or more. Both are persona defaults (D6), not limits
   (`finisher.go`).

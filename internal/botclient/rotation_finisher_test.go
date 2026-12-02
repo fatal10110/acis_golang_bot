@@ -25,7 +25,8 @@ func finisherMap() *TravelMap {
 
 // TestFightFinisher checks the attack pass casts the cheapest ready magic
 // attack that kills the monster by the model with the persona's margin, and
-// keeps the rotation order (Blaze before Wind Strike) otherwise (#979).
+// keeps the rotation order (Blaze before Wind Strike) otherwise and on a
+// player (#979).
 func TestFightFinisher(t *testing.T) {
 	for _, tt := range []struct {
 		name  string
@@ -45,6 +46,7 @@ func TestFightFinisher(t *testing.T) {
 		{"no M.Atk reported", 80, func(b *Brain) { b.world.Self.MAtk = 0 }, skillBlaze},
 		{"margin off", 80, func(b *Brain) { b.persona.FinisherMargin = 0 }, skillBlaze},
 		{"wider margin", 80, func(b *Brain) { b.persona.FinisherMargin = 1.2 }, skillBlaze},
+		{"player at 8%", 80, func(b *Brain) { b.world.Objects[npcID].Kind = KindPlayer }, skillBlaze},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			rot := []Step{{Skill: skillBlaze}, {Skill: skillWindStrike}}
@@ -66,20 +68,22 @@ func TestFightFinisher(t *testing.T) {
 
 // TestFightDebuffFloor checks a Debuff step (Curse: Poison's opener) is not
 // cast on a monster under the persona's DebuffFloor HP percent, and is at
-// or above it, on one whose HP the bot has not seen, and with the floor off
-// (#979).
+// or above it, on one whose HP the bot has not seen, on a player, and with
+// the floor off (#979).
 func TestFightDebuffFloor(t *testing.T) {
 	for _, tt := range []struct {
-		name  string
-		hp    int32 // of 100; 0 unseen
-		floor int
-		want  int32
+		name   string
+		hp     int32 // of 100; 0 unseen
+		floor  int
+		player bool
+		want   int32
 	}{
-		{"30% left", 30, 50, skillWindStrike},
-		{"60% left", 60, 50, skillCursePoison},
-		{"at the floor", 50, 50, skillCursePoison},
-		{"hp unseen", 0, 50, skillCursePoison},
-		{"floor off", 30, 0, skillCursePoison},
+		{"30% left", 30, 50, false, skillWindStrike},
+		{"60% left", 60, 50, false, skillCursePoison},
+		{"at the floor", 50, 50, false, skillCursePoison},
+		{"hp unseen", 0, 50, false, skillCursePoison},
+		{"floor off", 30, 0, false, skillCursePoison},
+		{"player at 30%", 30, 50, true, skillCursePoison},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			rot := []Step{{Skill: skillCursePoison, Opener: true, MPAbove: 60, Debuff: true}, {Skill: skillWindStrike}}
@@ -87,6 +91,11 @@ func TestFightDebuffFloor(t *testing.T) {
 			b.persona.DebuffFloor = tt.floor
 			if tt.hp > 0 {
 				b.world.Objects[npcID].HP, b.world.Objects[npcID].MaxHP = tt.hp, 100
+			}
+			if tt.player {
+				// A flagged player: the PvP layer drops a debuff only on a
+				// clean one (pkSteps).
+				b.world.Objects[npcID].Kind, b.world.Objects[npcID].PvPFlag = KindPlayer, 1
 			}
 			if a := b.fight(npcID, at(time.Second)); a.kind != actCast || a.skill != tt.want || a.object != npcID {
 				t.Errorf("fight = kind %d skill %d object %d, want a cast of %d on the target", a.kind, a.skill, a.object, tt.want)

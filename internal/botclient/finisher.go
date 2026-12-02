@@ -15,8 +15,10 @@ import (
 // (charmodel.SkillDamage: the bot's reported M.Atk, the template's M.Def,
 // the charged spiritshot) is at least the persona's FinisherMargin times
 // the monster's HP left, the cheapest by MP first. Only magic steps count:
-// their damage has no random element beyond the server's variance, crit
-// and resist, which the margin covers.
+// the server's magic damage has no random factor (a crit only adds damage),
+// so the margin covers what the model leaves out: the elemental multiplier
+// and drift between the template and the live stats. A resist (half damage,
+// or 1) is beyond any margin.
 
 // indexMonsters are the final stats of every NPC template
 // (charmodel.Monster).
