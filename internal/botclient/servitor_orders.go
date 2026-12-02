@@ -10,8 +10,9 @@ import (
 // 2, "Pacing"). Pet orders have no server gate (only the connection's 160
 // frames a second, network/clientstats.go), so the frame bucket
 // (frameRate, frameBurst) bounds them, and on top of it: an attack order
-// (22) onto one target goes out again only when no Attack or MoveToPawn of
-// the servitor toward it arrived within servitorOrderRetry, a stop order
+// (22) onto one target goes out again only when no Attack, chase
+// MoveToLocation or MoveToPawn of the servitor toward it arrived within
+// servitorOrderRetry (World.servitorWalks), a stop order
 // (23) goes out once per give-up, and a refusal (1864) holds every order
 // for servitorOrderRetry.
 const servitorOrderRetry = 2 * time.Second
@@ -84,10 +85,10 @@ func (b *Brain) servitorStop(target int32, now time.Time) (Action, bool) {
 
 // servitorSent records an order a sent at now. A stop drops the servitor's
 // target in the world at once: the server makes the servitor idle
-// (summon/live_accessors.go), and no walk tells the bot so: a servitor
-// within its follow offset does not walk, and the world does not read a
-// summon's follow walk, a plain MoveToLocation, yet (#959). So a later
-// fight on the same target still orders it. A refused
+// (summon/live_accessors.go), and no walk may tell the bot so: a servitor
+// within its follow offset does not walk back (World.servitorWalks reads
+// the follow walk of one beyond it). So a later fight on the same target
+// still orders it. A refused
 // stop gets the target back from the servitor's next swing.
 func (b *Brain) servitorSent(a Action, now time.Time) {
 	o, s := &b.servitorOrders, b.world.Servitor

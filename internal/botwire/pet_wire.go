@@ -34,6 +34,10 @@ type PetInfo struct {
 	PAtk, PDef      int32
 	MAtk, MDef      int32
 	AbnormalMask    int32
+	// MoveSpeed is its move speed in world units per second, the speed it
+	// walks every MoveToLocation at (summon/formula.go MoveSpeed: a summon
+	// always runs).
+	MoveSpeed int32
 }
 
 // PetStatusUpdate refreshes the bot's own summon after its status changed.
@@ -101,7 +105,9 @@ func decodePetInfo(r *wire.Reader) Event {
 	r.Skip(3*8 + 2*4) // exp, exp of this and the next level, weight, its limit
 	p.PAtk, p.PDef = r.ReadInt32(), r.ReadInt32()
 	p.MAtk, p.MDef = r.ReadInt32(), r.ReadInt32()
-	r.Skip(6 * 4) // accuracy, evasion, critical, move speed, P.Atk and M.Atk speed
+	r.Skip(3 * 4) // accuracy, evasion, critical
+	p.MoveSpeed = r.ReadInt32()
+	r.Skip(2 * 4) // P.Atk and M.Atk speed
 	p.AbnormalMask = r.ReadInt32()
 	r.Skip(2 + 1 + 2 + 1 + 2*4) // mountable, move type, 0, team, shots per hit
 	return p

@@ -111,7 +111,13 @@ M.Atk, M.Def, attack speed, abnormal mask, in combat, dead, remaining and total 
 summon skill that made it, and its **target**. No pet packet carries a target; the servitor's
 target comes from the observer frames the bot already decodes, keyed by the servitor's object id:
 `Attack` (0x05) with the servitor as attacker sets it, `MoveToPawn` (0x60) with the servitor as
-mover sets it while it closes in, `Die` of that target or `PetDelete` clears it. `Die` of the
+mover sets it while it closes in, `Die` of that target or `PetDelete` clears it. A summon walks
+with plain `MoveToLocation` (0x01) frames, never `MoveToPawn` (`S/model/actor/move/controller.go`
+`MaybeStartFriendlyFollow`), each ending at the position the server held the one it walks to at
+(#959): a walk ending at the bot (within the follow offset 70 and both footprints) is the follow
+and clears the target, even when the server dropped it with no `Die`; a walk ending at the bot's
+target, nearer it than the bot, is the chase an attack order sends it on and sets it; any other
+walk keeps it. The walks also move the servitor's position, at the move speed `PetInfo` carries. `Die` of the
 servitor itself marks it dead; `PetDelete` removes it. A `NpcInfo` with the summon flag whose
 title is the bot's own name never reaches the bot (the server skips the owner), so no confusion
 between the owner's servitor and another player's summon arises.
@@ -159,8 +165,8 @@ it already, then `RequestActionUse` 22.
 **Pacing.** Pet orders have no server gate, so the frame bucket (`internal/botclient/pacing.go`,
 `frameRate` and `frameBurst`, under the server's 160/s) bounds them, and the order logic adds its
 own spacing so a bot never streams orders: one 22 per (servitor, target), repeated only when no
-`Attack` or `MoveToPawn` of the servitor toward that target arrived within `ServitorOrderRetry`
-(2 s); one 23 per give-up; a refusal (1864) holds orders for `ServitorOrderRetry`.
+`Attack`, chase `MoveToLocation` or `MoveToPawn` of the servitor toward that target arrived
+within `ServitorOrderRetry` (2 s); one 23 per give-up; a refusal (1864) holds orders for `ServitorOrderRetry`.
 
 **Rule order.** The servitor attacks the bot's target whenever the bot fights; it **guards** the
 bot when it has no live target of its own and something hits the bot or the servitor (the server
@@ -408,7 +414,7 @@ Filed from this plan in build order, milestone M10 (D51); the plan is approved.
 
 | Issue | What | Depends on |
 | --- | --- | --- |
-| #757 | Pet state: decoders for `PetInfo`, `PetStatusUpdate`, `PetDelete`, `SetSummonRemainTime`, `PetStatusShow`; the `Servitor` world model and its target from `Attack`, `MoveToPawn`, `Die` (section 1) | — |
+| #757 | Pet state: decoders for `PetInfo`, `PetStatusUpdate`, `PetDelete`, `SetSummonRemainTime`, `PetStatusShow`; the `Servitor` world model and its target from `Attack`, `MoveToPawn`, `Die` (section 1); its walks from `MoveToLocation` (#959) | — |
 | #758 | Servitor orders: attack, stop and follow ids with their pacing and refusals; the attack order in the fight steps, the guard, `ServitorLead` (section 2) | #757 |
 | #759 | Summon, Servitor Heal, servitor buffs, re-summon after death, lifetime and upkeep accounting, the crystal gate and the XP-penalty rule (sections 3, 4) | #757, #758 |
 | #760 | The servitor in `TimeToKill` and spot choice (section 3) | #757 |

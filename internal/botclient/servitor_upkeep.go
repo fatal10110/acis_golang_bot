@@ -243,7 +243,7 @@ func (b *Brain) servitorCast(s *Servitor, skill int32, now time.Time) bool {
 	}
 	self := &b.world.Self
 	reach := int64(sk.CastRange)
-	return int(self.MP) >= sk.MPInitialConsume+sk.MPConsume && dist2(self.Position(now), s.Pos) <= reach*reach
+	return int(self.MP) >= sk.MPInitialConsume+sk.MPConsume && dist2(self.Position(now), s.Position(now)) <= reach*reach
 }
 
 // servitorHeal is the Servitor Heal (ClassKit.ServitorHeal) of the servitor
