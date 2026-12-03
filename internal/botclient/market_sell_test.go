@@ -145,7 +145,7 @@ func TestSaleBoard(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			b := newSaleBrain(t, skin)
 			b.persona.Shop.SellAt = 5 // the shop errand stays out of it
-			r := NewStoreRegistry([]Point{{}}, 5, 150)
+			r := NewStoreRegistry([]Point{{}}, nil, 5, 150)
 			claim, _ := r.claim(Point{X: 600}, false)
 			if !r.publish(claim, marketListing{kind: storeBuy, owner: buyerObj, name: "buyer", buy: []marketBuyRow{tc.row}}, t0) {
 				t.Fatal("publish refused")

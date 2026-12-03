@@ -12,7 +12,7 @@ import (
 // best prices; the hand-overs not done. An empty board reports nothing, and
 // a later read drops what expired.
 func TestMarketReport(t *testing.T) {
-	r := NewStoreRegistry([]Point{{}}, 5, 150)
+	r := NewStoreRegistry([]Point{{}}, nil, 5, 150)
 	now := at(time.Minute)
 	if got := r.MarketReport(now); !reflect.DeepEqual(got, MarketReport{}) {
 		t.Fatalf("empty board report %+v, want none", got)

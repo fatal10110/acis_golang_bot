@@ -413,7 +413,7 @@ func TestProjectCompletionRoute(t *testing.T) {
 			p := newHandoverPair(t)
 			cust := p.cust
 			if !tt.workshop {
-				cust.cfg.Market = NewStoreRegistry([]Point{{}}, 5, 150)
+				cust.cfg.Market = NewStoreRegistry([]Point{{}}, nil, 5, 150)
 			}
 			cust.world.Apply(InventoryUpdate{Changes: []ItemChange{{State: ItemRemoved, Item: lootStack(111, projPart, 7)}}}, t0)
 			cust.wh.private.Contents = []WarehouseItem{{ObjectID: 202, TemplateID: projPart, Count: 7}}

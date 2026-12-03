@@ -179,6 +179,10 @@ type workshopCycle struct {
 	// set while the board holds it.
 	roster   rosterEntry
 	rostered bool
+	// stock is the craft stock last published (publishStock), next
+	// published at stockNext.
+	stock     []stockCount
+	stockNext time.Time
 }
 
 // workshopKeep are the keep hook's templates (docs/crafter-market.md
@@ -346,6 +350,7 @@ func (b *Brain) publishRoster(now time.Time) {
 		}
 	}
 	ok = ok && e.createItem > 0
+	b.publishStock(now, ok)
 	book := &b.world.Recipes
 	if ok {
 		e.town, e.skip = town, b.rosterSkips()
@@ -360,6 +365,48 @@ func (b *Brain) publishRoster(now time.Time) {
 		r.setRoster(self, nil)
 	}
 	c.roster, c.rostered = e, ok
+}
+
+// publishStock keeps a rostered workshop's craft stock (stockCounts) on the
+// market board beside its roster entry for the demand ledger (DH3), computed
+// once per demandGap and sent only when it changed; off the roster it goes.
+// The board drops it when the bot stops (StoreRegistry.leave).
+func (b *Brain) publishStock(now time.Time, rostered bool) {
+	r, c, self := b.cfg.Market, &b.ws, b.world.Self.ObjectID
+	if !rostered {
+		if c.stock != nil {
+			r.setStock(self, nil)
+		}
+		c.stock, c.stockNext = nil, time.Time{}
+		return
+	}
+	if now.Before(c.stockNext) {
+		return
+	}
+	c.stockNext = now.Add(demandGap)
+	if st := b.stockCounts(); !slices.Equal(st, c.stock) {
+		r.setStock(self, st)
+		c.stock = st
+	}
+}
+
+// stockCounts is the workshop's craft stock by item: its crafting stock
+// (craftStock) and its private warehouse's craft items, as huntShortfall
+// plans with them.
+func (b *Brain) stockCounts() []stockCount {
+	stock := b.craftStock()
+	for _, r := range b.wh.private.Contents {
+		if b.cfg.Travel.craftItems[r.TemplateID] {
+			stock[r.TemplateID] += int64(r.Count)
+		}
+	}
+	var out []stockCount
+	for _, id := range slices.Sorted(maps.Keys(stock)) {
+		if n := stock[id]; n > 0 {
+			out = append(out, stockCount{item: id, count: n})
+		}
+	}
+	return out
 }
 
 // rosterSkips are the recipe scroll templates, sorted, the workshop buys on

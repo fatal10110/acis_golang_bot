@@ -11,7 +11,7 @@ import (
 // it runs gets it as the market board (docs/crafter-market.md section 6);
 // only the store presets and the workshop open stores on it.
 func TestUIMarketBoard(t *testing.T) {
-	u := uiRunner{shared: shared{stores: botclient.NewStoreRegistry(nil, 5, 150), travel: &botclient.TravelMap{}}}
+	u := uiRunner{shared: shared{stores: botclient.NewStoreRegistry(nil, nil, 5, 150), travel: &botclient.TravelMap{}}}
 	for _, p := range presets {
 		cfg := u.brain(p, botregistry.Run{Account: "hz1", Preset: p.name})
 		if cfg.Market != u.shared.stores {

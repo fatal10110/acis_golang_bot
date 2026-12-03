@@ -24,7 +24,7 @@ func newSaleTownBrain(t *testing.T, adena int32, l marketListing, at ...Point) (
 	keepNoFloor(b)
 	b.persona.Potions = []int32{lesserHealingPotion}
 	b.supplyTrip.potions = true
-	r := NewStoreRegistry([]Point{orenTown, giranTown}, 5, 150)
+	r := NewStoreRegistry([]Point{orenTown, giranTown}, nil, 5, 150)
 	b.cfg.Market = r
 	for i, p := range at {
 		claim, ok := r.claim(p, true)

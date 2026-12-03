@@ -16,7 +16,7 @@ const otherOwner = int32(0x10000061)
 // place or else at (boardStoreX, 0), out of a bot's sight at (520, 0).
 func boardRegistry(t *testing.T, ls ...marketListing) *StoreRegistry {
 	t.Helper()
-	r := NewStoreRegistry([]Point{{}, {X: 100000}}, 5, 150)
+	r := NewStoreRegistry([]Point{{}, {X: 100000}}, nil, 5, 150)
 	for _, l := range ls {
 		at := l.at
 		if at == (Point{}) {

@@ -1,10 +1,12 @@
 package main
 
 import (
+	"context"
 	"flag"
 	"fmt"
 	"log/slog"
 	"math"
+	"sync"
 	"time"
 
 	"github.com/fatal10110/acis_golang_bot/internal/botclient"
@@ -86,11 +88,29 @@ func (o storeOptions) adBoard() *botclient.AdBoard {
 }
 
 // registry returns the store registry every merchant of the process
-// shares, over the towns of travel.
+// shares, over the towns of travel, its demand ledger following items to
+// their sources on travel.
 func (o storeOptions) registry(travel *botclient.TravelMap, log *slog.Logger) *botclient.StoreRegistry {
 	towns := travel.Towns()
 	log.Info("store towns", "towns", len(towns), "per_town", o.perTown)
-	return botclient.NewStoreRegistry(towns, o.perTown, int32(o.spacing))
+	return botclient.NewStoreRegistry(towns, travel, o.perTown, int32(o.spacing))
+}
+
+// startLedger starts the demand ledger goroutine of stores
+// (StoreRegistry.RunLedger, DH3) on clock. The returned stop, called once
+// every bot returned, ends it and joins it. Without a registry it starts
+// nothing and stop does nothing.
+func startLedger(stores *botclient.StoreRegistry, clock botclient.Clock) (stop func()) {
+	if stores == nil {
+		return func() {}
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	var wg sync.WaitGroup
+	wg.Go(func() { stores.RunLedger(ctx, clock) })
+	return func() {
+		cancel()
+		wg.Wait()
+	}
 }
 
 // reportMarket makes metrics serve the market board's gauges of stores

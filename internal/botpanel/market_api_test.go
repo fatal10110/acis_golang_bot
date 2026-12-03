@@ -107,7 +107,7 @@ func TestMarketRoute(t *testing.T) {
 		t.Errorf("board read at %v, want once at %v", read, want)
 	}
 
-	_, get = marketPanel(t, marketOf(botclient.NewStoreRegistry(nil, 5, 150)))
+	_, get = marketPanel(t, marketOf(botclient.NewStoreRegistry(nil, nil, 5, 150)))
 	sameJSON(t, get("/api/market"), `{"enabled":true,"version":0,"customers":0,"want_pieces":0,"claims":0,"stores":0,
 		"demand":[],"wants":[],"listings":[],"handovers":[]}`)
 

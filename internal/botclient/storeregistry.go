@@ -3,6 +3,7 @@ package botclient
 import (
 	"math"
 	"sync"
+	"sync/atomic"
 )
 
 // storeTownRadius is how far from its town's centre a bot store opens: a
@@ -15,11 +16,17 @@ const storeTownRadius = 3000
 // (docs/crafter-market.md section 6): in which town each store stands and
 // where, the listings of the open stores, the customers' demand and the
 // recipe hand-overs (marketboard.go). Every bot of the process shares one.
-// The towns are read-only after NewStoreRegistry; mu owns the rest, the
-// limits (SetLimits) too. It starts no goroutine and sends nothing: its callers hold no lock
-// of it across a send.
+// The towns and the ledger index are read-only after NewStoreRegistry; mu
+// owns the rest, the limits (SetLimits) too. It starts no goroutine and
+// sends nothing: its callers hold no lock of it across a send. Its demand
+// ledger (ledger.go) is built by the goroutine the cmd/bots wiring runs
+// (RunLedger) and published through ledger: a reader loads it and never
+// changes it.
 type StoreRegistry struct {
 	towns []Point
+	index *ledgerIndex
+	// ledger is the latest demand ledger, nil before the first build.
+	ledger atomic.Pointer[Ledger]
 
 	mu      sync.Mutex
 	perTown int
@@ -39,9 +46,13 @@ type storePlace struct {
 }
 
 // NewStoreRegistry returns a registry of stores in towns (TravelMap.Towns),
-// at most perTown in each and none within spacing of another.
-func NewStoreRegistry(towns []Point, perTown int, spacing int32) *StoreRegistry {
-	return &StoreRegistry{towns: towns, perTown: perTown, spacing: spacing, stores: make(map[int]storePlace), board: newMarketBoard()}
+// at most perTown in each and none within spacing of another, whose demand
+// ledger follows items to their sources on travel (recipes, drops, prices,
+// spawned merchants' wares, gear and sets); a nil travel follows none.
+func NewStoreRegistry(towns []Point, travel *TravelMap, perTown int, spacing int32) *StoreRegistry {
+	return &StoreRegistry{
+		towns: towns, index: newLedgerIndex(travel), perTown: perTown, spacing: spacing, stores: make(map[int]storePlace), board: newMarketBoard(),
+	}
 }
 
 // SetLimits sets the most stores a town holds and the least distance

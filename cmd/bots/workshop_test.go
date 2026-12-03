@@ -79,7 +79,7 @@ func TestWorkshopPresetBrain(t *testing.T) {
 	if err := validatePersona(presetWorkshop, ""); err == nil {
 		t.Fatal("-persona workshop without -datapack: want an error")
 	}
-	sh := shared{claims: botclient.NewPartyClaims(), clanInviters: []string{"Alden"}, stores: botclient.NewStoreRegistry(nil, 2, 0), storeBudget: 70000, workshopBudget: 1234}
+	sh := shared{claims: botclient.NewPartyClaims(), clanInviters: []string{"Alden"}, stores: botclient.NewStoreRegistry(nil, nil, 2, 0), storeBudget: 70000, workshopBudget: 1234}
 	cfg := p.brain(sh)
 	got := cfg.Persona
 	if got.JoinClan != nil || got.Valuables.Enabled || got.Workshop.TownMax <= 0 || got.Role != botclient.RoleCrafter {

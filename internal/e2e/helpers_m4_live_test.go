@@ -184,7 +184,7 @@ type storeSetup struct {
 func storeBot(t *testing.T, ctx context.Context, tg *Target, gm *GMClient, account string, s storeSetup) *farmer {
 	t.Helper()
 	travel := travelMap(t, tg)
-	stores := botclient.NewStoreRegistry(travel.Towns(), storesPerTown, storeSpacing)
+	stores := botclient.NewStoreRegistry(travel.Towns(), travel, storesPerTown, storeSpacing)
 	var spots *botclient.SpotRegistry
 	persona := partyPersona
 	if s.merchant {

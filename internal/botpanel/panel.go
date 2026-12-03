@@ -83,7 +83,8 @@ type Config struct {
 	// nil without -datapack.
 	Spots *botclient.SpotRegistry
 	// Stores is the store registry whose market board GET /api/market and
-	// the dashboard show (DH2); nil without stores, which shows none.
+	// the dashboard show (DH2), and whose demand ledger GET /api/demand
+	// shows (DH3); nil without stores, which shows none.
 	Stores *botclient.StoreRegistry
 	// Logs is the ring the log pages read; nil serves none.
 	Logs *Ring
@@ -117,6 +118,9 @@ type Panel struct {
 	// nil without a registry; now is the time it reads at.
 	board func(time.Time) botclient.MarketReport
 	now   func() time.Time
+	// ledger reads the demand ledger (cfg.Stores' Ledger), nil without a
+	// registry.
+	ledger func() *botclient.Ledger
 }
 
 // New returns the panel of cfg.
@@ -139,7 +143,7 @@ func New(cfg Config) (*Panel, error) {
 	if cfg.Log == nil {
 		cfg.Log = slog.New(slog.DiscardHandler)
 	}
-	p := &Panel{cfg: cfg, quit: make(chan struct{}), inspects: newInspectGate(), board: marketOf(cfg.Stores), now: time.Now}
+	p := &Panel{cfg: cfg, quit: make(chan struct{}), inspects: newInspectGate(), board: marketOf(cfg.Stores), now: time.Now, ledger: ledgerOf(cfg.Stores)}
 	web, err := site(webFS)
 	if err != nil {
 		return nil, err
