@@ -26,6 +26,9 @@ const (
 	wantClaimTTL = 3 * demandGap
 	// DemandWeightMax is the highest demand weight (-demand-weight).
 	DemandWeightMax = 100
+	// DemandSpanMax is the longest demand hold or cooldown, a week: the
+	// panel's bound too (botregistry demand_hold, demand_cooldown).
+	DemandSpanMax = 7 * 24 * time.Hour
 )
 
 // DemandSettings are the demand hunt's shared settings (-demand-weight,
@@ -46,16 +49,19 @@ func DefaultDemand() DemandSettings {
 }
 
 // Check refuses a weight outside [0, DemandWeightMax] (NaN included), a
-// hold under a minute and a cooldown below 0.
+// hold under a minute, a cooldown below 0, either over DemandSpanMax or
+// not in whole minutes: the panel keeps them in minutes.
 func (d DemandSettings) Check() error {
 	if err := CheckDemandWeight(d.Weight); err != nil {
 		return err
 	}
-	if d.Hold < time.Minute {
-		return fmt.Errorf("demand hold %v: want a minute or more", d.Hold)
-	}
-	if d.Cooldown < 0 {
-		return fmt.Errorf("demand cooldown %v: want 0 or more", d.Cooldown)
+	for _, s := range []struct {
+		name     string
+		v, least time.Duration
+	}{{"hold", d.Hold, time.Minute}, {"cooldown", d.Cooldown, 0}} {
+		if s.v < s.least || s.v > DemandSpanMax || s.v%time.Minute != 0 {
+			return fmt.Errorf("demand %s %v: want whole minutes, %v to %v", s.name, s.v, s.least, DemandSpanMax)
+		}
 	}
 	return nil
 }

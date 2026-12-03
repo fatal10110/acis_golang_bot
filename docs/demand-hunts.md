@@ -98,6 +98,8 @@ bots that can sell them, and those bots hunt them where the scrolls drop, below 
   - A find takes a claim even with no room left (`claimWant` with `found`).
   - A claim expires `3 x demandGap` after its last renewal; the hunter renews it every `demandGap`.
   - A renewal moves no board version: a view leaves the expiry out.
+  - A hunting claim on an item no workshop wants any more is refused at its renewal and ends, so a
+    lower spot's hunter re-picks within `demandGap`. A found claim keeps renewing until its sale ends.
   - All of it lives under `StoreRegistry.mu`. No packet is sent.
 
 ### Who hunts, and where
@@ -164,10 +166,13 @@ pick and demand check.
 - `TestDemandLowerSpot`: a level 34 Scavenger with a band spot takes the lower Turek spot. It
   keeps it past `spotRetry` though outlevelled, and leaves it after `demand_hold`, the want then
   cooling down. With the death breaker barring the spot, as a party leader, or at weight 0, it
-  takes the band spot.
+  takes the band spot. A want withdrawn ends the claim and the hold within `demandGap`; a want
+  claim lost between the board read and the claim gives the lower spot back at once.
 - `TestDemandFind`: a find marks the claim found, fills the one unit for others and sends the
   finder on the sale trip. The sale's end gives the claim back.
-- `TestWantClaims`: the `2 x units` cap, the find past it, the expiry and renewal, and `leave`.
+- `TestDemandTrippedFind`: a found claim a sale trip took ends at the next spot claim.
+- `TestWantClaims`: the `2 x units` cap, the find past it, the expiry and renewal, a renewal after
+  the want is gone, and `leave`.
 - `TestWorkshopBoardWants`: a workshop's wants carry units and a price `salePays` allows, and
   leave with the bot.
 - `TestDemandSale`: the sale names only the workshops whose want covers its price.

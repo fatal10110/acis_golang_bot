@@ -135,9 +135,9 @@ var settingList = []Setting{
 	{Name: "demand_cooldown", Flag: "demand-cooldown", Applies: AppliesNow, Min: 0, Max: maxDemandMinutes, num: func(s *Settings) **int64 { return &s.DemandCooldown }},
 }
 
-// maxDemandMinutes is the longest demand hold or cooldown, a week in
-// minutes.
-const maxDemandMinutes = 7 * 24 * 60
+// maxDemandMinutes is the longest demand hold or cooldown in minutes, the
+// flags' bound too (botclient.DemandSpanMax).
+const maxDemandMinutes = int64(botclient.DemandSpanMax / time.Minute)
 
 // SettingList returns every setting, in the panel's order.
 func SettingList() []Setting { return slices.Clone(settingList) }

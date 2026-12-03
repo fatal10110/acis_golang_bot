@@ -41,6 +41,10 @@ func TestDemandFlags(t *testing.T) {
 		{name: "weight NaN", args: []string{"-demand-weight", "NaN"}, wantErr: true},
 		{name: "hold under a minute", args: []string{"-demand-hold", "30s"}, wantErr: true},
 		{name: "cooldown -1m", args: []string{"-demand-cooldown", "-1m"}, wantErr: true},
+		{name: "hold over a week", args: []string{"-demand-hold", "169h"}, wantErr: true},
+		{name: "cooldown over a week", args: []string{"-demand-cooldown", "168h1m"}, wantErr: true},
+		{name: "hold not whole minutes", args: []string{"-demand-hold", "90s"}, wantErr: true},
+		{name: "a week", args: []string{"-demand-hold", "168h", "-demand-cooldown", "168h"}, want: botclient.DemandSettings{Weight: 1, Hold: 168 * time.Hour, Cooldown: 168 * time.Hour}},
 	}
 	for cmd, p := range parsers {
 		for _, tt := range tests {

@@ -314,19 +314,26 @@ func (r *StoreRegistry) setWants(owner int32, pieces []wantPiece) {
 // claimWant has bot claim the board's want of item at now until ttl from
 // now, and reports whether it holds the claim: a claim it holds is renewed
 // (found set when found), a hunting one taken only while the want has room
-// (wantTotal.room), a found one whenever a workshop wants the item. A new
-// claim, or one turning found, moves the version.
+// (wantTotal.room), a found one whenever a workshop wants the item. A
+// hunting claim it holds on an item no workshop wants any more ends: the
+// bot stops holding a spot for it. A found claim keeps its renewal until
+// its sale ends. A new claim, a claim turning found or ending moves the
+// version.
 func (r *StoreRegistry) claimWant(bot, item int32, found bool, ttl time.Duration, now time.Time) bool {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.expireLocked(now)
 	b, k := &r.board, wantKey{bot: bot, item: item}
 	c, had := b.claims[k]
-	if !had {
-		t := b.wantTotal(item)
-		if t.units <= 0 || !found && !t.room(bot) {
-			return false
-		}
+	switch t := b.wantTotal(item); {
+	case had && !c.found && t.units <= 0:
+		delete(b.claims, k)
+		b.version++
+		return false
+	case had:
+	case t.units <= 0 || !found && !t.room(bot):
+		return false
+	default:
 		c = wantClaim{bot: bot, item: item}
 	}
 	moved := !had || found && !c.found

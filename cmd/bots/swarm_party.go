@@ -43,8 +43,8 @@ func addPartyFlags(fs *flag.FlagSet, p *partyOptions) {
 	fs.Float64Var(&p.falloffFactor, "kill-falloff-factor", f.Factor, "the game server's kill exp falloff factor (server.properties KillLevelPenaltyFactor), more than 0 and at most 1: each level past -kill-falloff-gap keeps this share of a kill's exp; 1 is no falloff")
 	dd := botclient.DefaultDemand()
 	fs.Float64Var(&p.demandWeight, "demand-weight", dd.Weight, fmt.Sprintf("the demand hunt's weight, 0 to %d: a bot with a scroll sale route values a recipe scroll a workshop wants on the market board at the workshop's price times this; 0 turns the demand hunt off", botclient.DemandWeightMax))
-	fs.DurationVar(&p.demandHold, "demand-hold", dd.Hold, "how long a want claim holds a solo bot at a spot under its level for a wanted item, a minute or more (whole minutes on the panel)")
-	fs.DurationVar(&p.demandCooldown, "demand-cooldown", dd.Cooldown, "how long a want is worth nothing to a bot after -demand-hold ran out on it, 0 or more (whole minutes on the panel)")
+	fs.DurationVar(&p.demandHold, "demand-hold", dd.Hold, "how long a want claim holds a solo bot at a spot under its level for a wanted item, whole minutes, a minute to a week")
+	fs.DurationVar(&p.demandCooldown, "demand-cooldown", dd.Cooldown, "how long a want is worth nothing to a bot after -demand-hold ran out on it, whole minutes, 0 to a week")
 }
 
 // validate refuses a band and spread out of botparty.CheckSpread, a cutoff
