@@ -23,18 +23,21 @@ var shippedSpots = sync.OnceValues(func() ([]datapack.Spot, error) {
 
 // TestArcherSpotFits re-runs the archer rows' spot fits once each shot
 // waits its bow's scaled reuse (#1018): an HK, SR and PR at 40 in the
-// Damage role, wearing Plated Leather (their rows' set) and a Crystallized
-// Ice Bow or an Akat Long Bow, its stats the model's, judged against the
-// shipped spots its level window takes. The reuse slows every kill, by the
-// bow's reuse over its attack time at most, and only a slower kill can
-// change a fit, so no spot the bot fits with the reuse is one it did not
-// fit without it.
+// Damage role, wearing Mithril Light (their rows' first set, #1036) and a
+// Crystallized Ice Bow or an Akat Long Bow, its stats the model's, judged
+// against the shipped spots its level window takes. The reuse slows every
+// kill, by the bow's reuse over its attack time at most, and only a slower
+// kill can change a fit, so no spot the bot fits with the reuse is one it
+// did not fit without it.
 //
 // The numbers against the 391 spots of the level 40 window (fitting spots
-// without the reuse -> with it; mean kill time): with a Crystallized Ice
-// Bow HK 237 -> 236, SR 237 -> 236, PR 236 -> 207, kills about 8 s ->
-// 13-14 s; with an Akat Long Bow HK and SR 237 -> 237, PR 236 -> 230, kills
-// about 8 s -> 12-13 s. docs/strategy.md records them in the archer bullet.
+// without the reuse -> with it; mean kill time), in Mithril Light: with a
+// Crystallized Ice Bow HK 237 -> 236, SR 237 -> 235, PR 236 -> 198, kills
+// about 8-8.6 s -> 13.3-14.2 s; with an Akat Long Bow HK 237 -> 237, SR
+// 237 -> 236, PR 236 -> 230, kills about 8-8.7 s -> 11.8-12.7 s. In Plated
+// Leather (before #1036) they were HK 236, SR 236, PR 207 with the Ice Bow
+// and HK 237, SR 237, PR 230 with the Akat. docs/strategy.md records them
+// in the archer bullet.
 func TestArcherSpotFits(t *testing.T) {
 	for _, class := range []int32{9, 24, 37} {
 		for _, bow := range []int32{crystallizedIceBow, akatLongBow} {
@@ -47,7 +50,7 @@ func TestArcherSpotFits(t *testing.T) {
 			m := b.cfg.Travel
 			worn := []datapack.Item{m.gear[bow].tmpl}
 			for _, slot := range setSlots {
-				if id := m.sets[setPlatedLeather].pieces[slot]; id != 0 {
+				if id := m.sets[setMithrilLight].pieces[slot]; id != 0 {
 					worn = append(worn, m.gear[id].tmpl)
 				}
 			}

@@ -319,12 +319,13 @@ a tank with Holy Blessing known (gearRole).
 
 - PL, BH and WC, Composite: +5795 weight limit, which no role's value reads. Model-chosen in every
   role, so BH's first set is model-chosen and the bounty hunter buys Full Plate where it values it.
-- PL, TK, SK, SS, GL, WL, DS, BD, BH (and WC's Support role), Full Plate; TH, PW, AW, Mithril Light:
+- PL, TK, SK, SS, GL, WL, DS, BD, BH (and WC's Support role), Full Plate; TH, HK, PW, SR, AW, PR,
+  Mithril Light:
   max HP and evasion gain against the reference monster in either role; against a harmless target
   they buy nothing and the sets are model-chosen there.
 - TH, HK, PW, SR, AW, PR, TY, Plated Leather: against the reference monster the CON it takes costs
-  more HP than its STR adds, in either role, and it is model-chosen (TH, PW and AW take Mithril
-  Light). Against a harmless target its STR gains for the Damage builds of HK, SR, PR and TY (TY's
+  more HP than its STR adds, in either role, and it is model-chosen (TH, HK, PW, SR, AW and PR
+  take Mithril Light). Against a harmless target its STR gains for the Damage builds of HK, SR, PR and TY (TY's
   with its own row, #633; PR's since its Drain Health under 60 % HP is passed over for Stunning
   Shot, #676), and of TH and PW (their Deadly Blow is priced with the melee hits in its reuse,
   #1000); for AW's (its row, #631, opens with Drain Health, a magic drain) and every Support build
@@ -332,17 +333,21 @@ a tank with Holy Blessing known (gearRole).
 - HK, SR, PR, armed (#1018, each shot waiting its bow's scaled reuse): at 40 in the Damage role with
   a Crystallized Ice Bow or an Akat Long Bow, Plated Leather's STR gains against the reference
   monster too (Ice Bow 0.072, 0.066, 0.070; Akat 0.105, 0.097, 0.100) and against a harmless target
-  (0.333, 0.313, 0.363; 0.528, 0.496, 0.562). Mithril Light, which no archer row names, gains more
-  against the reference monster (Ice Bow 0.118, 0.126, 0.125; Akat 0.133, 0.140, 0.140), as it did
-  before the reuse was priced (#1036). The reuse lowers every archer gain by about a third, and it
+  (0.333, 0.313, 0.363; 0.528, 0.496, 0.562). Mithril Light gains more against the reference
+  monster (Ice Bow 0.118, 0.126, 0.125; Akat 0.133, 0.140, 0.140), as it did before the reuse was
+  priced, so the archer rows name it first and Plated Leather model-chosen (#1036, owner option A
+  as #983; choosing the set by spot is #1040). The reuse lowers every archer gain by about a third, and it
   turns the model's bow pick: the Akat Long Bow (P.Atk 316, speed 227, reuse 820 ms) shoots every
   3448 ms against the Crystallized Ice Bow's (220, 293, 1500 ms) 3472 ms, so the long bow now
   ranks first in either target, where the fast bow ranked first against the reference monster
-  (`TestRowArcherSetsArmed`, `TestArcherBowKinds`). Their spot fits, in Plated Leather against the
-  391 shipped spots of the level 40 window: the reuse slows the mean kill from about 8 s to 13-14 s
-  with the Ice Bow and to 12-13 s with the Akat. HK and SR keep their 237 fitting spots with the
-  Akat and lose one Innadril spot with the Ice Bow; PR goes from 236 to 230 with the Akat and to 207
-  with the Ice Bow, the spots it drops all in Innadril, Oren and Dion (`TestArcherSpotFits`).
+  (`TestRowArcherSetsArmed`, `TestArcherBowKinds`). Their spot fits, in Mithril Light against the
+  391 shipped spots of the level 40 window: the reuse slows the mean kill from about 8-8.7 s to
+  13.3-14.2 s with the Ice Bow and to 11.8-12.7 s with the Akat. HK keeps its 237 fitting spots with
+  the Akat and loses one Innadril spot with the Ice Bow; SR loses one Innadril spot with the Akat and
+  two with the Ice Bow; PR goes from 236 to 230 with the Akat and to 198 with the Ice Bow, the spots
+  it drops all in Innadril, Oren and Dion (`TestArcherSpotFits`). In Plated Leather they were HK and
+  SR 237 and PR 230 with the Akat, HK and SR 236 and PR 207 with the Ice Bow: Mithril Light's
+  evasion buys less on PR's Ice Bow spots than Plated Leather's STR, which #1040 weighs.
 - GL, BD, TY, MO, armed (#1034, each swing finishing at three quarters of the attack time): in the
   Damage role with their dual weapon (GL and BD Stormbringer*Stormbringer and TY Fisted Blade at
   40, MO Scallop Jamadhr at 30), the verdicts hold. Against the reference monster Full Plate gains
@@ -527,11 +532,11 @@ professions): the column lists, per direction, the +1 symbol of each price tier 
 | BD | Bladedancer (34), Damage ← PK | DUAL: every dance and both blade dances take only DUAL; Sting takes DUAL. | Heavy; Full Plate Set without its shield. | Melee; Drain Health 600; Freezing Strike 600 | STR+1 DEX− (38, 50, 110): CON 32 is too low to pay with |
 | BH | Bounty Hunter (55), Support and Damage ← SC | BLUNT with a shield (Hammer Crush, Stun Attack). | Heavy; Composite Set (+5795 weight: the spoil haul), else Full Plate. | Melee (Spoil 40, Sweeper 20) | STR+1 CON− (37, 49, 109): dwarven CON 45 |
 | TH | Treasure Hunter (8), Damage ← RO | DAGGER (Deadly Blow, Critical Blow). | Light; Mithril Light Set (chest 397, legs 2387, feet 62: +4 evasion); Plated Leather (398, 418, feet 2431: +4 STR −1 CON) model-chosen (#983). | Melee; Lure 400 | DEX+1 CON− (42, 54, 114) and STR+1 CON− (37, 49, 109) |
-| HK | Hawkeye (9), Damage ← RO | BOW (Double Shot, Burst Shot, Stunning Shot). | Light; Plated Leather Set. | Bow 500; Double Shot and Stunning Shot 900 | DEX+1 CON− (42, 54, 114) and STR+1 CON− (37, 49, 109) |
+| HK | Hawkeye (9), Damage ← RO | BOW (Double Shot, Burst Shot, Stunning Shot). | Light; Mithril Light Set (chest 397, legs 2387, feet 62: +4 evasion); Plated Leather (398, 418, feet 2431: +4 STR −1 CON) model-chosen (#1036). | Bow 500; Double Shot and Stunning Shot 900 | DEX+1 CON− (42, 54, 114) and STR+1 CON− (37, 49, 109) |
 | PW | Plains Walker (23), Damage ← ES | DAGGER. | Light; Mithril Light; Plated Leather model-chosen (#983). | Melee; Lure 400 | STR+1 DEX− (38, 50, 110) |
-| SR | Silver Ranger (24), Damage ← ES | BOW. | Light; Plated Leather Set. | Bow 500; Double Shot and Stunning Shot 900 | STR+1 DEX− (38, 50, 110) |
+| SR | Silver Ranger (24), Damage ← ES | BOW. | Light; Mithril Light; Plated Leather model-chosen (#1036). | Bow 500; Double Shot and Stunning Shot 900 | STR+1 DEX− (38, 50, 110) |
 | AW | Abyss Walker (36), Damage ← AS | DAGGER. | Light; Mithril Light; Plated Leather model-chosen (#983). | Melee; Drain Health 600 | STR+1 DEX− (38, 50, 110) |
-| PR | Phantom Ranger (37), Damage ← AS | BOW. | Light; Plated Leather Set. | Bow 500; Double Shot, Stunning Shot and Fatal Counter 900; Drain Health 600 | STR+1 DEX− (38, 50, 110) |
+| PR | Phantom Ranger (37), Damage ← AS | BOW. | Light; Mithril Light; Plated Leather model-chosen (#1036). | Bow 500; Double Shot, Stunning Shot and Fatal Counter 900; Drain Health 600 | STR+1 DEX− (38, 50, 110) |
 | TY | Tyrant (48), Damage ← MO | DUALFIST (every Tyrant skill). | Light; Plated Leather Set. | Melee; Force Blaster 600; Force Storm 500 | STR+1 CON− (37, 49, 109) |
 | BI | Bishop (16), Support ← CL | BLUNT/MAGIC or SWORD/MAGIC. | Robe; Divine Set (chest 442, legs 473, gloves 2463: +171 MP, +1 WIT −1 INT), else Karmian (439, 471, gloves 2454: ×1.15 cast). | Cast 600 | WIT+1 MEN− (48, 60, 120): heal cast speed |
 | PP | Prophet (17), Support ← CL | BLUNT/MAGIC or SWORD/MAGIC. | Robe; Karmian Set (buffs are cast speed), else Divine. | Cast 600; buffs 400 | WIT+1 MEN− (48, 60, 120) |
