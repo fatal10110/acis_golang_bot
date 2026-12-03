@@ -100,6 +100,34 @@ func (b *Brain) tripTown(sellers [][]Point) (town Point, fare int64, sold bool) 
 	return town, fare, sold
 }
 
+// paidTowns are the towns of the travel map other than near, the one the
+// bot stands nearest (Status.Town), its gatekeepers take it to for a fare
+// within Travel.MaxPrice (townFare) its adena pays with its way back from
+// there to a spot of its level (wayBack, #915) on top, as tripTown prices a
+// trip: none for no town, nor for a bot with karma, which takes no
+// gatekeeper. The organizer seats a healer no party of its town takes with a
+// party of one of them (#995).
+func (b *Brain) paidTowns(near *Point) []Point {
+	if near == nil || b.world.Self.Karma > 0 {
+		return nil
+	}
+	adena := b.adena()
+	var out []Point
+	for _, t := range b.travelTowns() {
+		if t == *near {
+			continue
+		}
+		f, ok := b.townFare(*near, t)
+		if !ok || f > adena {
+			continue
+		}
+		if back, ok := b.wayBack(t); ok && f+back <= adena {
+			out = append(out, t)
+		}
+	}
+	return out
+}
+
 // goalSellers are, per piece of goal, the spawn points of the merchants
 // whose buylists sell it.
 func (b *Brain) goalSellers(goal []int32) [][]Point {

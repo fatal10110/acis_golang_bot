@@ -118,7 +118,11 @@ type Candidate struct {
 	// Town is the town of the travel map nearest to Position, nil without one.
 	Town     *Point
 	Position Point
-	HP       int32
+	// PaidTowns is botclient.Status.PaidTowns: the towns other than Town the bot's adena pays a
+	// gatekeeper trip to and its way back from (#995). A healer no party of its town takes is
+	// seated in a new party of one of them (crossTown).
+	PaidTowns []Point
+	HP        int32
 	// Online is true while the run is online in the world; a reconnecting run's snapshot is
 	// stale.
 	Online bool

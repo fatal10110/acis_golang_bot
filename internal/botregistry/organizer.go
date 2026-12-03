@@ -105,6 +105,9 @@ func partyCandidate(account, preset string, v botclient.Status, l *partyLink) bo
 		t := partyPoint(*v.Town)
 		c.Town = &t
 	}
+	for _, t := range v.PaidTowns {
+		c.PaidTowns = append(c.PaidTowns, partyPoint(t))
+	}
 	return c
 }
 

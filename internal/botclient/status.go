@@ -95,6 +95,10 @@ type Status struct {
 	Town     *Point
 	TownName string
 	InTown   bool
+	// PaidTowns are the towns other than Town the bot's adena pays a
+	// gatekeeper trip to and its way back from (paidTowns, #995), none
+	// without a travel map or with karma.
+	PaidTowns []Point
 	// Preset is the persona preset the bot plays (BotConfig.Preset).
 	Preset string
 	// Rule is the rule of the latest decision while online.
@@ -293,6 +297,7 @@ func (b *Brain) publishStatus(now time.Time, force bool) {
 	st.Stash = b.wh.stashed
 	st.Stash.Rows = slices.Clone(st.Stash.Rows)
 	b.townStatus(&st)
+	st.PaidTowns = b.paidTowns(st.Town)
 	st.ClanID, st.ClanLeader = w.Clan.ID, w.Clan.Leader
 	st.Heals = rowHeals(s.ClassID, w.Skills)
 	st.BuffsMissing, st.BuffsLapsed = b.buffsMissing(now), len(b.lapsesWithin(now))
