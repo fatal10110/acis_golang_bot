@@ -811,6 +811,7 @@ func (b *Brain) decide(now time.Time) (string, Action) {
 	b.endStaleRound(now)
 	b.listingsTick(now)
 	b.chainTick(now)
+	b.demandTick(now)
 	b.summonReady = b.summonGate()
 	b.karmaTick(now)
 	b.endJoinTrip(now)

@@ -2,6 +2,8 @@ package botclient
 
 import (
 	"cmp"
+	"maps"
+	"math"
 	"slices"
 	"time"
 )
@@ -98,7 +100,8 @@ func (b *Brain) saleScrolls() []int32 {
 // (a shot recipe's, then the lowest template) some workshop of the town
 // may buy (saleOwners), so a scroll no one there
 // takes never keeps another from its sale. The price is the scroll's
-// reference price, over the merchant's buy-back. A post naming a workshop
+// reference price, over the merchant's buy-back, or for a scroll a
+// workshop of the town wants on the board the want's price (scrollSale). A post naming a workshop
 // with no listing in the town (one the roster names, out hunting or out of
 // its store) waits saleRosterTTL instead of handoverPostTTL, the time it
 // takes to come and claim it.
@@ -111,9 +114,9 @@ func (b *Brain) postScrollSale(now time.Time) bool {
 	if !ok {
 		return false
 	}
-	m, self := b.cfg.Travel, b.world.Self.ObjectID
+	self := b.world.Self.ObjectID
 	for _, scroll := range b.saleScrolls() {
-		owners, away := b.saleOwners(scroll, town, now)
+		owners, away, price := b.scrollSale(scroll, town, now)
 		if len(owners) == 0 {
 			continue
 		}
@@ -121,7 +124,7 @@ func (b *Brain) postScrollSale(now time.Time) bool {
 		if away {
 			ttl = saleRosterTTL
 		}
-		recipe, price := b.recipeScrolls()[scroll][0], int32(m.prices[scroll])
+		recipe := b.recipeScrolls()[scroll][0]
 		id := b.cfg.Market.postHandoverFor(self, recipe, town, owners, price, ttl, now)
 		h.post, h.id, h.sent, h.failed, h.handed, h.sale, h.price = false, id, time.Time{}, false, 0, scroll, price
 		b.cfg.log.Info("recipe scroll sale posted", "scroll", scroll, "price", price, "town", town, "owners", len(owners), "away", away)
@@ -155,8 +158,8 @@ func (b *Brain) saleTown(now time.Time) Point {
 	home, inBoard := r.town(*near)
 	takes := func(town int, fare int64) bool {
 		return slices.ContainsFunc(scrolls, func(t int32) bool {
-			owners, _ := b.saleOwners(t, town, now)
-			return int64(m.prices[t]) > fare && len(owners) > 0
+			owners, _, price := b.scrollSale(t, town, now)
+			return int64(price) > fare && len(owners) > 0
 		})
 	}
 	if inBoard && takes(home, -1) {
@@ -175,6 +178,32 @@ func (b *Brain) saleTown(now time.Time) Point {
 		}
 	}
 	return town
+}
+
+// scrollSale is the sale of scroll in town at now (postScrollSale): the
+// workshops it names (saleOwners), whether one of them has no listing in
+// town, and its price. A scroll some of them want on the board (DH1) sells
+// at the highest of their wants' prices to those whose want is that high;
+// any other at its reference price to them all.
+func (b *Brain) scrollSale(scroll int32, town int, now time.Time) (owners []int32, away bool, price int32) {
+	owners, away = b.saleOwners(scroll, town, now)
+	price = int32(b.cfg.Travel.prices[scroll])
+	board := b.readBoard(now)
+	wants := make(map[int32]int64)
+	for _, w := range board.wants {
+		if w.item == scroll && slices.Contains(owners, w.owner) {
+			wants[w.owner] = max(wants[w.owner], w.price)
+		}
+	}
+	if len(wants) == 0 {
+		return owners, away, price
+	}
+	best := slices.Max(slices.Collect(maps.Values(wants)))
+	owners = slices.DeleteFunc(owners, func(o int32) bool { return wants[o] < best })
+	away = slices.ContainsFunc(owners, func(o int32) bool {
+		return !slices.ContainsFunc(board.listings, func(l marketListing) bool { return l.town == town && l.owner == o })
+	})
+	return owners, away, int32(min(best, math.MaxInt32))
 }
 
 // saleOwners are the owners, sorted, of the workshops of town other than

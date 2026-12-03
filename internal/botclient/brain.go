@@ -388,6 +388,8 @@ type Brain struct {
 	// demand is what the bot last published to the board's demand
 	// (publishDemand).
 	demand customerDemand
+	// dem is the bot's side of the demand hunt (demandTick, DH1).
+	dem demandHunt
 	// chain is the workshop chain the market errand orders (chainTick).
 	chain craftChain
 	// meter is what the bot spends of each consumable in combat

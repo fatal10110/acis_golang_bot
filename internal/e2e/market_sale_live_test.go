@@ -13,7 +13,8 @@ import (
 
 const (
 	// towerShieldScrollPrice is the Tower Shield scroll's reference price
-	// (items/2200-2299.xml, item 2223): the sale's price (postScrollSale).
+	// (items/2200-2299.xml, item 2223): the least the sale pays, the
+	// workshop's want of it on the board pricing it (scrollSale, DH1).
 	towerShieldScrollPrice int32 = 5160
 	// saleWorkshopAdena pays the sale's price past the workshop tier's
 	// floor (10000), as salePays asks at the claim and again at the add,
@@ -44,7 +45,8 @@ func saleFarmerPersona() botclient.Persona {
 // board workshop in town that buys the scroll: a Dwarven Fighter of
 // Create Item level 5 (the recipe's level) knowing only the gaiters
 // recipe, with adena past its floor. The farmer posts the sale at the
-// scroll's reference price, the workshop claims it and ends its store
+// workshop's want of the scroll on the board (DH1), at least its reference
+// price, the workshop claims it and ends its store
 // session, the farmer sends the claim's one trade request, the workshop
 // adds the price in adena first, the farmer adds the scroll, the workshop
 // confirms and the farmer confirms last; the server settles the trade, the
@@ -144,8 +146,14 @@ func TestLiveMarketScrollSale(t *testing.T) {
 	if reqs := sentOf(f.watch.Sent(), botwire.OpGameTradeRequest); len(reqs) == 1 && reqs[0].Target != ws.id {
 		t.Errorf("%s asked %d to trade, want %s %d", f.name, reqs[0].Target, ws.name, ws.id)
 	}
-	if got := otherAdds(f); len(got) != 1 || got[0].TemplateID != adena || got[0].Count != towerShieldScrollPrice {
-		t.Errorf("%s was offered %v, want one row of %d adena", f.name, got, towerShieldScrollPrice)
+	// The workshop wants the scroll on the board (DH1, #1054): the sale
+	// goes at its want's price, its target's worth bounded by its adena
+	// past the floor, at least the reference price here.
+	price := int64(-1)
+	if got := otherAdds(f); len(got) != 1 || got[0].TemplateID != adena || int64(got[0].Count) < int64(towerShieldScrollPrice) {
+		t.Errorf("%s was offered %v, want one row of at least %d adena", f.name, got, towerShieldScrollPrice)
+	} else {
+		price = int64(got[0].Count)
 	}
 	if got := otherAdds(ws); len(got) != 1 || got[0].TemplateID != towerShieldScroll || got[0].Count != 1 {
 		t.Errorf("%s was offered %v, want one Tower Shield scroll", ws.name, got)
@@ -162,8 +170,8 @@ func TestLiveMarketScrollSale(t *testing.T) {
 	// The settlement: the farmer's adena rises by the price, the scroll is
 	// in neither inventory (the workshop registered it).
 	if start, ok := tradeSettled(f); ok {
-		if run := f.counts(adena, start); len(run) < 2 || run[1]-run[0] != towerShieldScrollPrice {
-			t.Errorf("%s's adena after the trade went %v, want a rise of %d", f.name, run, towerShieldScrollPrice)
+		if run := f.counts(adena, start); len(run) < 2 || int64(run[1]-run[0]) != price {
+			t.Errorf("%s's adena after the trade went %v, want a rise of the offered %d", f.name, run, price)
 		}
 	}
 	if f.carries(towerShieldScroll) != 0 || ws.carries(towerShieldScroll) != 0 {

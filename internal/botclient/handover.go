@@ -233,6 +233,11 @@ func (b *Brain) dropHandover(why string) {
 	if h.id != 0 {
 		b.cfg.log.Info("recipe hand-over over", "id", h.id, "why", why)
 	}
+	if h.sale != 0 {
+		// The sale settled or failed: a found want claim on its scroll
+		// ends (DH1).
+		b.wantSaleOver(h.sale)
+	}
 	h.id, h.sent, h.failed, h.handed, h.sale, h.price, h.rows = 0, time.Time{}, false, 0, 0, 0, nil
 }
 

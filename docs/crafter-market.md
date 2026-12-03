@@ -255,6 +255,10 @@ would take it past the half-speed band to its mates, and a mate hands it what it
 a trade at price 0 when the party ends or the workshop leaves, by a board hand-over later when that
 trade does not settle (7.4, #1020; [members](parties/members.md)).
 
+A bot with a scroll sale route hunts the workshops' scroll wants on the board too, at the price
+the workshop posted, its lower spots included and bounded by the want's units
+([demand hunts](demand-hunts.md#dh1-workshop-wants), #1054).
+
 ### 4. Pricing (persona defaults, D6; Q3)
 
 - **Products** in the sell store: `ProductMarkup` 90-120 % of the reference price, drawn per
@@ -434,9 +438,15 @@ on bot stop (the stop path that releases store places today).
   and its rows: sell (item, enchant, count, price), buy (item, count, price, still wanted),
   workshop (recipe, product, fee, the crafter's Create Item and max MP). Updated on open, on each
   counted sale or order, and removed on close; each listing carries its update time.
-- **Demand.** Customers publish their gear goal pieces with the most they pay and the recipe each
-  would need, and the workshop-made shots their weapons charge (`demandShots`, #948); crafters
-  read it for targets and the workshop list.
+- **Demand.** Customers publish their gear goal pieces with the most they pay, the recipe each
+  would need and the units (1 a piece), and the workshop-made shots their weapons charge
+  (`demandShots`, #948; one craft's batch a unit); crafters read it for targets and the workshop
+  list.
+- **Wants and want claims** (#1054, [demand hunts](demand-hunts.md#dh1-workshop-wants)): each
+  workshop publishes the recipe scrolls it hunts and its drop-only shortfall materials, one unit
+  each at a price its adena past the workshop tier's floor pays (`publishWants`, every
+  `demandGap` on a change); a bot hunting one holds a claim on it, at most twice its units, a find
+  marking it found; claims expire unless renewed.
 - **Hand-overs** (7.4): customer, crafter, the workshops that may claim, recipe, state, claim expiry.
 - **Roster** (#1005): each workshop's entry apart from its store listings: its board town (the
   one it stands in, else the one nearest to it, where its trip home lands), its Create Item level,

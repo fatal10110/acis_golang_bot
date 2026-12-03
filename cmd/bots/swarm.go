@@ -264,6 +264,7 @@ func runSwarm(ctx context.Context, args []string, stderr io.Writer) int {
 	if sh.spots != nil {
 		// validated by parseSwarmFlags
 		sh.spots.SetKillFalloff(o.party.killFalloff())
+		sh.spots.SetDemand(o.party.demand())
 	}
 	sh.clanInviters = o.clanInviters
 	sh.sevenSigns = o.sevenSigns

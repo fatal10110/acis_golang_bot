@@ -266,7 +266,7 @@ func TestDemandReachesWorkshop(t *testing.T) {
 	r := c.cfg.Market
 	c.readBoard(t0)
 	c.publishDemand(t0)
-	want := []marketDemand{{customer: selfID, demandPiece: demandPiece{item: salamanderMail, most: 429000 * 3 / 2}}}
+	want := []marketDemand{{customer: selfID, demandPiece: demandPiece{item: salamanderMail, most: 429000 * 3 / 2, units: 1}}}
 	if v := boardView(t, r, t0); !slices.Equal(v.demand, want) {
 		t.Fatalf("demand = %+v, want %+v", v.demand, want)
 	}

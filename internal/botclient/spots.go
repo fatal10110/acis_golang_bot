@@ -298,6 +298,9 @@ type spotVisit struct {
 	// window (claimLower): the bot looks again every spotRetry for one of
 	// its level.
 	lower bool
+	// demand is set while the spot held is a lower spot claimed for a want
+	// (demandCands, DH1): a live want claim holds it (demandHolds).
+	demand bool
 	// earning is set while the spot held is an earning spot (claimEarn,
 	// #527): the bot looks again every spotRetry for one that fits.
 	earning bool
@@ -404,7 +407,7 @@ func (b *Brain) ruleSpot(now time.Time) (Action, bool) {
 		// until the siege ends (docs/pvp/siege.md "Not taking part").
 		b.leaveSpot()
 	}
-	if !now.Before(v.retryAt) && (!v.held || v.lower || v.earning || b.outleveled() || b.misfit() || b.overRisk(now) || r.overCap(v.idx)) {
+	if b.repicks(now) {
 		b.pickSpot(now)
 	}
 	if !v.farming() {
@@ -445,6 +448,17 @@ func (b *Brain) ruleSpot(now time.Time) (Action, bool) {
 		return Action{}, true
 	}
 	return Action{}, false
+}
+
+// repicks reports whether the spot rule picks a spot again at now: past
+// retryAt, with none held, an earning spot, a pack over its stats
+// (overRisk) or the spot past its cap (overCap), or a fallback under its
+// level window, a spot it outlevelled or its party's band misfits. A lower
+// spot a live want claim holds (demandHolds, DH1) is kept past those last
+// three; overRisk and overCap still move it, which gives the claim back.
+func (b *Brain) repicks(now time.Time) bool {
+	r, v := b.cfg.Spots, &b.spot
+	return !now.Before(v.retryAt) && (!v.held || v.earning || b.overRisk(now) || r.overCap(v.idx) || (v.lower || b.outleveled() || b.misfit()) && !b.demandHolds())
 }
 
 // farmWalking reports whether the bot is under way to the stand point it
@@ -716,13 +730,25 @@ func (b *Brain) candsWhere(here navPoint, now time.Time, fit func(*datapack.Spot
 func (b *Brain) claimSpot(cands []spotCand, now time.Time, here *navPoint) {
 	r, v, p := b.cfg.Spots, &b.spot, &b.persona.Spots
 	v.why, v.farUnsafe = "", false
-	order, n := b.claimOrder(cands, now)
 	w, party := b.spotWeight(), b.leadsBotMembers()
+	// A solo bot ranks the lower spots holding a want's source with those of
+	// its level (demandCands, DH1); the fallbacks below see its level's.
+	var low []spotCand
+	if here != nil && !party {
+		low = b.demandCands(*here, now)
+	}
+	all := cands
+	if len(low) > 0 {
+		all = slices.Concat(cands, low)
+	}
+	isLow := func(i int) bool { return slices.ContainsFunc(low, func(c spotCand) bool { return c.i == i }) }
+	order, n := b.claimOrder(all, now)
 	i, ok := r.claimN(order[:n], w)
 	if !ok {
 		i, ok = r.claimN(order[n:], w)
 	}
 	if !ok {
+		order = slices.DeleteFunc(order, isLow)
 		onward := 0
 		// No candidate left: the run of unreachable walks ends, its spots
 		// avoided only as long as moveOn said.
@@ -803,7 +829,19 @@ func (b *Brain) claimSpot(cands []spotCand, now time.Time, here *navPoint) {
 	// A spot claimed after a landing ends the path the trip was on.
 	b.trip.onward = 0
 	b.leaveSpot()
-	v.idx, v.held, v.at, v.weight = i, true, candAt(cands, i), w
+	lower := isLow(i)
+	v.idx, v.held, v.at, v.weight = i, true, candAt(all, i), w
+	if b.cfg.Market == nil {
+		return
+	}
+	// The want claims go with the spot; a lower spot is held only for one,
+	// so with none taken (others filled it first) it goes back at once.
+	switch took := b.claimWantsAt(i, lower, now); {
+	case lower && took:
+		v.lower, v.demand = true, true
+	case lower:
+		b.leaveSpot()
+	}
 }
 
 // claimOrder is the order claimSpot claims cands in at now, their indexes:
@@ -1048,6 +1086,7 @@ func (b *Brain) leaveSpot() {
 	case v.beside:
 		b.cfg.Spots.leaveBesideN(v.idx, v.claimWeight())
 	}
+	b.releaseWants()
 	v.idx, v.held, v.beside, v.lower, v.earning, v.at, v.arrived, v.weight = 0, false, false, false, false, Point{}, false, 0
 	v.idleSince, v.idleSeen, v.gatherSince, v.buffSince = time.Time{}, time.Time{}, time.Time{}, nil
 }

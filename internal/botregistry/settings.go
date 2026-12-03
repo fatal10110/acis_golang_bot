@@ -83,6 +83,14 @@ type Settings struct {
 	// them from its next spot pick (#1039).
 	KillFalloffGap    *int64   `json:"kill_falloff_gap,omitempty"`
 	KillFalloffFactor *float64 `json:"kill_falloff_factor,omitempty"`
+	// DemandWeight, DemandHold and DemandCooldown are the demand hunt's
+	// settings (-demand-weight, -demand-hold, -demand-cooldown;
+	// botclient.DemandSettings, DH1), the hold and the cooldown in whole
+	// minutes: the bots read them from their next spot pick and demand
+	// check.
+	DemandWeight   *float64 `json:"demand_weight,omitempty"`
+	DemandHold     *int64   `json:"demand_hold,omitempty"`
+	DemandCooldown *int64   `json:"demand_cooldown,omitempty"`
 }
 
 // Setting describes one field of Settings: its name in the API and the
@@ -122,7 +130,14 @@ var settingList = []Setting{
 	{Name: "party_weights", Flag: "party-weights", Applies: AppliesNow},
 	{Name: "kill_falloff_gap", Flag: "kill-falloff-gap", Applies: AppliesNow, Min: 0, Max: math.MaxInt64, num: func(s *Settings) **int64 { return &s.KillFalloffGap }},
 	{Name: "kill_falloff_factor", Flag: "kill-falloff-factor", Applies: AppliesNow},
+	{Name: "demand_weight", Flag: "demand-weight", Applies: AppliesNow},
+	{Name: "demand_hold", Flag: "demand-hold", Applies: AppliesNow, Min: 1, Max: maxDemandMinutes, num: func(s *Settings) **int64 { return &s.DemandHold }},
+	{Name: "demand_cooldown", Flag: "demand-cooldown", Applies: AppliesNow, Min: 0, Max: maxDemandMinutes, num: func(s *Settings) **int64 { return &s.DemandCooldown }},
 }
+
+// maxDemandMinutes is the longest demand hold or cooldown in minutes, the
+// flags' bound too (botclient.DemandSpanMax).
+const maxDemandMinutes = int64(botclient.DemandSpanMax / time.Minute)
 
 // SettingList returns every setting, in the panel's order.
 func SettingList() []Setting { return slices.Clone(settingList) }
@@ -155,6 +170,10 @@ func (st Setting) Value(s Settings) any {
 		if s.KillFalloffFactor != nil {
 			return *s.KillFalloffFactor
 		}
+	case st.Name == "demand_weight":
+		if s.DemandWeight != nil {
+			return *s.DemandWeight
+		}
 	}
 	return nil
 }
@@ -162,8 +181,9 @@ func (st Setting) Value(s Settings) any {
 // Validate refuses a set field out of its flag's bounds, a party band over
 // the party max spread when both are set, a party xp cutoff
 // botparty.ParseXPCutoff refuses, party weights botparty.ParseWeights
-// refuses and a kill falloff factor outside (0, 1]
-// (botclient.CheckKillFalloffFactor), with ErrSetting.
+// refuses, a kill falloff factor outside (0, 1]
+// (botclient.CheckKillFalloffFactor) and a demand weight outside [0, 100]
+// (botclient.CheckDemandWeight), with ErrSetting.
 func (s Settings) Validate() error {
 	for _, st := range settingList {
 		if st.num == nil {
@@ -192,6 +212,11 @@ func (s Settings) Validate() error {
 	}
 	if s.KillFalloffFactor != nil {
 		if err := botclient.CheckKillFalloffFactor(*s.KillFalloffFactor); err != nil {
+			return fmt.Errorf("%w: %w", ErrSetting, err)
+		}
+	}
+	if s.DemandWeight != nil {
+		if err := botclient.CheckDemandWeight(*s.DemandWeight); err != nil {
 			return fmt.Errorf("%w: %w", ErrSetting, err)
 		}
 	}
@@ -275,6 +300,10 @@ func (s Settings) Merge(over Settings) Settings {
 	if f := pick(s.KillFalloffFactor, over.KillFalloffFactor); f != nil {
 		v := *f
 		out.KillFalloffFactor = &v
+	}
+	if f := pick(s.DemandWeight, over.DemandWeight); f != nil {
+		v := *f
+		out.DemandWeight = &v
 	}
 	return out
 }

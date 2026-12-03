@@ -51,6 +51,12 @@ Ships in P7. Party mode and pins: [organizer](organizer.md#pinned-parties).
   (`ErrSetting`). They are not the organizer's: `ApplySettings` sets them on the spot registry,
   under its lock, and a wide band's leader prices its next spot pick by them
   ([spots](spots.md#fit-by-level)).
+- **Demand hunt** (#1054): the Settings page's `demand_weight` (a number from 0 to 100),
+  `demand_hold` (minutes, 1 or more) and `demand_cooldown` (minutes, 0 or more; flags
+  `-demand-weight`, `-demand-hold`, `-demand-cooldown`); anything else is refused (`ErrSetting`).
+  Like the kill falloff they are not the organizer's: `ApplySettings` sets them on the spot
+  registry, under its lock, and the bots read them at their next spot pick and demand check
+  ([demand hunts](../demand-hunts.md#dh1-workshop-wants)).
 
 ## Tests
 

@@ -29,6 +29,9 @@ type SpotRegistry struct {
 	// falloff is the server's kill exp falloff (SetKillFalloff), the stock
 	// one until set.
 	falloff KillFalloff
+	// demand is the demand hunt's settings (SetDemand), DefaultDemand
+	// until set.
+	demand DemandSettings
 
 	// points keeps spotPoint's answers; it has its own lock.
 	points spotPoints
@@ -43,6 +46,7 @@ func NewSpotRegistry(spots []datapack.Spot, multiplier float64) *SpotRegistry {
 	r := &SpotRegistry{
 		spots: spots, caps: make([]int, len(spots)), limits: make([]int, len(spots)),
 		held: make([]int, len(spots)), beside: make([]int, len(spots)), falloff: DefaultKillFalloff(),
+		demand: DefaultDemand(),
 	}
 	for i, s := range spots {
 		r.caps[i] = spotCap(s.MaximumNPCs, multiplier)
@@ -72,6 +76,22 @@ func (r *SpotRegistry) KillFalloff() KillFalloff {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	return r.falloff
+}
+
+// SetDemand sets the demand hunt's settings (-demand-weight, -demand-hold,
+// -demand-cooldown) the bots read at their next spot pick and demand
+// check; d passed DemandSettings.Check.
+func (r *SpotRegistry) SetDemand(d DemandSettings) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.demand = d
+}
+
+// Demand is the demand hunt's settings in effect.
+func (r *SpotRegistry) Demand() DemandSettings {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return r.demand
 }
 
 // Len is the number of spots.

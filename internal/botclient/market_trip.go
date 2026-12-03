@@ -330,17 +330,25 @@ func (b *Brain) publishDemand(now time.Time) {
 }
 
 // demandPieces are the gear goal's pieces (gearGoal) as board demand: the
-// most the bot pays for each (marketCap) and the recipe that makes it
-// (recipeFor), then the shots the workshops craft for its weapons
-// (demandShots) the same way. A piece with no cap is left out: no store
+// most the bot pays for each (marketCap), the recipe that makes it
+// (recipeFor) and one unit, then the shots the workshops craft for its
+// weapons (demandShots) the same way, one craft's batch of them a unit
+// (the recipe's product count). A piece with no cap is left out: no store
 // sells it to the bot.
 func (b *Brain) demandPieces() []demandPiece {
 	goal, _ := b.gearGoal()
+	shots := b.demandShots(goal)
 	var out []demandPiece
-	for _, id := range slices.Concat(goal, b.demandShots(goal)) {
-		if most, ok := b.marketCap(id, 0); ok && most > 0 {
-			out = append(out, demandPiece{item: id, most: most, recipe: b.recipeFor(id)})
+	for _, id := range slices.Concat(goal, shots) {
+		most, ok := b.marketCap(id, 0)
+		if !ok || most <= 0 {
+			continue
 		}
+		p := demandPiece{item: id, most: most, recipe: b.recipeFor(id), units: 1}
+		if slices.Contains(shots, id) && p.recipe != 0 {
+			p.units = max(b.cfg.Travel.recipes[p.recipe].Product.Count, 1)
+		}
+		out = append(out, p)
 	}
 	return out
 }
