@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { Toaster } from "../components/Toaster";
 import type { Settings } from "../lib/types";
-import { addID, parseCutoff, parseIDs, parseWeights, SettingsView } from "./SettingsPage";
+import { addID, parseCutoff, parseFactor, parseIDs, parseWeights, SettingsView } from "./SettingsPage";
 
 const data: Settings = {
   settings: [
@@ -15,6 +15,8 @@ const data: Settings = {
     { name: "party_max_spread", flag: "party-max-spread", value: 5, source: "flag", applies: "now", min: 0, max: 80 },
     { name: "party_xp_cutoff", flag: "party-xp-cutoff", value: "level 20", source: "flag", applies: "now" },
     { name: "party_weights", flag: "party-weights", value: "farmer=1 merchant=1 pvp=1 support=1 workshop=1", source: "flag", applies: "now" },
+    { name: "kill_falloff_gap", flag: "kill-falloff-gap", value: 5, source: "flag", applies: "now", min: 0, max: 2 ** 63 },
+    { name: "kill_falloff_factor", flag: "kill-falloff-factor", value: 0.8333333333333334, source: "flag", applies: "now" },
   ],
 };
 
@@ -150,6 +152,39 @@ describe("SettingsView", () => {
     await user.click(screen.getByRole("button", { name: "Save Party weights" }));
     expect(await screen.findByText("done")).toBeInTheDocument();
     expect(calls).toEqual([{ url: "/api/settings", method: "POST", body: { party_weights: "farmer=1 workshop=2" } }]);
+  });
+
+  it("saves the kill falloff factor as a number in (0, 1], refusing 0, past 1 or a fraction", async () => {
+    const user = userEvent.setup();
+    const next: Settings = { settings: data.settings.map((s) => (s.name === "kill_falloff_factor" ? { ...s, value: 1 } : s)) };
+    const calls = answers([200, next]);
+    show();
+    const factor = row("Kill falloff factor");
+    expect(within(factor).getByText(/1 is no falloff/)).toBeInTheDocument();
+    expect(within(row("Kill falloff gap")).getByText(/\(0 or more\)/)).toBeInTheDocument();
+    const field = within(factor).getByRole("textbox");
+    expect(field).toHaveValue("0.8333333333333334");
+    for (const bad of ["0", "1.5", "5/6", "-0.5"]) {
+      await user.clear(field);
+      await user.type(field, bad);
+      expect(screen.getByRole("button", { name: "Save Kill falloff factor" })).toBeDisabled();
+    }
+    await user.clear(field);
+    await user.type(field, "1");
+    await user.click(screen.getByRole("button", { name: "Save Kill falloff factor" }));
+    expect(await screen.findByText("done")).toBeInTheDocument();
+    expect(calls).toEqual([{ url: "/api/settings", method: "POST", body: { kill_falloff_factor: 1 } }]);
+  });
+
+  it("parses a kill falloff factor", () => {
+    expect(parseFactor(" 0.5 ")).toBe(0.5);
+    expect(parseFactor("1")).toBe(1);
+    expect(parseFactor(".25")).toBe(0.25);
+    expect(parseFactor("0")).toBeNull();
+    expect(parseFactor("1.01")).toBeNull();
+    expect(parseFactor("NaN")).toBeNull();
+    expect(parseFactor("1e-3")).toBeNull();
+    expect(parseFactor("")).toBeNull();
   });
 
   it("saves a changed number and hands the answer over", async () => {

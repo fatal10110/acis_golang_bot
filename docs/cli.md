@@ -145,9 +145,11 @@ Used by `swarm` and `ui`; they tune the bot party organizer
 | `-party-max-spread N` | `5` | Most levels apart the bot members of a bot party may be before it breaks as `level spread`, and how far below its members a party carries a stranded bot; `-party-band` to 80. Past 5 the leader takes the spots safe for its lowest member, ranked by the exp an hour the server's falloff leaves the party (#1007). |
 | `-party-xp-cutoff C` | `level 20` | The game server's party exp cutoff (`players.properties` `PartyXpCutoffMethod` with `PartyXpCutoffLevel` or `PartyXpCutoffPercent`): `none`, `auto`, `level N` (0 to 80) or `percentage P` (0 to 100). No auto party is formed or kept with a bot member it leaves out of a kill's share; such a party breaks as `xp cutoff` (#1007). Set it to the server's: the default is the server's default. |
 | `-party-weights W` | `farmer=1 merchant=1 pvp=1 support=1 workshop=1` | The bot party weights (#1008): space- or comma-separated `preset=weight` entries (`crafter`, `farmer`, `merchant`, `pvp`, `support`, `town`, `workshop`; 0 to 100, a preset left out weighs 0) and optional `role:damage`, `role:healer`, `role:support` factors (0 to 100, 1 when left out). A bot weighs its preset's weight times its role's factor: 0 is never in a bot party, the heavier Damage bot leads first and the heavier bot is taken first, after a stranded bot a party carries. The `party_weights` panel setting. |
+| `-kill-falloff-gap N` | `5` | The game server's kill exp falloff gap (`server.properties` `KillLevelPenaltyLevelGap`), 0 or more: a kill's exp falls once its killer, for a party its top member, is more than N levels above the monster. A leader of a band wider than `Below + Above` ranks its spots by the exp the server pays the party ([spots](parties/spots.md#fit-by-level), #1039). The `kill_falloff_gap` panel setting. |
+| `-kill-falloff-factor F` | `0.8333333333333334` (5/6) | The game server's kill exp falloff factor (`server.properties` `KillLevelPenaltyFactor`), more than 0 and at most 1: each level past the gap keeps F of a kill's exp; 1 is no falloff and the rank is plain exp an hour. Set both to the server's: the defaults are the server's stock. The `kill_falloff_factor` panel setting. |
 
-A band over the spread, a negative band, a spread over 80 or a cutoff the server does not name is
-refused at start. Under `bots ui`
+A band over the spread, a negative band, a spread over 80, a cutoff the server does not name, a
+negative falloff gap or a falloff factor outside (0, 1] is refused at start, the flag named. Under `bots ui`
 the Settings page can change both while the bots run (see [`bots ui`](#bots-ui), Settings).
 
 ### Diagnostics

@@ -69,11 +69,16 @@ default) has no such spot; it fits every spot safe for its lowest member instead
 member's own [pack model](model.md) against the party's kill time (#1013), and the leader
 prices the falloff (#1007): it ranks the fitting spots by the exp an hour the server pays the
 party there (`partyExpRates`), ahead of the adena an hour (`claimOrder`): each monster's kill exp
-(the datapack's `exp`) times `(5/6)^(top - mob - 5)` past 5 levels, `top` the party's highest member,
-players included (server `npcs_party_rewards.go` `grantParty`, `reward.go`), averaged by spawn
-totals, times the party's kills an hour (`packFight` with the bot members present). The party bonus
-and the cutoff scale every spot of one party alike, so the rank leaves them out. The gap 5 and the
-factor 5/6 are constants until the server makes them configurable (acis_golang#5638). Such a
+(the datapack's `exp`) times `factor^(top - mob - gap)` past `gap` levels, `top` the party's highest
+member, players included (server `npcs_party_rewards.go` `grantParty`, `reward.go`), averaged by
+spawn totals, times the party's kills an hour (`packFight` with the bot members present). The party
+bonus and the cutoff scale every spot of one party alike, so the rank leaves them out. The gap and
+the factor are the server's `KillLevelPenaltyLevelGap` and `KillLevelPenaltyFactor`
+(acis_golang#5638), set on the bot by `-kill-falloff-gap` and `-kill-falloff-factor` (stock 5 and
+5/6; [cli](../cli.md#bot-parties)) or the panel's `kill_falloff_gap` and `kill_falloff_factor`
+(#1039). The process's spot registry holds them under its lock (`SpotRegistry.KillFalloff`); a
+leader reads them at each spot pick, so a panel change reaches it at its next one. Factor 1 is no
+falloff: the rank is plain exp an hour. Such a
 leader outlevels none of its band's spots (`outleveled`); solo bots keep `Above` and `Outlevel`. A
 band within `Below + Above` fits and ranks as before. When no spot of the map fits the band, the
 leader fits by its own level. The test (`fitBand`) is map-wide, by

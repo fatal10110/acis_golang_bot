@@ -261,6 +261,10 @@ func runSwarm(ctx context.Context, args []string, stderr io.Writer) int {
 	// the outcome writer takes the stays of every bot until all returned.
 	defer cleanup()
 	gate, sh := w.gate, w.shared
+	if sh.spots != nil {
+		// validated by parseSwarmFlags
+		sh.spots.SetKillFalloff(o.party.killFalloff())
+	}
 	sh.clanInviters = o.clanInviters
 	sh.sevenSigns = o.sevenSigns
 	cfg := botclient.SessionConfig{
