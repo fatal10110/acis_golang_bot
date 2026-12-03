@@ -94,9 +94,11 @@ within `Travel.MaxPrice` and the adena carried, as the leader's gatekeeper trip
 (`travelTrip.follow`): rules `leader` and `follow` leave it to rule `travel`, and once landed rule
 `follow` walks it to its leader. It plans none while its leader is lost (a teleport rule `leader`
 answers), while carried (#946: its leader takes it), on a supply or arena trip, or within
-`Travel.Gap` of its last trip but the next teleport of its path. A gatekeeper trip of its own still
-on (planned before it joined: a member claims no spot) ends first, as a player's party member's
-does (`endOwnVisits`). No trip its adena pays, a fare that leaves its way back from there to
+`Travel.Gap` of its last trip but the next teleport of its path. A gatekeeper trip of its own
+(planned before it joined: a member claims no spot) ends once it is in the party, in its leader's
+town as in another, as a player's party member's does (`endOwnVisits`): `endJoinTrip`, ahead of
+the rules each turn and ahead of the answer to its leader's gatekeeper jump, so that jump is
+followed (#1024); its leader's trip, a supply trip and an arena trip go on. No trip its adena pays, a fare that leaves its way back from there to
 a spot of its level unpaid (`wayBack`, #915), karma, or the server's refusal (no teleport within
 the wait) take it out of the party cleanly: slot cleared (`left`), withdrawal, no whisper or
 `/unstuck`, as the [gatekeeper trip](#events) member does. The trip's packets are rule `travel`'s
