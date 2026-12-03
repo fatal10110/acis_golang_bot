@@ -570,8 +570,33 @@ grocer lists).
     (Mithril Light) where they hit hard. A complete set it wears gives way to another set only when
     that one gains more than 2 % of what it wears now (`setSwapBand`), so two sets close at one spot
     do not swap at each spot change, and a new spot frees the take-off guard (#944). Buying stays
-    against the reference monster (`freshPlan`, `keepsForSet`); owning both sets is #1040's
-    second part.
+    against the reference monster (`freshPlan`, `keepsForSet`).
+  - A build owns two sets when its best set against the reference monster is not its best against
+    a harmless target (the reference monster with no P. Atk and M. Atk, `safeValuer`): the first
+    and the second set (`rowSets`), each picked over bare armor from what the bot wears, carries or
+    stores and what merchants sell, so neither turns on what it wears now or on its spot (#1040).
+    Carrying both with a Crystal Dagger at 40, PW and AW name Mithril Light first and Plated
+    Leather second, while TH's bare comparison names Plated Leather alone; a row whose set wins
+    against both targets owns one. The shipped merchants sell neither C-grade set, so the pieces
+    come from stores (`planPieces`) or the bag.
+    - Buying: the second set's pieces join the gear plan once the first set is owned (worn,
+      carried or stored) and the adena past the gear tier's floor pays for all of them
+      (`secondBuy`): the bot does not save for a second set, and in the grade jump's window each
+      piece must be worth its price (`worthBefore`). Set pieces in the bot's own warehouse count as
+      owned, so a stored set is never bought again; while the warehouse is unknown this session and
+      the bot holds one set whole and not the other, it buys neither set (`setsUnknown`).
+    - Keeping: a piece of either set is never junk (`keepsForSet`), at any spot.
+    - Bag or warehouse: the set the bot carries whole and does not wear (`spareSetPiece`) rides in
+      the bag while the load stays under the half-speed band (66.6 %); once the bot is slowed the
+      half-speed stash (section 7) deposits it, with a look first while the warehouse is unknown so
+      its contents hold the set.
+    - Fetching: every supply trip's arrival, once the shop visit and the preparation gate are over
+      and away from a spot, withdraws the stored pieces of the set the bot's spot would have it
+      wear (`setFetchRows`: `bestSet` over what it carries and the stored set pieces, valued by
+      `setValuer`, past `setSwapBand`), when the load after it stays under the half-speed band; the
+      gear errand then wears it. With the warehouse unknown it looks first, once an arrival
+      (`queueSetFetch`, private source `sourceSet`; opens 60 s apart, one request per open, links
+      through the bypass gate).
   - Armor kinds come from the class (`GearClass.Armor`) and the race profile
     (`RaceProfile.MysticArmor`): an orc mystic's Support build may wear light armor once it knows
     Light Armor Mastery (from 7) and heavy armor once it knows Heavy Armor Mastery (from 14), when
@@ -652,7 +677,7 @@ grocer lists).
   with no use of its own. Never stashed: worn items, adena, quest items, valuables (the valuables
   ledger's, D33), what the keep hook keeps (the clan member's deposit for the crafter, D17 and
   D19), supplies, shots, potions and the keep set, and gear it wears next, falls back to or keeps
-  for a set, and, while selling is on (`Shop.SellAt` above 0), the junk the shop visit sells: the
+  for a set (but its spare second set, section 6, #1040), and, while selling is on (`Shop.SellAt` above 0), the junk the shop visit sells: the
   stash never pays 30 adena a row for what a merchant would buy. A load that sends the bot home
   (past `Supply.ReturnLoad` with `Supply.ShedMin` to shed, or in the half-speed band with anything
   to shed) makes the visit sell junk below `SellAt` stacks (as a bag near its slot limit does,
@@ -664,7 +689,8 @@ grocer lists).
   the next stash trip and the next arrival's stash off for an hour, so a bot that cannot stash
   does not walk home every 10 minutes for it; with no warehouse it stays at half speed and
   `Status.Stash` says why. Stashed items are never withdrawn: they have no use of the bot's own,
-  and they are no valuables rows (the ledger counts valuables only).
+  and they are no valuables rows (the ledger counts valuables only). The spare armor set is the
+  exception: a town visit fetches it when the bot's spot would wear it (section 6, #1040).
 
   A load the trip cannot shed must not slow the bot down either. It gives up a queued pickup that
   would bring its load to `Loot.StopAbove` (default 65 %, under the 66.6 % band), weighing the
@@ -700,8 +726,9 @@ grocer lists).
   - A GM grant, a quest reward or a lower limit can still put the bot over 100 %.
     From 100 % (band 4, speed 0) rule `overweight` drops what the bot carries where it stands,
     one stack per decision (paced by the 2 s drop gate), until the load is under the 66.6 %
-    band. It drops its `Loot.Junk` first, then the heaviest stack it would sell. Worn, kept,
-    quest, augmented, enchanted and valuable items are never dropped. With no item weights
+    band. It drops its `Loot.Junk` first, then the heaviest stack it would sell, and a piece of
+    a set it keeps (the set it buys towards, or its build's second set) only after those. Worn,
+    kept, quest, augmented, enchanted and valuable items are never dropped. With no item weights
     known it drops only junk. The rule runs ahead of `attacked`, since a drop needs no move and
     a bot in combat must shed too; while the drop gate is closed it gives way to the fight, and
     rule `overweight hold`, right after `attacked`, holds `rest`, the errands, the supply trip

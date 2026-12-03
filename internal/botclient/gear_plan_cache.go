@@ -35,6 +35,11 @@ type planCache struct {
 	// exchangeRefused the exchange rows never planned again.
 	refused         map[int32]bool
 	exchangeRefused map[multisellSource]bool
+	// stored and known are the bot's own warehouse as last known
+	// (WarehouseStatus): its set pieces count as owned (shopPool), and an
+	// unknown one holds the second set (secondBuy, setsUnknown).
+	stored []WarehouseItem
+	known  bool
 	// ids and set are the plan.
 	ids, set []int32
 }
@@ -161,7 +166,8 @@ func (c *planCache) holds(b *Brain, in *planInputs) bool {
 	return c.ok && c.key == in.key && maps.Equal(c.noWear, in.noWear) && c.member.equal(&in.member) && slices.Equal(c.grades, in.grades) &&
 		maps.Equal(c.items, b.world.Inventory.Items) && maps.Equal(c.skills, b.world.Skills) &&
 		maps.Equal(c.prices, l.prices) && slices.Equal(c.storeItems, l.items) &&
-		maps.Equal(c.refused, b.gear.refused) && maps.Equal(c.exchangeRefused, b.exchange.refused)
+		maps.Equal(c.refused, b.gear.refused) && maps.Equal(c.exchangeRefused, b.exchange.refused) &&
+		c.known == b.wh.private.Known && slices.Equal(c.stored, b.wh.private.Contents)
 }
 
 // keep stores the plan ids and set made from in and the brain's state now.
@@ -172,6 +178,7 @@ func (c *planCache) keep(b *Brain, in planInputs, ids, set []int32) {
 		items: maps.Clone(b.world.Inventory.Items), skills: maps.Clone(b.world.Skills),
 		prices: maps.Clone(l.prices), storeItems: slices.Clone(l.items),
 		refused: maps.Clone(b.gear.refused), exchangeRefused: maps.Clone(b.exchange.refused), ids: ids, set: set,
+		stored: slices.Clone(b.wh.private.Contents), known: b.wh.private.Known,
 	}
 }
 
