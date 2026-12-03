@@ -185,7 +185,10 @@ level + 5 is below its own, so the party's drop share follows its hitters.
   records its caster), so a kit with a Spoil step is not restrained by its role. A solo bot and a
   member of a player's party are never restrained.
 - **What.** Toward such a monster the bot sends no nuke, drain, Spoil, root, sleep or swing, and no
-  servitor order (`fight` sends nothing). The assist and the pull leave the monster alone. Rule 5
+  servitor order (`fight` sends nothing; the servitor guard leaves it alone too, since the server
+  records the servitor as its attacker). The assist and the pull leave the monster alone, and the
+  farm rule takes it neither as a target nor as a hardest hitter, so a non-hitter leader at a spot of
+  only such monsters idles out and moves on instead of stalling. Rule 5
   fights only the attackers it is not restrained from. An outnumbered bot neither roots nor sleeps
   the other attacker and fights the first attacker it is not restrained from; with none, it flees.
   `ruleCritical` keeps its heals but drops its drain step. A monster whose template the travel map

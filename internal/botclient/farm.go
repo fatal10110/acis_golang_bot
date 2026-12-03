@@ -60,12 +60,15 @@ func (b *Brain) ruleFarm(now time.Time) (Action, bool) {
 }
 
 // farmTarget is the creature the farming bot attacks at now, 0 for none:
-// its hardest hitter first, so attackers come before fresh targets, then
-// its target and then the nearest monster that is a farm target, unless it
-// leads a party whose bot member it waits for (gathering).
+// its hardest hitter restraint leaves it first, so attackers come before
+// fresh targets, then its target and then the nearest monster that is a
+// farm target, unless it leads a party whose bot member it waits for
+// (gathering).
 func (b *Brain) farmTarget(now time.Time) int32 {
-	if hits := b.attackers(now); len(hits) > 0 {
-		return hits[0]
+	for _, id := range b.attackers(now) {
+		if !b.restrained(id) {
+			return id
+		}
 	}
 	sp := &b.cfg.Spots.spots[b.spot.idx]
 	centre := Point{X: sp.Center.X, Y: sp.Center.Y, Z: sp.Z}
@@ -94,11 +97,12 @@ func (b *Brain) farmTarget(now time.Time) int32 {
 // mayFarm reports whether id is a farm target at now: a monster the bot may
 // fight within the leash of spot sp's centre or inside sp's territory
 // (inTerritory), but one the repeated-death breaker shuns (deathShuns,
-// #773). A monster another player is fighting is a target all the
+// #773) or restraint holds it off (restrained, D59): a spot of only those
+// idles out (idleOut) instead of stalling a non-hitter leader. A monster another player is fighting is a target all the
 // same: kill stealing is allowed (owner decision on #138, plan "Shared
 // behavior").
 func (b *Brain) mayFarm(id int32, sp *datapack.Spot, centre Point, now time.Time) bool {
-	if !b.world.monster(id) || !b.mayFight(id, now) || b.deathShuns(b.world.Objects[id].NPCID, now) {
+	if !b.world.monster(id) || !b.mayFight(id, now) || b.deathShuns(b.world.Objects[id].NPCID, now) || b.restrained(id) {
 		return false
 	}
 	leash := int64(b.persona.Spots.Leash)

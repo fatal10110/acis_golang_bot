@@ -175,7 +175,9 @@ func (b *Brain) ruleServitor(now time.Time) (Action, bool) {
 // now: the bot's target when it hits the bot or the servitor, else the
 // bot's hardest hitter, else the servitor's last attacker, 0 for none. A
 // target the bot fights already, a monster or a player, is its fight
-// step's: the guard never switches the selection off it.
+// step's: the guard never switches the selection off it. A monster
+// restraint holds the bot off (restrained) is none: the server records the
+// servitor as an attacker, at its own level (D59).
 func (b *Brain) servitorGuardTarget(s *Servitor, now time.Time) int32 {
 	hitsServitor := func(id int32) bool {
 		return id != 0 && id == s.AttackedBy && now.Sub(s.AttackedAt) <= attackerWindow
@@ -184,16 +186,16 @@ func (b *Brain) servitorGuardTarget(s *Servitor, now time.Time) int32 {
 		if b.engaged == t || b.opened == t {
 			return 0
 		}
-		if b.world.monster(t) && (b.world.attacking(t, now) || hitsServitor(t)) {
+		if b.world.monster(t) && (b.world.attacking(t, now) || hitsServitor(t)) && !b.restrained(t) {
 			return t
 		}
 	}
 	for _, id := range b.attackers(now) {
-		if b.world.monster(id) {
+		if b.world.monster(id) && !b.restrained(id) {
 			return id
 		}
 	}
-	if id := s.AttackedBy; hitsServitor(id) && b.world.monster(id) && b.mayFight(id, now) {
+	if id := s.AttackedBy; hitsServitor(id) && b.world.monster(id) && b.mayFight(id, now) && !b.restrained(id) {
 		return id
 	}
 	return 0
