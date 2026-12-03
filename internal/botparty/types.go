@@ -71,6 +71,9 @@ type Order struct {
 	// Keepers is set on the lead of a Party.Keepers party: its invitations carry loot rule 0,
 	// finders keepers, instead of by turn (D27, #1008). The slot does not read it.
 	Keepers bool
+	// NonHitter, on a lead or a join, puts the bot under restraint in its party: it casts nothing
+	// offensive at a monster whose level + 5 is below its own (D59). The slot does not read it.
+	NonHitter bool
 }
 
 // Slot is the order as the bot's party slot reads it (botclient.Status.Party): "lead A B",

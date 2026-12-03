@@ -57,7 +57,7 @@ var partyCommands = map[botparty.OrderKind]botclient.CommandKind{
 // answer channel, not handed at ErrBusy (the next pass plans it again),
 // refused at ErrBadCommand, an error otherwise. Bot.Command never waits.
 func (l *partyLink) order(b Orderable, o botparty.Order, log *slog.Logger) {
-	ch, err := b.Command(botclient.Command{Kind: partyCommands[o.Kind], Arg: strings.Join(o.Names, " "), Keepers: o.Keepers})
+	ch, err := b.Command(botclient.Command{Kind: partyCommands[o.Kind], Arg: strings.Join(o.Names, " "), Keepers: o.Keepers, NonHitter: o.NonHitter})
 	l.sent, l.answer = botparty.Sent{Order: o}, nil
 	switch {
 	case err == nil:
