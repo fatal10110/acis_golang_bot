@@ -1,0 +1,10 @@
+<?xml version='1.0' encoding='utf-8'?>
+<list>
+	<healSps magicLevel="1" correction="17" neededMatk="6"/>
+	<healSps magicLevel="7" correction="27" neededMatk="20"/>
+	<healSps magicLevel="14" correction="42" neededMatk="30"/>
+	<healSps magicLevel="35" correction="103" neededMatk="120"/>
+	<healSps magicLevel="74" correction="281" neededMatk="850"/>
+	<healSps skillId="1401" skillLevel="11" correction="286" neededMatk="875"/>
+	<healSps magicLevel="76" correction="292.5" neededMatk="900"/>
+</list>

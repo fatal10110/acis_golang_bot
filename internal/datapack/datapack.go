@@ -66,6 +66,9 @@ type Datapack struct {
 	ArmorSets map[int32]ArmorSet
 	// Hennas maps a dye symbol id to its symbol.
 	Hennas map[int32]Henna
+	// HealSps are the spiritshot heal corrections (healSps.xml) in file
+	// order.
+	HealSps HealSpsTable
 	// WaterZones are the water zones in file order: where a player swims.
 	WaterZones []WaterZone
 	// Zones are the zones that decide where a character may fight.
@@ -87,7 +90,7 @@ type Datapack struct {
 // aCis_datapack/data/xml): every npcs/*.xml, spawnlist/*.xml, items/*.xml
 // and skills/*.xml file directly under it, its teleports.xml, its instantTeleports.xml, its
 // buyLists.xml, its recipes.xml, its armorSets.xml, its hennas.xml, its
-// zones/WaterZone.xml, the six zone files LoadZones reads, every
+// healSps.xml, its zones/WaterZone.xml, the six zone files LoadZones reads, every
 // classes/*.xml and multisell/*.xml file and its restartPointAreas.xml. It
 // reads no html page: HTMLDir names <xmlDir>/../html, where pages are read
 // on demand, and a page missing there links nothing. xmlDir is configuration; the bot ships no datapack of its own.
@@ -132,6 +135,10 @@ func Load(xmlDir string) (*Datapack, error) {
 	if err != nil {
 		return nil, err
 	}
+	healSps, err := LoadHealSps(filepath.Join(xmlDir, "healSps.xml"))
+	if err != nil {
+		return nil, err
+	}
 	water, err := LoadWaterZones(filepath.Join(xmlDir, "zones", "WaterZone.xml"))
 	if err != nil {
 		return nil, err
@@ -155,7 +162,7 @@ func Load(xmlDir string) (*Datapack, error) {
 	return &Datapack{
 		NPCs: npcs, Spawnlist: spawns, Teleports: teleports, InstantTeleports: instant, BuyLists: buyLists,
 		Items: items.Items, EtcItems: items.Etc, Prices: items.Prices, Names: items.Names, Infos: items.Infos, Stackable: items.Stackable, Herbs: items.Herbs, Grades: items.Grades,
-		Skills: skills, Recipes: recipes, ArmorSets: armorSets, Hennas: hennas, WaterZones: water, Zones: zones,
+		Skills: skills, Recipes: recipes, ArmorSets: armorSets, Hennas: hennas, HealSps: healSps, WaterZones: water, Zones: zones,
 		Classes: classes, Multisells: multisells, RestartPoints: restarts,
 		HTMLDir: filepath.Join(xmlDir, "..", "html"),
 	}, nil

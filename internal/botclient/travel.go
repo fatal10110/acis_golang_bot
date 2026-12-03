@@ -144,6 +144,10 @@ type TravelMap struct {
 	skills    map[datapack.SkillRef]datapack.Skill
 	setSkills map[int32]bool
 	refMobs   map[int]charmodel.Profile
+	// healSps are the spiritshot heal corrections
+	// (datapack.Datapack.HealSps): what a support's charged HEAL adds in the
+	// gear model (gearRole).
+	healSps datapack.HealSpsTable
 	// corpseTimes are the corpse times of the NPC templates whose
 	// corpseTime is not the default (indexCorpseTimes): the sweep window
 	// (corpseTime).
@@ -264,7 +268,7 @@ func NewTravelMap(dp *datapack.Datapack, supply SupplyConfig) *TravelMap {
 	m.crystals = indexCrystals(dp.Items)
 	m.grades = dp.Grades
 	m.setHennas(dp.Hennas)
-	m.classes, m.skills = dp.Classes, dp.Skills
+	m.classes, m.skills, m.healSps = dp.Classes, dp.Skills, dp.HealSps
 	m.zones = dp.Zones
 	m.setSkills = indexSetSkills(dp.ArmorSets)
 	m.refMobs = indexRefMobs(dp.NPCs)
