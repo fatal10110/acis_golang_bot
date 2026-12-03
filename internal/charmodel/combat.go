@@ -19,7 +19,8 @@ const (
 )
 
 // Attack is what a fight is fought with: a plain melee hit when Power is 0
-// and Magic is false, else one skill cast over and over.
+// and Magic is false, else one skill cast over and over (a physical one
+// with melee hits in its reuse gap, periodDamage).
 type Attack struct {
 	// Magic marks a magic skill: M.Atk against M.Def, timed by cast speed.
 	Magic bool
@@ -71,10 +72,17 @@ func PhysicalSkillDamage(pAtk, power, pDef float64, soulshot bool) float64 {
 // position factors are 1 from the front with no buff or toggle the model
 // leaves out (stat.CriticalDamage, CriticalDamagePos, CriticalDamageAdd).
 func BlowDamage(pAtk, power, pDef float64, soulshot bool) float64 {
+	return blowDamage(pAtk, power, pDef, soulshot, 1, 77)
+}
+
+// blowDamage is BlowDamage with the server's PvP inputs (BlowInput IsPvP,
+// PvPMul): mul scales the attack, divisor is 77 on a monster and 70 on a
+// player.
+func blowDamage(pAtk, power, pDef float64, soulshot bool, mul, divisor float64) float64 {
 	if soulshot {
 		pAtk *= 2
 	}
-	return max((pAtk+power)*77/max(pDef, 1), 1)
+	return max((pAtk+power)*mul*divisor/max(pDef, 1), 1)
 }
 
 // BlowLandRate is the per mille chance a blow of base rate base lands for
@@ -172,6 +180,34 @@ func hitDamage(p Profile, a Attack, target Profile) float64 {
 	return d * HitRate(p.Accuracy, target.Evasion) / 1000 * (1 + p.Critical/1000)
 }
 
+// meleeGap is how many melee hits p swings at its attack interval in the
+// time a's reuse leaves after its cast (period less castTime), counted
+// fractionally: 0 for a melee hit, a magic skill, or a skill whose cast
+// time is at least its scaled reuse. The kits end every rotation in melee,
+// so a fighter swings its weapon while the skill is on reuse.
+func meleeGap(p Profile, a Attack) float64 {
+	if a.Magic || a.Power == 0 {
+		return 0
+	}
+	gap := castPeriod(p, a) - castTime(p, a)
+	if gap <= 0 {
+		return 0
+	}
+	return float64(gap) / float64(AttackInterval(p.PAtkSpd))
+}
+
+// periodDamage is the expected damage p deals target in one period of a:
+// one action of a (hitDamage), plus for a reuse-bound physical skill the
+// melee hits that fit in its reuse gap (meleeGap), each weighed as a plain
+// melee hit with a's shot.
+func periodDamage(p Profile, a Attack, target Profile) float64 {
+	d := hitDamage(p, a, target)
+	if n := meleeGap(p, a); n > 0 {
+		d += n * hitDamage(p, Attack{Shot: a.Shot}, target)
+	}
+	return d
+}
+
 // period is the time between two actions of a by p.
 func period(p Profile, a Attack) time.Duration {
 	if !a.Magic && a.Power == 0 {
@@ -181,9 +217,10 @@ func period(p Profile, a Attack) time.Duration {
 }
 
 // actionsToKill is how many actions of a p needs on average to kill
-// target, +Inf when they deal no damage.
+// target, the melee hits in a physical skill's reuse gap helping
+// (periodDamage); +Inf when they deal no damage.
 func actionsToKill(p Profile, a Attack, target Profile) float64 {
-	d := hitDamage(p, a, target)
+	d := periodDamage(p, a, target)
 	if d <= 0 {
 		return math.Inf(1)
 	}
@@ -191,8 +228,8 @@ func actionsToKill(p Profile, a Attack, target Profile) float64 {
 }
 
 // TimeToKill is how long p takes on average to kill target with a from
-// full HP, counting fractional actions; a very long time when a deals no
-// damage.
+// full HP, counting fractional actions and the melee hits a physical
+// skill's reuse leaves room for; a very long time when a deals no damage.
 func TimeToKill(p Profile, a Attack, target Profile) time.Duration {
 	return scale(period(p, a), actionsToKill(p, a, target))
 }
