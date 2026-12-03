@@ -19,10 +19,16 @@ import (
 // arena.
 
 const (
-	// pvpPress is how long the healer scenario's GM, later its client,
-	// goes without a swing at the leader before it attacks again, and the
-	// least time between two of the GM's rescue heals.
+	// pvpPress is how long the healer scenario's GM goes without a swing
+	// at the leader before it attacks again, and the least time between
+	// two of the GM's rescue heals.
 	pvpPress = 3 * time.Second
+	// pvpClientPress is the same for the healer scenario's client: each of
+	// its presses lands one swing, after which the server ends its attack
+	// (an ActionFailed), so at pvpPress its 31 swings in 3 min (about 2
+	// damage a second) only matched the leader's CP and HP regeneration,
+	// whose HP never went under 71 % (#989).
+	pvpClientPress = 1200 * time.Millisecond
 	// pvpHeal and pvpBattleHeal are Heal (1011) and Battle Heal (1015).
 	pvpHeal       int32 = 1011
 	pvpBattleHeal int32 = 1015
@@ -662,8 +668,8 @@ func TestLivePvPHealer(t *testing.T) {
 	// sends the GM's attack again when it has not swung at the leader for
 	// pvpPress, at most once per pvpPress (one frame in 3 s, far under the
 	// frame limit), until the leader turns on the client; from then the
-	// client presses its own melee attack on the leader the same way: the
-	// GM's fists (about 5 a hit) never got through the leader's CP, which
+	// client presses its own melee attack on the leader the same way, at
+	// most once per pvpClientPress (under one frame a second): the GM's fists (about 5 a hit) never got through the leader's CP, which
 	// a player's hits wear down first (the tenth live run: 112 damage, HP
 	// never under full), and the leader hitting the client, who has no
 	// karma, keeps it flagged, where its hits on the GM, who has, do not
@@ -674,7 +680,7 @@ func TestLivePvPHealer(t *testing.T) {
 	t.Cleanup(func() { pvpUnflagGM(t, gm, gmSelf, leader, cleric) })
 	keepClient := keepAlive(t, ctx, gm, c, cSelf)
 	var swungAt, pressedAt, rescuedAt, cSwungAt, cPressedAt time.Time
-	clientPress, cPresses := false, 0
+	clientPress, cPresses, rescues := false, 0, 0
 	lowest := int32(-1)
 	note := func(ev botclient.Event) {
 		gmSelf.note(ev)
@@ -700,6 +706,7 @@ func TestLivePvPHealer(t *testing.T) {
 		}
 		if st := leader.bot.Status(); st.MaxHP > 0 && 3*st.HP < st.MaxHP && time.Since(rescuedAt) >= pvpPress {
 			rescuedAt = time.Now()
+			rescues++
 			if err := gm.Command(ctx, "heal "+leader.name); err != nil {
 				t.Fatal(err)
 			}
@@ -707,7 +714,7 @@ func TestLivePvPHealer(t *testing.T) {
 		keepClient()
 		switch {
 		case clientPress:
-			if time.Since(cSwungAt) < pvpPress || time.Since(cPressedAt) < pvpPress {
+			if time.Since(cSwungAt) < pvpClientPress || time.Since(cPressedAt) < pvpClientPress {
 				break
 			}
 			cPressedAt = time.Now()
@@ -849,16 +856,30 @@ func TestLivePvPHealer(t *testing.T) {
 				cast++
 			}
 		}
-		// What the Cleric reads of the leader's flag, for a failure.
-		seenFlag := int32(-1)
+		// What the Cleric reads of the leader's flag and of its party row,
+		// the HP its heals are gated on, for a failure: a row under the
+		// Heal's 60 % with no cast is the Cleric's miss, none the press's.
+		seenFlag, rowLowest, rowsUnder := int32(-1), int32(-1), 0
 		for _, s := range cleric.watch.Seen(0) {
-			if r, ok := s.Event.(botclient.RelationChanged); ok && r.ObjectID == leader.id {
-				seenFlag = int32(r.PvPFlag)
+			switch e := s.Event.(type) {
+			case botclient.RelationChanged:
+				if e.ObjectID == leader.id {
+					seenFlag = int32(e.PvPFlag)
+				}
+			case botclient.PartySmallWindowUpdate:
+				if m := e.Member; m.ObjectID == leader.id && m.MaxHP > 0 {
+					if rowLowest < 0 || m.HP < rowLowest {
+						rowLowest = m.HP
+					}
+					if m.HP*100 < m.MaxHP*60 {
+						rowsUnder++
+					}
+				}
 			}
 		}
 		st := leader.bot.Status()
-		return fmt.Sprintf("%s HP %d/%d (lowest %d), flagged %v in %d UserInfo (%d flagged; the Cleric reads flag %d), hits %v, the GM's swings at it %d (%d missed, %d damage), %s's hits on it %d (%d damage, %d presses), karma of the GM and client %v, %d heals of it unflagged",
-			leader.name, st.HP, st.MaxHP, lowest, flagged, infos, flagOn, seenFlag, hits, struck, missed, dealt, c.Self.Name, cHits, cDealt, cPresses, karma, cast)
+		return fmt.Sprintf("%s HP %d/%d (lowest %d; the Cleric's party row lowest %d, %d rows under 60 %%), %d GM rescues, flagged %v in %d UserInfo (%d flagged; the Cleric reads flag %d), hits %v, the GM's swings at it %d (%d missed, %d damage), %s's hits on it %d (%d damage, %d presses), karma of the GM and client %v, %d heals of it unflagged",
+			leader.name, st.HP, st.MaxHP, lowest, rowLowest, rowsUnder, rescues, flagged, infos, flagOn, seenFlag, hits, struck, missed, dealt, c.Self.Name, cHits, cDealt, cPresses, karma, cast)
 	}
 	untilBy(t, ctx, cleric.name+" healing the flagged "+leader.name, time.Now().Add(3*time.Minute), func() string {
 		if err := c.Watch(ctx, 300*time.Millisecond, cNote); err != nil {
