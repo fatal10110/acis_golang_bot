@@ -19,6 +19,16 @@ const (
 	// its answer. The server answers nothing to one it refuses (out of
 	// reach, not the next level of the skill), so the visit talks again.
 	trainerReplyTimeout = 5 * time.Second
+	// trainerErrandFor bounds a trainer errand from its start (the first
+	// walk leg or click) to its end, at one level: one not finished by then,
+	// at any step (walk, talk, skill list or learning), gives up until the
+	// next level (giveUpTrain). A walk across
+	// TrainerReach takes about a minute and a half, the clicks of a visit
+	// two minutes at most (visitClicks talks of trainerTalkTimeout); the
+	// home run of #1049 had Gludio's fighters looping 10 hours on a visit
+	// that never got there, each try's shun (visitShunFor) running out into
+	// the next try.
+	trainerErrandFor = 5 * time.Minute
 )
 
 // acquireSkillUsual is the list type of the class trainer's skills
@@ -150,6 +160,13 @@ type trainerVisit struct {
 	// reached without finding one or that no route reaches, until a time.
 	walk        npcVisit
 	walkShunned holds[int32]
+	// since is when the errand began: the first decision a visit or walk
+	// ran in since the last visit finished or gave up, zero for none. It
+	// outlives the shuns between tries, so an errand that keeps failing
+	// gives up at trainerErrandFor. sinceLevel is the level it began at:
+	// a new level starts the bound again.
+	since      time.Time
+	sinceLevel int32
 }
 
 // reset ends the visit in progress.
@@ -166,7 +183,41 @@ func (t *trainerVisit) finish(level int32) {
 	if t.again {
 		t.doneLevel, t.needSP = 0, 0
 	}
+	t.since = time.Time{}
 	t.reset()
+}
+
+// giveUpTrain ends an errand that ran trainerErrandFor short of its
+// trainer's list (#1049): no visit is due again before the next level, the
+// SP threshold of an earlier visit dropped with it, and an INFO line says
+// where it stalled.
+func (b *Brain) giveUpTrain(now time.Time) {
+	t, s := &b.train, &b.world.Self
+	why := "each trainer it tried failed it"
+	switch {
+	case t.walk.active():
+		why = "its walk to a trainer's spawn got nowhere"
+	case t.npc != 0 && t.step == trainTalk:
+		why = "the trainer's page never opened"
+	case t.npc != 0:
+		why = "the trainer's skill list or answers never came"
+	}
+	b.log.Info("trainer: giving up until the next level", "level", s.Level, "sp", s.SP,
+		"after", now.Sub(t.since).Round(time.Second), "why", why)
+	t.doneLevel, t.needSP, t.since = s.Level, 0, time.Time{}
+	t.reset()
+}
+
+// trainHeld reports whether the bot's party needs it elsewhere, so it holds
+// no trainer errand, one under way dropped (#1049): it leads a party that
+// carries a stranded member (carrying) and farms no spot yet, its party
+// waiting on it for one, or it is a member its party carries
+// (partyStrand.carried), which its leader takes to a spot of its level.
+func (b *Brain) trainHeld() bool {
+	if b.leading() {
+		return b.carrying() && !b.spot.farming()
+	}
+	return b.world.Party.In() && b.partyStrand.carried
 }
 
 // shun ends the visit and leaves its trainer alone, by object id, until now
@@ -218,12 +269,29 @@ func skillListBypass(id int32) string {
 // nearest spawn of a trainer of its class until one is in sight, talks to
 // the trainer, opens its skill list and learns the wanted skills it can
 // afford, one request at a time, each after the server's answer to the
-// last. Legs pass the frame pacer like the spot rule's.
+// last. Legs pass the frame pacer like the spot rule's. The errand is
+// bounded by trainerErrandFor and held while the bot's party needs it
+// (trainHeld).
 func (b *Brain) ruleTrain(now time.Time) (Action, bool) {
 	t := &b.train
+	if b.trainHeld() {
+		t.reset()
+		t.since = time.Time{}
+		return Action{}, false
+	}
+	if !t.since.IsZero() && t.sinceLevel != b.world.Self.Level {
+		t.since, t.sinceLevel = now, b.world.Self.Level
+	}
+	if !t.since.IsZero() && now.Sub(t.since) >= trainerErrandFor {
+		b.giveUpTrain(now)
+		return Action{}, false
+	}
 	if t.npc == 0 {
 		if !b.startVisit(now) {
 			return Action{}, false
+		}
+		if t.since.IsZero() {
+			t.since, t.sinceLevel = now, b.world.Self.Level
 		}
 		if t.npc == 0 {
 			return b.trainerLeg(now)
@@ -285,7 +353,7 @@ func (b *Brain) startVisit(now time.Time) bool {
 	t, s := &b.train, &b.world.Self
 	if len(b.build().Kit.Skills) == 0 ||
 		(t.doneLevel != 0 && s.Level <= t.doneLevel && (t.needSP == 0 || s.SP < t.needSP)) {
-		t.walk = npcVisit{}
+		t.walk, t.since = npcVisit{}, time.Time{}
 		return false
 	}
 	from := s.Position(now)
@@ -319,8 +387,9 @@ func (b *Brain) startVisit(now time.Time) bool {
 // its leader's town, which walks to a trainer of that town (spawnWalk,
 // #941). A bot in its own bot party
 // (inBotParty) walks within the reach and back, its party following or
-// gathering (docs/parties/members.md, "Errands in a bot party"). After a
-// walk that got nowhere, none starts again before the next level.
+// gathering (docs/parties/members.md, "Errands in a bot party"). A walk
+// that got nowhere leaves its template alone (trainerLeg); the errand's
+// bound (trainerErrandFor) ends the tries before the next level.
 func (b *Brain) startTrainerWalk(from Point, now time.Time) bool {
 	t, m := &b.train, b.cfg.Travel
 	reach := int64(b.persona.TrainerReach) * int64(b.persona.TrainerReach)
@@ -350,7 +419,8 @@ func (b *Brain) startTrainerWalk(from Point, now time.Time) bool {
 
 // trainerLeg is the next leg of the walk to a trainer's spawn. Arrived
 // with no trainer in sight, the bot leaves that trainer template alone for
-// visitShunFor, and so with no route there that holds.
+// visitShunFor, and so with no route there that holds; the errand goes on
+// to another template, until its bound (trainerErrandFor).
 func (b *Brain) trainerLeg(now time.Time) (Action, bool) {
 	t := &b.train
 	if a, ok := b.walkTo(&t.walk, now); ok {
