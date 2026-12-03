@@ -245,3 +245,26 @@ func TestLedgerSourcePacing(t *testing.T) {
 		t.Fatalf("sources %+v kept after the bot left", got)
 	}
 }
+
+// TestLedgerSourceWorkshopBatch (DH8): a workshop with a Crystal C batch
+// due (crystalExchange, #982) publishes no source piece, though the ledger
+// counts the batch's Crystal D: sourcePieces skips a batch, and
+// publishDemand leaves the board's sources to customers.
+func TestLedgerSourceWorkshopBatch(t *testing.T) {
+	b := crystalCBrain(t, 2)
+	r := sourceMarket(b)
+	o, ok := b.plannedExchange()
+	if !ok || !o.batch || o.crystals[0] == 0 {
+		t.Fatalf("planned exchange %+v, %v; want a Crystal C batch taking Crystal D", o, ok)
+	}
+	if !r.index.sourced(crystalD) {
+		t.Fatal("ledger index does not source Crystal D")
+	}
+	if got := b.sourcePieces(); got != nil {
+		t.Fatalf("sourcePieces = %+v, want none for the batch", got)
+	}
+	b.publishDemand(t0)
+	if got, ok := r.board.sources[b.world.Self.ObjectID]; ok {
+		t.Fatalf("workshop published sources %+v", got)
+	}
+}
