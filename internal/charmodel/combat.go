@@ -129,6 +129,22 @@ func AttackInterval(pAtkSpd float64) time.Duration {
 	return time.Duration(ms) * time.Millisecond
 }
 
+// bowReuseSpeedBase is the attack speed at which a bow's reuse runs
+// unscaled (attack/controller.go bowReuseSpeedBase).
+const bowReuseSpeedBase = 345
+
+// swingInterval is the time between two plain attacks of p
+// (attack/controller.go DoAttack): its AttackInterval, and for a bow the
+// shot's reuse after it, scaled by attack speed (scaledBowReuse:
+// reuse*345/speed, the speed in whole points).
+func swingInterval(p Profile) time.Duration {
+	d := AttackInterval(p.PAtkSpd)
+	if p.BowReuse > 0 {
+		d += time.Duration(int64(p.BowReuse) * bowReuseSpeedBase / int64(max(int(p.PAtkSpd), 1)))
+	}
+	return d
+}
+
 // castPeriod is the time between two casts of a: its cast time (castTime)
 // and its reuse scaled by the speed that times it, whichever is longer.
 func castPeriod(p Profile, a Attack) time.Duration {
@@ -180,8 +196,9 @@ func hitDamage(p Profile, a Attack, target Profile) float64 {
 	return d * HitRate(p.Accuracy, target.Evasion) / 1000 * (1 + p.Critical/1000)
 }
 
-// meleeGap is how many melee hits p swings at its attack interval in the
-// time a's reuse leaves after its cast (period less castTime), counted
+// meleeGap is how many melee hits p swings at its swing interval (a bow's
+// shots each waiting the bow's reuse) in the time a's reuse leaves after
+// its cast (period less castTime), counted
 // fractionally: 0 for a melee hit, a magic skill, or a skill whose cast
 // time is at least its scaled reuse. The kits end every rotation in melee,
 // so a fighter swings its weapon while the skill is on reuse.
@@ -193,7 +210,7 @@ func meleeGap(p Profile, a Attack) float64 {
 	if gap <= 0 {
 		return 0
 	}
-	return float64(gap) / float64(AttackInterval(p.PAtkSpd))
+	return float64(gap) / float64(swingInterval(p))
 }
 
 // periodDamage is the expected damage p deals target in one period of a:
@@ -208,10 +225,11 @@ func periodDamage(p Profile, a Attack, target Profile) float64 {
 	return d
 }
 
-// period is the time between two actions of a by p.
+// period is the time between two actions of a by p: a plain attack's
+// swingInterval, a skill's castPeriod.
 func period(p Profile, a Attack) time.Duration {
 	if !a.Magic && a.Power == 0 {
-		return AttackInterval(p.PAtkSpd)
+		return swingInterval(p)
 	}
 	return castPeriod(p, a)
 }

@@ -51,6 +51,10 @@ type Item struct {
 	// Soulshots and Spiritshots are how many shots a weapon's attack or
 	// cast spends; 0 for armor and arrows.
 	Soulshots, Spiritshots int
+	// Reuse is a weapon's reuse_delay: what a bow waits after each shot
+	// before the next, before attack speed scales it (attack/controller.go
+	// scaledBowReuse); 0 for none, for armor and for arrows.
+	Reuse time.Duration
 	// Skills are the item_skill entries: the passive skills the item
 	// gives while worn, whose Funcs carry a weapon's Special Ability
 	// (pvpPhysDmg, pvpPhysSkillsDmg, pvpMagicalDmg) and a jewel's
@@ -306,8 +310,9 @@ func buildPrice(el itemElement) (id int32, name string, price int32, priced bool
 }
 
 // buildItem reads a weapon, armor or arrow template, reporting false for
-// any other: id, type and name are required, price, duration and the shot
-// counts and crystal_count default to 0, crystal_type to none.
+// any other: id, type and name are required, price, duration, the shot
+// counts, crystal_count and a weapon's reuse_delay default to 0,
+// crystal_type to none.
 func buildItem(el itemElement) (Item, bool, error) {
 	a := itemAttrs(el)
 	it := Item{ID: a.int32("id"), Type: a.str("type"), Name: a.str("name")}
@@ -347,6 +352,9 @@ func buildItem(el itemElement) (Item, bool, error) {
 	it.Conditional = len(el.Conds) > 0 || use || equip
 	it.Soulshots = a.intDefault("soulshots", 0)
 	it.Spiritshots = a.intDefault("spiritshots", 0)
+	if it.Type == "Weapon" {
+		it.Reuse = time.Duration(a.int32Default("reuse_delay", 0)) * time.Millisecond
+	}
 	if a.err != nil {
 		return Item{}, false, fmt.Errorf("item %d: %w", it.ID, a.err)
 	}
