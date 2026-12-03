@@ -468,11 +468,15 @@ func (b *Brain) groundScan(now time.Time) {
 // groundTakes reports whether the policy takes ground item it, which the
 // bot did not fight for (LootPolicy.Ground): never its Junk. GroundFit
 // takes a piece that beats what the bot wears only while its bag lacks
-// the pieces to fill that jewelry slot (bagFills).
+// the pieces to fill that jewelry slot (bagFills). A party's workshop
+// takes every crafting item (keeperTakes, #1008).
 func (b *Brain) groundTakes(it GroundItem) bool {
 	p := &b.persona.Loot
 	if slices.Contains(p.Junk, it.TemplateID) {
 		return false
+	}
+	if b.keeperTakes(it) {
+		return true
 	}
 	switch p.Ground {
 	case GroundAny:
@@ -499,13 +503,21 @@ func (b *Brain) lootQueued(now time.Time) bool {
 // the weight the supplies still need (groundLeavesSupplies) goes back to
 // the ground record (groundSeen), so a scan after the supplies are bought
 // takes it; so does one while a loot stall pauses ground items
-// (groundPaused), so the first scan after the pause takes it (#686). The
-// bot claims the item it returns and gives back the one it held before.
+// (groundPaused), so the first scan after the pause takes it (#686). A
+// crafting item the bot leaves for its party's workshop is set aside
+// (keptForKeeper), and one too heavy for the workshop given up to the party
+// (keeperFits, #1008). The bot claims the item it returns and gives back
+// the one it held before.
 func (b *Brain) nextLoot(now time.Time) int32 {
 	b.groundScan(now)
+	b.requeueKept(now)
 	l, self := &b.loot, b.world.Self.ObjectID
 	for {
 		id := l.next(b.world.Ground, b.persona.Loot.Timeout, now)
+		if id != 0 && b.keptForKeeper(id, now) {
+			b.keepForKeeper(id)
+			continue
+		}
 		if id != 0 && !l.own[id] && !b.groundLeavesSupplies(b.world.Ground[id]) {
 			l.skip()
 			b.groundSeen(id, now, lootGrace)
@@ -516,7 +528,7 @@ func (b *Brain) nextLoot(now time.Time) int32 {
 			b.groundSeen(id, now, 0)
 			continue
 		}
-		if id != 0 && (!b.lootFits(b.world.Ground[id]) || !b.cfg.Ground.claim(id, self, now)) {
+		if id != 0 && (!b.keeperFits(id, now) || !b.lootFits(b.world.Ground[id]) || !b.cfg.Ground.claim(id, self, now)) {
 			l.skip()
 			continue
 		}

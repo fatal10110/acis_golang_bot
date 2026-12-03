@@ -32,6 +32,23 @@ refused with `ActionFailed`, which retires it (`lootFailed`, #709). The bots of 
 `GroundClaims`, so no two of them walk to one item; another process's bot is left to the server,
 which gives the item to the first pickup.
 
+In a party that seats a workshop (finders keepers, #1008), a bot member leaves the crafting-related
+drops on the ground for the workshop: every recipe scroll and every ingredient of a recipe in
+`recipes.xml` (`craftItem`, `partyloot.go`; a product no recipe takes is not one). The workshop
+holds a keeper lease on `GroundClaims` while it is in a finders keepers party; a member sets those
+items aside (`keptForKeeper`) while the workshop is in sight, alive and within its loot radius of the
+item, and the workshop picks them up, its mates' kills included; with the workshop dead, away or out
+of sight the member picks the item up and hands it over later. An item that
+would take the workshop past the half-speed band (`loadFits`), or that it has no slot for, it gives up
+(`GroundClaims.leave`) and its mates pick it up as before. Every other drop keeps the rule above. What a
+member gained of those items while the workshop was its mate (a spoiler's sweep, an item picked up
+before the workshop came in range, one the workshop gave up), its own supplies aside (the shots of
+every grade and its restock targets, which `recipes.xml` also takes as ingredients), it hands to the workshop when the party
+ends or the workshop leaves: rule `craftgive` walks within 100 of it and trades them over at price 0,
+the workshop accepting only that member's request, taking crafting items only and confirming after
+it. At most 2 trade requests a hand-over, each bounded by the server's request expiry, and 2 minutes
+in all; a hand-over that does not settle leaves the items with the member (#1020).
+
 Members also start fights (`party_pull.go`):
 
 - **Defending a mate** (#939). Every member, whatever its role, attacks a monster it sees hitting or

@@ -107,7 +107,9 @@ Answered 2026-11-29 in session (entered in [`plan.md`](plan.md) with this PR):
 ### 1. The `workshop` preset
 
 A new preset (Q1): a Dwarven Fighter in the Crafter role, never in a clan (`JoinClan` nil declines
-every invitation, `rules.go`), never in a bot party (D52). It reuses the clan crafter's parts that
+every invitation, `rules.go`). D52 kept it out of bot parties; D25-D27 as amended by #1008 let it
+take part by its weight during its hunt spell, in a finders keepers party only, where it collects
+the crafting-related drops (section 3). It reuses the clan crafter's parts that
 do not touch the clan: Create Item learning at the dwarven trainers, the class change to Artisan
 (20) and Warsmith (40) through I11, the recipe errand (`ruleRecipe`), the craft loop (one 0xaf per
 answer, ≥ 500 ms plus jitter, the breaker; `crafter_make.go`), crystallizing from Artisan on
@@ -242,6 +244,15 @@ The C-grade scrolls drop from monsters of level 40-45 and the Silver Axe's is sp
 38), so they enter a workshop's fitting spots from about level 40; a 0.03 % drop of a C scroll then
 moves the choice whenever no spot in reach is worth more an hour. No level gate is added: below 40
 a D target's scroll that drops in the band keeps its weight (#788).
+
+**In a bot party (#1008).** A workshop takes part in bot parties by its weight during its hunt
+spell, only in a party formed finders keepers (D27). As the leader it values the spots that fit the
+party's band by the same hunt targets at the party's kill rate: the model's kill time with its bot
+members present (`claimHunt`, `crewKill`), and for a wide band that value ranks ahead of the
+party's exp an hour. In the party it collects every crafting-related drop, a recipe scroll or an
+ingredient of any recipe: its bot mates leave those on the ground for it, it gives up one that
+would take it past the half-speed band to its mates, and a mate hands it what it gained of them by
+a trade at price 0 when the party ends or the workshop leaves ([members](parties/members.md)).
 
 ### 4. Pricing (persona defaults, D6; Q3)
 

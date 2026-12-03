@@ -280,10 +280,8 @@ func (b *Brain) partyExpRates(cands []spotCand, now time.Time) map[int]float64 {
 		if n == 0 || exp <= 0 {
 			continue
 		}
-		all := *s
-		all.Mobs = s.Monsters
-		kill, die, ok := b.packFight(&all, &bd, earnMargin, &c)
-		if !ok || kill <= 0 || die < earnMargin*kill {
+		kill, ok := b.crewKill(s, &bd, &c)
+		if !ok {
 			continue
 		}
 		if out == nil {
