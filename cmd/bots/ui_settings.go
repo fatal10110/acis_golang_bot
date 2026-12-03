@@ -36,6 +36,8 @@ func (o uiOptions) flagSettings() botregistry.Settings {
 		DemandWeight:      &demand,
 		DemandHold:        num(int64(o.party.demandHold / time.Minute)),
 		DemandCooldown:    num(int64(o.party.demandCooldown / time.Minute)),
+		DemandParties:     num(int64(o.party.demandParties)),
+		DemandMargin:      num(o.party.demandMargin),
 	}
 }
 
@@ -54,6 +56,7 @@ func (o *uiOptions) useSettings(s botregistry.Settings) {
 	o.party.falloffGap, o.party.falloffFactor = *s.KillFalloffGap, *s.KillFalloffFactor
 	o.party.demandWeight = *s.DemandWeight
 	o.party.demandHold, o.party.demandCooldown = time.Duration(*s.DemandHold)*time.Minute, time.Duration(*s.DemandCooldown)*time.Minute
+	o.party.demandParties, o.party.demandMargin = int(*s.DemandParties), *s.DemandMargin
 }
 
 // checkStartParty refuses the band and spread the start runs with, after

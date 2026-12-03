@@ -69,6 +69,8 @@ type PartyInfo struct {
 	// BuffsLapsed counts the kit buffs its buffers put on members that
 	// lapsed within the last hour (botclient.Status.BuffsLapsed).
 	BuffsLapsed int
+	// Hunt is a demand party's order (DH5), nil for another party.
+	Hunt *PartyHuntInfo
 }
 
 // Parties is the organizer's view: the auto switch, every party and the
@@ -99,7 +101,7 @@ func (s *Supervisor) parties() Parties {
 	for _, pt := range s.party.Parties {
 		info := PartyInfo{
 			ID: pt.ID, Leader: s.partyBot(pt.Leader.Account), State: pt.State.String(), Why: pt.Why,
-			Since: pt.Since, FormedAt: pt.FormedAt, Pinned: pt.Pinned, Group: pt.Group,
+			Since: pt.Since, FormedAt: pt.FormedAt, Pinned: pt.Pinned, Group: pt.Group, Hunt: huntInfo(&pt),
 		}
 		names := []string{pt.Leader.Character}
 		for _, m := range pt.Members {

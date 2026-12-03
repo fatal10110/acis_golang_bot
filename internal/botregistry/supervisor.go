@@ -152,6 +152,9 @@ type Config struct {
 	// party_weights) for the next pass. The kill falloff settings are not
 	// the policy's: ApplySettings sets them on the spot registry (#1039).
 	Party *botparty.Policy
+	// Demand is where the party organizer reads the hunt orders it forms
+	// demand parties for (DH5); the zero source forms none.
+	Demand DemandSource
 	// OutAlarm is how long no bot may be in the world while bots are
 	// marked online before the supervisor logs one Error naming why
 	// (watchWorld); zero is DefaultOutAlarm.
@@ -278,7 +281,9 @@ type Supervisor struct {
 	flushing bool
 	// party is the organizer's state, partyTimer its PartyTick timer, nil
 	// without an organizer (Config.Party).
-	party      botparty.State
+	party botparty.State
+	// demand are the hunt orders the party pass read last (DH5).
+	demand     demandOrders
 	partyTimer botclient.Timer
 	// watch is the WatchTick timer of watchWorld; inWorldAt is when a bot
 	// was last seen in the world, or none was marked online; outAlarmed is

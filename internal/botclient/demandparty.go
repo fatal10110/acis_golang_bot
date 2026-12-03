@@ -1,0 +1,193 @@
+package botclient
+
+import (
+	"maps"
+	"slices"
+	"time"
+
+	"github.com/fatal10110/acis_golang_bot/internal/datapack"
+)
+
+// Demand parties (DH5, docs/demand-hunts.md "Demand parties"): the
+// organizer forms a bot party for a hunt order of the demand ledger (DH4)
+// from what each bot's Status says it can do there, and hands its leader
+// the hunt on its lead (Command.Hunt). The leader claims the hunt's spot,
+// below its members' band if need be, in place of its band choice, and
+// keeps it past the outlevelled and misfit re-picks while it leads the
+// hunt. Nothing here sends a packet: the claim is the spot rule's, paced by
+// it (spotRetry), and the Status fields are read every demandGap.
+
+// orderKillsTop is how many of the ledger's top hunt orders a bot reports
+// its kill time against (Status.OrderKills).
+const orderKillsTop = 5
+
+// signsEvents are the Seven Signs events a spot may be switched on by
+// (datapack.SevenSignsEvent; signsFarms).
+var signsEvents = []string{"ssq_event", "ssq_seal1_twilight", "ssq_seal2_twilight"}
+
+// PartyHunt is the hunt a demand party is formed for (botparty.Hunt), on its
+// lead: the order's template and its level, the spot the leader claims (a
+// maker), the order's items, the members above the template's level +
+// restraintGap its order marks non-hitters, and the member holding the
+// items' sale route. A value the organizer never changes once handed.
+type PartyHunt struct {
+	NPC        int32
+	Level      int32
+	Spot       string
+	Items      []int32
+	NonHitters []string
+	Receiver   string
+}
+
+// OrderKill is the bot's solo kill time, in seconds, against a hunt order's
+// template (Status.OrderKills).
+type OrderKill struct {
+	NPC     int32
+	Seconds float64
+}
+
+// partyDemand is what the bot last reported for the demand parties every
+// demandGap (demandStatus): its earnings where it farms, its kill times
+// against its top hunt orders and the wanted items it holds a sale route
+// for. The brain goroutine owns it; the Status holds immutable copies.
+type partyDemand struct {
+	next  time.Time
+	earn  float64
+	kills []OrderKill
+	sells []int32
+}
+
+// demandStatus sets st's demand party fields at now (Status.Spoils and the
+// rest): the cheap ones on every publish, the earnings, kill times and sale
+// routes every demandGap.
+func (b *Brain) demandStatus(st *Status, now time.Time) {
+	_, st.Spoils = b.spoilsKills()
+	self := &b.world.Self
+	st.Attacks = !b.mateRestrained(&PartyMate{PartyMember: PartyMember{ClassID: self.ClassID, Level: self.Level}})
+	st.SignsEvents = nil
+	for _, ev := range signsEvents {
+		if b.signsFarms(ev, now) {
+			st.SignsEvents = append(st.SignsEvents, ev)
+		}
+	}
+	st.Found = nil
+	for _, item := range slices.Sorted(maps.Keys(b.dem.claims)) {
+		if b.dem.claims[item].found {
+			st.Found = append(st.Found, item)
+		}
+	}
+	d := &b.pdem
+	if !now.Before(d.next) {
+		d.next = now.Add(demandGap)
+		d.earn, d.kills = b.earnHour(), b.orderKills(now)
+		d.sells = slices.Sorted(maps.Keys(b.demandWants(now)))
+	}
+	st.EarnHour, st.OrderKills, st.Sells = d.earn, d.kills, d.sells
+}
+
+// earnHour is the adena an hour the bot earns farming the spot it holds
+// (earnRate) plus its hunt items' worth an hour there (huntValueBy); exp
+// is not converted. 0 holding none.
+func (b *Brain) earnHour() float64 {
+	v := &b.spot
+	if b.cfg.Spots == nil || !v.farming() {
+		return 0
+	}
+	earn, _ := b.earnRate(&b.cfg.Spots.spots[v.idx])
+	if b.cfg.Travel != nil {
+		earn += b.huntValueBy(v.idx, b.huntWants(), b.killTime, b.shareLevel())
+	}
+	return earn
+}
+
+// orderKills are the bot's solo kill times (killTime) against the templates
+// of the ledger's top orderKillsTop hunt orders at its level and spoil, on
+// the spots it may farm (spotOpen); nil before the ledger's first build.
+func (b *Brain) orderKills(now time.Time) []OrderKill {
+	r := b.cfg.Spots
+	if r == nil || b.cfg.Market == nil {
+		return nil
+	}
+	_, spoils := b.spoilsKills()
+	orders := b.cfg.Market.Ledger().Orders(r.spots, int(b.world.Self.Level), spoils, func(s *datapack.Spot) bool { return b.spotOpen(s, now) })
+	var out []OrderKill
+	for _, o := range orders[:min(len(orders), orderKillsTop)] {
+		s := &r.spots[o.Spots[0].Spot]
+		one := datapack.Spot{Monsters: slices.DeleteFunc(slices.Clone(s.Monsters), func(m datapack.Mob) bool { return m.NPCID != o.NPC })}
+		if t, ok := b.killTime(&one); ok {
+			out = append(out, OrderKill{NPC: o.NPC, Seconds: t})
+		}
+	}
+	return out
+}
+
+// partyHunt is the hunt of the demand party the bot leads with a bot
+// member in it (Command.Hunt on its lead), nil for none.
+func (b *Brain) partyHunt() *PartyHunt {
+	if b.cfg.link == nil {
+		return nil
+	}
+	slot := &b.cfg.link.party
+	if slot.Kind != CommandLead || slot.Hunt == nil || !b.leadsBotMembers() {
+		return nil
+	}
+	return slot.Hunt
+}
+
+// huntHolds reports whether the spot the bot holds is its party's hunt
+// spot: the spotRetry re-pick passes over it although it outlevels it or
+// its members' band misfits it (repicks), while the hunt stands.
+func (b *Brain) huntHolds() bool {
+	h, v := b.partyHunt(), &b.spot
+	return h != nil && v.held && b.cfg.Spots.spots[v.idx].Maker == h.Spot
+}
+
+// huntMoves reports whether the leader of a demand party looks for its hunt
+// spot at now: it holds another, or none, and spotRetry passed since its
+// last look found the spot taken or out of its reach (huntAt).
+func (b *Brain) huntMoves(now time.Time) bool {
+	return b.partyHunt() != nil && !b.huntHolds() && !now.Before(b.spot.huntAt)
+}
+
+// claimHuntSpot claims the hunt spot of the demand party the bot leads, in
+// place of its band choice (docs/demand-hunts.md, "Demand parties"): the
+// spot the order names, in reach from here, that the bot may farm
+// (spotOpen: a Seven Signs spot only for a member), whose likely pack its
+// party lasts (packFits with its crew) and that its deaths do not bar
+// (deathBars). The level window (lowerFits) and the taught packs
+// (pack.covers) judge the leader alone and are not asked: the spot may be
+// below the band. Its want claims go with it (claimWantsAt). False with no
+// hunt, or the spot not claimed: the bot looks again after spotRetry.
+func (b *Brain) claimHuntSpot(here *navPoint, now time.Time) bool {
+	h := b.partyHunt()
+	if h == nil {
+		return false
+	}
+	v := &b.spot
+	v.huntAt = now.Add(spotRetry)
+	if here == nil {
+		return false
+	}
+	cands := b.candsWhere(*here, now, func(s *datapack.Spot, now time.Time) bool {
+		return s.Maker == h.Spot && b.spotOpen(s, now) && b.packFits(s, now) && !b.deathBars(s, now)
+	})
+	if len(cands) == 0 {
+		return false
+	}
+	w := b.spotWeight()
+	idx := make([]int, len(cands))
+	for i, c := range cands {
+		idx[i] = c.i
+	}
+	i, ok := b.cfg.Spots.claimN(idx, w)
+	if !ok {
+		return false
+	}
+	b.trip.onward = 0
+	b.leaveSpot()
+	v.idx, v.held, v.at, v.weight = i, true, candAt(cands, i), w
+	if b.cfg.Market != nil {
+		b.claimWantsAt(i, false, now)
+	}
+	return true
+}

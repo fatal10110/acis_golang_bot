@@ -97,6 +97,11 @@ func (r *SpotRegistry) Demand() DemandSettings {
 // Len is the number of spots.
 func (r *SpotRegistry) Len() int { return len(r.spots) }
 
+// Spots are the registry's spots, by index: the slice it was made with,
+// never changed after, which a caller only reads (the organizer's hunt
+// orders, Ledger.Orders, DH5).
+func (r *SpotRegistry) Spots() []datapack.Spot { return r.spots }
+
 // Held is the number of bots holding spot i.
 func (r *SpotRegistry) Held(i int) int {
 	r.mu.Lock()

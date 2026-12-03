@@ -403,6 +403,7 @@ func playUI(ctx context.Context, o uiOptions, stderr io.Writer) error {
 		PresetClasses: presetClasses,
 		Log:           log,
 		Party:         &party,
+		Demand:        botregistry.DemandSource{Stores: runner.shared.stores, Spots: runner.shared.spots},
 		Flags:         flags,
 		ApplySettings: live.apply,
 	})

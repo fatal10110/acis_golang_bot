@@ -332,9 +332,9 @@ the orders and hunt worth are read from the immutable `Ledger` the ledger gorout
   (`spotWorth`, `huntValueBy`, `earnRate`) take `dropShare` at the highest level among itself
   (unless its order marks it a non-hitter) and its members not under restraint; a solo bot's
   values are unchanged. The leader tells a restrained member by its class (`mateRestrained`: a
-  Healer row or a class that buffs members, its kit no spoiler) under its own `party_restraint`;
-  it cannot read a member's order, so a member DH5 marks a non-hitter counts as a hitter: the
-  lower share is the safe guess. A player member is a hitter.
+  Healer row or a class that buffs members, its kit no spoiler) under its own `party_restraint`,
+  and a member its demand party's hunt marks a non-hitter (`PartyHunt.NonHitters`, DH5) whatever
+  its class. A player member is a hitter.
 
 ### Tests
 
@@ -350,3 +350,90 @@ the orders and hunt worth are read from the immutable `Ledger` the ledger gorout
 - `TestPartyDropShare`: hitters 27 and 37 on a level 24 monster give 0.1, hitter 27 and a
   restrained healer or buffer 37 give 1, and the spot's worth a kill follows.
 - `TestRestraint*` (`restraint_test.go`, `restraint_farm_test.go`): the restraint rules.
+- `TestPartyDropShare` (DH5 rows): a level 37 fighter its hunt marks a non-hitter leaves a level
+  27 leader's share at 1; with restraint off it counts.
+
+## DH5: demand parties
+
+DH5 (#1058) has both organizers (`bots ui`'s `Supervisor.partyPass`, `bots swarm`'s
+`Organizer.pass`) form a bot party for a hunt order. It sends no packet of its own: the orders it
+hands are the party orders of `docs/parties/orders.md`, and the leader's claim is the spot rule's.
+
+- **Wiring.** `cmd/bots` hands the organizer a `botregistry.DemandSource`: the store registry and
+  the spot registry. Either nil (`bots swarm` with no stores and no workshops), or no ledger built
+  yet, reads no order: no demand party forms, and `botparty.PlanDemand` plans as `Plan`. The
+  organizer reads the ledger's orders (`Ledger.Orders` at level 1, a whole drop share, spoil
+  included, every spot admitted) again only when the ledger pointer changes (every `demandGap`),
+  each with its hunt items with units outstanding and their sum.
+- **Candidate fields** (`botclient.Status`, `demandStatus`): `Spoils` (`spoilsKills`), `Attacks`
+  (false for a class restraint covers: `mateRestrained` on its own class), `SignsEvents`
+  (`signsFarms` per event), and every `demandGap` `EarnHour` (`earnRate` plus `huntValueBy` of the
+  spot it farms; exp not converted), `OrderKills` (`killTime` against the template alone, on the
+  first spot of each of its own top 5 orders) and `Sells` (the wants `demandWants` passes: its
+  sale route); `Found` are the items its want claims found.
+- **Forming** (`botparty/demand.go`). One a pass, while fewer than `demand_parties` stand, for
+  the first order (highest worth first) no live party hunts and not cooling down:
+  - a Damage leader that hits (`Attacks`, level at most the template's + 5, a kill time against
+    it), the nearest healer, then a spoiler (when the spoil is worth more than the drop and the
+    leader does not spoil), then the nearest hitters and workshops whose `HuntTargets` hold an
+    item, to `Size`. Members are taken as `group` takes them: in the leader's town within
+    `MaxTravel`, within `Band`, banned with none, counted by the `XPCutoff` (D26, D27). A bot that
+    attacks is seated only within the template's level + 5; a healer or buffer restraint covers
+    and a receiving workshop anywhere in the band. A bot whose want claim found an item of the
+    order is not seated (it takes its sale trip).
+  - The spot: of the order's spots within `HuntReach` (40000, the default persona's spot reach
+    `max(MaxTravel, Wander)`, in straight line on the ground from the spot's center) of the leader
+    and whose event every member farms (a spot of no event admits all), the highest share. The
+    leader plans no trip to a farther one. The receiver: a workshop receiving an item, else the first hitter
+    that sells one (the leader first), else any member that does; none, no party.
+  - It forms when the order's worth an hour (the hitters' `3600 / OrderKills` summed, times the
+    spot's share, times a kill's worth, spoiled with a spoiling hitter) beats the members'
+    `EarnHour` sum by `demand_margin` percent. The party is formed finders keepers (`Keepers`),
+    and grouping never fills it.
+  - The members above the template's level + 5 are its non-hitters: each one's join (or lead)
+    carries `NonHitter`, and the lead carries the hunt (`Order.Hunt`: template, level, spot,
+    items, non-hitters, receiver), so the leader's drop share leaves them out.
+- **Rules kept.** Every break of `tend` applies as to any party (`WhySpread`, `WhyCutoff`, ...).
+  The only exemption is the spot, on the leader's side.
+- **The leader** (`claimHuntSpot`). With a hunt on its lead it claims the hunt's spot first, in
+  reach (`candsWhere`), by `spotOpen`, `packFits` (its crew) and `deathBars`; the level window
+  (`lowerFits`) and the taught packs (`pack.covers`) are not asked, so the spot may be below the
+  band. Its want claims go with it (`claimWantsAt`): the party's claim is the leader's. While it
+  holds the hunt's spot, the `spotRetry` re-pick passes over `outleveled` and `misfit`
+  (`huntHolds`); `overRisk` and `overCap` still move it. Off it, the leader looks for it every
+  `spotRetry` (`huntMoves`) and keeps the spot it holds meanwhile. The carry trip and fare rules
+  are unchanged.
+- **End** (`tendHunt`), logged `party demand: <why>` at INFO:
+  - demand parties turned off (`WhyDemandOff`, first: with them off the organizer reads no
+    order);
+  - its order's units filled (no order on the template, or none outstanding:
+    `WhyDemandFilled`);
+  - a member's want claim found an item (`WhyDemandFound`): the finder takes its sale trip
+    (DH1);
+  - past `demand_hold` (`WhyDemandHold`): the order and its members then join no demand party
+    for `demand_cooldown`, whatever `Policy.Cooldown` allows;
+  - its worth an hour under the margin over its members' earnings at forming (`WhyDemandMargin`);
+  - the leader off the hunt's spot past `NoSpotFor` (`WhyNoSpot`, as a party with no spot): its
+    order then joins no demand party for `demand_cooldown`.
+- **Panel.** `/api/parties` shows a demand party's `order` (template, level, spot, items, units
+  outstanding, worth an hour, receiver, non-hitters). `demand_parties` (default 2, 0 to 100) and
+  `demand_margin` (percent, default 20, 0 to 1000) are settings and flags (`-demand-parties`,
+  `-demand-margin`) that apply now; `demand_hold` and `demand_cooldown` are DH1's.
+- **Left to DH6** (#1059): a member other than the receiver leaving the order's items on the
+  ground for it (the #1008 rule covers a workshop receiver only), and hand-overs at the party's
+  end.
+
+### Tests
+
+- `TestPlanDemandForms`: with a 1804 order, Scavenger 27, fighter 28 and healer 30 (restrained,
+  a non-hitter) are formed, not fighter 37; the joins carry `NonHitter`, the lead the hunt.
+- `TestPlanDemandNotFormed`: `demand_parties` 0, the cutoff `level 2` leaving the 27 out of the
+  30's party, the margin, no sale route, a member not in the spot's event, no units: no demand
+  party, and the plan is `Plan`'s.
+- `TestPlanDemandEnds`: units filled, the order gone, a member's find, the margin, the leader off
+  the spot past `NoSpotFor`, the hold.
+- `TestPlanDemandCooldown`: after the hold neither the order nor its members join a demand party
+  inside `demand_cooldown`.
+- `TestDemandPartySpot`: the leader claims the hunt's spot below the band and keeps it past
+  `spotRetry` although `outleveled` and `misfit` hold.
+- `TestPartyPassNoDemandRegistry`, `TestDemandOrdersNone`: no registry, no demand party.

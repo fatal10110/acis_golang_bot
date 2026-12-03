@@ -167,6 +167,15 @@ whose group waits is neither healerless nor a third meanwhile. A fill takes one 
 step 2's order, then step 3's: a party at `Size` takes one surplus healer a pass, a new group any
 up to `MaxSize`.
 
+### Demand parties (DH5)
+
+Before grouping, a pass may form one demand party for a hunt order of the demand ledger
+(`PlanDemand`, docs/demand-hunts.md "DH5"), from the same free candidates and by the same rules:
+a Damage leader and the nearest healer, within `Band`, banned with none and counted by the
+`XPCutoff`, filled to `Size`. Its members that attack stand within the order's template level + 5;
+its spot, in the leader's reach (`HuntReach`), may be below their band, the only rule it
+relaxes. Grouping never fills a demand party, and every break above applies to it.
+
 ## Tests (planner unit, table-driven)
 
 - `TestPlanStranded`: a stranded support 5 under the farmer comes before a nearer support, a

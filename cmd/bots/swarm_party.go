@@ -28,6 +28,10 @@ type partyOptions struct {
 	// settings (DH1; botclient.DemandSettings).
 	demandWeight               float64
 	demandHold, demandCooldown time.Duration
+	// demandParties and demandMargin are the demand parties' settings
+	// (DH5; botparty.Demand).
+	demandParties int
+	demandMargin  int64
 }
 
 // addPartyFlags adds -party-band, -party-max-spread, -party-xp-cutoff,
@@ -45,6 +49,9 @@ func addPartyFlags(fs *flag.FlagSet, p *partyOptions) {
 	fs.Float64Var(&p.demandWeight, "demand-weight", dd.Weight, fmt.Sprintf("the demand hunt's weight, 0 to %d: a bot with a scroll sale route values a recipe scroll a workshop wants on the market board at the workshop's price times this; 0 turns the demand hunt off", botclient.DemandWeightMax))
 	fs.DurationVar(&p.demandHold, "demand-hold", dd.Hold, "how long a want claim holds a solo bot at a spot under its level for a wanted item, whole minutes, a minute to a week")
 	fs.DurationVar(&p.demandCooldown, "demand-cooldown", dd.Cooldown, "how long a want is worth nothing to a bot after -demand-hold ran out on it, whole minutes, 0 to a week")
+	pd := botparty.DefaultDemand()
+	fs.IntVar(&p.demandParties, "demand-parties", pd.Parties, fmt.Sprintf("most demand parties at once, 0 to %d: a bot party the organizer forms for a hunt order of the demand ledger at the order's monsters, below its members' band if need be, ended after -demand-hold, its order and members then cooled down for -demand-cooldown; 0 forms none", botparty.DemandPartiesLimit))
+	fs.Int64Var(&p.demandMargin, "demand-margin", pd.Margin, fmt.Sprintf("the percent, 0 to %d, a hunt order's worth an hour at a demand party must beat its members' adena and hunt worth an hour by for the organizer to form it, and below which it ends it", botparty.DemandMarginLimit))
 }
 
 // validate refuses a band and spread out of botparty.CheckSpread, a cutoff
@@ -70,6 +77,12 @@ func (p partyOptions) validate() error {
 	if err := p.demand().Check(); err != nil {
 		return fmt.Errorf("-demand-weight, -demand-hold, -demand-cooldown: %w", err)
 	}
+	if p.demandParties < 0 || p.demandParties > botparty.DemandPartiesLimit {
+		return fmt.Errorf("-demand-parties %d: want 0 to %d", p.demandParties, botparty.DemandPartiesLimit)
+	}
+	if p.demandMargin < 0 || p.demandMargin > botparty.DemandMarginLimit {
+		return fmt.Errorf("-demand-margin %d: want 0 to %d", p.demandMargin, botparty.DemandMarginLimit)
+	}
 	return nil
 }
 
@@ -94,6 +107,7 @@ func (p partyOptions) policy() botparty.Policy {
 	if w, err := botparty.ParseWeights(p.weights); err == nil {
 		pol.Weights = w
 	}
+	pol.Demand = botparty.Demand{Parties: p.demandParties, Margin: p.demandMargin, Hold: p.demandHold, Cooldown: p.demandCooldown}
 	return pol
 }
 
@@ -101,7 +115,7 @@ func (p partyOptions) policy() botparty.Policy {
 // policy, as the panel runs it (docs/parties/organizer.md), nil when
 // -no-parties turns it off or the policy's weights put every bot's preset
 // at 0 (#1008): none is ever in a party then.
-func swarmParties(off bool, policy botparty.Policy, bots []botregistry.OrganizedBot, clock botclient.Clock, reg *botmetrics.Registry, log *slog.Logger) (*botregistry.Organizer, error) {
+func swarmParties(off bool, policy botparty.Policy, bots []botregistry.OrganizedBot, demand botregistry.DemandSource, clock botclient.Clock, reg *botmetrics.Registry, log *slog.Logger) (*botregistry.Organizer, error) {
 	party := slices.ContainsFunc(bots, func(b botregistry.OrganizedBot) bool {
 		return policy.Weights.Preset[b.Preset] > 0
 	})
@@ -109,7 +123,7 @@ func swarmParties(off bool, policy botparty.Policy, bots []botregistry.Organized
 		return nil, nil
 	}
 	return botregistry.NewOrganizer(botregistry.OrganizerConfig{
-		Bots: bots, Policy: policy, Clock: clock, Metrics: reg, Log: log,
+		Bots: bots, Policy: policy, Clock: clock, Metrics: reg, Log: log, Demand: demand,
 	})
 }
 

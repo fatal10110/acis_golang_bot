@@ -19,6 +19,7 @@ import (
 	"github.com/fatal10110/acis_golang_bot/internal/botmetrics"
 	"github.com/fatal10110/acis_golang_bot/internal/botnames"
 	"github.com/fatal10110/acis_golang_bot/internal/botparty"
+	"github.com/fatal10110/acis_golang_bot/internal/botregistry"
 	"github.com/fatal10110/acis_golang_bot/internal/datapack"
 )
 
@@ -333,7 +334,7 @@ func runSwarm(ctx context.Context, args []string, stderr io.Writer) int {
 		}
 		bots = append(bots, wb...)
 	}
-	parties, err := swarmParties(o.noParties, o.party.policy(), members, clock, reg, log)
+	parties, err := swarmParties(o.noParties, o.party.policy(), members, botregistry.DemandSource{Stores: sh.stores, Spots: sh.spots}, clock, reg, log)
 	if err != nil {
 		fmt.Fprintf(stderr, "bots swarm: %v\n", err)
 		return 1

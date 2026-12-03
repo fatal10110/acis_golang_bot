@@ -13,7 +13,9 @@ import (
 // a kill follows. Restraint off, a player member, or a solo bot of 37 take
 // the 37; a leader its own order marks a non-hitter leaves the share to
 // its level 27 hitter, and with only a restrained member left (no
-// hitter) falls back to its own level 37.
+// hitter) falls back to its own level 37. A member of 37 its demand
+// party's hunt marks a non-hitter (PartyHunt.NonHitters, DH5) is under
+// restraint whatever its class, so a level 27 leader's share is 1.
 func TestPartyDropShare(t *testing.T) {
 	const mateID = int32(0x10000088)
 	tests := []struct {
@@ -21,6 +23,7 @@ func TestPartyDropShare(t *testing.T) {
 		self     int32
 		party    bool
 		nonHit   bool
+		hunt     bool
 		restrain bool
 		mate     PartyMember
 		share    float64
@@ -32,6 +35,8 @@ func TestPartyDropShare(t *testing.T) {
 		{name: "hitter 27, restrained buffer 37", self: 27, party: true, restrain: true, mate: PartyMember{Name: "Mate", ClassID: classProphet, Level: 37}, share: 1},
 		{name: "restraint off", self: 27, party: true, mate: PartyMember{Name: "Mate", ClassID: classCleric, Level: 37}, share: 0.1},
 		{name: "a player healer of 37", self: 27, party: true, restrain: true, mate: PartyMember{Name: "Stranger", ClassID: classCleric, Level: 37}, share: 0.1},
+		{name: "hitter 27, non-hitter fighter 37 of the hunt", self: 27, party: true, hunt: true, restrain: true, mate: PartyMember{Name: "Mate", ClassID: classWarrior, Level: 37}, share: 1},
+		{name: "hunt non-hitter, restraint off", self: 27, party: true, hunt: true, mate: PartyMember{Name: "Mate", ClassID: classWarrior, Level: 37}, share: 0.1},
 		{name: "non-hitter leader 37, hitter 27", self: 37, party: true, nonHit: true, restrain: true, mate: PartyMember{Name: "Mate", ClassID: classWarrior, Level: 27}, share: 1},
 		{name: "non-hitter leader 37, restrained healer 27", self: 37, party: true, nonHit: true, restrain: true, mate: PartyMember{Name: "Mate", ClassID: classCleric, Level: 27}, share: 0.1},
 	}
@@ -42,7 +47,11 @@ func TestPartyDropShare(t *testing.T) {
 			b.persona.Party.Restrain = tt.restrain
 			if tt.party {
 				linkBrain(b, standing{})
-				b.setPartySlot(Command{Kind: CommandLead, Arg: "Mate", NonHitter: tt.nonHit})
+				c := Command{Kind: CommandLead, Arg: "Mate", NonHitter: tt.nonHit}
+				if tt.hunt {
+					c.Hunt = &PartyHunt{NPC: toadNPC, Level: 24, Spot: "hounds", NonHitters: []string{"Mate"}}
+				}
+				b.setPartySlot(c)
 				m := tt.mate
 				m.ObjectID, m.HP, m.MaxHP = mateID, 100, 100
 				b.world.Apply(PartySmallWindowAll{LeaderID: b.world.Self.ObjectID, Loot: 1, Members: []PartyMember{m}}, t0)

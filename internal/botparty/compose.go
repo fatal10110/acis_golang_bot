@@ -169,20 +169,8 @@ func (pl *planner) group() {
 	if pl.st.AutoOff {
 		return
 	}
-	live := pl.live()
-	var free []*Candidate
-	for i := range pl.cands {
-		c := &pl.cands[i]
-		if c.Online && c.Character != "" && !pl.offOnPurpose(c) && c.Town != nil && c.Group == "" && c.Leader == "" &&
-			c.Slot == "" && !pending(c) && sent(c).Answer != AnswerBadCommand && !live[c.Account] &&
-			!pl.cooling(c.Account) {
-			free = append(free, c)
-		}
-	}
+	free := pl.free()
 	w := func(c *Candidate) float64 { return pl.p.Weights.Of(c) }
-	slices.SortStableFunc(free, func(a, b *Candidate) int {
-		return cmp.Or(cmp.Compare(w(b), w(a)), cmp.Compare(b.Level, a.Level), cmp.Compare(a.Account, b.Account))
-	})
 	size := pl.size()
 	used := make(map[string]bool)
 	var groups []*group
@@ -292,10 +280,33 @@ func (pl *planner) group() {
 	}
 }
 
+// free are the candidates group and demand take from: eligible bots with a known name in no
+// party, holding no slot, with no order pending and none refused, not cooling down, weighing
+// more than 0 and in their preset's farming phase (offOnPurpose), the heaviest first, of a weight
+// from the highest level down.
+func (pl *planner) free() []*Candidate {
+	live := pl.live()
+	var free []*Candidate
+	for i := range pl.cands {
+		c := &pl.cands[i]
+		if c.Online && c.Character != "" && !pl.offOnPurpose(c) && c.Town != nil && c.Group == "" && c.Leader == "" &&
+			c.Slot == "" && !pending(c) && sent(c).Answer != AnswerBadCommand && !live[c.Account] &&
+			!pl.cooling(c.Account) {
+			free = append(free, c)
+		}
+	}
+	w := func(c *Candidate) float64 { return pl.p.Weights.Of(c) }
+	slices.SortStableFunc(free, func(a, b *Candidate) int {
+		return cmp.Or(cmp.Compare(w(b), w(a)), cmp.Compare(b.Level, a.Level), cmp.Compare(a.Account, b.Account))
+	})
+	return free
+}
+
 // autoGroup is pt as a group to fill, taking one member a pass; nil for a party grouping leaves
 // alone: broken, pinned, changed this pass, or its leader offline or out of town.
 func (pl *planner) autoGroup(pt *Party) *group {
-	if pt.State == Broken || pt.Pinned || pl.changed[pt.ID] {
+	// A demand party is formed whole for its order (demand): grouping fills none.
+	if pt.State == Broken || pt.Pinned || pl.changed[pt.ID] || pt.Hunt != nil {
 		return nil
 	}
 	lead := pl.online(pt.Leader.Account)

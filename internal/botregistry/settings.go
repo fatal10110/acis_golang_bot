@@ -91,6 +91,13 @@ type Settings struct {
 	DemandWeight   *float64 `json:"demand_weight,omitempty"`
 	DemandHold     *int64   `json:"demand_hold,omitempty"`
 	DemandCooldown *int64   `json:"demand_cooldown,omitempty"`
+	// DemandParties and DemandMargin are the demand parties' settings
+	// (-demand-parties, -demand-margin; botparty.Demand, DH5): at most so
+	// many at once, 0 none, and the percent an order's worth an hour beats
+	// its members' earnings by. The organizer reads them, with demand_hold
+	// and demand_cooldown, from its next pass.
+	DemandParties *int64 `json:"demand_parties,omitempty"`
+	DemandMargin  *int64 `json:"demand_margin,omitempty"`
 }
 
 // Setting describes one field of Settings: its name in the API and the
@@ -133,6 +140,8 @@ var settingList = []Setting{
 	{Name: "demand_weight", Flag: "demand-weight", Applies: AppliesNow},
 	{Name: "demand_hold", Flag: "demand-hold", Applies: AppliesNow, Min: 1, Max: maxDemandMinutes, num: func(s *Settings) **int64 { return &s.DemandHold }},
 	{Name: "demand_cooldown", Flag: "demand-cooldown", Applies: AppliesNow, Min: 0, Max: maxDemandMinutes, num: func(s *Settings) **int64 { return &s.DemandCooldown }},
+	{Name: "demand_parties", Flag: "demand-parties", Applies: AppliesNow, Min: 0, Max: botparty.DemandPartiesLimit, num: func(s *Settings) **int64 { return &s.DemandParties }},
+	{Name: "demand_margin", Flag: "demand-margin", Applies: AppliesNow, Min: 0, Max: botparty.DemandMarginLimit, num: func(s *Settings) **int64 { return &s.DemandMargin }},
 }
 
 // maxDemandMinutes is the longest demand hold or cooldown in minutes, the
@@ -255,6 +264,18 @@ func (s Settings) partyPolicy(p botparty.Policy) botparty.Policy {
 		if w, err := botparty.ParseWeights(*s.PartyWeights); err == nil {
 			p.Weights = w
 		}
+	}
+	if s.DemandParties != nil {
+		p.Demand.Parties = int(*s.DemandParties)
+	}
+	if s.DemandMargin != nil {
+		p.Demand.Margin = *s.DemandMargin
+	}
+	if s.DemandHold != nil {
+		p.Demand.Hold = time.Duration(*s.DemandHold) * time.Minute
+	}
+	if s.DemandCooldown != nil {
+		p.Demand.Cooldown = time.Duration(*s.DemandCooldown) * time.Minute
 	}
 	return p
 }
