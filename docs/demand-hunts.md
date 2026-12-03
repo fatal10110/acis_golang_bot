@@ -532,3 +532,28 @@ hands are the party orders of `docs/parties/orders.md`, and the leader's claim i
   accepts it.
 - `TestDemandPartyLeader`: the leader holds the receiver's order lease and its want claim at
   the hunt's spot, and releases the claim once the hunt is gone.
+
+## DH7: acceptance
+
+The e2e half of #1060 plays on the server stack with GM grants, so no step waits on a drop roll
+(`internal/e2e/demand_hunt_live_test.go`). The issue's cast is six characters: a customer, a
+workshop, a Scavenger, a fighter, a healer and the GM. The harness keeps at most four online
+(`MaxOnline`, its GM's included), so the acceptance plays as two scenarios of four:
+
+- `TestLiveDemandParty`: the GM, a workshop wanting scroll 1804, a level 27 Scavenger and a
+  level 30 Cleric. The ledger lists the scroll with a hunt worth, and the organizer (demand
+  parties on, a 0 margin, party size 2, the workshop at weight 0) forms a demand party on the
+  Turek War Hound: the Scavenger leads and receives, the Cleric is its non-hitter. The GM grants
+  the Scavenger the scroll; it marks its claim found, and the party ends `WhyDemandFound`. The
+  fighter is left out: the forming rule does not need it, and `TestPlanDemandForms` covers a
+  second hitter.
+- `TestLiveDemandScrollShots`: the GM, the workshop, the Scavenger and a customer wielding a
+  Saber. The GM grants the Scavenger the scroll in Gludin; the scroll sale hands it to the
+  workshop, which learns recipe 20, crafts Soulshots D from a GM-given Crystal D and 3 Soul Ore,
+  and lists them; the customer buys them at its store.
+
+A bot that farms a spot earns its adena and hunt value an hour (`EarnHour`), which a one-hitter
+order for a scroll spoiled at 2.5 % never beats, and a bot whose spot pick found nothing in
+reach is stranded, which no demand party seats. So the party scenario holds its bots on a town
+spell (`demandTown`): no spot pick, no earnings, not stranded. The home-run half of #1060 stays
+open.

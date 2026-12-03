@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"maps"
 	"slices"
 	"strings"
 	"sync"
@@ -357,8 +358,9 @@ func TestLiveDemandParty(t *testing.T) {
 		var ok bool
 		if formed, ok = log.line("party demand formed"); !ok {
 			s, h := scav.bot.Status(), healer.bot.Status()
-			return fmt.Sprintf("none formed: %s earns %.0f, stranded %v, kills %v, sells %v, spoils %v, town %v; %s earns %.0f, stranded %v, attacks %v, heals %v, town %v",
-				scav.name, s.EarnHour, s.Stranded, s.OrderKills, s.Sells, s.Spoils, s.Town, healer.name, h.EarnHour, h.Stranded, h.Attacks, h.Heals, h.Town)
+			return fmt.Sprintf("none formed: %s earns %.0f, stranded %v, kills %v, spoils %v, town %v; %s earns %.0f, stranded %v, attacks %v, heals %v, town %v; replay: %s",
+				scav.name, s.EarnHour, s.Stranded, s.OrderKills, s.Spoils, s.Town, healer.name, h.EarnHour, h.Stranded, h.Attacks, h.Heals, h.Town,
+				replayDemand(policy, board, spots, map[string]*farmer{scavAcc: scav, healAcc: healer}, map[string]string{scavAcc: botparty.PresetFarmer, healAcc: botparty.PresetSupport}))
 		}
 		return ""
 	})
@@ -394,6 +396,65 @@ func TestLiveDemandParty(t *testing.T) {
 		}
 		return ""
 	})
+}
+
+// replayDemand plans one pass of p over the bots' snapshots and board's
+// orders on spots, as the organizer reads them (botregistry), and reports
+// the orders and the parties it forms: what a failing forming step names.
+func replayDemand(p botparty.Policy, board *botclient.StoreRegistry, spots *botclient.SpotRegistry, bots map[string]*farmer, presets map[string]string) (out string) {
+	defer func() {
+		if r := recover(); r != nil {
+			out = fmt.Sprintf("replay panicked: %v", r)
+		}
+	}()
+	l := board.Ledger()
+	if l == nil {
+		return "no ledger"
+	}
+	ss := spots.Spots()
+	var hunts []botparty.HuntOrder
+	for _, o := range l.Orders(ss, 1, true, nil) {
+		h := botparty.HuntOrder{NPC: o.NPC, Level: int32(o.Level), Drop: o.Drop, Spoiled: o.Spoiled}
+		for _, it := range l.Items {
+			if it.Hunt > 0 && it.Outstanding > 0 && slices.Contains(it.Monsters, o.NPC) {
+				h.Items = append(h.Items, it.Item)
+				h.Units += it.Outstanding
+			}
+		}
+		for _, sp := range o.Spots {
+			c := ss[sp.Spot].Center
+			h.Spots = append(h.Spots, botparty.OrderSpot{Spot: ss[sp.Spot].Maker, Share: sp.Share, Event: sp.Event, Center: botparty.Point{X: c.X, Y: c.Y, Z: ss[sp.Spot].Z}})
+		}
+		hunts = append(hunts, h)
+	}
+	var cands []botparty.Candidate
+	for _, a := range slices.Sorted(maps.Keys(bots)) {
+		v := bots[a].bot.Status()
+		c := botparty.Candidate{
+			Account: a, Character: v.Character, Preset: presets[a], ClassID: v.ClassID, Level: v.Level, Heals: v.Heals,
+			Position: botparty.Point{X: v.Position.X, Y: v.Position.Y, Z: v.Position.Z}, HP: v.HP, Online: v.State == botclient.StateOnline,
+			Leader: v.Leader, Members: v.Members, Spot: v.Spot, Stranded: v.Stranded, Errand: v.Errand, PartyCall: v.PartyCall,
+			Spoils: v.Spoils, Attacks: v.Attacks, SignsEvents: v.SignsEvents, EarnHour: v.EarnHour, Sells: v.Sells, Found: v.Found,
+			Slot: v.Party, Order: v.Order.String(), Whispered: v.Whispered, NewRun: true,
+		}
+		for _, k := range v.OrderKills {
+			c.OrderKills = append(c.OrderKills, botparty.OrderKill{NPC: k.NPC, Seconds: k.Seconds})
+		}
+		if v.Town != nil {
+			c.Town = &botparty.Point{X: v.Town.X, Y: v.Town.Y, Z: v.Town.Z}
+		}
+		cands = append(cands, c)
+	}
+	st, _ := botparty.PlanDemand(botparty.State{}, cands, hunts, p, time.Now())
+	var b strings.Builder
+	for _, h := range hunts {
+		fmt.Fprintf(&b, "order npc %d level %d drop %.2f spoiled %.2f items %v units %d spots %d; ", h.NPC, h.Level, h.Drop, h.Spoiled, h.Items, h.Units, len(h.Spots))
+	}
+	for _, c := range cands {
+		fmt.Fprintf(&b, "cand %+v; ", c)
+	}
+	fmt.Fprintf(&b, "parties %+v", st.Parties)
+	return b.String()
 }
 
 // lastLine is the log's last line, empty for none.
