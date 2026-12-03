@@ -51,9 +51,11 @@ const (
 	demandWorkshopAdena int32 = 40000
 	// demandReach is the demand bots' spot reach (SpotPolicy MaxTravel and
 	// Wander): short of every Turek spot from where they stand, so no bot
-	// farms a spot of its own (its EarnHour stays 0 and the order's worth
-	// beats it) and the party comes from the organizer alone.
+	// walks to one of its own.
 	demandReach int32 = 2000
+	// demandSpell is the demand bots' town spell (demandTown): longer than
+	// a scenario, so no bot picks a spot in it.
+	demandSpell = 2 * time.Hour
 	// demandStep bounds a ledger or organizer step: the ledger builds every
 	// demandGap (1 minute), a bot's party fields refresh every demandGap
 	// and the organizer plans every PartyTick (30 s).
@@ -158,26 +160,42 @@ func demandWorkshop(t *testing.T, ctx context.Context, tg *Target, gm *GMClient,
 
 // scavengerPersona is the demand hunt's seller: partyPersona playing
 // Damage with no errands, the scroll sale on (DefaultProjectPolicy:
-// SellScrolls, SellGrade D) and the recipe project off, and a spot reach of
-// demandReach. Every value is a persona default (D6), not a safety limit.
+// SellScrolls, SellGrade D) and the recipe project off, on a town spell
+// (demandTown). Every value is a persona default (D6), not a safety limit.
 func scavengerPersona() botclient.Persona {
 	p := partyPersona()
 	p.Role = botclient.RoleDamage
 	errandsOff(&p)
 	p.Project = botclient.DefaultProjectPolicy()
 	p.Project.Enabled = false
-	p.Spots.MaxTravel, p.Spots.Wander, p.Spots.FarWalk = demandReach, demandReach, demandReach
-	p.Spots.Overflow = false
+	demandTown(&p)
 	return p
 }
 
-// demandHealerPersona is partyPersona (Support) with no errands and the
-// spot reach of demandReach.
+// demandTown holds p's bot on a town spell (townRota) for the scenario,
+// where it stands (no idle drift, no hop), with a spot reach of
+// demandReach. A bot on a town spell picks no spot: it earns nothing
+// (Status.EarnHour 0, which a demand order's worth beats at a 0 margin) and
+// is not stranded (Status.Stranded, which keeps a bot out of a demand
+// party: a bot whose pick found no spot of its level in reach and no trip
+// its adena pays). Its kill times against the ledger's orders
+// (Status.OrderKills) do not wait on a spot.
+func demandTown(p *botclient.Persona) {
+	p.IdleChance = 0
+	p.Town = botclient.TownPolicy{
+		HopMin: demandSpell, HopMax: demandSpell, StayMin: demandSpell, StayMax: demandSpell,
+		FarmMin: demandSpell, FarmMax: demandSpell,
+	}
+	p.Spots.MaxTravel, p.Spots.Wander, p.Spots.FarWalk = demandReach, demandReach, demandReach
+	p.Spots.Overflow = false
+}
+
+// demandHealerPersona is partyPersona (Support) with no errands, on a town
+// spell (demandTown).
 func demandHealerPersona() botclient.Persona {
 	p := partyPersona()
 	errandsOff(&p)
-	p.Spots.MaxTravel, p.Spots.Wander, p.Spots.FarWalk = demandReach, demandReach, demandReach
-	p.Spots.Overflow = false
+	demandTown(&p)
 	return p
 }
 
@@ -280,7 +298,8 @@ func runOrganizer(t *testing.T, bots []botregistry.OrganizedBot, policy botparty
 // (1804) on the board, so the ledger lists it, with a hunt worth. A level
 // 27 Scavenger (the scroll's seller, a hitter of the Turek War Hound) and a
 // level 30 Cleric (a healer, its non-hitter) stand at the Orc Barracks,
-// within the organizer's reach of the Turek's spots and short of their own.
+// within the organizer's reach of the Turek's spots, on a town spell
+// (demandTown: no spot of their own, so no earnings and not stranded).
 // The organizer (demand parties on, a 0 margin, party size 2, the workshop
 // at weight 0) forms a demand party on the Turek, the Scavenger leading and
 // receiving, the Cleric its non-hitter. The GM grants the Scavenger the
@@ -337,8 +356,9 @@ func TestLiveDemandParty(t *testing.T) {
 	untilBy(t, ctx, "a demand party on the Turek War Hound", time.Now().Add(demandStep), func() string {
 		var ok bool
 		if formed, ok = log.line("party demand formed"); !ok {
-			s := scav.bot.Status()
-			return fmt.Sprintf("none formed: %s earns %.0f, kills %v, sells %v, spoils %v, town %v", scav.name, s.EarnHour, s.OrderKills, s.Sells, s.Spoils, s.Town)
+			s, h := scav.bot.Status(), healer.bot.Status()
+			return fmt.Sprintf("none formed: %s earns %.0f, stranded %v, kills %v, sells %v, spoils %v, town %v; %s earns %.0f, stranded %v, attacks %v, heals %v, town %v",
+				scav.name, s.EarnHour, s.Stranded, s.OrderKills, s.Sells, s.Spoils, s.Town, healer.name, h.EarnHour, h.Stranded, h.Attacks, h.Heals, h.Town)
 		}
 		return ""
 	})
