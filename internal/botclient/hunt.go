@@ -184,7 +184,9 @@ func spoilLands(magic, depend, killer, mob int) float64 {
 // private warehouse that no merchant sells (huntShortfall, #826) at their
 // reference price, all by HuntWeight; and for any preset the open recipe
 // project's drop-only ingredients (projectSession.hunt) at their reference
-// price by ProjectHuntWeight. An item wanted twice counts at its higher
+// price by ProjectHuntWeight; and for a bot with a scroll sale route the
+// workshops' scroll wants on the board (demandWants, DH1) at their highest
+// price by DemandSettings.Weight. An item wanted twice counts at its higher
 // worth. Nil for none.
 func (b *Brain) huntWants() map[int32]float64 {
 	m, p := b.cfg.Travel, &b.persona.Spots
@@ -202,18 +204,7 @@ func (b *Brain) huntWants() map[int32]float64 {
 		want[id] = max(want[id], v)
 	}
 	if b.workshops() && p.HuntWeight > 0 {
-		held := make(map[int32]bool)
-		for _, r := range b.wh.private.Contents {
-			held[r.TemplateID] = true
-		}
-		in := b.workshopInput(nil, nil)
-		for _, t := range craftplan.Targets(in, b.workshopGear()) {
-			if t.Learned || held[t.Scroll] {
-				continue
-			}
-			if _, ok := b.world.Inventory.ByTemplate(t.Scroll); ok {
-				continue
-			}
+		for _, t := range b.huntScrolls() {
 			add(t.Scroll, float64(b.recipeWorth(t))*p.HuntWeight)
 		}
 		for id := range b.huntShortfall() {
@@ -227,7 +218,33 @@ func (b *Brain) huntWants() map[int32]float64 {
 			add(id, float64(m.prices[id])*p.ProjectHuntWeight)
 		}
 	}
+	if wants := b.demandWants(b.clock.Now()); len(wants) > 0 {
+		w := b.demandSettings().Weight
+		for id, price := range wants {
+			add(id, float64(price)*w)
+		}
+	}
 	return want
+}
+
+// huntScrolls are a workshop's targets whose recipe scroll it hunts: not
+// learned, the scroll neither carried nor in its private warehouse.
+func (b *Brain) huntScrolls() []craftplan.Target {
+	held := make(map[int32]bool)
+	for _, r := range b.wh.private.Contents {
+		held[r.TemplateID] = true
+	}
+	var out []craftplan.Target
+	for _, t := range craftplan.Targets(b.workshopInput(nil, nil), b.workshopGear()) {
+		if t.Learned || held[t.Scroll] {
+			continue
+		}
+		if _, ok := b.world.Inventory.ByTemplate(t.Scroll); ok {
+			continue
+		}
+		out = append(out, t)
+	}
+	return out
 }
 
 // huntTargetsEvery is how often the published hunt targets are computed

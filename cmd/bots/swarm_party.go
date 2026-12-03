@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"log/slog"
 	"slices"
+	"time"
 
 	"github.com/fatal10110/acis_golang_bot/internal/botclient"
 	"github.com/fatal10110/acis_golang_bot/internal/botmetrics"
@@ -23,6 +24,10 @@ type partyOptions struct {
 	xpCutoff, weights string
 	falloffGap        int64
 	falloffFactor     float64
+	// demandWeight, demandHold and demandCooldown are the demand hunt's
+	// settings (DH1; botclient.DemandSettings).
+	demandWeight               float64
+	demandHold, demandCooldown time.Duration
 }
 
 // addPartyFlags adds -party-band, -party-max-spread, -party-xp-cutoff,
@@ -36,11 +41,16 @@ func addPartyFlags(fs *flag.FlagSet, p *partyOptions) {
 	fs.StringVar(&p.weights, "party-weights", d.Weights.String(), fmt.Sprintf("the bot party weights: preset=weight entries (crafter, farmer, merchant, pvp, support, town, workshop; 0 to %d, a preset left out weighs 0) and optional role:damage, role:healer or role:support factors (0 to %d, 1 when left out); a bot weighs its preset's weight times its role's factor, 0 is never in a bot party, and the heavier leads and is taken first", botparty.WeightLimit, botparty.WeightLimit))
 	fs.Int64Var(&p.falloffGap, "kill-falloff-gap", f.Gap, "the game server's kill exp falloff gap (server.properties KillLevelPenaltyLevelGap), 0 or more: a kill's exp falls once its killer, for a party its top member, is more than this many levels above the monster; a wide bot party's leader ranks its spots by the exp the server pays")
 	fs.Float64Var(&p.falloffFactor, "kill-falloff-factor", f.Factor, "the game server's kill exp falloff factor (server.properties KillLevelPenaltyFactor), more than 0 and at most 1: each level past -kill-falloff-gap keeps this share of a kill's exp; 1 is no falloff")
+	dd := botclient.DefaultDemand()
+	fs.Float64Var(&p.demandWeight, "demand-weight", dd.Weight, fmt.Sprintf("the demand hunt's weight, 0 to %d: a bot with a scroll sale route values a recipe scroll a workshop wants on the market board at the workshop's price times this; 0 turns the demand hunt off", botclient.DemandWeightMax))
+	fs.DurationVar(&p.demandHold, "demand-hold", dd.Hold, "how long a want claim holds a solo bot at a spot under its level for a wanted item, a minute or more (whole minutes on the panel)")
+	fs.DurationVar(&p.demandCooldown, "demand-cooldown", dd.Cooldown, "how long a want is worth nothing to a bot after -demand-hold ran out on it, 0 or more (whole minutes on the panel)")
 }
 
 // validate refuses a band and spread out of botparty.CheckSpread, a cutoff
 // botparty.ParseXPCutoff refuses, weights botparty.ParseWeights refuses and
-// a kill falloff the server refuses (botclient.KillFalloff.Check).
+// a kill falloff the server refuses (botclient.KillFalloff.Check) and
+// demand settings botclient.DemandSettings.Check refuses.
 func (p partyOptions) validate() error {
 	if err := botparty.CheckSpread(int64(p.band), int64(p.maxSpread)); err != nil {
 		return fmt.Errorf("-party-band %d, -party-max-spread %d: %w", p.band, p.maxSpread, err)
@@ -57,7 +67,15 @@ func (p partyOptions) validate() error {
 	if err := botclient.CheckKillFalloffFactor(p.falloffFactor); err != nil {
 		return fmt.Errorf("-kill-falloff-factor: %w", err)
 	}
+	if err := p.demand().Check(); err != nil {
+		return fmt.Errorf("-demand-weight, -demand-hold, -demand-cooldown: %w", err)
+	}
 	return nil
+}
+
+// demand is the demand hunt's settings p names.
+func (p partyOptions) demand() botclient.DemandSettings {
+	return botclient.DemandSettings{Weight: p.demandWeight, Hold: p.demandHold, Cooldown: p.demandCooldown}
 }
 
 // killFalloff is the server's kill falloff p names, which validate passed.

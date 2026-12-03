@@ -13,7 +13,7 @@ import (
 // flagSettings are the values of the panel's settings' flags (#855).
 func (o uiOptions) flagSettings() botregistry.Settings {
 	ids := append([]int32{}, o.gm.commanders...)
-	servitorLines, xpCutoff, weights, factor := o.servitorLines, o.party.xpCutoff, o.party.weights, o.party.falloffFactor
+	servitorLines, xpCutoff, weights, factor, demand := o.servitorLines, o.party.xpCutoff, o.party.weights, o.party.falloffFactor, o.party.demandWeight
 	num := func(v int64) *int64 { return &v }
 	return botregistry.Settings{
 		Commanders:        &ids,
@@ -33,6 +33,9 @@ func (o uiOptions) flagSettings() botregistry.Settings {
 		PartyWeights:      &weights,
 		KillFalloffGap:    num(o.party.falloffGap),
 		KillFalloffFactor: &factor,
+		DemandWeight:      &demand,
+		DemandHold:        num(int64(o.party.demandHold / time.Minute)),
+		DemandCooldown:    num(int64(o.party.demandCooldown / time.Minute)),
 	}
 }
 
@@ -49,6 +52,8 @@ func (o *uiOptions) useSettings(s botregistry.Settings) {
 	o.party.band, o.party.maxSpread, o.party.xpCutoff = int(*s.PartyBand), int(*s.PartyMaxSpread), *s.PartyXPCutoff
 	o.party.weights = *s.PartyWeights
 	o.party.falloffGap, o.party.falloffFactor = *s.KillFalloffGap, *s.KillFalloffFactor
+	o.party.demandWeight = *s.DemandWeight
+	o.party.demandHold, o.party.demandCooldown = time.Duration(*s.DemandHold)*time.Minute, time.Duration(*s.DemandCooldown)*time.Minute
 }
 
 // checkStartParty refuses the band and spread the start runs with, after
@@ -64,8 +69,8 @@ func (o *uiOptions) checkStartParty() error {
 
 // liveSettings applies the panel's settings while the bots run (#855):
 // the commanders and minimum level to the authority, the store limits to
-// the store registry, the ad limits to the ad board and the kill falloff to
-// the spot registry, each under its own lock, and the values each bot reads
+// the store registry, the ad limits to the ad board and the kill falloff
+// and the demand hunt's settings to the spot registry, each under its own lock, and the values each bot reads
 // when its next session starts, which mu owns. The online cap and the party
 // band, spread, xp cutoff and weights are the supervisor's own.
 type liveSettings struct {
@@ -99,6 +104,9 @@ func (l *liveSettings) apply(s botregistry.Settings) error {
 	}
 	if l.spots != nil {
 		l.spots.SetKillFalloff(botclient.KillFalloff{Gap: *s.KillFalloffGap, Factor: *s.KillFalloffFactor})
+		l.spots.SetDemand(botclient.DemandSettings{
+			Weight: *s.DemandWeight, Hold: time.Duration(*s.DemandHold) * time.Minute, Cooldown: time.Duration(*s.DemandCooldown) * time.Minute,
+		})
 	}
 	l.mu.Lock()
 	defer l.mu.Unlock()

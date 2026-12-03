@@ -51,6 +51,9 @@ const (
 	// causeWorkshop: a workshop's hunting spell is over (workshopCycle,
 	// #786); its arrival in town starts the town spell.
 	causeWorkshop
+	// causeSale: the bot found a scroll a workshop wants (demandFound,
+	// DH1) and takes it to the sale (saleTown).
+	causeSale
 )
 
 // supplyTrip is a farmer's trip home to restock (rule "supply", D16,
@@ -155,6 +158,9 @@ func (b *Brain) ruleSupply(now time.Time) (Action, bool) {
 			v.goal, _ = b.gearTown()
 		case causeRunOut, causePotions, causeLoad, causeStash:
 			v.goal = b.saleTown(now)
+		case causeSale:
+			v.goal = b.saleTown(now)
+			b.demandTripped()
 		}
 		b.leaveSpot()
 	}
@@ -444,7 +450,8 @@ func (b *Brain) nearSlotLeader(now time.Time) bool {
 // fighting runs out within ReturnMinutes, its HP potions are gone, its load
 // is past ReturnLoad with ShedMin to shed, or in the half-speed band
 // (slowed) with anything to shed, or it carries the price of the gear
-// goal, or, last, in the half-speed band with nothing to shed, it carries
+// goal, or it found a scroll a workshop wants (demandFound, DH1), or, last,
+// in the half-speed band with nothing to shed, it carries
 // kept items it does not use to stash (causeStash; supplyDue holds it while
 // stashOpen does not). The Extra supplies and the Scrolls of Escape count
 // toward none.
@@ -469,6 +476,8 @@ func (b *Brain) supplyCause() tripCause {
 		return causeLoad
 	case b.gearPaid():
 		return causeGear
+	case b.demandFound():
+		return causeSale
 	case b.overloaded() && b.slowed() && len(b.stashRows()) > 0:
 		return causeStash
 	}

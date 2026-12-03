@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { Toaster } from "../components/Toaster";
 import type { Settings } from "../lib/types";
-import { addID, parseCutoff, parseFactor, parseIDs, parseWeights, SettingsView } from "./SettingsPage";
+import { addID, parseCutoff, parseDemandWeight, parseFactor, parseIDs, parseWeights, SettingsView } from "./SettingsPage";
 
 const data: Settings = {
   settings: [
@@ -185,6 +185,16 @@ describe("SettingsView", () => {
     expect(parseFactor("NaN")).toBeNull();
     expect(parseFactor("1e-3")).toBeNull();
     expect(parseFactor("")).toBeNull();
+  });
+
+  it("parses a demand weight", () => {
+    expect(parseDemandWeight(" 1.5 ")).toBe(1.5);
+    expect(parseDemandWeight("0")).toBe(0);
+    expect(parseDemandWeight("100")).toBe(100);
+    expect(parseDemandWeight("100.5")).toBeNull();
+    expect(parseDemandWeight("-1")).toBeNull();
+    expect(parseDemandWeight("NaN")).toBeNull();
+    expect(parseDemandWeight("")).toBeNull();
   });
 
   it("saves a changed number and hands the answer over", async () => {

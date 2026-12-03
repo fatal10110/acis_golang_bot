@@ -38,11 +38,18 @@ type marketBoard struct {
 	handovers map[int]marketHandover
 	// roster is each workshop's roster entry, by its object id (#1005).
 	roster map[int32]rosterEntry
+	// wants are each workshop's wants (DH1, docs/demand-hunts.md), by its
+	// object id; claims are the bots' claims on them, by bot and item.
+	wants  map[int32][]wantPiece
+	claims map[wantKey]wantClaim
 	nextID int
 }
 
 func newMarketBoard() marketBoard {
-	return marketBoard{listings: make(map[int]marketListing), demand: make(map[int32][]demandPiece), handovers: make(map[int]marketHandover), roster: make(map[int32]rosterEntry)}
+	return marketBoard{
+		listings: make(map[int]marketListing), demand: make(map[int32][]demandPiece), handovers: make(map[int]marketHandover), roster: make(map[int32]rosterEntry),
+		wants: make(map[int32][]wantPiece), claims: make(map[wantKey]wantClaim),
+	}
 }
 
 // marketListing is what one bot store lists: its kind, its owner, where it
@@ -130,11 +137,40 @@ func (l marketListing) clone() marketListing {
 }
 
 // demandPiece is a gear goal piece of a customer: the most it pays for
-// item, and the recipe that makes it (0 for none known).
+// item, and the recipe that makes it (0 for none known), units of it (1 for
+// a piece, one craft's batch for shots, demandPieces).
 type demandPiece struct {
 	item   int32
 	most   int64
 	recipe int32
+	units  int32
+}
+
+// wantPiece is a workshop's want on the board (DH1,
+// docs/demand-hunts.md): units of item at price adena a unit, a price its
+// adena past its workshop tier's floor pays (salePays).
+type wantPiece struct {
+	item, units int32
+	price       int64
+}
+
+// marketWant is a want of workshop owner.
+type marketWant struct {
+	owner int32
+	wantPiece
+}
+
+// wantKey names a bot's claim on the want of an item.
+type wantKey struct{ bot, item int32 }
+
+// wantClaim is a bot's claim on the board's want of item (DH1): it hunts
+// it, or found one (found) and takes it to the sale. It goes at expires
+// unless renewed (claimWant); a view leaves expires out, so a renewal
+// moves no version.
+type wantClaim struct {
+	bot, item int32
+	found     bool
+	expires   time.Time
 }
 
 // marketDemand is a demand piece of customer.
@@ -192,6 +228,10 @@ type marketView struct {
 	demand    []marketDemand
 	handovers []marketHandover
 	roster    []rosterEntry
+	// wants are the workshops' wants by owner, claims the claims on them
+	// by item then bot, their expiry left out.
+	wants  []marketWant
+	claims []wantClaim
 }
 
 // publish sets the listing of the store holding claim at now, its town and
@@ -252,6 +292,129 @@ func (r *StoreRegistry) setRoster(owner int32, e *rosterEntry) {
 	n.book, n.skip = slices.Clone(n.book), slices.Clone(n.skip)
 	r.board.roster[owner] = n
 	r.board.version++
+}
+
+// setWants sets workshop owner's wants to pieces, none removing them (DH1);
+// unchanged wants keep the version.
+func (r *StoreRegistry) setWants(owner int32, pieces []wantPiece) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	old, had := r.board.wants[owner]
+	switch {
+	case len(pieces) == 0 && !had, slices.Equal(old, pieces):
+		return
+	case len(pieces) == 0:
+		delete(r.board.wants, owner)
+	default:
+		r.board.wants[owner] = slices.Clone(pieces)
+	}
+	r.board.version++
+}
+
+// claimWant has bot claim the board's want of item at now until ttl from
+// now, and reports whether it holds the claim: a claim it holds is renewed
+// (found set when found), a hunting one taken only while the want has room
+// (wantTotal.room), a found one whenever a workshop wants the item. A new
+// claim, or one turning found, moves the version.
+func (r *StoreRegistry) claimWant(bot, item int32, found bool, ttl time.Duration, now time.Time) bool {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.expireLocked(now)
+	b, k := &r.board, wantKey{bot: bot, item: item}
+	c, had := b.claims[k]
+	if !had {
+		t := b.wantTotal(item)
+		if t.units <= 0 || !found && !t.room(bot) {
+			return false
+		}
+		c = wantClaim{bot: bot, item: item}
+	}
+	moved := !had || found && !c.found
+	c.found, c.expires = c.found || found, now.Add(ttl)
+	b.claims[k] = c
+	if moved {
+		b.version++
+	}
+	return true
+}
+
+// releaseWant drops bot's claim on the want of item, if any.
+func (r *StoreRegistry) releaseWant(bot, item int32) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	k := wantKey{bot: bot, item: item}
+	if _, ok := r.board.claims[k]; ok {
+		delete(r.board.claims, k)
+		r.board.version++
+	}
+}
+
+// wantTotal is the board's want of an item over its workshops (DH1): the
+// units they want, the highest price a unit any of them pays, and the bots
+// that claim it, hunting or found.
+type wantTotal struct {
+	units          int32
+	price          int64
+	hunting, found []int32
+}
+
+// room reports whether bot may hunt the want: it claims it already, or
+// fewer bots hunt it than twice the units no find covers yet.
+func (t *wantTotal) room(bot int32) bool {
+	if slices.Contains(t.hunting, bot) || slices.Contains(t.found, bot) {
+		return true
+	}
+	return len(t.hunting) < 2*(int(t.units)-len(t.found))
+}
+
+// wantTotal is item's wantTotal on the board. r.mu must be held.
+func (b *marketBoard) wantTotal(item int32) wantTotal {
+	var t wantTotal
+	for _, ps := range b.wants {
+		for _, p := range ps {
+			if p.item == item {
+				t.units += p.units
+				t.price = max(t.price, p.price)
+			}
+		}
+	}
+	for _, c := range b.claims {
+		switch {
+		case c.item != item:
+		case c.found:
+			t.found = append(t.found, c.bot)
+		default:
+			t.hunting = append(t.hunting, c.bot)
+		}
+	}
+	return t
+}
+
+// wantTotals are the view's wantTotal by item, each wanted item's.
+func (v *marketView) wantTotals() map[int32]wantTotal {
+	if len(v.wants) == 0 {
+		return nil
+	}
+	out := make(map[int32]wantTotal)
+	for _, w := range v.wants {
+		t := out[w.item]
+		t.units += w.units
+		t.price = max(t.price, w.price)
+		out[w.item] = t
+	}
+	for _, c := range v.claims {
+		t, ok := out[c.item]
+		if !ok {
+			continue
+		}
+		if c.found {
+			t.found = append(t.found, c.bot)
+		} else {
+			t.hunting = append(t.hunting, c.bot)
+		}
+		out[c.item] = t
+	}
+	return out
 }
 
 // postHandover posts customer's hand-over of recipe in registry town at
@@ -363,18 +526,20 @@ func (r *StoreRegistry) moveHandover(id int, now time.Time, step func(*marketHan
 }
 
 // leave takes bot off the board when it stops: its listings, its demand,
-// its roster entry and every hand-over it is the customer or the crafter
-// of. Its store places go back through release.
+// its roster entry, its wants, its want claims and every hand-over it is
+// the customer or the crafter of. Its store places go back through release.
 func (r *StoreRegistry) leave(bot int32) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	b := &r.board
-	n := len(b.listings) + len(b.demand) + len(b.handovers) + len(b.roster)
+	n := len(b.listings) + len(b.demand) + len(b.handovers) + len(b.roster) + len(b.wants) + len(b.claims)
 	maps.DeleteFunc(b.listings, func(_ int, l marketListing) bool { return l.owner == bot })
 	delete(b.demand, bot)
 	delete(b.roster, bot)
+	delete(b.wants, bot)
 	maps.DeleteFunc(b.handovers, func(_ int, h marketHandover) bool { return h.customer == bot || h.crafter == bot })
-	if len(b.listings)+len(b.demand)+len(b.handovers)+len(b.roster) != n {
+	maps.DeleteFunc(b.claims, func(k wantKey, _ wantClaim) bool { return k.bot == bot })
+	if len(b.listings)+len(b.demand)+len(b.handovers)+len(b.roster)+len(b.wants)+len(b.claims) != n {
 		b.version++
 	}
 }
@@ -413,16 +578,27 @@ func (r *StoreRegistry) snapshot(since uint64, now time.Time) (marketView, bool)
 		// (setRoster), so the view shares them.
 		v.roster = append(v.roster, b.roster[o])
 	}
+	for _, o := range slices.Sorted(maps.Keys(b.wants)) {
+		for _, p := range b.wants[o] {
+			v.wants = append(v.wants, marketWant{owner: o, wantPiece: p})
+		}
+	}
+	for _, c := range b.claims {
+		c.expires = time.Time{}
+		v.claims = append(v.claims, c)
+	}
+	slices.SortFunc(v.claims, func(x, y wantClaim) int { return cmp.Or(cmp.Compare(x.item, y.item), cmp.Compare(x.bot, y.bot)) })
 	return v, true
 }
 
-// expireLocked drops the hand-overs whose post or claim ended by now.
-// r.mu must be held.
+// expireLocked drops the hand-overs whose post or claim ended by now, and
+// the want claims not renewed in time. r.mu must be held.
 func (r *StoreRegistry) expireLocked(now time.Time) {
 	b := &r.board
-	n := len(b.handovers)
+	n := len(b.handovers) + len(b.claims)
 	maps.DeleteFunc(b.handovers, func(_ int, h marketHandover) bool { return !now.Before(h.expires) })
-	if len(b.handovers) != n {
+	maps.DeleteFunc(b.claims, func(_ wantKey, c wantClaim) bool { return !now.Before(c.expires) })
+	if len(b.handovers)+len(b.claims) != n {
 		b.version++
 	}
 }

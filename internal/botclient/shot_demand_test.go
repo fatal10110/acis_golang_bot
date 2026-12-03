@@ -20,8 +20,8 @@ func TestDemandShots(t *testing.T) {
 		noRecipe bool
 		want     []demandPiece
 	}{
-		{name: "D-grade sword", weapon: dSword, want: []demandPiece{{item: dSoulshot, most: 15, recipe: 20}}},
-		{name: "D-grade blade", weapon: dBlade, want: []demandPiece{{item: dSoulshot, most: 15, recipe: 20}}},
+		{name: "D-grade sword", weapon: dSword, want: []demandPiece{{item: dSoulshot, most: 15, recipe: 20, units: 156}}},
+		{name: "D-grade blade", weapon: dBlade, want: []demandPiece{{item: dSoulshot, most: 15, recipe: 20, units: 156}}},
 		{name: "no-grade sword", weapon: ngSword},
 		{name: "the Sales Cat spawned", weapon: dSword, cat: true},
 		{name: "no recipe makes the shot", weapon: dSword, noRecipe: true},

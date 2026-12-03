@@ -68,6 +68,18 @@ const about: Record<string, { label: string; help: string }> = {
     label: "Kill falloff factor",
     help: "the game server's kill exp falloff factor (server.properties KillLevelPenaltyFactor), more than 0 and at most 1: each level past the gap keeps this share of a kill's exp, and 1 is no falloff. A wide bot party's leader ranks its spots by the exp the server pays from its next spot pick",
   },
+  demand_weight: {
+    label: "Demand weight",
+    help: "0 to 100: a bot with a scroll sale route values a recipe scroll a workshop wants on the market board at the workshop's price times this, from its next spot pick; 0 turns the demand hunt off",
+  },
+  demand_hold: {
+    label: "Demand hold (minutes)",
+    help: "how many minutes a want claim holds a solo bot at a spot under its level for a wanted item, 1 or more",
+  },
+  demand_cooldown: {
+    label: "Demand cooldown (minutes)",
+    help: "how many minutes a want is worth nothing to a bot after its demand hold ran out on it, 0 or more",
+  },
 };
 
 const appliesText: Record<Applies, string> = {
@@ -219,11 +231,20 @@ export function parseFactor(text: string): number | null {
   return n > 0 && n <= 1 ? n : null;
 }
 
+/** parseDemandWeight is a demand weight's text as a number, or null when it is not a decimal number in [0, 100]. */
+export function parseDemandWeight(text: string): number | null {
+  const t = text.trim();
+  if (!/^(\d+(\.\d*)?|\.\d+)$/.test(t)) return null;
+  const n = Number(t);
+  return n <= 100 ? n : null;
+}
+
 /** parseDraft is the value a field's text sets, or null when it is out of the setting's bounds. */
 function parseDraft(s: Setting, text: string): number | number[] | string | null {
   if (Array.isArray(s.value)) return parseIDs(text);
   if (s.name === "party_weights") return parseWeights(text);
   if (s.name === "kill_falloff_factor") return parseFactor(text);
+  if (s.name === "demand_weight") return parseDemandWeight(text);
   if (typeof s.value === "string") return parseCutoff(text);
   if (!/^-?\d+$/.test(text.trim())) return null;
   const n = Number(text.trim());
@@ -284,7 +305,7 @@ function SettingRow({ s, changed }: { s: Setting; changed: (next: Settings) => v
             <Input
               aria-labelledby={`setting-${s.name}`}
               className="w-56"
-              inputMode={s.name === "kill_falloff_factor" ? "decimal" : typeof s.value === "number" ? "numeric" : "text"}
+              inputMode={s.name === "kill_falloff_factor" || s.name === "demand_weight" ? "decimal" : typeof s.value === "number" ? "numeric" : "text"}
               value={draft}
               onChange={(e) => {
                 setDraft(e.target.value);

@@ -1,0 +1,177 @@
+# Demand hunts (M16)
+
+The bots hunt what a buyer posted on the market board, at the price it posted (owner request of
+2026-12-03, plan decision D59, epic #1053). This page holds the epic's reasoning and design, then one
+section per issue as each ships. `S/` is the server checkout (`fatal10110/acis_golang`).
+
+## Why
+
+Each bot values only its own wants, so a demand that the bot holding it cannot serve moves no one.
+
+- **D shots.** 849 bots wear a D weapon, and none has a D shot (home run at 1dec008, 2026-12-03).
+  - No spawned NPC sells D shots: the Sales Cat 31075 has no spawn. A workshop crafts them from recipe 20 (scroll 1804) or 317 (scroll 3032).
+  - Those scrolls come only from level 21-24 monsters: as a drop at 0.07-0.19 % per kill, or as a spoil.
+    - The best spoil sources, 3.6-3.9 % (Lith Witch 21167, Gigant Acolyte 21188, Catacomb Barbed Bat 21139, Hallowed Seer 21209), spawn only in Seven Signs catacombs (`ssq_*` makers, `spawnlist/18_24.xml`), so only members farm them (`spots.go`, `signsFarms`).
+    - In the open world: Turek War Hound 20494 (level 24) 2.48 %, Kasha Imp Turen 21120 1.47 %, Mandragora Sapling 20155 and Ol Mahum Deserter 20548 1.29 %. For 3032: Ruin Imp Elder 20507 1.16 %, Ruin Spartoi 20054 1.14 %, Nightmare Weaver 20338 1.05 %.
+  - Only workshops hunt recipe scrolls (`huntWants`). They spoil (`dwarvenFighterKit`: Spoil and Sweeper from level 10; `HuntSpoils`), but at level 31-39: on a level-24 monster they keep 64 % of the drops and spoils at level 31, and 10 % from level 34 (`dropShare`).
+  - A spot ranks only when it fits the bot's band (`fitsBand`: the spot's top level is at least the bot's level minus 3). So only bots up to about level 27 even consider a level-24 spot, and they value the scroll at its sell price.
+- **C-grade gear and recipes (#776, #901).** These are the same shape: the demand is real, but the source monsters are out of the band of the bots that want them.
+- **Parties pick spots by exp and adena within their band**, and break past `MaxSpread`. No party ever goes down to lower monsters for an item.
+
+## Server facts this rests on
+
+- **Drop and spoil penalty:** `item.LevelPenaltyMultiplier` (`S/internal/gameserver/model/item/drop.go`) cuts drops by 18 % a level past `monster level + 5`, to 10 % at least, with `UseDeepBlueDropRules = True` on Oracle. `RollKillReward` (`S/.../item/reward.go`) applies it to SPOIL too.
+- **Whose level counts:** `Hostile.HighestAttackerLevel` (`S/.../npc/hostile.go`, at `S/.../manager/npcs_rewards.go`), the highest level among the creatures recorded by `RecordAttacker`.
+  - A creature is recorded on a hit that does damage (`hostile_hp.go`), or on an offensive skill other than the aggro-reduce types (`cast/effects.go`).
+  - Heals and buffs do not record. A root or sleep does.
+- **Exp falloff:** none on Oracle (`KillLevelPenaltyFactor = 1`, `PartyXpCutoffMethod = none`). The bot reads the falloff from its settings (#1039, default 5/6), and the cutoff from `party_xp_cutoff`.
+
+## Design
+
+1. **Published wants, with units.** Every source of demand is on the market board, with a count:
+   - customers' gear goal pieces and shots (#948, today; DH1 adds the count);
+   - workshops' wanted recipe scrolls at their worth, and their drop-only shortfall materials (DH1);
+   - recipe projects' drop-only ingredients (DH3).
+2. **The ledger** (in `internal/botclient`).
+   - One ledger goroutine, started and stopped by the `cmd/bots` wiring with the `StoreRegistry`, builds it every `demandGap` on the injected clock.
+   - It builds from a board snapshot, outside the registry's mutex.
+   - It publishes the ledger as an immutable value behind an `atomic.Pointer`, which bots, both organizers and the panel read.
+   - With no registry, there is no ledger and no demand behavior.
+   - It aggregates item → outstanding units and worth per unit.
+   - It expands each item by its source:
+     - bought from a spawned NPC: not hunted;
+     - crystallized from bought gear (Crystal D, #981): not hunted;
+     - crafted: its recipe scroll while no online workshop has learned it, and its chain's drop-only materials;
+     - dropped or spoiled: its source templates.
+   - It subtracts listed supply.
+3. **Hunt orders.** Each monster template gets an expected worth per kill at a given highest attacker level, with or without spoil. Seven Signs spots are marked as such; a brain or the organizer admits them only for a bot that can farm them.
+   - In a bot party, a healer or buffer, or a member marked as a non-hitter, above the monsters' level + 5 casts nothing offensive at them. The party's drop share is then set by its hitters.
+   - A ledger item's hunt worth is what a buyer posted: a workshop's want price, or a customer's `pays` (its `most` bounded by its adena).
+4. **Solo bots** hunt ledger items at their hunt worth, the price a buyer posted (`demand_weight`).
+   - The bot's existing lower-spot candidates (`lowerFits`) qualify when that worth an hour beats its best fitting spot.
+   - A finder marks its claim found and takes a sale trip.
+   - A want's units bound how many bots chase it.
+   - They sell what they find to its customer.
+5. **Demand parties.** The organizer (`bots ui`'s `Supervisor.partyPass` and `bots swarm`'s `Organizer.pass`, both on `botparty`) forms a party for a hunt order:
+   - hitters and a spoiler within `monster level + 5`;
+   - healers and buffers within D27's band, who cast nothing offensive, roots and sleeps included, at monsters below their level - 5;
+   - formed under the owner's party rules as they stand: D26 (size 3, at most 4, a healer) and D27 (forms within 3 levels, breaks past 5).
+   - The only new rule is the requested one: the party's spot may be below its members' level.
+   - The order rides on the party order to the leader.
+6. **Routing and fulfillment.** An order's items go to the order's receiver: a workshop member for crafting inputs, else the finder, who sells or hands them to the customer through the board.
+
+## Issues
+
+| # | Scope | Depends on |
+| --- | --- | --- |
+| DH1 #1054 | Workshops publish wants with units at a price they can pay; bots with a sale route hunt them (lower spots included), bounded by the units; the sale to the offering workshops | - |
+| DH2 #1055 | Panel and metrics: `/api/market`, `recipeWorth`, hunt wants and hunt targets in inspect; the registry wired to the panel | DH1 #1054 |
+| DH3 #1056 | The demand ledger: its goroutine and wiring, aggregate, expand by source, subtract supply; projects and next-grade pieces publish; `/api/demand` | DH1, DH2 |
+| DH4 #1057 | Hunt orders; healer and buffer restraint over low monsters; the party drop share by hitters; Seven Signs marked | DH3 #1056 |
+| DH5 #1058 | Demand parties in `botparty`, for both organizers, with the registry wired to them | DH4 #1057 |
+| DH6 #1059 | Demand loot routing and fulfillment; the customer sale, which lets solo bots hunt customer pieces such as set parts | DH5 #1058 |
+| DH7 #1060 | Acceptance: e2e and home-run checks | DH1-DH6 |
+| DH8 #1061 | Further demand sources: arrows and other consumables, enchant scrolls, multisell crystals (#776) | DH3 #1056 |
+
+## DH1: workshop wants
+
+DH1 (#1054) ships the shot recipe hunt on its own: the workshops' wanted recipe scrolls reach the
+bots that can sell them, and those bots hunt them where the scrolls drop, below their level too.
+
+### The wants on the board
+
+- **Wants.** Every `demandGap` a workshop computes its wants (`publishWants`, `wantPieces`). It
+  sends them to the board (`StoreRegistry.setWants`) only when they changed. The wants are:
+  - each recipe scroll it hunts (`huntScrolls`: a target not learned whose scroll it neither
+    carries nor stores), one unit at `min(recipeWorth, adena past its workshop tier's floor)`;
+  - each drop-only shortfall material (`huntShortfall`, no merchant sells it), one unit at its
+    reference price bounded the same way. Materials are published but not hunted until DH6.
+
+  No adena past the floor means no wants. The bound is the hand-over claim's own test
+  (`salePays`), so a workshop can pay every want it posts. The board drops the wants when the bot
+  stops (`StoreRegistry.leave`).
+- **Units on the demand.** A customer's demand piece carries its units: 1 for a gear piece, one
+  craft's batch for shots (the recipe's product count, 156 for the D soulshot).
+- **Claims.** A want claim names a bot and an item, and whether the bot found one.
+  - A want of `units` takes at most `2 x units` hunting claims, less two for each find
+    (`wantTotal.room`).
+  - A find takes a claim even with no room left (`claimWant` with `found`).
+  - A claim expires `3 x demandGap` after its last renewal; the hunter renews it every `demandGap`.
+  - A renewal moves no board version: a view leaves the expiry out.
+  - All of it lives under `StoreRegistry.mu`. No packet is sent.
+
+### Who hunts, and where
+
+- **Who.** A bot with a scroll sale route (`scrollSaleOn`: the option on, no workshop, no clan
+  member whose crafters keep its scrolls) hunts each scroll want it would sell (`saleScroll`)
+  that it does not carry, did not find, is not cooling down from and has room for
+  (`demandWants`).
+- **Worth.** `huntWants` adds the want at its highest posted price times `demand_weight`. The
+  spot value counts the item once, at the higher of that worth and its sell price. A SPOIL source
+  counts for a bot that spoils (`spoilsKills`), and the drop share is the bot's level's
+  (`dropShare`). With `demand_weight` 0 the bot hunts nothing for the board.
+- **Band spots.** A want with room counts in the spot ranking of every bot that may hunt it.
+- **Lower spots** (solo bots only). `claimSpot` also ranks the spots under the bot's level window
+  (`lowerFits`, every check kept: `spotOpen`, so Seven Signs stays members' only; the pack bounds;
+  the death breaker) that hold a source of such a want (`demandCands`). They are ranked with the
+  spots of its level, by adena an hour plus the hunt items' worth an hour (`huntValuesBy`); exp is
+  not converted.
+  - The fallbacks (`claimLower`, the trip, the overflow, farming beside) still see only the spots
+    of its level.
+  - A bot in a bot party takes no lower demand spot: DH5 owns the party's demand spot.
+- **The claim.** The bot that claims a spot holding a want's source takes a board claim on the
+  want in the same step (`claimWantsAt`), and logs `hunt: demand spot` (spot, item, price, lower).
+  - A lower spot is claimed only with its want claim: with none left to take, it is given back at
+    once.
+  - Leaving the spot gives the hunting claims back (`leaveSpot`, `releaseWants`).
+- **The hold.** A lower spot's want claim holds the bot there (`demandHolds`).
+  - The `spotRetry` re-pick (`repicks`: a fallback, `outleveled`, `misfit`) passes over it.
+  - `overRisk` and `overCap` still move the bot, which gives the claim back.
+  - After `demand_hold` the claim ends, the bot re-picks, and the want is worth nothing to it for
+    `demand_cooldown`. These two bound the exp a demand hunt costs (D59).
+
+### The find and the sale
+
+- **The find.** The held count of a wanted scroll rising is a find: loot, sweep, trade or a GM
+  grant (`wantChecks`, every `demandCheck`).
+  - The bot marks its claim found, or takes one if it had none. The find counts against the
+    units, so other bots stop valuing a want that is filled.
+  - The finder stops hunting the want, since it carries the scroll.
+- **The trip.** The finder takes a supply trip of its own cause, `causeSale` (`demandFound`), to
+  the sale town (`saleTown`). It keeps the supply trip's pacing: `supplyTripGap`, the gatekeeper
+  trip's `Travel.Gap` and `MaxPrice`.
+- **The sale.** `postScrollSale` prices a wanted scroll at the highest want among the town's
+  workshops that may buy it (`saleOwners`), and names only those whose want is that high
+  (`scrollSale`). Any other scroll keeps the reference-price sale. `saleTown` judges the fare
+  against the same price.
+- **The end.** The found claim ends when the sale settles or fails (`dropHandover`), when the bot
+  no longer carries the scroll, or when the bot claims its next spot after the trip.
+
+### Settings
+
+`demand_weight` (default 1, 0 to 100), `demand_hold` (default 60 minutes) and `demand_cooldown`
+(default 60 minutes) are shared owned settings on the spot registry (`SpotRegistry.SetDemand`, as
+`SetKillFalloff`). They come from the flags `-demand-weight`, `-demand-hold` and
+`-demand-cooldown` ([cli](cli.md)), and the `bots ui` panel settings of the same names, the
+durations in whole minutes ([panel](parties/panel.md)). The bots read them at their next spot
+pick and demand check.
+
+### Tests
+
+- `TestDemandHuntRanks`: a level 27 Scavenger ranks the Turek War Hound spot over its adena-best
+  spot for a want of 1804. Weight 0, full claims, another bot's find, the scroll carried, a clan
+  member or no sale route rank it by adena alone.
+- `TestDemandLowerSpot`: a level 34 Scavenger with a band spot takes the lower Turek spot. It
+  keeps it past `spotRetry` though outlevelled, and leaves it after `demand_hold`, the want then
+  cooling down. With the death breaker barring the spot, as a party leader, or at weight 0, it
+  takes the band spot.
+- `TestDemandFind`: a find marks the claim found, fills the one unit for others and sends the
+  finder on the sale trip. The sale's end gives the claim back.
+- `TestWantClaims`: the `2 x units` cap, the find past it, the expiry and renewal, and `leave`.
+- `TestWorkshopBoardWants`: a workshop's wants carry units and a price `salePays` allows, and
+  leave with the bot.
+- `TestDemandSale`: the sale names only the workshops whose want covers its price.
+- `TestDemandFlags`, `TestUIDemandSetting`, `TestPanelSettings`: the flags, the panel settings
+  and the live apply.
+- Live (the owner's home run, #1060): the INFO line `hunt: demand spot` with the bot, spot, item
+  and price.
