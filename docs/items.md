@@ -1003,6 +1003,41 @@ every rule that walks the bot out of town.
   server refuses a logout while a scroll is selected, so the request always follows the
   window unless the target changed.
 
+### 11. Ledger sources (DH8, #1061)
+
+The demand ledger (`docs/demand-hunts.md` DH3) also counts three things a customer needs past its
+gear, each as units of demand (`sourcePieces`, `ledger_sources.go`). It publishes one only where the
+bots fill it among themselves: a craft, a drop or a spoil, or another bot's crystallizing
+(`ledgerIndex.sourced`). What a spawned NPC sells stays with the shop errand (`SourceBought`) and
+is never published, so never hunted.
+
+- **Arrows.** The arrows the shop errand would buy for the wielded bow and the bow worn next
+  (`arrowWants`, section 4): up to `Shop.ArrowsMax` once fewer than `ArrowsMin` are carried. In
+  the shipped datapack spawned merchants sell the no-grade, D and C arrows (Wooden 17, Bone 1341,
+  Fine Steel 1342), so those are never published; no spawned NPC sells the B, A and S arrows
+  (Silver 1343, Mithril 1344, Shining 1345), which a recipe makes.
+- **Enchant scrolls.** The plain scroll (`normalScrolls`) of each worn graded piece's kind and
+  grade, one per level up to its safe level (+3, +4 for full-body armor, section 10), whatever
+  `Enchant.Risk` says, less the scrolls of that kind and grade carried (plain, blessed or
+  crystal). In the shipped datapack the D, C and B armor scrolls are on a spawned steward's or
+  merchant's list and stay out; the weapon scrolls and the A and S armor scrolls drop.
+- **Exchange crystals.** The Crystal D and C a planned multisell exchange of the gear plan lacks
+  (`exchangeOffer.short`: list 1001 and the luxury lists,
+  [`multisell.md`](multisell.md) sections 1 and 4); a workshop's own Crystal C batch is not
+  published. No spawned NPC sells either; the workshops crystallize Crystal D from bought gear
+  (#981) and Crystal C from a list 1001 dual (#982), so the ledger shows both as crystallized
+  and never hunts them. The shadow weapon rentals take adena only and publish nothing.
+
+Each piece is at its reference price, bounded so its units take at most the adena past the floor
+of its tier (section 5): the supplies tier for arrows, the gear tier for scrolls and crystals.
+
+**Pacing.** A customer computes them in `publishDemand`, once per `demandGap` (1 min) of its
+clock, and sends them to the board only when they changed. Publishing is board-local and sends no
+packet. A workshop publishes none. The board drops them when the bot stops.
+
+**Tests.** `ledger_sources_test.go`: one table per source (an NPC-sold arrow is never published,
+whatever else makes it), and the pacing.
+
 ## Owner decisions
 
 Answered by the owner on 2026-11-21.
