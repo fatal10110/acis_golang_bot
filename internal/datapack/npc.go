@@ -109,22 +109,37 @@ type Combat struct {
 	// WeaponReuseDelay, attack/controller.go scaledBowReuse). Load sets
 	// it (armNPCs); LoadNPCs alone, with no item table, leaves it 0.
 	BowReuse time.Duration
+	// Dual is whether the weapon in the NPC's right hand is a dual sword or
+	// dual fists, whose swing lands two hits and finishes at three quarters
+	// of the attack time (npc/hostile_attack.go AttackType,
+	// attack/controller.go DoAttack). Load sets it (armNPCs); LoadNPCs
+	// alone leaves it false.
+	Dual bool
 }
 
-// armNPCs sets the Combat.BowReuse of every NPC in npcs whose RightHand
-// is a bow in items. As the server's resolveHeld (npc/hostile_held.go)
-// arms an NPC only with a weapon template, an unknown id, or an armor or
-// etc item, leaves it unarmed: no bow reuse. A weapon of another kind has
-// none either.
+// armNPCs sets the Combat.BowReuse and Combat.Dual of every NPC in npcs
+// whose RightHand is a bow or a dual weapon in items. As the server's
+// resolveHeld (npc/hostile_held.go) arms an NPC only with a weapon
+// template, an unknown id, or an armor or etc item, leaves it unarmed: no
+// bow reuse, no dual swing. A weapon of another kind has neither.
 func armNPCs(npcs map[int32]NPC, items map[int32]Item) {
 	for id, n := range npcs {
 		if n.RightHand == 0 {
 			continue
 		}
-		if it, ok := items[n.RightHand]; ok && it.Type == "Weapon" && it.Kind == "BOW" {
-			n.Combat.BowReuse = it.Reuse
-			npcs[id] = n
+		it, ok := items[n.RightHand]
+		if !ok || it.Type != "Weapon" {
+			continue
 		}
+		switch it.Kind {
+		case "BOW":
+			n.Combat.BowReuse = it.Reuse
+		case "DUAL", "DUALFIST":
+			n.Combat.Dual = true
+		default:
+			continue
+		}
+		npcs[id] = n
 	}
 }
 

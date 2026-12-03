@@ -323,8 +323,9 @@ func (b *Brain) rawWorn() worn {
 
 // reported is the bot's profile as its last UserInfo reports it; a stat
 // not reported yet is 0 and calibrates nothing (charmodel.Calibrate). The
-// bow reuse, which UserInfo does not carry, is the equipped weapon
-// template's (charmodel.BowReuse), 0 without a travel map.
+// bow reuse and the dual swing, which UserInfo does not carry, are the
+// equipped weapon template's (charmodel.BowReuse, charmodel.DualSwing),
+// unset without a travel map.
 func (b *Brain) reported() charmodel.Profile {
 	s := &b.world.Self
 	p := charmodel.Profile{
@@ -336,7 +337,8 @@ func (b *Brain) reported() charmodel.Profile {
 	if m := b.cfg.Travel; m != nil {
 		w := b.rawWorn()
 		if g, ok := m.gear[w[slotWeapon].TemplateID]; ok {
-			p.BowReuse = charmodel.BowReuse([]datapack.Item{g.tmpl})
+			worn := []datapack.Item{g.tmpl}
+			p.BowReuse, p.Dual = charmodel.BowReuse(worn), charmodel.DualSwing(worn)
 		}
 	}
 	return p
