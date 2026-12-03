@@ -65,7 +65,8 @@ The leader tells bot members from players by its `lead` list; spot fit and the [
 use only bot members. A spot fits when `Below` and `AggroAbove` hold against the lowest bot
 member's level and `Above` against the highest (`PartyMember.Level`): safe for the lowest, the top
 member out of the server's kill exp falloff. A band wider than `Below + Above` (`wideBand`, 5 by
-default) has no such spot; it fits every spot safe for its lowest member instead, and the leader
+default) has no such spot; it fits every spot safe for its lowest member instead, by level and by that
+member's own [pack model](model.md) against the party's kill time (#1013), and the leader
 prices the falloff (#1007): it ranks the fitting spots by the exp an hour the server pays the
 party there (`partyExpRates`), ahead of the adena an hour (`claimOrder`): each monster's kill exp
 (the datapack's `exp`) times `(5/6)^(top - mob - 5)` past 5 levels, `top` the party's highest member,

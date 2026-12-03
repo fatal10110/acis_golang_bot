@@ -31,7 +31,20 @@ over the likely pack's fights as the leader's potions are. Present: alive, and i
 reported (`PartyMemberPosition`) within `LeadPolicy.FarAway`; a member not reported yet waits for
 its first report.
 
+A [wide band](spots.md#fit-by-level) fits spots by its lowest member's level alone, so the leader
+also prices that member (#1013, `party_member_fit.go` `bandPackFits`): the band's lowest bot
+members, present or not, each through its uncalibrated profile with no gear, potions or heals, must
+last against the spot's likely pack at least the leader's row margin times the party's kill time
+above (`die_member >= margin * kill_party`). An aggressive monster that sees a member attacks it,
+whoever pulls. The check is skipped, as the leader's own is, with no margin or nothing to judge by,
+and for a member whose class the travel map has no template for; the leader at the lowest level is
+its own fit. A band within `Below + Above` and a solo bot keep the leader's test alone. The hold
+re-checks (`overRisk`, `misfit`) keep the leader's own fit.
+
 ## Tests
 
+- `TestPartyWideBandPack` (unit, #1013): a level 30 leader of a level 5 member fits the level 7
+  aggressive toads the member lasts at, not the brutes it outlasts alone; a narrow band, a member
+  with no class template and a player keep the leader's fit.
 - `TestPartyFitHealer` (unit): the same leader and pack fail alone and fit with a fixed healer
   profile; a healer with no MP left adds nothing.
