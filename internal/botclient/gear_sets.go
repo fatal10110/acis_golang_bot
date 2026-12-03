@@ -242,14 +242,14 @@ func (b *Brain) bestSet(w *worn, pool map[int32]Item, v *gearModel) (setPlan, bo
 		}
 	}
 	// mix is what the bot wears over w piece by piece: in each slot the
-	// pool's piece that beats the worn one (beatsPiece) by the most, ties to
-	// the lower template id, else the worn one.
+	// pool's piece that beats the worn one by model v (beatsPieceBy) by the
+	// most, ties to the lower template id, else the worn one.
 	mix := *w
 	var mixGain [slotCount]float64
 	for id, it := range pool {
 		g := m.gear[id]
 		s := slotOf(g.part)
-		if s < slotShield || s > slotFeet || !b.beatsPiece(it, w, true) {
+		if s < slotShield || s > slotFeet || !b.beatsPieceBy(v, it, w, true) {
 			continue
 		}
 		next := wearing(w, it, &g)
@@ -420,6 +420,17 @@ func (b *Brain) shopPool() map[int32]Item {
 // (setValuer, #1040).
 func (b *Brain) wearSet(w *worn) (setPlan, bool) {
 	return b.bestSet(w, b.wearPool(), b.setValuer())
+}
+
+// buysPiece reports whether the gear plan buys template id, a piece alone,
+// over w (#1040): the bot would wear it at its spot (beats, setValuer's
+// model) and against the reference monster (beatsPieceBy, valuer's), the
+// model the set it buys is picked by. A piece is bought only where it is
+// worn at once, so it is never junk where it was bought, and never bought
+// back at one spot over a piece bought at another: the reference gain is
+// antisymmetric (armorGain).
+func (b *Brain) buysPiece(id int32, w *worn) bool {
+	return b.beats(id, w) && b.beatsPieceBy(b.valuer(), Item{TemplateID: id}, w, true)
 }
 
 // keepsForSet reports whether carried item it is a piece of the set the

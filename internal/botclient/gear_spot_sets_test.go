@@ -10,12 +10,15 @@ import (
 // Made-up sets of the spot set tests (#1040), the archer and dagger rows'
 // two in small: the STR set (Plated Leather's +4 STR, -1 CON) and the
 // evasion set (Mithril Light's evasion and max HP), each a chest and legs
-// of the class's armor kind with the same P. Def.
+// of the class's armor kind with the same P. Def; and two chests of no set
+// of that kind, a plain one a little harder and a heavy one much harder.
 const (
 	strChest     int32 = 92101
 	strLegs      int32 = 92102
 	evaChest     int32 = 92103
 	evaLegs      int32 = 92104
+	plainChest   int32 = 92105
+	heavyChest   int32 = 92106
 	skillStrSet  int32 = 93101
 	skillEvaSet  int32 = 93102
 	spotSetLevel       = 20
@@ -51,7 +54,7 @@ func newSpotSetBrain(t *testing.T, nearPAtk float64, items ...Item) *Brain {
 		id   int32
 		part string
 		pDef float64
-	}{{strChest, "chest", 40}, {strLegs, "legs", 25}, {evaChest, "chest", 40}, {evaLegs, "legs", 25}} {
+	}{{strChest, "chest", 40}, {strLegs, "legs", 25}, {evaChest, "chest", 40}, {evaLegs, "legs", 25}, {plainChest, "chest", 44}, {heavyChest, "chest", 80}} {
 		tmpl[p.id] = datapack.Item{ID: p.id, Type: "Armor", BodyPart: p.part, Kind: kind, Price: 2000, Stats: datapack.Stats{PDef: p.pDef}}
 	}
 	sets := maps.Clone(modelSets)

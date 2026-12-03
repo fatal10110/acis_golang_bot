@@ -395,11 +395,16 @@ barely hurt it and Mithril Light where they hit hard. Hysteresis (`setSwapBand`)
 the bot wears gives way to another set only when that one gains more than 2 % of the value of what
 it wears now, so two sets close at one spot do not swap back and forth as the bot changes spots; a
 new spot frees the take-off guard (#944, `gearStamp`), which would otherwise hold the set it took
-off. The same band holds for the set the bot buys over a complete set it wears, so it never buys a
-set it would not put on. Buying and keeping the second set (the bag by weight, else the warehouse)
+off. The same band holds for the set the bot buys over a complete set it wears, against the reference
+monster, so a bot that has farmed a spot can still buy a set its spot keeps off (`keepsForSet` keeps
+it). The set plan, its piece-by-piece alternative and `keepsForSet` are all valued against the
+reference monster, so what the bot buys and keeps does not change with its spot; a piece alone is
+bought only where the bot would wear it both at its spot and against the reference monster
+(`buysPiece`), so it is never sold where it was bought, nor bought back over one bought at another
+spot. Buying and keeping the second set (the bag by weight, else the warehouse)
 is #1040's second part; until then the unworn set may still be sold as junk where the reference
 monster does not plan it (`keepsForSet`). Tests: `TestSpotSetPick`, `TestSpotSetBand`,
-`TestSpotSetModel`, `TestSpotSetGearLoop`.
+`TestSpotSetModel`, `TestSpotSetGearLoop`, `TestSpotSetBuyPlan`, `TestSpotSetBuysPiece`.
 
 `TestRow<ID>SetValue` (`gear_value_rows_test.go`, `gear_value_second_test.go`) holds each row of
 the shipped datapack to this; `TestRowSNDemonRule` holds Karmian over Demon for SN and SG.

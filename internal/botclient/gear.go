@@ -693,8 +693,14 @@ func (b *Brain) beatsBy(it Item, w *worn, carried bool) bool {
 // (armorGain), a set's bonus gained and one lost counted, so a piece that
 // breaks a set must beat its bonus too.
 func (b *Brain) beatsPiece(it Item, w *worn, carried bool) bool {
+	return b.beatsPieceBy(b.setValuer(), it, w, carried)
+}
+
+// beatsPieceBy is beatsPiece with armor valued by model v (armorGainBy):
+// bestSet filters its mix by the model it ranks with (#1040).
+func (b *Brain) beatsPieceBy(v *gearModel, it Item, w *worn, carried bool) bool {
 	g, ok := b.gearItem(it.TemplateID)
-	return ok && b.beatsAs(it, g, w, carried)
+	return ok && b.beatsAsBy(v, it, g, w, carried)
 }
 
 // beatsAs is beatsPiece for it weighed as gear g, a shadow weapon's too
@@ -702,6 +708,12 @@ func (b *Brain) beatsPiece(it Item, w *worn, carried bool) bool {
 // weighs as the permanent weapon it replaced (keptWeapon), so the gear
 // plan ranks and keeps permanent weapons against that one.
 func (b *Brain) beatsAs(it Item, g gearItem, w *worn, carried bool) bool {
+	return b.beatsAsBy(b.setValuer(), it, g, w, carried)
+}
+
+// beatsAsBy is beatsAs with armor valued by model v (armorGainBy, nil for
+// none): the model the bot wears its armor with is setValuer's.
+func (b *Brain) beatsAsBy(v *gearModel, it Item, g gearItem, w *worn, carried bool) bool {
 	id := it.TemplateID
 	if b.gear.refused[id] || g.grade > b.gearGrade() {
 		return false
@@ -764,7 +776,7 @@ func (b *Brain) beatsAs(it Item, g gearItem, w *worn, carried bool) bool {
 			}
 		}
 		next := wearing(w, it, &g)
-		return b.armorGain(&next, w) > 0
+		return b.armorGainBy(v, &next, w, true) > 0
 	}
 	gs, cs := b.pieceScoreBy(w, &g, it, carried), b.pieceScoreBy(w, &c, cur, carried)
 	gain, value := gs, cs
@@ -1124,7 +1136,7 @@ func (b *Brain) freshPlan(jump int64) (ids, set []int32) {
 		if _, priced := b.pieceCost(id); held[s] || !priced {
 			continue
 		}
-		if b.unarmedBow(id) || !b.beats(id, &w) || !b.worthBefore([]int32{id}, &w, jump) {
+		if b.unarmedBow(id) || !b.buysPiece(id, &w) || !b.worthBefore([]int32{id}, &w, jump) {
 			continue
 		}
 		ids = append(ids, id)
