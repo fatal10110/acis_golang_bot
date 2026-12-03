@@ -305,20 +305,22 @@ func (b *Brain) workshopWants() []want {
 }
 
 // customerDemand is what a customer last published to the board's demand
-// (publishDemand), its next-grade pieces and its project's ingredients. It
-// is owned by the brain goroutine.
+// (publishDemand), its next-grade pieces, its project's ingredients and its
+// source pieces. It is owned by the brain goroutine.
 type customerDemand struct {
 	next     time.Time
 	sent     []demandPiece
 	grade    []gradePiece
 	projects []wantPiece
+	sources  []wantPiece
 }
 
 // publishDemand publishes, at now, a bot's recipe project's drop-only
 // ingredients (projectPieces), and a customer's gear goal pieces to the
-// market board's demand (docs/crafter-market.md section 6) and its
-// next-grade pieces (gradePieces, DH3), each computed once per demandGap
-// and sent only when they changed. A workshop is no customer. The board
+// market board's demand (docs/crafter-market.md section 6), its
+// next-grade pieces (gradePieces, DH3) and its ledger source pieces
+// (sourcePieces, DH8), each computed once per demandGap and sent only when
+// they changed. A workshop is no customer. The board
 // drops them when the bot stops (StoreRegistry.leave).
 func (b *Brain) publishDemand(now time.Time) {
 	r, d, self := b.cfg.Market, &b.demand, b.world.Self.ObjectID
@@ -336,6 +338,10 @@ func (b *Brain) publishDemand(now time.Time) {
 	if g := b.gradePieces(); !slices.Equal(g, d.grade) {
 		r.setNextGrade(self, g)
 		d.grade = g
+	}
+	if s := b.sourcePieces(); !slices.Equal(s, d.sources) {
+		r.setSources(self, s)
+		d.sources = s
 	}
 	pieces := b.demandPieces()
 	if slices.Equal(pieces, d.sent) {

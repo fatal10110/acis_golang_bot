@@ -24,7 +24,8 @@ const (
 	// SourceBought: a spawned NPC sells it. Never hunted.
 	SourceBought
 	// SourceCrystallized: the workshops crystallize it from bought gear
-	// (Crystal D, #981). Never hunted.
+	// (Crystal D, #981; Crystal C from a list 1001 dual, #982). Never
+	// hunted.
 	SourceCrystallized
 	// SourceCrafted: a recipe makes it; the ledger follows its recipe
 	// scroll and its chain's materials.
@@ -81,10 +82,10 @@ type LedgerItem struct {
 	Worth int64
 	// Hunt is its hunt worth a unit (D59, DH4): the highest price a buyer
 	// posted for it, a customer's demand piece's most, a workshop's want
-	// price, a project's price or a next-grade piece's pays; 0 for an item
-	// no buyer posts (one a craft chain or a scroll adds) and for a bought
-	// or crystallized one, which is never hunted. No persona's
-	// RecipeValueMax bounds it.
+	// price, a project's or a ledger source's price (DH8) or a next-grade
+	// piece's pays; 0 for an item no buyer posts (one a craft chain or a
+	// scroll adds) and for a bought or crystallized one, which is never
+	// hunted. No persona's RecipeValueMax bounds it.
 	Hunt int64
 	// Recipe is the recipe that makes a crafted item, 0 for another.
 	Recipe int32
@@ -227,7 +228,7 @@ func (ix *ledgerIndex) source(id int32) LedgerSource {
 	switch {
 	case ix.m.spawnedSold[id]:
 		return SourceBought
-	case id == crystalD:
+	case id == crystalD, id == crystalC:
 		return SourceCrystallized
 	case ix.recipeOf[id] != 0:
 		return SourceCrafted
@@ -291,9 +292,9 @@ func (ix *ledgerIndex) gradeGoal(grade int32, armor string, shield bool, weapon 
 // combined craft stock.
 type ledgerInput struct {
 	marketView
-	grade    []marketGrade
-	projects []marketWant
-	stock    map[int32]int64
+	grade             []marketGrade
+	projects, sources []marketWant
+	stock             map[int32]int64
 }
 
 // ledgerBuild is one build of the ledger.
@@ -326,8 +327,9 @@ type rootDemand struct {
 // buildLedger builds the ledger of in at now (docs/demand-hunts.md DH3).
 //
 // The posted demand of an item is the customers' demand pieces, the
-// workshops' wants, the projects' drop-only ingredients and the customers'
-// next-grade pieces, each with its units. The workshops' stock, then the
+// workshops' wants, the projects' drop-only ingredients, the customers'
+// next-grade pieces and their source pieces (arrows, enchant scrolls,
+// exchange crystals: sourcePieces, DH8), each with its units. The workshops' stock, then the
 // listings and found want claims, supply it. What is left is followed to
 // its source: a crafted item adds its recipe scroll while no online
 // workshop learned the recipe, at one unit worth the outstanding product
@@ -383,7 +385,7 @@ func buildLedger(in *ledgerInput, ix *ledgerIndex, now time.Time) *Ledger {
 	for _, w := range in.wants {
 		post(w.owner, w.item, int64(w.units), w.price, w.price)
 	}
-	for _, w := range in.projects {
+	for _, w := range slices.Concat(in.projects, in.sources) {
 		post(w.owner, w.item, int64(w.units), w.price, w.price)
 	}
 	for _, g := range in.grade {

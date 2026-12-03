@@ -44,11 +44,13 @@ type marketBoard struct {
 	claims map[wantKey]wantClaim
 	// nextGrade are each customer's next-grade pieces, projects each bot's
 	// recipe project's drop-only ingredients and stock each workshop's
-	// craft stock, by object id (DH3, docs/demand-hunts.md). Only the
-	// ledger reads them (ledgerInput): no brain's view holds them, so a
-	// change of them moves no version.
+	// craft stock, by object id (DH3, docs/demand-hunts.md), sources each
+	// customer's arrows, enchant scrolls and exchange crystals (DH8,
+	// sourcePieces). Only the ledger reads them (ledgerInput): no brain's
+	// view holds them, so a change of them moves no version.
 	nextGrade map[int32][]gradePiece
 	projects  map[int32][]wantPiece
+	sources   map[int32][]wantPiece
 	stock     map[int32][]stockCount
 	nextID    int
 }
@@ -57,7 +59,7 @@ func newMarketBoard() marketBoard {
 	return marketBoard{
 		listings: make(map[int]marketListing), demand: make(map[int32][]demandPiece), handovers: make(map[int]marketHandover), roster: make(map[int32]rosterEntry),
 		wants: make(map[int32][]wantPiece), claims: make(map[wantKey]wantClaim),
-		nextGrade: make(map[int32][]gradePiece), projects: make(map[int32][]wantPiece), stock: make(map[int32][]stockCount),
+		nextGrade: make(map[int32][]gradePiece), projects: make(map[int32][]wantPiece), sources: make(map[int32][]wantPiece), stock: make(map[int32][]stockCount),
 	}
 }
 
@@ -578,6 +580,7 @@ func (r *StoreRegistry) leave(bot int32) {
 	maps.DeleteFunc(b.claims, func(k wantKey, _ wantClaim) bool { return k.bot == bot })
 	delete(b.nextGrade, bot)
 	delete(b.projects, bot)
+	delete(b.sources, bot)
 	delete(b.stock, bot)
 	if len(b.listings)+len(b.demand)+len(b.handovers)+len(b.roster)+len(b.wants)+len(b.claims) != n {
 		b.version++
@@ -637,7 +640,8 @@ func (r *StoreRegistry) viewLocked() marketView {
 }
 
 // ledgerInput copies the board at now as the ledger reads it: the view, the
-// next-grade and project pieces by owner and the workshops' combined stock.
+// next-grade, project and source pieces by owner and the workshops'
+// combined stock.
 func (r *StoreRegistry) ledgerInput(now time.Time) ledgerInput {
 	r.mu.Lock()
 	defer r.mu.Unlock()
@@ -652,6 +656,11 @@ func (r *StoreRegistry) ledgerInput(now time.Time) ledgerInput {
 	for _, o := range slices.Sorted(maps.Keys(b.projects)) {
 		for _, p := range b.projects[o] {
 			in.projects = append(in.projects, marketWant{owner: o, wantPiece: p})
+		}
+	}
+	for _, c := range slices.Sorted(maps.Keys(b.sources)) {
+		for _, p := range b.sources[c] {
+			in.sources = append(in.sources, marketWant{owner: c, wantPiece: p})
 		}
 	}
 	for _, st := range b.stock {
