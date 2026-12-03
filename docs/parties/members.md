@@ -49,7 +49,14 @@ every grade and its restock targets, which `recipes.xml` also takes as ingredien
 ends or the workshop leaves: rule `craftgive` walks within 100 of it and trades them over at price 0,
 the workshop accepting only that member's request, taking crafting items only and confirming after
 it. At most 2 trade requests a hand-over, each bounded by the server's request expiry, and 2 minutes
-in all; a hand-over that does not settle leaves the items with the member (#1020).
+in all. A hand-over that does not settle (#1020) sets what the member still owes aside: no merchant,
+store, half-speed stash or valuables round takes it (`craftAside` in `keeps`), and on a later town
+visit where that workshop has a board listing the member posts it as a board hand-over at price 0
+naming that workshop alone (`postCraftHandover`, [crafter market](../crafter-market.md) section
+7.4). The workshop claims it in its town spell and takes exactly those rows by trade. The keep ends
+when the rows are handed, after 2 posts, or 2 hours after the failed trade (one workshop hunt and
+town spell; a live post runs on to the board's TTLs), and the items go back to the member's own
+policy.
 
 Members also start fights (`party_pull.go`):
 

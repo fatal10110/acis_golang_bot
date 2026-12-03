@@ -22,10 +22,17 @@ import (
 // on the board (handoverPostTTL, handoverClaimTTL) ends either side's part
 // and the project waits in the warehouse again.
 //
+// A crafting hand-over (#1020, partyloot.go) runs the same way with item
+// rows in place of the scroll: a party member posts the crafting items it
+// keeps aside for a workshop (postCraftHandover), naming that workshop
+// alone, and adds every row; the workshop confirms once those rows are in
+// (craftTakeStep) and has nothing to register.
+//
 // Pacing: one trade request per claim (the server's request expiry,
 // tradeRequestTimeout, bounds the wait for its answer), one add (the
-// scroll), one confirm per side; the claim TTL bounds every retry. The
-// walk to the crafter is paced as every goTo.
+// scroll; a crafting hand-over's one a row), one confirm per side; the
+// claim TTL bounds every retry. The walk to the crafter is paced as every
+// goTo.
 
 // handoverWait is how long a workshop that claimed a hand-over stays out
 // of any store waiting for the customer's trade (HandoverWait,
@@ -52,6 +59,9 @@ type handoverRun struct {
 	// sale is the scroll template of the customer's sale hand-over
 	// (postScrollSale), 0 for a project's, and price its price.
 	sale, price int32
+	// rows are the items of the customer's crafting hand-over
+	// (postCraftHandover), nil for any other.
+	rows []buyRow
 	// claim is the board id of the hand-over the workshop claimed, 0 for
 	// none, of customer's recipe whose scroll is template scroll. readyAt
 	// is when it stood ready out of any store; traded is set once the
@@ -65,6 +75,9 @@ type handoverRun struct {
 	// pays is the claimed sale's price, the adena the workshop adds; 0
 	// for a project's hand-over.
 	pays int32
+	// takes are the claimed crafting hand-over's rows, nil for a
+	// recipe's.
+	takes []buyRow
 }
 
 // boardHandover is the board's hand-over id at now.
@@ -121,7 +134,7 @@ func (b *Brain) ruleHandover(now time.Time) (Action, bool) {
 	if _, ok := b.boardTown(now); !ok {
 		h.post = false
 	}
-	if h.id == 0 && !b.postProjectHandover(now) && !b.postScrollSale(now) {
+	if h.id == 0 && !b.postCraftHandover(now) && !b.postProjectHandover(now) && !b.postScrollSale(now) {
 		return Action{}, false
 	}
 	e, ok := b.boardHandover(h.id, now)
@@ -166,10 +179,14 @@ func (b *Brain) ruleHandover(now time.Time) (Action, bool) {
 }
 
 // handoverStands reports whether the customer's hand-over e still stands
-// on its side: a sale's scroll is still carried, a project's recipe is
-// still the open project's.
+// on its side: a crafting hand-over's rows are still carried and kept
+// aside for its workshop (craftAsideStands), a sale's scroll is still
+// carried, a project's recipe is still the open project's.
 func (b *Brain) handoverStands(e marketHandover) bool {
-	if h := &b.hand; h.sale != 0 {
+	switch h := &b.hand; {
+	case h.rows != nil:
+		return b.craftAsideStands(e)
+	case h.sale != 0:
 		return b.carried(h.sale) > 0
 	}
 	return b.projectsOn() && b.cfg.projects.open.Recipe == e.recipe
@@ -216,7 +233,7 @@ func (b *Brain) dropHandover(why string) {
 	if h.id != 0 {
 		b.cfg.log.Info("recipe hand-over over", "id", h.id, "why", why)
 	}
-	h.id, h.sent, h.failed, h.handed, h.sale, h.price = 0, time.Time{}, false, 0, 0, 0
+	h.id, h.sent, h.failed, h.handed, h.sale, h.price, h.rows = 0, time.Time{}, false, 0, 0, 0, nil
 }
 
 // handoverHanded reports whether the open project's scroll went to a
@@ -237,7 +254,7 @@ func (b *Brain) claimLive(now time.Time) bool {
 		return true
 	}
 	b.cfg.log.Info("recipe hand-over claim over", "id", c.claim, "traded", c.traded)
-	c.claim, c.customer, c.recipe, c.scroll, c.readyAt, c.traded, c.forced, c.pays = 0, 0, 0, 0, time.Time{}, false, false, 0
+	c.claim, c.customer, c.recipe, c.scroll, c.readyAt, c.traded, c.forced, c.pays, c.takes = 0, 0, 0, 0, time.Time{}, false, false, 0, nil
 	return false
 }
 
@@ -267,8 +284,8 @@ func (b *Brain) handoverClaim(now time.Time) bool {
 		if b.cfg.Market.claimHandover(e.id, self, town, now) {
 			c := &b.hand
 			c.claim, c.customer, c.recipe, c.scroll = e.id, e.customer, e.recipe, b.cfg.Travel.recipes[e.recipe].ScrollID
-			c.readyAt, c.traded, c.forced, c.pays = time.Time{}, false, false, e.price
-			b.cfg.log.Info("recipe hand-over claimed", "id", e.id, "recipe", e.recipe, "customer", e.customer, "price", e.price)
+			c.readyAt, c.traded, c.forced, c.pays, c.takes = time.Time{}, false, false, e.price, e.rows
+			b.cfg.log.Info("recipe hand-over claimed", "id", e.id, "recipe", e.recipe, "customer", e.customer, "price", e.price, "rows", len(e.rows))
 			return true
 		}
 	}
@@ -276,10 +293,14 @@ func (b *Brain) handoverClaim(now time.Time) bool {
 }
 
 // takesHandover reports whether the workshop would claim posted hand-over
-// e: a project's when it can register the scroll now (learnable), a
-// sale's when it buys the scroll (buysScroll) and the adena past its
-// workshop tier's floor pays the price.
+// e: a crafting one's when it takes its rows (takesCraft), a project's when
+// it can register the scroll now (learnable), a sale's when it buys the
+// scroll (buysScroll) and the adena past its workshop tier's floor pays the
+// price.
 func (b *Brain) takesHandover(e marketHandover) bool {
+	if len(e.rows) > 0 {
+		return b.takesCraft(e.rows)
+	}
 	if e.price <= 0 {
 		return b.learnable(e.recipe)
 	}
@@ -311,14 +332,15 @@ func (b *Brain) ruleHandoverStore(now time.Time) (Action, bool) {
 // marked ready on the board, for handoverWait or while the claimed
 // customer's trade is open; once the scroll came in, until its
 // registration ends (the book has the recipe, the scroll is gone or its
-// learning was refused), which makes the next session a workshop one.
+// learning was refused), which makes the next session a workshop one. A
+// crafting hand-over's rows have no registration to wait for.
 func (b *Brain) handoverHolds(now time.Time) bool {
 	c := &b.hand
 	if !b.handoverClaim(now) {
 		return false
 	}
 	if c.traded {
-		if c.forced {
+		if c.forced || c.takes != nil {
 			return false
 		}
 		if b.world.Recipes.Has(c.recipe) || b.carried(c.scroll) <= 0 || b.ws.refused[c.scroll] {
@@ -384,12 +406,19 @@ func (b *Brain) handoverTrade(now time.Time) (crafter, ok bool) {
 // claimed scroll in one row, and confirms once that row is in. In a sale
 // (#903) the crafter offers the price in one adena row, added first and
 // only from adena past its floor (salePays), and
-// the customer takes only that row, of at least its price. Anything else,
-// a timeout or a fight cancels the trade.
+// the customer takes only that row, of at least its price. A crafting
+// hand-over's sides are craftHandStep and craftTakeStep. Anything else, a
+// timeout or a fight cancels the trade.
 func (b *Brain) handoverStep(crafter bool, now time.Time) Action {
 	t, p := &b.world.Trade, &b.persona.Trade
 	if (p.Timeout > 0 && now.Sub(t.At) >= p.Timeout) || b.world.Self.InCombat {
 		return tradeCancelAction()
+	}
+	if crafter && b.hand.takes != nil {
+		return b.craftTakeStep(now)
+	}
+	if !crafter && b.hand.rows != nil {
+		return b.craftHandStep(now)
 	}
 	if crafter {
 		scroll, pays := b.hand.scroll, b.hand.pays
@@ -471,7 +500,14 @@ func (b *Brain) handoverEvent(ev Event, now time.Time) {
 		if crafter {
 			h.traded = true
 			b.cfg.Market.doneHandover(h.claim, self, now)
-			b.cfg.log.Info("recipe hand-over scroll received", "id", h.claim, "recipe", h.recipe, "paid", h.pays)
+			b.cfg.log.Info("recipe hand-over scroll received", "id", h.claim, "recipe", h.recipe, "paid", h.pays, "rows", len(h.takes))
+			return
+		}
+		if h.rows != nil {
+			b.cfg.Market.doneHandover(h.id, self, now)
+			b.craftAsideDone(h.rows)
+			b.cfg.log.Info("crafting hand-over handed", "id", h.id, "rows", len(h.rows))
+			b.dropHandover("handed")
 			return
 		}
 		if h.sale != 0 {

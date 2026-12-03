@@ -700,7 +700,7 @@ func (b *Brain) handle(batch []Event, now time.Time) error {
 		b.fareEvent(ev)
 		// Before Apply: a crafting hand-over's SendTradeDone is told by
 		// the trade.
-		b.craftGiveEvent(ev)
+		b.craftGiveEvent(ev, now)
 		// Before Apply: the bot's own Die clears the attackers table its
 		// killer is read from.
 		b.enteredDie = b.enteredDeadEvent(ev)

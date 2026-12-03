@@ -614,9 +614,10 @@ func (b *Brain) junk() map[int32]Item {
 // chain materials (projectKeeps), which so win over a valuable (D57 Q9);
 // the workshop chain's materials (chainKeeps); and the recipe scrolls kept
 // for a sale to a workshop (saleScroll, #903), which so go to no merchant,
-// buy store or valuables round.
+// buy store or valuables round; and the crafting items kept aside for a
+// later hand-over to a party's workshop (craftAside, #1020).
 func (b *Brain) keeps(id int32) bool {
-	return id == adenaID || slices.Contains(b.persona.Shop.Keep, id) || b.uses(id) || b.projectKeeps(id) || b.chainKeeps(id) || b.saleScroll(id)
+	return id == adenaID || slices.Contains(b.persona.Shop.Keep, id) || b.uses(id) || b.projectKeeps(id) || b.chainKeeps(id) || b.saleScroll(id) || b.craftAside(id)
 }
 
 // uses reports whether the bot keeps item template id for its own use:

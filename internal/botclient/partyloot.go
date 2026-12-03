@@ -20,12 +20,20 @@ import (
 // those items while the keeper was its mate (a spoiler's sweep, an item it
 // picked up before the keeper came in range, one the keeper gave up) it
 // hands to the workshop by one trade, price 0, when the party ends or the
-// workshop leaves it (rule "craftgive").
+// workshop leaves it (rule "craftgive"). A hand-over that does not settle
+// sets what it still owes aside (craftSetAside, #1020): no merchant, store,
+// stash or valuables round takes it (keeps), and a later town visit hands it
+// over by the market board, price 0 (postCraftHandover): the workshop claims
+// it in its town spell and takes those rows by trade as it takes a recipe
+// hand-over's scroll (handover.go).
 //
 // Pacing: at most craftGiveTries trade requests a hand-over, each sent
 // within inviteArrive of the keeper and its answer bounded by the server's
 // request expiry (tradeRequestTimeout), the whole hand-over by
 // craftGiveWait; one add a row and one confirm a side (the frame pacer).
+// The board hand-over keeps handover.go's bounds: one trade request per
+// claim, the board's post and claim TTLs, the workshop's handoverWait; at
+// most craftAsidePosts posts, none past craftAsideWait.
 // The server has no trade flood gate (network/floodprotector.go).
 
 const (
@@ -34,6 +42,14 @@ const (
 	craftGiveWait = 2 * time.Minute
 	// craftGiveTries is how many trade requests a hand-over sends.
 	craftGiveTries = 2
+	// craftAsideWait bounds how long a member keeps aside what a hand-over
+	// that did not settle left owed (craftSetAside), from that end: a
+	// workshop's hunt spell and town spell (WorkshopPersona, 30-60 and
+	// 20-40 minutes), so one of its town spells falls within it. A board
+	// hand-over of them that is live then runs on to the board's TTLs.
+	craftAsideWait = 2 * time.Hour
+	// craftAsidePosts is how many board hand-overs of them it posts.
+	craftAsidePosts = 2
 )
 
 // craftLoot is the bot's part in its party's crafting loot, as a member
@@ -62,6 +78,14 @@ type craftLoot struct {
 	until time.Time
 	sent  time.Time
 	tries int
+	// aside is what a hand-over that did not settle left owed to workshop
+	// asideTo, 0 for none (#1020): kept from every sale, stash and
+	// valuables round (keeps) until asideUntil, and past it while its board
+	// hand-over is live (postCraftHandover); posts counts those posted.
+	aside      map[int32]int32
+	asideTo    int32
+	asideUntil time.Time
+	posts      int
 }
 
 // craftItem reports whether template t is crafting-related: a recipe's
@@ -95,6 +119,7 @@ func (b *Brain) keepsCraft() bool {
 // member whose keeper left the party, or whose party ended, owes it what
 // it gained of the crafting items since it met it (craftOwed).
 func (b *Brain) keeperTick(now time.Time) {
+	b.craftAsideTick(now)
 	g, c, self := b.cfg.Ground, &b.ploot, b.world.Self.ObjectID
 	if b.keepsCraft() {
 		g.keep(self, now)
@@ -274,11 +299,11 @@ func (b *Brain) ruleCraftGive(now time.Time) (Action, bool) {
 		return Action{}, false
 	}
 	if !now.Before(c.until) {
-		b.craftGiveOver("timed out")
+		b.craftGiveOver("timed out", true, now)
 		return Action{}, false
 	}
 	if len(b.craftGiveLeft()) == 0 {
-		b.craftGiveOver("nothing left to hand")
+		b.craftGiveOver("nothing left to hand", false, now)
 		return Action{}, false
 	}
 	switch {
@@ -288,7 +313,7 @@ func (b *Brain) ruleCraftGive(now time.Time) (Action, bool) {
 		if now.Sub(c.sent) < tradeRequestTimeout {
 			return Action{}, true
 		}
-		b.craftGiveFailed("no answer")
+		b.craftGiveFailed("no answer", now)
 		return Action{}, c.to != 0
 	case w.Self.InCombat:
 		return Action{}, false
@@ -308,7 +333,7 @@ func (b *Brain) ruleCraftGive(now time.Time) (Action, bool) {
 	case st == walkArrived && seen:
 		return tradeRequestAction(c.to), true
 	}
-	b.craftGiveOver("the workshop out of sight")
+	b.craftGiveOver("the workshop out of sight", true, now)
 	return Action{}, false
 }
 
@@ -325,20 +350,24 @@ func (b *Brain) craftGiveLeft() map[int32]int32 {
 }
 
 // craftGiveFailed ends a request or a trade that did not hand the items
-// over: the next request follows while tries are left.
-func (b *Brain) craftGiveFailed(why string) {
+// over at now: the next request follows while tries are left.
+func (b *Brain) craftGiveFailed(why string, now time.Time) {
 	c := &b.ploot
 	c.sent = time.Time{}
 	if c.tries >= craftGiveTries {
-		b.craftGiveOver(why)
+		b.craftGiveOver(why, true, now)
 	}
 }
 
-// craftGiveOver ends the bot's hand-over for why.
-func (b *Brain) craftGiveOver(why string) {
+// craftGiveOver ends the bot's hand-over for why at now; one that failed
+// sets what it still owes aside for a later one (craftSetAside).
+func (b *Brain) craftGiveOver(why string, failed bool, now time.Time) {
 	c := &b.ploot
 	if c.to == 0 {
 		return
+	}
+	if failed {
+		b.craftSetAside(c.to, b.craftGiveLeft(), now)
 	}
 	b.cfg.Ground.endGive(b.world.Self.ObjectID)
 	b.log.Info("party loot: crafting hand-over over", "workshop", c.to, "why", why)
@@ -354,9 +383,9 @@ func (b *Brain) craftGiveSent(partner int32, now time.Time) {
 }
 
 // craftGiveEvent moves the giver's hand-over on with ev, before the world
-// applies it: a settled trade with its keeper ends it, an unsettled one or
-// a refusal of its request fails the request.
-func (b *Brain) craftGiveEvent(ev Event) {
+// applies it at now: a settled trade with its keeper ends it, an unsettled
+// one or a refusal of its request fails the request.
+func (b *Brain) craftGiveEvent(ev Event, now time.Time) {
 	c := &b.ploot
 	if c.to == 0 || c.sent.IsZero() {
 		return
@@ -367,13 +396,13 @@ func (b *Brain) craftGiveEvent(ev Event) {
 			return
 		}
 		if !e.Success {
-			b.craftGiveFailed("trade not settled")
+			b.craftGiveFailed("trade not settled", now)
 			return
 		}
-		b.craftGiveOver("handed")
+		b.craftGiveOver("handed", false, now)
 	case SystemMessage:
 		if !b.world.Trade.Open() && tradeRequestRefusals[e.ID] {
-			b.craftGiveFailed("request refused")
+			b.craftGiveFailed("request refused", now)
 		}
 	}
 }
@@ -431,26 +460,232 @@ func (b *Brain) craftGiveStep(giver bool, now time.Time) Action {
 	if t.OwnOk || t.confirmed {
 		return Action{}
 	}
-	if t.added > len(t.Own) {
-		return Action{} // the last add is not in yet
-	}
-	left := b.craftGiveLeft()
-	for _, it := range t.Own {
-		left[it.TemplateID] -= it.Count
-	}
-	for _, row := range t.Offerable {
-		if n := min(left[row.TemplateID], row.Count); n > 0 && !slices.ContainsFunc(t.Own, func(o TradeItem) bool { return o.ObjectID == row.ObjectID }) {
-			if t.OtherOk {
-				return tradeCancelAction()
-			}
-			return addTradeItemAction(TradeItem{ObjectID: row.ObjectID, TemplateID: row.TemplateID, Count: n, SubCategory: row.SubCategory})
-		}
+	if a, ok := b.craftGiveAdd(b.craftGiveLeft()); ok {
+		return a
 	}
 	if len(t.Own) == 0 {
 		return tradeCancelAction()
 	}
 	if !b.inTradeRange(t.PartnerID, now) {
 		return b.fareCloser(t.PartnerID, now)
+	}
+	return tradeConfirmAction()
+}
+
+// craftGiveAdd is a giver's next add of left, what it hands over by
+// template, which it spends: none while its last add is not in yet, else
+// the add of an offerable row its offer still lacks (a cancel once the
+// partner confirmed: the server refuses an add then); ok false once it
+// lacks nothing it could add.
+func (b *Brain) craftGiveAdd(left map[int32]int32) (Action, bool) {
+	t := &b.world.Trade
+	if t.added > len(t.Own) {
+		return Action{}, true
+	}
+	for _, it := range t.Own {
+		left[it.TemplateID] -= it.Count
+	}
+	for _, row := range t.Offerable {
+		if n := min(left[row.TemplateID], row.Count); n > 0 && !slices.ContainsFunc(t.Own, func(o TradeItem) bool { return o.ObjectID == row.ObjectID }) {
+			if t.OtherOk {
+				return tradeCancelAction(), true
+			}
+			return addTradeItemAction(TradeItem{ObjectID: row.ObjectID, TemplateID: row.TemplateID, Count: n, SubCategory: row.SubCategory}), true
+		}
+	}
+	return Action{}, false
+}
+
+// craftSetAside keeps left, what a hand-over to workshop to that did not
+// settle still owes it, aside from now until craftAsideWait (#1020): added
+// to what the bot keeps aside for that workshop, in place of what it kept
+// for another, whose items go back to the bot's own policy.
+func (b *Brain) craftSetAside(to int32, left map[int32]int32, now time.Time) {
+	if len(left) == 0 {
+		return
+	}
+	c := &b.ploot
+	if c.asideTo != to {
+		if c.asideTo != 0 {
+			b.log.Info("party loot: crafting items kept for an earlier workshop released", "workshop", c.asideTo, "items", len(c.aside))
+		}
+		c.aside, c.asideTo = make(map[int32]int32), to
+	}
+	for t, n := range left {
+		c.aside[t] += n
+	}
+	c.asideUntil, c.posts = now.Add(craftAsideWait), 0
+	b.log.Info("party loot: crafting items kept aside for a later hand-over", "workshop", to, "items", len(c.aside))
+}
+
+// craftAside reports whether the bot keeps template t aside for a later
+// hand-over to a workshop: keeps holds it.
+func (b *Brain) craftAside(t int32) bool {
+	return b.ploot.aside[t] > 0
+}
+
+// craftAsideTick bounds what the bot keeps aside at now by what it carries,
+// and ends the keep once nothing is left, or, while no board hand-over of it
+// is live, past craftAsideWait or craftAsidePosts posts.
+func (b *Brain) craftAsideTick(now time.Time) {
+	c := &b.ploot
+	if c.asideTo == 0 {
+		return
+	}
+	for t, n := range c.aside {
+		if n = min(n, b.carried(t)); n > 0 {
+			c.aside[t] = n
+		} else {
+			delete(c.aside, t)
+		}
+	}
+	switch {
+	case len(c.aside) == 0:
+		b.craftAsideEnd("nothing left")
+	case b.hand.rows != nil:
+		// Its board hand-over is live: the board's TTLs bound it.
+	case !now.Before(c.asideUntil):
+		b.craftAsideEnd("timed out")
+	case c.posts >= craftAsidePosts:
+		b.craftAsideEnd("posts spent")
+	}
+}
+
+// craftAsideEnd ends the keep for why: what is left goes back to the bot's
+// own policy.
+func (b *Brain) craftAsideEnd(why string) {
+	c := &b.ploot
+	b.log.Info("party loot: crafting items no longer kept aside", "workshop", c.asideTo, "why", why, "items", len(c.aside))
+	c.aside, c.asideTo, c.asideUntil, c.posts = nil, 0, time.Time{}, 0
+}
+
+// craftAsideDone takes rows, handed over by the board, off what the bot
+// keeps aside.
+func (b *Brain) craftAsideDone(rows []buyRow) {
+	c := &b.ploot
+	for _, r := range rows {
+		if c.aside[r.Item] -= r.Count; c.aside[r.Item] <= 0 {
+			delete(c.aside, r.Item)
+		}
+	}
+	if c.asideTo != 0 && len(c.aside) == 0 {
+		b.craftAsideEnd("handed")
+	}
+}
+
+// postCraftHandover posts a board hand-over of what the bot keeps aside
+// once per town visit (handoverRun.post), price 0, naming its workshop as
+// the only claimant, and reports whether it did: the bot in a town of the
+// board where that workshop has a listing (its town spell there), within
+// craftAsideWait and craftAsidePosts. The rows are what it keeps aside and
+// carries, by template.
+func (b *Brain) postCraftHandover(now time.Time) bool {
+	h, c := &b.hand, &b.ploot
+	if !h.post || c.asideTo == 0 || c.posts >= craftAsidePosts || !now.Before(c.asideUntil) {
+		return false
+	}
+	town, ok := b.boardTown(now)
+	if !ok || !slices.ContainsFunc(b.readBoard(now).listings, func(l marketListing) bool { return l.owner == c.asideTo && l.town == town }) {
+		return false
+	}
+	var rows []buyRow
+	for _, t := range slices.Sorted(maps.Keys(c.aside)) {
+		if n := min(c.aside[t], b.carried(t)); n > 0 {
+			rows = append(rows, buyRow{Item: t, Count: n})
+		}
+	}
+	if len(rows) == 0 {
+		return false
+	}
+	c.posts++
+	id := b.cfg.Market.postCraftHandover(b.world.Self.ObjectID, c.asideTo, town, rows, now)
+	h.post, h.id, h.sent, h.failed, h.handed, h.sale, h.price, h.rows = false, id, time.Time{}, false, 0, 0, 0, rows
+	b.cfg.log.Info("crafting hand-over posted", "id", id, "workshop", c.asideTo, "town", town, "rows", len(rows))
+	return true
+}
+
+// craftAsideStands reports whether the bot's crafting hand-over e still
+// stands on its side: it names the workshop the bot keeps the items aside
+// for, and the bot carries every row.
+func (b *Brain) craftAsideStands(e marketHandover) bool {
+	if c := &b.ploot; c.asideTo == 0 || !slices.Contains(e.crafters, c.asideTo) {
+		return false
+	}
+	for _, r := range b.hand.rows {
+		if b.carried(r.Item) < r.Count {
+			return false
+		}
+	}
+	return true
+}
+
+// takesCraft reports whether the workshop would claim a crafting
+// hand-over of rows: crafting items only, which keep it under the
+// half-speed band (loadFits).
+func (b *Brain) takesCraft(rows []buyRow) bool {
+	for _, r := range rows {
+		if !b.craftItem(r.Item) {
+			return false
+		}
+	}
+	return b.loadFits(rows...)
+}
+
+// craftHandStep is the customer's next move in a crafting hand-over's
+// trade: it adds its rows (craftGiveAdd), takes nothing, and confirms after
+// the workshop did, within range.
+func (b *Brain) craftHandStep(now time.Time) Action {
+	t := &b.world.Trade
+	if len(t.Other) > 0 {
+		return tradeCancelAction()
+	}
+	if t.OwnOk || t.confirmed {
+		return Action{}
+	}
+	left := make(map[int32]int32, len(b.hand.rows))
+	for _, r := range b.hand.rows {
+		left[r.Item] += r.Count
+	}
+	if a, ok := b.craftGiveAdd(left); ok {
+		return a
+	}
+	if len(t.Own) == 0 {
+		return tradeCancelAction()
+	}
+	if !t.OtherOk || !b.inTradeRange(t.PartnerID, now) {
+		return Action{}
+	}
+	return tradeConfirmAction()
+}
+
+// craftTakeStep is the workshop's next move in a claimed crafting
+// hand-over's trade: it offers nothing, takes no item or count past the
+// claim's rows, and confirms once every row is in, within range, while
+// they keep it under the half-speed band.
+func (b *Brain) craftTakeStep(now time.Time) Action {
+	t := &b.world.Trade
+	if len(t.Own) > 0 {
+		return tradeCancelAction()
+	}
+	need := make(map[int32]int32, len(b.hand.takes))
+	for _, r := range b.hand.takes {
+		need[r.Item] += r.Count
+	}
+	for _, it := range t.Other {
+		if need[it.TemplateID] -= it.Count; need[it.TemplateID] < 0 {
+			return tradeCancelAction()
+		}
+	}
+	for _, n := range need {
+		if n > 0 {
+			return Action{}
+		}
+	}
+	if t.OwnOk || t.confirmed || !b.inTradeRange(t.PartnerID, now) {
+		return Action{}
+	}
+	if !b.loadFits(b.hand.takes...) {
+		return tradeCancelAction()
 	}
 	return tradeConfirmAction()
 }
