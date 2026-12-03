@@ -50,15 +50,20 @@ func (b *Brain) partyTrip() bool {
 // player's party (playerLed, #941) answers its leader's trip the same way,
 // but never leaves over it: short of the fee or with karma it whispers its
 // leader once and waits out the loss (cannotFollowTrip), and no way back
-// is asked of it. Any other teleport of the leader is left to its loss
-// (leaderEvent).
+// is asked of it. A join member's gatekeeper trip of its own ends first
+// (endJoinTrip); any other trip on keeps the member on it. Any other
+// teleport of the leader is left to its loss (leaderEvent).
 func (b *Brain) partyTripEvent(ev Event, now time.Time) {
 	e, ok := ev.(TeleportToLocation)
 	l, w := b.cfg.link, b.world
-	if !ok || e.Fast || b.cfg.Travel == nil || e.ObjectID != w.Party.LeaderID || b.trip.v.active() {
+	if !ok || e.Fast || b.cfg.Travel == nil || e.ObjectID != w.Party.LeaderID {
 		return
 	}
-	bot := l != nil && l.party.Kind == CommandJoin && b.inBotParty() && !b.leading()
+	b.endJoinTrip(now)
+	if b.trip.v.active() {
+		return
+	}
+	bot := b.botJoinMember()
 	if !bot && !b.playerLed() {
 		return
 	}
@@ -90,6 +95,30 @@ func (b *Brain) partyTripEvent(ev Event, now time.Time) {
 	tr := &b.trip
 	tr.v = npcVisit{npcID: g.npcID, at: g.at}
 	tr.step, tr.gk, tr.dest, tr.onward, tr.follow = tripTalk, gi, d, 0, true
+}
+
+// botJoinMember reports whether the bot is a join member of its bot party
+// (CommandJoin, inBotParty), not its leader.
+func (b *Brain) botJoinMember() bool {
+	l := b.cfg.link
+	return l != nil && l.party.Kind == CommandJoin && b.inBotParty() && !b.leading()
+}
+
+// endJoinTrip ends a gatekeeper trip of the bot's own (ownTrip) once it is
+// a join member of its bot party (botJoinMember, #1024), in its leader's
+// town as in another, as a player's party member's ends (endOwnVisits): one
+// it planned before it joined (a member claims no spot). Rule "follow" runs
+// above rule "travel", so left on it would never end, and would bar its
+// leader's gatekeeper trip (partyTripEvent), the trip to its leader's town
+// (tripToBotLeader) and its stranding (partyStrandTick, stranded). It runs
+// ahead of the rules each turn (decide) and ahead of partyTripEvent's
+// answer, so a leader jumping before the member's next turn is followed.
+// No NPC is shunned for it.
+func (b *Brain) endJoinTrip(now time.Time) {
+	if b.botJoinMember() && b.ownTrip() {
+		b.log.Info("party: a bot party member ends its own gatekeeper trip")
+		b.trip.end(now, 0)
+	}
 }
 
 // tripTaken finds the gatekeeper trip a jump from from to to took: the
@@ -195,8 +224,8 @@ func (b *Brain) memberAway(now time.Time) bool {
 // town is out of that reach too, and its leader is not lost (a teleport the
 // member answers under rule "leader"), the member not carried (its leader
 // takes it, #946) nor on a supply or arena trip. A gatekeeper trip of its
-// own still on (one it planned before it joined: a member claims no spot)
-// ends first, as a player's party member's does (endOwnVisits). The trip is
+// own (one it planned before it joined: a member claims no spot) ended on
+// joining (endJoinTrip); within Travel.Gap of that end it waits. The trip is
 // the leader's gatekeeper trip to the member's rules (travelTrip.follow):
 // rules "leader" and "follow" leave it to rule "travel", which lands it
 // there, and rule "follow" walks it to its leader from the landing. No path
@@ -227,10 +256,6 @@ func (b *Brain) tripToBotLeader(now time.Time) {
 	here, ok := b.locate(from)
 	if !ok {
 		return
-	}
-	if tr.v.active() {
-		b.log.Info("party: a bot party member ends its own gatekeeper trip")
-		tr.end(now, 0)
 	}
 	if tr.onward == 0 && !tr.endedAt.IsZero() && now.Sub(tr.endedAt) < b.persona.Travel.Gap {
 		return
