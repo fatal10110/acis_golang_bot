@@ -75,8 +75,9 @@ func TestStatusPaidTowns(t *testing.T) {
 // "Joining from another town"): it takes the gatekeeper trip there under
 // rule "travel" as its leader's trip, and keeps its slot on landing; with
 // no trip its adena pays, no way back from there, past MaxPrice or with
-// karma it leaves the party
-// at once (slot cleared "left"); a leader in its own town takes no trip.
+// karma it leaves the party at once (slot cleared "left"); a leader in its
+// own town, in sight or in its walking reach takes no trip, nor does a
+// member whose leader is lost or that is carried.
 func TestPartyBotLeaderTown(t *testing.T) {
 	now := at(time.Minute)
 	tests := []struct {
@@ -84,8 +85,9 @@ func TestPartyBotLeaderTown(t *testing.T) {
 		adena int32
 		lead  Point
 		edit  func(b *Brain)
-		// trip: the member plans the trip; left: it leaves the party.
-		trip, left bool
+		// seen: the leader is in sight; trip: the member plans the trip;
+		// left: it leaves the party.
+		seen, trip, left bool
 	}{
 		{name: "paid trip", adena: 5000, lead: Point{X: travelDest + 30}, trip: true},
 		{name: "short of the fare", adena: 999, lead: Point{X: travelDest + 30}, left: true},
@@ -93,10 +95,19 @@ func TestPartyBotLeaderTown(t *testing.T) {
 		{name: "past MaxPrice", adena: 5000, lead: Point{X: travelDest + 30}, edit: func(b *Brain) { b.persona.Travel.MaxPrice = 500 }, left: true},
 		{name: "karma", adena: 5000, lead: Point{X: travelDest + 30}, edit: func(b *Brain) { b.world.Self.Karma = 100 }, left: true},
 		{name: "leader by its own town", adena: 5000, lead: Point{X: 300}},
+		// Leader past the line between the towns' cells, nearer the town
+		// across the wall, but in the member's walking reach.
+		{name: "leader in walking reach by another town", adena: 5000, lead: Point{X: 6000}, edit: func(b *Brain) { b.persona.Spots.MaxTravel = 7000 }},
+		{name: "leader in sight by another town", adena: 5000, lead: Point{X: 6000}, seen: true, edit: func(b *Brain) { b.persona.Spots.MaxTravel = 3000 }},
+		{name: "leader lost", adena: 5000, lead: Point{X: travelDest + 30}, edit: func(b *Brain) { b.lead.lost = now }},
+		{name: "carried", adena: 5000, lead: Point{X: travelDest + 30}, edit: func(b *Brain) { b.partyStrand.carried = true }},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			b := botMemberAway(t, tt.adena, tt.lead, now)
+			if tt.seen {
+				handleAt(t, b, now, CharInfo{ObjectID: slotLeaderID, Name: "Leader", Pos: tt.lead, RunSpeed: 100, WalkSpeed: 50, Running: true})
+			}
 			if tt.edit != nil {
 				tt.edit(b)
 			}

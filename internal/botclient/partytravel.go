@@ -189,8 +189,10 @@ func (b *Brain) memberAway(now time.Time) bool {
 // party to the town nearest its leader (#995, docs/parties/members.md,
 // "Joining from another town"): a healer the organizer seated with a leader
 // of another town joins from where it stands. The leader's place is its
-// party window's (mateAt); the trip is planned while that town is out of the
-// member's walking reach (onFoot) and its leader is not lost (a teleport the
+// party window's (mateAt); the trip is planned while the leader is out of
+// sight and out of the member's walking reach (onFoot), so a member walking
+// with its leader across the line between two towns' cells takes none, the
+// town is out of that reach too, and its leader is not lost (a teleport the
 // member answers under rule "leader"), the member not carried (its leader
 // takes it, #946) nor on a supply or arena trip. A gatekeeper trip of its
 // own still on (one it planned before it joined: a member claims no spot)
@@ -210,11 +212,14 @@ func (b *Brain) tripToBotLeader(now time.Time) {
 		tr.follow || b.supplyTrip.active() || b.pvp.arena.active() || b.partyStrand.carried || !b.lead.lost.IsZero() {
 		return
 	}
-	at, _, ok := b.mateAt(b.world.Party.LeaderID, now)
-	if !ok {
+	at, seen, ok := b.mateAt(b.world.Party.LeaderID, now)
+	if !ok || seen {
 		return
 	}
 	from := b.world.Self.Position(now)
+	if b.onFoot(from, at) {
+		return
+	}
 	t, near := b.nearestTown(at), b.nearestTown(from)
 	if t == nil || near == nil || *t == *near || b.onFoot(from, *t) {
 		return

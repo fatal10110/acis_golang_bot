@@ -84,8 +84,9 @@ Members also start fights (`party_pull.go`):
 A healer the organizer seats with a leader of another town (#995,
 [composition](composition.md#grouping)) joins from where it stands: the server's invitation asks
 no distance (`network/party.go` `requestJoinParty`). In the party, a `join` member of its bot party
-whose leader's reported place (`mateAt`: in sight, else `PartyMemberPosition`) lies by a town other
-than its own, out of its walking reach (`onFoot`), takes the gatekeeper trip there
+whose leader is out of sight and out of its walking reach (`onFoot` to the leader's
+`PartyMemberPosition`), by a town other than its own and out of that reach too, takes the gatekeeper
+trip there
 (`tripToBotLeader`, `partytravel.go`): `planPath` to that town within `storeTownRadius`, the fares
 within `Travel.MaxPrice` and the adena carried, as the leader's gatekeeper trip
 (`travelTrip.follow`): rules `leader` and `follow` leave it to rule `travel`, and once landed rule
@@ -227,7 +228,8 @@ or the dropped `withdraw` flag, each resetting the watch
 - `TestPartyBotLeaderTown` (#995): a `join` member whose leader is reported by another town out of
   its walking reach takes the trip there under rule `travel`, landed it keeps its slot and takes
   no trip again; short of the fare, with no way back, past `MaxPrice` or with karma: slot cleared
-  `left`; a leader by its own town: no trip. `TestPartyBotLeaderTownOwnTrip`: its own trip still
+  `left`; a leader by its own town, in sight or in its walking reach by another town, a lost
+  leader or a carried member: no trip. `TestPartyBotLeaderTownOwnTrip`: its own trip still
   on ends, and `Travel.Gap` later it takes the trip. `TestPartyBotLeaderTownRefused`: refused, slot cleared
   `left`, withdrawal, no whisper or `/unstuck`. `TestStatusPaidTowns`: `Status.PaidTowns` holds the
   town whose fare and way back the adena pays, none short of either, past `MaxPrice` or with
