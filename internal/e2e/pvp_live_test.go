@@ -669,8 +669,9 @@ func TestLivePvPHealer(t *testing.T) {
 	// pvpPress, at most once per pvpPress (one frame in 3 s, far under the
 	// frame limit), until the leader turns on the client; from then the
 	// client presses its own melee attack on the leader the same way, at
-	// most once per pvpClientPress (under one frame a second): the GM's fists (about 5 a hit) never got through the leader's CP, which
-	// a player's hits wear down first (the tenth live run: 112 damage, HP
+	// most once per pvpClientPress (under one frame a second): the GM's
+	// fists (about 5 a hit) never got through the leader's CP, which a
+	// player's hits wear down first (the tenth live run: 112 damage, HP
 	// never under full), and the leader hitting the client, who has no
 	// karma, keeps it flagged, where its hits on the GM, who has, do not
 	// (character_pvpflag.go). The GM's admin heal, which touches no flag,
