@@ -283,7 +283,7 @@ func TestPostCraftHandoverGate(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			r := NewStoreRegistry([]Point{{}, far}, 4, 0)
+			r := NewStoreRegistry([]Point{{}, far}, nil, 4, 0)
 			if tt.listing != nil {
 				claim, ok := r.claim(*tt.listing, true)
 				if !ok || !r.publish(claim, marketListing{kind: storeManufacture, owner: selfID, createItem: 1}, t0) {

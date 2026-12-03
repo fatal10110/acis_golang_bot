@@ -42,13 +42,22 @@ type marketBoard struct {
 	// object id; claims are the bots' claims on them, by bot and item.
 	wants  map[int32][]wantPiece
 	claims map[wantKey]wantClaim
-	nextID int
+	// nextGrade are each customer's next-grade pieces, projects each bot's
+	// recipe project's drop-only ingredients and stock each workshop's
+	// craft stock, by object id (DH3, docs/demand-hunts.md). Only the
+	// ledger reads them (ledgerInput): no brain's view holds them, so a
+	// change of them moves no version.
+	nextGrade map[int32][]gradePiece
+	projects  map[int32][]wantPiece
+	stock     map[int32][]stockCount
+	nextID    int
 }
 
 func newMarketBoard() marketBoard {
 	return marketBoard{
 		listings: make(map[int]marketListing), demand: make(map[int32][]demandPiece), handovers: make(map[int]marketHandover), roster: make(map[int32]rosterEntry),
 		wants: make(map[int32][]wantPiece), claims: make(map[wantKey]wantClaim),
+		nextGrade: make(map[int32][]gradePiece), projects: make(map[int32][]wantPiece), stock: make(map[int32][]stockCount),
 	}
 }
 
@@ -152,6 +161,27 @@ type demandPiece struct {
 type wantPiece struct {
 	item, units int32
 	price       int64
+}
+
+// gradePiece is a piece of a customer's next grade (DH3,
+// Brain.gradePieces): most is its reference price, pays most bounded by the
+// adena the customer holds past its gear tier's floor.
+type gradePiece struct {
+	item       int32
+	most, pays int64
+}
+
+// marketGrade is a next-grade piece of customer.
+type marketGrade struct {
+	customer int32
+	gradePiece
+}
+
+// stockCount is count units of a craft item a workshop holds, carried or
+// in its private warehouse (Brain.stockCounts).
+type stockCount struct {
+	item  int32
+	count int64
 }
 
 // marketWant is a want of workshop owner.
@@ -546,6 +576,9 @@ func (r *StoreRegistry) leave(bot int32) {
 	delete(b.wants, bot)
 	maps.DeleteFunc(b.handovers, func(_ int, h marketHandover) bool { return h.customer == bot || h.crafter == bot })
 	maps.DeleteFunc(b.claims, func(k wantKey, _ wantClaim) bool { return k.bot == bot })
+	delete(b.nextGrade, bot)
+	delete(b.projects, bot)
+	delete(b.stock, bot)
 	if len(b.listings)+len(b.demand)+len(b.handovers)+len(b.roster)+len(b.wants)+len(b.claims) != n {
 		b.version++
 	}
@@ -566,10 +599,15 @@ func (r *StoreRegistry) snapshot(since uint64, now time.Time) (marketView, bool)
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.expireLocked(now)
-	b := &r.board
-	if b.version == since {
+	if r.board.version == since {
 		return marketView{}, false
 	}
+	return r.viewLocked(), true
+}
+
+// viewLocked is a copy of the board. r.mu must be held.
+func (r *StoreRegistry) viewLocked() marketView {
+	b := &r.board
 	v := marketView{version: b.version}
 	for _, claim := range slices.Sorted(maps.Keys(b.listings)) {
 		v.listings = append(v.listings, b.listings[claim].clone())
@@ -595,7 +633,65 @@ func (r *StoreRegistry) snapshot(since uint64, now time.Time) (marketView, bool)
 		v.claims = append(v.claims, c)
 	}
 	slices.SortFunc(v.claims, func(x, y wantClaim) int { return cmp.Or(cmp.Compare(x.item, y.item), cmp.Compare(x.bot, y.bot)) })
-	return v, true
+	return v
+}
+
+// ledgerInput copies the board at now as the ledger reads it: the view, the
+// next-grade and project pieces by owner and the workshops' combined stock.
+func (r *StoreRegistry) ledgerInput(now time.Time) ledgerInput {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.expireLocked(now)
+	b := &r.board
+	in := ledgerInput{marketView: r.viewLocked(), stock: make(map[int32]int64)}
+	for _, c := range slices.Sorted(maps.Keys(b.nextGrade)) {
+		for _, p := range b.nextGrade[c] {
+			in.grade = append(in.grade, marketGrade{customer: c, gradePiece: p})
+		}
+	}
+	for _, o := range slices.Sorted(maps.Keys(b.projects)) {
+		for _, p := range b.projects[o] {
+			in.projects = append(in.projects, marketWant{owner: o, wantPiece: p})
+		}
+	}
+	for _, st := range b.stock {
+		for _, c := range st {
+			in.stock[c.item] += c.count
+		}
+	}
+	return in
+}
+
+// setNextGrade sets customer's next-grade pieces, none removing them (DH3).
+func (r *StoreRegistry) setNextGrade(customer int32, pieces []gradePiece) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	putPieces(r.board.nextGrade, customer, pieces)
+}
+
+// setProjects sets the drop-only ingredients of owner's recipe project,
+// none removing them (DH3).
+func (r *StoreRegistry) setProjects(owner int32, pieces []wantPiece) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	putPieces(r.board.projects, owner, pieces)
+}
+
+// setStock sets workshop owner's craft stock, none removing it (DH3).
+func (r *StoreRegistry) setStock(owner int32, stock []stockCount) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	putPieces(r.board.stock, owner, stock)
+}
+
+// putPieces sets owner's pieces in m to a copy of pieces, none removing
+// them. The registry's mu must be held.
+func putPieces[T any](m map[int32][]T, owner int32, pieces []T) {
+	if len(pieces) == 0 {
+		delete(m, owner)
+		return
+	}
+	m[owner] = slices.Clone(pieces)
 }
 
 // expireLocked drops the hand-overs whose post or claim ended by now, and

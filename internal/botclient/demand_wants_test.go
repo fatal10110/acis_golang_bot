@@ -26,7 +26,7 @@ func TestWorkshopBoardWants(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			b := newHuntBrain(t, nil, huntSpots()...)
-			r := NewStoreRegistry(nil, 5, 150)
+			r := NewStoreRegistry(nil, nil, 5, 150)
 			b.cfg.Market = r
 			if tt.learned {
 				b.world.Recipes.Dwarven = []int32{huntPlateRcp}

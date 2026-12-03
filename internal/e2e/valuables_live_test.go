@@ -248,7 +248,7 @@ func TestLiveValuablesRelease(t *testing.T) {
 func valuablesMerchant(t *testing.T, ctx context.Context, tg *Target, gm *GMClient, account string, tune func(*botclient.ValuablePolicy)) *farmer {
 	t.Helper()
 	travel := travelMap(t, tg)
-	stores := botclient.NewStoreRegistry(travel.Towns(), storesPerTown, storeSpacing)
+	stores := botclient.NewStoreRegistry(travel.Towns(), travel, storesPerTown, storeSpacing)
 	f := runWatched(t, ctx, tg, account, botSetup{
 		class: &botclient.HumanMystic,
 		persona: func() botclient.Persona {

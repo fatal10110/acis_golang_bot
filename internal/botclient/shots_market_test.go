@@ -29,7 +29,7 @@ func TestShotFactorMarket(t *testing.T) {
 			b := newShotBrain(t, classHumanFight, false, wielded(1, ngSword), shotStack(10, soulshotNoGrade, 500))
 			b.cfg.Travel.prices = map[int32]int32{dSoulshot: 10, dSpiritshot: 18}
 			b.persona.Market.MaxOverReference, b.persona.Market.ListingTTL = 150, 30*time.Minute
-			r := NewStoreRegistry([]Point{{}}, 5, 150)
+			r := NewStoreRegistry([]Point{{}}, nil, 5, 150)
 			b.cfg.Market = r
 			if tt.rows != nil {
 				claim, ok := r.claim(Point{}, false)

@@ -225,3 +225,74 @@ bot's brain. No packet is sent and no flag is added.
   inspect fields.
 - `TestWorkshopInspectionHunt`: the recipe worth, capped and not, and the hunt wants and targets.
 - `TestHandlerMarketGauges`, `TestMarketGauges`: the `market` entry with and without a source.
+
+## DH3: the demand ledger
+
+DH3 (#1056) sums the board's demand into one ledger, follows each item to its source and takes
+the supply off. It sends no packet and adds no flag; with no registry (no `-store`) there is no
+ledger and every reader takes that as empty.
+
+- **Ownership.** `NewStoreRegistry` takes the travel map and indexes it once, read-only after
+  (`ledgerIndex`: the recipe making each product, the monsters dropping or spoiling each item, the
+  cheapest set and weapon of each grade and kind). The `cmd/bots` wiring starts one goroutine per
+  registry (`startLedger`, `StoreRegistry.RunLedger`) and its cleanup stops and joins it first.
+  It builds the ledger at once, then every `demandGap` (1 min) on the injected clock, whatever the
+  board's version does. A build copies the board under the registry's mutex (`ledgerInput`) and
+  works outside it, then publishes the result through an `atomic.Pointer[Ledger]`. A `Ledger` is
+  never changed once built: readers (`StoreRegistry.Ledger`, nil before the first build) share it.
+- **Input.** On the board, with units:
+  - the customers' demand pieces (DH1) and the workshops' wants (DH1);
+  - the open recipe project's drop-only ingredients (`projectPieces`): the lacking units not come
+    since the plan, at the reference price bounded by the adena past the project tier's floor;
+  - the customers' next-grade pieces (`gradePieces`, below);
+  - the listings' sell rows, and found want claims (one unit each, held on the way to a sale);
+  - the online workshops' books (roster entries) and craft stock (`publishStock`: carried craft
+    stock and private warehouse craft items, every `demandGap` when it changed, while rostered).
+
+  Next-grade pieces, project ingredients and stock are in fields of their own, read only by the
+  ledger: no brain's view copies them, so a change of them moves no board version.
+- **Next-grade pieces.** A customer (not a workshop) publishes, at the grade above its Expertise
+  within `GearPolicy.MaxGrade`, the pieces of one armor set and one weapon, by its own selector
+  (not `gearPlan`): the cheapest set, by the sum of its pieces' reference prices, whose chest is
+  its class's armor kind (its shield only for a class that wears one), and the cheapest weapon of
+  its class's first weapon type, else the type it wields. A piece goes only when it has a
+  reference price and a spawned merchant does not sell it but a drop, a spoil or a recipe makes
+  it. Each carries `most`, its reference price, and `pays`, `most` bounded by the adena past its
+  gear tier's floor (DH6 sells by it). `workshopGear`, the crystallize and buy-gear skips,
+  `askedShot` and the manufacture rows read only the demand pieces, so a no-grade customer's
+  next-grade D pieces never stop a workshop crystallizing D gear.
+- **The ledger.** Per item: its source, the bots wanting it (`Customers`), `Units`, `Supply`,
+  `Outstanding` and `Worth` a unit (the highest price posted, else the reference price), its
+  recipe when crafted and its monsters. The posted demand is supplied first by the workshops'
+  stock, then by the listings and found claims; what is left is followed by source, the first
+  that holds:
+  - **bought** (a spawned merchant sells it) and **crystallized** (Crystal D, #981): stop;
+  - **crafted** (the lowest-level recipe making it): its recipe scroll while no online workshop
+    learned the recipe, one unit worth the outstanding product units times the product's worth;
+    and its chain's materials the workshops' stock lacks (`craftplan.Shortfall` of the crafts the
+    outstanding units take, with the workshops' books, highest Create Item level and the stock
+    left), each supplied by the listings left and followed again;
+  - **dropped** or **spoiled**: stop, with the monsters that give it.
+
+  An item already on the chain (a cycle) adds nothing. Items rank by outstanding worth. Worth is
+  for ranking and display: what a bot hunts an item at is the price a buyer posted (D59, DH4).
+- **`GET /api/demand`.** `{"enabled": false}` without a registry. Otherwise `enabled`, `built`
+  (left out before the first build), `items` (all of them) and `top`: the first 50 by outstanding
+  worth, each with `id`, `name`, `source`, `customers`, `units`, `supply`, `outstanding`, `worth`,
+  `recipe` (a crafted one's) and `monsters`.
+
+### Tests
+
+- `TestLedgerBuild`: Soulshot D asked by three customers with no learned workshop wants scroll
+  1804, Crystal D crystallized and Soul Ore bought; a listing of 100 shots takes 100 off; stock
+  and a found claim supply, a learned recipe wants no scroll; a learned recipe follows only its
+  lacking materials; a drop-only set piece maps to its monsters; a cycle stops; wants and
+  projects add up.
+- `TestLedgerRun`, `TestStartLedger`: the goroutine builds at once and then once a `demandGap`,
+  not on a board change, and stops with its context; the wiring's stop joins it.
+- `TestLedgerBoard`, `TestLedgerPublishStock`, `TestLedgerProjectPieces`: the ledger-only fields
+  move no version, reach the ledger's input and go with the bot; the stock and project pieces.
+- `TestLedgerNextGrade`: a level 38 fighter's next-grade pieces are the C set's and a C sword,
+  reach the ledger, and leave `workshopGear`, the crystallize skip and `askedShot` unchanged; a
+  no-grade customer's D pieces do not stop crystallizing D gear.
+- `TestDemandRoute`: the route with a ledger, an empty registry and none.

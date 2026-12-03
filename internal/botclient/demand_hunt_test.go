@@ -55,7 +55,7 @@ func newDemandBrain(t *testing.T, level int32, spots ...datapack.Spot) *Brain {
 	m.killValues = map[int32]float64{dhBandMob: 100, dhTurek: 1}
 	b.persona.Workshop = WorkshopPolicy{}
 	b.persona.Project.SellScrolls, b.persona.Project.SellGrade = true, 1
-	r := NewStoreRegistry(nil, 5, 150)
+	r := NewStoreRegistry(nil, nil, 5, 150)
 	b.cfg.Market = r
 	r.setWants(dhWorkshop, []wantPiece{{item: dhScroll, units: 1, price: dhPrice}})
 	return b
@@ -310,7 +310,7 @@ func TestDemandTrippedFind(t *testing.T) {
 // an unrenewed claim expires after its TTL, a renewed one stays, and a
 // bot's stop (leave) takes its claims and wants off.
 func TestWantClaims(t *testing.T) {
-	r := NewStoreRegistry(nil, 5, 150)
+	r := NewStoreRegistry(nil, nil, 5, 150)
 	r.setWants(dhWorkshop, []wantPiece{{item: dhScroll, units: 1, price: dhPrice}})
 	const a, b, c int32 = 1, 2, 3
 	if !r.claimWant(a, dhScroll, false, wantClaimTTL, t0) || !r.claimWant(b, dhScroll, false, wantClaimTTL, t0) {

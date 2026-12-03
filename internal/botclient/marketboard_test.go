@@ -21,7 +21,7 @@ func boardView(t *testing.T, r *StoreRegistry, now time.Time) marketView {
 // TestMarketBoardListings publishes, updates and removes listings: the
 // version and the update time move only on a change, and reads copy out.
 func TestMarketBoardListings(t *testing.T) {
-	r := NewStoreRegistry([]Point{{}, {X: 100000}}, 5, 150)
+	r := NewStoreRegistry([]Point{{}, {X: 100000}}, nil, 5, 150)
 	a, _ := r.claim(Point{X: 10}, false)
 	w, _ := r.claim(Point{X: 100010}, true)
 	skin := marketListing{kind: storeSell, owner: 1, name: "A", sell: []marketSellRow{{item: animalSkin, count: 10, price: 7}}}
@@ -87,7 +87,7 @@ func TestMarketBoardListings(t *testing.T) {
 // TestMarketBoardDemand sets, changes and clears a customer's demand: the
 // version moves only on a change.
 func TestMarketBoardDemand(t *testing.T) {
-	r := NewStoreRegistry(nil, 5, 150)
+	r := NewStoreRegistry(nil, nil, 5, 150)
 	glove := []demandPiece{{item: 50, most: 2000, recipe: 7}}
 	two := []demandPiece{{item: 50, most: 2000, recipe: 7}, {item: 60, most: 900}}
 	steps := []struct {
@@ -131,7 +131,7 @@ func TestMarketBoardHandovers(t *testing.T) {
 	// readyAt is where the crafter stands ready: the board keeps it for
 	// the customer's walk.
 	readyAt := Point{X: 300, Y: -40}
-	r := NewStoreRegistry(nil, 5, 150)
+	r := NewStoreRegistry(nil, nil, 5, 150)
 	var id int
 	steps := []struct {
 		name  string
@@ -210,7 +210,7 @@ func TestMarketBoardHandovers(t *testing.T) {
 // TestMarketBoardLeave takes a stopping bot off the board: its listings,
 // demand and every hand-over it is a side of; the other bots' stay.
 func TestMarketBoardLeave(t *testing.T) {
-	r := NewStoreRegistry([]Point{{}}, 5, 150)
+	r := NewStoreRegistry([]Point{{}}, nil, 5, 150)
 	a, _ := r.claim(Point{}, false)
 	b, _ := r.claim(Point{X: 500}, false)
 	r.publish(a, marketListing{kind: storeSell, owner: 1}, t0)
@@ -255,7 +255,7 @@ func TestStoreRegistryWorkshopPlace(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			r := NewStoreRegistry([]Point{{}}, tt.perTown, 150)
+			r := NewStoreRegistry([]Point{{}}, nil, tt.perTown, 150)
 			for i, w := range tt.claims {
 				at := Point{X: int32(i) * 200}
 				if room := r.hasRoom(at, w); room != tt.want[i] {

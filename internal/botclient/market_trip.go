@@ -305,28 +305,101 @@ func (b *Brain) workshopWants() []want {
 }
 
 // customerDemand is what a customer last published to the board's demand
-// (publishDemand). It is owned by the brain goroutine.
+// (publishDemand), its next-grade pieces and its project's ingredients. It
+// is owned by the brain goroutine.
 type customerDemand struct {
-	next time.Time
-	sent []demandPiece
+	next     time.Time
+	sent     []demandPiece
+	grade    []gradePiece
+	projects []wantPiece
 }
 
-// publishDemand publishes a customer's gear goal pieces to the market
-// board's demand at now (docs/crafter-market.md section 6), computed once
-// per demandGap and sent only when they changed. A workshop is no customer.
-// The board drops them when the bot stops (StoreRegistry.leave).
+// publishDemand publishes, at now, a bot's recipe project's drop-only
+// ingredients (projectPieces), and a customer's gear goal pieces to the
+// market board's demand (docs/crafter-market.md section 6) and its
+// next-grade pieces (gradePieces, DH3), each computed once per demandGap
+// and sent only when they changed. A workshop is no customer. The board
+// drops them when the bot stops (StoreRegistry.leave).
 func (b *Brain) publishDemand(now time.Time) {
 	r, d, self := b.cfg.Market, &b.demand, b.world.Self.ObjectID
-	if r == nil || self == 0 || b.workshops() || now.Before(d.next) {
+	if r == nil || self == 0 || now.Before(d.next) {
 		return
 	}
 	d.next = now.Add(demandGap)
+	if p := b.projectPieces(); !slices.Equal(p, d.projects) {
+		r.setProjects(self, p)
+		d.projects = p
+	}
+	if b.workshops() {
+		return
+	}
+	if g := b.gradePieces(); !slices.Equal(g, d.grade) {
+		r.setNextGrade(self, g)
+		d.grade = g
+	}
 	pieces := b.demandPieces()
 	if slices.Equal(pieces, d.sent) {
 		return
 	}
 	r.setDemand(self, pieces)
 	d.sent = pieces
+}
+
+// gradePieces are a customer's next-grade pieces (DH3,
+// docs/demand-hunts.md), by their own selector, not the gear plan's: at the
+// grade above its Expertise's, within GearPolicy.MaxGrade, the pieces of
+// one armor set of its class's armor kind and one weapon of its class's
+// first weapon type (else the one it wields) whose source is a drop, a
+// spoil or a craft (ledgerIndex.gradeGoal). Each is at its reference price
+// as most, and pays it bounded by the adena past its gear tier's floor.
+// Only the ledger reads them: today's readers of the demand pieces
+// (workshopGear, the crystallize and buy-gear skips, askedShot, the
+// manufacture rows) never see them.
+func (b *Brain) gradePieces() []gradePiece {
+	r, m := b.cfg.Market, b.cfg.Travel
+	next := b.world.Skills[expertiseSkill].Level + 1
+	if r == nil || m == nil || next > b.persona.Gear.MaxGrade || int(next) > len(expertiseLevels) {
+		return nil
+	}
+	cls := b.gearClass()
+	weapon := ""
+	if len(cls.Weapons) > 0 {
+		weapon = cls.Weapons[0]
+	} else if g, ok := b.gearItem(b.worn()[slotWeapon].TemplateID); ok {
+		weapon = g.kind
+	}
+	left := max(int64(b.carried(adenaID))-b.floor(tierGear), 0)
+	var out []gradePiece
+	for _, id := range r.index.gradeGoal(next, cls.Armor, cls.Shield, weapon) {
+		most := int64(m.prices[id])
+		out = append(out, gradePiece{item: id, most: most, pays: min(most, left)})
+	}
+	return out
+}
+
+// projectPieces are the open recipe project's drop-only ingredients the
+// bot still lacks (projectSession.hunt), by item (DH3): the units not come
+// since the plan, at the reference price bounded by the adena past the
+// project tier's floor, 0 with none.
+func (b *Brain) projectPieces() []wantPiece {
+	s, m := &b.proj, b.cfg.Travel
+	if len(s.hunt) == 0 || m == nil {
+		return nil
+	}
+	left := max(int64(b.carried(adenaID))-b.floor(tierProject), 0)
+	units := make(map[int32]int32)
+	for _, g := range s.lacks {
+		if s.hunt[g.ItemID] {
+			units[g.ItemID] += g.Count
+		}
+	}
+	var out []wantPiece
+	for _, id := range slices.Sorted(maps.Keys(units)) {
+		if n := units[id] - max(b.carried(id)-s.carriedAt[id], 0); n > 0 {
+			out = append(out, wantPiece{item: id, units: n, price: min(int64(m.prices[id]), left)})
+		}
+	}
+	return out
 }
 
 // demandPieces are the gear goal's pieces (gearGoal) as board demand: the

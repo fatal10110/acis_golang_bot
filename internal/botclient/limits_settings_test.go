@@ -26,7 +26,7 @@ func TestStoreRegistrySetLimits(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			r := NewStoreRegistry([]Point{{}}, 3, 150)
+			r := NewStoreRegistry([]Point{{}}, nil, 3, 150)
 			for _, at := range []Point{{X: 0}, {X: 200}} {
 				if _, ok := r.claim(at, true); !ok {
 					t.Fatalf("store at %v refused", at)

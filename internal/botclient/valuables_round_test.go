@@ -114,7 +114,7 @@ func TestValuablesRoundStart(t *testing.T) {
 	})
 	t.Run("a full town within storeTownRadius", func(t *testing.T) {
 		b := newRoundBrain(t, nearKeeper, nil, swordUnit(101, 0))
-		b.cfg.Stores = NewStoreRegistry([]Point{{X: storeTownRadius - 100}}, 1, 150)
+		b.cfg.Stores = NewStoreRegistry([]Point{{X: storeTownRadius - 100}}, nil, 1, 150)
 		if _, ok := b.cfg.Stores.claim(Point{X: storeTownRadius}, false); !ok || b.cfg.Stores.hasRoom(Point{}, false) {
 			t.Fatal("fixture: the town is not full")
 		}
@@ -137,7 +137,7 @@ func testRoundNone(t *testing.T) {
 	}{
 		{"within RoundGap", func(b *Brain) { b.cfg.valuables.lastStart = t0.Add(time.Second - p.RoundGap) }, time.Second},
 		{"store open", func(b *Brain) { b.world.Self.StoreType = 1 }, 0},
-		{"out of a registry town", func(b *Brain) { b.cfg.Stores = NewStoreRegistry([]Point{{X: 100000}}, 5, 150) }, 0},
+		{"out of a registry town", func(b *Brain) { b.cfg.Stores = NewStoreRegistry([]Point{{X: 100000}}, nil, 5, 150) }, 0},
 		{"region -1", func(b *Brain) { b.cfg.Travel.regions = nil }, 0},
 		{"board: a line within the region gap", func(b *Brain) { b.cfg.Ads.Claim(0, t0.Add(-30*time.Second)) }, 30 * time.Second},
 		{"board: the hour cap", func(b *Brain) {

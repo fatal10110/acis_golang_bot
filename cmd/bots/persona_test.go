@@ -51,7 +51,7 @@ func TestPresetBrain(t *testing.T) {
 	sh := shared{
 		spots:       botclient.NewSpotRegistry(nil, 1),
 		travel:      &botclient.TravelMap{},
-		stores:      botclient.NewStoreRegistry(nil, 5, 150),
+		stores:      botclient.NewStoreRegistry(nil, nil, 5, 150),
 		claims:      botclient.NewPartyClaims(),
 		ground:      botclient.NewGroundClaims(),
 		challenges:  botclient.NewChallengeHolds(),

@@ -89,7 +89,7 @@ func TestUISettingsApplyWhileRunning(t *testing.T) {
 		t.Fatal(err)
 	}
 	auth := botclient.NewAuthority(botclient.AuthorityConfig{Commanders: o.gm.commanders, Clock: botclient.SystemClock{}})
-	live := &liveSettings{auth: auth, stores: botclient.NewStoreRegistry(nil, 5, 150), ads: botclient.NewAdBoard(time.Minute, 30)}
+	live := &liveSettings{auth: auth, stores: botclient.NewStoreRegistry(nil, nil, 5, 150), ads: botclient.NewAdBoard(time.Minute, 30)}
 	s := o.flagSettings()
 	if err := live.apply(s); err != nil {
 		t.Fatal(err)

@@ -16,7 +16,7 @@ import (
 // "Wiring").
 func TestPresetValuables(t *testing.T) {
 	sh := shared{
-		travel: &botclient.TravelMap{}, stores: botclient.NewStoreRegistry(nil, 5, 150), claims: botclient.NewPartyClaims(),
+		travel: &botclient.TravelMap{}, stores: botclient.NewStoreRegistry(nil, nil, 5, 150), claims: botclient.NewPartyClaims(),
 		storeBudget: 70000, ads: botclient.NewAdBoard(time.Minute, 30), valuablesBudget: 900000,
 	}
 	want := botclient.DefaultValuablePolicy()

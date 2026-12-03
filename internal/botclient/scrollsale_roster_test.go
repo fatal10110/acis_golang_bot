@@ -11,7 +11,7 @@ import (
 // version only when it changes, a snapshot copies it, and it goes when its
 // workshop withdraws it or stops (leave).
 func TestMarketRoster(t *testing.T) {
-	r := NewStoreRegistry([]Point{{}}, 5, 150)
+	r := NewStoreRegistry([]Point{{}}, nil, 5, 150)
 	e := rosterEntry{town: 0, createItem: 3, book: []int32{wsSwordRcp}}
 	r.setRoster(selfID, &e)
 	v0 := r.boardVersion(t0)
@@ -63,7 +63,7 @@ func TestScrollSaleRosterPost(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			r := NewStoreRegistry([]Point{{}, {X: 100000}}, 5, 150)
+			r := NewStoreRegistry([]Point{{}, {X: 100000}}, nil, 5, 150)
 			if tt.roster != nil {
 				r.setRoster(selfID, tt.roster)
 			}
@@ -99,7 +99,7 @@ func TestScrollSaleRosterPost(t *testing.T) {
 // supply trip, and in its town spell it claims the sale and stands ready
 // for the trade (TestScrollSaleFlow runs the trade).
 func TestScrollSaleHuntingWorkshop(t *testing.T) {
-	r := NewStoreRegistry([]Point{town}, 5, 150)
+	r := NewStoreRegistry([]Point{town}, nil, 5, 150)
 	ws := newRosterWorkshop(t, r)
 
 	// The first decision at its spot, out of town, starts the hunting spell.
@@ -189,7 +189,7 @@ func TestWorkshopRosterPublish(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			r := NewStoreRegistry([]Point{town}, 5, 150)
+			r := NewStoreRegistry([]Point{town}, nil, 5, 150)
 			ws := newRosterWorkshop(t, r)
 			ws.workshopRotate(t0)
 			if v, _ := r.snapshot(0, t0); !ws.ws.rostered || len(v.roster) != 1 {
@@ -233,7 +233,7 @@ func TestScrollSaleCallsNot(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			r := NewStoreRegistry([]Point{town, {X: 100000}}, 5, 150)
+			r := NewStoreRegistry([]Point{town, {X: 100000}}, nil, 5, 150)
 			ws := newRosterWorkshop(t, r)
 			ws.workshopRotate(t0)
 			until := ws.ws.until

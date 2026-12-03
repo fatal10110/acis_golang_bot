@@ -48,6 +48,7 @@ func (p *Panel) routes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/import", p.importBots)
 	mux.HandleFunc("GET /api/dashboard", p.dashboard)
 	mux.HandleFunc("GET /api/market", p.market)
+	mux.HandleFunc("GET /api/demand", p.demand)
 	mux.HandleFunc("POST /api/resume-logins", p.resumeLogins)
 	mux.HandleFunc("POST /api/login-spacing", p.setLoginSpacing)
 	mux.HandleFunc("GET /api/settings", p.settings)

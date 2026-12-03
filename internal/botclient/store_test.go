@@ -50,7 +50,7 @@ func newStoreBrain(t *testing.T, budget int64, items ...Item) *Brain {
 	b, _ := newTestBrain(t, p)
 	shops, cheapest := indexShops([]datapack.BuyList{{ID: 1, NPCID: 30001, Products: []datapack.Product{{ItemID: woodenArrow, Price: 2}}}})
 	b.cfg.Travel = &TravelMap{spawns: map[int32][]Point{}, shops: shops, cheapest: cheapest, prices: lootPrices}
-	b.cfg.Stores = NewStoreRegistry([]Point{{}}, 5, 150)
+	b.cfg.Stores = NewStoreRegistry([]Point{{}}, nil, 5, 150)
 	b.world.Apply(ItemList{Items: items}, t0)
 	return b
 }
@@ -322,7 +322,7 @@ func TestWorldTeleportClosesStore(t *testing.T) {
 }
 
 func TestStoreRegistry(t *testing.T) {
-	r := NewStoreRegistry([]Point{{}, {X: 100000}}, 2, 150)
+	r := NewStoreRegistry([]Point{{}, {X: 100000}}, nil, 2, 150)
 	steps := []struct {
 		at       Point
 		workshop bool
@@ -361,7 +361,7 @@ func TestStoreRegistry(t *testing.T) {
 // TestStoreRegistryRace claims places of one town from many merchants at
 // once: no more than its cap less the workshop place get one.
 func TestStoreRegistryRace(t *testing.T) {
-	r := NewStoreRegistry([]Point{{}}, 5, 150)
+	r := NewStoreRegistry([]Point{{}}, nil, 5, 150)
 	var wg sync.WaitGroup
 	var mu sync.Mutex
 	var ids []int

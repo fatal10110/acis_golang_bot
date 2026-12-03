@@ -21,7 +21,7 @@ func TestMarketGauges(t *testing.T) {
 	if got, want := marketGauges(rep), (botmetrics.MarketBoard{DemandItems: 3, DemandCustomers: 2, WorkshopWants: 4, WantClaims: 5}); got != want {
 		t.Errorf("gauges %+v, want %+v", got, want)
 	}
-	if got := marketGauges(botclient.NewStoreRegistry(nil, 5, 150).MarketReport(time.Date(2026, 12, 3, 10, 0, 0, 0, time.UTC))); got != (botmetrics.MarketBoard{}) {
+	if got := marketGauges(botclient.NewStoreRegistry(nil, nil, 5, 150).MarketReport(time.Date(2026, 12, 3, 10, 0, 0, 0, time.UTC))); got != (botmetrics.MarketBoard{}) {
 		t.Errorf("gauges of an empty board %+v, want zero", got)
 	}
 }

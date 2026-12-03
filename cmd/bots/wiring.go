@@ -40,9 +40,10 @@ type wiring struct {
 // then the spots, the travel map and the store registry over it, in that
 // order: the navigation opens before the spots because the registry drops
 // the spots in water (loadSpots). Without -datapack and the geodata flags
-// those pieces are nil. cleanup closes the navigation, then stops and joins
-// the outcome log's writer: call it once every bot returned. On an error
-// buildShared has released what it built and cleanup is nil.
+// those pieces are nil. cleanup stops and joins the store registry's ledger
+// goroutine, closes the navigation, then stops and joins the outcome log's
+// writer: call it once every bot returned. On an error buildShared has
+// released what it built and cleanup is nil.
 func buildShared(o wiringOptions, clock botclient.Clock, log *slog.Logger) (w wiring, cleanup func(), err error) {
 	w.gate = botclient.NewLoginGate(clock, nil)
 	if o.allowlisted {
@@ -76,6 +77,10 @@ func buildShared(o wiringOptions, clock botclient.Clock, log *slog.Logger) (w wi
 		}
 		if o.stores {
 			sh.stores = o.store.registry(sh.travel, log)
+			// The ledger goroutine stops first, before the navigation and
+			// the outcome log.
+			stopLedger, rest := startLedger(sh.stores, clock), cleanup
+			cleanup = func() { stopLedger(); rest() }
 		}
 	}
 	return w, cleanup, nil

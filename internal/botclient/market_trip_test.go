@@ -23,7 +23,7 @@ func newBoardTripBrain(t *testing.T, owner int32, rows ...marketSellRow) *Brain 
 	t.Helper()
 	b := newPeekBrain(t, 1000000)
 	b.cfg.Travel.prices = map[int32]int32{salamanderMail: 429000}
-	r := NewStoreRegistry([]Point{{}, {X: 100000}}, 5, 150)
+	r := NewStoreRegistry([]Point{{}, {X: 100000}}, nil, 5, 150)
 	claim, _ := r.claim(Point{X: boardStoreX}, false)
 	if !r.publish(claim, marketListing{kind: storeSell, owner: owner, name: "seller", sell: rows}, t0) {
 		t.Fatal("publish refused")

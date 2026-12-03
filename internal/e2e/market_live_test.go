@@ -88,7 +88,7 @@ var marketTI sync.Mutex
 // of a scenario shares as both its store places and its market (cmd/bots
 // storeOptions.registry).
 func marketBoard(travel *botclient.TravelMap) *botclient.StoreRegistry {
-	return botclient.NewStoreRegistry(travel.Towns(), marketPerTown, storeSpacing)
+	return botclient.NewStoreRegistry(travel.Towns(), travel, marketPerTown, storeSpacing)
 }
 
 // onBoard gives the bot the travel map and the board, with no spots: it
