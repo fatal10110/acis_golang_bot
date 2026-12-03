@@ -620,7 +620,14 @@ func (b *Brain) junk() map[int32]Item {
 // its loot while the load stays under the half-speed band (demandKept,
 // DH6), which so waits for its customer sale.
 func (b *Brain) keeps(id int32) bool {
-	return id == adenaID || slices.Contains(b.persona.Shop.Keep, id) || b.uses(id) || b.projectKeeps(id) || b.chainKeeps(id) || b.saleScroll(id) || b.craftAside(id) || b.demandKept(id)
+	return b.keepsOwn(id) || b.demandKept(id)
+}
+
+// keepsOwn is keeps but for demandKept: what the bot keeps for its own use,
+// a project, a party's workshop or a scroll sale, which so goes to no
+// customer sale either (saleItems).
+func (b *Brain) keepsOwn(id int32) bool {
+	return id == adenaID || slices.Contains(b.persona.Shop.Keep, id) || b.uses(id) || b.projectKeeps(id) || b.chainKeeps(id) || b.saleScroll(id) || b.craftAside(id)
 }
 
 // uses reports whether the bot keeps item template id for its own use:

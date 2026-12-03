@@ -147,9 +147,11 @@ func TestCustomerSaleFlow(t *testing.T) {
 
 // TestCustomerSalePost checks the finder's post and the customer's claim
 // (DH6): no post when the pays is no more than a merchant pays, when the
-// only buyer is the finder itself or with no buyer; the customer claims
-// only while the adena past its gear floor pays the price and its demand
-// still holds the piece at that price, and only in the post's town.
+// only buyer is the finder itself, with no buyer, or of a piece the finder
+// keeps for its own use (keepsOwn); the customer claims
+// only while the adena past its gear floor pays the price, its demand
+// still holds the piece at that price and it carries none yet, and only in
+// the post's town.
 func TestCustomerSalePost(t *testing.T) {
 	tests := []struct {
 		name        string
@@ -164,6 +166,10 @@ func TestCustomerSalePost(t *testing.T) {
 			r.setDemand(selfID, []demandPiece{{item: drPiece, most: drMost, pays: drPays, units: 1}})
 		}},
 		{name: "a workshop finder", edit: func(h, _ *Brain, _ *StoreRegistry) { h.persona.Workshop.TownMax = 1 }},
+		{name: "the piece kept for the finder's use", edit: func(h, _ *Brain, _ *StoreRegistry) { h.persona.Shop.Keep = []int32{drPiece} }},
+		{name: "the customer carries the piece already", edit: func(_, c *Brain, _ *StoreRegistry) {
+			c.world.Inventory.Items[0x2a02] = lootStack(0x2a02, drPiece, 1)
+		}, post: true},
 		{name: "the customer short of the price", edit: func(_, c *Brain, _ *StoreRegistry) {
 			c.world.Inventory.Items[100] = adenaStack(int32(drPays) - 1)
 		}, post: true},

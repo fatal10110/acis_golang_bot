@@ -458,7 +458,9 @@ hands are the party orders of `docs/parties/orders.md`, and the leader's claim i
 - **The customer sale** (`customersale.go`). It is a board hand-over of its own kind
   (`marketHandover.item`, `StoreRegistry.postItemSale`). On a supply trip's arrival in a board
   town, a holder posts the sale of one carried item a buyer posts a price for
-  (`postItemSale`), once a visit. The buyers named are the customers with a `pays` for it and
+  (`postItemSale`), once a visit. An item the bot keeps for its own use, a project or a party's
+  workshop (`keepsOwn`: `Shop.Keep`, `uses`, `projectKeeps`, `chainKeeps`, `craftAside`) is
+  never posted. The buyers named are the customers with a `pays` for it and
   the workshops of that town that want it, those at the highest price: a customer at its
   `pays`, a workshop at its want's price. The holder posts only above what a merchant pays
   (half the reference price). The post waits `saleRosterTTL`.
@@ -467,8 +469,13 @@ hands are the party orders of `docs/parties/orders.md`, and the leader's claim i
   - A customer claims in the post's town (`ruleItemBuy`, at the head of rule `handover`). It
     claims while its own published demand holds the item at that price and the adena past its
     gear floor pays it (`salePays`), and the item fits its load. It then stands ready for
-    `handoverWait`. A post that names a customer at its spot calls it to that town: the supply
-    trip's `causeBuy` (`buyTown`).
+    `handoverWait`. It does not claim a piece it already carries (a piece bought within
+    `demandGap` of its demand's refresh). A post that names a customer at its spot calls it to
+    that town: the supply trip's `causeBuy` (`buyTown`).
+  - A found item takes the supply trip to a town with a buyer (`saleTown`, as for a sale
+    scroll): the own town when a buyer there offers more than a merchant pays (a customer is a
+    buyer in any town), else the board town with the cheapest fare, paid from the adena past
+    the gear floor, whose workshop offers more than both the fare and the merchant.
   - The trade runs the scroll sale's roles (`handoverStep`). The holder walks to the claimer
     and sends the one trade request. The claimer adds the price in adena first and confirms
     once the item is in. The holder confirms last. Pacing is the hand-over's: one request per
@@ -504,8 +511,15 @@ hands are the party orders of `docs/parties/orders.md`, and the leader's claim i
   it and stands ready, adds the price first and confirms. The finder adds the piece and
   confirms last, and both sides end.
 - `TestCustomerSalePost`: no post at a `pays` a merchant matches, with no buyer, for the
-  finder's own demand, or for a workshop finder. No claim when the customer is short of the
-  price, its demand dropped, or it stands in another town.
+  finder's own demand, for a workshop finder, or for a piece the finder keeps for its own use.
+  No claim when the customer is short of the price, its demand dropped, it carries the piece
+  already, or it stands in another town.
+- `TestCustomerBuyTrip`: a post naming a customer calls it to the post's town (the zero point
+  for its own town) on a `causeBuy` supply trip. Karma, no post, or a post it does not buy:
+  no call.
+- `TestSaleTownItems`: a found item goes to the Giran workshop that wants it over the fare and
+  the merchant. An Oren want, a customer's `pays`, a want at the fare or at the merchant's
+  price, or a kept item: the own town.
 - `TestDemandCustomerPieceRanks`: a Scavenger ranks the spot dropping a customer's set piece at
   the piece's `pays`. `pays` 0 (kept on the board), its own demand, a workshop, or the claims
   full: nothing.

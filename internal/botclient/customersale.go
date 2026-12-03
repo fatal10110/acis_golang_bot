@@ -66,13 +66,15 @@ func (b *Brain) merchantPays(t int32) int64 {
 
 // saleItems are the templates of the carried items the bot may post a
 // customer sale of, lowest first: unequipped, no recipe scroll (the scroll
-// sale's), none kept aside for a party's workshop (craftAside) and none it
-// demands itself.
+// sale's), none the bot keeps for its own use, a project or a party's
+// workshop (keepsOwn: Shop.Keep, uses, projectKeeps, chainKeeps,
+// craftAside; an item demandKept holds for this very sale still is one)
+// and none it demands itself.
 func (b *Brain) saleItems() []int32 {
 	var out []int32
 	for _, it := range b.world.Inventory.Items {
 		t := it.TemplateID
-		if it.Equipped || it.Count <= 0 || t == adenaID || slices.Contains(out, t) || b.craftAside(t) || b.demands(t) {
+		if it.Equipped || it.Count <= 0 || slices.Contains(out, t) || b.keepsOwn(t) || b.demands(t) {
 			continue
 		}
 		if _, scroll := b.recipeScrolls()[t]; !scroll {
@@ -149,8 +151,10 @@ func (b *Brain) postItemSale(now time.Time) bool {
 
 // buysItem reports whether the bot claims customer sale e: its own posted
 // price for e's item (a workshop's want price, a customer's demand piece's
-// pays) is at least e's price, the adena past its floor pays it now
-// (salePays) and the item fits its load (loadFits).
+// pays, the piece's units not carried yet: a piece bought within
+// demandGap of the demand's refresh is no second purchase) is at least e's
+// price, the adena past its floor pays it now (salePays) and the item fits
+// its load (loadFits).
 func (b *Brain) buysItem(e marketHandover) bool {
 	var posted int64
 	if b.workshops() {
@@ -161,7 +165,7 @@ func (b *Brain) buysItem(e marketHandover) bool {
 		}
 	} else {
 		for _, p := range b.demand.sent {
-			if p.item == e.item {
+			if p.item == e.item && b.carried(e.item) < max(p.units, 1) {
 				posted = max(posted, p.pays)
 			}
 		}
