@@ -62,14 +62,16 @@ type planInputs struct {
 type planKey struct {
 	// jump is the grade jump goal's price the plan weighs pieces against
 	// (worthBefore).
-	jump                 int64
-	travel               *TravelMap
-	gear                 gearPolicyKey
-	level, class         int32
-	load, maxLoad        int32
-	clan                 int32
-	dwarven, common      int
-	model                *gearModel
+	jump            int64
+	travel          *TravelMap
+	gear            gearPolicyKey
+	level, class    int32
+	load, maxLoad   int32
+	clan            int32
+	dwarven, common int
+	model           *gearModel
+	// sets is the model the bot picks its armor by (setValuer).
+	sets                 *gearModel
 	pvp                  *gearPvP
 	floor                int64
 	fought, meterMinutes float64
@@ -78,7 +80,8 @@ type planKey struct {
 // planInputsOf are the inputs of a plan priced against jump now. The gear
 // model (valuer) is the same one while the worn set, the reported stats,
 // the dyes, the skills, the class, the level and the role hold, and its PvP
-// side the same while the mix's rows do (gearPvP). floor is the gear tier's
+// side the same while the mix's rows do (gearPvP); the set model
+// (setValuer) the same while those and the spot it values against do. floor is the gear tier's
 // floor: the reserve with the clan member's and the valuables' fees. The
 // use meter's minutes move only in combat (shotTarget, through shotNeed).
 func (b *Brain) planInputsOf(jump int64) planInputs {
@@ -93,7 +96,7 @@ func (b *Brain) planInputsOf(jump int64) planInputs {
 		grades: b.memberShotGrades(),
 	}
 	if v := b.valuer(); v != nil {
-		in.key.model, in.key.pvp = v, v.pvp
+		in.key.model, in.key.pvp, in.key.sets = v, v.pvp, b.setValuer()
 	}
 	if b.persona.Holds != nil {
 		own := b.hold

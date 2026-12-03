@@ -480,22 +480,33 @@ type gearState struct {
 	// looped are the put-backs off held, by the template held and the one
 	// worn over it: each is warned of once.
 	looped map[[2]int32]bool
+	// setSpot is the spot the bot values its armor sets against
+	// (Brain.setSpot), its index plus one; 0 before it farms one.
+	setSpot int
+	// spotModel is the gear model valued against that spot's monsters
+	// (Brain.setValuer), nil before the first.
+	spotModel *spotModel
 }
 
 // gearStamp is what a gear take-off is held against (gearState.off): the
-// bot's class and level, and what it carries, worn or not (each object's
-// template, count and enchant), so a level or class change, and buying,
-// looting, selling, enchanting, losing or spending anything (the shots a
-// weapon's score counts among them, shotValues) frees it. Wearing and
-// taking off change none of it.
+// bot's class and level, the spot it values its armor sets against
+// (setSpot), and what it carries, worn or not (each object's template,
+// count and enchant), so a level or class change, a new spot (#1040), and
+// buying, looting, selling, enchanting, losing or spending anything (the
+// shots a weapon's score counts among them, shotValues) frees it. Wearing
+// and taking off change none of it.
 type gearStamp struct {
 	class, level int32
+	spot         int
 	inv          uint64
 }
 
 // gearStamp is the bot's gear stamp now.
 func (b *Brain) gearStamp() gearStamp {
 	st := gearStamp{class: b.world.Self.ClassID, level: b.world.Self.Level}
+	if i, ok := b.setSpot(); ok {
+		st.spot = i + 1
+	}
 	for _, it := range b.world.Inventory.Items {
 		// An order-free sum of a mix of each object (splitmix64's).
 		x := uint64(uint32(it.ObjectID))<<32 | uint64(uint32(it.TemplateID))
@@ -1086,7 +1097,9 @@ func (b *Brain) freshPlan(jump int64) (ids, set []int32) {
 			held[slotOf(g.part)] = true
 		}
 	}
-	plan, planned := b.bestSet(&w, b.shopPool())
+	// The set bought is the reference monster's (valuer): the one worn is
+	// picked by spot (wearSet), and buying stays off the spot (#1040).
+	plan, planned := b.bestSet(&w, b.shopPool(), b.valuer())
 	if planned {
 		var missing []int32
 		for s, id := range plan.pieces {

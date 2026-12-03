@@ -563,6 +563,15 @@ grocer lists).
     by piece (#944). The comparison is antisymmetric, so the bot settles on one wardrobe: a
     stronger single chest that breaks a complete set is worn only when the wardrobe after it beats
     the set's.
+  - The armor the bot wears is valued against its spot (#1040, `setValuer`): the monsters of the
+    spot it farms, from the claim on, else of the last one it farmed, each kind weighted by how many
+    the spot declares; the reference monster before its first spot. So a bot carrying two sets
+    wears the STR set (Plated Leather) where the monsters barely hurt it and the evasion set
+    (Mithril Light) where they hit hard. A complete set it wears gives way to another set only when
+    that one gains more than 2 % of what it wears now (`setSwapBand`), so two sets close at one spot
+    do not swap at each spot change, and a new spot frees the take-off guard (#944). Buying stays
+    against the reference monster (`freshPlan`, `keepsForSet`); owning both sets is #1040's
+    second part.
   - Armor kinds come from the class (`GearClass.Armor`) and the race profile
     (`RaceProfile.MysticArmor`): an orc mystic's Support build may wear light armor once it knows
     Light Armor Mastery (from 7) and heavy armor once it knows Heavy Armor Mastery (from 14), when
