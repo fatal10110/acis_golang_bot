@@ -70,8 +70,8 @@ that weighs 0 is never grouped (nor pinned, nor formed on the panel), and the ne
 a member and breaks an auto party it leads (`leader ineligible`). Among the others the heavier
 Damage candidate leads first and the heavier candidate is taken first at every pick; the carry
 rule (#946) still comes first. A leader is a Damage candidate that is not stranded: one that can
-pick a spot for the group by today's spot choice (a workshop leader's spot by its hunt targets is
-the follow-up lane of #1008).
+pick a spot for the group by today's spot choice (a workshop leader picks its spot by its hunt
+targets, #1008).
 
 **Farming phase** (#1008): a bot is free only while its preset farms (`Status.PartyCall` empty,
 `botclient/partycall.go`): a store session open (`store`); a workshop in its town spell, before
@@ -88,8 +88,18 @@ every invitation offers rule 0, and the server keeps the rule of the invitation 
 party. The rule is set before the lead is first ordered (a new group, a pin, a party formed on the
 panel) and kept. A workshop fits only a new group or a `Keepers` party, never a short party formed
 by turn, and declines a by-turn invitation from its own `join` slot's leader. In the party it
-collects the crafting-related drops ([members](members.md), loot). The organizer does not yet weight
-a workshop up for a party whose spot drops its hunt targets: it has no spot input (#1019).
+collects the crafting-related drops ([members](members.md), loot).
+
+**Spot drops** (#1019): a workshop publishes its hunt targets (`Status.HuntTargets`: the templates
+its hunt wants, its recipe scrolls and the base materials its chains lack, recomputed every 30
+seconds) and whether it spoils the monsters it fights (`Status.HuntSpoils`); a party leader at its
+spot publishes the templates the spot's monsters drop and yield to a spoil (`Status.SpotDrops`,
+`Status.SpotSpoils`). When filling, a short party whose leader's spot drops one of a free
+workshop's targets, or spoils one for a workshop that spoils, takes that workshop first: after a
+candidate it carries, before a heavier one, and no other group takes the workshop that pass, though
+its leader comes first (`spotDrops`, `botparty/compose.go`). The workshop must fit that party: a
+`Keepers` party (rule 0 above), in its band and reach. With no such party the plain weight order
+applies. A new group has no spot yet, so the match counts for live parties only.
 
 Per town, in two steps; a member is taken only when the group's bot members, it included, stay
 within `Band` of one another (a leader at 20 with a healer at 17 takes a third from 17 to 20).

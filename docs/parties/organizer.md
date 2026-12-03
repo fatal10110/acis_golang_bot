@@ -207,6 +207,9 @@ Planner (unit, table-driven: `State`, candidates, fixed `now` in; `State` and or
   its preset calls back is not free, dropped as a member, breaks the party it leads, kept by a
   pin; a new party seating a workshop is `Keepers` and its lead says so, one without is by turn,
   and a short by-turn party never takes a workshop where a `Keepers` one does.
+  `TestPlanSpotDrops` (#1019): a workshop goes to the short `Keepers` party whose leader's spot drops
+  its hunt target (or spoils one, for a workshop that spoils) though another leader fills first;
+  with no match, or a party formed by turn or out of its band, the first leader takes it.
   `TestSupervisorPartyWeights`: refused weights, the free pool and `FormParty` by weight and
   `PartyCall`, a workshop leader's lead under finders keepers, and a party broken once its leader
   is weighted to 0.
