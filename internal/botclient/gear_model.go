@@ -35,7 +35,10 @@ type gearModel struct {
 	// tank values survival alone (gearRole).
 	tank   bool
 	target charmodel.Profile
-	calib  charmodel.Calibration
+	// mobs, when any, stand in for target: the monsters of the spot the
+	// set model values against (setValuer), each by its share.
+	mobs  []mobShare
+	calib charmodel.Calibration
 	// norm is the value of what the bot wears now (1 when that is 0):
 	// value gains are fractions of it, so they compare across roles.
 	norm   float64
@@ -192,27 +195,134 @@ func (v *gearModel) value(m *TravelMap, o outfit) float64 {
 	return x
 }
 
-// worth is the value of profile p against the target, its attack or heal
+// worth is the value of profile p against the target (worthOn), its
+// attack or heal charged with shot; with mobs, the mean of its value
+// against each, by share.
+func (v *gearModel) worth(p charmodel.Profile, shot charmodel.Shot) float64 {
+	if len(v.mobs) == 0 {
+		return v.worthOn(p, shot, v.target)
+	}
+	var sum, n float64
+	for _, mb := range v.mobs {
+		sum += mb.n * v.worthOn(p, shot, mb.p)
+		n += mb.n
+	}
+	return sum / n
+}
+
+// worthOn is the value of profile p against target t, its attack or heal
 // charged with shot: for a tank, the seconds it lasts
 // (charmodel.TimeToDie); else charmodel.Value while it is positive, and
 // below 0 how far the fight is from paying off, so a piece that brings it
 // closer still gains: a damage role's time to kill over its time to die, a
 // support's survival floor over its time to die, negated.
-func (v *gearModel) worth(p charmodel.Profile, shot charmodel.Shot) float64 {
-	ttd := charmodel.TimeToDie(p, v.target).Seconds()
+func (v *gearModel) worthOn(p charmodel.Profile, shot charmodel.Shot, t charmodel.Profile) float64 {
+	ttd := charmodel.TimeToDie(p, t).Seconds()
 	if v.tank {
 		return ttd
 	}
 	role := v.role
 	role.Attack.Shot = shot
-	if x := charmodel.Value(p, role, v.target); x > 0 {
+	if x := charmodel.Value(p, role, t); x > 0 {
 		return x
 	}
 	ttd = max(ttd, 1e-3)
 	if role.Kind == charmodel.Support {
 		return -role.SurvivalFloor.Seconds() / ttd
 	}
-	return -charmodel.TimeToKill(p, role.Attack, v.target).Seconds() / ttd
+	return -charmodel.TimeToKill(p, role.Attack, t).Seconds() / ttd
+}
+
+// setSwapBand is the hysteresis of the armor set the bot wears (#1040): a
+// complete set it wears gives way to another set only when that one gains
+// more than this fraction of the value of what it wears now (bestSet). A
+// set's verdict turns on the monsters it is valued against (setValuer), so
+// two sets close at one spot would otherwise swap at every spot change
+// that tips them.
+const setSwapBand = 0.02
+
+// mobShare is a monster kind the set model values against (gearModel.mobs)
+// and its share: how many of it the spot declares.
+type mobShare struct {
+	p charmodel.Profile
+	n float64
+}
+
+// spotModel is the set model (setValuer) and what it was made from: the
+// bot's gear model and its PvP side, and the spot.
+type spotModel struct {
+	base *gearModel
+	pvp  *gearPvP
+	spot int
+	v    *gearModel
+}
+
+// setSpot is the spot the bot picks its armor set by (setValuer, #1040):
+// the one it farms, held or beside, from the claim on, so the one it walks
+// to before it arrives; else the last one it farmed; not ok before the
+// first, and the set stays the reference monster's.
+func (b *Brain) setSpot() (int, bool) {
+	g := &b.gear
+	if b.spot.farming() {
+		g.setSpot = b.spot.idx + 1
+	}
+	if g.setSpot == 0 || b.cfg.Spots == nil || g.setSpot > len(b.cfg.Spots.spots) {
+		return 0, false
+	}
+	return g.setSpot - 1, true
+}
+
+// setValuer is the gear model the bot picks the armor it wears with
+// (#1040): the gear model (valuer) valued against the monsters of its spot
+// (setSpot, spotMobs), each kind by how many the spot declares, its norm
+// the value of what the bot wears now against them; the gear model itself
+// without a spot or with no monster the model can value. It lasts while
+// the gear model, its PvP side and the spot do.
+func (b *Brain) setValuer() *gearModel {
+	v := b.valuer()
+	if v == nil {
+		return nil
+	}
+	i, ok := b.setSpot()
+	if !ok {
+		return v
+	}
+	if c := b.gear.spotModel; c != nil && c.base == v && c.pvp == v.pvp && c.spot == i {
+		return c.v
+	}
+	c := &spotModel{base: v, pvp: v.pvp, spot: i, v: v}
+	if mobs := spotMobs(&b.cfg.Spots.spots[i]); len(mobs) > 0 {
+		sv := *v
+		sv.mobs, sv.values, sv.worn, sv.funcs, sv.norm = mobs, make(map[gearValueKey]float64), nil, nil, 1
+		now := b.rawWorn()
+		if n := sv.value(b.cfg.Travel, sv.dressed(&now, true, charmodel.NoShot)); n > 0 {
+			sv.norm = n
+		}
+		c.v = &sv
+	}
+	b.gear.spotModel = c
+	return c.v
+}
+
+// spotMobs are the monster kinds of spot s the model values against, each
+// with how many of it the spot declares: every monster it spawns,
+// aggressive or not (the bot fights both), with combat stats, by template.
+func spotMobs(s *datapack.Spot) []mobShare {
+	var out []mobShare
+	idx := make(map[int32]int)
+	for i := range s.Monsters {
+		m := &s.Monsters[i]
+		if m.Count <= 0 || m.Combat.HP <= 0 || m.Combat.PDef <= 0 {
+			continue
+		}
+		if j, ok := idx[m.NPCID]; ok {
+			out[j].n += float64(m.Count)
+			continue
+		}
+		idx[m.NPCID] = len(out)
+		out = append(out, mobShare{p: charmodel.Monster(datapack.NPC{Level: m.Level, Combat: m.Combat}), n: float64(m.Count)})
+	}
+	return out
 }
 
 // gain is the value o2 adds over o1 (delta: PvP value blended in for a
@@ -487,11 +597,11 @@ func (b *Brain) pairKind(w *worn) string {
 // the bot may wear (armorKinds) other than the pair it wears (pairKind):
 // for each such kind, the best scoring full armor, or chest and legs
 // together, of what it wears and pool, each scored by the arrangement it
-// ends in (armorGain).
+// ends in (armorGainBy model v, bestSet's).
 // The server counts a chest's or legs' kind only with the other of the
 // same kind (itemcontainer/inventory.go setPaperdollItemLocked), so the
 // bot changes kinds only by the pair.
-func (b *Brain) pairPlans(w *worn, pool map[int32]Item) []setPlan {
+func (b *Brain) pairPlans(w *worn, pool map[int32]Item, v *gearModel) []setPlan {
 	kinds := b.armorKinds()
 	cur := b.pairKind(w)
 	if len(kinds) == 1 && kinds[0] == cur {
@@ -528,7 +638,7 @@ func (b *Brain) pairPlans(w *worn, pool map[int32]Item) []setPlan {
 			if legs.TemplateID != 0 {
 				next[slotLegs].BodySlot = m.gear[legs.TemplateID].part
 			}
-			score := b.armorGain(&next, w)
+			score := b.armorGainBy(v, &next, w, true)
 			if found && score <= bestScore {
 				return
 			}

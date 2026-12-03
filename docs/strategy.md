@@ -293,7 +293,9 @@ lose 3, 87000 lose 2, 149000 lose 1).
 | OS | Orc Shaman (50), Support and Damage → Warcryer | BLUNT/MAGIC (casts, and Stun Attack takes BLUNT). | Heavy pair (Heavy Armor Mastery: cast ×0.855 net, P.Def); D: Brigandine Set without its shield. The Knowledge robe is the fallback when no heavy pair is affordable. | Cast 750 (Frost Flame); melee with Stun Attack | MEN+1 WIT− (10, 22, 34): chants run on MP |
 
 **Model-chosen sets (#369).** The model (Design section 3, Value) ranks a row's set by what its
-set skill adds to the role's value; where the role's value cannot read the stat the set adds, the
+set skill adds to the role's value. The verdicts below are the reference monster's, which the bot
+buys by; the set it wears among those it carries is valued against the monsters of its spot
+(#1040, "Sets by spot" below). Where the role's value cannot read the stat the set adds, the
 row's set is model-chosen: it wins on its pieces' stats and the StatWeights tie-break, or loses to
 a set worth more. These rows keep the model as it is:
 
@@ -336,7 +338,7 @@ a tank with Holy Blessing known (gearRole).
   (0.333, 0.313, 0.363; 0.528, 0.496, 0.562). Mithril Light gains more against the reference
   monster (Ice Bow 0.118, 0.126, 0.125; Akat 0.133, 0.140, 0.140), as it did before the reuse was
   priced, so the archer rows name it first and Plated Leather model-chosen (#1036, owner option A
-  as #983; choosing the set by spot is #1040). The reuse lowers every archer gain by about a third, and it
+  as #983; the set worn is chosen by spot, #1040). The reuse lowers every archer gain by about a third, and it
   turns the model's bow pick: the Akat Long Bow (P.Atk 316, speed 227, reuse 820 ms) shoots every
   3448 ms against the Crystallized Ice Bow's (220, 293, 1500 ms) 3472 ms, so the long bow now
   ranks first in either target, where the fast bow ranked first against the reference monster
@@ -347,7 +349,8 @@ a tank with Holy Blessing known (gearRole).
   two with the Ice Bow; PR goes from 236 to 230 with the Akat and to 198 with the Ice Bow, the spots
   it drops all in Innadril, Oren and Dion (`TestArcherSpotFits`). In Plated Leather they were HK and
   SR 237 and PR 230 with the Akat, HK and SR 236 and PR 207 with the Ice Bow: Mithril Light's
-  evasion buys less on PR's Ice Bow spots than Plated Leather's STR, which #1040 weighs.
+  evasion buys less on PR's Ice Bow spots than Plated Leather's STR, which the spot pick weighs
+  (#1040).
 - GL, BD, TY, MO, armed (#1034, each swing finishing at three quarters of the attack time): in the
   Damage role with their dual weapon (GL and BD Stormbringer*Stormbringer and TY Fisted Blade at
   40, MO Scallop Jamadhr at 30), the verdicts hold. Against the reference monster Full Plate gains
@@ -363,9 +366,9 @@ a tank with Holy Blessing known (gearRole).
   melee hits in the reuse growing with P.Atk. With a Crystal Dagger in the Damage role, as a value
   fraction of the naked bot's: against a harmless target Plated Leather gains 0.499 (TH) and 0.443
   (PW), 0.00003 (AW); against the reference monster Plated Leather gains 0.148 (TH), 0.133 (PW),
-  −0.085 (AW) and Mithril Light 0.164, 0.174 and 0.309. The bot compares sets against the reference
-  monster, so Mithril Light wins and the rows name it first (`TestRowDaggerSetsArmed`,
-  `TestRow<ID>SetValue`).
+  −0.085 (AW) and Mithril Light 0.164, 0.174 and 0.309. The bot buys by the reference monster,
+  so Mithril Light wins and the rows name it first (`TestRowDaggerSetsArmed`,
+  `TestRow<ID>SetValue`); carrying both, it wears the one its spot values higher (#1040).
 - SN and SG, Demon: its -270 max HP and -1 WIT lose value against the reference monster in either
   role, and Karmian's cast speed outranks its +4 INT at 40, 52 and 60, at every max HP, naked or
   with a C-grade magic weapon, so Demon is model-chosen and the rows name Karmian (#676: the rule
@@ -379,6 +382,29 @@ a tank with Holy Blessing known (gearRole).
   reference monster; against a harmless target the set is model-chosen. WC's Damage build: the same.
 - BI, PP, EE and SE, Divine and Karmian: they gain in both roles against either target (at 40 the
   naked healer lasts its survival floor), so neither is model-chosen.
+
+**Sets by spot (#1040, part 1).** The set a bot buys is the reference monster's, but the armor it
+wears is valued against its spot (`setValuer`): the gear model with the monsters of the spot it
+farms, held or beside, from the claim on (the spot it walks to counts before it arrives), else of
+the last spot it farmed, each monster kind weighted by how many the spot declares (`spotMobs`: every
+monster, aggressive or not, with combat stats), and the value of what the bot wears now against them
+as the norm. A bot that has farmed no spot yet values against the reference monster, as before.
+This applies to every row that carries two complete sets it could wear, not to a table of rows: a
+dagger or archer carrying Plated Leather and Mithril Light wears Plated Leather where the monsters
+barely hurt it and Mithril Light where they hit hard. Hysteresis (`setSwapBand`): a complete set
+the bot wears gives way to another set only when that one gains more than 2 % of the value of what
+it wears now, so two sets close at one spot do not swap back and forth as the bot changes spots; a
+new spot frees the take-off guard (#944, `gearStamp`), which would otherwise hold the set it took
+off. The same band holds for the set the bot buys over a complete set it wears, against the reference
+monster, so a bot that has farmed a spot can still buy a set its spot keeps off (`keepsForSet` keeps
+it). The set plan, its piece-by-piece alternative and `keepsForSet` are all valued against the
+reference monster, so what the bot buys and keeps does not change with its spot; a piece alone is
+bought only where the bot would wear it both at its spot and against the reference monster
+(`buysPiece`), so it is never sold where it was bought, nor bought back over one bought at another
+spot. Buying and keeping the second set (the bag by weight, else the warehouse)
+is #1040's second part; until then the unworn set may still be sold as junk where the reference
+monster does not plan it (`keepsForSet`). Tests: `TestSpotSetPick`, `TestSpotSetBand`,
+`TestSpotSetModel`, `TestSpotSetGearLoop`, `TestSpotSetBuyPlan`, `TestSpotSetBuysPiece`.
 
 `TestRow<ID>SetValue` (`gear_value_rows_test.go`, `gear_value_second_test.go`) holds each row of
 the shipped datapack to this; `TestRowSNDemonRule` holds Karmian over Demon for SN and SG.

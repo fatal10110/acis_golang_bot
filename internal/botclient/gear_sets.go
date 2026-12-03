@@ -126,16 +126,18 @@ func (b *Brain) setStat(w *worn) float64 {
 // another is never taken off for it again: a set bonus gained and one
 // lost weigh alike, and no piece weighs in an arrangement it does not end
 // in.
+// The model is the one the bot picks its armor with (setValuer): valued
+// against the monsters of its spot once it has one (#1040).
 func (b *Brain) armorGain(to, from *worn) float64 {
-	return b.armorGainSets(to, from, true)
+	return b.armorGainBy(b.setValuer(), to, from, true)
 }
 
-// armorGainSets is armorGain with the bonus of a set to completes counted
-// only when sets is set: what piece by piece upgrades gain without a set
-// (bestSet's mix).
-func (b *Brain) armorGainSets(to, from *worn, sets bool) float64 {
+// armorGainBy is armorGain valued by model v (nil for none: the
+// StatWeights difference alone), with the bonus of a set to completes
+// counted only when sets is set: what piece by piece upgrades gain without
+// a set (bestSet's mix).
+func (b *Brain) armorGainBy(v *gearModel, to, from *worn, sets bool) float64 {
 	stat := b.armorStat(to, sets) - b.armorStat(from, true)
-	v := b.valuer()
 	if v == nil {
 		return stat
 	}
@@ -206,10 +208,14 @@ func (p *setPlan) decides(s gearSlot) bool { return s < slotCount && p.covers[s]
 // the bot may wear (armorKinds), as may an armor pair (pairPlans): the bot
 // changes armor kinds only by the pair. The shield counts only for a class
 // wearing one and no two-handed weapon. A plan it wears whole is none:
-// nothing is left to wear. Ties go to the lower chest id.
-func (b *Brain) bestSet(w *worn, pool map[int32]Item) (setPlan, bool) {
+// nothing is left to wear. Ties go to the lower chest id. The gains are
+// model v's (armorGainBy), nil for none: the set the bot wears is picked
+// by its spot (wearSet, setValuer), the one it buys by the reference
+// monster (valuer). Over a complete set the bot wears, another set must
+// gain more than setSwapBand (#1040).
+func (b *Brain) bestSet(w *worn, pool map[int32]Item, v *gearModel) (setPlan, bool) {
 	m := b.cfg.Travel
-	if m == nil || b.persona.Gear.SetBonus <= 0 && b.valuer() == nil {
+	if m == nil || b.persona.Gear.SetBonus <= 0 && v == nil {
 		return setPlan{}, false
 	}
 	var chests []int32
@@ -223,7 +229,7 @@ func (b *Brain) bestSet(w *worn, pool map[int32]Item) (setPlan, bool) {
 			chests = append(chests, id)
 		}
 	}
-	pairs := b.pairPlans(w, pool)
+	pairs := b.pairPlans(w, pool, v)
 	if len(chests) == 0 && len(pairs) == 0 {
 		return setPlan{}, false
 	}
@@ -236,18 +242,18 @@ func (b *Brain) bestSet(w *worn, pool map[int32]Item) (setPlan, bool) {
 		}
 	}
 	// mix is what the bot wears over w piece by piece: in each slot the
-	// pool's piece that beats the worn one (beatsPiece) by the most, ties to
-	// the lower template id, else the worn one.
+	// pool's piece that beats the worn one by model v (beatsPieceBy) by the
+	// most, ties to the lower template id, else the worn one.
 	mix := *w
 	var mixGain [slotCount]float64
 	for id, it := range pool {
 		g := m.gear[id]
 		s := slotOf(g.part)
-		if s < slotShield || s > slotFeet || !b.beatsPiece(it, w, true) {
+		if s < slotShield || s > slotFeet || !b.beatsPieceBy(v, it, w, true) {
 			continue
 		}
 		next := wearing(w, it, &g)
-		if x := b.armorGain(&next, w); mix[s].TemplateID == w[s].TemplateID || cmp.Or(cmp.Compare(mixGain[s], x), cmp.Compare(id, mix[s].TemplateID)) < 0 {
+		if x := b.armorGainBy(v, &next, w, true); mix[s].TemplateID == w[s].TemplateID || cmp.Or(cmp.Compare(mixGain[s], x), cmp.Compare(id, mix[s].TemplateID)) < 0 {
 			mix[s], mixGain[s] = next[s], x
 		}
 	}
@@ -262,6 +268,10 @@ func (b *Brain) bestSet(w *worn, pool map[int32]Item) (setPlan, bool) {
 	var planGain float64
 	var planChest int32
 	found := false
+	// wornSet is set while w wears a complete set: another set takes its
+	// place only past the band (setSwapBand).
+	ws, wornSet := m.sets[w[slotBody].TemplateID]
+	wornSet = wornSet && ws.complete(w)
 	// consider weighs plan p, its shield left to decide when set is
 	// non-nil: the arrangement it ends in (armorGain) against the more of
 	// w and the one mix ends in over the slots p decides, a set mix
@@ -285,7 +295,7 @@ func (b *Brain) bestSet(w *worn, pool map[int32]Item) (setPlan, bool) {
 					it.TemplateID, it.BodySlot = id, m.gear[id].part
 					withShield, other := next, next
 					withShield[slotShield], other[slotShield] = it, mix[slotShield]
-					if b.armorGain(&withShield, &other) > 0 {
+					if b.armorGainBy(v, &withShield, &other, true) > 0 {
 						next, alt[slotShield] = withShield, mix[slotShield]
 						p.pieces[slotShield], p.covers[slotShield], p.missing[slotShield] = id, true, it.ObjectID == 0
 					}
@@ -304,8 +314,8 @@ func (b *Brain) bestSet(w *worn, pool map[int32]Item) (setPlan, bool) {
 		if worn {
 			return
 		}
-		gain := b.armorGain(&next, w) - max(b.armorGainSets(&alt, w, false), 0)
-		if gain <= 0 {
+		gain := b.armorGainBy(v, &next, w, true) - max(b.armorGainBy(v, &alt, w, false), 0)
+		if gain <= 0 || set != nil && v != nil && wornSet && p.pieces[slotBody] != w[slotBody].TemplateID && gain <= setSwapBand {
 			return
 		}
 		chest := p.pieces[slotBody]
@@ -406,20 +416,33 @@ func (b *Brain) shopPool() map[int32]Item {
 }
 
 // wearSet is the set the gear errand wears over w from what the bot
-// carries (bestSet on wearPool).
+// carries (bestSet on wearPool), valued against the monsters of its spot
+// (setValuer, #1040).
 func (b *Brain) wearSet(w *worn) (setPlan, bool) {
-	return b.bestSet(w, b.wearPool())
+	return b.bestSet(w, b.wearPool(), b.setValuer())
+}
+
+// buysPiece reports whether the gear plan buys template id, a piece alone,
+// over w (#1040): the bot would wear it at its spot (beats, setValuer's
+// model) and against the reference monster (beatsPieceBy, valuer's), the
+// model the set it buys is picked by. A piece is bought only where it is
+// worn at once, so it is never junk where it was bought, and never bought
+// back at one spot over a piece bought at another: the reference gain is
+// antisymmetric (armorGain).
+func (b *Brain) buysPiece(id int32, w *worn) bool {
+	return b.beats(id, w) && b.beatsPieceBy(b.valuer(), Item{TemplateID: id}, w, true)
 }
 
 // keepsForSet reports whether carried item it is a piece of the set the
-// bot buys towards (bestSet on shopPool), whatever adena it has now
+// bot buys towards (bestSet on shopPool, valued against the reference
+// monster as freshPlan buys), whatever adena it has now
 // (gearPlan saves for the set only within reach): it is not junk while the
 // rest is bought, though it beats nothing alone.
 func (b *Brain) keepsForSet(it Item, w *worn) bool {
 	if b.cfg.Travel == nil || it.Equipped || !b.persona.Gear.Buy || !b.cfg.Travel.setPieces[it.TemplateID] && len(b.armorKinds()) == 1 {
 		return false
 	}
-	p, ok := b.bestSet(w, b.shopPool())
+	p, ok := b.bestSet(w, b.shopPool(), b.valuer())
 	if !ok {
 		return false
 	}
