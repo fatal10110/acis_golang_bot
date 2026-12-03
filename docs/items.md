@@ -406,8 +406,9 @@ picks one per persona.
   Goat Head Staff; an Assassin, Tyrant or Scavenger takes the uncharged D weapon. The norm gains
   are fractions of is the uncharged value of what the bot wears. `GearPolicy.ShotFactor` is a
   switch with the model (above 1 on, 1 or less off); without the model (no class template or
-  reference monster), whose `StatWeights` score knows no shots, it still multiplies the score of
-  the one of two weapons the bot can keep charged (`shotValues`). The shots' adena is not
+  reference monster), whose `StatWeights` score knows no shots, and for a tank (a Support build
+  with no heal), whose model values how long it lasts and not its damage, it still multiplies the
+  score of the one of two weapons the bot can keep charged (`shotValues`). The shots' adena is not
   subtracted. This is the fix for finding 1 until the clan crafter (M9, D14 b) supplies graded
   shots.
 

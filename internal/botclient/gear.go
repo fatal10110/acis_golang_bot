@@ -96,8 +96,9 @@ type GearPolicy struct {
 	// blessed or plain spiritshot on a nuke or a heal), so the model's
 	// damage, cast speed and heal show what the shot is worth, whatever
 	// the factor's size. Without the model, whose StatWeights scores know
-	// no shots, it multiplies the score of the one of two weapons compared
-	// that the bot can keep charged (shotValues). No spawned merchant
+	// no shots, and for a tank, whose model values survival alone, it
+	// multiplies the score of the one of two weapons compared that the bot
+	// can keep charged (shotValues). No spawned merchant
 	// sells D-grade or better shots, so with no other source a no-grade
 	// weapon with shots beats a D-grade one without them until the D
 	// one's value wins on its own, as it should: an uncharged weapon hits

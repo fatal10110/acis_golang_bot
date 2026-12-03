@@ -293,19 +293,21 @@ func (b *Brain) shotIn(v *gearModel, w *worn, carried bool) charmodel.Shot {
 }
 
 // shotValues are the values beats compares for weapon template id against
-// the wielded cur, gain and value, without the gear model (valuer nil),
-// whose StatWeights scores know no shots: the weapon's score (gs for id,
-// cs for cur) of the one of the two the bot can keep charged (shotsBacked,
+// the wielded cur, gain and value, where the scores cannot see a shot:
+// without the gear model (valuer nil), whose StatWeights scores know no
+// shots, and for a tank, whose model values how long it lasts alone
+// (gearRole), its damage unseen. The weapon's score (gs for id, cs for
+// cur) of the one of the two the bot can keep charged (shotsBacked,
 // carried shots counting when carried is set) is multiplied by the shot
 // factor (GearPolicy.ShotFactor) when the other is not. Between two it can
 // keep charged, or two it cannot, the values stay as they are, so the
 // factor never shifts a choice shots do not tell apart, such as a
-// two-handed weapon against a one-handed one and its shield. With the
-// model the scores already value each weapon charged with its shot
+// two-handed weapon against a one-handed one and its shield. For any other
+// role the model's scores already value each weapon charged with its shot
 // (pieceScore, shotIn), and the values stay as they are.
 func (b *Brain) shotValues(id, cur int32, gs, cs, gain, value float64, carried bool) (float64, float64) {
 	f := b.persona.Gear.ShotFactor
-	if f <= 1 || b.valuer() != nil {
+	if v := b.valuer(); f <= 1 || v != nil && !v.tank {
 		return gain, value
 	}
 	backed := func(id int32) bool {
