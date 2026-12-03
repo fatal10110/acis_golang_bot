@@ -170,6 +170,32 @@ costs at most one `GatherWait`.
 Pacing: the casts are rule `rebuff`'s (one at a time, `castReady`, `buffRetry` per buff and target,
 the frame pacer); the walks are the walker's. No new packet.
 
+## Restraint
+
+D59 (#1057). The server pays a monster's drops by its highest attacker's level
+(`HighestAttackerLevel`). An attacker is recorded for a physical hit or an offensive cast, root and
+sleep included, and never for a heal or a buff (server `npc/hostile.go` `RecordAttacker`, called
+from `cast/effects.go`). A bot under restraint therefore casts nothing offensive at a monster whose
+level + 5 is below its own, so the party's drop share follows its hitters.
+
+- **Who.** A bot in its own bot party (`inBotParty`) is under restraint when its party order marks
+  it a non-hitter (`Order.NonHitter`, carried to the brain as `Command.NonHitter` on a `lead` or a
+  `join`). It is also under restraint when it is a member, not the leader, that is the party's
+  healer (a Healer row whose kit heals) or a [buffer](#buffers). A spoiler is a hitter (Spoil
+  records its caster), so a kit with a Spoil step is not restrained by its role. A solo bot and a
+  member of a player's party are never restrained.
+- **What.** Toward such a monster the bot sends no nuke, drain, Spoil, root, sleep or swing, and no
+  servitor order (`fight` sends nothing; the servitor guard leaves it alone too, since the server
+  records the servitor as its attacker). The assist and the pull leave the monster alone, and the
+  farm rule takes it neither as a target nor as a hardest hitter, so a non-hitter leader at a spot of
+  only such monsters idles out and moves on instead of stalling. Rule 5
+  fights only the attackers it is not restrained from. An outnumbered bot neither roots nor sleeps
+  the other attacker and fights the first attacker it is not restrained from; with none, it flees.
+  `ruleCritical` keeps its heals but drops its drain step. A monster whose template the travel map
+  lacks (level 0) is never restrained.
+- **Persona.** `party_restraint` (`Persona.Party.Restrain`), on by default (D6). Restraint only
+  holds sends back, so no pacing changes.
+
 ## Errands in a bot party
 
 Today's party gate (`trainer.go:469-477` `startTrainerWalk`; `visit.go:89-106` `pickVisit`, from

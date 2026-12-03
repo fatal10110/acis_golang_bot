@@ -56,11 +56,14 @@ func (k CommandKind) String() string {
 // of a lead or a join (the leader first), single-spaced, and empty for the
 // others. Keepers, a lead's only, makes its invitations carry loot rule 0,
 // finders keepers, instead of partyLoot: the organizer's party seats a
-// workshop (#1008). String does not read it. The zero Command is no order.
+// workshop (#1008). NonHitter, a lead's or a join's, puts the bot under
+// restraint in that party (underRestraint, D59). String reads neither. The
+// zero Command is no order.
 type Command struct {
-	Kind    CommandKind
-	Arg     string
-	Keepers bool
+	Kind      CommandKind
+	Arg       string
+	Keepers   bool
+	NonHitter bool
 }
 
 // String is the command as the panel writes it: "stay", "go Wolves",
@@ -76,9 +79,9 @@ func (c Command) String() string {
 }
 
 // valid reports a known command with the argument it takes, Keepers on a
-// lead only.
+// lead only, NonHitter on a lead or a join only.
 func (c Command) valid() bool {
-	if c.Keepers && c.Kind != CommandLead {
+	if c.Keepers && c.Kind != CommandLead || c.NonHitter && c.Kind != CommandLead && c.Kind != CommandJoin {
 		return false
 	}
 	switch c.Kind {

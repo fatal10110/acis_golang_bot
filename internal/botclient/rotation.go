@@ -153,12 +153,12 @@ type sideCast struct{ target, skill int32 }
 
 // otherCast is the first step of a TargetOtherAttacker step with skill,
 // fighting id at now: select the first attacker by object id that is
-// neither id nor the last one a side cast went to (Brain.sided), and cast
-// skill on it once it is the target (sideCasting). ok is false with no
-// such attacker.
+// neither id nor the last one a side cast went to (Brain.sided) nor one
+// the bot is restrained from (restrained), and cast skill on it once it is
+// the target (sideCasting). ok is false with no such attacker.
 func (b *Brain) otherCast(id, skill int32, now time.Time) (Action, bool) {
 	others := slices.Sorted(slices.Values(b.attackers(now)))
-	i := slices.IndexFunc(others, func(o int32) bool { return o != id && o != b.sided })
+	i := slices.IndexFunc(others, func(o int32) bool { return o != id && o != b.sided && !b.restrained(o) })
 	if i < 0 {
 		return Action{}, false
 	}
@@ -185,7 +185,7 @@ func (b *Brain) forgetSide(id int32) {
 // sideCasting is the side cast due on target t, the bot's target, at now,
 // which fight sends before it selects its own target again: a hold while a
 // cast is in flight. ok is false when none is due on t, or its skill is
-// not ready or t may no longer be fought. A side cast on the bot itself is
+// not ready or t may no longer be fought (or the bot is restrained from it). A side cast on the bot itself is
 // a self step of target ONE (tryStep), cast while its buff is still due.
 func (b *Brain) sideCasting(t int32, now time.Time) (Action, bool) {
 	sc := b.side
@@ -203,7 +203,7 @@ func (b *Brain) sideCasting(t int32, now time.Time) (Action, bool) {
 		}
 		return b.castOn(t, sc.skill, true, now), true
 	}
-	if !b.castReady(sc.skill, now) || !b.mayFight(t, now) || b.stepHeld(t, sc.skill, now) {
+	if !b.castReady(sc.skill, now) || !b.mayFight(t, now) || b.restrained(t) || b.stepHeld(t, sc.skill, now) {
 		return Action{}, false
 	}
 	return b.castStep(t, sc.skill, false, now), true
@@ -260,8 +260,9 @@ func (b *Brain) forgetOnce(id int32) {
 
 // sustain is the cast of the build's first heal or drain step
 // (critSustain, a SelfHPBelow step) whose gates pass and whose skill is
-// ready at now: on the bot, or on its target while it may fight it. ok is
-// false when none is, or while a cast is in flight.
+// ready at now: on the bot, or on its target while it may fight it and is
+// not restrained from it (restrained: no drain). ok is false when none is,
+// or while a cast is in flight.
 func (b *Brain) sustain(now time.Time) (Action, bool) {
 	s := &b.world.Self
 	if s.Casting(now) || b.castPending(now) {
@@ -277,7 +278,7 @@ func (b *Brain) sustain(now time.Time) (Action, bool) {
 		case TargetSelf:
 			return b.castOn(s.ObjectID, step.Skill, false, now), true
 		case TargetEnemy:
-			if id == 0 || id == s.ObjectID || !b.mayFight(id, now) || b.stepHeld(id, step.Skill, now) {
+			if id == 0 || id == s.ObjectID || !b.mayFight(id, now) || b.restrained(id) || b.stepHeld(id, step.Skill, now) {
 				continue
 			}
 			// The server refuses a seated cast (magic_skill.go, ErrSitting):

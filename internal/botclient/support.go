@@ -161,16 +161,17 @@ func (b *Brain) assistTarget(now time.Time) int32 {
 // ruleAssist is the rule 9 assist: out of combat, attack the monster seen
 // hitting a party mate (defendTarget, #939), else the creature the leader
 // hit, once the assist delay is over, after a cast in flight (a heal or a
-// buff) ends. In combat rule 5 fights it.
+// buff) ends, unless the bot is restrained from it (restrained). In combat
+// rule 5 fights it.
 func (b *Brain) ruleAssist(now time.Time) (Action, bool) {
 	id := b.defendTarget(now)
 	if id == 0 {
 		id = b.assistTarget(now)
 	}
-	if id == 0 || b.duel(now).Phase != DuelIdle {
+	if id == 0 || b.duel(now).Phase != DuelIdle || b.restrained(id) {
 		// From a challenge until idle no monster fight starts: a hit on
 		// an NPC cancels the duel (docs/pvp/finding.md "Clear of
-		// monsters").
+		// monsters"). Restraint leaves a low monster to the hitters.
 		return Action{}, false
 	}
 	s := &b.world.Self

@@ -213,7 +213,9 @@ func (b *Brain) mayFlee(now time.Time) bool {
 // the kit's step on another attacker roots or sleeps the next one
 // (restrainOther), else fight it. A target that
 // is one of the attackers is kept until the hardest hitter has dealt more
-// than switchFactor times its damage.
+// than switchFactor times its damage. Restraint (restrained, D59) roots or
+// sleeps no low monster, and fights the first attacker it is not
+// restrained from instead, else flees while it may.
 func (b *Brain) ruleOutnumbered(now time.Time) (Action, bool) {
 	s := &b.world.Self
 	if !s.InCombat {
@@ -239,6 +241,17 @@ func (b *Brain) ruleOutnumbered(now time.Time) (Action, bool) {
 	id, cur := hits[0], b.world.Target
 	if cur != id && slices.Contains(hits, cur) && b.damageOf(id, now) <= switchFactor*b.damageOf(cur, now) {
 		id = cur
+	}
+	if b.restrained(id) {
+		i := slices.IndexFunc(hits, func(h int32) bool { return !b.restrained(h) })
+		switch {
+		case i >= 0:
+			id = hits[i]
+		case b.mayFlee(now):
+			return b.flee(hits[0], now), true
+		default:
+			return Action{}, false
+		}
 	}
 	return b.fight(id, now), true
 }
@@ -297,8 +310,13 @@ func (b *Brain) knowsNuke(rot []Step) bool {
 // out only while the straight line to id is open, else the bot walks to a
 // stand point first (engageWalk). A target out of attempts is blacklisted
 // instead. While Ultimate Defense holds the bot (immobile) no walk starts:
-// no stand point, chase or side step.
+// no stand point, chase or side step. Nothing goes out at a monster the bot
+// is restrained from (restrained, D59): no select, cast, servitor order or
+// swing.
 func (b *Brain) fight(id int32, now time.Time) Action {
+	if b.restrained(id) {
+		return Action{}
+	}
 	s := &b.world.Self
 	from := s.Position(now)
 	b.pkFightBack(id, now)
