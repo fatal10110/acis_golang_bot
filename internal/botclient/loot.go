@@ -337,17 +337,18 @@ func (b *Brain) fought(id int32, now time.Time) {
 	l.fought[id] = now
 }
 
-// mateFought records a hit or cast at now by party mate on target when
-// target is a monster. The server gives a kill's drops to its top damage
-// dealer, any member of whose party may pick them up (npcs_rewards.go
-// CalculateRewards, inventory/service.go LootLocked); the wire names
-// neither the dealer nor the owner, so a monster a mate hit counts as the
-// party's. One whose top dealer was outside the party answers the pickup
-// with ActionFailed, which retires the item (lootFailed). A heal or buff
-// on a mate is no hit: its target is no monster. lootFoughtFor bounds the
-// record, like fought.
+// mateFought records a hit or cast at now by party mate, or by a mate's
+// summon (mateSummon), on target when target is a monster. The server gives
+// a kill's drops to its top damage dealer, a summon's damage counting as its
+// owner's, and any member of the dealer's party may pick them up
+// (npcs_rewards.go CalculateRewards, inventory/service.go LootLocked); the
+// wire names neither the dealer nor the drop's owner, so a monster a mate
+// hit counts as the party's. One whose top dealer was outside the party
+// answers the pickup with ActionFailed, which retires the item (lootFailed).
+// A heal or buff on a mate is no hit: its target is no monster.
+// lootFoughtFor bounds the record, like fought.
 func (b *Brain) mateFought(mate, target int32, now time.Time) {
-	if !b.partyMate(mate) || !b.world.monster(target) {
+	if !(b.partyMate(mate) || b.mateSummon(mate)) || !b.world.monster(target) {
 		return
 	}
 	l := &b.loot
@@ -356,6 +357,15 @@ func (b *Brain) mateFought(mate, target int32, now time.Time) {
 	}
 	maps.DeleteFunc(l.mateFought, func(_ int32, t time.Time) bool { return now.Sub(t) > lootFoughtFor })
 	l.mateFought[target] = now
+}
+
+// mateSummon reports whether id is a summon of a party mate: the server
+// shows another player's servitor or pet as an NPCInfo titled with its
+// owner's character name (visibility.go summonInfoSnapshot), kept in
+// pvp.owners, with no owner object id, so the mate is matched by name.
+func (b *Brain) mateSummon(id int32) bool {
+	name := b.pvp.owners[id]
+	return name != "" && b.partyMateNamed(name)
 }
 
 // lootable reports whether the bot queues drop e: dropped by a creature it

@@ -24,13 +24,15 @@ heals and buffs, plus the defence and pull below.
 
 Every member picks up loot under every rule, finders keepers included (`LeaveFindersKeepers`, off by
 default; owner decision on #940). It queues the drops of a monster it hit or that hit it, and, while
-in a party, of a monster a mate hit or cast at (`mateFought`, `loot.go`), each for `lootFoughtFor`
-(1 minute) after the last blow. The server gives a kill's drops to its top damage dealer, and any
+in a party, of a monster a mate or a mate's servitor or pet hit or cast at (`mateFought`,
+`loot.go`), each for `lootFoughtFor` (1 minute) after the last blow. A mate's summon is known by its
+NPCInfo title, which the server sets to the owner's character name (`mateSummon`, #955). The server
+gives a kill's drops to its top damage dealer, a summon's damage counting as its owner's, and any
 member of that dealer's party may take them ([server](server.md), Drops); the wire names neither the
-dealer nor the owner, so a drop of a monster a mate hit whose top dealer was outside the party is
-refused with `ActionFailed`, which retires it (`lootFailed`, #709). The bots of one process share
-`GroundClaims`, so no two of them walk to one item; another process's bot is left to the server,
-which gives the item to the first pickup.
+dealer nor the drop's owner, so a drop of a monster a mate hit whose top dealer was outside the
+party is refused with `ActionFailed`, which retires it (`lootFailed`, #709). The bots of one process
+share `GroundClaims`, so no two of them walk to one item; another process's bot is left to the
+server, which gives the item to the first pickup.
 
 In a party that seats a workshop (finders keepers, #1008), a bot member leaves the crafting-related
 drops on the ground for the workshop: every recipe scroll and every ingredient of a recipe in
