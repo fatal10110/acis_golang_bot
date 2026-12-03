@@ -55,7 +55,8 @@ const (
 // daggers. Armed, Plated Leather's +4 STR gains against the reference
 // monster and against a harmless target, with the fast bow and the long
 // bow; Mithril Light's +4 evasion gains more against the reference monster,
-// as it did before the reuse was priced.
+// as it did before the reuse was priced, so the archer rows name it first
+// and Plated Leather model-chosen (#1036, owner option A as #983).
 //
 // The numbers (wardrobe score gain, HK / SR / PR; before #1018 in
 // brackets): with a Crystallized Ice Bow, against the reference monster

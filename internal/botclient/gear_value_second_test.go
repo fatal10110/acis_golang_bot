@@ -88,7 +88,9 @@ func TestRowBHSetValue(t *testing.T) {
 // 1176 power and the STR moves the kill under the tie-break; armed it
 // gains (TestRowDaggerSetsArmed). AW's is Drain Health, a magic drain no
 // STR speeds. Mithril Light (+4 evasion) gains against the reference
-// monster and is model-chosen against a harmless one.
+// monster and is model-chosen against a harmless one; TH, PW and AW name it
+// first (#983), and so do HK, SR and PR, armed too (#1036,
+// TestRowArcherSetsArmed).
 func platedLeatherVerdicts(strDamage bool) [][]setGain {
 	return [][]setGain{setVerdict(RoleDamage, setPlatedLeather, strDamage, false), setVerdict(RoleSupport, setPlatedLeather, false, false)}
 }
@@ -105,8 +107,13 @@ func TestRowTHSetValue(t *testing.T) {
 	checkSecondSets(t, 8, append(platedLeatherVerdicts(true), mithrilLightVerdicts)...)
 }
 
-// TestRowHKSetValue: Plated Leather (kit: HK's).
-func TestRowHKSetValue(t *testing.T) { checkSecondSets(t, 9, platedLeatherVerdicts(true)...) }
+// TestRowHKSetValue: Mithril Light, Plated Leather model-chosen (kit:
+// HK's). With a bow worn and its reuse priced (#1018) Mithril Light gains
+// more against the reference monster (TestRowArcherSetsArmed), so the row
+// names it first (#1036, owner option A as #983).
+func TestRowHKSetValue(t *testing.T) {
+	checkSecondSets(t, 9, append(platedLeatherVerdicts(true), mithrilLightVerdicts)...)
+}
 
 // TestRowPWSetValue: Mithril Light (kit: PW's). With blows and skill
 // criticals in the model (#983, owner option c) Mithril Light still gains
@@ -118,8 +125,13 @@ func TestRowPWSetValue(t *testing.T) {
 	checkSecondSets(t, 23, append(platedLeatherVerdicts(true), mithrilLightVerdicts)...)
 }
 
-// TestRowSRSetValue: Plated Leather (kit: SR's).
-func TestRowSRSetValue(t *testing.T) { checkSecondSets(t, 24, platedLeatherVerdicts(true)...) }
+// TestRowSRSetValue: Mithril Light, Plated Leather model-chosen (kit:
+// SR's). With a bow worn and its reuse priced (#1018) Mithril Light gains
+// more against the reference monster (TestRowArcherSetsArmed), so the row
+// names it first (#1036, owner option A as #983).
+func TestRowSRSetValue(t *testing.T) {
+	checkSecondSets(t, 24, append(platedLeatherVerdicts(true), mithrilLightVerdicts)...)
+}
 
 // TestRowAWSetValue: Mithril Light, Plated Leather model-chosen (kit:
 // AW's). With blows and skill criticals in the model (#983, owner option
@@ -129,8 +141,13 @@ func TestRowAWSetValue(t *testing.T) {
 	checkSecondSets(t, 36, append(platedLeatherVerdicts(false), mithrilLightVerdicts)...)
 }
 
-// TestRowPRSetValue: Plated Leather (kit: PR's).
-func TestRowPRSetValue(t *testing.T) { checkSecondSets(t, 37, platedLeatherVerdicts(true)...) }
+// TestRowPRSetValue: Mithril Light, Plated Leather model-chosen (kit:
+// PR's). With a bow worn and its reuse priced (#1018) Mithril Light gains
+// more against the reference monster (TestRowArcherSetsArmed), so the row
+// names it first (#1036, owner option A as #983).
+func TestRowPRSetValue(t *testing.T) {
+	checkSecondSets(t, 37, append(platedLeatherVerdicts(true), mithrilLightVerdicts)...)
+}
 
 // TestRowTYSetValue: Plated Leather (kit: its own, kits_tyrant.go).
 func TestRowTYSetValue(t *testing.T) { checkSecondSets(t, 48, platedLeatherVerdicts(true)...) }
