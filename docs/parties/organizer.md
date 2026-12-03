@@ -209,7 +209,9 @@ Planner (unit, table-driven: `State`, candidates, fixed `now` in; `State` and or
   and a short by-turn party never takes a workshop where a `Keepers` one does.
   `TestPlanSpotDrops` (#1019): a workshop goes to the short `Keepers` party whose leader's spot drops
   its hunt target (or spoils one, for a workshop that spoils) though another leader fills first;
-  with no match, or a party formed by turn or out of its band, the first leader takes it.
+  with no match, or a party formed by turn, out of its band or not carrying a stranded one another
+  leader carries, the first leader takes it. `TestPlanSpotDropsRank`: the match ranks before a
+  heavier Support candidate in the matching party's pick.
   `TestSupervisorPartyWeights`: refused weights, the free pool and `FormParty` by weight and
   `PartyCall`, a workshop leader's lead under finders keepers, and a party broken once its leader
   is weighted to 0.

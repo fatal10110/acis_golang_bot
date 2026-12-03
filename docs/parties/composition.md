@@ -98,8 +98,9 @@ spot publishes the templates the spot's monsters drop and yield to a spoil (`Sta
 workshop's targets, or spoils one for a workshop that spoils, takes that workshop first: after a
 candidate it carries, before a heavier one, and no other group takes the workshop that pass, though
 its leader comes first (`spotDrops`, `botparty/compose.go`). The workshop must fit that party: a
-`Keepers` party (rule 0 above), in its band and reach. With no such party the plain weight order
-applies. A new group has no spot yet, so the match counts for live parties only.
+`Keepers` party (rule 0 above), in its band and reach; and the party must want it, so a stranded
+workshop that party does not carry is not held from the party that does. With no such party the
+plain weight order applies. A new group has no spot yet, so the match counts for live parties only.
 
 Per town, in two steps; a member is taken only when the group's bot members, it included, stay
 within `Band` of one another (a leader at 20 with a healer at 17 takes a third from 17 to 20).

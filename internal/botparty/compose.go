@@ -109,17 +109,17 @@ func spotDrops(g *group, c *Candidate) bool {
 	})
 }
 
-// spotHeld are the workshops of free a filler of fillers with room to take one this pass takes
-// first (spotDrops, #1019): it fits them and its spot drops their hunt target. No other filler
+// spotHeld are the free workshops that some filler with room, which wants them, fits them and
+// whose spot drops their hunt target, takes first this pass (spotDrops, #1019). No other filler
 // takes such a workshop this pass.
-func (pl *planner) spotHeld(fillers []*group, free []*Candidate, size int) map[string]bool {
+func (pl *planner) spotHeld(fillers []*group, free []*Candidate, size int, want func(*group, *Candidate) bool) map[string]bool {
 	var held map[string]bool
 	for _, c := range free {
 		if c.Preset != PresetWorkshop || len(c.HuntTargets) == 0 {
 			continue
 		}
 		if slices.ContainsFunc(fillers, func(g *group) bool {
-			return g.take > 0 && len(g.accounts) < size && spotDrops(g, c) && pl.fits(g, c)
+			return g.take > 0 && len(g.accounts) < size && spotDrops(g, c) && want(g, c) && pl.fits(g, c)
 		}) {
 			if held == nil {
 				held = make(map[string]bool)
@@ -150,11 +150,11 @@ func compareBool(a, b bool) int {
 // the same order, take the free stranded candidate below their leader (carries, #946), else the
 // heaviest of the free Support candidates and the healerless Damage ones, a Support one first
 // of a weight, then the nearest. A candidate a group carries comes first at every pick and may
-// stand MaxSpread below; next comes a workshop whose hunt target a short party's spot drops, which
-// no other group takes this pass (spotHeld, #1019). A waiting group's members are neither; a short party takes one member a
-// pass. Last, the same groups and the auto parties at Size, in the same order, each seat the
-// heaviest then nearest free healer still left up to MaxSize, a fourth member and a second healer
-// (#977); a free healer no party of its town takes then leads, in a new party within FormPerPass,
+// stand MaxSpread below. A waiting group's members are neither; a short party takes one member a
+// pass. A workshop whose hunt target the spot of a short party that wants it drops comes next
+// after a carried one, and no other group takes it this pass (spotHeld, #1019). Last, the same
+// groups and the auto parties at Size, in the same order, each seat the heaviest then nearest
+// free healer still left up to MaxSize, a fourth member and a second healer (#977); a free healer no party of its town takes then leads, in a new party within FormPerPass,
 // a healerless Damage candidate left free in a town its adena pays the trip to and back
 // (crossTown, #995); and every free healer left out gets its reason in State.Unseated
 // (unseated). A new party that seats a workshop is formed with loot rule 0 (Party.Keepers).
@@ -213,7 +213,10 @@ func (pl *planner) group() {
 	for _, d := range healerless {
 		damage[d.Account] = true
 	}
-	held := pl.spotHeld(fillers, free, size)
+	wants := func(g *group, c *Candidate) bool {
+		return carries(g, c) || c.Preset == PresetSupport || damage[c.Account]
+	}
+	held := pl.spotHeld(fillers, free, size, wants)
 	for progress := true; progress; {
 		progress = false
 		for _, g := range fillers {
@@ -221,7 +224,7 @@ func (pl *planner) group() {
 				continue
 			}
 			c := pl.nearest(g, free, used, func(c *Candidate) bool {
-				return (carries(g, c) || c.Preset == PresetSupport || damage[c.Account]) && (!held[c.Account] || spotDrops(g, c))
+				return wants(g, c) && (!held[c.Account] || spotDrops(g, c))
 			})
 			if c == nil {
 				continue
