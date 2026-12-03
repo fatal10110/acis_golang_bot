@@ -414,7 +414,7 @@ type Brain struct {
 	hand handoverRun
 	// give is the bot's part as a party fare's giver (rule "fare", #970).
 	give fareGive
-	// craft is the bot's part in its party's crafting loot, leaving it for
+	// ploot is the bot's part in its party's crafting loot, leaving it for
 	// the party's workshop and handing it over (rule "craftgive", #1008).
 	ploot craftLoot
 	// store is the merchant's private sell store (rule "store").

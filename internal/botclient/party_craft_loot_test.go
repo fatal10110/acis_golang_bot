@@ -2,6 +2,7 @@ package botclient
 
 import (
 	"bytes"
+	"maps"
 	"testing"
 	"time"
 
@@ -49,15 +50,17 @@ func selfKill(items ...GroundItem) []timed {
 // TestCraftLootMember checks a bot mate of a workshop's finders keepers
 // party (#1008): it leaves a recipe scroll and a recipe ingredient on the
 // ground and picks up every other drop as before, a recipe's product
-// among them; with no workshop keeping, or one that gave the item up, it
-// picks the crafting drop up too.
+// among them; with no workshop keeping, one that gave the item up, or one
+// dead, out of sight or away from the drop, it picks the crafting drop up
+// too.
 func TestCraftLootMember(t *testing.T) {
 	click := func(it GroundItem) []byte { return botwire.EncodeAction(it.ObjectID, Point{}) }
 	tests := []struct {
 		name  string
 		drops []GroundItem
 		edit  func(ws, mate *Brain)
-		want  []byte // nil: no pickup
+		seen  func(mate *Brain) // after the kill, which places the workshop
+		want  []byte            // nil: no pickup
 	}{
 		{name: "leaves the scroll, takes the adena", drops: []GroundItem{scrollOnGround, adenaOnGround}, want: click(adenaOnGround)},
 		{name: "leaves an ingredient", drops: []GroundItem{oreOnGround}},
@@ -71,6 +74,15 @@ func TestCraftLootMember(t *testing.T) {
 		{name: "the workshop gave it up: takes the scroll", drops: []GroundItem{scrollOnGround}, edit: func(ws, _ *Brain) {
 			ws.cfg.Ground.leave(scrollOnGround.ObjectID, at(time.Second))
 		}, want: click(scrollOnGround)},
+		{name: "a dead workshop: takes the scroll", drops: []GroundItem{scrollOnGround}, seen: func(mate *Brain) {
+			mate.world.Objects[pcID].Dead = true
+		}, want: click(scrollOnGround)},
+		{name: "the workshop out of sight: takes the scroll", drops: []GroundItem{scrollOnGround}, seen: func(mate *Brain) {
+			delete(mate.world.Objects, pcID)
+		}, want: click(scrollOnGround)},
+		{name: "the workshop away from the drop: takes the scroll", drops: []GroundItem{scrollOnGround}, seen: func(mate *Brain) {
+			mate.world.Objects[pcID].move = motion{from: Point{X: 5000}, to: Point{X: 5000}}
+		}, want: click(scrollOnGround)},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -80,6 +92,9 @@ func TestCraftLootMember(t *testing.T) {
 			}
 			ws.keeperTick(t0)
 			handleAll(t, mate, mateKill(tt.drops...))
+			if tt.seen != nil {
+				tt.seen(mate)
+			}
 			rule, a := mate.decide(at(time.Second))
 			switch {
 			case tt.want == nil && rule == "loot":
@@ -186,5 +201,47 @@ func TestCraftLootHandover(t *testing.T) {
 	handleAt(t, other, at(2*time.Second), TradeOtherAdd{Item: TradeItem{ObjectID: 9, TemplateID: adenaID, Count: 10}}, TradePressOtherOk{})
 	if a, _ := other.ruleTrade(at(2 * time.Second)); a.kind != actTradeCancel {
 		t.Fatalf("workshop offered adena: %+v, want a cancel", a)
+	}
+}
+
+// TestCraftOwedSupplies checks that a member owes its workshop none of its
+// own supplies (#1008 review): recipes.xml takes Soulshot D
+// (mk_comp_soulshot_d) and the like as ingredients, and a member that
+// restocks them while in the party holds more than when it met the
+// workshop, yet hands over only the crafting items it gained otherwise.
+func TestCraftOwedSupplies(t *testing.T) {
+	const ssD = 1463
+	tests := []struct {
+		name string
+		item int32
+		edit func(mate *Brain)
+	}{
+		{name: "Soulshot D, a shot", item: ssD},
+		{name: "the ore, an Extra supply", item: wsOre, edit: func(mate *Brain) {
+			mate.persona.Supply.Extra = func(*World) map[int32]int32 { return map[int32]int32{wsOre: 50} }
+		}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			ws, mate := craftLootPair(t)
+			if tt.edit != nil {
+				tt.edit(mate)
+			}
+			mate.craftItem(0)
+			mate.ploot.items[ssD] = true
+			ws.keeperTick(t0)
+			mate.world.Apply(ItemList{Items: []Item{{ObjectID: 0x30000030, TemplateID: tt.item, Count: 10}}}, t0)
+			mate.keeperTick(t0)
+			if mate.ploot.keeper != pcID {
+				t.Fatalf("keeper %d, want the workshop", mate.ploot.keeper)
+			}
+			mate.world.Apply(ItemList{Items: []Item{
+				{ObjectID: 0x30000030, TemplateID: tt.item, Count: 500},
+				{ObjectID: 0x30000021, TemplateID: huntPlateScroll, Count: 1},
+			}}, at(time.Second))
+			if got, want := mate.craftOwed(), map[int32]int32{huntPlateScroll: 1}; !maps.Equal(got, want) {
+				t.Fatalf("owed %v, want %v", got, want)
+			}
+		})
 	}
 }

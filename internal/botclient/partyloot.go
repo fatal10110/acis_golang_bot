@@ -134,6 +134,9 @@ func (b *Brain) keeperTick(now time.Time) {
 		return
 	}
 	owed := b.craftOwed()
+	if len(owed) > 0 && c.to != 0 {
+		b.log.Info("party loot: a hand-over runs, crafting items owed to the earlier workshop stay", "workshop", c.keeper, "items", len(owed))
+	}
 	if len(owed) > 0 && c.to == 0 {
 		c.to, c.owed, c.until, c.sent, c.tries = c.keeper, owed, now.Add(craftGiveWait), time.Time{}, 0
 		g.give(self, c.to, c.until)
@@ -142,13 +145,23 @@ func (b *Brain) keeperTick(now time.Time) {
 	c.keeper, c.base = 0, nil
 }
 
-// craftHeld is what the bot carries of each crafting item.
+// craftHeld is what the bot carries of each crafting item, but for its own
+// supplies: the shots of every grade (shotTable) and its trip targets
+// (supplyTargets), which a restock adds to while it is in the party and it
+// spends itself.
 func (b *Brain) craftHeld() map[int32]int32 {
+	own := make(map[int32]bool)
+	for _, s := range b.supplyTargets() {
+		own[s.item] = true
+	}
+	shots := b.shotTable()
 	held := make(map[int32]int32)
 	for _, it := range b.world.Inventory.Items {
-		if !it.Equipped && b.craftItem(it.TemplateID) {
-			held[it.TemplateID] += it.Count
+		t := it.TemplateID
+		if _, shot := shots[t]; it.Equipped || shot || own[t] || !b.craftItem(t) {
+			continue
 		}
+		held[t] += it.Count
 	}
 	return held
 }
@@ -169,14 +182,25 @@ func (b *Brain) craftOwed() map[int32]int32 {
 }
 
 // keptForKeeper reports whether the bot leaves ground item id for its
-// keeper at now: a crafting item its keeper mate did not give up.
+// keeper at now: a crafting item its keeper mate did not give up, while
+// that mate is in sight, alive and within the bot's loot radius of the
+// item. A keeper that is dead, away or out of sight does not leave it to
+// decay: the bot picks it up and hands it over later (craftOwed).
 func (b *Brain) keptForKeeper(id int32, now time.Time) bool {
 	c := &b.ploot
 	if c.keeper == 0 || b.world.Party.Members[c.keeper] == nil {
 		return false
 	}
 	it, ok := b.world.Ground[id]
-	return ok && b.craftItem(it.TemplateID) && !b.cfg.Ground.left(id, now)
+	if !ok || !b.craftItem(it.TemplateID) || b.cfg.Ground.left(id, now) {
+		return false
+	}
+	o := b.world.Objects[c.keeper]
+	if o == nil || o.Dead {
+		return false
+	}
+	r := int64(b.persona.Loot.Radius)
+	return dist2(o.Position(now), it.Pos) <= r*r
 }
 
 // keepForKeeper sets the head of the loot queue aside for the keeper:
