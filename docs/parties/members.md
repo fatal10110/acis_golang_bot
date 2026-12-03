@@ -56,7 +56,8 @@ naming that workshop alone (`postCraftHandover`, [crafter market](../crafter-mar
 7.4). The workshop claims it in its town spell and takes exactly those rows by trade. The keep ends
 when the rows are handed, after 2 posts, or 2 hours after the failed trade (one workshop hunt and
 town spell; a live post runs on to the board's TTLs), and the items go back to the member's own
-policy.
+policy. The keep is by template: units of a kept template the member gains past what it owes stay
+kept with them until the keep ends, which the same bounds hold.
 
 Members also start fights (`party_pull.go`):
 

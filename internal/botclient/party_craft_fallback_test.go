@@ -262,3 +262,128 @@ func TestCraftTakeStep(t *testing.T) {
 		})
 	}
 }
+
+// TestPostCraftHandoverGate checks when a member posts what it keeps aside
+// (#1020): on a town visit where the kept-for workshop has a listing in
+// that town, within craftAsideWait and craftAsidePosts; never with no
+// listing, a listing in another town, its posts spent or its wait past.
+func TestPostCraftHandoverGate(t *testing.T) {
+	far := Point{X: 100000}
+	tests := []struct {
+		name    string
+		listing *Point // where the workshop's listing stands; nil for none
+		edit    func(b *Brain)
+		want    bool
+	}{
+		{name: "listed in its town", listing: &Point{}, want: true},
+		{name: "no listing", listing: nil},
+		{name: "listed in another town", listing: &far},
+		{name: "posts spent", listing: &Point{}, edit: func(b *Brain) { b.ploot.posts = craftAsidePosts }},
+		{name: "wait past", listing: &Point{}, edit: func(b *Brain) { b.ploot.asideUntil = at(time.Second) }},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			r := NewStoreRegistry([]Point{{}, far}, 4, 0)
+			if tt.listing != nil {
+				claim, ok := r.claim(*tt.listing, true)
+				if !ok || !r.publish(claim, marketListing{kind: storeManufacture, owner: selfID, createItem: 1}, t0) {
+					t.Fatal("workshop listing not published")
+				}
+			}
+			cust := newPrivateBrain(t, lootStack(cfOre, wsOre, 5), lootStack(cfGem, wsGem, 2))
+			cust.world.Self.ObjectID = hoCustomer
+			cust.cfg.Market, cust.cfg.Ground = r, NewGroundClaims()
+			cfFailedGive(t, cust, selfID, t0)
+			if tt.edit != nil {
+				tt.edit(cust)
+			}
+			posts := cust.ploot.posts
+			cust.townArrival()
+			now := at(time.Second)
+			_, ok := cust.ruleHandover(now)
+			v, _ := r.snapshot(0, now)
+			if posted := len(v.handovers) == 1; ok != tt.want || posted != tt.want || (cust.hand.id != 0) != tt.want {
+				t.Fatalf("rule ok %v board %+v hand-over %+v, want posted %v", ok, v.handovers, cust.hand, tt.want)
+			}
+			if want := posts + map[bool]int{true: 1}[tt.want]; cust.ploot.posts != want {
+				t.Fatalf("posts %d, want %d", cust.ploot.posts, want)
+			}
+		})
+	}
+}
+
+// TestCraftSetAside checks how a failed hand-over adds to the keep
+// (#1020): one toward the same workshop sums the counts and restarts the
+// posts and the wait; one toward another workshop releases the earlier
+// keep, whose items go back to the member's own policy.
+func TestCraftSetAside(t *testing.T) {
+	const other int32 = 0x20000003
+	b, _ := newTestBrain(t, lootPersona())
+	b.cfg.Ground = NewGroundClaims()
+	b.cfg.Travel = &TravelMap{recipes: wsRecipes, weights: map[int32]int32{wsOre: 10, wsGem: 10}}
+	b.world.Apply(ItemList{Items: []Item{lootStack(cfOre, wsOre, 5), lootStack(cfGem, wsGem, 2)}}, t0)
+	junk := func() map[int32]bool {
+		m := map[int32]bool{}
+		for _, it := range b.junk() {
+			m[it.TemplateID] = true
+		}
+		return m
+	}
+
+	cfFailedGive(t, b, pcID, t0)
+	c := &b.ploot
+	c.posts = 1
+	b.craftSetAside(pcID, map[int32]int32{wsOre: 1}, at(time.Minute))
+	if c.asideTo != pcID || !maps.Equal(c.aside, map[int32]int32{wsOre: 6, wsGem: 2}) || c.posts != 0 || !c.asideUntil.Equal(at(time.Minute+craftAsideWait)) {
+		t.Fatalf("same workshop: aside %v for %d posts %d until %v, want summed, posts and wait restarted", c.aside, c.asideTo, c.posts, c.asideUntil)
+	}
+
+	b.craftSetAside(other, map[int32]int32{wsGem: 2}, at(2*time.Minute))
+	if c.asideTo != other || !maps.Equal(c.aside, map[int32]int32{wsGem: 2}) {
+		t.Fatalf("other workshop: aside %v for %d, want only its items", c.aside, c.asideTo)
+	}
+	if j := junk(); !j[wsOre] || j[wsGem] {
+		t.Fatalf("junk %v, want the released ore sold and the kept gem not", j)
+	}
+}
+
+// TestCraftHandStep checks the member's side of a crafting hand-over's
+// trade (#1020): it adds its rows one at a time, cancels on any offer of
+// the workshop's, and confirms only after the workshop did, within range.
+func TestCraftHandStep(t *testing.T) {
+	ore, gem := TradeItem{ObjectID: cfOre, TemplateID: wsOre, Count: 5}, TradeItem{ObjectID: cfGem, TemplateID: wsGem, Count: 2}
+	adena := TradeItem{ObjectID: 9, TemplateID: adenaID, Count: 10}
+	tests := []struct {
+		name    string
+		own     []TradeItem
+		other   []TradeItem
+		otherOk bool
+		far     bool
+		want    Action
+	}{
+		{name: "first row", want: addTradeItemAction(ore)},
+		{name: "next row", own: []TradeItem{ore}, want: addTradeItemAction(gem)},
+		{name: "every row in, no workshop confirm", own: []TradeItem{ore, gem}},
+		{name: "workshop confirmed", own: []TradeItem{ore, gem}, otherOk: true, want: tradeConfirmAction()},
+		{name: "workshop confirmed out of range", own: []TradeItem{ore, gem}, otherOk: true, far: true},
+		{name: "a workshop offer", own: []TradeItem{ore, gem}, other: []TradeItem{adena}, want: tradeCancelAction()},
+		{name: "a workshop offer before any row", other: []TradeItem{adena}, want: tradeCancelAction()},
+		{name: "a workshop offer it confirmed", own: []TradeItem{ore, gem}, other: []TradeItem{adena}, otherOk: true, want: tradeCancelAction()},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			cust := newPrivateBrain(t, lootStack(cfOre, wsOre, 5), lootStack(cfGem, wsGem, 2))
+			cust.world.Self.ObjectID = hoCustomer
+			pos := Point{X: 20}
+			if tt.far {
+				pos.X = 5000
+			}
+			hoDeliver(t, cust, t0, CharInfo{ObjectID: selfID, Name: "workshop", Pos: pos})
+			cust.hand.rows = []buyRow{{Item: wsOre, Count: 5}, {Item: wsGem, Count: 2}}
+			cust.world.Trade = Trade{PartnerID: selfID, At: t0, Offerable: []TradeItem{ore, gem}, Own: tt.own, Other: tt.other, OtherOk: tt.otherOk, added: len(tt.own)}
+			if a := cust.craftHandStep(t0); a.kind != tt.want.kind || !reflect.DeepEqual(a.payload, tt.want.payload) {
+				t.Fatalf("step %+v, want %+v", a, tt.want)
+			}
+		})
+	}
+}

@@ -519,7 +519,9 @@ func (b *Brain) craftSetAside(to int32, left map[int32]int32, now time.Time) {
 }
 
 // craftAside reports whether the bot keeps template t aside for a later
-// hand-over to a workshop: keeps holds it.
+// hand-over to a workshop: keeps holds it. The keep is by template, so
+// units past what it owes stay kept with them, within the keep's bounds
+// (craftAsideTick).
 func (b *Brain) craftAside(t int32) bool {
 	return b.ploot.aside[t] > 0
 }
