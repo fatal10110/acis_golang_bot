@@ -281,7 +281,7 @@ func (b *Brain) handoverOrder(hs []marketHandover) []marketHandover {
 	if slices.ContainsFunc(book.Dwarven, b.makesShot) || slices.ContainsFunc(book.Common, b.makesShot) {
 		return hs
 	}
-	shot := func(e marketHandover) bool { return e.price > 0 && b.makesShot(e.recipe) }
+	shot := func(e marketHandover) bool { return e.price > 0 && e.item == 0 && b.makesShot(e.recipe) }
 	out := slices.Clone(hs)
 	slices.SortStableFunc(out, func(x, y marketHandover) int { return boolCmp(shot(y), shot(x)) })
 	return out

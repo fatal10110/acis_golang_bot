@@ -27,6 +27,18 @@ import (
 // it in its town spell and takes those rows by trade as it takes a recipe
 // hand-over's scroll (handover.go).
 //
+// A demand party (DH6, docs/demand-hunts.md "Demand parties") routes its
+// order's items the same way to the receiver its hunt names
+// (PartyHunt.Receiver), a workshop or not: its leader, at the hunt spot,
+// holds an order lease for the receiver on the hunt's items
+// (GroundClaims.keepOrder, leaseOrder); the receiver keeps them as a keeper
+// keeps its crafting items (keeperItem), and its mates leave them on the
+// ground for it (keeperOf) and hand it what they gained of them when the
+// party ends or the receiver leaves (recvTick, rule "craftgive"). A
+// hand-over to a receiver that is no workshop that does not settle sets
+// nothing aside: the member sells the items by its own customer sale
+// (customersale.go), as the receiver would.
+//
 // Pacing: at most craftGiveTries trade requests a hand-over, each sent
 // within inviteArrive of the keeper and its answer bounded by the server's
 // request expiry (tradeRequestTimeout), the whole hand-over by
@@ -86,6 +98,19 @@ type craftLoot struct {
 	asideTo    int32
 	asideUntil time.Time
 	posts      int
+	// orders are the order's items of the bot's own order lease (DH6): it
+	// is its demand party's receiver; nil for none.
+	orders []int32
+	// recv is the receiver mate the bot leaves its order's items for
+	// (DH6), 0 for none, at where it was last seen; recvItems are its
+	// lease's items, recvBase what the bot held of them when it met it.
+	recv      int32
+	recvAt    Point
+	recvItems []int32
+	recvBase  map[int32]int32
+	// toRecv is set while the hand-over to `to` is a receiver's that no
+	// workshop's took in: its failure sets nothing aside.
+	toRecv bool
 }
 
 // craftItem reports whether template t is crafting-related: a recipe's
@@ -117,13 +142,18 @@ func (b *Brain) keepsCraft() bool {
 // keeperTick renews a keeper's lease and finds a member's keeper: the first
 // mate of its finders keepers party, by object id, that holds one. A
 // member whose keeper left the party, or whose party ended, owes it what
-// it gained of the crafting items since it met it (craftOwed).
+// it gained of the crafting items since it met it (craftOwed). A demand
+// party's leader renews its receiver's order lease (leaseOrder), the
+// receiver reads it, and a member finds its receiver (recvTick, DH6).
 func (b *Brain) keeperTick(now time.Time) {
 	b.craftAsideTick(now)
 	g, c, self := b.cfg.Ground, &b.ploot, b.world.Self.ObjectID
+	b.leaseOrder(now)
+	c.orders = g.orderItems(self, now)
 	if b.keepsCraft() {
 		g.keep(self, now)
 		c.keeping, c.keeper, c.base = true, 0, nil
+		b.recvTick(now)
 		return
 	}
 	if g == nil {
@@ -133,6 +163,13 @@ func (b *Brain) keeperTick(now time.Time) {
 		g.unkeep(self)
 		c.keeping = false
 	}
+	b.craftKeeperTick(now)
+	b.recvTick(now)
+}
+
+// craftKeeperTick finds a member's workshop keeper (keeperTick).
+func (b *Brain) craftKeeperTick(now time.Time) {
+	g, c, self := b.cfg.Ground, &b.ploot, b.world.Self.ObjectID
 	pt := &b.world.Party
 	var keeper int32
 	if pt.In() && pt.Loot == partyLootFindersKeepers {
@@ -163,11 +200,95 @@ func (b *Brain) keeperTick(now time.Time) {
 		b.log.Info("party loot: a hand-over runs, crafting items owed to the earlier workshop stay", "workshop", c.keeper, "items", len(owed))
 	}
 	if len(owed) > 0 && c.to == 0 {
-		c.to, c.owed, c.until, c.sent, c.tries = c.keeper, owed, now.Add(craftGiveWait), time.Time{}, 0
-		g.give(self, c.to, c.until)
+		c.to, c.owed, c.until, c.sent, c.tries, c.toRecv = c.keeper, owed, now.Add(craftGiveWait), time.Time{}, 0, false
+		g.give(self, c.to, slices.Sorted(maps.Keys(owed)), c.until)
 		b.log.Info("party loot: handing crafting items to the workshop", "workshop", c.to, "items", len(owed))
 	}
 	c.keeper, c.base = 0, nil
+}
+
+// leaseOrder renews, for the demand party the bot leads at its hunt spot
+// (huntHolds) with finders keepers loot, its receiver's order lease on the
+// hunt's items (DH6, GroundClaims.keepOrder): the mates leave those for it.
+func (b *Brain) leaseOrder(now time.Time) {
+	h := b.partyHunt()
+	if h == nil || len(h.Items) == 0 || b.world.Party.Loot != partyLootFindersKeepers || !b.huntHolds() {
+		return
+	}
+	if recv := b.huntReceiver(); recv != 0 {
+		b.cfg.Ground.keepOrder(recv, h.Items, now)
+	}
+}
+
+// recvTick finds a member's receiver: the mate of its finders keepers
+// party, by object id, that holds an order lease (DH6), none for the
+// receiver itself. A member whose receiver left the party, or whose party
+// ended, owes it what it gained of the order's items since it met it: a
+// hand-over to it, or, when the same mate's workshop hand-over runs, part
+// of that one.
+func (b *Brain) recvTick(now time.Time) {
+	g, c, self, pt := b.cfg.Ground, &b.ploot, b.world.Self.ObjectID, &b.world.Party
+	var recv int32
+	var items []int32
+	if len(c.orders) == 0 && pt.In() && pt.Loot == partyLootFindersKeepers {
+		for _, id := range slices.Sorted(maps.Keys(pt.Members)) {
+			if items = g.orderItems(id, now); len(items) > 0 {
+				recv = id
+				break
+			}
+		}
+	}
+	if recv != 0 {
+		if c.recv != recv {
+			c.recv, c.recvBase = recv, b.heldOf(items)
+			b.log.Info("party loot: leaving the order's items for the receiver", "receiver", recv, "items", len(items))
+		}
+		c.recvItems = items
+		if o := b.world.Objects[recv]; o != nil {
+			c.recvAt = o.Position(now)
+		} else if m := pt.Members[recv]; m != nil && !m.PosAt.IsZero() {
+			c.recvAt = m.Pos
+		}
+		return
+	}
+	if c.recv == 0 {
+		return
+	}
+	var owed map[int32]int32
+	for t, n := range b.heldOf(c.recvItems) {
+		if n -= c.recvBase[t]; n > 0 {
+			if owed == nil {
+				owed = make(map[int32]int32)
+			}
+			owed[t] = n
+		}
+	}
+	switch {
+	case len(owed) == 0:
+	case c.to == c.recv:
+		for t, n := range owed {
+			c.owed[t] = max(c.owed[t], n)
+		}
+		g.give(self, c.to, slices.Sorted(maps.Keys(c.owed)), c.until)
+	case c.to != 0:
+		b.log.Info("party loot: a hand-over runs, the order's items owed to the receiver stay", "receiver", c.recv, "items", len(owed))
+	default:
+		c.to, c.owed, c.until, c.sent, c.tries, c.toRecv = c.recv, owed, now.Add(craftGiveWait), time.Time{}, 0, true
+		g.give(self, c.to, slices.Sorted(maps.Keys(owed)), c.until)
+		b.log.Info("party loot: handing the order's items to the receiver", "receiver", c.to, "items", len(owed))
+	}
+	c.recv, c.recvItems, c.recvBase = 0, nil, nil
+}
+
+// heldOf is what the bot carries of each of items, unequipped.
+func (b *Brain) heldOf(items []int32) map[int32]int32 {
+	held := make(map[int32]int32)
+	for _, it := range b.world.Inventory.Items {
+		if !it.Equipped && slices.Contains(items, it.TemplateID) {
+			held[it.TemplateID] += it.Count
+		}
+	}
+	return held
 }
 
 // craftHeld is what the bot carries of each crafting item, but for its own
@@ -207,25 +328,47 @@ func (b *Brain) craftOwed() map[int32]int32 {
 }
 
 // keptForKeeper reports whether the bot leaves ground item id for its
-// keeper at now: a crafting item its keeper mate did not give up, while
+// keeper at now: an item its keeper mate (keeperOf: its receiver for an
+// order's item, its workshop for a crafting one) did not give up, while
 // that mate is in sight, alive and within the bot's loot radius of the
 // item. A keeper that is dead, away or out of sight does not leave it to
-// decay: the bot picks it up and hands it over later (craftOwed).
+// decay: the bot picks it up and hands it over later (craftOwed, recvTick).
 func (b *Brain) keptForKeeper(id int32, now time.Time) bool {
-	c := &b.ploot
-	if c.keeper == 0 || b.world.Party.Members[c.keeper] == nil {
-		return false
-	}
 	it, ok := b.world.Ground[id]
-	if !ok || !b.craftItem(it.TemplateID) || b.cfg.Ground.left(id, now) {
+	if !ok {
 		return false
 	}
-	o := b.world.Objects[c.keeper]
+	k := b.keeperOf(it.TemplateID)
+	if k == 0 || b.world.Party.Members[k] == nil || b.cfg.Ground.left(id, now) {
+		return false
+	}
+	o := b.world.Objects[k]
 	if o == nil || o.Dead {
 		return false
 	}
 	r := int64(b.persona.Loot.Radius)
 	return dist2(o.Position(now), it.Pos) <= r*r
+}
+
+// keeperOf is the mate the bot leaves ground item template t for: its
+// receiver for an item of its order (DH6), else its workshop keeper for a
+// crafting item, 0 for none.
+func (b *Brain) keeperOf(t int32) int32 {
+	c := &b.ploot
+	if c.recv != 0 && slices.Contains(c.recvItems, t) {
+		return c.recv
+	}
+	if c.keeper != 0 && b.craftItem(t) {
+		return c.keeper
+	}
+	return 0
+}
+
+// keeperItem reports whether the bot keeps template t for its party: a
+// keeper's crafting item (keepsCraft) or an item of the order it receives
+// (DH6, craftLoot.orders).
+func (b *Brain) keeperItem(t int32) bool {
+	return b.keepsCraft() && b.craftItem(t) || slices.Contains(b.ploot.orders, t)
 }
 
 // keepForKeeper sets the head of the loot queue aside for the keeper:
@@ -266,12 +409,12 @@ func (b *Brain) requeueKept(now time.Time) {
 }
 
 // keeperFits reports whether the bot may pick up ground item id: anything
-// but a keeper's crafting item that it has no room for (lootFits) or that
+// but a keeper's item (keeperItem) that it has no room for (lootFits) or that
 // would take it past the half-speed band (loadFits), which it gives up for
 // its mates (GroundClaims.leave).
 func (b *Brain) keeperFits(id int32, now time.Time) bool {
 	it, ok := b.world.Ground[id]
-	if !ok || !b.keepsCraft() || !b.craftItem(it.TemplateID) ||
+	if !ok || !b.keeperItem(it.TemplateID) ||
 		b.lootFits(it) && b.loadFits(buyRow{Item: it.TemplateID, Count: max(it.Count, 1)}) {
 		return true
 	}
@@ -283,9 +426,10 @@ func (b *Brain) keeperFits(id int32, now time.Time) bool {
 }
 
 // keeperTakes reports whether a keeper takes ground item it, which it did
-// not fight for: every crafting item.
+// not fight for: every crafting item, and a receiver every item of its
+// order (keeperItem).
 func (b *Brain) keeperTakes(it GroundItem) bool {
-	return b.keepsCraft() && b.craftItem(it.TemplateID)
+	return b.keeperItem(it.TemplateID)
 }
 
 // ruleCraftGive is the member's hand-over of the crafting items it owes
@@ -366,12 +510,20 @@ func (b *Brain) craftGiveOver(why string, failed bool, now time.Time) {
 	if c.to == 0 {
 		return
 	}
-	if failed {
-		b.craftSetAside(c.to, b.craftGiveLeft(), now)
+	left := b.craftGiveLeft()
+	switch {
+	case failed && c.toRecv:
+		b.log.Info("party loot: the order's items stay for the bot's own sale", "receiver", c.to, "items", len(left))
+	case failed:
+		b.craftSetAside(c.to, left, now)
+	case c.toRecv:
+		for _, t := range slices.Sorted(maps.Keys(left)) {
+			b.log.Info("demand: item handed", "item", t, "count", left[t], "customer", c.to, "price", 0)
+		}
 	}
 	b.cfg.Ground.endGive(b.world.Self.ObjectID)
 	b.log.Info("party loot: crafting hand-over over", "workshop", c.to, "why", why)
-	c.to, c.owed, c.until, c.sent, c.tries = 0, nil, time.Time{}, time.Time{}, 0
+	c.to, c.owed, c.until, c.sent, c.tries, c.toRecv = 0, nil, time.Time{}, time.Time{}, 0, false
 }
 
 // craftGiveSent records the giver's trade request to partner at now.
@@ -408,9 +560,10 @@ func (b *Brain) craftGiveEvent(ev Event, now time.Time) {
 }
 
 // craftGiveFrom reports whether partner is a member handing the keeper
-// its crafting items: the keeper accepts its trade request.
+// its crafting items, or the receiver its order's items (DH6): the keeper
+// accepts its trade request.
 func (b *Brain) craftGiveFrom(partner int32, now time.Time) bool {
-	return b.workshops() && partner != 0 && b.cfg.Ground.giving(partner, now) == b.world.Self.ObjectID
+	return partner != 0 && b.cfg.Ground.giving(partner, now) == b.world.Self.ObjectID
 }
 
 // craftGiveTrade reports whether the open trade hands crafting items to a
@@ -441,7 +594,7 @@ func (b *Brain) craftGiveStep(giver bool, now time.Time) Action {
 		}
 		rows := make([]buyRow, 0, len(t.Other))
 		for _, it := range t.Other {
-			if !b.craftItem(it.TemplateID) {
+			if !b.craftItem(it.TemplateID) && !slices.Contains(b.cfg.Ground.givingItems(t.PartnerID, now), it.TemplateID) {
 				return tradeCancelAction()
 			}
 			rows = append(rows, buyRow{Item: it.TemplateID, Count: it.Count})

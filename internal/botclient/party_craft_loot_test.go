@@ -195,7 +195,7 @@ func TestCraftLootHandover(t *testing.T) {
 	}
 
 	other, _ := craftLootPair(t)
-	other.cfg.Ground.give(selfID, pcID, at(time.Minute))
+	other.cfg.Ground.give(selfID, pcID, nil, at(time.Minute))
 	other.world.Objects[selfID] = &Object{Kind: KindPlayer}
 	handleAt(t, other, at(time.Second), TradeStart{PartnerID: selfID})
 	handleAt(t, other, at(2*time.Second), TradeOtherAdd{Item: TradeItem{ObjectID: 9, TemplateID: adenaID, Count: 10}}, TradePressOtherOk{})

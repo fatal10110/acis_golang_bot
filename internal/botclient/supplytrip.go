@@ -54,6 +54,9 @@ const (
 	// causeSale: the bot found a scroll a workshop wants (demandFound,
 	// DH1) and takes it to the sale (saleTown).
 	causeSale
+	// causeBuy: a customer sale posted in a board town names the bot, a
+	// customer, which goes there to claim it (buyTown, DH6).
+	causeBuy
 )
 
 // supplyTrip is a farmer's trip home to restock (rule "supply", D16,
@@ -137,7 +140,8 @@ func (b *Brain) escaping(now time.Time) bool {
 // that another town sells (gearTown), or for a shadow rental or a ready
 // exchange whose list's NPC stands in another town (multisellTown), or a
 // restock or load trip carrying a
-// sale scroll only another board town's workshop buys (saleTown), goes on
+// sale scroll only another board town's workshop buys (saleTown), or a
+// customer sale's claim in the board town it was posted in (buyTown), goes on
 // there by gatekeeper from where the recall lands or the walk starts
 // (towardGoal). Back in town the spot rule picks again, as at a level-up.
 //
@@ -161,6 +165,8 @@ func (b *Brain) ruleSupply(now time.Time) (Action, bool) {
 		case causeSale:
 			v.goal = b.saleTown(now)
 			b.demandTripped()
+		case causeBuy:
+			v.goal, _ = b.buyTown(now)
 		}
 		b.leaveSpot()
 	}
@@ -450,7 +456,8 @@ func (b *Brain) nearSlotLeader(now time.Time) bool {
 // fighting runs out within ReturnMinutes, its HP potions are gone, its load
 // is past ReturnLoad with ShedMin to shed, or in the half-speed band
 // (slowed) with anything to shed, or it carries the price of the gear
-// goal, or it found a scroll a workshop wants (demandFound, DH1), or, last,
+// goal, or it found a scroll a workshop wants (demandFound, DH1), or a
+// customer sale it buys names it (buyTown, DH6), or, last,
 // in the half-speed band with nothing to shed, it carries
 // kept items it does not use to stash (causeStash; supplyDue holds it while
 // stashOpen does not). The Extra supplies and the Scrolls of Escape count
@@ -478,10 +485,19 @@ func (b *Brain) supplyCause() tripCause {
 		return causeGear
 	case b.demandFound():
 		return causeSale
+	case b.buyCalled():
+		return causeBuy
 	case b.overloaded() && b.slowed() && len(b.stashRows()) > 0:
 		return causeStash
 	}
 	return causeNone
+}
+
+// buyCalled reports whether a posted customer sale calls the bot to its
+// town (buyTown) at the clock's now.
+func (b *Brain) buyCalled() bool {
+	_, ok := b.buyTown(b.clock.Now())
+	return ok
 }
 
 // runsOut reports whether a consumable the bot carries runs out within

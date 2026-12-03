@@ -24,10 +24,10 @@ type partyOptions struct {
 	xpCutoff, weights string
 	falloffGap        int64
 	falloffFactor     float64
-	// demandWeight, demandHold and demandCooldown are the demand hunt's
-	// settings (DH1; botclient.DemandSettings).
-	demandWeight               float64
-	demandHold, demandCooldown time.Duration
+	// demandWeight, demandHold, demandCooldown and demandKeep are the
+	// demand hunt's settings (DH1, DH6; botclient.DemandSettings).
+	demandWeight                           float64
+	demandHold, demandCooldown, demandKeep time.Duration
 	// demandParties and demandMargin are the demand parties' settings
 	// (DH5; botparty.Demand).
 	demandParties int
@@ -49,6 +49,7 @@ func addPartyFlags(fs *flag.FlagSet, p *partyOptions) {
 	fs.Float64Var(&p.demandWeight, "demand-weight", dd.Weight, fmt.Sprintf("the demand hunt's weight, 0 to %d: a bot with a scroll sale route values a recipe scroll a workshop wants on the market board at the workshop's price times this; 0 turns the demand hunt off", botclient.DemandWeightMax))
 	fs.DurationVar(&p.demandHold, "demand-hold", dd.Hold, "how long a want claim holds a solo bot at a spot under its level for a wanted item, whole minutes, a minute to a week")
 	fs.DurationVar(&p.demandCooldown, "demand-cooldown", dd.Cooldown, "how long a want is worth nothing to a bot after -demand-hold ran out on it, whole minutes, 0 to a week")
+	fs.DurationVar(&p.demandKeep, "demand-keep", dd.Keep, "how long a bot keeps a looted item a buyer posts more for than a merchant pays from the junk sale, while its load stays under the half-speed band, whole minutes, 0 to a week; 0 keeps none")
 	pd := botparty.DefaultDemand()
 	fs.IntVar(&p.demandParties, "demand-parties", pd.Parties, fmt.Sprintf("most demand parties at once, 0 to %d: a bot party the organizer forms for a hunt order of the demand ledger at the order's monsters, below its members' band if need be, ended after -demand-hold, its order and members then cooled down for -demand-cooldown; 0 forms none", botparty.DemandPartiesLimit))
 	fs.Int64Var(&p.demandMargin, "demand-margin", pd.Margin, fmt.Sprintf("the percent, 0 to %d, a hunt order's worth an hour at a demand party must beat its members' adena and hunt worth an hour by for the organizer to form it, and below which it ends it", botparty.DemandMarginLimit))
@@ -75,7 +76,7 @@ func (p partyOptions) validate() error {
 		return fmt.Errorf("-kill-falloff-factor: %w", err)
 	}
 	if err := p.demand().Check(); err != nil {
-		return fmt.Errorf("-demand-weight, -demand-hold, -demand-cooldown: %w", err)
+		return fmt.Errorf("-demand-weight, -demand-hold, -demand-cooldown, -demand-keep: %w", err)
 	}
 	if p.demandParties < 0 || p.demandParties > botparty.DemandPartiesLimit {
 		return fmt.Errorf("-demand-parties %d: want 0 to %d", p.demandParties, botparty.DemandPartiesLimit)
@@ -88,7 +89,7 @@ func (p partyOptions) validate() error {
 
 // demand is the demand hunt's settings p names.
 func (p partyOptions) demand() botclient.DemandSettings {
-	return botclient.DemandSettings{Weight: p.demandWeight, Hold: p.demandHold, Cooldown: p.demandCooldown}
+	return botclient.DemandSettings{Weight: p.demandWeight, Hold: p.demandHold, Cooldown: p.demandCooldown, Keep: p.demandKeep}
 }
 
 // killFalloff is the server's kill falloff p names, which validate passed.

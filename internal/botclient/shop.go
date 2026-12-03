@@ -615,9 +615,12 @@ func (b *Brain) junk() map[int32]Item {
 // the workshop chain's materials (chainKeeps); and the recipe scrolls kept
 // for a sale to a workshop (saleScroll, #903), which so go to no merchant,
 // buy store or valuables round; and the crafting items kept aside for a
-// later hand-over to a party's workshop (craftAside, #1020).
+// later hand-over to a party's workshop (craftAside, #1020); and an item a
+// buyer posts more for than a merchant pays, for DemandSettings.Keep from
+// its loot while the load stays under the half-speed band (demandKept,
+// DH6), which so waits for its customer sale.
 func (b *Brain) keeps(id int32) bool {
-	return id == adenaID || slices.Contains(b.persona.Shop.Keep, id) || b.uses(id) || b.projectKeeps(id) || b.chainKeeps(id) || b.saleScroll(id) || b.craftAside(id)
+	return id == adenaID || slices.Contains(b.persona.Shop.Keep, id) || b.uses(id) || b.projectKeeps(id) || b.chainKeeps(id) || b.saleScroll(id) || b.craftAside(id) || b.demandKept(id)
 }
 
 // uses reports whether the bot keeps item template id for its own use:

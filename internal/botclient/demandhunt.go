@@ -32,25 +32,28 @@ const (
 )
 
 // DemandSettings are the demand hunt's shared settings (-demand-weight,
-// -demand-hold, -demand-cooldown; SpotRegistry.SetDemand): a want's worth
-// to a hunter is its price times Weight, 0 turning the hunt off; a want
-// claim on a lower spot holds the bot there Hold at most, then the want is
-// worth nothing to it for Cooldown. Persona-like defaults (D6): the exp a
-// demand hunt costs is bounded by them, not priced (D59).
+// -demand-hold, -demand-cooldown, -demand-keep; SpotRegistry.SetDemand): a
+// want's worth to a hunter is its price times Weight, 0 turning the hunt
+// off; a want claim on a lower spot holds the bot there Hold at most, then
+// the want is worth nothing to it for Cooldown. A carried item a buyer
+// posts more for than a merchant pays is kept from the junk sale Keep at
+// most from its loot (DH6, demandKept), 0 keeping none. Persona-like
+// defaults (D6): the exp a demand hunt costs is bounded by them, not priced
+// (D59).
 type DemandSettings struct {
-	Weight         float64
-	Hold, Cooldown time.Duration
+	Weight               float64
+	Hold, Cooldown, Keep time.Duration
 }
 
 // DefaultDemand is the demand hunt's default: weight 1, an hour's hold, an
-// hour's cooldown.
+// hour's cooldown, two hours' keep.
 func DefaultDemand() DemandSettings {
-	return DemandSettings{Weight: 1, Hold: time.Hour, Cooldown: time.Hour}
+	return DemandSettings{Weight: 1, Hold: time.Hour, Cooldown: time.Hour, Keep: 2 * time.Hour}
 }
 
 // Check refuses a weight outside [0, DemandWeightMax] (NaN included), a
-// hold under a minute, a cooldown below 0, either over DemandSpanMax or
-// not in whole minutes: the panel keeps them in minutes.
+// hold under a minute, a cooldown or a keep below 0, any over DemandSpanMax
+// or not in whole minutes: the panel keeps them in minutes.
 func (d DemandSettings) Check() error {
 	if err := CheckDemandWeight(d.Weight); err != nil {
 		return err
@@ -58,7 +61,7 @@ func (d DemandSettings) Check() error {
 	for _, s := range []struct {
 		name     string
 		v, least time.Duration
-	}{{"hold", d.Hold, time.Minute}, {"cooldown", d.Cooldown, 0}} {
+	}{{"hold", d.Hold, time.Minute}, {"cooldown", d.Cooldown, 0}, {"keep", d.Keep, 0}} {
 		if s.v < s.least || s.v > DemandSpanMax || s.v%time.Minute != 0 {
 			return fmt.Errorf("demand %s %v: want whole minutes, %v to %v", s.name, s.v, s.least, DemandSpanMax)
 		}
@@ -90,9 +93,17 @@ type demandHunt struct {
 	// cool are the wants worth nothing to the bot until a time, by item:
 	// a lower spot's hold ran out (DemandSettings.Cooldown).
 	cool map[int32]time.Time
-	// held is the count of each wanted scroll the bot held at the last
+	// held is the count of each wanted item the bot held at the last
 	// check: a rise is a find.
 	held map[int32]int32
+	// kept are the carried items demandKept holds from the junk sale, by
+	// template: since when the bot carries one (demandKeepTick).
+	kept map[int32]time.Time
+	// party are the want claims a demand party's leader holds for its
+	// receiver, by item (partyClaims); partyAt is when they are renewed
+	// next.
+	party   map[int32]int32
+	partyAt time.Time
 }
 
 // demandClaim is a want claim the bot holds: since when, whether it holds a
@@ -115,7 +126,9 @@ func (b *Brain) demandSettings() DemandSettings {
 // demandTick runs the demand hunt's checks once per demandCheck: a
 // workshop publishes its wants (publishWants); a hunter reads its finds,
 // ends the lower spot holds past DemandSettings.Hold and renews its claims
-// (wantChecks). Nothing without a market board.
+// (wantChecks); a demand party's leader renews the claims it holds for its
+// receiver (partyClaims), and every bot notes the items it keeps from the
+// junk sale (demandKeepTick). Nothing without a market board.
 func (b *Brain) demandTick(now time.Time) {
 	d := &b.dem
 	if b.cfg.Market == nil || b.world.Self.ObjectID == 0 || now.Before(d.next) {
@@ -123,9 +136,11 @@ func (b *Brain) demandTick(now time.Time) {
 	}
 	d.next = now.Add(demandCheck)
 	b.publishWants(now)
-	if len(d.claims) > 0 || b.scrollSaleOn() {
+	if len(d.claims) > 0 || b.scrollSaleOn() || b.itemSaleOn() {
 		b.wantChecks(now)
 	}
+	b.partyClaims(now)
+	b.demandKeepTick(now)
 }
 
 // publishWants publishes a workshop's wants to the board at now
@@ -177,21 +192,23 @@ func (b *Brain) wantPieces() []wantPiece {
 	return out
 }
 
-// demandWants are the board's wants a bot with a scroll sale route hunts
-// at now (docs/demand-hunts.md DH1), each at the highest price a workshop
-// posted: the scrolls it would sell (saleScroll) and does not carry, none
-// it found or cools down from, each with room for it (wantTotal.room).
-// Nil with DemandSettings.Weight 0, for a bot with no sale route
-// (scrollSaleOn: a workshop, a clan member whose crafters keep its
-// scrolls) or no board.
+// demandWants are the board's wants a bot with a sale route hunts at now
+// (docs/demand-hunts.md DH1, DH6), each at the highest price a buyer posted
+// (huntTotals: a workshop's want price, a customer's pays): the items it
+// would sell (demandRoute: a scroll to a workshop, any other item by a
+// customer sale) and does not carry, none it found, cools down from or
+// demands itself (demands), each with room for it (wantTotal.room). Nil
+// with DemandSettings.Weight 0, for a bot with no sale route (scrollSaleOn,
+// itemSaleOn: a workshop, a clan member whose crafters keep its loot) or no
+// board.
 func (b *Brain) demandWants(now time.Time) map[int32]int64 {
-	if b.cfg.Market == nil || !b.scrollSaleOn() || b.demandSettings().Weight <= 0 {
+	if b.cfg.Market == nil || !b.scrollSaleOn() && !b.itemSaleOn() || b.demandSettings().Weight <= 0 {
 		return nil
 	}
 	d, self := &b.dem, b.world.Self.ObjectID
 	var out map[int32]int64
-	for item, t := range b.readBoard(now).wantTotals() {
-		if t.price <= 0 || slices.Contains(t.found, self) || !t.room(self) || now.Before(d.cool[item]) || b.carried(item) > 0 || !b.saleScroll(item) {
+	for item, t := range b.readBoard(now).huntTotals() {
+		if t.price <= 0 || slices.Contains(t.found, self) || !t.room(self) || now.Before(d.cool[item]) || b.carried(item) > 0 || !b.demandRoute(item) || b.demands(item) {
 			continue
 		}
 		if out == nil {
@@ -301,26 +318,27 @@ func (b *Brain) dropWant(item int32) {
 	}
 }
 
-// wantSaleOver ends the found claim on scroll once its sale settled or
-// failed (dropHandover).
+// wantSaleOver ends the found claim on scroll, or on a customer sale's
+// item, once its sale settled or failed (dropHandover).
 func (b *Brain) wantSaleOver(scroll int32) {
 	if h, ok := b.dem.claims[scroll]; ok && h.found {
 		b.dropWant(scroll)
 	}
 }
 
-// wantChecks is a hunter's demandTick at now: a wanted scroll's held count
-// rising (loot, sweep, trade, a GM grant) is a find, its claim marked found
+// wantChecks is a hunter's demandTick at now: the held count of an item it
+// has a sale route for (demandRoute) and does not demand itself rising
+// (loot, sweep, trade, a GM grant) is a find, its claim marked found
 // (one taken if none) so its units count it and the finder stops hunting
-// it; a found claim whose scroll is no longer carried ends; a lower spot's
+// it; a found claim whose item is no longer carried ends; a lower spot's
 // claim past DemandSettings.Hold ends and its want cools down for
 // DemandSettings.Cooldown; and every demandGap the rest are renewed.
 func (b *Brain) wantChecks(now time.Time) {
 	d, r, self := &b.dem, b.cfg.Market, b.world.Self.ObjectID
 	set := b.demandSettings()
 	held := make(map[int32]int32)
-	for item := range b.readBoard(now).wantTotals() {
-		if !b.saleScroll(item) {
+	for item := range b.readBoard(now).huntTotals() {
+		if !b.demandRoute(item) || b.demands(item) {
 			continue
 		}
 		n := b.carried(item)

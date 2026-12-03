@@ -413,17 +413,19 @@ func (b *Brain) projectPieces() []wantPiece {
 // (recipeFor) and one unit, then the shots the workshops craft for its
 // weapons (demandShots) the same way, one craft's batch of them a unit
 // (the recipe's product count). A piece with no cap is left out: no store
-// sells it to the bot.
+// sells it to the bot. Each pays its most bounded by the adena past the gear
+// tier's floor (DH6), as gradePieces; a piece at pays 0 stays.
 func (b *Brain) demandPieces() []demandPiece {
 	goal, _ := b.gearGoal()
 	shots := b.demandShots(goal)
+	left := max(int64(b.carried(adenaID))-b.floor(tierGear), 0)
 	var out []demandPiece
 	for _, id := range slices.Concat(goal, shots) {
 		most, ok := b.marketCap(id, 0)
 		if !ok || most <= 0 {
 			continue
 		}
-		p := demandPiece{item: id, most: most, recipe: b.recipeFor(id), units: 1}
+		p := demandPiece{item: id, most: most, pays: min(most, left), recipe: b.recipeFor(id), units: 1}
 		if slices.Contains(shots, id) && p.recipe != 0 {
 			p.units = max(b.cfg.Travel.recipes[p.recipe].Product.Count, 1)
 		}

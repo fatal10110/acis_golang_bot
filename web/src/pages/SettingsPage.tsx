@@ -80,6 +80,10 @@ const about: Record<string, { label: string; help: string }> = {
     label: "Demand cooldown (minutes)",
     help: "how many minutes a want is worth nothing to a bot after its demand hold ran out on it, 0 or more",
   },
+  demand_keep: {
+    label: "Demand keep (minutes)",
+    help: "how many minutes a bot keeps a looted item a buyer posts more for than a merchant pays from the junk sale, while its load stays under the half-speed band, 0 or more; 0 keeps none",
+  },
 };
 
 const appliesText: Record<Applies, string> = {

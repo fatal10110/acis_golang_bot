@@ -60,7 +60,7 @@ func ledgerTravel() *TravelMap {
 
 // shots asks for one craft's batch of Soulshot D at 15 a shot.
 func shots(customer int32) marketDemand {
-	return marketDemand{customer: customer, demandPiece: demandPiece{item: soulshotD, most: 15, recipe: 20, units: 156}}
+	return marketDemand{customer: customer, demandPiece: demandPiece{item: soulshotD, most: 15, pays: 15, recipe: 20, units: 156}}
 }
 
 // TestLedgerBuild (DH3): the ledger sums the posted demand, takes the
@@ -127,7 +127,7 @@ func TestLedgerBuild(t *testing.T) {
 			name: "learned recipe, lacking materials only",
 			in: ledgerInput{
 				marketView: marketView{
-					demand: []marketDemand{{customer: 1, demandPiece: demandPiece{item: ldProduct, most: 1000, recipe: ldRecipe, units: 3}}},
+					demand: []marketDemand{{customer: 1, demandPiece: demandPiece{item: ldProduct, most: 1000, pays: 1000, recipe: ldRecipe, units: 3}}},
 					roster: []rosterEntry{{owner: 70, createItem: 1, book: []int32{ldRecipe}}},
 				},
 				stock: map[int32]int64{ldProduct: 1, ldMatA: 4},
@@ -148,7 +148,7 @@ func TestLedgerBuild(t *testing.T) {
 		{
 			// X is made of Y and Y of X: the chain stops at X.
 			name: "cycle",
-			in:   ledgerInput{marketView: marketView{demand: []marketDemand{{customer: 1, demandPiece: demandPiece{item: ldCycleX, most: 300, units: 1}}}}},
+			in:   ledgerInput{marketView: marketView{demand: []marketDemand{{customer: 1, demandPiece: demandPiece{item: ldCycleX, most: 300, pays: 300, units: 1}}}}},
 			want: []LedgerItem{
 				{Item: ldCycleX, Source: SourceCrafted, Customers: 1, Units: 1, Outstanding: 1, Worth: 300, Hunt: 300, Recipe: ldRecipeX},
 				{Item: ldScrollX, Source: SourceNone, Customers: 1, Units: 1, Outstanding: 1, Worth: 300},

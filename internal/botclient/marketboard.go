@@ -149,12 +149,17 @@ func (l marketListing) clone() marketListing {
 
 // demandPiece is a gear goal piece of a customer: the most it pays for
 // item, and the recipe that makes it (0 for none known), units of it (1 for
-// a piece, one craft's batch for shots, demandPieces).
+// a piece, one craft's batch for shots, demandPieces). pays is most bounded
+// by the adena the customer holds past its gear tier's floor (DH6): what a
+// finder's customer sale asks of it and what a hunter is drawn by, 0 at the
+// floor, the piece kept on the board all the same. Today's readers of most
+// (workshopGear, crystalWorth, askedShot, the manufacture rows) never read
+// pays.
 type demandPiece struct {
-	item   int32
-	most   int64
-	recipe int32
-	units  int32
+	item       int32
+	most, pays int64
+	recipe     int32
+	units      int32
 }
 
 // wantPiece is a workshop's want on the board (DH1,
@@ -227,7 +232,11 @@ const (
 
 // marketHandover is a recipe hand-over: customer hands recipe's scroll to
 // crafter (0 until claimed) in the registry town the customer posted it
-// in. Only a workshop of crafters may claim it: those whose listing covers
+// in. A customer sale (DH6, postItemSale) is one too, item set and recipe
+// 0: customer is the bot that holds item and posts it, crafters the buyers
+// that may claim it (the customers that demand item, the workshops that
+// want it) and crafter the one that claimed it, which adds price in adena
+// as a scroll sale's workshop does. Only a workshop of crafters may claim it: those whose listing covers
 // every other step of the customer's chain (handoverTarget, #831). It goes
 // at expires: the post's end, or the claim's once claimed. crafters is
 // never changed in place, so a view may share it. price is a sale
@@ -239,6 +248,7 @@ type marketHandover struct {
 	id                int
 	customer, crafter int32
 	recipe, price     int32
+	item              int32
 	town              int
 	crafters          []int32
 	rows              []buyRow
@@ -388,9 +398,22 @@ func (r *StoreRegistry) releaseWant(bot, item int32) {
 	}
 }
 
-// wantTotal is the board's want of an item over its workshops (DH1): the
-// units they want, the highest price a unit any of them pays, and the bots
-// that claim it, hunting or found.
+// releaseHunt drops bot's claim on the want of item while it is a hunting
+// one: a found one stays for its sale.
+func (r *StoreRegistry) releaseHunt(bot, item int32) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	k := wantKey{bot: bot, item: item}
+	if c, ok := r.board.claims[k]; ok && !c.found {
+		delete(r.board.claims, k)
+		r.board.version++
+	}
+}
+
+// wantTotal is the board's want of an item over its workshops (DH1) and,
+// where it is hunted, its customers (DH6, huntTotals): the units they want,
+// the highest price a unit any of them pays, and the bots that claim it,
+// hunting or found.
 type wantTotal struct {
 	units          int32
 	price          int64
@@ -406,7 +429,9 @@ func (t *wantTotal) room(bot int32) bool {
 	return len(t.hunting) < 2*(int(t.units)-len(t.found))
 }
 
-// wantTotal is item's wantTotal on the board. r.mu must be held.
+// wantTotal is item's wantTotal on the board, its customers' demand pieces
+// with a pays counted as huntTotals counts them: the bound of a claim on
+// it. r.mu must be held.
 func (b *marketBoard) wantTotal(item int32) wantTotal {
 	var t wantTotal
 	for _, ps := range b.wants {
@@ -414,6 +439,14 @@ func (b *marketBoard) wantTotal(item int32) wantTotal {
 			if p.item == item {
 				t.units += p.units
 				t.price = max(t.price, p.price)
+			}
+		}
+	}
+	for _, ps := range b.demand {
+		for _, p := range ps {
+			if p.item == item && p.pays > 0 {
+				t.units += p.units
+				t.price = max(t.price, p.pays)
 			}
 		}
 	}
@@ -429,17 +462,38 @@ func (b *marketBoard) wantTotal(item int32) wantTotal {
 	return t
 }
 
-// wantTotals are the view's wantTotal by item, each wanted item's.
+// wantTotals are the view's wantTotal by item, each item a workshop wants.
 func (v *marketView) wantTotals() map[int32]wantTotal {
-	if len(v.wants) == 0 {
-		return nil
-	}
+	return v.totals(false)
+}
+
+// huntTotals are the view's wantTotal by item over the workshops' wants and
+// the customers' demand pieces (DH6): a piece adds its units at its pays,
+// one at pays 0 nothing, so it draws no hunter. What a hunter hunts
+// (demandWants) and the bound of its claims (claimWant).
+func (v *marketView) huntTotals() map[int32]wantTotal {
+	return v.totals(true)
+}
+
+// totals are wantTotals, with the demand pieces with a pays for demand.
+func (v *marketView) totals(demand bool) map[int32]wantTotal {
 	out := make(map[int32]wantTotal)
+	add := func(item, units int32, price int64) {
+		t := out[item]
+		t.units += units
+		t.price = max(t.price, price)
+		out[item] = t
+	}
 	for _, w := range v.wants {
-		t := out[w.item]
-		t.units += w.units
-		t.price = max(t.price, w.price)
-		out[w.item] = t
+		add(w.item, w.units, w.price)
+	}
+	for _, d := range v.demand {
+		if demand && d.pays > 0 {
+			add(d.item, d.units, d.pays)
+		}
+	}
+	if len(out) == 0 {
+		return nil
 	}
 	for _, c := range v.claims {
 		t, ok := out[c.item]
@@ -507,6 +561,31 @@ func (r *StoreRegistry) postCraftHandover(customer, crafter int32, town int, row
 	r.board.nextID++
 	id := r.board.nextID
 	r.board.handovers[id] = marketHandover{id: id, customer: customer, town: town, crafters: []int32{crafter}, rows: slices.Clone(rows), state: handoverPosted, expires: now.Add(handoverPostTTL)}
+	r.board.version++
+	return id
+}
+
+// postItemSale posts holder's customer sale of one item in registry town
+// at now (DH6, customersale.go), claimable by buyers at price adena, and
+// reports its id: holder's live one of item when there is one, its buyers
+// and price set while it is still unclaimed. The post waits ttl.
+func (r *StoreRegistry) postItemSale(holder, item int32, town int, buyers []int32, price int32, ttl time.Duration, now time.Time) int {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.expireLocked(now)
+	for id, h := range r.board.handovers {
+		if h.customer == holder && h.item == item {
+			if h.state == handoverPosted && (h.price != price || !slices.Equal(h.crafters, buyers)) {
+				h.crafters, h.price = slices.Clone(buyers), price
+				r.board.handovers[id] = h
+				r.board.version++
+			}
+			return id
+		}
+	}
+	r.board.nextID++
+	id := r.board.nextID
+	r.board.handovers[id] = marketHandover{id: id, customer: holder, item: item, price: price, town: town, crafters: slices.Clone(buyers), state: handoverPosted, expires: now.Add(ttl)}
 	r.board.version++
 	return id
 }
