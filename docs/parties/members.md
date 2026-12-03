@@ -182,6 +182,9 @@ the rule's reach (8000: `TrainerReach`, `rules.go:239`; `Reach`, `classchange.go
 and back, under the gather gate and `BehindFor`. A buffer's own errands wait for town
 ([buffers](#buffers)). A member of a player's party walks to an NPC out of sight only in the town
 its leader stands in ([players](players.md#a-players-party), #941).
+A trainer errand that has not got its trainer's skill list `trainerErrandFor` (5 min) after it
+started, its shuns between tries counted in, gives up until the next level with an INFO line; a
+carry party holds none: its leader while it farms no spot yet, nor a member it carries (#1049).
 
 ## Join hold
 

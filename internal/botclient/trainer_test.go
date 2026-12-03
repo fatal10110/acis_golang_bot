@@ -245,13 +245,24 @@ func TestBrainTrainerRetries(t *testing.T) {
 		})
 	})
 	t.Run("no-skills page shuns the trainer", func(t *testing.T) {
+		// With no other trainer, the errand gives up at its bound, before
+		// the shun runs out (#1049).
 		b := newTrainerBrain(t, 500)
 		b.world.Target = trainerObj
 		runTrainerSteps(t, b, []trainerStep{
 			{name: "talk", wantRule: "train", wantKind: actTalk},
 			{name: "no link", at: time.Second, events: []Event{NpcHtmlMessage{ObjectID: trainerObj, HTML: "<html><body>I cannot teach you.</body></html>"}}},
-			{name: "still shunned", at: time.Second + visitShunFor - time.Millisecond},
-			{name: "visited again later", at: time.Second + visitShunFor, wantRule: "train", wantKind: actTalk},
+			{name: "still shunned", at: trainerErrandFor - time.Millisecond},
+			{name: "given up", at: trainerErrandFor, setup: func(b *Brain) {
+				if b.train.doneLevel != 0 {
+					t.Fatal("given up before the bound")
+				}
+			}},
+			{name: "not visited again at this level", at: time.Second + visitShunFor, setup: func(b *Brain) {
+				if b.train.doneLevel != 15 || b.train.needSP != 0 {
+					t.Fatalf("train = done %d needSP %d, want given up at 15", b.train.doneLevel, b.train.needSP)
+				}
+			}},
 		})
 	})
 	t.Run("a trainer that never answers is shunned", func(t *testing.T) {
