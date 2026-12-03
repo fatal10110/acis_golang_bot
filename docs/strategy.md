@@ -743,8 +743,8 @@ behavior").
   fists' swing, plain or in a skill's reuse, is timed at that finish (#1034): the profile marks the
   worn dual weapon, the model's builds from the template, the reported profile from the equipped
   weapon's, and a monster's from the weapon in its right hand. The PvP plain fill and the
-  break-cast hits count it too. Monsters' bows are not modelled either (#1035). A magic skill and a skill whose cast time covers its reuse are priced
-  alone, and the MP a kill takes counts the casts only. Cast speed shortens a magic cast's
+  break-cast hits count it too. A magic skill and a skill whose cast time covers its reuse are
+  priced alone, and the MP a kill takes counts the casts only. Cast speed shortens a magic cast's
   reuse as it does its cast time (`cast/controller.go` buildPlan, unless the skill's reuse is
   static), so it counts for a reuse-bound nuke too. A role's weights are persona defaults (D6).
 
