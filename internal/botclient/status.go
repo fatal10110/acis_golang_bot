@@ -137,6 +137,17 @@ type Status struct {
 	// (#946), which carries it until the party ends: the organizer keeps a
 	// carried pvp bot in its party (#957).
 	Carried bool
+	// Errand is the town errand that holds the bot off a spot while online
+	// (statusErrand, #1045): the rule of its latest decision when it walks the
+	// bot to a town NPC ("train", "classchange", "shop" and the like), else
+	// "preparing" while the town preparation holds it; "" for none, and
+	// offline. The organizer hands no stranded bot to a leader on one.
+	Errand string
+	// CarryTrip is true while the bot leads a bot party that carries a
+	// stranded member and its gatekeeper trip to a spot of the party's band
+	// is planned or under way (carryTrip, #1045), the fare call included:
+	// the organizer holds the party's no-spot timer while it stands.
+	CarryTrip bool
 	// PartyCall is why the bot's preset holds it out of its farming phase
 	// while online (partyCall, #1008): "town spell", "store", "arena",
 	// "duel" or "hunt"; "" while it farms, and offline. The organizer
@@ -265,6 +276,7 @@ func (b *Bot) publish(state BotState, err error) {
 	st.At, st.State, st.Rule, st.Spot, st.Walk, st.Stuck, st.Crafter = b.cfg.Clock.Now(), state, "", "", "", "", nil
 	st.Character, st.Order, st.Reconnects = cmp.Or(b.char.Name, st.Character), b.link.order.cmd, b.reconnects
 	st.Party, st.Whispered, st.PartyLeft, st.PartyCall = b.link.party.String(), false, b.link.partyLeft, ""
+	st.Errand, st.CarryTrip = "", false
 	st.HuntTargets, st.HuntSpoils, st.SpotDrops, st.SpotSpoils = nil, false, nil, nil
 	// An offline bot has nothing in sight.
 	st.Sighted = nil
@@ -296,6 +308,7 @@ func (b *Brain) publishStatus(now time.Time, force bool) {
 	st.Stranded = !w.Party.In() && b.stranded()
 	st.Carried = w.Party.In() && b.partyStrand.carried
 	st.PartyCall = b.partyCall(now)
+	st.Errand, st.CarryTrip = b.statusErrand(), b.carryTrip()
 	if b.spot.farming() {
 		st.Spot, st.Earning = b.cfg.Spots.spots[b.spot.idx].Maker, b.spot.earning
 	}

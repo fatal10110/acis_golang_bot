@@ -137,6 +137,15 @@ type Candidate struct {
 	// Carried is botclient.Status.Carried: in a party it joined stranded (#946), which carries
 	// it until the party ends. It keeps a carried pvp bot in its party (#957).
 	Carried bool
+	// Errand is botclient.Status.Errand: the town errand that holds the bot off a spot ("train",
+	// "shop", "preparing" and the like), "" for none (#1045). No group whose leader is on one takes
+	// a stranded candidate (joins): the carry would wait in town on the errand, and the party break
+	// on no spot.
+	Errand string
+	// CarryTrip is botclient.Status.CarryTrip: the bot leads a party that carries a stranded
+	// member and its gatekeeper trip to a spot of the party's band is planned or under way
+	// (#1045). Its party's NoSpotFor holds while the trip stands (holdNoSpot).
+	CarryTrip bool
 	// PartyCall is botclient.Status.PartyCall: why the bot's preset holds it out of its farming
 	// phase ("town spell", "store", "arena", "duel", "hunt"), "" while it farms (#1008). Such a
 	// bot is not free, and an auto party drops it.
@@ -228,6 +237,10 @@ type Party struct {
 	NoHealerSince time.Time
 	// NoSpotSince: the leader online in the world with no spot.
 	NoSpotSince time.Time
+	// CarryTripSince: the leader with no spot on its carry trip (Candidate.CarryTrip, #1045), zero
+	// while not. NoSpotSince holds while it stands: the time the trip stood does not count toward
+	// NoSpotFor (holdNoSpot).
+	CarryTripSince time.Time
 	// LeaderGoneSince: the leader not online in the world, or online with its lead delivered,
 	// a bot member online and leading no party or another.
 	LeaderGoneSince time.Time

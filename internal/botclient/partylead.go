@@ -1,6 +1,8 @@
 package botclient
 
 import (
+	"context"
+	"log/slog"
 	"maps"
 	"slices"
 	"strings"
@@ -145,6 +147,10 @@ type partyLead struct {
 	// ousted are the members expelled whose window has not dropped them.
 	ousted   map[string]bool
 	handover handover
+	// noTrip is why the leader last logged carrying a stranded member with
+	// no carry trip, at noTripAt (logNoCarryTrip, #1045).
+	noTrip   string
+	noTripAt time.Time
 }
 
 // handover is a join bot's handing of the party it was made leader of to
@@ -280,6 +286,78 @@ func (b *Brain) ruleParty(now time.Time) (Action, bool) {
 func (b *Brain) leading() bool {
 	p := &b.world.Party
 	return p.In() && p.LeaderID == b.world.Self.ObjectID
+}
+
+// errandPrep is Status.Errand while the town preparation holds the bot
+// (townPrep).
+const errandPrep = "preparing"
+
+// statusErrand is the town errand that holds the bot off a spot
+// (Status.Errand, #1045), "" for none: the rule of its latest decision when
+// it walks the bot to a town NPC, away from a party farming out of town (a
+// rule that stays, "classchange" and "supply"), else a trainer, class
+// master, merchant, Symbol Maker visit or a supply trip under way (whose
+// rule a fight or a rest may have taken the turn from), else errandPrep while
+// the town preparation holds it. A stranded bot handed to a leader on one
+// waits in town on the errand, and its party breaks on no spot: the
+// organizer hands it none such.
+func (b *Brain) statusErrand() string {
+	switch {
+	case slices.ContainsFunc(playRules, func(r rule) bool {
+		return r.name == b.lastRule && (r.stays || r.name == "classchange" || r.name == "supply")
+	}):
+		return b.lastRule
+	case b.train.npc != 0:
+		return "train"
+	case b.class.v.active():
+		return "classchange"
+	case b.shop.v.active():
+		return "shop"
+	case b.dyes.v.active():
+		return "dyes"
+	case b.supplyTrip.active():
+		return "supply"
+	case b.prep.armed:
+		return errandPrep
+	}
+	return ""
+}
+
+// carryTrip reports whether the bot leads a bot party carrying a stranded
+// member (carrying, #946) and its own gatekeeper trip to a spot of the
+// party's band is planned or under way: the fare call (fareHold, #970), the
+// gather, the jumps (Status.CarryTrip, #1045). The leader holds no spot on
+// it, and the organizer holds its party's no-spot timer meanwhile.
+func (b *Brain) carryTrip() bool {
+	return b.trip.v.active() && !b.trip.follow && b.leadsBotParty() && b.carrying()
+}
+
+// Why a leader carrying a stranded member takes no carry trip
+// (logNoCarryTrip, #1045).
+const (
+	noTripUnpaid = "party leader: carrying a stranded member, no carry trip: no bot of the party paid the fare, no safe far walk"
+	noTripNone   = "party leader: carrying a stranded member, no carry trip: none its adena pays, no safe far walk"
+)
+
+// logNoCarryTrip logs why the leader, carrying a stranded member (carrying),
+// takes no carry trip from where it stands and no far walk (claimSpot,
+// claimFar, #1045): a fare call that failed within fareRetry
+// (trip.unpaidUntil), else no trip its adena and the persona pay to a spot
+// of the band. Its party's no-spot timer runs meanwhile. It logs at INFO
+// when the reason changed or noSpotLogEvery passed since the last INFO
+// line, else at DEBUG.
+func (b *Brain) logNoCarryTrip(now time.Time) {
+	v, why := &b.partyLead, noTripNone
+	if now.Before(b.trip.unpaidUntil) {
+		why = noTripUnpaid
+	}
+	level := slog.LevelDebug
+	if why != v.noTrip || now.Sub(v.noTripAt) >= noSpotLogEvery {
+		level, v.noTrip, v.noTripAt = slog.LevelInfo, why, now
+	}
+	lo, hi, band := b.fitBand()
+	b.cfg.log.Log(context.Background(), level, why, "lo", lo, "hi", hi, "band", band, "adena", b.adena(),
+		"trip_max", b.persona.Travel.MaxPrice, "unpaid", max(b.trip.unpaidUntil.Sub(now), 0), "retry", b.spot.retryAt.Sub(now))
 }
 
 // invite sends the next invitation of a lead bot in no party or leading its

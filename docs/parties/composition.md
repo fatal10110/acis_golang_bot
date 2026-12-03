@@ -145,7 +145,14 @@ above it *carries* it: at every pick of that group (healer, third member) it com
 nearer candidate, and it may stand as far as `MaxSpread` (5, the party's exp band) below every bot
 member instead of `Band` (3), as long as the exp cutoff counts it. Step 2 takes such a candidate first, then a Support candidate, then a
 healerless Damage one. So "higher level" is the leader's level above the stranded bot's, within the
-spread that keeps the party whole ([breaks](organizer.md#breaks-and-drops)). A `pvp` bot is a
+spread that keeps the party whole ([breaks](organizer.md#breaks-and-drops)). No group whose
+leader is on a town errand takes a stranded candidate (#1045): `Status.Errand` names the errand
+(`train`, `classchange`, `shop`, `supply` and the other rules that walk a bot to a town NPC, a
+trainer, class master, merchant or Symbol Maker visit under way, or `preparing` while the town
+preparation holds it; `botclient/partylead.go` `statusErrand`). A carry handed to such a leader
+waited in town on the errand and broke on no spot 3 to 15 minutes later (home run, parties 341,
+377 and 400); a leader that farms, travels or picks a spot can take the carry trip, so it takes
+the stranded candidate instead, and one on an errand still takes any other member. A `pvp` bot is a
 Damage candidate by its weight (#1008; before it, only while stranded or carried, #957): stranded,
 it is carried as any other, and it is never a healer.
 

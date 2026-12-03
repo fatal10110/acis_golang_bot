@@ -49,9 +49,15 @@ func (pl *planner) fits(g *group, c *Candidate) bool {
 // joins reports c a member g takes wherever c stands: within Band of every bot member
 // (MaxSpread for one g carries: the party's exp band), banned with none, and counted in a kill's
 // share by the XPCutoff with every bot member of g, as each of them stays (#1007). A workshop
-// joins a new group or a party formed with loot rule 0 only (Party.Keepers, #1008).
+// joins a new group or a party formed with loot rule 0 only (Party.Keepers, #1008). A stranded
+// candidate joins no group whose leader is on a town errand (Candidate.Errand, #1045): it would
+// wait in town on the errand, its party breaking on no spot, so a leader that farms or can take
+// the carry trip takes it.
 func (pl *planner) joins(g *group, c *Candidate) bool {
 	if c.Preset == PresetWorkshop && g.pt != nil && !g.pt.Keepers {
+		return false
+	}
+	if c.Stranded && g.lead.Errand != "" {
 		return false
 	}
 	band := pl.p.Band

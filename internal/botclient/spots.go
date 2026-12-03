@@ -757,8 +757,11 @@ func (b *Brain) claimSpot(cands []spotCand, now time.Time, here *navPoint) {
 				// A leader carrying a stranded member with no trip takes
 				// the far walk to a spot of the band on a route safe for
 				// its lowest member (#970).
-				if b.carrying() && b.claimFar(*here, now) {
-					return
+				if b.carrying() {
+					if b.claimFar(*here, now) {
+						return
+					}
+					b.logNoCarryTrip(now)
 				}
 				// Its members' band fits no spot in reach (#849): it falls
 				// back to a spot of its own level, kept or claimed, else
