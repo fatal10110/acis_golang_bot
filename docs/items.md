@@ -726,8 +726,9 @@ grocer lists).
   - A GM grant, a quest reward or a lower limit can still put the bot over 100 %.
     From 100 % (band 4, speed 0) rule `overweight` drops what the bot carries where it stands,
     one stack per decision (paced by the 2 s drop gate), until the load is under the 66.6 %
-    band. It drops its `Loot.Junk` first, then the heaviest stack it would sell. Worn, kept,
-    quest, augmented, enchanted and valuable items are never dropped. With no item weights
+    band. It drops its `Loot.Junk` first, then the heaviest stack it would sell, and a piece of
+    a set it keeps (the set it buys towards, or its build's second set) only after those. Worn,
+    kept, quest, augmented, enchanted and valuable items are never dropped. With no item weights
     known it drops only junk. The rule runs ahead of `attacked`, since a drop needs no move and
     a bot in combat must shed too; while the drop gate is closed it gives way to the fight, and
     rule `overweight hold`, right after `attacked`, holds `rest`, the errands, the supply trip

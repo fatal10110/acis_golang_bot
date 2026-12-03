@@ -74,6 +74,9 @@ func TestSecondSetBuy(t *testing.T) {
 	second := []int32{strChest, strLegs}
 	probe := newSecondSetBrain(t, setItems(501, evaChest, evaLegs, true)...)
 	gate := probe.spend(second) + probe.floor(tierGear)
+	first := []int32{evaChest, evaLegs}
+	firstGate := probe.spend(first) + probe.floor(tierGear)
+	strWorn := setItems(501, strChest, strLegs, true)
 	tests := []struct {
 		name  string
 		items []Item
@@ -88,7 +91,14 @@ func TestSecondSetBuy(t *testing.T) {
 		{name: "stored", items: setItems(501, evaChest, evaLegs, true), adena: gate + 5000, edit: func(b *Brain) {
 			b.wh.private.Contents = []WarehouseItem{{ObjectID: 901, TemplateID: strChest, Count: 1}, {ObjectID: 902, TemplateID: strLegs, Count: 1}}
 		}},
-		{name: "first set not owned", adena: 2 * gate, want: []int32{evaChest, evaLegs}},
+		{name: "first set not owned", adena: 2 * gate, want: first},
+		// Holding only the second set whole, the first may be stored unseen
+		// (unseen): no purchase until the warehouse is known.
+		{name: "second set held, warehouse unknown", items: strWorn, adena: firstGate + 5000, edit: func(b *Brain) { b.wh.private = WarehouseStatus{} }},
+		{name: "second set held, first stored", items: strWorn, adena: firstGate + 5000, edit: func(b *Brain) {
+			b.wh.private.Contents = []WarehouseItem{{ObjectID: 901, TemplateID: evaChest, Count: 1}, {ObjectID: 902, TemplateID: evaLegs, Count: 1}}
+		}},
+		{name: "second set held, warehouse empty", items: strWorn, adena: firstGate + 5000, want: first},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -101,6 +111,51 @@ func TestSecondSetBuy(t *testing.T) {
 			slices.Sort(set)
 			if !slices.Equal(ids, tt.want) || !slices.Equal(set, tt.want) {
 				t.Fatalf("gearPlan = %v, set %v, want %v", ids, set, tt.want)
+			}
+		})
+	}
+}
+
+// TestSecondSetPlanCache checks that the kept gear plan follows the
+// private warehouse (planCache keys Known and Contents): the plan made
+// while it is unknown buys no second set, and once it is known empty the
+// next plan does.
+func TestSecondSetPlanCache(t *testing.T) {
+	probe := newSecondSetBrain(t, setItems(501, evaChest, evaLegs, true)...)
+	gate := probe.spend([]int32{strChest, strLegs}) + probe.floor(tierGear)
+	b := newSecondSetBrain(t, append(setItems(501, evaChest, evaLegs, true), adenaStack(int32(gate+5000)))...)
+	b.wh.private = WarehouseStatus{}
+	if ids, set := b.gearPlan(); len(ids) != 0 || len(set) != 0 {
+		t.Fatalf("gearPlan with the warehouse unknown = %v, set %v, want nothing", ids, set)
+	}
+	b.wh.private = WarehouseStatus{Known: true}
+	ids, set := b.gearPlan()
+	slices.Sort(ids)
+	slices.Sort(set)
+	if want := []int32{strChest, strLegs}; !slices.Equal(ids, want) || !slices.Equal(set, want) {
+		t.Fatalf("gearPlan with the warehouse known empty = %v, set %v, want %v", ids, set, want)
+	}
+}
+
+// TestSecondSetShedLast checks the overweight recovery against the spare
+// set (#1040): from the immobile band the bot drops a stack it would sell
+// before the heavier set it keeps, and the set only when nothing else is
+// left to drop.
+func TestSecondSetShedLast(t *testing.T) {
+	plain := Item{ObjectID: 521, TemplateID: plainChest, Count: 1, BodySlot: bodyParts["chest"]}
+	for _, tt := range []struct {
+		name  string
+		items []Item
+		want  int32
+	}{
+		{"a stack to sell", append(setItems(511, strChest, strLegs, false), plain), 521},
+		{"only the set", setItems(511, strChest, strLegs, false), 511},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			b := newSecondSetBrain(t, append(setItems(501, evaChest, evaLegs, true), tt.items...)...)
+			b.cfg.Travel.weights[plainChest] = 1000
+			if it, ok := b.shedItem(at(time.Hour)); !ok || it.ObjectID != tt.want {
+				t.Fatalf("shedItem = %d, %v, want %d", it.ObjectID, ok, tt.want)
 			}
 		})
 	}

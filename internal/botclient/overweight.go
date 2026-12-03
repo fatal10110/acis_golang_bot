@@ -16,8 +16,9 @@ const immobileBand = 4
 // is under the half-speed band again. A town trip cannot shed the load of
 // a bot that cannot move, and a Scroll of Escape would leave it as stuck
 // in town. It drops its Loot.Junk first, lowest object id first, then the
-// heaviest stack it would sell (shedItem); worn, kept, quest, augmented,
-// enchanted and valuable items are never dropped.
+// heaviest stack it would sell, a piece of a set it keeps last
+// (shedItem); worn, kept, quest, augmented, enchanted and valuable items
+// are never dropped.
 //
 // It runs ahead of "attacked": a drop needs no move, so a bot in combat
 // sheds as well, and between drops, while the drop gate is closed, it
@@ -74,13 +75,16 @@ func (b *Brain) shedStep(now time.Time) (Action, bool) {
 
 // shedItem is the stack shedStep drops next: the Loot.Junk stack
 // with the lowest object id, else the heaviest stack of a known weight
-// (TravelMap.weights) the bot would sell rather than keep; never a worn,
-// quest, augmented, enchanted or valuable item, adena, nor a stack it asked
-// to drop within dropRetry. With no item weights known it drops only junk.
+// (TravelMap.weights) the bot would sell rather than keep, and only then
+// the heaviest piece of a set it keeps (keepsForSet: the set it buys
+// towards or the second set of its build, #1040); never a worn, quest,
+// augmented, enchanted or valuable item, adena, nor a stack it asked to
+// drop within dropRetry. With no item weights known it drops only junk.
 func (b *Brain) shedItem(now time.Time) (Item, bool) {
-	var junk, heavy Item
-	var heaviest int64
+	var junk, heavy, kept Item
+	var heaviest, keptWeight int64
 	t := b.cfg.Travel
+	w := b.worn()
 	for _, it := range b.world.Inventory.Items {
 		if it.Equipped || it.TemplateID == adenaID || it.SubCategory == subCategoryQuest || it.Augmentation != 0 {
 			continue
@@ -97,13 +101,22 @@ func (b *Brain) shedItem(now time.Time) (Item, bool) {
 		if t == nil || it.Enchant > 0 || b.keepsItem(it) || b.wearsNext(it) || b.valuable(it) {
 			continue
 		}
-		w := int64(t.weights[it.TemplateID]) * int64(max(it.Count, 1))
-		if w > heaviest || (w == heaviest && w > 0 && it.ObjectID < heavy.ObjectID) {
-			heavy, heaviest = it, w
+		wt := int64(t.weights[it.TemplateID]) * int64(max(it.Count, 1))
+		if b.keepsForSet(it, &w) {
+			if wt > keptWeight || (wt == keptWeight && wt > 0 && it.ObjectID < kept.ObjectID) {
+				kept, keptWeight = it, wt
+			}
+			continue
+		}
+		if wt > heaviest || (wt == heaviest && wt > 0 && it.ObjectID < heavy.ObjectID) {
+			heavy, heaviest = it, wt
 		}
 	}
-	if junk.ObjectID != 0 {
+	switch {
+	case junk.ObjectID != 0:
 		return junk, true
+	case heavy.ObjectID != 0:
+		return heavy, true
 	}
-	return heavy, heavy.ObjectID != 0
+	return kept, kept.ObjectID != 0
 }
