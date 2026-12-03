@@ -2,6 +2,7 @@ package botpanel
 
 import (
 	"fmt"
+	"math"
 	"time"
 
 	"github.com/fatal10110/acis_golang_bot/internal/botclient"
@@ -26,19 +27,42 @@ type workshopView struct {
 	// Session is what the bot's stores did since it logged in, counted as
 	// each store closes (orders as they come).
 	Session sessionView `json:"session"`
+	// HuntWants are the items the workshop hunts with their worth a unit,
+	// rounded (DH2); HuntTargets its published hunt targets (#1019) and
+	// HuntSpoils whether it spoils the monsters it fights.
+	HuntWants   []huntWantView `json:"hunt_wants,omitempty"`
+	HuntTargets []itemRefView  `json:"hunt_targets,omitempty"`
+	HuntSpoils  bool           `json:"hunt_spoils,omitempty"`
+}
+
+// huntWantView is an item a workshop hunts and its worth a unit in adena
+// times its hunt weight.
+type huntWantView struct {
+	ID    int32  `json:"id"`
+	Name  string `json:"name"`
+	Worth int64  `json:"worth"`
+}
+
+// itemRefView names a template.
+type itemRefView struct {
+	ID   int32  `json:"id"`
+	Name string `json:"name"`
 }
 
 // targetView is one product the workshop aims at; for one not learned,
-// its missing scroll and the monsters that scroll comes from.
+// its missing scroll and the monsters that scroll comes from. RecipeWorth
+// is the planner's worth of its scroll: Value up to the persona's
+// RecipeValueMax, left out at 0 (a RecipeValueMax of 0 hunts no scroll).
 type targetView struct {
-	Product    int32        `json:"product"`
-	Name       string       `json:"name"`
-	Recipe     int32        `json:"recipe"`
-	Learned    bool         `json:"learned"`
-	Value      int64        `json:"value"`
-	Scroll     int32        `json:"scroll,omitempty"`
-	ScrollName string       `json:"scroll_name,omitempty"`
-	Sources    []sourceView `json:"sources,omitempty"`
+	Product     int32        `json:"product"`
+	Name        string       `json:"name"`
+	Recipe      int32        `json:"recipe"`
+	Learned     bool         `json:"learned"`
+	Value       int64        `json:"value"`
+	RecipeWorth int64        `json:"recipe_worth,omitempty"`
+	Scroll      int32        `json:"scroll,omitempty"`
+	ScrollName  string       `json:"scroll_name,omitempty"`
+	Sources     []sourceView `json:"sources,omitempty"`
 }
 
 // sourceView is a monster a missing scroll comes from: its name and level
@@ -110,7 +134,7 @@ func workshopViewOf(w *botclient.WorkshopInspection, cat *Catalog) *workshopView
 		Session: sessionView{Sales: w.Sales, Bought: w.Bought, Spent: w.Spent, Orders: w.Orders, Fees: w.Fees},
 	}
 	for _, t := range w.Targets {
-		tv := targetView{Product: t.Product, Name: cat.itemName(t.Product), Recipe: t.Recipe, Learned: t.Learned, Value: t.Value}
+		tv := targetView{Product: t.Product, Name: cat.itemName(t.Product), Recipe: t.Recipe, Learned: t.Learned, Value: t.Value, RecipeWorth: t.RecipeWorth}
 		if !t.Learned && t.Scroll != 0 {
 			tv.Scroll, tv.ScrollName = t.Scroll, cat.itemName(t.Scroll)
 			for _, s := range t.Sources {
@@ -126,6 +150,13 @@ func workshopViewOf(w *botclient.WorkshopInspection, cat *Catalog) *workshopView
 	for _, m := range w.Lacks {
 		v.Lacks = append(v.Lacks, materialView{ID: m.TemplateID, Name: cat.itemName(m.TemplateID), Count: m.Count})
 	}
+	for _, h := range w.HuntWants {
+		v.HuntWants = append(v.HuntWants, huntWantView{ID: h.Item, Name: cat.itemName(h.Item), Worth: int64(math.Round(h.Worth))})
+	}
+	for _, id := range w.HuntTargets {
+		v.HuntTargets = append(v.HuntTargets, itemRefView{ID: id, Name: cat.itemName(id)})
+	}
+	v.HuntSpoils = w.HuntSpoils
 	return v
 }
 

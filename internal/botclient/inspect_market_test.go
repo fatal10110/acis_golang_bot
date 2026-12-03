@@ -22,8 +22,8 @@ func TestWorkshopInspection(t *testing.T) {
 		t.Fatal("no workshop in the inspection of a workshop bot")
 	}
 	wantTargets := []WorkshopTarget{
-		{Product: wsSword, Recipe: wsSwordRcp, Scroll: wsSwordScroll, Learned: true, Value: 50000},
-		{Product: wsHelm, Recipe: wsHelmRcp, Scroll: wsHelmScroll, Learned: true, Value: 3000},
+		{Product: wsSword, Recipe: wsSwordRcp, Scroll: wsSwordScroll, Learned: true, Value: 50000, RecipeWorth: 50000},
+		{Product: wsHelm, Recipe: wsHelmRcp, Scroll: wsHelmScroll, Learned: true, Value: 3000, RecipeWorth: 3000},
 	}
 	if !reflect.DeepEqual(w.Targets, wantTargets) {
 		t.Errorf("targets %+v, want %+v", w.Targets, wantTargets)

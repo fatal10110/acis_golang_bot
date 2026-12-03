@@ -180,3 +180,48 @@ pick and demand check.
   and the live apply.
 - Live (the owner's home run, #1060): the INFO line `hunt: demand spot` with the bot, spot, item
   and price.
+
+## DH2: the panel and metrics
+
+DH2 (#1055) shows the board, read only, from one snapshot of the store registry and never from a
+bot's brain. No packet is sent and no flag is added.
+
+- **Wiring.** `cmd/bots` passes the `StoreRegistry`, nil without stores, to the panel
+  (`botpanel.Config.Stores`) and to the metrics registry (`reportMarket`).
+- **`GET /api/market`.** One `StoreRegistry.MarketReport` at the panel's time. Without a registry
+  it answers `{"enabled": false}`. Otherwise `enabled` is true and it holds the board `version`
+  and these lists, each sorted by item id (`id` and `name`) unless noted:
+  - `demand`: per demanded item, the `customers` whose goal holds it, the `units` they want and
+    the highest `most`; `customers` on top counts the customers with any demand;
+  - `wants`: per wanted item, the `units` of all workshops, the highest `price` a unit, the
+    `workshops` and the bots `hunting` it or with one `found` (object ids). `want_pieces` counts
+    the wants by workshop and item, `claims` the claims;
+  - `listings`: per item, the units the sell stores offer (`sell_units`) at the lowest
+    `sell_price`, the units the buy stores still buy (`buy_units`) at the highest `buy_price`,
+    and the workshops that make it (`crafts`) at the lowest `craft_fee`; each left out when no
+    store lists the item so. `stores` counts the open stores;
+  - `handovers`: the hand-overs not done, by id: `customer`, `crafter` once claimed, `recipe` and
+    `price` (a sale's), `items` (a crafting hand-over's rows), `town` and `state` (`posted`,
+    `claimed`, `ready`).
+
+  Like every board read it drops the hand-overs and claims expired by then.
+- **Dashboard.** `GET /api/dashboard` and the event stream carry a `market` summary with a
+  registry: `demand_items`, `customers`, `want_items`, `want_claims`, `stores`, `handovers`.
+- **Inspect, for a workshop.** Each target gains `recipe_worth`: its value up to
+  `RecipeValueMax` (`recipeWorth`), left out at 0. The workshop gains `hunt_wants` (`huntWants`:
+  each item with its worth a unit in adena times its weight, rounded, by id), `hunt_targets` (the
+  published hunt targets, `Status.HuntTargets`, named) and `hunt_spoils`. The brain computes them
+  on its own goroutine as it answers the inspect.
+- **Metrics.** `/debug/vars` serves `market`, read from one board snapshot at each request:
+  `demand_items`, `demand_customers`, `workshop_wants` (by workshop and item) and `want_claims`.
+  Without a registry the four are 0. `botmetrics.Handler` serves it from its private map
+  (`Registry.SetMarketBoard`), as it does `bots`.
+
+### Tests
+
+- `TestMarketReport`: a fixed board's report, the empty board's, and the expiry on a later read.
+- `TestMarketRoute`, `TestDashboardMarket`, `TestInspectHuntView`: the route's JSON from a fixed
+  board, an empty registry and none; the dashboard summary with and without a registry; the new
+  inspect fields.
+- `TestWorkshopInspectionHunt`: the recipe worth, capped and not, and the hunt wants and targets.
+- `TestHandlerMarketGauges`, `TestMarketGauges`: the `market` entry with and without a source.

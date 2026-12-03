@@ -49,6 +49,20 @@ type WorkshopInspection struct {
 	// buy stores took in and Spent the adena those cost.
 	Sales, Fees, Spent, Bought int64
 	Orders                     int
+	// HuntWants are the items the workshop hunts (huntWants) with their
+	// worth a unit in adena times its weight, sorted by item.
+	HuntWants []HuntWant
+	// HuntTargets and HuntSpoils are the published hunt targets
+	// (Status.HuntTargets, huntTargets, #1019) and whether it spoils the
+	// monsters it fights.
+	HuntTargets []int32
+	HuntSpoils  bool
+}
+
+// HuntWant is an item a bot hunts and its worth a unit (huntWants).
+type HuntWant struct {
+	Item  int32
+	Worth float64
 }
 
 // WorkshopTarget is one product the workshop aims at.
@@ -56,8 +70,10 @@ type WorkshopTarget struct {
 	Product, Recipe, Scroll int32
 	// Learned reports the recipe is in the book.
 	Learned bool
-	// Value is the product's reference price times its demand weight.
-	Value int64
+	// Value is the product's reference price times its demand weight, and
+	// RecipeWorth the planner's capped value of its scroll (recipeWorth):
+	// Value up to SpotPolicy.RecipeValueMax.
+	Value, RecipeWorth int64
 	// Sources are, for a target not learned, the monsters its scroll drops
 	// or is spoiled from (indexScrollSources), at most inspectSources, the
 	// likeliest first.
@@ -114,13 +130,19 @@ func (b *Brain) workshopInspection(now time.Time) (WorkshopInspection, bool) {
 		if len(w.Targets) == inspectTargets {
 			break
 		}
-		wt := WorkshopTarget{Product: t.Product, Recipe: t.Recipe, Scroll: t.Scroll, Learned: t.Learned, Value: t.Value}
+		wt := WorkshopTarget{Product: t.Product, Recipe: t.Recipe, Scroll: t.Scroll, Learned: t.Learned, Value: t.Value, RecipeWorth: b.recipeWorth(t)}
 		if !t.Learned {
 			src := b.cfg.Travel.scrollSources[t.Scroll]
 			wt.Sources = slices.Clone(src[:min(len(src), inspectSources)])
 		}
 		w.Targets = append(w.Targets, wt)
 	}
+	hunt := b.huntWants()
+	for _, id := range slices.Sorted(maps.Keys(hunt)) {
+		w.HuntWants = append(w.HuntWants, HuntWant{Item: id, Worth: hunt[id]})
+	}
+	targets, spoils := b.huntTargets(now)
+	w.HuntTargets, w.HuntSpoils = slices.Clone(targets), spoils
 	need := b.buyNeeds()
 	for _, id := range slices.Sorted(maps.Keys(need)) {
 		w.Lacks = append(w.Lacks, MaterialCount{TemplateID: id, Count: need[id]})
@@ -196,6 +218,7 @@ func (w *WorkshopInspection) clone() *WorkshopInspection {
 	}
 	c := *w
 	c.Targets, c.Lacks = slices.Clone(w.Targets), slices.Clone(w.Lacks)
+	c.HuntWants, c.HuntTargets = slices.Clone(w.HuntWants), slices.Clone(w.HuntTargets)
 	for i := range c.Targets {
 		c.Targets[i].Sources = slices.Clone(c.Targets[i].Sources)
 	}

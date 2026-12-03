@@ -82,6 +82,9 @@ type Config struct {
 	// Spots are the farming spots the bots share, for the "go" spot picker;
 	// nil without -datapack.
 	Spots *botclient.SpotRegistry
+	// Stores is the store registry whose market board GET /api/market and
+	// the dashboard show (DH2); nil without stores, which shows none.
+	Stores *botclient.StoreRegistry
 	// Logs is the ring the log pages read; nil serves none.
 	Logs *Ring
 	// Every is the update period of an event stream; zero is DefaultEvery.
@@ -110,6 +113,10 @@ type Panel struct {
 	quitOnce sync.Once
 	// inspects bounds the inspects (inspect.go).
 	inspects *inspectGate
+	// board reads the market board (cfg.Stores' MarketReport) at a time,
+	// nil without a registry; now is the time it reads at.
+	board func(time.Time) botclient.MarketReport
+	now   func() time.Time
 }
 
 // New returns the panel of cfg.
@@ -132,7 +139,7 @@ func New(cfg Config) (*Panel, error) {
 	if cfg.Log == nil {
 		cfg.Log = slog.New(slog.DiscardHandler)
 	}
-	p := &Panel{cfg: cfg, quit: make(chan struct{}), inspects: newInspectGate()}
+	p := &Panel{cfg: cfg, quit: make(chan struct{}), inspects: newInspectGate(), board: marketOf(cfg.Stores), now: time.Now}
 	web, err := site(webFS)
 	if err != nil {
 		return nil, err

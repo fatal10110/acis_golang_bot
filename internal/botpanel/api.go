@@ -47,6 +47,7 @@ func (p *Panel) routes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/parties/auto", p.setPartyAuto)
 	mux.HandleFunc("POST /api/import", p.importBots)
 	mux.HandleFunc("GET /api/dashboard", p.dashboard)
+	mux.HandleFunc("GET /api/market", p.market)
 	mux.HandleFunc("POST /api/resume-logins", p.resumeLogins)
 	mux.HandleFunc("POST /api/login-spacing", p.setLoginSpacing)
 	mux.HandleFunc("GET /api/settings", p.settings)
@@ -268,6 +269,10 @@ type dashboardView struct {
 	// (botregistry.Out).
 	OutBots int                     `json:"out_bots"`
 	Out     []botregistry.OutReason `json:"out,omitempty"`
+
+	// Market is the market board's summary (GET /api/market has the
+	// board), left out without a store registry.
+	Market *marketSummary `json:"market,omitempty"`
 }
 
 func (p *Panel) presets(w http.ResponseWriter, _ *http.Request) {
@@ -559,6 +564,9 @@ func (p *Panel) dashboardOf(l []botView, maxOnline int) dashboardView {
 	}
 	if err := p.cfg.Gate.Err(); err != nil {
 		d.Halted, d.HaltErr = true, err.Error()
+	}
+	if p.board != nil {
+		d.Market = summaryOf(p.board(p.now()))
 	}
 	return d
 }

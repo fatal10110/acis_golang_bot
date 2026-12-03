@@ -301,6 +301,7 @@ func runSwarm(ctx context.Context, args []string, stderr io.Writer) int {
 		if sh.nav != nil {
 			sh.nav.ReportCache(reg)
 		}
+		reportMarket(reg, sh.stores, clock)
 	}
 	// The last -workshops accounts play workshop, the -support accounts
 	// before them support (validated by parseSwarmFlags: only beside
