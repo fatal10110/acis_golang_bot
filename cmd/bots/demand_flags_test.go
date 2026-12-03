@@ -13,7 +13,8 @@ import (
 // TestDemandFlags (DH1, #1054): -demand-weight, -demand-hold and
 // -demand-cooldown parse on `bots ui` and `bots swarm`, default to weight
 // 1 and an hour each, and a weight outside [0, 100], a hold under a minute
-// or a cooldown below 0 is refused with the flags named.
+// or a cooldown below 0 is refused with the flags named; -demand-keep (DH6)
+// defaults to two hours, 0 to a week.
 func TestDemandFlags(t *testing.T) {
 	parsers := map[string]struct {
 		base  []string
@@ -34,9 +35,12 @@ func TestDemandFlags(t *testing.T) {
 		want    botclient.DemandSettings
 		wantErr bool
 	}{
-		{name: "default", want: botclient.DemandSettings{Weight: 1, Hold: time.Hour, Cooldown: time.Hour}},
-		{name: "off", args: []string{"-demand-weight", "0", "-demand-cooldown", "0"}, want: botclient.DemandSettings{Weight: 0, Hold: time.Hour}},
-		{name: "set", args: []string{"-demand-weight", "2.5", "-demand-hold", "30m", "-demand-cooldown", "2h"}, want: botclient.DemandSettings{Weight: 2.5, Hold: 30 * time.Minute, Cooldown: 2 * time.Hour}},
+		{name: "default", want: botclient.DemandSettings{Weight: 1, Hold: time.Hour, Cooldown: time.Hour, Keep: 2 * time.Hour}},
+		{name: "off", args: []string{"-demand-weight", "0", "-demand-cooldown", "0"}, want: botclient.DemandSettings{Weight: 0, Hold: time.Hour, Keep: 2 * time.Hour}},
+		{name: "set", args: []string{"-demand-weight", "2.5", "-demand-hold", "30m", "-demand-cooldown", "2h", "-demand-keep", "0"}, want: botclient.DemandSettings{Weight: 2.5, Hold: 30 * time.Minute, Cooldown: 2 * time.Hour}},
+		{name: "keep set", args: []string{"-demand-keep", "45m"}, want: botclient.DemandSettings{Weight: 1, Hold: time.Hour, Cooldown: time.Hour, Keep: 45 * time.Minute}},
+		{name: "keep -1m", args: []string{"-demand-keep", "-1m"}, wantErr: true},
+		{name: "keep over a week", args: []string{"-demand-keep", "168h1m"}, wantErr: true},
 		{name: "weight over 100", args: []string{"-demand-weight", "101"}, wantErr: true},
 		{name: "weight NaN", args: []string{"-demand-weight", "NaN"}, wantErr: true},
 		{name: "hold under a minute", args: []string{"-demand-hold", "30s"}, wantErr: true},
@@ -44,7 +48,7 @@ func TestDemandFlags(t *testing.T) {
 		{name: "hold over a week", args: []string{"-demand-hold", "169h"}, wantErr: true},
 		{name: "cooldown over a week", args: []string{"-demand-cooldown", "168h1m"}, wantErr: true},
 		{name: "hold not whole minutes", args: []string{"-demand-hold", "90s"}, wantErr: true},
-		{name: "a week", args: []string{"-demand-hold", "168h", "-demand-cooldown", "168h"}, want: botclient.DemandSettings{Weight: 1, Hold: 168 * time.Hour, Cooldown: 168 * time.Hour}},
+		{name: "a week", args: []string{"-demand-hold", "168h", "-demand-cooldown", "168h"}, want: botclient.DemandSettings{Weight: 1, Hold: 168 * time.Hour, Cooldown: 168 * time.Hour, Keep: 2 * time.Hour}},
 	}
 	for cmd, p := range parsers {
 		for _, tt := range tests {
@@ -82,7 +86,10 @@ func TestUIDemandSetting(t *testing.T) {
 	}
 	s = s.Merge(botregistry.Settings{DemandWeight: new(0.5)})
 	o.useSettings(s)
-	want := botclient.DemandSettings{Weight: 0.5, Hold: 90 * time.Minute, Cooldown: time.Hour}
+	if *s.DemandKeep != 120 {
+		t.Fatalf("flag settings keep %d, want 120", *s.DemandKeep)
+	}
+	want := botclient.DemandSettings{Weight: 0.5, Hold: 90 * time.Minute, Cooldown: time.Hour, Keep: 2 * time.Hour}
 	if got := o.party.demand(); got != want {
 		t.Fatalf("start demand %+v, want %+v", got, want)
 	}
@@ -95,11 +102,11 @@ func TestUIDemandSetting(t *testing.T) {
 	if got := spots.Demand(); got != want {
 		t.Fatalf("registry demand %+v, want the start's %+v", got, want)
 	}
-	s.DemandHold, s.DemandCooldown = new(int64(5)), new(int64(0))
+	s.DemandHold, s.DemandCooldown, s.DemandKeep = new(int64(5)), new(int64(0)), new(int64(30))
 	if err := live.apply(s); err != nil {
 		t.Fatal(err)
 	}
-	if got := spots.Demand(); got != (botclient.DemandSettings{Weight: 0.5, Hold: 5 * time.Minute}) {
-		t.Fatalf("registry demand %+v after a change, want hold 5m, cooldown 0", got)
+	if got := spots.Demand(); got != (botclient.DemandSettings{Weight: 0.5, Hold: 5 * time.Minute, Keep: 30 * time.Minute}) {
+		t.Fatalf("registry demand %+v after a change, want hold 5m, cooldown 0, keep 30m", got)
 	}
 }

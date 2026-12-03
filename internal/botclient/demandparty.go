@@ -191,3 +191,61 @@ func (b *Brain) claimHuntSpot(here *navPoint, now time.Time) bool {
 	}
 	return true
 }
+
+// huntReceiver is the object id of the receiver the hunt of the demand
+// party the bot leads names (PartyHunt.Receiver): the bot itself or a mate
+// of that name, 0 for none.
+func (b *Brain) huntReceiver() int32 {
+	h := b.partyHunt()
+	if h == nil || h.Receiver == "" {
+		return 0
+	}
+	if h.Receiver == b.world.Self.Name {
+		return b.world.Self.ObjectID
+	}
+	for _, id := range slices.Sorted(maps.Keys(b.world.Party.Members)) {
+		if m := b.world.Party.Members[id]; m.Name == h.Receiver {
+			return id
+		}
+	}
+	return 0
+}
+
+// partyClaims holds, for the demand party the bot leads at its hunt spot
+// (huntHolds), a want claim on each of the hunt's items under its
+// receiver's id (DH6, huntReceiver), taken and renewed every demandGap
+// within each want's room (claimWant), so the party counts against the
+// 2 x units bound whoever hits; the receiver's own find turns it found.
+// Once the hunt ends, or its receiver changes, the hunting ones are
+// released (releaseHunt): a found one stays for the receiver's sale.
+func (b *Brain) partyClaims(now time.Time) {
+	d, r := &b.dem, b.cfg.Market
+	var recv int32
+	h := b.partyHunt()
+	if h != nil && b.huntHolds() {
+		recv = b.huntReceiver()
+	}
+	for item, who := range d.party {
+		if who != recv || !slices.Contains(h.Items, item) {
+			r.releaseHunt(who, item)
+			delete(d.party, item)
+		}
+	}
+	if recv == 0 || now.Before(d.partyAt) {
+		return
+	}
+	d.partyAt = now.Add(demandGap)
+	for _, item := range h.Items {
+		if !r.claimWant(recv, item, false, wantClaimTTL, now) {
+			delete(d.party, item)
+			continue
+		}
+		if d.party == nil {
+			d.party = make(map[int32]int32)
+		}
+		if _, had := d.party[item]; !had {
+			b.cfg.log.Info("party demand: want claimed for the receiver", "item", item, "receiver", recv)
+		}
+		d.party[item] = recv
+	}
+}

@@ -85,7 +85,8 @@ bots that can sell them, and those bots hunt them where the scrolls drop, below 
   - each recipe scroll it hunts (`huntScrolls`: a target not learned whose scroll it neither
     carries nor stores), one unit at `min(recipeWorth, adena past its workshop tier's floor)`;
   - each drop-only shortfall material (`huntShortfall`, no merchant sells it), one unit at its
-    reference price bounded the same way. Materials are published but not hunted until DH6.
+    reference price bounded the same way. Materials are hunted from DH6 on, by bots with a
+    customer sale route, and sold to the workshop by a customer sale at the want's price.
 
   No adena past the floor means no wants. The bound is the hand-over claim's own test
   (`salePays`), so a workshop can pay every want it posts. The board drops the wants when the bot
@@ -258,7 +259,7 @@ ledger and every reader takes that as empty.
   its class's first weapon type, else the type it wields. A piece goes only when it has a
   reference price and a spawned merchant does not sell it but a drop, a spoil or a recipe makes
   it. Each carries `most`, its reference price, and `pays`, `most` bounded by the adena past its
-  gear tier's floor (DH6 sells by it). `workshopGear`, the crystallize and buy-gear skips,
+  gear tier's floor (DH6's customer sale sells by it, see [DH6](#dh6-routing-and-fulfillment)). `workshopGear`, the crystallize and buy-gear skips,
   `askedShot` and the manufacture rows read only the demand pieces, so a no-grade customer's
   next-grade D pieces never stop a workshop crystallizing D gear.
 - **The ledger.** Per item: its source, the bots wanting it (`Customers`), `Units`, `Supply`,
@@ -323,7 +324,8 @@ the orders and hunt worth are read from the immutable `Ledger` the ledger gorout
   route, claims and room, finds, the cooldown) at their ledger hunt worth while units are
   outstanding, times `demand_weight`, in place of the board's want price. Before the ledger's
   first build a bot hunts no want; a new price reaches the hunters with the next build
-  (`demandGap`). Customer pieces join the gate in DH6.
+  (`demandGap`). Customer pieces and material wants join the gate in DH6 (`huntTotals`,
+  `demandRoute`).
 - **Restraint** (`restraint.go`, `party_restraint`). A healer or buffer member of a bot party, or
   a member its order marks a non-hitter (`Order.NonHitter`), casts and hits nothing at a monster
   whose level + 5 is below its own: the server pays drops and spoil by the highest attacker's
@@ -419,9 +421,8 @@ hands are the party orders of `docs/parties/orders.md`, and the leader's claim i
   outstanding, worth an hour, receiver, non-hitters). `demand_parties` (default 2, 0 to 100) and
   `demand_margin` (percent, default 20, 0 to 1000) are settings and flags (`-demand-parties`,
   `-demand-margin`) that apply now; `demand_hold` and `demand_cooldown` are DH1's.
-- **Left to DH6** (#1059): a member other than the receiver leaving the order's items on the
-  ground for it (the #1008 rule covers a workshop receiver only), and hand-overs at the party's
-  end.
+- **Routing** (DH6): the receiver gets the order's items whether or not it is a workshop, and
+  the party's want claims are held for it; see [DH6](#dh6-routing-and-fulfillment).
 
 ### Tests
 
@@ -437,3 +438,97 @@ hands are the party orders of `docs/parties/orders.md`, and the leader's claim i
 - `TestDemandPartySpot`: the leader claims the hunt's spot below the band and keeps it past
   `spotRetry` although `outleveled` and `misfit` hold.
 - `TestPartyPassNoDemandRegistry`, `TestDemandOrdersNone`: no registry, no demand party.
+
+## DH6: routing and fulfillment
+
+#1059. Nothing new goes on the wire: the trades are the hand-over's and the craftgive trade's.
+
+- **`pays` on every demand piece** (`demandPiece.pays`, `demandPieces`). A customer's piece
+  carries `pays`: its `most` bounded by the adena past its gear tier's floor, as a next-grade
+  piece's. `most` and its readers (`workshopGear`, `crystalWorth`, `askedShot`, the manufacture
+  rows) are unchanged. A customer at its floor keeps its piece on the board at `pays` 0. The
+  ledger's hunt worth of a demand piece is its `pays` (`LedgerItem.Hunt`).
+- **Who hunts customer pieces and materials.** `huntTotals` adds each demand piece with a
+  `pays` to the workshops' wants: its units at its `pays`. A piece at `pays` 0 adds nothing and
+  draws no hunter. The claim bound (`claimWant`, `2 x units`) counts them the same way. The
+  panel's wants report (`wantTotals`) is unchanged. `demandWants` and `wantChecks` read
+  `huntTotals` through `demandRoute`: a scroll the bot sells to a workshop (`saleScroll`), or
+  any other item for a bot with a customer sale route (`itemSaleOn`: a board, a travel map, no
+  workshop, no clan member under a crafter). A bot never hunts a piece it demands itself.
+- **The customer sale** (`customersale.go`). It is a board hand-over of its own kind
+  (`marketHandover.item`, `StoreRegistry.postItemSale`). On a supply trip's arrival in a board
+  town, a holder posts the sale of one carried item a buyer posts a price for
+  (`postItemSale`), once a visit. An item the bot keeps for its own use, a project or a party's
+  workshop (`keepsOwn`: `Shop.Keep`, `uses`, `projectKeeps`, `chainKeeps`, `craftAside`) is
+  never posted. The buyers named are the customers with a `pays` for it and
+  the workshops of that town that want it, those at the highest price: a customer at its
+  `pays`, a workshop at its want's price. The holder posts only above what a merchant pays
+  (half the reference price). The post waits `saleRosterTTL`.
+  - A workshop claims in its town spell (`takesHandover`: `buysItem`), and `saleCalls` calls it
+    home.
+  - A customer claims in the post's town (`ruleItemBuy`, at the head of rule `handover`). It
+    claims while its own published demand holds the item at that price and the adena past its
+    gear floor pays it (`salePays`), and the item fits its load. It then stands ready for
+    `handoverWait`. It does not claim a piece it already carries (a piece bought within
+    `demandGap` of its demand's refresh). A post that names a customer at its spot calls it to
+    that town: the supply trip's `causeBuy` (`buyTown`).
+  - A found item takes the supply trip to a town with a buyer (`saleTown`, as for a sale
+    scroll): the own town when a buyer there offers more than a merchant pays (a customer is a
+    buyer in any town), else the board town with the cheapest fare, paid from the adena past
+    the gear floor, whose workshop offers more than both the fare and the merchant.
+  - The trade runs the scroll sale's roles (`handoverStep`). The holder walks to the claimer
+    and sends the one trade request. The claimer adds the price in adena first and confirms
+    once the item is in. The holder confirms last. Pacing is the hand-over's: one request per
+    claim, one add and one confirm a side, the board's TTLs.
+  - Logged at INFO: `demand: item sold` (holder: item, customer, price) and
+    `demand: item bought` (buyer).
+- **Demand parties** (`partyloot.go`, `groundclaims.go`). At the hunt spot of a finders keepers
+  demand party, its leader holds an order lease on the hunt's items for the receiver its hunt
+  names (`GroundClaims.keepOrder`, `leaseOrder`). The receiver may or may not be a workshop.
+  - The receiver keeps those items as #1008's keeper keeps crafting items (`keeperItem`). Its
+    mates leave them on the ground for it (`keeperOf`, `recvTick`).
+  - When the party ends or the receiver leaves, a mate hands over what it gained of them by the
+    craftgive trade (price 0). If a workshop hand-over to the same mate runs, the items join it.
+    Each item handed is logged `demand: item handed` (item, customer, price 0).
+  - If a hand-over to a receiver that is no workshop does not settle, nothing is set aside: the
+    member sells the items by its own customer sale. A workshop receiver's goes aside and then
+    to the board's crafting hand-over, as in #1020.
+  - The leader also holds the party's want claims under the receiver's id (`partyClaims`,
+    every `demandGap` within each want's room). It releases the hunting ones when the hunt ends
+    (`releaseHunt`). A found one stays for the receiver's sale.
+- **The demand keep** (`demand_keep`, `-demand-keep`, default 2 h, 0 to a week, 0 keeps
+  none). A carried item whose ledger hunt worth is over what a merchant pays is kept from the
+  junk sale and every other sale round (`keeps`: `demandKept`). The keep lasts `demand_keep`
+  from when the bot first carried it (`demandKeepTick`), and only while its load stays under
+  the half-speed band. After that it sells as before. It applies now and is solo-brain only:
+  the organizer does not read it.
+- **Counting.** A handed or sold unit leaves the board's supply and demand at the next publish
+  and ledger build, as DH3 counts them: no code of its own.
+
+### Tests
+
+- `TestCustomerSaleFlow`: a finder posts a customer's piece at its `pays`. The customer claims
+  it and stands ready, adds the price first and confirms. The finder adds the piece and
+  confirms last, and both sides end.
+- `TestCustomerSalePost`: no post at a `pays` a merchant matches, with no buyer, for the
+  finder's own demand, for a workshop finder, or for a piece the finder keeps for its own use.
+  No claim when the customer is short of the price, its demand dropped, it carries the piece
+  already, or it stands in another town.
+- `TestCustomerBuyTrip`: a post naming a customer calls it to the post's town (the zero point
+  for its own town) on a `causeBuy` supply trip. Karma, no post, or a post it does not buy:
+  no call.
+- `TestSaleTownItems`: a found item goes to the Giran workshop that wants it over the fare and
+  the merchant. An Oren want, a customer's `pays`, a want at the fare or at the merchant's
+  price, or a kept item: the own town.
+- `TestDemandCustomerPieceRanks`: a Scavenger ranks the spot dropping a customer's set piece at
+  the piece's `pays`. `pays` 0 (kept on the board), its own demand, a workshop, or the claims
+  full: nothing.
+- `TestDemandPiecesPays`: `pays` is `most` bounded by the adena past the gear floor, 0 at the
+  floor, and the ledger hunts at it.
+- `TestDemandKeepJunk`: kept within `demand_keep`. Junk past it, in the half-speed band, with
+  keep 0, or at a merchant's price.
+- `TestDemandPartyRouting`: a mate leaves the order's item for a receiver that is no workshop,
+  which picks it up. At the party's end the mate trades over what it took, and the receiver
+  accepts it.
+- `TestDemandPartyLeader`: the leader holds the receiver's order lease and its want claim at
+  the hunt's spot, and releases the claim once the hunt is gone.

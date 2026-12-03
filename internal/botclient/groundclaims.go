@@ -2,6 +2,7 @@ package botclient
 
 import (
 	"maps"
+	"slices"
 	"sync"
 	"time"
 )
@@ -79,17 +80,64 @@ func (c *GroundClaims) drop(id int32) {
 // until its lease runs out (lootClaimFor after its last keep); left are the
 // items a keeper gave up, too heavy for it (keeperFits), so its mates take
 // them as before; gives are the members of the process handing the
-// crafting items they hold to a keeper, by the giver's object id.
+// crafting items they hold to a keeper, by the giver's object id. orders
+// are a demand party's receivers (DH6), each with its order's items, set by
+// the party's leader (keepOrder): their mates leave those items for them.
 type keeperClaims struct {
 	keepers map[int32]time.Time
 	left    map[int32]time.Time
 	gives   map[int32]craftGiveClaim
+	orders  map[int32]orderLease
 }
 
-// craftGiveClaim is a member's hand-over to keeper to, open until until.
+// craftGiveClaim is a member's hand-over of items to keeper to, open until
+// until.
 type craftGiveClaim struct {
 	to    int32
+	items []int32
 	until time.Time
+}
+
+// orderLease is a demand party receiver's lease on its order's items, until
+// until. items is never changed in place.
+type orderLease struct {
+	items []int32
+	until time.Time
+}
+
+// keepOrder marks bot its demand party's receiver of items until
+// lootClaimFor after now.
+func (c *GroundClaims) keepOrder(bot int32, items []int32, now time.Time) {
+	if c == nil {
+		return
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.k.orders == nil {
+		c.k.orders = make(map[int32]orderLease)
+	}
+	maps.DeleteFunc(c.k.orders, func(_ int32, l orderLease) bool { return !now.Before(l.until) })
+	l := c.k.orders[bot]
+	if !slices.Equal(l.items, items) {
+		l.items = slices.Clone(items)
+	}
+	l.until = now.Add(lootClaimFor)
+	c.k.orders[bot] = l
+}
+
+// orderItems are the items bot receives for its demand party at now, nil
+// for none.
+func (c *GroundClaims) orderItems(bot int32, now time.Time) []int32 {
+	if c == nil {
+		return nil
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	l, ok := c.k.orders[bot]
+	if !ok || !now.Before(l.until) {
+		return nil
+	}
+	return l.items
 }
 
 // keep marks bot a keeper until lootClaimFor after now.
@@ -153,8 +201,8 @@ func (c *GroundClaims) left(id int32, now time.Time) bool {
 	return ok && now.Before(until)
 }
 
-// give opens bot's hand-over to keeper to until until.
-func (c *GroundClaims) give(bot, to int32, until time.Time) {
+// give opens bot's hand-over of items to keeper to until until.
+func (c *GroundClaims) give(bot, to int32, items []int32, until time.Time) {
 	if c == nil {
 		return
 	}
@@ -163,7 +211,7 @@ func (c *GroundClaims) give(bot, to int32, until time.Time) {
 	if c.k.gives == nil {
 		c.k.gives = make(map[int32]craftGiveClaim)
 	}
-	c.k.gives[bot] = craftGiveClaim{to: to, until: until}
+	c.k.gives[bot] = craftGiveClaim{to: to, items: slices.Clone(items), until: until}
 }
 
 // endGive ends bot's hand-over.
@@ -188,4 +236,19 @@ func (c *GroundClaims) giving(bot int32, now time.Time) int32 {
 		return 0
 	}
 	return g.to
+}
+
+// givingItems are the items bot's open hand-over hands at now, nil for
+// none.
+func (c *GroundClaims) givingItems(bot int32, now time.Time) []int32 {
+	if c == nil {
+		return nil
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	g, ok := c.k.gives[bot]
+	if !ok || !now.Before(g.until) {
+		return nil
+	}
+	return g.items
 }

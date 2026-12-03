@@ -21,7 +21,7 @@ func rigFlags() botregistry.Settings {
 		PartyBand: to[int64](3), PartyMaxSpread: to[int64](5), PartyXPCutoff: to("level 20"),
 		PartyWeights:   to("farmer=1 merchant=1 pvp=1 support=1 workshop=1"),
 		KillFalloffGap: to[int64](5), KillFalloffFactor: to(5.0 / 6.0),
-		DemandWeight: to(1.0), DemandHold: to[int64](60), DemandCooldown: to[int64](60),
+		DemandWeight: to(1.0), DemandHold: to[int64](60), DemandCooldown: to[int64](60), DemandKeep: to[int64](120),
 	}
 }
 
@@ -115,7 +115,7 @@ func TestPanelSettings(t *testing.T) {
 		"ads_per_hour": 4, "ad_region_gap_ms": 1000, "party_band": 4, "party_max_spread": 25,
 		"party_xp_cutoff": "None", "party_weights": "Workshop=2, farmer=1",
 		"kill_falloff_gap": 0, "kill_falloff_factor": 1,
-		"demand_weight": 0.5, "demand_hold": 30, "demand_cooldown": 0, "demand_parties": 1, "demand_margin": 50,
+		"demand_weight": 0.5, "demand_hold": 30, "demand_cooldown": 0, "demand_keep": 30, "demand_parties": 1, "demand_margin": 50,
 	}
 	got = settingsOf(t, g.want(http.StatusOK, "POST", "/api/settings", body))
 	for name, s := range got {

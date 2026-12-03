@@ -83,14 +83,15 @@ type Settings struct {
 	// them from its next spot pick (#1039).
 	KillFalloffGap    *int64   `json:"kill_falloff_gap,omitempty"`
 	KillFalloffFactor *float64 `json:"kill_falloff_factor,omitempty"`
-	// DemandWeight, DemandHold and DemandCooldown are the demand hunt's
-	// settings (-demand-weight, -demand-hold, -demand-cooldown;
-	// botclient.DemandSettings, DH1), the hold and the cooldown in whole
-	// minutes: the bots read them from their next spot pick and demand
-	// check.
+	// DemandWeight, DemandHold, DemandCooldown and DemandKeep are the
+	// demand hunt's settings (-demand-weight, -demand-hold,
+	// -demand-cooldown, -demand-keep; botclient.DemandSettings, DH1, DH6),
+	// the hold, the cooldown and the keep in whole minutes: the bots read
+	// them from their next spot pick and demand check.
 	DemandWeight   *float64 `json:"demand_weight,omitempty"`
 	DemandHold     *int64   `json:"demand_hold,omitempty"`
 	DemandCooldown *int64   `json:"demand_cooldown,omitempty"`
+	DemandKeep     *int64   `json:"demand_keep,omitempty"`
 	// DemandParties and DemandMargin are the demand parties' settings
 	// (-demand-parties, -demand-margin; botparty.Demand, DH5): at most so
 	// many at once, 0 none, and the percent an order's worth an hour beats
@@ -140,11 +141,12 @@ var settingList = []Setting{
 	{Name: "demand_weight", Flag: "demand-weight", Applies: AppliesNow},
 	{Name: "demand_hold", Flag: "demand-hold", Applies: AppliesNow, Min: 1, Max: maxDemandMinutes, num: func(s *Settings) **int64 { return &s.DemandHold }},
 	{Name: "demand_cooldown", Flag: "demand-cooldown", Applies: AppliesNow, Min: 0, Max: maxDemandMinutes, num: func(s *Settings) **int64 { return &s.DemandCooldown }},
+	{Name: "demand_keep", Flag: "demand-keep", Applies: AppliesNow, Min: 0, Max: maxDemandMinutes, num: func(s *Settings) **int64 { return &s.DemandKeep }},
 	{Name: "demand_parties", Flag: "demand-parties", Applies: AppliesNow, Min: 0, Max: botparty.DemandPartiesLimit, num: func(s *Settings) **int64 { return &s.DemandParties }},
 	{Name: "demand_margin", Flag: "demand-margin", Applies: AppliesNow, Min: 0, Max: botparty.DemandMarginLimit, num: func(s *Settings) **int64 { return &s.DemandMargin }},
 }
 
-// maxDemandMinutes is the longest demand hold or cooldown in minutes, the
+// maxDemandMinutes is the longest demand hold, cooldown or keep in minutes, the
 // flags' bound too (botclient.DemandSpanMax).
 const maxDemandMinutes = int64(botclient.DemandSpanMax / time.Minute)
 

@@ -81,7 +81,7 @@ type LedgerItem struct {
 	// Hunt.
 	Worth int64
 	// Hunt is its hunt worth a unit (D59, DH4): the highest price a buyer
-	// posted for it, a customer's demand piece's most, a workshop's want
+	// posted for it, a customer's demand piece's pays (DH6), a workshop's want
 	// price, a project's or a ledger source's price (DH8) or a next-grade
 	// piece's pays; 0 for an item no buyer posts (one a craft chain or a
 	// scroll adds) and for a bought or crystallized one, which is never
@@ -380,7 +380,7 @@ func buildLedger(in *ledgerInput, ix *ledgerIndex, now time.Time) *Ledger {
 		d.customers[who] = true
 	}
 	for _, d := range in.demand {
-		post(d.customer, d.item, int64(d.units), d.most, d.most)
+		post(d.customer, d.item, int64(d.units), d.most, d.pays)
 	}
 	for _, w := range in.wants {
 		post(w.owner, w.item, int64(w.units), w.price, w.price)

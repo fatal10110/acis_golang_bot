@@ -140,19 +140,30 @@ func (b *Brain) postScrollSale(now time.Time) bool {
 // any of them (saleOwners) and a workshop of that town may buy one whose
 // price is over the gatekeepers' fare there (townFare, within
 // Travel.MaxPrice), a fare the adena past the gear floor pays: the
-// cheapest such fare. A bot with karma takes no gatekeeper. The sale adds
-// no trip of its own: ruleSupply asks only for a trip a restock or the
-// load started, so a scroll is never what sends the bot to town, and once
-// there the post (postScrollSale) holds it only when some workshop of that
-// town may buy the scroll.
+// cheapest such fare. A bot with karma takes no gatekeeper. The carried
+// items a customer sale may post (saleItems, DH6) count the same way: a
+// town takes one whose buyers there (itemBuyers: a customer in any town,
+// a workshop of that town) offer more than both the fare and what a
+// merchant pays for it (merchantPays), the post's own floor. The sale adds
+// no trip of its own but a found one's (demandFound, causeSale):
+// ruleSupply asks otherwise only for a trip a restock or the load started,
+// so a scroll is never what sends the bot to town, and once there the post
+// (postScrollSale, postItemSale) holds it only when some buyer of that
+// town may buy it.
 func (b *Brain) saleTown(now time.Time) Point {
 	r, m := b.cfg.Market, b.cfg.Travel
-	if r == nil || m == nil || b.world.Self.Karma > 0 || !b.scrollSaleOn() {
+	if r == nil || m == nil || b.world.Self.Karma > 0 {
 		return Point{}
 	}
-	scrolls := b.saleScrolls()
+	var scrolls, items []int32
+	if b.scrollSaleOn() {
+		scrolls = b.saleScrolls()
+	}
+	if b.itemSaleOn() {
+		items = b.saleItems()
+	}
 	near := b.nearestTown(b.world.Self.move.to)
-	if len(scrolls) == 0 || near == nil {
+	if len(scrolls)+len(items) == 0 || near == nil {
 		return Point{}
 	}
 	home, inBoard := r.town(*near)
@@ -160,6 +171,9 @@ func (b *Brain) saleTown(now time.Time) Point {
 		return slices.ContainsFunc(scrolls, func(t int32) bool {
 			owners, _, price := b.scrollSale(t, town, now)
 			return int64(price) > fare && len(owners) > 0
+		}) || slices.ContainsFunc(items, func(t int32) bool {
+			buyers, price := b.itemBuyers(t, town, now)
+			return len(buyers) > 0 && price > max(fare, b.merchantPays(t))
 		})
 	}
 	if inBoard && takes(home, -1) {
@@ -281,7 +295,7 @@ func (b *Brain) handoverOrder(hs []marketHandover) []marketHandover {
 	if slices.ContainsFunc(book.Dwarven, b.makesShot) || slices.ContainsFunc(book.Common, b.makesShot) {
 		return hs
 	}
-	shot := func(e marketHandover) bool { return e.price > 0 && b.makesShot(e.recipe) }
+	shot := func(e marketHandover) bool { return e.price > 0 && e.item == 0 && b.makesShot(e.recipe) }
 	out := slices.Clone(hs)
 	slices.SortStableFunc(out, func(x, y marketHandover) int { return boolCmp(shot(y), shot(x)) })
 	return out

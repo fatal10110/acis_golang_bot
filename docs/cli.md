@@ -149,11 +149,12 @@ Used by `swarm` and `ui`; they tune the bot party organizer
 | `-demand-weight W` | `1` | The demand hunt's weight, 0 to 100 ([demand hunts](demand-hunts.md#dh1-workshop-wants), #1054): a bot with a scroll sale route values a recipe scroll a workshop wants on the market board at the workshop's price times W; 0 turns the demand hunt off. The `demand_weight` panel setting. |
 | `-demand-hold D` | `1h` | How long a want claim holds a solo bot at a spot under its level window for a wanted scroll, whole minutes, a minute to a week; then the want is worth nothing to it for `-demand-cooldown`. The `demand_hold` panel setting, in whole minutes. |
 | `-demand-cooldown D` | `1h` | How long a want is worth nothing to a bot after `-demand-hold` ran out on it, whole minutes, 0 to a week. The `demand_cooldown` panel setting, in whole minutes. |
+| `-demand-keep D` | `2h` | How long a bot keeps a looted item a buyer posts more for than a merchant pays from the junk sale ([demand hunts](demand-hunts.md#dh6-routing-and-fulfillment), #1059), while its load stays under the half-speed band, whole minutes, 0 to a week; 0 keeps none. Then it sells as before. The `demand_keep` panel setting, in whole minutes. |
 | `-kill-falloff-factor F` | `0.8333333333333334` (5/6) | The game server's kill exp falloff factor (`server.properties` `KillLevelPenaltyFactor`), more than 0 and at most 1: each level past the gap keeps F of a kill's exp; 1 is no falloff and the rank is plain exp an hour. Set both to the server's: the defaults are the server's stock. The `kill_falloff_factor` panel setting. |
 
 A band over the spread, a negative band, a spread over 80, a cutoff the server does not name, a
 negative falloff gap, a falloff factor outside (0, 1], a demand weight outside [0, 100], a demand hold
-under a minute or a negative demand cooldown is refused at start, the flag named. Under `bots ui`
+under a minute or a negative demand cooldown or keep is refused at start, the flag named. Under `bots ui`
 the Settings page can change both while the bots run (see [`bots ui`](#bots-ui), Settings).
 
 ### Diagnostics

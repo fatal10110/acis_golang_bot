@@ -18,8 +18,8 @@ func TestLedgerHuntWorth(t *testing.T) {
 	in := ledgerInput{
 		marketView: marketView{
 			demand: []marketDemand{
-				{customer: 1, demandPiece: demandPiece{item: ldProduct, most: 1000, recipe: ldRecipe, units: 1}},
-				{customer: 2, demandPiece: demandPiece{item: soulOre, most: 50, units: 1}},
+				{customer: 1, demandPiece: demandPiece{item: ldProduct, most: 1000, pays: 1000, recipe: ldRecipe, units: 1}},
+				{customer: 2, demandPiece: demandPiece{item: soulOre, most: 50, pays: 50, units: 1}},
 			},
 			wants: []marketWant{{owner: 70, wantPiece: wantPiece{item: ldScroll1804, units: 1, price: 7000}}},
 		},
