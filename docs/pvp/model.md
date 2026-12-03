@@ -103,7 +103,13 @@ battle-caster bots are never poisoned; bleeds (Bleed 96, Sting 223) are ungated.
   magic vs M.Def, poison and bleed ticks by land rate vs the bot's CON, `poisonVuln`, `bleedVuln`.
 - `TTK_r` = (its max CP + max HP) / (the bot's damage per second with `pvpPhysDmg`,
   `pvpPhysSkillsDmg`, `pvpMagicalDmg`, × `u_r`), `u_r` = 1 − the time share `r`'s control holds the
-  bot (land rates vs its CON and `stunVuln`, MEN and sleep and root vulns). An effect with its own
+  bot (land rates vs its CON and `stunVuln`, MEN and sleep and root vulns). A physical skill crits
+  on its `baseCritRate`×10×STR bonus per mille, doubling its damage (`creature/formula.go`
+  PhysicalSkillCrit); a blow (`BLOW`) lands on its `baseLandRate`×2×DEX bonus per mille, at most 800,
+  and deals (P.Atk × ss + power) × `pvpPhysSkillsDmg` × 70 / P.Def, ss 2 with a soulshot: on a
+  player the server divides a blow by 70, not 77 (`formulas/damage.go` BlowSucceeds, BlowDamage
+  `IsPvP`; #1001). The model lands every blow from the target's front (position factor 1); 30
+  Backstab, which lands 30 per mille from the front, is in no row. An effect with its own
   `effectPower` lands only when the skill's own roll landed first, so its land rate is the product of
   the two rolls. Any hit wakes a sleeping player and the holder keeps attacking, so a Sleep holds
   only until the holder's next hit (its attack interval), not for its full time.

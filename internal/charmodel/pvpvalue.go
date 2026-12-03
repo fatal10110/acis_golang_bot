@@ -103,14 +103,14 @@ func play(f, target Fighter, rows RowTable) pressure {
 	var busy, damage, hold float64
 	for _, step := range rows.steps(f, target.Row.Archetype()) {
 		s := step.Skill
-		a := Attack{Magic: s.Magic, Power: s.Power, HitTime: s.HitTime, Reuse: s.ReuseDelay, Shot: f.Shot}
+		a := skillAttack(s, f.Shot)
 		period := castPeriod(f.Profile, a).Seconds()
 		if period <= 0 {
 			period = AttackInterval(f.Profile.PAtkSpd).Seconds()
 		}
 		busy += castTime(f.Profile, a).Seconds() / period
 		if damageTypes[typeKey(s.Type)] && s.Power > 0 {
-			damage += skillDamage(f, s.Magic, s.Power, target) / period
+			damage += skillDamage(f, a, target) / period
 		}
 		for _, e := range s.Effects {
 			land := effectLand(s, e, f, target) / 100
@@ -158,16 +158,40 @@ func SkillDamage(f Fighter, s datapack.Skill, target Fighter) float64 {
 	if !damageTypes[typeKey(s.Type)] || s.Power <= 0 {
 		return 0
 	}
-	return skillDamage(f, s.Magic, s.Power, target)
+	return skillDamage(f, skillAttack(s, f.Shot), target)
 }
 
-// skillDamage is one cast's damage of a skill of power by f on target with
-// its PvP bonus (formula.go: pvpMagicalDmg, pvpPhysSkillsDmg).
-func skillDamage(f Fighter, magic bool, power float64, target Fighter) float64 {
-	if magic {
-		return MagicDamage(f.Profile.MAtk, target.Profile.MDef, power, f.Shot) * f.mul("pvpMagicalDmg")
+// skillAttack is the Attack one cast of s with shot is: a physical skill
+// carries its critical rate, a blow its landing rate too.
+func skillAttack(s datapack.Skill, shot Shot) Attack {
+	a := Attack{Magic: s.Magic, Power: s.Power, HitTime: s.HitTime, Reuse: s.ReuseDelay, Shot: shot}
+	if !a.Magic {
+		a.Blow, a.CritRate = typeKey(s.Type) == "BLOW", float64(s.BaseCritRate)
+		if a.Blow {
+			a.LandRate = float64(s.BaseLandRate)
+		}
 	}
-	return PhysicalSkillDamage(f.Profile.PAtk, power, target.Profile.PDef, f.Shot != NoShot) * f.mul("pvpPhysSkillsDmg")
+	return a
+}
+
+// skillDamage is one cast's expected damage of a by f on target with its
+// PvP bonus (formula.go: pvpMagicalDmg, pvpPhysSkillsDmg). A magic skill
+// deals its plain damage; a physical skill's is weighed by its critical
+// rate (SkillCritRate, a critical doubles it); a blow's also by its landing
+// rate from the target's front (BlowLandRate), divided by 70 instead of 77
+// as the server does for a blow on a player (formulas/damage.go
+// BlowDamage, IsPvP), pvpPhysSkillsDmg its PvPMul.
+func skillDamage(f Fighter, a Attack, target Fighter) float64 {
+	p, t := f.Profile, target.Profile
+	crit := 1 + SkillCritRate(a.CritRate, p.STR)/1000
+	switch {
+	case a.Magic:
+		return MagicDamage(p.MAtk, t.MDef, a.Power, a.Shot) * f.mul("pvpMagicalDmg")
+	case a.Blow:
+		d := blowDamage(p.PAtk, a.Power, t.PDef, a.Shot != NoShot, f.mul("pvpPhysSkillsDmg"), 70)
+		return d * BlowLandRate(a.LandRate, p.DEX) / 1000 * crit
+	}
+	return PhysicalSkillDamage(p.PAtk, a.Power, t.PDef, a.Shot != NoShot) * f.mul("pvpPhysSkillsDmg") * crit
 }
 
 // Blend is a gear candidate's score for a persona that weighs PvP by w
