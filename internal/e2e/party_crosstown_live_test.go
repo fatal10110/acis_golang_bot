@@ -15,8 +15,7 @@ var gludinLanding = botclient.Point{X: -80826, Y: 149775, Z: -3043}
 
 const (
 	// crossLevel is the healer's level and its leader's: a human mystic
-	// heals from 7, and Gludio has no spot of it in walking reach
-	// (TestLiveStrandedCarry), so the healer with no adena stays there.
+	// heals from 7.
 	crossLevel int32 = 8
 	// crossAdena is what the GM gives the healer: the fare to Gludin, its
 	// way back from there to a spot of its level, and its errands in
@@ -35,7 +34,9 @@ const (
 // 68,000 apart. Given the adena, the healer's Status.PaidTowns holds Gludin;
 // it holds a join slot for the fighter, which leads it: the server takes
 // the invitation across towns (network/party.go requestJoinParty asks no
-// distance, under a refusal check). In the party the healer takes the
+// distance, under a refusal check). The healer plays with no spot
+// registry, so it neither leaves Gludio for a spot of its own nor joins
+// stranded (carried, #946). In the party the healer takes the
 // gatekeeper from Gludio to Gludin and walks to its leader, slot kept
 // (never PartyLeft "left"), and stands within party range of it. Both are
 // fresh characters, so neither carries adena or a spot from an earlier
@@ -47,12 +48,13 @@ func TestLiveBotPartyCrossTown(t *testing.T) {
 	spots, travel, claims := spotRegistry(t, tg), travelMap(t, tg), botclient.NewPartyClaims()
 	gm := enterGM(t, ctx, tg)
 	brain := func(cfg *botclient.BrainConfig) { cfg.Spots, cfg.Travel, cfg.PartyClaims = spots, travel, claims }
+	// The healer runs with no spot registry: stranded in Gludio with no
+	// adena, it would join carried (#946), which its leader takes instead.
+	healerBrain := func(cfg *botclient.BrainConfig) { cfg.Travel, cfg.PartyClaims = travel, claims }
 	healerAcc, leaderAcc := freshAccount(tg, "xth"), freshAccount(tg, "xtl")
-	run := func(acc string, class *botclient.StartingClass, persona func() botclient.Persona) *farmer {
-		return bpRun(t, ctx, tg, acc, class, persona, brain)
-	}
-	healer := run(healerAcc, &botclient.HumanMystic, partyPersona)
-	leader := run(leaderAcc, &botclient.HumanFighter, bpLeaderPersona)
+	runHealer := func() *farmer { return bpRun(t, ctx, tg, healerAcc, &botclient.HumanMystic, partyPersona, healerBrain) }
+	runLeader := func() *farmer { return bpRun(t, ctx, tg, leaderAcc, &botclient.HumanFighter, bpLeaderPersona, brain) }
+	healer, leader := runHealer(), runLeader()
 	levelTo(t, ctx, gm, healer, crossLevel)
 	levelTo(t, ctx, gm, leader, crossLevel)
 
@@ -70,8 +72,7 @@ func TestLiveBotPartyCrossTown(t *testing.T) {
 		waitFor(t, ctx, c.f.name+" in "+c.town, func() bool { return within(c.f.bot.Status().Position, c.at, 3000) })
 		c.f.stop()
 	}
-	healer = run(healerAcc, &botclient.HumanMystic, partyPersona)
-	leader = run(leaderAcc, &botclient.HumanFighter, bpLeaderPersona)
+	healer, leader = runHealer(), runLeader()
 
 	// The join hold keeps the healer in Gludio, claiming nothing, until
 	// its leader's invitation.

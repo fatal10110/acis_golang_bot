@@ -148,3 +148,25 @@ func TestPartyBotLeaderTownRefused(t *testing.T) {
 		noLostLeaderAction(t, rule, a, refused.Add(d))
 	}
 }
+
+// TestPartyBotLeaderTownOwnTrip checks a join member whose own gatekeeper
+// trip, planned before it joined, is still on when its leader stands by
+// another town (#995): that trip ends, and Travel.Gap later the member
+// takes the trip to its leader's town.
+func TestPartyBotLeaderTownOwnTrip(t *testing.T) {
+	now := at(time.Minute)
+	b := botMemberAway(t, 5000, Point{X: travelDest + 30}, now)
+	b.trip.v = npcVisit{npcID: townGK, at: town}
+	decideSend(t, b, now)
+	if b.trip.v.active() {
+		t.Fatalf("trip %+v: want its own trip ended", b.trip)
+	}
+	next := now.Add(b.persona.Travel.Gap)
+	reportLeader(t, b, next, Point{X: travelDest + 30})
+	if rule, _ := decideSend(t, b, next); rule != "travel" || !b.partyTrip() {
+		t.Fatalf("decide = rule %q trip %+v: want the trip to its leader's town", rule, b.trip)
+	}
+	if l := b.cfg.link; l.party != joinSlot {
+		t.Fatalf("slot %+v left %q: want it kept", l.party, l.partyLeft)
+	}
+}

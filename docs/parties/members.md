@@ -90,8 +90,10 @@ than its own, out of its walking reach (`onFoot`), takes the gatekeeper trip the
 within `Travel.MaxPrice` and the adena carried, as the leader's gatekeeper trip
 (`travelTrip.follow`): rules `leader` and `follow` leave it to rule `travel`, and once landed rule
 `follow` walks it to its leader. It plans none while its leader is lost (a teleport rule `leader`
-answers), while carried (#946), on a trip of its own, or within `Travel.Gap` of its last trip but
-the next teleport of its path. No trip its adena pays, a fare that leaves its way back from there to
+answers), while carried (#946: its leader takes it), on a supply or arena trip, or within
+`Travel.Gap` of its last trip but the next teleport of its path. A gatekeeper trip of its own still
+on (planned before it joined: a member claims no spot) ends first, as a player's party member's
+does (`endOwnVisits`). No trip its adena pays, a fare that leaves its way back from there to
 a spot of its level unpaid (`wayBack`, #915), karma, or the server's refusal (no teleport within
 the wait) take it out of the party cleanly: slot cleared (`left`), withdrawal, no whisper or
 `/unstuck`, as the [gatekeeper trip](#events) member does. The trip's packets are rule `travel`'s
@@ -225,7 +227,8 @@ or the dropped `withdraw` flag, each resetting the watch
 - `TestPartyBotLeaderTown` (#995): a `join` member whose leader is reported by another town out of
   its walking reach takes the trip there under rule `travel`, landed it keeps its slot and takes
   no trip again; short of the fare, with no way back, past `MaxPrice` or with karma: slot cleared
-  `left`; a leader by its own town: no trip. `TestPartyBotLeaderTownRefused`: refused, slot cleared
+  `left`; a leader by its own town: no trip. `TestPartyBotLeaderTownOwnTrip`: its own trip still
+  on ends, and `Travel.Gap` later it takes the trip. `TestPartyBotLeaderTownRefused`: refused, slot cleared
   `left`, withdrawal, no whisper or `/unstuck`. `TestStatusPaidTowns`: `Status.PaidTowns` holds the
   town whose fare and way back the adena pays, none short of either, past `MaxPrice` or with
   karma.

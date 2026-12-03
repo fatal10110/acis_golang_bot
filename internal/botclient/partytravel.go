@@ -191,24 +191,23 @@ func (b *Brain) memberAway(now time.Time) bool {
 // of another town joins from where it stands. The leader's place is its
 // party window's (mateAt); the trip is planned while that town is out of the
 // member's walking reach (onFoot) and its leader is not lost (a teleport the
-// member answers under rule "leader"), the member neither carried (its
-// leader takes it, #946) nor on a trip of its own. It is the leader's
-// gatekeeper trip to the member's rules (travelTrip.follow): rules "leader"
-// and "follow" leave it to rule "travel", which lands it there, and rule
-// "follow" walks it to its leader from the landing. A trip none of whose
-// paths' fares (within Travel.MaxPrice, planPath) its adena pays, one whose
-// fare leaves its way back from there to a spot of its level unpaid
-// (wayBack, #915), or one the server refuses (ruleTravel) takes it out of
-// the party (leaveParty, slot cleared "left"). The trip's bypasses are
-// rule "travel"'s, spaced as every gatekeeper trip's; it plans none
-// within Travel.Gap of the last but the next teleport of its path.
+// member answers under rule "leader"), the member not carried (its leader
+// takes it, #946) nor on a supply or arena trip. A gatekeeper trip of its
+// own still on (one it planned before it joined: a member claims no spot)
+// ends first, as a player's party member's does (endOwnVisits). The trip is
+// the leader's gatekeeper trip to the member's rules (travelTrip.follow):
+// rules "leader" and "follow" leave it to rule "travel", which lands it
+// there, and rule "follow" walks it to its leader from the landing. No path
+// whose fares (within Travel.MaxPrice, planPath) its adena pays, a fare
+// that leaves its way back from there to a spot of its level unpaid
+// (wayBack, #915), karma, or the server's refusal (ruleTravel) takes it out
+// of the party (leaveParty, slot cleared "left"). The trip's bypasses are
+// rule "travel"'s, spaced as every gatekeeper trip's; it plans none within
+// Travel.Gap of the last but the next teleport of its path.
 func (b *Brain) tripToBotLeader(now time.Time) {
 	l, tr := b.cfg.link, &b.trip
 	if b.cfg.Travel == nil || l == nil || l.party.Kind != CommandJoin || !b.inBotParty() || b.leading() ||
-		tr.v.active() || b.supplyTrip.active() || b.partyStrand.carried || !b.lead.lost.IsZero() {
-		return
-	}
-	if tr.onward == 0 && !tr.endedAt.IsZero() && now.Sub(tr.endedAt) < b.persona.Travel.Gap {
+		tr.follow || b.supplyTrip.active() || b.pvp.arena.active() || b.partyStrand.carried || !b.lead.lost.IsZero() {
 		return
 	}
 	at, _, ok := b.mateAt(b.world.Party.LeaderID, now)
@@ -222,6 +221,13 @@ func (b *Brain) tripToBotLeader(now time.Time) {
 	}
 	here, ok := b.locate(from)
 	if !ok {
+		return
+	}
+	if tr.v.active() {
+		b.log.Info("party: a bot party member ends its own gatekeeper trip")
+		tr.end(now, 0)
+	}
+	if tr.onward == 0 && !tr.endedAt.IsZero() && now.Sub(tr.endedAt) < b.persona.Travel.Gap {
 		return
 	}
 	if !b.planPath(here, now, []Point{*t}, storeTownRadius) {
