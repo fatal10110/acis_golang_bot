@@ -20,8 +20,9 @@ const (
 	// reach, not the next level of the skill), so the visit talks again.
 	trainerReplyTimeout = 5 * time.Second
 	// trainerErrandFor bounds a trainer errand from its start (the first
-	// walk leg or click) to its end: one still short of its trainer's list
-	// by then gives up until the next level (giveUpTrain). A walk across
+	// walk leg or click) to its end, at one level: one not finished by then,
+	// at any step (walk, talk, skill list or learning), gives up until the
+	// next level (giveUpTrain). A walk across
 	// TrainerReach takes about a minute and a half, the clicks of a visit
 	// two minutes at most (visitClicks talks of trainerTalkTimeout); the
 	// home run of #1049 had Gludio's fighters looping 10 hours on a visit
@@ -162,8 +163,10 @@ type trainerVisit struct {
 	// since is when the errand began: the first decision a visit or walk
 	// ran in since the last visit finished or gave up, zero for none. It
 	// outlives the shuns between tries, so an errand that keeps failing
-	// gives up at trainerErrandFor.
-	since time.Time
+	// gives up at trainerErrandFor. sinceLevel is the level it began at:
+	// a new level starts the bound again.
+	since      time.Time
+	sinceLevel int32
 }
 
 // reset ends the visit in progress.
@@ -276,6 +279,9 @@ func (b *Brain) ruleTrain(now time.Time) (Action, bool) {
 		t.since = time.Time{}
 		return Action{}, false
 	}
+	if !t.since.IsZero() && t.sinceLevel != b.world.Self.Level {
+		t.since, t.sinceLevel = now, b.world.Self.Level
+	}
 	if !t.since.IsZero() && now.Sub(t.since) >= trainerErrandFor {
 		b.giveUpTrain(now)
 		return Action{}, false
@@ -285,7 +291,7 @@ func (b *Brain) ruleTrain(now time.Time) (Action, bool) {
 			return Action{}, false
 		}
 		if t.since.IsZero() {
-			t.since = now
+			t.since, t.sinceLevel = now, b.world.Self.Level
 		}
 		if t.npc == 0 {
 			return b.trainerLeg(now)

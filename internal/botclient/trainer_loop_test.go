@@ -218,3 +218,25 @@ func TestTrainHeldByParty(t *testing.T) {
 		})
 	}
 }
+
+// TestTrainerBoundPerLevel checks the errand's bound starts again on a new
+// level: an errand begun at level 27 and still running when the bot reaches
+// 28 does not give up at 28 on the time it spent at 27.
+func TestTrainerBoundPerLevel(t *testing.T) {
+	var logs bytes.Buffer
+	b := newGludioFighter(t, &logs)
+	inSight(b)
+	b.train.since, b.train.sinceLevel = t0, 27
+	b.world.Self.Level = 28
+	now := at(trainerErrandFor + time.Minute)
+	if rule, _ := b.decide(now); rule != "train" {
+		t.Fatalf("rule = %q, want train at the new level", rule)
+	}
+	if tr := &b.train; tr.doneLevel != 0 || !tr.since.Equal(now) || tr.sinceLevel != 28 {
+		t.Fatalf("train = done %d since %v level %d, want the bound started again at 28",
+			tr.doneLevel, tr.since, tr.sinceLevel)
+	}
+	if strings.Contains(logs.String(), "giving up") {
+		t.Fatalf("log = %q, want no give-up", logs.String())
+	}
+}
