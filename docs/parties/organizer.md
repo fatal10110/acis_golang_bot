@@ -124,7 +124,13 @@ An auto party is **broken** (an `unparty` to every member, the leader first) whe
 - no living healer member has been online for 10 minutes (`NoHealerSince`);
 - the online leader has had no spot, held or beside, for `NoSpotFor` (15 minutes, longer than a
   death, supply trip or errands; [spots](spots.md#gatekeeper-trip)); leader and members are then
-  paired no more for `RePairAfter` (30 minutes, `PairBans`);
+  paired no more for `RePairAfter` (30 minutes, `PairBans`). The timer holds while the leader's
+  carry trip stands (`Status.CarryTrip`, #1045: it leads a member that joined stranded and its
+  gatekeeper trip to a spot of the band is planned or under way, the fare call included;
+  `Party.CarryTripSince`, `holdNoSpot`): the time the trip stood does not count, and the party
+  does not break on no spot meanwhile. A leader carrying with no trip and no safe far walk logs
+  why at INFO (`party leader: carrying a stranded member, no carry trip`). A party re-formed with
+  the same leader is a new record, its timers from zero;
 - no bot member is left: `unparty` to the leader alone, never an empty `lead`
   (`mailbox.go:137-139`);
 - the bot members' spread exceeds `MaxSpread` (5, `-party-max-spread`; a panel setting the

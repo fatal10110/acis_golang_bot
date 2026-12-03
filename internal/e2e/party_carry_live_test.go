@@ -25,8 +25,9 @@ const (
 
 const (
 	// carryMysticLevel and carryLeaderLevel are the stranded mystic's level
-	// and its leader's, 4 above (#956: 3-5).
-	carryMysticLevel, carryLeaderLevel int32 = 4, 8
+	// and its leader's, 25 above (#1045: the home run's carries, a level 4-5
+	// mystic and a level 27-30 leader, with the panel's party spread 25).
+	carryMysticLevel, carryLeaderLevel int32 = 4, 29
 	// carryStrandBound bounds the mystic's spot pick in Gludio,
 	// carryJoinBound its join, carryFareBound the leader's fare call and
 	// hand-over, carryFarmBound the party's way to a spot of the band, and
@@ -86,7 +87,8 @@ func partyInviteRefused(w *Watch) RefusalCheck {
 // can pass today (#956): a broke level 4 human mystic playing the farmer
 // preset's role (Damage), with 1,000 adena, in Gludio, is stranded
 // (Status.Stranded, no spot of its level within Wander and no trip its
-// adena pays); it joins the bot party of a level 8 human fighter (the
+// adena pays); it joins the bot party of a level 29 human fighter, 25
+// levels above it (#1045), with no class master errand (the
 // organizer's formation order, bpForm, the invitation under a refusal
 // check), and its status then reads Carried, not Stranded, the carry
 // reaching the organizer (#957). Gludio has no spot of level 10 or under
@@ -114,8 +116,15 @@ func TestLiveStrandedCarry(t *testing.T) {
 	run := func(acc string, class *botclient.StartingClass, persona func() botclient.Persona) *farmer {
 		return bpRun(t, ctx, tg, acc, class, persona, brain)
 	}
+	leaderPersona := func() botclient.Persona {
+		p := bpLeaderPersona()
+		// A level 29 fighter would first visit a class master: the carry is
+		// the scenario's, not the class change.
+		p.ClassChange = botclient.ClassChangePolicy{}
+		return p
+	}
 	mystic := run(mysticAcc, &botclient.HumanMystic, mysticPersona)
-	leader := run(leaderAcc, &botclient.HumanFighter, bpLeaderPersona)
+	leader := run(leaderAcc, &botclient.HumanFighter, leaderPersona)
 	levelTo(t, ctx, gm, mystic, carryMysticLevel)
 	// The GM gives to a bot in its sight.
 	gmTo(t, ctx, gm, mystic)
@@ -133,7 +142,7 @@ func TestLiveStrandedCarry(t *testing.T) {
 		f.stop()
 	}
 	mystic = run(mysticAcc, &botclient.HumanMystic, mysticPersona)
-	leader = run(leaderAcc, &botclient.HumanFighter, bpLeaderPersona)
+	leader = run(leaderAcc, &botclient.HumanFighter, leaderPersona)
 	if a := mystic.carries(adena); a > 2000 {
 		t.Fatalf("%s carries %d adena, want about 1,000", mystic.name, a)
 	}
@@ -182,8 +191,12 @@ func TestLiveStrandedCarry(t *testing.T) {
 	gmGiveAdena(t, ctx, gm, leader, carryLeaderAdena)
 	trade := tradeRequestRefused(leader.watch)
 	seen := mystic.watch.Len()
+	// The leader's status reads its carry trip while it stands (#1045): the
+	// organizer holds the party's no-spot timer on it.
+	carryTrip := false
 	untilServedBy(t, ctx, leader.name+" hands "+mystic.name+" its fare", time.Now().Add(carryFareBound), leader.watch, trade, func() string {
 		alive()
+		carryTrip = carryTrip || leader.bot.Status().CarryTrip
 		for _, s := range mystic.watch.Seen(seen) {
 			if d, ok := s.Event.(botclient.SendTradeDone); ok && d.Success {
 				return ""
@@ -200,9 +213,13 @@ func TestLiveStrandedCarry(t *testing.T) {
 	waitForBy(t, ctx, mystic.name+" at a spot of its level with "+leader.name, time.Now().Add(carryFarmBound), func() bool {
 		alive()
 		ls, ms := leader.bot.Status(), mystic.bot.Status()
+		carryTrip = carryTrip || ls.CarryTrip
 		spot, level = ls.Spot, int(ms.Level)
 		return spot != "" && !within(ms.Position, gludioLanding, carryAway) && within(ms.Position, ls.Position, carryNear)
 	})
+	if !carryTrip {
+		t.Fatalf("%s's status never read its carry trip", leader.name)
+	}
 	// The spot is the mystic's, not one of the leader's level the party
 	// would hold without it (claimOwn).
 	all := spots.Statuses()

@@ -49,9 +49,15 @@ func (pl *planner) fits(g *group, c *Candidate) bool {
 // joins reports c a member g takes wherever c stands: within Band of every bot member
 // (MaxSpread for one g carries: the party's exp band), banned with none, and counted in a kill's
 // share by the XPCutoff with every bot member of g, as each of them stays (#1007). A workshop
-// joins a new group or a party formed with loot rule 0 only (Party.Keepers, #1008).
+// joins a new group or a party formed with loot rule 0 only (Party.Keepers, #1008). A stranded
+// candidate joins no group whose leader is on a town errand (Candidate.Errand) or holds no spot
+// it can leave for one (Candidate.NoWayOut, #1045): it would wait where that leader stands, its
+// party breaking on no spot, so a leader that farms or can take the carry trip takes it.
 func (pl *planner) joins(g *group, c *Candidate) bool {
 	if c.Preset == PresetWorkshop && g.pt != nil && !g.pt.Keepers {
+		return false
+	}
+	if c.Stranded && (g.lead.Errand != "" || g.lead.NoWayOut) {
 		return false
 	}
 	band := pl.p.Band
@@ -147,7 +153,8 @@ func compareBool(a, b bool) int {
 // (offOnPurpose, #1008). Damage candidates from the heaviest down (Policy.Weights), of a weight
 // from the highest level down, but a stranded one, each take the heaviest then nearest free
 // healer, else are healerless; the first FormPerPass groups and the short auto parties then, in
-// the same order, take the free stranded candidate below their leader (carries, #946), else the
+// the same order, take the free stranded candidate below their leader (carries, #946), a group
+// whose leader farms a spot first (#1045), else the
 // heaviest of the free Support candidates and the healerless Damage ones, a Support one first
 // of a weight, then the nearest. A candidate a group carries comes first at every pick and may
 // stand MaxSpread below. A waiting group's members are neither; a short party takes one member a
@@ -217,6 +224,17 @@ func (pl *planner) group() {
 		return carries(g, c) || c.Preset == PresetSupport || damage[c.Account]
 	}
 	held := pl.spotHeld(fillers, free, size, wants)
+	// A group whose leader farms a spot takes a stranded candidate first (#1045): it carries it
+	// out from the spot it farms, where a leader with none may be bound for its own errand.
+	for _, g := range fillers {
+		if g.lead.Spot == "" || g.take <= 0 || len(g.accounts) >= size {
+			continue
+		}
+		if c := pl.nearest(g, free, used, func(c *Candidate) bool { return carries(g, c) && (!held[c.Account] || spotDrops(g, c)) }); c != nil {
+			used[c.Account] = true
+			g.add(c)
+		}
+	}
 	for progress := true; progress; {
 		progress = false
 		for _, g := range fillers {

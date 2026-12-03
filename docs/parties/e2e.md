@@ -26,9 +26,10 @@ a player invites a bot expecting 1 (`party_live_test.go:56`, `support_live_test.
 - `TestLiveBotPartyScrollRaise` (#943): a human fighter member, which learns no raise skill, is given
   one Scroll of Resurrection (737) by the GM and reads it on the killed leader; the leader's Revive
   follows the member's `MagicSkillUse` 2014.
-- `TestLiveStrandedCarry` (2 bots, #956 in part, #957): a broke level 4 human mystic stranded in
-  Gludio joins a level 8 fighter's bot party, reads `Status.Carried` (not `Stranded`); the GM gives
-  the leader adena, the leader hands the mystic its fare by trade (#970), the party jumps, and the
+- `TestLiveStrandedCarry` (2 bots, #956 in part, #957, #1045): a broke level 4 human mystic
+  stranded in Gludio joins the bot party of a level 29 fighter, 25 levels above it with no class
+  master errand, reads `Status.Carried` (not `Stranded`); the GM gives the leader adena, the leader
+  hands the mystic its fare by trade (#970), its status reads `CarryTrip`, the party jumps, and the
   mystic farms a spot of the band with its leader, alive and carried.
 - `TestLiveBotPartyPlayers` (2 bots, the harness's GM and a plain player whose name carries the
   marker): the player's `join` gets an invitation all the same; the GM's `invite me` takes a member

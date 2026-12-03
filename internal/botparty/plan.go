@@ -208,6 +208,24 @@ func (pl *planner) setTimer(t *time.Time, cond bool) {
 	}
 }
 
+// holdNoSpot holds pt's NoSpotSince while trip, its leader with no spot on its carry trip
+// (Candidate.CarryTrip, #1045): the trip takes the party to a spot of its band, so the time it
+// stands does not count toward NoSpotFor and the party does not break on no spot meanwhile. Once
+// it ends with the leader still holding no spot, NoSpotSince moves on by the time it stood. A
+// carry the leader takes no trip for (no fare paid, none its adena pays) runs NoSpotFor as any
+// other party.
+func (pl *planner) holdNoSpot(pt *Party, trip bool) {
+	switch {
+	case trip && pt.CarryTripSince.IsZero():
+		pt.CarryTripSince = pl.now
+	case !trip && !pt.CarryTripSince.IsZero():
+		if !pt.NoSpotSince.IsZero() {
+			pt.NoSpotSince = pt.NoSpotSince.Add(pl.now.Sub(pt.CarryTripSince))
+		}
+		pt.CarryTripSince = time.Time{}
+	}
+}
+
 // setMapTimer is setTimer for one account's timer of m.
 func (pl *planner) setMapTimer(m map[string]time.Time, account string, cond bool) {
 	t := m[account]
@@ -280,7 +298,9 @@ func (pl *planner) tend(pt *Party) {
 		slices.ContainsFunc(lOnline.Members, func(n string) bool { return slices.Contains(names, n) })
 	led := leader != nil && delivered(leader, pt)
 	pl.setTimer(&pt.LeaderGoneSince, lOnline == nil || led && memberOnline && !leads)
-	pl.setTimer(&pt.NoSpotSince, lOnline != nil && lOnline.Spot == "")
+	noSpot := lOnline != nil && lOnline.Spot == ""
+	pl.setTimer(&pt.NoSpotSince, noSpot)
+	pl.holdNoSpot(pt, noSpot && lOnline.CarryTrip)
 	pl.setTimer(&pt.NoHealerSince, !healer)
 	if leads && pt.State == Forming {
 		pt.State, pt.Since = Active, pl.now
@@ -308,7 +328,7 @@ func (pl *planner) tend(pt *Party) {
 		pl.breakParty(pt, WhyNoMember)
 	case pl.since(pt.NoHealerSince, pl.p.NoHealerFor):
 		pl.breakParty(pt, WhyNoHealer)
-	case pl.since(pt.NoSpotSince, pl.p.NoSpotFor):
+	case pt.CarryTripSince.IsZero() && pl.since(pt.NoSpotSince, pl.p.NoSpotFor):
 		for _, m := range pt.Members {
 			pl.st.PairBans[pairKey(pt.Leader.Account, m.Account)] = pl.now.Add(pl.p.RePairAfter)
 		}
