@@ -355,6 +355,10 @@ func (pl *planner) tend(pt *Party) {
 		for _, m := range pt.Members {
 			pl.st.PairBans[pairKey(pt.Leader.Account, m.Account)] = pl.now.Add(pl.p.RePairAfter)
 		}
+		if pt.Hunt != nil {
+			// Its order's spot out of the leader's claim: the next free bots form it not again at once.
+			pl.st.OrderCool[pt.Hunt.NPC] = pl.now.Add(pl.p.Demand.Cooldown)
+		}
 		pl.breakParty(pt, WhyNoSpot)
 	case pl.spread(pt) > pl.p.MaxSpread:
 		pl.breakParty(pt, WhySpread)

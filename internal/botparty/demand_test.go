@@ -118,6 +118,22 @@ func TestPlanDemandNotFormed(t *testing.T) {
 			return cs
 		}},
 		{name: "a member not in the spot's event", order: order1804(1, "ssq_seal1_twilight")},
+		{name: "every spot out of the leader's reach", order: func() HuntOrder {
+			o := order1804(1, "")
+			for i := range o.Spots {
+				o.Spots[i].Center = Point{X: HuntReach + 100}
+			}
+			return o
+		}()},
+		{name: "every hitter found an item of the order", cands: func() []Candidate {
+			cs := demandCands()
+			for i := range cs {
+				if cs[i].Attacks {
+					cs[i].Found = []int32{1804}
+				}
+			}
+			return cs
+		}},
 		{name: "no units", order: order1804(0, "")},
 	}
 	for _, tt := range tests {
@@ -167,9 +183,10 @@ func TestPlanDemandEnds(t *testing.T) {
 		after time.Duration
 		cands func([]Candidate)
 		// pre runs a pass after cands, before the one at after: the timers start.
-		pre   bool
-		hunts []HuntOrder
-		why   string
+		pre    bool
+		hunts  []HuntOrder
+		why    string
+		policy func(*Policy)
 	}{
 		{name: "units filled", after: time.Minute, hunts: []HuntOrder{order1804(0, "")}, why: WhyDemandFilled},
 		{name: "order gone", after: time.Minute, why: WhyDemandFilled},
@@ -186,6 +203,7 @@ func TestPlanDemandEnds(t *testing.T) {
 			name: "leader off the spot past NoSpotFor", after: 16 * time.Minute, hunts: []HuntOrder{order1804(1, "")}, pre: true,
 			cands: mod("fighter28", func(c *Candidate) { c.Spot = "band_spot" }), why: WhyNoSpot,
 		},
+		{name: "demand parties off", after: time.Minute, why: WhyDemandOff, policy: func(p *Policy) { p.Demand.Parties = 0 }},
 		{name: "past the hold", after: time.Hour, hunts: []HuntOrder{order1804(1, "")}, why: WhyDemandHold},
 		{name: "kept", after: time.Minute, hunts: []HuntOrder{order1804(1, "")}},
 	}
@@ -205,7 +223,11 @@ func TestPlanDemandEnds(t *testing.T) {
 			if tt.pre {
 				st, _ = PlanDemand(st, cs, []HuntOrder{order1804(1, "")}, demandPolicy(), t0.Add(2*time.Second))
 			}
-			st, _ = PlanDemand(st, cs, tt.hunts, demandPolicy(), t0.Add(tt.after))
+			p := demandPolicy()
+			if tt.policy != nil {
+				tt.policy(&p)
+			}
+			st, _ = PlanDemand(st, cs, tt.hunts, p, t0.Add(tt.after))
 			pt := st.Parties[0]
 			switch {
 			case tt.why == "" && pt.State == Broken:
@@ -239,6 +261,64 @@ func TestPlanDemandCooldown(t *testing.T) {
 		t.Fatalf("demand parties inside the cooldown = %v, want none", got)
 	}
 	st, _ = PlanDemand(st, cs, hunts, demandPolicy(), t0.Add(2*time.Hour+time.Minute))
+	if got := hunted(st); len(got) != 1 {
+		t.Fatalf("demand parties past the cooldown = %v, want one", got)
+	}
+}
+
+// TestPlanDemandSkipsFinder: a candidate holding a found want claim on an item of the order (the
+// leader's pick among them) joins no demand party for it; the others form it.
+func TestPlanDemandSkipsFinder(t *testing.T) {
+	cs := demandCands()
+	find(cs, "fighter28").Found = []int32{1804}
+	find(cs, "scav").Sells = []int32{1804}
+	st, _ := PlanDemand(State{}, cs, []HuntOrder{order1804(1, "")}, demandPolicy(), t0)
+	got := hunted(st)
+	if len(got) != 1 {
+		t.Fatalf("demand parties = %v, want one", got)
+	}
+	for lead, ms := range got {
+		if lead == "Fighter28" || slices.Contains(ms, "Fighter28") {
+			t.Fatalf("demand party %s %v seats the finder", lead, ms)
+		}
+	}
+}
+
+// TestPlanDemandReach: the spot is the highest share in the leader's reach, not the highest one.
+func TestPlanDemandReach(t *testing.T) {
+	o := order1804(1, "")
+	o.Spots[0].Center = Point{Y: HuntReach + 100}
+	st, _ := PlanDemand(State{}, demandCands(), []HuntOrder{o}, demandPolicy(), t0)
+	if len(st.Parties) != 1 || st.Parties[0].Hunt == nil || st.Parties[0].Hunt.Spot != "necro_b" {
+		t.Fatalf("parties = %+v, want the necro_b demand party", st.Parties)
+	}
+}
+
+// TestPlanDemandNoSpotCools: a demand party broken on no spot cools its order down, so the next
+// free bots form it not again inside the cooldown; past it they do.
+func TestPlanDemandNoSpotCools(t *testing.T) {
+	hunts := []HuntOrder{order1804(1, "")}
+	cs := demandCands()
+	st, os := PlanDemand(State{}, cs, hunts, demandPolicy(), t0)
+	answer(cs, os, AnswerOK)
+	st, os = PlanDemand(st, cs, hunts, demandPolicy(), t0.Add(time.Second))
+	answer(cs, os, AnswerOK)
+	lead := find(cs, "fighter28")
+	lead.Leader, lead.Members, lead.Spot = "Fighter28", []string{"Healer", "Scav"}, "band_spot"
+	st, _ = PlanDemand(st, cs, hunts, demandPolicy(), t0.Add(2*time.Second))
+	st, _ = PlanDemand(st, cs, hunts, demandPolicy(), t0.Add(16*time.Minute))
+	if pt := st.Parties[0]; pt.Why != WhyNoSpot {
+		t.Fatalf("party %v %q, want broken on no spot", pt.State, pt.Why)
+	}
+	for i := range cs {
+		cs[i].Slot, cs[i].Sent, cs[i].Leader, cs[i].Members, cs[i].Spot = "", Sent{}, "", nil, ""
+	}
+	// Past Policy.Cooldown (5 min) and RePairAfter, inside the demand cooldown (an hour).
+	st, _ = PlanDemand(st, cs, hunts, demandPolicy(), t0.Add(50*time.Minute))
+	if got := hunted(st); len(got) != 0 {
+		t.Fatalf("demand parties inside the cooldown = %v, want none", got)
+	}
+	st, _ = PlanDemand(st, cs, hunts, demandPolicy(), t0.Add(16*time.Minute+time.Hour+time.Minute))
 	if got := hunted(st); len(got) != 1 {
 		t.Fatalf("demand parties past the cooldown = %v, want one", got)
 	}

@@ -173,8 +173,8 @@ Before grouping, a pass may form one demand party for a hunt order of the demand
 (`PlanDemand`, docs/demand-hunts.md "DH5"), from the same free candidates and by the same rules:
 a Damage leader and the nearest healer, within `Band`, banned with none and counted by the
 `XPCutoff`, filled to `Size`. Its members that attack stand within the order's template level + 5;
-its spot may be below their band, the only rule it relaxes. Grouping never fills a demand party,
-and every break above applies to it.
+its spot, in the leader's reach (`HuntReach`), may be below their band, the only rule it
+relaxes. Grouping never fills a demand party, and every break above applies to it.
 
 ## Tests (planner unit, table-driven)
 

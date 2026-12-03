@@ -57,7 +57,11 @@ func (d *demandOrders) read(src DemandSource, p botparty.Demand) []botparty.Hunt
 		}
 		slices.Sort(h.Items)
 		for _, s := range o.Spots {
-			h.Spots = append(h.Spots, botparty.OrderSpot{Spot: spots[s.Spot].Maker, Share: s.Share, Event: s.Event})
+			sp := &spots[s.Spot]
+			h.Spots = append(h.Spots, botparty.OrderSpot{
+				Spot: sp.Maker, Share: s.Share, Event: s.Event,
+				Center: botparty.Point{X: sp.Center.X, Y: sp.Center.Y, Z: sp.Z},
+			})
 		}
 		out = append(out, h)
 	}

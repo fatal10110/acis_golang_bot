@@ -56,12 +56,30 @@ type HuntOrder struct {
 	Spots         []OrderSpot
 }
 
-// OrderSpot is a spot holding an order's template: its maker, the template's share of its spawns
-// and its Seven Signs event ("" for none).
+// OrderSpot is a spot holding an order's template: its maker, the template's share of its spawns,
+// its Seven Signs event ("" for none) and the point its leader claims it by (datapack.Spot.Center).
 type OrderSpot struct {
-	Spot  string
-	Share float64
-	Event string
+	Spot   string
+	Share  float64
+	Event  string
+	Center Point
+}
+
+// HuntReach is the farthest a demand party's spot stands from its leader, in straight line on the
+// ground: the default persona's spot reach (botclient Spots, max of MaxTravel and Wander), the
+// spots a leader claims its hunt spot among. The leader plans no trip to a farther one.
+const HuntReach = 40000
+
+// reaches reports s within HuntReach of the bot at p.
+func reaches(p Point, s OrderSpot) bool {
+	dx, dy := int64(p.X)-int64(s.Center.X), int64(p.Y)-int64(s.Center.Y)
+	return dx*dx+dy*dy <= HuntReach*HuntReach
+}
+
+// found reports c holding a found want claim on an item of items: the finder takes its sale trip
+// (DH1), so it joins no demand party for them.
+func found(c *Candidate, items []int32) bool {
+	return slices.ContainsFunc(c.Found, func(id int32) bool { return slices.Contains(items, id) })
 }
 
 // Hunt is the hunt a demand party is formed for, as its lead carries it to the leader: the
@@ -155,12 +173,16 @@ func (pl *planner) beats(rate, earn float64) bool {
 	return rate > 0 && rate*100 > earn*float64(100+max(pl.p.Demand.Margin, 0))
 }
 
-// huntSpot is the spot of o a party of cs hunts: of those whose Seven Signs event every member
-// farms (SignsEvents; a spot of no event admits all), the highest share; false for none.
+// huntSpot is the spot of o a party of cs (its leader first) hunts: of those within HuntReach of
+// the leader whose Seven Signs event every member farms (SignsEvents; a spot of no event admits
+// all), the highest share; false for none.
 func huntSpot(o *HuntOrder, cs []*Candidate) (OrderSpot, bool) {
 	var best OrderSpot
 	ok := false
 	for _, s := range o.Spots {
+		if !reaches(cs[0].Position, s) {
+			continue
+		}
 		if s.Event != "" && slices.ContainsFunc(cs, func(c *Candidate) bool { return !slices.Contains(c.SignsEvents, s.Event) }) {
 			continue
 		}
@@ -188,25 +210,24 @@ func receiver(o *HuntOrder, cs []*Candidate) string {
 	return ""
 }
 
-// tendHunt ends a live demand party (Demand): its order's units filled (no order on its template
-// this pass, or none outstanding), a member's want claim found one of its items (the finder takes
-// its sale trip, DH1), demand parties turned off, past Hold (its order and members then cool down
+// tendHunt ends a live demand party (Demand): demand parties turned off, its order's units filled
+// (no order on its template this pass, or none outstanding), a member's want claim found one of its
+// items (the finder takes its sale trip, DH1), past Hold (its order and members then cool down
 // for Cooldown), or its worth an hour under the margin over its members' earnings at forming.
 func (pl *planner) tendHunt(pt *Party) {
 	o := pl.hunt(pt.Hunt.NPC)
 	cs := pl.present(pt)
 	switch {
+	case pl.p.Demand.Parties <= 0:
+		// Before the order: demand parties off read no order (botregistry).
+		pl.breakParty(pt, WhyDemandOff)
+		return
 	case o == nil || o.Units <= 0:
 		pt.Units = 0
 		pl.breakParty(pt, WhyDemandFilled)
 		return
-	case slices.ContainsFunc(cs, func(c *Candidate) bool {
-		return slices.ContainsFunc(c.Found, func(id int32) bool { return slices.Contains(pt.Hunt.Items, id) })
-	}):
+	case slices.ContainsFunc(cs, func(c *Candidate) bool { return found(c, pt.Hunt.Items) }):
 		pl.breakParty(pt, WhyDemandFound)
-		return
-	case pl.p.Demand.Parties <= 0:
-		pl.breakParty(pt, WhyDemandOff)
 		return
 	case pl.since(pt.FormedAt, pl.p.Demand.Hold):
 		until := pl.now.Add(pl.p.Demand.Cooldown)
@@ -282,13 +303,13 @@ func (pl *planner) demand(free []*Candidate) {
 func (pl *planner) formHunt(o *HuntOrder, free []*Candidate) bool {
 	size := pl.size()
 	for _, d := range free {
-		if d.Role() != RoleDamage || d.Stranded || !hitter(d, o) || d.orderKill(o.NPC) <= 0 {
+		if d.Role() != RoleDamage || d.Stranded || !hitter(d, o) || d.orderKill(o.NPC) <= 0 || found(d, o.Items) {
 			continue
 		}
 		g := solo(d)
 		used := map[string]bool{d.Account: true}
 		take := func(want func(*Candidate) bool) bool {
-			c := pl.nearest(g, free, used, func(c *Candidate) bool { return !c.Stranded && huntSeats(c, o) && want(c) })
+			c := pl.nearest(g, free, used, func(c *Candidate) bool { return !c.Stranded && huntSeats(c, o) && !found(c, o.Items) && want(c) })
 			if c != nil {
 				used[c.Account] = true
 				g.add(c)

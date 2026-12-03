@@ -379,9 +379,12 @@ hands are the party orders of `docs/parties/orders.md`, and the leader's claim i
     item, to `Size`. Members are taken as `group` takes them: in the leader's town within
     `MaxTravel`, within `Band`, banned with none, counted by the `XPCutoff` (D26, D27). A bot that
     attacks is seated only within the template's level + 5; a healer or buffer restraint covers
-    and a receiving workshop anywhere in the band.
-  - The spot: of the order's spots whose event every member farms (a spot of no event admits
-    all), the highest share. The receiver: a workshop receiving an item, else the first hitter
+    and a receiving workshop anywhere in the band. A bot whose want claim found an item of the
+    order is not seated (it takes its sale trip).
+  - The spot: of the order's spots within `HuntReach` (40000, the default persona's spot reach
+    `max(MaxTravel, Wander)`, in straight line on the ground from the spot's center) of the leader
+    and whose event every member farms (a spot of no event admits all), the highest share. The
+    leader plans no trip to a farther one. The receiver: a workshop receiving an item, else the first hitter
     that sells one (the leader first), else any member that does; none, no party.
   - It forms when the order's worth an hour (the hitters' `3600 / OrderKills` summed, times the
     spot's share, times a kill's worth, spoiled with a spoiling hitter) beats the members'
@@ -401,15 +404,17 @@ hands are the party orders of `docs/parties/orders.md`, and the leader's claim i
   `spotRetry` (`huntMoves`) and keeps the spot it holds meanwhile. The carry trip and fare rules
   are unchanged.
 - **End** (`tendHunt`), logged `party demand: <why>` at INFO:
+  - demand parties turned off (`WhyDemandOff`, first: with them off the organizer reads no
+    order);
   - its order's units filled (no order on the template, or none outstanding:
     `WhyDemandFilled`);
   - a member's want claim found an item (`WhyDemandFound`): the finder takes its sale trip
     (DH1);
-  - demand parties turned off (`WhyDemandOff`);
   - past `demand_hold` (`WhyDemandHold`): the order and its members then join no demand party
     for `demand_cooldown`, whatever `Policy.Cooldown` allows;
   - its worth an hour under the margin over its members' earnings at forming (`WhyDemandMargin`);
-  - the leader off the hunt's spot past `NoSpotFor` (`WhyNoSpot`, as a party with no spot).
+  - the leader off the hunt's spot past `NoSpotFor` (`WhyNoSpot`, as a party with no spot): its
+    order then joins no demand party for `demand_cooldown`.
 - **Panel.** `/api/parties` shows a demand party's `order` (template, level, spot, items, units
   outstanding, worth an hour, receiver, non-hitters). `demand_parties` (default 2, 0 to 100) and
   `demand_margin` (percent, default 20, 0 to 1000) are settings and flags (`-demand-parties`,
