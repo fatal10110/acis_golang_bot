@@ -386,8 +386,9 @@ func (b *Brain) huntValuesBy(cands []spotCand, kill func(*datapack.Spot) (float6
 		return nil
 	}
 	var out map[int]float64
+	share := b.shareLevel()
 	for _, c := range cands {
-		if v := b.huntValueBy(c.i, want, kill); v > 0 {
+		if v := b.huntValueBy(c.i, want, kill, share); v > 0 {
 			if out == nil {
 				out = make(map[int]float64)
 			}
@@ -401,16 +402,16 @@ func (b *Brain) huntValuesBy(cands []spotCand, kill func(*datapack.Spot) (float6
 // for the kill time (spoilKill), which is judged only for a spot worth
 // anything a kill.
 func (b *Brain) huntValue(i int, want map[int32]float64) float64 {
-	return b.huntValueBy(i, want, b.killTime)
+	return b.huntValueBy(i, want, b.killTime, b.shareLevel())
 }
 
-// huntValueBy is huntValue with kill the kill time of a spot.
-func (b *Brain) huntValueBy(i int, want map[int32]float64, kill func(*datapack.Spot) (float64, bool)) float64 {
+// huntValueBy is huntValue with kill the kill time of a spot and share the
+// drop share's level (shareLevel), judged once a pick (huntValuesBy).
+func (b *Brain) huntValueBy(i int, want map[int32]float64, kill func(*datapack.Spot) (float64, bool), share int) float64 {
 	s, m := &b.cfg.Spots.spots[i], b.cfg.Travel
 	level, hw := int(b.world.Self.Level), max(b.persona.Spots.HuntWeight, 0)
-	share := b.shareLevel()
 	cast, spoils := b.spoilsKills()
-	w := b.spotWorth(i)
+	w := b.spotWorthAt(i, share)
 	if w.n == 0 {
 		return 0
 	}

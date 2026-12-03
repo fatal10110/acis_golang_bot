@@ -12,7 +12,8 @@ import (
 // instead, restrained, it gets 1 (dropShare(27, 24)), and its spot's worth
 // a kill follows. Restraint off, a player member, or a solo bot of 37 take
 // the 37; a leader its own order marks a non-hitter leaves the share to
-// its level 27 hitter.
+// its level 27 hitter, and with only a restrained member left (no
+// hitter) falls back to its own level 37.
 func TestPartyDropShare(t *testing.T) {
 	const mateID = int32(0x10000088)
 	tests := []struct {
@@ -32,6 +33,7 @@ func TestPartyDropShare(t *testing.T) {
 		{name: "restraint off", self: 27, party: true, mate: PartyMember{Name: "Mate", ClassID: classCleric, Level: 37}, share: 0.1},
 		{name: "a player healer of 37", self: 27, party: true, restrain: true, mate: PartyMember{Name: "Stranger", ClassID: classCleric, Level: 37}, share: 0.1},
 		{name: "non-hitter leader 37, hitter 27", self: 37, party: true, nonHit: true, restrain: true, mate: PartyMember{Name: "Mate", ClassID: classWarrior, Level: 27}, share: 1},
+		{name: "non-hitter leader 37, restrained healer 27", self: 37, party: true, nonHit: true, restrain: true, mate: PartyMember{Name: "Mate", ClassID: classCleric, Level: 27}, share: 0.1},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

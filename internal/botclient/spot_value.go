@@ -31,7 +31,13 @@ type spotWorths struct {
 // (shareLevel), from the cache (spotWorths), which a change of that level
 // empties.
 func (b *Brain) spotWorth(i int) spotWorth {
-	c, level := &b.spot.worth, b.shareLevel()
+	return b.spotWorthAt(i, b.shareLevel())
+}
+
+// spotWorthAt is spotWorth at drop share level, which a pick judges once
+// (huntValuesBy).
+func (b *Brain) spotWorthAt(i, level int) spotWorth {
+	c := &b.spot.worth
 	if c.spots == nil || c.level != level {
 		*c = spotWorths{level: level, spots: make(map[int]spotWorth)}
 	}
