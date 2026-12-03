@@ -211,7 +211,7 @@ func buildNPC(el npcElement) (NPC, error) {
 		Exp:        a.floatDefault("exp", 0),
 		AggroRange: a.intDefault("aggroRange", 0),
 		RunSpeed:   a.floatDefault("runSpd", 0),
-		RightHand:  int32(a.intDefault("rHand", 0)),
+		RightHand:  a.int32Default("rHand", 0),
 		Combat: Combat{
 			HP: a.floatDefault("hp", 0), PAtk: a.floatDefault("pAtk", 0), PDef: a.floatDefault("pDef", 0),
 			MAtk: a.floatDefault("mAtk", 0), MDef: a.floatDefault("mDef", 0),

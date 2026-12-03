@@ -59,3 +59,16 @@ func TestArmNPCs(t *testing.T) {
 		})
 	}
 }
+
+// TestNPCRightHandOutOfRange checks that an rHand outside the int32 range
+// fails the load instead of wrapping to another item id.
+func TestNPCRightHandOutOfRange(t *testing.T) {
+	dir := t.TempDir()
+	body := `<list><npc id="1" name="x" type="Monster"><set name="rHand" val="4294967310"/></npc></list>`
+	if err := os.WriteFile(filepath.Join(dir, "a.xml"), []byte(body), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := LoadNPCs(dir); err == nil {
+		t.Fatal("LoadNPCs accepted an rHand outside the int32 range")
+	}
+}
