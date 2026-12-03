@@ -34,8 +34,8 @@ func TestKillFalloff(t *testing.T) {
 		{5, 30, 1},
 	}
 	for _, tt := range tests {
-		if got := killFalloff(tt.top, tt.mob); math.Abs(got-tt.want) > 1e-12 {
-			t.Errorf("killFalloff(%d, %d) = %v, want %v", tt.top, tt.mob, got, tt.want)
+		if got := DefaultKillFalloff().share(tt.top, tt.mob); math.Abs(got-tt.want) > 1e-12 {
+			t.Errorf("share(%d, %d) = %v, want %v", tt.top, tt.mob, got, tt.want)
 		}
 	}
 }

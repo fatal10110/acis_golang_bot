@@ -13,24 +13,26 @@ import (
 // flagSettings are the values of the panel's settings' flags (#855).
 func (o uiOptions) flagSettings() botregistry.Settings {
 	ids := append([]int32{}, o.gm.commanders...)
-	servitorLines, xpCutoff, weights := o.servitorLines, o.party.xpCutoff, o.party.weights
+	servitorLines, xpCutoff, weights, factor := o.servitorLines, o.party.xpCutoff, o.party.weights, o.party.falloffFactor
 	num := func(v int64) *int64 { return &v }
 	return botregistry.Settings{
-		Commanders:      &ids,
-		GMMinLevel:      num(int64(o.gm.minLevel)),
-		MaxOnline:       num(int64(o.maxOnline)),
-		ServitorLines:   &servitorLines,
-		StoreBudget:     num(o.store.budget),
-		ValuablesBudget: num(o.store.valuablesBudget),
-		WorkshopBudget:  num(o.store.workshopBudget),
-		StoresPerTown:   num(int64(o.store.perTown)),
-		StoreSpacing:    num(int64(o.store.spacing)),
-		AdsPerHour:      num(int64(o.store.adsPerHour)),
-		AdRegionGapMS:   num(o.store.adRegionGap.Milliseconds()),
-		PartyBand:       num(int64(o.party.band)),
-		PartyMaxSpread:  num(int64(o.party.maxSpread)),
-		PartyXPCutoff:   &xpCutoff,
-		PartyWeights:    &weights,
+		Commanders:        &ids,
+		GMMinLevel:        num(int64(o.gm.minLevel)),
+		MaxOnline:         num(int64(o.maxOnline)),
+		ServitorLines:     &servitorLines,
+		StoreBudget:       num(o.store.budget),
+		ValuablesBudget:   num(o.store.valuablesBudget),
+		WorkshopBudget:    num(o.store.workshopBudget),
+		StoresPerTown:     num(int64(o.store.perTown)),
+		StoreSpacing:      num(int64(o.store.spacing)),
+		AdsPerHour:        num(int64(o.store.adsPerHour)),
+		AdRegionGapMS:     num(o.store.adRegionGap.Milliseconds()),
+		PartyBand:         num(int64(o.party.band)),
+		PartyMaxSpread:    num(int64(o.party.maxSpread)),
+		PartyXPCutoff:     &xpCutoff,
+		PartyWeights:      &weights,
+		KillFalloffGap:    num(o.party.falloffGap),
+		KillFalloffFactor: &factor,
 	}
 }
 
@@ -46,6 +48,7 @@ func (o *uiOptions) useSettings(s botregistry.Settings) {
 	o.store.adsPerHour, o.store.adRegionGap = int(*s.AdsPerHour), time.Duration(*s.AdRegionGapMS)*time.Millisecond
 	o.party.band, o.party.maxSpread, o.party.xpCutoff = int(*s.PartyBand), int(*s.PartyMaxSpread), *s.PartyXPCutoff
 	o.party.weights = *s.PartyWeights
+	o.party.falloffGap, o.party.falloffFactor = *s.KillFalloffGap, *s.KillFalloffFactor
 }
 
 // checkStartParty refuses the band and spread the start runs with, after
@@ -61,14 +64,15 @@ func (o *uiOptions) checkStartParty() error {
 
 // liveSettings applies the panel's settings while the bots run (#855):
 // the commanders and minimum level to the authority, the store limits to
-// the store registry and the ad limits to the ad board, each under its own
-// lock, and the values each bot reads when its next session starts, which
-// mu owns. The online cap and the party band, spread, xp cutoff and weights are the
-// supervisor's own.
+// the store registry, the ad limits to the ad board and the kill falloff to
+// the spot registry, each under its own lock, and the values each bot reads
+// when its next session starts, which mu owns. The online cap and the party
+// band, spread, xp cutoff and weights are the supervisor's own.
 type liveSettings struct {
 	auth *botclient.Authority
-	// stores is nil without -datapack.
+	// stores and spots are nil without -datapack.
 	stores *botclient.StoreRegistry
+	spots  *botclient.SpotRegistry
 	ads    *botclient.AdBoard
 
 	mu      sync.Mutex
@@ -92,6 +96,9 @@ func (l *liveSettings) apply(s botregistry.Settings) error {
 	l.auth.SetMinLevel(int32(*s.GMMinLevel))
 	if l.stores != nil {
 		l.stores.SetLimits(int(*s.StoresPerTown), int32(*s.StoreSpacing))
+	}
+	if l.spots != nil {
+		l.spots.SetKillFalloff(botclient.KillFalloff{Gap: *s.KillFalloffGap, Factor: *s.KillFalloffFactor})
 	}
 	l.mu.Lock()
 	defer l.mu.Unlock()

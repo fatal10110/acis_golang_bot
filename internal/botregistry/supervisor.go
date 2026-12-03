@@ -149,7 +149,8 @@ type Config struct {
 	// panel sets it; `bots swarm` runs an Organizer instead (D25). New
 	// copies the policy: the supervisor goroutine owns its copy, which
 	// SetSettings changes (party_band, party_max_spread, party_xp_cutoff,
-	// party_weights) for the next pass.
+	// party_weights) for the next pass. The kill falloff settings are not
+	// the policy's: ApplySettings sets them on the spot registry (#1039).
 	Party *botparty.Policy
 	// OutAlarm is how long no bot may be in the world while bots are
 	// marked online before the supervisor logs one Error naming why

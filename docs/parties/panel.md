@@ -45,6 +45,12 @@ Ships in P7. Party mode and pins: [organizer](organizer.md#pinned-parties).
   The next pass reads it: a member weighted to 0 is dropped and a party whose leader is breaks as
   `leader ineligible`. The free pool lists only bots that weigh more than 0 and whose preset
   farms.
+- **Kill falloff** (#1039): the Settings page's `kill_falloff_gap` (0 or more) and
+  `kill_falloff_factor` (a number in (0, 1]; flags `-kill-falloff-gap`, `-kill-falloff-factor`),
+  the server's `KillLevelPenaltyLevelGap` and `KillLevelPenaltyFactor`; anything else is refused
+  (`ErrSetting`). They are not the organizer's: `ApplySettings` sets them on the spot registry,
+  under its lock, and a wide band's leader prices its next spot pick by them
+  ([spots](spots.md#fit-by-level)).
 
 ## Tests
 

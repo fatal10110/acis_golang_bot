@@ -1,22 +1,64 @@
 package botclient
 
 import (
+	"fmt"
 	"math"
+	"strconv"
 	"time"
 
 	"github.com/fatal10110/acis_golang_bot/internal/datapack"
 )
 
-// The server's kill exp falloff (player/reward.go killLevelPenaltyThreshold
-// and killLevelPenaltyBase, copied): a kill's exp falls by killFalloffBase a
-// level once its killer, for a party its top member, is more than
-// killFalloffGap levels above the monster, with no floor. The server does not
-// make them configurable yet (acis_golang#5638); once it does, the bot reads
-// them as settings.
-const (
-	killFalloffGap  = 5
-	killFalloffBase = 5.0 / 6.0
-)
+// KillFalloff is the server's kill exp falloff (server.properties
+// KillLevelPenaltyLevelGap and KillLevelPenaltyFactor, player/reward.go
+// KillLevelFalloff, acis_golang#5638): a kill's exp falls by Factor a level
+// once its killer, for a party its top member, is more than Gap levels above
+// the monster, with no floor. Factor 1 pays the whole exp at any gap. The bot
+// reads it as the -kill-falloff-gap and -kill-falloff-factor settings
+// (#1039), which name the server's values.
+type KillFalloff struct {
+	Gap    int64
+	Factor float64
+}
+
+// DefaultKillFalloff is the server's stock falloff
+// (player.DefaultKillLevelGap and DefaultKillLevelFactor): 5 levels, 5/6.
+func DefaultKillFalloff() KillFalloff { return KillFalloff{Gap: 5, Factor: 5.0 / 6.0} }
+
+// Check refuses a gap below 0 or a factor outside (0, 1], NaN included, as
+// the server's loader does (cmd/gameserver/config.go killLevelFalloff).
+func (f KillFalloff) Check() error {
+	if err := CheckKillFalloffGap(f.Gap); err != nil {
+		return err
+	}
+	return CheckKillFalloffFactor(f.Factor)
+}
+
+// CheckKillFalloffGap refuses a kill falloff gap below 0.
+func CheckKillFalloffGap(gap int64) error {
+	if gap < 0 {
+		return fmt.Errorf("kill falloff gap %d: want 0 or more", gap)
+	}
+	return nil
+}
+
+// CheckKillFalloffFactor refuses a kill falloff factor outside (0, 1], NaN
+// included.
+func CheckKillFalloffFactor(factor float64) error {
+	if !(factor > 0 && factor <= 1) {
+		return fmt.Errorf("kill falloff factor %s: want more than 0, at most 1", strconv.FormatFloat(factor, 'g', -1, 64))
+	}
+	return nil
+}
+
+// share is the share of a kill's exp the server pays a killer, or a party,
+// of level top for a monster of level mob (KillRewardExpAndSp).
+func (f KillFalloff) share(top, mob int) float64 {
+	if d := int64(top - mob); d > f.Gap {
+		return math.Pow(f.Factor, float64(d-f.Gap))
+	}
+	return 1
+}
 
 // A leader's spot for its bot party (docs/parties/spots.md): it claims room
 // for the whole party, fits spots to its bot members' levels, takes its
@@ -213,7 +255,7 @@ func (b *Brain) botsBehind(slot Command, from Point, now time.Time, pol LeadPoli
 // fitsBand reports whether s fits bots of levels lo to hi: Below and
 // AggroAbove (Newbie) against lo, so it is safe for the lowest, and Above
 // against hi, which keeps the top member close to the monsters' level, short
-// of the server's kill exp falloff (killFalloffGap). A band wider than Below
+// of the server's kill exp falloff (KillFalloff.Gap at its stock 5). A band wider than Below
 // plus Above (wideBand) has no spot that does both: it fits every spot safe
 // for lo, and its leader prices the falloff instead, ranking them by the exp
 // an hour they pay the party (partyExpRates, #1007), rather than finding
@@ -246,19 +288,10 @@ func (b *Brain) partyTop() int {
 	return top
 }
 
-// killFalloff is the share of a kill's exp the server pays a killer, or a
-// party, of level top for a monster of level mob (KillRewardExpAndSp).
-func killFalloff(top, mob int) float64 {
-	if d := top - mob; d > killFalloffGap {
-		return math.Pow(killFalloffBase, float64(d-killFalloffGap))
-	}
-	return 1
-}
-
 // partyExpRates is the exp an hour each of cands pays the party the bot leads,
 // by spot index, as the server pays it (#1007): each monster's kill exp
 // (datapack.Mob.Exp) cut by the falloff at the party's top level (partyTop,
-// killFalloff), averaged over the spot's monsters by their spawn totals,
+// KillFalloff, the spot registry's at this pick), averaged over the spot's monsters by their spawn totals,
 // times the party's kills an hour there: packFight with the bot members
 // present (partyCrew) by the earning mode's survival bound, as killTime. The
 // party bonus, and the cutoff that decides who counts for it, scale every
@@ -268,14 +301,14 @@ func (b *Brain) partyExpRates(cands []spotCand, now time.Time) map[int]float64 {
 	if len(cands) == 0 {
 		return nil
 	}
-	top, bd, c := b.partyTop(), b.build(), b.partyCrew(now)
+	top, bd, c, f := b.partyTop(), b.build(), b.partyCrew(now), b.cfg.Spots.KillFalloff()
 	var out map[int]float64
 	for _, cd := range cands {
 		s := &b.cfg.Spots.spots[cd.i]
 		var n, exp float64
 		for _, mob := range s.Monsters {
 			n += float64(mob.Count)
-			exp += float64(mob.Count) * mob.Exp * killFalloff(top, mob.Level)
+			exp += float64(mob.Count) * mob.Exp * f.share(top, mob.Level)
 		}
 		if n == 0 || exp <= 0 {
 			continue

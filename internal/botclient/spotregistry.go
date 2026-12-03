@@ -8,9 +8,10 @@ import (
 	"github.com/fatal10110/acis_golang_bot/internal/datapack"
 )
 
-// SpotRegistry is the farming spots of a process and how many of its bots
-// hold each one; every bot of the process shares one. The spots, caps and
-// limits are read-only after NewSpotRegistry; mu owns the counts.
+// SpotRegistry is the farming spots of a process, how many of its bots hold
+// each one and the server's kill falloff its wide bot parties' leaders price
+// them by; every bot of the process shares one. The spots, caps and limits
+// are read-only after NewSpotRegistry; mu owns the counts and the falloff.
 type SpotRegistry struct {
 	spots []datapack.Spot
 	caps  []int
@@ -25,6 +26,9 @@ type SpotRegistry struct {
 	// (SpotPolicy.Beside): counted apart from held, toward neither the cap
 	// nor the limit.
 	beside []int
+	// falloff is the server's kill exp falloff (SetKillFalloff), the stock
+	// one until set.
+	falloff KillFalloff
 
 	// points keeps spotPoint's answers; it has its own lock.
 	points spotPoints
@@ -38,7 +42,7 @@ type SpotRegistry struct {
 func NewSpotRegistry(spots []datapack.Spot, multiplier float64) *SpotRegistry {
 	r := &SpotRegistry{
 		spots: spots, caps: make([]int, len(spots)), limits: make([]int, len(spots)),
-		held: make([]int, len(spots)), beside: make([]int, len(spots)),
+		held: make([]int, len(spots)), beside: make([]int, len(spots)), falloff: DefaultKillFalloff(),
 	}
 	for i, s := range spots {
 		r.caps[i] = spotCap(s.MaximumNPCs, multiplier)
@@ -52,6 +56,22 @@ func NewSpotRegistry(spots []datapack.Spot, multiplier float64) *SpotRegistry {
 // applies (spawn/maker.go scaleBySpawnMultiplier), at least one.
 func spotCap(maximumNPCs int, multiplier float64) int {
 	return max(1, int(math.Round(float64(maximumNPCs)*multiplier))/3)
+}
+
+// SetKillFalloff sets the server's kill exp falloff (-kill-falloff-gap,
+// -kill-falloff-factor) the bots read at their next spot pick; f passed
+// KillFalloff.Check.
+func (r *SpotRegistry) SetKillFalloff(f KillFalloff) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.falloff = f
+}
+
+// KillFalloff is the server's kill exp falloff in effect.
+func (r *SpotRegistry) KillFalloff() KillFalloff {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return r.falloff
 }
 
 // Len is the number of spots.

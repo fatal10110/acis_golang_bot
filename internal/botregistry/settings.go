@@ -77,6 +77,12 @@ type Settings struct {
 	// "role:role=factor" optional): the supervisor's party pass reads them
 	// from its next pass (#1008).
 	PartyWeights *string `json:"party_weights,omitempty"`
+	// KillFalloffGap and KillFalloffFactor are the game server's kill exp
+	// falloff (-kill-falloff-gap, -kill-falloff-factor;
+	// botclient.KillFalloff): a wide bot party's leader prices its spots by
+	// them from its next spot pick (#1039).
+	KillFalloffGap    *int64   `json:"kill_falloff_gap,omitempty"`
+	KillFalloffFactor *float64 `json:"kill_falloff_factor,omitempty"`
 }
 
 // Setting describes one field of Settings: its name in the API and the
@@ -114,13 +120,15 @@ var settingList = []Setting{
 	{Name: "party_max_spread", Flag: "party-max-spread", Applies: AppliesNow, Min: 0, Max: botparty.SpreadLimit, num: func(s *Settings) **int64 { return &s.PartyMaxSpread }},
 	{Name: "party_xp_cutoff", Flag: "party-xp-cutoff", Applies: AppliesNow},
 	{Name: "party_weights", Flag: "party-weights", Applies: AppliesNow},
+	{Name: "kill_falloff_gap", Flag: "kill-falloff-gap", Applies: AppliesNow, Min: 0, Max: math.MaxInt64, num: func(s *Settings) **int64 { return &s.KillFalloffGap }},
+	{Name: "kill_falloff_factor", Flag: "kill-falloff-factor", Applies: AppliesNow},
 }
 
 // SettingList returns every setting, in the panel's order.
 func SettingList() []Setting { return slices.Clone(settingList) }
 
 // Value is st's value in s, nil when s does not set it: an int64, a bool,
-// a []int32 or a string.
+// a []int32, a string or a float64.
 func (st Setting) Value(s Settings) any {
 	switch {
 	case st.num != nil:
@@ -143,14 +151,19 @@ func (st Setting) Value(s Settings) any {
 		if s.PartyWeights != nil {
 			return *s.PartyWeights
 		}
+	case st.Name == "kill_falloff_factor":
+		if s.KillFalloffFactor != nil {
+			return *s.KillFalloffFactor
+		}
 	}
 	return nil
 }
 
 // Validate refuses a set field out of its flag's bounds, a party band over
 // the party max spread when both are set, a party xp cutoff
-// botparty.ParseXPCutoff refuses and party weights botparty.ParseWeights
-// refuses, with ErrSetting.
+// botparty.ParseXPCutoff refuses, party weights botparty.ParseWeights
+// refuses and a kill falloff factor outside (0, 1]
+// (botclient.CheckKillFalloffFactor), with ErrSetting.
 func (s Settings) Validate() error {
 	for _, st := range settingList {
 		if st.num == nil {
@@ -174,6 +187,11 @@ func (s Settings) Validate() error {
 	}
 	if s.PartyWeights != nil {
 		if _, err := botparty.ParseWeights(*s.PartyWeights); err != nil {
+			return fmt.Errorf("%w: %w", ErrSetting, err)
+		}
+	}
+	if s.KillFalloffFactor != nil {
+		if err := botclient.CheckKillFalloffFactor(*s.KillFalloffFactor); err != nil {
 			return fmt.Errorf("%w: %w", ErrSetting, err)
 		}
 	}
@@ -253,6 +271,10 @@ func (s Settings) Merge(over Settings) Settings {
 			v = w.String()
 		}
 		out.PartyWeights = &v
+	}
+	if f := pick(s.KillFalloffFactor, over.KillFalloffFactor); f != nil {
+		v := *f
+		out.KillFalloffFactor = &v
 	}
 	return out
 }
