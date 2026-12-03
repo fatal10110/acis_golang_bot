@@ -77,11 +77,12 @@ func (b *Brain) shotScroll(t int32) bool {
 }
 
 // saleScrolls are the templates of the carried sale scrolls, the shot
-// recipes' first (shotScroll), then lowest first.
+// recipes' first (shotScroll), then lowest first; a scroll kept aside for a
+// party's workshop (craftAside, #1020) is not one.
 func (b *Brain) saleScrolls() []int32 {
 	var out []int32
 	for _, it := range b.world.Inventory.Items {
-		if t := it.TemplateID; it.Count > 0 && !slices.Contains(out, t) && b.saleScroll(t) {
+		if t := it.TemplateID; it.Count > 0 && !slices.Contains(out, t) && b.saleScroll(t) && !b.craftAside(t) {
 			out = append(out, t)
 		}
 	}

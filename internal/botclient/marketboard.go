@@ -164,13 +164,16 @@ const (
 // at expires: the post's end, or the claim's once claimed. crafters is
 // never changed in place, so a view may share it. price is a sale
 // hand-over's price (#903, scrollsale.go), the adena the crafter adds to
-// the trade; 0 for a project's.
+// the trade; 0 for a project's. rows are a crafting hand-over's items
+// (#1020, postCraftHandover), recipe and price 0, never changed in place;
+// nil for a recipe's.
 type marketHandover struct {
 	id                int
 	customer, crafter int32
 	recipe, price     int32
 	town              int
 	crafters          []int32
+	rows              []buyRow
 	state             handoverState
 	expires           time.Time
 	// at is where the crafter stood when it marked the hand-over ready
@@ -279,6 +282,29 @@ func (r *StoreRegistry) postHandoverFor(customer, recipe int32, town int, crafte
 	r.board.nextID++
 	id := r.board.nextID
 	r.board.handovers[id] = marketHandover{id: id, customer: customer, recipe: recipe, price: price, town: town, crafters: slices.Clone(crafters), state: handoverPosted, expires: now.Add(ttl)}
+	r.board.version++
+	return id
+}
+
+// postCraftHandover posts customer's crafting hand-over of item rows in
+// registry town at now, price 0, claimable by crafter alone (#1020,
+// partyloot.go), and reports its id: the customer's live unclaimed one when
+// there is one, its rows and crafter set. The post waits handoverPostTTL.
+func (r *StoreRegistry) postCraftHandover(customer, crafter int32, town int, rows []buyRow, now time.Time) int {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.expireLocked(now)
+	for id, h := range r.board.handovers {
+		if h.customer == customer && h.rows != nil && h.state == handoverPosted {
+			h.crafters, h.rows, h.town = []int32{crafter}, slices.Clone(rows), town
+			r.board.handovers[id] = h
+			r.board.version++
+			return id
+		}
+	}
+	r.board.nextID++
+	id := r.board.nextID
+	r.board.handovers[id] = marketHandover{id: id, customer: customer, town: town, crafters: []int32{crafter}, rows: slices.Clone(rows), state: handoverPosted, expires: now.Add(handoverPostTTL)}
 	r.board.version++
 	return id
 }
