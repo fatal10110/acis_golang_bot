@@ -79,6 +79,28 @@ Members also start fights (`party_pull.go`):
   itself holds the seat per resource: HP sat for waits for `StandHP`, MP sat for for `StandMP`. One
   stand toggle, paced by `toggleSettle`; no new packet.
 
+### Joining from another town
+
+A healer the organizer seats with a leader of another town (#995,
+[composition](composition.md#grouping)) joins from where it stands: the server's invitation asks
+no distance (`network/party.go` `requestJoinParty`). In the party, a `join` member of its bot party
+whose leader is out of sight and out of its walking reach (`onFoot` to the leader's
+`PartyMemberPosition`), by a town other than its own and out of that reach too, takes the gatekeeper
+trip there
+(`tripToBotLeader`, `partytravel.go`): `planPath` to that town within `storeTownRadius`, the fares
+within `Travel.MaxPrice` and the adena carried, as the leader's gatekeeper trip
+(`travelTrip.follow`): rules `leader` and `follow` leave it to rule `travel`, and once landed rule
+`follow` walks it to its leader. It plans none while its leader is lost (a teleport rule `leader`
+answers), while carried (#946: its leader takes it), on a supply or arena trip, or within
+`Travel.Gap` of its last trip but the next teleport of its path. A gatekeeper trip of its own still
+on (planned before it joined: a member claims no spot) ends first, as a player's party member's
+does (`endOwnVisits`). No trip its adena pays, a fare that leaves its way back from there to
+a spot of its level unpaid (`wayBack`, #915), karma, or the server's refusal (no teleport within
+the wait) take it out of the party cleanly: slot cleared (`left`), withdrawal, no whisper or
+`/unstuck`, as the [gatekeeper trip](#events) member does. The trip's packets are rule `travel`'s
+(talk, the list, the destination's link), paced as every gatekeeper trip's; `BehindFor` (10 min)
+bounds the trip and the walk to the leader.
+
 ## Events
 
 | Event | What the bots do |
@@ -203,6 +225,15 @@ or the dropped `withdraw` flag, each resetting the watch
   with karma or refused: slot cleared `left`, withdrawal, no whisper, `/unstuck` or recall after.
   `TestPartyTripMemberOther`: a recall in the field, a landing at no destination, the leader out of
   sight, no slot: no trip.
+- `TestPartyBotLeaderTown` (#995): a `join` member whose leader is reported by another town out of
+  its walking reach takes the trip there under rule `travel`, landed it keeps its slot and takes
+  no trip again; short of the fare, with no way back, past `MaxPrice` or with karma: slot cleared
+  `left`; a leader by its own town, in sight or in its walking reach by another town, a lost
+  leader or a carried member: no trip. `TestPartyBotLeaderTownOwnTrip`: its own trip still
+  on ends, and `Travel.Gap` later it takes the trip. `TestPartyBotLeaderTownRefused`: refused, slot cleared
+  `left`, withdrawal, no whisper or `/unstuck`. `TestStatusPaidTowns`: `Status.PaidTowns` holds the
+  town whose fare and way back the adena pays, none short of either, past `MaxPrice` or with
+  karma.
 - `TestPartyMemberSupply` (P2b): a Damage and a Support member, no spot, within 1200 of the leader,
   potions gone (or a consumable out, or load past `ReturnLoad`): a trip at the next `supplyCheck`,
   slot and party kept, following after; beyond 1200, within `supplyTripGap`, or no slot and no

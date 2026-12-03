@@ -16,7 +16,8 @@ func Plan(s State, cands []Candidate, p Policy, now time.Time) (State, []Order)
 
 - **Candidate** (one per registry bot with a live run): account, character name, role (preset,
   D21), class id, level, healer flag and `Status.Heals` ([composition](composition.md#healer)),
-  town, position, HP, live party (leader and member names), `Status.Stranded` and
+  town, the towns whose gatekeeper trip and way back its adena pays (`Status.PaidTowns`, #995),
+  position, HP, live party (leader and member names), `Status.Stranded` and
   `Status.Carried` ([stranding](rooms.md#stranding)), slot (`Status.Party`),
   `Status.PartyLeft`, `NewRun`, `Sent` (below), the panel's standing order, `Status.Whispered`,
   run state (online in the world, or reconnecting), registry party mode. It holds only what the
