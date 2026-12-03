@@ -802,6 +802,26 @@ func TestLivePvPHealer(t *testing.T) {
 	// the leader's first hit on the GM flags it, and a flag already on
 	// sends no new UserInfo (the fifth live run).
 	heals := func(skill int32) bool { return skill == pvpHeal || skill == pvpBattleHeal }
+	// clericRow is the leader's lowest HP on the Cleric's party row, the HP
+	// its heals are gated on, and how many rows were under the Heal's 60 %:
+	// a row under it with no cast is the Cleric's miss, none the press's
+	// (#989).
+	clericRow := func() (lowest int32, under int) {
+		lowest = -1
+		for _, s := range cleric.watch.Seen(0) {
+			u, ok := s.Event.(botclient.PartySmallWindowUpdate)
+			if !ok || u.Member.ObjectID != leader.id || u.Member.MaxHP <= 0 {
+				continue
+			}
+			if m := u.Member; lowest < 0 || m.HP < lowest {
+				lowest = m.HP
+			}
+			if u.Member.HP*100 < u.Member.MaxHP*60 {
+				under++
+			}
+		}
+		return lowest, under
+	}
 	healedFlagged := func() string {
 		flagged, cast, infos, flagOn := false, 0, 0, 0
 		hits, struck, karma := make(map[int32]int), 0, make(map[int32]int32)
@@ -856,27 +876,14 @@ func TestLivePvPHealer(t *testing.T) {
 				cast++
 			}
 		}
-		// What the Cleric reads of the leader's flag and of its party row,
-		// the HP its heals are gated on, for a failure: a row under the
-		// Heal's 60 % with no cast is the Cleric's miss, none the press's.
-		seenFlag, rowLowest, rowsUnder := int32(-1), int32(-1), 0
+		// What the Cleric reads of the leader's flag, for a failure.
+		seenFlag := int32(-1)
 		for _, s := range cleric.watch.Seen(0) {
-			switch e := s.Event.(type) {
-			case botclient.RelationChanged:
-				if e.ObjectID == leader.id {
-					seenFlag = int32(e.PvPFlag)
-				}
-			case botclient.PartySmallWindowUpdate:
-				if m := e.Member; m.ObjectID == leader.id && m.MaxHP > 0 {
-					if rowLowest < 0 || m.HP < rowLowest {
-						rowLowest = m.HP
-					}
-					if m.HP*100 < m.MaxHP*60 {
-						rowsUnder++
-					}
-				}
+			if r, ok := s.Event.(botclient.RelationChanged); ok && r.ObjectID == leader.id {
+				seenFlag = int32(r.PvPFlag)
 			}
 		}
+		rowLowest, rowsUnder := clericRow()
 		st := leader.bot.Status()
 		return fmt.Sprintf("%s HP %d/%d (lowest %d; the Cleric's party row lowest %d, %d rows under 60 %%), %d GM rescues, flagged %v in %d UserInfo (%d flagged; the Cleric reads flag %d), hits %v, the GM's swings at it %d (%d missed, %d damage), %s's hits on it %d (%d damage, %d presses), karma of the GM and client %v, %d heals of it unflagged",
 			leader.name, st.HP, st.MaxHP, lowest, rowLowest, rowsUnder, rescues, flagged, infos, flagOn, seenFlag, hits, struck, missed, dealt, c.Self.Name, cHits, cDealt, cPresses, karma, cast)
@@ -891,7 +898,9 @@ func TestLivePvPHealer(t *testing.T) {
 	if seenSince(leader, from, func(ev botclient.Event) bool { d, ok := ev.(botclient.Die); return ok && d.ObjectID == leader.id }) {
 		t.Fatalf("%s died in the fight", leader.name)
 	}
-	t.Logf("%s healed the flagged %s", cleric.name, leader.name)
+	rowLowest, rowsUnder := clericRow()
+	t.Logf("%s healed the flagged %s: its HP lowest %d, the Cleric's party row lowest %d (%d rows under 60 %%), %d presses, %d GM rescues",
+		cleric.name, leader.name, lowest, rowLowest, rowsUnder, cPresses, rescues)
 }
 
 // pvpUnflagGM logs the bots fs out, stops the GM's attack and waits, at
