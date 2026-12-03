@@ -252,7 +252,8 @@ members present (`claimHunt`, `crewKill`), and for a wide band that value ranks 
 party's exp an hour. In the party it collects every crafting-related drop, a recipe scroll or an
 ingredient of any recipe: its bot mates leave those on the ground for it, it gives up one that
 would take it past the half-speed band to its mates, and a mate hands it what it gained of them by
-a trade at price 0 when the party ends or the workshop leaves ([members](parties/members.md)).
+a trade at price 0 when the party ends or the workshop leaves, by a board hand-over later when that
+trade does not settle (7.4, #1020; [members](parties/members.md)).
 
 ### 4. Pricing (persona defaults, D6; Q3)
 
@@ -620,6 +621,15 @@ the ingredients in the warehouse while it collects.
   exemption** to `trade.go:155-161`, where a non-exempt partner may offer adena alone). The crafter registers the scroll (`ruleRecipe`) and
   lists the recipe first in its next session, always a workshop one; the customer then orders as 7.3. A claim or
   wait that expires drops the hand-over to step 3.
+- **Crafting hand-over (#1020).** A party member whose direct hand-over of crafting items to the
+  party's workshop did not settle ([members](parties/members.md)) uses the same board hand-over
+  with item rows in place of the scroll: price 0, recipe none, naming that workshop alone, posted
+  only in a town where that workshop has a listing. The workshop claims it in its town spell when
+  the items are crafting items and keep it under its half-speed band (`takesCraft`). The member adds
+  one row an add, and the workshop confirms only once every row is in with no item or count past
+  them (`craftTakeStep`). The member confirms last. The workshop has nothing to register, so its
+  sessions go on after the trade. The member keeps the items out of every sale, stash and valuables
+  round until they are handed, 2 posts went up, or 2 hours passed since the failed trade.
 - **Abandon.** A project ends, releasing its scroll and stock to ordinary handling, when its
   product no longer interests the bot (it outgrew it or wears better), after `ProjectMaxAge` (7
   days of play, counted in the registry) without completion, or by a GM command. The stock stays
@@ -686,7 +696,7 @@ Every new sender and the limit that bounds it:
 | 0xb5 make info (customer) | One per 10 s while waiting for MP; only beside an open workshop. |
 | Peek clicks (customer) | One per `PeekGap` (2 min); each owner once per `Cooldown`; frame pacer. |
 | 0x96 sell to a buy store | One per list opened (0xb8); per-owner `Cooldown`. |
-| Trade request, add item, confirm (hand-over) | One trade request per claim; one add (the scroll); one confirm; the claim TTL bounds retries. |
+| Trade request, add item, confirm (hand-over) | One trade request per claim; one add (the scroll), or one add a row (a crafting hand-over, #1020); one confirm; the claim TTL bounds retries; a crafting hand-over posts at most 2 times within 2 hours. |
 | Action 37, 0x90, 0x91, 0x93, 0x94, 0xb1, 0xb2, 0xb3 (workshop) | One session per `SessionMin`; each step waits for its answer or `storeReplyTimeout`; `Retry` after a failed opening. |
 | Clicks and legs to stores | The frame pacer, as `ruleMarket`. |
 
