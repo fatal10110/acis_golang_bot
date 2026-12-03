@@ -72,7 +72,7 @@ func TestSwarmParties(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			o, err := swarmParties(tt.off, botparty.DefaultPolicy(), tt.bots, botclient.SystemClock{}, nil, nil)
+			o, err := swarmParties(tt.off, botparty.DefaultPolicy(), tt.bots, botregistry.DemandSource{}, botclient.SystemClock{}, nil, nil)
 			if err != nil {
 				t.Fatal(err)
 			}

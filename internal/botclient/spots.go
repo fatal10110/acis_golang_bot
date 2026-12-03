@@ -301,6 +301,9 @@ type spotVisit struct {
 	// demand is set while the spot held is a lower spot claimed for a want
 	// (demandCands, DH1): a live want claim holds it (demandHolds).
 	demand bool
+	// huntAt is when a demand party's leader looks for its hunt spot again
+	// (huntMoves, claimHuntSpot, DH5).
+	huntAt time.Time
 	// earning is set while the spot held is an earning spot (claimEarn,
 	// #527): the bot looks again every spotRetry for one that fits.
 	earning bool
@@ -454,11 +457,19 @@ func (b *Brain) ruleSpot(now time.Time) (Action, bool) {
 // retryAt, with none held, an earning spot, a pack over its stats
 // (overRisk) or the spot past its cap (overCap), or a fallback under its
 // level window, a spot it outlevelled or its party's band misfits. A lower
-// spot a live want claim holds (demandHolds, DH1) is kept past those last
-// three; overRisk and overCap still move it, which gives the claim back.
+// spot a live want claim holds (demandHolds, DH1) and a demand party's hunt
+// spot (huntHolds, DH5) are kept past those last three; overRisk and
+// overCap still move either, which gives the claim back. A demand party's
+// leader off its hunt spot also picks again every spotRetry (huntMoves).
 func (b *Brain) repicks(now time.Time) bool {
+	return b.bandRepicks(now) || b.huntMoves(now)
+}
+
+// bandRepicks is repicks but for a demand party's hunt spot (huntMoves).
+func (b *Brain) bandRepicks(now time.Time) bool {
 	r, v := b.cfg.Spots, &b.spot
-	return !now.Before(v.retryAt) && (!v.held || v.earning || b.overRisk(now) || r.overCap(v.idx) || (v.lower || b.outleveled() || b.misfit()) && !b.demandHolds())
+	return !now.Before(v.retryAt) && (!v.held || v.earning || b.overRisk(now) || r.overCap(v.idx) ||
+		(v.lower || b.outleveled() || b.misfit()) && !b.demandHolds() && !b.huntHolds())
 }
 
 // farmWalking reports whether the bot is under way to the stand point it
@@ -731,6 +742,11 @@ func (b *Brain) claimSpot(cands []spotCand, now time.Time, here *navPoint) {
 	r, v, p := b.cfg.Spots, &b.spot, &b.persona.Spots
 	v.why, v.farUnsafe = "", false
 	w, party := b.spotWeight(), b.leadsBotMembers()
+	// A demand party's leader claims its hunt's spot first (DH5); with that
+	// not to be had, a re-pick for it alone keeps the spot the bot holds.
+	if party && b.partyHunt() != nil && (b.claimHuntSpot(here, now) || !b.bandRepicks(now)) {
+		return
+	}
 	// A solo bot ranks the lower spots holding a want's source with those of
 	// its level (demandCands, DH1); the fallbacks below see its level's.
 	var low []spotCand

@@ -57,7 +57,9 @@ var partyCommands = map[botparty.OrderKind]botclient.CommandKind{
 // answer channel, not handed at ErrBusy (the next pass plans it again),
 // refused at ErrBadCommand, an error otherwise. Bot.Command never waits.
 func (l *partyLink) order(b Orderable, o botparty.Order, log *slog.Logger) {
-	ch, err := b.Command(botclient.Command{Kind: partyCommands[o.Kind], Arg: strings.Join(o.Names, " "), Keepers: o.Keepers, NonHitter: o.NonHitter})
+	ch, err := b.Command(botclient.Command{
+		Kind: partyCommands[o.Kind], Arg: strings.Join(o.Names, " "), Keepers: o.Keepers, NonHitter: o.NonHitter, Hunt: partyHunt(o.Hunt),
+	})
 	l.sent, l.answer = botparty.Sent{Order: o}, nil
 	switch {
 	case err == nil:
@@ -102,6 +104,13 @@ func partyCandidate(account, preset string, v botclient.Status, l *partyLink) bo
 		HuntSpoils:  v.HuntSpoils,
 		SpotDrops:   v.SpotDrops,
 		SpotSpoils:  v.SpotSpoils,
+		Spoils:      v.Spoils,
+		Attacks:     v.Attacks,
+		SignsEvents: v.SignsEvents,
+		EarnHour:    v.EarnHour,
+		OrderKills:  orderKills(v.OrderKills),
+		Sells:       v.Sells,
+		Found:       v.Found,
 		Slot:        v.Party,
 		PartyLeft:   v.PartyLeft,
 		NewRun:      l.newRun,
@@ -131,7 +140,14 @@ func countParties(st botparty.State, next int, m *botmetrics.Registry, log *slog
 		if pt.ID >= next && m != nil {
 			m.PartyFormed()
 		}
+		if h := pt.Hunt; h != nil && pt.ID >= next {
+			log.Info("party demand formed", "id", pt.ID, "leader", pt.Leader.Account, "npc", h.NPC, "spot", h.Spot,
+				"receiver", h.Receiver, "non_hitters", h.NonHitters, "worth", pt.Worth, "earn", pt.Earn)
+		}
 		if pt.State == botparty.Broken {
+			if h := pt.Hunt; h != nil {
+				log.Info("party demand: "+pt.Why, "id", pt.ID, "leader", pt.Leader.Account, "npc", h.NPC, "spot", h.Spot)
+			}
 			log.Info("party broken", "id", pt.ID, "leader", pt.Leader.Account, "why", pt.Why)
 			if m != nil {
 				m.PartyBroken(pt.Why)
@@ -150,9 +166,9 @@ func countParties(st botparty.State, next int, m *botmetrics.Registry, log *slog
 // holds no state and starts nothing: it runs on the caller's goroutine,
 // which owns st and the records, and returns the state for the caller to
 // keep, whose Unpin the caller applies or ignores.
-func planPass(st botparty.State, cands []botparty.Candidate, policy botparty.Policy, now time.Time, m *botmetrics.Registry, log *slog.Logger, link func(account string) (*partyLink, Orderable)) botparty.State {
+func planPass(st botparty.State, cands []botparty.Candidate, hunts []botparty.HuntOrder, policy botparty.Policy, now time.Time, m *botmetrics.Registry, log *slog.Logger, link func(account string) (*partyLink, Orderable)) botparty.State {
 	next, unseated := st.NextID, st.Unseated
-	st, orders := botparty.Plan(st, cands, policy, now)
+	st, orders := botparty.PlanDemand(st, cands, hunts, policy, now)
 	countParties(st, next, m, log)
 	for a, why := range st.Unseated {
 		if unseated[a] != why {
@@ -191,6 +207,9 @@ type OrganizerConfig struct {
 	Metrics *botmetrics.Registry
 	// Log receives the organizer's reports; nil discards them.
 	Log *slog.Logger
+	// Demand is where it reads the hunt orders it forms demand parties for
+	// (DH5); the zero source forms none.
+	Demand DemandSource
 }
 
 // Organizer is the bot party organizer of a fixed set of bots with no
@@ -208,6 +227,8 @@ type Organizer struct {
 	links map[string]*partyLink
 	bots  map[string]Orderable
 	state botparty.State
+	// demand are the hunt orders the last pass read (DH5).
+	demand demandOrders
 }
 
 // NewOrganizer returns the organizer of cfg; Run starts it.
@@ -265,7 +286,7 @@ func (o *Organizer) pass() {
 		l.poll()
 		cands = append(cands, partyCandidate(b.Account, b.Preset, b.Bot.Status(), l))
 	}
-	o.state = planPass(o.state, cands, o.cfg.Policy, o.cfg.Clock.Now(), o.cfg.Metrics, o.log, o.link)
+	o.state = planPass(o.state, cands, o.demand.read(o.cfg.Demand, o.cfg.Policy.Demand), o.cfg.Policy, o.cfg.Clock.Now(), o.cfg.Metrics, o.log, o.link)
 }
 
 // link is the record and the bot of account (planPass); an account of no

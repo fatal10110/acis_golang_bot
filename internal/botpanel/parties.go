@@ -44,6 +44,35 @@ type partyView struct {
 	// BuffsLapsed counts its buffers' kit buffs that lapsed on members
 	// within the last hour (#949).
 	BuffsLapsed int `json:"buffs_lapsed_hour"`
+	// Order is a demand party's hunt order (DH5), absent for another party.
+	Order *partyOrderView `json:"order,omitempty"`
+}
+
+// partyOrderView is a demand party's order (botregistry.PartyHuntInfo):
+// the monster template it hunts and its level, the spot its leader claims,
+// the hunt items and their units outstanding, its worth an hour at the last
+// pass, the member holding the items' sale route and the members marked
+// non-hitters.
+type partyOrderView struct {
+	NPC        int32    `json:"npc"`
+	Level      int32    `json:"level"`
+	Spot       string   `json:"spot"`
+	Items      []int32  `json:"items"`
+	Units      int64    `json:"units"`
+	Worth      float64  `json:"worth_hour"`
+	Receiver   string   `json:"receiver,omitempty"`
+	NonHitters []string `json:"non_hitters,omitempty"`
+}
+
+// partyOrderOf is h's view, nil for none.
+func partyOrderOf(h *botregistry.PartyHuntInfo) *partyOrderView {
+	if h == nil {
+		return nil
+	}
+	return &partyOrderView{
+		NPC: h.NPC, Level: h.Level, Spot: h.Spot, Items: h.Items, Units: h.Units, Worth: h.Worth,
+		Receiver: h.Receiver, NonHitters: h.NonHitters,
+	}
 }
 
 // partiesView is the organizer's view (botregistry.Parties).
@@ -83,6 +112,7 @@ func partiesOf(ps botregistry.Parties) partiesView {
 		v.Parties = append(v.Parties, partyView{
 			ID: p.ID, Leader: partyBotOf(p.Leader), Members: partyBotsOf(p.Members), Players: players, Spot: p.Spot,
 			State: p.State, Why: p.Why, Since: p.Since, FormedAt: p.FormedAt, Pinned: p.Pinned, Group: p.Group, BuffsLapsed: p.BuffsLapsed,
+			Order: partyOrderOf(p.Hunt),
 		})
 	}
 	return v

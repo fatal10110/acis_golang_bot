@@ -171,6 +171,23 @@ type Status struct {
 	// the bot farms drop and yield to a spoil, sorted (spotItems, #1019),
 	// while it leads a party; nil otherwise and offline.
 	SpotDrops, SpotSpoils []int32
+	// Spoils, Attacks, SignsEvents, EarnHour, OrderKills, Sells and Found
+	// are what the organizer plans a demand party by while online (DH5,
+	// demandStatus): the bot spoils the monsters it fights (spoilsKills);
+	// it hits them, false for a class restraint covers in a bot party
+	// (mateRestrained: a healer or buffer, no spoiler, party_restraint on);
+	// the Seven Signs events whose spots it farms now (signsFarms); the
+	// adena an hour plus the hunt items' worth an hour of the spot it farms
+	// (earnHour, exp not converted); its kill times against the templates
+	// of the ledger's top hunt orders (orderKills); the wanted items it
+	// holds a sale route for (demandWants); and the wanted items its want
+	// claims found. The last four sorted, refreshed every demandGap but
+	// Found; all zero offline.
+	Spoils, Attacks bool
+	SignsEvents     []string
+	EarnHour        float64
+	OrderKills      []OrderKill
+	Sells, Found    []int32
 	// Leader is the party leader's name, the bot's own when it leads, and
 	// Members the other members' names in order; empty outside a party.
 	Leader  string
@@ -284,6 +301,7 @@ func (b *Bot) publish(state BotState, err error) {
 	st.Party, st.Whispered, st.PartyLeft, st.PartyCall = b.link.party.String(), false, b.link.partyLeft, ""
 	st.Errand, st.CarryTrip = "", false
 	st.HuntTargets, st.HuntSpoils, st.SpotDrops, st.SpotSpoils = nil, false, nil, nil
+	st.Spoils, st.Attacks, st.SignsEvents, st.EarnHour, st.OrderKills, st.Sells, st.Found = false, false, nil, 0, nil, nil, nil
 	// An offline bot has nothing in sight.
 	st.Sighted = nil
 	// The session's brain, which owned the ledger, has returned.
@@ -342,6 +360,7 @@ func (b *Brain) publishStatus(now time.Time, force bool) {
 	st.PvP = b.pvpStatus()
 	st.Ledger, st.Project = b.cfg.valuables.ledger(), b.cfg.projects.status()
 	st.HuntTargets, st.HuntSpoils = b.huntTargets(now)
+	b.demandStatus(&st, now)
 	st.Leader, st.Members, st.SpotDrops, st.SpotSpoils = "", nil, nil, nil
 	if p := &w.Party; p.In() {
 		if p.LeaderID == s.ObjectID {

@@ -156,12 +156,15 @@ func (b *Brain) shareLevel() int {
 // member's class, its persona and order unread: a Healer row (partyHealer)
 // or a class whose kit buffs other members (classBuffs), whose kit has no
 // Spoil step (a spoiler hits), while the bot's own Persona.Party.Restrain,
-// the persona default, stands for the member's. A member its order marks a
-// non-hitter (DH5) the leader cannot see, so it counts as a hitter: the
-// lower share is the safe guess.
+// the persona default, stands for the member's. A member the hunt of the
+// demand party the bot leads marks a non-hitter (PartyHunt.NonHitters, its
+// own order's NonHitter, DH5) is under restraint whatever its class.
 func (b *Brain) mateRestrained(m *PartyMate) bool {
 	if !b.persona.Party.Restrain {
 		return false
+	}
+	if l := b.cfg.link; l != nil && l.party.Hunt != nil && slices.Contains(l.party.Hunt.NonHitters, m.Name) {
+		return true
 	}
 	kit, ok := professionKit(m.ClassID)
 	if base, isBase := datapack.BaseClass(m.ClassID); !ok && isBase {

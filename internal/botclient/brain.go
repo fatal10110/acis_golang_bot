@@ -390,6 +390,9 @@ type Brain struct {
 	demand customerDemand
 	// dem is the bot's side of the demand hunt (demandTick, DH1).
 	dem demandHunt
+	// pdem is what the bot reports for the demand parties (demandStatus,
+	// DH5).
+	pdem partyDemand
 	// chain is the workshop chain the market errand orders (chainTick).
 	chain craftChain
 	// meter is what the bot spends of each consumable in combat

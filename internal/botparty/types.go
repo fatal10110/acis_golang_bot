@@ -74,6 +74,9 @@ type Order struct {
 	// NonHitter, on a lead or a join, puts the bot under restraint in its party: it casts nothing
 	// offensive at a monster whose level + 5 is below its own (D59). The slot does not read it.
 	NonHitter bool
+	// Hunt, on the lead of a demand party only, is the hunt it is formed for (Party.Hunt, DH5): its
+	// leader claims the hunt's spot. The slot does not read it.
+	Hunt *Hunt
 }
 
 // Slot is the order as the bot's party slot reads it (botclient.Status.Party): "lead A B",
@@ -167,6 +170,18 @@ type Candidate struct {
 	HuntTargets           []int32
 	HuntSpoils            bool
 	SpotDrops, SpotSpoils []int32
+	// Spoils, Attacks, SignsEvents, EarnHour, OrderKills, Sells and Found are the
+	// botclient.Status fields a demand party is planned by (DH5, demand.go): the bot spoils the
+	// monsters it fights; it hits them (false for a healer or buffer restraint covers); the Seven
+	// Signs events (datapack.SevenSignsEvent) whose spots it farms now; the adena an hour plus the
+	// hunt items' worth an hour of the spot it farms (exp not converted); its solo kill time against
+	// the templates of its top hunt orders; the wanted items it holds a sale route for; and the
+	// wanted items its want claims found.
+	Spoils, Attacks bool
+	SignsEvents     []string
+	EarnHour        float64
+	OrderKills      []OrderKill
+	Sells, Found    []int32
 	// Slot is the party slot (botclient.Status.Party), PartyLeft why the bot cleared it itself.
 	Slot      string
 	PartyLeft string
@@ -241,9 +256,17 @@ type Party struct {
 	// which joins no other party. The server keeps the rule of the invitation that formed a party,
 	// so it is set before its lead is first ordered and kept.
 	Keepers bool
+	// Hunt is the hunt a demand party is formed for (DH5), nil for another party; Earn its members'
+	// EarnHour sum at forming, the earnings its worth must beat by Demand.Margin; Units and Worth
+	// the order's units outstanding and the party's worth an hour of it at the latest pass.
+	Hunt  *Hunt
+	Earn  float64
+	Units int64
+	Worth float64
 	// NoHealerSince: no living healer member online.
 	NoHealerSince time.Time
-	// NoSpotSince: the leader online in the world with no spot.
+	// NoSpotSince: the leader online in the world with no spot, or a demand party's leader off its
+	// hunt's spot.
 	NoSpotSince time.Time
 	// CarryTripSince: the leader with no spot on its carry trip (Candidate.CarryTrip, #1045), zero
 	// while not. NoSpotSince holds while it stands: the time the trip stood does not count toward
@@ -309,15 +332,21 @@ type State struct {
 	// Unseated is why each free healer the pass grouped into no party stays out (WhySeat*, #977),
 	// by account; nil for none. Each pass sets its own.
 	Unseated map[string]string
+	// DemandCool and OrderCool are until when a bot and an order's template join no demand party:
+	// one ended on Demand.Hold (DH5).
+	DemandCool map[string]time.Time
+	OrderCool  map[int32]time.Time
 }
 
 func (s State) clone() State {
 	out := State{
-		Parties:  make([]Party, 0, len(s.Parties)),
-		Freed:    cloneMap(s.Freed),
-		PairBans: cloneMap(s.PairBans),
-		NextID:   s.NextID,
-		AutoOff:  s.AutoOff,
+		Parties:    make([]Party, 0, len(s.Parties)),
+		Freed:      cloneMap(s.Freed),
+		PairBans:   cloneMap(s.PairBans),
+		NextID:     s.NextID,
+		AutoOff:    s.AutoOff,
+		DemandCool: cloneMap(s.DemandCool),
+		OrderCool:  cloneMap(s.OrderCool),
 	}
 	for _, pt := range s.Parties {
 		out.Parties = append(out.Parties, pt.clone())
@@ -356,6 +385,8 @@ type Policy struct {
 	XPCutoff XPCutoff
 	// Weights rank the free candidates (#1008): who is grouped, who leads and who is taken first.
 	Weights Weights
+	// Demand is the demand parties' policy (DH5).
+	Demand Demand
 }
 
 // SpreadLimit is the most a Policy's MaxSpread, and so its Band, may be: 80 levels, past any
@@ -393,5 +424,6 @@ func DefaultPolicy() Policy {
 		NoHealerFor: 10 * time.Minute,
 		XPCutoff:    DefaultXPCutoff,
 		Weights:     DefaultWeights(),
+		Demand:      DefaultDemand(),
 	}
 }

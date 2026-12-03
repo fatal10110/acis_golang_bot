@@ -47,7 +47,16 @@ const (
 // slot differs from its record (join first, lead once each join was answered nil), and sends
 // unparty to every bot holding a slot no live record gives it.
 func Plan(s State, cands []Candidate, p Policy, now time.Time) (State, []Order) {
+	return PlanDemand(s, cands, nil, p, now)
+}
+
+// PlanDemand is Plan with the demand ledger's hunt orders this pass, highest worth first (DH5,
+// docs/demand-hunts.md): it ends the demand parties whose order ended (tendHunt) and forms one
+// for an order a party of free bots beats its earnings on (demand) before grouping the rest. With
+// no orders and no demand party it plans as Plan.
+func PlanDemand(s State, cands []Candidate, hunts []HuntOrder, p Policy, now time.Time) (State, []Order) {
 	pl := &planner{
+		hunts:   hunts,
 		p:       p,
 		now:     now,
 		st:      s.clone(),
@@ -63,6 +72,7 @@ func Plan(s State, cands []Candidate, p Policy, now time.Time) (State, []Order) 
 	for i := range pl.st.Parties {
 		pl.tend(&pl.st.Parties[i])
 	}
+	pl.demand(pl.free())
 	pl.group()
 	for i := range pl.st.Parties {
 		if pl.st.Parties[i].State != Broken {
@@ -79,6 +89,8 @@ type planner struct {
 	now   time.Time
 	st    State
 	cands []Candidate
+	// hunts are the demand ledger's hunt orders this pass (PlanDemand).
+	hunts []HuntOrder
 	by    map[string]*Candidate
 	// changed are the parties whose members changed this pass: they are not filled.
 	changed map[int]bool
@@ -98,6 +110,16 @@ func (pl *planner) expire() {
 	for k, until := range pl.st.PairBans {
 		if !pl.now.Before(until) {
 			delete(pl.st.PairBans, k)
+		}
+	}
+	for a, until := range pl.st.DemandCool {
+		if !pl.now.Before(until) {
+			delete(pl.st.DemandCool, a)
+		}
+	}
+	for npc, until := range pl.st.OrderCool {
+		if !pl.now.Before(until) {
+			delete(pl.st.OrderCool, npc)
 		}
 	}
 	pl.changed = make(map[int]bool)
@@ -298,7 +320,8 @@ func (pl *planner) tend(pt *Party) {
 		slices.ContainsFunc(lOnline.Members, func(n string) bool { return slices.Contains(names, n) })
 	led := leader != nil && delivered(leader, pt)
 	pl.setTimer(&pt.LeaderGoneSince, lOnline == nil || led && memberOnline && !leads)
-	noSpot := lOnline != nil && lOnline.Spot == ""
+	// A demand party's leader stands off its hunt's spot as one with no spot (DH5).
+	noSpot := lOnline != nil && (lOnline.Spot == "" || pt.Hunt != nil && lOnline.Spot != pt.Hunt.Spot)
 	pl.setTimer(&pt.NoSpotSince, noSpot)
 	pl.holdNoSpot(pt, noSpot && lOnline.CarryTrip)
 	pl.setTimer(&pt.NoHealerSince, !healer)
@@ -338,6 +361,8 @@ func (pl *planner) tend(pt *Party) {
 	case !pl.p.XPCutoff.Counts(pl.levels(pt)):
 		// A bot member the server's cutoff leaves out earns nothing there (#1007).
 		pl.breakParty(pt, WhyCutoff)
+	case pt.Hunt != nil:
+		pl.tendHunt(pt)
 	}
 }
 
@@ -464,6 +489,7 @@ func (pl *planner) order(pt *Party) {
 			continue
 		}
 		o := pt.joinOrder(m)
+		o.NonHitter = pt.nonHitter(m.Character)
 		if pending(c) || c.Slot != o.Slot() {
 			ready = false
 		}
@@ -483,7 +509,7 @@ func (pl *planner) order(pt *Party) {
 		// is first ordered (#1008).
 		pt.Keepers = pt.Keepers || pl.seatsWorkshop(pt)
 	}
-	o := Order{Account: leader.Account, Kind: OrderLead, Names: pt.memberNames(), Keepers: pt.Keepers}
+	o := Order{Account: leader.Account, Kind: OrderLead, Names: pt.memberNames(), Keepers: pt.Keepers, NonHitter: pt.nonHitter(pt.Leader.Character), Hunt: pt.Hunt}
 	if leader.Slot == o.Slot() {
 		return
 	}
