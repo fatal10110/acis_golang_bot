@@ -158,6 +158,10 @@ type BrainConfig struct {
 	// account is the bot's account name the branch draw hashes
 	// (BranchChoice.Account); a Bot sets it.
 	account string
+	// preset is the persona preset the bot plays (BotConfig.Preset): a
+	// support healer in no party fits spots by a wider margin (fitMargin,
+	// #996). A Bot sets it; "" for none.
+	preset string
 	// markers mark the bots' names: the brain answers no whisper from a
 	// name any of them marks. A Bot sets its SessionConfig.Markers; none
 	// takes botnames.DefaultMarker.

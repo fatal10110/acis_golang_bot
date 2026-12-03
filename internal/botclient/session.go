@@ -167,7 +167,8 @@ type BotConfig struct {
 	// waits for that turn. The owner takes the report without waiting and
 	// saves it later (botregistry.Run.Learned).
 	Learned func(name string, classID int32)
-	// Preset names the persona preset the bot plays, for its status.
+	// Preset names the persona preset the bot plays, for its status and
+	// its brain (BrainConfig.preset: the support healer's solo margin).
 	Preset string
 	// Ledger is the valuables ledger its owner kept from the bot's last
 	// run (Status.Ledger), nil for none: the Bot starts its ledger from it
@@ -256,6 +257,7 @@ func NewBot(cfg SessionConfig, account, password string, bot BotConfig, rng *ran
 		valuables: restoreValuables(bot.Ledger),
 		projects:  restoreProject(bot.Project),
 	}
+	b.brain.preset = bot.Preset
 	b.net = netDialer{cfg: &b.cfg}
 	b.link.mail = make(chan mail, mailboxSize)
 	b.link.board.store(Status{State: StateNew, Character: ch.Name, Preset: bot.Preset, Ledger: b.valuables.ledger(), Project: b.projects.status()})
