@@ -95,7 +95,7 @@ func TestGearWorth(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			tt.v.target = modelTarget
-			p, q := tt.v.worth(tt.p), tt.v.worth(tt.q)
+			p, q := tt.v.worth(tt.p, charmodel.NoShot), tt.v.worth(tt.q, charmodel.NoShot)
 			if tt.wantP != -1 && p != tt.wantP {
 				t.Errorf("worth(p) = %v, want %v", p, tt.wantP)
 			}

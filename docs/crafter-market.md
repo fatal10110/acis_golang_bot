@@ -331,8 +331,8 @@ a D target's scroll that drops in the band keeps its weight (#788).
   ranking (`askedShot`, #948): Soulshot D's reference price (10) ranks it under most products.
 - **The market as a shot source.** A shot that a sell store lists within the bot's price cap (the
   listing cache: the board's sell listings in every registry town and the stores read in sight,
-  a gone listing held `ListingTTL`) backs a weapon of its grade for the gear errand's shot factor
-  (`marketShots`, docs/items.md). The market errand then buys it there as a supply.
+  a gone listing held `ListingTTL`) backs a weapon of its grade: the gear model values the weapon
+  charged (`marketShots`, `shotIn`, docs/items.md section 3). The market errand then buys it there as a supply.
 - **Materials** in the buy store: `BuyMarkup` 60-80 % of reference: above the NPC buy-back (50 %),
   so a bot gains by selling there instead of to a merchant, under what the crafter values them at.
 - **The workshop's own market buys** (D54): its shortfall materials and recipe targets feed

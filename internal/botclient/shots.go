@@ -6,6 +6,7 @@ import (
 	"slices"
 	"time"
 
+	"github.com/fatal10110/acis_golang_bot/internal/charmodel"
 	"github.com/fatal10110/acis_golang_bot/internal/datapack"
 )
 
@@ -257,17 +258,54 @@ func (b *Brain) shotsBacked(w weapon, carried bool) bool {
 	return ok && slices.Equal(b.shotsFor(ww), ids)
 }
 
+// shotIn is the shot the gear model v charges the weapon of arrangement w
+// with (GearPolicy.ShotFactor): none with the factor at 1 or less, for a
+// weapon the bot cannot keep charged (shotsBacked, the shots it carries
+// counting when carried is set), or for one whose shots do nothing for
+// what the model values the bot by (gearRole): a soulshot charges a
+// physical attack, a spiritshot a magic one or a heal. Else a soulshot, or
+// for a mystic a blessed spiritshot when one of the weapon's is sourced or,
+// with carried, carried, and a plain spiritshot (charmodel.Soulshot)
+// otherwise.
+func (b *Brain) shotIn(v *gearModel, w *worn, carried bool) charmodel.Shot {
+	id := w[slotWeapon].TemplateID
+	if id == 0 || b.persona.Gear.ShotFactor <= 1 || b.cfg.Travel == nil {
+		return charmodel.NoShot
+	}
+	wp, ok := b.cfg.Travel.weapons[id]
+	if !ok || !b.shotsBacked(wp, carried) {
+		return charmodel.NoShot
+	}
+	magic := v.role.Kind == charmodel.Support || v.role.Attack.Magic
+	if spirit := b.shotKindsOf()[0] != datapack.EtcSoulshot; spirit != magic {
+		return charmodel.NoShot
+	}
+	if !magic {
+		return charmodel.Soulshot
+	}
+	table := b.shotTable()
+	for _, s := range b.shotsFor(wp) {
+		if table[s].kind == datapack.EtcBlessedSpiritshot && (b.sourced(s) || carried && b.carried(s) > 0) {
+			return charmodel.BlessedSpiritshot
+		}
+	}
+	return charmodel.Soulshot
+}
+
 // shotValues are the values beats compares for weapon template id against
-// the wielded cur, gain and value, with the shot factor
-// (GearPolicy.ShotFactor): the weapon's score (gs for id, cs for cur) of
-// the one of the two the bot can keep charged (shotsBacked, carried shots
-// counting when carried is set) is multiplied by it when the other is not. Between two it can keep
-// charged, or two it cannot, the values stay as they are, so the factor
-// never shifts a choice shots do not tell apart, such as a two-handed
-// weapon against a one-handed one and its shield.
+// the wielded cur, gain and value, without the gear model (valuer nil),
+// whose StatWeights scores know no shots: the weapon's score (gs for id,
+// cs for cur) of the one of the two the bot can keep charged (shotsBacked,
+// carried shots counting when carried is set) is multiplied by the shot
+// factor (GearPolicy.ShotFactor) when the other is not. Between two it can
+// keep charged, or two it cannot, the values stay as they are, so the
+// factor never shifts a choice shots do not tell apart, such as a
+// two-handed weapon against a one-handed one and its shield. With the
+// model the scores already value each weapon charged with its shot
+// (pieceScore, shotIn), and the values stay as they are.
 func (b *Brain) shotValues(id, cur int32, gs, cs, gain, value float64, carried bool) (float64, float64) {
 	f := b.persona.Gear.ShotFactor
-	if f <= 1 {
+	if f <= 1 || b.valuer() != nil {
 		return gain, value
 	}
 	backed := func(id int32) bool {

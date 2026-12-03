@@ -37,7 +37,7 @@ func newCacheBrain(t *testing.T) (*Brain, *gearModel, int) {
 	}
 	w := b.rawWorn()
 	w[slotLegs] = wornItem(312, robeBottom)
-	v.value(b.cfg.Travel, &w, false, v.build.Dyes)
+	v.value(b.cfg.Travel, outfit{w: &w, dyes: v.build.Dyes})
 	return b, v, len(v.values)
 }
 
