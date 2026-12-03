@@ -1062,7 +1062,8 @@ func (b *Brain) fleePoint(id int32, now time.Time) Point {
 // Hit only by creatures it may not fight (blacklisted), the bot runs away.
 // With no one left to fight, it defends a party mate (defendTarget), then
 // assists the party leader, or else leaves
-// the turn to the loot it queued (rule 8).
+// the turn to the loot it queued (rule 8). A monster the bot is restrained
+// from (restrained, D59) is never fought: it is left to the party's hitters.
 func (b *Brain) ruleAttacked(now time.Time) (Action, bool) {
 	s := &b.world.Self
 	if !s.InCombat {
@@ -1076,8 +1077,8 @@ func (b *Brain) ruleAttacked(now time.Time) (Action, bool) {
 		// Its summon stands in for the target (standIn).
 		id = s
 	}
-	fightable := b.mayFight(id, now)
-	hits := b.attackers(now)
+	fightable := b.mayFight(id, now) && !b.restrained(id)
+	hits := slices.DeleteFunc(b.attackers(now), b.restrained)
 	switch {
 	case !fightable && id != 0 && b.engaged == id:
 		return b.disengage(now), true
@@ -1089,10 +1090,10 @@ func (b *Brain) ruleAttacked(now time.Time) (Action, bool) {
 	if id := b.unfought(now); id != 0 {
 		return b.flee(id, now), true
 	}
-	if id := b.defendTarget(now); id != 0 {
+	if id := b.defendTarget(now); id != 0 && !b.restrained(id) {
 		return b.fight(id, now), true
 	}
-	if id := b.assistTarget(now); id != 0 {
+	if id := b.assistTarget(now); id != 0 && !b.restrained(id) {
 		return b.fight(id, now), true
 	}
 	// The combat stance outlasts the kill: queued loot goes to rule 8 now,

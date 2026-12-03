@@ -5,8 +5,9 @@ import (
 	"time"
 )
 
-// PartyPolicy is how the bot plays in a party it does not lead (#938). Every
-// value is a configurable default (D6), not a safety boundary.
+// PartyPolicy is how the bot plays in a party it does not lead (#938), and
+// its restraint in its bot party (D59). Every value is a configurable
+// default (D6), not a safety boundary.
 type PartyPolicy struct {
 	// Pull lets a Damage member start a fight with a monster near its
 	// leader (rule "pull"); off, it only assists, defends and follows.
@@ -16,12 +17,18 @@ type PartyPolicy struct {
 	// well inside the server's party range (1500, the exp share) and the
 	// leader's GatherRange (1200). 0 pulls nothing.
 	PullRange int32
+	// Restrain (party_restraint) holds a bot under restraint in its bot
+	// party, a healer or buffer member or one its party order marks a
+	// non-hitter, off any offensive cast or hit on a monster whose level + 5
+	// is below its own (underRestraint, restrained), so the party's drop
+	// share follows its hitters (D59).
+	Restrain bool
 }
 
 // defaultPartyPolicy pulls monsters up to 600 from the leader: the follow
-// slot's 350 plus a 250 leash.
+// slot's 350 plus a 250 leash, and restrains.
 func defaultPartyPolicy() PartyPolicy {
-	return PartyPolicy{Pull: true, PullRange: 600}
+	return PartyPolicy{Pull: true, PullRange: 600, Restrain: true}
 }
 
 // defendPlan is the monster the bot last saw hit a party mate (#939): the
@@ -185,7 +192,7 @@ func (b *Brain) atSlot(lead Point, now time.Time) bool {
 // repeated-death breaker shuns (mayFarm's tests, with the leader for the
 // spot).
 func (b *Brain) mayPull(id int32, lead Point, now time.Time) bool {
-	if !b.world.monster(id) || !b.mayFight(id, now) || b.deathShuns(b.world.Objects[id].NPCID, now) {
+	if !b.world.monster(id) || !b.mayFight(id, now) || b.restrained(id) || b.deathShuns(b.world.Objects[id].NPCID, now) {
 		return false
 	}
 	r := int64(b.persona.Party.PullRange)
