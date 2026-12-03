@@ -64,14 +64,22 @@ func killAttack(st Step, sk datapack.Skill) (charmodel.Attack, bool) {
 // docs/parties/model.md), by its own row's margin; a summoner by its
 // servitor's while it has one out or can summon one (spotMargin).
 func (b *Brain) packFits(s *datapack.Spot, now time.Time) bool {
+	margin, kill, die, ok := b.packOdds(s, now)
+	return !ok || die >= margin*kill
+}
+
+// packOdds are packFits's terms: the bot's margin (spotMargin) and its
+// packFight with the crew present at now; not ok with no margin or nothing
+// to judge by.
+func (b *Brain) packOdds(s *datapack.Spot, now time.Time) (margin, kill, die float64, ok bool) {
 	bd := b.build()
-	margin := b.spotMargin(&bd)
+	margin = b.spotMargin(&bd)
 	if margin <= 0 {
-		return true
+		return 0, 0, 0, false
 	}
 	c := b.partyCrew(now)
-	kill, die, ok := b.packFight(s, &bd, margin, &c)
-	return !ok || die >= margin*kill
+	kill, die, ok = b.packFight(s, &bd, margin, &c)
+	return margin, kill, die, ok
 }
 
 // packFight is how long, in seconds, the bot takes to kill one of s's monsters and how

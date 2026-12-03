@@ -195,10 +195,11 @@ func (b *Brain) spotFits(s *datapack.Spot, now time.Time) bool {
 }
 
 // spotFitsBand is spotFits for the levels lo to hi of a leader's bot
-// members (fitBand): the pack bounds stay the bot's own.
+// members (fitBand): the pack bounds stay the bot's own, and a wide band's
+// lowest members must last against the pack too (bandPackFits).
 func (b *Brain) spotFitsBand(s *datapack.Spot, lo, hi int, now time.Time) bool {
 	self := &b.world.Self
-	return b.spotOpen(s, now) && b.persona.Spots.fitsBand(s, lo, hi) && !b.spot.pack.covers(s, int(self.Level), self.RunSpeed, now) && b.packFits(s, now) &&
+	return b.spotOpen(s, now) && b.persona.Spots.fitsBand(s, lo, hi) && !b.spot.pack.covers(s, int(self.Level), self.RunSpeed, now) && b.bandPackFits(s, lo, hi, now) &&
 		!b.deathBars(s, now)
 }
 
