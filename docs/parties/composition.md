@@ -104,11 +104,25 @@ within `Band` of one another (a leader at 20 with a healer at 17 takes a third f
    the same order, each seat the nearest free healer still left, up to `MaxSize`: at the default
    `Size` 3 it is the party's fourth member, and with the healer every party holds, its second
    healer (or third, after a healer third). Support thirds and healerless Damage candidates keep
-   their step-2 priority; a healer goes to another town only by the follow-up (#995), and a healer
-   left out farms solo by today's rules until #996. Every free healer still in no party gets its
-   reason in `State.Unseated` (`WhySeat*`, `plan.go`; the supervisor logs each change): its group
-   waits (`FormPerPass`); a party it fits took a member this pass (one a pass); every party it fits
-   is at `MaxSize`; or no party of its town fits it (reach, band, pair bans).
+   their step-2 priority, and a healer left out farms solo by today's rules until #996.
+4. *Healers to another town* (#977 rule 3, #995): a free healer no party of its town fits
+   (`WhySeatNone` so far) joins a healerless Damage candidate still free in another town whose
+   gatekeeper trip and way back its adena pays (`Candidate.PaidTowns`, from `Status.PaidTowns`:
+   `townFare` from the town nearest it plus `wayBack` from there, none with karma, as `tripTown`
+   prices a trip). Band, pair bans and the exp cutoff hold as for any member (`joins`); the town
+   and `MaxTravel` are not asked. Damage candidates from the heaviest down each take the first such
+   healer in grouping's order, each pair a new party the Damage candidate leads, within what
+   `FormPerPass` leaves this pass (`crossTown`, `compose.go`). The healer joins from where it
+   stands and takes the trip to its leader's town ([members](members.md#joining-from-another-town)).
+   A healer its town seats (step 3) never goes, nor does a party that has a healer send for one.
+
+Every free healer still in no party gets its reason in `State.Unseated` (`WhySeat*`, `plan.go`;
+the supervisor logs each change): its group waits (`FormPerPass`), or the healerless Damage
+candidate of another town it would join does; a party it fits took a member this pass (one a
+pass); every party it fits is at `MaxSize`; no party of its town fits it (reach, band, pair bans)
+and its adena pays the trip to no town with a healerless Damage candidate of its band
+(`WhySeatNoTrip`); or no party of its town fits it and no such candidate stands anywhere
+(`WhySeatNone`).
 
 A stranded candidate (`Status.Stranded`, #946: no spot of its level in walking reach, no trip its
 adena pays; [rooms, stranding](rooms.md#stranding)) leads no group, and a group whose leader is
@@ -153,3 +167,8 @@ up to `MaxSize`.
   at `MaxSize` none; a short party that filled this pass leaves the healer for the next; a waiting
   group's healer waits; out of band, of another town or pair-banned: no party; a stranded healer
   below is seated first.
+- `TestPlanHealerCrossTown` (#995): a healer of town A no party there takes forms a party with a
+  healerless farmer of town B its adena pays the trip to (B in `PaidTowns`), the farmer leading;
+  with B unpaid: `WhySeatNoTrip`; out of band or pair-banned: `WhySeatNone`; a healer its town
+  seats as a second healer stays; with `FormPerPass` spent in its town: `WhySeatWaits`; a farmer of
+  its own town past `MaxTravel` is no cross-town match.

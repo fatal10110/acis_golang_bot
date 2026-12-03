@@ -184,3 +184,56 @@ func (b *Brain) memberAway(now time.Time) bool {
 	}
 	return false
 }
+
+// tripToBotLeader plans the gatekeeper trip of a join member of its bot
+// party to the town nearest its leader (#995, docs/parties/members.md,
+// "Joining from another town"): a healer the organizer seated with a leader
+// of another town joins from where it stands. The leader's place is its
+// party window's (mateAt); the trip is planned while that town is out of the
+// member's walking reach (onFoot) and its leader is not lost (a teleport the
+// member answers under rule "leader"), the member neither carried (its
+// leader takes it, #946) nor on a trip of its own. It is the leader's
+// gatekeeper trip to the member's rules (travelTrip.follow): rules "leader"
+// and "follow" leave it to rule "travel", which lands it there, and rule
+// "follow" walks it to its leader from the landing. A trip none of whose
+// paths' fares (within Travel.MaxPrice, planPath) its adena pays, one whose
+// fare leaves its way back from there to a spot of its level unpaid
+// (wayBack, #915), or one the server refuses (ruleTravel) takes it out of
+// the party (leaveParty, slot cleared "left"). The trip's bypasses are
+// rule "travel"'s, spaced as every gatekeeper trip's; it plans none
+// within Travel.Gap of the last but the next teleport of its path.
+func (b *Brain) tripToBotLeader(now time.Time) {
+	l, tr := b.cfg.link, &b.trip
+	if b.cfg.Travel == nil || l == nil || l.party.Kind != CommandJoin || !b.inBotParty() || b.leading() ||
+		tr.v.active() || b.supplyTrip.active() || b.partyStrand.carried || !b.lead.lost.IsZero() {
+		return
+	}
+	if tr.onward == 0 && !tr.endedAt.IsZero() && now.Sub(tr.endedAt) < b.persona.Travel.Gap {
+		return
+	}
+	at, _, ok := b.mateAt(b.world.Party.LeaderID, now)
+	if !ok {
+		return
+	}
+	from := b.world.Self.Position(now)
+	t, near := b.nearestTown(at), b.nearestTown(from)
+	if t == nil || near == nil || *t == *near || b.onFoot(from, *t) {
+		return
+	}
+	here, ok := b.locate(from)
+	if !ok {
+		return
+	}
+	if !b.planPath(here, now, []Point{*t}, storeTownRadius) {
+		b.leaveParty("no gatekeeper trip its adena pays to its leader's town", 0)
+		return
+	}
+	if back, ok := b.wayBack(*t); !ok || tr.price+back > b.adena() {
+		fee := int32(tr.price)
+		tr.end(now, 0)
+		b.leaveParty("the trip to its leader's town leaves it no way back to a spot of its level", fee)
+		return
+	}
+	tr.follow = true
+	b.log.Info("party: taking a gatekeeper to the bot leader's town", "town", *t, "price", tr.price)
+}

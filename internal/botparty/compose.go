@@ -34,19 +34,24 @@ func (pl *planner) size() int { return min(max(pl.p.Size, 2), MaxSize) }
 // first.
 func carries(g *group, c *Candidate) bool { return c.Stranded && c.Level < g.lead.Level }
 
-// fits reports c a member of g: in its leader's town within MaxTravel, within Band of every bot
-// member (MaxSpread for one g carries: the party's exp band), banned with none, and counted in a
-// kill's share by the XPCutoff with every bot member of g, as each of them stays (#1007). A
-// workshop fits a new group or a party formed with loot rule 0 only (Party.Keepers, #1008).
+// fits reports c a member of g: in its leader's town within MaxTravel, and one g takes (joins).
 func (pl *planner) fits(g *group, c *Candidate) bool {
-	if c.Preset == PresetWorkshop && g.pt != nil && !g.pt.Keepers {
-		return false
-	}
 	if c.Town == nil || g.lead.Town == nil || *c.Town != *g.lead.Town {
 		return false
 	}
 	reach := int64(pl.p.MaxTravel) * int64(pl.p.MaxTravel)
 	if dist2(c.Position, g.lead.Position) > reach {
+		return false
+	}
+	return pl.joins(g, c)
+}
+
+// joins reports c a member g takes wherever c stands: within Band of every bot member
+// (MaxSpread for one g carries: the party's exp band), banned with none, and counted in a kill's
+// share by the XPCutoff with every bot member of g, as each of them stays (#1007). A workshop
+// joins a new group or a party formed with loot rule 0 only (Party.Keepers, #1008).
+func (pl *planner) joins(g *group, c *Candidate) bool {
+	if c.Preset == PresetWorkshop && g.pt != nil && !g.pt.Keepers {
 		return false
 	}
 	band := pl.p.Band
@@ -113,8 +118,10 @@ func compareBool(a, b bool) int {
 // stand MaxSpread below. A waiting group's members are neither; a short party takes one member a
 // pass. Last, the same groups and the auto parties at Size, in the same order, each seat the
 // heaviest then nearest free healer still left up to MaxSize, a fourth member and a second healer
-// (#977), and every free healer left out gets its reason in State.Unseated (unseated). A new
-// party that seats a workshop is formed with loot rule 0 (Party.Keepers).
+// (#977); a free healer no party of its town takes then leads, in a new party within FormPerPass,
+// a healerless Damage candidate left free in a town its adena pays the trip to and back
+// (crossTown, #995); and every free healer left out gets its reason in State.Unseated
+// (unseated). A new party that seats a workshop is formed with loot rule 0 (Party.Keepers).
 func (pl *planner) group() {
 	if pl.st.AutoOff {
 		return
@@ -142,7 +149,7 @@ func (pl *planner) group() {
 		if d.Role() != RoleDamage || d.Stranded {
 			continue
 		}
-		g := &group{lead: d, accounts: []string{d.Account}, levels: []int32{d.Level}, take: MaxSize - 1}
+		g := solo(d)
 		h := pl.nearest(g, free, used, (*Candidate).healer)
 		if h == nil {
 			healerless = append(healerless, d)
@@ -152,7 +159,8 @@ func (pl *planner) group() {
 		g.add(h)
 		groups = append(groups, g)
 	}
-	fillers := groups[:min(len(groups), max(pl.p.FormPerPass, 0))]
+	formed := min(len(groups), max(pl.p.FormPerPass, 0))
+	fillers := groups[:formed]
 	for i := range pl.st.Parties {
 		pt := &pl.st.Parties[i]
 		if 1+len(pt.Members) >= MaxSize {
@@ -200,7 +208,8 @@ func (pl *planner) group() {
 			}
 		}
 	}
-	pl.unseated(free, fillers, used)
+	fillers = pl.crossTown(free, healerless, fillers, used, max(pl.p.FormPerPass, 0)-formed)
+	pl.unseated(free, healerless, fillers, used)
 	// Fills first: a new party's append moves the parties the fills point into.
 	for _, g := range fillers {
 		if g.pt != nil {
@@ -312,17 +321,56 @@ func (pl *planner) pins() {
 	}
 }
 
-// unseated records in State.Unseated why each free healer grouping left in no party (#977): its
-// group waits for FormPerPass; a party it fits takes no more this pass (one member a pass); every
-// party it fits is at MaxSize; or no party of its town takes it (reach, band, pair bans).
-func (pl *planner) unseated(free []*Candidate, fillers []*group, used map[string]bool) {
-	seated := make(map[string]bool)
-	for _, g := range fillers {
-		seated[g.lead.Account] = true
-		for _, c := range g.added {
-			seated[c.Account] = true
+// solo is d as a group of its own, a new party's leader.
+func solo(d *Candidate) *group {
+	return &group{lead: d, accounts: []string{d.Account}, levels: []int32{d.Level}, take: MaxSize - 1}
+}
+
+// away reports h, a healer, a member g's new party takes from another town (#995): g's leader
+// stands in a town other than h's that h's adena pays the trip to and back (Candidate.PaidTowns),
+// and g takes h there (joins: band, pair bans, XPCutoff; MaxTravel and the town not asked).
+func (pl *planner) away(g *group, h *Candidate) bool {
+	t := g.lead.Town
+	return t != nil && h.Town != nil && *t != *h.Town && slices.Contains(h.PaidTowns, *t) && pl.joins(g, h)
+}
+
+// crossTown seats each free healer that no party of its town takes (WhySeatNone) with a healerless
+// Damage candidate grouping left free in another town its adena pays the trip to and back from
+// (away, #977 rule 3, #995): the Damage candidates from the heaviest down, each with the first
+// such healer in grouping's order, each pair a new party the Damage candidate leads, at most room
+// of them (what FormPerPass leaves). The healer joins from where it stands and takes the
+// gatekeeper trip to its leader's town (docs/parties/members.md, "Joining from another town").
+// It returns fillers with the new groups.
+func (pl *planner) crossTown(free, healerless []*Candidate, fillers []*group, used map[string]bool, room int) []*group {
+	if room <= 0 {
+		return fillers
+	}
+	groups := pl.seatGroups(fillers)
+	for _, d := range healerless {
+		if used[d.Account] {
+			continue
+		}
+		g := solo(d)
+		for _, h := range free {
+			if used[h.Account] || !h.healer() || !pl.away(g, h) || pl.townWhy(h, groups) != WhySeatNone {
+				continue
+			}
+			used[d.Account], used[h.Account] = true, true
+			g.add(h)
+			fillers = append(fillers, g)
+			room--
+			break
+		}
+		if room == 0 {
+			break
 		}
 	}
+	return fillers
+}
+
+// seatGroups are the groups a free healer may be seated in this pass: fillers and the auto
+// parties at MaxSize.
+func (pl *planner) seatGroups(fillers []*group) []*group {
 	groups := slices.Clone(fillers)
 	for i := range pl.st.Parties {
 		if pt := &pl.st.Parties[i]; 1+len(pt.Members) >= MaxSize {
@@ -331,23 +379,65 @@ func (pl *planner) unseated(free []*Candidate, fillers []*group, used map[string
 			}
 		}
 	}
+	return groups
+}
+
+// townWhy is why grouping left c, a free healer it did not use, out of every party of its town:
+// a party it fits takes no more this pass (one member a pass); every party it fits is at MaxSize;
+// or none takes it (reach, band, pair bans).
+func (pl *planner) townWhy(c *Candidate, groups []*group) string {
+	why := WhySeatNone
+	for _, g := range groups {
+		if !pl.fits(g, c) {
+			continue
+		}
+		if len(g.accounts) < MaxSize {
+			return WhySeatNextPass
+		}
+		why = WhySeatFull
+	}
+	return why
+}
+
+// awayWhy is why h, a healer no party of its town takes, is left out of crossTown: a healerless
+// Damage candidate still free in another town that takes h and whose trip h's adena pays waits for
+// FormPerPass; one whose trip it does not pay leaves it WhySeatNoTrip; with none, WhySeatNone.
+func (pl *planner) awayWhy(h *Candidate, healerless []*Candidate, used map[string]bool) string {
+	why := WhySeatNone
+	for _, d := range healerless {
+		if used[d.Account] || d.Town == nil || *d.Town == *h.Town || !pl.joins(solo(d), h) {
+			continue
+		}
+		if slices.Contains(h.PaidTowns, *d.Town) {
+			return WhySeatWaits
+		}
+		why = WhySeatNoTrip
+	}
+	return why
+}
+
+// unseated records in State.Unseated why each free healer grouping left in no party (#977): its
+// group waits for FormPerPass; a party it fits takes no more this pass (one member a pass); every
+// party it fits is at MaxSize; or no party of its town takes it (reach, band, pair bans), and then
+// a healerless Damage candidate elsewhere (crossTown, #995) waits for FormPerPass, or its trip is
+// not paid (WhySeatNoTrip), or there is none.
+func (pl *planner) unseated(free, healerless []*Candidate, fillers []*group, used map[string]bool) {
+	seated := make(map[string]bool)
+	for _, g := range fillers {
+		seated[g.lead.Account] = true
+		for _, c := range g.added {
+			seated[c.Account] = true
+		}
+	}
+	groups := pl.seatGroups(fillers)
 	for _, c := range free {
 		if !c.healer() || seated[c.Account] {
 			continue
 		}
-		why := WhySeatNone
-		if used[c.Account] {
-			why = WhySeatWaits
-		} else {
-			for _, g := range groups {
-				if !pl.fits(g, c) {
-					continue
-				}
-				if len(g.accounts) < MaxSize {
-					why = WhySeatNextPass
-					break
-				}
-				why = WhySeatFull
+		why := WhySeatWaits
+		if !used[c.Account] {
+			if why = pl.townWhy(c, groups); why == WhySeatNone {
+				why = pl.awayWhy(c, healerless, used)
 			}
 		}
 		if pl.st.Unseated == nil {

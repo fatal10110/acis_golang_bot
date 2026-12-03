@@ -820,6 +820,7 @@ func (b *Brain) decide(now time.Time) (string, Action) {
 	b.headBackTick(now)
 	karma, stays := b.world.Self.Karma > 0, b.bufferStays(now)
 	stays = b.playerTownTick(now) || stays
+	b.tripToBotLeader(now)
 	for _, r := range rules {
 		if karma && r.karma || stays && r.stays {
 			continue

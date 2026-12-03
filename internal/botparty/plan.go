@@ -31,7 +31,12 @@ const (
 	WhySeatWaits    = "its group waits (FormPerPass)"
 	WhySeatNextPass = "a party it fits takes one member a pass"
 	WhySeatFull     = "every party it fits is full (MaxSize)"
-	WhySeatNone     = "no party of its town and band"
+	// WhySeatNone: no party of its town and band, and no healerless Damage candidate of its band
+	// in another town (crossTown, #995).
+	WhySeatNone = "no party of its town and band"
+	// WhySeatNoTrip: no party of its town and band, and its adena pays the trip to and back from
+	// no town with a healerless Damage candidate of its band (Candidate.PaidTowns, #995).
+	WhySeatNoTrip = "no paid trip to a town with a healerless Damage candidate"
 )
 
 // Plan returns the organizer's next state and the orders that move the parties toward the groups
