@@ -27,9 +27,16 @@ type Profile struct {
 	STR, DEX int
 	// BowReuse is the worn bow's reuse delay (BowReuse) before attack speed
 	// scales it, which every plain shot waits after it lands
-	// (swingInterval); 0 for any other weapon, a monster's, and a profile
-	// built without the weapon. Calibration leaves it as modeled.
+	// (swingInterval); 0 for any other weapon and a profile built without
+	// the weapon. A monster's is its right hand's (Combat.BowReuse).
+	// Calibration leaves it as modeled.
 	BowReuse time.Duration
+	// Dual is whether the worn weapon is a dual sword or dual fists
+	// (DualSwing), whose swing finishes at three quarters of the attack
+	// time (swingInterval); false for any other weapon and a profile built
+	// without the weapon. A monster's is its right hand's (Combat.Dual).
+	// Calibration leaves it as modeled.
+	Dual bool
 }
 
 // The creature defaults the server uses where neither the template nor a
@@ -132,7 +139,20 @@ func derive(b Build) (Profile, Attrs, calc) {
 	p.WeightLimit = math.Trunc(c.stat("weightLimit", baseWeightLimit*CONBonus(a.CON), nil))
 	p.STR, p.DEX = a.STR, a.DEX
 	p.BowReuse = BowReuse(b.Worn)
+	p.Dual = DualSwing(b.Worn)
 	return p, a, c
+}
+
+// DualSwing is whether the weapon among worn is a dual sword or dual
+// fists, which swing twice in one attack (attack/controller.go DoAttack,
+// the WeaponDual and WeaponDualFist case).
+func DualSwing(worn []datapack.Item) bool {
+	for _, it := range worn {
+		if isWeapon(it) && (it.Kind == "DUAL" || it.Kind == "DUALFIST") {
+			return true
+		}
+	}
+	return false
 }
 
 // BowReuse is the reuse delay of the bow among worn, 0 when the weapon is
@@ -152,7 +172,8 @@ func BowReuse(worn []datapack.Item) time.Duration {
 // (npc/hostile_stats.go defaultBuiltin): an NPC wears no equipment
 // penalties and learns no passives the model knows. MaxMP and WeightLimit
 // are 0: the template's MP is not read and a monster carries nothing.
-// BowReuse is the reuse of the bow in its right hand (Combat.BowReuse).
+// BowReuse is the reuse of the bow in its right hand (Combat.BowReuse),
+// Dual whether that hand holds a dual weapon (Combat.Dual).
 func Monster(n datapack.NPC) Profile {
 	s := n.Combat
 	lm := LevelMod(n.Level)
@@ -170,6 +191,7 @@ func Monster(n datapack.NPC) Profile {
 		MDef:     math.Trunc(positive(s.MDef) * MENBonus(s.MEN) * lm),
 		RunSpeed: math.Trunc(n.RunSpeed * DEXBonus(s.DEX)),
 		BowReuse: s.BowReuse,
+		Dual:     s.Dual,
 	}
 }
 

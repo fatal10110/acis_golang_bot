@@ -157,7 +157,7 @@ Read in the Go server on 2026-11-23; every design choice below rests on these.
 | Armor kind of a `using kind` condition | A chest piece counts its armor kind only while the legs are of the same kind, and the legs likewise; a full-body armor counts alone. Mixed or half-worn armor is of no kind, so a robe top over light legs is not `MAGIC` and triggers Spellcraft. | `skill/conditions/compile.go:61-62`, `conditions/skill.go:17-24`, `model/itemcontainer/inventory.go:751-755,790-802` |
 | Wrong weapon for `weaponsAllowed` | `RequestMagicSkillUse` is answered SystemMessage 113 (S1 cannot be used) with no `ActionFailed`. The bot's `castRefused` already holds the skill 10 s on 113, so an ungated step would cost 10 s of that skill each try. | `model/actor/cast/conditions.go:112-118`, `network/magic_skill.go:380-395,867-868` |
 | Blow land rate | `baseLandRate × 2 × DEX bonus × blow rate × position`, position 1.15 behind, 1.1 side, 1.0 front, capped at 800 per mille. Mortal Blow's base rate is 200. Position adds at most 15 %, so the bot does not walk behind a target. | `skill/formulas/damage.go:195-213`, `skills/0000-0099.xml:352` |
-| Physical damage | Melee `pAtk × mods × 77 / pDef`, ×2 with a soulshot; skill `(pAtk × ss + power) × mods × 77 / pDef`, ss 2.04; critical ×2. A blow `(pAtk × ss + power) × mods × 77 / pDef`, ss 2, at least 1, ×2 on its critical; on a player it divides by 70 and takes `pvpPhysSkillsDmg`. A physical skill's reuse runs on attack speed; the bot swings its weapon while the skill is on reuse. A bow shot lands after the attack time, then waits the bow's `reuse_delay` × 345 / attack speed before the next swing; a dual swing lands two hits of half damage each. | `skill/formulas/damage.go:71-79,148-153,219-240`, `creature/formula.go` ResolveBlowInput, ApplyPhysicalAttackDamage, `attack/controller.go:328-360,852-862` DoAttack, scaledBowReuse |
+| Physical damage | Melee `pAtk × mods × 77 / pDef`, ×2 with a soulshot; skill `(pAtk × ss + power) × mods × 77 / pDef`, ss 2.04; critical ×2. A blow `(pAtk × ss + power) × mods × 77 / pDef`, ss 2, at least 1, ×2 on its critical; on a player it divides by 70 and takes `pvpPhysSkillsDmg`. A physical skill's reuse runs on attack speed; the bot swings its weapon while the skill is on reuse. A bow shot lands after the attack time, then waits the bow's `reuse_delay` × 345 / attack speed before the next swing; a dual swing lands two hits of half damage each and finishes, starting the next, at three quarters of the attack time. | `skill/formulas/damage.go:71-79,148-153,219-240`, `creature/formula.go` ResolveBlowInput, ApplyPhysicalAttackDamage, `attack/controller.go:328-360,852-862` DoAttack, scaledBowReuse |
 | Magic damage | `91 × sqrt(mAtk × shot) / mDef × power`, shot 2 for a spiritshot and 4 for a blessed one; magic critical ×4. M.Atk counts by its square root. | `skill/formulas/damage.go:313-328` |
 | Spoil | Success SystemMessage 612; 357 when the monster is already spoiled by anyone, the bot included, so a 357 on a monster the bot has no 612 for means another spoiler; 139 is the generic "S1 resisted your S2", sent for any resisted skill, so it is matched to the Spoil cast in flight. The spoiler's id marks the monster; its spoil drops roll at death. | `handler/skill/spoil.go:27-69`, `model/item/spoil.go:55`, `model/item/reward.go:33-48` |
 | Sweep window | A corpse decays after its template `corpseTime` (default 7 s), doubled for a spoiled one; the spoil flag also lifts the corpse-too-old check. | `model/actor/npc/hostile_rewards.go:121-133`, `handler/target/target_predicates.go:63-78` |
@@ -343,6 +343,13 @@ a tank with Holy Blessing known (gearRole).
   with the Ice Bow and to 12-13 s with the Akat. HK and SR keep their 237 fitting spots with the
   Akat and lose one Innadril spot with the Ice Bow; PR goes from 236 to 230 with the Akat and to 207
   with the Ice Bow, the spots it drops all in Innadril, Oren and Dion (`TestArcherSpotFits`).
+- GL, BD, TY, MO, armed (#1034, each swing finishing at three quarters of the attack time): in the
+  Damage role with their dual weapon (GL and BD Stormbringer*Stormbringer and TY Fisted Blade at
+  40, MO Scallop Jamadhr at 30), the verdicts hold. Against the reference monster Full Plate gains
+  for GL 0.193 (0.154 before the finish was priced) and BD 0.349 (unchanged), TY's Plated Leather
+  0.187 (0.143) ahead of Mithril Light 0.142 (0.113), and MO's sets stay model-chosen; against a
+  harmless target Full Plate stays model-chosen, TY's Plated Leather gains 0.950 (0.732) and MO's
+  Manticore Skin 1.356 (1.063) and Reinforced Leather 1.201 (0.941) (`TestRowDualSetsArmed`).
 - TH, PW, AW, Plated Leather or Mithril Light (#983, owner option c: teach the model, keep the
   winner). The model prices TH and PW's first damage step at 40, Deadly Blow (power 1176,
   `baseLandRate` 200, no `baseCritRate`), as a blow: its landing roll on DEX and its damage on P.Atk
@@ -729,9 +736,14 @@ behavior").
   scaledBowReuse; #1018): the profile carries the worn bow's reuse, the model's builds from the
   template, the reported profile from the equipped weapon's. The PvP plain fill and the break-cast
   hits count it too. A dual swing's two hits are not modelled apart: each deals half a hit
-  (`creature/formula.go` ApplyPhysicalAttackDamage), so the pair is one hit's damage, and the swing
-  finishing at three quarters of the attack time is not priced (#1034). Monsters' bows are not
-  modelled either (#1035). A magic skill and a skill whose cast time covers its reuse are priced
+  (`creature/formula.go` ApplyPhysicalAttackDamage), so the pair is one hit's damage. The swing
+  finishes at three quarters of the attack time, its quarters whole milliseconds rounded down,
+  `3×⌊⌊ms/2⌋/2⌋`, and the next swing starts there (`attack/controller.go` DoAttack, the WeaponDual
+  and WeaponDualFist case; `ai/player.go` PlayerAttack.FinishedAttack), so a dual sword's or dual
+  fists' swing, plain or in a skill's reuse, is timed at that finish (#1034): the profile marks the
+  worn dual weapon, the model's builds from the template, the reported profile from the equipped
+  weapon's, and a monster's from the weapon in its right hand. The PvP plain fill and the
+  break-cast hits count it too. Monsters' bows are not modelled either (#1035). A magic skill and a skill whose cast time covers its reuse are priced
   alone, and the MP a kill takes counts the casts only. Cast speed shortens a magic cast's
   reuse as it does its cast time (`cast/controller.go` buildPlan, unless the skill's reuse is
   static), so it counts for a reuse-bound nuke too. A role's weights are persona defaults (D6).

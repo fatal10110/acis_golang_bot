@@ -113,7 +113,7 @@ battle-caster bots are never poisoned; bleeds (Bleed 96, Sting 223) are ungated.
   `effectPower` lands only when the skill's own roll landed first, so its land rate is the product of
   the two rolls. Any hit wakes a sleeping player and the holder keeps attacking, so a Sleep holds
   only until the holder's next hit (its swing interval: the attack time plus a bow's scaled reuse,
-  #1018), not for its full time.
+  #1018, or three quarters of it for a dual weapon, #1034), not for its full time.
 - The opponent's damage per second in `TTD_r` is cut the same way by the time share the bot's own
   row's control holds it, so an equal opponent, control rows included, is an even fight.
 - `win_r = TTD_r / (TTD_r + TTK_r)` (0.5 even); `PvPValue = Σ s_r × win_r`.

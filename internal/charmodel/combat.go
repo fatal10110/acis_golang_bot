@@ -134,11 +134,19 @@ func AttackInterval(pAtkSpd float64) time.Duration {
 const bowReuseSpeedBase = 345
 
 // swingInterval is the time between two plain attacks of p
-// (attack/controller.go DoAttack): its AttackInterval, and for a bow the
-// shot's reuse after it, scaled by attack speed (scaledBowReuse:
-// reuse*345/speed, the speed in whole points).
+// (attack/controller.go DoAttack): the next attack starts when the swing
+// finishes (ai/player.go PlayerAttack.FinishedAttack). A one-hit swing
+// finishes at its AttackInterval; a dual swing lands its two hits a
+// quarter of the attack time apart and finishes a quarter after the
+// second, each quarter whole milliseconds rounded down:
+// 3*floor(floor(ms/2)/2). A bow shot waits its reuse after it, scaled by
+// attack speed (scaledBowReuse: reuse*345/speed, the speed in whole
+// points).
 func swingInterval(p Profile) time.Duration {
 	d := AttackInterval(p.PAtkSpd)
+	if p.Dual {
+		d = 3 * (d / time.Millisecond / 2 / 2) * time.Millisecond
+	}
 	if p.BowReuse > 0 {
 		d += time.Duration(int64(p.BowReuse) * bowReuseSpeedBase / int64(max(int(p.PAtkSpd), 1)))
 	}
