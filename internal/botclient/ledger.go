@@ -58,6 +58,9 @@ type Ledger struct {
 	// highest first, then by id.
 	Items []LedgerItem
 	at    map[int32]int
+	// m is the travel map it was built from, read-only: its hunt orders
+	// read its drops and levels (Orders).
+	m *TravelMap
 }
 
 // LedgerItem is the demand of one item.
@@ -74,8 +77,16 @@ type LedgerItem struct {
 	// Worth is its demand worth a unit: the highest price posted for it,
 	// else its reference price; a recipe scroll's is the outstanding units
 	// of its product times the product's worth. It ranks and shows the
-	// demand: what a bot hunts it at is the price a buyer posted (D59).
+	// demand: what a bot hunts it at is the price a buyer posted (D59),
+	// Hunt.
 	Worth int64
+	// Hunt is its hunt worth a unit (D59, DH4): the highest price a buyer
+	// posted for it, a customer's demand piece's most, a workshop's want
+	// price, a project's or a ledger source's price (DH8) or a next-grade
+	// piece's pays; 0 for an item no buyer posts (one a craft chain or a
+	// scroll adds) and for a bought or crystallized one, which is never
+	// hunted. No persona's RecipeValueMax bounds it.
+	Hunt int64
 	// Recipe is the recipe that makes a crafted item, 0 for another.
 	Recipe int32
 	// Monsters are the NPC templates that drop or spoil it, by id.
@@ -309,8 +320,8 @@ type ledgerEntry struct {
 
 // rootDemand is the posted demand of one item.
 type rootDemand struct {
-	units, worth int64
-	customers    map[int32]bool
+	units, worth, hunt int64
+	customers          map[int32]bool
 }
 
 // buildLedger builds the ledger of in at now (docs/demand-hunts.md DH3).
@@ -354,7 +365,7 @@ func buildLedger(in *ledgerInput, ix *ledgerIndex, now time.Time) *Ledger {
 	b.book = slices.Sorted(maps.Keys(b.learned))
 
 	roots := make(map[int32]*rootDemand)
-	post := func(who, item int32, units, worth int64) {
+	post := func(who, item int32, units, worth, pays int64) {
 		if item == 0 || units <= 0 {
 			return
 		}
@@ -365,25 +376,29 @@ func buildLedger(in *ledgerInput, ix *ledgerIndex, now time.Time) *Ledger {
 		}
 		d.units += units
 		d.worth = max(d.worth, worth)
+		d.hunt = max(d.hunt, pays)
 		d.customers[who] = true
 	}
 	for _, d := range in.demand {
-		post(d.customer, d.item, int64(d.units), d.most)
+		post(d.customer, d.item, int64(d.units), d.most, d.most)
 	}
 	for _, w := range in.wants {
-		post(w.owner, w.item, int64(w.units), w.price)
+		post(w.owner, w.item, int64(w.units), w.price, w.price)
 	}
 	for _, w := range slices.Concat(in.projects, in.sources) {
-		post(w.owner, w.item, int64(w.units), w.price)
+		post(w.owner, w.item, int64(w.units), w.price, w.price)
 	}
 	for _, g := range in.grade {
-		post(g.customer, g.item, 1, g.most)
+		post(g.customer, g.item, 1, g.most, g.pays)
 	}
 	ids := slices.Sorted(maps.Keys(roots))
 	nets := make([]int64, len(ids))
 	for i, id := range ids {
 		d := roots[id]
 		e := b.entry(id, d.customers, d.worth)
+		if e.Source != SourceBought && e.Source != SourceCrystallized {
+			e.Hunt = d.hunt
+		}
 		e.Units += d.units
 		have := min(d.units, b.stock[id])
 		b.stock[id] -= have
@@ -473,7 +488,7 @@ func (b *ledgerBuild) expand(id int32, net int64, customers map[int32]bool, path
 
 // ledger is the build's result at now.
 func (b *ledgerBuild) ledger(now time.Time) *Ledger {
-	l := &Ledger{Built: now, Items: make([]LedgerItem, 0, len(b.items)), at: make(map[int32]int, len(b.items))}
+	l := &Ledger{Built: now, Items: make([]LedgerItem, 0, len(b.items)), at: make(map[int32]int, len(b.items)), m: b.ix.m}
 	for _, e := range b.items {
 		e.Customers = len(e.customers)
 		l.Items = append(l.Items, e.LedgerItem)

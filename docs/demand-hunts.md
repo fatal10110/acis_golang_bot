@@ -296,3 +296,57 @@ ledger and every reader takes that as empty.
   reach the ledger, and leave `workshopGear`, the crystallize skip and `askedShot` unchanged; a
   no-grade customer's D pieces do not stop crystallizing D gear.
 - `TestDemandRoute`: the route with a ledger, an empty registry and none.
+
+## DH4: hunt orders, restraint and the party drop share
+
+DH4 (#1057) prices the ledger for the hunters. It sends no packet and adds no flag or goroutine:
+the orders and hunt worth are read from the immutable `Ledger` the ledger goroutine publishes.
+
+- **Hunt worth** (`LedgerItem.Hunt`, D59). The highest price a buyer posted for a unit, kept apart
+  from `Worth` (which still ranks and shows the demand): a customer's demand piece's `most` (its
+  market cap), a workshop's want price (`min(recipeWorth, salePays)`, DH1), a project's price
+  (bounded by its adena, DH3) and a next-grade piece's `pays` (not its `most`). An item only a
+  craft chain or a missing recipe adds (its recipe scroll, its lacking materials) has none, nor a
+  bought or crystallized one. The ledger never applies a persona's `RecipeValueMax`.
+- **Hunt orders** (`Ledger.Orders(spots, level, spoils, open)`, `ledger_orders.go`). One order per
+  monster template that drops or spoils an item of hunt worth with units outstanding:
+  - `Drop` and `Spoiled`, a kill's worth without and with its SPOIL categories: per item, its
+    count a kill times `dropShare(level, monster)` capped by the units outstanding, times its hunt
+    worth, so an order's worth falls as its units fill and leaves with none outstanding;
+  - its spots, each with the template's share of the spot's spawns and the spot's `Event`.
+
+  Orders rank by `Worth(spoils)`: spoil worth counts only for a spoiler. The ledger is shared, so
+  it decides no access: `open` admits the spots, a brain by `spotOpen` (a Seven Signs spot only
+  for a member, `signsFarms`), an organizer by the candidate's `SignsEvents` (DH5). An order no
+  admitted spot holds is left out.
+- **Ledger hunting.** `huntWants` values the wants DH1's gate passes (`demandWants`: the sale
+  route, claims and room, finds, the cooldown) at their ledger hunt worth while units are
+  outstanding, times `demand_weight`, in place of the board's want price. Before the ledger's
+  first build a bot hunts no want; a new price reaches the hunters with the next build
+  (`demandGap`). Customer pieces join the gate in DH6.
+- **Restraint** (`restraint.go`, `party_restraint`). A healer or buffer member of a bot party, or
+  a member its order marks a non-hitter (`Order.NonHitter`), casts and hits nothing at a monster
+  whose level + 5 is below its own: the server pays drops and spoil by the highest attacker's
+  level (`HighestAttackerLevel`), and records no attacker for a heal or a buff.
+- **Party drop share** (`shareLevel`). While a bot leads its bot party, its spot values
+  (`spotWorth`, `huntValueBy`, `earnRate`) take `dropShare` at the highest level among itself
+  (unless its order marks it a non-hitter) and its members not under restraint; a solo bot's
+  values are unchanged. The leader tells a restrained member by its class (`mateRestrained`: a
+  Healer row or a class that buffs members, its kit no spoiler) under its own `party_restraint`;
+  it cannot read a member's order, so a member DH5 marks a non-hitter counts as a hitter: the
+  lower share is the safe guess. A player member is a hitter.
+
+### Tests
+
+- `TestLedgerHuntWorth`: hunt worth from each posted price, `pays` over `most`, none for a chain's
+  scroll and material or a bought item.
+- `TestLedgerOrders`: worth falls as listed units fill; spoil only for a spoiler; a level 37
+  attacker on level 24 monsters gets a tenth; the spots' shares and events; `open` admits.
+- `TestOrdersSevenSigns`: with the 1804 want, a Necropolis spoiler tops the ledger's orders on its
+  marked spot; a non-member admitting by `spotOpen` gets no marked spot, its top order the Turek
+  War Hound spot.
+- `TestDemandHuntLedger`: `huntWants` reads the want's ledger hunt worth: none before the first
+  build, a new price from the next build, none once stock supplies it.
+- `TestPartyDropShare`: hitters 27 and 37 on a level 24 monster give 0.1, hitter 27 and a
+  restrained healer or buffer 37 give 1, and the spot's worth a kill follows.
+- `TestRestraint*` (`restraint_test.go`, `restraint_farm_test.go`): the restraint rules.

@@ -34,7 +34,8 @@ func dhSpot(name string, x, npc int32, level int) datapack.Spot {
 // newDemandBrain is a Scavenger of level at the origin picking from spots,
 // selling its D-grade recipe scrolls (scrollSaleOn), the Turek spoiling the
 // scroll, the band toad worth 100 adena a kill, on a board whose workshop
-// wants one scroll at dhPrice.
+// wants one scroll at dhPrice, its ledger built (DH4: a bot hunts the want
+// at the ledger's hunt worth).
 func newDemandBrain(t *testing.T, level int32, spots ...datapack.Spot) *Brain {
 	t.Helper()
 	b := newSpotBrain(t, level, spots...)
@@ -55,9 +56,10 @@ func newDemandBrain(t *testing.T, level int32, spots ...datapack.Spot) *Brain {
 	m.killValues = map[int32]float64{dhBandMob: 100, dhTurek: 1}
 	b.persona.Workshop = WorkshopPolicy{}
 	b.persona.Project.SellScrolls, b.persona.Project.SellGrade = true, 1
-	r := NewStoreRegistry(nil, nil, 5, 150)
+	r := NewStoreRegistry(nil, m, 5, 150)
 	b.cfg.Market = r
 	r.setWants(dhWorkshop, []wantPiece{{item: dhScroll, units: 1, price: dhPrice}})
+	r.rebuildLedger(t0)
 	return b
 }
 
