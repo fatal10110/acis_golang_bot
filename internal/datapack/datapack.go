@@ -119,6 +119,7 @@ func Load(xmlDir string) (*Datapack, error) {
 	if err != nil {
 		return nil, err
 	}
+	armNPCs(npcs, items.Items)
 	skills, err := LoadSkills(filepath.Join(xmlDir, "skills"))
 	if err != nil {
 		return nil, err

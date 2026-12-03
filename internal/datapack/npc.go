@@ -31,6 +31,9 @@ type NPC struct {
 	// its clan to join the fight (the server's makesClanCalls and
 	// forEachClanMember, npc/clan.go); 0 for an NPC of no clan.
 	ClanRange int
+	// RightHand is the item template id in its right hand (rHand), 0 for
+	// none; Load resolves it into Combat.BowReuse.
+	RightHand int32
 	// Combat is what the NPC fights with.
 	Combat Combat
 	// Undead is whether its race is undead (the server's npc.RaceUndead):
@@ -100,6 +103,29 @@ type Combat struct {
 	AtkSpd, Crit float64
 	// STR to MEN are the six base stats.
 	STR, CON, DEX, INT, WIT, MEN int
+	// BowReuse is the reuse delay of the bow in the NPC's right hand, 0
+	// when it holds no bow: what the server waits out after each of its
+	// shots before attack speed scales it (npc/hostile_attack.go
+	// WeaponReuseDelay, attack/controller.go scaledBowReuse). Load sets
+	// it (armNPCs); LoadNPCs alone, with no item table, leaves it 0.
+	BowReuse time.Duration
+}
+
+// armNPCs sets the Combat.BowReuse of every NPC in npcs whose RightHand
+// is a bow in items. As the server's resolveHeld (npc/hostile_held.go)
+// arms an NPC only with a weapon template, an unknown id, or an armor or
+// etc item, leaves it unarmed: no bow reuse. A weapon of another kind has
+// none either.
+func armNPCs(npcs map[int32]NPC, items map[int32]Item) {
+	for id, n := range npcs {
+		if n.RightHand == 0 {
+			continue
+		}
+		if it, ok := items[n.RightHand]; ok && it.Type == "Weapon" && it.Kind == "BOW" {
+			n.Combat.BowReuse = it.Reuse
+			npcs[id] = n
+		}
+	}
 }
 
 type npcFile struct {
@@ -185,6 +211,7 @@ func buildNPC(el npcElement) (NPC, error) {
 		Exp:        a.floatDefault("exp", 0),
 		AggroRange: a.intDefault("aggroRange", 0),
 		RunSpeed:   a.floatDefault("runSpd", 0),
+		RightHand:  a.int32Default("rHand", 0),
 		Combat: Combat{
 			HP: a.floatDefault("hp", 0), PAtk: a.floatDefault("pAtk", 0), PDef: a.floatDefault("pDef", 0),
 			MAtk: a.floatDefault("mAtk", 0), MDef: a.floatDefault("mDef", 0),

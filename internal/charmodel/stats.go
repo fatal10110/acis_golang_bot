@@ -152,6 +152,7 @@ func BowReuse(worn []datapack.Item) time.Duration {
 // (npc/hostile_stats.go defaultBuiltin): an NPC wears no equipment
 // penalties and learns no passives the model knows. MaxMP and WeightLimit
 // are 0: the template's MP is not read and a monster carries nothing.
+// BowReuse is the reuse of the bow in its right hand (Combat.BowReuse).
 func Monster(n datapack.NPC) Profile {
 	s := n.Combat
 	lm := LevelMod(n.Level)
@@ -168,6 +169,7 @@ func Monster(n datapack.NPC) Profile {
 		PDef:     math.Trunc(s.PDef * lm),
 		MDef:     math.Trunc(positive(s.MDef) * MENBonus(s.MEN) * lm),
 		RunSpeed: math.Trunc(n.RunSpeed * DEXBonus(s.DEX)),
+		BowReuse: s.BowReuse,
 	}
 }
 
