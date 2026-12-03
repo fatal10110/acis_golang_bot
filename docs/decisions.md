@@ -395,7 +395,9 @@ decides in one place.
 **Amended 2026-12-02 (#1008).** The supervisor ranks the free bots by configurable weights (a
 weight per preset times a factor per role, the `party_weights` panel setting and `-party-weights`
 flag) instead of a preset filter; a bot is free only while its preset farms, and its preset's own
-schedule (a workshop's town spell, a store, a pvp trip) takes it out of the party.
+schedule (a workshop's town spell, a store, a pvp trip) takes it out of the party. A workshop
+that leads picks the party's spot by its hunt targets (its chains' shortfall materials and recipe
+scrolls) valued at the party's kill rate, within the band fit.
 
 **Source.** [`parties/`](parties/README.md). Approved 2026-11-25; swarm organizer 2026-11-26.
 
@@ -419,7 +421,10 @@ see each other.
 **Decision.** Items are looted in turn, the server splits adena, and a spoil stays with whoever
 swept it. Amended 2026-12-02 (#1008): a party that seats a workshop is formed finders keepers
 (loot rule 0), so the workshop can collect its crafting loot; a workshop never joins a party
-formed in turn. A party forms only from bots within 3 levels of each other and breaks when they drift
+formed in turn. In such a party the members other than the workshop leave every crafting-related
+drop (a recipe scroll, an ingredient of any recipe) on the ground and the workshop picks it up,
+unless it would take it past the half-speed band; what a member still gains of them it hands to the
+workshop by a trade at price 0 when the party ends or the workshop leaves. A party forms only from bots within 3 levels of each other and breaks when they drift
 more than 5 apart. Players in the party are not counted.
 
 **Why.** Experience falls once the party's level is more than 5 above the monster's, and no farming

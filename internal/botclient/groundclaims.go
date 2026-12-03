@@ -15,10 +15,11 @@ const lootClaimFor = 15 * time.Second
 // two of them chase one item (#435); every bot of the process shares one.
 // Bots of other processes are left to the server, which gives a contested
 // item to the first pick-up (network/pickup.go, ground.Claim) and answers
-// the others with ActionFailed. mu owns claims.
+// the others with ActionFailed. mu owns claims and k.
 type GroundClaims struct {
 	mu     sync.Mutex
 	claims map[int32]groundClaim
+	k      keeperClaims
 }
 
 // groundClaim is bot's claim on an item, held until until.
@@ -70,4 +71,121 @@ func (c *GroundClaims) drop(id int32) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	delete(c.claims, id)
+}
+
+// The workshop's crafting loot in a finders keepers party (partyloot.go,
+// #1008): GroundClaims routes a crafting-related drop to the party's
+// workshop. keepers are the workshops of the process that collect it, each
+// until its lease runs out (lootClaimFor after its last keep); left are the
+// items a keeper gave up, too heavy for it (keeperFits), so its mates take
+// them as before; gives are the members of the process handing the
+// crafting items they hold to a keeper, by the giver's object id.
+type keeperClaims struct {
+	keepers map[int32]time.Time
+	left    map[int32]time.Time
+	gives   map[int32]craftGiveClaim
+}
+
+// craftGiveClaim is a member's hand-over to keeper to, open until until.
+type craftGiveClaim struct {
+	to    int32
+	until time.Time
+}
+
+// keep marks bot a keeper until lootClaimFor after now.
+func (c *GroundClaims) keep(bot int32, now time.Time) {
+	if c == nil {
+		return
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.k.keepers == nil {
+		c.k.keepers = make(map[int32]time.Time)
+	}
+	maps.DeleteFunc(c.k.keepers, func(_ int32, until time.Time) bool { return !now.Before(until) })
+	c.k.keepers[bot] = now.Add(lootClaimFor)
+}
+
+// unkeep ends bot's keeper lease.
+func (c *GroundClaims) unkeep(bot int32) {
+	if c == nil {
+		return
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	delete(c.k.keepers, bot)
+}
+
+// keeper reports whether bot is a keeper at now.
+func (c *GroundClaims) keeper(bot int32, now time.Time) bool {
+	if c == nil {
+		return false
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	until, ok := c.k.keepers[bot]
+	return ok && now.Before(until)
+}
+
+// leave marks item id given up by its keeper until lootClaimFor after now:
+// the members pick it up.
+func (c *GroundClaims) leave(id int32, now time.Time) {
+	if c == nil {
+		return
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.k.left == nil {
+		c.k.left = make(map[int32]time.Time)
+	}
+	maps.DeleteFunc(c.k.left, func(_ int32, until time.Time) bool { return !now.Before(until) })
+	c.k.left[id] = now.Add(lootClaimFor)
+}
+
+// left reports whether a keeper gave item id up at now.
+func (c *GroundClaims) left(id int32, now time.Time) bool {
+	if c == nil {
+		return false
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	until, ok := c.k.left[id]
+	return ok && now.Before(until)
+}
+
+// give opens bot's hand-over to keeper to until until.
+func (c *GroundClaims) give(bot, to int32, until time.Time) {
+	if c == nil {
+		return
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.k.gives == nil {
+		c.k.gives = make(map[int32]craftGiveClaim)
+	}
+	c.k.gives[bot] = craftGiveClaim{to: to, until: until}
+}
+
+// endGive ends bot's hand-over.
+func (c *GroundClaims) endGive(bot int32) {
+	if c == nil {
+		return
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	delete(c.k.gives, bot)
+}
+
+// giving is the keeper bot hands its crafting items to at now, 0 for none.
+func (c *GroundClaims) giving(bot int32, now time.Time) int32 {
+	if c == nil {
+		return 0
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	g, ok := c.k.gives[bot]
+	if !ok || !now.Before(g.until) {
+		return 0
+	}
+	return g.to
 }

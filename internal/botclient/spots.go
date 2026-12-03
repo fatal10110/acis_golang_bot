@@ -805,13 +805,14 @@ func (b *Brain) claimSpot(cands []spotCand, now time.Time, here *navPoint) {
 // claimOrder is the order claimSpot claims cands in at now, their indexes:
 // an undead hunter's undead spots (undeadSpots) first, then for a leader of
 // a wide band (leadsWide) the exp an hour the party earns there
-// (partyExpRates, #1007), then the spot value (huntValues: the adena an hour
-// and the hunt, #980), then the walk (with none of them the walk's alone),
-// the n within MaxTravel in straight line before those beyond.
+// (partyExpRates, #1007) unless a workshop leader's hunt ranks them
+// (huntLeads, #1008), then the spot value (claimHunt: the adena an hour and
+// the hunt, #980), then the walk (with none of them the walk's alone), the
+// n within MaxTravel in straight line before those beyond.
 func (b *Brain) claimOrder(cands []spotCand, now time.Time) (order []int, n int) {
-	hunt, undead := b.huntValues(cands), b.undeadSpots(cands)
+	hunt, undead := b.claimHunt(cands, now), b.undeadSpots(cands)
 	var exp map[int]float64
-	if b.leadsWide() {
+	if b.leadsWide() && !b.huntLeads(hunt) {
 		exp = b.partyExpRates(cands, now)
 	}
 	slices.SortStableFunc(cands, func(x, y spotCand) int {
