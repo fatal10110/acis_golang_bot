@@ -50,6 +50,9 @@ type Registry struct {
 	last atomic.Pointer[Snapshot]
 	// navCache reads the nav cache's counts (SetNavCache); nil: none.
 	navCache atomic.Pointer[func() NavCache]
+	// marketBoard reads the market board's gauges (SetMarketBoard); nil:
+	// none.
+	marketBoard atomic.Pointer[func() MarketBoard]
 }
 
 // NewRegistry returns a registry that counts hits of the named decision

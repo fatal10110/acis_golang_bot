@@ -60,13 +60,15 @@ func CheckAddr(addr string) error {
 	return nil
 }
 
-// Handler serves the registry's latest collection as "bots" and the Go
-// runtime's memory statistics as "memstats" at VarsPath, in expvar's
+// Handler serves the registry's latest collection as "bots", the market
+// board's gauges as "market" (SetMarketBoard, read at each request) and the
+// Go runtime's memory statistics as "memstats" at VarsPath, in expvar's
 // format. It uses a private expvar.Map: the process-wide expvar variables
 // (cmdline holds the flags, the account prefix among them) are not served.
 func Handler(r *Registry) http.Handler {
 	vars := new(expvar.Map)
 	vars.Set("bots", expvar.Func(func() any { return r.Last() }))
+	vars.Set("market", expvar.Func(func() any { return r.marketGauges() }))
 	vars.Set("memstats", expvar.Func(func() any {
 		var m runtime.MemStats
 		runtime.ReadMemStats(&m)

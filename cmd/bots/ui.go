@@ -387,6 +387,7 @@ func playUI(ctx context.Context, o uiOptions, stderr io.Writer) error {
 	if n := runner.shared.nav; n != nil {
 		n.ReportCache(metrics)
 	}
+	reportMarket(metrics, runner.shared.stores, clock)
 	// The panel's bots form bot parties (D25): the organizer plans them
 	// every botregistry.PartyTick, on the band and spread the start runs
 	// with; the supervisor owns its copy of the policy (SetSettings).
@@ -414,6 +415,7 @@ func playUI(ctx context.Context, o uiOptions, stderr io.Writer) error {
 		Metrics:    metrics,
 		Presets:    offeredPresets(o.datapack, runner.shared.nav != nil),
 		Spots:      runner.shared.spots,
+		Stores:     runner.shared.stores,
 		Catalog:    catalog,
 		Logs:       ring,
 		Log:        log,

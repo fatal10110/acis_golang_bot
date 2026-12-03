@@ -744,6 +744,10 @@ percent a kill, category × drop chance; six at most, the likeliest first). The 
 renders them in a "Workshop" section: the book ("empty" with no recipe) and one row per missing
 scroll.
 
+The board itself shows at `GET /api/market`, and the workshop part adds each target's
+`recipe_worth` and the workshop's hunt wants and hunt targets (DH2,
+[demand hunts](demand-hunts.md#dh2-the-panel-and-metrics)).
+
 ## Owner questions
 
 All answered **as recommended** (owner, 2026-11-29, D57); the design above already assumes each

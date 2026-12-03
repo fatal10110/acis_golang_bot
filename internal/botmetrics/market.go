@@ -112,3 +112,27 @@ func (b *Bot) MarketPeek() {
 		b.market.peeks.Add(1)
 	}
 }
+
+// MarketBoard is the market board's gauges (DH2, docs/demand-hunts.md): the
+// items the customers demand and the customers with any demand, the
+// workshops' wants by workshop and item (DH1) and the bots' claims on them.
+type MarketBoard struct {
+	DemandItems     int `json:"demand_items"`
+	DemandCustomers int `json:"demand_customers"`
+	WorkshopWants   int `json:"workshop_wants"`
+	WantClaims      int `json:"want_claims"`
+}
+
+// SetMarketBoard makes Handler serve the market board's gauges read from
+// read, which must be safe for concurrent use. Without it they stay zero.
+func (r *Registry) SetMarketBoard(read func() MarketBoard) {
+	r.marketBoard.Store(&read)
+}
+
+// marketGauges are the market board's gauges, zero without a source.
+func (r *Registry) marketGauges() MarketBoard {
+	if read := r.marketBoard.Load(); read != nil {
+		return (*read)()
+	}
+	return MarketBoard{}
+}

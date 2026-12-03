@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/fatal10110/acis_golang_bot/internal/botclient"
+	"github.com/fatal10110/acis_golang_bot/internal/botmetrics"
 )
 
 // defaultStoreBudget is a merchant's -store-budget when none is given.
@@ -90,4 +91,19 @@ func (o storeOptions) registry(travel *botclient.TravelMap, log *slog.Logger) *b
 	towns := travel.Towns()
 	log.Info("store towns", "towns", len(towns), "per_town", o.perTown)
 	return botclient.NewStoreRegistry(towns, o.perTown, int32(o.spacing))
+}
+
+// reportMarket makes metrics serve the market board's gauges of stores
+// (DH2), read from one board snapshot at clock's time on each request of
+// the metrics endpoint; nothing without a registry, whose gauges stay zero.
+func reportMarket(metrics *botmetrics.Registry, stores *botclient.StoreRegistry, clock botclient.Clock) {
+	if stores == nil {
+		return
+	}
+	metrics.SetMarketBoard(func() botmetrics.MarketBoard { return marketGauges(stores.MarketReport(clock.Now())) })
+}
+
+// marketGauges are the market board gauges of rep.
+func marketGauges(rep botclient.MarketReport) botmetrics.MarketBoard {
+	return botmetrics.MarketBoard{DemandItems: len(rep.Demand), DemandCustomers: rep.Customers, WorkshopWants: rep.WantPieces, WantClaims: rep.Claims}
 }
