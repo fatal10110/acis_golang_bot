@@ -37,7 +37,7 @@ Environment variables only, each a value or a path, never a secret:
 | `BOT_E2E_GM_FILE` | GM file, or a list of them (`:` between, `;` on Windows): pins the run's GM pool, which then never mints | unset: the run mints its GMs, rooted in every `gm`, `gm2`, ... of the primary checkout's `.e2e/` |
 | `BOT_E2E_PREFIX` | account prefix; refused when it overlaps `hz` or the owner's `bots ui` panel prefix | `e2e` |
 | `BOT_E2E_ALLOWLISTED` | `1`: no login spacing | unset |
-| `BOT_E2E_DATAPACK` | local datapack XML directory (the panel's `town` preset) | none |
+| `BOT_E2E_DATAPACK` | local datapack XML directory (the panel's `town` preset): the server's own, `aCis_datapack/data/xml` of the server checkout, whose custom spawns (the class master, `spawnlist/custom_classmaster.xml`) the upstream datapack lacks (#1026) | none |
 | `BOT_E2E_ALLOW_LOGINFAIL` | `1`: run the wrong-password scenario | unset |
 | `BOT_E2E_GEODATA` | geodata region directory the caches were built from (docs/home.md, section 3) | none: every whole-bot scenario skips |
 | `BOT_E2E_GEOENGINE` | local copy of the server's `geoengine.properties` | none |
@@ -57,7 +57,7 @@ linked worktree reads the primary checkout's `.e2e/`.
 ## Running
 
 ```bash
-BOT_E2E_LOGIN=l2-login.iterharbor.com:2106 BOT_E2E_DATAPACK=/path/to/aCis_datapack/data/xml make e2e-live
+BOT_E2E_LOGIN=l2-login.iterharbor.com:2106 BOT_E2E_DATAPACK=/path/to/acis_golang/aCis_datapack/data/xml make e2e-live
 BOT_E2E_LOGIN=l2-login.iterharbor.com:2106 make e2e-live-loginfail   # alone: it trips the breaker
 ```
 

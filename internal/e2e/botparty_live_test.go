@@ -3,12 +3,14 @@ package e2e
 import (
 	"context"
 	"fmt"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/fatal10110/acis_golang_bot/internal/botclient"
+	"github.com/fatal10110/acis_golang_bot/internal/datapack"
 )
 
 // The bot-party scenarios (docs/parties/e2e.md, #392): bots handed their
@@ -267,6 +269,7 @@ func TestLiveBotPartyRaise(t *testing.T) {
 	tg := Live(t, NeedGM, NeedDatapack)
 	alone(t, &townNPCs)
 	ctx := scenarioCtx(t, 25*time.Minute)
+	needSpawn(t, tg, classMaster)
 	travel := travelMap(t, tg)
 	gm := enterGM(t, ctx, tg)
 
@@ -333,6 +336,27 @@ func TestLiveBotPartyRaise(t *testing.T) {
 		t.Fatalf("%s revived, but %s never cast Resurrection on it", leader.name, cleric.name)
 	}
 	t.Logf("%s raised %s", cleric.name, leader.name)
+}
+
+// needSpawn fails t at once unless the datapack the travel map reads
+// (BOT_E2E_DATAPACK) spawns npc. The class master stands only in the
+// server's own datapack (spawnlist/custom_classmaster.xml, acis_golang
+// #5452): read from another one, the travel map holds no spawn of it, and
+// a bot whose master is out of sight never starts the walk there, staying
+// on rule "follow" until the class change's bound (#1026).
+func needSpawn(t *testing.T, tg *Target, npc int32) {
+	t.Helper()
+	dir := tg.Config().Datapack
+	sl, err := datapack.LoadSpawnlist(filepath.Join(dir, "spawnlist"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, mk := range sl.Makers {
+		if mk.Event == "" && slices.ContainsFunc(mk.Spawns, func(sp datapack.Spawn) bool { return sp.NPCID == npc }) {
+			return
+		}
+	}
+	t.Fatalf("BOT_E2E_DATAPACK %s spawns no npc %d: point it at the server's own datapack (aCis_datapack/data/xml of the server checkout), which ships the custom spawns", dir, npc)
 }
 
 // TestLiveBotPartyPlayers has a plain player, its name carrying the bot

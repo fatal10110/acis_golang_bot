@@ -148,6 +148,8 @@ type workshopCycle struct {
 	planned bool
 	// hunt is the hunt's shortfall, cached (huntShortfall).
 	hunt huntLacks
+	// targets are the published hunt targets, cached (huntTargets).
+	targets huntTargets
 	// scrolls maps each recipe scroll template to the recipes it teaches,
 	// built on first use.
 	scrolls map[int32][]int32
