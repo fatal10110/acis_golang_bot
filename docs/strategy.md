@@ -217,7 +217,12 @@ of target `UNDEAD` on any other living target (`cast_rejection.go` `undeadCastRe
 spot, party and gear models never price an undead step (`killAttack`), and the PvP order leaves
 it out. They price a physical step with the melee hits that fit in its reuse (#1000): the rotation
 ends in melee, so the bot swings while the skill is on reuse. An archer's hits, plain or in a
-skill's reuse, each wait the bow's scaled reuse after their attack time (#1018).
+skill's reuse, each wait the bow's scaled reuse after their attack time (#1018). So does a
+monster's shot when its template's right hand (`rHand`) is a bow (#1035, `npc/hostile_held.go`
+resolveHeld, `hostile_attack.go` WeaponReuseDelay): the bot dies to it slower. Of the shipped
+spots, 400 of 6380 hold one of 55 bow monsters (reuse 820 or 1500 ms; the Lizardspear, item
+2507, is a bow of no reuse); no spot fit moves for a Warrior at 20, a Gladiator at 40 and 60 or a
+Hawkeye at 40, the mean time to die rising about 1% (`TestBowMonsterSpotFits`).
 
 Column 5: a sustain skill cast on the enemy (Drain Health, Vampiric Touch, Life Drain) is a step
 ranked first among the attacks while its `S<` gate passes; it does not use up the opener. A
