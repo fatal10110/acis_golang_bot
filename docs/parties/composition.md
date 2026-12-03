@@ -115,7 +115,11 @@ within `Band` of one another (a leader at 20 with a healer at 17 takes a third f
    the same order, each seat the nearest free healer still left, up to `MaxSize`: at the default
    `Size` 3 it is the party's fourth member, and with the healer every party holds, its second
    healer (or third, after a healer third). Support thirds and healerless Damage candidates keep
-   their step-2 priority, and a healer left out farms solo by today's rules until #996.
+   their step-2 priority. A healer left out farms solo (#996): on a spot that is not undead it
+   must last its pack 4.0 times as long as a kill takes (`marginSoloHealer`, one step past the
+   healer rows' glass cannon 3.0), on an undead spot its row's margin holds, and with no spot of its
+   level that fits it claims the highest lower-level spot that does (`fitMargin`, `claimLower`)
+   rather than hold in town or wait for a party. A persona's `Spots.Margin` replaces the widening.
 4. *Healers to another town* (#977 rule 3, #995): a free healer no party of its town fits
    (`WhySeatNone` so far) joins a healerless Damage candidate still free in another town whose
    gatekeeper trip and way back its adena pays (`Candidate.PaidTowns`, from `Status.PaidTowns`:

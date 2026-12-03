@@ -15,7 +15,15 @@ const (
 	marginTank        = 1.5
 	marginNormal      = 2.0
 	marginGlassCannon = 3.0
+	// marginSoloHealer is a support healer's margin in no party on a spot
+	// that is not undead (fitMargin, owner decision on #996): one step past
+	// glass cannon.
+	marginSoloHealer = 4.0
 )
+
+// presetSupport is the support preset's name (BotConfig.Preset, cmd/bots
+// presets, botparty.PresetSupport).
+const presetSupport = "support"
 
 // damageSkillTypes are the skill types whose power is damage to the target:
 // the rotation steps the spot fit may kill with (spotAttack).
@@ -68,18 +76,44 @@ func (b *Brain) packFits(s *datapack.Spot, now time.Time) bool {
 	return !ok || die >= margin*kill
 }
 
-// packOdds are packFits's terms: the bot's margin (spotMargin) and its
+// packOdds are packFits's terms: the bot's margin at s (fitMargin) and its
 // packFight with the crew present at now; not ok with no margin or nothing
 // to judge by.
 func (b *Brain) packOdds(s *datapack.Spot, now time.Time) (margin, kill, die float64, ok bool) {
 	bd := b.build()
-	margin = b.spotMargin(&bd)
+	margin = b.fitMargin(&bd, s)
 	if margin <= 0 {
 		return 0, 0, 0, false
 	}
 	c := b.partyCrew(now)
 	kill, die, ok = b.packFight(s, &bd, margin, &c)
 	return margin, kill, die, ok
+}
+
+// fitMargin is the margin the bot fits spot s by (packOdds): its row's
+// (spotMargin), widened to marginSoloHealer for a support healer in no
+// party (soloSupportHealer) on a spot that is not undead (undeadSpot). The
+// healer no party seats farms solo only where its kit clears the spot by
+// the wider margin, or on the undead spots its row's margin fits (owner
+// decisions on #977 and #996); with none of its level it falls back to the
+// lower spots that do (claimLower, lowerFits). A persona's
+// SpotPolicy.Margin replaces the widening as it replaces the row's, and a
+// row without a margin leaves the model off.
+func (b *Brain) fitMargin(bd *Build, s *datapack.Spot) float64 {
+	m := b.spotMargin(bd)
+	if m <= 0 || b.persona.Spots.Margin != 0 || !b.soloSupportHealer() || b.cfg.Travel.undeadSpot(s) {
+		return m
+	}
+	return max(m, marginSoloHealer)
+}
+
+// soloSupportHealer reports whether the bot is a healer the party
+// organizer seats (botparty Candidate.healer) in no party: it plays the
+// support preset on a healer row whose heal it knows (rowHeals: a human,
+// elven or dark mystic from 7, the Cleric, Elven Oracle and Shillien Oracle
+// lines, an Orc Shaman or Warcryer from 20).
+func (b *Brain) soloSupportHealer() bool {
+	return b.cfg.preset == presetSupport && !b.world.Party.In() && rowHeals(b.world.Self.ClassID, b.world.Skills)
 }
 
 // packFight is how long, in seconds, the bot takes to kill one of s's monsters and how
