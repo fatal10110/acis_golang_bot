@@ -333,7 +333,11 @@ a tank with Holy Blessing known (gearRole).
   turns the model's bow pick: the Akat Long Bow (P.Atk 316, speed 227, reuse 820 ms) shoots every
   3448 ms against the Crystallized Ice Bow's (220, 293, 1500 ms) 3472 ms, so the long bow now
   ranks first in either target, where the fast bow ranked first against the reference monster
-  (`TestRowArcherSetsArmed`, `TestArcherBowKinds`).
+  (`TestRowArcherSetsArmed`, `TestArcherBowKinds`). Their spot fits, in Plated Leather against the
+  391 shipped spots of the level 40 window: the reuse slows the mean kill from about 8 s to 13-14 s
+  with the Ice Bow and to 12-13 s with the Akat. HK and SR keep their 237 fitting spots with the
+  Akat and lose one Innadril spot with the Ice Bow; PR goes from 236 to 230 with the Akat and to 207
+  with the Ice Bow, the spots it drops all in Innadril, Oren and Dion (`TestArcherSpotFits`).
 - TH, PW, AW, Plated Leather or Mithril Light (#983, owner option c: teach the model, keep the
   winner). The model prices TH and PW's first damage step at 40, Deadly Blow (power 1176,
   `baseLandRate` 200, no `baseCritRate`), as a blow: its landing roll on DEX and its damage on P.Atk
