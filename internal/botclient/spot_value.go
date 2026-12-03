@@ -3,8 +3,8 @@ package botclient
 import "slices"
 
 // spotWorth is what a kill at a spot is worth in adena, averaged over its
-// monsters by their spawn totals and cut by the level penalty a bot of the
-// cache's level takes (dropShare): drop by the DROP and CURRENCY categories
+// monsters by their spawn totals and cut by the level penalty a kill by the
+// cache's level takes (dropShare at shareLevel): drop by the DROP and CURRENCY categories
 // (TravelMap.killValues), spoil by the SPOIL ones on a spoiled kill
 // (TravelMap.spoilValues), by monster level, as spoilKill weighs a Spoil
 // cast's chance by it. n is the spot's spawn total.
@@ -20,17 +20,18 @@ type mobWorth struct {
 }
 
 // spotWorths caches the spots' worth a kill (spotWorth) by spot index for
-// the bot's level: a spot is priced once a level, so a pick walks no drop
-// table (huntValues, #980). Owned by the brain goroutine.
+// the drop share's level (shareLevel): a spot is priced once a level, so a
+// pick walks no drop table (huntValues, #980). Owned by the brain goroutine.
 type spotWorths struct {
 	level int
 	spots map[int]spotWorth
 }
 
-// spotWorth is spot i's worth a kill at the bot's level, from the cache
-// (spotWorths), which a change of level empties.
+// spotWorth is spot i's worth a kill at the drop share's level
+// (shareLevel), from the cache (spotWorths), which a change of that level
+// empties.
 func (b *Brain) spotWorth(i int) spotWorth {
-	c, level := &b.spot.worth, int(b.world.Self.Level)
+	c, level := &b.spot.worth, b.shareLevel()
 	if c.spots == nil || c.level != level {
 		*c = spotWorths{level: level, spots: make(map[int]spotWorth)}
 	}

@@ -88,7 +88,7 @@ func TestLedgerBuild(t *testing.T) {
 			name: "Soulshot D, no learned workshop",
 			in:   ledgerInput{marketView: threeCustomers},
 			want: []LedgerItem{
-				{Item: soulshotD, Source: SourceCrafted, Customers: 3, Units: 468, Outstanding: 468, Worth: 15, Recipe: 20},
+				{Item: soulshotD, Source: SourceCrafted, Customers: 3, Units: 468, Outstanding: 468, Worth: 15, Hunt: 15, Recipe: 20},
 				scrollRow(468 * 15), soulOreRow(9), crystalRow(3),
 			},
 		},
@@ -100,7 +100,7 @@ func TestLedgerBuild(t *testing.T) {
 				listings: []marketListing{{owner: 50, sell: []marketSellRow{{item: soulshotD, count: 100, price: 12}}}},
 			}},
 			want: []LedgerItem{
-				{Item: soulshotD, Source: SourceCrafted, Customers: 3, Units: 468, Supply: 100, Outstanding: 368, Worth: 15, Recipe: 20},
+				{Item: soulshotD, Source: SourceCrafted, Customers: 3, Units: 468, Supply: 100, Outstanding: 368, Worth: 15, Hunt: 15, Recipe: 20},
 				scrollRow(368 * 15), soulOreRow(9), crystalRow(3),
 			},
 		},
@@ -117,7 +117,7 @@ func TestLedgerBuild(t *testing.T) {
 				stock: map[int32]int64{soulshotD: 50},
 			},
 			want: []LedgerItem{
-				{Item: soulshotD, Source: SourceCrafted, Customers: 3, Units: 468, Supply: 51, Outstanding: 417, Worth: 15, Recipe: 20},
+				{Item: soulshotD, Source: SourceCrafted, Customers: 3, Units: 468, Supply: 51, Outstanding: 417, Worth: 15, Hunt: 15, Recipe: 20},
 				soulOreRow(9), crystalRow(3),
 			},
 		},
@@ -133,7 +133,7 @@ func TestLedgerBuild(t *testing.T) {
 				stock: map[int32]int64{ldProduct: 1, ldMatA: 4},
 			},
 			want: []LedgerItem{
-				{Item: ldProduct, Source: SourceCrafted, Customers: 1, Units: 3, Supply: 1, Outstanding: 2, Worth: 1000, Recipe: ldRecipe},
+				{Item: ldProduct, Source: SourceCrafted, Customers: 1, Units: 3, Supply: 1, Outstanding: 2, Worth: 1000, Hunt: 1000, Recipe: ldRecipe},
 				{Item: ldMatB, Source: SourceDropped, Customers: 1, Units: 2, Outstanding: 2, Worth: 70, Monsters: []int32{ldDropNPC}},
 			},
 		},
@@ -142,7 +142,7 @@ func TestLedgerBuild(t *testing.T) {
 			name: "drop-only set piece",
 			in:   ledgerInput{grade: []marketGrade{{customer: 7, gradePiece: gradePiece{item: ldSetLegs, most: 20000, pays: 5000}}}},
 			want: []LedgerItem{
-				{Item: ldSetLegs, Source: SourceDropped, Customers: 1, Units: 1, Outstanding: 1, Worth: 20000, Monsters: []int32{ldOrcNPC, ldBugNPC}},
+				{Item: ldSetLegs, Source: SourceDropped, Customers: 1, Units: 1, Outstanding: 1, Worth: 20000, Hunt: 5000, Monsters: []int32{ldOrcNPC, ldBugNPC}},
 			},
 		},
 		{
@@ -150,7 +150,7 @@ func TestLedgerBuild(t *testing.T) {
 			name: "cycle",
 			in:   ledgerInput{marketView: marketView{demand: []marketDemand{{customer: 1, demandPiece: demandPiece{item: ldCycleX, most: 300, units: 1}}}}},
 			want: []LedgerItem{
-				{Item: ldCycleX, Source: SourceCrafted, Customers: 1, Units: 1, Outstanding: 1, Worth: 300, Recipe: ldRecipeX},
+				{Item: ldCycleX, Source: SourceCrafted, Customers: 1, Units: 1, Outstanding: 1, Worth: 300, Hunt: 300, Recipe: ldRecipeX},
 				{Item: ldScrollX, Source: SourceNone, Customers: 1, Units: 1, Outstanding: 1, Worth: 300},
 				{Item: ldCycleY, Source: SourceCrafted, Customers: 1, Units: 1, Outstanding: 1, Worth: 200, Recipe: ldRecipeY},
 				{Item: ldScrollY, Source: SourceNone, Customers: 1, Units: 1, Outstanding: 1, Worth: 200},
@@ -165,7 +165,7 @@ func TestLedgerBuild(t *testing.T) {
 				projects:   []marketWant{{owner: 8, wantPiece: wantPiece{item: ldMatB, units: 4}}},
 			},
 			want: []LedgerItem{
-				{Item: ldMatB, Source: SourceDropped, Customers: 2, Units: 5, Outstanding: 5, Worth: 90, Monsters: []int32{ldDropNPC}},
+				{Item: ldMatB, Source: SourceDropped, Customers: 2, Units: 5, Outstanding: 5, Worth: 90, Hunt: 90, Monsters: []int32{ldDropNPC}},
 			},
 		},
 		{name: "empty board"},

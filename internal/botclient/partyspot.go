@@ -3,9 +3,11 @@ package botclient
 import (
 	"fmt"
 	"math"
+	"slices"
 	"strconv"
 	"time"
 
+	"github.com/fatal10110/acis_golang_bot/internal/charmodel"
 	"github.com/fatal10110/acis_golang_bot/internal/datapack"
 )
 
@@ -117,6 +119,59 @@ func (b *Brain) botLevels() (lo, hi int, ok bool) {
 		}
 	}
 	return lo, hi, ok
+}
+
+// shareLevel is the level whose drop share (dropShare) the bot's spot
+// values take (spotWorth, huntValueBy, earnRate): the server pays a kill's
+// drops and spoil by its highest attacker's level (HighestAttackerLevel),
+// and a member under restraint never attacks a monster it outlevels by more
+// than restraintGap (D59). So while the bot leads its bot party it is the
+// highest level among the bot, unless its own order marks it a non-hitter,
+// and its members not under restraint (mateRestrained), a player member
+// counting as a hitter; the bot's own level when that leaves none and for
+// a bot leading no bot party: a solo value is unchanged.
+func (b *Brain) shareLevel() int {
+	own := int(b.world.Self.Level)
+	if !b.leadsBotParty() {
+		return own
+	}
+	slot := b.cfg.link.party
+	hi := 0
+	if !slot.NonHitter || !b.persona.Party.Restrain {
+		hi = own
+	}
+	for _, m := range b.world.Party.Members {
+		if !slotNames(slot, m.Name) || !b.mateRestrained(m) {
+			hi = max(hi, int(m.Level))
+		}
+	}
+	if hi == 0 {
+		return own
+	}
+	return hi
+}
+
+// mateRestrained reports whether bot member m of the party the bot leads
+// is under restraint (underRestraint) as the leader can tell it from the
+// member's class, its persona and order unread: a Healer row (partyHealer)
+// or a class whose kit buffs other members (classBuffs), whose kit has no
+// Spoil step (a spoiler hits), while the bot's own Persona.Party.Restrain,
+// the persona default, stands for the member's. A member its order marks a
+// non-hitter (DH5) the leader cannot see, so it counts as a hitter: the
+// lower share is the safe guess.
+func (b *Brain) mateRestrained(m *PartyMate) bool {
+	if !b.persona.Party.Restrain {
+		return false
+	}
+	kit, ok := professionKit(m.ClassID)
+	if base, isBase := datapack.BaseClass(m.ClassID); !ok && isBase {
+		kit = lineKits[base]
+	}
+	if slices.ContainsFunc(kit.Rotation, func(st Step) bool { return st.Spoil }) {
+		return false
+	}
+	row, ok := charmodel.ClassRow(m.ClassID, false)
+	return ok && row.Archetype() == charmodel.Healer || len(classBuffs(m.ClassID, m.Level)) > 0
 }
 
 // fitBand is the levels a spot must fit (SpotPolicy.fitsBand): those of the

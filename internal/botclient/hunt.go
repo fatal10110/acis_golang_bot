@@ -185,9 +185,11 @@ func spoilLands(magic, depend, killer, mob int) float64 {
 // reference price, all by HuntWeight; and for any preset the open recipe
 // project's drop-only ingredients (projectSession.hunt) at their reference
 // price by ProjectHuntWeight; and for a bot with a scroll sale route the
-// workshops' scroll wants on the board (demandWants, DH1) at their highest
-// price by DemandSettings.Weight. An item wanted twice counts at its higher
-// worth. Nil for none.
+// workshops' scroll wants it may hunt (demandWants, DH1: its sale route,
+// claims and finds) at their hunt worth on the ledger, the price a buyer
+// posted while units are outstanding (Ledger.huntWorth, DH4), by
+// DemandSettings.Weight: none before the ledger's first build. An item
+// wanted twice counts at its higher worth. Nil for none.
 func (b *Brain) huntWants() map[int32]float64 {
 	m, p := b.cfg.Travel, &b.persona.Spots
 	if m == nil {
@@ -219,9 +221,9 @@ func (b *Brain) huntWants() map[int32]float64 {
 		}
 	}
 	if wants := b.demandWants(b.clock.Now()); len(wants) > 0 {
-		w := b.demandSettings().Weight
-		for id, price := range wants {
-			add(id, float64(price)*w)
+		l, w := b.cfg.Market.Ledger(), b.demandSettings().Weight
+		for id := range wants {
+			add(id, float64(l.huntWorth(id))*w)
 		}
 	}
 	return want
@@ -406,6 +408,7 @@ func (b *Brain) huntValue(i int, want map[int32]float64) float64 {
 func (b *Brain) huntValueBy(i int, want map[int32]float64, kill func(*datapack.Spot) (float64, bool)) float64 {
 	s, m := &b.cfg.Spots.spots[i], b.cfg.Travel
 	level, hw := int(b.world.Self.Level), max(b.persona.Spots.HuntWeight, 0)
+	share := b.shareLevel()
 	cast, spoils := b.spoilsKills()
 	w := b.spotWorth(i)
 	if w.n == 0 {
@@ -420,7 +423,7 @@ func (b *Brain) huntValueBy(i int, want map[int32]float64, kill func(*datapack.S
 	}
 	if len(want) > 0 {
 		for _, mob := range s.Monsters {
-			c := float64(mob.Count) / w.n * dropShare(level, mob.Level)
+			c := float64(mob.Count) / w.n * dropShare(share, mob.Level)
 			for _, d := range m.drops[mob.NPCID] {
 				x := want[d.item] - hw*sellValue(d.item, m.prices)
 				switch {

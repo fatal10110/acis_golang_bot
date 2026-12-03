@@ -81,7 +81,7 @@ func dropShare(killer, mob int) float64 {
 
 // earnRate is the adena an hour the bot earns farming s by its earning
 // mode's survival bound (earnMargin): the worth of a kill (killValues, cut
-// by dropShare) averaged over s's monsters by their spawn totals, over its
+// by dropShare at shareLevel) averaged over s's monsters by their spawn totals, over its
 // mean kill time (packFight over every monster, aggressive or not). Not ok
 // when the bot cannot last a kill there, packFight cannot judge it (stats
 // not in, an unpriced caster) or no travel map prices its drops. The spawn
@@ -96,7 +96,7 @@ func (b *Brain) earnRate(s *datapack.Spot) (float64, bool) {
 	if !ok {
 		return 0, false
 	}
-	level := int(b.world.Self.Level)
+	level := b.shareLevel()
 	var n, v float64
 	for _, mob := range s.Monsters {
 		c := float64(mob.Count)
