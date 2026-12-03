@@ -51,11 +51,33 @@ type gearModel struct {
 
 // gearValueKey is an arrangement the model valued: the template and
 // enchant level worn in each slot, whether a complete set's skills count,
-// and the dyes.
+// the dyes, and the shot its weapon is charged with.
 type gearValueKey struct {
 	worn wornKey
 	sets bool
 	dyes charmodel.Attrs
+	shot charmodel.Shot
+}
+
+// outfit is an arrangement as the model values it: what it wears, w, a
+// complete set's skills counted when sets is set, its dyes, and the shot
+// its weapon is charged with (Brain.shotIn), NoShot for none.
+type outfit struct {
+	w    *worn
+	sets bool
+	dyes charmodel.Attrs
+	shot charmodel.Shot
+}
+
+// key is o's key in the model's values.
+func (o outfit) key() gearValueKey {
+	return gearValueKey{worn: keyOf(o.w), sets: o.sets, dyes: o.dyes, shot: o.shot}
+}
+
+// dressed is arrangement w with the bot's dyes, a complete set's skills
+// counted when sets is set, its weapon charged with shot.
+func (v *gearModel) dressed(w *worn, sets bool, shot charmodel.Shot) outfit {
+	return outfit{w: w, sets: sets, dyes: v.build.Dyes, shot: shot}
 }
 
 // wornKey is the template and enchant level worn in each slot, what the
@@ -121,7 +143,9 @@ func (b *Brain) valuer() *gearModel {
 	v.role, v.tank = b.gearRole()
 	v.build = charmodel.Build{Class: cl, Level: int(s.Level), Mage: charmodel.MageClass(m.classes, s.ClassID), Funcs: b.passiveFuncs(), Dyes: in.dyes}
 	v.calib = charmodel.Calibrate(v.profile(m, &now, true, v.build.Dyes), in.reported)
-	if n := v.value(m, &now, true, v.build.Dyes); n > 0 {
+	// The norm is uncharged: it holds while the shots the bot can get
+	// come and go, which leave the model's inputs as they are.
+	if n := v.value(m, v.dressed(&now, true, charmodel.NoShot)); n > 0 {
 		v.norm = n
 	}
 	b.gearVal = v
@@ -157,43 +181,45 @@ func (v *gearModel) buildOf(m *TravelMap, w *worn, sets bool, dyes charmodel.Att
 	return bd
 }
 
-// value is the model's value of arrangement w with dyes (charmodel.Value).
-func (v *gearModel) value(m *TravelMap, w *worn, sets bool, dyes charmodel.Attrs) float64 {
-	k := gearValueKey{worn: keyOf(w), sets: sets, dyes: dyes}
+// value is the model's value of outfit o (charmodel.Value).
+func (v *gearModel) value(m *TravelMap, o outfit) float64 {
+	k := o.key()
 	if x, ok := v.values[k]; ok {
 		return x
 	}
-	x := v.worth(v.profile(m, w, sets, dyes))
+	x := v.worth(v.profile(m, o.w, o.sets, o.dyes), o.shot)
 	v.values[k] = x
 	return x
 }
 
-// worth is the value of profile p against the target: for a tank, the
-// seconds it lasts (charmodel.TimeToDie); else charmodel.Value while it is
-// positive, and below 0 how far the fight is from paying off, so a piece
-// that brings it closer still gains: a damage role's time to kill over its
-// time to die, a support's survival floor over its time to die, negated.
-func (v *gearModel) worth(p charmodel.Profile) float64 {
+// worth is the value of profile p against the target, its attack or heal
+// charged with shot: for a tank, the seconds it lasts
+// (charmodel.TimeToDie); else charmodel.Value while it is positive, and
+// below 0 how far the fight is from paying off, so a piece that brings it
+// closer still gains: a damage role's time to kill over its time to die, a
+// support's survival floor over its time to die, negated.
+func (v *gearModel) worth(p charmodel.Profile, shot charmodel.Shot) float64 {
 	ttd := charmodel.TimeToDie(p, v.target).Seconds()
 	if v.tank {
 		return ttd
 	}
-	if x := charmodel.Value(p, v.role, v.target); x > 0 {
+	role := v.role
+	role.Attack.Shot = shot
+	if x := charmodel.Value(p, role, v.target); x > 0 {
 		return x
 	}
 	ttd = max(ttd, 1e-3)
-	if v.role.Kind == charmodel.Support {
-		return -v.role.SurvivalFloor.Seconds() / ttd
+	if role.Kind == charmodel.Support {
+		return -role.SurvivalFloor.Seconds() / ttd
 	}
-	return -charmodel.TimeToKill(p, v.role.Attack, v.target).Seconds() / ttd
+	return -charmodel.TimeToKill(p, role.Attack, v.target).Seconds() / ttd
 }
 
-// gain is the value w2 adds over w1 (delta: PvP value blended in for a
+// gain is the value o2 adds over o1 (delta: PvP value blended in for a
 // persona that weighs it), as a fraction of the value of what the bot
 // wears now.
-func (v *gearModel) gain(m *TravelMap, w2, w1 *worn, sets2, sets1 bool) float64 {
-	d := v.build.Dyes
-	return v.delta(m, w2, sets2, d, w1, sets1, d) / v.norm
+func (v *gearModel) gain(m *TravelMap, o2, o1 outfit) float64 {
+	return v.delta(m, o2, o1) / v.norm
 }
 
 // enchantedTmpl is template t at enchant level enchant: its P. Atk, M. Atk,
@@ -218,8 +244,17 @@ func enchantedTmpl(t datapack.Item, enchant int) datapack.Item {
 // legs), a complete set's skills left out (setBonus counts them), as a
 // fraction of the value of what the bot wears now, its StatWeights score
 // breaking ties (statTieBreak); without, the StatWeights score of the
-// class entry (GearClass.Weights), enchant counted.
+// class entry (GearClass.Weights), enchant counted. Each arrangement's
+// weapon is charged with the shot the bot can keep it charged with
+// (shotIn, the shots it carries counting), so a weapon is valued with its
+// shot and an armor piece with the wielded weapon's.
 func (b *Brain) pieceScore(w *worn, g *gearItem, it Item) float64 {
+	return b.pieceScoreBy(w, g, it, true)
+}
+
+// pieceScoreBy is pieceScore counting the shots the bot carries towards
+// keeping a weapon charged only when carried is set (shotsBacked).
+func (b *Brain) pieceScoreBy(w *worn, g *gearItem, it Item, carried bool) float64 {
 	c := b.gearClass()
 	stat := c.weights().score(&g.tmpl, int(it.Enchant))
 	v := b.valuer()
@@ -238,7 +273,12 @@ func (b *Brain) pieceScore(w *worn, g *gearItem, it Item) float64 {
 	with := base
 	it.TemplateID, it.BodySlot = g.tmpl.ID, g.part
 	with[s] = it
-	return v.gain(b.cfg.Travel, &with, &base, false, false) + statTieBreak*stat
+	shot := b.shotIn(v, &with, carried)
+	baseShot := shot
+	if s == slotWeapon {
+		baseShot = charmodel.NoShot
+	}
+	return v.gain(b.cfg.Travel, v.dressed(&with, false, shot), v.dressed(&base, false, baseShot)) + statTieBreak*stat
 }
 
 // statFactor is what a StatWeights score counts for in a score: 1 without

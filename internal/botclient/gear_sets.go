@@ -86,7 +86,8 @@ func (b *Brain) setBonus(w *worn) float64 {
 	}
 	bonus := b.setStat(w) * b.statFactor()
 	if v := b.valuer(); v != nil {
-		bonus += v.gain(m, w, w, true, false)
+		shot := b.shotIn(v, w, true)
+		bonus += v.gain(m, v.dressed(w, true, shot), v.dressed(w, false, shot))
 	}
 	return bonus
 }
@@ -138,7 +139,7 @@ func (b *Brain) armorGainSets(to, from *worn, sets bool) float64 {
 	if v == nil {
 		return stat
 	}
-	return v.gain(b.cfg.Travel, to, from, sets, true) + statTieBreak*stat
+	return v.gain(b.cfg.Travel, v.dressed(to, sets, b.shotIn(v, to, true)), v.dressed(from, true, b.shotIn(v, from, true))) + statTieBreak*stat
 }
 
 // armorStat is the StatWeights score of the armor w wears (shield to

@@ -193,7 +193,9 @@ func (b *Brain) shadowNext(w *worn) Item {
 
 // keptOverShadow is the permanent weapon kept for the expiry of the
 // shadow weapon worn in w (keptWeapon) when it beats the shadow weapon
-// itself, by score and shot factor (shotValues), the zero Item otherwise:
+// itself, by score (pieceScore: each charged with the shot the bot can keep
+// it charged with; without the model, the shot factor, shotValues), the
+// zero Item otherwise:
 // a permanent upgrade puts the rental away. One beating only the weapon it
 // replaces is kept, worn at the expiry.
 func (b *Brain) keptOverShadow(w *worn) Item {

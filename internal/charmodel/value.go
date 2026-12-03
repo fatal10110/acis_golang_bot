@@ -29,7 +29,8 @@ const (
 // Role is what a build is valued for.
 type Role struct {
 	Kind RoleKind
-	// Attack is what a damage role fights with.
+	// Attack is what a damage role fights with. A support's heals are
+	// cast with its Shot and nothing else of it.
 	Attack Attack
 	// RestTime is how long the role rests from no HP or MP to full; the
 	// share of HP or MP a kill costs, or a support's full MP bar, is
@@ -39,8 +40,10 @@ type Role struct {
 	// before M. Atk counts and the MP it takes. HealHitTime and HealReuse
 	// time it as a magic cast (castPeriod: cast speed shortens both).
 	// HealMAtk is set for a heal the server adds sqrt(M. Atk) to (skill
-	// type HEAL, unshot; a HEAL_STATIC adds nothing: formulas/heal.go
-	// HealAmount).
+	// type HEAL; a HEAL_STATIC adds nothing: formulas/heal.go HealAmount),
+	// a mage's M. Atk doubled under a spiritshot (Attack.Shot Soulshot)
+	// and quadrupled under a blessed one; the healSps correction a shot
+	// adds is left out (#1022). A shot also cuts the cast (castTime).
 	HealPower, HealMP      float64
 	HealHitTime, HealReuse time.Duration
 	HealMAtk               bool
@@ -55,8 +58,9 @@ type Role struct {
 // wins back the larger share of HP or MP the kill cost; 0 when the role
 // dies before the kill or cannot pay a cast. For a support role it is the
 // HP a minute it heals: a full MP bar's casts (MaxMP/HealMP) of the heal
-// (HealPower, plus sqrt(MAtk) with HealMAtk), over the time they take
-// (castPeriod each) plus RestTime to win the bar back; 0 when it dies
+// (HealPower, plus sqrt(MAtk) with HealMAtk, the M. Atk raised by the
+// shot), over the time they take (castPeriod each, charged with
+// role.Attack.Shot) plus RestTime to win the bar back; 0 when it dies
 // within SurvivalFloor or the casts and the rest take no time.
 func Value(p Profile, role Role, target Profile) float64 {
 	if role.Kind == Support {
@@ -65,9 +69,9 @@ func Value(p Profile, role Role, target Profile) float64 {
 		}
 		casts, heal := p.MaxMP/role.HealMP, role.HealPower
 		if role.HealMAtk {
-			heal += math.Sqrt(max(p.MAtk, 0))
+			heal += math.Sqrt(max(p.MAtk, 0) * healShotMul(role.Attack.Shot))
 		}
-		each := castPeriod(p, Attack{Magic: true, HitTime: role.HealHitTime, Reuse: role.HealReuse})
+		each := castPeriod(p, Attack{Magic: true, HitTime: role.HealHitTime, Reuse: role.HealReuse, Shot: role.Attack.Shot})
 		cycle := casts*float64(each) + float64(role.RestTime)
 		if cycle <= 0 {
 			return 0
@@ -87,4 +91,17 @@ func Value(p Profile, role Role, target Profile) float64 {
 	}
 	cycle := float64(ttk) + spent*float64(role.RestTime)
 	return float64(time.Minute) / cycle
+}
+
+// healShotMul is what shot multiplies a mage's M. Atk by in a HEAL
+// (formulas/heal.go HealAmount, HealShotScalingMage): 2 under a
+// spiritshot, 4 under a blessed one, 1 uncharged.
+func healShotMul(shot Shot) float64 {
+	switch shot {
+	case Soulshot:
+		return 2
+	case BlessedSpiritshot:
+		return 4
+	}
+	return 1
 }

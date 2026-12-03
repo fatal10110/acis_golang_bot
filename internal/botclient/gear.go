@@ -85,17 +85,24 @@ type GearPolicy struct {
 	// a fraction of the jump goal's (worthBefore). An empty slot's piece is
 	// always worth it. 0 buys every one.
 	SaveWorth float64
-	// ShotFactor multiplies a weapon's score where Equip and Buy compare it
-	// with the wielded one, when the bot can keep it charged and not the
-	// other: a shot source has shots of its grade for the class (a spawned
-	// merchant, the clan's crafters for a clan member, or a sell store of
-	// the market within the bot's price cap: shotSources), or the bot
-	// carries ShopPolicy's restock minimum of them, any while it wields a
-	// weapon firing the same shots (shotsBacked). No spawned merchant sells
-	// D-grade or better shots, so with no other source a no-grade weapon
-	// with shots beats a D-grade one without them until the D one's score
-	// wins on its own, as it should: an uncharged weapon hits for half.
-	// 1 or less compares scores alone.
+	// ShotFactor above 1 values a weapon charged where the bot can keep it
+	// charged: a shot source has shots of its grade for the class (a
+	// spawned merchant, the clan's crafters for a clan member, or a sell
+	// store of the market within the bot's price cap: shotSources), or the
+	// bot carries ShopPolicy's restock minimum of them, any while it wields
+	// a weapon firing the same shots (shotsBacked). With the gear model it
+	// is a switch: every arrangement the model values has its weapon
+	// charged with that shot (shotIn: a soulshot on a physical attack, a
+	// blessed or plain spiritshot on a nuke or a heal), so the model's
+	// damage, cast speed and heal show what the shot is worth, whatever
+	// the factor's size. Without the model, whose StatWeights scores know
+	// no shots, and for a tank, whose model values survival alone, it
+	// multiplies the score of the one of two weapons compared that the bot
+	// can keep charged (shotValues). No spawned merchant
+	// sells D-grade or better shots, so with no other source a no-grade
+	// weapon with shots beats a D-grade one without them until the D
+	// one's value wins on its own, as it should: an uncharged weapon hits
+	// for half. 1 or less leaves shots out.
 	ShotFactor float64
 	// SetBonus values a complete armor set (armorSets.xml) at its pieces'
 	// score times one plus this fraction, the set shield's too while it is
@@ -646,14 +653,16 @@ func (b *Brain) gearGrade() int32 {
 // (GearPolicy.Equip): an empty weapon slot, or empty body and legs slots,
 // give no type to match and take what the bot's class wears
 // (GearPolicy.Classes). Pieces compare by score (pieceScore: the model's
-// value gain, else StatWeights), the worn ones' enchant counted, a
-// weapon's with the shot factor (shotValues).
+// value gain, a weapon charged with the shot the bot can keep it charged
+// with, else StatWeights and the shot factor, shotValues), the worn ones'
+// enchant counted.
 func (b *Brain) beats(id int32, w *worn) bool {
 	return b.beatsBy(Item{TemplateID: id}, w, true)
 }
 
 // beatsBy is beats for carried item it, its enchant counted, counting the
-// shots the bot carries towards the shot factor only when carried is set.
+// shots the bot carries towards keeping a weapon charged only when carried
+// is set.
 // In a slot the armor set the bot wears next decides (wearSet), only that
 // set's piece beats what the bot wears; elsewhere pieces compare one by
 // one (beatsPiece).
@@ -746,7 +755,7 @@ func (b *Brain) beatsAs(it Item, g gearItem, w *worn, carried bool) bool {
 		next := wearing(w, it, &g)
 		return b.armorGain(&next, w) > 0
 	}
-	gs, cs := b.pieceScore(w, &g, it), b.pieceScore(w, &c, cur)
+	gs, cs := b.pieceScoreBy(w, &g, it, carried), b.pieceScoreBy(w, &c, cur, carried)
 	gain, value := gs, cs
 	switch {
 	case s == slotWeapon && c.part != g.part:
@@ -1193,8 +1202,10 @@ func (b *Brain) jumpGoal() []int32 {
 // it against a jump goal costing jump (GearPolicy.SaveWorth): their score
 // gain over what the bot wears in the slots they fill, full armor filling
 // the legs too, is at least SaveWorth times the share of jump their price
-// is, both as fractions, and the shot factor and set bonus left out. True
-// with no goal (jump 0), and for pieces that fill empty slots.
+// is, both as fractions, a weapon valued as beats values it (pieceScore:
+// with the model, charged with the shot the bot can keep it charged with)
+// and the set bonus left out. True with no goal (jump 0), and for pieces
+// that fill empty slots.
 func (b *Brain) worthBefore(ids []int32, w *worn, jump int64) bool {
 	f := b.persona.Gear.SaveWorth
 	if jump <= 0 || f <= 0 || len(ids) == 0 {

@@ -66,15 +66,17 @@ wrong.
    recipes or other players' stores. So from 20, a bot with a D weapon has no shots, while the
    best no-grade weapon with shots might hit harder.
 
-   The gear errand's shot factor (`GearPolicy.ShotFactor`, `shots.go` `shotValues`) weighs this:
-   a weapon counts as charged only when a shot source has its grade's shots (`shotSources`) or
+   The gear errand weighs this in the gear model (#1004): it values each weapon charged with the
+   shot the bot can keep it charged with (`shots.go` `shotIn`, on while `GearPolicy.ShotFactor` is
+   above 1), and a weapon counts as charged only when a shot source has its grade's shots (`shotSources`) or
    the bot carries them. The sources are a spawned merchant, the clan's crafters for a clan member
    (`clanShots`), and a sell store the market lists within the bot's price cap (`marketShots`,
    #879: the listing cache, the market board's sell listings of every registry town and the
    stores read in sight). The workshop crafts Soulshot D and Spiritshot D from the Crystal D it
    crystallizes and ore a grocer sells, and lists them
    ([`crafter-market.md`](crafter-market.md) section 4). With no source, the no-grade weapon with
-   shots stays, which is correct.
+   shots stays while the model's kills a minute say a charged hit beats the uncharged D one, which
+   is correct.
 2. **Mystics buy plain spiritshots.** Grocers also sell Blessed Spiritshots (3947, no grade, in 29
    lists), the kind casters use. Finding 1's grade problem applies to them too.
 3. **Farmers never restock or go home.** A spot is usually farther than 8000 from a merchant's
@@ -375,7 +377,7 @@ The race enters through its class tree. Each race has its own professions (human
 warrior, knight or rogue; elven fighter to elven knight or scout; and so on), and the build table
 picks one per persona.
 
-### 3. Shots by weapon grade, and the shot factor
+### 3. Shots by weapon grade, and the shot in the gear model
 
 - The bot wants shots of the **worn weapon's grade** and its class's kind, only when the weapon has
   capacity for them. While it carries beginner shots of that grade (no grade only), it uses those
@@ -388,10 +390,27 @@ picks one per persona.
   `Persona.Shots`, which today defaults to all 19 shot templates and keeps them all out of junk
   (`rules.go`, `shop.go` `keeps`), defaults to nothing: the wanted grade is derived. A persona
   that lists templates still keeps them.
-- **Shot factor** (in the same PR, on today's price score): a weapon's value is multiplied by the
-  shot factor only when the bot can get shots of its grade. So without D shots, the bot keeps a
-  no-grade weapon with shots over a D weapon without them until the D weapon's value wins on its
-  own. This is the fix for finding 1 until the clan crafter (M9, D14 b) supplies graded shots.
+- **The shot in the gear model** (#1004; first a flat shot factor on the price score, #169): the
+  gear model values every arrangement with its weapon charged with the shot the bot can keep it
+  charged with, none otherwise (`shots.go` `shotIn`, `charmodel.Attack.Shot`): a soulshot doubles a
+  melee hit and takes a physical skill's P. Atk ×2.04; a blessed spiritshot quadruples a nuke's
+  M. Atk under its square root and cuts the cast to 70 %; a heal's cast is cut the same and, for a
+  `HEAL`, its M. Atk term doubles (spiritshot) or quadruples (blessed), the server's mage scaling
+  (`formulas/heal.go` `HealAmount`; its `healSps` correction is left out, #1022). A soulshot does
+  nothing for a magic attack or a heal, a spiritshot nothing for a physical one. So every
+  comparison (equip, the gear plan and goal, `worthBefore`, the shadow rental) reads one score,
+  `pieceScore`, in kills or HP a minute, and without D shots the bot keeps a no-grade weapon with
+  shots over a D weapon without them exactly while the charged hit out-damages the uncharged one:
+  a Falchion (31) charged over a Steel Sword (49), a Destroyer's charged Zweihander over a Titan
+  Sword at 44 (its mastery's flat P. Atk doubles too), a Dark Wizard's blessed Mage Staff over a
+  Goat Head Staff; an Assassin, Tyrant or Scavenger takes the uncharged D weapon. The norm the gains
+  are fractions of is the uncharged value of what the bot wears. `GearPolicy.ShotFactor` is a
+  switch with the model (above 1 on, 1 or less off); without the model (no class template or
+  reference monster), whose `StatWeights` score knows no shots, and for a tank (a Support build
+  with no heal), whose model values how long it lasts and not its damage, it still multiplies the
+  score of the one of two weapons the bot can keep charged (`shotValues`). The shots' adena is not
+  subtracted. This is the fix for finding 1 until the clan crafter (M9, D14 b) supplies graded
+  shots.
 
   "Can get" is a small consumer-side interface, a **shot source** (grade → obtainable). The default
   answers from the lists of merchants that have a spawn in `Travel.spawns`, and from carried shots
@@ -513,7 +532,7 @@ grocer lists).
 ### 6. Gear by stats, enchant and sets
 
 - **Score.** A piece's score is its stats, its enchant gain included, weighted by the build, times
-  the shot factor for weapons (section 3). The "never replace an enchanted piece" rule becomes
+  a weapon valued charged with its shot (section 3). The "never replace an enchanted piece" rule becomes
   "replace it only when the new piece's score is higher, enchant counted." So a +3 D weapon does
   not block a C upgrade. The enchant gain is the copied server formula (section 1).
 - **Sets.** Armor is scored per **combination**: a complete set adds a bonus valued as a persona
@@ -531,7 +550,7 @@ grocer lists).
   tank and values how long it lasts. A fight the bot loses still ranks gear by how close it comes
   (time to kill over time to die). The `StatWeights` score is kept as the tie-break
   (×10⁻⁶: jewelry's M. Def against a melee monster, anything a heal's value does not see) and as the
-  whole score without the model. Weapon kinds still come from the kit; the shot factor and the
+  whole score without the model. Weapon kinds still come from the kit; the shot (section 3) and the
   enchant gain stay (the enchant gain raises the template's stats the model reads).
   - A set's bonus is the value its set skill adds (and its shield skill with the shield worn), so a
     Demon set (−270 max HP) is worth less than a Doom Robe set to a low-HP dark mystic;
@@ -570,8 +589,8 @@ grocer lists).
   - A piece (or set) of the current grade is bought in the window only when its score gain over
     what it replaces, as a fraction of that score, is at least `Gear.SaveWorth` (default 1) times
     its price as a fraction of the jump goal's. A Falchion over a Long Sword (+29 % for 38 % of an
-    Artisan's Sword) waits, a Falchion over a Short Sword or a cheap shirt does not. The shot factor
-    and set bonus are left out of that comparison.
+    Artisan's Sword) waits, a Falchion over a Short Sword or a cheap shirt does not. A weapon is
+    valued charged with its shot there too (section 3); the set bonus is left out.
 - Kept as they are: bows wait for their arrows, refused templates stay refused, and one UseItem
   waits at a time. A template the server leaves unequipped past the 5 s wait is used once more
   after the bot's swing, cast or posture transition ends, and refused only when that one goes
@@ -971,7 +990,7 @@ Answered by the owner on 2026-11-21.
     drawn;
   - beginner shots go first and are never junk;
   - no D shots on sale: the bot keeps a no-grade weapon with shots;
-  - an unspawned merchant's list (the Sales Cat's D shots) gives no shot factor;
+  - an unspawned merchant's list (the Sales Cat's D shots) charges no weapon in the model;
   - the use meter after N `InventoryUpdate` deltas sets the trip target, and weight caps it;
   - the budget tiers: reserve, supplies, gear saving, comfort;
   - no buff potion while Haste or a beginner Haste is on;
