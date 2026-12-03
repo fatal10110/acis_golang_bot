@@ -3,6 +3,7 @@ package botparty
 import (
 	"cmp"
 	"slices"
+	"strings"
 	"time"
 )
 
@@ -35,8 +36,12 @@ func carries(g *group, c *Candidate) bool { return c.Stranded && c.Level < g.lea
 
 // fits reports c a member of g: in its leader's town within MaxTravel, within Band of every bot
 // member (MaxSpread for one g carries: the party's exp band), banned with none, and counted in a
-// kill's share by the XPCutoff with every bot member of g, as each of them stays (#1007).
+// kill's share by the XPCutoff with every bot member of g, as each of them stays (#1007). A
+// workshop fits a new group or a party formed with loot rule 0 only (Party.Keepers, #1008).
 func (pl *planner) fits(g *group, c *Candidate) bool {
+	if c.Preset == PresetWorkshop && g.pt != nil && !g.pt.Keepers {
+		return false
+	}
 	if c.Town == nil || g.lead.Town == nil || *c.Town != *g.lead.Town {
 		return false
 	}
@@ -62,35 +67,54 @@ func (pl *planner) fits(g *group, c *Candidate) bool {
 }
 
 // nearest is the candidate of pool that is unused, wanted and fits g, nil for none: one g carries
-// (carries, #946) before any other, then the nearest g's leader.
+// (carries, #946) before any other, then the heaviest (Policy.Weights, #1008), then a Support
+// preset's before another's, then the nearest g's leader.
 func (pl *planner) nearest(g *group, pool []*Candidate, used map[string]bool, want func(*Candidate) bool) *Candidate {
+	type rank struct {
+		carried, support bool
+		weight           float64
+		d                int64
+	}
 	var best *Candidate
-	var bestD int64
-	var bestCarried bool
+	var bestR rank
 	for _, c := range pool {
 		if used[c.Account] || !want(c) || !pl.fits(g, c) {
 			continue
 		}
-		d, carried := dist2(c.Position, g.lead.Position), carries(g, c)
-		if best == nil || carried && !bestCarried || carried == bestCarried && (d < bestD || d == bestD && c.Account < best.Account) {
-			best, bestD, bestCarried = c, d, carried
+		r := rank{carries(g, c), c.Preset == PresetSupport, pl.p.Weights.Of(c), dist2(c.Position, g.lead.Position)}
+		if best == nil || cmp.Or(compareBool(r.carried, bestR.carried), cmp.Compare(r.weight, bestR.weight),
+			compareBool(r.support, bestR.support), cmp.Compare(bestR.d, r.d), strings.Compare(best.Account, c.Account)) > 0 {
+			best, bestR = c, r
 		}
 	}
 	return best
 }
 
+// compareBool orders false before true.
+func compareBool(a, b bool) int {
+	switch {
+	case a == b:
+		return 0
+	case a:
+		return 1
+	}
+	return -1
+}
+
 // group forms new parties and fills short ones (composition.md, "Grouping") from the eligible
 // bots with a known name in no party, holding no slot, with no order pending and none refused
-// (never resent), not cooling down. Damage candidates from the highest level down, but a
-// stranded one, each take the nearest free healer, else are healerless; the first FormPerPass
-// groups and the short auto parties then, in the same order, take the nearest free stranded
-// candidate below their leader (carries, #946), else the nearest free Support candidate, else the
-// nearest healerless Damage candidate. A candidate a group carries comes first at every pick
-// and may stand MaxSpread below; a stranded pvp bot is taken only so (#957). A waiting group's
-// members are neither; a short party takes one member a pass. Last, the same groups and the auto
-// parties at Size, in the same order, each seat the nearest free healer still left up to
-// MaxSize, a fourth member and a second healer (#977), and every free healer left out gets its
-// reason in State.Unseated (unseated).
+// (never resent), not cooling down, weighing more than 0 and in their preset's farming phase
+// (offOnPurpose, #1008). Damage candidates from the heaviest down (Policy.Weights), of a weight
+// from the highest level down, but a stranded one, each take the heaviest then nearest free
+// healer, else are healerless; the first FormPerPass groups and the short auto parties then, in
+// the same order, take the free stranded candidate below their leader (carries, #946), else the
+// heaviest of the free Support candidates and the healerless Damage ones, a Support one first
+// of a weight, then the nearest. A candidate a group carries comes first at every pick and may
+// stand MaxSpread below. A waiting group's members are neither; a short party takes one member a
+// pass. Last, the same groups and the auto parties at Size, in the same order, each seat the
+// heaviest then nearest free healer still left up to MaxSize, a fourth member and a second healer
+// (#977), and every free healer left out gets its reason in State.Unseated (unseated). A new
+// party that seats a workshop is formed with loot rule 0 (Party.Keepers).
 func (pl *planner) group() {
 	if pl.st.AutoOff {
 		return
@@ -99,22 +123,23 @@ func (pl *planner) group() {
 	var free []*Candidate
 	for i := range pl.cands {
 		c := &pl.cands[i]
-		if c.Online && c.Character != "" && !offOnPurpose(c) && c.Town != nil && c.Group == "" && c.Leader == "" &&
+		if c.Online && c.Character != "" && !pl.offOnPurpose(c) && c.Town != nil && c.Group == "" && c.Leader == "" &&
 			c.Slot == "" && !pending(c) && sent(c).Answer != AnswerBadCommand && !live[c.Account] &&
 			!pl.cooling(c.Account) {
 			free = append(free, c)
 		}
 	}
+	w := func(c *Candidate) float64 { return pl.p.Weights.Of(c) }
 	slices.SortStableFunc(free, func(a, b *Candidate) int {
-		return cmp.Or(cmp.Compare(b.Level, a.Level), cmp.Compare(a.Account, b.Account))
+		return cmp.Or(cmp.Compare(w(b), w(a)), cmp.Compare(b.Level, a.Level), cmp.Compare(a.Account, b.Account))
 	})
 	size := pl.size()
 	used := make(map[string]bool)
 	var groups []*group
 	var healerless []*Candidate
 	for _, d := range free {
-		// A stranded farmer leads none: it waits for a party above it to carry it.
-		if d.Preset != PresetFarmer || d.Stranded {
+		// Damage leads; a stranded candidate leads none: it waits for a party above it to carry it.
+		if d.Role() != RoleDamage || d.Stranded {
 			continue
 		}
 		g := &group{lead: d, accounts: []string{d.Account}, levels: []int32{d.Level}, take: MaxSize - 1}
@@ -138,23 +163,21 @@ func (pl *planner) group() {
 		}
 	}
 	slices.SortStableFunc(fillers, func(a, b *group) int {
-		return cmp.Or(cmp.Compare(b.lead.Level, a.lead.Level), cmp.Compare(a.lead.Account, b.lead.Account))
+		return cmp.Or(cmp.Compare(w(b.lead), w(a.lead)), cmp.Compare(b.lead.Level, a.lead.Level), cmp.Compare(a.lead.Account, b.lead.Account))
 	})
-	support := func(c *Candidate) bool { return c.Preset == PresetSupport }
-	anyone := func(*Candidate) bool { return true }
+	damage := make(map[string]bool, len(healerless))
+	for _, d := range healerless {
+		damage[d.Account] = true
+	}
 	for progress := true; progress; {
 		progress = false
 		for _, g := range fillers {
 			if g.take <= 0 || len(g.accounts) >= size {
 				continue
 			}
-			c := pl.nearest(g, free, used, func(c *Candidate) bool { return carries(g, c) })
-			if c == nil {
-				c = pl.nearest(g, free, used, support)
-			}
-			if c == nil {
-				c = pl.nearest(g, healerless, used, anyone)
-			}
+			c := pl.nearest(g, free, used, func(c *Candidate) bool {
+				return carries(g, c) || c.Preset == PresetSupport || damage[c.Account]
+			})
 			if c == nil {
 				continue
 			}
@@ -190,6 +213,7 @@ func (pl *planner) group() {
 				ID:          pl.st.NextID,
 				Leader:      Member{Account: g.lead.Account, Character: g.lead.Character},
 				Members:     members(g.added),
+				Keepers:     g.lead.Preset == PresetWorkshop || slices.ContainsFunc(g.added, func(c *Candidate) bool { return c.Preset == PresetWorkshop }),
 				FormedAt:    pl.now,
 				Since:       pl.now,
 				GoneSince:   map[string]time.Time{},
@@ -235,7 +259,7 @@ func (pl *planner) pins() {
 	live := pl.live()
 	// A bot that left its pin this run waits for the supervisor to clear its rows.
 	pinnable := func(c *Candidate) bool {
-		return c.Group != "" && c.Character != "" && !live[c.Account] && c.Mode != ModeOff && partyPreset(c.Preset) &&
+		return c.Group != "" && c.Character != "" && !live[c.Account] && c.Mode != ModeOff && pl.partyBot(c) &&
 			(c.Slot != "" || c.PartyLeft != LeftLeft)
 	}
 	byGroup := make(map[string]int)
@@ -247,6 +271,10 @@ func (pl *planner) pins() {
 	for i := range pl.cands {
 		c := &pl.cands[i]
 		if j, ok := byGroup[c.Group]; ok && pinnable(c) {
+			if pt := &pl.st.Parties[j]; c.Preset == PresetWorkshop && !pt.Keepers && pt.Ordered[pt.Leader.Account] {
+				// The live pin was formed by turn: a workshop joins none such (#1008).
+				continue
+			}
 			pl.st.Parties[j].Members = append(pl.st.Parties[j].Members, Member{Account: c.Account, Character: c.Character})
 			live[c.Account] = true
 		}

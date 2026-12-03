@@ -2,6 +2,7 @@ package main
 
 import (
 	"io"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -54,7 +55,7 @@ func TestPartyFlags(t *testing.T) {
 				}
 				want := botparty.DefaultPolicy()
 				want.Band, want.MaxSpread = tt.band, tt.spread
-				if got := o.policy(); got != want {
+				if got := o.policy(); !reflect.DeepEqual(got, want) {
 					t.Fatalf("policy %+v, want %+v", got, want)
 				}
 			})

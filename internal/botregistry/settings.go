@@ -14,8 +14,8 @@ import (
 )
 
 // ErrSetting reports a setting the panel refuses: a value out of its flag's
-// bounds, a party band over the party max spread, or a party xp cutoff the
-// server does not name.
+// bounds, a party band over the party max spread, a party xp cutoff the
+// server does not name, or party weights botparty.ParseWeights refuses.
 var ErrSetting = errors.New("setting refused")
 
 // Applies is when a changed setting takes effect.
@@ -72,6 +72,11 @@ type Settings struct {
 	// percentage P): the supervisor's party pass reads it from its next pass
 	// (#1007).
 	PartyXPCutoff *string `json:"party_xp_cutoff,omitempty"`
+	// PartyWeights are the party organizer's Weights in their text form
+	// (-party-weights; botparty.ParseWeights: "preset=weight" entries,
+	// "role:role=factor" optional): the supervisor's party pass reads them
+	// from its next pass (#1008).
+	PartyWeights *string `json:"party_weights,omitempty"`
 }
 
 // Setting describes one field of Settings: its name in the API and the
@@ -108,6 +113,7 @@ var settingList = []Setting{
 	{Name: "party_band", Flag: "party-band", Applies: AppliesNow, Min: 0, Max: botparty.SpreadLimit, num: func(s *Settings) **int64 { return &s.PartyBand }},
 	{Name: "party_max_spread", Flag: "party-max-spread", Applies: AppliesNow, Min: 0, Max: botparty.SpreadLimit, num: func(s *Settings) **int64 { return &s.PartyMaxSpread }},
 	{Name: "party_xp_cutoff", Flag: "party-xp-cutoff", Applies: AppliesNow},
+	{Name: "party_weights", Flag: "party-weights", Applies: AppliesNow},
 }
 
 // SettingList returns every setting, in the panel's order.
@@ -133,13 +139,18 @@ func (st Setting) Value(s Settings) any {
 		if s.PartyXPCutoff != nil {
 			return *s.PartyXPCutoff
 		}
+	case st.Name == "party_weights":
+		if s.PartyWeights != nil {
+			return *s.PartyWeights
+		}
 	}
 	return nil
 }
 
 // Validate refuses a set field out of its flag's bounds, a party band over
-// the party max spread when both are set, and a party xp cutoff
-// botparty.ParseXPCutoff refuses, with ErrSetting.
+// the party max spread when both are set, a party xp cutoff
+// botparty.ParseXPCutoff refuses and party weights botparty.ParseWeights
+// refuses, with ErrSetting.
 func (s Settings) Validate() error {
 	for _, st := range settingList {
 		if st.num == nil {
@@ -158,6 +169,11 @@ func (s Settings) Validate() error {
 	}
 	if s.PartyXPCutoff != nil {
 		if _, err := botparty.ParseXPCutoff(*s.PartyXPCutoff); err != nil {
+			return fmt.Errorf("%w: %w", ErrSetting, err)
+		}
+	}
+	if s.PartyWeights != nil {
+		if _, err := botparty.ParseWeights(*s.PartyWeights); err != nil {
 			return fmt.Errorf("%w: %w", ErrSetting, err)
 		}
 	}
@@ -189,6 +205,12 @@ func (s Settings) partyPolicy(p botparty.Policy) botparty.Policy {
 		// Validate passed it.
 		if x, err := botparty.ParseXPCutoff(*s.PartyXPCutoff); err == nil {
 			p.XPCutoff = x
+		}
+	}
+	if s.PartyWeights != nil {
+		// Validate passed them.
+		if w, err := botparty.ParseWeights(*s.PartyWeights); err == nil {
+			p.Weights = w
 		}
 	}
 	return p
@@ -223,6 +245,14 @@ func (s Settings) Merge(over Settings) Settings {
 			v = c.String()
 		}
 		out.PartyXPCutoff = &v
+	}
+	if x := pick(s.PartyWeights, over.PartyWeights); x != nil {
+		v := *x
+		// The text ParseWeights reads, in its one form.
+		if w, err := botparty.ParseWeights(v); err == nil {
+			v = w.String()
+		}
+		out.PartyWeights = &v
 	}
 	return out
 }

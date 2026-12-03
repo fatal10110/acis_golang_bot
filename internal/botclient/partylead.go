@@ -19,10 +19,19 @@ const (
 	lootByTurnSpoil
 )
 
-// partyLoot is the loot rule every invitation of a lead bot carries (D27):
-// the server gives the party the rule of the invitation that formed it and
-// keeps it for later ones.
+// partyLoot is the loot rule every invitation of a lead bot carries (D27),
+// but a Keepers lead's (lootFindersKeepers, #1008): the server gives the
+// party the rule of the invitation that formed it and keeps it for later
+// ones.
 const partyLoot = lootByTurn
+
+// loot is the loot rule the invitations of lead slot c carry.
+func (c Command) loot() int32 {
+	if c.Keepers {
+		return lootFindersKeepers
+	}
+	return partyLoot
+}
 
 // The system messages a lead bot reads (server network/party.go
 // requestJoinParty, party/party.go BeginInvite and remove).
@@ -275,7 +284,7 @@ func (b *Brain) leading() bool {
 
 // invite sends the next invitation of a lead bot in no party or leading its
 // own (inside another party the server answers 154): one at a time, to
-// nextInvitee, under loot rule partyLoot. An invitation with no answer
+// nextInvitee, under the slot's loot rule (Command.loot). An invitation with no answer
 // within InviteWait ends and its invitee waits InviteRetry.
 func (b *Brain) invite(slot Command, now time.Time) (Action, bool) {
 	p, v := &b.world.Party, &b.partyLead
@@ -298,7 +307,7 @@ func (b *Brain) invite(slot Command, now time.Time) (Action, bool) {
 	if name == "" {
 		return Action{}, false
 	}
-	a := inviteAction(name)
+	a := inviteAction(name, slot.loot())
 	if !b.pace.allow(a.gate(), now) {
 		return Action{}, false
 	}
@@ -428,9 +437,9 @@ func (b *Brain) partyPlayers(slot Command) []int32 {
 	return ids
 }
 
-// inviteAction invites the player named name under partyLoot.
-func inviteAction(name string) Action {
-	return Action{kind: actInviteParty, payload: botwire.EncodeRequestJoinParty(name, partyLoot)}
+// inviteAction invites the player named name under loot rule loot.
+func inviteAction(name string, loot int32) Action {
+	return Action{kind: actInviteParty, payload: botwire.EncodeRequestJoinParty(name, loot)}
 }
 
 // oustAction expels the member named name.

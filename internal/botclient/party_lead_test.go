@@ -85,7 +85,7 @@ func TestPartyLeadCodec(t *testing.T) {
 	}{
 		{"RequestOustPartyMember", botwire.EncodeRequestOustPartyMember("GM"), []byte{0x2c, 'G', 0, 'M', 0, 0, 0}},
 		{"RequestChangePartyLeader", botwire.EncodeRequestChangePartyLeader("GM"), []byte{0xd0, 0x04, 0x00, 'G', 0, 'M', 0, 0, 0}},
-		{"invitation", inviteAction("GM").payload, []byte{0x29, 'G', 0, 'M', 0, 0, 0, 3, 0, 0, 0}},
+		{"invitation", inviteAction("GM", partyLoot).payload, []byte{0x29, 'G', 0, 'M', 0, 0, 0, 3, 0, 0, 0}},
 		{"oust action", oustAction("GM").payload, []byte{0x2c, 'G', 0, 'M', 0, 0, 0}},
 		{"change leader action", changeLeaderAction("GM").payload, []byte{0xd0, 0x04, 0x00, 'G', 0, 'M', 0, 0, 0}},
 	}

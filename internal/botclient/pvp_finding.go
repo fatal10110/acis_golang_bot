@@ -382,6 +382,7 @@ func (b *Brain) ruleHunt(now time.Time) (Action, bool) {
 	if id == 0 {
 		return Action{}, false
 	}
+	b.hunted = id
 	if s.Sitting {
 		return b.toggle(now), true
 	}

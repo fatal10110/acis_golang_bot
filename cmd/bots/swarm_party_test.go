@@ -46,8 +46,8 @@ func TestParseSwarmPartyFlags(t *testing.T) {
 	}
 }
 
-// TestSwarmParties: the swarm runs the organizer only with a bot of a party
-// preset and not -no-parties.
+// TestSwarmParties: the swarm runs the organizer only with a bot of a
+// preset the weights put above 0 (#1008) and not -no-parties.
 func TestSwarmParties(t *testing.T) {
 	bots := func(presets ...string) []botregistry.OrganizedBot {
 		var out []botregistry.OrganizedBot
@@ -66,7 +66,8 @@ func TestSwarmParties(t *testing.T) {
 		{"farmers and support", false, bots("farmer", "support"), true},
 		{"support alone", false, bots("support"), true},
 		{"off", true, bots("farmer", "support"), false},
-		{"no party preset", false, bots("town", "merchant", "crafter", "pvp"), false},
+		{"merchant and pvp", false, bots("merchant", "pvp"), true},
+		{"no weighted preset", false, bots("town", "crafter"), false},
 		{"no bots", false, nil, false},
 	}
 	for _, tt := range tests {
