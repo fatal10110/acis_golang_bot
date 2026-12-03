@@ -181,12 +181,15 @@ func demandHealerPersona() botclient.Persona {
 	return p
 }
 
-// runScavenger runs account's Dwarven Fighter on board and spots, carrying
-// no scroll 1804 or adena from an earlier run, made a level demandScavLevel
-// Scavenger with its spoil kit by the GM.
-func runScavenger(t *testing.T, ctx context.Context, tg *Target, gm *GMClient, account string, travel *botclient.TravelMap, board *botclient.StoreRegistry, spots *botclient.SpotRegistry) *farmer {
+// runScavenger runs account's Dwarven Fighter on board and spots, stripped
+// of an earlier run's scroll 1804, adena and consumables and wielding a
+// Saber (a starter club kills no Turek by the kill model, packFight, so it
+// would be no hitter of the order), made a level demandScavLevel Scavenger
+// with its spoil kit by the GM.
+func runScavenger(t *testing.T, ctx context.Context, tg *Target, gm *GMClient, account string, items map[int32]datapack.Item, travel *botclient.TravelMap, board *botclient.StoreRegistry, spots *botclient.SpotRegistry) *farmer {
 	t.Helper()
-	capCarried(t, ctx, tg, account, &botclient.DwarvenFighter, map[int32]int32{soulshotScroll: 0, adena: 0})
+	strip(t, ctx, tg, gm, with(items, append(slices.Clone(consumables), saber, soulshotScroll)...), account, &botclient.DwarvenFighter,
+		stripEnd{level: demandScavLevel}, saber, squiresShirt, squiresPants)
 	f := bpRun(t, ctx, tg, account, &botclient.DwarvenFighter, scavengerPersona, func(cfg *botclient.BrainConfig) {
 		onBoard(travel, board)(cfg)
 		cfg.Spots = spots
@@ -288,7 +291,7 @@ func TestLiveDemandParty(t *testing.T) {
 	tg := Live(t, NeedGM, NeedDatapack)
 	alone(t, &marketGludin)
 	ctx := scenarioCtx(t, 20*time.Minute)
-	travel, _ := townData(t, tg)
+	travel, items := townData(t, tg)
 	spots := turekSpots(t, tg)
 	board := marketBoard(travel)
 	runLedger(t, board)
@@ -300,7 +303,7 @@ func TestLiveDemandParty(t *testing.T) {
 	ws := demandWorkshop(t, ctx, tg, gm, wsAcc, travel, board)
 	awaitLedgerItem(t, ctx, board, soulshotScroll)
 
-	scav := runScavenger(t, ctx, tg, gm, scavAcc, travel, board, spots)
+	scav := runScavenger(t, ctx, tg, gm, scavAcc, items, travel, board, spots)
 	healer := bpRun(t, ctx, tg, healAcc, &botclient.HumanMystic, demandHealerPersona, func(cfg *botclient.BrainConfig) {
 		onBoard(travel, board)(cfg)
 		cfg.Spots = spots
@@ -437,7 +440,7 @@ func TestLiveDemandScrollShots(t *testing.T) {
 	})
 	awaitLedgerItem(t, ctx, board, soulshotScroll)
 
-	scav := runScavenger(t, ctx, tg, gm, scavAcc, travel, board, spots)
+	scav := runScavenger(t, ctx, tg, gm, scavAcc, items, travel, board, spots)
 	gmTeleport(t, ctx, gm, gludinCentre)
 	recallBot(t, ctx, tg, gm, scav.name)
 	gmGive(t, ctx, gm, scav, soulshotScroll, 1)
