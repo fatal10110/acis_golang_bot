@@ -142,6 +142,18 @@ type Status struct {
 	// "duel" or "hunt"; "" while it farms, and offline. The organizer
 	// groups none such and drops it from an auto party.
 	PartyCall string
+	// HuntTargets are a workshop's hunt targets while online (huntTargets,
+	// #1019): the templates its huntWants hold, sorted; nil for a bot of
+	// another preset and offline. HuntSpoils is true while such a workshop
+	// spoils the monsters it fights (spoilsKills). The organizer gives a
+	// workshop first to a party whose spot drops one of them, or spoils one
+	// for a workshop that spoils.
+	HuntTargets []int32
+	HuntSpoils  bool
+	// SpotDrops and SpotSpoils are the templates the monsters of the spot
+	// the bot farms drop and yield to a spoil, sorted (spotItems, #1019),
+	// while it leads a party; nil otherwise and offline.
+	SpotDrops, SpotSpoils []int32
 	// Leader is the party leader's name, the bot's own when it leads, and
 	// Members the other members' names in order; empty outside a party.
 	Leader  string
@@ -253,6 +265,7 @@ func (b *Bot) publish(state BotState, err error) {
 	st.At, st.State, st.Rule, st.Spot, st.Walk, st.Stuck, st.Crafter = b.cfg.Clock.Now(), state, "", "", "", "", nil
 	st.Character, st.Order, st.Reconnects = cmp.Or(b.char.Name, st.Character), b.link.order.cmd, b.reconnects
 	st.Party, st.Whispered, st.PartyLeft, st.PartyCall = b.link.party.String(), false, b.link.partyLeft, ""
+	st.HuntTargets, st.HuntSpoils, st.SpotDrops, st.SpotSpoils = nil, false, nil, nil
 	// An offline bot has nothing in sight.
 	st.Sighted = nil
 	// The session's brain, which owned the ledger, has returned.
@@ -308,10 +321,14 @@ func (b *Brain) publishStatus(now time.Time, force bool) {
 	}
 	st.PvP = b.pvpStatus()
 	st.Ledger, st.Project = b.cfg.valuables.ledger(), b.cfg.projects.status()
-	st.Leader, st.Members = "", nil
+	st.HuntTargets, st.HuntSpoils = b.huntTargets(now)
+	st.Leader, st.Members, st.SpotDrops, st.SpotSpoils = "", nil, nil, nil
 	if p := &w.Party; p.In() {
 		if p.LeaderID == s.ObjectID {
 			st.Leader = s.Name
+			if b.spot.farming() {
+				st.SpotDrops, st.SpotSpoils = b.spotItems(b.spot.idx)
+			}
 		} else if m := p.Members[p.LeaderID]; m != nil {
 			st.Leader = m.Name
 		}

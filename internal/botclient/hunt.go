@@ -230,6 +230,58 @@ func (b *Brain) huntWants() map[int32]float64 {
 	return want
 }
 
+// huntTargetsEvery is how often the published hunt targets are computed
+// again (huntTargets): huntWants plans the workshop's targets, too heavy for
+// every status publish, and the organizer reads them only to seat the
+// workshop.
+const huntTargetsEvery = 30 * time.Second
+
+// huntTargets is the published hunt targets' cache (huntTargets): ids
+// computed at at, at zero before the first.
+type huntTargets struct {
+	at  time.Time
+	ids []int32
+}
+
+// huntTargets are a workshop's hunt targets (Status.HuntTargets, #1019): the
+// templates huntWants holds, sorted, computed again once huntTargetsEvery
+// passed since the last; and whether it spoils the monsters it fights
+// (spoilsKills). Nil and false for a bot that plays no workshop.
+func (b *Brain) huntTargets(now time.Time) ([]int32, bool) {
+	if !b.workshops() {
+		return nil, false
+	}
+	c := &b.ws.targets
+	if c.at.IsZero() || now.Sub(c.at) >= huntTargetsEvery {
+		// A new slice: the snapshot holding the old one is immutable.
+		c.at, c.ids = now, slices.Sorted(maps.Keys(b.huntWants()))
+	}
+	_, spoils := b.spoilsKills()
+	return c.ids, spoils
+}
+
+// spotItems are the templates the monsters of spot i drop and those they
+// yield to a spoil (TravelMap.drops), each sorted, in new slices
+// (Status.SpotDrops, #1019); nil without a travel map.
+func (b *Brain) spotItems(i int) (drops, spoils []int32) {
+	m := b.cfg.Travel
+	if m == nil {
+		return nil, nil
+	}
+	for _, mob := range b.cfg.Spots.spots[i].Monsters {
+		for _, d := range m.drops[mob.NPCID] {
+			if d.spoil {
+				spoils = append(spoils, d.item)
+			} else {
+				drops = append(drops, d.item)
+			}
+		}
+	}
+	slices.Sort(drops)
+	slices.Sort(spoils)
+	return slices.Compact(drops), slices.Compact(spoils)
+}
+
 // huntLacks is the hunt's shortfall cache (huntShortfall): lacks computed
 // for the book and craft levels key and the crafting stock carried and
 // stored, built once lacks is set.

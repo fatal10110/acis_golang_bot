@@ -141,6 +141,15 @@ type Candidate struct {
 	// phase ("town spell", "store", "arena", "duel", "hunt"), "" while it farms (#1008). Such a
 	// bot is not free, and an auto party drops it.
 	PartyCall string
+	// HuntTargets is botclient.Status.HuntTargets: a workshop's hunt targets, the templates it
+	// hunts for its crafts, sorted; HuntSpoils is botclient.Status.HuntSpoils: it spoils the
+	// monsters it fights. SpotDrops and SpotSpoils are botclient.Status.SpotDrops and SpotSpoils:
+	// the templates a party leader's spot drops and yields to a spoil, sorted. A short party whose
+	// leader's spot drops a workshop's target (or spoils one, for a workshop that spoils) takes it
+	// first (spotDrops, #1019).
+	HuntTargets           []int32
+	HuntSpoils            bool
+	SpotDrops, SpotSpoils []int32
 	// Slot is the party slot (botclient.Status.Party), PartyLeft why the bot cleared it itself.
 	Slot      string
 	PartyLeft string

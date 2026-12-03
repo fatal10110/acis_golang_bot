@@ -94,12 +94,17 @@ func partyCandidate(account, preset string, v botclient.Status, l *partyLink) bo
 		Stranded:  v.Stranded,
 		Carried:   v.Carried,
 		PartyCall: v.PartyCall,
-		Slot:      v.Party,
-		PartyLeft: v.PartyLeft,
-		NewRun:    l.newRun,
-		Sent:      l.sent,
-		Order:     v.Order.String(),
-		Whispered: v.Whispered,
+		// The slices are the snapshot's, which is immutable once published.
+		HuntTargets: v.HuntTargets,
+		HuntSpoils:  v.HuntSpoils,
+		SpotDrops:   v.SpotDrops,
+		SpotSpoils:  v.SpotSpoils,
+		Slot:        v.Party,
+		PartyLeft:   v.PartyLeft,
+		NewRun:      l.newRun,
+		Sent:        l.sent,
+		Order:       v.Order.String(),
+		Whispered:   v.Whispered,
 	}
 	if v.Town != nil {
 		t := partyPoint(*v.Town)

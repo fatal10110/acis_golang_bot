@@ -72,13 +72,14 @@ func (pl *planner) joins(g *group, c *Candidate) bool {
 }
 
 // nearest is the candidate of pool that is unused, wanted and fits g, nil for none: one g carries
-// (carries, #946) before any other, then the heaviest (Policy.Weights, #1008), then a Support
-// preset's before another's, then the nearest g's leader.
+// (carries, #946) before any other, then a workshop whose hunt target g's spot drops (spotDrops,
+// #1019), then the heaviest (Policy.Weights, #1008), then a Support preset's before another's,
+// then the nearest g's leader.
 func (pl *planner) nearest(g *group, pool []*Candidate, used map[string]bool, want func(*Candidate) bool) *Candidate {
 	type rank struct {
-		carried, support bool
-		weight           float64
-		d                int64
+		carried, spot, support bool
+		weight                 float64
+		d                      int64
 	}
 	var best *Candidate
 	var bestR rank
@@ -86,13 +87,47 @@ func (pl *planner) nearest(g *group, pool []*Candidate, used map[string]bool, wa
 		if used[c.Account] || !want(c) || !pl.fits(g, c) {
 			continue
 		}
-		r := rank{carries(g, c), c.Preset == PresetSupport, pl.p.Weights.Of(c), dist2(c.Position, g.lead.Position)}
-		if best == nil || cmp.Or(compareBool(r.carried, bestR.carried), cmp.Compare(r.weight, bestR.weight),
-			compareBool(r.support, bestR.support), cmp.Compare(bestR.d, r.d), strings.Compare(best.Account, c.Account)) > 0 {
+		r := rank{carries(g, c), spotDrops(g, c), c.Preset == PresetSupport, pl.p.Weights.Of(c), dist2(c.Position, g.lead.Position)}
+		if best == nil || cmp.Or(compareBool(r.carried, bestR.carried), compareBool(r.spot, bestR.spot),
+			cmp.Compare(r.weight, bestR.weight), compareBool(r.support, bestR.support), cmp.Compare(bestR.d, r.d),
+			strings.Compare(best.Account, c.Account)) > 0 {
 			best, bestR = c, r
 		}
 	}
 	return best
+}
+
+// spotDrops reports c a workshop whose hunt target the spot of g's leader drops, or spoils when c
+// spoils (#1019): g is a live party, so its leader farms a spot; a new group picks its spot once
+// formed. Rule 0 stays joins': a workshop fits a Keepers party only.
+func spotDrops(g *group, c *Candidate) bool {
+	if g.pt == nil || c.Preset != PresetWorkshop {
+		return false
+	}
+	return slices.ContainsFunc(c.HuntTargets, func(t int32) bool {
+		return slices.Contains(g.lead.SpotDrops, t) || c.HuntSpoils && slices.Contains(g.lead.SpotSpoils, t)
+	})
+}
+
+// spotHeld are the free workshops that some filler with room, which wants them, fits them and
+// whose spot drops their hunt target, takes first this pass (spotDrops, #1019). No other filler
+// takes such a workshop this pass.
+func (pl *planner) spotHeld(fillers []*group, free []*Candidate, size int, want func(*group, *Candidate) bool) map[string]bool {
+	var held map[string]bool
+	for _, c := range free {
+		if c.Preset != PresetWorkshop || len(c.HuntTargets) == 0 {
+			continue
+		}
+		if slices.ContainsFunc(fillers, func(g *group) bool {
+			return g.take > 0 && len(g.accounts) < size && spotDrops(g, c) && want(g, c) && pl.fits(g, c)
+		}) {
+			if held == nil {
+				held = make(map[string]bool)
+			}
+			held[c.Account] = true
+		}
+	}
+	return held
 }
 
 // compareBool orders false before true.
@@ -116,9 +151,10 @@ func compareBool(a, b bool) int {
 // heaviest of the free Support candidates and the healerless Damage ones, a Support one first
 // of a weight, then the nearest. A candidate a group carries comes first at every pick and may
 // stand MaxSpread below. A waiting group's members are neither; a short party takes one member a
-// pass. Last, the same groups and the auto parties at Size, in the same order, each seat the
-// heaviest then nearest free healer still left up to MaxSize, a fourth member and a second healer
-// (#977); a free healer no party of its town takes then leads, in a new party within FormPerPass,
+// pass. A workshop whose hunt target the spot of a short party that wants it drops comes next
+// after a carried one, and no other group takes it this pass (spotHeld, #1019). Last, the same
+// groups and the auto parties at Size, in the same order, each seat the heaviest then nearest
+// free healer still left up to MaxSize, a fourth member and a second healer (#977); a free healer no party of its town takes then leads, in a new party within FormPerPass,
 // a healerless Damage candidate left free in a town its adena pays the trip to and back
 // (crossTown, #995); and every free healer left out gets its reason in State.Unseated
 // (unseated). A new party that seats a workshop is formed with loot rule 0 (Party.Keepers).
@@ -177,6 +213,10 @@ func (pl *planner) group() {
 	for _, d := range healerless {
 		damage[d.Account] = true
 	}
+	wants := func(g *group, c *Candidate) bool {
+		return carries(g, c) || c.Preset == PresetSupport || damage[c.Account]
+	}
+	held := pl.spotHeld(fillers, free, size, wants)
 	for progress := true; progress; {
 		progress = false
 		for _, g := range fillers {
@@ -184,7 +224,7 @@ func (pl *planner) group() {
 				continue
 			}
 			c := pl.nearest(g, free, used, func(c *Candidate) bool {
-				return carries(g, c) || c.Preset == PresetSupport || damage[c.Account]
+				return wants(g, c) && (!held[c.Account] || spotDrops(g, c))
 			})
 			if c == nil {
 				continue
