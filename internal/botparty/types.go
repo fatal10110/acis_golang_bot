@@ -142,6 +142,11 @@ type Candidate struct {
 	// a stranded candidate (joins): the carry would wait in town on the errand, and the party break
 	// on no spot.
 	Errand string
+	// NoWayOut is botclient.Status.NoWayOut: the bot holds no spot and cannot leave where it
+	// stands for one (none of its level in walking reach and no trip its adena pays, none that
+	// fits it, off the navigation, in water). No group it leads takes a stranded candidate
+	// (joins, #1045).
+	NoWayOut bool
 	// CarryTrip is botclient.Status.CarryTrip: the bot leads a party that carries a stranded
 	// member and its gatekeeper trip to a spot of the party's band is planned or under way
 	// (#1045). Its party's NoSpotFor holds while the trip stands (holdNoSpot).

@@ -143,6 +143,12 @@ type Status struct {
 	// "preparing" while the town preparation holds it; "" for none, and
 	// offline. The organizer hands no stranded bot to a leader on one.
 	Errand string
+	// NoWayOut is true while NoSpot says the bot cannot leave where it
+	// stands for a spot (noWayOut, #1045): none of its level in walking
+	// reach and no trip its adena pays, every far walk unsafe, none that
+	// fits it, off the navigation, or in water with no landing. The
+	// organizer hands no stranded bot to a leader with none.
+	NoWayOut bool
 	// CarryTrip is true while the bot leads a bot party that carries a
 	// stranded member and its gatekeeper trip to a spot of the party's band
 	// is planned or under way (carryTrip, #1045), the fare call included:
@@ -305,6 +311,7 @@ func (b *Brain) publishStatus(now time.Time, force bool) {
 		st.Stuck = stuckEarning
 	}
 	st.NoSpot = b.spotWhy()
+	st.NoWayOut = noWayOut(st.NoSpot)
 	st.Stranded = !w.Party.In() && b.stranded()
 	st.Carried = w.Party.In() && b.partyStrand.carried
 	st.PartyCall = b.partyCall(now)
@@ -426,4 +433,17 @@ func (b *Brain) nearestTown(at Point) *Point {
 	}
 	t := *best
 	return &t
+}
+
+// noWayOut reports whether why, the bot's NoSpot (spotWhy), leaves it no way
+// out of where it stands to a spot (Status.NoWayOut, #1045): every reason
+// stranded holds, and off the navigation or in water with no landing. A
+// full spot, a town spell, the preparation or following a leader is none
+// such: the bot moves on by itself.
+func noWayOut(why string) bool {
+	switch why {
+	case noSpotNone, noSpotRoute, noSpotUnfit, noSpotUnplaced, noSpotWater:
+		return true
+	}
+	return false
 }

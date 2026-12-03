@@ -68,6 +68,68 @@ func TestPlanStrandedErrand(t *testing.T) {
 	}
 }
 
+// TestPlanStrandedNoWayOut checks no group whose leader holds no spot it can leave for one takes a
+// stranded candidate (Candidate.NoWayOut, #1045), and that a group whose leader farms a spot takes
+// it before one whose leader holds none, though that one comes first by weight and level.
+func TestPlanStrandedNoWayOut(t *testing.T) {
+	noWay := func(c Candidate) Candidate { c.NoWayOut = true; return c }
+	farming := func(c Candidate) Candidate { c.Spot = "spot"; return c }
+	tests := []struct {
+		name string
+		cs   []Candidate
+		want map[string][]string
+	}{
+		{
+			name: "the leader with no way out passed over for a free one",
+			cs: []Candidate{
+				noWay(farmer("F", 30, 0)), healer("H", 30, 100), farmer("G", 29, 300), healer("I", 29, 400),
+				stranded(support("Str", 5, 200)),
+			},
+			want: map[string][]string{"F": {"H"}, "G": {"I", "Str"}},
+		},
+		{
+			name: "the only leader with no way out: it stays free",
+			cs:   []Candidate{noWay(farmer("F", 30, 0)), healer("H", 30, 100), stranded(support("Str", 5, 200))},
+			want: map[string][]string{"F": {"H"}},
+		},
+		{
+			name: "a leader with no spot that can leave still carries it",
+			cs:   []Candidate{farmer("F", 30, 0), healer("H", 30, 100), stranded(support("Str", 5, 200))},
+			want: map[string][]string{"F": {"H", "Str"}},
+		},
+		{
+			name: "the farming leader preferred",
+			cs: []Candidate{
+				farmer("F", 30, 0), healer("H", 30, 100), farming(farmer("G", 29, 300)), healer("I", 29, 400),
+				stranded(support("Str", 5, 200)),
+			},
+			want: map[string][]string{"F": {"H"}, "G": {"I", "Str"}},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, _ := formed(tt.cs, carryPolicy())
+			if !reflect.DeepEqual(got, tt.want) {
+				t.Fatalf("parties %v, want %v", got, tt.want)
+			}
+		})
+	}
+}
+
+// TestPlanStrandedNoWayOutFill checks a short party whose leader has no way out to a spot takes no
+// stranded candidate (#1045), and takes it once the leader has one.
+func TestPlanStrandedNoWayOutFill(t *testing.T) {
+	st, cs := established(farmer("Farm", 30, 0), healer("Heal", 30, 100))
+	cs = append(cs, stranded(support("Str", 5, 200)))
+	run(t, st, cs, carryPolicy(), []step{
+		{change: mod("farm", func(c *Candidate) { c.NoWayOut = true }), parties: map[string][]string{"Farm": {"Heal"}}},
+		{
+			at: time.Minute, change: mod("farm", func(c *Candidate) { c.NoWayOut, c.Spot = false, "spot" }),
+			want: []string{"heal:join Farm Str", "str:join Farm Heal"}, parties: map[string][]string{"Farm": {"Heal", "Str"}},
+		},
+	})
+}
+
 // TestPlanStrandedErrandFill checks a short party whose leader went on a town errand takes no
 // stranded candidate (#1045), and takes it once the errand is over.
 func TestPlanStrandedErrandFill(t *testing.T) {

@@ -11,11 +11,11 @@ import (
 // TestPartyCandidateCarry checks the organizer reads the town errand and the carry trip from the
 // snapshot into the candidate (#1045).
 func TestPartyCandidateCarry(t *testing.T) {
-	c := partyCandidate("a", "farmer", botclient.Status{Errand: "train", CarryTrip: true}, &partyLink{})
-	if c.Errand != "train" || !c.CarryTrip {
-		t.Fatalf("candidate Errand %q CarryTrip %v, want the snapshot's", c.Errand, c.CarryTrip)
+	c := partyCandidate("a", "farmer", botclient.Status{Errand: "train", NoWayOut: true, CarryTrip: true}, &partyLink{})
+	if c.Errand != "train" || !c.NoWayOut || !c.CarryTrip {
+		t.Fatalf("candidate Errand %q NoWayOut %v CarryTrip %v, want the snapshot's", c.Errand, c.NoWayOut, c.CarryTrip)
 	}
-	if c := partyCandidate("a", "farmer", botclient.Status{}, &partyLink{}); c.Errand != "" || c.CarryTrip {
+	if c := partyCandidate("a", "farmer", botclient.Status{}, &partyLink{}); c.Errand != "" || c.NoWayOut || c.CarryTrip {
 		t.Fatalf("candidate Errand %q CarryTrip %v, want none", c.Errand, c.CarryTrip)
 	}
 }

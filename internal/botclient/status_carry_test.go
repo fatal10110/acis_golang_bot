@@ -123,3 +123,66 @@ func TestStatusCarryOffline(t *testing.T) {
 		t.Fatalf("offline Errand %q CarryTrip %v, want none", st.Errand, st.CarryTrip)
 	}
 }
+
+// TestStatusNoWayOut checks the leader's way out on the snapshot (#1045):
+// NoWayOut for every no-spot reason that holds it where it stands, none for
+// a full spot or a pick still to come.
+func TestStatusNoWayOut(t *testing.T) {
+	tests := []struct {
+		why  string
+		want bool
+	}{
+		{why: ""},
+		{why: noSpotFull},
+		{why: noSpotNone, want: true},
+		{why: noSpotRoute, want: true},
+		{why: noSpotUnfit, want: true},
+		{why: noSpotUnplaced, want: true},
+		{why: noSpotWater, want: true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.why, func(t *testing.T) {
+			b := newCarryLeader(t, false)
+			b.spot.why = tt.why
+			b.publishStatus(at(time.Second), true)
+			if st := b.Status(); st.NoSpot != tt.why || st.NoWayOut != tt.want {
+				t.Fatalf("NoSpot %q NoWayOut %v, want %q %v", st.NoSpot, st.NoWayOut, tt.why, tt.want)
+			}
+		})
+	}
+}
+
+// TestLogNoCarryTrip checks the level of each no-carry-trip line (#1045):
+// INFO for a new reason, DEBUG for the same one within noSpotLogEvery, INFO
+// again once noSpotLogEvery passed or the reason changed.
+func TestLogNoCarryTrip(t *testing.T) {
+	b := newCarryLeader(t, true)
+	var logged bytes.Buffer
+	b.cfg.log = slog.New(slog.NewTextHandler(&logged, &slog.HandlerOptions{Level: slog.LevelDebug}))
+	steps := []struct {
+		at     time.Duration
+		unpaid bool
+		level  string
+		why    string
+	}{
+		{at: 0, level: "INFO", why: noTripNone},
+		{at: time.Minute, level: "DEBUG", why: noTripNone},
+		{at: noSpotLogEvery - time.Second, level: "DEBUG", why: noTripNone},
+		{at: noSpotLogEvery, level: "INFO", why: noTripNone},
+		{at: noSpotLogEvery + time.Minute, unpaid: true, level: "INFO", why: noTripUnpaid},
+		{at: noSpotLogEvery + 2*time.Minute, unpaid: true, level: "DEBUG", why: noTripUnpaid},
+		{at: noSpotLogEvery + 3*time.Minute, level: "INFO", why: noTripNone},
+	}
+	for i, s := range steps {
+		now := at(s.at)
+		b.trip.unpaidUntil = time.Time{}
+		if s.unpaid {
+			b.trip.unpaidUntil = now.Add(fareRetry)
+		}
+		logged.Reset()
+		b.logNoCarryTrip(now)
+		if want := "level=" + s.level + " msg=\"" + s.why + "\""; !strings.Contains(logged.String(), want) {
+			t.Fatalf("step %d (at %v): logged %q, want %q", i, s.at, logged.String(), want)
+		}
+	}
+}
