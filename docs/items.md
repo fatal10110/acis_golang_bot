@@ -403,7 +403,7 @@ picks one per persona.
   shots over a D weapon without them exactly while the charged hit out-damages the uncharged one:
   a Falchion (31) charged over a Steel Sword (49), a Destroyer's charged Zweihander over a Titan
   Sword at 44 (its mastery's flat P. Atk doubles too), a Dark Wizard's blessed Mage Staff over a
-  Goat Head Staff; an Assassin, Tyrant or Scavenger takes the uncharged D weapon. The norm gains
+  Goat Head Staff; an Assassin, Tyrant or Scavenger takes the uncharged D weapon. The norm the gains
   are fractions of is the uncharged value of what the bot wears. `GearPolicy.ShotFactor` is a
   switch with the model (above 1 on, 1 or less off); without the model (no class template or
   reference monster), whose `StatWeights` score knows no shots, and for a tank (a Support build

@@ -76,15 +76,18 @@ func TestShotValueShipped(t *testing.T) {
 		{name: "Scavenger 38 Iron Hammer to Tarbar", class: classScavenger, level: 38, role: RoleDamage, worn: shippedIronHammer, cand: shippedTarbar, shots: ng, wantBeats: true, wantWornSh: charmodel.Soulshot},
 		{name: "Dark Wizard 36 keeps a blessed Mage Staff over an uncharged Goat Head Staff", class: classDarkWizard, level: 36, role: RoleDamage, worn: shippedMageStaff, cand: shippedGoatHeadStaff, shots: ng, wantWornSh: charmodel.BlessedSpiritshot, candTwoHand: true},
 		{name: "Dark Wizard 36 Goat Head Staff with D blessed spiritshots", class: classDarkWizard, level: 36, role: RoleDamage, worn: shippedMageStaff, cand: shippedGoatHeadStaff, shots: withD, wantBeats: true, wantWornSh: charmodel.BlessedSpiritshot, wantCandSh: charmodel.BlessedSpiritshot, candTwoHand: true},
-		{name: "Shaman 36 support Mage Staff to Priest Mace", class: classOrcShaman, level: 36, role: RoleSupport, worn: shippedMageStaff, cand: shippedPriestMace, shots: ng, wantBeats: true, wantWornSh: charmodel.BlessedSpiritshot},
+		// A Support build knowing no heal is a tank (gearRole): its model
+		// charges nothing, the shot factor weighs its weapons.
+		{name: "Shaman 36 support Mage Staff to Priest Mace", class: classOrcShaman, level: 36, role: RoleSupport, worn: shippedMageStaff, cand: shippedPriestMace, shots: ng, wantBeats: true},
 		// TestLiveShotsByGrade's weapons at level 20.
 		{name: "Orc Raider 20 keeps a charged Falchion over an uncharged Saber", class: classOrcRaider, level: 20, role: RoleDamage, worn: falchion, cand: shippedSaber, shots: ng, wantWornSh: charmodel.Soulshot},
 		{name: "Orc Raider 20 Saber with D shots", class: classOrcRaider, level: 20, role: RoleDamage, worn: falchion, cand: shippedSaber, shots: withD, wantBeats: true, wantWornSh: charmodel.Soulshot, wantCandSh: charmodel.Soulshot},
 		// A fighter in the Support role with no heal is a tank: its model
-		// values how long it lasts, blind to damage, so the shot factor
-		// weighs its weapons (shotValues).
-		{name: "tank Orc Raider 20 keeps a charged Falchion over an uncharged Saber", class: classOrcRaider, level: 20, role: RoleSupport, worn: falchion, cand: shippedSaber, shots: ng, wantWornSh: charmodel.Soulshot},
-		{name: "tank Orc Raider 20 Saber with D shots", class: classOrcRaider, level: 20, role: RoleSupport, worn: falchion, cand: shippedSaber, shots: withD, wantBeats: true, wantWornSh: charmodel.Soulshot, wantCandSh: charmodel.Soulshot},
+		// values how long it lasts, blind to damage, so its model charges
+		// nothing (shotIn) and the shot factor weighs its weapons
+		// (shotValues).
+		{name: "tank Orc Raider 20 keeps a charged Falchion over an uncharged Saber", class: classOrcRaider, level: 20, role: RoleSupport, worn: falchion, cand: shippedSaber, shots: ng},
+		{name: "tank Orc Raider 20 Saber with D shots", class: classOrcRaider, level: 20, role: RoleSupport, worn: falchion, cand: shippedSaber, shots: withD, wantBeats: true},
 		{name: "charged Falchion over uncharged Steel Sword", class: classOrcRaider, level: 30, role: RoleDamage, worn: falchion, cand: shippedSteelSword, shots: ng, wantWornSh: charmodel.Soulshot, candTwoHand: true},
 		{name: "Steel Sword with D shots over Falchion", class: classOrcRaider, level: 30, role: RoleDamage, worn: falchion, cand: shippedSteelSword, shots: withD, wantBeats: true, wantWornSh: charmodel.Soulshot, wantCandSh: charmodel.Soulshot, candTwoHand: true},
 		{name: "factor 1 leaves shots out", class: classOrcRaider, level: 30, role: RoleDamage, worn: falchion, cand: shippedSteelSword, shots: ng, factor: 1, wantBeats: true, candTwoHand: true},

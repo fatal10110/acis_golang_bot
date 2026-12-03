@@ -263,13 +263,15 @@ func (b *Brain) shotsBacked(w weapon, carried bool) bool {
 // weapon the bot cannot keep charged (shotsBacked, the shots it carries
 // counting when carried is set), or for one whose shots do nothing for
 // what the model values the bot by (gearRole): a soulshot charges a
-// physical attack, a spiritshot a magic one or a heal. Else a soulshot, or
+// physical attack, a spiritshot a magic one or a heal, and nothing a
+// tank's survival (shotValues weighs a tank's weapons, so a PvP fighter
+// charged too would count the shot twice). Else a soulshot, or
 // for a mystic a blessed spiritshot when one of the weapon's is sourced or,
 // with carried, carried, and a plain spiritshot (charmodel.Soulshot)
 // otherwise.
 func (b *Brain) shotIn(v *gearModel, w *worn, carried bool) charmodel.Shot {
 	id := w[slotWeapon].TemplateID
-	if id == 0 || b.persona.Gear.ShotFactor <= 1 || b.cfg.Travel == nil {
+	if id == 0 || v.tank || b.persona.Gear.ShotFactor <= 1 || b.cfg.Travel == nil {
 		return charmodel.NoShot
 	}
 	wp, ok := b.cfg.Travel.weapons[id]
