@@ -55,13 +55,13 @@ func TestPvPGearBlend(t *testing.T) {
 			with := base
 			with[slotOf(g.part)] = it
 			d := v.build.Dyes
-			dv := v.value(m, &with, false, d) - v.value(m, &base, false, d)
+			dv := v.value(m, outfit{w: &with, dyes: d}) - v.value(m, outfit{w: &base, dyes: d})
 			want := dv / v.norm
 			if v.pvp != nil {
 				if len(v.pvp.mix) != 1 || v.pvp.mix[0].Share != 1 {
 					t.Fatalf("mix %+v, want the one player seen", v.pvp.mix)
 				}
-				dp := v.pvpValue(m, &with, false, d) - v.pvpValue(m, &base, false, d)
+				dp := v.pvpValue(m, outfit{w: &with, dyes: d}) - v.pvpValue(m, outfit{w: &base, dyes: d})
 				if sign(dp) != tc.pvp {
 					t.Fatalf("PvP value gain %v, want sign %d", dp, tc.pvp)
 				}
@@ -127,7 +127,7 @@ func TestPvPGearMithrilHeavy(t *testing.T) {
 			build: charmodel.Build{Class: shipped.classes[class], Level: level, Mage: charmodel.MageClass(shipped.classes, class)},
 			pvp:   &gearPvP{mix: mixShares(shipped, rows, level), table: table, values: make(map[gearValueKey]float64)},
 		}
-		return v.pvpValue(shipped, &w, sets, charmodel.Attrs{})
+		return v.pvpValue(shipped, outfit{w: &w, sets: sets})
 	}
 	if with, without := value(cleric, poisoners, true), value(cleric, poisoners, false); with <= without {
 		t.Errorf("Cleric against the poison rows: %v with set skill 3502, %v without; want it higher", with, without)

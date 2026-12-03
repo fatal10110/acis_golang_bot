@@ -177,7 +177,7 @@ func (b *Brain) gearPvP(m *TravelMap, v *gearModel) {
 	p := &gearPvP{weight: weight, version: x.version, tier: tier, rows: rows, mix: mixShares(m, rows, v.build.Level), table: b.pvpRows(), values: make(map[gearValueKey]float64)}
 	v.pvp = p
 	now := b.rawWorn()
-	p.norm = v.pvpValue(m, &now, true, v.build.Dyes)
+	p.norm = v.pvpValue(m, v.dressed(&now, true, charmodel.NoShot))
 }
 
 // mixShares are the shares of the mix rows, each of the players playing
@@ -222,41 +222,42 @@ func boolCmp(x, y bool) int {
 	return -1
 }
 
-// pvpValue is PvP value (charmodel.PvPValue) of arrangement w with dyes
-// over v's mix, cached like value.
-func (v *gearModel) pvpValue(m *TravelMap, w *worn, sets bool, dyes charmodel.Attrs) float64 {
+// pvpValue is PvP value (charmodel.PvPValue) of outfit o over v's mix,
+// cached like value.
+func (v *gearModel) pvpValue(m *TravelMap, o outfit) float64 {
 	p := v.pvp
-	k := gearValueKey{worn: keyOf(w), sets: sets, dyes: dyes}
+	k := o.key()
 	if x, ok := p.values[k]; ok {
 		return x
 	}
-	x := charmodel.PvPValue(v.fighter(m, w, sets, dyes), p.mix, p.table)
+	x := charmodel.PvPValue(v.fighter(m, o), p.mix, p.table)
 	p.values[k] = x
 	return x
 }
 
-// fighter is the bot as a PvP fighter wearing arrangement w with dyes: its
-// calibrated profile, CP, CON, MEN and the vulnerabilities and PvP bonuses
-// of what it wears (a complete set's skills counted when sets is set), and
-// its class's row by the weapon (a bow makes a scout an archer).
-func (v *gearModel) fighter(m *TravelMap, w *worn, sets bool, dyes charmodel.Attrs) charmodel.Fighter {
-	f := charmodel.ModelFighter(v.buildOf(m, w, sets, dyes))
+// fighter is the bot as a PvP fighter wearing outfit o: its calibrated
+// profile, CP, CON, MEN and the vulnerabilities and PvP bonuses of what it
+// wears (a complete set's skills counted when o.sets is set), its class's
+// row by the weapon (a bow makes a scout an archer), and o's shot.
+func (v *gearModel) fighter(m *TravelMap, o outfit) charmodel.Fighter {
+	f := charmodel.ModelFighter(v.buildOf(m, o.w, o.sets, o.dyes))
 	f.Profile = v.calib.Apply(f.Profile)
-	_, bow := m.arrowsOf(w[slotWeapon].TemplateID)
+	f.Shot = o.shot
+	_, bow := m.arrowsOf(o.w[slotWeapon].TemplateID)
 	f.Row, _ = charmodel.ClassRow(v.in.key.class, bow)
 	return f
 }
 
-// delta is what arrangement w2 with dyes d2 adds over w1 with d1, in
-// value's unit: the value difference, blended with the PvP value
-// difference by PvPPolicy.GearWeight while it is above 0
-// (charmodel.Blend, the value of what the bot wears now the norm).
-func (v *gearModel) delta(m *TravelMap, w2 *worn, sets2 bool, d2 charmodel.Attrs, w1 *worn, sets1 bool, d1 charmodel.Attrs) float64 {
-	dv := v.value(m, w2, sets2, d2) - v.value(m, w1, sets1, d1)
+// delta is what outfit o2 adds over o1, in value's unit: the value
+// difference, blended with the PvP value difference by
+// PvPPolicy.GearWeight while it is above 0 (charmodel.Blend, the value of
+// what the bot wears now the norm).
+func (v *gearModel) delta(m *TravelMap, o2, o1 outfit) float64 {
+	dv := v.value(m, o2) - v.value(m, o1)
 	p := v.pvp
 	if p == nil {
 		return dv
 	}
-	dp := v.pvpValue(m, w2, sets2, d2) - v.pvpValue(m, w1, sets1, d1)
+	dp := v.pvpValue(m, o2) - v.pvpValue(m, o1)
 	return charmodel.Blend(v.norm, dv, p.norm, dp, p.weight)
 }

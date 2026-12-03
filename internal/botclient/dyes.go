@@ -316,6 +316,7 @@ func (b *Brain) dyeDraws(v *gearModel, free int, remove []datapack.Henna) []data
 	}
 	cur := v.build.Dyes
 	w := b.rawWorn()
+	shot := b.shotIn(v, &w, true)
 	need := make(map[int32]int32)
 	var draw []datapack.Henna
 	for range free {
@@ -333,7 +334,7 @@ func (b *Brain) dyeDraws(v *gearModel, free int, remove []datapack.Henna) []data
 			if cost > left {
 				continue
 			}
-			gain := v.delta(m, &w, true, addDye(cur, h), &w, true, cur)
+			gain := v.delta(m, outfit{w: &w, sets: true, dyes: addDye(cur, h), shot: shot}, outfit{w: &w, sets: true, dyes: cur, shot: shot})
 			if gain <= 0 && len(stats) == 0 {
 				continue
 			}

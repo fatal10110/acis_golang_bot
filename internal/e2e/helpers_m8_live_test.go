@@ -20,9 +20,9 @@ import (
 const (
 	// falchion is a no-grade one-handed sword (P.Atk 31), 2 soulshots a
 	// hit like the D-grade saber (P.Atk 40, crystallize_live_test.go):
-	// charged, the falchion's score doubles (GearPolicy.ShotFactor 2) past
-	// the saber's, so a fighter with no D shots, which no merchant sells
-	// (soulshotD, D14 b), keeps it.
+	// the gear model values it charged and the saber uncharged, and a
+	// charged hit's damage doubles past the saber's, so a fighter with no
+	// D shots, which no merchant sells (soulshotD, D14 b), keeps it.
 	falchion int32 = 68
 	// scrollOfEscape is Scroll of Escape (weight 120, price 400).
 	scrollOfEscape int32 = 736
