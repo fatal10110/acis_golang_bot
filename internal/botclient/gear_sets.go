@@ -396,11 +396,18 @@ func (b *Brain) wearPool() map[int32]Item {
 
 // shopPool is wearPool with every armor piece merchants sell, or a store
 // lists (planPieces, piecePrice), that the bot does not carry, a zero
-// object id marking it to buy (GearPolicy.Buy).
+// object id marking it to buy (GearPolicy.Buy). A set piece the bot's own
+// warehouse holds (storedPieces) and it does not carry is in with the
+// warehouse's object id: owned, not bought again (#1040).
 func (b *Brain) shopPool() map[int32]Item {
 	pool := b.wearPool()
 	if pool == nil || !b.persona.Gear.Buy {
 		return pool
+	}
+	for id, it := range b.storedPieces() {
+		if _, ok := pool[id]; !ok {
+			pool[id] = it
+		}
 	}
 	m := b.cfg.Travel
 	for _, id := range b.planPieces() {
@@ -437,16 +444,22 @@ func (b *Brain) buysPiece(id int32, w *worn) bool {
 // bot buys towards (bestSet on shopPool, valued against the reference
 // monster as freshPlan buys), whatever adena it has now
 // (gearPlan saves for the set only within reach): it is not junk while the
-// rest is bought, though it beats nothing alone.
+// rest is bought, though it beats nothing alone. A piece of either of the
+// bot's two sets (rowSets) is kept too, worn or not, at any spot (#1040).
 func (b *Brain) keepsForSet(it Item, w *worn) bool {
 	if b.cfg.Travel == nil || it.Equipped || !b.persona.Gear.Buy || !b.cfg.Travel.setPieces[it.TemplateID] && len(b.armorKinds()) == 1 {
 		return false
 	}
-	p, ok := b.bestSet(w, b.shopPool(), b.valuer())
-	if !ok {
-		return false
-	}
 	g, _ := b.gearItem(it.TemplateID)
 	s := slotOf(g.part)
-	return p.decides(s) && p.pieces[s] == it.TemplateID
+	if p, ok := b.bestSet(w, b.shopPool(), b.valuer()); ok && p.decides(s) && p.pieces[s] == it.TemplateID {
+		return true
+	}
+	sets, n := b.rowSets(w)
+	for i := range n {
+		if sets[i].decides(s) && sets[i].pieces[s] == it.TemplateID {
+			return true
+		}
+	}
+	return false
 }

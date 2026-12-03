@@ -115,7 +115,8 @@ func (r WarehouseRequest) empty() bool { return !r.Look && len(r.Withdraw) == 0 
 // the rule order decides today: rule "valuables" (startLook, queueRound)
 // runs before rule "warehouse" (queueStash). The queue order binds a
 // request that stays queued (the recipe projects', #795, the customer
-// chain's, #818, and the workshop's, #786) against them.
+// chain's, #818, the second armor set's, #1040, and the workshop's, #786)
+// against them.
 type privateSource uint8
 
 // Private request sources, in queue order.
@@ -131,6 +132,9 @@ const (
 	sourceProject
 	// sourceChain is the customer chain's withdrawal (queueChain, #818).
 	sourceChain
+	// sourceSet is the second armor set's look and withdrawal
+	// (queueSetFetch, #1040).
+	sourceSet
 	// sourceWorkshop is reserved for the workshop's look and stock (#786).
 	sourceWorkshop
 	privateSources
@@ -486,6 +490,9 @@ func (b *Brain) ruleWarehouse(now time.Time) (Action, bool) {
 	if !b.wh.running {
 		b.queueChain(now)
 	}
+	if !b.wh.running {
+		b.queueSetFetch(now)
+	}
 	if !b.wh.running && !b.startWarehouse(now) {
 		return Action{}, false
 	}
@@ -502,6 +509,9 @@ func (b *Brain) ruleWarehouse(now time.Time) (Action, bool) {
 		case sourceChain:
 			b.chain.due = true
 			b.queueChain(now)
+		case sourceSet:
+			b.gear.fetchDue, b.gear.fetchLooked = true, false
+			b.queueSetFetch(now)
 		}
 		if b.wh.running {
 			return b.stepWarehouse(now)

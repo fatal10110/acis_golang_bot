@@ -28,14 +28,16 @@ const stashRetry = time.Hour
 // supply, shot, potion or keep-set item (uses), a recipe scroll kept for a
 // sale to a workshop (saleScroll, #903: the sale needs it carried), a
 // crafting item kept aside for a later hand-over (craftAside, #1020), nor
-// gear the bot wears next, falls back to or keeps for a set.
+// gear the bot wears next, falls back to or keeps for a set, but a piece of
+// its spare set (spareSetPiece, #1040): the set it carries whole and does
+// not wear goes to the warehouse once the bag is in the half-speed band.
 func (b *Brain) stashes(it Item, w *worn) bool {
 	t := b.cfg.Travel
 	if t == nil || it.Equipped || it.TemplateID == adenaID || it.SubCategory == subCategoryQuest || t.weights[it.TemplateID] <= 0 {
 		return false
 	}
 	return !b.uses(it.TemplateID) && !b.saleScroll(it.TemplateID) && !b.craftAside(it.TemplateID) && !b.valuable(it) && !b.hold(it).Keep &&
-		!b.upgrade(it, w) && !b.fallsBack(it, w) && !b.keepsForSet(it, w)
+		!b.upgrade(it, w) && !b.fallsBack(it, w) && (!b.keepsForSet(it, w) || b.spareSetPiece(it, w))
 }
 
 // stashRows are the rows of the items the stash deposits (stashes), the
@@ -121,5 +123,13 @@ func (b *Brain) queueStash(now time.Time) {
 		e.stashed = WarehouseResult{Outcome: WarehouseShort, At: now}
 		return
 	}
-	b.startPrivate(sourceStash, WarehouseRequest{Deposit: rows, Anchor: b.world.Self.Position(now), Reach: b.persona.Warehouse.Reach, stash: true}, now)
+	req := WarehouseRequest{Deposit: rows, Anchor: b.world.Self.Position(now), Reach: b.persona.Warehouse.Reach, stash: true}
+	// A spare set goes in with a look first while the warehouse is unknown,
+	// so its contents hold the set (trackContents) and the gear plan never
+	// buys it again (#1040).
+	if !e.private.Known {
+		w := b.worn()
+		req.Look = slices.ContainsFunc(rows, func(r WarehouseRow) bool { return b.spareSetPiece(b.world.Inventory.Items[r.Object], &w) })
+	}
+	b.startPrivate(sourceStash, req, now)
 }

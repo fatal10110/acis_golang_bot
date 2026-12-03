@@ -383,7 +383,7 @@ a tank with Holy Blessing known (gearRole).
 - BI, PP, EE and SE, Divine and Karmian: they gain in both roles against either target (at 40 the
   naked healer lasts its survival floor), so neither is model-chosen.
 
-**Sets by spot (#1040, part 1).** The set a bot buys is the reference monster's, but the armor it
+**Sets by spot (#1040).** The (first) set a bot buys is the reference monster's, but the armor it
 wears is valued against its spot (`setValuer`): the gear model with the monsters of the spot it
 farms, held or beside, from the claim on (the spot it walks to counts before it arrives), else of
 the last spot it farmed, each monster kind weighted by how many the spot declares (`spotMobs`: every
@@ -401,10 +401,18 @@ it). The set plan, its piece-by-piece alternative and `keepsForSet` are all valu
 reference monster, so what the bot buys and keeps does not change with its spot; a piece alone is
 bought only where the bot would wear it both at its spot and against the reference monster
 (`buysPiece`), so it is never sold where it was bought, nor bought back over one bought at another
-spot. Buying and keeping the second set (the bag by weight, else the warehouse)
-is #1040's second part; until then the unworn set may still be sold as junk where the reference
-monster does not plan it (`keepsForSet`). Tests: `TestSpotSetPick`, `TestSpotSetBand`,
+spot. Tests: `TestSpotSetPick`, `TestSpotSetBand`,
 `TestSpotSetModel`, `TestSpotSetGearLoop`, `TestSpotSetBuyPlan`, `TestSpotSetBuysPiece`.
+
+**Two sets owned (#1040, part 2).** A build whose best set against the reference monster is not its
+best against a harmless target (the reference monster with no P. Atk and M. Atk) names two sets
+(`rowSets`): with a Crystal Dagger at 40, PW's and AW's Mithril Light and Plated Leather. It buys the second once
+it owns the first and the adena past the gear tier's floor pays for the whole set, never saving for
+it; neither set is ever sold. The set it does not wear rides in the bag while the load stays under
+the half-speed band, else the half-speed stash puts it in its own warehouse, and a town visit
+fetches it back when the spot it farmed values it higher past `setSwapBand` (docs/items.md
+section 6). Tests: `TestSecondSetRows`, `TestSecondSetBuy`, `TestSecondSetKept`,
+`TestSecondSetStash`, `TestSecondSetFetch`.
 
 `TestRow<ID>SetValue` (`gear_value_rows_test.go`, `gear_value_second_test.go`) holds each row of
 the shipped datapack to this; `TestRowSNDemonRule` holds Karmian over Demon for SN and SG.

@@ -486,6 +486,13 @@ type gearState struct {
 	// spotModel is the gear model valued against that spot's monsters
 	// (Brain.setValuer), nil before the first.
 	spotModel *spotModel
+	// safeModel is the gear model valued against a harmless target
+	// (Brain.safeValuer), nil before the first.
+	safeModel *spotModel
+	// fetchDue is set by a supply trip's arrival in town until the second
+	// set's withdrawal is queued or found not needed (queueSetFetch), and
+	// fetchLooked while it waits for the look it started.
+	fetchDue, fetchLooked bool
 }
 
 // gearStamp is what a gear take-off is held against (gearState.off): the
@@ -1110,24 +1117,35 @@ func (b *Brain) freshPlan(jump int64) (ids, set []int32) {
 		}
 	}
 	// The set bought is the reference monster's (valuer): the one worn is
-	// picked by spot (wearSet), and buying stays off the spot (#1040).
+	// picked by spot (wearSet), and buying stays off the spot (#1040). The
+	// second set (rowSets) is bought once the first is owned (secondBuy).
 	plan, planned := b.bestSet(&w, b.shopPool(), b.valuer())
+	sets, n := b.rowSets(&w)
+	budget := int64(b.carried(adenaID)) - b.floor(tierGear)
+	// unseen holds a set's purchase while one of the two sets may be stored
+	// unseen (setsUnknown): its slots take no single piece either.
+	unseen := false
+	var missing []int32
 	if planned {
-		var missing []int32
-		for s, id := range plan.pieces {
-			if plan.missing[s] {
-				missing = append(missing, id)
-			}
-		}
-		budget := int64(b.carried(adenaID)) - b.floor(tierGear)
+		missing = missingOf(&plan)
 		price := b.spend(missing)
-		planned = (price <= budget || b.reaches(price, budget)) && b.worthBefore(missing, &w, jump)
+		unseen = len(missing) > 0 && b.setsUnknown(&w, &sets, n)
+		planned = unseen || (price <= budget || b.reaches(price, budget)) && b.worthBefore(missing, &w, jump)
+	}
+	var second []int32
+	if !planned || len(missing) == 0 {
+		second = b.secondBuy(&w, &sets, n, budget, jump)
 	}
 	for _, id := range b.planPieces() {
 		g := b.cfg.Travel.gear[id]
 		s := slotOf(g.part)
+		if slices.Contains(second, id) {
+			ids = append(ids, id)
+			set = append(set, id)
+			continue
+		}
 		if planned && plan.decides(s) {
-			if plan.pieces[s] == id && plan.missing[s] {
+			if plan.pieces[s] == id && plan.missing[s] && !unseen {
 				ids = append(ids, id)
 				set = append(set, id)
 			}
