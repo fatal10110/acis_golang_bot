@@ -109,7 +109,7 @@ within `Band` of one another (a leader at 20 with a healer at 17 takes a third f
    (`WhySeatNone` so far) joins a healerless Damage candidate still free in another town whose
    gatekeeper trip and way back its adena pays (`Candidate.PaidTowns`, from `Status.PaidTowns`:
    `townFare` from the town nearest it plus `wayBack` from there, none with karma, as `tripTown`
-   prices a trip). Band, pair bans and the exp cutoff hold as for any member (`joins`); the town
+   prices a trip; a stranded healer pays none: it would join carried, #946). Band, pair bans and the exp cutoff hold as for any member (`joins`); the town
    and `MaxTravel` are not asked. Damage candidates from the heaviest down each take the first such
    healer in grouping's order, each pair a new party the Damage candidate leads, within what
    `FormPerPass` leaves this pass (`crossTown`, `compose.go`). The healer joins from where it
@@ -169,6 +169,6 @@ up to `MaxSize`.
   below is seated first.
 - `TestPlanHealerCrossTown` (#995): a healer of town A no party there takes forms a party with a
   healerless farmer of town B its adena pays the trip to (B in `PaidTowns`), the farmer leading;
-  with B unpaid: `WhySeatNoTrip`; out of band or pair-banned: `WhySeatNone`; a healer its town
+  with B unpaid or the healer stranded: `WhySeatNoTrip`; out of band or pair-banned: `WhySeatNone`; a healer its town
   seats as a second healer stays; with `FormPerPass` spent in its town: `WhySeatWaits`; a farmer of
   its own town past `MaxTravel` is no cross-town match.

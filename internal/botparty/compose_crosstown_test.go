@@ -48,6 +48,14 @@ func TestPlanHealerCrossTown(t *testing.T) {
 			why:    map[string]string{"ha": WhySeatNoTrip},
 		},
 		{
+			name:   "stranded: no paid trip",
+			p:      DefaultPolicy(),
+			free:   []Candidate{farmer("Fb", 20, 0), healer("Ha", 20, 100)},
+			change: mods(inB("fb", 100000), pays("ha", townB), mod("ha", func(c *Candidate) { c.Stranded = true })),
+			want:   map[string][]string{},
+			why:    map[string]string{"ha": WhySeatNoTrip},
+		},
+		{
 			name:   "paid trip out of band: none",
 			p:      DefaultPolicy(),
 			free:   []Candidate{farmer("Fb", 20, 0), healer("Ha", 30, 100)},

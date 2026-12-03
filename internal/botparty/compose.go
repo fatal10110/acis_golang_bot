@@ -327,11 +327,18 @@ func solo(d *Candidate) *group {
 }
 
 // away reports h, a healer, a member g's new party takes from another town (#995): g's leader
-// stands in a town other than h's that h's adena pays the trip to and back (Candidate.PaidTowns),
-// and g takes h there (joins: band, pair bans, XPCutoff; MaxTravel and the town not asked).
+// stands in a town other than h's that h's adena pays the trip to and back (paysTrip), and g takes
+// h there (joins: band, pair bans, XPCutoff; MaxTravel and the town not asked).
 func (pl *planner) away(g *group, h *Candidate) bool {
 	t := g.lead.Town
-	return t != nil && h.Town != nil && *t != *h.Town && slices.Contains(h.PaidTowns, *t) && pl.joins(g, h)
+	return t != nil && h.Town != nil && *t != *h.Town && paysTrip(h, *t) && pl.joins(g, h)
+}
+
+// paysTrip reports whether c's adena pays the gatekeeper trip to town and its way back
+// (Candidate.PaidTowns). A stranded candidate pays none: it would join carried (#946), which
+// takes no trip to its leader.
+func paysTrip(c *Candidate, town Point) bool {
+	return !c.Stranded && slices.Contains(c.PaidTowns, town)
 }
 
 // crossTown seats each free healer that no party of its town takes (WhySeatNone) with a healerless
@@ -408,7 +415,7 @@ func (pl *planner) awayWhy(h *Candidate, healerless []*Candidate, used map[strin
 		if used[d.Account] || d.Town == nil || *d.Town == *h.Town || !pl.joins(solo(d), h) {
 			continue
 		}
-		if slices.Contains(h.PaidTowns, *d.Town) {
+		if paysTrip(h, *d.Town) {
 			return WhySeatWaits
 		}
 		why = WhySeatNoTrip
