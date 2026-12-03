@@ -322,15 +322,24 @@ func (b *Brain) rawWorn() worn {
 }
 
 // reported is the bot's profile as its last UserInfo reports it; a stat
-// not reported yet is 0 and calibrates nothing (charmodel.Calibrate).
+// not reported yet is 0 and calibrates nothing (charmodel.Calibrate). The
+// bow reuse, which UserInfo does not carry, is the equipped weapon
+// template's (charmodel.BowReuse), 0 without a travel map.
 func (b *Brain) reported() charmodel.Profile {
 	s := &b.world.Self
-	return charmodel.Profile{
+	p := charmodel.Profile{
 		MaxHP: float64(s.MaxHP), MaxMP: float64(s.MaxMP), PAtk: float64(s.PAtk), MAtk: float64(s.MAtk),
 		PAtkSpd: float64(s.PAtkSpd), MAtkSpd: float64(s.CastSpd), Critical: float64(s.Critical),
 		Accuracy: float64(s.Accuracy), Evasion: float64(s.Evasion), PDef: float64(s.PDef), MDef: float64(s.MDef),
 		RunSpeed: float64(s.RunSpeed), WeightLimit: float64(s.MaxLoad), STR: int(s.STR), DEX: int(s.DEX),
 	}
+	if m := b.cfg.Travel; m != nil {
+		w := b.rawWorn()
+		if g, ok := m.gear[w[slotWeapon].TemplateID]; ok {
+			p.BowReuse = charmodel.BowReuse([]datapack.Item{g.tmpl})
+		}
+	}
+	return p
 }
 
 // passiveFuncs are the stat functions of the passive skills the bot

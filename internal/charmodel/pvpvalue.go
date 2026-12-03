@@ -106,7 +106,7 @@ func play(f, target Fighter, rows RowTable) pressure {
 		a := skillAttack(s, f.Shot)
 		period := castPeriod(f.Profile, a).Seconds()
 		if period <= 0 {
-			period = AttackInterval(f.Profile.PAtkSpd).Seconds()
+			period = swingInterval(f.Profile).Seconds()
 		}
 		busy += castTime(f.Profile, a).Seconds() / period
 		if damageTypes[typeKey(s.Type)] && s.Power > 0 {
@@ -126,7 +126,7 @@ func play(f, target Fighter, rows RowTable) pressure {
 					// applyNonConsumptionDamageEffects), and the
 					// holder keeps attacking: it holds until the
 					// holder's next plain hit.
-					lasting = min(lasting, AttackInterval(f.Profile.PAtkSpd).Seconds())
+					lasting = min(lasting, swingInterval(f.Profile).Seconds())
 				}
 				hold += land * min(lasting, period) / period
 			}
@@ -137,7 +137,7 @@ func play(f, target Fighter, rows RowTable) pressure {
 		damage, hold, busy = damage/busy, hold/busy, 1
 	}
 	plain := hitDamage(f.Profile, Attack{Shot: f.Shot}, target.Profile) * f.mul("pvpPhysDmg") /
-		AttackInterval(f.Profile.PAtkSpd).Seconds()
+		swingInterval(f.Profile).Seconds()
 	return pressure{dps: damage + plain*(1-busy), hold: min(hold, 1)}
 }
 

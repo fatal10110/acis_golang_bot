@@ -2,6 +2,7 @@ package charmodel
 
 import (
 	"math"
+	"time"
 
 	"github.com/fatal10110/acis_golang_bot/internal/datapack"
 )
@@ -24,6 +25,11 @@ type Profile struct {
 	// critical (STR) and a blow's landing (DEX) roll on; 0 for a profile
 	// that has none (a monster's). Calibration leaves them as modeled.
 	STR, DEX int
+	// BowReuse is the worn bow's reuse delay (BowReuse) before attack speed
+	// scales it, which every plain shot waits after it lands
+	// (swingInterval); 0 for any other weapon, a monster's, and a profile
+	// built without the weapon. Calibration leaves it as modeled.
+	BowReuse time.Duration
 }
 
 // The creature defaults the server uses where neither the template nor a
@@ -125,7 +131,20 @@ func derive(b Build) (Profile, Attrs, calc) {
 	p.RunSpeed = c.stat("runSpd", cl.RunSpeed, mul(DEXBonus(a.DEX)))
 	p.WeightLimit = math.Trunc(c.stat("weightLimit", baseWeightLimit*CONBonus(a.CON), nil))
 	p.STR, p.DEX = a.STR, a.DEX
+	p.BowReuse = BowReuse(b.Worn)
 	return p, a, c
+}
+
+// BowReuse is the reuse delay of the bow among worn, 0 when the weapon is
+// not a bow: the server waits it out after a bow shot only
+// (attack/controller.go DoAttack, the WeaponBow case).
+func BowReuse(worn []datapack.Item) time.Duration {
+	for _, it := range worn {
+		if isWeapon(it) && it.Kind == "BOW" {
+			return it.Reuse
+		}
+	}
+	return 0
 }
 
 // Monster derives an NPC's final stats from its template's bases, base

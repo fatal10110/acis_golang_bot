@@ -6,6 +6,7 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestLoadItems(t *testing.T) {
@@ -24,7 +25,7 @@ func TestLoadItems(t *testing.T) {
 		10:   {ID: 10, Name: "Dagger", Type: "Weapon", BodyPart: "rhand", Kind: "DAGGER", Price: 138},
 		287: {
 			ID: 287, Name: "Bow of Peril", Type: "Weapon", BodyPart: "lrhand", Kind: "BOW", Grade: 3, CrystalCount: 1746, Price: 13100000, Weight: 1700,
-			Stats: Stats{PAtk: 400, MAtk: 99, PAtkSpd: 293, RCrit: 12}, Enchants: []string{"pAtk", "mAtk"}, Soulshots: 3, Spiritshots: 1,
+			Stats: Stats{PAtk: 400, MAtk: 99, PAtkSpd: 293, RCrit: 12}, Enchants: []string{"pAtk", "mAtk"}, Soulshots: 3, Spiritshots: 1, Reuse: 1500 * time.Millisecond,
 		},
 		352: {
 			ID: 352, Name: "Brigandine Tunic", Type: "Armor", BodyPart: "chest", Kind: "HEAVY", Grade: 1, Price: 299000, Weight: 8320,
@@ -57,6 +58,7 @@ func TestLoadItemsRejects(t *testing.T) {
 		{"baseadd", `<item id="1" type="Armor" name="x"><for><baseadd stat="pDef" val="1,5"/></for></item>`, `stat="pDef"`},
 		{"enchant stat", `<item id="1" type="Armor" name="x"><for><enchant val="0"/></for></item>`, "<enchant>"},
 		{"soulshots", `<item id="1" type="Weapon" name="x"><set name="soulshots" val="x"/></item>`, `"soulshots"`},
+		{"weapon reuse", `<item id="1" type="Weapon" name="x"><set name="reuse_delay" val="1.5s"/></item>`, `"reuse_delay"`},
 		{"crystal count", `<item id="1" type="Armor" name="x"><set name="crystal_count" val="x"/></item>`, `"crystal_count"`},
 		{"etc grade", `<item id="1" type="EtcItem" name="x"><set name="etcitem_type" val="POTION"/><set name="crystal_type" val="Z"/></item>`, "crystal_type"},
 		{"etc weight", `<item id="1" type="EtcItem" name="x"><set name="etcitem_type" val="DYE"/><set name="weight" val="1.5"/></item>`, `"weight"`},
