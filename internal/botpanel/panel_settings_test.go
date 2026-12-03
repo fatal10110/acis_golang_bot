@@ -19,7 +19,8 @@ func rigFlags() botregistry.Settings {
 		StoreBudget: to[int64](500000), ValuablesBudget: to[int64](2000000), WorkshopBudget: to[int64](3000000),
 		StoresPerTown: to[int64](5), StoreSpacing: to[int64](150), AdsPerHour: to[int64](30), AdRegionGapMS: to[int64](60000),
 		PartyBand: to[int64](3), PartyMaxSpread: to[int64](5), PartyXPCutoff: to("level 20"),
-		PartyWeights: to("farmer=1 merchant=1 pvp=1 support=1 workshop=1"),
+		PartyWeights:   to("farmer=1 merchant=1 pvp=1 support=1 workshop=1"),
+		KillFalloffGap: to[int64](5), KillFalloffFactor: to(5.0 / 6.0),
 	}
 }
 
@@ -87,6 +88,10 @@ func TestPanelSettings(t *testing.T) {
 		{"xp cutoff not a string", map[string]any{"party_xp_cutoff": 20}},
 		{"weights of an unknown preset", map[string]any{"party_weights": "wizard=1"}},
 		{"weights not a string", map[string]any{"party_weights": 1}},
+		{"kill falloff gap -1", map[string]any{"kill_falloff_gap": -1}},
+		{"kill falloff factor 0", map[string]any{"kill_falloff_factor": 0}},
+		{"kill falloff factor over 1", map[string]any{"kill_falloff_factor": 1.5}},
+		{"kill falloff factor not a number", map[string]any{"kill_falloff_factor": "5/6"}},
 	}
 	for _, tt := range refused {
 		g.want(http.StatusBadRequest, "POST", "/api/settings", tt.body)
@@ -103,6 +108,7 @@ func TestPanelSettings(t *testing.T) {
 		"store_budget": 7, "valuables_budget": 8, "workshop_budget": 9, "stores_per_town": 1, "store_spacing": 0,
 		"ads_per_hour": 4, "ad_region_gap_ms": 1000, "party_band": 4, "party_max_spread": 25,
 		"party_xp_cutoff": "None", "party_weights": "Workshop=2, farmer=1",
+		"kill_falloff_gap": 0, "kill_falloff_factor": 1,
 	}
 	got = settingsOf(t, g.want(http.StatusOK, "POST", "/api/settings", body))
 	for name, s := range got {
@@ -118,6 +124,9 @@ func TestPanelSettings(t *testing.T) {
 	}
 	if got["party_weights"].Value != "farmer=1 workshop=2" {
 		t.Fatalf("saved party_weights %v, want farmer=1 workshop=2", got["party_weights"].Value)
+	}
+	if got["kill_falloff_gap"].Value != float64(0) || got["kill_falloff_factor"].Value != float64(1) {
+		t.Fatalf("saved kill_falloff_gap %v kill_falloff_factor %v, want 0 and 1", got["kill_falloff_gap"].Value, got["kill_falloff_factor"].Value)
 	}
 	if got["store_spacing"].Value != float64(0) || got["servitor_lines"].Value != true {
 		t.Fatalf("saved store_spacing %v servitor_lines %v", got["store_spacing"].Value, got["servitor_lines"].Value)
