@@ -42,11 +42,15 @@ type Role struct {
 	// HealMAtk is set for a heal the server adds sqrt(M. Atk) to (skill
 	// type HEAL; a HEAL_STATIC adds nothing: formulas/heal.go HealAmount),
 	// a mage's M. Atk doubled under a spiritshot (Attack.Shot Soulshot)
-	// and quadrupled under a blessed one; the healSps correction a shot
-	// adds is left out (#1022). A shot also cuts the cast (castTime).
+	// and quadrupled under a blessed one. A shot also cuts the cast
+	// (castTime).
 	HealPower, HealMP      float64
 	HealHitTime, HealReuse time.Duration
 	HealMAtk               bool
+	// HealSps is the healSps entry of a HealMAtk heal, which a charged
+	// cast adds; the zero value adds nothing, as for a heal no entry
+	// applies to.
+	HealSps SpsCorrection
 	// SurvivalFloor is how long a support must last against the target;
 	// below it the build is worth nothing.
 	SurvivalFloor time.Duration
@@ -58,10 +62,11 @@ type Role struct {
 // wins back the larger share of HP or MP the kill cost; 0 when the role
 // dies before the kill or cannot pay a cast. For a support role it is the
 // HP a minute it heals: a full MP bar's casts (MaxMP/HealMP) of the heal
-// (HealPower, plus sqrt(MAtk) with HealMAtk, the M. Atk raised by the
-// shot), over the time they take (castPeriod each, charged with
-// role.Attack.Shot) plus RestTime to win the bar back; 0 when it dies
-// within SurvivalFloor or the casts and the rest take no time.
+// (HealPower, plus with HealMAtk sqrt(MAtk), the M. Atk raised by the shot,
+// and the HealSps correction a charged cast adds at MAtk), over the time
+// they take (castPeriod each, charged with role.Attack.Shot) plus RestTime
+// to win the bar back; 0 when it dies within SurvivalFloor or the casts and
+// the rest take no time.
 func Value(p Profile, role Role, target Profile) float64 {
 	if role.Kind == Support {
 		if role.HealMP <= 0 || TimeToDie(p, target) < role.SurvivalFloor {
@@ -69,7 +74,7 @@ func Value(p Profile, role Role, target Profile) float64 {
 		}
 		casts, heal := p.MaxMP/role.HealMP, role.HealPower
 		if role.HealMAtk {
-			heal += math.Sqrt(max(p.MAtk, 0) * healShotMul(role.Attack.Shot))
+			heal += role.HealSps.add(p.MAtk, role.Attack.Shot) + math.Sqrt(max(p.MAtk, 0)*healShotMul(role.Attack.Shot))
 		}
 		each := castPeriod(p, Attack{Magic: true, HitTime: role.HealHitTime, Reuse: role.HealReuse, Shot: role.Attack.Shot})
 		cycle := casts*float64(each) + float64(role.RestTime)
@@ -104,4 +109,33 @@ func healShotMul(shot Shot) float64 {
 		return 4
 	}
 	return 1
+}
+
+// SpsCorrection is a heal's healSps entry (healSps.xml, the server's
+// model/skill/healsps.go HealSps): the HP a cast charged with a spiritshot
+// adds, and the M. Atk below which it shrinks.
+type SpsCorrection struct {
+	Correction, NeededMAtk float64
+}
+
+// add is the HP the correction adds to a HEAL cast at mAtk with shot
+// (formulas/heal.go HealAmount, the SpsCorrection of HealSpsTable.Calculate):
+// Correction less half the M. Atk short of NeededMAtk, not clamped, so a
+// large shortfall takes HP off; a plain spiritshot (Soulshot) adds 0.41 of
+// it, a blessed one all of it, no shot nothing.
+func (c SpsCorrection) add(mAtk float64, shot Shot) float64 {
+	var mul float64
+	switch shot {
+	case Soulshot:
+		mul = 0.41
+	case BlessedSpiritshot:
+		mul = 1
+	default:
+		return 0
+	}
+	amount := c.Correction
+	if short := c.NeededMAtk - mAtk; short > 0 {
+		amount -= short / 2
+	}
+	return mul * amount
 }

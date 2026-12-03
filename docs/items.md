@@ -396,7 +396,9 @@ picks one per persona.
   melee hit and takes a physical skill's P. Atk ×2.04; a blessed spiritshot quadruples a nuke's
   M. Atk under its square root and cuts the cast to 70 %; a heal's cast is cut the same and, for a
   `HEAL`, its M. Atk term doubles (spiritshot) or quadruples (blessed), the server's mage scaling
-  (`formulas/heal.go` `HealAmount`; its `healSps` correction is left out, #1022). A soulshot does
+  (`formulas/heal.go` `HealAmount`), and it adds the `healSps` correction (#1022: `healSps.xml`'s
+  entry for the skill's id and level, else for the highest magic level not above the skill's, less
+  half the M. Atk short of its `neededMatk`; ×0.41 under a plain spiritshot). A soulshot does
   nothing for a magic attack or a heal, a spiritshot nothing for a physical one. So every
   comparison (equip, the gear plan and goal, `worthBefore`, the shadow rental) reads one score,
   `pieceScore`, in kills or HP a minute, and without D shots the bot keeps a no-grade weapon with
