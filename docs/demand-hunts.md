@@ -545,6 +545,8 @@ workshop, a Scavenger, a fighter, a healer and the GM. The harness keeps at most
   parties on, a 0 margin, party size 2, a 30,000 reach, the workshop at weight 0) forms a demand party on the
   Turek War Hound: the Scavenger leads and receives, the Cleric is its non-hitter. The GM grants
   the Scavenger the scroll; it marks its claim found, and the party ends `WhyDemandFound`. The
+  Scavenger (adena for its fare and a Scroll of Escape) then takes its sale trip, and the scroll
+  sale hands the scroll to the workshop, which learns recipe 20. The
   fighter is left out: the forming rule does not need it, and `TestPlanDemandForms` covers a
   second hitter.
 - `TestLiveDemandScrollShots`: the GM, the workshop, the Scavenger and a customer wielding a

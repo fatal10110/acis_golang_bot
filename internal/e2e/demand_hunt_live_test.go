@@ -334,12 +334,14 @@ func runOrganizer(t *testing.T, bots []botregistry.OrganizedBot, policy botparty
 // demandTravel, the workshop at weight 0) forms a demand party on the Turek, the Scavenger leading and
 // receiving, the Cleric its non-hitter. The GM grants the Scavenger the
 // scroll: it marks its want claim found, and the party ends on the find
-// (WhyDemandFound).
+// (WhyDemandFound). The Scavenger (adena for its fare and a Scroll of
+// Escape) then takes its sale trip, and the scroll sale hands the scroll
+// to the workshop, which learns recipe 20.
 func TestLiveDemandParty(t *testing.T) {
 	t.Parallel()
 	tg := Live(t, NeedGM, NeedDatapack)
 	alone(t, &marketGludin)
-	ctx := scenarioCtx(t, 20*time.Minute)
+	ctx := scenarioCtx(t, 20*time.Minute+saleVisit)
 	travel, items := townData(t, tg)
 	spots := turekSpots(t, tg, leaderSpot)
 	lead := spots.Spots()[slices.IndexFunc(spots.Spots(), func(s datapack.Spot) bool { return s.Maker == leaderSpot })]
@@ -359,7 +361,7 @@ func TestLiveDemandParty(t *testing.T) {
 	ws := demandWorkshop(t, ctx, tg, gm, wsAcc, travel, board)
 	awaitLedgerItem(t, ctx, board, soulshotScroll)
 
-	scav := runScavenger(t, ctx, tg, gm, scavAcc, partyScavengerPersona, stripEnd{}, items, travel, board, spots)
+	scav := runScavenger(t, ctx, tg, gm, scavAcc, partyScavengerPersona, stripEnd{adena: demandScavAdena, carry: map[int32]int32{scrollOfEscape: 1}}, items, travel, board, spots)
 	healer := bpRun(t, ctx, tg, healAcc, &botclient.HumanMystic, demandHealerPersona, onBoard(travel, board))
 	gmOn(t, ctx, gm, healer, fmt.Sprintf("set class %d", bpCleric))
 	becomes(t, ctx, healer, bpCleric)
@@ -436,6 +438,50 @@ func TestLiveDemandParty(t *testing.T) {
 		}
 		return ""
 	})
+
+	// The sale (DH5 to DH1): the party's receiver takes its sale trip with
+	// the find, and the scroll sale hands it to the workshop in Gludin.
+	awaitScrollSale(t, ctx, travel, ws, scav)
+}
+
+// awaitScrollSale waits for scav's sale trip to end in its one trade with
+// ws, which pays it adena for the scroll (1804) and learns recipe 20. It
+// logs the Scavenger's rule, walk and town as they change, with its distance
+// to the nearest board town's point (a scroll sale posts only in a board
+// town: within its radius or its town zone, boardTown).
+func awaitScrollSale(t *testing.T, ctx context.Context, travel *botclient.TravelMap, ws, scav *farmer) {
+	t.Helper()
+	towns, last := travel.Towns(), ""
+	trace := func() {
+		st := scav.bot.Status()
+		near := math.Inf(1)
+		for _, p := range towns {
+			near = min(near, dist(st.Position, p))
+		}
+		now := fmt.Sprintf("rule %q walk %q spot %q town %q in %v", st.Rule, st.Walk, st.Spot, st.TownName, st.InTown)
+		if now != last {
+			last = now
+			t.Logf("%s: %s at %v, %.0f from a board town", scav.name, now, st.Position, near)
+		}
+	}
+	untilServedBy(t, ctx, ws.name+" buys "+scav.name+"'s scroll and learns recipe 20", time.Now().Add(saleVisit), scav.watch, tradeRefused(scav.watch), func() string {
+		trace()
+		_, ok := tradeSettled(scav)
+		switch known, _ := dwarvenBook(ws); {
+		case !ok:
+			st := scav.bot.Status()
+			return fmt.Sprintf("trade not settled (scavenger rule %q walk %q at %v, workshop rule %q)", st.Rule, st.Walk, st.Position, ws.bot.Status().Rule)
+		case !slices.Contains(known, recipeSoulshotD):
+			return fmt.Sprintf("book %v, workshop carries %d scrolls", known, ws.carries(soulshotScroll))
+		}
+		return ""
+	})
+	if got := otherAdds(scav); len(got) != 1 || got[0].TemplateID != adena || got[0].Count <= 0 {
+		t.Errorf("%s was offered %v, want one row of adena", scav.name, got)
+	}
+	if scav.carries(soulshotScroll) != 0 {
+		t.Errorf("%s still carries %d scrolls after the sale", scav.name, scav.carries(soulshotScroll))
+	}
 }
 
 // replayDemand plans one pass of p over the bots' snapshots and board's
@@ -598,40 +644,8 @@ func TestLiveDemandScrollShots(t *testing.T) {
 	})
 
 	// The sale: the Scavenger's one trade with the workshop, which learns
-	// the recipe. trace logs the Scavenger's rule, walk and town as they
-	// change, with its distance to the nearest board town's point (a scroll
-	// sale posts only within that town's radius, boardTown).
-	towns, last := travel.Towns(), ""
-	trace := func() {
-		st := scav.bot.Status()
-		near := math.Inf(1)
-		for _, p := range towns {
-			near = min(near, dist(st.Position, p))
-		}
-		now := fmt.Sprintf("rule %q walk %q spot %q town %q in %v", st.Rule, st.Walk, st.Spot, st.TownName, st.InTown)
-		if now != last {
-			last = now
-			t.Logf("%s: %s at %v, %.0f from a board town", scav.name, now, st.Position, near)
-		}
-	}
-	untilServedBy(t, ctx, ws.name+" buys "+scav.name+"'s scroll and learns recipe 20", time.Now().Add(saleVisit), scav.watch, tradeRefused(scav.watch), func() string {
-		trace()
-		_, ok := tradeSettled(scav)
-		switch known, _ := dwarvenBook(ws); {
-		case !ok:
-			st := scav.bot.Status()
-			return fmt.Sprintf("trade not settled (scavenger rule %q walk %q at %v, workshop rule %q)", st.Rule, st.Walk, st.Position, ws.bot.Status().Rule)
-		case !slices.Contains(known, recipeSoulshotD):
-			return fmt.Sprintf("book %v, workshop carries %d scrolls", known, ws.carries(soulshotScroll))
-		}
-		return ""
-	})
-	if got := otherAdds(scav); len(got) != 1 || got[0].TemplateID != adena || got[0].Count <= 0 {
-		t.Errorf("%s was offered %v, want one row of adena", scav.name, got)
-	}
-	if scav.carries(soulshotScroll) != 0 {
-		t.Errorf("%s still carries %d scrolls after the sale", scav.name, scav.carries(soulshotScroll))
-	}
+	// the recipe.
+	awaitScrollSale(t, ctx, travel, ws, scav)
 
 	// The craft: a Crystal D and 3 Soul Ore make one batch, which the sell
 	// store lists (the customer's shot row, askedShot). A town spell crafts
