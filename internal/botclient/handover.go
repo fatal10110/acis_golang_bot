@@ -95,12 +95,31 @@ func (b *Brain) boardHandover(id int, now time.Time) (marketHandover, bool) {
 	return marketHandover{}, false
 }
 
-// boardTown is the market board's town the bot stands in at now.
+// boardTown is the market board's town the bot stands in at now: within
+// storeTownRadius of its point, or inside the town zone of the travel
+// map's town nearest to it. A town zone reaches past that radius of its
+// gatekeepers, and so do the server's restart points a Scroll of Escape
+// lands on (Gludin's up to about 4600 from them, restartPointAreas.xml
+// gludin_town): a trip's arrival there is in town (townArrival) and its
+// scroll sale posts there (#1060).
 func (b *Brain) boardTown(now time.Time) (int, bool) {
-	if b.cfg.Market == nil {
+	r := b.cfg.Market
+	if r == nil {
 		return 0, false
 	}
-	return b.cfg.Market.town(b.world.Self.Position(now))
+	at := b.world.Self.Position(now)
+	if town, ok := r.town(at); ok {
+		return town, true
+	}
+	t := b.nearestTown(at)
+	if t == nil {
+		return 0, false
+	}
+	zones := b.cfg.Travel.zones.Towns
+	if id := townAt(zones, *t); id == 0 || !inTown(zones, id, at) {
+		return 0, false
+	}
+	return r.town(*t)
 }
 
 // handoverTarget is the board workshops of town, by owner, that could
