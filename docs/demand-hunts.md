@@ -532,3 +532,44 @@ hands are the party orders of `docs/parties/orders.md`, and the leader's claim i
   accepts it.
 - `TestDemandPartyLeader`: the leader holds the receiver's order lease and its want claim at
   the hunt's spot, and releases the claim once the hunt is gone.
+
+## DH7: acceptance
+
+The e2e half of #1060 plays on the server stack with GM grants, so no step waits on a drop roll
+(`internal/e2e/demand_hunt_live_test.go`). The issue's cast is six characters: a customer, a
+workshop, a Scavenger, a fighter, a healer and the GM. The harness keeps at most four online
+(`MaxOnline`, its GM's included), so the acceptance plays as two scenarios of four:
+
+- `TestLiveDemandParty`: the GM, a workshop wanting scroll 1804, a level 27 Scavenger and a
+  level 30 Cleric. The ledger lists the scroll with a hunt worth, and the organizer (demand
+  parties on, a 0 margin, party size 2, a 30,000 reach, the workshop at weight 0) forms a demand party on the
+  Turek War Hound: the Scavenger leads and receives, the Cleric is its non-hitter. The GM grants
+  the Scavenger the scroll; it marks its claim found, and the party ends `WhyDemandFound`. The
+  Scavenger (adena for its fare and a Scroll of Escape) then takes its sale trip, and the scroll
+  sale hands the scroll to the workshop, which learns recipe 20. This workshop stands in Gludio,
+  where the Scroll of Escape lands a bot at the Turek (its restart region); the bot plans its
+  sale from the town nearest by distance, Gludin, until #1077. The
+  fighter is left out: the forming rule does not need it, and `TestPlanDemandForms` covers a
+  second hitter.
+- `TestLiveDemandScrollShots`: the GM, the workshop, the Scavenger and a customer wielding a
+  Saber. The Scavenger farms a lower spot east of Gludin (levels 15-16, no source of a wanted
+  item; the party scenario holds the Turek order). The GM grants it the scroll there; its sale
+  trip takes it to Gludin, where the scroll sale hands it to the workshop, which learns recipe
+  20. Given a Crystal D and 3 Soul Ore and logged in again (a town spell crafts once, at its
+  start, and the scenario's lasts an hour), the workshop crafts Soulshots D and lists them; the
+  customer buys them at its store.
+
+A demand party seats no stranded bot (its spot pick found nothing in reach and no trip its
+adena pays) and no bot its preset calls back (`PartyCall`, a town spell among them), and forms
+only where the order's worth an hour beats the members' `EarnHour`. So the party scenario's
+Scavenger farms a lower spot 24,000 from the nearest Turek maker (level 14 monsters, no wanted
+item's source: adena alone), its reach short of the Turek spots, and the Cleric has no spot
+registry (no earnings, never stranded). A spot of the Scavenger's own level near the Turek (the
+Sobbing and Babbling Winds, 26-27) fits a level 27 Scavenger with a Saber and no armor by no
+pack model, and with the model off it died there before its party formed.
+
+The scroll scenario found that a bot in town past `storeTownRadius` of the gatekeepers stood in
+no board town: its Scroll of Escape landed on a Gludin restart point 3,100 from them, and the
+visit's scroll sale was dropped as out of town. A bot inside the town zone of the nearest town
+now stands in that board town (`boardTown`, `TestScrollSaleTownZone`). The home-run half of
+#1060 stays open.

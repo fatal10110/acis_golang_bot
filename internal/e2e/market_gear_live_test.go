@@ -46,6 +46,7 @@ const (
 func TestLiveMarketGear(t *testing.T) {
 	t.Parallel()
 	tg := Live(t, NeedGM, NeedDatapack)
+	alone(t, &marketGludin)
 	ctx := scenarioCtx(t, 14*time.Minute)
 	travel, items := townData(t, tg)
 	board := marketBoard(travel)
