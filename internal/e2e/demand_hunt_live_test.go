@@ -83,6 +83,11 @@ const (
 	// demandCustAdena pays the shots at the workshop's markup (156 at
 	// most 11) past the customer's gear floor (10000).
 	demandCustAdena int32 = 20000
+	// demandTravel is the organizer's MaxTravel in the party scenario,
+	// past the default 20000: the Cleric at the Orc Barracks stands about
+	// 22000 from the leader's spot, more or less as the leader moves in its
+	// territory (a persona default, D6).
+	demandTravel int32 = 30000
 	// demandShots is one Soulshot D craft's batch (recipe 20), the
 	// customer's shot stock.
 	demandShots int32 = 156
@@ -92,8 +97,8 @@ const (
 
 // orcBarracks is Gludin's Orc Barracks teleport point (teleports.xml),
 // open ground about 3400 to 11000 from the Turek War Hound makers
-// (spawnlist/17_21.xml, gludio15_1721_01-04) and 22000 from the leader's spot,
-// within the party's MaxTravel (20000 plus its spot's span) of it.
+// (spawnlist/17_21.xml, gludio15_1721_01-04) and about 22000 from the
+// leader's spot, within demandTravel of it.
 var orcBarracks = botclient.Point{X: -85329, Y: 106369, Z: -3603}
 
 // marketGludin keeps the scenarios whose bots open stores in Gludin
@@ -325,8 +330,8 @@ func runOrganizer(t *testing.T, bots []botregistry.OrganizedBot, policy botparty
 // reach of the Turek's spots: the Scavenger farms a lower spot (no wanted
 // item's source: adena alone), the Cleric, of no spot registry, waits at
 // the Orc Barracks.
-// The organizer (demand parties on, a 0 margin, party size 2, the workshop
-// at weight 0) forms a demand party on the Turek, the Scavenger leading and
+// The organizer (demand parties on, a 0 margin, party size 2, its reach
+// demandTravel, the workshop at weight 0) forms a demand party on the Turek, the Scavenger leading and
 // receiving, the Cleric its non-hitter. The GM grants the Scavenger the
 // scroll: it marks its want claim found, and the party ends on the find
 // (WhyDemandFound).
@@ -377,7 +382,7 @@ func TestLiveDemandParty(t *testing.T) {
 	t.Logf("%s earns %.0f an hour at the lower spot", scav.name, scav.bot.Status().EarnHour)
 
 	policy := botparty.DefaultPolicy()
-	policy.Size, policy.FormPerPass = 2, 0
+	policy.Size, policy.FormPerPass, policy.MaxTravel = 2, 0, demandTravel
 	policy.Demand.Parties, policy.Demand.Margin = 1, 0
 	policy.Weights.Preset[botparty.PresetWorkshop] = 0
 	log := runOrganizer(t, []botregistry.OrganizedBot{
@@ -652,7 +657,11 @@ func TestLiveDemandScrollShots(t *testing.T) {
 	stores := len(storeModes(ws))
 	awaitStore(t, ctx, ws, storeModeSell, stores, 2*stepBound)
 
-	// The buy: the customer's market errand buys the shots there.
+	// The buy: the customer, recalled to the open store (a store's list is
+	// a shot source once read, and the customer reads the stores in sight),
+	// buys the shots there on its market errand.
+	gmTo(t, ctx, gm, ws)
+	recallBot(t, ctx, tg, gm, cust.name)
 	untilServedBy(t, ctx, cust.name+" buys the workshop's Soulshots D", time.Now().Add(2*stepBound), cust.watch, storeBuyRefused(cust.watch, ws.id), func() string {
 		switch {
 		case len(sentOf(cust.watch.Sent(), botclient.OpRequestPrivateStoreBuy)) == 0:

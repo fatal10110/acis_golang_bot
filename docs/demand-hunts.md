@@ -542,7 +542,7 @@ workshop, a Scavenger, a fighter, a healer and the GM. The harness keeps at most
 
 - `TestLiveDemandParty`: the GM, a workshop wanting scroll 1804, a level 27 Scavenger and a
   level 30 Cleric. The ledger lists the scroll with a hunt worth, and the organizer (demand
-  parties on, a 0 margin, party size 2, the workshop at weight 0) forms a demand party on the
+  parties on, a 0 margin, party size 2, a 30,000 reach, the workshop at weight 0) forms a demand party on the
   Turek War Hound: the Scavenger leads and receives, the Cleric is its non-hitter. The GM grants
   the Scavenger the scroll; it marks its claim found, and the party ends `WhyDemandFound`. The
   fighter is left out: the forming rule does not need it, and `TestPlanDemandForms` covers a
