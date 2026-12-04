@@ -99,7 +99,7 @@ var marketGludin sync.Mutex
 // organizer forms for is the Turek's.
 func turekSpots(t *testing.T, tg *Target, extra ...string) *botclient.SpotRegistry {
 	t.Helper()
-	return demandSpots(t, tg, 4, func(s *datapack.Spot) bool {
+	return demandSpots(t, tg, 4+len(extra), func(s *datapack.Spot) bool {
 		return slices.ContainsFunc(s.Monsters, func(m datapack.Mob) bool { return m.NPCID == turekWarHound }) || slices.Contains(extra, s.Maker)
 	})
 }
