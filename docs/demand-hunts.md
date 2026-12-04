@@ -561,5 +561,10 @@ Sobbing and Babbling Winds, adena alone), its reach short of the Turek spots, an
 no spot registry (no earnings, never stranded). The party scenario's Scavenger plays with the
 spot pack model off (`SpotPolicy.Margin` below 0): a level 27 Scavenger with a Saber and no armor
 lasts against no 24-27 pack by the model and would fit no spot near the Turek, while the scenarios
-test the demand chain; an order's solo kill time (`killTime`) still judges the Turek. The
-home-run half of #1060 stays open.
+test the demand chain; an order's solo kill time (`killTime`) still judges the Turek.
+
+The scroll scenario found that a bot in town past `storeTownRadius` of the gatekeepers stood in
+no board town: its Scroll of Escape landed on a Gludin restart point 3,100 from them, and the
+visit's scroll sale was dropped as out of town. A bot inside the town zone of the nearest town
+now stands in that board town (`boardTown`, `TestScrollSaleTownZone`). The home-run half of
+#1060 stays open.

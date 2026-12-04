@@ -655,7 +655,9 @@ Elixirs' are kept too, though neither crystallizes. It never sells
 them to a merchant, a buy store, a valuables round or the weight stash. The open project's scroll
 stays the project's.
 
-On a supply trip's arrival in a board town it posts a **sale hand-over** of one such scroll at its
+On a supply trip's arrival in a board town (within `storeTownRadius` of its gatekeepers, or inside
+the town zone of the nearest one, where a Scroll of Escape may land: Gludin's restart points stand
+up to about 4,600 from its gatekeepers, #1060) it posts a **sale hand-over** of one such scroll at its
 reference price: the first that some workshop of the town may buy, a shot recipe's scroll before
 the others and then the lowest template, so a scroll no one there takes never blocks another. It
 names the town's workshops whose Create Item level is at most one below the recipe's and that hold none of its recipes: the owners of the town's workshop
