@@ -548,8 +548,8 @@ workshop, a Scavenger, a fighter, a healer and the GM. The harness keeps at most
   fighter is left out: the forming rule does not need it, and `TestPlanDemandForms` covers a
   second hitter.
 - `TestLiveDemandScrollShots`: the GM, the workshop, the Scavenger and a customer wielding a
-  Saber. At the Orc Barracks the Scavenger claims a Turek spot below its level for the want and
-  farms it. The GM grants it the scroll there; its sale trip takes it to Gludin, where the
+  Saber. The Scavenger farms a lower spot east of Gludin (levels 15-16, no source of a wanted
+  item; the party scenario holds the Turek order). The GM grants it the scroll there; its sale trip takes it to Gludin, where the
   scroll sale hands it to the workshop, which learns recipe 20, crafts Soulshots D from a GM-given Crystal D and 3 Soul Ore,
   and lists them; the customer buys them at its store.
 
@@ -558,4 +558,8 @@ adena pays) and no bot its preset calls back (`PartyCall`, a town spell among th
 only where the order's worth an hour beats the members' `EarnHour`. So the party scenario's
 Scavenger farms a spot of its level near the Turek that holds no wanted item's source (the
 Sobbing and Babbling Winds, adena alone), its reach short of the Turek spots, and the Cleric has
-no spot registry (no earnings, never stranded). The home-run half of #1060 stays open.
+no spot registry (no earnings, never stranded). The party scenario's Scavenger plays with the
+spot pack model off (`SpotPolicy.Margin` below 0): a level 27 Scavenger with a Saber and no armor
+lasts against no 24-27 pack by the model and would fit no spot near the Turek, while the scenarios
+test the demand chain; an order's solo kill time (`killTime`) still judges the Turek. The
+home-run half of #1060 stays open.

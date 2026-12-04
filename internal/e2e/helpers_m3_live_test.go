@@ -349,11 +349,19 @@ func gmGive(t *testing.T, ctx context.Context, gm *GMClient, f *farmer, tmpl, co
 	}
 }
 
-// gmTo teleports the GM next to f and waits until it sees f there.
+// gmTo teleports the GM next to f and waits until it sees f there. It
+// waits for the GM's own teleport first, which Await answers with
+// Appearing: a CharInfo of f broadcast before it (a store or gear change)
+// would end the wait with the GM still landing, and the server drops the
+// next teleport asked while one is landing (restartpoint.go
+// teleportLivePlayer).
 func gmTo(t *testing.T, ctx context.Context, gm *GMClient, f *farmer) {
 	t.Helper()
 	if err := gm.Command(ctx, "teleportto "+f.name); err != nil {
 		t.Fatal(err)
+	}
+	if _, err := gm.Await(ctx, EntryTimeout, teleportOf(gm.Self.ObjectID)); err != nil {
+		t.Fatalf("GM teleported to %s: %v", f.name, err)
 	}
 	if _, err := gm.Await(ctx, EntryTimeout, charInfoOf(f.id)); err != nil {
 		t.Fatalf("GM next to %s: %v", f.name, err)
