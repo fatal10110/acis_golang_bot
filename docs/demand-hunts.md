@@ -548,12 +548,14 @@ workshop, a Scavenger, a fighter, a healer and the GM. The harness keeps at most
   fighter is left out: the forming rule does not need it, and `TestPlanDemandForms` covers a
   second hitter.
 - `TestLiveDemandScrollShots`: the GM, the workshop, the Scavenger and a customer wielding a
-  Saber. The GM grants the Scavenger the scroll in Gludin; the scroll sale hands it to the
-  workshop, which learns recipe 20, crafts Soulshots D from a GM-given Crystal D and 3 Soul Ore,
+  Saber. At the Orc Barracks the Scavenger claims a Turek spot below its level for the want and
+  farms it. The GM grants it the scroll there; its sale trip takes it to Gludin, where the
+  scroll sale hands it to the workshop, which learns recipe 20, crafts Soulshots D from a GM-given Crystal D and 3 Soul Ore,
   and lists them; the customer buys them at its store.
 
-A bot that farms a spot earns its adena and hunt value an hour (`EarnHour`), which a one-hitter
-order for a scroll spoiled at 2.5 % never beats, and a bot whose spot pick found nothing in
-reach is stranded, which no demand party seats. So the party scenario holds its bots on a town
-spell (`demandTown`): no spot pick, no earnings, not stranded. The home-run half of #1060 stays
-open.
+A demand party seats no stranded bot (its spot pick found nothing in reach and no trip its
+adena pays) and no bot its preset calls back (`PartyCall`, a town spell among them), and forms
+only where the order's worth an hour beats the members' `EarnHour`. So the party scenario's
+Scavenger farms a spot of its level near the Turek that holds no wanted item's source (the
+Sobbing and Babbling Winds, adena alone), its reach short of the Turek spots, and the Cleric has
+no spot registry (no earnings, never stranded). The home-run half of #1060 stays open.
