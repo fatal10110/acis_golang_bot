@@ -626,6 +626,7 @@ func TestLiveDemandScrollShots(t *testing.T) {
 
 	// The craft: a Crystal D and 3 Soul Ore make one batch, which the sell
 	// store lists (the customer's shot row, askedShot).
+	gmTo(t, ctx, gm, ws)
 	gmGive(t, ctx, gm, ws, crystalD, 1)
 	gmGive(t, ctx, gm, ws, soulOre, 3)
 	untilBy(t, ctx, ws.name+" crafts Soulshots D", time.Now().Add(2*stepBound), func() string {
