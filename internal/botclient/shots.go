@@ -326,8 +326,12 @@ func (b *Brain) shotValues(id, cur int32, gs, cs, gain, value float64, carried b
 }
 
 // wornWeapon is the weapon the bot wields; ok false when it wields none.
+// It reads the raw equipment (rawWorn), never worn: the weapon slot is no
+// pair, and worn scores the earring and ring pairs (paired, pieceScore),
+// whose weapon charge reads wornWeapon (shotIn, shotsBacked), so worn here
+// recursed without end (#1078).
 func (b *Brain) wornWeapon() (weapon, bool) {
-	it := b.worn()[slotWeapon]
+	it := b.rawWorn()[slotWeapon]
 	if it.ObjectID == 0 {
 		return weapon{}, false
 	}
