@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"log/slog"
 	"maps"
+	"math"
 	"slices"
 	"strings"
 	"sync"
@@ -588,8 +589,24 @@ func TestLiveDemandScrollShots(t *testing.T) {
 	})
 
 	// The sale: the Scavenger's one trade with the workshop, which learns
-	// the recipe.
+	// the recipe. trace logs the Scavenger's rule, walk and town as they
+	// change, with its distance to the nearest board town's point (a scroll
+	// sale posts only within that town's radius, boardTown).
+	towns, last := travel.Towns(), ""
+	trace := func() {
+		st := scav.bot.Status()
+		near := math.Inf(1)
+		for _, p := range towns {
+			near = min(near, dist(st.Position, p))
+		}
+		now := fmt.Sprintf("rule %q walk %q spot %q town %q in %v", st.Rule, st.Walk, st.Spot, st.TownName, st.InTown)
+		if now != last {
+			last = now
+			t.Logf("%s: %s at %v, %.0f from a board town", scav.name, now, st.Position, near)
+		}
+	}
 	untilServedBy(t, ctx, ws.name+" buys "+scav.name+"'s scroll and learns recipe 20", time.Now().Add(saleVisit), scav.watch, tradeRefused(scav.watch), func() string {
+		trace()
 		_, ok := tradeSettled(scav)
 		switch known, _ := dwarvenBook(ws); {
 		case !ok:
