@@ -83,6 +83,9 @@ const (
 	// demandCustAdena pays the shots at the workshop's markup (156 at
 	// most 11) past the customer's gear floor (10000).
 	demandCustAdena int32 = 20000
+	// demandShots is one Soulshot D craft's batch (recipe 20), the
+	// customer's shot stock.
+	demandShots int32 = 156
 	// demandCustLevel wears the Saber (D grade from 20) without penalty.
 	demandCustLevel int32 = 25
 )
@@ -500,14 +503,17 @@ func lastLine(l *demandLog) string {
 }
 
 // demandCustomerPersona is a customer of the market (customerPersona) with
-// the default's Soulshot stock back: its Saber's D shots, which no merchant
-// sells, are a supply its market errand buys at a sell store, and a demand
-// piece on the board (demandShots).
+// a Soulshot stock of one craft's batch (demandShots) and the default
+// refill share back: its Saber's D shots, which no merchant sells, are a
+// supply its market errand buys at a sell store (supplyTargets: the stock's
+// Max; refills: none at a 0 Refill), and a demand piece on the board
+// (demandShots). Persona defaults (D6), not safety limits.
 func demandCustomerPersona() botclient.Persona {
 	p := botclient.DefaultPersona()
 	p.IdleChance = 0
 	customerPersona(&p)
-	p.Shop.Soulshots = botclient.DefaultPersona().Shop.Soulshots
+	p.Shop.Soulshots = botclient.ShotStock{Min: demandShots, Max: demandShots}
+	p.Supply.Refill = botclient.DefaultPersona().Supply.Refill
 	return p
 }
 
