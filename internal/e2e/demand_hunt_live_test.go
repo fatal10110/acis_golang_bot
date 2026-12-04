@@ -162,11 +162,17 @@ func demandWorkshop(t *testing.T, ctx context.Context, tg *Target, gm *GMClient,
 
 // scavengerPersona is the demand hunt's seller: partyPersona playing
 // Damage with no errands, the scroll sale on (DefaultProjectPolicy:
-// SellScrolls, SellGrade D) and the recipe project off. Every value is a
-// persona default (D6), not a safety limit.
+// SellScrolls, SellGrade D) and the recipe project off, and the spot
+// pack model off (SpotPolicy.Margin below 0): a level 27 Scavenger with a
+// Saber and no armor lasts against no 24-27 pack by the model, so it would
+// fit no spot near the Turek and be stranded, and the scenario tests the
+// demand chain, not the model (the solo kill time of an order, killTime,
+// still judges the Turek). Every value is a persona default (D6), not a
+// safety limit.
 func scavengerPersona() botclient.Persona {
 	p := partyPersona()
 	p.Role = botclient.RoleDamage
+	p.Spots.Margin = -1
 	errandsOff(&p)
 	p.Project = botclient.DefaultProjectPolicy()
 	p.Project.Enabled = false
@@ -342,8 +348,8 @@ func TestLiveDemandParty(t *testing.T) {
 	gmTeleport(t, ctx, gm, windAt)
 	recallBot(t, ctx, tg, gm, scav.name)
 	untilBy(t, ctx, scav.name+" farms the wind spot", time.Now().Add(demandStep), func() string {
-		if st := scav.bot.Status(); st.Spot != windSpot || st.EarnHour <= 0 {
-			return fmt.Sprintf("spot %q, earns %.0f, rule %q, no spot %q, at %v", st.Spot, st.EarnHour, st.Rule, st.NoSpot, st.Position)
+		if st := scav.bot.Status(); st.Spot != windSpot || st.Stranded {
+			return fmt.Sprintf("spot %q, stranded %v, earns %.0f, rule %q, no spot %q, at %v", st.Spot, st.Stranded, st.EarnHour, st.Rule, st.NoSpot, st.Position)
 		}
 		return ""
 	})
