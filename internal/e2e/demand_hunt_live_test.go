@@ -56,15 +56,18 @@ const (
 	// (DH1, wantPieces), with the town spell's warehouse fees on top.
 	demandWorkshopAdena int32 = 40000
 	// demandReach is the demand party leader's spot reach (SpotPolicy
-	// MaxTravel and Wander): the wind spot it stands at, short of every
-	// Turek spot, so it farms the wind spot and walks to no Turek spot of
+	// MaxTravel and Wander): the lower spot it stands at, short of every
+	// Turek spot, so it farms the lower spot and walks to no Turek spot of
 	// its own.
 	demandReach int32 = 2000
-	// windSpot is the Sobbing and Babbling Winds' maker (spawnlist
-	// 17_20.xml, levels 26-27), 7300 to 12000 from the Turek makers: a spot
-	// of the Scavenger's level holding no source of a wanted item, so what
-	// it earns there is adena alone, under the Turek order's worth.
-	windSpot = "gludio20_1720_08m1"
+	// leaderSpot is a maker of level 14 monsters (spawnlist 18_21.xml,
+	// one kind), 24000 from the nearest Turek War Hound maker: a lower spot
+	// (claimLower) the level 27 Scavenger fits by the model and outlasts,
+	// holding no source of a wanted item, so what it earns there is adena
+	// alone, under the Turek order's worth. A spot of its own level near
+	// the Turek (the Sobbing and Babbling Winds, 26-27) fits it by no pack
+	// model, and with the model off it died there before its party formed.
+	leaderSpot = "gludio33_1821_03sm1"
 	// gludinSpot is a maker east of Gludin (spawnlist 17_22.xml, levels
 	// 15-16), 11000 from its centre: a lower spot (claimLower) the
 	// Scavenger fits by the model, holding no source of a wanted item, where
@@ -86,8 +89,8 @@ const (
 
 // orcBarracks is Gludin's Orc Barracks teleport point (teleports.xml),
 // open ground about 3400 to 11000 from the Turek War Hound makers
-// (spawnlist/17_21.xml, gludio15_1721_01-04) and 15200 from the wind spot,
-// within the party's MaxTravel (20000) of it.
+// (spawnlist/17_21.xml, gludio15_1721_01-04) and 22000 from the leader's spot,
+// within the party's MaxTravel (20000 plus its spot's span) of it.
 var orcBarracks = botclient.Point{X: -85329, Y: 106369, Z: -3603}
 
 // marketGludin keeps the scenarios whose bots open stores in Gludin
@@ -193,19 +196,14 @@ func scavengerPersona() botclient.Persona {
 }
 
 // partyScavengerPersona is scavengerPersona with a spot reach of
-// demandReach: the demand party's leader, which farms the wind spot it
-// stands at. A farming bot is not stranded (Status.Stranded keeps a bot out
-// of a demand party: its pick found no spot of its level in reach and no
-// trip its adena pays), and it earns its spot's adena an hour
-// (Status.EarnHour), which the Turek order's worth beats at a 0 margin.
-// Its spot pack model is off (SpotPolicy.Margin below 0): a level 27
-// Scavenger with a Saber and no armor lasts against no 24-27 pack by the
-// model, so it would fit no spot near the Turek and be stranded, and the
-// scenario tests the demand party, not the model (an order's solo kill
-// time, killTime, still judges the Turek).
+// demandReach: the demand party's leader, which farms the lower spot it
+// stands at (leaderSpot). A farming bot is not stranded (Status.Stranded
+// keeps a bot out of a demand party: its pick found no spot of its level
+// in reach and no trip its adena pays), and it earns its spot's adena an
+// hour (Status.EarnHour), which the Turek order's worth beats at a 0
+// margin.
 func partyScavengerPersona() botclient.Persona {
 	p := scavengerPersona()
-	p.Spots.Margin = -1
 	p.Spots.MaxTravel, p.Spots.Wander, p.Spots.FarWalk = demandReach, demandReach, demandReach
 	p.Spots.Overflow = false
 	return p
@@ -321,9 +319,9 @@ func runOrganizer(t *testing.T, bots []botregistry.OrganizedBot, policy botparty
 // (1804) on the board, so the ledger lists it, with a hunt worth. A level
 // 27 Scavenger (the scroll's seller, a hitter of the Turek War Hound) and a
 // level 30 Cleric (a healer, its non-hitter) stand within the organizer's
-// reach of the Turek's spots: the Scavenger farms the wind spot (its
-// level's, no wanted item's source: adena alone), the Cleric, of no spot
-// registry, waits at the Orc Barracks, out of the winds' way.
+// reach of the Turek's spots: the Scavenger farms a lower spot (no wanted
+// item's source: adena alone), the Cleric, of no spot registry, waits at
+// the Orc Barracks.
 // The organizer (demand parties on, a 0 margin, party size 2, the workshop
 // at weight 0) forms a demand party on the Turek, the Scavenger leading and
 // receiving, the Cleric its non-hitter. The GM grants the Scavenger the
@@ -335,12 +333,12 @@ func TestLiveDemandParty(t *testing.T) {
 	alone(t, &marketGludin)
 	ctx := scenarioCtx(t, 20*time.Minute)
 	travel, items := townData(t, tg)
-	spots := turekSpots(t, tg, windSpot)
-	wind := spots.Spots()[slices.IndexFunc(spots.Spots(), func(s datapack.Spot) bool { return s.Maker == windSpot })]
-	windAt := botclient.Point{X: wind.Center.X, Y: wind.Center.Y, Z: wind.Z}
+	spots := turekSpots(t, tg, leaderSpot)
+	lead := spots.Spots()[slices.IndexFunc(spots.Spots(), func(s datapack.Spot) bool { return s.Maker == leaderSpot })]
+	leadAt := botclient.Point{X: lead.Center.X, Y: lead.Center.Y, Z: lead.Z}
 	for _, s := range spots.Spots() {
-		if d := dist(windAt, botclient.Point{X: s.Center.X, Y: s.Center.Y}); s.Maker != windSpot && (d <= float64(demandReach) || d > botparty.HuntReach) {
-			t.Fatalf("spot %s centre %v is %.0f from the wind spot, want past %d and within %d", s.Maker, s.Center, d, demandReach, botparty.HuntReach)
+		if d := dist(leadAt, botclient.Point{X: s.Center.X, Y: s.Center.Y}); s.Maker != leaderSpot && (d <= float64(demandReach) || d > botparty.HuntReach) {
+			t.Fatalf("spot %s centre %v is %.0f from the leader's spot, want past %d and within %d", s.Maker, s.Center, d, demandReach, botparty.HuntReach)
 		}
 	}
 	board := marketBoard(travel)
@@ -365,15 +363,15 @@ func TestLiveDemandParty(t *testing.T) {
 	waitForBy(t, ctx, healer.name+" at the Orc Barracks", time.Now().Add(time.Minute), func() bool {
 		return dist(healer.bot.Status().Position, orcBarracks) <= 300
 	})
-	gmTeleport(t, ctx, gm, windAt)
+	gmTeleport(t, ctx, gm, leadAt)
 	recallBot(t, ctx, tg, gm, scav.name)
-	untilBy(t, ctx, scav.name+" farms the wind spot", time.Now().Add(demandStep), func() string {
-		if st := scav.bot.Status(); st.Spot != windSpot || st.Stranded {
+	untilBy(t, ctx, scav.name+" farms the lower spot", time.Now().Add(demandStep), func() string {
+		if st := scav.bot.Status(); st.Spot != leaderSpot || st.Stranded {
 			return fmt.Sprintf("spot %q, stranded %v, earns %.0f, rule %q, no spot %q, at %v", st.Spot, st.Stranded, st.EarnHour, st.Rule, st.NoSpot, st.Position)
 		}
 		return ""
 	})
-	t.Logf("%s earns %.0f an hour at the wind spot", scav.name, scav.bot.Status().EarnHour)
+	t.Logf("%s earns %.0f an hour at the lower spot", scav.name, scav.bot.Status().EarnHour)
 
 	policy := botparty.DefaultPolicy()
 	policy.Size, policy.FormPerPass = 2, 0
@@ -625,10 +623,20 @@ func TestLiveDemandScrollShots(t *testing.T) {
 	}
 
 	// The craft: a Crystal D and 3 Soul Ore make one batch, which the sell
-	// store lists (the customer's shot row, askedShot).
+	// store lists (the customer's shot row, askedShot). A town spell crafts
+	// once, at its start (workshopCraft), and the scenario's lasts an hour
+	// (workshopPersona): logged in again, the workshop starts its next
+	// spell, which crafts what the learned recipe and the given materials
+	// make.
 	gmTo(t, ctx, gm, ws)
 	gmGive(t, ctx, gm, ws, crystalD, 1)
 	gmGive(t, ctx, gm, ws, soulOre, 3)
+	ws.stop()
+	ws = runWatched(t, ctx, tg, wsAcc, botSetup{
+		class:   &botclient.DwarvenFighter,
+		persona: func() botclient.Persona { return workshopPersona(marketSession) },
+		brain:   onBoard(travel, board),
+	})
 	untilBy(t, ctx, ws.name+" crafts Soulshots D", time.Now().Add(2*stepBound), func() string {
 		if n := ws.carries(soulshotD); n <= 0 {
 			return fmt.Sprintf("no shots: rule %q, crystals %d, ore %d", ws.bot.Status().Rule, ws.carries(crystalD), ws.carries(soulOre))

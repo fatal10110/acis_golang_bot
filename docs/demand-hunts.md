@@ -549,19 +549,20 @@ workshop, a Scavenger, a fighter, a healer and the GM. The harness keeps at most
   second hitter.
 - `TestLiveDemandScrollShots`: the GM, the workshop, the Scavenger and a customer wielding a
   Saber. The Scavenger farms a lower spot east of Gludin (levels 15-16, no source of a wanted
-  item; the party scenario holds the Turek order). The GM grants it the scroll there; its sale trip takes it to Gludin, where the
-  scroll sale hands it to the workshop, which learns recipe 20, crafts Soulshots D from a GM-given Crystal D and 3 Soul Ore,
-  and lists them; the customer buys them at its store.
+  item; the party scenario holds the Turek order). The GM grants it the scroll there; its sale
+  trip takes it to Gludin, where the scroll sale hands it to the workshop, which learns recipe
+  20. Given a Crystal D and 3 Soul Ore and logged in again (a town spell crafts once, at its
+  start, and the scenario's lasts an hour), the workshop crafts Soulshots D and lists them; the
+  customer buys them at its store.
 
 A demand party seats no stranded bot (its spot pick found nothing in reach and no trip its
 adena pays) and no bot its preset calls back (`PartyCall`, a town spell among them), and forms
 only where the order's worth an hour beats the members' `EarnHour`. So the party scenario's
-Scavenger farms a spot of its level near the Turek that holds no wanted item's source (the
-Sobbing and Babbling Winds, adena alone), its reach short of the Turek spots, and the Cleric has
-no spot registry (no earnings, never stranded). The party scenario's Scavenger plays with the
-spot pack model off (`SpotPolicy.Margin` below 0): a level 27 Scavenger with a Saber and no armor
-lasts against no 24-27 pack by the model and would fit no spot near the Turek, while the scenarios
-test the demand chain; an order's solo kill time (`killTime`) still judges the Turek.
+Scavenger farms a lower spot 24,000 from the nearest Turek maker (level 14 monsters, no wanted
+item's source: adena alone), its reach short of the Turek spots, and the Cleric has no spot
+registry (no earnings, never stranded). A spot of the Scavenger's own level near the Turek (the
+Sobbing and Babbling Winds, 26-27) fits a level 27 Scavenger with a Saber and no armor by no
+pack model, and with the model off it died there before its party formed.
 
 The scroll scenario found that a bot in town past `storeTownRadius` of the gatekeepers stood in
 no board town: its Scroll of Escape landed on a Gludin restart point 3,100 from them, and the
