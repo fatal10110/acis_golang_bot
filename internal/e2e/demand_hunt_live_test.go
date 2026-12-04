@@ -173,13 +173,14 @@ func awaitLedgerItem(t *testing.T, ctx context.Context, board *botclient.StoreRe
 	return got
 }
 
-// demandWorkshop runs the scenario's workshop in Gludin: Create Item 2 and
-// no Soulshot D recipe (an earlier run's forgotten), so its shot target's
-// scroll 1804 is a want on the board, with adena past its floor pricing it.
-func demandWorkshop(t *testing.T, ctx context.Context, tg *Target, gm *GMClient, account string, travel *botclient.TravelMap, board *botclient.StoreRegistry) *farmer {
+// demandWorkshop runs the scenario's workshop at a board town's point at:
+// Create Item 2 and no Soulshot D recipe (an earlier run's forgotten), so
+// its shot target's scroll 1804 is a want on the board, with adena past its
+// floor pricing it.
+func demandWorkshop(t *testing.T, ctx context.Context, tg *Target, gm *GMClient, account string, at botclient.Point, travel *botclient.TravelMap, board *botclient.StoreRegistry) *farmer {
 	t.Helper()
 	ws := runWorkshop(t, ctx, tg, gm, account, workshopSetup{
-		travel: travel, board: board, at: gludinCentre, session: marketSession,
+		travel: travel, board: board, at: at, session: marketSession,
 		level: demandWorkshopLevel, createItem: 2, adena: demandWorkshopAdena,
 		forget: []int32{recipeSoulshotD},
 		trim:   map[int32]int{soulshotScroll: 0, soulshotD: 0, crystalD: 0, soulOre: 0},
@@ -322,7 +323,7 @@ func runOrganizer(t *testing.T, bots []botregistry.OrganizedBot, policy botparty
 	return log
 }
 
-// TestLiveDemandParty plays the demand party of DH3-DH5 (#1060): a Gludin
+// TestLiveDemandParty plays the demand party of DH3-DH5 (#1060): a Gludio
 // workshop of Create Item 2 without the Soulshot D recipe wants its scroll
 // (1804) on the board, so the ledger lists it, with a hunt worth. A level
 // 27 Scavenger (the scroll's seller, a hitter of the Turek War Hound) and a
@@ -336,7 +337,11 @@ func runOrganizer(t *testing.T, bots []botregistry.OrganizedBot, policy botparty
 // scroll: it marks its want claim found, and the party ends on the find
 // (WhyDemandFound). The Scavenger (adena for its fare and a Scroll of
 // Escape) then takes its sale trip, and the scroll sale hands the scroll
-// to the workshop, which learns recipe 20.
+// to the workshop, which learns recipe 20. The workshop stands in Gludio,
+// where the server's Scroll of Escape lands a bot at the Turek (its restart
+// region), though Gludin is nearer by distance and the bot plans its sale
+// from the nearer town (#1077): a Gludin workshop's want, under the Gludio
+// to Gludin fare, would never get the scroll.
 func TestLiveDemandParty(t *testing.T) {
 	t.Parallel()
 	tg := Live(t, NeedGM, NeedDatapack)
@@ -358,7 +363,7 @@ func TestLiveDemandParty(t *testing.T) {
 	scavAcc, _ := tg.Account("dhp", 2)
 	healAcc, _ := tg.Account("dhp", 3)
 
-	ws := demandWorkshop(t, ctx, tg, gm, wsAcc, travel, board)
+	ws := demandWorkshop(t, ctx, tg, gm, wsAcc, gludioLanding, travel, board)
 	awaitLedgerItem(t, ctx, board, soulshotScroll)
 
 	scav := runScavenger(t, ctx, tg, gm, scavAcc, partyScavengerPersona, stripEnd{adena: demandScavAdena, carry: map[int32]int32{scrollOfEscape: 1}}, items, travel, board, spots)
@@ -440,7 +445,8 @@ func TestLiveDemandParty(t *testing.T) {
 	})
 
 	// The sale (DH5 to DH1): the party's receiver takes its sale trip with
-	// the find, and the scroll sale hands it to the workshop in Gludin.
+	// the find, its escape lands it in Gludio, and the scroll sale hands
+	// the scroll to the workshop there.
 	awaitScrollSale(t, ctx, travel, ws, scav)
 }
 
@@ -596,7 +602,7 @@ func TestLiveDemandScrollShots(t *testing.T) {
 	strip(t, ctx, tg, gm, with(items, append(slices.Clone(consumables), saber, soulshotScroll)...), custAcc, &botclient.HumanFighter,
 		stripEnd{adena: demandCustAdena, level: demandCustLevel}, saber, squiresShirt, squiresPants)
 
-	ws := demandWorkshop(t, ctx, tg, gm, wsAcc, travel, board)
+	ws := demandWorkshop(t, ctx, tg, gm, wsAcc, gludinCentre, travel, board)
 	cust := runWatched(t, ctx, tg, custAcc, botSetup{class: &botclient.HumanFighter, persona: demandCustomerPersona, brain: onBoard(travel, board)})
 	t.Cleanup(func() {
 		if t.Failed() {
