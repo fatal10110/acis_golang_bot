@@ -49,6 +49,7 @@ the reference. For a summary of the decisions, see [`decisions.md`](decisions.md
 | M12 | [`valuables/`](valuables/README.md) | Merchants selling rare loot by advertising, haggling and trading. |
 | M13 | [`pvp/`](pvp/README.md) | Bots that fight players: duels, arenas, flagged and karma players, clan wars, sieges, the Olympiad. |
 | M14 | [`structure.md`](structure.md) | Hardening, the route planner and the structure of the brain. |
+| proposed (M17) | [`composition.md`](composition.md) | A proposal, not decided: profiles composed of features, one fight estimate behind the spot, rest and gear choices, one errand runner, one list of needs. |
 
 Inside a design document, a path like `internal/gameserver/...` usually points into the server's
 repository, [fatal10110/acis_golang](https://github.com/fatal10110/acis_golang). Each document says
