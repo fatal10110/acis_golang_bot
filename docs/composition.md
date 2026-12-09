@@ -668,11 +668,11 @@ var ruleOrder = []string{"dead", "prompt" /* ... */}
 FM1 overturns one ruling of `structure.md`, which left "the other wiring sites (`wake`, `decide`,
 `start`, `NewBrain`, `Run`'s select)" explicit because "a list would hide when it runs". It
 overturns it for `decide`, and applies the same to the trailing calls of `send`, which
-`structure.md` discussed under BR1b and left to an open question. The evidence is the growth: `decide` made
-three such calls then and makes 17 now, `send` 26 and now 38. The answer to "a list would hide when
-it runs" is that each order is one flat list in one file. `wake`, `start`, `NewBrain` and `handle`
-stay explicit: their calls are few, or their order is a contract a list cannot keep ("Considered and
-left out").
+`structure.md` discussed under BR1b and left to an open question. The evidence is the growth:
+`decide` made three such calls then and makes 17 now, `send` 26 and now 38. The answer to "a list
+would hide when it runs" is that each order is one flat list in one file. `wake`, `start`,
+`NewBrain` and `handle` stay explicit: their calls are few, or their order is a contract a list
+cannot keep ("Considered and left out").
 
 FM1 is not BR1b. BR1b (open question SD5) is a `sent` hook on a rule row, which sees only that
 row's packets; FM1's send hook is today's every-packet hook, moved. SD5 stays open and FM1
