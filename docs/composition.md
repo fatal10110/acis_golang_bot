@@ -13,7 +13,9 @@ question, whether a rewrite keeps the result. The first version was reviewed aga
 three rounds, and that review removed four of its designs. They are not brought back as
 refactors of the present brain. The review's notes are not in the repository; what it found is
 restated here, as the list of things the new brain's design has to answer ("What the new brain
-must keep").
+must keep"). This version was reviewed once, for its facts and for whether its new designs
+would work. That review changed the test suite's form, the driver, the unit of a switch and the
+gate; where a section says "the design review", it means that one.
 
 This plan follows [`structure.md`](structure.md) (M14), which reviewed the module on 2026-11-26. It
 does not repeat that review. Where it reaches a different answer than `structure.md` did, it says so
@@ -159,7 +161,9 @@ Measured at f5d9814, in `internal/botclient` (non-test):
 | The class kits (`kits_*.go`) | 22 | 3,209 | kept as data; RS0 removes the fields that repeat the datapack |
 
 So the file counts bound the rewrite from above; the code that is the brain is about 27,000
-lines of method bodies and the state they share. Outside the package, everything is kept:
+lines of method bodies and the state they share. The line between kept and replaced runs by
+declaration and not by file, and the kept code is not yet usable from another package; ME1
+measures both. Outside the package, everything is kept:
 `internal/botwire`, `internal/charmodel`, `internal/craftplan`, `internal/botparty`,
 `internal/nav`, `internal/geo`, `internal/datapack`, the registry, the panel and `cmd/bots`.
 Section 7 replaces the parts of them that are copies of server code.
@@ -191,9 +195,9 @@ is a change of where code lives, not of what the server does for a bot.
 work only if a rewrite keeps its result.* Refactoring the brain's insides and then rewriting them
 pays for the same code twice.
 
-1. The brain's tests are of the form the test strategy already asks for, events and a clock in,
-   frames out, and they run against any brain (BT). This is what makes the rewrite safe, and it is
-   the largest item of the plan.
+1. The brain has a suite of the form the test strategy already asks for, events and a clock in,
+   frames out, that can run against any brain (BT). This is what makes the rewrite safe, and it
+   is the largest item of the plan.
 2. One model of a fight at a spot, pure and in `internal/charmodel`, that the spot fit, the rest
    rule and the spot value read (FE). The gates that repeat the datapack are generated from it,
    and a scorer checks the hand-written rotations (RS0, RS1).
@@ -211,9 +215,11 @@ section 9 lists, with the rewrite's cost measured instead of estimated.
 
 7. A brain is built from the features its profile lists. A feature owns its state, and nothing
    else can reach it. What features need from each other is a declared, typed surface.
-8. The new brain replaces the present one preset by preset, each switch judged on the black-box
-   suite, the live scenarios and a home run. The present brain and its white-box tests are deleted
-   when the last preset has moved.
+8. The new brain replaces the present one profile by profile: first a small profile written
+   for the purpose, then groups of features, then the presets, which share most of their
+   features and switch close together (NB10). Each switch is judged on the black-box suite, the
+   live scenarios and a home run. The present brain and its white-box tests are deleted when
+   the last preset has moved.
 
 What phase 1 does not do, because phase 2 replaces it: the feature descriptors for rules, ticks
 and send hooks (FM1), the errand registry (AC1), the state boundary test as an enforced rule
@@ -223,7 +229,11 @@ new brain's shape, named where it went.
 How far this goes toward what was asked ("Problem"), said plainly:
 
 - *Composition.* After phase 1 a preset is a readable list of parts, and the present brain still
-  holds every behavior. After phase 2 a brain holds only what its profile plays.
+  holds every behavior. After phase 2 a brain holds only what its profile plays. For today's
+  seven presets that is a small cut: all seven are built on the default persona, and a farmer's
+  configuration turns off about ten of some 64 rule rows. What they gain is ownership: a
+  feature's state is its own, and what features need of each other is declared. The smaller
+  brains are the profiles that can then be written, such as the hunter of NB10.
 - *Algorithms.* Phase 1 replaces by a model or by data: the level a Damage bot stands at from an
   MP rest (FE2), about 400 of some 1,200 gate fields (RS0), the blind spot of the spot fit
   (FE3a), and, with the shared module, the hand copies of the server's formulas and parsers (SH).
@@ -238,7 +248,7 @@ Non-goals:
   keeps the ordered rule table as the way a bot decides (NB4);
 - a new brain that sends the same bytes at the same instants as the present one. The contract is
   the black-box suite, the live scenarios and the home-run numbers;
-- converting tests that do not test the brain (decoders, the world model, pure functions);
+- specs for tests that do not test the brain (decoders, the world model, pure functions);
 - changing what the pacer or the login gate do;
 - navigation changes. #640 and #315 stay with M7, #1064 with M13;
 - special cases for bots on the server. The server issues of section 7 move code and change no
@@ -291,21 +301,30 @@ nowhere: that review's blocking finding was that the order of `handle`'s hooks i
 
 **BT1, a driver.** `Run` is a select over six things: `done`, `logout`, the event queue, the
 authority's verdicts on a GM's tell, the mail of the bot's link (`Bot.Command`, `Bot.Inspect`),
-and the timer. BT1 exports a type that does one arm per call, with the test as the scheduler:
+and the timer. BT1 adds a type that does one arm per call, with the test as the scheduler. It
+stands for a bot without a network and not for a brain alone, because a session gets more from
+its bot than a brain's constructor shows. The sketch gives the arms; BT1's PR fixes the
+signatures:
 
 ```go
-// Driver steps a brain by hand: each method is one arm of Run's select. It starts no
-// goroutine and no timer; its clock stands where the last call put it.
-type Driver struct{ /* the brain, its queue, the frames it wrote */ }
+// Driver is a bot without a network. It holds what a Bot holds between sessions and steps
+// each session's brain by hand: a method is one arm of Run's select, or one of its ends. It
+// starts no goroutine and no timer; its clock stands where the last call put it.
+type Driver struct{ /* the bot's state, the session's brain and queue, the frames written */ }
 
-func NewDriver(self Self, cfg BrainConfig, start time.Time) *Driver
+func NewDriver(bot BotConfig, account string, start time.Time) *Driver
 
-func (d *Driver) Events(now time.Time, evs ...Event) error // the queue arm: handle
-func (d *Driver) Wake(now time.Time) error                  // the timer arm: wake
-func (d *Driver) Due() time.Time                            // when the timer would fire
-func (d *Driver) Logout(now time.Time)                      // the logout arm
-func (d *Driver) Sent() []Sent                              // frames written since the last call
-func (d *Driver) Status() Status                            // what the panel reads
+func (d *Driver) Enter(now time.Time, self Self, burst ...Event) // a session starts
+func (d *Driver) Events(now time.Time, evs ...Event) error       // the queue arm: handle
+func (d *Driver) Wake(now time.Time) (rule string, err error)    // the timer arm: wake
+func (d *Driver) Due() time.Time                                 // when the timer would fire
+func (d *Driver) Command(now time.Time, c Command) error         // the mail arm
+func (d *Driver) Inspect(now time.Time) Inspection               // the mail arm, the panel's ask
+func (d *Driver) Lost(now time.Time, cause error) error          // the reader lost the connection
+func (d *Driver) Logout(now time.Time)                           // the logout arm
+func (d *Driver) End(now time.Time)                              // done closes: Run's releases run
+func (d *Driver) Sent() []Sent                                   // frames since the last call
+func (d *Driver) Status() Status                                 // what the panel reads
 
 // Sent is one frame the brain wrote. Rule is the rule of the decision that wrote it, as
 // Status.Rule and the rule counters name it; "" for a frame no rule wrote.
@@ -316,105 +335,201 @@ type Sent struct {
 }
 ```
 
-- It lives in `internal/botclient`, as the exports for the live harness do (`harness.go`). The
-  mail arm is driven with the `Command` the panel sends today. How a verdict is handed in is
-  settled in BT1's PR: the channel is made inside the brain and filled by the authority's
-  database check. The fake clock moves out of its test file (`clockfake_test.go`) so that
-  another package can use it.
-- `BrainConfig` has nine unexported fields that the bot and its session fill in (the account,
-  the preset, the markers, the chat log, the valuables, the projects, the link to the panel, the
-  logger, the burst skips), and 34 test files set them by hand today. Another package cannot.
-  The status and the mail arm both run through one of them, the link. So the driver does what
-  `Bot.play` does without its goroutines: it fills those fields itself, from exported inputs of
-  its own (an account name, a preset name, the shared pieces a process hands a bot). BT1's PR
-  lists the inputs; it exports nothing of the brain's.
+What the sketch answers, each a thing the design review found a plain "one arm per call" missed:
+
+- *The state a bot carries.* `Bot.play` fills nine unexported fields of `BrainConfig` (the
+  account, the preset, the markers, the chat log, the valuables, the projects, the link to the
+  panel, the logger, the burst skips) and sets the logout limit. They are behavior inputs:
+  tests read or write the valuables some 115 times, the projects 48, the link 43 (a nil link is
+  how a test says "a player's party"). So the config fill moves out of `play` into one function,
+  and the session and the driver both call it. The driver keeps the chat log, the valuables,
+  the project and the link across `Enter` calls, so a second `Enter` is a reconnect.
+- *The burst.* `NewWorld` decodes the login's raw frames and applies them before the brain
+  exists. The bot has no encoders for server packets, so a spec cannot build raw frames.
+  `NewWorld` is split into decoding and applying, and `Enter` comes in at the second step with
+  decoded events.
+- *The ends of `Run`.* `Run` defers the answer to an open inspect and the `stop` column of the
+  rule table, which gives back the party claim, the market and craft board entries and the spot.
+  `End` runs them, so a spec can say that a lost connection leaves no claim behind.
+- *What `Run` returns.* `Events`, `Wake` and `Lost` return the error `Run` would return, and the
+  errors are exported for it (BT4, "how a session ends"): `errLeftWorld`, `errServerClose`,
+  `errConnLost` and `errLogoutTimeout` beside `ErrCommandedLogout`, which already is. The
+  reader's two unexported events get a method or an exported type each: `connLost` is `Lost`,
+  and BT1's PR does the same for a skipped decode.
+- *A decision that sends nothing.* A hold writes no frame, and the step tables check its rule all
+  the time. `Status().Rule` is published at most once a second, so `Wake` returns the rule that
+  decided.
+- *The rule of a frame.* One wake can write two frames, the inspect's and the decision's. `wake`
+  marks the decision's send, which is an edit of `brain.go`.
+- *A verdict.* How the authority's answer is handed in is settled in BT1's PR: the channel is
+  made inside the brain and filled by the authority's database check.
+- *A second brain.* The driver calls unexported methods of `*Brain`, which a type in another
+  package cannot have. Specs get their driver from one function of the suite, and that function
+  is the only place that knows how a brain is built. Phase 2 changes it: the driver then steps
+  a brain through the arms as exported methods, which the new kernel has and an adapter gives
+  the present brain. The interface is declared when that second implementation exists.
+
+So BT1 edits four non-test places and changes no behavior: the config fill out of `play`, the
+split of `NewWorld`, the mark in `wake`, and the exported errors. The driver itself is test code
+of the package (BT2), and nothing of it ships.
+
+Four more things belong to its PR:
+
 - The rule name is part of the public surface already: the panel shows it (`Status.Rule`), the
-  metrics count by it (`botmetrics.Bot.Rule`), and #1068 was measured by polling it. So a test
-  that checks a rule name checks something an operator sees. The new brain keeps the names
-  (NB4).
+  metrics count by it (`botmetrics.Bot.Rule`), 28 live scenario files read it, and #1068 was
+  measured by polling it. So a test that checks a rule name checks something an operator sees.
 - A helper plays time forward: wake at `Due` until a deadline, collect what was sent. A test
   never waits on the wall clock, as now.
-- Frames are read by opcode and fields. `harness.go` already exports the client opcodes the live
-  scenarios read (`OpAction`, `OpUseItem`, `OpMoveBackwardToLocation` and others) and says what
-  each packet's first fields are. The suite gets one decoder per client packet it asserts on;
-  when the server's client-packet decoders are shared (fatal10110/acis_golang#5657, step 1) they
-  replace these.
+- Frames are read by opcode and fields. The decoders of the client packets the suite reads go
+  into `internal/botwire` beside their encoders, with round-trip tests, so that every wire
+  layout keeps one owner (`harness.go` says why). When the server's client-packet decoders are
+  shared (fatal10110/acis_golang#5657, step 1) they replace these.
+- The test rules change with it. `agents/test-strategy.md` says "assert the packets the bot
+  sends and the state it ends in", "one table row per rule" and "no shared fixtures", and a
+  lane that adds a test follows that guide. BT1's PR amends the guide and CLAUDE.md section 5
+  with BT2's rules: what a spec may assert, the named prefix as the one shared fixture, and
+  where a new brain test goes.
 
-**BT2, how a spec is written.** The suite is a package of its own, `internal/brainspec`, that
-imports `botclient` and cannot see its unexported names. Its rules:
+**BT2, how a spec is written.** The suite is the package's external test package: files of
+`package botclient_test` in `internal/botclient`. The compiler keeps them from every unexported
+name, and one file, `export_test.go`, is the audited list of what they may reach all the same.
+Nothing in that file ships. In phase 2 the same package imports the new brain.
+
+A separate package (`internal/brainspec`, the first form of this section) was dropped on the
+design review's evidence: a test file cannot be imported, so every fixture would have become
+shipped code. The seams that list has to hold are of three kinds:
+
+| Seam | Why a spec needs it | Size today (estimates) |
+| --- | --- | --- |
+| Game data | `TravelMap` has 59 fields, none exported, and one constructor that reads a datapack. Tests build it by literal or write its fields | 191 test files touch a literal or a field |
+| What other bots did | The process's registries are written through unexported methods (`SpotRegistry.claim`, the stores', the market's wants, the party claims) to stand for other bots | some 40 claims, and 72 reads of the spot registry's fields |
+| Names | A bound on "when" needs the brain's timeout, and a frame's meaning needs an id | about 1,100 of 1,550 unexported constants and variables are used in tests, some 450 of them ids of actions, messages, skills and classes |
+
+A claim another bot would make can also be made by a second driver that plays that bot, and a
+spec about the claiming itself does it that way. The seam list's size is reported by every spec
+PR (BT5): it is a cost of the suite, and it is the first draft of the surface the new brain
+needs from the kept code (ME1).
+
+The rules:
 
 | Today | In a spec |
 | --- | --- |
 | write the world, or apply an event past `handle` | feed the events through `Events`; builders for the common ones (a monster in sight, HP and MP, an item gained) |
-| write the configuration after construction (`b.cfg`, or the brain's copy `b.persona`) | pass it at construction; the values are the same. The nine session fields go through the driver's own inputs (BT1) |
+| write the configuration after construction (`b.cfg`, or the brain's copy `b.persona`) | pass it at construction; the values are the same |
 | write a feature's state, or a plain field of the brain | play the history that leads there. A history many specs need is a named prefix, written once: seated, at the trainer's page, in a party behind a leader |
 | call `decide` | `Wake` at `Due`: the decision with its reaction delay, the pacer and the send hooks, as in `Run` |
-| check the rule and the `Action` | check `Sent`: the rule and the decoded frame |
+| check the rule and the `Action` | check the rule `Wake` returned and the decoded frame |
 | check a field of the brain | check what the field causes: the next frames, `Status`, a counter, a log record |
 
-Three more:
+Four more:
 
-- *Time.* A spec asserts what is sent and a bound on when. It never asserts an instant that
-  comes from the brain's random source, because a second brain draws its delays in another order.
-- *Unreachable state.* A state no sequence of events reaches is not arranged. Its test is
-  dropped and the code it covered is listed in the PR as a candidate for deletion.
-- *No hidden test.* A spec that a brain does not pass is not skipped by a tag or a list. In phase
-  2 a brain declares the features it plays and a spec names the feature it specifies, so the
-  suite runs for a brain exactly the specs of its features (NB10).
+- *What is not on the wire.* A spec sees less than a white-box test. Select, talk and one attack
+  are the same `Action` frame, and some 240 test files assert which it was. The marks an action
+  carries (`walk`, `opens`, `interrupts`, `learn`) are not sent. A backoff shows only when the
+  time is played. A spec asserts these through what they cause, or does not assert them; the
+  white-box test that does stays (BT3).
+- *Time and chance.* A spec asserts what is sent and a bound on when. It never asserts an instant
+  or an outcome that comes from the brain's random source, because a second brain draws in
+  another order. The source decides more than delays: the brain draws at some 35 places, among
+  them the idle drift, emotes and choices among equals. A spec turns such a choice off by
+  configuration, as `IdleChance = 0` does today, or asserts that the outcome is one of the
+  allowed ones. BT1's PR lists the draws that are choices.
+- *A state no events reach.* It is not arranged, and its white-box test stays. The PR lists it.
+  Deleting the code it covers is a separate, reviewed PR, since a state can look unreachable and
+  be reached through another bot's claim, an earlier session, a panel command or a long wait.
+- *No hidden test.* A spec that a brain does not pass is not skipped by a tag. In phase 2 a
+  brain declares the features it plays, a spec names its feature, and the list is checked
+  against the configuration (NB10), so a short list fails at start.
 
 **BT3, which tests move.**
 
 | Kind | Files (estimate) | Phase 1 |
 | --- | --- | --- |
 | No brain: the world model, pure functions, the registries | about 75 | stay where they are. Each follows its function, to wherever that goes |
-| Uses a brain | about 420 | converted, feature by feature. A converted test moves to `internal/brainspec`. The white-box original is deleted in the same PR when the spec covers the statements the original covered; what is not covered stays, with a line saying why |
+| Builds a brain only to hold a component: the walker (about 20 files), the gates of a rotation step (about 26 files that inject a kit) | about 45 | stay as they are. The design document says which components the new brain keeps; those tests are then rewritten against the component alone |
+| Tests a feature through a brain | the rest, about 375 | a spec set is written for the feature, from these tests. The originals stay |
 
-The conversion is tests only: no PR of it edits a non-test file, except BT1's driver.
+The white-box originals are not deleted when their feature has specs. The present brain is what
+plays at home through all of phase 1 and most of phase 2, it keeps changing (FE2, FE3a, GD1,
+FE4, M16), and its exact tests are worth most then. Statement coverage does not show that a
+spec checks what the original checked, only that the line ran. They go with the present brain
+(NB12). One may go earlier, test by test: the PR maps each of its assertions to a spec's
+assertion, or names it as given up and why.
 
-**BT4, the contracts to capture first.** Before any feature's tests: the contracts that hold a
-brain together and that no test states today. Each is a spec that fails when the contract is
-broken, which the PR shows by breaking it once.
+So phase 1 adds a suite and does not shrink the old one, and CI runs both (BT5 reports the
+time). Apart from BT1's four edits, a spec PR changes test files, `export_test.go` and the
+decoders in `internal/botwire`.
 
-- *The order of the hooks on an event.* The cases the first review found: `spoilEvent` and
-  `corpseEvent` before `castRefused` on a `SystemMessage`; `standCaster`, `onceCast` and
-  `servitorBuffStarted` before `castAt` is cleared on a `MagicSkillUse`; the death record reads
-  the spot that `diedAtSpot` clears; spoil before corpse on a `SystemMessage` and a
-  `MagicSkillUse`, the reverse on a `Die`; the fourteen hooks that read state from before
-  `World.Apply`. BT4's PR reads `handle` arm by arm and lists every such dependency it finds, with
-  the spec that pins it.
+**BT4, the contracts to capture.** The contracts that hold a brain together and that no test
+states today. Each is a spec that fails when the contract is broken, which the PR shows by
+breaking it once. Four come before any feature's specs:
+
+- *The orders.* On an event, the cases the first review found: `spoilEvent` and `corpseEvent`
+  before `castRefused` on a `SystemMessage`; `standCaster`, `onceCast` and `servitorBuffStarted`
+  before `castAt` is cleared on a `MagicSkillUse`; the death record reads the spot that
+  `diedAtSpot` clears; spoil before corpse on a `SystemMessage` and a `MagicSkillUse`, the
+  reverse on a `Die`; the fourteen hooks that read state from before `World.Apply`. The PR reads
+  `handle` arm by arm and lists every such dependency it finds, with the spec that pins it. It
+  does the same for the two orders nobody has read that way: the 17 calls `decide` makes before
+  the first rule, two of which compute the filters that skip rows, and the 38 hook calls `send`
+  makes after a frame.
+- *The limits.* At the bot's own numbers, which are the operational ones (`pacing.go`): 5 frames
+  a second with a burst of 10, a bypass every 500 ms, an emote and a chat line every 3 s, a drop
+  every 2 s, a craft and a multisell choice every 500 ms, and the keepalive against the idle
+  close. The server's limits are far above them (160 frames in a second, 400 in 5 s), and a
+  brain ten times as chatty would pass a spec written there. The driver checks every frame of
+  every spec against these numbers, so the limits hold over the whole suite and not over a
+  sample of busy moments. What bounds the present brain is its structure, one `send` with one
+  call of the sender; the suite-wide check is that property seen from outside.
+- *How a session starts and ends.* Entering the world and the first decision, logout asked and
+  refused, death and the restart, the prompts a bot answers. And what the session is told at
+  the end, because it acts on it (`afterSession`): nil after the bot's own logout;
+  `ErrCommandedLogout`, which stops the bot; a `ServerClose` or a `LeaveWorld`, after which the
+  bot waits a minute and stops at the next `AccountInUse` instead of fighting the other login;
+  a lost connection with its cause, which the session reads; a logout the server never
+  answered; anything else, which counts toward the abort limit. A second brain that returned
+  another error for a `ServerClose` would retry a login that kicks the other holder each time.
+  The specs also pin that the releases run before the connection closes.
+- *What the rest of the process reads.* Two brains will play in one process (NB10), and the
+  organizer, the panel and the owner's measurements read them alike: the `Status` fields that
+  `internal/botregistry`, `internal/botparty` and the panel use (about 27 of some 60), the
+  `Inspection`, the outcome records, the metric names, and the log records a named issue or
+  measurement reads (the death record, the trainer's give-up line that #1051 waits for, ER1's
+  line).
+
+Two more are tables that grow as features get their specs, because a row needs the history that
+reaches the state:
+
 - *What an errand under way blocks.* The seven hand-kept lists of F4 answer questions an
   observer can ask: does a bot on this errand accept a party invitation, answer a trade, report
   the errand in its status, hold its party in town, drop the errand when the party calls. One
-  table spec per question, a row for every errand in each of its states. Where two lists
-  disagree the table shows it, and the difference goes to the owner as a question, one a row.
-- *The server's limits.* Over a long play of each preset's busiest moments: frames a second
-  under the server's burst and average limits, bypasses at least 100 ms apart, emotes at least
-  2 s apart, the chat gates (`docs/plan.md`, "server limits"), and the gates the pacer also
-  guards that the server enforces without an answer: a drop, a craft and a multisell choice
-  each inside its server interval (`pacing.go`: `dropGap`, `craftGap`, `multiSellGap`), and the
-  keepalive against the idle close. These are operational safety, and the new brain is judged
-  on the same specs before it sends a frame to a real server.
-- *The session's edges.* Entering the world and the first decision, logout asked and refused,
-  death and the restart, the prompts a bot answers, a lost connection.
+  table spec per question, a row for an errand in each of its states, added with that errand's
+  specs. The errands M16 is changing come after #1060. Where two lists disagree the table shows
+  it, and the difference goes to the owner as a question, one a row.
 - *Exclusive states.* A duel, a private store and a bot party each stop other features (F4:
   `inDuel` is read in 11 files, `b.store.active()` in 12, `inBotParty` in 17). A table spec per
   state: what the bot still does and what it no longer does.
 
-**BT5, measuring it.** Each conversion PR states four numbers:
+**BT5, measuring it.** Each spec PR states five numbers:
 
-- the test files left in the package that use a brain (about 420 today): the progress;
-- statement coverage of the feature's files from `internal/brainspec` alone
-  (`go test -coverpkg`), beside the coverage the white-box tests gave: the completeness;
+- the features with a spec set: the progress;
+- statement coverage of the feature's files from the specs alone (`go test -coverpkg`), beside
+  the coverage the white-box tests give: how much of the feature the specs reach;
 - three mutations of the feature made by hand (a flipped condition, a dropped hook call, a
   changed constant) and the spec that fails on each: evidence that the specs bite;
+- the seam list's size (BT2);
 - the suite's run time in CI, where the tier runs with `-race`.
 
-The first three features converted give the rate, in specs and in days. Phase 1's size is known
-after them and not before; PQ8 is decided on that number.
+The first three features give the rate, in specs and in days: the shop (an errand at an NPC),
+the rest rule (combat, arranged today by writing state) and the spot (it depends on other bots'
+claims). The design review read 16 test files for what a spec of each would take: two were
+nearly specs already, eight needed the seams and prefixes above, four needed a second driver,
+state from an earlier session or minutes of played time, and two were tests of a component.
+Phase 1's size is known after the three features and not before; PQ8 is decided on that number.
 
-**Order.** BT1, then BT4, then features. Features go in the order the presets will switch (ME2),
-and a feature that an open M16 issue is changing waits for it (PQ6), since both would edit the
-same test files.
+**Order.** BT1, then BT4's first four, then features. Features go in the order the new brain
+will need them: the hunting core first, then the groups of NB10. A feature that an open M16
+issue is changing waits for it (PQ6), since both would edit the same test files.
 
 ### 2. One fight estimate (FE)
 
@@ -895,13 +1010,17 @@ The server's own schedule decides when each lands. Nothing in phase 1 or phase 2
 with one exception named in PQ9.
 
 **SH0, the rules follow the decision.** One docs PR, the first after this plan is accepted:
-D60 to D62 in `docs/plan.md`; D5's consequences and D13 reworded; CLAUDE.md's opening paragraph,
-its workspace table and its section 3 changed from "never import server packages" to "import the
-server only through its shared module". The server checkout stays read-only for a bot lane, and a
-server change stays a server issue.
+D60 to D62 in `docs/plan.md` and in the summary of `docs/decisions.md`; D5's consequences and
+D13 reworded; CLAUDE.md's opening paragraph, its workspace table and its section 3 changed from
+"never import server packages" to "import the server only through its shared module". The same
+rule is written in the places agents and contributors read first, and each changes with it:
+`docs/architecture.md`, `docs/navigation.md`, `agents/go-style.md`, `agents/test-strategy.md`,
+the `bot-issue` skill, `CONTRIBUTING.md`, and the package comments of `internal/botclient` and
+`internal/botwire`. The server checkout stays read-only for a bot lane, and a server change
+stays a server issue.
 
-**SH1 to SH6, adopting each part.** One PR here for each server issue, when a version of the
-module that holds it is tagged:
+**SH1 to SH6, adopting each part.** One PR here for each server issue, when the module holds
+it:
 
 - the copy is deleted and its importers move to the module. The bot's tests of the copy go with
   it, except the ones that are the bot's own evidence: the recorded frames
@@ -910,14 +1029,40 @@ module that holds it is tagged:
   import path of the server's module is `…/acis_golang/shared/…`;
 - where the bot changed its copy (the three additions to `wire`, `Region.Stored`, the engine's
   door masks and its `walk.go`), the difference is settled on the server issue first, so that
-  one implementation is left. The server issues name each of them.
+  one implementation is left. The server issues name each of them;
+- the adoption of the formulas, the loaders and the geodata engine (SH3 to SH5) states the
+  process's heap and start time before and after. The bot's readers keep "the fields bots use"
+  by design and the server's loaders fill whole templates, and the process runs under a
+  memory limit (`docs/home.md`);
+- the shared loaders should not bring the server's logger into the bot's module
+  (`agents/go-style.md`: one logger across the repository). Seven of the 29 loader files take a
+  `zerolog.Logger` today. fatal10110/acis_golang#5655 leaves the choice open, a callback or a
+  returned list of rejected rows, or the dependency; the bot's side asks for the first.
 
-**SH7, one version on both sides.** `go.mod` pins the module at a tag. The e2e stack runs the
-server image built from the same commit (the server publishes one per commit of `main`,
-fatal10110/acis_golang#4525). A bump is one PR that moves both, and its e2e run is the check.
-The nightly run against the server's `main` that `docs/plan.md` asks for stays as the early
-warning. A bot built against one version and connected to another is today's risk, unchanged;
-what changes is that the version is written down.
+**What sharing costs.** Today the bot's decoders, encoders, formulas and readers are a second
+implementation, written from reading the server, and a live run checks one against the other.
+With one struct a packet and one function a formula, a wrong field order or a wrong formula is
+wrong on both sides and every test passes. The recorded frames stay, but they were recorded
+from this server. So the bot keeps an oracle that is not the shared code: the recorded frames
+checked field by field against values the test states, and hand-written layout tests for the
+packets its safety rests on (the login exchange, `ServerClose`, `LeaveWorld`, `ActionFailed`).
+The packets are adopted last (SH6) for this reason.
+
+**SH7, one version on both sides.** `go.mod` pins the module at a commit of the server's
+`main`, by pseudo-version, so that nobody has to cut a tag for a nested module and the commit
+names its image directly: the e2e stack runs the server image built from the same commit (the
+server publishes one per commit of `main`, fatal10110/acis_golang#4525). A bump is one PR that
+moves both, and its e2e run is the check. The nightly run against the server's `main` that
+`docs/plan.md` asks for stays as the early warning. A bot built against one version and
+connected to another is today's risk, unchanged; what changes is that the version is written
+down.
+
+The datapack is the new part of that risk. The bot reads the datapack directory of whatever
+server is deployed at home, at run time. With the shared loaders pinned at one commit, a
+datapack of another commit can fail at start or, worse, parse wrong in silence. SH4's PR adds
+a check at start that the datapack is the one the pinned loaders were tested with (the
+server's manifest gives the means), and a mismatch stops the process with the two versions
+named.
 
 **SH8, the datapack in PR CI.** The server's repository carries the whole datapack XML
 (`aCis_datapack/`, without geodata), checked against a manifest in its own CI. This
@@ -929,51 +1074,77 @@ to it, and the tests that need the datapack run on every PR. `TestBehaviorRowsSh
 ### 8. Measurements for the new design (ME)
 
 The first version designed from the code alone, and its review removed four designs. The new
-brain's design is written at the gate, from these four measurements. None changes what a bot
+brain's design is written at the gate, from these measurements. None changes what a bot
 does.
 
-- **ME1, who reaches into whom.** The analyzer the first version proposed as FM3: a test that
-  type-checks the package with the standard library (`go/parser`, `go/types`, the source
-  importer; the module has no `golang.org/x/tools`) and lists every selection, in a file of one
-  feature, of a field of a struct type another feature owns. Its output is a table of feature
-  against feature with a count, and the list of the plain `Brain` fields more than one feature
-  touches. That table is the list of things features need from each other, which NB5 has to give
-  a declared form. In phase 1 it is a measurement and enforces nothing: the present brain's
-  crossings are not removed, because the present brain is replaced.
+- **ME1, who reaches into whom, and what the new brain needs exported.** The analyzer the first
+  version proposed as FM3: a test that type-checks the package with the standard library
+  (`go/parser`, `go/types`, the source importer; the module has no `golang.org/x/tools`). It
+  prints two tables.
+  - *Crossings.* Every selection, in a file of one feature, of a field of a struct type another
+    feature owns, as a table of feature against feature with a count, reads apart from writes
+    and calls. With it, the plain `Brain` fields more than one feature touches. That is the list
+    of things features need from each other, which NB5 has to give a declared form, and its
+    calls are the command graph that NB5 checks for cycles.
+  - *The surface.* Every unexported name of a kept type that brain code uses. The kept code is
+    not usable from another package as it stands: `World` has 4 exported methods and 43
+    unexported ones, brain files use some 85 unexported members of the shared registries against
+    20 exported ones, the pacer and the gate of an action are unexported, and a persona's hooks
+    return an `Action` that has no exported field or constructor (estimates of the design
+    review). This table is the cost of putting the new brain in a package of its own (NB1,
+    PQ10), measured before the choice.
+
+  In phase 1 both are measurements and enforce nothing: the present brain's crossings are not
+  removed, because the present brain is replaced.
 - **ME2, which preset plays which rules.** From a home run: the count of decisions by rule and
   by preset. The rule counters exist (`botmetrics.Bot.Rule`) but carry no preset:
-  `Registry.NewBot` takes no argument. ME2's PR adds the preset to the reading. The table gives
-  each preset's real feature set, the order in which presets switch (NB10: fewest rules first
-  among those that farm) and the order in which BT converts.
+  `Registry.NewBot` takes no argument. ME2's PR adds the preset to the reading and has to be
+  merged before the run it reads. The table orders the feature groups of NB10 by how much they
+  are played. It does not define a preset's feature set: a rule that did not fire in one run
+  (an enchant, a class change at 40, an Olympiad match) is still played. The set comes from the
+  configuration (NB2).
 - **ME3, where errands stop.** ER1's counters after one home run: errand, step, reason. It says
   which errand steps fail live, which is what the errand helpers of NB6 have to be shaped by.
-- **ME4, what a brain costs.** Benchmarks of the present brain, with the driver: a decision, an
-  event batch, a send, and the memory one brain holds after an hour of a recorded play. The
-  bots run inside a resource cap on the owner's machine (`docs/home.md`); these are the
-  numbers the new brain may not exceed (NB10).
+- **ME4, what a brain costs.** Benchmarks of the present brain through the driver, on made-up
+  input: a decision, an event batch, a send. They are the numbers the new brain is held to for
+  one step. Memory and CPU over an hour are not measured from a recording: a recording holds
+  the server's answers to what the present brain sent and makes no sense to another brain.
+  They are read from the split home run of a switch (NB10). The cap in `docs/home.md` is the
+  process's, so the baseline ME4 records is the process's heap and CPU at the bot cap today.
 
 ### 9. The gate (GT)
 
 Phase 2 starts when the owner says so. The proposal is to ask when all of the following exist:
 
-1. BT1 and BT4: the driver, and the suite's specs of the contracts that hold a brain together,
-   green on the present brain in CI.
-2. BT's specs of the features of the first preset to switch, with their coverage and mutation
-   numbers, and the conversion rate measured over at least three features.
+1. BT1 and the first four contracts of BT4: the driver, and the specs of the orders, the limits,
+   a session's start and end, and what the process reads, green on the present brain in CI.
+2. The spec sets of the hunting core (NB10), with their coverage and mutation numbers, and the
+   rate measured over at least three features.
 3. FE1 merged, so the fight model is outside the brain. RS0 and RS1 merged, so the rows' gates
    and the scorer are too.
 4. FM2 and TR1 merged: presets are lists of parts and `internal/botparty` reads traits.
 5. ME1 to ME4, as tables in the repository.
 6. SH0, and every part of section 7 whose server issue has landed by then.
 7. **The new brain's design document**, written from 1 to 6 and reviewed against the code as
-   this plan was. It turns "Its shape" below into a design: every contract of BT4 with the place
-   that keeps it, every pair of ME1's table with the fact or call that replaces it, and the
-   cost of the rewrite as a count of features and specs at the measured rate.
+   this plan was. It turns "Its shape" below into a design:
+   - every contract of BT4 with the place that keeps it;
+   - every pair of ME1's crossings with the fact, call or event that replaces it, and a command
+     graph with no cycle, or each cycle with its named resolution (NB5);
+   - the surface the new brain needs from the kept code, name by name, and where the new brain
+     lives on that evidence (NB1, PQ10);
+   - the features, with the spec each present spec belongs to. Phase 1 tags a spec by the
+     present brain's informal features (a file prefix); the tags are revised here once;
+   - the cost of the rewrite as a count of features and specs at the measured rate.
+8. **A spike of the kernel.** The event lists of NB3 and two features whose order is the
+   evidence against hook lists, the spoil and the corpse, built far enough to pass BT4's order
+   specs for them. It may be test code inside `internal/botclient`: it proves the form of the
+   lists, not the package boundary. "NB3 is unproven" is this plan's largest gap, and this is
+   the cheapest evidence against it before the decision.
 
-What the gate does not wait for: the conversion of every feature's tests (a feature's specs are
-due before that feature is rewritten, NB10); the behavior changes of FE2 and FE3, which follow
-their own home runs; the server issues not yet landed. PQ8 offers the stricter gate, with
-everything converted first.
+What the gate does not wait for: the specs of every feature (a feature's specs are due before
+that feature is rewritten, NB10); the behavior changes of FE2 and FE3, which follow their own
+home runs; the server issues not yet landed. PQ8 offers the stricter gate, with every feature
+specified first.
 
 If the document of item 7 shows the rewrite is not worth its cost, phase 1 still stands on its
 own: the suite, the models, the composed presets and the shared code are all improvements of
@@ -988,14 +1159,15 @@ is made.
 
 ### What the new brain must keep
 
-From `structure.md`, the first version's review and CLAUDE.md. A design that breaks one of these
-says so and why.
+From `structure.md`, the two reviews of this plan and CLAUDE.md. A design that breaks one of
+these says so and why.
 
 - **One goroutine owns a bot's brain and world model, with an injected clock and one writer a
   connection.** The session's reader is the second goroutine, joined before the next dial.
   Every shared mutable value has one owner.
 - **The ordered rule table** is how a bot decides: first match wins, and the order is written in
-  one place with its reasons. The rule names are public (panel, metrics).
+  one place with its reasons. The rule names are public (panel, metrics, live scenarios), and
+  so is which rule a frame or a hold is attributed to.
 - **The order of the hooks on an event is a contract**, for four reasons the first review
   verified:
   - hooks are ordered around the brain's own writes, not only the world's (`castRefused` after
@@ -1003,10 +1175,23 @@ says so and why.
     before `diedAtSpot` clears the spot);
   - two features run in one order on one event and the other order on another (spoil and corpse
     on a `SystemMessage` and on a `Die`);
-  - values pass from hook to hook (`pvpEvent`'s time, the penalty mark from `deathLog` to
-    `penaltyLog`, the gatekeeper flag of a teleport);
+  - values pass from hook to hook, each for one event (`pvpEvent`'s time, the penalty mark from
+    `deathLog` to `penaltyLog`, the gatekeeper flag of a teleport);
   - one feature has hooks on both sides of `World.Apply` with other features between them (the
-    party).
+    party). Fourteen calls run before `Apply`, at least nine of them because `Apply` destroys
+    what they read: the trade, the attackers and the spot at a death, the leader's position, the
+    party's effects.
+- **A decision and a send have orders too.** `decide` makes 17 calls before the first rule, in a
+  fixed order, and two of them compute the filters by which rows are skipped (a buffer or a
+  bot in a player's town stays; a bot with karma). It chooses between two tables, the play
+  rules and the store's. `send` runs 38 hook calls in a fixed order after a frame. The rule
+  table has a column of calls for when `Run` ends. Whether each of these orders is a contract
+  nobody has checked; BT4 reads them as the first review read `handle`.
+- **How a session ends.** What `Run` returns for each end, and that the releases run before the
+  connection closes (BT4). The session's handling of a kick rests on it, and that is
+  operational safety.
+- **What the rest of the process reads** (BT4): the status, the inspection, the outcome records,
+  the metric names, the log records that issues and measurements read.
 - **Errands share an outline and little else.** After an NPC's page opens, each errand's steps,
   answers and timeouts are its own (`structure.md`: "only the outline is shared; transitions and
   failures are the feature"). One data type for every errand does not fit them.
@@ -1014,55 +1199,101 @@ says so and why.
   panel orders a follow, an assist, a stay or a join; the organizer changes the party slot.
   Features with effects outside the bot run whatever the profile: the door table, the stay
   record, the use meter, the status, the party claims.
-- **The limits.** Frames a second, bypass spacing, the chat and emote gates, the drop, craft
-  and multisell gates, the keepalive, the login rate, the resource cap.
+- **The limits.** The bot's own, which are constants and not persona defaults (D6): frames a
+  second, the bypass, chat and emote gates, the drop, craft and multisell gates, the keepalive.
+  And the login rate and the resource cap.
 - **A brain without a travel map is supported**, and so is one without navigation.
 
 ### Its shape (NB1 to NB8)
 
-**NB1, where it lives.** A new package tree beside the present one, working name
-`internal/brain`. `internal/botclient` keeps what a rewrite keeps ("What a rewrite would keep"):
-the session, login, the reader, the world model, the event types, the registries, and the
-configuration types (`BrainConfig`, `Persona` and its policies), which stay the vocabulary of
-`cmd/bots`, the panel and the suite. The new brain takes the same configuration, so nothing
-above the session changes when a preset switches. `internal/brain` imports `botclient`; the
-session does not import the brain: `cmd/bots` hands it a constructor (NB9).
+**NB1, where it lives.** The proposal is a new package tree beside the present one, working
+name `internal/brain`, that imports `internal/botclient`. The session does not import the
+brain: `cmd/bots` hands it a constructor (NB9). `internal/botclient` keeps the session, login,
+the reader, the world model, the event types, the registries and the configuration types
+(`BrainConfig`, `Persona` and its policies), which stay the vocabulary of `cmd/bots`, the panel
+and the suite. The new brain takes the same configuration, so nothing above the session changes
+when a profile switches.
+
+That proposal has a price the first draft of this section did not count, and ME1 measures it
+before PQ10 is decided:
+
+- the kept types are declared in the files the rewrite replaces ("What a rewrite would keep"),
+  so the line between kept and replaced is drawn by declaration, and the kept ones move to
+  files of their own before NB12;
+- the kept code needs an exported reading surface: the world model's methods, the registries'
+  members, the pacer and the gate of an action;
+- `Action` is what a brain sends and what a persona's `Death`, `Answer` and `Goal` hooks return.
+  The new brain has to be able to read and build one, so it stays in `botclient` with exported
+  constructors or accessors;
+- `BrainConfig.Travel` stays a `*TravelMap`: the stores' registry and `cmd/bots` take one too
+  (NB8).
+
+The other answer is the new brain inside `internal/botclient`, with ME1's analyzer as the
+boundary. It needs no exports and gives no compile error for a crossing.
 
 **NB2, a feature.** One Go type per feature, holding that feature's state and nothing else.
 PQ10 asks whether each is a package of its own, which makes "nothing else can reach it" a
-compile error, at the price of an exported kernel and world surface; the proposal is packages.
-A feature supplies, to the kernel, any of: handlers of events, rules, deadlines for the next
-wake, hooks on a sent frame, errands, and facts (NB5). The kernel builds a brain from the
-features a configuration turns on. This is FM2b of the first version made the starting point
-instead of the last step, with its hard half answered by the list above: a feature that an order
-or a class change can turn on is on, and idle, from the start.
+compile error. A feature supplies, to the kernel, any of: handlers of events, calls before the
+rules of a decision, filters over the rows, rules, deadlines for the next wake, hooks on a sent
+frame, calls for the end of a session, errands, and facts (NB5). Each of those that has an
+order today gets its order written in one place, as events (NB3) and rules (NB4) do.
 
-**NB3, events.** Each event kind has one ordered list of handler names, all of them in one file,
-as the rule order is. Features supply the handlers; a handler of a feature that is off is
+The kernel builds a brain from a list of features, and the list is explicit. Today a feature is
+off when its policy is the zero value (F2), and a profile that inferred its features from the
+policies would keep that. So a part of a preset (FM2) names the features it turns on, a
+profile's list is the union over its parts, and the constructor refuses a configuration whose
+policies ask for a feature the list lacks. This is FM2b of the first version made the starting
+point instead of the last step, with its hard half answered by the list above: a feature that
+an order or a class change can turn on is on, and idle, from the start.
+
+**NB3, events.** Each event kind has two ordered lists of handler names, one run before
+`World.Apply` and one after, all of them in one file, as the rule order is. A third list holds
+the handlers that run on every kind and compare state (the party's end, the spot's weight, the
+trail, the fight meter), with its position against the per-kind lists stated, so a kind added
+later cannot miss them. Features supply the handlers; a handler of a feature that is off is
 absent. This keeps the contract where it can be read: the order is per event kind, not per
-feature, so spoil can precede corpse on one kind and follow it on another. A handler gets the
-event with the world's values before and after it was applied, which removes the split into
-"before `Apply`" and "after". Values that pass between hooks today become fields of a small
-per-batch record the kernel owns. Facts derived from several events (a cast started, ended,
-refused) are worked out once, by the feature that owns them, and handed on as events of their
-own, placed in the lists like any other. The first version's review refused hook lists in the
-present brain because a list in the features' order cannot keep these orders. This form keeps
-them, and BT4's specs are the proof it has to pass.
+feature, so spoil can precede corpse on one kind and follow it on another.
+
+- The split around `Apply` stays. Giving every handler the world before and after would cost a
+  copy of the world for each event, or `Apply` reporting what it overwrote, which the first
+  review refused.
+- Values that pass between hooks are fields of a small record the kernel owns for one event. A
+  batch holds up to 256 events, and a record kept for the batch would carry one event's mark
+  into the next.
+- A fact derived from several events (a cast started, ended, refused) is worked out once, by
+  the feature that owns it, and handed on as an event of its own. It runs at the point where
+  it is emitted, inside the list of the event that caused it: `castRefused` runs today in the
+  middle of the `SystemMessage` arm, after two hooks and before thirteen, and only that keeps
+  the order.
+
+The first version's review refused hook lists in the present brain because a list in the
+features' order cannot keep these orders. This form can express any order the code has. BT4's
+specs are the proof it has to pass, and the gate's spike tries it on the hardest pair first.
 
 **NB4, decisions.** The rule table, as now: one list of names in one file under the comment that
 explains the order, the rows supplied by features, a table per brain that holds only the rows of
 its features (the store's own table stays a second list). The rule names do not change where
-the behavior does not. The division of labor is stated once and kept: *order decides what is
-exclusive and what comes first; a model decides among alternatives of the same kind* (which
-spot, which target, which source of an item, which attack). No rule is ordered by a learned
-weight.
+the behavior does not, and neither does which rule a frame is attributed to: the suite asserts
+it, so a rule cut differently with the same frames is a behavior change. The division of labor
+is stated once and kept: *order decides what is exclusive and what comes first; a model decides
+among alternatives of the same kind* (which spot, which target, which source of an item, which
+attack). No rule is ordered by a learned weight.
 
-**NB5, what features know of each other.** Three ways, and no fourth: the world model, which all
-may read; a call on another feature's exported method, where one feature commands another; and
+**NB5, what features know of each other.** Four ways, and no fifth: the world model, which all
+may read; a call on another feature's exported method, where one feature commands another;
 facts, small typed values a feature publishes to the kernel for anyone to read (in a duel, a
-store is open, in a bot party, resting and for what, an errand is under way and which). ME1's
-table is the list to cover. "Is an errand running" is one fact with one definition, which is
-the errand registry of the first version (AC1) without a registry to keep in step.
+store is open, in a bot party, resting and for what, an errand is under way and which); and
+the derived events and the per-event record of NB3. ME1's table is the list to cover. "Is an
+errand running" is one fact with one definition, which is the errand registry of the first
+version (AC1) without a registry to keep in step.
+
+If features are packages, two of them cannot call each other, and the present ones do reach
+both ways: the trainer and the shop, the warehouse and the gear, the travel and the spot, and
+the party's call that drops eight town errands. The design document resolves each cycle of
+ME1's command graph in one of three ways: the two are one feature; one direction becomes a
+fact the other reads; or the caller declares a small interface that the kernel wires. The
+third is an interface with one implementation, which CLAUDE.md allows only at a second
+implementation or a test seam, so it needs the owner's yes (PQ10).
 
 **NB6, errands.** An errand is its feature's own state machine, as now, behind one small
 interface: is it under way, the NPC visits it holds, is it a town errand, drop it. What they
@@ -1081,50 +1312,99 @@ Its acceptance cases are #901 and #776.
 **NB8, class play and game data.** The rows of the kits stay data. A row keeps what no data
 says: openers, self heals and their percents, the PvP gates, the steps on another attacker. The
 attack order comes from RS1's play where the scorer's table shows the two agree (RS2, PQ5).
-Game data is read through one package that owns the indexes the bot derives; `TravelMap` (F6)
-is not rebuilt in the new brain. Behind that package are the bot's readers today and the shared
-loaders when fatal10110/acis_golang#5655 lands, so features do not change when it does.
+`TravelMap` (F6) stays the type behind `BrainConfig.Travel`. The new brain's features read it
+through methods and never through its 59 fields, and they add none to it. Whether it is then
+split into parts is the design document's call, with ME1's surface in hand. Behind those
+methods are the bot's readers today and the shared loaders when fatal10110/acis_golang#5655
+lands, so features do not change when it does.
 
 ### How it lands (NB9 to NB12)
 
 **NB9, the seam and the guard.** A session builds its brain in one place (`Bot.play`,
-`session.go`) and calls one method, `Run`. The first PR of phase 2 gives the session a
-constructor to call instead, set by `cmd/bots` from the preset. It also exports the nine
-unexported fields of `BrainConfig` that the bot and its session fill in for the brain (the
-account, the preset, the markers, the chat log, the valuables, the projects, the link to the
-panel, the logger, the burst skips) and the types behind them, as far as the new brain uses
-them. No interface is added in phase 1 for this: the second implementation arrives with that
-PR.
+`session.go`), calls one method, `Run`, and acts on what it returns. The first PR of phase 2
+gives the session a constructor to call instead, set by `cmd/bots` from the profile. What the
+constructor's result must do is the contract BT4 wrote down: the arms, the releases at the end,
+the error for each end. That PR also exports what ME1's surface table lists, as far as the
+design document says the new brain uses it. No interface is added in phase 1 for this: the
+second implementation arrives with that PR.
 
 The pacer is the present brain's own (`pacing.go`), and nothing under the brain limits what it
 writes: `GameConn.Send` writes what it is given. So before a second brain writes to a real
-server, the session's sender gains a guard that counts frames against the server's limits and,
-past them, drops the frame, counts it and logs once. It is a backstop and not the pacing: the
-new brain uses the present pacer's code. The guard's counter must read zero for the present
-brain over a home run before it is trusted to judge the new one.
+server, the session's sender gains a guard.
 
-**NB10, preset by preset.**
+- It holds the pacer's own numbers (BT4, "the limits"), not the server's. The present brain
+  stays under 15 frames in a second where the server allows 160, so a guard at the server's
+  numbers would read zero for any brain that is merely ten times too chatty.
+- It reads the gate of a frame from its opcode. Today the gate belongs to the kind of an action
+  (five kinds share the chat gate, two the bypass gate, three the craft gate), so the guard
+  gets a table by opcode, and a test keeps the two in step.
+- Past a limit it drops the frame, counts it, logs once and ends the session with an error
+  that counts toward the abort limit. A dropped frame leaves the brain wrong about the server
+  (it believes it sent), so the session does not go on; a brain that keeps tripping the guard
+  stops its bot, as any repeated abort does.
+- Its proof is a unit test with the fake clock that it trips at each threshold. It is the same
+  check the driver runs over the suite (BT4). A home run in which it reads zero proves nothing
+  about the guard.
 
-- Both brains are in the binary. A preset names its brain, and a flag overrides it for one run,
-  so a switch is undone without a build.
-- A brain declares the features it plays. `internal/brainspec` runs, for each brain, the specs
-  of its features and the kernel contracts (BT4). A feature is written in the new brain only
-  after its specs are green on the present one.
-- The order of presets comes from ME2: fewest rules first among the presets that farm. The
-  first preset carries the kernel with it and is the expensive one.
-- A preset switches when: its specs and the kernel's pass on the new brain; the live scenarios
-  that play it pass; ME4's numbers are not exceeded; and one home run with the preset's bots
-  split between the two brains shows the new half no worse on deaths per bot-hour, adena and
-  exp an hour and the guard's counter. The run is the owner's.
+It is a backstop and not the pacing: the new brain uses the present pacer's code.
 
-**NB11, work on two brains.** While both exist, a bug is fixed in both where both have the code.
-A new feature is written for the new brain if its preset has switched, and for the present one
-otherwise, with specs, which the new brain then has to pass. PQ11 asks whether feature work
-pauses instead.
+**NB10, profile by profile.** The first draft of this section switched preset by preset,
+fewest rules first. The seven presets do not divide the work that way: all seven farm, and all
+are built on `DefaultPersona`, which turns on some 24 policies. A farmer's configuration turns
+off about ten of some 64 rule rows (the duel, siege, hunt, challenge, arena and Seven Signs
+rows, the valuables and the store session, the craft and the workshop). So the first preset to
+switch would carry the kernel and most of the features, and the six after it would add little.
+The unit of a switch is therefore a profile, a list of parts (FM2), and the first ones are
+written for the purpose:
+
+1. **The hunting core.** A profile that claims a spot, fights, rests, loots, drinks its
+   potions, dies and restarts, with no town errand, no party and no market. Working name
+   `hunter` (PQ12). It is the kernel plus the features every later profile holds, and it is small
+   enough to be the first evidence that the shape works.
+2. **Groups of features on top of it,** each a profile that plays: the town errands (shop,
+   trainer, warehouse, supply, gear); the party; the market and trade. ME2 orders them.
+3. **The seven presets.** Each switches when the features in its list exist, which for six of
+   them is almost at once after the groups, and for the special ones (the store, the
+   valuables, crafting, the PvP modes) after those features. They are planned to switch close
+   together, in one home run or two.
+
+How a switch is made and judged:
+
+- Both brains are in the binary. A profile names its brain, a flag overrides it for one run,
+  and a second flag gives the share of a profile's bots that play the new brain, drawn by
+  account, so a switch is undone without a build and a run can be split.
+- A feature is written in the new brain only after its specs are green on the present one.
+  The suite runs, for each brain, the kernel contracts (BT4) and the specs of the features in
+  the brain's list. The list is not a way to skip specs: the constructor refuses a
+  configuration that asks for a feature the list lacks (NB2).
+- A profile switches when: its specs and the kernel's pass on the new brain; the live scenarios
+  that play it pass; and a home run split between the two brains shows the new half no worse.
+- The numbers of that run are counted outside both brains. Today a death is counted from the
+  brain's own log record and the earnings from its own outcome records, so a new brain that
+  missed a death would look better. A meter on the session's side reads the world model (the
+  bot's own death, its exp and adena from `UserInfo`), the same code for both. Memory and CPU
+  come from a heap and a CPU profile of the run, read by package, and the process's totals
+  against the cap (ME4).
+- "No worse" has a margin and a least size (PQ13). The proposal: the same split is run once
+  with the present brain on both sides, which gives the spread between two halves that differ
+  in nothing, and the new half has to land inside it over at least as many bot-hours. #980's
+  effects were 4 to 13 %, so a few bots for a night decide nothing.
+- The hunter and the groups are extra bots in a home run, read as their own group. The runs
+  are the owner's.
+
+**NB11, work on two brains.** Until the presets switch, the present brain is what plays, so a
+new feature is written for it, with specs, and the new brain has to pass them when it reaches
+that feature. A bug is fixed as a spec first, then in the present brain, and in the new one if
+the feature exists there. So a fix to a feature that has been rebuilt is made twice, and the
+share of such features grows until the presets switch. That is the cost of two brains, and
+the plan for it is a short period: the presets switch close together, and NB12 follows one
+run later. PQ11 asks whether feature work pauses instead. In a split run a party can hold
+bots of both brains, and both write the process's registries; "what the rest of the process
+reads" (BT4) is the contract between them.
 
 **NB12, the end.** When the last preset has switched and one home run has passed on the new
 brain alone, the present brain is deleted in one PR: the methods of `*Brain`, the state only
-they use, and the white-box tests that are left. The kept types that share its files today
+they use, and the white-box tests of features (BT3). The kept types that share its files today
 ("What a rewrite would keep") move to files of their own in that PR or before it, and
 `internal/botclient` is what NB1 says it keeps.
 
@@ -1141,8 +1421,8 @@ they use, and the white-box tests that are left. The kept types that share its f
 - **Refactoring the brain's insides in phase 1** (the descriptors, the errand registry, the
   boundary test with its allowlist, the waits). Each is replaced by phase 2. They are in "Its
   shape" as parts of the new brain.
-- **Converting every test before anything else.** PQ8's strict option. It delays the first
-  evidence that the new shape works by the whole conversion.
+- **Specs for every feature before anything else.** PQ8's strict option. It delays the first
+  evidence that the new shape works by the whole suite.
 - **Running the new brain in the shadow of the present one,** on the same events, comparing
   decisions without sending. The two diverge at the first difference: the shadow believes it
   sent a packet that was never sent, and every later comparison is noise.
@@ -1158,8 +1438,16 @@ they use, and the white-box tests that are left. The kept types that share its f
 - **One data type for every errand** (a script of steps a runner plays). Still left out, for
   both brains. NB6 shares helpers instead.
 - **`TravelMap` in named parts** (F6). Left out for the present brain: it would rewrite 89
-  literals in 73 test files for a boundary that buys reading only. BT removes those literals'
-  reason to exist, and NB8 does not rebuild the struct.
+  literals in 73 test files for a boundary that buys reading only. BT does not remove those
+  literals: a spec needs the same game data, and gets it through one fixture of the seam list
+  (BT2). NB8 keeps the type and leaves the split to the design document.
+- **The suite as a package of its own** (`internal/brainspec`). It cannot import a test file,
+  so every fixture and helper would ship. The external test package gives the same wall with
+  an audited list of seams (BT2).
+- **Deleting a white-box test when a spec covers its statements.** Coverage shows a line ran,
+  not that its result was checked, and a spec sees less than the test it would replace (BT3).
+- **Switching preset by preset.** The presets share most of their features, so the first would
+  carry nearly everything (NB10).
 - **A mode, stored or derived.** Still not stored. NB5's facts are the derived form, and they
   now have readers.
 - **A feature's methods off `*Brain`, and the world model in its own package.** The first is
@@ -1186,12 +1474,14 @@ whether the descriptors, the boundary test and a brain built from its profile we
 | PQ1 | #980's open question: is the extra dying at richer spots acceptable, and if not, what is a death worth | (a) fix the model's blind spot only (FE3a) and measure again; (b) price a death at the time and exp it costs, which #980's run suggests would not change the ranking; (c) the owner sets a price in minutes of farming | (a) now; (c) with FE3b if the gap is still there |
 | PQ2 | FE3b, the shared table of what bots met at a spot: wanted? It is OP2 without exploration, one half of open question SD4 | no; yes, behind a flag, in memory only; yes, seeded from the outcome log at start | decide on FE3a's home run; if yes, behind a flag and in memory |
 | PQ5 | After RS1's table: may an attack order be generated where the two plays agree (RS2, NB8) | yes, row by row; no, the scorer stays a check | decide on the table |
-| PQ6 | Timing against M16, whose acceptance (#1060) is a home run with deaths per bot-hour among its four criteria | (a) now only steps that change no behavior and touch no file an open M16 issue names, the rest after #1060; (b) everything after #1060 | (a): BT1, BT4 and the features M16 is not changing, FE1, FM2, RS0, ER1's NPC errands, ME1, FE3a's measurement, SH0 |
+| PQ6 | Timing against M16, whose acceptance (#1060) is a home run with deaths per bot-hour among its four criteria | (a) now only steps that change no behavior and touch no file an open M16 issue names, the rest after #1060; (b) everything after #1060 | (a): BT1, BT4's first four contracts and the specs of features M16 is not changing, FE1, FM2, RS0, ER1's NPC errands, ME1, ME2's PR, ME4, FE3a's measurement, SH0 |
 | PQ7 | The milestones | M17 for phase 1 and M18 for phase 2, with GD1 and FE4 under M16; or one milestone | M17 "Refactor what survives" and M18 "The new brain" |
-| PQ8 | How much of the suite before phase 2 starts | (a) the kernel contracts and the first preset's features, each later feature before it is rewritten; (b) every feature converted first | (a), decided on the rate BT5 measures |
+| PQ8 | How much of the suite before phase 2 starts | (a) the kernel contracts and the hunting core's features (NB10), each later feature before it is rewritten; (b) every feature specified first | (a), decided on the rate BT5 measures |
 | PQ9 | Does phase 2 wait for a server issue | (a) no: game data sits behind one package (NB8) and the fight model behind `charmodel`, so a shared part replaces a copy without touching features; (b) wait for fatal10110/acis_golang#5654 and #5655, so no feature is written on types that will change | (a); (b) only if both have landed or are close when the gate is reached |
-| PQ10 | A feature of the new brain: its own package, or one package with a test that checks the boundary | packages; one package | packages, decided in the design document on ME1's table |
-| PQ11 | Feature work while two brains exist | (a) it goes on, as NB11 says; (b) it pauses for presets not yet switched | (a) |
+| PQ10 | Where the new brain lives, and how its features are walled | (a) a package tree of its own with a package a feature, which needs the kept code's surface exported (ME1) and, for features that command each other both ways, an interface with one implementation wired by the kernel, an exception to CLAUDE.md section 3; (b) inside `internal/botclient`, with ME1's analyzer as the boundary test | (a), decided in the design document on ME1's two tables |
+| PQ11 | Feature work while two brains exist | (a) it goes on, as NB11 says: on the present brain, with specs; (b) it pauses once the feature groups are being rebuilt | (a) |
+| PQ12 | The first profiles to switch are not presets: the hunter and the feature groups (NB10) run at home as extra bots | yes, as their own group, and how many bots; no, the first switch is a preset, which carries the kernel and most features at once | yes; a group small enough not to crowd the presets' spots |
+| PQ13 | How a switch is judged: the margin and the least size of the split run | (a) inside the spread of the same split run with the present brain on both sides, over at least as many bot-hours; (b) fixed numbers the owner sets | (a) |
 
 ## Testing
 
@@ -1202,14 +1492,14 @@ with it.
 
   | Step | Proof |
   | --- | --- |
-  | BT1 | the driver calls the methods `Run` calls, one arm each; a test runs one recorded sequence through `Run` with the fake clock and through the driver and compares the frames |
-  | BT4, BT's features | tests only. Each PR shows the coverage beside the white-box tests', and three mutations the specs catch (BT5) |
+  | BT1 | the driver calls the methods `Run` calls, one arm each; a test runs one sequence of events through `Run` with the fake clock and through the driver and compares the frames, the rules and the returned error. Its four non-test edits: the existing tests, unchanged |
+  | BT4, the features' specs | test files, `export_test.go` and the client-packet decoders only. Each PR shows the coverage beside the white-box tests', three mutations the specs catch and the seam list's size (BT5) |
   | FE1 | the old bodies kept as an oracle and compared with `==` over a matrix; the existing tests unchanged |
   | ER1, TR1 | the existing tests, unchanged; they add a field, a log line and a counter |
   | The first PRs of FE2 and FE3a, ME1 to ME4, RS1 | they add a test, a table or a benchmark and edit no rule |
   | FM2 | every preset's `BrainConfig` data before and after, over a matrix of shared values; the existing probe tests of its function fields |
   | RS0 | its PR 2: every row's gates and `From` equal the generated table, and every skill has an entry |
-  | SH1 to SH6 | the bot's tests of the area, run against the shared code; the recorded frames; an e2e run on the stack at the pinned version |
+  | SH1 to SH6 | the bot's tests of the area, run against the shared code; the recorded frames and the hand-written layout tests, which are not the shared code; an e2e run on the stack at the pinned version; heap and start time before and after for SH3 to SH5 |
 
   A PR of this kind that needs to edit a test's expectation is not of this kind, and says what
   changed.
@@ -1220,12 +1510,18 @@ with it.
   gets a spot whose own monsters fit and whose neighbors do not.
 - **Phase 2's proof is the suite.** A feature of the new brain passes the specs the present
   brain passes. A spec changed to let the new brain pass is a behavior change and is reviewed as
-  one.
+  one. BT2's rule on chance is what keeps that honest: a spec that hung on a draw would fail on
+  the new brain for no reason of behavior.
 - **Home runs.** They are the owner's, and several share one number, deaths per bot-hour:
-  #1060's acceptance (with GD1 and FE4, which are M16's), FE2's, FE3a's, and each preset's
-  switch (NB10). So of the changes judged on that number one lands per home run: #1060's first,
-  then FE2, then FE3a, then the presets. A preset's switch splits that preset's bots between the
-  two brains inside one run, which is its own control. Before FE2 the owner repeats #1068's own
+  #1060's acceptance (with GD1 and FE4, which are M16's), FE2's, FE3a's, and the switches of
+  NB10. So of the changes judged on that number one lands per home run: #1060's first, then
+  FE2, then FE3a, then the presets. A switch splits a profile's bots between the two brains
+  inside one run, which is its own control, and the hunter and the feature groups ride other
+  runs as extra bots. Counted, the runs this plan needs are #1060's, FE2's, FE3a's, FE3b's if
+  it is wanted, one with the present brain on both sides of a split (PQ13; it can be any run
+  before the presets switch), one or two for the presets and one on the new brain alone
+  (NB12): seven or eight. ME2 and ME3 read a run that is made anyway, if their PRs are merged
+  before it. Before FE2 the owner repeats #1068's own
   measure (ten `/api/bots` polls of the rule each bot is in) for the rest share, and runs #990
   and #398 for deaths and exp by class. FE2's live acceptance is #1068's: `rest` under 10 % of
   polled time, party leaders resting under 10 %, deaths per bot-hour not above the baseline.
@@ -1242,10 +1538,10 @@ to M16. Nothing is filed here. Each row is one PR unless it says otherwise.
 
 | PR | Scope | Needs | Changes behavior | Closes or advances |
 | --- | --- | --- | --- | --- |
-| SH0 | D60 to D62 in `docs/plan.md`; CLAUDE.md, D5's consequences and D13 reworded | this plan accepted | no | — |
-| BT1 | The driver, `internal/brainspec` with its builders, prefixes and frame decoders, and the first specs | — | no | — |
-| BT4 | The kernel contracts as specs: hook order, what an errand blocks, the limits, the session's edges, the exclusive states (5 PRs) | BT1 | no | #1045 (its errand list, as a table) |
-| BT, features | Each feature's tests converted, in ME2's order; lanes of tests-only PRs | BT1; ME2 for the order; a feature M16 is changing waits (PQ6) | no | — |
+| SH0 | D60 to D62 in `docs/plan.md` and `docs/decisions.md`; CLAUDE.md, D5's consequences and D13 reworded; the other places the rule is written | this plan accepted | no | — |
+| BT1 | The driver and its four non-test edits; the external test package with `export_test.go`, its builders and prefixes; the client-packet decoders in `internal/botwire`; the test rules in `agents/test-strategy.md` and CLAUDE.md; the first specs | — | no | — |
+| BT4 | The first four contracts as specs: the orders of an event, a decision and a send; the limits, checked by the driver on every spec; how a session starts and ends; what the process reads (4 PRs). The two tables, what an errand blocks and the exclusive states, grow with the features' specs | BT1 | no | #1045 (its errand list, as a table) |
+| BT, features | A spec set for each feature: the shop, the rest rule and the spot first (BT5), then the hunting core, then NB10's groups; lanes of test-only PRs | BT1; a feature M16 is changing waits (PQ6) | no | — |
 | FE1 | The pack fight as a pure function in `charmodel`; `packFight` and `memberDie` on it, each with its oracle test (2 PRs, and one that deletes the oracles) | — | no | — |
 | FE2 | The MP budget table (1 PR); then, each behind its own persona switch: the two levels behind one function, the plain hit where it wins, the party rules, the buffer's rest (4 PRs) | FE1; the server's regeneration read; the baseline measures; #1060 closed | first PR no; then rest and stand times | #1068 |
 | FE3a | Who kills at unfamiliar spots, from the owner's logs (1 PR, a measurement); then the neighbors as threats of a spot (1 PR) | the logs for the first; FE1 and FE2's home run for the second | first PR no; then which spots fit | #980; helps #773 |
@@ -1257,31 +1553,34 @@ to M16. Nothing is filed here. Each row is one PR unless it says otherwise.
 | FM2 | Presets as lists of named parts; `has` for the readers of the flags; the name tests in `preset.brain` gone (2 PRs) | — | no | — |
 | TR1 | Traits on `botparty.Candidate`: from the preset's name first, from the parts after FM2 (2 PRs) | FE4 merged, or a rebase over it; FM2 for the second | no | — |
 | ER1 | `giveUp` with typed errands, steps and reasons; `approach` reports why it failed; the NPC errands (1 PR), then the trade errands and the trip (1 PR) | — for the first; #1060 and GD1 for the second | no (a log line and a counter) | — |
-| ME1 | The analyzer and its table of crossings | — | no | — |
-| ME2 | Decisions by rule and preset, from a home run | a home run | no | — |
+| ME1 | The analyzer and its two tables: the crossings, and the surface the new brain needs | — | no | — |
+| ME2 | The preset on the rule counters (1 PR); then the table of decisions by rule and preset | the PR merged before the home run it reads | no | — |
 | ME3 | ER1's counters, read after a home run | ER1; a home run | no | #1051, #776 (where they stop) |
-| ME4 | Benchmarks and the memory of one brain | BT1 | no | — |
-| SH1 to SH6 | One adoption PR for each server issue of section 7 | that issue landed and tagged; SH0 | no | — |
-| SH7, SH8 | The version pinned on both sides; the datapack in PR CI | SH1 | no | — |
-| GT | The new brain's design document, reviewed | section 9, items 1 to 6 | — | — |
+| ME4 | Benchmarks of a decision, a batch and a send through the driver; the process's heap and CPU at the bot cap, as the baseline | BT1 | no | — |
+| SH1 to SH6 | One adoption PR for each server issue of section 7, the packets last; the oracle tests that stay the bot's own | that issue landed; SH0 | no | — |
+| SH7, SH8 | The commit pinned on both sides; the datapack's version checked at start (with SH4); the datapack in PR CI | SH1 | no | — |
+| GT | The new brain's design document, reviewed; the spike of the event lists | section 9, items 1 to 6 | — | — |
 
 **Phase 2.** Rows, not PR counts: the design document sizes them.
 
 | Step | Scope | Needs | Changes behavior |
 | --- | --- | --- | --- |
-| NB9 | The session's constructor, the exported session fields, the guard under the sender | the gate | no; the guard's counter is new |
+| NB9 | The session's constructor, the exported surface, the guard under the sender with its unit test | the gate | no; the guard is new, and it ends a session that passes a limit |
 | Kernel | The loop, the event lists, the rule table, the facts, the walker and the pacer on the new side; the kernel contracts green | NB9 | not played yet |
-| First preset | Its features, each after its specs; then the switch by NB10's four conditions | the kernel; a home run | that preset plays on the new brain |
-| Each next preset | The features it adds; its switch | the one before; a home run each | that preset |
+| The hunter | The hunting core's features, each after its specs; the meter on the session's side; the profile run at home as its own group | the kernel; PQ12 | extra bots play on the new brain |
+| Each feature group | The town errands, the party, the market and trade, then the special features; each group a profile that plays | the one before | extra bots |
+| The presets | The switch of the seven presets, close together, by NB10's conditions | every feature of a preset's list; the split run with the present brain on both sides (PQ13); one or two home runs | the presets play on the new brain |
 | NB7's document, RS2 | The cheapest source; generated attack order | NB7's list in the new brain; RS1, #950, PQ5 | what a bot buys; rotations, row by row |
-| NB12 | The present brain and its white-box tests deleted | the last switch and one home run | no |
+| NB12 | The present brain and its white-box tests deleted; the kept types in files of their own | the last switch and one home run | no |
 
 Order:
 
-1. **Now, beside M16** (PQ6): SH0; BT1, BT4 and the conversion of features M16 is not changing;
-   FE1; FM2; RS0; ER1's NPC errands; ME1; FE3a's measurement, which reads logs and touches no
-   code path. None changes behavior. BT's PRs edit test files only. The others touch
-   `charmodel`, `danger.go`, `party_danger.go`, `party_member_fit.go`, `cmd/bots`,
+1. **Now, beside M16** (PQ6): SH0; BT1, BT4's first four contracts and the specs of features
+   M16 is not changing; FE1; FM2; RS0; ER1's NPC errands; ME1; ME2's PR, so that #1060's run can
+   be the one it reads; ME4; FE3a's measurement, which reads logs and touches no code path.
+   None changes behavior. BT1 makes four small edits (`session.go`, `world.go`, `brain.go`, the
+   errors); after it BT's PRs edit test files and the decoders of `internal/botwire`. The
+   others touch `charmodel`, `danger.go`, `party_danger.go`, `party_member_fit.go`, `cmd/bots`,
    `internal/botmetrics`, the kits and `build.go`, `visit.go`, and one call in each NPC errand's
    give-up path. None is a file an open M16 issue names, with one near miss: #1053 names the
    `cmd/bots` wiring of the ledger, and FM2 edits `persona.go` and the readers of the flags in
@@ -1289,9 +1588,10 @@ Order:
 2. **With M16:** GD1 (#1077) and FE4 (#1072), in whatever order closes #1060. Whether #1060's
    home run can pass with #1072 open is M16's question, and this plan does not answer it.
 3. **After #1060, one change judged on deaths a home run:** FE2, with its switches splitting the
-   fleet, then FE3a's second step. Beside them: the rest of BT's first preset, RS1, TR1, ME2 to
-   ME4, and each SH adoption as its server issue lands.
-4. **The gate:** the design document, then the owner's decision.
+   fleet, then FE3a's second step. Beside them: the rest of the hunting core's specs, the specs
+   of the errands M16 changed and their rows in BT4's tables, RS1, TR1, ME2's and ME3's tables,
+   and each SH adoption as its server issue lands.
+4. **The gate:** the design document and the spike, then the owner's decision.
 5. **Phase 2,** in the order of its table.
 6. **When their own gates open:** FE3b (FE3a's home run, PQ1, PQ2), RS2 (RS1, #950, PQ5), NB7's
    document.
@@ -1304,15 +1604,19 @@ lane's at a time.
 
 | Risk | What limits it |
 | --- | --- |
-| Phase 1 never ends: the conversion is too large | BT5 measures the rate on three features before the rest is planned; PQ8 (a) starts phase 2 after the kernel and one preset; every converted feature is a gain for the present brain too |
-| Phase 1 drifts into improving code the rewrite replaces | The rule in "Goal"; the delivery table has no row that edits the present brain's wiring |
-| The suite misses a contract, and the new brain breaks it | BT4 looks for the unwritten ones first; mutations show the specs bite; a preset switches only after the live scenarios and a split home run; the switch is undone by a flag |
-| The second brain floods the server or trips a ban | It uses the present pacer's code; the limits are specs (BT4); the guard under the sender drops and counts past the limits; the login gate is not touched |
-| Two brains for a long time: every fix twice | NB11; presets switch one at a time, fewest rules first, so the shared part shrinks; PQ11 lets the owner pause feature work instead |
-| The new brain costs more memory or CPU than the cap allows | ME4's numbers are a condition of every switch |
-| The new shape repeats the old problem at a larger scale | The design document is reviewed against the code before any of it is built, as this plan was; "What the new brain must keep" is that review's evidence |
+| Phase 1 never ends: the suite is too large | BT5 measures the rate on three features before the rest is planned; PQ8 (a) starts phase 2 after the kernel contracts and the hunting core; every feature with specs is a gain for the present brain too |
+| Phase 1 drifts into improving code the rewrite replaces | The rule in "Goal". The rows that do edit the present brain each have their reason: issue work (FE2, FE3a, FE4, GD1), a vocabulary the rewrite keeps (ER1's `giveUp`, TR1's traits), or the driver's four edits (BT1) |
+| The suite misses a contract, and the new brain breaks it | BT4 looks for the unwritten ones first; mutations show the specs bite; the white-box tests stay until the present brain goes; a profile switches only after the live scenarios and a split home run counted outside both brains; the switch is undone by a flag |
+| The second brain floods the server or trips a ban | It uses the present pacer's code; the driver checks every frame of every spec against the bot's own limits (BT4); the guard under the sender holds the same numbers and ends a session that passes one (NB9); what `Run` returns for a kick is a spec, so the bot does not fight another login; the login gate is not touched |
+| Two brains for a long time: every fix twice | It is true of every feature already rebuilt, and that share grows until the presets switch (NB11). What limits it is the length of the period: the presets switch close together and NB12 follows one run later; PQ11 lets the owner pause feature work instead |
+| The new brain costs more memory or CPU than the cap allows | ME4's benchmarks bound one step; the split run's profiles, read by package, and the process's totals against the cap are a condition of the presets' switch |
+| The new shape repeats the old problem at a larger scale | The design document is reviewed against the code before any of it is built, as this plan was; the spike tries the event lists on the hardest pair before the decision; "What the new brain must keep" is the reviews' evidence |
 | A server issue never lands, or lands differently | Nothing waits for one (PQ9); the copies keep working; NB8 keeps game data behind one package |
-| The shared module ties the bot's build to the server's releases | SH7: a pinned tag, one bump PR with its e2e run |
+| The shared module ties the bot's build to the server's releases | SH7: a pinned commit, one bump PR with its e2e run |
+| Sharing removes the second implementation, so a wrong layout or formula is wrong on both sides and passes every test | The recorded frames checked against stated values and hand-written layout tests for the packets safety rests on stay the bot's own; the packets are adopted last (section 7) |
+| The shared loaders read a datapack of another version at home, or cost more memory than the bot's readers | The version check at start (SH7); heap and start time before and after each of SH3 to SH5 |
+| Home runs are the critical path, and only the owner makes them | They are counted ("Testing"): seven or eight. The hunter and the feature groups ride runs that are made anyway; the presets switch in one or two |
+| The seam list grows into a second public surface | Its size is a number of every spec PR (BT5); it is one file, reviewed as a list |
 | A "no behavior change" PR changes behavior | The proof each one ships with ("Testing"); small PRs |
 | FE2 makes bots rest too little and die | FE2 never lowers a sit level except for a bot whose estimate wins with the plain hit; #1068's acceptance bounds deaths per bot-hour by the baseline; `cover` and the band are persona defaults the owner can raise; HP rest is unchanged |
 | FE2 cannot reach "rest under 10 %" for a class | Its first PR is the MP budget table, which says so before a rule changes, rebuffs and heals included |
@@ -1329,12 +1633,22 @@ lane's at a time.
 - **Phase 2 is a shape, not a design.** "Its shape" has not been checked against the code the
   way phase 1's designs were. That check is the design document of the gate, and it may change
   NB1 to NB8.
-- **The size of the conversion is not known.** About 420 test files use a brain; how many
-  specs they become, and how many of their states no events reach, is known after BT5's first
-  three features.
+- **The size of the suite is not known.** About 375 test files test a feature through a brain;
+  how many specs they become, how large the seam list gets and how many of their states no
+  events reach is known after BT5's first three features. The design review's sample of 16
+  files found none blocked by an unreachable state.
 - **NB3 is unproven.** Per-kind handler lists are this plan's answer to the evidence that
   refused hook lists. Whether every dependency BT4 finds fits that form is not known until BT4
-  has listed them.
+  has listed them; the gate's spike tries two features.
+- **The orders of a decision and a send have not been read.** Nobody knows which of `decide`'s
+  17 calls and `send`'s 38 depend on their place. BT4 reads them.
+- **The hunting core is not drawn.** Which features it holds, and so the size of gate item 2,
+  is settled with the first spec sets. The count of rows a farmer's configuration turns off
+  (about ten of 64) is the design review's reading, not a measurement.
+- **The surface the new brain needs is not measured.** ME1's second table is that measurement,
+  and PQ10 waits for it.
+- **The second review covered the new sections once.** Its findings were fixed in this text and
+  the fixes were not reviewed again.
 - **The server was read for section 7 only.** FE2 (regeneration) and GD1 (the restart point, and
   whether race or karma changes it) still read the server before they are written.
 - **The server issues carry their own unknowns.** Four of them list what was not checked; the
@@ -1355,5 +1669,5 @@ lane's at a time.
 - **Two gates have no row here.** The merged multisell errand waits for #776's cause and the
   trainer's port for #1051's. Both are open issues with their own next step; ME3 reads what ER1
   records for them.
-- **RS1's table cannot be enforced in CI** unless SH8 brings the datapack there.
+- **RS1's table cannot be enforced in CI** until SH8 brings the datapack there.
 - **The town tour is not measured** ("Considered and left out").
