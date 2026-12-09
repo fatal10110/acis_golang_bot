@@ -5,8 +5,9 @@ the 23 issues open that day, and of the server at fatal10110/acis_golang 1a2a5b0
 were decided by the owner that day ("Decided"), among them that none of this plan's own work
 starts before M16's acceptance (#1060) is closed, and that the rewrite waits for two server
 issues. Every question the plan asked is answered; the designs themselves are still proposals
-until their PRs. Nothing is filed in this repository; six issues are filed on the
-server (section 7). The milestones are M17 and M18, and the next free decision number is D60.
+until their PRs. The plan is filed in this repository as the M17 epic (#1081) and the M18 epic
+(#1150), with an issue for every delivery row and a sub-issue for each of its PRs ("Delivery");
+six issues are filed on the server (section 7). The next free decision number is D60.
 
 This is the plan's second version. The first kept the brain's shape and listed "a rewrite of the
 brain" as a non-goal; that was the plan's assumption, not the owner's, and the owner removed it.
@@ -1669,49 +1670,51 @@ with it.
 
 ## Delivery
 
-Milestones ("Decided"): M17, "Refactor what survives", and M18, "The new brain". GD1 and FE4 belong
-to M16. Nothing is filed here. Each row is one PR unless it says otherwise.
+Milestones ("Decided"): M17, "Refactor what survives", with its epic #1081, and M18, "The new
+brain", with its epic #1150. GD1 and FE4 belong to M16. Every other row is filed as an issue,
+given in its first column, and each PR of a row that has several is a sub-issue of it. Each row
+is one PR unless it says otherwise.
 
 **Phase 1.**
 
 | PR | Scope | Needs | Changes behavior | Closes or advances |
 | --- | --- | --- | --- | --- |
-| SH0 | D60 to D74 in `docs/plan.md` and `docs/decisions.md`; CLAUDE.md, D5's consequences and D13 reworded; the other places the rule is written; the exception for a kernel-wired interface | #1060 closed | no | — |
-| BT1 | The driver and its three non-test edits (1 PR); the external test package with its shared seam files, builders and prefixes, and the decoders of the common client packets in `internal/botwire` (1 PR); the test rules in `agents/test-strategy.md` and CLAUDE.md, and the first specs (1 PR) | — | no | — |
-| BT4 | The first four contracts as specs: the orders of an event, a decision and a send; the limits, checked by the driver on every spec; how a session starts and ends; what the process reads (4 PRs). The two tables, what an errand blocks and the exclusive states, grow with the features' specs | BT1 | no | #1045 (its errand list, as a table) |
-| BT, features | A spec set for each feature: three first for the rate (BT5), then the hunter's, then NB10's groups; a lane adds test files, its feature's seam file and a decoder where a frame is new | BT1; FM4 for the hunter's | no | — |
-| FE1 | The pack fight as a pure function in `charmodel`; `packFight` and `memberDie` on it, each with its oracle test (2 PRs, and one that deletes the oracles) | — | no | — |
-| FE2 | The MP budget table (1 PR); then, each behind its own persona switch: the two levels behind one function, the plain hit where it wins, the party rules, the buffer's rest (4 PRs) | FE1; the server's regeneration read; the baseline measures; #1060 closed | first PR no; then rest and stand times | #1068 |
-| FE3a | Who kills at unfamiliar spots, from the owner's logs (1 PR, a measurement); then the neighbors as threats of a spot (1 PR) | the logs for the first; FE1 and FE2's home run for the second | first PR no; then which spots fit | #980; helps #773 |
-| FE3b | The shared table of exposure and deaths, behind a flag, in memory only | FE3a's home run, and the owner's yes on it | spot order, with the flag on | #980 |
+| SH0 (#1082) | D60 to D74 in `docs/plan.md` and `docs/decisions.md`; CLAUDE.md, D5's consequences and D13 reworded; the other places the rule is written; the exception for a kernel-wired interface | #1060 closed | no | — |
+| BT1 (#1083) | The driver and its three non-test edits (1 PR); the external test package with its shared seam files, builders and prefixes, and the decoders of the common client packets in `internal/botwire` (1 PR); the test rules in `agents/test-strategy.md` and CLAUDE.md, and the first specs (1 PR) | — | no | — |
+| BT4 (#1087) | The first four contracts as specs: the orders of an event, a decision and a send; the limits, checked by the driver on every spec; how a session starts and ends; what the process reads (4 PRs). The two tables, what an errand blocks and the exclusive states, grow with the features' specs | BT1 | no | #1045 (its errand list, as a table) |
+| BT, features (#1093) | A spec set for each feature: three first for the rate (BT5), then the hunter's, then NB10's groups; a lane adds test files, its feature's seam file and a decoder where a frame is new | BT1; FM4 for the hunter's | no | — |
+| FE1 (#1098) | The pack fight as a pure function in `charmodel`; `packFight` and `memberDie` on it, each with its oracle test (2 PRs, and one that deletes the oracles) | — | no | — |
+| FE2 (#1102) | The MP budget table (1 PR); then, each behind its own persona switch: the two levels behind one function, the plain hit where it wins, the party rules, the buffer's rest (4 PRs) | FE1; the server's regeneration read; the baseline measures; #1060 closed | first PR no; then rest and stand times | #1068 |
+| FE3a (#1108) | Who kills at unfamiliar spots, from the owner's logs (1 PR, a measurement); then the neighbors as threats of a spot (1 PR) | the logs for the first; FE1 and FE2's home run for the second | first PR no; then which spots fit | #980; helps #773 |
+| FE3b (#1111) | The shared table of exposure and deaths, behind a flag, in memory only | FE3a's home run, and the owner's yes on it | spot order, with the flag on | #980 |
 | FE4 | The demand hunt as a filter of `claimSpot`; the organizer admits by trip cost | M16's sequencing | a demand leader takes a trip | #1072 (M16) |
 | GD1 | The escape town; every `nearestTown` call named and the scroll trips fixed | the server's restart choice read; M16's sequencing | trips that start with a scroll | #1077 (M16) |
-| RS0 | The generated skill table (1 PR); the two CI tests (1 PR); the four gates derived and their literals removed (1 PR); a step's and a toggle's `From` (1 PR) | the datapack on the generating machine | no | — |
-| RS1 | The scorer on `charmodel`'s play, and its table of differences | FE1 | no | — |
-| FM2 | Presets as lists of named parts; `has` for the readers of the flags; the name tests in `preset.brain` gone (2 PRs) | — | no | — |
-| FM4 | `DefaultPersona` as parts that name their features (1 PR); a switch in the present brain for each feature that has none (1 PR); the `hunter` preset (1 PR) | FM2; TR1's first PR for the trait | no for the seven presets; the hunter is new | — |
-| TR1 | Traits on `botparty.Candidate`: from the preset's name first, from the parts after FM2 (2 PRs) | FE4 merged, or a rebase over it; FM2 for the second | no | — |
-| ER1 | `giveUp` with typed errands, steps and reasons; `approach` reports why it failed; the NPC errands (1 PR), then the trade errands and the trip (1 PR) | — for the first; GD1 for the second | no (a log line and a counter) | — |
-| ME1 | The analyzer and its two tables: the crossings, and the surface the new brain needs | — | no | — |
-| ME2 | The preset on the rule counters (1 PR); then the table of decisions by rule and preset | the PR merged before the home run it reads | no | — |
-| ME3 | ER1's counters, read after a home run | ER1; a home run | no | #1051, #776 (where they stop) |
-| ME4 | Benchmarks of a decision, a batch and a send through the driver; the process's heap and CPU at the bot cap, as the baseline | BT1; a home run for the baseline | no | — |
-| ME5 | The meter outside the brain: deaths, exp, adena earned, bot-hours | — | no | — |
-| SH1 to SH6 | One adoption PR for each server issue of section 7, the packets last; the oracle tests that stay the bot's own | that issue landed; SH0 | no | — |
-| SH7, SH8 | The module pinned at a server release and the e2e stack on that release; a datapack the loaders do not understand stops the start (with SH4); the datapack in PR CI | SH1; #5 for the stack | no | — |
-| GT | The new brain's design document, reviewed; the spike of the event lists | section 9, items 1 to 6 | — | — |
+| RS0 (#1112) | The generated skill table (1 PR); the two CI tests (1 PR); the four gates derived and their literals removed (1 PR); a step's and a toggle's `From` (1 PR) | the datapack on the generating machine | no | — |
+| RS1 (#1117) | The scorer on `charmodel`'s play, and its table of differences | FE1 | no | — |
+| FM2 (#1118) | Presets as lists of named parts; `has` for the readers of the flags; the name tests in `preset.brain` gone (2 PRs) | — | no | — |
+| FM4 (#1121) | `DefaultPersona` as parts that name their features (1 PR); a switch in the present brain for each feature that has none (1 PR); the `hunter` preset (1 PR) | FM2; TR1's first PR for the trait | no for the seven presets; the hunter is new | — |
+| TR1 (#1125) | Traits on `botparty.Candidate`: from the preset's name first, from the parts after FM2 (2 PRs) | FE4 merged, or a rebase over it; FM2 for the second | no | — |
+| ER1 (#1128) | `giveUp` with typed errands, steps and reasons; `approach` reports why it failed; the NPC errands (1 PR), then the trade errands and the trip (1 PR) | — for the first; GD1 for the second | no (a log line and a counter) | — |
+| ME1 (#1131) | The analyzer and its two tables: the crossings, and the surface the new brain needs | — | no | — |
+| ME2 (#1132) | The preset on the rule counters (1 PR); then the table of decisions by rule and preset | the PR merged before the home run it reads | no | — |
+| ME3 (#1135) | ER1's counters, read after a home run | ER1; a home run | no | #1051, #776 (where they stop) |
+| ME4 (#1136) | Benchmarks of a decision, a batch and a send through the driver; the process's heap and CPU at the bot cap, as the baseline | BT1; a home run for the baseline | no | — |
+| ME5 (#1137) | The meter outside the brain: deaths, exp, adena earned, bot-hours | — | no | — |
+| SH1 to SH6 (#1138: #1139 to #1144) | One adoption PR for each server issue of section 7, the packets last; the oracle tests that stay the bot's own | that issue landed; SH0 | no | — |
+| SH7, SH8 (#1145, #1146) | The module pinned at a server release and the e2e stack on that release; a datapack the loaders do not understand stops the start (with SH4); the datapack in PR CI | SH1; #5 for the stack | no | — |
+| GT (#1147) | The new brain's design document, reviewed; the spike of the event lists | section 9, items 1 to 6 | — | — |
 
 **Phase 2.** Rows, not PR counts: the design document sizes them.
 
 | Step | Scope | Needs | Changes behavior |
 | --- | --- | --- | --- |
-| NB9 | The session's constructor, the exported surface and errors; the guard under the sender with its unit test, counting first and ending sessions after a clean run | the gate, which includes SH3 and SH4 | the guard is new for both brains: it stops a bot that passes a limit |
-| Kernel | The loop, the event lists, the rule table, the facts, the walker and the pacer on the new side; the kernel contracts green | NB9 | not played yet |
-| The hunter | The hunter's features in the new brain, each after its specs; judged on the suite and the live scenarios; a trial at home with a handful of bots | the kernel; a home run that judges nothing else | only in the trial |
-| Each feature group | The supplies, the other town errands, the party, the market and trade, then the special features; each group a profile that plays | the one before | only in a trial |
-| The presets | The switch of the seven presets, close together and from a small share up, by NB10's conditions | every feature of a preset's list; ME5; the margin from a present-brain run; one or two home runs | the presets play on the new brain |
-| NB7's document, RS2 | The cheapest source; generated attack order | NB7's list in the new brain; RS1, #950, PQ5 | what a bot buys; rotations, row by row |
-| NB12 | The present brain and its white-box tests deleted; the kept types in files of their own | the last switch and one home run | no |
+| NB9 (#1151) | The session's constructor, the exported surface and errors; the guard under the sender with its unit test, counting first and ending sessions after a clean run | the gate, which includes SH3 and SH4 | the guard is new for both brains: it stops a bot that passes a limit |
+| Kernel (#1155) | The loop, the event lists, the rule table, the facts, the walker and the pacer on the new side; the kernel contracts green | NB9 | not played yet |
+| The hunter (#1156) | The hunter's features in the new brain, each after its specs; judged on the suite and the live scenarios; a trial at home with a handful of bots | the kernel; a home run that judges nothing else | only in the trial |
+| Each feature group (#1159) | The supplies, the other town errands, the party, the market and trade, then the special features; each group a profile that plays | the one before | only in a trial |
+| The presets (#1165) | The switch of the seven presets, close together and from a small share up, by NB10's conditions | every feature of a preset's list; ME5; the margin from a present-brain run; one or two home runs | the presets play on the new brain |
+| NB7's document, RS2 (#1166, #1167) | The cheapest source; generated attack order | NB7's list in the new brain; RS1, #950, PQ5 | what a bot buys; rotations, row by row |
+| NB12 (#1168) | The present brain and its white-box tests deleted; the kept types in files of their own | the last switch and one home run | no |
 
 Order:
 
