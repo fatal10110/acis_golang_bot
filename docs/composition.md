@@ -11,8 +11,9 @@ brain" as a non-goal; that was the plan's assumption, not the owner's, and the o
 The findings are the same. What changed is what is done with them: the work is split by one
 question, whether a rewrite keeps the result. The first version was reviewed against the code in
 three rounds, and that review removed four of its designs. They are not brought back as
-refactors of the present brain. Their evidence stays here, as the list of things the new brain's
-design has to answer ("What the new brain must keep").
+refactors of the present brain. The review's notes are not in the repository; what it found is
+restated here, as the list of things the new brain's design has to answer ("What the new brain
+must keep").
 
 This plan follows [`structure.md`](structure.md) (M14), which reviewed the module on 2026-11-26. It
 does not repeat that review. Where it reaches a different answer than `structure.md` did, it says so
@@ -111,7 +112,7 @@ Each is verified unless it says otherwise.
 | F7 | **The fight is modeled three times, each with a different part missing.** | `charmodel.Value` (gear) counts MP and rest but no potions, party or servitor. `packFight` (`danger.go`, spots) counts potions, party and servitor but none of the bot's own MP (a healer's MP caps the crew's heals). Both price one attack: the faster of the plain hit and the first rotation step that deals damage (`killAttack`). The rest thresholds use neither: they are percents written per class |
 | F8 | **Class play is 55 hand-written rows.** | 9 line kits and 46 profession kits in 22 `kits_*.go` files; about 700 step, heal, buff and toggle literals; about 1,200 gate fields. About 40 % of them repeat datapack data: `From`, the non-branch `Weapons`, `Charges`, `Undead`, `Buff.Party`. `TestBehaviorRowsShipped` (`build_rows_test.go`) exists to check the two copies against each other, where the datapack is on disk. `Step` has 29 gates and one `passes` condition. 52 `Thresholds` blocks and three shared sets hold about 400 HP and MP percents |
 | F9 | **"What do I need to buy" is gathered by hand in four places with different members.** | `shopWants` (`budget.go`, 16 sources through `Brain.wants`), `marketWants` (`market.go`), `sourcePieces` (`ledger_sources.go`) and `prepShort` (`townprep.go`, three sources). Where an item comes from is the first match of a fixed order (`ledgerIndex.source`), not the cheapest |
-| F10 | **Tests reach into the brain.** | All 496 test files are inside the package. About 350 build a brain, and the usual one writes the world, the configuration and a feature's state by hand, then asks for one decision (section 1 has the counts). Any move of state pays for this, and a rewrite loses them |
+| F10 | **Tests reach into the brain.** | All 496 test files are inside the package. About 420 use a brain, and the usual one writes the world, the configuration and a feature's state by hand, then asks for one decision (section 1 has the counts). Any move of state pays for this, and a rewrite loses them |
 | F11 | **The bot copies server code, and the copies drift.** | Six areas, from framing to packet layouts; the bot packages concerned hold some 18,000 lines (section 7). The two geodata engines already differ by about 200 lines |
 
 What is in good shape and stays as it is: the wire package and its boundary test; the world model
@@ -123,7 +124,8 @@ gate.
 
 ### The open issues say the same
 
-The 23 open issues were read on 2026-12-09. No pull request was open. Ten bear on this plan:
+The 23 open issues were read on 2026-12-09. No pull request was open but this plan's own. Ten
+bear on this plan:
 
 | Issue | What it reports | Which finding | Where this plan takes it |
 | --- | --- | --- | --- |
@@ -152,19 +154,20 @@ Measured at f5d9814, in `internal/botclient` (non-test):
 
 | Part | Files | Lines | In a rewrite |
 | --- | --- | --- | --- |
-| Files that hold a method of `*Brain` | 165 | 58,158 | replaced, except the arithmetic that phase 1 moves out |
-| Files that hold none: the world model, the session, login, the registries shared by a process (spots, stores, the market board, the ledger, doors), the game connection | 47 | 9,386 | kept |
+| Files that hold a method of `*Brain` | 165 | 58,158 | about 27,000 of these lines are bodies of `*Brain` methods (estimate): those are replaced, except the arithmetic phase 1 moves out. The same files hold types that are kept: `BrainConfig` and `Sender` (`brain.go`), `Persona` and `Action` (`rules.go`), `Status`, `Command` and `Inspection` with their `Bot` methods, the kit types of `build.go`, and registries a process shares (`PartyClaims`, `CraftBoard`, `AdBoard`) |
+| Files that hold none | 47 | 9,386 | mostly kept: the world model, the session, login, the game connection, the registries (spots, stores, the market board, the ledger, doors). Some are the present brain's own and go with it or are reused as code: the pacer (`pacing.go`), `alarm.go`, `holds.go`, the escape breaker, the methods of `TravelMap` in `supply.go` |
 | The class kits (`kits_*.go`) | 22 | 3,209 | kept as data; RS0 removes the fields that repeat the datapack |
 
-Outside the package, everything is kept: `internal/botwire`, `internal/charmodel`,
-`internal/craftplan`, `internal/botparty`, `internal/nav`, `internal/geo`, `internal/datapack`,
-the registry, the panel and `cmd/bots`. Section 7 replaces the parts of them that are copies of
-server code.
+So the file counts bound the rewrite from above; the code that is the brain is about 27,000
+lines of method bodies and the state they share. Outside the package, everything is kept:
+`internal/botwire`, `internal/charmodel`, `internal/craftplan`, `internal/botparty`,
+`internal/nav`, `internal/geo`, `internal/datapack`, the registry, the panel and `cmd/bots`.
+Section 7 replaces the parts of them that are copies of server code.
 
 The tests are the other half of the count. The package has 496 test files, 1,753 test functions
-and 101,913 lines of tests, every one inside the package. About 350 of the files build a brain
+and 101,913 lines of tests, every one inside the package. About 420 of the files use a brain
 (estimate). A rewrite keeps a test only if the test does not know the brain's insides, and today
-nearly none of those 350 qualifies (section 1).
+nearly none of those qualifies (section 1).
 
 ## Decided
 
@@ -263,17 +266,17 @@ at f5d9814, with patterns (estimates):
 
 | What a test does | Files | Uses |
 | --- | --- | --- |
-| Builds a brain (`newTestBrain` in `rules_test.go`, or one of about a hundred `new…Brain` helpers) | 350 of 496 | — |
+| Uses a brain (`newTestBrain` in `rules_test.go`, or one of about 180 other helpers that return one) | about 420 of 496 | — |
 | Applies an event to the world directly, past `Brain.handle` (`b.world.Apply`) | 193 | 728 |
-| Writes a field of the world (`b.world.… =`) | 232 | 691 |
-| Writes the configuration after the brain is built (`b.cfg.… =`) | 208 | 429 |
-| Writes a field of a feature's state (`b.shop.… =` and the like) | not counted apart | about 785 lines |
+| Writes a field of the world (`b.world.… =`) | about 290 | about 1,250 |
+| Writes the configuration after the brain is built (`b.cfg.… =`, `b.persona.… =`) | about 240 and about 210 | about 660 and about 590 |
+| Writes a field of a feature's state (`b.wh.… =`, `b.spot.… =` and the like) | not counted apart | about 690 |
 | Writes a plain field of `Brain` (`b.resting = true`, `b.entry = entrySettled`) | 119 | — |
 | Asks for one decision (`b.decide`) | 167 | 547 |
 | Feeds events as a session does (`b.handle`) | 103 | 234 |
 | Runs the timer arm (`b.wake`) | 27 | 78 |
-| Reads the frames the brain wrote (`recordSender`) | 22 | — |
-| Checks the name of the rule that decided | 122 | — |
+| Reads the frames the brain wrote (`recordSender`) | about 40 | — |
+| Checks the name of the rule that decided | about 150 | — |
 
 So the usual test builds a state by hand, asks for one decision and checks the rule and the
 action. It passes by the three places where a session's order matters: `handle` (the order of
@@ -318,6 +321,13 @@ type Sent struct {
   settled in BT1's PR: the channel is made inside the brain and filled by the authority's
   database check. The fake clock moves out of its test file (`clockfake_test.go`) so that
   another package can use it.
+- `BrainConfig` has nine unexported fields that the bot and its session fill in (the account,
+  the preset, the markers, the chat log, the valuables, the projects, the link to the panel, the
+  logger, the burst skips), and 34 test files set them by hand today. Another package cannot.
+  The status and the mail arm both run through one of them, the link. So the driver does what
+  `Bot.play` does without its goroutines: it fills those fields itself, from exported inputs of
+  its own (an account name, a preset name, the shared pieces a process hands a bot). BT1's PR
+  lists the inputs; it exports nothing of the brain's.
 - The rule name is part of the public surface already: the panel shows it (`Status.Rule`), the
   metrics count by it (`botmetrics.Bot.Rule`), and #1068 was measured by polling it. So a test
   that checks a rule name checks something an operator sees. The new brain keeps the names
@@ -336,7 +346,7 @@ imports `botclient` and cannot see its unexported names. Its rules:
 | Today | In a spec |
 | --- | --- |
 | write the world, or apply an event past `handle` | feed the events through `Events`; builders for the common ones (a monster in sight, HP and MP, an item gained) |
-| write the configuration after construction | pass it at construction; the values are the same |
+| write the configuration after construction (`b.cfg`, or the brain's copy `b.persona`) | pass it at construction; the values are the same. The nine session fields go through the driver's own inputs (BT1) |
 | write a feature's state, or a plain field of the brain | play the history that leads there. A history many specs need is a named prefix, written once: seated, at the trainer's page, in a party behind a leader |
 | call `decide` | `Wake` at `Due`: the decision with its reaction delay, the pacer and the send hooks, as in `Run` |
 | check the rule and the `Action` | check `Sent`: the rule and the decoded frame |
@@ -356,8 +366,8 @@ Three more:
 
 | Kind | Files (estimate) | Phase 1 |
 | --- | --- | --- |
-| No brain: decoders, the world model, pure functions, the registries | about 146 | stay where they are. Each follows its function, to wherever that goes |
-| Builds a brain | about 350 | converted, feature by feature. A converted test moves to `internal/brainspec`. The white-box original is deleted in the same PR when the spec covers the statements the original covered; what is not covered stays, with a line saying why |
+| No brain: the world model, pure functions, the registries | about 75 | stay where they are. Each follows its function, to wherever that goes |
+| Uses a brain | about 420 | converted, feature by feature. A converted test moves to `internal/brainspec`. The white-box original is deleted in the same PR when the spec covers the statements the original covered; what is not covered stays, with a line saying why |
 
 The conversion is tests only: no PR of it edits a non-test file, except BT1's driver.
 
@@ -379,8 +389,11 @@ broken, which the PR shows by breaking it once.
   disagree the table shows it, and the difference goes to the owner as a question, one a row.
 - *The server's limits.* Over a long play of each preset's busiest moments: frames a second
   under the server's burst and average limits, bypasses at least 100 ms apart, emotes at least
-  2 s apart, the chat gates (`docs/plan.md`, "server limits"). These are operational safety, and
-  the new brain is judged on the same specs before it sends a frame to a real server.
+  2 s apart, the chat gates (`docs/plan.md`, "server limits"), and the gates the pacer also
+  guards that the server enforces without an answer: a drop, a craft and a multisell choice
+  each inside its server interval (`pacing.go`: `dropGap`, `craftGap`, `multiSellGap`), and the
+  keepalive against the idle close. These are operational safety, and the new brain is judged
+  on the same specs before it sends a frame to a real server.
 - *The session's edges.* Entering the world and the first decision, logout asked and refused,
   death and the restart, the prompts a bot answers, a lost connection.
 - *Exclusive states.* A duel, a private store and a bot party each stop other features (F4:
@@ -389,7 +402,7 @@ broken, which the PR shows by breaking it once.
 
 **BT5, measuring it.** Each conversion PR states four numbers:
 
-- the test files left in the package that build a brain (350 today): the progress;
+- the test files left in the package that use a brain (about 420 today): the progress;
 - statement coverage of the feature's files from `internal/brainspec` alone
   (`go test -coverpkg`), beside the coverage the white-box tests gave: the completeness;
 - three mutations of the feature made by hand (a flipped condition, a dropped hook call, a
@@ -835,10 +848,11 @@ issue's next step is to read exactly that line, and a test pins it. Two details:
   is not at its spawn, the walk is unreachable, the clicks ran out. `approach` reports which, so
   the most common give-up is not logged with a guess.
 
-The errands that visit an NPC come first, in two PRs: all but the three in `scrollsale.go`,
-`customersale.go` and `supplytrip.go`, then those, after GD1. The errands that trade with a
-player give up in `handover.go`, `partyfare.go` and `partyloot.go`, and follow in a third PR
-after #1060, since M16's last PRs changed two of those files.
+The errands that visit an NPC come first: the twelve state structs that hold an `npcVisit`. The
+errands that give up on a trade with a player follow after #1060, since M16's last PRs changed
+two of their files: `handover.go`, `partyfare.go`, `partyloot.go`, and the two sales that run
+through the hand-over (`scrollsale.go`, `customersale.go`). Those two and the trip in
+`supplytrip.go` also wait for GD1, which edits them.
 
 The rest of the first version's errand work is phase 2: the registry (AC1) is NB5's fact, and
 the waits (ER2), the merged multisell errand (ER4) and the trade approach (ER5) are NB6's
@@ -846,24 +860,25 @@ helpers.
 
 ### 7. Server code from a shared module (SH)
 
-**Today.** The server keeps every package under `internal/`, which Go closes to other modules,
-so the bot copies what it needs (D5). The copies were a start of about 2.5k lines; measured on
-2026-12-09 against the server at 1a2a5b0 they are six areas:
+**Today.** The server keeps every importable package under `internal/`, which Go closes to other
+modules, so the bot copies what it needs (D5). The copies were a start of about 2.5k lines;
+measured on 2026-12-09 against the server at 1a2a5b0 they are six areas:
 
 | Area | Bot code (non-test lines) | State of the copy |
 | --- | --- | --- |
-| Framing, crypt, the game cipher | `internal/commons` (949), `internal/gameserver` (98), `internal/loginserver` (99) | near-verbatim. The bot's `wire.FrameReader` has one change the server lacks: it resumes a frame after a read deadline |
-| Opcodes | 180 constants, most of them in `internal/botwire/opcodes.go` (437) | redeclared by hand, each with a comment naming the server file it was read from |
+| Framing, crypt, the game cipher | `internal/commons` (949), `internal/gameserver` (98), `internal/loginserver` (99) | `wire` near-verbatim, with three additions the server lacks: `FrameReader` resumes a frame after a read deadline, a one-shot `ReadFrame`, and `Reader.Skip`. The crypt files are the client half of the server's |
+| Opcodes | 208 constants (196 game, 12 login), most of them in `internal/botwire/opcodes.go` (437) | redeclared by hand, with comments naming the server files they were read from |
 | Combat formulas and the stat pipeline | `internal/charmodel` (1,742) | its header: "copies the server's stat formulas (skill/statbonus, skill/funcs, skill/formulas)" |
 | Datapack readers | `internal/datapack` (3,904) | its header: parse rules "follow the server's loaders … reduced to the fields bots use" |
-| Geodata | `internal/geo` (6,895) | `block` and `reader` identical; the two engines differ by about 200 lines (`engine_dynamic.go` 153, `engine.go` 59) |
-| Packet layouts | `internal/botwire` (4,947): decoders for 168 server packets, encoders for the client packets the bot sends | written from reading the server's encoders and decoders, which have the opposite direction each |
+| Geodata | `internal/geo` (6,895) | `reader` identical; `block` identical but for one added file (`Region.Stored`); the two engines differ by about 200 lines (`engine_dynamic.go` 153, `engine.go` about 60), and the bot's has a `walk.go` of its own, the step chain |
+| Packet layouts | `internal/botwire` (4,947): decoders for about 125 server packets, 80 encoders for the client packets the bot sends | written from reading the server's encoders and decoders, which have the opposite direction each |
 
 A copy drifts without a failing test; a live run finds it, if a scenario happens to play that
 part (F11).
 
 **What is filed.** One issue on the server for each area, on 2026-12-09. Each has the measured
-evidence, the server changes, acceptance criteria and a list of what was not checked. All assume a
+evidence, the server changes and acceptance criteria, and the four that need a refactor list
+what was not checked. All assume a
 nested Go module in the server's repository, working name `shared/`, which the first issue sets
 up.
 
@@ -893,8 +908,9 @@ module that holds it is tagged:
   (`internal/botwire/testdata/recorded`) stay and run against the shared decoders;
 - a test in this repository states the boundary, as the wire boundary test does today: the only
   import path of the server's module is `…/acis_golang/shared/…`;
-- where the bot changed its copy (the frame reader, the engine), the difference is settled on the
-  server issue first, so that one implementation is left.
+- where the bot changed its copy (the three additions to `wire`, `Region.Stored`, the engine's
+  door masks and its `walk.go`), the difference is settled on the server issue first, so that
+  one implementation is left. The server issues name each of them.
 
 **SH7, one version on both sides.** `go.mod` pins the module at a tag. The e2e stack runs the
 server image built from the same commit (the server publishes one per commit of `main`,
@@ -903,11 +919,12 @@ The nightly run against the server's `main` that `docs/plan.md` asks for stays a
 warning. A bot built against one version and connected to another is today's risk, unchanged;
 what changes is that the version is written down.
 
-**SH8, the datapack in PR CI.** A question to settle with SH1: the server's repository carries a
-test copy of the datapack, and this repository's PR CI has none, which is why
-`TestBehaviorRowsShipped` and RS0's generator cannot run there. If CI checks out the server at
-the pinned version, the tests that need `BOT_DATAPACK_XML` can run on every PR. Not verified:
-whether that copy is complete enough for them.
+**SH8, the datapack in PR CI.** The server's repository carries the whole datapack XML
+(`aCis_datapack/`, without geodata), checked against a manifest in its own CI. This
+repository's PR CI has none, which is why `TestBehaviorRowsShipped` and RS0's generator cannot
+run there. With SH7, CI checks out the server at the pinned version and sets `BOT_DATAPACK_XML`
+to it, and the tests that need the datapack run on every PR. `TestBehaviorRowsShipped` reads
+`classes`, `skills` and `npcs`, which are all there.
 
 ### 8. Measurements for the new design (ME)
 
@@ -924,8 +941,8 @@ does.
   a declared form. In phase 1 it is a measurement and enforces nothing: the present brain's
   crossings are not removed, because the present brain is replaced.
 - **ME2, which preset plays which rules.** From a home run: the count of decisions by rule and
-  by preset. The rule counters exist (`botmetrics.Bot.Rule`); whether they can be read by preset
-  today was not verified, and ME2's PR adds the preset to the reading if not. The table gives
+  by preset. The rule counters exist (`botmetrics.Bot.Rule`) but carry no preset:
+  `Registry.NewBot` takes no argument. ME2's PR adds the preset to the reading. The table gives
   each preset's real feature set, the order in which presets switch (NB10: fewest rules first
   among those that farm) and the order in which BT converts.
 - **ME3, where errands stop.** ER1's counters after one home run: errand, step, reason. It says
@@ -974,8 +991,9 @@ is made.
 From `structure.md`, the first version's review and CLAUDE.md. A design that breaks one of these
 says so and why.
 
-- **One goroutine a bot, an injected clock, one writer a connection.** Every shared mutable
-  value has one owner.
+- **One goroutine owns a bot's brain and world model, with an injected clock and one writer a
+  connection.** The session's reader is the second goroutine, joined before the next dial.
+  Every shared mutable value has one owner.
 - **The ordered rule table** is how a bot decides: first match wins, and the order is written in
   one place with its reasons. The rule names are public (panel, metrics).
 - **The order of the hooks on an event is a contract**, for four reasons the first review
@@ -996,8 +1014,8 @@ says so and why.
   panel orders a follow, an assist, a stay or a join; the organizer changes the party slot.
   Features with effects outside the bot run whatever the profile: the door table, the stay
   record, the use meter, the status, the party claims.
-- **The limits.** Frames a second, bypass spacing, the chat and emote gates, the login rate,
-  the resource cap.
+- **The limits.** Frames a second, bypass spacing, the chat and emote gates, the drop, craft
+  and multisell gates, the keepalive, the login rate, the resource cap.
 - **A brain without a travel map is supported**, and so is one without navigation.
 
 ### Its shape (NB1 to NB8)
@@ -1105,14 +1123,16 @@ otherwise, with specs, which the new brain then has to pass. PQ11 asks whether f
 pauses instead.
 
 **NB12, the end.** When the last preset has switched and one home run has passed on the new
-brain alone, the 165 files of the present brain and the white-box tests that are left are
-deleted in one PR, and `internal/botclient` is what NB1 says it keeps.
+brain alone, the present brain is deleted in one PR: the methods of `*Brain`, the state only
+they use, and the white-box tests that are left. The kept types that share its files today
+("What a rewrite would keep") move to files of their own in that PR or before it, and
+`internal/botclient` is what NB1 says it keeps.
 
 ## Considered and left out
 
 **Other ways to do the whole thing.**
 
-- **A rewrite now, without phase 1.** The contracts of the present brain are in 350 test files
+- **A rewrite now, without phase 1.** The contracts of the present brain are in some 420 test files
   that a rewrite cannot keep and in orders nobody wrote down. A new brain would be judged by
   117 live scenarios and by home runs alone.
 - **A deep refactor only** (the first version of this plan). It leaves one brain that holds
@@ -1236,7 +1256,7 @@ to M16. Nothing is filed here. Each row is one PR unless it says otherwise.
 | RS1 | The scorer on `charmodel`'s play, and its table of differences | FE1 | no | — |
 | FM2 | Presets as lists of named parts; `has` for the readers of the flags; the name tests in `preset.brain` gone (2 PRs) | — | no | — |
 | TR1 | Traits on `botparty.Candidate`: from the preset's name first, from the parts after FM2 (2 PRs) | FE4 merged, or a rebase over it; FM2 for the second | no | — |
-| ER1 | `giveUp` with typed errands, steps and reasons; `approach` reports why it failed; the NPC errands (2 PRs, the second after GD1), then the trade errands | — | no (a log line and a counter) | — |
+| ER1 | `giveUp` with typed errands, steps and reasons; `approach` reports why it failed; the NPC errands (1 PR), then the trade errands and the trip (1 PR) | — for the first; #1060 and GD1 for the second | no (a log line and a counter) | — |
 | ME1 | The analyzer and its table of crossings | — | no | — |
 | ME2 | Decisions by rule and preset, from a home run | a home run | no | — |
 | ME3 | ER1's counters, read after a home run | ER1; a home run | no | #1051, #776 (where they stop) |
@@ -1263,9 +1283,9 @@ Order:
    code path. None changes behavior. BT's PRs edit test files only. The others touch
    `charmodel`, `danger.go`, `party_danger.go`, `party_member_fit.go`, `cmd/bots`,
    `internal/botmetrics`, the kits and `build.go`, `visit.go`, and one call in each NPC errand's
-   give-up path. None is a file an open M16 issue names, with two exceptions: #1053 names
-   `cmd/bots` as a whole, where FM2 edits `persona.go` and the readers of the flags, and ER1
-   reaches the errands in `scrollsale.go`, `customersale.go` and `supplytrip.go` last, after GD1.
+   give-up path. None is a file an open M16 issue names, with one near miss: #1053 names the
+   `cmd/bots` wiring of the ledger, and FM2 edits `persona.go` and the readers of the flags in
+   the same directory.
 2. **With M16:** GD1 (#1077) and FE4 (#1072), in whatever order closes #1060. Whether #1060's
    home run can pass with #1072 open is M16's question, and this plan does not answer it.
 3. **After #1060, one change judged on deaths a home run:** FE2, with its switches splitting the
@@ -1301,7 +1321,7 @@ lane's at a time.
 | FE3a widens the pack and too few spots fit | The weight of a neighbor is sized against #980's per-spot data; the status already says why a bot holds no spot (`Status.NoSpot`), so the next run shows it |
 | FE3b's table learns from a bad night (a server fault, a GM event) | Off by default; decay; the pooled prior; the filter and the breaker stay |
 | A step added after RS0 has no table entry and compiles ungated | The CI test that every row's skill has an entry |
-| RS0's generated table goes stale against the datapack | `TestBehaviorRowsShipped` still runs where the datapack is, and gains a check that the table equals it; SH8 may bring it into PR CI |
+| RS0's generated table goes stale against the datapack | `TestBehaviorRowsShipped` still runs where the datapack is, and gains a check that the table equals it; SH8 brings it into PR CI |
 | The plan is large and M16 is not closed | PQ6: only steps that change no behavior and touch no file an open M16 issue names run beside it; every later group has a named gate |
 
 ## Gaps
@@ -1309,7 +1329,7 @@ lane's at a time.
 - **Phase 2 is a shape, not a design.** "Its shape" has not been checked against the code the
   way phase 1's designs were. That check is the design document of the gate, and it may change
   NB1 to NB8.
-- **The size of the conversion is not known.** About 350 test files build a brain; how many
+- **The size of the conversion is not known.** About 420 test files use a brain; how many
   specs they become, and how many of their states no events reach, is known after BT5's first
   three features.
 - **NB3 is unproven.** Per-kind handler lists are this plan's answer to the evidence that
@@ -1317,9 +1337,9 @@ lane's at a time.
   has listed them.
 - **The server was read for section 7 only.** FE2 (regeneration) and GD1 (the restart point, and
   whether race or karma changes it) still read the server before they are written.
-- **The server issues carry their own unknowns.** Each lists what was not checked; the largest
-  are where the server assembles a creature's base stats, and how much of the skill loader
-  builds runtime effects.
+- **The server issues carry their own unknowns.** Four of them list what was not checked; the
+  largest are where the server assembles a creature's base stats, and how much of the skill
+  loader builds runtime effects.
 - **Estimates.** The counts marked as estimates were made with patterns. A PR that depends on one
   counts it again.
 - **FE3a may be the wrong fix.** #980 says the extra deaths are to aggressive monsters that are
