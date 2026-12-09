@@ -230,9 +230,14 @@ Inputs, all values:
 - the margin and the number of fights the potions and heals are shared over (`spotPack`), since
   `Die` is a number at a margin;
 - the servitor's profile; the crew's Damage members (profile and attack); the crew's healers
-  (profile, heals, MP); the potions' HP. `crew.kill`, `crew.healed` and `potionsHeal` are
-  `charmodel` arithmetic over these already, so they move with the loop and are not passed as
-  functions.
+  (profile, heals, MP). `crew.kill` and `crew.healed` are `charmodel` arithmetic over these
+  already, so they move with the loop and are not passed as functions;
+- the potions as two numbers, the HP the carried ones hold in all and the best rate one heals
+  at. `potionsHeal` reads the travel map, the persona and the inventory, which stay in the
+  brain; its cap by the kill time, which is found inside the loop, moves with the loop.
+
+The function also reports that it cannot judge, for `packFight`'s three such cases (no profile
+to price, no attack to price, no monster with HP and P.Def).
 
 Outputs: `Kill` and `Die` are `packFight`'s two results. `MP` is new: for each target where the
 kill step is the faster way, the casts that fit in the shared kill time times `MPCost`, weighted
@@ -254,12 +259,14 @@ MP figure that #1068 asks for; and FE3a and RS1 get one function to extend.
 **FE2, rest on need (#1068).** The issue's "Wanted" is the design. Four things have to be said
 that the issue does not say.
 
-*Scope.* FE2 applies to bots in the Damage role whose persona does not hunt players. A Support
-bot keeps its row's levels: a solo healer's levels and its wide spot margin are owner decisions
-(#977, #996), and #990 is measuring them. A persona with PvP hunts or arenas keeps them too,
-because `aboveStand` (`pvp_finding.go`) lets a bot start a PvP hunt, a siege fight or a fight
-inside an arena only above its row's stand levels, and a bot that stands at the MP of two monster
-kills should not pass that gate. Both can follow once FE2 is measured.
+*Scope.* FE2 applies to bots in the Damage role whose persona fights no players. A Support bot
+keeps its row's levels: a solo healer's wide spot margin is an owner decision (#977, #996) made
+so that it dies less, and #990 is measuring that. A persona keeps them too when any of
+`Persona.PvP.Hunt`, `ForceAttack`, `Arenas` or `Siege` is set, because `aboveStand`
+(`pvp_finding.go`) lets a bot start a PvP hunt, a siege fight or a fight inside an arena only
+above its row's stand levels: a bot that stood at the MP of two monster kills would either pass
+that gate too early or, with the gate left on the row's level, never pass it. Both can follow
+once FE2 is measured.
 
 *The levels.* The rotation casts an attack only while MP is at `MPReserve` or over (`underReserve`
 in `fight`, `combat_rules.go`). So MP that covers a fight is `MPReserve` plus what the fight
@@ -275,7 +282,8 @@ their present rate", which shorter rests cannot ("Pacing" below). FE2 records bo
 `cover` (how many kills the MP should cover) and the band are persona defaults (D6); the PR
 proposes 2 and 10 points. With both bounds, FE2 never starts a rest that today's rule would not
 start and never makes one longer. The estimate is over the spot the bot holds, wherever it
-stands, and is computed when a rest starts or the spot changes, not at every decision.
+stands. It is computed when a rest starts, not at every decision, with the potions, the crew and
+the level the bot has then.
 
 *Every reader of the thresholds.* FE2 puts the two levels behind one function and says what each
 present reader does:
@@ -283,7 +291,7 @@ present reader does:
 | Reader | Reads | With FE2 |
 | --- | --- | --- |
 | `ruleRest` (`rules.go`) | `SitMP`, `StandMP`, `MPReserve` | the new levels, for a rest it starts itself |
-| `craftNext` (`crafter_make.go`) | starts a rest itself (`b.resting = true`) when MP is under a recipe's cost, and counts on `ruleRest` to hold it to `StandMP` | unchanged: a rest another rule started (`restFor` 0) keeps today's stand level. A unit case pins it |
+| the craft steps (`crafter_make.go`, two places) | start a rest themselves (`b.resting = true`) when MP is under a recipe's cost, and count on `ruleRest` to hold it to `StandMP` | unchanged: a rest another rule started (`restFor` 0) keeps today's stand level. A unit case pins it |
 | `aboveStand` (`pvp_finding.go`) | `StandHP`, `StandMP` | unchanged, and its personas are out of scope |
 | `ruleHeal` (`support.go`), the party buffer (`party_buffer.go`), Relax (`rotation.go`), raise (`raise.go`) | `SitMP` | unchanged |
 | `fight` (`combat_rules.go`) | `MPReserve` | unchanged |
@@ -311,16 +319,24 @@ The party rules only remove holds:
   MP is under the heals one fight needs (`Fight.HPLost` against what the healers' MP pays for) or
   when its estimate does not pass without its kill step.
 - A member stands when its leader stands, unless its own HP or MP is under its sit level.
-- A buffer rests up to the cost of its next rebuff plus its role's reserve. This is the one rule
-  for a role other than Damage, and it gets its own PR and switch.
+- A buffer rests up to the cost of its next rebuff plus its role's reserve, and never above
+  today's level. This is the one rule for a role other than Damage, and it gets its own PR and
+  switch.
 
 Pacing: no new packet kind, but more sit and stand toggles an hour, so FE2 states the bound for
-every way a rest ends. One toggle is in flight at a time (`toggleSettle`, 2 s). A rest that ends
-at the stand level lasts at least the time sitting regeneration takes to refill the band. A rest
-can also end early: the bot is attacked or its leader engages (both today), or its leader stands
-(new). For those, a bot that stood does not sit for MP again for `restGap`, a persona default the
-PR proposes at 30 s; HP rests are not held. The worst case is then two toggles in a `restGap`,
-four a minute.
+each way a rest ends. The ceiling for all of them is today's: one toggle is in flight at a time
+(`toggleSettle`, 2 s).
+
+- *At the stand level.* The rest lasts at least the time sitting regeneration takes to refill
+  the band. The PR gives that time in seconds for the row that regenerates fastest.
+- *Attacked, or the leader engages.* Both exist today and FE2 does not change them: the rest
+  resumes after the fight, as now.
+- *The leader stands.* This one is new, and it can repeat, since a leader stands most of the
+  time. A member that stood with its leader does not sit for MP again for `restGap`, a persona
+  default the PR proposes at 30 s. During the gap rule "rest" passes and the rules under it run:
+  the member follows and assists, with the plain hit if its kit allows one under the reserve,
+  and otherwise casts nothing, as it would sitting. HP rests are not held. For this path the
+  worst case is two toggles in a `restGap`, four a minute.
 
 Each of FE2's behavior changes (the levels, the plain hit, the party rules, the buffer's rest) is
 its own PR behind its own persona switch, so one home run can run them on parts of the fleet and
@@ -360,8 +376,9 @@ adena and exp is the intended trade. That is a number the owner sets (PQ1).
    does not choose to kill them, nor the value's drops.
 
 FE3a changes which spots fit. Its acceptance is the number its own measurement gives: deaths to
-aggressive monsters that are not the spot's (`npc_of_spot` false, `npc_aggro` true in the death
-record) per farming hour, against the same number from the run before. #980's "unfamiliar spots"
+aggressive monsters that are not the spot's (in the death record: `spot` set, `npc_of_spot`
+false, `npc_aggro` true; without `spot` the flag is false for any bot that is not farming) per
+farming hour, against the same number from the run before. #980's "unfamiliar spots"
 cannot be used again, since by then those spots have hours. Adena and exp an hour must not fall
 below that run. Step 1 needs the logs of the runs #980 compared, which only the owner has.
 
@@ -471,7 +488,8 @@ func (b *Brain) giveUp(e errandID, step errandStep, why giveUpReason, now time.T
 ```
 
 It sends nothing and changes no decision. It gives every errand the line #1050 gave the trainer
-(`giveUpTrain` becomes its first caller) and adds the counter. Two details:
+and adds the counter. `giveUpTrain` calls it and keeps its own line until #1051 closes: that
+issue's next step is to read exactly that line, and a test pins it. Two details:
 
 - the errand, the step and the reason are typed constants, not free text. The metrics registry
   has fixed slots, registered when it is built, and counts any other name as "other"; it gets
@@ -480,8 +498,9 @@ It sends nothing and changes no decision. It gives every errand the line #1050 g
   is not at its spawn, the walk is unreachable, the clicks ran out. `approach` reports which, so
   the most common give-up is not logged with a guess.
 
-The first PR covers the errands that visit an NPC. The errands that trade with a player give up
-in `handover.go`, `partyfare.go` and `partyloot.go`, and follow with ER5.
+The errands that visit an NPC come first, in two PRs: all but the three in `scrollsale.go`,
+`customersale.go` and `supplytrip.go`, then those, after GD1. The errands that trade with a
+player give up in `handover.go`, `partyfare.go` and `partyloot.go`, and follow with ER5.
 
 **ER2, the wait, if ER1 shows it is needed.** A proposal, judged on ER1's first home run. The
 class master's wait for its answer and the dyes' wait for two events would each become one value:
@@ -548,11 +567,11 @@ func (p preset) has(x part) bool
 - Each flag becomes a part, and each name test becomes a part (`workshopStore`, `sevenSigns`). A
   part has a name because code outside `preset.brain` asks what a preset has: `walkReady`
   refuses a walking preset without navigation (D13a, `geo.go`), the panel disables one (`ui.go`),
-  the flag checks read `store` and `inviters` (`swarm.go`), and five tests read the flags. They
-  move to `has`.
-- Parts apply in the order listed. What `preset.brain` does after the flags today stays a fixed
-  tail in that order: the item index after the persona, the valuables wiring keyed on the
-  persona's own policy, and the two wraps of `JoinParty`, the claim first and the authority
+  the flag checks and the swarm's options read `store` and `inviters` (`swarm.go`), and five
+  tests read the flags. They move to `has`.
+- Parts apply in the order listed. What `preset.brain` does besides the flags stays a fixed tail
+  with the same result as today: the item index on the persona, the valuables wiring keyed on
+  the persona's own policy, and the two wraps of `JoinParty`, the claim first and the authority
   second, so that a GM's invitation is never limited by the claim.
 - Proof, with no behavior change: a test builds every preset's `BrainConfig` over a matrix of
   `shared` values (with and without the travel map, the stores, the ads) and compares its data
@@ -560,8 +579,9 @@ func (p preset) has(x part) bool
   that probe them exist (`party_test.go`, `crafter_test.go`, `persona_test.go` in `cmd/bots`) and
   stay unchanged.
 - What still names a preset afterwards, as a key and not as a branch on behavior: the
-  `-seven-signs` and `-workshop-budget` flag checks, the lookup of the workshop preset for
-  `-workshops`, the panel, and the organizer's weights by preset (`botparty.Weights.Preset`).
+  `-seven-signs` and `-workshop-budget` flag checks, the validation and lookup of the workshop
+  preset for `-workshops`, the panel, and the organizer's weights by preset
+  (`botparty.Weights.Preset`).
 
 A later step, on the hubs and after #1060, splits the persona constructors of `botclient`
 (`DefaultPersona` in `rules.go`, `TownPersona`, `WorkshopPersona`) the same way, a policy a part.
@@ -574,11 +594,12 @@ preset.
 **TR1, traits instead of preset names.** `internal/botparty` asks a preset's name where it means a
 capability. Its 14 comparisons test two names for four things: "seats as a healer" and "plays the
 Support role" (`PresetSupport`), "joins only a party that keeps its loot" and "receives a hunt's
-items by its hunt targets" (`PresetWorkshop`). `Candidate` gains those as fields. The first PR
-fills them from the preset's name where the candidate is built (`internal/botregistry`) and
-changes no behavior. The second, after FM2, fills them from the parts through a hook of the
-registry's config beside `PresetClasses`, and `soloSupportHealer` (`danger.go`) reads the trait
-the same way. A new preset then needs no edit in `botparty` but its weight.
+items by its hunt targets" (`PresetWorkshop`). `Candidate` gains those as fields. The first PR fills
+them from the preset's name where the candidate is built (`internal/botregistry`, and the `cand`
+helper of `botparty`'s tests) and changes no behavior. The second, after FM2, fills them from the
+parts through a hook of the registry's config beside `PresetClasses`, and `soloSupportHealer`
+(`danger.go`) reads the trait the same way. A new preset then needs no edit in `botparty` but its
+weight.
 
 **FM1, a feature's descriptor.** Each feature has a descriptor next to its code, and one function
 lists them:
@@ -605,11 +626,14 @@ var ruleOrder = []string{"dead", "prompt" /* ... */}
 - **How the tables are built.** Not as a package-level literal. Once the errand lists read the
   registry (AC1), a rule reaches it (`ruleStore` to `tradeReady`), and a package variable whose
   initializer holds that rule and is read by it is an initialization cycle, which Go rejects. So
-  `featureTable` is a function, and the built tables (the rule tables, the two hook lists, the
+  `featureTable` is a function, and the built tables (the rule tables, the hook lists, the
   registry) are kept in a package variable that has no initializer and is filled once, under a
-  `sync.Once`, from `NewBrain`. No `init` registers anything. `playRules` becomes a function, and
-  the four tests that index it change one token. AC1's registry is built the same way from the
-  start. FM1's first check is `go vet` on the first descriptor.
+  `sync.Once`, by the accessor every reader calls. It cannot be filled from `NewBrain` alone:
+  `RuleNames` runs before any brain exists (`cmd/bots` builds the metrics registry from it). A
+  `sync.OnceValue` package variable would not do either, since its initializer holds the rules.
+  No `init` registers anything. `playRules` becomes that accessor, and its readers (eight test
+  files and four call sites) change one token each. AC1's registry is built the same way from
+  the start. FM1's first check is `go vet` on the first descriptor.
 - **Rules.** The order stays in one place, as a list of names under the comment that explains it
   today. Features supply the rows. A test checks that every name in `ruleOrder` is supplied by
   exactly one feature and that no row is left out. `storeRules` takes the functions of its five
@@ -618,16 +642,20 @@ var ruleOrder = []string{"dead", "prompt" /* ... */}
 - **Ticks.** `decide` makes 17 calls before the first rule. Fourteen return nothing and become
   ticks, placed by `tickOrder` in today's order. A feature may supply more than one: the party's
   travel code has two, eight calls apart. Three calls return a value `decide` uses (`summonGate`,
-  `bufferStays`, `playerTownTick`); they stay named in `decide`, at their places, and `decide`
-  ranges over the ticks between them.
+  `bufferStays`, `playerTownTick`); they stay named in `decide`, at their places, and split the
+  ticks into runs of six, seven and one, which `tickOrder` marks.
 - **Send hooks.** `send` ends with 23 calls that run on every packet. They become send hooks,
   placed by `sentOrder` in today's order; the walker's is the first. Two take another argument
   (`newbie.sent` the level, `learn.sent` the recipe book), which their descriptors read from the
   brain. The two calls before the switch and the calls inside its arms stay where they are.
 - **`on`.** FM1 does not use it to leave anything out: every brain keeps every row and hook. It
   is there so that one test can write a checked-in table of preset against feature, which is the
-  composition of every preset, readable in one file and checked in CI. It is also the first half
-  of what FM2b would need.
+  composition of every preset, readable in one file and checked in CI. The presets are in
+  `cmd/bots` and `feature` is unexported, so `botclient` exports one function that names the
+  features a configuration plays, and the test calls it with a fixed `shared` value. A feature
+  that a class row or a run-time order switches cannot be answered from the configuration; the
+  table marks it "by class" or "by order" and does not guess. `on` is also the first half of
+  what FM2b would need.
 - **Proof.** A tests-only PR lands first, on `main` as it is: a golden list of every row of
   `playRules` and `storeRules` (the name, the function's name, `karma`, `stays`, the name of
   `stop`'s function). FM1's rule PR must leave that file unchanged. For the two hook lists there
@@ -639,11 +667,12 @@ var ruleOrder = []string{"dead", "prompt" /* ... */}
 
 FM1 overturns one ruling of `structure.md`, which left "the other wiring sites (`wake`, `decide`,
 `start`, `NewBrain`, `Run`'s select)" explicit because "a list would hide when it runs". It
-overturns it for `decide` and `send` only. The evidence is the growth: `decide` made three such
-calls then and makes 17 now, `send` 26 and now 38. The answer to "a list would hide when it
-runs" is that each order is one flat list in one file. `wake`, `start`, `NewBrain` and `handle`
-stay explicit: their calls are few, or their order is a contract a list cannot keep ("Considered
-and left out").
+overturns it for `decide`, and applies the same to the trailing calls of `send`, which
+`structure.md` discussed under BR1b and left as they are. The evidence is the growth: `decide` made
+three such calls then and makes 17 now, `send` 26 and now 38. The answer to "a list would hide when
+it runs" is that each order is one flat list in one file. `wake`, `start`, `NewBrain` and `handle`
+stay explicit: their calls are few, or their order is a contract a list cannot keep ("Considered and
+left out").
 
 FM1 is not BR1b. BR1b (open question SD5) is a `sent` hook on a rule row, which sees only that
 row's packets; FM1's send hook is today's every-packet hook, moved. SD5 stays open and FM1
@@ -727,7 +756,7 @@ and PR CI does not set it. The check is two-way for some gates and one-way for o
 | a buff's `Party` | 23 | equal, both ways |
 | a heal's `Members` | 8 | above 0 exactly for a PARTY heal, both ways; the number is the row's |
 | `Undead` | 3 | equal, both ways (target `UNDEAD` or `AURA_UNDEAD`) |
-| `From` | 269: 215 on steps and toggles, 54 on buffs and heals | equal only above the row's start level; a buff's is optional, and `CompileBuild` uses it to decide which buff replaces which |
+| `From` | 269: 215 on steps and toggles, 54 on buffs and heals | equal above the row's start level; a buff's is optional, and `CompileBuild` uses it to decide which buff replaces which |
 | `Buff.Self` | 38 | one way: a SELF skill must be `Self` |
 | `Within` | 19 | only where set. It is a tactic, not a copy: by `Step`'s own comment, a step without it sends the cast and leaves the approach to the server |
 
@@ -749,10 +778,10 @@ and PR CI does not set it. The check is two-way for some gates and one-way for o
    190 of them (a heal's `Members` stays: its number is the row's). A row keeps a literal only
    where it means to differ, and the test lists each such row. No behavior changes: PR 2 is the
    proof.
-4. A step's and a toggle's `From`, 215 literals. First the check is made two-way and the rows
-   that mean to start a step later than the class learns it are listed; then the rest are
-   derived. A buff's and a heal's `From` stay, since `CompileBuild` uses a buff's to decide which
-   buff replaces which.
+4. A step's and a toggle's `From`, 215 literals. The row test already holds them equal to the
+   level the class is granted the skill, above the row's start, so PR 2's CI test gains `From`
+   and the literals are then derived. A buff's and a heal's `From` stay, since `CompileBuild`
+   uses a buff's to decide which buff replaces which.
 
 A lane without the datapack adds a table entry by hand when it adds a skill; the owner's machine
 regenerates the table, and `TestBehaviorRowsShipped` gains a check that the table equals the
@@ -767,10 +796,12 @@ skill tree, and the crafter's trainer lists (89 NPC ids in `crafter.go`) of the 
 need the generated table.
 
 **RS1, a scorer that checks the rows.** A test that prints a table, on a machine with the
-datapack. `charmodel` already plays a rotation for the PvP value, as steady-state rates (`play`
-in `pvpvalue.go`). RS1 extends that function to a fight against a monster and exports it; it does
-not add a second play. The rows and their gates are `botclient`'s, so the test lives there and
-turns a row into `charmodel` attacks.
+datapack. `charmodel` already plays a rotation for the PvP value (`play` in `pvpvalue.go`), but
+as a sum of steady-state rates: it has no order, no single use of a long-reuse skill, no MP and
+no end at 0 HP. RS1 needs those, so it is a second play, an exported one that steps through a
+fight and is built from `play`'s parts (the damage of a cast, its time, the land rate). `play`
+and the PvP value are not touched. The rows and their gates are `botclient`'s, so the test lives
+there and turns a row into `charmodel` attacks.
 
 - *Who fights.* The class at the level, in the reference gear the PvP value uses
   (`pvp_refgear.go`), with full MP, against the spawn-weighted monsters of the spots the level
@@ -858,7 +889,7 @@ only when the owner gives it.
 | PQ3 | FM1, the feature descriptors for rules, ticks and send hooks: wanted? | yes; the rules only; no | yes, after #1060, one hub a PR, between waves of feature work. SD5 (BR1b) stays open |
 | PQ4 | FM2b (a brain built only from its profile's features) and FM3 (the state boundary test) | each: yes or no | FM3 on the analyzer's first count; FM2b after FM1's preset-by-feature table shows what each preset plays, with the list of what can turn a feature on at run time settled first |
 | PQ5 | After RS1's table: may an attack order be generated where the two plays agree (RS2) | yes, row by row; no, the scorer stays a check | decide on the table |
-| PQ6 | Timing against M16, whose acceptance (#1060) is a home run with deaths per bot-hour among its four criteria | (a) now only steps that change no behavior and touch no file an open M16 issue names, the rest after #1060; (b) everything after #1060 | (a): FE1, AC1's tests, FM2's first step, RS0, ER1's NPC errands, FE3a's measurement |
+| PQ6 | Timing against M16, whose acceptance (#1060) is a home run with deaths per bot-hour among its four criteria | (a) now only steps that change no behavior and touch no file an open M16 issue names, the rest after #1060; (b) everything after #1060 | (a): FE1, AC1's tests, FM2's first two PRs, RS0, ER1's NPC errands, FE3a's measurement |
 | PQ7 | The milestone | a new M17 for all but GD1 and FE4, which are M16 issues; or FE under M10 and the rest under M14 | M17, "Composition and models" |
 
 ## Testing
@@ -879,10 +910,11 @@ boundary test (FM3) and, if FE3b is built, a concurrent test of its table, as
   | AC1 | PR 1's pinned answers of the seven lists, unchanged by PR 2 |
   | ER1, TR1 | the existing tests, unchanged; they add a field, a log line and a counter |
   | ER2 | the errand's own tests, unchanged |
-  | ER4, the first PRs of FE2 and FE3a, FM3's analyzer, RS1 | they add a test or a table and edit no rule; ER4 keeps the tests of both rules |
+  | The first PRs of FE2 and FE3a, FM3's analyzer, RS1 | they add a test or a table and edit no rule |
+  | ER4 | the tests of both rules, unchanged |
   | FM2 | every preset's `BrainConfig` data before and after, over a matrix of shared values; the existing probe tests of its function fields |
   | FM1 | a golden list of every row, landed first and left unchanged; for the ticks and send hooks the diff against the flat order lists and the existing tests |
-  | RS0 | its PR 2: every row's gates equal the generated table, and every skill has an entry |
+  | RS0 | its PR 2: every row's gates and `From` equal the generated table, and every skill has an entry |
   | NR1 | PR 1's pinned output of the four consumers |
   | ER5 | the tests of the four users, unchanged |
 
@@ -919,14 +951,14 @@ Each row is one PR unless it says otherwise.
 | FE4 | The demand hunt as a filter of `claimSpot`; the organizer admits by trip cost | M16's sequencing | a demand leader takes a trip | #1072 (M16) |
 | GD1 | The escape town; every `nearestTown` call named and the scroll trips fixed | the server's restart choice read; M16's sequencing | trips that start with a scroll | #1077 (M16) |
 | AC1 | The seven lists pinned by tests (1 PR); the errand registry and the lists as filters (1 PR); then each exception, with the owner, one a PR | — for the tests; #1060 for the rest | no, but per exception | #1045 (structure) |
-| ER1 | `giveUp` with typed errands, steps and reasons; `approach` reports why it failed; the NPC errands (1 PR), the trade errands with ER5 | — (its own lists until AC1's registry) | no (a log line and a counter) | — |
+| ER1 | `giveUp` with typed errands, steps and reasons; `approach` reports why it failed; the NPC errands (2 PRs, the second after GD1), the trade errands with ER5 | — (its own lists until AC1's registry) | no (a log line and a counter) | — |
 | ER2 | A proposal: the class master's and the dyes' own waits as `await` (2 PRs) | ER1's first home run; #1060 | no | — |
 | ER4 | The shadow rental and the exchange as one function | #776's gate found and seen live | no | — |
 | ER5 | The trade approach and the trade-turn guard, four users | #1060 | no | — |
 | FM2 | Presets as lists of named parts; `has` for the readers of the flags; the name tests in `preset.brain` gone (2 PRs). Later, on the hubs: `botclient`'s persona constructors split (1 PR) | — for the first two; #1060 for the split | no | — |
 | TR1 | Traits on `botparty.Candidate`: from the preset's name first, from the parts after FM2 (2 PRs) | FE4 merged, or a rebase over it; FM2 for the second | no | — |
 | FM1 | The golden list of rule rows (1 PR, tests only); the `feature` table with `on`, `ruleOrder` and the preset-by-feature table (1 PR); `decide`'s ticks (1 PR); `send`'s trailing hooks (1 PR) | AC1's registry; #1060; PQ3 | no | — |
-| FM3 | The boundary analyzer and its count (1 PR); then the allowlist and the crossings, as features are touched | FM1; PQ4 | no | — |
+| FM3 | The boundary analyzer and its count (1 PR); then the allowlist and the crossings, as features are touched | — for the count; PQ4 for the rest | no | — |
 | FM2b | A brain built only from its profile's features | FM1; PQ4 | a brain's table lists only its rows | — |
 | NR1 | `want.from` and the pinned consumers (1 PR); `prepShort` and `marketWants` on `wants` (1 PR) | #1060 | no | — |
 | NR2 | Its own design document | NR1, FE1, M16 closed | — | #901, #776 |
@@ -937,23 +969,22 @@ Each row is one PR unless it says otherwise.
 Order:
 
 1. **Now, beside M16** (PQ6): FE1, AC1's tests, FM2's first two PRs, RS0, ER1's NPC errands, and
-   FE3a's measurement, which reads logs and touches no code path. None changes behavior. They
-   touch `charmodel`, `danger.go`, `party_member_fit.go`, `cmd/bots`, the kits and `build.go`,
-   `visit.go`, test files, and one call in each NPC errand's give-up path. None is a file an open
-   M16 issue names, with two exceptions: #1053 names `cmd/bots` as a whole, where FM2 edits
-   `persona.go` and the readers of the flags, and ER1 reaches the errands in `scrollsale.go`,
-   `customersale.go` and `supplytrip.go` last, after GD1.
-2. **With M16:** GD1 (#1077) and FE4 (#1072), in whatever order closes #1060. Whether #1060's home
-   run can pass with #1072 open is M16's question, and this plan does not answer it.
-3. **After #1060, one change judged on deaths a home run:** FE2, with its switches splitting the
-   fleet, then FE3a's second step. Beside them, the steps that change no behavior: AC1's
-   registry, ER5 with ER1's trade errands, NR1, RS1, and TR1, whose first PR edits
-   `internal/botparty/demand.go`, which #1072 also changes.
-4. **After #1060, on the hubs, one at a time** (PQ3): FM1's four PRs and FM2's constructor split,
-   between waves of feature work, as `structure.md` asked of BR1. `brain.go` and `rules.go`
-   change in a quarter of the package's commits.
-5. **When their gates open:** FE3b (FE3a's home run, PQ1, PQ2), FM3 and FM2b (PQ4), ER2 (ER1's
-   home run), ER4 (#776), NR2, RS2 (RS1, #950, PQ5).
+   FE3a's measurement, which reads logs and touches no code path. None changes behavior. They touch
+   `charmodel`, `danger.go`, `party_danger.go`, `party_member_fit.go`, `cmd/bots`,
+   `internal/botmetrics`, the kits and `build.go`, `visit.go`, test files, and one call in each NPC
+   errand's give-up path. None is a file an open M16 issue names, with two exceptions: #1053 names
+   `cmd/bots` as a whole, where FM2 edits `persona.go` and the readers of the flags, and ER1 reaches
+   the errands in `scrollsale.go`, `customersale.go` and `supplytrip.go` last, after GD1. 2. **With
+   M16:** GD1 (#1077) and FE4 (#1072), in whatever order closes #1060. Whether #1060's home run can
+   pass with #1072 open is M16's question, and this plan does not answer it. 3. **After #1060, one
+   change judged on deaths a home run:** FE2, with its switches splitting the fleet, then FE3a's
+   second step. Beside them, the steps that change no behavior: AC1's registry, ER5 with ER1's trade
+   errands, NR1, RS1, FM3's analyzer and its count, and TR1, whose first PR edits
+   `internal/botparty/demand.go`, which #1072 also changes. 4. **After #1060, on the hubs, one at a
+   time** (PQ3): FM1's four PRs and FM2's constructor split, between waves of feature work, as
+   `structure.md` asked of BR1. `brain.go` and `rules.go` change in a quarter of the package's
+   commits. 5. **When their gates open:** FE3b (FE3a's home run, PQ1, PQ2), FM3 and FM2b (PQ4), ER2
+   (ER1's home run), ER4 (#776), NR2, RS2 (RS1, #950, PQ5).
 
 At most two lanes on `internal/botclient` at once, and never two on `brain.go` or `rules.go`.
 
@@ -965,10 +996,10 @@ At most two lanes on `internal/botclient` at once, and never two on `brain.go` o
 | FE2 makes bots rest too little and die | FE2 never lowers a sit level except for a bot whose estimate wins with the plain hit; #1068's acceptance bounds deaths per bot-hour by the baseline; `cover` and the band are persona defaults the owner can raise; HP rest is unchanged |
 | FE2 cannot reach "rest under 10 %" for a class | Its first PR is the MP budget table, which says so before a rule changes, rebuffs and heals included |
 | One home run cannot tell FE2's four changes apart | Each is behind its own persona switch, and the run splits the fleet |
-| FE2 raises the sit and stand rate | The band and `restGap`: at worst four toggles a minute ("Pacing" in FE2) |
+| FE2 raises the sit and stand rate | A bound for each way a rest ends: the band, `restGap` for a member that stands with its leader, and `toggleSettle` over all ("Pacing" in FE2) |
 | FE3a widens the pack and too few spots fit | The weight of a neighbor is sized against #980's per-spot data; the status already says why a bot holds no spot (`Status.NoSpot`), so the next run shows it |
 | FE3b's table learns from a bad night (a server fault, a GM event) | Off by default; decay; the pooled prior; the filter and the breaker stay |
-| Feature work lands on `brain.go` or `rules.go` while FM1 is open | FM1 is three small PRs; each is a move a rebase can redo; they land between waves |
+| Feature work lands on `brain.go` or `rules.go` while FM1 is open | FM1 is four small PRs; each is a move a rebase can redo; they land between waves |
 | `ruleOrder` and the features' rows drift apart | The test that every name has exactly one row and every row a name; the same for the two hook orders |
 | The feature table hits Go's initialization-cycle rule | It is a function, and the tables are filled once from `NewBrain`; `go vet` on the first descriptor |
 | A step added after RS0 has no table entry and compiles ungated | The CI test that every row's skill has an entry |
