@@ -668,7 +668,7 @@ var ruleOrder = []string{"dead", "prompt" /* ... */}
 FM1 overturns one ruling of `structure.md`, which left "the other wiring sites (`wake`, `decide`,
 `start`, `NewBrain`, `Run`'s select)" explicit because "a list would hide when it runs". It
 overturns it for `decide`, and applies the same to the trailing calls of `send`, which
-`structure.md` discussed under BR1b and left as they are. The evidence is the growth: `decide` made
+`structure.md` discussed under BR1b and left to an open question. The evidence is the growth: `decide` made
 three such calls then and makes 17 now, `send` 26 and now 38. The answer to "a list would hide when
 it runs" is that each order is one flat list in one file. `wake`, `start`, `NewBrain` and `handle`
 stay explicit: their calls are few, or their order is a contract a list cannot keep ("Considered and
@@ -974,17 +974,18 @@ Order:
    `internal/botmetrics`, the kits and `build.go`, `visit.go`, test files, and one call in each NPC
    errand's give-up path. None is a file an open M16 issue names, with two exceptions: #1053 names
    `cmd/bots` as a whole, where FM2 edits `persona.go` and the readers of the flags, and ER1 reaches
-   the errands in `scrollsale.go`, `customersale.go` and `supplytrip.go` last, after GD1. 2. **With
-   M16:** GD1 (#1077) and FE4 (#1072), in whatever order closes #1060. Whether #1060's home run can
-   pass with #1072 open is M16's question, and this plan does not answer it. 3. **After #1060, one
-   change judged on deaths a home run:** FE2, with its switches splitting the fleet, then FE3a's
-   second step. Beside them, the steps that change no behavior: AC1's registry, ER5 with ER1's trade
-   errands, NR1, RS1, FM3's analyzer and its count, and TR1, whose first PR edits
-   `internal/botparty/demand.go`, which #1072 also changes. 4. **After #1060, on the hubs, one at a
-   time** (PQ3): FM1's four PRs and FM2's constructor split, between waves of feature work, as
-   `structure.md` asked of BR1. `brain.go` and `rules.go` change in a quarter of the package's
-   commits. 5. **When their gates open:** FE3b (FE3a's home run, PQ1, PQ2), FM3 and FM2b (PQ4), ER2
-   (ER1's home run), ER4 (#776), NR2, RS2 (RS1, #950, PQ5).
+   the errands in `scrollsale.go`, `customersale.go` and `supplytrip.go` last, after GD1.
+2. **With M16:** GD1 (#1077) and FE4 (#1072), in whatever order closes #1060. Whether #1060's home
+   run can pass with #1072 open is M16's question, and this plan does not answer it.
+3. **After #1060, one change judged on deaths a home run:** FE2, with its switches splitting the
+   fleet, then FE3a's second step. Beside them, the steps that change no behavior: AC1's registry,
+   ER5 with ER1's trade errands, NR1, RS1, FM3's analyzer and its count, and TR1, whose first PR
+   edits `internal/botparty/demand.go`, which #1072 also changes.
+4. **After #1060, on the hubs, one at a time** (PQ3): FM1's four PRs and FM2's constructor split,
+   between waves of feature work, as `structure.md` asked of BR1. `brain.go` and `rules.go` change
+   in a quarter of the package's commits.
+5. **When their gates open:** FE3b (FE3a's home run, PQ1, PQ2), FM3 and FM2b (PQ4), ER2 (ER1's home
+   run), ER4 (#776), NR2, RS2 (RS1, #950, PQ5).
 
 At most two lanes on `internal/botclient` at once, and never two on `brain.go` or `rules.go`.
 
