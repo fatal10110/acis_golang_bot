@@ -4,6 +4,7 @@
   "base": "main",
   "branch": "wf/{slug}",
   "requiredChecks": ["lint", "test"],
+  "metrics": true,
   "paths": {
     "server": "../acis_public/acis_golang"
   },
@@ -31,6 +32,7 @@
       "describe": "one batched multi-file investigation, read-only, in this repo and/or the server checkout (how the server encodes a packet and in what order it sends it, which client packets a handler rejects and how, flood and rate limits, a session's lifecycle). Put the whole question in one request.",
       "agentType": "bot-researcher",
       "model": "sonnet",
+      "effort": "high",
       "perLane": 1
     }
   },
@@ -49,8 +51,8 @@
     "implement": "- The PR body has a \"Decisions\" section where an issue offered several options (choose the one matching docs/plan.md and its owner decisions, else the conservative one), one \"Closes #n\" line per fully resolved issue and \"Part of #n\" for partial ones, the \"E2E scenarios (local)\" line from CHECKS, and ends with the gap audit line CLAUDE.md requires.\n- Put new tests in new or small test files to avoid conflicts between lanes.",
     "review": "@prompts/review.md",
     "merge": "A flake is a failing test with an open flaky-test issue (search \"Flaky <TestName>\" in {{repo}}) or one that fails the same way on the latest main CI run; rerun the failed jobs once, comment the test name on that issue, or file one titled \"Flaky <TestName>\" in the milestone of this lane's issue.",
-    "implOverrides": "- Where a skill names mcp__github__* tools or the GitHub MCP server, use the gh REST equivalents from the environment rules (you have no MCP tools).\n- Where a skill or docs/agents/verification.md runs the full suite or -race, CHECKS wins.\n- The lane worktree and branch already exist: skip the skill's worktree and branch steps. Open the PR ready for review, not as a draft.",
-    "reviewOverrides": "- Where a skill names mcp__github__* tools or the GitHub MCP server, use the gh REST equivalents from the environment rules (you have no MCP tools).\n- Where a skill or docs/agents/verification.md runs the full suite or -race, CHECKS wins.\n- Only [blocker]/[must-fix]/[should-fix]/non-optional [nit] items count as action required.",
+    "implOverrides": "- Where a skill or docs/agents/verification.md runs the full suite or -race, CHECKS wins.\n- The lane worktree and branch already exist: skip the skill's worktree and branch steps. Open the PR ready for review, not as a draft.",
+    "reviewOverrides": "- Where a skill or docs/agents/verification.md runs the full suite or -race, CHECKS wins.\n- Only [blocker]/[must-fix]/[should-fix]/non-optional [nit] items count as action required.",
     "stopTools": "{{tools}}/look.py prints \"### STOP\", and {{tools}}/heavy prints it and refuses to run.",
     "preflight": "The server reference checkout {{server}} exists and is current enough for the lanes' packets (git -C {{server}} log -1). E2E lanes: the shared server stack is up or can be started as docs/agents/test-strategy.md says; if not, say so (those lanes will report their scenarios as not run). node is on PATH for lane_tools.py's stop check."
   }
