@@ -23,6 +23,9 @@
     "scout": "haiku",
     "runner": "haiku"
   },
+  "efforts": {
+    "brief": "high"
+  },
   "helpers": {
     "go-scout": {
       "describe": "locate Go code (read-only) in a given worktree or in the server checkout {{server}}: one symbol, opcode, constant, caller list or narrow behavior.",
