@@ -14,10 +14,10 @@ var (
 	// Deadly Blow, Blinding Blow from 66, Bleed above 50 % target HP,
 	// Mortal Blow (fixed), Elemental Heal under 50 %.
 	plainsWalkerPvP = []Step{
-		{Skill: skillUltimateEvasion, From: 28, Target: TargetSelf, SelfHPBelow: 30, Vs: vsMA},
-		{Skill: skillEntangle, From: 36, Vs: vsCA},
-		{Skill: skillEntangle, From: 36, Break: true},
-		{Skill: skillSprint, From: 32, Target: TargetSelf, Break: true},
+		{Skill: skillUltimateEvasion, Target: TargetSelf, SelfHPBelow: 30, Vs: vsMA},
+		{Skill: skillEntangle, Vs: vsCA},
+		{Skill: skillEntangle, Break: true},
+		{Skill: skillSprint, Target: TargetSelf, Break: true},
 	}
 	// abyssWalkerPvP (AW): Ultimate Evasion as PW; Poison vs C, H; Power
 	// Break vs M; Freezing Strike (slow, hit 3000) only to break off. Then
@@ -25,9 +25,9 @@ var (
 	// Blinding Blow from 66, Bleed above 50 % target HP, Sting, Mortal
 	// Blow (fixed).
 	abyssWalkerPvP = []Step{
-		{Skill: skillUltimateEvasion, From: 28, Target: TargetSelf, SelfHPBelow: 30, Vs: vsMA},
+		{Skill: skillUltimateEvasion, Target: TargetSelf, SelfHPBelow: 30, Vs: vsMA},
 		{Skill: skillPoison, Vs: vsCH},
-		{Skill: skillPowerBreak, From: 32, Vs: vsM},
-		{Skill: skillFreezingStrike, From: 36, Break: true},
+		{Skill: skillPowerBreak, Vs: vsM},
+		{Skill: skillFreezingStrike, Break: true},
 	}
 )

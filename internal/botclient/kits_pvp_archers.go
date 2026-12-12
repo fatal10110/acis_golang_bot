@@ -15,11 +15,11 @@ var (
 	// Double Shot, Burst Shot from 46 with two attackers, Power Shot
 	// (fixed), Elemental Heal under 50 %.
 	silverRangerPvP = []Step{
-		{Skill: skillUltimateEvasion, From: 28, Target: TargetSelf, SelfHPBelow: 30, Vs: vsMA},
-		{Skill: skillEntangle, From: 36, Vs: vsM},
-		{Skill: skillEntangle, From: 36, Break: true},
-		{Skill: skillSprint, From: 32, Target: TargetSelf, Break: true},
-		{Skill: skillStunningShot, From: 36, Hold: true},
+		{Skill: skillUltimateEvasion, Target: TargetSelf, SelfHPBelow: 30, Vs: vsMA},
+		{Skill: skillEntangle, Vs: vsM},
+		{Skill: skillEntangle, Break: true},
+		{Skill: skillSprint, Target: TargetSelf, Break: true},
+		{Skill: skillStunningShot, Hold: true},
 	}
 	// phantomRangerPvP (PR): Ultimate Evasion as SR; Freezing Strike vs M
 	// (a slow: the bow row kites on it, as ES's bow branch on Entangle);
@@ -27,10 +27,10 @@ var (
 	// for a cast. Then M10: Drain Health under 60 %, Fatal Counter from 60
 	// under 50 %, Double Shot, Power Shot (fixed).
 	phantomRangerPvP = []Step{
-		{Skill: skillUltimateEvasion, From: 28, Target: TargetSelf, SelfHPBelow: 30, Vs: vsMA},
-		{Skill: skillFreezingStrike, From: 36, Vs: vsM},
+		{Skill: skillUltimateEvasion, Target: TargetSelf, SelfHPBelow: 30, Vs: vsMA},
+		{Skill: skillFreezingStrike, Vs: vsM},
 		{Skill: skillPoison, Vs: vsCH},
-		{Skill: skillFreezingStrike, From: 36, Break: true},
-		{Skill: skillStunningShot, From: 36, Hold: true},
+		{Skill: skillFreezingStrike, Break: true},
+		{Skill: skillStunningShot, Hold: true},
 	}
 )

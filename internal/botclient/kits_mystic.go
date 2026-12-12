@@ -128,8 +128,8 @@ var (
 		Skills: []int32{skillIceBolt, skillWindStrike, skillSelfHeal, skillVampiricTouch, skillCurseWeakness, skillCursePoison},
 		Rotation: []Step{
 			{Skill: skillSelfHeal, Target: TargetSelf, SelfHPBelow: 40},
-			{Skill: skillVampiricTouch, From: 14, SelfHPBelow: 60},
-			{Skill: skillIceBolt, From: 7},
+			{Skill: skillVampiricTouch, SelfHPBelow: 60},
+			{Skill: skillIceBolt},
 			{Skill: skillWindStrike},
 		},
 		Heals: baseMysticHeals,
@@ -151,8 +151,8 @@ var (
 		Skills: []int32{skillWindShackle, skillIceBolt, skillWindStrike, skillSelfHeal, skillCurseWeakness},
 		Rotation: []Step{
 			{Skill: skillSelfHeal, Target: TargetSelf, SelfHPBelow: 50},
-			{Skill: skillWindShackle, From: 14, Opener: true, MPAbove: 50, Role: RoleDamage, Debuff: true},
-			{Skill: skillIceBolt, From: 7},
+			{Skill: skillWindShackle, Opener: true, MPAbove: 50, Role: RoleDamage, Debuff: true},
+			{Skill: skillIceBolt},
 			{Skill: skillWindStrike},
 		},
 		Heals: baseMysticHeals,
@@ -173,10 +173,10 @@ var (
 	darkMysticKit = ClassKit{
 		Skills: []int32{skillCursePoison, skillIceBolt, skillWindStrike, skillVampiricTouch, skillSelfHeal, skillWindShackle},
 		Rotation: []Step{
-			{Skill: skillVampiricTouch, From: 14, SelfHPBelow: 70},
+			{Skill: skillVampiricTouch, SelfHPBelow: 70},
 			{Skill: skillSelfHeal, Target: TargetSelf, SelfHPBelow: 40},
-			{Skill: skillCursePoison, From: 7, Opener: true, MPAbove: 60, Role: RoleDamage, Debuff: true},
-			{Skill: skillIceBolt, From: 7},
+			{Skill: skillCursePoison, Opener: true, MPAbove: 60, Role: RoleDamage, Debuff: true},
+			{Skill: skillIceBolt},
 			{Skill: skillWindStrike},
 		},
 		Heals: baseMysticHeals,
@@ -203,9 +203,9 @@ var (
 			skillVenom, skillDreamingSpirit, skillFear,
 		},
 		Rotation: []Step{
-			{Skill: skillLifeDrain, From: 7, SelfHPBelow: 70},
-			{Skill: skillChillFlame, From: 7, Opener: true},
-			{Skill: skillLifeDrain, From: 7},
+			{Skill: skillLifeDrain, SelfHPBelow: 70},
+			{Skill: skillChillFlame, Opener: true},
+			{Skill: skillLifeDrain},
 		},
 		Toggles: []Toggle{{Skill: skillSoulCry, MPAbove: 30}},
 		Buffs:   []Buff{{Skill: skillSoulShield, From: 7}, {Skill: skillChantBattle, From: 14}},
@@ -256,7 +256,7 @@ var (
 			skillHolyWeapon, skillBerserkerSpirit, skillIceBolt, skillMentalShield,
 		},
 		Rotation: []Step{
-			{Skill: skillDryadRoot, From: 25, Target: TargetOtherAttacker, Attackers: 2},
+			{Skill: skillDryadRoot, Target: TargetOtherAttacker, Attackers: 2},
 			disruptUndead,
 			{Skill: skillWindStrike, Target: TargetLeaderTarget},
 		},
@@ -285,7 +285,7 @@ var (
 			skillIceBolt, skillMentalShield,
 		},
 		Rotation: []Step{
-			{Skill: skillDryadRoot, From: 25, Target: TargetOtherAttacker, Attackers: 2},
+			{Skill: skillDryadRoot, Target: TargetOtherAttacker, Attackers: 2},
 			disruptUndead,
 			{Skill: skillWindStrike, Target: TargetLeaderTarget},
 		},
@@ -312,7 +312,7 @@ var (
 			skillResurrection, skillDryadRoot, skillCursePoison, skillIceBolt, skillMentalShield, skillVampiricTouch,
 		},
 		Rotation: []Step{
-			{Skill: skillDryadRoot, From: 25, Target: TargetOtherAttacker, Attackers: 2},
+			{Skill: skillDryadRoot, Target: TargetOtherAttacker, Attackers: 2},
 			{Skill: skillWindShackle, Target: TargetLeaderTarget, Opener: true, Debuff: true},
 			disruptUndead,
 			{Skill: skillWindStrike, Target: TargetLeaderTarget},
@@ -340,7 +340,7 @@ var (
 		},
 		Rotation: []Step{
 			{Skill: skillVampiricTouch, SelfHPBelow: 60},
-			{Skill: skillBodyToMind, From: 25, Target: TargetSelf, MPBelow: 30, SelfHPAbove: 70},
+			{Skill: skillBodyToMind, Target: TargetSelf, MPBelow: 30, SelfHPAbove: 70},
 			{Skill: skillBlaze},
 			{Skill: skillIceBolt},
 			energyBolt,
@@ -366,7 +366,7 @@ var (
 		Rotation: []Step{
 			{Skill: skillSelfHeal, Target: TargetSelf, SelfHPBelow: 40},
 			{Skill: skillWindShackle, Opener: true, MPAbove: 50, Debuff: true},
-			{Skill: skillSolarSpark, From: 25},
+			{Skill: skillSolarSpark},
 			{Skill: skillAquaSwirl},
 			{Skill: skillIceBolt},
 			energyBolt,
@@ -392,9 +392,9 @@ var (
 		},
 		Rotation: []Step{
 			{Skill: skillVampiricTouch, SelfHPBelow: 70},
-			{Skill: skillBodyToMind, From: 25, Target: TargetSelf, MPBelow: 30, SelfHPAbove: 70},
+			{Skill: skillBodyToMind, Target: TargetSelf, MPBelow: 30, SelfHPAbove: 70},
 			{Skill: skillCursePoison, Opener: true, MPAbove: 60, Debuff: true},
-			{Skill: skillShadowSpark, From: 25},
+			{Skill: skillShadowSpark},
 			{Skill: skillTwister},
 			{Skill: skillIceBolt},
 			auraBurn,
@@ -483,32 +483,32 @@ var (
 	// Curse: Poison on a healer; Wind Strike. No interrupt: Ice Bolt never
 	// reaches MinBreak.
 	humanMysticPvP = []Step{
-		{Skill: skillIceBolt, From: 7, Opener: true, Vs: mysticVsMA},
+		{Skill: skillIceBolt, Opener: true, Vs: mysticVsMA},
 		{Skill: skillWindStrike, Opener: true, Vs: mysticVsCHB},
-		{Skill: skillCurseWeakness, From: 14, Vs: mysticVsM},
-		{Skill: skillCursePoison, From: 7, Vs: mysticVsH},
-		{Skill: skillIceBolt, From: 7, Vs: mysticVsM},
+		{Skill: skillCurseWeakness, Vs: mysticVsM},
+		{Skill: skillCursePoison, Vs: mysticVsH},
+		{Skill: skillIceBolt, Vs: mysticVsM},
 		{Skill: skillWindStrike},
 	}
 	// elvenMysticPvP (EM): Wind Shackle from 14 opens on melee and archers
 	// (and holds a melee opponent), else Ice Bolt; Curse: Weakness from 14
 	// and Ice Bolt (kite) on melee; Wind Strike.
 	elvenMysticPvP = []Step{
-		{Skill: skillWindShackle, From: 14, Vs: mysticVsM},
-		{Skill: skillWindShackle, From: 14, Opener: true, Vs: mysticVsA},
-		{Skill: skillCurseWeakness, From: 14, Vs: mysticVsM},
-		{Skill: skillIceBolt, From: 7, Opener: true},
-		{Skill: skillIceBolt, From: 7, Vs: mysticVsM},
+		{Skill: skillWindShackle, Vs: mysticVsM},
+		{Skill: skillWindShackle, Opener: true, Vs: mysticVsA},
+		{Skill: skillCurseWeakness, Vs: mysticVsM},
+		{Skill: skillIceBolt, Opener: true},
+		{Skill: skillIceBolt, Vs: mysticVsM},
 		{Skill: skillWindStrike},
 	}
 	// darkMysticPvP (DM): Wind Shackle from 14 on melee (opener on
 	// archers), Curse: Poison from 7 on casters and healers, Ice Bolt
 	// (kite) on melee; Wind Strike.
 	darkMysticPvP = []Step{
-		{Skill: skillWindShackle, From: 14, Vs: mysticVsM},
-		{Skill: skillWindShackle, From: 14, Opener: true, Vs: mysticVsA},
-		{Skill: skillCursePoison, From: 7, Vs: mysticVsCH},
-		{Skill: skillIceBolt, From: 7, Vs: mysticVsM},
+		{Skill: skillWindShackle, Vs: mysticVsM},
+		{Skill: skillWindShackle, Opener: true, Vs: mysticVsA},
+		{Skill: skillCursePoison, Vs: mysticVsCH},
+		{Skill: skillIceBolt, Vs: mysticVsM},
 		{Skill: skillWindStrike},
 	}
 	// orcMysticPvP (OM): Life Drain under 70 % HP; Chill Flame opens from
@@ -517,47 +517,47 @@ var (
 	// Dreaming Spirit on an opponent free of DOTs, else Fear from 14, else
 	// the flee.
 	orcMysticPvP = []Step{
-		{Skill: skillLifeDrain, From: 7, SelfHPBelow: 70},
-		{Skill: skillChillFlame, From: 7, Opener: true},
-		{Skill: skillVenom, From: 7, Vs: mysticVsCH},
-		{Skill: skillChillFlame, From: 7},
-		{Skill: skillLifeDrain, From: 7},
-		{Skill: skillDreamingSpirit, From: 7, Interrupt: true},
-		{Skill: skillDreamingSpirit, From: 7, Break: true},
-		{Skill: skillFear, From: 14, Break: true},
+		{Skill: skillLifeDrain, SelfHPBelow: 70},
+		{Skill: skillChillFlame, Opener: true},
+		{Skill: skillVenom, Vs: mysticVsCH},
+		{Skill: skillChillFlame},
+		{Skill: skillLifeDrain},
+		{Skill: skillDreamingSpirit, Interrupt: true},
+		{Skill: skillDreamingSpirit, Break: true},
+		{Skill: skillFear, Break: true},
 	}
 	// clericPvP (CL): Mental Shield from 25 on itself against casters and
 	// battle casters; Dryad Root from 25 and Ice Bolt (kite) on melee; Wind
 	// Strike on its opponent; Break: Dryad Root. Its heals are the kit's,
 	// under the long-cast rule.
 	clericPvP = []Step{
-		{Skill: skillMentalShield, From: 25, Target: TargetSelf, Vs: mysticVsCB},
-		{Skill: skillDryadRoot, From: 25, Vs: mysticVsM},
+		{Skill: skillMentalShield, Target: TargetSelf, Vs: mysticVsCB},
+		{Skill: skillDryadRoot, Vs: mysticVsM},
 		{Skill: skillIceBolt, Vs: mysticVsM},
 		{Skill: skillWindStrike},
-		{Skill: skillDryadRoot, From: 25, Break: true},
+		{Skill: skillDryadRoot, Break: true},
 	}
 	// elvenOraclePvP (EO): as CL, with Wind Shackle on melee first; its
 	// Dryad Root on a second attacker stays.
 	elvenOraclePvP = []Step{
-		{Skill: skillMentalShield, From: 25, Target: TargetSelf, Vs: mysticVsCB},
+		{Skill: skillMentalShield, Target: TargetSelf, Vs: mysticVsCB},
 		{Skill: skillWindShackle, Vs: mysticVsM},
-		{Skill: skillDryadRoot, From: 25, Vs: mysticVsM},
+		{Skill: skillDryadRoot, Vs: mysticVsM},
 		{Skill: skillIceBolt, Vs: mysticVsM},
 		{Skill: skillWindStrike},
-		{Skill: skillDryadRoot, From: 25, Break: true},
+		{Skill: skillDryadRoot, Break: true},
 	}
 	// shillienOraclePvP (SO): as CL, with Wind Shackle on melee first,
 	// Curse: Poison on casters and healers and Vampiric Touch under 60 % HP.
 	shillienOraclePvP = []Step{
-		{Skill: skillMentalShield, From: 25, Target: TargetSelf, Vs: mysticVsCB},
+		{Skill: skillMentalShield, Target: TargetSelf, Vs: mysticVsCB},
 		{Skill: skillVampiricTouch, SelfHPBelow: 60},
 		{Skill: skillWindShackle, Vs: mysticVsM},
-		{Skill: skillDryadRoot, From: 25, Vs: mysticVsM},
+		{Skill: skillDryadRoot, Vs: mysticVsM},
 		{Skill: skillCursePoison, Vs: mysticVsCH},
 		{Skill: skillIceBolt, Vs: mysticVsM},
 		{Skill: skillWindStrike},
-		{Skill: skillDryadRoot, From: 25, Break: true},
+		{Skill: skillDryadRoot, Break: true},
 	}
 	// humanWizardPvP (HW): Ice Bolt opens on melee and archers, Blaze on
 	// casters and healers; Slow from 35 and Ice Bolt (kite) on melee, Curse
@@ -566,8 +566,8 @@ var (
 	humanWizardPvP = []Step{
 		{Skill: skillIceBolt, Opener: true, Vs: mysticVsMA},
 		{Skill: skillBlaze, Opener: true, Vs: mysticVsCH},
-		{Skill: skillSlow, From: 35, Vs: mysticVsM},
-		{Skill: skillCurseChaos, From: 35, Vs: mysticVsMA},
+		{Skill: skillSlow, Vs: mysticVsM},
+		{Skill: skillCurseChaos, Vs: mysticVsMA},
 		{Skill: skillIceBolt, Vs: mysticVsM},
 		{Skill: skillBlaze},
 		energyBolt,
@@ -583,10 +583,10 @@ var (
 	elvenWizardPvP = []Step{
 		{Skill: skillWindShackle, Vs: mysticVsM},
 		{Skill: skillWindShackle, Opener: true, Vs: mysticVsA},
-		{Skill: skillSolarSpark, From: 25, Opener: true},
+		{Skill: skillSolarSpark, Opener: true},
 		{Skill: skillAquaSwirl, Opener: true},
 		{Skill: skillIceBolt, Vs: mysticVsM},
-		{Skill: skillSolarSpark, From: 25},
+		{Skill: skillSolarSpark},
 		{Skill: skillAquaSwirl},
 		energyBolt,
 		auraBurn,
@@ -602,10 +602,10 @@ var (
 		{Skill: skillWindShackle, Vs: mysticVsM},
 		{Skill: skillWindShackle, Opener: true, Vs: mysticVsA},
 		{Skill: skillCursePoison, Opener: true, Vs: mysticVsCH},
-		{Skill: skillShadowSpark, From: 25, Opener: true},
-		{Skill: skillSlow, From: 35, Vs: mysticVsM},
+		{Skill: skillShadowSpark, Opener: true},
+		{Skill: skillSlow, Vs: mysticVsM},
 		{Skill: skillIceBolt, Vs: mysticVsM},
-		{Skill: skillShadowSpark, From: 25},
+		{Skill: skillShadowSpark},
 		{Skill: skillTwister},
 		auraBurn,
 		{Skill: skillAuraBurn, Within: 150, Interrupt: true},
@@ -625,12 +625,12 @@ var (
 		{Skill: skillLifeDrain, SelfHPBelow: 70},
 		{Skill: skillChantFire, Target: TargetSelf, Vs: mysticVsCB},
 		{Skill: skillFrostFlame, Opener: true},
-		{Skill: skillAuraSink, From: 25, Vs: mysticVsCH},
+		{Skill: skillAuraSink, Vs: mysticVsCH},
 		{Skill: skillFrostFlame},
 		{Skill: skillLifeDrain},
 		{Skill: skillStunAttack, Within: stunAttackReach, Hold: true},
 		{Skill: skillDreamingSpirit, Interrupt: true},
-		{Skill: skillSealBinding, From: 25, Within: 200, Vs: mysticVsM, Break: true},
+		{Skill: skillSealBinding, Within: 200, Vs: mysticVsM, Break: true},
 		{Skill: skillDreamingSpirit, Break: true},
 		{Skill: skillFear, Break: true},
 	}

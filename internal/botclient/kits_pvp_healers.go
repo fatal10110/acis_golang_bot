@@ -20,9 +20,9 @@ var (
 		{Skill: skillDryadRoot, Vs: mysticVsM},
 		{Skill: skillIceBolt, Vs: mysticVsM},
 		{Skill: skillWindStrike},
-		{Skill: skillTrance, From: 56, Interrupt: true},
+		{Skill: skillTrance, Interrupt: true},
 		{Skill: skillDryadRoot, Vs: mysticVsM, Break: true},
-		{Skill: skillTrance, From: 56, Break: true},
+		{Skill: skillTrance, Break: true},
 	}
 	// elvenElderPvP (EE): as BI, with Wind Shackle on melee ahead of Dryad
 	// Root.
@@ -32,8 +32,8 @@ var (
 		{Skill: skillDryadRoot, Vs: mysticVsM},
 		{Skill: skillIceBolt, Vs: mysticVsM},
 		{Skill: skillWindStrike},
-		{Skill: skillTrance, From: 56, Interrupt: true},
+		{Skill: skillTrance, Interrupt: true},
 		{Skill: skillDryadRoot, Vs: mysticVsM, Break: true},
-		{Skill: skillTrance, From: 56, Break: true},
+		{Skill: skillTrance, Break: true},
 	}
 )

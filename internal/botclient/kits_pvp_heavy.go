@@ -38,7 +38,7 @@ var (
 	// caster's or healer's cast, at reuse otherwise.
 	warlordSecondPvP = []Step{
 		{Skill: skillLionheart, Target: TargetSelf, Vs: vsCHB},
-		{Skill: skillWrath, From: 66},
+		{Skill: skillWrath},
 		{Skill: skillThunderStorm, Hold: true},
 	}
 	// destroyerPvP (DS): Rage and Lionheart at engage vs C, H, B (as OR);

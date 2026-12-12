@@ -51,25 +51,25 @@ var (
 	sorcererAttacks = []Step{
 		{Skill: skillProminence},
 		{Skill: skillSurrenderToFire, MinTargetHP: 70, MPAbove: 50, Once: true, Debuff: true},
-		{Skill: skillRainOfFire, From: 58, Attackers: 2},
+		{Skill: skillRainOfFire, Attackers: 2},
 		auraBolt,
 		auraFlare,
 	}
 	// spellsingerAttacks: Hydro Blast to Aura Flare (spellsingerKit).
 	spellsingerAttacks = []Step{
 		{Skill: skillHydroBlast},
-		{Skill: skillIceDagger, From: 44},
+		{Skill: skillIceDagger},
 		{Skill: skillSolarFlare},
-		{Skill: skillAquaSplash, From: 58, Attackers: 2},
+		{Skill: skillAquaSplash, Attackers: 2},
 		auraBolt,
 		auraFlare,
 	}
 	// spellhowlerAttacks: Hurricane to Aura Burn (spellhowlerKit).
 	spellhowlerAttacks = []Step{
 		{Skill: skillHurricane},
-		{Skill: skillDeathSpike, From: 44},
+		{Skill: skillDeathSpike},
 		{Skill: skillShadowFlare},
-		{Skill: skillTempest, From: 48, Attackers: 2},
+		{Skill: skillTempest, Attackers: 2},
 		{Skill: skillShadowSpark},
 		{Skill: skillTwister},
 		auraBurn,
