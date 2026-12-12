@@ -1,6 +1,7 @@
 // Package botwire encodes the packets the bots send and decodes the packets
 // they read, on the login and the game connection, from the acis_golang
-// server's layouts (redeclared here; the bot never imports the server).
+// server's layouts (redeclared here; the only server code the bot may import
+// is the server's shared module).
 //
 // DecodeEvent turns one decrypted game frame into a typed value Event that
 // shares no memory with the frame, so it may cross from the reader goroutine

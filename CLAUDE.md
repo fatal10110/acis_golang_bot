@@ -2,8 +2,9 @@
 
 This repository is a bot client for the acis_golang game server: its own Go module that plays
 through the real client protocol (`docs/plan.md`, owner decisions D1-D8). The server
-(`fatal10110/acis_golang`) is the protocol and behavior reference. The bot never imports it: the
-wire code it needs is copied here and owned here.
+(`fatal10110/acis_golang`) is the protocol and behavior reference. The bot imports the server only
+through its shared module (`github.com/fatal10110/acis_golang/shared`, D62); server code the
+bot has not adopted from that module yet is a copy, owned here.
 
 Rules here are always in force. Scoped guides (bottom table) are loaded only when the task needs
 them.
@@ -14,7 +15,7 @@ them.
 | --- | --- | --- |
 | this repository's primary checkout | the bot module | no; write through a linked worktree |
 | a linked worktree of this repository (`.claude/worktrees/<task>/`, or `<repo>-worktrees/wf-<slug>/` for lanewright lanes) | one per task | yes |
-| the acis_golang server checkout (`acis_public/acis_golang` on the owner's machine) | protocol and behavior reference | no, never |
+| the acis_golang server checkout (`acis_public/acis_golang` on the owner's machine) | protocol and behavior reference; imported only through its shared module | no, never |
 
 - Run `git -C <worktree> …` and `go -C <worktree> …` with absolute paths; do not `cd`
   persistently into a subdirectory.
@@ -42,10 +43,13 @@ follow the plan or the server and record the conflict on the issue.
   credential breaker), never flood the server past its limits, never leak secrets, and stay inside
   their resource cap on the owner's machine (`docs/home.md`).
 - Write idiomatic Go: concrete types, interfaces only at a second implementation or a real test
-  seam, no speculative layers.
-- Never edit the server checkout, and never import server packages. A server behavior the bot
-  needs that is missing is a server issue, not a bot workaround; never special-case the server for
-  bots (plan, "Gap handling").
+  seam, no speculative layers. One exception (D71), in the new brain only (`docs/composition.md`):
+  where two feature packages call each other and no fact or event fits, a small interface with one
+  implementation, wired by the kernel.
+- Never edit the server checkout. Import the server only through its shared module
+  (`github.com/fatal10110/acis_golang/shared/...`, D62), no other server package. A server
+  behavior the bot needs that is missing is a server issue, not a bot workaround; never
+  special-case the server for bots (plan, "Gap handling").
 - Secrets (account passwords, the HMAC secret, DB credentials) never appear in code, flags, logs,
   issues, PRs or test fixtures. The secret file is read at runtime with mode 0600.
 - What bots may do in game is D6: persona defaults are configurable and are not a safety boundary.
@@ -61,7 +65,7 @@ follow the plan or the server and record the conflict on the issue.
   session's reader is joined before the next dial.
 - **Time.** Brain logic takes an injected clock; tests never wait on the wall clock.
 - **Abstractions.** Define small interfaces at the consumer, return concrete types, add nothing
-  speculative.
+  speculative (section 3 names the one exception).
 - **Pacing.** Everything a bot sends respects the server's limits (frames per second, bypass
   spacing, chat and emote gates, login rate per IP). A new sender states which limit bounds it.
 

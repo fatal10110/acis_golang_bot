@@ -49,8 +49,9 @@ make hooks
    them).
 2. **Check the server's code.** Packet layouts, field order, opcodes, the order packets are sent
    in, and what the server accepts, rejects, rate-limits or bans must come from the server's code.
-   Do not rely on memory of other servers or client lore. If the bot needs server code, copy it
-   into this repository: the bot never imports the server.
+   Do not rely on memory of other servers or client lore. The bot imports server code only through
+   the server's shared module (`github.com/fatal10110/acis_golang/shared`). Code that module
+   does not hold yet is copied into this repository until it does.
 3. **Create a branch** from `main`, and change only what the issue needs.
 4. **Add or update tests** (see [Writing tests](#writing-tests)).
 5. **Run the checks** below.

@@ -247,9 +247,10 @@ cmd/bots           geopack (geodata cache), navbuild (nav cache)
 
 ### 1. `internal/geo`: an owned copy of the server geodata (D5)
 
-This is copied the same way as `wire` and `crypt`: the code the bot needs, owned here, never
-imported. It is the server's code path, not a re-implementation. The same packed format, the same
-in-place views and the same query functions give the same answers.
+This is copied the same way as `wire` and `crypt`: the code the bot needs, owned here until the bot
+adopts it from the server's shared module (D62; fatal10110/acis_golang#5656, SH5 #1143), the only
+server code it may import. It is the server's code path, not a re-implementation. The same packed
+format, the same in-place views and the same query functions give the same answers.
 
 **How the server holds geodata, and the bot copies it** (owner condition: never load it whole
 into memory):
@@ -1516,7 +1517,7 @@ Both were approved on 2026-11-21.
 
 | # | Decision | Answer |
 | --- | --- | --- |
-| D13 | Who finds a bot's route | The bot, on its own copy of the server's geodata. Every move it sends is a segment it checked with the copied `CanMove` and step chain; the server's pathfinder is never relied on. Geodata is never loaded whole into memory: it is packed offline and mapped read-only, with regions read in place, as the game server does (section 1) |
+| D13 | Who finds a bot's route | The bot, on the server's geodata (its own copy until it adopts the server's shared module, D62). Every move it sends is a segment it checked with the server's `CanMove` and step chain; the server's pathfinder is never relied on. Geodata is never loaded whole into memory: it is packed offline and mapped read-only, with regions read in place, as the game server does (section 1) |
 | D13a | Walking without geodata | Not supported: `farmer`, `support`, `town` and `merchant` need a fresh geodata cache and nav cache, as `town` and `merchant` already need `-datapack`. Today's legs are not kept as a fallback |
 
 ## Testing

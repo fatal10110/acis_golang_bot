@@ -4,7 +4,8 @@ Status: draft. Revised after five aspect reviews (feasibility, concurrency and s
 abuse, repo rules and scope, gameplay), the owner's answers of 2026-11-07, and three re-reviews
 (separate-repo feasibility, consistency, operations and abuse under D6). Extended on 2026-11-17 with
 the owner's decisions D9-D11 (milestone M6: run from the owner's machine, gameplay control panel
-with a local bot registry).
+with a local bot registry). Extended on 2026-12-09 with the owner's decisions D60-D74 (milestones
+M17 and M18: the composition plan, `docs/composition.md`).
 
 Code paths in this document (`internal/...`, `cmd/...`, `docs/...`, `ops/...`) refer to the server
 repository [fatal10110/acis_golang](https://github.com/fatal10110/acis_golang) unless they name this
@@ -31,6 +32,8 @@ repository.
 | M14 - Hardening and structure | #641 | #642-#661 (`docs/structure.md`, PRs HD1-HD6, RT1-RT2, BR1a-BR3, GM1-GM3, WR1, WP1-WP3, OP0, D45-D48; #661 is the backlog issue OP4; OP1, OP2 and BR1b open, not filed) |
 | M15 - Crafter market | #778 | #779-#799 (`docs/crafter-market.md`, PRs CM1-CM20 with CM8a/CM8b, 21 PRs, D52-D57) |
 | M16 - Demand hunts | #1053 | #1054-#1061 (DH1-DH8; the design is the epic's body, D59) |
+| M17 - Refactor what survives | #1081 | #1082, #1083, #1087, #1093, #1098, #1102, #1108, #1111, #1112, #1117, #1118, #1121, #1125, #1128, #1131, #1132, #1135, #1136, #1137, #1138, #1147 (`docs/composition.md`, phase 1, D60-D74) |
+| M18 - The new brain | #1150 | #1151, #1155, #1156, #1159, #1165-#1168 (`docs/composition.md`, phase 2) |
 
 
 Server-side prerequisites: fatal10110/acis_golang#4525, fatal10110/acis_golang#4526,
@@ -64,7 +67,7 @@ A plain-language summary of every decision below, with its reason, is in
 | D10 | How bots are run | A control panel on the owner's machine: bots are spawned one by one or in small batches, each with its own persona. Every bot created is stored locally, and the panel logs existing bots back in (on reconnect, on respawn, after its own restart) instead of creating new ones. Gameplay bots, not load testing |
 | D11 | Ban and security risk on the home run | Accepted by the owner: it is the owner's private server. M6 adds no ban or abuse handling beyond what the bots already have (login gate, credential breaker), and the panel is a local tool |
 | D12 | Panel page stack | React, TypeScript (strict), Vite and Tailwind, built from `web/` and embedded in the binary; Node is needed only to build the page (`make ui`, the CI `web` job, the release build), never by the Go jobs or at run time. Replaces the earlier plain-JavaScript, no-Node rule (owner, 2026-11-17, #106) |
-| D13 | Who finds a bot's route | The bot, on its own copy of the server's geodata: every move it sends is a segment it checked with the copied `CanMove` and step chain, and the server's pathfinder is never relied on. Geodata is never loaded whole into memory: it is packed offline and mapped read-only, with regions read in place, as the game server does. Walking personas need the geodata and nav caches; today's legs are not kept as a fallback (D13a). Owner, 2026-11-21. Design and delivery: `docs/navigation.md` |
+| D13 | Who finds a bot's route | The bot, on the server's geodata and movement code (its own copy of them until it adopts the server's shared module, D62): every move it sends is a segment it checked with the server's `CanMove` and step chain, and the server's pathfinder is never relied on. Geodata is never loaded whole into memory: it is packed offline and mapped read-only, with regions read in place, as the game server does. Walking personas need the geodata and nav caches; today's legs are not kept as a fallback (D13a). Owner, 2026-11-21; amended by D62. Design and delivery: `docs/navigation.md` |
 | D14 | Where D-grade and higher shots come from | A Dwarven crafter bot makes them for its clan through the clan warehouse (the clan crafter plan, M9). No spawned NPC sells them; until then the bots weigh weapons by whether their grade's shots can be had. Owner, 2026-11-21. Design: `docs/items.md` |
 | D15 | Class change | At the class master NPC 50000: free and quest-free under the shipped `ConfigClassMaster`, given a persistent spawn in the towns by fatal10110/acis_golang#5419. Bots pick a profession for their race and persona at 20 and 40, then draw dyes. Owner, 2026-11-21. Design: `docs/items.md` |
 | D16 | Supply trips | A farmer may leave its spot to restock in town (by Scroll of Escape, a walk or a gatekeeper); its spot is released and may be taken. Owner, 2026-11-21. Design: `docs/items.md` |
@@ -111,23 +114,43 @@ A plain-language summary of every decision below, with its reason, is in
 | D57 | Crafter market owner questions | `docs/crafter-market.md` approved; all 11 owner questions answered as recommended: a new `workshop` preset; hunting spells 30-60 min, town spells 20-40 min; products 90-120 % of reference, buy store 60-80 %, workshop fee 2 % (min 100), the workshop's own market buys at most at reference; `-workshop-budget` 5000000 per session; spare recipe scrolls sold; customers without a scroll only keep what they loot; targets up to whatever Create Item reaches; the scroll hand-over by trade to a board-paired workshop; a project's hold wins over a valuable; one place per town reserved for workshops (with `-stores-per-town` ≥ 2); one project at a time, `ProjectShare` 50 %, hunt weight 2, buying only once a capable workshop is known, abandoned after 7 days of play or when no longer an upgrade. Owner, 2026-11-29 |
 | D58 | Gear multisells | `docs/multisell.md` approved; all six owner questions answered as recommended: the shadow weapon lists and the 1001 dual sword upgrade now, the luxury crystal lists only once crystals have an M15 market price, the Mammon, Life Crystal, coupon, quest and castle lists out; a shadow weapon is rented only when no permanent weapon upgrade is affordable or within reach, at most one held, the replaced weapon kept and re-equipped at expiry, renewed at an errand visit only when the mana left is under the expected time to the next visit, never saved for, on by default for every class whose weapon type a list offers (persona default, D6); held crystals priced at their opportunity cost, missing ones at the M15 market price, no price no plan; a DUAL bot plans 1001 only when it holds Crystal D or a store lists it, and Crystal D joins the workshop's sell sessions (amends CM10 #789, tracked as #892; #636 un-deferred on 2026-12-01 once these sources existed); castle tax priced in from the shown list, the cheapest reachable NPC picked only when the errand's town choice is free; the work lands in M8 (#776), PRs MS1-MS6 (#886-#891) under epic #166. Owner, 2026-11-30 (#776 comment). Design: `docs/multisell.md` |
 | D59 | Demand hunts | Owner request 2026-12-03: a global demand system that organizes bot parties by the bots' demand (any demand: shots, recipes, materials, set pieces and other items), and sends them to hunt the specific monsters that fill it, even when those monsters are below the members' level. Lands as a new milestone, M16 - Demand hunts, epic #1053 (DH1-DH8, #1054-#1061). Amends D27: a demand party is formed and broken by D26 and D27 as they stand, but its spot may be below its band. A bot hunts an item only at a price a buyer posted (a workshop's want, bounded by its spendable adena; a customer's `pays`). In a bot party, a healer or buffer (or a member its party order marks a non-hitter) above a monster's level + 5 casts nothing offensive at it, so the party's drop share follows its hitters (server `HighestAttackerLevel`). The exp a demand hunt costs is bounded by `demand_hold` and `demand_cooldown`, not priced. Design: the epic's body |
+| D60 | How deep the composition work may go | The brain may be rewritten from scratch. This overturns the first non-goal of the composition plan's first version and, as an end state, `docs/structure.md`'s choice to keep the brain's shape. Owner, 2026-12-09. Design: `docs/composition.md` |
+| D61 | In what order | Two phases: a deep refactor first, then a complete rewrite built on it. Owner, 2026-12-09. Design: `docs/composition.md` |
+| D62 | Server code: shared or copied | Shared with the server instead of copied, also where the server has to be refactored for it. The bot imports the server only through its shared module (`github.com/fatal10110/acis_golang/shared`); each copy in the bot stays until that area is adopted. Amends D5's consequences (the copy list), D13 (its own copy of the geodata and of `CanMove`) and the rule of `CLAUDE.md` section 3 that forbade importing server packages. The bot stays its own module (D5) and plays through the real protocol, and the server is never special-cased for bots: a shared module changes where code lives, not what the server does for a bot. Owner, 2026-12-09. Design: `docs/composition.md` |
+| D63 | Timing against M16 (PQ6) | Everything waits: no PR of M17 or M18 starts before #1060 is closed, the steps that change no behavior included. GD1 (#1077) and FE4 (#1072) are M16's own work and go with M16. Owner, 2026-12-09. Design: `docs/composition.md` |
+| D64 | The milestones (PQ7) | M17 "Refactor what survives" for phase 1 and M18 "The new brain" for phase 2, with GD1 and FE4 under M16. Owner, 2026-12-09. Design: `docs/composition.md` |
+| D65 | What a death is worth, #980 (PQ1) | Fix the model's blind spot only (FE3a) and measure again. No price is set for a death. Owner, 2026-12-09. Design: `docs/composition.md` |
+| D66 | The shared table of what bots met at a spot, FE3b (PQ2) | Decided on FE3a's home run. If it is wanted then: behind a flag, in memory only. Owner, 2026-12-09. Design: `docs/composition.md` |
+| D67 | A generated attack order, RS2 (PQ5) | Decided on RS1's table of differences. Owner, 2026-12-09. Design: `docs/composition.md` |
+| D68 | How much of the suite before phase 2 (PQ8) | The kernel contracts and the hunter's features; each later feature gets its specs before it is rewritten. Looked at again when BT5's rate is known. Owner, 2026-12-09. Design: `docs/composition.md` |
+| D69 | Does phase 2 wait for a server issue (PQ9) | Yes: for fatal10110/acis_golang#5654 (formulas, stats, skill and item types) and fatal10110/acis_golang#5655 (datapack loaders), landed there and adopted here (SH3, SH4), so that no feature of the new brain is written on types that will change. Owner, 2026-12-09. Design: `docs/composition.md` |
+| D70 | Where the new brain lives (PQ10) | A package tree of its own, working name `internal/brain`, with the kept code's surface exported for it. Owner, 2026-12-09. Design: `docs/composition.md` |
+| D71 | A feature of the new brain (PQ14) | A package a feature, with the types of facts and events in one package below them. Where two features call each other and no fact or event fits, a small interface with one implementation, wired by the kernel. Amends `CLAUDE.md` section 3, "interfaces only at a second implementation or a real test seam", for this one case. Owner, 2026-12-09. Design: `docs/composition.md` |
+| D72 | Feature work while two brains exist (PQ11) | It pauses once the feature groups are being rebuilt, until the presets have switched. Bugs are still fixed. Owner, 2026-12-09. Design: `docs/composition.md` |
+| D73 | The hunter at home (PQ12) | Yes, as a trial: a handful of fresh characters for a stated number of hours, in place of preset bots, in a run that judges nothing else. Owner, 2026-12-09. Design: `docs/composition.md` |
+| D74 | How the presets' switch is judged (PQ13) | The margin is the 90th percentile of the difference between random halves of a present-brain run. Owner, 2026-12-09. Design: `docs/composition.md` |
 
 ## Consequences of a separate repository (D5)
 
-Go forbids importing `github.com/fatal10110/acis_golang/internal/...` from another module, so the bot
-repository owns:
+Go forbids importing `github.com/fatal10110/acis_golang/internal/...` from another module. What the
+bot needs from the server is therefore shared through a nested module of the server repository,
+`github.com/fatal10110/acis_golang/shared` (D62), and that module is the only server code
+the bot may import. It fills area by area (fatal10110/acis_golang#5652 to
+fatal10110/acis_golang#5657), and the bot adopts each area in a PR of its own (SH1 to SH6, #1138;
+`composition.md` section 7). Until an area is adopted, the bot repository owns its copy of it:
 
 - framing, string and integer codecs (from `internal/commons/wire`, about 590 lines);
 - client-side login crypt: Blowfish, Init decrypt and un-XOR, RSA modulus unscramble (from
   `internal/commons/crypt` and `internal/loginserver/crypt`, about 480 lines);
 - the game cipher (from `internal/gameserver/network/cipher`, 86 lines);
-- opcode constants, redeclared locally (today `internal/botclient` pulls about 70 server packages
+- opcode constants, redeclared locally (at PR0 `internal/botclient` pulled about 70 server packages
   only for about 60 opcode constants);
 - packet decoders and encoders, starting from `internal/botclient` (about 1.3k lines);
-- minimal datapack readers for the fields bots use.
+- minimal datapack readers for the fields bots use;
+- the geodata code (D13, `navigation.md`) and the stat formulas (`internal/charmodel`), added since.
 
-PR0 is about 2.5k lines of copied non-test code with `golang.org/x/crypto` as the only external
-dependency. Tests that today use the server-side halves (`NewLoginKeyPair`, `NewLoginCrypt`) as
+PR0 was about 2.5k lines of copied non-test code with `golang.org/x/crypto` as the only external
+dependency. Tests that use the server-side halves (`NewLoginKeyPair`, `NewLoginCrypt`) as
 oracles get those halves copied as test helpers, or frozen vectors. The code is the owner's and
 acis_golang has no license file. `cmd/botswarm` stays in acis_golang for #260 and is not extended.
 
@@ -143,7 +166,7 @@ boots the servers.
 
 | Item | Scope |
 | --- | --- |
-| P1 (fatal10110/acis_golang#4525) | Publish a gameserver/loginserver image to GHCR per `main` commit |
+| P1 (fatal10110/acis_golang#4525, closed as not planned on 2026-11-17) | No image per `main` commit. The e2e stack runs a pinned server release, its binaries and datapack: the harness downloads the release and verifies its checksums (#5). `go.mod` will pin the shared module at that release's commit (SH7, #1145) |
 | P2 (fatal10110/acis_golang#4526) | Non-interactive gameserver registration for compose |
 | P3 (fatal10110/acis_golang#4527) | Config bundle that does not need the Java tree |
 | P4 (fatal10110/acis_golang#4528) | A small geodata subset (2-3 test regions) as a CI artifact; `geoengine.properties` lists only those regions |
@@ -289,12 +312,13 @@ persona's role by class (below) and the M8 build table (`docs/items.md` section 
 `-persona`, the panel's first preset and the imported bots' preset (D21, S9 #331); the panel pins a
 bot's branch (D22, `POST /api/bots/{account}/branch`) and shows its build beside its class.
 
-**Walking, every persona** (D13, M7, `docs/navigation.md`): a bot finds its own routes on its copy
-of the server's geodata and sends only segments it checked with the copied `CanMove` and step
-chain, from standstill. Reachability is the nav hierarchy's: a destination in the bot's SCC is
-walked to, one only one-way-out ground leads to is taken as a drop by a follower alone, and one
-it cannot reach is not tried. NPCs, monsters and drops are approached on stand points (talk, melee,
-pick-up, ranged). A server answer that differs from the check (a blocked stop, a desync) replans,
+**Walking, every persona** (D13, M7, `docs/navigation.md`): a bot finds its own routes on the
+server's geodata (its own copy until it adopts the server's shared module, D62) and sends only
+segments it checked with the server's `CanMove` and step chain, from standstill. Reachability is the
+nav hierarchy's: a destination in the bot's SCC is walked to, one only one-way-out ground leads to
+is taken as a drop by a follower alone, and one it cannot reach is not tried. NPCs, monsters and
+drops are approached on stand points (talk, melee, pick-up, ranged). A server answer that differs
+from the check (a blocked stop, a desync) replans,
 and repeated ones end the walk unreachable for a minute instead of looping; a door the bot sees
 change replans its route. `/unstuck` is used only on isolated ground, which reaches no SCC;
 sidesteps, detours, hops and the hour-long spot avoid are gone. The live scenarios hold

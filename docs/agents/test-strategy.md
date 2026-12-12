@@ -13,7 +13,8 @@ Table-driven, no shared fixtures, no network, no wall clock, no build tags.
   fixture test asserts the decoder consumes exactly `len(payload)` and that the fields are sane;
   ids, coordinates and times vary between recordings, so do not pin them.
 - **Crypt.** Fixed vectors. Where the server-side half is the natural oracle (login key pair,
-  login crypt), copy it as a test helper or freeze its output as vectors; never import the server.
+  login crypt), copy it as a test helper or freeze its output as vectors. The only server code a
+  test may import is the server's shared module (D62).
 - **Brain.** Events and an injected clock in, packets out: build the world model from events,
   advance the clock, assert the packets the bot sends and the state it ends in. One table row per
   rule of the decision list.
@@ -27,8 +28,8 @@ Table-driven, no shared fixtures, no network, no wall clock, no build tags.
 ## Tier 2: e2e scenarios (local and nightly, not gated by PR CI)
 
 Real bots against a real server: the live server (`docs/e2e-live.md`, #107) today, the published
-server stack (server image, non-interactive registration, config bundle, geodata subset: the
-plan's server prerequisites P1-P4, #5) once it exists, both through the same harness.
+server stack (a pinned server release, non-interactive registration, config bundle, geodata subset:
+the plan's server prerequisites P1-P4, #5) once it exists, both through the same harness.
 
 - **Harness.** Package `internal/e2e`: the target (`e2e.Live`), its safety envelope (the bot's
   login gate and credential breaker, at most 4 e2e characters of a scenario online and 2

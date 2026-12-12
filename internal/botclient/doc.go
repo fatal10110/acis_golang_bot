@@ -12,5 +12,6 @@
 // docs/architecture.md maps them to their files.
 //
 // The wire codecs live in botwire; opcode constants are redeclared there
-// from the acis_golang server, which the bot never imports.
+// from the acis_golang server until the bot imports them from the server's
+// shared module, the only server code it may import.
 package botclient
