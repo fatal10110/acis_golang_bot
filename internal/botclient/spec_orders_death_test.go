@@ -12,7 +12,6 @@ import (
 
 	"github.com/fatal10110/acis_golang_bot/internal/botclient"
 	"github.com/fatal10110/acis_golang_bot/internal/botmetrics"
-	"github.com/fatal10110/acis_golang_bot/internal/botwire"
 	"github.com/fatal10110/acis_golang_bot/internal/datapack"
 )
 
@@ -142,22 +141,28 @@ func TestSpecOrderDeathLogBeforeApply(t *testing.T) {
 
 // Features: repeated-death breaker, farming.
 //
-// The breaker keeps the bot off the monster that killed it, which it reads
-// from the attackers the Die clears.
+// The breaker keeps the bot off the spot it died at. It records the death
+// from the state before the Die: after it the bot is dead already and its
+// attackers are gone.
 func TestSpecOrderDeathBreakerBeforeApply(t *testing.T) {
-	cfg := specConfig()
-	cfg.Persona.Spots.DeathRun = 1
-	s := newSpec(t, cfg)
-	s.enter(me(0, 20, 0))
-	s.settle()
-	s.feed(monster(firstWolf, 20001, botclient.Point{X: 30}))
-	s.feed(hitBy(firstWolf)...)
-	s.feed(selfDie)
-	s.feed(botclient.Revive{ObjectID: selfID}, vitals(100, 100))
-	for _, p := range s.framesFor(time.Minute) {
-		if c, ok := p.(botwire.ClientAction); ok && c.ObjectID == firstWolf {
-			t.Fatal("attacked the monster that killed it")
-		}
+	for _, tt := range []struct {
+		name    string
+		run     int
+		returns bool
+	}{{name: "no breaker", returns: true}, {name: "breaker", run: 1}} {
+		t.Run(tt.name, func(t *testing.T) {
+			cfg := specConfig()
+			// No spot is avoided for the death alone, so the breaker is
+			// what keeps the bot away.
+			cfg.Persona.Spots.DeathRun, cfg.Persona.Spots.DeathPenalty, cfg.Persona.Spots.DeathAvoid = tt.run, 0, 0
+			s := farming(t, cfg, newSpec)
+			s.feed(selfDie)
+			s.feed(botclient.Revive{ObjectID: selfID}, vitals(100, 100))
+			s.feed(monster(firstWolf, 20001, botclient.Point{X: 30}))
+			if got := actsOn(s.framesFor(5*time.Minute), firstWolf); got != tt.returns {
+				t.Fatalf("back to farming the spot it died at: %v, want %v", got, tt.returns)
+			}
+		})
 	}
 }
 

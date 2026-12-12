@@ -2,6 +2,7 @@ package botclient
 
 import (
 	"log/slog"
+	"testing"
 	"time"
 
 	"github.com/fatal10110/acis_golang_bot/internal/datapack"
@@ -73,3 +74,32 @@ func (c *PartyClaims) CallFare(name string, receiver int32, leader string, amoun
 
 // Purse is the adena the carried bot name published to its leader.
 func (c *PartyClaims) Purse(name string) (int64, bool) { return c.purse(name) }
+
+// FixtureHunt is the persona and the game data of a bot that hunts: its PvP
+// modes, and the class templates the fight estimate takes.
+func FixtureHunt(tb testing.TB) (PvPPolicy, *TravelMap) {
+	b := huntBrain(tb.(*testing.T))
+	return b.persona.PvP, b.cfg.Travel
+}
+
+// FixtureGateTrip is the ground, the game data and the spots of a supply
+// trip only a gatekeeper makes (supplytrip_gatekeeper_test.go): a spot at
+// GateFrom, across a wall from its nearest town.
+func FixtureGateTrip(tb testing.TB) (*Nav, *TravelMap, *SpotRegistry) {
+	b := newGateTripBrain(tb.(*testing.T), 0)
+	return splitNav(tb), b.cfg.Travel, NewSpotRegistry([]datapack.Spot{testSpot("s", gateFrom.X, 0, 3, 6, 9)}, 1)
+}
+
+// The places and the gatekeeper of FixtureGateTrip.
+var GateFrom = gateFrom
+
+const (
+	GateNPC            = townGK
+	LesserPotion int32 = lesserHealingPotion
+)
+
+// GatekeeperPage and GatekeeperList are a gatekeeper's chat page and its
+// teleport list with the destination index.
+func GatekeeperPage(obj int32) string { return gkPage(obj) }
+
+func GatekeeperList(obj int32, index int) string { return gkList(obj, index) }
