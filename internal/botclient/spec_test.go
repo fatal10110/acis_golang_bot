@@ -29,6 +29,8 @@ type spec struct {
 	d    *botclient.Driver
 	now  time.Time
 	sent []botclient.Sent
+	// broke takes a frame that breaks a pacing limit; it fails the spec.
+	broke func(error)
 }
 
 // specConfig is the brain configuration the specs start from: the default
@@ -39,16 +41,16 @@ func specConfig() botclient.BrainConfig {
 	return botclient.BrainConfig{Persona: p}
 }
 
-// newSpec builds the suite's driver. It is the one place that knows how a
-// brain is built, and where a check over every frame of the suite is
-// installed (Driver.Observe).
+// newSpec builds the suite's driver over the brain the bot plays with.
 func newSpec(t *testing.T, cfg botclient.BrainConfig) *spec {
 	t.Helper()
 	return newSpecOf(t, cfg, botclient.NewBrain)
 }
 
 // newSpecOf is newSpec over a brain that build builds: for a spec that holds
-// on to the brain or stands between it and its sender.
+// on to the brain or stands between it and its sender. It is the one place
+// that makes a spec's driver, and so where the checks over every frame of the
+// suite are installed: the pacing limits (botclient.Limits).
 func newSpecOf(t *testing.T, cfg botclient.BrainConfig, build botclient.BrainFunc) *spec {
 	t.Helper()
 	rng := rand.New(rand.NewPCG(1, 2))
@@ -56,11 +58,23 @@ func newSpecOf(t *testing.T, cfg botclient.BrainConfig, build botclient.BrainFun
 	if err != nil {
 		t.Fatal(err)
 	}
-	d, err := botclient.NewDriver(botclient.SessionConfig{}, "bot1", botclient.BotConfig{Character: ch, Brain: cfg}, rng, specStart, build)
+	s := &spec{t: t, now: specStart, broke: func(err error) { t.Helper(); t.Error(err) }}
+	var limits botclient.Limits
+	s.d, err = botclient.NewDriver(botclient.SessionConfig{}, "bot1", botclient.BotConfig{Character: ch, Brain: cfg}, rng, specStart,
+		func(w *botclient.World, q *botclient.Events, out botclient.Sender, clock botclient.Clock, cfg botclient.BrainConfig) *botclient.Brain {
+			// Every session starts its limits over, as it does its pacer.
+			limits.Start(clock.Now())
+			return build(w, q, out, clock, cfg)
+		})
 	if err != nil {
 		t.Fatal(err)
 	}
-	return &spec{t: t, d: d, now: specStart}
+	s.d.Observe(func(f botclient.Sent) {
+		if err := limits.Check(f); err != nil {
+			s.broke(err)
+		}
+	})
+	return s
 }
 
 // enter starts the session with the burst.
