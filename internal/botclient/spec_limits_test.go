@@ -23,6 +23,27 @@ func TestSpecKeepalive(t *testing.T) {
 	}
 }
 
+// TestSpecSiegeListsKeepTheBypassGate: a bot in a siege asks the castles'
+// lists one after the other through the bypass gate. Here it is prompted to
+// decide again 400 ms after each request, inside the gate, and the request
+// still waits: the check fails the spec if two go out that close.
+func TestSpecSiegeListsKeepTheBypassGate(t *testing.T) {
+	cfg := specConfig()
+	cfg.Persona.PvP.Siege = true
+	cfg.Travel = &botclient.TravelMap{}
+	cfg.ReactMin, cfg.ReactMax = 400*time.Millisecond, 400*time.Millisecond
+	s := newSpec(t, cfg)
+	self := me(0, 40, 0)
+	s.enter(self)
+	// The siege state comes with the bot's own info.
+	self.Relation = botwire.UserRelationSiegeAttacker
+	s.feed(self)
+	for castle := int32(1); castle <= 9; castle++ {
+		s.want(5*time.Second, "siege", botwire.ClientRequestSiegeAttackerList{CastleID: castle})
+		s.feed(vitals(100-castle, 100))
+	}
+}
+
 // TestSpecLimitsCatch: a spec whose frames break a limit fails. The brain's
 // pacer lets no such frames out, so the spec writes them to the brain's sender
 // itself.
