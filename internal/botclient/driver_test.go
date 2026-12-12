@@ -60,6 +60,7 @@ type Driver struct {
 
 	offSchedule bool
 	sent        []Sent
+	observe     func(Sent)
 }
 
 // NewDriver takes what NewBot takes (the bot never logs in, so no password),
@@ -84,6 +85,12 @@ func NewDriver(cfg SessionConfig, account string, bot BotConfig, rng *rand.Rand,
 	}
 	return &Driver{bot: b, clock: clock, build: brain}, nil
 }
+
+// Observe sets f to see every frame as the brain writes it, the one in Sent
+// and at the same instant: the hook of the checks that hold over a whole
+// suite, the limits check first (docs/composition.md section 1, BT4). f must
+// not call the driver.
+func (d *Driver) Observe(f func(Sent)) { d.observe = f }
 
 // Bot is the driver's bot, for Command, Inspect and Status.
 func (d *Driver) Bot() *Bot { return d.bot }
@@ -345,6 +352,10 @@ func (s driverSender) Send(p []byte) error {
 		f.Rule = d.brain.decided
 	}
 	d.sent = append(d.sent, f)
+	if d.observe != nil {
+		f.Frame = slices.Clone(f.Frame)
+		d.observe(f)
+	}
 	return nil
 }
 
