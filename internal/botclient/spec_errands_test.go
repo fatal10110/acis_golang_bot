@@ -1,0 +1,706 @@
+package botclient_test
+
+import (
+	"bytes"
+	"reflect"
+	"slices"
+	"testing"
+	"time"
+
+	"github.com/fatal10110/acis_golang_bot/internal/botclient"
+	"github.com/fatal10110/acis_golang_bot/internal/botwire"
+	"github.com/fatal10110/acis_golang_bot/internal/datapack"
+)
+
+// The tables of what an errand under way blocks (docs/composition.md section 1,
+// BT4), one a question, a row for an errand in each of its states. The bot
+// keeps seven hand-kept lists of "is an errand running" (F4), and a row
+// records what the bot does today: where the answers of two rows or two
+// questions disagree, the difference is the owner's question on #1092 and no
+// part of the spec settles it. A feature's spec set adds its errands' rows.
+
+// errandRow is an errand in one of its states.
+type errandRow struct {
+	name string
+	// config is the brain configuration of the errand's history.
+	config func(t *testing.T) botclient.BrainConfig
+	// reach plays a bot of cfg into the state, leader in sight and in no
+	// party with it.
+	reach func(t *testing.T, cfg botclient.BrainConfig) *spec
+}
+
+// trainerRow is the trainer errand stopped after steps of its history.
+func trainerRow(name string, steps int) errandRow {
+	return errandRow{
+		name:   name,
+		config: func(*testing.T) botclient.BrainConfig { return trainerConfig() },
+		reach: func(t *testing.T, cfg botclient.BrainConfig) *spec {
+			t.Helper()
+			s := newSpec(t, cfg)
+			s.meetsTrainer(leader)
+			heal := botwire.ClientSkillRequest{Op: botwire.OpGameRequestAcquireSkillInfo, ID: botclient.SkillHeal, Level: 1}
+			play := []func(){
+				s.selectsTrainer,
+				s.talksToTrainer,
+				func() {
+					s.feed(trainerPage)
+					s.want(10*time.Second, "train", botwire.ClientRequestBypassToServer{Command: skillList})
+				},
+				func() {
+					s.feed(trainerList)
+					s.want(10*time.Second, "train", heal) // asks the cost
+				},
+				func() {
+					s.feed(trainerCost)
+					heal.Op = botwire.OpGameRequestAcquireSkill
+					s.want(10*time.Second, "train", heal) // learns it
+				},
+			}
+			for _, step := range play[:steps] {
+				step()
+			}
+			return s
+		},
+	}
+}
+
+// The trainer's answers of trainerRow's history after its first page.
+var (
+	trainerList = botclient.AcquireSkillList{Skills: []botclient.AcquirableSkill{{ID: botclient.SkillHeal, Level: 1, Cost: 160}}}
+	trainerCost = botclient.AcquireSkillInfo{ID: botclient.SkillHeal, Level: 1, Cost: 160}
+)
+
+// supplyRow is a supply trip that takes a gatekeeper, stopped by play.
+func supplyRow(name string, play func(s *spec)) errandRow {
+	return errandRow{
+		name:   name,
+		config: supplyConfig,
+		reach: func(t *testing.T, cfg botclient.BrainConfig) *spec {
+			t.Helper()
+			s := newSpec(t, cfg)
+			s.runsOutOfPotions(leader)
+			play(s)
+			return s
+		},
+	}
+}
+
+// The rows: no errand, then each errand in each state a history here reaches.
+var (
+	noErrand = errandRow{
+		name:   "no errand",
+		config: func(*testing.T) botclient.BrainConfig { return trainerConfig() },
+		reach: func(t *testing.T, cfg botclient.BrainConfig) *spec {
+			t.Helper()
+			s := newSpec(t, cfg)
+			s.enter(me(botclient.ClassHumanMystic, 15, 200), leader)
+			return s
+		},
+	}
+	trainerSelecting = trainerRow("trainer: selecting it", 1)
+	trainerTalking   = trainerRow("trainer: awaiting its page", 2)
+	trainerListing   = trainerRow("trainer: awaiting the skill list", 3)
+	trainerCosting   = trainerRow("trainer: awaiting a skill's cost", 4)
+	trainerLearning  = trainerRow("trainer: learning a skill", 5)
+	supplyWalking    = supplyRow("supply trip: walking to the gatekeeper", func(s *spec) {
+		s.until(time.Minute, botwire.ClientMoveBackwardToLocation{})
+	})
+	supplyAtGate  = supplyRow("supply trip: at the gatekeeper", (*spec).asksGatekeeperList)
+	supplyLeaving = supplyRow("supply trip: the destination asked", func(s *spec) {
+		s.asksGatekeeperList()
+		s.asksGatekeeperTown()
+	})
+	storeOpening = errandRow{
+		name: "private store: opening",
+		config: func(*testing.T) botclient.BrainConfig {
+			cfg := specConfig()
+			cfg.Persona.Store.Budget, cfg.Persona.Store.MinMarkup, cfg.Persona.Store.MaxMarkup = 1000, 140, 140
+			cfg.Travel, cfg.Stores = botclient.SessionStoreTravel(), botclient.NewStoreRegistry([]botclient.Point{{}}, nil, 5, 150)
+			return cfg
+		},
+		reach: func(t *testing.T, cfg botclient.BrainConfig) *spec {
+			t.Helper()
+			s := newSpec(t, cfg)
+			s.enter(me(0, 10, 0), leader, botclient.ItemList{Items: botclient.SessionStoreGoods()})
+			for range 60 {
+				if cfg.Stores.Open() != 0 {
+					return s
+				}
+				s.rulesFor(time.Second)
+			}
+			t.Fatal("no store opened")
+			return nil
+		},
+	}
+)
+
+// volunteering makes a bot that would take both kinds of invitation: a
+// support healer that volunteers for party match rooms.
+func volunteering(cfg *botclient.BrainConfig) {
+	cfg.Persona.Role = botclient.RoleSupport
+	cfg.Persona.Rooms.Join = true
+	botclient.NewPartyClaims().Apply(cfg)
+}
+
+// Features: errands, trainer, supply trip, private store, party prompts, party
+// match rooms.
+//
+// (a) Does a bot on the errand accept a party invitation? A direct invitation
+// is answered by the persona on every errand (no errand list is read); an
+// invitation into a party match room is declined on every errand (onErrand).
+// Owner question 1 on #1092.
+func TestSpecErrandPartyInvitation(t *testing.T) {
+	for _, tc := range []struct {
+		row         errandRow
+		party, room bool
+	}{
+		{noErrand, true, true},
+		{trainerSelecting, true, false},
+		{trainerTalking, true, false},
+		{trainerListing, true, false},
+		{trainerCosting, true, false},
+		{trainerLearning, true, false},
+		{supplyWalking, true, false},
+		{supplyAtGate, true, false},
+		{supplyLeaving, true, false},
+		{storeOpening, true, false},
+	} {
+		t.Run(tc.row.name, func(t *testing.T) {
+			reach := func() *spec {
+				cfg := tc.row.config(t)
+				volunteering(&cfg)
+				return tc.row.reach(t, cfg)
+			}
+			s := reach()
+			s.feed(botclient.AskJoinParty{Requester: leaderName})
+			got := s.heard(10*time.Second, botwire.ClientRequestAnswerJoinParty{})
+			if want := (botwire.ClientRequestAnswerJoinParty{Accept: tc.party}); got != want {
+				t.Errorf("party invitation answered %+v, want %+v", got, want)
+			}
+			s = reach()
+			s.feed(botclient.ExAskJoinPartyRoom{Requester: leaderName})
+			got = s.heard(20*time.Second, botwire.ClientAnswerJoinPartyRoom{})
+			if want := (botwire.ClientAnswerJoinPartyRoom{Accept: tc.room}); got != want {
+				t.Errorf("room invitation answered %+v, want %+v", got, want)
+			}
+		})
+	}
+}
+
+// Features: errands, trainer, supply trip, private store, trade.
+//
+// (b) Does a bot on the errand answer a trade? As with none: no errand list is
+// read, and a partner the persona exempts is accepted in every state. Owner
+// question 2 on #1092. An opening store is no row: the server delivers no
+// trade request to a bot managing a store or in store mode
+// (network/trade.go handleTradeRequest).
+func TestSpecErrandTradeRequest(t *testing.T) {
+	for _, tc := range []struct {
+		row    errandRow
+		accept bool
+	}{
+		{noErrand, true},
+		{trainerSelecting, true},
+		{trainerTalking, true},
+		{trainerListing, true},
+		{trainerCosting, true},
+		{trainerLearning, true},
+		{supplyWalking, true},
+		{supplyAtGate, true},
+		{supplyLeaving, true},
+	} {
+		t.Run(tc.row.name, func(t *testing.T) {
+			cfg := tc.row.config(t)
+			cfg.Persona.Trade.Exempt = func(*botclient.World, int32) bool { return true }
+			s := tc.row.reach(t, cfg)
+			s.feed(botclient.SendTradeRequest{SenderID: leaderID})
+			got := s.until(10*time.Second, botwire.ClientAnswerTradeRequest{})
+			if want := (botwire.ClientAnswerTradeRequest{Accept: tc.accept}); got != want {
+				t.Errorf("trade request answered %+v, want %+v", got, want)
+			}
+		})
+	}
+}
+
+// Features: errands, trainer, supply trip, private store, status.
+//
+// (c) Does the status report the errand? The trainer visit and the supply trip
+// are reported; a store opening, an errand for the other lists, is not. Owner
+// question 3 on #1092.
+func TestSpecErrandStatus(t *testing.T) {
+	for _, tc := range []struct {
+		row    errandRow
+		errand string
+	}{
+		{noErrand, ""},
+		{trainerSelecting, "train"},
+		{trainerTalking, "train"},
+		{trainerListing, "train"},
+		{trainerCosting, "train"},
+		{trainerLearning, "train"},
+		{supplyWalking, "supply"},
+		{supplyAtGate, "supply"},
+		{supplyLeaving, "supply"},
+		{storeOpening, ""},
+	} {
+		t.Run(tc.row.name, func(t *testing.T) {
+			s := tc.row.reach(t, tc.row.config(t))
+			s.rulesFor(1500 * time.Millisecond) // a status is published once a second
+			if got := s.d.Bot().Status().Errand; got != tc.errand {
+				t.Errorf("Status().Errand = %q, want %q", got, tc.errand)
+			}
+		})
+	}
+}
+
+// Features: errands, trainer, supply trip, player's party.
+//
+// (d) Does a bot on the errand hold its party in town? A member of a player's
+// party, its leader farther off in the same town, walks after the leader
+// (rule "follow") only with no errand: the errand's rule keeps the turn, and
+// where it yields it, "follow" holds no slot (townErrand). The rows are the
+// states in which the bot stands in the town: the supply trip still walking
+// to it is not one. The private store is no row here or below: no history
+// here has a led member open one.
+func TestSpecErrandHoldsInTown(t *testing.T) {
+	for _, tc := range []struct {
+		row     errandRow
+		leader  int32 // where the leader stands on the X axis
+		follows bool
+	}{
+		{noErrand, 600, true},
+		{trainerSelecting, 600, false},
+		{trainerTalking, 600, false},
+		{trainerListing, 600, false},
+		{trainerCosting, 600, false},
+		{trainerLearning, 600, false},
+		{supplyAtGate, 1400, false},
+		{supplyLeaving, 1400, false},
+	} {
+		t.Run(tc.row.name, func(t *testing.T) {
+			s := tc.row.asMember(t, botclient.Point{X: tc.leader})
+			if got := s.rulesFor(4 * time.Second)["follow"] > 0; got != tc.follows {
+				t.Errorf("walked after its leader = %v, want %v", got, tc.follows)
+			}
+		})
+	}
+}
+
+// Features: errands, trainer, supply trip, player's party.
+//
+// (e) Does a bot on the errand drop it when the party calls? A member of a
+// player's party whose leader leaves the town drops its trainer visit, at
+// once while it selects the trainer and else after the step in flight; it
+// goes on with its supply trip (dropTownErrands names no supply trip). Owner
+// question 4 on #1092. With the leader staying, every row still reports its
+// errand at the same moments.
+func TestSpecErrandPartyCall(t *testing.T) {
+	const soon = 3 * time.Second
+	for _, tc := range []struct {
+		row errandRow
+		// town is the X of the leader before it leaves; late is a moment the
+		// errand with the leader staying still runs at.
+		town int32
+		late time.Duration
+		// errand is Status().Errand with the leader staying; atSoon and atLate
+		// after it left.
+		errand, atSoon, atLate string
+	}{
+		{trainerSelecting, 50, soon, "train", "", ""},
+		{trainerTalking, 50, 30 * time.Second, "train", "train", ""},
+		{trainerListing, 50, 30 * time.Second, "train", "train", ""},
+		{trainerCosting, 50, 30 * time.Second, "train", "train", ""},
+		{trainerLearning, 50, 30 * time.Second, "train", "train", ""},
+		{supplyAtGate, 1950, 30 * time.Second, "supply", "supply", "supply"},
+		{supplyLeaving, 1950, 5 * time.Second, "supply", "supply", "supply"},
+	} {
+		t.Run(tc.row.name, func(t *testing.T) {
+			errand := func(leaves bool) (atSoon, atLate string) {
+				s := tc.row.asMember(t, botclient.Point{X: tc.town})
+				if leaves {
+					away := botclient.Point{X: 40000}
+					s.feed(botclient.MoveToLocation{ObjectID: leaderID, Origin: away, Dest: away})
+				}
+				s.rulesFor(soon)
+				atSoon = s.d.Bot().Status().Errand
+				s.rulesFor(tc.late - soon)
+				return atSoon, s.d.Bot().Status().Errand
+			}
+			if atSoon, atLate := errand(false); atSoon != tc.errand || atLate != tc.errand {
+				t.Fatalf("leader staying: errand %q then %q, want %q", atSoon, atLate, tc.errand)
+			}
+			if atSoon, atLate := errand(true); atSoon != tc.atSoon || atLate != tc.atLate {
+				t.Errorf("leader gone: errand %q then %q, want %q then %q", atSoon, atLate, tc.atSoon, tc.atLate)
+			}
+		})
+	}
+}
+
+// asMember reaches the row's state with navigation and then takes the
+// leader's invitation, the leader standing at at.
+func (r errandRow) asMember(t *testing.T, at botclient.Point) *spec {
+	t.Helper()
+	cfg := r.config(t)
+	if cfg.Nav == nil {
+		cfg.Nav = botclient.FixtureNav(t) // a member walks after its leader
+	}
+	s := r.reach(t, cfg)
+	s.joins(at)
+	return s
+}
+
+// heard plays s on to the next frame of want's type and fails the spec when
+// none comes within the bound. It passes over the frames the suite has no
+// decoder for, which some histories of these tables write.
+func (s *spec) heard(within time.Duration, want botwire.ClientPacket) botwire.ClientPacket {
+	s.t.Helper()
+	deadline := s.now.Add(within)
+	for {
+		for len(s.sent) > 0 {
+			f := s.sent[0]
+			s.sent = s.sent[1:]
+			if p, err := botwire.DecodeClientPacket(f.Frame); err == nil && reflect.TypeOf(p) == reflect.TypeOf(want) {
+				return p
+			}
+		}
+		due := s.d.Due()
+		if due.IsZero() || due.After(deadline) {
+			s.t.Fatalf("no %T within %s", want, within)
+		}
+		s.now = due
+		if _, err := s.d.Wake(due); err != nil {
+			s.t.Fatalf("wake: %v", err)
+		}
+		s.sent = append(s.sent, s.d.Sent()...)
+	}
+}
+
+// joins puts s in the party of the player leader, who stands at at.
+func (s *spec) joins(at botclient.Point) {
+	s.t.Helper()
+	s.feed(botclient.AskJoinParty{Requester: leaderName})
+	s.until(10*time.Second, botwire.ClientRequestAnswerJoinParty{})
+	s.feed(botclient.PartySmallWindowAll{LeaderID: leaderID, Members: []botclient.PartyMember{leaderRow}},
+		botclient.MoveToLocation{ObjectID: leaderID, Origin: at, Dest: at})
+}
+
+// played plays s on for d and returns every frame written, undecoded: some
+// histories of these tables write frames the suite has no decoder for.
+func (s *spec) played(d time.Duration) []botclient.Sent {
+	s.t.Helper()
+	sent, err := s.d.PlayUntil(s.now.Add(d))
+	if err != nil {
+		s.t.Fatalf("play: %v", err)
+	}
+	s.now = s.now.Add(d)
+	sent = append(s.sent, sent...)
+	s.sent = nil
+	return sent
+}
+
+// rulesFor plays s on for d and counts the frames by the rule that wrote them.
+func (s *spec) rulesFor(d time.Duration) map[string]int {
+	s.t.Helper()
+	rules := make(map[string]int)
+	for _, f := range s.played(d) {
+		rules[f.Rule]++
+	}
+	return rules
+}
+
+// The exclusive states: a duel, a private store and a bot party each stop
+// other features. One table a state says what a bot in it still does and no
+// longer does, each on the same deeds. A free bot does every deed but where
+// its row says otherwise, so a deed a state stops is one the history can show.
+
+// The other player of the deeds, and what they feed.
+const (
+	strangerID   int32 = 0x10000003
+	strangerName       = "Stranger"
+	wolfID       int32 = 0x20000001
+	potionID     int32 = 0x30000001
+	dropID       int32 = 0x30000002
+)
+
+// deed is one thing a bot does on a stimulus.
+type deed struct {
+	name string
+	// config changes the brain configuration of stateConfig, nil for none.
+	config func(cfg *botclient.BrainConfig)
+	// done feeds the stimulus and reports whether the bot did the deed.
+	done func(s *spec) bool
+	// free is whether a bot in no exclusive state does it.
+	free bool
+}
+
+// stateConfig is a bot that would do every deed: it has a trainer to visit,
+// takes duels and clan invitations, exempts a trade partner and replies to a
+// whisper.
+func stateConfig(t *testing.T) botclient.BrainConfig {
+	cfg := trainerConfig()
+	cfg.Nav = botclient.FixtureNav(t)
+	cfg.Persona.PvP.Duels = true
+	cfg.Persona.JoinClan = func(*botclient.World, string, string, time.Time) bool { return true }
+	cfg.Persona.Trade.Exempt = func(*botclient.World, int32) bool { return true }
+	cfg.Persona.Chat.Replies = []string{"hi"}
+	return cfg
+}
+
+// attacked is a monster beside the bot, slower than it, hitting it, the
+// bot's HP at hp.
+func attacked(hp int32) []botclient.Event {
+	wolf := monster(wolfID, 20001, botclient.Point{X: 30})
+	wolf.RunSpeed = 50
+	return append([]botclient.Event{wolf}, append(hitBy(wolfID), vitals(hp, 100))...)
+}
+
+// does plays s on for d and reports whether it wrote a frame match takes.
+func (s *spec) does(d time.Duration, match func(rule string, p botwire.ClientPacket) bool) bool {
+	s.t.Helper()
+	for _, f := range s.played(d) {
+		if p, err := botwire.DecodeClientPacket(f.Frame); err == nil && match(f.Rule, p) {
+			return true
+		}
+	}
+	return false
+}
+
+// says is does of the one frame want.
+func (s *spec) says(d time.Duration, want botwire.ClientPacket) bool {
+	s.t.Helper()
+	return s.does(d, func(_ string, p botwire.ClientPacket) bool { return reflect.DeepEqual(p, want) })
+}
+
+// deeds are the rows of the state tables.
+var deeds = []deed{
+	{name: "takes a party invitation", free: true, done: func(s *spec) bool {
+		s.feed(botclient.AskJoinParty{Requester: strangerName})
+		return s.says(5*time.Second, botwire.ClientRequestAnswerJoinParty{Accept: true})
+	}},
+	{name: "takes a party room invitation", free: true, config: volunteering, done: func(s *spec) bool {
+		s.feed(botclient.ExAskJoinPartyRoom{Requester: strangerName})
+		return s.says(15*time.Second, botwire.ClientAnswerJoinPartyRoom{Accept: true})
+	}},
+	{name: "takes a clan invitation", free: true, done: func(s *spec) bool {
+		s.feed(botclient.AskJoinPledge{RequesterID: strangerID, Clan: "Clan"})
+		return s.says(5*time.Second, botwire.ClientRequestAnswerJoinPledge{Accept: true})
+	}},
+	{name: "takes an exempt partner's trade", free: true, done: func(s *spec) bool {
+		s.feed(botclient.SendTradeRequest{SenderID: strangerID})
+		return s.says(5*time.Second, botwire.ClientAnswerTradeRequest{Accept: true})
+	}},
+	{name: "replies to a whisper", free: true, done: func(s *spec) bool {
+		s.feed(botclient.CreatureSay{ObjectID: strangerID, Type: botclient.ChatTell, Name: strangerName, Text: "hello"})
+		return s.does(30*time.Second, func(_ string, p botwire.ClientPacket) bool {
+			_, ok := p.(botwire.ClientSay2)
+			return ok
+		})
+	}},
+	{name: "drinks a potion at critical HP", free: true, done: func(s *spec) bool {
+		s.feed(append([]botclient.Event{itemGained(potionID, botclient.LesserPotion, 5)}, attacked(10)...)...)
+		return s.does(5*time.Second, func(_ string, p botwire.ClientPacket) bool {
+			use, ok := p.(botwire.ClientUseItem)
+			return ok && use.ObjectID == potionID
+		})
+	}},
+	{name: "runs from its attacker at critical HP", free: true, done: func(s *spec) bool {
+		s.feed(attacked(10)...)
+		return s.does(5*time.Second, func(rule string, p botwire.ClientPacket) bool {
+			_, moves := p.(botwire.ClientMoveBackwardToLocation)
+			return rule == "critical" && moves
+		})
+	}},
+	{name: "fights the monster that hits it", free: true, done: func(s *spec) bool {
+		s.feed(attacked(100)...)
+		return s.says(5*time.Second, botwire.ClientAction{ObjectID: wolfID})
+	}},
+	{name: "sits down to rest", free: true, done: func(s *spec) bool {
+		s.feed(vitals(10, 100))
+		return s.says(10*time.Second, sitToggle)
+	}},
+	{name: "picks up a monster's drop", free: true, done: func(s *spec) bool {
+		// The drop of a monster that hit the bot and died.
+		s.feed(append(attacked(100), botclient.Die{ObjectID: wolfID}, botclient.AutoAttackStop{ObjectID: selfID})...)
+		s.feed(botclient.DropItem{DropperID: wolfID, Item: botclient.GroundItem{ObjectID: dropID, TemplateID: 57, Pos: botclient.Point{X: 20}, Stackable: true, Count: 100}})
+		return s.does(10*time.Second, func(_ string, p botwire.ClientPacket) bool {
+			c, ok := p.(botwire.ClientAction)
+			return ok && c.ObjectID == dropID
+		})
+	}},
+	{name: "visits its trainer", free: true, done: func(s *spec) bool {
+		s.feed(trainerInSight)
+		return s.says(10*time.Second, botwire.ClientAction{ObjectID: trainerID})
+	}},
+	{name: "visits its trainer, the leader out of town", free: true, done: func(s *spec) bool {
+		away := botclient.Point{X: 40000}
+		s.feed(botclient.MoveToLocation{ObjectID: leaderID, Origin: away, Dest: away}, trainerInSight)
+		return s.says(10*time.Second, botwire.ClientAction{ObjectID: trainerID})
+	}},
+	{name: "walks to a spot of its own", free: true, config: farming4000, done: func(s *spec) bool {
+		return s.does(time.Minute, func(rule string, p botwire.ClientPacket) bool {
+			_, moves := p.(botwire.ClientMoveBackwardToLocation)
+			return rule == "spot" && moves
+		})
+	}},
+}
+
+// farming4000 gives the bot a farming spot of its level to take, 4000 away.
+func farming4000(cfg *botclient.BrainConfig) {
+	cfg.Spots = botclient.NewSpotRegistry([]datapack.Spot{
+		{Maker: "near", Center: datapack.Point{X: 4000}, MinLevel: 13, MaxLevel: 17, MaximumNPCs: 9},
+	}, 1)
+}
+
+// stateTable plays every deed twice: by a free bot, and by one that history
+// brought into the state. stopped names the deeds the state ends; a deed in
+// none is one the state cannot meet, and says why.
+func stateTable(t *testing.T, history func(s *spec), in map[string]bool, none map[string]string) {
+	t.Helper()
+	for _, d := range deeds {
+		t.Run(d.name, func(t *testing.T) {
+			if why, ok := none[d.name]; ok {
+				t.Logf("no row: %s", why)
+				return
+			}
+			want, ok := in[d.name]
+			if !ok {
+				t.Fatal("the state's table has no row for this deed")
+			}
+			for _, state := range []bool{false, true} {
+				cfg := stateConfig(t)
+				if d.config != nil {
+					d.config(&cfg)
+				}
+				s := newSpec(t, cfg)
+				s.enter(me(botclient.ClassHumanMystic, 15, 200), leader,
+					botclient.CharInfo{ObjectID: strangerID, Name: strangerName, Pos: botclient.Point{X: 60}})
+				expect := d.free
+				if state {
+					history(s)
+					expect = want
+				}
+				if got := d.done(s); got != expect {
+					t.Errorf("in the state %v: did it = %v, want %v", state, got, expect)
+				}
+			}
+		})
+	}
+}
+
+// Features: duel, party prompts, trade, chat, critical, combat, rest, loot, trainer, spots.
+//
+// In a duel the bot still answers prompts and drinks its
+// potions; it runs from nothing, fights no monster and starts nothing else.
+// The server cancels a duel a monster disturbs (duel/duel.go disturbed), so
+// the rows with a monster say what the bot does until ExDuelEnd arrives.
+func TestSpecStateDuel(t *testing.T) {
+	stateTable(t, func(s *spec) {
+		s.feed(botclient.ExDuelAskStart{Requester: strangerName})
+		s.answersDuel()
+		s.feed(botclient.ExDuelReady{}, botclient.ExDuelStart{})
+	}, map[string]bool{
+		"takes a party invitation":                   true,
+		"takes a party room invitation":              true,
+		"takes a clan invitation":                    true,
+		"takes an exempt partner's trade":            true,
+		"replies to a whisper":                       false,
+		"drinks a potion at critical HP":             true,
+		"runs from its attacker at critical HP":      false,
+		"fights the monster that hits it":            false,
+		"sits down to rest":                          false,
+		"picks up a monster's drop":                  false,
+		"visits its trainer":                         false,
+		"visits its trainer, the leader out of town": false,
+		"walks to a spot of its own":                 false,
+	}, nil)
+}
+
+// answersDuel plays s on until it accepts the duel asked. The answer is
+// compared as bytes: the suite has no decoder for it.
+func (s *spec) answersDuel() {
+	s.t.Helper()
+	want := botwire.EncodeRequestDuelAnswerStart(false, true)
+	for _, f := range s.played(5 * time.Second) {
+		if f.Rule == "duel" && bytes.Equal(f.Frame, want) {
+			return
+		}
+	}
+	s.t.Fatal("the duel was not accepted")
+}
+
+// Features: private store, party prompts, chat, critical, combat, rest, loot, trainer, spots.
+//
+// While the server shows it in its store the bot still answers prompts and
+// whispers, and does nothing else. The history is the server seating the bot
+// in a sell store (UserInfo, ChangeWaitType). Attacked, it leaves the store
+// and fights: the other deeds are stopped only until the store closes.
+func TestSpecStateStore(t *testing.T) {
+	inStore := func(s *spec) {
+		self := me(botclient.ClassHumanMystic, 15, 200)
+		self.StoreType = 1
+		s.feed(self, botclient.ChangeWaitType{ObjectID: selfID, Type: botclient.WaitSitting})
+	}
+	t.Run("leaves it when attacked, then fights", func(t *testing.T) {
+		s := newSpec(t, stateConfig(t))
+		s.enter(me(botclient.ClassHumanMystic, 15, 200))
+		inStore(s)
+		s.feed(attacked(100)...)
+		quit := botwire.EncodeRequestPrivateStoreQuitSell()
+		if !slices.ContainsFunc(s.played(5*time.Second), func(f botclient.Sent) bool { return bytes.Equal(f.Frame, quit) }) {
+			t.Fatal("attacked in its store, the bot did not quit it")
+		}
+		s.feed(me(botclient.ClassHumanMystic, 15, 200))
+		if !s.says(5*time.Second, sitToggle) {
+			t.Fatal("the bot did not stand up from its closed store")
+		}
+		s.feed(botclient.ChangeWaitType{ObjectID: selfID, Type: botclient.WaitStanding})
+		s.feed(hitBy(wolfID)...)
+		if !s.says(5*time.Second, botwire.ClientAction{ObjectID: wolfID}) {
+			t.Error("the bot did not fight back once it left its store")
+		}
+	})
+	stateTable(t, inStore, map[string]bool{
+		"takes a party invitation":                   true,
+		"takes a party room invitation":              false,
+		"takes a clan invitation":                    true,
+		"replies to a whisper":                       true,
+		"drinks a potion at critical HP":             false,
+		"runs from its attacker at critical HP":      false,
+		"fights the monster that hits it":            false,
+		"sits down to rest":                          false,
+		"picks up a monster's drop":                  false,
+		"visits its trainer":                         false,
+		"visits its trainer, the leader out of town": false,
+		"walks to a spot of its own":                 false,
+	}, map[string]string{
+		"takes an exempt partner's trade": "the server delivers no trade request to a bot in store mode (network/trade.go handleTradeRequest)",
+	})
+}
+
+// Features: party slot, party prompts, trade, chat, critical, combat, rest, loot, trainer, spots.
+//
+// A join member of its bot party beside its leader takes no room invitation
+// and no spot of its own, and keeps every other deed. It keeps its trainer
+// visit with its leader out of town, which a member of a player's party drops
+// (TestSpecErrandPartyCall).
+func TestSpecStateBotParty(t *testing.T) {
+	stateTable(t, func(s *spec) {
+		s.slot(botclient.CommandJoin, leaderName)
+		s.joins(leader.Pos)
+	}, map[string]bool{
+		"takes a party room invitation":              false,
+		"takes a clan invitation":                    true,
+		"takes an exempt partner's trade":            true,
+		"replies to a whisper":                       true,
+		"drinks a potion at critical HP":             true,
+		"runs from its attacker at critical HP":      true,
+		"fights the monster that hits it":            true,
+		"sits down to rest":                          true,
+		"picks up a monster's drop":                  true,
+		"visits its trainer":                         true,
+		"visits its trainer, the leader out of town": true,
+		"walks to a spot of its own":                 false,
+	}, map[string]string{
+		"takes a party invitation": "the server invites no player who is in a party",
+	})
+}

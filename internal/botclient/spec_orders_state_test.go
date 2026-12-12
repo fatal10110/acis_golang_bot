@@ -73,28 +73,52 @@ func supplyConfig(t *testing.T) botclient.BrainConfig {
 	return cfg
 }
 
+// supplyGK is the gatekeeper of a supply trip's history.
+const supplyGK int32 = 0x20000009
+
 // arrivesByGatekeeper enters a supplyConfig bot with extra and plays its
 // supply trip home: its potions run out, it walks to the gatekeeper, takes
-// the link to the town and lands there.
+// the link to the town and lands there. Its steps are one each below, for a
+// spec that stops partway.
 func (s *spec) arrivesByGatekeeper(extra ...botclient.Event) {
 	s.t.Helper()
-	const gk int32 = 0x20000009
+	s.runsOutOfPotions(extra...)
+	s.asksGatekeeperList()
+	s.asksGatekeeperTown()
+	s.feed(botclient.TeleportToLocation{ObjectID: selfID, Pos: botclient.Point{X: botclient.TravelDest}})
+}
+
+// runsOutOfPotions enters a supplyConfig bot with extra at its spot, where
+// its potions run out: its supply trip starts.
+func (s *spec) runsOutOfPotions(extra ...botclient.Event) {
+	s.t.Helper()
 	const potion, adena int32 = 0x30000001, 0x30000002
 	self := me(0, 5, 0)
 	self.Pos, self.MaxLoad = botclient.GateFrom, 100000
 	s.enter(append([]botclient.Event{self, itemGained(adena, 57, 5000), itemGained(potion, botclient.LesserPotion, 20)}, extra...)...)
 	s.framesFor(time.Minute)
 	s.feed(botclient.InventoryUpdate{Changes: []botclient.ItemChange{{State: botclient.ItemRemoved, Item: botclient.Item{ObjectID: potion, TemplateID: botclient.LesserPotion}}}})
+}
+
+// asksGatekeeperList walks the supply trip to its gatekeeper, talks to it and
+// takes its page's link to the destinations.
+func (s *spec) asksGatekeeperList() {
+	s.t.Helper()
 	s.walksTo(botwire.ClientMoveBackwardToLocation{}, func(at botclient.Point) bool { return at.X < 2200 })
-	s.feed(botclient.NPCInfo{ObjectID: gk, NPCID: botclient.GateNPC, Pos: botclient.Point{X: 2000}})
+	s.feed(botclient.NPCInfo{ObjectID: supplyGK, NPCID: botclient.GateNPC, Pos: botclient.Point{X: 2000}})
 	s.until(time.Minute, botwire.ClientAction{})
-	s.feed(botclient.MyTargetSelected{ObjectID: gk})
+	s.feed(botclient.MyTargetSelected{ObjectID: supplyGK})
 	s.until(time.Minute, botwire.ClientAction{})
-	s.feed(botclient.NpcHtmlMessage{ObjectID: gk, HTML: botclient.GatekeeperPage(gk)})
+	s.feed(botclient.NpcHtmlMessage{ObjectID: supplyGK, HTML: botclient.GatekeeperPage(supplyGK)})
 	s.until(time.Minute, botwire.ClientRequestBypassToServer{})
-	s.feed(botclient.NpcHtmlMessage{ObjectID: gk, HTML: botclient.GatekeeperList(gk, 2)})
+}
+
+// asksGatekeeperTown takes the destination of the trip's town from the
+// gatekeeper's list.
+func (s *spec) asksGatekeeperTown() {
+	s.t.Helper()
+	s.feed(botclient.NpcHtmlMessage{ObjectID: supplyGK, HTML: botclient.GatekeeperList(supplyGK, 2)})
 	s.until(time.Minute, botwire.ClientRequestBypassToServer{})
-	s.feed(botclient.TeleportToLocation{ObjectID: selfID, Pos: botclient.Point{X: botclient.TravelDest}})
 }
 
 // until plays s on to the next frame of want's type, and fails the spec when

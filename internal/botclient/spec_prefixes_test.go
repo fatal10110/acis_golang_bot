@@ -44,19 +44,41 @@ func trainerConfig() botclient.BrainConfig {
 // trainerInSight is the trainer of atTrainerPage beside the bot.
 var trainerInSight = botclient.NPCInfo{ObjectID: trainerID, NPCID: botclient.TrainerNPC, Pos: botclient.Point{X: 100}}
 
+// trainerPage is the trainer's first page (data/html/trainer/30022.htm,
+// reduced).
+var trainerPage = botclient.NpcHtmlMessage{ObjectID: trainerID, HTML: `<html><body>Trainer:<br><a action="bypass -h ` + skillList + `">Learn skills</a></body></html>`}
+
 // atTrainerPage is a level 15 human mystic with SP to spend that walked up to
-// its trainer: the trainer's first page (data/html/trainer/30022.htm,
-// reduced) has just opened.
+// its trainer: the trainer's first page has just opened.
 func atTrainerPage(t *testing.T) *spec {
 	t.Helper()
 	s := newSpec(t, trainerConfig())
-	s.enter(me(botclient.ClassHumanMystic, 15, 200), trainerInSight)
-	click := botwire.ClientAction{ObjectID: trainerID}
-	s.want(10*time.Second, "train", click) // selects it
-	s.feed(botclient.MyTargetSelected{ObjectID: trainerID})
-	s.want(10*time.Second, "train", click) // talks to it
-	s.feed(botclient.NpcHtmlMessage{ObjectID: trainerID, HTML: `<html><body>Trainer:<br><a action="bypass -h ` + skillList + `">Learn skills</a></body></html>`})
+	s.meetsTrainer()
+	s.selectsTrainer()
+	s.talksToTrainer()
+	s.feed(trainerPage)
 	return s
+}
+
+// The steps to atTrainerPage, for a spec that stops on the way. meetsTrainer
+// enters the bot beside its trainer, with sight in view too.
+func (s *spec) meetsTrainer(sight ...botclient.Event) {
+	s.t.Helper()
+	burst := append([]botclient.Event{me(botclient.ClassHumanMystic, 15, 200)}, sight...)
+	s.enter(append(burst, trainerInSight)...)
+}
+
+// selectsTrainer is the first click on the trainer.
+func (s *spec) selectsTrainer() {
+	s.t.Helper()
+	s.want(10*time.Second, "train", botwire.ClientAction{ObjectID: trainerID})
+}
+
+// talksToTrainer is the second click, once the server shows the selection.
+func (s *spec) talksToTrainer() {
+	s.t.Helper()
+	s.feed(botclient.MyTargetSelected{ObjectID: trainerID})
+	s.want(10*time.Second, "train", botwire.ClientAction{ObjectID: trainerID})
 }
 
 // The leader of inPartyBehindLeader.
