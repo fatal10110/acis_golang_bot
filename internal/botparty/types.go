@@ -307,6 +307,9 @@ func (pt Party) clone() Party {
 	if pt.Await != nil {
 		pt.Await = cloneMap(pt.Await)
 	}
+	if pt.Kills != nil {
+		pt.Kills = cloneMap(pt.Kills)
+	}
 	return pt
 }
 
@@ -337,7 +340,7 @@ type State struct {
 	// by account; nil for none. Each pass sets its own.
 	Unseated map[string]string
 	// DemandCool and OrderCool are until when a bot and an order's template join no demand party:
-	// one ended on Demand.Hold, and the order's also one broken on no spot (DH5).
+	// one ended on Demand.Hold, and the order's also one broken on no spot or on the margin (DH5).
 	DemandCool map[string]time.Time
 	OrderCool  map[int32]time.Time
 }

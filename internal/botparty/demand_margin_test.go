@@ -68,3 +68,21 @@ func TestPlanDemandKeepsKillTime(t *testing.T) {
 		t.Fatalf("party %v %q worth %v, want it standing at 5000", pt.State, pt.Why, pt.Worth)
 	}
 }
+
+// TestPlanDemandKeepsInput: a pass changes no kill time of the state it is given.
+func TestPlanDemandKeepsInput(t *testing.T) {
+	st, cs, hunts := formedHunt(t)
+	want := st.Parties[0].Kills["fighter28"]
+	for i := range cs {
+		if len(cs[i].OrderKills) > 0 {
+			cs[i].OrderKills = []OrderKill{{NPC: npcNecro, Seconds: 99}}
+		}
+	}
+	next, _ := PlanDemand(st, cs, hunts, demandPolicy(), t0.Add(2*time.Second))
+	if got := st.Parties[0].Kills["fighter28"]; got != want {
+		t.Errorf("input kill time = %v, want %v", got, want)
+	}
+	if got := next.Parties[0].Kills["fighter28"]; got != 99 {
+		t.Errorf("new kill time = %v, want 99", got)
+	}
+}

@@ -167,6 +167,12 @@ func (b *Brain) claimHuntSpot(here *navPoint, now time.Time) bool {
 	}
 	v := &b.spot
 	v.huntAt = now.Add(spotRetry)
+	// Holding it, the bot got here on a re-pick that moves even off a hunt
+	// spot (overRisk, overCap), and candsWhere leaves the held spot out.
+	if b.huntHolds() {
+		b.refuseHunt(h, huntMovedOff)
+		return false
+	}
 	if here == nil {
 		b.refuseHunt(h, huntOffNav)
 		return false
@@ -230,6 +236,8 @@ const (
 	huntFar    = "out of reach"
 	huntNoWalk = "no walk there"
 	huntFull   = "spot full"
+	// huntMovedOff is the leader leaving the hunt spot it holds.
+	huntMovedOff = "moved off it: over its stats or its cap"
 )
 
 // refuseHunt logs why the leader did not claim the spot of h, once for each
