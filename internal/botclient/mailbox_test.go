@@ -231,9 +231,6 @@ func TestPanelStanding(t *testing.T) {
 	})
 }
 
-// Status reads the snapshot the brain's link holds, for tests.
-func (b *Brain) Status() Status { return b.cfg.link.board.load() }
-
 // TestBrainRunMailbox checks that Run takes a panel command off the mailbox
 // and answers it, and logs out on a panel logout.
 func TestBrainRunMailbox(t *testing.T) {

@@ -1,0 +1,108 @@
+package botclient_test
+
+// The spec suite (docs/composition.md section 1, BT2): the brain seen from
+// outside, events in and frames out. A spec's name starts with TestSpec. It
+// asserts the frames by opcode and fields, the rule that wrote them and a
+// bound on when, never an instant or an outcome of the random source.
+
+import (
+	"math/rand/v2"
+	"reflect"
+	"testing"
+	"time"
+
+	"github.com/fatal10110/acis_golang_bot/internal/botclient"
+	"github.com/fatal10110/acis_golang_bot/internal/botnames"
+	"github.com/fatal10110/acis_golang_bot/internal/botwire"
+)
+
+// specStart is the instant every spec's clock starts at.
+var specStart = time.Date(2026, 11, 16, 12, 0, 0, 0, time.UTC)
+
+// selfID is the spec bot's own object id.
+const selfID int32 = 0x10000001
+
+// spec drives one bot. now is where its clock stands; sent are the frames
+// written and not yet read.
+type spec struct {
+	t    *testing.T
+	d    *botclient.Driver
+	now  time.Time
+	sent []botclient.Sent
+}
+
+// specConfig is the brain configuration the specs start from: the default
+// persona with the choices it draws by chance turned off.
+func specConfig() botclient.BrainConfig {
+	p := botclient.DefaultPersona()
+	p.IdleChance = 0
+	return botclient.BrainConfig{Persona: p}
+}
+
+// newSpec builds the suite's driver. It is the one place that knows how a
+// brain is built, and where a check over every frame of the suite is
+// installed (Driver.Observe).
+func newSpec(t *testing.T, cfg botclient.BrainConfig) *spec {
+	t.Helper()
+	rng := rand.New(rand.NewPCG(1, 2))
+	ch, err := botclient.NewCharacter(botnames.DefaultMarker, "bot1", rng)
+	if err != nil {
+		t.Fatal(err)
+	}
+	d, err := botclient.NewDriver(botclient.SessionConfig{}, "bot1", botclient.BotConfig{Character: ch, Brain: cfg}, rng, specStart, botclient.NewBrain)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return &spec{t: t, d: d, now: specStart}
+}
+
+// enter starts the session with the burst.
+func (s *spec) enter(burst ...botclient.Event) {
+	s.d.Enter(s.now, botclient.Self{ObjectID: selfID, Name: "bot1"}, burst...)
+	s.sent = append(s.sent, s.d.Sent()...)
+}
+
+// feed hands the brain one batch of events now.
+func (s *spec) feed(evs ...botclient.Event) {
+	s.t.Helper()
+	if err := s.d.Events(s.now, evs...); err != nil {
+		s.t.Fatalf("events: %v", err)
+	}
+	s.sent = append(s.sent, s.d.Sent()...)
+}
+
+// next is the next frame the brain writes, decoded, with the rule that wrote
+// it. It plays the timer on until there is one and fails the spec when none
+// comes within the bound.
+func (s *spec) next(within time.Duration) (string, botwire.ClientPacket) {
+	s.t.Helper()
+	deadline := s.now.Add(within)
+	for len(s.sent) == 0 {
+		due := s.d.Due()
+		if due.IsZero() || due.After(deadline) {
+			s.t.Fatalf("no frame within %s", within)
+		}
+		s.now = due
+		if _, err := s.d.Wake(due); err != nil {
+			s.t.Fatalf("wake: %v", err)
+		}
+		s.sent = append(s.sent, s.d.Sent()...)
+	}
+	f := s.sent[0]
+	s.sent = s.sent[1:]
+	p, err := botwire.DecodeClientPacket(f.Frame)
+	if err != nil {
+		s.t.Fatal(err)
+	}
+	return f.Rule, p
+}
+
+// want fails the spec unless the next frame, within the bound, is want,
+// written by rule.
+func (s *spec) want(within time.Duration, rule string, want botwire.ClientPacket) {
+	s.t.Helper()
+	gotRule, got := s.next(within)
+	if gotRule != rule || !reflect.DeepEqual(got, want) {
+		s.t.Fatalf("next frame = rule %q %#v, want rule %q %#v", gotRule, got, rule, want)
+	}
+}
