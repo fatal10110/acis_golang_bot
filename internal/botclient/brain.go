@@ -487,6 +487,11 @@ type Brain struct {
 	announce []Action
 	// lastRule is the rule that matched the latest decision.
 	lastRule string
+	// decided is the rule of the decision the current wake made, "" when it
+	// made none, and deciding is set while that decision's own frame goes
+	// out. Only the test driver reads them (driver_test.go).
+	decided  string
+	deciding bool
 	// hunted is the player rule "hunt" last chose to fight, 0 for none;
 	// the fight is on while the bot holds it alive as its target
 	// (Brain.hunting, Status.PartyCall).
@@ -1066,6 +1071,7 @@ func (b *Brain) requestLogout(now time.Time) {
 // Appearing goes out first; until it is out, the bot sends nothing else, and
 // the next decision waits for the landing it asks.
 func (b *Brain) wake(now time.Time) error {
+	b.decided = ""
 	if err := b.inspectWake(now); err != nil {
 		return err
 	}
@@ -1129,13 +1135,16 @@ func (b *Brain) wake(now time.Time) error {
 		b.walk.asked = false
 		name, a := b.decide(now)
 		b.entry = entrySettled
-		b.lastRule = name
+		b.lastRule, b.decided = name, name
 		b.trail.ruled(name, now)
 		b.standDieCheck(name, a, now)
 		b.metrics.Rule(name)
 		b.publishStatus(now, false)
 		if a.kind != actHold {
-			if _, err := b.send(a, now); err != nil {
+			b.deciding = true
+			_, err := b.send(a, now)
+			b.deciding = false
+			if err != nil {
 				return err
 			}
 		}
