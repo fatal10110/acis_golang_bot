@@ -448,17 +448,24 @@ func (b *Bot) play(ctx context.Context, g gameSession, self Self) error {
 		}
 	}()
 	reading = true
-	cfg := b.brain
-	cfg.Rand = rand.New(rand.NewPCG(b.rng.Uint64(), b.rng.Uint64()))
-	cfg.LogoutLimit = shutdownGrace
-	cfg.markers, cfg.chat, cfg.valuables, cfg.link, cfg.log = b.cfg.Markers, b.chat, b.valuables, &b.link, b.log
-	cfg.account, cfg.burstSkips, cfg.projects = b.account, skips, b.projects
-	brain := NewBrain(w, q, g, b.cfg.Clock, cfg)
+	brain := NewBrain(w, q, g, b.cfg.Clock, b.sessionBrain(skips))
 	stop := context.AfterFunc(ctx, func() { close(logout) })
 	defer stop()
 	b.setInSession(true)
 	defer b.setInSession(false)
 	return brain.Run(done, logout)
+}
+
+// sessionBrain is the config of one session's brain: the bot's own, with what
+// the session and the bot fill in. skips are the burst's (NewWorld). It draws
+// the brain's random source from the bot's, so it is called once a session.
+func (b *Bot) sessionBrain(skips BurstSkips) BrainConfig {
+	cfg := b.brain
+	cfg.Rand = rand.New(rand.NewPCG(b.rng.Uint64(), b.rng.Uint64()))
+	cfg.LogoutLimit = shutdownGrace
+	cfg.markers, cfg.chat, cfg.valuables, cfg.link, cfg.log = b.cfg.Markers, b.chat, b.valuables, &b.link, b.log
+	cfg.account, cfg.burstSkips, cfg.projects = b.account, skips, b.projects
+	return cfg
 }
 
 // read runs the session's reader: g's events into q until done closes or
