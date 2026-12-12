@@ -280,7 +280,9 @@ ledger and every reader takes that as empty.
 - **`GET /api/demand`.** `{"enabled": false}` without a registry. Otherwise `enabled`, `built`
   (left out before the first build), `items` (all of them) and `top`: the first 50 by outstanding
   worth, each with `id`, `name`, `source`, `customers`, `units`, `supply`, `outstanding`, `worth`,
-  `recipe` (a crafted one's) and `monsters`.
+  `recipe` (a crafted one's) and `monsters`. With `?item=<id>`, repeated up to 50 times, `top` is
+  those items of the ledger instead, in the order asked, however low they rank: a recipe scroll of
+  a cheap product (a shot's) ranks far below the first 50. An id the ledger lacks is left out.
 
 ### Tests
 
