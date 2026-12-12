@@ -37,15 +37,11 @@ func trainerRow(name string, steps int) errandRow {
 		reach: func(t *testing.T, cfg botclient.BrainConfig) *spec {
 			t.Helper()
 			s := newSpec(t, cfg)
-			s.enter(me(botclient.ClassHumanMystic, 15, 200), leader, trainerInSight)
-			click := botwire.ClientAction{ObjectID: trainerID}
+			s.meetsTrainer(leader)
 			heal := botwire.ClientSkillRequest{Op: botwire.OpGameRequestAcquireSkillInfo, ID: botclient.SkillHeal, Level: 1}
 			play := []func(){
-				func() { s.want(10*time.Second, "train", click) }, // selects the trainer
-				func() {
-					s.feed(botclient.MyTargetSelected{ObjectID: trainerID})
-					s.want(10*time.Second, "train", click) // talks to it
-				},
+				s.selectsTrainer,
+				s.talksToTrainer,
 				func() {
 					s.feed(trainerPage)
 					s.want(10*time.Second, "train", botwire.ClientRequestBypassToServer{Command: skillList})
@@ -68,9 +64,8 @@ func trainerRow(name string, steps int) errandRow {
 	}
 }
 
-// The trainer's answers of trainerRow's history.
+// The trainer's answers of trainerRow's history after its first page.
 var (
-	trainerPage = botclient.NpcHtmlMessage{ObjectID: trainerID, HTML: `<html><body>Trainer:<br><a action="bypass -h ` + skillList + `">Learn skills</a></body></html>`}
 	trainerList = botclient.AcquireSkillList{Skills: []botclient.AcquirableSkill{{ID: botclient.SkillHeal, Level: 1, Cost: 160}}}
 	trainerCost = botclient.AcquireSkillInfo{ID: botclient.SkillHeal, Level: 1, Cost: 160}
 )
@@ -594,7 +589,7 @@ func stateTable(t *testing.T, history func(s *spec), in map[string]bool, none ma
 
 // Features: duel, party prompts, trade, chat, critical, combat, rest, loot, trainer, spots.
 //
-// In a duel, from its countdown, the bot still answers prompts and drinks its
+// In a duel the bot still answers prompts and drinks its
 // potions; it runs from nothing, fights no monster and starts nothing else.
 // The server cancels a duel a monster disturbs (duel/duel.go disturbed), so
 // the rows with a monster say what the bot does until ExDuelEnd arrives.
