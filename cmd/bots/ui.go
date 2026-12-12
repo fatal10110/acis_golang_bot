@@ -485,7 +485,7 @@ func offeredPresets(datapack string, walkable bool) []botpanel.Preset {
 		switch {
 		case p.datapack && datapack == "":
 			bp.Disabled = "needs -datapack"
-		case p.walks && !walkable:
+		case p.has(walks) && !walkable:
 			bp.Disabled = "needs -geodata, -geoengine, -geodata-cache and -nav-cache"
 		}
 		out = append(out, bp)

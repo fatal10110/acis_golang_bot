@@ -49,7 +49,7 @@ func TestCrafterPresetBrain(t *testing.T) {
 	if !ok {
 		t.Fatal("crafter not in the catalog")
 	}
-	if p.class == nil || *p.class != botclient.DwarvenFighter || !p.datapack || !p.farms {
+	if p.class == nil || *p.class != botclient.DwarvenFighter || !p.datapack || !p.has(farms) {
 		t.Fatalf("crafter preset %+v: want a Dwarven Fighter farming with the datapack", p)
 	}
 	t0 := time.Date(2026, 11, 22, 12, 0, 0, 0, time.UTC)

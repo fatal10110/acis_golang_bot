@@ -61,7 +61,7 @@ func (o geoOptions) open(datapack string, log *slog.Logger) (n *botclient.Nav, c
 // walkReady refuses a walking preset without the navigation (D13a): it
 // walks on checked geodata, and today's legs are not kept as a fallback.
 func walkReady(p preset, n *botclient.Nav) error {
-	if p.walks && n == nil {
+	if p.has(walks) && n == nil {
 		return fmt.Errorf("-persona %s walks on geodata: it needs -geodata, -geoengine, -geodata-cache and -nav-cache (run `bots geopack`, then `bots navbuild`)", p.name)
 	}
 	return nil
