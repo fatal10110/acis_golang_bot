@@ -22,15 +22,14 @@ import (
 	"time"
 )
 
-// otherRule names the rule hits of a name the registry was not given.
-const otherRule = "other"
+// otherLabel names the counts of a name the registry was not given.
+const otherLabel = "other"
 
 // Registry holds the Bots of one swarm and their latest sum.
 type Registry struct {
-	// rules and ruleIndex are read-only after NewRegistry; the last index
-	// of rules is otherRule.
-	rules     []string
-	ruleIndex map[string]int
+	// rules and giveUps are read-only after NewRegistry.
+	rules   labels
+	giveUps giveUpSlots
 
 	breakerOpen atomic.Bool
 	// acceptClosed counts the login gate's dials closed at accept.
@@ -56,18 +55,18 @@ type Registry struct {
 }
 
 // NewRegistry returns a registry that counts hits of the named decision
-// rules; a hit of any other name counts as "other".
+// rules; a hit of any other name counts as "other", and so does every errand
+// give-up (NewRegistryWithGiveUps names them).
 func NewRegistry(rules ...string) *Registry {
-	r := &Registry{ruleIndex: make(map[string]int, len(rules))}
-	for _, name := range rules {
-		if _, ok := r.ruleIndex[name]; ok || name == otherRule || name == "" {
-			continue
-		}
-		r.ruleIndex[name] = len(r.rules)
-		r.rules = append(r.rules, name)
-	}
-	r.rules = append(r.rules, otherRule)
-	r.retained.rules = make([]atomic.Uint64, len(r.rules))
+	return NewRegistryWithGiveUps(GiveUpNames{}, rules...)
+}
+
+// NewRegistryWithGiveUps is NewRegistry counting the errand give-ups by
+// errand, step and reason among giveUps.
+func NewRegistryWithGiveUps(giveUps GiveUpNames, rules ...string) *Registry {
+	r := &Registry{rules: newLabels(rules), giveUps: newGiveUpSlots(giveUps)}
+	r.retained.rules = make([]atomic.Uint64, len(r.rules.names))
+	r.retained.giveUps = r.giveUps.counters()
 	return r
 }
 
@@ -75,7 +74,7 @@ func NewRegistry(rules ...string) *Registry {
 // per session, and Remove it when the bot is deleted: the live bots, which
 // the swarm's fixed bot cap bounds, bound the registry.
 func (r *Registry) NewBot() *Bot {
-	b := &Bot{reg: r, rules: make([]atomic.Uint64, len(r.rules))}
+	b := &Bot{reg: r, rules: make([]atomic.Uint64, len(r.rules.names)), giveUps: r.giveUps.counters()}
 	r.mu.Lock()
 	r.bots = append(r.bots, b)
 	r.mu.Unlock()
@@ -164,8 +163,11 @@ type Snapshot struct {
 	BreakerOpen bool   `json:"breaker_open"`
 	// AcceptClosed counts the dials the server closed at accept (a ban,
 	// or a server that failed before its first write).
-	AcceptClosed  uint64            `json:"login_accept_closed_total"`
-	Rules         map[string]uint64 `json:"rules"`
+	AcceptClosed uint64            `json:"login_accept_closed_total"`
+	Rules        map[string]uint64 `json:"rules"`
+	// ErrandGiveUps counts the errands that gave up, keyed
+	// "errand/step/reason", only those seen (Bot.GiveUp).
+	ErrandGiveUps map[string]uint64 `json:"errand_giveups_total"`
 	QueueDepth    HistogramSnapshot `json:"queue_depth"`
 	WakeLagMicros HistogramSnapshot `json:"wake_lag_us"`
 	// NavWalkIdleMillis is how long each walker segment went out after the
@@ -265,10 +267,10 @@ func (o PlanOutcome) String() string {
 // Collect sums every Bot and the removed Bots' retained total as of at,
 // stores the sum as the latest and returns it.
 func (r *Registry) Collect(at time.Time) *Snapshot {
-	s := &Snapshot{At: at, BreakerOpen: r.breakerOpen.Load(), AcceptClosed: r.acceptClosed.Load(), Rules: make(map[string]uint64, len(r.rules))}
+	s := &Snapshot{At: at, BreakerOpen: r.breakerOpen.Load(), AcceptClosed: r.acceptClosed.Load(), Rules: make(map[string]uint64, len(r.rules.names))}
 	// sum adds up the Bots through the fold Remove uses, so a counter is
 	// summed and retained alike.
-	sum := Bot{rules: make([]atomic.Uint64, len(r.rules))}
+	sum := Bot{rules: make([]atomic.Uint64, len(r.rules.names)), giveUps: r.giveUps.counters()}
 	r.mu.Lock()
 	s.Bots = len(r.bots)
 	s.PartiesFormed = r.partiesFormed
@@ -320,7 +322,8 @@ func (r *Registry) Collect(at time.Time) *Snapshot {
 	market.add(&sum.market)
 	market.fill(s)
 	r.collectNavCache(s)
-	for i, name := range r.rules {
+	s.ErrandGiveUps = r.giveUps.sums(sum.giveUps)
+	for i, name := range r.rules.names {
 		s.Rules[name] = sum.rules[i].Load()
 	}
 	r.last.Store(s)
@@ -375,6 +378,7 @@ type Bot struct {
 	pvp                                     pvpCounters
 	market                                  marketCounters
 	rules                                   []atomic.Uint64 // indexed like reg.rules
+	giveUps                                 []atomic.Uint64 // indexed by reg.giveUps (GiveUp)
 	depth                                   Histogram
 	wakeLag                                 Histogram // microseconds
 	walkIdle                                Histogram // milliseconds
@@ -414,6 +418,9 @@ func (b *Bot) fold(src *Bot) {
 	for i := range src.rules {
 		b.rules[i].Add(src.rules[i].Load())
 	}
+	for i := range src.giveUps {
+		b.giveUps[i].Add(src.giveUps[i].Load())
+	}
 	b.depth.fold(&src.depth)
 	b.wakeLag.fold(&src.wakeLag)
 	b.walkIdle.fold(&src.walkIdle)
@@ -450,11 +457,7 @@ func (b *Bot) Rule(name string) {
 	if b == nil || name == "" {
 		return
 	}
-	i, ok := b.reg.ruleIndex[name]
-	if !ok {
-		i = len(b.rules) - 1
-	}
-	b.rules[i].Add(1)
+	b.rules[b.reg.rules.slot(name)].Add(1)
 }
 
 // WakeLag records how late a timed wakeup ran after it was due.

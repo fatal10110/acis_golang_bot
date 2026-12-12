@@ -144,6 +144,7 @@ func (b *Brain) ruleClassChange(now time.Time) (Action, bool) {
 			return Action{}, true
 		}
 		// Unanswered: the server refused the transfer in silence.
+		b.giveUp(errandClass, stepLink, reasonUnanswered, now)
 		c.backOff(now, p.RetryAfter)
 		return Action{}, false
 	}
@@ -151,11 +152,13 @@ func (b *Brain) ruleClassChange(now time.Time) (Action, bool) {
 		if cmd, ok := b.classLink(); ok {
 			return bypassTo(v.obj, cmd), true
 		}
+		b.giveUp(errandClass, stepPage, reasonNoLink, now)
 		c.backOff(now, p.RetryAfter)
 		return Action{}, false
 	}
 	a, ok := b.approach(v, now)
 	if !ok {
+		b.giveUp(errandClass, stepTalk, v.why, now)
 		c.backOff(now, p.RetryAfter)
 		return Action{}, false
 	}

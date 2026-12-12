@@ -123,6 +123,19 @@ type marketVisit struct {
 	nextOrder, mpUntil, nextInfo, invUntil time.Time
 }
 
+// errandStep is the give-up step of the visit where it stands.
+func (m *marketVisit) errandStep() errandStep {
+	switch {
+	case m.step == marketAsked:
+		return stepList
+	case m.step == marketBuying, m.step == marketOrdering:
+		return stepRequest
+	case m.list != nil, m.sale != nil, m.listed:
+		return stepList
+	}
+	return stepTalk
+}
+
 // active reports whether a visit runs.
 func (m *marketVisit) active() bool { return m.v.obj != 0 }
 
@@ -205,11 +218,16 @@ func (b *Brain) ruleMarket(now time.Time) (Action, bool) {
 		if a, ok := b.walkListed(now); ok {
 			return a, true
 		}
+		b.giveUp(errandMarket, stepWalk, m.v.why, now)
 		m.end(now, cooldown)
 		return Action{}, false
 	}
 	if o := b.world.object(m.v.obj); m.workshop && !worksForBot(o) || m.buyer && !buysFromBot(o) || !m.buyer && !m.workshop && !sellsToBot(o) {
-		// Out of sight, closed, sold out, dead or flagged meanwhile.
+		// Out of sight, closed, sold out, dead or flagged meanwhile. A
+		// store that closes while a trade is in flight sold out to it.
+		if m.step != marketBuying {
+			b.giveUp(errandMarket, m.errandStep(), reasonLost, now)
+		}
 		m.end(now, cooldown)
 		return Action{}, false
 	}
@@ -218,7 +236,11 @@ func (b *Brain) ruleMarket(now time.Time) (Action, bool) {
 			return Action{}, true
 		}
 		// The list never came (the store refused in silence), or the
-		// purchase is over, answered or not: the visit is.
+		// purchase is over, answered or not: the visit is. An answered one
+		// cleared waitUntil (marketEvent).
+		if !m.waitUntil.IsZero() {
+			b.giveUp(errandMarket, m.errandStep(), reasonUnanswered, now)
+		}
 		m.end(now, cooldown)
 		return Action{}, false
 	}
@@ -243,6 +265,7 @@ func (b *Brain) ruleMarket(now time.Time) (Action, bool) {
 		return a, true
 	}
 	if m.clicks >= visitClicks {
+		b.giveUp(errandMarket, stepTalk, reasonClicks, now)
 		m.end(now, cooldown)
 		return Action{}, false
 	}

@@ -85,11 +85,13 @@ func (b *Brain) ruleNewbie(now time.Time) (Action, bool) {
 			return bypassTo(v.obj, supportMagicBypass), true
 		}
 		// The guide's page has no buff link.
+		b.giveUp(errandNewbie, stepPage, reasonNoLink, now)
 		n.shun(now)
 		return Action{}, false
 	}
 	a, ok := b.approach(v, now)
 	if !ok {
+		b.giveUp(errandNewbie, stepTalk, v.why, now)
 		n.shun(now)
 		return Action{}, false
 	}
