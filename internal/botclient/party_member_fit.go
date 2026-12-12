@@ -59,26 +59,10 @@ func (b *Brain) lowestDie(s *datapack.Spot, lo int) (die float64, ok bool) {
 
 // memberDie is how long, in seconds, a member of profile p lasts against
 // s's likely pack, as packFight has the leader last with nothing to heal
-// it: its HP over the monsters' mean damage rate on it, averaged by their
-// spawn totals (charmodel.TimeToDie). Not ok without HP or a monster in s
-// with HP and P.Def.
+// it: no potions, healers or margin. charmodel.PackFight holds the
+// arithmetic. Not ok without HP, P.Def, attack speed or a monster in s with
+// HP and P.Def.
 func memberDie(p *charmodel.Profile, s *datapack.Spot) (float64, bool) {
-	if p.MaxHP <= 0 {
-		return 0, false
-	}
-	var n, dps float64
-	for i := range s.Mobs {
-		m := &s.Mobs[i]
-		if m.Count <= 0 || m.Combat.HP <= 0 || m.Combat.PDef <= 0 {
-			continue
-		}
-		mob := charmodel.Monster(datapack.NPC{Level: m.Level, Combat: m.Combat})
-		cnt := float64(m.Count)
-		n += cnt
-		dps += cnt * p.MaxHP / max(charmodel.TimeToDie(*p, mob).Seconds(), 1e-3)
-	}
-	if n == 0 {
-		return 0, false
-	}
-	return p.MaxHP / (dps / n), true
+	f, ok := charmodel.PackFight(charmodel.FightInput{Self: *p, Targets: s.Mobs, Threats: s.Mobs})
+	return f.Die, ok
 }
