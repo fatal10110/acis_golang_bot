@@ -774,9 +774,9 @@ switched to the new brain.
 
 **Source.** [`composition.md`](composition.md), "Decided". Approved 2026-12-09.
 
-### D73: A trial of the hunter at home (PQ12)
+### D73: A trial of the new brain's hunter at home (PQ12)
 
-**Decision.** The hunter is tried on the owner's machine before the presets switch.
+**Decision.** The new brain's hunter also plays on the owner's machine, as a trial.
 
 **What it means.** A handful of fresh characters play for a stated number of hours, in place of
 preset bots, in a run that judges nothing else.
