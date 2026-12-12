@@ -557,9 +557,9 @@ var lineKits = map[int32]ClassKit{
 
 // professionKit is the kit of class's nearest profession with one in
 // professionKits, and that profession, the kit's row: class itself, else its
-// parents up to the base class. ok is
-// false when none has one (the base class, a line without profession kits,
-// or an id the profession table does not hold).
+// parents up to the base class. ok is false when none has one (the base
+// class, a line without profession kits, or an id the profession table does
+// not hold).
 func professionKit(class int32) (ClassKit, int32, bool) {
 	for id := class; id >= 0; {
 		if k, ok := professionKits[id]; ok {

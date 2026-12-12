@@ -9,7 +9,7 @@ import (
 )
 
 // TestSkillTableRowFrom checks that no row writes a step's or a toggle's From:
-// CompileBuild fills it from skillTable (grantedFrom). A buff's and a heal's
+// CompileBuild fills it from skillTable (rowFrom). A buff's and a heal's
 // From stay written.
 func TestSkillTableRowFrom(t *testing.T) {
 	for _, table := range shippedKits {
