@@ -279,8 +279,9 @@ func shippedRows(classes map[int32]datapack.Class) []behaviorRow {
 }
 
 // TestBehaviorRowsShipped checks the build's rows, their sets and dyes
-// (gearRows) included, and that every class that learns a skill has a
-// trainer (indexTrainers), against the shipped datapack when
+// (gearRows) included, that every class that learns a skill has a
+// trainer (indexTrainers) and that skilltable.go is the datapack's skill
+// table (checkSkillTable), against the shipped datapack when
 // BOT_DATAPACK_XML names its data/xml directory, and skips otherwise
 // (docs/strategy.md, "Testing").
 func TestBehaviorRowsShipped(t *testing.T) {
@@ -300,6 +301,7 @@ func TestBehaviorRowsShipped(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	checkSkillTable(t, classes, skills)
 	trainers := indexTrainers(npcs)
 	rows := shippedRows(classes)
 	if second := secondRows(); len(rows) != 3*(9+18+len(second)) {
