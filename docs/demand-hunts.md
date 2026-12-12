@@ -404,7 +404,8 @@ hands are the party orders of `docs/parties/orders.md`, and the leader's claim i
   holds the hunt's spot, the `spotRetry` re-pick passes over `outleveled` and `misfit`
   (`huntHolds`); `overRisk` and `overCap` still move it. Off it, the leader looks for it every
   `spotRetry` (`huntMoves`) and keeps the spot it holds meanwhile. The carry trip and fare rules
-  are unchanged.
+  are unchanged. A look that claims nothing logs `party demand: hunt spot refused` with what
+  stopped it (`refuseHunt`), once for each hunt and reason.
 - **End** (`tendHunt`), logged `party demand: <why>` at INFO:
   - demand parties turned off (`WhyDemandOff`, first: with them off the organizer reads no
     order);
@@ -414,9 +415,14 @@ hands are the party orders of `docs/parties/orders.md`, and the leader's claim i
     (DH1);
   - past `demand_hold` (`WhyDemandHold`): the order and its members then join no demand party
     for `demand_cooldown`, whatever `Policy.Cooldown` allows;
-  - its worth an hour under the margin over its members' earnings at forming (`WhyDemandMargin`);
+  - its worth an hour under the margin over its members' earnings at forming (`WhyDemandMargin`):
+    its order then joins no demand party for `demand_cooldown`. A member that reports no kill
+    time against the order, which may have left its top orders, keeps its last one (`rated`);
   - the leader off the hunt's spot past `NoSpotFor` (`WhyNoSpot`, as a party with no spot): its
     order then joins no demand party for `demand_cooldown`.
+
+  The break's line carries `worth` and `earn`, and after a margin break `detail`: the spot's
+  share, the order's worth a kill and each member's kill time.
 - **Panel.** `/api/parties` shows a demand party's `order` (template, level, spot, items, units
   outstanding, worth an hour, receiver, non-hitters). `demand_parties` (default 2, 0 to 100) and
   `demand_margin` (percent, default 20, 0 to 1000) are settings and flags (`-demand-parties`,
@@ -435,6 +441,9 @@ hands are the party orders of `docs/parties/orders.md`, and the leader's claim i
   the spot past `NoSpotFor`, the hold.
 - `TestPlanDemandCooldown`: after the hold neither the order nor its members join a demand party
   inside `demand_cooldown`.
+- `TestPlanDemandMarginCools`, `TestPlanDemandKeepsKillTime`: a margin break cools the order
+  down; a member that stops reporting a kill time keeps its last one.
+- `TestHuntSpotRefused`: each refusal of the hunt's spot logs its reason once.
 - `TestDemandPartySpot`: the leader claims the hunt's spot below the band and keeps it past
   `spotRetry` although `outleveled` and `misfit` hold.
 - `TestPartyPassNoDemandRegistry`, `TestDemandOrdersNone`: no registry, no demand party.

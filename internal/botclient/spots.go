@@ -304,6 +304,10 @@ type spotVisit struct {
 	// huntAt is when a demand party's leader looks for its hunt spot again
 	// (huntMoves, claimHuntSpot, DH5).
 	huntAt time.Time
+	// refused and refusedWhy are the hunt and the reason refuseHunt last
+	// logged.
+	refused    *PartyHunt
+	refusedWhy string
 	// earning is set while the spot held is an earning spot (claimEarn,
 	// #527): the bot looks again every spotRetry for one that fits.
 	earning bool

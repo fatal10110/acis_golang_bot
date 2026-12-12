@@ -263,6 +263,10 @@ type Party struct {
 	Earn  float64
 	Units int64
 	Worth float64
+	// Kills are the members' last reported kill times against the hunt's monster, in seconds, by
+	// account (rated); Detail what the party's worth was computed from when it broke on the margin.
+	Kills  map[string]float64
+	Detail string
 	// NoHealerSince: no living healer member online.
 	NoHealerSince time.Time
 	// NoSpotSince: the leader online in the world with no spot, or a demand party's leader off its
@@ -303,6 +307,9 @@ func (pt Party) clone() Party {
 	if pt.Await != nil {
 		pt.Await = cloneMap(pt.Await)
 	}
+	if pt.Kills != nil {
+		pt.Kills = cloneMap(pt.Kills)
+	}
 	return pt
 }
 
@@ -333,7 +340,7 @@ type State struct {
 	// by account; nil for none. Each pass sets its own.
 	Unseated map[string]string
 	// DemandCool and OrderCool are until when a bot and an order's template join no demand party:
-	// one ended on Demand.Hold, and the order's also one broken on no spot (DH5).
+	// one ended on Demand.Hold, and the order's also one broken on no spot or on the margin (DH5).
 	DemandCool map[string]time.Time
 	OrderCool  map[int32]time.Time
 }
