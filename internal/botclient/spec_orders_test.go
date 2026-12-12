@@ -199,8 +199,10 @@ func TestSpecOrderStandCasterBeforeCastEnd(t *testing.T) {
 func trainee(t *testing.T, cfg botclient.BrainConfig, self botclient.UserInfo, more ...botclient.Event) *spec {
 	t.Helper()
 	s := newSpec(t, cfg)
-	s.enter(append([]botclient.Event{self,
-		botclient.NPCInfo{ObjectID: trainerID, NPCID: botclient.TrainerNPC, Pos: botclient.Point{X: 100}}}, more...)...)
+	s.enter(append([]botclient.Event{
+		self,
+		botclient.NPCInfo{ObjectID: trainerID, NPCID: botclient.TrainerNPC, Pos: botclient.Point{X: 100}},
+	}, more...)...)
 	return s
 }
 
