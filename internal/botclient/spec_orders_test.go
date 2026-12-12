@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/fatal10110/acis_golang_bot/internal/botclient"
+	"github.com/fatal10110/acis_golang_bot/internal/botmetrics"
 	"github.com/fatal10110/acis_golang_bot/internal/botwire"
 )
 
@@ -296,5 +297,60 @@ func TestSpecOrderPlayerTownBeforeRules(t *testing.T) {
 		if got := visits(s.framesFor(30 * time.Second)); got == left {
 			t.Fatalf("leader left %v: visited the trainer %v", left, got)
 		}
+	}
+}
+
+// Features: send limits, cast marks.
+//
+// A frame the limiter refuses leaves no record, so the cast is asked for
+// again as soon as a frame may go: every record is written after the send.
+func TestSpecOrderSendBeforeRecord(t *testing.T) {
+	cfg := specConfig()
+	cfg.Tick, cfg.ReactMin, cfg.ReactMax = 10*time.Millisecond, time.Millisecond, time.Millisecond
+	s := newSpec(t, cfg)
+	s.enter(me(botclient.DwarvenFighterID, orderLevel, 0), knows(botclient.SkillSpoil), monster(firstWolf, 20001, botclient.Point{X: 30}))
+	// Prompts answered until the frame burst is all but spent.
+	for i := 1; i < botclient.FrameBurst; i++ {
+		s.feed(botclient.AskJoinParty{Requester: "Stranger"})
+		_, p := s.next(time.Second)
+		if _, ok := p.(botwire.ClientRequestAnswerJoinParty); !ok {
+			t.Fatalf("prompt %d answered by %#v", i, p)
+		}
+	}
+	s.feed(hitBy(firstWolf)...)
+	s.want(time.Second, "attacked", botwire.ClientAction{ObjectID: firstWolf}) // the last frame of the burst
+	s.feed(botclient.MyTargetSelected{ObjectID: firstWolf})
+	s.castWithin(time.Second, botclient.SkillSpoil)
+}
+
+// Features: PvP guards, PvP fight count.
+//
+// A first blow that is a cast counts the fight: the guards mark it a damage
+// cast before the counter reads the mark.
+func TestSpecOrderGuardBeforeFightCount(t *testing.T) {
+	const foe int32 = 0x10000005
+	reg := botmetrics.NewRegistry()
+	cfg := specConfig()
+	cfg.Metrics = reg.NewBot()
+	s := newSpec(t, cfg)
+	s.enter(me(botclient.SorcererID, 40, 0), knows(botclient.SkillIceBolt))
+	// The player comes into sight in play: the burst makes no record of it.
+	s.feed(botclient.CharInfo{ObjectID: foe, Name: "Foe", PvPFlag: 1, Pos: botclient.Point{X: 300}, RunSpeed: 100, Running: true})
+	s.feed(hitBy(foe)...)
+	for {
+		_, p := s.next(firstSoon)
+		if c, ok := p.(botwire.ClientAction); ok && c.ObjectID == foe {
+			s.feed(botclient.MyTargetSelected{ObjectID: foe})
+		}
+		if p == botwire.ClientPacket(castOf(botclient.SkillIceBolt)) {
+			break
+		}
+	}
+	var fights uint64
+	for _, n := range reg.Collect(s.now).PvPFights {
+		fights += n
+	}
+	if fights != 1 {
+		t.Fatalf("%d fights counted, want 1", fights)
 	}
 }

@@ -19,6 +19,7 @@ const (
 	SkillSweeper         = skillSweeper
 	SkillSurrenderToFire = skillSurrenderToFire
 	SkillSummonCursedMan = skillSummonCursedMan
+	SkillIceBolt         = skillIceBolt
 )
 
 // SetCorpseTime gives the NPC template npcID of m a corpse that lasts d.
