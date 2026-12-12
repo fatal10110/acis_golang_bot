@@ -394,6 +394,7 @@ func (b *Brain) ruleShadow(now time.Time) (Action, bool) {
 		if t.step == msNone {
 			reach, ok := b.shadowReach(v.npcID)
 			if !ok {
+				b.giveUp(errandShadow, stepPage, reasonNotOffered, now)
 				r.shun(now)
 				return Action{}, false
 			}
@@ -404,6 +405,7 @@ func (b *Brain) ruleShadow(now time.Time) (Action, bool) {
 		}
 		// The page lacks the link: the merchant does not rent to this
 		// bot (a level the list's page left behind, another page).
+		b.giveUp(errandShadow, stepPage, reasonNoLink, now)
 		r.shun(now)
 		return Action{}, false
 	}
@@ -411,11 +413,13 @@ func (b *Brain) ruleShadow(now time.Time) (Action, bool) {
 		if now.Before(v.waitUntil) {
 			return Action{}, true
 		}
+		b.giveUp(errandShadow, stepLink, reasonUnanswered, now)
 		r.shun(now)
 		return Action{}, false
 	}
 	a, ok := b.approach(v, now)
 	if !ok {
+		b.giveUp(errandShadow, stepTalk, v.why, now)
 		r.shun(now)
 		return Action{}, false
 	}
@@ -478,6 +482,7 @@ func (b *Brain) shadowTrade(now time.Time) (Action, bool) {
 	case msTalk:
 		o := b.world.object(r.v.obj)
 		if o == nil || o.Dead || b.world.Target != r.v.obj {
+			b.giveUp(errandShadow, stepList, reasonLost, now)
 			r.shun(now)
 			return Action{}, false
 		}
@@ -491,6 +496,13 @@ func (b *Brain) shadowTrade(now time.Time) (Action, bool) {
 		if a, ok := b.shadowChoose(); ok {
 			return a, true
 		}
+		why := reasonUnaffordable
+		if t.entry([]int32{r.offer.item}, []int32{adenaID}) == nil {
+			why = reasonNotOffered
+		}
+		b.giveUp(errandShadow, stepList, why, now)
+	case msRefused:
+		b.giveUp(errandShadow, stepRequest, reasonRefused, now)
 	}
 	r.shun(now)
 	return Action{}, false

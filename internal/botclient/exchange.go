@@ -490,6 +490,7 @@ func (b *Brain) ruleExchange(now time.Time) (Action, bool) {
 		if t.step == msNone {
 			i := slices.IndexFunc(r.offer.src.list.reach, func(x multisellReach) bool { return x.npc == v.npcID })
 			if i < 0 {
+				b.giveUp(errandExchange, stepPage, reasonNotOffered, now)
 				r.shun(now)
 				return Action{}, false
 			}
@@ -499,6 +500,7 @@ func (b *Brain) ruleExchange(now time.Time) (Action, bool) {
 			return bypassTo(v.obj, npcBypass(v.obj, cmd)), true
 		}
 		// The page lacks the link.
+		b.giveUp(errandExchange, stepPage, reasonNoLink, now)
 		r.shun(now)
 		return Action{}, false
 	}
@@ -506,11 +508,13 @@ func (b *Brain) ruleExchange(now time.Time) (Action, bool) {
 		if now.Before(v.waitUntil) {
 			return Action{}, true
 		}
+		b.giveUp(errandExchange, stepLink, reasonUnanswered, now)
 		r.shun(now)
 		return Action{}, false
 	}
 	a, ok := b.approach(v, now)
 	if !ok {
+		b.giveUp(errandExchange, stepTalk, v.why, now)
 		r.shun(now)
 		return Action{}, false
 	}
@@ -558,6 +562,7 @@ func (b *Brain) exchangeTrade(now time.Time) (Action, bool) {
 	case msTalk:
 		o := b.world.object(r.v.obj)
 		if o == nil || o.Dead || b.world.Target != r.v.obj {
+			b.giveUp(errandExchange, stepList, reasonLost, now)
 			r.shun(now)
 			return Action{}, false
 		}
@@ -570,13 +575,16 @@ func (b *Brain) exchangeTrade(now time.Time) (Action, bool) {
 		}
 		e := t.entry([]int32{r.offer.item}, r.offer.ingredients())
 		if e == nil {
+			b.giveUp(errandExchange, stepList, reasonNotOffered, now)
 			r.refuse(now)
 			return Action{}, false
 		}
 		if a, ok := b.exchangeChoose(e); ok {
 			return a, true
 		}
+		b.giveUp(errandExchange, stepList, reasonUnaffordable, now)
 	case msRefused:
+		b.giveUp(errandExchange, stepRequest, reasonRefused, now)
 		r.refuse(now)
 		return Action{}, false
 	}

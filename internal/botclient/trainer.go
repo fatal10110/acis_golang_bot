@@ -123,6 +123,19 @@ const (
 	trainLearn
 )
 
+// errandStep is the give-up step of a visit whose page opened.
+func (s trainStep) errandStep() errandStep {
+	switch s {
+	case trainOpen:
+		return stepLink
+	case trainPick:
+		return stepList
+	case trainLearn:
+		return stepRequest
+	}
+	return stepTalk
+}
+
 // trainerVisit is the bot's errand at its class trainer (rule 9). It is
 // owned by the brain goroutine. A visit is due once per level and when the
 // SP reaches the cheapest wanted skill the last visit could not afford.
@@ -193,15 +206,16 @@ func (t *trainerVisit) finish(level int32) {
 // where it stalled.
 func (b *Brain) giveUpTrain(now time.Time) {
 	t, s := &b.train, &b.world.Self
-	why := "each trainer it tried failed it"
+	why, step := "each trainer it tried failed it", stepStart
 	switch {
 	case t.walk.active():
-		why = "its walk to a trainer's spawn got nowhere"
+		why, step = "its walk to a trainer's spawn got nowhere", stepWalk
 	case t.npc != 0 && t.step == trainTalk:
-		why = "the trainer's page never opened"
+		why, step = "the trainer's page never opened", stepTalk
 	case t.npc != 0:
-		why = "the trainer's skill list or answers never came"
+		why, step = "the trainer's skill list or answers never came", t.step.errandStep()
 	}
+	b.giveUp(errandTrainer, step, reasonTimeout, now)
 	b.log.Info("trainer: giving up until the next level", "level", s.Level, "sp", s.SP,
 		"after", now.Sub(t.since).Round(time.Second), "why", why)
 	t.doneLevel, t.needSP, t.since = s.Level, 0, time.Time{}
@@ -339,6 +353,7 @@ func (b *Brain) ruleTrain(now time.Time) (Action, bool) {
 	// line first, then the clicks, bounded by visitClicks.
 	a, ok := b.approach(&t.v, now)
 	if !ok {
+		b.giveUp(errandTrainer, stepTalk, t.v.why, now)
 		t.shun(now)
 		return Action{}, false
 	}
@@ -426,6 +441,7 @@ func (b *Brain) trainerLeg(now time.Time) (Action, bool) {
 	if a, ok := b.walkTo(&t.walk, now); ok {
 		return a, true
 	}
+	b.giveUp(errandTrainer, stepWalk, t.walk.why, now)
 	t.walkShunned.set(t.walk.npcID, now.Add(visitShunFor))
 	t.walk = npcVisit{}
 	return Action{}, false
@@ -470,6 +486,7 @@ func (b *Brain) trainEvent(ev Event, now time.Time) {
 		if !b.world.Dialog.Has(skillListBypass(t.npc)) {
 			// A page with no skill list link: the trainer does not teach
 			// the bot's class (its no-skills page).
+			b.giveUp(errandTrainer, stepPage, reasonNoLink, now)
 			t.shun(now)
 			return
 		}

@@ -175,6 +175,11 @@ func (b *Brain) ruleDyes(now time.Time) (Action, bool) {
 		}
 		if !d.answered {
 			// Unanswered: the server dropped the request in silence.
+			step := stepRequest
+			if d.asked == actBypass {
+				step = stepLink
+			}
+			b.giveUp(errandDyes, step, reasonUnanswered, now)
 			d.backOff(now, p.RetryAfter)
 			return Action{}, false
 		}
@@ -187,6 +192,7 @@ func (b *Brain) ruleDyes(now time.Time) (Action, bool) {
 	if !v.opened && !d.listed {
 		a, ok := b.approach(v, now)
 		if !ok {
+			b.giveUp(errandDyes, stepTalk, v.why, now)
 			d.backOff(now, p.RetryAfter)
 			return Action{}, false
 		}
@@ -205,6 +211,7 @@ func (b *Brain) ruleDyes(now time.Time) (Action, bool) {
 		if cmd := npcBypass(v.obj, drawCommand); b.world.Dialog.Has(cmd) {
 			return bypassTo(v.obj, cmd), true
 		}
+		b.giveUp(errandDyes, stepPage, reasonNoLink, now)
 		d.backOff(now, p.RetryAfter)
 		return Action{}, false
 	}
@@ -213,6 +220,7 @@ func (b *Brain) ruleDyes(now time.Time) (Action, bool) {
 	}
 	// The window does not offer the symbol: the server does not let the
 	// class draw it.
+	b.giveUp(errandDyes, stepList, reasonNotOffered, now)
 	d.backOff(now, p.RetryAfter)
 	return Action{}, false
 }
@@ -505,6 +513,7 @@ func (b *Brain) dyeRefused(id int32, now time.Time) {
 	}
 	switch id {
 	case msgCantDrawSymbol, msgSymbolsFull, msgNotEnoughAdena, msgNotEnoughItems:
+		b.giveUp(errandDyes, stepRequest, reasonRefused, now)
 		d.backOff(now, b.persona.Dyes.RetryAfter)
 	}
 }

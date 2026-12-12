@@ -407,7 +407,7 @@ func TestSpecOutcomeRecord(t *testing.T) {
 // processMetricNames are the names a metrics snapshot is read by.
 var processMetricNames = strings.Fields(`at bots events sent paced reconnects aborts panics_total
 	decode_errors_total nav_blocked_total nav_desync_total nav_door_replan_total nav_segments_total
-	breaker_open login_accept_closed_total rules queue_depth wake_lag_us nav_walk_idle_ms
+	breaker_open login_accept_closed_total rules errand_giveups_total queue_depth wake_lag_us nav_walk_idle_ms
 	nav_walk_efficiency_permille nav_plans_total nav_plan_us nav_locate_total nav_lru_bytes nav_places
 	valuables_ads_total valuables_replies_total valuables_sold_total valuables_deposits_total
 	valuables_released_total valuables_held parties_formed_total parties_broken_total
@@ -651,5 +651,29 @@ func TestSpecTrainerGiveUpRecord(t *testing.T) {
 	}
 	if r["level"] != 15.0 || r["why"] != "each trainer it tried failed it" || r["sp"] != 200.0 || time.Duration(r["after"].(float64)) < 5*time.Minute {
 		t.Fatalf("give-up record %v", r)
+	}
+}
+
+// Features: errand give-up.
+//
+// The errands' give-up line is what the owner's measurements read of an
+// errand that stopped: here the trainer's, its page never opening.
+func TestSpecErrandGiveUpRecord(t *testing.T) {
+	l := newLogged(t, trainerConfig())
+	l.enter(me(botclient.ClassHumanMystic, 15, 200), trainerInSight)
+	l.want(10*time.Second, "train", botwire.ClientAction{ObjectID: trainerID})
+	l.feed(botclient.MyTargetSelected{ObjectID: trainerID})
+	l.framesFor(2 * time.Minute)
+
+	r := l.record("errand: gave up")
+	// level is slog's own.
+	want := strings.Fields("char_level character errand level reason step")
+	if got := processKeys(r); !slices.Equal(got, want) {
+		t.Fatalf("give-up record keys %q, want %q", got, want)
+	}
+	for k, v := range map[string]any{"errand": "trainer", "step": "talk", "reason": "clicks", "character": "bot1", "char_level": 15.0, "level": "INFO"} {
+		if r[k] != v {
+			t.Errorf("give-up record %s = %v, want %v", k, r[k], v)
+		}
 	}
 }

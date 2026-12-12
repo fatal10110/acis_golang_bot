@@ -336,6 +336,7 @@ func (b *Brain) olympiadAnswer(id int32, now time.Time) {
 			msgCantJoinCursed, msgInventoryTooFull, msgAlreadyInEventList:
 			o.stopped = true
 			b.log.Info("olympiad: registration refused", "msg", id)
+			b.giveUp(errandOlympiad, stepLink, reasonRefused, now)
 		default:
 			return
 		}
@@ -344,6 +345,7 @@ func (b *Brain) olympiadAnswer(id int32, now time.Time) {
 		case msgUnregistered, msgNotOnWaitingList:
 		case msgOlympiadNotRunning, msgOlympiadNoblesse:
 			b.log.Info("olympiad: unregistration refused", "msg", id)
+			b.giveUp(errandOlympiad, stepLink, reasonRefused, now)
 		default:
 			return
 		}
@@ -357,7 +359,7 @@ func (b *Brain) olympiadAnswer(id int32, now time.Time) {
 // an OlympiadNoble command is a refusal (noble_cant_*.htm, or
 // noble_nopoints1.htm for a bot with no points left): no registration
 // again that day.
-func (b *Brain) olympiadPage(ev NpcHtmlMessage) {
+func (b *Brain) olympiadPage(ev NpcHtmlMessage, now time.Time) {
 	o := &b.oly
 	if !o.v.active() || !o.v.page(ev) || o.asked == "" {
 		return
@@ -368,6 +370,7 @@ func (b *Brain) olympiadPage(ev NpcHtmlMessage) {
 	} else {
 		o.registered = time.Time{}
 	}
+	b.giveUp(errandOlympiad, stepLink, reasonRefused, now)
 	o.asked, o.v, o.links = "", npcVisit{}, 0
 }
 
@@ -469,6 +472,7 @@ func (b *Brain) ruleOlympiadEntry(now time.Time) (Action, bool) {
 		}
 		// Unanswered: the server refused in silence.
 		b.log.Info("olympiad: no answer", "command", o.asked)
+		b.giveUp(errandOlympiad, stepLink, reasonUnanswered, now)
 		if o.asked == olympiadRegister {
 			o.stopped = true
 		} else {
@@ -504,6 +508,7 @@ func (b *Brain) ruleOlympiadEntry(now time.Time) (Action, bool) {
 		}
 		// A page offering neither: the manager takes nothing from the bot.
 		b.log.Info("olympiad: the manager's page has no link", "want", path[0])
+		b.giveUp(errandOlympiad, stepPage, reasonNoLink, now)
 		if o.registered.IsZero() {
 			o.stopped = true
 		}
@@ -512,6 +517,7 @@ func (b *Brain) ruleOlympiadEntry(now time.Time) (Action, bool) {
 	}
 	a, ok := b.approach(v, now)
 	if !ok {
+		b.giveUp(errandOlympiad, stepTalk, v.why, now)
 		o.v, o.links, o.retryAt = npcVisit{}, 0, now.Add(visitShunFor)
 		return Action{}, false
 	}

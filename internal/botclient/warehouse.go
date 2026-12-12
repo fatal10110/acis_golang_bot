@@ -256,6 +256,32 @@ const (
 	whSent
 )
 
+// errandStep is the give-up step of an awaited answer: the open link's
+// (whOpening) or the request's (whSent).
+func (s whStep) errandStep() errandStep {
+	if s == whOpening {
+		return stepLink
+	}
+	return stepRequest
+}
+
+// giveUpDeposit records a deposit that cannot go out at step, outcome o of
+// depositRows: nothing to deposit is no give-up.
+func (b *Brain) giveUpDeposit(step errandStep, o WarehouseOutcome, now time.Time) {
+	var why giveUpReason
+	switch o {
+	case WarehouseRefused:
+		why = reasonRefused
+	case WarehouseFull:
+		why = reasonFull
+	case WarehouseShort:
+		why = reasonUnaffordable
+	default:
+		return
+	}
+	b.giveUp(errandWarehouse, step, why, now)
+}
+
 // warehouseErrand is the bot's warehouse errand (rule 9 errand
 // "warehouse"), clan or private. It is owned by the brain goroutine. One
 // transaction is one open (a clan or private link of the keeper's page)
@@ -536,6 +562,7 @@ func (b *Brain) stepWarehouse(now time.Time) (Action, bool) {
 		// Unanswered: a silent refusal. The request ends and the next
 		// open waits longer.
 		e.timeouts++
+		b.giveUp(errandWarehouse, e.step.errandStep(), reasonUnanswered, now)
 		e.fail(WarehouseTimeout, 0, now)
 		return Action{}, false
 	case whListed:
@@ -546,6 +573,7 @@ func (b *Brain) stepWarehouse(now time.Time) (Action, bool) {
 	}
 	a, ok := b.approach(v, now)
 	if !ok {
+		b.giveUp(errandWarehouse, stepTalk, v.why, now)
 		e.shunned.set(v.npcID, now.Add(visitShunFor))
 		e.fail(WarehouseUnreachable, 0, now)
 		return Action{}, false
@@ -587,6 +615,7 @@ func (b *Brain) warehouseLink(now time.Time) (Action, bool) {
 			e.noPrivate = make(map[int32]bool)
 		}
 		e.noPrivate[v.npcID] = true
+		b.giveUp(errandWarehouse, stepPage, reasonNoLink, now)
 		e.giveUp(WarehouseUnreachable, 0, now)
 		return Action{}, false
 	}
@@ -594,6 +623,7 @@ func (b *Brain) warehouseLink(now time.Time) (Action, bool) {
 		e.noClan = make(map[int32]bool)
 	}
 	e.noClan[v.npcID] = true
+	b.giveUp(errandWarehouse, stepPage, reasonNoLink, now)
 	e.fail(WarehouseUnreachable, 0, now)
 	return Action{}, false
 }
@@ -621,6 +651,7 @@ func (b *Brain) warehouseRequest(now time.Time) (Action, bool) {
 	}
 	rows, o, msg := b.depositRows(stock)
 	if o != WarehouseNone {
+		b.giveUpDeposit(stepList, o, now)
 		e.endTransaction(o, msg, now)
 		return Action{}, false
 	}
@@ -744,6 +775,7 @@ func (b *Brain) startWarehouse(now time.Time) bool {
 	}
 	if e.depositing() {
 		if _, o, msg := b.depositRows(b.carriedStock()); o != WarehouseNone {
+			b.giveUpDeposit(stepStart, o, now)
 			e.result(o, msg, now)
 			e.end()
 			e.retryAt = now.Add(warehouseOpenGap)
@@ -787,6 +819,7 @@ func (b *Brain) startWarehouse(now time.Time) bool {
 		}
 	}
 	if !best.active() {
+		b.giveUp(errandWarehouse, stepStart, reasonNoNPC, now)
 		e.fail(WarehouseUnreachable, 0, now)
 		return false
 	}
@@ -850,6 +883,7 @@ func (b *Brain) warehouseEvent(ev Event, now time.Time) {
 		if e.step == whTalk && m.ID == msgAlreadyTrading && len(e.chats) > 0 {
 			// The request gate refused a "Chat" link (network/bypass.go,
 			// folk_bypass.go): a refusal, not a keeper without the link.
+			b.giveUp(errandWarehouse, stepLink, reasonRefused, now)
 			e.fail(WarehouseRefused, m.ID, now)
 			return
 		}
@@ -864,6 +898,7 @@ func (b *Brain) warehouseEvent(ev Event, now time.Time) {
 			e.endTransaction(WarehouseEmpty, 0, now)
 		case slices.Contains(warehouseRefusals, m.ID):
 			e.timeouts = 0
+			b.giveUp(errandWarehouse, e.step.errandStep(), reasonRefused, now)
 			e.endTransaction(WarehouseRefused, m.ID, now)
 		}
 	case InventoryUpdate:
