@@ -992,8 +992,77 @@ brain cannot play one. FM4 is the step that makes it possible:
   switch shows its feature off.
 - A profile without the party refuses a lead, a join and a follow with a named error, and the
   organizer does not pick it, by a trait (TR1).
-- The result is a `hunter` preset that plays on the present brain, on some 26 to 30 of the 75
-  rule rows (estimate). It is not meant for a night at home (NB10 says what it runs out of).
+- The result is a `hunter` preset that plays on the present brain, on 27 of the 75 rule rows
+  (the hunting core below). It is not meant for a night at home (NB10 says what it runs out of).
+
+**The rule rows by feature** (FM4a, #1122). `DefaultPersona` is nine parts
+(`internal/botclient/persona_parts.go`): the five of the cut, and one for each of NB10's special
+features (the store, the valuables, crafting, the PvP modes). Every rule row names its feature
+(`rule.feature`), and a test keeps this table equal to the code. The hunting core is what "the
+hunter" means from here on.
+
+| Part | Feature | Rows | Rule rows |
+| --- | --- | --- | --- |
+| hunting core | death | 1 | dead |
+| hunting core | prompts | 1 | prompt |
+| hunting core | panel orders | 2 | command, stay |
+| hunting core | combat | 4 | critical, heal, outnumbered, attacked |
+| hunting core | PvP guards | 1 | guard |
+| hunting core | spoil | 1 | sweep |
+| hunting core | corpse casts | 1 | corpse |
+| hunting core | servitor | 2 | servitor, summon |
+| hunting core | chat | 1 | chat |
+| hunting core | shots | 1 | shots |
+| hunting core | loot | 3 | overweight, overweight hold, loot |
+| hunting core | death penalty | 1 | recover |
+| hunting core | rest | 1 | rest |
+| hunting core | buffs | 2 | rebuff, buffpotion |
+| hunting core | gatekeeper trip | 1 | travel |
+| hunting core | spots | 1 | spot |
+| hunting core | farming | 1 | farm |
+| hunting core | goal | 1 | goal |
+| hunting core | idle | 1 | idle |
+| supplies | shop | 1 | shop |
+| supplies | supply trip | 2 | escape, supply |
+| town errands | class change | 1 | classchange |
+| town errands | training | 1 | train |
+| town errands | gear | 1 | gear |
+| town errands | multisell | 2 | shadow, exchange |
+| town errands | dyes | 1 | dyes |
+| town errands | warehouse | 1 | warehouse |
+| town errands | enchant | 1 | enchant |
+| town errands | newbie guide | 1 | newbie |
+| town errands | Seven Signs | 1 | signs |
+| town errands | town hops | 0 | none |
+| party | party | 9 | raise, party, channel, assist, fare, craftgive, leader, pull, follow |
+| party | party rooms | 1 | rooms |
+| party | party buffer | 2 | combat rebuff, buff reach |
+| market and trade | market | 1 | market |
+| market and trade | trade | 1 | handover |
+| store | store | 1 | store |
+| valuables | valuables | 1 | valuables |
+| crafting | clan member | 1 | member |
+| crafting | crafting | 3 | announce, recipe, craft |
+| crafting | recipe project | 0 | none |
+| crafting | workshop | 1 | workshop |
+| PvP modes | duels | 1 | duel |
+| PvP modes | olympiad | 3 | olympiad, olympiad wait, olympiad entry |
+| PvP modes | party PvP | 2 | party buff, party fight |
+| PvP modes | arena | 3 | arena leave, arena fight, arena |
+| PvP modes | siege | 3 | siege leave, siege fight, siege |
+| PvP modes | player hunting | 2 | hunt, challenge |
+
+A row stands under one feature, and some rows do more than it. These are the places FM4b's
+checks have to look at inside a row, or outside the table:
+
+- `travel` also plans a town hop (`town hops`), and `idle` also walks a town bot back to town.
+- `recover` reads a Scroll: Recovery the bot carries. The trip that buys one, and the town
+  preparation, are the supply trip's.
+- `duel` also declines a challenge the persona takes no duels for, so a profile without
+  `duels` has to keep that answer.
+- `town hops` and `recipe project` have no row of their own.
+- Fighting back against flagged and karma players is `combat`, not a PvP mode: every preset
+  does it (D35).
 
 This is phase 1 work by the plan's rule. The new brain takes the same `Persona` (NB1) and is
 built from the same set (NB2), and a profile that leaves features out is the composition the
@@ -1477,8 +1546,8 @@ The unit of a switch is therefore a profile, a list of parts with the features t
 (FM4), and the first ones are smaller than any preset:
 
 1. **The hunter** (FM4): it claims a spot, fights, rests, loots, drinks its potions, dies and
-   restarts, with no town errand, no party and no market, on some 26 to 30 of the 75 rows
-   (estimate). It is the kernel plus the features every later profile holds, and it is small
+   restarts, with no town errand, no party and no market, on 27 of the 75 rows (FM4's
+   table). It is the kernel plus the features every later profile holds, and it is small
    enough to be the first evidence that the shape works. It plays on the present brain from
    phase 1, so its specs are green there before the new brain is written.
 2. **Groups of features on top of it,** each a profile that plays: the supplies (the shop and
