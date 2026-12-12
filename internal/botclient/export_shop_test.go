@@ -9,8 +9,9 @@ import (
 // The shop's seam: the merchants of a travel map, the game data a visit
 // weighs its purchases and its junk by, and the bounds of a visit.
 
-// AddShops puts the merchants of lists on m, spawned where spawns says. A
-// merchant with no spawn is one the bot knows only once it sees it.
+// AddShops replaces the merchants of m with those of lists, spawned where
+// spawns says. A merchant with no spawn is one the bot knows only once it
+// sees it.
 func AddShops(m *TravelMap, spawns map[int32][]Point, lists ...datapack.BuyList) {
 	m.shops, m.cheapest = indexShops(lists)
 	m.spawns = maps.Clone(spawns)

@@ -660,6 +660,7 @@ func TestSpecShopTeleported(t *testing.T) {
 // shopRowConfig is shopConfig on the fixture travel map, whose gatekeeper
 // makes the origin a town.
 func shopRowConfig(t *testing.T) botclient.BrainConfig {
+	t.Helper()
 	cfg := shopConfig(t)
 	cfg.Travel = botclient.FixtureTravelMap()
 	botclient.AddShops(cfg.Travel, map[int32][]botclient.Point{grocerNPC: {grocerSpawn}}, grocerBuyList)
