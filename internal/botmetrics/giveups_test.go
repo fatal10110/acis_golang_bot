@@ -31,7 +31,7 @@ func TestMetricsGiveUp(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			r := NewRegistryWithGiveUps(tt.names)
+			r := NewRegistryWithNames(Names{GiveUps: tt.names})
 			b := r.NewBot()
 			for _, g := range tt.give {
 				b.GiveUp(g[0], g[1], g[2])

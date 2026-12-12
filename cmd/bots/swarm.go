@@ -297,7 +297,7 @@ func runSwarm(ctx context.Context, args []string, stderr io.Writer) int {
 	sh.auth = auth
 	var reg *botmetrics.Registry
 	if o.metrics != "" {
-		reg = botmetrics.NewRegistryWithGiveUps(botclient.GiveUpNames(), botclient.RuleNames()...)
+		reg = botmetrics.NewRegistryWithNames(metricNames())
 		gate.ReportBreaker(reg)
 		if sh.nav != nil {
 			sh.nav.ReportCache(reg)
@@ -459,6 +459,16 @@ func supplyConfig(events string) botclient.SupplyConfig {
 		}
 	}
 	return cfg
+}
+
+// metricNames are the labels the swarm's and the panel's metrics count by:
+// the brain's rules and errand give-ups, and the catalog's presets.
+func metricNames() botmetrics.Names {
+	n := botmetrics.Names{Rules: botclient.RuleNames(), GiveUps: botclient.GiveUpNames()}
+	for _, p := range presets {
+		n.Presets = append(n.Presets, p.name)
+	}
+	return n
 }
 
 // newBots returns one new bot per account playing preset p, each with a copy

@@ -1138,7 +1138,7 @@ func (b *Brain) wake(now time.Time) error {
 		b.lastRule, b.decided = name, name
 		b.trail.ruled(name, now)
 		b.standDieCheck(name, a, now)
-		b.metrics.Rule(name)
+		b.metrics.Rule(b.cfg.preset, name)
 		b.publishStatus(now, false)
 		if a.kind != actHold {
 			b.deciding = true
