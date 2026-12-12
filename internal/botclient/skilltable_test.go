@@ -11,9 +11,11 @@ import (
 // TestSkillTableRowGates checks that every build's gates equal the table's,
 // without the datapack: of every class with a row, at every level of its
 // span, in every role and branch choice, the Weapons, Charges, ChargeToMax and
-// Undead of its rotation and PvP steps and the Party of its buffs: what
-// CompileBuild fills from the table. A Branch step's Weapons may differ only
-// as keptGates lists.
+// Undead of its rotation and PvP steps, the From of those and of its toggles,
+// and the Party of its buffs: what CompileBuild fills from the table. A Branch
+// step's Weapons may differ only as keptGates lists. The From is compared from
+// the row's first level up, and a class the table grants a step's or a
+// toggle's skill at no level fails: its From would fill as 0.
 func TestSkillTableRowGates(t *testing.T) {
 	seen := make(map[string]bool)
 	fail := func(format string, args ...any) {
@@ -26,7 +28,18 @@ func TestSkillTableRowGates(t *testing.T) {
 	for _, g := range keptGates {
 		kept[g.skill] = append(kept[g.skill], g.weapon)
 	}
-	check := func(row string, bd Build) {
+	check := func(class, start int32, row string, bd Build) {
+		from := func(kind string, skill, got int32) {
+			want, ok := skillTable[skill].Granted[class]
+			if !ok {
+				fail("%s: %s %d is granted to the class at no level", row, kind, skill)
+			} else if max(start, got) != max(start, want) {
+				fail("%s: %s %d starts at %d, the class is granted it at %d", row, kind, skill, got, want)
+			}
+		}
+		for _, tg := range bd.Kit.Toggles {
+			from("toggle", tg.Skill, tg.From)
+		}
 		for _, st := range slices.Concat(bd.Kit.Rotation, bd.Kit.PvP) {
 			e, ok := skillTable[st.Skill]
 			if !ok {
@@ -48,6 +61,7 @@ func TestSkillTableRowGates(t *testing.T) {
 			if st.Charges != e.Charges || st.ChargeToMax != e.ChargeToMax {
 				fail("%s: step %d has charges %d to max %v, the table %d and %v", row, st.Skill, st.Charges, st.ChargeToMax, e.Charges, e.ChargeToMax)
 			}
+			from("step", st.Skill, st.From)
 			if undead := e.Target == "UNDEAD" || e.Target == "AURA_UNDEAD"; st.Undead != undead {
 				fail("%s: step %d has Undead %v, the skill targets %s", row, st.Skill, st.Undead, e.Target)
 			}
@@ -78,7 +92,7 @@ func TestSkillTableRowGates(t *testing.T) {
 			for level := start; level <= end; level++ {
 				for _, pin := range pins {
 					for _, servitors := range []bool{false, true} {
-						check(row, CompileBuild(race, class, level, role, BranchChoice{Pin: pin, ServitorLines: servitors}))
+						check(class, start, row, CompileBuild(race, class, level, role, BranchChoice{Pin: pin, ServitorLines: servitors}))
 					}
 				}
 			}
