@@ -1,7 +1,9 @@
 package botparty
 
 import (
+	"fmt"
 	"slices"
+	"strings"
 	"time"
 )
 
@@ -213,7 +215,9 @@ func receiver(o *HuntOrder, cs []*Candidate) string {
 // tendHunt ends a live demand party (Demand): demand parties turned off, its order's units filled
 // (no order on its template this pass, or none outstanding), a member's want claim found one of its
 // items (the finder takes its sale trip, DH1), past Hold (its order and members then cool down
-// for Cooldown), or its worth an hour under the margin over its members' earnings at forming.
+// for Cooldown), or its worth an hour under the margin over its members' earnings at forming (its
+// order then cools down, so it is not formed again at once). A member's kill time it no longer
+// reports keeps the last one (rated).
 func (pl *planner) tendHunt(pt *Party) {
 	o := pl.hunt(pt.Hunt.NPC)
 	cs := pl.present(pt)
@@ -239,15 +243,57 @@ func (pl *planner) tendHunt(pt *Party) {
 		return
 	}
 	pt.Units = o.Units
+	cs = pt.rated(cs)
+	var share float64
 	i := slices.IndexFunc(o.Spots, func(s OrderSpot) bool { return s.Spot == pt.Hunt.Spot })
 	if i < 0 {
 		pt.Worth = 0
 	} else {
+		share = o.Spots[i].Share
 		pt.Worth = huntRate(o, cs, o.Spots[i])
 	}
 	if !pl.beats(pt.Worth, pt.Earn) {
+		pt.Detail = marginDetail(o, cs, share)
+		pl.st.OrderCool[o.NPC] = pl.now.Add(pl.p.Demand.Cooldown)
 		pl.breakParty(pt, WhyDemandMargin)
 	}
+}
+
+// rated is cs with the kill times against pt's hunt it reports, kept in pt.Kills, and for one that
+// reports none the last it did: a bot reports only its top orders (botclient orderKills), and an
+// order that dropped out of them takes no kill from the party.
+func (pt *Party) rated(cs []*Candidate) []*Candidate {
+	if pt.Kills == nil {
+		pt.Kills = make(map[string]float64)
+	}
+	npc := pt.Hunt.NPC
+	out := slices.Clone(cs)
+	for i, c := range cs {
+		if t := c.orderKill(npc); t > 0 {
+			pt.Kills[c.Account] = t
+		} else if t := pt.Kills[c.Account]; t > 0 {
+			kept := *c
+			kept.OrderKills = []OrderKill{{NPC: npc, Seconds: t}}
+			out[i] = &kept
+		}
+	}
+	return out
+}
+
+// marginDetail is what huntRate read for a party broken on the margin: the spot's share (0 when
+// the order no longer holds it), the order's worth a kill and each member's kill time, "-" for one
+// that is no hitter or has none.
+func marginDetail(o *HuntOrder, cs []*Candidate, share float64) string {
+	var b strings.Builder
+	fmt.Fprintf(&b, "share=%.2f drop=%.0f spoiled=%.0f", share, o.Drop, o.Spoiled)
+	for _, c := range cs {
+		if t := c.orderKill(o.NPC); hitter(c, o) && t > 0 {
+			fmt.Fprintf(&b, " %s:%.1fs", c.Character, t)
+		} else {
+			fmt.Fprintf(&b, " %s:-", c.Character)
+		}
+	}
+	return b.String()
 }
 
 // present are the candidates of pt's bots this pass, the leader first.
@@ -343,8 +389,15 @@ func (pl *planner) formHunt(o *HuntOrder, free []*Candidate) bool {
 				h.NonHitters = append(h.NonHitters, c.Character)
 			}
 		}
+		kills := make(map[string]float64)
+		for _, c := range cs {
+			if t := c.orderKill(o.NPC); t > 0 {
+				kills[c.Account] = t
+			}
+		}
 		pl.st.Parties = append(pl.st.Parties, Party{
 			ID:          pl.st.NextID,
+			Kills:       kills,
 			Leader:      Member{Account: d.Account, Character: d.Character},
 			Members:     members(g.added),
 			Keepers:     true,

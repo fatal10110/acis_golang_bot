@@ -2,6 +2,7 @@ package botclient
 
 import (
 	"maps"
+	"math"
 	"slices"
 	"time"
 
@@ -157,7 +158,8 @@ func (b *Brain) huntMoves(now time.Time) bool {
 // (deathBars). The level window (lowerFits) and the taught packs
 // (pack.covers) judge the leader alone and are not asked: the spot may be
 // below the band. Its want claims go with it (claimWantsAt). False with no
-// hunt, or the spot not claimed: the bot looks again after spotRetry.
+// hunt, or the spot not claimed: the bot says why (refuseHunt) and looks
+// again after spotRetry.
 func (b *Brain) claimHuntSpot(here *navPoint, now time.Time) bool {
 	h := b.partyHunt()
 	if h == nil {
@@ -166,12 +168,35 @@ func (b *Brain) claimHuntSpot(here *navPoint, now time.Time) bool {
 	v := &b.spot
 	v.huntAt = now.Add(spotRetry)
 	if here == nil {
+		b.refuseHunt(h, huntOffNav)
 		return false
 	}
+	p := &b.persona.Spots
+	far := max(float64(p.MaxTravel), float64(p.Wander))
+	// why is how far the spot got: candsWhere asks no filter of an avoided one.
+	why := huntNoSpot
 	cands := b.candsWhere(*here, now, func(s *datapack.Spot, now time.Time) bool {
-		return s.Maker == h.Spot && b.spotOpen(s, now) && b.packFits(s, now) && !b.deathBars(s, now)
+		if s.Maker != h.Spot {
+			return false
+		}
+		switch {
+		case !b.spotOpen(s, now):
+			why = huntClosed
+		case !b.packFits(s, now):
+			why = huntPack
+		case b.deathBars(s, now):
+			why = huntDeaths
+		default:
+			why = huntNoWalk
+			if math.Sqrt(float64(horizontal2(here.at, Point{X: s.Center.X, Y: s.Center.Y}))) > far {
+				why = huntFar
+			}
+			return true
+		}
+		return false
 	})
 	if len(cands) == 0 {
+		b.refuseHunt(h, why)
 		return false
 	}
 	w := b.spotWeight()
@@ -181,8 +206,10 @@ func (b *Brain) claimHuntSpot(here *navPoint, now time.Time) bool {
 	}
 	i, ok := b.cfg.Spots.claimN(idx, w)
 	if !ok {
+		b.refuseHunt(h, huntFull)
 		return false
 	}
+	v.refused, v.refusedWhy = nil, ""
 	b.trip.onward = 0
 	b.leaveSpot()
 	v.idx, v.held, v.at, v.weight = i, true, candAt(cands, i), w
@@ -190,6 +217,31 @@ func (b *Brain) claimHuntSpot(here *navPoint, now time.Time) bool {
 		b.claimWantsAt(i, false, now)
 	}
 	return true
+}
+
+// Why the leader of a demand party did not claim its hunt's spot
+// (refuseHunt).
+const (
+	huntOffNav = "the leader is off walkable ground"
+	huntNoSpot = "no spot of the maker, or avoided"
+	huntClosed = "spot closed"
+	huntPack   = "pack too much for the party"
+	huntDeaths = "barred by the leader's deaths"
+	huntFar    = "out of reach"
+	huntNoWalk = "no walk there"
+	huntFull   = "spot full"
+)
+
+// refuseHunt logs why the leader did not claim the spot of h, once for each
+// hunt handed to it and each reason: it looks again every spotRetry, so at
+// most a line a spotRetry while the reasons alternate.
+func (b *Brain) refuseHunt(h *PartyHunt, why string) {
+	v := &b.spot
+	if v.refused == h && v.refusedWhy == why {
+		return
+	}
+	v.refused, v.refusedWhy = h, why
+	b.cfg.log.Info("party demand: hunt spot refused", "spot", h.Spot, "npc", h.NPC, "why", why)
 }
 
 // huntReceiver is the object id of the receiver the hunt of the demand

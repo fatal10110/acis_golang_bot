@@ -146,7 +146,8 @@ func countParties(st botparty.State, next int, m *botmetrics.Registry, log *slog
 		}
 		if pt.State == botparty.Broken {
 			if h := pt.Hunt; h != nil {
-				log.Info("party demand: "+pt.Why, "id", pt.ID, "leader", pt.Leader.Account, "npc", h.NPC, "spot", h.Spot)
+				log.Info("party demand: "+pt.Why, "id", pt.ID, "leader", pt.Leader.Account, "npc", h.NPC, "spot", h.Spot,
+					"worth", pt.Worth, "earn", pt.Earn, "detail", pt.Detail)
 			}
 			log.Info("party broken", "id", pt.ID, "leader", pt.Leader.Account, "why", pt.Why)
 			if m != nil {
