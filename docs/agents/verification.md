@@ -21,7 +21,8 @@ Contract-specific checks supplement unit tests:
 - codecs: round trips, recorded fixtures (exact `len(payload)` consumption), and a field-by-field
   comparison with the server's encoder or decoder for every packet touched;
 - crypt: fixed vectors, including the boundary cases (padding, block alignment, key scrambling);
-- brain: table rows with the injected clock for every rule touched, including the "do nothing" rows;
+- brain: table rows with the injected clock for every rule touched, including the "do nothing" rows,
+  as specs ([test-strategy.md](test-strategy.md), "The brain spec suite");
 - pacing and rate limits: a test that drives the sender past the limit and asserts it holds;
 - concurrency: a test that drives the concurrent callers (PR CI runs it under `-race`) and teardown
   (the session's goroutines all exit, no send blocks after `done`).
