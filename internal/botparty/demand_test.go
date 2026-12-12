@@ -24,7 +24,7 @@ func order1804(units int64, ev string) HuntOrder {
 func demander(c Candidate, hits, sells bool) Candidate {
 	c.Attacks = hits
 	if hits {
-		c.OrderKills = []OrderKill{{NPC: npcNecro, Seconds: 36}}
+		c.OrderKills = []OrderKill{{NPC: npcNecro, Seconds: 36, Spots: []string{"necro_a", "necro_b"}}}
 	}
 	c.EarnHour = 100
 	c.SignsEvents = []string{"ssq_event"}
@@ -321,5 +321,39 @@ func TestPlanDemandNoSpotCools(t *testing.T) {
 	st, _ = PlanDemand(st, cs, hunts, demandPolicy(), t0.Add(16*time.Minute+time.Hour+time.Minute))
 	if got := hunted(st); len(got) != 1 {
 		t.Fatalf("demand parties past the cooldown = %v, want one", got)
+	}
+}
+
+// TestPlanDemandWalks: the spot is one the leader can walk to: not one behind a teleport, however
+// near in straight line, and with none no bot leads the party.
+func TestPlanDemandWalks(t *testing.T) {
+	tests := []struct {
+		name string
+		// walk are the spots every hitter walks to.
+		walk []string
+		// want is the party's spot, "" for no party.
+		want string
+	}{
+		{"both", []string{"necro_a", "necro_b"}, "necro_a"},
+		{"not the best one", []string{"necro_b"}, "necro_b"},
+		{"none", nil, ""},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			cs := demandCands()
+			for i := range cs {
+				if len(cs[i].OrderKills) > 0 {
+					cs[i].OrderKills[0].Spots = tt.walk
+				}
+			}
+			st, _ := PlanDemand(State{}, cs, []HuntOrder{order1804(1, "")}, demandPolicy(), t0)
+			got := ""
+			if len(st.Parties) == 1 && st.Parties[0].Hunt != nil {
+				got = st.Parties[0].Hunt.Spot
+			}
+			if got != tt.want {
+				t.Fatalf("hunt spot = %q, want %q", got, tt.want)
+			}
+		})
 	}
 }

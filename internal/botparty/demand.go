@@ -101,6 +101,8 @@ type Hunt struct {
 type OrderKill struct {
 	NPC     int32
 	Seconds float64
+	// Spots are the makers holding the template that the bot can walk to.
+	Spots []string
 }
 
 // orderKill is c's kill time against npc, 0 for none known.
@@ -111,6 +113,11 @@ func (c *Candidate) orderKill(npc int32) float64 {
 		}
 	}
 	return 0
+}
+
+// walks reports c able to walk to spot, one holding npc (OrderKill.Spots).
+func (c *Candidate) walks(npc int32, spot string) bool {
+	return slices.ContainsFunc(c.OrderKills, func(k OrderKill) bool { return k.NPC == npc && slices.Contains(k.Spots, spot) })
 }
 
 // hitter reports c a hitter of o: it attacks and stands within HitGap of o's level, so the
@@ -176,13 +183,13 @@ func (pl *planner) beats(rate, earn float64) bool {
 }
 
 // huntSpot is the spot of o a party of cs (its leader first) hunts: of those within HuntReach of
-// the leader whose Seven Signs event every member farms (SignsEvents; a spot of no event admits
+// the leader that it can walk to (walks: the leader plans no trip to its hunt spot) whose Seven Signs event every member farms (SignsEvents; a spot of no event admits
 // all), the highest share; false for none.
 func huntSpot(o *HuntOrder, cs []*Candidate) (OrderSpot, bool) {
 	var best OrderSpot
 	ok := false
 	for _, s := range o.Spots {
-		if !reaches(cs[0].Position, s) {
+		if !reaches(cs[0].Position, s) || !cs[0].walks(o.NPC, s.Spot) {
 			continue
 		}
 		if s.Event != "" && slices.ContainsFunc(cs, func(c *Candidate) bool { return !slices.Contains(c.SignsEvents, s.Event) }) {
