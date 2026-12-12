@@ -14,16 +14,13 @@ const (
 	skillRelax         int32 = 226
 )
 
-// meleeWeapons is Power Strike's weaponsAllowed (data/xml/skills/0000-0099.xml).
-var meleeWeapons = []string{"SWORD", "BLUNT", "BIGSWORD", "BIGBLUNT"}
-
 // fighterAttacks are the human, elven and dark elven fighters' attacks from
 // 5: Power Shot with a bow above 20 % MP, Mortal Blow with a dagger, Power
 // Strike with a one- or two-handed sword or blunt (rows HF EF DF, column 4).
 var fighterAttacks = []Step{
-	{Skill: skillPowerShot, From: 5, Weapons: []string{"BOW"}, MPAbove: 20},
-	{Skill: skillMortalBlow, From: 5, Weapons: []string{"DAGGER"}},
-	{Skill: skillPowerStrike, From: 5, Weapons: meleeWeapons},
+	{Skill: skillPowerShot, From: 5, MPAbove: 20},
+	{Skill: skillMortalBlow, From: 5},
+	{Skill: skillPowerStrike, From: 5},
 }
 
 // darkFighterSteps are the dark elven fighter's Drain Health under 60 % HP
@@ -36,8 +33,8 @@ var (
 		{Skill: skillDrainHealth, From: 15, Opener: true},
 	}, fighterAttacks...)
 	orcFighterAttacks = []Step{
-		{Skill: skillIronPunch, From: 5, Weapons: []string{"DUALFIST"}},
-		{Skill: skillPowerStrike, From: 5, Weapons: meleeWeapons},
+		{Skill: skillIronPunch, From: 5},
+		{Skill: skillPowerStrike, From: 5},
 	}
 )
 

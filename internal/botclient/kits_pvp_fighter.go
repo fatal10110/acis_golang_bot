@@ -43,14 +43,14 @@ var (
 		{Skill: skillDeflectArrow, From: 24, Target: TargetSelf, Vs: vsA, Sighted: true},
 		{Skill: skillDrainHealth, SelfHPBelow: 60},
 		{Skill: skillDrainHealth, Opener: true, Vs: vsCA},
-		{Skill: skillShieldStun, Weapons: []string{"SHIELD"}, Hold: true},
+		{Skill: skillShieldStun, Hold: true},
 		{Skill: skillAggression, From: 24, Peel: true},
 	}
 	// warlordPvP (WA): Lionheart at engage vs C, H, B from 36; Stun
 	// Attack held for a cast.
 	warlordPvP = []Step{
 		{Skill: skillLionheart, From: 36, Target: TargetSelf, Vs: vsCHB},
-		{Skill: skillStunAttack, Weapons: stunWeapons, Hold: true},
+		{Skill: skillStunAttack, Hold: true},
 	}
 	// roguePvP (RO): Ultimate Evasion under 30 % only vs M, A; with a
 	// dagger Dash at engage vs C, A from beyond 400; Dash to break off;
@@ -59,7 +59,7 @@ var (
 		{Skill: skillUltimateEvasion, From: 28, Target: TargetSelf, SelfHPBelow: 30, Vs: vsMA},
 		{Skill: skillDash, Weapons: daggerBranch, Branch: true, Target: TargetSelf, Beyond: 400, Vs: vsCA},
 		{Skill: skillDash, Target: TargetSelf, Break: true},
-		{Skill: skillStunningShot, From: 36, Weapons: bowBranch, Branch: true, Hold: true},
+		{Skill: skillStunningShot, From: 36, Branch: true, Hold: true},
 	}
 	// elvenKnightPvP (EK): Ultimate Defense as KN, Deflect Arrow vs A as KN,
 	// Entangle vs C, A from 36 and to break off; Aggression only as a
@@ -81,7 +81,7 @@ var (
 		{Skill: skillEntangle, From: 36, Weapons: daggerBranch, Branch: true, Vs: vsCA},
 		{Skill: skillEntangle, From: 36, Break: true},
 		{Skill: skillSprint, From: 32, Target: TargetSelf, Break: true},
-		{Skill: skillStunningShot, From: 36, Weapons: bowBranch, Branch: true, Hold: true},
+		{Skill: skillStunningShot, From: 36, Branch: true, Hold: true},
 	}
 	// palusKnightPvP (PK): Ultimate Defense as KN, Deflect Arrow vs A as KN,
 	// Poison vs C, H, Power Break vs M, A from 32, Freezing Strike only
@@ -101,27 +101,27 @@ var (
 		{Skill: skillUltimateEvasion, From: 28, Target: TargetSelf, SelfHPBelow: 30, Vs: vsMA},
 		{Skill: skillPoison, Weapons: daggerBranch, Branch: true, Vs: vsCH},
 		{Skill: skillPowerBreak, From: 32, Weapons: daggerBranch, Branch: true, Vs: vsM},
-		{Skill: skillStunningShot, From: 36, Weapons: bowBranch, Branch: true, Hold: true},
+		{Skill: skillStunningShot, From: 36, Branch: true, Hold: true},
 	}
 	// overlordPvP (OR): Rage from 24 and Lionheart from 36 at engage only
 	// vs C, H, B (Rage costs P. Def); Stun Attack held for a cast.
 	overlordPvP = []Step{
 		{Skill: skillRage, From: 24, Target: TargetSelf, Vs: vsCHB},
 		{Skill: skillLionheart, From: 36, Target: TargetSelf, Vs: vsCHB},
-		{Skill: skillStunAttack, Weapons: stunWeapons, Hold: true},
+		{Skill: skillStunAttack, Hold: true},
 	}
 	// monkPvP (MO): Force Blaster opens with a charge from 24 only vs C,
 	// A; Cripple vs C, A; Stunning Fist held for a cast; Hurricane Assault
 	// with two charges from 36 before Force Blaster with one.
 	monkPvP = []Step{
-		{Skill: skillForceBlaster, From: 24, Weapons: fistWeapons, Charges: 1, Opener: true, Vs: vsCA},
-		{Skill: skillCripple, Weapons: []string{"FIST", "DUALFIST"}, Vs: vsCA},
-		{Skill: skillStunningFist, Weapons: fistWeapons, Hold: true},
-		{Skill: skillHurricaneAssault, From: 36, Weapons: fistWeapons, Charges: 2},
-		{Skill: skillForceBlaster, From: 24, Weapons: fistWeapons, Charges: 1},
+		{Skill: skillForceBlaster, From: 24, Opener: true, Vs: vsCA},
+		{Skill: skillCripple, Vs: vsCA},
+		{Skill: skillStunningFist, Hold: true},
+		{Skill: skillHurricaneAssault, From: 36},
+		{Skill: skillForceBlaster, From: 24},
 	}
 	// scavengerPvP (SC): Stun Attack held for a cast.
 	scavengerPvP = []Step{
-		{Skill: skillStunAttack, Weapons: stunWeapons, Hold: true},
+		{Skill: skillStunAttack, Hold: true},
 	}
 )
