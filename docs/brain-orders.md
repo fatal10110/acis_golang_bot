@@ -10,7 +10,7 @@ is **free** when the two hooks act on different events or different state, commu
 reader runs again and reads the same state, so a swap only delays by one of its own periods.
 
 A spec of an order names both features (`// Features:` over `TestSpecOrder...`, in
-`internal/botclient/spec_orders_test.go`): in phase 2 it runs for a brain only when both are in its
+`internal/botclient/spec_orders*_test.go`): in phase 2 it runs for a brain only when both are in its
 list. A change that adds a hook to one of the three functions adds its row here.
 
 ## `handle`: before `World.Apply`
@@ -22,7 +22,7 @@ In call order. `World.Apply` replaces or clears what these read.
 | 1 | `meterEvent` | every event (time), `InventoryUpdate` | matters | reads the count a stack had before this update. `TestSpecOrderMeterBeforeApply` |
 | 1a | `meterEvent` before `meter.fighting =` (after Apply) | every event | matters | the stretch since the last event is counted under the combat state it ran in. `TestSpecOrderMeterBeforeCombatState` |
 | 1b | `meterEvent` before the hooks that pause or end a spot stay (`stayPause`, `leaveSpot`, `diedAtSpot`) | every event | matters | they read the fighting minutes into the stay's record. `TestSpecOrderMeterBeforeStayEnd` |
-| 2 | `observeWalk` | walk answers, `TeleportToLocation`, two more | matters | a walk answer's lag (`Self.answerLag`) is measured before `Apply` builds that same answer's motion with it. `TestSpecOrderWalkLagBeforeApply` |
+| 2 | `observeWalk` | walk answers, `TeleportToLocation`, two more | free | it stores the answer's lag (`Self.answerLag`), which `Apply` reads only to choose whether the same answer retargets the move in progress or starts afresh: run late, that one answer's modeled arrival shifts, a delay |
 | 3 | `doors.Observe` | door frames | free | writes the shared door table only; no hook of `handle` reads it |
 | 4 | `partyLeadEvent` | `JoinParty`, `SystemMessage`, party window delete | matters | a disbanded party's member names are read before `Apply` clears them. `TestSpecOrderPartyLeadBeforeApply` |
 | 5 | `valuableSaleEvent` | `SendTradeDone` | matters | `Apply` clears the trade it counts. `TestSpecOrderValuableSaleBeforeApply` |
@@ -33,9 +33,9 @@ In call order. `World.Apply` replaces or clears what these read.
 | 10 | `karmaEvent` | `Die`, `DeleteObject` | matters | the killer is read from the attackers, which the bot's own `Die` clears. `TestSpecOrderKarmaBeforeApply` |
 | 11 | `partyTripEvent` | the leader's `TeleportToLocation` | matters | the gatekeeper is told by where the leader stood. `TestSpecOrderPartyTripBeforeApply` |
 | 12 | `deathLog`, returns the penalty mark | `Die`; the mark on every event | matters | the record reads the attackers and `Self.Dead`; the mark is the penalty before `Apply`. `TestSpecOrderDeathLogBeforeApply` |
-| 13 | `recordDeath` | `Die` | matters | the breaker's record reads the attackers and `Self.Dead`. `TestSpecOrderDeathBreakerBeforeApply` |
+| 13 | `recordDeath` | `Die` | matters | the breaker's record reads the attackers and `Self.Dead`: after `Apply` the bot is dead and nothing is recorded. `TestSpecOrderDeathBreakerBeforeApply` |
 | 14 | `buffLapseEvent` | `PartySpelled` | matters | the lapses are the buffs the member's old list had. `TestSpecOrderBuffLapseBeforeApply` |
-| - | `inParty`, `member` captured | every event | matters | `spotJoinEvent` and `partyEndEvent` compare membership before and after. `TestSpecOrderPartyMembershipBeforeApply` |
+| - | `inParty`, `member` captured | every event | matters | `spotJoinEvent` and `partyEndEvent` compare membership before and after. `TestSpecOrderSpotJoinAfterApply` |
 
 Among themselves, apart from 9, these are free: they act on different events, or on the same event
 with disjoint state. `handoverEvent` and `craftGiveEvent` both take `SendTradeDone`, but one trade
@@ -50,12 +50,12 @@ window belongs to one errand, so only one of them finds its own trade. `observeW
 | `trail.observe` | every event while alive | matters | samples the HP this event set; `deathLog` of a later death prints it. `TestSpecOrderTrailAfterApply` |
 | `penaltyLog` | every event | matters | compares the applied penalty with `deathLog`'s mark. `TestSpecOrderPenaltyLogAfterApply` |
 | `petEvent` | `PetInfo` | free | reads the event alone and writes a log-once flag |
-| `pvpEvent` | PvP, siege, Olympiad and guard events | matters | builds opponents and guard targets from the applied world. Its return, `pvpAt`, is read by the tail below. `TestSpecOrderPvPAfterApply` |
+| `pvpEvent` | PvP, siege, Olympiad and guard events | matters | builds opponents and guard targets from the applied world, and drops the war marks when the bot's own clan there has changed. Its return, `pvpAt`, is read by the tail below. `TestSpecOrderPvPAfterApply` |
 | `meter.fighting =` | every event | matters | see 1a |
 | `leaderEvent` | teleport, `CharInfo`, `SystemMessage`, party windows | matters | the watch on the leader is taken from the applied party. `TestSpecOrderLeaderWatchAfterApply` |
 | `slotPartyEvent` | party windows | matters | reads the new leader from the applied party. `TestSpecOrderSlotPartyAfterApply` |
 | `spotJoinEvent` | `PartySmallWindowAll` | matters | the applied party against the captured `inParty`. `TestSpecOrderSpotJoinAfterApply` |
-| `partyEndEvent` | every event | matters | the applied party against the captured `inParty`, `member`. `TestSpecOrderPartyEndAfterApply` |
+| `partyEndEvent` | every event | matters | the applied party against the captured `inParty`, `member`: a stranded bot that joins a party is carried by it. `TestSpecOrderPartyEndAfterApply` |
 | `partyClaimEvent` | `PartySmallWindowDeleteAll` | free | reads only the bot's own id, which no event changes |
 | `inviteEvent` | `TradeStart`, `SystemMessage` | free | reads the event alone |
 | `roomEvent` | party room frames, one message | free | reads the event and the bot's own id |
@@ -132,7 +132,7 @@ the first rule.
 | `demandTick` | free | rate limited by its own timer |
 | `summonReady = summonGate()` | free | `headBackTick` and the rules read the gate again at the next decision |
 | `karmaTick` | free | it acts when a karma bot's karma clears; the calls after it see the released spot one decision later |
-| `endJoinTrip` before `tripToBotLeader` | matters | ending the member's own trip stamps the gap between gatekeeper trips, which `tripToBotLeader` then keeps. `TestSpecOrderJoinTripBeforeFollowTrip` |
+| `endJoinTrip` before `tripToBotLeader` | matters | with the member's own gatekeeper trip still on, `tripToBotLeader` can plan no path and the member leaves the party. `TestSpecOrderJoinTripBeforeFollowTrip` |
 | `partyStrandTick` | free | if `tripToBotLeader` ran first it would find no way back itself and leave the party too; the others read the party it left at the next decision |
 | `carryTick`, `purseTick` | free | `carryTick` removes the claim a purse hangs on, whichever runs first |
 | `keeperTick` | free | nothing after it reads the loot orders |
