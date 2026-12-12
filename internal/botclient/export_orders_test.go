@@ -1,6 +1,7 @@
 package botclient
 
 import (
+	"log/slog"
 	"time"
 
 	"github.com/fatal10110/acis_golang_bot/internal/datapack"
@@ -41,5 +42,13 @@ func SetCorpseSummon(m *TravelMap, skill int32) {
 func MoveGatekeepers(m *TravelMap, pos Point) {
 	for i := range m.gatekeepers {
 		m.gatekeepers[i].at = pos
+	}
+}
+
+// LoggingBrain builds a brain whose diagnostics go to log.
+func LoggingBrain(log *slog.Logger) BrainFunc {
+	return func(w *World, q *Events, out Sender, clock Clock, cfg BrainConfig) *Brain {
+		cfg.log = log
+		return NewBrain(w, q, out, clock, cfg)
 	}
 }
