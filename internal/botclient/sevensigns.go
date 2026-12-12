@@ -341,8 +341,8 @@ func (b *Brain) ruleSigns(now time.Time) (Action, bool) {
 		if cmd == "" {
 			switch {
 			case s.step != priestNone, s.page == signsSealStatus && rest == visitShunFor:
-				// A page without the link the stop, or the status page,
-				// goes on by.
+				// The stop's page, or the status page, lacks the link to
+				// go on by.
 				b.giveUp(errandSigns, stepPage, reasonNoLink, now)
 			case s.page == signsDenied:
 				b.giveUp(errandSigns, stepPage, reasonRefused, now)

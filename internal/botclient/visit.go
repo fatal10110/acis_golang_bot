@@ -146,8 +146,8 @@ func bypassTo(obj int32, cmd string) Action {
 // with an open straight line to it when there is none yet, then a selection
 // and a talk. It reports false when the visit is over without a page: the
 // NPC is not at its spawn, the walk there is unreachable or the clicks ran
-// out, which of the three in v.why. The bot stands up first. Walks go through the walker (goTo); clicks
-// are bounded by visitClicks.
+// out, which of the three in v.why. The bot stands up first. Walks go
+// through the walker (goTo); clicks are bounded by visitClicks.
 func (b *Brain) approach(v *npcVisit, now time.Time) (Action, bool) {
 	s := &b.world.Self
 	if v.obj != 0 {

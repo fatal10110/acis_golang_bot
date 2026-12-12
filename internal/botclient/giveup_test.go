@@ -389,6 +389,10 @@ func TestGiveUpWarehouse(t *testing.T) {
 		{name: "chat refused", brain: brain, drive: answered(withdraw, whTalk, msgAlreadyTrading), want: []string{"warehouse/link/refused"}},
 		{name: "open refused", brain: brain, drive: answered(withdraw, whOpening, warehouseRefusals[0]), want: []string{"warehouse/link/refused"}},
 		{name: "request refused", brain: brain, drive: answered(withdraw, whSent, warehouseRefusals[0]), want: []string{"warehouse/request/refused"}},
+		{name: "deposit refused at the list", brain: brain, drive: stepped(deposit, whListed, func(b *Brain) {
+			listed(1000, 1)(b)
+			b.world.Trade.PartnerID = 7
+		}), want: []string{"warehouse/list/refused"}},
 		{name: "deposit not affordable", brain: brain, drive: stepped(deposit, whListed, listed(0, 1)), want: []string{"warehouse/list/unaffordable"}},
 		{name: "nothing to deposit", brain: brain, drive: stepped(deposit, whListed, listed(1000, 0))},
 		{name: "warehouse full", brain: brain, drive: stepped(deposit, whListed, func(b *Brain) {
@@ -404,6 +408,11 @@ func TestGiveUpWarehouse(t *testing.T) {
 			b.wh.queue.put(sourceValuables, WarehouseRequest{Private: true, Deposit: deposit.Deposit})
 			b.startWarehouse(at(time.Second))
 		}, want: []string{"warehouse/start/unaffordable"}},
+		{name: "deposit refused by an open trade before the visit", brain: brain, drive: func(b *Brain) {
+			b.world.Trade.PartnerID = 7
+			b.wh.queue.put(sourceValuables, WarehouseRequest{Private: true, Deposit: deposit.Deposit})
+			b.startWarehouse(at(time.Second))
+		}, want: []string{"warehouse/start/refused"}},
 		{name: "no keeper", brain: brain, drive: func(b *Brain) {
 			b.world.Apply(DeleteObject{ObjectID: keeperObj}, t0)
 			b.cfg.Travel.spawns = nil
