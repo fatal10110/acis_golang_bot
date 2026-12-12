@@ -50,8 +50,8 @@ var (
 // Stance from 43 and Shield Fortress from 64, on at engage while MP is
 // above 30 %.
 var (
-	guardStance    = Toggle{Skill: skillGuardStance, From: 43, MPAbove: 30}
-	shieldFortress = Toggle{Skill: skillShieldFortress, From: 64, MPAbove: 30}
+	guardStance    = Toggle{Skill: skillGuardStance, MPAbove: 30}
+	shieldFortress = Toggle{Skill: skillShieldFortress, MPAbove: 30}
 )
 
 var (
@@ -77,8 +77,8 @@ var (
 			{Skill: skillAggression, Opener: true},
 			{Skill: skillAuraOfHate, Attackers: 2},
 			{Skill: skillShieldStun},
-			{Skill: skillHolyStrike, From: 46},
-			{Skill: skillTribunal, From: 55},
+			{Skill: skillHolyStrike},
+			{Skill: skillTribunal},
 			{Skill: skillPowerStrike},
 		},
 		PvP:     paladinPvP,
@@ -112,7 +112,7 @@ var (
 			{Skill: skillAggression, Opener: true},
 			{Skill: skillEntangle, Opener: true},
 			{Skill: skillAuraOfHate, Attackers: 2},
-			{Skill: skillTribunal, From: 55},
+			{Skill: skillTribunal},
 			{Skill: skillPowerStrike},
 		},
 		PvP:     templeKnightPvP,
@@ -149,8 +149,8 @@ var (
 			{Skill: skillDrainHealth, Opener: true},
 			{Skill: skillAuraOfHate, Attackers: 2},
 			{Skill: skillLifeLeech},
-			{Skill: skillJudgment, From: 55},
-			{Skill: skillLightningStrike, From: 58},
+			{Skill: skillJudgment},
+			{Skill: skillLightningStrike},
 			{Skill: skillSting},
 			{Skill: skillFreezingStrike},
 			{Skill: skillPowerStrike},

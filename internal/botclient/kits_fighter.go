@@ -18,9 +18,9 @@ const (
 // 5: Power Shot with a bow above 20 % MP, Mortal Blow with a dagger, Power
 // Strike with a one- or two-handed sword or blunt (rows HF EF DF, column 4).
 var fighterAttacks = []Step{
-	{Skill: skillPowerShot, From: 5, MPAbove: 20},
-	{Skill: skillMortalBlow, From: 5},
-	{Skill: skillPowerStrike, From: 5},
+	{Skill: skillPowerShot, MPAbove: 20},
+	{Skill: skillMortalBlow},
+	{Skill: skillPowerStrike},
 }
 
 // darkFighterSteps are the dark elven fighter's Drain Health under 60 % HP
@@ -29,12 +29,12 @@ var fighterAttacks = []Step{
 // Power Strike with a sword or blunt (row OF).
 var (
 	darkFighterSteps = append([]Step{
-		{Skill: skillDrainHealth, From: 15, SelfHPBelow: 60},
-		{Skill: skillDrainHealth, From: 15, Opener: true},
+		{Skill: skillDrainHealth, SelfHPBelow: 60},
+		{Skill: skillDrainHealth, Opener: true},
 	}, fighterAttacks...)
 	orcFighterAttacks = []Step{
-		{Skill: skillIronPunch, From: 5},
-		{Skill: skillPowerStrike, From: 5},
+		{Skill: skillIronPunch},
+		{Skill: skillPowerStrike},
 	}
 )
 
@@ -66,7 +66,7 @@ var (
 	elvenFighterKit = ClassKit{
 		Skills: []int32{skillPowerStrike, skillMortalBlow, skillPowerShot, skillElementalHeal, skillDefenseAura, skillAttackAura},
 		Rotation: append([]Step{
-			{Skill: skillElementalHeal, From: 15, Target: TargetSelf, SelfHPBelow: 50},
+			{Skill: skillElementalHeal, Target: TargetSelf, SelfHPBelow: 50},
 		}, fighterAttacks...),
 		PvP:   fighterAttacks,
 		Buffs: fighterAuras,
@@ -106,7 +106,7 @@ var (
 	// melee; Sweeper on the spoiled corpse (ruleSweep).
 	dwarvenFighterKit = ClassKit{
 		Skills:   []int32{skillSpoil, skillSweeper},
-		Rotation: []Step{{Skill: skillSpoil, From: 10, Spoil: true}},
+		Rotation: []Step{{Skill: skillSpoil, Spoil: true}},
 		Sweep:    skillSweeper,
 		Thresholds: Thresholds{
 			CriticalHP: 15, CrowdedHP: 60, OutmatchedHP: 30,

@@ -32,18 +32,18 @@ var poleOnly = []string{"POLE"}
 // (rows GL WL DS BH, column 6); heavyStances are Accuracy and Vicious
 // Stance, known at 40, on the same bound.
 var (
-	warFrenzy    = Toggle{Skill: skillWarFrenzy, From: 58, MPAbove: 30}
+	warFrenzy    = Toggle{Skill: skillWarFrenzy, MPAbove: 30}
 	heavyStances = []Toggle{{Skill: skillAccuracy, MPAbove: 30}, {Skill: skillViciousStance, MPAbove: 30}}
 )
 
 // gladiatorAttacks are GL's attacks in M10 order (gladiatorKit's rotation),
 // which its PvP row (gladiatorPvP) repeats.
 var gladiatorAttacks = []Step{
-	{Skill: skillSonicBlaster, From: 43, Opener: true},
-	{Skill: skillTripleSonicSlash, From: 55},
-	{Skill: skillDoubleSonicSlash, From: 49},
-	{Skill: skillSonicBuster, From: 43, Attackers: 2},
-	{Skill: skillSonicStorm, From: 49, Attackers: 2},
+	{Skill: skillSonicBlaster, Opener: true},
+	{Skill: skillTripleSonicSlash},
+	{Skill: skillDoubleSonicSlash},
+	{Skill: skillSonicBuster, Attackers: 2},
+	{Skill: skillSonicStorm, Attackers: 2},
 	{Skill: skillTripleSlash},
 }
 
@@ -69,7 +69,7 @@ var (
 			{Skill: skillWarCry, Target: TargetSelf},
 			// Duelist Spirit has no weaponsAllowed: its stats apply only
 			// <using kind="DUAL"/>, so the DUAL gate is a branch gate.
-			{Skill: skillDuelistSpirit, From: 64, Weapons: dualOnly, Branch: true, Target: TargetSelf},
+			{Skill: skillDuelistSpirit, Weapons: dualOnly, Branch: true, Target: TargetSelf},
 			{Skill: skillSonicFocus, Target: TargetSelf, Idle: true},
 		}, gladiatorAttacks, []Step{
 			{Skill: skillSonicFocus, Target: TargetSelf, Filler: true},
@@ -98,9 +98,9 @@ var (
 		},
 		Rotation: []Step{
 			{Skill: skillBattleRoar, Target: TargetSelf, SelfHPBelow: 30},
-			{Skill: skillRevival, From: 55, Target: TargetSelf, SelfHPBelow: 15},
+			{Skill: skillRevival, Target: TargetSelf, SelfHPBelow: 15},
 			{Skill: skillWarCry, Target: TargetSelf},
-			{Skill: skillFellSwoop, From: 58, Target: TargetSelf},
+			{Skill: skillFellSwoop, Target: TargetSelf},
 			{Skill: skillThunderStorm},
 			{Skill: skillWhirlwind},
 			{Skill: skillWildSweep, Attackers: 2},
@@ -109,7 +109,7 @@ var (
 		Toggles: append(append([]Toggle{}, heavyStances...),
 			// Polearm Accuracy has no weaponsAllowed: its bonus applies
 			// only <using kind="POLE"/>.
-			Toggle{Skill: skillPolearmAccuracy, From: 58, MPAbove: 30, Weapons: poleOnly},
+			Toggle{Skill: skillPolearmAccuracy, MPAbove: 30, Weapons: poleOnly},
 			warFrenzy,
 		),
 		Relax: skillRelax,
@@ -135,9 +135,9 @@ var (
 			{Skill: skillBattleRoar, Target: TargetSelf, SelfHPBelow: 30},
 			{Skill: skillFrenzy, Target: TargetSelf, SelfHPBelow: 30},
 			{Skill: skillGuts, Target: TargetSelf, SelfHPBelow: 30},
-			{Skill: skillZealot, From: 58, Target: TargetSelf, SelfHPBelow: 30},
+			{Skill: skillZealot, Target: TargetSelf, SelfHPBelow: 30},
 			{Skill: skillRage, Target: TargetSelf},
-			{Skill: skillCrushOfDoom, From: 60},
+			{Skill: skillCrushOfDoom},
 			{Skill: skillHammerCrush},
 			{Skill: skillFatalStrike},
 			{Skill: skillStunAttack},

@@ -100,7 +100,7 @@ var (
 			{Skill: skillDrainHealth, Opener: true},
 			{Skill: skillAuraOfHate, Attackers: 2},
 			{Skill: skillShieldStun},
-			{Skill: skillJudgment, From: 55},
+			{Skill: skillJudgment},
 			{Skill: skillPowerStrike},
 		},
 		Buffs: []Buff{
@@ -172,7 +172,7 @@ var (
 			{Skill: skillVampiricTouch, SelfHPBelow: 60},
 			nukerBodyToMind,
 			{Skill: skillCursePoison, Opener: true, MPAbove: 60, Debuff: true},
-			{Skill: skillDeathSpike, From: 44},
+			{Skill: skillDeathSpike},
 			{Skill: skillVampiricClaw},
 			{Skill: skillBlaze},
 			{Skill: skillIceBolt},

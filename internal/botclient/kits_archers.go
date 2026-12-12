@@ -21,7 +21,7 @@ const (
 
 // spiritOfSagittarius is Spirit of Sagittarius from 58, a self step in
 // combat (rows HK SR PR, column 6).
-var spiritOfSagittarius = Step{Skill: skillSpiritOfSagittarius, From: 58, Target: TargetSelf}
+var spiritOfSagittarius = Step{Skill: skillSpiritOfSagittarius, Target: TargetSelf}
 
 // The archer rows play a bow alone: each bow step's bracket gate is its
 // weaponsAllowed (BOW); Rapid Shot (no weaponsAllowed) keeps the bow
@@ -49,7 +49,7 @@ var (
 			spiritOfSagittarius,
 			{Skill: skillStunningShot, Opener: true},
 			{Skill: skillDoubleShot},
-			{Skill: skillBurstShot, From: 46, Attackers: 2},
+			{Skill: skillBurstShot, Attackers: 2},
 			{Skill: skillStunningShot},
 			{Skill: skillPowerShot},
 		},
@@ -88,11 +88,11 @@ var (
 			{Skill: skillUltimateEvasion, Target: TargetSelf, SelfHPBelow: 30},
 			rapidShot,
 			spiritOfSagittarius,
-			{Skill: skillRapidFire, From: 60, Target: TargetSelf},
+			{Skill: skillRapidFire, Target: TargetSelf},
 			{Skill: skillEntangle, Opener: true},
 			{Skill: skillStunningShot, Opener: true},
 			{Skill: skillDoubleShot},
-			{Skill: skillBurstShot, From: 46, Attackers: 2},
+			{Skill: skillBurstShot, Attackers: 2},
 			{Skill: skillStunningShot},
 			{Skill: skillPowerShot},
 		},
@@ -131,9 +131,9 @@ var (
 			{Skill: skillUltimateEvasion, Target: TargetSelf, SelfHPBelow: 30},
 			rapidShot,
 			spiritOfSagittarius,
-			{Skill: skillDeadEye, From: 60, Target: TargetSelf},
+			{Skill: skillDeadEye, Target: TargetSelf},
 			{Skill: skillStunningShot, Opener: true},
-			{Skill: skillFatalCounter, From: 60, SelfHPBelow: 50},
+			{Skill: skillFatalCounter, SelfHPBelow: 50},
 			{Skill: skillDoubleShot},
 			{Skill: skillStunningShot},
 			{Skill: skillPowerShot},

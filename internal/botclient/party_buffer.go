@@ -30,7 +30,7 @@ func memberBuff(bf Buff) bool { return !bf.Self && bf.Cubic == 0 }
 // persona. A buff tied to the caster's weapon is left out, as the member's
 // weapon is not known.
 func classBuffs(class, level int32) []Buff {
-	line, ok := professionKit(class)
+	line, _, ok := professionKit(class)
 	if base, isBase := datapack.BaseClass(class); !ok && isBase {
 		line = lineKits[base]
 	}

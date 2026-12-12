@@ -96,7 +96,9 @@ const (
 type Step struct {
 	Skill int32
 	// From is the level the step starts at (the row's "@N"); CompileBuild
-	// leaves it out below that level. 0 starts it with the row.
+	// leaves it out below that level. 0 starts it with the row. A row leaves
+	// it zero, and CompileBuild fills it from skillTable where the skill is
+	// granted above the row's first level (rowFrom).
 	From int32
 	// Weapons: the worn weapon's datapack kind must be one of them, or
 	// SHIELD for a worn shield (the server checks the held items). Branch
@@ -502,6 +504,35 @@ func tableSteps(steps []Step) []Step {
 	return out
 }
 
+// rowFrom is the From of a step or toggle of skill on the row of class row:
+// from, the one written, else the level skillTable says row is granted the
+// skill, when that is above the row's first level, else 0. 0 has no level
+// filter on purpose: a death can drop a bot a level under its class's first
+// (players.properties AllowDelevel), where the server keeps a skill granted
+// up to 9 levels above (skillGrantLookahead), and the bot goes on casting it.
+// A class the table grants the skill at no level reads 0 too, so the row test
+// (TestSkillTableRowGates) holds every class a row serves in the table.
+func rowFrom(from, skill, row int32) int32 {
+	if from != 0 {
+		return from
+	}
+	if granted := skillTable[skill].Granted[row]; granted > firstLevel(row) {
+		return granted
+	}
+	return 0
+}
+
+// firstLevel is the level class is played from: 1 for a base class, else the
+// level of the transfer that makes it (transferTier of its parent).
+func firstLevel(class int32) int32 {
+	parent, ok := datapack.ParentClass(class)
+	if !ok || parent < 0 {
+		return 1
+	}
+	level, _ := transferTier(parent)
+	return level
+}
+
 // fromTable is bf marked Party when its skill targets the party.
 func (bf Buff) fromTable() Buff {
 	bf.Party = bf.Party || skillTable[bf.Skill].Target == "PARTY"
@@ -525,13 +556,14 @@ var lineKits = map[int32]ClassKit{
 }
 
 // professionKit is the kit of class's nearest profession with one in
-// professionKits: class itself, else its parents up to the base class. ok is
-// false when none has one (the base class, a line without profession kits,
-// or an id the profession table does not hold).
-func professionKit(class int32) (ClassKit, bool) {
+// professionKits, and that profession, the kit's row: class itself, else its
+// parents up to the base class. ok is false when none has one (the base
+// class, a line without profession kits, or an id the profession table does
+// not hold).
+func professionKit(class int32) (ClassKit, int32, bool) {
 	for id := class; id >= 0; {
 		if k, ok := professionKits[id]; ok {
-			return k, true
+			return k, id, true
 		}
 		parent, ok := datapack.ParentClass(id)
 		if !ok {
@@ -539,7 +571,7 @@ func professionKit(class int32) (ClassKit, bool) {
 		}
 		id = parent
 	}
-	return ClassKit{}, false
+	return ClassKit{}, 0, false
 }
 
 // CompileBuild is the build of a bot of race playing class at level in role
@@ -556,7 +588,8 @@ func professionKit(class int32) (ClassKit, bool) {
 // (branchWeapons), a first profession its own line's too (lineWeapons).
 // The gates of the
 // steps and buffs that repeat the datapack are filled from skillTable
-// (Step.fromTable, Buff.fromTable). The trainers come from the
+// (Step.fromTable, Buff.fromTable), and so is a step's and a toggle's From,
+// before the level filters on it (rowFrom). The trainers come from the
 // datapack (Brain.build). RoleNone compiles the zero Build. The tables are
 // Go tables, checked against the shipped datapack by
 // TestBehaviorRowsShipped.
@@ -583,10 +616,10 @@ func CompileBuild(race, class, level int32, role Role, choice BranchChoice) Buil
 			}
 		}
 	}
-	line, ok := professionKit(class)
+	line, row, ok := professionKit(class)
 	base, isBase := datapack.BaseClass(class)
 	if !ok && isBase {
-		line = lineKits[base]
+		line, row = lineKits[base], base
 	}
 	if isBase && slices.Contains(mysticClasses, base) {
 		for _, g := range raceMysticArmor[race] {
@@ -613,11 +646,13 @@ func CompileBuild(race, class, level int32, role Role, choice BranchChoice) Buil
 		k.Melee, bd.Thresholds = part.Melee, bd.Thresholds.override(part.Thresholds)
 	}
 	for _, st := range line.Rotation {
+		st.From = rowFrom(st.From, st.Skill, row)
 		if st.From <= level && plays(st.Role) {
 			k.Rotation = append(k.Rotation, st.fromTable())
 		}
 	}
 	for _, st := range line.PvP {
+		st.From = rowFrom(st.From, st.Skill, row)
 		if st.From <= level && plays(st.Role) {
 			k.PvP = append(k.PvP, st.fromTable())
 		}
@@ -628,6 +663,7 @@ func CompileBuild(race, class, level int32, role Role, choice BranchChoice) Buil
 		}
 	}
 	for _, tg := range line.Toggles {
+		tg.From = rowFrom(tg.From, tg.Skill, row)
 		if tg.From <= level {
 			k.Toggles = append(k.Toggles, tg)
 		}

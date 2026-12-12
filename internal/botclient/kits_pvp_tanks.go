@@ -19,13 +19,13 @@ var (
 	// off; Aggression only as a Peel.
 	paladinPvP = []Step{
 		{Skill: skillUltimateDefense, Target: TargetSelf, SelfHPBelow: 20, Vs: vsM},
-		{Skill: skillDeflectArrow, From: 24, Target: TargetSelf, Vs: vsA, Sighted: true},
+		{Skill: skillDeflectArrow, Target: TargetSelf, Vs: vsA, Sighted: true},
 		{Skill: skillDrainHealth, SelfHPBelow: 60},
 		{Skill: skillDrainHealth, Opener: true, Vs: vsCA},
 		{Skill: skillShieldStun, Hold: true},
-		{Skill: skillShackle, From: 55, Vs: vsCHA},
-		{Skill: skillShackle, From: 55, Break: true},
-		{Skill: skillAggression, From: 24, Peel: true},
+		{Skill: skillShackle, Vs: vsCHA},
+		{Skill: skillShackle, Break: true},
+		{Skill: skillAggression, Peel: true},
 	}
 	// templeKnightPvP (TK): as EK (Ultimate Defense, Deflect Arrow,
 	// Entangle vs C, A), then Arrest from 55 vs C, H, A; Arrest within
@@ -33,12 +33,12 @@ var (
 	// Peel. Damage only for an interrupt.
 	templeKnightPvP = []Step{
 		{Skill: skillUltimateDefense, Target: TargetSelf, SelfHPBelow: 20, Vs: vsM},
-		{Skill: skillDeflectArrow, From: 24, Target: TargetSelf, Vs: vsA, Sighted: true},
-		{Skill: skillEntangle, From: 36, Vs: vsCA},
-		{Skill: skillArrest, From: 55, Vs: vsCHA},
-		{Skill: skillArrest, From: 55, Break: true},
-		{Skill: skillEntangle, From: 36, Break: true},
-		{Skill: skillAggression, From: 24, Peel: true},
+		{Skill: skillDeflectArrow, Target: TargetSelf, Vs: vsA, Sighted: true},
+		{Skill: skillEntangle, Vs: vsCA},
+		{Skill: skillArrest, Vs: vsCHA},
+		{Skill: skillArrest, Break: true},
+		{Skill: skillEntangle, Break: true},
+		{Skill: skillAggression, Peel: true},
 	}
 	// shillienKnightPvP (SK): as PK (Ultimate Defense, Deflect Arrow,
 	// Poison vs C, H, Power Break vs M, A, Freezing Strike vs M), then
@@ -47,13 +47,13 @@ var (
 	// only for an interrupt.
 	shillienKnightPvP = []Step{
 		{Skill: skillUltimateDefense, Target: TargetSelf, SelfHPBelow: 20, Vs: vsM},
-		{Skill: skillDeflectArrow, From: 24, Target: TargetSelf, Vs: vsA, Sighted: true},
+		{Skill: skillDeflectArrow, Target: TargetSelf, Vs: vsA, Sighted: true},
 		{Skill: skillPoison, Vs: vsCH},
-		{Skill: skillPowerBreak, From: 32, Vs: vsMA},
-		{Skill: skillFreezingStrike, From: 36, Vs: vsM},
-		{Skill: skillArrest, From: 55, Vs: vsCHA},
-		{Skill: skillArrest, From: 55, Break: true},
-		{Skill: skillFreezingStrike, From: 36, Break: true},
-		{Skill: skillAggression, From: 24, Peel: true},
+		{Skill: skillPowerBreak, Vs: vsMA},
+		{Skill: skillFreezingStrike, Vs: vsM},
+		{Skill: skillArrest, Vs: vsCHA},
+		{Skill: skillArrest, Break: true},
+		{Skill: skillFreezingStrike, Break: true},
+		{Skill: skillAggression, Peel: true},
 	}
 )
