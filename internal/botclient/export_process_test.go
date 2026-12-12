@@ -39,7 +39,7 @@ var SignsAcceptedPage = signs4Dusk
 // SetTownZones gives m the town zones zones, which name its towns.
 func SetTownZones(m *TravelMap, zones []datapack.Zone) { m.zones.Towns = zones }
 
-// CrossTownGates adds to m, a FixtureTravelMap, a gatekeeper of the town at
+// CrossTownGates gives m, a FixtureTravelMap, a second gatekeeper, at
 // TravelDest, so m has two towns (crossTownGKs).
 func CrossTownGates(m *TravelMap) { m.gatekeepers = crossTownGKs() }
 

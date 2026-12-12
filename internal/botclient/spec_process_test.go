@@ -32,8 +32,8 @@ import (
 )
 
 const (
-	processWolf int32 = 20001
-	processNPC        = "github.com/fatal10110/acis_golang_bot/internal/botclient"
+	processWolf   int32 = 20001
+	botclientPath       = "github.com/fatal10110/acis_golang_bot/internal/botclient"
 )
 
 // Features: status.
@@ -87,7 +87,7 @@ func statusReaders(t *testing.T) map[string][]string {
 			t.Fatal(err)
 		}
 		exports[p.ImportPath] = p.Export
-		if p.Module != nil && p.Module.Main && slices.Contains(p.Imports, processNPC) {
+		if p.Module != nil && p.Module.Main && slices.Contains(p.Imports, botclientPath) {
 			readers = append(readers, p)
 		}
 	}
@@ -113,7 +113,7 @@ func statusReaders(t *testing.T) map[string][]string {
 				recv = ptr.Elem()
 			}
 			named, ok := recv.(*types.Named)
-			if !ok || sel.Kind() != types.FieldVal || named.Obj().Name() != "Status" || named.Obj().Pkg().Path() != processNPC {
+			if !ok || sel.Kind() != types.FieldVal || named.Obj().Name() != "Status" || named.Obj().Pkg().Path() != botclientPath {
 				continue
 			}
 			if by := read[sel.Obj().Name()]; !slices.Contains(by, p.ImportPath) {

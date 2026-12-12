@@ -277,8 +277,8 @@ func statusLife(t *testing.T, seen statusSeen) {
 	self.CP, self.MaxCP = 50, 60
 	s.enter(self)
 	seen["life/entered"] = s.d.Bot().Status()
-	s.framesFor(500 * time.Millisecond)
-	s.feed(vitals(99, 100))
+	s.feed(vitals(10, 100))
+	s.want(time.Second-time.Millisecond, "rest", sitToggle) // a decision within the second
 	seen["life/throttled"] = s.d.Bot().Status()
 
 	self.ClassID, self.Level, self.Pos, self.PvPKills = botclient.SorcererID, 21, botclient.Point{X: 500, Y: 20}, 3
@@ -302,6 +302,7 @@ func statusLife(t *testing.T, seen statusSeen) {
 	seen["life/reentered"] = s.d.Bot().Status()
 }
 
+// statusTrainer is a bot whose trainer comes into sight and is talked to.
 func statusTrainer(t *testing.T, seen statusSeen) {
 	s := newSpec(t, trainerConfig())
 	s.enter(me(botclient.ClassHumanMystic, 15, 200))
@@ -357,13 +358,13 @@ func statusWhisper(t *testing.T, seen statusSeen) {
 }
 
 func statusFarm(t *testing.T, seen statusSeen) {
-	var new botclient.Status
+	var fresh botclient.Status
 	s := farming(t, specConfig(), func(t *testing.T, cfg botclient.BrainConfig) *spec {
 		s := newSpec(t, cfg)
-		new = s.d.Bot().Status()
+		fresh = s.d.Bot().Status()
 		return s
 	})
-	seen["farm/new"] = new
+	seen["farm/new"] = fresh
 	seen.take(s, "farm/farming")
 	s.d.End(s.now)
 	botclient.PublishOffline(s.d.Bot(), botclient.StateReconnecting, nil)
