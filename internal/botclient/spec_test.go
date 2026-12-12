@@ -44,12 +44,19 @@ func specConfig() botclient.BrainConfig {
 // installed (Driver.Observe).
 func newSpec(t *testing.T, cfg botclient.BrainConfig) *spec {
 	t.Helper()
+	return newSpecOf(t, cfg, botclient.NewBrain)
+}
+
+// newSpecOf is newSpec over a brain that build builds: for a spec that holds
+// on to the brain or stands between it and its sender.
+func newSpecOf(t *testing.T, cfg botclient.BrainConfig, build botclient.BrainFunc) *spec {
+	t.Helper()
 	rng := rand.New(rand.NewPCG(1, 2))
 	ch, err := botclient.NewCharacter(botnames.DefaultMarker, "bot1", rng)
 	if err != nil {
 		t.Fatal(err)
 	}
-	d, err := botclient.NewDriver(botclient.SessionConfig{}, "bot1", botclient.BotConfig{Character: ch, Brain: cfg}, rng, specStart, botclient.NewBrain)
+	d, err := botclient.NewDriver(botclient.SessionConfig{}, "bot1", botclient.BotConfig{Character: ch, Brain: cfg}, rng, specStart, build)
 	if err != nil {
 		t.Fatal(err)
 	}
