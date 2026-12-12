@@ -84,6 +84,20 @@ var (
 	projects = part{name: "projects", apply: func(cfg *botclient.BrainConfig, _ shared) {
 		cfg.Persona.Project = botclient.DefaultProjectPolicy()
 	}}
+	// workshopStore opens the workshop's store sessions on the registry's
+	// places, its own reserved one for its workshop and products (D57), its
+	// sell stores under -workshop-budget.
+	workshopStore = part{name: "workshopStore", apply: func(cfg *botclient.BrainConfig, s shared) {
+		cfg.Stores = s.stores
+		if s.workshopBudget > 0 {
+			cfg.Persona.Workshop.Budget = s.workshopBudget
+		}
+	}}
+	// sevenSigns gives the bots Seven Signs member mode (-sevensigns-members),
+	// off without it.
+	sevenSigns = part{name: "sevenSigns", apply: func(cfg *botclient.BrainConfig, s shared) {
+		cfg.Persona.SevenSigns = s.sevenSigns
+	}}
 )
 
 // profile returns p made of parts, applied in the order listed.
@@ -125,11 +139,11 @@ var presets = []preset{
 	profile(preset{
 		name: presetWorkshop, help: "workshop crafter outside any clan, a Dwarven Fighter: declines every clan invitation, hunts at the datapack's spots for 30-60 minutes, then spends 20-40 in town, where it stocks its crafts from its private warehouse and learns its recipe scrolls; never hops through a gatekeeper (needs -datapack)",
 		datapack: true, persona: botclient.WorkshopPersona, class: &botclient.DwarvenFighter, line: botclient.CrafterLine(),
-	}, farms, walks),
+	}, farms, walks, workshopStore),
 	profile(preset{
 		name: presetPvP, help: "damage dealer that farms the datapack's spots alone between fights; takes duels, fights flagged and karma players and in arenas, never PKs by default (needs -datapack: its guards read the skills and zones)",
 		datapack: true, persona: pvpPersona,
-	}, farms, walks, clanMember, projects),
+	}, farms, walks, clanMember, projects, sevenSigns),
 }
 
 // presetWorkshop is the workshop preset's name (-persona, -workshops).
@@ -258,7 +272,7 @@ type shared struct {
 	// (-clan-inviters); none accepts any player's.
 	clanInviters []string
 	// sevenSigns is Seven Signs member mode (-sevensigns-members), for the
-	// pvp preset only.
+	// sevenSigns part.
 	sevenSigns botclient.SevenSignsPolicy
 	// outcomes is the outcome log's queue (-outcome-log), nil without one.
 	outcomes *botclient.OutcomeQueue
@@ -271,28 +285,16 @@ type shared struct {
 // Metrics. Every preset gets the travel map, the craft board, the ground item
 // and raise claims, the challenge holds, the servitor lines switch and, when
 // the process built a store registry, that registry as its market board
-// (BrainConfig.Market). Its parts, applied in order, add the rest; the
-// workshop and pvp presets add theirs by name. A fixed tail follows: with the
-// travel map the persona drinks and shoots the datapack's healing potions and
-// shots, a persona with the valuables policy gets the ad board and the
-// valuables budget, and the party claim and the authority wrap the persona's
-// hooks.
+// (BrainConfig.Market). Its parts, applied in order, add the rest. A fixed
+// tail follows: with the travel map the persona drinks and shoots the
+// datapack's healing potions and shots, a persona with the valuables policy
+// gets the ad board and the valuables budget, and the party claim and the
+// authority wrap the persona's hooks.
 func (p preset) brain(s shared) botclient.BrainConfig {
 	cfg := botclient.BrainConfig{Persona: p.persona(), Travel: s.travel, Market: s.stores, CraftBoard: s.board, Ground: s.ground, Raises: s.raises, Challenges: s.challenges}
 	cfg.Persona.ServitorLines = s.servitorLines
 	for _, x := range p.parts {
 		x.apply(&cfg, s)
-	}
-	if p.name == presetWorkshop {
-		// The workshop's store sessions open on the registry's places, its
-		// own reserved one for its workshop and products (D57).
-		cfg.Stores = s.stores
-		if s.workshopBudget > 0 {
-			cfg.Persona.Workshop.Budget = s.workshopBudget
-		}
-	}
-	if p.name == presetPvP {
-		cfg.Persona.SevenSigns = s.sevenSigns
 	}
 	if s.travel != nil {
 		cfg.Persona = s.travel.WithItemIndex(cfg.Persona)
