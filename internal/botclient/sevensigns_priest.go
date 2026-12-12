@@ -166,6 +166,7 @@ func (b *Brain) priestTalk(now time.Time) (Action, bool) {
 	s := &b.signs
 	o := b.world.object(s.v.obj)
 	if o == nil || o.Dead || b.world.Target != s.v.obj {
+		b.giveUp(errandSigns, stepTalk, reasonLost, now)
 		s.end(now, signsFresh)
 		return Action{}, false
 	}
@@ -210,6 +211,9 @@ func (b *Brain) priestTrade(now time.Time) (Action, bool) {
 				}
 			}
 		}
+	}
+	if t.step == msRefused {
+		b.giveUp(errandSigns, stepRequest, reasonRefused, now)
 	}
 	s.end(now, signsFresh)
 	return Action{}, false

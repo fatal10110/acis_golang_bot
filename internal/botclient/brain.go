@@ -948,7 +948,7 @@ func (b *Brain) handle(batch []Event, now time.Time) error {
 			b.shadowPage(e)
 			b.exchangePage(e)
 			b.classPage(e)
-			b.olympiadPage(e)
+			b.olympiadPage(e, now)
 			b.dyePage(e)
 			b.shopEvent(ev)
 			b.warehouseEvent(ev, now)

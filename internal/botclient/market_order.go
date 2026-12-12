@@ -555,6 +555,7 @@ func (b *Brain) orderAction(now time.Time) (Action, bool) {
 	}
 	if !m.invUntil.IsZero() {
 		if !now.Before(m.invUntil) {
+			b.giveUp(errandMarket, stepRequest, reasonUnanswered, now)
 			b.endOrders(now)
 			return Action{}, false
 		}
@@ -564,6 +565,8 @@ func (b *Brain) orderAction(now time.Time) (Action, bool) {
 		w, ok := b.workshopOf(m.v.obj, now)
 		if ok {
 			m.next, ok = b.orderStep(w)
+		} else {
+			b.giveUp(errandMarket, stepList, reasonLost, now)
 		}
 		if !ok {
 			b.endOrders(now)
@@ -579,6 +582,7 @@ func (b *Brain) orderAction(now time.Time) (Action, bool) {
 			m.mpUntil = now.Add(p.MPWait)
 		}
 		if !now.Before(m.mpUntil) {
+			b.giveUp(errandMarket, stepList, reasonTimeout, now)
 			b.endOrders(now)
 			return Action{}, false
 		}
@@ -660,6 +664,11 @@ func (b *Brain) orderEvent(ev Event, now time.Time) {
 		b.metrics.MarketOrder(m.outcome.label())
 		switch m.outcome {
 		case orderSilent, orderNoAdena:
+			why := reasonUnanswered
+			if m.outcome == orderNoAdena {
+				why = reasonUnaffordable
+			}
+			b.giveUp(errandMarket, stepRequest, why, now)
 			b.endOrders(now)
 		case orderFailed:
 			b.chain.failed++
@@ -668,6 +677,7 @@ func (b *Brain) orderEvent(ev Event, now time.Time) {
 			// The server holds less than the bot's view: plan again, but
 			// a second refusal of the same step ends the visit.
 			if m.missing == m.next.ID {
+				b.giveUp(errandMarket, stepRequest, reasonRefused, now)
 				b.endOrders(now)
 				return
 			}
@@ -691,6 +701,7 @@ func (b *Brain) orderEvent(ev Event, now time.Time) {
 			m.outcome = orderNoMP
 		case msgCantOperateStoreDuringCombat:
 			// No 0xda follows it.
+			b.giveUp(errandMarket, stepRequest, reasonRefused, now)
 			b.endOrders(now)
 		}
 	case InventoryUpdate, ItemList:

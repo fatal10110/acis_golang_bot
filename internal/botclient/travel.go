@@ -599,6 +599,7 @@ func (b *Brain) ruleTravel(now time.Time) (Action, bool) {
 			b.signsRefused(g.seal, now)
 		}
 		follow := tr.follow
+		b.giveUp(errandTrip, stepRequest, reasonUnanswered, now)
 		tr.end(now, visitShunFor)
 		// A trip to a player leader's town (tripToLeaderTown) followed
 		// no teleport of the leader's: refused, it is only shunned.
@@ -638,6 +639,7 @@ func (b *Brain) ruleTravel(now time.Time) (Action, bool) {
 	}
 	a, ok := b.approach(v, now)
 	if !ok {
+		b.giveUp(errandTrip, stepTalk, v.why, now)
 		tr.end(now, visitShunFor)
 		return Action{}, false
 	}
@@ -657,6 +659,7 @@ func (b *Brain) tripPage(ev NpcHtmlMessage, now time.Time) {
 		// A dungeon gatekeeper: its first page links the teleport itself.
 		i := slices.IndexFunc(b.world.Dialog.Links, func(l string) bool { return strings.HasPrefix(l, npcBypass(obj, tr.dest.cmd)) })
 		if i < 0 {
+			b.giveUp(errandTrip, stepPage, reasonNoLink, now)
 			tr.end(now, tripNoLinkShunFor)
 			return
 		}
@@ -666,6 +669,7 @@ func (b *Brain) tripPage(ev NpcHtmlMessage, now time.Time) {
 	case b.world.Dialog.Has(teleportListBypass(obj)):
 		tr.step = tripList
 	default:
+		b.giveUp(errandTrip, stepPage, reasonNoLink, now)
 		tr.end(now, tripNoLinkShunFor)
 	}
 }

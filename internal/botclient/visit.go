@@ -55,6 +55,8 @@ type npcVisit struct {
 	// walkAt is where the walk toward the spawn heads (walkTo): at, or the
 	// bot's ground nearest it; zero before the walk.
 	walkAt Point
+	// why is why the approach, or the walk, last failed (approach, walkTo).
+	why giveUpReason
 }
 
 // active reports whether a visit runs.
@@ -144,7 +146,7 @@ func bypassTo(obj int32, cmd string) Action {
 // with an open straight line to it when there is none yet, then a selection
 // and a talk. It reports false when the visit is over without a page: the
 // NPC is not at its spawn, the walk there is unreachable or the clicks ran
-// out. The bot stands up first. Walks go through the walker (goTo); clicks
+// out, which of the three in v.why. The bot stands up first. Walks go through the walker (goTo); clicks
 // are bounded by visitClicks.
 func (b *Brain) approach(v *npcVisit, now time.Time) (Action, bool) {
 	s := &b.world.Self
@@ -170,6 +172,7 @@ func (b *Brain) approach(v *npcVisit, now time.Time) (Action, bool) {
 		return a, true
 	}
 	if v.clicks >= visitClicks {
+		v.why = reasonClicks
 		return Action{}, false
 	}
 	if s.Sitting {
@@ -199,11 +202,13 @@ func (b *Brain) walkTo(v *npcVisit, now time.Time) (Action, bool) {
 	a, st := b.goTo(v.walkAt, visitArrive, walkPlace, now)
 	switch st {
 	case walkUnreachable:
+		v.why = reasonUnreachable
 		return Action{}, false
 	case walkArrived:
 		if now.Before(b.appearedAt.Add(visitLook)) {
 			return Action{}, true
 		}
+		v.why = reasonNotAtSpawn
 		return Action{}, false
 	}
 	return a, true

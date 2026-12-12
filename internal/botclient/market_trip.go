@@ -101,6 +101,7 @@ func (b *Brain) walkListed(now time.Time) (Action, bool) {
 		kind = storeManufacture
 	}
 	if l, ok := b.readBoard(now).listing(m.v.obj, kind); !ok || l.at != m.v.at {
+		m.v.why = reasonLost
 		return Action{}, false
 	}
 	return b.walkTo(&m.v, now)

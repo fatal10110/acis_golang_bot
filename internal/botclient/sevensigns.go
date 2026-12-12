@@ -339,10 +339,19 @@ func (b *Brain) ruleSigns(now time.Time) (Action, bool) {
 	if v.opened {
 		cmd, rest := b.signsNext(now)
 		if cmd == "" {
+			switch {
+			case s.step != priestNone, s.page == signsSealStatus && rest == visitShunFor:
+				// A page without the link the stop, or the status page,
+				// goes on by.
+				b.giveUp(errandSigns, stepPage, reasonNoLink, now)
+			case s.page == signsDenied:
+				b.giveUp(errandSigns, stepPage, reasonRefused, now)
+			}
 			s.end(now, rest)
 			return Action{}, false
 		}
 		if s.bypasses++; s.bypasses > signsBypasses {
+			b.giveUp(errandSigns, stepPage, reasonBypassCap, now)
 			s.shun(now)
 			return Action{}, false
 		}
@@ -353,11 +362,13 @@ func (b *Brain) ruleSigns(now time.Time) (Action, bool) {
 			return Action{}, true
 		}
 		// The link went unanswered.
+		b.giveUp(errandSigns, stepLink, reasonUnanswered, now)
 		s.shun(now)
 		return Action{}, false
 	}
 	a, ok := b.approach(v, now)
 	if !ok {
+		b.giveUp(errandSigns, stepTalk, v.why, now)
 		s.shun(now)
 		return Action{}, false
 	}

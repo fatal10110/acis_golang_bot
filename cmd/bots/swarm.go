@@ -297,7 +297,7 @@ func runSwarm(ctx context.Context, args []string, stderr io.Writer) int {
 	sh.auth = auth
 	var reg *botmetrics.Registry
 	if o.metrics != "" {
-		reg = botmetrics.NewRegistry(botclient.RuleNames()...)
+		reg = botmetrics.NewRegistryWithGiveUps(botclient.GiveUpNames(), botclient.RuleNames()...)
 		gate.ReportBreaker(reg)
 		if sh.nav != nil {
 			sh.nav.ReportCache(reg)

@@ -359,6 +359,11 @@ func (b *Brain) ruleShop(now time.Time) (Action, bool) {
 		case shopAskBuy, shopBuying:
 			sh.dropList()
 		}
+		at := stepRequest
+		if sh.step == shopAskSell || sh.step == shopAskBuy {
+			at = stepLink
+		}
+		b.giveUp(errandShop, at, reasonUnanswered, now)
 		sh.step, v.opened, v.waitUntil = shopIdle, false, time.Time{}
 	}
 	if l := sh.sellList; l != nil {
@@ -399,6 +404,9 @@ func (b *Brain) ruleShop(now time.Time) (Action, bool) {
 		}
 		// A merchant whose page had none of the links the visit needed
 		// is left alone.
+		if sh.asked == 0 {
+			b.giveUp(errandShop, stepPage, reasonNoLink, now)
+		}
 		b.endShop(now, sh.asked == 0)
 		return Action{}, false
 	}
@@ -406,6 +414,7 @@ func (b *Brain) ruleShop(now time.Time) (Action, bool) {
 	if !ok {
 		// Not there, the clicks ran out or no route there holds: that
 		// merchant is left alone.
+		b.giveUp(errandShop, stepTalk, v.why, now)
 		sh.end(now, true)
 		return Action{}, false
 	}
