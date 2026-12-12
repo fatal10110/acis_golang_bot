@@ -22,29 +22,6 @@ func newFakeClock(now time.Time) *fakeClock {
 	return &fakeClock{now: now, armed: make(chan struct{}, 1), fired: make(chan struct{}, 1)}
 }
 
-func (c *fakeClock) Now() time.Time {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	return c.now
-}
-
-func (c *fakeClock) NewTimer(d time.Duration) Timer {
-	t := &fakeTimer{clock: c, ch: make(chan time.Time, 1)}
-	c.mu.Lock()
-	c.timers = append(c.timers, t)
-	c.mu.Unlock()
-	t.Reset(d)
-	return t
-}
-
-// Advance moves the time on by d and fires every timer then due.
-func (c *fakeClock) Advance(d time.Duration) {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	c.now = c.now.Add(d)
-	c.fireLocked()
-}
-
 func (c *fakeClock) fireLocked() {
 	for _, t := range c.timers {
 		if t.active && !t.when.After(c.now) {

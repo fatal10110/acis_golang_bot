@@ -1,6 +1,9 @@
 package botclient
 
-import "testing"
+import (
+	"maps"
+	"testing"
+)
 
 // The shared seam of game data: the travel map, whose fields a spec cannot
 // write and whose constructor reads a datapack, and the navigation a walking
@@ -19,7 +22,7 @@ const TrainerNPC int32 = 30022
 // seam may add to.
 func FixtureTravelMap() *TravelMap {
 	m := testTravelMap()
-	m.trainers = testTrainers
+	m.trainers = maps.Clone(testTrainers)
 	return m
 }
 
