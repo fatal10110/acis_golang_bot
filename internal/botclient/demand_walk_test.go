@@ -14,7 +14,11 @@ func TestWalkSpots(t *testing.T) {
 		testSpot("walled off", 12000, 0, 22, 24, 9),
 		testSpot("far", 10_000_000, 0, 22, 24, 9),
 	)
-	got := b.walkSpots([]OrderSpot{{Spot: 0}, {Spot: 1}, {Spot: 2}}, at(time.Second))
+	here, ok := b.locate(b.standing(at(time.Second)))
+	if !ok {
+		t.Fatal("the bot is off walkable ground")
+	}
+	got := b.walkSpots(here, []OrderSpot{{Spot: 0}, {Spot: 1}, {Spot: 2}})
 	if want := []string{"near"}; !slices.Equal(got, want) {
 		t.Errorf("walkSpots = %v, want %v", got, want)
 	}

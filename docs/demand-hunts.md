@@ -372,8 +372,9 @@ hands are the party orders of `docs/parties/orders.md`, and the leader's claim i
   (`signsFarms` per event), and every `demandGap` `EarnHour` (`earnRate` plus `huntValueBy` of the
   spot it farms; exp not converted), `OrderKills` (`killTime` against the template alone, on the
   first spot of each of its own top 5 orders, with the spots of the order it can walk to,
-  `walkSpots`: within its spot reach and reachable on the ground, so none behind a teleport) and `Sells` (the wants `demandWants` passes: its
-  sale route); `Found` are the items its want claims found.
+  `walkSpots`: within its spot reach and reachable on the ground, so none behind a teleport) and
+  `Sells` (the wants `demandWants` passes: its sale route); `Found` are the items its want claims
+  found.
 - **Forming** (`botparty/demand.go`). One a pass, while fewer than `demand_parties` stand, for
   the first order (highest worth first) no live party hunts and not cooling down:
   - a Damage leader that hits (`Attacks`, level at most the template's + 5, a kill time against

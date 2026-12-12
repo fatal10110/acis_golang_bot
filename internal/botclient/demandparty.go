@@ -114,12 +114,17 @@ func (b *Brain) orderKills(now time.Time) []OrderKill {
 	}
 	_, spoils := b.spoilsKills()
 	orders := b.cfg.Market.Ledger().Orders(r.spots, int(b.world.Self.Level), spoils, func(s *datapack.Spot) bool { return b.spotOpen(s, now) })
+	here, onNav := b.locate(b.standing(now))
 	var out []OrderKill
 	for _, o := range orders[:min(len(orders), orderKillsTop)] {
 		s := &r.spots[o.Spots[0].Spot]
 		one := datapack.Spot{Monsters: slices.DeleteFunc(slices.Clone(s.Monsters), func(m datapack.Mob) bool { return m.NPCID != o.NPC })}
 		if t, ok := b.killTime(&one); ok {
-			out = append(out, OrderKill{NPC: o.NPC, Seconds: t, Spots: b.walkSpots(o.Spots, now)})
+			k := OrderKill{NPC: o.NPC, Seconds: t}
+			if onNav {
+				k.Spots = b.walkSpots(here, o.Spots)
+			}
+			out = append(out, k)
 		}
 	}
 	return out
@@ -313,16 +318,10 @@ func (b *Brain) partyClaims(now time.Time) {
 	}
 }
 
-// walkSpots are the makers of spots the bot can walk to from where it stands
-// at now: within its spot reach in straight line and with their centre on
+// walkSpots are the makers of spots the bot can walk to from here: within its spot reach in straight line and with their centre on
 // walkable ground it reaches (spotPoint), as claimHuntSpot takes them. A spot
-// behind a teleport (an island, a dungeon's floor) is none of them. Nil off
-// the walkable ground.
-func (b *Brain) walkSpots(spots []OrderSpot, now time.Time) []string {
-	here, ok := b.locate(b.standing(now))
-	if !ok {
-		return nil
-	}
+// behind a teleport (an island, a dungeon's floor) is none of them.
+func (b *Brain) walkSpots(here navPoint, spots []OrderSpot) []string {
 	p := &b.persona.Spots
 	far := max(float64(p.MaxTravel), float64(p.Wander))
 	var out []string

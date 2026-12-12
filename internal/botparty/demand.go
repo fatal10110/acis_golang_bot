@@ -183,8 +183,9 @@ func (pl *planner) beats(rate, earn float64) bool {
 }
 
 // huntSpot is the spot of o a party of cs (its leader first) hunts: of those within HuntReach of
-// the leader that it can walk to (walks: the leader plans no trip to its hunt spot) whose Seven Signs event every member farms (SignsEvents; a spot of no event admits
-// all), the highest share; false for none.
+// the leader that it can walk to (walks: the leader plans no trip to its hunt spot) whose Seven
+// Signs event every member farms (SignsEvents; a spot of no event admits all), the highest share;
+// false for none.
 func huntSpot(o *HuntOrder, cs []*Candidate) (OrderSpot, bool) {
 	var best OrderSpot
 	ok := false
