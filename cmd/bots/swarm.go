@@ -113,7 +113,7 @@ func parseSwarmFlags(args []string, stderr io.Writer) (swarmOptions, error) {
 	fs.IntVar(&o.workshops, "workshops", 0, "how many of the swarm's bots, the last accounts, play -persona workshop beside the -persona (and -support) bots: workshop crafters outside any clan; the swarm then builds the store registry and market board (needs -datapack)")
 	fs.BoolVar(&o.noParties, "no-parties", false, "run no bot party organizer: the bots only join the parties players invite them to; default: farmer and support bots form bot parties")
 	addPartyFlags(fs, &o.party)
-	inviters := fs.String("clan-inviters", "", "comma-separated character names whose clan invitation a crafter accepts while clanless; default: any player's")
+	clanInviters := fs.String("clan-inviters", "", "comma-separated character names whose clan invitation a crafter accepts while clanless; default: any player's")
 	signsMembers := addSevenSignsFlags(fs, &o.sevenSigns)
 	fs.StringVar(&o.datapack, "datapack", "", "server datapack XML directory (aCis_datapack/data/xml) the bots pick farming spots from; default: farm nowhere")
 	fs.Float64Var(&o.spawnMultiplier, "spawn-multiplier", 1, "the server's SpawnMultiplier (npcs.properties), which scales how many bots a farming spot takes")
@@ -168,7 +168,7 @@ func parseSwarmFlags(args []string, stderr io.Writer) (swarmOptions, error) {
 		return o, err
 	}
 	p, _ := findPreset(o.persona)
-	if !p.store && flagSet(fs, "store-budget") {
+	if !p.has(store) && flagSet(fs, "store-budget") {
 		return o, fmt.Errorf("-store-budget applies to -persona merchant, not %s", o.persona)
 	}
 	for _, name := range valuablesFlags {
@@ -176,7 +176,7 @@ func parseSwarmFlags(args []string, stderr io.Writer) (swarmOptions, error) {
 			return o, fmt.Errorf("-%s applies to -persona merchant, not %s", name, o.persona)
 		}
 	}
-	for _, n := range strings.Split(*inviters, ",") {
+	for _, n := range strings.Split(*clanInviters, ",") {
 		if n = strings.TrimSpace(n); n != "" {
 			o.clanInviters = append(o.clanInviters, n)
 		}
@@ -198,7 +198,7 @@ func parseSwarmFlags(args []string, stderr io.Writer) (swarmOptions, error) {
 	if o.persona != presetWorkshop && o.workshops == 0 && flagSet(fs, "workshop-budget") {
 		return o, fmt.Errorf("-workshop-budget applies to -persona workshop or -workshops, not %s", o.persona)
 	}
-	if p, _ := findPreset(o.persona); !p.inviters && flagSet(fs, "clan-inviters") {
+	if p, _ := findPreset(o.persona); !p.has(inviters) && flagSet(fs, "clan-inviters") {
 		return o, fmt.Errorf("-clan-inviters applies to -persona crafter, not %s", o.persona)
 	}
 	if err := checkSevenSignsFlags(fs, o.persona, *signsMembers, &o.sevenSigns); err != nil {
@@ -252,7 +252,7 @@ func runSwarm(ctx context.Context, args []string, stderr io.Writer) int {
 	p, _ := findPreset(o.persona) // validated by parseSwarmFlags
 	w, cleanup, err := buildShared(wiringOptions{
 		allowlisted: o.allowlisted, outcomeLog: o.outcomeLog, datapack: o.datapack, spawnMultiplier: o.spawnMultiplier,
-		spawnEvents: o.spawnEvents, store: o.store, geo: o.geo, stores: p.store || o.workshops > 0, servitorLines: o.servitorLines,
+		spawnEvents: o.spawnEvents, store: o.store, geo: o.geo, stores: p.has(store) || o.workshops > 0, servitorLines: o.servitorLines,
 	}, clock, log)
 	if err != nil {
 		fmt.Fprintf(stderr, "bots swarm: %v\n", err)

@@ -17,7 +17,7 @@ func TestUIMarketBoard(t *testing.T) {
 		if cfg.Market != u.shared.stores {
 			t.Errorf("%s: market board %p, want the shared %p", p.name, cfg.Market, u.shared.stores)
 		}
-		if got, want := cfg.Stores != nil, p.store || p.name == presetWorkshop; got != want {
+		if got, want := cfg.Stores != nil, p.has(store) || p.name == presetWorkshop; got != want {
 			t.Errorf("%s: store registry set %v, want %v (opens stores)", p.name, got, want)
 		}
 	}

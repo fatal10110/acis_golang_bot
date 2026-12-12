@@ -59,8 +59,8 @@ func TestOutcomeLogPresets(t *testing.T) {
 	q := botclient.NewOutcomeQueue()
 	for _, p := range presets {
 		cfg := p.brain(shared{outcomes: q})
-		if got := cfg.Outcomes != nil; got != p.farms {
-			t.Errorf("%s: Outcomes set %v, want %v", p.name, got, p.farms)
+		if got := cfg.Outcomes != nil; got != p.has(farms) {
+			t.Errorf("%s: Outcomes set %v, want %v", p.name, got, p.has(farms))
 		}
 	}
 }

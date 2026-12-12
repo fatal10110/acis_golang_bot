@@ -31,10 +31,6 @@ type preset struct {
 	line []int32
 	// parts are the features of the preset, in the order brain applies them.
 	parts []part
-	// farms, store, walks, inviters and member say whether parts has farms,
-	// store, walks, inviters and clanMember, for the code outside brain;
-	// profile sets them.
-	farms, store, walks, inviters, member bool
 }
 
 // part is one feature of a preset: what it sets on the persona and which of
@@ -103,8 +99,6 @@ var (
 // profile returns p made of parts, applied in the order listed.
 func profile(p preset, parts ...part) preset {
 	p.parts = parts
-	p.farms, p.store, p.walks = p.has(farms), p.has(store), p.has(walks)
-	p.inviters, p.member = p.has(inviters), p.has(clanMember)
 	return p
 }
 
