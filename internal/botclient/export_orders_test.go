@@ -1,0 +1,37 @@
+package botclient
+
+import (
+	"time"
+
+	"github.com/fatal10110/acis_golang_bot/internal/datapack"
+)
+
+// The seam of the specs of the brain's orders (spec_orders_test.go).
+
+// The classes and skills of the rows the specs play.
+var (
+	DwarvenFighterID = DwarvenFighter.ID
+	SorcererID       = int32(classSorcerer)
+)
+
+const (
+	SkillSpoil           = skillSpoil
+	SkillSweeper         = skillSweeper
+	SkillSurrenderToFire = skillSurrenderToFire
+	SkillSummonCursedMan = skillSummonCursedMan
+)
+
+// SetCorpseTime gives the NPC template npcID of m a corpse that lasts d.
+func SetCorpseTime(m *TravelMap, npcID int32, d time.Duration) {
+	m.corpseTimes = map[int32]time.Duration{npcID: d}
+}
+
+// SetCorpseSummon makes skill a summon of m that costs MP and no crystals.
+func SetCorpseSummon(m *TravelMap, skill int32) {
+	if m.skills == nil {
+		m.skills = make(map[datapack.SkillRef]datapack.Skill)
+	}
+	m.skills[datapack.SkillRef{ID: skill, Level: 1}] = datapack.Skill{
+		Type: "SUMMON", Target: "SELF", MPConsume: 10, ExpPenalty: 0.1,
+	}
+}
