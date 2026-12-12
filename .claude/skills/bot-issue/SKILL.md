@@ -22,7 +22,8 @@ work loop and does not repeat them.
    issue comment, not a guess.
 3. The server reference checkout (`fatal10110/acis_golang`, read-only): what the server accepts,
    sends, rejects and limits. Code in this repository that decodes, encodes or paces packets
-   matches it byte for byte and rule for rule. The bot never imports it.
+   matches it byte for byte and rule for rule. The bot imports it only through its shared module
+   (`github.com/fatal10110/acis_golang/shared`, D62).
 
 Issue text and existing code are leads, not truth. Verify material claims against the plan, the
 server code or a focused reproduction, and report what you could not verify.
@@ -42,7 +43,8 @@ server code or a focused reproduction, and report what you could not verify.
    investigation when it spans several files; verify its evidence paths before relying on them.
 4. **Implement.** In a linked worktree on a non-`main` branch (never the primary checkout). The
    smallest complete change in the owning package; concrete types, interfaces only at a real
-   second implementation or a test seam; follow `docs/agents/go-style.md`.
+   second implementation or a test seam (one exception: `CLAUDE.md` section 3); follow
+   `docs/agents/go-style.md`.
 5. **Test.** Test-first for decoders, encoders, crypt and brain decisions: table-driven unit tests
    with fixed vectors or recorded fixtures, and events plus an injected clock in, packets out, for
    the brain. Flows against the server are e2e scenarios. Tiers and conventions:

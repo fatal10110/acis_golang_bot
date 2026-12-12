@@ -21,6 +21,7 @@ New to the game's vocabulary (karma, clan warehouse, Seven Signs, ...)? See the
 - [Merchants selling valuables](#merchants-selling-valuables) (D30-D34)
 - [Fighting players](#fighting-players) (D35-D43)
 - [Robustness and code structure](#robustness-and-code-structure) (D45-D48)
+- [The composition plan](#the-composition-plan) (D60-D74)
 - [Engineering principles](#engineering-principles)
 - [Amendments](#amendments)
 - [Open questions](#open-questions)
@@ -54,13 +55,14 @@ The decisions that shape the project most:
 1. Bots exist so people have fun playing alongside them. Load testing is not the goal.
 2. Bots speak the real game protocol, like a person at a game client (D4). The server has no bot
    mode, and the bot never gets special treatment from it.
-3. The bot is its own Go module in its own repository and never imports the server's code (D5).
+3. The bot is its own Go module in its own repository (D5). It imports the server's code only
+   through the server's shared module (D62).
 4. Bots may do anything a player may do (D6). Only GMs command them, with a few named exceptions
    (D3).
 5. Bots are marked by their name only (D7). Nothing else tells players apart from bots.
 6. Bots run on the owner's machine and connect over the internet like real players (D9), managed
    from a local web control panel (D10).
-7. Each bot finds its own way around, using its own copy of the server's map data (D13).
+7. Each bot finds its own way around, using the server's map data and movement rules (D13, D62).
 8. Bots are not disguised as humans (D48).
 
 ## What the project is
@@ -92,8 +94,9 @@ sketched (a local socket for bots on the same machine) no longer applies.
 no lightweight bot protocol and no direct calls into the server.
 
 **What it means.** The server needs no bot-specific code, and a bot can do only what a player's
-client could. The bot carries its own copy of the protocol (packet layouts, encryption and
-opcodes), checked byte for byte against the server's code.
+client could. The bot's protocol code (packet layouts, encryption and opcodes) is checked byte for
+byte against the server's code. It is a copy held in the bot until each part is adopted from the
+server's shared module (D62).
 
 **Source.** [`plan.md`](plan.md). Approved 2026-11-07.
 
@@ -102,9 +105,10 @@ opcodes), checked byte for byte against the server's code.
 **Decision.** The bot is its own Go module in its own repository.
 
 **What it means.** Go does not allow one module to import another module's `internal` packages, so
-the bot owns copies of everything it needs from the server: framing, encryption, the game cipher,
-opcode constants and readers for the game's data files (about 2,500 lines at the start). The server
-is a read-only reference.
+the bot copied what it needed from the server: framing, encryption, the game cipher, opcode
+constants and readers for the game's data files (about 2,500 lines at the start). D62 amends this:
+such code is shared through the server's shared module, and each copy stays until the bot adopts
+that part. The server checkout is read-only for work on the bot.
 
 **Source.** [`plan.md`](plan.md), "Consequences of a separate repository". Approved 2026-11-07.
 
@@ -217,10 +221,9 @@ of plain JavaScript and no Node.
 
 ### D13: Bots find their own routes
 
-**Decision.** A bot plans its own routes on its own copy of the server's geodata (the map data
-that says where a character can walk). Every move it sends is a straight segment it has already
-checked with the server's own movement rules, copied into the bot. The server's pathfinder is never
-relied on.
+**Decision.** A bot plans its own routes on the server's geodata (the map data that says where a
+character can walk). Every move it sends is a straight segment it has already checked with the
+server's own movement rules. The server's pathfinder is never relied on.
 
 **Why.** Before this, bots clicked toward a point and left the route to the server. The server's
 pathfinder is built for a click on the screen and for monster AI, not for crossing a map, and the
@@ -231,8 +234,9 @@ walk.
 
 **What it means.** The geodata is never loaded whole into memory. It is packed offline into a cache
 (`bots geopack`) and mapped read-only, the way the game server reads it. A second cache holds a
-route hierarchy built from it (`bots navbuild`). Any change to the bot's copy of the geodata code
-must still agree 100% with the server's (`bots geoquery`).
+route hierarchy built from it (`bots navbuild`). The geodata code is a copy in the bot until it is
+adopted from the server's shared module (D62, which amends this). Until then, any change to the copy
+must still agree 100% with the server's code (`bots geoquery`).
 
 **Source.** [`navigation.md`](navigation.md). Approved 2026-11-21.
 
@@ -637,6 +641,157 @@ whispers is a backlog idea, not scheduled.
 
 **Source.** [`structure.md`](structure.md). Approved 2026-11-26.
 
+## The composition plan
+
+These decisions belong to [`composition.md`](composition.md), the plan that refactors the bot and
+then rewrites its brain. D60 to D62 shaped the plan. D63 to D74 answer questions the plan asked, and
+each keeps the question's number (PQ). The work names (SH, FE, RS, BT, GD) are the plan's steps.
+
+### D60: The brain may be rewritten from scratch
+
+**Decision.** The composition work may go as deep as writing the brain (the part of a bot that
+decides what to do) anew.
+
+**What it means.** It overturns the first non-goal of the plan's first version and, as an end state,
+the choice in [`structure.md`](structure.md) to keep the brain's shape.
+
+**Source.** [`composition.md`](composition.md), "Decided". Approved 2026-12-09.
+
+### D61: A deep refactor first, then a rewrite
+
+**Decision.** The work runs in two phases: a deep refactor first, then a complete rewrite built on
+it.
+
+**What it means.** Phase 1 is milestone M17 and phase 2 is M18 (D64).
+
+**Source.** [`composition.md`](composition.md), "Decided". Approved 2026-12-09.
+
+### D62: Server code is shared, not copied
+
+**Decision.** Code the bot takes from the server is shared with it instead of copied, also where the
+server has to be refactored for that. Amends D5 and D13.
+
+**What it means.** The bot may import the server only through its shared module
+(`github.com/fatal10110/acis_golang/shared`). Each copy in the bot stays until that part is adopted.
+The bot is still its own module in its own repository, it plays through the real protocol, and the
+server is never special-cased for bots: a shared module changes where code lives, not what the
+server does for a bot.
+
+**Why.** A copy can drift from the server without a failing test.
+
+**Source.** [`composition.md`](composition.md), "Decided". Approved 2026-12-09.
+
+### D63: Nothing of the plan starts before M16 is accepted (PQ6)
+
+**Decision.** No PR of M17 or M18 starts before #1060 (M16's acceptance) is closed, the steps that
+change no behavior included.
+
+**What it means.** GD1 (#1077) and FE4 (#1072) are M16's own work and go with M16.
+
+**Source.** [`composition.md`](composition.md), "Decided". Approved 2026-12-09.
+
+### D64: Two milestones (PQ7)
+
+**Decision.** M17 "Refactor what survives" holds phase 1 and M18 "The new brain" holds phase 2.
+
+**What it means.** GD1 and FE4 stay under M16.
+
+**Source.** [`composition.md`](composition.md), "Decided". Approved 2026-12-09.
+
+### D65: No price is set for a death (PQ1)
+
+**Decision.** For what a death is worth (#980), only the model's blind spot is fixed (FE3a), and the
+result is measured again.
+
+**What it means.** No price for a death is added to the model.
+
+**Source.** [`composition.md`](composition.md), "Decided". Approved 2026-12-09.
+
+### D66: A shared table of what bots met waits for a measurement (PQ2)
+
+**Decision.** Whether bots share a table of what they met at a spot (FE3b) is decided on FE3a's home
+run.
+
+**What it means.** If the table is wanted then, it goes behind a flag and lives in memory only.
+
+**Source.** [`composition.md`](composition.md), "Decided". Approved 2026-12-09.
+
+### D67: A generated attack order waits for a comparison (PQ5)
+
+**Decision.** Whether the attack order is generated (RS2) is decided on RS1's table of differences.
+
+**What it means.** Nothing generates an attack order until that table has been read.
+
+**Source.** [`composition.md`](composition.md), "Decided". Approved 2026-12-09.
+
+### D68: What the test suite covers before phase 2 (PQ8)
+
+**Decision.** Before phase 2 the suite holds the kernel contracts and the hunter's features. Each
+later feature gets its specs before it is rewritten.
+
+**What it means.** The choice is looked at again when the rate at which specs are written (BT5) is
+known.
+
+**Source.** [`composition.md`](composition.md), "Decided". Approved 2026-12-09.
+
+### D69: Phase 2 waits for two server issues (PQ9)
+
+**Decision.** Phase 2 starts only after fatal10110/acis_golang#5654 (formulas, stats, skill and item
+types) and fatal10110/acis_golang#5655 (datapack loaders) have landed in the server and been adopted
+here (SH3, SH4).
+
+**What it means.** Phase 1 waits for no server issue.
+
+**Why.** No feature of the new brain is then written on types that will change.
+
+**Source.** [`composition.md`](composition.md), "Decided". Approved 2026-12-09.
+
+### D70: The new brain has a package tree of its own (PQ10)
+
+**Decision.** The new brain lives in its own package tree, with the working name `internal/brain`.
+
+**What it means.** The code that is kept exports the surface the new brain needs.
+
+**Source.** [`composition.md`](composition.md), "Decided". Approved 2026-12-09.
+
+### D71: One package a feature, and one interface exception (PQ14)
+
+**Decision.** A feature of the new brain is a package, with the types of facts and events in one
+package below the features.
+
+**What it means.** Where two features call each other and no fact or event fits, a small interface
+with one implementation is allowed, wired by the kernel. It is the only exception to "an interface
+appears only for a second implementation or a real test seam".
+
+**Source.** [`composition.md`](composition.md), "Decided". Approved 2026-12-09.
+
+### D72: Feature work pauses while two brains exist (PQ11)
+
+**Decision.** Feature work pauses once the feature groups are being rebuilt, until the presets have
+switched to the new brain.
+
+**What it means.** Bugs are still fixed.
+
+**Source.** [`composition.md`](composition.md), "Decided". Approved 2026-12-09.
+
+### D73: A trial of the new brain's hunter at home (PQ12)
+
+**Decision.** The new brain's hunter also plays on the owner's machine, as a trial.
+
+**What it means.** A handful of fresh characters play for a stated number of hours, in place of
+preset bots, in a run that judges nothing else.
+
+**Source.** [`composition.md`](composition.md), "Decided". Approved 2026-12-09.
+
+### D74: How the presets' switch is judged (PQ13)
+
+**Decision.** The margin a switched preset is judged by is the 90th percentile of the difference
+between random halves of a run of the present brain.
+
+**What it means.** The margin comes from how much the present brain's own results vary.
+
+**Source.** [`composition.md`](composition.md), "Decided". Approved 2026-12-09.
+
 ## Engineering principles
 
 These standing rules come from the plan and [`CLAUDE.md`](../CLAUDE.md). They are the decisions
@@ -654,7 +809,8 @@ behind how the code is written.
 - **Time is injected.** Decision-making code takes a clock as input, so tests never wait on real
   time.
 - **No speculative design.** Concrete types first. An interface appears only when a second
-  implementation or a real test needs it, and it is defined where it is used.
+  implementation or a real test needs it, and it is defined where it is used. One exception, between
+  two features of the new brain (D71).
 - **Every sender has a limit.** Code that sends packets names the server limit that bounds it.
 - **Secrets stay secret.** Passwords, the password secret and database credentials never appear in
   code, flags, logs, issues or test data.
@@ -672,6 +828,9 @@ behind how the code is written.
 | `town` idles in town | D44 | `town` alternates between town and farming. |
 | Class strategy S13c | D49 | Skill reagents are bought, and a skill is never cast without one. |
 | D13a: four walking presets | Later presets | Every preset now walks. |
+| D5, the bot owns copies of server code | D62 | The code is shared through the server's shared module. |
+| D13, the bot's own copy of the geodata and movement rules | D62 | They come from the shared module. |
+| Plan rule: interfaces only for a second implementation or a test | D71 | One exception between two features of the new brain. |
 
 ## Open questions
 

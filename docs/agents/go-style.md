@@ -36,7 +36,9 @@ requirements remain in `CLAUDE.md`.
 - Define interfaces in the consuming package, with only the methods that consumer calls.
 - Accept interfaces and return concrete values.
 - Do not add an interface for one implementation unless a real consumer needs a seam, such as a
-  focused test double. A hypothetical future implementation is not enough.
+  focused test double. A hypothetical future implementation is not enough. One exception (D71), in
+  the new brain only: where two feature packages call each other and no fact or event fits, a small
+  interface with one implementation, wired by the kernel.
 - Prefer direct function parameters to service locators, registries of arbitrary values, or
   reflection-driven discovery.
 
@@ -102,8 +104,10 @@ rate limiter, the credential breaker) have one owner each and say so on the type
   counted the way the server counts them (UTF-16 units).
 - Name compatibility algorithms (ciphers, key scrambling, checksums) for what they compute and
   document their contract.
-- Code copied from the server (wire codecs, crypt) is owned here: adapt it to this module's
-  boundaries, keep its byte-level behavior, and keep its tests or frozen vectors with it.
+- The only server code to import is its shared module
+  (`github.com/fatal10110/acis_golang/shared/...`, D62). Code still copied from the server (wire
+  codecs, crypt) is owned here until its part is adopted: adapt it to this module's boundaries, keep
+  its byte-level behavior, and keep its tests or frozen vectors with it.
 
 ## Packages, files, and wiring
 
