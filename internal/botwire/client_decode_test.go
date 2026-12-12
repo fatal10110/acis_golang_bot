@@ -44,6 +44,10 @@ func TestDecodeClientPacket(t *testing.T) {
 		{"AnswerJoinPartyRoom no", EncodeAnswerJoinPartyRoom(false), ClientAnswerJoinPartyRoom{}},
 		{"AnswerTradeRequest", EncodeAnswerTradeRequest(true), ClientAnswerTradeRequest{Accept: true}},
 		{"AnswerTradeRequest no", EncodeAnswerTradeRequest(false), ClientAnswerTradeRequest{}},
+		{"AddTradeItem", EncodeAddTradeItem(7, 3), ClientAddTradeItem{ObjectID: 7, Count: 3}},
+		{"TradeDone", EncodeTradeDone(true), ClientTradeDone{Confirm: true}},
+		{"TradeRequest", EncodeTradeRequest(7), ClientTradeRequest{ObjectID: 7}},
+		{"RequestUserCommand", EncodeRequestUserCommand(52), ClientRequestUserCommand{ID: 52}},
 		{"RequestWithdrawParty", EncodeRequestWithdrawParty(), ClientRequestWithdrawParty{}},
 		{"RequestAnswerJoinPledge", EncodeRequestAnswerJoinPledge(true), ClientRequestAnswerJoinPledge{Accept: true}},
 		{"RequestAcquireSkillInfo", EncodeSkillRequest(OpGameRequestAcquireSkillInfo, 1011, 2, 0), ClientSkillRequest{Op: OpGameRequestAcquireSkillInfo, ID: 1011, Level: 2}},
@@ -51,6 +55,8 @@ func TestDecodeClientPacket(t *testing.T) {
 		{"RequestBuyItem", EncodeRequestBuyItem(30001, buy), ClientRequestBuyItem{ListID: 30001, Rows: buy}},
 		{"RequestSellItem", EncodeRequestSellItem(30001, sell), ClientRequestSellItem{ListID: 30001, Rows: sell}},
 		{"MultiSellChoose", EncodeMultiSellChoose(300, 2, 4), ClientMultiSellChoose{ListID: 300, EntryID: 2, Amount: 4}},
+		{"RequestSiegeAttackerList", EncodeRequestSiegeAttackerList(5), ClientRequestSiegeAttackerList{CastleID: 5}},
+		{"RequestSiegeDefenderList", EncodeRequestSiegeDefenderList(5), ClientRequestSiegeDefenderList{CastleID: 5}},
 	}
 	for _, tt := range tests {
 		got, err := DecodeClientPacket(tt.frame)

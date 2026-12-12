@@ -121,6 +121,18 @@ type ClientAnswerJoinPartyRoom struct{ Accept bool }
 // ClientAnswerTradeRequest reads EncodeAnswerTradeRequest.
 type ClientAnswerTradeRequest struct{ Accept bool }
 
+// ClientTradeRequest reads EncodeTradeRequest.
+type ClientTradeRequest struct{ ObjectID int32 }
+
+// ClientAddTradeItem reads EncodeAddTradeItem.
+type ClientAddTradeItem struct{ TradeID, ObjectID, Count int32 }
+
+// ClientTradeDone reads EncodeTradeDone.
+type ClientTradeDone struct{ Confirm bool }
+
+// ClientRequestUserCommand reads EncodeRequestUserCommand.
+type ClientRequestUserCommand struct{ ID int32 }
+
 // ClientRequestWithdrawParty reads EncodeRequestWithdrawParty.
 type ClientRequestWithdrawParty struct{}
 
@@ -145,6 +157,14 @@ type ClientRequestSellItem struct {
 	ListID int32
 	Rows   []SellRow
 }
+
+// ClientRequestSiegeAttackerList is what EncodeRequestSiegeAttackerList
+// writes.
+type ClientRequestSiegeAttackerList struct{ CastleID int32 }
+
+// ClientRequestSiegeDefenderList is what EncodeRequestSiegeDefenderList
+// writes.
+type ClientRequestSiegeDefenderList struct{ CastleID int32 }
 
 // ClientMultiSellChoose reads EncodeMultiSellChoose.
 type ClientMultiSellChoose struct{ ListID, EntryID, Amount int32 }
@@ -171,12 +191,19 @@ func (ClientRequestJoinParty) IsClientPacket()        {}
 func (ClientRequestAnswerJoinParty) IsClientPacket()  {}
 func (ClientAnswerJoinPartyRoom) IsClientPacket()     {}
 func (ClientAnswerTradeRequest) IsClientPacket()      {}
+func (ClientTradeRequest) IsClientPacket()            {}
+func (ClientRequestUserCommand) IsClientPacket()      {}
+func (ClientAddTradeItem) IsClientPacket()            {}
+func (ClientTradeDone) IsClientPacket()               {}
 func (ClientRequestWithdrawParty) IsClientPacket()    {}
 func (ClientRequestAnswerJoinPledge) IsClientPacket() {}
 func (ClientSkillRequest) IsClientPacket()            {}
 func (ClientRequestBuyItem) IsClientPacket()          {}
 func (ClientRequestSellItem) IsClientPacket()         {}
 func (ClientMultiSellChoose) IsClientPacket()         {}
+
+func (ClientRequestSiegeAttackerList) IsClientPacket() {}
+func (ClientRequestSiegeDefenderList) IsClientPacket() {}
 
 // DecodeClientPacket reads a client frame, opcode first. It consumes exactly
 // the whole frame: a short one, one with bytes left over and an opcode with
@@ -253,6 +280,14 @@ func readClientPacket(r *wire.Reader, op byte) ClientPacket {
 		return ClientRequestAnswerJoinParty{Accept: r.ReadInt32() != 0}
 	case OpGameAnswerTradeRequest:
 		return ClientAnswerTradeRequest{Accept: r.ReadInt32() != 0}
+	case OpGameTradeRequest:
+		return ClientTradeRequest{ObjectID: r.ReadInt32()}
+	case OpGameAddTradeItem:
+		return ClientAddTradeItem{TradeID: r.ReadInt32(), ObjectID: r.ReadInt32(), Count: r.ReadInt32()}
+	case OpGameTradeDone:
+		return ClientTradeDone{Confirm: r.ReadInt32() != 0}
+	case OpGameRequestUserCommand:
+		return ClientRequestUserCommand{ID: r.ReadInt32()}
 	case OpGameRequestWithdrawParty:
 		return ClientRequestWithdrawParty{}
 	case OpGameRequestAnswerJoinPledge:
@@ -273,6 +308,10 @@ func readClientPacket(r *wire.Reader, op byte) ClientPacket {
 		return p
 	case OpGameMultiSellChoose:
 		return ClientMultiSellChoose{ListID: r.ReadInt32(), EntryID: r.ReadInt32(), Amount: r.ReadInt32()}
+	case OpGameRequestSiegeAttackerList:
+		return ClientRequestSiegeAttackerList{CastleID: r.ReadInt32()}
+	case OpGameRequestSiegeDefenderList:
+		return ClientRequestSiegeDefenderList{CastleID: r.ReadInt32()}
 	}
 	return nil
 }
