@@ -98,8 +98,8 @@ Those no configuration fixes, where a spec asserts an allowed outcome:
 
 | Choice | Drawn in | Allowed outcomes |
 | --- | --- | --- |
-| the heading of the step that drops an attack | `disengage` | a short step in any direction, or none |
-| the side of the step round a stuck attack | `sideStep` | a step to either side of the line to the target (any direction with no target), or none |
+| the heading of the step that drops an attack | `disengage` | a short step in any direction, or a move to where it stands |
+| the side of the step round a stuck attack | `sideStep` | a step to either side of the line to the target (any direction with no target), or a move to where it stands |
 | the flee heading when the threat gives none (unknown, or on the bot) | `fleePoint` | any direction |
 | the slot behind the leader: its angle and radius | `ruleFollow` | within 60 degrees of straight behind, `MinDist` to `MaxDist` away (`MinDist == MaxDist` fixes the radius) |
 
