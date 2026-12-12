@@ -87,20 +87,21 @@ func (s *spec) arrivesByGatekeeper(extra ...botclient.Event) {
 	s.feed(botclient.InventoryUpdate{Changes: []botclient.ItemChange{{State: botclient.ItemRemoved, Item: botclient.Item{ObjectID: potion, TemplateID: botclient.LesserPotion}}}})
 	s.walksTo(botwire.ClientMoveBackwardToLocation{}, func(at botclient.Point) bool { return at.X < 2200 })
 	s.feed(botclient.NPCInfo{ObjectID: gk, NPCID: botclient.GateNPC, Pos: botclient.Point{X: 2000}})
-	s.until("select", botwire.ClientAction{})
+	s.until(time.Minute, botwire.ClientAction{})
 	s.feed(botclient.MyTargetSelected{ObjectID: gk})
-	s.until("talk", botwire.ClientAction{})
+	s.until(time.Minute, botwire.ClientAction{})
 	s.feed(botclient.NpcHtmlMessage{ObjectID: gk, HTML: botclient.GatekeeperPage(gk)})
-	s.until("list", botwire.ClientRequestBypassToServer{})
+	s.until(time.Minute, botwire.ClientRequestBypassToServer{})
 	s.feed(botclient.NpcHtmlMessage{ObjectID: gk, HTML: botclient.GatekeeperList(gk, 2)})
-	s.until("destination", botwire.ClientRequestBypassToServer{})
+	s.until(time.Minute, botwire.ClientRequestBypassToServer{})
 	s.feed(botclient.TeleportToLocation{ObjectID: selfID, Pos: botclient.Point{X: botclient.TravelDest}})
 }
 
-// until plays s on to the next frame of want's type.
-func (s *spec) until(what string, want botwire.ClientPacket) botwire.ClientPacket {
+// until plays s on to the next frame of want's type, and fails the spec when
+// none comes within the bound.
+func (s *spec) until(within time.Duration, want botwire.ClientPacket) botwire.ClientPacket {
 	s.t.Helper()
-	deadline := s.now.Add(time.Minute)
+	deadline := s.now.Add(within)
 	for {
 		if _, p := s.next(deadline.Sub(s.now)); reflect.TypeOf(p) == reflect.TypeOf(want) {
 			return p
@@ -113,7 +114,7 @@ func (s *spec) until(what string, want botwire.ClientPacket) botwire.ClientPacke
 func (s *spec) walksTo(walk botwire.ClientMoveBackwardToLocation, arrived func(botclient.Point) bool) {
 	s.t.Helper()
 	for range 50 {
-		p := s.until("walk", walk).(botwire.ClientMoveBackwardToLocation)
+		p := s.until(time.Minute, walk).(botwire.ClientMoveBackwardToLocation)
 		s.feed(botclient.MoveToLocation{ObjectID: selfID, Origin: botclient.Point(p.Origin), Dest: botclient.Point(p.To)})
 		if arrived(botclient.Point(p.To)) {
 			return

@@ -7,7 +7,6 @@ package botclient_test
 import (
 	"bytes"
 	"log/slog"
-	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -95,24 +94,20 @@ func TestSpecOrderValuableSaleBeforeApply(t *testing.T) {
 		botclient.ItemList{Items: []botclient.Item{held}})
 
 	// The look at the private warehouse, after which a round opens.
-	s.until("select", botwire.ClientAction{})
+	s.until(time.Minute, botwire.ClientAction{})
 	s.feed(botclient.MyTargetSelected{ObjectID: keeper})
-	s.until("talk", botwire.ClientAction{})
+	s.until(time.Minute, botwire.ClientAction{})
 	s.feed(botclient.KeeperPage(keeper))
-	s.until("open", botwire.ClientRequestBypassToServer{})
+	s.until(time.Minute, botwire.ClientRequestBypassToServer{})
 	s.feed(botclient.WarehouseWithdrawList{Type: 1})
-	for {
-		if _, p := s.next(10 * time.Minute); reflect.TypeOf(p) == reflect.TypeOf(botwire.ClientSay2{}) {
-			break
-		}
-	}
+	s.until(10*time.Minute, botwire.ClientSay2{})
 
 	row := botclient.TradeItem{ObjectID: sword, TemplateID: botclient.ValuableSword, Count: 1}
 	s.feed(botclient.CharInfo{ObjectID: buyer, Name: "buyer", Pos: botclient.Point{Y: 100}, RunSpeed: 100, Running: true})
 	s.feed(botclient.TradeStart{PartnerID: buyer, Items: []botclient.TradeItem{row}})
-	s.until("offer", botwire.ClientAddTradeItem{})
+	s.until(time.Minute, botwire.ClientAddTradeItem{})
 	s.feed(botclient.TradeOwnAdd{Item: row}, botclient.TradeOtherAdd{Item: botclient.TradeItem{ObjectID: 900, TemplateID: 57, Count: 10_000_000}})
-	s.until("confirm", botwire.ClientTradeDone{})
+	s.until(time.Minute, botwire.ClientTradeDone{})
 	s.feed(botclient.TradePressOwnOk{}, botclient.TradePressOtherOk{}, botclient.SendTradeDone{Success: true})
 	if got := reg.Collect(s.now).ValuablesSold[botmetrics.ViaTrade]; got != 1 {
 		t.Fatalf("%d valuables sold by trade, want 1", got)
@@ -139,7 +134,7 @@ func TestSpecOrderHandoverBeforeApply(t *testing.T) {
 		t.Fatalf("no sale posted: %s", log.String())
 	}
 	s.feed(botclient.CharInfo{ObjectID: buyer, Name: "buyer", Pos: at, RunSpeed: 100, Running: true})
-	s.until("trade request", botwire.ClientTradeRequest{})
+	s.until(time.Minute, botwire.ClientTradeRequest{})
 	s.feed(botclient.TradeStart{PartnerID: buyer})
 	s.feed(botclient.SendTradeDone{Success: true})
 	if !strings.Contains(log.String(), "demand: item sold") {

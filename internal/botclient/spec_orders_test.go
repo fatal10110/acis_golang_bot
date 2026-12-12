@@ -47,7 +47,7 @@ func castOf(skill int32) botwire.ClientRequestMagicSkillUse {
 	return botwire.ClientRequestMagicSkillUse{SkillID: skill}
 }
 
-// frameOf plays s on to its next cast of skill, and fails the spec when none
+// castWithin plays s on to its next cast of skill, and fails the spec when none
 // comes within the bound.
 func (s *spec) castWithin(within time.Duration, skill int32) {
 	s.t.Helper()
@@ -339,8 +339,9 @@ func TestSpecOrderGuardBeforeFightCount(t *testing.T) {
 	// The player comes into sight in play: the burst makes no record of it.
 	s.feed(botclient.CharInfo{ObjectID: foe, Name: "Foe", PvPFlag: 1, Pos: botclient.Point{X: 300}, RunSpeed: 100, Running: true})
 	s.feed(hitBy(foe)...)
+	deadline := s.now.Add(time.Minute)
 	for {
-		_, p := s.next(firstSoon)
+		_, p := s.next(deadline.Sub(s.now))
 		if c, ok := p.(botwire.ClientAction); ok && c.ObjectID == foe {
 			s.feed(botclient.MyTargetSelected{ObjectID: foe})
 		}
