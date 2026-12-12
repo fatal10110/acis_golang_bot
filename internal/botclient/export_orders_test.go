@@ -52,3 +52,24 @@ func LoggingBrain(log *slog.Logger) BrainFunc {
 		return NewBrain(w, q, out, clock, cfg)
 	}
 }
+
+// The values the specs of the party and trade orders name.
+const (
+	LootFindersKeepers = partyLootFindersKeepers
+	TravelDest         = travelDest
+)
+
+// KeepOrder leases the demand order on items to bot, as its party's leader
+// does.
+func (c *GroundClaims) KeepOrder(bot int32, items []int32, now time.Time) {
+	c.keepOrder(bot, items, now)
+}
+
+// CallFare calls the fare of the carried member name, the object receiver, of
+// leader's party, as the leader does.
+func (c *PartyClaims) CallFare(name string, receiver int32, leader string, amount, price int64) {
+	c.callFare(name, fareDebt{leader: leader, receiver: receiver, amount: amount, price: price})
+}
+
+// Purse is the adena the carried bot name published to its leader.
+func (c *PartyClaims) Purse(name string) (int64, bool) { return c.purse(name) }
