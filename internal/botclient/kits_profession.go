@@ -42,14 +42,12 @@ const (
 	skillViciousStance    int32 = 312
 )
 
-// Weapon gates of the profession rows: each skill's weaponsAllowed
-// (data/xml/skills), or the branch weapon of a "Dagger:" or "Bow:" prefix.
+// The weapon gates the rows write themselves (skillTable holds each skill's
+// weaponsAllowed): the branch weapon of a "Dagger:" or "Bow:" prefix on a
+// skill that takes more than it, and the fists of the totem buffs.
 var (
 	daggerBranch = []string{"DAGGER"}
 	bowBranch    = []string{"BOW"}
-	stunWeapons  = []string{"BLUNT", "BIGBLUNT"}
-	smashWeapons = []string{"SWORD", "BLUNT", "BIGBLUNT", "BIGSWORD"}
-	stingWeapons = []string{"SWORD", "DAGGER", "DUAL", "BIGSWORD"}
 	fistWeapons  = []string{"DUALFIST"}
 )
 
@@ -65,12 +63,12 @@ var stanceToggles = []Toggle{
 // Stunning Shot from 36, then Power Shot (rows RO ES AS).
 var (
 	daggerSteps = []Step{
-		{Skill: skillBleed, From: 24, Weapons: daggerBranch, Branch: true, MinTargetHP: 50},
-		{Skill: skillMortalBlow, Weapons: daggerBranch, Branch: true},
+		{Skill: skillBleed, From: 24, Branch: true, MinTargetHP: 50},
+		{Skill: skillMortalBlow, Branch: true},
 	}
 	bowSteps = []Step{
-		{Skill: skillStunningShot, From: 36, Weapons: bowBranch, Branch: true},
-		{Skill: skillPowerShot, Weapons: bowBranch, Branch: true},
+		{Skill: skillStunningShot, From: 36, Branch: true},
+		{Skill: skillPowerShot, Branch: true},
 	}
 )
 
@@ -97,8 +95,8 @@ var professionKits = map[int32]ClassKit{
 			{Skill: skillDrainHealth, SelfHPBelow: 60},
 			{Skill: skillAggression, From: 24, Opener: true},
 			{Skill: skillDrainHealth, Opener: true},
-			{Skill: skillShieldStun, Weapons: []string{"SHIELD"}},
-			{Skill: skillPowerStrike, Weapons: meleeWeapons},
+			{Skill: skillShieldStun},
+			{Skill: skillPowerStrike},
 		},
 		PvP:   knightPvP,
 		Buffs: []Buff{{Skill: skillMajesty, Self: true}},
@@ -118,9 +116,9 @@ var professionKits = map[int32]ClassKit{
 		Rotation: []Step{
 			{Skill: skillBattleRoar, From: 28, Target: TargetSelf, SelfHPBelow: 30},
 			{Skill: skillWarCry, Target: TargetSelf},
-			{Skill: skillStunAttack, Weapons: stunWeapons},
-			{Skill: skillPowerSmash, Weapons: smashWeapons},
-			{Skill: skillWildSweep, Weapons: []string{"POLE"}, Attackers: 2},
+			{Skill: skillStunAttack},
+			{Skill: skillPowerSmash},
+			{Skill: skillWildSweep, Attackers: 2},
 		},
 		PvP:     warlordPvP,
 		Toggles: stanceToggles,
@@ -161,7 +159,7 @@ var professionKits = map[int32]ClassKit{
 			{Skill: skillUltimateDefense, Target: TargetSelf, SelfHPBelow: 20},
 			{Skill: skillAggression, From: 24, Opener: true},
 			{Skill: skillEntangle, From: 36, Opener: true},
-			{Skill: skillPowerStrike, Weapons: meleeWeapons},
+			{Skill: skillPowerStrike},
 		},
 		PvP:   elvenKnightPvP,
 		Buffs: fighterAuras,
@@ -207,9 +205,9 @@ var professionKits = map[int32]ClassKit{
 			{Skill: skillAggression, From: 24, Opener: true, Role: RoleSupport},
 			{Skill: skillDrainHealth, Opener: true},
 			{Skill: skillPowerBreak, From: 32, Opener: true},
-			{Skill: skillSting, From: 24, Weapons: stingWeapons},
+			{Skill: skillSting, From: 24},
 			{Skill: skillFreezingStrike, From: 36},
-			{Skill: skillPowerStrike, Weapons: meleeWeapons},
+			{Skill: skillPowerStrike},
 		},
 		PvP:   palusKnightPvP,
 		Buffs: fighterAuras,
@@ -255,8 +253,8 @@ var professionKits = map[int32]ClassKit{
 			{Skill: skillFrenzy, From: 32, Target: TargetSelf, SelfHPBelow: 30},
 			{Skill: skillGuts, From: 36, Target: TargetSelf, SelfHPBelow: 30},
 			{Skill: skillRage, From: 24, Target: TargetSelf},
-			{Skill: skillStunAttack, Weapons: stunWeapons},
-			{Skill: skillPowerSmash, Weapons: smashWeapons},
+			{Skill: skillStunAttack},
+			{Skill: skillPowerSmash},
 		},
 		PvP:     overlordPvP,
 		Toggles: stanceToggles,
@@ -276,13 +274,13 @@ var professionKits = map[int32]ClassKit{
 	47: {
 		Skills: []int32{skillFocusedForce, skillForceBlaster, skillCripple, skillHurricaneAssault, skillStunningFist, skillIronPunch, skillWolfTotem, skillBearTotem, skillRelax},
 		Rotation: []Step{
-			{Skill: skillFocusedForce, From: 24, Weapons: fistWeapons, Target: TargetSelf, Idle: true, ChargeToMax: true},
-			{Skill: skillForceBlaster, From: 24, Weapons: fistWeapons, Charges: 1, Opener: true},
-			{Skill: skillCripple, Weapons: []string{"FIST", "DUALFIST"}, Opener: true},
-			{Skill: skillHurricaneAssault, From: 36, Weapons: fistWeapons, Charges: 2},
-			{Skill: skillForceBlaster, From: 24, Weapons: fistWeapons, Charges: 1},
-			{Skill: skillStunningFist, Weapons: fistWeapons},
-			{Skill: skillIronPunch, Weapons: fistWeapons},
+			{Skill: skillFocusedForce, From: 24, Target: TargetSelf, Idle: true},
+			{Skill: skillForceBlaster, From: 24, Opener: true},
+			{Skill: skillCripple, Opener: true},
+			{Skill: skillHurricaneAssault, From: 36},
+			{Skill: skillForceBlaster, From: 24},
+			{Skill: skillStunningFist},
+			{Skill: skillIronPunch},
 		},
 		PvP: monkPvP,
 		Buffs: []Buff{
@@ -303,7 +301,7 @@ var professionKits = map[int32]ClassKit{
 		Skills: []int32{skillSpoil, skillStunAttack, skillSweeper},
 		Rotation: []Step{
 			{Skill: skillSpoil, Spoil: true},
-			{Skill: skillStunAttack, Weapons: stunWeapons},
+			{Skill: skillStunAttack},
 		},
 		PvP:   scavengerPvP,
 		Sweep: skillSweeper,

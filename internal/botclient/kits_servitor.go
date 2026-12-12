@@ -99,9 +99,9 @@ var (
 			{Skill: skillAggression, Opener: true},
 			{Skill: skillDrainHealth, Opener: true},
 			{Skill: skillAuraOfHate, Attackers: 2},
-			{Skill: skillShieldStun, Weapons: []string{"SHIELD"}},
-			{Skill: skillJudgment, From: 55, Weapons: smashWeapons},
-			{Skill: skillPowerStrike, Weapons: meleeWeapons},
+			{Skill: skillShieldStun},
+			{Skill: skillJudgment, From: 55},
+			{Skill: skillPowerStrike},
 		},
 		Buffs: []Buff{
 			{Skill: skillMajesty, Self: true},

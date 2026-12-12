@@ -97,8 +97,8 @@ var (
 	warcryerPvP = []Step{
 		{Skill: skillChantFire, Target: TargetSelf, Vs: mysticVsCB},
 		{Skill: skillAuraSink, Vs: mysticVsCH},
-		{Skill: skillHammerCrush, Weapons: stunWeapons, Within: stunAttackReach, Hold: true},
-		{Skill: skillStunAttack, Weapons: stunWeapons, Within: stunAttackReach, Hold: true},
+		{Skill: skillHammerCrush, Within: stunAttackReach, Hold: true},
+		{Skill: skillStunAttack, Within: stunAttackReach, Hold: true},
 		{Skill: skillDreamingSpirit, Interrupt: true},
 		{Skill: skillSealBinding, Within: 200, Vs: mysticVsM, Break: true},
 		{Skill: skillDreamingSpirit, Break: true},

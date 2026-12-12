@@ -19,7 +19,7 @@ var (
 		{Skill: skillEntangle, From: 36, Vs: vsM},
 		{Skill: skillEntangle, From: 36, Break: true},
 		{Skill: skillSprint, From: 32, Target: TargetSelf, Break: true},
-		{Skill: skillStunningShot, From: 36, Weapons: bowBranch, Hold: true},
+		{Skill: skillStunningShot, From: 36, Hold: true},
 	}
 	// phantomRangerPvP (PR): Ultimate Evasion as SR; Freezing Strike vs M
 	// (a slow: the bow row kites on it, as ES's bow branch on Entangle);
@@ -31,6 +31,6 @@ var (
 		{Skill: skillFreezingStrike, From: 36, Vs: vsM},
 		{Skill: skillPoison, Vs: vsCH},
 		{Skill: skillFreezingStrike, From: 36, Break: true},
-		{Skill: skillStunningShot, From: 36, Weapons: bowBranch, Hold: true},
+		{Skill: skillStunningShot, From: 36, Hold: true},
 	}
 )

@@ -90,7 +90,7 @@ func TestPvPControlLandRateStunAttack(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			b := pvpRowBrain(t, 1, 20, "BLUNT", tc.opp, skillStunAttack)
-			withKit(b, ClassKit{Rotation: []Step{{Skill: skillStunAttack, Weapons: stunWeapons}}})
+			withKit(b, ClassKit{Rotation: []Step{{Skill: skillStunAttack, Weapons: []string{"BLUNT", "BIGBLUNT"}}}})
 			bot, opp, ok := b.pvpFighters(pcID)
 			if !ok {
 				t.Fatal("no fighters")

@@ -90,7 +90,9 @@ const (
 
 // Step is one step of a kit's rotation (docs/strategy.md, Design section 4):
 // fight casts the first step whose gates pass, else follows the kit's Melee
-// policy. A zero field is no gate.
+// policy. A zero field is no gate. Weapons, Charges, ChargeToMax and Undead
+// repeat the datapack, so a row leaves them zero and CompileBuild fills them
+// from skillTable (Step.fromTable); a row writes one only to differ.
 type Step struct {
 	Skill int32
 	// From is the level the step starts at (the row's "@N"); CompileBuild
@@ -99,8 +101,9 @@ type Step struct {
 	// Weapons: the worn weapon's datapack kind must be one of them, or
 	// SHIELD for a worn shield (the server checks the held items). Branch
 	// marks a branch gate (a row's "Dagger:" or "Bow:" prefix), which only
-	// has to fit the skill's weaponsAllowed; any other gate is the row's
-	// bracket gate, which equals it (TestBehaviorRowsShipped).
+	// has to fit the skill's weaponsAllowed; a row writes it only where it
+	// is narrower than that. Any other gate is the row's bracket gate, which
+	// equals the weaponsAllowed (TestBehaviorRowsShipped).
 	Weapons []string
 	Branch  bool
 	// MinTargetHP casts only while the target's HP percent is at least
@@ -473,6 +476,38 @@ type Build struct {
 	Thresholds Thresholds
 }
 
+// fromTable is s with the gates its row leaves to skillTable: its skill's
+// weaponsAllowed, its charge conditions, and Undead for a skill that goes at
+// undead targets only.
+func (s Step) fromTable() Step {
+	e := skillTable[s.Skill]
+	if s.Weapons == nil {
+		s.Weapons = e.Weapons
+	}
+	if s.Charges == 0 {
+		s.Charges = e.Charges
+	}
+	s.ChargeToMax = s.ChargeToMax || e.ChargeToMax
+	s.Undead = s.Undead || e.Target == "UNDEAD" || e.Target == "AURA_UNDEAD"
+	return s
+}
+
+// tableSteps is a copy of a row's steps with their gates filled
+// (Step.fromTable).
+func tableSteps(steps []Step) []Step {
+	out := make([]Step, len(steps))
+	for i, st := range steps {
+		out[i] = st.fromTable()
+	}
+	return out
+}
+
+// fromTable is bf marked Party when its skill targets the party.
+func (bf Buff) fromTable() Buff {
+	bf.Party = bf.Party || skillTable[bf.Skill].Target == "PARTY"
+	return bf
+}
+
 // lineKits are the combat parts of the kits by base class, the same for a
 // line's every profession without its own row (professionKits): the
 // fighters play their base rows (fighterKits, S6), the mystics theirs
@@ -519,7 +554,9 @@ func professionKit(class int32) (ClassKit, bool) {
 // branch choice reads choice (chooseLine) for Branch and the professions,
 // and a base class or first profession wields its line's weapon
 // (branchWeapons), a first profession its own line's too (lineWeapons).
-// The trainers come from the
+// The gates of the
+// steps and buffs that repeat the datapack are filled from skillTable
+// (Step.fromTable, Buff.fromTable). The trainers come from the
 // datapack (Brain.build). RoleNone compiles the zero Build. The tables are
 // Go tables, checked against the shipped datapack by
 // TestBehaviorRowsShipped.
@@ -577,12 +614,12 @@ func CompileBuild(race, class, level int32, role Role, choice BranchChoice) Buil
 	}
 	for _, st := range line.Rotation {
 		if st.From <= level && plays(st.Role) {
-			k.Rotation = append(k.Rotation, st)
+			k.Rotation = append(k.Rotation, st.fromTable())
 		}
 	}
 	for _, st := range line.PvP {
 		if st.From <= level && plays(st.Role) {
-			k.PvP = append(k.PvP, st)
+			k.PvP = append(k.PvP, st.fromTable())
 		}
 	}
 	for _, h := range line.Heals {
@@ -597,7 +634,7 @@ func CompileBuild(race, class, level int32, role Role, choice BranchChoice) Buil
 	}
 	for _, bf := range line.Buffs {
 		if bf.From <= level && plays(bf.Role) && !slices.ContainsFunc(line.Buffs, func(x Buff) bool { return x.Replaces == bf.Skill && x.From <= level && plays(x.Role) }) {
-			k.Buffs = append(k.Buffs, bf)
+			k.Buffs = append(k.Buffs, bf.fromTable())
 		}
 	}
 	return bd

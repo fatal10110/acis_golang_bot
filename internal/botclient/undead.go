@@ -17,7 +17,7 @@ const (
 // disruptUndead is Disrupt Undead on an undead target of the leader's
 // (rows CL EO SO and their second professions): the oracles' and clerics'
 // undead nuke from 20, ahead of Wind Strike, cast at its reuse.
-var disruptUndead = Step{Skill: skillDisruptUndead, Target: TargetLeaderTarget, Undead: true}
+var disruptUndead = Step{Skill: skillDisruptUndead, Target: TargetLeaderTarget}
 
 // indexUndead are the NPC templates whose race is undead
 // (datapack.NPC.Undead).

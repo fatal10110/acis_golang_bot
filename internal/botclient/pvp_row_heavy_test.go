@@ -255,7 +255,7 @@ func TestPvPControlLandRateHammerCrush(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			b := pvpRowBrain(t, classDestroyer, 40, "BLUNT", tc.opp, skillHammerCrush)
-			withKit(b, ClassKit{Rotation: []Step{{Skill: skillHammerCrush, Weapons: stunWeapons}}})
+			withKit(b, ClassKit{Rotation: []Step{{Skill: skillHammerCrush, Weapons: []string{"BLUNT", "BIGBLUNT"}}}})
 			bot, opp, ok := b.pvpFighters(pcID)
 			if !ok {
 				t.Fatal("no fighters")

@@ -8,26 +8,12 @@ import (
 	"github.com/fatal10110/acis_golang_bot/internal/datapack"
 )
 
-// branchGates are the Branch steps' weapon gates that differ from the
-// table's on purpose: a branch gate (Step.Branch) on a skill that takes any
-// weapon, or more kinds than the branch's. A Branch step of a skill listed
-// here holds one of these gates, of any other skill the table's.
-var branchGates = map[int32][][]string{
-	4:   {{"DAGGER"}},          // Dash
-	70:  {{"DAGGER"}},          // Drain Health
-	99:  {{"BOW"}},             // Rapid Shot
-	102: {{"BOW"}, {"DAGGER"}}, // Entangle
-	115: {{"DAGGER"}},          // Power Break
-	129: {{"DAGGER"}},          // Poison
-	223: {{"DAGGER"}},          // Sting
-	297: {{"DUAL"}},            // Duelist Spirit
-}
-
 // TestSkillTableRowGates checks that every build's gates equal the table's,
 // without the datapack: of every class with a row, at every level of its
 // span, in every role and branch choice, the Weapons, Charges, ChargeToMax and
-// Undead of its rotation and PvP steps and the Party of its buffs. A Branch
-// step's Weapons may differ only as branchGates lists.
+// Undead of its rotation and PvP steps and the Party of its buffs: what
+// CompileBuild fills from the table. A Branch step's Weapons may differ only
+// as keptGates lists.
 func TestSkillTableRowGates(t *testing.T) {
 	seen := make(map[string]bool)
 	fail := func(format string, args ...any) {
@@ -36,7 +22,10 @@ func TestSkillTableRowGates(t *testing.T) {
 			t.Error(msg)
 		}
 	}
-	listed := make(map[string]bool)
+	kept := make(map[int32][]string)
+	for _, g := range keptGates {
+		kept[g.skill] = append(kept[g.skill], g.weapon)
+	}
 	check := func(row string, bd Build) {
 		for _, st := range slices.Concat(bd.Kit.Rotation, bd.Kit.PvP) {
 			e, ok := skillTable[st.Skill]
@@ -45,13 +34,12 @@ func TestSkillTableRowGates(t *testing.T) {
 				continue
 			}
 			weapons := slices.Sorted(slices.Values(st.Weapons))
-			want := [][]string{e.Weapons}
-			if gates, ok := branchGates[st.Skill]; ok && st.Branch {
-				want = gates
-				listed[fmt.Sprint(st.Skill, weapons)] = true
-			}
-			if !slices.ContainsFunc(want, func(w []string) bool { return slices.Equal(w, weapons) }) {
-				fail("%s: step %d (branch %v) has weapons %v, want one of %v", row, st.Skill, st.Branch, weapons, want)
+			if gates := kept[st.Skill]; st.Branch && gates != nil {
+				if len(weapons) != 1 || !slices.Contains(gates, weapons[0]) {
+					fail("%s: step %d has the branch gate %v, want one of %v", row, st.Skill, weapons, gates)
+				}
+			} else if !slices.Equal(weapons, e.Weapons) {
+				fail("%s: step %d has weapons %v, the table %v", row, st.Skill, weapons, e.Weapons)
 			}
 			// A listed gate still has to fit the skill (weaponsAllowed).
 			if e.Weapons != nil && slices.ContainsFunc(weapons, func(w string) bool { return !slices.Contains(e.Weapons, w) }) {
@@ -93,13 +81,6 @@ func TestSkillTableRowGates(t *testing.T) {
 						check(row, CompileBuild(race, class, level, role, BranchChoice{Pin: pin, ServitorLines: servitors}))
 					}
 				}
-			}
-		}
-	}
-	for skill, gates := range branchGates {
-		for _, gate := range gates {
-			if !listed[fmt.Sprint(skill, gate)] {
-				t.Errorf("branchGates: no build has a Branch step %d with weapons %v", skill, gate)
 			}
 		}
 	}
