@@ -50,8 +50,9 @@ func newSpec(t *testing.T, cfg botclient.BrainConfig) *spec {
 // newSpecOf is newSpec over a brain that build builds: for a spec that holds
 // on to the brain or stands between it and its sender. It is the one place
 // that makes a spec's driver, and so where the checks over every frame of the
-// suite are installed: the pacing limits (botclient.Limits).
-func newSpecOf(t *testing.T, cfg botclient.BrainConfig, build botclient.BrainFunc) *spec {
+// suite are installed: the pacing limits (botclient.Limits). Each of opts
+// sets what of the Bot's configuration is not the brain's.
+func newSpecOf(t *testing.T, cfg botclient.BrainConfig, build botclient.BrainFunc, opts ...func(*botclient.BotConfig)) *spec {
 	t.Helper()
 	rng := rand.New(rand.NewPCG(1, 2))
 	ch, err := botclient.NewCharacter(botnames.DefaultMarker, "bot1", rng)
@@ -60,7 +61,11 @@ func newSpecOf(t *testing.T, cfg botclient.BrainConfig, build botclient.BrainFun
 	}
 	s := &spec{t: t, now: specStart, broke: func(err error) { t.Helper(); t.Error(err) }}
 	var limits botclient.Limits
-	s.d, err = botclient.NewDriver(botclient.SessionConfig{}, "bot1", botclient.BotConfig{Character: ch, Brain: cfg}, rng, specStart,
+	bot := botclient.BotConfig{Character: ch, Brain: cfg}
+	for _, o := range opts {
+		o(&bot)
+	}
+	s.d, err = botclient.NewDriver(botclient.SessionConfig{}, "bot1", bot, rng, specStart,
 		func(w *botclient.World, q *botclient.Events, out botclient.Sender, clock botclient.Clock, cfg botclient.BrainConfig) *botclient.Brain {
 			// Every session starts its limits over, as it does its pacer.
 			limits.Start(clock.Now())

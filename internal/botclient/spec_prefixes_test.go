@@ -32,17 +32,25 @@ const trainerID int32 = 0x20000010
 // skillList is the bypass of the trainer's skill list link.
 var skillList = "npc_" + strconv.Itoa(int(trainerID)) + "_SkillList"
 
+// trainerConfig is specConfig with the trainer of atTrainerPage on the
+// travel map and no buff a learned skill would cast at once.
+func trainerConfig() botclient.BrainConfig {
+	cfg := specConfig()
+	cfg.Persona.Buffs = []botclient.Buff{}
+	cfg.Travel = botclient.FixtureTravelMap()
+	return cfg
+}
+
+// trainerInSight is the trainer of atTrainerPage beside the bot.
+var trainerInSight = botclient.NPCInfo{ObjectID: trainerID, NPCID: botclient.TrainerNPC, Pos: botclient.Point{X: 100}}
+
 // atTrainerPage is a level 15 human mystic with SP to spend that walked up to
 // its trainer: the trainer's first page (data/html/trainer/30022.htm,
 // reduced) has just opened.
 func atTrainerPage(t *testing.T) *spec {
 	t.Helper()
-	cfg := specConfig()
-	cfg.Persona.Buffs = []botclient.Buff{} // a skill learned would be cast at once
-	cfg.Travel = botclient.FixtureTravelMap()
-	s := newSpec(t, cfg)
-	s.enter(me(botclient.ClassHumanMystic, 15, 200),
-		botclient.NPCInfo{ObjectID: trainerID, NPCID: botclient.TrainerNPC, Pos: botclient.Point{X: 100}})
+	s := newSpec(t, trainerConfig())
+	s.enter(me(botclient.ClassHumanMystic, 15, 200), trainerInSight)
 	click := botwire.ClientAction{ObjectID: trainerID}
 	s.want(10*time.Second, "train", click) // selects it
 	s.feed(botclient.MyTargetSelected{ObjectID: trainerID})
