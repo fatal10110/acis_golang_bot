@@ -210,3 +210,27 @@ func TestSpecOrderPartyEndAfterApply(t *testing.T) {
 		t.Fatal("a stranded bot that joined a party is not carried")
 	}
 }
+
+// Features: party travel, gatekeeper trip.
+//
+// A member's own gatekeeper trip, planned before it joined, ends before the
+// trip to its bot leader's town is weighed: with the own trip still on, no
+// path is planned and the member would leave the party over it.
+func TestSpecOrderJoinTripBeforeFollowTrip(t *testing.T) {
+	cfg := specConfig()
+	// Two towns a wall apart, the gatekeeper of the near one selling the way.
+	cfg.Nav, cfg.Travel, _ = botclient.FixtureGateTrip(t)
+	far := datapack.Spot{Maker: "far", Center: datapack.Point{X: botclient.TravelDest}, MinLevel: 18, MaxLevel: 22, MaximumNPCs: 3}
+	cfg.Spots = botclient.NewSpotRegistry([]datapack.Spot{far}, 1)
+	s := newSpec(t, cfg)
+	s.enter(me(0, 20, 0), itemGained(0x30000009, 57, 5000))
+	s.framesFor(5 * time.Second) // on its way to the gatekeeper
+	s.slot(botclient.CommandJoin, leaderName)
+	// The window and the leader's place arrive in one read.
+	s.feed(joinedBy, botclient.PartyMemberPosition{Members: []botclient.PartyMemberAt{{ObjectID: leaderID, Pos: botclient.Point{X: botclient.TravelDest + 30}}}})
+	for _, p := range s.framesFor(time.Minute) {
+		if p == botwire.ClientPacket(botwire.ClientRequestWithdrawParty{}) {
+			t.Fatal("left the party over its own trip")
+		}
+	}
+}
