@@ -1,6 +1,8 @@
 package botpanel
 
 import (
+	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 
@@ -22,6 +24,21 @@ func TestDemandRoute(t *testing.T) {
 		{"id":70,"name":"Claymore","source":"crafted","customers":3,"units":3,"supply":1,"outstanding":2,"worth":160000,"recipe":900,"monsters":[]},
 		{"id":500,"name":"Great Helmet","source":"dropped","customers":1,"units":1,"supply":0,"outstanding":1,"worth":20000,"monsters":[20001,20002]},
 		{"id":17,"name":"Wooden Arrow","source":"bought","customers":2,"units":13,"supply":13,"outstanding":0,"worth":5,"monsters":[]}]}`)
+
+	// ?item= shows the items asked, in that order, however low they rank;
+	// one the ledger lacks is left out.
+	sameJSON(t, get("/api/demand?item=17&item=999&item=70"), `{"enabled":true,"built":"2026-12-03T10:00:00Z","items":3,"top":[
+		{"id":17,"name":"Wooden Arrow","source":"bought","customers":2,"units":13,"supply":13,"outstanding":0,"worth":5,"monsters":[]},
+		{"id":70,"name":"Claymore","source":"crafted","customers":3,"units":3,"supply":1,"outstanding":2,"worth":160000,"recipe":900,"monsters":[]}]}`)
+	for _, q := range []string{"item=x", "item=", strings.Repeat("item=1&", demandTop+1)} {
+		rec := httptest.NewRecorder()
+		mux := http.NewServeMux()
+		p.routes(mux)
+		mux.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/demand?"+q, nil))
+		if rec.Code != http.StatusBadRequest {
+			t.Errorf("GET /api/demand?%.20s = %d %s, want 400", q, rec.Code, rec.Body)
+		}
+	}
 
 	p.ledger = ledgerOf(botclient.NewStoreRegistry(nil, nil, 5, 150))
 	sameJSON(t, get("/api/demand"), `{"enabled":true,"items":0,"top":[]}`)
