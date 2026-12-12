@@ -59,8 +59,13 @@ jobs:
       # and ends it with the slowest packages and tests. Fuzz targets run
       # their seed corpus here; fuzzing itself is a local check
       # (docs/agents/verification.md).
+      # A package's tests stop at -timeout. internal/botclient holds the
+      # white-box tests and the specs in one test binary and took about 2.5
+      # minutes here, 140-154 s, when the first feature's specs landed
+      # (docs/composition.md section 1, BT5). Past 8 minutes, raise -timeout
+      # and the job's timeout-minutes with it.
       - name: Test
-        run: .github/scripts/gotest.sh -race ./...
+        run: .github/scripts/gotest.sh -race -timeout 10m ./...
 
       # Go skips writing an output it already holds byte for byte, so an
       # action entry written this run can name an output file left backdated;

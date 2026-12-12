@@ -142,7 +142,7 @@ func volunteering(cfg *botclient.BrainConfig) {
 	botclient.NewPartyClaims().Apply(cfg)
 }
 
-// Features: errands, trainer, supply trip, private store, party prompts, party
+// Features: errands, trainer, shop, supply trip, private store, party prompts, party
 // match rooms.
 //
 // (a) Does a bot on the errand accept a party invitation? A direct invitation
@@ -164,6 +164,13 @@ func TestSpecErrandPartyInvitation(t *testing.T) {
 		{supplyAtGate, true, false},
 		{supplyLeaving, true, false},
 		{storeOpening, true, false},
+		{shopWalking, true, false},
+		{shopSelecting, true, false},
+		{shopTalking, true, false},
+		{shopAsksSell, true, false},
+		{shopSelling, true, false},
+		{shopAsksBuy, true, false},
+		{shopBuying, true, false},
 	} {
 		t.Run(tc.row.name, func(t *testing.T) {
 			reach := func() *spec {
@@ -187,7 +194,7 @@ func TestSpecErrandPartyInvitation(t *testing.T) {
 	}
 }
 
-// Features: errands, trainer, supply trip, private store, trade.
+// Features: errands, trainer, shop, supply trip, private store, trade.
 //
 // (b) Does a bot on the errand answer a trade? As with none: no errand list is
 // read, and a partner the persona exempts is accepted in every state. Owner
@@ -208,6 +215,13 @@ func TestSpecErrandTradeRequest(t *testing.T) {
 		{supplyWalking, true},
 		{supplyAtGate, true},
 		{supplyLeaving, true},
+		{shopWalking, true},
+		{shopSelecting, true},
+		{shopTalking, true},
+		{shopAsksSell, true},
+		{shopSelling, true},
+		{shopAsksBuy, true},
+		{shopBuying, true},
 	} {
 		t.Run(tc.row.name, func(t *testing.T) {
 			cfg := tc.row.config(t)
@@ -222,7 +236,7 @@ func TestSpecErrandTradeRequest(t *testing.T) {
 	}
 }
 
-// Features: errands, trainer, supply trip, private store, status.
+// Features: errands, trainer, shop, supply trip, private store, status.
 //
 // (c) Does the status report the errand? The trainer visit and the supply trip
 // are reported; a store opening, an errand for the other lists, is not. Owner
@@ -242,6 +256,13 @@ func TestSpecErrandStatus(t *testing.T) {
 		{supplyAtGate, "supply"},
 		{supplyLeaving, "supply"},
 		{storeOpening, ""},
+		{shopWalking, "shop"},
+		{shopSelecting, "shop"},
+		{shopTalking, "shop"},
+		{shopAsksSell, "shop"},
+		{shopSelling, "shop"},
+		{shopAsksBuy, "shop"},
+		{shopBuying, "shop"},
 	} {
 		t.Run(tc.row.name, func(t *testing.T) {
 			s := tc.row.reach(t, tc.row.config(t))
@@ -253,7 +274,7 @@ func TestSpecErrandStatus(t *testing.T) {
 	}
 }
 
-// Features: errands, trainer, supply trip, player's party.
+// Features: errands, trainer, shop, supply trip, player's party.
 //
 // (d) Does a bot on the errand hold its party in town? A member of a player's
 // party, its leader farther off in the same town, walks after the leader
@@ -276,6 +297,13 @@ func TestSpecErrandHoldsInTown(t *testing.T) {
 		{trainerLearning, 600, false},
 		{supplyAtGate, 1400, false},
 		{supplyLeaving, 1400, false},
+		{shopWalking, 600, false},
+		{shopSelecting, 600, false},
+		{shopTalking, 600, false},
+		{shopAsksSell, 600, false},
+		{shopSelling, 600, false},
+		{shopAsksBuy, 600, false},
+		{shopBuying, 600, false},
 	} {
 		t.Run(tc.row.name, func(t *testing.T) {
 			s := tc.row.asMember(t, botclient.Point{X: tc.leader})
@@ -286,14 +314,15 @@ func TestSpecErrandHoldsInTown(t *testing.T) {
 	}
 }
 
-// Features: errands, trainer, supply trip, player's party.
+// Features: errands, trainer, shop, supply trip, player's party.
 //
 // (e) Does a bot on the errand drop it when the party calls? A member of a
-// player's party whose leader leaves the town drops its trainer visit, at
-// once while it selects the trainer and else after the step in flight; it
-// goes on with its supply trip (dropTownErrands names no supply trip). Owner
-// question 4 on #1092. With the leader staying, every row still reports its
-// errand at the same moments.
+// player's party whose leader leaves the town drops its trainer visit and its
+// shop visit, at once while it walks to or selects the NPC and else after the
+// step in flight; a shop visit awaiting a window or an answer ends with that
+// wait, called or not. It goes on with its supply trip (dropTownErrands names
+// no supply trip). Owner question 4 on #1092. With the leader staying, every
+// row still reports its errand at the same moments.
 func TestSpecErrandPartyCall(t *testing.T) {
 	const soon = 3 * time.Second
 	for _, tc := range []struct {
@@ -313,6 +342,13 @@ func TestSpecErrandPartyCall(t *testing.T) {
 		{trainerLearning, 50, 30 * time.Second, "train", "train", ""},
 		{supplyAtGate, 1950, 30 * time.Second, "supply", "supply", "supply"},
 		{supplyLeaving, 1950, 5 * time.Second, "supply", "supply", "supply"},
+		{shopWalking, 50, soon, "shop", "", ""},
+		{shopSelecting, 50, soon, "shop", "", ""},
+		{shopTalking, 50, 30 * time.Second, "shop", "shop", ""},
+		{shopAsksSell, 50, soon, "shop", "shop", "shop"},
+		{shopSelling, 50, soon, "shop", "shop", "shop"},
+		{shopAsksBuy, 50, soon, "shop", "shop", "shop"},
+		{shopBuying, 50, soon, "shop", "shop", "shop"},
 	} {
 		t.Run(tc.row.name, func(t *testing.T) {
 			errand := func(leaves bool) (atSoon, atLate string) {
@@ -420,6 +456,7 @@ const (
 	wolfID       int32 = 0x20000001
 	potionID     int32 = 0x30000001
 	dropID       int32 = 0x30000002
+	adenaStackID int32 = 0x30000003
 )
 
 // deed is one thing a bot does on a stimulus.
@@ -536,12 +573,23 @@ var deeds = []deed{
 		s.feed(botclient.MoveToLocation{ObjectID: leaderID, Origin: away, Dest: away}, trainerInSight)
 		return s.says(10*time.Second, botwire.ClientAction{ObjectID: trainerID})
 	}},
+	{name: "visits a merchant in sight", free: true, config: shopping, done: func(s *spec) bool {
+		s.feed(itemGained(adenaStackID, adenaItem, 5000), grocerInSight)
+		return s.says(10*time.Second, botwire.ClientAction{ObjectID: grocerID})
+	}},
 	{name: "walks to a spot of its own", free: true, config: farming4000, done: func(s *spec) bool {
 		return s.does(time.Minute, func(rule string, p botwire.ClientPacket) bool {
 			_, moves := p.(botwire.ClientMoveBackwardToLocation)
 			return rule == "spot" && moves
 		})
 	}},
+}
+
+// shopping puts the grocer and shopConfig's stock on a bot of stateConfig,
+// which carries no potion.
+func shopping(cfg *botclient.BrainConfig) {
+	cfg.Persona.Shop.Restock = []botclient.Restock{{Item: botclient.LesserPotion, Min: 5, Max: 20}}
+	botclient.AddShops(cfg.Travel, nil, grocerBuyList)
 }
 
 // farming4000 gives the bot a farming spot of its level to take, 4000 away.
@@ -587,7 +635,7 @@ func stateTable(t *testing.T, history func(s *spec), in map[string]bool, none ma
 	}
 }
 
-// Features: duel, party prompts, trade, chat, critical, combat, rest, loot, trainer, spots.
+// Features: duel, party prompts, trade, chat, critical, combat, rest, loot, trainer, shop, spots.
 //
 // In a duel the bot still answers prompts and drinks its
 // potions; it runs from nothing, fights no monster and starts nothing else.
@@ -611,6 +659,7 @@ func TestSpecStateDuel(t *testing.T) {
 		"picks up a monster's drop":                  false,
 		"visits its trainer":                         false,
 		"visits its trainer, the leader out of town": false,
+		"visits a merchant in sight":                 false,
 		"walks to a spot of its own":                 false,
 	}, nil)
 }
@@ -628,7 +677,7 @@ func (s *spec) answersDuel() {
 	s.t.Fatal("the duel was not accepted")
 }
 
-// Features: private store, party prompts, chat, critical, combat, rest, loot, trainer, spots.
+// Features: private store, party prompts, chat, critical, combat, rest, loot, trainer, shop, spots.
 //
 // While the server shows it in its store the bot still answers prompts and
 // whispers, and does nothing else. The history is the server seating the bot
@@ -671,13 +720,14 @@ func TestSpecStateStore(t *testing.T) {
 		"picks up a monster's drop":                  false,
 		"visits its trainer":                         false,
 		"visits its trainer, the leader out of town": false,
+		"visits a merchant in sight":                 false,
 		"walks to a spot of its own":                 false,
 	}, map[string]string{
 		"takes an exempt partner's trade": "the server delivers no trade request to a bot in store mode (network/trade.go handleTradeRequest)",
 	})
 }
 
-// Features: party slot, party prompts, trade, chat, critical, combat, rest, loot, trainer, spots.
+// Features: party slot, party prompts, trade, chat, critical, combat, rest, loot, trainer, shop, spots.
 //
 // A join member of its bot party beside its leader takes no room invitation
 // and no spot of its own, and keeps every other deed. It keeps its trainer
@@ -699,6 +749,7 @@ func TestSpecStateBotParty(t *testing.T) {
 		"picks up a monster's drop":                  true,
 		"visits its trainer":                         true,
 		"visits its trainer, the leader out of town": true,
+		"visits a merchant in sight":                 true,
 		"walks to a spot of its own":                 false,
 	}, map[string]string{
 		"takes a party invitation": "the server invites no player who is in a party",

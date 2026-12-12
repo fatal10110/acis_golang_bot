@@ -7,6 +7,7 @@ import (
 
 	"github.com/fatal10110/acis_golang_bot/internal/botclient"
 	"github.com/fatal10110/acis_golang_bot/internal/botwire"
+	"github.com/fatal10110/acis_golang_bot/internal/datapack"
 )
 
 // The named prefixes: the histories many specs need, each written once. Each
@@ -103,4 +104,87 @@ func inPartyBehindLeader(t *testing.T) *spec {
 	s.want(10*time.Second, "prompt", botwire.ClientRequestAnswerJoinParty{Accept: true})
 	s.feed(botclient.PartySmallWindowAll{LeaderID: leaderID, Members: []botclient.PartyMember{leaderRow}})
 	return s
+}
+
+// The merchant of atMerchantPage: Talking Island's grocer 30004, whose list
+// 14 sells the potions and shots (aCis_datapack/data/xml/buyLists.xml).
+const (
+	grocerNPC  int32 = 30004
+	grocerID   int32 = 0x20000040
+	grocerList int32 = 14
+)
+
+var (
+	grocerInSight = botclient.NPCInfo{ObjectID: grocerID, NPCID: grocerNPC, Pos: botclient.Point{X: 100}}
+	// grocerSpawn is where the travel map has him, a walk from the origin.
+	grocerSpawn   = botclient.Point{X: 5000}
+	grocerBuyList = datapack.BuyList{ID: grocerList, NPCID: grocerNPC, Products: []datapack.Product{{ItemID: 1835, Price: 8}, {ItemID: 2509, Price: 17}, {ItemID: 1060, Price: 103}}}
+)
+
+// shopConfig is specConfig with no shot toggles, a fixed stock (5-20 Lesser
+// Healing Potions, 100-500 soulshots, 50-200 spiritshots) and the grocer on
+// the travel map.
+func shopConfig(t *testing.T) botclient.BrainConfig {
+	t.Helper()
+	cfg := specConfig()
+	cfg.Persona.AutoShots = false
+	cfg.Persona.Shop.Restock = []botclient.Restock{{Item: botclient.LesserPotion, Min: 5, Max: 20}}
+	cfg.Persona.Shop.Soulshots = botclient.ShotStock{Min: 100, Max: 500}
+	cfg.Persona.Shop.Spiritshots = botclient.ShotStock{Min: 50, Max: 200}
+	cfg.Nav = botclient.FixtureNav(t)
+	cfg.Travel = &botclient.TravelMap{}
+	botclient.AddShops(cfg.Travel, map[int32][]botclient.Point{grocerNPC: {grocerSpawn}}, grocerBuyList)
+	return cfg
+}
+
+// merchantPage is merchant obj's first page with its link to each buylist and
+// its sell link (data/html/merchant/30004.htm, reduced).
+func merchantPage(obj int32, lists ...int32) botclient.NpcHtmlMessage {
+	html := `<html><body>Grocer:<br>`
+	for _, l := range lists {
+		html += `<a action="bypass -h ` + buyLink(obj, l) + `">Buy</a><br>`
+	}
+	return botclient.NpcHtmlMessage{ObjectID: obj, HTML: html + `<a action="bypass -h ` + sellLink(obj) + `">Sell</a></body></html>`}
+}
+
+// sellLink and buyLink are the commands of a merchant page's links
+// (network/bypass.go bypassNpc).
+func sellLink(obj int32) string { return "npc_" + strconv.Itoa(int(obj)) + "_Sell" }
+
+func buyLink(obj, list int32) string {
+	return "npc_" + strconv.Itoa(int(obj)) + "_Buy " + strconv.Itoa(int(list))
+}
+
+// atMerchantPage is a level 15 human mystic of cfg, carrying what sight
+// gives it, that walked up to the grocer for a visit that is due: the
+// merchant's first page has just opened.
+func atMerchantPage(t *testing.T, cfg botclient.BrainConfig, sight ...botclient.Event) *spec {
+	t.Helper()
+	s := newSpec(t, cfg)
+	s.meetsMerchant(sight...)
+	s.selectsMerchant()
+	s.talksToMerchant()
+	s.feed(merchantPage(grocerID, grocerList))
+	return s
+}
+
+// The steps to atMerchantPage, for a spec that stops on the way.
+// meetsMerchant enters the bot beside the grocer, with sight in view too.
+func (s *spec) meetsMerchant(sight ...botclient.Event) {
+	s.t.Helper()
+	burst := append([]botclient.Event{me(botclient.ClassHumanMystic, 15, 0)}, sight...)
+	s.enter(append(burst, grocerInSight)...)
+}
+
+// selectsMerchant is the first click on the grocer.
+func (s *spec) selectsMerchant() {
+	s.t.Helper()
+	s.want(10*time.Second, "shop", botwire.ClientAction{ObjectID: grocerID})
+}
+
+// talksToMerchant is the second click, once the server shows the selection.
+func (s *spec) talksToMerchant() {
+	s.t.Helper()
+	s.feed(botclient.MyTargetSelected{ObjectID: grocerID})
+	s.want(10*time.Second, "shop", botwire.ClientAction{ObjectID: grocerID})
 }
