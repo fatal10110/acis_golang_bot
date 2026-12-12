@@ -459,11 +459,12 @@ func (b *Brain) ruleSpot(now time.Time) (Action, bool) {
 
 // repicks reports whether the spot rule picks a spot again at now: past
 // retryAt, with none held, an earning spot, a pack over its stats
-// (overRisk) or the spot past its cap (overCap), or a fallback under its
+// (overRisk) or the spot past its cap (overClaimed), or a fallback under its
 // level window, a spot it outlevelled or its party's band misfits. A lower
 // spot a live want claim holds (demandHolds, DH1) and a demand party's hunt
 // spot (huntHolds, DH5) are kept past those last three; overRisk and
-// overCap still move either, which gives the claim back. A demand party's
+// overClaimed still move either, which gives the claim back; a hunt spot is
+// past its claims only past its limit. A demand party's
 // leader off its hunt spot also picks again every spotRetry (huntMoves).
 func (b *Brain) repicks(now time.Time) bool {
 	return b.bandRepicks(now) || b.huntMoves(now)
@@ -471,8 +472,8 @@ func (b *Brain) repicks(now time.Time) bool {
 
 // bandRepicks is repicks but for a demand party's hunt spot (huntMoves).
 func (b *Brain) bandRepicks(now time.Time) bool {
-	r, v := b.cfg.Spots, &b.spot
-	return !now.Before(v.retryAt) && (!v.held || v.earning || b.overRisk(now) || r.overCap(v.idx) ||
+	v := &b.spot
+	return !now.Before(v.retryAt) && (!v.held || v.earning || b.overRisk(now) || b.overClaimed() ||
 		(v.lower || b.outleveled() || b.misfit()) && !b.demandHolds() && !b.huntHolds())
 }
 

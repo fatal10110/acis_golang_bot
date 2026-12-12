@@ -405,7 +405,10 @@ hands are the party orders of `docs/parties/orders.md`, and the leader's claim i
   (`lowerFits`) and the taught packs (`pack.covers`) are not asked, so the spot may be below the
   band. Its want claims go with it (`claimWantsAt`): the party's claim is the leader's. While it
   holds the hunt's spot, the `spotRetry` re-pick passes over `outleveled` and `misfit`
-  (`huntHolds`); `overRisk` and `overCap` still move it. Off it, the leader looks for it every
+  (`huntHolds`); `overRisk` still moves it. It claims the whole party past the spot's cap but
+  within its limit (`claimOverN`, with `SpotPolicy.Overflow`): many spots' caps are smaller than a
+  demand party. It leaves for the claims only past the limit (`overClaimed`); a solo bot there sees
+  the spot past its cap and moves on. Off it, the leader looks for it every
   `spotRetry` (`huntMoves`) and keeps the spot it holds meanwhile. The carry trip and fare rules
   are unchanged. A look that claims nothing logs `party demand: hunt spot refused` with what
   stopped it (`refuseHunt`), once for each hunt and reason.
