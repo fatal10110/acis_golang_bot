@@ -60,11 +60,11 @@ func TestHuntSpotRefused(t *testing.T) {
 		{name: "no walk", spot: "low", x: east, why: huntNoWalk},
 		{
 			name: "full", spot: "low", x: 3000, why: huntFull,
-			setup: func(_ *testing.T, b *Brain) { b.cfg.Spots.claimN([]int{1}, b.cfg.Spots.caps[1]) },
+			setup: func(_ *testing.T, b *Brain) { b.cfg.Spots.held[1] = b.cfg.Spots.limits[1] },
 		},
 		{
 			name: "moved off it", spot: "low", x: 3000, why: huntMovedOff,
-			setup: func(_ *testing.T, b *Brain) { spotAt(b, 1, false, b.cfg.Spots.caps[1]+1) },
+			setup: func(_ *testing.T, b *Brain) { spotAt(b, 1, false, b.cfg.Spots.limits[1]+1) },
 		},
 	}
 	for _, tt := range tests {
@@ -98,6 +98,52 @@ func TestHuntSpotRefused(t *testing.T) {
 			}
 			if want := `why="` + tt.why + `"`; !strings.Contains(logged.String(), want) {
 				t.Errorf("log = %s, want %s", logged.String(), want)
+			}
+		})
+	}
+}
+
+// TestHuntSpotPastCap: a demand party claims its hunt's spot past a cap
+// smaller than itself, up to the spot's limit, and keeps it at its re-picks.
+func TestHuntSpotPastCap(t *testing.T) {
+	const npc = 20001
+	tests := []struct {
+		name string
+		// held are other bots' claims on the spot before the look, after
+		// those made once the party holds it.
+		held, after int
+		claims      bool
+		repicks     bool
+	}{
+		{name: "empty", claims: true},
+		{name: "room to its limit", held: 3, claims: true},
+		{name: "no room to its limit", held: 4},
+		{name: "others up to its limit", after: 3, claims: true},
+		{name: "others past its limit", after: 4, claims: true, repicks: true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// 6 monsters: cap 2, limit 6, under a party of 3.
+			band, low := testSpot("band", 1000, 0, 32, 35, 9), testSpot("low", 3000, 0, 22, 24, 6)
+			b := newLeadSpotBrain(t, 34, []PartyMember{mate(abelID, 34), mate(bethID, 34)}, band, low)
+			b.setPartySlot(Command{Kind: CommandLead, Arg: "Abel Beth", Hunt: &PartyHunt{NPC: npc, Level: 24, Spot: "low"}})
+			r := b.cfg.Spots
+			r.held[1] = tt.held
+			here, ok := b.locate(b.standing(at(time.Second)))
+			if !ok {
+				t.Fatal("the leader is off walkable ground")
+			}
+			if got := b.claimHuntSpot(&here, at(time.Second)); got != tt.claims {
+				t.Fatalf("claimed %v, want %v (spot %+v)", got, tt.claims, b.spot)
+			}
+			if !tt.claims {
+				wantCounts(t, b, "refused", 1, tt.held, 0)
+				return
+			}
+			wantCounts(t, b, "claimed", 1, tt.held+3, 0)
+			r.held[1] += tt.after
+			if got := b.repicks(at(2 * spotRetry)); got != tt.repicks {
+				t.Errorf("repicks = %v, want %v (spot %+v)", got, tt.repicks, b.spot)
 			}
 		})
 	}

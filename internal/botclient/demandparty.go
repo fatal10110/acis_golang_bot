@@ -151,6 +151,17 @@ func (b *Brain) huntHolds() bool {
 	return h != nil && v.held && b.cfg.Spots.spots[v.idx].Maker == h.Spot
 }
 
+// overClaimed reports whether the spot the bot holds takes too many claims
+// to keep: past its cap, or, for its party's hunt spot, which the party
+// claims past the cap (claimHuntSpot), past its limit.
+func (b *Brain) overClaimed() bool {
+	r, i := b.cfg.Spots, b.spot.idx
+	if b.huntHolds() {
+		return !r.withinLimit(i, 0)
+	}
+	return r.overCap(i)
+}
+
 // huntMoves reports whether the leader of a demand party looks for its hunt
 // spot at now: it holds another, or none, and spotRetry passed since its
 // last look found the spot taken or out of its reach (huntAt).
@@ -165,7 +176,10 @@ func (b *Brain) huntMoves(now time.Time) bool {
 // party lasts (packFits with its crew) and that its deaths do not bar
 // (deathBars). The level window (lowerFits) and the taught packs
 // (pack.covers) judge the leader alone and are not asked: the spot may be
-// below the band. Its want claims go with it (claimWantsAt). False with no
+// below the band. The whole party is claimed, past the spot's cap but
+// within its limit (claimOverN, SpotPolicy.Overflow): many spots' caps are
+// smaller than a demand party, which has no other spot to go to (overClaimed
+// keeps it there). Its want claims go with it (claimWantsAt). False with no
 // hunt, or the spot not claimed: the bot says why (refuseHunt) and looks
 // again after spotRetry.
 func (b *Brain) claimHuntSpot(here *navPoint, now time.Time) bool {
@@ -176,7 +190,7 @@ func (b *Brain) claimHuntSpot(here *navPoint, now time.Time) bool {
 	v := &b.spot
 	v.huntAt = now.Add(spotRetry)
 	// Holding it, the bot got here on a re-pick that moves even off a hunt
-	// spot (overRisk, overCap), and candsWhere leaves the held spot out.
+	// spot (overRisk, overClaimed), and candsWhere leaves the held spot out.
 	if b.huntHolds() {
 		b.refuseHunt(h, huntMovedOff)
 		return false
@@ -219,6 +233,9 @@ func (b *Brain) claimHuntSpot(here *navPoint, now time.Time) bool {
 		idx[i] = c.i
 	}
 	i, ok := b.cfg.Spots.claimN(idx, w)
+	if !ok && p.Overflow {
+		i, ok = b.cfg.Spots.claimOverN(idx, w)
+	}
 	if !ok {
 		b.refuseHunt(h, huntFull)
 		return false
@@ -245,7 +262,7 @@ const (
 	huntNoWalk = "no walk there"
 	huntFull   = "spot full"
 	// huntMovedOff is the leader leaving the hunt spot it holds.
-	huntMovedOff = "moved off it: over its stats or its cap"
+	huntMovedOff = "moved off it: over its stats, or past its limit"
 )
 
 // refuseHunt logs why the leader did not claim the spot of h, once for each
