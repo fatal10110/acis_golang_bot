@@ -712,15 +712,13 @@ func short(from, to Point, dist int32) Point {
 // in skips by opcode for the brain to log and count; the UserInfo does not
 // fail, EnterGame decoded it whole.
 func NewWorld(self Self, now time.Time) (w *World, skips BurstSkips) {
-	pos := Point{X: self.X, Y: self.Y, Z: self.Z}
-	w = &World{
-		Self:       SelfState{ObjectID: self.ObjectID, Name: self.Name, Heading: self.Heading, move: stopAt(pos)},
-		Objects:    make(map[int32]*Object),
-		Skills:     make(map[int32]KnownSkill),
-		skillReady: make(map[int32]time.Time),
-		Attackers:  make(map[int32]*Attacker),
-		Ground:     make(map[int32]GroundItem),
-	}
+	evs, skips := decodeBurst(self)
+	return buildWorld(self, evs, now), skips
+}
+
+// decodeBurst decodes the frames of self's EnterWorld burst and its UserInfo,
+// in arrival order, counting in skips those that fail to decode.
+func decodeBurst(self Self) (evs []Event, skips BurstSkips) {
 	for _, raw := range append(self.Burst[:len(self.Burst):len(self.Burst)], self.UserInfo) {
 		if len(raw) == 0 {
 			continue
@@ -731,10 +729,27 @@ func NewWorld(self Self, now time.Time) (w *World, skips BurstSkips) {
 			continue
 		}
 		if ok {
-			w.Apply(ev, now)
+			evs = append(evs, ev)
 		}
 	}
-	return w, skips
+	return evs, skips
+}
+
+// buildWorld is the model of self with evs applied in order at now.
+func buildWorld(self Self, evs []Event, now time.Time) *World {
+	pos := Point{X: self.X, Y: self.Y, Z: self.Z}
+	w := &World{
+		Self:       SelfState{ObjectID: self.ObjectID, Name: self.Name, Heading: self.Heading, move: stopAt(pos)},
+		Objects:    make(map[int32]*Object),
+		Skills:     make(map[int32]KnownSkill),
+		skillReady: make(map[int32]time.Time),
+		Attackers:  make(map[int32]*Attacker),
+		Ground:     make(map[int32]GroundItem),
+	}
+	for _, ev := range evs {
+		w.Apply(ev, now)
+	}
+	return w
 }
 
 // object is the record of id, nil for the bot's own character or an
