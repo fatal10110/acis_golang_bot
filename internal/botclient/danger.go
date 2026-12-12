@@ -116,62 +116,35 @@ func (b *Brain) soloSupportHealer() bool {
 	return b.cfg.preset == presetSupport && !b.world.Party.In() && rowHeals(b.world.Self.ClassID, b.world.Skills)
 }
 
-// packFight is how long, in seconds, the bot takes to kill one of s's monsters and how
-// long it lasts against its likely pack, both averaged over the monsters by
-// their spawn totals: charmodel.TimeToKill with its melee or the first
-// rotation step it knows that it kills with, whichever is faster (spotAttack),
-// and charmodel.TimeToDie against each monster's final stats
-// (charmodel.Monster), its own stats as its UserInfo reports them, with the
-// HP its healing potions restore over margin kills added (potionsHeal). The
-// pack is fought one monster after another, so the potions spread over its
-// spotPack fights. Not ok when the bot's stats are not in yet, s has no
-// monster with HP and P.Def, or the bot casts on its target what it has no
-// travel map to price (spotAttack). Regeneration, shots and its own buffs beyond
-// what UserInfo carries are left out. A leader's crew c kills each monster
-// with it (crew.kill) and heals it over margin kills as its potions do
-// (crew.healed); the whole pack still hits the leader. The bot's servitor,
-// out or one it can summon (servitorModel), kills each monster with it with
-// its melee (charmodel.TimeWithServitor); the pack is still all on the bot
-// (docs/servitors.md section 3, "Pack threat"): it gives itself no credit
-// for the hate the servitor holds. A P.Atk of 0 is a stat all the same, not
-// one not in yet: a heavy death penalty takes a level 1 mystic's to 0
-// (#773), and its melee then kills nothing.
+// packFight is how long, in seconds, the bot takes to kill one of s's
+// monsters and how long it lasts against its likely pack, both averaged over
+// the monsters by their spawn totals (charmodel.PackFight, which has the
+// arithmetic). It gathers the inputs: the bot's own stats as its UserInfo
+// reports them, its own buffs beyond those left out; the skill it kills with
+// (spotAttack); s's likely pack (Spot.Mobs), fought one monster after
+// another, so the potions and heals spread over its spotPack fights; margin;
+// the bot's servitor, out or one it can summon (servitorModel), which gets no
+// credit for the hate it holds (docs/servitors.md section 3, "Pack threat");
+// a leader's crew c; and the healing potions it carries (potionsHeal). Not
+// ok when the bot's stats are not in yet, s has no monster with HP and
+// P.Def, or the bot casts on its target what it has no travel map to price
+// (spotAttack). A P.Atk of 0 is a stat all the same, not one not in yet: a
+// heavy death penalty takes a level 1 mystic's to 0 (#773), and its melee
+// then kills nothing.
 func (b *Brain) packFight(s *datapack.Spot, bd *Build, margin float64, c *crew) (kill, die float64, ok bool) {
-	self := b.reported()
-	if self.PDef <= 0 || self.PAtkSpd <= 0 || self.MaxHP <= 0 {
-		return 0, 0, false
+	attack, _, priced := b.spotAttack(bd)
+	in := charmodel.FightInput{
+		Self: b.reported(), Step: attack, Unpriced: !priced,
+		Targets: s.Mobs, Threats: s.Mobs,
+		Margin: margin, Fights: spotPack(s),
+		Attackers: c.attackers(), Healers: c.healers(),
 	}
-	attack, skill, priced := b.spotAttack(bd)
-	if !priced {
-		return 0, 0, false
+	if sv, ok := b.servitorModel(); ok {
+		in.Servitor = &sv
 	}
-	sv, withServitor := b.servitorModel()
-	var n, k, dps float64
-	for i := range s.Mobs {
-		m := &s.Mobs[i]
-		if m.Count <= 0 || m.Combat.HP <= 0 || m.Combat.PDef <= 0 {
-			continue
-		}
-		mob := charmodel.Monster(datapack.NPC{Level: m.Level, Combat: m.Combat})
-		t := charmodel.TimeToKill(self, charmodel.Attack{}, mob)
-		if skill {
-			t = min(t, charmodel.TimeToKill(self, attack, mob))
-		}
-		if withServitor {
-			t = charmodel.TimeWithServitor(t, sv, mob)
-		}
-		t = c.kill(t, mob)
-		cnt := float64(m.Count)
-		n, k = n+cnt, k+cnt*t.Seconds()
-		dps += cnt * self.MaxHP / max(charmodel.TimeToDie(self, mob).Seconds(), 1e-3)
-	}
-	if n == 0 {
-		return 0, 0, false
-	}
-	k, dps = k/n, dps/n
-	fights := max(1, spotPack(s))
-	hp := self.MaxHP + b.potionsHeal(margin*k, fights) + c.healed(margin*k, fights)
-	return k, hp / dps, true
+	in.PotionHP, in.PotionRate = b.potionsHeal()
+	f, ok := charmodel.PackFight(in)
+	return f.Kill, f.Die, ok
 }
 
 // spotAttack is the first step of bd's rotation the bot knows and casts
@@ -230,14 +203,13 @@ func indexPotionHeals(etc map[int32]datapack.EtcItem, skills map[datapack.SkillR
 }
 
 // potionsHeal is what the healing potions the bot carries (Persona.Potions)
-// restore in d seconds of one of fights fights: their total shared over
-// the fights, at the rate of the best.
-func (b *Brain) potionsHeal(d, fights float64) float64 {
+// restore: their HP in all, and the HP a second the best of them restores;
+// zero without a travel map.
+func (b *Brain) potionsHeal() (total, rate float64) {
 	m := b.cfg.Travel
 	if m == nil {
-		return 0
+		return 0, 0
 	}
-	var total, rate float64
 	for _, id := range b.persona.Potions {
 		h, ok := m.heals[id]
 		if n := b.carried(id); ok && n > 0 {
@@ -245,5 +217,5 @@ func (b *Brain) potionsHeal(d, fights float64) float64 {
 			rate = max(rate, h.rate)
 		}
 	}
-	return min(total/fights, rate*d)
+	return total, rate
 }

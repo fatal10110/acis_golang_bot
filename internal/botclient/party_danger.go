@@ -1,7 +1,6 @@
 package botclient
 
 import (
-	"math"
 	"slices"
 	"time"
 
@@ -174,41 +173,26 @@ func healOf(sk datapack.Skill) (charmodel.Heal, bool) {
 	return h, h.Power > 0 && h.MPCost > 0
 }
 
-// kill is how long the leader, killing mob alone in t, and the crew's
-// Damage members take to kill it together: each member's melee or the
-// first damage step of its rotation, whichever is faster.
-func (c *crew) kill(t time.Duration, mob charmodel.Profile) time.Duration {
-	if len(c.damage) == 0 {
-		return t
-	}
-	ts := []time.Duration{t}
+// attackers is the crew's Damage members as the fight model takes them
+// (charmodel.PackFight): each kills with its melee or the first damage step
+// of its rotation.
+func (c *crew) attackers() []charmodel.CrewAttacker {
+	var as []charmodel.CrewAttacker
 	for _, mm := range c.damage {
-		mt := charmodel.TimeToKill(mm.p, charmodel.Attack{}, mob)
+		a := charmodel.CrewAttacker{Profile: mm.p}
 		if mm.skill {
-			mt = min(mt, charmodel.TimeToKill(mm.p, mm.attack, mob))
+			a.Step = mm.attack
 		}
-		ts = append(ts, mt)
+		as = append(as, a)
 	}
-	return charmodel.TimeTogether(ts...)
+	return as
 }
 
-// healed is the HP the crew's healers restore on the leader in d seconds
-// of one of fights fights: each its heal that restores most, one cast a
-// HealPeriod, while the casts its MP pays for, shared over the fights,
-// last. A healer with no MP left adds nothing.
-func (c *crew) healed(d, fights float64) float64 {
-	var hp float64
+// healers is the crew's healers as the fight model takes them.
+func (c *crew) healers() []charmodel.CrewHealer {
+	var hs []charmodel.CrewHealer
 	for _, h := range c.heals {
-		var best float64
-		for _, heal := range h.m.heals {
-			period := charmodel.HealPeriod(h.m.p, heal).Seconds()
-			casts := math.Floor(h.mp/heal.MPCost) / fights
-			if period > 0 {
-				casts = min(casts, d/period)
-			}
-			best = max(best, casts*charmodel.HealAmount(h.m.p, heal))
-		}
-		hp += best
+		hs = append(hs, charmodel.CrewHealer{Profile: h.m.p, Heals: h.m.heals, MP: h.mp})
 	}
-	return hp
+	return hs
 }
