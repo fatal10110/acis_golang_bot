@@ -3,6 +3,7 @@ package main
 import (
 	"flag"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -10,9 +11,10 @@ import (
 	"github.com/fatal10110/acis_golang_bot/internal/charmodel"
 )
 
-// preset is one entry of the persona catalog: a persona plus its options
-// (docs/plan.md section 8). Each bot gets its own BrainConfig from its
-// preset (preset.brain), pointing at the process-wide pieces it uses.
+// preset is one entry of the persona catalog: a persona, the parts it adds
+// to it and the options read outside brain (docs/plan.md section 8). Each
+// bot gets its own BrainConfig from its preset (preset.brain), pointing at
+// the process-wide pieces it uses.
 type preset struct {
 	name string
 	help string
@@ -20,15 +22,6 @@ type preset struct {
 	// bots need the travel map or the farming spots.
 	datapack bool
 	persona  func() botclient.Persona
-	// farms gives the bots the spot registry: without it they farm
-	// nowhere.
-	farms bool
-	// store makes the bots merchants: they open private stores of their
-	// loot with the store budget.
-	store bool
-	// walks makes the bots walk on the navigation (geoOptions): they
-	// refuse to start without it (D13a).
-	walks bool
 	// class, when set, is the starting class of every character the bots
 	// create; nil draws one.
 	class *botclient.StartingClass
@@ -36,36 +29,107 @@ type preset struct {
 	// the panel gives a new bot class and refuses the preset to a bot of a
 	// class off line or not known yet (botregistry.Config.PresetClasses).
 	line []int32
+	// parts are the features of the preset, in the order brain applies them.
+	parts []part
+	// farms, store, walks, inviters and member say whether parts has farms,
+	// store, walks, inviters and clanMember, for the code outside brain;
+	// profile sets them.
+	farms, store, walks, inviters, member bool
+}
+
+// part is one feature of a preset: what it sets on the persona and which of
+// the shared pieces it points the bot at.
+type part struct {
+	name  string
+	apply func(cfg *botclient.BrainConfig, s shared)
+}
+
+var (
+	// farms gives the bots the spot registry and the outcome queue: without
+	// it they farm nowhere.
+	farms = part{name: "farms", apply: func(cfg *botclient.BrainConfig, s shared) {
+		cfg.Spots, cfg.Outcomes = s.spots, s.outcomes
+	}}
+	// store makes the bots merchants: they open private stores of their
+	// loot with the store budget.
+	store = part{name: "store", apply: func(cfg *botclient.BrainConfig, s shared) {
+		if s.stores != nil {
+			cfg.Stores = s.stores
+			cfg.Persona.Store.Budget = s.storeBudget
+		}
+	}}
+	// walks makes the bots walk on the navigation (geoOptions): they refuse
+	// to start without it (D13a).
+	walks = part{name: "walks", apply: func(cfg *botclient.BrainConfig, s shared) {
+		cfg.Nav = s.nav
+	}}
 	// inviters makes the bots join the clan of the players named by
 	// -clan-inviters only, when it names some (botclient.AcceptClanFrom).
-	inviters bool
-	// member gives the bots the clan member option
-	// (botclient.Persona.ClanMember): in a clan with a crafter on the
-	// board they keep and deposit materials, order shots and collect them.
-	member bool
+	inviters = part{name: "inviters", apply: func(cfg *botclient.BrainConfig, s shared) {
+		if len(s.clanInviters) > 0 {
+			cfg.Persona.JoinClan = botclient.AcceptClanFrom(s.clanInviters...)
+		}
+	}}
+	// clanMember gives the bots the clan member option
+	// (botclient.Persona.ClanMember): in a clan with a crafter on the board
+	// they keep and deposit materials, order shots and collect them.
+	clanMember = part{name: "clanMember", apply: func(cfg *botclient.BrainConfig, _ shared) {
+		cfg.Persona.ClanMember = true
+	}}
 	// projects gives the bots the recipe project option
 	// (botclient.Persona.Project, docs/crafter-market.md section 7.4): a
 	// carried recipe scroll of an interesting product makes them keep and
-	// store its chain's ingredients. Every preset but the crafter's.
-	projects bool
+	// store its chain's ingredients. Every preset but the crafter's and the
+	// workshop's.
+	projects = part{name: "projects", apply: func(cfg *botclient.BrainConfig, _ shared) {
+		cfg.Persona.Project = botclient.DefaultProjectPolicy()
+	}}
+)
+
+// profile returns p made of parts, applied in the order listed.
+func profile(p preset, parts ...part) preset {
+	p.parts = parts
+	p.farms, p.store, p.walks = p.has(farms), p.has(store), p.has(walks)
+	p.inviters, p.member = p.has(inviters), p.has(clanMember)
+	return p
+}
+
+// has reports whether x is one of p's parts, by its name.
+func (p preset) has(x part) bool {
+	return slices.ContainsFunc(p.parts, func(q part) bool { return q.name == x.name })
 }
 
 // presets is the persona catalog, the -persona names in order; the first
 // is the default -persona and the panel's first preset (D21).
 var presets = []preset{
-	{name: "farmer", help: "damage dealer that farms the datapack's spots alone", persona: damagePersona, farms: true, walks: true, member: true, projects: true},
-	{name: "support", help: "party support that farms the datapack's spots", persona: botclient.DefaultPersona, farms: true, walks: true, member: true, projects: true},
-	{name: "town", help: "idles in town and runs errands (merchants, trainer, Newbie Helper, gatekeeper hops) for 10-20 minutes, then farms the datapack's spots for 30-60 (needs -datapack)", datapack: true, persona: botclient.TownPersona, farms: true, walks: true, projects: true},
-	{name: "merchant", help: "damage dealer that farms the datapack's spots alone for loot and sells it in a town store for 15-30 minutes a town visit, up to -store-budget a session, repricing unsold loot toward the NPC buy-back price and selling it to an NPC shop after 3 unsold sessions; keeps its valuables in its private warehouse and sells them by Trade ads, whispers and trades, up to -valuables-budget a session (needs -datapack)", datapack: true, persona: merchantPersona, farms: true, store: true, walks: true, member: true, projects: true},
-	{
+	profile(preset{
+		name: "farmer", help: "damage dealer that farms the datapack's spots alone",
+		persona: damagePersona,
+	}, farms, walks, clanMember, projects),
+	profile(preset{
+		name: "support", help: "party support that farms the datapack's spots",
+		persona: botclient.DefaultPersona,
+	}, farms, walks, clanMember, projects),
+	profile(preset{
+		name: "town", help: "idles in town and runs errands (merchants, trainer, Newbie Helper, gatekeeper hops) for 10-20 minutes, then farms the datapack's spots for 30-60 (needs -datapack)",
+		datapack: true, persona: botclient.TownPersona,
+	}, farms, walks, projects),
+	profile(preset{
+		name: "merchant", help: "damage dealer that farms the datapack's spots alone for loot and sells it in a town store for 15-30 minutes a town visit, up to -store-budget a session, repricing unsold loot toward the NPC buy-back price and selling it to an NPC shop after 3 unsold sessions; keeps its valuables in its private warehouse and sells them by Trade ads, whispers and trades, up to -valuables-budget a session (needs -datapack)",
+		datapack: true, persona: merchantPersona,
+	}, farms, store, walks, clanMember, projects),
+	profile(preset{
 		name: "crafter", help: "clan crafter, a Dwarven Fighter: joins the clan of any player (or only of -clan-inviters), crafts from the clan warehouse and deposits the products, farms the datapack's spots between checks (needs -datapack)",
-		datapack: true, persona: crafterPersona, farms: true, class: &botclient.DwarvenFighter, line: botclient.CrafterLine(), inviters: true, walks: true,
-	},
-	{
+		datapack: true, persona: crafterPersona, class: &botclient.DwarvenFighter, line: botclient.CrafterLine(),
+	}, farms, walks, inviters),
+	profile(preset{
 		name: presetWorkshop, help: "workshop crafter outside any clan, a Dwarven Fighter: declines every clan invitation, hunts at the datapack's spots for 30-60 minutes, then spends 20-40 in town, where it stocks its crafts from its private warehouse and learns its recipe scrolls; never hops through a gatekeeper (needs -datapack)",
-		datapack: true, persona: botclient.WorkshopPersona, farms: true, class: &botclient.DwarvenFighter, line: botclient.CrafterLine(), walks: true,
-	},
-	{name: presetPvP, help: "damage dealer that farms the datapack's spots alone between fights; takes duels, fights flagged and karma players and in arenas, never PKs by default (needs -datapack: its guards read the skills and zones)", datapack: true, persona: pvpPersona, farms: true, walks: true, member: true, projects: true},
+		datapack: true, persona: botclient.WorkshopPersona, class: &botclient.DwarvenFighter, line: botclient.CrafterLine(),
+	}, farms, walks),
+	profile(preset{
+		name: presetPvP, help: "damage dealer that farms the datapack's spots alone between fights; takes duels, fights flagged and karma players and in arenas, never PKs by default (needs -datapack: its guards read the skills and zones)",
+		datapack: true, persona: pvpPersona,
+	}, farms, walks, clanMember, projects),
 }
 
 // presetWorkshop is the workshop preset's name (-persona, -workshops).
@@ -123,7 +187,7 @@ const (
 )
 
 // crafterPersona is the crafter preset's persona: botclient.CrafterPersona
-// accepting any player's clan invitation; preset.brain narrows it to
+// accepting any player's clan invitation; the inviters part narrows it to
 // -clan-inviters.
 func crafterPersona() botclient.Persona { return botclient.CrafterPersona() }
 
@@ -204,36 +268,20 @@ type shared struct {
 }
 
 // brain returns the BrainConfig of a bot of p over s; the caller sets its
-// Metrics. A preset leaves out the pieces it does not use: only farming
-// presets get the spot registry and the outcome queue, only merchants the store registry and,
-// with their valuables policy, the ad board and valuables budget; every preset gets the
-// store registry as its market board (BrainConfig.Market) when the process built one; every
-// preset gets the craft board, the ground item and raise claims and the challenge holds, and the farmer,
-// support and merchant presets the
-// clan member option that orders from it (preset.member). With
-// the travel map the persona drinks and shoots the datapack's healing
-// potions and shots.
+// Metrics. Every preset gets the travel map, the craft board, the ground item
+// and raise claims, the challenge holds, the servitor lines switch and, when
+// the process built a store registry, that registry as its market board
+// (BrainConfig.Market). Its parts, applied in order, add the rest; the
+// workshop and pvp presets add theirs by name. A fixed tail follows: with the
+// travel map the persona drinks and shoots the datapack's healing potions and
+// shots, a persona with the valuables policy gets the ad board and the
+// valuables budget, and the party claim and the authority wrap the persona's
+// hooks.
 func (p preset) brain(s shared) botclient.BrainConfig {
-	cfg := botclient.BrainConfig{Persona: p.persona(), Travel: s.travel, CraftBoard: s.board, Ground: s.ground, Raises: s.raises, Challenges: s.challenges}
-	cfg.Persona.ClanMember, cfg.Persona.ServitorLines = p.member, s.servitorLines
-	if p.projects {
-		cfg.Persona.Project = botclient.DefaultProjectPolicy()
-	}
-	if p.walks {
-		cfg.Nav = s.nav
-	}
-	if s.travel != nil {
-		cfg.Persona = s.travel.WithItemIndex(cfg.Persona)
-	}
-	if p.farms {
-		cfg.Spots, cfg.Outcomes = s.spots, s.outcomes
-	}
-	if s.stores != nil {
-		cfg.Market = s.stores
-	}
-	if p.store && s.stores != nil {
-		cfg.Stores = s.stores
-		cfg.Persona.Store.Budget = s.storeBudget
+	cfg := botclient.BrainConfig{Persona: p.persona(), Travel: s.travel, Market: s.stores, CraftBoard: s.board, Ground: s.ground, Raises: s.raises, Challenges: s.challenges}
+	cfg.Persona.ServitorLines = s.servitorLines
+	for _, x := range p.parts {
+		x.apply(&cfg, s)
 	}
 	if p.name == presetWorkshop {
 		// The workshop's store sessions open on the registry's places, its
@@ -243,17 +291,17 @@ func (p preset) brain(s shared) botclient.BrainConfig {
 			cfg.Persona.Workshop.Budget = s.workshopBudget
 		}
 	}
+	if p.name == presetPvP {
+		cfg.Persona.SevenSigns = s.sevenSigns
+	}
+	if s.travel != nil {
+		cfg.Persona = s.travel.WithItemIndex(cfg.Persona)
+	}
 	if cfg.Persona.Valuables.Enabled {
 		cfg.Ads = s.ads
 		if s.valuablesBudget > 0 {
 			cfg.Persona.Valuables.Budget = s.valuablesBudget
 		}
-	}
-	if p.inviters && len(s.clanInviters) > 0 {
-		cfg.Persona.JoinClan = botclient.AcceptClanFrom(s.clanInviters...)
-	}
-	if p.name == presetPvP {
-		cfg.Persona.SevenSigns = s.sevenSigns
 	}
 	applyPartyAndAuthority(&cfg, s.claims, s.auth)
 	return cfg
