@@ -115,6 +115,12 @@ type ClientRequestJoinParty struct {
 // ClientRequestAnswerJoinParty reads EncodeRequestAnswerJoinParty.
 type ClientRequestAnswerJoinParty struct{ Accept bool }
 
+// ClientAnswerJoinPartyRoom reads EncodeAnswerJoinPartyRoom.
+type ClientAnswerJoinPartyRoom struct{ Accept bool }
+
+// ClientAnswerTradeRequest reads EncodeAnswerTradeRequest.
+type ClientAnswerTradeRequest struct{ Accept bool }
+
 // ClientRequestWithdrawParty reads EncodeRequestWithdrawParty.
 type ClientRequestWithdrawParty struct{}
 
@@ -163,6 +169,8 @@ func (ClientRequestBypassToServer) IsClientPacket()   {}
 func (ClientDlgAnswer) IsClientPacket()               {}
 func (ClientRequestJoinParty) IsClientPacket()        {}
 func (ClientRequestAnswerJoinParty) IsClientPacket()  {}
+func (ClientAnswerJoinPartyRoom) IsClientPacket()     {}
+func (ClientAnswerTradeRequest) IsClientPacket()      {}
 func (ClientRequestWithdrawParty) IsClientPacket()    {}
 func (ClientRequestAnswerJoinPledge) IsClientPacket() {}
 func (ClientSkillRequest) IsClientPacket()            {}
@@ -224,10 +232,13 @@ func readClientPacket(r *wire.Reader, op byte) ClientPacket {
 	case OpGameUseItem:
 		return ClientUseItem{ObjectID: r.ReadInt32(), Ctrl: r.ReadInt32() != 0}
 	case OpGameClientExtended:
-		if r.ReadUint16() != OpGameRequestAutoSoulShot {
-			return nil
+		switch r.ReadUint16() {
+		case OpGameRequestAutoSoulShot:
+			return ClientRequestAutoSoulShot{TemplateID: r.ReadInt32(), Enable: r.ReadInt32() != 0}
+		case OpGameAnswerJoinPartyRoom:
+			return ClientAnswerJoinPartyRoom{Accept: r.ReadInt32() != 0}
 		}
-		return ClientRequestAutoSoulShot{TemplateID: r.ReadInt32(), Enable: r.ReadInt32() != 0}
+		return nil
 	case OpGameRequestItemList:
 		return ClientRequestItemList{}
 	case OpGameRequestDropItem:
@@ -240,6 +251,8 @@ func readClientPacket(r *wire.Reader, op byte) ClientPacket {
 		return ClientRequestJoinParty{Target: r.ReadString(), Loot: r.ReadInt32()}
 	case OpGameRequestAnswerJoinParty:
 		return ClientRequestAnswerJoinParty{Accept: r.ReadInt32() != 0}
+	case OpGameAnswerTradeRequest:
+		return ClientAnswerTradeRequest{Accept: r.ReadInt32() != 0}
 	case OpGameRequestWithdrawParty:
 		return ClientRequestWithdrawParty{}
 	case OpGameRequestAnswerJoinPledge:
