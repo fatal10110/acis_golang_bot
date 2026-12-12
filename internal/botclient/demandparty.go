@@ -190,7 +190,7 @@ func (b *Brain) claimHuntSpot(here *navPoint, now time.Time) bool {
 	v := &b.spot
 	v.huntAt = now.Add(spotRetry)
 	// Holding it, the bot got here on a re-pick that moves even off a hunt
-	// spot (overRisk, overCap), and candsWhere leaves the held spot out.
+	// spot (overRisk, overClaimed), and candsWhere leaves the held spot out.
 	if b.huntHolds() {
 		b.refuseHunt(h, huntMovedOff)
 		return false
