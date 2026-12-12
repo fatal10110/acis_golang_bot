@@ -54,7 +54,7 @@ func TestMetricsEndpoint(t *testing.T) {
 	r := NewRegistry("idle")
 	b := r.NewBot()
 	b.Sent()
-	b.Rule("idle")
+	b.Rule("farmer", "idle")
 	r.Collect(t0)
 
 	ln, err := Listen("127.0.0.1:0")

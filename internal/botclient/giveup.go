@@ -133,7 +133,7 @@ var reasonNames = [reasonCount]string{
 func (r giveUpReason) String() string { return reasonNames[r] }
 
 // GiveUpNames are the names the errand give-ups are counted by, for the
-// metrics registry (botmetrics.NewRegistryWithGiveUps).
+// metrics registry (botmetrics.NewRegistryWithNames).
 func GiveUpNames() botmetrics.GiveUpNames {
 	return botmetrics.GiveUpNames{
 		Errands: append([]string(nil), errandNames[:]...),

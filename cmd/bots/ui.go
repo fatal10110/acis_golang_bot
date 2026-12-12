@@ -382,7 +382,7 @@ func playUI(ctx context.Context, o uiOptions, stderr io.Writer) error {
 	runner.live = live
 	// The dashboard shows the metrics: the registry runs with or without
 	// -metrics, which only adds their endpoint.
-	metrics := botmetrics.NewRegistryWithGiveUps(botclient.GiveUpNames(), botclient.RuleNames()...)
+	metrics := botmetrics.NewRegistryWithNames(metricNames())
 	gate.ReportBreaker(metrics)
 	if n := runner.shared.nav; n != nil {
 		n.ReportCache(metrics)

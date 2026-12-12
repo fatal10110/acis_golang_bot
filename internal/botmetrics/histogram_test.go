@@ -60,12 +60,12 @@ func TestMetricsNoAllocs(t *testing.T) {
 		{"Drained", func() { bot.Drained(3) }},
 		{"Sent", bot.Sent},
 		{"Paced", bot.Paced},
-		{"Rule", func() { bot.Rule("idle") }},
-		{"Rule other", func() { bot.Rule("unknown") }},
+		{"Rule", func() { bot.Rule("farmer", "idle") }},
+		{"Rule other", func() { bot.Rule("farmer", "unknown") }},
 		{"WakeLag", func() { bot.WakeLag(3 * time.Millisecond) }},
 		{"Reconnect", bot.Reconnect},
 		{"Abort", bot.Abort},
-		{"nil Bot", func() { none.Drained(1); none.Sent(); none.Rule("idle"); none.WakeLag(time.Second) }},
+		{"nil Bot", func() { none.Drained(1); none.Sent(); none.Rule("farmer", "idle"); none.WakeLag(time.Second) }},
 	}
 	for _, tt := range tests {
 		if n := testing.AllocsPerRun(1000, tt.f); n != 0 {
