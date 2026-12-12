@@ -54,21 +54,37 @@ func TestSpecOrderPvPAfterApply(t *testing.T) {
 // own gatekeeper: that is told by the trip still standing, before the
 // landing ends it.
 func TestSpecOrderGatekeeperFlagBeforeTripEnd(t *testing.T) {
-	const gk int32 = 0x20000009
-	const potion, adena int32 = 0x30000001, 0x30000002
 	arrivals := 0
+	cfg := supplyConfig(t)
+	cfg.Persona.Supply.InTown = func(*botclient.World) { arrivals++ }
+	s := newSpec(t, cfg)
+	s.arrivesByGatekeeper()
+	if arrivals != 1 {
+		t.Fatalf("%d arrivals in town, want 1", arrivals)
+	}
+}
+
+// supplyConfig is a bot whose supply trip home only a gatekeeper makes
+// (botclient.FixtureGateTrip).
+func supplyConfig(t *testing.T) botclient.BrainConfig {
 	cfg := specConfig()
 	cfg.Nav, cfg.Travel, cfg.Spots = botclient.FixtureGateTrip(t)
 	cfg.Persona.Potions = []int32{botclient.LesserPotion}
-	cfg.Persona.Supply.InTown = func(*botclient.World) { arrivals++ }
+	return cfg
+}
+
+// arrivesByGatekeeper enters a supplyConfig bot with extra and plays its
+// supply trip home: its potions run out, it walks to the gatekeeper, takes
+// the link to the town and lands there.
+func (s *spec) arrivesByGatekeeper(extra ...botclient.Event) {
+	s.t.Helper()
+	const gk int32 = 0x20000009
+	const potion, adena int32 = 0x30000001, 0x30000002
 	self := me(0, 5, 0)
 	self.Pos, self.MaxLoad = botclient.GateFrom, 100000
-	s := newSpec(t, cfg)
-	s.enter(self, itemGained(adena, 57, 5000), itemGained(potion, botclient.LesserPotion, 20))
+	s.enter(append([]botclient.Event{self, itemGained(adena, 57, 5000), itemGained(potion, botclient.LesserPotion, 20)}, extra...)...)
 	s.framesFor(time.Minute)
 	s.feed(botclient.InventoryUpdate{Changes: []botclient.ItemChange{{State: botclient.ItemRemoved, Item: botclient.Item{ObjectID: potion, TemplateID: botclient.LesserPotion}}}})
-
-	// The bot walks to the gatekeeper, takes its link to the town and jumps.
 	s.walksTo(botwire.ClientMoveBackwardToLocation{}, func(at botclient.Point) bool { return at.X < 2200 })
 	s.feed(botclient.NPCInfo{ObjectID: gk, NPCID: botclient.GateNPC, Pos: botclient.Point{X: 2000}})
 	s.until("select", botwire.ClientAction{})
@@ -79,9 +95,6 @@ func TestSpecOrderGatekeeperFlagBeforeTripEnd(t *testing.T) {
 	s.feed(botclient.NpcHtmlMessage{ObjectID: gk, HTML: botclient.GatekeeperList(gk, 2)})
 	s.until("destination", botwire.ClientRequestBypassToServer{})
 	s.feed(botclient.TeleportToLocation{ObjectID: selfID, Pos: botclient.Point{X: botclient.TravelDest}})
-	if arrivals != 1 {
-		t.Fatalf("%d arrivals in town, want 1", arrivals)
-	}
 }
 
 // until plays s on to the next frame of want's type.

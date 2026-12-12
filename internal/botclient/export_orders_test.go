@@ -127,3 +127,36 @@ const (
 func KeeperPage(obj int32) NpcHtmlMessage {
 	return keeperPage(obj, "DepositP", "WithdrawP", "DepositC", "WithdrawC")
 }
+
+// DemandPays publishes customer's demand piece of item, which it pays pays
+// for, as its session does.
+func (r *StoreRegistry) DemandPays(customer, item int32, pays int64) {
+	r.setDemand(customer, []demandPiece{{item: item, most: pays, pays: pays}})
+}
+
+// StandReady claims customer's posted hand-over as crafter and stands ready
+// for it at at, as the buyer's session does.
+func (r *StoreRegistry) StandReady(customer, crafter int32, at Point, now time.Time) bool {
+	town, ok := r.town(at)
+	if !ok {
+		return false
+	}
+	for _, id := range r.postedHandovers(customer) {
+		if r.claimHandover(id, crafter, town, now) {
+			return r.readyHandover(id, crafter, at, now)
+		}
+	}
+	return false
+}
+
+func (r *StoreRegistry) postedHandovers(customer int32) []int {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	var ids []int
+	for id, h := range r.board.handovers {
+		if h.customer == customer {
+			ids = append(ids, id)
+		}
+	}
+	return ids
+}

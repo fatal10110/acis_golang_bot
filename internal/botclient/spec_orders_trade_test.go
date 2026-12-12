@@ -5,7 +5,10 @@ package botclient_test
 // before.
 
 import (
+	"bytes"
+	"log/slog"
 	"reflect"
+	"strings"
 	"testing"
 	"time"
 
@@ -113,5 +116,33 @@ func TestSpecOrderValuableSaleBeforeApply(t *testing.T) {
 	s.feed(botclient.TradePressOwnOk{}, botclient.TradePressOtherOk{}, botclient.SendTradeDone{Success: true})
 	if got := reg.Collect(s.now).ValuablesSold[botmetrics.ViaTrade]; got != 1 {
 		t.Fatalf("%d valuables sold by trade, want 1", got)
+	}
+}
+
+// Features: customer sale, trade.
+//
+// A sale hands over in the trade with the buyer that claimed it, told by the
+// open trade's partner, which the trade's end clears.
+func TestSpecOrderHandoverBeforeApply(t *testing.T) {
+	const buyer, hide, held int32 = 0x10000007, 1864, 0x30000031
+	var log bytes.Buffer
+	market := botclient.NewStoreRegistry([]botclient.Point{{X: botclient.TravelDest}}, nil, 5, 150)
+	market.DemandPays(buyer, hide, 1000)
+	cfg := supplyConfig(t)
+	cfg.Market = market
+	s := newSpecOf(t, cfg, botclient.LoggingBrain(slog.New(slog.NewTextHandler(&log, nil))))
+	s.arrivesByGatekeeper(itemGained(held, hide, 1))
+
+	at := botclient.Point{X: botclient.TravelDest}
+	s.framesFor(20 * time.Second) // lands and posts its sale
+	if !market.StandReady(selfID, buyer, at, s.now) {
+		t.Fatalf("no sale posted: %s", log.String())
+	}
+	s.feed(botclient.CharInfo{ObjectID: buyer, Name: "buyer", Pos: at, RunSpeed: 100, Running: true})
+	s.until("trade request", botwire.ClientTradeRequest{})
+	s.feed(botclient.TradeStart{PartnerID: buyer})
+	s.feed(botclient.SendTradeDone{Success: true})
+	if !strings.Contains(log.String(), "demand: item sold") {
+		t.Fatalf("the sale is not handed over: %s", log.String())
 	}
 }
