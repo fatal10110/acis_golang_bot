@@ -65,10 +65,14 @@ type Driver struct {
 // NewDriver takes what NewBot takes (the bot never logs in, so no password),
 // the instant its clock starts at and how a brain is built. A *FakeClock in
 // cfg.Clock becomes the driver's, so that what else reads it (an Authority)
-// shares its time; any other clock is replaced.
+// shares its time; any other clock is replaced. It panics on a FakeClock that
+// stands after start: time does not go back.
 func NewDriver(cfg SessionConfig, account string, bot BotConfig, rng *rand.Rand, start time.Time, brain BrainFunc) (*Driver, error) {
 	clock, ok := cfg.Clock.(*fakeClock)
 	if ok {
+		if start.Before(clock.Now()) {
+			panic(fmt.Sprintf("driver: a start at %s, before the clock's time", start))
+		}
 		clock.Advance(start.Sub(clock.Now()))
 	} else {
 		clock = newFakeClock(start)
