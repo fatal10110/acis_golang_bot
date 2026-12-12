@@ -101,8 +101,10 @@ The web page's source is in `web/` (React, TypeScript, Vite). `make ui` builds i
 
 **Dependencies flow one way:** `cmd/bots` uses `botpanel`, which uses `botregistry`, which uses
 `botclient`, which uses `botwire`, which uses the protocol primitives. The pure planners and the
-leaf packages depend on nothing else in the bot. Nothing imports the server: the code the bot needs
-from it is copied here ([D5](decisions.md#d5-a-separate-repository)).
+leaf packages depend on nothing else in the bot. The only server code the bot may import is the
+server's shared module ([D62](decisions.md#d62-server-code-is-shared-not-copied)). It imports none
+of it yet: the code the bot needs from the server is copied here until each part is adopted
+([D5](decisions.md#d5-a-separate-repository)).
 
 ## The life of a bot
 
