@@ -3,7 +3,10 @@
   "root": ".",
   "base": "main",
   "branch": "wf/{slug}",
-  "requiredChecks": ["lint", "test"],
+  "requiredChecks": [
+    "lint",
+    "test"
+  ],
   "metrics": true,
   "paths": {
     "server": "../acis_public/acis_golang"
@@ -58,5 +61,14 @@
     "reviewOverrides": "- Where a skill or docs/agents/verification.md runs the full suite or -race, CHECKS wins.\n- Only [blocker]/[must-fix]/[should-fix]/non-optional [nit] items count as action required.",
     "stopTools": "{{tools}}/look.py prints \"### STOP\", and {{tools}}/heavy prints it and refuses to run.",
     "preflight": "The server reference checkout {{server}} exists and is current enough for the lanes' packets (git -C {{server}} log -1). E2E lanes: the shared server stack is up or can be started as docs/agents/test-strategy.md says; if not, say so (those lanes will report their scenarios as not run). node is on PATH for lane_tools.py's stop check."
-  }
+  },
+  "laneModels": [
+    {
+      "implModel": "sonnet",
+      "implEffort": "high",
+      "reviewModel": "opus",
+      "reviewEffort": "high",
+      "advisor": "Consult the advisor once before the first edit, on the design: protocol fidelity against the server, who owns each goroutine and shared value, which pacing limit bounds each sender. Consult once more before declaring the lane done. Skip it for docs-only and test-only lanes after the first call."
+    }
+  ]
 }
