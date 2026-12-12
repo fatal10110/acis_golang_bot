@@ -371,8 +371,10 @@ hands are the party orders of `docs/parties/orders.md`, and the leader's claim i
   (false for a class restraint covers: `mateRestrained` on its own class), `SignsEvents`
   (`signsFarms` per event), and every `demandGap` `EarnHour` (`earnRate` plus `huntValueBy` of the
   spot it farms; exp not converted), `OrderKills` (`killTime` against the template alone, on the
-  first spot of each of its own top 5 orders) and `Sells` (the wants `demandWants` passes: its
-  sale route); `Found` are the items its want claims found.
+  first spot of each of its own top 5 orders, with the spots of the order it can walk to,
+  `walkSpots`: within its spot reach and reachable on the ground, so none behind a teleport) and
+  `Sells` (the wants `demandWants` passes: its sale route); `Found` are the items its want claims
+  found.
 - **Forming** (`botparty/demand.go`). One a pass, while fewer than `demand_parties` stand, for
   the first order (highest worth first) no live party hunts and not cooling down:
   - a Damage leader that hits (`Attacks`, level at most the template's + 5, a kill time against
@@ -385,8 +387,9 @@ hands are the party orders of `docs/parties/orders.md`, and the leader's claim i
     order is not seated (it takes its sale trip).
   - The spot: of the order's spots within `HuntReach` (40000, the default persona's spot reach
     `max(MaxTravel, Wander)`, in straight line on the ground from the spot's center) of the leader
-    and whose event every member farms (a spot of no event admits all), the highest share. The
-    leader plans no trip to a farther one. The receiver: a workshop receiving an item, else the first hitter
+    that the leader can walk to (its `OrderKills` report) and whose event every member farms (a
+    spot of no event admits all), the highest share. The leader plans no trip to its hunt spot
+    (#1072). The receiver: a workshop receiving an item, else the first hitter
     that sells one (the leader first), else any member that does; none, no party.
   - It forms when the order's worth an hour (the hitters' `3600 / OrderKills` summed, times the
     spot's share, times a kill's worth, spoiled with a spoiling hitter) beats the members'
@@ -444,6 +447,8 @@ hands are the party orders of `docs/parties/orders.md`, and the leader's claim i
 - `TestPlanDemandMarginCools`, `TestPlanDemandKeepsKillTime`: a margin break cools the order
   down; a member that stops reporting a kill time keeps its last one.
 - `TestHuntSpotRefused`: each refusal of the hunt's spot logs its reason once.
+- `TestPlanDemandWalks`, `TestWalkSpots`, `TestOrderKillsWalkSpots`: the spot is one the leader
+  reports it can walk to.
 - `TestDemandPartySpot`: the leader claims the hunt's spot below the band and keeps it past
   `spotRetry` although `outleveled` and `misfit` hold.
 - `TestPartyPassNoDemandRegistry`, `TestDemandOrdersNone`: no registry, no demand party.

@@ -530,7 +530,7 @@ func replayDemand(p botparty.Policy, board *botclient.StoreRegistry, spots *botc
 			Slot: v.Party, Order: v.Order.String(), Whispered: v.Whispered, NewRun: true,
 		}
 		for _, k := range v.OrderKills {
-			c.OrderKills = append(c.OrderKills, botparty.OrderKill{NPC: k.NPC, Seconds: k.Seconds})
+			c.OrderKills = append(c.OrderKills, botparty.OrderKill{NPC: k.NPC, Seconds: k.Seconds, Spots: k.Spots})
 		}
 		if v.Town != nil {
 			c.Town = &botparty.Point{X: v.Town.X, Y: v.Town.Y, Z: v.Town.Z}

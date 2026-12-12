@@ -45,6 +45,9 @@ type PartyHunt struct {
 type OrderKill struct {
 	NPC     int32
 	Seconds float64
+	// Spots are the makers holding the template that the bot can walk to
+	// (walkSpots): a demand party it leads is formed for one of them.
+	Spots []string
 }
 
 // partyDemand is what the bot last reported for the demand parties every
@@ -111,12 +114,17 @@ func (b *Brain) orderKills(now time.Time) []OrderKill {
 	}
 	_, spoils := b.spoilsKills()
 	orders := b.cfg.Market.Ledger().Orders(r.spots, int(b.world.Self.Level), spoils, func(s *datapack.Spot) bool { return b.spotOpen(s, now) })
+	here, onNav := b.locate(b.standing(now))
 	var out []OrderKill
 	for _, o := range orders[:min(len(orders), orderKillsTop)] {
 		s := &r.spots[o.Spots[0].Spot]
 		one := datapack.Spot{Monsters: slices.DeleteFunc(slices.Clone(s.Monsters), func(m datapack.Mob) bool { return m.NPCID != o.NPC })}
 		if t, ok := b.killTime(&one); ok {
-			out = append(out, OrderKill{NPC: o.NPC, Seconds: t})
+			k := OrderKill{NPC: o.NPC, Seconds: t}
+			if onNav {
+				k.Spots = b.walkSpots(here, o.Spots)
+			}
+			out = append(out, k)
 		}
 	}
 	return out
@@ -308,4 +316,23 @@ func (b *Brain) partyClaims(now time.Time) {
 		}
 		d.party[item] = recv
 	}
+}
+
+// walkSpots are the makers of spots the bot can walk to from here: within its spot reach in straight line and with their centre on
+// walkable ground it reaches (spotPoint), as claimHuntSpot takes them. A spot
+// behind a teleport (an island, a dungeon's floor) is none of them.
+func (b *Brain) walkSpots(here navPoint, spots []OrderSpot) []string {
+	p := &b.persona.Spots
+	far := max(float64(p.MaxTravel), float64(p.Wander))
+	var out []string
+	for _, o := range spots {
+		s := &b.cfg.Spots.spots[o.Spot]
+		if math.Sqrt(float64(horizontal2(here.at, Point{X: s.Center.X, Y: s.Center.Y}))) > far {
+			continue
+		}
+		if _, ok := b.spotPoint(o.Spot, here); ok {
+			out = append(out, s.Maker)
+		}
+	}
+	return out
 }

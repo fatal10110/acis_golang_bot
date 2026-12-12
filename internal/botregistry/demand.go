@@ -87,7 +87,7 @@ func orderKills(ks []botclient.OrderKill) []botparty.OrderKill {
 	}
 	out := make([]botparty.OrderKill, len(ks))
 	for i, k := range ks {
-		out[i] = botparty.OrderKill{NPC: k.NPC, Seconds: k.Seconds}
+		out[i] = botparty.OrderKill{NPC: k.NPC, Seconds: k.Seconds, Spots: slices.Clone(k.Spots)}
 	}
 	return out
 }

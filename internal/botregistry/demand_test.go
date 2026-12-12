@@ -84,11 +84,11 @@ func TestPartyOrderCarriesHunt(t *testing.T) {
 	}
 	st := botclient.Status{
 		Spoils: true, Attacks: true, SignsEvents: []string{"ssq_event"}, EarnHour: 5,
-		OrderKills: []botclient.OrderKill{{NPC: 20001, Seconds: 30}}, Sells: []int32{1804}, Found: []int32{1805},
+		OrderKills: []botclient.OrderKill{{NPC: 20001, Seconds: 30, Spots: []string{"a"}}}, Sells: []int32{1804}, Found: []int32{1805},
 	}
 	c := partyCandidate("a", botparty.PresetFarmer, st, &l)
 	if !c.Spoils || !c.Attacks || !reflect.DeepEqual(c.SignsEvents, st.SignsEvents) || c.EarnHour != 5 ||
-		!reflect.DeepEqual(c.OrderKills, []botparty.OrderKill{{NPC: 20001, Seconds: 30}}) ||
+		!reflect.DeepEqual(c.OrderKills, []botparty.OrderKill{{NPC: 20001, Seconds: 30, Spots: []string{"a"}}}) ||
 		!reflect.DeepEqual(c.Sells, st.Sells) || !reflect.DeepEqual(c.Found, st.Found) {
 		t.Fatalf("candidate %+v, want the status's demand fields", c)
 	}
