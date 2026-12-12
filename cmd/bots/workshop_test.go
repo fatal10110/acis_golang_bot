@@ -73,7 +73,7 @@ func TestWorkshopPresetBrain(t *testing.T) {
 	if !ok {
 		t.Fatal("workshop not in the catalog")
 	}
-	if p.class == nil || *p.class != botclient.DwarvenFighter || !p.datapack || !p.farms || !p.walks || p.inviters || p.member || p.store {
+	if p.class == nil || *p.class != botclient.DwarvenFighter || !p.datapack || !p.has(farms) || !p.has(walks) || p.has(inviters) || p.has(clanMember) || p.has(store) {
 		t.Fatalf("workshop preset %+v: want a Dwarven Fighter farming with the datapack, no clan, no merchant store", p)
 	}
 	if err := validatePersona(presetWorkshop, ""); err == nil {
