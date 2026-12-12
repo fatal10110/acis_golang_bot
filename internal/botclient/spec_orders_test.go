@@ -192,3 +192,109 @@ func TestSpecOrderStandCasterBeforeCastEnd(t *testing.T) {
 	s.feed(botclient.MoveToLocation{ObjectID: selfID, Dest: botclient.Point{X: -400}}, use)
 	s.want(20*time.Second, "attacked", botwire.ClientAction{ObjectID: firstWolf, Origin: botwire.Point{X: stop.X, Y: stop.Y}})
 }
+
+// trainee is a level 15 human mystic of cfg with SP to spend, its trainer in
+// sight, after the burst and more.
+func trainee(t *testing.T, cfg botclient.BrainConfig, self botclient.UserInfo, more ...botclient.Event) *spec {
+	t.Helper()
+	s := newSpec(t, cfg)
+	s.enter(append([]botclient.Event{self,
+		botclient.NPCInfo{ObjectID: trainerID, NPCID: botclient.TrainerNPC, Pos: botclient.Point{X: 100}}}, more...)...)
+	return s
+}
+
+// visits reports whether frames click the trainer.
+func visits(frames []botwire.ClientPacket) bool {
+	for _, p := range frames {
+		if c, ok := p.(botwire.ClientAction); ok && c.ObjectID == trainerID {
+			return true
+		}
+	}
+	return false
+}
+
+// errandConfig is a bot with a trainer to visit, its town at town.
+func errandConfig(town botclient.Point) botclient.BrainConfig {
+	cfg := specConfig()
+	cfg.Persona.Buffs = []botclient.Buff{}
+	cfg.Travel = botclient.FixtureTravelMap()
+	botclient.MoveGatekeepers(cfg.Travel, town)
+	return cfg
+}
+
+// wilds is a town no spec's bot stands in.
+var wilds = botclient.Point{X: 200000}
+
+// Features: karma, errands.
+//
+// A bot with karma starts no errand a town's guards would meet it on: the
+// karma is read before the first rule.
+func TestSpecOrderKarmaFilterBeforeRules(t *testing.T) {
+	for _, karma := range []int32{0, 500} {
+		self := me(botclient.ClassHumanMystic, 15, 200)
+		self.Karma = karma
+		s := trainee(t, errandConfig(botclient.Point{X: 2000}), self)
+		if got, want := visits(s.framesFor(30*time.Second)), karma == 0; got != want {
+			t.Fatalf("karma %d: visited the trainer %v, want %v", karma, got, want)
+		}
+	}
+}
+
+// The bot party of the buffer.
+const (
+	abelID int32 = 0x10000003
+	bethID int32 = 0x10000004
+)
+
+func member(id int32, name string) botclient.PartyMember {
+	return botclient.PartyMember{ObjectID: id, Name: name, HP: 100, MaxHP: 100, MP: 100, MaxMP: 100, Level: 15}
+}
+
+// Features: party buffer, errands.
+//
+// A buffer out of town with its bot party starts no errand that would take it
+// from them: that is read before the first rule.
+func TestSpecOrderBufferStaysBeforeRules(t *testing.T) {
+	for _, joined := range []bool{false, true} {
+		cfg := errandConfig(wilds)
+		cfg.Persona.Buffs = []botclient.Buff{{Skill: 1068}}
+		s := newSpec(t, cfg)
+		s.enter(me(botclient.ClassHumanMystic, 15, 200), botclient.CharInfo{ObjectID: abelID, Name: "Abel", Pos: botclient.Point{X: 50}})
+		if joined {
+			if _, err := s.d.Bot().Command(botclient.Command{Kind: botclient.CommandJoin, Arg: "Abel Beth"}); err != nil {
+				t.Fatal(err)
+			}
+			if err := s.d.Mail(s.now); err != nil {
+				t.Fatal(err)
+			}
+			s.feed(botclient.PartySmallWindowAll{LeaderID: abelID, Members: []botclient.PartyMember{member(abelID, "Abel"), member(bethID, "Beth")}})
+		}
+		s.feed(botclient.NPCInfo{ObjectID: trainerID, NPCID: botclient.TrainerNPC, Pos: botclient.Point{X: 100}})
+		if got := visits(s.framesFor(30 * time.Second)); got == joined {
+			t.Fatalf("in the bot party %v: visited the trainer %v", joined, got)
+		}
+	}
+}
+
+// Features: player's party, errands.
+//
+// A member of a player's party whose leader left the town starts no errand in
+// it: that is read before the first rule.
+func TestSpecOrderPlayerTownBeforeRules(t *testing.T) {
+	for _, left := range []bool{false, true} {
+		at := botclient.Point{X: 50}
+		if left {
+			at = botclient.Point{X: 40000}
+		}
+		s := newSpec(t, errandConfig(botclient.Point{X: 2000}))
+		s.enter(me(botclient.ClassHumanMystic, 15, 200), leader)
+		s.feed(botclient.AskJoinParty{Requester: leaderName})
+		s.want(10*time.Second, "prompt", botwire.ClientRequestAnswerJoinParty{Accept: true})
+		s.feed(botclient.PartySmallWindowAll{LeaderID: leaderID, Members: []botclient.PartyMember{leaderRow}})
+		s.feed(botclient.MoveToLocation{ObjectID: leaderID, Origin: at, Dest: at},
+			botclient.NPCInfo{ObjectID: trainerID, NPCID: botclient.TrainerNPC, Pos: botclient.Point{X: 100}})
+		if got := visits(s.framesFor(30 * time.Second)); got == left {
+			t.Fatalf("leader left %v: visited the trainer %v", left, got)
+		}
+	}
+}

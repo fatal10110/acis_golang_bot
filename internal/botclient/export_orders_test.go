@@ -35,3 +35,10 @@ func SetCorpseSummon(m *TravelMap, skill int32) {
 		Type: "SUMMON", Target: "SELF", MPConsume: 10, ExpPenalty: 0.1,
 	}
 }
+
+// MoveGatekeepers stands every gatekeeper of m, and so its town, at pos.
+func MoveGatekeepers(m *TravelMap, pos Point) {
+	for i := range m.gatekeepers {
+		m.gatekeepers[i].at = pos
+	}
+}
