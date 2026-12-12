@@ -44,6 +44,8 @@ func TestDecodeClientPacket(t *testing.T) {
 		{"AnswerJoinPartyRoom no", EncodeAnswerJoinPartyRoom(false), ClientAnswerJoinPartyRoom{}},
 		{"AnswerTradeRequest", EncodeAnswerTradeRequest(true), ClientAnswerTradeRequest{Accept: true}},
 		{"AnswerTradeRequest no", EncodeAnswerTradeRequest(false), ClientAnswerTradeRequest{}},
+		{"AddTradeItem", EncodeAddTradeItem(7, 3), ClientAddTradeItem{ObjectID: 7, Count: 3}},
+		{"TradeDone", EncodeTradeDone(true), ClientTradeDone{Confirm: true}},
 		{"TradeRequest", EncodeTradeRequest(7), ClientTradeRequest{ObjectID: 7}},
 		{"RequestUserCommand", EncodeRequestUserCommand(52), ClientRequestUserCommand{ID: 52}},
 		{"RequestWithdrawParty", EncodeRequestWithdrawParty(), ClientRequestWithdrawParty{}},

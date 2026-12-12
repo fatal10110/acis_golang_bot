@@ -124,6 +124,12 @@ type ClientAnswerTradeRequest struct{ Accept bool }
 // ClientTradeRequest reads EncodeTradeRequest.
 type ClientTradeRequest struct{ ObjectID int32 }
 
+// ClientAddTradeItem reads EncodeAddTradeItem.
+type ClientAddTradeItem struct{ TradeID, ObjectID, Count int32 }
+
+// ClientTradeDone reads EncodeTradeDone.
+type ClientTradeDone struct{ Confirm bool }
+
 // ClientRequestUserCommand reads EncodeRequestUserCommand.
 type ClientRequestUserCommand struct{ ID int32 }
 
@@ -179,6 +185,8 @@ func (ClientAnswerJoinPartyRoom) IsClientPacket()     {}
 func (ClientAnswerTradeRequest) IsClientPacket()      {}
 func (ClientTradeRequest) IsClientPacket()            {}
 func (ClientRequestUserCommand) IsClientPacket()      {}
+func (ClientAddTradeItem) IsClientPacket()            {}
+func (ClientTradeDone) IsClientPacket()               {}
 func (ClientRequestWithdrawParty) IsClientPacket()    {}
 func (ClientRequestAnswerJoinPledge) IsClientPacket() {}
 func (ClientSkillRequest) IsClientPacket()            {}
@@ -263,6 +271,10 @@ func readClientPacket(r *wire.Reader, op byte) ClientPacket {
 		return ClientAnswerTradeRequest{Accept: r.ReadInt32() != 0}
 	case OpGameTradeRequest:
 		return ClientTradeRequest{ObjectID: r.ReadInt32()}
+	case OpGameAddTradeItem:
+		return ClientAddTradeItem{TradeID: r.ReadInt32(), ObjectID: r.ReadInt32(), Count: r.ReadInt32()}
+	case OpGameTradeDone:
+		return ClientTradeDone{Confirm: r.ReadInt32() != 0}
 	case OpGameRequestUserCommand:
 		return ClientRequestUserCommand{ID: r.ReadInt32()}
 	case OpGameRequestWithdrawParty:

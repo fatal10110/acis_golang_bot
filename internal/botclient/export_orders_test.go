@@ -103,3 +103,27 @@ const (
 func GatekeeperPage(obj int32) string { return gkPage(obj) }
 
 func GatekeeperList(obj int32, index int) string { return gkList(obj, index) }
+
+// FixtureRound is the game data of a session's look at its private warehouse
+// and of a valuables round at the origin: a keeper spawned 300 east, and the
+// valuable ValuableSword.
+func FixtureRound() *TravelMap {
+	return &TravelMap{
+		spawns: map[int32][]Point{keeperNPC: {{X: 300}}}, keepers: map[int32]bool{keeperNPC: true},
+		prices: map[int32]int32{ledgerSword: 136000}, supply: map[int32]itemSupply{ledgerSword: {perHour: 1, safe: 3}},
+		regions:   map[datapack.MapTile]int{originTile: 0},
+		itemNames: map[int32]string{ledgerSword: "Sword of Watershadow"},
+	}
+}
+
+// The keeper and the valuable of FixtureRound.
+const (
+	KeeperNPC     = keeperNPC
+	ValuableSword = ledgerSword
+	RightHandSlot = partRHand
+)
+
+// KeeperPage is a keeper's page with its warehouse links.
+func KeeperPage(obj int32) NpcHtmlMessage {
+	return keeperPage(obj, "DepositP", "WithdrawP", "DepositC", "WithdrawC")
+}

@@ -5,10 +5,12 @@ package botclient_test
 // before.
 
 import (
+	"reflect"
 	"testing"
 	"time"
 
 	"github.com/fatal10110/acis_golang_bot/internal/botclient"
+	"github.com/fatal10110/acis_golang_bot/internal/botmetrics"
 	"github.com/fatal10110/acis_golang_bot/internal/botwire"
 	"github.com/fatal10110/acis_golang_bot/internal/datapack"
 )
@@ -67,5 +69,49 @@ func TestSpecOrderCraftGiveBeforeApply(t *testing.T) {
 	l.tradesWith(leaderID)
 	if why := l.record("party loot: crafting hand-over over")["why"]; why != "handed" {
 		t.Fatalf("hand-over over: %v, want handed", why)
+	}
+}
+
+// Features: valuables round, trade.
+//
+// A sale of a valuable is counted from the trade, which the trade's end
+// clears.
+func TestSpecOrderValuableSaleBeforeApply(t *testing.T) {
+	const keeper, buyer, sword int32 = 0x20000021, 0x10000007, 0x30000021
+	reg := botmetrics.NewRegistry()
+	cfg := specConfig()
+	cfg.Persona.Valuables = botclient.DefaultValuablePolicy()
+	cfg.Nav, cfg.Travel = botclient.FixtureNav(t), botclient.FixtureRound()
+	cfg.Stores = botclient.NewStoreRegistry([]botclient.Point{{}}, nil, 5, 150)
+	cfg.Ads = botclient.NewAdBoard(botclient.DefaultAdRegionGap, botclient.DefaultAdProcessPerHour)
+	cfg.Metrics = reg.NewBot()
+	held := botclient.Item{ObjectID: sword, TemplateID: botclient.ValuableSword, Count: 1, BodySlot: botclient.RightHandSlot}
+	s := newSpec(t, cfg)
+	s.enter(me(0, 20, 0),
+		botclient.NPCInfo{ObjectID: keeper, NPCID: botclient.KeeperNPC, Pos: botclient.Point{X: 300}},
+		botclient.ItemList{Items: []botclient.Item{held}})
+
+	// The look at the private warehouse, after which a round opens.
+	s.until("select", botwire.ClientAction{})
+	s.feed(botclient.MyTargetSelected{ObjectID: keeper})
+	s.until("talk", botwire.ClientAction{})
+	s.feed(botclient.KeeperPage(keeper))
+	s.until("open", botwire.ClientRequestBypassToServer{})
+	s.feed(botclient.WarehouseWithdrawList{Type: 1})
+	for {
+		if _, p := s.next(10 * time.Minute); reflect.TypeOf(p) == reflect.TypeOf(botwire.ClientSay2{}) {
+			break
+		}
+	}
+
+	row := botclient.TradeItem{ObjectID: sword, TemplateID: botclient.ValuableSword, Count: 1}
+	s.feed(botclient.CharInfo{ObjectID: buyer, Name: "buyer", Pos: botclient.Point{Y: 100}, RunSpeed: 100, Running: true})
+	s.feed(botclient.TradeStart{PartnerID: buyer, Items: []botclient.TradeItem{row}})
+	s.until("offer", botwire.ClientAddTradeItem{})
+	s.feed(botclient.TradeOwnAdd{Item: row}, botclient.TradeOtherAdd{Item: botclient.TradeItem{ObjectID: 900, TemplateID: 57, Count: 10_000_000}})
+	s.until("confirm", botwire.ClientTradeDone{})
+	s.feed(botclient.TradePressOwnOk{}, botclient.TradePressOtherOk{}, botclient.SendTradeDone{Success: true})
+	if got := reg.Collect(s.now).ValuablesSold[botmetrics.ViaTrade]; got != 1 {
+		t.Fatalf("%d valuables sold by trade, want 1", got)
 	}
 }
