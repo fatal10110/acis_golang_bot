@@ -79,7 +79,7 @@ var (
 		},
 		Rotation: []Step{
 			{Skill: skillDryadRoot, Target: TargetOtherAttacker, Attackers: 2},
-			{Skill: skillMightOfHeaven, Target: TargetLeaderTarget, Undead: true},
+			{Skill: skillMightOfHeaven, Target: TargetLeaderTarget},
 			disruptUndead,
 			{Skill: skillWindStrike, Target: TargetLeaderTarget},
 		},
@@ -95,7 +95,7 @@ var (
 		Buffs: slices.Concat(healerBuffs, []Buff{
 			{Skill: skillAcumen, Members: mysticClasses},
 			{Skill: skillConcentration},
-			{Skill: skillPrayer, From: 66, Party: true},
+			{Skill: skillPrayer, From: 66},
 			{Skill: skillHolyWeapon, Self: true},
 			{Skill: skillBerserkerSpirit, Self: true},
 		}),
@@ -169,7 +169,7 @@ var (
 		},
 		Rotation: []Step{
 			{Skill: skillDryadRoot, Target: TargetOtherAttacker, Attackers: 2},
-			{Skill: skillMightOfHeaven, Target: TargetLeaderTarget, Undead: true},
+			{Skill: skillMightOfHeaven, Target: TargetLeaderTarget},
 			disruptUndead,
 			{Skill: skillWindStrike, Target: TargetLeaderTarget},
 		},

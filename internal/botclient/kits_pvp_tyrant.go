@@ -14,14 +14,14 @@ package botclient
 // (pvpSteps): Iron Punch (fixed), Zealot from 58 under 30 %, Focused Force
 // out of combat.
 var tyrantPvP = []Step{
-	{Skill: skillForceBlaster, Weapons: fistWeapons, Charges: 1, Opener: true, Vs: vsCA},
-	{Skill: skillCripple, Weapons: []string{"FIST", "DUALFIST"}, Vs: vsCA},
-	{Skill: skillSoulBreaker, Weapons: fistWeapons, Hold: true},
-	{Skill: skillStunningFist, Weapons: fistWeapons, Hold: true},
-	{Skill: skillCripple, Weapons: []string{"FIST", "DUALFIST"}, Break: true},
-	{Skill: skillForceStorm, From: 49, Weapons: fistWeapons, Attackers: 2, Charges: 1},
-	{Skill: skillForceBurst, From: 43, Weapons: fistWeapons, Attackers: 2, Charges: 1},
-	{Skill: skillHurricaneAssault, Weapons: fistWeapons, Charges: 2},
-	{Skill: skillBurningFist, Weapons: fistWeapons},
-	{Skill: skillForceBlaster, Weapons: fistWeapons, Charges: 1},
+	{Skill: skillForceBlaster, Opener: true, Vs: vsCA},
+	{Skill: skillCripple, Vs: vsCA},
+	{Skill: skillSoulBreaker, Hold: true},
+	{Skill: skillStunningFist, Hold: true},
+	{Skill: skillCripple, Break: true},
+	{Skill: skillForceStorm, From: 49, Attackers: 2},
+	{Skill: skillForceBurst, From: 43, Attackers: 2},
+	{Skill: skillHurricaneAssault},
+	{Skill: skillBurningFist},
+	{Skill: skillForceBlaster},
 }

@@ -24,12 +24,9 @@ const (
 	skillWarFrenzy        int32 = 424
 )
 
-// Weapon gates of the heavy rows: each skill's weaponsAllowed.
-var (
-	sonicWeapons = []string{"SWORD", "BLUNT", "DUAL", "BIGBLUNT", "BIGSWORD"}
-	poleOnly     = []string{"POLE"}
-	doomWeapons  = []string{"BIGBLUNT", "BIGSWORD"}
-)
+// poleOnly is the weapon gate of Polearm Accuracy, a toggle: a toggle's
+// gate is its own, not skillTable's.
+var poleOnly = []string{"POLE"}
 
 // warFrenzy is War Frenzy from 58, a combat toggle on while MP is above 30 %
 // (rows GL WL DS BH, column 6); heavyStances are Accuracy and Vicious
@@ -42,12 +39,12 @@ var (
 // gladiatorAttacks are GL's attacks in M10 order (gladiatorKit's rotation),
 // which its PvP row (gladiatorPvP) repeats.
 var gladiatorAttacks = []Step{
-	{Skill: skillSonicBlaster, From: 43, Weapons: sonicWeapons, Charges: 2, Opener: true},
-	{Skill: skillTripleSonicSlash, From: 55, Weapons: dualOnly, Charges: 4},
-	{Skill: skillDoubleSonicSlash, From: 49, Weapons: dualOnly, Charges: 3},
-	{Skill: skillSonicBuster, From: 43, Weapons: sonicWeapons, Attackers: 2, Charges: 2},
-	{Skill: skillSonicStorm, From: 49, Weapons: sonicWeapons, Attackers: 2, Charges: 2},
-	{Skill: skillTripleSlash, Weapons: dualOnly},
+	{Skill: skillSonicBlaster, From: 43, Opener: true},
+	{Skill: skillTripleSonicSlash, From: 55},
+	{Skill: skillDoubleSonicSlash, From: 49},
+	{Skill: skillSonicBuster, From: 43, Attackers: 2},
+	{Skill: skillSonicStorm, From: 49, Attackers: 2},
+	{Skill: skillTripleSlash},
 }
 
 var (
@@ -73,9 +70,9 @@ var (
 			// Duelist Spirit has no weaponsAllowed: its stats apply only
 			// <using kind="DUAL"/>, so the DUAL gate is a branch gate.
 			{Skill: skillDuelistSpirit, From: 64, Weapons: dualOnly, Branch: true, Target: TargetSelf},
-			{Skill: skillSonicFocus, Weapons: sonicWeapons, Target: TargetSelf, Idle: true, ChargeToMax: true},
+			{Skill: skillSonicFocus, Target: TargetSelf, Idle: true},
 		}, gladiatorAttacks, []Step{
-			{Skill: skillSonicFocus, Weapons: sonicWeapons, Target: TargetSelf, Filler: true, ChargeToMax: true},
+			{Skill: skillSonicFocus, Target: TargetSelf, Filler: true},
 		}),
 		PvP:     gladiatorPvP,
 		Toggles: append(append([]Toggle{}, heavyStances...), warFrenzy),
@@ -103,10 +100,10 @@ var (
 			{Skill: skillBattleRoar, Target: TargetSelf, SelfHPBelow: 30},
 			{Skill: skillRevival, From: 55, Target: TargetSelf, SelfHPBelow: 15},
 			{Skill: skillWarCry, Target: TargetSelf},
-			{Skill: skillFellSwoop, From: 58, Weapons: poleOnly, Target: TargetSelf},
-			{Skill: skillThunderStorm, Weapons: poleOnly},
-			{Skill: skillWhirlwind, Weapons: poleOnly},
-			{Skill: skillWildSweep, Weapons: poleOnly, Attackers: 2},
+			{Skill: skillFellSwoop, From: 58, Target: TargetSelf},
+			{Skill: skillThunderStorm},
+			{Skill: skillWhirlwind},
+			{Skill: skillWildSweep, Attackers: 2},
 		},
 		PvP: warlordSecondPvP,
 		Toggles: append(append([]Toggle{}, heavyStances...),
@@ -140,11 +137,11 @@ var (
 			{Skill: skillGuts, Target: TargetSelf, SelfHPBelow: 30},
 			{Skill: skillZealot, From: 58, Target: TargetSelf, SelfHPBelow: 30},
 			{Skill: skillRage, Target: TargetSelf},
-			{Skill: skillCrushOfDoom, From: 60, Weapons: doomWeapons},
-			{Skill: skillHammerCrush, Weapons: stunWeapons},
-			{Skill: skillFatalStrike, Weapons: smashWeapons},
-			{Skill: skillStunAttack, Weapons: stunWeapons},
-			{Skill: skillPowerSmash, Weapons: smashWeapons},
+			{Skill: skillCrushOfDoom, From: 60},
+			{Skill: skillHammerCrush},
+			{Skill: skillFatalStrike},
+			{Skill: skillStunAttack},
+			{Skill: skillPowerSmash},
 		},
 		PvP:     destroyerPvP,
 		Toggles: append(append([]Toggle{}, heavyStances...), warFrenzy),
@@ -165,8 +162,8 @@ var (
 		Skills: []int32{skillSpoil, skillHammerCrush, skillStunAttack, skillSweeper, skillWarFrenzy},
 		Rotation: []Step{
 			{Skill: skillSpoil, Spoil: true},
-			{Skill: skillHammerCrush, Weapons: stunWeapons},
-			{Skill: skillStunAttack, Weapons: stunWeapons},
+			{Skill: skillHammerCrush},
+			{Skill: skillStunAttack},
 		},
 		PvP:     bountyHunterPvP,
 		Sweep:   skillSweeper,

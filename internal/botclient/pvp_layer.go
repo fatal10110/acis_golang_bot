@@ -662,7 +662,7 @@ func pvpRowTable(m *TravelMap, kits []map[int32]ClassKit, level int) charmodel.R
 			}
 			row, _ := charmodel.ClassRow(class, false)
 			bow, _ := charmodel.ClassRow(class, true)
-			for _, st := range pvpSteps(kit.PvP, kit.Rotation) {
+			for _, st := range pvpSteps(tableSteps(kit.PvP), tableSteps(kit.Rotation)) {
 				ref, ok := m.refStep(class, st, level)
 				if !ok {
 					continue

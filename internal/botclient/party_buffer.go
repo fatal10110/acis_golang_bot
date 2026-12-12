@@ -37,7 +37,7 @@ func classBuffs(class, level int32) []Buff {
 	var out []Buff
 	for _, bf := range line.Buffs {
 		if bf.From <= level && (bf.Role == RoleNone || bf.Role == RoleSupport) && memberBuff(bf) && len(bf.Weapons) == 0 {
-			out = append(out, bf)
+			out = append(out, bf.fromTable())
 		}
 	}
 	return out

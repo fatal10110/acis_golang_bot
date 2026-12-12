@@ -26,7 +26,7 @@ var (
 	gladiatorPvP = slices.Concat(
 		[]Step{{Skill: skillLionheart, Target: TargetSelf, Vs: vsCHB}},
 		gladiatorAttacks,
-		[]Step{{Skill: skillTripleSlash, Weapons: dualOnly, Interrupt: true}},
+		[]Step{{Skill: skillTripleSlash, Interrupt: true}},
 	)
 	// warlordSecondPvP (WL): Lionheart at engage vs C, H, B; Wrath from 66
 	// as the lead damage step (owner decision O2, D50): it opens the
@@ -38,8 +38,8 @@ var (
 	// caster's or healer's cast, at reuse otherwise.
 	warlordSecondPvP = []Step{
 		{Skill: skillLionheart, Target: TargetSelf, Vs: vsCHB},
-		{Skill: skillWrath, From: 66, Weapons: poleOnly},
-		{Skill: skillThunderStorm, Weapons: poleOnly, Hold: true},
+		{Skill: skillWrath, From: 66},
+		{Skill: skillThunderStorm, Hold: true},
 	}
 	// destroyerPvP (DS): Rage and Lionheart at engage vs C, H, B (as OR);
 	// Hammer Crush, then Stun Attack (fixed), with a blunt, held for a
@@ -47,13 +47,13 @@ var (
 	destroyerPvP = []Step{
 		{Skill: skillRage, Target: TargetSelf, Vs: vsCHB},
 		{Skill: skillLionheart, Target: TargetSelf, Vs: vsCHB},
-		{Skill: skillHammerCrush, Weapons: stunWeapons, Hold: true},
-		{Skill: skillStunAttack, Weapons: stunWeapons, Hold: true},
+		{Skill: skillHammerCrush, Hold: true},
+		{Skill: skillStunAttack, Hold: true},
 	}
 	// bountyHunterPvP (BH): as DS without the engage buffs; no Spoil on a
 	// player (stepState).
 	bountyHunterPvP = []Step{
-		{Skill: skillHammerCrush, Weapons: stunWeapons, Hold: true},
-		{Skill: skillStunAttack, Weapons: stunWeapons, Hold: true},
+		{Skill: skillHammerCrush, Hold: true},
+		{Skill: skillStunAttack, Hold: true},
 	}
 )

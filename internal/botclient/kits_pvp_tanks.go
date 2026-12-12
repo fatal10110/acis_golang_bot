@@ -22,7 +22,7 @@ var (
 		{Skill: skillDeflectArrow, From: 24, Target: TargetSelf, Vs: vsA, Sighted: true},
 		{Skill: skillDrainHealth, SelfHPBelow: 60},
 		{Skill: skillDrainHealth, Opener: true, Vs: vsCA},
-		{Skill: skillShieldStun, Weapons: []string{"SHIELD"}, Hold: true},
+		{Skill: skillShieldStun, Hold: true},
 		{Skill: skillShackle, From: 55, Vs: vsCHA},
 		{Skill: skillShackle, From: 55, Break: true},
 		{Skill: skillAggression, From: 24, Peel: true},
