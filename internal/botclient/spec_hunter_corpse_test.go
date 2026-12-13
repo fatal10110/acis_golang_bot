@@ -81,9 +81,10 @@ func TestSpecHunterCorpseDrains(t *testing.T) {
 				}
 				return
 			}
+			deadline := s.now.Add(10 * time.Second)
 			rule, p := s.next(10 * time.Second)
 			for rule != "corpse" {
-				rule, p = s.next(10 * time.Second)
+				rule, p = s.next(deadline.Sub(s.now))
 			}
 			if p != botwire.ClientPacket(castOf(lifeScavenge)) {
 				t.Fatalf("frame = rule %q %#v, want the drain", rule, p)

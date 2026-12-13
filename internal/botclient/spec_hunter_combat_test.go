@@ -178,16 +178,14 @@ func TestSpecHunterCombatRunsAtCriticalHP(t *testing.T) {
 	s.feed(hitsFrom(wolfID, 3030, 5, 90)...)
 	s.next(5 * time.Second)
 	s.feed(botclient.MyTargetSelected{ObjectID: wolfID}, vitals(10, 100))
-	for {
-		rule, p := s.next(5 * time.Second)
-		if rule != "critical" {
-			continue
-		}
-		move, ok := p.(botwire.ClientMoveBackwardToLocation)
-		if !ok || move.To.X >= move.Origin.X {
-			t.Fatalf("frame = %#v, want a run away", p)
-		}
-		return
+	deadline := s.now.Add(10 * time.Second)
+	rule, p := s.next(10 * time.Second)
+	for rule != "critical" {
+		rule, p = s.next(deadline.Sub(s.now))
+	}
+	move, ok := p.(botwire.ClientMoveBackwardToLocation)
+	if !ok || move.To.X >= move.Origin.X {
+		t.Fatalf("frame = %#v, want a run away", p)
 	}
 }
 
@@ -226,8 +224,10 @@ func TestSpecHunterCombatFightsFlaggedPlayers(t *testing.T) {
 				return
 			}
 			for _, p := range s.framesFor(5 * time.Second) {
-				if a, ok := p.(botwire.ClientAction); ok && a.ObjectID == strangerID {
-					t.Fatalf("frame %#v on a player with neither flag nor karma", a)
+				a, action := p.(botwire.ClientAction)
+				r, request := p.(botwire.ClientAttackRequest)
+				if action && a.ObjectID == strangerID || request && r.ObjectID == strangerID {
+					t.Fatalf("frame %#v on a player with neither flag nor karma", p)
 				}
 			}
 		})

@@ -144,10 +144,20 @@ func TestSpecHunterGoesToASpot(t *testing.T) {
 			if tt.want != nil {
 				return
 			}
-			_, p := s.next(10 * time.Second)
-			if move, ok := p.(botwire.ClientMoveBackwardToLocation); !ok || move.To.X <= 0 {
-				t.Fatalf("frame = %#v, want a move toward the spot", p)
+			// The walk is long: every leg of it is rule spot's, and it ends
+			// near the spot.
+			for range 50 {
+				rule, p := s.next(time.Minute)
+				walk, ok := p.(botwire.ClientMoveBackwardToLocation)
+				if rule != "spot" || !ok {
+					t.Fatalf("frame = rule %q %#v, want a walk of rule spot", rule, p)
+				}
+				s.feed(botclient.MoveToLocation{ObjectID: selfID, Origin: botclient.Point(walk.Origin), Dest: botclient.Point(walk.To)})
+				if walk.To.X >= 3800 && walk.To.X <= 4200 {
+					return
+				}
 			}
+			t.Fatal("the hunter did not reach the spot")
 		})
 	}
 }
