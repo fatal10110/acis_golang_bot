@@ -173,7 +173,7 @@ const buffWalkArrive = partyBuffReach / 2
 func (b *Brain) ruleBuffReach(now time.Time) (Action, bool) {
 	s, o, v := &b.world.Self, &b.orders, &b.buffWalk
 	if s.InCombat || now.Before(v.heldUntil) || b.leading() || !b.inBotParty() || o.stay || o.follow != 0 || o.assist != 0 ||
-		b.partyTrip() || b.onErrand() {
+		b.partyTrip() || b.onErrand() || b.restWithheld(now) {
 		v.id = 0
 		return Action{}, false
 	}

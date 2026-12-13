@@ -342,22 +342,27 @@ func (b *Brain) fight(id int32, now time.Time) Action {
 	}
 	forced := b.forced(id, now)
 	bd := b.build()
-	if a, ok := b.toggleCast(bd.Kit.Toggles, true, now); ok {
+	// An MP rest the party's gap holds off: as under the reserve, no toggle on,
+	// and no rotation unless a monster is on the bot (restWithheld).
+	withheld := b.restWithheld(now)
+	if a, ok := b.toggleCast(bd.Kit.Toggles, !withheld, now); ok {
 		return a
 	}
 	if bd.Kit.ServitorLead && b.opened != id && b.engaged != id && b.servitorLeading(id, now) {
 		// The servitor takes the monster's hate first.
 		return Action{}
 	}
-	underReserve := below(s.MP, s.MaxMP, bd.Thresholds.MPReserve)
+	underReserve := withheld || below(s.MP, s.MaxMP, bd.Thresholds.MPReserve)
 	cast := b.rotationCast
 	if o := b.world.object(id); o != nil && o.Kind == KindPlayer {
 		// Against a player: the PvP layer over the row (docs/pvp/layer.md,
 		// D35), for every preset.
 		cast = b.pvpCast
 	}
-	if a, ok := cast(id, bd.Kit.Rotation, underReserve, now); ok {
-		return a
+	if !withheld || len(b.attackers(now)) > 0 {
+		if a, ok := cast(id, bd.Kit.Rotation, underReserve, now); ok {
+			return a
+		}
 	}
 	if !bd.Kit.Melee.allows(underReserve, !b.world.Party.In()) && b.knowsNuke(bd.Kit.Rotation) {
 		return Action{}
