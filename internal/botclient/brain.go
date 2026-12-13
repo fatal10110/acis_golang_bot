@@ -271,9 +271,12 @@ type Brain struct {
 	tries     map[int32]int
 	blacklist holds[int32]
 	// resting is set while rule 6 has the bot sit until recovered; restFor
-	// is what it sat for (0 for both).
-	resting bool
-	restFor restCause
+	// is what it sat for (0 for both). restStand is the MP percent a rest it
+	// started itself was priced to stand at (restLevels), 0 where it keeps the
+	// build's.
+	resting   bool
+	restFor   restCause
+	restStand int
 	// toggledAt is the last sit/stand toggle not yet confirmed.
 	toggledAt time.Time
 	// appearing is set from the bot's own loading-screen teleport until its
