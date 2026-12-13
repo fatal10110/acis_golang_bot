@@ -22,7 +22,8 @@ const (
 )
 
 // presetSupport is the support preset's name (BotConfig.Preset, cmd/bots
-// presets, botparty.PresetSupport).
+// presets, botparty.PresetSupport): the healer trait of a config that fills
+// none (seatsHealer).
 const presetSupport = "support"
 
 // damageSkillTypes are the skill types whose power is damage to the target:
@@ -108,12 +109,21 @@ func (b *Brain) fitMargin(bd *Build, s *datapack.Spot) float64 {
 }
 
 // soloSupportHealer reports whether the bot is a healer the party
-// organizer seats (botparty Candidate.healer) in no party: it plays the
-// support preset on a healer row whose heal it knows (rowHeals: a human,
+// organizer seats (botparty Candidate.healer) in no party: its preset seats
+// as a healer (seatsHealer), on a healer row whose heal it knows (rowHeals: a human,
 // elven or dark mystic from 7, the Cleric, Elven Oracle and Shillien Oracle
 // lines, an Orc Shaman or Warcryer from 20).
 func (b *Brain) soloSupportHealer() bool {
-	return b.cfg.preset == presetSupport && !b.world.Party.In() && rowHeals(b.world.Self.ClassID, b.world.Skills)
+	return b.seatsHealer() && !b.world.Party.In() && rowHeals(b.world.Self.ClassID, b.world.Skills)
+}
+
+// seatsHealer is the preset's healer trait (BrainConfig.SeatsHealer), else,
+// with none filled, whether the preset is the support one.
+func (b *Brain) seatsHealer() bool {
+	if t := b.cfg.SeatsHealer; t != nil {
+		return *t
+	}
+	return b.cfg.preset == presetSupport
 }
 
 // packFight is how long, in seconds, the bot takes to kill one of s's

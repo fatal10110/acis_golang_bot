@@ -401,6 +401,7 @@ func playUI(ctx context.Context, o uiOptions, stderr io.Writer) error {
 		Metrics:       metrics,
 		CheckPreset:   func(name string) error { return validatePersona(name, o.datapack) },
 		PresetClasses: presetClasses,
+		PresetTraits:  traitsOf(presets),
 		Log:           log,
 		Party:         &party,
 		Demand:        botregistry.DemandSource{Stores: runner.shared.stores, Spots: runner.shared.spots},

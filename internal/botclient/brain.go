@@ -154,13 +154,18 @@ type BrainConfig struct {
 	// not name for the bot's base class is ignored. Zero draws it from the
 	// hash of the account name and role.
 	Branch int32
+	// SeatsHealer is the preset's healer trait, filled from its parts
+	// (composition.md, "TR1"): a healer of it in no party fits spots by a
+	// wider margin (fitMargin, #996). nil goes by the preset's name, the
+	// support preset seating as a healer.
+	SeatsHealer *bool
 
 	// account is the bot's account name the branch draw hashes
 	// (BranchChoice.Account); a Bot sets it.
 	account string
-	// preset is the persona preset the bot plays (BotConfig.Preset): a
-	// support healer in no party fits spots by a wider margin (fitMargin,
-	// #996). A Bot sets it; "" for none.
+	// preset is the persona preset the bot plays (BotConfig.Preset): it
+	// labels the rule metrics, and stands for SeatsHealer when that is unset.
+	// A Bot sets it; "" for none.
 	preset string
 	// markers mark the bots' names: the brain answers no whisper from a
 	// name any of them marks. A Bot sets its SessionConfig.Markers; none
