@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/fatal10110/acis_golang/shared/opcode"
 	"github.com/fatal10110/acis_golang_bot/internal/botclient"
 )
 
@@ -21,8 +22,8 @@ const (
 	soulshotD      int32 = 1463
 	soulshotScroll int32 = 1804
 	crystallize    int32 = 248
-	opSysMsg             = 0x64
-	opCrystallize        = 0x72
+	opSysMsg             = opcode.GameServerSystemMessage
+	opCrystallize        = opcode.GameClientRequestCrystallizeItem
 	// msgItemCrystallized is ItemCrystallized (serverpackets/systemmessage.go).
 	msgItemCrystallized int32 = 1258
 )

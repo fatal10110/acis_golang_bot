@@ -1,6 +1,10 @@
 package e2e
 
-import "encoding/binary"
+import (
+	"encoding/binary"
+
+	"github.com/fatal10110/acis_golang/shared/opcode"
+)
 
 // RequestPledgePower (clientpackets/pledge.go OpcodeRequestPledgePower)
 // reads a rank's privileges, or sets them with Action
@@ -8,7 +12,7 @@ import "encoding/binary"
 // sends it (docs/crafting.md D17): a scripted clan leader of a scenario
 // does, to give its members' rank the warehouse privilege.
 const (
-	opRequestPledgePower     byte  = 0xc0
+	opRequestPledgePower     byte  = opcode.GameClientRequestPledgePower
 	pledgePowerSetPrivileges int32 = 2
 )
 

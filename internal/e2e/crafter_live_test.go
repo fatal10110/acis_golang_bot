@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/fatal10110/acis_golang/shared/opcode"
 	"github.com/fatal10110/acis_golang_bot/internal/botclient"
 )
 
@@ -26,8 +27,8 @@ const (
 	steelEach    int32  = 5
 	createItem   int32  = 172
 	clanWHType   uint16 = 2 // WarehouseWithdrawList.Type of a clan warehouse
-	opWHList            = 0x42
-	opRecipeMade        = 0xd7
+	opWHList            = opcode.GameServerWarehouseWithdrawList
+	opRecipeMade        = opcode.GameServerRecipeItemMakeInfo
 )
 
 // crafterTap records the bot's frames (a Recorder) and hands the test, in
