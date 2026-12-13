@@ -204,9 +204,9 @@ type workshopKey struct {
 }
 
 // workshops reports whether the brain plays the workshop: its persona has
-// town spells and the travel map is there.
+// the feature and town spells, and the travel map is there.
 func (b *Brain) workshops() bool {
-	return b.persona.Workshop.TownMax > 0 && b.cfg.Travel != nil
+	return b.persona.has(FeatureWorkshop) && b.persona.Workshop.TownMax > 0 && b.cfg.Travel != nil
 }
 
 // workshopRotate advances the workshop's rotation at now and reports

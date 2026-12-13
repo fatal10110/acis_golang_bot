@@ -156,6 +156,14 @@ func (s FeatureSet) Has(f Feature) bool {
 	return s&featureSet(f) != 0
 }
 
+// has reports whether the persona has f, which every switch of the brain
+// asks. An empty set is a Persona no part composed (built by hand): it has
+// every feature, so what it configures plays. A composed persona always
+// names some.
+func (p *Persona) has(f Feature) bool {
+	return p.Features == 0 || p.Features.Has(f)
+}
+
 // personaPart is one part of DefaultPersona, along the cut the plan's phase 2
 // uses (docs/composition.md, NB10): the features it turns on and the values of
 // theirs that differ from the zero Persona. A feature it sets no value for is

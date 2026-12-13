@@ -113,6 +113,10 @@ func TestRentalTown(t *testing.T) {
 		},
 		{name: "karma", items: []Item{adenaStack(rich), shWornArtisan}, setup: func(b *Brain) { b.world.Self.Karma = 100 }},
 		{name: "told to follow", items: []Item{adenaStack(rich), shWornArtisan}, setup: func(b *Brain) { b.orders.follow = 1 }},
+		{
+			name: "multisell out of the feature set", items: []Item{adenaStack(rich), shWornArtisan},
+			setup: func(b *Brain) { b.persona.Features = DefaultPersona().Features &^ featureSet(FeatureMultisell) },
+		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

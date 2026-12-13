@@ -1058,6 +1058,12 @@ func (b *Brain) ruleDuel(now time.Time) (Action, bool) {
 	return b.fight(id, now), true
 }
 
+// takesDuels reports whether the persona takes duel challenges: it has the
+// feature and its policy says so (PvPPolicy.Duels).
+func (b *Brain) takesDuels() bool {
+	return b.persona.has(FeatureDuels) && b.persona.PvP.Duels
+}
+
 // declineDuel declines the open duel challenge, of either kind, at once (at
 // the PvP reaction to ExDuelAskStart) when the persona takes no duels
 // (PvPPolicy.Duels, docs/pvp/modes.md): one RequestDuelAnswerStart per
@@ -1066,7 +1072,7 @@ func (b *Brain) ruleDuel(now time.Time) (Action, bool) {
 // challenge left open lapses after duelAskOpen.
 func (b *Brain) declineDuel(now time.Time) (Action, bool) {
 	a := b.pvp.asked
-	if b.persona.PvP.Duels || a.at.IsZero() || now.Sub(a.at) > duelAskOpen {
+	if b.takesDuels() || a.at.IsZero() || now.Sub(a.at) > duelAskOpen {
 		return Action{}, false
 	}
 	return Action{kind: actDuelAnswer, payload: botwire.EncodeRequestDuelAnswerStart(a.party, false)}, true

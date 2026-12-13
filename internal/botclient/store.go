@@ -483,7 +483,7 @@ func (b *Brain) startStore(now time.Time) (Action, bool) {
 			st.awayFromTown = false
 		}
 	}
-	if !b.storeReady(now) {
+	if !b.persona.has(FeatureStore) || !b.storeReady(now) {
 		b.releaseStore()
 		return Action{}, false
 	}

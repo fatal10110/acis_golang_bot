@@ -17,11 +17,12 @@ type townPrep struct {
 	rounds int
 }
 
-// armPrep arms the preparation gate of a farmer (a spot registry and a
-// travel map) and lets the shop errand start a visit at once: a miss far
+// armPrep arms the preparation gate of a farmer (a spot registry, a travel
+// map, and the supply trip and the shop in its features: without the shop no
+// visit would ever open the gate) and lets the shop errand start a visit at once: a miss far
 // from town held the next one off shopRetry.
 func (b *Brain) armPrep() {
-	if b.cfg.Spots == nil || b.cfg.Travel == nil {
+	if b.cfg.Spots == nil || b.cfg.Travel == nil || !b.persona.has(FeatureSupplyTrip) || !b.persona.has(FeatureShop) {
 		return
 	}
 	b.prep = townPrep{armed: true, rounds: b.shop.rounds}

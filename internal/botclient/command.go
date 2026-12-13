@@ -159,7 +159,7 @@ func (b *Brain) heard(e CreatureSay, now time.Time) {
 		return
 	}
 	cmd, ok := parseCommand(e.Text)
-	if ok && (cmd.kind == cmdJoin && !b.slotted() || cmd.kind == cmdDuel && !b.persona.PvP.Duels) {
+	if ok && (cmd.kind == cmdJoin && !b.slotted() || cmd.kind == cmdDuel && !b.takesDuels()) {
 		ok = false
 	}
 	if !ok {
@@ -210,6 +210,14 @@ func (b *Brain) obey(v verdict, now time.Time) {
 		return
 	}
 	o := &b.orders
+	switch v.cmd.kind {
+	case cmdFollow, cmdAssist, cmdInviteMe:
+		if !b.persona.has(FeatureParty) {
+			o.reply = tellAction(v.name, ErrNoPartyFeature.Error())
+			b.wakeBy(now.Add(b.reactDelay()))
+			return
+		}
+	}
 	switch v.cmd.kind {
 	case cmdFollow, cmdAssist, cmdStay, cmdGo, cmdInviteMe, cmdLeave:
 		// The order, and a GM's invite me or leave, take the bot out of its

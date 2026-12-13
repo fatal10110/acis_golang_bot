@@ -269,8 +269,10 @@ type Persona struct {
 	Goal func(w *World, now time.Time) (Action, bool)
 	// Features is the set of features the persona has, the union of what the
 	// parts it is made of name (personaPart). The set is explicit, never read
-	// from which policies are zero: a feature may be in it and idle. A
-	// hand-built Persona has the empty set. No rule checks it yet.
+	// from which policies are zero: a feature may be in it and idle. A feature
+	// out of the set is off: its rows do not run (decide) and what it does
+	// outside them is not done (docs/composition.md, FM4). A hand-built
+	// Persona has the empty set, which stands for every feature (has).
 	Features FeatureSet
 }
 
@@ -565,6 +567,14 @@ type rule struct {
 	// party skips them too once its leader left its town (playerTownTick,
 	// #941), its errands dropped after the step in flight.
 	stays bool
+	// always marks a row that runs whatever Persona.Features holds, because
+	// what it does is not its feature's alone: it sends what other code
+	// queued ("command"), keeps an owner's order ("stay"), answers a duel the
+	// server holds the bot in or a challenge it takes none of ("duel"),
+	// serves every bot ("siege leave") or keeps another feature's store
+	// ("store", the workshop's). The row checks the set itself where it
+	// needs to.
+	always bool
 	// stop gives back what the rule holds in a registry shared with other
 	// bots (a spot, a store place, a party claim, a craft board entry) when
 	// Run ends. Run calls it on every playRules row, karma or not.
@@ -669,14 +679,14 @@ type rule struct {
 var playRules = []rule{
 	{name: "dead", feature: FeatureDeath, run: (*Brain).ruleDead},
 	{name: "prompt", feature: FeaturePrompts, run: (*Brain).rulePrompt},
-	{name: "command", feature: FeaturePanelOrders, run: (*Brain).ruleCommand},
+	{name: "command", feature: FeaturePanelOrders, run: (*Brain).ruleCommand, always: true},
 	{name: "critical", feature: FeatureCombat, run: (*Brain).ruleCritical},
 	{name: "escape", feature: FeatureSupplyTrip, run: (*Brain).ruleEscape},
 	{name: "guard", feature: FeaturePvPGuards, run: (*Brain).ruleGuard},
 	{name: "heal", feature: FeatureCombat, run: (*Brain).ruleHeal},
 	{name: "servitor", feature: FeatureServitor, run: (*Brain).ruleServitor},
 	{name: "raise", feature: FeatureParty, run: (*Brain).ruleRaise},
-	{name: "duel", feature: FeatureDuels, run: (*Brain).ruleDuel},
+	{name: "duel", feature: FeatureDuels, run: (*Brain).ruleDuel, always: true},
 	{name: "olympiad", feature: FeatureOlympiad, run: (*Brain).ruleOlympiad},
 	{name: "party buff", feature: FeaturePartyPvP, run: (*Brain).rulePartyBuff},
 	{name: "outnumbered", feature: FeatureCombat, run: (*Brain).ruleOutnumbered},
@@ -692,7 +702,7 @@ var playRules = []rule{
 	{name: "arena leave", feature: FeatureArena, run: (*Brain).ruleArenaLeave},
 	{name: "combat rebuff", feature: FeaturePartyBuffer, run: (*Brain).ruleCombatRebuff},
 	{name: "attacked", feature: FeatureCombat, run: (*Brain).ruleAttacked},
-	{name: "siege leave", feature: FeatureSiege, run: (*Brain).ruleSiegeLeave},
+	{name: "siege leave", feature: FeatureSiege, run: (*Brain).ruleSiegeLeave, always: true},
 	{name: "overweight hold", feature: FeatureLoot, run: (*Brain).ruleOverweightHold},
 	{name: "recover", feature: FeatureDeathPenalty, run: (*Brain).ruleRecover},
 	{name: "rest", feature: FeatureRest, run: (*Brain).ruleRest},
@@ -707,10 +717,10 @@ var playRules = []rule{
 	{name: "hunt", feature: FeaturePlayerHunting, run: (*Brain).ruleHunt},
 	{name: "challenge", feature: FeaturePlayerHunting, run: (*Brain).ruleChallenge, karma: true},
 	{name: "rooms", feature: FeaturePartyRooms, run: (*Brain).ruleRooms, stop: (*Brain).releasePartyClaim},
-	{name: "stay", feature: FeaturePanelOrders, run: (*Brain).ruleStay},
+	{name: "stay", feature: FeaturePanelOrders, run: (*Brain).ruleStay, always: true},
 	{name: "loot", feature: FeatureLoot, run: (*Brain).ruleLoot},
 	{name: "valuables", feature: FeatureValuables, run: (*Brain).ruleValuables, karma: true},
-	{name: "store", feature: FeatureStore, run: (*Brain).ruleStore, stop: (*Brain).leaveMarket},
+	{name: "store", feature: FeatureStore, run: (*Brain).ruleStore, stop: (*Brain).leaveMarket, always: true},
 	{name: "assist", feature: FeatureParty, run: (*Brain).ruleAssist},
 	{name: "classchange", feature: FeatureClassChange, run: (*Brain).ruleClassChange, karma: true},
 	{name: "olympiad entry", feature: FeatureOlympiad, run: (*Brain).ruleOlympiadEntry},
@@ -749,10 +759,10 @@ var playRules = []rule{
 var storeRules = []rule{
 	{name: "dead", feature: FeatureDeath, run: (*Brain).ruleDead},
 	{name: "prompt", feature: FeaturePrompts, run: (*Brain).rulePrompt},
-	{name: "command", feature: FeaturePanelOrders, run: (*Brain).ruleCommand},
+	{name: "command", feature: FeaturePanelOrders, run: (*Brain).ruleCommand, always: true},
 	{name: "chat", feature: FeatureChat, run: (*Brain).ruleChat},
 	{name: "handover", feature: FeatureTrade, run: (*Brain).ruleHandoverStore},
-	{name: "store", feature: FeatureStore, run: (*Brain).ruleStore},
+	{name: "store", feature: FeatureStore, run: (*Brain).ruleStore, always: true},
 }
 
 // RuleNames lists every name decide returns for a matching rule, for a
@@ -792,7 +802,7 @@ func (b *Brain) decide(now time.Time) (string, Action) {
 	stays = b.playerTownTick(now) || stays
 	b.tripToBotLeader(now)
 	for _, r := range rules {
-		if karma && r.karma || stays && r.stays {
+		if !r.always && !b.persona.has(r.feature) || karma && r.karma || stays && r.stays {
 			continue
 		}
 		if a, ok := r.run(b, now); ok {
@@ -846,7 +856,7 @@ func (b *Brain) rulePrompt(now time.Time) (Action, bool) {
 			return answerPartyAction(accept), true
 		}
 		join := b.persona.JoinParty
-		return answerPartyAction(join != nil && !b.strandLeft(inv.Requester, now) && join(b.world, inv.Requester, now)), true
+		return answerPartyAction(join != nil && b.persona.has(FeatureParty) && !b.strandLeft(inv.Requester, now) && join(b.world, inv.Requester, now)), true
 	}
 	if a, ok := b.answerRoomInvite(now); ok {
 		return a, true

@@ -182,10 +182,10 @@ func (s projectScore) over(o projectScore) bool {
 	return s.value > o.value
 }
 
-// projectsOn reports whether the option plays: the persona sets it and the
-// travel map has the recipes.
+// projectsOn reports whether the option plays: the persona has the feature
+// and sets it, and the travel map has the recipes.
 func (b *Brain) projectsOn() bool {
-	return b.persona.Project.Enabled && b.cfg.projects != nil && b.cfg.Travel != nil && b.cfg.Travel.recipes != nil
+	return b.persona.has(FeatureRecipeProject) && b.persona.Project.Enabled && b.cfg.projects != nil && b.cfg.Travel != nil && b.cfg.Travel.recipes != nil
 }
 
 // projectTick runs on each decision ahead of the valuables' (so a scroll it

@@ -601,7 +601,7 @@ func NewBrain(w *World, q *Events, out Sender, clock Clock, cfg BrainConfig) *Br
 	if cfg.Persona.ClanMember {
 		b.wireMember()
 	}
-	if cfg.Persona.Workshop.TownMax > 0 {
+	if cfg.Persona.has(FeatureWorkshop) && cfg.Persona.Workshop.TownMax > 0 {
 		b.wireWorkshop()
 	}
 	b.walk = newWalker(cfg.Nav)

@@ -130,7 +130,7 @@ func (s *Supervisor) parties() Parties {
 	for _, b := range s.cfg.Registry.Bots() {
 		v, ok := s.snapshot(b.Account)
 		if !ok || inParty[b.Account] || v.State != botclient.StateOnline || b.PartyMode == botparty.ModeOff ||
-			s.weight(b.Account, b.Preset, v) <= 0 || v.PartyCall != "" || v.Leader != "" || v.Order.String() != "" || v.Whispered {
+			!playsParty(b.Account, b.Preset, v) || s.weight(b.Account, b.Preset, v) <= 0 || v.PartyCall != "" || v.Leader != "" || v.Order.String() != "" || v.Whispered {
 			continue
 		}
 		out.Free = append(out.Free, s.partyBot(b.Account))
@@ -206,6 +206,13 @@ func (s *Supervisor) weight(account, preset string, v botclient.Status) float64 
 	return s.cfg.Party.Weights.Of(&c)
 }
 
+// playsParty reports account's bot of preset, in its snapshot v, one that
+// plays in a party (botparty.Candidate.PlaysParty).
+func playsParty(account, preset string, v botclient.Status) bool {
+	c := partyCandidate(account, preset, v, &partyLink{})
+	return c.PlaysParty
+}
+
 // leads reports account's bot of preset, in its snapshot v, Damage: the
 // role that leads an auto party (#1008).
 func leads(account, preset string, v botclient.Status) bool {
@@ -217,7 +224,8 @@ func leads(account, preset string, v botclient.Status) bool {
 // bots of members, a pin when pin is set (its registry rows written, kept
 // over restarts), else an auto party that band, composition, every break
 // and the auto switch govern. It refuses a bot offline, set off, in a party
-// the organizer did not form, or one the party weights put at 0 (#1008);
+// the organizer did not form, one whose persona plays no party
+// (botclient.ErrNoPartyFeature), or one the party weights put at 0 (#1008);
 // an auto party also a leader that is no Damage bot, a bot with a standing
 // order or its preset calling it back (PartyCall), a level spread over
 // MaxSpread, a bot member the XPCutoff
@@ -323,6 +331,8 @@ func (s *Supervisor) formable(account string, isLeader, pin bool) (botparty.Memb
 		return refuse("is offline")
 	case b.PartyMode == botparty.ModeOff:
 		return refuse("is set off")
+	case !playsParty(account, b.Preset, v):
+		return botparty.Member{}, fmt.Errorf("%w: %s: %w", ErrPartyRefused, account, botclient.ErrNoPartyFeature)
 	case s.weight(account, b.Preset, v) <= 0:
 		return refuse(fmt.Sprintf("plays %q, which the party weights put at 0", b.Preset))
 	case !pin && isLeader && !leads(account, b.Preset, v):

@@ -62,6 +62,9 @@ type spoilMark struct {
 // known and it is fresh (Step.Opener), or the bot's last Spoil on it was
 // resisted.
 func (b *Brain) spoilable(id int32, fresh bool) bool {
+	if !b.persona.has(FeatureSpoil) {
+		return false
+	}
 	m, ok := b.spoils[id]
 	if !ok {
 		return fresh

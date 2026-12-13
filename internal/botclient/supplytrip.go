@@ -457,7 +457,8 @@ func (b *Brain) nearSlotLeader(now time.Time) bool {
 // in the half-speed band with nothing to shed, it carries
 // kept items it does not use to stash (causeStash; supplyDue holds it while
 // stashOpen does not). The Extra supplies and the Scrolls of Escape count
-// toward none.
+// toward none. Without the shop (FeatureShop) none of the triggers that buy or
+// sell at a merchant holds.
 func (b *Brain) supplyCause() tripCause {
 	v := &b.supplyTrip
 	potion := b.supplyPotion() != 0
@@ -468,16 +469,18 @@ func (b *Brain) supplyCause() tripCause {
 	if potion && potions > 0 {
 		v.potions = true
 	}
+	// A trip to buy or sell at a merchant is of no use without the shop.
+	shop := b.persona.has(FeatureShop)
 	switch {
 	case b.penaltyTrip():
 		return causePenalty
-	case b.runsOut():
+	case shop && b.runsOut():
 		return causeRunOut
-	case potion && v.potions && potions == 0:
+	case shop && potion && v.potions && potions == 0:
 		return causePotions
-	case b.loadSendsHome():
+	case shop && b.loadSendsHome():
 		return causeLoad
-	case b.gearPaid():
+	case shop && b.gearPaid():
 		return causeGear
 	case b.demandFound():
 		return causeSale

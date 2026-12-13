@@ -61,9 +61,10 @@ func recoveryScroll(level int32) int32 {
 }
 
 // liftsPenalty reports whether the bot lifts its death penalty with
-// Scrolls: Recovery (RecoverPolicy.LiftDeathPenalty) and has one to lift.
+// Scrolls: Recovery (FeatureDeathPenalty, RecoverPolicy.LiftDeathPenalty) and
+// has one to lift.
 func (b *Brain) liftsPenalty() bool {
-	return b.persona.Recover.LiftDeathPenalty && b.world.Self.DeathPenalty > 0
+	return b.persona.has(FeatureDeathPenalty) && b.persona.Recover.LiftDeathPenalty && b.world.Self.DeathPenalty > 0
 }
 
 // ruleRecover reads a Scroll: Recovery of the bot's level band while it
@@ -87,7 +88,8 @@ func (b *Brain) ruleRecover(now time.Time) (Action, bool) {
 }
 
 // penaltyTrip reports whether the bot's death penalty sends it home
-// (supply trip causePenalty, #491): it lifts its penalty, carries no
+// (supply trip causePenalty, #491): it lifts its penalty, has the shop
+// (FeatureShop, which buys the scroll), carries no
 // Scroll: Recovery of its band, and a merchant of the town the trip
 // reaches sells one (soldInTown) at a base price its adena past the
 // supplies tier's floor pays, so the town visit buys it (recoveryWants,
@@ -96,7 +98,7 @@ func (b *Brain) ruleRecover(now time.Time) (Action, bool) {
 // Recovery of levels 61 and up is not sold in every town.
 func (b *Brain) penaltyTrip() bool {
 	m := b.cfg.Travel
-	if !b.liftsPenalty() || m == nil {
+	if !b.liftsPenalty() || !b.persona.has(FeatureShop) || m == nil {
 		return false
 	}
 	id := recoveryScroll(b.world.Self.Level)

@@ -106,11 +106,11 @@ func (b *Brain) wireMember() {
 }
 
 // memberActive reports whether the clan member option plays: the persona
-// sets it, the bot is in a clan with a crafter on the board, and the travel
+// has the feature and sets it, the bot is in a clan with a crafter on the board, and the travel
 // map has the recipes.
 func (b *Brain) memberActive() bool {
 	board, m, clan := b.cfg.CraftBoard, b.cfg.Travel, b.world.Clan.ID
-	return b.persona.ClanMember && board != nil && m != nil && m.recipes != nil && clan != 0 && len(board.Crafters(clan)) > 0
+	return b.persona.has(FeatureClanMember) && b.persona.ClanMember && board != nil && m != nil && m.recipes != nil && clan != 0 && len(board.Crafters(clan)) > 0
 }
 
 // memberHold is the member option's keep hook answer for carried item it:
