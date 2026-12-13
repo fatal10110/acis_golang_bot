@@ -37,6 +37,7 @@ func TestDecodeClientPacket(t *testing.T) {
 		{"RequestAutoSoulShot off", EncodeRequestAutoSoulShot(1835, false), ClientRequestAutoSoulShot{TemplateID: 1835}},
 		{"RequestItemList", EncodeRequestItemList(), ClientRequestItemList{}},
 		{"RequestDropItem", EncodeRequestDropItem(9, 2, to), ClientRequestDropItem{ObjectID: 9, Count: 2, Pos: to}},
+		{"RequestTargetCancel", EncodeRequestTargetCancel(), ClientRequestTargetCancel{}},
 		{"RequestBypassToServer", EncodeRequestBypassToServer("npc_1_SkillList"), ClientRequestBypassToServer{Command: "npc_1_SkillList"}},
 		{"DlgAnswer", EncodeDlgAnswer(1510, true, 3), ClientDlgAnswer{MessageID: 1510, Accept: true, RequesterID: 3}},
 		{"RequestJoinParty", EncodeRequestJoinParty("bot7", 1), ClientRequestJoinParty{Target: "bot7", Loot: 1}},
