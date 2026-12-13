@@ -17,8 +17,8 @@ const (
 
 // TestMarketMessages: each deal and order message, framed as the server
 // frames it (network/privatestore.go storeDealFrame, network/recipe.go
-// workshopCraftFrame), decodes to its id with the other side's name; the
-// item parameters are consumed and dropped.
+// workshopCraftFrame), decodes to its id with the other side's name, the
+// item and the first number or item count.
 func TestMarketMessages(t *testing.T) {
 	const crafter, iron, price = "bot8", int32(1869), int32(300)
 	tests := []struct {
@@ -30,25 +30,25 @@ func TestMarketMessages(t *testing.T) {
 			"order made, the customer's",
 			packet(botwire.OpGameSystemMessage, int32(msgS1CreatedS2ForS3Adena), int32(3),
 				sysParamText, crafter, sysParamItemName, iron, sysParamItemNumber, price),
-			SystemMessage{ID: msgS1CreatedS2ForS3Adena, Text: [2]string{crafter}},
+			SystemMessage{ID: msgS1CreatedS2ForS3Adena, Text: [2]string{crafter}, Item: iron, Number: price},
 		},
 		{
 			"order made, several units, the crafter's",
 			packet(botwire.OpGameSystemMessage, int32(msgS2S3SCreatedForS1ForS4Adena), int32(4),
 				sysParamText, crafter, sysParamNumber, int32(5), sysParamItemName, iron, sysParamItemNumber, price),
-			SystemMessage{ID: msgS2S3SCreatedForS1ForS4Adena, Text: [2]string{crafter}, Number: 5},
+			SystemMessage{ID: msgS2S3SCreatedForS1ForS4Adena, Text: [2]string{crafter}, Item: iron, Number: 5},
 		},
 		{
 			"order failed, the customer's",
 			packet(botwire.OpGameSystemMessage, int32(msgS1FailedToCreateS2ForS3Adena), int32(3),
 				sysParamText, crafter, sysParamItemName, iron, sysParamItemNumber, price),
-			SystemMessage{ID: msgS1FailedToCreateS2ForS3Adena, Text: [2]string{crafter}},
+			SystemMessage{ID: msgS1FailedToCreateS2ForS3Adena, Text: [2]string{crafter}, Item: iron, Number: price},
 		},
 		{
 			"stack sold to a buy store, the seller's",
 			packet(botwire.OpGameSystemMessage, int32(msgS1PurchasedS3S2S), int32(3),
 				sysParamText, crafter, sysParamItemName, iron, sysParamNumber, int32(25)),
-			SystemMessage{ID: msgS1PurchasedS3S2S, Text: [2]string{crafter}, Number: 25},
+			SystemMessage{ID: msgS1PurchasedS3S2S, Text: [2]string{crafter}, Item: iron, Number: 25},
 		},
 		{
 			"buy list over its limit",

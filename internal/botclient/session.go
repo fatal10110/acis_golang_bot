@@ -440,6 +440,10 @@ func (b *Bot) play(ctx context.Context, g gameSession, self Self) error {
 	// The burst's skips go to the brain through its config, not the queue:
 	// nothing drains the queue before Run.
 	w, skips := NewWorld(self, b.cfg.Clock.Now())
+	// The session's figures (meter.go) are reported however it ends, a
+	// recovered panic included. Run is over by then, so nothing writes w.
+	entered := b.cfg.Clock.Now()
+	defer func() { b.logSession(w.Figures(b.cfg.Clock.Now().Sub(entered))) }()
 	q := NewEvents(eventLimit)
 	go func() {
 		defer close(readerDone)
