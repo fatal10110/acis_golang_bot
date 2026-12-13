@@ -146,6 +146,9 @@ type Persona struct {
 	RestOnNeed bool
 	RestCover  float64
 	RestBand   int
+	// RestPlainHit has a bot that wins at its spot with the plain hit alone
+	// take no MP rest (winsByPlainHit, FE2c), off unless set.
+	RestPlainHit bool
 	// IdleChance is the chance per decision (0 to 1) of an idle drift (rule
 	// 10): a move within IdleRadius of where the bot arrived, a turn, an
 	// emote from Emotes (the server plays ids 2-13) or a sit.
@@ -1108,7 +1111,9 @@ const (
 // a bot party whose leader engages (leaderEngaged) stands before it
 // recovered, once HP and MP are above their sit levels. A persona with
 // RestOnNeed stands from an MP rest it started itself at the MP its next
-// kills take (restLevels).
+// kills take (restLevels). One with RestPlainHit that wins with the plain
+// hit sits for no MP of its own (winsByPlainHit): it starts no MP rest,
+// and MP joins no rest it sits for HP alone.
 func (b *Brain) ruleRest(now time.Time) (Action, bool) {
 	s, bd := &b.world.Self, b.build()
 	p := bd.Thresholds
@@ -1117,6 +1122,11 @@ func (b *Brain) ruleRest(now time.Time) (Action, bool) {
 	}
 	sitMP, standMP := b.restLevels(&bd, now, false)
 	lowHP, lowMP := below(s.HP, s.MaxHP, p.SitHP), below(s.MP, s.MaxMP, sitMP)
+	// Judged only where low MP would start a rest or join one for HP: a rest
+	// for MP, or one another rule started (restFor 0), keeps its MP.
+	if lowMP && (!b.resting || b.restFor == restHP) && b.winsByPlainHit(&bd, now) {
+		lowMP = false
+	}
 	if b.resting {
 		c := b.restFor
 		if c == 0 {

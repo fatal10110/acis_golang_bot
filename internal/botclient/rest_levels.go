@@ -1,12 +1,14 @@
 package botclient
 
-// The MP levels of a rest (rule "rest"; docs/composition.md, FE2 "The
-// levels"). It sends nothing of its own: the sit and stand toggles stay rule
+// The MP levels of a rest, and the bot that needs none (rule "rest";
+// docs/composition.md, FE2 "The levels"). It sends nothing of its own: the sit and stand toggles stay rule
 // rest's, one in flight at a time (toggleSettle).
 
 import (
 	"math"
 	"time"
+
+	"github.com/fatal10110/acis_golang_bot/internal/charmodel"
 )
 
 // restCover and restBand are Persona.RestCover and Persona.RestBand unset: the
@@ -49,16 +51,14 @@ func (b *Brain) restLevels(bd *Build, now time.Time, priced bool) (sit, stand in
 // fight there by.
 func (b *Brain) neededStandMP(bd *Build, sit int, now time.Time) int {
 	p, s := &b.persona, &b.world.Self
-	if !b.restsOnNeed() || b.cfg.Spots == nil || !b.spot.held || s.MaxMP <= 0 {
+	if !b.restsOnNeed() || s.MaxMP <= 0 {
 		return 0
 	}
-	spot := &b.cfg.Spots.spots[b.spot.idx]
-	margin := b.fitMargin(bd, spot)
-	if margin <= 0 {
+	in, ok := b.heldFight(bd, now)
+	if !ok {
 		return 0
 	}
-	c := b.partyCrew(now)
-	f, ok := b.spotFight(spot, bd, margin, &c)
+	f, ok := charmodel.PackFight(in)
 	if !ok {
 		return 0
 	}
@@ -73,13 +73,54 @@ func (b *Brain) neededStandMP(bd *Build, sit int, now time.Time) int {
 	return min(max(bd.Thresholds.StandMP, sit), max(sit+band, need))
 }
 
-// restsOnNeed reports whether the persona's rests stand on need: RestOnNeed,
-// for a damage dealer that fights no players (a bot starts a PvP hunt, a
-// siege or an arena fight only above its row's stand levels, aboveStand) and
-// names no sit or stand MP of its own, which would win.
+// winsByPlainHit reports whether the bot needs no MP for its kills: with
+// RestPlainHit (and restsByFight), its kit hits with MP under the reserve
+// (MeleePolicy.allows) and the fight at the spot it holds, judged with no
+// kill step, passes its spot margin. Unlike packFits, a fight nothing judges
+// is no win: the bot then rests as before.
+func (b *Brain) winsByPlainHit(bd *Build, now time.Time) bool {
+	if !b.persona.RestPlainHit || !b.restsByFight() || !bd.Kit.Melee.allows(true, !b.world.Party.In()) {
+		return false
+	}
+	in, ok := b.heldFight(bd, now)
+	if !ok {
+		return false
+	}
+	in.Step = charmodel.Attack{}
+	f, ok := charmodel.PackFight(in)
+	return ok && f.Kill > 0 && f.Die >= in.Margin*f.Kill
+}
+
+// heldFight is the fight a rest is judged by: at the spot the bot holds,
+// wherever it stands, by its margin there and with the potions, crew and
+// level it has at now (spotInput). Not ok with no spot held (a party member,
+// a walker, a bot beside a spot) or no margin to judge it by.
+func (b *Brain) heldFight(bd *Build, now time.Time) (charmodel.FightInput, bool) {
+	if b.cfg.Spots == nil || !b.spot.held {
+		return charmodel.FightInput{}, false
+	}
+	spot := &b.cfg.Spots.spots[b.spot.idx]
+	margin := b.fitMargin(bd, spot)
+	if margin <= 0 {
+		return charmodel.FightInput{}, false
+	}
+	c := b.partyCrew(now)
+	return b.spotInput(spot, bd, margin, &c), true
+}
+
+// restsOnNeed reports whether the persona's rests stand on need: RestOnNeed
+// and restsByFight.
 func (b *Brain) restsOnNeed() bool {
+	return b.persona.RestOnNeed && b.restsByFight()
+}
+
+// restsByFight reports whether the persona's rests may be judged by its
+// fights (FE2 "Scope"): a damage dealer that fights no players (a bot starts
+// a PvP hunt, a siege or an arena fight only above its row's stand levels,
+// aboveStand) and names no sit or stand MP of its own, which would win.
+func (b *Brain) restsByFight() bool {
 	p := &b.persona
 	pvp := &p.PvP
-	return p.RestOnNeed && p.Role == RoleDamage && p.SitMP == 0 && p.StandMP == 0 &&
+	return p.Role == RoleDamage && p.SitMP == 0 && p.StandMP == 0 &&
 		!pvp.Hunt && !pvp.ForceAttack && !pvp.Arenas && !pvp.Siege
 }
