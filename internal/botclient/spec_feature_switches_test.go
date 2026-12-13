@@ -3,6 +3,7 @@ package botclient_test
 import (
 	"bytes"
 	"errors"
+	"fmt"
 	"slices"
 	"testing"
 	"time"
@@ -22,6 +23,22 @@ func without(cfg botclient.BrainConfig, features ...botclient.Feature) botclient
 		cfg.Persona.Features &^= botclient.FeatureSet(1) << f
 	}
 	return cfg
+}
+
+// flatNavs holds flatNav's builds, by their places.
+var flatNavs = map[string]*botclient.Nav{}
+
+// flatNav is botclient.FixtureFlatNav built once for each set of places: a
+// build takes seconds under -race, and the specs here play every case with
+// its feature in the set and out of it. No spec of this file runs in
+// parallel.
+func flatNav(t *testing.T, places ...botclient.Point) *botclient.Nav {
+	t.Helper()
+	key := fmt.Sprint(places)
+	if flatNavs[key] == nil {
+		flatNavs[key] = botclient.FixtureFlatNav(t, places...)
+	}
+	return flatNavs[key]
 }
 
 // switched is a spec of cfg that entered as a level 15 human mystic beside a
@@ -60,7 +77,7 @@ func penalized(t *testing.T) botclient.BrainConfig {
 	cfg.Persona.Gear = botclient.GearPolicy{}
 	cfg.Persona.Shop.Restock, cfg.Persona.Shop.Soulshots, cfg.Persona.Shop.Spiritshots = nil, botclient.ShotStock{}, botclient.ShotStock{}
 	cfg.Persona.Potions = nil
-	cfg.Nav, cfg.Travel = botclient.FixtureFlatNav(t, gludioSpawn, gludioGK, turek), turekMap(gludioGK)
+	cfg.Nav, cfg.Travel = flatNav(t, gludioSpawn, gludioGK, turek), turekMap(gludioGK)
 	botclient.AddShops(cfg.Travel, map[int32][]botclient.Point{merchant: {gludioGK}},
 		datapack.BuyList{ID: 1, NPCID: merchant, Products: []datapack.Product{{ItemID: recovery, Price: 500}}})
 	cfg.Spots = botclient.NewSpotRegistry([]datapack.Spot{
@@ -150,7 +167,7 @@ func hopping(t *testing.T) botclient.BrainConfig {
 	cfg := specConfig()
 	cfg.Persona.Newbie.MaxLevel = 0
 	cfg.Persona.Town = botclient.TownPolicy{HopMin: time.Second, HopMax: time.Second, MaxPrice: 100000, Reach: 8000}
-	cfg.Travel, cfg.Nav = turekMap(gludioGK), botclient.FixtureFlatNav(t, gludioSpawn, gludioGK)
+	cfg.Travel, cfg.Nav = turekMap(gludioGK), flatNav(t, gludioSpawn, gludioGK)
 	return cfg
 }
 
@@ -181,7 +198,7 @@ func stranded(t *testing.T) botclient.BrainConfig {
 	cfg := specConfig()
 	cfg.Persona.Newbie.MaxLevel = 0
 	spot := botclient.Point{X: gludinGK.X + 1000, Y: gludinGK.Y}
-	cfg.Travel, cfg.Nav = turekMap(gludioGK), botclient.FixtureFlatNav(t, gludioSpawn, gludioGK, gludinGK, spot)
+	cfg.Travel, cfg.Nav = turekMap(gludioGK), flatNav(t, gludioSpawn, gludioGK, gludinGK, spot)
 	cfg.Spots = botclient.NewSpotRegistry([]datapack.Spot{
 		{Maker: "gludin", Center: datapack.Point{X: spot.X, Y: spot.Y}, MinLevel: 8, MaxLevel: 12, MaximumNPCs: 9},
 	}, 1)
