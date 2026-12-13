@@ -28,7 +28,7 @@ const otherLabel = "other"
 // Registry holds the Bots of one swarm and their latest sum.
 type Registry struct {
 	// rules and giveUps are read-only after NewRegistry.
-	rules   labels
+	rules   ruleSlots
 	giveUps giveUpSlots
 
 	breakerOpen atomic.Bool
@@ -54,18 +54,27 @@ type Registry struct {
 	marketBoard atomic.Pointer[func() MarketBoard]
 }
 
-// NewRegistry returns a registry that counts hits of the named decision
-// rules; a hit of any other name counts as "other", and so does every errand
-// give-up (NewRegistryWithGiveUps names them).
-func NewRegistry(rules ...string) *Registry {
-	return NewRegistryWithGiveUps(GiveUpNames{}, rules...)
+// Names are the fixed labels a registry counts by; a name it was not given
+// counts as "other".
+type Names struct {
+	// Rules are the decision rules and Presets the persona presets a rule
+	// hit is counted by (Bot.Rule).
+	Rules, Presets []string
+	// GiveUps name the errand give-ups (Bot.GiveUp).
+	GiveUps GiveUpNames
 }
 
-// NewRegistryWithGiveUps is NewRegistry counting the errand give-ups by
-// errand, step and reason among giveUps.
-func NewRegistryWithGiveUps(giveUps GiveUpNames, rules ...string) *Registry {
-	r := &Registry{rules: newLabels(rules), giveUps: newGiveUpSlots(giveUps)}
-	r.retained.rules = make([]atomic.Uint64, len(r.rules.names))
+// NewRegistry returns a registry that counts hits of the named decision
+// rules. It names no preset and no errand give-up (NewRegistryWithNames
+// does), so those count as "other".
+func NewRegistry(rules ...string) *Registry {
+	return NewRegistryWithNames(Names{Rules: rules})
+}
+
+// NewRegistryWithNames returns a registry counting by the labels of n.
+func NewRegistryWithNames(n Names) *Registry {
+	r := &Registry{rules: newRuleSlots(n.Presets, n.Rules), giveUps: newGiveUpSlots(n.GiveUps)}
+	r.retained.rules = r.rules.counters()
 	r.retained.giveUps = r.giveUps.counters()
 	return r
 }
@@ -74,7 +83,7 @@ func NewRegistryWithGiveUps(giveUps GiveUpNames, rules ...string) *Registry {
 // per session, and Remove it when the bot is deleted: the live bots, which
 // the swarm's fixed bot cap bounds, bound the registry.
 func (r *Registry) NewBot() *Bot {
-	b := &Bot{reg: r, rules: make([]atomic.Uint64, len(r.rules.names)), giveUps: r.giveUps.counters()}
+	b := &Bot{reg: r, rules: r.rules.counters(), giveUps: r.giveUps.counters()}
 	r.mu.Lock()
 	r.bots = append(r.bots, b)
 	r.mu.Unlock()
@@ -163,8 +172,12 @@ type Snapshot struct {
 	BreakerOpen bool   `json:"breaker_open"`
 	// AcceptClosed counts the dials the server closed at accept (a ban,
 	// or a server that failed before its first write).
-	AcceptClosed uint64            `json:"login_accept_closed_total"`
-	Rules        map[string]uint64 `json:"rules"`
+	AcceptClosed uint64 `json:"login_accept_closed_total"`
+	// Rules counts the decisions by rule, over every preset; RulesByPreset
+	// counts them by the preset that played them too, keyed "preset/rule",
+	// only those seen (Bot.Rule).
+	Rules         map[string]uint64 `json:"rules"`
+	RulesByPreset map[string]uint64 `json:"rules_by_preset"`
 	// ErrandGiveUps counts the errands that gave up, keyed
 	// "errand/step/reason", only those seen (Bot.GiveUp).
 	ErrandGiveUps map[string]uint64 `json:"errand_giveups_total"`
@@ -267,10 +280,10 @@ func (o PlanOutcome) String() string {
 // Collect sums every Bot and the removed Bots' retained total as of at,
 // stores the sum as the latest and returns it.
 func (r *Registry) Collect(at time.Time) *Snapshot {
-	s := &Snapshot{At: at, BreakerOpen: r.breakerOpen.Load(), AcceptClosed: r.acceptClosed.Load(), Rules: make(map[string]uint64, len(r.rules.names))}
+	s := &Snapshot{At: at, BreakerOpen: r.breakerOpen.Load(), AcceptClosed: r.acceptClosed.Load()}
 	// sum adds up the Bots through the fold Remove uses, so a counter is
 	// summed and retained alike.
-	sum := Bot{rules: make([]atomic.Uint64, len(r.rules.names)), giveUps: r.giveUps.counters()}
+	sum := Bot{rules: r.rules.counters(), giveUps: r.giveUps.counters()}
 	r.mu.Lock()
 	s.Bots = len(r.bots)
 	s.PartiesFormed = r.partiesFormed
@@ -323,9 +336,7 @@ func (r *Registry) Collect(at time.Time) *Snapshot {
 	market.fill(s)
 	r.collectNavCache(s)
 	s.ErrandGiveUps = r.giveUps.sums(sum.giveUps)
-	for i, name := range r.rules.names {
-		s.Rules[name] = sum.rules[i].Load()
-	}
+	s.Rules, s.RulesByPreset = r.rules.sums(sum.rules)
 	r.last.Store(s)
 	return s
 }
@@ -340,7 +351,7 @@ func (r *Registry) Last() *Snapshot {
 	for _, n := range planNames {
 		plans[n] = 0
 	}
-	s := &Snapshot{Rules: map[string]uint64{}, NavPlans: plans, NavLocates: navLocates(NavCache{}), ValuablesSold: map[string]uint64{ViaTrade: 0, ViaStore: 0}, DecodeErrors: map[string]uint64{}}
+	s := &Snapshot{Rules: map[string]uint64{}, RulesByPreset: map[string]uint64{}, NavPlans: plans, NavLocates: navLocates(NavCache{}), ValuablesSold: map[string]uint64{ViaTrade: 0, ViaStore: 0}, DecodeErrors: map[string]uint64{}}
 	(&pvpSums{}).fill(s)
 	(&marketSums{}).fill(s)
 	return s
@@ -377,7 +388,7 @@ type Bot struct {
 	valuablesHeld                           atomic.Int64
 	pvp                                     pvpCounters
 	market                                  marketCounters
-	rules                                   []atomic.Uint64 // indexed like reg.rules
+	rules                                   []atomic.Uint64 // indexed by reg.rules (Rule)
 	giveUps                                 []atomic.Uint64 // indexed by reg.giveUps (GiveUp)
 	depth                                   Histogram
 	wakeLag                                 Histogram // microseconds
@@ -449,15 +460,6 @@ func (b *Bot) Paced() {
 	if b != nil {
 		b.paced.Add(1)
 	}
-}
-
-// Rule records a decision the named rule made; "" (no rule matched) is not
-// counted.
-func (b *Bot) Rule(name string) {
-	if b == nil || name == "" {
-		return
-	}
-	b.rules[b.reg.rules.slot(name)].Add(1)
 }
 
 // WakeLag records how late a timed wakeup ran after it was due.

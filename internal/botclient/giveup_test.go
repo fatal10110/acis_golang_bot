@@ -33,7 +33,7 @@ func runGiveUps(t *testing.T, tests []giveUpCase) {
 			b := tt.brain(t)
 			var logs bytes.Buffer
 			b.log = slog.New(slog.NewJSONHandler(&logs, nil))
-			reg := botmetrics.NewRegistryWithGiveUps(GiveUpNames())
+			reg := botmetrics.NewRegistryWithNames(botmetrics.Names{GiveUps: GiveUpNames()})
 			b.metrics = reg.NewBot()
 
 			tt.drive(b)
