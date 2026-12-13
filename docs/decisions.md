@@ -16,11 +16,12 @@ New to the game's vocabulary (karma, clan warehouse, Seven Signs, ...)? See the
 - [Where and how the bots run](#where-and-how-the-bots-run) (D9-D12)
 - [Moving around the world](#moving-around-the-world) (D13, D13a)
 - [Items, classes and crafting](#items-classes-and-crafting) (D14-D20, D49)
-- [Personas and roles](#personas-and-roles) (D21-D24, D44)
-- [Bot parties](#bot-parties) (D25-D29)
+- [Personas and roles](#personas-and-roles) (D21-D24, D44, D51)
+- [Bot parties](#bot-parties) (D25-D29, D59)
 - [Merchants selling valuables](#merchants-selling-valuables) (D30-D34)
-- [Fighting players](#fighting-players) (D35-D43)
+- [Fighting players](#fighting-players) (D35-D43, D50)
 - [Robustness and code structure](#robustness-and-code-structure) (D45-D48)
+- [The crafter market and multisells](#the-crafter-market-and-multisells) (D52-D58)
 - [The composition plan](#the-composition-plan) (D60-D74)
 - [Engineering principles](#engineering-principles)
 - [Amendments](#amendments)
@@ -330,6 +331,9 @@ the adena it has left over.
 **What it means.** Crystal: D-Grade has no seller in the game, so the cubic summons that need it
 are left out for now (#636).
 
+**Amended 2026-12-01 (#636).** The cubic summons are no longer left out. They buy Crystal: D-Grade
+from players' sell stores, with the bot's supplies money, and skip a cubic while none is carried.
+
 **Source.** [`strategy.md`](strategy.md), "Skill reagents". Approved 2026-11-26.
 
 ## Personas and roles
@@ -361,7 +365,28 @@ summons are left for a later milestone (#332). The Overlord is never picked.
 **Why.** The summoner lines are planned as a later milestone of their own. The Overlord is a group
 class.
 
-**Source.** [`strategy.md`](strategy.md). Approved 2026-11-24.
+**Source.** [`strategy.md`](strategy.md). Approved 2026-11-24; amended by D51.
+
+### D51: The summoner lines and their servitors
+
+**Decision.** This amends D23: the summoner lines and the Necromancer's summons are built in M10
+(#757-#762), with these answers:
+
+- Summoning crystals are only carried, as supplied by a GM, a crafter or a player. A line that
+  holds only Crystal: D-Grade may fall back to its first profession's D-grade summon, but never to
+  one with an experience penalty of 50% or more.
+- The new weights for picking these professions sit behind a setting (`-servitor-lines`), off by
+  default.
+- The servitor attacks monsters only.
+- The Necromancer ships as a nuker, and summons only on corpses within reach.
+- The Dark Avenger is a support line, next to the Paladin.
+- The first version never unsummons and leaves out the servitor's special skills.
+
+**Why.** The Dark Avenger, Warlock, Necromancer, Elemental Summoner and Phantom Summoner were never
+picked and played their first profession's row. Their play rests on a servitor, and the bot had no
+model of one.
+
+**Source.** [`servitors.md`](servitors.md). Approved 2026-11-28.
 
 ### D24: The class rewrite may change behavior, one PR at a time
 
@@ -435,7 +460,7 @@ more than 5 apart. Players in the party are not counted.
 spot fits a party whose levels spread more than 5. The gap between 3 and 5 keeps a party from
 forming and breaking over and over.
 
-**Source.** [`parties/composition.md`](parties/composition.md). Approved 2026-11-25.
+**Source.** [`parties/composition.md`](parties/composition.md). Approved 2026-11-25; amended by D59.
 
 ### D28: What players may ask of a bot party
 
@@ -453,6 +478,29 @@ bot, and a GM's `leave` to the leader breaks the party up.
 Bots in a bot party never whisper each other.
 
 **Source.** [`parties/`](parties/README.md). Approved 2026-11-25.
+
+### D59: Demand hunts
+
+**Decision.** A global demand system collects what the bots need (shots, recipes, materials, set
+pieces and other items), organizes bot parties by that demand, and sends them to hunt the monsters
+that fill it, even monsters below the members' level.
+
+- A bot hunts an item only at a price a buyer posted: a workshop's want, bounded by the adena it
+  can spend, or what a customer pays.
+- This amends D27: a demand party is formed and broken by D26 and D27 as they stand, but its spot
+  may be below its level band.
+- In a bot party, a healer or buffer (or a member the party's order marks as not hitting) more than
+  5 levels above a monster casts nothing offensive at it, so the party's share of the drops follows
+  the members who hit.
+- The experience a demand hunt costs is not priced. It is bounded by how long a bot stays on such a
+  hunt and by the pause before it takes that want again (`demand_hold`, `demand_cooldown`).
+
+**Why.** Each bot valued only its own wants, so a demand that its holder could not serve moved no
+one. In one home run, 849 bots wore a D-grade weapon and none had a D-grade shot.
+
+**What it means.** The work is milestone M16, epic #1053 (#1054-#1061).
+
+**Source.** [`demand-hunts.md`](demand-hunts.md). Owner request 2026-12-03.
 
 ## Merchants selling valuables
 
@@ -479,7 +527,7 @@ NPC trades it, whether it can be crafted, how far past safe it is enchanted).
 
 **What it means.** A valuable is sold before it would be deposited for the clan crafter.
 
-**Source.** [`valuables/score.md`](valuables/score.md). Approved 2026-11-25.
+**Source.** [`valuables/score.md`](valuables/score.md). Approved 2026-11-25; amended by D57.
 
 ### D32: How a valuable is priced and sold
 
@@ -598,6 +646,28 @@ whole server, so only bots the owner names take part.
 
 **Source.** [`pvp/cp-potions.md`](pvp/cp-potions.md). Approved 2026-11-26.
 
+### D50: PvP rows for the second professions
+
+**Decision.** The 24 second professions get PvP rows (the list of skills a profession fights players
+with) of their own:
+
+- Shackle, Arrest, Trance and Silence are cast against players.
+- Wrath is the Warlord's PvP opener from level 66, under the rule for area skills.
+- The Treasure Hunter and the Hawkeye keep the Rogue's list, the Prophet the Cleric's, and the
+  Shillien Elder the Shillien Oracle's.
+- The new rows join the row table, which the estimate of whether to engage and the PvP value of
+  gear read.
+
+**Why.** Each second profession played its first profession's PvP list. So first-profession attacks
+outranked the second profession's, the second profession's control skills never played as control,
+and the row table had no second-profession rows.
+
+**What it means.** The row table changes the gear choices and hunting decisions of every bot past
+level 40, and the pull request that changes it says so (D24). The table (#718) ships first; the
+lists for each group (#719-#726) follow in any order.
+
+**Source.** [`pvp/rows-second.md`](pvp/rows-second.md). Approved 2026-11-28.
+
 ## Robustness and code structure
 
 ### D45: An undecodable packet is skipped
@@ -640,6 +710,113 @@ whispers is a backlog idea, not scheduled.
 **Why.** The bots are not meant to pass for people (see D7).
 
 **Source.** [`structure.md`](structure.md). Approved 2026-11-26.
+
+## The crafter market and multisells
+
+These decisions give bots C-grade gear, which no spawned merchant sells. A level 40 bot with 273
+million adena still wore D-grade gear, and the clan crafter works only inside a clan and never sells
+outside it. D52 to D57 answer this with a crafter that keeps its own stores
+([`crafter-market.md`](crafter-market.md)), and D58 with the NPCs' exchange lists, called multisells
+([`multisell.md`](multisell.md)).
+
+### D52: A crafter outside any clan
+
+**Decision.** A `workshop` bot is a crafter that belongs to no clan. It alternates between a
+manufacture store, where anyone who brings the materials orders a craft, and crafting from its own
+stock, which it offers in a sell store. Customers buy products from sell stores first, and order at
+a workshop when they carry the materials of a crafting step. Like `crafter`, it never takes part in
+a bot party (this extends D26).
+
+**Amended 2026-12-02 (#1008).** A `workshop` may take part in a bot party by its weight during its
+hunting spell, in a finders keepers party only (see D26 and D27).
+
+**Source.** [`crafter-market.md`](crafter-market.md). Approved 2026-11-29.
+
+### D53: How bots find crafter stores
+
+**Decision.** A registry in the bot process, the market board, tells bots where the process's bot
+stores stand and what they list. Any store a bot can see, a player's included, counts too. Players'
+stores are never known from outside the game.
+
+**What it means.** Only the bots of one process share a board: `bots ui` mixes presets, and
+`bots swarm` has `-workshops N` for the same.
+
+**Source.** [`crafter-market.md`](crafter-market.md). Approved 2026-11-29.
+
+### D54: Where the workshop gets materials and recipes
+
+**Decision.** All four ways: the workshop hunts at spots chosen for what its target recipes and
+their key parts need, runs a buy store for materials, buys from sell stores, and takes the materials
+customers bring.
+
+**Source.** [`crafter-market.md`](crafter-market.md). Approved 2026-11-29.
+
+### D55: The crafter market is its own milestone
+
+**Decision.** The work is a new milestone, M15 - Crafter market, with its own epic (#778).
+
+**Source.** [`crafter-market.md`](crafter-market.md). Approved 2026-11-29.
+
+### D56: Recipe projects
+
+**Decision.** A bot that is not a crafter, and gets the recipe scroll of an item it is interested
+in by any means, collects the ingredients first. The scroll and the ingredients stay in the
+warehouse (its private one, or the clan's when the clan has a crafter) until a workshop crafts the
+item.
+
+**What it means.** In every bot's shopping budget, money for its project is set aside before money
+for gear.
+
+**Source.** [`crafter-market.md`](crafter-market.md). Approved 2026-11-29.
+
+### D57: The crafter market's open questions
+
+**Decision.** The design is approved, with all 11 of its questions answered as recommended:
+
+- The crafter outside a clan is a new `workshop` preset. It hunts for 30-60 minutes and stays in
+  town for 20-40 minutes at a time.
+- Products sell at 90-120% of reference price, the buy store pays 60-80%, the workshop's fee is 2%
+  (at least 100 adena), and the workshop's own market purchases are at reference price at most.
+- Product sales have their own budget, `-workshop-budget`, 5,000,000 adena per session.
+- The workshop sells spare recipe scrolls, and aims as high as its crafting skill (Create Item)
+  reaches.
+- A customer without a recipe scroll only keeps what it loots. A bot that holds a scroll which no
+  workshop lists trades it to a bot workshop paired with it through the market board.
+- This amends D31: a recipe project keeps its scroll and ingredients even when they count as
+  valuables.
+- One store place per town is reserved for workshops, when `-stores-per-town` is 2 or more.
+- A bot runs one project at a time, spends up to 50% of its spare adena on it, buys for it only
+  once it knows a capable workshop, and drops it after 7 days of play or when the item is no longer
+  an upgrade. A project has a hunt weight of 2.
+
+**Source.** [`crafter-market.md`](crafter-market.md), "Owner questions". Approved 2026-11-29.
+
+### D58: Multisells as a gear source
+
+**Decision.** Bots also get gear from multisells, with these answers:
+
+- Shadow weapons (rented, and gone after a while) and the dual sword upgrade are used now, and the
+  luxury crystal lists only once crystals have a price on the crafter market. The Mammon, Life
+  Crystal, coupon, quest and castle lists are left out.
+- A shadow weapon is rented only when no permanent weapon upgrade is affordable or within reach, at
+  most one at a time. The bot keeps the weapon it replaced and re-equips it when the rental expires.
+  It renews at a shopping visit only when the time left is under the expected time to the next
+  visit, and never saves up for one. This is on by default for every class whose weapon type a list
+  offers (a persona default, D6).
+- Crystals the bot holds are priced at what they are otherwise worth, and missing ones at the
+  crafter market's price. Without a price there is no plan.
+- A dual sword bot plans the upgrade only when it holds the Crystal: D-Grade it takes, or a store
+  lists them. This amends the crafter market's plan for workshops, which now sell those crystals
+  too (#892).
+- Castle tax is counted from the list as shown, and the bot picks the cheapest reachable NPC only
+  when the errand leaves the choice of town open.
+
+**Why.** No spawned merchant sells any dual sword either, so the classes that fight with two swords
+never got a weapon.
+
+**What it means.** The work is in M8 (#776), pull requests #886-#891 under epic #166.
+
+**Source.** [`multisell.md`](multisell.md). Approved 2026-11-30.
 
 ## The composition plan
 
@@ -831,6 +1008,12 @@ behind how the code is written.
 | D5, the bot owns copies of server code | D62 | The code is shared through the server's shared module. |
 | D13, the bot's own copy of the geodata and movement rules | D62 | They come from the shared module. |
 | Plan rule: interfaces only for a second implementation or a test | D71 | One exception between two features of the new brain. |
+| D23, summoner lines left for later | D51 | The lines are built in M10, behind a setting that is off by default. The Overlord stays out. |
+| D26, who is in a bot party | D52 | A `workshop` never takes part, like `crafter`. Lifted again on 2026-12-02 (#1008). |
+| D31, a valuable is sold before the clan's deposit | D57 | A recipe project's hold wins over a valuable. |
+| Crafter market CM10 (#789), workshops sell products and Crystal: C-Grade | D58 | They sell Crystal: D-Grade too (#892). |
+| D49, cubic summons left out without a Crystal: D-Grade seller | Owner, 2026-12-01 (#636) | Cubic summons buy it from players' sell stores. |
+| D27, a party's spot fits its level band | D59 | A demand party's spot may be below its band. |
 
 ## Open questions
 
