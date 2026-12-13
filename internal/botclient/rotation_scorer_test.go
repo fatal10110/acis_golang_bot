@@ -34,19 +34,12 @@ type scoreVerdict struct{ kind, why string }
 // scoreVerdicts classifies every difference of the table, by its row's
 // name (scoreRow.name), " with shots" added for one of the shot plays.
 var scoreVerdicts = map[string]scoreVerdict{
-	"HM (10) with shots": {"model gap", iceBoltSlow},
-	"EM (25) with shots": {"model gap", iceBoltSlow},
-	"DM (38) with shots": {"model gap", iceBoltSlow},
 	"EW (26) with shots": {"taste", "Solar Spark and Aqua Swirl deal the same damage a cast second; " +
 		"casting Aqua Swirl first starts its 6 s reuse sooner, so it comes round again before Ice Bolt " +
 		"is needed. The row opens on its largest nuke, the pull (docs/strategy.md)"},
 	"SK (33) with shots": {"model gap", "cool time (#1210): the physical skills greedy moves ahead of Life Leech " +
 		"carry long ones; with the datapack's cool times added to both plays the gap is 3 %"},
 }
-
-const iceBoltSlow = "Ice Bolt, the row's first nuke, also slows the monster (runSpd x0.7); the plays do " +
-	"not run the monster's side, so the slow is worth nothing to them (docs/composition.md, RS1), " +
-	"and Wind Strike deals more a cast second"
 
 // scoreRow is one row the scorer plays: a class at the end level of its
 // band, with a bow or without.
@@ -388,6 +381,12 @@ func scoreTable(dp *datapack.Datapack, m *TravelMap) (string, []string, error) {
 			shots string
 			shot  charmodel.Shot
 		}{{"", charmodel.NoShot}, {" with shots", charmodel.Soulshot}} {
+			// The server charges no shot without a weapon
+			// (handler/item/use_shot.go ShotNoCapacity).
+			if v.shot != charmodel.NoShot && weapon.Kind == "" {
+				plays = append(plays, "-", "-", "-", "-", "-")
+				continue
+			}
 			f.Shot = v.shot
 			row := scorePlay(f, mix, moves, charges, charmodel.InOrder)
 			greedy := scorePlay(f, mix, moves, charges, charmodel.Greedy)
@@ -433,7 +432,8 @@ after a row, a skill or the fight model changes (CI has no datapack and does not
   value (no weapon and no armor below level 20), with no passive skills or buffs, full MP, and
   charges only where the row charges up out of combat: then the most that step holds.
 - Each row twice: with no shot, as the reference fighter is, and with shots ("with shots": a
-  soulshot on every physical hit, a spiritshot on every magic cast), as a bot fights.
+  soulshot on every physical hit, a spiritshot on every magic cast), as a bot fights. The server
+  charges no shot without a weapon, so a row with none is played without ("-").
 - One monster at a time: the monsters of every spot the default spot policy fits to the level,
   weighted by how many the spots declare. Times and MP are means over that mix. A monster of over
   100 times the mix's median HP is left out.

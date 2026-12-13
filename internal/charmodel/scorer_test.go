@@ -99,6 +99,25 @@ func TestStepFight(t *testing.T) {
 			mp:    40,
 		},
 		{
+			name:  "MPBelow holds a cast until MP is under it",
+			hp:    4 * dSmall,
+			moves: []Move{{ID: big, Skill: smallNuke, MPBelow: 50}, {ID: small, Skill: spell(40, 0, 25)}},
+			order: InOrder,
+			casts: []int32{small, small, small, big},
+			mp:    75,
+		},
+		{
+			name: "a not-charged condition stops a cast once that many are held",
+			hp:   2 * dSmall,
+			moves: []Move{
+				{ID: charge, Skill: datapack.Skill{Type: "BUFF", Target: "SELF", HitTime: time.Second, NumCharges: 1, MaxCharges: 3, Charges: datapack.ChargeCond{Min: 2, Not: true}}},
+				{ID: small, Skill: smallNuke},
+			},
+			order: InOrder,
+			casts: []int32{charge, charge, small, small},
+			time:  4 * time.Second,
+		},
+		{
 			name:  "MinTargetHP stops once the target is under it",
 			hp:    4 * dSmall,
 			moves: []Move{{ID: big, Skill: smallNuke, MinTargetHP: 50}, {ID: small, Skill: smallNuke}},
