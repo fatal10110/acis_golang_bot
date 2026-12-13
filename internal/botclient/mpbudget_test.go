@@ -10,6 +10,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	dataxml "github.com/fatal10110/acis_golang/shared/data/xml"
 	sdkplayer "github.com/fatal10110/acis_golang/shared/model/actor/player"
@@ -90,18 +91,49 @@ func loadBudgetData(t *testing.T, dir string) budgetData {
 	return d
 }
 
-// budgetRow is one row the budget prices.
+// budgetRow is one row the budget prices: a build of a class at a level,
+// and the roles that play it.
 type budgetRow struct {
 	name  string
 	class int32
 	level int32
-	role  Role
+	roles []Role
 	bd    Build
 }
 
+// roleNames are the roles as a table cell.
+func roleNames(roles []Role) string {
+	names := make([]string, len(roles))
+	for i, r := range roles {
+		names[i] = r.String()
+	}
+	return strings.Join(names, ", ")
+}
+
+// budgetBuilds are class id's rows at level: one for each kit and thresholds
+// its Damage, Support and Crafter roles compile to, with the roles that
+// share it.
+func budgetBuilds(classes map[int32]datapack.Class, id, level int32) []budgetRow {
+	row, ok := charmodel.ClassRow(id, false)
+	if !ok {
+		return nil
+	}
+	var out []budgetRow
+	for _, role := range []Role{RoleDamage, RoleSupport, RoleCrafter} {
+		bd := CompileBuild(classes[id].Race, id, level, role, BranchChoice{})
+		if i := slices.IndexFunc(out, func(x budgetRow) bool {
+			return x.bd.Thresholds == bd.Thresholds && reflect.DeepEqual(x.bd.Kit, bd.Kit)
+		}); i >= 0 {
+			out[i].roles = append(out[i].roles, role)
+			continue
+		}
+		out = append(out, budgetRow{name: fmt.Sprintf("%s (%d)", row.ID, id), class: id, level: level, roles: []Role{role}, bd: bd})
+	}
+	return out
+}
+
 // budgetRows are every class row at its band's end level (shippedRows'
-// classes), in its Damage role, and in its Support and Crafter roles where
-// their kit or thresholds differ.
+// classes).
 func budgetRows(classes map[int32]datapack.Class) []budgetRow {
 	ids := make([]int32, 0, len(classes))
 	for id := range classes {
@@ -114,21 +146,7 @@ func budgetRows(classes map[int32]datapack.Class) []budgetRow {
 		if !ok || start == 40 && !slices.Contains(secondRows(), id) {
 			continue
 		}
-		row, ok := charmodel.ClassRow(id, false)
-		if !ok {
-			continue
-		}
-		var seen []Build
-		for _, role := range []Role{RoleDamage, RoleSupport, RoleCrafter} {
-			bd := CompileBuild(classes[id].Race, id, end, role, BranchChoice{})
-			if slices.ContainsFunc(seen, func(x Build) bool {
-				return x.Thresholds == bd.Thresholds && reflect.DeepEqual(x.Kit, bd.Kit)
-			}) {
-				continue
-			}
-			seen = append(seen, bd)
-			out = append(out, budgetRow{name: fmt.Sprintf("%s (%d)", row.ID, id), class: id, level: end, role: role, bd: bd})
-		}
+		out = append(out, budgetBuilds(classes, id, end)...)
 	}
 	return out
 }
@@ -260,7 +278,7 @@ func (d budgetData) budgetCharacter(t *testing.T, r budgetRow, all bool) budgetC
 	b := newGearBrain(t, 0)
 	b.cfg.Travel = &m
 	b.persona.Gear.Classes = nil
-	b.persona.Role = r.role
+	b.persona.Role = r.roles[0]
 	b.world.Self.ClassID, b.world.Self.Level = r.class, r.level
 
 	known := d.budgetKnown(r, all)
@@ -512,7 +530,7 @@ type budgetUpkeep struct {
 }
 
 // cost is the MP one cast of the skill takes, a dance or song with dances
-// already up.
+// others already up.
 func (d budgetData) cost(t *testing.T, c budgetChar, id int32, dances int) (cost float64, lv int) {
 	t.Helper()
 	k, ok := c.brain.world.Skills[id]
@@ -530,12 +548,15 @@ func (d budgetData) cost(t *testing.T, c budgetChar, id int32, dances int) (cost
 	return float64(c.consume(def, def.MPInitialConsume) + c.consume(def, mp)), int(k.Level)
 }
 
-func (d budgetData) budgetUpkeep(t *testing.T, r budgetRow, c budgetChar) budgetUpkeep {
+// budgetUpkeep is the row's upkeep, its buffs recast recast before they
+// end.
+func (d budgetData) budgetUpkeep(t *testing.T, r budgetRow, c budgetChar, recast time.Duration) budgetUpkeep {
 	t.Helper()
 	var u budgetUpkeep
 	m := c.brain.cfg.Travel
 	sk := func(id int32, lv int) datapack.Skill { return m.skills[datapack.SkillRef{ID: id, Level: int32(lv)}] }
-	// Every dance and song the row keeps up is still up at each recast.
+	// Every dance and song the row keeps up is up at each recast, but the one
+	// recast where it has ended.
 	dances := 0
 	for _, bf := range r.bd.Kit.Buffs {
 		if k, ok := c.brain.world.Skills[bf.Skill]; ok {
@@ -543,6 +564,9 @@ func (d budgetData) budgetUpkeep(t *testing.T, r budgetRow, c budgetChar) budget
 				dances++
 			}
 		}
+	}
+	if recast == 0 {
+		dances = max(0, dances-1)
 	}
 	// kept is skill id cast every time its effect (or summon) is about to
 	// run out; ok is false for one the row does not know.
@@ -561,7 +585,7 @@ func (d budgetData) budgetUpkeep(t *testing.T, r budgetRow, c budgetChar) budget
 		}
 		if buff > 0 {
 			last = buff
-			if rebuff := c.brain.persona.RebuffBefore.Seconds(); last > rebuff {
+			if rebuff := recast.Seconds(); last > rebuff {
 				last -= rebuff
 			}
 		}
@@ -729,7 +753,7 @@ func (d budgetData) price(t *testing.T, r budgetRow, all bool) budgetResult {
 	t.Helper()
 	res := budgetResult{row: r, char: d.budgetCharacter(t, r, all)}
 	res.fight, res.plain, res.plainShare, res.where = d.budgetFights(t, r, res.char)
-	res.up = d.budgetUpkeep(t, r, res.char)
+	res.up = d.budgetUpkeep(t, r, res.char, res.char.brain.persona.RebuffBefore)
 	res.sit, res.stand, res.proposed = budgetLevels(r, res.char, res.fight.mp)
 	return res
 }
@@ -792,27 +816,49 @@ func (res budgetResult) plainFight() budgetFight {
 	return f
 }
 
-// plainWins reports whether FE2's plain hit is open to the row: a Damage row
-// whose kit may hit under the reserve, alone, and that passes its margin
-// with no kill step on most of the spots it holds.
-func (res budgetResult) plainWins() bool {
-	return res.row.role == RoleDamage && res.row.bd.Kit.Melee.allows(true, true) && res.plainShare >= 0.5
+// plainWins reports whether FE2's plain hit is open to the row's role: a
+// Damage one whose kit may hit under the reserve, alone, and that passes its
+// margin with no kill step on most of the spots it holds.
+func (res budgetResult) plainWins(role Role) bool {
+	return role == RoleDamage && res.row.bd.Kit.Melee.allows(true, true) && res.plainShare >= 0.5
 }
 
-// lever names what FE2 has for the row (docs/composition.md FE2).
-func (res budgetResult) lever() string {
+// lever names what FE2 has for the row in role (docs/composition.md FE2).
+func (res budgetResult) lever(role Role) string {
 	switch {
 	case res.share(budgetMembers) == 0:
 		return "none (no MP rest)"
-	case res.plainWins() && res.plainRest(0) < res.share(0):
+	case res.plainWins(role) && res.plainRest(0) < res.share(0):
 		return "plain hit"
-	case res.row.role == RoleDamage:
+	case role == RoleDamage:
 		return "party rule"
-	case len(res.up.member) > 0 || res.row.class == 21 || res.row.class == 34:
+	case role == RoleSupport && (len(res.up.member) > 0 || res.row.class == 21 || res.row.class == 34):
 		return "party rule (buffer)"
 	default:
-		return "none (Support keeps its levels)"
+		return "none (keeps its levels)"
 	}
+}
+
+// levers names the lever of each of the row's roles, the roles that share
+// one together.
+func (res budgetResult) levers() string {
+	var names []string
+	var roles [][]Role
+	for _, role := range res.row.roles {
+		l := res.lever(role)
+		if i := slices.Index(names, l); i >= 0 {
+			roles[i] = append(roles[i], role)
+			continue
+		}
+		names, roles = append(names, l), append(roles, []Role{role})
+	}
+	if len(names) == 1 {
+		return names[0]
+	}
+	for i := range names {
+		names[i] = roleNames(roles[i]) + ": " + names[i]
+	}
+	return strings.Join(names, "; ")
 }
 
 func budgetPct(x float64) string { return fmt.Sprintf("%.0f %%", 100*x) }
@@ -850,7 +896,7 @@ func budgetTables(t *testing.T, d budgetData) string {
 			for _, lv := range levels {
 				v := "-"
 				if lv-1 < len(table) {
-					v = fmt.Sprintf("%.2g", table[lv-1])
+					v = fmt.Sprintf("%g", table[lv-1])
 				}
 				row += " " + v + " |"
 			}
@@ -874,7 +920,7 @@ func budgetTables(t *testing.T, d budgetData) string {
 		line("")
 		line("MP an hour while up and farming (no rest counted), a solo bot:")
 		line("")
-		line("| Row | Role | Max MP | Regen standing | Regen seated | Kill s | Kills | Rebuffs | + each member | Heals | Toggles |")
+		line("| Row | Roles | Max MP | Regen standing | Regen seated | Kill s | Kills | Rebuffs | + each member | Heals | Toggles |")
 		line("| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |")
 		for _, res := range results {
 			if res.row.level != band.end {
@@ -882,15 +928,15 @@ func budgetTables(t *testing.T, d budgetData) string {
 			}
 			c, f := res.char, res.fight
 			kills := 3600 / (f.kill + budgetGap)
-			line("| %s%s | %v | %.0f | %.0f | %.0f | %.1f | %.0f | %.0f | %.0f | %.0f | %.0f |",
-				res.row.name, res.where.mark(), res.row.role, c.self.MaxMP, 3600*c.mp.standing, 3600*c.mp.seated, f.kill,
+			line("| %s%s | %s | %.0f | %.0f | %.0f | %.1f | %.0f | %.0f | %.0f | %.0f | %.0f |",
+				res.row.name, res.where.mark(), roleNames(res.row.roles), c.self.MaxMP, 3600*c.mp.standing, 3600*c.mp.seated, f.kill,
 				kills*f.mp, 3600*budgetRate(res.up.buffs), 3600*budgetRate(res.up.member), kills*res.healPerKill(f, budgetGap),
 				3600*res.up.drain)
 		}
 		line("")
 		line("The MP rest and FE2's lever:")
 		line("")
-		line("| Row | Role | Sit/stand %% (FE2 stand) | Rest today (gap 5-20 s) | Rest at FE2 stand | Rests an hour today → FE2 | Refill s today → FE2 | Plain hit: spots, rest | Full party | Toggles off | Every passive | Lever |")
+		line("| Row | Roles | Sit/stand %% (FE2 stand) | Rest today (gap 5-20 s) | Rest at FE2 stand | Rests an hour today → FE2 | Refill s today → FE2 | Plain hit: spots, rest | Full party | Toggles off | Every passive | Lever |")
 		line("| --- | --- | --- | --- | ---: | --- | --- | --- | ---: | ---: | ---: | --- |")
 		for i, res := range results {
 			if res.row.level != band.end {
@@ -909,11 +955,11 @@ func budgetTables(t *testing.T, d budgetData) string {
 					plain += " (kit holds)"
 				}
 			}
-			line("| %s | %v | %.0f/%.0f (%.0f) | %s (%s-%s) | %s | %.1f → %.1f | %.0f → %.0f | %s | %s | %s | %s | %s |",
-				res.row.name, res.row.role, res.sit, res.stand, res.proposed,
+			line("| %s%s | %s | %.0f/%.0f (%.0f) | %s (%s-%s) | %s | %.1f → %.1f | %.0f → %.0f | %s | %s | %s | %s | %s |",
+				res.row.name, res.where.mark(), roleNames(res.row.roles), res.sit, res.stand, res.proposed,
 				budgetPct(share), budgetPct(min(lo, hi)), budgetPct(max(lo, hi)), budgetPct(fe2Share),
 				perHour, fe2PerHour, today.seated(), fe2.seated(), plain,
-				budgetPct(res.share(budgetMembers)), budgetPct(res.untoggled().share(0)), budgetPct(every[i].share(0)), res.lever())
+				budgetPct(res.share(budgetMembers)), budgetPct(res.untoggled().share(0)), budgetPct(every[i].share(0)), res.levers())
 		}
 	}
 
@@ -922,35 +968,30 @@ func budgetTables(t *testing.T, d budgetData) string {
 	line("")
 	line("Swordsinger (21) rested 52 %% and Orc Shaman (50) 50 %% of polled time. Each is priced at levels across its band. \"No attack MP\" is the floor of FE2's levers: the plain hit for every kill, the rebuffs, heals and toggles left. \"Recast at expiry\" is no FE2 lever: it keeps the buff until it ends in place of recasting it %.0f s before.", DefaultPersona().RebuffBefore.Seconds())
 	line("")
-	line("| Row | Role | Level | Party | Rebuffs an hour | Regen seated | Rest today | No attack MP | and no toggles | and recast at expiry |")
+	line("| Row | Roles | Level | Party | Rebuffs an hour | Regen seated | Rest today | No attack MP | and no toggles | and recast at expiry |")
 	line("| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |")
-	for _, r := range rows {
-		if r.class != 21 && r.class != 50 {
-			continue
-		}
-		start, end, _ := rowSpan(r.class)
+	for _, class := range []int32{21, 50} {
+		start, end, _ := rowSpan(class)
 		for _, level := range []int32{start, (start + end) / 2, end} {
-			at := r
-			at.level = level
-			at.bd = CompileBuild(d.travel.classes[r.class].Race, r.class, level, r.role, BranchChoice{})
-			res := d.price(t, at, false)
-			expiry := res
-			expiry.char.brain.persona.RebuffBefore = 0
-			expiry.up = d.budgetUpkeep(t, at, expiry.char)
-			for _, members := range []int{0, budgetMembers} {
-				noAttack := func(x budgetResult) float64 {
-					f := x.fight
-					if x.plainShare > 0 {
-						f = x.plain
+			for _, at := range budgetBuilds(d.travel.classes, class, level) {
+				res := d.price(t, at, false)
+				expiry := res
+				expiry.up = d.budgetUpkeep(t, at, res.char, 0)
+				for _, members := range []int{0, budgetMembers} {
+					noAttack := func(x budgetResult) float64 {
+						f := x.fight
+						if x.plainShare > 0 {
+							f = x.plain
+						}
+						f.mp = 0
+						s, _ := x.flows(f, budgetGap, x.stand, members).rest()
+						return s
 					}
-					f.mp = 0
-					s, _ := x.flows(f, budgetGap, x.stand, members).rest()
-					return s
+					up := budgetRate(res.up.kept(members))
+					line("| %s%s | %s | %d | %d | %.0f | %.0f | %s | %s | %s | %s |", res.row.name, res.where.mark(), roleNames(res.row.roles), level, members+1,
+						3600*up, 3600*res.char.mp.seated, budgetPct(res.share(members)), budgetPct(noAttack(res)),
+						budgetPct(noAttack(res.untoggled())), budgetPct(noAttack(expiry.untoggled())))
 				}
-				up := budgetRate(res.up.kept(members))
-				line("| %s%s | %v | %d | %d | %.0f | %.0f | %s | %s | %s | %s |", res.row.name, res.where.mark(), res.row.role, level, members+1,
-					3600*up, 3600*res.char.mp.seated, budgetPct(res.share(members)), budgetPct(noAttack(res)),
-					budgetPct(noAttack(res.untoggled())), budgetPct(noAttack(expiry.untoggled())))
 			}
 		}
 	}
