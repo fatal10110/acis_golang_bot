@@ -10,21 +10,23 @@ import (
 
 // TestSwingInterval checks a bow shot waits the bow's reuse scaled by
 // attack speed after its attack time (attack/controller.go DoAttack, the
-// WeaponBow case, and scaledBowReuse: reuse*345/speed in whole speed
-// points), and any other weapon swings at AttackInterval alone (#1018).
+// WeaponBow case, and formulas.BowReuse: reuse*345/speed in whole speed
+// points, whole milliseconds), and any other weapon swings in two whole
+// halves of it (formulas.SwingTiming) (#1018).
 func TestSwingInterval(t *testing.T) {
 	tests := []struct {
 		name string
 		p    Profile
 		want time.Duration
 	}{
-		{"no bow", Profile{PAtkSpd: 333}, AttackInterval(333)},
+		// 500000/333 = 1501 ms, a swing 2 x 750.
+		{"no bow", Profile{PAtkSpd: 333}, 1500 * time.Millisecond},
 		// 500000/345 = 1449 ms, then 1500 ms at the base speed.
 		{"bow at the base speed", Profile{PAtkSpd: 345, BowReuse: 1500 * time.Millisecond}, 1449*time.Millisecond + 1500*time.Millisecond},
-		// Bow of Peril's 293: 1706 ms, then 1500 x 345 / 293 ms.
-		{"bow of peril", Profile{PAtkSpd: 293, BowReuse: 1500 * time.Millisecond}, 1706*time.Millisecond + 1500*time.Millisecond*345/293},
+		// Bow of Peril's 293: 1706 ms, then 1500 x 345 / 293 = 1766 ms.
+		{"bow of peril", Profile{PAtkSpd: 293, BowReuse: 1500 * time.Millisecond}, (1706 + 1766) * time.Millisecond},
 		// A calibrated speed counts in whole points, as the server's.
-		{"fractional speed", Profile{PAtkSpd: 293.9, BowReuse: 1500 * time.Millisecond}, 1706*time.Millisecond + 1500*time.Millisecond*345/293},
+		{"fractional speed", Profile{PAtkSpd: 293.9, BowReuse: 1500 * time.Millisecond}, (1706 + 1766) * time.Millisecond},
 		// A faster bow shortens the reuse in proportion: 690 halves it.
 		{"fast bow", Profile{PAtkSpd: 690, BowReuse: 820 * time.Millisecond}, AttackInterval(690) + 410*time.Millisecond},
 	}
@@ -64,14 +66,15 @@ func TestModelBowReuse(t *testing.T) {
 
 // TestTimeToKillBow checks an archer's plain shots and the shots in a
 // physical skill's reuse gap are timed at the bow's swing interval: at
-// speed 345 a 1 s bow reuse makes it 2449 ms, not 1449.
+// speed 345 a 1 s bow reuse makes it 2449 ms, not the swing's 1448 (2 x 724
+// of 1449).
 func TestTimeToKillBow(t *testing.T) {
 	sword := Profile{PAtk: 100, PAtkSpd: 345, Accuracy: 5}
 	bow := sword
 	bow.BowReuse = time.Second
 	// 98 a hit: 10 hits.
 	target := Profile{MaxHP: 980, PDef: 77}
-	if got, want := TimeToKill(sword, Attack{}, target), 10*1449*time.Millisecond; got != want {
+	if got, want := TimeToKill(sword, Attack{}, target), 10*1448*time.Millisecond; got != want {
 		t.Errorf("sword: TimeToKill = %v, want %v", got, want)
 	}
 	if got, want := TimeToKill(bow, Attack{}, target), 10*2449*time.Millisecond; got != want {
@@ -83,7 +86,7 @@ func TestTimeToKillBow(t *testing.T) {
 	if got, want := meleeGap(bow, shot), 8687.0/2449; math.Abs(got-want) > 1e-9 {
 		t.Errorf("bow: meleeGap = %v, want %v", got, want)
 	}
-	if got, want := meleeGap(sword, shot), 8687.0/1449; math.Abs(got-want) > 1e-9 {
+	if got, want := meleeGap(sword, shot), 8687.0/1448; math.Abs(got-want) > 1e-9 {
 		t.Errorf("sword: meleeGap = %v, want %v", got, want)
 	}
 }

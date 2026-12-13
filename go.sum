@@ -1,7 +1,7 @@
 filippo.io/edwards25519 v1.2.0 h1:crnVqOiS4jqYleHd9vaKZ+HKtHfllngJIiOpNpoJsjo=
 filippo.io/edwards25519 v1.2.0/go.mod h1:xzAOLCNug/yB62zG1bQ8uziwrIqIuxhctzJT18Q77mc=
-github.com/fatal10110/acis_golang/shared v0.0.0-20261212215017-68cb4240e6f3 h1:icLqehqYiTzgDA+z68+T2RdEnKQYTTS8w0CQ5aMUwFg=
-github.com/fatal10110/acis_golang/shared v0.0.0-20261212215017-68cb4240e6f3/go.mod h1:JkoIJBA0idBUBUQGAjEavE5UpORkd6p9N9qEwTgutok=
+github.com/fatal10110/acis_golang/shared v0.0.0-20261213185313-be58724d24ae h1:bG/fTssmVZoDGZ5ZYx2N66S0jxNy0GlwGKIaLE6ALOg=
+github.com/fatal10110/acis_golang/shared v0.0.0-20261213185313-be58724d24ae/go.mod h1:BBOsuMlW9+SBkO4y3SXiWrXoGXAAFC1F0Lh6SgZBn88=
 github.com/go-sql-driver/mysql v1.10.0 h1:Q+1LV8DkHJvSYAdR83XzuhDaTykuDx0l6fkXxoWCWfw=
 github.com/go-sql-driver/mysql v1.10.0/go.mod h1:M+cqaI7+xxXGG9swrdeUIoPG3Y3KCkF0pZej+SK+nWk=
 golang.org/x/crypto v0.52.0 h1:RMs7fP2rXdep0CftQlK8Uf+kibLm7qkCcradZWYz988=

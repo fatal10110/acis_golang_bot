@@ -1,9 +1,6 @@
 package charmodel
 
 import (
-	"math"
-	"strings"
-
 	modelskill "github.com/fatal10110/acis_golang/shared/model/skill"
 	"github.com/fatal10110/acis_golang/shared/skill/creaturestat"
 	"github.com/fatal10110/acis_golang/shared/skill/formulas"
@@ -103,7 +100,7 @@ func landRate(s datapack.Skill, base float64, typ string, caster, target Fighter
 		StatModifier:  statModifier(target, typ, s.Magic),
 		VulnModifier:  vulnerability(target, typ),
 		MAtkModifier:  matkModifier(s, caster, target),
-		LevelModifier: levelModifier(s, caster.Level, target.Level),
+		LevelModifier: formulas.SkillLevelModifier(target.Level, caster.Level, s.MagicLevel, s.LevelDepend),
 	})
 }
 
@@ -125,96 +122,55 @@ func definition(s datapack.Skill) modelskill.Definition {
 // own roll comes first (handler/skill damage.go, continuous.go,
 // disablers.go: checkSkillSuccessBSSWithShield), and only a landed skill
 // rolls each effect with its own effect power (apply.go
-// applyEffectsWithLanding, ResolveEffectSuccessInput): an effect without
-// one lands with the skill, one without a type rolls its bare power, a
-// CANCEL always lands, any other resists as its type.
+// applyEffectsWithLanding, formulas.EffectRolls): at a fixed chance
+// (formulas.EffectFixedChance) or resisted as its type.
 func effectLand(s datapack.Skill, e datapack.Effect, caster, target Fighter) float64 {
 	skill := LandRate(s, caster, target)
-	switch {
-	case e.EffectPower < 0:
+	// The datapack reads a power that is not set as -1, so the value alone
+	// says whether the effect rolls.
+	if !formulas.EffectRolls(true, e.EffectPower) {
 		return skill
-	case e.EffectType == "":
-		return skill * e.EffectPower / 100
-	case typeKey(e.EffectType) == "CANCEL":
-		return skill
+	}
+	if chance, ok := formulas.EffectFixedChance(e.EffectType, e.EffectPower); ok {
+		return skill * chance / 100
 	}
 	return skill * landRate(s, e.EffectPower, e.EffectType, caster, target) / 100
 }
 
-// typeKey is a skill or effect type as the server compares it
-// (formula.go SkillTypeKey).
+// typeKey is a skill or effect type as the server compares it.
 func typeKey(s string) string {
-	return strings.ToUpper(strings.TrimSpace(s))
+	return string(modelskill.SkillType(s).Normalized())
 }
 
-// statModifier is the target's base stat term (formula.go
-// SkillStatModifier): 2 - sqrt(CON bonus) for a stun, bleed or poison,
-// 2 - sqrt(MEN bonus) for a magic sleep, debuff and the like, at least 0;
-// else 1.
+// statModifier is the target's base stat term (formulas.SkillStatModifier)
+// against a landing of type typ: its CON or MEN, whichever resists it.
 func statModifier(target Fighter, typ string, magic bool) float64 {
-	switch typeKey(typ) {
-	case "STUN", "BLEED", "POISON":
-		return max(0, 2-math.Sqrt(statbonus.CONBonus[statbonus.ClampIndex(target.CON)]))
-	case "SLEEP", "DEBUFF", "WEAKNESS", "ERASE", "ROOT", "MUTE", "FEAR", "BETRAY", "CONFUSION", "AGGREDUCE_CHAR", "PARALYZE":
-		if magic {
-			return max(0, 2-math.Sqrt(statbonus.MENBonus[statbonus.ClampIndex(target.MEN)]))
-		}
+	attr := formulas.SkillResistAttribute(typ, magic)
+	value := target.MEN
+	if attr == formulas.ResistCON {
+		value = target.CON
 	}
-	return 1
-}
-
-// vulnStats are the vulnerability stat each landing type resists through
-// (formula.go SkillVulnerability).
-var vulnStats = map[string]string{
-	"BLEED": "bleedVuln", "POISON": "poisonVuln", "STUN": "stunVuln",
-	"PARALYZE": "paralyzeVuln", "ROOT": "rootVuln", "SLEEP": "sleepVuln",
-	"MUTE": "derangementVuln", "FEAR": "derangementVuln", "BETRAY": "derangementVuln",
-	"AGGDEBUFF": "derangementVuln", "AGGREDUCE_CHAR": "derangementVuln",
-	"ERASE": "derangementVuln", "CONFUSION": "derangementVuln",
-	"DEBUFF": "debuffVuln", "WEAKNESS": "debuffVuln", "CANCEL": "cancelVuln",
+	return formulas.SkillStatModifier(attr, statbonus.ClampIndex(value))
 }
 
 // vulnerability is the target's vulnerability to typ: its matching stat
-// over the elemental term (1 here), 1 for a type none matches.
+// (formulas.SkillVulnerabilityStat, held in Mul over the elemental term, 1
+// for the element-less skills the rows cast), the bare term for a type no
+// stat covers.
 func vulnerability(target Fighter, typ string) float64 {
-	if name, ok := vulnStats[typeKey(typ)]; ok {
-		return target.mul(name)
+	if st, ok := formulas.SkillVulnerabilityStat(typ); ok {
+		return target.mul(st.Name())
 	}
-	return 1
+	return formulas.SkillVulnerabilityBase(1)
 }
 
 // matkModifier is the caster's M.Atk against the target's M.Def for a magic
-// skill (formula.go SkillMAtkModifier): 11 x sqrt(M.Atk) / M.Def, M.Atk
-// x4 with a blessed spiritshot; 1 for any other skill.
+// skill (formulas.MAtkModifier), 1 for any other.
 func matkModifier(s datapack.Skill, caster, target Fighter) float64 {
 	if !s.Magic {
 		return 1
 	}
-	mAtk := caster.Profile.MAtk
-	if caster.Shot == BlessedSpiritshot {
-		mAtk *= 4
-	}
-	return math.Sqrt(mAtk) / max(target.Profile.MDef, 1) * 11
-}
-
-// levelModifier is the level term (formula.go SkillLevelModifier): with a
-// lvlDepend, 1 + 0.005 x delta (0.01 below 0), delta the skill's magicLvl
-// (or the caster's level) plus lvlDepend minus the target's level; 1
-// without.
-func levelModifier(s datapack.Skill, casterLevel, targetLevel int) float64 {
-	if s.LevelDepend == 0 {
-		return 1
-	}
-	level := casterLevel
-	if s.MagicLevel > 0 {
-		level = s.MagicLevel
-	}
-	delta := level + s.LevelDepend - targetLevel
-	scale := 0.005
-	if delta < 0 {
-		scale = 0.01
-	}
-	return 1 + scale*float64(delta)
+	return formulas.MAtkModifier(caster.Profile.MAtk, max(target.Profile.MDef, 1), caster.Shot == BlessedSpiritshot)
 }
 
 // CastBreakChance is the percent chance a hit of damage breaks the magic

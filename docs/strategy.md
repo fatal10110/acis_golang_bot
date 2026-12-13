@@ -770,10 +770,12 @@ behavior").
   leaves the bot swinging its weapon until the skill is ready again: each period is the cast plus
   the melee hits that fit in the rest of the reuse at the attack interval, counted fractionally,
   each weighed by hit rate and critical rate and charged with the same shot (#1000; the kits end
-  every rotation in melee). A bow shot, plain or in a skill's reuse, is timed at its attack time
-  plus the bow's `reuse_delay` × 345 / attack speed in whole points (`attack/controller.go` DoAttack,
-  scaledBowReuse; #1018): the profile carries the worn bow's reuse, the model's builds from the
-  template, the reported profile from the equipped weapon's. The PvP plain fill and the break-cast
+  every rotation in melee). A one-hit swing finishes after two whole halves of the attack time,
+  `2×⌊ms/2⌋` (`formulas.SwingTiming`). A bow shot, plain or in a skill's reuse, is timed at its
+  attack time plus the bow's `reuse_delay` × 345 / attack speed in whole points, cut to whole
+  milliseconds (`attack/controller.go` DoAttack, `formulas.BowReuse`; #1018): the profile carries
+  the worn bow's reuse, the model's builds from the template, the reported profile from the equipped
+  weapon's. The PvP plain fill and the break-cast
   hits count it too. A dual swing's two hits are not modelled apart: each deals half a hit
   (`creature/formula.go` ApplyPhysicalAttackDamage), so the pair is one hit's damage. The swing
   finishes at three quarters of the attack time, its quarters whole milliseconds rounded down,
