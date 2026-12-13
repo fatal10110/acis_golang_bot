@@ -76,6 +76,10 @@ Details: `docs/agents/go-style.md`.
 - Unit tests are table-driven: codec round trips and recorded fixtures (a decoder consumes exactly
   `len(payload)`), crypt against fixed vectors, brain decisions as events and an injected clock in,
   packets out.
+- A new brain test is a spec (`internal/botclient/spec_<feature>_test.go`, `TestSpec...`): it
+  asserts the decoded frames, the rule that wrote them and what the brain's state causes, never a
+  field of the brain. The spec suite's event builders and named prefixes are the only shared
+  fixtures. Rules: `docs/agents/test-strategy.md`, "The brain spec suite".
 - Flows against a real server are e2e scenarios on the server stack.
 - Never wall-clock waits in unit tests; never a build tag to hide a test.
 - No `-race` runs on the owner's machine unless the owner explicitly asks for one: run the scoped
