@@ -239,9 +239,10 @@ func (b *Brain) claimItemSale(now time.Time) bool {
 
 // buyTown is where a posted customer sale calls the bot, a customer at its
 // spot, to claim it (the supply trip's causeBuy): the post's town, the
-// zero point when it is the board town of the town nearest the bot (the
-// one walkHome reaches); false for none, and for a bot with karma, which
-// takes no gatekeeper.
+// zero point when it is the board town of the town the trip starts at
+// (tripStart: where the bot's Scroll of Escape lands, else the town it
+// walks to); false for none, and for a bot with karma, which takes no
+// gatekeeper.
 func (b *Brain) buyTown(now time.Time) (Point, bool) {
 	r := b.cfg.Market
 	if r == nil || b.workshops() || b.world.Self.Karma > 0 {
@@ -252,7 +253,7 @@ func (b *Brain) buyTown(now time.Time) (Point, bool) {
 		return Point{}, false
 	}
 	e := posts[0]
-	if near := b.nearestTown(b.world.Self.move.to); near != nil {
+	if near := b.tripStart(); near != nil {
 		if t, ok := r.town(*near); ok && t == e.town {
 			return Point{}, true
 		}

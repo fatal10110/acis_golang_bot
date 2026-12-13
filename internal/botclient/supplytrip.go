@@ -124,7 +124,8 @@ func (b *Brain) escaping(now time.Time) bool {
 	if s.Casting(now) || now.Sub(escapeWait(v.escapeAt, s.castEnd)) < escapeRetry {
 		return true
 	}
-	v.escapeAt, v.walk = time.Time{}, true
+	v.escapeAt = time.Time{}
+	b.walkInstead(now)
 	return false
 }
 
@@ -143,7 +144,9 @@ func (b *Brain) escaping(now time.Time) bool {
 // sale scroll only another board town's workshop buys (saleTown), or a
 // customer sale's claim in the board town it was posted in (buyTown), goes on
 // there by gatekeeper from where the recall lands or the walk starts
-// (towardGoal). Back in town the spot rule picks again, as at a level-up.
+// (towardGoal). Every goal is planned from the town the trip starts in: the
+// one the scroll lands in, else the one it walks to (tripStart, planGoal).
+// Back in town the spot rule picks again, as at a level-up.
 //
 // The UseItem has no server gate but the item's own (network/item_use_gate.go):
 // it goes out once, and no other before the recall ends or escapeRetry
@@ -157,16 +160,9 @@ func (b *Brain) ruleSupply(now time.Time) (Action, bool) {
 			return Action{}, false
 		}
 		v.since, v.cause = now, cause
-		switch cause {
-		case causeGear:
-			v.goal, _ = b.gearTown()
-		case causeRunOut, causePotions, causeLoad, causeStash:
-			v.goal = b.saleTown(now)
-		case causeSale:
-			v.goal = b.saleTown(now)
+		b.planGoal(now)
+		if cause == causeSale {
 			b.demandTripped()
-		case causeBuy:
-			v.goal, _ = b.buyTown(now)
 		}
 		b.leaveSpot()
 	}
@@ -178,12 +174,12 @@ func (b *Brain) ruleSupply(now time.Time) (Action, bool) {
 	}
 	it, ok := b.world.Inventory.ByTemplate(scrollOfEscape)
 	if !ok {
-		v.walk = true
+		b.walkInstead(now)
 		return b.walkHome(now)
 	}
 	if !b.safeToEscape(now) {
 		if now.Sub(v.since) >= b.persona.Supply.SafeWait {
-			v.walk = true
+			b.walkInstead(now)
 			return b.walkHome(now)
 		}
 		return Action{}, true

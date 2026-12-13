@@ -7,6 +7,9 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/fatal10110/acis_golang/shared/model/actor/player"
+	"github.com/fatal10110/acis_golang/shared/model/location"
 )
 
 // writeXMLFile writes body to a fresh temp dir as name and returns the dir.
@@ -237,11 +240,21 @@ func TestLoadRestartPoints(t *testing.T) {
 		t.Fatalf("Load: %v", err)
 	}
 	want := []RestartPoint{
-		{Name: "talking_island_town", Tiles: []MapTile{{15, 23}, {16, 23}}},
+		{Name: "talking_island_town", Tiles: []MapTile{{15, 23}, {16, 23}}, Spawns: []location.Location{{X: -83990, Y: 243336, Z: -3700}}},
 		{Name: "no_tiles"},
 	}
 	if !reflect.DeepEqual(dp.RestartPoints, want) {
 		t.Errorf("RestartPoints = %+v, want %+v", dp.RestartPoints, want)
+	}
+	if len(dp.RestartAreas) != 1 {
+		t.Fatalf("RestartAreas = %+v, want one", dp.RestartAreas)
+	}
+	a := dp.RestartAreas[0]
+	if name, ok := a.ClassRestriction(player.RaceElf); !ok || name != "talking_island_town" {
+		t.Errorf("elf restriction = %q, %v, want talking_island_town", name, ok)
+	}
+	if !a.Contains(location.Location{X: -83200, Y: 243100, Z: -3500}) || a.Contains(location.Location{X: -83200, Y: 243100}) {
+		t.Errorf("area Contains misses its polygon or Z band")
 	}
 }
 
@@ -253,11 +266,13 @@ func TestLoadRestartPointsRejects(t *testing.T) {
 		{"map separator", `<set name="name" val="p"/><set name="map" val="1,2"/>`, "must be formatted x;y"},
 		{"map x", `<set name="name" val="p"/><set name="map" val="a;2"/>`, `map "a;2"`},
 		{"map y", `<set name="name" val="p"/><set name="map" val="1;"/>`, `map "1;"`},
+		{"point", `<set name="name" val="p"/><set name="point" val="1;2"/>`, `point "1;2"`},
+		{"banned race", `<set name="name" val="p"/><set name="bannedRace" val="ELF"/>`, `bannedRace "ELF"`},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			dir := writeXMLFile(t, "restartPointAreas.xml", `<list><point>`+tt.sets+`</point></list>`)
-			_, err := LoadRestartPoints(filepath.Join(dir, "restartPointAreas.xml"))
+			_, _, err := LoadRestartPoints(filepath.Join(dir, "restartPointAreas.xml"))
 			if err == nil || !strings.Contains(err.Error(), tt.want) {
 				t.Fatalf("LoadRestartPoints err = %v, want one naming %s", err, tt.want)
 			}
