@@ -7,9 +7,9 @@ import (
 	"time"
 
 	"github.com/fatal10110/acis_golang/shared/geo/block"
+	"github.com/fatal10110/acis_golang/shared/geo/engine"
 	"github.com/fatal10110/acis_golang_bot/internal/botclient"
 	"github.com/fatal10110/acis_golang_bot/internal/botmetrics"
-	"github.com/fatal10110/acis_golang_bot/internal/geo/engine"
 )
 
 // The Orc village (#504): its town point, and the spot lyonn07_18_14_15m1

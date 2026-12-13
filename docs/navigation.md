@@ -193,8 +193,8 @@ the server engine:
     (`:1180-1182`). Steps on the way land on the layer nearest `origin.Z + 2*CellHeight`, that is
     16 above the current Z (`:1397`).
   - `Height` is the nearest layer. Of two equally near layers the lower one wins
-    (`geo/engine/engine.go:133-135`, `geo/block/multilayer.go:46-75`; the bot's copy has the same
-    rule).
+    (`geo/engine/engine.go:133-135`, `geo/block/multilayer.go:46-75`; the bot runs the same
+    engine).
   - So the bot sends the floor Z of the layer it wants. With collision height `c`, the server lands
     on layer `L` whenever the next layer above is at least `2c` higher: `L + c` is then no farther
     from `L` than from the upper layer, and ties go down. Layers below never compete. A layer with
@@ -237,22 +237,28 @@ the server engine:
 ## Design
 
 ```
-internal/geo       copied server geodata: stored form, mapped cache, Height/CanMove/CanSee,
-                   step chain, doors overlay; readers used only by `bots geopack`
+shared/geo         the server's shared module: stored form, Height/CanMove/CanSee, step chain
+                   (walk), doors overlay (dynamic), region readers
+internal/geo       the bot's cache loader (geodata), geoengine.properties and doors.xml readers,
+                   the parity query file, test scenes
 internal/nav       pure planning on geo: snap, directed reachability, routes, stand points
 internal/botclient door table (process-wide), walker (one per bot, brain-owned)
                    consumers: spots, trips, follow, visits, combat approach, pick-up, idle, flee
 cmd/bots           geopack (geodata cache), navbuild (nav cache)
 ```
 
-### 1. `internal/geo`: an owned copy of the server geodata (D5)
+### 1. Geodata: the server's engine over the bot's cache loader
 
-This is copied the same way as `wire` and `crypt`: the code the bot needs, owned here until the bot
-adopts it from the server's shared module (D62; fatal10110/acis_golang#5656, SH5 #1143), the only
-server code it may import. It is the server's code path, not a re-implementation. The same packed
-format, the same in-place views and the same query functions give the same answers.
+Since SH5 (#1143) the engine, the doors overlay, the door template and the step chain are the
+server's own packages, imported from its shared module (D62; fatal10110/acis_golang#5656):
+`geo/engine`, `geo/dynamic`, `geo/walk`, `model/door`, with `geo/block`, `geo/reader`,
+`model/location` and `model/geometry` since SH1 (#1139). One implementation answers both sides.
+What stays in `internal/geo` is the cache loader below, because the shared one cannot open a cache
+without rebuilding it or reading it onto the heap (fatal10110/acis_golang#5726), the
+`geoengine.properties` reader (the server kept its own), and the `doors.xml` reader (until SH4,
+#1142). The bot does not import `geo/pathfind`: it never relies on the server's pathfinder (D13).
 
-**How the server holds geodata, and the bot copies it** (owner condition: never load it whole
+**How the server holds geodata, and the bot loads it** (owner condition: never load it whole
 into memory):
 
 1. **Offline pack.** The server's `cmd/geopack` decodes the listed region files once
@@ -276,38 +282,27 @@ into memory):
    cache, which reads the file through once. Those pages are reclaimable and are not pinned.
 4. **No load-onto-heap mode.** The server falls back to decoding region files onto the heap when
    it has no cache or on a platform without mmap (`LoadRegions`; `cache_read.go` for non-Unix).
-   The bot copies neither fallback:
+   The bot's loader has neither fallback:
    - a missing or stale cache stops the walking personas at start with "run `bots geopack`";
    - on Windows (release builds, #110) the mapping goes through `CreateFileMapping` and
      `MapViewOfFile` (`golang.org/x/sys/windows`, read-only).
 
-   This is the one place the bot's copy differs from the server. It changes only the platform
+   This is the one place the bot's loader differs from the server's. It changes only the platform
    shim, never the format, the views or the queries.
 5. **One engine per process.** Its static regions are written only during load, before the engine
    is shared (the server's `SetRegion` rule). After that every bot reads them without locks.
 
-**What is copied.** About 4.5k non-test lines from `geo/{block,reader,geodata,engine,dynamic}`,
-plus the small pieces they depend on, copied the same way. Since SH1 (#1139) `block`, `reader`,
-`model/location` and `model/geometry` are imported from the server's shared module instead:
-
-- `model/location`;
-- `model/door` (the door template);
-- `model/geometry` (polygon triangulation for door footprints);
-- the `doors.xml` reader;
-- the properties parser.
-
-The copy covers:
+**What the bot uses from the module.**
 
 - readers for L2OFF (`*_conv.dat`, the shipped type) and L2J, used only by `bots geopack`;
-- the stored form, `ParseRegion` and its validation, and the cache writer and reader;
+- the stored form, `ParseRegion` and its validation;
 - the queries `Height`, `HeightNearest`, `NSWE`, `CanMove`, `CanMoveAround`, and
   `CanSee` / `CanSeeActor`, which archers and casters need to choose where to stand. The 32-bit
-  overflow quirks are copied as they are, because they are observable behavior;
-- **the player step chain**: `stepLocked`'s step-point arithmetic (`playerPassed`, rounding half
-  up, ground Z from `Height(next, prevZ + 2*CellHeight)`) together with the per-step `CanMove`.
-  It becomes a pure function `geo.WalkSteps(from, to, startSpeed, speed, stepDurations)`, which
-  returns where one given sequence of steps stops. The walker's exact stretch check is built on
-  it (section 3).
+  overflow quirks are the server's, because they are observable behavior;
+- **the player step chain**, `walk.Steps` (`WalkSteps` in this document): the step-point arithmetic
+  of the server's mover (`PlayerPassed`, rounding half up, ground Z from
+  `Height(next, prevZ + 2*CellHeight)`) together with the per-step `CanMove`, for one given
+  sequence of steps. The walker's exact stretch check is checked against it (section 3).
 
 Configuration:
 
@@ -318,7 +313,6 @@ Configuration:
 - the region list goes through the server's `ListedRegions` rule: a key present counts, whatever
   its value; a commented-out line does not;
 - at start the bot logs a hash of the region list, to compare with the server's;
-- N1 also checks what `internal/commons` code the copied packages import, and copies that too;
 - collision heights for `CanSee` come from the bot's own `UserInfo` and from NPC templates
   (datapack).
 
@@ -330,7 +324,7 @@ Configuration:
 - writers build a new copy and swap it in, serialized by `dynamicBlocksMu`;
 - a per-region bitmap means a cell with no door pays no map lookup.
 
-The bot copies that mechanism unchanged. Door objects are built from `doors.xml` with the copied
+The bot runs that engine. Door objects are built from `doors.xml` with
 `dynamic.NewDoorObject`, and each door starts in its template's default state. Runtime state comes
 from the door table (section 3).
 
@@ -614,7 +608,7 @@ server's pathfinder.
     in the bot's SCC, where the cell search alone across the whole distance ran out of its budget
     (#231).
 - **Doors in the hierarchy**:
-  - `navbuild` builds every door's footprint from `doors.xml` (the copied `NewDoorObject` over the
+  - `navbuild` builds every door's footprint from `doors.xml` (the shared `NewDoorObject` over the
     static geodata).
   - For each intra-cluster edge it stores two costs: the cheapest with every door open, with the
     set of doors that path crosses, and the cheapest crossing no door (infinite when there is
@@ -680,7 +674,7 @@ server's pathfinder.
     whose cell path leaves covered ground runs an outdoor pass after it, a cell search that never
     leaves covered ground and keeps only a cheaper path (`Hierarchy.roundRoute`, "Covered
     ground" above);
-  - string pulling with the copied `CanMove`, where a segment drops past `dropBound` only when
+  - string pulling with the engine's `CanMove`, where a segment drops past `dropBound` only when
     the cell path it stands for drops: a straight line from a wall's walkway passes `CanMove`
     over its edge even when the cell path went down the ramp (#504);
   - splitting into segments of at most `navSegment` (about 2500 units, roughly a click on screen,
@@ -1194,7 +1188,7 @@ registry drops those spots (#275).
 unreachable (with a reason).
 
 - **Position**: the server is the authority (`MoveToLocation` origin, `ValidateLocation`,
-  `StopMove`, `TeleportToLocation`). Between those, the bot simulates its own walk with the copied
+  `StopMove`, `TeleportToLocation`). Between those, the bot simulates its own walk with the server's
   step chain at the nominal 100 ms steps. That replaces the linear Z interpolation in `world.go`.
   Arrival is inferred from the simulation, because the server sends nothing on arrival.
 - **Arrival model** (#305): the end of the bot's own move is timed like the server's arrival
@@ -1271,7 +1265,7 @@ unreachable (with a reason).
     String-pull candidates take this test first; farther candidates add the exact check on the
     stretches that fail it (#307, "Longer segments" above). `TestNarrowCorridorAgreesWithExact`
     checks every segment the narrowed test passes and the old one failed against the exact check
-    over its whole length and against random step sequences of the copied step chain, around the
+    over its whole length and against random step sequences of the server's step chain, around the
     bridge, the stair and stacked floors 30, 40, 60 and 100 apart. `TestCorridorReachBothSigns`
     checks `corridorReach` against `CanMove`'s traced border walk at every sign of the world
     coordinates: the walk takes each crossing's row with `int()`, which truncates toward zero, so
@@ -1526,8 +1520,8 @@ Both were approved on 2026-11-21.
 This repository is public and the server's datapack, geodata included, is private. So **no real
 geodata is committed here, and CI never sees it.**
 
-- **CI fixtures**: synthetic regions written in Go with the copied region builder and packed with
-  the copied cache writer:
+- **CI fixtures**: synthetic regions written in Go with `internal/geo/geotest` and packed with
+  the bot's cache writer:
   - corridor, U-wall, a one-way ledge and a pit, a multilayer bridge, a closed and an open door,
     an enclosed pocket;
   - flat, complex and multilayer blocks.

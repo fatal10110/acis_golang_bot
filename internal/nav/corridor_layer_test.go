@@ -60,7 +60,7 @@ var layeredScenes = []geotest.Point{
 // TestFirstStepAgreesWithWalkSteps checks the first step's bound (#307):
 // the server times the first position update from the move request, so it
 // is at most Lmax like every other. Every segment the step-chain check
-// accepts around the layered scenes must survive the copied step chain with
+// accepts around the layered scenes must survive the server's step chain with
 // a first step of each length from 1 to Lmax.
 func TestFirstStepAgreesWithWalkSteps(t *testing.T) {
 	p := testPlanner(t)

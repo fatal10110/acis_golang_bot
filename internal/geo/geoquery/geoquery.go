@@ -19,8 +19,8 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/fatal10110/acis_golang/shared/geo/engine"
 	"github.com/fatal10110/acis_golang/shared/model/location"
-	"github.com/fatal10110/acis_golang_bot/internal/geo/engine"
 )
 
 // Category names a kind of geodata question, as geoprobe names it. The

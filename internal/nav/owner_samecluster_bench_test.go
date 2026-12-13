@@ -8,8 +8,8 @@ import (
 	"testing"
 
 	"github.com/fatal10110/acis_golang/shared/geo/block"
+	"github.com/fatal10110/acis_golang/shared/geo/engine"
 	"github.com/fatal10110/acis_golang/shared/model/location"
-	"github.com/fatal10110/acis_golang_bot/internal/geo/engine"
 )
 
 // ownerSameClusterSample picks n pairs of cells of the largest abstract

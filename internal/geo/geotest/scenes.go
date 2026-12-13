@@ -1,8 +1,8 @@
 package geotest
 
 import (
+	"github.com/fatal10110/acis_golang/shared/model/door"
 	"github.com/fatal10110/acis_golang/shared/model/location"
-	"github.com/fatal10110/acis_golang_bot/internal/geo/door"
 )
 
 // Fixture spots, in region-local cells. Each scene sits in its own window

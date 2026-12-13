@@ -7,15 +7,15 @@ import (
 	"testing"
 	"time"
 
+	"github.com/fatal10110/acis_golang/shared/geo/engine"
 	"github.com/fatal10110/acis_golang_bot/internal/botclient"
 	"github.com/fatal10110/acis_golang_bot/internal/datapack"
-	"github.com/fatal10110/acis_golang_bot/internal/geo/engine"
 )
 
 // The navigation scenarios of docs/navigation.md (Testing) that no other
 // scenario covers. Every one runs its bot through runWatched, which asserts
 // nav_desync_total 0, nav_blocked_total at most 1 per 100 segments, and
-// every blocked stop one WalkSteps predicts or one after a step longer than
+// every blocked stop one walk.Steps predicts or one after a step longer than
 // Emax (the step-chain check). The long walk across a region is
 // TestLiveSpotSpread's trip to a far spot (#144), the ledges
 // TestLiveFollowLedge and TestLiveFollowAcrossBand (#147, #148), the stair
@@ -46,7 +46,7 @@ var (
 
 // TestLiveNavStepChain has a bot follow the GM from outside the clan hall to
 // Gludin's centre, out of sight, on segments along the town's walls: each
-// blocked stop of the trip is compared with what WalkSteps predicts for the
+// blocked stop of the trip is compared with what walk.Steps predicts for the
 // step the server took (runWatched).
 func TestLiveNavStepChain(t *testing.T) {
 	t.Parallel()

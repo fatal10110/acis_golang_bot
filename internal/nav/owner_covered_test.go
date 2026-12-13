@@ -9,8 +9,8 @@ import (
 	"time"
 
 	"github.com/fatal10110/acis_golang/shared/geo/block"
+	"github.com/fatal10110/acis_golang/shared/geo/engine"
 	"github.com/fatal10110/acis_golang/shared/model/location"
-	"github.com/fatal10110/acis_golang_bot/internal/geo/engine"
 )
 
 // Orc village points of #640: the town point the swarm stood around, the

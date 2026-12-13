@@ -12,7 +12,7 @@ import (
 	"path/filepath"
 
 	"github.com/fatal10110/acis_golang/shared/geo/block"
-	"github.com/fatal10110/acis_golang_bot/internal/geo/engine"
+	"github.com/fatal10110/acis_golang/shared/geo/engine"
 )
 
 // The region tile the scenes live in, and the heights they use. Every

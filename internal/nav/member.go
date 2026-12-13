@@ -8,7 +8,7 @@ import (
 	"sync"
 
 	"github.com/fatal10110/acis_golang/shared/geo/block"
-	"github.com/fatal10110/acis_golang_bot/internal/geo/engine"
+	"github.com/fatal10110/acis_golang/shared/geo/engine"
 )
 
 // DefaultMemberCacheBytes bounds the process-wide cluster result LRU

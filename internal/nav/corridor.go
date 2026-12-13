@@ -4,8 +4,8 @@ import (
 	"math"
 
 	"github.com/fatal10110/acis_golang/shared/geo/block"
+	"github.com/fatal10110/acis_golang/shared/geo/engine"
 	"github.com/fatal10110/acis_golang/shared/model/location"
-	"github.com/fatal10110/acis_golang_bot/internal/geo/engine"
 )
 
 // lineCell is one cell a segment's line crosses, with the stretch of the line
@@ -72,13 +72,13 @@ func gridStep(from, delta float64, cell int) (step int, tMax, tDelta float64) {
 	}
 }
 
-// quadrant returns the NSWE bits a step from a toward b can cross. The copied
+// quadrant returns the NSWE bits a step from a toward b can cross. The server's
 // step chain moves monotonically toward the destination on each axis: a step
 // adds (dest - rounded origin) × fraction with fraction < 1 to a float
 // position that rounds half up to the origin, so it never passes the
 // destination's integer coordinate and never turns back
-// (engine.WalkSteps; server move/creature.go stepLocked, and the accurate
-// position reseeded at the move start and on arrival). So only the
+// (walk.Step and walk.Advance, and the accurate position reseeded at the move
+// start and on arrival). So only the
 // quadrant's own directions are ever crossed.
 func quadrant(a, b location.Location) block.NSWE {
 	var n block.NSWE

@@ -5,9 +5,9 @@ import (
 	"sync"
 	"sync/atomic"
 
-	"github.com/fatal10110/acis_golang_bot/internal/geo/door"
-	"github.com/fatal10110/acis_golang_bot/internal/geo/dynamic"
-	"github.com/fatal10110/acis_golang_bot/internal/geo/engine"
+	"github.com/fatal10110/acis_golang/shared/geo/dynamic"
+	"github.com/fatal10110/acis_golang/shared/geo/engine"
+	"github.com/fatal10110/acis_golang/shared/model/door"
 )
 
 // doorEngine is the geodata writer path the door table toggles doors
