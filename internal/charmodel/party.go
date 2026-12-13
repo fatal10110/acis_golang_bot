@@ -1,8 +1,9 @@
 package charmodel
 
 import (
-	"math"
 	"time"
+
+	"github.com/fatal10110/acis_golang/shared/skill/formulas"
 )
 
 // The party terms of a fight (docs/parties/model.md): a pack monster falls
@@ -27,10 +28,7 @@ type Heal struct {
 
 // HealAmount is the HP one cast of h by p restores.
 func HealAmount(p Profile, h Heal) float64 {
-	if h.MAtk {
-		return h.Power + math.Sqrt(max(p.MAtk, 0))
-	}
-	return h.Power
+	return formulas.HealAmount(formulas.HealInput{Power: h.Power, Static: !h.MAtk, MAtk: whole(max(p.MAtk, 0))})
 }
 
 // HealPeriod is the time between two casts of h by p: its cast time and

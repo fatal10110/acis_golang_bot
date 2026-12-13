@@ -139,8 +139,8 @@ the bot may import. It fills area by area (fatal10110/acis_golang#5652 to
 fatal10110/acis_golang#5657), and the bot adopts each area in a PR of its own (SH1 to SH6, #1138;
 `composition.md` section 7). Until an area is adopted, the bot repository owns its copy of it. SH1
 (#1139) adopted framing, the codecs, the login crypt, the cipher and the geodata region, reader,
-geometry and location packages, and SH2 (#1140) the opcode constants; the rest of this list is what
-was copied:
+geometry and location packages, SH2 (#1140) the opcode constants, and SH3 (#1141) the stat
+pipeline and combat formulas under `internal/charmodel`; the rest of this list is what was copied:
 
 - framing, string and integer codecs (from `internal/commons/wire`, about 590 lines);
 - client-side login crypt: Blowfish, Init decrypt and un-XOR, RSA modulus unscramble (from
@@ -151,6 +151,9 @@ was copied:
 - packet decoders and encoders, starting from `internal/botclient` (about 1.3k lines);
 - minimal datapack readers for the fields bots use;
 - the geodata code (D13, `navigation.md`) and the stat formulas (`internal/charmodel`), added since.
+  The bot's datapack readers feed the shared pipeline until SH4 (#1142). The few server rules
+  `shared` does not hold (the landing roll's modifiers, a blow's and a physical skill's critical
+  rates) stay the bot's own in `internal/charmodel`.
 
 PR0 was about 2.5k lines of copied non-test code with `golang.org/x/crypto` as the only external
 dependency. Tests that use the server-side halves (`NewLoginKeyPair`, `NewLoginCrypt`) as

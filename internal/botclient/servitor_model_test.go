@@ -118,7 +118,8 @@ func TestSpotMarginServitor(t *testing.T) {
 // werewolves together with it (1/(1/T_bot + 1/T_servitor)) and fits them,
 // which it does not alone (TestPackFit); a dead servitor counts for
 // nothing unless the bot can summon one again; and how long it lasts against the pack is the same either way,
-// the conservative "Pack threat".
+// the conservative "Pack threat". A servitor template of no P.Atk still
+// helps a little: the server's summon finals hold it at 1.
 func TestPackFitServitor(t *testing.T) {
 	alone := newSquireBrain(t, squire14, 0)
 	bdAlone := alone.build()
@@ -137,7 +138,7 @@ func TestPackFitServitor(t *testing.T) {
 		{"Kai summonable", func(b *Brain) { b.summonReady = summonKai1 }, true, true},
 		{"Kai dead", func(b *Brain) { kaiOut(b).Dead = true }, false, false},
 		{"Kai dead, summonable", func(b *Brain) { kaiOut(b).Dead = true; b.summonReady = summonKai1 }, true, true},
-		{"Kai out, dealing no damage", func(b *Brain) { kaiOut(b).PAtk = 0; b.cfg.Travel.servitors[kaiCat.ID] = noAttack(kaiCat) }, false, false},
+		{"Kai out, a template of no P.Atk", func(b *Brain) { kaiOut(b).PAtk = 0; b.cfg.Travel.servitors[kaiCat.ID] = noAttack(kaiCat) }, true, false},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

@@ -5,6 +5,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/fatal10110/acis_golang/shared/skill/statbonus"
 	"github.com/fatal10110/acis_golang_bot/internal/datapack"
 )
 
@@ -94,7 +95,7 @@ func TestLandRateServerFormula(t *testing.T) {
 		if tt.shot == BlessedSpiritshot {
 			mAtk = 400
 		}
-		want := 70 * math.Max(0, 2-math.Sqrt(MENBonus(25))) * vuln *
+		want := 70 * math.Max(0, 2-math.Sqrt(statbonus.MENBonus[25])) * vuln *
 			(math.Sqrt(mAtk) / target.Profile.MDef * 11) * tt.wantLevelTerm
 		want = min(max(want, 1), 99)
 		if got := LandRate(sleep, caster, target); math.Abs(got-want) > 1e-9 {
@@ -123,10 +124,10 @@ func TestLandRateBase(t *testing.T) {
 		{"power past 100", datapack.Skill{Type: "SLEEP", Power: 150}, 20, "SLEEP"},
 		{"no power", datapack.Skill{Type: "ROOT"}, 20, "ROOT"},
 	} {
-		if got := landingPower(tt.s); got != tt.want {
+		if got := definition(tt.s).LandingPower(); got != tt.want {
 			t.Errorf("%s: landing power = %v, want %v", tt.name, got, tt.want)
 		}
-		if got := landingType(tt.s); got != tt.wantType {
+		if got := definition(tt.s).LandingEffectType(); got != tt.wantType {
 			t.Errorf("%s: landing type = %q, want %q", tt.name, got, tt.wantType)
 		}
 	}
@@ -141,8 +142,8 @@ func TestCastBreakChance(t *testing.T) {
 		want   float64
 	}{
 		{0, 25, 1},
-		{100, 25, 15 + math.Sqrt(1300) - (MENBonus(25)*100 - 100)},
-		{400, 39, 15 + math.Sqrt(5200) - (MENBonus(39)*100 - 100)},
+		{100, 25, 15 + math.Sqrt(1300) - (statbonus.MENBonus[25]*100 - 100)},
+		{400, 39, 15 + math.Sqrt(5200) - (statbonus.MENBonus[39]*100 - 100)},
 		{100000, 25, 99},
 	} {
 		if got := CastBreakChance(tt.damage, tt.men); math.Abs(got-tt.want) > 1e-9 {
@@ -152,7 +153,7 @@ func TestCastBreakChance(t *testing.T) {
 	for _, tt := range []struct{ men, offset int }{
 		{25, -28}, {26, -30}, {27, -31}, {39, -48}, {40, -49}, {37, -45}, {42, -52},
 	} {
-		if got := int(math.Round(-(MENBonus(tt.men)*100 - 100))); got != tt.offset {
+		if got := int(math.Round(-(statbonus.MENBonus[tt.men]*100 - 100))); got != tt.offset {
 			t.Errorf("MEN %d cast-break offset = %d, want %d", tt.men, got, tt.offset)
 		}
 	}
@@ -169,7 +170,7 @@ func TestModelFighter(t *testing.T) {
 		{Op: "addMul", Stat: "stunVuln", Value: 60},
 		{Op: "mul", Stat: "pvpPhysDmg", Value: 1.05},
 	}})
-	if want := math.Trunc(60 * CONBonus(43)); f.MaxCP != want {
+	if want := math.Trunc(60 * statbonus.CONBonus[43]); f.MaxCP != want {
 		t.Errorf("MaxCP = %v, want %v", f.MaxCP, want)
 	}
 	if f.Level != 2 || f.CON != 43 || f.MEN != 25 {

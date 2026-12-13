@@ -1,8 +1,11 @@
 package charmodel
 
 import (
+	"math"
 	"time"
 
+	"github.com/fatal10110/acis_golang/shared/skill/creaturestat"
+	"github.com/fatal10110/acis_golang/shared/skill/statbonus"
 	"github.com/fatal10110/acis_golang_bot/internal/datapack"
 )
 
@@ -14,13 +17,11 @@ type ServitorLive struct {
 }
 
 // Servitor is a servitor's profile (docs/servitors.md section 3): its NPC
-// template's (npcs/14000-14999.xml) final stats, which the server derives
-// through the same finalize step as a monster's (summon/formula.go
-// defaultBuiltin: max HP by CON, P.Atk by STR and level, P.Def by level,
-// attack speed and critical rate by DEX), with each number live reports
-// in place of the template's.
+// template's (npcs/14000-14999.xml) final stats through the server's summon
+// finals (servitorTemplate), with each number live reports in place of the
+// template's.
 func Servitor(template datapack.NPC, live ServitorLive) Profile {
-	p := Monster(template)
+	p := servitorTemplate(template)
 	for _, f := range []struct {
 		dst *float64
 		v   float64
@@ -39,4 +40,39 @@ func Servitor(template datapack.NPC, live ServitorLive) Profile {
 // servitor's own time.
 func TimeWithServitor(t time.Duration, s, target Profile) time.Duration {
 	return TimeTogether(t, TimeToKill(s, Attack{}, target))
+}
+
+// servitorTemplate is n's final stats as a summon (skill/creaturestat): a
+// monster's but for what the server does otherwise for a summon, more
+// accuracy and a critical rate DEX does not scale.
+func servitorTemplate(n datapack.NPC) Profile {
+	s := n.Combat
+	summon, _, err := creaturestat.NewPlainSummon(creaturestat.SummonInput{
+		Numbers: creaturestat.SummonNumbers{
+			MaxHP: s.HP, PAtk: s.PAtk, PDef: s.PDef, MAtk: s.MAtk, MDef: s.MDef, CritRate: s.Crit,
+		},
+		Level: n.Level,
+		STR:   statbonus.ClampIndex(s.STR), CON: statbonus.ClampIndex(s.CON), DEX: statbonus.ClampIndex(s.DEX),
+		INT: statbonus.ClampIndex(s.INT), WIT: statbonus.ClampIndex(s.WIT), MEN: statbonus.ClampIndex(s.MEN),
+	})
+	if err != nil {
+		// Unreachable: it has no passives to fail on.
+		return Profile{}
+	}
+	c, f := summon.Chain, summon.Facts
+	return Profile{
+		MaxHP:    creaturestat.SummonMaxHP(c, f),
+		PAtk:     creaturestat.SummonPAtk(c, f, nil),
+		MAtk:     creaturestat.SummonMAtk(c, f, nil, nil),
+		PAtkSpd:  math.Trunc(creaturestat.SummonAttackSpeed(c, f, s.AtkSpd, false)),
+		MAtkSpd:  math.Trunc(creaturestat.SummonMagicAttackSpeed(c, f, false)),
+		Critical: creaturestat.SummonCriticalRate(c, f, nil),
+		Accuracy: math.Trunc(creaturestat.SummonAccuracy(c, f)),
+		Evasion:  float64(creaturestat.SummonEvasion(c, f, nil)),
+		PDef:     creaturestat.SummonPDef(c, f, nil),
+		MDef:     creaturestat.SummonMDef(c, f, nil, nil),
+		RunSpeed: creaturestat.SummonMoveSpeed(c, f, int(n.RunSpeed), 0, 0),
+		BowReuse: s.BowReuse,
+		Dual:     s.Dual,
+	}
 }
