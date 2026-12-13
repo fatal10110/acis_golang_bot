@@ -12,7 +12,8 @@ import (
 )
 
 // The presets bot parties were made of (D26): a farmer is Damage, a support Support or a healer. A
-// pvp bot is Damage. Every preset takes part by its weight (Weights, #1008).
+// pvp bot is Damage. What a preset does in a party is told by the Candidate's traits; its weight
+// (Weights, #1008) says how much it takes part.
 const (
 	PresetFarmer  = "farmer"
 	PresetSupport = "support"
@@ -115,10 +116,22 @@ type Sent struct {
 type Candidate struct {
 	Account   string
 	Character string
-	// Preset is the persona preset (D21): PresetFarmer is Damage, PresetSupport Support.
+	// Preset is the persona preset (D21), the key of the bot's weight (Weights.Preset).
 	Preset  string
 	ClassID int32
 	Level   int32
+	// The traits are what the bot does in a party, filled from its preset where the candidate is
+	// built (composition.md, "TR1"): botparty reads them and never the preset's name. PlaysParty:
+	// it takes part in bot parties at all, and one without it is not picked. SeatsHealer: it is its
+	// party's healer when its class, level and skill list let it (healer). PlaysSupport: else its
+	// role is Support, not Damage. KeepersOnly: it joins only a party that keeps its loot
+	// (Party.Keepers). ReceivesByTargets: it receives a hunt's items by its hunt targets
+	// (HuntTargets), not by what it sells.
+	PlaysParty        bool
+	SeatsHealer       bool
+	PlaysSupport      bool
+	KeepersOnly       bool
+	ReceivesByTargets bool
 	// Heals is botclient.Status.Heals: the run's skill list holds its row's heal.
 	Heals bool
 	// Town is the town of the travel map nearest to Position, nil without one.

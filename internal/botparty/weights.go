@@ -20,8 +20,8 @@ const (
 // weightPresets are the presets a weight names, in their text form's order.
 var weightPresets = []string{PresetCrafter, PresetFarmer, PresetMerchant, PresetPvP, PresetSupport, PresetTown, PresetWorkshop}
 
-// Role is a candidate's role in a bot party (composition.md, "Roles"): a support preset's
-// candidate is a healer (Candidate.healer) or Support, any other preset's is Damage.
+// Role is a candidate's role in a bot party (composition.md, "Roles"): a healer (Candidate.healer),
+// else Support for one that plays it (Candidate.PlaysSupport), else Damage.
 type Role string
 
 // The roles.
@@ -39,7 +39,7 @@ func (c *Candidate) Role() Role {
 	switch {
 	case c.healer():
 		return RoleHealer
-	case c.Preset == PresetSupport:
+	case c.PlaysSupport:
 		return RoleSupport
 	}
 	return RoleDamage

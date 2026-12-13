@@ -25,10 +25,9 @@ const (
 // cand is an online, eligible bot of town A at x, account the lowercased name.
 func cand(name, preset string, class, level, x int32) Candidate {
 	town := townA
-	return Candidate{
+	c := Candidate{
 		Account:   strings.ToLower(name),
 		Character: name,
-		Preset:    preset,
 		ClassID:   class,
 		Level:     level,
 		Heals:     true,
@@ -37,6 +36,18 @@ func cand(name, preset string, class, level, x int32) Candidate {
 		HP:        100,
 		Online:    true,
 	}
+	setPreset(&c, preset)
+	return c
+}
+
+// setPreset gives c the preset and the traits botregistry fills from its name.
+func setPreset(c *Candidate, preset string) {
+	c.Preset = preset
+	c.PlaysParty = true
+	c.SeatsHealer = preset == PresetSupport
+	c.PlaysSupport = preset == PresetSupport
+	c.KeepersOnly = preset == PresetWorkshop
+	c.ReceivesByTargets = preset == PresetWorkshop
 }
 
 func farmer(name string, level, x int32) Candidate {
