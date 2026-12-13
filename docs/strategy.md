@@ -1266,7 +1266,7 @@ Every rule that starts a trip either keeps the way back or is exempt (#947):
 | Join member following its leader's gatekeeper trip | `wayBack` at the landing (`partyTripEvent`); fee only for a carried member |
 | Party member led on foot | `strandsAt` at the leader (`partyStrandTick`, #933); not for a carried member |
 | Gear goal's town, multisell town (`tripTown`) | `wayBack` on top of the fare |
-| Supply trip | toward the gear goal's town (`towardGoal`, chosen by `tripTown`), else the town nearest the bot at its spot; a gatekeeper fallback only to a town that farms (`planTown`, `farmsNear`) |
+| Supply trip | toward the gear goal's town (`towardGoal`, chosen by `tripTown`), else the town the trip starts from (the Scroll of Escape's landing town, or the nearest to walk to, #1077); a gatekeeper fallback only to a town that farms (`planTown`, `farmsNear`) |
 | Town bot's hop (`planHop`) | only to a town that farms (`hopFarms`) |
 | Arena trip (`ruleArena`, `planArena`) | out of walking reach, `wayBack` from the arena's town on top of the fare (`arenaPays`) |
 | Hunt (`ruleHunt`) | exempt: on foot, at players in sight off town ground, no fare spent |

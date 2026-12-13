@@ -22,6 +22,8 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+
+	"github.com/fatal10110/acis_golang/shared/model/restart"
 )
 
 // Datapack is the read-only world knowledge loaded from a datapack.
@@ -80,6 +82,9 @@ type Datapack struct {
 	Multisells []Multisell
 	// RestartPoints are the restart points in file order.
 	RestartPoints []RestartPoint
+	// RestartAreas are the restart areas in file order: inside one, the
+	// point is the area's for the race, not the map tile's.
+	RestartAreas []restart.Area
 	// HTMLDir is the datapack's html directory (data/html, the sibling of
 	// the XML directory), whose pages are read on demand with
 	// LoadPageBypasses; empty for a datapack not read by Load.
@@ -156,7 +161,7 @@ func Load(xmlDir string) (*Datapack, error) {
 	if err != nil {
 		return nil, err
 	}
-	restarts, err := LoadRestartPoints(filepath.Join(xmlDir, "restartPointAreas.xml"))
+	restarts, restartAreas, err := LoadRestartPoints(filepath.Join(xmlDir, "restartPointAreas.xml"))
 	if err != nil {
 		return nil, err
 	}
@@ -164,7 +169,7 @@ func Load(xmlDir string) (*Datapack, error) {
 		NPCs: npcs, Spawnlist: spawns, Teleports: teleports, InstantTeleports: instant, BuyLists: buyLists,
 		Items: items.Items, EtcItems: items.Etc, Prices: items.Prices, Names: items.Names, Infos: items.Infos, Stackable: items.Stackable, Herbs: items.Herbs, Grades: items.Grades,
 		Skills: skills, Recipes: recipes, ArmorSets: armorSets, Hennas: hennas, HealSps: healSps, WaterZones: water, Zones: zones,
-		Classes: classes, Multisells: multisells, RestartPoints: restarts,
+		Classes: classes, Multisells: multisells, RestartPoints: restarts, RestartAreas: restartAreas,
 		HTMLDir: filepath.Join(xmlDir, "..", "html"),
 	}, nil
 }

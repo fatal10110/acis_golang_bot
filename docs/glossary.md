@@ -113,7 +113,8 @@ player of each class becomes a hero.
 **Private store.** A shop a player sets up by sitting down in town, selling (or buying) items at
 their own prices.
 
-**Scroll of Escape.** An item that teleports its user to the nearest town.
+**Scroll of Escape.** An item that teleports its user to the town of the restart region they stand in, which is not always
+the nearest town.
 
 **Seven Signs.** A server-wide two-week competition between two sides, Dawn and Dusk. Members
 collect seal stones, and the winning side's members get access to special shops.

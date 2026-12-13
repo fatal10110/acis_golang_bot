@@ -134,20 +134,20 @@ func (b *Brain) postScrollSale(now time.Time) bool {
 }
 
 // saleTown is the town a supply trip takes the carried sale scrolls to
-// (#920), the zero point for the trip's own town: the town nearest where
-// the bot stands or heads (nearestTown, the one walkHome reaches). It is
-// another town of the board only when no workshop of the own town may buy
-// any of them (saleOwners) and a workshop of that town may buy one whose
-// price is over the gatekeepers' fare there (townFare, within
-// Travel.MaxPrice), a fare the adena past the gear floor pays: the
+// (#920), the zero point for the trip's own town: the town the trip starts
+// at (tripStart: where the bot's Scroll of Escape lands, else the town it
+// walks to). It is another town of the board only when no workshop of the
+// own town may buy any of them (saleOwners) and a workshop of that town
+// may buy one whose price is over the gatekeepers' fare there (townFare,
+// within Travel.MaxPrice), a fare the adena past the gear floor pays: the
 // cheapest such fare. A bot with karma takes no gatekeeper. The carried
 // items a customer sale may post (saleItems, DH6) count the same way: a
-// town takes one whose buyers there (itemBuyers: a customer in any town,
-// a workshop of that town) offer more than both the fare and what a
-// merchant pays for it (merchantPays), the post's own floor. The sale adds
-// no trip of its own but a found one's (demandFound, causeSale):
-// ruleSupply asks otherwise only for a trip a restock or the load started,
-// so a scroll is never what sends the bot to town, and once there the post
+// town takes one whose buyers there (itemBuyers: a customer in any town, a
+// workshop of that town) offer more than both the fare and what a merchant
+// pays for it (merchantPays), the post's own floor. The sale adds no trip
+// of its own but a found one's (demandFound, causeSale): ruleSupply asks
+// otherwise only for a trip a restock or the load started, so a scroll is
+// never what sends the bot to town, and once there the post
 // (postScrollSale, postItemSale) holds it only when some buyer of that
 // town may buy it.
 func (b *Brain) saleTown(now time.Time) Point {
@@ -162,7 +162,7 @@ func (b *Brain) saleTown(now time.Time) Point {
 	if b.itemSaleOn() {
 		items = b.saleItems()
 	}
-	near := b.nearestTown(b.world.Self.move.to)
+	near := b.tripStart()
 	if len(scrolls)+len(items) == 0 || near == nil {
 		return Point{}
 	}

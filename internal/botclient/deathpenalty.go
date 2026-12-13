@@ -108,11 +108,11 @@ func (b *Brain) penaltyTrip() bool {
 }
 
 // soldInTown reports whether a merchant spawned within Shop.Reach of the
-// town nearest where the bot stands or heads sells item: the town a supply
-// trip walks to (walkHome), where its shop errand looks for one
-// (startShop).
+// town a supply trip planned now starts at (tripStart: where the bot's
+// Scroll of Escape lands, else the town it walks to) sells item: the
+// trip's shop errand looks for one there (startShop).
 func (b *Brain) soldInTown(item int32) bool {
-	t := b.nearestTown(b.world.Self.move.to)
+	t := b.tripStart()
 	return t != nil && b.soldWithin(item, *t)
 }
 
