@@ -67,6 +67,15 @@ jobs:
       - name: Test
         run: .github/scripts/gotest.sh -race -timeout 10m ./...
 
+      # The cost of one step of the brain: a decision, an event batch and a
+      # send (docs/composition.md section 8, ME4). The numbers are read in this
+      # log and gate nothing; the step fails only on a benchmark that breaks.
+      # Without -race, which would distort them, and without gotest.sh, which
+      # drops the output of what passes. It stays above the cache clean-up, so
+      # its build entries are kept.
+      - name: Benchmarks
+        run: go test -run '^$' -bench '^BenchmarkStep' -benchmem -timeout 5m ./internal/botclient
+
       # Go skips writing an output it already holds byte for byte, so an
       # action entry written this run can name an output file left backdated;
       # keep the output of every kept entry before dropping the rest.
