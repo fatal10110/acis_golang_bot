@@ -125,6 +125,7 @@ func swarmParties(off bool, policy botparty.Policy, bots []botregistry.Organized
 	}
 	return botregistry.NewOrganizer(botregistry.OrganizerConfig{
 		Bots: bots, Policy: policy, Clock: clock, Metrics: reg, Log: log, Demand: demand,
+		PresetTraits: traitsOf(presets),
 	})
 }
 

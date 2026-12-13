@@ -29,7 +29,7 @@ func (s *Supervisor) candidates() []botparty.Candidate {
 			continue
 		}
 		st.party.poll()
-		c := partyCandidate(b.Account, b.Preset, st.bot.Status(), &st.party)
+		c := partyCandidateOf(s.cfg.PresetTraits, b.Account, b.Preset, st.bot.Status(), &st.party)
 		c.Character = cmp.Or(c.Character, b.Name)
 		c.Mode, c.Group, c.Lead = b.PartyMode, b.PartyGroup, b.PartyLead
 		out = append(out, c)

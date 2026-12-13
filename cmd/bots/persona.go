@@ -33,8 +33,8 @@ type preset struct {
 	parts []part
 }
 
-// part is one feature of a preset: what it sets on the persona and which of
-// the shared pieces it points the bot at.
+// part is one feature of a preset: what it sets on the persona and the brain
+// config and which of the shared pieces it points the bot at.
 type part struct {
 	name  string
 	apply func(cfg *botclient.BrainConfig, s shared)
@@ -89,6 +89,12 @@ var (
 			cfg.Persona.Workshop.Budget = s.workshopBudget
 		}
 	}}
+	// healer seats the bots as their party's healer and has them play the
+	// Support role (preset.traits); in no party, one on a healer row farms by
+	// the wider solo margin (botclient.BrainConfig.SeatsHealer).
+	healer = part{name: "healer", apply: func(cfg *botclient.BrainConfig, _ shared) {
+		*cfg.SeatsHealer = true
+	}}
 	// sevenSigns gives the bots Seven Signs member mode (-sevensigns-members),
 	// off without it.
 	sevenSigns = part{name: "sevenSigns", apply: func(cfg *botclient.BrainConfig, s shared) {
@@ -117,7 +123,7 @@ var presets = []preset{
 	profile(preset{
 		name: "support", help: "party support that farms the datapack's spots",
 		persona: botclient.DefaultPersona,
-	}, farms, walks, clanMember, projects),
+	}, healer, farms, walks, clanMember, projects),
 	profile(preset{
 		name: "town", help: "idles in town and runs errands (merchants, trainer, Newbie Helper, gatekeeper hops) for 10-20 minutes, then farms the datapack's spots for 30-60 (needs -datapack)",
 		datapack: true, persona: botclient.TownPersona,
@@ -287,6 +293,8 @@ type shared struct {
 func (p preset) brain(s shared) botclient.BrainConfig {
 	cfg := botclient.BrainConfig{Persona: p.persona(), Travel: s.travel, Market: s.stores, CraftBoard: s.board, Ground: s.ground, Raises: s.raises, Challenges: s.challenges}
 	cfg.Persona.ServitorLines = s.servitorLines
+	// Filled for every preset, so no brain reads its preset's name for it.
+	cfg.SeatsHealer = new(bool)
 	for _, x := range p.parts {
 		x.apply(&cfg, s)
 	}

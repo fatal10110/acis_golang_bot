@@ -202,7 +202,7 @@ func (s *Supervisor) partyBot(account string) PartyBot {
 // weight is what account's bot of preset weighs in its snapshot v by the
 // party policy's Weights (#1008): 0 is never in a bot party.
 func (s *Supervisor) weight(account, preset string, v botclient.Status) float64 {
-	c := partyCandidate(account, preset, v, &partyLink{})
+	c := partyCandidateOf(s.cfg.PresetTraits, account, preset, v, &partyLink{})
 	return s.cfg.Party.Weights.Of(&c)
 }
 
@@ -215,8 +215,8 @@ func playsParty(account, preset string, v botclient.Status) bool {
 
 // leads reports account's bot of preset, in its snapshot v, Damage: the
 // role that leads an auto party (#1008).
-func leads(account, preset string, v botclient.Status) bool {
-	c := partyCandidate(account, preset, v, &partyLink{})
+func (s *Supervisor) leads(account, preset string, v botclient.Status) bool {
+	c := partyCandidateOf(s.cfg.PresetTraits, account, preset, v, &partyLink{})
 	return c.Role() == botparty.RoleDamage
 }
 
@@ -335,7 +335,7 @@ func (s *Supervisor) formable(account string, isLeader, pin bool) (botparty.Memb
 		return botparty.Member{}, fmt.Errorf("%w: %s: %w", ErrPartyRefused, account, botclient.ErrNoPartyFeature)
 	case s.weight(account, b.Preset, v) <= 0:
 		return refuse(fmt.Sprintf("plays %q, which the party weights put at 0", b.Preset))
-	case !pin && isLeader && !leads(account, b.Preset, v):
+	case !pin && isLeader && !s.leads(account, b.Preset, v):
 		return refuse("is no Damage bot to lead an auto party")
 	case v.Whispered:
 		return refuse("follows a whispered order")

@@ -139,6 +139,10 @@ type Config struct {
 	// crafter and workshop presets); nil, or an empty list, is any class.
 	// A new bot of such a preset with no class takes the first one.
 	PresetClasses func(name string) []int32
+	// PresetTraits gives the party traits of a bot of a preset
+	// (composition.md, "TR1"), read on the supervisor goroutine; nil takes
+	// those of the preset's name, the support and workshop presets'.
+	PresetTraits func(name string) Traits
 	// Rand draws new bots' classes and appearances; nil is seeded at
 	// random.
 	Rand *rand.Rand
