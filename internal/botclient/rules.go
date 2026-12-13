@@ -1137,6 +1137,9 @@ func (b *Brain) ruleRest(now time.Time) (Action, bool) {
 	}
 	sitMP, standMP := b.restLevels(&bd, now, false)
 	lowHP, lowMP := below(s.HP, s.MaxHP, p.SitHP), below(s.MP, s.MaxMP, sitMP)
+	// The leader standing is no reason to stand with MP this low, whether or
+	// not it holds a rest below.
+	underSitMP := lowMP
 	// Judged only where low MP would start a rest or join one for HP: a rest
 	// for MP, or one another rule started (restFor 0), keeps its MP.
 	if lowMP && (!b.resting || b.restFor == restHP) && (b.winsByPlainHit(&bd, now) || b.partyCarries(&bd, now)) {
@@ -1161,7 +1164,7 @@ func (b *Brain) ruleRest(now time.Time) (Action, bool) {
 		hold := c&restHP != 0 && below(s.HP, s.MaxHP, p.StandHP) ||
 			c&restMP != 0 && below(s.MP, s.MaxMP, standMP)
 		stay := hold && (lowHP || lowMP || !b.leaderEngaged(now))
-		if stay && !lowHP && !lowMP && c&restKept == 0 && b.leaderStands() {
+		if stay && !lowHP && !underSitMP && c&restKept == 0 && b.leaderStands() {
 			b.restFor, b.stoodWithLeader, stay = restLeft, now, false
 		}
 		if stay {

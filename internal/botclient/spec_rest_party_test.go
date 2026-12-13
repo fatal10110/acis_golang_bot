@@ -198,8 +198,9 @@ func TestSpecRestPartyMember(t *testing.T) {
 
 // Features: rest, bot party.
 //
-// Having stood with its leader, a member takes no MP rest for restGap; an HP
-// rest it still takes, and MP holds it in none.
+// Having stood with its leader, a member takes no MP rest for restGap. An HP
+// rest it still takes; with MP under its sit level it stands from it at
+// StandHP, not with the leader, and no new gap starts.
 func TestSpecRestPartyGap(t *testing.T) {
 	for _, tc := range []struct {
 		name     string
@@ -219,15 +220,21 @@ func TestSpecRestPartyGap(t *testing.T) {
 			s.sits()
 			s.feed(leaderPosture(botclient.WaitStanding), vitals(100, 20))
 			s.stands()
+			stood := s.now
 			s.feed(vitals(100, 19))
 			if tc.hpInside {
 				s.feed(vitals(39, 19))
 				s.sits()
+				// The leader stands all the while.
 				s.feed(vitals(40, 5))
+				s.keepsPosture(10 * time.Second)
+				s.feed(vitals(89, 5))
+				s.keepsPosture(time.Second)
+				s.feed(vitals(90, 5))
 				s.stands()
-				return
 			}
-			if s.says(tc.for_-2*time.Second, sitToggle) {
+			// The gap still runs from the stand with the leader.
+			if s.says(stood.Add(tc.for_-2*time.Second).Sub(s.now), sitToggle) {
 				t.Fatalf("a sit within %s of standing with the leader", tc.for_)
 			}
 			s.want(5*time.Second, "rest", sitToggle)
