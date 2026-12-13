@@ -24,9 +24,9 @@ const (
 // reserve at least; and stands at stand. priced is set by the decision that
 // starts a rest of the rule's own, the one that asks what the next kills
 // (neededStandMP) or a buffer's next rebuff (rebuffStandMP) take: there stand
-// is what to keep in restStand, 0 for the build's level. Otherwise stand is the level the rest under way was started
-// with, and the build's for one that kept none, among them one another rule
-// started (the craft steps).
+// is what to keep in restStand, 0 for the build's level. Otherwise stand is the
+// level the rest under way was started with, and the build's for one that kept
+// none, among them one another rule started (the craft steps).
 func (b *Brain) restLevels(bd *Build, now time.Time, priced bool) (sit, stand int) {
 	p := bd.Thresholds
 	sit = p.SitMP
