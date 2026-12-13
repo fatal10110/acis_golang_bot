@@ -61,10 +61,10 @@ ranks the free candidates by a weight instead of a preset filter. A candidate we
 weight times its role's factor (`Policy.Weights`, `botparty/weights.go`): the role is healer (a
 `support` bot with the [healer flag](#healer)), Support (any other `support` bot) or Damage (every
 other preset). The weights are the `-party-weights` flag and the `party_weights` panel setting (D6,
-applies on the next pass): space- or comma-separated `preset=weight` entries (`crafter`, `farmer`,
+applies on the next pass): space- or comma-separated `preset=weight` entries (`crafter`, `farmer`, `hunter`,
 `merchant`, `pvp`, `support`, `town`, `workshop`; 0 to 100; a preset left out weighs 0) and
 optional `role:damage`, `role:healer`, `role:support` factors (0 to 100; 1 when left out). The
-default is `farmer=1 merchant=1 pvp=1 support=1 workshop=1`: `town` and `crafter` weigh 0, and equal
+default is `farmer=1 merchant=1 pvp=1 support=1 workshop=1`: `town`, `crafter` and `hunter` weigh 0, and equal
 weights keep the level order below, so a pool of farmers and supports groups as before. A candidate
 that weighs 0 is never grouped (nor pinned, nor formed on the panel), and the next pass drops such
 a member and breaks an auto party it leads (`leader ineligible`). Among the others the heavier
