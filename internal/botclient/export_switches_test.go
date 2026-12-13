@@ -14,3 +14,10 @@ func FixtureProjectTravel() *TravelMap {
 
 // ProjectScroll is the scroll of FixtureProjectTravel's margin recipe.
 const ProjectScroll = projScroll
+
+// SetCraftRecipes gives m the recipes of the hunt tests (HuntTravel): the
+// plate of HuntOre. It returns their ids, for a crafter's book.
+func SetCraftRecipes(m *TravelMap) []int32 {
+	m.recipes, m.craftItems = huntRecipes, indexCraftItems(huntRecipes)
+	return []int32{huntPlateRcp}
+}

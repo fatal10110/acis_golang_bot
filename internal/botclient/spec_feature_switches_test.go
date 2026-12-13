@@ -275,6 +275,74 @@ func opensStore(t *testing.T, cfg botclient.BrainConfig) bool {
 	return false
 }
 
+// crafter is a crafter's persona with a craft board and the recipes.
+func crafter(t *testing.T) botclient.BrainConfig {
+	t.Helper()
+	cfg := specConfig()
+	cfg.Persona.Crafter.CheckEvery = 5 * time.Minute
+	cfg.Travel, cfg.CraftBoard = botclient.HuntTravel(), botclient.NewCraftBoard()
+	return cfg
+}
+
+// enteredCrafter is a spec of cfg that entered as a dwarf of a clan.
+func enteredCrafter(t *testing.T, cfg botclient.BrainConfig) *spec {
+	t.Helper()
+	s := newSpec(t, cfg)
+	self := me(botclient.DwarvenFighterID, 20, 0)
+	self.ClanID = sessionClanID
+	s.enter(self)
+	return s
+}
+
+// opensBook reports whether the crafter's cycle starts: its first check
+// asks for the dwarven page of the recipe book it does not know yet.
+func opensBook(t *testing.T, cfg botclient.BrainConfig) bool {
+	t.Helper()
+	for _, f := range enteredCrafter(t, cfg).played(time.Minute) {
+		if f.Rule == "craft" && bytes.Equal(f.Frame, botwire.EncodeRequestRecipeBookOpen(true)) {
+			return true
+		}
+	}
+	return false
+}
+
+func reportsCrafter(t *testing.T, cfg botclient.BrainConfig) bool {
+	t.Helper()
+	return enteredCrafter(t, cfg).d.Bot().Status().Crafter != nil
+}
+
+// clanDepositor is penalized's farmer as a clan member, with a crafter of its clan
+// on the board and a warehouse keeper in its town.
+func clanDepositor(t *testing.T) botclient.BrainConfig {
+	t.Helper()
+	cfg := penalized(t)
+	cfg.Persona.ClanMember = true
+	book := botclient.SetCraftRecipes(cfg.Travel)
+	botclient.AddKeeper(cfg.Travel, gludioGK)
+	cfg.CraftBoard = botclient.NewCraftBoard()
+	cfg.CraftBoard.Publish(sessionClanID, botclient.CrafterEntry{Bot: strangerID, Name: "crafter", Recipes: book})
+	return cfg
+}
+
+// depositsForClan reports whether the member, its supply trip landed in town
+// with a material of its crafter's recipe, goes to the keeper.
+func depositsForClan(t *testing.T, cfg botclient.BrainConfig) bool {
+	t.Helper()
+	const keeper int32 = 0x20000041
+	s := newSpec(t, cfg)
+	self := me(0, 10, 0)
+	self.Pos, self.MaxLoad, self.ClanID = turek, 100000, sessionClanID
+	s.enter(self, itemGained(0x30000002, 57, 100000), itemGained(scrollEscapeObj, scrollEscape, 1),
+		itemGained(0x30000041, botclient.HuntOre, 10), botclient.EtcStatusUpdate{DeathPenalty: 1})
+	s.until(time.Minute, botwire.ClientUseItem{})
+	s.feed(botclient.TeleportToLocation{ObjectID: selfID, Pos: gludioSpawn},
+		botclient.NPCInfo{ObjectID: keeper, NPCID: botclient.KeeperNPC, Pos: gludioGK})
+	return s.does(2*time.Minute, func(rule string, p botwire.ClientPacket) bool {
+		talk, ok := p.(botwire.ClientAction)
+		return ok && rule == "warehouse" && talk.ObjectID == keeper
+	})
+}
+
 // TestSpecSwitchFeatureOff: with a feature in the set the bot does the thing,
 // with the NPC in sight and the need present; with it out of the set it does
 // not.
@@ -315,6 +383,9 @@ func TestSpecSwitchFeatureOff(t *testing.T) {
 		{name: "a duel challenge", off: botclient.FeatureDuels, config: duelist, does: takesDuel},
 		{name: "a spoil", off: botclient.FeatureSpoil, config: spoiling, does: spoils},
 		{name: "a private store", off: botclient.FeatureStore, config: storeOpening.config, does: opensStore},
+		{name: "a crafter's cycle", off: botclient.FeatureCrafting, config: crafter, does: opensBook},
+		{name: "a crafter's status", off: botclient.FeatureCrafting, config: crafter, does: reportsCrafter},
+		{name: "a clan member's deposit", off: botclient.FeatureClanMember, config: clanDepositor, does: depositsForClan},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
