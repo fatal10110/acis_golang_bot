@@ -2,6 +2,7 @@ package botclient
 
 import (
 	"bytes"
+	"context"
 	"fmt"
 	"log/slog"
 	"strings"
@@ -82,6 +83,28 @@ func TestMeter(t *testing.T) {
 	}
 }
 
+// runBotFrozen is runBot with the time frozen while a session is live: the
+// brain's timers fire there, but only the server's script moves the clock.
+func runBotFrozen(ctx context.Context, b *Bot, clock *fakeClock) error {
+	errc := make(chan error, 1)
+	go func() { errc <- b.Run(ctx) }()
+	for {
+		select {
+		case err := <-errc:
+			return err
+		case <-clock.armed:
+			b.mu.Lock()
+			playing := b.inSession
+			b.mu.Unlock()
+			if playing && ctx.Err() == nil {
+				clock.advanceWithin(0)
+			} else {
+				clock.advanceToNext()
+			}
+		}
+	}
+}
+
 // TestMeterSessionLine: each session reports its figures once as it ends,
 // with its time in the world on the bot's clock.
 func TestMeterSessionLine(t *testing.T) {
@@ -91,10 +114,22 @@ func TestMeterSessionLine(t *testing.T) {
 	}
 	n := &fakeNet{games: []gameScript{played}, cancelAt: 2}
 	b, clock, ctx := startBot(t, true, n)
-	n.games[0].lag = func(<-chan struct{}) { clock.Advance(90 * time.Second) }
+	// The reader holds its events until the brain's timers have fired many
+	// times, then moves the clock 90 s: that is all of the session's time,
+	// however often the timers fire.
+	n.games[0].lag = func(closed <-chan struct{}) {
+		from := -1
+		clock.waitFor(closed, func(_ time.Time, fires int) bool {
+			if from < 0 {
+				from = fires
+			}
+			return fires-from >= 100
+		})
+		clock.Advance(90 * time.Second)
+	}
 	var buf bytes.Buffer
 	b.log = slog.New(slog.NewTextHandler(&buf, nil))
-	if err := runBot(ctx, b, clock); err != nil {
+	if err := runBotFrozen(ctx, b, clock); err != nil {
 		t.Fatalf("Run = %v", err)
 	}
 	var lines []string
@@ -106,15 +141,13 @@ func TestMeterSessionLine(t *testing.T) {
 	if len(lines) != 2 {
 		t.Fatalf("%d meter lines, want one per session: %q", len(lines), lines)
 	}
-	// The reader advances the clock 90 s in the session; the brain's own
-	// timers may add to it.
 	var seconds, deaths, entered, exp, adena int
 	_, fields, _ := strings.Cut(lines[0], `msg="session meter" `)
 	if _, err := fmt.Sscanf(fields, "played_s=%d deaths=%d entry_deaths=%d exp=%d adena=%d",
 		&seconds, &deaths, &entered, &exp, &adena); err != nil {
 		t.Fatalf("line %q: %v", lines[0], err)
 	}
-	if seconds < 90 || seconds >= 180 || deaths != 0 || entered != 0 || exp != 0 || adena != 700 {
+	if seconds != 90 || deaths != 0 || entered != 0 || exp != 0 || adena != 700 {
 		t.Errorf("first session's line = %q, want 90 s played and adena 700", lines[0])
 	}
 }
