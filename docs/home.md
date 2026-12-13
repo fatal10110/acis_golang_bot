@@ -183,7 +183,7 @@ GOMEMLIMIT=1GiB bots swarm \
   Design section 6), off by default; past 64 MiB the file becomes `<file>.1` and a new one
   starts, so it stays under 128 MiB. It holds no account or character name and no chat text.
   `bots ui` takes it too.
-- Each session that ends logs one `session meter` line (stderr, so keep it: section 8), with the
+- Each session that ends logs one `session meter` line (stderr, so keep it: section 7), with the
   account, `played_s` (bot-seconds in the world), `deaths`, `entry_deaths` (entered dead), `exp`
   (net) and `adena` earned. The figures come from the server's packets and no brain
   (`internal/botclient/meter.go`, which states adena's known error). A session still running, or a
