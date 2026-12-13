@@ -169,6 +169,15 @@ func (b *Brain) ruleHandover(now time.Time) (Action, bool) {
 		return Action{}, false
 	}
 	e, ok := b.boardHandover(h.id, now)
+	if !ok && !h.failed && h.handed == 0 {
+		// The board dropped it with no trade. A failed request is recorded
+		// already, and a handed scroll's entry ends this way.
+		step := stepPost
+		if !h.sent.IsZero() {
+			step = stepRequest
+		}
+		b.giveUp(h.customerErrand(), step, reasonTimeout, now)
+	}
 	if !ok || e.customer != b.world.Self.ObjectID || !b.handoverStands(e) {
 		b.dropHandover("expired")
 		return Action{}, false
@@ -186,7 +195,7 @@ func (b *Brain) ruleHandover(now time.Time) (Action, bool) {
 		if now.Sub(h.sent) < tradeRequestTimeout {
 			return Action{}, true
 		}
-		h.failed = true
+		b.handoverFailed(stepRequest, reasonUnanswered, now)
 		return Action{}, false
 	}
 	o := b.world.Objects[e.crafter]
@@ -205,8 +214,44 @@ func (b *Brain) ruleHandover(now time.Time) (Action, bool) {
 	case walkArrived:
 		return tradeRequestAction(e.crafter), true
 	}
-	h.failed = true
+	b.handoverFailed(stepWalk, reasonUnreachable, now)
 	return Action{}, false
+}
+
+// customerErrand is what the customer's hand-over is recorded as when it
+// gives up.
+func (h *handoverRun) customerErrand() errandID {
+	switch {
+	case h.rows != nil:
+		return errandCraftHandover
+	case h.sells:
+		return errandItemSale
+	case h.sale != 0:
+		return errandScrollSale
+	}
+	return errandHandover
+}
+
+// claimErrand is what the claimed hand-over is recorded as when it gives up.
+func (h *handoverRun) claimErrand() errandID {
+	switch {
+	case h.takes != nil:
+		return errandCraftHandover
+	case h.buys:
+		return errandItemSale
+	case h.pays > 0:
+		return errandScrollSale
+	}
+	return errandHandover
+}
+
+// handoverFailed ends the customer's one trade request without a trade,
+// recording the give-up the first time.
+func (b *Brain) handoverFailed(step errandStep, why giveUpReason, now time.Time) {
+	if h := &b.hand; !h.failed {
+		b.giveUp(h.customerErrand(), step, why, now)
+		h.failed = true
+	}
 }
 
 // handoverStands reports whether the customer's hand-over e still stands
@@ -290,6 +335,9 @@ func (b *Brain) claimLive(now time.Time) bool {
 		return true
 	}
 	b.cfg.log.Info("recipe hand-over claim over", "id", c.claim, "traded", c.traded)
+	if !c.traded {
+		b.giveUp(c.claimErrand(), stepClaim, reasonTimeout, now)
+	}
 	b.forgetClaim()
 	return false
 }
@@ -547,13 +595,16 @@ func (b *Brain) handoverEvent(ev Event, now time.Time) {
 		crafter, ok := b.handoverTrade(now)
 		if !ok {
 			if h.id != 0 && !h.sent.IsZero() && h.handed == 0 {
+				if !e.Success {
+					b.handoverFailed(stepRequest, reasonUnsettled, now)
+				}
 				h.failed = true
 			}
 			return
 		}
 		if !e.Success {
 			if !crafter {
-				h.failed = true
+				b.handoverFailed(stepRequest, reasonUnsettled, now)
 			}
 			return
 		}
@@ -593,7 +644,7 @@ func (b *Brain) handoverEvent(ev Event, now time.Time) {
 		b.cfg.log.Info("recipe hand-over scroll handed", "id", h.id, "recipe", h.handed)
 	case SystemMessage:
 		if h.id != 0 && !h.sent.IsZero() && !b.world.Trade.Open() && h.handed == 0 && tradeRequestRefusals[e.ID] {
-			h.failed = true
+			b.handoverFailed(stepRequest, reasonRefused, now)
 		}
 	}
 }
