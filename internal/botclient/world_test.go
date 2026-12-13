@@ -4,6 +4,8 @@ import (
 	"testing"
 	"time"
 	"unsafe"
+
+	"github.com/fatal10110/acis_golang/shared/opcode"
 )
 
 var t0 = time.Date(2026, 11, 16, 12, 0, 0, 0, time.UTC)
@@ -335,9 +337,9 @@ func TestNewWorldReplaysBurst(t *testing.T) {
 		Name: "bot7", ObjectID: selfID, X: ui.Pos.X, Y: ui.Pos.Y, Z: ui.Pos.Z,
 		Burst: [][]byte{
 			npcInfoPacket(npc, 130, 40, 1.5),
-			{opGameCharSelectInfo, 1},
+			{opcode.GameServerCharSelectInfo, 1},
 			charInfoPacket(pc, 120, 80, 1.3, 0),
-			packet(opGameChangeWaitType, selfID, 0, ui.Pos.X, ui.Pos.Y, ui.Pos.Z),
+			packet(opcode.GameServerChangeWaitType, selfID, 0, ui.Pos.X, ui.Pos.Y, ui.Pos.Z),
 		},
 		UserInfo: userInfoPacket(ui, 120, 80, 1.3),
 	}
@@ -354,9 +356,9 @@ func TestNewWorldReplaysBurst(t *testing.T) {
 	}
 
 	// A malformed frame is skipped and counted; the rest still applies.
-	self.Burst = append([][]byte{packet(opGameDie, selfID)}, self.Burst...)
+	self.Burst = append([][]byte{packet(opcode.GameServerDie, selfID)}, self.Burst...)
 	w, skips = NewWorld(self, t0)
-	if s, ok := skips[opcodeKey{op: opGameDie}]; len(skips) != 1 || !ok || s.count != 1 || s.length != 5 {
+	if s, ok := skips[opcodeKey{op: opcode.GameServerDie}]; len(skips) != 1 || !ok || s.count != 1 || s.length != 5 {
 		t.Fatalf("malformed burst frame: skips = %v, want one Die of 5 bytes", skips)
 	}
 	if len(w.Objects) != 2 || w.Self.HP != ui.HP {

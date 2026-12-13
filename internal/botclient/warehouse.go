@@ -5,6 +5,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/fatal10110/acis_golang/shared/opcode"
 	"github.com/fatal10110/acis_golang_bot/internal/botwire"
 )
 
@@ -647,7 +648,7 @@ func (b *Brain) warehouseRequest(now time.Time) (Action, bool) {
 			return Action{}, false
 		}
 		e.rows = rows
-		return Action{kind: actWarehouseWithdraw, payload: botwire.EncodeWarehouseRequest(opGameSendWareHouseWithdrawList, rows), object: e.v.obj}, true
+		return Action{kind: actWarehouseWithdraw, payload: botwire.EncodeWarehouseRequest(opcode.GameClientSendWarehouseWithdraw, rows), object: e.v.obj}, true
 	}
 	rows, o, msg := b.depositRows(stock)
 	if o != WarehouseNone {
@@ -656,7 +657,7 @@ func (b *Brain) warehouseRequest(now time.Time) (Action, bool) {
 		return Action{}, false
 	}
 	e.rows = rows
-	return Action{kind: actWarehouseDeposit, payload: botwire.EncodeWarehouseRequest(opGameSendWareHouseDepositList, rows), object: e.v.obj}, true
+	return Action{kind: actWarehouseDeposit, payload: botwire.EncodeWarehouseRequest(opcode.GameClientSendWarehouseDeposit, rows), object: e.v.obj}, true
 }
 
 // whStock is an item a request may pick rows from.

@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 
+	"github.com/fatal10110/acis_golang/shared/opcode"
 	"github.com/fatal10110/acis_golang/shared/wire"
 )
 
@@ -14,134 +15,134 @@ var ErrTrailingBytes = errors.New("trailing bytes")
 // drops frames of every other opcode. A decoder copies every field out of
 // the frame and leaves error checks to DecodeEvent.
 var eventDecoders = [256]func(*wire.Reader) Event{
-	OpGameMoveToLocation:     decodeMoveToLocation,
-	OpGameDeleteObject:       decodeDeleteObject,
-	OpGameServerClose:        func(*wire.Reader) Event { return ServerClose{} },
-	OpGameTeleportToLocation: decodeTeleportToLocation,
-	OpGameStopMove:           decodeStopMove,
-	OpGameValidateLocation:   decodeValidateLocation,
-	OpGameLeaveWorld:         func(*wire.Reader) Event { return LeaveWorld{} },
+	opcode.GameServerMoveToLocation:     decodeMoveToLocation,
+	opcode.GameServerDeleteObject:       decodeDeleteObject,
+	opcode.GameServerServerClose:        func(*wire.Reader) Event { return ServerClose{} },
+	opcode.GameServerTeleportToLocation: decodeTeleportToLocation,
+	opcode.GameServerStopMove:           decodeStopMove,
+	opcode.GameServerValidateLocation:   decodeValidateLocation,
+	opcode.GameServerLeaveWorld:         func(*wire.Reader) Event { return LeaveWorld{} },
 
-	OpGameUserInfo:         decodeUserInfoEvent,
-	OpGameStatusUpdate:     decodeStatusUpdate,
-	OpGameCharInfo:         decodeCharInfo,
-	OpGameNPCInfo:          decodeNPCInfo,
-	OpGameMoveToPawn:       decodeMoveToPawn,
-	OpGameDie:              decodeDie,
-	OpGameRevive:           func(r *wire.Reader) Event { return Revive{ObjectID: r.ReadInt32()} },
-	OpGameMyTargetSelected: decodeMyTargetSelected,
-	OpGameTargetUnselected: decodeTargetUnselected,
-	OpGameSystemMessage:    decodeSystemMessage,
-	OpGameActionFailed:     func(*wire.Reader) Event { return ActionFailed{} },
-	OpGameCreatureSay:      decodeCreatureSay,
-	OpGameChangeWaitType:   decodeChangeWaitType,
-	OpGameAutoAttackStart:  func(r *wire.Reader) Event { return AutoAttackStart{ObjectID: r.ReadInt32()} },
-	OpGameAutoAttackStop:   func(r *wire.Reader) Event { return AutoAttackStop{ObjectID: r.ReadInt32()} },
-	OpGameDoorInfo:         decodeDoorInfo,
-	OpGameDoorStatusUpdate: decodeDoorStatusUpdate,
+	opcode.GameServerUserInfo:         decodeUserInfoEvent,
+	opcode.GameServerStatusUpdate:     decodeStatusUpdate,
+	opcode.GameServerCharInfo:         decodeCharInfo,
+	opcode.GameServerNPCInfo:          decodeNPCInfo,
+	opcode.GameServerMoveToPawn:       decodeMoveToPawn,
+	opcode.GameServerDie:              decodeDie,
+	opcode.GameServerRevive:           func(r *wire.Reader) Event { return Revive{ObjectID: r.ReadInt32()} },
+	opcode.GameServerMyTargetSelected: decodeMyTargetSelected,
+	opcode.GameServerTargetUnselected: decodeTargetUnselected,
+	opcode.GameServerSystemMessage:    decodeSystemMessage,
+	opcode.GameServerActionFailed:     func(*wire.Reader) Event { return ActionFailed{} },
+	opcode.GameServerCreatureSay:      decodeCreatureSay,
+	opcode.GameServerChangeWaitType:   decodeChangeWaitType,
+	opcode.GameServerAutoAttackStart:  func(r *wire.Reader) Event { return AutoAttackStart{ObjectID: r.ReadInt32()} },
+	opcode.GameServerAutoAttackStop:   func(r *wire.Reader) Event { return AutoAttackStop{ObjectID: r.ReadInt32()} },
+	opcode.GameServerDoorInfo:         decodeDoorInfo,
+	opcode.GameServerDoorStatusUpdate: decodeDoorStatusUpdate,
 
-	OpGameAttack:                    decodeAttack,
-	OpGameMagicSkillUse:             decodeMagicSkillUse,
-	OpGameMagicSkillLaunched:        decodeMagicSkillLaunched,
-	OpGameMagicSkillCanceled:        func(r *wire.Reader) Event { return MagicSkillCanceled{CasterID: r.ReadInt32()} },
-	OpGameSkillList:                 decodeSkillList,
-	OpGameSkillCoolTime:             decodeSkillCoolTime,
-	OpGameRelationChanged:           decodeRelationChanged,
-	OpGameSiegeAttackerList:         decodeSiegeAttackerList,
-	OpGameSiegeDefenderList:         decodeSiegeDefenderList,
-	OpGameAbnormalStatusUpdate:      decodeAbnormalStatusUpdate,
-	OpGameEtcStatusUpdate:           decodeEtcStatusUpdate,
-	OpGamePartySpelled:              decodePartySpelled,
-	OpGameAskJoinParty:              decodeAskJoinParty,
-	OpGamePartyMatchList:            decodePartyMatchList,
-	OpGamePartyMatchDetail:          decodePartyMatchDetail,
-	OpGameConfirmDlg:                decodeConfirmDlg,
-	OpGameJoinParty:                 func(r *wire.Reader) Event { return JoinParty{Response: r.ReadInt32()} },
-	OpGamePartySmallWindowAll:       decodePartySmallWindowAll,
-	OpGamePartySmallWindowAdd:       decodePartySmallWindowAdd,
-	OpGamePartySmallWindowDeleteAll: func(*wire.Reader) Event { return PartySmallWindowDeleteAll{} },
-	OpGamePartySmallWindowDelete:    decodePartySmallWindowDelete,
-	OpGamePartySmallWindowUpdate:    func(r *wire.Reader) Event { return PartySmallWindowUpdate{Member: readPartyMember(r)} },
-	OpGamePartyMemberPosition:       decodePartyMemberPosition,
-	OpGameNpcHtmlMessage:            decodeNpcHtmlMessage,
-	OpGameAcquireSkillList:          decodeAcquireSkillList,
-	OpGameAcquireSkillInfo:          decodeAcquireSkillInfo,
-	OpGameAcquireSkillDone:          func(*wire.Reader) Event { return AcquireSkillDone{} },
-	OpGameBuyList:                   decodeBuyList,
-	OpGameSellList:                  decodeSellList,
-	OpGameMultiSellList:             decodeMultiSellList,
-	OpGameWarehouseDepositList:      decodeWarehouseDepositList,
-	OpGameWarehouseWithdrawList:     decodeWarehouseWithdrawList,
-	OpGameRecipeBookItemList:        decodeRecipeBookItemList,
-	OpGameRecipeItemMakeInfo:        decodeRecipeItemMakeInfo,
-	OpGameHennaEquipList:            decodeHennaEquipList,
-	OpGameHennaInfo:                 decodeHennaInfo,
-	OpGameChooseInventoryItem:       decodeChooseInventoryItem,
-	OpGameEnchantResult:             decodeEnchantResult,
+	opcode.GameServerAttack:                    decodeAttack,
+	opcode.GameServerMagicSkillUse:             decodeMagicSkillUse,
+	opcode.GameServerMagicSkillLaunched:        decodeMagicSkillLaunched,
+	opcode.GameServerMagicSkillCanceled:        func(r *wire.Reader) Event { return MagicSkillCanceled{CasterID: r.ReadInt32()} },
+	opcode.GameServerSkillList:                 decodeSkillList,
+	opcode.GameServerSkillCoolTime:             decodeSkillCoolTime,
+	opcode.GameServerRelationChanged:           decodeRelationChanged,
+	opcode.GameServerSiegeAttackerList:         decodeSiegeAttackerList,
+	opcode.GameServerSiegeDefenderList:         decodeSiegeDefenderList,
+	opcode.GameServerAbnormalStatusUpdate:      decodeAbnormalStatusUpdate,
+	opcode.GameServerEtcStatusUpdate:           decodeEtcStatusUpdate,
+	opcode.GameServerPartySpelled:              decodePartySpelled,
+	opcode.GameServerAskJoinParty:              decodeAskJoinParty,
+	opcode.GameServerPartyMatchList:            decodePartyMatchList,
+	opcode.GameServerPartyMatchDetail:          decodePartyMatchDetail,
+	opcode.GameServerConfirmDlg:                decodeConfirmDlg,
+	opcode.GameServerJoinParty:                 func(r *wire.Reader) Event { return JoinParty{Response: r.ReadInt32()} },
+	opcode.GameServerPartySmallWindowAll:       decodePartySmallWindowAll,
+	opcode.GameServerPartySmallWindowAdd:       decodePartySmallWindowAdd,
+	opcode.GameServerPartySmallWindowDeleteAll: func(*wire.Reader) Event { return PartySmallWindowDeleteAll{} },
+	opcode.GameServerPartySmallWindowDelete:    decodePartySmallWindowDelete,
+	opcode.GameServerPartySmallWindowUpdate:    func(r *wire.Reader) Event { return PartySmallWindowUpdate{Member: readPartyMember(r)} },
+	opcode.GameServerPartyMemberPosition:       decodePartyMemberPosition,
+	opcode.GameServerNpcHtmlMessage:            decodeNpcHtmlMessage,
+	opcode.GameServerAcquireSkillList:          decodeAcquireSkillList,
+	opcode.GameServerAcquireSkillInfo:          decodeAcquireSkillInfo,
+	opcode.GameServerAcquireSkillDone:          func(*wire.Reader) Event { return AcquireSkillDone{} },
+	opcode.GameServerBuyList:                   decodeBuyList,
+	opcode.GameServerSellList:                  decodeSellList,
+	opcode.GameServerMultiSellList:             decodeMultiSellList,
+	opcode.GameServerWarehouseDepositList:      decodeWarehouseDepositList,
+	opcode.GameServerWarehouseWithdrawList:     decodeWarehouseWithdrawList,
+	opcode.GameServerRecipeBookItemList:        decodeRecipeBookItemList,
+	opcode.GameServerRecipeItemMakeInfo:        decodeRecipeItemMakeInfo,
+	opcode.GameServerHennaEquipList:            decodeHennaEquipList,
+	opcode.GameServerHennaInfo:                 decodeHennaInfo,
+	opcode.GameServerChooseInventoryItem:       decodeChooseInventoryItem,
+	opcode.GameServerEnchantResult:             decodeEnchantResult,
 
-	OpGamePrivateStoreManageListSell: decodePrivateStoreManageListSell,
-	OpGamePrivateStoreListSell:       decodePrivateStoreListSell,
-	OpGamePrivateStoreMsgSell:        decodePrivateStoreMsgSell,
-	OpGamePrivateStoreManageListBuy:  decodePrivateStoreManageListBuy,
-	OpGamePrivateStoreListBuy:        decodePrivateStoreListBuy,
-	OpGamePrivateStoreMsgBuy:         decodePrivateStoreMsgBuy,
-	OpGameRecipeShopManageList:       decodeRecipeShopManageList,
-	OpGameRecipeShopSellList:         decodeRecipeShopSellList,
-	OpGameRecipeShopItemInfo:         decodeRecipeShopItemInfo,
-	OpGameRecipeShopMsg:              decodeRecipeShopMsg,
+	opcode.GameServerPrivateStoreManageListSell: decodePrivateStoreManageListSell,
+	opcode.GameServerPrivateStoreListSell:       decodePrivateStoreListSell,
+	opcode.GameServerPrivateStoreMsgSell:        decodePrivateStoreMsgSell,
+	opcode.GameServerPrivateStoreManageListBuy:  decodePrivateStoreManageListBuy,
+	opcode.GameServerPrivateStoreListBuy:        decodePrivateStoreListBuy,
+	opcode.GameServerPrivateStoreMsgBuy:         decodePrivateStoreMsgBuy,
+	opcode.GameServerRecipeShopManageList:       decodeRecipeShopManageList,
+	opcode.GameServerRecipeShopSellList:         decodeRecipeShopSellList,
+	opcode.GameServerRecipeShopItemInfo:         decodeRecipeShopItemInfo,
+	opcode.GameServerRecipeShopMsg:              decodeRecipeShopMsg,
 
-	OpGameItemList:        decodeItemList,
-	OpGameInventoryUpdate: decodeInventoryUpdate,
+	opcode.GameServerItemList:        decodeItemList,
+	opcode.GameServerInventoryUpdate: decodeInventoryUpdate,
 
-	OpGameSpawnItem: decodeSpawnItem,
-	OpGameDropItem:  decodeDropItem,
-	OpGameGetItem:   decodeGetItem,
+	opcode.GameServerSpawnItem: decodeSpawnItem,
+	opcode.GameServerDropItem:  decodeDropItem,
+	opcode.GameServerGetItem:   decodeGetItem,
 
-	OpGameSendTradeRequest:  func(r *wire.Reader) Event { return SendTradeRequest{SenderID: r.ReadInt32()} },
-	OpGameTradeStart:        decodeTradeStart,
-	OpGameTradeOwnAdd:       decodeTradeOwnAdd,
-	OpGameTradeOtherAdd:     decodeTradeOtherAdd,
-	OpGameTradeItemUpdate:   decodeTradeItemUpdate,
-	OpGameTradePressOwnOk:   func(*wire.Reader) Event { return TradePressOwnOk{} },
-	OpGameTradePressOtherOk: func(*wire.Reader) Event { return TradePressOtherOk{} },
-	OpGameSendTradeDone:     func(r *wire.Reader) Event { return SendTradeDone{Success: r.ReadInt32() == 1} },
+	opcode.GameServerSendTradeRequest:  func(r *wire.Reader) Event { return SendTradeRequest{SenderID: r.ReadInt32()} },
+	opcode.GameServerTradeStart:        decodeTradeStart,
+	opcode.GameServerTradeOwnAdd:       decodeTradeOwnAdd,
+	opcode.GameServerTradeOtherAdd:     decodeTradeOtherAdd,
+	opcode.GameServerTradeItemUpdate:   decodeTradeItemUpdate,
+	opcode.GameServerTradePressOwnOk:   func(*wire.Reader) Event { return TradePressOwnOk{} },
+	opcode.GameServerTradePressOtherOk: func(*wire.Reader) Event { return TradePressOtherOk{} },
+	opcode.GameServerSendTradeDone:     func(r *wire.Reader) Event { return SendTradeDone{Success: r.ReadInt32() == 1} },
 
-	OpGamePetStatusShow:       func(r *wire.Reader) Event { return PetStatusShow{SummonType: r.ReadInt32()} },
-	OpGamePetInfo:             decodePetInfo,
-	OpGamePetStatusUpdate:     decodePetStatusUpdate,
-	OpGamePetDelete:           func(r *wire.Reader) Event { return PetDelete{SummonType: r.ReadInt32(), ObjectID: r.ReadInt32()} },
-	OpGameSetSummonRemainTime: decodeSetSummonRemainTime,
+	opcode.GameServerPetStatusShow:       func(r *wire.Reader) Event { return PetStatusShow{SummonType: r.ReadInt32()} },
+	opcode.GameServerPetInfo:             decodePetInfo,
+	opcode.GameServerPetStatusUpdate:     decodePetStatusUpdate,
+	opcode.GameServerPetDelete:           func(r *wire.Reader) Event { return PetDelete{SummonType: r.ReadInt32(), ObjectID: r.ReadInt32()} },
+	opcode.GameServerSetSummonRemainTime: decodeSetSummonRemainTime,
 
-	OpGameAskJoinPledge:                 decodeAskJoinPledge,
-	OpGameJoinPledge:                    func(r *wire.Reader) Event { return JoinPledge{ClanID: r.ReadInt32()} },
-	OpGamePledgeShowMemberListAll:       decodePledgeShowMemberListAll,
-	OpGamePledgeShowMemberListDeleteAll: func(*wire.Reader) Event { return PledgeShowMemberListDeleteAll{} },
+	opcode.GameServerAskJoinPledge:              decodeAskJoinPledge,
+	opcode.GameServerJoinPledge:                 func(r *wire.Reader) Event { return JoinPledge{ClanID: r.ReadInt32()} },
+	opcode.GameServerPledgeShowMemberListAll:    decodePledgeShowMemberListAll,
+	opcode.GameServerPledgeShowMemberListDelAll: func(*wire.Reader) Event { return PledgeShowMemberListDeleteAll{} },
 }
 
 // extEventDecoders holds a decoder per extended (0xfe) sub-opcode the brain
 // consumes, like eventDecoders; every other extended frame is dropped.
 var extEventDecoders = map[uint16]func(*wire.Reader) Event{
-	OpGameExAutoSoulShot:     decodeExAutoSoulShot,
-	OpGameExClosePartyRoom:   func(*wire.Reader) Event { return ExClosePartyRoom{} },
-	OpGameExAskJoinPartyRoom: func(r *wire.Reader) Event { return ExAskJoinPartyRoom{Requester: r.ReadString()} },
+	opcode.GameServerExAutoSoulShot:     decodeExAutoSoulShot,
+	opcode.GameServerExClosePartyRoom:   func(*wire.Reader) Event { return ExClosePartyRoom{} },
+	opcode.GameServerExAskJoinPartyRoom: func(r *wire.Reader) Event { return ExAskJoinPartyRoom{Requester: r.ReadString()} },
 
-	OpGameExOpenMPCC:                     func(*wire.Reader) Event { return ExOpenMPCC{} },
-	OpGameExCloseMPCC:                    func(*wire.Reader) Event { return ExCloseMPCC{} },
-	OpGameExMPCCPartyInfoUpdate:          decodeExMPCCPartyInfoUpdate,
-	OpGameExMPCCShowPartyMemberInfo:      decodeExMPCCShowPartyMemberInfo,
-	OpGameExMultiPartyCommandChannelInfo: decodeExMultiPartyCommandChannelInfo,
+	opcode.GameServerExOpenMPCC:                     func(*wire.Reader) Event { return ExOpenMPCC{} },
+	opcode.GameServerExCloseMPCC:                    func(*wire.Reader) Event { return ExCloseMPCC{} },
+	opcode.GameServerExMPCCPartyInfoUpdate:          decodeExMPCCPartyInfoUpdate,
+	opcode.GameServerExMPCCShowPartyMemberInfo:      decodeExMPCCShowPartyMemberInfo,
+	opcode.GameServerExMultiPartyCommandChannelInfo: decodeExMultiPartyCommandChannelInfo,
 
-	OpGameExDuelAskStart:       decodeExDuelAskStart,
-	OpGameExDuelReady:          func(r *wire.Reader) Event { return ExDuelReady{Party: r.ReadInt32() != 0} },
-	OpGameExDuelStart:          func(r *wire.Reader) Event { return ExDuelStart{Party: r.ReadInt32() != 0} },
-	OpGameExDuelEnd:            func(r *wire.Reader) Event { return ExDuelEnd{Party: r.ReadInt32() != 0} },
-	OpGameExDuelUpdateUserInfo: decodeExDuelUpdateUserInfo,
+	opcode.GameServerExDuelAskStart:       decodeExDuelAskStart,
+	opcode.GameServerExDuelReady:          func(r *wire.Reader) Event { return ExDuelReady{Party: r.ReadInt32() != 0} },
+	opcode.GameServerExDuelStart:          func(r *wire.Reader) Event { return ExDuelStart{Party: r.ReadInt32() != 0} },
+	opcode.GameServerExDuelEnd:            func(r *wire.Reader) Event { return ExDuelEnd{Party: r.ReadInt32() != 0} },
+	opcode.GameServerExDuelUpdateUserInfo: decodeExDuelUpdateUserInfo,
 
-	OpGameExOlympiadUserInfo: decodeExOlympiadUserInfo,
-	OpGameExOlympiadMode:     func(r *wire.Reader) Event { return ExOlympiadMode{Mode: r.ReadUint8()} },
-	OpGameExOlympiadMatchEnd: func(*wire.Reader) Event { return ExOlympiadMatchEnd{} },
+	opcode.GameServerExOlympiadUserInfo: decodeExOlympiadUserInfo,
+	opcode.GameServerExOlympiadMode:     func(r *wire.Reader) Event { return ExOlympiadMode{Mode: r.ReadUint8()} },
+	opcode.GameServerExOlympiadMatchEnd: func(*wire.Reader) Event { return ExOlympiadMatchEnd{} },
 
-	OpGameExStorageMaxCount: decodeExStorageMaxCount,
+	opcode.GameServerExStorageMaxCount: decodeExStorageMaxCount,
 }
 
 // DecodeEvent decodes a non-empty frame; ok is false for an opcode, or an
@@ -150,14 +151,14 @@ var extEventDecoders = map[uint16]func(*wire.Reader) Event{
 // layout is an error: each decoder consumes exactly len(raw).
 func DecodeEvent(raw []byte) (ev Event, ok bool, err error) {
 	decode := eventDecoders[raw[0]]
-	if raw[0] == OpGameExtended && len(raw) >= 3 {
+	if raw[0] == opcode.GameServerExtended && len(raw) >= 3 {
 		decode = extEventDecoders[uint16(raw[1])|uint16(raw[2])<<8]
 	}
 	if decode == nil {
 		return nil, false, nil
 	}
 	r := wire.NewPacketReader(raw)
-	if raw[0] == OpGameExtended {
+	if raw[0] == opcode.GameServerExtended {
 		r.Skip(2) // the sub-opcode, read above
 	}
 	ev = decode(r)
@@ -174,7 +175,7 @@ func DecodeEvent(raw []byte) (ev Event, ok bool, err error) {
 // name it: the opcode byte, and the sub-opcode of an extended frame (an
 // extended frame too short to carry it has sub-opcode 0).
 func opcodeName(raw []byte) string {
-	if raw[0] != OpGameExtended {
+	if raw[0] != opcode.GameServerExtended {
 		return fmt.Sprintf("%#02x", raw[0])
 	}
 	var sub uint16

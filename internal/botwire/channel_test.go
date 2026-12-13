@@ -5,6 +5,7 @@ import (
 	"reflect"
 	"testing"
 
+	"github.com/fatal10110/acis_golang/shared/opcode"
 	"github.com/fatal10110/acis_golang/shared/wire"
 )
 
@@ -33,7 +34,7 @@ func TestDecodeChannelEvents(t *testing.T) {
 			0xfe, 0x5a, 0x00, 'L', 0, 0, 0, 0x04, 0x03, 0x02, 0x01, 3, 0, 0, 0, 1, 0, 0, 0,
 		}, ExMPCCPartyInfoUpdate{LeaderName: "L", LeaderID: 0x01020304, Count: 3, Added: true}},
 		{
-			"ExMPCCPartyInfoUpdate removed", packet(OpGameExtended, OpGameExMPCCPartyInfoUpdate, "Lead", mateLeader, 2, 0),
+			"ExMPCCPartyInfoUpdate removed", packet(opcode.GameServerExtended, opcode.GameServerExMPCCPartyInfoUpdate, "Lead", mateLeader, 2, 0),
 			ExMPCCPartyInfoUpdate{LeaderName: "Lead", LeaderID: mateLeader, Count: 2},
 		},
 		// One member "A", id 7, class 10.
@@ -41,10 +42,10 @@ func TestDecodeChannelEvents(t *testing.T) {
 			0xfe, 0x4a, 0x00, 1, 0, 0, 0, 'A', 0, 0, 0, 7, 0, 0, 0, 10, 0, 0, 0,
 		}, ExMPCCShowPartyMemberInfo{Members: []ChannelMember{{Name: "A", ObjectID: 7, ClassID: 10}}}},
 		{
-			"ExMPCCShowPartyMemberInfo two", packet(OpGameExtended, OpGameExMPCCShowPartyMemberInfo, 2, "Lead", mateLeader, 1, foeName, pcID, 0),
+			"ExMPCCShowPartyMemberInfo two", packet(opcode.GameServerExtended, opcode.GameServerExMPCCShowPartyMemberInfo, 2, "Lead", mateLeader, 1, foeName, pcID, 0),
 			ExMPCCShowPartyMemberInfo{Members: []ChannelMember{{Name: "Lead", ObjectID: mateLeader, ClassID: 1}, {Name: foeName, ObjectID: pcID}}},
 		},
-		{"ExMPCCShowPartyMemberInfo empty", packet(OpGameExtended, OpGameExMPCCShowPartyMemberInfo, 0), ExMPCCShowPartyMemberInfo{}},
+		{"ExMPCCShowPartyMemberInfo empty", packet(opcode.GameServerExtended, opcode.GameServerExMPCCShowPartyMemberInfo, 0), ExMPCCShowPartyMemberInfo{}},
 		// Leader "C", loot 0, 5 members over 1 party: "C", id 9, 5.
 		{"ExMultiPartyCommandChannelInfo", []byte{
 			0xfe, 0x30, 0x00, 'C', 0, 0, 0, 0, 0, 0, 0, 5, 0, 0, 0, 1, 0, 0, 0, 'C', 0, 0, 0, 9, 0, 0, 0, 5, 0, 0, 0,
@@ -64,8 +65,8 @@ func TestDecodeChannelEvents(t *testing.T) {
 }
 
 func TestDecodeChannelEventsRejects(t *testing.T) {
-	list := packet(OpGameExtended, OpGameExMPCCShowPartyMemberInfo, 1, "A", 7, 10)
-	info := packet(OpGameExtended, OpGameExMultiPartyCommandChannelInfo, "C", 0, 5, 1, "C", 9, 5)
+	list := packet(opcode.GameServerExtended, opcode.GameServerExMPCCShowPartyMemberInfo, 1, "A", 7, 10)
+	info := packet(opcode.GameServerExtended, opcode.GameServerExMultiPartyCommandChannelInfo, "C", 0, 5, 1, "C", 9, 5)
 	tests := []struct {
 		name string
 		raw  []byte
@@ -73,10 +74,10 @@ func TestDecodeChannelEventsRejects(t *testing.T) {
 	}{
 		{"open trailing", []byte{0xfe, 0x25, 0x00, 0}, ErrTrailingBytes},
 		{"close trailing", []byte{0xfe, 0x26, 0x00, 0}, ErrTrailingBytes},
-		{"update short", packet(OpGameExtended, OpGameExMPCCPartyInfoUpdate, "L", 1, 2), wire.ErrShortPacket},
-		{"update trailing", packet(OpGameExtended, OpGameExMPCCPartyInfoUpdate, "L", 1, 2, 1, 0), ErrTrailingBytes},
+		{"update short", packet(opcode.GameServerExtended, opcode.GameServerExMPCCPartyInfoUpdate, "L", 1, 2), wire.ErrShortPacket},
+		{"update trailing", packet(opcode.GameServerExtended, opcode.GameServerExMPCCPartyInfoUpdate, "L", 1, 2, 1, 0), ErrTrailingBytes},
 		{"members short row", list[:len(list)-4], wire.ErrShortPacket},
-		{"members count past the frame", packet(OpGameExtended, OpGameExMPCCShowPartyMemberInfo, 0x7fffffff), wire.ErrShortPacket},
+		{"members count past the frame", packet(opcode.GameServerExtended, opcode.GameServerExMPCCShowPartyMemberInfo, 0x7fffffff), wire.ErrShortPacket},
 		{"members trailing", append(list, 0), ErrTrailingBytes},
 		{"info short row", info[:len(info)-4], wire.ErrShortPacket},
 		{"info trailing", append(info, 0), ErrTrailingBytes},

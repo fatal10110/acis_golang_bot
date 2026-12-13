@@ -8,6 +8,7 @@ import (
 
 	commoncrypt "github.com/fatal10110/acis_golang/shared/crypt"
 	logincrypt "github.com/fatal10110/acis_golang/shared/login/crypt"
+	"github.com/fatal10110/acis_golang/shared/opcode"
 	"github.com/fatal10110/acis_golang/shared/wire"
 )
 
@@ -54,7 +55,7 @@ func DecodeInit(frame []byte) (Init, error) {
 	if err := logincrypt.DecryptFirst(frame); err != nil {
 		return p, err
 	}
-	if len(frame) < initPayloadSize || frame[0] != OpLoginInit {
+	if len(frame) < initPayloadSize || frame[0] != opcode.LoginServerInit {
 		return p, fmt.Errorf("first login packet is not Init (%d bytes, opcode %#x)", len(frame), frame[0])
 	}
 	r := wire.NewPacketReader(frame)
@@ -110,7 +111,7 @@ func DecodeServerList(reply []byte) ([]ServerEntry, error) {
 // EncodeAuthGameGuard writes the session id, then four zero GameGuard words
 // (authgameguard.go).
 func EncodeAuthGameGuard(sessionID int32) []byte {
-	w := wire.NewPacketWriter(OpLoginAuthGameGuard)
+	w := wire.NewPacketWriter(opcode.LoginClientAuthGameGuard)
 	w.WriteInt32(sessionID)
 	for range 4 {
 		w.WriteInt32(0)
@@ -125,14 +126,14 @@ func EncodeRequestAuthLogin(pub *rsa.PublicKey, account, password string) []byte
 	var block [AuthBlockSize]byte
 	copy(block[authNameOffset:authNameOffset+authNameMax], account)
 	copy(block[authPassOffset:authPassOffset+authPassMax], password)
-	w := wire.NewPacketWriter(OpLoginRequestAuthLogin)
+	w := wire.NewPacketWriter(opcode.LoginClientRequestAuthLogin)
 	w.WriteBytes(commoncrypt.EncryptDynamicKey(pub, block[:]))
 	return w.Bytes()
 }
 
 // EncodeRequestServerList writes the login key pair (requestserverlist.go).
 func EncodeRequestServerList(key1, key2 int32) []byte {
-	w := wire.NewPacketWriter(OpLoginRequestServerList)
+	w := wire.NewPacketWriter(opcode.LoginClientRequestServerList)
 	w.WriteInt32(key1)
 	w.WriteInt32(key2)
 	return w.Bytes()
@@ -141,7 +142,7 @@ func EncodeRequestServerList(key1, key2 int32) []byte {
 // EncodeRequestServerLogin writes the login key pair and the chosen server
 // (requestserverlogin.go).
 func EncodeRequestServerLogin(key1, key2 int32, serverID byte) []byte {
-	w := wire.NewPacketWriter(OpLoginRequestServerLogin)
+	w := wire.NewPacketWriter(opcode.LoginClientRequestServerLogin)
 	w.WriteInt32(key1)
 	w.WriteInt32(key2)
 	w.WriteUint8(serverID)

@@ -5,6 +5,8 @@ import (
 	"math/rand/v2"
 	"testing"
 	"time"
+
+	"github.com/fatal10110/acis_golang/shared/opcode"
 )
 
 // opcodes lists the opcode of every frame out.
@@ -25,11 +27,11 @@ func TestBrainAppearing(t *testing.T) {
 		events []Event
 		want   []byte
 	}{
-		{"own teleport", []Event{TeleportToLocation{ObjectID: selfID, Pos: land}}, []byte{opGameAppearing}},
+		{"own teleport", []Event{TeleportToLocation{ObjectID: selfID, Pos: land}}, []byte{opcode.GameClientAppearing}},
 		{"two teleports before the reaction", []Event{
 			TeleportToLocation{ObjectID: selfID, Pos: land},
 			TeleportToLocation{ObjectID: selfID, Pos: land},
-		}, []byte{opGameAppearing}},
+		}, []byte{opcode.GameClientAppearing}},
 		{"own fast teleport", []Event{TeleportToLocation{ObjectID: selfID, Pos: land, Fast: true}}, []byte{}},
 		{"another object's teleport", []Event{TeleportToLocation{ObjectID: pcID, Pos: land}}, []byte{}},
 	}
@@ -91,7 +93,7 @@ func TestBrainAppearingPaced(t *testing.T) {
 	if err := b.wake(retry); err != nil {
 		t.Fatal(err)
 	}
-	if got := opcodes(out); !bytes.Equal(got, []byte{opGameAppearing}) || turns != 0 {
+	if got := opcodes(out); !bytes.Equal(got, []byte{opcode.GameClientAppearing}) || turns != 0 {
 		t.Fatalf("after the refill: sent % x and %d decisions, want Appearing and no decision before the landing", got, turns)
 	}
 	landed := retry.Add(50 * time.Millisecond)
@@ -111,7 +113,7 @@ func TestBrainAppearingPaced(t *testing.T) {
 // restartRetry while the server leaves it dead, and once revived and
 // teleported to town sends Appearing and no more restarts.
 func TestBrainRestart(t *testing.T) {
-	restart := []byte{opGameRequestRestartPoint, 0, 0, 0, 0}
+	restart := []byte{opcode.GameClientRequestRestartPoint, 0, 0, 0, 0}
 	for seed := range uint64(50) {
 		p := DefaultPersona()
 		p.IdleChance = 0
@@ -157,7 +159,7 @@ func TestBrainRestart(t *testing.T) {
 				t.Fatal(err)
 			}
 		}
-		if got := opcodes(out); !bytes.Equal(got, []byte{opGameAppearing}) {
+		if got := opcodes(out); !bytes.Equal(got, []byte{opcode.GameClientAppearing}) {
 			t.Fatalf("seed %d: after the revive sent % x, want only Appearing", seed, got)
 		}
 		if !b.restartedAt.IsZero() {

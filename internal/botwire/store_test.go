@@ -5,6 +5,7 @@ import (
 	"reflect"
 	"testing"
 
+	"github.com/fatal10110/acis_golang/shared/opcode"
 	"github.com/fatal10110/acis_golang/shared/wire"
 )
 
@@ -41,7 +42,7 @@ func storeRowFields(listed bool, items ...StoreItem) []any {
 
 func manageList(owner, adena int32, candidates, listed []StoreItem) []byte {
 	f := append([]any{owner, int32(0), adena}, storeRowFields(false, candidates...)...)
-	return packet(OpGamePrivateStoreManageListSell, append(f, storeRowFields(true, listed...)...)...)
+	return packet(opcode.GameServerPrivateStoreManageListSell, append(f, storeRowFields(true, listed...)...)...)
 }
 
 func TestDecodeStoreWindows(t *testing.T) {
@@ -70,12 +71,12 @@ func TestDecodeStoreWindows(t *testing.T) {
 		},
 		{
 			"PrivateStoreListSell",
-			packet(OpGamePrivateStoreListSell, append([]any{selfID, int32(1), int32(5000)}, storeRowFields(true, swordListed)...)...),
+			packet(opcode.GameServerPrivateStoreListSell, append([]any{selfID, int32(1), int32(5000)}, storeRowFields(true, swordListed)...)...),
 			PrivateStoreListSell{OwnerID: selfID, Packaged: true, BuyerAdena: 5000, Items: []StoreItem{swordListed}},
 		},
 		{
 			"PrivateStoreMsgSell",
-			packet(OpGamePrivateStoreMsgSell, selfID, "Loot for sale"),
+			packet(opcode.GameServerPrivateStoreMsgSell, selfID, "Loot for sale"),
 			PrivateStoreMsgSell{OwnerID: selfID, Title: "Loot for sale"},
 		},
 	}
@@ -94,19 +95,19 @@ func TestDecodeStoreWindows(t *testing.T) {
 
 func TestDecodeStoreWindowsRejects(t *testing.T) {
 	manage := manageList(selfID, 1, []StoreItem{skinCand}, nil)
-	list := packet(OpGamePrivateStoreListSell, append([]any{selfID, int32(0), int32(1)}, storeRowFields(true, swordListed)...)...)
+	list := packet(opcode.GameServerPrivateStoreListSell, append([]any{selfID, int32(0), int32(1)}, storeRowFields(true, swordListed)...)...)
 	tests := []struct {
 		name string
 		raw  []byte
 		want error
 	}{
-		{"manage list short header", packet(OpGamePrivateStoreManageListSell, selfID, int32(0)), wire.ErrShortPacket},
+		{"manage list short header", packet(opcode.GameServerPrivateStoreManageListSell, selfID, int32(0)), wire.ErrShortPacket},
 		{"manage list no listed count", manage[:len(manage)-4], wire.ErrShortPacket},
 		{"manage list trailing", append(manage, 0), ErrTrailingBytes},
-		{"manage list count past the frame", packet(OpGamePrivateStoreManageListSell, selfID, int32(0), int32(1), int32(2)), wire.ErrShortPacket},
+		{"manage list count past the frame", packet(opcode.GameServerPrivateStoreManageListSell, selfID, int32(0), int32(1), int32(2)), wire.ErrShortPacket},
 		{"store list short row", list[:len(list)-4], wire.ErrShortPacket},
 		{"store list trailing", append(list, 0), ErrTrailingBytes},
-		{"store title unterminated", packet(OpGamePrivateStoreMsgSell, selfID, []byte{'a', 0}), wire.ErrShortPacket},
+		{"store title unterminated", packet(opcode.GameServerPrivateStoreMsgSell, selfID, []byte{'a', 0}), wire.ErrShortPacket},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

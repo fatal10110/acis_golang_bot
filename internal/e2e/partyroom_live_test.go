@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/fatal10110/acis_golang/shared/opcode"
 	"github.com/fatal10110/acis_golang_bot/internal/botclient"
 	"github.com/fatal10110/acis_golang_bot/internal/botnames"
 	"github.com/fatal10110/acis_golang_bot/internal/botwire"
@@ -183,8 +184,8 @@ func TestLivePartyRoomInvite(t *testing.T) {
 	untilServedBy(t, ctx, name+" enters the leader's room by its invitation", time.Now().Add(20*time.Second), w, RefusalCheck{
 		From: from,
 		Packet: func(s Sent) bool {
-			return s.Op == botwire.OpGameClientExtended && len(s.Payload) >= 3 &&
-				binary.LittleEndian.Uint16(s.Payload[1:3]) == botwire.OpGameAnswerJoinPartyRoom
+			return s.Op == opcode.GameClientExtended && len(s.Payload) >= 3 &&
+				binary.LittleEndian.Uint16(s.Payload[1:3]) == opcode.GameClientAnswerJoinPartyRoom
 		},
 		Messages: []int32{msgCantEnterPartyRoom, msgTargetNotFound},
 	}, func() string {

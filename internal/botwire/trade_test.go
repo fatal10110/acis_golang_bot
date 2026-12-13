@@ -5,6 +5,7 @@ import (
 	"reflect"
 	"testing"
 
+	"github.com/fatal10110/acis_golang/shared/opcode"
 	"github.com/fatal10110/acis_golang/shared/wire"
 )
 
@@ -40,23 +41,23 @@ func TestDecodeTradeEvents(t *testing.T) {
 		want Event
 	}{
 		{"SendTradeRequest bytes", []byte{0x5e, 2, 0, 0, 0x20}, SendTradeRequest{SenderID: pcID}},
-		{"SendTradeDone success", packet(OpGameSendTradeDone, 1), SendTradeDone{Success: true}},
-		{"SendTradeDone cancelled", packet(OpGameSendTradeDone, 0), SendTradeDone{}},
-		{"TradePressOwnOk", packet(OpGameTradePressOwnOk), TradePressOwnOk{}},
-		{"TradePressOtherOk", packet(OpGameTradePressOtherOk), TradePressOtherOk{}},
+		{"SendTradeDone success", packet(opcode.GameServerSendTradeDone, 1), SendTradeDone{Success: true}},
+		{"SendTradeDone cancelled", packet(opcode.GameServerSendTradeDone, 0), SendTradeDone{}},
+		{"TradePressOwnOk", packet(opcode.GameServerTradePressOwnOk), TradePressOwnOk{}},
+		{"TradePressOtherOk", packet(opcode.GameServerTradePressOtherOk), TradePressOtherOk{}},
 		{
-			"TradeStart", packet(OpGameTradeStart, append(append([]any{pcID, uint16(2)}, tradeRow(goodsRow)...), tradeRow(bladeRow)...)...),
+			"TradeStart", packet(opcode.GameServerTradeStart, append(append([]any{pcID, uint16(2)}, tradeRow(goodsRow)...), tradeRow(bladeRow)...)...),
 			TradeStart{PartnerID: pcID, Items: []TradeItem{goodsRow, bladeRow}},
 		},
-		{"TradeStart empty", packet(OpGameTradeStart, pcID, uint16(0)), TradeStart{PartnerID: pcID}},
-		{"TradeOwnAdd", packet(OpGameTradeOwnAdd, append([]any{uint16(1)}, tradeRow(goodsRow)...)...), TradeOwnAdd{Item: goodsRow}},
-		{"TradeOtherAdd", packet(OpGameTradeOtherAdd, append([]any{uint16(1)}, tradeRow(adenaRow(500))...)...), TradeOtherAdd{Item: adenaRow(500)}},
+		{"TradeStart empty", packet(opcode.GameServerTradeStart, pcID, uint16(0)), TradeStart{PartnerID: pcID}},
+		{"TradeOwnAdd", packet(opcode.GameServerTradeOwnAdd, append([]any{uint16(1)}, tradeRow(goodsRow)...)...), TradeOwnAdd{Item: goodsRow}},
+		{"TradeOtherAdd", packet(opcode.GameServerTradeOtherAdd, append([]any{uint16(1)}, tradeRow(adenaRow(500))...)...), TradeOtherAdd{Item: adenaRow(500)}},
 		{
-			"TradeUpdate", packet(OpGameTradeItemUpdate, append([]any{uint16(1), uint16(3)}, tradeRow(goodsRow)...)...),
+			"TradeUpdate", packet(opcode.GameServerTradeItemUpdate, append([]any{uint16(1), uint16(3)}, tradeRow(goodsRow)...)...),
 			TradeItemUpdate{Items: []TradeAvail{{Mode: 3, Item: goodsRow}}},
 		},
 		{
-			"TradeItemUpdate", packet(OpGameTradeItemUpdate, append(append([]any{uint16(2), uint16(3)}, tradeRow(goodsRow)...), append([]any{uint16(2)}, tradeRow(bladeRow)...)...)...),
+			"TradeItemUpdate", packet(opcode.GameServerTradeItemUpdate, append(append([]any{uint16(2), uint16(3)}, tradeRow(goodsRow)...), append([]any{uint16(2)}, tradeRow(bladeRow)...)...)...),
 			TradeItemUpdate{Items: []TradeAvail{{Mode: 3, Item: goodsRow}, {Mode: 2, Item: bladeRow}}},
 		},
 	}
@@ -74,21 +75,21 @@ func TestDecodeTradeEvents(t *testing.T) {
 }
 
 func TestDecodeTradeEventsRejects(t *testing.T) {
-	start := packet(OpGameTradeStart, append([]any{pcID, uint16(1)}, tradeRow(goodsRow)...)...)
-	add := packet(OpGameTradeOtherAdd, append([]any{uint16(1)}, tradeRow(goodsRow)...)...)
+	start := packet(opcode.GameServerTradeStart, append([]any{pcID, uint16(1)}, tradeRow(goodsRow)...)...)
+	add := packet(opcode.GameServerTradeOtherAdd, append([]any{uint16(1)}, tradeRow(goodsRow)...)...)
 	tests := []struct {
 		name string
 		raw  []byte
 		want error
 	}{
-		{"SendTradeRequest short", []byte{OpGameSendTradeRequest, 1, 0}, wire.ErrShortPacket},
-		{"TradeStart short of its count", packet(OpGameTradeStart, append([]any{pcID, uint16(2)}, tradeRow(goodsRow)...)...), wire.ErrShortPacket},
+		{"SendTradeRequest short", []byte{opcode.GameServerSendTradeRequest, 1, 0}, wire.ErrShortPacket},
+		{"TradeStart short of its count", packet(opcode.GameServerTradeStart, append([]any{pcID, uint16(2)}, tradeRow(goodsRow)...)...), wire.ErrShortPacket},
 		{"TradeStart trailing", append(start, 0), ErrTrailingBytes},
 		{"TradeOtherAdd without its zero", add[:len(add)-2], wire.ErrShortPacket},
 		{"TradeOtherAdd trailing", append(add, 0), ErrTrailingBytes},
-		{"TradeItemUpdate short row", packet(OpGameTradeItemUpdate, uint16(1), uint16(3), uint16(4)), wire.ErrShortPacket},
-		{"TradePressOtherOk trailing", packet(OpGameTradePressOtherOk, 0), ErrTrailingBytes},
-		{"SendTradeDone short", packet(OpGameSendTradeDone, uint16(1)), wire.ErrShortPacket},
+		{"TradeItemUpdate short row", packet(opcode.GameServerTradeItemUpdate, uint16(1), uint16(3), uint16(4)), wire.ErrShortPacket},
+		{"TradePressOtherOk trailing", packet(opcode.GameServerTradePressOtherOk, 0), ErrTrailingBytes},
+		{"SendTradeDone short", packet(opcode.GameServerSendTradeDone, uint16(1)), wire.ErrShortPacket},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

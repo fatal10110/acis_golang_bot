@@ -5,6 +5,8 @@ import (
 	"reflect"
 	"testing"
 	"time"
+
+	"github.com/fatal10110/acis_golang/shared/opcode"
 )
 
 // inspectMail is an inspect with deadline at.
@@ -237,7 +239,7 @@ func TestBrainInspect(t *testing.T) {
 			tc.run(t, b, ms)
 			sent := 0
 			for _, f := range out.frames {
-				if f[0] == opGameRequestItemList {
+				if f[0] == opcode.GameClientRequestItemList {
 					sent++
 				}
 			}

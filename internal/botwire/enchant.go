@@ -1,6 +1,9 @@
 package botwire
 
-import "github.com/fatal10110/acis_golang/shared/wire"
+import (
+	"github.com/fatal10110/acis_golang/shared/opcode"
+	"github.com/fatal10110/acis_golang/shared/wire"
+)
 
 // ChooseInventoryItem asks the client to pick the item to enchant with the
 // scroll it used: the scroll's template id, not its object id
@@ -41,7 +44,7 @@ func decodeEnchantResult(r *wire.Reader) Event {
 // the scroll the last UseItem selected (clientpackets/item_ops.go
 // DecodeRequestEnchantItem: one int32; the server ignores a 0).
 func EncodeRequestEnchantItem(objectID int32) []byte {
-	w := wire.NewPacketWriter(OpGameRequestEnchantItem)
+	w := wire.NewPacketWriter(opcode.GameClientRequestEnchantItem)
 	w.WriteInt32(objectID)
 	return w.Bytes()
 }

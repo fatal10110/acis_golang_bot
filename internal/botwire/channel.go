@@ -1,18 +1,8 @@
 package botwire
 
-import "github.com/fatal10110/acis_golang/shared/wire"
-
-// Command channel packets (internal/gameserver/network/serverpackets/
-// party.go and usercommand.go, clientpackets/party.go). The uint16 server
-// sub-opcodes follow OpGameExtended, the client one OpGameClientExtended.
-const (
-	OpGameExOpenMPCC                     uint16 = 0x0025
-	OpGameExCloseMPCC                    uint16 = 0x0026
-	OpGameExMultiPartyCommandChannelInfo uint16 = 0x0030
-	OpGameExMPCCShowPartyMemberInfo      uint16 = 0x004a
-	OpGameExMPCCPartyInfoUpdate          uint16 = 0x005a
-
-	OpGameRequestExMPCCShowPartyMembersInfo uint16 = 0x0026
+import (
+	"github.com/fatal10110/acis_golang/shared/opcode"
+	"github.com/fatal10110/acis_golang/shared/wire"
 )
 
 // ExOpenMPCC opens the command channel window: the bot's party joined a
@@ -106,8 +96,8 @@ func decodeExMultiPartyCommandChannelInfo(r *wire.Reader) Event {
 // offline or in no party (network/party_channel.go
 // requestChannelPartyMembers).
 func EncodeRequestExMPCCShowPartyMembersInfo(leaderID int32) []byte {
-	w := wire.NewPacketWriter(OpGameClientExtended)
-	w.WriteUint16(OpGameRequestExMPCCShowPartyMembersInfo)
+	w := wire.NewPacketWriter(opcode.GameClientExtended)
+	w.WriteUint16(opcode.GameClientRequestExMPCCShowPartyMembersInfo)
 	w.WriteInt32(leaderID)
 	return w.Bytes()
 }

@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/fatal10110/acis_golang/shared/opcode"
 	"github.com/fatal10110/acis_golang_bot/internal/botwire"
 )
 
@@ -51,7 +52,7 @@ func decideAt(t *testing.T, b *Brain, ds ...time.Duration) {
 func invited(t *testing.T, out *recordSender) []string {
 	t.Helper()
 	var got []string
-	for _, f := range framesOf(out, opGameRequestJoinParty) {
+	for _, f := range framesOf(out, opcode.GameClientRequestJoinParty) {
 		i := slices.IndexFunc(inviteNames, func(n string) bool {
 			return bytes.Equal(f, botwire.EncodeRequestJoinParty(n, lootByTurn))
 		})
@@ -277,18 +278,18 @@ func TestPartyLeadOustsDropped(t *testing.T) {
 	party := ledBy(abelID, bethID, coleID, talbotID)
 	b, _, out := clearBrain(t, lead("Abel Beth Cole"), &party, Persona{})
 	decideAt(t, b, time.Second)
-	if got := framesOf(out, opGameRequestOustPartyMember); len(got) != 0 {
+	if got := framesOf(out, opcode.GameClientRequestOustPartyMember); len(got) != 0 {
 		t.Fatalf("ousted % x while listed, want none", got)
 	}
 	b.setPartySlot(lead("Abel"))
 	decideAt(t, b, 2*time.Second)
 	want := [][]byte{botwire.EncodeRequestOustPartyMember("Beth")}
-	if got := framesOf(out, opGameRequestOustPartyMember); !reflect.DeepEqual(got, want) {
+	if got := framesOf(out, opcode.GameClientRequestOustPartyMember); !reflect.DeepEqual(got, want) {
 		t.Fatalf("ousted % x, want Beth alone", got)
 	}
 	decideAt(t, b, 3*time.Second, 4*time.Second, 5*time.Second)
 	want = append(want, botwire.EncodeRequestOustPartyMember("Cole"))
-	if got := framesOf(out, opGameRequestOustPartyMember); !reflect.DeepEqual(got, want) {
+	if got := framesOf(out, opcode.GameClientRequestOustPartyMember); !reflect.DeepEqual(got, want) {
 		t.Fatalf("ousted % x, want Beth then Cole, once each", got)
 	}
 	wantInvited(t, out, "all in")
@@ -302,10 +303,10 @@ func TestPartyLeadOustsDropped(t *testing.T) {
 // 2.5 minutes or on an unparty; a window naming a player leader ends it,
 // and a bot with no slot sends neither.
 func TestPartyHandoverLeaves(t *testing.T) {
-	withdrawals := func(out *recordSender) int { return len(framesOf(out, opGameRequestWithdrawParty)) }
+	withdrawals := func(out *recordSender) int { return len(framesOf(out, opcode.GameClientRequestWithdrawParty)) }
 	asked := func(out *recordSender) []string {
 		var got []string
-		for _, f := range framesOf(out, opGameClientExtended) {
+		for _, f := range framesOf(out, opcode.GameClientExtended) {
 			for _, n := range []string{"Abbot", "Talbot", "Zed", "Mate"} {
 				if bytes.Equal(f, botwire.EncodeRequestChangePartyLeader(n)) {
 					got = append(got, n)
@@ -348,7 +349,7 @@ func TestPartyHandoverLeaves(t *testing.T) {
 				if !b.lead.lost.IsZero() {
 					t.Fatalf("leader lost at %v, want no lost-leader wait", b.lead.lost)
 				}
-				if n := len(framesOf(out, opGameSay2)); n != 0 {
+				if n := len(framesOf(out, opcode.GameClientSay2)); n != 0 {
 					t.Fatalf("%d whispers, want none", n)
 				}
 				return
@@ -357,7 +358,7 @@ func TestPartyHandoverLeaves(t *testing.T) {
 			if lost := !b.lead.lost.IsZero(); lost != tt.lost {
 				t.Fatalf("leader lost %v, want %v", lost, tt.lost)
 			}
-			if n := len(framesOf(out, opGameSay2)); n != tt.tells {
+			if n := len(framesOf(out, opcode.GameClientSay2)); n != tt.tells {
 				t.Fatalf("%d whispers, want %d", n, tt.tells)
 			}
 			if n := withdrawals(out) + len(asked(out)); n != 0 {
@@ -376,8 +377,8 @@ func TestPartyHandoverLeaves(t *testing.T) {
 		for d := 15 * time.Second; d < 150*time.Second; d += 5 * time.Second {
 			decideAt(t, b, d)
 		}
-		if n := withdrawals(out); n != 0 || b.spot.held || len(framesOf(out, opGameMoveBackwardToLocation)) != 0 {
-			t.Fatalf("%d withdrawals, spot held %v, %d moves before 2.5 min, want none", n, b.spot.held, len(framesOf(out, opGameMoveBackwardToLocation)))
+		if n := withdrawals(out); n != 0 || b.spot.held || len(framesOf(out, opcode.GameClientMoveBackwardToLocation)) != 0 {
+			t.Fatalf("%d withdrawals, spot held %v, %d moves before 2.5 min, want none", n, b.spot.held, len(framesOf(out, opcode.GameClientMoveBackwardToLocation)))
 		}
 		n := len(asked(out))
 		decideAt(t, b, 153*time.Second, 160*time.Second)
@@ -420,7 +421,7 @@ func TestPartyWhisperNoReformLeader(t *testing.T) {
 		for d := 4 * time.Second; d < 2*time.Minute; d += 5 * time.Second {
 			decideAt(t, b, d)
 		}
-		if n := len(framesOf(out, opGameRequestJoinParty)); n != 0 {
+		if n := len(framesOf(out, opcode.GameClientRequestJoinParty)); n != 0 {
 			t.Fatalf("%d invitations, want none", n)
 		}
 	})
@@ -428,18 +429,18 @@ func TestPartyWhisperNoReformLeader(t *testing.T) {
 		b, _, out := clearBrain(t, lead("Mate"), &leadParty, Persona{})
 		handleAt(t, b, at(time.Second), PartySmallWindowDeleteAll{}, SystemMessage{ID: 203})
 		decideAt(t, b, 2*time.Second, 30*time.Second)
-		if n := len(framesOf(out, opGameRequestJoinParty)); n != 0 {
+		if n := len(framesOf(out, opcode.GameClientRequestJoinParty)); n != 0 {
 			t.Fatalf("%d invitations before 31 s, want none", n)
 		}
 		decideAt(t, b, 31*time.Second)
 		handleAt(t, b, at(32*time.Second), JoinParty{Response: 0})
 		decideAt(t, b, 33*time.Second, 61*time.Second)
-		if n := len(framesOf(out, opGameRequestJoinParty)); n != 1 {
+		if n := len(framesOf(out, opcode.GameClientRequestJoinParty)); n != 1 {
 			t.Fatalf("%d invitations before 62 s, want 1", n)
 		}
 		decideAt(t, b, 62*time.Second)
 		want := [][]byte{botwire.EncodeRequestJoinParty("Mate", lootByTurn), botwire.EncodeRequestJoinParty("Mate", lootByTurn)}
-		if got := framesOf(out, opGameRequestJoinParty); !reflect.DeepEqual(got, want) {
+		if got := framesOf(out, opcode.GameClientRequestJoinParty); !reflect.DeepEqual(got, want) {
 			t.Fatalf("invitations % x, want Mate at 31 s and 62 s", got)
 		}
 	})

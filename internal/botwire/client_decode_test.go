@@ -4,6 +4,8 @@ import (
 	"reflect"
 	"slices"
 	"testing"
+
+	"github.com/fatal10110/acis_golang/shared/opcode"
 )
 
 // TestDecodeClientPacket checks each client-packet decoder round trips its
@@ -50,8 +52,8 @@ func TestDecodeClientPacket(t *testing.T) {
 		{"RequestUserCommand", EncodeRequestUserCommand(52), ClientRequestUserCommand{ID: 52}},
 		{"RequestWithdrawParty", EncodeRequestWithdrawParty(), ClientRequestWithdrawParty{}},
 		{"RequestAnswerJoinPledge", EncodeRequestAnswerJoinPledge(true), ClientRequestAnswerJoinPledge{Accept: true}},
-		{"RequestAcquireSkillInfo", EncodeSkillRequest(OpGameRequestAcquireSkillInfo, 1011, 2, 0), ClientSkillRequest{Op: OpGameRequestAcquireSkillInfo, ID: 1011, Level: 2}},
-		{"RequestAcquireSkill", EncodeSkillRequest(OpGameRequestAcquireSkill, 1011, 2, 0), ClientSkillRequest{Op: OpGameRequestAcquireSkill, ID: 1011, Level: 2}},
+		{"RequestAcquireSkillInfo", EncodeSkillRequest(opcode.GameClientRequestAcquireSkillInfo, 1011, 2, 0), ClientSkillRequest{Op: opcode.GameClientRequestAcquireSkillInfo, ID: 1011, Level: 2}},
+		{"RequestAcquireSkill", EncodeSkillRequest(opcode.GameClientRequestAcquireSkill, 1011, 2, 0), ClientSkillRequest{Op: opcode.GameClientRequestAcquireSkill, ID: 1011, Level: 2}},
 		{"RequestBuyItem", EncodeRequestBuyItem(30001, buy), ClientRequestBuyItem{ListID: 30001, Rows: buy}},
 		{"RequestSellItem", EncodeRequestSellItem(30001, sell), ClientRequestSellItem{ListID: 30001, Rows: sell}},
 		{"MultiSellChoose", EncodeMultiSellChoose(300, 2, 4), ClientMultiSellChoose{ListID: 300, EntryID: 2, Amount: 4}},
@@ -77,12 +79,12 @@ func TestDecodeClientPacketRefused(t *testing.T) {
 	for name, frame := range map[string][]byte{
 		"empty":                        nil,
 		"an opcode with no decoder":    {0xfe},
-		"an extended packet not read":  {OpGameClientExtended, 0x7f, 0x00},
-		"a row count past the frame":   {OpGameRequestBuyItem, 1, 0, 0, 0, 0xff, 0xff, 0xff, 0x7f},
-		"a negative row count":         {OpGameRequestSellItem, 1, 0, 0, 0, 0xff, 0xff, 0xff, 0xff},
-		"a bypass with no terminator":  {OpGameRequestBypassToServer, 'a', 0},
-		"a tell with no recipient":     {OpGameSay2, 0, 0, 2, 0, 0, 0},
-		"an extended packet cut short": {OpGameClientExtended},
+		"an extended packet not read":  {opcode.GameClientExtended, 0x7f, 0x00},
+		"a row count past the frame":   {opcode.GameClientRequestBuyItem, 1, 0, 0, 0, 0xff, 0xff, 0xff, 0x7f},
+		"a negative row count":         {opcode.GameClientRequestSellItem, 1, 0, 0, 0, 0xff, 0xff, 0xff, 0xff},
+		"a bypass with no terminator":  {opcode.GameClientRequestBypassToServer, 'a', 0},
+		"a tell with no recipient":     {opcode.GameClientSay2, 0, 0, 2, 0, 0, 0},
+		"an extended packet cut short": {opcode.GameClientExtended},
 	} {
 		if got, err := DecodeClientPacket(frame); err == nil {
 			t.Errorf("%s: decoded %#v, want an error", name, got)

@@ -12,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/fatal10110/acis_golang/shared/opcode"
 	"github.com/fatal10110/acis_golang/shared/wire"
 	"github.com/fatal10110/acis_golang_bot/internal/botmetrics"
 	"github.com/fatal10110/acis_golang_bot/internal/botnames"
@@ -34,11 +35,11 @@ func TestReadEventsSkipsMalformedFrame(t *testing.T) {
 		wantErr error
 		then    Event // queued after the skip; nil: the next frame's event
 	}{
-		{"short frame", packet(opGameStopMove, seed), decodeSkipped{key: opcodeKey{op: opGameStopMove}, length: 5}, wire.ErrShortPacket, nil},
-		{"trailing bytes", append(stopMove(5, at, 9), 0), decodeSkipped{key: opcodeKey{op: opGameStopMove}, length: 22}, botwire.ErrTrailingBytes, nil},
-		{"extended", packet(opGameExtended, opGameExAutoSoulShot, seed), decodeSkipped{key: opcodeKey{op: opGameExtended, sub: opGameExAutoSoulShot}, length: 7}, wire.ErrShortPacket, nil},
-		{"ServerClose", append(packet(opGameServerClose), 0), decodeSkipped{key: opcodeKey{op: opGameServerClose}, length: 2}, botwire.ErrTrailingBytes, ServerClose{}},
-		{"LeaveWorld", append(packet(opGameLeaveWorld), 0), decodeSkipped{key: opcodeKey{op: opGameLeaveWorld}, length: 2}, botwire.ErrTrailingBytes, LeaveWorld{}},
+		{"short frame", packet(opcode.GameServerStopMove, seed), decodeSkipped{key: opcodeKey{op: opcode.GameServerStopMove}, length: 5}, wire.ErrShortPacket, nil},
+		{"trailing bytes", append(stopMove(5, at, 9), 0), decodeSkipped{key: opcodeKey{op: opcode.GameServerStopMove}, length: 22}, botwire.ErrTrailingBytes, nil},
+		{"extended", packet(opcode.GameServerExtended, opcode.GameServerExAutoSoulShot, seed), decodeSkipped{key: opcodeKey{op: opcode.GameServerExtended, sub: opcode.GameServerExAutoSoulShot}, length: 7}, wire.ErrShortPacket, nil},
+		{"ServerClose", append(packet(opcode.GameServerServerClose), 0), decodeSkipped{key: opcodeKey{op: opcode.GameServerServerClose}, length: 2}, botwire.ErrTrailingBytes, ServerClose{}},
+		{"LeaveWorld", append(packet(opcode.GameServerLeaveWorld), 0), decodeSkipped{key: opcodeKey{op: opcode.GameServerLeaveWorld}, length: 2}, botwire.ErrTrailingBytes, LeaveWorld{}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -97,8 +98,8 @@ func TestBrainSkipsUndecodable(t *testing.T) {
 		lines   int
 	}{
 		{"plays on", nil, nil, map[string]uint64{"0x47": 2}, 1},
-		{"ServerClose kicks", append(packet(opGameServerClose), 0), errServerClose, map[string]uint64{"0x47": 2, "0x26": 1}, 2},
-		{"LeaveWorld logs out", append(packet(opGameLeaveWorld), 0), errLeftWorld, map[string]uint64{"0x47": 2, "0x7e": 1}, 2},
+		{"ServerClose kicks", append(packet(opcode.GameServerServerClose), 0), errServerClose, map[string]uint64{"0x47": 2, "0x26": 1}, 2},
+		{"LeaveWorld logs out", append(packet(opcode.GameServerLeaveWorld), 0), errLeftWorld, map[string]uint64{"0x47": 2, "0x7e": 1}, 2},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -107,7 +108,7 @@ func TestBrainSkipsUndecodable(t *testing.T) {
 			b.log = slog.New(slog.NewTextHandler(&buf, nil))
 			reg := botmetrics.NewRegistry()
 			b.metrics = reg.NewBot()
-			frames := [][]byte{packet(opGameStopMove, seed), packet(opGameStopMove, seed, seed), stopMove(selfID, at, 9)}
+			frames := [][]byte{packet(opcode.GameServerStopMove, seed), packet(opcode.GameServerStopMove, seed, seed), stopMove(selfID, at, 9)}
 			if tt.end != nil {
 				frames = append(frames, tt.end)
 			}
@@ -139,9 +140,9 @@ func TestBrainSkipsUndecodable(t *testing.T) {
 func TestBrainBurstSkips(t *testing.T) {
 	self := Self{ObjectID: selfID, Name: "bot7"}
 	for range 300 {
-		self.Burst = append(self.Burst, packet(opGameStopMove, seed))
+		self.Burst = append(self.Burst, packet(opcode.GameServerStopMove, seed))
 	}
-	self.Burst = append(self.Burst, packet(opGameDie, seed), packet(opGameExtended, opGameExAutoSoulShot, seed))
+	self.Burst = append(self.Burst, packet(opcode.GameServerDie, seed), packet(opcode.GameServerExtended, opcode.GameServerExAutoSoulShot, seed))
 	w, skips := NewWorld(self, t0)
 	var buf bytes.Buffer
 	reg := botmetrics.NewRegistry()
@@ -186,10 +187,10 @@ func TestSessionDecodeSkips(t *testing.T) {
 	clock := newFakeClock(t0)
 	gate := NewLoginGate(clock, rand.New(rand.NewPCG(3, 4)))
 	reg := botmetrics.NewRegistry()
-	bad := packet(opGameStopMove, seed)
+	bad := packet(opcode.GameServerStopMove, seed)
 	n := &fakeNet{games: []gameScript{{events: []Event{
-		decodeSkipped{key: opcodeKey{op: opGameStopMove}, length: len(bad), err: wire.ErrShortPacket},
-		decodeSkipped{key: opcodeKey{op: opGameStopMove}, length: len(bad), err: wire.ErrShortPacket},
+		decodeSkipped{key: opcodeKey{op: opcode.GameServerStopMove}, length: len(bad), err: wire.ErrShortPacket},
+		decodeSkipped{key: opcodeKey{op: opcode.GameServerStopMove}, length: len(bad), err: wire.ErrShortPacket},
 		ServerClose{},
 	}}}}
 	for range 300 {
@@ -218,16 +219,16 @@ func TestSessionDecodeErrorBeforeWorld(t *testing.T) {
 	// Unspaced, so a turn's second dial needs no clock move.
 	gate := NewAllowlistedLoginGate(clock, rand.New(rand.NewPCG(1, 2)))
 	reg := botmetrics.NewRegistry()
-	_, shortErr := botwire.DecodeUserInfo(packet(opGameUserInfo, 1))
+	_, shortErr := botwire.DecodeUserInfo(packet(opcode.GameServerUserInfo, 1))
 	tests := []struct {
 		account string
 		n       *fakeNet
 		packet  string
 		steps   int
 	}{
-		{"bot1", &fakeNet{enters: []error{gameDecodeError("UserInfo", packet(opGameUserInfo, 1), shortErr)}}, "UserInfo", 0},
-		{"bot2", &fakeNet{enters: []error{gameDecodeError("UserInfo", packet(opGameUserInfo, 1), shortErr)}}, "UserInfo", 1},
-		{"bot3", &fakeNet{logins: []error{loginDecodeError("Init", opLoginInit, 7, errors.New("short"))}}, "Init", 2},
+		{"bot1", &fakeNet{enters: []error{gameDecodeError("UserInfo", packet(opcode.GameServerUserInfo, 1), shortErr)}}, "UserInfo", 0},
+		{"bot2", &fakeNet{enters: []error{gameDecodeError("UserInfo", packet(opcode.GameServerUserInfo, 1), shortErr)}}, "UserInfo", 1},
+		{"bot3", &fakeNet{logins: []error{loginDecodeError("Init", opcode.LoginServerInit, 7, errors.New("short"))}}, "Init", 2},
 		{"bot1", &fakeNet{dials: []error{gameDecodeError("VersionCheck", packet(0x26), errors.New("not VersionCheck"))}}, "VersionCheck", 3},
 	}
 	for i, tt := range tests {
@@ -273,8 +274,8 @@ func TestEnterGameDecodeErrors(t *testing.T) {
 		script []step
 		want   error
 	}{
-		{"CharSelectInfo", []step{authLogin, sendStep(packet(opGameCharSelectInfo, -1))}, nil},
-		{"UserInfo head", append(gameStart[:6:6], sendStep(packet(opGameUserInfo, 1, 2, 3, 4))), wire.ErrShortPacket},
+		{"CharSelectInfo", []step{authLogin, sendStep(packet(opcode.GameServerCharSelectInfo, -1))}, nil},
+		{"UserInfo head", append(gameStart[:6:6], sendStep(packet(opcode.GameServerUserInfo, 1, 2, 3, 4))), wire.ErrShortPacket},
 		{"burst UserInfo", append(gameStart[:6:6], sendStep(userInfoHead(1, 2, 3, 4, objectID))), wire.ErrShortPacket},
 		{"burst UserInfo trailing", append(gameStart[:6:6], sendStep(append(userInfo(1, 2, 3, 4, objectID), 0))), botwire.ErrTrailingBytes},
 	}

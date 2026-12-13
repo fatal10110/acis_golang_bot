@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/fatal10110/acis_golang/shared/opcode"
 	"github.com/fatal10110/acis_golang_bot/internal/botwire"
 )
 
@@ -159,7 +160,7 @@ func TestBrainPartyInvite(t *testing.T) {
 			}
 			var got [][]byte
 			for _, f := range out.frames {
-				if f[0] == opGameRequestAnswerJoinParty {
+				if f[0] == opcode.GameClientRequestAnswerJoinParty {
 					got = append(got, f)
 				}
 			}
@@ -183,7 +184,7 @@ func TestBrainLeaveParty(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if len(out.frames) == 0 || !bytes.Equal(out.frames[0], []byte{opGameRequestWithdrawParty}) {
+	if len(out.frames) == 0 || !bytes.Equal(out.frames[0], []byte{opcode.GameClientRequestWithdrawParty}) {
 		t.Fatalf("sent % x, want RequestWithdrawParty first", out.frames)
 	}
 }

@@ -4,6 +4,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/fatal10110/acis_golang/shared/opcode"
 	"github.com/fatal10110/acis_golang_bot/internal/botclient"
 	"github.com/fatal10110/acis_golang_bot/internal/botwire"
 	"github.com/fatal10110/acis_golang_bot/internal/datapack"
@@ -52,7 +53,7 @@ func asksBookSkill(t *testing.T, cfg botclient.BrainConfig, sight ...botclient.E
 	s.feed(trainerPage)
 	s.want(10*time.Second, "train", botwire.ClientRequestBypassToServer{Command: skillList})
 	s.feed(trainerList)
-	s.want(10*time.Second, "train", botwire.ClientSkillRequest{Op: botwire.OpGameRequestAcquireSkillInfo, ID: botclient.SkillHeal, Level: 1})
+	s.want(10*time.Second, "train", botwire.ClientSkillRequest{Op: opcode.GameClientRequestAcquireSkillInfo, ID: botclient.SkillHeal, Level: 1})
 	s.feed(bookCost)
 	return s
 }
@@ -97,9 +98,9 @@ func TestSpecShopSellsTheSpellbookAfterTheLearn(t *testing.T) {
 	s.feed(trainerPage)
 	s.want(10*time.Second, "train", botwire.ClientRequestBypassToServer{Command: skillList})
 	s.feed(trainerList)
-	s.want(10*time.Second, "train", botwire.ClientSkillRequest{Op: botwire.OpGameRequestAcquireSkillInfo, ID: botclient.SkillHeal, Level: 1})
+	s.want(10*time.Second, "train", botwire.ClientSkillRequest{Op: opcode.GameClientRequestAcquireSkillInfo, ID: botclient.SkillHeal, Level: 1})
 	s.feed(bookCost)
-	s.want(10*time.Second, "train", botwire.ClientSkillRequest{Op: botwire.OpGameRequestAcquireSkill, ID: botclient.SkillHeal, Level: 1})
+	s.want(10*time.Second, "train", botwire.ClientSkillRequest{Op: opcode.GameClientRequestAcquireSkill, ID: botclient.SkillHeal, Level: 1})
 	s.feed(botclient.InventoryUpdate{Changes: []botclient.ItemChange{{State: botclient.ItemRemoved, Item: book}}},
 		botclient.DeleteObject{ObjectID: trainerID})
 	listed := append(junk(5), book)
@@ -162,8 +163,8 @@ func TestSpecShopSpellbookNotBought(t *testing.T) {
 		s.feed(trainerPage)
 		s.want(10*time.Second, "train", botwire.ClientRequestBypassToServer{Command: skillList})
 		s.feed(trainerList)
-		s.want(10*time.Second, "train", botwire.ClientSkillRequest{Op: botwire.OpGameRequestAcquireSkillInfo, ID: botclient.SkillHeal, Level: 1})
+		s.want(10*time.Second, "train", botwire.ClientSkillRequest{Op: opcode.GameClientRequestAcquireSkillInfo, ID: botclient.SkillHeal, Level: 1})
 		s.feed(bookCost)
-		s.want(10*time.Second, "train", botwire.ClientSkillRequest{Op: botwire.OpGameRequestAcquireSkill, ID: botclient.SkillHeal, Level: 1})
+		s.want(10*time.Second, "train", botwire.ClientSkillRequest{Op: opcode.GameClientRequestAcquireSkill, ID: botclient.SkillHeal, Level: 1})
 	})
 }

@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/fatal10110/acis_golang/shared/opcode"
 	"github.com/fatal10110/acis_golang_bot/internal/botwire"
 )
 
@@ -40,7 +41,7 @@ func TestBrainLanding(t *testing.T) {
 				if err := b.wake(appear); err != nil {
 					t.Fatal(err)
 				}
-				if got := opcodes(out); !bytes.Equal(got, []byte{opGameAppearing}) || turns != 0 {
+				if got := opcodes(out); !bytes.Equal(got, []byte{opcode.GameClientAppearing}) || turns != 0 {
 					t.Fatalf("seed %d: at the reaction sent % x and %d decisions, want Appearing alone", seed, got, turns)
 				}
 				if tt.after != nil {
@@ -58,7 +59,7 @@ func TestBrainLanding(t *testing.T) {
 				if err := b.wake(want); err != nil || turns != 1 {
 					t.Fatalf("seed %d: %d decisions at %v (err %v), want 1", seed, turns, tt.decide, err)
 				}
-				if got := opcodes(out); !bytes.Equal(got, []byte{opGameAppearing}) {
+				if got := opcodes(out); !bytes.Equal(got, []byte{opcode.GameClientAppearing}) {
 					t.Fatalf("seed %d: sent % x, want one Appearing", seed, got)
 				}
 			}
@@ -101,7 +102,7 @@ func TestBrainLandingTeleportedAgain(t *testing.T) {
 			if err := b.wake(react); err != nil {
 				t.Fatal(err)
 			}
-			if got := opcodes(out); !bytes.Equal(got, []byte{opGameAppearing, opGameAppearing}) || turns != 0 {
+			if got := opcodes(out); !bytes.Equal(got, []byte{opcode.GameClientAppearing, opcode.GameClientAppearing}) || turns != 0 {
 				t.Fatalf("sent % x and %d decisions, want two Appearing and no decision", got, turns)
 			}
 			landed := react.Add(50 * time.Millisecond)

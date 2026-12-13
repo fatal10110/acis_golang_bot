@@ -6,18 +6,20 @@ import (
 	"path/filepath"
 	"reflect"
 	"testing"
+
+	"github.com/fatal10110/acis_golang/shared/opcode"
 )
 
 // recordedMustDecode pins the recorded opcodes whose decoder must run: a
 // decoder dropped later, or a fixture deleted, fails the test instead of
 // passing silently.
 var recordedMustDecode = []byte{
-	OpGameMoveToLocation, OpGameUserInfo, OpGameStatusUpdate, OpGameDeleteObject,
-	OpGameNPCInfo, OpGameActionFailed, OpGameChangeWaitType,
-	OpGameSystemMessage, OpGameLeaveWorld, OpGameSkillList, OpGameSkillCoolTime, OpGameItemList,
-	OpGameAskJoinPledge, OpGameJoinPledge, OpGamePledgeShowMemberListAll,
-	OpGamePledgeShowMemberListDeleteAll, OpGameWarehouseDepositList, OpGameWarehouseWithdrawList,
-	OpGameRecipeBookItemList, OpGameRecipeItemMakeInfo,
+	opcode.GameServerMoveToLocation, opcode.GameServerUserInfo, opcode.GameServerStatusUpdate, opcode.GameServerDeleteObject,
+	opcode.GameServerNPCInfo, opcode.GameServerActionFailed, opcode.GameServerChangeWaitType,
+	opcode.GameServerSystemMessage, opcode.GameServerLeaveWorld, opcode.GameServerSkillList, opcode.GameServerSkillCoolTime, opcode.GameServerItemList,
+	opcode.GameServerAskJoinPledge, opcode.GameServerJoinPledge, opcode.GameServerPledgeShowMemberListAll,
+	opcode.GameServerPledgeShowMemberListDelAll, opcode.GameServerWarehouseDepositList, opcode.GameServerWarehouseWithdrawList,
+	opcode.GameServerRecipeBookItemList, opcode.GameServerRecipeItemMakeInfo,
 }
 
 // TestRecordedFixtures replays the -record captures checked in under
@@ -48,7 +50,7 @@ func TestRecordedFixtures(t *testing.T) {
 			if len(raw) == 0 || filepath.Base(path) != fmt.Sprintf("%02x.bin", raw[0]) {
 				t.Fatalf("fixture name does not match its opcode")
 			}
-			if raw[0] == OpGameCharSelectInfo {
+			if raw[0] == opcode.GameServerCharSelectInfo {
 				t.Skip("handshake packet: TestRecordedCharSelectInfo decodes it")
 			}
 			ev, ok, err := DecodeEvent(raw)

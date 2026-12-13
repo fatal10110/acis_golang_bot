@@ -1,6 +1,9 @@
 package botwire
 
-import "github.com/fatal10110/acis_golang/shared/wire"
+import (
+	"github.com/fatal10110/acis_golang/shared/opcode"
+	"github.com/fatal10110/acis_golang/shared/wire"
+)
 
 // MultiSellItem is a product or an ingredient of a multisell entry: an
 // item template, how many one unit of the entry gives or takes, and its
@@ -103,7 +106,7 @@ func MultiSellListID(name string) int32 {
 // multisell list listID the server last showed: list id, entry id and
 // amount (clientpackets/multisell.go).
 func EncodeMultiSellChoose(listID, entryID, amount int32) []byte {
-	w := wire.NewPacketWriter(OpGameMultiSellChoose)
+	w := wire.NewPacketWriter(opcode.GameClientMultiSellChoose)
 	w.WriteInt32(listID)
 	w.WriteInt32(entryID)
 	w.WriteInt32(amount)

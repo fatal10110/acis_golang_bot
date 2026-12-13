@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/fatal10110/acis_golang/shared/opcode"
 	"github.com/fatal10110/acis_golang_bot/internal/botwire"
 )
 
@@ -25,12 +26,12 @@ func TestExpectLoginReply(t *testing.T) {
 		want   *LoginError // nil: no LoginError
 		ok     bool
 	}{
-		{"expected", packet(0x07, 1, 2), opLoginPlayOk, nil, true},
-		{"LoginFail", packet(0x01, 2), opLoginOk, &LoginError{Packet: "LoginFail", Reason: 2}, false},
-		{"PlayFail", packet(0x06, byte(3)), opLoginPlayOk, &LoginError{Packet: "PlayFail", Reason: 3}, false},
-		{"AccountKicked", packet(0x02, 1), opLoginOk, &LoginError{Packet: "AccountKicked", Reason: 1}, false},
-		{"unexpected", packet(0x0b, 0), opLoginPlayOk, nil, false},
-		{"empty", nil, opLoginPlayOk, nil, false},
+		{"expected", packet(0x07, 1, 2), opcode.LoginServerPlayOk, nil, true},
+		{"LoginFail", packet(0x01, 2), opcode.LoginServerLoginOk, &LoginError{Packet: "LoginFail", Reason: 2}, false},
+		{"PlayFail", packet(0x06, byte(3)), opcode.LoginServerPlayOk, &LoginError{Packet: "PlayFail", Reason: 3}, false},
+		{"AccountKicked", packet(0x02, 1), opcode.LoginServerLoginOk, &LoginError{Packet: "AccountKicked", Reason: 1}, false},
+		{"unexpected", packet(0x0b, 0), opcode.LoginServerPlayOk, nil, false},
+		{"empty", nil, opcode.LoginServerPlayOk, nil, false},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

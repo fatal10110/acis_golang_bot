@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/fatal10110/acis_golang/shared/opcode"
 	"github.com/fatal10110/acis_golang_bot/internal/botwire"
 )
 
@@ -258,7 +259,7 @@ func TestBrainTrade(t *testing.T) {
 		}
 		var got []byte
 		for _, f := range out.frames[sent:] {
-			if f[0] == opGameAnswerTradeRequest || f[0] == opGameAddTradeItem || f[0] == opGameTradeDone {
+			if f[0] == opcode.GameClientAnswerTradeRequest || f[0] == opcode.GameClientAddTradeItem || f[0] == opcode.GameClientTradeDone {
 				if got != nil {
 					t.Fatalf("%s: sent % x, then % x", s.name, got, f)
 				}

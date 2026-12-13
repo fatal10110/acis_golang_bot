@@ -7,9 +7,8 @@ import (
 )
 
 // Forwards to the wire package (docs/plan.md D46): the events, their
-// constants, the login and handshake types and the opcodes are declared in
-// botwire; these names keep
-// botclient's brain, encoders and tests reading them as before.
+// constants and the login and handshake types are declared in botwire; these
+// names keep botclient's brain, encoders and tests reading them as before.
 
 // The events and the types they carry.
 type (
@@ -196,69 +195,6 @@ const (
 	SummonPet                 = botwire.SummonPet
 )
 
-// The game opcodes, server to client and client to server.
-const (
-	opGameVersionCheck              = botwire.OpGameVersionCheck
-	opGameMoveToLocation            = botwire.OpGameMoveToLocation
-	opGameUserInfo                  = botwire.OpGameUserInfo
-	opGameCharSelectInfo            = botwire.OpGameCharSelectInfo
-	opGameAuthLoginFail             = botwire.OpGameAuthLoginFail
-	opGameCharSelected              = botwire.OpGameCharSelected
-	opGameCharCreateOk              = botwire.OpGameCharCreateOk
-	opGameCharCreateFail            = botwire.OpGameCharCreateFail
-	opGameActionFailed              = botwire.OpGameActionFailed
-	opGameServerClose               = botwire.OpGameServerClose
-	opGameTeleportToLocation        = botwire.OpGameTeleportToLocation
-	opGameStopMove                  = botwire.OpGameStopMove
-	opGameLeaveWorld                = botwire.OpGameLeaveWorld
-	opGameCharInfo                  = botwire.OpGameCharInfo
-	opGameDie                       = botwire.OpGameDie
-	opGameRevive                    = botwire.OpGameRevive
-	opGameNPCInfo                   = botwire.OpGameNPCInfo
-	opGameChangeWaitType            = botwire.OpGameChangeWaitType
-	opGameProtocolVersion           = botwire.OpGameProtocolVersion
-	opGameAuthLogin                 = botwire.OpGameAuthLogin
-	opGameLogout                    = botwire.OpGameLogout
-	opGameRequestCharacterCreate    = botwire.OpGameRequestCharacterCreate
-	opGameRequestGameStart          = botwire.OpGameRequestGameStart
-	opGameMoveBackwardToLocation    = botwire.OpGameMoveBackwardToLocation
-	opGameAction                    = botwire.OpGameAction
-	opGameRequestItemList           = botwire.OpGameRequestItemList
-	opGameRequestSocialAction       = botwire.OpGameRequestSocialAction
-	opGameAppearing                 = botwire.OpGameAppearing
-	opGameSay2                      = botwire.OpGameSay2
-	opGameValidatePosition          = botwire.OpGameValidatePosition
-	opGameRequestRestartPoint       = botwire.OpGameRequestRestartPoint
-	opGameAttackRequest             = botwire.OpGameAttackRequest
-	opGameRequestMagicSkillUse      = botwire.OpGameRequestMagicSkillUse
-	opGameRequestDropItem           = botwire.OpGameRequestDropItem
-	opGameRequestJoinParty          = botwire.OpGameRequestJoinParty
-	opGameRequestAnswerJoinParty    = botwire.OpGameRequestAnswerJoinParty
-	opGameRequestWithdrawParty      = botwire.OpGameRequestWithdrawParty
-	opGameRequestOustPartyMember    = botwire.OpGameRequestOustPartyMember
-	opGameRequestJoinPartyRoom      = botwire.OpGameRequestJoinPartyRoom
-	opGameRequestAnswerJoinPledge   = botwire.OpGameRequestAnswerJoinPledge
-	opGameSendWareHouseDepositList  = botwire.OpGameSendWareHouseDepositList
-	opGameSendWareHouseWithdrawList = botwire.OpGameSendWareHouseWithdrawList
-	opGameRequestHennaEquip         = botwire.OpGameRequestHennaEquip
-	opGameRequestHennaUnequip       = botwire.OpGameRequestHennaUnequip
-	opGameRequestEnchantItem        = botwire.OpGameRequestEnchantItem
-	opGameRequestUserCommand        = botwire.OpGameRequestUserCommand
-	opGameAddTradeItem              = botwire.OpGameAddTradeItem
-	opGameTradeDone                 = botwire.OpGameTradeDone
-	opGameAnswerTradeRequest        = botwire.OpGameAnswerTradeRequest
-	opGameExtended                  = botwire.OpGameExtended
-	opGameExAutoSoulShot            = botwire.OpGameExAutoSoulShot
-	opGameUseItem                   = botwire.OpGameUseItem
-	opGameClientExtended            = botwire.OpGameClientExtended
-	opGameRequestAutoSoulShot       = botwire.OpGameRequestAutoSoulShot
-	opGameRequestAcquireSkillInfo   = botwire.OpGameRequestAcquireSkillInfo
-	opGameRequestAcquireSkill       = botwire.OpGameRequestAcquireSkill
-	opGameRequestSellItem           = botwire.OpGameRequestSellItem
-	opGameRequestBuyItem            = botwire.OpGameRequestBuyItem
-	opGameRequestPrivateStoreBuy    = botwire.OpGameRequestPrivateStoreBuy
-)
-
 // decodeEvent is botwire.DecodeEvent.
 func decodeEvent(raw []byte) (ev Event, ok bool, err error) { return botwire.DecodeEvent(raw) }
 
@@ -321,15 +257,3 @@ func StartingClasses() []StartingClass { return botwire.StartingClasses() }
 
 // RandomAppearance is botwire.RandomAppearance.
 func RandomAppearance(r *rand.Rand) Appearance { return botwire.RandomAppearance(r) }
-
-// The login opcodes the login client and its errors name.
-const (
-	opLoginInit          = botwire.OpLoginInit
-	opLoginFail          = botwire.OpLoginFail
-	opLoginAccountKicked = botwire.OpLoginAccountKicked
-	opLoginOk            = botwire.OpLoginOk
-	opLoginServerList    = botwire.OpLoginServerList
-	opLoginPlayFail      = botwire.OpLoginPlayFail
-	opLoginPlayOk        = botwire.OpLoginPlayOk
-	opLoginGGAuth        = botwire.OpLoginGGAuth
-)

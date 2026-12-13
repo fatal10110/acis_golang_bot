@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"reflect"
 	"testing"
+
+	"github.com/fatal10110/acis_golang/shared/opcode"
 )
 
 // TestUserInfoSiegeRelation decodes UserInfo's relation field into the
@@ -65,12 +67,12 @@ func TestUserInfoSiegeRelation(t *testing.T) {
 		},
 		{
 			"an allied defender",
-			packet(OpGameRelationChanged, pcID, 0xa00, 0, 0, 0),
+			packet(opcode.GameServerRelationChanged, pcID, 0xa00, 0, 0, 0),
 			RelationChanged{ObjectID: pcID, Relation: RelationInSiege | RelationAlly},
 		},
 		{
 			"a defending clan leader",
-			packet(OpGameRelationChanged, pcID, 0x1280, 1, 0, 0),
+			packet(opcode.GameServerRelationChanged, pcID, 0x1280, 1, 0, 0),
 			RelationChanged{ObjectID: pcID, Relation: RelationInSiege | RelationEnemy | 0x80, AutoAttackable: true},
 		},
 	}
@@ -123,12 +125,12 @@ func TestSiegeListDecode(t *testing.T) {
 		},
 		{
 			"attackers, none",
-			packet(OpGameSiegeAttackerList, 9, 0, 1, 0, 0, 0),
+			packet(opcode.GameServerSiegeAttackerList, 9, 0, 1, 0, 0, 0),
 			SiegeAttackerList{CastleID: 9, Clans: []SiegeClan{}},
 		},
 		{
 			"defenders of castle 2, the owner then a waiting clan",
-			packet(OpGameSiegeDefenderList, 2, 0, 1, 0, 2, 2,
+			packet(opcode.GameServerSiegeDefenderList, 2, 0, 1, 0, 2, 2,
 				0x0a000002, "Own", "Lord", 0, 0, SiegeDefenderOwner, 0x0b000001, "Al", "", 3,
 				0x0a000003, "W", "X", 0, 0, SiegeDefenderPending, 0, "", "", 0),
 			SiegeDefenderList{CastleID: 2, Clans: []SiegeClan{

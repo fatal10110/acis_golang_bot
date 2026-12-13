@@ -5,13 +5,14 @@ import (
 	"reflect"
 	"testing"
 
+	"github.com/fatal10110/acis_golang/shared/opcode"
 	"github.com/fatal10110/acis_golang/shared/wire"
 )
 
 // userInfoPacket writes UserInfo for u; run and walk are the base speeds
 // and mult the movement multiplier (userinfo.go, writeUserInfo).
 func userInfoPacket(u UserInfo, run, walk int32, mult float64) []byte {
-	w := wire.NewPacketWriter(OpGameUserInfo)
+	w := wire.NewPacketWriter(opcode.GameServerUserInfo)
 	w.WriteInt32(u.Pos.X)
 	w.WriteInt32(u.Pos.Y)
 	w.WriteInt32(u.Pos.Z)
@@ -95,7 +96,7 @@ func userInfoPacket(u UserInfo, run, walk int32, mult float64) []byte {
 
 // charInfoPacket writes CharInfo for c (charinfo.go, writeCharInfo).
 func charInfoPacket(c CharInfo, run, walk int32, mult float64, cubics int) []byte {
-	w := wire.NewPacketWriter(OpGameCharInfo)
+	w := wire.NewPacketWriter(opcode.GameServerCharInfo)
 	w.WriteInt32(c.Pos.X)
 	w.WriteInt32(c.Pos.Y)
 	w.WriteInt32(c.Pos.Z)
@@ -162,7 +163,7 @@ func charInfoPacket(c CharInfo, run, walk int32, mult float64, cubics int) []byt
 
 // npcInfoPacket writes NPCInfo for n (npcinfo.go, FrameNPCInfo).
 func npcInfoPacket(n NPCInfo, run, walk int32, mult float64) []byte {
-	w := wire.NewPacketWriter(OpGameNPCInfo)
+	w := wire.NewPacketWriter(opcode.GameServerNPCInfo)
 	w.WriteInt32(n.ObjectID)
 	w.WriteInt32(n.NPCID + npcTemplateOffset)
 	w.WriteInt32(wire.BoolInt32(n.Attackable))
@@ -273,29 +274,29 @@ func inworldCases() []struct {
 		{"NPCInfo no server-side name", npcInfoPacket(NPCInfo{ObjectID: 7, NPCID: 31228}, 0, 0, 1), NPCInfo{ObjectID: 7, NPCID: 31228}},
 		{"NPCInfo class master", npcInfoPacket(liveMaster, 0, 0, 1), liveMaster},
 		{
-			"StatusUpdate", packet(OpGameStatusUpdate, 7, 12, 9, 300, 10, 410, 11, 120, 12, 150, 13, 5000, 14, 1500, 15, 80000, 18, 333, 24, 444, 27, 7, 33, 90, 34, 200),
+			"StatusUpdate", packet(opcode.GameServerStatusUpdate, 7, 12, 9, 300, 10, 410, 11, 120, 12, 150, 13, 5000, 14, 1500, 15, 80000, 18, 333, 24, 444, 27, 7, 33, 90, 34, 200),
 			StatusUpdate{ObjectID: 7, Set: StatusHP | StatusMaxHP | StatusMP | StatusMaxMP | StatusSP | StatusLoad | StatusMaxLoad | StatusKarma | StatusCP | StatusMaxCP, HP: 300, MaxHP: 410, MP: 120, MaxMP: 150, SP: 5000, Load: 1500, MaxLoad: 80000, Karma: 7, CP: 90, MaxCP: 200},
 		},
-		{"StatusUpdate unknown type only", packet(OpGameStatusUpdate, 7, 1, 18, 333), StatusUpdate{ObjectID: 7}},
-		{"StatusUpdate empty", packet(OpGameStatusUpdate, 7, 0), StatusUpdate{ObjectID: 7}},
-		{"MoveToPawn", packet(OpGameMoveToPawn, 7, 8, 40, at.X, at.Y, at.Z), MoveToPawn{ObjectID: 7, TargetID: 8, Distance: 40, Origin: at}},
-		{"Die", packet(OpGameDie, 7, 1, 0, 1, 0, 1, 1), Die{ObjectID: 7, Restart: RestartPoints{Village: true, Castle: true, Fixed: true}, Sweepable: true}},
-		{"Die village only", packet(OpGameDie, 7, 1, 0, 0, 0, 0, 0), Die{ObjectID: 7, Restart: RestartPoints{Village: true}}},
-		{"Revive", packet(OpGameRevive, 7), Revive{ObjectID: 7}},
-		{"MyTargetSelected", packet(OpGameMyTargetSelected, 7, uint16(0xfffb)), MyTargetSelected{ObjectID: 7, Color: 0xfffb}},
-		{"TargetUnselected", packet(OpGameTargetUnselected, 7, at.X, at.Y, at.Z), TargetUnselected{ObjectID: 7, Pos: at}},
-		{"SystemMessage no params", packet(OpGameSystemMessage, 212, 0), SystemMessage{ID: 212}},
+		{"StatusUpdate unknown type only", packet(opcode.GameServerStatusUpdate, 7, 1, 18, 333), StatusUpdate{ObjectID: 7}},
+		{"StatusUpdate empty", packet(opcode.GameServerStatusUpdate, 7, 0), StatusUpdate{ObjectID: 7}},
+		{"MoveToPawn", packet(opcode.GameServerMoveToPawn, 7, 8, 40, at.X, at.Y, at.Z), MoveToPawn{ObjectID: 7, TargetID: 8, Distance: 40, Origin: at}},
+		{"Die", packet(opcode.GameServerDie, 7, 1, 0, 1, 0, 1, 1), Die{ObjectID: 7, Restart: RestartPoints{Village: true, Castle: true, Fixed: true}, Sweepable: true}},
+		{"Die village only", packet(opcode.GameServerDie, 7, 1, 0, 0, 0, 0, 0), Die{ObjectID: 7, Restart: RestartPoints{Village: true}}},
+		{"Revive", packet(opcode.GameServerRevive, 7), Revive{ObjectID: 7}},
+		{"MyTargetSelected", packet(opcode.GameServerMyTargetSelected, 7, uint16(0xfffb)), MyTargetSelected{ObjectID: 7, Color: 0xfffb}},
+		{"TargetUnselected", packet(opcode.GameServerTargetUnselected, 7, at.X, at.Y, at.Z), TargetUnselected{ObjectID: 7, Pos: at}},
+		{"SystemMessage no params", packet(opcode.GameServerSystemMessage, 212, 0), SystemMessage{ID: 212}},
 		{
 			"SystemMessage every param type",
-			packet(OpGameSystemMessage, 1147, 6, 0, "text", 1, 5, 3, 57, 4, 1216, 2, 6, 100, 7, at.X, at.Y, at.Z),
+			packet(opcode.GameServerSystemMessage, 1147, 6, 0, "text", 1, 5, 3, 57, 4, 1216, 2, 6, 100, 7, at.X, at.Y, at.Z),
 			SystemMessage{ID: 1147, Text: [2]string{"text"}, Number: 5, Item: 57},
 		},
-		{"SystemMessage other type is one int32", packet(OpGameSystemMessage, 9, 2, 2, 20001, 5, 3), SystemMessage{ID: 9}},
-		{"ActionFailed", packet(OpGameActionFailed), ActionFailed{}},
-		{"CreatureSay", packet(OpGameCreatureSay, 7, 1, "bot7", "hello"), CreatureSay{ObjectID: 7, Type: 1, Name: "bot7", Text: "hello"}},
-		{"ChangeWaitType", packet(OpGameChangeWaitType, 7, 0, at.X, at.Y, at.Z), ChangeWaitType{ObjectID: 7, Type: WaitSitting, Pos: at}},
-		{"AutoAttackStart", packet(OpGameAutoAttackStart, 7), AutoAttackStart{ObjectID: 7}},
-		{"AutoAttackStop", packet(OpGameAutoAttackStop, 7), AutoAttackStop{ObjectID: 7}},
+		{"SystemMessage other type is one int32", packet(opcode.GameServerSystemMessage, 9, 2, 2, 20001, 5, 3), SystemMessage{ID: 9}},
+		{"ActionFailed", packet(opcode.GameServerActionFailed), ActionFailed{}},
+		{"CreatureSay", packet(opcode.GameServerCreatureSay, 7, 1, "bot7", "hello"), CreatureSay{ObjectID: 7, Type: 1, Name: "bot7", Text: "hello"}},
+		{"ChangeWaitType", packet(opcode.GameServerChangeWaitType, 7, 0, at.X, at.Y, at.Z), ChangeWaitType{ObjectID: 7, Type: WaitSitting, Pos: at}},
+		{"AutoAttackStart", packet(opcode.GameServerAutoAttackStart, 7), AutoAttackStart{ObjectID: 7}},
+		{"AutoAttackStop", packet(opcode.GameServerAutoAttackStop, 7), AutoAttackStop{ObjectID: 7}},
 	}
 }
 
@@ -338,8 +339,8 @@ func TestDecodeInWorldEventCounts(t *testing.T) {
 		name string
 		raw  []byte
 	}{
-		{"StatusUpdate", packet(OpGameStatusUpdate, 7, 0x7fffffff, 9, 1)},
-		{"SystemMessage", packet(OpGameSystemMessage, 7, 0x7fffffff, 1, 1)},
+		{"StatusUpdate", packet(opcode.GameServerStatusUpdate, 7, 0x7fffffff, 9, 1)},
+		{"SystemMessage", packet(opcode.GameServerSystemMessage, 7, 0x7fffffff, 1, 1)},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

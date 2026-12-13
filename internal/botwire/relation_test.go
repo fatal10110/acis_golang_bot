@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"reflect"
 	"testing"
+
+	"github.com/fatal10110/acis_golang/shared/opcode"
 )
 
 // TestRelationChangedBits decodes RelationChanged frames laid out as the
@@ -60,7 +62,7 @@ func TestRelationChangedBits(t *testing.T) {
 		},
 		{
 			"no war",
-			packet(OpGameRelationChanged, pcID, 0x80, 0, 0, 0),
+			packet(opcode.GameServerRelationChanged, pcID, 0x80, 0, 0, 0),
 			RelationChanged{ObjectID: pcID, Relation: 0x80},
 			false,
 		},

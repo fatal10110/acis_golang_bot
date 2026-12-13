@@ -5,6 +5,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/fatal10110/acis_golang/shared/opcode"
 	"github.com/fatal10110/acis_golang_bot/internal/botwire"
 )
 
@@ -22,33 +23,33 @@ import (
 // EncodeRequestDropItem, EncodeSkillRequest, EncodeRequestBuyItem,
 // EncodeRequestSellItem).
 const (
-	OpAction               byte = opGameAction
-	OpAttackRequest        byte = opGameAttackRequest
-	OpRequestMagicSkillUse byte = opGameRequestMagicSkillUse
-	OpUseItem              byte = opGameUseItem
-	OpRequestDropItem      byte = opGameRequestDropItem
-	OpRequestAcquireSkill  byte = opGameRequestAcquireSkill
-	OpRequestBuyItem       byte = opGameRequestBuyItem
-	OpRequestSellItem      byte = opGameRequestSellItem
+	OpAction               byte = opcode.GameClientAction
+	OpAttackRequest        byte = opcode.GameClientAttackRequest
+	OpRequestMagicSkillUse byte = opcode.GameClientRequestMagicSkillUse
+	OpUseItem              byte = opcode.GameClientUseItem
+	OpRequestDropItem      byte = opcode.GameClientRequestDropItem
+	OpRequestAcquireSkill  byte = opcode.GameClientRequestAcquireSkill
+	OpRequestBuyItem       byte = opcode.GameClientRequestBuyItem
+	OpRequestSellItem      byte = opcode.GameClientRequestSellItem
 	// OpRequestPrivateStoreBuy's first field is the store's owner
 	// (botwire.EncodeRequestPrivateStoreBuy); OpRequestHennaEquip's the
 	// symbol it draws and OpRequestHennaUnequip's the symbol it removes
 	// (botwire.EncodeRequestHennaEquip, EncodeRequestHennaUnequip).
-	OpRequestPrivateStoreBuy byte = opGameRequestPrivateStoreBuy
+	OpRequestPrivateStoreBuy byte = opcode.GameClientRequestPrivateStoreBuy
 	// OpRequestPrivateStoreSell's first field is the buy store's owner
 	// (botwire.EncodeRequestPrivateStoreSell).
-	OpRequestPrivateStoreSell byte = botwire.OpGameRequestPrivateStoreSell
-	OpRequestHennaEquip       byte = opGameRequestHennaEquip
-	OpRequestHennaUnequip     byte = opGameRequestHennaUnequip
+	OpRequestPrivateStoreSell byte = opcode.GameClientRequestPrivateStoreSell
+	OpRequestHennaEquip       byte = opcode.GameClientRequestHennaEquip
+	OpRequestHennaUnequip     byte = opcode.GameClientRequestHennaUnequip
 	// OpRequestJoinPartyRoom's first field is the room it enters
 	// (botwire.EncodeRequestJoinPartyRoom).
-	OpRequestJoinPartyRoom byte = opGameRequestJoinPartyRoom
+	OpRequestJoinPartyRoom byte = opcode.GameClientRequestJoinPartyRoom
 	// OpRequestEnchantItem's first field is the item it enchants
 	// (botwire.EncodeRequestEnchantItem).
-	OpRequestEnchantItem byte = opGameRequestEnchantItem
+	OpRequestEnchantItem byte = opcode.GameClientRequestEnchantItem
 	// OpMoveBackwardToLocation's first fields are the X and Y it goes to
 	// (botwire.EncodeMoveBackwardToLocation).
-	OpMoveBackwardToLocation byte = opGameMoveBackwardToLocation
+	OpMoveBackwardToLocation byte = opcode.GameClientMoveBackwardToLocation
 )
 
 // RecoveryScroll is the Scroll: Recovery template a character of level

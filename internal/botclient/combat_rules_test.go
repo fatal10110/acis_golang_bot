@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/fatal10110/acis_golang/shared/opcode"
 	"github.com/fatal10110/acis_golang_bot/internal/botwire"
 )
 
@@ -39,12 +40,12 @@ func TestCombatRules(t *testing.T) {
 		{
 			name:     "hit with nothing selected selects the attacker",
 			setup:    func(b *Brain) { fighting(b); hitBy(b, npcID, 10) },
-			wantRule: "attacked", wantKind: actSelect, wantOp: opGameAction, wantObject: npcID,
+			wantRule: "attacked", wantKind: actSelect, wantOp: opcode.GameClientAction, wantObject: npcID,
 		},
 		{
 			name:     "a selected attacker is attacked once",
 			setup:    func(b *Brain) { fighting(b); hitBy(b, npcID, 10); b.world.Target = npcID },
-			wantRule: "attacked", wantKind: actAttack, wantOp: opGameAction, wantObject: npcID,
+			wantRule: "attacked", wantKind: actAttack, wantOp: opcode.GameClientAction, wantObject: npcID,
 		},
 		{
 			name: "attackers go before a fresh target",
@@ -59,7 +60,7 @@ func TestCombatRules(t *testing.T) {
 		{
 			name:     "a flagged player is fought back without force",
 			setup:    func(b *Brain) { fighting(b); flag(b, pcID); hitBy(b, pcID, 10); b.world.Target = pcID },
-			wantRule: "attacked", wantKind: actAttack, wantOp: opGameAction, wantObject: pcID,
+			wantRule: "attacked", wantKind: actAttack, wantOp: opcode.GameClientAction, wantObject: pcID,
 		},
 		{
 			name: "a player with karma is fought back",
@@ -177,7 +178,7 @@ func TestCombatRules(t *testing.T) {
 				b.world.Target = npcID
 				b.world.Apply(SkillList{Skills: []KnownSkill{{ID: 1177, Level: 3}}}, t0)
 			},
-			wantRule: "attacked", wantKind: actCast, wantOp: opGameRequestMagicSkillUse, wantObject: npcID,
+			wantRule: "attacked", wantKind: actCast, wantOp: opcode.GameClientRequestMagicSkillUse, wantObject: npcID,
 			check: func(t *testing.T, _ *Brain, a Action) {
 				if a.skill != 1177 || !bytes.Equal(a.payload, botwire.EncodeRequestMagicSkillUse(1177, false)) {
 					t.Errorf("cast % x, want skill 1177 unforced", a.payload)
@@ -192,7 +193,7 @@ func TestCombatRules(t *testing.T) {
 				b.world.Target = npcID
 				b.world.Apply(SkillList{Skills: []KnownSkill{{ID: skillHeal, Level: 1}, {ID: skillWindStrike, Level: 1}}}, t0)
 			},
-			wantRule: "attacked", wantKind: actCast, wantOp: opGameRequestMagicSkillUse, wantObject: npcID,
+			wantRule: "attacked", wantKind: actCast, wantOp: opcode.GameClientRequestMagicSkillUse, wantObject: npcID,
 			check: func(t *testing.T, _ *Brain, a Action) {
 				if a.skill != skillWindStrike {
 					t.Errorf("cast skill %d, want Wind Strike %d", a.skill, skillWindStrike)
@@ -207,7 +208,7 @@ func TestCombatRules(t *testing.T) {
 				b.world.Target = npcID
 				b.world.Apply(SkillList{Skills: []KnownSkill{{ID: skillLifeDrain, Level: 1}, {ID: skillChillFlame, Level: 1}}}, t0)
 			},
-			wantRule: "attacked", wantKind: actCast, wantOp: opGameRequestMagicSkillUse, wantObject: npcID,
+			wantRule: "attacked", wantKind: actCast, wantOp: opcode.GameClientRequestMagicSkillUse, wantObject: npcID,
 			check: func(t *testing.T, _ *Brain, a Action) {
 				if a.skill != skillChillFlame {
 					t.Errorf("cast skill %d, want Chill Flame %d", a.skill, skillChillFlame)
@@ -468,7 +469,7 @@ func TestBrainCombatFlow(t *testing.T) {
 	b.world.Apply(SkillList{Skills: []KnownSkill{{ID: 1177, Level: 1}}}, t0)
 
 	step(time.Second, AutoAttackStart{ObjectID: selfID}, Attack{AttackerID: npcID, Hits: []AttackHit{{TargetID: selfID, Damage: 5}}})
-	if got := last(); got[0] != opGameAction {
+	if got := last(); got[0] != opcode.GameClientAction {
 		t.Fatalf("first packet % x, want a select click", got)
 	}
 	step(2*time.Second, MyTargetSelected{ObjectID: npcID})
@@ -487,7 +488,7 @@ func TestBrainCombatFlow(t *testing.T) {
 		t.Fatalf("sent % x while casting", last())
 	}
 	step(4*time.Second, Attack{AttackerID: npcID, Hits: []AttackHit{{TargetID: selfID, Damage: 5}}})
-	if got := last(); got[0] != opGameAction || b.engaged != npcID {
+	if got := last(); got[0] != opcode.GameClientAction || b.engaged != npcID {
 		t.Fatalf("after the cast % x engaged %#x, want a melee click", got, b.engaged)
 	}
 	// The reuse runs from the cast's start (3 s), not its end (#975).

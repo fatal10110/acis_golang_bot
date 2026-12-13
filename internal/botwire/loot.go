@@ -1,6 +1,9 @@
 package botwire
 
-import "github.com/fatal10110/acis_golang/shared/wire"
+import (
+	"github.com/fatal10110/acis_golang/shared/opcode"
+	"github.com/fatal10110/acis_golang/shared/wire"
+)
 
 // GroundItem is an item lying on the ground.
 type GroundItem struct {
@@ -65,7 +68,7 @@ func decodeGetItem(r *wire.Reader) Event {
 // the server accepts within 150 of the character (the server's
 // clientpackets/item_ops.go, inventory.go dropInRange).
 func EncodeRequestDropItem(objectID, count int32, p Point) []byte {
-	w := wire.NewPacketWriter(OpGameRequestDropItem)
+	w := wire.NewPacketWriter(opcode.GameClientRequestDropItem)
 	w.WriteInt32(objectID)
 	w.WriteInt32(count)
 	writePoint(w, p)

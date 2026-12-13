@@ -3,6 +3,7 @@ package botwire
 import (
 	"fmt"
 
+	"github.com/fatal10110/acis_golang/shared/opcode"
 	"github.com/fatal10110/acis_golang/shared/wire"
 )
 
@@ -235,89 +236,89 @@ func DecodeClientPacket(frame []byte) (ClientPacket, error) {
 // it.
 func readClientPacket(r *wire.Reader, op byte) ClientPacket {
 	switch op {
-	case OpGameMoveBackwardToLocation:
+	case opcode.GameClientMoveBackwardToLocation:
 		return ClientMoveBackwardToLocation{To: readPoint(r), Origin: readPoint(r), Movement: r.ReadInt32()}
-	case OpGameAction:
+	case opcode.GameClientAction:
 		return ClientAction{ObjectID: r.ReadInt32(), Origin: readPoint(r), Shift: r.ReadUint8() != 0}
-	case OpGameAttackRequest:
+	case opcode.GameClientAttackRequest:
 		return ClientAttackRequest{ObjectID: r.ReadInt32(), Origin: readPoint(r), Shift: r.ReadUint8() != 0}
-	case OpGameRequestMagicSkillUse:
+	case opcode.GameClientRequestMagicSkillUse:
 		return ClientRequestMagicSkillUse{SkillID: r.ReadInt32(), Ctrl: r.ReadInt32() != 0, Shift: r.ReadUint8() != 0}
-	case OpGameRequestActionUse:
+	case opcode.GameClientRequestActionUse:
 		return ClientRequestActionUse{ID: r.ReadInt32(), Ctrl: r.ReadInt32() != 0, Shift: r.ReadUint8() != 0}
-	case OpGameRequestSocialAction:
+	case opcode.GameClientRequestSocialAction:
 		return ClientRequestSocialAction{ID: r.ReadInt32()}
-	case OpGameSay2:
+	case opcode.GameClientSay2:
 		p := ClientSay2{Text: r.ReadString(), Channel: r.ReadInt32()}
 		if p.Channel == ChatTell {
 			p.Target = r.ReadString()
 		}
 		return p
-	case OpGameValidatePosition:
+	case opcode.GameClientValidatePosition:
 		return ClientValidatePosition{Pos: readPoint(r), Heading: r.ReadInt32(), BoatID: r.ReadInt32()}
-	case OpGameAppearing:
+	case opcode.GameClientAppearing:
 		return ClientAppearing{}
-	case OpGameRequestRestartPoint:
+	case opcode.GameClientRequestRestartPoint:
 		return ClientRequestRestartPoint{Kind: r.ReadInt32()}
-	case OpGameLogout:
+	case opcode.GameClientLogout:
 		return ClientLogout{}
-	case OpGameUseItem:
+	case opcode.GameClientUseItem:
 		return ClientUseItem{ObjectID: r.ReadInt32(), Ctrl: r.ReadInt32() != 0}
-	case OpGameClientExtended:
+	case opcode.GameClientExtended:
 		switch r.ReadUint16() {
-		case OpGameRequestAutoSoulShot:
+		case opcode.GameClientRequestAutoSoulShot:
 			return ClientRequestAutoSoulShot{TemplateID: r.ReadInt32(), Enable: r.ReadInt32() != 0}
-		case OpGameAnswerJoinPartyRoom:
+		case opcode.GameClientAnswerJoinPartyRoom:
 			return ClientAnswerJoinPartyRoom{Accept: r.ReadInt32() != 0}
 		}
 		return nil
-	case OpGameRequestItemList:
+	case opcode.GameClientRequestItemList:
 		return ClientRequestItemList{}
-	case OpGameRequestDropItem:
+	case opcode.GameClientRequestDropItem:
 		return ClientRequestDropItem{ObjectID: r.ReadInt32(), Count: r.ReadInt32(), Pos: readPoint(r)}
-	case OpGameRequestBypassToServer:
+	case opcode.GameClientRequestBypassToServer:
 		return ClientRequestBypassToServer{Command: r.ReadString()}
-	case OpGameDlgAnswer:
+	case opcode.GameClientDlgAnswer:
 		return ClientDlgAnswer{MessageID: r.ReadInt32(), Accept: r.ReadInt32() != 0, RequesterID: r.ReadInt32()}
-	case OpGameRequestJoinParty:
+	case opcode.GameClientRequestJoinParty:
 		return ClientRequestJoinParty{Target: r.ReadString(), Loot: r.ReadInt32()}
-	case OpGameRequestAnswerJoinParty:
+	case opcode.GameClientRequestAnswerJoinParty:
 		return ClientRequestAnswerJoinParty{Accept: r.ReadInt32() != 0}
-	case OpGameAnswerTradeRequest:
+	case opcode.GameClientAnswerTradeRequest:
 		return ClientAnswerTradeRequest{Accept: r.ReadInt32() != 0}
-	case OpGameTradeRequest:
+	case opcode.GameClientTradeRequest:
 		return ClientTradeRequest{ObjectID: r.ReadInt32()}
-	case OpGameAddTradeItem:
+	case opcode.GameClientAddTradeItem:
 		return ClientAddTradeItem{TradeID: r.ReadInt32(), ObjectID: r.ReadInt32(), Count: r.ReadInt32()}
-	case OpGameTradeDone:
+	case opcode.GameClientTradeDone:
 		return ClientTradeDone{Confirm: r.ReadInt32() != 0}
-	case OpGameRequestUserCommand:
+	case opcode.GameClientRequestUserCommand:
 		return ClientRequestUserCommand{ID: r.ReadInt32()}
-	case OpGameRequestWithdrawParty:
+	case opcode.GameClientRequestWithdrawParty:
 		return ClientRequestWithdrawParty{}
-	case OpGameRequestAnswerJoinPledge:
+	case opcode.GameClientRequestAnswerJoinPledge:
 		return ClientRequestAnswerJoinPledge{Accept: r.ReadInt32() != 0}
-	case OpGameRequestAcquireSkillInfo, OpGameRequestAcquireSkill:
+	case opcode.GameClientRequestAcquireSkillInfo, opcode.GameClientRequestAcquireSkill:
 		return ClientSkillRequest{Op: op, ID: r.ReadInt32(), Level: r.ReadInt32(), Type: r.ReadInt32()}
-	case OpGameRequestBuyItem:
+	case opcode.GameClientRequestBuyItem:
 		p := ClientRequestBuyItem{ListID: r.ReadInt32()}
 		for n := r.ReadInt32(); n != 0 && r.Err() == nil; n-- {
 			p.Rows = append(p.Rows, BuyRow{Item: r.ReadInt32(), Count: r.ReadInt32()})
 		}
 		return p
-	case OpGameRequestSellItem:
+	case opcode.GameClientRequestSellItem:
 		p := ClientRequestSellItem{ListID: r.ReadInt32()}
 		for n := r.ReadInt32(); n != 0 && r.Err() == nil; n-- {
 			p.Rows = append(p.Rows, SellRow{Object: r.ReadInt32(), Item: r.ReadInt32(), Count: r.ReadInt32()})
 		}
 		return p
-	case OpGameMultiSellChoose:
+	case opcode.GameClientMultiSellChoose:
 		return ClientMultiSellChoose{ListID: r.ReadInt32(), EntryID: r.ReadInt32(), Amount: r.ReadInt32()}
-	case OpGameRequestSiegeAttackerList:
+	case opcode.GameClientRequestSiegeAttackerList:
 		return ClientRequestSiegeAttackerList{CastleID: r.ReadInt32()}
-	case OpGameRequestSiegeDefenderList:
+	case opcode.GameClientRequestSiegeDefenderList:
 		return ClientRequestSiegeDefenderList{CastleID: r.ReadInt32()}
-	case OpGameRequestRecipeItemMakeSelf:
+	case opcode.GameClientRequestRecipeItemMakeSelf:
 		return ClientRequestRecipeItemMakeSelf{RecipeID: r.ReadInt32()}
 	}
 	return nil

@@ -5,6 +5,7 @@ import (
 	"slices"
 	"time"
 
+	"github.com/fatal10110/acis_golang/shared/opcode"
 	"github.com/fatal10110/acis_golang_bot/internal/botwire"
 	"github.com/fatal10110/acis_golang_bot/internal/datapack"
 )
@@ -344,10 +345,10 @@ func (b *Brain) ruleTrain(now time.Time) (Action, bool) {
 			return Action{}, false
 		}
 		t.pending = sk
-		return Action{kind: actSkillInfo, payload: botwire.EncodeSkillRequest(opGameRequestAcquireSkillInfo, sk.ID, sk.Level, acquireSkillUsual)}, true
+		return Action{kind: actSkillInfo, payload: botwire.EncodeSkillRequest(opcode.GameClientRequestAcquireSkillInfo, sk.ID, sk.Level, acquireSkillUsual)}, true
 	case trainLearn:
 		sk := t.pending
-		return Action{kind: actLearnSkill, payload: botwire.EncodeSkillRequest(opGameRequestAcquireSkill, sk.ID, sk.Level, acquireSkillUsual)}, true
+		return Action{kind: actLearnSkill, payload: botwire.EncodeSkillRequest(opcode.GameClientRequestAcquireSkill, sk.ID, sk.Level, acquireSkillUsual)}, true
 	}
 	// The way to the page, as every NPC visit's: a stand point with an open
 	// line first, then the clicks, bounded by visitClicks.

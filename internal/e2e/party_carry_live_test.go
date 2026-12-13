@@ -6,8 +6,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/fatal10110/acis_golang/shared/opcode"
 	"github.com/fatal10110/acis_golang_bot/internal/botclient"
-	"github.com/fatal10110/acis_golang_bot/internal/botwire"
 )
 
 // System messages the server refuses a party invitation with
@@ -63,7 +63,7 @@ const (
 func tradeRequestRefused(w *Watch) RefusalCheck {
 	return RefusalCheck{
 		From:   len(w.Sent()),
-		Packet: func(s Sent) bool { return s.Op == botwire.OpGameTradeRequest },
+		Packet: func(s Sent) bool { return s.Op == opcode.GameClientTradeRequest },
 		Messages: []int32{
 			msgTradeDeclined, msgTargetIncorrect, msgAlreadyTrading, msgS1IsBusyTryLater, msgStoreUnderWay, msgTradeInStoreMode,
 		},
@@ -75,7 +75,7 @@ func tradeRequestRefused(w *Watch) RefusalCheck {
 func partyInviteRefused(w *Watch) RefusalCheck {
 	return RefusalCheck{
 		From:   len(w.Sent()),
-		Packet: func(s Sent) bool { return s.Op == botwire.OpGameRequestJoinParty },
+		Packet: func(s Sent) bool { return s.Op == opcode.GameClientRequestJoinParty },
 		Messages: []int32{
 			msgInvitedWrongTarget, msgS1IsBusyTryLater, msgOnlyLeaderCanInvite, msgPartyFull,
 			msgS1IsAlreadyInParty, msgWaitingForReply, msgFirstSelectToInvite,
