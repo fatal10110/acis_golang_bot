@@ -161,9 +161,9 @@ func cleared(c *Candidate, pt *Party) bool {
 	return !pending(c) && c.Slot == "" && delivered(c, pt)
 }
 
-// partyBot reports c a bot that takes part in bot parties: one its weight (Policy.Weights) puts
-// above 0 (#1008).
-func (pl *planner) partyBot(c *Candidate) bool { return pl.p.Weights.Of(c) > 0 }
+// partyBot reports c a bot that takes part in bot parties: one that plays in a party
+// (Candidate.PlaysParty) and that its weight (Policy.Weights) puts above 0 (#1008).
+func (pl *planner) partyBot(c *Candidate) bool { return c.PlaysParty && pl.p.Weights.Of(c) > 0 }
 
 // offOnPurpose reports a bot made ineligible on purpose: mode off, out of the party bots
 // (partyBot), called back by its preset (PartyCall, #1008), a standing or whispered order.
@@ -178,10 +178,11 @@ func (pl *planner) leftPin(c *Candidate, pt *Party) bool {
 	return c.Mode == ModeOff || !pl.partyBot(c) || cleared(c, pt) && c.PartyLeft == LeftLeft
 }
 
-// seatsWorkshop reports a workshop among pt's bots (#1008): pt is formed with loot rule 0.
+// seatsWorkshop reports a bot among pt's that joins only a party keeping its loot (KeepersOnly: a
+// workshop, #1008): pt is formed with loot rule 0.
 func (pl *planner) seatsWorkshop(pt *Party) bool {
 	for _, a := range pt.accounts() {
-		if c := pl.by[a]; c != nil && c.Preset == PresetWorkshop {
+		if c := pl.by[a]; c != nil && c.KeepersOnly {
 			return true
 		}
 	}
