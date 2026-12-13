@@ -44,8 +44,9 @@ var scoreVerdicts = map[string]scoreVerdict{
 		"carry long ones; with the datapack's cool times added to both plays the gap is 3 %"},
 }
 
-const iceBoltSlow = "the row opens with Ice Bolt for its slow, a debuff the plays do not value; " +
-	"Wind Strike deals more a cast second"
+const iceBoltSlow = "Ice Bolt, the row's first nuke, also slows the monster (runSpd x0.7); the plays do " +
+	"not run the monster's side, so the slow is worth nothing to them (docs/composition.md, RS1), " +
+	"and Wind Strike deals more a cast second"
 
 // scoreRow is one row the scorer plays: a class at the end level of its
 // band, with a bow or without.

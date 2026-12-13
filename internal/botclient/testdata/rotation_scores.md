@@ -29,11 +29,11 @@ after a row, a skill or the fight model changes (CI has no datapack and does not
 
 | row | levels | row order | greedy | greedy faster | verdict | why |
 |---|---|---|---|---|---|---|
-| HM (10) with shots | 1-19 | 16.1 s, 72 MP | 14.2 s, 73 MP | 12 % | model gap | the row opens with Ice Bolt for its slow, a debuff the plays do not value; Wind Strike deals more a cast second |
-| EM (25) with shots | 1-19 | 16.1 s, 84 MP | 13.9 s, 80 MP | 14 % | model gap | the row opens with Ice Bolt for its slow, a debuff the plays do not value; Wind Strike deals more a cast second |
+| HM (10) with shots | 1-19 | 16.1 s, 72 MP | 14.2 s, 73 MP | 12 % | model gap | Ice Bolt, the row's first nuke, also slows the monster (runSpd x0.7); the plays do not run the monster's side, so the slow is worth nothing to them (docs/composition.md, RS1), and Wind Strike deals more a cast second |
+| EM (25) with shots | 1-19 | 16.1 s, 84 MP | 13.9 s, 80 MP | 14 % | model gap | Ice Bolt, the row's first nuke, also slows the monster (runSpd x0.7); the plays do not run the monster's side, so the slow is worth nothing to them (docs/composition.md, RS1), and Wind Strike deals more a cast second |
 | EW (26) with shots | 20-39 | 16.0 s, 127 MP | 14.3 s, 128 MP | 10 % | taste | Solar Spark and Aqua Swirl deal the same damage a cast second; casting Aqua Swirl first starts its 6 s reuse sooner, so it comes round again before Ice Bolt is needed. The row opens on its largest nuke, the pull (docs/strategy.md) |
 | SK (33) with shots | 40-75 | 26.7 s, 806 MP | 23.7 s, 853 MP | 11 % | model gap | cool time (#1210): the physical skills greedy moves ahead of Life Leech carry long ones; with the datapack's cool times added to both plays the gap is 3 % |
-| DM (38) with shots | 1-19 | 16.0 s, 72 MP | 14.3 s, 69 MP | 11 % | model gap | the row opens with Ice Bolt for its slow, a debuff the plays do not value; Wind Strike deals more a cast second |
+| DM (38) with shots | 1-19 | 16.0 s, 72 MP | 14.3 s, 69 MP | 11 % | model gap | Ice Bolt, the row's first nuke, also slows the monster (runSpd x0.7); the plays do not run the monster's side, so the slow is worth nothing to them (docs/composition.md, RS1), and Wind Strike deals more a cast second |
 
 ## Rows
 
