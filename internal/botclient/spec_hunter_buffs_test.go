@@ -84,7 +84,7 @@ func TestSpecHunterBuffsWaitForTheFight(t *testing.T) {
 const (
 	alacrity      int32 = 735
 	alacritySkill int32 = 2012
-	alacrityObj     int32 = 0x30000050
+	alacrityObj   int32 = 0x30000050
 )
 
 // potioned is a fighter hunter at its spot with Alacrity potions in its bag,

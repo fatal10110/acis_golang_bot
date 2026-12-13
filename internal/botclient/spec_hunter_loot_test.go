@@ -13,10 +13,10 @@ import (
 
 // The items the overweight hunter carries, and their templates.
 const (
-	lightObj     int32 = 0x30000030
-	heavyObj     int32 = 0x30000031
-	lightTpl     int32 = 1864
-	heavyTpl     int32 = 1869
+	lightObj      int32 = 0x30000030
+	heavyObj      int32 = 0x30000031
+	lightTpl      int32 = 1864
+	heavyTpl      int32 = 1869
 	hunterMaxLoad int32 = 1000
 )
 

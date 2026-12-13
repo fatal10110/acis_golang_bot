@@ -22,22 +22,19 @@ const (
 	teleportTo       = 2
 )
 
-// tripping is a hunter with adena adena whose only fitting spot lies past a
-// wall, by the gatekeeper's destination.
-func tripping(t *testing.T, adena int32) *spec {
-	t.Helper()
-	cfg := onSpots(t, spotAt("low", 1000, 3, 6), spotAt("far", farSpotX, 18, 22))
-	cfg.Nav = botclient.SplitNav(t)
-	return newHunter(t, cfg, itemGained(adenaObj, adenaID, adena))
-}
-
-// reachesGatekeeper takes the trip up to the gatekeeper's teleport list.
-func (s *spec) reachesGatekeeper() {
+// The steps of the trip, each taking it on from the one before: the leg to
+// the gatekeeper, the talk that opens its page, the list link and the
+// destination link.
+func (s *spec) walksToKeeper() {
 	s.t.Helper()
 	rule, p := s.next(10 * time.Second)
 	if _, ok := p.(botwire.ClientMoveBackwardToLocation); rule != "travel" || !ok {
 		s.t.Fatalf("frame = rule %q %#v, want the leg to the gatekeeper", rule, p)
 	}
+}
+
+func (s *spec) talksToKeeper() {
+	s.t.Helper()
 	at := botclient.Point{X: 1900}
 	s.feed(botclient.StopMove{ObjectID: selfID, Pos: at},
 		botclient.NPCInfo{ObjectID: keeperID, NPCID: botclient.GatekeeperNPC, Pos: botclient.Point{X: 2000}})
@@ -45,11 +42,46 @@ func (s *spec) reachesGatekeeper() {
 	s.want(5*time.Second, "travel", click)
 	s.feed(botclient.MyTargetSelected{ObjectID: keeperID})
 	s.want(5*time.Second, "travel", click)
+}
+
+// keeperBypass is the bypass of the gatekeeper's link to.
+func keeperBypass(to string) botwire.ClientRequestBypassToServer {
+	return botwire.ClientRequestBypassToServer{Command: "npc_" + strconv.Itoa(int(keeperID)) + "_" + to}
+}
+
+func (s *spec) asksKeeperList() {
+	s.t.Helper()
 	s.feed(botclient.NpcHtmlMessage{ObjectID: keeperID, HTML: botclient.GatekeeperPage(keeperID)})
-	keeper := "npc_" + strconv.Itoa(int(keeperID))
-	s.want(5*time.Second, "travel", botwire.ClientRequestBypassToServer{Command: keeper + "_teleport_request"})
+	s.want(5*time.Second, "travel", keeperBypass("teleport_request"))
+}
+
+func (s *spec) asksKeeperTeleport() {
+	s.t.Helper()
 	s.feed(botclient.NpcHtmlMessage{ObjectID: keeperID, HTML: botclient.GatekeeperList(keeperID, teleportTo)})
-	s.want(5*time.Second, "travel", botwire.ClientRequestBypassToServer{Command: keeper + "_teleport " + strconv.Itoa(teleportTo)})
+	s.want(5*time.Second, "travel", keeperBypass("teleport "+strconv.Itoa(teleportTo)))
+}
+
+// reachesGatekeeper takes the trip up to the asked teleport.
+func (s *spec) reachesGatekeeper() {
+	s.t.Helper()
+	s.walksToKeeper()
+	s.talksToKeeper()
+	s.asksKeeperList()
+	s.asksKeeperTeleport()
+}
+
+// keeperConfig is the hunter's configuration on the ground of the trip.
+func keeperConfig(t *testing.T) botclient.BrainConfig {
+	cfg := onSpots(t, spotAt("low", 1000, 3, 6), spotAt("far", farSpotX, 18, 22))
+	cfg.Nav = botclient.SplitNav(t)
+	return cfg
+}
+
+// tripping is a hunter with adena adena whose only fitting spot lies past a
+// wall, by the gatekeeper's destination.
+func tripping(t *testing.T, adena int32) *spec {
+	t.Helper()
+	return newHunter(t, keeperConfig(t), itemGained(adenaObj, adenaID, adena))
 }
 
 // Features: gatekeeper trip, spots.

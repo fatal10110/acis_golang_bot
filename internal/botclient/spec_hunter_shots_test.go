@@ -12,10 +12,10 @@ import (
 
 // The weapon and the no-grade shots of the specs.
 const (
-	swordObj  int32 = 0x30000040
-	soulObj   int32 = 0x30000041
-	swordTpl  int32 = 2369
-	soulshot  int32 = 1835
+	swordObj int32 = 0x30000040
+	soulObj  int32 = 0x30000041
+	swordTpl int32 = 2369
+	soulshot int32 = 1835
 )
 
 // armedWith is an inventory of the sword in the hunter's hand, when it wields
