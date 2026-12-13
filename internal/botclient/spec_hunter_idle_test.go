@@ -48,15 +48,16 @@ func TestSpecHunterGoal(t *testing.T) {
 	}
 }
 
+// idleRadius is the radius of the hunter's persona, which it drifts within.
+const idleRadius int32 = 250
+
 // idler is a hunter that idles at every chance it gets.
-func idler(t *testing.T, burst ...botclient.Event) *spec {
+func idler(t *testing.T) *spec {
 	t.Helper()
 	cfg := hunterConfig(t)
 	cfg.Persona.IdleChance = 1
 	cfg.Persona.Emotes = []int32{waveEmote}
-	s := newSpec(t, cfg)
-	s.enter(append([]botclient.Event{hunter()}, burst...)...)
-	return s
+	return newHunter(t, cfg)
 }
 
 // Features: idle.
@@ -75,28 +76,38 @@ func TestSpecHunterIdleStandsUp(t *testing.T) {
 func TestSpecHunterIdle(t *testing.T) {
 	t.Run("idles", func(t *testing.T) {
 		s := idler(t)
-		for range 3 {
+		var moves, emotes, sits int
+		for range 30 {
 			rule, p := s.next(30 * time.Second)
 			if rule != "idle" {
 				t.Fatalf("frame = rule %q %#v, want rule idle", rule, p)
 			}
 			switch f := p.(type) {
 			case botwire.ClientMoveBackwardToLocation:
-				if f.To.X > 1000 || f.To.X < -1000 || f.To.Y > 1000 || f.To.Y < -1000 {
-					t.Fatalf("stroll to %+v, want one near the hunter", f.To)
+				moves++
+				slack := idleRadius + 50
+				if f.To.X < -slack || f.To.X > slack || f.To.Y < -slack || f.To.Y > slack {
+					t.Fatalf("stroll to %+v, want one within %d of where it logged in", f.To, idleRadius)
 				}
 			case botwire.ClientRequestSocialAction:
+				emotes++
 				if f.ID != waveEmote {
 					t.Fatalf("emote %d, want %d", f.ID, waveEmote)
 				}
 			case botwire.ClientRequestActionUse:
+				sits++
 				if f != sitToggle {
 					t.Fatalf("frame %#v, want the sit toggle", f)
 				}
 				s.feed(botclient.ChangeWaitType{ObjectID: selfID, Type: botwire.WaitSitting})
+				s.want(30*time.Second, "idle", sitToggle)
+				s.feed(botclient.ChangeWaitType{ObjectID: selfID, Type: botwire.WaitStanding})
 			default:
 				t.Fatalf("frame %#v of rule idle", p)
 			}
+		}
+		if moves == 0 || emotes == 0 || sits == 0 {
+			t.Fatalf("%d moves, %d emotes, %d sits in 30 idle acts, want some of each", moves, emotes, sits)
 		}
 	})
 	t.Run("never", func(t *testing.T) {

@@ -14,6 +14,7 @@ import (
 // The items the overweight hunter carries, and their templates.
 const (
 	lightObj      int32 = 0x30000030
+	moreObj       int32 = 0x30000033
 	heavyObj      int32 = 0x30000031
 	lightTpl      int32 = 1864
 	heavyTpl      int32 = 1869
@@ -134,7 +135,11 @@ func TestSpecHunterOverweightSheds(t *testing.T) {
 		State: botclient.ItemRemoved, Item: botclient.Item{ObjectID: heavyObj, TemplateID: heavyTpl},
 	}}})
 	s.want(10*time.Second, "overweight", botwire.ClientRequestDropItem{ObjectID: lightObj, Count: 3})
+	// Under half speed it sheds no more, whatever it still picks up.
 	ui.Load = 600
-	s.feed(ui)
+	s.feed(ui, itemGained(moreObj, heavyTpl, 1))
 	s.want(10*time.Second, "rest", sitToggle)
+	if got := countFrames[botwire.ClientRequestDropItem](s.framesFor(10 * time.Second)); got != 0 {
+		t.Fatalf("%d more drops under half speed", got)
+	}
 }
