@@ -138,6 +138,14 @@ type Persona struct {
 	// resource.
 	SitHP, SitMP     int
 	StandHP, StandMP int
+	// RestOnNeed has a rest the bot starts for itself stand at the MP its
+	// next fights take instead of StandMP (restLevels, FE2b), off unless set.
+	// RestCover is how many kills that MP should cover and RestBand the
+	// percent points over the sit level a rest refills at least; 0 or less
+	// is restCover and restBand.
+	RestOnNeed bool
+	RestCover  float64
+	RestBand   int
 	// IdleChance is the chance per decision (0 to 1) of an idle drift (rule
 	// 10): a move within IdleRadius of where the bot arrived, a turn, an
 	// emote from Emotes (the server plays ids 2-13) or a sit.
@@ -1098,16 +1106,16 @@ const (
 // that knows one of its rotation's skills also sits under MPReserve: there
 // fight casts no attack, and the next pull would be all melee. A member of
 // a bot party whose leader engages (leaderEngaged) stands before it
-// recovered, once HP and MP are above their sit levels.
+// recovered, once HP and MP are above their sit levels. A persona with
+// RestOnNeed stands from an MP rest it started itself at the MP its next
+// kills take (restLevels).
 func (b *Brain) ruleRest(now time.Time) (Action, bool) {
-	s, p := &b.world.Self, b.build().Thresholds
+	s, bd := &b.world.Self, b.build()
+	p := bd.Thresholds
 	if s.InCombat {
 		return Action{}, false
 	}
-	sitMP := p.SitMP
-	if b.knowsAttackSkill() {
-		sitMP = max(sitMP, p.MPReserve)
-	}
+	sitMP, standMP := b.restLevels(&bd, now, false)
 	lowHP, lowMP := below(s.HP, s.MaxHP, p.SitHP), below(s.MP, s.MaxMP, sitMP)
 	if b.resting {
 		c := b.restFor
@@ -1122,7 +1130,7 @@ func (b *Brain) ruleRest(now time.Time) (Action, bool) {
 		}
 		b.restFor = c
 		hold := c&restHP != 0 && below(s.HP, s.MaxHP, p.StandHP) ||
-			c&restMP != 0 && below(s.MP, s.MaxMP, max(p.StandMP, sitMP))
+			c&restMP != 0 && below(s.MP, s.MaxMP, standMP)
 		if hold && (lowHP || lowMP || !b.leaderEngaged(now)) {
 			if !s.Sitting && !s.Moving(now) {
 				return b.sitDown(now), true
@@ -1132,12 +1140,14 @@ func (b *Brain) ruleRest(now time.Time) (Action, bool) {
 		if s.Sitting {
 			return b.toggle(now), true
 		}
-		b.resting, b.restFor = false, 0
+		b.resting, b.restFor, b.restStand = false, 0, 0
 		return Action{}, false
 	}
 	if !lowHP && !lowMP {
 		return Action{}, false
 	}
+	// Priced once a rest, also one for HP, which MP may join later.
+	_, b.restStand = b.restLevels(&bd, now, true)
 	b.resting, b.restFor = true, 0
 	if lowHP {
 		b.restFor |= restHP
