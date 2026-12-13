@@ -1,0 +1,178 @@
+# Who kills bots at spots they have hardly used
+
+The measurement of FE3a step 1 ([`composition.md`](composition.md) section 2, FE3; #1109, for
+#980). #980's home-run check found the extra deaths at spots with under an hour of earlier use.
+This asks who killed the bots there, and whether the monsters of neighboring makers did (then
+#1110 is the fix) or something else did (then FE3a stops).
+
+## Conclusion
+
+**Neighbors, for the deaths at the spot: FE3a goes on to #1110. It will not remove the deaths on
+the way there, and they are half.** This is a judgment on a mixed result, not a clear majority.
+
+- **At the spot** (501 of the 1,002 deaths at under-used spots): in 424 of them (85 %) a maker
+  next to the spot spawns the killer's kind within its aggro range of where the bot died. In 145
+  nothing else reaches that place, and only in 71 (14 %) could the killer have been nothing but
+  the spot's own. At used spots the same figures are 56 % and 40 %. The model judges a spot by its
+  own monsters only, so this is the blind spot #980 guessed at.
+- **By kind alone**, neighbors are 318 of 1,002 (32 %): the largest group after the spot's own
+  kinds (465, 46 %), and short of a majority.
+- **On the way** (the other 501): 303 (60 %) were in reach only of makers that do not neighbor the
+  spot. #1110 does not count them. Only 36 of the 1,002 (4 %) died where no spawn of the killer's
+  kind reaches, so only those are visibly a chase or a train led from elsewhere.
+- **One place is more than half of it.** The `gludio05_1923` makers, the Ant Nest, have 542 of
+  the 1,002 deaths in 7 of the 46 farming hours at under-used spots. #1110's effect should be read
+  there and elsewhere separately.
+
+The test set before counting was that neighbor makers account for most of the excess deaths by the
+killer's kind. They account for a third. That count gives the spot every kind that both it and a
+neighbor spawn, and 449 of the 465 "own" deaths are of such a kind, so the conclusion rests on the
+place of death instead. That change was made after seeing the numbers.
+
+## The runs and the records
+
+| Build | Log (`logs/` of the home run) | Window (+02:00) | Deaths |
+| --- | --- | --- | ---: |
+| `e6064ab` | `ui-20261202-080844.log` | 12-01 21:58:52, 8,400 s | 2,442 |
+| `a8f3bff` | `ui-20261202-201108.log` | 12-02 08:08:44, 8,400 s | 2,782 |
+| `2f59cfe` | `ui-20261203-091452.log` | 12-02 20:11:08, 8,400 s | 3,223 |
+
+The windows are #980's "first 2 h 20 min of each run", and the death counts are its counts. A
+death is a `bot: died` record with `entered_dead=false`. Spot use is from `outcomes.jsonl`. Makers,
+territories, minions and aggro ranges are the datapack XML the home run loads (files older than the
+runs), read with `internal/datapack`.
+
+- **Under-used spot:** its stays add up to less than 60 minutes over the whole of the `e6064ab`
+  and `a8f3bff` runs, never used included. Every other spot is **used**. The death record's `spot`
+  also names the spot the bot is walking to, so deaths without one are left out: 2,674 of the
+  3,223 have it.
+- **Killer:** the record's `npc`, the bot's best guess (its hardest hitting attacker). It is not
+  the server's killer.
+- **At the spot:** the bot died inside a territory of the spot's maker, or within 1,500 (the
+  leash) of the spot's centre. Otherwise **on the way**.
+- **Neighbor maker:** another maker that spawns the killer's template, with a territory within the
+  template's aggro range of the spot maker's (3D: the gap on the plane and between the Z ranges).
+  All 1,002 killers at under-used spots have an aggro range of 1,000.
+- **Farming hour:** an hour of stay minutes, which count only once the bot arrived. Deaths on the
+  way have no hours of their own, and a bot that dies on the way never adds any, so the rates of
+  under-used spots are high partly for that reason.
+
+## Killers by kind
+
+`2f59cfe`. Each cell is deaths at the spot / on the way; the rate is all of them per farming hour
+(46.2 h at under-used spots, 816.1 h at used ones).
+
+| Killer | Under-used | per h | Used | per h |
+| --- | ---: | ---: | ---: | ---: |
+| A kind of the spot's own | 332 / 133 | 10.06 | 648 / 207 | 1.05 |
+| Aggressive, of a neighbor maker | 140 / 178 | 6.88 | 316 / 183 | 0.61 |
+| Aggressive, of no neighbor maker | 4 / 180 | 3.98 | 41 / 218 | 0.32 |
+| A minion of the spot maker (#1234) | 25 / 10 | 0.76 | 43 / 15 | 0.07 |
+| Passive, not of the spot | 0 / 0 | 0 | 0 / 1 | 0 |
+| All | 501 / 501 | 21.68 | 1,048 / 624 | 2.05 |
+
+No death at either was to a player or to an unknown killer. The mix is close to the same at both:
+under-used spots lose about ten times as often to every kind.
+
+## Killers by the place of death
+
+Which makers that spawn the killer's template reach where the bot died (a territory within aggro
+range of that point).
+
+| In reach of the place of death | Under-used, at | Used, at | Under-used, way | Used, way |
+| --- | ---: | ---: | ---: | ---: |
+| The spot's maker only | 71 | 415 | 2 | 15 |
+| The spot's maker and a neighbor | 279 | 276 | 15 | 51 |
+| A neighbor, not the spot's maker | 145 | 306 | 151 | 141 |
+| Only a maker that does not neighbor the spot | 0 | 0 | 303 | 300 |
+| None | 6 | 51 | 30 | 116 |
+| Passive killer | 0 | 0 | 0 | 1 |
+| All | 501 | 1,048 | 501 | 624 |
+
+The records do not say which maker a killer came from, so the second row cannot be settled: its
+deaths are a neighbor's or the spot's own.
+
+## The templates
+
+The killers of the 1,002 deaths at under-used spots (`2f59cfe`; 128 templates, 252 spots). The
+columns are at the spot / on the way.
+
+| Template | Level | Aggro | Deaths | Spot's own | Neighbor | No neighbor | Minion |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 20088 Ant Warrior Captain | 36 | 1000 | 202 | 115 / 49 | 10 / 20 | 0 / 8 | 0 / 0 |
+| 20087 Ant Soldier | 35 | 1000 | 100 | 42 / 22 | 3 / 24 | 0 / 9 | 0 / 0 |
+| 20079 Ant | 30 | 1000 | 34 | 18 / 4 | 0 / 2 | 0 / 10 | 0 / 0 |
+| 20081 Ant Overseer | 32 | 1000 | 34 | 13 / 1 | 1 / 5 | 0 / 14 | 0 / 0 |
+| 20745 Gigantiops | 35 | 1000 | 32 | 0 / 2 | 2 / 19 | 0 / 9 | 0 / 0 |
+| 20746 Young Gigantiops | 31 | 1000 | 29 | 0 / 0 | 4 / 18 | 0 / 4 | 2 / 1 |
+| 20765 Warrior of the Plains | 38 | 1000 | 29 | 0 / 0 | 5 / 6 | 0 / 1 | 13 / 4 |
+| 20763 Lord of the Plains | 40 | 1000 | 26 | 11 / 7 | 3 / 4 | 0 / 1 | 0 / 0 |
+| 20549 Ol Mahum Lord | 34 | 1000 | 21 | 2 / 1 | 12 / 2 | 0 / 4 | 0 / 0 |
+| 20080 Ant Captain | 31 | 1000 | 20 | 6 / 2 | 1 / 3 | 0 / 8 | 0 / 0 |
+| 20495 Turek Orc Warlord | 30 | 1000 | 20 | 3 / 5 | 12 / 0 | 0 / 0 | 0 / 0 |
+| 20089 Noble Ant | 37 | 1000 | 16 | 11 / 3 | 1 / 1 | 0 / 0 | 0 / 0 |
+| 21273 Cave Noble Ant | 39 | 1000 | 16 | 0 / 0 | 0 / 0 | 3 / 13 | 0 / 0 |
+| 20767 Timak Orc Troop Leader | 45 | 1000 | 15 | 0 / 0 | 2 / 6 | 0 / 7 | 0 / 0 |
+| 20546 Turek Orc Elder | 34 | 1000 | 14 | 1 / 0 | 10 / 3 | 0 / 0 | 0 / 0 |
+| 20608 Patin Archer | 29 | 1000 | 14 | 1 / 0 | 2 / 0 | 0 / 11 | 0 / 0 |
+| 20615 Ritmal Swordsman | 29 | 1000 | 14 | 6 / 0 | 0 / 5 | 0 / 3 | 0 / 0 |
+| 20747 Roxide | 32 | 1000 | 14 | 13 / 0 | 1 / 0 | 0 / 0 | 0 / 0 |
+| 20086 Ant Guard | 35 | 1000 | 12 | 1 / 1 | 5 / 4 | 0 / 1 | 0 / 0 |
+| 20211 Ol Mahum Captain | 30 | 1000 | 12 | 0 / 0 | 6 / 5 | 0 / 1 | 0 / 0 |
+| 20193 Tyrant Kingpin | 36 | 1000 | 11 | 0 / 0 | 1 / 7 | 0 / 3 | 0 / 0 |
+| 20090 Noble Ant Leader | 38 | 1000 | 10 | 1 / 2 | 0 / 5 | 0 / 2 | 0 / 0 |
+| 20580 Leto Lizardman Warrior | 38 | 1000 | 10 | 5 / 0 | 3 / 1 | 0 / 1 | 0 / 0 |
+| 20612 Salamander Rowin | 33 | 1000 | 10 | 0 / 0 | 3 / 4 | 0 / 3 | 0 / 0 |
+| 104 others, under 10 deaths each | | | 287 | 83 / 34 | 53 / 34 | 1 / 67 | 10 / 5 |
+
+## The earlier runs
+
+`e6064ab` has no earlier run to say which of its spots were under-used. For `a8f3bff`, against
+`e6064ab` alone (86.2 h under-used, 824.5 h used):
+
+| Killer | Under-used (909) | Used (1,405) |
+| --- | ---: | ---: |
+| A kind of the spot's own | 509 | 789 |
+| Aggressive, of a neighbor maker | 226 | 345 |
+| Aggressive, of no neighbor maker | 157 | 226 |
+| A minion of the spot maker | 17 | 45 |
+
+**The number FE3a is accepted on** (#1108: deaths with a spot, to an aggressive monster not of the
+spot, per farming hour), for the three runs:
+
+| Build | Deaths | Off the spot, aggressive (#980) | With a spot | per farming h | of a neighbor | of no neighbor | minions |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| `e6064ab` | 2,442 | 1,436 | 957 | 1.42 | 423 | 488 | 46 |
+| `a8f3bff` | 2,782 | 1,482 | 1,016 | 1.12 | 571 | 383 | 62 |
+| `2f59cfe` | 3,223 | 1,885 | 1,353 | 1.57 | 817 | 443 | 93 |
+
+Of the 337 more such deaths in `2f59cfe` than in `a8f3bff`, neighbors are 246 (73 %). The records
+with no spot (479, 466 and 532 of the #980 column) are bots that were not farming; nothing here
+changes them.
+
+## How firm it is
+
+- **#980's own rates were not reproduced.** It gives 6 % of the time at under-used spots and 2.43
+  deaths an hour there against 1.14. The stay records of the same window give 5.4 % and, for solo
+  stays of 5 minutes or more, 1.97 against 0.81 (all stays: 5.46 against 1.09). Its matching and
+  weighting are not recorded.
+- **The killer guess:** with the record's `last_attacker_npc` in place of `npc` (they differ in
+  439 of the 1,002), the four groups are 446, 316, 188 and 52.
+- **"At the spot":** with 500 in place of the leash, 410 deaths count as at the spot and a neighbor
+  reaches the place in 334 of them (81 %).
+- **"Neighbor":** with three times the aggro range, neighbors are 405 of the 1,002 and no neighbor
+  97.
+- **Without the Ant Nest:** by kind, neighbors are 174 of 460 (38 %), the spot's own kinds 167
+  (36 %). At the spot a neighbor reaches the place in 181 of 258 (70 %), at used spots in 53 %.
+- **The whole `2f59cfe` run** (3 h 30 min, 4,581 deaths) gives the same shares: 46 %, 32 %, 19 %
+  and 3 % at under-used spots.
+
+## For #1110
+
+- Count a neighbor's monsters even when the spot spawns the same template: that is most of what
+  this measurement found.
+- Of the 318 neighbor deaths by kind at under-used spots, 36 are of kinds that only makers
+  `Datapack.Spots` leaves out spawn next to the spot.
+- The spot's own minions are not counted today, and #1110 does not add them (#1234).
+- 6,267 of the 6,373 spots with aggressive monsters have an aggressive neighbor maker: size the
+  weight before refusing spots, as #1110 already asks.
