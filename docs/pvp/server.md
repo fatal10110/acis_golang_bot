@@ -23,7 +23,7 @@ combat](server-casts.md) (area reach, run speed, hit and cast times, Esc, land r
 | Forced attack | `AttackRequest` and ctrl-held casts on a clean player, only when `ForceAttack` lets `MayFight` pass. | `brainpackets.go` `encodeAttackRequest`, `encodeRequestMagicSkillUse`; `combat_rules.go` `fight`, `forced` |
 | Another player | `CharInfo`: name, class id, PvP flag, karma, speeds, sitting, combat, dead, store. Skipped: paperdoll, clan, ally, abnormal mask, CP, duel team. HP only from a `StatusUpdate`. | `inworld.go` `decodeCharInfo` (`r.Skip(5 * 4) // clan, crest, ally, ally crest, relation`); `world.go` `applyStatus` |
 | Its own CP, clan, effects | CP decoded, unused; clan id kept; ally id, PK and PvP counts skipped; own effects from `AbnormalStatusUpdate`. | `world.go` (`Self.CP`, `applyClanID`), `inworld.go`; `support_test.go` |
-| Duels | No duel packet decoded or sent. | `opcodes.go` |
+| Duels | No duel packet decoded or sent. | `botwire/reader.go` |
 | Combat | One M10 rotation for monsters and players: no control-first order, interrupt or class read. | `docs/strategy.md` "Behavior per class" (S6, S6b, S7) |
 | Potions | HP potions in `ruleCritical`; no CP potion. | `items.go` `healingPotions`, `drinkPotion` |
 | Death | Accept a resurrection, else restart in the village; M8 death penalty scrolls; same for every death. | `death.go` `RecoverPolicy`; `rules.go:422` `restartToVillage` (wired at `:226`), `ruleDead` |

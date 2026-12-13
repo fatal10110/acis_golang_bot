@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/fatal10110/acis_golang/shared/opcode"
 	"github.com/fatal10110/acis_golang_bot/internal/botwire"
 )
 
@@ -88,20 +89,20 @@ func framesOf(out *recordSender, op byte) [][]byte {
 // reaction; it returns the answers sent.
 func invite(t *testing.T, b *Brain, out *recordSender, requester string, ev time.Time) [][]byte {
 	t.Helper()
-	n := len(framesOf(out, opGameRequestAnswerJoinParty))
+	n := len(framesOf(out, opcode.GameClientRequestAnswerJoinParty))
 	if err := b.handle([]Event{AskJoinParty{Requester: requester, Loot: 1}}, ev); err != nil {
 		t.Fatal(err)
 	}
 	if err := b.wake(b.decisionAt()); err != nil {
 		t.Fatal(err)
 	}
-	return framesOf(out, opGameRequestAnswerJoinParty)[n:]
+	return framesOf(out, opcode.GameClientRequestAnswerJoinParty)[n:]
 }
 
 var (
 	acceptFrame   = botwire.EncodeRequestAnswerJoinParty(true)
 	declineFrame  = botwire.EncodeRequestAnswerJoinParty(false)
-	withdrawFrame = []byte{opGameRequestWithdrawParty}
+	withdrawFrame = []byte{opcode.GameClientRequestWithdrawParty}
 )
 
 // TestPartyCommandValid checks the party commands Bot.Command takes: lead
@@ -259,14 +260,14 @@ func TestPartyUnparty(t *testing.T) {
 			}
 			for _, d := range []time.Duration{2 * time.Second, 4 * time.Second, 6 * time.Second} {
 				wakeAll(t, b, d)
-				if n := len(framesOf(out, opGameRequestWithdrawParty)); n == 1 && d == 2*time.Second {
+				if n := len(framesOf(out, opcode.GameClientRequestWithdrawParty)); n == 1 && d == 2*time.Second {
 					// The send drops the flag and resets the watch.
 					if b.orders.withdraw || b.lead != (leaderWatch{}) {
 						t.Fatalf("after the withdrawal flag %v watch %+v", b.orders.withdraw, b.lead)
 					}
 				}
 			}
-			got := framesOf(out, opGameRequestWithdrawParty)
+			got := framesOf(out, opcode.GameClientRequestWithdrawParty)
 			if want := tt.withdraw; (len(got) == 1) != want || len(got) > 1 {
 				t.Fatalf("withdrawals % x, want %v once", got, want)
 			}
@@ -403,7 +404,7 @@ func TestPartyWithdrawFlag(t *testing.T) {
 	}
 	dropped := func(t *testing.T, b *Brain, out *recordSender) {
 		t.Helper()
-		if got := framesOf(out, opGameRequestWithdrawParty); len(got) != 0 {
+		if got := framesOf(out, opcode.GameClientRequestWithdrawParty); len(got) != 0 {
 			t.Fatalf("withdrawals % x, want none", got)
 		}
 		if b.orders.withdraw || b.lead != (leaderWatch{}) {
@@ -433,7 +434,7 @@ func TestPartyWithdrawFlag(t *testing.T) {
 		}
 		b.world.Apply(slotParty(slotPlayerID, map[int32]string{slotPlayerID: "Talbot"}), at(2*time.Second))
 		wakeAll(t, b, 3*time.Second, 5*time.Second)
-		if got := framesOf(out, opGameRequestWithdrawParty); len(got) != 0 {
+		if got := framesOf(out, opcode.GameClientRequestWithdrawParty); len(got) != 0 {
 			t.Fatalf("withdrawals % x from the new party, want none", got)
 		}
 	})
@@ -443,7 +444,7 @@ func TestPartyWithdrawFlag(t *testing.T) {
 			t.Fatal(err)
 		}
 		wakeAll(t, b, time.Second, 3*time.Second)
-		if got := framesOf(out, opGameRequestWithdrawParty); len(got) != 1 {
+		if got := framesOf(out, opcode.GameClientRequestWithdrawParty); len(got) != 1 {
 			t.Fatalf("withdrawals % x, want one", got)
 		}
 	})

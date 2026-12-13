@@ -6,8 +6,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/fatal10110/acis_golang/shared/opcode"
 	"github.com/fatal10110/acis_golang_bot/internal/botclient"
-	"github.com/fatal10110/acis_golang_bot/internal/botwire"
 )
 
 // Skills of the servitor upkeep scenario (aCis_datapack/data/xml):
@@ -142,7 +142,7 @@ func logServitorRun(t *testing.T, f *farmer, servitor int32) {
 	}
 	for _, s := range f.watch.Seen(0) {
 		for ; at < min(s.SentBefore, len(sent)); at++ {
-			if p := sent[at]; p.Op == botwire.OpGameRequestActionUse || p.Op == botclient.OpRequestMagicSkillUse {
+			if p := sent[at]; p.Op == opcode.GameClientRequestActionUse || p.Op == botclient.OpRequestMagicSkillUse {
 				logf("%s sent %#02x %d", p.At.Format("15:04:05.0"), p.Op, p.Target)
 			}
 		}

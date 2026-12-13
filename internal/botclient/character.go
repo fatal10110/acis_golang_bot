@@ -6,10 +6,10 @@ import (
 	"fmt"
 	"math/rand/v2"
 
-	"github.com/fatal10110/acis_golang_bot/internal/botwire"
-
+	"github.com/fatal10110/acis_golang/shared/opcode"
 	"github.com/fatal10110/acis_golang/shared/wire"
 	"github.com/fatal10110/acis_golang_bot/internal/botnames"
+	"github.com/fatal10110/acis_golang_bot/internal/botwire"
 )
 
 // MaxNameCandidates bounds the creations EnterGame tries on one connection:
@@ -191,18 +191,18 @@ func (g *GameConn) createCharacter(ctx context.Context, ch Character) ([]charSlo
 		if err := g.send(ctx, botwire.EncodeRequestCharacterCreate(name, ch.Class, ch.Appearance)); err != nil {
 			return nil, "", fmt.Errorf("send RequestCharacterCreate: %w", err)
 		}
-		reply, err := g.readUntil(ctx, opGameCharCreateOk, opGameCharCreateFail)
+		reply, err := g.readUntil(ctx, opcode.GameServerCharCreateOk, opcode.GameServerCharCreateFail)
 		if err != nil {
 			return nil, "", fmt.Errorf("read CharCreateOk: %w", err)
 		}
-		if reply[0] == opGameCharCreateFail {
+		if reply[0] == opcode.GameServerCharCreateFail {
 			last = wire.NewPacketReader(reply).ReadInt32()
 			if last == createFailNameTaken || last == createFailInvalidName {
 				continue
 			}
 			return nil, "", &GameStartError{Packet: "CharCreateFail", Reason: last}
 		}
-		reply, err = g.readUntil(ctx, opGameCharSelectInfo)
+		reply, err = g.readUntil(ctx, opcode.GameServerCharSelectInfo)
 		if err != nil {
 			return nil, "", fmt.Errorf("read CharSelectInfo after create: %w", err)
 		}

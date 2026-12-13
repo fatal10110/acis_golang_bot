@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/fatal10110/acis_golang/shared/opcode"
 	"github.com/fatal10110/acis_golang_bot/internal/botwire"
 )
 
@@ -440,7 +441,7 @@ func TestBrainSupportFlow(t *testing.T) {
 	if err := b.wake(b.decisionAt()); err != nil {
 		t.Fatal(err)
 	}
-	if n := len(out.frames); n != 1 || out.frames[0][0] != opGameAction {
+	if n := len(out.frames); n != 1 || out.frames[0][0] != opcode.GameClientAction {
 		t.Fatalf("frames %d, want one select click on the monster", n)
 	}
 
@@ -456,7 +457,7 @@ func TestBrainSupportFlow(t *testing.T) {
 		}
 	}
 	step(3*time.Second, PartySmallWindowUpdate{Member: PartyMember{ObjectID: pcID, HP: 40, MaxHP: 100}})
-	if got := out.frames[len(out.frames)-1]; got[0] != opGameAction {
+	if got := out.frames[len(out.frames)-1]; got[0] != opcode.GameClientAction {
 		t.Fatalf("packet % x, want the leader selected", got)
 	}
 	step(4*time.Second, MyTargetSelected{ObjectID: pcID})

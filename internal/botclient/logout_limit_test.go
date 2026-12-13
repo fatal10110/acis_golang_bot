@@ -7,6 +7,8 @@ import (
 	"testing"
 	"testing/synctest"
 	"time"
+
+	"github.com/fatal10110/acis_golang/shared/opcode"
 )
 
 // TestBrainLogoutLimit runs the loop against a server that refuses the first
@@ -35,7 +37,7 @@ func TestBrainLogoutLimit(t *testing.T) {
 				events := NewEvents(64)
 				logouts := 0
 				server := senderFunc(func(p []byte) error {
-					if p[0] == opGameLogout {
+					if p[0] == opcode.GameClientLogout {
 						if logouts++; logouts <= tc.refusals {
 							events.push(ActionFailed{}, nil)
 						}

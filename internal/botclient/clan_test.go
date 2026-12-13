@@ -5,6 +5,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/fatal10110/acis_golang/shared/opcode"
 	"github.com/fatal10110/acis_golang_bot/internal/botwire"
 )
 
@@ -128,7 +129,7 @@ func TestBrainClanInvite(t *testing.T) {
 			}
 			var got [][]byte
 			for _, f := range out.frames {
-				if f[0] == opGameRequestAnswerJoinPledge {
+				if f[0] == opcode.GameClientRequestAnswerJoinPledge {
 					got = append(got, f)
 				}
 			}
@@ -158,7 +159,7 @@ func TestBrainClanChatUnanswered(t *testing.T) {
 		}
 	}
 	for _, f := range out.frames {
-		if f[0] == opGameSay2 {
+		if f[0] == opcode.GameClientSay2 {
 			t.Fatalf("sent Say2 % x after clan chat", f)
 		}
 	}

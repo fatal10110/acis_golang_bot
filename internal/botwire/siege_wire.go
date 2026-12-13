@@ -1,6 +1,9 @@
 package botwire
 
-import "github.com/fatal10110/acis_golang/shared/wire"
+import (
+	"github.com/fatal10110/acis_golang/shared/opcode"
+	"github.com/fatal10110/acis_golang/shared/wire"
+)
 
 // siegeClanSize is the least size of an attacker row: clan id, two empty
 // strings, crest id, 0, ally id, two empty strings, ally crest id.
@@ -52,7 +55,7 @@ func decodeSiegeList(r *wire.Reader, defenders bool) (int32, []SiegeClan) {
 // dialog (network/siege.go requestSiegeAttackerList); the brain sends one
 // per bypassGap, at most nine per siege state change.
 func EncodeRequestSiegeAttackerList(castle int32) []byte {
-	w := wire.NewPacketWriter(OpGameRequestSiegeAttackerList)
+	w := wire.NewPacketWriter(opcode.GameClientRequestSiegeAttackerList)
 	w.WriteInt32(castle)
 	return w.Bytes()
 }
@@ -60,7 +63,7 @@ func EncodeRequestSiegeAttackerList(castle int32) []byte {
 // EncodeRequestSiegeDefenderList asks for the defending clans of castle id,
 // paced like EncodeRequestSiegeAttackerList.
 func EncodeRequestSiegeDefenderList(castle int32) []byte {
-	w := wire.NewPacketWriter(OpGameRequestSiegeDefenderList)
+	w := wire.NewPacketWriter(opcode.GameClientRequestSiegeDefenderList)
 	w.WriteInt32(castle)
 	return w.Bytes()
 }

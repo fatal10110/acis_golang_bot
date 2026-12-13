@@ -5,6 +5,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/fatal10110/acis_golang/shared/opcode"
 	"github.com/fatal10110/acis_golang_bot/internal/botwire"
 )
 
@@ -65,11 +66,11 @@ func newWarehouseBrain(t *testing.T, wants *whWants, items ...Item) *Brain {
 }
 
 func depositReq(rows ...warehouseRow) []byte {
-	return botwire.EncodeWarehouseRequest(opGameSendWareHouseDepositList, rows)
+	return botwire.EncodeWarehouseRequest(opcode.GameClientSendWarehouseDeposit, rows)
 }
 
 func withdrawReq(rows ...warehouseRow) []byte {
-	return botwire.EncodeWarehouseRequest(opGameSendWareHouseWithdrawList, rows)
+	return botwire.EncodeWarehouseRequest(opcode.GameClientSendWarehouseWithdraw, rows)
 }
 
 // openSteps talks to the keeper and opens its clan warehouse from start.

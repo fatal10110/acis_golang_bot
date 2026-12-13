@@ -1,6 +1,9 @@
 package botwire
 
-import "github.com/fatal10110/acis_golang/shared/wire"
+import (
+	"github.com/fatal10110/acis_golang/shared/opcode"
+	"github.com/fatal10110/acis_golang/shared/wire"
+)
 
 // The wire sizes of a workshop recipe book entry (recipe id, index) and of
 // an offered recipe (recipe id, a zero, cost).
@@ -117,7 +120,7 @@ func decodeRecipeShopMsg(r *wire.Reader) Event {
 // (DecodeStoreMessage). The server drops a title over 29 UTF-16 units
 // silently (privatestore.MaxMessageLength).
 func EncodeRequestRecipeShopMessageSet(title string) []byte {
-	w := wire.NewPacketWriter(OpGameRequestRecipeShopMessageSet)
+	w := wire.NewPacketWriter(opcode.GameClientRequestRecipeShopMessageSet)
 	w.WriteString(title)
 	return w.Bytes()
 }
@@ -129,7 +132,7 @@ func EncodeRequestRecipeShopMessageSet(title string) []byte {
 // it has not loaded (network/privatestore_dispatch.go), so a caller lists
 // only recipe ids the server sent this session (epic #778).
 func EncodeRequestRecipeShopListSet(rows []WorkshopOffer) []byte {
-	w := wire.NewPacketWriter(OpGameRequestRecipeShopListSet)
+	w := wire.NewPacketWriter(opcode.GameClientRequestRecipeShopListSet)
 	w.WriteInt32(int32(len(rows)))
 	for _, r := range rows {
 		w.WriteInt32(r.RecipeID)
@@ -141,13 +144,13 @@ func EncodeRequestRecipeShopListSet(rows []WorkshopOffer) []byte {
 // EncodeRequestRecipeShopManageQuit closes the workshop, or leaves its
 // set-up; no body.
 func EncodeRequestRecipeShopManageQuit() []byte {
-	return wire.NewPacketWriter(OpGameRequestRecipeShopManageQuit).Bytes()
+	return wire.NewPacketWriter(opcode.GameClientRequestRecipeShopManageQuit).Bytes()
 }
 
 // EncodeRequestRecipeShopMakeInfo asks a workshop's window for one of its
 // recipes: crafter id, recipe id (DecodeRequestRecipeShopMakeInfo).
 func EncodeRequestRecipeShopMakeInfo(crafter, recipe int32) []byte {
-	w := wire.NewPacketWriter(OpGameRequestRecipeShopMakeInfo)
+	w := wire.NewPacketWriter(opcode.GameClientRequestRecipeShopMakeInfo)
 	w.WriteInt32(crafter)
 	w.WriteInt32(recipe)
 	return w.Bytes()
@@ -161,7 +164,7 @@ func EncodeRequestRecipeShopMakeInfo(crafter, recipe int32) []byte {
 // caller spaces its orders by that window and treats a missing reply as
 // dropped.
 func EncodeRequestRecipeShopMakeItem(crafter, recipe int32) []byte {
-	w := wire.NewPacketWriter(OpGameRequestRecipeShopMakeItem)
+	w := wire.NewPacketWriter(opcode.GameClientRequestRecipeShopMakeItem)
 	w.WriteInt32(crafter)
 	w.WriteInt32(recipe)
 	w.WriteInt32(0)

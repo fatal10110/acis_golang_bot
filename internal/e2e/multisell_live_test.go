@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/fatal10110/acis_golang/shared/opcode"
 	"github.com/fatal10110/acis_golang_bot/internal/botclient"
 	"github.com/fatal10110/acis_golang_bot/internal/botwire"
 	"github.com/fatal10110/acis_golang_bot/internal/datapack"
@@ -56,7 +57,7 @@ var (
 func multisellRefused(w *Watch) RefusalCheck {
 	return RefusalCheck{
 		From:     len(w.Sent()),
-		Packet:   func(s Sent) bool { return s.Op == botwire.OpGameMultiSellChoose },
+		Packet:   func(s Sent) bool { return s.Op == opcode.GameClientMultiSellChoose },
 		Messages: []int32{msgNotEnoughItems, msgWeightLimitExceeded, msgSlotsFull, msgQuantityExceeded},
 	}
 }
@@ -78,7 +79,7 @@ func multisellErrands(p *botclient.Persona) {
 // chooses is the MultiSellChoose packets f sent of list name.
 func chooses(f *farmer, name string) []Sent {
 	var out []Sent
-	for _, p := range sentOf(f.watch.Sent(), botwire.OpGameMultiSellChoose) {
+	for _, p := range sentOf(f.watch.Sent(), opcode.GameClientMultiSellChoose) {
 		if p.Target == botwire.MultiSellListID(name) {
 			out = append(out, p)
 		}
@@ -148,7 +149,7 @@ func TestLiveShadowRental(t *testing.T) {
 	})
 	rented := shadowWorn(f, items)
 	t.Logf("%s wears %s (%d), %d adena left", f.name, items[rented].Name, rented, f.carries(adena))
-	if spent := carriedBefore(f, botwire.OpGameMultiSellChoose, adena) - f.carries(adena); spent < shadowCheapest {
+	if spent := carriedBefore(f, opcode.GameClientMultiSellChoose, adena) - f.carries(adena); spent < shadowCheapest {
 		t.Errorf("%s spent %d adena, want at least %d", f.name, spent, shadowCheapest)
 	}
 	if f.carries(shortSword) == 0 || f.wields(shortSword) {

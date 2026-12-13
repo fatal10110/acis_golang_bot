@@ -1,6 +1,7 @@
 package botclient
 
 import (
+	"github.com/fatal10110/acis_golang/shared/opcode"
 	"github.com/fatal10110/acis_golang/shared/wire"
 )
 
@@ -12,7 +13,7 @@ import (
 // userInfoPacket writes UserInfo for u; run and walk are the base speeds
 // and mult the movement multiplier (userinfo.go, writeUserInfo).
 func userInfoPacket(u UserInfo, run, walk int32, mult float64) []byte {
-	w := wire.NewPacketWriter(opGameUserInfo)
+	w := wire.NewPacketWriter(opcode.GameServerUserInfo)
 	w.WriteInt32(u.Pos.X)
 	w.WriteInt32(u.Pos.Y)
 	w.WriteInt32(u.Pos.Z)
@@ -96,7 +97,7 @@ func userInfoPacket(u UserInfo, run, walk int32, mult float64) []byte {
 
 // charInfoPacket writes CharInfo for c (charinfo.go, writeCharInfo).
 func charInfoPacket(c CharInfo, run, walk int32, mult float64, cubics int) []byte {
-	w := wire.NewPacketWriter(opGameCharInfo)
+	w := wire.NewPacketWriter(opcode.GameServerCharInfo)
 	w.WriteInt32(c.Pos.X)
 	w.WriteInt32(c.Pos.Y)
 	w.WriteInt32(c.Pos.Z)
@@ -163,7 +164,7 @@ func charInfoPacket(c CharInfo, run, walk int32, mult float64, cubics int) []byt
 
 // npcInfoPacket writes NPCInfo for n (npcinfo.go, FrameNPCInfo).
 func npcInfoPacket(n NPCInfo, run, walk int32, mult float64) []byte {
-	w := wire.NewPacketWriter(opGameNPCInfo)
+	w := wire.NewPacketWriter(opcode.GameServerNPCInfo)
 	w.WriteInt32(n.ObjectID)
 	w.WriteInt32(n.NPCID + npcTemplateOffset)
 	w.WriteInt32(wire.BoolInt32(n.Attackable))

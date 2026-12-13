@@ -265,7 +265,7 @@ permanent upgrade (each re-equip costs a minute).
 ### 5. Wire and the trip
 
 **No new codec.** `MultiSellList` is decoded (`internal/botwire/multisell.go`, opcodes in
-`internal/botwire/opcodes.go`, events at `internal/botclient/brain.go:884`) and
+the shared module's `opcode` package, events at `internal/botclient/brain.go:884`) and
 `EncodeMultiSellChoose` exists (used at `internal/botclient/sevensigns_priest.go:186`). The list's
 wire id is `botwire.MultiSellListID(name)`, the bot's copy of the server's name hash; the priest
 trip uses it since #882 (it sent the raw number 500 before), and the driver below uses it too.

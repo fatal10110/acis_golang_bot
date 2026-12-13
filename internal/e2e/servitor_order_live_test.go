@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/fatal10110/acis_golang/shared/opcode"
 	"github.com/fatal10110/acis_golang_bot/internal/botclient"
 	"github.com/fatal10110/acis_golang_bot/internal/botwire"
 )
@@ -166,7 +167,7 @@ func (o *orderRun) scan(t *testing.T, w *Watch) {
 	t.Helper()
 	sent := w.Sent()
 	for i := max(o.sentSeen, o.sentFrom); i < len(sent); i++ {
-		if p := sent[i]; len(o.mobs) > 0 && p.Op == botwire.OpGameRequestActionUse && p.Target == botwire.ActionServitorAttack {
+		if p := sent[i]; len(o.mobs) > 0 && p.Op == opcode.GameClientRequestActionUse && p.Target == botwire.ActionServitorAttack {
 			o.orders++
 			if o.orderAt < 0 {
 				o.orderAt = i

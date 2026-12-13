@@ -5,6 +5,7 @@ import (
 	"reflect"
 	"testing"
 
+	"github.com/fatal10110/acis_golang/shared/opcode"
 	"github.com/fatal10110/acis_golang/shared/wire"
 )
 
@@ -50,11 +51,11 @@ func TestDecodeShopWindows(t *testing.T) {
 			},
 			BuyList{Money: 100, ListID: 14, Items: []ShopItem{potionOffer}},
 		},
-		{"BuyList", shopWindow(OpGameBuyList, 5000, 29, 2, bookOffer, potionOffer), BuyList{Money: 5000, ListID: 29, Items: []ShopItem{bookOffer, potionOffer}}},
+		{"BuyList", shopWindow(opcode.GameServerBuyList, 5000, 29, 2, bookOffer, potionOffer), BuyList{Money: 5000, ListID: 29, Items: []ShopItem{bookOffer, potionOffer}}},
 		// A sold-out product of limited stock is counted, not written.
-		{"BuyList sold out", shopWindow(OpGameBuyList, 5000, 29, 3, potionOffer), BuyList{Money: 5000, ListID: 29, Items: []ShopItem{potionOffer}}},
-		{"BuyList empty", shopWindow(OpGameBuyList, 0, 14, 0), BuyList{ListID: 14, Items: []ShopItem{}}},
-		{"SellList", shopWindow(OpGameSellList, 300, 0, 1, skinRow), SellList{Money: 300, Items: []ShopItem{skinRow}}},
+		{"BuyList sold out", shopWindow(opcode.GameServerBuyList, 5000, 29, 3, potionOffer), BuyList{Money: 5000, ListID: 29, Items: []ShopItem{potionOffer}}},
+		{"BuyList empty", shopWindow(opcode.GameServerBuyList, 0, 14, 0), BuyList{ListID: 14, Items: []ShopItem{}}},
+		{"SellList", shopWindow(opcode.GameServerSellList, 300, 0, 1, skinRow), SellList{Money: 300, Items: []ShopItem{skinRow}}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -70,19 +71,19 @@ func TestDecodeShopWindows(t *testing.T) {
 }
 
 func TestDecodeShopWindowsRejects(t *testing.T) {
-	buy := shopWindow(OpGameBuyList, 1, 14, 1, potionOffer)
-	sell := shopWindow(OpGameSellList, 1, 0, 1, skinRow)
+	buy := shopWindow(opcode.GameServerBuyList, 1, 14, 1, potionOffer)
+	sell := shopWindow(opcode.GameServerSellList, 1, 0, 1, skinRow)
 	tests := []struct {
 		name string
 		raw  []byte
 		want error
 	}{
-		{"BuyList short header", packet(OpGameBuyList, 1, 14), wire.ErrShortPacket},
+		{"BuyList short header", packet(opcode.GameServerBuyList, 1, 14), wire.ErrShortPacket},
 		{"BuyList short row", buy[:len(buy)-1], wire.ErrShortPacket},
-		{"BuyList trailing", append(shopWindow(OpGameBuyList, 1, 14, 0), 0), ErrTrailingBytes},
-		{"BuyList rows past the count", shopWindow(OpGameBuyList, 1, 14, 1, potionOffer, shotOffer), ErrTrailingBytes},
+		{"BuyList trailing", append(shopWindow(opcode.GameServerBuyList, 1, 14, 0), 0), ErrTrailingBytes},
+		{"BuyList rows past the count", shopWindow(opcode.GameServerBuyList, 1, 14, 1, potionOffer, shotOffer), ErrTrailingBytes},
 		{"SellList short row", sell[:len(sell)-4], wire.ErrShortPacket},
-		{"SellList count past the frame", shopWindow(OpGameSellList, 1, 0, 2, skinRow), wire.ErrShortPacket},
+		{"SellList count past the frame", shopWindow(opcode.GameServerSellList, 1, 0, 2, skinRow), wire.ErrShortPacket},
 		{"SellList trailing", append(sell, 0), ErrTrailingBytes},
 	}
 	for _, tt := range tests {

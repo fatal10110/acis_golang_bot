@@ -5,6 +5,7 @@ import (
 	"reflect"
 	"testing"
 
+	"github.com/fatal10110/acis_golang/shared/opcode"
 	"github.com/fatal10110/acis_golang/shared/wire"
 )
 
@@ -29,7 +30,7 @@ func partyWindowAll(leader, loot int32, races []int32, members ...PartyMember) [
 	for i, m := range members {
 		fields = append(append(fields, vitals(m)...), 0, races[i])
 	}
-	return packet(OpGamePartySmallWindowAll, fields...)
+	return packet(opcode.GameServerPartySmallWindowAll, fields...)
 }
 
 func TestDecodePartyEvents(t *testing.T) {
@@ -40,25 +41,25 @@ func TestDecodePartyEvents(t *testing.T) {
 	}{
 		// "GM" in UTF-16LE with its terminator, then loot rule 1.
 		{"AskJoinParty bytes", []byte{0x39, 'G', 0, 'M', 0, 0, 0, 1, 0, 0, 0}, AskJoinParty{Requester: "GM", Loot: 1}},
-		{"AskJoinParty", packet(OpGameAskJoinParty, "leader", 2), AskJoinParty{Requester: "leader", Loot: 2}},
-		{"JoinParty", packet(OpGameJoinParty, 1), JoinParty{Response: 1}},
+		{"AskJoinParty", packet(opcode.GameServerAskJoinParty, "leader", 2), AskJoinParty{Requester: "leader", Loot: 2}},
+		{"JoinParty", packet(opcode.GameServerJoinParty, 1), JoinParty{Response: 1}},
 		{
 			"PartySmallWindowAll", partyWindowAll(gmID, 1, []int32{0, 3}, gmRow, mateRow),
 			PartySmallWindowAll{LeaderID: gmID, Loot: 1, Members: []PartyMember{gmRow, mateRow}},
 		},
 		{"PartySmallWindowAll alone", partyWindowAll(selfID, 0, nil), PartySmallWindowAll{LeaderID: selfID}},
 		{
-			"PartySmallWindowAdd", packet(OpGamePartySmallWindowAdd, append(append([]any{gmID, 2}, vitals(mateRow)...), 0, 0)...),
+			"PartySmallWindowAdd", packet(opcode.GameServerPartySmallWindowAdd, append(append([]any{gmID, 2}, vitals(mateRow)...), 0, 0)...),
 			PartySmallWindowAdd{LeaderID: gmID, Loot: 2, Member: mateRow},
 		},
-		{"PartySmallWindowUpdate", packet(OpGamePartySmallWindowUpdate, vitals(gmRow)...), PartySmallWindowUpdate{Member: gmRow}},
-		{"PartySmallWindowDelete", packet(OpGamePartySmallWindowDelete, mateID, "mate"), PartySmallWindowDelete{ObjectID: mateID, Name: "mate"}},
-		{"PartySmallWindowDeleteAll", packet(OpGamePartySmallWindowDeleteAll), PartySmallWindowDeleteAll{}},
+		{"PartySmallWindowUpdate", packet(opcode.GameServerPartySmallWindowUpdate, vitals(gmRow)...), PartySmallWindowUpdate{Member: gmRow}},
+		{"PartySmallWindowDelete", packet(opcode.GameServerPartySmallWindowDelete, mateID, "mate"), PartySmallWindowDelete{ObjectID: mateID, Name: "mate"}},
+		{"PartySmallWindowDeleteAll", packet(opcode.GameServerPartySmallWindowDeleteAll), PartySmallWindowDeleteAll{}},
 		{
-			"PartyMemberPosition", packet(OpGamePartyMemberPosition, 2, selfID, 1, 2, 3, gmID, -4, 5, -6),
+			"PartyMemberPosition", packet(opcode.GameServerPartyMemberPosition, 2, selfID, 1, 2, 3, gmID, -4, 5, -6),
 			PartyMemberPosition{Members: []PartyMemberAt{{ObjectID: selfID, Pos: Point{1, 2, 3}}, {ObjectID: gmID, Pos: Point{-4, 5, -6}}}},
 		},
-		{"PartyMemberPosition empty", packet(OpGamePartyMemberPosition, 0), PartyMemberPosition{}},
+		{"PartyMemberPosition empty", packet(opcode.GameServerPartyMemberPosition, 0), PartyMemberPosition{}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -75,20 +76,20 @@ func TestDecodePartyEvents(t *testing.T) {
 
 func TestDecodePartyEventsRejects(t *testing.T) {
 	all := partyWindowAll(gmID, 1, []int32{0}, gmRow)
-	add := packet(OpGamePartySmallWindowAdd, append(append([]any{gmID, 2}, vitals(mateRow)...), 0, 0)...)
+	add := packet(opcode.GameServerPartySmallWindowAdd, append(append([]any{gmID, 2}, vitals(mateRow)...), 0, 0)...)
 	tests := []struct {
 		name string
 		raw  []byte
 		want error
 	}{
-		{"AskJoinParty without loot", packet(OpGameAskJoinParty, "GM"), wire.ErrShortPacket},
-		{"WindowAll short of its count", packet(OpGamePartySmallWindowAll, append([]any{gmID, 1, 2}, vitals(gmRow)...)...), wire.ErrShortPacket},
-		{"WindowAll count past the frame", packet(OpGamePartySmallWindowAll, gmID, 1, 0x7fffffff), wire.ErrShortPacket},
+		{"AskJoinParty without loot", packet(opcode.GameServerAskJoinParty, "GM"), wire.ErrShortPacket},
+		{"WindowAll short of its count", packet(opcode.GameServerPartySmallWindowAll, append([]any{gmID, 1, 2}, vitals(gmRow)...)...), wire.ErrShortPacket},
+		{"WindowAll count past the frame", packet(opcode.GameServerPartySmallWindowAll, gmID, 1, 0x7fffffff), wire.ErrShortPacket},
 		{"WindowAll trailing", append(all, 0), ErrTrailingBytes},
 		{"WindowAdd without its zeros", add[:len(add)-8], wire.ErrShortPacket},
-		{"DeleteAll trailing", packet(OpGamePartySmallWindowDeleteAll, 0), ErrTrailingBytes},
-		{"MemberPosition short row", packet(OpGamePartyMemberPosition, 1, gmID, 1, 2), wire.ErrShortPacket},
-		{"MemberPosition trailing", packet(OpGamePartyMemberPosition, 0, 0), ErrTrailingBytes},
+		{"DeleteAll trailing", packet(opcode.GameServerPartySmallWindowDeleteAll, 0), ErrTrailingBytes},
+		{"MemberPosition short row", packet(opcode.GameServerPartyMemberPosition, 1, gmID, 1, 2), wire.ErrShortPacket},
+		{"MemberPosition trailing", packet(opcode.GameServerPartyMemberPosition, 0, 0), ErrTrailingBytes},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

@@ -14,6 +14,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/fatal10110/acis_golang/shared/opcode"
 	"github.com/fatal10110/acis_golang_bot/internal/botnames"
 )
 
@@ -107,7 +108,7 @@ func (f *fakeGame) Send(p []byte) error {
 	f.mu.Lock()
 	f.sent = append(f.sent, p[0])
 	f.mu.Unlock()
-	if p[0] == opGameLogout && f.answerLogout {
+	if p[0] == opcode.GameClientLogout && f.answerLogout {
 		f.events <- LeaveWorld{}
 	}
 	return nil
@@ -568,7 +569,7 @@ func TestSessionShutdown(t *testing.T) {
 		if err := runBot(ctx, b, clock); err != nil {
 			t.Fatalf("Run = %v, want nil", err)
 		}
-		if !n.played[0].sentOpcode(opGameLogout) {
+		if !n.played[0].sentOpcode(opcode.GameClientLogout) {
 			t.Error("no Logout sent")
 		}
 		checkJoined(t, n)
@@ -579,7 +580,7 @@ func TestSessionShutdown(t *testing.T) {
 		if err := runBot(ctx, b, clock); err != nil {
 			t.Fatalf("Run = %v, want nil", err)
 		}
-		if !n.played[0].sentOpcode(opGameLogout) {
+		if !n.played[0].sentOpcode(opcode.GameClientLogout) {
 			t.Error("no Logout sent")
 		}
 		checkJoined(t, n)

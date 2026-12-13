@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/fatal10110/acis_golang/shared/opcode"
 	"github.com/fatal10110/acis_golang_bot/internal/botmetrics"
 	"github.com/fatal10110/acis_golang_bot/internal/botwire"
 	"github.com/fatal10110/acis_golang_bot/internal/datapack"
@@ -143,7 +144,7 @@ func TestBrainCommandReplies(t *testing.T) {
 			}
 			var got [][]byte
 			for _, f := range out.frames {
-				if f[0] == opGameSay2 || f[0] == opGameRequestWithdrawParty {
+				if f[0] == opcode.GameClientSay2 || f[0] == opcode.GameClientRequestWithdrawParty {
 					got = append(got, f)
 				}
 			}
@@ -165,7 +166,7 @@ func TestBrainCommandLogout(t *testing.T) {
 	if err := b.wake(at(time.Second)); err != nil {
 		t.Fatal(err)
 	}
-	if len(out.frames) == 0 || out.frames[0][0] != opGameLogout {
+	if len(out.frames) == 0 || out.frames[0][0] != opcode.GameClientLogout {
 		t.Fatalf("sent % x, want Logout first", out.frames)
 	}
 	if err := b.handle([]Event{LeaveWorld{}}, at(2*time.Second)); !errors.Is(err, ErrCommandedLogout) {
@@ -351,7 +352,7 @@ func TestBrainRunVerdict(t *testing.T) {
 	b, done, _, errc := runTestBrain(t, Persona{})
 	b.verdicts <- verdict{tell: tell{sender: gmID, name: "GM", cmd: command{kind: cmdLogout}}, ok: true}
 	got := <-b.out.(chanSender)
-	if got[0] != opGameLogout {
+	if got[0] != opcode.GameClientLogout {
 		t.Fatalf("sent % x, want Logout", got)
 	}
 	b.events.push(LeaveWorld{}, done)

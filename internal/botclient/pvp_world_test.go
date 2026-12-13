@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/fatal10110/acis_golang/shared/opcode"
 	"github.com/fatal10110/acis_golang_bot/internal/botwire"
 	"github.com/fatal10110/acis_golang_bot/internal/charmodel"
 	"github.com/fatal10110/acis_golang_bot/internal/datapack"
@@ -369,7 +370,7 @@ func TestPvPSummon(t *testing.T) {
 			if rule != tc.wantRule || a.kind != tc.wantKind || tc.wantObject != 0 && a.object != tc.wantObject {
 				t.Fatalf("decide = rule %q action %d on %#x, want rule %q action %d on %#x", rule, a.kind, a.object, tc.wantRule, tc.wantKind, tc.wantObject)
 			}
-			if a.kind == actAttack && a.payload[0] != opGameAction {
+			if a.kind == actAttack && a.payload[0] != opcode.GameClientAction {
 				t.Errorf("attack opcode %#02x, want a plain Action", a.payload[0])
 			}
 			if tc.check != nil {
@@ -621,7 +622,7 @@ func TestPvPDuelFight(t *testing.T) {
 			now:      fight,
 			wantRule: "duel", wantKind: actAttack, wantObject: pcID,
 			check: func(t *testing.T, b *Brain, a Action) {
-				if a.payload[0] != opGameAction {
+				if a.payload[0] != opcode.GameClientAction {
 					t.Errorf("opcode %#02x, want a plain Action", a.payload[0])
 				}
 				if k := b.pvp.opponents[pcID].Kind; k != FightDuel {

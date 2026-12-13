@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/fatal10110/acis_golang/shared/opcode"
 	"github.com/fatal10110/acis_golang_bot/internal/botclient"
 	"github.com/fatal10110/acis_golang_bot/internal/botwire"
 )
@@ -199,10 +200,10 @@ type corpseTap struct {
 
 // corpseOps are the opcodes corpseTap keeps.
 var corpseOps = map[byte]bool{
-	botwire.OpGameUserInfo: true, botwire.OpGameNPCInfo: true, botwire.OpGameDie: true,
-	botwire.OpGameDeleteObject: true, botwire.OpGameMagicSkillUse: true,
-	botwire.OpGamePetStatusShow: true, botwire.OpGamePetInfo: true, botwire.OpGamePetStatusUpdate: true,
-	botwire.OpGameSetSummonRemainTime: true,
+	opcode.GameServerUserInfo: true, opcode.GameServerNPCInfo: true, opcode.GameServerDie: true,
+	opcode.GameServerDeleteObject: true, opcode.GameServerMagicSkillUse: true,
+	opcode.GameServerPetStatusShow: true, opcode.GameServerPetInfo: true, opcode.GameServerPetStatusUpdate: true,
+	opcode.GameServerSetSummonRemainTime: true,
 }
 
 func (c *corpseTap) Record(payload []byte) {

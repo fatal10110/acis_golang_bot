@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/fatal10110/acis_golang/shared/opcode"
 	"github.com/fatal10110/acis_golang/shared/wire"
 )
 
@@ -32,7 +33,7 @@ func withGuests(rows map[int32]string, n int) map[int32]string {
 func invitedAll(t *testing.T, out *recordSender) []string {
 	t.Helper()
 	var got []string
-	for _, f := range framesOf(out, opGameRequestJoinParty) {
+	for _, f := range framesOf(out, opcode.GameClientRequestJoinParty) {
 		r := wire.NewReader(f[1:])
 		got = append(got, r.ReadString())
 	}
@@ -42,7 +43,7 @@ func invitedAll(t *testing.T, out *recordSender) []string {
 // tellsOf are out's whispers as "target: text", in order.
 func tellsOf(out *recordSender) []string {
 	var got []string
-	for _, f := range framesOf(out, opGameSay2) {
+	for _, f := range framesOf(out, opcode.GameClientSay2) {
 		r := wire.NewReader(f[1:])
 		text := r.ReadString()
 		if r.ReadInt32() != chatTell {
@@ -310,12 +311,12 @@ func TestPartyInviteMePlayer(t *testing.T) {
 		t.Helper()
 		decideAt(t, b, 2*time.Second, 6*time.Second)
 		cleared(t, b, l, at(6*time.Second))
-		if w := framesOf(out, opGameRequestWithdrawParty); len(w) != 1 {
+		if w := framesOf(out, opcode.GameClientRequestWithdrawParty); len(w) != 1 {
 			t.Fatalf("%d withdrawals, want 1", len(w))
 		}
 		wantList(t, "tells", tellsOf(out), "Pia: invite me")
-		if i, j := slices.IndexFunc(out.frames, func(f []byte) bool { return f[0] == opGameRequestWithdrawParty }),
-			slices.IndexFunc(out.frames, func(f []byte) bool { return f[0] == opGameSay2 }); i > j {
+		if i, j := slices.IndexFunc(out.frames, func(f []byte) bool { return f[0] == opcode.GameClientRequestWithdrawParty }),
+			slices.IndexFunc(out.frames, func(f []byte) bool { return f[0] == opcode.GameClientSay2 }); i > j {
 			t.Fatal("whisper before the withdrawal")
 		}
 		if leader, _, ok := claims.held(b.world.Self.ObjectID); !ok || leader != "Pia" {
@@ -328,7 +329,7 @@ func TestPartyInviteMePlayer(t *testing.T) {
 		if l.party != slot {
 			t.Fatalf("slot %q, want %q kept", l.party, slot)
 		}
-		if n, m := len(framesOf(out, opGameRequestWithdrawParty)), len(tellsOf(out)); n+m != 0 || b.orders.stay {
+		if n, m := len(framesOf(out, opcode.GameClientRequestWithdrawParty)), len(tellsOf(out)); n+m != 0 || b.orders.stay {
 			t.Fatalf("%d withdrawals, %d whispers, stay %v; want nothing", n, m, b.orders.stay)
 		}
 	}
@@ -393,7 +394,7 @@ func TestPartyInviteMePlayer(t *testing.T) {
 		c, cl, cout := claimsBrain(t, otherBotID, joinSlot, &memberParty, RoleSupport, claims)
 		handleAt(t, c, at(8*time.Second), inviteMe)
 		decideAt(t, c, 9*time.Second, 12*time.Second)
-		if cl.party != joinSlot || len(framesOf(cout, opGameRequestWithdrawParty))+len(tellsOf(cout)) != 0 {
+		if cl.party != joinSlot || len(framesOf(cout, opcode.GameClientRequestWithdrawParty))+len(tellsOf(cout)) != 0 {
 			t.Fatalf("second member slot %q, sent %d frames; want kept, nothing", cl.party, len(cout.frames))
 		}
 		decideAt(t, b, 15*time.Second)
@@ -434,7 +435,7 @@ func TestPartyHandoverToPlayer(t *testing.T) {
 			if len(out.frames) != n {
 				t.Fatalf("bot %x sent % x after the unparty, want nothing", bot.id, out.frames[n:])
 			}
-			withdrew = append(withdrew, len(framesOf(out, opGameRequestWithdrawParty)))
+			withdrew = append(withdrew, len(framesOf(out, opcode.GameClientRequestWithdrawParty)))
 			brains, outs = append(brains, b), append(outs, out)
 		}
 		if !slices.Equal(withdrew, []int{0, 1, 1}) {
@@ -459,7 +460,7 @@ func TestPartyHandoverToPlayer(t *testing.T) {
 			handleAt(t, b, at(time.Second), PartySmallWindowDeleteAll{}, toGM)
 			decideAt(t, b, 2*time.Second, 4*time.Second)
 			cleared(t, b, l, at(4*time.Second))
-			if n := len(framesOf(out, opGameRequestWithdrawParty)); n != 0 {
+			if n := len(framesOf(out, opcode.GameClientRequestWithdrawParty)); n != 0 {
 				t.Fatalf("bot %x: %d withdrawals, want none", id, n)
 			}
 		}
@@ -477,7 +478,7 @@ func TestPartyHandoverToPlayer(t *testing.T) {
 		if n := claims.Held(); n != 0 {
 			t.Fatalf("%d claims, want none", n)
 		}
-		if n := len(framesOf(out, opGameRequestWithdrawParty)); n != 0 {
+		if n := len(framesOf(out, opcode.GameClientRequestWithdrawParty)); n != 0 {
 			t.Fatalf("%d withdrawals, want none", n)
 		}
 	})

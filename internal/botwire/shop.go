@@ -1,6 +1,9 @@
 package botwire
 
-import "github.com/fatal10110/acis_golang/shared/wire"
+import (
+	"github.com/fatal10110/acis_golang/shared/opcode"
+	"github.com/fatal10110/acis_golang/shared/wire"
+)
 
 // ShopItem is one row of a merchant's buy or sell window: what the
 // merchant sells at Price, or what the bot may sell it at Price each.
@@ -86,7 +89,7 @@ type SellRow struct{ Object, Item, Count int32 }
 // EncodeRequestBuyItem buys rows from buylist listID: list id, row count,
 // then per row item id and count (clientpackets/shop_trade.go).
 func EncodeRequestBuyItem(listID int32, rows []BuyRow) []byte {
-	w := wire.NewPacketWriter(OpGameRequestBuyItem)
+	w := wire.NewPacketWriter(opcode.GameClientRequestBuyItem)
 	w.WriteInt32(listID)
 	w.WriteInt32(int32(len(rows)))
 	for _, r := range rows {
@@ -100,7 +103,7 @@ func EncodeRequestBuyItem(listID int32, rows []BuyRow) []byte {
 // count, then per row object id, item id and count
 // (clientpackets/shop_trade.go).
 func EncodeRequestSellItem(listID int32, rows []SellRow) []byte {
-	w := wire.NewPacketWriter(OpGameRequestSellItem)
+	w := wire.NewPacketWriter(opcode.GameClientRequestSellItem)
 	w.WriteInt32(listID)
 	w.WriteInt32(int32(len(rows)))
 	for _, r := range rows {

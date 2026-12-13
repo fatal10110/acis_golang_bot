@@ -10,6 +10,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/fatal10110/acis_golang/shared/opcode"
 	"github.com/fatal10110/acis_golang/shared/wire"
 	"github.com/fatal10110/acis_golang_bot/internal/testsupport/decodefuzz"
 )
@@ -148,11 +149,11 @@ func TestCharRandomAppearance(t *testing.T) {
 // reader, so TestRecordedFixtures leaves it to this test. It must decode
 // with exactly len(payload) consumed.
 func TestRecordedCharSelectInfo(t *testing.T) {
-	raw, err := os.ReadFile(filepath.Join("testdata", "recorded", fmt.Sprintf("%02x.bin", OpGameCharSelectInfo)))
+	raw, err := os.ReadFile(filepath.Join("testdata", "recorded", fmt.Sprintf("%02x.bin", opcode.GameServerCharSelectInfo)))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(raw) == 0 || raw[0] != OpGameCharSelectInfo {
+	if len(raw) == 0 || raw[0] != opcode.GameServerCharSelectInfo {
 		t.Fatalf("fixture name does not match its opcode")
 	}
 	if _, err := DecodeCharSelectInfo(raw); err != nil {

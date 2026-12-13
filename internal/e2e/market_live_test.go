@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/fatal10110/acis_golang/shared/opcode"
 	"github.com/fatal10110/acis_golang_bot/internal/botclient"
 	"github.com/fatal10110/acis_golang_bot/internal/botwire"
 )
@@ -70,7 +71,7 @@ const (
 	// The GM's view of a private store's mode (CharInfo.StoreType).
 	storeModeSell, storeModeBuy, storeModeCraft uint8 = 1, 3, 5
 	// opMakeItem is RequestRecipeShopMakeItem, a workshop order.
-	opMakeItem = botwire.OpGameRequestRecipeShopMakeItem
+	opMakeItem = opcode.GameClientRequestRecipeShopMakeItem
 	// opRecipeBookDestroy is RequestRecipeBookDestroy: the recipe id, an
 	// int32, leaves the book (clientpackets/recipe.go).
 	opRecipeBookDestroy byte = 0xad

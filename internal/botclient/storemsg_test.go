@@ -4,6 +4,7 @@ import (
 	"reflect"
 	"testing"
 
+	"github.com/fatal10110/acis_golang/shared/opcode"
 	"github.com/fatal10110/acis_golang_bot/internal/botwire"
 )
 
@@ -28,31 +29,31 @@ func TestMarketMessages(t *testing.T) {
 	}{
 		{
 			"order made, the customer's",
-			packet(botwire.OpGameSystemMessage, int32(msgS1CreatedS2ForS3Adena), int32(3),
+			packet(opcode.GameServerSystemMessage, int32(msgS1CreatedS2ForS3Adena), int32(3),
 				sysParamText, crafter, sysParamItemName, iron, sysParamItemNumber, price),
 			SystemMessage{ID: msgS1CreatedS2ForS3Adena, Text: [2]string{crafter}, Item: iron, Number: price},
 		},
 		{
 			"order made, several units, the crafter's",
-			packet(botwire.OpGameSystemMessage, int32(msgS2S3SCreatedForS1ForS4Adena), int32(4),
+			packet(opcode.GameServerSystemMessage, int32(msgS2S3SCreatedForS1ForS4Adena), int32(4),
 				sysParamText, crafter, sysParamNumber, int32(5), sysParamItemName, iron, sysParamItemNumber, price),
 			SystemMessage{ID: msgS2S3SCreatedForS1ForS4Adena, Text: [2]string{crafter}, Item: iron, Number: 5},
 		},
 		{
 			"order failed, the customer's",
-			packet(botwire.OpGameSystemMessage, int32(msgS1FailedToCreateS2ForS3Adena), int32(3),
+			packet(opcode.GameServerSystemMessage, int32(msgS1FailedToCreateS2ForS3Adena), int32(3),
 				sysParamText, crafter, sysParamItemName, iron, sysParamItemNumber, price),
 			SystemMessage{ID: msgS1FailedToCreateS2ForS3Adena, Text: [2]string{crafter}, Item: iron, Number: price},
 		},
 		{
 			"stack sold to a buy store, the seller's",
-			packet(botwire.OpGameSystemMessage, int32(msgS1PurchasedS3S2S), int32(3),
+			packet(opcode.GameServerSystemMessage, int32(msgS1PurchasedS3S2S), int32(3),
 				sysParamText, crafter, sysParamItemName, iron, sysParamNumber, int32(25)),
 			SystemMessage{ID: msgS1PurchasedS3S2S, Text: [2]string{crafter}, Item: iron, Number: 25},
 		},
 		{
 			"buy list over its limit",
-			packet(botwire.OpGameSystemMessage, int32(msgExceededTheMaximum), int32(0)),
+			packet(opcode.GameServerSystemMessage, int32(msgExceededTheMaximum), int32(0)),
 			SystemMessage{ID: msgExceededTheMaximum},
 		},
 	}

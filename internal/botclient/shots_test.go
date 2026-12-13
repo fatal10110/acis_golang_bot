@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/fatal10110/acis_golang/shared/opcode"
 	"github.com/fatal10110/acis_golang_bot/internal/datapack"
 )
 
@@ -107,7 +108,7 @@ func runShots(t *testing.T, b *Brain, out *recordSender, now time.Time) []toggle
 	}
 	var got []toggle
 	for _, f := range out.frames {
-		if f[0] != opGameClientExtended || binary.LittleEndian.Uint16(f[1:]) != opGameRequestAutoSoulShot {
+		if f[0] != opcode.GameClientExtended || binary.LittleEndian.Uint16(f[1:]) != opcode.GameClientRequestAutoSoulShot {
 			continue
 		}
 		got = append(got, toggle{int32(binary.LittleEndian.Uint32(f[3:])), binary.LittleEndian.Uint32(f[7:]) == 1})

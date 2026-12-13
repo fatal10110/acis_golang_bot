@@ -5,6 +5,7 @@ import (
 	"reflect"
 	"testing"
 
+	"github.com/fatal10110/acis_golang/shared/opcode"
 	"github.com/fatal10110/acis_golang/shared/wire"
 )
 
@@ -37,15 +38,15 @@ func TestDecodeGroundItems(t *testing.T) {
 		},
 		{
 			"DropItem",
-			packet(OpGameDropItem, npcID, junkDrop, junkTemplate, 950, 0, 0, 1, 3, 1),
+			packet(opcode.GameServerDropItem, npcID, junkDrop, junkTemplate, 950, 0, 0, 1, 3, 1),
 			DropItem{DropperID: npcID, Item: junkOnGround},
 		},
 		{
 			"DropItem not stackable",
-			packet(OpGameDropItem, selfID, 7, 2369, 1, 2, 3, 0, 1, 1),
+			packet(opcode.GameServerDropItem, selfID, 7, 2369, 1, 2, 3, 0, 1, 1),
 			DropItem{DropperID: selfID, Item: GroundItem{ObjectID: 7, TemplateID: 2369, Pos: Point{1, 2, 3}, Count: 1}},
 		},
-		{"GetItem", packet(OpGameGetItem, pcID, adenaDrop, 900, 20, -5), GetItem{PickerID: pcID, ObjectID: adenaDrop, Pos: Point{900, 20, -5}}},
+		{"GetItem", packet(opcode.GameServerGetItem, pcID, adenaDrop, 900, 20, -5), GetItem{PickerID: pcID, ObjectID: adenaDrop, Pos: Point{900, 20, -5}}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -61,9 +62,9 @@ func TestDecodeGroundItems(t *testing.T) {
 }
 
 func TestDecodeGroundItemsRejects(t *testing.T) {
-	spawn := packet(OpGameSpawnItem, adenaDrop, 57, 1, 2, 3, 1, 5, 0)
-	drop := packet(OpGameDropItem, npcID, adenaDrop, 57, 1, 2, 3, 1, 5, 1)
-	get := packet(OpGameGetItem, pcID, adenaDrop, 1, 2, 3)
+	spawn := packet(opcode.GameServerSpawnItem, adenaDrop, 57, 1, 2, 3, 1, 5, 0)
+	drop := packet(opcode.GameServerDropItem, npcID, adenaDrop, 57, 1, 2, 3, 1, 5, 1)
+	get := packet(opcode.GameServerGetItem, pcID, adenaDrop, 1, 2, 3)
 	tests := []struct {
 		name string
 		raw  []byte

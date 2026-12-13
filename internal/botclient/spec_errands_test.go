@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/fatal10110/acis_golang/shared/opcode"
 	"github.com/fatal10110/acis_golang_bot/internal/botclient"
 	"github.com/fatal10110/acis_golang_bot/internal/botwire"
 	"github.com/fatal10110/acis_golang_bot/internal/datapack"
@@ -38,7 +39,7 @@ func trainerRow(name string, steps int) errandRow {
 			t.Helper()
 			s := newSpec(t, cfg)
 			s.meetsTrainer(leader)
-			heal := botwire.ClientSkillRequest{Op: botwire.OpGameRequestAcquireSkillInfo, ID: botclient.SkillHeal, Level: 1}
+			heal := botwire.ClientSkillRequest{Op: opcode.GameClientRequestAcquireSkillInfo, ID: botclient.SkillHeal, Level: 1}
 			play := []func(){
 				s.selectsTrainer,
 				s.talksToTrainer,
@@ -52,7 +53,7 @@ func trainerRow(name string, steps int) errandRow {
 				},
 				func() {
 					s.feed(trainerCost)
-					heal.Op = botwire.OpGameRequestAcquireSkill
+					heal.Op = opcode.GameClientRequestAcquireSkill
 					s.want(10*time.Second, "train", heal) // learns it
 				},
 			}

@@ -1,6 +1,9 @@
 package botwire
 
-import "github.com/fatal10110/acis_golang/shared/wire"
+import (
+	"github.com/fatal10110/acis_golang/shared/opcode"
+	"github.com/fatal10110/acis_golang/shared/wire"
+)
 
 // HennaRow is one symbol of the draw window: its id, its dye, the dyes a
 // draw takes and the draw price.
@@ -73,7 +76,7 @@ func decodeHennaInfo(r *wire.Reader) Event {
 // EncodeRequestHennaEquip draws symbolID (clientpackets/henna.go: one
 // int32).
 func EncodeRequestHennaEquip(symbolID int32) []byte {
-	w := wire.NewPacketWriter(OpGameRequestHennaEquip)
+	w := wire.NewPacketWriter(opcode.GameClientRequestHennaEquip)
 	w.WriteInt32(symbolID)
 	return w.Bytes()
 }
@@ -81,7 +84,7 @@ func EncodeRequestHennaEquip(symbolID int32) []byte {
 // EncodeRequestHennaUnequip removes the worn symbolID
 // (clientpackets/henna.go: one int32).
 func EncodeRequestHennaUnequip(symbolID int32) []byte {
-	w := wire.NewPacketWriter(OpGameRequestHennaUnequip)
+	w := wire.NewPacketWriter(opcode.GameClientRequestHennaUnequip)
 	w.WriteInt32(symbolID)
 	return w.Bytes()
 }

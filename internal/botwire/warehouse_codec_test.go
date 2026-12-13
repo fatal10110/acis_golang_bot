@@ -9,6 +9,7 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/fatal10110/acis_golang/shared/opcode"
 	"github.com/fatal10110/acis_golang/shared/wire"
 )
 
@@ -47,9 +48,9 @@ func TestDecodeWarehouseLists(t *testing.T) {
 			},
 			WarehouseDepositList{Type: 2, Adena: 300, Items: []WarehouseItem{whSkins}},
 		},
-		{"WarehouseDepositList", whList(OpGameWarehouseDepositList, 2, 5000, 2, whSkins, whSword), WarehouseDepositList{Type: 2, Adena: 5000, Items: []WarehouseItem{whSkins, whSword}}},
-		{"WarehouseWithdrawList", whList(OpGameWarehouseWithdrawList, 2, 70, 1, whSword), WarehouseWithdrawList{Type: 2, Adena: 70, Items: []WarehouseItem{whSword}}},
-		{"WarehouseWithdrawList private", whList(OpGameWarehouseWithdrawList, 1, 0, 0), WarehouseWithdrawList{Type: 1, Items: []WarehouseItem{}}},
+		{"WarehouseDepositList", whList(opcode.GameServerWarehouseDepositList, 2, 5000, 2, whSkins, whSword), WarehouseDepositList{Type: 2, Adena: 5000, Items: []WarehouseItem{whSkins, whSword}}},
+		{"WarehouseWithdrawList", whList(opcode.GameServerWarehouseWithdrawList, 2, 70, 1, whSword), WarehouseWithdrawList{Type: 2, Adena: 70, Items: []WarehouseItem{whSword}}},
+		{"WarehouseWithdrawList private", whList(opcode.GameServerWarehouseWithdrawList, 1, 0, 0), WarehouseWithdrawList{Type: 1, Items: []WarehouseItem{}}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -65,16 +66,16 @@ func TestDecodeWarehouseLists(t *testing.T) {
 }
 
 func TestDecodeWarehouseListsRejects(t *testing.T) {
-	dep := whList(OpGameWarehouseDepositList, 2, 1, 1, whSkins)
+	dep := whList(opcode.GameServerWarehouseDepositList, 2, 1, 1, whSkins)
 	tests := []struct {
 		name string
 		raw  []byte
 		want error
 	}{
-		{"short header", packet(OpGameWarehouseDepositList, uint16(2), int32(1)), wire.ErrShortPacket},
+		{"short header", packet(opcode.GameServerWarehouseDepositList, uint16(2), int32(1)), wire.ErrShortPacket},
 		{"short row", dep[:len(dep)-1], wire.ErrShortPacket},
-		{"count past the frame", whList(OpGameWarehouseWithdrawList, 2, 1, 2, whSkins), wire.ErrShortPacket},
-		{"rows past the count", whList(OpGameWarehouseWithdrawList, 2, 1, 1, whSkins, whSword), ErrTrailingBytes},
+		{"count past the frame", whList(opcode.GameServerWarehouseWithdrawList, 2, 1, 2, whSkins), wire.ErrShortPacket},
+		{"rows past the count", whList(opcode.GameServerWarehouseWithdrawList, 2, 1, 1, whSkins, whSword), ErrTrailingBytes},
 		{"trailing", append(dep, 0), ErrTrailingBytes},
 	}
 	for _, tt := range tests {
@@ -101,11 +102,11 @@ func TestRecordedWarehouseFixtures(t *testing.T) {
 		op   byte
 		sane func(Event) bool
 	}{
-		{OpGameWarehouseDepositList, func(ev Event) bool {
+		{opcode.GameServerWarehouseDepositList, func(ev Event) bool {
 			e, ok := ev.(WarehouseDepositList)
 			return ok && e.Type == clanWarehouseType && e.Adena > 0 && skins(e.Items)
 		}},
-		{OpGameWarehouseWithdrawList, func(ev Event) bool {
+		{opcode.GameServerWarehouseWithdrawList, func(ev Event) bool {
 			e, ok := ev.(WarehouseWithdrawList)
 			return ok && e.Type == clanWarehouseType && len(e.Items) == 1 && skins(e.Items)
 		}},

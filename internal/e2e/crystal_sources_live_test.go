@@ -7,8 +7,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/fatal10110/acis_golang/shared/opcode"
 	"github.com/fatal10110/acis_golang_bot/internal/botclient"
-	"github.com/fatal10110/acis_golang_bot/internal/botwire"
 )
 
 // The workshop's Crystal C batch scenario (#982, docs/crafter-market.md
@@ -75,7 +75,7 @@ func TestLiveWorkshopCrystalC(t *testing.T) {
 		switch {
 		case len(chooses(f, "1001")) == 0:
 			return fmt.Sprintf("no MultiSellChoose of 1001 (rule %q, %d Crimson Swords, %d Crystal D)", f.bot.Status().Rule, f.carries(crimsonSword), f.carries(crystalD))
-		case len(sentOf(f.watch.Sent(), botwire.OpGameRequestCrystallizeItem)) == 0:
+		case len(sentOf(f.watch.Sent(), opcode.GameClientRequestCrystallizeItem)) == 0:
 			return fmt.Sprintf("no RequestCrystallizeItem (rule %q, %d duals)", f.bot.Status().Rule, f.carries(crimsonDual))
 		case f.carries(crystalC) < dualCrystalC:
 			return fmt.Sprintf("%d Crystal C, %d duals (rule %q)", f.carries(crystalC), f.carries(crimsonDual), f.bot.Status().Rule)

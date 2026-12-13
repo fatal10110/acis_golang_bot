@@ -6,6 +6,7 @@ import (
 	"reflect"
 	"testing"
 
+	"github.com/fatal10110/acis_golang/shared/opcode"
 	"github.com/fatal10110/acis_golang/shared/wire"
 )
 
@@ -41,7 +42,7 @@ func buyManageList(owner, adena int32, cands, listed []BuyStoreItem) []byte {
 		f = append(f, buyRowFields(l)...)
 		f = append(f, l.Price, l.ReferencePrice)
 	}
-	return packet(OpGamePrivateStoreManageListBuy, f...)
+	return packet(opcode.GameServerPrivateStoreManageListBuy, f...)
 }
 
 // buyListFrame is a PrivateStoreListBuy frame (FramePrivateStoreListBuy).
@@ -52,7 +53,7 @@ func buyListFrame(owner, sellerAdena int32, offers ...BuyStoreItem) []byte {
 		f = append(f, buyRowFields(o)...)
 		f = append(f, o.Price, o.Wanted)
 	}
-	return packet(OpGamePrivateStoreListBuy, f...)
+	return packet(opcode.GameServerPrivateStoreListBuy, f...)
 }
 
 func TestDecodeBuyStore(t *testing.T) {
@@ -73,7 +74,7 @@ func TestDecodeBuyStore(t *testing.T) {
 			"list", buyListFrame(gmID, 70, threadOffer, swordUnfilled),
 			PrivateStoreListBuy{OwnerID: gmID, SellerAdena: 70, Items: []BuyStoreItem{threadOffer, swordUnfilled}},
 		},
-		{"msg", packet(OpGamePrivateStoreMsgBuy, gmID, "Buying thread"), PrivateStoreMsgBuy{OwnerID: gmID, Title: "Buying thread"}},
+		{"msg", packet(opcode.GameServerPrivateStoreMsgBuy, gmID, "Buying thread"), PrivateStoreMsgBuy{OwnerID: gmID, Title: "Buying thread"}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

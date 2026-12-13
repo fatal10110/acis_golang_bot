@@ -10,15 +10,17 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/fatal10110/acis_golang/shared/opcode"
 )
 
 // Payloads in the server's layouts (serverpackets/<file> named per decoder).
 func moveToLocation(oid int32, dest, origin Point) []byte {
-	return packet(opGameMoveToLocation, oid, dest.X, dest.Y, dest.Z, origin.X, origin.Y, origin.Z)
+	return packet(opcode.GameServerMoveToLocation, oid, dest.X, dest.Y, dest.Z, origin.X, origin.Y, origin.Z)
 }
 
 func stopMove(oid int32, at Point, heading int32) []byte {
-	return packet(opGameStopMove, oid, at.X, at.Y, at.Z, heading)
+	return packet(opcode.GameServerStopMove, oid, at.X, at.Y, at.Z, heading)
 }
 
 // scriptedSource replays frames through one reused buffer, the way
@@ -58,11 +60,11 @@ func TestReadEventsFiltersAndQueues(t *testing.T) {
 	at := Point{X: 1, Y: 2, Z: 3}
 	src := &scriptedSource{
 		frames: [][]byte{
-			{opGameCharSelectInfo}, // no decoder: dropped unparsed, though far too short
+			{opcode.GameServerCharSelectInfo}, // no decoder: dropped unparsed, though far too short
 			moveToLocation(5, at, at),
 			{0xfe, 0x01}, // unknown opcode
 			stopMove(5, at, 9),
-			packet(opGameServerClose),
+			packet(opcode.GameServerServerClose),
 		},
 		end: io.EOF,
 	}
@@ -116,13 +118,13 @@ func TestGameConnReadEvents(t *testing.T) {
 	for oid := range int32(50) {
 		at := Point{X: oid, Y: -oid, Z: 7}
 		script = append(script,
-			sendStep(packet(opGameCharSelectInfo, oid, "burst noise")), // no decoder: dropped
+			sendStep(packet(opcode.GameServerCharSelectInfo, oid, "burst noise")), // no decoder: dropped
 			sendStep(moveToLocation(oid+1, at, Point{})),
-			sendStep(packet(opGameTeleportToLocation, oid+1, at.X, at.Y, at.Z, 1)),
+			sendStep(packet(opcode.GameServerTeleportToLocation, oid+1, at.X, at.Y, at.Z, 1)),
 		)
 		want = append(want, MoveToLocation{ObjectID: oid + 1, Dest: at}, TeleportToLocation{ObjectID: oid + 1, Pos: at, Fast: true})
 	}
-	script = append(script, sendStep(packet(opGameServerClose)))
+	script = append(script, sendStep(packet(opcode.GameServerServerClose)))
 	want = append(want, ServerClose{})
 	g, served := dialFake(t, true, script, true)
 
@@ -248,11 +250,11 @@ func TestRecorderKeepsFirstWriteError(t *testing.T) {
 	if err := os.Remove(dir); err != nil {
 		t.Fatal(err)
 	}
-	rec.Record([]byte{opGameStopMove})
-	rec.Record([]byte{opGameMoveToLocation})
+	rec.Record([]byte{opcode.GameServerStopMove})
+	rec.Record([]byte{opcode.GameServerMoveToLocation})
 	if err := rec.Err(); err == nil || !strings.Contains(err.Error(), "0x47") {
 		t.Fatalf("Err = %v, want the first failed write (opcode 0x47)", err)
 	}
 	var none *Recorder
-	none.Record([]byte{opGameStopMove}) // a nil Recorder is off
+	none.Record([]byte{opcode.GameServerStopMove}) // a nil Recorder is off
 }
