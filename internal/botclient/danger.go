@@ -142,6 +142,13 @@ func (b *Brain) seatsHealer() bool {
 // heavy death penalty takes a level 1 mystic's to 0 (#773), and its melee
 // then kills nothing.
 func (b *Brain) packFight(s *datapack.Spot, bd *Build, margin float64, c *crew) (kill, die float64, ok bool) {
+	f, ok := b.spotFight(s, bd, margin, c)
+	return f.Kill, f.Die, ok
+}
+
+// spotFight is the whole fight packFight judges, what one kill costs the bot
+// with it.
+func (b *Brain) spotFight(s *datapack.Spot, bd *Build, margin float64, c *crew) (charmodel.Fight, bool) {
 	attack, _, priced := b.spotAttack(bd)
 	in := charmodel.FightInput{
 		Self: b.reported(), Step: attack, Unpriced: !priced,
@@ -153,8 +160,7 @@ func (b *Brain) packFight(s *datapack.Spot, bd *Build, margin float64, c *crew) 
 		in.Servitor = &sv
 	}
 	in.PotionHP, in.PotionRate = b.potionsHeal()
-	f, ok := charmodel.PackFight(in)
-	return f.Kill, f.Die, ok
+	return charmodel.PackFight(in)
 }
 
 // spotAttack is the first step of bd's rotation the bot knows and casts
