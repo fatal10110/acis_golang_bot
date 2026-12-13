@@ -51,6 +51,21 @@ func projectCustomer(t *testing.T) *Brain {
 	return p.cust
 }
 
+// craftClaim is drPair's customer, claiming the crafting hand-over the
+// holder posts to it.
+func craftClaim(t *testing.T) *Brain {
+	t.Helper()
+	_, cust, r := drPair(t)
+	now := at(time.Second)
+	id := r.postCraftHandover(selfID, hoCustomer, 0, []buyRow{{Item: drPiece, Count: 1}}, now)
+	e, ok := cust.boardHandover(id, now)
+	if !ok || !r.claimHandover(id, hoCustomer, e.town, now) {
+		t.Fatalf("crafting hand-over %+v not claimed", e)
+	}
+	cust.claimed(e)
+	return cust
+}
+
 // pastWall is a point no walk from gateFrom reaches, across the split
 // navigation's wall.
 var pastWall = Point{X: travelDest}
@@ -134,6 +149,15 @@ func TestGiveUpHandover(t *testing.T) {
 			p.ws.hand.traded = true
 			return p.ws
 		}, drive: func(b *Brain) { b.claimLive(at(time.Hour)) }},
+		{name: "scroll sale claim over", brain: func(t *testing.T) *Brain {
+			p := newSalePair(t, 3, saleListing)
+			p.ws.claimed(readyFor(t, p.cust, Point{X: 20}))
+			return p.ws
+		}, drive: func(b *Brain) { b.claimLive(at(time.Hour)) }, want: []string{"scrollsale/claim/timeout"}},
+		{name: "crafting claim over", brain: craftClaim, drive: func(b *Brain) {
+			b.claimLive(at(time.Hour))
+		}, want: []string{"crafthandover/claim/timeout"}},
+		{name: "expired with its request out", brain: saleHolder, drive: expire, want: []string{"itemsale/request/timeout"}},
 		{name: "item sale claim waited out", brain: saleClaim, drive: func(b *Brain) {
 			b.ruleHandover(at(2*time.Second + handoverWait))
 			b.ruleHandover(at(3*time.Second + handoverWait))

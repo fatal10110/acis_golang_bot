@@ -172,7 +172,11 @@ func (b *Brain) ruleHandover(now time.Time) (Action, bool) {
 	if !ok && !h.failed && h.handed == 0 {
 		// The board dropped it with no trade. A failed request is recorded
 		// already, and a handed scroll's entry ends this way.
-		b.giveUp(h.customerErrand(), stepPost, reasonTimeout, now)
+		step := stepPost
+		if !h.sent.IsZero() {
+			step = stepRequest
+		}
+		b.giveUp(h.customerErrand(), step, reasonTimeout, now)
 	}
 	if !ok || e.customer != b.world.Self.ObjectID || !b.handoverStands(e) {
 		b.dropHandover("expired")
