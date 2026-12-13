@@ -13,17 +13,17 @@ import "time"
 // at an exchange list stands for the gear ingredients merchants sell
 // (merchantGoal).
 //
-// The town is the zero point for the town nearest where the bot stands or
-// heads (nearestTown, the one walkHome reaches) when that town sells the
-// goal (townSells), or no town of the travel map does. Else it is the town
-// selling the goal its gatekeepers take the bot to for the least adena
-// (townFare), and that fare is paid from the adena too, with the way back
-// to a spot of its level (wayBack, #915): a town with none within Wander
-// keeps the fare from there to one that has, so the purchase does not leave
-// a low-level bot broke in a town it cannot farm from. A goal no town the
-// gatekeepers reach sells (no fare within Travel.MaxPrice, or a bot with
-// karma, which takes no gatekeeper), or sold only in towns with no way
-// back, is not paid.
+// The town is the zero point for the town the trip starts at (tripStart:
+// where the bot's Scroll of Escape lands, else the town it walks to) when
+// that town sells the goal (townSells), or no town of the travel map does.
+// Else it is the town selling the goal its gatekeepers take the bot to for
+// the least adena (townFare), and that fare is paid from the adena too,
+// with the way back to a spot of its level (wayBack, #915): a town with
+// none within Wander keeps the fare from there to one that has, so the
+// purchase does not leave a low-level bot broke in a town it cannot farm
+// from. A goal no town the gatekeepers reach sells (no fare within
+// Travel.MaxPrice, or a bot with karma, which takes no gatekeeper), or
+// sold only in towns with no way back, is not paid.
 //
 // With no gear goal paid, the trip goes to a list's NPC instead: a shadow
 // rental due, then a planned exchange ready (multisellTown, #913, #925).
@@ -63,15 +63,16 @@ func (b *Brain) goalTown() (Point, bool) {
 
 // tripTown is the town a supply trip fetches what sellers sell from
 // (goalSellers' shape: every piece's spawn points) and the gatekeepers'
-// fare there: the zero point and no fare for the town nearest where the
-// bot stands or heads (nearestTown) when it sells everything (townSells),
-// else the town selling it its gatekeepers take the bot to for the least
-// adena (townFare), its way back to a spot of its level (wayBack, #915)
-// counted in the fare: a low-level bot is not left broke in a town it
-// cannot farm from. The fare is below 0, the town the zero point, for no
-// such town within Travel.MaxPrice, none with a way back, or for a bot
-// with karma, which takes no gatekeeper. sold reports whether a town sells it, false too with no
-// town at all.
+// fare there: the zero point and no fare for the town the trip starts at
+// (tripStart: where the bot's Scroll of Escape lands, else the town it
+// walks to) when it sells everything (townSells), else the town selling it
+// its gatekeepers take the bot to for the least adena (townFare), its way
+// back to a spot of its level (wayBack, #915) counted in the fare: a
+// low-level bot is not left broke in a town it cannot farm from. The fare
+// is below 0, the town the zero point, for no such town within
+// Travel.MaxPrice, none with a way back, or for a bot with karma, which
+// takes no gatekeeper. sold reports whether a town sells it, false too
+// with no town at all.
 func (b *Brain) tripTown(sellers [][]Point) (town Point, fare int64, sold bool) {
 	near := b.tripStart()
 	switch {
