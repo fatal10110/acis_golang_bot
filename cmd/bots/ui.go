@@ -70,9 +70,12 @@ type uiOptions struct {
 	// servitorLines turns the persona switch ServitorLines on
 	// (-servitor-lines).
 	servitorLines bool
-	gm            gmOptions
-	store         storeOptions
-	geo           geoOptions
+	// rest are the shares of the bots with each FE2 rest switch on
+	// (-rest-on-need-share and the rest), by flag only.
+	rest  restShares
+	gm    gmOptions
+	store storeOptions
+	geo   geoOptions
 	// party is the organizer's band and spread (-party-band,
 	// -party-max-spread), panel settings.
 	party partyOptions
@@ -107,6 +110,7 @@ func parseUIFlags(args []string, stderr io.Writer) (uiOptions, error) {
 	fs.Float64Var(&o.spawnMultiplier, "spawn-multiplier", 1, "the server's SpawnMultiplier (npcs.properties), which scales how many bots a farming spot takes")
 	addSpawnEventsFlag(fs, &o.spawnEvents)
 	addServitorLinesFlag(fs, &o.servitorLines)
+	addRestShareFlags(fs, &o.rest)
 	addPartyFlags(fs, &o.party)
 	fs.StringVar(&o.metrics, "metrics", "", "loopback address (for example 127.0.0.1:6060) that serves live metrics at "+botmetrics.VarsPath+"; default: serve none (the panel's dashboard shows them)")
 	fs.StringVar(&o.pprof, "pprof", "", pprofUsage)
@@ -146,6 +150,9 @@ func parseUIFlags(args []string, stderr io.Writer) (uiOptions, error) {
 		return o, fmt.Errorf("-spawn-multiplier %g: want a positive number", o.spawnMultiplier)
 	}
 	if err := o.party.validate(); err != nil {
+		return o, err
+	}
+	if err := o.rest.validate(); err != nil {
 		return o, err
 	}
 	if o.prefix != "" {
@@ -225,6 +232,8 @@ type uiRunner struct {
 	datapack string
 	// live sets each session's per-session settings (#855).
 	live *liveSettings
+	// rest are the shares of the bots with each FE2 rest switch on.
+	rest restShares
 }
 
 // run is a botregistry.RunFunc. The password derives from the secret here
@@ -257,8 +266,9 @@ func (u uiRunner) run(ctx context.Context, r botregistry.Run) error {
 }
 
 // brain is the BrainConfig of r's bot of preset p: the preset's, with the
-// run's metrics slot, the bot's pinned branch (D22) and its PvP mode
-// switches (docs/pvp/modes.md), over the per-session settings in effect.
+// run's metrics slot, the bot's pinned branch (D22), its PvP mode switches
+// (docs/pvp/modes.md) and the FE2 rest switches its account draws, over the
+// per-session settings in effect.
 func (u uiRunner) brain(p preset, r botregistry.Run) botclient.BrainConfig {
 	sh := u.shared
 	if u.live != nil {
@@ -266,6 +276,7 @@ func (u uiRunner) brain(p preset, r botregistry.Run) botclient.BrainConfig {
 	}
 	cfg := p.brain(sh)
 	cfg.Metrics, cfg.Branch = r.Metrics, r.Branch
+	u.rest.apply(&cfg.Persona, r.Account)
 	if m := r.PvP; m != nil {
 		v := &cfg.Persona.PvP
 		v.Duels, v.Hunt, v.Arenas, v.ForceAttack, v.FightWar, v.Olympiad, v.Siege = m.Duels, m.Hunt, m.Arenas, m.PK, m.War, m.Olympiad, m.Siege
@@ -359,6 +370,7 @@ func playUI(ctx context.Context, o uiOptions, stderr io.Writer) error {
 			Log:        log,
 		},
 		shared:   w.shared,
+		rest:     o.rest,
 		secret:   secret,
 		datapack: o.datapack,
 	}

@@ -1,6 +1,18 @@
 package botclient
 
-import "time"
+import (
+	"strings"
+	"time"
+)
+
+// The names of the FE2 rest switches (Persona.RestOnNeed and the three like
+// it) in the session meter line; cmd/bots names its share flags after them.
+const (
+	SwitchRestOnNeed    = "rest-on-need"
+	SwitchRestPlainHit  = "rest-plain-hit"
+	SwitchRestWithParty = "rest-with-party"
+	SwitchRestForRebuff = "rest-for-rebuff"
+)
 
 // The meter counts what a session's numbers are compared by when one brain is
 // held against another (docs/composition.md, "ME5, a meter outside the
@@ -116,12 +128,40 @@ func adenaNamed(m SystemMessage) int64 {
 
 // logSession reports the figures of a session that ended: one line per
 // session, so a run's numbers can be taken per bot (the log carries the
-// account).
+// account). It ends with the FE2 rest switches the bot has on, so the figures
+// can be grouped by switch.
 func (b *Bot) logSession(f SessionFigures) {
-	b.log.Info("session meter",
-		"played_s", int64(f.Played/time.Second),
+	fields := []any{
+		"played_s", int64(f.Played / time.Second),
 		"deaths", f.Deaths,
 		"entry_deaths", f.EntryDeaths,
 		"exp", f.Exp,
-		"adena", f.Adena)
+		"adena", f.Adena,
+	}
+	if on := restSwitchesOn(&b.brain.Persona); on != "" {
+		fields = append(fields, "switches", on)
+	}
+	b.log.Info("session meter", fields...)
+}
+
+// restSwitchesOn lists, comma-separated, the names of the FE2 rest switches p
+// has on, empty with none. It is what the bot was given: whether a rule then
+// applies depends on its role, levels and party (restsByFight,
+// restsForRebuff).
+func restSwitchesOn(p *Persona) string {
+	var on []string
+	for _, s := range []struct {
+		on   bool
+		name string
+	}{
+		{p.RestOnNeed, SwitchRestOnNeed},
+		{p.RestPlainHit, SwitchRestPlainHit},
+		{p.RestWithParty, SwitchRestWithParty},
+		{p.RestForRebuff, SwitchRestForRebuff},
+	} {
+		if s.on {
+			on = append(on, s.name)
+		}
+	}
+	return strings.Join(on, ",")
 }

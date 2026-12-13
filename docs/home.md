@@ -188,6 +188,12 @@ GOMEMLIMIT=1GiB bots swarm \
   (net) and `adena` earned. The figures come from the server's packets and no brain
   (`internal/botclient/meter.go`, which states adena's known error). A session still running, or a
   process that was killed, has no line: stop the bots before reading a run's numbers.
+- To try the FE2 rest rules on part of the fleet, give each a share of the bots, for example
+  `-rest-on-need-share 0.5 -rest-plain-hit-share 0.5` ([`cli.md`](cli.md), Rest switches; off by
+  default; `bots ui` takes them too). An account stays in its group across restarts. The bot's
+  `session meter` line then ends with `switches=` and the names it has on, none without the key:
+  group the lines by it, among the bots of one preset, and keep the same shares through the runs
+  you compare.
 
 ## 5. Dead lines and reconnects
 
