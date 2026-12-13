@@ -5,6 +5,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/fatal10110/acis_golang/shared/opcode"
 	"github.com/fatal10110/acis_golang_bot/internal/botwire"
 )
 
@@ -181,14 +182,14 @@ func TestRoomJoinRefused(t *testing.T) {
 			listed++
 			handleAt(t, b, now, PartyMatchList{Rooms: []PartyRoom{matchRoom}})
 		}
-		if joins := framesOf(out, opGameRequestJoinPartyRoom); len(joins) > 1 {
+		if joins := framesOf(out, opcode.GameClientRequestJoinPartyRoom); len(joins) > 1 {
 			if now.Before(asked.Add(roomPolicy.Retry)) {
 				t.Fatalf("second join %v after the refusal, want none within %v", d, roomPolicy.Retry)
 			}
 			break
 		}
 	}
-	if joins := framesOf(out, opGameRequestJoinPartyRoom); len(joins) != 2 || listed < 2 {
+	if joins := framesOf(out, opcode.GameClientRequestJoinPartyRoom); len(joins) != 2 || listed < 2 {
 		t.Fatalf("%d joins after %d lists, want the second once Retry ended", len(joins), listed)
 	}
 }

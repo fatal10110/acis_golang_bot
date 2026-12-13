@@ -5,6 +5,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/fatal10110/acis_golang/shared/opcode"
 	"github.com/fatal10110/acis_golang_bot/internal/botwire"
 )
 
@@ -123,7 +124,7 @@ func TestDeadBotReturnsToLeader(t *testing.T) {
 	if err := b.wake(at(2*time.Minute + 2*time.Second)); err != nil {
 		t.Fatal(err)
 	}
-	if f := out.frames[len(out.frames)-1]; f[0] != opGameAppearing {
+	if f := out.frames[len(out.frames)-1]; f[0] != opcode.GameClientAppearing {
 		t.Fatalf("after the teleport sent % x, want Appearing", f)
 	}
 	var to Point

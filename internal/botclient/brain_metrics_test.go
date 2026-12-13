@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/fatal10110/acis_golang/shared/opcode"
 	"github.com/fatal10110/acis_golang_bot/internal/botmetrics"
 )
 
@@ -24,7 +25,7 @@ func TestBrainMetricsRun(t *testing.T) {
 	<-clock.armed // the loop drained the event and parked again
 	const late = 50 * time.Millisecond
 	clock.Advance(defaultTick + defaultTickJitter + late)
-	if f := <-out; f[0] != opGameRequestSocialAction {
+	if f := <-out; f[0] != opcode.GameClientRequestSocialAction {
 		t.Fatalf("sent opcode %#x, want RequestSocialAction", f[0])
 	}
 	close(done)

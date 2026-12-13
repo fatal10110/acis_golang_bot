@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/fatal10110/acis_golang/shared/opcode"
 	"github.com/fatal10110/acis_golang/shared/wire"
 )
 
@@ -54,7 +55,7 @@ var testServitor = petSnap{
 
 // petInfoPacket writes s in FramePetInfo's field order.
 func petInfoPacket(s petSnap) []byte {
-	w := wire.NewPacketWriter(OpGamePetInfo)
+	w := wire.NewPacketWriter(opcode.GameServerPetInfo)
 	for _, v := range []int32{s.summonType, s.objectID, s.templateID + 1000000, 0, s.x, s.y, s.z, s.heading, 0, s.mAtkSpd, s.pAtkSpd} {
 		w.WriteInt32(v)
 	}
@@ -94,7 +95,7 @@ func petInfoPacket(s petSnap) []byte {
 
 // petStatusUpdatePacket writes s in FramePetStatusUpdate's field order.
 func petStatusUpdatePacket(s petSnap) []byte {
-	w := wire.NewPacketWriter(OpGamePetStatusUpdate)
+	w := wire.NewPacketWriter(opcode.GameServerPetStatusUpdate)
 	for _, v := range []int32{s.summonType, s.objectID, s.x, s.y, s.z} {
 		w.WriteInt32(v)
 	}

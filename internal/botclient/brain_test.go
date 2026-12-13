@@ -6,6 +6,8 @@ import (
 	"slices"
 	"testing"
 	"time"
+
+	"github.com/fatal10110/acis_golang/shared/opcode"
 )
 
 // countGoal is a persona whose goal counts its turns and sends nothing.
@@ -123,7 +125,7 @@ func TestBrainLogout(t *testing.T) {
 			}
 			logouts := 0
 			for _, f := range out.frames {
-				if f[0] == opGameLogout {
+				if f[0] == opcode.GameClientLogout {
 					logouts++
 				}
 			}
@@ -229,9 +231,9 @@ func TestBrainSoak(t *testing.T) {
 	out := senderFunc(func(p []byte) error {
 		frames = append(frames, cur)
 		switch p[0] {
-		case opGameRequestSocialAction:
+		case opcode.GameClientRequestSocialAction:
 			emotes = append(emotes, cur)
-		case opGameSay2:
+		case opcode.GameClientSay2:
 			says = append(says, cur)
 		}
 		return nil
@@ -300,7 +302,7 @@ func TestBrainKeepalive(t *testing.T) {
 		t.Fatalf("%d keepalives in two hours", len(sends))
 	}
 	for _, f := range out.frames {
-		if f[0] != opGameValidatePosition {
+		if f[0] != opcode.GameClientValidatePosition {
 			t.Fatalf("store bot sent opcode %#x, want only ValidatePosition", f[0])
 		}
 	}
@@ -325,7 +327,7 @@ func TestBrainRun(t *testing.T) {
 	t.Run("logs out inside the loop", func(t *testing.T) {
 		b, _, logout, errc := runTestBrain(t, Persona{})
 		close(logout)
-		if f := <-b.out.(chanSender); f[0] != opGameLogout {
+		if f := <-b.out.(chanSender); f[0] != opcode.GameClientLogout {
 			t.Fatalf("sent opcode %#x, want Logout", f[0])
 		}
 		b.events.push(LeaveWorld{}, nil)
@@ -346,7 +348,7 @@ func TestBrainRun(t *testing.T) {
 		clock := b.clock.(*fakeClock)
 		<-clock.armed
 		clock.Advance(defaultTick + defaultTickJitter)
-		if f := <-b.out.(chanSender); f[0] != opGameRequestSocialAction {
+		if f := <-b.out.(chanSender); f[0] != opcode.GameClientRequestSocialAction {
 			t.Fatalf("sent opcode %#x, want RequestSocialAction", f[0])
 		}
 		close(done)

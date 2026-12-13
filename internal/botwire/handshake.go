@@ -4,6 +4,7 @@ import (
 	"fmt"
 
 	gamecipher "github.com/fatal10110/acis_golang/shared/cipher"
+	"github.com/fatal10110/acis_golang/shared/opcode"
 	"github.com/fatal10110/acis_golang/shared/wire"
 )
 
@@ -34,7 +35,7 @@ type Self struct {
 // DecodeVersionCheck returns the full cipher key (the dynamic half the
 // packet carries plus the static half) and whether the server enabled crypt.
 func DecodeVersionCheck(raw []byte) ([]byte, bool, error) {
-	if len(raw) != versionCheckSize || raw[0] != OpGameVersionCheck {
+	if len(raw) != versionCheckSize || raw[0] != opcode.GameServerVersionCheck {
 		return nil, false, fmt.Errorf("first game packet is not VersionCheck (%d bytes, opcode %#x)", len(raw), raw[0])
 	}
 	key := make([]byte, gamecipher.KeySize)
@@ -59,7 +60,7 @@ func DecodeUserInfo(raw []byte) (Self, error) {
 // EncodeProtocolVersion writes the client's protocol revision
 // (protocolversion.go).
 func EncodeProtocolVersion(revision int32) []byte {
-	w := wire.NewPacketWriter(OpGameProtocolVersion)
+	w := wire.NewPacketWriter(opcode.GameClientProtocolVersion)
 	w.WriteInt32(revision)
 	return w.Bytes()
 }
@@ -67,7 +68,7 @@ func EncodeProtocolVersion(revision int32) []byte {
 // EncodeAuthLogin writes the keys in the protocol's fixed order: play key 2
 // before play key 1, then the login keys.
 func EncodeAuthLogin(account string, k SessionKeys) []byte {
-	w := wire.NewPacketWriter(OpGameAuthLogin)
+	w := wire.NewPacketWriter(opcode.GameClientAuthLogin)
 	w.WriteString(account)
 	w.WriteInt32(k.PlayKey2)
 	w.WriteInt32(k.PlayKey1)
@@ -79,7 +80,7 @@ func EncodeAuthLogin(account string, k SessionKeys) []byte {
 // EncodeRequestCharacterCreate asks for a character named name of class c
 // with appearance a; the six stat fields are ignored by the server.
 func EncodeRequestCharacterCreate(name string, c StartingClass, a Appearance) []byte {
-	w := wire.NewPacketWriter(OpGameRequestCharacterCreate)
+	w := wire.NewPacketWriter(opcode.GameClientRequestCharacterCreate)
 	w.WriteString(name)
 	w.WriteInt32(c.Race)
 	w.WriteInt32(a.Sex)
@@ -96,7 +97,7 @@ func EncodeRequestCharacterCreate(name string, c StartingClass, a Appearance) []
 // EncodeRequestGameStart selects the character in slot; the trailing fields
 // are unused by the server (requestgamestart.go).
 func EncodeRequestGameStart(slot int32) []byte {
-	w := wire.NewPacketWriter(OpGameRequestGameStart)
+	w := wire.NewPacketWriter(opcode.GameClientRequestGameStart)
 	w.WriteInt32(slot)
 	w.WriteUint16(0)
 	for range 3 {

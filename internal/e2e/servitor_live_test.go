@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/fatal10110/acis_golang/shared/opcode"
 	"github.com/fatal10110/acis_golang_bot/internal/botclient"
 	"github.com/fatal10110/acis_golang_bot/internal/botwire"
 )
@@ -234,11 +235,11 @@ type summonTap struct {
 // moves of the character, the servitor and the orc, the walks the replay
 // checks.
 var summonOps = map[byte]bool{
-	botwire.OpGameUserInfo: true, botwire.OpGameMoveToLocation: true, botwire.OpGameAttack: true, botwire.OpGameDie: true,
-	botwire.OpGameRevive: true, botwire.OpGameMoveToPawn: true, botwire.OpGameDeleteObject: true,
-	botwire.OpGameAutoAttackStart: true, botwire.OpGameAutoAttackStop: true,
-	botwire.OpGamePetStatusShow: true, botwire.OpGamePetInfo: true, botwire.OpGamePetStatusUpdate: true,
-	botwire.OpGamePetDelete: true, botwire.OpGameSetSummonRemainTime: true,
+	opcode.GameServerUserInfo: true, opcode.GameServerMoveToLocation: true, opcode.GameServerAttack: true, opcode.GameServerDie: true,
+	opcode.GameServerRevive: true, opcode.GameServerMoveToPawn: true, opcode.GameServerDeleteObject: true,
+	opcode.GameServerAutoAttackStart: true, opcode.GameServerAutoAttackStop: true,
+	opcode.GameServerPetStatusShow: true, opcode.GameServerPetInfo: true, opcode.GameServerPetStatusUpdate: true,
+	opcode.GameServerPetDelete: true, opcode.GameServerSetSummonRemainTime: true,
 }
 
 func (s *summonTap) Record(payload []byte) {

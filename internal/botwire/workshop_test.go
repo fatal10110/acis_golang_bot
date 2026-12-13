@@ -6,6 +6,7 @@ import (
 	"reflect"
 	"testing"
 
+	"github.com/fatal10110/acis_golang/shared/opcode"
 	"github.com/fatal10110/acis_golang/shared/wire"
 )
 
@@ -24,7 +25,7 @@ func TestDecodeWorkshop(t *testing.T) {
 	}{
 		{
 			"manage list, dwarven page",
-			packet(OpGameRecipeShopManageList, selfID, int32(5000), int32(0),
+			packet(opcode.GameServerRecipeShopManageList, selfID, int32(5000), int32(0),
 				int32(2), recipeA, int32(1), recipeB, int32(2),
 				int32(1), recipeB, int32(0), int32(300)),
 			RecipeShopManageList{
@@ -35,21 +36,21 @@ func TestDecodeWorkshop(t *testing.T) {
 		},
 		{
 			"manage list, common page, nothing offered",
-			packet(OpGameRecipeShopManageList, selfID, int32(0), int32(1), int32(1), recipeA, int32(1), int32(0)),
+			packet(opcode.GameServerRecipeShopManageList, selfID, int32(0), int32(1), int32(1), recipeA, int32(1), int32(0)),
 			RecipeShopManageList{OwnerID: selfID, Book: []WorkshopRecipe{{recipeA, 1}}, Offered: []WorkshopOffer{}},
 		},
 		{
 			"sell list",
-			packet(OpGameRecipeShopSellList, gmID, int32(180), int32(240), int32(900),
+			packet(opcode.GameServerRecipeShopSellList, gmID, int32(180), int32(240), int32(900),
 				int32(2), recipeA, int32(0), int32(100), recipeB, int32(0), int32(300)),
 			RecipeShopSellList{CrafterID: gmID, MP: 180, MaxMP: 240, CustomerAdena: 900, Offered: []WorkshopOffer{{recipeA, 100}, {recipeB, 300}}},
 		},
 		{
 			"item info",
-			packet(OpGameRecipeShopItemInfo, gmID, recipeB, int32(180), int32(240), int32(-1)),
+			packet(opcode.GameServerRecipeShopItemInfo, gmID, recipeB, int32(180), int32(240), int32(-1)),
 			RecipeShopItemInfo{CrafterID: gmID, RecipeID: recipeB, MP: 180, MaxMP: 240},
 		},
-		{"msg", packet(OpGameRecipeShopMsg, gmID, "Arrows made"), RecipeShopMsg{OwnerID: gmID, Title: "Arrows made"}},
+		{"msg", packet(opcode.GameServerRecipeShopMsg, gmID, "Arrows made"), RecipeShopMsg{OwnerID: gmID, Title: "Arrows made"}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

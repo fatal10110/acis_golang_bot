@@ -1,6 +1,9 @@
 package botwire
 
-import "github.com/fatal10110/acis_golang/shared/wire"
+import (
+	"github.com/fatal10110/acis_golang/shared/opcode"
+	"github.com/fatal10110/acis_golang/shared/wire"
+)
 
 // storeRowSize and storeListedRowSize are the wire sizes of a candidate row
 // and of a listed row (with its reference price).
@@ -115,13 +118,13 @@ type StoreRow struct{ Object, Count, Price int32 }
 // EncodeRequestPrivateStoreManageSell opens the sell store manage window;
 // no body (clientpackets/privatestore.go).
 func EncodeRequestPrivateStoreManageSell() []byte {
-	return wire.NewPacketWriter(OpGameRequestPrivateStoreManageSell).Bytes()
+	return wire.NewPacketWriter(opcode.GameClientRequestPrivateStoreManageSell).Bytes()
 }
 
 // EncodeSetPrivateStoreMsgSell sets the store title (clientpackets
 // DecodeStoreMessage).
 func EncodeSetPrivateStoreMsgSell(title string) []byte {
-	w := wire.NewPacketWriter(OpGameSetPrivateStoreMsgSell)
+	w := wire.NewPacketWriter(opcode.GameClientSetPrivateStoreMsgSell)
 	w.WriteString(title)
 	return w.Bytes()
 }
@@ -130,7 +133,7 @@ func EncodeSetPrivateStoreMsgSell(title string) []byte {
 // whole list as one), row count, then per row object id, count and unit
 // price (DecodeSetPrivateStoreListSell).
 func EncodeSetPrivateStoreListSell(packaged bool, rows []StoreRow) []byte {
-	w := wire.NewPacketWriter(OpGameSetPrivateStoreListSell)
+	w := wire.NewPacketWriter(opcode.GameClientSetPrivateStoreListSell)
 	w.WriteInt32(boolInt32(packaged))
 	writeStoreRows(w, rows)
 	return w.Bytes()
@@ -139,14 +142,14 @@ func EncodeSetPrivateStoreListSell(packaged bool, rows []StoreRow) []byte {
 // EncodeRequestPrivateStoreQuitSell closes the sell store, or leaves its
 // manage window; no body.
 func EncodeRequestPrivateStoreQuitSell() []byte {
-	return wire.NewPacketWriter(OpGameRequestPrivateStoreQuitSell).Bytes()
+	return wire.NewPacketWriter(opcode.GameClientRequestPrivateStoreQuitSell).Bytes()
 }
 
 // EncodeRequestPrivateStoreBuy buys rows from the sell store of player
 // owner: owner id, row count, then per row object id, count and the
 // store's unit price (DecodeRequestPrivateStoreBuy).
 func EncodeRequestPrivateStoreBuy(owner int32, rows []StoreRow) []byte {
-	w := wire.NewPacketWriter(OpGameRequestPrivateStoreBuy)
+	w := wire.NewPacketWriter(opcode.GameClientRequestPrivateStoreBuy)
 	w.WriteInt32(owner)
 	writeStoreRows(w, rows)
 	return w.Bytes()

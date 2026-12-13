@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/fatal10110/acis_golang/shared/opcode"
 	"github.com/fatal10110/acis_golang_bot/internal/botwire"
 )
 
@@ -144,11 +145,11 @@ func runTrainerSteps(t *testing.T, b *Brain, steps []trainerStep) {
 }
 
 func infoReq(id, level int32) []byte {
-	return botwire.EncodeSkillRequest(opGameRequestAcquireSkillInfo, id, level, acquireSkillUsual)
+	return botwire.EncodeSkillRequest(opcode.GameClientRequestAcquireSkillInfo, id, level, acquireSkillUsual)
 }
 
 func learnReq(id, level int32) []byte {
-	return botwire.EncodeSkillRequest(opGameRequestAcquireSkill, id, level, acquireSkillUsual)
+	return botwire.EncodeSkillRequest(opcode.GameClientRequestAcquireSkill, id, level, acquireSkillUsual)
 }
 
 // TestBrainTrainerVisit walks a level 15 human mystic through a visit:

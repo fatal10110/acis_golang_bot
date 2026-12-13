@@ -5,6 +5,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/fatal10110/acis_golang/shared/opcode"
 	"github.com/fatal10110/acis_golang_bot/internal/botwire"
 )
 
@@ -159,7 +160,7 @@ func TestPartyClaims(t *testing.T) {
 				}
 				var answers [][]byte
 				for _, f := range bot.out.frames[sent:] {
-					if f[0] == opGameRequestAnswerJoinParty {
+					if f[0] == opcode.GameClientRequestAnswerJoinParty {
 						answers = append(answers, f)
 					}
 				}

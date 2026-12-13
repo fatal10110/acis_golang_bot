@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/fatal10110/acis_golang/shared/opcode"
 	"github.com/fatal10110/acis_golang_bot/internal/datapack"
 )
 
@@ -64,7 +65,7 @@ func cleared(t *testing.T, b *Brain, l *botLink, now time.Time) {
 // noLostLeader fails when out holds a whisper or an /unstuck.
 func noLostLeader(t *testing.T, out *recordSender) {
 	t.Helper()
-	if n, m := len(framesOf(out, opGameSay2)), len(framesOf(out, opGameRequestUserCommand)); n+m != 0 {
+	if n, m := len(framesOf(out, opcode.GameClientSay2)), len(framesOf(out, opcode.GameClientRequestUserCommand)); n+m != 0 {
 		t.Fatalf("%d whispers and %d /unstuck, want none", n, m)
 	}
 }
@@ -113,7 +114,7 @@ func TestPartyJoinPlayerClears(t *testing.T) {
 			} else if l.party != tt.slot {
 				t.Fatalf("slot %q, want %q kept", l.party, tt.slot)
 			}
-			if got := framesOf(out, opGameRequestWithdrawParty); len(got) != 0 {
+			if got := framesOf(out, opcode.GameClientRequestWithdrawParty); len(got) != 0 {
 				t.Fatalf("withdrawals % x, want none", got)
 			}
 		})
@@ -165,10 +166,10 @@ func TestPartyPanelLeaveClears(t *testing.T) {
 				t.Fatalf("watch %+v after a clear in no party, want reset", b.lead)
 			}
 			wakeAll(t, b, 2*time.Second, 4*time.Second, 6*time.Second)
-			if got := framesOf(out, opGameRequestWithdrawParty); (len(got) == 1) != tt.withdraw || len(got) > 1 {
+			if got := framesOf(out, opcode.GameClientRequestWithdrawParty); (len(got) == 1) != tt.withdraw || len(got) > 1 {
 				t.Fatalf("withdrawals % x, want %v once", got, tt.withdraw)
 			}
-			if got := framesOf(out, opGameRequestJoinParty); len(got) != 0 {
+			if got := framesOf(out, opcode.GameClientRequestJoinParty); len(got) != 0 {
 				t.Fatalf("invitations % x, want none", got)
 			}
 			if tt.slot.Kind == CommandJoin {
@@ -194,7 +195,7 @@ func TestPartyWhisperedOrderClears(t *testing.T) {
 				t.Fatalf("go: wolves held by %d, spot %+v", b.cfg.Spots.Held(0), b.spot)
 			}
 			wakeAll(t, b, 2*time.Second, 4*time.Second, 6*time.Second)
-			if len(out.frames) == 0 || !bytes.Equal(out.frames[0], withdrawFrame) || len(framesOf(out, opGameRequestWithdrawParty)) != 1 {
+			if len(out.frames) == 0 || !bytes.Equal(out.frames[0], withdrawFrame) || len(framesOf(out, opcode.GameClientRequestWithdrawParty)) != 1 {
 				t.Fatalf("sent % x, want the withdrawal first and once", opcodes(out))
 			}
 		})
@@ -208,7 +209,7 @@ func TestPartyWhisperedOrderClears(t *testing.T) {
 				t.Fatalf("%q dropped the withdrawal", c)
 			}
 			wakeAll(t, b, 2*time.Second, 4*time.Second, 6*time.Second)
-			if len(out.frames) == 0 || !bytes.Equal(out.frames[0], withdrawFrame) || len(framesOf(out, opGameRequestWithdrawParty)) != 1 {
+			if len(out.frames) == 0 || !bytes.Equal(out.frames[0], withdrawFrame) || len(framesOf(out, opcode.GameClientRequestWithdrawParty)) != 1 {
 				t.Fatalf("sent % x, want the withdrawal first and once", opcodes(out))
 			}
 		})
@@ -218,7 +219,7 @@ func TestPartyWhisperedOrderClears(t *testing.T) {
 		mustPanel(t, b, Command{Kind: CommandFollow, Arg: "GM"}, at(time.Second))
 		cleared(t, b, l, at(time.Second))
 		wakeAll(t, b, 2*time.Second, 4*time.Second)
-		if got := framesOf(out, opGameRequestWithdrawParty); len(got) != 0 {
+		if got := framesOf(out, opcode.GameClientRequestWithdrawParty); len(got) != 0 {
 			t.Fatalf("withdrawals % x, want none", got)
 		}
 		if got := invite(t, b, out, "Leader", at(5*time.Second)); !reflect.DeepEqual(got, [][]byte{declineFrame}) {
@@ -271,7 +272,7 @@ func TestPartyWithdrawLapses(t *testing.T) {
 			}
 			handleAt(t, b, at(9*time.Minute+time.Second), slotParty(gmID, map[int32]string{gmID: "GM"}))
 			wakeAll(t, b, 10*time.Minute, 11*time.Minute)
-			if got := framesOf(out, opGameRequestWithdrawParty); len(got) != 0 {
+			if got := framesOf(out, opcode.GameClientRequestWithdrawParty); len(got) != 0 {
 				t.Fatalf("withdrawals % x, want none", got)
 			}
 			noLostLeader(t, out)
@@ -284,12 +285,12 @@ func TestPartyWithdrawLapses(t *testing.T) {
 		if err := b.wake(b.decisionAt()); err != nil {
 			t.Fatal(err)
 		}
-		if got := framesOf(out, opGameRequestAnswerJoinParty); !reflect.DeepEqual(got, [][]byte{acceptFrame}) {
+		if got := framesOf(out, opcode.GameClientRequestAnswerJoinParty); !reflect.DeepEqual(got, [][]byte{acceptFrame}) {
 			t.Fatalf("answers % x, want accepted", got)
 		}
 		handleAt(t, b, at(3*time.Second), slotParty(slotPlayerID, map[int32]string{slotPlayerID: "Talbot"}))
 		wakeAll(t, b, 4*time.Second, 6*time.Second)
-		if got := framesOf(out, opGameRequestWithdrawParty); len(got) != 0 {
+		if got := framesOf(out, opcode.GameClientRequestWithdrawParty); len(got) != 0 {
 			t.Fatalf("withdrawals % x, want none", got)
 		}
 	})
@@ -298,7 +299,7 @@ func TestPartyWithdrawLapses(t *testing.T) {
 		gmSays(b, cmdLeave, "", at(time.Second))
 		handleAt(t, b, at(time.Second+10*time.Millisecond), slotParty(slotMateID, map[int32]string{slotLeaderID: "Leader", slotMateID: "Mate"}))
 		wakeAll(t, b, 2*time.Second, 4*time.Second)
-		if got := framesOf(out, opGameRequestWithdrawParty); len(got) != 1 {
+		if got := framesOf(out, opcode.GameClientRequestWithdrawParty); len(got) != 1 {
 			t.Fatalf("withdrawals % x, want one", got)
 		}
 	})
@@ -326,10 +327,10 @@ func TestPartyWhisperNoReform(t *testing.T) {
 			gmSays(b, tt.kind, "", at(time.Second))
 			cleared(t, b, l, at(time.Second))
 			wakeAll(t, b, 2*time.Second, 4*time.Second, 6*time.Second)
-			if len(out.frames) == 0 || !bytes.Equal(out.frames[0], withdrawFrame) || len(framesOf(out, opGameRequestWithdrawParty)) != 1 {
+			if len(out.frames) == 0 || !bytes.Equal(out.frames[0], withdrawFrame) || len(framesOf(out, opcode.GameClientRequestWithdrawParty)) != 1 {
 				t.Fatalf("sent % x, want the withdrawal first and once", opcodes(out))
 			}
-			if n := len(framesOf(out, opGameSay2)); n != tt.tells {
+			if n := len(framesOf(out, opcode.GameClientSay2)); n != tt.tells {
 				t.Fatalf("%d whispers, want %d", n, tt.tells)
 			}
 			if tt.slot.Kind != CommandJoin {

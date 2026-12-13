@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/fatal10110/acis_golang/shared/opcode"
 	"github.com/fatal10110/acis_golang/shared/wire"
 	"github.com/fatal10110/acis_golang_bot/internal/botwire"
 )
@@ -202,7 +203,7 @@ func summonFrame(op byte, fields ...any) []byte {
 // servitorPetInfo writes a PetInfo frame in FramePetInfo's field order
 // (serverpackets/petinfo.go) for a servitor with hp, in combat or dead.
 func servitorPetInfo(summonType int32, hp int32, inCombat, dead uint8) []byte {
-	return summonFrame(botwire.OpGamePetInfo,
+	return summonFrame(opcode.GameServerPetInfo,
 		summonType, ownServitor, int32(14111+1000000), int32(0),
 		int32(50), int32(50), int32(0), int32(0), int32(0), int32(333), int32(278),
 		int32(155), int32(60), int32(155), int32(60), int32(155), int32(60), int32(155), int32(60),
@@ -230,7 +231,7 @@ func servitorPetInfo(summonType int32, hp int32, inCombat, dead uint8) []byte {
 // (summon_events.go: never on death).
 func TestServitorSummonReplay(t *testing.T) {
 	statusUpdate := func(hp int32) []byte {
-		return summonFrame(botwire.OpGamePetStatusUpdate,
+		return summonFrame(opcode.GameServerPetStatusUpdate,
 			SummonServitor, ownServitor, int32(60), int32(50), int32(0), "bot7",
 			int32(0), int32(0), hp, int32(1500), int32(300), int32(450), int32(40),
 			int64(0), int64(0), int64(0))
@@ -244,21 +245,21 @@ func TestServitorSummonReplay(t *testing.T) {
 				t.Fatalf("after PetInfo: %+v", s)
 			}
 		}},
-		{summonFrame(botwire.OpGamePetStatusShow, SummonServitor), nil},
-		{summonFrame(botwire.OpGameSetSummonRemainTime, int32(1_200_000), int32(1_196_591)), func(t *testing.T, s *Servitor) {
+		{summonFrame(opcode.GameServerPetStatusShow, SummonServitor), nil},
+		{summonFrame(opcode.GameServerSetSummonRemainTime, int32(1_200_000), int32(1_196_591)), func(t *testing.T, s *Servitor) {
 			if s.Lifetime != 20*time.Minute || s.Remaining != 1_196_591*time.Millisecond {
 				t.Errorf("lifetime = %v of %v", s.Remaining, s.Lifetime)
 			}
 		}},
 		// MoveToPawn (movetopawn.go): mover, target, distance, origin x y z.
-		{summonFrame(botwire.OpGameMoveToPawn, ownServitor, npcID, int32(36), int32(50), int32(50), int32(0)), func(t *testing.T, s *Servitor) {
+		{summonFrame(opcode.GameServerMoveToPawn, ownServitor, npcID, int32(36), int32(50), int32(50), int32(0)), func(t *testing.T, s *Servitor) {
 			if s.Target != npcID {
 				t.Errorf("target after its walk = %#x", s.Target)
 			}
 		}},
 		// Attack (attack.go): attacker, target, damage, flags, the
 		// attacker's x y z, no more hits.
-		{summonFrame(botwire.OpGameAttack, ownServitor, npcID, int32(120), uint8(0), int32(960), int32(0), int32(0), uint16(0)), func(t *testing.T, s *Servitor) {
+		{summonFrame(opcode.GameServerAttack, ownServitor, npcID, int32(120), uint8(0), int32(960), int32(0), int32(0), uint16(0)), func(t *testing.T, s *Servitor) {
 			if s.Target != npcID || s.Pos != (Point{X: 960}) {
 				t.Errorf("after its swing: target %#x at %v", s.Target, s.Pos)
 			}
@@ -270,18 +271,18 @@ func TestServitorSummonReplay(t *testing.T) {
 		}},
 		// Die (die.go): object id, to village, clan hall, castle, siege HQ,
 		// sweepable, fixed.
-		{summonFrame(botwire.OpGameDie, npcID, int32(0), int32(0), int32(0), int32(0), int32(0), int32(0)), func(t *testing.T, s *Servitor) {
+		{summonFrame(opcode.GameServerDie, npcID, int32(0), int32(0), int32(0), int32(0), int32(0), int32(0)), func(t *testing.T, s *Servitor) {
 			if s.Target != 0 || s.Dead {
 				t.Errorf("after its target died: target %#x, dead %v", s.Target, s.Dead)
 			}
 		}},
 		{statusUpdate(0), nil},
-		{summonFrame(botwire.OpGameDie, ownServitor, int32(0), int32(0), int32(0), int32(0), int32(0), int32(0)), func(t *testing.T, s *Servitor) {
+		{summonFrame(opcode.GameServerDie, ownServitor, int32(0), int32(0), int32(0), int32(0), int32(0), int32(0)), func(t *testing.T, s *Servitor) {
 			if s == nil || !s.Dead {
 				t.Fatalf("after its Die: %+v", s)
 			}
 		}},
-		{summonFrame(botwire.OpGamePetDelete, SummonServitor, ownServitor), func(t *testing.T, s *Servitor) {
+		{summonFrame(opcode.GameServerPetDelete, SummonServitor, ownServitor), func(t *testing.T, s *Servitor) {
 			if s != nil {
 				t.Errorf("after PetDelete: %+v", s)
 			}

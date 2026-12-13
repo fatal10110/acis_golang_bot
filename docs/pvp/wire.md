@@ -13,7 +13,7 @@ Each decoder and encoder has a recorded or server-built fixture and an exact `le
 - `MagicSkillCanceled` (0x49: caster object id), broadcast to the caster and watchers when a cast
   stops, Esc included (`serverpackets/magic_skill.go:15-16`, `:78-82`, `FrameMagicSkillCanceled`;
   `network/magic_skill.go:765-779`, `broadcastCastAborted`; `network/targeting.go:898-906`); absent
-  from `opcodes.go` today. As a typed event it ends the bot's own cast (`castEnd` cleared) or clears
+  from the bot's opcodes when this was written. As a typed event it ends the bot's own cast (`castEnd` cleared) or clears
   another caster's `LastCast`; the guards read it to tell a cancel from a late Esc.
 - `CharInfo` keeps hand template ids, collision radius, clan and ally ids, abnormal mask, max CP
   and CP, duel team; `NPCInfo` its collision radius and title (a summon's owner); `UserInfo` the

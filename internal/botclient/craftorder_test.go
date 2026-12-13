@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/fatal10110/acis_golang/shared/opcode"
 	"github.com/fatal10110/acis_golang_bot/internal/botwire"
 	"github.com/fatal10110/acis_golang_bot/internal/craftplan"
 	"github.com/fatal10110/acis_golang_bot/internal/datapack"
@@ -60,7 +61,7 @@ func say2Frames(t *testing.T, b *Brain, out *recordSender, now time.Time) [][]by
 	}
 	var got [][]byte
 	for _, f := range out.frames {
-		if f[0] == opGameSay2 {
+		if f[0] == opcode.GameClientSay2 {
 			got = append(got, f)
 		}
 	}

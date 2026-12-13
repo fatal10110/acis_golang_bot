@@ -5,6 +5,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/fatal10110/acis_golang/shared/opcode"
 	"github.com/fatal10110/acis_golang_bot/internal/botwire"
 	"github.com/fatal10110/acis_golang_bot/internal/datapack"
 )
@@ -83,7 +84,7 @@ func firstLine(t *testing.T, b *Brain) {
 func depositSteps(start time.Duration, list []WarehouseItem, rows []warehouseRow) []trainerStep {
 	return append(keeperSteps(start, "DepositP"), trainerStep{
 		name: "deposit", at: start + 5*time.Second, events: []Event{WarehouseDepositList{Type: privateWarehouseType, Adena: 1000, Items: list}},
-		wantRule: "valuables", wantKind: actWarehouseDeposit, wantPayload: botwire.EncodeWarehouseRequest(opGameSendWareHouseDepositList, rows),
+		wantRule: "valuables", wantKind: actWarehouseDeposit, wantPayload: botwire.EncodeWarehouseRequest(opcode.GameClientSendWarehouseDeposit, rows),
 	})
 }
 
@@ -180,7 +181,7 @@ func testRoundUnreachable(t *testing.T) {
 	b := newRoundBrain(t, nearKeeper, []WarehouseItem{storedStaff}, swordUnit(101, 0))
 	runTrainerSteps(t, b, append(keeperSteps(0, "WithdrawP"), trainerStep{
 		name: "withdraw", at: 5 * time.Second, events: []Event{privateList(storedStaff)}, wantRule: "valuables", wantKind: actWarehouseWithdraw,
-		wantPayload: botwire.EncodeWarehouseRequest(opGameSendWareHouseWithdrawList, []warehouseRow{{Object: 201, Item: ledgerStaff, Count: 1}}),
+		wantPayload: botwire.EncodeWarehouseRequest(opcode.GameClientSendWarehouseWithdraw, []warehouseRow{{Object: 201, Item: ledgerStaff, Count: 1}}),
 	}))
 	b.walk.nav = nil
 	rule, a := tradeTurn(t, b, at(6*time.Second), InventoryUpdate{Changes: []ItemChange{{State: ItemAdded, Item: carriedOf(storedStaff)}}}, TeleportToLocation{ObjectID: selfID, Pos: Point{X: 1000}})
@@ -220,7 +221,7 @@ func TestValuablesReadvertise(t *testing.T) {
 	staffAsk, swordAsk := entryOf(t, b, ledgerStaff, 5).ask, entryOf(t, b, ledgerSword, 0).ask
 	runTrainerSteps(t, b, append(keeperSteps(0, "WithdrawP"), trainerStep{
 		name: "withdraw both", at: 5 * time.Second, events: []Event{privateList(storedStaff, storedSword)}, wantRule: "valuables", wantKind: actWarehouseWithdraw,
-		wantPayload: botwire.EncodeWarehouseRequest(opGameSendWareHouseWithdrawList, []warehouseRow{{Object: 201, Item: ledgerStaff, Count: 1}, {Object: 202, Item: ledgerSword, Count: 1}}),
+		wantPayload: botwire.EncodeWarehouseRequest(opcode.GameClientSendWarehouseWithdraw, []warehouseRow{{Object: 201, Item: ledgerStaff, Count: 1}, {Object: 202, Item: ledgerSword, Count: 1}}),
 	}))
 	now := at(6 * time.Second)
 	if err := b.handle([]Event{InventoryUpdate{Changes: []ItemChange{{State: ItemAdded, Item: carriedOf(storedStaff)}, {State: ItemAdded, Item: carriedOf(storedSword)}}}}, now); err != nil {

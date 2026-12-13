@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/fatal10110/acis_golang/shared/opcode"
 	"github.com/fatal10110/acis_golang_bot/internal/botwire"
 	"github.com/fatal10110/acis_golang_bot/internal/datapack"
 )
@@ -303,7 +304,7 @@ func listSends(t *testing.T, b *Brain, from time.Time, d time.Duration, answer f
 		frames, times = append(frames, a.payload), append(times, now)
 		if answer != nil {
 			castle := int32(a.payload[1])
-			b.handleOne(t, answer(castle, a.payload[0] == botwire.OpGameRequestSiegeDefenderList), now)
+			b.handleOne(t, answer(castle, a.payload[0] == opcode.GameClientRequestSiegeDefenderList), now)
 		}
 	}
 	return frames, times

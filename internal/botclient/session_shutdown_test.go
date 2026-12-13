@@ -3,6 +3,8 @@ package botclient
 import (
 	"testing"
 	"time"
+
+	"github.com/fatal10110/acis_golang/shared/opcode"
 )
 
 // TestSessionLateCancelEnds checks a session whose ctx ends only after
@@ -27,7 +29,7 @@ func TestSessionLateCancelEnds(t *testing.T) {
 		// the scheduler, so no fire count bounds it. The bound starts at the
 		// Logout: from then on only the time reaching the logout's limit
 		// ends the session.
-		clock.waitFor(closed, func(time.Time, int) bool { return g.sentOpcode(opGameLogout) })
+		clock.waitFor(closed, func(time.Time, int) bool { return g.sentOpcode(opcode.GameClientLogout) })
 		clock.mu.Lock()
 		from = clock.fires
 		clock.mu.Unlock()
@@ -45,7 +47,7 @@ func TestSessionLateCancelEnds(t *testing.T) {
 	if err := runBot(ctx, b, clock); err != nil {
 		t.Fatalf("Run = %v", err)
 	}
-	if len(n.played) != 1 || !n.played[0].sentOpcode(opGameLogout) {
+	if len(n.played) != 1 || !n.played[0].sentOpcode(opcode.GameClientLogout) {
 		t.Errorf("played %d sessions, want 1 that sent Logout", len(n.played))
 	}
 	checkJoined(t, n)

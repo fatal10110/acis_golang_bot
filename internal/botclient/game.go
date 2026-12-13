@@ -9,6 +9,7 @@ import (
 	"time"
 
 	gamecipher "github.com/fatal10110/acis_golang/shared/cipher"
+	"github.com/fatal10110/acis_golang/shared/opcode"
 	"github.com/fatal10110/acis_golang/shared/wire"
 	"github.com/fatal10110/acis_golang_bot/internal/botwire"
 )
@@ -210,11 +211,11 @@ func (g *GameConn) enterGame(ctx context.Context, account string, keys SessionKe
 	if err := g.send(ctx, botwire.EncodeAuthLogin(account, keys)); err != nil {
 		return Self{}, fmt.Errorf("send AuthLogin: %w", err)
 	}
-	reply, err := g.readUntil(ctx, opGameCharSelectInfo, opGameAuthLoginFail)
+	reply, err := g.readUntil(ctx, opcode.GameServerCharSelectInfo, opcode.GameServerAuthLoginFail)
 	if err != nil {
 		return Self{}, fmt.Errorf("read CharSelectInfo: %w", err)
 	}
-	if reply[0] == opGameAuthLoginFail {
+	if reply[0] == opcode.GameServerAuthLoginFail {
 		return Self{}, &GameStartError{Packet: "AuthLoginFail", Reason: wire.NewPacketReader(reply).ReadInt32()}
 	}
 	slots, err := botwire.DecodeCharSelectInfo(reply)
@@ -234,7 +235,7 @@ func (g *GameConn) enterGame(ctx context.Context, account string, keys SessionKe
 	if err := g.send(ctx, botwire.EncodeRequestGameStart(slot)); err != nil {
 		return Self{}, fmt.Errorf("send RequestGameStart: %w", err)
 	}
-	selected, err := g.readUntil(ctx, opGameCharSelected)
+	selected, err := g.readUntil(ctx, opcode.GameServerCharSelected)
 	if err != nil {
 		return Self{}, fmt.Errorf("read CharSelected: %w", err)
 	}
@@ -252,7 +253,7 @@ func (g *GameConn) enterGame(ctx context.Context, account string, keys SessionKe
 			return Self{}, fmt.Errorf("read UserInfo: %w", err)
 		}
 		switch raw[0] {
-		case opGameUserInfo:
+		case opcode.GameServerUserInfo:
 			// The whole UserInfo decodes here, before the world: NewWorld
 			// replays it last, and a bad one ends the attempt (errDecode).
 			self, err := botwire.DecodeUserInfo(raw)
@@ -267,7 +268,7 @@ func (g *GameConn) enterGame(ctx context.Context, account string, keys SessionKe
 			self.Burst = burst
 			self.UserInfo = append([]byte(nil), raw...)
 			return self, nil
-		case opGameServerClose:
+		case opcode.GameServerServerClose:
 			return Self{}, errServerClose
 		}
 		burst = append(burst, append([]byte(nil), raw...))
@@ -304,11 +305,11 @@ func (g *GameConn) Logout(ctx context.Context) error {
 			return fmt.Errorf("read LeaveWorld: %w", err)
 		}
 		switch raw[0] {
-		case opGameLeaveWorld:
+		case opcode.GameServerLeaveWorld:
 			return nil
-		case opGameServerClose:
+		case opcode.GameServerServerClose:
 			return errServerClose
-		case opGameActionFailed:
+		case opcode.GameServerActionFailed:
 			if !refused {
 				refused = true
 				if grace := time.Now().Add(g.logoutGrace); grace.Before(deadline) {
@@ -333,7 +334,7 @@ func (g *GameConn) readUntil(ctx context.Context, opcodes ...byte) ([]byte, erro
 				return reply, nil
 			}
 		}
-		if reply[0] == opGameServerClose {
+		if reply[0] == opcode.GameServerServerClose {
 			return nil, errServerClose
 		}
 	}

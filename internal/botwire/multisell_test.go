@@ -6,6 +6,7 @@ import (
 	"reflect"
 	"testing"
 
+	"github.com/fatal10110/acis_golang/shared/opcode"
 	"github.com/fatal10110/acis_golang/shared/wire"
 )
 
@@ -47,7 +48,7 @@ func multiSellPage(list, page, finished, count int, rows ...MultiSellEntry) []by
 			f = append(f, uint16(in.ItemID), in.Type2, in.Count, in.Enchant, 0, 0)
 		}
 	}
-	return packet(OpGameMultiSellList, f...)
+	return packet(opcode.GameServerMultiSellList, f...)
 }
 
 func TestDecodeMultiSellList(t *testing.T) {
@@ -110,7 +111,7 @@ func TestDecodeMultiSellListRejects(t *testing.T) {
 		raw  []byte
 		want error
 	}{
-		{"short header", packet(OpGameMultiSellList, 500, 1, 1, 40), wire.ErrShortPacket},
+		{"short header", packet(opcode.GameServerMultiSellList, 500, 1, 1, 40), wire.ErrShortPacket},
 		{"short ingredient", page[:len(page)-1], wire.ErrShortPacket},
 		{"count past the frame", multiSellPage(500, 1, 1, 2, greaterCPRow), wire.ErrShortPacket},
 		{"rows past the count", multiSellPage(500, 1, 1, 1, cpRow, greaterCPRow), ErrTrailingBytes},

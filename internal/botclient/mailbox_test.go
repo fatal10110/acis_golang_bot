@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/fatal10110/acis_golang/shared/opcode"
 	"github.com/fatal10110/acis_golang_bot/internal/datapack"
 )
 
@@ -22,7 +23,7 @@ func linkBrain(b *Brain, order standing) *botLink {
 func noTell(t *testing.T, out *recordSender) {
 	t.Helper()
 	for _, f := range out.frames {
-		if f[0] == opGameSay2 {
+		if f[0] == opcode.GameClientSay2 {
 			t.Fatalf("sent Say2 % x", f)
 		}
 	}
@@ -249,7 +250,7 @@ func TestBrainRunMailbox(t *testing.T) {
 	if err := <-logout.answer; err != nil {
 		t.Fatalf("logout answered %v", err)
 	}
-	if got := <-out; got[0] != opGameLogout {
+	if got := <-out; got[0] != opcode.GameClientLogout {
 		t.Fatalf("sent % x, want Logout", got)
 	}
 	b.events.push(LeaveWorld{}, done)

@@ -4,6 +4,8 @@ import (
 	"errors"
 	"reflect"
 	"testing"
+
+	"github.com/fatal10110/acis_golang/shared/opcode"
 )
 
 var (
@@ -35,7 +37,7 @@ func itemList(show uint16, items ...Item) []byte {
 	for _, it := range items {
 		fields = append(fields, itemFields(it)...)
 	}
-	return packet(OpGameItemList, fields...)
+	return packet(opcode.GameServerItemList, fields...)
 }
 
 func inventoryUpdate(changes ...ItemChange) []byte {
@@ -43,11 +45,11 @@ func inventoryUpdate(changes ...ItemChange) []byte {
 	for _, c := range changes {
 		fields = append(append(fields, uint16(c.State)), itemFields(c.Item)...)
 	}
-	return packet(OpGameInventoryUpdate, fields...)
+	return packet(opcode.GameServerInventoryUpdate, fields...)
 }
 
 func exAutoSoulShot(templateID int32, enabled int32) []byte {
-	return packet(OpGameExtended, OpGameExAutoSoulShot, templateID, enabled)
+	return packet(opcode.GameServerExtended, opcode.GameServerExAutoSoulShot, templateID, enabled)
 }
 
 func TestDecodeItemEvents(t *testing.T) {

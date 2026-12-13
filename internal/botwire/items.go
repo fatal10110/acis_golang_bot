@@ -1,6 +1,9 @@
 package botwire
 
-import "github.com/fatal10110/acis_golang/shared/wire"
+import (
+	"github.com/fatal10110/acis_golang/shared/opcode"
+	"github.com/fatal10110/acis_golang/shared/wire"
+)
 
 // Item is one item the bot carries, as ItemList and InventoryUpdate report
 // it.
@@ -106,7 +109,7 @@ func decodeExAutoSoulShot(r *wire.Reader) Event {
 
 // EncodeUseItem uses the carried item objectID with ctrl released.
 func EncodeUseItem(objectID int32) []byte {
-	w := wire.NewPacketWriter(OpGameUseItem)
+	w := wire.NewPacketWriter(opcode.GameClientUseItem)
 	w.WriteInt32(objectID)
 	w.WriteInt32(0) // ctrl not held
 	return w.Bytes()
@@ -115,8 +118,8 @@ func EncodeUseItem(objectID int32) []byte {
 // EncodeRequestAutoSoulShot turns auto use of the shot template
 // templateID on or off. The server needs the template in the inventory.
 func EncodeRequestAutoSoulShot(templateID int32, enable bool) []byte {
-	w := wire.NewPacketWriter(OpGameClientExtended)
-	w.WriteUint16(OpGameRequestAutoSoulShot)
+	w := wire.NewPacketWriter(opcode.GameClientExtended)
+	w.WriteUint16(opcode.GameClientRequestAutoSoulShot)
 	w.WriteInt32(templateID)
 	var v int32
 	if enable {
@@ -130,13 +133,13 @@ func EncodeRequestAutoSoulShot(templateID int32, enable bool) []byte {
 // answers with an ItemList (network/client_ingame.go handleRequestItemList,
 // no payload).
 func EncodeRequestItemList() []byte {
-	return wire.NewPacketWriter(OpGameRequestItemList).Bytes()
+	return wire.NewPacketWriter(opcode.GameClientRequestItemList).Bytes()
 }
 
 // EncodeRequestCrystallizeItem crystallizes count of item object
 // (clientpackets/item_ops.go: two int32, object id then count).
 func EncodeRequestCrystallizeItem(object, count int32) []byte {
-	w := wire.NewPacketWriter(OpGameRequestCrystallizeItem)
+	w := wire.NewPacketWriter(opcode.GameClientRequestCrystallizeItem)
 	w.WriteInt32(object)
 	w.WriteInt32(count)
 	return w.Bytes()
@@ -145,7 +148,7 @@ func EncodeRequestCrystallizeItem(object, count int32) []byte {
 // EncodeRequestDestroyItem destroys count of the carried item objectID:
 // object id, count (clientpackets/item_ops.go RequestDestroyItem).
 func EncodeRequestDestroyItem(objectID, count int32) []byte {
-	w := wire.NewPacketWriter(OpGameRequestDestroyItem)
+	w := wire.NewPacketWriter(opcode.GameClientRequestDestroyItem)
 	w.WriteInt32(objectID)
 	w.WriteInt32(count)
 	return w.Bytes()

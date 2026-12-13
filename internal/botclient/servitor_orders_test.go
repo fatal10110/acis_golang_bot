@@ -5,6 +5,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/fatal10110/acis_golang/shared/opcode"
 	"github.com/fatal10110/acis_golang_bot/internal/botwire"
 )
 
@@ -52,7 +53,7 @@ func TestBrainServitorOrderFlow(t *testing.T) {
 	b.world.Apply(SkillList{Skills: []KnownSkill{{ID: 1177, Level: 1}}}, t0)
 	b.world.Apply(testServitorInfo, t0)
 
-	if got := step(time.Second, AutoAttackStart{ObjectID: selfID}, Attack{AttackerID: npcID, Hits: []AttackHit{{TargetID: selfID, Damage: 5}}}); got[0] != opGameAction {
+	if got := step(time.Second, AutoAttackStart{ObjectID: selfID}, Attack{AttackerID: npcID, Hits: []AttackHit{{TargetID: selfID, Damage: 5}}}); got[0] != opcode.GameClientAction {
 		t.Fatalf("first packet % x, want a select click", got)
 	}
 	if got := step(2*time.Second, MyTargetSelected{ObjectID: npcID}); !bytes.Equal(got, servitorAttackFrame) {

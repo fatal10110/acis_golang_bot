@@ -12,6 +12,7 @@ import (
 	"testing/synctest"
 	"time"
 
+	"github.com/fatal10110/acis_golang/shared/opcode"
 	"github.com/fatal10110/acis_golang_bot/internal/botmetrics"
 	"github.com/fatal10110/acis_golang_bot/internal/botnames"
 )
@@ -369,7 +370,7 @@ func TestDriverRefuses(t *testing.T) {
 		{"mail with none queued", func(d *Driver) error { return d.Mail(t0) }},
 		{"no verdict", func(d *Driver) error { return d.Verdict(t0) }},
 		{"more events than the queue holds", func(d *Driver) error { return d.Events(t0, tooMany...) }},
-		{"a skip of a frame that decodes", func(d *Driver) error { return d.Skipped(t0, []byte{opGameLeaveWorld}) }},
+		{"a skip of a frame that decodes", func(d *Driver) error { return d.Skipped(t0, []byte{opcode.GameServerLeaveWorld}) }},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
@@ -418,7 +419,7 @@ func TestDriverEnds(t *testing.T) {
 		{"lost", func(_ *testing.T, d *Driver) error { return d.Lost(t0, io.EOF) }, errConnLost},
 		{"ServerClose", func(_ *testing.T, d *Driver) error { return d.Events(t0, ServerClose{}) }, errServerClose},
 		{"a ServerClose in a bad layout", func(_ *testing.T, d *Driver) error {
-			return d.Skipped(t0, []byte{opGameServerClose, 1})
+			return d.Skipped(t0, []byte{opcode.GameServerServerClose, 1})
 		}, errServerClose},
 		{"the Logout's answer", func(t *testing.T, d *Driver) error {
 			d.Logout(t0)
@@ -483,7 +484,7 @@ func TestDriverLogoutOnce(t *testing.T) {
 	d.Enter(t0, driverSelf, driverHP)
 	d.Logout(t0)
 	sent, err := d.PlayUntil(t0.Add(time.Second))
-	if err != nil || len(sent) != 1 || sent[0].Frame[0] != opGameLogout || sent[0].Rule != "" {
+	if err != nil || len(sent) != 1 || sent[0].Frame[0] != opcode.GameClientLogout || sent[0].Rule != "" {
 		t.Fatalf("after Logout sent %s, err %v, want one Logout with no rule", sentText(sent), err)
 	}
 	due := d.Due()
@@ -573,7 +574,7 @@ func TestDriverSkipped(t *testing.T) {
 	reg := botmetrics.NewRegistry()
 	d := testDriver(t, BrainConfig{Metrics: reg.NewBot()})
 	d.Enter(t0, driverSelf, driverHP)
-	if err := d.Skipped(t0, packet(opGameStopMove, int32(1))); err != nil {
+	if err := d.Skipped(t0, packet(opcode.GameServerStopMove, int32(1))); err != nil {
 		t.Fatal(err)
 	}
 	var skipped uint64

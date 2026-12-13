@@ -5,6 +5,8 @@ import (
 	"encoding/binary"
 	"testing"
 	"unicode/utf16"
+
+	"github.com/fatal10110/acis_golang/shared/opcode"
 )
 
 // le lays out values as the client writes them: int32 and uint16 little
@@ -50,7 +52,7 @@ func TestEncodeAppearRestart(t *testing.T) {
 
 func TestEncodeSay2Tell(t *testing.T) {
 	// "hi" in UTF-16LE with its terminator, the Tell type, then "GM".
-	want := []byte{OpGameSay2, 'h', 0, 'i', 0, 0, 0, 2, 0, 0, 0, 'G', 0, 'M', 0, 0, 0}
+	want := []byte{opcode.GameClientSay2, 'h', 0, 'i', 0, 0, 0, 2, 0, 0, 0, 'G', 0, 'M', 0, 0, 0}
 	if got := EncodeSay2Tell("GM", "hi"); !bytes.Equal(got, want) {
 		t.Fatalf("EncodeSay2Tell = % x, want % x", got, want)
 	}

@@ -7,8 +7,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/fatal10110/acis_golang/shared/opcode"
 	"github.com/fatal10110/acis_golang_bot/internal/botclient"
-	"github.com/fatal10110/acis_golang_bot/internal/botwire"
 )
 
 const (
@@ -115,7 +115,7 @@ func TestLiveMarketScrollSale(t *testing.T) {
 	untilServedBy(t, ctx, ws.name+" buys "+f.name+"'s scroll and learns the Tower Shield", time.Now().Add(saleVisit), f.watch, tradeRefused(f.watch), func() string {
 		start, ok := tradeSettled(f)
 		switch known, _ := dwarvenBook(ws); {
-		case len(sentOf(f.watch.Sent(), botwire.OpGameTradeRequest)) == 0:
+		case len(sentOf(f.watch.Sent(), opcode.GameClientTradeRequest)) == 0:
 			return "no trade request: " + note()
 		case !ok:
 			return fmt.Sprintf("trade not settled (workshop rule %q): %s", ws.bot.Status().Rule, note())
@@ -134,8 +134,8 @@ func TestLiveMarketScrollSale(t *testing.T) {
 		who *farmer
 		ops []byte
 	}{
-		{f, []byte{botwire.OpGameTradeRequest, botwire.OpGameAddTradeItem, botwire.OpGameTradeDone}},
-		{ws, []byte{botwire.OpGameAnswerTradeRequest, botwire.OpGameAddTradeItem, botwire.OpGameTradeDone}},
+		{f, []byte{opcode.GameClientTradeRequest, opcode.GameClientAddTradeItem, opcode.GameClientTradeDone}},
+		{ws, []byte{opcode.GameClientAnswerTradeRequest, opcode.GameClientAddTradeItem, opcode.GameClientTradeDone}},
 	} {
 		for _, op := range c.ops {
 			if n := len(sentOf(c.who.watch.Sent(), op)); n != 1 {
@@ -143,7 +143,7 @@ func TestLiveMarketScrollSale(t *testing.T) {
 			}
 		}
 	}
-	if reqs := sentOf(f.watch.Sent(), botwire.OpGameTradeRequest); len(reqs) == 1 && reqs[0].Target != ws.id {
+	if reqs := sentOf(f.watch.Sent(), opcode.GameClientTradeRequest); len(reqs) == 1 && reqs[0].Target != ws.id {
 		t.Errorf("%s asked %d to trade, want %s %d", f.name, reqs[0].Target, ws.name, ws.id)
 	}
 	// The workshop wants the scroll on the board (DH1, #1054): the sale
@@ -158,11 +158,11 @@ func TestLiveMarketScrollSale(t *testing.T) {
 	if got := otherAdds(ws); len(got) != 1 || got[0].TemplateID != towerShieldScroll || got[0].Count != 1 {
 		t.Errorf("%s was offered %v, want one Tower Shield scroll", ws.name, got)
 	}
-	wsAdd, fAdd := sentOf(ws.watch.Sent(), botwire.OpGameAddTradeItem), sentOf(f.watch.Sent(), botwire.OpGameAddTradeItem)
+	wsAdd, fAdd := sentOf(ws.watch.Sent(), opcode.GameClientAddTradeItem), sentOf(f.watch.Sent(), opcode.GameClientAddTradeItem)
 	if len(wsAdd) == 1 && len(fAdd) == 1 && !wsAdd[0].At.Before(fAdd[0].At) {
 		t.Errorf("%s added its scroll at %v, before %s's price at %v", f.name, fAdd[0].At, ws.name, wsAdd[0].At)
 	}
-	wsOk, fOk := sentOf(ws.watch.Sent(), botwire.OpGameTradeDone), sentOf(f.watch.Sent(), botwire.OpGameTradeDone)
+	wsOk, fOk := sentOf(ws.watch.Sent(), opcode.GameClientTradeDone), sentOf(f.watch.Sent(), opcode.GameClientTradeDone)
 	if len(wsOk) == 1 && len(fOk) == 1 && !wsOk[0].At.Before(fOk[0].At) {
 		t.Errorf("%s confirmed at %v, before %s at %v: the customer confirms last", f.name, fOk[0].At, ws.name, wsOk[0].At)
 	}
@@ -195,7 +195,7 @@ func tradeRefused(w *Watch) RefusalCheck {
 	return RefusalCheck{
 		From: len(w.Sent()),
 		Packet: func(s Sent) bool {
-			return s.Op == botwire.OpGameTradeRequest || s.Op == botwire.OpGameAddTradeItem || s.Op == botwire.OpGameTradeDone
+			return s.Op == opcode.GameClientTradeRequest || s.Op == opcode.GameClientAddTradeItem || s.Op == opcode.GameClientTradeDone
 		},
 		// S1DeniedTradeRequest 119, AlreadyTrading 142, TargetIncorrect 144,
 		// TargetNotFound 145, S1IsBusyTryLater 153, PrivateStoreUnderWay

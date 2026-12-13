@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/fatal10110/acis_golang/shared/opcode"
 	"github.com/fatal10110/acis_golang_bot/internal/botwire"
 )
 
@@ -182,7 +183,7 @@ func TestBrainShots(t *testing.T) {
 	toggles := func() []int32 {
 		var ids []int32
 		for _, f := range out.frames {
-			if f[0] == opGameClientExtended {
+			if f[0] == opcode.GameClientExtended {
 				ids = append(ids, int32(f[3])|int32(f[4])<<8)
 			}
 		}

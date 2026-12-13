@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/fatal10110/acis_golang/shared/opcode"
 	"github.com/fatal10110/acis_golang_bot/internal/botwire"
 )
 
@@ -255,7 +256,7 @@ func testReleaseInRound(t *testing.T) {
 	release(t, b, sword3Key)
 	runTrainerSteps(t, b, append(keeperSteps(0, "WithdrawP"), trainerStep{
 		name: "withdraw the released staff", at: 5 * time.Second, events: []Event{privateList(storedStaff)}, wantRule: "valuables", wantKind: actWarehouseWithdraw,
-		wantPayload: botwire.EncodeWarehouseRequest(opGameSendWareHouseWithdrawList, []warehouseRow{{Object: 201, Item: ledgerStaff, Count: 1}}),
+		wantPayload: botwire.EncodeWarehouseRequest(opcode.GameClientSendWarehouseWithdraw, []warehouseRow{{Object: 201, Item: ledgerStaff, Count: 1}}),
 	}))
 	now := at(6 * time.Second)
 	if err := b.handle([]Event{InventoryUpdate{Changes: []ItemChange{{State: ItemAdded, Item: carriedOf(storedStaff)}}}}, now); err != nil {
@@ -333,7 +334,7 @@ func testReleaseLook(t *testing.T) {
 		// The look's keeper is still selected: the visit talks at once.
 		runTrainerSteps(t, b, append(keeperSteps(open-time.Second, "WithdrawP")[1:], trainerStep{
 			name: "withdraw the staff", at: open + 4*time.Second, events: []Event{privateList(storedStaff)}, wantRule: "valuables", wantKind: actWarehouseWithdraw,
-			wantPayload: botwire.EncodeWarehouseRequest(opGameSendWareHouseWithdrawList, []warehouseRow{{Object: 201, Item: ledgerStaff, Count: 1}}),
+			wantPayload: botwire.EncodeWarehouseRequest(opcode.GameClientSendWarehouseWithdraw, []warehouseRow{{Object: 201, Item: ledgerStaff, Count: 1}}),
 		}))
 		floor := b.valuableFloor(staffKey5)
 		if floor != 644000+5*50000 {

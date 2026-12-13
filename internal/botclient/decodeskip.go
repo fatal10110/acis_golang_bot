@@ -4,6 +4,8 @@ import (
 	"errors"
 	"fmt"
 	"time"
+
+	"github.com/fatal10110/acis_golang/shared/opcode"
 )
 
 // errDecode ends an attempt before the world on a packet the bot could not
@@ -59,7 +61,7 @@ func frameKey(raw []byte) opcodeKey {
 		return opcodeKey{}
 	}
 	k := opcodeKey{op: raw[0]}
-	if raw[0] == opGameExtended && len(raw) >= 3 {
+	if raw[0] == opcode.GameServerExtended && len(raw) >= 3 {
 		k.sub = uint16(raw[1]) | uint16(raw[2])<<8
 	}
 	return k
@@ -67,7 +69,7 @@ func frameKey(raw []byte) opcodeKey {
 
 // String formats k as the bot's logs and decode errors name an opcode.
 func (k opcodeKey) String() string {
-	if k.op == opGameExtended {
+	if k.op == opcode.GameServerExtended {
 		return fmt.Sprintf("%#02x:%#04x", k.op, k.sub)
 	}
 	return fmt.Sprintf("%#02x", k.op)

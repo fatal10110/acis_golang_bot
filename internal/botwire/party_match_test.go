@@ -5,6 +5,7 @@ import (
 	"reflect"
 	"testing"
 
+	"github.com/fatal10110/acis_golang/shared/opcode"
 	"github.com/fatal10110/acis_golang/shared/wire"
 )
 
@@ -31,12 +32,12 @@ func TestDecodePartyMatchEvents(t *testing.T) {
 			1, 0, 0, 0, 20, 0, 0, 0, 1, 0, 0, 0, 4, 0, 0, 0, 'L', 0, 0, 0,
 		}, PartyMatchList{Rooms: []PartyRoom{{ID: 2, Title: "A", Location: 3, MinLevel: 1, MaxLevel: 20, Members: 1, MaxMembers: 4, Leader: "L"}}}},
 		{
-			"PartyMatchList two", packet(OpGamePartyMatchList, append(append([]any{1, 2}, roomRow(matchRoom)...), roomRow(other)...)...),
+			"PartyMatchList two", packet(opcode.GameServerPartyMatchList, append(append([]any{1, 2}, roomRow(matchRoom)...), roomRow(other)...)...),
 			PartyMatchList{Rooms: []PartyRoom{matchRoom, other}},
 		},
-		{"PartyMatchList empty", packet(OpGamePartyMatchList, 0, 0), PartyMatchList{}},
+		{"PartyMatchList empty", packet(opcode.GameServerPartyMatchList, 0, 0), PartyMatchList{}},
 		{
-			"PartyMatchDetail", packet(OpGamePartyMatchDetail, 5, 4, 1, 20, 2, 7, "exp"),
+			"PartyMatchDetail", packet(opcode.GameServerPartyMatchDetail, 5, 4, 1, 20, 2, 7, "exp"),
 			PartyMatchDetail{RoomID: 5, MaxMembers: 4, MinLevel: 1, MaxLevel: 20, Loot: 2, Location: 7, Title: "exp"},
 		},
 		{"ExClosePartyRoom", []byte{0xfe, 0x0f, 0x00}, ExClosePartyRoom{}},
@@ -58,17 +59,17 @@ func TestDecodePartyMatchEvents(t *testing.T) {
 }
 
 func TestDecodePartyMatchEventsRejects(t *testing.T) {
-	list := packet(OpGamePartyMatchList, append([]any{1, 1}, roomRow(matchRoom)...)...)
+	list := packet(opcode.GameServerPartyMatchList, append([]any{1, 1}, roomRow(matchRoom)...)...)
 	tests := []struct {
 		name string
 		raw  []byte
 		want error
 	}{
-		{"list short of its count", packet(OpGamePartyMatchList, append([]any{1, 2}, roomRow(matchRoom)...)...), wire.ErrShortPacket},
-		{"list count past the frame", packet(OpGamePartyMatchList, 1, 0x7fffffff), wire.ErrShortPacket},
+		{"list short of its count", packet(opcode.GameServerPartyMatchList, append([]any{1, 2}, roomRow(matchRoom)...)...), wire.ErrShortPacket},
+		{"list count past the frame", packet(opcode.GameServerPartyMatchList, 1, 0x7fffffff), wire.ErrShortPacket},
 		{"list short row", list[:len(list)-4], wire.ErrShortPacket},
 		{"list trailing", append(list, 0), ErrTrailingBytes},
-		{"detail without title", packet(OpGamePartyMatchDetail, 5, 4, 1, 20, 2, 7), wire.ErrShortPacket},
+		{"detail without title", packet(opcode.GameServerPartyMatchDetail, 5, 4, 1, 20, 2, 7), wire.ErrShortPacket},
 		{"close trailing", []byte{0xfe, 0x0f, 0x00, 0}, ErrTrailingBytes},
 		{"room invitation without name", []byte{0xfe, 0x34, 0x00, 'L', 0}, wire.ErrShortPacket},
 		{"room invitation trailing", []byte{0xfe, 0x34, 0x00, 'L', 0, 0, 0, 0}, ErrTrailingBytes},

@@ -5,6 +5,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/fatal10110/acis_golang/shared/opcode"
 	"github.com/fatal10110/acis_golang_bot/internal/botwire"
 )
 
@@ -31,7 +32,7 @@ func TestPartyKeepersCommand(t *testing.T) {
 	}{{false, lootByTurn}, {true, lootFindersKeepers}} {
 		b, _, out := clearBrain(t, Command{Kind: CommandLead, Arg: "Abel", Keepers: tt.keepers}, nil, Persona{})
 		decideAt(t, b, 0, 2*time.Second)
-		fs := framesOf(out, opGameRequestJoinParty)
+		fs := framesOf(out, opcode.GameClientRequestJoinParty)
 		if want := botwire.EncodeRequestJoinParty("Abel", tt.loot); len(fs) != 1 || !bytes.Equal(fs[0], want) {
 			t.Fatalf("keepers %v: invitations % x, want one % x", tt.keepers, fs, want)
 		}

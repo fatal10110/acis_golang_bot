@@ -81,8 +81,9 @@ func decodeWarehouseWithdrawList(r *wire.Reader) Event {
 // object, its template and how many.
 type WarehouseRow struct{ Object, Item, Count int32 }
 
-// EncodeWarehouseRequest is SendWareHouseDepositList (op 0x31) or
-// SendWareHouseWithDrawList (op 0x32): row count, then per row object id
+// EncodeWarehouseRequest is SendWareHouseDepositList
+// (opcode.GameClientSendWarehouseDeposit) or SendWareHouseWithDrawList
+// (opcode.GameClientSendWarehouseWithdraw): row count, then per row object id
 // and count, exactly 4+8*rows bytes after the opcode
 // (clientpackets/warehouse.go decodeExactItemRequestBatch).
 func EncodeWarehouseRequest(op byte, rows []WarehouseRow) []byte {

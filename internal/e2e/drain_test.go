@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/fatal10110/acis_golang/shared/opcode"
 	"github.com/fatal10110/acis_golang_bot/internal/botclient"
 	"github.com/fatal10110/acis_golang_bot/internal/botwire"
 )
@@ -88,11 +89,11 @@ func (c fireClock) NewTimer(d time.Duration) botclient.Timer {
 const drainSelf int32 = 7
 
 func frameDeleteObject(id int32) []byte {
-	return binary.LittleEndian.AppendUint32(binary.LittleEndian.AppendUint32([]byte{botwire.OpGameDeleteObject}, uint32(id)), 0)
+	return binary.LittleEndian.AppendUint32(binary.LittleEndian.AppendUint32([]byte{opcode.GameServerDeleteObject}, uint32(id)), 0)
 }
 
 func frameMyTarget(id int32) []byte {
-	return binary.LittleEndian.AppendUint16(binary.LittleEndian.AppendUint32([]byte{botwire.OpGameMyTargetSelected}, uint32(id)), 0)
+	return binary.LittleEndian.AppendUint16(binary.LittleEndian.AppendUint32([]byte{opcode.GameServerMyTargetSelected}, uint32(id)), 0)
 }
 
 // undecoded is a frame whose opcode has no decoder.
@@ -155,8 +156,8 @@ func TestDrainEndsAwait(t *testing.T) {
 		end    bool // the server ends the stream, else the client closes
 		want   []any
 	}{
-		{"stream ends", [][]byte{{botwire.OpGameActionFailed}}, true, []any{botclient.ActionFailed{}, io.EOF, io.EOF}},
-		{"decode error in order", [][]byte{{botwire.OpGameDeleteObject, 1}, {botwire.OpGameActionFailed}}, true, []any{"decode", botclient.ActionFailed{}, io.EOF}},
+		{"stream ends", [][]byte{{opcode.GameServerActionFailed}}, true, []any{botclient.ActionFailed{}, io.EOF, io.EOF}},
+		{"decode error in order", [][]byte{{opcode.GameServerDeleteObject, 1}, {opcode.GameServerActionFailed}}, true, []any{"decode", botclient.ActionFailed{}, io.EOF}},
 		{"closed", nil, false, []any{net.ErrClosed, net.ErrClosed}},
 	}
 	for _, tt := range tests {
@@ -276,10 +277,10 @@ func TestClientLogout(t *testing.T) {
 		want    error
 		staysUp bool
 	}{
-		{"accepted", 0, [][]byte{frameDeleteObject(1), {botwire.OpGameLeaveWorld}}, false, nil, false},
-		{"accepted after an earlier refusal", 0, [][]byte{{botwire.OpGameActionFailed}, {botwire.OpGameLeaveWorld}}, false, nil, false},
-		{"refused", logoutRefusalGrace, [][]byte{{botwire.OpGameActionFailed}}, false, botclient.ErrLogoutRefused, true},
-		{"server close", 0, [][]byte{{botwire.OpGameServerClose}}, false, errServerClose, false},
+		{"accepted", 0, [][]byte{frameDeleteObject(1), {opcode.GameServerLeaveWorld}}, false, nil, false},
+		{"accepted after an earlier refusal", 0, [][]byte{{opcode.GameServerActionFailed}, {opcode.GameServerLeaveWorld}}, false, nil, false},
+		{"refused", logoutRefusalGrace, [][]byte{{opcode.GameServerActionFailed}}, false, botclient.ErrLogoutRefused, true},
+		{"server close", 0, [][]byte{{opcode.GameServerServerClose}}, false, errServerClose, false},
 		{"stream ends", 0, nil, true, io.EOF, false},
 		{"no answer", EntryTimeout, nil, false, os.ErrDeadlineExceeded, false},
 	}

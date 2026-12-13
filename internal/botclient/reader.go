@@ -3,6 +3,8 @@ package botclient
 import (
 	"fmt"
 	"time"
+
+	"github.com/fatal10110/acis_golang/shared/opcode"
 )
 
 // frameSource is what the reader reads: *GameConn, or a scripted source in
@@ -54,9 +56,9 @@ func readEvents(src frameSource, q *Events, done <-chan struct{}) error {
 				return nil
 			}
 			switch raw[0] {
-			case opGameServerClose:
+			case opcode.GameServerServerClose:
 				ev, ok = ServerClose{}, true
-			case opGameLeaveWorld:
+			case opcode.GameServerLeaveWorld:
 				ev, ok = LeaveWorld{}, true
 			}
 		}

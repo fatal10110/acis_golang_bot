@@ -9,10 +9,10 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/fatal10110/acis_golang_bot/internal/botwire"
-
 	logincrypt "github.com/fatal10110/acis_golang/shared/login/crypt"
+	"github.com/fatal10110/acis_golang/shared/opcode"
 	"github.com/fatal10110/acis_golang/shared/wire"
+	"github.com/fatal10110/acis_golang_bot/internal/botwire"
 )
 
 // LoginResult is what a completed login-server session yields.
@@ -177,7 +177,7 @@ func authenticate(ctx context.Context, conn net.Conn, account, password string, 
 	}
 	init, err := botwire.DecodeInit(first)
 	if err != nil {
-		return nil, res, nil, loginDecodeError("Init", opLoginInit, len(first), err)
+		return nil, res, nil, loginDecodeError("Init", opcode.LoginServerInit, len(first), err)
 	}
 	cr, err := logincrypt.NewClientLoginCrypt(init.BlowfishKey)
 	if err != nil {
@@ -193,7 +193,7 @@ func authenticate(ctx context.Context, conn net.Conn, account, password string, 
 	if err != nil {
 		return nil, res, nil, fmt.Errorf("read GGAuth: %w", err)
 	}
-	if err := expectLoginReply(reply, opLoginGGAuth, "GGAuth"); err != nil {
+	if err := expectLoginReply(reply, opcode.LoginServerGGAuth, "GGAuth"); err != nil {
 		return nil, res, nil, err
 	}
 
@@ -205,9 +205,9 @@ func authenticate(ctx context.Context, conn net.Conn, account, password string, 
 	}
 	// With ShowLicence off the server answers the credentials with the
 	// ServerList itself and does not check the session keys afterwards.
-	if len(reply) > 0 && reply[0] == opLoginOk {
+	if len(reply) > 0 && reply[0] == opcode.LoginServerLoginOk {
 		if res.Keys.LoginKey1, res.Keys.LoginKey2, err = botwire.DecodeKeyPair(reply); err != nil {
-			return nil, res, nil, loginDecodeError("LoginOk", opLoginOk, len(reply), err)
+			return nil, res, nil, loginDecodeError("LoginOk", opcode.LoginServerLoginOk, len(reply), err)
 		}
 		if err := c.send(ctx, botwire.EncodeRequestServerList(res.Keys.LoginKey1, res.Keys.LoginKey2)); err != nil {
 			return nil, res, nil, fmt.Errorf("send RequestServerList: %w", err)
@@ -216,12 +216,12 @@ func authenticate(ctx context.Context, conn net.Conn, account, password string, 
 			return nil, res, nil, fmt.Errorf("read ServerList: %w", err)
 		}
 	}
-	if err := expectLoginReply(reply, opLoginServerList, "ServerList"); err != nil {
+	if err := expectLoginReply(reply, opcode.LoginServerServerList, "ServerList"); err != nil {
 		return nil, res, nil, err
 	}
 	servers, err := botwire.DecodeServerList(reply)
 	if err != nil {
-		return nil, res, nil, loginDecodeError("ServerList", opLoginServerList, len(reply), err)
+		return nil, res, nil, loginDecodeError("ServerList", opcode.LoginServerServerList, len(reply), err)
 	}
 	return c, res, servers, nil
 }
@@ -247,31 +247,31 @@ func loginSession(ctx context.Context, conn net.Conn, account, password string, 
 	if err != nil {
 		return res, fmt.Errorf("read PlayOk: %w", err)
 	}
-	if err := expectLoginReply(reply, opLoginPlayOk, "PlayOk"); err != nil {
+	if err := expectLoginReply(reply, opcode.LoginServerPlayOk, "PlayOk"); err != nil {
 		return res, err
 	}
 	if res.Keys.PlayKey1, res.Keys.PlayKey2, err = botwire.DecodeKeyPair(reply); err != nil {
-		return res, loginDecodeError("PlayOk", opLoginPlayOk, len(reply), err)
+		return res, loginDecodeError("PlayOk", opcode.LoginServerPlayOk, len(reply), err)
 	}
 	return res, nil
 }
 
 // expectLoginReply maps a LoginFail, PlayFail, AccountKicked or unexpected
 // reply to an error.
-func expectLoginReply(reply []byte, opcode byte, name string) error {
+func expectLoginReply(reply []byte, want byte, name string) error {
 	if len(reply) == 0 {
 		return errors.New("empty login reply")
 	}
 	r := wire.NewPacketReader(reply)
 	switch reply[0] {
-	case opcode:
+	case want:
 		return nil
-	case opLoginFail:
+	case opcode.LoginServerLoginFail:
 		return &LoginError{Packet: "LoginFail", Reason: r.ReadInt32()}
-	case opLoginPlayFail:
+	case opcode.LoginServerPlayFail:
 		return &LoginError{Packet: "PlayFail", Reason: int32(r.ReadUint8())}
-	case opLoginAccountKicked:
+	case opcode.LoginServerAccountKicked:
 		return &LoginError{Packet: "AccountKicked", Reason: r.ReadInt32()}
 	}
-	return fmt.Errorf("login reply opcode %#x, want %s (%#x)", reply[0], name, opcode)
+	return fmt.Errorf("login reply opcode %#x, want %s (%#x)", reply[0], name, want)
 }

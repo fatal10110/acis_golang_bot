@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/fatal10110/acis_golang_bot/internal/botwire"
+	"github.com/fatal10110/acis_golang/shared/opcode"
 )
 
 // The seam of the limits check (docs/composition.md section 1, BT4): the
@@ -40,16 +40,16 @@ var (
 // a frame of any other opcode passes the frame bucket only. TestLimitsGates
 // keeps it in step with Action.gate.
 var frameLimits = map[byte]frameLimit{
-	botwire.OpGameRequestSocialAction:       emoteLimit,
-	botwire.OpGameSay2:                      chatLimit,
-	botwire.OpGameRequestBypassToServer:     bypassLimit,
-	botwire.OpGameRequestSiegeAttackerList:  bypassLimit,
-	botwire.OpGameRequestSiegeDefenderList:  bypassLimit,
-	botwire.OpGameRequestDropItem:           dropLimit,
-	botwire.OpGameRequestRecipeItemMakeSelf: craftLimit,
-	botwire.OpGameRequestCrystallizeItem:    craftLimit,
-	botwire.OpGameRequestRecipeShopMakeItem: craftLimit,
-	botwire.OpGameMultiSellChoose:           multiSellLimit,
+	opcode.GameClientRequestSocialAction:       emoteLimit,
+	opcode.GameClientSay2:                      chatLimit,
+	opcode.GameClientRequestBypassToServer:     bypassLimit,
+	opcode.GameClientRequestSiegeAttackerList:  bypassLimit,
+	opcode.GameClientRequestSiegeDefenderList:  bypassLimit,
+	opcode.GameClientRequestDropItem:           dropLimit,
+	opcode.GameClientRequestRecipeItemMakeSelf: craftLimit,
+	opcode.GameClientRequestCrystallizeItem:    craftLimit,
+	opcode.GameClientRequestRecipeShopMakeItem: craftLimit,
+	opcode.GameClientMultiSellChoose:           multiSellLimit,
 }
 
 // Limits holds one session's frames to the pacing limits.

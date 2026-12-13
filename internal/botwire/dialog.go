@@ -1,6 +1,9 @@
 package botwire
 
-import "github.com/fatal10110/acis_golang/shared/wire"
+import (
+	"github.com/fatal10110/acis_golang/shared/opcode"
+	"github.com/fatal10110/acis_golang/shared/wire"
+)
 
 // NpcHtmlMessage opens a dialog: the HTML page of object ObjectID, or of
 // item ItemID when an item opened it.
@@ -21,7 +24,7 @@ func decodeNpcHtmlMessage(r *wire.Reader) Event {
 // EncodeRequestBypassToServer sends bypass command cmd
 // (clientpackets/html.go).
 func EncodeRequestBypassToServer(cmd string) []byte {
-	w := wire.NewPacketWriter(OpGameRequestBypassToServer)
+	w := wire.NewPacketWriter(opcode.GameClientRequestBypassToServer)
 	w.WriteString(cmd)
 	return w.Bytes()
 }
@@ -29,9 +32,10 @@ func EncodeRequestBypassToServer(cmd string) []byte {
 // EncodeSendBypassBuildCmd is a GM's admin command: cmd is the command line
 // without its leading "//" (server clientpackets/admin.go, one string). The
 // server runs it only for a character of enough access level
-// (network/admin.go sendBypassBuildCmd).
+// (network/admin.go sendBypassBuildCmd). Only the e2e harness's GM client
+// sends it.
 func EncodeSendBypassBuildCmd(cmd string) []byte {
-	w := wire.NewPacketWriter(OpGameSendBypassBuildCmd)
+	w := wire.NewPacketWriter(opcode.GameClientSendBypassBuildCmd)
 	w.WriteString(cmd)
 	return w.Bytes()
 }

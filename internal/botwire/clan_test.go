@@ -8,6 +8,7 @@ import (
 	"reflect"
 	"testing"
 
+	"github.com/fatal10110/acis_golang/shared/opcode"
 	"github.com/fatal10110/acis_golang/shared/wire"
 )
 
@@ -27,7 +28,7 @@ func clanRoster(id, pledgeType int32, name, leader string, members ...string) []
 	for i, m := range members {
 		fields = append(fields, m, 20+int32(i), 18, 0, 1, int32(0x10000100)+int32(i), 0)
 	}
-	return packet(OpGamePledgeShowMemberListAll, fields...)
+	return packet(opcode.GameServerPledgeShowMemberListAll, fields...)
 }
 
 func TestDecodeClanEvents(t *testing.T) {
@@ -38,8 +39,8 @@ func TestDecodeClanEvents(t *testing.T) {
 	}{
 		// Object id 0x30000001, then "Cr" in UTF-16LE with its terminator.
 		{"AskJoinPledge bytes", []byte{0x32, 1, 0, 0, 0x30, 'C', 0, 'r', 0, 0, 0}, AskJoinPledge{RequesterID: gmID, Clan: "Cr"}},
-		{"AskJoinPledge", packet(OpGameAskJoinPledge, pcID, "Crafters"), AskJoinPledge{RequesterID: pcID, Clan: "Crafters"}},
-		{"JoinPledge", packet(OpGameJoinPledge, clanID), JoinPledge{ClanID: clanID}},
+		{"AskJoinPledge", packet(opcode.GameServerAskJoinPledge, pcID, "Crafters"), AskJoinPledge{RequesterID: pcID, Clan: "Crafters"}},
+		{"JoinPledge", packet(opcode.GameServerJoinPledge, clanID), JoinPledge{ClanID: clanID}},
 		{
 			"PledgeShowMemberListAll", clanRoster(clanID, 0, "Crafters", "GM", "GM", "bot7"),
 			PledgeShowMemberListAll{ClanID: clanID, Name: "Crafters", Leader: "GM"},
@@ -48,16 +49,16 @@ func TestDecodeClanEvents(t *testing.T) {
 			"PledgeShowMemberListAll sub-unit", clanRoster(clanID, 100, "Guard", "Captain"),
 			PledgeShowMemberListAll{ClanID: clanID, PledgeType: 100, Name: "Guard", Leader: "Captain"},
 		},
-		{"PledgeShowMemberListDeleteAll", packet(OpGamePledgeShowMemberListDeleteAll), PledgeShowMemberListDeleteAll{}},
+		{"PledgeShowMemberListDeleteAll", packet(opcode.GameServerPledgeShowMemberListDelAll), PledgeShowMemberListDeleteAll{}},
 		{
-			"SystemMessage clan invitation", packet(OpGameSystemMessage, msgInvitedToClan, 2, 0, "Alden", 0, "Crafters"),
+			"SystemMessage clan invitation", packet(opcode.GameServerSystemMessage, msgInvitedToClan, 2, 0, "Alden", 0, "Crafters"),
 			SystemMessage{ID: msgInvitedToClan, Text: [2]string{"Alden", "Crafters"}},
 		},
 		{
-			"SystemMessage keeps two texts", packet(OpGameSystemMessage, 9, 4, 1, 5, 0, "a", 0, "b", 0, "c"),
+			"SystemMessage keeps two texts", packet(opcode.GameServerSystemMessage, 9, 4, 1, 5, 0, "a", 0, "b", 0, "c"),
 			SystemMessage{ID: 9, Text: [2]string{"a", "b"}, Number: 5},
 		},
-		{"CreatureSay clan", packet(OpGameCreatureSay, pcID, chatClan, "Alden", "hi all"), CreatureSay{ObjectID: pcID, Type: chatClan, Name: "Alden", Text: "hi all"}},
+		{"CreatureSay clan", packet(opcode.GameServerCreatureSay, pcID, chatClan, "Alden", "hi all"), CreatureSay{ObjectID: pcID, Type: chatClan, Name: "Alden", Text: "hi all"}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -79,13 +80,13 @@ func TestDecodeClanEventsRejects(t *testing.T) {
 		raw  []byte
 		want error
 	}{
-		{"AskJoinPledge without clan name", packet(OpGameAskJoinPledge, pcID), wire.ErrShortPacket},
-		{"AskJoinPledge trailing", append(packet(OpGameAskJoinPledge, pcID, "Cr"), 0), ErrTrailingBytes},
-		{"JoinPledge short", packet(OpGameJoinPledge, uint16(1)), wire.ErrShortPacket},
+		{"AskJoinPledge without clan name", packet(opcode.GameServerAskJoinPledge, pcID), wire.ErrShortPacket},
+		{"AskJoinPledge trailing", append(packet(opcode.GameServerAskJoinPledge, pcID, "Cr"), 0), ErrTrailingBytes},
+		{"JoinPledge short", packet(opcode.GameServerJoinPledge, uint16(1)), wire.ErrShortPacket},
 		{"roster short of its count", roster[:len(roster)-4], wire.ErrShortPacket},
-		{"roster count past the frame", packet(OpGamePledgeShowMemberListAll, 0, clanID, 0, "C", "L", 0, 0, 0, 0, 0, 0, 0, 0, 0, "", 0, 0, 0x7fffffff), wire.ErrShortPacket},
+		{"roster count past the frame", packet(opcode.GameServerPledgeShowMemberListAll, 0, clanID, 0, "C", "L", 0, 0, 0, 0, 0, 0, 0, 0, 0, "", 0, 0, 0x7fffffff), wire.ErrShortPacket},
 		{"roster trailing", append(roster, 0), ErrTrailingBytes},
-		{"DeleteAll trailing", packet(OpGamePledgeShowMemberListDeleteAll, 0), ErrTrailingBytes},
+		{"DeleteAll trailing", packet(opcode.GameServerPledgeShowMemberListDelAll, 0), ErrTrailingBytes},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -105,19 +106,19 @@ func TestRecordedClanFixtures(t *testing.T) {
 		op   byte
 		sane func(Event) bool
 	}{
-		{OpGameAskJoinPledge, func(ev Event) bool {
+		{opcode.GameServerAskJoinPledge, func(ev Event) bool {
 			e, ok := ev.(AskJoinPledge)
 			return ok && e.RequesterID != 0 && e.Clan != ""
 		}},
-		{OpGameJoinPledge, func(ev Event) bool {
+		{opcode.GameServerJoinPledge, func(ev Event) bool {
 			e, ok := ev.(JoinPledge)
 			return ok && e.ClanID != 0
 		}},
-		{OpGamePledgeShowMemberListAll, func(ev Event) bool {
+		{opcode.GameServerPledgeShowMemberListAll, func(ev Event) bool {
 			e, ok := ev.(PledgeShowMemberListAll)
 			return ok && e.ClanID != 0 && e.PledgeType == 0 && e.Name != "" && e.Leader != ""
 		}},
-		{OpGamePledgeShowMemberListDeleteAll, func(ev Event) bool {
+		{opcode.GameServerPledgeShowMemberListDelAll, func(ev Event) bool {
 			_, ok := ev.(PledgeShowMemberListDeleteAll)
 			return ok
 		}},

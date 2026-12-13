@@ -458,7 +458,8 @@ the party organizer pass has two drivers (`botregistry/party.go`, `botregistry/o
 
 CLAUDE.md section 4 says the wire codecs know nothing about the brain. In one package the compiler
 cannot hold that; the owner chose to make it compiled (D46). The game wire moves to
-`internal/botwire`: the event types, their decoders, the encoders and the opcodes. The decoders
+`internal/botwire`: the event types, their decoders, the encoders and the opcodes (since SH2,
+#1140, the opcodes are the server's shared module's). The decoders
 and encoders reference no `Brain`, `World` or `Persona` today, so nothing has to be untangled;
 the cost is mechanical and wide:
 

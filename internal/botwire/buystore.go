@@ -1,6 +1,9 @@
 package botwire
 
-import "github.com/fatal10110/acis_golang/shared/wire"
+import (
+	"github.com/fatal10110/acis_golang/shared/opcode"
+	"github.com/fatal10110/acis_golang/shared/wire"
+)
 
 // buyRowSize is the wire size of a buy store row (writeStoreBuyRow); a
 // listed row adds the price and the reference price, an offered row the
@@ -156,14 +159,14 @@ type SaleRow struct {
 // EncodeRequestPrivateStoreManageBuy opens the buy store manage window; no
 // body (clientpackets/privatestore.go).
 func EncodeRequestPrivateStoreManageBuy() []byte {
-	return wire.NewPacketWriter(OpGameRequestPrivateStoreManageBuy).Bytes()
+	return wire.NewPacketWriter(opcode.GameClientRequestPrivateStoreManageBuy).Bytes()
 }
 
 // EncodeSetPrivateStoreMsgBuy sets the buy store title (DecodeStoreMessage).
 // The server drops a title over 29 UTF-16 units silently
 // (privatestore.MaxMessageLength).
 func EncodeSetPrivateStoreMsgBuy(title string) []byte {
-	w := wire.NewPacketWriter(OpGameSetPrivateStoreMsgBuy)
+	w := wire.NewPacketWriter(opcode.GameClientSetPrivateStoreMsgBuy)
 	w.WriteString(title)
 	return w.Bytes()
 }
@@ -175,7 +178,7 @@ func EncodeSetPrivateStoreMsgBuy(title string) []byte {
 // the buy store limit (ExStorageMaxCount.BuyStore); a caller lists only
 // templates of the manage window's candidates (epic #778).
 func EncodeSetPrivateStoreListBuy(rows []BuyListRow) []byte {
-	w := wire.NewPacketWriter(OpGameSetPrivateStoreListBuy)
+	w := wire.NewPacketWriter(opcode.GameClientSetPrivateStoreListBuy)
 	w.WriteInt32(int32(len(rows)))
 	for _, r := range rows {
 		w.WriteInt32(r.TemplateID)
@@ -190,7 +193,7 @@ func EncodeSetPrivateStoreListBuy(rows []BuyListRow) []byte {
 // EncodeRequestPrivateStoreQuitBuy closes the buy store, or leaves its
 // manage window; no body.
 func EncodeRequestPrivateStoreQuitBuy() []byte {
-	return wire.NewPacketWriter(OpGameRequestPrivateStoreQuitBuy).Bytes()
+	return wire.NewPacketWriter(opcode.GameClientRequestPrivateStoreQuitBuy).Bytes()
 }
 
 // EncodeRequestPrivateStoreSell sells rows to the buy store of player
@@ -202,7 +205,7 @@ func EncodeRequestPrivateStoreQuitBuy() []byte {
 // the object ids and prices of the store's PrivateStoreListBuy rows (epic
 // #778).
 func EncodeRequestPrivateStoreSell(owner int32, rows []SaleRow) []byte {
-	w := wire.NewPacketWriter(OpGameRequestPrivateStoreSell)
+	w := wire.NewPacketWriter(opcode.GameClientRequestPrivateStoreSell)
 	w.WriteInt32(owner)
 	w.WriteInt32(int32(len(rows)))
 	for _, r := range rows {

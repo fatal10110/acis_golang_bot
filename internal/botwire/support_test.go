@@ -5,6 +5,8 @@ import (
 	"reflect"
 	"testing"
 	"time"
+
+	"github.com/fatal10110/acis_golang/shared/opcode"
 )
 
 // TestDecodeEffects pins the effect icon decoders to the server writers
@@ -18,7 +20,7 @@ func TestDecodeEffects(t *testing.T) {
 	}{
 		{
 			"AbnormalStatusUpdate timed and toggle",
-			packet(OpGameAbnormalStatusUpdate, uint16(2), int32(skillMight), uint16(2), int32(1150), int32(312), uint16(1), int32(-1)),
+			packet(opcode.GameServerAbnormalStatusUpdate, uint16(2), int32(skillMight), uint16(2), int32(1150), int32(312), uint16(1), int32(-1)),
 			AbnormalStatusUpdate{Effects: []Effect{
 				{SkillID: skillMight, Level: 2, Left: 1150 * time.Second},
 				{SkillID: 312, Level: 1, Permanent: true},
@@ -26,12 +28,12 @@ func TestDecodeEffects(t *testing.T) {
 		},
 		{
 			"AbnormalStatusUpdate none",
-			packet(OpGameAbnormalStatusUpdate, uint16(0)),
+			packet(opcode.GameServerAbnormalStatusUpdate, uint16(0)),
 			AbnormalStatusUpdate{Effects: []Effect{}},
 		},
 		{
 			"PartySpelled player",
-			packet(OpGamePartySpelled, 0, pcID, 2, int32(skillShield), uint16(3), int32(45), int32(312), uint16(1), int32(0)),
+			packet(opcode.GameServerPartySpelled, 0, pcID, 2, int32(skillShield), uint16(3), int32(45), int32(312), uint16(1), int32(0)),
 			PartySpelled{ObjectID: pcID, Effects: []Effect{
 				{SkillID: skillShield, Level: 3, Left: 45 * time.Second},
 				{SkillID: 312, Level: 1, Permanent: true},
@@ -39,7 +41,7 @@ func TestDecodeEffects(t *testing.T) {
 		},
 		{
 			"PartySpelled servitor none",
-			packet(OpGamePartySpelled, 2, npcID, 0),
+			packet(opcode.GameServerPartySpelled, 2, npcID, 0),
 			PartySpelled{Kind: 2, ObjectID: npcID, Effects: []Effect{}},
 		},
 	}
@@ -61,8 +63,8 @@ func TestDecodeEffects(t *testing.T) {
 		})
 	}
 	for _, raw := range [][]byte{
-		packet(OpGameAbnormalStatusUpdate, uint16(0xffff), 1),
-		packet(OpGamePartySpelled, 0, pcID, 0x7fffffff, 1),
+		packet(opcode.GameServerAbnormalStatusUpdate, uint16(0xffff), 1),
+		packet(opcode.GameServerPartySpelled, 0, pcID, 0x7fffffff, 1),
 	} {
 		if _, _, err := DecodeEvent(raw); err == nil {
 			t.Errorf("% x with a huge count decoded", raw[:2])
