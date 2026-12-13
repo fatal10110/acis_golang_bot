@@ -69,15 +69,13 @@ func TestStashCause(t *testing.T) {
 func TestStashDue(t *testing.T) {
 	now := at(2 * time.Hour)
 	tests := []struct {
-		name        string
-		last        WarehouseResult
-		noKeepers   bool
-		noWarehouse bool
-		want        tripCause
-		wantStash   WarehouseOutcome
+		name      string
+		last      WarehouseResult
+		noKeepers bool
+		want      tripCause
+		wantStash WarehouseOutcome
 	}{
 		{name: "keeper on the map", want: causeStash},
-		{name: "the warehouse out of the feature set", noWarehouse: true},
 		{name: "no keeper on the map", noKeepers: true, wantStash: WarehouseUnreachable},
 		{name: "full 30 min ago", last: WarehouseResult{Outcome: WarehouseFull, At: now.Add(-30 * time.Minute)}, wantStash: WarehouseFull},
 		{name: "full an hour ago", last: WarehouseResult{Outcome: WarehouseFull, At: now.Add(-stashRetry)}, want: causeStash, wantStash: WarehouseFull},
@@ -87,9 +85,6 @@ func TestStashDue(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			b := newStashTripBrain(t, lootStack(60, keptMat, 500))
 			b.wh.stashed = tt.last
-			if tt.noWarehouse {
-				b.persona.Features = DefaultPersona().Features &^ featureSet(FeatureWarehouse)
-			}
 			if tt.noKeepers {
 				b.cfg.Travel.keepers = nil
 			}

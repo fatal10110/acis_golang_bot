@@ -107,7 +107,7 @@ var statusRows = []statusRow{
 	{field: "PartyLeft", from: "slot/slotted", was: "", to: "slot/strange", is: "left", changedBy: "the brain clearing its own slot"},
 	{field: "Whispered", from: "whisper/entered", was: false, to: "whisper/held", is: true, changedBy: "a GM's whispered stay"},
 	{field: "Whispered", from: "whisper/held", was: true, to: "whisper/replaced", is: false, changedBy: "a panel order"},
-	{field: "NoParty", from: "life/entered", was: false, to: "solo/entered", is: true, changedBy: "nothing within a run: the persona's feature set"},
+	{field: "PartyOff", from: "life/entered", was: false, to: "solo/entered", is: true, changedBy: "nothing within a run: the persona's feature set"},
 
 	// Spots and travel.
 	{field: "Spot", from: "farm/new", was: "", to: "farm/farming", is: hereSpot, changedBy: "a spot claimed"},

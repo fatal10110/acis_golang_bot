@@ -1071,15 +1071,16 @@ checks have to look at inside a row, or outside the table:
   need to: `command` and `stay` (an owner's order), `duel` (the decline, and a duel the server
   holds the bot in), `siege leave` (every bot walks out of a battlefield it does not fight in) and
   `store` (the workshop's stores too).
-- Outside its rows: the death penalty trip needs `death penalty` and `shop`; the town preparation
-  needs `supply trip` and `shop`, or it would hold the bot in town with no visit to end it;
+- Outside its rows: the supply trip's causes that buy or sell at a merchant need `shop`, the death
+  penalty trip `death penalty` as well; the town preparation needs `supply trip` and `shop`, or it
+  would hold the bot in town with no visit to end it;
   `town hops`, `recipe project` and `gatekeeper trip` stop their planners; `multisell` and
   `warehouse` stop the supply trip's cause or town that serves them; `spoil` stops the Spoil step
   of a fight; `party` and `party rooms` decline invitations; `duels` declines challenges;
   `clan member`, `crafting` and `workshop` turn their options off.
 - Without the party a lead, a join, a follow and an assist are refused with `ErrNoPartyFeature`
   (a GM's whispered follow, assist or invite me is answered with its text), and the organizer
-  neither picks nor forms a party with the bot (`Status.NoParty`).
+  neither picks nor forms a party with the bot (`Status.PartyOff`).
 - A feature with a switch already keeps it (a zero policy): a profile composed from parts has the
   zero policy of every part it leaves out, so nothing those parts configure is done in another
   feature's row.

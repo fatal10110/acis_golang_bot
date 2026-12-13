@@ -69,16 +69,56 @@ func penalized(t *testing.T) botclient.BrainConfig {
 	return cfg
 }
 
-func tripsHome(t *testing.T, cfg botclient.BrainConfig) bool {
+// buyer is a farmer of the Turek spot with a Scroll of Escape and the adena
+// for the sword its town sells: a gear supply trip is due.
+func buyer(t *testing.T) botclient.BrainConfig {
+	t.Helper()
+	cfg := penalized(t)
+	cfg.Persona.Gear = botclient.DefaultPersona().Gear
+	cfg.Travel = turekMap(gludioGK)
+	return cfg
+}
+
+// keeping is penalized's farmer with a warehouse keeper in its town, at half
+// speed under a kept stack: a stash trip is due.
+func keeping(t *testing.T) botclient.BrainConfig {
+	t.Helper()
+	cfg := penalized(t)
+	cfg.Persona.Shop.Keep = []int32{turekMaterial}
+	botclient.SetWeights(cfg.Travel, map[int32]int32{turekMaterial: 10})
+	botclient.AddKeeper(cfg.Travel, gludioGK)
+	return cfg
+}
+
+const turekMaterial int32 = 1864
+
+// readsScroll reports whether the bot of cfg, at the Turek spot with a Scroll
+// of Escape, the adena and more, goes home.
+func readsScroll(t *testing.T, cfg botclient.BrainConfig, load int32, more ...botclient.Event) bool {
 	t.Helper()
 	s := newSpec(t, cfg)
 	self := me(0, 10, 0)
-	self.Pos, self.MaxLoad = turek, 100000
-	s.enter(self, botclient.EtcStatusUpdate{DeathPenalty: 1}, itemGained(0x30000002, 57, 100000), itemGained(scrollEscapeObj, scrollEscape, 1))
+	self.Pos, self.Load, self.MaxLoad = turek, load, 100000
+	s.enter(append([]botclient.Event{self, itemGained(0x30000002, 57, 100000), itemGained(scrollEscapeObj, scrollEscape, 1)}, more...)...)
 	return s.does(time.Minute, func(rule string, p botwire.ClientPacket) bool {
 		use, ok := p.(botwire.ClientUseItem)
 		return ok && rule == "supply" && use.ObjectID == scrollEscapeObj
 	})
+}
+
+func tripsHome(t *testing.T, cfg botclient.BrainConfig) bool {
+	t.Helper()
+	return readsScroll(t, cfg, 0, botclient.EtcStatusUpdate{DeathPenalty: 1})
+}
+
+func tripsForGear(t *testing.T, cfg botclient.BrainConfig) bool {
+	t.Helper()
+	return readsScroll(t, cfg, 0)
+}
+
+func tripsToStash(t *testing.T, cfg botclient.BrainConfig) bool {
+	t.Helper()
+	return readsScroll(t, cfg, 67000, itemGained(0x30000040, turekMaterial, 1000))
 }
 
 // prepared is a farmer with a spot in walking reach and a merchant out of
@@ -261,6 +301,8 @@ func TestSpecSwitchFeatureOff(t *testing.T) {
 		{name: "the supply trip", off: botclient.FeatureSupplyTrip, config: penalized, does: tripsHome},
 		{name: "the death penalty trip", off: botclient.FeatureDeathPenalty, config: penalized, does: tripsHome},
 		{name: "the death penalty trip without the shop", off: botclient.FeatureShop, config: penalized, does: tripsHome},
+		{name: "a gear trip without the shop", off: botclient.FeatureShop, config: buyer, does: tripsForGear},
+		{name: "a stash trip", off: botclient.FeatureWarehouse, config: keeping, does: tripsToStash},
 		{name: "the town preparation without the shop", off: botclient.FeatureShop, config: prepared, does: claimsAtOnce, inverse: true},
 		{name: "the town preparation without the supply trip", off: botclient.FeatureSupplyTrip, config: prepared, does: claimsAtOnce, inverse: true},
 		{name: "a town hop", off: botclient.FeatureTownHops, config: hopping, does: hops},
@@ -316,8 +358,8 @@ func TestSpecSwitchPartyOrders(t *testing.T) {
 			if got := <-answer; !errors.Is(got, want) {
 				t.Errorf("%s, solo %v: answered %v, want %v", c, solo, got, want)
 			}
-			if got := s.d.Bot().Status().NoParty; got != solo {
-				t.Errorf("%s: status NoParty = %v, want %v", c, got, solo)
+			if got := s.d.Bot().Status().PartyOff; got != solo {
+				t.Errorf("%s: status PartyOff = %v, want %v", c, got, solo)
 			}
 		}
 	}

@@ -7,16 +7,16 @@ import (
 	"github.com/fatal10110/acis_golang_bot/internal/botclient"
 )
 
-// A bot whose persona plays no party (Status.NoParty) is no candidate of the
+// A bot whose persona plays no party (Status.PartyOff) is no candidate of the
 // organizer, is out of the free pool and is refused by a hand-formed party
 // with the named error.
 func TestSupervisorPartyFeatureOff(t *testing.T) {
-	c := partyCandidate("a", "farmer", botclient.Status{NoParty: true}, &partyLink{})
+	c := partyCandidate("a", "farmer", botclient.Status{PartyOff: true}, &partyLink{})
 	if c.PlaysParty {
 		t.Error("a persona without the party plays in one")
 	}
 	h, _, f := partyRig(t, farmerBot("Farm"), supportBot("Heal"), farmerBot("Solo"))
-	f["hz3"].set(func(s *botclient.Status) { s.NoParty = true })
+	f["hz3"].set(func(s *botclient.Status) { s.PartyOff = true })
 	ctx := t.Context()
 	ps, err := h.sup.Parties(ctx)
 	if err != nil {
