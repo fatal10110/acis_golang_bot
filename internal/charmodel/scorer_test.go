@@ -1,0 +1,186 @@
+package charmodel
+
+import (
+	"slices"
+	"testing"
+	"time"
+
+	"github.com/fatal10110/acis_golang_bot/internal/datapack"
+)
+
+// scorerFighter casts and swings at speed 333, so a skill takes its hit
+// time.
+var scorerFighter = Fighter{
+	Profile: Profile{MaxMP: 100, PAtk: 100, MAtk: 100, PAtkSpd: 333, MAtkSpd: 333, Accuracy: 50},
+	Level:   20,
+}
+
+// scorerTarget is a monster of hp.
+func scorerTarget(hp float64) Fighter {
+	return Fighter{Profile: Profile{MaxHP: hp, PDef: 100, MDef: 100, Evasion: 50}, Level: 20, CON: 40, MEN: 25}
+}
+
+// spell is a one second magic skill of power and reuse that costs mp.
+func spell(power float64, reuse time.Duration, mp int) datapack.Skill {
+	return datapack.Skill{Type: "MDAM", Magic: true, Power: power, HitTime: time.Second, ReuseDelay: reuse, MPConsume: mp}
+}
+
+func TestStepFight(t *testing.T) {
+	const big, small = 1, 2
+	bigNuke, smallNuke := spell(100, 30*time.Second, 0), spell(40, 0, 0)
+	dBig := MagicDamage(100, 100, 100, NoShot)
+	dSmall := MagicDamage(100, 100, 40, NoShot)
+
+	// The charge skills: a charger up to 3, and a blast that needs and
+	// spends 2 charges, so its hit is scaled by .8 + .2*2.
+	const charge, blast = 3, 4
+	charger := Move{ID: charge, ChargeToMax: true, Skill: datapack.Skill{Type: "BUFF", Target: "SELF", HitTime: time.Second, NumCharges: 1, MaxCharges: 3}}
+	blaster := Move{ID: blast, Charges: 2, Skill: datapack.Skill{Type: "CHARGEDAM", Power: 100, HitTime: time.Second, NumCharges: 2, Charges: datapack.ChargeCond{Min: 2}}}
+	dBlast := PhysicalSkillDamage(100, 100, 100, false) * 1.2
+
+	for _, tt := range []struct {
+		name  string
+		hp    float64
+		moves []Move
+		// charges are held at the start.
+		charges int
+		order   Order
+		casts   []int32
+		// time is the expected kill time, 0 not checked.
+		time time.Duration
+		mp   float64
+	}{
+		{
+			name:  "a long reuse skill is cast once and the rest fill",
+			hp:    dBig + 3*dSmall,
+			moves: []Move{{ID: big, Skill: bigNuke}, {ID: small, Skill: smallNuke}},
+			order: InOrder,
+			casts: []int32{big, small, small, small},
+			time:  4 * time.Second,
+		},
+		{
+			name:  "the row's order holds a stronger skill back",
+			hp:    3 * dSmall,
+			moves: []Move{{ID: small, Skill: smallNuke}, {ID: big, Skill: bigNuke}},
+			order: InOrder,
+			casts: []int32{small, small, small},
+			time:  3 * time.Second,
+		},
+		{
+			name:  "greedy takes the most damage a cast second",
+			hp:    dBig + dSmall,
+			moves: []Move{{ID: small, Skill: smallNuke}, {ID: big, Skill: bigNuke}},
+			order: Greedy,
+			casts: []int32{big, small},
+			time:  2 * time.Second,
+		},
+		{
+			name:  "the last action counts by the share of it needed",
+			hp:    1.5 * dSmall,
+			moves: []Move{{ID: small, Skill: smallNuke}},
+			order: InOrder,
+			casts: []int32{small, small},
+			time:  1500 * time.Millisecond,
+		},
+		{
+			name:  "no cast without its MP, plain hits after",
+			hp:    3 * dSmall,
+			moves: []Move{{ID: small, Skill: spell(40, 0, 40)}},
+			order: InOrder,
+			casts: []int32{small, small},
+			mp:    80,
+		},
+		{
+			name:  "MPAbove holds a cast at or under it",
+			hp:    3 * dSmall,
+			moves: []Move{{ID: small, Skill: spell(40, 0, 40), MPAbove: 60}},
+			order: InOrder,
+			casts: []int32{small},
+			mp:    40,
+		},
+		{
+			name:  "MinTargetHP stops once the target is under it",
+			hp:    4 * dSmall,
+			moves: []Move{{ID: big, Skill: smallNuke, MinTargetHP: 50}, {ID: small, Skill: smallNuke}},
+			order: InOrder,
+			casts: []int32{big, big, big, small},
+		},
+		{
+			name:  "a charge gated skill follows its charge-up, in order",
+			hp:    2 * dBlast,
+			moves: []Move{blaster, charger},
+			order: InOrder,
+			casts: []int32{charge, charge, blast, charge, charge, blast},
+			time:  6 * time.Second,
+		},
+		{
+			name:  "greedy charges when nothing deals damage",
+			hp:    2 * dBlast,
+			moves: []Move{charger, blaster},
+			order: Greedy,
+			casts: []int32{charge, charge, blast, charge, charge, blast},
+			time:  6 * time.Second,
+		},
+		{
+			name:    "charges held at the start need no charge-up",
+			hp:      dBlast,
+			moves:   []Move{blaster, charger},
+			charges: 2,
+			order:   InOrder,
+			casts:   []int32{blast},
+			time:    time.Second,
+		},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			got := StepFight(scorerFighter, scorerTarget(tt.hp), tt.moves, tt.charges, tt.order)
+			if !got.Killed || !slices.Equal(got.Casts, tt.casts) {
+				t.Errorf("killed %v casting %v, want %v", got.Killed, got.Casts, tt.casts)
+			}
+			if tt.time != 0 && (got.Time-tt.time).Abs() > time.Millisecond {
+				t.Errorf("time %v, want %v", got.Time, tt.time)
+			}
+			if got.MP != tt.mp {
+				t.Errorf("MP %v, want %v", got.MP, tt.mp)
+			}
+		})
+	}
+}
+
+// TestStepFightOverTime checks a DamOverTime skill: it ticks while other
+// casts go and a new cast replaces the one running, so greedy casts it
+// again only when what that adds beats another skill, and the row's order
+// casts it whenever it is off reuse.
+func TestStepFightOverTime(t *testing.T) {
+	const poison, other = 1, 2
+	over := datapack.Skill{
+		Type: "POISON", Magic: true, HitTime: time.Second, MagicLevel: 20,
+		Effects: []datapack.Effect{{Name: "DamOverTime", Count: 10, Time: 1, Value: 500, EffectPower: -1}},
+	}
+	// perSec is its expected tick; the other spell hits for three of them.
+	perSec := 500 * LandRate(over, scorerFighter, scorerTarget(1)) / 100
+	direct := spell(3*perSec/MagicDamage(100, 100, 1, NoShot), 0, 0)
+	moves := []Move{{ID: poison, Skill: over}, {ID: other, Skill: direct}}
+	for _, tt := range []struct {
+		order Order
+		casts []int32
+		time  time.Duration
+	}{
+		{Greedy, []int32{poison, other, other}, 2500 * time.Millisecond},
+		{InOrder, []int32{poison, poison, poison, poison, poison, poison, poison}, 7 * time.Second},
+	} {
+		got := StepFight(scorerFighter, scorerTarget(6*perSec), moves, 0, tt.order)
+		if !got.Killed || !slices.Equal(got.Casts, tt.casts) || (got.Time-tt.time).Abs() > time.Millisecond {
+			t.Errorf("order %d: killed %v at %v casting %v, want %v at %v", tt.order, got.Killed, got.Time, got.Casts, tt.casts, tt.time)
+		}
+	}
+}
+
+// TestStepFightNoDamage checks a fight that deals none ends at stepLimit.
+func TestStepFightNoDamage(t *testing.T) {
+	f := scorerFighter
+	f.Profile.PAtk = 0
+	got := StepFight(f, scorerTarget(100), nil, 0, Greedy)
+	if got.Killed || got.Time < stepLimit || len(got.Casts) != 0 {
+		t.Errorf("StepFight = %+v, want no kill at %v", got, stepLimit)
+	}
+}
