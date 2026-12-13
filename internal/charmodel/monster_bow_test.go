@@ -16,10 +16,11 @@ func TestMonsterBowReuse(t *testing.T) {
 	for _, tt := range []struct {
 		name  string
 		reuse time.Duration
+		swing time.Duration
 	}{
-		{"no bow", 0},
-		{"fast bow", 820 * time.Millisecond},
-		{"bow", 1500 * time.Millisecond},
+		{"no bow", 0, 1830 * time.Millisecond},
+		{"fast bow", 820 * time.Millisecond, (1831 + 1036) * time.Millisecond},
+		{"bow", 1500 * time.Millisecond, (1831 + 1895) * time.Millisecond},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			n := npc(24, 120, datapack.Combat{HP: 800, PAtk: 100, PDef: 120, MDef: 90, AtkSpd: 249, Crit: 4, BowReuse: tt.reuse})
@@ -29,7 +30,9 @@ func TestMonsterBowReuse(t *testing.T) {
 			}
 			plain := n
 			plain.Combat.BowReuse = 0
-			want := AttackInterval(p.PAtkSpd) + time.Duration(int64(tt.reuse)*bowReuseSpeedBase/int64(p.PAtkSpd))
+			// The monster attacks at 273: 1831 ms, a swing 2 x 915; a bow
+			// shot then waits its reuse x 345 / 273 in whole ms.
+			want := tt.swing
 			if got := swingInterval(p); got != want {
 				t.Errorf("swingInterval = %v, want %v", got, want)
 			}

@@ -85,19 +85,23 @@ func blowDamage(pAtk, power, pDef float64, soulshot, pvp bool, mul float64) floa
 }
 
 // BlowLandRate is the per mille chance a blow of base rate base lands for
-// a caster of DEX dex (formulas.BlowSucceeds, which only rolls it) from the
-// target's front, where a monster fighting the caster faces it:
-// base*2*DEXBonus(dex), at most 800; 0 for a base of 0.
+// a caster of DEX dex (formulas.BlowLandRate) from the target's front,
+// where a monster fighting the caster faces it, with no blow-rate buff.
+// Backstab's own front rate is left out: an Attack does not carry the skill
+// id the server tells it by, and no rotation casts it.
 func BlowLandRate(base float64, dex int) float64 {
-	return min(base*2*statbonus.DEXBonus[statbonus.ClampIndex(dex)], 800)
+	return formulas.BlowLandRate(formulas.BlowRateInput{
+		BaseRate: base, DexMul: statbonus.DEXBonus[statbonus.ClampIndex(dex)], BlowMul: 1, Front: true,
+	})
 }
 
 // SkillCritRate is the per mille chance a physical skill of base critical
-// rate base crits for a caster of STR str (creature/formula.go
-// PhysicalSkillCrit), doubling its damage: base*10*STRBonus(str), at most
-// 1000; 0 for a base of 0.
+// rate base (a whole number, as the datapack holds it) crits for a caster of
+// STR str (formulas.SkillCritRate), doubling its damage, held to 1000: the
+// server's roll in [0, 1000) crits every time from there, and the model
+// averages over it.
 func SkillCritRate(base float64, str int) float64 {
-	return min(max(base, 0)*10*statbonus.STRBonus[statbonus.ClampIndex(str)], 1000)
+	return min(formulas.SkillCritRate(int(base), statbonus.ClampIndex(str)), 1000)
 }
 
 // MagicDamage is a magic skill's damage (formulas.MagicDamage) when it
@@ -123,50 +127,34 @@ func AttackInterval(pAtkSpd float64) time.Duration {
 	return time.Duration(formulas.TimeBetweenAttacks(max(int(pAtkSpd), 1))) * time.Millisecond
 }
 
-// bowReuseSpeedBase is the attack speed at which a bow's reuse runs
-// unscaled (attack/controller.go bowReuseSpeedBase).
-const bowReuseSpeedBase = 345
-
 // swingInterval is the time between two plain attacks of p
 // (attack/controller.go DoAttack): the next attack starts when the swing
-// finishes (ai/player.go PlayerAttack.FinishedAttack). A one-hit swing
-// finishes at its AttackInterval; a dual swing lands its two hits a
-// quarter of the attack time apart and finishes a quarter after the
-// second, each quarter whole milliseconds rounded down:
-// 3*floor(floor(ms/2)/2). A bow shot waits its reuse after it, scaled by
-// attack speed (scaledBowReuse: reuse*345/speed, the speed in whole
-// points).
+// finishes (ai/player.go PlayerAttack.FinishedAttack), in the whole
+// milliseconds of formulas.SwingTiming over the attack time. A bow is not a
+// swing: it lands at the attack time and waits its reuse after it
+// (formulas.BowReuse, the speed in whole points).
 func swingInterval(p Profile) time.Duration {
-	d := AttackInterval(p.PAtkSpd)
-	if p.Dual {
-		d = 3 * (d / time.Millisecond / 2 / 2) * time.Millisecond
-	}
+	attack := int(AttackInterval(p.PAtkSpd) / time.Millisecond)
+	_, finish := formulas.SwingTiming(attack, p.Dual)
 	if p.BowReuse > 0 {
-		d += time.Duration(int64(p.BowReuse) * bowReuseSpeedBase / int64(max(int(p.PAtkSpd), 1)))
+		finish = attack + formulas.BowReuse(int(p.BowReuse.Milliseconds()), max(int(p.PAtkSpd), 1))
 	}
-	return d
+	return time.Duration(finish) * time.Millisecond
 }
 
 // castPeriod is the time between two casts of a: its cast time (castTime)
-// and its reuse scaled by the speed that times it, whichever is longer.
+// and its reuse scaled by the speed that times it (formulas.SkillReuse, with
+// no reuse-rate modifier), whichever is longer.
 func castPeriod(p Profile, a Attack) time.Duration {
-	reuse := int64(float64(a.Reuse.Milliseconds()) * (formulas.AttackSpeedBase / castSpeed(p, a)))
+	reuse := formulas.SkillReuse(int(a.Reuse.Milliseconds()), 1, whole(castSpeed(p, a)))
 	return max(castTime(p, a), time.Duration(reuse)*time.Millisecond)
 }
 
-// castTime is how long one cast of a takes (cast/controller.go buildPlan:
-// formulas.AtkSpd, a cast time of 500 ms or more held to 500, a spiritshot
-// cutting a magic cast to 70 %).
+// castTime is how long one cast of a takes (formulas.CastTime; a spiritshot
+// is what charges a magic cast).
 func castTime(p Profile, a Attack) time.Duration {
-	hitMs := a.HitTime.Milliseconds()
 	speed := whole(castSpeed(p, a))
-	hit := int64(formulas.AtkSpd(a.Magic, speed, speed, float64(hitMs)))
-	if a.Magic && a.Shot != NoShot {
-		hit = int64(float64(hit) * 0.7)
-	}
-	if hitMs >= 500 && hit < 500 {
-		hit = 500
-	}
+	hit, _ := formulas.CastTime(a.Magic, a.Shot != NoShot, speed, speed, int(a.HitTime.Milliseconds()), 0)
 	return time.Duration(hit) * time.Millisecond
 }
 

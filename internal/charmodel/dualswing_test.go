@@ -83,7 +83,7 @@ func TestTimeToKillDual(t *testing.T) {
 	dual.Dual = true
 	// 98 a hit: 10 hits.
 	target := Profile{MaxHP: 980, PDef: 77}
-	if got, want := TimeToKill(one, Attack{}, target), 10*1449*time.Millisecond; got != want {
+	if got, want := TimeToKill(one, Attack{}, target), 10*1448*time.Millisecond; got != want {
 		t.Errorf("one-hit: TimeToKill = %v, want %v", got, want)
 	}
 	if got, want := TimeToKill(dual, Attack{}, target), 10*1086*time.Millisecond; got != want {
