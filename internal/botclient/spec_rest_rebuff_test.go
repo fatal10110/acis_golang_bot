@@ -131,6 +131,22 @@ func TestSpecRestRebuffMembers(t *testing.T) {
 
 // Features: rest, party buffer.
 //
+// A Party buff is one cast for the whole party: with a member whose chants are
+// fresh too, the round is priced once, as alone.
+func TestSpecRestRebuffPartyBuff(t *testing.T) {
+	s := newSpec(t, rebuffRest(t, chants(12, 13)))
+	both := []int32{botclient.SkillChantBattle, botclient.SkillChantShielding}
+	burst := []botclient.Event{
+		me(botclient.ClassOrcShaman, 20, 0), knows(both...), botclient.AbnormalStatusUpdate{Effects: fresh(both...)},
+	}
+	burst = append(burst, restParty(100)...)
+	s.enter(append(burst, botclient.PartySpelled{ObjectID: abelID, Effects: fresh(both...)})...)
+	s.framesFor(10 * time.Second)
+	s.restsFor(25, 75)
+}
+
+// Features: rest, party buffer.
+//
 // A song costs more for each song up: the server adds its nextDanceCost for
 // each. Two songs of 10 MP with 5 more for each of the two are 40 MP, over the
 // singer's 30 % reserve.
