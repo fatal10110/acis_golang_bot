@@ -333,6 +333,12 @@ func TestSpecRestRelax(t *testing.T) {
 		}
 		s.feed(relaxOn, waits(botclient.WaitSitting))
 		s.keepsPosture(8 * time.Second)
+		// Relax ran out of MP: the bot stays seated and does not cast it
+		// again.
+		s.feed(botclient.AbnormalStatusUpdate{}, vitals(60, 0))
+		if got := s.framesFor(8 * time.Second); len(got) != 0 {
+			t.Fatalf("after Relax ended: %#v", got)
+		}
 		s.feed(vitals(95, 100))
 		s.stands()
 	})
