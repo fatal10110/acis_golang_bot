@@ -13,9 +13,21 @@ import (
 // opcodeConstName matches the names the bot's opcode copy used.
 var opcodeConstName = regexp.MustCompile(`^[Oo]p(Game|Login)`)
 
-// TestNoOpcodeCopy: the opcodes are the shared module's, so no file of the
-// wire package or of the client declares one of its own (#1140). Frame bytes
-// written out in tests stay: they are the check that is not the shared code.
+// decoderTables are the reader's maps from opcode to decoder.
+var decoderTables = map[string]bool{"eventDecoders": true, "extEventDecoders": true}
+
+// noNumber reports expr when it is a number written out.
+func noNumber(t *testing.T, fset *token.FileSet, expr ast.Expr) {
+	t.Helper()
+	if lit, ok := expr.(*ast.BasicLit); ok && lit.Kind == token.INT {
+		t.Errorf("%s writes opcode %s: use the shared module's opcode package", fset.Position(lit.Pos()), lit.Value)
+	}
+}
+
+// TestNoOpcodeCopy: the opcodes are the shared module's, so no source file of
+// the wire package or of the client declares one of its own, starts a packet
+// with a number or keys a decoder table by one (#1140). Frame bytes written
+// out in tests stay: they are the check that is not the shared code.
 func TestNoOpcodeCopy(t *testing.T) {
 	fset := token.NewFileSet()
 	files := 0
@@ -34,13 +46,27 @@ func TestNoOpcodeCopy(t *testing.T) {
 			}
 			files++
 			ast.Inspect(f, func(n ast.Node) bool {
-				spec, ok := n.(*ast.ValueSpec)
-				if !ok {
-					return true
-				}
-				for _, name := range spec.Names {
-					if opcodeConstName.MatchString(name.Name) {
-						t.Errorf("%s declares %s: use the shared module's opcode package", fset.Position(name.Pos()), name.Name)
+				switch n := n.(type) {
+				case *ast.ValueSpec:
+					for _, name := range n.Names {
+						if opcodeConstName.MatchString(name.Name) {
+							t.Errorf("%s declares %s: use the shared module's opcode package", fset.Position(name.Pos()), name.Name)
+						}
+					}
+					for i, name := range n.Names {
+						if decoderTables[name.Name] && i < len(n.Values) {
+							if table, ok := n.Values[i].(*ast.CompositeLit); ok {
+								for _, elt := range table.Elts {
+									if kv, ok := elt.(*ast.KeyValueExpr); ok {
+										noNumber(t, fset, kv.Key)
+									}
+								}
+							}
+						}
+					}
+				case *ast.CallExpr:
+					if sel, ok := n.Fun.(*ast.SelectorExpr); ok && sel.Sel.Name == "NewPacketWriter" && len(n.Args) > 0 {
+						noNumber(t, fset, n.Args[0])
 					}
 				}
 				return true
