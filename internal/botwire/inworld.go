@@ -253,17 +253,19 @@ func decodeTargetUnselected(r *wire.Reader) Event {
 
 // SystemMessage parameter types (serverpackets/systemmessage.go).
 const (
-	sysParamText      = 0
-	sysParamNumber    = 1
-	sysParamSkillName = 4
-	sysParamZoneName  = 7
+	sysParamText       = 0
+	sysParamNumber     = 1
+	sysParamItemName   = 3
+	sysParamSkillName  = 4
+	sysParamItemNumber = 6
+	sysParamZoneName   = 7
 )
 
 // decodeSystemMessage: message id, parameter count, then per parameter its
 // type and value (serverpackets/systemmessage.go): text is a string, a
 // skill name its id and level, a zone name a point, every other type one
-// int32. The first two texts and the first number are kept. The count
-// comes off the wire, so the loop ends at the first short read.
+// int32. The first two texts, the first number (an item count is one) and
+// the first item name are kept. The count comes off the wire, so the loop ends at the first short read.
 func decodeSystemMessage(r *wire.Reader) Event {
 	m := SystemMessage{ID: r.ReadInt32()}
 	texts, numbered := 0, false
@@ -274,9 +276,13 @@ func decodeSystemMessage(r *wire.Reader) Event {
 				m.Text[texts] = s
 				texts++
 			}
-		case sysParamNumber:
+		case sysParamNumber, sysParamItemNumber:
 			if v := r.ReadInt32(); !numbered {
 				m.Number, numbered = v, true
+			}
+		case sysParamItemName:
+			if v := r.ReadInt32(); m.Item == 0 {
+				m.Item = v
 			}
 		case sysParamSkillName:
 			r.Skip(2 * 4)
