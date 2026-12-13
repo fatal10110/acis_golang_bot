@@ -1065,3 +1065,45 @@ func TestMPBudgetBalance(t *testing.T) {
 		})
 	}
 }
+
+// TestMPBudgetLevers checks, without the datapack, that a row names the
+// lever of every role its build stands for.
+func TestMPBudgetLevers(t *testing.T) {
+	roles := []Role{RoleDamage, RoleSupport, RoleCrafter}
+	tests := []struct {
+		name   string
+		member []budgetBuff
+		want   string
+	}{
+		{"no buff on a member", nil, "damage: party rule; support, crafter: none (keeps its levels)"},
+		{
+			"a buff on a member",
+			[]budgetBuff{{cost: 10, period: 1200}},
+			"damage: party rule; support: party rule (buffer); crafter: none (keeps its levels)",
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			res := budgetResult{
+				row:   budgetRow{roles: roles},
+				char:  budgetChar{self: charmodel.Profile{MaxMP: 1000}, mp: budgetRegen{seated: 3, standing: 2, running: 1}},
+				fight: budgetFight{kill: 10, mp: 100},
+				up:    budgetUpkeep{member: tt.member},
+				sit:   20, stand: 80,
+			}
+			if got := res.levers(); got != tt.want {
+				t.Errorf("levers = %q, want %q", got, tt.want)
+			}
+		})
+	}
+	// Every role of a class is on exactly one of its builds.
+	var got []Role
+	for _, row := range budgetBuilds(nil, 15, 19) {
+		got = append(got, row.roles...)
+	}
+	slices.Sort(got)
+	slices.Sort(roles)
+	if !slices.Equal(got, roles) {
+		t.Errorf("roles of the builds = %v, want %v", got, roles)
+	}
+}
