@@ -353,6 +353,9 @@ func (b *Brain) ruleRebuff(now time.Time) (Action, bool) {
 	if a, ok := b.toggleCast(kit.Toggles, false, now); ok {
 		return a, true
 	}
+	if b.restWithheld(now) {
+		return Action{}, false
+	}
 	if a, ok := b.idleStep(kit.Rotation, now); ok {
 		return a, true
 	}

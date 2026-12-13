@@ -74,21 +74,32 @@ func (b *Brain) neededStandMP(bd *Build, sit int, now time.Time) int {
 }
 
 // winsByPlainHit reports whether the bot needs no MP for its kills: with
-// RestPlainHit (and restsByFight), its kit hits with MP under the reserve
-// (MeleePolicy.allows) and the fight at the spot it holds, judged with no
-// kill step, passes its spot margin. Unlike packFits, a fight nothing judges
-// is no win: the bot then rests as before.
+// RestPlainHit (and restsByFight), the plain hit wins at its spot
+// (plainHitFight).
 func (b *Brain) winsByPlainHit(bd *Build, now time.Time) bool {
-	if !b.persona.RestPlainHit || !b.restsByFight() || !bd.Kit.Melee.allows(true, !b.world.Party.In()) {
+	if !b.persona.RestPlainHit || !b.restsByFight() {
 		return false
+	}
+	_, _, ok := b.plainHitFight(bd, now)
+	return ok
+}
+
+// plainHitFight is the fight at the spot the bot holds judged with no kill
+// step, and what it was judged from: ok when the bot's kit hits with MP under
+// the reserve (MeleePolicy.allows) and that fight passes its spot margin.
+// Unlike packFits, a fight nothing judges is no win: the bot then rests as
+// before.
+func (b *Brain) plainHitFight(bd *Build, now time.Time) (charmodel.Fight, charmodel.FightInput, bool) {
+	if !bd.Kit.Melee.allows(true, !b.world.Party.In()) {
+		return charmodel.Fight{}, charmodel.FightInput{}, false
 	}
 	in, ok := b.heldFight(bd, now)
 	if !ok {
-		return false
+		return charmodel.Fight{}, in, false
 	}
 	in.Step = charmodel.Attack{}
 	f, ok := charmodel.PackFight(in)
-	return ok && f.Kill > 0 && f.Die >= in.Margin*f.Kill
+	return f, in, ok && f.Kill > 0 && f.Die >= in.Margin*f.Kill
 }
 
 // heldFight is the fight a rest is judged by: at the spot the bot holds,

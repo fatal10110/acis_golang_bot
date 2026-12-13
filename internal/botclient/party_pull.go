@@ -98,14 +98,15 @@ func (b *Brain) fightPending(now time.Time) bool {
 // slot, with no assist or defence pending, it attacks the monster nearest
 // its leader within PullRange (pullTarget). The leader's assist and a mate's
 // defence (rule "assist") and the rest, buff and heal rules go first, so it
-// pulls rested and buffed.
+// pulls rested and buffed. It pulls nothing while the party's rest gap holds off
+// an MP rest (restWithheld).
 //
 // Each step is one RequestActionUse (stand), a selection or an attack
 // through b.fight, at most one per decision through the frame pacer
 // (gateNone): the same pacing as rule "farm".
 func (b *Brain) rulePull(now time.Time) (Action, bool) {
 	id := b.pullTarget(now)
-	if id == 0 {
+	if id == 0 || b.restWithheld(now) {
 		return Action{}, false
 	}
 	s := &b.world.Self
