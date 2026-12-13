@@ -1,6 +1,6 @@
 package botwire
 
-import "github.com/fatal10110/acis_golang_bot/internal/commons/wire"
+import "github.com/fatal10110/acis_golang/shared/wire"
 
 // The wire sizes of a workshop recipe book entry (recipe id, index) and of
 // an offered recipe (recipe id, a zero, cost).

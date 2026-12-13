@@ -1,6 +1,6 @@
 package botwire
 
-import "github.com/fatal10110/acis_golang_bot/internal/commons/wire"
+import "github.com/fatal10110/acis_golang/shared/wire"
 
 // MultiSellItem is a product or an ingredient of a multisell entry: an
 // item template, how many one unit of the entry gives or takes, and its

@@ -15,7 +15,7 @@ import (
 	"sync"
 	"sync/atomic"
 
-	"github.com/fatal10110/acis_golang_bot/internal/geo/block"
+	"github.com/fatal10110/acis_golang/shared/geo/block"
 	"github.com/fatal10110/acis_golang_bot/internal/geo/door"
 	"github.com/fatal10110/acis_golang_bot/internal/geo/dynamic"
 	"github.com/fatal10110/acis_golang_bot/internal/geo/engine"

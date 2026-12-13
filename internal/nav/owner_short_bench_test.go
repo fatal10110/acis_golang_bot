@@ -5,8 +5,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/fatal10110/acis_golang/shared/model/location"
 	"github.com/fatal10110/acis_golang_bot/internal/geo/engine"
-	"github.com/fatal10110/acis_golang_bot/internal/geo/location"
 )
 
 // shortDists are the partner distances, in cells along the axes, of the

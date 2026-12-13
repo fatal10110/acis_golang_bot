@@ -137,7 +137,9 @@ bot needs from the server is therefore shared through a nested module of the ser
 `github.com/fatal10110/acis_golang/shared` (D62), and that module is the only server code
 the bot may import. It fills area by area (fatal10110/acis_golang#5652 to
 fatal10110/acis_golang#5657), and the bot adopts each area in a PR of its own (SH1 to SH6, #1138;
-`composition.md` section 7). Until an area is adopted, the bot repository owns its copy of it:
+`composition.md` section 7). Until an area is adopted, the bot repository owns its copy of it. SH1
+(#1139) adopted framing, the codecs, the login crypt, the cipher and the geodata region, reader,
+geometry and location packages; the rest of this list is what was copied:
 
 - framing, string and integer codecs (from `internal/commons/wire`, about 590 lines);
 - client-side login crypt: Blowfish, Init decrypt and un-XOR, RSA modulus unscramble (from

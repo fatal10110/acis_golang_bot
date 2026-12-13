@@ -1,6 +1,6 @@
 package botwire
 
-import "github.com/fatal10110/acis_golang_bot/internal/commons/wire"
+import "github.com/fatal10110/acis_golang/shared/wire"
 
 // NpcHtmlMessage opens a dialog: the HTML page of object ObjectID, or of
 // item ItemID when an item opened it.

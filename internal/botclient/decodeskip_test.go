@@ -12,10 +12,10 @@ import (
 	"testing"
 	"time"
 
+	"github.com/fatal10110/acis_golang/shared/wire"
 	"github.com/fatal10110/acis_golang_bot/internal/botmetrics"
 	"github.com/fatal10110/acis_golang_bot/internal/botnames"
 	"github.com/fatal10110/acis_golang_bot/internal/botwire"
-	"github.com/fatal10110/acis_golang_bot/internal/commons/wire"
 )
 
 // seed is a field value the skip tests look for in log lines: no payload

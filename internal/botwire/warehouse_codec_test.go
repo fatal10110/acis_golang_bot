@@ -9,7 +9,7 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/fatal10110/acis_golang_bot/internal/commons/wire"
+	"github.com/fatal10110/acis_golang/shared/wire"
 )
 
 // whRows is a warehouse list's rows as packet fields

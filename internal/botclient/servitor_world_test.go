@@ -9,8 +9,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/fatal10110/acis_golang/shared/wire"
 	"github.com/fatal10110/acis_golang_bot/internal/botwire"
-	"github.com/fatal10110/acis_golang_bot/internal/commons/wire"
 )
 
 // ownServitor is the bot's servitor in the tests below.

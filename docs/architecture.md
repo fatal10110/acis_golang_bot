@@ -83,7 +83,7 @@ The code lives under `internal/`, so other modules cannot import it. The command
 | `internal/datapack` | Reads what the bots need from the server's XML data: monsters, spawns, items, skills, classes, recipes, shops, teleports and zones. |
 | `internal/charmodel` | Predicts a character's stats and damage from its class, level, gear and skills. Used to choose gear and judge fights. |
 | `internal/craftplan` | Plans what the clan crafter withdraws and crafts. Pure logic. |
-| `internal/geo/...` | The bot's copy of the server's geodata engine: reading map regions, checking whether a character can walk from one point to another, and the map cache. |
+| `internal/geo/...` | The bot's copy of the server's geodata engine: checking whether a character can walk from one point to another, and the map cache. The region types and file readers are the server's shared module. |
 | `internal/nav` | Builds the route hierarchy (`nav.cache`) and plans routes on it. |
 | `internal/mmap` | Maps a cache file into memory read-only. |
 
@@ -91,8 +91,6 @@ The code lives under `internal/`, so other modules cannot import it. The command
 
 | Package | What it does |
 | --- | --- |
-| `internal/commons/wire`, `internal/commons/crypt` | Frame and number encoding, Blowfish, RSA. Copied from the server. |
-| `internal/loginserver/crypt`, `internal/gameserver/network/cipher` | The client side of the login encryption and the game connection's stream cipher. |
 | `internal/e2e` | The harness that runs real bots against a live server. |
 | `internal/testsupport/decodefuzz` | Shared checks for the fuzz tests that feed broken packets to the decoders. |
 
@@ -102,8 +100,9 @@ The web page's source is in `web/` (React, TypeScript, Vite). `make ui` builds i
 **Dependencies flow one way:** `cmd/bots` uses `botpanel`, which uses `botregistry`, which uses
 `botclient`, which uses `botwire`, which uses the protocol primitives. The pure planners and the
 leaf packages depend on nothing else in the bot. The only server code the bot may import is the
-server's shared module ([D62](decisions.md#d62-server-code-is-shared-not-copied)). It imports none
-of it yet: the code the bot needs from the server is copied here until each part is adopted
+server's shared module ([D62](decisions.md#d62-server-code-is-shared-not-copied)): frame and number
+encoding, the login and game crypt, and the geodata region, reader, geometry and location types come
+from it. The rest of what the bot needs from the server is copied here until each part is adopted
 ([D5](decisions.md#d5-a-separate-repository)).
 
 ## The life of a bot

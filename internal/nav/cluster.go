@@ -3,7 +3,7 @@ package nav
 import (
 	"math"
 
-	"github.com/fatal10110/acis_golang_bot/internal/geo/block"
+	"github.com/fatal10110/acis_golang/shared/geo/block"
 )
 
 // DefaultClusterCells is the side of a hierarchy cluster in cells: 32×32

@@ -9,7 +9,7 @@ import (
 	"reflect"
 	"testing"
 
-	commoncrypt "github.com/fatal10110/acis_golang_bot/internal/commons/crypt"
+	commoncrypt "github.com/fatal10110/acis_golang/shared/crypt"
 )
 
 // Opcodes and field orders in the expected payloads are the server's

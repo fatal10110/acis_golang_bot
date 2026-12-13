@@ -1,7 +1,7 @@
 package botwire
 
 import (
-	"github.com/fatal10110/acis_golang_bot/internal/commons/wire"
+	"github.com/fatal10110/acis_golang/shared/wire"
 )
 
 // EtcStatusUpdate is a character's miscellaneous status: its force charges,

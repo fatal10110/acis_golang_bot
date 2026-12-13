@@ -1,6 +1,6 @@
 package botwire
 
-import "github.com/fatal10110/acis_golang_bot/internal/commons/wire"
+import "github.com/fatal10110/acis_golang/shared/wire"
 
 // siegeClanSize is the least size of an attacker row: clan id, two empty
 // strings, crest id, 0, ally id, two empty strings, ally crest id.

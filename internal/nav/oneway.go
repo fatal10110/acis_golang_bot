@@ -3,7 +3,7 @@ package nav
 import (
 	"slices"
 
-	"github.com/fatal10110/acis_golang_bot/internal/geo/location"
+	"github.com/fatal10110/acis_golang/shared/model/location"
 )
 
 // RouteOneWay is Route for the consumers that may take a one-way drop

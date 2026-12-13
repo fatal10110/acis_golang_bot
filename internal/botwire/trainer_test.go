@@ -6,7 +6,7 @@ import (
 	"strconv"
 	"testing"
 
-	"github.com/fatal10110/acis_golang_bot/internal/commons/wire"
+	"github.com/fatal10110/acis_golang/shared/wire"
 )
 
 // trainerObj is a human mystic trainer (Zigaunt, NPC 30022) in sight.

@@ -1,6 +1,6 @@
 package botwire
 
-import "github.com/fatal10110/acis_golang_bot/internal/commons/wire"
+import "github.com/fatal10110/acis_golang/shared/wire"
 
 // storeRowSize and storeListedRowSize are the wire sizes of a candidate row
 // and of a listed row (with its reference price).

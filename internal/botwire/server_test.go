@@ -3,7 +3,7 @@ package botwire
 import (
 	"fmt"
 
-	"github.com/fatal10110/acis_golang_bot/internal/commons/wire"
+	"github.com/fatal10110/acis_golang/shared/wire"
 )
 
 // packet builds a payload: the opcode, then each field in order (int and

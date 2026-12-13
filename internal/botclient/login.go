@@ -11,8 +11,8 @@ import (
 
 	"github.com/fatal10110/acis_golang_bot/internal/botwire"
 
-	"github.com/fatal10110/acis_golang_bot/internal/commons/wire"
-	logincrypt "github.com/fatal10110/acis_golang_bot/internal/loginserver/crypt"
+	logincrypt "github.com/fatal10110/acis_golang/shared/login/crypt"
+	"github.com/fatal10110/acis_golang/shared/wire"
 )
 
 // LoginResult is what a completed login-server session yields.
@@ -170,7 +170,7 @@ func authenticate(ctx context.Context, conn net.Conn, account, password string, 
 	if err := ctx.Err(); err != nil {
 		return nil, res, nil, err
 	}
-	frames := wire.NewFrameReader(conn)
+	frames := wire.NewResumableFrameReader(conn)
 	first, err := frames.ReadFrame()
 	if err != nil {
 		return nil, res, nil, fmt.Errorf("read Init: %w", closedOnRead(err))

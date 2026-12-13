@@ -3,8 +3,8 @@ package botwire
 import (
 	"fmt"
 
-	"github.com/fatal10110/acis_golang_bot/internal/commons/wire"
-	gamecipher "github.com/fatal10110/acis_golang_bot/internal/gameserver/network/cipher"
+	gamecipher "github.com/fatal10110/acis_golang/shared/cipher"
+	"github.com/fatal10110/acis_golang/shared/wire"
 )
 
 // The game server's handshake packets, from ProtocolVersion to the UserInfo

@@ -4,7 +4,7 @@ import (
 	"bytes"
 	"testing"
 
-	gamecipher "github.com/fatal10110/acis_golang_bot/internal/gameserver/network/cipher"
+	gamecipher "github.com/fatal10110/acis_golang/shared/cipher"
 )
 
 // Opcodes and field orders in the expected payloads are the server's

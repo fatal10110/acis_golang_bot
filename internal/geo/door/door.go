@@ -5,7 +5,7 @@ package door
 import (
 	"fmt"
 
-	"github.com/fatal10110/acis_golang_bot/internal/geo/location"
+	"github.com/fatal10110/acis_golang/shared/model/location"
 )
 
 // Kind classifies a door template as a regular door or a wall.

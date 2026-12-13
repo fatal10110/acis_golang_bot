@@ -9,11 +9,11 @@ import (
 	"testing"
 	"time"
 
+	"github.com/fatal10110/acis_golang/shared/model/location"
 	"github.com/fatal10110/acis_golang_bot/internal/botclient"
 	"github.com/fatal10110/acis_golang_bot/internal/botmetrics"
 	"github.com/fatal10110/acis_golang_bot/internal/botwire"
 	"github.com/fatal10110/acis_golang_bot/internal/geo/engine"
-	"github.com/fatal10110/acis_golang_bot/internal/geo/location"
 )
 
 // The walker's step-chain timing (botclient walker.go navEmax and

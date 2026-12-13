@@ -3,7 +3,7 @@ package dynamic
 import (
 	"sync"
 
-	"github.com/fatal10110/acis_golang_bot/internal/geo/block"
+	"github.com/fatal10110/acis_golang/shared/geo/block"
 )
 
 var _ block.Block = (*Block)(nil)

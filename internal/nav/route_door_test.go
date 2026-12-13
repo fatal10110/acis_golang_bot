@@ -4,11 +4,11 @@ import (
 	"errors"
 	"testing"
 
+	"github.com/fatal10110/acis_golang/shared/model/location"
 	"github.com/fatal10110/acis_golang_bot/internal/geo/door"
 	"github.com/fatal10110/acis_golang_bot/internal/geo/dynamic"
 	"github.com/fatal10110/acis_golang_bot/internal/geo/engine"
 	"github.com/fatal10110/acis_golang_bot/internal/geo/geotest"
-	"github.com/fatal10110/acis_golang_bot/internal/geo/location"
 )
 
 // doorOnlyScene is doorScene with the wall at column 1824 run across the

@@ -4,7 +4,7 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/fatal10110/acis_golang_bot/internal/geo/location"
+	"github.com/fatal10110/acis_golang/shared/model/location"
 )
 
 // benchNoLandmarks measures the warm distances and routes of the sampled

@@ -1,6 +1,6 @@
 package botwire
 
-import "github.com/fatal10110/acis_golang_bot/internal/commons/wire"
+import "github.com/fatal10110/acis_golang/shared/wire"
 
 // buyRowSize is the wire size of a buy store row (writeStoreBuyRow); a
 // listed row adds the price and the reference price, an offered row the

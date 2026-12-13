@@ -6,10 +6,10 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/fatal10110/acis_golang_bot/internal/geo/block"
+	"github.com/fatal10110/acis_golang/shared/geo/block"
+	"github.com/fatal10110/acis_golang/shared/model/location"
 	"github.com/fatal10110/acis_golang_bot/internal/geo/engine"
 	"github.com/fatal10110/acis_golang_bot/internal/geo/geotest"
-	"github.com/fatal10110/acis_golang_bot/internal/geo/location"
 )
 
 // routeDescent walks each segment of route over the floor the way CanMove

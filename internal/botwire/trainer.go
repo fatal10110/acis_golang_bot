@@ -1,6 +1,6 @@
 package botwire
 
-import "github.com/fatal10110/acis_golang_bot/internal/commons/wire"
+import "github.com/fatal10110/acis_golang/shared/wire"
 
 // AcquirableSkill is one skill level a trainer offers: the next level of a
 // skill the bot may learn at its level, and its SP cost.

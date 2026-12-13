@@ -6,9 +6,9 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/fatal10110/acis_golang/shared/model/location"
 	"github.com/fatal10110/acis_golang_bot/internal/geo/engine"
 	"github.com/fatal10110/acis_golang_bot/internal/geo/geotest"
-	"github.com/fatal10110/acis_golang_bot/internal/geo/location"
 )
 
 // fastScene is a hierarchy for TestRouteStraight: its graph, engine and

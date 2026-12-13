@@ -5,7 +5,7 @@ import (
 	"slices"
 	"sync"
 
-	"github.com/fatal10110/acis_golang_bot/internal/geo/location"
+	"github.com/fatal10110/acis_golang/shared/model/location"
 	"github.com/fatal10110/acis_golang_bot/internal/nav"
 )
 

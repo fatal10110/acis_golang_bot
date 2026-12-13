@@ -15,10 +15,10 @@ import (
 	"net"
 	"testing"
 
-	commoncrypt "github.com/fatal10110/acis_golang_bot/internal/commons/crypt"
-	"github.com/fatal10110/acis_golang_bot/internal/commons/wire"
-	gamecipher "github.com/fatal10110/acis_golang_bot/internal/gameserver/network/cipher"
-	logincrypt "github.com/fatal10110/acis_golang_bot/internal/loginserver/crypt"
+	gamecipher "github.com/fatal10110/acis_golang/shared/cipher"
+	commoncrypt "github.com/fatal10110/acis_golang/shared/crypt"
+	logincrypt "github.com/fatal10110/acis_golang/shared/login/crypt"
+	"github.com/fatal10110/acis_golang/shared/wire"
 )
 
 // testStaticBootstrapKey is the login server's fixed first-packet Blowfish
@@ -151,7 +151,7 @@ type fakeServer struct {
 }
 
 func newFakeServer(conn net.Conn) *fakeServer {
-	return &fakeServer{conn: conn, frames: wire.NewFrameReader(conn)}
+	return &fakeServer{conn: conn, frames: wire.NewResumableFrameReader(conn)}
 }
 
 func (s *fakeServer) send(p []byte) error {

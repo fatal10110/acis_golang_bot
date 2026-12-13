@@ -1,6 +1,6 @@
 package botwire
 
-import "github.com/fatal10110/acis_golang_bot/internal/commons/wire"
+import "github.com/fatal10110/acis_golang/shared/wire"
 
 // HennaRow is one symbol of the draw window: its id, its dye, the dyes a
 // draw takes and the draw price.
