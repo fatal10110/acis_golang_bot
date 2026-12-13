@@ -2,6 +2,7 @@ package botclient_test
 
 import (
 	"testing"
+	"time"
 
 	"github.com/fatal10110/acis_golang_bot/internal/botclient"
 	"github.com/fatal10110/acis_golang_bot/internal/botwire"
@@ -61,4 +62,12 @@ func countFrames[P botwire.ClientPacket](frames []botwire.ClientPacket) int {
 		}
 	}
 	return n
+}
+
+// quiet fails the spec if the bot writes a frame within d.
+func (s *spec) quiet(d time.Duration) {
+	s.t.Helper()
+	if sent := s.played(d); len(sent) != 0 {
+		s.t.Fatalf("%d frames within %s, the first of rule %q: %x", len(sent), d, sent[0].Rule, sent[0].Frame)
+	}
 }
