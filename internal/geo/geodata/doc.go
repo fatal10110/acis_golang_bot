@@ -1,8 +1,7 @@
-// Package geodata finds, reads and caches the geodata region files the
-// server boots from: the geodata directory, the region list of
-// geoengine.properties, the L2OFF and L2J region file names, and the
-// memory-mapped region cache. The engine those regions are served by is the
-// server's shared one; this loader stays the bot's until the shared one can
-// open a cache without rebuilding it or reading it onto the heap
-// (fatal10110/acis_golang#5726).
+// Package geodata reads what tells the bot which geodata to open: the
+// region list and engine options of a copy of the server's
+// geoengine.properties, and the doors of doors.xml. The region files, the
+// memory-mapped region cache and the engine those regions are served by are
+// the server's shared module's; Open is its cache loader, with the bot's
+// advice on how to build the cache.
 package geodata

@@ -7,6 +7,7 @@ import (
 	"io"
 	"log/slog"
 
+	sharedgeodata "github.com/fatal10110/acis_golang/shared/geo/geodata"
 	"github.com/fatal10110/acis_golang_bot/internal/geo/geodata"
 )
 
@@ -42,7 +43,7 @@ func geopack(geodataDir, geoengine, out string, stdout, stderr io.Writer) error 
 		return fmt.Errorf("%s lists no regions", geoengine)
 	}
 	log := slog.New(slog.NewTextHandler(stderr, nil))
-	stats, err := geodata.WriteCache(out, geodataDir, settings.GeoType, settings.Regions, log)
+	stats, err := sharedgeodata.WriteCache(out, geodataDir, settings.GeoType, settings.Regions, log)
 	if err != nil {
 		return err
 	}
