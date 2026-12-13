@@ -1,0 +1,54 @@
+# The file-to-feature map of the crossings analyzer (crossings_test.go,
+# docs/composition.md section 8, ME1). A measurement's input: it enforces
+# nothing, and the design document of the new brain revises it once.
+#
+#   core <pattern>...             files of kept code (section 1, "What a
+#                                 rewrite would keep"): not a feature
+#   feature <name> <pattern>...   files of one feature; "kernel" is the loop
+#                                 and rules engine, left out of the cycles
+#   kept <Type>...                kept types declared outside the core files
+#
+# A pattern matches a file name (path.Match); the first line that matches
+# wins. A file no line matches belongs to the feature named by its name up to
+# the first "_", so a new file needs no entry here.
+
+core authority.go branch.go challengeholds.go character.go clan.go clock.go
+core combat_world.go dial*.go doc.go doortable.go events.go forwards.go game.go
+core gate.go groundclaims.go harness.go itemindex.go kits_*.go ledger.go
+core ledger_orders.go login.go marketboard*.go meter.go multisell_index.go
+core navmetrics.go navopen.go pacing.go party.go persona_parts.go pvp_wire.go
+core raiseclaims.go reader.go recorder.go session.go skilltable.go
+core spotregistry.go spotwater.go storemsg.go storeregistry.go supply.go
+core valuables_score.go world.go
+
+# The present brain's own, which goes with it or is reused as code.
+feature kernel alarm.go brain.go build.go escape.go holds.go rules.go
+
+# Files of one stem that the first "_" does not group.
+feature clan clanmember.go
+feature command mailbox.go
+feature craft craftboard.go craftorder.go crafter*.go
+feature crystal crystallize.go
+feature death deathbreaker.go deathlog.go deathpenalty.go deathtrail.go
+feature demand demandhunt.go demandparty.go
+feature dyes henna.go
+feature party partycall.go partyclaim.go partyfare.go partyhunt.go partylead.go
+feature party partyloot.go partymatch.go partyplayers.go partyslot.go
+feature party partyspot.go partystrand.go partytravel.go
+feature shop budget.go
+feature shots shotore.go
+feature spots spot_value.go spotpoints.go spots*.go
+feature store store*.go
+feature walker water_escape.go
+feature weight overweight.go weightpenalty.go weightstash.go
+
+# The registries and configuration types declared beside brain methods.
+kept Sender BrainConfig
+kept Persona Hold Action actionKind
+kept Role Thresholds StepTarget Step MeleePolicy Toggle ClassKit RolePart
+kept RaceProfile ArmorGrant Build
+kept PartyClaims partyClaim CraftBoard clanBoard AdBoard OutcomeQueue Outcome
+kept TravelMap gatekeeper destination Nav
+# What Bot's methods hand in and out of the brain.
+kept Status statusBoard Command mail botLink Inspection inspectState
+kept decodeError decodeSkipped BurstSkips
