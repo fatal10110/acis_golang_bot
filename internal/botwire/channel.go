@@ -1,6 +1,6 @@
 package botwire
 
-import "github.com/fatal10110/acis_golang_bot/internal/commons/wire"
+import "github.com/fatal10110/acis_golang/shared/wire"
 
 // Command channel packets (internal/gameserver/network/serverpackets/
 // party.go and usercommand.go, clientpackets/party.go). The uint16 server

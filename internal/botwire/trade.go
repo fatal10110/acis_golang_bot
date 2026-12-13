@@ -1,6 +1,6 @@
 package botwire
 
-import "github.com/fatal10110/acis_golang_bot/internal/commons/wire"
+import "github.com/fatal10110/acis_golang/shared/wire"
 
 // SendTradeRequest asks the bot to trade with the player SenderID.
 type SendTradeRequest struct{ SenderID int32 }

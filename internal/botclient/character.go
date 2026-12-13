@@ -8,8 +8,8 @@ import (
 
 	"github.com/fatal10110/acis_golang_bot/internal/botwire"
 
+	"github.com/fatal10110/acis_golang/shared/wire"
 	"github.com/fatal10110/acis_golang_bot/internal/botnames"
-	"github.com/fatal10110/acis_golang_bot/internal/commons/wire"
 )
 
 // MaxNameCandidates bounds the creations EnterGame tries on one connection:

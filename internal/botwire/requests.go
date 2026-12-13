@@ -1,6 +1,6 @@
 package botwire
 
-import "github.com/fatal10110/acis_golang_bot/internal/commons/wire"
+import "github.com/fatal10110/acis_golang/shared/wire"
 
 // Values the in-world client packets carry (the server's
 // internal/gameserver/network/client_loop.go and handler/chat/chat.go).

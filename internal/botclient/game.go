@@ -8,9 +8,9 @@ import (
 	"os"
 	"time"
 
+	gamecipher "github.com/fatal10110/acis_golang/shared/cipher"
+	"github.com/fatal10110/acis_golang/shared/wire"
 	"github.com/fatal10110/acis_golang_bot/internal/botwire"
-	"github.com/fatal10110/acis_golang_bot/internal/commons/wire"
-	gamecipher "github.com/fatal10110/acis_golang_bot/internal/gameserver/network/cipher"
 )
 
 // logoutRefusalGrace is how long Logout waits for LeaveWorld after an
@@ -75,7 +75,7 @@ func newGameConn(ctx context.Context, conn net.Conn, revision int32, timeout tim
 			conn.Close()
 		}
 	}()
-	g := &GameConn{conn: conn, frames: wire.NewFrameReader(conn), timeout: timeout, logoutGrace: logoutRefusalGrace}
+	g := &GameConn{conn: conn, frames: wire.NewResumableFrameReader(conn), timeout: timeout, logoutGrace: logoutRefusalGrace}
 	stop := context.AfterFunc(ctx, func() { _ = conn.SetDeadline(time.Unix(1, 0)) })
 	defer stop()
 	if err := g.handshake(ctx, revision); err != nil {

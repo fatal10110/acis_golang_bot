@@ -1,6 +1,6 @@
 package botwire
 
-import "github.com/fatal10110/acis_golang_bot/internal/commons/wire"
+import "github.com/fatal10110/acis_golang/shared/wire"
 
 // decodeExOlympiadUserInfo: uint8 side, object id, name, class id, then HP,
 // max HP, CP, max CP, each an int32 (FrameExOlympiadUserInfo).

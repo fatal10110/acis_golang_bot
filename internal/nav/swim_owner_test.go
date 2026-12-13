@@ -7,9 +7,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/fatal10110/acis_golang/shared/model/location"
 	"github.com/fatal10110/acis_golang_bot/internal/datapack"
 	"github.com/fatal10110/acis_golang_bot/internal/geo/geodata"
-	"github.com/fatal10110/acis_golang_bot/internal/geo/location"
 )
 
 // TestOwnerSwimSample counts the spot centres on a wet cell, which the spot

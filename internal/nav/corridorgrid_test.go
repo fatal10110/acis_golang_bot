@@ -6,10 +6,10 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/fatal10110/acis_golang_bot/internal/geo/block"
+	"github.com/fatal10110/acis_golang/shared/geo/block"
+	"github.com/fatal10110/acis_golang/shared/model/location"
 	"github.com/fatal10110/acis_golang_bot/internal/geo/engine"
 	"github.com/fatal10110/acis_golang_bot/internal/geo/geotest"
-	"github.com/fatal10110/acis_golang_bot/internal/geo/location"
 )
 
 // refCorridor is the corridor test written plainly on a map rebuilt per

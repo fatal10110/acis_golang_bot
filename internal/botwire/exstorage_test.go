@@ -5,7 +5,7 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/fatal10110/acis_golang_bot/internal/commons/wire"
+	"github.com/fatal10110/acis_golang/shared/wire"
 )
 
 // TestDecodeExStorageMaxCount: the frame laid out byte by byte as

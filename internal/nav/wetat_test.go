@@ -3,7 +3,7 @@ package nav
 import (
 	"testing"
 
-	"github.com/fatal10110/acis_golang_bot/internal/geo/location"
+	"github.com/fatal10110/acis_golang/shared/model/location"
 )
 
 // TestPlannerWetAt checks the wet test the spot registry drops spots by

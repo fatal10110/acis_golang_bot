@@ -8,10 +8,10 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/fatal10110/acis_golang_bot/internal/commons"
+	"github.com/fatal10110/acis_golang/shared/commons/textfmt"
+	"github.com/fatal10110/acis_golang/shared/model/location"
 	"github.com/fatal10110/acis_golang_bot/internal/geo/door"
 	"github.com/fatal10110/acis_golang_bot/internal/geo/engine"
-	"github.com/fatal10110/acis_golang_bot/internal/geo/location"
 )
 
 type doorFile struct {
@@ -49,7 +49,7 @@ func (e pointElement) point() (location.Point, error) {
 type literal32 int32
 
 func (l *literal32) UnmarshalXMLAttr(attr xml.Attr) error {
-	n, err := commons.DecodeInt32(attr.Value)
+	n, err := textfmt.DecodeInt32(attr.Value)
 	if err != nil {
 		return fmt.Errorf("%s: %w", attr.Name.Local, err)
 	}
@@ -107,7 +107,7 @@ func buildDoorTemplate(el doorElement) (*door.Template, error) {
 		if !ok {
 			continue
 		}
-		n, err := commons.DecodeInt32(raw)
+		n, err := textfmt.DecodeInt32(raw)
 		if err != nil {
 			return nil, fmt.Errorf("door position: %s: %w", key, err)
 		}

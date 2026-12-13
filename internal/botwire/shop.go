@@ -1,6 +1,6 @@
 package botwire
 
-import "github.com/fatal10110/acis_golang_bot/internal/commons/wire"
+import "github.com/fatal10110/acis_golang/shared/wire"
 
 // ShopItem is one row of a merchant's buy or sell window: what the
 // merchant sells at Price, or what the bot may sell it at Price each.

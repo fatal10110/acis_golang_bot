@@ -1,6 +1,6 @@
 package botwire
 
-import "github.com/fatal10110/acis_golang_bot/internal/commons/wire"
+import "github.com/fatal10110/acis_golang/shared/wire"
 
 // AskJoinPledge invites the bot into the clan named Clan, by the player
 // whose object id is RequesterID.

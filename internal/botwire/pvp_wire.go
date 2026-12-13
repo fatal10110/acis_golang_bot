@@ -1,6 +1,6 @@
 package botwire
 
-import "github.com/fatal10110/acis_golang_bot/internal/commons/wire"
+import "github.com/fatal10110/acis_golang/shared/wire"
 
 // decodeExDuelAskStart: requester name, int32 party flag.
 func decodeExDuelAskStart(r *wire.Reader) Event {

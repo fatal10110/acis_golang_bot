@@ -6,9 +6,9 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/fatal10110/acis_golang/shared/model/location"
 	"github.com/fatal10110/acis_golang_bot/internal/geo"
 	"github.com/fatal10110/acis_golang_bot/internal/geo/geotest"
-	"github.com/fatal10110/acis_golang_bot/internal/geo/location"
 )
 
 // lake is a water box over the whole squares of region-local cells x0..x1,

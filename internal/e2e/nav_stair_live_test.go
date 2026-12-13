@@ -6,9 +6,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/fatal10110/acis_golang/shared/model/location"
 	"github.com/fatal10110/acis_golang_bot/internal/botclient"
 	"github.com/fatal10110/acis_golang_bot/internal/geo/engine"
-	"github.com/fatal10110/acis_golang_bot/internal/geo/location"
 )
 
 // The stair of TestLiveNavStair, in the Dark Elf village, a starting town

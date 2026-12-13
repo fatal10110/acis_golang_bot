@@ -287,7 +287,8 @@ into memory):
    is shared (the server's `SetRegion` rule). After that every bot reads them without locks.
 
 **What is copied.** About 4.5k non-test lines from `geo/{block,reader,geodata,engine,dynamic}`,
-plus the small pieces they depend on, copied the same way:
+plus the small pieces they depend on, copied the same way. Since SH1 (#1139) `block`, `reader`,
+`model/location` and `model/geometry` are imported from the server's shared module instead:
 
 - `model/location`;
 - `model/door` (the door template);

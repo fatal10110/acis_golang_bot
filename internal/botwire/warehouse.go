@@ -1,6 +1,6 @@
 package botwire
 
-import "github.com/fatal10110/acis_golang_bot/internal/commons/wire"
+import "github.com/fatal10110/acis_golang/shared/wire"
 
 // WarehouseItem is one row of a warehouse list: a carried item a deposit
 // may move, or an item the warehouse holds.

@@ -6,11 +6,11 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/fatal10110/acis_golang/shared/geo/block"
+	"github.com/fatal10110/acis_golang/shared/model/location"
 	"github.com/fatal10110/acis_golang_bot/internal/geo"
-	"github.com/fatal10110/acis_golang_bot/internal/geo/block"
 	"github.com/fatal10110/acis_golang_bot/internal/geo/engine"
 	"github.com/fatal10110/acis_golang_bot/internal/geo/geodata"
-	"github.com/fatal10110/acis_golang_bot/internal/geo/location"
 )
 
 // Kind names a kind of site Curate looks for.

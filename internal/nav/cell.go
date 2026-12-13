@@ -1,9 +1,9 @@
 package nav
 
 import (
-	"github.com/fatal10110/acis_golang_bot/internal/geo/block"
+	"github.com/fatal10110/acis_golang/shared/geo/block"
+	"github.com/fatal10110/acis_golang/shared/model/location"
 	"github.com/fatal10110/acis_golang_bot/internal/geo/engine"
-	"github.com/fatal10110/acis_golang_bot/internal/geo/location"
 )
 
 // Cell is one node of the cell graph: a geodata cell and the layer whose

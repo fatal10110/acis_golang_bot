@@ -64,6 +64,10 @@ go -C <worktree> test ./<package> -run '^$' -fuzz '^<FuzzTarget>$' -fuzztime 60s
 
 A new decoder joins its package's fuzz target with a well-formed seed.
 
+The frame reader and the crypt are the server's shared module, whose tests `./...` does not run. A
+change of its pin in `go.mod` also runs them: `go test` on its `wire`, `crypt`, `login/crypt` and
+`cipher` packages, by import path.
+
 ## Documentation and agent configuration
 
 When only Markdown, JSON, YAML or agent configuration changes, the Go gates are not required.

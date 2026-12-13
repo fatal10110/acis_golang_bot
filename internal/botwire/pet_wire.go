@@ -3,7 +3,7 @@ package botwire
 import (
 	"time"
 
-	"github.com/fatal10110/acis_golang_bot/internal/commons/wire"
+	"github.com/fatal10110/acis_golang/shared/wire"
 )
 
 // The summon types the pet packets carry (model/actor/summon

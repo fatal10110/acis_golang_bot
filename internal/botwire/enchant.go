@@ -1,6 +1,6 @@
 package botwire
 
-import "github.com/fatal10110/acis_golang_bot/internal/commons/wire"
+import "github.com/fatal10110/acis_golang/shared/wire"
 
 // ChooseInventoryItem asks the client to pick the item to enchant with the
 // scroll it used: the scroll's template id, not its object id

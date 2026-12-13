@@ -6,9 +6,9 @@ import (
 	"net"
 	"strconv"
 
-	commoncrypt "github.com/fatal10110/acis_golang_bot/internal/commons/crypt"
-	"github.com/fatal10110/acis_golang_bot/internal/commons/wire"
-	logincrypt "github.com/fatal10110/acis_golang_bot/internal/loginserver/crypt"
+	commoncrypt "github.com/fatal10110/acis_golang/shared/crypt"
+	logincrypt "github.com/fatal10110/acis_golang/shared/login/crypt"
+	"github.com/fatal10110/acis_golang/shared/wire"
 )
 
 // The login server's packets (internal/loginserver/network): what the login

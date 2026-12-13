@@ -4,11 +4,11 @@ import (
 	"errors"
 	"fmt"
 
+	"github.com/fatal10110/acis_golang/shared/geo/block"
+	"github.com/fatal10110/acis_golang/shared/model/geometry"
+	"github.com/fatal10110/acis_golang/shared/model/location"
 	"github.com/fatal10110/acis_golang_bot/internal/geo"
-	"github.com/fatal10110/acis_golang_bot/internal/geo/block"
 	"github.com/fatal10110/acis_golang_bot/internal/geo/door"
-	"github.com/fatal10110/acis_golang_bot/internal/geo/geometry"
-	"github.com/fatal10110/acis_golang_bot/internal/geo/location"
 )
 
 const (

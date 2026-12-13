@@ -1,7 +1,7 @@
 package botclient
 
 import (
-	"github.com/fatal10110/acis_golang_bot/internal/commons/wire"
+	"github.com/fatal10110/acis_golang/shared/wire"
 )
 
 // The builders below write each packet field by field in the server's

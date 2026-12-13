@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/fatal10110/acis_golang_bot/internal/commons/wire"
+	"github.com/fatal10110/acis_golang/shared/wire"
 )
 
 // The players of the join tests: joinFrom(i) is the join of player i.

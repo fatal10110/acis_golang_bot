@@ -1,6 +1,6 @@
 package botwire
 
-import "github.com/fatal10110/acis_golang_bot/internal/commons/wire"
+import "github.com/fatal10110/acis_golang/shared/wire"
 
 // Pages of the recipe book on the wire: RequestRecipeBookOpen,
 // RecipeBookItemList and RecipeItemMakeInfo name the dwarven page 0 and the

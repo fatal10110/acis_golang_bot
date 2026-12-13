@@ -8,11 +8,11 @@ import (
 	"testing"
 	"time"
 
+	"github.com/fatal10110/acis_golang/shared/geo/block"
+	"github.com/fatal10110/acis_golang/shared/model/location"
 	"github.com/fatal10110/acis_golang_bot/internal/datapack"
-	"github.com/fatal10110/acis_golang_bot/internal/geo/block"
 	"github.com/fatal10110/acis_golang_bot/internal/geo/engine"
 	"github.com/fatal10110/acis_golang_bot/internal/geo/geodata"
-	"github.com/fatal10110/acis_golang_bot/internal/geo/location"
 )
 
 // ownerNav opens the owner's geodata cache and nav cache for the local

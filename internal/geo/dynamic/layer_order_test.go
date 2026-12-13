@@ -3,7 +3,7 @@ package dynamic
 import (
 	"testing"
 
-	"github.com/fatal10110/acis_golang_bot/internal/geo/block"
+	"github.com/fatal10110/acis_golang/shared/geo/block"
 )
 
 // multilayerWith returns a multilayer block whose cell (0, 0) holds layers,

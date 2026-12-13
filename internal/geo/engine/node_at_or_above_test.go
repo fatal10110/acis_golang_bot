@@ -5,7 +5,7 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/fatal10110/acis_golang_bot/internal/geo/block"
+	"github.com/fatal10110/acis_golang/shared/geo/block"
 )
 
 // nodeAtOrAboveCellsReference is NodeAtOrAbove as it was before #3273, over

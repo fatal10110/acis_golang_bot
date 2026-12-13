@@ -9,8 +9,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/fatal10110/acis_golang/shared/model/location"
 	"github.com/fatal10110/acis_golang_bot/internal/geo/door"
-	"github.com/fatal10110/acis_golang_bot/internal/geo/location"
 )
 
 const doorXML = `<?xml version="1.0" encoding="utf-8"?>
