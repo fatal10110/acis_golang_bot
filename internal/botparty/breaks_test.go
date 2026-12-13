@@ -12,9 +12,9 @@ func TestPlanSkipsIneligible(t *testing.T) {
 		want   int
 	}{
 		{"eligible", func(*Candidate) {}, 1},
-		{"merchant", func(c *Candidate) { c.Preset = "merchant" }, 0},
-		{"crafter", func(c *Candidate) { c.Preset = "crafter" }, 0},
-		{"town", func(c *Candidate) { c.Preset = "town" }, 0},
+		{"merchant", func(c *Candidate) { setPreset(c, "merchant") }, 0},
+		{"crafter", func(c *Candidate) { setPreset(c, "crafter") }, 0},
+		{"town", func(c *Candidate) { setPreset(c, "town") }, 0},
 		{"mode off", func(c *Candidate) { c.Mode = ModeOff }, 0},
 		{"standing order", func(c *Candidate) { c.Order = "stay" }, 0},
 		{"whispered", func(c *Candidate) { c.Whispered = true }, 0},
@@ -148,7 +148,7 @@ func TestPlanBreaks(t *testing.T) {
 			{change: mod("sup", func(c *Candidate) { c.Mode = ModeOff }), want: dropSup},
 		}},
 		{name: "member preset changed dropped", steps: []step{
-			{change: mod("sup", func(c *Candidate) { c.Preset = "town" }), want: dropSup},
+			{change: mod("sup", func(c *Candidate) { setPreset(c, "town") }), want: dropSup},
 		}},
 		{name: "member standing order dropped", steps: []step{
 			{change: mod("sup", func(c *Candidate) { c.Order = "follow Player" }), want: dropSup},

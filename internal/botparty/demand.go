@@ -124,12 +124,13 @@ func (c *Candidate) walks(npc int32, spot string) bool {
 // party's drop share stays whole.
 func hitter(c *Candidate, o *HuntOrder) bool { return c.Attacks && c.Level <= o.Level+HitGap }
 
-// receives reports c holding a sale route for an item of o: a workshop hunting it for its crafts
-// (HuntTargets: it collects the party's crafting loot, #1008), else a bot that sells it (Sells:
+// receives reports c holding a sale route for an item of o: a bot that receives by its hunt
+// targets (ReceivesByTargets: a workshop hunting it for its crafts, which collects the party's
+// crafting loot, #1008), else a bot that sells it (Sells:
 // before DH6 a recipe scroll a workshop wants, its scroll sale on).
 func receives(c *Candidate, o *HuntOrder) bool {
 	ids := c.Sells
-	if c.Preset == PresetWorkshop {
+	if c.ReceivesByTargets {
 		ids = c.HuntTargets
 	}
 	return slices.ContainsFunc(ids, func(id int32) bool { return slices.Contains(o.Items, id) })
@@ -139,7 +140,7 @@ func receives(c *Candidate, o *HuntOrder) bool {
 // buffer under restraint), or a workshop receiving o's items, which above Level + HitGap is
 // marked a non-hitter.
 func huntSeats(c *Candidate, o *HuntOrder) bool {
-	return !c.Attacks || c.Level <= o.Level+HitGap || c.Preset == PresetWorkshop && receives(c, o)
+	return !c.Attacks || c.Level <= o.Level+HitGap || c.ReceivesByTargets && receives(c, o)
 }
 
 // demandCooling reports a bot that joins no demand party yet: one ended on Hold under it.
@@ -207,7 +208,7 @@ func huntSpot(o *HuntOrder, cs []*Candidate) (OrderSpot, bool) {
 // first hitter that sells one (the leader first), else any member that does; "" for none.
 func receiver(o *HuntOrder, cs []*Candidate) string {
 	for _, want := range []func(*Candidate) bool{
-		func(c *Candidate) bool { return c.Preset == PresetWorkshop },
+		func(c *Candidate) bool { return c.ReceivesByTargets },
 		func(c *Candidate) bool { return hitter(c, o) },
 		func(*Candidate) bool { return true },
 	} {
@@ -377,7 +378,7 @@ func (pl *planner) formHunt(o *HuntOrder, free []*Candidate) bool {
 			take(func(c *Candidate) bool { return c.Spoils && hitter(c, o) && c.orderKill(o.NPC) > 0 })
 		}
 		for len(g.accounts) < size && take(func(c *Candidate) bool {
-			return hitter(c, o) && c.orderKill(o.NPC) > 0 || c.Preset == PresetWorkshop && receives(c, o)
+			return hitter(c, o) && c.orderKill(o.NPC) > 0 || c.ReceivesByTargets && receives(c, o)
 		}) {
 		}
 		cs := append([]*Candidate{d}, g.added...)

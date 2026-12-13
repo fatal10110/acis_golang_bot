@@ -54,7 +54,7 @@ func (pl *planner) fits(g *group, c *Candidate) bool {
 // it can leave for one (Candidate.NoWayOut, #1045): it would wait where that leader stands, its
 // party breaking on no spot, so a leader that farms or can take the carry trip takes it.
 func (pl *planner) joins(g *group, c *Candidate) bool {
-	if c.Preset == PresetWorkshop && g.pt != nil && !g.pt.Keepers {
+	if c.KeepersOnly && g.pt != nil && !g.pt.Keepers {
 		return false
 	}
 	if c.Stranded && (g.lead.Errand != "" || g.lead.NoWayOut) {
@@ -93,7 +93,7 @@ func (pl *planner) nearest(g *group, pool []*Candidate, used map[string]bool, wa
 		if used[c.Account] || !want(c) || !pl.fits(g, c) {
 			continue
 		}
-		r := rank{carries(g, c), spotDrops(g, c), c.Preset == PresetSupport, pl.p.Weights.Of(c), dist2(c.Position, g.lead.Position)}
+		r := rank{carries(g, c), spotDrops(g, c), c.PlaysSupport, pl.p.Weights.Of(c), dist2(c.Position, g.lead.Position)}
 		if best == nil || cmp.Or(compareBool(r.carried, bestR.carried), compareBool(r.spot, bestR.spot),
 			cmp.Compare(r.weight, bestR.weight), compareBool(r.support, bestR.support), cmp.Compare(bestR.d, r.d),
 			strings.Compare(best.Account, c.Account)) > 0 {
@@ -107,7 +107,7 @@ func (pl *planner) nearest(g *group, pool []*Candidate, used map[string]bool, wa
 // spoils (#1019): g is a live party, so its leader farms a spot; a new group picks its spot once
 // formed. Rule 0 stays joins': a workshop fits a Keepers party only.
 func spotDrops(g *group, c *Candidate) bool {
-	if g.pt == nil || c.Preset != PresetWorkshop {
+	if g.pt == nil || !c.ReceivesByTargets {
 		return false
 	}
 	return slices.ContainsFunc(c.HuntTargets, func(t int32) bool {
@@ -121,7 +121,7 @@ func spotDrops(g *group, c *Candidate) bool {
 func (pl *planner) spotHeld(fillers []*group, free []*Candidate, size int, want func(*group, *Candidate) bool) map[string]bool {
 	var held map[string]bool
 	for _, c := range free {
-		if c.Preset != PresetWorkshop || len(c.HuntTargets) == 0 {
+		if !c.ReceivesByTargets || len(c.HuntTargets) == 0 {
 			continue
 		}
 		if slices.ContainsFunc(fillers, func(g *group) bool {
@@ -209,7 +209,7 @@ func (pl *planner) group() {
 		damage[d.Account] = true
 	}
 	wants := func(g *group, c *Candidate) bool {
-		return carries(g, c) || c.Preset == PresetSupport || damage[c.Account]
+		return carries(g, c) || c.PlaysSupport || damage[c.Account]
 	}
 	held := pl.spotHeld(fillers, free, size, wants)
 	// A group whose leader farms a spot takes a stranded candidate first (#1045): it carries it
@@ -268,7 +268,7 @@ func (pl *planner) group() {
 				ID:          pl.st.NextID,
 				Leader:      Member{Account: g.lead.Account, Character: g.lead.Character},
 				Members:     members(g.added),
-				Keepers:     g.lead.Preset == PresetWorkshop || slices.ContainsFunc(g.added, func(c *Candidate) bool { return c.Preset == PresetWorkshop }),
+				Keepers:     g.lead.KeepersOnly || slices.ContainsFunc(g.added, func(c *Candidate) bool { return c.KeepersOnly }),
 				FormedAt:    pl.now,
 				Since:       pl.now,
 				GoneSince:   map[string]time.Time{},
@@ -349,7 +349,7 @@ func (pl *planner) pins() {
 	for i := range pl.cands {
 		c := &pl.cands[i]
 		if j, ok := byGroup[c.Group]; ok && pinnable(c) {
-			if pt := &pl.st.Parties[j]; c.Preset == PresetWorkshop && !pt.Keepers && pt.Ordered[pt.Leader.Account] {
+			if pt := &pl.st.Parties[j]; c.KeepersOnly && !pt.Keepers && pt.Ordered[pt.Leader.Account] {
 				// The live pin was formed by turn: a workshop joins none such (#1008).
 				continue
 			}
