@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/fatal10110/acis_golang_bot/internal/geo/engine"
+	"github.com/fatal10110/acis_golang/shared/geo/engine"
 )
 
 // TestLoadSettings pins the server's reading of geoengine.properties: a

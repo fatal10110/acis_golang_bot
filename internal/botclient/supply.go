@@ -5,8 +5,8 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/fatal10110/acis_golang/shared/geo"
 	"github.com/fatal10110/acis_golang_bot/internal/datapack"
-	"github.com/fatal10110/acis_golang_bot/internal/geo"
 )
 
 // SupplyConfig is what the supply ceiling of every priced template

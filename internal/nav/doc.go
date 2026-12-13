@@ -1,7 +1,7 @@
-// Package nav plans ground routes on the bot's own copy of the server's
-// geodata (docs/navigation.md, section 2).
+// Package nav plans ground routes on the server's geodata engine, from its
+// shared module (docs/navigation.md, section 2).
 //
-// Nodes are geodata cell layers. Edges are directed and follow the copied
+// Nodes are geodata cell layers. Edges are directed and follow the engine's
 // CanMove exactly: down any height, up at most block.CellIgnoreHeight, and a
 // diagonal only when both L-shaped detours are open. A route is a cell A*
 // search with a node budget, pulled into straight segments of at most

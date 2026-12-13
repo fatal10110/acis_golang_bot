@@ -183,7 +183,7 @@ coding agents alike, are in [`CLAUDE.md`](CLAUDE.md).
 | `internal/botclient/` | One bot: connections, login gate, brain, world model and all gameplay. |
 | `internal/botwire/` | Encoding and decoding of the game's packets. |
 | `internal/botregistry/`, `internal/botpanel/` | The control panel's bot registry, supervisor and web server. |
-| `internal/geo/`, `internal/nav/` | The map data engine and route planning. |
+| `internal/geo/`, `internal/nav/` | Map data loading (the engine is the server's shared module) and route planning. |
 | `internal/datapack/` | Readers for the server's XML game data. |
 | `internal/...` | Accounts, names, metrics, planners, encryption and the live test harness. |
 | `web/` | The control panel's web page (React, TypeScript). |

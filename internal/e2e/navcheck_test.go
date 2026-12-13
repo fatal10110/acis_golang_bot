@@ -9,11 +9,12 @@ import (
 	"testing"
 	"time"
 
+	"github.com/fatal10110/acis_golang/shared/geo/engine"
+	"github.com/fatal10110/acis_golang/shared/geo/walk"
 	"github.com/fatal10110/acis_golang/shared/model/location"
 	"github.com/fatal10110/acis_golang_bot/internal/botclient"
 	"github.com/fatal10110/acis_golang_bot/internal/botmetrics"
 	"github.com/fatal10110/acis_golang_bot/internal/botwire"
-	"github.com/fatal10110/acis_golang_bot/internal/geo/engine"
 )
 
 // The walker's step-chain timing (botclient walker.go navEmax and
@@ -170,7 +171,8 @@ func near2(a, b botclient.Point) int64 {
 // bot's geodata predicts it.
 func stepPredicted(e *engine.Engine, b blockedStop, speed float64) bool {
 	for _, d := range []time.Duration{cmp.Or(b.tick, navTick), navTick} {
-		if e.WalkSteps(toLocation(b.stop), toLocation(b.to), speed, speed, []time.Duration{d}).Blocked {
+		w, err := walk.Steps(e, toLocation(b.stop), toLocation(b.to), speed, speed, []time.Duration{d})
+		if err == nil && w.Blocked {
 			return true
 		}
 	}
@@ -178,7 +180,7 @@ func stepPredicted(e *engine.Engine, b blockedStop, speed float64) bool {
 }
 
 // stepVerdict sorts blocked stops as the step-chain check of
-// docs/navigation.md (Testing) asks: a stop WalkSteps predicts is
+// docs/navigation.md (Testing) asks: a stop the step chain predicts is
 // explained, so is one after a step longer than Emax on a segment that
 // fails the open-corridor test (a server stall, which only stretches that
 // need the exact check are exposed to; open corridors are immune to it);
@@ -187,11 +189,11 @@ func stepVerdict(stops []blockedStop, predicted, corridorOpen func(blockedStop) 
 	for _, b := range stops {
 		switch {
 		case predicted(b):
-			explained = append(explained, fmt.Sprintf("stop at %v on %v -> %v: WalkSteps predicts it (tick %v)", b.stop, b.from, b.to, b.tick))
+			explained = append(explained, fmt.Sprintf("stop at %v on %v -> %v: the step chain predicts it (tick %v)", b.stop, b.from, b.to, b.tick))
 		case b.tick > navEmax && !corridorOpen(b):
 			explained = append(explained, fmt.Sprintf("stop at %v on %v -> %v: a step of %v, longer than Emax, off an open corridor", b.stop, b.from, b.to, b.tick))
 		default:
-			bad = append(bad, fmt.Sprintf("stop at %v on %v -> %v after a step of %v: WalkSteps did not predict it", b.stop, b.from, b.to, b.tick))
+			bad = append(bad, fmt.Sprintf("stop at %v on %v -> %v after a step of %v: the step chain did not predict it", b.stop, b.from, b.to, b.tick))
 		}
 	}
 	return explained, bad

@@ -4,7 +4,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/fatal10110/acis_golang_bot/internal/geo/engine"
+	"github.com/fatal10110/acis_golang/shared/geo/engine"
 	"github.com/fatal10110/acis_golang_bot/internal/geo/geotest"
 )
 
@@ -25,7 +25,7 @@ func TestExactSamePointStep(t *testing.T) {
 	if !e.CanMove(a.X, a.Y, a.Z, b.X, b.Y, b.Z) {
 		t.Fatal("CanMove off the stacked cell fails")
 	}
-	if w := e.WalkSteps(a, b, 100, 100, []time.Duration{time.Millisecond}); !w.Blocked {
+	if w := chain(e, a, b, 100, []time.Duration{time.Millisecond}); !w.Blocked {
 		t.Fatalf("a 1 ms first update = %+v, want blocked", w)
 	}
 	if p.StepChainOK(a, b) {

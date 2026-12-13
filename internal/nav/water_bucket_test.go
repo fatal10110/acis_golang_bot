@@ -4,9 +4,9 @@ import (
 	"math/rand/v2"
 	"testing"
 
+	"github.com/fatal10110/acis_golang/shared/geo"
 	"github.com/fatal10110/acis_golang/shared/geo/block"
-	"github.com/fatal10110/acis_golang_bot/internal/geo"
-	"github.com/fatal10110/acis_golang_bot/internal/geo/engine"
+	"github.com/fatal10110/acis_golang/shared/geo/engine"
 )
 
 // TestWaterBucketsMatchScan checks the bucket index against a scan of every

@@ -9,9 +9,10 @@ import (
 	"time"
 
 	"github.com/fatal10110/acis_golang/shared/geo/block"
+	"github.com/fatal10110/acis_golang/shared/geo/engine"
 	"github.com/fatal10110/acis_golang/shared/geo/reader"
+	"github.com/fatal10110/acis_golang/shared/geo/walk"
 	"github.com/fatal10110/acis_golang/shared/model/location"
-	"github.com/fatal10110/acis_golang_bot/internal/geo/engine"
 	"github.com/fatal10110/acis_golang_bot/internal/geo/geotest"
 )
 
@@ -125,10 +126,20 @@ func floor(e *engine.Engine, l location.Location) location.Location {
 	return l
 }
 
-// walkSteps runs n random update sequences of the copied step chain from a
+// chain runs the server's step chain of a walk from a to b at one speed, the
+// start speed included, one position update for each duration.
+func chain(e *engine.Engine, a, b location.Location, speed float64, durations []time.Duration) walk.Outcome {
+	w, err := walk.Steps(e, a, b, speed, speed, durations)
+	if err != nil {
+		panic(err) // a test walk at a speed no move can have
+	}
+	return w
+}
+
+// walkSteps runs n random update sequences of the server's step chain from a
 // to b, every step at most lmax long (the first one too), and reports the
 // first one that is blocked or does not arrive.
-func walkSteps(e *engine.Engine, rng *rand.Rand, a, b location.Location, lmax float64, n int) (engine.Walk, bool) {
+func walkSteps(e *engine.Engine, rng *rand.Rand, a, b location.Location, lmax float64, n int) (walk.Outcome, bool) {
 	speed := lmax * 10 // per second: a 100 ms update covers lmax
 	dist := hypot(b.X-a.X, b.Y-a.Y)
 	steps := int(dist) + 8 // a 1 ms update covers lmax/100; long enough in practice
@@ -137,18 +148,18 @@ func walkSteps(e *engine.Engine, rng *rand.Rand, a, b location.Location, lmax fl
 		for i := range durations {
 			durations[i] = time.Duration(1+rng.IntN(100)) * time.Millisecond
 		}
-		w := e.WalkSteps(a, b, speed, speed, durations)
+		w := chain(e, a, b, speed, durations)
 		if w.Blocked || !w.Reached {
 			return w, false
 		}
 	}
-	return engine.Walk{}, true
+	return walk.Outcome{}, true
 }
 
-// walkFirst runs n random update sequences of the copied step chain from a
+// walkFirst runs n random update sequences of the server's step chain from a
 // to b whose first step is first units long, every later one at most lmax,
 // and reports the first one that is blocked or does not arrive.
-func walkFirst(e *engine.Engine, rng *rand.Rand, a, b location.Location, lmax, first float64, n int) (engine.Walk, bool) {
+func walkFirst(e *engine.Engine, rng *rand.Rand, a, b location.Location, lmax, first float64, n int) (walk.Outcome, bool) {
 	speed := lmax * 10
 	steps := int(hypot(b.X-a.X, b.Y-a.Y)) + 8
 	durations := make([]time.Duration, steps*100/int(max(lmax, 1))+16)
@@ -157,10 +168,10 @@ func walkFirst(e *engine.Engine, rng *rand.Rand, a, b location.Location, lmax, f
 		for i := range durations[1:] {
 			durations[i+1] = time.Duration(1+rng.IntN(100)) * time.Millisecond
 		}
-		w := e.WalkSteps(a, b, speed, speed, durations)
+		w := chain(e, a, b, speed, durations)
 		if w.Blocked || !w.Reached {
 			return w, false
 		}
 	}
-	return engine.Walk{}, true
+	return walk.Outcome{}, true
 }

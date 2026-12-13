@@ -13,7 +13,7 @@ import (
 // climb the stair 0, 40, 80, while a step long enough to cross the 40 cell
 // lands on the 20 layer and is blocked. With the measured Lmax no step is
 // that long, and the exact check passes; with a longer Lmax (a step of any
-// length up to it, the first included) it rejects, and the copied step
+// length up to it, the first included) it rejects, and the server's step
 // chain confirms a blocking sequence.
 func TestExactStair(t *testing.T) {
 	p := testPlanner(t)
@@ -41,7 +41,7 @@ func TestExactStair(t *testing.T) {
 	// From the last cell before the step, one 30-unit first update crosses
 	// the 40 cell into the layered one.
 	start := at(geotest.Point{CellX: 199, CellY: StairLow.CellY}, 0, 0, 0)
-	w := e.WalkSteps(start, b, 300, 300, []time.Duration{100 * time.Millisecond})
+	w := chain(e, start, b, 300, []time.Duration{100 * time.Millisecond})
 	if !w.Blocked {
 		t.Fatalf("a 30-unit first step = %+v, want blocked", w)
 	}
@@ -49,7 +49,7 @@ func TestExactStair(t *testing.T) {
 
 // TestStepChainAgreesWithWalkSteps runs random short segments around every
 // scene with an obstacle. A segment the check accepts must survive random
-// step sequences of the copied step chain; the run must also include
+// step sequences of the server's step chain; the run must also include
 // segments the corridor test rejects and the exact check accepts, and
 // segments the exact check rejects.
 func TestStepChainAgreesWithWalkSteps(t *testing.T) {

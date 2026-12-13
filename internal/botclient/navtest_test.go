@@ -12,9 +12,9 @@ import (
 	"time"
 
 	"github.com/fatal10110/acis_golang/shared/geo/block"
+	"github.com/fatal10110/acis_golang/shared/geo/engine"
 	"github.com/fatal10110/acis_golang/shared/geo/reader"
 	"github.com/fatal10110/acis_golang_bot/internal/botmetrics"
-	"github.com/fatal10110/acis_golang_bot/internal/geo/engine"
 	"github.com/fatal10110/acis_golang_bot/internal/geo/geotest"
 	"github.com/fatal10110/acis_golang_bot/internal/nav"
 )

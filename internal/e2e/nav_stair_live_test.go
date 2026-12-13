@@ -6,9 +6,10 @@ import (
 	"testing"
 	"time"
 
+	"github.com/fatal10110/acis_golang/shared/geo/engine"
+	"github.com/fatal10110/acis_golang/shared/geo/walk"
 	"github.com/fatal10110/acis_golang/shared/model/location"
 	"github.com/fatal10110/acis_golang_bot/internal/botclient"
-	"github.com/fatal10110/acis_golang_bot/internal/geo/engine"
 )
 
 // The stair of TestLiveNavStair, in the Dark Elf village, a starting town
@@ -43,7 +44,7 @@ const (
 // close (30 to 60 out, a persona default, D6) from stairFoot up the flight
 // to stairTop, then back down to stairFoot. The terrace is 232 above the
 // ground, so a bot standing on it climbed a stair; runWatched holds every
-// blocked stop of the walk to what WalkSteps predicts for the step the
+// blocked stop of the walk to what walk.Steps predicts for the step the
 // server took (the step chain, #243), and its desyncs to none.
 func TestLiveNavStair(t *testing.T) {
 	t.Parallel()
@@ -121,8 +122,12 @@ func stairOpen(e *engine.Engine, from, to botclient.Point) error {
 		for i := range steps {
 			steps[i] = step
 		}
-		if w := e.WalkSteps(a, z, speed, speed, steps); !w.Reached || w.Blocked {
-			return fmt.Errorf("the step chain from %v to %v in %v steps stops at %v after %d (blocked %v)", a, z, step, w.Stop, w.Steps, w.Blocked)
+		w, err := walk.Steps(e, a, z, speed, speed, steps)
+		if err != nil {
+			return fmt.Errorf("the step chain from %v to %v: %w", a, z, err)
+		}
+		if !w.Reached || w.Blocked {
+			return fmt.Errorf("the step chain from %v to %v in %v steps stops at %v after %d updates (blocked %v)", a, z, step, w.Stop, len(w.Points), w.Blocked)
 		}
 	}
 	return nil

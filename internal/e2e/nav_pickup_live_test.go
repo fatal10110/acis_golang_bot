@@ -9,9 +9,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/fatal10110/acis_golang/shared/geo/engine"
 	"github.com/fatal10110/acis_golang_bot/internal/botclient"
 	"github.com/fatal10110/acis_golang_bot/internal/datapack"
-	"github.com/fatal10110/acis_golang_bot/internal/geo/engine"
 )
 
 // The kill site of TestLiveNavPickUpObstacle, on Talking Island west of the
