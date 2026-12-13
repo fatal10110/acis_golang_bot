@@ -6,8 +6,9 @@ import (
 	"github.com/fatal10110/acis_golang_bot/internal/botmetrics"
 )
 
-// errandID names an errand that visits an NPC, or another player's store:
-// one of the states that hold an npcVisit.
+// errandID names an errand that gives up: one that visits an NPC or another
+// player's store (the states that hold an npcVisit), one that hands
+// something to another player in a trade, or the supply trip.
 type errandID uint8
 
 const (
@@ -23,6 +24,19 @@ const (
 	errandOlympiad
 	errandNewbie
 	errandMarket
+	// errandHandover, errandCraftHandover, errandScrollSale and
+	// errandItemSale run through the market board's hand-over (handover.go):
+	// a project's recipe scroll, crafting items, a scroll sale, a customer
+	// sale's item. Either side of one records under it.
+	errandHandover
+	errandCraftHandover
+	errandScrollSale
+	errandItemSale
+	errandFare
+	errandCraftGive
+	// errandSupply is the supply trip; the gatekeeper trip it may take is
+	// errandTrip.
+	errandSupply
 	errandCount
 )
 
@@ -39,6 +53,14 @@ var errandNames = [errandCount]string{
 	errandOlympiad:  "olympiad",
 	errandNewbie:    "newbie",
 	errandMarket:    "market",
+
+	errandHandover:      "handover",
+	errandCraftHandover: "crafthandover",
+	errandScrollSale:    "scrollsale",
+	errandItemSale:      "itemsale",
+	errandFare:          "fare",
+	errandCraftGive:     "craftgive",
+	errandSupply:        "supply",
 }
 
 func (e errandID) String() string { return errandNames[e] }
@@ -62,6 +84,12 @@ const (
 	// stepRequest: a teleport, a draw, a learn, a trade or an order went
 	// out, its answer awaited.
 	stepRequest
+	// stepPost: a post or a call of the bot's waits for another player, no
+	// request out.
+	stepPost
+	// stepClaim: the bot's claim of another's post waits for that player's
+	// trade.
+	stepClaim
 	stepCount
 )
 
@@ -73,6 +101,8 @@ var stepNames = [stepCount]string{
 	stepLink:    "link",
 	stepList:    "list",
 	stepRequest: "request",
+	stepPost:    "post",
+	stepClaim:   "claim",
 }
 
 func (s errandStep) String() string { return stepNames[s] }
@@ -95,7 +125,8 @@ const (
 	reasonLost
 	// reasonNoLink: the page has no link to go on by.
 	reasonNoLink
-	// reasonUnanswered: the server sent no answer in time.
+	// reasonUnanswered: no answer came in time, from the server or the other
+	// player.
 	reasonUnanswered
 	// reasonRefused: the server refused the request.
 	reasonRefused
@@ -110,6 +141,14 @@ const (
 	reasonTimeout
 	// reasonBypassCap: the visit sent its last allowed bypass.
 	reasonBypassCap
+	// reasonUnsettled: a hand-over ended without its trade settling; the
+	// server tells no cause (SendTradeDone carries success alone).
+	reasonUnsettled
+	// reasonNoPath: no way to a town: none on the travel map, or no
+	// gatekeeper trip there.
+	reasonNoPath
+	// reasonTries: the posts the errand allows are spent.
+	reasonTries
 	reasonCount
 )
 
@@ -128,6 +167,9 @@ var reasonNames = [reasonCount]string{
 	reasonFull:         "full",
 	reasonTimeout:      "timeout",
 	reasonBypassCap:    "bypass_cap",
+	reasonUnsettled:    "unsettled",
+	reasonNoPath:       "no_route",
+	reasonTries:        "tries",
 }
 
 func (r giveUpReason) String() string { return reasonNames[r] }

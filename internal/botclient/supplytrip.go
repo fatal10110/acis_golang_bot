@@ -247,6 +247,7 @@ func (b *Brain) walkHome(now time.Time) (Action, bool) {
 		at := b.world.Self.Position(now)
 		t := b.nearestTown(at)
 		if t == nil {
+			b.giveUp(errandSupply, stepStart, reasonNoPath, now)
 			v.end(now)
 			return Action{}, false
 		}
@@ -272,6 +273,9 @@ func (b *Brain) walkHome(now time.Time) (Action, bool) {
 	v.end(now)
 	if st == walkArrived {
 		b.townArrival()
+	} else {
+		// Unreachable, with no gatekeeper trip to take.
+		b.giveUp(errandSupply, stepWalk, reasonUnreachable, now)
 	}
 	return Action{}, false
 }
@@ -345,11 +349,21 @@ func (b *Brain) planTown(now time.Time) bool {
 func (b *Brain) gateHome(now time.Time) (Action, bool) {
 	v, tr := &b.supplyTrip, &b.trip
 	if !tr.v.active() && !b.planTown(now) {
+		b.giveUp(errandSupply, stepStart, reasonNoPath, now)
 		v.end(now)
 		return Action{}, false
 	}
+	// Read before ruleTravel: ending its trip resets the step.
+	sent := tr.step == tripGone
 	a, ok := b.ruleTravel(now)
 	if !ok && !tr.v.active() {
+		// The travel errand records its own give-up with the cause; this
+		// one is the supply trip it ends.
+		step, why := stepTalk, reasonNoPath
+		if sent {
+			step, why = stepRequest, reasonUnanswered
+		}
+		b.giveUp(errandSupply, step, why, now)
 		v.end(now)
 	}
 	return a, ok

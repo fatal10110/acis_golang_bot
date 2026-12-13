@@ -443,6 +443,11 @@ func (b *Brain) ruleCraftGive(now time.Time) (Action, bool) {
 		return Action{}, false
 	}
 	if !now.Before(c.until) {
+		step := stepWalk
+		if !c.sent.IsZero() {
+			step = stepRequest
+		}
+		b.giveUp(errandCraftGive, step, reasonTimeout, now)
 		b.craftGiveOver("timed out", true, now)
 		return Action{}, false
 	}
@@ -457,7 +462,7 @@ func (b *Brain) ruleCraftGive(now time.Time) (Action, bool) {
 		if now.Sub(c.sent) < tradeRequestTimeout {
 			return Action{}, true
 		}
-		b.craftGiveFailed("no answer", now)
+		b.craftGiveFailed("no answer", reasonUnanswered, now)
 		return Action{}, c.to != 0
 	case w.Self.InCombat:
 		return Action{}, false
@@ -477,6 +482,11 @@ func (b *Brain) ruleCraftGive(now time.Time) (Action, bool) {
 	case st == walkArrived && seen:
 		return tradeRequestAction(c.to), true
 	}
+	why := reasonUnreachable
+	if st == walkArrived {
+		why = reasonLost
+	}
+	b.giveUp(errandCraftGive, stepWalk, why, now)
 	b.craftGiveOver("the workshop out of sight", true, now)
 	return Action{}, false
 }
@@ -494,11 +504,12 @@ func (b *Brain) craftGiveLeft() map[int32]int32 {
 }
 
 // craftGiveFailed ends a request or a trade that did not hand the items
-// over at now: the next request follows while tries are left.
-func (b *Brain) craftGiveFailed(why string, now time.Time) {
+// over at now, for reason: the next request follows while tries are left.
+func (b *Brain) craftGiveFailed(why string, reason giveUpReason, now time.Time) {
 	c := &b.ploot
 	c.sent = time.Time{}
 	if c.tries >= craftGiveTries {
+		b.giveUp(errandCraftGive, stepRequest, reason, now)
 		b.craftGiveOver(why, true, now)
 	}
 }
@@ -548,13 +559,13 @@ func (b *Brain) craftGiveEvent(ev Event, now time.Time) {
 			return
 		}
 		if !e.Success {
-			b.craftGiveFailed("trade not settled", now)
+			b.craftGiveFailed("trade not settled", reasonUnsettled, now)
 			return
 		}
 		b.craftGiveOver("handed", false, now)
 	case SystemMessage:
 		if !b.world.Trade.Open() && tradeRequestRefusals[e.ID] {
-			b.craftGiveFailed("request refused", now)
+			b.craftGiveFailed("request refused", reasonRefused, now)
 		}
 	}
 }
@@ -700,8 +711,10 @@ func (b *Brain) craftAsideTick(now time.Time) {
 	case b.hand.rows != nil:
 		// Its board hand-over is live: the board's TTLs bound it.
 	case !now.Before(c.asideUntil):
+		b.giveUp(errandCraftHandover, stepPost, reasonTimeout, now)
 		b.craftAsideEnd("timed out")
 	case c.posts >= craftAsidePosts:
+		b.giveUp(errandCraftHandover, stepPost, reasonTries, now)
 		b.craftAsideEnd("posts spent")
 	}
 }
