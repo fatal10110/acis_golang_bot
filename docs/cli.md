@@ -323,6 +323,7 @@ cache. Each preset's role is set by [D21](decisions.md#d21-each-preset-plays-a-r
 | `town` | Spends 10-20 minutes in town running errands (shops, trainer, Newbie Helper, gatekeepers), then farms for 30-60 minutes. | [plan](plan.md) (M4), [D44](decisions.md#d44-town-bots-also-farm) |
 | `merchant` | Farms for loot and sells it in a private store. Sells rare finds by advertising on Trade and haggling by whisper. | [plan](plan.md) (M4), [valuables](valuables/README.md) |
 | `crafter` | A Dwarven Fighter that joins a player's clan, crafts from the clan warehouse and puts the products back. | [crafting](crafting.md) |
+| `workshop` | A Dwarven Fighter outside any clan: hunts, and in town crafts and sells from its workshop store. | [crafting](crafting.md) |
 | `pvp` | Farms between fights. Takes duels, fights flagged and karma players, visits arenas, joins clan wars and sieges. Never attacks innocent players unless enabled. | [pvp](pvp/README.md) |
 | `hunter` | The hunting core alone: claims a spot, fights, rests, loots, drinks potions, dies and restarts. No town errand, party or market. Not for a night at home (below). | [composition](composition.md) (FM4, NB10) |
 
