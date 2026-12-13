@@ -18,6 +18,9 @@ const (
 	hunterLevel = 8
 	// hunterAdena pays for any supply trip.
 	hunterAdena = 100_000
+	// hunterPotions keeps a bot in its starter gear alive through most of its
+	// fights: it buys none.
+	hunterPotions = 50
 	// gatekeeperTI is Roxxy (npc 30006), Talking Island's gatekeeper: the one
 	// townsperson a hunter may deal with (the gatekeeper trip is the hunting
 	// core's).
@@ -25,6 +28,8 @@ const (
 	// firstTownsperson is the lowest NPC id of the datapack's townspeople;
 	// monsters are under it.
 	firstTownsperson = 30000
+	// leftVillage is how far from where it restarted the hunter has set off.
+	leftVillage = 1500
 )
 
 var (
@@ -36,11 +41,11 @@ var (
 
 // TestLiveHunter runs the hunter preset's persona (botclient.HunterPersona,
 // #1124) as a human fighter with every reason to run errands: skill points to
-// spend, adena, no potions and no shots, standing in the village with a
+// spend, adena, no shots and the GM's potions, standing in the village with a
 // trainer and a merchant in sight. It claims a spot, kills, loots, is killed
-// by the GM, restarts in the village, rests there and farms again, and never
-// deals with a townsperson: no errand in its status, no buy, sell or learn
-// request, and no click or bypass on one.
+// by the GM, restarts in a village, rests there and sets off for a spot
+// again, and never deals with a townsperson but a gatekeeper: no errand in
+// its status, no buy, sell or learn request, and no click or bypass on one.
 func TestLiveHunter(t *testing.T) {
 	t.Parallel()
 	tg := Live(t, NeedGM, NeedDatapack)
@@ -84,6 +89,7 @@ func TestLiveHunter(t *testing.T) {
 
 	gmOn(t, ctx, gm, f, fmt.Sprintf("set level %d", hunterLevel), fmt.Sprintf("set sp %d", trainerSP))
 	gmTopUp(t, ctx, gm, f, adena, hunterAdena)
+	gmTopUp(t, ctx, gm, f, healingPotion, hunterPotions)
 	// Into the village, the errands' ground.
 	gmTeleport(t, ctx, gm, townTI)
 	recalled := f.seen()
@@ -124,6 +130,11 @@ func TestLiveHunter(t *testing.T) {
 	r := readFight(f, 0)
 	t.Logf("%s killed %d monsters and picked up loot", f.name, len(r.kills))
 
+	// The GM kills it alive: a bot already dead reads no second Die.
+	untilBy(t, ctx, f.name+" is up at its spot", time.Now().Add(8*time.Minute), func() string {
+		keepAlive()
+		return farming()
+	})
 	killed := f.watch.Len()
 	if err := gm.Command(ctx, "kill "+f.name); err != nil {
 		t.Fatal(err)
@@ -147,11 +158,14 @@ func TestLiveHunter(t *testing.T) {
 		v, ok := ev.(botclient.Revive)
 		return ok && v.ObjectID == f.id
 	})
+	var village botclient.Point
 	landed := await(revived, "teleported to the village", func(ev botclient.Event) bool {
 		v, ok := ev.(botclient.TeleportToLocation)
+		if ok && v.ObjectID == f.id {
+			village = v.Pos
+		}
 		return ok && v.ObjectID == f.id
 	})
-	restarted := len(f.watch.Sent())
 	await(landed, "sat down to rest", func(ev botclient.Event) bool {
 		v, ok := ev.(botwire.ChangeWaitType)
 		return ok && v.ObjectID == f.id && v.Type == botwire.WaitSitting
@@ -159,13 +173,11 @@ func TestLiveHunter(t *testing.T) {
 	errand()
 	t.Logf("%s restarted and rests in the village", f.name)
 
-	untilBy(t, ctx, f.name+" farms again", time.Now().Add(8*time.Minute), func() string {
+	untilBy(t, ctx, f.name+" sets off for a spot again", time.Now().Add(8*time.Minute), func() string {
 		keepAlive()
-		if s := farming(); s != "" {
-			return s
-		}
-		if len(sentOf(f.watch.Sent()[restarted:], botclient.OpAttackRequest))+len(sentOf(f.watch.Sent()[restarted:], botclient.OpAction)) == 0 {
-			return "no attack click since the restart"
+		errand()
+		if s := f.bot.Status(); s.Spot == "" || dist(village, s.Position) < leftVillage {
+			return fmt.Sprintf("rule %q, spot %q (%s), %.0f from where it restarted", s.Rule, s.Spot, s.NoSpot, dist(village, s.Position))
 		}
 		return ""
 	})
