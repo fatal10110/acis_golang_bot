@@ -9,9 +9,9 @@ import (
 	"strings"
 
 	"github.com/fatal10110/acis_golang/shared/commons/textfmt"
+	"github.com/fatal10110/acis_golang/shared/geo/engine"
+	"github.com/fatal10110/acis_golang/shared/model/door"
 	"github.com/fatal10110/acis_golang/shared/model/location"
-	"github.com/fatal10110/acis_golang_bot/internal/geo/door"
-	"github.com/fatal10110/acis_golang_bot/internal/geo/engine"
 )
 
 type doorFile struct {

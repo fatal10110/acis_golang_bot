@@ -5,8 +5,8 @@ import (
 	"encoding/hex"
 	"fmt"
 
+	"github.com/fatal10110/acis_golang/shared/geo/engine"
 	"github.com/fatal10110/acis_golang_bot/internal/geo/config"
-	"github.com/fatal10110/acis_golang_bot/internal/geo/engine"
 )
 
 // Settings is what a copy of the server's geoengine.properties gives the
@@ -25,7 +25,7 @@ func LoadSettings(path string) (Settings, error) {
 	if err != nil {
 		return Settings{}, err
 	}
-	opts, err := engine.OptionsFromProperties(props)
+	opts, err := engineOptions(props)
 	if err != nil {
 		return Settings{}, fmt.Errorf("geodata: %s: %w", path, err)
 	}
@@ -48,4 +48,19 @@ func RegionListHash(regions []Region) string {
 		fmt.Fprintf(h, "%d_%d\n", r.X, r.Y)
 	}
 	return hex.EncodeToString(h.Sum(nil))[:16]
+}
+
+// engineOptions reads the engine options of geoengine.properties over the
+// shipped defaults, as the server's geoconfig does: the shared engine takes
+// the option struct and leaves the properties file to its caller.
+func engineOptions(props *config.Properties) (engine.Options, error) {
+	options := engine.DefaultOptions()
+	var err error
+	if options.MaxObstacleHeight, err = props.Int("MaxObstacleHeight", options.MaxObstacleHeight); err != nil {
+		return engine.Options{}, err
+	}
+	if options.PartOfCharacterHeight, err = props.Int("PartOfCharacterHeight", options.PartOfCharacterHeight); err != nil {
+		return engine.Options{}, err
+	}
+	return options, nil
 }

@@ -93,7 +93,7 @@ func runFarmer(t *testing.T, ctx context.Context, tg *Target, account string, sp
 // failed test logs the bot's digest. Its walker must never desync from the server on its own
 // moves (docs/navigation.md, Testing): nav_desync_total stays 0, door
 // replans counted apart, nav_blocked_total at most 1 per 100 segments, and
-// every blocked stop is one the bot's step chain (WalkSteps) predicts or one
+// every blocked stop is one the bot's step chain (walk.Steps) predicts or one
 // after a step longer than Emax.
 func runWatched(t *testing.T, ctx context.Context, tg *Target, account string, setup botSetup) *farmer {
 	t.Helper()
