@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/fatal10110/acis_golang/shared/opcode"
 	"github.com/fatal10110/acis_golang_bot/internal/botclient"
 	"github.com/fatal10110/acis_golang_bot/internal/botwire"
 	"github.com/fatal10110/acis_golang_bot/internal/datapack"
@@ -109,7 +110,7 @@ func runTownBot(t *testing.T, ctx context.Context, tg *Target, account string, c
 }
 
 // opBypass is RequestBypassToServer's opcode: an NPC page's link.
-const opBypass = 0x21
+const opBypass = opcode.GameClientRequestBypassToServer
 
 // visits is f's NPC dealings in order, for a failed scenario: the clicks
 // and links it sent (an NPC as object/template, a ground item as

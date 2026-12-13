@@ -12,6 +12,7 @@ import (
 	"github.com/fatal10110/acis_golang/shared/geo/engine"
 	"github.com/fatal10110/acis_golang/shared/geo/walk"
 	"github.com/fatal10110/acis_golang/shared/model/location"
+	"github.com/fatal10110/acis_golang/shared/opcode"
 	"github.com/fatal10110/acis_golang_bot/internal/botclient"
 	"github.com/fatal10110/acis_golang_bot/internal/botmetrics"
 	"github.com/fatal10110/acis_golang_bot/internal/botwire"
@@ -29,10 +30,10 @@ const (
 // (the server's clientpackets): a ground click, a click on an object, an
 // attack and a skill.
 const (
-	opMoveBackwardToLocation = 0x01
-	opAction                 = 0x04
-	opAttackRequest          = 0x0a
-	opMagicSkillUse          = 0x2f
+	opMoveBackwardToLocation = opcode.GameClientMoveBackwardToLocation
+	opAction                 = opcode.GameClientAction
+	opAttackRequest          = opcode.GameClientAttackRequest
+	opMagicSkillUse          = opcode.GameClientRequestMagicSkillUse
 )
 
 // navVerdict checks one watched bot's walker counters against the e2e
