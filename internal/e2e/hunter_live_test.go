@@ -22,6 +22,9 @@ const (
 	// townsperson a hunter may deal with (the gatekeeper trip is the hunting
 	// core's).
 	gatekeeperTI = 30006
+	// firstTownsperson is the lowest NPC id of the datapack's townspeople;
+	// monsters are under it.
+	firstTownsperson = 30000
 )
 
 var (
@@ -154,7 +157,7 @@ func TestLiveHunter(t *testing.T) {
 		return ok && v.ObjectID == f.id && v.Type == botwire.WaitSitting
 	})
 	errand()
-	t.Logf("%s restarted and rests", f.name)
+	t.Logf("%s restarted and rests in the village", f.name)
 
 	untilBy(t, ctx, f.name+" farms again", time.Now().Add(8*time.Minute), func() string {
 		keepAlive()
@@ -171,7 +174,7 @@ func TestLiveHunter(t *testing.T) {
 	// townsperson but the gatekeeper clicked, and no bypass but its own.
 	townsfolk, gatekeepers := map[int32]int32{}, map[int32]bool{}
 	for _, s := range f.watch.Seen(0) {
-		if n, ok := s.Event.(botclient.NPCInfo); ok && !n.Attackable && !n.Summon {
+		if n, ok := s.Event.(botclient.NPCInfo); ok && !n.Summon && n.NPCID >= firstTownsperson {
 			if n.NPCID == gatekeeperTI {
 				gatekeepers[n.ObjectID] = true
 			} else {
