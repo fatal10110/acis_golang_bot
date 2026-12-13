@@ -238,25 +238,26 @@ the server engine:
 
 ```
 shared/geo         the server's shared module: stored form, Height/CanMove/CanSee, step chain
-                   (walk), doors overlay (dynamic), region readers
-internal/geo       the bot's cache loader (geodata), geoengine.properties and doors.xml readers,
-                   the parity query file, test scenes
+                   (walk), doors overlay (dynamic), region readers, region cache (geodata)
+internal/geo       geoengine.properties and doors.xml readers (geodata), the parity query file,
+                   test scenes
 internal/nav       pure planning on geo: snap, directed reachability, routes, stand points
 internal/botclient door table (process-wide), walker (one per bot, brain-owned)
                    consumers: spots, trips, follow, visits, combat approach, pick-up, idle, flee
 cmd/bots           geopack (geodata cache), navbuild (nav cache)
 ```
 
-### 1. Geodata: the server's engine over the bot's cache loader
+### 1. Geodata: the server's engine over the server's cache loader
 
 Since SH5 (#1143) the engine, the doors overlay, the door template and the step chain are the
 server's own packages, imported from its shared module (D62; fatal10110/acis_golang#5656):
 `geo/engine`, `geo/dynamic`, `geo/walk`, `model/door`, with `geo/block`, `geo/reader`,
-`model/location` and `model/geometry` since SH1 (#1139). One implementation answers both sides.
-What stays in `internal/geo` is the cache loader below, because the shared one cannot open a cache
-without rebuilding it or reading it onto the heap (fatal10110/acis_golang#5726), the
-`geoengine.properties` reader (the server kept its own), and the `doors.xml` reader (until SH4,
-#1142). The bot does not import `geo/pathfind`: it never relies on the server's pathfinder (D13).
+`model/location` and `model/geometry` since SH1 (#1139). The region cache below is the shared
+`geo/geodata` too (fatal10110/acis_golang#5726). One implementation answers both sides.
+What stays in `internal/geo` is the `geoengine.properties` reader (the server kept its own), the
+`doors.xml` reader (until SH4, #1142), and `geodata.Open`, which adds "run `bots geopack`" to the
+shared loader's refusal. The bot does not import `geo/pathfind`: it never relies on the server's
+pathfinder (D13).
 
 **How the server holds geodata, and the bot loads it** (owner condition: never load it whole
 into memory):
@@ -264,37 +265,35 @@ into memory):
 1. **Offline pack.** The server's `cmd/geopack` decodes the listed region files once
    (`geodata.WriteCache`) into one packed cache file, format `ACISGEO` version 2. This is a
    bit-packed stored form with per-block palettes and height residuals (`geo/block/region.go`),
-   protected by a CRC-32C and keyed by each source file's size and mtime (`cache.go:21-27`). The
-   bot gets `bots geopack -geodata DIR -geoengine FILE -out geodata.cache`, copied from that
-   command. A cache built by the server's `geopack` is accepted only when the bot's region files
-   carry the same sizes and mtimes; `rsync -a` keeps both.
-2. **Map at run time.** As the server's `-geodata-cache` does (`geodata.LoadRegionsCached`,
-   `openCache`, `cache_mmap.go`), the bot maps the cache file read-only (`MAP_PRIVATE`,
-   `PROT_READ`). `block.ParseRegion` builds each region as a view over the mapped bytes
-   (`viewRegion`), with no copy and no decode. After the open-time checks it advises random access
-   (`MADV_RANDOM`), so later queries fault in only the pages they touch. As on the server, the
-   region directory is needed at run time only to stat the source files the cache is keyed on;
-   none of them is read.
+   protected by a CRC-32C and keyed by each source file's size and mtime (`shared/geo/geodata`,
+   `cache.go`). The bot's `bots geopack -geodata DIR -geoengine FILE -out geodata.cache` calls the
+   same `WriteCache`. A cache built by the server's `geopack` is accepted only when the bot's
+   region files carry the same sizes and mtimes; `rsync -a` keeps both.
+2. **Map at run time.** The bot opens the cache with the shared `geodata.OpenCache`, which maps
+   the file read-only (`cache_mmap.go`, `cache_mmap_windows.go`). `block.ParseRegion` builds each
+   region as a view over the mapped bytes (`viewRegion`), with no copy and no decode. After the
+   open-time checks it advises random access (`MADV_RANDOM`, where the platform has it), so later
+   queries fault in only the pages they touch. As on the server, the region directory is needed at
+   run time only to stat the source files the cache is keyed on; none of them is read.
 3. **What is in memory.** The Go heap holds the engine and one small region header per region.
    Cell data stays in file-backed page-cache pages, which the kernel drops under memory pressure
    and reloads on the next touch. They are not anonymous memory, and `GOMEMLIMIT` never counts
    them. Like the server, the bot checks the CRC and validates each region when it opens the
    cache, which reads the file through once. Those pages are reclaimable and are not pinned.
-4. **No load-onto-heap mode.** The server falls back to decoding region files onto the heap when
-   it has no cache or on a platform without mmap (`LoadRegions`; `cache_read.go` for non-Unix).
-   The bot's loader has neither fallback:
-   - a missing or stale cache stops the walking personas at start with "run `bots geopack`";
-   - on Windows (release builds, #110) the mapping goes through `CreateFileMapping` and
-     `MapViewOfFile` (`golang.org/x/sys/windows`, read-only).
-
-   This is the one place the bot's loader differs from the server's. It changes only the platform
-   shim, never the format, the views or the queries.
+4. **No load-onto-heap mode.** The server's boot (`geodata.LoadRegionsCached`) rebuilds a stale
+   cache and falls back to decoding region files onto its heap (`LoadRegions`). The bot calls only
+   `OpenCache`, which never writes or decodes: a missing or stale cache stops the walking personas
+   at start with "run `bots geopack`". `OpenCache` maps the file on Linux, macOS, FreeBSD and
+   Windows (release builds, #110, through `CreateFileMapping` and `MapViewOfFile`); on any other
+   platform it reads the cache's bytes into memory (`cache_read.go`), still without decoding them.
+   The bot ships for Linux and Windows only.
 5. **One engine per process.** Its static regions are written only during load, before the engine
    is shared (the server's `SetRegion` rule). After that every bot reads them without locks.
 
 **What the bot uses from the module.**
 
 - readers for L2OFF (`*_conv.dat`, the shipped type) and L2J, used only by `bots geopack`;
+- the region cache: `WriteCache` (`bots geopack`) and `OpenCache`;
 - the stored form, `ParseRegion` and its validation;
 - the queries `Height`, `HeightNearest`, `NSWE`, `CanMove`, `CanMoveAround`, and
   `CanSee` / `CanSeeActor`, which archers and casters need to choose where to stand. The 32-bit
@@ -1527,9 +1526,9 @@ geodata is committed here, and CI never sees it.**
   - flat, complex and multilayer blocks.
 - **`geo` memory** (CI):
   - opening a packed fixture cache grows the heap (`runtime.MemStats.HeapAlloc`) by less than a
-    small fixed bound, far below the file's size;
-  - every region's data slices point into the mapped bytes, so nothing was copied;
-  - a missing or stale cache is an error, never a decode onto the heap.
+    small fixed bound, far below the file's size, so nothing was copied;
+  - a missing or stale cache is an error that names `bots geopack`, never a decode onto the heap
+    (the shared module's `TestOpenCacheRefuses` holds that a refused open writes nothing).
 - **`geo` codecs** (CI): each reader consumes exactly its input; the stored form round-trips.
 - **Parity with the server** (local, against the owner's geodata). The checks below run before
   each PR that touches `internal/geo`, and the PR body reports the result as a "Geodata parity

@@ -18,6 +18,24 @@ type Settings struct {
 	Options engine.Options
 }
 
+// ListedRegions returns the region tiles geoengine.properties enables, in tile
+// order: every in-range tile whose exact "X_Y" key is present, whatever its
+// value; a commented-out "#X_Y" line is no key and leaves the tile unlisted.
+func ListedRegions(props *config.Properties) []Region {
+	if props == nil {
+		return nil
+	}
+	var regions []Region
+	for x := engine.TileXMin; x <= engine.TileXMax; x++ {
+		for y := engine.TileYMin; y <= engine.TileYMax; y++ {
+			if _, ok := props.Lookup(fmt.Sprintf("%d_%d", x, y)); ok {
+				regions = append(regions, Region{X: x, Y: y})
+			}
+		}
+	}
+	return regions
+}
+
 // LoadSettings reads the geoengine.properties file at path as the server
 // does: the regions by ListedRegions, GeoDataType defaulting to L2OFF.
 func LoadSettings(path string) (Settings, error) {
