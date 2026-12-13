@@ -219,7 +219,7 @@ func (b *Brain) freshPull(id int32, now time.Time) bool {
 func (b *Brain) ruleSummon(now time.Time) (Action, bool) {
 	ref, s := b.summonReady, &b.world.Self
 	if ref == (datapack.SkillRef{}) || b.world.Servitor != nil || s.InCombat || len(b.attackers(now)) > 0 ||
-		now.Sub(b.upkeep.summonAt) < summonRetry || !b.castReady(ref.ID, now) {
+		now.Sub(b.upkeep.summonAt) < summonRetry || !b.castReady(ref.ID, now) || b.restWithheld(now) {
 		return Action{}, false
 	}
 	if sk := b.cfg.Travel.skills[ref]; int(s.MP) < sk.MPInitialConsume+sk.MPConsume {

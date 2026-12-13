@@ -282,6 +282,9 @@ type Brain struct {
 	resting   bool
 	restFor   restCause
 	restStand int
+	// stoodWithLeader is when the bot last left a rest to stand with its
+	// leader (leaderStands): no MP rest for restGap from then.
+	stoodWithLeader time.Time
 	// toggledAt is the last sit/stand toggle not yet confirmed.
 	toggledAt time.Time
 	// appearing is set from the bot's own loading-screen teleport until its

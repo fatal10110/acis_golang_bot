@@ -149,6 +149,12 @@ type Persona struct {
 	// RestPlainHit has a bot that wins at its spot with the plain hit alone
 	// take no MP rest (winsByPlainHit, FE2c), off unless set.
 	RestPlainHit bool
+	// RestWithParty has a bot party's rests wait on less (FE2d), off unless
+	// set: its leader takes no MP rest while the party is healthy
+	// (partyCarries), and a member stands when its leader stands, then takes
+	// no MP rest for RestGap; 0 or less is restGap.
+	RestWithParty bool
+	RestGap       time.Duration
 	// IdleChance is the chance per decision (0 to 1) of an idle drift (rule
 	// 10): a move within IdleRadius of where the bot arrived, a turn, an
 	// emote from Emotes (the server plays ids 2-13) or a sit.
@@ -1099,6 +1105,11 @@ type restCause uint8
 const (
 	restHP restCause = 1 << iota
 	restMP
+	// restKept marks a rest set outside rule 6: the leader standing ends none.
+	restKept
+	// restLeft is a rest the member left to stand with its leader: only HP
+	// under its sit level holds it from here.
+	restLeft
 )
 
 // ruleRest is rule 6: out of combat with HP or MP low, sit until the
@@ -1113,7 +1124,11 @@ const (
 // RestOnNeed stands from an MP rest it started itself at the MP its next
 // kills take (restLevels). One with RestPlainHit that wins with the plain
 // hit sits for no MP of its own (winsByPlainHit): it starts no MP rest,
-// and MP joins no rest it sits for HP alone.
+// and MP joins no rest it sits for HP alone. RestWithParty removes holds in a
+// bot party (rest_party.go): its leader takes no MP rest while the party is
+// healthy (partyCarries), and a member sitting with its HP and MP above their
+// sit levels stands once its leader is seen standing, then takes no MP rest
+// for restGap.
 func (b *Brain) ruleRest(now time.Time) (Action, bool) {
 	s, bd := &b.world.Self, b.build()
 	p := bd.Thresholds
@@ -1124,13 +1139,17 @@ func (b *Brain) ruleRest(now time.Time) (Action, bool) {
 	lowHP, lowMP := below(s.HP, s.MaxHP, p.SitHP), below(s.MP, s.MaxMP, sitMP)
 	// Judged only where low MP would start a rest or join one for HP: a rest
 	// for MP, or one another rule started (restFor 0), keeps its MP.
-	if lowMP && (!b.resting || b.restFor == restHP) && b.winsByPlainHit(&bd, now) {
+	if lowMP && (!b.resting || b.restFor == restHP) && (b.winsByPlainHit(&bd, now) || b.partyCarries(&bd, now)) {
+		lowMP = false
+	}
+	// A rest set outside rule 6 keeps its MP through the gap too.
+	if lowMP && (!b.resting || b.restFor != 0 && b.restFor&restKept == 0) && b.inRestGap(now) {
 		lowMP = false
 	}
 	if b.resting {
 		c := b.restFor
 		if c == 0 {
-			c = restHP | restMP
+			c = restHP | restMP | restKept
 		}
 		if lowHP {
 			c |= restHP
@@ -1141,7 +1160,11 @@ func (b *Brain) ruleRest(now time.Time) (Action, bool) {
 		b.restFor = c
 		hold := c&restHP != 0 && below(s.HP, s.MaxHP, p.StandHP) ||
 			c&restMP != 0 && below(s.MP, s.MaxMP, standMP)
-		if hold && (lowHP || lowMP || !b.leaderEngaged(now)) {
+		stay := hold && (lowHP || lowMP || !b.leaderEngaged(now))
+		if stay && !lowHP && !lowMP && c&restKept == 0 && b.leaderStands() {
+			b.restFor, b.stoodWithLeader, stay = restLeft, now, false
+		}
+		if stay {
 			if !s.Sitting && !s.Moving(now) {
 				return b.sitDown(now), true
 			}
