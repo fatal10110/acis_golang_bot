@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/fatal10110/acis_golang/shared/model/restart"
 	"github.com/fatal10110/acis_golang_bot/internal/charmodel"
 	"github.com/fatal10110/acis_golang_bot/internal/datapack"
 )
@@ -61,6 +62,9 @@ type TravelMap struct {
 	// regions maps each restart point's map tiles to the point's index
 	// (indexRegions): the restart region of a position (restartRegion).
 	regions map[datapack.MapTile]int
+	// restarts are the datapack's restart points and areas (restartTable):
+	// where a Scroll of Escape lands (Brain.escapeTown).
+	restarts restart.Table
 	// potions are the datapack's healing potions, best first
 	// (indexPotions): what WithItemIndex puts in a persona.
 	potions []int32
@@ -310,6 +314,7 @@ func NewTravelMap(dp *datapack.Datapack, supply SupplyConfig) *TravelMap {
 	m.luxuryGear = indexExchangeGear(m.multisells, m.gear, luxuryLists...)
 	m.supply = indexSupply(dp, m.spawns, supply)
 	m.regions = indexRegions(dp.RestartPoints)
+	m.restarts = restartTable(dp.RestartPoints, dp.RestartAreas)
 	m.bosses = make(map[int32]bool)
 	for id, n := range dp.NPCs {
 		if n.Type == npcTypeRaidBoss || n.Type == npcTypeGrandBoss {
