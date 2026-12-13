@@ -339,9 +339,9 @@ func runOrganizer(t *testing.T, bots []botregistry.OrganizedBot, policy botparty
 // Escape) then takes its sale trip, and the scroll sale hands the scroll
 // to the workshop, which learns recipe 20. The workshop stands in Gludio,
 // where the server's Scroll of Escape lands a bot at the Turek (its restart
-// region), though Gludin is nearer by distance and the bot plans its sale
-// from the nearer town (#1077): a Gludin workshop's want, under the Gludio
-// to Gludin fare, would never get the scroll.
+// region) and where the bot plans its sale from (#1077). It does not stand
+// in Gludin, the nearer town by distance: the Gludio gatekeeper's fare there
+// is over the scroll's want, so the sale trip would not go on to it.
 func TestLiveDemandParty(t *testing.T) {
 	t.Parallel()
 	tg := Live(t, NeedGM, NeedDatapack)

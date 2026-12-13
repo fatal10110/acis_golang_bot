@@ -135,7 +135,7 @@ server. The gaps are in data and spawns, not in code.
 | Weight penalty starts at 50 % of the limit (then 66.6 %, 80 %, 100 %). Regen is halved from 50 %, move speed from 66.6 %, and the character cannot move from 100 %. Attack speed does not change. | `model/actor/player/character_weight_penalty.go:48-52,80-99` |
 | Grade penalty: every worn piece above the Expertise (skill 239) level counts, arrows excepted. Each armor piece, a full armor twice, up to 4, slows move and cast speed by 16 % (0.84 per count) and costs 2 evasion; an over-grade weapon costs 20 accuracy. While it holds, skill 4267 is at level 1. A change sends the bot SkillList and EtcStatusUpdate; a weight band change sends UserInfo and EtcStatusUpdate. Another player's EtcStatusUpdate is broadcast too, so the bot reads the bands from the self-only frames. | `model/actor/player/character_grade_penalty.go:22-70`, `character_attack.go` (`moveSpeedFrom`), `network/live_player_events.go` (`GradePenaltyChanged`, `sendLiveWeightPenalty`) |
 | A UseItem whose item is still in reuse is dropped in silence. | `network/inventory.go` (`live.ItemDisabled`) |
-| SoE: a 20 s cast of skill 2013 (RECALL, not magic). Damage does not interrupt it. A move sent mid-cast is answered ActionFailed and **queued** to run when the cast ends. It lands at the nearest town. | `skills/2000-2099.xml:132-139`, `model/actor/cast/controller.go:919-924`, `network/movement.go:71-81`, `network/recall.go:14-30` |
+| SoE: a 20 s cast of skill 2013 (RECALL, not magic). Damage does not interrupt it. A move sent mid-cast is answered ActionFailed and **queued** to run when the cast ends. It lands in the town of the restart point the position resolves to (`restartDestination`), not always the nearest town. | `skills/2000-2099.xml:132-139`, `model/actor/cast/controller.go:919-924`, `network/movement.go:71-81`, `network/recall.go:14-30` |
 | Enchant is ported. It is safe below +3 (+4 for full-body armor). Every `<enchant>` entry in the item files has `val="0"`: the gain is a server formula keyed by stat, grade and weapon type (`applyEnchant`), and `<enchant>` only names the stats an enchant raises. Weapon scrolls come only from multisells; armor scrolls only from castle and clan hall stewards. | `enchant/service.go:45-88,558`, `skill/effect/mod.go:175-230`, `items/0200-0299.xml:2032-2033` |
 | Armor set skills, shield skills and +6 skills are applied on equip. | `skill/persistence.go:723-830` |
 | Item stats are `<for>` children: `<set stat="pAtk" val=.../>` on weapons, `<baseadd stat="pDef" val=.../>` on armor. | `items/0200-0299.xml:2010-2034`, `items/0300-0399.xml:1194-1206` |
@@ -811,6 +811,12 @@ grocer lists).
   landing on the way plans the next teleport at once; the last ends the trip, as the SoE landing
   does. With no such trip a town out of reach is walked to all the same, and one the walker
   cannot reach ends the trip.
+- **The town the trip starts from (#1077).** Every goal below is planned from the town the trip
+  starts in: with a SoE the town it lands in (`escapeTown`: the travel town by the places of the
+  restart point the server resolves there, a restart area's or the map tile's, redirected for a
+  banned race), without one the nearest town, which it walks to. A trip that turns to walking
+  plans its goal again. The siege and clan hall restart points are the server's own state: after
+  such a landing the trip goes on from where it landed.
 - **The gear goal's town (#880).** A trip the gear goal started (`causeGear`) whose goal another
   town sells goes on there by gatekeeper (`towardGoal`): the travel errand's trip search, its goal
   a landing within the town radius of that town, under the same pacing. The SoE landing short of

@@ -73,7 +73,7 @@ func (b *Brain) goalTown() (Point, bool) {
 // with karma, which takes no gatekeeper. sold reports whether a town sells it, false too with no
 // town at all.
 func (b *Brain) tripTown(sellers [][]Point) (town Point, fare int64, sold bool) {
-	near := b.nearestTown(b.world.Self.move.to)
+	near := b.tripStart()
 	switch {
 	case near == nil:
 		return Point{}, 0, false

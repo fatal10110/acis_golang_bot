@@ -252,7 +252,7 @@ func (b *Brain) buyTown(now time.Time) (Point, bool) {
 		return Point{}, false
 	}
 	e := posts[0]
-	if near := b.nearestTown(b.world.Self.move.to); near != nil {
+	if near := b.tripStart(); near != nil {
 		if t, ok := r.town(*near); ok && t == e.town {
 			return Point{}, true
 		}

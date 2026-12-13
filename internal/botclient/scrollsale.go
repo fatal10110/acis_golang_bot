@@ -162,7 +162,7 @@ func (b *Brain) saleTown(now time.Time) Point {
 	if b.itemSaleOn() {
 		items = b.saleItems()
 	}
-	near := b.nearestTown(b.world.Self.move.to)
+	near := b.tripStart()
 	if len(scrolls)+len(items) == 0 || near == nil {
 		return Point{}
 	}

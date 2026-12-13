@@ -566,8 +566,9 @@ workshop, a Scavenger, a fighter, a healer and the GM. The harness keeps at most
   the Scavenger the scroll; it marks its claim found, and the party ends `WhyDemandFound`. The
   Scavenger (adena for its fare and a Scroll of Escape) then takes its sale trip, and the scroll
   sale hands the scroll to the workshop, which learns recipe 20. This workshop stands in Gludio,
-  where the Scroll of Escape lands a bot at the Turek (its restart region); the bot plans its
-  sale from the town nearest by distance, Gludin, until #1077. The
+  where the Scroll of Escape lands a bot at the Turek (its restart region), and the bot plans its
+  sale from there (#1077). It cannot stand in Gludin, the nearest town: the Gludio gatekeeper's
+  fare there (7300) is over the scroll's want, so no sale trip would go. The
   fighter is left out: the forming rule does not need it, and `TestPlanDemandForms` covers a
   second hitter.
 - `TestLiveDemandScrollShots`: the GM, the workshop, the Scavenger and a customer wielding a

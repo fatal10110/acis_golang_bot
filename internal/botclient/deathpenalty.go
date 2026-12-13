@@ -112,7 +112,7 @@ func (b *Brain) penaltyTrip() bool {
 // trip walks to (walkHome), where its shop errand looks for one
 // (startShop).
 func (b *Brain) soldInTown(item int32) bool {
-	t := b.nearestTown(b.world.Self.move.to)
+	t := b.tripStart()
 	return t != nil && b.soldWithin(item, *t)
 }
 
