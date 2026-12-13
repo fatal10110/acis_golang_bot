@@ -5,8 +5,8 @@ package botclient
 // (network/privatestore.go setBuyStoreList), the deal messages of each
 // side (storeDealFrame) and an order's outcome (network/recipe.go
 // sendCraftNotices). The order messages carry the other side's name as
-// their text (SystemMessage.Text[0]); their item and price parameters are
-// dropped by the decoder. Messages the same flows send and the brain
+// their text (SystemMessage.Text[0]); no market rule reads their item and
+// price parameters (SystemMessage.Item and Number). Messages the same flows send and the brain
 // already names: msgNotEnoughMP (combat_rules.go), msgSlotsFull,
 // msgNotEnoughAdena and msgWeightLimit (warehouse.go),
 // msgCantAlterRecipeBook (an order to a crafter whose book is locked),

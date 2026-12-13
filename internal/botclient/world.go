@@ -66,6 +66,8 @@ type World struct {
 	Symbols Symbols
 	// Servitor is the bot's own servitor, nil for none (servitor_world.go).
 	Servitor *Servitor
+	// meter is the session's count (meter.go).
+	meter sessionMeter
 }
 
 // Symbols are the bot's dye symbols as the last HennaInfo told them: the
@@ -749,6 +751,7 @@ func buildWorld(self Self, evs []Event, now time.Time) *World {
 	for _, ev := range evs {
 		w.Apply(ev, now)
 	}
+	w.startMeter()
 	return w
 }
 
@@ -807,9 +810,11 @@ func (w *World) count(ev Event) {
 
 // Apply updates the model with one event received at now. Events the
 // model does not track (chat, system messages, ActionFailed, lifecycle) are
-// left to the brain and change nothing here.
+// left to the brain and change nothing here but the meter's count.
 func (w *World) Apply(ev Event, now time.Time) {
 	w.count(ev)
+	// Before the switch: a Die is a death only of a bot that was alive.
+	w.meterEvent(ev)
 	switch e := ev.(type) {
 	case UserInfo:
 		w.applyUserInfo(e, now)
