@@ -24,12 +24,12 @@ func TestLoadSettings(t *testing.T) {
 		{
 			name: "listed regions and options",
 			body: "GeoDataType = L2OFF\nMaxObstacleHeight = 40\nPartOfCharacterHeight = 80\n16_10 = false\n#16_11\n! 16_12\n26_25\n27_10\n",
-			want: Settings{GeoType: L2OFF, Regions: []Region{{16, 10}, {26, 25}}, Options: engine.Options{MaxObstacleHeight: 40, PartOfCharacterHeight: 80}},
+			want: Settings{GeoType: L2OFF, Regions: []Region{{X: 16, Y: 10}, {X: 26, Y: 25}}, Options: engine.Options{MaxObstacleHeight: 40, PartOfCharacterHeight: 80}},
 		},
 		{
 			name: "defaults",
 			body: "20_18\n",
-			want: Settings{GeoType: L2OFF, Regions: []Region{{20, 18}}, Options: engine.DefaultOptions()},
+			want: Settings{GeoType: L2OFF, Regions: []Region{{X: 20, Y: 18}}, Options: engine.DefaultOptions()},
 		},
 		{name: "unknown type", body: "GeoDataType = L2X\n", wantErr: "unknown GeoDataType"},
 		{name: "bad height", body: "MaxObstacleHeight = high\n", wantErr: "MaxObstacleHeight"},
@@ -58,14 +58,14 @@ func TestLoadSettings(t *testing.T) {
 }
 
 func TestRegionListHash(t *testing.T) {
-	a := RegionListHash([]Region{{16, 10}, {16, 11}})
+	a := RegionListHash([]Region{{X: 16, Y: 10}, {X: 16, Y: 11}})
 	if len(a) != 16 {
 		t.Fatalf("hash %q, want 16 hex digits", a)
 	}
-	if a == RegionListHash([]Region{{16, 10}}) || a == RegionListHash([]Region{{16, 11}, {16, 10}}) {
+	if a == RegionListHash([]Region{{X: 16, Y: 10}}) || a == RegionListHash([]Region{{X: 16, Y: 11}, {X: 16, Y: 10}}) {
 		t.Error("different region lists hash the same")
 	}
-	if a != RegionListHash([]Region{{16, 10}, {16, 11}}) {
+	if a != RegionListHash([]Region{{X: 16, Y: 10}, {X: 16, Y: 11}}) {
 		t.Error("the same region list hashes differently")
 	}
 }

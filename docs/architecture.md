@@ -83,7 +83,7 @@ The code lives under `internal/`, so other modules cannot import it. The command
 | `internal/datapack` | Reads what the bots need from the server's XML data: monsters, spawns, items, skills, classes, recipes, shops, teleports and zones. |
 | `internal/charmodel` | Predicts a character's stats and damage from its class, level, gear and skills, through the server's shared stat pipeline and formulas. Used to choose gear and judge fights. |
 | `internal/craftplan` | Plans what the clan crafter withdraws and crafts. Pure logic. |
-| `internal/geo/...` | The map cache loader and the server's map settings and door list. The engine that checks whether a character can walk from one point to another is the server's shared module. |
+| `internal/geo/...` | The server's map settings and door list, and the check queries against the server. The map cache loader and the engine that checks whether a character can walk from one point to another are the server's shared module. |
 | `internal/nav` | Builds the route hierarchy (`nav.cache`) and plans routes on it. |
 | `internal/mmap` | Maps a cache file into memory read-only. |
 
