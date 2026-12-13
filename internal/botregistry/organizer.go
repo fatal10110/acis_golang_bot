@@ -118,6 +118,7 @@ func partyCandidate(account, preset string, v botclient.Status, l *partyLink) bo
 		Order:       v.Order.String(),
 		Whispered:   v.Whispered,
 	}
+	partyTraits(&c)
 	if v.Town != nil {
 		t := partyPoint(*v.Town)
 		c.Town = &t
@@ -126,6 +127,15 @@ func partyCandidate(account, preset string, v botclient.Status, l *partyLink) bo
 		c.PaidTowns = append(c.PaidTowns, partyPoint(t))
 	}
 	return c
+}
+
+// partyTraits fills c's party traits from its preset's name (composition.md,
+// "TR1"). Every preset's persona has the party part, so each plays in one.
+func partyTraits(c *botparty.Candidate) {
+	support, workshop := c.Preset == botparty.PresetSupport, c.Preset == botparty.PresetWorkshop
+	c.PlaysParty = true
+	c.SeatsHealer, c.PlaysSupport = support, support
+	c.KeepersOnly, c.ReceivesByTargets = workshop, workshop
 }
 
 func partyPoint(p botclient.Point) botparty.Point {

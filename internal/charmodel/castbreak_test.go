@@ -12,7 +12,8 @@ func TestCastBreakOdds(t *testing.T) {
 	attacker := Fighter{Profile: Profile{PAtk: 200, PAtkSpd: 333}}
 	caster := Fighter{Profile: Profile{PDef: 100}, MEN: 39}
 	hit := CastBreakChance(hitDamage(attacker.Profile, Attack{}, caster.Profile), caster.MEN) / 100
-	interval := AttackInterval(attacker.Profile.PAtkSpd)
+	// 500000/333 = 1501 ms, a swing 2 x 750.
+	const interval = 1500 * time.Millisecond
 	tests := []struct {
 		name   string
 		window time.Duration

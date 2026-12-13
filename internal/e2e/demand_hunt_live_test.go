@@ -528,6 +528,7 @@ func replayDemand(p botparty.Policy, board *botclient.StoreRegistry, spots *botc
 			Leader: v.Leader, Members: v.Members, Spot: v.Spot, Stranded: v.Stranded, Errand: v.Errand, PartyCall: v.PartyCall,
 			Spoils: v.Spoils, Attacks: v.Attacks, SignsEvents: v.SignsEvents, EarnHour: v.EarnHour, Sells: v.Sells, Found: v.Found,
 			Slot: v.Party, Order: v.Order.String(), Whispered: v.Whispered, NewRun: true,
+			PlaysParty: true, SeatsHealer: presets[a] == botparty.PresetSupport, PlaysSupport: presets[a] == botparty.PresetSupport,
 		}
 		for _, k := range v.OrderKills {
 			c.OrderKills = append(c.OrderKills, botparty.OrderKill{NPC: k.NPC, Seconds: k.Seconds, Spots: k.Spots})

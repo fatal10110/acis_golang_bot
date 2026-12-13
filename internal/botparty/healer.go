@@ -40,7 +40,8 @@ func healerClass(classID, level int32) bool {
 	return false
 }
 
-// healer reports a Support candidate with the healer flag whose run knows its heal.
+// healer reports a candidate that seats as a healer (SeatsHealer), of a healer class, whose run
+// knows its heal.
 func (c *Candidate) healer() bool {
-	return c.Preset == PresetSupport && c.Heals && healerClass(c.ClassID, c.Level)
+	return c.SeatsHealer && c.Heals && healerClass(c.ClassID, c.Level)
 }

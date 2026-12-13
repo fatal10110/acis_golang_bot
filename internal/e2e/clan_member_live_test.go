@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/fatal10110/acis_golang/shared/opcode"
 	"github.com/fatal10110/acis_golang_bot/internal/botclient"
 	"github.com/fatal10110/acis_golang_bot/internal/datapack"
 )
@@ -35,8 +36,8 @@ const (
 	handOffLoad = 1
 	// Client packets of a warehouse visit (warehouse.go
 	// encodeWarehouseRequest); the keeper's lists open by opBypass.
-	opWHDeposit  byte = 0x31
-	opWHWithdraw byte = 0x32
+	opWHDeposit  byte = opcode.GameClientSendWarehouseDeposit
+	opWHWithdraw byte = opcode.GameClientSendWarehouseWithdraw
 	// msgNoRightClanWH and msgClanWHLevel refuse a clan warehouse open
 	// (network/clan_warehouse.go clanWarehouseBypass).
 	msgNoRightClanWH int32 = 709
