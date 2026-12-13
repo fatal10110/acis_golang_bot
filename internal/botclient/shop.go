@@ -231,6 +231,9 @@ type shopVisit struct {
 	// has not answered yet.
 	sellList *SellList
 	buyList  *BuyList
+	// sale is the rows of the last sale sent: the sale is answered once one
+	// of them left the inventory (saleTaken).
+	sale []sellRow
 	// asked counts the windows the visit asked for.
 	asked int
 	// nextAt is when the bot may start the next visit.
@@ -368,6 +371,7 @@ func (b *Brain) ruleShop(now time.Time) (Action, bool) {
 	}
 	if l := sh.sellList; l != nil {
 		if rows := b.sellRows(*l); len(rows) > 0 {
+			sh.sale = rows
 			return Action{kind: actSellItem, payload: botwire.EncodeRequestSellItem(l.ListID, rows), object: v.obj}, true
 		}
 		sh.sellList, sh.sell = nil, false
@@ -730,13 +734,27 @@ func (b *Brain) shopEvent(ev Event) {
 			sh.dropList()
 			sh.step, sh.v.waitUntil = shopIdle, time.Time{}
 		}
+		b.saleTaken()
 		b.booksArrived()
 	case InventoryUpdate:
-		if sh.step == shopSelling && slices.ContainsFunc(e.Changes, func(c ItemChange) bool { return c.Item.TemplateID == adenaID }) {
-			sh.sell, sh.step, sh.v.waitUntil = false, shopIdle, time.Time{}
-		}
+		b.saleTaken()
 		b.booksArrived()
 	}
+}
+
+// saleTaken ends the wait for a sale once one of its stacks is gone from the
+// inventory or holds less than the row sold. Adena does not tell: a sale may
+// pay none (the server pays half the reference price, rounded down), and it
+// adds what it pays only after taking the rows (inventory/sell.go Sell). The
+// server skips a row it will not take on its own, so one row is enough.
+func (b *Brain) saleTaken() {
+	sh := &b.shop
+	if sh.step != shopSelling || !slices.ContainsFunc(sh.sale, func(r sellRow) bool {
+		return b.world.Inventory.Items[r.Object].Count < r.Count
+	}) {
+		return
+	}
+	sh.sell, sh.step, sh.v.waitUntil = false, shopIdle, time.Time{}
 }
 
 // booksArrived moves the wanted spellbooks the bot now carries to held,
