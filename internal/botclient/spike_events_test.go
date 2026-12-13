@@ -325,14 +325,14 @@ var spikeHandlers = map[string]spikeHandler{
 	"buffLapse":    func(k *spike, r *spikeRecord) { k.b.buffLapseEvent(r.ev, r.now) },
 
 	// After it, between the template's.
-	"pet":       func(k *spike, r *spikeRecord) { k.b.petEvent(r.ev) },
-	"leader":    func(k *spike, r *spikeRecord) { k.b.leaderEvent(r.ev, r.now) },
-	"slotParty": func(k *spike, r *spikeRecord) { k.b.slotPartyEvent(r.ev, r.now) },
-	"spotJoin":  func(k *spike, r *spikeRecord) { k.b.spotJoinEvent(r.ev, r.inParty) },
+	"pet":        func(k *spike, r *spikeRecord) { k.b.petEvent(r.ev) },
+	"leader":     func(k *spike, r *spikeRecord) { k.b.leaderEvent(r.ev, r.now) },
+	"slotParty":  func(k *spike, r *spikeRecord) { k.b.slotPartyEvent(r.ev, r.now) },
+	"spotJoin":   func(k *spike, r *spikeRecord) { k.b.spotJoinEvent(r.ev, r.inParty) },
 	"partyClaim": func(k *spike, r *spikeRecord) { k.b.partyClaimEvent(r.ev) },
-	"invite": func(k *spike, r *spikeRecord) { k.b.inviteEvent(r.ev) },
-	"room":   func(k *spike, r *spikeRecord) { k.b.roomEvent(r.ev, r.now) },
-	"earn":   func(k *spike, r *spikeRecord) { k.b.earnEvent(r.ev, r.now) },
+	"invite":     func(k *spike, r *spikeRecord) { k.b.inviteEvent(r.ev) },
+	"room":       func(k *spike, r *spikeRecord) { k.b.roomEvent(r.ev, r.now) },
+	"earn":       func(k *spike, r *spikeRecord) { k.b.earnEvent(r.ev, r.now) },
 
 	// The two features of the spike, one handler each for all their kinds.
 	"spoil":  func(k *spike, r *spikeRecord) { k.b.spoilEvent(r.ev, r.now) },
