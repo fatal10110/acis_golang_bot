@@ -76,10 +76,21 @@ func (l *partyLink) order(b Orderable, o botparty.Order, log *slog.Logger) {
 	}
 }
 
-// partyCandidate is account's run of preset as the organizer reads it this
-// pass: its snapshot v and its record l. The registry pin and mode are the
-// caller's to add.
+// partyCandidate is partyCandidateOf with no hook: the traits go by the
+// preset's name.
 func partyCandidate(account, preset string, v botclient.Status, l *partyLink) botparty.Candidate {
+	return partyCandidateOf(nil, account, preset, v, l)
+}
+
+// partyCandidateOf is account's run of preset as the organizer reads it this
+// pass: its snapshot v, its record l and the party traits hook gives its
+// preset (Config.PresetTraits), those of the preset's name (namedTraits) with
+// a nil hook. The registry pin and mode are the caller's to add.
+func partyCandidateOf(hook func(preset string) Traits, account, preset string, v botclient.Status, l *partyLink) botparty.Candidate {
+	if hook == nil {
+		hook = namedTraits
+	}
+	t := hook(preset)
 	c := botparty.Candidate{
 		Account:   account,
 		Character: v.Character,
@@ -117,12 +128,13 @@ func partyCandidate(account, preset string, v botclient.Status, l *partyLink) bo
 		Sent:        l.sent,
 		Order:       v.Order.String(),
 		Whispered:   v.Whispered,
-	}
-	partyTraits(&c)
-	// The persona the run plays says whether it has the party, whatever its
-	// preset is named (composition.md, FM4).
-	if v.PartyOff {
-		c.PlaysParty = false
+		// The persona the run plays says whether it has the party, whatever
+		// its preset is (composition.md, FM4); the preset says the rest.
+		PlaysParty:        !v.PartyOff,
+		SeatsHealer:       t.SeatsHealer,
+		PlaysSupport:      t.PlaysSupport,
+		KeepersOnly:       t.KeepersOnly,
+		ReceivesByTargets: t.ReceivesByTargets,
 	}
 	if v.Town != nil {
 		t := partyPoint(*v.Town)
@@ -132,15 +144,6 @@ func partyCandidate(account, preset string, v botclient.Status, l *partyLink) bo
 		c.PaidTowns = append(c.PaidTowns, partyPoint(t))
 	}
 	return c
-}
-
-// partyTraits fills c's party traits from its preset's name (composition.md,
-// "TR1"). Every preset's persona has the party part, so each plays in one.
-func partyTraits(c *botparty.Candidate) {
-	support, workshop := c.Preset == botparty.PresetSupport, c.Preset == botparty.PresetWorkshop
-	c.PlaysParty = true
-	c.SeatsHealer, c.PlaysSupport = support, support
-	c.KeepersOnly, c.ReceivesByTargets = workshop, workshop
 }
 
 func partyPoint(p botclient.Point) botparty.Point {
@@ -226,6 +229,9 @@ type OrganizerConfig struct {
 	// Demand is where it reads the hunt orders it forms demand parties for
 	// (DH5); the zero source forms none.
 	Demand DemandSource
+	// PresetTraits gives a preset's party traits (Config.PresetTraits); nil
+	// takes those of the preset's name.
+	PresetTraits func(preset string) Traits
 }
 
 // Organizer is the bot party organizer of a fixed set of bots with no
@@ -300,7 +306,7 @@ func (o *Organizer) pass() {
 	for _, b := range o.cfg.Bots {
 		l := o.links[b.Account]
 		l.poll()
-		cands = append(cands, partyCandidate(b.Account, b.Preset, b.Bot.Status(), l))
+		cands = append(cands, partyCandidateOf(o.cfg.PresetTraits, b.Account, b.Preset, b.Bot.Status(), l))
 	}
 	o.state = planPass(o.state, cands, o.demand.read(o.cfg.Demand, o.cfg.Policy.Demand), o.cfg.Policy, o.cfg.Clock.Now(), o.cfg.Metrics, o.log, o.link)
 }
