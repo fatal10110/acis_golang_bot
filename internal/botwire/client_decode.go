@@ -205,6 +205,11 @@ func (ClientMultiSellChoose) IsClientPacket()         {}
 func (ClientRequestSiegeAttackerList) IsClientPacket() {}
 func (ClientRequestSiegeDefenderList) IsClientPacket() {}
 
+func (ClientRequestRecipeItemMakeSelf) IsClientPacket() {}
+
+// ClientRequestRecipeItemMakeSelf reads EncodeRequestRecipeItemMakeSelf.
+type ClientRequestRecipeItemMakeSelf struct{ RecipeID int32 }
+
 // DecodeClientPacket reads a client frame, opcode first. It consumes exactly
 // the whole frame: a short one, one with bytes left over and an opcode with
 // no decoder are errors.
@@ -312,6 +317,8 @@ func readClientPacket(r *wire.Reader, op byte) ClientPacket {
 		return ClientRequestSiegeAttackerList{CastleID: r.ReadInt32()}
 	case OpGameRequestSiegeDefenderList:
 		return ClientRequestSiegeDefenderList{CastleID: r.ReadInt32()}
+	case OpGameRequestRecipeItemMakeSelf:
+		return ClientRequestRecipeItemMakeSelf{RecipeID: r.ReadInt32()}
 	}
 	return nil
 }
