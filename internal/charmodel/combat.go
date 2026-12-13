@@ -3,6 +3,9 @@ package charmodel
 import (
 	"math"
 	"time"
+
+	"github.com/fatal10110/acis_golang/shared/skill/formulas"
+	"github.com/fatal10110/acis_golang/shared/skill/statbonus"
 )
 
 // Shot is the shot an attack is charged with.
@@ -45,52 +48,48 @@ type Attack struct {
 // never is the time a fight that deals no damage takes.
 const never = time.Duration(math.MaxInt64)
 
-// PhysicalDamage is a melee hit's damage (formulas/damage.go
-// PhysicalAttackDamage) without the random, position, race and elemental
-// factors: pAtk*77/pDef, doubled by a soulshot.
+// PhysicalDamage is a melee hit's damage (formulas.PhysicalAttackDamage)
+// without the random, position, race and elemental factors: pAtk*77/pDef,
+// doubled by a soulshot, at least 1; 0 for a profile of no P.Atk, which the
+// fight model reads as an attacker that does not attack.
 func PhysicalDamage(pAtk, pDef float64, soulshot bool) float64 {
-	d := pAtk * 77 / max(pDef, 1)
-	if soulshot {
-		d *= 2
-	}
-	return d
+	return formulas.PhysicalAttackDamage(formulas.PhysicalAttackInput{
+		AttackPower: pAtk, Defence: max(pDef, 1), SoulShot: soulshot, NoDamage: pAtk <= 0,
+		PosMul: 1, ElementalMul: 1, RandomMul: 1, RaceMul: 1, WeaponVulnMul: 1, PvPMul: 1,
+	})
 }
 
-// PhysicalSkillDamage is a physical skill's damage (PhysicalSkillDamage):
-// (pAtk*ss+power)*77/pDef, ss 2.04 with a soulshot.
+// PhysicalSkillDamage is a physical skill's damage
+// (formulas.PhysicalSkillDamage), without the same factors.
 func PhysicalSkillDamage(pAtk, power, pDef float64, soulshot bool) float64 {
-	ss := 1.0
-	if soulshot {
-		ss = 2.04
-	}
-	return (pAtk*ss + power) * 77 / max(pDef, 1)
+	return formulas.PhysicalSkillDamage(formulas.PhysicalSkillInput{
+		AttackPower: pAtk, SkillPower: power, Defence: max(pDef, 1), SoulShot: soulshot,
+		ElementalMul: 1, RandomMul: 1, RaceMul: 1, WeaponVulnMul: 1, PvPMul: 1,
+	})
 }
 
-// BlowDamage is a landed blow's damage (BlowDamage) on a monster, before
-// its own critical: (pAtk*ss+power)*77/pDef, ss 2 with a soulshot, at
-// least 1. The random factor averages 1, and the critical damage and
-// position factors are 1 from the front with no buff or toggle the model
-// leaves out (stat.CriticalDamage, CriticalDamagePos, CriticalDamageAdd).
+// BlowDamage is a landed blow's damage (formulas.BlowDamage) on a monster,
+// before its own critical. The random factor averages 1, and the critical
+// damage and position factors are 1 from the front with no buff or toggle
+// the model leaves out.
 func BlowDamage(pAtk, power, pDef float64, soulshot bool) float64 {
-	return blowDamage(pAtk, power, pDef, soulshot, 1, 77)
+	return blowDamage(pAtk, power, pDef, soulshot, false, 1)
 }
 
-// blowDamage is BlowDamage with the server's PvP inputs (BlowInput IsPvP,
-// PvPMul): mul scales the attack, divisor is 77 on a monster and 70 on a
-// player.
-func blowDamage(pAtk, power, pDef float64, soulshot bool, mul, divisor float64) float64 {
-	if soulshot {
-		pAtk *= 2
-	}
-	return max((pAtk+power)*mul*divisor/max(pDef, 1), 1)
+// blowDamage is BlowDamage, on a player when pvp with the PvP bonus mul.
+func blowDamage(pAtk, power, pDef float64, soulshot, pvp bool, mul float64) float64 {
+	return formulas.BlowDamage(formulas.BlowInput{
+		AttackPower: pAtk, SkillPower: power, Defence: max(pDef, 1), SoulShot: soulshot, IsPvP: pvp, PvPMul: mul,
+		RandomMul: 1, PosMul: 1, CritDamageMul: 1, CritDamagePosMul: 1, CritVulnMul: 1, DaggerVulnMul: 1,
+	})
 }
 
 // BlowLandRate is the per mille chance a blow of base rate base lands for
-// a caster of DEX dex (formulas/damage.go BlowSucceeds) from the target's
-// front, where a monster fighting the caster faces it:
+// a caster of DEX dex (formulas.BlowSucceeds, which only rolls it) from the
+// target's front, where a monster fighting the caster faces it:
 // base*2*DEXBonus(dex), at most 800; 0 for a base of 0.
 func BlowLandRate(base float64, dex int) float64 {
-	return min(base*2*DEXBonus(dex), 800)
+	return min(base*2*statbonus.DEXBonus[statbonus.ClampIndex(dex)], 800)
 }
 
 // SkillCritRate is the per mille chance a physical skill of base critical
@@ -98,35 +97,30 @@ func BlowLandRate(base float64, dex int) float64 {
 // PhysicalSkillCrit), doubling its damage: base*10*STRBonus(str), at most
 // 1000; 0 for a base of 0.
 func SkillCritRate(base float64, str int) float64 {
-	return min(max(base, 0)*10*STRBonus(str), 1000)
+	return min(max(base, 0)*10*statbonus.STRBonus[statbonus.ClampIndex(str)], 1000)
 }
 
-// MagicDamage is a magic skill's damage (MagicDamage) when it neither
-// fails nor crits: 91*sqrt(mAtk*shot)/mDef*power, shot 2 for a spiritshot
-// and 4 for a blessed one.
+// MagicDamage is a magic skill's damage (formulas.MagicDamage) when it
+// neither fails nor crits: 91*sqrt(mAtk*shot)/mDef*power, shot 2 for a
+// spiritshot and 4 for a blessed one.
 func MagicDamage(mAtk, mDef, power float64, shot Shot) float64 {
-	switch shot {
-	case Soulshot:
-		mAtk *= 2
-	case BlessedSpiritshot:
-		mAtk *= 4
-	}
-	return 91 * math.Sqrt(mAtk) / max(mDef, 1) * power
+	return formulas.MagicDamage(formulas.MagicDamageInput{
+		MAtk: mAtk, MDef: max(mDef, 1), SkillPower: power,
+		SoulShot: shot == Soulshot, BlessedSoulShot: shot == BlessedSpiritshot,
+		PvPMul: 1, ElementalMul: 1,
+	})
 }
 
-// HitRate is the per mille chance a melee hit lands (formulas/rate.go
-// HitRate) on even ground, by day, from the front:
-// (90+2*(accuracy-evasion))*10, held to 300..980.
+// HitRate is the per mille chance a melee hit lands (formulas.HitRate) on
+// even ground, by day, from the front.
 func HitRate(accuracy, evasion float64) float64 {
-	return min(max((90+2*(accuracy-evasion))*10, 300), 980)
+	return float64(formulas.HitRate(whole(accuracy), whole(evasion), 0, false, false, true))
 }
 
 // AttackInterval is the time between two melee swings at attack speed
-// pAtkSpd (formulas/speed.go TimeBetweenAttacks): 500000/pAtkSpd ms in
-// whole milliseconds, at least 100.
+// pAtkSpd (formulas.TimeBetweenAttacks).
 func AttackInterval(pAtkSpd float64) time.Duration {
-	ms := max(500000/max(int(pAtkSpd), 1), 100)
-	return time.Duration(ms) * time.Millisecond
+	return time.Duration(formulas.TimeBetweenAttacks(max(int(pAtkSpd), 1))) * time.Millisecond
 }
 
 // bowReuseSpeedBase is the attack speed at which a bow's reuse runs
@@ -156,16 +150,17 @@ func swingInterval(p Profile) time.Duration {
 // castPeriod is the time between two casts of a: its cast time (castTime)
 // and its reuse scaled by the speed that times it, whichever is longer.
 func castPeriod(p Profile, a Attack) time.Duration {
-	reuse := int64(float64(a.Reuse.Milliseconds()) * (333 / castSpeed(p, a)))
+	reuse := int64(float64(a.Reuse.Milliseconds()) * (formulas.AttackSpeedBase / castSpeed(p, a)))
 	return max(castTime(p, a), time.Duration(reuse)*time.Millisecond)
 }
 
 // castTime is how long one cast of a takes (cast/controller.go buildPlan:
-// t*333/speed, a cast time of 500 ms or more held to 500, a spiritshot
+// formulas.AtkSpd, a cast time of 500 ms or more held to 500, a spiritshot
 // cutting a magic cast to 70 %).
 func castTime(p Profile, a Attack) time.Duration {
 	hitMs := a.HitTime.Milliseconds()
-	hit := int64(float64(hitMs) * 333 / castSpeed(p, a))
+	speed := whole(castSpeed(p, a))
+	hit := int64(formulas.AtkSpd(a.Magic, speed, speed, float64(hitMs)))
 	if a.Magic && a.Shot != NoShot {
 		hit = int64(float64(hit) * 0.7)
 	}

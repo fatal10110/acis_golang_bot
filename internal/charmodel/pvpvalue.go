@@ -188,7 +188,7 @@ func skillDamage(f Fighter, a Attack, target Fighter) float64 {
 	case a.Magic:
 		return MagicDamage(p.MAtk, t.MDef, a.Power, a.Shot) * f.mul("pvpMagicalDmg")
 	case a.Blow:
-		d := blowDamage(p.PAtk, a.Power, t.PDef, a.Shot != NoShot, f.mul("pvpPhysSkillsDmg"), 70)
+		d := blowDamage(p.PAtk, a.Power, t.PDef, a.Shot != NoShot, true, f.mul("pvpPhysSkillsDmg"))
 		return d * BlowLandRate(a.LandRate, p.DEX) / 1000 * crit
 	}
 	return PhysicalSkillDamage(p.PAtk, a.Power, t.PDef, a.Shot != NoShot) * f.mul("pvpPhysSkillsDmg") * crit

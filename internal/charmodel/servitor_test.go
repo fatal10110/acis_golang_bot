@@ -15,10 +15,15 @@ var kai = datapack.NPC{ID: 14207, Type: "Servitor", Level: 42, Combat: datapack.
 }}
 
 // TestServitorProfile checks a servitor's profile: its template's final
-// stats as a monster's (Monster), with each live number PetInfo reported in
-// place of the template's and the rest the template's.
+// stats as a summon's, with each live number PetInfo reported in place of
+// the template's and the rest the template's. A summon's finals are a
+// monster's (Monster) but for two (skill/funcs AtkAccuracy, AtkCritical):
+// accuracy gets 4 more below level 60, and DEX does not scale the critical
+// rate. Kai, level 42, DEX 30: sqrt(30)*6 + 42 + 4 = 78.86 accuracy and
+// 4*10 = 40 critical.
 func TestServitorProfile(t *testing.T) {
 	tmpl := Monster(kai)
+	tmpl.Accuracy, tmpl.Critical = 78, 40
 	live := tmpl
 	live.MaxHP, live.PAtk, live.PDef, live.PAtkSpd = 1200, 400, 300, 380
 	partial := tmpl

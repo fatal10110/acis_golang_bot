@@ -48,11 +48,12 @@ var (
 // TestModelNaked checks a level 20 human mystic with nothing worn against
 // values worked out from the server's functions: CON 27 0.98, MEN 39 1.48,
 // STR 22 0.61, INT 41 1.21, DEX 21 1.01, WIT 20 1.0, level factor 1.09.
+// The run speed is narrowed to float32, as the server keeps it.
 func TestModelNaked(t *testing.T) {
 	got := Model(Build{Class: humanMystic, Level: 20, Mage: true})
 	want := Profile{
 		MaxHP: 415, MaxMP: 284, PAtk: 2, MAtk: 10, PAtkSpd: 303, MAtkSpd: 333, Critical: 40,
-		Accuracy: 47, Evasion: 47, PDef: 58, MDef: 66, RunSpeed: 120 * 1.01, WeightLimit: 67620, STR: 22, DEX: 21,
+		Accuracy: 47, Evasion: 47, PDef: 58, MDef: 66, RunSpeed: float64(float32(120 * 1.01)), WeightLimit: 67620, STR: 22, DEX: 21,
 	}
 	if got != want {
 		t.Errorf("Model = %+v, want %+v", got, want)
@@ -202,8 +203,8 @@ func TestSetTrade(t *testing.T) {
 		{Op: "add", Stat: "runSpd", Value: 7},
 	}
 	got := Model(Build{Class: humanMystic, Level: 20, Mage: true, Funcs: demon})
-	if got.MaxHP != 145 || got.MAtk != 12 || got.MAtkSpd != 316 || got.RunSpeed != 120*1.01+7 {
-		t.Errorf("MaxHP, MAtk, MAtkSpd, RunSpeed = %v %v %v %v, want 145 12 316 %v", got.MaxHP, got.MAtk, got.MAtkSpd, got.RunSpeed, 120*1.01+7)
+	if got.MaxHP != 145 || got.MAtk != 12 || got.MAtkSpd != 316 || got.RunSpeed != float64(float32(120*1.01+7)) {
+		t.Errorf("MaxHP, MAtk, MAtkSpd, RunSpeed = %v %v %v %v, want 145 12 316 %v", got.MaxHP, got.MAtk, got.MAtkSpd, got.RunSpeed, float32(120*1.01+7))
 	}
 }
 

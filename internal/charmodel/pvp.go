@@ -4,6 +4,11 @@ import (
 	"math"
 	"strings"
 
+	modelskill "github.com/fatal10110/acis_golang/shared/model/skill"
+	"github.com/fatal10110/acis_golang/shared/skill/creaturestat"
+	"github.com/fatal10110/acis_golang/shared/skill/formulas"
+	"github.com/fatal10110/acis_golang/shared/skill/stat"
+	"github.com/fatal10110/acis_golang/shared/skill/statbonus"
 	"github.com/fatal10110/acis_golang_bot/internal/datapack"
 )
 
@@ -50,20 +55,27 @@ func (f Fighter) mul(name string) float64 {
 // multiplier stats of its gear, sets and buffs in b.Funcs (a jewel's
 // addMul v leaves 1 - v/100). The caller sets Row and Shot.
 func ModelFighter(b Build) Fighter {
-	p, a, c := derive(b)
+	p, pl := derive(b)
+	c, facts := pl.Chain, pl.Facts
 	level := max(b.Level, 1)
 	f := Fighter{
 		Profile: p,
-		MaxCP:   math.Trunc(c.stat("maxCp", tableAt(b.Class.CPTable, level), mul(CONBonus(a.CON)))),
 		Level:   level,
-		CON:     a.CON,
-		MEN:     a.MEN,
+		CON:     creaturestat.PlayerAttribute(c, facts, stat.StatCON),
+		MEN:     creaturestat.PlayerAttribute(c, facts, stat.StatMEN),
+	}
+	if base := tableAt(b.Class.CPTable, level); base > 0 {
+		f.MaxCP = creaturestat.PlayerMaxCP(c, facts, base)
 	}
 	for _, name := range mulStats {
+		s, err := stat.ByName(name)
+		if err != nil {
+			continue
+		}
 		// The vulnerabilities start from the elemental term, 1 for the
 		// element-less skills the rows cast (formula.go
 		// ElementalSkillModifier).
-		if v := c.stat(name, 1, nil); v != 1 {
+		if v := creaturestat.PlayerStat(c, facts, s, 1, nil, nil); v != 1 {
 			if f.Mul == nil {
 				f.Mul = make(map[string]float64)
 			}
@@ -80,59 +92,33 @@ func ModelFighter(b Build) Fighter {
 // it. A perfect shield block and the skills that ignore resists are out of
 // the model.
 func LandRate(s datapack.Skill, caster, target Fighter) float64 {
-	return landRate(s, landingPower(s), landingType(s), caster, target)
+	d := definition(s)
+	return landRate(s, d.LandingPower(), d.LandingEffectType(), caster, target)
 }
 
 // landRate is LandRate from base resisted as typ.
 func landRate(s datapack.Skill, base float64, typ string, caster, target Fighter) float64 {
-	rate := base * statModifier(target, typ, s.Magic) * vulnerability(target, typ) *
-		matkModifier(s, caster, target) * levelModifier(s, caster.Level, target.Level)
-	return min(max(rate, 1), 99)
+	return formulas.SkillSuccessRate(formulas.SkillSuccessInput{
+		BaseChance:    base,
+		StatModifier:  statModifier(target, typ, s.Magic),
+		VulnModifier:  vulnerability(target, typ),
+		MAtkModifier:  matkModifier(s, caster, target),
+		LevelModifier: levelModifier(s, caster.Level, target.Level),
+	})
 }
 
-// landingPower is the base chance a skill's own landing roll starts from
-// (model/skill/landing.go LandingPower): the first positive effect power
-// of its effects, else its positive effectPower, else 20 for PDAM and
-// MDAM, else its power in (0, 100], else 20.
-func landingPower(s datapack.Skill) float64 {
+// definition is what the server's landing rules read of s (model/skill
+// landing.go).
+func definition(s datapack.Skill) modelskill.Definition {
+	d := modelskill.NewDefinition(ownID, 1, "", modelskill.DefinitionAttrs{
+		SkillType: modelskill.SkillType(s.Type),
+		Power:     float32(s.Power),
+		Extra:     modelskill.Extra{EffectType: s.EffectType, EffectPower: s.EffectPower},
+	})
 	for _, e := range s.Effects {
-		if e.EffectPower > 0 {
-			return e.EffectPower
-		}
+		d.Effects = append(d.Effects, modelskill.EffectTemplate{EffectType: e.EffectType, EffectPower: e.EffectPower})
 	}
-	if s.EffectPower > 0 {
-		return float64(s.EffectPower)
-	}
-	switch typeKey(s.Type) {
-	case "PDAM", "MDAM":
-		return 20
-	}
-	if s.Power <= 0 || s.Power > 100 {
-		return 20
-	}
-	return s.Power
-}
-
-// landingType is the type a skill's own landing roll resists as
-// (LandingEffectType): the first effect type of its effects, else its
-// effectType, else STUN for PDAM and PARALYZE for MDAM, else its skill
-// type.
-func landingType(s datapack.Skill) string {
-	for _, e := range s.Effects {
-		if e.EffectType != "" {
-			return e.EffectType
-		}
-	}
-	if s.EffectType != "" {
-		return s.EffectType
-	}
-	switch typeKey(s.Type) {
-	case "PDAM":
-		return "STUN"
-	case "MDAM":
-		return "PARALYZE"
-	}
-	return s.Type
+	return d
 }
 
 // effectLand is the percent chance effect e of skill s lands. The skill's
@@ -168,10 +154,10 @@ func typeKey(s string) string {
 func statModifier(target Fighter, typ string, magic bool) float64 {
 	switch typeKey(typ) {
 	case "STUN", "BLEED", "POISON":
-		return max(0, 2-math.Sqrt(CONBonus(target.CON)))
+		return max(0, 2-math.Sqrt(statbonus.CONBonus[statbonus.ClampIndex(target.CON)]))
 	case "SLEEP", "DEBUFF", "WEAKNESS", "ERASE", "ROOT", "MUTE", "FEAR", "BETRAY", "CONFUSION", "AGGREDUCE_CHAR", "PARALYZE":
 		if magic {
-			return max(0, 2-math.Sqrt(MENBonus(target.MEN)))
+			return max(0, 2-math.Sqrt(statbonus.MENBonus[statbonus.ClampIndex(target.MEN)]))
 		}
 	}
 	return 1
@@ -236,6 +222,6 @@ func levelModifier(s datapack.Skill, casterLevel, targetLevel int) float64 {
 // (skill/formulas/cast.go CastBreakRate, CastBreaks): 15 + sqrt(13 x
 // damage) - (MEN bonus x 100 - 100), held to 1..99.
 func CastBreakChance(damage float64, men int) float64 {
-	rate := 15 + math.Sqrt(13*max(damage, 0)) - (MENBonus(men)*100 - 100)
+	rate := formulas.CastBreakRate(max(damage, 0), statbonus.ClampIndex(men), nil)
 	return min(max(rate, 1), 99)
 }

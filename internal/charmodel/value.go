@@ -1,8 +1,10 @@
 package charmodel
 
 import (
-	"math"
 	"time"
+
+	modelskill "github.com/fatal10110/acis_golang/shared/model/skill"
+	"github.com/fatal10110/acis_golang/shared/skill/formulas"
 )
 
 // RoleKind is what a role values a build by.
@@ -72,10 +74,7 @@ func Value(p Profile, role Role, target Profile) float64 {
 		if role.HealMP <= 0 || TimeToDie(p, target) < role.SurvivalFloor {
 			return 0
 		}
-		casts, heal := p.MaxMP/role.HealMP, role.HealPower
-		if role.HealMAtk {
-			heal += role.HealSps.add(p.MAtk, role.Attack.Shot) + math.Sqrt(max(p.MAtk, 0)*healShotMul(role.Attack.Shot))
-		}
+		casts, heal := p.MaxMP/role.HealMP, supportHeal(p, role)
 		each := castPeriod(p, Attack{Magic: true, HitTime: role.HealHitTime, Reuse: role.HealReuse, Shot: role.Attack.Shot})
 		cycle := casts*float64(each) + float64(role.RestTime)
 		if cycle <= 0 {
@@ -98,17 +97,19 @@ func Value(p Profile, role Role, target Profile) float64 {
 	return float64(time.Minute) / cycle
 }
 
-// healShotMul is what shot multiplies a mage's M. Atk by in a HEAL
-// (formulas/heal.go HealAmount, HealShotScalingMage): 2 under a
-// spiritshot, 4 under a blessed one, 1 uncharged.
-func healShotMul(shot Shot) float64 {
-	switch shot {
-	case Soulshot:
-		return 2
-	case BlessedSpiritshot:
-		return 4
-	}
-	return 1
+// supportHeal is the HP one cast of a support role's heal restores by p
+// (formulas.HealAmount), before the target's heal effectiveness: a mage's
+// M.Atk doubled under a spiritshot (Soulshot) and quadrupled under a blessed
+// one, which also add the healSps correction; a heal without M.Atk restores
+// its power.
+func supportHeal(p Profile, role Role) float64 {
+	mAtk := whole(max(p.MAtk, 0))
+	shot := role.Attack.Shot
+	return formulas.HealAmount(formulas.HealInput{
+		Power: role.HealPower, Static: !role.HealMAtk, MAtk: mAtk, Scaling: formulas.HealShotScalingMage,
+		Spiritshot: shot == Soulshot, BlessedSpiritshot: shot == BlessedSpiritshot,
+		SpsCorrection: role.HealSps.at(mAtk),
+	})
 }
 
 // SpsCorrection is a heal's healSps entry (healSps.xml, the server's
@@ -118,24 +119,15 @@ type SpsCorrection struct {
 	Correction, NeededMAtk float64
 }
 
-// add is the HP the correction adds to a HEAL cast at mAtk with shot
-// (formulas/heal.go HealAmount, the SpsCorrection of HealSpsTable.Calculate):
-// Correction less half the M. Atk short of NeededMAtk, not clamped, so a
-// large shortfall takes HP off; a plain spiritshot (Soulshot) adds 0.41 of
-// it, a blessed one all of it, no shot nothing.
-func (c SpsCorrection) add(mAtk float64, shot Shot) float64 {
-	var mul float64
-	switch shot {
-	case Soulshot:
-		mul = 0.41
-	case BlessedSpiritshot:
-		mul = 1
-	default:
+// at is the correction at mAtk (HealSpsTable.Calculate): Correction less
+// half the M.Atk short of NeededMAtk, not clamped, so a large shortfall
+// takes HP off.
+func (c SpsCorrection) at(mAtk int) float64 {
+	t, err := modelskill.NewHealSpsTable([]modelskill.HealSps{{
+		SkillID: ownID, SkillLevel: 1, Correction: c.Correction, NeededMAtk: int(c.NeededMAtk),
+	}})
+	if err != nil {
 		return 0
 	}
-	amount := c.Correction
-	if short := c.NeededMAtk - mAtk; short > 0 {
-		amount -= short / 2
-	}
-	return mul * amount
+	return t.Calculate(ownID, 1, 0, mAtk)
 }

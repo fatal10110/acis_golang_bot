@@ -128,7 +128,7 @@ func TestPackFightMatrix(t *testing.T) {
 		{name: "a skill the bot cannot price", in: FightInput{Self: matrixSquire14, Unpriced: true, Targets: matrixWolves, Threats: matrixWolves, Margin: 2, Fights: 4.916010726450694}},
 		{name: "no stats yet", in: FightInput{Self: matrixZero, Targets: matrixWolves, Threats: matrixWolves, Margin: 2, Fights: 4.916010726450694}},
 		{name: "unjudged monsters among the wolves", in: FightInput{Self: matrixSquire14, Targets: matrixWolvesAndUnjudged, Threats: matrixWolvesAndUnjudged, Margin: 2, Fights: 4.916010726450694}, kill: 38.10643506, die: 53.4504916325, ok: true},
-		{name: "monsters that deal no damage", in: FightInput{Self: matrixSquire14, Targets: matrixHarmless, Threats: matrixHarmless, Margin: 2, Fights: 4.916010726450694}, kill: 31.554045662, die: 9.223372036854776e+09, ok: true},
+		{name: "monsters of no P.Atk, which the server holds at 1", in: FightInput{Self: matrixSquire14, Targets: matrixHarmless, Threats: matrixHarmless, Margin: 2, Fights: 4.916010726450694}, kill: 31.554045662, die: 1152.879303273, ok: true},
 		{name: "only monsters to judge nothing by", in: FightInput{Self: matrixSquire14, Targets: matrixUnjudged, Threats: matrixUnjudged, Margin: 2, Fights: 4.916010726450694}},
 		{name: "no monsters", in: FightInput{Self: matrixSquire14, Margin: 2, Fights: 4.916010726450694}},
 		{name: "Kai out", in: FightInput{Self: matrixSquire14, Targets: matrixWolves, Threats: matrixWolves, Margin: 2, Fights: 4.916010726450694, Servitor: &matrixKai}, kill: 1.2856696095, die: 53.4504916325, ok: true},
