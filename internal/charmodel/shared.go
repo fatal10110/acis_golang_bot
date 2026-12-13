@@ -18,10 +18,12 @@ import (
 	"github.com/fatal10110/acis_golang_bot/internal/datapack"
 )
 
-// passiveID is the id of the one passive skill a Build's Funcs are handed to
-// the pipeline as. It must not be creaturestat.PlayerExpertiseSkillID, whose
-// level the pipeline reads as the player's grade.
-const passiveID modelskill.ID = 1
+// ownID is the id of a skill value the model builds for the shared package:
+// the one passive skill a Build's Funcs are handed over as, a landing roll's
+// definition, a healSps entry. Nothing reads it as a shipped skill; it must
+// not be creaturestat.PlayerExpertiseSkillID, whose level the pipeline reads
+// as the player's grade.
+const ownID modelskill.ID = 1
 
 // noEnchant is the instance of every worn item: the caller has already added
 // an item's enchant gain to its stats (datapack.Item.EnchantGain), so the
@@ -139,7 +141,7 @@ func passives(funcs []datapack.StatFunc) []*modelskill.Definition {
 	if len(templates) == 0 {
 		return nil
 	}
-	return []*modelskill.Definition{{ID: passiveID, Level: 1, Activation: modelskill.ActivationPassive, Funcs: templates}}
+	return []*modelskill.Definition{{ID: ownID, Level: 1, Activation: modelskill.ActivationPassive, Funcs: templates}}
 }
 
 // usingKey names one <using kind> condition.

@@ -124,10 +124,10 @@ type SpsCorrection struct {
 // takes HP off.
 func (c SpsCorrection) at(mAtk int) float64 {
 	t, err := modelskill.NewHealSpsTable([]modelskill.HealSps{{
-		SkillID: passiveID, SkillLevel: 1, Correction: c.Correction, NeededMAtk: int(c.NeededMAtk),
+		SkillID: ownID, SkillLevel: 1, Correction: c.Correction, NeededMAtk: int(c.NeededMAtk),
 	}})
 	if err != nil {
 		return 0
 	}
-	return t.Calculate(passiveID, 1, 0, mAtk)
+	return t.Calculate(ownID, 1, 0, mAtk)
 }

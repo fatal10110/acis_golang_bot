@@ -110,7 +110,7 @@ func landRate(s datapack.Skill, base float64, typ string, caster, target Fighter
 // definition is what the server's landing rules read of s (model/skill
 // landing.go).
 func definition(s datapack.Skill) modelskill.Definition {
-	d := modelskill.NewDefinition(passiveID, 1, "", modelskill.DefinitionAttrs{
+	d := modelskill.NewDefinition(ownID, 1, "", modelskill.DefinitionAttrs{
 		SkillType: modelskill.SkillType(s.Type),
 		Power:     float32(s.Power),
 		Extra:     modelskill.Extra{EffectType: s.EffectType, EffectPower: s.EffectPower},
