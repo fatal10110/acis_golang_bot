@@ -27,8 +27,8 @@ The bots are for gameplay, not load testing.
 
 - **Plays through the real protocol.** Bots log in and play exactly as a game client does. The
   server needs no bot mode and gives bots no special treatment.
-- **Six personas.** Each bot plays one of six personas, and plays its race, class and role the way
-  a player would:
+- **Eight personas.** Each bot plays one of eight personas, and plays its race, class and role the
+  way a player would:
 
   | Persona | What it does |
   | --- | --- |
@@ -37,7 +37,9 @@ The bots are for gameplay, not load testing.
   | `town` | Spends time in town running errands, then goes out to farm. |
   | `merchant` | Farms for loot and sells it: in a private store, or by advertising rare finds and haggling with buyers. |
   | `crafter` | A dwarf that joins a player's clan and crafts from the clan warehouse. |
+  | `workshop` | A dwarf outside any clan that hunts, and in town crafts and sells from its workshop store. |
   | `pvp` | Takes duels, fights flagged players and visits arenas. Never attacks innocent players unless told to. |
+  | `hunter` | Only hunts: no town errands, party or market. It runs out of supplies, so it is not for leaving on overnight. |
 
 - **Finds its own way.** Bots plan routes on their own copy of the server's map data and check
   every step with the server's own movement rules.

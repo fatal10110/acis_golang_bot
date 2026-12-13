@@ -144,6 +144,10 @@ var presets = []preset{
 		name: presetPvP, help: "damage dealer that farms the datapack's spots alone between fights; takes duels, fights flagged and karma players and in arenas, never PKs by default (needs -datapack: its guards read the skills and zones)",
 		datapack: true, persona: pvpPersona,
 	}, farms, walks, clanMember, projects, sevenSigns),
+	profile(preset{
+		name: "hunter", help: "the hunting core alone, a damage dealer: claims a spot, fights, rests, loots, drinks its potions, dies and restarts, with no town errand, party or market; not for a night at home: it never buys, sells, stores or trains, so its shots and potions run out, an archer out of arrows cannot attack, a load too heavy to move is dropped on the ground, and it levels without learning a skill (needs -datapack)",
+		datapack: true, persona: botclient.HunterPersona,
+	}, farms, walks),
 }
 
 // presetWorkshop is the workshop preset's name (-persona, -workshops).

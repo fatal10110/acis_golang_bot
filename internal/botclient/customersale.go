@@ -214,6 +214,7 @@ func (b *Brain) ruleItemBuy(now time.Time) (Action, bool) {
 	}
 	if now.Sub(c.readyAt) >= handoverWait {
 		b.cfg.log.Info("demand: item sale claim waited out", "id", c.claim, "item", c.scroll, "holder", c.customer)
+		b.giveUp(errandItemSale, stepClaim, reasonTimeout, now)
 		b.forgetClaim()
 		return Action{}, false
 	}

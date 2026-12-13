@@ -230,6 +230,11 @@ func (b *Brain) fareHold(now time.Time) bool {
 		b.log.Info("party fare: no bot of the party pays the fare, far walk", "failed", failed, "untaken", untaken,
 			"price", price, "adena", b.adena())
 		c.dropFares(self, "")
+		why := reasonTimeout
+		if failed {
+			why = reasonUnsettled
+		}
+		b.giveUp(errandFare, stepPost, why, now)
 		tr.unpaidUntil = now.Add(fareRetry)
 		tr.end(now, 0)
 		b.spot.retryAt = now
@@ -301,6 +306,7 @@ func (b *Brain) ruleFare(now time.Time) (Action, bool) {
 		if now.Sub(g.sent) < tradeRequestTimeout {
 			return Action{}, true
 		}
+		b.giveUp(errandFare, stepRequest, reasonUnanswered, now)
 		b.fareFailed("no answer")
 		return Action{}, false
 	case w.Self.InCombat:
@@ -326,6 +332,7 @@ func (b *Brain) ruleFare(now time.Time) (Action, bool) {
 		}
 		return Action{}, true
 	}
+	b.giveUp(errandFare, stepWalk, reasonUnreachable, now)
 	b.fareFailed("no walk to the member")
 	return Action{}, false
 }
@@ -385,7 +392,8 @@ func (b *Brain) fareSent(partner int32, now time.Time) {
 
 // fareEvent moves the giver's hand-over on with ev, before the world
 // applies it: a settled trade with its receiver pays the debt, an unsettled
-// one or a refusal of its request fails it.
+// one or a refusal of its request fails it. The give-up it records reads no
+// time (giveUp).
 func (b *Brain) fareEvent(ev Event) {
 	g := &b.give
 	if g.name == "" || g.sent.IsZero() {
@@ -394,6 +402,7 @@ func (b *Brain) fareEvent(ev Event) {
 	switch e := ev.(type) {
 	case SendTradeDone:
 		if !e.Success || b.world.Trade.PartnerID != g.to {
+			b.giveUp(errandFare, stepRequest, reasonUnsettled, time.Time{})
 			b.fareFailed("trade not settled")
 			return
 		}
@@ -402,6 +411,7 @@ func (b *Brain) fareEvent(ev Event) {
 		*g = fareGive{}
 	case SystemMessage:
 		if !b.world.Trade.Open() && tradeRequestRefusals[e.ID] {
+			b.giveUp(errandFare, stepRequest, reasonRefused, time.Time{})
 			b.fareFailed("request refused")
 		}
 	}

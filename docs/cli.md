@@ -144,7 +144,7 @@ Used by `swarm` and `ui`; they tune the bot party organizer
 | `-party-band N` | `3` | Most levels apart the bot members of a forming bot party may be; 0 to `-party-max-spread`. |
 | `-party-max-spread N` | `5` | Most levels apart the bot members of a bot party may be before it breaks as `level spread`, and how far below its members a party carries a stranded bot; `-party-band` to 80. Past 5 the leader takes the spots safe for its lowest member, ranked by the exp an hour the server's falloff leaves the party (#1007). |
 | `-party-xp-cutoff C` | `level 20` | The game server's party exp cutoff (`players.properties` `PartyXpCutoffMethod` with `PartyXpCutoffLevel` or `PartyXpCutoffPercent`): `none`, `auto`, `level N` (0 to 80) or `percentage P` (0 to 100). No auto party is formed or kept with a bot member it leaves out of a kill's share; such a party breaks as `xp cutoff` (#1007). Set it to the server's: the default is the server's default. |
-| `-party-weights W` | `farmer=1 merchant=1 pvp=1 support=1 workshop=1` | The bot party weights (#1008): space- or comma-separated `preset=weight` entries (`crafter`, `farmer`, `merchant`, `pvp`, `support`, `town`, `workshop`; 0 to 100, a preset left out weighs 0) and optional `role:damage`, `role:healer`, `role:support` factors (0 to 100, 1 when left out). A bot weighs its preset's weight times its role's factor: 0 is never in a bot party, the heavier Damage bot leads first and the heavier bot is taken first, after a stranded bot a party carries. The `party_weights` panel setting. |
+| `-party-weights W` | `farmer=1 merchant=1 pvp=1 support=1 workshop=1` | The bot party weights (#1008): space- or comma-separated `preset=weight` entries (`crafter`, `farmer`, `hunter`, `merchant`, `pvp`, `support`, `town`, `workshop`; 0 to 100, a preset left out weighs 0) and optional `role:damage`, `role:healer`, `role:support` factors (0 to 100, 1 when left out). A bot weighs its preset's weight times its role's factor: 0 is never in a bot party, the heavier Damage bot leads first and the heavier bot is taken first, after a stranded bot a party carries. The `party_weights` panel setting. |
 | `-kill-falloff-gap N` | `5` | The game server's kill exp falloff gap (`server.properties` `KillLevelPenaltyLevelGap`), 0 or more: a kill's exp falls once its killer, for a party its top member, is more than N levels above the monster. A leader of a band wider than `Below + Above` ranks its spots by the exp the server pays the party ([spots](parties/spots.md#fit-by-level), #1039). The `kill_falloff_gap` panel setting. |
 | `-demand-weight W` | `1` | The demand hunt's weight, 0 to 100 ([demand hunts](demand-hunts.md#dh1-workshop-wants), #1054): a bot with a scroll sale route values a recipe scroll a workshop wants on the market board at the workshop's price times W; 0 turns the demand hunt off. The `demand_weight` panel setting. |
 | `-demand-hold D` | `1h` | How long a want claim holds a solo bot at a spot under its level window for a wanted scroll, whole minutes, a minute to a week; then the want is worth nothing to it for `-demand-cooldown`. The `demand_hold` panel setting, in whole minutes. |
@@ -323,10 +323,17 @@ cache. Each preset's role is set by [D21](decisions.md#d21-each-preset-plays-a-r
 | `town` | Spends 10-20 minutes in town running errands (shops, trainer, Newbie Helper, gatekeepers), then farms for 30-60 minutes. | [plan](plan.md) (M4), [D44](decisions.md#d44-town-bots-also-farm) |
 | `merchant` | Farms for loot and sells it in a private store. Sells rare finds by advertising on Trade and haggling by whisper. | [plan](plan.md) (M4), [valuables](valuables/README.md) |
 | `crafter` | A Dwarven Fighter that joins a player's clan, crafts from the clan warehouse and puts the products back. | [crafting](crafting.md) |
+| `workshop` | A Dwarven Fighter outside any clan: hunts, and in town crafts and sells from its workshop store. | [crafting](crafting.md) |
 | `pvp` | Farms between fights. Takes duels, fights flagged and karma players, visits arenas, joins clan wars and sieges. Never attacks innocent players unless enabled. | [pvp](pvp/README.md) |
+| `hunter` | The hunting core alone: claims a spot, fights, rests, loots, drinks potions, dies and restarts. No town errand, party or market. Not for a night at home (below). | [composition](composition.md) (FM4, NB10) |
 
-Whatever its preset, every bot levels up, equips better gear, buys supplies, rests, dies and comes
-back, obeys GM whispers, and fights back when attacked. What bots do in the game is a matter of
+Whatever its preset, every bot levels up, rests, dies and comes back, obeys GM whispers, and fights
+back when attacked. Every preset but `hunter` also equips better gear and buys supplies.
+
+`hunter` is not meant for a night at home. It runs no town errand, so it never buys, sells, stores or
+trains: its shots and potions run out, an archer out of arrows cannot attack, a load too heavy to
+move is dropped on the ground, and it levels without learning a skill. It is never in a bot party,
+whatever its weight in `-party-weights`. What bots do in the game is a matter of
 persona defaults, which can be changed
 ([D6](decisions.md#d6-bots-may-do-anything-a-player-may)). The safety limits are not.
 

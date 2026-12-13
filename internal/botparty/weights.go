@@ -15,10 +15,13 @@ const (
 	PresetMerchant = "merchant"
 	PresetCrafter  = "crafter"
 	PresetWorkshop = "workshop"
+	// PresetHunter is the hunting core alone (#1124): it has no party feature, so
+	// no weight puts it in a bot party.
+	PresetHunter = "hunter"
 )
 
 // weightPresets are the presets a weight names, in their text form's order.
-var weightPresets = []string{PresetCrafter, PresetFarmer, PresetMerchant, PresetPvP, PresetSupport, PresetTown, PresetWorkshop}
+var weightPresets = []string{PresetCrafter, PresetFarmer, PresetHunter, PresetMerchant, PresetPvP, PresetSupport, PresetTown, PresetWorkshop}
 
 // Role is a candidate's role in a bot party (composition.md, "Roles"): a healer (Candidate.healer),
 // else Support for one that plays it (Candidate.PlaysSupport), else Damage.
@@ -59,8 +62,8 @@ type Weights struct {
 	Role   map[Role]float64
 }
 
-// DefaultWeights is the design's weights: farmer, support, merchant, pvp and workshop 1, town and
-// crafter 0, every role factor 1. Equal weights keep the level order of the grouping before
+// DefaultWeights is the design's weights: farmer, support, merchant, pvp and workshop 1, town,
+// crafter and hunter 0, every role factor 1. Equal weights keep the level order of the grouping before
 // weights, and so a pool of farmers and supports grouped as it was.
 func DefaultWeights() Weights {
 	return Weights{Preset: map[string]float64{
