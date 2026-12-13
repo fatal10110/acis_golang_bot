@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/fatal10110/acis_golang/shared/opcode"
 	"github.com/fatal10110/acis_golang_bot/internal/botclient"
 	"github.com/fatal10110/acis_golang_bot/internal/botwire"
 )
@@ -40,7 +41,7 @@ const (
 	privateFee int32 = 30
 	// opSetPrivateStoreListSell is the packet that lists and opens a sell
 	// store (clientpackets SetPrivateStoreListSell).
-	opSetPrivateStoreListSell byte = 0x74
+	opSetPrivateStoreListSell byte = opcode.GameClientSetPrivateStoreListSell
 )
 
 // TestLiveValuablesTradeSale: the GM gives the merchant in town a Sword of

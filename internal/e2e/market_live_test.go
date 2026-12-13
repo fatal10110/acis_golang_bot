@@ -74,7 +74,7 @@ const (
 	opMakeItem = opcode.GameClientRequestRecipeShopMakeItem
 	// opRecipeBookDestroy is RequestRecipeBookDestroy: the recipe id, an
 	// int32, leaves the book (clientpackets/recipe.go).
-	opRecipeBookDestroy byte = 0xad
+	opRecipeBookDestroy byte = opcode.GameClientRequestRecipeBookDestroy
 	// forgetAnswer bounds the wait for the book page a deleted recipe's
 	// RequestRecipeBookDestroy brings.
 	forgetAnswer = 15 * time.Second
@@ -312,7 +312,20 @@ func awaitStore(t *testing.T, ctx context.Context, ws *farmer, mode uint8, after
 // storeTraceOps are the client packets of a store session: the action use
 // that sits, stands or opens a workshop, and the sell, buy and workshop
 // store packets.
-var storeTraceOps = []byte{0x45, 0x73, 0x74, 0x76, 0x77, 0x90, 0x91, 0x93, 0x94, 0xb1, 0xb2, 0xb3}
+var storeTraceOps = []byte{
+	opcode.GameClientRequestActionUse,
+	opcode.GameClientRequestPrivateStoreManageSell,
+	opcode.GameClientSetPrivateStoreListSell,
+	opcode.GameClientRequestPrivateStoreQuitSell,
+	opcode.GameClientSetPrivateStoreMsgSell,
+	opcode.GameClientRequestPrivateStoreManageBuy,
+	opcode.GameClientSetPrivateStoreListBuy,
+	opcode.GameClientRequestPrivateStoreQuitBuy,
+	opcode.GameClientSetPrivateStoreMsgBuy,
+	opcode.GameClientRequestRecipeShopMessageSet,
+	opcode.GameClientRequestRecipeShopListSet,
+	opcode.GameClientRequestRecipeShopManageQuit,
+}
 
 // storeTrace logs ws's store packets sent from index sent on and the store
 // replies read from index seen on, and returns the next indexes: what a

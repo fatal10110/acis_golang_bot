@@ -6,11 +6,12 @@ import (
 	"testing"
 	"time"
 
+	"github.com/fatal10110/acis_golang/shared/opcode"
 	"github.com/fatal10110/acis_golang_bot/internal/botclient"
 )
 
 // opAppearing is the client's Appearing (clientpackets/appearing.go).
-const opAppearing = 0x30
+const opAppearing = opcode.GameClientAppearing
 
 // recallRounds is how many times TestLiveRecallRefill recalls its bot.
 const recallRounds = 5

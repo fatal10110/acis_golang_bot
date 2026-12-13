@@ -5,6 +5,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/fatal10110/acis_golang/shared/opcode"
 	"github.com/fatal10110/acis_golang_bot/internal/botclient"
 )
 
@@ -14,7 +15,7 @@ import (
 var mysticStart = botclient.Point{X: -90875, Y: 248162, Z: -3570}
 
 // opMoveBackward is MoveBackwardToLocation's opcode: a ground move.
-const opMoveBackward = 0x01
+const opMoveBackward = opcode.GameClientMoveBackwardToLocation
 
 // TestLiveMysticStart runs a low level human mystic from its start point, out
 // of sight of any trainer: its trainer errand walks to the Talking Island
