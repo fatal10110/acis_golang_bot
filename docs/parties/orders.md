@@ -26,6 +26,9 @@ Only a hand-formed or pinned party meets a standing order, the latest panel orde
 While `Whispered` holds ([below](#status-fields)), `lead` and `join`
 answer a new `ErrWhispered` and set no slot (a whispered `follow` takes precedence, `death.go:293`).
 
+A bot whose persona leaves the party out (`Persona.Features`, [composition](../composition.md),
+FM4) answers `lead`, `join`, `follow` and `assist` with `ErrNoPartyFeature`.
+
 The slot is owned by the brain goroutine and outlives the sessions of one run (`mailbox.go`
 `botLink`): a reconnecting member or leader is invited, or invites, again with no organizer pass. A
 new run starts with no slot.

@@ -56,7 +56,7 @@ func (b *Brain) partyTrip() bool {
 func (b *Brain) partyTripEvent(ev Event, now time.Time) {
 	e, ok := ev.(TeleportToLocation)
 	l, w := b.cfg.link, b.world
-	if !ok || e.Fast || b.cfg.Travel == nil || e.ObjectID != w.Party.LeaderID {
+	if !ok || e.Fast || b.cfg.Travel == nil || !b.persona.has(FeatureGatekeeperTrip) || e.ObjectID != w.Party.LeaderID {
 		return
 	}
 	b.endJoinTrip(now)

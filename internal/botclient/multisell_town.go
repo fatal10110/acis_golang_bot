@@ -82,6 +82,9 @@ func (b *Brain) exchangeTown(now time.Time) (Point, bool) {
 // errand visits it from where it stands), when no town has one, or the
 // gatekeepers reach none.
 func (b *Brain) listTown(npcs []int32, price int64, now time.Time) (Point, bool) {
+	if !b.persona.has(FeatureMultisell) {
+		return Point{}, false
+	}
 	if len(npcs) == 0 {
 		return Point{}, false
 	}

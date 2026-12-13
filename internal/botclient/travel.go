@@ -807,6 +807,9 @@ func (b *Brain) starterTrip(here navPoint, now time.Time, onward int) bool {
 // (storeTownRadius for planTown, arenaLanding for planArena). It reports
 // whether it planned a trip.
 func (b *Brain) planPath(here navPoint, now time.Time, towns []Point, within float64, tiers ...func(int) bool) bool {
+	if !b.persona.has(FeatureGatekeeperTrip) {
+		return false
+	}
 	m, tr, p, s := b.cfg.Travel, &b.trip, &b.persona.Travel, &b.world.Self
 	onward := tr.onward
 	// A karma bot takes no gatekeeper (players.properties KarmaPlayerCanUseGK,

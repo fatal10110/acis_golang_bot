@@ -372,7 +372,7 @@ func (b *Brain) answerRoomInvite(now time.Time) (Action, bool) {
 // the persona's JoinParty accepts requester.
 func (b *Brain) mayAnswerRoom(requester string, now time.Time) bool {
 	v := &b.rooms
-	if requester == "" || strings.EqualFold(requester, b.world.Self.Name) || b.store.active() || b.world.Self.StoreType != 0 ||
+	if !b.persona.has(FeaturePartyRooms) || requester == "" || strings.EqualFold(requester, b.world.Self.Name) || b.store.active() || b.world.Self.StoreType != 0 ||
 		v.asked.leader != "" || v.inRoom != 0 || b.strandLeft(requester, now) || !b.mayVolunteer(now) {
 		return false
 	}

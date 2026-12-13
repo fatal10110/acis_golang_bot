@@ -119,6 +119,11 @@ func partyCandidate(account, preset string, v botclient.Status, l *partyLink) bo
 		Whispered:   v.Whispered,
 	}
 	partyTraits(&c)
+	// The persona the run plays says whether it has the party, whatever its
+	// preset is named (composition.md, FM4).
+	if v.NoParty {
+		c.PlaysParty = false
+	}
 	if v.Town != nil {
 		t := partyPoint(*v.Town)
 		c.Town = &t

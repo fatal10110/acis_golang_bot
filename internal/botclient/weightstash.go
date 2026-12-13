@@ -71,11 +71,12 @@ func (b *Brain) stashHeld(now time.Time) bool {
 	return r.Outcome != WarehouseNone && r.Outcome != WarehouseDone && now.Sub(r.At) < stashRetry
 }
 
-// stashOpen reports whether a stash trip may start at now: no stash is held
+// stashOpen reports whether a stash trip may start at now: the persona has
+// the warehouse (FeatureWarehouse), no stash is held
 // (stashHeld) and the travel map has warehouse keepers. With none it
 // records the stash as WarehouseUnreachable for Status, which holds it.
 func (b *Brain) stashOpen(now time.Time) bool {
-	if b.stashHeld(now) {
+	if !b.persona.has(FeatureWarehouse) || b.stashHeld(now) {
 		return false
 	}
 	if len(b.cfg.Travel.keepers) == 0 {

@@ -87,7 +87,7 @@ func (b *Brain) idleCenter(from Point) Point {
 // between towns with no farming spots, or a rotating one (rotates) in its
 // town spell.
 func (b *Brain) townLife() bool {
-	if b.persona.Town.HopMax <= 0 {
+	if !b.hops() {
 		return false
 	}
 	return b.cfg.Spots == nil || b.rotates() && !b.rota.farm
@@ -97,8 +97,13 @@ func (b *Brain) townLife() bool {
 // (townRota): a persona that hops between towns and has town spells, and a
 // brain with a spot registry. A workshop rotates on its own (workshopCycle).
 func (b *Brain) rotates() bool {
-	p := &b.persona.Town
-	return p.HopMax > 0 && p.StayMax > 0 && b.cfg.Spots != nil && !b.workshops()
+	return b.hops() && b.persona.Town.StayMax > 0 && b.cfg.Spots != nil && !b.workshops()
+}
+
+// hops reports whether the persona hops between towns: it has the feature and
+// its policy sets a spell between hops (TownPolicy.HopMax).
+func (b *Brain) hops() bool {
+	return b.persona.has(FeatureTownHops) && b.persona.Town.HopMax > 0
 }
 
 // rotate advances the rotation at now and reports whether the bot is in its
@@ -168,7 +173,7 @@ func (b *Brain) hopSpell() time.Duration {
 // its town spells (townRota), a workshop never.
 func (b *Brain) planHop(now time.Time) bool {
 	m, tr, p := b.cfg.Travel, &b.trip, &b.persona.Town
-	if m == nil || p.HopMax <= 0 || b.rotates() && b.rota.farm || b.workshops() {
+	if m == nil || !b.hops() || !b.persona.has(FeatureGatekeeperTrip) || b.rotates() && b.rota.farm || b.workshops() {
 		// A rotating bot hops in its town spells only; a workshop never: a
 		// teleport closes an open private store (privatestore.go
 		// closeStoreOnTeleport).

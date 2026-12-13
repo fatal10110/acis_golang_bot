@@ -107,6 +107,7 @@ var statusRows = []statusRow{
 	{field: "PartyLeft", from: "slot/slotted", was: "", to: "slot/strange", is: "left", changedBy: "the brain clearing its own slot"},
 	{field: "Whispered", from: "whisper/entered", was: false, to: "whisper/held", is: true, changedBy: "a GM's whispered stay"},
 	{field: "Whispered", from: "whisper/held", was: true, to: "whisper/replaced", is: false, changedBy: "a panel order"},
+	{field: "NoParty", from: "life/entered", was: false, to: "solo/entered", is: true, changedBy: "nothing within a run: the persona's feature set"},
 
 	// Spots and travel.
 	{field: "Spot", from: "farm/new", was: "", to: "farm/farming", is: hereSpot, changedBy: "a spot claimed"},
@@ -241,6 +242,7 @@ func TestSpecStatus(t *testing.T) {
 		{"demand", statusDemand},
 		{"crafter", statusCrafter},
 		{"kept", statusKept},
+		{"solo", statusSolo},
 	} {
 		if !t.Run("history/"+h.name, func(t *testing.T) { h.play(t, seen) }) {
 			t.Fatalf("history %s failed", h.name)
@@ -606,6 +608,13 @@ func statusCrafter(t *testing.T, seen statusSeen) {
 	s.d.End(s.now)
 	botclient.PublishOffline(s.d.Bot(), botclient.StateReconnecting, nil)
 	seen["crafter/offline"] = s.d.Bot().Status()
+}
+
+// statusSolo is a bot whose persona leaves the party out.
+func statusSolo(t *testing.T, seen statusSeen) {
+	s := newSpec(t, without(specConfig(), botclient.FeatureParty))
+	s.enter(me(0, 20, 0))
+	seen.take(s, "solo/entered")
 }
 
 // statusKept is a bot with a restored recipe project that carries a

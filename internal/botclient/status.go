@@ -101,6 +101,10 @@ type Status struct {
 	PaidTowns []Point
 	// Preset is the persona preset the bot plays (BotConfig.Preset).
 	Preset string
+	// NoParty is true for a persona that leaves the party out
+	// (Persona.Features): no party order is carried out (ErrNoPartyFeature),
+	// and the organizer seats it nowhere.
+	NoParty bool
 	// Rule is the rule of the latest decision while online.
 	Rule string
 	// Spot is the npcmaker name of the farming spot the bot holds in its
@@ -344,6 +348,7 @@ func (b *Brain) publishStatus(now time.Time, force bool) {
 	if s.MaxLoad > 0 {
 		st.Weight = int32(int64(s.Load) * 100 / int64(s.MaxLoad))
 	}
+	st.NoParty = !b.persona.has(FeatureParty)
 	st.WeightPenalty, st.GradePenalty, st.DeathPenalty = weightBand(s.Load, s.MaxLoad), w.gradePenalty(), s.DeathPenalty
 	st.Stash = b.wh.stashed
 	st.Stash.Rows = slices.Clone(st.Stash.Rows)

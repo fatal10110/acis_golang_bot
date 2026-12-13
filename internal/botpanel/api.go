@@ -645,7 +645,8 @@ func statusOf(err error) int {
 	case errors.Is(err, botregistry.ErrPartyRefused), errors.Is(err, botregistry.ErrNoOrganizer):
 		return http.StatusConflict
 	case errors.Is(err, botregistry.ErrOnline), errors.Is(err, botregistry.ErrOffline), errors.Is(err, botregistry.ErrMaxOnline),
-		errors.Is(err, botregistry.ErrNoRun), errors.Is(err, botclient.ErrBusy), errors.Is(err, botclient.ErrStopped):
+		errors.Is(err, botregistry.ErrNoRun), errors.Is(err, botclient.ErrBusy), errors.Is(err, botclient.ErrStopped),
+		errors.Is(err, botclient.ErrNoPartyFeature):
 		return http.StatusConflict
 	case errors.Is(err, botregistry.ErrStopped):
 		return http.StatusServiceUnavailable

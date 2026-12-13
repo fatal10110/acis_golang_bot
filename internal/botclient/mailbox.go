@@ -156,6 +156,10 @@ var (
 	// ErrWhispered answers a lead or a join while a GM's whispered follow,
 	// assist, stay or go holds the session (Status.Whispered).
 	ErrWhispered = errors.New("held by a GM's whispered order")
+	// ErrNoPartyFeature answers a lead, a join, a follow or an assist given to
+	// a bot whose persona leaves the party out (Persona.Features). A GM's
+	// whispered follow, assist or invite me is answered with its text.
+	ErrNoPartyFeature = errors.New("the bot's profile plays no party")
 )
 
 // mail is a command in a Bot's mailbox. queued is set when it came while no
@@ -215,7 +219,7 @@ type botLink struct {
 // Command hands c to the bot and returns the channel its one answer comes
 // on: nil once a session carried it out, else why not (ErrNoSpots,
 // ErrUnknownSpot, ErrSpotFull, ErrNotInSight, ErrNoParty, ErrWhispered,
-// ErrStopped). It
+// ErrNoPartyFeature, ErrStopped). It
 // never waits for the bot: a full mailbox answers ErrBusy, a stopped bot
 // ErrStopped. A command that comes between sessions waits for the next
 // one. No command sends a whisper: every packet goes out through the
@@ -287,6 +291,12 @@ func (b *Brain) command(m mail, now time.Time) {
 // slot first (clearSlot); a refused one keeps it.
 func (b *Brain) panelOrder(c Command, queued bool, now time.Time) error {
 	o := &b.orders
+	switch c.Kind {
+	case CommandFollow, CommandAssist, CommandLead, CommandJoin:
+		if !b.persona.has(FeatureParty) {
+			return ErrNoPartyFeature
+		}
+	}
 	switch c.Kind {
 	case CommandStay:
 		b.clearSlot()
