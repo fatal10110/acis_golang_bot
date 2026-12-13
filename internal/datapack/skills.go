@@ -31,6 +31,12 @@ type Skill struct {
 	// costs up front: the server charges a cast both (cast/controller.go
 	// CanCast).
 	MPConsume, MPInitialConsume int
+	// Dance is isDance (default false), a dance or song, and NextDanceCost
+	// nextDanceCost (default 0): a dance's cast costs that much more MP
+	// for each dance or song already on the caster (cast/player_actor.go
+	// MPCost).
+	Dance         bool
+	NextDanceCost int
 	// ItemConsumeID is itemConsumeId and ItemConsumeCount itemConsumeCount
 	// (both default 0): the item a cast consumes and how many of it (Spirit
 	// Ore, Energy Stones). The server refuses the cast of a caster carrying
@@ -289,7 +295,7 @@ func buildSkill(el skillElement, skills map[SkillRef]Skill) error {
 	for level := 1; level <= levels; level++ {
 		res := resolver{tables: tables, row: level}
 		r := res.reader(sets, "isPotion", "castRange", "skillType", "operateType", "target", "weaponsAllowed",
-			"hitTime", "reuseDelay", "mpConsume", "mpInitialConsume", "itemConsumeId", "itemConsumeCount", "npcId",
+			"hitTime", "reuseDelay", "mpConsume", "mpInitialConsume", "isDance", "nextDanceCost", "itemConsumeId", "itemConsumeCount", "npcId",
 			"itemConsumeIdOT", "itemConsumeCountOT", "itemConsumeSteps", "summonTotalLifeTime", "summonTimeLostIdle", "summonTimeLostActive", "expPenalty", "power", "baseLandRate", "baseCritRate", "numCharges", "maxCharges", "skillRadius", "isMagic",
 			"isDebuff", "offensive", "nextActionAttack", "magicLvl", "lvlDepend", "abnormalLvl", "effectAbnormalLvl",
 			"effectType", "effectPower", "negateStats", "negateLvl")
@@ -300,6 +306,7 @@ func buildSkill(el skillElement, skills map[SkillRef]Skill) error {
 			HitTime:        time.Duration(r.intDefault("hitTime", 0)) * time.Millisecond,
 			ReuseDelay:     time.Duration(r.intDefault("reuseDelay", 0)) * time.Millisecond,
 			MPConsume:      r.intDefault("mpConsume", 0), MPInitialConsume: r.intDefault("mpInitialConsume", 0),
+			Dance: r.boolDefault("isDance", false), NextDanceCost: r.intDefault("nextDanceCost", 0),
 			ItemConsumeID: r.int32Default("itemConsumeId", 0), ItemConsumeCount: r.int32Default("itemConsumeCount", 0),
 			NPCID:           r.int32Default("npcId", 0),
 			ItemConsumeIDOT: r.int32Default("itemConsumeIdOT", 0), ItemConsumeCountOT: r.int32Default("itemConsumeCountOT", 0),

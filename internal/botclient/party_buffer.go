@@ -267,6 +267,46 @@ func (b *Brain) ruleCombatRebuff(now time.Time) (Action, bool) {
 	return b.kitRebuff(bd.Kit.Buffs, now)
 }
 
+// rebuffCost is the MP one round of a buffer's rebuffs takes: every buff of
+// kit it knows, due or not, once for each patient at now it goes on (a Party
+// buff once), at what the server charges a cast: mpInitialConsume and
+// mpConsume, and for a dance or song its nextDanceCost for each one of the
+// round, all of them up. The server's MP consume rates are not read. A cubic
+// summon is left out: it goes by its own cycle (cubicDue). Not ok with a buff
+// it knows that the datapack does not hold.
+func (b *Brain) rebuffCost(kit []Buff, now time.Time) (mp int, ok bool) {
+	weapon := b.buffWeapon(kit)
+	patients := b.patients(now)
+	dances, perDance := 0, 0
+	for _, bf := range kit {
+		if _, known := b.world.Skills[bf.Skill]; !known || bf.Cubic != 0 {
+			continue
+		}
+		casts := 0
+		for _, id := range patients {
+			if b.kitBuffFor(bf, id, weapon, b.classOf(id)) {
+				casts++
+			}
+		}
+		if bf.Party {
+			casts = min(casts, 1)
+		}
+		if casts == 0 {
+			continue
+		}
+		sk, held := b.skillData(bf.Skill)
+		if !held {
+			return 0, false
+		}
+		mp += casts * (sk.MPInitialConsume + sk.MPConsume)
+		if sk.Dance {
+			dances += casts
+			perDance += casts * sk.NextDanceCost
+		}
+	}
+	return mp + dances*perDance, true
+}
+
 // buffsMissing are the kit buffs of a buffer in a party missing at now on
 // each patient, the bot included, by name (Status.BuffsMissing): those it
 // knows and the stack rule finds no effect for (buffDueWithin, no

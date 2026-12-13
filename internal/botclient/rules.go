@@ -142,13 +142,17 @@ type Persona struct {
 	// next fights take instead of StandMP (restLevels, FE2b), off unless set.
 	// RestCover is how many kills that MP should cover and RestBand the
 	// percent points over the sit level a rest refills at least; 0 or less
-	// is restCover and restBand.
+	// is restCover and restBand. RestBand bounds RestForRebuff's level too.
 	RestOnNeed bool
 	RestCover  float64
 	RestBand   int
 	// RestPlainHit has a bot that wins at its spot with the plain hit alone
 	// take no MP rest (winsByPlainHit, FE2c), off unless set.
 	RestPlainHit bool
+	// RestForRebuff has a buffer's rest stand at the MP its next rebuff and
+	// its reserve take instead of StandMP (rebuffStandMP, FE2e), off unless
+	// set.
+	RestForRebuff bool
 	// RestWithParty has a bot party's rests wait on less (FE2d), off unless
 	// set: its leader takes no MP rest while the party is healthy
 	// (partyCarries), and a member stands when its leader stands, then takes
@@ -1122,7 +1126,8 @@ const (
 // a bot party whose leader engages (leaderEngaged) stands before it
 // recovered, once HP and MP are above their sit levels. A persona with
 // RestOnNeed stands from an MP rest it started itself at the MP its next
-// kills take (restLevels). One with RestPlainHit that wins with the plain
+// kills take (restLevels), a buffer with RestForRebuff at the MP its next
+// rebuff takes. One with RestPlainHit that wins with the plain
 // hit sits for no MP of its own (winsByPlainHit): it starts no MP rest,
 // and MP joins no rest it sits for HP alone. RestWithParty removes holds in a
 // bot party (rest_party.go): its leader takes no MP rest while the party is

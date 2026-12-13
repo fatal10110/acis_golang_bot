@@ -22,11 +22,11 @@ const (
 // restLevels are the MP percents of a rest by build bd: the bot sits under
 // sit, its sit MP level and, for one that knows an attack of its rotation, its
 // reserve at least; and stands at stand. priced is set by the decision that
-// starts a rest of the rule's own, the one that asks what the next kills take
-// (neededStandMP): there stand is what to keep in restStand, 0 for the
-// build's level. Otherwise stand is the level the rest under way was started
-// with, and the build's for one that kept none, among them one another rule
-// started (the craft steps).
+// starts a rest of the rule's own, the one that asks what the next kills
+// (neededStandMP) or a buffer's next rebuff (rebuffStandMP) take: there stand
+// is what to keep in restStand, 0 for the build's level. Otherwise stand is the
+// level the rest under way was started with, and the build's for one that kept
+// none, among them one another rule started (the craft steps).
 func (b *Brain) restLevels(bd *Build, now time.Time, priced bool) (sit, stand int) {
 	p := bd.Thresholds
 	sit = p.SitMP
@@ -34,6 +34,8 @@ func (b *Brain) restLevels(bd *Build, now time.Time, priced bool) (sit, stand in
 		sit = max(sit, p.MPReserve)
 	}
 	switch {
+	case priced && b.restsForRebuff():
+		return sit, b.rebuffStandMP(bd, sit, now)
 	case priced:
 		return sit, b.neededStandMP(bd, sit, now)
 	case b.restStand != 0:
@@ -62,14 +64,34 @@ func (b *Brain) neededStandMP(bd *Build, sit int, now time.Time) int {
 	if !ok {
 		return 0
 	}
-	cover, band := p.RestCover, p.RestBand
+	cover := p.RestCover
 	if cover <= 0 {
 		cover = restCover
 	}
+	return b.boundStandMP(bd, sit, f.MP*cover)
+}
+
+// rebuffStandMP is the MP percent a buffer's rest starting now stands at, sit
+// its sit level: the MP reserve plus one round of its rebuffs (rebuffCost),
+// bounded as boundStandMP has it. 0, the build's level, for a round with
+// nothing in it or one that cannot be priced.
+func (b *Brain) rebuffStandMP(bd *Build, sit int, now time.Time) int {
+	cost, ok := b.rebuffCost(bd.Kit.Buffs, now)
+	if !ok || cost == 0 || b.world.Self.MaxMP <= 0 {
+		return 0
+	}
+	return b.boundStandMP(bd, sit, float64(cost))
+}
+
+// boundStandMP is the stand percent of a rest that is to hold mp over the
+// build's MP reserve: at least RestBand points over sit and never above the
+// build's level. The bot's maximum MP is known.
+func (b *Brain) boundStandMP(bd *Build, sit int, mp float64) int {
+	band := b.persona.RestBand
 	if band <= 0 {
 		band = restBand
 	}
-	need := max(bd.Thresholds.MPReserve, 0) + int(math.Ceil(f.MP*cover*100/float64(s.MaxMP)))
+	need := max(bd.Thresholds.MPReserve, 0) + int(math.Ceil(mp*100/float64(b.world.Self.MaxMP)))
 	return min(max(bd.Thresholds.StandMP, sit), max(sit+band, need))
 }
 
@@ -126,12 +148,25 @@ func (b *Brain) restsOnNeed() bool {
 }
 
 // restsByFight reports whether the persona's rests may be judged by its
-// fights (FE2 "Scope"): a damage dealer that fights no players (a bot starts
-// a PvP hunt, a siege or an arena fight only above its row's stand levels,
-// aboveStand) and names no sit or stand MP of its own, which would win.
+// fights (FE2 "Scope"): a damage dealer whose rest levels are open
+// (openRestLevels).
 func (b *Brain) restsByFight() bool {
+	return b.persona.Role == RoleDamage && b.persona.openRestLevels()
+}
+
+// restsForRebuff reports whether the persona's rests stand on the next rebuff:
+// RestForRebuff, for a support bot whose kit puts a buff on other members
+// (buffsMembers) and whose rest levels are open (openRestLevels).
+func (b *Brain) restsForRebuff() bool {
 	p := &b.persona
+	return p.RestForRebuff && p.Role == RoleSupport && p.openRestLevels() && b.buffsMembers()
+}
+
+// openRestLevels reports whether the persona leaves its rest levels to the
+// rules that judge them: it fights no players (a bot starts a PvP hunt, a
+// siege or an arena fight only above its row's stand levels, aboveStand) and
+// names no sit or stand MP of its own, which would win.
+func (p *Persona) openRestLevels() bool {
 	pvp := &p.PvP
-	return p.Role == RoleDamage && p.SitMP == 0 && p.StandMP == 0 &&
-		!pvp.Hunt && !pvp.ForceAttack && !pvp.Arenas && !pvp.Siege
+	return p.SitMP == 0 && p.StandMP == 0 && !pvp.Hunt && !pvp.ForceAttack && !pvp.Arenas && !pvp.Siege
 }
