@@ -170,7 +170,9 @@ func (d *Driver) drain(now time.Time, fill func()) error {
 	fill()
 	batch := d.queue.Drain(nil)
 	d.brain.metrics.Drained(len(batch))
-	return d.after(now, d.brain.handle(batch, now))
+	// Brain.handle, or the kernel spike that stands in for it
+	// (spike_events_test.go).
+	return d.after(now, handleEvents(d.brain, batch, now))
 }
 
 // Wake is the timer arm. It returns the rule that decided, "" for a wake that
