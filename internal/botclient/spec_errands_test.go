@@ -86,6 +86,41 @@ func supplyRow(name string, play func(s *spec)) errandRow {
 	}
 }
 
+// hunterNoErrand is the hunter with no errand: it plays no party, so it
+// declines what the other rows' bots are asked.
+var hunterNoErrand = errandRow{
+	name:   "hunter: no errand",
+	config: hunterConfig,
+	reach: func(t *testing.T, cfg botclient.BrainConfig) *spec {
+		t.Helper()
+		return newHunter(t, cfg, leader)
+	},
+}
+
+// keeperRow is the hunter's gatekeeper trip to its spot, stopped after steps
+// of its history (spec_hunter_trip_test.go).
+func keeperRow(name string, steps int) errandRow {
+	return errandRow{
+		name:   name,
+		config: keeperConfig,
+		reach: func(t *testing.T, cfg botclient.BrainConfig) *spec {
+			t.Helper()
+			s := newHunter(t, cfg, leader, itemGained(adenaObj, adenaID, 5000))
+			for _, step := range []func(){s.walksToKeeper, s.talksToKeeper, s.asksKeeperList, s.asksKeeperTeleport}[:steps] {
+				step()
+			}
+			return s
+		},
+	}
+}
+
+var (
+	keeperWalking = keeperRow("gatekeeper trip: walking to it", 1)
+	keeperTalking = keeperRow("gatekeeper trip: awaiting its page", 2)
+	keeperListing = keeperRow("gatekeeper trip: awaiting its list", 3)
+	keeperLeaving = keeperRow("gatekeeper trip: the teleport asked", 4)
+)
+
 // The rows: no errand, then each errand in each state a history here reaches.
 var (
 	noErrand = errandRow{
@@ -143,8 +178,8 @@ func volunteering(cfg *botclient.BrainConfig) {
 	botclient.NewPartyClaims().Apply(cfg)
 }
 
-// Features: errands, trainer, shop, supply trip, private store, party prompts, party
-// match rooms.
+// Features: errands, trainer, shop, supply trip, gatekeeper trip, private store, party
+// prompts, party match rooms.
 //
 // (a) Does a bot on the errand accept a party invitation? A direct invitation
 // is answered by the persona on every errand (no errand list is read); an
@@ -172,6 +207,11 @@ func TestSpecErrandPartyInvitation(t *testing.T) {
 		{shopSelling, true, false},
 		{shopAsksBuy, true, false},
 		{shopBuying, true, false},
+		{hunterNoErrand, false, false},
+		{keeperWalking, false, false},
+		{keeperTalking, false, false},
+		{keeperListing, false, false},
+		{keeperLeaving, false, false},
 	} {
 		t.Run(tc.row.name, func(t *testing.T) {
 			reach := func() *spec {
@@ -195,7 +235,7 @@ func TestSpecErrandPartyInvitation(t *testing.T) {
 	}
 }
 
-// Features: errands, trainer, shop, supply trip, private store, trade.
+// Features: errands, trainer, shop, supply trip, gatekeeper trip, private store, trade.
 //
 // (b) Does a bot on the errand answer a trade? As with none: no errand list is
 // read, and a partner the persona exempts is accepted in every state. Owner
@@ -223,6 +263,11 @@ func TestSpecErrandTradeRequest(t *testing.T) {
 		{shopSelling, true},
 		{shopAsksBuy, true},
 		{shopBuying, true},
+		{hunterNoErrand, true},
+		{keeperWalking, true},
+		{keeperTalking, true},
+		{keeperListing, true},
+		{keeperLeaving, true},
 	} {
 		t.Run(tc.row.name, func(t *testing.T) {
 			cfg := tc.row.config(t)
@@ -237,11 +282,11 @@ func TestSpecErrandTradeRequest(t *testing.T) {
 	}
 }
 
-// Features: errands, trainer, shop, supply trip, private store, status.
+// Features: errands, trainer, shop, supply trip, gatekeeper trip, private store, status.
 //
 // (c) Does the status report the errand? The trainer visit and the supply trip
-// are reported; a store opening, an errand for the other lists, is not. Owner
-// question 3 on #1092.
+// are reported; a store opening, an errand for the other lists, is not, and no
+// more is a gatekeeper trip to a spot. Owner questions 3 and 5 on #1092.
 func TestSpecErrandStatus(t *testing.T) {
 	for _, tc := range []struct {
 		row    errandRow
@@ -264,6 +309,11 @@ func TestSpecErrandStatus(t *testing.T) {
 		{shopSelling, "shop"},
 		{shopAsksBuy, "shop"},
 		{shopBuying, "shop"},
+		{hunterNoErrand, ""},
+		{keeperWalking, ""},
+		{keeperTalking, ""},
+		{keeperListing, ""},
+		{keeperLeaving, ""},
 	} {
 		t.Run(tc.row.name, func(t *testing.T) {
 			s := tc.row.reach(t, tc.row.config(t))
@@ -276,6 +326,8 @@ func TestSpecErrandStatus(t *testing.T) {
 }
 
 // Features: errands, trainer, shop, supply trip, player's party.
+//
+// The hunter joins no party, so this table and the next hold no row of its.
 //
 // (d) Does a bot on the errand hold its party in town? A member of a player's
 // party, its leader farther off in the same town, walks after the leader
@@ -465,6 +517,8 @@ type deed struct {
 	name string
 	// config changes the brain configuration of stateConfig, nil for none.
 	config func(cfg *botclient.BrainConfig)
+	// split plays the deed on the split navigation (botclient.SplitNav).
+	split bool
 	// done feeds the stimulus and reports whether the bot did the deed.
 	done func(s *spec) bool
 	// free is whether a bot in no exclusive state does it.
@@ -584,6 +638,67 @@ var deeds = []deed{
 			return rule == "spot" && moves
 		})
 	}},
+	// The deeds of the hunter's features.
+	{name: "turns its shots on", free: true, done: func(s *spec) bool {
+		sword := botclient.Item{ObjectID: swordObj, TemplateID: swordTpl, Count: 1, BodySlot: rightHand, Equipped: true}
+		shots := botclient.Item{ObjectID: soulObj, TemplateID: spiritshot, Count: 500, SubCategory: 5}
+		s.feed(botclient.ItemList{Items: []botclient.Item{sword, shots}})
+		return s.says(5*time.Second, botwire.ClientRequestAutoSoulShot{TemplateID: spiritshot, Enable: true})
+	}},
+	{name: "buffs itself", free: true, config: selfShield, done: func(s *spec) bool {
+		s.feed(knows(soulShield))
+		return s.does(10*time.Second, func(rule string, _ botwire.ClientPacket) bool { return rule == "rebuff" })
+	}},
+	{name: "heals itself in a fight", free: true, done: func(s *spec) bool {
+		s.feed(append([]botclient.Event{knows(botclient.SkillHeal)}, attacked(50)...)...)
+		return s.does(5*time.Second, func(rule string, _ botwire.ClientPacket) bool { return rule == "heal" })
+	}},
+	{name: "summons a servitor", free: true, config: summoning, done: func(s *spec) bool {
+		s.feed(knows(summonKat))
+		return s.says(5*time.Second, castOf(summonKat))
+	}},
+	{name: "drops a stack too heavy to move with", free: true, config: weighing, done: func(s *spec) bool {
+		s.feed(botclient.StatusUpdate{ObjectID: selfID, Set: botwire.StatusLoad | botwire.StatusMaxLoad, Load: 1000, MaxLoad: 1000},
+			itemGained(heavyObj, heavyTpl, 5))
+		return s.says(5*time.Second, botwire.ClientRequestDropItem{ObjectID: heavyObj, Count: 5})
+	}},
+	{name: "restarts at once after its death", free: true, done: func(s *spec) bool {
+		s.feed(botclient.Die{ObjectID: selfID, Restart: botclient.RestartPoints{Village: true}})
+		return s.does(5*time.Second, func(_ string, p botwire.ClientPacket) bool {
+			_, ok := p.(botwire.ClientRequestRestartPoint)
+			return ok
+		})
+	}},
+	{name: "takes a gatekeeper to its spot", free: true, config: byGatekeeper, split: true, done: func(s *spec) bool {
+		s.feed(itemGained(adenaStackID, adenaItem, 5000))
+		return s.does(30*time.Second, func(rule string, _ botwire.ClientPacket) bool { return rule == "travel" })
+	}},
+}
+
+// What the deeds of the hunter's features take: a self buff, a summon that
+// takes MP alone, the weight of the heavy stack and the ground of the
+// gatekeeper trip.
+const (
+	soulShield int32 = 1040
+)
+
+func selfShield(cfg *botclient.BrainConfig) {
+	cfg.Persona.Buffs = []botclient.Buff{{Skill: soulShield, Self: true}}
+}
+
+func summoning(cfg *botclient.BrainConfig) {
+	cfg.Persona.Summons = []int32{summonKat}
+	botclient.SetCorpseSummon(cfg.Travel, summonKat)
+}
+
+func weighing(cfg *botclient.BrainConfig) {
+	botclient.SetWeights(cfg.Travel, map[int32]int32{heavyTpl: 100})
+}
+
+// byGatekeeper gives the bot a spot of its level past the split navigation's
+// wall, which only a gatekeeper takes it to.
+func byGatekeeper(cfg *botclient.BrainConfig) {
+	cfg.Spots = botclient.NewSpotRegistry([]datapack.Spot{spotAt("low", 1000, 3, 6), spotAt("far", farSpotX, 13, 17)}, 1)
 }
 
 // shopping puts the grocer and shopConfig's stock on a bot of stateConfig,
@@ -617,6 +732,9 @@ func stateTable(t *testing.T, history func(s *spec), in map[string]bool, none ma
 			}
 			for _, state := range []bool{false, true} {
 				cfg := stateConfig(t)
+				if d.split {
+					cfg.Nav = botclient.SplitNav(t)
+				}
 				if d.config != nil {
 					d.config(&cfg)
 				}
@@ -636,10 +754,12 @@ func stateTable(t *testing.T, history func(s *spec), in map[string]bool, none ma
 	}
 }
 
-// Features: duel, party prompts, trade, chat, critical, combat, rest, loot, trainer, shop, spots.
+// Features: duel, party prompts, trade, chat, critical, combat, rest, loot, trainer, shop, spots,
+// shots, buffs, servitor, death, gatekeeper trip.
 //
-// In a duel the bot still answers prompts and drinks its
-// potions; it runs from nothing, fights no monster and starts nothing else.
+// In a duel the bot still answers prompts, drinks its
+// potions, heals itself and restarts after a death; it runs from nothing,
+// fights no monster and starts nothing else.
 // The server cancels a duel a monster disturbs (duel/duel.go disturbed), so
 // the rows with a monster say what the bot does until ExDuelEnd arrives.
 func TestSpecStateDuel(t *testing.T) {
@@ -662,6 +782,13 @@ func TestSpecStateDuel(t *testing.T) {
 		"visits its trainer, the leader out of town": false,
 		"visits a merchant in sight":                 false,
 		"walks to a spot of its own":                 false,
+		"turns its shots on":                         false,
+		"buffs itself":                               false,
+		"heals itself in a fight":                    true,
+		"summons a servitor":                         false,
+		"drops a stack too heavy to move with":       false,
+		"restarts at once after its death":           true,
+		"takes a gatekeeper to its spot":             false,
 	}, nil)
 }
 
@@ -678,7 +805,8 @@ func (s *spec) answersDuel() {
 	s.t.Fatal("the duel was not accepted")
 }
 
-// Features: private store, party prompts, chat, critical, combat, rest, loot, trainer, shop, spots.
+// Features: private store, party prompts, chat, critical, combat, rest, loot, trainer, shop, spots,
+// shots, buffs, servitor, death, gatekeeper trip.
 //
 // While the server shows it in its store the bot still answers prompts and
 // whispers, and does nothing else. The history is the server seating the bot
@@ -723,15 +851,24 @@ func TestSpecStateStore(t *testing.T) {
 		"visits its trainer, the leader out of town": false,
 		"visits a merchant in sight":                 false,
 		"walks to a spot of its own":                 false,
+		"turns its shots on":                         false,
+		"buffs itself":                               false,
+		"heals itself in a fight":                    false,
+		"summons a servitor":                         false,
+		"drops a stack too heavy to move with":       false,
+		"restarts at once after its death":           true,
+		"takes a gatekeeper to its spot":             false,
 	}, map[string]string{
 		"takes an exempt partner's trade": "the server delivers no trade request to a bot in store mode (network/trade.go handleTradeRequest)",
 	})
 }
 
-// Features: party slot, party prompts, trade, chat, critical, combat, rest, loot, trainer, shop, spots.
+// Features: party slot, party prompts, trade, chat, critical, combat, rest, loot, trainer, shop, spots,
+// shots, buffs, servitor, death, gatekeeper trip.
 //
 // A join member of its bot party beside its leader takes no room invitation
-// and no spot of its own, and keeps every other deed. It keeps its trainer
+// and no spot of its own, by walking or by gatekeeper, waits for a
+// resurrection before it restarts, and keeps every other deed. It keeps its trainer
 // visit with its leader out of town, which a member of a player's party drops
 // (TestSpecErrandPartyCall).
 func TestSpecStateBotParty(t *testing.T) {
@@ -752,6 +889,13 @@ func TestSpecStateBotParty(t *testing.T) {
 		"visits its trainer, the leader out of town": true,
 		"visits a merchant in sight":                 true,
 		"walks to a spot of its own":                 false,
+		"turns its shots on":                         true,
+		"buffs itself":                               true,
+		"heals itself in a fight":                    true,
+		"summons a servitor":                         true,
+		"drops a stack too heavy to move with":       true,
+		"restarts at once after its death":           false,
+		"takes a gatekeeper to its spot":             false,
 	}, map[string]string{
 		"takes a party invitation": "the server invites no player who is in a party",
 	})

@@ -97,6 +97,10 @@ type ClientRequestDropItem struct {
 	Pos             Point
 }
 
+// ClientRequestTargetCancel reads EncodeRequestTargetCancel: Unselect is 0
+// for the Esc that stops a cast.
+type ClientRequestTargetCancel struct{ Unselect uint16 }
+
 // ClientRequestBypassToServer reads EncodeRequestBypassToServer.
 type ClientRequestBypassToServer struct{ Command string }
 
@@ -186,6 +190,7 @@ func (ClientUseItem) IsClientPacket()                 {}
 func (ClientRequestAutoSoulShot) IsClientPacket()     {}
 func (ClientRequestItemList) IsClientPacket()         {}
 func (ClientRequestDropItem) IsClientPacket()         {}
+func (ClientRequestTargetCancel) IsClientPacket()     {}
 func (ClientRequestBypassToServer) IsClientPacket()   {}
 func (ClientDlgAnswer) IsClientPacket()               {}
 func (ClientRequestJoinParty) IsClientPacket()        {}
@@ -276,6 +281,8 @@ func readClientPacket(r *wire.Reader, op byte) ClientPacket {
 		return ClientRequestItemList{}
 	case opcode.GameClientRequestDropItem:
 		return ClientRequestDropItem{ObjectID: r.ReadInt32(), Count: r.ReadInt32(), Pos: readPoint(r)}
+	case opcode.GameClientRequestTargetCancel:
+		return ClientRequestTargetCancel{Unselect: r.ReadUint16()}
 	case opcode.GameClientRequestBypassToServer:
 		return ClientRequestBypassToServer{Command: r.ReadString()}
 	case opcode.GameClientDlgAnswer:
