@@ -519,10 +519,25 @@ type deed struct {
 	config func(cfg *botclient.BrainConfig)
 	// split plays the deed on the split navigation (botclient.SplitNav).
 	split bool
+	// class and level are the bot's where the deed needs another build than
+	// the table's level 15 human mystic, level 0 for that one.
+	class, level int32
+	// prepare brings a free bot to where the stimulus of done finds it, nil
+	// for none. It runs before the state's history, so a state is asked only
+	// about the deed and not about what leads up to it.
+	prepare func(s *spec)
 	// done feeds the stimulus and reports whether the bot did the deed.
 	done func(s *spec) bool
 	// free is whether a bot in no exclusive state does it.
 	free bool
+}
+
+// self is the bot of the deed as the server shows it on entering the world.
+func (d deed) self() botclient.UserInfo {
+	if d.level == 0 {
+		return me(botclient.ClassHumanMystic, 15, 200)
+	}
+	return me(d.class, d.level, 0)
 }
 
 // stateConfig is a bot that would do every deed: it has a trainer to visit,
@@ -673,6 +688,139 @@ var deeds = []deed{
 		s.feed(itemGained(adenaStackID, adenaItem, 5000))
 		return s.does(30*time.Second, func(rule string, _ botwire.ClientPacket) bool { return rule == "travel" })
 	}},
+	{
+		name: "sweeps the corpse it spoiled", free: true, class: botclient.DwarvenFighterID, level: hunterLevel,
+		prepare: spoilsMonster,
+		done: func(s *spec) bool {
+			s.feed(botclient.Die{ObjectID: wolfID, Sweepable: true}, botclient.AutoAttackStop{ObjectID: selfID})
+			return s.says(10*time.Second, castOf(botclient.SkillSweeper))
+		},
+	},
+	{name: "drains a corpse", free: true, class: darkAvenger, level: 40, config: draining, done: func(s *spec) bool {
+		s.feed(knows(lifeScavenge), monster(wolfID, wolfNPC, botclient.Point{X: 30}), vitals(50, 100),
+			botclient.Die{ObjectID: wolfID})
+		if !s.does(5*time.Second, selects("corpse", wolfID)) {
+			return false
+		}
+		s.feed(botclient.MyTargetSelected{ObjectID: wolfID})
+		return s.says(5*time.Second, castOf(lifeScavenge))
+	}},
+	{name: "heals its servitor", free: true, class: warlock, level: 40, config: servitorHealing, done: func(s *spec) bool {
+		s.feed(knows(servitorHeal), servitorOut(300))
+		return s.says(5*time.Second, castOf(servitorHeal))
+	}},
+	{name: "sends its servitor onto the servitor's attacker", free: true, class: warlock, level: 40, done: func(s *spec) bool {
+		s.feed(servitorOut(1000), wolf(wolfID, 30), botclient.Attack{
+			AttackerID: wolfID, Pos: botclient.Point{X: 30},
+			Hits: []botclient.AttackHit{{TargetID: servitorID, Damage: 5}},
+		})
+		if !s.does(5*time.Second, selects("servitor", wolfID)) {
+			return false
+		}
+		s.feed(botclient.MyTargetSelected{ObjectID: wolfID})
+		return s.says(5*time.Second, botwire.ClientRequestActionUse{ID: botwire.ActionServitorAttack})
+	}},
+	{name: "drinks its buff potion at its spot", free: true, config: hasting, prepare: arrives, done: func(s *spec) bool {
+		s.feed(itemGained(hasteObj, hastePotion, 4))
+		return s.says(5*time.Second, botwire.ClientUseItem{ObjectID: hasteObj})
+	}},
+	{name: "stops its attack on a player whose flag ends", free: true, prepare: attacksFoe, done: func(s *spec) bool {
+		s.feed(botclient.RelationChanged{ObjectID: foeID})
+		return s.does(3*time.Second, func(rule string, p botwire.ClientPacket) bool {
+			_, moves := p.(botwire.ClientMoveBackwardToLocation)
+			return rule == "guard" && moves
+		})
+	}},
+	{name: "reads a Scroll: Recovery", free: true, done: func(s *spec) bool {
+		s.feed(itemGained(scrollObj, recoveryScrollNG, 2), deathPenalty(1))
+		return s.says(5*time.Second, botwire.ClientUseItem{ObjectID: scrollObj})
+	}},
+	{name: "acts on its goal", free: true, config: waving, done: func(s *spec) bool {
+		// A goal acts at every turn: what it wrote before now does not count.
+		s.played(0)
+		return s.says(5*time.Second, botwire.ClientRequestSocialAction{ID: waveEmote})
+	}},
+	{name: "drifts while idle", free: true, config: idling, done: func(s *spec) bool {
+		// As the goal, and what the drift does is drawn: only its rule counts.
+		s.played(0)
+		return s.does(30*time.Second, func(rule string, _ botwire.ClientPacket) bool { return rule == "idle" })
+	}},
+}
+
+// What the deeds of a sweep, a corpse cast, a buff potion, a PvP guard and a
+// Scroll: Recovery take: the dark avenger and its drain, the mystic's Magic
+// Haste Potion and its skill, a flagged player and the no grade scroll.
+const (
+	darkAvenger      int32 = 6
+	lifeScavenge     int32 = 46
+	hastePotion      int32 = 6035
+	hasteSkill       int32 = 2169
+	hasteObj         int32 = 0x30000060
+	foeID            int32 = 0x10000004
+	recoveryScrollNG int32 = 8594
+)
+
+func draining(cfg *botclient.BrainConfig) {
+	botclient.SetCorpseTime(cfg.Travel, wolfNPC, 2*time.Minute)
+	botclient.SetSkill(cfg.Travel, lifeScavenge, datapack.Skill{Type: "DRAIN", Target: "CORPSE_MOB", CastRange: 600, MPConsume: 10})
+}
+
+func servitorHealing(cfg *botclient.BrainConfig) {
+	botclient.SetSkill(cfg.Travel, servitorHeal, datapack.Skill{Type: "HEAL", Target: "SUMMON", CastRange: 600, MPConsume: 10})
+}
+
+// hasting gives the bot a spot of its level and the data of its buff potion.
+func hasting(cfg *botclient.BrainConfig) {
+	cfg.Spots = botclient.NewSpotRegistry([]datapack.Spot{spotAt("near", 700, 13, 17)}, 1)
+	botclient.SetBuffPotions(cfg.Travel,
+		map[int32]datapack.EtcItem{hastePotion: {Kind: datapack.EtcPotion, Skills: []datapack.SkillRef{{ID: hasteSkill, Level: 1}}}},
+		map[datapack.SkillRef]datapack.Skill{{ID: hasteSkill, Level: 1}: {Effects: []datapack.Effect{{Name: "Buff", StackType: "cast_time_down", StackOrder: 1, Time: 1200}}}})
+}
+
+func waving(cfg *botclient.BrainConfig) {
+	cfg.Persona.Goal = botclient.GoalEmote(waveEmote)
+}
+
+func idling(cfg *botclient.BrainConfig) {
+	cfg.Persona.IdleChance = 1
+	cfg.Persona.Emotes = []int32{waveEmote}
+}
+
+// selects takes the selection of id written by rule.
+func selects(rule string, id int32) func(string, botwire.ClientPacket) bool {
+	return func(got string, p botwire.ClientPacket) bool {
+		a, ok := p.(botwire.ClientAction)
+		return got == rule && ok && a.ObjectID == id
+	}
+}
+
+// spoilsMonster has the dwarf hit by a monster, attack it and spoil it.
+func spoilsMonster(s *spec) {
+	s.t.Helper()
+	s.feed(knows(botclient.SkillSpoil, botclient.SkillSweeper), monster(wolfID, wolfNPC, botclient.Point{X: 30}))
+	s.feed(hitBy(wolfID)...)
+	s.want(firstSoon, "attacked", botwire.ClientAction{ObjectID: wolfID})
+	s.feed(botclient.MyTargetSelected{ObjectID: wolfID})
+	s.castWithin(5*time.Second, botclient.SkillSpoil)
+	s.feed(answered(botclient.SkillSpoil, wolfID), botclient.SystemMessage{ID: msgSpoilSuccess})
+}
+
+// arrives walks the bot to the spot it claims and stops it there.
+func arrives(s *spec) {
+	s.t.Helper()
+	s.walksToSpot(700)
+	s.feed(botclient.StopMove{ObjectID: selfID, Pos: botclient.Point{X: 700}})
+}
+
+// attacksFoe has a flagged player hit the bot, and the bot attack it: the
+// first Action selects the player, the second attacks.
+func attacksFoe(s *spec) {
+	s.t.Helper()
+	s.feed(botclient.CharInfo{ObjectID: foeID, Name: "Foe", Pos: botclient.Point{X: 30}, RunSpeed: 100, Running: true, PvPFlag: 1})
+	s.feed(hitsFrom(foeID, 30, 5, 90)...)
+	s.want(5*time.Second, "attacked", botwire.ClientAction{ObjectID: foeID})
+	s.feed(botclient.MyTargetSelected{ObjectID: foeID})
+	s.want(5*time.Second, "attacked", botwire.ClientAction{ObjectID: foeID})
 }
 
 // What the deeds of the hunter's features take: a self buff, a summon that
@@ -718,7 +866,7 @@ func farming4000(cfg *botclient.BrainConfig) {
 // stateTable plays every deed twice: by a free bot, and by one that history
 // brought into the state. stopped names the deeds the state ends; a deed in
 // none is one the state cannot meet, and says why.
-func stateTable(t *testing.T, history func(s *spec), in map[string]bool, none map[string]string) {
+func stateTable(t *testing.T, history func(s *spec, self botclient.UserInfo), in map[string]bool, none map[string]string) {
 	t.Helper()
 	for _, d := range deeds {
 		t.Run(d.name, func(t *testing.T) {
@@ -739,11 +887,14 @@ func stateTable(t *testing.T, history func(s *spec), in map[string]bool, none ma
 					d.config(&cfg)
 				}
 				s := newSpec(t, cfg)
-				s.enter(me(botclient.ClassHumanMystic, 15, 200), leader,
+				s.enter(d.self(), leader,
 					botclient.CharInfo{ObjectID: strangerID, Name: strangerName, Pos: botclient.Point{X: 60}})
+				if d.prepare != nil {
+					d.prepare(s)
+				}
 				expect := d.free
 				if state {
-					history(s)
+					history(s, d.self())
 					expect = want
 				}
 				if got := d.done(s); got != expect {
@@ -755,42 +906,57 @@ func stateTable(t *testing.T, history func(s *spec), in map[string]bool, none ma
 }
 
 // Features: duel, party prompts, trade, chat, critical, combat, rest, loot, trainer, shop, spots,
-// shots, buffs, servitor, death, gatekeeper trip.
+// shots, buffs, servitor, death, gatekeeper trip, spoil, corpse casts, PvP guards, death penalty,
+// goal, idle.
 //
 // In a duel the bot still answers prompts, drinks its
-// potions, heals itself and restarts after a death; it runs from nothing,
-// fights no monster and starts nothing else.
+// potions, heals itself and its servitor and restarts after a death; it runs
+// from nothing, fights no monster, sends its servitor onto none and starts
+// nothing else.
 // The server cancels a duel a monster disturbs (duel/duel.go disturbed), so
 // the rows with a monster say what the bot does until ExDuelEnd arrives.
 func TestSpecStateDuel(t *testing.T) {
-	stateTable(t, func(s *spec) {
+	stateTable(t, func(s *spec, _ botclient.UserInfo) {
 		s.feed(botclient.ExDuelAskStart{Requester: strangerName})
 		s.answersDuel()
 		s.feed(botclient.ExDuelReady{}, botclient.ExDuelStart{})
 	}, map[string]bool{
-		"takes a party invitation":                   true,
-		"takes a party room invitation":              true,
-		"takes a clan invitation":                    true,
-		"takes an exempt partner's trade":            true,
-		"replies to a whisper":                       false,
-		"drinks a potion at critical HP":             true,
-		"runs from its attacker at critical HP":      false,
-		"fights the monster that hits it":            false,
-		"sits down to rest":                          false,
-		"picks up a monster's drop":                  false,
-		"visits its trainer":                         false,
-		"visits its trainer, the leader out of town": false,
-		"visits a merchant in sight":                 false,
-		"walks to a spot of its own":                 false,
-		"turns its shots on":                         false,
-		"buffs itself":                               false,
-		"heals itself in a fight":                    true,
-		"summons a servitor":                         false,
-		"drops a stack too heavy to move with":       false,
-		"restarts at once after its death":           true,
-		"takes a gatekeeper to its spot":             false,
-	}, nil)
+		"takes a party invitation":                        true,
+		"takes a party room invitation":                   true,
+		"takes a clan invitation":                         true,
+		"takes an exempt partner's trade":                 true,
+		"replies to a whisper":                            false,
+		"drinks a potion at critical HP":                  true,
+		"runs from its attacker at critical HP":           false,
+		"fights the monster that hits it":                 false,
+		"sits down to rest":                               false,
+		"picks up a monster's drop":                       false,
+		"visits its trainer":                              false,
+		"visits its trainer, the leader out of town":      false,
+		"visits a merchant in sight":                      false,
+		"walks to a spot of its own":                      false,
+		"turns its shots on":                              false,
+		"buffs itself":                                    false,
+		"heals itself in a fight":                         true,
+		"summons a servitor":                              false,
+		"drops a stack too heavy to move with":            false,
+		"restarts at once after its death":                true,
+		"takes a gatekeeper to its spot":                  false,
+		"drains a corpse":                                 false,
+		"heals its servitor":                              true,
+		"sends its servitor onto the servitor's attacker": false,
+		"drinks its buff potion at its spot":              false,
+		"reads a Scroll: Recovery":                        false,
+		"acts on its goal":                                false,
+		"drifts while idle":                               false,
+	}, map[string]string{
+		"sweeps the corpse it spoiled":                 noDuelInFight,
+		"stops its attack on a player whose flag ends": noDuelInFight,
+	})
 }
+
+// noDuelInFight is why no duel row follows a fight of the bot's own.
+const noDuelInFight = "no duel starts on a bot in a fight: it declines, and the server refuses one (duel/eligibility.go CanDuel)"
 
 // answersDuel plays s on until it accepts the duel asked. The answer is
 // compared as bytes: the suite has no decoder for it.
@@ -806,22 +972,22 @@ func (s *spec) answersDuel() {
 }
 
 // Features: private store, party prompts, chat, critical, combat, rest, loot, trainer, shop, spots,
-// shots, buffs, servitor, death, gatekeeper trip.
+// shots, buffs, servitor, death, gatekeeper trip, spoil, corpse casts, PvP guards, death penalty,
+// goal, idle.
 //
 // While the server shows it in its store the bot still answers prompts and
 // whispers, and does nothing else. The history is the server seating the bot
 // in a sell store (UserInfo, ChangeWaitType). Attacked, it leaves the store
 // and fights: the other deeds are stopped only until the store closes.
 func TestSpecStateStore(t *testing.T) {
-	inStore := func(s *spec) {
-		self := me(botclient.ClassHumanMystic, 15, 200)
+	inStore := func(s *spec, self botclient.UserInfo) {
 		self.StoreType = 1
 		s.feed(self, botclient.ChangeWaitType{ObjectID: selfID, Type: botclient.WaitSitting})
 	}
 	t.Run("leaves it when attacked, then fights", func(t *testing.T) {
 		s := newSpec(t, stateConfig(t))
 		s.enter(me(botclient.ClassHumanMystic, 15, 200))
-		inStore(s)
+		inStore(s, me(botclient.ClassHumanMystic, 15, 200))
 		s.feed(attacked(100)...)
 		quit := botwire.EncodeRequestPrivateStoreQuitSell()
 		if !slices.ContainsFunc(s.played(5*time.Second), func(f botclient.Sent) bool { return bytes.Equal(f.Frame, quit) }) {
@@ -838,64 +1004,85 @@ func TestSpecStateStore(t *testing.T) {
 		}
 	})
 	stateTable(t, inStore, map[string]bool{
-		"takes a party invitation":                   true,
-		"takes a party room invitation":              false,
-		"takes a clan invitation":                    true,
-		"replies to a whisper":                       true,
-		"drinks a potion at critical HP":             false,
-		"runs from its attacker at critical HP":      false,
-		"fights the monster that hits it":            false,
-		"sits down to rest":                          false,
-		"picks up a monster's drop":                  false,
-		"visits its trainer":                         false,
-		"visits its trainer, the leader out of town": false,
-		"visits a merchant in sight":                 false,
-		"walks to a spot of its own":                 false,
-		"turns its shots on":                         false,
-		"buffs itself":                               false,
-		"heals itself in a fight":                    false,
-		"summons a servitor":                         false,
-		"drops a stack too heavy to move with":       false,
-		"restarts at once after its death":           true,
-		"takes a gatekeeper to its spot":             false,
+		"takes a party invitation":                        true,
+		"takes a party room invitation":                   false,
+		"takes a clan invitation":                         true,
+		"replies to a whisper":                            true,
+		"drinks a potion at critical HP":                  false,
+		"runs from its attacker at critical HP":           false,
+		"fights the monster that hits it":                 false,
+		"sits down to rest":                               false,
+		"picks up a monster's drop":                       false,
+		"visits its trainer":                              false,
+		"visits its trainer, the leader out of town":      false,
+		"visits a merchant in sight":                      false,
+		"walks to a spot of its own":                      false,
+		"turns its shots on":                              false,
+		"buffs itself":                                    false,
+		"heals itself in a fight":                         false,
+		"summons a servitor":                              false,
+		"drops a stack too heavy to move with":            false,
+		"restarts at once after its death":                true,
+		"takes a gatekeeper to its spot":                  false,
+		"drains a corpse":                                 false,
+		"heals its servitor":                              false,
+		"sends its servitor onto the servitor's attacker": false,
+		"drinks its buff potion at its spot":              false,
+		"reads a Scroll: Recovery":                        false,
+		"acts on its goal":                                false,
+		"drifts while idle":                               false,
 	}, map[string]string{
-		"takes an exempt partner's trade": "the server delivers no trade request to a bot in store mode (network/trade.go handleTradeRequest)",
+		"takes an exempt partner's trade":              "the server delivers no trade request to a bot in store mode (network/trade.go handleTradeRequest)",
+		"sweeps the corpse it spoiled":                 "the server opens no store for a player in a fight (privatestore/open.go CanOpen), so no spoil of the bot's is open in one",
+		"stops its attack on a player whose flag ends": "the server opens no store for a player in a fight or with a PvP flag (privatestore/open.go CanOpen)",
 	})
 }
 
 // Features: party slot, party prompts, trade, chat, critical, combat, rest, loot, trainer, shop, spots,
-// shots, buffs, servitor, death, gatekeeper trip.
+// shots, buffs, servitor, death, gatekeeper trip, spoil, corpse casts, PvP guards, death penalty,
+// goal, idle.
 //
 // A join member of its bot party beside its leader takes no room invitation
-// and no spot of its own, by walking or by gatekeeper, waits for a
-// resurrection before it restarts, and keeps every other deed. It keeps its trainer
-// visit with its leader out of town, which a member of a player's party drops
+// and no spot of its own, by walking or by gatekeeper, and waits for a
+// resurrection before it restarts. Having given its spot up it drinks no buff
+// potion, and holding by its leader's side it acts on no goal and drifts
+// nowhere. It keeps every other deed. It keeps its trainer visit with its
+// leader out of town, which a member of a player's party drops
 // (TestSpecErrandPartyCall).
 func TestSpecStateBotParty(t *testing.T) {
-	stateTable(t, func(s *spec) {
+	stateTable(t, func(s *spec, _ botclient.UserInfo) {
 		s.slot(botclient.CommandJoin, leaderName)
 		s.joins(leader.Pos)
 	}, map[string]bool{
-		"takes a party room invitation":              false,
-		"takes a clan invitation":                    true,
-		"takes an exempt partner's trade":            true,
-		"replies to a whisper":                       true,
-		"drinks a potion at critical HP":             true,
-		"runs from its attacker at critical HP":      true,
-		"fights the monster that hits it":            true,
-		"sits down to rest":                          true,
-		"picks up a monster's drop":                  true,
-		"visits its trainer":                         true,
-		"visits its trainer, the leader out of town": true,
-		"visits a merchant in sight":                 true,
-		"walks to a spot of its own":                 false,
-		"turns its shots on":                         true,
-		"buffs itself":                               true,
-		"heals itself in a fight":                    true,
-		"summons a servitor":                         true,
-		"drops a stack too heavy to move with":       true,
-		"restarts at once after its death":           false,
-		"takes a gatekeeper to its spot":             false,
+		"takes a party room invitation":                   false,
+		"takes a clan invitation":                         true,
+		"takes an exempt partner's trade":                 true,
+		"replies to a whisper":                            true,
+		"drinks a potion at critical HP":                  true,
+		"runs from its attacker at critical HP":           true,
+		"fights the monster that hits it":                 true,
+		"sits down to rest":                               true,
+		"picks up a monster's drop":                       true,
+		"visits its trainer":                              true,
+		"visits its trainer, the leader out of town":      true,
+		"visits a merchant in sight":                      true,
+		"walks to a spot of its own":                      false,
+		"turns its shots on":                              true,
+		"buffs itself":                                    true,
+		"heals itself in a fight":                         true,
+		"summons a servitor":                              true,
+		"drops a stack too heavy to move with":            true,
+		"restarts at once after its death":                false,
+		"takes a gatekeeper to its spot":                  false,
+		"sweeps the corpse it spoiled":                    true,
+		"drains a corpse":                                 true,
+		"heals its servitor":                              true,
+		"sends its servitor onto the servitor's attacker": true,
+		"drinks its buff potion at its spot":              false,
+		"stops its attack on a player whose flag ends":    true,
+		"reads a Scroll: Recovery":                        true,
+		"acts on its goal":                                false,
+		"drifts while idle":                               false,
 	}, map[string]string{
 		"takes a party invitation": "the server invites no player who is in a party",
 	})
