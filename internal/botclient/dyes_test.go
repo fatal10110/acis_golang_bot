@@ -25,21 +25,21 @@ const (
 )
 
 var (
-	firstProfs  = []int32{1, 4, 7, 11, 15, 19, 22, 26, 29, 32, 35, 39, 42, 45, 47, 50, 54, 56}
-	secondProfs = []int32{2, 3, 5, 6, 8, 9, 12, 13, 14, 16, 17, 20, 21, 23, 24, 27, 28, 30, 33, 34, 36, 37, 40, 41, 43, 46, 48, 51, 52, 55, 57}
+	firstProfs  = []int{1, 4, 7, 11, 15, 19, 22, 26, 29, 32, 35, 39, 42, 45, 47, 50, 54, 56}
+	secondProfs = []int{2, 3, 5, 6, 8, 9, 12, 13, 14, 16, 17, 20, 21, 23, 24, 27, 28, 30, 33, 34, 36, 37, 40, 41, 43, 46, 48, 51, 52, 55, 57}
 )
 
 // testHennas are hennas.xml's rows the tests draw, class lists trimmed to
 // the first and second professions.
 func testHennas() map[int32]datapack.Henna {
 	return map[int32]datapack.Henna{
-		1:  {SymbolID: 1, DyeID: dyeStr, Price: 37000, Classes: firstProfs},
-		6:  {SymbolID: 6, DyeID: dyeDex, Price: 37000, Classes: firstProfs},
-		8:  {SymbolID: 8, DyeID: 4452, Price: 37000, Classes: []int32{1, 4, 7, 11, 19, 22, 26, 32, 35, 39, 45, 47, 54, 56}},
-		10: {SymbolID: 10, DyeID: 4454, Price: 37000, Classes: []int32{11, 15, 26, 29, 39, 42, 50}},
-		37: {SymbolID: 37, DyeID: dyeStr2, Price: 87000, Classes: secondProfs},
-		42: {SymbolID: 42, DyeID: dyeDex2, Price: 87000, Classes: secondProfs},
-		46: {SymbolID: 46, DyeID: 4490, Price: 87000, Classes: []int32{12, 13, 14, 16, 17, 27, 28, 30, 40, 41, 43, 51, 52}},
+		1:  {SymbolID: 1, DyeID: dyeStr, DrawPrice: 37000, Classes: firstProfs},
+		6:  {SymbolID: 6, DyeID: dyeDex, DrawPrice: 37000, Classes: firstProfs},
+		8:  {SymbolID: 8, DyeID: 4452, DrawPrice: 37000, Classes: []int{1, 4, 7, 11, 19, 22, 26, 32, 35, 39, 45, 47, 54, 56}},
+		10: {SymbolID: 10, DyeID: 4454, DrawPrice: 37000, Classes: []int{11, 15, 26, 29, 39, 42, 50}},
+		37: {SymbolID: 37, DyeID: dyeStr2, DrawPrice: 87000, Classes: secondProfs},
+		42: {SymbolID: 42, DyeID: dyeDex2, DrawPrice: 87000, Classes: secondProfs},
+		46: {SymbolID: 46, DyeID: 4490, DrawPrice: 87000, Classes: []int{12, 13, 14, 16, 17, 27, 28, 30, 40, 41, 43, 51, 52}},
 	}
 }
 
@@ -86,7 +86,7 @@ func drawWindow(ids ...int32) HennaEquipList {
 	l := HennaEquipList{Adena: 1, MaxSlots: 3}
 	for _, id := range ids {
 		h := testHennas()[id]
-		l.Symbols = append(l.Symbols, HennaRow{SymbolID: id, DyeID: h.DyeID, Dyes: hennaDrawDyes, Price: h.Price})
+		l.Symbols = append(l.Symbols, HennaRow{SymbolID: id, DyeID: h.DyeID, Dyes: hennaDrawDyes, Price: int32(h.DrawPrice)})
 	}
 	return l
 }
@@ -104,7 +104,7 @@ func spent(obj, id, n int32) InventoryUpdate {
 func symbolIDs(hs []datapack.Henna) []int32 {
 	var out []int32
 	for _, h := range hs {
-		out = append(out, h.SymbolID)
+		out = append(out, int32(h.SymbolID))
 	}
 	return out
 }
@@ -501,13 +501,13 @@ func TestDefaultDyeTableShipped(t *testing.T) {
 		t.Fatal(err)
 	}
 	for class, symbols := range defaultDyeTable() {
-		price := int32(87000)
+		price := 87000
 		if slices.Contains(firstProfessions, class) {
 			price = 37000
 		}
 		for _, id := range symbols {
 			h, ok := hennas[id]
-			if !ok || !slices.Contains(h.Classes, class) || h.Price != price {
+			if !ok || !h.UsableByClass(int(class)) || h.DrawPrice != price {
 				t.Errorf("class %d symbol %d = %+v, want it listing the class at %d", class, id, h, price)
 			}
 		}

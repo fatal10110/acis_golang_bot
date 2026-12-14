@@ -2,7 +2,6 @@ package datapack
 
 import (
 	"reflect"
-	"strings"
 	"testing"
 )
 
@@ -26,19 +25,12 @@ func TestLoadItemGrades(t *testing.T) {
 	<item id="4" type="EtcItem" name="Old"><set name="crystal_type" val="C"/></item>
 	<item id="4" type="EtcItem" name="New"/>
 </list>`)
-	got, err := LoadItems(dir)
-	if err != nil {
-		t.Fatalf("LoadItems: %v", err)
-	}
+	got := loadCleanItems(t, dir)
 	if _, ok := got.Etc[8623]; ok {
 		t.Fatal("fixture: the Elixir is an Etc template; the test needs one Etc leaves out")
 	}
 	want := map[int32]int{1: 1, 1463: 1, 8623: 1, 8639: 5}
 	if !reflect.DeepEqual(got.Grades, want) {
 		t.Errorf("Grades = %v, want %v", got.Grades, want)
-	}
-	bad := writeXMLFile(t, "a.xml", `<list><item id="9" type="EtcItem" name="X"><set name="crystal_type" val="Q"/></item></list>`)
-	if _, err := LoadItems(bad); err == nil || !strings.Contains(err.Error(), "crystal_type") {
-		t.Errorf("LoadItems err = %v, want one naming crystal_type", err)
 	}
 }

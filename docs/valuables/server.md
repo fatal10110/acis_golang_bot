@@ -49,7 +49,7 @@ name their product (`recipes.xml:3`, `product="3-1"`).
 ## Prices the bot has (M8)
 
 One number per tradable template: the reference price (`items/*.xml` `price`, `datapack/items.go`
-`buildPrice`, kept only for `price > 0` and `is_tradable`). An untradable template has none, so it
+`add`, kept only for `price > 0` and `is_tradable`). An untradable template has none, so it
 is never valuable. The price says nothing about scarcity: Scroll: Enchant Weapon (Grade D) (955)
 costs 50000 at a supply of 54 per hour, Tears of Eva (309) 136000 at 0.62
 ([score](score.md#figures)).
@@ -75,7 +75,7 @@ valuable in a bot store is something another bot's market errand may buy as gear
 | Chat out | Canned whisper replies, at most 5 an hour, 3-12 s after the whisper, never to a marked name; the crafter's clan lines; every line through the chat gate (3 s). No Shout or Trade line (`docs/plan.md` section 4: "never on Shout or Trade"); `encodeSay2` takes any channel. | `chat.go` `ChatPolicy`, `defaultChatPolicy`, `chatHeard`; `craftorder.go` `answerOrder`; `pacing.go` `chatGap`; `brainpackets.go` `encodeSay2` |
 | Chat in | Whispers (commands, then the canned reply) and clan lines; Trade lines are ignored. | `command.go` `heard` (lines 134-157) |
 | Warehouse | Clan only: `_DepositC`/`_WithdrawC`, list type 2, no errand without a clan; 30 adena a row; opens at least 60 s apart. | `warehouse.go` `clanWarehouseCommand`, `clanWarehouseType`, `startWarehouse`, `warehouseFee`, `warehouseOpenGap` |
-| Prices | Reference prices, and the cheapest price of every buylist of an NPC id above 0, spawned or not (`indexShops` skips the 212 `npcId="-1"` lists, e.g. list 1001, `buyLists.xml:9408`). A buylist item is never loot; only the market cap looks at spawned sellers (`spawnedSold`). | `travel.go` `prices`, `cheapest`; `shop.go` `indexShops` (280-298, skip at 283-285); `store.go` `storeLoot`; `market.go:233`; `datapack/items.go` `buildPrice` |
+| Prices | Reference prices, and the cheapest price of every buylist of an NPC id above 0, spawned or not (`indexShops` skips the 212 `npcId="-1"` lists, e.g. list 1001, `buyLists.xml:9408`). A buylist item is never loot; only the market cap looks at spawned sellers (`spawnedSold`). | `travel.go` `prices`, `cheapest`; `shop.go` `indexShops` (280-298, skip at 283-285); `store.go` `storeLoot`; `market.go:233`; `datapack/items.go` `add` |
 | Rarity | Not read: the NPC reader skips `<drops>`, the spawnlist reader each maker's `<ai>` and `spawnTime`; multisell and restart regions are not read. | `datapack/npc.go` `npcElement`; `datapack/spawnlist.go:85-89` `makerElement` |
 
 ## Pacing
