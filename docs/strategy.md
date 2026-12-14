@@ -327,11 +327,14 @@ a tank with Holy Blessing known (gearRole).
   they buy nothing and the sets are model-chosen there.
 - TH, HK, PW, SR, AW, PR, TY, Plated Leather: against the reference monster the CON it takes costs
   more HP than its STR adds, in either role, and it is model-chosen (TH, HK, PW, SR, AW and PR
-  take Mithril Light). Against a harmless target its STR gains for the Damage builds of HK, SR, PR and TY (TY's
-  with its own row, #633; PR's since its Drain Health under 60 % HP is passed over for Stunning
-  Shot, #676), and of TH and PW (their Deadly Blow is priced with the melee hits in its reuse,
+  take Mithril Light). Against a harmless target its STR gains for the Damage builds of TY (with
+  its own row, #633), and of TH and PW (their Deadly Blow is priced with the melee hits in its reuse,
   #1000); for AW's (its row, #631, opens with Drain Health, a magic drain) and every Support build
-  (a tank), it is model-chosen.
+  (a tank), it is model-chosen. So it is for naked HK, SR and PR: they need more MP than they hold
+  to kill the level 40 reference monster once its template passives are counted (#1141), so STR
+  buys nothing there; armed it gains (next item). The gains quoted below in this section, and its spot
+  counts but the archers', were measured before the passives entered the model; the tests named
+  beside them check the verdicts.
 - HK, SR, PR, armed (#1018, each shot waiting its bow's scaled reuse): at 40 in the Damage role with
   a Crystallized Ice Bow or an Akat Long Bow, Plated Leather's STR gains against the reference
   monster too (Ice Bow 0.072, 0.066, 0.070; Akat 0.105, 0.097, 0.100) and against a harmless target
@@ -342,15 +345,14 @@ a tank with Holy Blessing known (gearRole).
   turns the model's bow pick: the Akat Long Bow (P.Atk 316, speed 227, reuse 820 ms) shoots every
   3448 ms against the Crystallized Ice Bow's (220, 293, 1500 ms) 3472 ms, so the long bow now
   ranks first in either target, where the fast bow ranked first against the reference monster
-  (`TestRowArcherSetsArmed`, `TestArcherBowKinds`). Their spot fits, in Mithril Light against the
-  391 shipped spots of the level 40 window: the reuse slows the mean kill from about 8-8.7 s to
-  13.3-14.2 s with the Ice Bow and to 11.8-12.7 s with the Akat. HK keeps its 237 fitting spots with
-  the Akat and loses one Innadril spot with the Ice Bow; SR loses one Innadril spot with the Akat and
-  two with the Ice Bow; PR goes from 236 to 230 with the Akat and to 198 with the Ice Bow, the spots
-  it drops all in Innadril, Oren and Dion (`TestArcherSpotFits`). In Plated Leather they were HK and
-  SR 237 and PR 230 with the Akat, HK and SR 236 and PR 207 with the Ice Bow: Mithril Light's
-  evasion buys less on PR's Ice Bow spots than Plated Leather's STR, which the spot pick weighs
-  (#1040).
+  (`TestRowArcherSetsArmed`, `TestArcherBowKinds`). Their spot fits, measured with the template
+  passives, in Mithril Light against the 391 shipped spots of the level 40 window: the reuse slows
+  the mean kill from about 18-20 s to 29-31 s with the Ice Bow and to 26-28 s with the Akat. Of
+  their fitting spots HK goes from 236 to 229 with the Ice Bow and 233 with the Akat, SR from 236
+  to 227 and 231, and PR from 229 to 136 and 185; HK and SR drop spots in Innadril, Oren and
+  Schuttgart only, PR in Giran and Gludio too (`TestArcherSpotFits`). In Plated Leather they keep
+  one to three spots more (HK 230 and 234, SR 228 and 232, PR 139 and 188): Mithril Light's evasion
+  buys a little less there than Plated Leather's STR, which the spot pick weighs (#1040).
 - GL, BD, TY, MO, armed (#1034, each swing finishing at three quarters of the attack time): in the
   Damage role with their dual weapon (GL and BD Stormbringer*Stormbringer and TY Fisted Blade at
   40, MO Scallop Jamadhr at 30), the verdicts hold. Against the reference monster Full Plate gains

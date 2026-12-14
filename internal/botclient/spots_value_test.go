@@ -212,7 +212,7 @@ func TestSpotValueShipped(t *testing.T) {
 			worn = append(worn, it)
 		}
 	}
-	p := charmodel.Model(charmodel.Build{Class: dp.Classes[classScavenger], Level: 36, Worn: worn})
+	p := charmodel.Model(charmodel.Build{Class: dp.Classes[classScavenger], Level: 36, Worn: worn, Expertise: int(expertiseGrade(36))})
 	s.MaxHP, s.HP, s.MaxMP, s.MP = int32(p.MaxHP), int32(p.MaxHP), int32(p.MaxMP), int32(p.MaxMP)
 	s.PAtk, s.MAtk, s.PAtkSpd, s.CastSpd = int32(p.PAtk), int32(p.MAtk), int32(p.PAtkSpd), int32(p.MAtkSpd)
 	s.PDef, s.MDef, s.Accuracy, s.Evasion, s.Critical = int32(p.PDef), int32(p.MDef), int32(p.Accuracy), int32(p.Evasion), int32(p.Critical)

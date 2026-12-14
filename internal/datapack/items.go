@@ -48,7 +48,7 @@ type Item struct {
 	// Stats are the base stats the template's <for> block gives.
 	Stats Stats
 	// Enchants are the stats its <enchant> entries name, in file order:
-	// the ones an enchant level raises (EnchantGain).
+	// the ones an enchant level raises (charmodel.EnchantGain).
 	Enchants []string
 	// Soulshots and Spiritshots are how many shots a weapon's attack or
 	// cast spends; 0 for armor and arrows.
@@ -234,6 +234,15 @@ func (t ItemTables) add(tpl *item.Template) {
 		t.Etc[id] = e
 	}
 }
+
+// The Item.Grade values of the graded crystal types, the server's own scale.
+const (
+	gradeD = 1 + iota
+	gradeC
+	gradeB
+	gradeA
+	gradeS
+)
 
 // gradeOf is the Item.Grade of a crystal type.
 func gradeOf(c item.CrystalType) int {

@@ -124,7 +124,7 @@ func TestPvPGearMithrilHeavy(t *testing.T) {
 		}
 		v := &gearModel{
 			in:    gearInputs{key: buildKey{class: class, level: level}},
-			build: charmodel.Build{Class: shipped.classes[class], Level: level, Mage: charmodel.MageClass(shipped.classes, class)},
+			build: charmodel.Build{Class: shipped.classes[class], Level: level, Mage: charmodel.MageClass(shipped.classes, class), Expertise: int(expertiseGrade(level))},
 			pvp:   &gearPvP{mix: mixShares(shipped, rows, level), table: table, values: make(map[gearValueKey]float64)},
 		}
 		return v.pvpValue(shipped, outfit{w: &w, sets: sets})

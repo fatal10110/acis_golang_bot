@@ -32,12 +32,10 @@ var shippedSpots = sync.OnceValues(func() ([]datapack.Spot, error) {
 //
 // The numbers against the 391 spots of the level 40 window (fitting spots
 // without the reuse -> with it; mean kill time), in Mithril Light: with a
-// Crystallized Ice Bow HK 237 -> 236, SR 237 -> 235, PR 236 -> 198, kills
-// about 8-8.6 s -> 13.3-14.2 s; with an Akat Long Bow HK 237 -> 237, SR
-// 237 -> 236, PR 236 -> 230, kills about 8-8.7 s -> 11.8-12.7 s. In Plated
-// Leather (before #1036) they were HK 236, SR 236, PR 207 with the Ice Bow
-// and HK 237, SR 237, PR 230 with the Akat. docs/strategy.md records them
-// in the archer bullet.
+// Crystallized Ice Bow HK 236 -> 229, SR 236 -> 227, PR 229 -> 136, kills
+// about 18-20 s -> 29-31 s; with an Akat Long Bow HK 236 -> 233, SR
+// 236 -> 231, PR 229 -> 185, kills about 18-20 s -> 26-28 s.
+// docs/strategy.md records them in the archer bullet.
 func TestArcherSpotFits(t *testing.T) {
 	for _, class := range []int32{9, 24, 37} {
 		for _, bow := range []int32{crystallizedIceBow, akatLongBow} {
@@ -54,7 +52,7 @@ func TestArcherSpotFits(t *testing.T) {
 					worn = append(worn, m.gear[id].tmpl)
 				}
 			}
-			p := charmodel.Model(charmodel.Build{Class: m.classes[class], Level: 40, Worn: worn, Funcs: b.passiveFuncs()})
+			p := charmodel.Model(charmodel.Build{Class: m.classes[class], Level: 40, Worn: worn, Expertise: int(expertiseGrade(40)), Funcs: b.passiveFuncs()})
 			s := &b.world.Self
 			s.MaxHP, s.HP, s.MaxMP, s.MP = int32(p.MaxHP), int32(p.MaxHP), int32(p.MaxMP), int32(p.MaxMP)
 			s.PAtk, s.MAtk, s.PAtkSpd, s.CastSpd = int32(p.PAtk), int32(p.MAtk), int32(p.PAtkSpd), int32(p.MAtkSpd)

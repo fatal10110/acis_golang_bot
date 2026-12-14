@@ -42,22 +42,32 @@ func TimeWithServitor(t time.Duration, s, target Profile) time.Duration {
 	return TimeTogether(t, TimeToKill(s, Attack{}, target))
 }
 
-// servitorTemplate is n's final stats as a summon (skill/creaturestat): a
-// monster's but for what the server does otherwise for a summon, more
-// accuracy and a critical rate DEX does not scale.
+// servitorTemplate is n's final stats as a summon (skill/creaturestat),
+// its template's passives (Combat.Passives) applied: a monster's but for what
+// the server does otherwise for a summon, more accuracy and a critical rate
+// DEX does not scale.
 func servitorTemplate(n datapack.NPC) Profile {
+	p, _, err := servitorFinals(n)
+	if err != nil {
+		return Profile{}
+	}
+	return p
+}
+
+// servitorFinals is servitorTemplate with what it leaves out, as monster's.
+func servitorFinals(n datapack.NPC) (p Profile, unevaluated int, err error) {
 	s := n.Combat
-	summon, _, err := creaturestat.NewPlainSummon(creaturestat.SummonInput{
+	summon, skipped, err := creaturestat.NewPlainSummon(creaturestat.SummonInput{
 		Numbers: creaturestat.SummonNumbers{
 			MaxHP: s.HP, PAtk: s.PAtk, PDef: s.PDef, MAtk: s.MAtk, MDef: s.MDef, CritRate: s.Crit,
 		},
 		Level: n.Level,
 		STR:   statbonus.ClampIndex(s.STR), CON: statbonus.ClampIndex(s.CON), DEX: statbonus.ClampIndex(s.DEX),
 		INT: statbonus.ClampIndex(s.INT), WIT: statbonus.ClampIndex(s.WIT), MEN: statbonus.ClampIndex(s.MEN),
+		Passives: s.Passives,
 	})
 	if err != nil {
-		// Unreachable: it has no passives to fail on.
-		return Profile{}
+		return Profile{}, 0, err
 	}
 	c, f := summon.Chain, summon.Facts
 	return Profile{
@@ -74,5 +84,5 @@ func servitorTemplate(n datapack.NPC) Profile {
 		RunSpeed: creaturestat.SummonMoveSpeed(c, f, int(n.RunSpeed), 0, 0),
 		BowReuse: s.BowReuse,
 		Dual:     s.Dual,
-	}
+	}, len(skipped), nil
 }
