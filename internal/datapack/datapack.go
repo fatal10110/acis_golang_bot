@@ -7,10 +7,12 @@
 // (zones/WaterZone.xml), the arena, peace, town, Derby track, siege and
 // no-restart zones (zones/*.xml), class templates (classes/*.xml), multisell lists
 // (multisell/*.xml) and restart points (restartPointAreas.xml). Parse rules
-// follow the server's loaders (acis_golang internal/gameserver/data/xml
-// npc.go, spawnlist.go, item.go, skill.go, economy.go, zone.go,
-// classtemplate.go, multisell.go and restart.go), reduced to the fields bots
-// use.
+// Item templates, armor sets and hennas are read by the server's own loaders
+// (its shared module, shared/data/xml); what bots derive from them is here.
+// The other files follow the server's loaders (acis_golang
+// internal/gameserver/data/xml npc.go, spawnlist.go, skill.go, economy.go,
+// zone.go, classtemplate.go, multisell.go and restart.go), reduced to the
+// fields bots use.
 //
 // Load runs once per process. The returned Datapack is never mutated after
 // Load returns, so any number of goroutines may read it without locking.
@@ -23,6 +25,7 @@ import (
 	"path/filepath"
 	"slices"
 
+	sharedxml "github.com/fatal10110/acis_golang/shared/data/xml"
 	"github.com/fatal10110/acis_golang/shared/model/restart"
 )
 
@@ -85,6 +88,12 @@ type Datapack struct {
 	// RestartAreas are the restart areas in file order: inside one, the
 	// point is the area's for the race, not the map tile's.
 	RestartAreas []restart.Area
+	// Problems is what the server's loaders did not take into their tables
+	// without failing the load: a row left out, an element or attribute they
+	// do not read, in the order reported. Problem.File names the table's
+	// file. It covers the tables read by the shared loaders: items, armor
+	// sets and hennas.
+	Problems []sharedxml.Problem
 	// HTMLDir is the datapack's html directory (data/html, the sibling of
 	// the XML directory), whose pages are read on demand with
 	// LoadPageBypasses; empty for a datapack not read by Load.
@@ -120,7 +129,9 @@ func Load(xmlDir string) (*Datapack, error) {
 	if err != nil {
 		return nil, err
 	}
-	items, err := LoadItems(filepath.Join(xmlDir, "items"))
+	var problems []sharedxml.Problem
+	report := sharedxml.OnProblem(func(p sharedxml.Problem) { problems = append(problems, p) })
+	items, err := LoadItems(filepath.Join(xmlDir, "items"), report)
 	if err != nil {
 		return nil, err
 	}
@@ -133,11 +144,11 @@ func Load(xmlDir string) (*Datapack, error) {
 	if err != nil {
 		return nil, err
 	}
-	armorSets, err := LoadArmorSets(filepath.Join(xmlDir, "armorSets.xml"))
+	armorSets, err := LoadArmorSets(filepath.Join(xmlDir, "armorSets.xml"), report)
 	if err != nil {
 		return nil, err
 	}
-	hennas, err := LoadHennas(filepath.Join(xmlDir, "hennas.xml"))
+	hennas, err := LoadHennas(filepath.Join(xmlDir, "hennas.xml"), report)
 	if err != nil {
 		return nil, err
 	}
@@ -170,7 +181,8 @@ func Load(xmlDir string) (*Datapack, error) {
 		Items: items.Items, EtcItems: items.Etc, Prices: items.Prices, Names: items.Names, Infos: items.Infos, Stackable: items.Stackable, Herbs: items.Herbs, Grades: items.Grades,
 		Skills: skills, Recipes: recipes, ArmorSets: armorSets, Hennas: hennas, HealSps: healSps, WaterZones: water, Zones: zones,
 		Classes: classes, Multisells: multisells, RestartPoints: restarts, RestartAreas: restartAreas,
-		HTMLDir: filepath.Join(xmlDir, "..", "html"),
+		Problems: problems,
+		HTMLDir:  filepath.Join(xmlDir, "..", "html"),
 	}, nil
 }
 

@@ -1,9 +1,11 @@
 package charmodel
 
 // The shared stat pipeline reads the server's item templates and skill
-// definitions; the bot reads the datapack into its own types (the shared
-// loaders are a later adoption). This file is the one place that turns the
-// one into the other.
+// definitions; the model is handed the bot's views of the datapack
+// (datapack.Item, derived from the server's template, and the bot's own
+// skill readers). This file is the one place that turns the views back into
+// what the pipeline takes: an item's template here holds only the stats the
+// model judges.
 
 import (
 	"math"

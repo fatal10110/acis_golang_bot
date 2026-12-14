@@ -1,6 +1,9 @@
 package botclient
 
-import "github.com/fatal10110/acis_golang_bot/internal/botwire"
+import (
+	"github.com/fatal10110/acis_golang/shared/model/henna"
+	"github.com/fatal10110/acis_golang_bot/internal/botwire"
+)
 
 // System messages of the Symbol Maker (serverpackets/henna.go,
 // systemmessage.go). YouNotEnoughAdena is msgNotEnoughAdena.
@@ -10,12 +13,9 @@ const (
 	msgSymbolsFull    = 900
 )
 
-// Symbol costs (model/henna/henna.go): a draw takes hennaDrawDyes of the
-// symbol's dye, and a removal costs a fifth of the draw price.
-const (
-	hennaDrawDyes       = 10
-	hennaRemoveFraction = 5
-)
+// hennaDrawDyes is how many of a symbol's dye one draw takes. The adena a
+// removal costs is henna.Henna.RemovePrice.
+const hennaDrawDyes = henna.DrawAmount
 
 // hennaEquipAction draws symbolID.
 func hennaEquipAction(symbolID int32) Action {

@@ -284,12 +284,12 @@ func (b *Brain) dyePlan() (remove, draw []datapack.Henna) {
 	class := b.world.Self.ClassID
 	var want []datapack.Henna
 	for _, id := range b.build().Kit.Dyes {
-		if h, ok := m.hennas[id]; ok && slices.Contains(h.Classes, class) {
+		if h, ok := m.hennas[id]; ok && h.UsableByClass(int(class)) {
 			want = append(want, h)
 		}
 	}
 	for _, id := range kept {
-		if i := slices.IndexFunc(want, func(h datapack.Henna) bool { return h.SymbolID == id }); i >= 0 {
+		if i := slices.IndexFunc(want, func(h datapack.Henna) bool { return int32(h.SymbolID) == id }); i >= 0 {
 			want = slices.Delete(want, i, i+1)
 		}
 	}
@@ -313,14 +313,14 @@ func (b *Brain) dyeDraws(v *gearModel, free int, remove []datapack.Henna) []data
 	stats := b.build().Kit.DyeStats
 	var cands []datapack.Henna
 	for _, h := range m.hennas {
-		if slices.Contains(h.Classes, class) && (len(stats) == 0 || slices.ContainsFunc(stats, func(s string) bool { return dyeStat(h, s) > 0 })) {
+		if h.UsableByClass(int(class)) && (len(stats) == 0 || slices.ContainsFunc(stats, func(s string) bool { return dyeStat(h, s) > 0 })) {
 			cands = append(cands, h)
 		}
 	}
 	slices.SortFunc(cands, func(x, y datapack.Henna) int { return cmp.Compare(x.SymbolID, y.SymbolID) })
 	left := int64(b.carried(adenaID)) - b.floor(tierGear)
 	for _, h := range remove {
-		left -= int64(h.Price / hennaRemoveFraction)
+		left -= int64(h.RemovePrice())
 	}
 	cur := v.build.Dyes
 	w := b.rawWorn()
@@ -338,7 +338,7 @@ func (b *Brain) dyeDraws(v *gearModel, free int, remove []datapack.Henna) []data
 			}
 			have := b.carried(h.DyeID)
 			buy := max(need[h.DyeID]+hennaDrawDyes-have, 0) - max(need[h.DyeID]-have, 0)
-			cost := int64(buy)*int64(price) + int64(h.Price)
+			cost := int64(buy)*int64(price) + int64(h.DrawPrice)
 			if cost > left {
 				continue
 			}
@@ -346,7 +346,7 @@ func (b *Brain) dyeDraws(v *gearModel, free int, remove []datapack.Henna) []data
 			if gain <= 0 && len(stats) == 0 {
 				continue
 			}
-			if best.SymbolID == 0 || cmp.Or(cmp.Compare(gain, bestGain), cmp.Compare(best.Price, h.Price)) > 0 {
+			if best.SymbolID == 0 || cmp.Or(cmp.Compare(gain, bestGain), cmp.Compare(best.DrawPrice, h.DrawPrice)) > 0 {
 				best, bestGain, bestCost = h, gain, cost
 			}
 		}
@@ -390,8 +390,8 @@ func (b *Brain) dyeAdena() int64 {
 // draw price, the bot can pay.
 func (b *Brain) nextRemoval(remove []datapack.Henna) (int32, bool) {
 	for _, h := range remove {
-		if int64(h.Price/hennaRemoveFraction) <= b.dyeAdena() {
-			return h.SymbolID, true
+		if int64(h.RemovePrice()) <= b.dyeAdena() {
+			return int32(h.SymbolID), true
 		}
 	}
 	return 0, false
@@ -402,13 +402,13 @@ func (b *Brain) nextRemoval(remove []datapack.Henna) (int32, bool) {
 // nil, the draw window offers it.
 func (b *Brain) nextDraw(draw []datapack.Henna, list []HennaRow) (int32, bool) {
 	for _, h := range draw {
-		if b.carried(h.DyeID) < hennaDrawDyes || int64(h.Price) > b.dyeAdena() {
+		if b.carried(h.DyeID) < hennaDrawDyes || int64(h.DrawPrice) > b.dyeAdena() {
 			continue
 		}
-		if list != nil && !slices.ContainsFunc(list, func(r HennaRow) bool { return r.SymbolID == h.SymbolID }) {
+		if list != nil && !slices.ContainsFunc(list, func(r HennaRow) bool { return r.SymbolID == int32(h.SymbolID) }) {
 			continue
 		}
-		return h.SymbolID, true
+		return int32(h.SymbolID), true
 	}
 	return 0, false
 }
@@ -428,7 +428,7 @@ func (b *Brain) dyeWants() (rows []buyRow, fee int64) {
 	}
 	remove, draw := b.dyePlan()
 	for _, h := range remove {
-		fee += int64(h.Price / hennaRemoveFraction)
+		fee += int64(h.RemovePrice())
 	}
 	left := int64(b.carried(adenaID)) - b.floor(tierGear) - fee
 	need := make(map[int32]int32)
@@ -440,12 +440,12 @@ func (b *Brain) dyeWants() (rows []buyRow, fee int64) {
 		}
 		have := b.carried(h.DyeID)
 		buy := max(need[h.DyeID]+hennaDrawDyes-have, 0) - max(need[h.DyeID]-have, 0)
-		cost := int64(buy)*int64(price) + int64(h.Price)
+		cost := int64(buy)*int64(price) + int64(h.DrawPrice)
 		if cost > left {
 			break
 		}
 		left -= cost
-		fee += int64(h.Price)
+		fee += int64(h.DrawPrice)
 		if need[h.DyeID] == 0 {
 			order = append(order, h.DyeID)
 		}

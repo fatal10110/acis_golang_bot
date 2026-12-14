@@ -231,7 +231,7 @@ func TestLoadSkillsPvP(t *testing.T) {
 		level, abnormal, magicLvl int
 		bleed                     float64
 	}{{1, 3, 22, 39}, {45, 8, 70, 102}} {
-		sk := skills[SkillRef{223, int32(tt.level)}]
+		sk := skills[SkillRef{ID: 223, Level: int32(tt.level)}]
 		if sk.EffectAbnormalLevel != tt.abnormal || sk.AbnormalLevel != -1 || sk.MagicLevel != tt.magicLvl || sk.LevelDepend != 1 {
 			t.Errorf("Sting %d: effectAbnormalLvl %d abnormalLvl %d magicLvl %d lvlDepend %d, want %d, -1, %d, 1",
 				tt.level, sk.EffectAbnormalLevel, sk.AbnormalLevel, sk.MagicLevel, sk.LevelDepend, tt.abnormal, tt.magicLvl)
@@ -249,14 +249,14 @@ func TestLoadSkillsPvP(t *testing.T) {
 		}
 	}
 
-	corpse, harmless := skills[SkillRef{9001, 1}], skills[SkillRef{9002, 1}]
+	corpse, harmless := skills[SkillRef{ID: 9001, Level: 1}], skills[SkillRef{ID: 9002, Level: 1}]
 	if !corpse.Offensive || corpse.Radius != 150 || corpse.AbnormalLevel != 2 || corpse.EffectPower != 80 {
 		t.Errorf("Corpse Buff = %+v, want offensive, radius 150, abnormalLvl 2, effectPower 80", corpse)
 	}
 	if harmless.Offensive || harmless.Target != "AREA" {
 		t.Errorf("Harmless Strike = %+v, want offensive set false", harmless)
 	}
-	if ms := skills[SkillRef{1035, 1}]; !ms.Magic || ms.Offensive {
+	if ms := skills[SkillRef{ID: 1035, Level: 1}]; !ms.Magic || ms.Offensive {
 		t.Errorf("Mental Shield = %+v, want a magic, harmless buff", ms)
 	}
 
@@ -265,7 +265,7 @@ func TestLoadSkillsPvP(t *testing.T) {
 		stats []string
 		level int
 	}{{2042, []string{"POISON"}, 3}, {2045, []string{"BLEED"}, 7}} {
-		sk := skills[SkillRef{tt.id, 1}]
+		sk := skills[SkillRef{ID: tt.id, Level: 1}]
 		if !reflect.DeepEqual(sk.NegateStats, tt.stats) || sk.NegateLevel != tt.level {
 			t.Errorf("cure %d: negateStats %v negateLvl %d, want %v, %d", tt.id, sk.NegateStats, sk.NegateLevel, tt.stats, tt.level)
 		}
@@ -290,17 +290,17 @@ func TestLoadSkillsPvP(t *testing.T) {
 		got  []StatFunc
 		want []StatFunc
 	}{
-		{"Lionheart 3 effect", effectFuncs(skills[SkillRef{287, 3}]), lionheart3},
-		{"Mental Shield 2 effect", effectFuncs(skills[SkillRef{1035, 2}]), vuln(30, "rootVuln", "sleepVuln", "derangementVuln")},
-		{"Earring of Antharas", skills[SkillRef{3558, 1}].Funcs, append([]StatFunc{{Op: "addMul", Stat: "earthRes", Value: 15}},
+		{"Lionheart 3 effect", effectFuncs(skills[SkillRef{ID: 287, Level: 3}]), lionheart3},
+		{"Mental Shield 2 effect", effectFuncs(skills[SkillRef{ID: 1035, Level: 2}]), vuln(30, "rootVuln", "sleepVuln", "derangementVuln")},
+		{"Earring of Antharas", skills[SkillRef{ID: 3558, Level: 1}].Funcs, append([]StatFunc{{Op: "addMul", Stat: "earthRes", Value: 15}},
 			append(vuln(80, "bleedVuln"), vuln(60, "stunVuln", "derangementVuln")...)...)},
-		{"Special Ability: PvP Damage 2", skills[SkillRef{3552, 2}].Funcs, pvpDmg},
+		{"Special Ability: PvP Damage 2", skills[SkillRef{ID: 3552, Level: 2}].Funcs, pvpDmg},
 	} {
 		if !reflect.DeepEqual(tt.got, tt.want) {
 			t.Errorf("%s funcs = %+v, want %+v", tt.name, tt.got, tt.want)
 		}
 	}
-	if f := skills[SkillRef{287, 1}].Funcs; f != nil {
+	if f := skills[SkillRef{ID: 287, Level: 1}].Funcs; f != nil {
 		t.Errorf("Lionheart's own funcs = %+v, want none: its vulnerabilities are its effect's", f)
 	}
 }
@@ -316,28 +316,13 @@ func effectFuncs(sk Skill) []StatFunc {
 // TestLoadItemSkills checks that a weapon's and an armor piece's item_skill
 // are read: a PvP weapon's Special Ability, a PvP jewel's skill.
 func TestLoadItemSkills(t *testing.T) {
-	dir := t.TempDir()
-	body := `<list>
+	dir := writeXMLFile(t, "a.xml", `<list>
 		<item id="4809" type="Weapon" name="Blood Tornado - Haste"><set name="weapon_type" val="DUALFIST"/><set name="item_skill" val="3068-2"/></item>
 		<item id="6656" type="Armor" name="Earring of Antharas"><set name="bodypart" val="rear;lear"/><set name="item_skill" val="3558-1"/></item>
 		<item id="49" type="Armor" name="Gloves"><set name="bodypart" val="gloves"/></item>
-		<item id="9" type="Weapon" name="x"><set name="item_skill" val="3068"/></item>
-	</list>`
-	if err := os.WriteFile(filepath.Join(dir, "a.xml"), []byte(body), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := LoadItems(dir); err == nil || !strings.Contains(err.Error(), "item 9: item_skill") {
-		t.Fatalf("LoadItems err = %v, want item 9's item_skill refused", err)
-	}
-	body = strings.Replace(body, `<item id="9" type="Weapon" name="x"><set name="item_skill" val="3068"/></item>`, "", 1)
-	if err := os.WriteFile(filepath.Join(dir, "a.xml"), []byte(body), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	items, err := LoadItems(dir)
-	if err != nil {
-		t.Fatal(err)
-	}
-	for id, want := range map[int32][]SkillRef{4809: {{3068, 2}}, 6656: {{3558, 1}}, 49: nil} {
+	</list>`)
+	items := loadCleanItems(t, dir)
+	for id, want := range map[int32][]SkillRef{4809: {{ID: 3068, Level: 2}}, 6656: {{ID: 3558, Level: 1}}, 49: nil} {
 		if got := items.Items[id].Skills; !reflect.DeepEqual(got, want) {
 			t.Errorf("item %d skills = %v, want %v", id, got, want)
 		}
@@ -360,12 +345,12 @@ func TestLoadShippedPvPFields(t *testing.T) {
 		t.Fatal(err)
 	}
 	for level, want := range map[int32]int{1: 3, 45: 8} {
-		if sk := dp.Skills[SkillRef{223, level}]; sk.EffectAbnormalLevel != want || sk.AbnormalLevel != -1 || !sk.Offensive {
+		if sk := dp.Skills[SkillRef{ID: 223, Level: level}]; sk.EffectAbnormalLevel != want || sk.AbnormalLevel != -1 || !sk.Offensive {
 			t.Errorf("Sting %d: effectAbnormalLvl %d abnormalLvl %d offensive %v, want %d, -1, true", level, sk.EffectAbnormalLevel, sk.AbnormalLevel, sk.Offensive, want)
 		}
 	}
 	for id, want := range map[int32]int{2042: 3, 2043: 7, 2044: 3, 2045: 7} {
-		if sk := dp.Skills[SkillRef{id, 1}]; len(sk.NegateStats) != 1 || sk.NegateLevel != want {
+		if sk := dp.Skills[SkillRef{ID: id, Level: 1}]; len(sk.NegateStats) != 1 || sk.NegateLevel != want {
 			t.Errorf("cure %d: negateStats %v negateLvl %d, want one type up to %d", id, sk.NegateStats, sk.NegateLevel, want)
 		}
 	}
@@ -377,7 +362,7 @@ func TestLoadShippedPvPFields(t *testing.T) {
 		}
 		return false
 	}
-	if !has(effectFuncs(dp.Skills[SkillRef{287, 3}]), "stunVuln", 80) || !has(effectFuncs(dp.Skills[SkillRef{1035, 4}]), "derangementVuln", 50) {
+	if !has(effectFuncs(dp.Skills[SkillRef{ID: 287, Level: 3}]), "stunVuln", 80) || !has(effectFuncs(dp.Skills[SkillRef{ID: 1035, Level: 4}]), "derangementVuln", 50) {
 		t.Error("Lionheart 3 or Mental Shield 4 lacks its effect's vulnerability")
 	}
 	itemFuncs := func(id int32) []StatFunc {
@@ -390,7 +375,7 @@ func TestLoadShippedPvPFields(t *testing.T) {
 	if !has(itemFuncs(8191), "sleepVuln", 30) || !has(itemFuncs(6656), "bleedVuln", 80) {
 		t.Error("Frintezza's Necklace or Earring of Antharas lacks its vulnerability")
 	}
-	if set := dp.ArmorSets[58]; !has(dp.Skills[SkillRef{set.SkillID, 1}].Funcs, "poisonVuln", 20) {
+	if set := dp.ArmorSets[58]; !has(dp.Skills[SkillRef{ID: set.SkillID, Level: 1}].Funcs, "poisonVuln", 20) {
 		t.Errorf("Mithril Heavy set skill %d lacks poisonVuln 20", set.SkillID)
 	}
 	pvp := 0

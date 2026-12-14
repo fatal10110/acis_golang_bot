@@ -135,19 +135,19 @@ func TestLoadShippedClassesAndCombat(t *testing.T) {
 		}
 	}
 
-	focused := dp.Skills[SkillRef{50, 1}]
+	focused := dp.Skills[SkillRef{ID: 50, Level: 1}]
 	if focused.MaxCharges != 1 || focused.NumCharges != 1 || focused.Charges != (ChargeCond{Min: 1, Not: true}) {
 		t.Errorf("Focused Force 1 = %+v, want maxCharges 1 refusing at 1 charge", focused)
 	}
-	if got := dp.Skills[SkillRef{50, 7}].MaxCharges; got != 7 {
+	if got := dp.Skills[SkillRef{ID: 50, Level: 7}].MaxCharges; got != 7 {
 		t.Errorf("Focused Force 7 maxCharges = %d, want 7", got)
 	}
-	hurricane := dp.Skills[SkillRef{284, 1}]
+	hurricane := dp.Skills[SkillRef{ID: 284, Level: 1}]
 	if hurricane.Charges != (ChargeCond{Min: 2}) || hurricane.NumCharges != 2 || hurricane.Type != "CHARGEDAM" ||
 		!slices.Equal(hurricane.WeaponsAllowed, []string{"DUALFIST"}) || hurricane.ReuseDelay != 17*time.Second {
 		t.Errorf("Hurricane Assault 1 = %+v, want a dual-fist CHARGEDAM needing 2 charges", hurricane)
 	}
-	accuracy := dp.Skills[SkillRef{256, 1}]
+	accuracy := dp.Skills[SkillRef{ID: 256, Level: 1}]
 	drain := Effect{
 		Name: "ManaDamOverTime", StackType: "none", Time: 5, Count: 0x7fffffff, Value: 4.8, EffectPower: -1,
 		Funcs: []StatFunc{{Op: "add", Stat: "accCombat", Value: 3}},
@@ -156,21 +156,21 @@ func TestLoadShippedClassesAndCombat(t *testing.T) {
 		t.Errorf("Accuracy = %+v, want a toggle draining 4.8 MP every 5 s", accuracy)
 	}
 	spellcraft := StatFunc{Op: "mul", Stat: "mAtkSpd", Value: 0.5, Using: []string{"MAGIC"}, NotUsing: true}
-	if got := dp.Skills[SkillRef{163, 1}].Funcs; !reflect.DeepEqual(got, []StatFunc{spellcraft}) {
+	if got := dp.Skills[SkillRef{ID: 163, Level: 1}].Funcs; !reflect.DeepEqual(got, []StatFunc{spellcraft}) {
 		t.Errorf("Spellcraft funcs = %+v, want %+v", got, spellcraft)
 	}
 	armor := StatFunc{Op: "add", Stat: "rEvas", Value: 3, Using: []string{"LIGHT"}}
-	if got := dp.Skills[SkillRef{142, 5}].Funcs; !slices.ContainsFunc(got, func(f StatFunc) bool { return reflect.DeepEqual(f, armor) }) {
+	if got := dp.Skills[SkillRef{ID: 142, Level: 5}].Funcs; !slices.ContainsFunc(got, func(f StatFunc) bool { return reflect.DeepEqual(f, armor) }) {
 		t.Errorf("Armor Mastery 5 funcs = %+v, want one %+v", got, armor)
 	}
 
 	for _, set := range dp.ArmorSets {
-		if len(dp.Skills[SkillRef{set.SkillID, 1}].Funcs) == 0 {
+		if len(dp.Skills[SkillRef{ID: set.SkillID, Level: 1}].Funcs) == 0 {
 			t.Errorf("set %q skill %d has no stat functions", set.Name, set.SkillID)
 		}
 	}
 	devotion := []StatFunc{{Op: "mul", Stat: "mAtkSpd", Value: 1.15}}
-	if got := dp.Skills[SkillRef{3501, 1}].Funcs; !reflect.DeepEqual(got, devotion) {
+	if got := dp.Skills[SkillRef{ID: 3501, Level: 1}].Funcs; !reflect.DeepEqual(got, devotion) {
 		t.Errorf("Devotion Set funcs = %+v, want %+v", got, devotion)
 	}
 
