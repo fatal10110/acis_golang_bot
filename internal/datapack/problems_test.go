@@ -57,6 +57,7 @@ func TestLoadProblems(t *testing.T) {
 	<armorset name="S" chest="1" legs="0" head="0" gloves="0" feet="0" skillId="4" shield="0" shieldSkillId="0" enchant6Skill="0" enchant7Skill="0"/>
 </list>`), "armorSets.xml")
 	hennas := filepath.Join(writeXMLFile(t, "hennas.xml", `<list><henna symbolId="1" dyeId="2" classes="3" luc="1"/></list>`), "hennas.xml")
+	classes := writeXMLFile(t, "broken.xml", `<list><class>`)
 
 	var got []sharedxml.Problem
 	report := sharedxml.OnProblem(func(p sharedxml.Problem) {
@@ -73,12 +74,16 @@ func TestLoadProblems(t *testing.T) {
 	if _, err := LoadHennas(hennas, report); err != nil {
 		t.Fatalf("LoadHennas: %v", err)
 	}
+	if _, err := LoadClasses(classes, report); err != nil {
+		t.Fatalf("LoadClasses: %v", err)
+	}
 	file := filepath.Join(items, "a.xml")
 	want := []sharedxml.Problem{
 		problem(sharedxml.UnknownAttribute, file, "shiny"),
 		problem(sharedxml.RejectedRow, file, ""),
 		problem(sharedxml.UnknownAttribute, sets, "enchant7Skill"),
 		problem(sharedxml.UnknownAttribute, hennas, "luc"),
+		problem(sharedxml.RejectedRow, filepath.Join(classes, "broken.xml"), ""),
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("problems = %+v, want %+v", got, want)
