@@ -1,8 +1,13 @@
 package datapack
 
 import (
-	"encoding/xml"
+	"cmp"
 	"fmt"
+	"slices"
+
+	sharedxml "github.com/fatal10110/acis_golang/shared/data/xml"
+	"github.com/fatal10110/acis_golang/shared/model/buylist"
+	"github.com/fatal10110/acis_golang/shared/model/item"
 )
 
 // BuyList is one merchant buylist (buyLists.xml <buyList>): the products
@@ -23,41 +28,29 @@ type Product struct {
 	Count int32
 }
 
-type buyListsFile struct {
-	Lists []buyListElement `xml:"buyList"`
-}
-
-type buyListElement struct {
-	Attrs    []xml.Attr     `xml:",any,attr"`
-	Products []attrsElement `xml:"product"`
-}
-
-// LoadBuyLists reads buyLists.xml at path: every buylist in file order. A
-// list missing id or npcId, or a product missing id, fails the load; price
-// defaults to 0 and count to -1, as on the server
-// (data/xml/economy.go LoadBuyLists).
-func LoadBuyLists(path string) ([]BuyList, error) {
-	var f buyListsFile
-	if err := decodeFile(path, &f); err != nil {
-		return nil, err
+// LoadBuyLists reads buyLists.xml at path with the server's loader: every
+// buylist by ascending id. As on the server, a product naming an item with
+// no template in items fails the load (nil items checks none), and a
+// product repeating an item of its list takes the earlier one's place.
+func LoadBuyLists(path string, items *item.Table, opts ...sharedxml.Option) ([]BuyList, error) {
+	table, err := sharedxml.LoadBuyLists(path, items, opts...)
+	if err != nil {
+		return nil, fmt.Errorf("datapack: %w", err)
 	}
-	out := make([]BuyList, 0, len(f.Lists))
-	for _, l := range f.Lists {
-		a := foldAttrs(l.Attrs)
-		list := BuyList{ID: a.literal("id"), NPCID: a.literal("npcId")}
-		if a.err != nil {
-			return nil, fmt.Errorf("datapack: %s: buyList: %w", path, a.err)
-		}
-		list.Products = make([]Product, 0, len(l.Products))
+	lists := make([]buylist.List, 0, table.Len())
+	table.Each(func(l buylist.List) { lists = append(lists, l) })
+	slices.SortFunc(lists, func(a, b buylist.List) int { return cmp.Compare(a.ID, b.ID) })
+	out := make([]BuyList, 0, len(lists))
+	for _, l := range lists {
+		var n narrower
+		view := BuyList{ID: n.int32("id", l.ID), NPCID: n.int32("npcId", l.NPCID), Products: make([]Product, 0, len(l.Products))}
 		for _, p := range l.Products {
-			r := foldAttrs(p.Attrs)
-			prod := Product{ItemID: r.int32("id"), Price: r.int32Default("price", 0), Count: r.int32Default("count", -1)}
-			if r.err != nil {
-				return nil, fmt.Errorf("datapack: %s: buyList %d: product: %w", path, list.ID, r.err)
-			}
-			list.Products = append(list.Products, prod)
+			view.Products = append(view.Products, Product{ItemID: p.ItemID, Price: n.int32("price", p.Price), Count: n.int32("count", p.MaxCount)})
 		}
-		out = append(out, list)
+		if n.err != nil {
+			return nil, fmt.Errorf("datapack: %s: buyList %d: %w", path, l.ID, n.err)
+		}
+		out = append(out, view)
 	}
 	return out, nil
 }

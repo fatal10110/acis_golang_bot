@@ -151,8 +151,8 @@ pipeline and combat formulas under `internal/charmodel`; the rest of this list i
 - packet decoders and encoders, starting from `internal/botclient` (about 1.3k lines);
 - minimal datapack readers for the fields bots use (item templates, armor sets and hennas are read
   by the shared loaders since SH4a, skill templates, heal SPS corrections and class templates since
-  SH4b, NPC templates and the spawnlist since SH4c, #1142; what the bot derives from them stays in
-  `internal/datapack`);
+  SH4b, NPC templates and the spawnlist since SH4c, buylists, recipes and multisell lists since SH4d,
+  #1142; what the bot derives from them stays in `internal/datapack`);
 - the geodata code (D13, `navigation.md`) and the stat formulas (`internal/charmodel`), added since.
   The bot's datapack readers feed the shared pipeline until SH4 (#1142). The landing roll's
   modifiers, a blow's and a physical skill's critical rates and the cast, reuse and swing timing

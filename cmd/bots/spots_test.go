@@ -54,6 +54,7 @@ const (
 		<set name="bodypart" val="rhand" />
 		<set name="price" val="768" />
 	</item>
+	<item id="1060" type="EtcItem" name="Lesser Healing Potion" />
 </list>
 `
 	spotsSkills = `<?xml version="1.0" encoding="UTF-8"?>

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<list>
+	<!-- The products of testdata/xml/buyLists.xml that no other file holds:
+	     the server's loader refuses a product with no item template. -->
+	<item id="1048" type="EtcItem" name="Spellbook" />
+	<item id="1060" type="EtcItem" name="Lesser Healing Potion" />
+	<item id="2509" type="EtcItem" name="Spiritshot: No Grade" />
+	<item id="5900" type="EtcItem" name="Limited Stock Sample" />
+</list>

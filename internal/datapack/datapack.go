@@ -9,11 +9,11 @@
 // (multisell/*.xml) and restart points (restartPointAreas.xml).
 //
 // NPC templates, the spawnlist, item templates, armor sets, hennas, skill
-// templates, heal SPS corrections and class templates are read by the
-// server's own loaders (its shared module, shared/data/xml); what bots derive
-// from them is here. The other files follow the server's loaders (acis_golang
-// internal/gameserver/data/xml economy.go, zone.go, multisell.go and
-// restart.go), reduced to the fields bots use.
+// templates, heal SPS corrections, class templates, buylists, recipes and
+// multisell lists are read by the server's own loaders (its shared module,
+// shared/data/xml); what bots derive from them is here. The other files
+// follow the server's loaders (acis_golang internal/gameserver/data/xml
+// economy.go, zone.go and restart.go), reduced to the fields bots use.
 //
 // Load runs once per process. The returned Datapack is never mutated after
 // Load returns, so any number of goroutines may read it without locking.
@@ -22,6 +22,7 @@ package datapack
 import (
 	"encoding/xml"
 	"fmt"
+	"math"
 	"os"
 	"path/filepath"
 	"slices"
@@ -42,7 +43,7 @@ type Datapack struct {
 	// InstantTeleports maps an NPC template id to the points it teleports
 	// its talker to with no list page (instantTeleports.xml).
 	InstantTeleports map[int32][]Teleport
-	// BuyLists are the merchant buylists in file order.
+	// BuyLists are the merchant buylists by ascending id.
 	BuyLists []BuyList
 	// Items maps a weapon, armor or arrow template id to its template.
 	Items map[int32]Item
@@ -93,7 +94,8 @@ type Datapack struct {
 	// without failing the load: a row left out, an element or attribute they
 	// do not read, in the order reported. Problem.File names the table's
 	// file. It covers the tables read by the shared loaders: NPCs, the
-	// spawnlist, items, armor sets, hennas, skills, heal SPS and classes.
+	// spawnlist, items, armor sets, hennas, skills, heal SPS, classes,
+	// buylists, recipes and multisells.
 	Problems []sharedxml.Problem
 	// HTMLDir is the datapack's html directory (data/html, the sibling of
 	// the XML directory), whose pages are read on demand with
@@ -118,20 +120,20 @@ func Load(xmlDir string) (*Datapack, error) {
 	if err != nil {
 		return nil, err
 	}
-	buyLists, err := LoadBuyLists(filepath.Join(xmlDir, "buyLists.xml"))
-	if err != nil {
-		return nil, err
-	}
 	var problems []sharedxml.Problem
 	report := sharedxml.OnProblem(func(p sharedxml.Problem) { problems = append(problems, p) })
-	// The NPC templates' loader checks their drops and skills against the
-	// server's item and skill tables, so those are read first. Neither is
-	// kept: the views below are what bots read.
+	// The loaders of NPC templates and buylists check what they name against
+	// the server's item and skill tables, so those are read first. Neither
+	// is kept: the views below are what bots read.
 	items, itemTemplates, err := loadItems(filepath.Join(xmlDir, "items"), report)
 	if err != nil {
 		return nil, err
 	}
 	skills, skillTable, err := loadSkills(filepath.Join(xmlDir, "skills"), report)
+	if err != nil {
+		return nil, err
+	}
+	buyLists, err := LoadBuyLists(filepath.Join(xmlDir, "buyLists.xml"), itemTemplates, report)
 	if err != nil {
 		return nil, err
 	}
@@ -144,7 +146,7 @@ func Load(xmlDir string) (*Datapack, error) {
 	if err != nil {
 		return nil, err
 	}
-	recipes, err := LoadRecipes(filepath.Join(xmlDir, "recipes.xml"))
+	recipes, err := LoadRecipes(filepath.Join(xmlDir, "recipes.xml"), report)
 	if err != nil {
 		return nil, err
 	}
@@ -172,7 +174,7 @@ func Load(xmlDir string) (*Datapack, error) {
 	if err != nil {
 		return nil, err
 	}
-	multisells, err := LoadMultisells(filepath.Join(xmlDir, "multisell"))
+	multisells, err := LoadMultisells(filepath.Join(xmlDir, "multisell"), report)
 	if err != nil {
 		return nil, err
 	}
@@ -203,6 +205,17 @@ func xmlFiles(dir, kind string) ([]string, error) {
 	}
 	slices.Sort(paths)
 	return paths, nil
+}
+
+// narrower narrows the ints of a shared model to the int32 of a view. The
+// first value an int32 would wrap is in err.
+type narrower struct{ err error }
+
+func (n *narrower) int32(field string, v int) int32 {
+	if n.err == nil && (v < math.MinInt32 || v > math.MaxInt32) {
+		n.err = fmt.Errorf("%s %d is past int32", field, v)
+	}
+	return int32(v)
 }
 
 // decodeFile unmarshals the XML file at path into v.
