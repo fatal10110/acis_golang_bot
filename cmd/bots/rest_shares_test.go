@@ -12,8 +12,9 @@ import (
 	"github.com/fatal10110/acis_golang_bot/internal/botregistry"
 )
 
-// TestRestShareFlag checks the -rest-*-share flags of swarm and ui: off by
-// default, each its own, and a share outside 0 to 1 refused.
+// TestRestShareFlag checks the -rest-*-share flags of swarm and ui: with no
+// flag only rest-with-party on, for every bot; each flag its own; and a share
+// outside 0 to 1 refused.
 func TestRestShareFlag(t *testing.T) {
 	swarm := []string{"-secret-file", "s", "-prefix", "hz", "-bots", "3"}
 	ui := []string{"-secret-file", "s"}
@@ -23,11 +24,12 @@ func TestRestShareFlag(t *testing.T) {
 		want    restShares
 		wantErr string
 	}{
-		{name: "off by default"},
-		{name: "on need", args: []string{"-rest-on-need-share", "0.5"}, want: restShares{onNeed: 0.5}},
-		{name: "plain hit", args: []string{"-rest-plain-hit-share", "0.25"}, want: restShares{plainHit: 0.25}},
-		{name: "with party", args: []string{"-rest-with-party-share", "1"}, want: restShares{withParty: 1}},
-		{name: "for rebuff", args: []string{"-rest-for-rebuff-share", "0.1"}, want: restShares{forRebuff: 0.1}},
+		{name: "with party by default", want: restShares{withParty: 1}},
+		{name: "on need", args: []string{"-rest-on-need-share", "0.5"}, want: restShares{onNeed: 0.5, withParty: 1}},
+		{name: "plain hit", args: []string{"-rest-plain-hit-share", "0.25"}, want: restShares{plainHit: 0.25, withParty: 1}},
+		{name: "with party on part", args: []string{"-rest-with-party-share", "0.5"}, want: restShares{withParty: 0.5}},
+		{name: "with party off", args: []string{"-rest-with-party-share", "0"}},
+		{name: "for rebuff", args: []string{"-rest-for-rebuff-share", "0.1"}, want: restShares{forRebuff: 0.1, withParty: 1}},
 		{name: "over 1", args: []string{"-rest-on-need-share", "1.1"}, wantErr: "-rest-on-need-share"},
 		{name: "percent", args: []string{"-rest-plain-hit-share", "50"}, wantErr: "-rest-plain-hit-share"},
 		{name: "negative", args: []string{"-rest-with-party-share", "-0.1"}, wantErr: "-rest-with-party-share"},
@@ -124,7 +126,7 @@ func TestRestShareBrains(t *testing.T) {
 		rest restShares
 		want [4]bool
 	}{
-		{"no flag", restShares{}, [4]bool{}},
+		{"no share", restShares{}, [4]bool{}},
 		{"full shares", full, [4]bool{true, true, true, true}},
 	} {
 		t.Run(tt.name, func(t *testing.T) {

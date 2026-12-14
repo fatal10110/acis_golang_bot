@@ -136,14 +136,15 @@ bounds (see [`bots ui`](#bots-ui), Settings).
 
 ### Rest switches
 
-Used by `swarm` and `ui`. Each FE2 rest rule ([`composition.md`](composition.md), FE2) is off
-unless its flag gives it a share of the bots, from `0` to `1`:
+Used by `swarm` and `ui`. A flag gives each FE2 rest rule ([`composition.md`](composition.md),
+FE2) a share of the bots, from `0` (off) to `1` (every bot). `rest-with-party` is on for every bot
+by default; the other rules are off:
 
 | Flag | Default | Turns on | Changes the rest of |
 | --- | --- | --- | --- |
 | `-rest-on-need-share S` | `0` | `rest-on-need`: a rest stands at the MP the next kills take. | Damage bots |
 | `-rest-plain-hit-share S` | `0` | `rest-plain-hit`: no MP rest for a bot that wins with the plain hit. | Damage bots |
-| `-rest-with-party-share S` | `0` | `rest-with-party`: a healthy party's leader takes no MP rest, and a member stands when its leader stands. | Damage bots in a bot party |
+| `-rest-with-party-share S` | `1` | `rest-with-party`: a healthy party's leader takes no MP rest, and a member stands when its leader stands. | Damage bots in a bot party |
 | `-rest-for-rebuff-share S` | `0` | `rest-for-rebuff`: a rest stands at the MP the next rebuff takes. | Support bots that buff others |
 
 - A bot's group is drawn from its account name, so it keeps it across sessions and restarts, under
@@ -152,7 +153,7 @@ unless its flag gives it a share of the bots, from `0` to `1`:
 - The switches are drawn independently: a bot can have several on, and `1` for each turns them all
   on for the whole fleet.
 - Each bot's `session meter` line names the switches it has on (`switches=rest-on-need,...`; no key
-  with none), so a run's deaths, exp, adena and bot-hours can be grouped by switch
+  with none, as under `-rest-with-party-share 0` and no other share), so a run's deaths, exp, adena and bot-hours can be grouped by switch
   ([`home.md`](home.md), section 4). A switch is given to a bot of any preset; compare on and off
   within the bots it changes.
 - None of them changes a bot that hunts players, force-attacks or fights in arenas or sieges. They
