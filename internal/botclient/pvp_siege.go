@@ -176,7 +176,7 @@ func (b *Brain) combatZoneSeen(entered bool, now time.Time) {
 	switch {
 	case entered && i != 0:
 		if _, ok := s.fields[i]; !ok {
-			b.log.Info("siege: battlefield running", "field", i, "castle", b.fieldZone(i).ResidenceCastle, "hall", b.fieldZone(i).ResidenceClanHall)
+			b.log.Info("siege: battlefield running", "field", i, "residence", b.fieldZone(i).ResidenceID)
 		}
 		if s.fields == nil {
 			s.fields = make(map[int]time.Time)
@@ -277,7 +277,8 @@ func (b *Brain) siegeArea(from, dest Point, now time.Time) func(x, y int) bool {
 		if b.takesPart(f) || zoneDist(z, from) < 0 || zoneDist(z, dest) < 0 {
 			continue
 		}
-		k := keep{z: z, minX: slices.Min(z.X) - siegeClear, minY: slices.Min(z.Y) - siegeClear, maxX: slices.Max(z.X) + siegeClear, maxY: slices.Max(z.Y) + siegeClear}
+		x1, x2, y1, y2 := z.Form.Bounds()
+		k := keep{z: z, minX: int32(x1) - siegeClear, minY: int32(y1) - siegeClear, maxX: int32(x2) + siegeClear, maxY: int32(y2) + siegeClear}
 		ks = append(ks, k)
 	}
 	if len(ks) == 0 {
@@ -337,7 +338,7 @@ func (b *Brain) siegeOn() bool {
 // only.
 func (b *Brain) takesPart(f int) bool {
 	c := b.pvp.siege.castle
-	return b.siegeOn() && c != 0 && f != 0 && b.fieldZone(f).ResidenceCastle == int(c)
+	return b.siegeOn() && c != 0 && f != 0 && b.fieldZone(f).ResidenceID == int(c)
 }
 
 // castleField is the battlefield of the castle the bot fights for, 0 when
@@ -348,7 +349,7 @@ func (b *Brain) castleField() int {
 		return 0
 	}
 	for i, z := range b.cfg.Travel.zones.Sieges {
-		if z.ResidenceCastle == int(c) {
+		if z.ResidenceID == int(c) {
 			return i + 1
 		}
 	}
@@ -572,15 +573,10 @@ func siegeEntries(z datapack.Zone, p Point) []Point { return edgePoints(z, p, si
 // p's height (clamped into z's band), the nearest p first.
 func edgePoints(z datapack.Zone, p Point, d float64, inward bool) []Point {
 	var xs, ys []float64
-	if z.Cuboid {
-		x0, x1, y0, y1 := float64(z.X[0]), float64(z.X[1]), float64(z.Y[0]), float64(z.Y[1])
-		xs, ys = []float64{x0, x1, x1, x0}, []float64{y0, y0, y1, y1}
-	} else {
-		for i := range z.X {
-			xs, ys = append(xs, float64(z.X[i])), append(ys, float64(z.Y[i]))
-		}
+	for _, v := range z.Ring {
+		xs, ys = append(xs, float64(v.X)), append(ys, float64(v.Y))
 	}
-	h := max(z.MinZ, min(z.MaxZ, p.Z))
+	h := max(z.MinZ(), min(z.MaxZ(), p.Z))
 	px, py := float64(p.X), float64(p.Y)
 	type cand struct {
 		at Point

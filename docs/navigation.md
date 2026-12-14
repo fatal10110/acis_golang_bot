@@ -254,8 +254,8 @@ server's own packages, imported from its shared module (D62; fatal10110/acis_gol
 `geo/engine`, `geo/dynamic`, `geo/walk`, `model/door`, with `geo/block`, `geo/reader`,
 `model/location` and `model/geometry` since SH1 (#1139). The region cache below is the shared
 `geo/geodata` too (fatal10110/acis_golang#5726). One implementation answers both sides.
-What stays in `internal/geo` is the `geoengine.properties` reader (the server kept its own), the
-`doors.xml` reader (until SH4, #1142), and `geodata.Open`, which adds "run `bots geopack`" to the
+What stays in `internal/geo` is the `geoengine.properties` reader (the server kept its own), a
+logging wrapper over the shared `doors.xml` loader (SH4, #1142), and `geodata.Open`, which adds "run `bots geopack`" to the
 shared loader's refusal. The bot does not import `geo/pathfind`: it never relies on the server's
 pathfinder (D13).
 
@@ -988,9 +988,10 @@ pathfinds, and measures legs in 3D). Swimming also costs breath (`SwimStateChang
 damage). A planner without a breath (`Planner.Swim` zero, the hierarchy always) does not model
 any of it: **routes keep out of water** (#161). The swimming cell planner is "Swimming" below.
 
-- **Data**: `datapack.LoadWaterZones` reads `zones/WaterZone.xml` (373 zones in the shipped
-  datapack, every one a `Cuboid` of two nodes); `datapack.Load` fills `Datapack.WaterZones`. Any
-  other shape fails the load rather than leave water the planner cannot see. A zone contains a
+- **Data**: `datapack.LoadWaterZones` reads the `zones/` files with the shared `data/xml.LoadZones`
+  and keeps those of `WaterZone.xml` (373 zones in the shipped datapack, every one a `Cuboid` of two
+  nodes); `datapack.Load` fills `Datapack.WaterZones`. A missing `WaterZone.xml` or any other shape
+  fails the load rather than leave water the planner cannot see. A zone contains a
   point when X, Y and Z all lie within its bounds, inclusive, as the server's cuboid form does.
 - **Model**: `nav.Water` indexes the boxes by region tile. A cell is *wet* when any point of its
   square lies in a zone at the cell's floor height: a walker on that floor can stand anywhere in

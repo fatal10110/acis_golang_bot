@@ -12,6 +12,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/fatal10110/acis_golang/shared/model/zone"
+
 	"github.com/fatal10110/acis_golang_bot/internal/botclient"
 	"github.com/fatal10110/acis_golang_bot/internal/botwire"
 	"github.com/fatal10110/acis_golang_bot/internal/datapack"
@@ -417,7 +419,16 @@ func statusTownHistory(t *testing.T, seen statusSeen) {
 
 	cfg := specConfig()
 	cfg.Travel = botclient.FixtureTravelMap()
-	botclient.SetTownZones(cfg.Travel, []datapack.Zone{{Cuboid: true, X: []int32{1500, 2500}, Y: []int32{-500, 500}, MinZ: -500, MaxZ: 500, TownID: 7}})
+	form, err := zone.NewCuboid(1500, 2500, -500, 500, -500, 500)
+	if err != nil {
+		t.Fatal(err)
+	}
+	town, err := datapack.NewZone(form)
+	if err != nil {
+		t.Fatal(err)
+	}
+	town.TownID = 7
+	botclient.SetTownZones(cfg.Travel, []datapack.Zone{town})
 	s := newSpec(t, cfg)
 	self := me(0, 20, 0)
 	self.Pos = botclient.Point{X: 20000}

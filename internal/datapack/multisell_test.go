@@ -1,13 +1,13 @@
 package datapack
 
 import (
-	"errors"
-	"io/fs"
 	"os"
 	"path/filepath"
 	"reflect"
 	"slices"
 	"testing"
+
+	sharedxml "github.com/fatal10110/acis_golang/shared/data/xml"
 
 	"github.com/fatal10110/acis_golang/shared/model/multisell"
 )
@@ -71,11 +71,7 @@ func TestLoadShippedMultisells(t *testing.T) {
 	}
 }
 
-func TestLoadPageBypasses(t *testing.T) {
-	dir := t.TempDir()
-	if err := os.MkdirAll(filepath.Join(dir, "merchant"), 0o700); err != nil {
-		t.Fatal(err)
-	}
+func TestPageBypasses(t *testing.T) {
 	page := `<html><body>Trader:<br>
 <a action="bypass -h npc_%objectId%_Buy 25">Buy</a>
 <a action="bypass npc_%objectId%_Multisell_Shadow">Shadow weapons</a>
@@ -83,21 +79,8 @@ func TestLoadPageBypasses(t *testing.T) {
 <a action="bypass -h npc_%objectId%_">Nothing</a>
 <a action="bypass -h Quest 1">Not a dialog link</a>
 </body></html>`
-	if err := os.WriteFile(filepath.Join(dir, "merchant", "30084.htm"), []byte(page), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	got, err := LoadPageBypasses(dir, "merchant/30084.htm")
-	if err != nil {
-		t.Fatalf("LoadPageBypasses: %v", err)
-	}
-	if want := []string{"Buy 25", "Multisell_Shadow", "Link common/duals_01.htm"}; !reflect.DeepEqual(got, want) {
-		t.Errorf("LoadPageBypasses = %q, want %q", got, want)
-	}
-	if _, err := LoadPageBypasses(dir, "merchant/30085.htm"); !errors.Is(err, fs.ErrNotExist) {
-		t.Errorf("missing page err = %v, want fs.ErrNotExist", err)
-	}
-	if _, err := LoadPageBypasses(dir, "../merchant/30084.htm"); err == nil {
-		t.Error("a page climbing out with .. loaded")
+	if want := []string{"Buy 25", "Multisell_Shadow", "Link common/duals_01.htm"}; !reflect.DeepEqual(PageBypasses(page), want) {
+		t.Errorf("PageBypasses = %q, want %q", PageBypasses(page), want)
 	}
 }
 
@@ -109,7 +92,10 @@ func TestLoadShippedPageBypasses(t *testing.T) {
 	if dir == "" {
 		t.Skip("BOT_DATAPACK_XML not set")
 	}
-	html := filepath.Join(dir, "..", "html")
+	html, _, err := sharedxml.LoadHTML(filepath.Join(dir, "..", "html"))
+	if err != nil {
+		t.Fatal(err)
+	}
 	tests := []struct{ page, want string }{
 		{"merchant/30084.htm", "Multisell_Shadow"},
 		{"default/30283.htm", "Link common/duals_01.htm"},
@@ -117,10 +103,11 @@ func TestLoadShippedPageBypasses(t *testing.T) {
 		{"common/shadow_item_mi_c.htm", "multisell 319463001"},
 	}
 	for _, tt := range tests {
-		got, err := LoadPageBypasses(html, tt.page)
-		if err != nil {
-			t.Fatalf("LoadPageBypasses(%s): %v", tt.page, err)
+		page, ok := html.Get(tt.page)
+		if !ok {
+			t.Fatalf("no page %s", tt.page)
 		}
+		got := PageBypasses(page)
 		if !slices.Contains(got, tt.want) {
 			t.Errorf("%s links %q, want %q among them", tt.page, got, tt.want)
 		}

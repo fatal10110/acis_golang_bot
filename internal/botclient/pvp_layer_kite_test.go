@@ -41,7 +41,7 @@ func rootLands(t *testing.T, b *Brain, to Point) {
 
 // kiteBox is a cuboid zone of x and y bounds.
 func kiteBox(x0, x1, y0, y1 int32) datapack.Zone {
-	return datapack.Zone{Cuboid: true, X: []int32{x0, x1}, Y: []int32{y0, y1}, MinZ: -1000, MaxZ: 1000}
+	return cuboidZone(x0, x1, y0, y1, -1000, 1000)
 }
 
 // TestPvPKite checks the kite (docs/pvp/layer.md "Kite"): a caster whose

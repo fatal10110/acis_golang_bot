@@ -7,6 +7,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/fatal10110/acis_golang/shared/model/travel"
+
 	"github.com/fatal10110/acis_golang/shared/model/location"
 	"github.com/fatal10110/acis_golang_bot/internal/datapack"
 	"github.com/fatal10110/acis_golang_bot/internal/geo/geodata"
@@ -53,8 +55,8 @@ func TestOwnerSwimSample(t *testing.T) {
 	var dests []location.Location
 	for _, list := range dp.Teleports {
 		for _, tp := range list {
-			if tp.Kind == datapack.TeleportStandard && e.HasGeo(int(tp.X), int(tp.Y)) {
-				dests = append(dests, location.Location{X: int(tp.X), Y: int(tp.Y), Z: int(tp.Z)})
+			if tp.Kind == travel.KindStandard && e.HasGeo(tp.X, tp.Y) {
+				dests = append(dests, tp.Location)
 			}
 		}
 	}

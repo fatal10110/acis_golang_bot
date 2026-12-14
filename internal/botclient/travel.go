@@ -9,6 +9,7 @@ import (
 
 	"github.com/fatal10110/acis_golang/shared/model/restart"
 	modelskill "github.com/fatal10110/acis_golang/shared/model/skill"
+	"github.com/fatal10110/acis_golang/shared/model/travel"
 	"github.com/fatal10110/acis_golang_bot/internal/charmodel"
 	"github.com/fatal10110/acis_golang_bot/internal/datapack"
 )
@@ -60,11 +61,9 @@ type TravelMap struct {
 	// supply ceiling and marks, what a valuable's score reads
 	// (TravelMap.valueScore).
 	supply map[int32]itemSupply
-	// regions maps each restart point's map tiles to the point's index
-	// (indexRegions): the restart region of a position (restartRegion).
-	regions map[datapack.MapTile]int
-	// restarts are the datapack's restart points and areas (restartTable):
-	// where a Scroll of Escape lands (Brain.escapeTown).
+	// restarts are the datapack's restart points and areas: where a Scroll of
+	// Escape lands (Brain.escapeTown) and the restart region of a position
+	// (restartRegion).
 	restarts restart.Table
 	// potions are the datapack's healing potions, best first
 	// (indexPotions): what WithItemIndex puts in a persona.
@@ -249,7 +248,7 @@ type destination struct {
 // computed with supply, the restart regions, and the priced templates'
 // names and stackability and the shadow items the valuables read, and the
 // multisell rows a spawned NPC's dialog opens, read from the html pages
-// of dp.HTMLDir.
+// of dp.HTML.
 func NewTravelMap(dp *datapack.Datapack, supply SupplyConfig) *TravelMap {
 	m := &TravelMap{spawns: make(map[int32][]Point)}
 	m.shops, m.cheapest = indexShops(dp.BuyLists)
@@ -314,8 +313,9 @@ func NewTravelMap(dp *datapack.Datapack, supply SupplyConfig) *TravelMap {
 	m.dualGear = indexExchangeGear(m.multisells, m.gear, dualList)
 	m.luxuryGear = indexExchangeGear(m.multisells, m.gear, luxuryLists...)
 	m.supply = indexSupply(dp, m.spawns, supply)
-	m.regions = indexRegions(dp.RestartPoints)
-	m.restarts = restartTable(dp.RestartPoints, dp.RestartAreas)
+	if dp.Restarts != nil {
+		m.restarts = *dp.Restarts
+	}
 	m.bosses = make(map[int32]bool)
 	for id, n := range dp.NPCs {
 		if n.Type == npcTypeRaidBoss || n.Type == npcTypeGrandBoss {
@@ -340,7 +340,7 @@ func NewTravelMap(dp *datapack.Datapack, supply SupplyConfig) *TravelMap {
 	}
 	ids := make([]int32, 0, len(dp.Teleports))
 	for id := range dp.Teleports {
-		ids = append(ids, id)
+		ids = append(ids, int32(id))
 	}
 	slices.Sort(ids)
 	for _, id := range ids {
@@ -348,11 +348,11 @@ func NewTravelMap(dp *datapack.Datapack, supply SupplyConfig) *TravelMap {
 			continue
 		}
 		var dests []destination
-		for i, t := range dp.Teleports[id] {
-			if t.Kind != datapack.TeleportStandard || t.PriceID != adenaID {
+		for i, t := range dp.Teleports[int(id)] {
+			if t.Kind != travel.KindStandard || t.PriceID != int(adenaID) {
 				continue
 			}
-			dests = append(dests, destination{index: i, at: Point{X: t.X, Y: t.Y, Z: t.Z}, price: t.PriceCount})
+			dests = append(dests, destination{index: i, at: locationPoint(t.Location), price: int32(t.PriceCount)})
 		}
 		if len(dests) == 0 {
 			continue
@@ -397,11 +397,11 @@ func indexDungeonGates(dp *datapack.Datapack, spawns map[int32][]Point) []gateke
 		default:
 			continue
 		}
-		tps := dp.InstantTeleports[id]
+		tps := dp.InstantTeleports[int(id)]
 		if len(tps) == 0 {
 			continue
 		}
-		d := destination{at: Point{X: tps[0].X, Y: tps[0].Y, Z: tps[0].Z}, cmd: cmd}
+		d := destination{at: locationPoint(tps[0]), cmd: cmd}
 		for _, at := range spawns[id] {
 			out = append(out, gatekeeper{npcID: id, at: at, dests: []destination{d}, seal: seal})
 		}

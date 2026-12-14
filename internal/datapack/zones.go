@@ -1,86 +1,78 @@
 package datapack
 
 import (
-	"encoding/xml"
 	"fmt"
+	"os"
+	"path/filepath"
+
+	sharedxml "github.com/fatal10110/acis_golang/shared/data/xml"
+	"github.com/fatal10110/acis_golang/shared/model/zone"
 )
 
-// WaterZone is one water zone (zones/WaterZone.xml): a box, bounds
-// inclusive, inside which the server switches a player to swim moves. A
-// position is in the zone when its X and Y lie within the box and its Z
-// within MinZ..MaxZ, as the server's cuboid form contains it (acis_golang
-// model/zone/form.go NewCuboid, model/geometry Territory.Contains and
-// Rectangle.Contains).
+// WaterZone is one water zone: the box, bounds inclusive, inside which the
+// server switches a player to swim moves.
 type WaterZone struct {
-	Name       string
 	X1, Y1     int32 // the low corner
 	X2, Y2     int32 // the high corner
 	MinZ, MaxZ int32
 }
 
-// Contains reports whether the point lies in the zone, bounds inclusive.
-func (z WaterZone) Contains(x, y, h int32) bool {
-	return x >= z.X1 && x <= z.X2 && y >= z.Y1 && y <= z.Y2 && h >= z.MinZ && h <= z.MaxZ
+// waterFile and combatFiles are the zone files bots read, by the type each
+// file's name declares.
+const waterFile = zone.TypeWater
+
+var combatFiles = []zone.Type{
+	zone.TypeArena, zone.TypePeace, zone.TypeTown, zone.TypeDerbyTrack, zone.TypeSiege, zone.TypeNoRestart,
 }
 
-type zonesFile struct {
-	Zones []zoneElement `xml:"zone"`
+// loadZoneIndex reads every zone file of dir with the server's loader, after
+// checking the files of need are there. The server takes an absent file for
+// no zones of its type; a bot that cannot see a zone swims into water or
+// walks into a fight it did not choose, so it fails instead.
+func loadZoneIndex(dir string, need []zone.Type, opts ...sharedxml.Option) (*zone.Index, error) {
+	for _, typ := range need {
+		if _, err := os.Stat(filepath.Join(dir, typ.String()+".xml")); err != nil {
+			return nil, fmt.Errorf("datapack: %w", err)
+		}
+	}
+	index, err := sharedxml.LoadZones(dir, opts...)
+	if err != nil {
+		return nil, fmt.Errorf("datapack: %w", err)
+	}
+	return index, nil
 }
 
-type zoneElement struct {
-	Attrs []xml.Attr     `xml:",any,attr"`
-	Nodes []attrsElement `xml:"node"`
-}
-
-// LoadWaterZones reads the water zones file at path (the datapack's
-// zones/WaterZone.xml), in file order. The server builds each zone's form
-// from its shape (data/xml/zone.go buildZoneForm); the bot models the one
-// shape the shipped file uses, a cuboid of two nodes, with its corners and Z
-// band normalized as NewCuboid does. Any other shape, a cuboid without
-// exactly two nodes, or a missing or mangled field fails the load: a water
-// zone the planner cannot see would let a route into water.
-func LoadWaterZones(path string) ([]WaterZone, error) {
-	var f zonesFile
-	if err := decodeFile(path, &f); err != nil {
+// LoadWaterZones reads the water zones of dir, the datapack's zones
+// directory, in file order, with the server's loader.
+func LoadWaterZones(dir string, opts ...sharedxml.Option) ([]WaterZone, error) {
+	index, err := loadZoneIndex(dir, []zone.Type{waterFile}, opts...)
+	if err != nil {
 		return nil, err
 	}
-	out := make([]WaterZone, 0, len(f.Zones))
-	for i, el := range f.Zones {
-		z, err := buildWaterZone(el)
-		if err != nil {
-			return nil, fmt.Errorf("datapack: %s: zone %d: %w", path, i, err)
-		}
-		out = append(out, z)
-	}
-	return out, nil
+	return waterZones(index)
 }
 
-func buildWaterZone(el zoneElement) (WaterZone, error) {
-	a := foldAttrs(el.Attrs)
-	z := WaterZone{Name: a.strDefault("name", "")}
-	shape := a.str("shape")
-	z.MinZ, z.MaxZ = a.literal("minZ"), a.literal("maxZ")
-	if a.err != nil {
-		return WaterZone{}, a.err
-	}
-	if shape != "Cuboid" {
-		return WaterZone{}, fmt.Errorf("water zone shape %q is not modeled", shape)
-	}
-	if len(el.Nodes) != 2 {
-		return WaterZone{}, fmt.Errorf("cuboid zone wants 2 nodes, has %d", len(el.Nodes))
-	}
-	var xs, ys [2]int32
-	for i, n := range el.Nodes {
-		r := foldAttrs(n.Attrs)
-		xs[i], ys[i] = r.int32("x"), r.int32("y")
-		if r.err != nil {
-			return WaterZone{}, fmt.Errorf("zone node: %w", r.err)
+// waterZones are the water boxes of index. The planner models a water zone
+// as a box, the one shape the shipped file uses; any other shape fails the
+// load: a water zone the planner cannot see would let a route into water.
+func waterZones(index *zone.Index) ([]WaterZone, error) {
+	var out []WaterZone
+	for _, d := range index.All() {
+		if d.Type != zone.TypeWater {
+			continue
 		}
+		_, box, err := ground(d.Form)
+		if err == nil && !box {
+			err = fmt.Errorf("a water zone that is no cuboid is not modeled")
+		}
+		if err != nil {
+			return nil, fmt.Errorf("datapack: %s %d: %w", d.Type, d.ID, err)
+		}
+		x1, x2, y1, y2 := d.Form.Bounds()
+		out = append(out, WaterZone{
+			X1: int32(x1), Y1: int32(y1), X2: int32(x2), Y2: int32(y2),
+			MinZ: int32(d.Form.LowZ()), MaxZ: int32(d.Form.HighZ()),
+		})
 	}
-	z.X1, z.X2 = min(xs[0], xs[1]), max(xs[0], xs[1])
-	z.Y1, z.Y2 = min(ys[0], ys[1]), max(ys[0], ys[1])
-	if z.MinZ > z.MaxZ {
-		z.MinZ, z.MaxZ = z.MaxZ, z.MinZ
-	}
-	return z, nil
+	return out, nil
 }

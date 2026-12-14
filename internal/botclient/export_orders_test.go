@@ -111,7 +111,7 @@ func FixtureRound() *TravelMap {
 	return &TravelMap{
 		spawns: map[int32][]Point{keeperNPC: {{X: 300}}}, keepers: map[int32]bool{keeperNPC: true},
 		prices: map[int32]int32{ledgerSword: 136000}, supply: map[int32]itemSupply{ledgerSword: {perHour: 1, safe: 3}},
-		regions:   map[datapack.MapTile]int{originTile: 0},
+		restarts:  regionMap(0),
 		itemNames: map[int32]string{ledgerSword: "Sword of Watershadow"},
 	}
 }

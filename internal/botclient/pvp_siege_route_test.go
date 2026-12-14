@@ -102,7 +102,7 @@ func TestPvPSiegeRoute(t *testing.T) {
 	})
 	t.Run("taking part: straight through its castle's", func(t *testing.T) {
 		own := field
-		own.ResidenceCastle = int(siegeCastle)
+		own.ResidenceID = int(siegeCastle)
 		b := siegeRouteBrain(t, from, running, own)
 		b.persona.PvP.Siege = true
 		b.world.Clan.ID = siegeClan

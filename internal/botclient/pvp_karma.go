@@ -331,14 +331,8 @@ func newKarmaKeep(towns []datapack.Zone, guards []Point) *karmaKeep {
 	k := &karmaKeep{towns: towns, guards: guards, bucket: make(map[[2]int32][]int)}
 	r := float64(karmaClear + karmaSlack)
 	for _, z := range towns {
-		bx := [4]float64{math.Inf(1), math.Inf(1), math.Inf(-1), math.Inf(-1)}
-		for i := range z.X {
-			bx[0], bx[2] = min(bx[0], float64(z.X[i])-r), max(bx[2], float64(z.X[i])+r)
-		}
-		for i := range z.Y {
-			bx[1], bx[3] = min(bx[1], float64(z.Y[i])-r), max(bx[3], float64(z.Y[i])+r)
-		}
-		k.boxes = append(k.boxes, bx)
+		x1, x2, y1, y2 := z.Form.Bounds()
+		k.boxes = append(k.boxes, [4]float64{float64(x1) - r, float64(y1) - r, float64(x2) + r, float64(y2) + r})
 	}
 	for i, g := range guards {
 		key := bucketOf(g)

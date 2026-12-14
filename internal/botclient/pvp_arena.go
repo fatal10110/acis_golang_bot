@@ -63,15 +63,15 @@ func (b *Brain) arenaArm(now time.Time) {
 	b.pvp.arena.due = now.Add(arenaEvery + jitter)
 }
 
-// arenaMiddle is the middle of arena z at height h: its box's centre, or
-// its vertex ring's mean.
+// arenaMiddle is the middle of arena z at height h: its vertex ring's mean,
+// which for a box is its centre.
 func arenaMiddle(z datapack.Zone, h int32) Point {
 	var x, y float64
-	for i := range z.X {
-		x += float64(z.X[i])
-		y += float64(z.Y[i])
+	for _, v := range z.Ring {
+		x += float64(v.X)
+		y += float64(v.Y)
 	}
-	n := float64(max(len(z.X), 1))
+	n := float64(max(len(z.Ring), 1))
 	return Point{X: int32(math.Round(x / n)), Y: int32(math.Round(y / n)), Z: h}
 }
 

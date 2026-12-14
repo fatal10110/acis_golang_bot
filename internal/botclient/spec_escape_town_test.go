@@ -5,6 +5,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/fatal10110/acis_golang/shared/model/restart"
+	"github.com/fatal10110/acis_golang/shared/model/travel"
+
 	"github.com/fatal10110/acis_golang/shared/model/location"
 	"github.com/fatal10110/acis_golang_bot/internal/botclient"
 	"github.com/fatal10110/acis_golang_bot/internal/botwire"
@@ -37,8 +40,8 @@ const (
 func turekMap(seller botclient.Point) *botclient.TravelMap {
 	const merchant int32 = 30081
 	at := func(p botclient.Point) []datapack.Position { return []datapack.Position{{X: p.X, Y: p.Y}} }
-	to := func(p botclient.Point) []datapack.Teleport {
-		return []datapack.Teleport{{Kind: datapack.TeleportStandard, PriceID: 57, PriceCount: 1000, X: p.X, Y: p.Y}}
+	to := func(p botclient.Point) []travel.Teleport {
+		return []travel.Teleport{{Kind: travel.KindStandard, PriceID: 57, PriceCount: 1000, Location: location.Location{X: int(p.X), Y: int(p.Y)}}}
 	}
 	// The other gatekeeper is a second template: one NPC has one page.
 	const gludinKeeper = botclient.GatekeeperNPC + 1
@@ -53,13 +56,13 @@ func turekMap(seller botclient.Point) *botclient.TravelMap {
 			{NPCID: gludinKeeper, Positions: at(gludinGK)},
 			{NPCID: merchant, Positions: at(seller)},
 		}}}},
-		Teleports: map[int32][]datapack.Teleport{botclient.GatekeeperNPC: to(gludinGK), gludinKeeper: to(gludioGK)},
+		Teleports: travel.TeleportTable{int(botclient.GatekeeperNPC): to(gludinGK), int(gludinKeeper): to(gludioGK)},
 		Items:     map[int32]datapack.Item{turekSword: {ID: turekSword, Type: "Weapon", BodyPart: "rhand", Kind: "SWORD", Price: 1000, Stats: datapack.Stats{PAtk: 20, PAtkSpd: 379}}},
 		BuyLists:  []datapack.BuyList{{ID: 1, NPCID: merchant, Products: []datapack.Product{{ItemID: turekSword, Price: 1000}}}},
-		RestartPoints: []datapack.RestartPoint{{
-			Name: "gludio_castle_town", Tiles: []datapack.MapTile{{X: 18, Y: 21}},
-			Spawns: []location.Location{{X: int(gludioSpawn.X), Y: int(gludioSpawn.Y)}},
-		}},
+		Restarts: &restart.Table{Points: []restart.Point{{
+			Name: "gludio_castle_town", MapRegions: []location.Point{{X: 18, Y: 21}},
+			Points: []location.Location{{X: int(gludioSpawn.X), Y: int(gludioSpawn.Y)}},
+		}}},
 	}, botclient.SupplyConfig{})
 }
 

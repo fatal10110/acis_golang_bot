@@ -6,30 +6,31 @@
 // (recipes.xml), armor sets (armorSets.xml), water zones
 // (zones/WaterZone.xml), the arena, peace, town, Derby track, siege and
 // no-restart zones (zones/*.xml), class templates (classes/*.xml), multisell lists
-// (multisell/*.xml) and restart points (restartPointAreas.xml).
+// (multisell/*.xml), restart points (restartPointAreas.xml) and the html
+// pages (../html).
 //
-// NPC templates, the spawnlist, item templates, armor sets, hennas, skill
-// templates, heal SPS corrections, class templates, buylists, recipes and
-// multisell lists are read by the server's own loaders (its shared module,
-// shared/data/xml); what bots derive from them is here. The other files
-// follow the server's loaders (acis_golang internal/gameserver/data/xml
-// economy.go, zone.go and restart.go), reduced to the fields bots use.
+// Every file is read by the server's own loaders (its shared module,
+// shared/data/xml); what bots derive from them is here.
 //
-// Load runs once per process. The returned Datapack is never mutated after
-// Load returns, so any number of goroutines may read it without locking.
+// Load runs once per process. The returned Datapack is not changed after
+// Load returns, so any number of goroutines may read it without locking. The
+// one thing that fills later is HTML's page cache, which synchronizes itself
+// (the shared data/xml.HTML: a sync.Map behind an atomic pointer).
 package datapack
 
 import (
-	"encoding/xml"
+	"errors"
 	"fmt"
+	"io/fs"
 	"math"
-	"os"
 	"path/filepath"
 	"slices"
 
 	sharedxml "github.com/fatal10110/acis_golang/shared/data/xml"
 	"github.com/fatal10110/acis_golang/shared/model/restart"
 	"github.com/fatal10110/acis_golang/shared/model/skill"
+	"github.com/fatal10110/acis_golang/shared/model/travel"
+	"github.com/fatal10110/acis_golang/shared/model/zone"
 )
 
 // Datapack is the read-only world knowledge loaded from a datapack.
@@ -39,10 +40,10 @@ type Datapack struct {
 	// Spawnlist holds the spawn territories and makers.
 	Spawnlist *Spawnlist
 	// Teleports maps a gatekeeper's NPC template id to its destinations.
-	Teleports map[int32][]Teleport
+	Teleports travel.TeleportTable
 	// InstantTeleports maps an NPC template id to the points it teleports
 	// its talker to with no list page (instantTeleports.xml).
-	InstantTeleports map[int32][]Teleport
+	InstantTeleports travel.InstantTable
 	// BuyLists are the merchant buylists by ascending id.
 	BuyLists []BuyList
 	// Items maps a weapon, armor or arrow template id to its template.
@@ -85,43 +86,43 @@ type Datapack struct {
 	Classes map[int32]Class
 	// Multisells are the multisell lists in file name order.
 	Multisells []Multisell
-	// RestartPoints are the restart points in file order.
-	RestartPoints []RestartPoint
-	// RestartAreas are the restart areas in file order: inside one, the
-	// point is the area's for the race, not the map tile's.
-	RestartAreas []restart.Area
+	// Restarts are the restart points and restart areas in file order: inside
+	// an area, the point is the area's for the race, not the map tile's. Nil
+	// for a datapack not read by Load.
+	Restarts *restart.Table
 	// Problems is what the server's loaders did not take into their tables
 	// without failing the load: a row left out, an element or attribute they
 	// do not read, in the order reported. Problem.File names the table's
-	// file. It covers the tables read by the shared loaders: NPCs, the
-	// spawnlist, items, armor sets, hennas, skills, heal SPS, classes,
-	// buylists, recipes and multisells.
+	// file. It covers every table of this Datapack, and an html page the
+	// server cannot read.
 	Problems []sharedxml.Problem
-	// HTMLDir is the datapack's html directory (data/html, the sibling of
-	// the XML directory), whose pages are read on demand with
-	// LoadPageBypasses; empty for a datapack not read by Load.
-	HTMLDir string
+	// HTML is the server's page cache over the datapack's html directory
+	// (data/html, the sibling of the XML directory): each page is read on its
+	// first Get, and PageBypasses reads its links. Nil, which holds no page,
+	// for a datapack with no such directory or not read by Load. It is safe
+	// for concurrent use.
+	HTML *sharedxml.HTML
 }
 
 // Load reads the datapack whose XML directory is xmlDir (the server's
 // aCis_datapack/data/xml): every npcs/*.xml, spawnlist/*.xml, items/*.xml
 // and skills/*.xml file directly under it, its teleports.xml, its instantTeleports.xml, its
 // buyLists.xml, its recipes.xml, its armorSets.xml, its hennas.xml, its
-// healSps.xml, its zones/WaterZone.xml, the six zone files LoadZones reads, every
-// classes/*.xml and multisell/*.xml file and its restartPointAreas.xml. It
-// reads no html page: HTMLDir names <xmlDir>/../html, where pages are read
-// on demand, and a page missing there links nothing. xmlDir is configuration; the bot ships no datapack of its own.
+// healSps.xml, every zones/*.xml file, every classes/*.xml and
+// multisell/*.xml file and its restartPointAreas.xml. It lists the html pages
+// of <xmlDir>/../html, if the directory is there, as the server's loader
+// does: a page missing there links nothing. xmlDir is configuration; the bot ships no datapack of its own.
 func Load(xmlDir string) (*Datapack, error) {
-	teleports, err := LoadTeleports(filepath.Join(xmlDir, "teleports.xml"))
-	if err != nil {
-		return nil, err
-	}
-	instant, err := LoadInstantTeleports(filepath.Join(xmlDir, "instantTeleports.xml"))
-	if err != nil {
-		return nil, err
-	}
 	var problems []sharedxml.Problem
 	report := sharedxml.OnProblem(func(p sharedxml.Problem) { problems = append(problems, p) })
+	teleports, err := LoadTeleports(filepath.Join(xmlDir, "teleports.xml"), report)
+	if err != nil {
+		return nil, err
+	}
+	instant, err := LoadInstantTeleports(filepath.Join(xmlDir, "instantTeleports.xml"), report)
+	if err != nil {
+		return nil, err
+	}
 	// The loaders of NPC templates and buylists check what they name against
 	// the server's item and skill tables, so those are read first. Neither
 	// is kept: the views below are what bots read.
@@ -162,11 +163,16 @@ func Load(xmlDir string) (*Datapack, error) {
 	if err != nil {
 		return nil, fmt.Errorf("datapack: %w", err)
 	}
-	water, err := LoadWaterZones(filepath.Join(xmlDir, "zones", "WaterZone.xml"))
+	// One read of the zone files gives both views; only they are kept.
+	zoneIndex, err := loadZoneIndex(filepath.Join(xmlDir, "zones"), append([]zone.Type{waterFile}, combatFiles...), report)
 	if err != nil {
 		return nil, err
 	}
-	zones, err := LoadZones(filepath.Join(xmlDir, "zones"))
+	water, err := waterZones(zoneIndex)
+	if err != nil {
+		return nil, err
+	}
+	zones, err := pvpZones(zoneIndex)
 	if err != nil {
 		return nil, err
 	}
@@ -178,17 +184,25 @@ func Load(xmlDir string) (*Datapack, error) {
 	if err != nil {
 		return nil, err
 	}
-	restarts, restartAreas, err := LoadRestartPoints(filepath.Join(xmlDir, "restartPointAreas.xml"))
+	restarts, err := sharedxml.LoadRestartPoints(filepath.Join(xmlDir, "restartPointAreas.xml"), report)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("datapack: %w", err)
+	}
+	htmlDir := filepath.Join(xmlDir, "..", "html")
+	html, undecodable, err := sharedxml.LoadHTML(htmlDir)
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return nil, fmt.Errorf("datapack: %w", err)
+	}
+	for _, page := range undecodable {
+		problems = append(problems, sharedxml.Problem{Kind: sharedxml.RejectedRow, File: filepath.Join(htmlDir, page), Element: "html", Err: errors.New("not valid UTF-8")})
 	}
 	return &Datapack{
 		NPCs: npcs, Spawnlist: spawns, Teleports: teleports, InstantTeleports: instant, BuyLists: buyLists,
 		Items: items.Items, EtcItems: items.Etc, Prices: items.Prices, Names: items.Names, Infos: items.Infos, Stackable: items.Stackable, Herbs: items.Herbs, Grades: items.Grades,
 		Skills: skills, Recipes: recipes, ArmorSets: armorSets, Hennas: hennas, HealSps: healSps, WaterZones: water, Zones: zones,
-		Classes: classes, Multisells: multisells, RestartPoints: restarts, RestartAreas: restartAreas,
+		Classes: classes, Multisells: multisells, Restarts: restarts,
 		Problems: problems,
-		HTMLDir:  filepath.Join(xmlDir, "..", "html"),
+		HTML:     html,
 	}, nil
 }
 
@@ -216,16 +230,4 @@ func (n *narrower) int32(field string, v int) int32 {
 		n.err = fmt.Errorf("%s %d is past int32", field, v)
 	}
 	return int32(v)
-}
-
-// decodeFile unmarshals the XML file at path into v.
-func decodeFile(path string, v any) error {
-	data, err := os.ReadFile(path)
-	if err != nil {
-		return fmt.Errorf("datapack: %w", err)
-	}
-	if err := xml.Unmarshal(data, v); err != nil {
-		return fmt.Errorf("datapack: decode %s: %w", path, err)
-	}
-	return nil
 }

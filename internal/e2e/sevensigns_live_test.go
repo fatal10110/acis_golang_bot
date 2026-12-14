@@ -44,7 +44,7 @@ func TestLiveSevenSignsJoin(t *testing.T) {
 		t.Fatalf("no fixed spawn of the Dusk Priestess %d", duskPriestess)
 	}
 	gateAt, ok := fixedSpawn(dp, cataGate)
-	if !ok || len(dp.InstantTeleports[cataGate]) == 0 {
+	if !ok || len(dp.InstantTeleports[int(cataGate)]) == 0 {
 		t.Fatalf("no fixed spawn or instant teleport of the Dungeon Gatekeeper %d", cataGate)
 	}
 	gm := enterGM(t, ctx, tg)
@@ -117,7 +117,7 @@ func TestLiveSevenSignsJoin(t *testing.T) {
 	in := enter(t, ctx, tg, memberAcc, character(t, memberAcc, &botclient.HumanFighter), nil)
 	recallClient(t, ctx, gm, in)
 	recallClient(t, ctx, gm, other)
-	dest := dp.InstantTeleports[cataGate][0]
+	dest := dp.InstantTeleports[int(cataGate)][0]
 	if !gateTeleports(t, ctx, in, "cata") {
 		t.Fatalf("the member %s was not let into the catacomb (destination %d %d %d)", in.Self.Name, dest.X, dest.Y, dest.Z)
 	}

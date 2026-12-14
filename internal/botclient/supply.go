@@ -5,7 +5,7 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/fatal10110/acis_golang/shared/geo"
+	"github.com/fatal10110/acis_golang/shared/model/location"
 	"github.com/fatal10110/acis_golang_bot/internal/datapack"
 )
 
@@ -306,30 +306,8 @@ func entryCycle(mk *datapack.Maker, sp datapack.Spawn, n int, cfg SupplyConfig) 
 	return cfg.NoRespawnCycle
 }
 
-// indexRegions maps each map tile of the restart points to the index of the
-// first point listing it, as the server's Table.PointIndexAt scans them.
-func indexRegions(points []datapack.RestartPoint) map[datapack.MapTile]int {
-	out := make(map[datapack.MapTile]int)
-	for i, p := range points {
-		for _, t := range p.Tiles {
-			if _, ok := out[t]; !ok {
-				out[t] = i
-			}
-		}
-	}
-	return out
-}
-
 // restartRegion is the index of the restart point whose map tiles hold
-// (x, y), -1 for none: the server's mapRegion and PointIndexAt
-// (model/restart/restart.go), copied with the bot's geo bounds.
+// (x, y), -1 for none (restart.Table.PointIndexAt).
 func (m *TravelMap) restartRegion(x, y int32) int {
-	t := datapack.MapTile{
-		X: int((x-geo.WorldXMin)/geo.TileSize + geo.TileXMin),
-		Y: int((y-geo.WorldYMin)/geo.TileSize + geo.TileYMin),
-	}
-	if i, ok := m.regions[t]; ok {
-		return i
-	}
-	return -1
+	return m.restarts.PointIndexAt(location.Location{X: int(x), Y: int(y)})
 }

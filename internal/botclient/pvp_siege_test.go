@@ -34,9 +34,9 @@ func siegeBrain(t *testing.T, siege bool, self Point) *Brain {
 	b.persona.PvP.Siege = siege
 	b.world.Clan.ID = siegeClan
 	castle := box(1000, 1000, 5000, 3000)
-	castle.ResidenceCastle = int(siegeCastle)
+	castle.ResidenceID = int(siegeCastle)
 	hall := box(20000, 1000, 24000, 3000)
-	hall.ResidenceClanHall = 34
+	hall.ResidenceID = 34
 	z := &b.cfg.Travel.zones
 	z.Sieges = []datapack.Zone{hall, castle}
 	z.Arenas = []datapack.Zone{box(-24000, 1000, -20000, 3000)}
@@ -196,7 +196,7 @@ func TestPvPSiegeLeave(t *testing.T) {
 		if got := siegeEntries(z, p); !slices.Equal(got, want) {
 			t.Fatalf("entries %v, want %v", got, want)
 		}
-		ring := datapack.Zone{X: []int32{1000, 5000, 5000, 1000}, Y: []int32{1000, 1000, 3000, 3000}, MinZ: -1000, MaxZ: 1000}
+		ring := polygonZone(-1000, 1000, Point{X: 1000, Y: 1000}, Point{X: 5000, Y: 1000}, Point{X: 5000, Y: 3000}, Point{X: 1000, Y: 3000})
 		if got := siegeExits(ring, p); len(got) != 4 || got[0] != (Point{X: 5300, Y: 2000}) {
 			t.Fatalf("polygon exits %v, want the east one first", got)
 		}

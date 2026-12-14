@@ -5,9 +5,10 @@ import (
 	"testing"
 	"time"
 
+	"github.com/fatal10110/acis_golang/shared/model/restart"
+
 	"github.com/fatal10110/acis_golang/shared/opcode"
 	"github.com/fatal10110/acis_golang_bot/internal/botwire"
-	"github.com/fatal10110/acis_golang_bot/internal/datapack"
 )
 
 // The round tests' stored valuables: a +5 Conjuror's Staff and a second
@@ -45,7 +46,7 @@ func newRoundBrain(t *testing.T, keeper Point, stored []WarehouseItem, items ...
 // with its ad board, the fixture's valuables named.
 func roundTown(b *Brain) {
 	m := b.cfg.Travel
-	m.regions = map[datapack.MapTile]int{originTile: 0}
+	m.restarts = regionMap(0)
 	m.itemNames = map[int32]string{ledgerSword: "Sword of Watershadow", ledgerStaff: "Conjuror's Staff"}
 	b.cfg.Ads = NewAdBoard(DefaultAdRegionGap, DefaultAdProcessPerHour)
 }
@@ -139,7 +140,7 @@ func testRoundNone(t *testing.T) {
 		{"within RoundGap", func(b *Brain) { b.cfg.valuables.lastStart = t0.Add(time.Second - p.RoundGap) }, time.Second},
 		{"store open", func(b *Brain) { b.world.Self.StoreType = 1 }, 0},
 		{"out of a registry town", func(b *Brain) { b.cfg.Stores = NewStoreRegistry([]Point{{X: 100000}}, nil, 5, 150) }, 0},
-		{"region -1", func(b *Brain) { b.cfg.Travel.regions = nil }, 0},
+		{"region -1", func(b *Brain) { b.cfg.Travel.restarts = restart.Table{} }, 0},
 		{"board: a line within the region gap", func(b *Brain) { b.cfg.Ads.Claim(0, t0.Add(-30*time.Second)) }, 30 * time.Second},
 		{"board: the hour cap", func(b *Brain) {
 			b.cfg.Ads = NewAdBoard(DefaultAdRegionGap, 1)

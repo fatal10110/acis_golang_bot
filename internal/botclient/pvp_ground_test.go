@@ -9,7 +9,7 @@ import (
 
 // box is a cuboid zone from (x0, y0) to (x1, y1).
 func box(x0, y0, x1, y1 int32) datapack.Zone {
-	return datapack.Zone{Cuboid: true, X: []int32{x0, x1}, Y: []int32{y0, y1}, MinZ: -1000, MaxZ: 1000}
+	return cuboidZone(x0, x1, y0, y1, -1000, 1000)
 }
 
 // duelGroundBrain is guardBrain fighting its duel with pcID at foe, with

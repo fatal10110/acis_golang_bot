@@ -221,7 +221,7 @@ bots navbuild -geodata DIR -geoengine FILE -geodata-cache FILE -datapack DIR [-o
 ```
 
 Builds the route hierarchy that bots plan their walks on ([`navigation.md`](navigation.md),
-section 2). It reads the geodata cache, `doors.xml` and `zones/WaterZone.xml`, and takes about ten
+section 2). It reads the geodata cache, `doors.xml` and the `zones/` files (it uses the water zones), and takes about ten
 minutes on half the CPU cores. Build it again after every `geopack`, every `doors.xml` change, and
 every bots update that changes the cache format (the bots will tell you).
 

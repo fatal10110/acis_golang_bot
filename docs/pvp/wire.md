@@ -35,8 +35,9 @@ Each decoder and encoder has a recorded or server-built fixture and an exact `le
 - A zone reader for arena, peace, town, Derby track, siege (`SiegeZone.xml`: 15 `NPoly`, 9 castle
   and 6 clan hall battlefields) and no-restart zones: `NPoly` (all but one) and `Cuboid` (Rune
   Castle Town, `zones/TownZone.xml:445`, corners and Z band normalized as `NewCuboid` does); any
-  other shape fails the load. Water stays on `LoadWaterZones` (`internal/datapack/zones.go:34-60`,
-  every shipped water zone a `Cuboid`).
+  other shape fails the load. Water stays on `LoadWaterZones` (`internal/datapack/zones.go`, every
+  shipped water zone a `Cuboid`). Since SH4 (#1142) both read the zone files with the shared
+  `data/xml.LoadZones`.
 - Skill fields: `isDebuff`, `isMagic`, `lvlDepend`, `magicLvl`, effect powers and types,
   `abnormalLvl`, `effectAbnormalLvl` (both default -1), stack types, `nextActionAttack`, `offensive`
   (defaulted from skill type and `isDebuff`, `model/skill/definition.go:443-446`), target types,

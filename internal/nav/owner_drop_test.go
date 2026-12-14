@@ -7,7 +7,8 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/fatal10110/acis_golang/shared/geo"
+	"github.com/fatal10110/acis_golang/shared/model/travel"
+
 	"github.com/fatal10110/acis_golang/shared/geo/block"
 	"github.com/fatal10110/acis_golang/shared/geo/engine"
 	"github.com/fatal10110/acis_golang/shared/model/location"
@@ -140,15 +141,16 @@ func unaccepted(d routeDrop) bool {
 // earlier one merged into it. Each is named by its restart region and its
 // gatekeeper.
 func gatekeeperTowns(dp *datapack.Datapack) []probeTown {
-	ids := make([]int32, 0, len(dp.Teleports))
+	ids := make([]int, 0, len(dp.Teleports))
 	for id := range dp.Teleports {
 		ids = append(ids, id)
 	}
 	slices.Sort(ids)
 	var towns []probeTown
 	for _, id := range ids {
-		if dp.NPCs[id].Type != "Gatekeeper" || !slices.ContainsFunc(dp.Teleports[id], func(t datapack.Teleport) bool {
-			return t.Kind == datapack.TeleportStandard && t.PriceID == 57
+		npc := int32(id)
+		if dp.NPCs[npc].Type != "Gatekeeper" || !slices.ContainsFunc(dp.Teleports[id], func(t travel.Teleport) bool {
+			return t.Kind == travel.KindStandard && t.PriceID == 57
 		}) {
 			continue
 		}
@@ -157,14 +159,14 @@ func gatekeeperTowns(dp *datapack.Datapack) []probeTown {
 				continue
 			}
 			for _, sp := range mk.Spawns {
-				if sp.NPCID != id || len(sp.Positions) != 1 {
+				if sp.NPCID != npc || len(sp.Positions) != 1 {
 					continue
 				}
 				at := location.Location{X: int(sp.Positions[0].X), Y: int(sp.Positions[0].Y), Z: int(sp.Positions[0].Z)}
 				if !slices.ContainsFunc(towns, func(t probeTown) bool {
 					return math.Hypot(float64(at.X-t.at.X), float64(at.Y-t.at.Y)) <= 3000
 				}) {
-					towns = append(towns, probeTown{name: fmt.Sprintf("%s %s", restartRegionName(dp, at), dp.NPCs[id].Name), at: at})
+					towns = append(towns, probeTown{name: fmt.Sprintf("%s %s", restartRegionName(dp, at), dp.NPCs[npc].Name), at: at})
 				}
 			}
 		}
@@ -175,14 +177,8 @@ func gatekeeperTowns(dp *datapack.Datapack) []probeTown {
 // restartRegionName is the name of the restart point whose map tiles hold
 // at, "?" for none.
 func restartRegionName(dp *datapack.Datapack, at location.Location) string {
-	tile := datapack.MapTile{
-		X: (at.X-geo.WorldXMin)/geo.TileSize + geo.TileXMin,
-		Y: (at.Y-geo.WorldYMin)/geo.TileSize + geo.TileYMin,
-	}
-	for _, p := range dp.RestartPoints {
-		if slices.Contains(p.Tiles, tile) {
-			return p.Name
-		}
+	if p, ok := dp.Restarts.PointAt(at); ok {
+		return p.Name
 	}
 	return "?"
 }

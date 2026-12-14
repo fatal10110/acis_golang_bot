@@ -15,7 +15,9 @@ func TestBrainStatusTownName(t *testing.T) {
 	giran := Point{X: 83400, Y: 147900, Z: -3400}
 	floran := Point{X: 17000, Y: 170000, Z: -3500}
 	zone := func(id int, x0, y0, x1, y1 int32) datapack.Zone {
-		return datapack.Zone{Cuboid: true, X: []int32{x0, x1}, Y: []int32{y0, y1}, MinZ: -3800, MaxZ: -3300, TownID: id}
+		z := cuboidZone(x0, x1, y0, y1, -3800, -3300)
+		z.TownID = id
+		return z
 	}
 	tests := []struct {
 		name string

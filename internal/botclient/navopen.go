@@ -67,12 +67,12 @@ func OpenNav(f NavFiles, datapack string, log *slog.Logger) (n *Nav, closeNav fu
 	return n, func() { g.Close(); c.Close() }, nil
 }
 
-// LoadWater reads the datapack's water zones (xmlDir/zones/WaterZone.xml)
-// into the planner's water model: `bots navbuild` keys the nav cache with
+// LoadWater reads the datapack's water zones (xmlDir/zones/WaterZone.xml,
+// read with the other zone files) into the planner's water model: `bots navbuild` keys the nav cache with
 // it (NavKey.WaterHash), and a walker opening the cache builds it the same
 // way.
 func LoadWater(xmlDir string) (*nav.Water, error) {
-	zones, err := datapack.LoadWaterZones(filepath.Join(xmlDir, "zones", "WaterZone.xml"))
+	zones, err := datapack.LoadWaterZones(filepath.Join(xmlDir, "zones"))
 	if err != nil {
 		return nil, err
 	}

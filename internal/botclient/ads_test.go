@@ -6,13 +6,23 @@ import (
 	"testing"
 	"time"
 
+	"github.com/fatal10110/acis_golang/shared/model/location"
+	"github.com/fatal10110/acis_golang/shared/model/restart"
+
 	"github.com/fatal10110/acis_golang_bot/internal/botwire"
-	"github.com/fatal10110/acis_golang_bot/internal/datapack"
 )
 
 // originTile is the map tile of the world origin, where walkOn puts the
 // bot (TestRestartRegion: tile 20;18).
-var originTile = datapack.MapTile{X: 20, Y: 18}
+var originTile = location.Point{X: 20, Y: 18}
+
+// regionMap is a restart table whose point of index region covers the
+// origin's map tile.
+func regionMap(region int) restart.Table {
+	points := make([]restart.Point, region+1)
+	points[region].MapRegions = []location.Point{originTile}
+	return restart.Table{Points: points}
+}
 
 // newAdBrain is newLedgerBrain on walkable ground at the origin, which its
 // travel map puts in restart region region, claiming its ad lines on
@@ -21,7 +31,7 @@ func newAdBrain(t *testing.T, board *AdBoard, region int, items ...Item) *Brain 
 	t.Helper()
 	b := walkOn(t, newLedgerBrain(t, items...))
 	m := b.cfg.Travel
-	m.regions = map[datapack.MapTile]int{originTile: region}
+	m.restarts = regionMap(region)
 	m.itemNames = map[int32]string{ledgerSword: "Sword of Watershadow", ledgerStaff: "Conjuror's Staff", ledgerRecipe: "Recipe: Halberd(60%)"}
 	b.cfg.Ads = board
 	return b
@@ -282,7 +292,7 @@ func TestAdPacing(t *testing.T) {
 			name  string
 			setup func(b *Brain)
 		}{
-			{"in no region", func(b *Brain) { b.cfg.Travel.regions = nil }},
+			{"in no region", func(b *Brain) { b.cfg.Travel.restarts = restart.Table{} }},
 			{"no ad board", func(b *Brain) { b.cfg.Ads = nil }},
 			{"disabled policy: no budget, the round ends", func(b *Brain) { b.persona.Valuables = ValuablePolicy{} }},
 			{"nothing carried", func(b *Brain) { b.world.Apply(ItemList{}, t0) }},

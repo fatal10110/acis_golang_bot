@@ -1,14 +1,15 @@
 package datapack
 
 import (
-	"os"
 	"path/filepath"
 	"reflect"
 	"testing"
+
+	"github.com/fatal10110/acis_golang/shared/model/travel"
 )
 
 func TestLoadInstantTeleports(t *testing.T) {
-	want := map[int32][]Teleport{31114: {{X: -53174, Y: -250275, Z: -7911}}}
+	want := travel.InstantTable{31114: {{X: -53174, Y: -250275, Z: -7911}}}
 	got, err := LoadInstantTeleports(filepath.Join("testdata", "xml", "instantTeleports.xml"))
 	if err != nil {
 		t.Fatal(err)
@@ -22,25 +23,6 @@ func TestLoadInstantTeleports(t *testing.T) {
 	}
 	if !reflect.DeepEqual(dp.InstantTeleports, want) {
 		t.Fatalf("Load InstantTeleports = %+v, want %+v", dp.InstantTeleports, want)
-	}
-}
-
-func TestLoadInstantTeleportsErrors(t *testing.T) {
-	tests := []struct{ name, xml string }{
-		{name: "no npcId", xml: `<list><telPosList><loc x="1" y="2" z="3"/></telPosList></list>`},
-		{name: "no z", xml: `<list><telPosList npcId="1"><loc x="1" y="2"/></telPosList></list>`},
-		{name: "bad x", xml: `<list><telPosList npcId="1"><loc x="a" y="2" z="3"/></telPosList></list>`},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			path := filepath.Join(t.TempDir(), "instantTeleports.xml")
-			if err := os.WriteFile(path, []byte(tt.xml), 0o600); err != nil {
-				t.Fatal(err)
-			}
-			if _, err := LoadInstantTeleports(path); err == nil {
-				t.Fatal("LoadInstantTeleports = nil error, want one")
-			}
-		})
 	}
 }
 

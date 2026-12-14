@@ -6,6 +6,9 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+
+	"github.com/fatal10110/acis_golang/shared/model/location"
+	"github.com/fatal10110/acis_golang/shared/model/zone"
 )
 
 // TestLoadZonesContains checks each zone kind Load reads from the fixture
@@ -56,9 +59,10 @@ func TestLoadZonesContains(t *testing.T) {
 	}
 }
 
-// TestLoadZonesSettings checks the settings each kind reads: a town's ids
-// and isPeaceZone (true by default), a battlefield's castle or clan hall;
-// and the Cuboid normalized to its low and high corner.
+// TestLoadZonesSettings checks the settings each kind has: a town's ids and
+// isPeaceZone (true by default), a battlefield's residence; and the ground
+// plan of each shape, a polygon's ring as written and a box's corners from
+// the low one.
 func TestLoadZonesSettings(t *testing.T) {
 	dp, err := Load(filepath.Join("testdata", "xml"))
 	if err != nil {
@@ -66,30 +70,45 @@ func TestLoadZonesSettings(t *testing.T) {
 	}
 	type town struct {
 		TownID, CastleID int
-		Peaceful, Cuboid bool
+		Peaceful         bool
 	}
 	var towns []town
 	for _, z := range dp.Zones.Towns {
-		towns = append(towns, town{z.TownID, z.CastleID, z.Peaceful, z.Cuboid})
+		towns = append(towns, town{z.TownID, z.CastleID, z.Peaceful})
 	}
-	if want := []town{{9, 3, true, false}, {14, 8, true, true}, {20, 0, false, false}}; !reflect.DeepEqual(towns, want) {
+	if want := []town{{9, 3, true}, {14, 8, true}, {20, 0, false}}; !reflect.DeepEqual(towns, want) {
 		t.Errorf("towns = %+v, want %+v", towns, want)
 	}
 	rune := dp.Zones.Towns[1]
-	if want := (Zone{Cuboid: true, X: []int32{32531, 47150}, Y: []int32{-52045, -44815}, MinZ: -1200, MaxZ: 3000, TownID: 14, CastleID: 8, Peaceful: true}); !reflect.DeepEqual(rune, want) {
-		t.Errorf("Rune = %+v, want %+v", rune, want)
+	corners := []location.Point{{X: 32531, Y: -52045}, {X: 47150, Y: -52045}, {X: 47150, Y: -44815}, {X: 32531, Y: -44815}}
+	if !reflect.DeepEqual(rune.Ring, corners) || rune.MinZ() != -1200 || rune.MaxZ() != 3000 {
+		t.Errorf("Rune ring %v, z %d..%d, want %v, -1200..3000", rune.Ring, rune.MinZ(), rune.MaxZ(), corners)
 	}
-	var sieges [][2]int
+	var sieges []int
 	for _, z := range dp.Zones.Sieges {
-		sieges = append(sieges, [2]int{z.ResidenceCastle, z.ResidenceClanHall})
+		sieges = append(sieges, z.ResidenceID)
 	}
-	if want := [][2]int{{1, 0}, {0, 21}}; !reflect.DeepEqual(sieges, want) {
+	if want := []int{1, 21}; !reflect.DeepEqual(sieges, want) {
 		t.Errorf("siege residences = %v, want %v", sieges, want)
 	}
 	for _, kind := range [][]Zone{dp.Zones.Arenas, dp.Zones.Peace, dp.Zones.DerbyTracks, dp.Zones.NoRestart} {
-		if len(kind) != 1 || kind[0].Cuboid || kind[0].TownID != 0 || kind[0].Peaceful {
-			t.Errorf("zones = %+v, want one plain NPoly", kind)
+		if len(kind) != 1 || kind[0].TownID != 0 || kind[0].Peaceful || kind[0].ResidenceID != 0 {
+			t.Errorf("zones = %+v, want one plain zone", kind)
 		}
+	}
+}
+
+// TestZoneRing checks a polygon's ring: its vertices in file order.
+func TestZoneRing(t *testing.T) {
+	zs, err := LoadZones(writeZoneFiles(t, map[string]string{
+		"PeaceZone": `<zone shape="NPoly" minZ="0" maxZ="10"><node x="0" y="0"/><node x="30" y="0"/><node x="10" y="10"/><node x="0" y="30"/></zone>`,
+	}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []location.Point{{X: 0, Y: 0}, {X: 30, Y: 0}, {X: 10, Y: 10}, {X: 0, Y: 30}}
+	if got := zs.Peace[0].Ring; !reflect.DeepEqual(got, want) {
+		t.Errorf("ring = %v, want %v", got, want)
 	}
 }
 
@@ -131,30 +150,12 @@ func TestZoneContainsEdges(t *testing.T) {
 	}
 }
 
-// TestLoadZonesRejects checks that a shape other than NPoly and Cuboid, a
-// wrong node count, a mangled field or a missing file fails the load.
+// TestLoadZonesRejects checks what the bot adds to the server's loader: a
+// shape with no vertex ring, or a missing file, fails the load.
 func TestLoadZonesRejects(t *testing.T) {
-	tests := []struct {
-		name, file, body, want string
-	}{
-		{"cylinder", "ArenaZone", `<zone shape="Cylinder" minZ="0" maxZ="10" rad="50"><node x="0" y="0"/></zone>`, `shape "Cylinder" is not modeled`},
-		{"unknown shape", "TownZone", `<zone shape="Box" minZ="0" maxZ="10"><node x="0" y="0"/><node x="5" y="5"/></zone>`, `shape "Box" is not modeled`},
-		{"polygon of two nodes", "PeaceZone", `<zone shape="NPoly" minZ="0" maxZ="10"><node x="0" y="0"/><node x="5" y="5"/></zone>`, "more than 2 nodes, has 2"},
-		{"cuboid of three nodes", "SiegeZone", `<zone shape="Cuboid" minZ="0" maxZ="10"><node x="0" y="0"/><node x="5" y="5"/><node x="9" y="9"/></zone>`, "wants 2 nodes, has 3"},
-		{"no nodes", "DerbyTrackZone", `<zone shape="NPoly" minZ="0" maxZ="10"/>`, "no nodes"},
-		{"no shape", "NoRestartZone", `<zone minZ="0" maxZ="10"><node x="0" y="0"/></zone>`, `"shape"`},
-		{"no maxZ", "ArenaZone", `<zone shape="NPoly" minZ="0"><node x="0" y="0"/><node x="5" y="0"/><node x="5" y="5"/></zone>`, `"maxZ"`},
-		{"node without y", "ArenaZone", `<zone shape="NPoly" minZ="0" maxZ="1"><node x="0"/><node x="5" y="0"/><node x="5" y="5"/></zone>`, `"y"`},
-		{"town id", "TownZone", `<zone shape="NPoly" minZ="0" maxZ="1"><stat name="townId" val="x"/><node x="0" y="0"/><node x="5" y="0"/><node x="5" y="5"/></zone>`, `"townId"`},
-		{"clan hall id", "SiegeZone", `<zone shape="NPoly" minZ="0" maxZ="1"><stat name="clanHallId" val="1.5"/><node x="0" y="0"/><node x="5" y="0"/><node x="5" y="5"/></zone>`, `"clanHallId"`},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			_, err := LoadZones(writeZoneFiles(t, map[string]string{tt.file: tt.body}))
-			if err == nil || !strings.Contains(err.Error(), tt.want) || !strings.Contains(err.Error(), tt.file) {
-				t.Fatalf("LoadZones err = %v, want one naming %s and %s", err, tt.file, tt.want)
-			}
-		})
+	dir := writeZoneFiles(t, map[string]string{"ArenaZone": `<zone shape="Cylinder" minZ="0" maxZ="10" rad="50"><node x="0" y="0"/></zone>`})
+	if _, err := LoadZones(dir); err == nil || !strings.Contains(err.Error(), "ArenaZone") || !strings.Contains(err.Error(), "no vertex ring") {
+		t.Errorf("LoadZones err = %v, want the arena's cylinder refused", err)
 	}
 	t.Run("missing file", func(t *testing.T) {
 		dir := writeZoneFiles(t, nil)
@@ -198,20 +199,26 @@ func TestLoadShippedZones(t *testing.T) {
 		t.Errorf("arena, peace, town, derby, siege, no-restart zones = %v, want %v", got, want)
 	}
 	rune, ok := FindZone(zs.Towns, 40000, -48000, 0)
-	if !ok || !rune.Cuboid || rune.TownID != 14 {
+	if !ok || rune.TownID != 14 {
 		t.Errorf("town at Rune = %+v, %v; want the Cuboid of town 14", rune, ok)
 	}
+	// Castle ids are 1 to 9, the siegeable clan halls' above them.
 	castles, halls := 0, 0
 	for _, z := range zs.Sieges {
 		switch {
-		case z.ResidenceCastle != 0 && z.ResidenceClanHall == 0:
-			castles++
-		case z.ResidenceClanHall != 0 && z.ResidenceCastle == 0:
+		case z.ResidenceID > 9:
 			halls++
+		case z.ResidenceID > 0:
+			castles++
 		}
 	}
 	if castles != 9 || halls != 6 {
 		t.Errorf("battlefields: %d castles, %d clan halls; want 9, 6", castles, halls)
+	}
+	for _, kind := range [][]Zone{zs.Arenas, zs.Peace, zs.Towns, zs.DerbyTracks, zs.Sieges, zs.NoRestart} {
+		for _, z := range kind {
+			checkRing(t, z)
+		}
 	}
 }
 
@@ -383,5 +390,37 @@ func TestLoadShippedPvPFields(t *testing.T) {
 	}
 	if pvp != 143 {
 		t.Errorf("%d weapons raise pvpPhysDmg by 1.05, want 143", pvp)
+	}
+}
+
+// checkRing checks that the polygon over z's ring holds the same points as
+// z, around each vertex and each edge's middle: the ring lists the vertices
+// in order.
+func checkRing(t *testing.T, z Zone) {
+	t.Helper()
+	form, err := zone.NewPolygon(z.Ring, int(z.MinZ()), int(z.MaxZ()))
+	if err != nil {
+		t.Fatalf("ring %v: %v", z.Ring, err)
+	}
+	same, err := NewZone(form)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i, a := range z.Ring {
+		b := z.Ring[(i+1)%len(z.Ring)]
+		for _, p := range []location.Point{a, {X: (a.X + b.X) / 2, Y: (a.Y + b.Y) / 2}} {
+			for dx := int32(-7); dx <= 7; dx += 7 {
+				for dy := int32(-7); dy <= 7; dy += 7 {
+					x, y := int32(p.X)+dx, int32(p.Y)+dy
+					// A box holds its edges, a polygon its low ones only.
+					if dx == 0 || dy == 0 {
+						continue
+					}
+					if got, want := same.HoldsXY(x, y), z.HoldsXY(x, y); got != want {
+						t.Errorf("ring %v holds (%d, %d) %v, the zone %v", z.Ring, x, y, got, want)
+					}
+				}
+			}
+		}
 	}
 }

@@ -7,6 +7,8 @@ import (
 	"slices"
 	"testing"
 
+	sharedxml "github.com/fatal10110/acis_golang/shared/data/xml"
+
 	"github.com/fatal10110/acis_golang_bot/internal/botwire"
 	"github.com/fatal10110/acis_golang_bot/internal/datapack"
 )
@@ -135,7 +137,7 @@ func TestIndexMultisells(t *testing.T) {
 			{Name: "near", NPCs: []int32{deepMerchant}, Rows: []datapack.MultisellRow{row(75)}},
 			{Name: "far", NPCs: []int32{deepMerchant}, Rows: []datapack.MultisellRow{row(76)}},
 		},
-		HTMLDir: html,
+		HTML: loadHTML(t, html),
 	}
 	m := NewTravelMap(dp, DefaultSupplyConfig())
 	type source struct {
@@ -184,7 +186,7 @@ func TestIndexMultisells(t *testing.T) {
 		t.Errorf("duals rows = %+v, want the list's", src[0].list.rows)
 	}
 
-	dp.HTMLDir = ""
+	dp.HTML = nil
 	if got := NewTravelMap(dp, DefaultSupplyConfig()).multisells; got != nil {
 		t.Errorf("multisells without an html directory = %+v, want none", got)
 	}
@@ -255,4 +257,14 @@ func TestShippedMultisellSources(t *testing.T) {
 			}
 		}
 	}
+}
+
+// loadHTML is the server's page cache over dir.
+func loadHTML(t *testing.T, dir string) *sharedxml.HTML {
+	t.Helper()
+	html, _, err := sharedxml.LoadHTML(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return html
 }

@@ -7,16 +7,15 @@ import (
 	actorplayer "github.com/fatal10110/acis_golang/shared/model/actor/player"
 	"github.com/fatal10110/acis_golang/shared/model/location"
 	"github.com/fatal10110/acis_golang/shared/model/restart"
-	"github.com/fatal10110/acis_golang_bot/internal/datapack"
 )
 
 // landIn gives b's travel map one restart region, the map tile of the world
 // origin, whose Scroll of Escape lands at at.
 func landIn(b *Brain, at Point) {
-	b.cfg.Travel.restarts = restartTable([]datapack.RestartPoint{{
-		Name: "region", Tiles: []datapack.MapTile{originTile},
-		Spawns: []location.Location{{X: int(at.X), Y: int(at.Y)}},
-	}}, nil)
+	b.cfg.Travel.restarts = restart.Table{Points: []restart.Point{{
+		Name: "region", MapRegions: []location.Point{originTile},
+		Points: []location.Location{{X: int(at.X), Y: int(at.Y)}},
+	}}}
 }
 
 // TestEscapeTown checks the restart point the server resolves at a position
@@ -31,13 +30,13 @@ func TestEscapeTown(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	table := restartTable([]datapack.RestartPoint{
+	table := restart.Table{Areas: []restart.Area{area}, Points: []restart.Point{
 		{
-			Name: "region", Tiles: []datapack.MapTile{originTile}, Spawns: loc(region),
+			Name: "region", MapRegions: []location.Point{originTile}, Points: loc(region),
 			HasBannedRace: true, BannedRace: actorplayer.RaceDarkElf, BannedPoint: "other",
 		},
-		{Name: "other", Spawns: loc(other)},
-	}, []restart.Area{area})
+		{Name: "other", Points: loc(other)},
+	}}
 	inArea := Point{X: 1000, Y: 1000}
 	const humanFighter, darkFighter, orcFighter int32 = 0, 31, 44
 	tests := []struct {

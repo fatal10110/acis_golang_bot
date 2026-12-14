@@ -10,6 +10,7 @@ import (
 	"github.com/fatal10110/acis_golang/shared/model/actor/player"
 	"github.com/fatal10110/acis_golang/shared/model/location"
 	"github.com/fatal10110/acis_golang/shared/model/multisell"
+	"github.com/fatal10110/acis_golang/shared/model/restart"
 	"github.com/fatal10110/acis_golang/shared/model/spawn"
 )
 
@@ -65,44 +66,22 @@ func TestLoadRestartPoints(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Load: %v", err)
 	}
-	want := []RestartPoint{
-		{Name: "talking_island_town", Tiles: []MapTile{{15, 23}, {16, 23}}, Spawns: []location.Location{{X: -83990, Y: 243336, Z: -3700}}},
-		{Name: "no_tiles"},
+	points := []restart.Point{
+		{Name: "talking_island_town", MapRegions: []location.Point{{X: 15, Y: 23}, {X: 16, Y: 23}}, Points: []location.Location{{X: -83990, Y: 243336, Z: -3700}}, LocName: 910},
+		{Name: "no_tiles", LocName: 911},
 	}
-	if !reflect.DeepEqual(dp.RestartPoints, want) {
-		t.Errorf("RestartPoints = %+v, want %+v", dp.RestartPoints, want)
+	if !reflect.DeepEqual(dp.Restarts.Points, points) {
+		t.Errorf("restart points = %+v, want %+v", dp.Restarts.Points, points)
 	}
-	if len(dp.RestartAreas) != 1 {
-		t.Fatalf("RestartAreas = %+v, want one", dp.RestartAreas)
+	if len(dp.Restarts.Areas) != 1 {
+		t.Fatalf("restart areas = %+v, want one", dp.Restarts.Areas)
 	}
-	a := dp.RestartAreas[0]
+	a := dp.Restarts.Areas[0]
 	if name, ok := a.ClassRestriction(player.RaceElf); !ok || name != "talking_island_town" {
 		t.Errorf("elf restriction = %q, %v, want talking_island_town", name, ok)
 	}
 	if !a.Contains(location.Location{X: -83200, Y: 243100, Z: -3500}) || a.Contains(location.Location{X: -83200, Y: 243100}) {
 		t.Errorf("area Contains misses its polygon or Z band")
-	}
-}
-
-func TestLoadRestartPointsRejects(t *testing.T) {
-	tests := []struct {
-		name, sets, want string
-	}{
-		{"name", `<set name="map" val="1;2"/>`, `"name"`},
-		{"map separator", `<set name="name" val="p"/><set name="map" val="1,2"/>`, "must be formatted x;y"},
-		{"map x", `<set name="name" val="p"/><set name="map" val="a;2"/>`, `map "a;2"`},
-		{"map y", `<set name="name" val="p"/><set name="map" val="1;"/>`, `map "1;"`},
-		{"point", `<set name="name" val="p"/><set name="point" val="1;2"/>`, `point "1;2"`},
-		{"banned race", `<set name="name" val="p"/><set name="bannedRace" val="ELF"/>`, `bannedRace "ELF"`},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			dir := writeXMLFile(t, "restartPointAreas.xml", `<list><point>`+tt.sets+`</point></list>`)
-			_, _, err := LoadRestartPoints(filepath.Join(dir, "restartPointAreas.xml"))
-			if err == nil || !strings.Contains(err.Error(), tt.want) {
-				t.Fatalf("LoadRestartPoints err = %v, want one naming %s", err, tt.want)
-			}
-		})
 	}
 }
 
@@ -217,7 +196,7 @@ func TestLoadShippedValuables(t *testing.T) {
 		}
 	}
 	t.Logf("names=%d recipe names=%d multisells=%d rows=%d restart points=%d",
-		len(dp.Names), recipes, len(dp.Multisells), rows, len(dp.RestartPoints))
+		len(dp.Names), recipes, len(dp.Multisells), rows, len(dp.Restarts.Points))
 	if recipes != 774 {
 		t.Errorf("recipe scroll names = %d, want 774", recipes)
 	}
@@ -225,13 +204,13 @@ func TestLoadShippedValuables(t *testing.T) {
 		t.Error("shipped datapack loaded no multisell rows")
 	}
 
-	wantTI := []MapTile{{15, 23}, {15, 24}, {15, 25}, {16, 23}, {16, 24}, {16, 25}, {17, 24}, {17, 25}, {18, 25}}
+	wantTI := []location.Point{{X: 15, Y: 23}, {X: 15, Y: 24}, {X: 15, Y: 25}, {X: 16, Y: 23}, {X: 16, Y: 24}, {X: 16, Y: 25}, {X: 17, Y: 24}, {X: 17, Y: 25}, {X: 18, Y: 25}}
 	found := false
-	for _, p := range dp.RestartPoints {
+	for _, p := range dp.Restarts.Points {
 		if p.Name == "talking_island_town" {
 			found = true
-			if !reflect.DeepEqual(p.Tiles, wantTI) {
-				t.Errorf("talking_island_town tiles = %v, want %v", p.Tiles, wantTI)
+			if !reflect.DeepEqual(p.MapRegions, wantTI) {
+				t.Errorf("talking_island_town tiles = %v, want %v", p.MapRegions, wantTI)
 			}
 		}
 	}
