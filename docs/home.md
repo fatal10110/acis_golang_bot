@@ -88,9 +88,10 @@ The datapack is checked at start as far as its names go. The process stops when 
 holds an element or attribute that the server's loaders of the pinned release do not read, and the
 message names the file and the name: copy the datapack of the pinned release, or move the bot to the
 server's release. `doors.xml` is checked with the geodata flags, which are what read it (`bots
-navbuild` stops the same way, on it and on `WaterZone.xml`). Two things are logged as warnings and do
-not stop the start: a row a loader leaves out, and a name in one of the zone files the bot takes no
-zones from. It is no check of contents: a datapack of another release that uses the same names loads,
+navbuild` stops the same way, on it and on `WaterZone.xml`). Three things are logged as warnings and do
+not stop the start: a row a loader leaves out, a value that names a table entry that is not there (a
+spawnlist maker's unknown territory, say), and a name in one of the zone files the bot takes no zones
+from. It is no check of contents: a datapack of another release that uses the same names loads,
 whatever it says with them.
 
 Keep a local copy of the server's datapack XML, which the bots pick farming spots from:
