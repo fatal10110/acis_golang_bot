@@ -6,6 +6,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/fatal10110/acis_golang/shared/skill/formulas"
 	"github.com/fatal10110/acis_golang_bot/internal/botwire"
 	"github.com/fatal10110/acis_golang_bot/internal/datapack"
 )
@@ -70,32 +71,25 @@ func (b *Brain) damageStep(skill int32) bool {
 }
 
 // hitTime is the predicted hit time of the bot's cast of skill
-// (docs/pvp/layer.md "Interrupts"): the template hit time × 333 / cast
-// speed for a magic skill or attack speed else, truncated to the
-// millisecond; × 0.70 for a magic skill while a spiritshot is expected
-// charged; at least 500 ms for a template time of 500 ms or more
-// (skill/formulas cast time). 0 for a skill with no datapack entry.
+// (docs/pvp/layer.md "Interrupts"): the server's formulas.CastTime of the
+// template hit time at cast speed for a magic skill or attack speed else,
+// with the cut of a magic skill while a spiritshot is expected charged. A
+// speed not known yet leaves the template time unscaled. 0 for a skill with
+// no datapack entry.
 func (b *Brain) hitTime(skill int32) time.Duration {
 	s, ok := b.skillData(skill)
 	if !ok {
 		return 0
 	}
-	tmpl := s.HitTime.Milliseconds()
-	spd := b.world.Self.PAtkSpd
+	speed := int(b.world.Self.PAtkSpd)
 	if s.Magic {
-		spd = b.world.Self.CastSpd
+		speed = int(b.world.Self.CastSpd)
 	}
-	ms := tmpl
-	if spd > 0 {
-		ms = tmpl * 333 / int64(spd)
+	if speed <= 0 {
+		speed = formulas.AttackSpeedBase
 	}
-	if s.Magic && b.spiritshotCharged() {
-		ms = ms * 70 / 100
-	}
-	if tmpl >= 500 {
-		ms = max(ms, 500)
-	}
-	return time.Duration(ms) * time.Millisecond
+	hit, _ := formulas.CastTime(s.Magic, b.spiritshotCharged(), speed, speed, int(s.HitTime.Milliseconds()), 0)
+	return time.Duration(hit) * time.Millisecond
 }
 
 // spiritshotCharged reports whether a spiritshot is expected charged: the

@@ -121,14 +121,14 @@ func definition(s datapack.Skill) modelskill.Definition {
 // effectLand is the percent chance effect e of skill s lands. The skill's
 // own roll comes first (handler/skill damage.go, continuous.go,
 // disablers.go: checkSkillSuccessBSSWithShield), and only a landed skill
-// rolls each effect with its own effect power (apply.go
-// applyEffectsWithLanding, formulas.EffectRolls): at a fixed chance
+// rolls each effect with its own effect power (apply.go landEffects,
+// formulas.EffectRolls; a CANCEL effect never rolls): at a fixed chance
 // (formulas.EffectFixedChance) or resisted as its type.
 func effectLand(s datapack.Skill, e datapack.Effect, caster, target Fighter) float64 {
 	skill := LandRate(s, caster, target)
 	// The datapack reads a power that is not set as -1, so the value alone
-	// says whether the effect rolls.
-	if !formulas.EffectRolls(true, e.EffectPower) {
+	// says whether the effect has one.
+	if !formulas.EffectRolls(true, e.EffectPower, e.EffectType) {
 		return skill
 	}
 	if chance, ok := formulas.EffectFixedChance(e.EffectType, e.EffectPower); ok {
