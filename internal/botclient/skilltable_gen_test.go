@@ -28,7 +28,8 @@ const skillTableHead = `package botclient
 //	BOT_DATAPACK_XML=<data/xml> go test ./internal/botclient -run TestBehaviorRowsShipped -update-skill-table
 //
 // A lane without the datapack that adds a skill to a kit adds its entry here
-// by hand; the next regeneration rewrites it.
+// by hand; PR CI has the datapack and fails until this file is exactly what
+// the command above writes.
 
 // tableSkill is what the table holds of one skill.
 type tableSkill struct {
