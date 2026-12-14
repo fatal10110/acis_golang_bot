@@ -21,6 +21,11 @@ no network, no wall clock, no build tags.
 - **Process-wide registries and limiters** (spot registry, store registry, login rate limiter,
   credential breaker): their contracts under concurrency, driving the concurrent callers directly
   (PR CI runs them under `-race`; locally only when the owner asks).
+- **Datapack tests.** A test of the shipped datapack skips without `BOT_DATAPACK_XML`
+  (`<server>/aCis_datapack/data/xml`, an absolute path). PR CI sets it to the datapack of the
+  pinned release (`internal/serverpin`), so these tests and the generated files they check gate
+  every PR. Locally, set it when the change touches what they read, and rewrite a stale
+  generated file with the test's `-update-*` flag.
 - **Fuzz targets** for decoders of server frames: a decoder consumes exactly `len(payload)` and
   a malformed frame is a decode error, never a panic or an allocation without bound. The bot logs
   and skips such a frame in the world, and ends the attempt with `errDecode` before it (D45).

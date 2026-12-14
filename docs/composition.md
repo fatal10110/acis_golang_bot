@@ -839,7 +839,7 @@ as FE4 is. It changes behavior only where a bot planned from a town it would not
 
 **Today.** A class row's steps carry gates that repeat the datapack. `TestBehaviorRowsShipped`
 checks them against it, where the datapack is on disk: the test skips without `BOT_DATAPACK_XML`,
-and PR CI does not set it. The check is two-way for some gates and one-way for others:
+which PR CI sets since SH8. The check is two-way for some gates and one-way for others:
 
 | Gate | Literals in the kits | What the test proves |
 | --- | --- | --- |
@@ -875,9 +875,9 @@ and PR CI does not set it. The check is two-way for some gates and one-way for o
    and the literals are then derived. A buff's and a heal's `From` stay, since `CompileBuild`
    uses a buff's to decide which buff replaces which.
 
-A lane without the datapack adds a table entry by hand when it adds a skill; the owner's machine
+A lane without the datapack adds a table entry by hand when it adds a skill; a machine with one
 regenerates the table, and `TestBehaviorRowsShipped` gains a check that the table equals the
-datapack.
+datapack. Since SH8 that check gates every PR.
 
 `Self` and `Within` are not derived. `Within` is a choice the row makes.
 
@@ -1239,11 +1239,10 @@ manifest is outside the datapack directory, the home copy has none, and equal co
 the property wanted.
 
 **SH8, the datapack in PR CI.** The server's repository carries the whole datapack XML
-(`aCis_datapack/`, without geodata), checked against a manifest in its own CI. This
-repository's PR CI has none, which is why `TestBehaviorRowsShipped` and RS0's generator cannot
-run there. With SH7, CI checks out the server at the pinned version and sets `BOT_DATAPACK_XML`
-to it, and the tests that need the datapack run on every PR. `TestBehaviorRowsShipped` reads
-`classes`, `skills` and `npcs`, which are all there.
+(`aCis_datapack/`, without geodata), checked against a manifest in its own CI. PR CI checks
+out its `data/xml` at the commit SH7 pins and sets `BOT_DATAPACK_XML` to it, so the tests that
+need the datapack run on every PR, `TestBehaviorRowsShipped` and the check of RS0's table
+among them. The `test` job fails when `TestBehaviorRowsShipped` does not run and pass.
 
 ### 8. Measurements for the new design (ME)
 
@@ -1909,5 +1908,5 @@ lane's at a time.
 - **Two gates have no row here.** The merged multisell errand waits for #776's cause and the
   trainer's port for #1051's. Both are open issues with their own next step; ME3 reads what ER1
   records for them.
-- **RS1's table cannot be enforced in CI** until SH8 brings the datapack there.
+- **RS1's table could not be enforced in CI** before SH8 brought the datapack there.
 - **The town tour is not measured** ("Considered and left out").

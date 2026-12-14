@@ -3,7 +3,9 @@
 # it prints each package's result line, the output of every test that did not
 # pass or skip (a failure, a race report, or the test a timeout caught
 # running), and then the slowest packages and top-level tests. It exits with
-# go test's status.
+# go test's status, or with 1 when a top-level test named in GOTEST_MUST_PASS
+# (space separated) did not pass: a skipped test's output is dropped, so its
+# skip would otherwise go unseen.
 set -uo pipefail
 
 events="$(mktemp)"
@@ -47,5 +49,17 @@ jq -nr --raw-input --argjson n 15 '
     ([$passed[] | select(.Test != null and (.Test | contains("/") | not))]
       | sort_by(-.Elapsed) | .[:$n][] | "test \(.Package) \(.Test) \(.Elapsed)s")
 ' "$events" || true
+
+# A test the caller counts on: a skip, a rename or a run that never reached it
+# fails here.
+for name in ${GOTEST_MUST_PASS:-}; do
+  if jq -en --raw-input --arg name "$name" \
+    'any(inputs | fromjson?; .Test == $name and .Action == "pass")' "$events" >/dev/null; then
+    printf '\nRequired test passed: %s\n' "$name"
+  else
+    printf '\nRequired test did not pass: %s\n' "$name"
+    status=1
+  fi
+done
 
 exit "$status"

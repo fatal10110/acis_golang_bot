@@ -40,9 +40,10 @@ rtk go -C <worktree> test -count=1 <changed packages> -run '<tests that exercise
 (cd <worktree> && rtk err golangci-lint run <touched package dirs>)
 ```
 
-Run only the tests the change can affect. PR CI runs the full unit tier on every push and is the
-gate for it; the PR body lists the scoped tests run and says "unit suite: CI". If a binary is
-unavailable, report it as unavailable, never as passed.
+Run only the tests the change can affect, with `BOT_DATAPACK_XML` set when they read the datapack
+(`test-strategy.md`, "Datapack tests"). PR CI runs the full unit tier, datapack tests included, on
+every push and is the gate for it; the PR body lists the scoped tests run and says "unit suite:
+CI". If a binary is unavailable, report it as unavailable, never as passed.
 
 ### E2E scenarios
 
