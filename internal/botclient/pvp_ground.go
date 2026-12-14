@@ -23,14 +23,8 @@ const (
 
 // zoneDist is the plane distance from p to z's edge, negative inside z.
 func zoneDist(z datapack.Zone, p Point) float64 {
-	if z.Contains(p.X, p.Y, z.MinZ) || z.Contains(p.X, p.Y, z.MaxZ) {
+	if z.Contains(p.X, p.Y, z.MinZ()) || z.Contains(p.X, p.Y, z.MaxZ()) {
 		return -zoneEdge(z, p)
-	}
-	x, y := float64(p.X), float64(p.Y)
-	if z.Cuboid {
-		dx := max(float64(z.X[0])-x, 0, x-float64(z.X[1]))
-		dy := max(float64(z.Y[0])-y, 0, y-float64(z.Y[1]))
-		return math.Hypot(dx, dy)
 	}
 	return zoneEdge(z, p)
 }

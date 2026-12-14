@@ -5,6 +5,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/fatal10110/acis_golang/shared/model/location"
+	"github.com/fatal10110/acis_golang/shared/model/restart"
+
 	spawnmodel "github.com/fatal10110/acis_golang/shared/model/spawn"
 	"github.com/fatal10110/acis_golang_bot/internal/datapack"
 )
@@ -323,11 +326,11 @@ func TestRestartRegion(t *testing.T) {
 	// The server's fixture (model/restart/restart_core_test.go TestPointAt):
 	// talking_island_town lists tile 17;25, and its spawn coordinate maps
 	// back to it; the world origin (tile 20;18) is in no region.
-	m := NewTravelMap(&datapack.Datapack{Spawnlist: &datapack.Spawnlist{}, RestartPoints: []datapack.RestartPoint{
-		{Name: "gludio_castle_town", Tiles: []datapack.MapTile{{X: 19, Y: 21}}},
-		{Name: "talking_island_town", Tiles: []datapack.MapTile{{X: 15, Y: 23}, {X: 17, Y: 25}}},
-		{Name: "shadow", Tiles: []datapack.MapTile{{X: 17, Y: 25}}},
-	}}, DefaultSupplyConfig())
+	m := NewTravelMap(&datapack.Datapack{Spawnlist: &datapack.Spawnlist{}, Restarts: &restart.Table{Points: []restart.Point{
+		{Name: "gludio_castle_town", MapRegions: []location.Point{{X: 19, Y: 21}}},
+		{Name: "talking_island_town", MapRegions: []location.Point{{X: 15, Y: 23}, {X: 17, Y: 25}}},
+		{Name: "shadow", MapRegions: []location.Point{{X: 17, Y: 25}}},
+	}}}, DefaultSupplyConfig())
 	tests := []struct {
 		name string
 		x, y int32

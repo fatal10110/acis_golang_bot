@@ -1,13 +1,33 @@
 package datapack
 
-import "testing"
+import (
+	"testing"
+
+	"github.com/fatal10110/acis_golang/shared/model/location"
+	"github.com/fatal10110/acis_golang/shared/model/zone"
+)
 
 // TestZoneHoldsXY checks a zone's ground plan: Contains less the height
 // band, the ring half-open on its high edges as the server's, a box with
 // both edges in.
 func TestZoneHoldsXY(t *testing.T) {
-	ring := Zone{X: []int32{-10, 10, 10, -10}, Y: []int32{-10, -10, 10, 10}, MinZ: 0, MaxZ: 10}
-	box := Zone{Cuboid: true, X: []int32{-10, 10}, Y: []int32{-10, 10}, MinZ: 0, MaxZ: 10}
+	nodes := []location.Point{{X: -10, Y: -10}, {X: 10, Y: -10}, {X: 10, Y: 10}, {X: -10, Y: 10}}
+	polygon, err := zone.NewPolygon(nodes, 0, 10)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cuboid, err := zone.NewCuboid(-10, 10, -10, 10, 0, 10)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ring, err := NewZone(polygon)
+	if err != nil {
+		t.Fatal(err)
+	}
+	box, err := NewZone(cuboid)
+	if err != nil {
+		t.Fatal(err)
+	}
 	tests := []struct {
 		name string
 		z    Zone

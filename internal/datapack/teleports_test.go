@@ -1,11 +1,13 @@
 package datapack
 
 import (
-	"os"
 	"path/filepath"
 	"reflect"
 	"strings"
 	"testing"
+
+	"github.com/fatal10110/acis_golang/shared/model/location"
+	"github.com/fatal10110/acis_golang/shared/model/travel"
 )
 
 func TestLoadTeleportsSample(t *testing.T) {
@@ -13,14 +15,17 @@ func TestLoadTeleportsSample(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := map[int32][]Teleport{
+	teleport := func(desc string, kind travel.Kind, priceID, price, x, y, z int) travel.Teleport {
+		return travel.Teleport{Location: location.Location{X: x, Y: y, Z: z}, Description: desc, Kind: kind, PriceID: priceID, PriceCount: price}
+	}
+	want := travel.TeleportTable{
 		30006: {
-			{Desc: "The Village of Gludin", Kind: TeleportStandard, PriceID: 57, PriceCount: 18000, X: -80749, Y: 149834, Z: -3043},
-			{Desc: "Clan Hall", Kind: "CHF_LEVEL_1", PriceID: 57, PriceCount: 500, X: -84000, Y: 244000, Z: -3700},
+			teleport("The Village of Gludin", travel.KindStandard, 57, 18000, -80749, 149834, -3043),
+			teleport("Clan Hall", travel.KindClanHallFunctionLevel1, 57, 500, -84000, 244000, -3700),
 			// type defaults to STANDARD, as on the server.
-			{Desc: "Elven Ruins", Kind: TeleportStandard, PriceID: 57, PriceCount: 830, X: -112367, Y: 234703, Z: -3688},
+			teleport("Elven Ruins", travel.KindStandard, 57, 830, -112367, 234703, -3688),
 		},
-		30598: {{Desc: "Dark Elf Village", Kind: "NEWBIE_TOKEN", PriceID: 8542, PriceCount: 1, X: 9716, Y: 15502, Z: -4500}},
+		30598: {teleport("Dark Elf Village", travel.KindNewbieToken, 8542, 1, 9716, 15502, -4500)},
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("LoadTeleports = %+v, want %+v", got, want)
@@ -34,34 +39,18 @@ func TestLoadTeleportsSample(t *testing.T) {
 	}
 }
 
-func TestLoadTeleportsErrors(t *testing.T) {
-	loc := func(attrs string) string {
-		return `<list><telPosList npcId="1"><loc ` + attrs + `/></telPosList></list>`
+// TestLoadTeleportsPastInt32 checks what the bot adds to the server's
+// loaders: a number its int32 positions and prices cannot hold fails.
+func TestLoadTeleportsPastInt32(t *testing.T) {
+	write := func(body string) string {
+		return filepath.Join(writeXMLFile(t, "a.xml", body), "a.xml")
 	}
-	full := `desc="d" priceId="57" priceCount="1" x="1" y="2" z="3"`
-	tests := []struct {
-		name, body, wantErr string
-	}{
-		{"malformed", "<list><telPosList", "decode"},
-		{"no npcId", `<list><telPosList><loc ` + full + `/></telPosList></list>`, `"npcId"`},
-		{"no desc", loc(`priceId="57" priceCount="1" x="1" y="2" z="3"`), `"desc"`},
-		{"bad price", loc(`desc="d" priceId="57" priceCount="x" x="1" y="2" z="3"`), `"priceCount"`},
-		{"no z", loc(`desc="d" priceId="57" priceCount="1" x="1" y="2"`), `"z"`},
-		{"x out of int32 range", loc(`desc="d" priceId="57" priceCount="1" x="2147483648" y="2" z="3"`), `"x"`},
+	body := `<list><telPosList npcId="1"><loc desc="d" priceId="57" priceCount="2147483648" x="1" y="2" z="3"/></telPosList></list>`
+	if _, err := LoadTeleports(write(body)); err == nil || !strings.Contains(err.Error(), "past int32") {
+		t.Errorf("LoadTeleports error = %v, want past int32", err)
 	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			path := filepath.Join(t.TempDir(), "teleports.xml")
-			if err := os.WriteFile(path, []byte(tt.body), 0o644); err != nil {
-				t.Fatal(err)
-			}
-			_, err := LoadTeleports(path)
-			if err == nil || !strings.Contains(err.Error(), tt.wantErr) {
-				t.Fatalf("LoadTeleports error = %v, want it to contain %s", err, tt.wantErr)
-			}
-		})
-	}
-	if _, err := LoadTeleports(filepath.Join(t.TempDir(), "teleports.xml")); err == nil {
-		t.Fatal("LoadTeleports of a missing file: no error")
+	body = `<list><telPosList npcId="1"><loc x="1" y="-2147483649" z="3"/></telPosList></list>`
+	if _, err := LoadInstantTeleports(write(body)); err == nil {
+		t.Error("LoadInstantTeleports read a coordinate past int32")
 	}
 }

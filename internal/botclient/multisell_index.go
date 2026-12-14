@@ -5,6 +5,7 @@ import (
 	"strconv"
 	"strings"
 
+	sharedxml "github.com/fatal10110/acis_golang/shared/data/xml"
 	"github.com/fatal10110/acis_golang_bot/internal/botwire"
 	"github.com/fatal10110/acis_golang_bot/internal/datapack"
 )
@@ -86,7 +87,7 @@ var shadowPages = []struct {
 
 // indexMultisells indexes, per product template, the rows of the
 // multisell lists a spawned NPC's dialog opens, read from the html pages
-// of dp.HTMLDir as the bot plays them: a page of an NPC the list names
+// of dp.HTML as the bot plays them: a page of an NPC the list names
 // links "multisell <name>" directly, or after Link and Chat steps, or a
 // merchant's Multisell_Shadow opens the page of the talker's level band
 // that links it. The inventory-only and newbie commands (exc_multisell,
@@ -95,10 +96,10 @@ var shadowPages = []struct {
 // any NPC may open, but no page is read for it). nil without an html
 // directory.
 func indexMultisells(dp *datapack.Datapack, spawns map[int32][]Point) map[int32][]multisellSource {
-	if dp.HTMLDir == "" {
+	if dp.HTML == nil {
 		return nil
 	}
-	pages := multisellPages{dir: dp.HTMLDir, cache: make(map[string]multisellPage)}
+	pages := multisellPages{html: dp.HTML, cache: make(map[string]multisellPage)}
 	opens := make(map[int32]map[string]multisellReach)
 	out := make(map[int32][]multisellSource)
 	for _, ms := range dp.Multisells {
@@ -137,7 +138,7 @@ func indexMultisells(dp *datapack.Datapack, spawns map[int32][]Point) map[int32]
 
 // multisellPages reads the html pages indexMultisells walks, each once.
 type multisellPages struct {
-	dir   string
+	html  *sharedxml.HTML
 	cache map[string]multisellPage
 }
 
@@ -154,8 +155,8 @@ func (p multisellPages) read(page string) multisellPage {
 	if pg, ok := p.cache[page]; ok {
 		return pg
 	}
-	cmds, err := datapack.LoadPageBypasses(p.dir, page)
-	pg := multisellPage{bypasses: cmds, found: err == nil}
+	text, found := p.html.Get(page)
+	pg := multisellPage{bypasses: datapack.PageBypasses(text), found: found}
 	p.cache[page] = pg
 	return pg
 }

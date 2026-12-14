@@ -19,9 +19,8 @@
 
 ## Region
 
-The bot computes its restart region from its position with the server's map-tile formula (copied,
-`model/restart/restart.go` `mapRegion`, with the bot's `geo` bounds) over the restart points' `map`
-lists (V1). In no region (-1) it does not advertise: the line would reach every player outside one.
+The bot computes its restart region from its position with the server's own table (shared
+`model/restart` `Table.PointIndexAt`), over the restart points' `map` lists (V1). In no region (-1) it does not advertise: the line would reach every player outside one.
 
 ## Ad board
 

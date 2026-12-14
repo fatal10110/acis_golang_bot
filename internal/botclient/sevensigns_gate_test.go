@@ -5,6 +5,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/fatal10110/acis_golang/shared/model/travel"
+
 	"github.com/fatal10110/acis_golang_bot/internal/botwire"
 	"github.com/fatal10110/acis_golang_bot/internal/datapack"
 )
@@ -34,7 +36,7 @@ func TestIndexDungeonGates(t *testing.T) {
 			31115: {ID: 31115, Type: npcTypeDungeonGatekeeper, Alias: "enter_catacomb2"},
 			30006: {ID: 30006, Type: npcTypeGatekeeper, Alias: "enter_catacomb9"},
 		},
-		InstantTeleports: map[int32][]datapack.Teleport{
+		InstantTeleports: travel.InstantTable{
 			31095: {{X: -41570, Y: 209785, Z: -5089}},
 			31103: {{X: -41567, Y: 209292, Z: -5091}},
 			31111: {{X: 1, Y: 2, Z: 3}},

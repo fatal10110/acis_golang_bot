@@ -5,30 +5,12 @@ import (
 
 	actorplayer "github.com/fatal10110/acis_golang/shared/model/actor/player"
 	"github.com/fatal10110/acis_golang/shared/model/location"
-	"github.com/fatal10110/acis_golang/shared/model/restart"
 	"github.com/fatal10110/acis_golang_bot/internal/datapack"
 )
 
 // Where a Scroll of Escape lands, and the town a supply trip is planned from
 // (#1077). Two questions have two answers: nearestTown is the town closest to
 // walk to, escapeTown the one a scroll or a restart puts the bot in.
-
-// restartTable is the datapack's restart points and areas as the server's
-// table of them (shared model/restart), without what only the server reads.
-func restartTable(points []datapack.RestartPoint, areas []restart.Area) restart.Table {
-	t := restart.Table{Areas: areas, Points: make([]restart.Point, len(points))}
-	for i, p := range points {
-		tiles := make([]location.Point, len(p.Tiles))
-		for j, m := range p.Tiles {
-			tiles[j] = location.Point{X: m.X, Y: m.Y}
-		}
-		t.Points[i] = restart.Point{
-			Name: p.Name, Points: p.Spawns, MapRegions: tiles,
-			HasBannedRace: p.HasBannedRace, BannedRace: p.BannedRace, BannedPoint: p.BannedPoint,
-		}
-	}
-	return t
-}
 
 // escapeTown is the town a Scroll of Escape, or a restart, takes the bot
 // standing at at to: the travel town by the places of the restart point the
@@ -113,4 +95,10 @@ func (b *Brain) walkInstead(now time.Time) {
 	if escape, walk := b.escapeTown(at), b.nearestTown(at); escape != nil && walk != nil && *escape != *walk {
 		b.planGoal(now)
 	}
+}
+
+// locationPoint is l as the int32 point the wire carries; datapack.Load
+// fails on a destination that does not fit.
+func locationPoint(l location.Location) Point {
+	return Point{X: int32(l.X), Y: int32(l.Y), Z: int32(l.Z)}
 }

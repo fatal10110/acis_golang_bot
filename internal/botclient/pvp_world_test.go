@@ -34,7 +34,7 @@ func pvpTravel(arena bool) *TravelMap {
 		arrows: map[int32]int32{pvpBow: 17},
 	}
 	if arena {
-		m.zones.Arenas = []datapack.Zone{{Cuboid: true, X: []int32{-2000, 2000}, Y: []int32{-2000, 2000}, MinZ: -1000, MaxZ: 1000}}
+		m.zones.Arenas = []datapack.Zone{cuboidZone(-2000, 2000, -2000, 2000, -1000, 1000)}
 	}
 	return m
 }
@@ -893,7 +893,7 @@ func TestPvPMayFight(t *testing.T) {
 // its distance to the edge, nothing outside.
 func TestPvPArenaEdge(t *testing.T) {
 	b := pvpBrain(t, true, nil)
-	b.cfg.Travel.zones.Arenas = append(b.cfg.Travel.zones.Arenas, datapack.Zone{X: []int32{5000, 6000, 5000}, Y: []int32{0, 0, 1000}, MinZ: -1000, MaxZ: 1000})
+	b.cfg.Travel.zones.Arenas = append(b.cfg.Travel.zones.Arenas, polygonZone(-1000, 1000, Point{X: 5000}, Point{X: 6000}, Point{X: 5000, Y: 1000}))
 	for _, tc := range []struct {
 		p    Point
 		want arenaPos

@@ -1004,16 +1004,13 @@ func (b *Brain) sameArena(id int32, now time.Time) bool {
 	return a != 0 && b.arenaAt(o.Position(now)).Arena == a
 }
 
-// zoneEdge is the distance from p, inside z, to z's edge in the plane.
+// zoneEdge is the distance from p to z's edge in the plane.
 func zoneEdge(z datapack.Zone, p Point) float64 {
 	x, y := float64(p.X), float64(p.Y)
-	if z.Cuboid {
-		return min(x-float64(z.X[0]), float64(z.X[1])-x, y-float64(z.Y[0]), float64(z.Y[1])-y)
-	}
 	edge := math.Inf(1)
-	for i := range z.X {
-		j := (i + 1) % len(z.X)
-		edge = min(edge, segmentDist(x, y, float64(z.X[i]), float64(z.Y[i]), float64(z.X[j]), float64(z.Y[j])))
+	for i, a := range z.Ring {
+		n := z.Ring[(i+1)%len(z.Ring)]
+		edge = min(edge, segmentDist(x, y, float64(a.X), float64(a.Y), float64(n.X), float64(n.Y)))
 	}
 	return edge
 }

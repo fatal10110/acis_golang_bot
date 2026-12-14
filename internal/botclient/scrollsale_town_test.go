@@ -28,7 +28,9 @@ func TestScrollSaleTownZone(t *testing.T) {
 			r.setRoster(selfID, &rosterEntry{createItem: 3})
 			cust := newSaleCustomer(t, r)
 			cust.cfg.Travel.gatekeepers = []gatekeeper{{at: Point{}}, {at: Point{X: 100000}}}
-			cust.cfg.Travel.zones.Towns = []datapack.Zone{{Cuboid: true, X: []int32{-5000, 5000}, Y: []int32{-5000, 5000}, MinZ: -1000, MaxZ: 1000, TownID: 9}}
+			town := cuboidZone(-5000, 5000, -5000, 5000, -1000, 1000)
+			town.TownID = 9
+			cust.cfg.Travel.zones.Towns = []datapack.Zone{town}
 			cust.towns = nil
 			cust.world.Self.move = stopAt(tt.at)
 			now := at(time.Second)

@@ -19,9 +19,8 @@ import (
 )
 
 // runNavbuild builds the nav hierarchy (docs/navigation.md, section 2) from
-// the packed geodata cache, doors.xml and zones/WaterZone.xml, never the raw
-// region files, and
-// writes the nav cache walking personas map read-only. It works cluster by
+// the packed geodata cache, doors.xml and the zones/ files' water zones, never
+// the raw region files, and writes the nav cache walking personas map read-only. It works cluster by
 // cluster on at most half the cores by default, and sends nothing.
 func runNavbuild(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	fs := flag.NewFlagSet("navbuild", flag.ContinueOnError)
@@ -29,7 +28,7 @@ func runNavbuild(ctx context.Context, args []string, stdout, stderr io.Writer) i
 	geodataDir := fs.String("geodata", "", "directory of the geodata region files the cache was packed from (only stat'ed)")
 	geoengine := fs.String("geoengine", "", "local copy of the server's geoengine.properties: region list and GeoDataType")
 	cache := fs.String("geodata-cache", "geodata.cache", "geodata cache written by bots geopack")
-	datapack := fs.String("datapack", "", "local copy of the datapack's data/xml directory, holding doors.xml and zones/WaterZone.xml")
+	datapack := fs.String("datapack", "", "local copy of the datapack's data/xml directory, holding doors.xml and zones/")
 	out := fs.String("out", "nav.cache", "nav cache file to write")
 	workers := fs.Int("workers", max(1, runtime.NumCPU()/2), "clusters built at once (default half the cores)")
 	covered := fs.Int("covered", nav.DefaultCoveredCost, "extra cost, in tenths of a cell, of a step out of covered ground (under a roof or an upper floor); 0 weighs none in the hierarchy's routes and the walker's own searches")

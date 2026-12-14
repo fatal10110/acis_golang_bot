@@ -3,6 +3,7 @@ package nav
 import (
 	"math/rand/v2"
 	"os"
+	"path/filepath"
 	"runtime"
 	"slices"
 	"testing"
@@ -47,7 +48,7 @@ func ownerNav(b testing.TB) (*engine.Engine, *Graph, *Water) {
 	}
 	var water *Water
 	if path := os.Getenv("BOT_NAV_WATER"); path != "" {
-		zones, err := datapack.LoadWaterZones(path)
+		zones, err := datapack.LoadWaterZones(filepath.Dir(path))
 		if err != nil {
 			b.Fatal(err)
 		}

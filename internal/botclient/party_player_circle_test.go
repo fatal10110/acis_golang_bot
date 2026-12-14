@@ -46,11 +46,13 @@ var gludioZone = func() datapack.Zone {
 		{-15327, 122741},
 		{-14958, 121150},
 	}
-	z := datapack.Zone{MinZ: -3200, MaxZ: -2900, TownID: 7, CastleID: 1, Peaceful: true}
+	var ring []Point
 	for _, n := range nodes {
 		p := gludio(n[0], n[1])
-		z.X, z.Y = append(z.X, p.X), append(z.Y, p.Y)
+		ring = append(ring, p)
 	}
+	z := polygonZone(-3200, -2900, ring...)
+	z.TownID, z.CastleID, z.Peaceful = 7, 1, true
 	return z
 }()
 

@@ -40,7 +40,7 @@ const nearTownRadius = 10000
 // narrow band may miss though it stands in the town.
 func townAt(zones []datapack.Zone, at Point) int {
 	for _, z := range zones {
-		if z.TownID != 0 && z.Contains(at.X, at.Y, z.MinZ) {
+		if z.TownID != 0 && z.Contains(at.X, at.Y, z.MinZ()) {
 			return z.TownID
 		}
 	}

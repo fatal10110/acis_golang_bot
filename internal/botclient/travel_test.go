@@ -6,6 +6,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/fatal10110/acis_golang/shared/model/location"
+	"github.com/fatal10110/acis_golang/shared/model/travel"
+
 	"github.com/fatal10110/acis_golang_bot/internal/botwire"
 	"github.com/fatal10110/acis_golang_bot/internal/datapack"
 )
@@ -64,8 +67,8 @@ func newTravelBrain(t *testing.T, adena int32) *Brain {
 
 func TestNewTravelMap(t *testing.T) {
 	pos := func(x int32) []datapack.Position { return []datapack.Position{{X: x, Y: 1, Z: 2}} }
-	std := func(x, priceID int32) datapack.Teleport {
-		return datapack.Teleport{Kind: datapack.TeleportStandard, PriceID: priceID, PriceCount: 100, X: x}
+	std := func(x, priceID int) travel.Teleport {
+		return travel.Teleport{Kind: travel.KindStandard, PriceID: priceID, PriceCount: 100, Location: location.Location{X: x}}
 	}
 	dp := &datapack.Datapack{
 		NPCs: map[int32]datapack.NPC{
@@ -86,10 +89,10 @@ func TestNewTravelMap(t *testing.T) {
 			{Name: "ssq", Event: "ssq_event", Spawns: []datapack.Spawn{{NPCID: 30006, Positions: pos(40)}}},
 			{Name: "town2", Spawns: []datapack.Spawn{{NPCID: 30059, Positions: pos(50)}}},
 		}},
-		Teleports: map[int32][]datapack.Teleport{
-			30006: {std(100, 57), {Kind: "CHF_LEVEL_1", PriceID: 57, X: 200}, std(300, 5575), std(400, 57)},
-			30059: {{Kind: "NOBLE_HUNTING_ZONE_PASS", PriceID: 6651, X: 1}}, // nothing standard
-			31000: {std(500, 57)},                                           // not a gatekeeper
+		Teleports: travel.TeleportTable{
+			30006: {std(100, 57), {Kind: travel.KindClanHallFunctionLevel1, PriceID: 57, Location: location.Location{X: 200}}, std(300, 5575), std(400, 57)},
+			30059: {{Kind: travel.KindNobleHuntingZonePass, PriceID: 6651, Location: location.Location{X: 1}}}, // nothing standard
+			31000: {std(500, 57)},                                                                              // not a gatekeeper
 		},
 		Prices: map[int32]int32{1867: 10},
 	}
