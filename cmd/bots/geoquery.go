@@ -46,9 +46,10 @@ func writeGeoquery(geodataDir, geoengine, cachePath, out string, seed uint64, n 
 	if len(settings.Regions) == 0 {
 		return fmt.Errorf("%s lists no regions", geoengine)
 	}
-	// The engine runs on its default options, as geoprobe's does: geoprobe
-	// takes the region format from -config but never its engine options.
-	c, err := geodata.Open(geodataDir, settings.GeoType, settings.Regions, cachePath)
+	// The engine takes the file's options, as the game server does. geoprobe
+	// still runs on the defaults (fatal10110/acis_golang#5747), so with any
+	// other MaxObstacleHeight its los answers can differ from these.
+	c, err := geodata.Open(geodataDir, settings.GeoType, settings.Regions, cachePath, settings.Options)
 	if err != nil {
 		return err
 	}

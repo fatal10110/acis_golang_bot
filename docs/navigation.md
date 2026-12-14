@@ -1551,6 +1551,9 @@ geodata is committed here, and CI never sees it.**
     <datapack>/data/geodata` runs from the server checkout without editing it, and must report
     full agreement. This is the server's own tool: it decodes every region onto its heap (several
     GB), on the owner's machine and only for this check, never in the bot's runtime.
+    `geoprobe` runs on the default engine options whatever `-config` says
+    (fatal10110/acis_golang#5747), while `geoquery` takes the file's: with a `MaxObstacleHeight`
+    other than the default 32, `los` rows can disagree for that reason alone.
   - Doors and the step chain are not covered by `geoprobe`. A live e2e scenario covers both: it
     walks segments along walls, ledges and stairs, and compares every blocked stop with what
     `WalkSteps` predicts for the tick timings seen. A server issue asks `geoprobe` for a walk

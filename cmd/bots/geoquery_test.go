@@ -74,6 +74,55 @@ func TestGeoqueryWritesTheParityFile(t *testing.T) {
 	}
 }
 
+// TestGeoqueryFollowsTheEngineOptions runs bots geoquery over one cache with
+// the shipped MaxObstacleHeight and with one that clears the fixture walls:
+// the same queries are asked, and only los answers change, from blocked to
+// seen.
+func TestGeoqueryFollowsTheEngineOptions(t *testing.T) {
+	dir := t.TempDir()
+	if _, err := geotest.Scenes().WriteL2OFF(dir); err != nil {
+		t.Fatal(err)
+	}
+	shipped := writeProps(t, "GeoDataType = L2OFF\n20_18 =\n")
+	tall := writeProps(t, "GeoDataType = L2OFF\nMaxObstacleHeight = 1000\n20_18 =\n")
+	cache := filepath.Join(dir, "geodata.cache")
+	var stdout, stderr bytes.Buffer
+	if code := run(context.Background(), []string{"geopack", "-geodata", dir, "-geoengine", shipped, "-out", cache}, &stdout, &stderr); code != 0 {
+		t.Fatalf("geopack exit %d, stderr %q", code, stderr.String())
+	}
+	query := func(props string) []string {
+		t.Helper()
+		out := filepath.Join(t.TempDir(), "geoquery.dump")
+		args := []string{"geoquery", "-geodata", dir, "-geoengine", props, "-geodata-cache", cache, "-out", out, "-seed", "3", "-n", "16"}
+		if code := run(context.Background(), args, &stdout, &stderr); code != 0 {
+			t.Fatalf("geoquery exit %d, stderr %q", code, stderr.String())
+		}
+		b, err := os.ReadFile(out)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return strings.Split(string(b), "\n")
+	}
+	low, high := query(shipped), query(tall)
+	if len(low) != len(high) {
+		t.Fatalf("%d lines with the shipped options, %d with a taller obstacle height", len(low), len(high))
+	}
+	flipped := 0
+	for i, was := range low {
+		if was == high[i] {
+			continue
+		}
+		id, blocked := strings.CutSuffix(was, "\tresult=false")
+		if !blocked || !strings.HasPrefix(id, "los:") || high[i] != id+"\tresult=true" {
+			t.Fatalf("answer %q became %q, want only blocked los queries to become seen", was, high[i])
+		}
+		flipped++
+	}
+	if flipped == 0 {
+		t.Error("no los answer followed MaxObstacleHeight")
+	}
+}
+
 func TestGeoqueryRejectsBadInput(t *testing.T) {
 	dir := t.TempDir()
 	if _, err := geotest.Scenes().WriteL2OFF(dir); err != nil {
