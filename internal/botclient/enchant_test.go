@@ -3,7 +3,6 @@ package botclient
 import (
 	"bytes"
 	"os"
-	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -372,12 +371,12 @@ func TestEnchantScrollsShipped(t *testing.T) {
 	if dir == "" {
 		t.Skip("BOT_DATAPACK_XML not set")
 	}
-	tables, err := datapack.LoadItems(filepath.Join(dir, "items"))
+	dp, err := shippedDatapack()
 	if err != nil {
 		t.Fatal(err)
 	}
 	for id, s := range enchantScrolls {
-		e, ok := tables.Etc[id]
+		e, ok := dp.EtcItems[id]
 		grade := "(Grade " + string("?DCBAS"[s.grade]) + ")"
 		if !ok || e.Kind != datapack.EtcEnchantScroll || !strings.HasSuffix(e.Name, grade) ||
 			strings.Contains(e.Name, "Weapon") != s.weapon || strings.HasPrefix(e.Name, "Blessed") != s.blessed {

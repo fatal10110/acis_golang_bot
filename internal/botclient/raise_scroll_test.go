@@ -3,7 +3,6 @@ package botclient
 import (
 	"bytes"
 	"os"
-	"path/filepath"
 	"slices"
 	"testing"
 	"time"
@@ -306,10 +305,11 @@ func TestRaiseShipped(t *testing.T) {
 	if dir == "" {
 		t.Skip("BOT_DATAPACK_XML not set")
 	}
-	skills, err := datapack.LoadSkills(filepath.Join(dir, "skills"))
+	dp, err := shippedDatapack()
 	if err != nil {
 		t.Fatal(err)
 	}
+	skills := dp.Skills
 	for id, want := range map[int32]string{
 		skillResurrection: "CORPSE_PLAYER", skillBlessedResurrection: "CORPSE_PLAYER",
 		skillScrollResurrection: "CORPSE_PLAYER", skillBlessedScrollResurrect: "CORPSE_PLAYER", 1254: "CORPSE_ALLY",

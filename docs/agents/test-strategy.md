@@ -26,6 +26,10 @@ no network, no wall clock, no build tags.
   PR CI sets it to the datapack of the pinned release (`internal/serverpin`), so these tests and
   the generated files they check gate every PR. Locally, set it when the change touches what they
   read, and rewrite a stale generated file with the test's `-update-*` flag.
+  Such a test reads its binary's shared load (`shippedDatapack`, or another value made by
+  `datapacktest.Once`) and never writes it; `datapack.Load` of its own costs tens of seconds under
+  `-race`, so it takes a private copy only when it must write. The package's `TestMain`
+  (`datapacktest.Main`) fails the binary on a write to a shared value.
 - **Fuzz targets** for decoders of server frames: a decoder consumes exactly `len(payload)` and
   a malformed frame is a decode error, never a panic or an allocation without bound. The bot logs
   and skips such a frame in the world, and ends the attempt with `errDecode` before it (D45).

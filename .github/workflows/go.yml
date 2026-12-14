@@ -15,7 +15,7 @@ jobs:
   # database and no server stack. The e2e scenarios are not gated here.
   test:
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
         with:
@@ -86,14 +86,15 @@ jobs:
       # their seed corpus here; fuzzing itself is a local check
       # (docs/agents/verification.md).
       # A package's tests stop at -timeout. internal/botclient holds the
-      # white-box tests, the specs and most datapack tests in one test binary.
-      # It took 426 s here before PR CI had the datapack and 500 s with it,
-      # 676 to 761 s with the server's loaders for items and skills, and more
-      # than 1200 s with them for NPCs and spawns too on a runner about 1.6
-      # times slower (#1261 shortens it). Past 24 minutes, raise -timeout and
-      # the job's timeout-minutes with it.
+      # white-box tests, the specs and most datapack tests in one test binary,
+      # which loads the datapack once (internal/datapack/datapacktest): 40 to
+      # 50 s of its 370 to 442 s here, and internal/datapack's binary takes 47
+      # to 58 s. With every test loading its own they took 1321 s and 306 s.
+      # Runners differ by up to about 1.7 times. Past 12 minutes, look for a
+      # test that loads the datapack itself before raising -timeout and the
+      # job's timeout-minutes with it.
       - name: Test
-        run: .github/scripts/gotest.sh -race -timeout 30m ./...
+        run: .github/scripts/gotest.sh -race -timeout 20m ./...
         env:
           BOT_DATAPACK_XML: ${{ github.workspace }}/.acis-server/aCis_datapack/data/xml
           # It skips without the datapack and it checks the generated skill

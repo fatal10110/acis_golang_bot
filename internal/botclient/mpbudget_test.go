@@ -74,7 +74,7 @@ type budgetData struct {
 
 func loadBudgetData(t *testing.T, dir string) budgetData {
 	t.Helper()
-	dp, err := datapack.Load(dir)
+	dp, err := shippedDatapack()
 	if err != nil {
 		t.Fatal(err)
 	}
