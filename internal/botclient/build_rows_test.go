@@ -7,6 +7,7 @@ import (
 	"slices"
 	"testing"
 
+	sharedxml "github.com/fatal10110/acis_golang/shared/data/xml"
 	"github.com/fatal10110/acis_golang_bot/internal/datapack"
 )
 
@@ -297,7 +298,15 @@ func TestBehaviorRowsShipped(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	npcs, err := datapack.LoadNPCs(filepath.Join(dir, "npcs"))
+	itemTemplates, err := sharedxml.LoadItemTemplates(filepath.Join(dir, "items"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	skillTable, err := sharedxml.LoadSkillDefinitions(filepath.Join(dir, "skills"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	npcs, err := datapack.LoadNPCs(filepath.Join(dir, "npcs"), itemTemplates, skillTable)
 	if err != nil {
 		t.Fatal(err)
 	}

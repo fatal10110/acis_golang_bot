@@ -109,7 +109,7 @@ reviewable diff. No unit test waits on the wall clock; no e2e scenario runs with
   maker rules remove the largest differences (without them 11 templates priced 10000 or more crossed
   `ValueMin` the wrong way); left approximate: unequal totals in `random_spawn`, the even spread
   over linked sets, the 43 default-like types and the `maximumNpcs` caps (read, `Maker.MaximumNPCs`,
-  `datapack/spawnlist.go:31-33`, not applied). `ValueMin` and `CommonSupply` absorb the scale and are persona defaults.
+  `datapack/spawnlist.go` `Maker`, not applied). `ValueMin` and `CommonSupply` absorb the scale and are persona defaults.
 - **Unknown sources:** quest rewards and event drops count as common; price decides.
 - **Haggling text:** misreads are bounded ([whispers](whispers.md)): unclear lines get the price or
   the asks, an offer under half the floor draws no counter, and nothing sells below the floor.

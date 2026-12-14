@@ -29,7 +29,7 @@ func TestLoadSummonTemplates(t *testing.T) {
 </skill>
 </list>`
 	npcs := `<list>
-<npc id="14207" name="Kai the Cat">
+<npc id="14207" pAtk="0" mAtk="0" pDef="0" mDef="0" radius="8" height="20" baseDamageRange="0;0;80;120" name="Kai the Cat">
 	<set name="type" val="Servitor"/>
 	<set name="level" val="42"/>
 	<set name="hp" val="1050.81652"/>
@@ -43,7 +43,7 @@ func TestLoadSummonTemplates(t *testing.T) {
 	<set name="dex" val="30"/>
 	<set name="con" val="43"/>
 </npc>
-<npc id="14220" name="Kai the Cat">
+<npc id="14220" pAtk="0" mAtk="0" pDef="0" mDef="0" radius="8" height="20" baseDamageRange="0;0;80;120" name="Kai the Cat">
 	<set name="type" val="Servitor"/>
 	<set name="level" val="76"/>
 	<set name="hp" val="2719.97952"/>
@@ -67,10 +67,7 @@ func TestLoadSummonTemplates(t *testing.T) {
 		}
 	}
 	sk := loadCleanSkills(t, filepath.Join(root, "skills"))
-	templates, err := LoadNPCs(filepath.Join(root, "npcs"))
-	if err != nil {
-		t.Fatalf("LoadNPCs: %v", err)
-	}
+	templates := loadCleanNPCs(t, filepath.Join(root, "npcs"))
 	for _, tt := range []struct {
 		ref   SkillRef
 		npc   int32
@@ -105,8 +102,15 @@ func TestLoadSummonTemplatesShipped(t *testing.T) {
 	if dir == "" {
 		t.Skip("BOT_DATAPACK_XML not set")
 	}
-	sk := loadCleanSkills(t, filepath.Join(dir, "skills"))
-	templates, err := LoadNPCs(filepath.Join(dir, "npcs"))
+	sk, skillTable, err := loadSkills(filepath.Join(dir, "skills"))
+	if err != nil {
+		t.Fatalf("loadSkills: %v", err)
+	}
+	_, items, err := loadItems(filepath.Join(dir, "items"))
+	if err != nil {
+		t.Fatalf("loadItems: %v", err)
+	}
+	templates, err := LoadNPCs(filepath.Join(dir, "npcs"), items, skillTable)
 	if err != nil {
 		t.Fatalf("LoadNPCs: %v", err)
 	}

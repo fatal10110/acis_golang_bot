@@ -8,12 +8,12 @@
 // no-restart zones (zones/*.xml), class templates (classes/*.xml), multisell lists
 // (multisell/*.xml) and restart points (restartPointAreas.xml).
 //
-// Item templates, armor sets, hennas, skill templates, heal SPS corrections
-// and class templates are read by the server's own loaders (its shared
-// module, shared/data/xml); what bots derive from them is here. The other
-// files follow the server's loaders (acis_golang internal/gameserver/data/xml
-// npc.go, spawnlist.go, economy.go, zone.go, multisell.go and restart.go),
-// reduced to the fields bots use.
+// NPC templates, the spawnlist, item templates, armor sets, hennas, skill
+// templates, heal SPS corrections and class templates are read by the
+// server's own loaders (its shared module, shared/data/xml); what bots derive
+// from them is here. The other files follow the server's loaders (acis_golang
+// internal/gameserver/data/xml economy.go, zone.go, multisell.go and
+// restart.go), reduced to the fields bots use.
 //
 // Load runs once per process. The returned Datapack is never mutated after
 // Load returns, so any number of goroutines may read it without locking.
@@ -92,8 +92,8 @@ type Datapack struct {
 	// Problems is what the server's loaders did not take into their tables
 	// without failing the load: a row left out, an element or attribute they
 	// do not read, in the order reported. Problem.File names the table's
-	// file. It covers the tables read by the shared loaders: items, armor
-	// sets, hennas, skills, heal SPS and classes.
+	// file. It covers the tables read by the shared loaders: NPCs, the
+	// spawnlist, items, armor sets, hennas, skills, heal SPS and classes.
 	Problems []sharedxml.Problem
 	// HTMLDir is the datapack's html directory (data/html, the sibling of
 	// the XML directory), whose pages are read on demand with
@@ -110,14 +110,6 @@ type Datapack struct {
 // reads no html page: HTMLDir names <xmlDir>/../html, where pages are read
 // on demand, and a page missing there links nothing. xmlDir is configuration; the bot ships no datapack of its own.
 func Load(xmlDir string) (*Datapack, error) {
-	npcs, err := LoadNPCs(filepath.Join(xmlDir, "npcs"))
-	if err != nil {
-		return nil, err
-	}
-	spawns, err := LoadSpawnlist(filepath.Join(xmlDir, "spawnlist"))
-	if err != nil {
-		return nil, err
-	}
 	teleports, err := LoadTeleports(filepath.Join(xmlDir, "teleports.xml"))
 	if err != nil {
 		return nil, err
@@ -132,12 +124,23 @@ func Load(xmlDir string) (*Datapack, error) {
 	}
 	var problems []sharedxml.Problem
 	report := sharedxml.OnProblem(func(p sharedxml.Problem) { problems = append(problems, p) })
-	items, err := LoadItems(filepath.Join(xmlDir, "items"), report)
+	// The NPC templates' loader checks their drops and skills against the
+	// server's item and skill tables, so those are read first. Neither is
+	// kept: the views below are what bots read.
+	items, itemTemplates, err := loadItems(filepath.Join(xmlDir, "items"), report)
+	if err != nil {
+		return nil, err
+	}
+	skills, skillTable, err := loadSkills(filepath.Join(xmlDir, "skills"), report)
+	if err != nil {
+		return nil, err
+	}
+	npcs, err := LoadNPCs(filepath.Join(xmlDir, "npcs"), itemTemplates, skillTable, report)
 	if err != nil {
 		return nil, err
 	}
 	armNPCs(npcs, items.Items)
-	skills, err := LoadSkills(filepath.Join(xmlDir, "skills"), report)
+	spawns, err := LoadSpawnlist(filepath.Join(xmlDir, "spawnlist"), report)
 	if err != nil {
 		return nil, err
 	}

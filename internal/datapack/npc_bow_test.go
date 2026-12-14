@@ -44,14 +44,11 @@ func TestArmNPCs(t *testing.T) {
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			dir := t.TempDir()
-			body := `<list><npc id="1" name="x" type="Monster">` + tt.hand + `</npc></list>`
+			body := `<list><npc id="1" name="x" type="Monster"` + requiredStats + `>` + tt.hand + `</npc></list>`
 			if err := os.WriteFile(filepath.Join(dir, "a.xml"), []byte(body), 0o600); err != nil {
 				t.Fatal(err)
 			}
-			npcs, err := LoadNPCs(dir)
-			if err != nil {
-				t.Fatalf("LoadNPCs: %v", err)
-			}
+			npcs := loadCleanNPCs(t, dir)
 			if got := npcs[1].RightHand; got != tt.id {
 				t.Errorf("RightHand = %d, want %d", got, tt.id)
 			}
@@ -69,15 +66,11 @@ func TestArmNPCs(t *testing.T) {
 	}
 }
 
-// TestNPCRightHandOutOfRange checks that an rHand outside the int32 range
-// fails the load instead of wrapping to another item id.
+// TestNPCRightHandOutOfRange checks that an rHand no item id can hold
+// leaves the NPC unarmed instead of wrapping to another item's id.
 func TestNPCRightHandOutOfRange(t *testing.T) {
-	dir := t.TempDir()
-	body := `<list><npc id="1" name="x" type="Monster"><set name="rHand" val="4294967310"/></npc></list>`
-	if err := os.WriteFile(filepath.Join(dir, "a.xml"), []byte(body), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := LoadNPCs(dir); err == nil {
-		t.Fatal("LoadNPCs accepted an rHand outside the int32 range")
+	dir := writeXMLFile(t, "a.xml", `<list><npc id="1" name="x" type="Monster"`+requiredStats+`><set name="rHand" val="4294967310"/></npc></list>`)
+	if got := loadCleanNPCs(t, dir)[1].RightHand; got != 0 {
+		t.Errorf("RightHand = %d, want 0", got)
 	}
 }

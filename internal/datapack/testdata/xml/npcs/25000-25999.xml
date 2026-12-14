@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <list>
-	<npc id="25001" name="Greyclaw Kutus" title="" alias="">
+	<npc id="25001" pAtk="0" mAtk="0" pDef="0" mDef="0" radius="8" height="20" baseDamageRange="0;0;80;120" name="Greyclaw Kutus" title="" alias="">
 		<set name="type" val="RaidBoss"/>
 		<set name="level" val="23"/>
 		<set name="aggroRange" val="300"/>

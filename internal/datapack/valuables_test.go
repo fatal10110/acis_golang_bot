@@ -6,10 +6,10 @@ import (
 	"reflect"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/fatal10110/acis_golang/shared/model/actor/player"
 	"github.com/fatal10110/acis_golang/shared/model/location"
+	"github.com/fatal10110/acis_golang/shared/model/spawn"
 )
 
 // writeXMLFile writes body to a fresh temp dir as name and returns the dir.
@@ -20,159 +20,6 @@ func writeXMLFile(t *testing.T, name, body string) string {
 		t.Fatal(err)
 	}
 	return dir
-}
-
-func TestLoadNPCDropsAndPrivates(t *testing.T) {
-	dir := writeXMLFile(t, "a.xml", `<list>
-	<npc id="21544" name="Judge of Splendor" type="Monster">
-		<drops>
-			<category type="DROP" chance="70.5">
-				<drop itemid="57" min="10" max="20" chance="60"/>
-				<drop itemid="0x10" min="1" max="1" chance="40.25"/>
-			</category>
-			<category type="SPOIL">
-				<drop itemid="1864" min="1" max="3" chance="100"/>
-			</category>
-		</drops>
-		<drops>
-			<category type="HERB" chance="1"><drop itemid="8600" min="1" max="1" chance="100"/></category>
-			<category type="CURRENCY" chance="2"/>
-		</drops>
-		<privates>
-			<private id="21546" weight="2" respawn="100sec"/>
-			<private id="21547" weight="1" respawn="no"/>
-		</privates>
-	</npc>
-	<npc id="1" name="Plain" type="Monster"/>
-</list>`)
-	got, err := LoadNPCs(dir)
-	if err != nil {
-		t.Fatalf("LoadNPCs: %v", err)
-	}
-	wantDrops := []DropCategory{
-		{Kind: DropKindDrop, Chance: 70.5, Drops: []Drop{
-			{ItemID: 57, Min: 10, Max: 20, Chance: 60},
-			{ItemID: 16, Min: 1, Max: 1, Chance: 40.25},
-		}},
-		{Kind: DropKindSpoil, Chance: 100, Drops: []Drop{{ItemID: 1864, Min: 1, Max: 3, Chance: 100}}},
-		{Kind: DropKindHerb, Chance: 1, Drops: []Drop{{ItemID: 8600, Min: 1, Max: 1, Chance: 100}}},
-		{Kind: DropKindCurrency, Chance: 2, Drops: []Drop{}},
-	}
-	wantPrivates := []Private{
-		{NPCID: 21546, Weight: 2, Respawn: 100 * time.Second},
-		{NPCID: 21547, Weight: 1, Respawn: NoRespawn},
-	}
-	if npc := got[21544]; !reflect.DeepEqual(npc.Drops, wantDrops) || !reflect.DeepEqual(npc.Privates, wantPrivates) {
-		t.Errorf("drops = %+v, privates = %+v; want %+v, %+v", npc.Drops, npc.Privates, wantDrops, wantPrivates)
-	}
-	if npc := got[1]; npc.Drops != nil || npc.Privates != nil {
-		t.Errorf("plain npc drops = %+v, privates = %+v; want nil", npc.Drops, npc.Privates)
-	}
-}
-
-func TestLoadNPCDropsRejects(t *testing.T) {
-	tests := []struct {
-		name, body, want string
-	}{
-		{"category type missing", `<drops><category><drop itemid="1" min="1" max="1" chance="1"/></category></drops>`, `"type"`},
-		{"category type unknown", `<drops><category type="QUEST"/></drops>`, `unknown drop kind "QUEST"`},
-		{"category chance", `<drops><category type="DROP" chance="x"/></drops>`, `"chance"`},
-		{"drop itemid", `<drops><category type="DROP"><drop min="1" max="1" chance="1"/></category></drops>`, `"itemid"`},
-		{"drop min", `<drops><category type="DROP"><drop itemid="1" min="a" max="1" chance="1"/></category></drops>`, `"min"`},
-		{"drop max", `<drops><category type="DROP"><drop itemid="1" min="1" max="1.5" chance="1"/></category></drops>`, `"max"`},
-		{"drop chance missing", `<drops><category type="DROP"><drop itemid="1" min="1" max="1"/></category></drops>`, `"chance"`},
-		{"drop chance mangled", `<drops><category type="DROP"><drop itemid="1" min="1" max="1" chance="5%"/></category></drops>`, `"chance"`},
-		{"private id", `<privates><private weight="1" respawn="1sec"/></privates>`, `"id"`},
-		{"private weight", `<privates><private id="2" weight="x" respawn="1sec"/></privates>`, `"weight"`},
-		{"private respawn missing", `<privates><private id="2" weight="1"/></privates>`, `"respawn"`},
-		{"private respawn mangled", `<privates><private id="2" weight="1" respawn="xsec"/></privates>`, `"respawn"`},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			dir := writeXMLFile(t, "a.xml", `<list><npc id="7" name="x" type="Monster">`+tt.body+`</npc></list>`)
-			_, err := LoadNPCs(dir)
-			if err == nil || !strings.Contains(err.Error(), tt.want) || !strings.Contains(err.Error(), "npc 7") {
-				t.Fatalf("LoadNPCs err = %v, want one naming npc 7 and %s", err, tt.want)
-			}
-		})
-	}
-}
-
-func TestLoadSpawnlistMakerAIAndPrivates(t *testing.T) {
-	dir := writeXMLFile(t, "a.xml", `<list>
-	<npcmaker name="event_maker" maximumNpcs="2" spawnTime="siege_warfare_start(8)">
-		<ai type="first_type"><set name="EventName" val="old"/></ai>
-		<ai type="event_maker">
-			<set name="EventName" val="extra_mob"/>
-			<set name="IsNight" val="1"/>
-			<set name="on_start_spawn" val="0"/>
-			<set name="maker_name1" val="@linked_a"/>
-			<set name="maker_name2" val="linked_b"/>
-			<set name="maker_name3" val="linked_c"/>
-			<set name="maker_cnt" val="3"/>
-			<set name="Seal" val="@SEAL_REVELATION"/>
-		</ai>
-		<npc id="21544" total="2" respawn="100sec">
-			<privates><private id="21546" weight="2" respawn="0sec"/></privates>
-			<privates><private id="21547" weight="1"/></privates>
-			<ai><set name="EventName" val="ignored"/></ai>
-		</npc>
-		<npc id="20001" total="1" respawn="no"/>
-	</npcmaker>
-	<npcmaker name="attr_maker" maximumNpcs="1" maker="default_use_db_maker">
-		<ai><set name="Seal" val="x"/></ai>
-	</npcmaker>
-	<npcmaker name="plain" maximumNpcs="1"/>
-</list>`)
-	sl, err := LoadSpawnlist(dir)
-	if err != nil {
-		t.Fatalf("LoadSpawnlist: %v", err)
-	}
-	want := []*Maker{
-		{
-			Name: "event_maker", MaximumNPCs: 2, SpawnTime: "siege_warfare_start(8)", AIType: "event_maker",
-			Params: map[string]string{
-				"EventName": "extra_mob", "IsNight": "1", "on_start_spawn": "0",
-				"maker_name1": "linked_a", "maker_name2": "linked_b", "maker_name3": "linked_c", "maker_cnt": "3",
-			},
-			Spawns: []Spawn{
-				{NPCID: 21544, Total: 2, Respawn: 100 * time.Second, Privates: []Private{
-					{NPCID: 21546, Weight: 2}, {NPCID: 21547, Weight: 1},
-				}},
-				{NPCID: 20001, Total: 1, Respawn: NoRespawn},
-			},
-		},
-		{Name: "attr_maker", MaximumNPCs: 1, AIType: "default_use_db_maker", Spawns: []Spawn{}},
-		{Name: "plain", MaximumNPCs: 1, Spawns: []Spawn{}},
-	}
-	if len(sl.Makers) != len(want) {
-		t.Fatalf("got %d makers, want %d", len(sl.Makers), len(want))
-	}
-	for i := range want {
-		if !reflect.DeepEqual(sl.Makers[i], want[i]) {
-			t.Errorf("Makers[%d] = %+v, want %+v", i, sl.Makers[i], want[i])
-		}
-	}
-}
-
-func TestLoadSpawnlistPrivateRejects(t *testing.T) {
-	tests := []struct {
-		name, private, want string
-	}{
-		{"id", `<private weight="1"/>`, `"id"`},
-		{"weight", `<private id="1"/>`, `"weight"`},
-		{"respawn", `<private id="1" weight="1" respawn="5xsec"/>`, `"respawn"`},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			dir := writeXMLFile(t, "a.xml", `<list><npcmaker name="m" maximumNpcs="1"><npc id="3" total="1"><privates>`+
-				tt.private+`</privates></npc></npcmaker></list>`)
-			_, err := LoadSpawnlist(dir)
-			if err == nil || !strings.Contains(err.Error(), tt.want) {
-				t.Fatalf("LoadSpawnlist err = %v, want one naming %s", err, tt.want)
-			}
-		})
-	}
 }
 
 func TestLoadMultisells(t *testing.T) {
@@ -348,7 +195,7 @@ func TestLoadShippedValuables(t *testing.T) {
 		if m.AIType != "" {
 			aiTypes++
 		}
-		if m.SpawnTime != "" {
+		if m.SpawnTime.Kind != spawn.SpawnTimeNone {
 			spawnTimes++
 		}
 		params += len(m.Params)

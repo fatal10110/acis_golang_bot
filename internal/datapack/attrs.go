@@ -6,8 +6,12 @@ import (
 	"fmt"
 	"strconv"
 	"strings"
-	"time"
 )
+
+// attrsElement is an element read only for its attributes.
+type attrsElement struct {
+	Attrs []xml.Attr `xml:",any,attr"`
+}
 
 // setElement is one <set name="..." val="..."/> element.
 type setElement struct {
@@ -153,70 +157,6 @@ func (r *attrReader) literal(key string) int32 {
 	return n
 }
 
-// floatDefault returns the decimal value at key, or def when it is absent.
-func (r *attrReader) floatDefault(key string, def float64) float64 {
-	if r.err != nil {
-		return def
-	}
-	raw, ok := r.vals[key]
-	if !ok {
-		return def
-	}
-	f, err := strconv.ParseFloat(raw, 64)
-	if err != nil {
-		r.fail(key, err)
-		return def
-	}
-	return f
-}
-
-// float returns the required decimal value at key.
-func (r *attrReader) float(key string) float64 {
-	if r.err != nil {
-		return 0
-	}
-	if _, ok := r.vals[key]; !ok {
-		r.fail(key, errMissing)
-		return 0
-	}
-	return r.floatDefault(key, 0)
-}
-
-// ints returns the required value at key split on ";", each part a
-// base-10 integer, as the server's intArray reads it (data/xml/files.go
-// parseInts): an empty part fails.
-func (r *attrReader) ints(key string) []int32 {
-	raw := r.str(key)
-	if r.err != nil {
-		return nil
-	}
-	parts := strings.Split(raw, ";")
-	out := make([]int32, len(parts))
-	for i, p := range parts {
-		n, err := strconv.ParseInt(p, 10, 32)
-		if err != nil {
-			r.fail(key, err)
-			return nil
-		}
-		out[i] = int32(n)
-	}
-	return out
-}
-
-// duration returns the game duration at key (see parseGameDuration), or 0
-// when it is absent or empty.
-func (r *attrReader) duration(key string) time.Duration {
-	raw := r.strDefault(key, "")
-	if r.err != nil || raw == "" {
-		return 0
-	}
-	d, err := parseGameDuration(raw)
-	if err != nil {
-		r.fail(key, err)
-	}
-	return d
-}
-
 var errMissing = errors.New("required")
 
 // decodeInt32 parses an integer literal the way the server's data loader
@@ -257,38 +197,4 @@ func decodeInt32(s string) (int32, error) {
 		return 0, fmt.Errorf("%q: integer literal out of int32 range", s)
 	}
 	return int32(n), nil
-}
-
-// NoRespawn is the Spawn.Respawn value of respawn="no": the NPC never
-// respawns once killed.
-const NoRespawn = -time.Second
-
-// parseGameDuration parses a data-file duration the way the server does
-// (acis_golang internal/commons/gameduration.go ParseGameDuration): a decimal
-// number followed by "hour", "min" or "sec", or "no" (any case) for
-// NoRespawn. A string with none of those suffixes is 0, not an error.
-func parseGameDuration(s string) (time.Duration, error) {
-	if strings.EqualFold(s, "no") {
-		return NoRespawn, nil
-	}
-	units := []struct {
-		suffix string
-		unit   time.Duration
-	}{
-		{"hour", time.Hour},
-		{"min", time.Minute},
-		{"sec", time.Second},
-	}
-	for _, u := range units {
-		n, ok := strings.CutSuffix(s, u.suffix)
-		if !ok {
-			continue
-		}
-		v, err := strconv.Atoi(n)
-		if err != nil {
-			return 0, fmt.Errorf("game duration %q: %w", s, err)
-		}
-		return time.Duration(v) * u.unit, nil
-	}
-	return 0, nil
 }

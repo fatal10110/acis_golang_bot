@@ -177,7 +177,7 @@ func supplyPerHour(dp *datapack.Datapack, cfg SupplyConfig) map[int32]float64 {
 			}
 			for _, pr := range privates {
 				c := cycle
-				if own := pr.Respawn + cfg.KillFloor; pr.Respawn > 0 && own < c {
+				if own := pr.RespawnDelay + cfg.KillFloor; pr.RespawnDelay > 0 && own < c {
 					c = own
 				}
 				// The server places one private per row; the row's weight
@@ -231,7 +231,7 @@ func makerShare(mk *datapack.Maker, byName map[string]*datapack.Maker, linked ma
 	if mk.AIType == makerNoOnStart {
 		return 0
 	}
-	if ev == "" && (mk.SpawnTime != "" || offAtStart(mk) && !linked[mk.Name]) {
+	if ev == "" && (mk.Timed() || offAtStart(mk) && !linked[mk.Name]) {
 		return 0
 	}
 	switch mk.AIType {
@@ -286,7 +286,7 @@ func offAtStart(mk *datapack.Maker) bool {
 // Maker.OnStart (model/spawn/group.go): no event attribute, no spawn time
 // and on_start_spawn not 0.
 func startsAtBoot(mk *datapack.Maker) bool {
-	return mk != nil && mk.Event == "" && mk.SpawnTime == "" && !offAtStart(mk)
+	return mk != nil && mk.Event == "" && !mk.Timed() && !offAtStart(mk)
 }
 
 // entryCycle is how long one NPC of entry sp of mk takes to come back once

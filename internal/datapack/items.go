@@ -186,9 +186,16 @@ type ItemTables struct {
 // a sharedxml.OnProblem in opts. An id declared twice keeps its last
 // declaration.
 func LoadItems(dir string, opts ...sharedxml.Option) (ItemTables, error) {
+	t, _, err := loadItems(dir, opts...)
+	return t, err
+}
+
+// loadItems is LoadItems that also returns the server's template table, which
+// the NPC templates' loader checks their drops against.
+func loadItems(dir string, opts ...sharedxml.Option) (ItemTables, *item.Table, error) {
 	templates, err := sharedxml.LoadItemTemplates(dir, opts...)
 	if err != nil {
-		return ItemTables{}, fmt.Errorf("datapack: %w", err)
+		return ItemTables{}, nil, fmt.Errorf("datapack: %w", err)
 	}
 	t := ItemTables{
 		Items: make(map[int32]Item), Etc: make(map[int32]EtcItem),
@@ -198,7 +205,7 @@ func LoadItems(dir string, opts ...sharedxml.Option) (ItemTables, error) {
 	for _, tpl := range templates.All() {
 		t.add(tpl)
 	}
-	return t, nil
+	return t, templates, nil
 }
 
 // add files what bots derive from tpl into t's tables. A template is priced,

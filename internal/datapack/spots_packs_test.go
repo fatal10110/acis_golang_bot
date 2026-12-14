@@ -1,9 +1,7 @@
 package datapack
 
 import (
-	"encoding/xml"
 	"reflect"
-	"strings"
 	"testing"
 )
 
@@ -93,51 +91,6 @@ func TestTerritoryArea(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			if got := (&Territory{Nodes: tt.nodes}).area(); got != tt.want {
 				t.Fatalf("area = %v, want %v", got, tt.want)
-			}
-		})
-	}
-}
-
-// TestNPCClanAndSpeed checks the run speed and clan call range buildNPC
-// reads: clanRange only with a clan, where the server requires it
-// (data/xml/npc.go), and a mangled value failing the template.
-func TestNPCClanAndSpeed(t *testing.T) {
-	tests := []struct {
-		name      string
-		sets      string
-		wantRun   float64
-		wantRange int
-		wantErr   string
-	}{
-		{name: "clan and speed", sets: `runSpd=108.9 clan=orc_clan clanRange=300`, wantRun: 108.9, wantRange: 300},
-		{name: "no clan: its range is not read", sets: `runSpd=118.8 clanRange=300`, wantRun: 118.8},
-		{name: "neither", sets: ``},
-		{name: "clan without a range", sets: `clan=orc_clan`, wantErr: "clanRange"},
-		{name: "mangled speed", sets: `runSpd=fast`, wantErr: "runSpd"},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			el := npcElement{Attrs: []xml.Attr{
-				{Name: xml.Name{Local: "id"}, Value: "20093"},
-				{Name: xml.Name{Local: "name"}, Value: "Orc"},
-				{Name: xml.Name{Local: "type"}, Value: "Monster"},
-			}}
-			for _, kv := range strings.Fields(tt.sets) {
-				k, v, _ := strings.Cut(kv, "=")
-				el.Sets = append(el.Sets, setElement{Name: k, Val: v})
-			}
-			npc, err := buildNPC(el)
-			if tt.wantErr != "" {
-				if err == nil || !strings.Contains(err.Error(), tt.wantErr) {
-					t.Fatalf("buildNPC error = %v, want one naming %s", err, tt.wantErr)
-				}
-				return
-			}
-			if err != nil {
-				t.Fatalf("buildNPC: %v", err)
-			}
-			if npc.RunSpeed != tt.wantRun || npc.ClanRange != tt.wantRange {
-				t.Fatalf("RunSpeed, ClanRange = %v, %d, want %v, %d", npc.RunSpeed, npc.ClanRange, tt.wantRun, tt.wantRange)
 			}
 		})
 	}

@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <list>
 	<!-- Aggressive monster: nested <ai> sets are not template fields; <drops> are read as drops. -->
-	<npc id="20001" name="Gremlin" title="" alias="gremlin">
+	<npc id="20001" pAtk="0" mAtk="0" pDef="0" mDef="0" radius="8" height="20" baseDamageRange="0;0;80;120" name="Gremlin" title="" alias="gremlin">
 		<set name="type" val="Monster"/>
 		<set name="level" val="1"/>
 		<set name="radius" val="10.0"/>
@@ -26,12 +26,12 @@
 		</drops>
 	</npc>
 	<!-- Passive monster: aggroRange absent reads as 0. -->
-	<npc id="20002" name="Rabbit" title="" alias="rabbit">
+	<npc id="20002" pAtk="0" mAtk="0" pDef="0" mDef="0" radius="8" height="20" baseDamageRange="0;0;80;120" name="Rabbit" title="" alias="rabbit">
 		<set name="type" val="Monster"/>
 		<set name="level" val="3"/>
 	</npc>
 	<!-- A <set name="name"> overrides the attribute; absent level reads as 1. -->
-	<npc id="0x4E85" name="Attribute Name" title="" alias="">
+	<npc id="0x4E85" pAtk="0" mAtk="0" pDef="0" mDef="0" radius="8" height="20" baseDamageRange="0;0;80;120" name="Attribute Name" title="" alias="">
 		<set name="type" val="Folk"/>
 		<set name="name" val="Set Name"/>
 	</npc>

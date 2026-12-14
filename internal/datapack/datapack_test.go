@@ -29,11 +29,11 @@ func TestLoadSamples(t *testing.T) {
 			CorpseTime: corpseDefault,
 			Drops:      []DropCategory{{Kind: DropKindDrop, Chance: 50, Drops: []Drop{{ItemID: 57, Min: 1, Max: 2, Chance: 70}}}},
 		},
-		20002: {ID: 20002, Name: "Rabbit", Alias: "rabbit", Type: "Monster", Level: 3, Combat: combatDefaults, CorpseTime: corpseDefault},
-		20101: {ID: 20101, Name: "Set Name", Type: "Folk", Level: 1, Combat: combatDefaults, CorpseTime: corpseDefault},
-		25001: {ID: 25001, Name: "Greyclaw Kutus", Type: "RaidBoss", Level: 23, AggroRange: 300, Combat: combatDefaults, CorpseTime: corpseDefault},
+		20002: {ID: 20002, Name: "Rabbit", Alias: "rabbit", Type: "Monster", Level: 3, RunSpeed: 1, Combat: combatDefaults, CorpseTime: corpseDefault},
+		20101: {ID: 20101, Name: "Set Name", Type: "Folk", Level: 1, RunSpeed: 1, Combat: combatDefaults, CorpseTime: corpseDefault},
+		25001: {ID: 25001, Name: "Greyclaw Kutus", Type: "RaidBoss", Level: 23, AggroRange: 300, RunSpeed: 1, Combat: combatDefaults, CorpseTime: corpseDefault},
 		30010: {
-			ID: 30010, Name: "Auron", Alias: "auron", Type: "Trainer", Level: 70,
+			ID: 30010, Name: "Auron", Alias: "auron", Type: "Trainer", Level: 70, RunSpeed: 1,
 			Combat:     Combat{MAtk: 430, MDef: 350, AtkSpd: 300, Crit: 4, STR: 40, CON: 21, DEX: 30, INT: 21, WIT: 20, MEN: 10},
 			CorpseTime: 10 * time.Second,
 			TeachTo:    []int32{0, 1, 2, 3, 4, 5, 6, 7, 8, 9},
@@ -55,14 +55,6 @@ func TestLoadSamples(t *testing.T) {
 	ban := &Territory{
 		Name: "gludio02_1922_05b", MinZ: -3500, MaxZ: -3000,
 		Nodes: []Point{{-10, -10}, {10, -10}, {0, 10}},
-	}
-	dup := &Territory{
-		Name: "GLUDIO02_1922_10", MinZ: 0, MaxZ: 10,
-		Nodes: []Point{{0, 0}, {1, 0}, {0, 1}},
-	}
-	wantTerritories := []*Territory{ssq, gludio, ban, dup}
-	if !reflect.DeepEqual(sl.Territories, wantTerritories) {
-		t.Errorf("Territories = %+v, want %+v", sl.Territories, wantTerritories)
 	}
 
 	wantMakers := []*Maker{
@@ -94,7 +86,6 @@ func TestLoadSamples(t *testing.T) {
 				Positions: []Position{{X: 214880, Y: -116144, Z: -1644}},
 			}},
 		},
-		{Name: "partly_missing", MaximumNPCs: 2, Spawns: []Spawn{}},
 	}
 	if len(sl.Makers) != len(wantMakers) {
 		t.Fatalf("got %d makers, want %d", len(sl.Makers), len(wantMakers))
@@ -104,110 +95,35 @@ func TestLoadSamples(t *testing.T) {
 			t.Errorf("Makers[%d] = %+v, want %+v", i, sl.Makers[i], want)
 		}
 	}
-
-	file := filepath.Join("testdata", "xml", "spawnlist", "19_22.xml")
-	wantWarnings := []string{
-		file + `: skipping territory "two_nodes": needs at least 3 nodes`,
-		file + `: skipping territory "inverted_z": maxZ must be >= minZ`,
-		`maker "fixed_npc": territory "two_nodes" does not exist`,
-		`maker "partly_missing": territory "nowhere" does not exist`,
-		`maker "partly_missing": territory "nowhere_b" does not exist`,
-	}
-	if !reflect.DeepEqual(sl.Warnings, wantWarnings) {
-		t.Errorf("Warnings = %q, want %q", sl.Warnings, wantWarnings)
-	}
 }
 
+// TestLoadDirErrors checks that a directory of the server's loaders that is
+// missing its files, or holds a file that is not well-formed, fails Load.
 func TestLoadDirErrors(t *testing.T) {
 	tests := []struct {
-		name    string
-		files   map[string]string
-		wantErr string
+		name, remove, write, body, wantErr string
 	}{
-		{
-			name:    "no npc files",
-			files:   map[string]string{"spawnlist/a.xml": "<list/>"},
-			wantErr: "no npc files",
-		},
-		{
-			name:    "no spawnlist files",
-			files:   map[string]string{"npcs/a.xml": "<list/>"},
-			wantErr: "no spawnlist files",
-		},
-		{
-			name:    "malformed npc file",
-			files:   map[string]string{"npcs/a.xml": "<list><npc>", "spawnlist/a.xml": "<list/>"},
-			wantErr: "decode",
-		},
-		{
-			name:    "malformed spawnlist file",
-			files:   map[string]string{"npcs/a.xml": "<list/>", "spawnlist/a.xml": "<list><territory"},
-			wantErr: "decode",
-		},
+		{name: "no npc files", remove: "npcs", wantErr: "no npc template files"},
+		{name: "no spawnlist files", remove: "spawnlist", wantErr: "no spawnlist files"},
+		{name: "malformed npc file", write: "npcs/a.xml", body: "<list><npc>", wantErr: "npcs/a.xml"},
+		{name: "malformed spawnlist file", write: "spawnlist/a.xml", body: "<list><territory", wantErr: "spawnlist/a.xml"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			dir := t.TempDir()
-			for _, sub := range []string{"npcs", "spawnlist"} {
-				if err := os.Mkdir(filepath.Join(dir, sub), 0o755); err != nil {
+			dir := testdataCopy(t)
+			if tt.remove != "" {
+				if err := os.RemoveAll(filepath.Join(dir, tt.remove)); err != nil {
 					t.Fatal(err)
 				}
 			}
-			for name, body := range tt.files {
-				if err := os.WriteFile(filepath.Join(dir, name), []byte(body), 0o644); err != nil {
+			if tt.write != "" {
+				if err := os.WriteFile(filepath.Join(dir, tt.write), []byte(tt.body), 0o600); err != nil {
 					t.Fatal(err)
 				}
 			}
 			_, err := Load(dir)
 			if err == nil || !strings.Contains(err.Error(), tt.wantErr) {
 				t.Fatalf("Load error = %v, want it to contain %q", err, tt.wantErr)
-			}
-		})
-	}
-}
-
-// TestLoadNPCsLastDeclarationWins checks that a duplicated id keeps its last
-// declaration, within a file and across sorted files, as the server's
-// template table does.
-func TestLoadNPCsLastDeclarationWins(t *testing.T) {
-	tests := []struct {
-		name  string
-		files map[string]string
-		want  map[int32]NPC
-	}{
-		{
-			name: "within one file",
-			files: map[string]string{
-				"a.xml": `<list><npc id="1" name="first" type="Monster"/><npc id="1" name="second" type="Folk"/></list>`,
-			},
-			want: map[int32]NPC{1: {ID: 1, Name: "second", Type: "Folk", Level: 1, Combat: combatDefaults, CorpseTime: corpseDefault}},
-		},
-		{
-			name: "across files",
-			files: map[string]string{
-				"b.xml": `<list><npc id="1" name="later" type="Folk"/><npc id="2" name="other" type="Monster"/></list>`,
-				"a.xml": `<list><npc id="1" name="earlier" type="Monster"/></list>`,
-			},
-			want: map[int32]NPC{
-				1: {ID: 1, Name: "later", Type: "Folk", Level: 1, Combat: combatDefaults, CorpseTime: corpseDefault},
-				2: {ID: 2, Name: "other", Type: "Monster", Level: 1, Combat: combatDefaults, CorpseTime: corpseDefault},
-			},
-		},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			dir := t.TempDir()
-			for name, body := range tt.files {
-				if err := os.WriteFile(filepath.Join(dir, name), []byte(body), 0o644); err != nil {
-					t.Fatal(err)
-				}
-			}
-			got, err := LoadNPCs(dir)
-			if err != nil {
-				t.Fatalf("LoadNPCs: %v", err)
-			}
-			if !reflect.DeepEqual(got, tt.want) {
-				t.Errorf("LoadNPCs = %+v, want %+v", got, tt.want)
 			}
 		})
 	}
@@ -234,12 +150,11 @@ func TestLoadShippedDatapack(t *testing.T) {
 	for _, m := range dp.Spawnlist.Makers {
 		spawns += len(m.Spawns)
 	}
-	t.Logf("npcs=%d territories=%d makers=%d spawns=%d warnings=%d",
-		len(dp.NPCs), len(dp.Spawnlist.Territories), len(dp.Spawnlist.Makers), spawns, len(dp.Spawnlist.Warnings))
-	for _, w := range dp.Spawnlist.Warnings {
-		t.Logf("warning: %s", w)
+	t.Logf("npcs=%d makers=%d spawns=%d problems=%d", len(dp.NPCs), len(dp.Spawnlist.Makers), spawns, len(dp.Problems))
+	for _, p := range dp.Problems {
+		t.Logf("problem: %s", p)
 	}
-	if len(dp.NPCs) == 0 || len(dp.Spawnlist.Territories) == 0 || len(dp.Spawnlist.Makers) == 0 || spawns == 0 {
+	if len(dp.NPCs) == 0 || len(dp.Spawnlist.Makers) == 0 || spawns == 0 {
 		t.Fatal("shipped datapack loaded empty")
 	}
 }

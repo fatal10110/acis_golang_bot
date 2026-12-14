@@ -15,11 +15,11 @@ import (
 const (
 	spotsNPCs = `<?xml version="1.0" encoding="utf-8"?>
 <list>
-	<npc id="20002" name="Rabbit" title="" alias="rabbit">
+	<npc id="20002" pAtk="0" mAtk="0" pDef="0" mDef="0" radius="8" height="20" baseDamageRange="0;0;80;120" name="Rabbit" title="" alias="rabbit">
 		<set name="type" val="Monster"/>
 		<set name="level" val="3"/>
 	</npc>
-	<npc id="30006" name="Roxxy" title="Gatekeeper" alias="rapunzel">
+	<npc id="30006" pAtk="0" mAtk="0" pDef="0" mDef="0" radius="8" height="20" baseDamageRange="0;0;80;120" name="Roxxy" title="Gatekeeper" alias="rapunzel">
 		<set name="type" val="Gatekeeper"/>
 		<set name="level" val="70"/>
 	</npc>
