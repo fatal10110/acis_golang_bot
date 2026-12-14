@@ -9,6 +9,7 @@ import (
 
 	"github.com/fatal10110/acis_golang/shared/model/actor/player"
 	"github.com/fatal10110/acis_golang/shared/model/location"
+	"github.com/fatal10110/acis_golang/shared/model/multisell"
 	"github.com/fatal10110/acis_golang/shared/model/spawn"
 )
 
@@ -30,54 +31,32 @@ func TestLoadMultisells(t *testing.T) {
 	want := []Multisell{{
 		Name: "002", NPCs: []int32{30001, 30002},
 		Rows: []MultisellRow{
-			{
-				Ingredients: []MultisellItem{{ItemID: 57, Count: 2500}, {ItemID: 1, Count: 1}},
-				Products:    []MultisellItem{{ItemID: 10, Count: 1}},
-			},
-			{
-				Ingredients: []MultisellItem{{ItemID: 5575, Count: 588000}},
-				Products:    []MultisellItem{{ItemID: 71, Count: 1}, {ItemID: 17, Count: 20}},
-			},
+			multisell.NewEntry(
+				[]MultisellItem{{ItemID: 57, Count: 2500}, {ItemID: 1, Count: 1}},
+				[]MultisellItem{{ItemID: 10, Count: 1}},
+			),
+			multisell.NewEntry(
+				[]MultisellItem{{ItemID: 5575, Count: 588000}},
+				[]MultisellItem{{ItemID: 71, Count: 1}, {ItemID: 17, Count: 20}},
+			),
 		},
 	}, {
 		// applyTaxes and isTaxIngredient read true only as a
 		// case-insensitive "true", as on the server.
 		Name: "003", ApplyTaxes: true, NPCs: []int32{30084},
 		Rows: []MultisellRow{
-			{
-				Ingredients: []MultisellItem{{ItemID: 57, Count: 87600}, {ItemID: 57, Count: 87600, TaxIngredient: true}},
-				Products:    []MultisellItem{{ItemID: 8837, Count: 1}},
-			},
-			{
-				Ingredients: []MultisellItem{{ItemID: 57, Count: 900}},
-				Products:    []MultisellItem{{ItemID: 1539, Count: 1}},
-			},
+			multisell.NewEntry(
+				[]MultisellItem{{ItemID: 57, Count: 87600}, {ItemID: 57, Count: 87600, TaxIngredient: true}},
+				[]MultisellItem{{ItemID: 8837, Count: 1}},
+			),
+			multisell.NewEntry(
+				[]MultisellItem{{ItemID: 57, Count: 900}},
+				[]MultisellItem{{ItemID: 1539, Count: 1}},
+			),
 		},
 	}}
 	if !reflect.DeepEqual(dp.Multisells, want) {
 		t.Errorf("Multisells = %+v, want %+v", dp.Multisells, want)
-	}
-}
-
-func TestLoadMultisellsRejects(t *testing.T) {
-	tests := []struct {
-		name, body, want string
-	}{
-		{"npc text", `<npcs><npc> 30001</npc></npcs>`, "npc: strconv.ParseInt"},
-		{"npc empty", `<npcs><npc></npc></npcs>`, "npc: strconv.ParseInt"},
-		{"ingredient id", `<item><ingredient count="1"/><production id="1" count="1"/></item>`, `ingredient: attribute "id"`},
-		{"ingredient count", `<item><ingredient id="1" count="x"/><production id="1" count="1"/></item>`, `ingredient: attribute "count"`},
-		{"production id", `<item><ingredient id="1" count="1"/><production id="0x1" count="1"/></item>`, `production: attribute "id"`},
-		{"production count", `<item><ingredient id="1" count="1"/><production id="1"/></item>`, `production: attribute "count"`},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			dir := writeXMLFile(t, "001.xml", `<list>`+tt.body+`</list>`)
-			_, err := LoadMultisells(dir)
-			if err == nil || !strings.Contains(err.Error(), tt.want) {
-				t.Fatalf("LoadMultisells err = %v, want one naming %s", err, tt.want)
-			}
-		})
 	}
 }
 

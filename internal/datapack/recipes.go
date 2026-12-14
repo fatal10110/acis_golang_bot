@@ -1,12 +1,14 @@
 package datapack
 
 import (
-	"encoding/xml"
 	"errors"
 	"fmt"
 	"slices"
 	"strconv"
 	"strings"
+
+	sharedxml "github.com/fatal10110/acis_golang/shared/data/xml"
+	"github.com/fatal10110/acis_golang/shared/model/recipe"
 )
 
 // Recipe is one craft recipe (recipes.xml <recipe>): what a crafter with
@@ -35,31 +37,36 @@ type Recipe struct {
 // Ingredient is an item template and a count.
 type Ingredient struct{ ItemID, Count int32 }
 
-type recipesFile struct {
-	Recipes []attrsElement `xml:"recipe"`
-}
+// maxRecipeID bounds the ids LoadRecipes asks the server's table for.
+const maxRecipeID = 1 << 16
 
-// LoadRecipes reads recipes.xml at path: every recipe by id. Every
-// attribute is required, materials are "item-count;item-count" and the
-// product "item-count", as on the server (data/xml/economy.go LoadRecipes,
-// model/recipe ParseIngredients). A duplicate id, or a cycle through the
-// recipes (a recipe needing, through the products of others, its own
-// product), fails the load: the server takes both, a craft planner cannot.
-func LoadRecipes(path string) (map[int32]Recipe, error) {
-	var f recipesFile
-	if err := decodeFile(path, &f); err != nil {
-		return nil, err
+// LoadRecipes reads recipes.xml at path with the server's loader: every
+// recipe by id, a later recipe of the same id replacing the earlier one. A
+// cycle through the recipes (a recipe needing, through the products of
+// others, its own product) fails the load: the server takes it, a craft
+// planner cannot.
+//
+// The server's table is read by id only, so the ids are asked for from 0
+// up; a table holding a recipe outside 0 to maxRecipeID fails the load.
+func LoadRecipes(path string, opts ...sharedxml.Option) (map[int32]Recipe, error) {
+	table, err := sharedxml.LoadRecipes(path, opts...)
+	if err != nil {
+		return nil, fmt.Errorf("datapack: %w", err)
 	}
-	out := make(map[int32]Recipe, len(f.Recipes))
-	for _, e := range f.Recipes {
-		r, err := buildRecipe(e.Attrs)
+	out := make(map[int32]Recipe, table.Len())
+	for id := 0; id <= maxRecipeID && len(out) < table.Len(); id++ {
+		r, ok := table.Find(id)
+		if !ok {
+			continue
+		}
+		view, err := viewRecipe(r)
 		if err != nil {
-			return nil, fmt.Errorf("datapack: %s: %w", path, err)
+			return nil, fmt.Errorf("datapack: %s: recipe %d: %w", path, id, err)
 		}
-		if _, dup := out[r.ID]; dup {
-			return nil, fmt.Errorf("datapack: %s: recipe %d: duplicate id", path, r.ID)
-		}
-		out[r.ID] = r
+		out[view.ID] = view
+	}
+	if len(out) < table.Len() {
+		return nil, fmt.Errorf("datapack: %s: %d of %d recipes have an id outside 0 to %d", path, table.Len()-len(out), table.Len(), maxRecipeID)
 	}
 	if err := recipeCycle(out); err != nil {
 		return nil, fmt.Errorf("datapack: %s: %w", path, err)
@@ -67,60 +74,27 @@ func LoadRecipes(path string) (map[int32]Recipe, error) {
 	return out, nil
 }
 
-// buildRecipe builds one <recipe> from its attributes.
-func buildRecipe(attrs []xml.Attr) (Recipe, error) {
-	a := foldAttrs(attrs)
-	id := a.int32("id")
-	if a.err != nil {
-		return Recipe{}, fmt.Errorf("recipe: %w", a.err)
+// viewRecipe is r as bots plan with it.
+func viewRecipe(r recipe.Recipe) (Recipe, error) {
+	var n narrower
+	ingredient := func(field string, in recipe.Ingredient) Ingredient {
+		return Ingredient{ItemID: in.ItemID, Count: n.int32(field, in.Count)}
 	}
-	r := Recipe{
-		ID:          id,
-		ScrollID:    a.int32("itemId"),
-		Level:       a.int32("level"),
-		MPCost:      a.int32("mpConsume"),
-		SuccessRate: a.int32("successRate"),
-		Dwarven:     strings.EqualFold(a.str("isDwarven"), "true"),
-		Alias:       a.str("alias"),
+	view := Recipe{
+		ID:          n.int32("id", r.ID),
+		ScrollID:    r.ItemID,
+		Level:       n.int32("level", r.Level),
+		MPCost:      n.int32("mpConsume", r.MPCost),
+		SuccessRate: n.int32("successRate", r.SuccessRate),
+		Materials:   make([]Ingredient, 0, len(r.Materials)),
+		Product:     ingredient("product", r.Product),
+		Dwarven:     r.Dwarven,
+		Alias:       r.Alias,
 	}
-	if raw := a.str("material"); a.err == nil {
-		for part := range strings.SplitSeq(raw, ";") {
-			in, err := parseIngredient(part)
-			if err != nil {
-				a.fail("material", err)
-				break
-			}
-			r.Materials = append(r.Materials, in)
-		}
+	for _, m := range r.Materials {
+		view.Materials = append(view.Materials, ingredient("material", m))
 	}
-	if raw := a.str("product"); a.err == nil {
-		in, err := parseIngredient(raw)
-		if err != nil {
-			a.fail("product", err)
-		}
-		r.Product = in
-	}
-	if a.err != nil {
-		return Recipe{}, fmt.Errorf("recipe %d: %w", id, a.err)
-	}
-	return r, nil
-}
-
-// parseIngredient parses one "item-count" pair.
-func parseIngredient(raw string) (Ingredient, error) {
-	item, count, ok := strings.Cut(raw, "-")
-	if !ok {
-		return Ingredient{}, fmt.Errorf("%q: want item-count", raw)
-	}
-	id, err := strconv.ParseInt(item, 10, 32)
-	if err != nil {
-		return Ingredient{}, err
-	}
-	n, err := strconv.ParseInt(count, 10, 32)
-	if err != nil {
-		return Ingredient{}, err
-	}
-	return Ingredient{ItemID: int32(id), Count: int32(n)}, nil
+	return view, n.err
 }
 
 // errRecipeCycle reports recipes that need, through the products of

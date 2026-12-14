@@ -52,53 +52,48 @@ func recipeXML(id, materials, product string) string {
 		`" itemId="9` + id + `" level="1" mpConsume="1" successRate="100" isDwarven="true"/>`
 }
 
-func TestLoadRecipesErrors(t *testing.T) {
-	const all = `id="1" material="2-1" product="3-1" itemId="4" level="1" mpConsume="1" successRate="100" isDwarven="true" alias="a"`
-	drop := func(attr string) string {
-		i := strings.Index(all, attr+`="`)
-		j := strings.Index(all[i+len(attr)+2:], `"`)
-		return "<list><recipe " + all[:i] + all[i+len(attr)+2+j+1:] + "/></list>"
+// TestLoadRecipesViews checks what LoadRecipes adds to the server's loader:
+// the walk of its table by id, the int32 views and the cycle it rejects.
+func TestLoadRecipesViews(t *testing.T) {
+	load := func(t *testing.T, recipes ...string) (map[int32]Recipe, error) {
+		t.Helper()
+		path := filepath.Join(t.TempDir(), "recipes.xml")
+		if err := os.WriteFile(path, []byte("<list>"+strings.Join(recipes, "")+"</list>"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		return LoadRecipes(path)
 	}
-	tests := []struct {
+	got, err := load(t, recipeXML("0", "2-1", "3-1"), recipeXML("5", "2-1", "4-1"), recipeXML("65536", "2-1", "5-1"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, id := range []int32{0, 5, maxRecipeID} {
+		if got[id].ID != id {
+			t.Errorf("recipe %d = %+v, want it loaded", id, got[id])
+		}
+	}
+	if len(got) != 3 {
+		t.Errorf("loaded %d recipes, want 3", len(got))
+	}
+	for _, tt := range []struct {
 		name, body, wantErr string
 	}{
-		{"malformed", "<list><recipe", "decode"},
-		{"no id", drop("id"), `"id"`},
-		{"no material", drop("material"), `"material"`},
-		{"no product", drop("product"), `"product"`},
-		{"no itemId", drop("itemId"), `"itemId"`},
-		{"no level", drop("level"), `"level"`},
-		{"no mpConsume", drop("mpConsume"), `"mpConsume"`},
-		{"no successRate", drop("successRate"), `"successRate"`},
-		{"no isDwarven", drop("isDwarven"), `"isDwarven"`},
-		{"no alias", drop("alias"), `"alias"`},
-		{"material without count", "<list>" + recipeXML("1", "2", "3-1") + "</list>", `"material"`},
-		{"bad material count", "<list>" + recipeXML("1", "2-1;5-x", "3-1") + "</list>", `"material"`},
-		{"empty material", "<list>" + recipeXML("1", "", "3-1") + "</list>", `"material"`},
-		{"bad product", "<list>" + recipeXML("1", "2-1", "3") + "</list>", `"product"`},
-		{"product past int32", "<list>" + recipeXML("1", "2-1", "3-2147483648") + "</list>", `"product"`},
-		{"duplicate id", "<list>" + recipeXML("1", "2-1", "3-1") + recipeXML("1", "2-1", "5-1") + "</list>", "duplicate"},
-		{"self cycle", "<list>" + recipeXML("7", "2-1;3-1", "3-1") + "</list>", "recipes 7 -> 7"},
+		{"id past the walk", recipeXML("65537", "2-1", "3-1"), "1 of 1 recipes have an id outside"},
+		{"negative id", strings.Replace(recipeXML("1", "2-1", "3-1"), ` id="1"`, ` id="-1"`, 1), "1 of 1 recipes have an id outside"},
+		{"count past int32", recipeXML("1", "2-2147483648", "3-1"), "material 2147483648 is past int32"},
+		{"self cycle", recipeXML("7", "2-1;3-1", "3-1"), "recipes 7 -> 7"},
 		{
 			"cycle through others",
-			"<list>" + recipeXML("1", "2-1", "3-1") + recipeXML("2", "3-1", "4-1") + recipeXML("3", "4-1", "2-1") + "</list>",
+			recipeXML("1", "2-1", "3-1") + recipeXML("2", "3-1", "4-1") + recipeXML("3", "4-1", "2-1"),
 			"recipes 1 -> 3 -> 2 -> 1",
 		},
-	}
-	for _, tt := range tests {
+	} {
 		t.Run(tt.name, func(t *testing.T) {
-			path := filepath.Join(t.TempDir(), "recipes.xml")
-			if err := os.WriteFile(path, []byte(tt.body), 0o644); err != nil {
-				t.Fatal(err)
-			}
-			_, err := LoadRecipes(path)
+			_, err := load(t, tt.body)
 			if err == nil || !strings.Contains(err.Error(), tt.wantErr) {
-				t.Fatalf("LoadRecipes error = %v, want it to contain %s", err, tt.wantErr)
+				t.Fatalf("LoadRecipes error = %v, want it to contain %q", err, tt.wantErr)
 			}
 		})
-	}
-	if _, err := LoadRecipes(filepath.Join(t.TempDir(), "recipes.xml")); err == nil {
-		t.Fatal("LoadRecipes of a missing file: no error")
 	}
 }
 
