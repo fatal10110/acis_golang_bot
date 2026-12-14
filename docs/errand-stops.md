@@ -106,7 +106,7 @@ The same 2,279 give-ups, grouped by the helpers that NB6 names.
 
 ## The trainer (#1051)
 
-145 lines from 62 accounts, at levels 42 to 60; none at 35 or below.
+145 lines from 62 accounts, at levels 42 to 61; none at 35 or below.
 
 | Step | Reason | Count | Accounts | Levels | What follows |
 | --- | --- | ---: | ---: | --- | --- |
