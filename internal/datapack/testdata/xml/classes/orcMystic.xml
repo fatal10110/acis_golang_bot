@@ -2,6 +2,9 @@
 <list>
 	<!-- Samples of aCis_datapack/data/xml/classes, values not read trimmed. -->
 	<class><!-- Orc Mystic: no skills. -->
-		<set id="49" pAtk="3" pDef="54" mAtk="6" mDef="41" hpTable="95;106.5" mpTable="40;47.4" cpTable="47.5;52.25"/>
+		<set id="49" baseLvl="1" fists="251" pAtk="3" pDef="54" mAtk="6" mDef="41" hpTable="95;106.5" mpTable="40;47.4" cpTable="47.5;52.25"/>
+		<set radius="7.5" height="23" radiusFemale="7.5" heightFemale="23"/>
+		<set hpRegenTable="2" mpRegenTable="0.9" cpRegenTable="2"/>
+		<set safeFallHeight="380;440"/>
 	</class>
 </list>

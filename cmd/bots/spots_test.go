@@ -59,6 +59,9 @@ const (
 	spotsSkills = `<?xml version="1.0" encoding="UTF-8"?>
 <list>
 	<skill id="2031" levels="1" name="Lesser Healing Potion">
+		<set name="target" val="SELF" />
+		<set name="operateType" val="ACTIVE" />
+		<set name="skillType" val="BUFF" />
 		<set name="isPotion" val="true" />
 		<for>
 			<effect count="7" name="HealOverTime" time="2" val="16" stackOrder="1" stackType="hp_recover" />
@@ -86,7 +89,9 @@ const (
 	spotsClasses = `<?xml version="1.0" encoding="utf-8"?>
 <list>
 	<class>
-		<set id="0" pAtk="4" pDef="80" mAtk="6" mDef="41" hpTable="80" mpTable="30" cpTable="40"/>
+		<set id="0" baseLvl="1" fists="246" pAtk="4" pDef="80" mAtk="6" mDef="41"/>
+		<set radius="9" height="23" radiusFemale="8" heightFemale="23.5" safeFallHeight="380;440"/>
+		<set hpTable="80" mpTable="30" cpTable="40" hpRegenTable="2" mpRegenTable="0.9" cpRegenTable="2"/>
 	</class>
 </list>
 `

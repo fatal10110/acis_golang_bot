@@ -6,13 +6,14 @@
 // (recipes.xml), armor sets (armorSets.xml), water zones
 // (zones/WaterZone.xml), the arena, peace, town, Derby track, siege and
 // no-restart zones (zones/*.xml), class templates (classes/*.xml), multisell lists
-// (multisell/*.xml) and restart points (restartPointAreas.xml). Parse rules
-// Item templates, armor sets and hennas are read by the server's own loaders
-// (its shared module, shared/data/xml); what bots derive from them is here.
-// The other files follow the server's loaders (acis_golang
-// internal/gameserver/data/xml npc.go, spawnlist.go, skill.go, economy.go,
-// zone.go, classtemplate.go, multisell.go and restart.go), reduced to the
-// fields bots use.
+// (multisell/*.xml) and restart points (restartPointAreas.xml).
+//
+// Item templates, armor sets, hennas, skill templates, heal SPS corrections
+// and class templates are read by the server's own loaders (its shared
+// module, shared/data/xml); what bots derive from them is here. The other
+// files follow the server's loaders (acis_golang internal/gameserver/data/xml
+// npc.go, spawnlist.go, economy.go, zone.go, multisell.go and restart.go),
+// reduced to the fields bots use.
 //
 // Load runs once per process. The returned Datapack is never mutated after
 // Load returns, so any number of goroutines may read it without locking.
@@ -27,6 +28,7 @@ import (
 
 	sharedxml "github.com/fatal10110/acis_golang/shared/data/xml"
 	"github.com/fatal10110/acis_golang/shared/model/restart"
+	"github.com/fatal10110/acis_golang/shared/model/skill"
 )
 
 // Datapack is the read-only world knowledge loaded from a datapack.
@@ -71,9 +73,8 @@ type Datapack struct {
 	ArmorSets map[int32]ArmorSet
 	// Hennas maps a dye symbol id to its symbol.
 	Hennas map[int32]Henna
-	// HealSps are the spiritshot heal corrections (healSps.xml) in file
-	// order.
-	HealSps HealSpsTable
+	// HealSps are the spiritshot heal corrections (healSps.xml).
+	HealSps *skill.HealSpsTable
 	// WaterZones are the water zones in file order: where a player swims.
 	WaterZones []WaterZone
 	// Zones are the zones that decide where a character may fight.
@@ -92,7 +93,7 @@ type Datapack struct {
 	// without failing the load: a row left out, an element or attribute they
 	// do not read, in the order reported. Problem.File names the table's
 	// file. It covers the tables read by the shared loaders: items, armor
-	// sets and hennas.
+	// sets, hennas, skills, heal SPS and classes.
 	Problems []sharedxml.Problem
 	// HTMLDir is the datapack's html directory (data/html, the sibling of
 	// the XML directory), whose pages are read on demand with
@@ -136,7 +137,7 @@ func Load(xmlDir string) (*Datapack, error) {
 		return nil, err
 	}
 	armNPCs(npcs, items.Items)
-	skills, err := LoadSkills(filepath.Join(xmlDir, "skills"))
+	skills, err := LoadSkills(filepath.Join(xmlDir, "skills"), report)
 	if err != nil {
 		return nil, err
 	}
@@ -152,9 +153,9 @@ func Load(xmlDir string) (*Datapack, error) {
 	if err != nil {
 		return nil, err
 	}
-	healSps, err := LoadHealSps(filepath.Join(xmlDir, "healSps.xml"))
+	healSps, err := sharedxml.LoadHealSps(filepath.Join(xmlDir, "healSps.xml"), report)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("datapack: %w", err)
 	}
 	water, err := LoadWaterZones(filepath.Join(xmlDir, "zones", "WaterZone.xml"))
 	if err != nil {
@@ -164,7 +165,7 @@ func Load(xmlDir string) (*Datapack, error) {
 	if err != nil {
 		return nil, err
 	}
-	classes, err := LoadClasses(filepath.Join(xmlDir, "classes"))
+	classes, err := LoadClasses(filepath.Join(xmlDir, "classes"), report)
 	if err != nil {
 		return nil, err
 	}

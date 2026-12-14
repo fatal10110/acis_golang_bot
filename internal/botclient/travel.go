@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/fatal10110/acis_golang/shared/model/restart"
+	modelskill "github.com/fatal10110/acis_golang/shared/model/skill"
 	"github.com/fatal10110/acis_golang_bot/internal/charmodel"
 	"github.com/fatal10110/acis_golang_bot/internal/datapack"
 )
@@ -151,7 +152,7 @@ type TravelMap struct {
 	// healSps are the spiritshot heal corrections
 	// (datapack.Datapack.HealSps): what a support's charged HEAL adds in the
 	// gear model (gearRole).
-	healSps datapack.HealSpsTable
+	healSps *modelskill.HealSpsTable
 	// corpseTimes are the corpse times of the NPC templates whose
 	// corpseTime is not the default (indexCorpseTimes): the sweep window
 	// (corpseTime).

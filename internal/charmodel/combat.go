@@ -41,7 +41,7 @@ type Attack struct {
 	Blow bool
 	// LandRate is a blow's baseLandRate; CritRate is a physical skill's
 	// (PDAM or BLOW) baseCritRate, the base of the critical STR scales
-	// (SkillCritRate). Both are 0 for none.
+	// (SkillCritRate). Both are 0 or less for none.
 	LandRate, CritRate float64
 }
 

@@ -46,7 +46,7 @@ var rowSkills = map[datapack.SkillRef]datapack.Skill{
 	// Wild Sweep
 	{ID: 245, Level: 1}: {Type: "PDAM", Target: "AREA", WeaponsAllowed: []string{"POLE"}, HitTime: 1080 * time.Millisecond, Power: 90, Offensive: true, NextActionAttack: true, CastRange: 40, Radius: 150, MagicLevel: 18},
 	// Battle Roar
-	{ID: 121, Level: 1}: {Type: "HEAL_PERCENT", Target: "SELF", HitTime: 1500 * time.Millisecond, Power: 9.1, Radius: 80, MagicLevel: 28, Effects: []datapack.Effect{{Name: "Buff", Time: 600, Count: 1, EffectPower: -1}}},
+	{ID: 121, Level: 1}: {Type: "HEAL_PERCENT", Target: "SELF", HitTime: 1500 * time.Millisecond, Power: float64(float32(9.1)), Radius: 80, MagicLevel: 28, Effects: []datapack.Effect{{Name: "Buff", Time: 600, Count: 1, EffectPower: -1}}},
 	// Dash
 	{ID: 4, Level: 1}: {Type: "BUFF", Target: "SELF", HitTime: 1 * time.Second, Radius: 80, MagicLevel: 20, Effects: []datapack.Effect{{Name: "Buff", Time: 15, Count: 1, EffectPower: -1}}},
 	// Bleed

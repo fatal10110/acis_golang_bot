@@ -153,15 +153,6 @@ func (r *attrReader) literal(key string) int32 {
 	return n
 }
 
-// literalDefault returns the integer literal at key (see decodeInt32), or
-// def when it is absent.
-func (r *attrReader) literalDefault(key string, def int32) int32 {
-	if _, ok := r.vals[key]; !ok || r.err != nil {
-		return def
-	}
-	return r.literal(key)
-}
-
 // floatDefault returns the decimal value at key, or def when it is absent.
 func (r *attrReader) floatDefault(key string, def float64) float64 {
 	if r.err != nil {
@@ -189,27 +180,6 @@ func (r *attrReader) float(key string) float64 {
 		return 0
 	}
 	return r.floatDefault(key, 0)
-}
-
-// floats returns the required value at key split on ";", each part a
-// decimal, as the server's float64Array reads it (data/xml/attrvalues.go):
-// an empty part fails.
-func (r *attrReader) floats(key string) []float64 {
-	raw := r.str(key)
-	if r.err != nil {
-		return nil
-	}
-	parts := strings.Split(raw, ";")
-	out := make([]float64, len(parts))
-	for i, p := range parts {
-		f, err := strconv.ParseFloat(p, 64)
-		if err != nil {
-			r.fail(key, err)
-			return nil
-		}
-		out[i] = f
-	}
-	return out
 }
 
 // ints returns the required value at key split on ";", each part a

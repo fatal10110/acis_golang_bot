@@ -4,6 +4,8 @@ import (
 	"math"
 	"testing"
 	"time"
+
+	modelskill "github.com/fatal10110/acis_golang/shared/model/skill"
 )
 
 // TestValueHealSps checks the healSps correction in a support's Value
@@ -26,9 +28,14 @@ func TestValueHealSps(t *testing.T) {
 	static.HealMAtk = false
 	// healSps.xml magic levels 35 (met), 74 (450 short) and a made-up entry
 	// 200 short, which takes HP off.
-	met := SpsCorrection{Correction: 103, NeededMAtk: 120}
-	short := SpsCorrection{Correction: 281, NeededMAtk: 850}
-	under := SpsCorrection{Correction: 42, NeededMAtk: 600}
+	entry := func(correction float64, neededMAtk int) SpsCorrection {
+		table, err := modelskill.NewHealSpsTable([]modelskill.HealSps{{SkillID: 1, SkillLevel: 1, Correction: correction, NeededMAtk: neededMAtk}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return SpsCorrection{Table: table, Skill: 1, Level: 1}
+	}
+	met, short, under := entry(103, 120), entry(281, 850), entry(42, 600)
 	charged := func(each float64) float64 { return 20 * each * 60 / 170 }
 	tests := []struct {
 		name string

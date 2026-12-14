@@ -112,22 +112,18 @@ func supportHeal(p Profile, role Role) float64 {
 	})
 }
 
-// SpsCorrection is a heal's healSps entry (healSps.xml, the server's
-// model/skill/healsps.go HealSps): the HP a cast charged with a spiritshot
-// adds, and the M. Atk below which it shrinks.
+// SpsCorrection is the healSps correction (healSps.xml) of one heal: the HP
+// a cast charged with a spiritshot adds, which Table (skill.HealSpsTable)
+// gives for level Level of skill Skill, of magic level MagicLevel. The zero
+// value adds none.
 type SpsCorrection struct {
-	Correction, NeededMAtk float64
+	Table             *modelskill.HealSpsTable
+	Skill             modelskill.ID
+	Level, MagicLevel int
 }
 
-// at is the correction at mAtk (HealSpsTable.Calculate): Correction less
-// half the M.Atk short of NeededMAtk, not clamped, so a large shortfall
-// takes HP off.
+// at is the correction at mAtk (HealSpsTable.Calculate): not clamped, so a
+// large shortfall of M. Atk takes HP off.
 func (c SpsCorrection) at(mAtk int) float64 {
-	t, err := modelskill.NewHealSpsTable([]modelskill.HealSps{{
-		SkillID: ownID, SkillLevel: 1, Correction: c.Correction, NeededMAtk: int(c.NeededMAtk),
-	}})
-	if err != nil {
-		return 0
-	}
-	return t.Calculate(ownID, 1, 0, mAtk)
+	return c.Table.Calculate(c.Skill, c.Level, c.MagicLevel, mAtk)
 }

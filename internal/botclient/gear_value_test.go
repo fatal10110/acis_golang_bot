@@ -4,6 +4,7 @@ import (
 	"testing"
 	"time"
 
+	modelskill "github.com/fatal10110/acis_golang/shared/model/skill"
 	"github.com/fatal10110/acis_golang_bot/internal/charmodel"
 	"github.com/fatal10110/acis_golang_bot/internal/datapack"
 )
@@ -27,6 +28,8 @@ func TestGearRole(t *testing.T) {
 			charmodel.Role{
 				Kind: charmodel.Support, RestTime: charmodel.DefaultRestTime, SurvivalFloor: charmodel.DefaultSurvivalFloor,
 				HealPower: 49, HealMP: 10, HealHitTime: 5 * time.Second, HealReuse: 10 * time.Second, HealMAtk: true,
+				// The fixture map holds no healSps table: nothing is added.
+				HealSps: charmodel.SpsCorrection{Skill: modelskill.ID(skillHeal), Level: 1},
 			},
 			false,
 		},
