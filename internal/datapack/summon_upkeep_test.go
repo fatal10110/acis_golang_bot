@@ -11,14 +11,14 @@ import (
 type summonUpkeep struct {
 	item, count, itemOT, countOT, steps int32
 	life, idle, active                  time.Duration
-	penalty                             float64
+	penalty                             float32
 }
 
 func upkeepOf(sk Skill) summonUpkeep {
 	return summonUpkeep{
 		item: sk.ItemConsumeID, count: sk.ItemConsumeCount, itemOT: sk.ItemConsumeIDOT, countOT: sk.ItemConsumeCountOT,
 		steps: sk.ItemConsumeSteps, life: sk.SummonLifetime, idle: sk.SummonLostIdle, active: sk.SummonLostActive,
-		penalty: sk.ExpPenalty,
+		penalty: float32(sk.ExpPenalty),
 	}
 }
 
@@ -33,6 +33,8 @@ func TestLoadSummonUpkeep(t *testing.T) {
 	root := t.TempDir()
 	skills := `<list>
 <skill id="1276" levels="14" name="Summon Kai the Cat">
+	<set name="target" val="SELF"/>
+	<set name="operateType" val="ACTIVE"/>
 	<table name="#itemConsumeCount"> 1 1 1 2 2 2 2 2 3 3 3 3 4 4 </table>
 	<table name="#itemConsumeCountOT"> 1 1 1 1 1 1 2 2 2 2 3 3 3 3 </table>
 	<set name="itemConsumeId" val="1459"/>
@@ -47,6 +49,8 @@ func TestLoadSummonUpkeep(t *testing.T) {
 	<set name="expPenalty" val="0.1" />
 </skill>
 <skill id="1111" levels="3" name="Summon Kat the Cat">
+	<set name="target" val="SELF"/>
+	<set name="operateType" val="ACTIVE"/>
 	<table name="#itemConsumeCount"> 3 4 1 </table>
 	<table name="#itemConsumeCountOT"> 0 0 1 </table>
 	<table name="#itemConsumeSteps"> 0 0 4 </table>
@@ -61,6 +65,8 @@ func TestLoadSummonUpkeep(t *testing.T) {
 	<set name="expPenalty" val="0.3" />
 </skill>
 <skill id="1177" levels="1" name="Wind Strike">
+	<set name="target" val="SELF"/>
+	<set name="operateType" val="ACTIVE"/>
 	<set name="skillType" val="MDAM"/>
 </skill>
 </list>`
@@ -70,10 +76,7 @@ func TestLoadSummonUpkeep(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(root, "skills", "a.xml"), []byte(skills), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	sk, err := LoadSkills(filepath.Join(root, "skills"))
-	if err != nil {
-		t.Fatalf("LoadSkills: %v", err)
-	}
+	sk := loadCleanSkills(t, filepath.Join(root, "skills"))
 	const life, idle, active = 1200 * time.Second, 500 * time.Millisecond, time.Second
 	for _, tt := range []struct {
 		ref  SkillRef
@@ -100,10 +103,7 @@ func TestLoadSummonUpkeepShipped(t *testing.T) {
 	if dir == "" {
 		t.Skip("BOT_DATAPACK_XML not set")
 	}
-	sk, err := LoadSkills(filepath.Join(dir, "skills"))
-	if err != nil {
-		t.Fatalf("LoadSkills: %v", err)
-	}
+	sk := loadCleanSkills(t, filepath.Join(dir, "skills"))
 	const life, idle, active = 1200 * time.Second, 500 * time.Millisecond, time.Second
 	for _, tt := range []struct {
 		ref  SkillRef
@@ -118,7 +118,7 @@ func TestLoadSummonUpkeepShipped(t *testing.T) {
 		}
 	}
 	for _, ref := range []SkillRef{{ID: 1154, Level: 1}, {ID: 1225, Level: 1}} {
-		if p := sk[ref].ExpPenalty; p != 0.9 {
+		if p := float32(sk[ref].ExpPenalty); p != 0.9 {
 			t.Errorf("%v ExpPenalty = %v, want 0.9", ref, p)
 		}
 	}

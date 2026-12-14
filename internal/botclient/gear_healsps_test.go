@@ -5,28 +5,49 @@ import (
 	"testing"
 	"time"
 
+	modelskill "github.com/fatal10110/acis_golang/shared/model/skill"
 	"github.com/fatal10110/acis_golang_bot/internal/charmodel"
 	"github.com/fatal10110/acis_golang_bot/internal/datapack"
 )
 
+// healSps is one healSps.xml entry, as a test expects a heal to be corrected
+// by; the zero value for none.
+type healSps struct {
+	correction, neededMAtk float64
+}
+
+// healSpsOf is the entry c corrects with, read off the server's table: the
+// whole correction with M. Atk to spare, and half the needed M. Atk less of
+// it with none.
+func healSpsOf(c charmodel.SpsCorrection) healSps {
+	full := c.Table.Calculate(c.Skill, c.Level, c.MagicLevel, 1<<20)
+	return healSps{full, 2 * (full - c.Table.Calculate(c.Skill, c.Level, c.MagicLevel, 0))}
+}
+
 // TestGearRoleHealSps checks gearRole gives a support's heal its healSps
-// entry (#1022, datapack.HealSpsTable.Entry): the entry of the heal's id
-// and known level, else the one of its magic level; none without one.
+// correction (#1022, skill.HealSpsTable.Calculate): the entry of the heal's
+// id and known level, else the one of its magic level; none without one.
 func TestGearRoleHealSps(t *testing.T) {
 	heal := datapack.Skill{Type: "HEAL", OperateType: "ACTIVE", Power: 200, HitTime: 5 * time.Second, ReuseDelay: 2 * time.Second, MPConsume: 30, MagicLevel: 12}
-	byLevel := datapack.HealSpsTable{
-		{MagicLevel: 7, Correction: 27, NeededMAtk: 20},
-		{MagicLevel: 14, Correction: 42, NeededMAtk: 30},
+	table := func(entries ...modelskill.HealSps) *modelskill.HealSpsTable {
+		out, err := modelskill.NewHealSpsTable(entries)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return out
 	}
-	bySkill := append(datapack.HealSpsTable{{SkillID: skillHeal, SkillLevel: 5, Correction: 50, NeededMAtk: 40}}, byLevel...)
+	at7 := modelskill.HealSps{MagicLevel: 7, Correction: 27, NeededMAtk: 20}
+	at14 := modelskill.HealSps{MagicLevel: 14, Correction: 42, NeededMAtk: 30}
+	byLevel := table(at7, at14)
+	bySkill := table(modelskill.HealSps{SkillID: modelskill.ID(skillHeal), SkillLevel: 5, Correction: 50, NeededMAtk: 40}, at7, at14)
 	for _, tt := range []struct {
 		name  string
-		table datapack.HealSpsTable
-		want  charmodel.SpsCorrection
+		table *modelskill.HealSpsTable
+		want  healSps
 	}{
-		{"by magic level", byLevel, charmodel.SpsCorrection{Correction: 27, NeededMAtk: 20}},
-		{"by skill level", bySkill, charmodel.SpsCorrection{Correction: 50, NeededMAtk: 40}},
-		{"no entry", nil, charmodel.SpsCorrection{}},
+		{"by magic level", byLevel, healSps{27, 20}},
+		{"by skill level", bySkill, healSps{50, 40}},
+		{"no entry", nil, healSps{}},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			b := newModelBrain(t, classElvenElder, 44, RoleSupport, []KnownSkill{{ID: skillHeal, Level: 5}}, nil)
@@ -35,7 +56,7 @@ func TestGearRoleHealSps(t *testing.T) {
 			m.skills[datapack.SkillRef{ID: skillHeal, Level: 5}] = heal
 			m.healSps = tt.table
 			role, tank := b.gearRole()
-			if tank || role.Kind != charmodel.Support || role.HealSps != tt.want {
+			if tank || role.Kind != charmodel.Support || healSpsOf(role.HealSps) != tt.want {
 				t.Errorf("gearRole = %+v, tank %v; want the heal's healSps %+v", role, tank, tt.want)
 			}
 		})
@@ -52,16 +73,16 @@ func TestGearRoleHealSpsShipped(t *testing.T) {
 		name  string
 		class int32
 		level int32
-		want  charmodel.SpsCorrection
+		want  healSps
 	}{
-		{"Bishop 44", classBishop, 44, charmodel.SpsCorrection{Correction: 135, NeededMAtk: 230}},
-		{"Elven Elder 44", classElvenElder, 44, charmodel.SpsCorrection{Correction: 103, NeededMAtk: 120}},
-		{"Cleric 30", classCleric, 30, charmodel.SpsCorrection{Correction: 42, NeededMAtk: 30}},
+		{"Bishop 44", classBishop, 44, healSps{135, 230}},
+		{"Elven Elder 44", classElvenElder, 44, healSps{103, 120}},
+		{"Cleric 30", classCleric, 30, healSps{42, 30}},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			b := shippedBrain(t, tt.class, tt.level, RoleSupport, false, 0)
 			role, tank := b.gearRole()
-			if tank || role.Kind != charmodel.Support || role.HealSps != tt.want {
+			if tank || role.Kind != charmodel.Support || healSpsOf(role.HealSps) != tt.want {
 				t.Errorf("gearRole = %+v, tank %v; want the heal's healSps %+v", role, tank, tt.want)
 			}
 		})

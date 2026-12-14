@@ -1,12 +1,14 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <list>
 	<!-- Samples of aCis_datapack/data/xml/skills, values not read trimmed. -->
-	<skill id="1086" levels="2" name="Haste" enchantLevels1="30" enchantLevels2="30" >
+	<skill id="1086" levels="2" name="Haste" enchantLevels1="3" >
 		<table name="#ench1time"> 1240 1280 1320 </table>
 		<table name="#pAtkSpd"> 1.15 1.33 </table>
 		<table name="#stackOrder"> 1 2 </table>
 		<set name="castRange" val="400"/>
-		<set name="target" val="TARGET_ONE"/>
+		<set name="target" val="ONE"/>
+		<set name="skillType" val="BUFF"/>
+		<set name="operateType" val="ACTIVE"/>
 		<for>
 			<effect name="Buff" time="1200" val="0" stackOrder="#stackOrder" stackType="attack_time_down">
 				<mul stat="pAtkSpd" val="#pAtkSpd"/>
@@ -20,14 +22,23 @@
 		</enchant1for>
 	</skill>
 	<skill id="1177" levels="1" name="Wind Strike" >
+		<set name="target" val="ONE"/>
+		<set name="skillType" val="MDAM"/>
+		<set name="operateType" val="ACTIVE"/>
 		<set name="castRange" val="600"/>
 	</skill>
 	<skill id="4110" levels="2" name="Breath Attack" >
+		<set name="target" val="ONE"/>
+		<set name="skillType" val="PDAM"/>
+		<set name="operateType" val="ACTIVE"/>
 		<table name="#castRange"> 500 1000 </table>
 		<set name="castRange" val="#castRange" />
 	</skill>
 	<!-- Declared once more in a later file: the last declaration wins. -->
 	<skill id="4327" levels="1" name="Old Haste for Beginners" >
+		<set name="target" val="SELF"/>
+		<set name="skillType" val="BUFF"/>
+		<set name="operateType" val="ACTIVE"/>
 		<for>
 			<effect name="Buff" time="60" val="0" stackOrder="9" stackType="speed_up"/>
 		</for>

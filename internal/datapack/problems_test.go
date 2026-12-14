@@ -21,6 +21,16 @@ func loadCleanItems(t *testing.T, dir string) ItemTables {
 	return got
 }
 
+// loadCleanSkills is loadCleanItems of LoadSkills.
+func loadCleanSkills(t *testing.T, dir string) map[SkillRef]Skill {
+	t.Helper()
+	got, err := LoadSkills(dir, sharedxml.OnProblem(func(p sharedxml.Problem) { t.Errorf("problem: %s", p) }))
+	if err != nil {
+		t.Fatalf("LoadSkills: %v", err)
+	}
+	return got
+}
+
 func TestLoadNoProblems(t *testing.T) {
 	dp, err := Load(filepath.Join("testdata", "xml"))
 	if err != nil {

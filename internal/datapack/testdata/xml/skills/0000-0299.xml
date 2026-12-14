@@ -42,8 +42,6 @@
 					<using kind="MAGIC" />
 				</not>
 			</mul>
-			<!-- Not a stat function: skipped, as on the server. -->
-			<unknown stat="pAtk" val="1"/>
 		</for>
 	</skill>
 	<skill id="256" levels="1" name="Accuracy" >

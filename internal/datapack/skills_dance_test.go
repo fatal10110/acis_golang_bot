@@ -12,18 +12,16 @@ func TestLoadSkillsDance(t *testing.T) {
 	const body = `<list>
 <skill id="267" levels="2" name="Song of Warding">
 <table name="#next"> 30 40 </table>
+<set name="target" val="PARTY"/><set name="operateType" val="ACTIVE"/><set name="skillType" val="BUFF"/>
 <set name="isDance" val="true"/><set name="nextDanceCost" val="#next"/><set name="mpConsume" val="60"/>
 </skill>
-<skill id="1" levels="1" name="Plain"><set name="mpConsume" val="5"/></skill>
+<skill id="1" levels="1" name="Plain"><set name="target" val="SELF"/><set name="operateType" val="ACTIVE"/><set name="skillType" val="BUFF"/><set name="mpConsume" val="5"/></skill>
 </list>`
 	dir := t.TempDir()
 	if err := os.WriteFile(filepath.Join(dir, "a.xml"), []byte(body), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	skills, err := LoadSkills(dir)
-	if err != nil {
-		t.Fatal(err)
-	}
+	skills := loadCleanSkills(t, dir)
 	for _, tc := range []struct {
 		ref   SkillRef
 		dance bool

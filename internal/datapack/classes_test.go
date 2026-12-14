@@ -5,9 +5,10 @@ import (
 	"path/filepath"
 	"reflect"
 	"slices"
-	"strings"
 	"testing"
 	"time"
+
+	sharedxml "github.com/fatal10110/acis_golang/shared/data/xml"
 )
 
 func TestLoadClasses(t *testing.T) {
@@ -48,53 +49,41 @@ func TestLoadClasses(t *testing.T) {
 	}
 }
 
-func TestLoadClassesRejects(t *testing.T) {
-	const stats = `pAtk="1" pDef="1" mAtk="1" mDef="1" hpTable="1" mpTable="1" cpTable="1"`
-	tests := []struct {
-		name, body, want string
-	}{
-		{"no id", `<class><set ` + stats + `/></class>`, `"id"`},
-		{"unknown id", `<class><set id="60" ` + stats + `/></class>`, "class 60: unknown profession id"},
-		{"parent not loaded", `<class><set id="19" ` + stats + `/></class>`, "parent class 18 not loaded"},
-		{"no pAtk", `<class><set id="18" pDef="1" mAtk="1" mDef="1" hpTable="1" mpTable="1" cpTable="1"/></class>`, `"pAtk"`},
-		{"no mDef", `<class><set id="18" pAtk="1" pDef="1" mAtk="1" hpTable="1" mpTable="1" cpTable="1"/></class>`, `"mDef"`},
-		{"str", `<class><set id="18" str="strong" ` + stats + `/></class>`, `"str"`},
-		{"run speed", `<class><set id="18" runSpd="fast" ` + stats + `/></class>`, `"runSpd"`},
-		{"no hpTable", `<class><set id="18" pAtk="1" pDef="1" mAtk="1" mDef="1" mpTable="1" cpTable="1"/></class>`, `"hpTable"`},
-		{"no cpTable", `<class><set id="18" pAtk="1" pDef="1" mAtk="1" mDef="1" hpTable="1" mpTable="1"/></class>`, `"cpTable"`},
-		{"empty mpTable row", `<class><set id="18" pAtk="1" pDef="1" mAtk="1" mDef="1" hpTable="1" mpTable="1;;2" cpTable="1"/></class>`, `"mpTable"`},
-		{"grant cost", `<class><set id="18" ` + stats + `/><skills><skill id="1" lvl="1" minLvl="1"/></skills></class>`, `"cost"`},
-		{"grant level", `<class><set id="18" ` + stats + `/><skills><skill id="1" lvl="x" minLvl="1" cost="1"/></skills></class>`, `"lvl"`},
+// TestLoadClassesUnknownID checks a template of an id the profession table
+// does not hold, which the server tolerates from 58 to 87, gives no Class.
+func TestLoadClassesUnknownID(t *testing.T) {
+	const body = `<list><class><set id="60" baseLvl="1" fists="1" pAtk="1" pDef="1" mAtk="1" mDef="1"
+radius="1" height="1" radiusFemale="1" heightFemale="1" safeFallHeight="1;1"
+hpTable="1" mpTable="1" cpTable="1" hpRegenTable="1" mpRegenTable="1" cpRegenTable="1"/></class></list>`
+	classes, err := LoadClasses(writeXMLFile(t, "a.xml", body),
+		sharedxml.OnProblem(func(p sharedxml.Problem) { t.Errorf("problem: %s", p) }))
+	if err != nil {
+		t.Fatalf("LoadClasses: %v", err)
 	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			dir := t.TempDir()
-			if err := os.WriteFile(filepath.Join(dir, "a.xml"), []byte("<list>"+tt.body+"</list>"), 0o600); err != nil {
-				t.Fatal(err)
-			}
-			_, err := LoadClasses(dir)
-			if err == nil || !strings.Contains(err.Error(), tt.want) {
-				t.Fatalf("LoadClasses err = %v, want one naming %s", err, tt.want)
-			}
-		})
+	if len(classes) != 0 {
+		t.Errorf("Classes = %+v, want none", classes)
 	}
 }
 
-// TestClassParentsOrder checks the invariant the single ascending merge
-// pass of LoadClasses rests on: every parent ID is a known profession
-// smaller than its child's, and every line roots in a base class of known
-// race.
-func TestClassParentsOrder(t *testing.T) {
-	for id, parent := range classParents {
-		if parent < 0 {
-			if _, ok := baseClassRaces[id]; !ok {
-				t.Errorf("base class %d has no race", id)
-			}
+// professions is the number of ids the server's profession table holds.
+const professions = 89
+
+// TestClassRaces checks every profession's line roots in a base class of
+// known race.
+func TestClassRaces(t *testing.T) {
+	n := 0
+	for id := range int32(200) {
+		base, ok := BaseClass(id)
+		if !ok {
 			continue
 		}
-		if _, ok := classParents[parent]; !ok || parent >= id {
-			t.Errorf("class %d: parent %d unknown or not smaller", id, parent)
+		n++
+		if _, ok := baseClassRaces[base]; !ok {
+			t.Errorf("class %d: base class %d has no race", id, base)
 		}
+	}
+	if n != professions {
+		t.Errorf("%d professions, want %d", n, professions)
 	}
 }
 
@@ -114,8 +103,8 @@ func TestLoadShippedClassesAndCombat(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Load(%s): %v", dir, err)
 	}
-	if len(dp.Classes) != len(classParents) {
-		t.Errorf("loaded %d classes, want %d", len(dp.Classes), len(classParents))
+	if len(dp.Classes) != professions {
+		t.Errorf("loaded %d classes, want %d", len(dp.Classes), professions)
 	}
 	for id, c := range dp.Classes {
 		if len(c.HPTable) < 80 || len(c.MPTable) < 80 || len(c.CPTable) < 80 {

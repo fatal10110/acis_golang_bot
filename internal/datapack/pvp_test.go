@@ -223,10 +223,7 @@ func TestLoadShippedZones(t *testing.T) {
 // Shield's Buff effects and of a PvP jewel's skill; and the Special
 // Ability's pvp*Dmg.
 func TestLoadSkillsPvP(t *testing.T) {
-	skills, err := LoadSkills(filepath.Join("testdata", "pvpskills"))
-	if err != nil {
-		t.Fatal(err)
-	}
+	skills := loadCleanSkills(t, filepath.Join("testdata", "pvpskills"))
 	for _, tt := range []struct {
 		level, abnormal, magicLvl int
 		bleed                     float64
