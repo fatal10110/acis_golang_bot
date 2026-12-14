@@ -7,7 +7,7 @@ go 1.26.0
 ignore ./web
 
 require (
-	github.com/fatal10110/acis_golang/shared v0.0.0-20261213185313-be58724d24ae
+	github.com/fatal10110/acis_golang/shared v0.0.0-20261213203332-5e159d0b18ff
 	github.com/go-sql-driver/mysql v1.10.0
 	golang.org/x/sys v0.45.0
 )
