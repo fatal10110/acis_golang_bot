@@ -44,7 +44,7 @@ After a PK, or a timing accident. While karma (`UserInfo`) is above 0:
   death penalty or supply trip until karma is 0. It walks to its spot (M7) on a **karma route**: on
   foot in its SCC, no gatekeeper (gatekeepers and shops refuse it, [karma and NPC services](server-karma.md)), every segment at least `KarmaClear` (600: the guards' 450 see range plus a margin)
   from every town polygon (X2) and guard spawn (spawn-list NPCs of template type `Guard`,
-  `internal/datapack/npc.go:13-15`). With no such route it farms the nearest spot of its band that
+  `datapack.NPC.Type`). With no such route it farms the nearest spot of its band that
   has one until karma is 0. Its flee skips headings entering that margin like blocked ones.
 - **Work-off**: it farms monsters at its spot and starts no hunt, challenge or arena trip (a
   karma player cannot duel, and a karma bot in an arena is everyone's target); at karma

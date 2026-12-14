@@ -433,14 +433,11 @@ func loadSpots(dir string, multiplier float64, supply botclient.SupplyConfig, n 
 	if err != nil {
 		return nil, nil, nil, err
 	}
-	for _, w := range dp.Spawnlist.Warnings {
-		log.Debug("datapack", "warning", w)
-	}
 	for _, p := range dp.Problems {
 		log.Warn("datapack problem", "problem", p.String())
 	}
 	spots, wet := n.DrySpots(dp.Spots())
-	log.Info("farming spots", "spots", len(spots), "wet_dropped", wet, "makers", len(dp.Spawnlist.Makers), "warnings", len(dp.Spawnlist.Warnings))
+	log.Info("farming spots", "spots", len(spots), "wet_dropped", wet, "makers", len(dp.Spawnlist.Makers))
 	travel := botclient.NewTravelMap(dp, supply)
 	log.Info("travel map", "gatekeepers", travel.Gatekeepers())
 	return botclient.NewSpotRegistry(spots, multiplier), travel, dp, nil

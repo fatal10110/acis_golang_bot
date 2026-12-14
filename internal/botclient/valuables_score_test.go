@@ -5,6 +5,7 @@ import (
 	"testing"
 	"time"
 
+	spawnmodel "github.com/fatal10110/acis_golang/shared/model/spawn"
 	"github.com/fatal10110/acis_golang_bot/internal/datapack"
 )
 
@@ -71,7 +72,7 @@ func TestValueScoreSupply(t *testing.T) {
 	}
 	withPrivates := func(sp datapack.Spawn, rows ...datapack.Private) datapack.Spawn { sp.Privates = rows; return sp }
 	escort := func(weight int, respawn time.Duration) datapack.Private {
-		return datapack.Private{NPCID: scoreEscort, Weight: weight, Respawn: respawn}
+		return datapack.Private{NPCID: scoreEscort, Weight: weight, RespawnDelay: respawn}
 	}
 	tests := []struct {
 		name   string
@@ -107,7 +108,7 @@ func TestValueScoreSupply(t *testing.T) {
 		{name: "changed list drops extra_mob", makers: []*datapack.Maker{gated("extra_mob")}, cfg: func(c *SupplyConfig) { c.SpawnEvents = []string{"christmas"} }, want: 0},
 		{name: "changed list takes christmas", makers: []*datapack.Maker{gated("christmas")}, cfg: func(c *SupplyConfig) { c.SpawnEvents = []string{"christmas"} }, want: s},
 
-		{name: "spawnTime nothing", makers: []*datapack.Maker{{Name: "m", SpawnTime: "siege_warfare_start(8)", Spawns: []datapack.Spawn{mob(1, time.Minute)}}}, want: 0},
+		{name: "spawnTime nothing", makers: []*datapack.Maker{{Name: "m", SpawnTime: spawnmodel.ParseSpawnTime("siege_warfare_start(8)"), Spawns: []datapack.Spawn{mob(1, time.Minute)}}}, want: 0},
 		{name: "on_start_spawn 0 nothing", makers: []*datapack.Maker{scoreMaker("m", "default_maker", map[string]string{"on_start_spawn": "0"}, mob(1, time.Minute))}, want: 0},
 		{name: "on_start_spawn 1 fully", makers: []*datapack.Maker{scoreMaker("m", "default_maker", map[string]string{"on_start_spawn": "1"}, mob(1, time.Minute))}, want: s},
 		{name: "no_on_start_maker nothing", makers: []*datapack.Maker{scoreMaker("m", "no_on_start_maker", nil, mob(1, time.Minute))}, want: 0},

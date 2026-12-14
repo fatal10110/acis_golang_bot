@@ -17,8 +17,8 @@ every `<npc>` entry of a template with drops and every private of an entry:
 (placed once per NPC spawned). Privates are the entry's `<private>` rows, else its template's
 (`privatesOf`; V1 reads both). `p = category% × drop% / 10000`, `mean = (min + max) / 2`; DROP counts
 fully, SPOIL times `SpoilWeight` (0.2: only a spoiler rolls it), HERB and CURRENCY not at all; raid
-bosses like any spawn. V1 reads each maker's `<ai type>`, `<set>` params and `spawnTime`, skipped
-today (`datapack/spawnlist.go:85-89`).
+bosses like any spawn. Each maker's `<ai type>`, `<set>` params and `spawnTime` come with it
+(`datapack/spawnlist.go` `Maker`).
 
 **Share** (a private row takes its leader's):
 

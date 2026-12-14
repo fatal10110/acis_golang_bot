@@ -76,7 +76,7 @@ valuable in a bot store is something another bot's market errand may buy as gear
 | Chat in | Whispers (commands, then the canned reply) and clan lines; Trade lines are ignored. | `command.go` `heard` (lines 134-157) |
 | Warehouse | Clan only: `_DepositC`/`_WithdrawC`, list type 2, no errand without a clan; 30 adena a row; opens at least 60 s apart. | `warehouse.go` `clanWarehouseCommand`, `clanWarehouseType`, `startWarehouse`, `warehouseFee`, `warehouseOpenGap` |
 | Prices | Reference prices, and the cheapest price of every buylist of an NPC id above 0, spawned or not (`indexShops` skips the 212 `npcId="-1"` lists, e.g. list 1001, `buyLists.xml:9408`). A buylist item is never loot; only the market cap looks at spawned sellers (`spawnedSold`). | `travel.go` `prices`, `cheapest`; `shop.go` `indexShops` (280-298, skip at 283-285); `store.go` `storeLoot`; `market.go:233`; `datapack/items.go` `add` |
-| Rarity | Not read: the NPC reader skips `<drops>`, the spawnlist reader each maker's `<ai>` and `spawnTime`; multisell and restart regions are not read. | `datapack/npc.go` `npcElement`; `datapack/spawnlist.go:85-89` `makerElement` |
+| Rarity | Read since V1 (#321): each NPC template's `<drops>`, each maker's `<ai>` and `spawnTime`, the multisell lists and the restart regions. | `datapack/npc.go` `NPC`; `datapack/spawnlist.go` `Maker`; `multisell.go`; `restart.go` |
 
 ## Pacing
 

@@ -202,9 +202,16 @@ const firstEnchantLevel = 101
 // with every later skill of its file or, for a level's own values, with the
 // later levels of its route, and reported to opts (sharedxml.OnProblem).
 func LoadSkills(dir string, opts ...sharedxml.Option) (map[SkillRef]Skill, error) {
+	skills, _, err := loadSkills(dir, opts...)
+	return skills, err
+}
+
+// loadSkills is LoadSkills that also returns the server's table, which the
+// NPC templates' loader checks their skills against.
+func loadSkills(dir string, opts ...sharedxml.Option) (map[SkillRef]Skill, *skill.Table, error) {
 	table, err := sharedxml.LoadSkillDefinitions(dir, opts...)
 	if err != nil {
-		return nil, fmt.Errorf("datapack: %w", err)
+		return nil, nil, fmt.Errorf("datapack: %w", err)
 	}
 	defs := table.All()
 	skills := make(map[SkillRef]Skill, len(defs))
@@ -215,11 +222,11 @@ func LoadSkills(dir string, opts ...sharedxml.Option) (map[SkillRef]Skill, error
 		}
 		sk, err := newSkill(d)
 		if err != nil {
-			return nil, fmt.Errorf("datapack: skill %d level %d: %w", d.ID, d.Level, err)
+			return nil, nil, fmt.Errorf("datapack: skill %d level %d: %w", d.ID, d.Level, err)
 		}
 		skills[SkillRef{ID: int32(d.ID), Level: int32(d.Level)}] = sk
 	}
-	return skills, nil
+	return skills, table, nil
 }
 
 // newSkill derives the Skill of one definition.

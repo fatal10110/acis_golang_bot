@@ -30,7 +30,7 @@ const (
 )
 
 // defaultCorpseTime is how long a corpse lasts when its template sets no
-// corpseTime (datapack npc.go, the server's default).
+// corpseTime (the default of the server's loader).
 const defaultCorpseTime = 7 * time.Second
 
 // spoilState is what the bot knows of a monster's spoil.
