@@ -41,9 +41,9 @@ type Item struct {
 	Weight int32
 	// Duration is a shadow item's mana in minutes, 0 for an ordinary item.
 	Duration int
-	// Conditional is set for a template with use or equip conditions (a
-	// <cond> block, use_condition or equip_condition): the server may
-	// refuse to equip it.
+	// Conditional is set for a template with a <cond> block
+	// (item.Template.UseConditions): the server may refuse to equip it. The
+	// server reads no use_condition or equip_condition.
 	Conditional bool
 	// Stats are the base stats the template's <for> block gives.
 	Stats Stats
