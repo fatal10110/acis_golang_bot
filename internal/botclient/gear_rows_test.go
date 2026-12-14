@@ -141,7 +141,7 @@ func checkGearRow(class int32, r gearRow, classes map[int32]datapack.Class, item
 	}
 	for _, id := range r.dyes {
 		h, ok := hennas[id]
-		if !ok || !slices.Contains(h.Classes, class) || !slices.ContainsFunc(stats, func(s string) bool { return dyeStat(h, s) > 0 }) {
+		if !ok || !h.UsableByClass(int(class)) || !slices.ContainsFunc(stats, func(s string) bool { return dyeStat(h, s) > 0 }) {
 			fail("symbol %d = %+v, want it listing the class and raising one of %v", id, h, stats)
 		}
 	}
@@ -162,9 +162,9 @@ func TestGearRowsCheck(t *testing.T) {
 		setMithril:    {Name: "Mithril Robe", Chest: setMithril},
 	}
 	hennas := map[int32]datapack.Henna{
-		4:  {SymbolID: 4, CON: 1, DEX: -3, Classes: []int32{4}},
-		10: {SymbolID: 10, MEN: 1, WIT: -3, Classes: []int32{4}},
-		16: {SymbolID: 16, CON: 1, DEX: -2, Classes: []int32{1}},
+		4:  {SymbolID: 4, CON: 1, DEX: -3, Classes: []int{4}},
+		10: {SymbolID: 10, MEN: 1, WIT: -3, Classes: []int{4}},
+		16: {SymbolID: 16, CON: 1, DEX: -2, Classes: []int{1}},
 	}
 	tests := []struct {
 		name string

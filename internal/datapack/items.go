@@ -1,15 +1,17 @@
 package datapack
 
 import (
-	"encoding/xml"
 	"fmt"
-	"strconv"
 	"strings"
 	"time"
+
+	sharedxml "github.com/fatal10110/acis_golang/shared/data/xml"
+	"github.com/fatal10110/acis_golang/shared/model/item"
 )
 
-// Item is the part of a weapon, armor or arrow template (items/*.xml) bots
-// pick gear and ammunition with. The etc items bots use are EtcItem.
+// Item is what bots derive from a weapon, armor or arrow template
+// (items/*.xml, the server's item.Template) to pick gear and ammunition
+// with. The etc items bots use are EtcItem.
 type Item struct {
 	ID   int32
 	Name string
@@ -39,9 +41,9 @@ type Item struct {
 	Weight int32
 	// Duration is a shadow item's mana in minutes, 0 for an ordinary item.
 	Duration int
-	// Conditional is set for a template with use or equip conditions (a
-	// <cond> block, use_condition or equip_condition): the server may
-	// refuse to equip it.
+	// Conditional is set for a template with a <cond> block
+	// (item.Template.UseConditions): the server may refuse to equip it. The
+	// server reads no use_condition or equip_condition.
 	Conditional bool
 	// Stats are the base stats the template's <for> block gives.
 	Stats Stats
@@ -98,7 +100,7 @@ func (s *Stats) field(name string) *float64 {
 // EtcKind is the use bots put an etc item template to.
 type EtcKind string
 
-// The etc item kinds bots keep (buildEtcItem).
+// The etc item kinds bots keep (etcView).
 const (
 	EtcSoulshot          EtcKind = "soulshot"
 	EtcSpiritshot        EtcKind = "spiritshot"
@@ -119,10 +121,12 @@ type EtcItem struct {
 	ID   int32
 	Name string
 	Kind EtcKind
-	// Type is the etcitem_type as the file names it (POTION, SCROLL,
-	// SCRL_ENCHANT_WP, MATERIAL, DYE, ...), "" when it sets none, as for
-	// shots. Potions and scrolls of escape share default_action
-	// skill_reduce: only Type tells them apart.
+	// Type is the etcitem_type as the server holds it, spelled as in the
+	// files (POTION, SCROLL, SCRL_ENCHANT_WP, MATERIAL, DYE, ...), "" for
+	// none. A template whose default_action spends a soulshot or a
+	// spiritshot is SHOT whatever its file says (item.NewEtcItemDetail).
+	// Potions and scrolls of escape share default_action skill_reduce: only
+	// Type tells them apart.
 	Type string
 	// Grade is the crystal grade, as Item.Grade.
 	Grade  int
@@ -139,36 +143,7 @@ type EtcItem struct {
 
 // SkillRef names one level of a skill: an entry of an item_skill value, and
 // the key of Datapack.Skills.
-type SkillRef struct {
-	ID, Level int32
-}
-
-// grades maps crystal_type to Item.Grade (item.ParseCrystalType on the
-// server).
-var grades = map[string]int{"NONE": 0, "D": 1, "C": 2, "B": 3, "A": 4, "S": 5}
-
-type itemFile struct {
-	Items []itemElement `xml:"item"`
-}
-
-// itemElement is one <item>: its attributes, its direct <set> children,
-// whether it has a <cond> block, and its <for> stat block.
-type itemElement struct {
-	Attrs []xml.Attr   `xml:",any,attr"`
-	Sets  []setElement `xml:"set"`
-	Conds []struct{}   `xml:"cond"`
-	For   []struct {
-		Mods []statElement `xml:",any"`
-	} `xml:"for"`
-}
-
-// statElement is one child of a <for> block: <set>, <baseadd>, <add>,
-// <sub>, <mul> or <enchant>, naming its stat.
-type statElement struct {
-	XMLName xml.Name
-	Stat    string `xml:"stat,attr"`
-	Val     string `xml:"val,attr"`
-}
+type SkillRef = item.SkillRef
 
 // ItemInfo is the name and weight every item template carries, whatever its
 // type.
@@ -181,9 +156,9 @@ type ItemInfo struct {
 type ItemTables struct {
 	// Items are the weapons, armor and arrows.
 	Items map[int32]Item
-	// Etc are the etc items bots use (buildEtcItem).
+	// Etc are the etc items bots use (etcView).
 	Etc map[int32]EtcItem
-	// Prices are the reference prices of every priced template (buildPrice).
+	// Prices are the reference prices of every priced template (add).
 	Prices map[int32]int32
 	// Names are the names of the templates in Prices, whatever their type.
 	Names map[int32]string
@@ -203,286 +178,183 @@ type ItemTables struct {
 	Grades map[int32]int
 }
 
-// LoadItems reads every *.xml item template file directly under dir, in
-// sorted file order, keeping the weapons, armor and arrows, the etc items
-// bots use, and the reference price and name of every priced template. A
-// file that is not well-formed, or a template missing or mangling a field
-// bots read, fails the whole load. An id declared twice keeps its last
+// LoadItems reads the item templates under dir with the server's loader
+// (shared/data/xml LoadItemTemplates) and keeps the weapons, armor and
+// arrows, the etc items bots use, and the reference price and name of every
+// priced template. A file that is not well-formed fails the load; a
+// template the server rejects is left out, as on the server, and reported to
+// a sharedxml.OnProblem in opts. An id declared twice keeps its last
 // declaration.
-func LoadItems(dir string) (ItemTables, error) {
-	paths, err := xmlFiles(dir, "item")
+func LoadItems(dir string, opts ...sharedxml.Option) (ItemTables, error) {
+	templates, err := sharedxml.LoadItemTemplates(dir, opts...)
 	if err != nil {
-		return ItemTables{}, err
+		return ItemTables{}, fmt.Errorf("datapack: %w", err)
 	}
 	t := ItemTables{
 		Items: make(map[int32]Item), Etc: make(map[int32]EtcItem),
 		Prices: make(map[int32]int32), Names: make(map[int32]string), Stackable: make(map[int32]bool),
 		Herbs: make(map[int32]bool), Infos: make(map[int32]ItemInfo), Grades: make(map[int32]int),
 	}
-	for _, path := range paths {
-		var f itemFile
-		if err := decodeFile(path, &f); err != nil {
-			return ItemTables{}, err
-		}
-		for _, el := range f.Items {
-			if err := t.add(el); err != nil {
-				return ItemTables{}, fmt.Errorf("datapack: %s: %w", path, err)
-			}
-		}
+	for _, tpl := range templates.All() {
+		t.add(tpl)
 	}
 	return t, nil
 }
 
-// add replaces whatever t holds for el's id with el's templates.
-func (t ItemTables) add(el itemElement) error {
-	id, name, price, priced, err := buildPrice(el)
-	if err != nil {
-		return err
-	}
-	delete(t.Prices, id)
-	delete(t.Names, id)
-	delete(t.Infos, id)
-	delete(t.Stackable, id)
-	delete(t.Herbs, id)
-	delete(t.Grades, id)
-	delete(t.Items, id)
-	delete(t.Etc, id)
-	wa := itemAttrs(el)
-	weight := wa.int32Default("weight", 0)
-	if wa.err != nil {
-		return fmt.Errorf("item %d: %w", id, wa.err)
-	}
-	t.Infos[id] = ItemInfo{Name: name, Weight: weight}
-	grade, ok := grades[wa.strDefault("crystal_type", "NONE")]
-	if !ok {
-		return fmt.Errorf("item %d: crystal_type %q", id, wa.vals["crystal_type"])
-	}
-	if grade > 0 {
+// add files what bots derive from tpl into t's tables. A template is priced,
+// so in Prices and Names, only when a private store can list it: a price
+// above 0 and tradable (item.Instance.Tradable, privatestore ItemsToSell).
+func (t ItemTables) add(tpl *item.Template) {
+	id := tpl.ID
+	t.Infos[id] = ItemInfo{Name: tpl.Name, Weight: tpl.Weight}
+	if grade := gradeOf(tpl.Crystal); grade > 0 {
 		t.Grades[id] = grade
 	}
-	if priced {
-		t.Prices[id], t.Names[id] = price, name
-		if itemAttrs(el).boolDefault("is_stackable", false) {
+	if tpl.ReferencePrice > 0 && tpl.Tradable {
+		t.Prices[id], t.Names[id] = tpl.ReferencePrice, tpl.Name
+		if tpl.Stackable {
 			t.Stackable[id] = true
 		}
 	}
-	if a := itemAttrs(el); a.strDefault("type", "") == "EtcItem" && a.strDefault("etcitem_type", "") == "HERB" {
+	if tpl.EtcItem != nil && tpl.EtcItem.Type == item.EtcItemHerb {
 		t.Herbs[id] = true
 	}
-	it, ok, err := buildItem(el)
-	if err != nil {
-		return err
-	}
-	if ok {
+	if it, ok := gearView(tpl); ok {
 		t.Items[id] = it
-		return nil
+		return
 	}
-	e, ok, err := buildEtcItem(el)
-	if err != nil {
-		return err
-	}
-	if ok {
+	if e, ok := etcView(tpl); ok {
 		t.Etc[id] = e
 	}
-	return nil
 }
 
-// itemAttrs reads el's attributes and its <set> values into one reader.
-func itemAttrs(el itemElement) *attrReader {
-	a := foldAttrs(el.Attrs)
-	for _, s := range el.Sets {
-		a.vals[s.Name] = s.Val
+// gradeOf is the Item.Grade of a crystal type.
+func gradeOf(c item.CrystalType) int {
+	switch c {
+	case item.CrystalD:
+		return gradeD
+	case item.CrystalC:
+		return gradeC
+	case item.CrystalB:
+		return gradeB
+	case item.CrystalA:
+		return gradeA
+	case item.CrystalS:
+		return gradeS
 	}
-	return a
+	return 0
 }
 
-// buildPrice reads the id, name and reference price of any template (id and
-// name are required, as on the server), reporting false for one a private
-// store never lists: no price above 0, or is_tradable false
-// (item.Instance.Tradable, privatestore ItemsToSell).
-func buildPrice(el itemElement) (id int32, name string, price int32, priced bool, err error) {
-	a := itemAttrs(el)
-	id, name, price = a.int32("id"), a.str("name"), a.int32Default("price", 0)
-	if a.err != nil {
-		return 0, "", 0, false, fmt.Errorf("item %s: %w", a.strDefault("id", "?"), a.err)
+// bodyParts maps a slot back to the bodypart the files spell it with; a
+// slot the server reads from no bodypart, and none itself, have none.
+var bodyParts = func() map[item.Slot]string {
+	out := make(map[item.Slot]string)
+	for _, name := range [...]string{
+		"chest", "fullarmor", "alldress", "head", "hair", "face", "hairall", "underwear", "back", "neck",
+		"legs", "feet", "gloves", "chest,legs", "rhand", "lhand", "lrhand", "rear;lear", "rfinger;lfinger",
+		"wolf", "hatchling", "strider", "babypet",
+	} {
+		slot, err := item.ParseSlot(name)
+		if err != nil {
+			panic(err) // a spelling the shared module no longer knows
+		}
+		out[slot] = name
 	}
-	return id, name, price, price > 0 && a.boolDefault("is_tradable", true), nil
-}
+	return out
+}()
 
-// buildItem reads a weapon, armor or arrow template, reporting false for
-// any other: id, type and name are required, price, duration, the shot
-// counts, crystal_count and a weapon's reuse_delay default to 0,
-// crystal_type to none.
-func buildItem(el itemElement) (Item, bool, error) {
-	a := itemAttrs(el)
-	it := Item{ID: a.int32("id"), Type: a.str("type"), Name: a.str("name")}
-	if a.err != nil {
-		return Item{}, false, fmt.Errorf("item %s: %w", a.strDefault("id", "?"), a.err)
+// gearView is the Item of a weapon, armor or arrow template, reporting false
+// for any other.
+func gearView(tpl *item.Template) (Item, bool) {
+	it := Item{
+		ID: tpl.ID, Name: tpl.Name, Type: tpl.Kind.String(), BodyPart: bodyParts[tpl.Slot],
+		Grade: gradeOf(tpl.Crystal), CrystalCount: tpl.CrystalCount,
+		Price: tpl.ReferencePrice, Weight: tpl.Weight,
+		// The server's ordinary item has duration -1.
+		Duration:    max(int(tpl.Duration), 0),
+		Conditional: len(tpl.UseConditions) > 0,
+		Skills:      tpl.AttachedSkills,
 	}
-	var kindKey string
-	switch it.Type {
-	case "Weapon":
-		kindKey = "weapon_type"
-	case "Armor":
-		kindKey = "armor_type"
-	case "EtcItem":
+	switch {
+	case tpl.Weapon != nil:
+		w := tpl.Weapon
+		if w.Type != item.WeaponNone {
+			it.Kind = w.Type.String()
+		}
+		it.Magical = w.Magical
+		it.Soulshots, it.Spiritshots = int(w.SoulshotCount), int(w.SpiritshotCount)
+		it.Reuse = time.Duration(w.ReuseDelay) * time.Millisecond
+	case tpl.Armor != nil:
+		if tpl.Armor.Type != item.ArmorNone {
+			it.Kind = tpl.Armor.Type.String()
+		}
+	case tpl.EtcItem != nil && tpl.EtcItem.Type == item.EtcItemArrow:
 		// Arrows only: a bow shoots the ones of its grade
 		// (itemcontainer/inventory.go arrowIDForCrystal).
-		if a.strDefault("etcitem_type", "") != "ARROW" {
-			return Item{}, false, nil
-		}
-		kindKey = "etcitem_type"
+		it.Kind = tpl.EtcItem.Type.String()
 	default:
-		return Item{}, false, nil
+		return Item{}, false
 	}
-	it.BodyPart = a.strDefault("bodypart", "")
-	it.Kind = a.strDefault(kindKey, "")
-	it.Magical = a.boolDefault("is_magical", false)
-	it.Price = a.int32Default("price", 0)
-	it.Weight = a.int32Default("weight", 0)
-	it.Duration = a.intDefault("duration", 0)
-	grade, ok := grades[a.strDefault("crystal_type", "NONE")]
-	if !ok {
-		return Item{}, false, fmt.Errorf("item %d: crystal_type %q", it.ID, a.vals["crystal_type"])
-	}
-	it.Grade = grade
-	it.CrystalCount = a.int32Default("crystal_count", 0)
-	_, use := a.vals["use_condition"]
-	_, equip := a.vals["equip_condition"]
-	it.Conditional = len(el.Conds) > 0 || use || equip
-	it.Soulshots = a.intDefault("soulshots", 0)
-	it.Spiritshots = a.intDefault("spiritshots", 0)
-	if it.Type == "Weapon" {
-		it.Reuse = time.Duration(a.int32Default("reuse_delay", 0)) * time.Millisecond
-	}
-	if a.err != nil {
-		return Item{}, false, fmt.Errorf("item %d: %w", it.ID, a.err)
-	}
-	skills, err := parseSkillRefs(a.strDefault("item_skill", ""))
-	if err != nil {
-		return Item{}, false, fmt.Errorf("item %d: item_skill: %w", it.ID, err)
-	}
-	it.Skills = skills
-	if err := readStats(el, &it); err != nil {
-		return Item{}, false, fmt.Errorf("item %d: %w", it.ID, err)
-	}
-	return it, true, nil
-}
-
-// readStats reads el's <for> block into it: the <set> values first, then
-// the <baseadd> amounts added to them, the server's calculation order; and
-// the stat of every <enchant> entry. A value bots read that is not a
-// number fails the template.
-func readStats(el itemElement, it *Item) error {
-	for _, op := range []string{"set", "baseadd"} {
-		for _, f := range el.For {
-			for _, m := range f.Mods {
-				dst := it.Stats.field(m.Stat)
-				if m.XMLName.Local != op || dst == nil {
-					continue
-				}
-				v, err := strconv.ParseFloat(m.Val, 64)
-				if err != nil {
-					return fmt.Errorf("<%s stat=%q>: %w", op, m.Stat, err)
-				}
-				if op == "set" {
-					*dst = v
-				} else {
-					*dst += v
-				}
+	// The <set> values first, then the <baseadd> amounts added to them, the
+	// server's calculation order.
+	for _, op := range [...]item.FuncOp{item.FuncSet, item.FuncBaseAdd} {
+		for _, m := range tpl.Modifiers {
+			dst := it.Stats.field(m.Stat)
+			switch {
+			case m.Op != op || dst == nil:
+			case op == item.FuncSet:
+				*dst = m.Value
+			default:
+				*dst += m.Value
 			}
 		}
 	}
-	for _, f := range el.For {
-		for _, m := range f.Mods {
-			if m.XMLName.Local == "enchant" {
-				if m.Stat == "" {
-					return fmt.Errorf("<enchant>: %w", errMissing)
-				}
-				it.Enchants = append(it.Enchants, m.Stat)
-			}
+	for _, m := range tpl.Modifiers {
+		if m.Op == item.FuncEnchant {
+			it.Enchants = append(it.Enchants, m.Stat)
 		}
 	}
-	return nil
+	return it, true
 }
 
-// buildEtcItem reads an etc item template of an EtcKind, reporting false
-// for any other. A player's shots are told by their handler (the fish and
-// pet shots have handlers of their own, and blessed spiritshots share
+// etcView is the EtcItem of an etc item template of an EtcKind, reporting
+// false for any other. A player's shots are told by their handler (the fish
+// and pet shots have handlers of their own, and blessed spiritshots share
 // default_action spiritshot), enchant scrolls by their handler or their
 // etcitem_type (the crystal scrolls set no enchant type), the rest by
-// etcitem_type. id and name are required; weight and reuse_delay default
-// to 0, crystal_type to none, is_tradable and is_sellable to true.
-func buildEtcItem(el itemElement) (EtcItem, bool, error) {
-	a := itemAttrs(el)
-	if a.strDefault("type", "") != "EtcItem" {
-		return EtcItem{}, false, nil
+// etcitem_type.
+func etcView(tpl *item.Template) (EtcItem, bool) {
+	d := tpl.EtcItem
+	if d == nil {
+		return EtcItem{}, false
 	}
-	e := EtcItem{Type: a.strDefault("etcitem_type", "")}
-	switch handler := a.strDefault("handler", ""); {
-	case handler == "SoulShots":
+	e := EtcItem{
+		ID: tpl.ID, Name: tpl.Name, Grade: gradeOf(tpl.Crystal), Weight: tpl.Weight,
+		Skills: tpl.AttachedSkills, Reuse: time.Duration(d.ReuseDelay) * time.Millisecond,
+		Tradable: tpl.Tradable, Sellable: tpl.Sellable,
+	}
+	if d.Type != item.EtcItemNone {
+		e.Type = d.Type.String()
+	}
+	switch {
+	case d.Handler == "SoulShots":
 		e.Kind = EtcSoulshot
-	case handler == "SpiritShots":
+	case d.Handler == "SpiritShots":
 		e.Kind = EtcSpiritshot
-	case handler == "BlessedSpiritShots":
+	case d.Handler == "BlessedSpiritShots":
 		e.Kind = EtcBlessedSpiritshot
-	case handler == "EnchantScrolls", strings.Contains(e.Type, "SCRL_ENCHANT_"):
+	case d.Handler == "EnchantScrolls", strings.Contains(e.Type, "SCRL_ENCHANT_"):
 		e.Kind = EtcEnchantScroll
-	case e.Type == "POTION":
+	case d.Type == item.EtcItemPotion:
 		e.Kind = EtcPotion
-	case e.Type == "SCROLL":
+	case d.Type == item.EtcItemScroll:
 		e.Kind = EtcScroll
-	case e.Type == "MATERIAL":
+	case d.Type == item.EtcItemMaterial:
 		e.Kind = EtcMaterial
-	case e.Type == "DYE":
+	case d.Type == item.EtcItemDye:
 		e.Kind = EtcDye
 	default:
-		return EtcItem{}, false, nil
+		return EtcItem{}, false
 	}
-	e.ID, e.Name = a.int32("id"), a.str("name")
-	e.Weight = a.int32Default("weight", 0)
-	e.Reuse = time.Duration(a.int32Default("reuse_delay", 0)) * time.Millisecond
-	e.Tradable = a.boolDefault("is_tradable", true)
-	e.Sellable = a.boolDefault("is_sellable", true)
-	if a.err != nil {
-		return EtcItem{}, false, fmt.Errorf("item %s: %w", a.strDefault("id", "?"), a.err)
-	}
-	grade, ok := grades[a.strDefault("crystal_type", "NONE")]
-	if !ok {
-		return EtcItem{}, false, fmt.Errorf("item %d: crystal_type %q", e.ID, a.vals["crystal_type"])
-	}
-	e.Grade = grade
-	skills, err := parseSkillRefs(a.strDefault("item_skill", ""))
-	if err != nil {
-		return EtcItem{}, false, fmt.Errorf("item %d: item_skill: %w", e.ID, err)
-	}
-	e.Skills = skills
-	return e, true, nil
-}
-
-// parseSkillRefs parses an item_skill value the way the server does
-// (model/item/skillref.go ParseSkillRefs): ";"-separated "id-level" pairs
-// of base-10 numbers; "" is none.
-func parseSkillRefs(s string) ([]SkillRef, error) {
-	if s == "" {
-		return nil, nil
-	}
-	parts := strings.Split(s, ";")
-	refs := make([]SkillRef, len(parts))
-	for i, p := range parts {
-		id, level, ok := strings.Cut(p, "-")
-		if !ok {
-			return nil, fmt.Errorf("skill reference %q: want \"id-level\"", p)
-		}
-		idNum, err := strconv.ParseInt(id, 10, 32)
-		if err != nil {
-			return nil, fmt.Errorf("skill reference %q: %w", p, err)
-		}
-		levelNum, err := strconv.ParseInt(level, 10, 32)
-		if err != nil {
-			return nil, fmt.Errorf("skill reference %q: %w", p, err)
-		}
-		refs[i] = SkillRef{ID: int32(idNum), Level: int32(levelNum)}
-	}
-	return refs, nil
+	return e, true
 }

@@ -79,11 +79,11 @@ func TestLoadSummonUpkeep(t *testing.T) {
 		ref  SkillRef
 		want summonUpkeep
 	}{
-		{SkillRef{1276, 1}, summonUpkeep{1459, 1, 1459, 1, 14, life, idle, active, 0.1}},
-		{SkillRef{1276, 14}, summonUpkeep{1459, 4, 1459, 3, 14, life, idle, active, 0.1}},
-		{SkillRef{1111, 1}, summonUpkeep{1458, 3, 1458, 0, 0, life, idle, active, 0.3}},
-		{SkillRef{1111, 3}, summonUpkeep{1458, 1, 1458, 1, 4, life, idle, active, 0.3}},
-		{SkillRef{1177, 1}, summonUpkeep{}},
+		{SkillRef{ID: 1276, Level: 1}, summonUpkeep{1459, 1, 1459, 1, 14, life, idle, active, 0.1}},
+		{SkillRef{ID: 1276, Level: 14}, summonUpkeep{1459, 4, 1459, 3, 14, life, idle, active, 0.1}},
+		{SkillRef{ID: 1111, Level: 1}, summonUpkeep{1458, 3, 1458, 0, 0, life, idle, active, 0.3}},
+		{SkillRef{ID: 1111, Level: 3}, summonUpkeep{1458, 1, 1458, 1, 4, life, idle, active, 0.3}},
+		{SkillRef{ID: 1177, Level: 1}, summonUpkeep{}},
 	} {
 		if got := upkeepOf(sk[tt.ref]); got != tt.want {
 			t.Errorf("%v upkeep = %+v, want %+v", tt.ref, got, tt.want)
@@ -109,15 +109,15 @@ func TestLoadSummonUpkeepShipped(t *testing.T) {
 		ref  SkillRef
 		want summonUpkeep
 	}{
-		{SkillRef{1276, 1}, summonUpkeep{1459, 1, 1459, 1, 14, life, idle, active, 0.1}},
-		{SkillRef{1276, 14}, summonUpkeep{1459, 4, 1459, 3, 14, life, idle, active, 0.1}},
-		{SkillRef{1111, 5}, summonUpkeep{1458, 5, 1458, 1, 14, life, idle, active, 0.3}},
+		{SkillRef{ID: 1276, Level: 1}, summonUpkeep{1459, 1, 1459, 1, 14, life, idle, active, 0.1}},
+		{SkillRef{ID: 1276, Level: 14}, summonUpkeep{1459, 4, 1459, 3, 14, life, idle, active, 0.1}},
+		{SkillRef{ID: 1111, Level: 5}, summonUpkeep{1458, 5, 1458, 1, 14, life, idle, active, 0.3}},
 	} {
 		if got := upkeepOf(sk[tt.ref]); got != tt.want {
 			t.Errorf("%v upkeep = %+v, want %+v", tt.ref, got, tt.want)
 		}
 	}
-	for _, ref := range []SkillRef{{1154, 1}, {1225, 1}} {
+	for _, ref := range []SkillRef{{ID: 1154, Level: 1}, {ID: 1225, Level: 1}} {
 		if p := sk[ref].ExpPenalty; p != 0.9 {
 			t.Errorf("%v ExpPenalty = %v, want 0.9", ref, p)
 		}

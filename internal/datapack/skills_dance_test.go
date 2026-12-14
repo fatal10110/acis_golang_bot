@@ -29,9 +29,9 @@ func TestLoadSkillsDance(t *testing.T) {
 		dance bool
 		next  int
 	}{
-		{SkillRef{267, 1}, true, 30},
-		{SkillRef{267, 2}, true, 40},
-		{SkillRef{1, 1}, false, 0},
+		{SkillRef{ID: 267, Level: 1}, true, 30},
+		{SkillRef{ID: 267, Level: 2}, true, 40},
+		{SkillRef{ID: 1, Level: 1}, false, 0},
 	} {
 		sk, ok := skills[tc.ref]
 		if !ok || sk.Dance != tc.dance || sk.NextDanceCost != tc.next {
