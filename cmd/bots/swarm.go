@@ -436,6 +436,10 @@ func loadSpots(dir string, multiplier float64, supply botclient.SupplyConfig, n 
 	for _, p := range dp.Problems {
 		log.Warn("datapack problem", "problem", p.String())
 	}
+	// A table read wrong is no table to play by (docs/home.md).
+	if err := datapack.UnknownNames(dp.Problems); err != nil {
+		return nil, nil, nil, err
+	}
 	spots, wet := n.DrySpots(dp.Spots())
 	log.Info("farming spots", "spots", len(spots), "wet_dropped", wet, "makers", len(dp.Spawnlist.Makers))
 	travel := botclient.NewTravelMap(dp, supply)

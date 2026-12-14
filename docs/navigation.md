@@ -255,7 +255,8 @@ server's own packages, imported from its shared module (D62; fatal10110/acis_gol
 `model/location` and `model/geometry` since SH1 (#1139). The region cache below is the shared
 `geo/geodata` too (fatal10110/acis_golang#5726). One implementation answers both sides.
 What stays in `internal/geo` is the `geoengine.properties` reader (the server kept its own), a
-logging wrapper over the shared `doors.xml` loader (SH4, #1142), and `geodata.Open`, which adds "run `bots geopack`" to the
+wrapper over the shared `doors.xml` loader (SH4, #1142) that logs a door left out and fails on a
+name the loader does not read, and `geodata.Open`, which adds "run `bots geopack`" to the
 shared loader's refusal. The bot does not import `geo/pathfind`: it never relies on the server's
 pathfinder (D13).
 

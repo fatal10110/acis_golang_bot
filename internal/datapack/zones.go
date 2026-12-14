@@ -1,6 +1,7 @@
 package datapack
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -43,9 +44,19 @@ func loadZoneIndex(dir string, need []zone.Type, opts ...sharedxml.Option) (*zon
 }
 
 // LoadWaterZones reads the water zones of dir, the datapack's zones
-// directory, in file order, with the server's loader.
-func LoadWaterZones(dir string, opts ...sharedxml.Option) ([]WaterZone, error) {
-	index, err := loadZoneIndex(dir, []zone.Type{waterFile}, opts...)
+// directory, in file order, with the server's loader. A name the loader does
+// not read in the water file fails the load (UnknownNames); the other zone
+// files are read too, but no zones are taken from them here.
+func LoadWaterZones(dir string) ([]WaterZone, error) {
+	var problems []sharedxml.Problem
+	index, err := loadZoneIndex(dir, []zone.Type{waterFile}, sharedxml.OnProblem(func(p sharedxml.Problem) {
+		if filepath.Base(p.File) == waterFile.String()+".xml" {
+			problems = append(problems, p)
+		}
+	}))
+	if unknown := UnknownNames(problems); unknown != nil {
+		return nil, errors.Join(err, unknown)
+	}
 	if err != nil {
 		return nil, err
 	}

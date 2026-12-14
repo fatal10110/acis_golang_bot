@@ -112,9 +112,19 @@ type Datapack struct {
 // multisell/*.xml file and its restartPointAreas.xml. It lists the html pages
 // of <xmlDir>/../html, if the directory is there, as the server's loader
 // does: a page missing there links nothing. xmlDir is configuration; the bot ships no datapack of its own.
-func Load(xmlDir string) (*Datapack, error) {
+//
+// A name the loaders do not read does not fail Load: it is among Problems,
+// and whoever starts on the datapack asks UnknownNames of them. When the load
+// fails all the same, the error holds those names too.
+func Load(xmlDir string) (_ *Datapack, err error) {
 	var problems []sharedxml.Problem
 	report := sharedxml.OnProblem(func(p sharedxml.Problem) { problems = append(problems, p) })
+	// A loader that fails on a renamed attribute says only what it missed.
+	defer func() {
+		if err != nil {
+			err = errors.Join(err, UnknownNames(problems))
+		}
+	}()
 	teleports, err := LoadTeleports(filepath.Join(xmlDir, "teleports.xml"), report)
 	if err != nil {
 		return nil, err
