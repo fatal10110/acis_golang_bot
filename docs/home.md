@@ -79,6 +79,12 @@ chmod 0600 ~/.config/acis-bots/secret                        # never commit or l
 The account prefix stays `hz` (`-prefix hz`). Delete the file from the host once the home run
 works, or keep it there only with the unit disabled.
 
+A bot build expects one server version: release v0.2.15 of `fatal10110/acis_golang`, which
+`internal/serverpin` names and `go.mod` pins the server's shared module at. Run that release on the
+server and copy its datapack. Nothing checks either at start: a build connects to a server of
+another release all the same, and a datapack of another release can stop the start on a table it
+cannot read, or be read wrong without any error. A start check of the datapack's schema is #1142.
+
 Keep a local copy of the server's datapack XML, which the bots pick farming spots from:
 
 ```bash
