@@ -23,10 +23,11 @@ jobs:
 
       # The server's shipped datapack, at the commit go.mod pins
       # (internal/serverpin, whose tests keep the two in agreement): the tests
-      # that read it skip without BOT_DATAPACK_XML. It is checked out inside
-      # the module, so Go's test cache sees its files, under a name that starts
-      # with a dot, so ./... and TestServerImports pass over it. The server
-      # repository is public: this takes no secret.
+      # that read it skip without BOT_DATAPACK_XML. data/xml is what the
+      # variable names, and the loaders read the pages of data/html beside it.
+      # It is checked out inside the module, so Go's test cache sees its files,
+      # under a name that starts with a dot, so ./... and TestServerImports pass
+      # over it. The server repository is public: this takes no secret.
       - name: Pinned server commit
         id: server
         run: |
@@ -41,7 +42,9 @@ jobs:
           ref: ${{ steps.server.outputs.commit }}
           path: .acis-server
           persist-credentials: false
-          sparse-checkout: /aCis_datapack/data/xml/
+          sparse-checkout: |
+            /aCis_datapack/data/xml/
+            /aCis_datapack/data/html/
           sparse-checkout-cone-mode: false
 
       - uses: actions/setup-go@v5

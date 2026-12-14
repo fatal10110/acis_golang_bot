@@ -1240,8 +1240,8 @@ the property wanted.
 
 **SH8, the datapack in PR CI.** The server's repository carries the whole datapack XML
 (`aCis_datapack/`, without geodata), checked against a manifest in its own CI. PR CI checks
-out its `data/xml` at the commit SH7 pins and sets `BOT_DATAPACK_XML` to it, so the tests that
-need the datapack run on every PR, `TestBehaviorRowsShipped` and the check of RS0's table
+out its `data/xml` and `data/html` at the commit SH7 pins and sets `BOT_DATAPACK_XML` to the
+former, so the tests that need the datapack run on every PR, `TestBehaviorRowsShipped` and the check of RS0's table
 among them. The `test` job fails when `TestBehaviorRowsShipped` does not run and pass.
 
 ### 8. Measurements for the new design (ME)
