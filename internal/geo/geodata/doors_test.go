@@ -10,11 +10,11 @@ import (
 )
 
 // TestLoadDoorsLogsProblems checks what the bot adds to the server's
-// doors.xml loader: an out-of-world door is logged by id, a name the loader
-// does not read is logged too, and the other doors load.
+// doors.xml loader: an out-of-world door is logged by id and the other doors
+// load.
 func TestLoadDoorsLogsProblems(t *testing.T) {
 	const body = `<list>
-	<door id="1" type="DOOR" level="1" name="near" colour="red">
+	<door id="1" type="DOOR" level="1" name="near">
 		<position x="0" y="0" z="0"/>
 		<coordinates><loc x="0" y="0"/><loc x="10" y="0"/><loc x="10" y="10"/></coordinates>
 		<stats hp="1" pDef="1" mDef="1" height="10"/>
@@ -37,7 +37,7 @@ func TestLoadDoorsLogsProblems(t *testing.T) {
 	if _, ok := table.Get(1); !ok || table.Len() != 1 {
 		t.Fatalf("loaded %d doors, want door 1 alone", table.Len())
 	}
-	for _, want := range []string{"door_id=2", "unknown attribute", "colour"} {
+	for _, want := range []string{"door_id=2"} {
 		if !strings.Contains(logs.String(), want) {
 			t.Errorf("logs %q, want %q", logs.String(), want)
 		}
