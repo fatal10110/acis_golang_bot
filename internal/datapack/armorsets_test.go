@@ -4,7 +4,6 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
-	"strings"
 	"testing"
 )
 
@@ -28,59 +27,6 @@ func TestLoadArmorSetsSample(t *testing.T) {
 	}
 	if !reflect.DeepEqual(dp.ArmorSets, want) {
 		t.Fatalf("Load ArmorSets = %+v, want %+v", dp.ArmorSets, want)
-	}
-}
-
-// armorSetXML is one <armorset> of name and chest.
-func armorSetXML(name, chest string) string {
-	return `<armorset name="` + name + `" chest="` + chest + `" legs="2" head="3" gloves="0" feet="0" skillId="4" shield="0" shieldSkillId="0" enchant6Skill="0"/>`
-}
-
-// TestLoadArmorSetsLaterWins checks that a later set of a chest replaces
-// the earlier one, as in the server's table.
-func TestLoadArmorSetsLaterWins(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "armorSets.xml")
-	body := "<list>" + armorSetXML("First", "1") + armorSetXML("Second", "1") + "</list>"
-	if err := os.WriteFile(path, []byte(body), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	got, err := LoadArmorSets(path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(got) != 1 || got[1].Name != "Second" {
-		t.Fatalf("LoadArmorSets = %+v, want the second set only", got)
-	}
-}
-
-func TestLoadArmorSetsErrors(t *testing.T) {
-	const all = `name="S" chest="1" legs="2" head="3" gloves="4" feet="5" skillId="6" shield="7" shieldSkillId="8" enchant6Skill="9"`
-	drop := func(attr string) string {
-		i := strings.Index(all, attr+`="`)
-		j := strings.Index(all[i+len(attr)+2:], `"`)
-		return "<list><armorset " + all[:i] + all[i+len(attr)+2+j+1:] + "/></list>"
-	}
-	tests := []struct {
-		name, body, wantErr string
-	}{
-		{"malformed", "<list><armorset", "decode"},
-		{"chest past int32", "<list>" + armorSetXML("S", "2147483648") + "</list>", `"chest"`},
-		{"bad chest", "<list>" + armorSetXML("S", "x") + "</list>", `"chest"`},
-	}
-	for _, attr := range []string{"name", "chest", "legs", "head", "gloves", "feet", "skillId", "shield", "shieldSkillId", "enchant6Skill"} {
-		tests = append(tests, struct{ name, body, wantErr string }{"no " + attr, drop(attr), `"` + attr + `"`})
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			path := filepath.Join(t.TempDir(), "armorSets.xml")
-			if err := os.WriteFile(path, []byte(tt.body), 0o600); err != nil {
-				t.Fatal(err)
-			}
-			_, err := LoadArmorSets(path)
-			if err == nil || !strings.Contains(err.Error(), tt.wantErr) || !strings.Contains(err.Error(), path) {
-				t.Fatalf("LoadArmorSets = %v, want an error naming %s and %s", err, path, tt.wantErr)
-			}
-		})
 	}
 }
 

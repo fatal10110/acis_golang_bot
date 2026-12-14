@@ -296,10 +296,7 @@ func TestLoadItemNames(t *testing.T) {
 	<item id="4" type="EtcItem" name="New Name"><set name="price" val="6"/></item>
 	<item id="8600" type="EtcItem" name="Herb of Life"><set name="etcitem_type" val="HERB"/></item>
 </list>`)
-	got, err := LoadItems(dir)
-	if err != nil {
-		t.Fatalf("LoadItems: %v", err)
-	}
+	got := loadCleanItems(t, dir)
 	wantNames := map[int32]string{5458: "Recipe: Halberd(60%)", 1: "Short Sword", 4: "New Name"}
 	wantPrices := map[int32]int32{5458: 366000, 1: 768, 4: 6}
 	if !reflect.DeepEqual(got.Names, wantNames) || !reflect.DeepEqual(got.Prices, wantPrices) {
@@ -385,7 +382,7 @@ func TestLoadShippedValuables(t *testing.T) {
 		rows += len(m.Rows)
 	}
 	// 779 of the 939 RECIPE scrolls are priced and tradable, 774 of them
-	// named "Recipe: ..."; buildEtcItem keeps none of them.
+	// named "Recipe: ..."; etcView keeps none of them.
 	recipes := 0
 	for id, name := range dp.Names {
 		_, etc := dp.EtcItems[id]

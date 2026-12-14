@@ -33,11 +33,11 @@ func TestLoadSkillReagents(t *testing.T) {
 		id    int32
 		count int32
 	}{
-		{SkillRef{1047, 1}, 3031, 7},
-		{SkillRef{1047, 2}, 3031, 9},
-		{SkillRef{1047, 3}, 3031, 12},
-		{SkillRef{1047, 4}, 3031, 15},
-		{SkillRef{1177, 1}, 0, 0},
+		{SkillRef{ID: 1047, Level: 1}, 3031, 7},
+		{SkillRef{ID: 1047, Level: 2}, 3031, 9},
+		{SkillRef{ID: 1047, Level: 3}, 3031, 12},
+		{SkillRef{ID: 1047, Level: 4}, 3031, 15},
+		{SkillRef{ID: 1177, Level: 1}, 0, 0},
 	} {
 		sk := skills[tt.ref]
 		if sk.ItemConsumeID != tt.id || sk.ItemConsumeCount != tt.count {

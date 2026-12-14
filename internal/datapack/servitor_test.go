@@ -74,8 +74,8 @@ func TestLoadSummonTemplates(t *testing.T) {
 		level int
 		pAtk  float64
 	}{
-		{SkillRef{1276, 1}, 14207, 42, 198.34591},
-		{SkillRef{1276, 14}, 14220, 76, 815.37145},
+		{SkillRef{ID: 1276, Level: 1}, 14207, 42, 198.34591},
+		{SkillRef{ID: 1276, Level: 14}, 14220, 76, 815.37145},
 	} {
 		got := sk[tt.ref].NPCID
 		if got != tt.npc {
@@ -89,7 +89,7 @@ func TestLoadSummonTemplates(t *testing.T) {
 			t.Errorf("%v template = %+v, want a level %d Servitor of P.Atk %v, attack speed 253", tt.ref, n, tt.level, tt.pAtk)
 		}
 	}
-	if got := sk[SkillRef{1177, 1}].NPCID; got != 0 {
+	if got := sk[SkillRef{ID: 1177, Level: 1}].NPCID; got != 0 {
 		t.Errorf("Wind Strike NPCID = %d, want 0", got)
 	}
 }
@@ -110,7 +110,7 @@ func TestLoadSummonTemplatesShipped(t *testing.T) {
 	if err != nil {
 		t.Fatalf("LoadNPCs: %v", err)
 	}
-	for ref, want := range map[SkillRef]int32{{1276, 1}: 14207, {1276, 14}: 14220} {
+	for ref, want := range map[SkillRef]int32{{ID: 1276, Level: 1}: 14207, {ID: 1276, Level: 14}: 14220} {
 		id := sk[ref].NPCID
 		if n := templates[id]; id != want || n.Type != "Servitor" {
 			t.Errorf("%v names %d (%q), want the Servitor %d", ref, id, n.Type, want)

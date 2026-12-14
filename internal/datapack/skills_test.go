@@ -34,20 +34,20 @@ func TestLoadSkills(t *testing.T) {
 	// 1086's enchanted levels are not read; 4327 keeps its last
 	// declaration.
 	want := map[SkillRef]Skill{
-		{1086, 1}: {Name: "Haste", Target: "TARGET_ONE", CastRange: 400, Effects: haste(1, 1.15)},
-		{1086, 2}: {Name: "Haste", Target: "TARGET_ONE", CastRange: 400, Effects: haste(2, 1.33)},
-		{1177, 1}: {Name: "Wind Strike", CastRange: 600},
-		{4110, 1}: {Name: "Breath Attack", CastRange: 500},
-		{4110, 2}: {Name: "Breath Attack", CastRange: 1000},
-		{2002, 1}: {Name: "Healing Drug", Potion: true, Effects: []Effect{{Name: "HealOverTime", StackType: "hp_recover", StackOrder: 1.5, Time: 5, Count: 4, Value: 1.5}}},
-		{2012, 1}: {Name: "Potion of Alacrity", Potion: true, Effects: haste(1, 1.15)},
-		{2013, 1}: {Name: "Scroll of Escape", Type: "TELEPORT"},
-		{2031, 1}: {Name: "Lesser Healing Potion", Potion: true, Effects: hot(1, 16)},
-		{2032, 1}: {Name: "Healing potion", Potion: true, Effects: hot(2, 48)},
-		{2037, 1}: {Name: "Greater Healing Potion", Potion: true, Effects: hot(3, 100)},
-		{2169, 1}: {Name: "Magic Haste Potion", Potion: true, Effects: magicHaste(2, 1.23)},
-		{2169, 2}: {Name: "Magic Haste Potion", Potion: true, Effects: magicHaste(3, 1.3)},
-		{4327, 1}: {Name: "Haste for Beginners", Effects: []Effect{{
+		{ID: 1086, Level: 1}: {Name: "Haste", Target: "TARGET_ONE", CastRange: 400, Effects: haste(1, 1.15)},
+		{ID: 1086, Level: 2}: {Name: "Haste", Target: "TARGET_ONE", CastRange: 400, Effects: haste(2, 1.33)},
+		{ID: 1177, Level: 1}: {Name: "Wind Strike", CastRange: 600},
+		{ID: 4110, Level: 1}: {Name: "Breath Attack", CastRange: 500},
+		{ID: 4110, Level: 2}: {Name: "Breath Attack", CastRange: 1000},
+		{ID: 2002, Level: 1}: {Name: "Healing Drug", Potion: true, Effects: []Effect{{Name: "HealOverTime", StackType: "hp_recover", StackOrder: 1.5, Time: 5, Count: 4, Value: 1.5}}},
+		{ID: 2012, Level: 1}: {Name: "Potion of Alacrity", Potion: true, Effects: haste(1, 1.15)},
+		{ID: 2013, Level: 1}: {Name: "Scroll of Escape", Type: "TELEPORT"},
+		{ID: 2031, Level: 1}: {Name: "Lesser Healing Potion", Potion: true, Effects: hot(1, 16)},
+		{ID: 2032, Level: 1}: {Name: "Healing potion", Potion: true, Effects: hot(2, 48)},
+		{ID: 2037, Level: 1}: {Name: "Greater Healing Potion", Potion: true, Effects: hot(3, 100)},
+		{ID: 2169, Level: 1}: {Name: "Magic Haste Potion", Potion: true, Effects: magicHaste(2, 1.23)},
+		{ID: 2169, Level: 2}: {Name: "Magic Haste Potion", Potion: true, Effects: magicHaste(3, 1.3)},
+		{ID: 4327, Level: 1}: {Name: "Haste for Beginners", Effects: []Effect{{
 			Name: "Buff", StackType: "attack_time_down", StackOrder: 2, Time: 3600, Count: 1,
 			Funcs: []StatFunc{{Op: "mul", Stat: "pAtkSpd", Value: 1.15}},
 		}}},
@@ -77,22 +77,22 @@ func TestLoadSkills(t *testing.T) {
 	rEvas := func(v float64) StatFunc {
 		return StatFunc{Op: "add", Stat: "rEvas", Value: v, Using: []string{"LIGHT", "HEAVY"}}
 	}
-	want[SkillRef{50, 1}] = focused(1)
-	want[SkillRef{50, 2}] = focused(2)
-	want[SkillRef{142, 1}] = passive("Armor Mastery", pDef(9), rEvas(0))
-	want[SkillRef{142, 2}] = passive("Armor Mastery", pDef(11), rEvas(3))
-	want[SkillRef{163, 1}] = passive("Spellcraft", StatFunc{Op: "mul", Stat: "mAtkSpd", Value: 0.5, Using: []string{"MAGIC"}, NotUsing: true})
-	want[SkillRef{256, 1}] = Skill{
+	want[SkillRef{ID: 50, Level: 1}] = focused(1)
+	want[SkillRef{ID: 50, Level: 2}] = focused(2)
+	want[SkillRef{ID: 142, Level: 1}] = passive("Armor Mastery", pDef(9), rEvas(0))
+	want[SkillRef{ID: 142, Level: 2}] = passive("Armor Mastery", pDef(11), rEvas(3))
+	want[SkillRef{ID: 163, Level: 1}] = passive("Spellcraft", StatFunc{Op: "mul", Stat: "mAtkSpd", Value: 0.5, Using: []string{"MAGIC"}, NotUsing: true})
+	want[SkillRef{ID: 256, Level: 1}] = Skill{
 		Name: "Accuracy", Type: "CONT", OperateType: "TOGGLE", Target: "SELF", MPConsume: 1,
 		Effects: []Effect{{
 			Name: "ManaDamOverTime", StackType: "none", Time: 5, Count: 0x7fffffff, Value: 4.8,
 			Funcs: []StatFunc{{Op: "add", Stat: "accCombat", Value: 3}},
 		}},
 	}
-	want[SkillRef{284, 1}] = hurricane(49, 12, 501)
-	want[SkillRef{284, 2}] = hurricane(50, 13, 535)
-	want[SkillRef{290, 1}] = passive("Final Frenzy", StatFunc{Op: "add", Stat: "pAtk", Value: 2, OtherCond: true})
-	want[SkillRef{3502, 1}] = passive("Mithril Heavy Armor Set", StatFunc{Op: "addMul", Stat: "poisonVuln", Value: 20})
+	want[SkillRef{ID: 284, Level: 1}] = hurricane(49, 12, 501)
+	want[SkillRef{ID: 284, Level: 2}] = hurricane(50, 13, 535)
+	want[SkillRef{ID: 290, Level: 1}] = passive("Final Frenzy", StatFunc{Op: "add", Stat: "pAtk", Value: 2, OtherCond: true})
+	want[SkillRef{ID: 3502, Level: 1}] = passive("Mithril Heavy Armor Set", StatFunc{Op: "addMul", Stat: "poisonVuln", Value: 20})
 	// None of these sets a landing or cure field: each reads its default,
 	// and only Hurricane Assault's CHARGEDAM is offensive.
 	for ref, sk := range want {

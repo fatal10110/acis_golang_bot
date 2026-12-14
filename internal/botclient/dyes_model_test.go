@@ -10,17 +10,17 @@ import (
 // modelHennas are hennas.xml's first-profession symbols 1-12 (37000
 // adena, +1/-3) and 16 and 20 (87000, +1/-2), with their class lists.
 var modelHennas = func() map[int32]datapack.Henna {
-	all := []int32{1, 4, 7, 11, 15, 19, 22, 26, 29, 32, 35, 39, 42, 45, 47, 50, 54, 56}
-	wiz := []int32{11, 26, 39}
-	notHeal := []int32{1, 4, 7, 11, 19, 22, 26, 32, 35, 39, 45, 47, 54, 56}
-	heal := []int32{11, 15, 26, 29, 39, 42, 50}
+	all := []int{1, 4, 7, 11, 15, 19, 22, 26, 29, 32, 35, 39, 42, 45, 47, 50, 54, 56}
+	wiz := []int{11, 26, 39}
+	notHeal := []int{1, 4, 7, 11, 19, 22, 26, 32, 35, 39, 45, 47, 54, 56}
+	heal := []int{11, 15, 26, 29, 39, 42, 50}
 	m := make(map[int32]datapack.Henna)
-	add := func(h datapack.Henna, classes []int32) {
-		h.DyeID, h.Classes = 4444+h.SymbolID, classes
-		if h.Price == 0 {
-			h.Price = 37000
+	add := func(h datapack.Henna, classes []int) {
+		h.DyeID, h.Classes = int32(4444+h.SymbolID), classes
+		if h.DrawPrice == 0 {
+			h.DrawPrice = 37000
 		}
-		m[h.SymbolID] = h
+		m[int32(h.SymbolID)] = h
 	}
 	add(datapack.Henna{SymbolID: 1, STR: 1, CON: -3}, all)
 	add(datapack.Henna{SymbolID: 2, STR: 1, DEX: -3}, all)
@@ -34,8 +34,8 @@ var modelHennas = func() map[int32]datapack.Henna {
 	add(datapack.Henna{SymbolID: 10, MEN: 1, WIT: -3}, heal)
 	add(datapack.Henna{SymbolID: 11, INT: -3, WIT: 1}, notHeal)
 	add(datapack.Henna{SymbolID: 12, MEN: -3, WIT: 1}, heal)
-	add(datapack.Henna{SymbolID: 16, Price: 87000, CON: 1, DEX: -2}, all)
-	add(datapack.Henna{SymbolID: 20, Price: 87000, INT: 1, WIT: -2}, notHeal)
+	add(datapack.Henna{SymbolID: 16, DrawPrice: 87000, CON: 1, DEX: -2}, all)
+	add(datapack.Henna{SymbolID: 20, DrawPrice: 87000, INT: 1, WIT: -2}, notHeal)
 	return m
 }()
 
@@ -98,7 +98,7 @@ func TestRowDyes(t *testing.T) {
 				t.Fatalf("draws %v, want %d symbols", draw, tt.want)
 			}
 			for _, h := range draw {
-				if !slices.Contains(raised(h), tt.stat) || !slices.Contains(h.Classes, tt.class) {
+				if !slices.Contains(raised(h), tt.stat) || !h.UsableByClass(int(tt.class)) {
 					t.Errorf("draws symbol %d (raises %v, classes %v), want a %s symbol of class %d", h.SymbolID, raised(h), h.Classes, tt.stat, tt.class)
 				}
 			}

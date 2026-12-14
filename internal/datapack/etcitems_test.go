@@ -17,35 +17,35 @@ func TestLoadEtcItems(t *testing.T) {
 	want := map[int32]EtcItem{
 		1061: {
 			ID: 1061, Name: "Healing Potion", Kind: EtcPotion, Type: "POTION", Weight: 5,
-			Skills: []SkillRef{{2032, 1}}, Reuse: 10 * time.Second, Tradable: true, Sellable: true,
+			Skills: []SkillRef{{ID: 2032, Level: 1}}, Reuse: 10 * time.Second, Tradable: true, Sellable: true,
 		},
 		735: {
 			ID: 735, Name: "Potion of Alacrity", Kind: EtcPotion, Type: "POTION", Weight: 20,
-			Skills: []SkillRef{{2012, 1}}, Reuse: 500 * time.Millisecond, Tradable: true, Sellable: true,
+			Skills: []SkillRef{{ID: 2012, Level: 1}}, Reuse: 500 * time.Millisecond, Tradable: true, Sellable: true,
 		},
 		736: {
 			ID: 736, Name: "Scroll of Escape", Kind: EtcScroll, Type: "SCROLL", Weight: 120,
-			Skills: []SkillRef{{2013, 1}}, Tradable: true, Sellable: true,
+			Skills: []SkillRef{{ID: 2013, Level: 1}}, Tradable: true, Sellable: true,
 		},
 		5789: {
-			ID: 5789, Name: "Soulshot: No Grade for Beginners", Kind: EtcSoulshot, Weight: 1,
-			Skills: []SkillRef{{2039, 1}},
+			ID: 5789, Name: "Soulshot: No Grade for Beginners", Kind: EtcSoulshot, Type: "SHOT", Weight: 1,
+			Skills: []SkillRef{{ID: 2039, Level: 1}},
 		},
 		1835: {
-			ID: 1835, Name: "Soulshot: No Grade", Kind: EtcSoulshot, Weight: 2,
-			Skills: []SkillRef{{2039, 1}}, Tradable: true, Sellable: true,
+			ID: 1835, Name: "Soulshot: No Grade", Kind: EtcSoulshot, Type: "SHOT", Weight: 2,
+			Skills: []SkillRef{{ID: 2039, Level: 1}}, Tradable: true, Sellable: true,
 		},
 		2510: {
-			ID: 2510, Name: "Spiritshot: D-Grade", Kind: EtcSpiritshot, Grade: 1, Weight: 5,
-			Skills: []SkillRef{{2047, 1}}, Tradable: true, Sellable: true,
+			ID: 2510, Name: "Spiritshot: D-Grade", Kind: EtcSpiritshot, Type: "SHOT", Grade: 1, Weight: 5,
+			Skills: []SkillRef{{ID: 2047, Level: 1}}, Tradable: true, Sellable: true,
 		},
 		3947: {
-			ID: 3947, Name: "Blessed Spiritshot: No Grade", Kind: EtcBlessedSpiritshot, Weight: 5,
-			Skills: []SkillRef{{2061, 1}}, Tradable: true, Sellable: true,
+			ID: 3947, Name: "Blessed Spiritshot: No Grade", Kind: EtcBlessedSpiritshot, Type: "SHOT", Weight: 5,
+			Skills: []SkillRef{{ID: 2061, Level: 1}}, Tradable: true, Sellable: true,
 		},
 		729: {
 			ID: 729, Name: "Scroll: Enchant Weapon (Grade A)", Kind: EtcEnchantScroll, Type: "SCRL_ENCHANT_WP", Weight: 120,
-			Skills: []SkillRef{{2006, 1}}, Tradable: true, Sellable: true,
+			Skills: []SkillRef{{ID: 2006, Level: 1}}, Tradable: true, Sellable: true,
 		},
 		731: {
 			ID: 731, Name: "Crystal Scroll: Enchant Weapon (Grade A)", Kind: EtcEnchantScroll, Type: "SCROLL", Weight: 120,
@@ -55,7 +55,7 @@ func TestLoadEtcItems(t *testing.T) {
 		4445: {ID: 4445, Name: "Dye of STR (Str+1 Con-3)", Kind: EtcDye, Type: "DYE", Weight: 150, Tradable: true, Sellable: true},
 		8786: {
 			ID: 8786, Name: "Primeval Potion", Kind: EtcPotion, Type: "POTION",
-			Skills: []SkillRef{{2305, 1}, {2306, 2}}, Tradable: true, Sellable: true,
+			Skills: []SkillRef{{ID: 2305, Level: 1}, {ID: 2306, Level: 2}}, Tradable: true, Sellable: true,
 		},
 	}
 	if !reflect.DeepEqual(dp.EtcItems, want) {

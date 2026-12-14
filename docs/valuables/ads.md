@@ -6,8 +6,7 @@
   as noise. Despite the owner's "global message", an ad reaches only the speaker's restart region
   ([server](server.md#server)): one in Giran is not heard in Aden.
 - **Wording:** `WTS <name> <price>[, <name> <price>]..., pm me`. The datapack reader names only the
-  templates it keeps (`datapack/items.go:238,354`; `buildEtcItem` drops the 939 `RECIPE` scrolls,
-  `:327-352`), and the travel map's `itemNames` only recipe products (`travel.go:88-91,138`,
+  templates it keeps (`datapack/items.go` `add`; `etcView` drops the 939 `RECIPE` scrolls), and the travel map's `itemNames` only recipe products (`travel.go:88-91,138`,
   `craftorder.go:260-277`, read by the craft order's label, `:212`). V1 reads `Names` beside
   `Prices` for every priced template; V2b fills `itemNames` from it.
   **Labels:** `2x <name> <price>` for several units (price each), `+5 <name>` enchanted,
