@@ -153,8 +153,8 @@ pipeline and combat formulas under `internal/charmodel`; the rest of this list i
 - the geodata code (D13, `navigation.md`) and the stat formulas (`internal/charmodel`), added since.
   The bot's datapack readers feed the shared pipeline until SH4 (#1142). The landing roll's
   modifiers, a blow's and a physical skill's critical rates and the cast, reuse and swing timing
-  followed into `shared` (fatal10110/acis_golang#5727), and `internal/charmodel` calls them; the
-  session's own cast and swing predictions in `internal/botclient` still restate theirs (#1226).
+  followed into `shared` (fatal10110/acis_golang#5727); `internal/charmodel` calls them, and so do
+  the session's own cast and swing predictions in `internal/botclient` (#1226).
 
 PR0 was about 2.5k lines of copied non-test code with `golang.org/x/crypto` as the only external
 dependency. Tests that use the server-side halves (`NewLoginKeyPair`, `NewLoginCrypt`) as

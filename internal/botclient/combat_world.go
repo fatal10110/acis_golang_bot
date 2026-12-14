@@ -1,6 +1,10 @@
 package botclient
 
-import "time"
+import (
+	"time"
+
+	"github.com/fatal10110/acis_golang/shared/skill/formulas"
+)
 
 // attackerWindow is how long a creature that hit the bot counts as its
 // attacker after its last hit, and the longest gap between two hits of one
@@ -134,14 +138,16 @@ func (w *World) applySkillList(e SkillList) {
 }
 
 // swingTime is how long a melee swing at attack speed pAtkSpd lasts: the
-// server's formulas.TimeBetweenAttacks, max(100, 500000/pAtkSpd) ms
-// (attack/controller.go). An attack speed not known yet (no UserInfo) takes
-// slowSwing, longer than any usual swing.
+// finish of the server's one-hit swing, formulas.SwingTiming over
+// formulas.TimeBetweenAttacks (attack/controller.go), for every weapon. An
+// attack speed not known yet (no UserInfo) takes slowSwing, longer than any
+// usual swing.
 func swingTime(pAtkSpd int32) time.Duration {
 	if pAtkSpd <= 0 {
 		return slowSwing
 	}
-	return max(100*time.Millisecond, 500*time.Second/time.Duration(pAtkSpd))
+	_, finish := formulas.SwingTiming(formulas.TimeBetweenAttacks(int(pAtkSpd)), false)
+	return time.Duration(finish) * time.Millisecond
 }
 
 // slowSwing is the swing of an unknown attack speed: 500000/200 ms.
