@@ -62,9 +62,12 @@ type swarmOptions struct {
 	// servitorLines turns the persona switch ServitorLines on
 	// (-servitor-lines).
 	servitorLines bool
-	gm            gmOptions
-	store         storeOptions
-	geo           geoOptions
+	// rest are the shares of the bots with each FE2 rest switch on
+	// (-rest-on-need-share and the rest).
+	rest  restShares
+	gm    gmOptions
+	store storeOptions
+	geo   geoOptions
 	// persona is what every bot plays (-persona).
 	persona string
 	// clanInviters are the -clan-inviters names.
@@ -119,6 +122,7 @@ func parseSwarmFlags(args []string, stderr io.Writer) (swarmOptions, error) {
 	fs.Float64Var(&o.spawnMultiplier, "spawn-multiplier", 1, "the server's SpawnMultiplier (npcs.properties), which scales how many bots a farming spot takes")
 	addSpawnEventsFlag(fs, &o.spawnEvents)
 	addServitorLinesFlag(fs, &o.servitorLines)
+	addRestShareFlags(fs, &o.rest)
 	fs.StringVar(&o.metrics, "metrics", "", "loopback address (for example 127.0.0.1:6060) that serves live metrics at "+botmetrics.VarsPath+"; default: serve none")
 	fs.StringVar(&o.pprof, "pprof", "", pprofUsage)
 	addOutcomeLogFlag(fs, &o.outcomeLog)
@@ -159,6 +163,9 @@ func parseSwarmFlags(args []string, stderr io.Writer) (swarmOptions, error) {
 		return o, err
 	}
 	if err := o.party.validate(); err != nil {
+		return o, err
+	}
+	if err := o.rest.validate(); err != nil {
 		return o, err
 	}
 	if err := validatePersona(o.persona, o.datapack); err != nil {
@@ -308,7 +315,7 @@ func runSwarm(ctx context.Context, args []string, stderr io.Writer) int {
 	// before them support (validated by parseSwarmFlags: only beside
 	// farmers).
 	split, wsSplit := accountSplit(len(accounts), o.support, o.workshops)
-	bots, err := newBots(cfg, p, p.brain(sh), o.marker, accounts[:split], reg)
+	bots, err := newBots(cfg, p, p.brain(sh), o.rest, o.marker, accounts[:split], reg)
 	if err != nil {
 		fmt.Fprintf(stderr, "bots swarm: %v\n", err)
 		return 1
@@ -316,7 +323,7 @@ func runSwarm(ctx context.Context, args []string, stderr io.Writer) int {
 	members := organized(bots, p.name)
 	if o.support > 0 {
 		sp, _ := findPreset(botparty.PresetSupport)
-		sb, err := newBots(cfg, sp, sp.brain(sh), o.marker, accounts[split:wsSplit], reg)
+		sb, err := newBots(cfg, sp, sp.brain(sh), o.rest, o.marker, accounts[split:wsSplit], reg)
 		if err != nil {
 			fmt.Fprintf(stderr, "bots swarm: %v\n", err)
 			return 1
@@ -327,7 +334,7 @@ func runSwarm(ctx context.Context, args []string, stderr io.Writer) int {
 	if o.workshops > 0 {
 		// Workshops take no part in a bot party (D52): not organized.
 		wp, _ := findPreset(presetWorkshop)
-		wb, err := newBots(cfg, wp, wp.brain(sh), o.marker, accounts[wsSplit:], reg)
+		wb, err := newBots(cfg, wp, wp.brain(sh), o.rest, o.marker, accounts[wsSplit:], reg)
 		if err != nil {
 			fmt.Fprintf(stderr, "bots swarm: %v\n", err)
 			return 1
@@ -472,15 +479,17 @@ func metricNames() botmetrics.Names {
 }
 
 // newBots returns one new bot per account playing preset p, each with a copy
-// of brain and its character named with marker (botclient.NewCharacter), of
+// of brain, with the FE2 rest switches its account draws from rest, and its
+// character named with marker (botclient.NewCharacter), of
 // p's class when it forces one,
 // counting into its own Bot of reg (a slot: its sessions share it); a nil
 // reg counts nothing.
-func newBots(cfg botclient.SessionConfig, p preset, brain botclient.BrainConfig, marker botnames.Marker, accounts []botaccounts.Account, reg *botmetrics.Registry) ([]*botclient.Bot, error) {
+func newBots(cfg botclient.SessionConfig, p preset, brain botclient.BrainConfig, rest restShares, marker botnames.Marker, accounts []botaccounts.Account, reg *botmetrics.Registry) ([]*botclient.Bot, error) {
 	rng := rand.New(rand.NewPCG(rand.Uint64(), rand.Uint64()))
 	bots := make([]*botclient.Bot, 0, len(accounts))
 	for _, a := range accounts {
 		bot := botclient.BotConfig{Brain: brain, Preset: p.name}
+		rest.apply(&bot.Brain.Persona, a.Name)
 		if reg != nil {
 			bot.Brain.Metrics = reg.NewBot()
 		}
