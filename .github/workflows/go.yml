@@ -11,15 +11,41 @@ permissions:
   contents: read
 
 jobs:
-  # The unit tier (docs/agents/test-strategy.md): no network, no database, no
-  # server stack. The e2e scenarios are not gated here.
+  # The unit tier (docs/agents/test-strategy.md): its tests use no network, no
+  # database and no server stack. The e2e scenarios are not gated here.
   test:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+
+      # The server's shipped datapack, at the commit go.mod pins
+      # (internal/serverpin, whose tests keep the two in agreement): the tests
+      # that read it skip without BOT_DATAPACK_XML. data/xml is what the
+      # variable names, and the loaders read the pages of data/html beside it.
+      # It is checked out inside the module, so Go's test cache sees its files,
+      # under a name that starts with a dot, so ./... and TestServerImports pass
+      # over it. The server repository is public: this takes no secret.
+      - name: Pinned server commit
+        id: server
+        run: |
+          commit="$(sed -nE 's/^[[:space:]]*Commit *= *"([0-9a-f]{40})"$/\1/p' internal/serverpin/serverpin.go)"
+          test -n "$commit"
+          echo "commit=$commit" >>"$GITHUB_OUTPUT"
+
+      - name: Check out the server's datapack
+        uses: actions/checkout@v4
+        with:
+          repository: fatal10110/acis_golang
+          ref: ${{ steps.server.outputs.commit }}
+          path: .acis-server
+          persist-credentials: false
+          sparse-checkout: |
+            /aCis_datapack/data/xml/
+            /aCis_datapack/data/html/
+          sparse-checkout-cone-mode: false
 
       - uses: actions/setup-go@v5
         with:
@@ -60,12 +86,17 @@ jobs:
       # their seed corpus here; fuzzing itself is a local check
       # (docs/agents/verification.md).
       # A package's tests stop at -timeout. internal/botclient holds the
-      # white-box tests and the specs in one test binary and took about 2.5
-      # minutes here, 140-154 s, when the first feature's specs landed
-      # (docs/composition.md section 1, BT5). Past 8 minutes, raise -timeout
-      # and the job's timeout-minutes with it.
+      # white-box tests, the specs and most datapack tests in one test binary.
+      # It took 426 s here before PR CI had the datapack and 500 s with it,
+      # 841 s on a slower runner. Past 16 minutes, raise -timeout and the job's
+      # timeout-minutes with it.
       - name: Test
-        run: .github/scripts/gotest.sh -race -timeout 10m ./...
+        run: .github/scripts/gotest.sh -race -timeout 20m ./...
+        env:
+          BOT_DATAPACK_XML: ${{ github.workspace }}/.acis-server/aCis_datapack/data/xml
+          # It skips without the datapack and it checks the generated skill
+          # table against it: the step fails when it did not run and pass.
+          GOTEST_MUST_PASS: TestBehaviorRowsShipped
 
       # The cost of one step of the brain: a decision, an event batch and a
       # send (docs/composition.md section 8, ME4). The numbers are read in this
