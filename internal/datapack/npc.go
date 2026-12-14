@@ -86,9 +86,9 @@ const (
 type Private = spawn.Private
 
 // Combat is an NPC template's base combat stats, at the server's defaults
-// where the template leaves one out: before the server's stat pipeline finalizes them (hostile_stats.go
-// defaultBuiltin: max HP by CON, P.Atk by STR and level, P.Def by level,
-// attack speed and critical rate by DEX).
+// where the template leaves one out: before the server's stat pipeline
+// finalizes them (hostile_stats.go defaultBuiltin: max HP by CON, P.Atk by
+// STR and level, P.Def by level, attack speed and critical rate by DEX).
 type Combat struct {
 	HP, PAtk, PDef, MAtk, MDef float64
 	// AtkSpd is the base physical attack speed, Crit the base critical rate.
