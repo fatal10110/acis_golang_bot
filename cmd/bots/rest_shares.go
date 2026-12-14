@@ -11,7 +11,7 @@ import (
 
 // restShares are the shares of the bots, 0 to 1, that play with each FE2 rest
 // switch on (docs/composition.md FE2; -rest-on-need-share and the rest). The
-// zero value turns no switch on.
+// zero value turns no switch on; the flags' defaults are in switches.
 type restShares struct {
 	onNeed, plainHit, withParty, forRebuff float64
 }
@@ -21,6 +21,7 @@ type restShares struct {
 type restSwitch struct {
 	name  string
 	share *float64
+	def   float64 // the share with no flag
 	field func(*botclient.Persona) *bool
 	usage string
 }
@@ -28,29 +29,30 @@ type restSwitch struct {
 func (s *restShares) switches() []restSwitch {
 	return []restSwitch{
 		{
-			botclient.SwitchRestOnNeed, &s.onNeed, func(p *botclient.Persona) *bool { return &p.RestOnNeed },
+			botclient.SwitchRestOnNeed, &s.onNeed, 0, func(p *botclient.Persona) *bool { return &p.RestOnNeed },
 			"a Damage bot's rest stands at the MP its next kills take",
 		},
 		{
-			botclient.SwitchRestPlainHit, &s.plainHit, func(p *botclient.Persona) *bool { return &p.RestPlainHit },
+			botclient.SwitchRestPlainHit, &s.plainHit, 0, func(p *botclient.Persona) *bool { return &p.RestPlainHit },
 			"a Damage bot that wins with the plain hit takes no MP rest",
 		},
 		{
-			botclient.SwitchRestWithParty, &s.withParty, func(p *botclient.Persona) *bool { return &p.RestWithParty },
+			botclient.SwitchRestWithParty, &s.withParty, 1, func(p *botclient.Persona) *bool { return &p.RestWithParty },
 			"a Damage bot party's rests wait on less",
 		},
 		{
-			botclient.SwitchRestForRebuff, &s.forRebuff, func(p *botclient.Persona) *bool { return &p.RestForRebuff },
+			botclient.SwitchRestForRebuff, &s.forRebuff, 0, func(p *botclient.Persona) *bool { return &p.RestForRebuff },
 			"a Support bot's rest stands at the MP its next rebuff takes",
 		},
 	}
 }
 
-// addRestShareFlags adds one -<switch>-share flag per FE2 rest switch, 0 (off)
-// by default.
+// addRestShareFlags adds one -<switch>-share flag per FE2 rest switch.
+// rest-with-party is on for every bot by default (the owner's choice after the
+// 9b4abd0 home run, #1068); the others are off.
 func addRestShareFlags(fs *flag.FlagSet, s *restShares) {
 	for _, w := range s.switches() {
-		fs.Float64Var(w.share, w.name+"-share", 0, "share of the bots, 0 to 1, chosen per account, that play with "+w.name+" on: "+w.usage)
+		fs.Float64Var(w.share, w.name+"-share", w.def, "share of the bots, 0 to 1, chosen per account, that play with "+w.name+" on: "+w.usage)
 	}
 }
 
