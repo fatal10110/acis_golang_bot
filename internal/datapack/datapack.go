@@ -12,8 +12,10 @@
 // Every file is read by the server's own loaders (its shared module,
 // shared/data/xml); what bots derive from them is here.
 //
-// Load runs once per process. The returned Datapack is never mutated after
-// Load returns, so any number of goroutines may read it without locking.
+// Load runs once per process. The returned Datapack is not changed after
+// Load returns, so any number of goroutines may read it without locking. The
+// one thing that fills later is HTML's page cache, which synchronizes itself
+// (the shared data/xml.HTML: a sync.Map behind an atomic pointer).
 package datapack
 
 import (
@@ -97,7 +99,8 @@ type Datapack struct {
 	// HTML is the server's page cache over the datapack's html directory
 	// (data/html, the sibling of the XML directory): each page is read on its
 	// first Get, and PageBypasses reads its links. Nil, which holds no page,
-	// for a datapack with no such directory or not read by Load.
+	// for a datapack with no such directory or not read by Load. It is safe
+	// for concurrent use.
 	HTML *sharedxml.HTML
 }
 

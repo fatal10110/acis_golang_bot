@@ -4,7 +4,6 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
-	"slices"
 	"strings"
 	"testing"
 
@@ -68,16 +67,11 @@ func TestLoadRestartPoints(t *testing.T) {
 		t.Fatalf("Load: %v", err)
 	}
 	points := []restart.Point{
-		{Name: "talking_island_town", MapRegions: []location.Point{{X: 15, Y: 23}, {X: 16, Y: 23}}, Points: []location.Location{{X: -83990, Y: 243336, Z: -3700}}, BBS: 4, LocName: 910},
-		{Name: "no_tiles", BBS: 4, LocName: 910},
+		{Name: "talking_island_town", MapRegions: []location.Point{{X: 15, Y: 23}, {X: 16, Y: 23}}, Points: []location.Location{{X: -83990, Y: 243336, Z: -3700}}, LocName: 910},
+		{Name: "no_tiles", LocName: 911},
 	}
-	got := slices.Clone(dp.Restarts.Points)
-	for i := range got {
-		got[i].BBS, got[i].LocName = 4, 910
-		got[i].ChaoPoints = nil
-	}
-	if !reflect.DeepEqual(got, points) {
-		t.Errorf("restart points = %+v, want %+v", got, points)
+	if !reflect.DeepEqual(dp.Restarts.Points, points) {
+		t.Errorf("restart points = %+v, want %+v", dp.Restarts.Points, points)
 	}
 	if len(dp.Restarts.Areas) != 1 {
 		t.Fatalf("restart areas = %+v, want one", dp.Restarts.Areas)
