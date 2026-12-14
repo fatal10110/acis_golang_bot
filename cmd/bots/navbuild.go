@@ -81,7 +81,7 @@ func navbuild(ctx context.Context, geodataDir, geoengine, cachePath, datapack, o
 	if err != nil {
 		return err
 	}
-	c, err := geodata.Open(geodataDir, settings.GeoType, settings.Regions, cachePath)
+	c, err := geodata.Open(geodataDir, settings.GeoType, settings.Regions, cachePath, settings.Options)
 	if err != nil {
 		return err
 	}
