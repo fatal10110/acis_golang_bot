@@ -8,6 +8,8 @@ import (
 	"reflect"
 	"slices"
 	"testing"
+
+	"github.com/fatal10110/acis_golang/shared/model/multisell"
 )
 
 // TestLoadShippedMultisells reads the real datapack's multisell lists the
@@ -30,26 +32,26 @@ func TestLoadShippedMultisells(t *testing.T) {
 	}{
 		// The Blacksmith Dual Sword: two one-handed swords, Crystal D and
 		// adena as a tax ingredient on an untaxed list.
-		{"1001", false, 15, 60, MultisellRow{
-			Ingredients: []MultisellItem{{ItemID: 123, Count: 1}, {ItemID: 123, Count: 1}, {ItemID: 1458, Count: 145}, {ItemID: 57, Count: 94250, TaxIngredient: true}},
-			Products:    []MultisellItem{{ItemID: 2516, Count: 1}},
-		}},
+		{"1001", false, 15, 60, multisell.NewEntry(
+			[]MultisellItem{{ItemID: 123, Count: 1}, {ItemID: 123, Count: 1}, {ItemID: 1458, Count: 145}, {ItemID: 57, Count: 94250, TaxIngredient: true}},
+			[]MultisellItem{{ItemID: 2516, Count: 1}},
+		)},
 		// The Seven Signs priests' list.
-		{"500", true, 22, 34, MultisellRow{
-			Ingredients: []MultisellItem{{ItemID: 5575, Count: 1080}, {ItemID: 57, Count: 900, TaxIngredient: true}},
-			Products:    []MultisellItem{{ItemID: 1539, Count: 1}},
-		}},
+		{"500", true, 22, 34, multisell.NewEntry(
+			[]MultisellItem{{ItemID: 5575, Count: 1080}, {ItemID: 57, Count: 900, TaxIngredient: true}},
+			[]MultisellItem{{ItemID: 1539, Count: 1}},
+		)},
 		// The level 40-45 shadow weapons: adena plus adena as the tax
 		// ingredient.
-		{"319463001", true, 13, 9, MultisellRow{
-			Ingredients: []MultisellItem{{ItemID: 57, Count: 87600}, {ItemID: 57, Count: 87600, TaxIngredient: true}},
-			Products:    []MultisellItem{{ItemID: 8837, Count: 1}},
-		}},
+		{"319463001", true, 13, 9, multisell.NewEntry(
+			[]MultisellItem{{ItemID: 57, Count: 87600}, {ItemID: 57, Count: 87600, TaxIngredient: true}},
+			[]MultisellItem{{ItemID: 8837, Count: 1}},
+		)},
 		// Galladucci's luxury C weapons: crystals only, no adena.
-		{"300974001", false, 1, 15, MultisellRow{
-			Ingredients: []MultisellItem{{ItemID: 1459, Count: 573}, {ItemID: 1458, Count: 2865}},
-			Products:    []MultisellItem{{ItemID: 71, Count: 1}},
-		}},
+		{"300974001", false, 1, 15, multisell.NewEntry(
+			[]MultisellItem{{ItemID: 1459, Count: 573}, {ItemID: 1458, Count: 2865}},
+			[]MultisellItem{{ItemID: 71, Count: 1}},
+		)},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

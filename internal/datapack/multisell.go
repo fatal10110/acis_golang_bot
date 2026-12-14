@@ -1,11 +1,13 @@
 package datapack
 
 import (
-	"encoding/xml"
 	"fmt"
 	"path/filepath"
-	"strconv"
 	"strings"
+
+	"github.com/fatal10110/acis_golang/shared/commons/textfmt"
+	sharedxml "github.com/fatal10110/acis_golang/shared/data/xml"
+	"github.com/fatal10110/acis_golang/shared/model/multisell"
 )
 
 // Multisell is one multisell list (multisell/<name>.xml): the NPCs that
@@ -26,101 +28,39 @@ type Multisell struct {
 
 // MultisellRow is one <item> of a multisell list: what the player gives and
 // what the player gets.
-type MultisellRow struct {
-	Ingredients []MultisellItem
-	Products    []MultisellItem
-}
+type MultisellRow = multisell.Entry
 
 // MultisellItem is one <ingredient> or <production>: an item template and
-// its count.
-type MultisellItem struct {
-	ItemID int32
-	Count  int
-	// TaxIngredient is the isTaxIngredient attribute (false when absent):
-	// an ingredient the castle tax is charged in, only on an ApplyTaxes
-	// list.
-	TaxIngredient bool
-}
+// its count. TaxIngredient marks an ingredient the castle tax is charged
+// in, only on an ApplyTaxes list.
+type MultisellItem = multisell.Ingredient
 
-type multisellFile struct {
-	Attrs []xml.Attr        `xml:",any,attr"`
-	NPCs  []npcIDText       `xml:"npcs>npc"`
-	Rows  []multisellRowElt `xml:"item"`
-}
-
-type multisellRowElt struct {
-	Ingredients []attrsElement `xml:"ingredient"`
-	Products    []attrsElement `xml:"production"`
-}
-
-// npcIDText is an <npc> element whose text is a plain base-10 int32
-// template id. Empty, padded and non-numeric text fails the load, as on the
-// server (data/xml/multisell.go npcIDText).
-type npcIDText int32
-
-func (n *npcIDText) UnmarshalXML(d *xml.Decoder, start xml.StartElement) error {
-	var text string
-	if err := d.DecodeElement(&text, &start); err != nil {
-		return err
-	}
-	v, err := strconv.ParseInt(text, 10, 32)
+// LoadMultisells reads every *.xml multisell file directly under dir with
+// the server's loader: every list in file name order. The server keys a
+// list by a hash of its file name and keeps no name, so the names are the
+// files' here; two files of one hash fail the load.
+func LoadMultisells(dir string, opts ...sharedxml.Option) ([]Multisell, error) {
+	// No item table: the views hold ids and counts, and a template
+	// attached to an ingredient would keep every item template alive.
+	table, err := sharedxml.LoadMultiSellLists(dir, nil, opts...)
 	if err != nil {
-		return fmt.Errorf("npc: %w", err)
+		return nil, fmt.Errorf("datapack: %w", err)
 	}
-	*n = npcIDText(v)
-	return nil
-}
-
-// LoadMultisells reads every *.xml multisell file directly under dir, in
-// sorted file order, the way the server's LoadMultiSellLists does
-// (data/xml/multisell.go): an <ingredient> or <production> needs its id and
-// count, both base-10, and the list's applyTaxes and an item's
-// isTaxIngredient read true only as a case-insensitive "true". A file that is not well-formed, or a row missing or
-// mangling one, fails the whole load.
-func LoadMultisells(dir string) ([]Multisell, error) {
 	paths, err := xmlFiles(dir, "multisell")
 	if err != nil {
 		return nil, err
 	}
+	if table.Len() != len(paths) {
+		return nil, fmt.Errorf("datapack: %s: %d multisell files make %d lists", dir, len(paths), table.Len())
+	}
 	out := make([]Multisell, 0, len(paths))
 	for _, path := range paths {
-		var f multisellFile
-		if err := decodeFile(path, &f); err != nil {
-			return nil, err
+		name := strings.TrimSuffix(filepath.Base(path), ".xml")
+		list, ok := table.Get(textfmt.LegacyStringHash(name))
+		if !ok {
+			return nil, fmt.Errorf("datapack: %s: no list of this name's hash", path)
 		}
-		m := Multisell{
-			Name:       strings.TrimSuffix(filepath.Base(path), ".xml"),
-			ApplyTaxes: foldAttrs(f.Attrs).boolDefault("applyTaxes", false),
-			Rows:       make([]MultisellRow, 0, len(f.Rows)),
-		}
-		for _, id := range f.NPCs {
-			m.NPCs = append(m.NPCs, int32(id))
-		}
-		for i, el := range f.Rows {
-			ingredients, err := buildMultisellItems(el.Ingredients)
-			if err != nil {
-				return nil, fmt.Errorf("datapack: %s: item %d ingredient: %w", path, i+1, err)
-			}
-			products, err := buildMultisellItems(el.Products)
-			if err != nil {
-				return nil, fmt.Errorf("datapack: %s: item %d production: %w", path, i+1, err)
-			}
-			m.Rows = append(m.Rows, MultisellRow{Ingredients: ingredients, Products: products})
-		}
-		out = append(out, m)
-	}
-	return out, nil
-}
-
-func buildMultisellItems(els []attrsElement) ([]MultisellItem, error) {
-	out := make([]MultisellItem, 0, len(els))
-	for _, el := range els {
-		a := foldAttrs(el.Attrs)
-		it := MultisellItem{ItemID: a.int32("id"), Count: a.int("count"), TaxIngredient: a.boolDefault("isTaxIngredient", false)}
-		if a.err != nil {
-			return nil, a.err
-		}
-		out = append(out, it)
+		out = append(out, Multisell{Name: name, ApplyTaxes: list.ApplyTaxes, NPCs: list.NPCIDs, Rows: list.Entries})
 	}
 	return out, nil
 }

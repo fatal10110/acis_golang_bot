@@ -1,15 +1,15 @@
 package datapack
 
 import (
-	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 )
 
 func TestLoadBuyListsSample(t *testing.T) {
-	got, err := LoadBuyLists(filepath.Join("testdata", "xml", "buyLists.xml"))
+	got, err := LoadBuyLists(filepath.Join("testdata", "xml", "buyLists.xml"), nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -31,32 +31,26 @@ func TestLoadBuyListsSample(t *testing.T) {
 	}
 }
 
-func TestLoadBuyListsErrors(t *testing.T) {
-	tests := []struct {
-		name, body, wantErr string
-	}{
-		{"malformed", "<list><buyList", "decode"},
-		{"no id", `<list><buyList npcId="1"/></list>`, `"id"`},
-		{"no npcId", `<list><buyList id="1"/></list>`, `"npcId"`},
-		{"product without id", `<list><buyList id="1" npcId="2"><product price="3"/></buyList></list>`, `"id"`},
-		{"bad price", `<list><buyList id="1" npcId="2"><product id="3" price="x"/></buyList></list>`, `"price"`},
-		{"price past int32", `<list><buyList id="1" npcId="2"><product id="3" price="2147483648"/></buyList></list>`, `"price"`},
-		{"count past int32", `<list><buyList id="1" npcId="2"><product id="3" count="-2147483649"/></buyList></list>`, `"count"`},
-		{"bad count", `<list><buyList id="1" npcId="2"><product id="3" count="x"/></buyList></list>`, `"count"`},
+// TestLoadBuyListsViews checks the order of the views, which the server's
+// table does not keep, and the narrowing to int32.
+func TestLoadBuyListsViews(t *testing.T) {
+	load := func(t *testing.T, body string) ([]BuyList, error) {
+		t.Helper()
+		return LoadBuyLists(filepath.Join(writeXMLFile(t, "buyLists.xml", body), "buyLists.xml"), nil)
 	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			path := filepath.Join(t.TempDir(), "buyLists.xml")
-			if err := os.WriteFile(path, []byte(tt.body), 0o644); err != nil {
-				t.Fatal(err)
-			}
-			_, err := LoadBuyLists(path)
-			if err == nil || !strings.Contains(err.Error(), tt.wantErr) {
-				t.Fatalf("LoadBuyLists error = %v, want it to contain %s", err, tt.wantErr)
-			}
-		})
+	got, err := load(t, `<list><buyList id="30" npcId="1"/><buyList id="4" npcId="1"/><buyList id="11" npcId="1"/></list>`)
+	if err != nil {
+		t.Fatal(err)
 	}
-	if _, err := LoadBuyLists(filepath.Join(t.TempDir(), "buyLists.xml")); err == nil {
-		t.Fatal("LoadBuyLists of a missing file: no error")
+	var ids []int32
+	for _, l := range got {
+		ids = append(ids, l.ID)
+	}
+	if want := []int32{4, 11, 30}; !slices.Equal(ids, want) {
+		t.Errorf("ids = %v, want %v", ids, want)
+	}
+	_, err = load(t, `<list><buyList id="1" npcId="2"><product id="3" price="2147483648"/></buyList></list>`)
+	if want := "price 2147483648 is past int32"; err == nil || !strings.Contains(err.Error(), want) {
+		t.Errorf("LoadBuyLists error = %v, want it to contain %q", err, want)
 	}
 }
