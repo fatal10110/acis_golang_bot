@@ -4,8 +4,6 @@ import (
 	"math"
 	"os"
 	"testing"
-
-	"github.com/fatal10110/acis_golang_bot/internal/datapack"
 )
 
 // TestValuablesShipped pins the figures of docs/valuables/score.md on the
@@ -15,7 +13,7 @@ func TestValuablesShipped(t *testing.T) {
 	if dir == "" {
 		t.Skip("BOT_DATAPACK_XML not set")
 	}
-	dp, err := datapack.Load(dir)
+	dp, err := shippedDatapack()
 	if err != nil {
 		t.Fatalf("Load(%s): %v", dir, err)
 	}

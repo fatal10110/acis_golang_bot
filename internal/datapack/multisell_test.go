@@ -2,12 +2,9 @@ package datapack
 
 import (
 	"os"
-	"path/filepath"
 	"reflect"
 	"slices"
 	"testing"
-
-	sharedxml "github.com/fatal10110/acis_golang/shared/data/xml"
 
 	"github.com/fatal10110/acis_golang/shared/model/multisell"
 )
@@ -20,10 +17,11 @@ func TestLoadShippedMultisells(t *testing.T) {
 	if dir == "" {
 		t.Skip("BOT_DATAPACK_XML not set")
 	}
-	lists, err := LoadMultisells(filepath.Join(dir, "multisell"))
+	dp, err := shippedDatapack()
 	if err != nil {
-		t.Fatalf("LoadMultisells: %v", err)
+		t.Fatalf("Load(%s): %v", dir, err)
 	}
+	lists := dp.Multisells
 	tests := []struct {
 		name       string
 		applyTaxes bool
@@ -92,10 +90,11 @@ func TestLoadShippedPageBypasses(t *testing.T) {
 	if dir == "" {
 		t.Skip("BOT_DATAPACK_XML not set")
 	}
-	html, _, err := sharedxml.LoadHTML(filepath.Join(dir, "..", "html"))
+	dp, err := shippedDatapack()
 	if err != nil {
 		t.Fatal(err)
 	}
+	html := dp.HTML
 	tests := []struct{ page, want string }{
 		{"merchant/30084.htm", "Multisell_Shadow"},
 		{"default/30283.htm", "Link common/duals_01.htm"},

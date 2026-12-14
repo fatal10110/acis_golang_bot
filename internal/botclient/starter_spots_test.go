@@ -75,7 +75,7 @@ func loadStarterSpots(t *testing.T) []datapack.Spot {
 	t.Helper()
 	path := filepath.FromSlash(starterSpotsFile)
 	if dir := os.Getenv("BOT_DATAPACK_XML"); dir != "" {
-		dp, err := datapack.Load(dir)
+		dp, err := shippedDatapack()
 		if err != nil {
 			t.Fatalf("Load(%s): %v", dir, err)
 		}

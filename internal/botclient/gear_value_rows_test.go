@@ -3,12 +3,12 @@ package botclient
 import (
 	"maps"
 	"os"
-	"sync"
 	"testing"
 	"time"
 
 	"github.com/fatal10110/acis_golang_bot/internal/charmodel"
 	"github.com/fatal10110/acis_golang_bot/internal/datapack"
+	"github.com/fatal10110/acis_golang_bot/internal/datapack/datapacktest"
 )
 
 // TestGearRoleSkipsHeals checks that a Damage build's model attack is its
@@ -27,10 +27,10 @@ func TestGearRoleSkipsHeals(t *testing.T) {
 	}
 }
 
-// shippedTravel is the travel map of the shipped datapack that
-// BOT_DATAPACK_XML names, loaded once for the row tests.
-var shippedTravel = sync.OnceValues(func() (*TravelMap, error) {
-	dp, err := datapack.Load(os.Getenv("BOT_DATAPACK_XML"))
+// shippedTravel is the travel map of shippedDatapack, built once for the row
+// tests, which only read it: a test that writes a map of it clones the map.
+var shippedTravel = datapacktest.Once("shipped travel map", func() (*TravelMap, error) {
+	dp, err := shippedDatapack()
 	if err != nil {
 		return nil, err
 	}

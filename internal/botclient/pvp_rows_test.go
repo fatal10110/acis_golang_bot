@@ -3,7 +3,6 @@ package botclient
 import (
 	"maps"
 	"os"
-	"path/filepath"
 	"reflect"
 	"slices"
 	"testing"
@@ -24,14 +23,11 @@ func TestPvPRowsShipped(t *testing.T) {
 	if dir == "" {
 		t.Skip("BOT_DATAPACK_XML not set")
 	}
-	classes, err := datapack.LoadClasses(filepath.Join(dir, "classes"))
+	dp, err := shippedDatapack()
 	if err != nil {
 		t.Fatal(err)
 	}
-	skills, err := datapack.LoadSkills(filepath.Join(dir, "skills"))
-	if err != nil {
-		t.Fatal(err)
-	}
+	classes, skills := dp.Classes, dp.Skills
 	m := &TravelMap{classes: classes, skills: skills}
 	// The row table: each row's damage, DOT and control steps, "skill" or
 	// "skill/vs", in the order the row plays them.
