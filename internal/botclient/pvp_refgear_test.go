@@ -177,7 +177,7 @@ func TestPvPEngageRefGear(t *testing.T) {
 	for _, id := range []int32{refSword2, refShield3, refLight2, refLight2Legs, refNeck2, refEar, refEar, refRing1, refRing1} {
 		worn = append(worn, refItems[id])
 	}
-	geared := charmodel.ModelFighter(charmodel.Build{Class: findFighter, Level: 20, Worn: worn, Funcs: refSkillFuncs})
+	geared := charmodel.ModelFighter(charmodel.Build{Class: findFighter, Level: 20, Worn: worn, Expertise: int(expertiseGrade(20)), Funcs: refSkillFuncs})
 	cases := []struct {
 		name  string
 		naked bool

@@ -50,7 +50,7 @@ func TestBowMonsterSpotFits(t *testing.T) {
 				worn = append(worn, m.gear[id].tmpl)
 			}
 		}
-		p := charmodel.Model(charmodel.Build{Class: m.classes[tt.class], Level: int(tt.level), Worn: worn, Funcs: b.passiveFuncs()})
+		p := charmodel.Model(charmodel.Build{Class: m.classes[tt.class], Level: int(tt.level), Worn: worn, Expertise: int(expertiseGrade(int(tt.level))), Funcs: b.passiveFuncs()})
 		s := &b.world.Self
 		s.MaxHP, s.HP, s.MaxMP, s.MP = int32(p.MaxHP), int32(p.MaxHP), int32(p.MaxMP), int32(p.MaxMP)
 		s.PAtk, s.MAtk, s.PAtkSpd, s.CastSpd = int32(p.PAtk), int32(p.MAtk), int32(p.PAtkSpd), int32(p.MAtkSpd)
