@@ -33,13 +33,7 @@ type scoreVerdict struct{ kind, why string }
 
 // scoreVerdicts classifies every difference of the table, by its row's
 // name (scoreRow.name), " with shots" added for one of the shot plays.
-var scoreVerdicts = map[string]scoreVerdict{
-	"EW (26) with shots": {"taste", "Solar Spark and Aqua Swirl deal the same damage a cast second; " +
-		"casting Aqua Swirl first starts its 6 s reuse sooner, so it comes round again before Ice Bolt " +
-		"is needed. The row opens on its largest nuke, the pull (docs/strategy.md)"},
-	"SK (33) with shots": {"model gap", "cool time (#1210): the physical skills greedy moves ahead of Life Leech " +
-		"carry long ones; with the datapack's cool times added to both plays the gap is 3 %"},
-}
+var scoreVerdicts = map[string]scoreVerdict{}
 
 // scoreRow is one row the scorer plays: a class at the end level of its
 // band, with a bow or without.

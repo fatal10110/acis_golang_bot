@@ -2,6 +2,7 @@ package datapack
 
 import (
 	"fmt"
+	"slices"
 	"time"
 
 	sharedxml "github.com/fatal10110/acis_golang/shared/data/xml"
@@ -107,6 +108,11 @@ type Combat struct {
 	// attack/controller.go DoAttack). Load sets it (armNPCs); LoadNPCs
 	// alone leaves it false.
 	Dual bool
+	// Passives are the template's passive skills, in its order, as the
+	// server's pipeline applies them to the stats above (hostile.go
+	// attachPassives, summon/live.go attachTemplatePassives); an entry the
+	// skill table lacks is left out, as there. Nil for none.
+	Passives []*skill.Definition
 }
 
 // armNPCs sets the Combat.BowReuse and Combat.Dual of every NPC in npcs
@@ -149,10 +155,36 @@ func LoadNPCs(dir string, items *item.Table, skills *skill.Table, opts ...shared
 	}
 	all := templates.All()
 	npcs := make(map[int32]NPC, len(all))
+	passives := make(map[skill.Ref]*skill.Definition)
 	for _, t := range all {
-		npcs[int32(t.ID)] = npcView(t)
+		n := npcView(t)
+		n.Combat.Passives = passiveSkills(t.Passives, skills, passives)
+		npcs[int32(t.ID)] = n
 	}
 	return npcs, nil
+}
+
+// passiveSkills are the definitions of refs that skills holds; nil for none.
+// Each is kept in kept as a copy of its own: a pointer into the table would
+// hold every definition of it in memory, and the table is not kept.
+func passiveSkills(refs []skill.Ref, skills *skill.Table, kept map[skill.Ref]*skill.Definition) []*skill.Definition {
+	if len(refs) == 0 || skills == nil {
+		return nil
+	}
+	out := make([]*skill.Definition, 0, len(refs))
+	for _, ref := range refs {
+		c, ok := kept[ref]
+		if !ok {
+			def, found := skills.Definition(ref)
+			if !found {
+				continue
+			}
+			own := *def
+			c, kept[ref] = &own, &own
+		}
+		out = append(out, c)
+	}
+	return slices.Clip(out)
 }
 
 // npcView derives the NPC of one template. Combat.BowReuse and Combat.Dual

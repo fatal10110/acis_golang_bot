@@ -32,7 +32,7 @@ func TestPvPMixRefGear(t *testing.T) {
 			t.Fatalf("mix of %d rows, want 1", len(mix))
 		}
 		value := func(worn []datapack.Item) float64 {
-			bot := charmodel.ModelFighter(charmodel.Build{Class: findFighter, Level: level, Worn: worn})
+			bot := charmodel.ModelFighter(charmodel.Build{Class: findFighter, Level: level, Worn: worn, Expertise: int(expertiseGrade(level))})
 			return charmodel.PvPValue(bot, mix, charmodel.RowTable{})
 		}
 		return value(withChest) - value(base), mix[0].Opponent.Profile.PDef

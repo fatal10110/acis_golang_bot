@@ -70,6 +70,13 @@ type Build struct {
 	// jewelry. An empty right hand fights with the creature defaults; pass
 	// the class's fists to model them exactly.
 	Worn []datapack.Item
+	// Enchant is the enchant level of each of Worn, by index; an item past
+	// its end is +0.
+	Enchant []int
+	// Expertise is the level of the Expertise skill (239): the highest item
+	// grade worn without the server's grade penalty, 0 for no grade. An item
+	// above it is penalized, so a build in graded gear sets it.
+	Expertise int
 	// Funcs are the stat functions always in force: the learned passive
 	// skills' (masteries, Spellcraft) and the complete sets' skills'.
 	// Functions of a condition the model cannot judge (OtherCond) are left
@@ -99,10 +106,9 @@ func MageClass(classes map[int32]datapack.Class, id int32) bool {
 
 // Model derives b's profile through the server's stat pipeline
 // (skill/creaturestat): the class base or the weapon's value, the armor and
-// jewelry added to it, the finalize step by base stats and level, then the
-// passive and set skills. Enchantment (the caller adds it to the items) and
-// grade penalties are not modeled; calibration against the reported stats
-// absorbs them for the current gear.
+// jewelry added to it, each worn item's enchant gain, the finalize step by
+// base stats and level, then the passive and set skills, and the penalties of
+// gear above the player's grade (b.Expertise).
 func Model(b Build) Profile {
 	p, _ := derive(b)
 	return p
@@ -123,8 +129,8 @@ func derive(b Build) (Profile, creaturestat.Plain[creaturestat.PlayerFacts]) {
 			STR: min(b.Dyes.STR, maxDyeStat), CON: min(b.Dyes.CON, maxDyeStat), DEX: min(b.Dyes.DEX, maxDyeStat),
 			INT: min(b.Dyes.INT, maxDyeStat), WIT: min(b.Dyes.WIT, maxDyeStat), MEN: min(b.Dyes.MEN, maxDyeStat),
 		},
-		Worn:   playerWorn(b.Worn),
-		Skills: passives(b.Funcs),
+		Worn:   playerWorn(b.Worn, b.Enchant),
+		Skills: playerSkills(b),
 		// The only conditions handed over are <using kind>, which ask what
 		// is worn; a situation is what lets the pipeline ask them.
 		Situation: &creaturestat.PlayerSituation{},
@@ -189,15 +195,27 @@ func BowReuse(worn []datapack.Item) time.Duration {
 }
 
 // Monster derives an NPC's final stats from its template's bases, base
-// stats and level through the server's NPC finals (skill/creaturestat): an
-// NPC wears no equipment penalties, and the model knows none of its
-// template's passives. MaxMP and WeightLimit are 0: the template's MP is not
-// read and a monster carries nothing. BowReuse is the reuse of the bow in
-// its right hand (Combat.BowReuse), Dual whether that hand holds a dual
-// weapon (Combat.Dual).
+// stats and level, then its passive skills (Combat.Passives), through the
+// server's NPC finals (skill/creaturestat): an NPC wears no equipment
+// penalties. MaxMP and WeightLimit are 0: the template's MP is not read and a
+// monster carries nothing. BowReuse is the reuse of the bow in its right hand
+// (Combat.BowReuse), Dual whether that hand holds a dual weapon
+// (Combat.Dual). A template with a passive the pipeline cannot build, which
+// the server refuses to spawn, has the zero profile.
 func Monster(n datapack.NPC) Profile {
+	p, _, err := monster(n)
+	if err != nil {
+		return Profile{}
+	}
+	return p
+}
+
+// monster is Monster with what it leaves out: unevaluated counts the passive
+// functions under a data condition, which the model asks of no monster (no
+// shipped template passive carries one).
+func monster(n datapack.NPC) (p Profile, unevaluated int, err error) {
 	s := n.Combat
-	m, _, err := creaturestat.NewPlainNPC(creaturestat.NPCInput{
+	m, skipped, err := creaturestat.NewPlainNPC(creaturestat.NPCInput{
 		Numbers: creaturestat.NPCNumbers{
 			MaxHP: s.HP, PAtk: s.PAtk, PDef: s.PDef, MAtk: s.MAtk, MDef: s.MDef,
 			CritRate: s.Crit, AttackSpeed: s.AtkSpd, RunSpeed: n.RunSpeed,
@@ -205,10 +223,10 @@ func Monster(n datapack.NPC) Profile {
 		Level: n.Level,
 		STR:   statbonus.ClampIndex(s.STR), CON: statbonus.ClampIndex(s.CON), DEX: statbonus.ClampIndex(s.DEX),
 		INT: statbonus.ClampIndex(s.INT), WIT: statbonus.ClampIndex(s.WIT), MEN: statbonus.ClampIndex(s.MEN),
+		Passives: s.Passives,
 	})
 	if err != nil {
-		// Unreachable: it has no passives to fail on.
-		return Profile{}
+		return Profile{}, 0, err
 	}
 	c, f := m.Chain, m.Facts
 	return Profile{
@@ -225,7 +243,7 @@ func Monster(n datapack.NPC) Profile {
 		RunSpeed: float64(creaturestat.NPCRunSpeed(c, f)),
 		BowReuse: s.BowReuse,
 		Dual:     s.Dual,
-	}
+	}, len(skipped), nil
 }
 
 func isWeapon(it datapack.Item) bool {

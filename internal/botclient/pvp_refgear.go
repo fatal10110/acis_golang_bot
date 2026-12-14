@@ -143,8 +143,9 @@ func (m *TravelMap) refFighter(class int32, bow bool, level int) (charmodel.Figh
 	if !ok {
 		return charmodel.Fighter{}, false
 	}
-	items, funcs := m.refGear(refGearClass(class, bow), expertiseGrade(level))
-	return charmodel.ModelFighter(charmodel.Build{Class: cl, Level: level, Mage: charmodel.MageClass(m.classes, class), Worn: items, Funcs: funcs}), true
+	grade := expertiseGrade(level)
+	items, funcs := m.refGear(refGearClass(class, bow), grade)
+	return charmodel.ModelFighter(charmodel.Build{Class: cl, Level: level, Mage: charmodel.MageClass(m.classes, class), Worn: items, Expertise: int(grade), Funcs: funcs}), true
 }
 
 // pvpRef is the engage estimate's reference opponent of class at level

@@ -78,11 +78,13 @@ func TestRowBHSetValue(t *testing.T) {
 // Plated Leather (+4 STR, -1 CON): against the reference monster the CON
 // it takes costs more HP than the STR adds damage, in either role, and the
 // set is model-chosen; against a harmless target the STR gains for the
-// Damage builds of HK, SR, PR and TY (strDamage; TY's with its own row,
-// #633; PR's since its Drain Health under 60 % HP is passed over for
-// Stunning Shot, #676) and stays at the tie-break for TH, PW and AW's and
-// every Support build (a tank: no heal the model times), model-chosen. TH
-// and PW's first damage step at 40 is Deadly Blow (#631), priced as a blow
+// Damage builds of TH, PW (strDamage) and TY (with its own row, #633) and
+// stays at the tie-break for HK, SR, PR and AW's and every Support build (a
+// tank: no heal the model times), model-chosen. Naked, as these tests wear
+// no weapon, HK, SR and PR need more MP than they hold to kill the level 40
+// reference monster, its P. Def now with its template's passives (#1141),
+// so their STR buys nothing there; armed it gains (TestRowArcherSetsArmed).
+// TH and PW's first damage step at 40 is Deadly Blow (#631), priced as a blow
 // (#983: its landing roll on DEX, its damage on P. Atk plus its power):
 // naked, as these tests wear no weapon, their P. Atk is a sliver of its
 // 1176 power and the STR moves the kill under the tie-break; armed it
@@ -112,7 +114,7 @@ func TestRowTHSetValue(t *testing.T) {
 // more against the reference monster (TestRowArcherSetsArmed), so the row
 // names it first (#1036, owner option A as #983).
 func TestRowHKSetValue(t *testing.T) {
-	checkSecondSets(t, 9, append(platedLeatherVerdicts(true), mithrilLightVerdicts)...)
+	checkSecondSets(t, 9, append(platedLeatherVerdicts(false), mithrilLightVerdicts)...)
 }
 
 // TestRowPWSetValue: Mithril Light (kit: PW's). With blows and skill
@@ -130,7 +132,7 @@ func TestRowPWSetValue(t *testing.T) {
 // more against the reference monster (TestRowArcherSetsArmed), so the row
 // names it first (#1036, owner option A as #983).
 func TestRowSRSetValue(t *testing.T) {
-	checkSecondSets(t, 24, append(platedLeatherVerdicts(true), mithrilLightVerdicts)...)
+	checkSecondSets(t, 24, append(platedLeatherVerdicts(false), mithrilLightVerdicts)...)
 }
 
 // TestRowAWSetValue: Mithril Light, Plated Leather model-chosen (kit:
@@ -146,7 +148,7 @@ func TestRowAWSetValue(t *testing.T) {
 // more against the reference monster (TestRowArcherSetsArmed), so the row
 // names it first (#1036, owner option A as #983).
 func TestRowPRSetValue(t *testing.T) {
-	checkSecondSets(t, 37, append(platedLeatherVerdicts(true), mithrilLightVerdicts)...)
+	checkSecondSets(t, 37, append(platedLeatherVerdicts(false), mithrilLightVerdicts)...)
 }
 
 // TestRowTYSetValue: Plated Leather (kit: its own, kits_tyrant.go).

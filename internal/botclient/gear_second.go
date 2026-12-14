@@ -27,17 +27,18 @@ func (b *Brain) safeValuer() *gearModel {
 	if v == nil {
 		return nil
 	}
-	if c := b.gear.safeModel; c != nil && c.base == v && c.pvp == v.pvp {
+	slot := &b.gear.safeModel[b.gear.planSlot()]
+	if c := *slot; c != nil && c.base == v && c.pvp == v.pvp {
 		return c.v
 	}
 	sv := *v
 	sv.target.PAtk, sv.target.MAtk = 0, 0
-	sv.mobs, sv.values, sv.worn, sv.funcs, sv.norm = nil, make(map[gearValueKey]float64), nil, nil, 1
+	sv.mobs, sv.values, sv.worn, sv.enchant, sv.funcs, sv.norm = nil, make(map[gearValueKey]float64), nil, nil, nil, 1
 	now := b.rawWorn()
 	if n := sv.value(b.cfg.Travel, sv.dressed(&now, true, charmodel.NoShot)); n > 0 {
 		sv.norm = n
 	}
-	b.gear.safeModel = &spotModel{base: v, pvp: v.pvp, spot: -1, v: &sv}
+	*slot = &spotModel{base: v, pvp: v.pvp, spot: -1, v: &sv}
 	return &sv
 }
 
