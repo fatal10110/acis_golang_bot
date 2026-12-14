@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/fatal10110/acis_golang_bot/internal/charmodel"
 	"github.com/fatal10110/acis_golang_bot/internal/datapack"
 )
 
@@ -192,7 +193,7 @@ type GearClass struct {
 }
 
 // StatWeights weigh a piece's stats into its score: the sum of each stat,
-// its enchant gain included (datapack.Item.EnchantGain), times its weight.
+// its enchant gain included (charmodel.EnchantGain), times its weight.
 // A weapon scores its attack, armor its P. Def, jewelry its M. Def and a
 // shield its shield defense, so the weights put a weapon and a shield on
 // one scale only where a two-handed weapon trades against a one-handed
@@ -236,7 +237,7 @@ func (c *GearClass) weights() StatWeights {
 
 // score is the score of gear template it at enchant level enchant.
 func (w StatWeights) score(it *datapack.Item, enchant int) float64 {
-	stat := func(name string, base float64) float64 { return base + float64(it.EnchantGain(name, enchant)) }
+	stat := func(name string, base float64) float64 { return base + charmodel.EnchantGain(*it, name, enchant) }
 	atk := stat("pAtk", it.Stats.PAtk)
 	if spd := it.Stats.PAtkSpd; w.PAtkSpd != 0 && spd > 0 {
 		atk *= math.Pow(spd/swordAtkSpd, w.PAtkSpd)
@@ -484,11 +485,11 @@ type gearState struct {
 	// (Brain.setSpot), its index plus one; 0 before it farms one.
 	setSpot int
 	// spotModel is the gear model valued against that spot's monsters
-	// (Brain.setValuer), nil before the first.
-	spotModel *spotModel
+	// (Brain.setValuer), nil before the first, by planSlot like plan.
+	spotModel [2]*spotModel
 	// safeModel is the gear model valued against a harmless target
-	// (Brain.safeValuer), nil before the first.
-	safeModel *spotModel
+	// (Brain.safeValuer), nil before the first, by planSlot.
+	safeModel [2]*spotModel
 	// fetchDue is set by a supply trip's arrival in town until the second
 	// set's withdrawal is queued or found not needed (queueSetFetch), and
 	// fetchLooked while it waits for the look it started.
@@ -1082,6 +1083,15 @@ func (b *Brain) gearPlan() (ids, set []int32) {
 	return b.planGear(b.price(b.jumpGoal()))
 }
 
+// planSlot is the index of what the gear errand keeps apart for the grade
+// ahead (ahead): 1 while it plans there, else 0.
+func (g *gearState) planSlot() int {
+	if g.ahead {
+		return 1
+	}
+	return 0
+}
+
 // planGear is gearPlan with the grade jump's goal priced at jump; 0 for
 // none, which buys every piece that beats the worn one. The last plan is
 // returned again, copied, while every input it read holds (planCache).
@@ -1091,10 +1101,7 @@ func (b *Brain) planGear(jump int64) (ids, set []int32) {
 		b.gear.plans++
 		return nil, nil
 	}
-	c := &b.gear.plan[0]
-	if b.gear.ahead {
-		c = &b.gear.plan[1]
-	}
+	c := &b.gear.plan[b.gear.planSlot()]
 	was := b.gear.planning
 	b.gear.planning = true
 	defer func() { b.gear.planning = was }()

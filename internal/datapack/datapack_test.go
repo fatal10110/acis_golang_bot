@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -39,6 +40,14 @@ func TestLoadSamples(t *testing.T) {
 			TeachTo:    []int32{0, 1, 2, 3, 4, 5, 6, 7, 8, 9},
 		},
 	}
+	// The passives are the skill table's definitions, so compared by id and
+	// level (TestLoadNPCPassives has each NPC's).
+	auron := dp.NPCs[30010]
+	if got := passiveRefs(auron.Combat.Passives); !slices.Equal(got, []SkillRef{{ID: 163, Level: 1}}) {
+		t.Errorf("Auron's passives = %v, want skill 163 level 1", got)
+	}
+	auron.Combat.Passives = nil
+	dp.NPCs[30010] = auron
 	if !reflect.DeepEqual(dp.NPCs, wantNPCs) {
 		t.Errorf("NPCs = %+v, want %+v", dp.NPCs, wantNPCs)
 	}

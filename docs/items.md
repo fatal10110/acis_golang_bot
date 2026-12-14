@@ -536,7 +536,8 @@ grocer lists).
 - **Score.** A piece's score is its stats, its enchant gain included, weighted by the build, times
   a weapon valued charged with its shot (section 3). The "never replace an enchanted piece" rule becomes
   "replace it only when the new piece's score is higher, enchant counted." So a +3 D weapon does
-  not block a C upgrade. The enchant gain is the copied server formula (section 1).
+  not block a C upgrade. The enchant gain is the server's formula (section 1), taken from its shared
+  module (`charmodel.EnchantGain`, #1141).
 - **Sets.** Armor is scored per **combination**: a complete set adds a bonus valued as a persona
   fraction of its pieces' score (default 15 %), because the set skill's stats are not read. An
   upgrade that breaks a worn set must beat the set including its bonus. Purchases plan the whole set
@@ -553,7 +554,9 @@ grocer lists).
   (time to kill over time to die). The `StatWeights` score is kept as the tie-break
   (×10⁻⁶: jewelry's M. Def against a melee monster, anything a heal's value does not see) and as the
   whole score without the model. Weapon kinds still come from the kit; the shot (section 3) and the
-  enchant gain stay (the enchant gain raises the template's stats the model reads).
+  enchant gain stay. The model wears each piece at its enchant level and at the bot's Expertise, so
+  the server's enchant function and grade penalty apply (#1141); planning the next grade's gear, at
+  the next Expertise level.
   - A set's bonus is the value its set skill adds (and its shield skill with the shield worn), so a
     Demon set (−270 max HP) is worth less than a Doom Robe set to a low-HP dark mystic;
     `Gear.SetBonus` only adds its fraction of the stat score as a tie-break.

@@ -327,11 +327,13 @@ a tank with Holy Blessing known (gearRole).
   they buy nothing and the sets are model-chosen there.
 - TH, HK, PW, SR, AW, PR, TY, Plated Leather: against the reference monster the CON it takes costs
   more HP than its STR adds, in either role, and it is model-chosen (TH, HK, PW, SR, AW and PR
-  take Mithril Light). Against a harmless target its STR gains for the Damage builds of HK, SR, PR and TY (TY's
-  with its own row, #633; PR's since its Drain Health under 60 % HP is passed over for Stunning
-  Shot, #676), and of TH and PW (their Deadly Blow is priced with the melee hits in its reuse,
+  take Mithril Light). Against a harmless target its STR gains for the Damage builds of TY (with
+  its own row, #633), and of TH and PW (their Deadly Blow is priced with the melee hits in its reuse,
   #1000); for AW's (its row, #631, opens with Drain Health, a magic drain) and every Support build
-  (a tank), it is model-chosen.
+  (a tank), it is model-chosen. So it is for naked HK, SR and PR: they need more MP than they hold
+  to kill the level 40 reference monster once its template passives are counted (#1141), so STR
+  buys nothing there; armed it gains (next item). The gains quoted below in this section were
+  measured before the passives entered the model; the tests named beside them check the verdicts.
 - HK, SR, PR, armed (#1018, each shot waiting its bow's scaled reuse): at 40 in the Damage role with
   a Crystallized Ice Bow or an Akat Long Bow, Plated Leather's STR gains against the reference
   monster too (Ice Bow 0.072, 0.066, 0.070; Akat 0.105, 0.097, 0.100) and against a harmless target

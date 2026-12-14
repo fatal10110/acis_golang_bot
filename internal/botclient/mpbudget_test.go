@@ -328,7 +328,7 @@ func (d budgetData) budgetCharacter(t *testing.T, r budgetRow, all bool) budgetC
 
 	self := charmodel.Model(charmodel.Build{
 		Class: m.classes[r.class], Level: int(r.level), Mage: charmodel.MageClass(m.classes, r.class),
-		Worn: worn, Funcs: slices.Concat(b.passiveFuncs(), extra),
+		Worn: worn, Expertise: int(expertiseGrade(int(r.level))), Funcs: slices.Concat(b.passiveFuncs(), extra),
 	})
 
 	tmpl := d.template(r.class)

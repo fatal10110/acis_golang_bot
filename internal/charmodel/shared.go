@@ -4,8 +4,8 @@ package charmodel
 // definitions; the model is handed the bot's views of the datapack
 // (datapack.Item, derived from the server's template, and the bot's own
 // skill readers). This file is the one place that turns the views back into
-// what the pipeline takes: an item's template here holds only the stats the
-// model judges.
+// what the pipeline takes: an item's template here holds only what the model
+// judges, its stats, its crystal grade and the stats enchanting it raises.
 
 import (
 	"math"
@@ -27,29 +27,40 @@ import (
 // as the player's grade.
 const ownID modelskill.ID = 1
 
-// noEnchant is the instance of every worn item: the caller has already added
-// an item's enchant gain to its stats (datapack.Item.EnchantGain), so the
-// templates built here carry no enchant function and nothing reads or writes
-// the instance.
-var noEnchant = &item.Instance{}
+// unenchanted is the instance of every +0 item worn; nothing writes it.
+var unenchanted = &item.Instance{}
+
+// instanceAt is the instance of an item worn at enchant level enchant, which
+// the pipeline's enchant functions read the level from.
+func instanceAt(enchant int) *item.Instance {
+	if enchant <= 0 {
+		return unenchanted
+	}
+	return &item.Instance{EnchantLevel: enchant}
+}
 
 // whole is v as the server holds an integer stat (accuracy, evasion, M.Atk,
 // a cast's speed). A modeled stat already is one; a calibrated one is off it
 // by the ratio's rounding, or is an estimate between two.
 func whole(v float64) int { return int(math.Round(v)) }
 
-// playerWorn is worn as the pipeline takes it. An item no paperdoll position
-// takes, or whose position an earlier one holds, is left out: the pipeline
-// refuses the whole player for either.
-func playerWorn(worn []datapack.Item) []creaturestat.PlayerWornItem {
+// playerWorn is worn as the pipeline takes it, each at its level in enchant
+// (by index, +0 past its end). An item no paperdoll position takes, or whose
+// position an earlier one holds, is left out: the pipeline refuses the whole
+// player for either.
+func playerWorn(worn []datapack.Item, enchant []int) []creaturestat.PlayerWornItem {
 	out := make([]creaturestat.PlayerWornItem, 0, len(worn))
 	var taken [item.PaperdollSlots]bool
-	for _, it := range worn {
+	for i, it := range worn {
 		t, ok := itemTemplate(it)
 		if !ok || !place(&taken, t.Slot) {
 			continue
 		}
-		out = append(out, creaturestat.PlayerWornItem{Item: modbuild.ItemOwner{Inst: noEnchant, Tmpl: t}})
+		level := 0
+		if i < len(enchant) {
+			level = enchant[i]
+		}
+		out = append(out, creaturestat.PlayerWornItem{Item: modbuild.ItemOwner{Inst: instanceAt(level), Tmpl: t}})
 	}
 	return out
 }
@@ -74,15 +85,16 @@ func place(taken *[item.PaperdollSlots]bool, slot item.Slot) bool {
 }
 
 // itemTemplate is it as the server's item template: a weapon sets its
-// stats, armor and jewelry add theirs to the base. It carries no crystal
-// grade: the model judges no grade penalty (calibration absorbs the current
-// gear's). ok is false for an item of no body part.
+// stats, armor and jewelry add theirs to the base, and each stat its
+// <enchant> entries name takes the gain of the worn item's enchant level.
+// Its crystal grade is what the player's grade penalty is judged by. ok is
+// false for an item of no body part.
 func itemTemplate(it datapack.Item) (*item.Template, bool) {
 	slot, err := item.ParseSlot(it.BodyPart)
 	if err != nil {
 		return nil, false
 	}
-	t := &item.Template{ID: it.ID, Slot: slot}
+	t := &item.Template{ID: it.ID, Slot: slot, Crystal: crystal(it)}
 	switch it.Type {
 	case "Weapon":
 		t.Kind = item.KindWeapon
@@ -116,7 +128,30 @@ func itemTemplate(it datapack.Item) (*item.Template, bool) {
 			t.Modifiers = append(t.Modifiers, item.StatModifier{Op: op, Stat: f.stat, Value: f.v})
 		}
 	}
+	for _, name := range it.Enchants {
+		// The pipeline refuses the whole player for a stat it does not know.
+		if _, err := stat.ByName(name); err == nil {
+			t.Modifiers = append(t.Modifiers, item.StatModifier{Op: item.FuncEnchant, Stat: name})
+		}
+	}
 	return t, true
+}
+
+// crystal is it's crystal grade: datapack.Item.Grade counts on the server's
+// scale, none then D up to S.
+func crystal(it datapack.Item) item.CrystalType { return item.CrystalType(it.Grade) }
+
+// playerSkills are the skills b hands the pipeline: its stat functions
+// (passives) and, at b.Expertise, the Expertise skill whose level is the
+// highest item grade worn without a penalty.
+func playerSkills(b Build) []*modelskill.Definition {
+	skills := passives(b.Funcs)
+	if b.Expertise > 0 {
+		skills = append(skills, &modelskill.Definition{
+			ID: creaturestat.PlayerExpertiseSkillID, Level: b.Expertise, Activation: modelskill.ActivationPassive,
+		})
+	}
+	return skills
 }
 
 // passives are funcs as the one passive skill that contributes them. A

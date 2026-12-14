@@ -46,11 +46,16 @@ type gearModel struct {
 	values map[gearValueKey]float64
 	// worn and funcs are profile's buffers for the gear and stat functions
 	// of the arrangement it models, reused from one call to the next.
-	worn  []datapack.Item
-	funcs []datapack.StatFunc
+	worn    []datapack.Item
+	enchant []int
+	funcs   []datapack.StatFunc
 	// pvp is the PvP side of its comparisons (pvp_gear.go), nil while
 	// PvPPolicy.GearWeight is 0.
 	pvp *gearPvP
+	// ahead is this model at the next Expertise level (gradeAhead), made
+	// with the PvP side aheadOf; nil before the first asked for.
+	ahead   *gearModel
+	aheadOf *gearPvP
 }
 
 // gearValueKey is an arrangement the model valued: the template and
@@ -117,8 +122,40 @@ type gearInputs struct {
 //
 // The model, and the values it holds, last while its inputs do: an event
 // that changes none of them (a move, an HP or MP update, a ground item, a
-// chat line) keeps it.
+// chat line) keeps it. While the bot plans a grade ahead (gear.ahead,
+// gearGrade) it is that model at the next Expertise level (gradeAhead): the
+// next grade's gear is valued as worn once the bot has the grade, without the
+// penalty it would pay now.
 func (b *Brain) valuer() *gearModel {
+	v := b.presentValuer()
+	if v == nil || !b.gear.ahead {
+		return v
+	}
+	return v.gradeAhead()
+}
+
+// gradeAhead is v at one Expertise level more, its values and its PvP
+// side's its own. The calibration and the norms stay v's, which the current
+// gear gave.
+func (v *gearModel) gradeAhead() *gearModel {
+	if v.ahead != nil && v.aheadOf == v.pvp {
+		return v.ahead
+	}
+	a := *v
+	a.build.Expertise++
+	a.values, a.worn, a.enchant, a.funcs = make(map[gearValueKey]float64), nil, nil, nil
+	a.ahead, a.aheadOf = nil, nil
+	if v.pvp != nil {
+		p := *v.pvp
+		p.values = make(map[gearValueKey]float64)
+		a.pvp = &p
+	}
+	v.ahead, v.aheadOf = &a, v.pvp
+	return v.ahead
+}
+
+// presentValuer is valuer at the bot's own Expertise level.
+func (b *Brain) presentValuer() *gearModel {
 	v, m, s := b.gearVal, b.cfg.Travel, &b.world.Self
 	key := buildKey{s.ClassID, s.Level, b.persona.Role, b.persona.ServitorLines}
 	if v != nil && v.gen == b.world.gen && v.in.key == key {
@@ -145,7 +182,10 @@ func (b *Brain) valuer() *gearModel {
 	}
 	v = &gearModel{gen: b.world.gen, in: in, skills: maps.Clone(b.world.Skills), target: target, norm: 1, values: make(map[gearValueKey]float64)}
 	v.role, v.tank = b.gearRole()
-	v.build = charmodel.Build{Class: cl, Level: int(s.Level), Mage: charmodel.MageClass(m.classes, s.ClassID), Funcs: b.passiveFuncs(), Dyes: in.dyes}
+	v.build = charmodel.Build{
+		Class: cl, Level: int(s.Level), Mage: charmodel.MageClass(m.classes, s.ClassID),
+		Expertise: int(b.world.Skills[expertiseSkill].Level), Funcs: b.passiveFuncs(), Dyes: in.dyes,
+	}
 	v.calib = charmodel.Calibrate(v.profile(m, &now, true, v.build.Dyes), in.reported)
 	// The norm is uncharged: it holds while the shots the bot can get
 	// come and go, which leave the model's inputs as they are.
@@ -169,13 +209,14 @@ func (v *gearModel) profile(m *TravelMap, w *worn, sets bool, dyes charmodel.Att
 func (v *gearModel) buildOf(m *TravelMap, w *worn, sets bool, dyes charmodel.Attrs) charmodel.Build {
 	bd := v.build
 	bd.Dyes = dyes
-	v.worn = v.worn[:0]
+	v.worn, v.enchant = v.worn[:0], v.enchant[:0]
 	for _, it := range w {
 		if g, ok := m.gear[it.TemplateID]; ok && it.TemplateID != 0 {
-			v.worn = append(v.worn, enchantedTmpl(g.tmpl, int(it.Enchant)))
+			v.worn = append(v.worn, g.tmpl)
+			v.enchant = append(v.enchant, int(it.Enchant))
 		}
 	}
-	bd.Worn = v.worn
+	bd.Worn, bd.Enchant = v.worn, v.enchant
 	if sets {
 		if f := m.setFuncs(w); len(f) > 0 {
 			v.funcs = append(append(v.funcs[:0], bd.Funcs...), f...)
@@ -288,20 +329,21 @@ func (b *Brain) setValuer() *gearModel {
 	if !ok {
 		return v
 	}
-	if c := b.gear.spotModel; c != nil && c.base == v && c.pvp == v.pvp && c.spot == i {
+	slot := &b.gear.spotModel[b.gear.planSlot()]
+	if c := *slot; c != nil && c.base == v && c.pvp == v.pvp && c.spot == i {
 		return c.v
 	}
 	c := &spotModel{base: v, pvp: v.pvp, spot: i, v: v}
 	if mobs := spotMobs(&b.cfg.Spots.spots[i]); len(mobs) > 0 {
 		sv := *v
-		sv.mobs, sv.values, sv.worn, sv.funcs, sv.norm = mobs, make(map[gearValueKey]float64), nil, nil, 1
+		sv.mobs, sv.values, sv.worn, sv.enchant, sv.funcs, sv.norm = mobs, make(map[gearValueKey]float64), nil, nil, nil, 1
 		now := b.rawWorn()
 		if n := sv.value(b.cfg.Travel, sv.dressed(&now, true, charmodel.NoShot)); n > 0 {
 			sv.norm = n
 		}
 		c.v = &sv
 	}
-	b.gear.spotModel = c
+	*slot = c
 	return c.v
 }
 
@@ -331,22 +373,6 @@ func spotMobs(s *datapack.Spot) []mobShare {
 // wears now.
 func (v *gearModel) gain(m *TravelMap, o2, o1 outfit) float64 {
 	return v.delta(m, o2, o1) / v.norm
-}
-
-// enchantedTmpl is template t at enchant level enchant: its P. Atk, M. Atk,
-// P. Def and M. Def raised by its enchant gain (datapack.Item.EnchantGain),
-// which the model does not know.
-func enchantedTmpl(t datapack.Item, enchant int) datapack.Item {
-	if enchant <= 0 {
-		return t
-	}
-	for _, f := range [...]struct {
-		name string
-		v    *float64
-	}{{"pAtk", &t.Stats.PAtk}, {"mAtk", &t.Stats.MAtk}, {"pDef", &t.Stats.PDef}, {"mDef", &t.Stats.MDef}} {
-		*f.v += float64(t.EnchantGain(f.name, enchant))
-	}
-	return t
 }
 
 // pieceScore is the score of gear template g worn as item it in the
