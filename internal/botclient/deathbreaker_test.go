@@ -258,7 +258,7 @@ func TestDeathBreakerShipped(t *testing.T) {
 	if dir == "" {
 		t.Skip("BOT_DATAPACK_XML not set")
 	}
-	dp, err := datapack.Load(dir)
+	dp, err := shippedDatapack()
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -102,21 +102,13 @@ func TestLoadSummonTemplatesShipped(t *testing.T) {
 	if dir == "" {
 		t.Skip("BOT_DATAPACK_XML not set")
 	}
-	sk, skillTable, err := loadSkills(filepath.Join(dir, "skills"))
+	dp, err := shippedDatapack()
 	if err != nil {
-		t.Fatalf("loadSkills: %v", err)
-	}
-	_, items, err := loadItems(filepath.Join(dir, "items"))
-	if err != nil {
-		t.Fatalf("loadItems: %v", err)
-	}
-	templates, err := LoadNPCs(filepath.Join(dir, "npcs"), items, skillTable)
-	if err != nil {
-		t.Fatalf("LoadNPCs: %v", err)
+		t.Fatalf("Load(%s): %v", dir, err)
 	}
 	for ref, want := range map[SkillRef]int32{{ID: 1276, Level: 1}: 14207, {ID: 1276, Level: 14}: 14220} {
-		id := sk[ref].NPCID
-		if n := templates[id]; id != want || n.Type != "Servitor" {
+		id := dp.Skills[ref].NPCID
+		if n := dp.NPCs[id]; id != want || n.Type != "Servitor" {
 			t.Errorf("%v names %d (%q), want the Servitor %d", ref, id, n.Type, want)
 		}
 	}

@@ -148,10 +148,11 @@ func TestLoadShippedRecipes(t *testing.T) {
 	if dir == "" {
 		t.Skip("BOT_DATAPACK_XML not set")
 	}
-	recipes, err := LoadRecipes(filepath.Join(dir, "recipes.xml"))
+	dp, err := shippedDatapack()
 	if err != nil {
 		t.Fatal(err)
 	}
+	recipes := dp.Recipes
 	yields, ownScroll := 0, 0
 	makers := map[int32]int{}
 	for _, r := range recipes {

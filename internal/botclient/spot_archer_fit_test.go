@@ -2,19 +2,18 @@ package botclient
 
 import (
 	"maps"
-	"os"
 	"slices"
-	"sync"
 	"testing"
 
 	"github.com/fatal10110/acis_golang_bot/internal/charmodel"
 	"github.com/fatal10110/acis_golang_bot/internal/datapack"
+	"github.com/fatal10110/acis_golang_bot/internal/datapack/datapacktest"
 )
 
-// shippedSpots are the spots of the shipped datapack that BOT_DATAPACK_XML
-// names, loaded once.
-var shippedSpots = sync.OnceValues(func() ([]datapack.Spot, error) {
-	dp, err := datapack.Load(os.Getenv("BOT_DATAPACK_XML"))
+// shippedSpots are the spots of shippedDatapack, derived once; the tests only
+// read them.
+var shippedSpots = datapacktest.Once("shipped spots", func() ([]datapack.Spot, error) {
+	dp, err := shippedDatapack()
 	if err != nil {
 		return nil, err
 	}

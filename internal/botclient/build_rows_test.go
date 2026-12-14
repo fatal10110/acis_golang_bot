@@ -3,11 +3,9 @@ package botclient
 import (
 	"fmt"
 	"os"
-	"path/filepath"
 	"slices"
 	"testing"
 
-	sharedxml "github.com/fatal10110/acis_golang/shared/data/xml"
 	"github.com/fatal10110/acis_golang_bot/internal/datapack"
 )
 
@@ -290,28 +288,13 @@ func TestBehaviorRowsShipped(t *testing.T) {
 	if dir == "" {
 		t.Skip("BOT_DATAPACK_XML not set")
 	}
-	classes, err := datapack.LoadClasses(filepath.Join(dir, "classes"))
+	dp, err := shippedDatapack()
 	if err != nil {
 		t.Fatal(err)
 	}
-	skills, err := datapack.LoadSkills(filepath.Join(dir, "skills"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	itemTemplates, err := sharedxml.LoadItemTemplates(filepath.Join(dir, "items"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	skillTable, err := sharedxml.LoadSkillDefinitions(filepath.Join(dir, "skills"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	npcs, err := datapack.LoadNPCs(filepath.Join(dir, "npcs"), itemTemplates, skillTable)
-	if err != nil {
-		t.Fatal(err)
-	}
+	classes, skills := dp.Classes, dp.Skills
 	checkSkillTable(t, classes, skills)
-	trainers := indexTrainers(npcs)
+	trainers := indexTrainers(dp.NPCs)
 	rows := shippedRows(classes)
 	if second := secondRows(); len(rows) != 3*(9+18+len(second)) {
 		t.Errorf("%d rows, want every role of the 9 base classes, 18 first professions and second professions %v", len(rows), second)
@@ -348,20 +331,8 @@ func TestBehaviorRowsShipped(t *testing.T) {
 			}
 		}
 	}
-	tables, err := datapack.LoadItems(filepath.Join(dir, "items"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	sets, err := datapack.LoadArmorSets(filepath.Join(dir, "armorSets.xml"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	hennas, err := datapack.LoadHennas(filepath.Join(dir, "hennas.xml"))
-	if err != nil {
-		t.Fatal(err)
-	}
 	for class, r := range gearRows {
-		for _, e := range checkGearRow(class, r, classes, tables.Items, sets, hennas) {
+		for _, e := range checkGearRow(class, r, classes, dp.Items, dp.ArmorSets, dp.Hennas) {
 			t.Error(e)
 		}
 	}

@@ -2,7 +2,6 @@ package craftplan
 
 import (
 	"os"
-	"path/filepath"
 	"testing"
 
 	"github.com/fatal10110/acis_golang_bot/internal/datapack"
@@ -60,11 +59,11 @@ func shippedInput(tb testing.TB) Input {
 	if dir == "" {
 		tb.Skip("BOT_DATAPACK_XML not set")
 	}
-	recs, err := datapack.LoadRecipes(filepath.Join(dir, "recipes.xml"))
+	recs, err := shippedRecipes()
 	if err != nil {
 		tb.Fatal(err)
 	}
-	tables, err := datapack.LoadItems(filepath.Join(dir, "items"))
+	tables, err := shippedItems()
 	if err != nil {
 		tb.Fatal(err)
 	}

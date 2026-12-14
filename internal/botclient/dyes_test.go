@@ -2,7 +2,6 @@ package botclient
 
 import (
 	"os"
-	"path/filepath"
 	"slices"
 	"strconv"
 	"testing"
@@ -496,10 +495,11 @@ func TestDefaultDyeTableShipped(t *testing.T) {
 	if dir == "" {
 		t.Skip("BOT_DATAPACK_XML not set")
 	}
-	hennas, err := datapack.LoadHennas(filepath.Join(dir, "hennas.xml"))
+	dp, err := shippedDatapack()
 	if err != nil {
 		t.Fatal(err)
 	}
+	hennas := dp.Hennas
 	for class, symbols := range defaultDyeTable() {
 		price := 87000
 		if slices.Contains(firstProfessions, class) {

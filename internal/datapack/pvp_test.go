@@ -190,10 +190,11 @@ func TestLoadShippedZones(t *testing.T) {
 	if dir == "" {
 		t.Skip("BOT_DATAPACK_XML not set")
 	}
-	zs, err := LoadZones(filepath.Join(dir, "zones"))
+	dp, err := shippedDatapack()
 	if err != nil {
 		t.Fatal(err)
 	}
+	zs := dp.Zones
 	got := [6]int{len(zs.Arenas), len(zs.Peace), len(zs.Towns), len(zs.DerbyTracks), len(zs.Sieges), len(zs.NoRestart)}
 	if want := [6]int{4, 117, 18, 8, 15, 6}; got != want {
 		t.Errorf("arena, peace, town, derby, siege, no-restart zones = %v, want %v", got, want)
@@ -344,7 +345,7 @@ func TestLoadShippedPvPFields(t *testing.T) {
 	if dir == "" {
 		t.Skip("BOT_DATAPACK_XML not set")
 	}
-	dp, err := Load(dir)
+	dp, err := shippedDatapack()
 	if err != nil {
 		t.Fatal(err)
 	}

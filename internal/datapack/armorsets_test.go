@@ -39,10 +39,11 @@ func TestLoadShippedArmorSets(t *testing.T) {
 	if dir == "" {
 		t.Skip("BOT_DATAPACK_XML not set")
 	}
-	sets, err := LoadArmorSets(filepath.Join(dir, "armorSets.xml"))
+	dp, err := shippedDatapack()
 	if err != nil {
 		t.Fatal(err)
 	}
+	sets := dp.ArmorSets
 	full := 0
 	for chest, s := range sets {
 		if chest == 0 || s.SkillID == 0 {
