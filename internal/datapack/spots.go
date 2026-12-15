@@ -45,6 +45,13 @@ type Spot struct {
 	// and weighs neither the earnings nor the levels by them, so they are in
 	// neither Mobs nor Monsters (#1234).
 	Minions []Mob
+	// Neighbors are the aggressive monsters of other makers within their
+	// aggro range of the territory, each kind with how many a bot at the
+	// spot has about it on average (Neighbor, spots_neighbors.go). They hit
+	// a bot there as the spot's own monsters do, so they add to the damage
+	// it takes and count in the pack size; a bot does not choose to kill
+	// them, so they are in neither Mobs nor Monsters (#1110).
+	Neighbors []Neighbor
 	// Monsters are all its monsters, aggressive or not, one per spawn: what
 	// a bot weighs the spot's earnings with (#527).
 	Monsters []Mob
@@ -72,10 +79,16 @@ type Mob struct {
 // aggressive ones above it) is the caller's choice: Spot carries the levels.
 func (d *Datapack) Spots() []Spot {
 	var spots []Spot
+	var owners []*Maker
 	for _, m := range d.Spawnlist.Makers {
 		if s, ok := d.spot(m); ok {
 			spots = append(spots, s)
+			owners = append(owners, m)
 		}
+	}
+	nm := d.newNeighborMakers()
+	for i := range spots {
+		spots[i].Neighbors = nm.neighborsOf(&spots[i], owners[i])
 	}
 	return spots
 }

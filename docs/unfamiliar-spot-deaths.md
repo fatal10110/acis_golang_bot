@@ -181,3 +181,31 @@ changes them.
   its 1,353 deaths, which are 1.57 an hour), 0.07 and 0.76 an hour at used and under-used spots.
 - 6,267 of the 6,373 spots with aggressive monsters have an aggressive neighbor maker: size the
   weight before refusing spots, as #1110 already asks.
+
+### What shipped (#1110)
+
+`Spot.Neighbors` and `charmodel.FightInput.Neighbors`, as `docs/composition.md` (FE3a) describes
+them. Sized on the shipped datapack (`TestShippedNeighborsSizing`, `TestNeighborSizingShipped`,
+`BOT_DATAPACK_XML` set):
+
+- 6,380 spots, 6,373 with aggressive monsters of their own; 6,093 have a neighbor (36,203 kinds,
+  six a spot). The neighbors a bot has about it: median 4.3, 90th percentile 24, largest 118.
+- The pass takes about 0.3 s on top of a load of 2.7 s, and keeps 14 MB, in the one spot list the
+  process builds.
+- Each class row of `docs/mp-budget.md` at the first and last level of its band, in the budget's
+  reference gear, by its own margin: how many of the spots that fit its level and that it passes on
+  the spot's own monsters it stops passing with the neighbors among the threats, and with each
+  neighbor instead one more attacker beside the threat (as the minions are), which is not shipped:
+
+| Band | Rows | Passing on own monsters | With neighbors as threats | As one more attacker each |
+| --- | ---: | ---: | ---: | ---: |
+| 1-19 | 36 | 1,544 | 1,525 (1.2 % lost) | 407 (73.6 % lost) |
+| 20-39 | 43 | 3,931 | 3,886 (1.1 % lost) | 2,163 (45.0 % lost) |
+| 40-75 | 60 | 3,587 | 3,557 (0.8 % lost) | 469 (86.9 % lost) |
+
+  No row is left with none. The shipped weighing keeps the model's calibration, a pack of the
+  spot's own monsters weighed as their mean, so it refuses a spot only where the neighbors are
+  stronger than its own monsters; same-kind neighbors change the pack size and so the potions each
+  fight gets. The other reading refuses most spots of every band, so it is not the one to ship
+  before the home run shows whether this one moves the number. The level 6 squire of
+  `TestPackFitShipped` stops fitting `gludio32_1725_30m1`, whose neighbors stand at levels 8 to 10.
