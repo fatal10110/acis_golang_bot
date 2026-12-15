@@ -175,6 +175,12 @@ func (m *TravelMap) skillStackOf(skill, level int32) (stackEffect, bool) {
 	return stackAt(m.skillStacks[skill], level)
 }
 
+// isDance reports whether skill at level is a song or dance
+// (datapack.Skill.Dance); never without a skill table.
+func (m *TravelMap) isDance(skill, level int32) bool {
+	return m != nil && m.skills[datapack.SkillRef{ID: skill, Level: level}].Dance
+}
+
 // indexMaxCharges indexes the maxCharges of every skill level with one
 // (datapack.Skill.MaxCharges: Focused Force's 1 to 7 by level).
 func indexMaxCharges(skills map[datapack.SkillRef]datapack.Skill) map[datapack.SkillRef]int {

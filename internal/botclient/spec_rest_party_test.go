@@ -343,6 +343,8 @@ func TestSpecRestPartyGapAssistsUncast(t *testing.T) {
 		{"attacked under the sit level", 40, true, []int32{drain}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
+			// The toggle's cover is the toggle spec's (spec_toggle_cover_test.go).
+			botclient.NoToggleCover(t)
 			cfg := partyRogue()
 			// Its sit level is the reserve, over the toggle's 30 %.
 			cfg.Persona.Buffs, cfg.Persona.AttackSkills, cfg.Persona.MPReserve = nil, nil, 50
