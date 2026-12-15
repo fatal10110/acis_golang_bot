@@ -79,6 +79,8 @@ func supplyRow(name string, play func(s *spec)) errandRow {
 		reach: func(t *testing.T, cfg botclient.BrainConfig) *spec {
 			t.Helper()
 			s := newSpec(t, cfg)
+			// The frames a party room list adds depend on the driver's draws.
+			s.skipsUndecoded = true
 			s.runsOutOfPotions(leader)
 			play(s)
 			return s
