@@ -1,6 +1,11 @@
 package botwire
 
-import "github.com/fatal10110/acis_golang/shared/wire"
+import (
+	"fmt"
+
+	gameclient "github.com/fatal10110/acis_golang/shared/network/clientpackets"
+	"github.com/fatal10110/acis_golang/shared/wire"
+)
 
 // AcquirableSkill is one skill level a trainer offers: the next level of a
 // skill the bot may learn at its level, and its SP cost.
@@ -76,9 +81,11 @@ func decodeAcquireSkillInfo(r *wire.Reader) Event {
 // EncodeSkillRequest is RequestAcquireSkillInfo or RequestAcquireSkill
 // (opcode op): skill id, level, list type (clientpackets/acquire_skill.go).
 func EncodeSkillRequest(op byte, id, level, typ int32) []byte {
-	w := wire.NewPacketWriter(op)
-	w.WriteInt32(id)
-	w.WriteInt32(level)
-	w.WriteInt32(typ)
-	return w.Bytes()
+	switch op {
+	case gameclient.OpcodeRequestAcquireSkillInfo:
+		return clientFrame(gameclient.EncodeRequestAcquireSkillInfo, gameclient.RequestAcquireSkillInfo{SkillID: id, Level: level, SkillType: typ})
+	case gameclient.OpcodeRequestAcquireSkill:
+		return clientFrame(gameclient.EncodeRequestAcquireSkill, gameclient.RequestAcquireSkill{SkillID: id, Level: level, SkillType: typ})
+	}
+	panic(fmt.Sprintf("botwire: %#02x is not a skill request", op))
 }

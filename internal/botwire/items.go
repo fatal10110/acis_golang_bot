@@ -1,6 +1,7 @@
 package botwire
 
 import (
+	gameclient "github.com/fatal10110/acis_golang/shared/network/clientpackets"
 	"github.com/fatal10110/acis_golang/shared/opcode"
 	"github.com/fatal10110/acis_golang/shared/wire"
 )
@@ -109,24 +110,13 @@ func decodeExAutoSoulShot(r *wire.Reader) Event {
 
 // EncodeUseItem uses the carried item objectID with ctrl released.
 func EncodeUseItem(objectID int32) []byte {
-	w := wire.NewPacketWriter(opcode.GameClientUseItem)
-	w.WriteInt32(objectID)
-	w.WriteInt32(0) // ctrl not held
-	return w.Bytes()
+	return clientFrame(gameclient.EncodeUseItem, gameclient.UseItem{ObjectID: objectID})
 }
 
 // EncodeRequestAutoSoulShot turns auto use of the shot template
 // templateID on or off. The server needs the template in the inventory.
 func EncodeRequestAutoSoulShot(templateID int32, enable bool) []byte {
-	w := wire.NewPacketWriter(opcode.GameClientExtended)
-	w.WriteUint16(opcode.GameClientRequestAutoSoulShot)
-	w.WriteInt32(templateID)
-	var v int32
-	if enable {
-		v = 1
-	}
-	w.WriteInt32(v)
-	return w.Bytes()
+	return clientFrame(gameclient.EncodeRequestAutoSoulShot, gameclient.RequestAutoSoulShot{ItemID: templateID, Type: wire.BoolInt32(enable)})
 }
 
 // EncodeRequestItemList asks the server for the whole inventory: it
@@ -139,17 +129,11 @@ func EncodeRequestItemList() []byte {
 // EncodeRequestCrystallizeItem crystallizes count of item object
 // (clientpackets/item_ops.go: two int32, object id then count).
 func EncodeRequestCrystallizeItem(object, count int32) []byte {
-	w := wire.NewPacketWriter(opcode.GameClientRequestCrystallizeItem)
-	w.WriteInt32(object)
-	w.WriteInt32(count)
-	return w.Bytes()
+	return clientFrame(gameclient.EncodeRequestCrystallizeItem, gameclient.RequestCrystallizeItem{ObjectID: object, Count: count})
 }
 
 // EncodeRequestDestroyItem destroys count of the carried item objectID:
 // object id, count (clientpackets/item_ops.go RequestDestroyItem).
 func EncodeRequestDestroyItem(objectID, count int32) []byte {
-	w := wire.NewPacketWriter(opcode.GameClientRequestDestroyItem)
-	w.WriteInt32(objectID)
-	w.WriteInt32(count)
-	return w.Bytes()
+	return clientFrame(gameclient.EncodeRequestDestroyItem, gameclient.RequestDestroyItem{ObjectID: objectID, Count: count})
 }

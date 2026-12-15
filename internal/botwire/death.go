@@ -1,7 +1,7 @@
 package botwire
 
 import (
-	"github.com/fatal10110/acis_golang/shared/opcode"
+	gameclient "github.com/fatal10110/acis_golang/shared/network/clientpackets"
 	"github.com/fatal10110/acis_golang/shared/wire"
 )
 
@@ -57,20 +57,10 @@ func decodeConfirmDlg(r *wire.Reader) Event {
 // EncodeDlgAnswer answers ConfirmDlg msg (accept 1, decline 0), echoing its
 // requester id.
 func EncodeDlgAnswer(msg int32, accept bool, requester int32) []byte {
-	w := wire.NewPacketWriter(opcode.GameClientDlgAnswer)
-	w.WriteInt32(msg)
-	var v int32
-	if accept {
-		v = 1
-	}
-	w.WriteInt32(v)
-	w.WriteInt32(requester)
-	return w.Bytes()
+	return clientFrame(gameclient.EncodeDlgAnswer, gameclient.DlgAnswer{MessageID: msg, Answer: wire.BoolInt32(accept), RequesterID: requester})
 }
 
 // EncodeRequestUserCommand runs a numbered slash command.
 func EncodeRequestUserCommand(id int32) []byte {
-	w := wire.NewPacketWriter(opcode.GameClientRequestUserCommand)
-	w.WriteInt32(id)
-	return w.Bytes()
+	return clientFrame(gameclient.EncodeRequestUserCommand, gameclient.RequestUserCommand{CommandID: id})
 }

@@ -1,6 +1,7 @@
 package botwire
 
 import (
+	gameclient "github.com/fatal10110/acis_golang/shared/network/clientpackets"
 	"github.com/fatal10110/acis_golang/shared/opcode"
 	"github.com/fatal10110/acis_golang/shared/wire"
 )
@@ -124,19 +125,18 @@ func EncodeRequestPrivateStoreManageSell() []byte {
 // EncodeSetPrivateStoreMsgSell sets the store title (clientpackets
 // DecodeStoreMessage).
 func EncodeSetPrivateStoreMsgSell(title string) []byte {
-	w := wire.NewPacketWriter(opcode.GameClientSetPrivateStoreMsgSell)
-	w.WriteString(title)
-	return w.Bytes()
+	return storeMessageFrame(gameclient.OpcodeSetPrivateStoreMsgSell, title)
 }
 
 // EncodeSetPrivateStoreListSell lists rows for sale: packaged (1 sells the
 // whole list as one), row count, then per row object id, count and unit
 // price (DecodeSetPrivateStoreListSell).
 func EncodeSetPrivateStoreListSell(packaged bool, rows []StoreRow) []byte {
-	w := wire.NewPacketWriter(opcode.GameClientSetPrivateStoreListSell)
-	w.WriteInt32(boolInt32(packaged))
-	writeStoreRows(w, rows)
-	return w.Bytes()
+	items := make([]gameclient.StoreSellRow, len(rows))
+	for i, r := range rows {
+		items[i] = gameclient.StoreSellRow{ObjectID: r.Object, Count: r.Count, Price: r.Price}
+	}
+	return clientFrame(gameclient.EncodeSetPrivateStoreListSell, gameclient.SetPrivateStoreListSell{Packaged: packaged, Items: items})
 }
 
 // EncodeRequestPrivateStoreQuitSell closes the sell store, or leaves its
@@ -149,17 +149,9 @@ func EncodeRequestPrivateStoreQuitSell() []byte {
 // owner: owner id, row count, then per row object id, count and the
 // store's unit price (DecodeRequestPrivateStoreBuy).
 func EncodeRequestPrivateStoreBuy(owner int32, rows []StoreRow) []byte {
-	w := wire.NewPacketWriter(opcode.GameClientRequestPrivateStoreBuy)
-	w.WriteInt32(owner)
-	writeStoreRows(w, rows)
-	return w.Bytes()
-}
-
-func writeStoreRows(w *wire.Writer, rows []StoreRow) {
-	w.WriteInt32(int32(len(rows)))
-	for _, r := range rows {
-		w.WriteInt32(r.Object)
-		w.WriteInt32(r.Count)
-		w.WriteInt32(r.Price)
+	items := make([]gameclient.StorePurchaseRow, len(rows))
+	for i, r := range rows {
+		items[i] = gameclient.StorePurchaseRow{ObjectID: r.Object, Count: r.Count, Price: r.Price}
 	}
+	return clientFrame(gameclient.EncodeRequestPrivateStoreBuy, gameclient.RequestPrivateStoreBuy{StoreID: owner, Items: items})
 }

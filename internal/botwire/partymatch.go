@@ -1,6 +1,7 @@
 package botwire
 
 import (
+	gameclient "github.com/fatal10110/acis_golang/shared/network/clientpackets"
 	"github.com/fatal10110/acis_golang/shared/opcode"
 	"github.com/fatal10110/acis_golang/shared/wire"
 )
@@ -78,46 +79,29 @@ func decodePartyMatchDetail(r *wire.Reader) Event {
 // location whose level range levelMode filters. auto is unused by the
 // server.
 func EncodeRequestListPartyWaiting(auto, location, levelMode int32) []byte {
-	w := wire.NewPacketWriter(opcode.GameClientRequestListPartyWaiting)
-	w.WriteInt32(auto)
-	w.WriteInt32(location)
-	w.WriteInt32(levelMode)
-	return w.Bytes()
+	return clientFrame(gameclient.EncodeRequestListPartyWaiting, gameclient.RequestListPartyWaiting{Auto: auto, Location: location, LevelMode: levelMode})
 }
 
 // EncodeRequestManagePartyRoom opens a room (roomID 0) or revises the room
 // roomID the sender leads.
 func EncodeRequestManagePartyRoom(roomID, maxMembers, minLevel, maxLevel, loot int32, title string) []byte {
-	w := wire.NewPacketWriter(opcode.GameClientRequestManagePartyRoom)
-	w.WriteInt32(roomID)
-	w.WriteInt32(maxMembers)
-	w.WriteInt32(minLevel)
-	w.WriteInt32(maxLevel)
-	w.WriteInt32(loot)
-	w.WriteString(title)
-	return w.Bytes()
+	return clientFrame(gameclient.EncodeRequestManagePartyRoom, gameclient.RequestManagePartyRoom{
+		RoomID: roomID, MaxMembers: maxMembers, MinLevel: minLevel, MaxLevel: maxLevel, Loot: loot, Title: title,
+	})
 }
 
 // EncodeRequestJoinPartyRoom enters the room roomID (0: the first room
 // location and levelMode list). A refusal is system message 1413; a sender
 // off the waiting list enters nothing and hears nothing.
 func EncodeRequestJoinPartyRoom(roomID, location, levelMode int32) []byte {
-	w := wire.NewPacketWriter(opcode.GameClientRequestJoinPartyRoom)
-	w.WriteInt32(roomID)
-	w.WriteInt32(location)
-	w.WriteInt32(levelMode)
-	return w.Bytes()
+	return clientFrame(gameclient.EncodeRequestJoinPartyRoom, gameclient.RequestJoinPartyRoom{RoomID: roomID, Location: location, LevelMode: levelMode})
 }
 
 // EncodeRequestWithdrawPartyRoom leaves the room roomID: the room id, then
 // an int the server reads and drops (clientpackets decodePartyRoomRef). A
 // member of the leader's party stays.
 func EncodeRequestWithdrawPartyRoom(roomID int32) []byte {
-	w := wire.NewPacketWriter(opcode.GameClientExtended)
-	w.WriteUint16(opcode.GameClientRequestWithdrawPartyRoom)
-	w.WriteInt32(roomID)
-	w.WriteInt32(0)
-	return w.Bytes()
+	return clientFrame(gameclient.EncodeRequestWithdrawPartyRoom, gameclient.PartyRoomRef{RoomID: roomID})
 }
 
 // EncodeRequestExitPartyMatchingWaitingRoom takes the sender off the
@@ -133,10 +117,7 @@ func EncodeRequestExitPartyMatchingWaitingRoom() []byte {
 // target not online answers system message 145, a busy one S1IsBusyTryLater;
 // else the target gets ExAskJoinPartyRoom.
 func EncodeRequestAskJoinPartyRoom(target string) []byte {
-	w := wire.NewPacketWriter(opcode.GameClientExtended)
-	w.WriteUint16(opcode.GameClientRequestAskJoinPartyRoom)
-	w.WriteString(target)
-	return w.Bytes()
+	return clientFrame(gameclient.EncodeRequestAskJoinPartyRoom, gameclient.TargetName{Name: target})
 }
 
 // EncodeAnswerJoinPartyRoom answers the pending room invitation: int32 1
@@ -144,12 +125,5 @@ func EncodeRequestAskJoinPartyRoom(target string) []byte {
 // invitation enters the room only while the sender is on the waiting list;
 // a full room or a level out of its range answers system message 1413.
 func EncodeAnswerJoinPartyRoom(accept bool) []byte {
-	w := wire.NewPacketWriter(opcode.GameClientExtended)
-	w.WriteUint16(opcode.GameClientAnswerJoinPartyRoom)
-	var v int32
-	if accept {
-		v = 1
-	}
-	w.WriteInt32(v)
-	return w.Bytes()
+	return clientFrame(gameclient.EncodeAnswerJoinPartyRoom, gameclient.Response{Response: wire.BoolInt32(accept)})
 }

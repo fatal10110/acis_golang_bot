@@ -1,6 +1,7 @@
 package botwire
 
 import (
+	gameclient "github.com/fatal10110/acis_golang/shared/network/clientpackets"
 	"github.com/fatal10110/acis_golang/shared/opcode"
 	"github.com/fatal10110/acis_golang/shared/wire"
 )
@@ -141,19 +142,14 @@ func decodePartyMemberPosition(r *wire.Reader) Event {
 // party the bot leads; the server ignores it from anyone else or for a
 // name no member has (network/party.go requestOustPartyMember).
 func EncodeRequestOustPartyMember(name string) []byte {
-	w := wire.NewPacketWriter(opcode.GameClientRequestOustPartyMember)
-	w.WriteString(name)
-	return w.Bytes()
+	return clientFrame(gameclient.EncodeRequestOustPartyMember, gameclient.TargetName{Name: name})
 }
 
 // EncodeRequestChangePartyLeader hands the party the bot leads to the
 // member named name; a dueling member is refused in silence
 // (party/party.go ChangeLeader).
 func EncodeRequestChangePartyLeader(name string) []byte {
-	w := wire.NewPacketWriter(opcode.GameClientExtended)
-	w.WriteUint16(opcode.GameClientRequestChangePartyLeader)
-	w.WriteString(name)
-	return w.Bytes()
+	return clientFrame(gameclient.EncodeRequestChangePartyLeader, gameclient.TargetName{Name: name})
 }
 
 // EncodeRequestJoinParty invites the player named target into the bot's
@@ -161,22 +157,13 @@ func EncodeRequestChangePartyLeader(name string) []byte {
 // lootByTurnSpoil; the server invites nobody under another rule, and a
 // leader's invitation carries its party's rule whatever loot says).
 func EncodeRequestJoinParty(target string, loot int32) []byte {
-	w := wire.NewPacketWriter(opcode.GameClientRequestJoinParty)
-	w.WriteString(target)
-	w.WriteInt32(loot)
-	return w.Bytes()
+	return clientFrame(gameclient.EncodeRequestJoinParty, gameclient.RequestJoinParty{Target: target, LootRule: loot})
 }
 
 // EncodeRequestAnswerJoinParty answers the pending party invitation: 1
 // accepts, 0 declines.
 func EncodeRequestAnswerJoinParty(accept bool) []byte {
-	w := wire.NewPacketWriter(opcode.GameClientRequestAnswerJoinParty)
-	var v int32
-	if accept {
-		v = 1
-	}
-	w.WriteInt32(v)
-	return w.Bytes()
+	return clientFrame(gameclient.EncodeRequestAnswerJoinParty, gameclient.Response{Response: wire.BoolInt32(accept)})
 }
 
 // EncodeRequestWithdrawParty leaves the bot's party; in none it does
