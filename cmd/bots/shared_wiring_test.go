@@ -86,9 +86,9 @@ func TestBuildShared(t *testing.T) {
 		spots                         int
 		wantNav, wantStores, wantOutc bool
 	}{
-		{"datapack and navigation: the lake's spot dropped", wiringOptions{datapack: xml, spawnMultiplier: 1, geo: geo, stores: true}, 0, true, true, false},
+		{"datapack and navigation: the lake's spot dropped", wiringOptions{datapack: xml, spawnMultiplier: 1, geo: geo, spotDryShare: botclient.DefaultSpotDryShare, stores: true}, 0, true, true, false},
 		{"datapack alone keeps the lake's spot", wiringOptions{datapack: xml, spawnMultiplier: 1, stores: true}, 1, false, true, false},
-		{"no store registry unless asked", wiringOptions{datapack: xml, spawnMultiplier: 1, geo: geo}, 0, true, false, false},
+		{"no store registry unless asked", wiringOptions{datapack: xml, spawnMultiplier: 1, geo: geo, spotDryShare: botclient.DefaultSpotDryShare}, 0, true, false, false},
 		{"neither: the pieces are nil", wiringOptions{allowlisted: true, stores: true}, -1, false, false, false},
 		{"the outcome log", wiringOptions{outcomeLog: outcomeLog}, -1, false, false, true},
 	}
