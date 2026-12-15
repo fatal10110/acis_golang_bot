@@ -48,6 +48,56 @@ type Profile struct {
 	// without the weapon. A monster's is its right hand's (Combat.Dual).
 	// Calibration leaves it as modeled.
 	Dual bool
+	// ReuseRate and MagicReuseRate are the reuse-rate stats (pReuse,
+	// mReuse) that scale a physical and a magic skill's reuse (castPeriod),
+	// BlowRate the blowRate stat that scales a blow's landing
+	// (BlowLandRate); each 0 where nothing modifies it, which reads as 1.
+	// UserInfo carries none of them (Unreported), and Calibration leaves
+	// them as modeled.
+	ReuseRate, MagicReuseRate, BlowRate float64
+	// Weapon is the kind of weapon the side attacks with (WeaponKind; a
+	// monster's is its right hand's, Combat.Weapon), "" for fists and for a
+	// servitor. WeaponVuln is what it takes
+	// from each kind, from its passives, sets and effects. Calibration
+	// leaves both as modeled.
+	Weapon     string
+	WeaponVuln WeaponVulns
+}
+
+// rate is a multiplier stat of a Profile, 1 for one nothing modifies.
+func rate(v float64) float64 {
+	if v == 0 {
+		return 1
+	}
+	return v
+}
+
+// modified is a multiplier stat's value as a Profile holds it: 0 for 1.
+func modified(v float64) float64 {
+	if v == 1 {
+		return 0
+	}
+	return v
+}
+
+// Unreported reports whether a stat function of the server's stat name
+// changes something of a Profile that UserInfo does not report: what a bot
+// models from its skills (WithUnreported).
+func Unreported(name string) bool {
+	switch name {
+	case stat.PReuse.Name(), stat.MagicReuseRate.Name(), stat.BlowRate.Name():
+		return true
+	}
+	return isWeaponVuln(name)
+}
+
+// WithUnreported is p, a profile UserInfo reported, with the stats UserInfo
+// does not report (Unreported) as b's model has them.
+func WithUnreported(p Profile, b Build) Profile {
+	m := Model(b)
+	p.ReuseRate, p.MagicReuseRate, p.BlowRate = m.ReuseRate, m.MagicReuseRate, m.BlowRate
+	p.Weapon, p.WeaponVuln = m.Weapon, m.WeaponVuln
+	return p
 }
 
 // maxDyeStat caps what dyes add to one base stat (the server grants no
@@ -158,6 +208,15 @@ func derive(b Build) (Profile, creaturestat.Plain[creaturestat.PlayerFacts]) {
 		DEX:         creaturestat.PlayerAttribute(c, f, stat.StatDEX),
 		BowReuse:    BowReuse(b.Worn),
 		Dual:        DualSwing(b.Worn),
+		// The server reads each from 1 (cast/player_actor.go ReuseRate,
+		// creature/formula.go ResolveBlowInput).
+		ReuseRate:      modified(creaturestat.PlayerStat(c, f, stat.PReuse, 1, nil, nil)),
+		MagicReuseRate: modified(creaturestat.PlayerStat(c, f, stat.MagicReuseRate, 1, nil, nil)),
+		BlowRate:       modified(creaturestat.PlayerStat(c, f, stat.BlowRate, 1, nil, nil)),
+		Weapon:         WeaponKind(b.Worn),
+		WeaponVuln: weaponVulns(func(s stat.Stat) float64 {
+			return creaturestat.PlayerStat(c, f, s, 1, nil, nil)
+		}),
 	}
 	// A class without a level table leaves the maximum 0, which calibrates
 	// nothing; the pipeline would read it as 1.
@@ -203,17 +262,25 @@ func BowReuse(worn []datapack.Item) time.Duration {
 // (Combat.Dual). A template with a passive the pipeline cannot build, which
 // the server refuses to spawn, has the zero profile.
 func Monster(n datapack.NPC) Profile {
-	p, _, err := monster(n)
-	if err != nil {
-		return Profile{}
-	}
-	return p
+	return MonsterFighter(n).Profile
 }
 
-// monster is Monster with what it leaves out: unevaluated counts the passive
-// functions under a data condition, which the model asks of no monster (no
-// shipped template passive carries one).
-func monster(n datapack.NPC) (p Profile, unevaluated int, err error) {
+// MonsterFighter is n as a side of a fight: Monster's profile, its level,
+// CON and MEN, and the multiplier stats its passives give (Fighter.Mul: its
+// vulnerabilities to stun, root, poison and the rest). A template the
+// pipeline cannot build has the zero profile.
+func MonsterFighter(n datapack.NPC) Fighter {
+	f, _, err := monster(n)
+	if err != nil {
+		return Fighter{}
+	}
+	return f
+}
+
+// monster is MonsterFighter with what it leaves out: unevaluated counts the
+// passive functions under a data condition, which the model asks of no
+// monster (no shipped template passive carries one).
+func monster(n datapack.NPC) (p Fighter, unevaluated int, err error) {
 	s := n.Combat
 	m, skipped, err := creaturestat.NewPlainNPC(creaturestat.NPCInput{
 		Numbers: creaturestat.NPCNumbers{
@@ -226,24 +293,29 @@ func monster(n datapack.NPC) (p Profile, unevaluated int, err error) {
 		Passives: s.Passives,
 	})
 	if err != nil {
-		return Profile{}, 0, err
+		return Fighter{}, 0, err
 	}
 	c, f := m.Chain, m.Facts
-	return Profile{
-		MaxHP:    creaturestat.NPCMaxHP(c, f),
-		PAtk:     creaturestat.NPCPAtk(c, f, nil),
-		MAtk:     creaturestat.NPCMAtk(c, f, nil, nil),
-		PAtkSpd:  float64(creaturestat.NPCAttackSpeed(c, f)),
-		MAtkSpd:  float64(creaturestat.NPCMagicAttackSpeed(c, f)),
-		Critical: creaturestat.NPCCriticalRate(c, f, nil),
-		Accuracy: float64(creaturestat.NPCAccuracy(c, f)),
-		Evasion:  float64(creaturestat.NPCEvasion(c, f, nil)),
-		PDef:     creaturestat.NPCPDef(c, f, 1, nil),
-		MDef:     creaturestat.NPCMDef(c, f, 1, nil, nil),
-		RunSpeed: float64(creaturestat.NPCRunSpeed(c, f)),
-		BowReuse: s.BowReuse,
-		Dual:     s.Dual,
-	}, len(skipped), nil
+	calc := func(s stat.Stat) float64 { return creaturestat.Calc(c, s, f, 1, nil, nil) }
+	out := Fighter{Level: n.Level, CON: n.Combat.CON, MEN: n.Combat.MEN, Mul: muls(calc)}
+	out.Profile = Profile{
+		MaxHP:      creaturestat.NPCMaxHP(c, f),
+		PAtk:       creaturestat.NPCPAtk(c, f, nil),
+		MAtk:       creaturestat.NPCMAtk(c, f, nil, nil),
+		PAtkSpd:    float64(creaturestat.NPCAttackSpeed(c, f)),
+		MAtkSpd:    float64(creaturestat.NPCMagicAttackSpeed(c, f)),
+		Critical:   creaturestat.NPCCriticalRate(c, f, nil),
+		Accuracy:   float64(creaturestat.NPCAccuracy(c, f)),
+		Evasion:    float64(creaturestat.NPCEvasion(c, f, nil)),
+		PDef:       creaturestat.NPCPDef(c, f, 1, nil),
+		MDef:       creaturestat.NPCMDef(c, f, 1, nil, nil),
+		RunSpeed:   float64(creaturestat.NPCRunSpeed(c, f)),
+		BowReuse:   s.BowReuse,
+		Dual:       s.Dual,
+		Weapon:     s.Weapon,
+		WeaponVuln: weaponVulns(calc),
+	}
+	return out, len(skipped), nil
 }
 
 func isWeapon(it datapack.Item) bool {

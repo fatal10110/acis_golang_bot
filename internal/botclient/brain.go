@@ -444,6 +444,9 @@ type Brain struct {
 	// gearVal is the character model the gear and dye errands last valued
 	// gear with (Brain.valuer), nil before the first.
 	gearVal *gearModel
+	// rates are the reuse and blow rates last modeled from the bot's skills
+	// (Brain.withRates).
+	rates rateCache
 	// members are the models of the bot members of each class and level
 	// a leader fit spots with (Brain.memberModel), nil before the first.
 	members map[memberKey]memberModel

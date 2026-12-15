@@ -184,7 +184,7 @@ func (b *Brain) presentValuer() *gearModel {
 	v.role, v.tank = b.gearRole()
 	v.build = charmodel.Build{
 		Class: cl, Level: int(s.Level), Mage: charmodel.MageClass(m.classes, s.ClassID),
-		Expertise: int(b.world.Skills[expertiseSkill].Level), Funcs: b.passiveFuncs(), Dyes: in.dyes,
+		Expertise: int(b.world.Skills[expertiseSkill].Level), Funcs: append(b.passiveFuncs(), b.buffRates()...), Dyes: in.dyes,
 	}
 	v.calib = charmodel.Calibrate(v.profile(m, &now, true, v.build.Dyes), in.reported)
 	// The norm is uncharged: it holds while the shots the bot can get
@@ -462,7 +462,8 @@ func (b *Brain) rawWorn() worn {
 // not reported yet is 0 and calibrates nothing (charmodel.Calibrate). The
 // bow reuse and the dual swing, which UserInfo does not carry, are the
 // equipped weapon template's (charmodel.BowReuse, charmodel.DualSwing),
-// unset without a travel map.
+// the weapon kind its template's, the reuse and blow rates and weapon
+// vulnerabilities its skills' (withRates), unset without a travel map.
 func (b *Brain) reported() charmodel.Profile {
 	s := &b.world.Self
 	p := charmodel.Profile{
@@ -475,10 +476,120 @@ func (b *Brain) reported() charmodel.Profile {
 		w := b.rawWorn()
 		if g, ok := m.gear[w[slotWeapon].TemplateID]; ok {
 			worn := []datapack.Item{g.tmpl}
-			p.BowReuse, p.Dual = charmodel.BowReuse(worn), charmodel.DualSwing(worn)
+			p.BowReuse, p.Dual, p.Weapon = charmodel.BowReuse(worn), charmodel.DualSwing(worn), charmodel.WeaponKind(worn)
 		}
+		p = b.withRates(m, &w, p)
 	}
 	return p
+}
+
+// maxRateSkills bounds the skills the unreported stats are modeled from.
+const maxRateSkills = 16
+
+// rateSources is what the bot's stats UserInfo does not carry come from
+// (charmodel.Unreported): its class and level, its worn weapon, body and
+// shield, whether they complete an armor set (the legs, head, gloves and
+// feet count), and the passive skills and effects on it that change one.
+type rateSources struct {
+	class, level, weapon, body, shield int32
+	set                                bool
+	passives, buffs                    [maxRateSkills]datapack.SkillRef
+}
+
+// rateCache is the last profile of those stats modeled, and from what.
+type rateCache struct {
+	from rateSources
+	p    charmodel.Profile
+}
+
+// withRates is p with the reuse and blow rates and weapon vulnerabilities of
+// the bot's passive skills, worn armor set and effects (charmodel.WithUnreported), modeled again only
+// when those change; p as it is where none has one.
+func (b *Brain) withRates(m *TravelMap, w *worn, p charmodel.Profile) charmodel.Profile {
+	s := &b.world.Self
+	from := rateSources{
+		class: s.ClassID, level: int32(s.Level), weapon: w[slotWeapon].TemplateID,
+		body: w[slotBody].TemplateID, shield: w[slotShield].TemplateID,
+	}
+	n := 0
+	for id, k := range b.world.Skills {
+		ref := datapack.SkillRef{ID: id, Level: k.Level}
+		if k.Passive && !k.Disabled && !m.setSkills[id] && n < maxRateSkills && slices.ContainsFunc(m.skills[ref].Funcs, unreported) {
+			from.passives[n] = ref
+			n++
+		}
+	}
+	buffs := 0
+	for id := range b.world.Buffs {
+		ref := datapack.SkillRef{ID: id, Level: b.world.BuffLevels[id]}
+		changes := slices.ContainsFunc(m.skills[ref].Effects, func(e datapack.Effect) bool {
+			return slices.ContainsFunc(e.Funcs, unreported)
+		})
+		if changes && buffs < maxRateSkills {
+			from.buffs[buffs] = ref
+			buffs++
+		}
+	}
+	set := m.setFuncs(w)
+	from.set = len(set) > 0
+	if n == 0 && buffs == 0 && !slices.ContainsFunc(set, unreported) {
+		return p
+	}
+	cl, ok := m.classes[s.ClassID]
+	if !ok {
+		return p
+	}
+	slices.SortFunc(from.passives[:n], compareSkillRefs)
+	slices.SortFunc(from.buffs[:buffs], compareSkillRefs)
+	if b.rates.from != from {
+		bd := charmodel.Build{Class: cl, Level: int(s.Level), Mage: charmodel.MageClass(m.classes, s.ClassID)}
+		if g, ok := m.gear[from.weapon]; ok {
+			bd.Worn = []datapack.Item{g.tmpl}
+		}
+		for _, ref := range from.passives[:n] {
+			bd.Funcs = append(bd.Funcs, m.skills[ref].Funcs...)
+		}
+		bd.Funcs = append(append(bd.Funcs, set...), m.effectRates(from.buffs[:buffs])...)
+		b.rates = rateCache{from: from, p: charmodel.WithUnreported(charmodel.Profile{}, bd)}
+	}
+	r := b.rates.p
+	p.ReuseRate, p.MagicReuseRate, p.BlowRate, p.WeaponVuln = r.ReuseRate, r.MagicReuseRate, r.BlowRate, r.WeaponVuln
+	return p
+}
+
+// unreported reports whether f changes a stat UserInfo does not carry
+// (charmodel.Unreported).
+func unreported(f datapack.StatFunc) bool { return charmodel.Unreported(f.Stat) }
+
+func compareSkillRefs(x, y datapack.SkillRef) int {
+	return cmp.Or(cmp.Compare(x.ID, y.ID), cmp.Compare(x.Level, y.Level))
+}
+
+// effectRates are the stat functions of the effects of skills that change a
+// stat UserInfo does not carry: the rest of what an effect does is in the
+// reported stats already.
+func (m *TravelMap) effectRates(skills []datapack.SkillRef) []datapack.StatFunc {
+	var funcs []datapack.StatFunc
+	for _, ref := range skills {
+		for _, e := range m.skills[ref].Effects {
+			for _, f := range e.Funcs {
+				if unreported(f) {
+					funcs = append(funcs, f)
+				}
+			}
+		}
+	}
+	return funcs
+}
+
+// buffRates are effectRates of the effects on the bot, in skill order.
+func (b *Brain) buffRates() []datapack.StatFunc {
+	refs := make([]datapack.SkillRef, 0, len(b.world.Buffs))
+	for id := range b.world.Buffs {
+		refs = append(refs, datapack.SkillRef{ID: id, Level: b.world.BuffLevels[id]})
+	}
+	slices.SortFunc(refs, compareSkillRefs)
+	return b.cfg.Travel.effectRates(refs)
 }
 
 // passiveFuncs are the stat functions of the passive skills the bot
@@ -555,9 +666,11 @@ func (b *Brain) gearRole() (role charmodel.Role, tank bool) {
 	if bd.Role == RoleSupport {
 		for _, h := range bd.Kit.Heals {
 			if sk, ok := known(h.Skill); ok && !h.MP && sk.Type == "HEAL" && sk.MPInitialConsume+sk.MPConsume > 0 && bd.Kit.Melee != MeleeAlways {
+				t := charmodel.Attack{}.Timed(sk)
 				return charmodel.Role{
 					Kind: charmodel.Support, RestTime: charmodel.DefaultRestTime, SurvivalFloor: charmodel.DefaultSurvivalFloor,
-					HealPower: sk.Power, HealMP: float64(sk.MPInitialConsume + sk.MPConsume), HealHitTime: sk.HitTime, HealReuse: sk.ReuseDelay, HealMAtk: true,
+					HealPower: sk.Power, HealMP: float64(sk.MPInitialConsume + sk.MPConsume), HealHitTime: t.HitTime, HealCoolTime: t.CoolTime, HealReuse: t.Reuse, HealMAtk: true,
+					HealStaticHitTime: t.StaticHitTime, HealStaticReuse: t.StaticReuse,
 					HealSps: charmodel.SpsCorrection{
 						Table: m.healSps, Skill: modelskill.ID(h.Skill),
 						Level: int(b.world.Skills[h.Skill].Level), MagicLevel: sk.MagicLevel,
@@ -727,7 +840,11 @@ func indexRefMobs(npcs map[int32]datapack.NPC) map[int]charmodel.Profile {
 	out := make(map[int]charmodel.Profile, len(byLevel))
 	for lvl, mobs := range byLevel {
 		slices.SortFunc(mobs, func(x, y mob) int { return cmp.Or(cmp.Compare(x.p.MaxHP, y.p.MaxHP), cmp.Compare(x.id, y.id)) })
-		out[lvl] = mobs[len(mobs)/2].p
+		ref := mobs[len(mobs)/2].p
+		// The reference stands for a monster of the level: one template's
+		// weak point or resistance would choose the weapon kind.
+		ref.WeaponVuln = charmodel.WeaponVulns{}
+		out[lvl] = ref
 	}
 	return out
 }

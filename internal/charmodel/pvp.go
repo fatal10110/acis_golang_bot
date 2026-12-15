@@ -64,6 +64,14 @@ func ModelFighter(b Build) Fighter {
 	if base := tableAt(b.Class.CPTable, level); base > 0 {
 		f.MaxCP = creaturestat.PlayerMaxCP(c, facts, base)
 	}
+	f.Mul = muls(func(s stat.Stat) float64 { return creaturestat.PlayerStat(c, facts, s, 1, nil, nil) })
+	return f
+}
+
+// muls are the multiplier stats (mulStats) of a side whose stat s calc
+// finalizes from 1; nil when it modifies none.
+func muls(calc func(s stat.Stat) float64) map[string]float64 {
+	var mul map[string]float64
 	for _, name := range mulStats {
 		s, err := stat.ByName(name)
 		if err != nil {
@@ -72,14 +80,14 @@ func ModelFighter(b Build) Fighter {
 		// The vulnerabilities start from the elemental term, 1 for the
 		// element-less skills the rows cast (formula.go
 		// ElementalSkillModifier).
-		if v := creaturestat.PlayerStat(c, facts, s, 1, nil, nil); v != 1 {
-			if f.Mul == nil {
-				f.Mul = make(map[string]float64)
+		if v := calc(s); v != 1 {
+			if mul == nil {
+				mul = make(map[string]float64)
 			}
-			f.Mul[name] = v
+			mul[name] = v
 		}
 	}
-	return f
+	return mul
 }
 
 // LandRate is the percent chance skill s cast by caster lands on target
