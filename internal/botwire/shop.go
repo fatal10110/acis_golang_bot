@@ -2,7 +2,7 @@ package botwire
 
 import (
 	gameclient "github.com/fatal10110/acis_golang/shared/network/clientpackets"
-	"github.com/fatal10110/acis_golang/shared/wire"
+	gameserver "github.com/fatal10110/acis_golang/shared/network/serverpackets"
 )
 
 // ShopItem is one row of a merchant's buy or sell window: what the
@@ -38,46 +38,24 @@ func (BuyList) IsEvent() {}
 
 func (SellList) IsEvent() {}
 
-// shopItemSize is the wire size of a window row.
-const shopItemSize = 2 + 4 + 4 + 4 + 2 + 2 + 4 + 2 + 2 + 2 + 4
-
-// readShopItem reads a window row: category, object id, template id,
-// count, subcategory, custom type 1, body slot, enchant, custom type 2, a
-// zero, price (serverpackets/shop_trade.go writeShopItem).
-func readShopItem(r *wire.Reader) ShopItem {
-	it := ShopItem{Category: r.ReadUint16(), ObjectID: r.ReadInt32(), TemplateID: r.ReadInt32(), Count: r.ReadInt32(), SubCategory: r.ReadUint16()}
-	r.Skip(2) // custom type 1
-	it.BodySlot, it.Enchant = r.ReadInt32(), r.ReadUint16()
-	r.Skip(4) // custom type 2 and a zero
-	it.Price = r.ReadInt32()
-	return it
+// buyListEvent: a sold-out product of limited stock is counted but not
+// written, so a BuyList may hold fewer rows than the server's count.
+func buyListEvent(p gameserver.BuyList) Event {
+	return BuyList{Money: p.Money, ListID: p.ListID, Items: rowsOf(p.Items, shopItemOf)}
 }
 
-// decodeBuyList: adena, list id, row count as uint16, then the rows
-// (serverpackets/shop_trade.go writeBuyList). A sold-out product of
-// limited stock is counted but not written, so the rows end at the end of
-// the frame, short of the count.
-func decodeBuyList(r *wire.Reader) Event {
-	l := BuyList{Money: r.ReadInt32(), ListID: r.ReadInt32()}
-	n := int(r.ReadUint16())
-	l.Items = make([]ShopItem, 0, capFor(r, n, shopItemSize))
-	for ; n > 0 && r.Err() == nil && r.Remaining() > 0; n-- {
-		l.Items = append(l.Items, readShopItem(r))
-	}
-	return l
+// sellListEvent leaves ListID 0: the server writes a zero where the list id
+// goes.
+func sellListEvent(p gameserver.SellList) Event {
+	return SellList{Money: p.Money, Items: rowsOf(p.Items, shopItemOf)}
 }
 
-// decodeSellList: adena, a zero list id, row count as uint16, then the
-// rows (serverpackets/shop_trade.go writeSellList). The loop ends at the
-// first short read.
-func decodeSellList(r *wire.Reader) Event {
-	l := SellList{Money: r.ReadInt32(), ListID: r.ReadInt32()}
-	n := int(r.ReadUint16())
-	l.Items = make([]ShopItem, 0, capFor(r, n, shopItemSize))
-	for ; n > 0 && r.Err() == nil; n-- {
-		l.Items = append(l.Items, readShopItem(r))
+func shopItemOf(it gameserver.ShopItem) ShopItem {
+	return ShopItem{
+		ObjectID: it.ObjectID, TemplateID: it.ItemID, Count: it.Count,
+		Category: it.Category, SubCategory: it.SubCategory,
+		BodySlot: it.BodyPart, Enchant: it.Enchant, Price: it.Price,
 	}
-	return l
 }
 
 // BuyRow is one row of a purchase: an item template and how many.

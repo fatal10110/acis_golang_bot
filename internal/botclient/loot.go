@@ -173,6 +173,9 @@ type lootQueue struct {
 	ground map[int32]time.Time
 	// claimed is the item the bot holds a GroundClaims claim on, 0 for none.
 	claimed int32
+	// passed are the items given up for another bot's claim (passOver), by
+	// object id, each true for a drop of a creature the bot fought (own).
+	passed map[int32]bool
 	// own are the queued drops of creatures the bot fought (lootEvent), as
 	// against the ground items groundScan queues.
 	own map[int32]bool
@@ -209,7 +212,7 @@ func (l *lootQueue) next(ground map[int32]GroundItem, timeout time.Duration, now
 	return 0
 }
 
-// skip gives up the item at the head of the queue: no walk reaches it.
+// skip takes the item at the head of the queue out of it.
 func (l *lootQueue) skip() {
 	if len(l.items) > 0 {
 		delete(l.own, l.items[0])
@@ -282,6 +285,7 @@ func (b *Brain) lootEvent(ev Event, now time.Time) {
 	case TeleportToLocation:
 		if e.ObjectID == self && !e.Fast {
 			clear(b.loot.ground)
+			clear(b.loot.passed)
 		}
 	case DropItem:
 		if !b.lootable(e, now) {
@@ -506,10 +510,59 @@ func (b *Brain) lootQueued(now time.Time) bool {
 	return b.nextLoot(now) != 0
 }
 
+// passOver gives up the item at the head of the queue for another bot's
+// claim on it: requeuePassed queues it again once that claim ends.
+func (b *Brain) passOver(id int32) {
+	l := &b.loot
+	if l.passed == nil {
+		l.passed = make(map[int32]bool)
+	}
+	l.passed[id] = l.own[id]
+	l.skip()
+}
+
+// requeuePassed queues again, in object id order, the items passed over
+// (passOver) on which no other bot's claim runs at now: it lapsed or was
+// given back. While one runs the item is not tried, so it comes back at most
+// once per claim that ends. One outside the loot radius waits, and one that
+// is no drop of a creature the bot fought must still be one the policy takes
+// (groundTakes). Those gone from the ground are forgotten, which bounds the
+// set by what lies in sight.
+func (b *Brain) requeuePassed(now time.Time) {
+	p, w, l := &b.persona.Loot, b.world, &b.loot
+	if len(l.passed) == 0 {
+		return
+	}
+	from, r := w.Self.Position(now), int64(p.Radius)
+	for _, id := range slices.Sorted(maps.Keys(l.passed)) {
+		it, ok := w.Ground[id]
+		if !ok {
+			delete(l.passed, id)
+			continue
+		}
+		if b.leavesLoot() || dist2(from, it.Pos) > r*r || b.cfg.Ground.heldByOther(id, w.Self.ObjectID, now) {
+			continue
+		}
+		own := l.passed[id]
+		delete(l.passed, id)
+		if slices.Contains(l.items, id) || !own && !b.groundTakes(it) {
+			continue
+		}
+		if own {
+			if l.own == nil {
+				l.own = make(map[int32]bool)
+			}
+			l.own[id] = true
+		}
+		l.items = append(l.items, id)
+	}
+}
+
 // nextLoot is the queued item to pick up at now, 0 for none: the head of
 // the queue, after the ground items due (groundScan), giving up the ones
-// too heavy to carry or with no slot for them (lootFits) and those another
-// bot of the process is after (GroundClaims). A ground item that would take
+// too heavy to carry or with no slot for them (lootFits). One another bot of
+// the process is after (GroundClaims) is passed over until that bot's claim
+// ends (passOver, requeuePassed). A ground item that would take
 // the weight the supplies still need (groundLeavesSupplies) goes back to
 // the ground record (groundSeen), so a scan after the supplies are bought
 // takes it; so does one while a loot stall pauses ground items
@@ -521,6 +574,7 @@ func (b *Brain) lootQueued(now time.Time) bool {
 func (b *Brain) nextLoot(now time.Time) int32 {
 	b.groundScan(now)
 	b.requeueKept(now)
+	b.requeuePassed(now)
 	l, self := &b.loot, b.world.Self.ObjectID
 	for {
 		id := l.next(b.world.Ground, b.persona.Loot.Timeout, now)
@@ -538,8 +592,12 @@ func (b *Brain) nextLoot(now time.Time) int32 {
 			b.groundSeen(id, now, 0)
 			continue
 		}
-		if id != 0 && (!b.keeperFits(id, now) || !b.lootFits(b.world.Ground[id]) || !b.cfg.Ground.claim(id, self, now)) {
+		if id != 0 && (!b.keeperFits(id, now) || !b.lootFits(b.world.Ground[id])) {
 			l.skip()
+			continue
+		}
+		if id != 0 && !b.cfg.Ground.claim(id, self, now) {
+			b.passOver(id)
 			continue
 		}
 		if l.claimed != id {

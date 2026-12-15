@@ -4,7 +4,7 @@ import (
 	"fmt"
 
 	gameclient "github.com/fatal10110/acis_golang/shared/network/clientpackets"
-	"github.com/fatal10110/acis_golang/shared/wire"
+	gameserver "github.com/fatal10110/acis_golang/shared/network/serverpackets"
 )
 
 // WarehouseItem is one row of a warehouse list: a carried item a deposit
@@ -40,46 +40,25 @@ func (WarehouseDepositList) IsEvent() {}
 
 func (WarehouseWithdrawList) IsEvent() {}
 
-// warehouseItemSize is the wire size of a warehouse list row.
-const warehouseItemSize = 40
+func warehouseDepositListEvent(p gameserver.WarehouseDepositList) Event {
+	return WarehouseDepositList{Type: uint16(p.Type), Adena: p.Adena, Items: rowsOf(p.Items, warehouseItemOf)}
+}
 
-// readWarehouseItem reads a list row: category, object id, template id,
-// count, subcategory, custom type 1, body slot, enchant, custom type 2, a
-// zero, the object id again, augmentation (serverpackets/warehouse.go
-// writeWarehouseItem).
-func readWarehouseItem(r *wire.Reader) WarehouseItem {
-	it := WarehouseItem{
-		Category: r.ReadUint16(), ObjectID: r.ReadInt32(), TemplateID: r.ReadInt32(),
-		Count: r.ReadInt32(), SubCategory: r.ReadUint16(), CustomType1: r.ReadUint16(),
-		BodySlot: r.ReadInt32(), Enchant: r.ReadUint16(), CustomType2: r.ReadUint16(),
+func warehouseWithdrawListEvent(p gameserver.WarehouseWithdrawList) Event {
+	return WarehouseWithdrawList{Type: uint16(p.Type), Adena: p.Adena, Items: rowsOf(p.Items, warehouseItemOf)}
+}
+
+// warehouseItemOf: the row carries the augmentation as two int32 words, low
+// then high (serverpackets.EncodeWarehouseItem); the shared decoder joins
+// them into one int32, and the event keeps the two words.
+func warehouseItemOf(it gameserver.WarehouseItem) WarehouseItem {
+	return WarehouseItem{
+		ObjectID: it.ObjectID, TemplateID: it.ItemID, Count: it.Count,
+		Category: it.Category, SubCategory: it.SubCategory,
+		CustomType1: it.CustomType1, CustomType2: it.CustomType2,
+		BodySlot: it.BodyPart, Enchant: it.Enchant,
+		Augmentation: int64(uint16(it.Augmentation)) | int64(it.Augmentation>>16)<<32,
 	}
-	r.ReadUint16()
-	r.ReadInt32()
-	it.Augmentation = r.ReadInt64()
-	return it
-}
-
-// readWarehouseList reads a list: warehouse type, adena, row count as
-// uint16, then the rows (serverpackets/warehouse.go frameWarehouseList).
-// The loop ends at the first short read.
-func readWarehouseList(r *wire.Reader) (uint16, int32, []WarehouseItem) {
-	typ, adena := r.ReadUint16(), r.ReadInt32()
-	n := int(r.ReadUint16())
-	items := make([]WarehouseItem, 0, capFor(r, n, warehouseItemSize))
-	for ; n > 0 && r.Err() == nil; n-- {
-		items = append(items, readWarehouseItem(r))
-	}
-	return typ, adena, items
-}
-
-func decodeWarehouseDepositList(r *wire.Reader) Event {
-	typ, adena, items := readWarehouseList(r)
-	return WarehouseDepositList{Type: typ, Adena: adena, Items: items}
-}
-
-func decodeWarehouseWithdrawList(r *wire.Reader) Event {
-	typ, adena, items := readWarehouseList(r)
-	return WarehouseWithdrawList{Type: typ, Adena: adena, Items: items}
 }
 
 // WarehouseRow is one row of a deposit or withdrawal request: an item

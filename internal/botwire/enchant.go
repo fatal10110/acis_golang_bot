@@ -2,7 +2,7 @@ package botwire
 
 import (
 	gameclient "github.com/fatal10110/acis_golang/shared/network/clientpackets"
-	"github.com/fatal10110/acis_golang/shared/wire"
+	gameserver "github.com/fatal10110/acis_golang/shared/network/serverpackets"
 )
 
 // ChooseInventoryItem asks the client to pick the item to enchant with the
@@ -30,14 +30,12 @@ func (ChooseInventoryItem) IsEvent() {}
 
 func (EnchantResult) IsEvent() {}
 
-// decodeChooseInventoryItem: the scroll's template id as int32.
-func decodeChooseInventoryItem(r *wire.Reader) Event {
-	return ChooseInventoryItem{ScrollItemID: r.ReadInt32()}
+func chooseInventoryItemEvent(p gameserver.ChooseInventoryItem) Event {
+	return ChooseInventoryItem{ScrollItemID: p.ItemID}
 }
 
-// decodeEnchantResult: the result code as int32.
-func decodeEnchantResult(r *wire.Reader) Event {
-	return EnchantResult{Code: EnchantCode(r.ReadInt32())}
+func enchantResultEvent(p gameserver.EnchantResult) Event {
+	return EnchantResult{Code: EnchantCode(p.Result)}
 }
 
 // EncodeRequestEnchantItem enchants the carried or worn item objectID with
