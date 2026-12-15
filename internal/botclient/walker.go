@@ -255,6 +255,10 @@ type walker struct {
 	// flight (seg.sentAt zero for none), prev the one a click-ahead in
 	// flight followed, until the click's answer.
 	next, seg, prev segment
+	// late holds the ends of the segments the watchdog gave up unanswered,
+	// oldest first, walkMaxWatchdog of them at most: an answer to one may
+	// still be on its way (walker.lateAnswer). It outlives a reset.
+	late []Point
 	// floor is the standstill the last segment arrived at, on its floor:
 	// the server's answer carries the click's height plus the collision
 	// height (network/movement.go moveLivePlayer).
@@ -582,6 +586,10 @@ func (w *walker) segmentDone(now, end time.Time) bool {
 	switch {
 	case !seg.answered && now.Sub(seg.sentAt) >= walkAnswerWait,
 		seg.answered && now.After(seg.deadline):
+		if !seg.answered {
+			w.late = append(w.late, seg.to)
+			w.late = w.late[max(len(w.late)-walkMaxWatchdog, 0):]
+		}
 		w.seg, w.route = segment{}, nil
 		if w.watchdog++; w.watchdog >= walkMaxWatchdog {
 			w.unreachable(reasonWatchdog)
@@ -597,6 +605,29 @@ func (w *walker) segmentDone(now, end time.Time) bool {
 		w.route = w.route[1:]
 	}
 	return true
+}
+
+// lateAnswer reports whether the bot's move toward dest, one that is no
+// blocked correction, is the late answer of a segment the watchdog gave up
+// unanswered rather than the answer of the segment in flight. The server
+// takes the bot's clicks in the order it receives them
+// (network/movement.go startLiveMove) and the move carries no click's
+// number, so such an answer reaches the bot ahead of the one in flight; it
+// does when the bot's process stalls past walkAnswerWait (#1274). A dest the
+// segment in flight clicked is its own answer. Any other move means the
+// server is past the given-up clicks: they are forgotten.
+func (w *walker) lateAnswer(dest Point) bool {
+	inFlight := !w.seg.sentAt.IsZero() && !w.seg.answered
+	if !inFlight || horizontal2(dest, w.seg.to) > walkSlop*walkSlop {
+		for i, to := range w.late {
+			if horizontal2(dest, to) <= walkSlop*walkSlop {
+				w.late = w.late[i+1:]
+				return inFlight
+			}
+		}
+	}
+	w.late = nil
+	return false
 }
 
 // planWalk plans the route from pos, the bot standing there, to the walk's
@@ -1139,6 +1170,9 @@ func (w *walker) sent(a Action, now time.Time) {
 // goes somewhere holds the walker as a desync does (walker.held). ActionFailed is no
 // navigation signal.
 //
+// A move toward the end of a segment the watchdog gave up unanswered,
+// ahead of the one in flight, is that segment's late answer (walker.lateAnswer).
+//
 // While a click-ahead is unanswered, a blocked correction or StopMove is the
 // previous segment's (Brain.staleStop), and the click's answer is checked
 // against its fan (Brain.aheadAnswered). A blocked correction at the end of
@@ -1158,6 +1192,13 @@ func (b *Brain) observeWalk(ev Event, now time.Time) {
 		}
 		still := e.Origin.X == e.Dest.X && e.Origin.Y == e.Dest.Y
 		seg := &w.seg
+		if !still && w.lateAnswer(e.Dest) {
+			// Apply moves the bot as the server does; the segment in flight
+			// waits for its own answer.
+			b.log.Info("nav late answer", "to", logPoint(seg.to),
+				"server_origin", logPoint(e.Origin), "server_dest", logPoint(e.Dest))
+			return
+		}
 		switch {
 		case seg.ahead && !seg.answered && still:
 			b.staleStop(e.Dest)
@@ -1234,6 +1275,7 @@ func (b *Brain) observeWalk(ev Event, now time.Time) {
 				b.escape.landed(now)
 			}
 			w.seg, w.route, w.escaping, w.held = segment{}, nil, false, false
+			w.late = nil
 			w.escapeRefused, w.scrollAt, w.pinned.walks = false, time.Time{}, 0
 			w.dest = Point{}
 		}
