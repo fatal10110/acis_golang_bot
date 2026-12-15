@@ -10,8 +10,9 @@ import (
 )
 
 // TestDrySpots drops the spots whose centre snaps to a wet cell and that have
-// no territory to farm from the shore (#275), and keeps the rest in order: a spot on the shore, one past the lake, one whose
-// centre has no geodata. Without navigation or water none is dropped.
+// no territory to farm from the shore (#275), and keeps the rest in order: a
+// spot on the shore, one past the lake, one whose centre has no geodata.
+// Without navigation or water none is dropped.
 func TestDrySpots(t *testing.T) {
 	n, err := buildTestNavWater(geotest.Scenes(), navWindow(0, 0, 1, 0), nav.NewWater([]nav.WaterBox{swimLake}))
 	if err != nil {

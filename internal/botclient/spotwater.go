@@ -35,7 +35,9 @@ func (n *Nav) DrySpots(spots []datapack.Spot) (kept []datapack.Spot, dropped, sh
 	if n == nil || n.Water == nil {
 		return spots, 0, 0
 	}
-	p := nav.Planner{Engine: n.Engine, Water: n.Water}
+	// The claim's snapSpot judges walkable cells at the bot's height
+	// (walker.go plan); the shore test must judge them the same way.
+	p := nav.Planner{Engine: n.Engine, Water: n.Water, CollisionHeight: defaultCollisionHeight}
 	kept = make([]datapack.Spot, 0, len(spots))
 	for i := range spots {
 		sp := &spots[i]
