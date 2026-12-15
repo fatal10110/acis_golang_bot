@@ -1449,12 +1449,16 @@ unreachable (with a reason).
     | 09dcc86, 12-14 20:22 to 22:35 | 0.148 % | 44,587 | 44 ms |
     | 09dcc86, 22:35 to 04:31 | 0.043 % | 248 | 26 ms |
 
-    In the `nav desync` lines the excess is the answers whose origin is the segment's start: about
-    177 an hour from 09dcc86's start to 22:05 and 18 an hour after, and about 237 an hour in
-    9b4abd0 after 08:35 against 21 before. They cluster within single seconds, and some answer a
-    click of a few units with a move of hundreds. That fits answers to earlier clicks, read after a
-    stall; the lines do not carry enough to tell each one's click. What kept the bot's PC busy in
-    those hours is not known (#1287).
+    In the `nav desync` lines most of the excess, about 70 %, is answers whose origin is the
+    segment's start: about 177 an hour from 09dcc86's start to 22:05 and 18 an hour after, and about
+    237 an hour in 9b4abd0 after 08:35 against 21 before. Among them, an answer toward the end of an
+    earlier desynced segment of the same bot, at most 60 s before, shows 7 times in 9b4abd0 after
+    08:35 and 6 times in 09dcc86 before 22:05, and never in aae2684 or in the two quiet windows:
+    a click's answer read late. Some also answer a click of a few units with a move of hundreds.
+    Answers with a far origin rose in the same hours (134 against 42 an hour, and 116 against 63)
+    and were not examined. A line does not say which click its answer belongs to, so how many of
+    them the rule above removes is not measured. What kept the bot's PC busy in those hours is not
+    known (#1287).
   - **Answers around a click-ahead.** The connection keeps the server's order, so what the server
     sent about the previous segment before it took the click arrives before the click's answer,
     and that answer always moves (a direct click toward the next waypoint):

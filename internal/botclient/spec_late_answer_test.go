@@ -61,6 +61,8 @@ func TestSpecLateAnswerOfAGivenUpSegment(t *testing.T) {
 			cfg := specConfig()
 			cfg.Nav, cfg.Metrics = botclient.FixtureNav(t), reg.NewBot()
 			s := newSpec(t, cfg)
+			// inPartyBehindLeader, spelled out: it takes no configuration, and
+			// this spec counts on cfg.Metrics.
 			s.enter(me(0, 20, 0), leader)
 			s.feed(botclient.AskJoinParty{Requester: leaderName})
 			s.want(10*time.Second, "prompt", botwire.ClientRequestAnswerJoinParty{Accept: true})
@@ -69,7 +71,9 @@ func TestSpecLateAnswerOfAGivenUpSegment(t *testing.T) {
 			first := walkSent(s, 10*time.Second)
 
 			// The leader walks on, and the bot notices while its click is
-			// unanswered. Then nothing is read for longer than a segment's
+			// unanswered: the status of its own wakes a decision, which arms
+			// the re-path (without one the second click heads for the old
+			// slot). Then nothing is read for longer than a segment's
 			// answer wait, and the timer comes first.
 			s.feed(botclient.MoveToLocation{ObjectID: leaderID, Origin: botclient.Point{X: 900}, Dest: botclient.Point{X: 1500}}, vitals(100, 100))
 			if frames := s.framesFor(time.Second); len(frames) != 0 {
