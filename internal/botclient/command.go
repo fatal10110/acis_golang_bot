@@ -337,6 +337,7 @@ func (b *Brain) ruleStay(now time.Time) (Action, bool) {
 	if !b.orders.stay {
 		return Action{}, false
 	}
+	b.stayLeavesMateDrops(now)
 	if s := &b.world.Self; s.Moving(now) {
 		at := s.Position(now)
 		return moveAction(at, at), true
