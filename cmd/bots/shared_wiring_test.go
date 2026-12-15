@@ -16,8 +16,8 @@ import (
 
 // lakeDatapack writes the spots datapack (TestLoadSpots) whose one farming
 // spot lies in the lake writeWaterZones writes, with the corridor's
-// doors.xml, next to the fixture region's geodata, packs it and builds its
-// nav cache, and returns the datapack directory and the geodata flags over
+// doors.xml and an html directory beside it (requireHTML), next to the
+// fixture region's geodata, packs it and builds its nav cache, and returns the datapack directory and the geodata flags over
 // them.
 func lakeDatapack(t *testing.T) (string, geoOptions) {
 	t.Helper()
@@ -34,6 +34,7 @@ func lakeDatapack(t *testing.T) (string, geoOptions) {
 		t.Fatal(err)
 	}
 	writeWaterZones(t, xml)
+	writeHTML(t, dir)
 	x, y := geotest.CellWorldX(100), geotest.CellWorldY(100)
 	lakeSpawnlist := fmt.Sprintf(`<?xml version="1.0" encoding="utf-8"?>
 <list>

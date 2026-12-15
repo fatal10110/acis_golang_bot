@@ -78,7 +78,7 @@ func TestGeoOpenFails(t *testing.T) {
 // testGeoArgs builds, under a test directory, the synthetic geodata and nav
 // caches of the geotest scenes as `bots geopack` and `bots navbuild` write
 // them, next to a copy of the datapack fixture holding the scenes'
-// doors.xml, and returns the flags a walking preset runs with over them.
+// doors.xml and an html directory beside it (requireHTML), and returns the flags a walking preset runs with over them.
 func testGeoArgs(t *testing.T) []string {
 	t.Helper()
 	dir := t.TempDir()
@@ -96,6 +96,7 @@ func testGeoArgs(t *testing.T) []string {
 	if err := os.WriteFile(filepath.Join(xml, "doors.xml"), []byte(corridorDoorXML()), 0o600); err != nil {
 		t.Fatal(err)
 	}
+	writeHTML(t, dir)
 	cache, navCache := filepath.Join(dir, "geodata.cache"), filepath.Join(dir, "nav.cache")
 	var stdout, stderr bytes.Buffer
 	if code := run(context.Background(), []string{"geopack", "-geodata", dir, "-geoengine", props, "-out", cache}, &stdout, &stderr); code != 0 {

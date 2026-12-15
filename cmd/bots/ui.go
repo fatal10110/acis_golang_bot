@@ -106,7 +106,7 @@ func parseUIFlags(args []string, stderr io.Writer) (uiOptions, error) {
 	addGMFlags(fs, &o.gm)
 	addStoreFlags(fs, &o.store)
 	addGeoFlags(fs, &o.geo)
-	fs.StringVar(&o.datapack, "datapack", "", "server datapack XML directory (aCis_datapack/data/xml); the presets town and merchant and farming need it")
+	fs.StringVar(&o.datapack, "datapack", "", "server datapack XML directory (aCis_datapack/data/xml), with the server's dialog pages (data/html) in an html directory beside it; the presets town and merchant and farming need it")
 	fs.Float64Var(&o.spawnMultiplier, "spawn-multiplier", 1, "the server's SpawnMultiplier (npcs.properties), which scales how many bots a farming spot takes")
 	addSpawnEventsFlag(fs, &o.spawnEvents)
 	addServitorLinesFlag(fs, &o.servitorLines)

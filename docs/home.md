@@ -98,7 +98,17 @@ Keep a local copy of the server's datapack XML, which the bots pick farming spot
 
 ```bash
 rsync -a HOST:PATH/aCis_datapack/data/xml/ ~/acis-datapack/xml/
+rsync -a HOST:PATH/aCis_datapack/data/html/ ~/acis-datapack/html/
 ```
+
+The `html` directory (the server's dialog pages) goes beside the `xml` directory, not inside it: the
+bots read the pages from `<datapack>/../html`, so a home-run folder holding `datapack-xml` holds
+`html` next to it. The pages say which multisell lists an NPC's dialog opens: without them no list is
+reachable and the shadow rental and the exchange errands have no source. `bots swarm` and `bots ui`
+stop at start when `-datapack` is given and that directory is missing, and the message names the
+directory it looked for. The start logs `multisell index` with the rows indexed and the gear items
+they make (`rows`, `items`, `gear_items`, `dual_gear`, `luxury_gear`): the shipped datapack makes 366
+items, 60 of them duals; a start that logs zero has no errand to run.
 
 Keep a local copy of the server's geodata and of its `geoengine.properties`, then pack the listed
 regions once into the cache the bots map read-only (docs/navigation.md, section 1). `rsync -a`
@@ -290,7 +300,7 @@ SHA256`). Flags and commands are the same as on Linux.
 
 ```
 bots ui -secret-file ~/.config/acis-bots/secret -prefix home -login <server>:2106 -max-online 10 \
-  -datapack <aCis_datapack/data/xml> [-import-prefix hz -import 20]
+  -datapack <aCis_datapack/data/xml, with data/html beside it> [-import-prefix hz -import 20]
 ```
 
 - The panel serves on `-listen` (default `127.0.0.1:8090`; a loopback IP only, any other address

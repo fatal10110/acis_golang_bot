@@ -118,7 +118,7 @@ func parseSwarmFlags(args []string, stderr io.Writer) (swarmOptions, error) {
 	addPartyFlags(fs, &o.party)
 	clanInviters := fs.String("clan-inviters", "", "comma-separated character names whose clan invitation a crafter accepts while clanless; default: any player's")
 	signsMembers := addSevenSignsFlags(fs, &o.sevenSigns)
-	fs.StringVar(&o.datapack, "datapack", "", "server datapack XML directory (aCis_datapack/data/xml) the bots pick farming spots from; default: farm nowhere")
+	fs.StringVar(&o.datapack, "datapack", "", "server datapack XML directory (aCis_datapack/data/xml) the bots pick farming spots from, with the server's dialog pages (data/html) in an html directory beside it; default: farm nowhere")
 	fs.Float64Var(&o.spawnMultiplier, "spawn-multiplier", 1, "the server's SpawnMultiplier (npcs.properties), which scales how many bots a farming spot takes")
 	addSpawnEventsFlag(fs, &o.spawnEvents)
 	addServitorLinesFlag(fs, &o.servitorLines)
@@ -444,6 +444,11 @@ func loadSpots(dir string, multiplier float64, supply botclient.SupplyConfig, n 
 	log.Info("farming spots", "spots", len(spots), "wet_dropped", wet, "makers", len(dp.Spawnlist.Makers))
 	travel := botclient.NewTravelMap(dp, supply)
 	log.Info("travel map", "gatekeepers", travel.Gatekeepers())
+	// Zero rows means the shadow rental and the exchange errands have no
+	// source (#776); requireHTML stops the start without the pages, so a
+	// zero here is a datapack whose lists no spawned NPC's page opens.
+	ms := travel.MultisellCounts()
+	log.Info("multisell index", "rows", ms.Rows, "items", ms.Items, "gear_items", ms.GearItems, "dual_gear", ms.DualGear, "luxury_gear", ms.LuxuryGear)
 	return botclient.NewSpotRegistry(spots, multiplier), travel, dp, nil
 }
 
