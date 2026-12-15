@@ -1,6 +1,7 @@
 package botwire
 
 import (
+	gameclient "github.com/fatal10110/acis_golang/shared/network/clientpackets"
 	"github.com/fatal10110/acis_golang/shared/opcode"
 	"github.com/fatal10110/acis_golang/shared/wire"
 )
@@ -166,9 +167,7 @@ func EncodeRequestPrivateStoreManageBuy() []byte {
 // The server drops a title over 29 UTF-16 units silently
 // (privatestore.MaxMessageLength).
 func EncodeSetPrivateStoreMsgBuy(title string) []byte {
-	w := wire.NewPacketWriter(opcode.GameClientSetPrivateStoreMsgBuy)
-	w.WriteString(title)
-	return w.Bytes()
+	return storeMessageFrame(gameclient.OpcodeSetPrivateStoreMsgBuy, title)
 }
 
 // EncodeSetPrivateStoreListBuy lists the rows the store buys: row count,
@@ -178,16 +177,11 @@ func EncodeSetPrivateStoreMsgBuy(title string) []byte {
 // the buy store limit (ExStorageMaxCount.BuyStore); a caller lists only
 // templates of the manage window's candidates (epic #778).
 func EncodeSetPrivateStoreListBuy(rows []BuyListRow) []byte {
-	w := wire.NewPacketWriter(opcode.GameClientSetPrivateStoreListBuy)
-	w.WriteInt32(int32(len(rows)))
-	for _, r := range rows {
-		w.WriteInt32(r.TemplateID)
-		w.WriteUint16(r.Enchant)
-		w.WriteUint16(0)
-		w.WriteInt32(r.Count)
-		w.WriteInt32(r.Price)
+	items := make([]gameclient.StoreBuyRow, len(rows))
+	for i, r := range rows {
+		items[i] = gameclient.StoreBuyRow{ItemID: r.TemplateID, Enchant: int(r.Enchant), Count: r.Count, Price: r.Price}
 	}
-	return w.Bytes()
+	return clientFrame(gameclient.EncodeSetPrivateStoreListBuy, gameclient.SetPrivateStoreListBuy{Items: items})
 }
 
 // EncodeRequestPrivateStoreQuitBuy closes the buy store, or leaves its
@@ -205,16 +199,9 @@ func EncodeRequestPrivateStoreQuitBuy() []byte {
 // the object ids and prices of the store's PrivateStoreListBuy rows (epic
 // #778).
 func EncodeRequestPrivateStoreSell(owner int32, rows []SaleRow) []byte {
-	w := wire.NewPacketWriter(opcode.GameClientRequestPrivateStoreSell)
-	w.WriteInt32(owner)
-	w.WriteInt32(int32(len(rows)))
-	for _, r := range rows {
-		w.WriteInt32(r.Object)
-		w.WriteInt32(r.TemplateID)
-		w.WriteUint16(r.Enchant)
-		w.WriteUint16(0)
-		w.WriteInt32(r.Count)
-		w.WriteInt32(r.Price)
+	items := make([]gameclient.StoreSaleRow, len(rows))
+	for i, r := range rows {
+		items[i] = gameclient.StoreSaleRow{ObjectID: r.Object, ItemID: r.TemplateID, Enchant: int(r.Enchant), Count: r.Count, Price: r.Price}
 	}
-	return w.Bytes()
+	return clientFrame(gameclient.EncodeRequestPrivateStoreSell, gameclient.RequestPrivateStoreSell{StoreID: owner, Items: items})
 }

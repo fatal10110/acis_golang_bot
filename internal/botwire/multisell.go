@@ -1,7 +1,7 @@
 package botwire
 
 import (
-	"github.com/fatal10110/acis_golang/shared/opcode"
+	gameclient "github.com/fatal10110/acis_golang/shared/network/clientpackets"
 	"github.com/fatal10110/acis_golang/shared/wire"
 )
 
@@ -106,9 +106,5 @@ func MultiSellListID(name string) int32 {
 // multisell list listID the server last showed: list id, entry id and
 // amount (clientpackets/multisell.go).
 func EncodeMultiSellChoose(listID, entryID, amount int32) []byte {
-	w := wire.NewPacketWriter(opcode.GameClientMultiSellChoose)
-	w.WriteInt32(listID)
-	w.WriteInt32(entryID)
-	w.WriteInt32(amount)
-	return w.Bytes()
+	return clientFrame(gameclient.EncodeMultiSellChoose, gameclient.MultiSellChoose{ListID: listID, EntryID: entryID, Amount: amount})
 }

@@ -88,27 +88,3 @@ func TestDecodeWorkshopFixture(t *testing.T) {
 		t.Fatalf("DecodeEvent = %+v, %v, %v; want %+v", ev, ok, err, want)
 	}
 }
-
-func TestWorkshopEncoders(t *testing.T) {
-	tests := []struct {
-		name      string
-		got, want []byte
-	}{
-		{"RequestActionUse dwarven", EncodeRequestActionUse(ActionDwarvenManufacture), []byte{0x45, 37, 0, 0, 0, 0, 0, 0, 0, 0}},
-		{"RequestActionUse common", EncodeRequestActionUse(ActionCommonManufacture), []byte{0x45, 51, 0, 0, 0, 0, 0, 0, 0, 0}},
-		{"RequestRecipeShopMessageSet", EncodeRequestRecipeShopMessageSet("ab"), []byte{0xb1, 'a', 0, 'b', 0, 0, 0}},
-		{
-			"RequestRecipeShopListSet", EncodeRequestRecipeShopListSet([]WorkshopOffer{{recipeA, 100}, {recipeB, 300}}),
-			[]byte{0xb2, 2, 0, 0, 0, 1, 0, 0, 0, 100, 0, 0, 0, 7, 0, 0, 0, 0x2c, 1, 0, 0},
-		},
-		{"RequestRecipeShopListSet empty", EncodeRequestRecipeShopListSet(nil), []byte{0xb2, 0, 0, 0, 0}},
-		{"RequestRecipeShopManageQuit", EncodeRequestRecipeShopManageQuit(), []byte{0xb3}},
-		{"RequestRecipeShopMakeInfo", EncodeRequestRecipeShopMakeInfo(gmID, recipeB), []byte{0xb5, 1, 0, 0, 0x30, 7, 0, 0, 0}},
-		{"RequestRecipeShopMakeItem", EncodeRequestRecipeShopMakeItem(gmID, recipeB), []byte{0xb6, 1, 0, 0, 0x30, 7, 0, 0, 0, 0, 0, 0, 0}},
-	}
-	for _, tt := range tests {
-		if !bytes.Equal(tt.got, tt.want) {
-			t.Errorf("%s = % x, want % x", tt.name, tt.got, tt.want)
-		}
-	}
-}

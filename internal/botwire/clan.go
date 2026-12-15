@@ -1,7 +1,7 @@
 package botwire
 
 import (
-	"github.com/fatal10110/acis_golang/shared/opcode"
+	gameclient "github.com/fatal10110/acis_golang/shared/network/clientpackets"
 	"github.com/fatal10110/acis_golang/shared/wire"
 )
 
@@ -65,17 +65,12 @@ func decodePledgeShowMemberListAll(r *wire.Reader) Event {
 // EncodeRequestAnswerJoinPledge answers the pending clan invitation: 1
 // accepts, 0 declines (clientpackets/pledge.go, any non-zero accepts).
 func EncodeRequestAnswerJoinPledge(accept bool) []byte {
-	w := wire.NewPacketWriter(opcode.GameClientRequestAnswerJoinPledge)
-	w.WriteInt32(wire.BoolInt32(accept))
-	return w.Bytes()
+	return clientFrame(gameclient.EncodeRequestAnswerJoinPledge, gameclient.RequestAnswerJoinPledge{Answer: wire.BoolInt32(accept)})
 }
 
 // EncodeRequestJoinPledge invites the player whose object id is target
 // into the sender's clan, sub-unit pledgeType (0 the main clan)
 // (clientpackets/pledge.go).
 func EncodeRequestJoinPledge(target, pledgeType int32) []byte {
-	w := wire.NewPacketWriter(opcode.GameClientRequestJoinPledge)
-	w.WriteInt32(target)
-	w.WriteInt32(pledgeType)
-	return w.Bytes()
+	return clientFrame(gameclient.EncodeRequestJoinPledge, gameclient.RequestJoinPledge{TargetID: target, PledgeType: pledgeType})
 }

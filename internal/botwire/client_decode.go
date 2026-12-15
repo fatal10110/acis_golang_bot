@@ -1,19 +1,23 @@
 package botwire
 
 import (
+	"bytes"
 	"fmt"
+	"math"
 
+	gameclient "github.com/fatal10110/acis_golang/shared/network/clientpackets"
 	"github.com/fatal10110/acis_golang/shared/opcode"
 	"github.com/fatal10110/acis_golang/shared/wire"
 )
 
 // The client packets read back, each the inverse of the encoder named on it:
 // the brain specs assert the frames a brain wrote by opcode and fields
-// (docs/composition.md section 1, BT2), so every wire layout keeps one
-// owner. Every field on the wire is kept, the ones the encoders hold
+// (docs/composition.md section 1, BT2). The shared module's decoders read
+// the fields, so every wire layout keeps one owner. What is here is the
+// routing by opcode, which the module has none of, and the specs' view of
+// each packet: every field on the wire is kept, the ones the encoders hold
 // constant too. The set is what the specs read; a spec set that reads
-// another packet adds its decoder. The server's shared client-packet
-// decoders replace these (fatal10110/acis_golang#5657).
+// another packet adds its view.
 
 // ClientPacket is a client packet DecodeClientPacket read.
 type ClientPacket interface{ IsClientPacket() }
@@ -220,113 +224,225 @@ type ClientRequestRecipeItemMakeSelf struct{ RecipeID int32 }
 // the whole frame: a short one, one with bytes left over and an opcode with
 // no decoder are errors.
 func DecodeClientPacket(frame []byte) (ClientPacket, error) {
-	r := wire.NewReader(frame)
-	op := r.ReadUint8()
-	if r.Err() != nil {
-		return nil, fmt.Errorf("decode client packet: empty frame: %w", r.Err())
+	if len(frame) == 0 {
+		return nil, fmt.Errorf("decode client packet: empty frame")
 	}
-	p := readClientPacket(r, op)
-	switch {
-	case p == nil:
+	p, err := readClientPacket(frame)
+	if err != nil {
+		return nil, fmt.Errorf("decode client packet % x: %w", frame[:min(len(frame), 3)], err)
+	}
+	if p == nil {
 		return nil, fmt.Errorf("decode client packet: no decoder for % x", frame[:min(len(frame), 3)])
-	case r.Err() != nil:
-		return nil, fmt.Errorf("decode client packet %#02x: %w", op, r.Err())
-	case r.Remaining() != 0:
-		return nil, fmt.Errorf("decode client packet %#02x: %d bytes left over", op, r.Remaining())
 	}
 	return p, nil
 }
 
-// readClientPacket reads the fields of packet op, nil when no decoder reads
-// it.
-func readClientPacket(r *wire.Reader, op byte) ClientPacket {
-	switch op {
+// readClientPacket reads the packet of frame, nil when no decoder reads it.
+func readClientPacket(frame []byte) (ClientPacket, error) {
+	switch op := frame[0]; op {
 	case opcode.GameClientMoveBackwardToLocation:
-		return ClientMoveBackwardToLocation{To: readPoint(r), Origin: readPoint(r), Movement: r.ReadInt32()}
+		return exact(frame, decodeMove, gameclient.EncodeMoveBackwardToLocation, func(r gameclient.MoveBackwardToLocation) ClientPacket {
+			return ClientMoveBackwardToLocation{
+				To:       Point{X: r.TargetX, Y: r.TargetY, Z: r.TargetZ},
+				Origin:   Point{X: r.OriginX, Y: r.OriginY, Z: r.OriginZ},
+				Movement: r.MoveMovement,
+			}
+		})
 	case opcode.GameClientAction:
-		return ClientAction{ObjectID: r.ReadInt32(), Origin: readPoint(r), Shift: r.ReadUint8() != 0}
+		return exact(frame, gameclient.DecodeAction, gameclient.EncodeAction, func(r gameclient.Action) ClientPacket {
+			return ClientAction{ObjectID: r.ObjectID, Origin: Point{X: r.OriginX, Y: r.OriginY, Z: r.OriginZ}, Shift: r.Shift}
+		})
 	case opcode.GameClientAttackRequest:
-		return ClientAttackRequest{ObjectID: r.ReadInt32(), Origin: readPoint(r), Shift: r.ReadUint8() != 0}
+		return exact(frame, gameclient.DecodeAttackRequest, gameclient.EncodeAttackRequest, func(r gameclient.AttackRequest) ClientPacket {
+			return ClientAttackRequest{ObjectID: r.ObjectID, Origin: Point{X: r.OriginX, Y: r.OriginY, Z: r.OriginZ}, Shift: r.Shift}
+		})
 	case opcode.GameClientRequestMagicSkillUse:
-		return ClientRequestMagicSkillUse{SkillID: r.ReadInt32(), Ctrl: r.ReadInt32() != 0, Shift: r.ReadUint8() != 0}
+		return exact(frame, gameclient.DecodeRequestMagicSkillUse, gameclient.EncodeRequestMagicSkillUse, func(r gameclient.RequestMagicSkillUse) ClientPacket {
+			return ClientRequestMagicSkillUse{SkillID: r.SkillID, Ctrl: r.CtrlPressed, Shift: r.ShiftPressed}
+		})
 	case opcode.GameClientRequestActionUse:
-		return ClientRequestActionUse{ID: r.ReadInt32(), Ctrl: r.ReadInt32() != 0, Shift: r.ReadUint8() != 0}
+		return exact(frame, gameclient.DecodeRequestActionUse, gameclient.EncodeRequestActionUse, func(r gameclient.RequestActionUse) ClientPacket {
+			return ClientRequestActionUse{ID: r.ActionID, Ctrl: r.CtrlPressed, Shift: r.ShiftPressed}
+		})
 	case opcode.GameClientRequestSocialAction:
-		return ClientRequestSocialAction{ID: r.ReadInt32()}
+		return exact(frame, gameclient.DecodeRequestSocialAction, gameclient.EncodeRequestSocialAction, func(r gameclient.RequestSocialAction) ClientPacket {
+			return ClientRequestSocialAction{ID: r.ActionID}
+		})
 	case opcode.GameClientSay2:
-		p := ClientSay2{Text: r.ReadString(), Channel: r.ReadInt32()}
-		if p.Channel == ChatTell {
-			p.Target = r.ReadString()
-		}
-		return p
+		return exact(frame, gameclient.DecodeSay2, gameclient.EncodeSay2, func(r gameclient.Say2) ClientPacket {
+			return ClientSay2{Text: r.Text, Channel: r.Type, Target: r.Target}
+		})
 	case opcode.GameClientValidatePosition:
-		return ClientValidatePosition{Pos: readPoint(r), Heading: r.ReadInt32(), BoatID: r.ReadInt32()}
+		return exact(frame, gameclient.DecodeValidatePosition, gameclient.EncodeValidatePosition, func(r gameclient.ValidatePosition) ClientPacket {
+			return ClientValidatePosition{Pos: Point{X: r.X, Y: r.Y, Z: r.Z}, Heading: r.Heading, BoatID: r.BoatID}
+		})
 	case opcode.GameClientAppearing:
-		return ClientAppearing{}
+		return exact(frame, gameclient.DecodeAppearing, gameclient.EncodeAppearing, func(gameclient.Appearing) ClientPacket {
+			return ClientAppearing{}
+		})
 	case opcode.GameClientRequestRestartPoint:
-		return ClientRequestRestartPoint{Kind: r.ReadInt32()}
+		return exact(frame, gameclient.DecodeRequestRestartPoint, gameclient.EncodeRequestRestartPoint, func(r gameclient.RequestRestartPoint) ClientPacket {
+			return ClientRequestRestartPoint{Kind: r.RequestType}
+		})
 	case opcode.GameClientLogout:
-		return ClientLogout{}
+		return opcodeOnly(frame, ClientLogout{})
 	case opcode.GameClientUseItem:
-		return ClientUseItem{ObjectID: r.ReadInt32(), Ctrl: r.ReadInt32() != 0}
+		return exact(frame, gameclient.DecodeUseItem, gameclient.EncodeUseItem, func(r gameclient.UseItem) ClientPacket {
+			return ClientUseItem{ObjectID: r.ObjectID, Ctrl: r.CtrlPressed}
+		})
 	case opcode.GameClientExtended:
-		switch r.ReadUint16() {
-		case opcode.GameClientRequestAutoSoulShot:
-			return ClientRequestAutoSoulShot{TemplateID: r.ReadInt32(), Enable: r.ReadInt32() != 0}
-		case opcode.GameClientAnswerJoinPartyRoom:
-			return ClientAnswerJoinPartyRoom{Accept: r.ReadInt32() != 0}
-		}
-		return nil
+		return readExtendedClientPacket(frame)
 	case opcode.GameClientRequestItemList:
-		return ClientRequestItemList{}
+		return opcodeOnly(frame, ClientRequestItemList{})
 	case opcode.GameClientRequestDropItem:
-		return ClientRequestDropItem{ObjectID: r.ReadInt32(), Count: r.ReadInt32(), Pos: readPoint(r)}
+		return exact(frame, gameclient.DecodeRequestDropItem, gameclient.EncodeRequestDropItem, func(r gameclient.RequestDropItem) ClientPacket {
+			return ClientRequestDropItem{ObjectID: r.ObjectID, Count: r.Count, Pos: Point{X: r.X, Y: r.Y, Z: r.Z}}
+		})
 	case opcode.GameClientRequestTargetCancel:
-		return ClientRequestTargetCancel{Unselect: r.ReadUint16()}
+		return exact(frame, gameclient.DecodeRequestTargetCancel, gameclient.EncodeRequestTargetCancel, func(r gameclient.RequestTargetCancel) ClientPacket {
+			return ClientRequestTargetCancel{Unselect: r.Unselect}
+		})
 	case opcode.GameClientRequestBypassToServer:
-		return ClientRequestBypassToServer{Command: r.ReadString()}
+		return exact(frame, gameclient.DecodeRequestBypassToServer, gameclient.EncodeRequestBypassToServer, func(r gameclient.RequestBypassToServer) ClientPacket {
+			return ClientRequestBypassToServer{Command: r.Command}
+		})
 	case opcode.GameClientDlgAnswer:
-		return ClientDlgAnswer{MessageID: r.ReadInt32(), Accept: r.ReadInt32() != 0, RequesterID: r.ReadInt32()}
+		return exact(frame, gameclient.DecodeDlgAnswer, gameclient.EncodeDlgAnswer, func(r gameclient.DlgAnswer) ClientPacket {
+			return ClientDlgAnswer{MessageID: r.MessageID, Accept: r.Answer != 0, RequesterID: r.RequesterID}
+		})
 	case opcode.GameClientRequestJoinParty:
-		return ClientRequestJoinParty{Target: r.ReadString(), Loot: r.ReadInt32()}
+		return exact(frame, gameclient.DecodeRequestJoinParty, gameclient.EncodeRequestJoinParty, func(r gameclient.RequestJoinParty) ClientPacket {
+			return ClientRequestJoinParty{Target: r.Target, Loot: r.LootRule}
+		})
 	case opcode.GameClientRequestAnswerJoinParty:
-		return ClientRequestAnswerJoinParty{Accept: r.ReadInt32() != 0}
+		return exact(frame, gameclient.DecodeRequestAnswerJoinParty, gameclient.EncodeRequestAnswerJoinParty, func(r gameclient.Response) ClientPacket {
+			return ClientRequestAnswerJoinParty{Accept: r.Response != 0}
+		})
 	case opcode.GameClientAnswerTradeRequest:
-		return ClientAnswerTradeRequest{Accept: r.ReadInt32() != 0}
+		return exact(frame, gameclient.DecodeAnswerTradeRequest, gameclient.EncodeAnswerTradeRequest, func(r gameclient.AnswerTradeRequest) ClientPacket {
+			return ClientAnswerTradeRequest{Accept: r.Response != 0}
+		})
 	case opcode.GameClientTradeRequest:
-		return ClientTradeRequest{ObjectID: r.ReadInt32()}
+		return exact(frame, gameclient.DecodeTradeRequest, gameclient.EncodeTradeRequest, func(r gameclient.TradeRequest) ClientPacket {
+			return ClientTradeRequest{ObjectID: r.ObjectID}
+		})
 	case opcode.GameClientAddTradeItem:
-		return ClientAddTradeItem{TradeID: r.ReadInt32(), ObjectID: r.ReadInt32(), Count: r.ReadInt32()}
+		return exact(frame, gameclient.DecodeAddTradeItem, gameclient.EncodeAddTradeItem, func(r gameclient.AddTradeItem) ClientPacket {
+			return ClientAddTradeItem{TradeID: r.TradeID, ObjectID: r.ObjectID, Count: r.Count}
+		})
 	case opcode.GameClientTradeDone:
-		return ClientTradeDone{Confirm: r.ReadInt32() != 0}
+		return exact(frame, gameclient.DecodeTradeDone, gameclient.EncodeTradeDone, func(r gameclient.TradeDone) ClientPacket {
+			return ClientTradeDone{Confirm: r.Response != 0}
+		})
 	case opcode.GameClientRequestUserCommand:
-		return ClientRequestUserCommand{ID: r.ReadInt32()}
+		return exact(frame, gameclient.DecodeRequestUserCommand, gameclient.EncodeRequestUserCommand, func(r gameclient.RequestUserCommand) ClientPacket {
+			return ClientRequestUserCommand{ID: r.CommandID}
+		})
 	case opcode.GameClientRequestWithdrawParty:
-		return ClientRequestWithdrawParty{}
+		return opcodeOnly(frame, ClientRequestWithdrawParty{})
 	case opcode.GameClientRequestAnswerJoinPledge:
-		return ClientRequestAnswerJoinPledge{Accept: r.ReadInt32() != 0}
-	case opcode.GameClientRequestAcquireSkillInfo, opcode.GameClientRequestAcquireSkill:
-		return ClientSkillRequest{Op: op, ID: r.ReadInt32(), Level: r.ReadInt32(), Type: r.ReadInt32()}
+		return exact(frame, gameclient.DecodeRequestAnswerJoinPledge, gameclient.EncodeRequestAnswerJoinPledge, func(r gameclient.RequestAnswerJoinPledge) ClientPacket {
+			return ClientRequestAnswerJoinPledge{Accept: r.Answer != 0}
+		})
+	case opcode.GameClientRequestAcquireSkillInfo:
+		return exact(frame, gameclient.DecodeRequestAcquireSkillInfo, gameclient.EncodeRequestAcquireSkillInfo, func(r gameclient.RequestAcquireSkillInfo) ClientPacket {
+			return ClientSkillRequest{Op: op, ID: r.SkillID, Level: r.Level, Type: r.SkillType}
+		})
+	case opcode.GameClientRequestAcquireSkill:
+		return exact(frame, gameclient.DecodeRequestAcquireSkill, gameclient.EncodeRequestAcquireSkill, func(r gameclient.RequestAcquireSkill) ClientPacket {
+			return ClientSkillRequest{Op: op, ID: r.SkillID, Level: r.Level, Type: r.SkillType}
+		})
 	case opcode.GameClientRequestBuyItem:
-		p := ClientRequestBuyItem{ListID: r.ReadInt32()}
-		for n := r.ReadInt32(); n != 0 && r.Err() == nil; n-- {
-			p.Rows = append(p.Rows, BuyRow{Item: r.ReadInt32(), Count: r.ReadInt32()})
-		}
-		return p
+		return exact(frame, uncapped(gameclient.DecodeRequestBuyItem), gameclient.EncodeRequestBuyItem, func(r gameclient.RequestBuyItem) ClientPacket {
+			p := ClientRequestBuyItem{ListID: r.ListID}
+			for _, row := range r.Items {
+				p.Rows = append(p.Rows, BuyRow{Item: row.ItemID, Count: row.Count})
+			}
+			return p
+		})
 	case opcode.GameClientRequestSellItem:
-		p := ClientRequestSellItem{ListID: r.ReadInt32()}
-		for n := r.ReadInt32(); n != 0 && r.Err() == nil; n-- {
-			p.Rows = append(p.Rows, SellRow{Object: r.ReadInt32(), Item: r.ReadInt32(), Count: r.ReadInt32()})
-		}
-		return p
+		return exact(frame, uncapped(gameclient.DecodeRequestSellItem), gameclient.EncodeRequestSellItem, func(r gameclient.RequestSellItem) ClientPacket {
+			p := ClientRequestSellItem{ListID: r.ListID}
+			for _, row := range r.Items {
+				p.Rows = append(p.Rows, SellRow{Object: row.ObjectID, Item: row.ItemID, Count: row.Count})
+			}
+			return p
+		})
 	case opcode.GameClientMultiSellChoose:
-		return ClientMultiSellChoose{ListID: r.ReadInt32(), EntryID: r.ReadInt32(), Amount: r.ReadInt32()}
-	case opcode.GameClientRequestSiegeAttackerList:
-		return ClientRequestSiegeAttackerList{CastleID: r.ReadInt32()}
-	case opcode.GameClientRequestSiegeDefenderList:
-		return ClientRequestSiegeDefenderList{CastleID: r.ReadInt32()}
+		return exact(frame, gameclient.DecodeMultiSellChoose, gameclient.EncodeMultiSellChoose, func(r gameclient.MultiSellChoose) ClientPacket {
+			return ClientMultiSellChoose{ListID: r.ListID, EntryID: r.EntryID, Amount: r.Amount}
+		})
+	case opcode.GameClientRequestSiegeAttackerList, opcode.GameClientRequestSiegeDefenderList:
+		write := func(w *wire.Writer, r gameclient.RequestSiegeList) { gameclient.EncodeRequestSiegeList(w, r, op) }
+		return exact(frame, gameclient.DecodeRequestSiegeList, write, func(r gameclient.RequestSiegeList) ClientPacket {
+			if op == opcode.GameClientRequestSiegeAttackerList {
+				return ClientRequestSiegeAttackerList{CastleID: r.ID}
+			}
+			return ClientRequestSiegeDefenderList{CastleID: r.ID}
+		})
 	case opcode.GameClientRequestRecipeItemMakeSelf:
-		return ClientRequestRecipeItemMakeSelf{RecipeID: r.ReadInt32()}
+		return exact(frame, gameclient.DecodeRequestRecipeItemMakeSelf, gameclient.EncodeRequestRecipeItemMakeSelf, func(r gameclient.RequestRecipeItemMakeSelf) ClientPacket {
+			return ClientRequestRecipeItemMakeSelf{RecipeID: r.RecipeID}
+		})
 	}
-	return nil
+	return nil, nil
+}
+
+// readExtendedClientPacket is readClientPacket for the two-opcode packets.
+func readExtendedClientPacket(frame []byte) (ClientPacket, error) {
+	r := wire.NewPacketReader(frame)
+	sub := r.ReadUint16()
+	if r.Err() != nil {
+		return nil, r.Err()
+	}
+	switch sub {
+	case opcode.GameClientRequestAutoSoulShot:
+		return exact(frame, gameclient.DecodeRequestAutoSoulShot, gameclient.EncodeRequestAutoSoulShot, func(r gameclient.RequestAutoSoulShot) ClientPacket {
+			return ClientRequestAutoSoulShot{TemplateID: r.ItemID, Enable: r.Type != 0}
+		})
+	case opcode.GameClientAnswerJoinPartyRoom:
+		return exact(frame, gameclient.DecodeAnswerJoinPartyRoom, gameclient.EncodeAnswerJoinPartyRoom, func(r gameclient.Response) ClientPacket {
+			return ClientAnswerJoinPartyRoom{Accept: r.Response != 0}
+		})
+	}
+	return nil, nil
+}
+
+// exact is the view of the packet dec reads from frame. The shared decoders
+// take more than a client sends: bytes left over, any int for a flag. So enc
+// must write frame again from what dec read, which makes a spec see all of
+// what the brain sent.
+func exact[T any](frame []byte, dec func([]byte) (T, error), enc func(*wire.Writer, T), view func(T) ClientPacket) (ClientPacket, error) {
+	req, err := dec(frame)
+	if err != nil {
+		return nil, err
+	}
+	if again := clientFrame(enc, req); !bytes.Equal(again, frame) {
+		return nil, fmt.Errorf("frame of %d bytes, its fields write % x", len(frame), again)
+	}
+	return view(req), nil
+}
+
+// decodeMove is the shared decoder, refusing the frame with no movement
+// field: the server takes it, and it writes back as it is.
+func decodeMove(frame []byte) (gameclient.MoveBackwardToLocation, error) {
+	req, err := gameclient.DecodeMoveBackwardToLocation(frame)
+	if err == nil && req.MovementMissing {
+		err = fmt.Errorf("no movement field")
+	}
+	return req, err
+}
+
+// uncapped is dec with no cap on its rows. The server's cap is its
+// configuration's; the bot's own limits are checked elsewhere.
+func uncapped[T any](dec func([]byte, int) (T, error)) func([]byte) (T, error) {
+	return func(frame []byte) (T, error) { return dec(frame, math.MaxInt32) }
+}
+
+// opcodeOnly is p for a frame of its opcode and nothing else.
+func opcodeOnly(frame []byte, p ClientPacket) (ClientPacket, error) {
+	if len(frame) != 1 {
+		return nil, fmt.Errorf("%d bytes after the opcode", len(frame)-1)
+	}
+	return p, nil
 }

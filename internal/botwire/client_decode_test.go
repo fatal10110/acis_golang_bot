@@ -86,6 +86,9 @@ func TestDecodeClientPacketRefused(t *testing.T) {
 		"a bypass with no terminator":  {opcode.GameClientRequestBypassToServer, 'a', 0},
 		"a tell with no recipient":     {opcode.GameClientSay2, 0, 0, 2, 0, 0, 0},
 		"an extended packet cut short": {opcode.GameClientExtended},
+		"a move with no movement":      EncodeMoveBackwardToLocation(Point{}, Point{})[:25],
+		"a flag past 1":                {opcode.GameClientUseItem, 1, 0, 0, 0, 2, 0, 0, 0},
+		"a buy of no rows":             {opcode.GameClientRequestBuyItem, 1, 0, 0, 0, 0, 0, 0, 0},
 	} {
 		if got, err := DecodeClientPacket(frame); err == nil {
 			t.Errorf("%s: decoded %#v, want an error", name, got)
