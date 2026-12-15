@@ -55,7 +55,15 @@ func deathApply(t *testing.T, b *Brain, now time.Time, events ...Event) {
 	}
 }
 
+// gmAlive is gmRow with its HP up: a party member that lives to raise.
+func gmAlive() PartyMember {
+	m := gmRow
+	m.HP, m.MaxHP = 100, 100
+	return m
+}
+
 func TestRuleDeadRecover(t *testing.T) {
+	const wait = 5 * time.Minute
 	village := Die{ObjectID: selfID, Restart: RestartPoints{Village: true}}
 	offer := ConfirmDlg{MessageID: confirmResurrect, Name: "cleric"}
 	restart := botwire.EncodeRequestRestartPoint(restartVillage)
@@ -69,8 +77,8 @@ func TestRuleDeadRecover(t *testing.T) {
 	}{
 		{"offer accepted", nil, true, []Event{offer}, time.Second, botwire.EncodeDlgAnswer(confirmResurrect, true, 0)},
 		{"offer declined", func(r *RecoverPolicy) { r.AcceptResurrection = false }, false, []Event{offer}, time.Second, botwire.EncodeDlgAnswer(confirmResurrect, false, 0)},
-		{"party member waits", nil, true, nil, 2*time.Minute - time.Millisecond, nil},
-		{"party member restarts after the wait", nil, true, nil, 2 * time.Minute, restart},
+		{"party member waits", nil, true, nil, wait - time.Millisecond, nil},
+		{"party member restarts after the wait", nil, true, nil, wait, restart},
 		{"alone restarts at once", nil, false, nil, time.Second, restart},
 		{"no wait restarts at once", func(r *RecoverPolicy) { r.ResurrectWait = 0 }, true, nil, time.Second, restart},
 	}
@@ -82,7 +90,7 @@ func TestRuleDeadRecover(t *testing.T) {
 			}
 			b, _ := newTestBrain(t, p)
 			if tt.party {
-				deathApply(t, b, t0, PartySmallWindowAll{LeaderID: gmID, Members: []PartyMember{gmRow}})
+				deathApply(t, b, t0, PartySmallWindowAll{LeaderID: gmID, Members: []PartyMember{gmAlive()}})
 			}
 			deathApply(t, b, t0, append([]Event{village}, tt.events...)...)
 			name, a := b.decide(t0.Add(tt.at))
@@ -103,7 +111,7 @@ func TestDeadBotReturnsToLeader(t *testing.T) {
 	b.persona.Follow = defaultFollowPolicy()
 	leaderAt := Point{X: 6000, Y: 2000}
 	deathApply(t, b, t0,
-		PartySmallWindowAll{LeaderID: gmID, Members: []PartyMember{gmRow}},
+		PartySmallWindowAll{LeaderID: gmID, Members: []PartyMember{gmAlive()}},
 		PartyMemberPosition{Members: []PartyMemberAt{{ObjectID: gmID, Pos: leaderAt}}},
 		Die{ObjectID: selfID, Restart: RestartPoints{Village: true}},
 		ConfirmDlg{MessageID: confirmResurrect, Name: "GM"},
@@ -113,15 +121,15 @@ func TestDeadBotReturnsToLeader(t *testing.T) {
 	}
 	// The server never revived: the answer holds a restart for restartRetry,
 	// then the rest of the wait runs out.
-	if name, a := deathStep(t, b, at(2*time.Minute-time.Second)); name != "dead" || a.kind != actHold {
+	if name, a := deathStep(t, b, at(5*time.Minute-time.Second)); name != "dead" || a.kind != actHold {
 		t.Fatalf("in the wait: %q kind %d, want dead holding", name, a.kind)
 	}
-	if name, a := deathStep(t, b, at(2*time.Minute)); name != "dead" || a.kind != actRestart {
+	if name, a := deathStep(t, b, at(5*time.Minute)); name != "dead" || a.kind != actRestart {
 		t.Fatalf("after the wait: %q kind %d, want a restart", name, a.kind)
 	}
 	town := Point{X: 1000, Y: 2000}
-	deathApply(t, b, at(2*time.Minute+time.Second), Revive{ObjectID: selfID}, TeleportToLocation{ObjectID: selfID, Pos: town})
-	if err := b.wake(at(2*time.Minute + 2*time.Second)); err != nil {
+	deathApply(t, b, at(5*time.Minute+time.Second), Revive{ObjectID: selfID}, TeleportToLocation{ObjectID: selfID, Pos: town})
+	if err := b.wake(at(5*time.Minute + 2*time.Second)); err != nil {
 		t.Fatal(err)
 	}
 	if f := out.frames[len(out.frames)-1]; f[0] != opcode.GameClientAppearing {
@@ -129,7 +137,7 @@ func TestDeadBotReturnsToLeader(t *testing.T) {
 	}
 	var to Point
 	for d := 3 * time.Second; d < 10*time.Second && to == (Point{}); d += 100 * time.Millisecond {
-		if name, a := deathStep(t, b, at(2*time.Minute+d)); a.kind == actMove {
+		if name, a := deathStep(t, b, at(5*time.Minute+d)); a.kind == actMove {
 			if name != "follow" {
 				t.Fatalf("moved by %q, want follow", name)
 			}

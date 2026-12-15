@@ -880,6 +880,7 @@ func (b *Brain) handle(batch []Event, now time.Time) error {
 		case Revive:
 			if e.ObjectID == self {
 				b.restartedAt = time.Time{}
+				b.resurrectedLog(now)
 				// Back on its feet, mostly in town: it prepares before it
 				// leaves for a spot.
 				b.armPrep()
@@ -1300,10 +1301,12 @@ func (b *Brain) send(a Action, now time.Time) (bool, error) {
 	case actAppear:
 		b.appearing, b.appearedAt = false, now
 	case actRestart:
+		b.restartLog(now)
 		b.restartedAt = now
 	case actDlgAnswer:
 		// The server closes the offer with the first answer; an accepted
 		// one revives the bot at once.
+		b.offerAnswered(now)
 		b.world.Prompts.Resurrect = ResurrectOffer{}
 		b.restartedAt = now
 	case actUserCommand:

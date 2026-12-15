@@ -835,8 +835,9 @@ func (b *Brain) decide(now time.Time) (string, Action) {
 
 // ruleDead is rule 1: a dead bot answers a resurrection offer first (the
 // rule 2 prompt that only a dead bot gets), per Recover; in a party it
-// waits Recover.ResurrectWait from its death for one; then it follows its
-// death policy. A restart the server left unanswered is asked again only
+// waits Recover.ResurrectWait from its death for one, while a member of the
+// party lives to raise it and restarts at once when none does
+// (restartReason, #1277); then it follows its death policy. A restart the server left unanswered is asked again only
 // after restartRetry, which an answered offer starts as well.
 func (b *Brain) ruleDead(now time.Time) (Action, bool) {
 	w, r := b.world, &b.persona.Recover
@@ -846,7 +847,7 @@ func (b *Brain) ruleDead(now time.Time) (Action, bool) {
 	if o := w.Prompts.Resurrect; o.Open {
 		return answerResurrectAction(o, r.AcceptResurrection), true
 	}
-	if w.Party.In() && now.Sub(w.Prompts.Restart.At) < r.ResurrectWait {
+	if w.Party.In() && b.restartReason(now) == "" {
 		return Action{}, true
 	}
 	if b.persona.Death == nil {
