@@ -33,13 +33,6 @@ type socialCase struct {
 	bare bool
 }
 
-// extFrame is a frame of the extended packet sub, written by encode.
-func extFrame(encode func(*wire.Writer)) []byte {
-	var w wire.Writer
-	encode(&w)
-	return w.Bytes()
-}
-
 // socialCases are the frames of the packets the shared module reads for the
 // brain's party, social and pet windows, and the events the brain gets for
 // them, empty lists in both of their forms.
@@ -95,7 +88,7 @@ func socialCases() []socialCase {
 			want: PartySmallWindowAdd{LeaderID: gmID, Loot: 2, Member: mateRow},
 		},
 		{name: "PartySmallWindowDelete", raw: serverFrame(gameserver.EncodePartySmallWindowDelete, gameserver.PartySmallWindowDelete{ObjectID: mateID, Name: "mate"}), want: PartySmallWindowDelete{ObjectID: mateID, Name: "mate"}},
-		{name: "PartySmallWindowDeleteAll", raw: extFrame(gameserver.EncodePartySmallWindowDeleteAll), want: PartySmallWindowDeleteAll{}, bare: true},
+		{name: "PartySmallWindowDeleteAll", raw: bareFrame(gameserver.EncodePartySmallWindowDeleteAll), want: PartySmallWindowDeleteAll{}, bare: true},
 		{name: "PartySmallWindowUpdate", raw: serverFrame(gameserver.EncodePartySmallWindowUpdate, gameserver.PartySmallWindowUpdate{Member: gmVitals}), want: PartySmallWindowUpdate{Member: gmRow}},
 		{
 			name: "PartyMemberPosition",
@@ -128,7 +121,7 @@ func socialCases() []socialCase {
 			want: AcquireSkillInfo{ID: skillShield, Level: 1, Cost: 160, Type: 1, Requirements: []SkillRequirement{{Type: 99, ItemID: 1152, Count: 1}}},
 		},
 		{name: "AcquireSkillInfo no requirement", raw: serverFrame(gameserver.EncodeAcquireSkillInfo, gameserver.AcquireSkillInfo{ID: skillMight, Level: 2, SPCost: 470}), want: AcquireSkillInfo{ID: skillMight, Level: 2, Cost: 470}},
-		{name: "AcquireSkillDone", raw: extFrame(gameserver.EncodeAcquireSkillDone), want: AcquireSkillDone{}, bare: true},
+		{name: "AcquireSkillDone", raw: bareFrame(gameserver.EncodeAcquireSkillDone), want: AcquireSkillDone{}, bare: true},
 		{
 			name: "HennaEquipList",
 			raw: serverFrame(gameserver.EncodeHennaEquipList, gameserver.HennaEquipList{Adena: 50000, MaxSlots: 2, Hennas: []gameserver.HennaOffer{
@@ -190,7 +183,7 @@ func socialCases() []socialCase {
 			raw:  serverFrame(gameserver.EncodePledgeShowMemberListAll, gameserver.PledgeShowMemberListAll{ClanID: clanID, PledgeType: 100, PledgeRosterHeader: subHeader}),
 			want: PledgeShowMemberListAll{ClanID: clanID, PledgeType: 100, Name: "Guard", Leader: "Captain"},
 		},
-		{name: "PledgeShowMemberListDeleteAll", raw: extFrame(gameserver.EncodePledgeShowMemberListDeleteAll), want: PledgeShowMemberListDeleteAll{}, bare: true},
+		{name: "PledgeShowMemberListDeleteAll", raw: bareFrame(gameserver.EncodePledgeShowMemberListDeleteAll), want: PledgeShowMemberListDeleteAll{}, bare: true},
 
 		{
 			name: "PartyMatchList", raw: serverFrame(gameserver.EncodePartyMatchList, gameserver.PartyMatchList{Rooms: []gameserver.PartyRoom{room}}),
@@ -201,11 +194,11 @@ func socialCases() []socialCase {
 			name: "PartyMatchDetail", raw: serverFrame(gameserver.EncodePartyMatchDetail, gameserver.PartyMatchDetail{ID: 3, MaxMembers: 8, MinLevel: 20, MaxLevel: 40, Loot: 2, Location: 5, Title: "Cruma"}),
 			want: PartyMatchDetail{RoomID: 3, MaxMembers: 8, MinLevel: 20, MaxLevel: 40, Loot: 2, Location: 5, Title: "Cruma"},
 		},
-		{name: "ExClosePartyRoom", raw: extFrame(gameserver.EncodeExClosePartyRoom), want: ExClosePartyRoom{}, bare: true},
+		{name: "ExClosePartyRoom", raw: bareFrame(gameserver.EncodeExClosePartyRoom), want: ExClosePartyRoom{}, bare: true},
 		{name: "ExAskJoinPartyRoom", raw: serverFrame(gameserver.EncodeExAskJoinPartyRoom, gameserver.ExAskJoinPartyRoom{Requester: "GM"}), want: ExAskJoinPartyRoom{Requester: "GM"}},
 
-		{name: "ExOpenMPCC", raw: extFrame(gameserver.EncodeExOpenMPCC), want: ExOpenMPCC{}, bare: true},
-		{name: "ExCloseMPCC", raw: extFrame(gameserver.EncodeExCloseMPCC), want: ExCloseMPCC{}, bare: true},
+		{name: "ExOpenMPCC", raw: bareFrame(gameserver.EncodeExOpenMPCC), want: ExOpenMPCC{}, bare: true},
+		{name: "ExCloseMPCC", raw: bareFrame(gameserver.EncodeExCloseMPCC), want: ExCloseMPCC{}, bare: true},
 		{
 			name: "ExMPCCPartyInfoUpdate added", raw: serverFrame(gameserver.EncodeExMPCCPartyInfoUpdate, gameserver.ExMPCCPartyInfoUpdate{LeaderName: "Lead", LeaderID: 0x20000101, Members: 4, Added: true}),
 			want: ExMPCCPartyInfoUpdate{LeaderName: "Lead", LeaderID: 0x20000101, Count: 4, Added: true},
@@ -242,7 +235,7 @@ func socialCases() []socialCase {
 		},
 
 		{name: "ExOlympiadMode", raw: serverFrame(gameserver.EncodeExOlympiadMode, gameserver.ExOlympiadMode{Mode: wireconst.OlympiadModeSide2}), want: ExOlympiadMode{Mode: OlympiadModeSide2}},
-		{name: "ExOlympiadMatchEnd", raw: extFrame(gameserver.EncodeExOlympiadMatchEnd), want: ExOlympiadMatchEnd{}, bare: true},
+		{name: "ExOlympiadMatchEnd", raw: bareFrame(gameserver.EncodeExOlympiadMatchEnd), want: ExOlympiadMatchEnd{}, bare: true},
 		{
 			name: "ExOlympiadUserInfo",
 			raw:  serverFrame(gameserver.EncodeExOlympiadUserInfo, gameserver.ExOlympiadUserInfo{Side: 2, ObjectID: gmID, Name: "GM", ClassID: 90, HP: 1, MaxHP: 2, CP: 3, MaxCP: 4}),
@@ -336,8 +329,11 @@ func TestDecodeSocialEventsRefused(t *testing.T) {
 		"ExDuelEnd flag 2":                          ext(opcode.GameServerExDuelEnd, 2),
 		"ExMPCCPartyInfoUpdate flag 2":              ext(opcode.GameServerExMPCCPartyInfoUpdate, "L", 1, 2, 2),
 	} {
-		if ev, _, err := DecodeEvent(raw); err == nil {
+		ev, _, err := DecodeEvent(raw)
+		if err == nil {
 			t.Errorf("%s: decoded as %#v", name, ev)
+		} else if errors.Is(err, wire.ErrShortPacket) {
+			t.Errorf("%s: refused as a short packet, not for the stated reason: %v", name, err)
 		}
 	}
 }
