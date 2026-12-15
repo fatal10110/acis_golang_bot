@@ -12,29 +12,51 @@ import (
 	"github.com/fatal10110/acis_golang_bot/internal/datapack"
 )
 
+// sizing is the spots a class row passes, counted for a stock of potions.
+type sizing struct{ fit, own, lost, addLost, antOwn, antLost int }
+
+func (z *sizing) add(o sizing) {
+	z.fit, z.own, z.lost, z.addLost, z.antOwn, z.antLost = z.fit+o.fit, z.own+o.own, z.lost+o.lost, z.addLost+o.addLost, z.antOwn+o.antOwn, z.antLost+o.antLost
+}
+
 // TestNeighborSizingShipped sizes the neighbors of a spot against the
 // shipped datapack (#1110): for every class row, at the start and the end
 // level of its band, with the budget's reference gear (budgetCharacter), it
 // counts the spots that fit its level, those among them whose fight it
 // passes by its margin with the spot's own monsters, and those it passes no
-// longer once the neighbors join them. It logs one line per row and the
-// total per band; it skips without BOT_DATAPACK_XML and asserts nothing.
+// longer once the neighbors join them, with no potion and with a stock that
+// restores twice its HP (the neighbors count in the fights the potions are
+// shared over). It logs one line per row and the total per band, and reads
+// the Ant Nest (gludio05_1923*) apart; it skips without BOT_DATAPACK_XML and
+// asserts nothing.
 func TestNeighborSizingShipped(t *testing.T) {
 	dir := os.Getenv("BOT_DATAPACK_XML")
 	if dir == "" {
 		t.Skip("BOT_DATAPACK_XML not set")
 	}
 	d := loadBudgetData(t, dir)
-	type band struct{ rows, fit, own, lost, addLost, emptied int }
+	type band struct {
+		rows            int
+		bare, potions   sizing
+		bareEmptied, pe int
+	}
 	bands := map[string]*band{}
 	var names []string
 	policy := defaultSpotPolicy()
-	for _, end := range []bool{false, true} {
-		ids := make([]int32, 0, len(d.travel.classes))
-		for id := range d.travel.classes {
-			ids = append(ids, id)
+	ant, antNeighbors := 0, 0.0
+	for i := range d.spots {
+		if strings.HasPrefix(d.spots[i].Maker, "gludio05_1923") {
+			ant++
+			antNeighbors += d.spots[i].NeighborCount()
 		}
-		slices.Sort(ids)
+	}
+	t.Logf("Ant Nest: %d spots, %.1f neighbors a spot on average", ant, antNeighbors/float64(max(1, ant)))
+	ids := make([]int32, 0, len(d.travel.classes))
+	for id := range d.travel.classes {
+		ids = append(ids, id)
+	}
+	slices.Sort(ids)
+	for _, end := range []bool{false, true} {
 		for _, id := range ids {
 			start, last, ok := rowSpan(id)
 			if !ok || start == 40 && !slices.Contains(secondRows(), id) {
@@ -60,10 +82,13 @@ func TestNeighborSizingShipped(t *testing.T) {
 				// among the threats, as shipped) or added (each neighbor
 				// one more attacker beside the threat, as the minions are:
 				// not shipped, sized for comparison).
-				passes := func(s *datapack.Spot, how string) bool {
+				passes := func(s *datapack.Spot, how string, potions bool) bool {
 					in := charmodel.FightInput{
 						Self: c.self, Step: attack, Targets: s.Mobs, Threats: s.Mobs, Minions: s.Minions,
 						Margin: margin, Fights: spotPack(s), Servitor: servitor,
+					}
+					if potions {
+						in.PotionHP, in.PotionRate = 2*c.self.MaxHP, c.self.MaxHP/10
 					}
 					switch how {
 					case "none":
@@ -83,22 +108,31 @@ func TestNeighborSizingShipped(t *testing.T) {
 					f, ok := charmodel.PackFight(in)
 					return !ok || f.Die >= margin*f.Kill
 				}
-				var fit, own, lost, addLost int
+				var z [2]sizing
 				for i := range d.spots {
 					s := &d.spots[i]
 					if s.Event != "" || !policy.fits(s, int(level)) {
 						continue
 					}
-					fit++
-					if !passes(s, "none") {
-						continue
-					}
-					own++
-					if !passes(s, "mean") {
-						lost++
-					}
-					if !passes(s, "added") {
-						addLost++
+					isAnt := strings.HasPrefix(s.Maker, "gludio05_1923")
+					for k, potions := range []bool{false, true} {
+						z[k].fit++
+						if !passes(s, "none", potions) {
+							continue
+						}
+						z[k].own++
+						if isAnt {
+							z[k].antOwn++
+						}
+						if !passes(s, "mean", potions) {
+							z[k].lost++
+							if isAnt {
+								z[k].antLost++
+							}
+						}
+						if !passes(s, "added", potions) {
+							z[k].addLost++
+						}
 					}
 				}
 				name := fmt.Sprintf("%d-%d", start, last)
@@ -109,19 +143,31 @@ func TestNeighborSizingShipped(t *testing.T) {
 					names = append(names, name)
 				}
 				bd.rows++
-				bd.fit, bd.own, bd.lost, bd.addLost = bd.fit+fit, bd.own+own, bd.lost+lost, bd.addLost+addLost
-				if own > 0 && own == lost {
-					bd.emptied++
+				bd.bare.add(z[0])
+				bd.potions.add(z[1])
+				if z[0].own > 0 && z[0].own == z[0].lost {
+					bd.bareEmptied++
 				}
-				t.Logf("band %s level %d %s: %d spots fit the level, %d pass on their own monsters, %d stop passing with neighbors (%d if each were one more attacker)", name, level, r.name, fit, own, lost, addLost)
+				if z[1].own > 0 && z[1].own == z[1].lost {
+					bd.pe++
+				}
+				t.Logf("band %s level %d %s: %d spots fit the level; pass on their own monsters, stop passing with neighbors (and if each were one more attacker): no potion %d, %d (%d); potions %d, %d (%d)",
+					name, level, r.name, z[0].fit, z[0].own, z[0].lost, z[0].addLost, z[1].own, z[1].lost, z[1].addLost)
 			}
 		}
 	}
+	pct := func(a, b int) float64 { return 100 * float64(a) / float64(max(1, b)) }
 	var sum strings.Builder
 	for _, n := range names {
 		b := bands[n]
-		fmt.Fprintf(&sum, "band %s: %d rows, passing spots %d -> %d (%.1f %% lost), rows left with none %d; as one more attacker each: -> %d (%.1f %% lost)\n",
-			n, b.rows, b.own, b.own-b.lost, 100*float64(b.lost)/float64(max(1, b.own)), b.emptied, b.own-b.addLost, 100*float64(b.addLost)/float64(max(1, b.own)))
+		for _, k := range []struct {
+			name string
+			z    sizing
+			e    int
+		}{{"no potion", b.bare, b.bareEmptied}, {"potions", b.potions, b.pe}} {
+			fmt.Fprintf(&sum, "band %s, %s: %d rows, passing spots %d -> %d (%.1f %% lost), rows left with none %d; as one more attacker each: -> %d (%.1f %% lost); Ant Nest passing %d, lost %d\n",
+				n, k.name, b.rows, k.z.own, k.z.own-k.z.lost, pct(k.z.lost, k.z.own), k.e, k.z.own-k.z.addLost, pct(k.z.addLost, k.z.own), k.z.antOwn, k.z.antLost)
+		}
 	}
 	t.Log("\n" + sum.String())
 }

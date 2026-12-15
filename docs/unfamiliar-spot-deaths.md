@@ -193,19 +193,32 @@ them. Sized on the shipped datapack (`TestShippedNeighborsSizing`, `TestNeighbor
 - The pass takes about 0.3 s on top of a load of 2.7 s, and keeps 14 MB, in the one spot list the
   process builds.
 - Each class row of `docs/mp-budget.md` at the first and last level of its band, in the budget's
-  reference gear, by its own margin: how many of the spots that fit its level and that it passes on
-  the spot's own monsters it stops passing with the neighbors among the threats, and with each
-  neighbor instead one more attacker beside the threat (as the minions are), which is not shipped:
+  reference gear, by its own margin: of the spots that fit its level, how many it passes on the spot's
+  own monsters (pairs of row and spot, summed over the band's rows), and how many of those it
+  stops passing with the neighbors among the threats. Run bare, and with a stock of potions that
+  restores twice its HP at a tenth of its HP a second (an assumption: the neighbors count in the
+  fights the potions are shared over, so a stock is where they bite). With each neighbor instead one
+  more attacker beside the threat, as the minions are, which is not shipped:
 
 | Band | Rows | Passing on own monsters | With neighbors as threats | As one more attacker each |
 | --- | ---: | ---: | ---: | ---: |
-| 1-19 | 36 | 1,544 | 1,525 (1.2 % lost) | 407 (73.6 % lost) |
-| 20-39 | 43 | 3,931 | 3,886 (1.1 % lost) | 2,163 (45.0 % lost) |
-| 40-75 | 60 | 3,587 | 3,557 (0.8 % lost) | 469 (86.9 % lost) |
+| 1-19, no potion | 36 | 1,544 | 1,525 (1.2 % lost) | 407 (73.6 % lost) |
+| 20-39, no potion | 43 | 3,931 | 3,886 (1.1 % lost) | 2,163 (45.0 % lost) |
+| 40-75, no potion | 60 | 3,587 | 3,557 (0.8 % lost) | 469 (86.9 % lost) |
+| 1-19, potions | 36 | 2,184 | 1,949 (10.8 % lost) | 615 (71.8 % lost) |
+| 20-39, potions | 43 | 5,627 | 4,547 (19.2 % lost) | 2,490 (55.7 % lost) |
+| 40-75, potions | 60 | 5,292 | 4,385 (17.1 % lost) | 790 (85.1 % lost) |
 
-  No row is left with none. The shipped weighing keeps the model's calibration, a pack of the
-  spot's own monsters weighed as their mean, so it refuses a spot only where the neighbors are
-  stronger than its own monsters; same-kind neighbors change the pack size and so the potions each
-  fight gets. The other reading refuses most spots of every band, so it is not the one to ship
-  before the home run shows whether this one moves the number. The level 6 squire of
-  `TestPackFitShipped` stops fitting `gludio32_1725_30m1`, whose neighbors stand at levels 8 to 10.
+  Bare, no row is left with none. With potions 2, 3 and 8 rows of the three bands pass none of
+  the spots they passed: the ones whose passing spots were few and in the Ant Nest. The Ant Nest
+  (`gludio05_1923*`, 283 spots, 36.8 neighbors a spot on average) is where the neighbors bite:
+  of the row-and-spot pairs it passes, bare it loses 0 of 18 and 6 of 1,259 (bands 20-39 and
+  40-75; none in 1-19), with potions 786 of 813 and 535 of 1,874. The per-row lines are in the
+  test's log.
+- The shipped weighing keeps the model's calibration, a pack of the spot's own monsters weighed as
+  their mean, so it refuses a spot only where the neighbors are stronger than its own monsters, or
+  where the pack they make shares the potions too thin (the fights the potions are shared over
+  count the neighbors); same-kind neighbors act only through the latter. The other reading
+  refuses most spots of every band, so it is not the one to ship before the home run shows whether
+  this one moves the number. The level 6 squire of `TestPackFitShipped` stops fitting
+  `gludio32_1725_30m1`, whose neighbors stand at levels 8 to 10.
