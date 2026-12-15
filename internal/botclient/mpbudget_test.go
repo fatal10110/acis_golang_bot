@@ -216,9 +216,9 @@ func (d budgetData) budgetPiece(grade int32, slot gearSlot, use func(kind string
 }
 
 // budgetWeapon is the middle-priced weapon of kind at grade of a player's
-// one: of at least a third of the best P. Atk of its kind and grade, as the
-// rotation scorer takes it (referenceWeapon), so that a monster's weapon the
-// datapack grades and prices like a player's is left out.
+// one, for the no-grade rows refGear does not dress: of at least a third of
+// the best P. Atk of its kind and grade, so that a monster's weapon the
+// datapack prices like a player's is left out.
 func (d budgetData) budgetWeapon(grade int32, kind string) int32 {
 	best := 0.0
 	for _, g := range d.travel.gear {
@@ -230,24 +230,18 @@ func (d budgetData) budgetWeapon(grade int32, kind string) int32 {
 }
 
 // budgetGear is what the row's character wears: the grade-typical loadout of
-// its build (refGear), its weapon a player's one (budgetWeapon); below grade
-// D, which refGear leaves bare, the middle-priced no-grade weapon, chest and
-// legs of its armor kind, helmet, gloves, boots and jewelry.
+// its build (refGear); below grade D, which refGear leaves bare, the
+// middle-priced no-grade weapon (budgetWeapon), chest and legs of its armor
+// kind, helmet, gloves, boots and jewelry.
 func (d budgetData) budgetGear(r budgetRow) ([]datapack.Item, []datapack.StatFunc) {
 	m := d.travel
 	row, _ := charmodel.ClassRow(r.class, false)
 	gc := refGearClass(r.class, row.Shoots())
 	grade := expertiseGrade(int(r.level))
-	weapon := d.budgetWeapon(grade, gc.Weapons[0])
 	if grade > 0 {
-		items, funcs := m.refGear(gc, grade)
-		for i, it := range items {
-			if it.Type == "Weapon" && weapon != 0 {
-				items[i] = m.gear[weapon].tmpl
-			}
-		}
-		return items, funcs
+		return m.refGear(gc, grade)
 	}
+	weapon := d.budgetWeapon(grade, gc.Weapons[0])
 	any := func(string, datapack.Item) bool { return true }
 	armor := func(kind string, it datapack.Item) bool {
 		return kind == gc.Armor && it.BodyPart == "chest" || kind == gc.Armor && it.BodyPart == "legs"
