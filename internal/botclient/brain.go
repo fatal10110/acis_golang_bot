@@ -678,9 +678,20 @@ func (b *Brain) Run(done, logout <-chan struct{}) error {
 		case m := <-b.mail:
 			b.command(m, b.clock.Now())
 		case <-timer.C():
+			// The timer and the queue are both ready after a stall, and select
+			// picks either: the events queued meanwhile are applied first, so
+			// the decision is never made on a world as old as the stall, nor
+			// a deadline spent that an unread answer would have cleared.
 			now := b.clock.Now()
 			b.metrics.WakeLag(now.Sub(due))
-			err = b.wake(now)
+			batch = b.takeQueued(batch[:0])
+			if len(batch) > 0 {
+				err = b.handle(batch, now)
+				clear(batch)
+			}
+			if err == nil {
+				err = b.wake(now)
+			}
 		}
 		if errors.Is(err, errLoggedOut) {
 			return nil
@@ -691,6 +702,23 @@ func (b *Brain) Run(done, logout <-chan struct{}) error {
 		due = b.due()
 		timer.Reset(max(due.Sub(b.clock.Now()), 0))
 	}
+}
+
+// takeQueued appends the events queued so far to dst for a timed wakeup to
+// apply before it decides, and takes the queue's wakeup signal, so the loop's
+// next pass does not drain an empty queue. It counts the drain only when it
+// found events. The queue is drained whatever the signal says: the reader
+// signals after it queues.
+func (b *Brain) takeQueued(dst []Event) []Event {
+	select {
+	case <-b.events.Ready():
+	default:
+	}
+	dst = b.events.Drain(dst)
+	if len(dst) > 0 {
+		b.metrics.Drained(len(dst))
+	}
+	return dst
 }
 
 // start readies the brain to play from now.
