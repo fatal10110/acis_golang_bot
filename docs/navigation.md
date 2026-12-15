@@ -1428,6 +1428,37 @@ unreachable (with a reason).
     - The walker in that run had no hold: #501 (PR #544) holds after a walker desync, and the hold
       above covers routes another rule's click started. No server gap: the live server's geodata,
       doors and fences close none of these lines.
+  - **Late answer of a given-up segment** (#1274). The watchdog gives up a segment unanswered past
+    `walkAnswerWait`, and the next segment goes out while the first answer may still be on its way:
+    the bot's process can stall that long, and the wake that runs first after a stall may be the
+    timer's, before the answer is read. The server takes the bot's clicks in the order it receives
+    them (`network/movement.go` `startLiveMove`) and a `MoveToLocation` carries no click's number.
+    So a move of the bot toward the end of a given-up segment, that is not also the end of the
+    segment in flight, is the given-up segment's answer: it counts no desync and sets no hold, the
+    segment in flight waits for its own answer, and `nav late answer` logs it at info level
+    (`walker.lateAnswer`). Any other move forgets the given-up segments.
+  - **More desyncs in the home runs of 2026-12-14** (#1274) were not the server. The release the
+    server moved to (v0.2.14 to v0.2.15) changed no movement, geodata or pathfinding file, and the
+    excess followed the bot process's late wakeups (`wake_lag_us`), not the server or the bot's
+    build:
+
+    | run, window | desyncs per segment | wakes over 1 s late | mean route plan |
+    | --- | --- | --- | --- |
+    | aae2684, 12-13, whole (4 h) | 0.041 % | 21 | 24 ms |
+    | 9b4abd0, 12-14, whole (4 h) | 0.163 % | 92,388 | 49 ms |
+    | 09dcc86, 12-14 20:22 to 22:35 | 0.148 % | 44,587 | 44 ms |
+    | 09dcc86, 22:35 to 04:31 | 0.043 % | 248 | 26 ms |
+
+    In the `nav desync` lines most of the excess, about 70 %, is answers whose origin is the
+    segment's start: about 177 an hour from 09dcc86's start to 22:05 and 18 an hour after, and about
+    237 an hour in 9b4abd0 after 08:35 against 21 before. Among them, an answer toward the end of an
+    earlier desynced segment of the same bot, at most 60 s before, shows 7 times in 9b4abd0 after
+    08:35 and 6 times in 09dcc86 before 22:05, and never in aae2684 or in the two quiet windows:
+    a click's answer read late. Some also answer a click of a few units with a move of hundreds.
+    Answers with a far origin rose in the same hours (134 against 42 an hour, and 116 against 63)
+    and were not examined. A line does not say which click its answer belongs to, so how many of
+    them the rule above removes is not measured. What kept the bot's PC busy in those hours is not
+    known (#1287).
   - **Answers around a click-ahead.** The connection keeps the server's order, so what the server
     sent about the previous segment before it took the click arrives before the click's answer,
     and that answer always moves (a direct click toward the next waypoint):
