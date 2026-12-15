@@ -47,6 +47,11 @@ const (
 	// the party's non-hitter, and within the party band (3) of the
 	// Scavenger.
 	demandHealerLevel int32 = 30
+	// demandSpotMargin is the leader's spot margin: how many times as long
+	// as a kill it must last against a pack (SpotPolicy.Margin). Alone it
+	// lasts 1.2 to 2.3 times a Turek kill (by the potions it carries), and a
+	// hitter of the order is judged by margin 1 (killTime).
+	demandSpotMargin = 4
 	// demandHealerAdena pays the Cleric's gatekeeper trip after its leader
 	// to the town of its sale, and the way back: with none it leaves the
 	// party the moment the leader takes the find to town ("no gatekeeper trip
@@ -233,6 +238,12 @@ func partyScavengerPersona() botclient.Persona {
 	p := scavengerPersona()
 	p.Spots.MaxTravel, p.Spots.Wander, p.Spots.FarWalk = demandReach, demandReach, demandReach
 	p.Spots.Overflow = false
+	// A lone Scavenger lasts too short against a Turek pack for the spot
+	// margin (demandSpotMargin), so it farms its lower spot and walks to a
+	// Turek spot only as its party's leader, with the Cleric's heals in
+	// the crew (packFits). Left to the class's margin, the potions it buys
+	// with its adena had it pick the Turek spot alone.
+	p.Spots.Margin = demandSpotMargin
 	return p
 }
 
