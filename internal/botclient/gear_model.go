@@ -488,9 +488,11 @@ const maxRateSkills = 16
 
 // rateSources is what the bot's stats UserInfo does not carry come from
 // (charmodel.Unreported): its class and level, its worn weapon, body and
-// shield, and the passive skills and effects on it that change one.
+// shield, whether they complete an armor set (the legs, head, gloves and
+// feet count), and the passive skills and effects on it that change one.
 type rateSources struct {
 	class, level, weapon, body, shield int32
+	set                                bool
 	passives, buffs                    [maxRateSkills]datapack.SkillRef
 }
 
@@ -529,6 +531,7 @@ func (b *Brain) withRates(m *TravelMap, w *worn, p charmodel.Profile) charmodel.
 		}
 	}
 	set := m.setFuncs(w)
+	from.set = len(set) > 0
 	if n == 0 && buffs == 0 && !slices.ContainsFunc(set, unreported) {
 		return p
 	}

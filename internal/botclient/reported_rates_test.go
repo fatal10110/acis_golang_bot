@@ -7,10 +7,11 @@ import (
 )
 
 // TestReportedRates checks the reported profile carries the reuse and blow
-// rates of the bot's passive skills and the effects on it (#1268): UserInfo
-// reports none.
+// rates of the bot's passive skills, the effects on it and the armor set it
+// completes (#1268): UserInfo reports none.
 func TestReportedRates(t *testing.T) {
-	const quickRecovery, song, plainBuff = 164, 364, 1204
+	const quickRecovery, song, plainBuff, setSkill = 164, 364, 1204, 3509
+	const shirt, legs, helmet = 354, 381, 2413
 	mul := func(stat string, v float64) []datapack.StatFunc {
 		return []datapack.StatFunc{{Op: "mul", Stat: stat, Value: v}}
 	}
@@ -21,6 +22,17 @@ func TestReportedRates(t *testing.T) {
 		{ID: quickRecovery, Level: 3}: {Funcs: mul("mReuse", 0.8)},
 		{ID: song, Level: 1}:          {Effects: []datapack.Effect{{Name: "Buff", Funcs: mul("pReuse", 0.7)}}},
 		{ID: plainBuff, Level: 1}:     {Effects: []datapack.Effect{{Name: "Buff", Funcs: mul("runSpd", 1.3)}}},
+		{ID: setSkill, Level: 1}:      {Funcs: mul("mReuse", 0.5)},
+	}
+	m.sets = map[int32]armorSet{shirt: {pieces: [slotCount]int32{slotBody: shirt, slotLegs: legs, slotHead: helmet}, skill: setSkill}}
+	wear := func(items ...Item) {
+		b.world.Inventory.Items = map[int32]Item{}
+		for _, it := range items {
+			b.world.Inventory.Items[it.ObjectID] = it
+		}
+	}
+	piece := func(obj, id, part int32) Item {
+		return Item{ObjectID: obj, TemplateID: id, Count: 1, Equipped: true, BodySlot: part}
 	}
 	check := func(when string, reuse, magic float64) {
 		t.Helper()
@@ -38,4 +50,10 @@ func TestReportedRates(t *testing.T) {
 	}
 	b.world.Buffs, b.world.BuffLevels = nil, nil
 	check("the song over", 0, 0.8)
+	wear(piece(1, shirt, partChest), piece(2, legs, partLegs))
+	check("the set short of its helmet", 0, 0.8)
+	wear(piece(1, shirt, partChest), piece(2, legs, partLegs), piece(3, helmet, partHead))
+	check("the set completed under the same shirt", 0, 0.4)
+	wear(piece(1, shirt, partChest), piece(3, helmet, partHead))
+	check("the legs taken off", 0, 0.8)
 }
