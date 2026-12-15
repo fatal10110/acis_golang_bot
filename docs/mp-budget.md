@@ -184,7 +184,7 @@ The MP rest and FE2's lever:
 | KN (4) | damage, support, crafter | 20/80 (30) | 0 % (0 %-0 %) | 0 % | 0.0 → 0.0 | 177 → 26 | 100 %, 0 % | 0 % | 0 % | 0 % | none (no MP rest) |
 | RO (7) | damage, crafter | 20/80 (30) | 69 % (57 %-75 %) | 49 % | 11.6 → 48.2 | 210 → 32 | 50 %, 0 % | 69 % | 44 % | 70 % | damage: plain hit; crafter: none (keeps its levels) |
 | RO (7) | support | 20/80 (30) | 69 % (57 %-75 %) | 49 % | 11.6 → 48.2 | 210 → 32 | 50 %, 0 % | 69 % | 44 % | 70 % | none (keeps its levels) |
-| HW (11) ‡ | damage, support, crafter | 20/90 (30) | 47 % (32 %-55 %) | 47 % | 6.8 → 46.8 | 243 → 32 | none pass | 47 % | 47 % | 22 % | damage: party rule; support, crafter: none (keeps its levels) |
+| HW (11) ‡ | damage, support, crafter | 20/90 (30) | 47 % (32 %-55 %) | 47 % | 6.8 → 46.8 | 243 → 32 | none pass | 47 % | 47 % | 30 % | damage: party rule; support, crafter: none (keeps its levels) |
 | CL (15) ‡ | damage, support, crafter | 50/90 (60) | 46 % (31 %-54 %) | 47 % | 11.6 → 45.8 | 137 → 32 | 100 %, 46 % | 73 % | 46 % | 28 % | damage: party rule; support: party rule (buffer); crafter: none (keeps its levels) |
 | EK (19) | damage, support, crafter | 25/80 (38) | 14 % (0 %-24 %) | 14 % | 3.0 → 12.6 | 162 → 36 | 83 %, 0 % | 14 % | 14 % | 4 % | damage: plain hit; support, crafter: none (keeps its levels) |
 | ES (22) | damage, crafter | 25/80 (37) | 74 % (68 %-78 %) | 64 % | 13.7 → 53.1 | 191 → 38 | 27 %, 0 % | 74 % | 49 % | 78 % | damage: party rule; crafter: none (keeps its levels) |
@@ -198,8 +198,8 @@ The MP rest and FE2's lever:
 | SO (42) ‡ | damage, support, crafter | 50/90 (60) | 39 % (23 %-48 %) | 40 % | 9.9 → 39.0 | 137 → 32 | 100 %, 39 % | 74 % | 39 % | 22 % | damage: party rule; support: party rule (buffer); crafter: none (keeps its levels) |
 | OR (45) | damage, support, crafter | 15/70 (46) | 69 % (63 %-72 %) | 63 % | 14.8 → 24.2 | 162 → 88 | 29 %, 0 % | 69 % | 51 % | 63 % | damage: party rule; support, crafter: none (keeps its levels) |
 | MO (47) | damage, support, crafter | 20/80 (30) | 34 % (19 %-43 %) | 37 % | 5.7 → 36.4 | 209 → 32 | 86 %, 0 % | 34 % | 34 % | 45 % | damage: plain hit; support, crafter: none (keeps its levels) |
-| OS (50) | damage, crafter | 30/90 (81) | 86 % (84 %-88 %) | 86 % | 14.6 → 17.3 | 208 → 175 | none pass | 88 % | 79 % | 80 % | damage: party rule; crafter: none (keeps its levels) |
-| OS (50) | support | 50/90 (90) | 87 % (84 %-88 %) | 87 % | 21.9 → 21.9 | 137 → 137 | none pass | 88 % | 79 % | 80 % | party rule (buffer) |
+| OS (50) | damage, crafter | 30/90 (81) | 86 % (84 %-88 %) | 86 % | 14.6 → 17.3 | 208 → 175 | none pass | 88 % | 79 % | 81 % | damage: party rule; crafter: none (keeps its levels) |
+| OS (50) | support | 50/90 (90) | 87 % (84 %-88 %) | 87 % | 21.9 → 21.9 | 137 → 137 | none pass | 88 % | 79 % | 81 % | party rule (buffer) |
 | SC (54) | damage, support, crafter | 20/80 (30) | 0 % (0 %-0 %) | 0 % | 0.0 → 0.0 | 177 → 26 | 100 %, 0 % | 0 % | 0 % | 0 % | none (no MP rest) |
 | SC (56) | damage, support, crafter | 20/80 (30) | 0 % (0 %-0 %) | 0 % | 0.0 → 0.0 | 177 → 26 | 100 %, 0 % | 0 % | 0 % | 0 % | none (no MP rest) |
 
@@ -214,7 +214,7 @@ MP an hour while up and farming (no rest counted), a solo bot:
 | PL (5) | damage, support, crafter | 1447 | 8313 | 11336 | 34.7 | 24119 | 484 | 0 | 73609 | 21312 |
 | KN (6) | damage, support, crafter | 1447 | 8313 | 11336 | 16.7 | 0 | 971 | 0 | 0 | 21312 |
 | TH (8) ‡ | damage, support, crafter | 1447 | 8313 | 11336 | 24.6 | 3212 | 0 | 0 | 0 | 24768 |
-| TH (9) ‡ | damage, support, crafter | 1809 | 8313 | 11336 | 20.6 | 22050 | 512 | 0 | 0 | 24768 |
+| TH (9) ‡ | damage, support, crafter | 1809 | 8313 | 11336 | 21.2 | 31799 | 512 | 0 | 0 | 24768 |
 | SN (12) ‡ | damage, support, crafter | 2231 | 11534 | 15728 | 5.8 | 19289 | 366 | 0 | 0 | 0 |
 | HW (13) ‡ | damage, support, crafter | 2231 | 11534 | 15728 | 5.8 | 13978 | 85 | 0 | 0 | 0 |
 | HW (14) ‡ | damage, support, crafter | 2231 | 11534 | 15728 | 9.5 | 11116 | 454 | 0 | 0 | 0 |
@@ -223,7 +223,7 @@ MP an hour while up and farming (no rest counted), a solo bot:
 | TK (20) | damage, support, crafter | 1470 | 8443 | 11513 | 37.3 | 25622 | 705 | 0 | 0 | 71712 |
 | SS (21) | damage, support, crafter | 1470 | 8443 | 11513 | 48.8 | 0 | 63161 | 0 | 0 | 0 |
 | PW (23) ‡ | damage, support, crafter | 1470 | 8443 | 11513 | 23.4 | 3306 | 161 | 0 | 0 | 24768 |
-| PW (24) ‡ | damage, support, crafter | 1837 | 8443 | 11513 | 22.4 | 23711 | 268 | 0 | 0 | 24768 |
+| PW (24) ‡ | damage, support, crafter | 1837 | 8443 | 11513 | 20.9 | 33130 | 268 | 0 | 0 | 24768 |
 | SG (27) ‡ | damage, support, crafter | 2246 | 15691 | 21397 | 5.4 | 21453 | 455 | 0 | 0 | 0 |
 | EW (28) ‡ | damage, support, crafter | 2246 | 11612 | 15835 | 11.0 | 0 | 454 | 0 | 0 | 0 |
 | EE (30) ‡ | damage, support, crafter | 2246 | 11612 | 15835 | 31.4 | 0 | 1399 | 1399 | 17808 | 0 |
@@ -249,30 +249,30 @@ The MP rest and FE2's lever:
 | PL (5) | damage, support, crafter | 20/80 (61) | 91 % (89 %-92 %) | 91 % | 11.8 → 17.1 | 272 → 186 | none pass | 91 % | 89 % | 84 % | damage: party rule; support, crafter: none (keeps its levels) |
 | KN (6) | damage, support, crafter | 20/80 (30) | 0 % (0 %-0 %) | 0 % | 0.0 → 0.0 | 272 → 42 | 100 %, 0 % | 0 % | 0 % | 0 % | none (no MP rest) |
 | TH (8) ‡ | damage, support, crafter | 20/80 (30) | 0 % (0 %-0 %) | 0 % | 0.0 → 0.0 | 272 → 42 | 79 %, 0 % | 0 % | 0 % | 0 % | none (no MP rest) |
-| TH (9) ‡ | damage, support, crafter | 20/80 (31) | 74 % (70 %-77 %) | 61 % | 7.7 → 35.0 | 341 → 58 | 47 %, 0 % | 74 % | 58 % | 69 % | damage: party rule; support, crafter: none (keeps its levels) |
-| SN (12) ‡ | damage, support, crafter | 20/90 (30) | 41 % (20 %-55 %) | 42 % | 4.1 → 28.8 | 354 → 47 | none pass | 41 % | 41 % | 39 % | damage: party rule; support, crafter: none (keeps its levels) |
-| HW (13) ‡ | damage, support, crafter | 20/90 (30) | 25 % (2 %-41 %) | 25 % | 2.5 → 17.4 | 354 → 47 | none pass | 25 % | 25 % | 29 % | damage: party rule; support, crafter: none (keeps its levels) |
-| HW (14) ‡ | damage, support, crafter | 30/90 (40) | 13 % (0 %-26 %) | 13 % | 1.5 → 8.8 | 303 → 47 | 94 %, 0 % | 13 % | 13 % | 0 % | damage: plain hit; support, crafter: none (keeps its levels) |
+| TH (9) ‡ | damage, support, crafter | 20/80 (40) | 80 % (76 %-82 %) | 76 % | 8.3 → 23.0 | 341 → 114 | 7 %, 0 % | 80 % | 70 % | 75 % | damage: party rule; support, crafter: none (keeps its levels) |
+| SN (12) ‡ | damage, support, crafter | 20/90 (30) | 41 % (20 %-55 %) | 42 % | 4.1 → 28.8 | 354 → 47 | none pass | 41 % | 41 % | 48 % | damage: party rule; support, crafter: none (keeps its levels) |
+| HW (13) ‡ | damage, support, crafter | 20/90 (30) | 25 % (2 %-41 %) | 25 % | 2.5 → 17.4 | 354 → 47 | none pass | 25 % | 25 % | 37 % | damage: party rule; support, crafter: none (keeps its levels) |
+| HW (14) ‡ | damage, support, crafter | 30/90 (40) | 13 % (0 %-26 %) | 13 % | 1.5 → 8.8 | 303 → 47 | 94 %, 0 % | 13 % | 13 % | 9 % | damage: plain hit; support, crafter: none (keeps its levels) |
 | BI (16) ‡ | damage, support, crafter | 50/90 (60) | 34 % (23 %-41 %) | 35 % | 6.0 → 23.9 | 201 → 47 | 100 %, 34 % | 49 % | 34 % | 9 % | damage: party rule; support: party rule (buffer); crafter: none (keeps its levels) |
 | PP (17) ‡ | damage, support, crafter | 50/90 (60) | 52 % (43 %-57 %) | 53 % | 6.8 → 26.9 | 272 → 65 | 100 %, 52 % | 100 % | 52 % | 62 % | damage: party rule; support: party rule (buffer); crafter: none (keeps its levels) |
 | TK (20) | damage, support, crafter | 25/80 (71) | 86 % (85 %-87 %) | 86 % | 12.2 → 14.6 | 249 → 207 | none pass | 86 % | 63 % | 79 % | damage: party rule; support, crafter: none (keeps its levels) |
 | SS (21) | damage, support, crafter | 30/80 (40) | 100 % (100 %-100 %) | 100 % | 15.6 → 76.1 | 226 → 42 | 100 %, 100 % | 100 % | 100 % | 100 % | damage: party rule; support: party rule (buffer); crafter: none (keeps its levels) |
 | PW (23) ‡ | damage, support, crafter | 25/80 (35) | 0 % (0 %-0 %) | 0 % | 0.0 → 0.0 | 249 → 42 | 94 %, 0 % | 0 % | 0 % | 0 % | none (no MP rest) |
-| PW (24) ‡ | damage, support, crafter | 25/80 (43) | 77 % (73 %-79 %) | 73 % | 8.7 → 24.7 | 312 → 101 | 49 %, 0 % | 77 % | 60 % | 77 % | damage: party rule; support, crafter: none (keeps its levels) |
-| SG (27) ‡ | damage, support, crafter | 20/90 (30) | 32 % (10 %-48 %) | 33 % | 4.4 → 30.3 | 261 → 34 | none pass | 32 % | 32 % | 36 % | damage: party rule; support, crafter: none (keeps its levels) |
+| PW (24) ‡ | damage, support, crafter | 25/80 (51) | 81 % (78 %-83 %) | 80 % | 9.2 → 19.1 | 312 → 146 | 48 %, 0 % | 81 % | 70 % | 81 % | damage: party rule; support, crafter: none (keeps its levels) |
+| SG (27) ‡ | damage, support, crafter | 20/90 (30) | 32 % (10 %-48 %) | 33 % | 4.4 → 30.3 | 261 → 34 | none pass | 32 % | 32 % | 42 % | damage: party rule; support, crafter: none (keeps its levels) |
 | EW (28) ‡ | damage, support, crafter | 30/90 (40) | 0 % (0 %-0 %) | 0 % | 0.0 → 0.0 | 303 → 47 | 100 %, 0 % | 0 % | 0 % | 0 % | none (no MP rest) |
 | EE (30) ‡ | damage, support, crafter | 50/90 (60) | 38 % (27 %-43 %) | 38 % | 6.6 → 26.1 | 201 → 47 | 100 %, 38 % | 86 % | 38 % | 0 % | damage: party rule; support: party rule (buffer); crafter: none (keeps its levels) |
 | SK (33) | damage, support, crafter | 25/80 (35) | 0 % (0 %-0 %) | 0 % | 0.0 → 0.0 | 249 → 42 | 100 %, 0 % | 0 % | 0 % | 0 % | none (no MP rest) |
 | BD (34) | damage, support, crafter | 30/80 (40) | 100 % (100 %-100 %) | 100 % | 15.6 → 76.1 | 226 → 42 | 100 %, 100 % | 100 % | 100 % | 100 % | damage: party rule; support: party rule (buffer); crafter: none (keeps its levels) |
 | AW (36) ‡ | damage, support, crafter | 25/80 (35) | 0 % (0 %-0 %) | 0 % | 0.0 → 0.0 | 249 → 42 | 100 %, 0 % | 0 % | 0 % | 0 % | none (no MP rest) |
 | AW (37) ‡ | damage, support, crafter | 25/80 (36) | 74 % (70 %-77 %) | 66 % | 8.5 → 36.8 | 312 → 60 | 48 %, 0 % | 74 % | 54 % | 75 % | damage: party rule; support, crafter: none (keeps its levels) |
-| SH (40) ‡ | damage, support, crafter | 20/90 (30) | 39 % (17 %-53 %) | 39 % | 3.9 → 27.0 | 354 → 47 | none pass | 39 % | 39 % | 37 % | damage: party rule; support, crafter: none (keeps its levels) |
+| SH (40) ‡ | damage, support, crafter | 20/90 (30) | 39 % (17 %-53 %) | 39 % | 3.9 → 27.0 | 354 → 47 | none pass | 39 % | 39 % | 45 % | damage: party rule; support, crafter: none (keeps its levels) |
 | DW (41) ‡ | damage, support, crafter | 30/90 (40) | 0 % (0 %-0 %) | 0 % | 0.0 → 0.0 | 303 → 47 | 100 %, 0 % | 0 % | 0 % | 0 % | none (no MP rest) |
 | SE (43) ‡ | damage, support, crafter | 50/90 (60) | 34 % (21 %-40 %) | 34 % | 5.9 → 23.4 | 201 → 47 | 100 %, 34 % | 84 % | 34 % | 5 % | damage: party rule; support: party rule (buffer); crafter: none (keeps its levels) |
 | DS (46) | damage, support, crafter | 15/70 (25) | 0 % (0 %-0 %) | 0 % | 0.0 → 0.0 | 249 → 42 | none pass | 0 % | 0 % | 0 % | none (no MP rest) |
 | TY (48) | damage, support, crafter | 20/80 (39) | 69 % (65 %-71 %) | 63 % | 9.0 → 26.0 | 272 → 82 | none pass | 69 % | 54 % | 70 % | damage: party rule; support, crafter: none (keeps its levels) |
-| WC (52) ‡ | damage, crafter | 30/90 (88) | 91 % (89 %-92 %) | 91 % | 10.7 → 10.9 | 303 → 295 | 2 %, 73 % | 92 % | 88 % | 89 % | damage: party rule; crafter: none (keeps its levels) |
-| WC (52) ‡ | support | 50/90 (90) | 91 % (89 %-92 %) | 91 % | 16.0 → 16.0 | 201 → 201 | 2 %, 73 % | 92 % | 88 % | 89 % | party rule (buffer) |
+| WC (52) ‡ | damage, crafter | 30/90 (88) | 91 % (89 %-92 %) | 91 % | 10.7 → 10.9 | 303 → 295 | 2 %, 73 % | 92 % | 88 % | 90 % | damage: party rule; crafter: none (keeps its levels) |
+| WC (52) ‡ | support | 50/90 (90) | 91 % (89 %-92 %) | 91 % | 16.0 → 16.0 | 201 → 201 | 2 %, 73 % | 92 % | 88 % | 90 % | party rule (buffer) |
 | BH (55) | damage, support, crafter | 20/80 (49) | 69 % (65 %-70 %) | 65 % | 8.9 → 17.3 | 272 → 130 | none pass | 69 % | 53 % | 61 % | damage: party rule; support, crafter: none (keeps its levels) |
 
 ## The two classes that rest most (#1068)

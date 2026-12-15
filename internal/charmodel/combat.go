@@ -48,9 +48,18 @@ type Attack struct {
 	// (PDAM or BLOW) baseCritRate, the base of the critical STR scales
 	// (SkillCritRate). Both are 0 or less for none.
 	LandRate, CritRate float64
+	// Backstab marks the blow of skill id 30, the one skill the server
+	// lands by its own rule: 30 per mille from the target's front
+	// (formulas.BlowRateInput.Backstab).
+	Backstab bool
 }
 
-// Timed is a with s's base cast timing and its static flags. A fusion
+// backstabID is Backstab's skill id (model/actor/creature/formula.go
+// ResolveBlowInput).
+const backstabID = 30
+
+// Timed is a with s's base cast timing, its static flags and whether it is
+// Backstab. A fusion
 // channel or a timed signet keeps all of it unscaled whatever the flags
 // (cast/controller.go FusionTimeline).
 func (a Attack) Timed(s datapack.Skill) Attack {
@@ -58,6 +67,7 @@ func (a Attack) Timed(s datapack.Skill) Attack {
 	fusion := typ == modelskill.SkillTypeFusion || typ == modelskill.SkillTypeSignetCastTime
 	a.HitTime, a.CoolTime, a.Reuse = s.HitTime, s.CoolTime, s.ReuseDelay
 	a.StaticHitTime, a.StaticReuse = s.StaticHitTime || fusion, s.StaticReuse || fusion
+	a.Backstab = s.ID == backstabID
 	return a
 }
 
@@ -100,14 +110,14 @@ func blowDamage(pAtk, power, pDef float64, soulshot, pvp bool, mul float64) floa
 	})
 }
 
-// BlowLandRate is the per mille chance a blow of base rate base lands for
-// a caster of DEX dex (formulas.BlowLandRate) from the target's front,
-// where a monster fighting the caster faces it, with no blow-rate buff.
-// Backstab's own front rate is left out: an Attack does not carry the skill
-// id the server tells it by, and no rotation casts it.
-func BlowLandRate(base float64, dex int) float64 {
+// BlowLandRate is the per mille chance blow a by p lands
+// (formulas.BlowLandRate) from the target's front, where a monster fighting
+// the caster faces it: a's base rate by p's DEX and blow rate, Backstab's
+// own rate for it.
+func BlowLandRate(p Profile, a Attack) float64 {
 	return formulas.BlowLandRate(formulas.BlowRateInput{
-		BaseRate: base, DexMul: statbonus.DEXBonus[statbonus.ClampIndex(dex)], BlowMul: 1, Front: true,
+		BaseRate: a.LandRate, DexMul: statbonus.DEXBonus[statbonus.ClampIndex(p.DEX)], BlowMul: rate(p.BlowRate),
+		Front: true, Backstab: a.Backstab,
 	})
 }
 
@@ -159,12 +169,16 @@ func swingInterval(p Profile) time.Duration {
 }
 
 // castPeriod is the time between two casts of a: its cast time (castTime)
-// and its reuse, scaled by the speed that times it unless it is static
-// (formulas.SkillReuse, with no reuse-rate modifier), whichever is longer.
+// and its reuse, scaled by p's reuse rate and the speed that times it
+// unless it is static (formulas.SkillReuse), whichever is longer.
 func castPeriod(p Profile, a Attack) time.Duration {
 	reuse := int(a.Reuse.Milliseconds())
 	if !a.StaticReuse {
-		reuse = formulas.SkillReuse(reuse, 1, whole(castSpeed(p, a)))
+		rated := p.ReuseRate
+		if a.Magic {
+			rated = p.MagicReuseRate
+		}
+		reuse = formulas.SkillReuse(reuse, rate(rated), whole(castSpeed(p, a)))
 	}
 	return max(castTime(p, a), time.Duration(reuse)*time.Millisecond)
 }
@@ -211,7 +225,7 @@ func hitDamage(p Profile, a Attack, target Profile) float64 {
 		return MagicDamage(p.MAtk, target.MDef, a.Power, a.Shot)
 	case a.Blow:
 		d := BlowDamage(p.PAtk, a.Power, target.PDef, a.Shot != NoShot)
-		return d * BlowLandRate(a.LandRate, p.DEX) / 1000 * (1 + SkillCritRate(a.CritRate, p.STR)/1000)
+		return d * BlowLandRate(p, a) / 1000 * (1 + SkillCritRate(a.CritRate, p.STR)/1000)
 	case a.Power > 0:
 		return PhysicalSkillDamage(p.PAtk, a.Power, target.PDef, a.Shot != NoShot) * (1 + SkillCritRate(a.CritRate, p.STR)/1000)
 	}

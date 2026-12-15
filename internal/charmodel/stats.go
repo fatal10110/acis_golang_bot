@@ -48,6 +48,48 @@ type Profile struct {
 	// without the weapon. A monster's is its right hand's (Combat.Dual).
 	// Calibration leaves it as modeled.
 	Dual bool
+	// ReuseRate and MagicReuseRate are the reuse-rate stats (pReuse,
+	// mReuse) that scale a physical and a magic skill's reuse (castPeriod),
+	// BlowRate the blowRate stat that scales a blow's landing
+	// (BlowLandRate); each 0 where nothing modifies it, which reads as 1.
+	// UserInfo carries none of them (Unreported), and Calibration leaves
+	// them as modeled.
+	ReuseRate, MagicReuseRate, BlowRate float64
+}
+
+// rate is a multiplier stat of a Profile, 1 for one nothing modifies.
+func rate(v float64) float64 {
+	if v == 0 {
+		return 1
+	}
+	return v
+}
+
+// modified is a multiplier stat's value as a Profile holds it: 0 for 1.
+func modified(v float64) float64 {
+	if v == 1 {
+		return 0
+	}
+	return v
+}
+
+// Unreported reports whether a stat function of the server's stat name
+// changes something of a Profile that UserInfo does not report: what a bot
+// models from its skills (WithUnreported).
+func Unreported(name string) bool {
+	switch name {
+	case stat.PReuse.Name(), stat.MagicReuseRate.Name(), stat.BlowRate.Name():
+		return true
+	}
+	return false
+}
+
+// WithUnreported is p, a profile UserInfo reported, with the stats UserInfo
+// does not report (Unreported) as b's model has them.
+func WithUnreported(p Profile, b Build) Profile {
+	m := Model(b)
+	p.ReuseRate, p.MagicReuseRate, p.BlowRate = m.ReuseRate, m.MagicReuseRate, m.BlowRate
+	return p
 }
 
 // maxDyeStat caps what dyes add to one base stat (the server grants no
@@ -158,6 +200,11 @@ func derive(b Build) (Profile, creaturestat.Plain[creaturestat.PlayerFacts]) {
 		DEX:         creaturestat.PlayerAttribute(c, f, stat.StatDEX),
 		BowReuse:    BowReuse(b.Worn),
 		Dual:        DualSwing(b.Worn),
+		// The server reads each from 1 (cast/player_actor.go ReuseRate,
+		// creature/formula.go ResolveBlowInput).
+		ReuseRate:      modified(creaturestat.PlayerStat(c, f, stat.PReuse, 1, nil, nil)),
+		MagicReuseRate: modified(creaturestat.PlayerStat(c, f, stat.MagicReuseRate, 1, nil, nil)),
+		BlowRate:       modified(creaturestat.PlayerStat(c, f, stat.BlowRate, 1, nil, nil)),
 	}
 	// A class without a level table leaves the maximum 0, which calibrates
 	// nothing; the pipeline would read it as 1.
