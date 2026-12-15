@@ -134,8 +134,8 @@ func TestSpecRaiseDoesNotWalkUnderAttack(t *testing.T) {
 	if got := raiseFrames(t, l.played(5*time.Second)); len(got) != 0 {
 		t.Fatalf("raise frames under attack: %#v", got)
 	}
-	if got := l.held(); len(got) == 0 || got[0] != "in_combat" && got[0] != "unsafe" {
-		t.Fatalf("raise held reasons = %v, want a reason", got)
+	if got := l.held(); len(got) != 1 || got[0] != "unsafe" {
+		t.Fatalf("raise held reasons = %v, want [unsafe]", got)
 	}
 }
 

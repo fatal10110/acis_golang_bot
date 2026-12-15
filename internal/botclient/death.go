@@ -125,13 +125,14 @@ const (
 	restartPolicy   = "policy"       // its death policy, while the wait still ran
 )
 
-// membersAlive counts the party members whose rows show HP: the ones that
-// could raise a dead bot (a member's scroll is not visible, so any living
-// one may hold one).
+// membersAlive counts the party members that could raise a dead bot: those
+// whose rows show HP, and those whose row carries no vitals yet (MaxHP 0:
+// unknown is not dead). A member's scroll is not visible, so any living one
+// may hold one.
 func (w *World) membersAlive() int {
 	n := 0
 	for _, m := range w.Party.Members {
-		if m.HP > 0 {
+		if m.HP > 0 || m.MaxHP <= 0 {
 			n++
 		}
 	}

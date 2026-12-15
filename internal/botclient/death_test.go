@@ -101,6 +101,35 @@ func TestRuleDeadRecover(t *testing.T) {
 	}
 }
 
+// TestRuleDeadNoRaiser: a party member whose party has no member alive
+// restarts at once (#1277), while one whose party row carries no vitals yet
+// waits as for a living member.
+func TestRuleDeadNoRaiser(t *testing.T) {
+	village := Die{ObjectID: selfID, Restart: RestartPoints{Village: true}}
+	restart := botwire.EncodeRequestRestartPoint(restartVillage)
+	down := gmAlive()
+	down.HP = 0
+	for _, tt := range []struct {
+		name string
+		rows []PartyMember
+		want []byte // nil holds
+	}{
+		{"the only member dead", []PartyMember{down}, restart},
+		{"every member dead", []PartyMember{down, {ObjectID: pcID, HP: 0, MaxHP: 50}}, restart},
+		{"one member alive", []PartyMember{down, {ObjectID: pcID, HP: 10, MaxHP: 50}}, nil},
+		{"a row with no vitals", []PartyMember{down, {ObjectID: pcID}}, nil},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			b, _ := newTestBrain(t, DefaultPersona())
+			deathApply(t, b, t0, PartySmallWindowAll{LeaderID: gmID, Members: tt.rows}, village)
+			name, a := b.decide(t0.Add(time.Second))
+			if name != "dead" || !bytes.Equal(a.payload, tt.want) {
+				t.Fatalf("decide = %q % x, want dead % x", name, a.payload, tt.want)
+			}
+		})
+	}
+}
+
 // TestDeadBotReturnsToLeader kills a party member, which takes the offered
 // resurrection or, offered none, restarts in town after the wait and then
 // follows its leader back.

@@ -218,7 +218,9 @@ func (b *Brain) raiseForget(fallen []int32) {
 
 // raiseWalk walks the raiser to a fallen member out of its sight, to the
 // position PartyMemberPosition last gave (the server sends every member's,
-// the dead included, party_channel.go sendPartyPositions, every 12 s): the
+// the dead included, party_channel.go sendPartyPositions, every 12 s; its
+// row shows HP 0 from the VitalsChanged of the death, live_player_events.go
+// and party.go sendPartyVitals): the
 // corpse is then in sight and the raise is the one in sight, whose cast
 // the server walks to castRange. It walks only where it is safe and the
 // raise can follow: the bot has a raise now (raiseMeans), HP at or over
