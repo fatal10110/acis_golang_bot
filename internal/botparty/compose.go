@@ -282,8 +282,8 @@ func (pl *planner) group() {
 
 // free are the candidates group and demand take from: eligible bots with a known name in no
 // party, holding no slot, with no order pending and none refused, not cooling down, weighing
-// more than 0 and in their preset's farming phase (offOnPurpose), the heaviest first, of a weight
-// from the highest level down.
+// more than 0 (a stranded one whatever it weighs, #1045) and in their preset's farming phase
+// (offOnPurpose), the heaviest first, of a weight from the highest level down.
 func (pl *planner) free() []*Candidate {
 	live := pl.live()
 	var free []*Candidate

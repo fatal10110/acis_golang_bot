@@ -1042,8 +1042,12 @@ The server's rules for a player in water (acis_golang `model/actor/move/creature
   times the same multiplier as the run speed, run or walk alike. Every shipped class has base 50,
   against 115 to 130 run.
 - Breath is `breathTime`: 60 s times the race's `BreathMultiplier` (0.8 dwarf to 1.5 elf),
-  changed by the Breath stat; past it the player drowns. With `AllowWater` off there is no
-  countdown and no drowning, but the bot cannot tell.
+  changed by the Breath stat. The countdown starts when the player enters water and restarts when
+  it leaves (`keepBreath`). Past it the player drowns once a second (`task/water.go`, `Drown`):
+  `drownDamage` is max HP x the race's multiplier x 0.001724 (fighter) or 0.002698 (mage), so from
+  full HP, regeneration ignored, a swimmer outlasts its breath by 250 to 725 s (#1276). With
+  `AllowWater` off there is no countdown and no drowning, but the bot cannot tell; the deployed
+  server has it on.
 - The server sends a player `ChangeMoveType` only when it toggles run and walk, so the bot takes
   its swim state from its own position in the water zones, as the server's zone flag does.
 
@@ -1063,7 +1067,9 @@ world units):
   water every band point a step past the exit becomes a state at the line's height, and the
   chain goes on by the ground rules. The open-corridor test still fails a wet cell.
 - **Breath**: the in-water part of each segment (`Water.Span`, in 3D) adds up until a segment
-  ends out of water; a stretch longer than `Swim` is `ErrBreath`. The search weighs water but
+  ends out of water; a stretch longer than `Swim` is `ErrBreath`. The walker sets `Swim` to the
+  swim speed times one 24 s breath (`swimBreath`, half the dwarf's) for every walk but a follow;
+  a follow's is budgeted on drowning (below). The search weighs water but
   cannot count breath, so `Route` then plans again keeping out of water.
 - **Hierarchy**: unchanged. The abstract graph and the nav cache hold no wet cell, and
   `Hierarchy.Route` refines with `Swim` zero. A walk the hierarchy cannot route (no member under
@@ -1076,8 +1082,8 @@ world units):
   follower whose leader stands across a river would take a far bridge (3.4x the straight line on
   the Gludio castle river, where the swim is 1.04x). When the hierarchy routes a follow, the
   walker weighs the swim too (`walker.swimAcross`): the follower swims when the swimming cell
-  planner's route swims within one breath (`Planner.Swim`; a swim past it falls back to a dry cell
-  route, which is not taken) and the dry route is both at least `swimDetourRatio` (1.5) times and
+  planner's route swims within the follower's swim budget (`Planner.Swim`; a swim past it falls back
+  to a dry cell route, which is not taken) and the dry route is both at least `swimDetourRatio` (1.5) times and
   at least `swimDetourMin` (3000 units) longer than the swim; otherwise it walks dry. Lengths are
   horizontal (`routeLength`), as the issue's probe measured them; a swim's dives are not counted.
   A swim is never shorter than the straight line, so a dry route that does not pay against the
@@ -1087,6 +1093,21 @@ world units):
   logs one DEBUG line `follow plan` with its kind (`dry`, `swim`, `unreachable` with the reason,
   or `unstuck`), its length, its ratio to the straight line and the dry and swim lengths it
   weighed (`Brain.logFollowPlan`). The hierarchy and the nav cache are unchanged.
+  - **Swim budget** (#1276, `swimBudget`): a follower may swim as long as drowning leaves it, not
+    24 s per stretch. The budget is `swimBreathMargin` (0.5) of the breath not yet spent in water
+    (60 s x the race multiplier less the stay in water, `trackWet`), plus the time the HP above a
+    reserve lasts under the server's drowning: `(HP/maxHP - swimHPReserve - mobs x
+    swimMonsterReserve) / (multiplier x rate)`, with the reserve half of max HP and a tenth for each
+    attackable monster in sight that stands in water (`swimMonsters`), the rate of a fighter or a
+    mage (`mysticClasses`). HP already lost therefore shortens it, and so does a monster. A human
+    fighter at full HP gets 320 s, an elf mage 168 s, a bot at half HP only its half breath, and a
+    bot with no HP or max HP known yet (before its first StatusUpdate) the old 24 s. It is never under
+    that 24 s: a bot in water with no budget left still swims ashore (the step checks of a swim leg
+    need a limit above zero). The planner
+    limits each wet stretch in units (swim speed x budget); the damage of a stretch persists past
+    the breath's restart on a water exit, which the reserve covers, and the follower plans again
+    every segment from its HP then. Every other walk, the straight-click check (`wetLine`) and the
+    swim ashore keep one 24 s breath.
   `TestFollowerSwimsAcrossRiver` and `TestFollowerSwimReweighs` pin it on a river with a far
   bridge.
 - **Out of the water** (#809): a bot in water whose walk the swimming cell planner cannot route

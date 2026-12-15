@@ -165,6 +165,10 @@ type Snapshot struct {
 	NavBlocked    uint64 `json:"nav_blocked_total"`
 	NavDesync     uint64 `json:"nav_desync_total"`
 	NavDoorReplan uint64 `json:"nav_door_replan_total"`
+	// NavFollowWater counts the episodes of a follow that stayed
+	// unreachable because of water (Bot.NavFollowWater, docs/walking.md,
+	// "A leader across water").
+	NavFollowWater uint64 `json:"nav_follow_water_total"`
 	// NavSegments counts the moves a blocked stop can end: the walker's
 	// segments and its talk clicks, the base of the blocked rate
 	// (docs/navigation.md, Testing).
@@ -306,6 +310,7 @@ func (r *Registry) Collect(at time.Time) *Snapshot {
 	s.NavBlocked = sum.navBlocked.Load()
 	s.NavDesync = sum.navDesync.Load()
 	s.NavDoorReplan = sum.navDoorReplan.Load()
+	s.NavFollowWater = sum.navFollowWater.Load()
 	s.NavSegments = sum.navSegments.Load()
 	s.ValuablesAds = sum.valuablesAds.Load()
 	s.ValuablesReplies = sum.valuablesReplies.Load()
@@ -379,7 +384,7 @@ type Bot struct {
 	panics                                  atomic.Uint64
 	decodeErrors                            [decodeSlots]atomic.Uint64
 	navBlocked, navDesync, navDoorReplan    atomic.Uint64
-	navSegments                             atomic.Uint64
+	navSegments, navFollowWater             atomic.Uint64
 	navPlans                                [planOutcomes]atomic.Uint64
 	valuablesAds, valuablesReplies          atomic.Uint64
 	valuablesSoldTrade, valuablesSoldStore  atomic.Uint64
@@ -414,6 +419,7 @@ func (b *Bot) fold(src *Bot) {
 	b.navDesync.Add(src.navDesync.Load())
 	b.navDoorReplan.Add(src.navDoorReplan.Load())
 	b.navSegments.Add(src.navSegments.Load())
+	b.navFollowWater.Add(src.navFollowWater.Load())
 	for i := range src.navPlans {
 		b.navPlans[i].Add(src.navPlans[i].Load())
 	}
@@ -531,6 +537,14 @@ func (b *Bot) NavPlan(o PlanOutcome, d time.Duration) {
 	}
 	b.navPlans[o].Add(1)
 	b.planTime.Observe(d.Microseconds())
+}
+
+// NavFollowWater records an episode of a follow that stayed unreachable
+// because of water (docs/walking.md, "A leader across water").
+func (b *Bot) NavFollowWater() {
+	if b != nil {
+		b.navFollowWater.Add(1)
+	}
 }
 
 // NavBlocked records a blocked stop of one of the walker's segments.

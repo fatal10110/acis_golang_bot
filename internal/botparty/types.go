@@ -154,7 +154,8 @@ type Candidate struct {
 	// walking reach and no trip its adena pays (#946). Grouping carries it first.
 	Stranded bool
 	// Carried is botclient.Status.Carried: in a party it joined stranded (#946), which carries
-	// it until the party ends. It keeps a carried pvp bot in its party (#957).
+	// it until the party ends. It keeps a carried pvp bot in its party (#957), and a carried bot of
+	// weight 0 (a `town` bot, #1045).
 	Carried bool
 	// Errand is botclient.Status.Errand: the town errand that holds the bot off a spot ("train",
 	// "shop", "preparing" and the like), "" for none (#1045). No group whose leader is on one takes
