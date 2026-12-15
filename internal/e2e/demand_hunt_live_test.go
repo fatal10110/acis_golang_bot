@@ -47,6 +47,11 @@ const (
 	// the party's non-hitter, and within the party band (3) of the
 	// Scavenger.
 	demandHealerLevel int32 = 30
+	// demandSpotMargin is the leader's spot margin: how many times as long
+	// as a kill it must last against a pack (SpotPolicy.Margin). Alone it
+	// lasts 1.2 to 2.3 times a Turek kill (by the potions it carries), and a
+	// hitter of the order is judged by margin 1 (killTime).
+	demandSpotMargin = 4
 	// demandWorkshopLevel and Create Item 2 let the workshop make the
 	// Soulshot D (craftplan.Targets: the recipe's level at most its Create
 	// Item level + 1).
@@ -56,10 +61,13 @@ const (
 	// (DH1, wantPieces), with the town spell's warehouse fees on top.
 	demandWorkshopAdena int32 = 40000
 	// demandReach is the demand party leader's spot reach (SpotPolicy
-	// MaxTravel and Wander): the lower spot it stands at, short of every
-	// Turek spot, so it farms the lower spot and walks to no Turek spot of
-	// its own.
-	demandReach int32 = 2000
+	// MaxTravel and Wander): past the nearest Turek spots (24000 from the
+	// lower spot it stands at) and within botparty.HuntReach. The organizer
+	// forms a party only for a spot its leader reports it can walk to
+	// (OrderKill.Spots, #1174), and the leader claims it only within this
+	// reach (claimHuntSpot). The scenario asserts it still farms the lower
+	// spot until the party forms.
+	demandReach int32 = 30000
 	// leaderSpot is a maker of level 14 monsters (spawnlist 18_21.xml,
 	// one kind), 24000 from the nearest Turek War Hound maker: a lower spot
 	// (claimLower) the level 27 Scavenger fits by the model and outlasts,
@@ -91,6 +99,13 @@ const (
 	// demandShots is one Soulshot D craft's batch (recipe 20), the
 	// customer's shot stock.
 	demandShots int32 = 156
+	// brigandineTunic is a D grade heavy chest piece (P.Def 103) the Scavenger
+	// wears over its Saber: with only the starter shirt and pants (P.Def 97)
+	// the kill model has a level 27 Scavenger die before it kills a Turek War
+	// Hound (kill 38 s, die 25-32 s, packFight at the earning margin), so it
+	// reports no kill time against the order and is no hitter of it. With the
+	// tunic it lasts about 45 s and is a hitter of the order.
+	brigandineTunic int32 = 352
 	// demandCustLevel wears the Saber (D grade from 20) without penalty.
 	demandCustLevel int32 = 25
 )
@@ -206,15 +221,28 @@ func scavengerPersona() botclient.Persona {
 
 // partyScavengerPersona is scavengerPersona with a spot reach of
 // demandReach: the demand party's leader, which farms the lower spot it
-// stands at (leaderSpot). A farming bot is not stranded (Status.Stranded
-// keeps a bot out of a demand party: its pick found no spot of its level
-// in reach and no trip its adena pays), and it earns its spot's adena an
-// hour (Status.EarnHour), which the Turek order's worth beats at a 0
-// margin.
+// stands at (leaderSpot) and reaches the Turek spots its party hunts. A
+// farming bot is not stranded (Status.Stranded keeps a bot out of a demand
+// party: its pick found no spot of its level in reach and no trip its adena
+// pays), and it earns its spot's adena an hour (Status.EarnHour), which the
+// Turek order's worth beats at a 0 margin.
 func partyScavengerPersona() botclient.Persona {
 	p := scavengerPersona()
 	p.Spots.MaxTravel, p.Spots.Wander, p.Spots.FarWalk = demandReach, demandReach, demandReach
 	p.Spots.Overflow = false
+	// Left to its class's spot margin, the potions the Scavenger buys with
+	// its adena had it pick a Turek spot alone, ahead of the party: with
+	// demandSpotMargin it stays on its lower spot until the organizer
+	// forms the party. The scenario ends with the find, before the leader
+	// walks to the Turek spot, so what the margin does to that claim
+	// (packFits with the Cleric in the crew) is asserted by no step.
+	p.Spots.Margin = demandSpotMargin
+	// The Scavenger starts with no potions or arrows (strip) and, with its
+	// fare in adena, runs out of them within minutes at the lower spot: its
+	// supply trip then lands it in Gludio, 50000 from the spots and past its
+	// reach, a stranded bot no party seats, before the organizer forms one.
+	// The sale trip after the find is not a run-out trip.
+	p.Supply.ReturnMinutes = 0
 	return p
 }
 
@@ -229,15 +257,15 @@ func demandHealerPersona() botclient.Persona {
 
 // runScavenger runs account's Dwarven Fighter playing persona on board and
 // spots, stripped of an earlier run's scroll 1804, adena and consumables
-// (ending as end says, at its level) and wielding a Saber (a starter club kills no
-// Turek by the kill model, packFight, so it would be no hitter of the
-// order), made a level demandScavLevel Scavenger with its spoil kit by the
-// GM.
+// (ending as end says, at its level), wielding a Saber and wearing a Brigandine
+// Tunic (a starter club, or no armor, has it die before it kills a Turek by
+// the kill model, packFight, so it would be no hitter of the order), made a
+// level demandScavLevel Scavenger with its spoil kit by the GM.
 func runScavenger(t *testing.T, ctx context.Context, tg *Target, gm *GMClient, account string, persona func() botclient.Persona, end stripEnd, items map[int32]datapack.Item, travel *botclient.TravelMap, board *botclient.StoreRegistry, spots *botclient.SpotRegistry) *farmer {
 	t.Helper()
 	end.level = demandScavLevel
-	strip(t, ctx, tg, gm, with(items, append(slices.Clone(consumables), saber, soulshotScroll)...), account, &botclient.DwarvenFighter,
-		end, saber, squiresShirt, squiresPants)
+	strip(t, ctx, tg, gm, with(items, append(slices.Clone(consumables), saber, brigandineTunic, soulshotScroll)...), account, &botclient.DwarvenFighter,
+		end, saber, brigandineTunic, squiresPants)
 	f := bpRun(t, ctx, tg, account, &botclient.DwarvenFighter, persona, func(cfg *botclient.BrainConfig) {
 		onBoard(travel, board)(cfg)
 		cfg.Spots = spots
@@ -351,10 +379,18 @@ func TestLiveDemandParty(t *testing.T) {
 	spots := turekSpots(t, tg, leaderSpot)
 	lead := spots.Spots()[slices.IndexFunc(spots.Spots(), func(s datapack.Spot) bool { return s.Maker == leaderSpot })]
 	leadAt := botclient.Point{X: lead.Center.X, Y: lead.Center.Y, Z: lead.Z}
+	walkable := 0
 	for _, s := range spots.Spots() {
-		if d := dist(leadAt, botclient.Point{X: s.Center.X, Y: s.Center.Y}); s.Maker != leaderSpot && (d <= float64(demandReach) || d > botparty.HuntReach) {
-			t.Fatalf("spot %s centre %v is %.0f from the leader's spot, want past %d and within %d", s.Maker, s.Center, d, demandReach, botparty.HuntReach)
+		d := dist(leadAt, botclient.Point{X: s.Center.X, Y: s.Center.Y})
+		if s.Maker != leaderSpot && d > botparty.HuntReach {
+			t.Fatalf("spot %s centre %v is %.0f from the leader's spot, want within %d", s.Maker, s.Center, d, botparty.HuntReach)
 		}
+		if s.Maker != leaderSpot && d <= float64(demandReach) {
+			walkable++
+		}
+	}
+	if walkable == 0 {
+		t.Fatalf("no Turek spot within the leader's reach %d of its spot: the organizer forms no party for a spot it cannot walk to (#1174)", demandReach)
 	}
 	board := marketBoard(travel)
 	runLedger(t, board)
