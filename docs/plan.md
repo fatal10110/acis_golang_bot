@@ -371,8 +371,10 @@ sidesteps, detours, hops and the hour-long spot avoid are gone. The live scenari
   out of cast range is walked to (the server walks a cast asked without shift); one bot of the
   process raises a corpse. A member of level 20 or over with no raise skill keeps 2 x 737
   (`Supply.RaiseScrolls`), bought only while in a party, in a visit due anyway, from the adena its
-  supplies leave; 3936 is never bought. A corpse known only from `PartyMemberPosition` is not
-  raised;
+  supplies leave; 3936 is never bought. A corpse out of sight is walked back to, from its last
+  `PartyMemberPosition`, when the raiser could raise now and it is safe (#1277); a dead member
+  waits `ResurrectWait` (5 min) while a member of its party lives, and restarts at once with none,
+  logging its reason;
 - loot follows the leader's party loot rule, finders keepers included (owner decision on #940,
   2026-12-01; this replaces "under finders-keepers the support never loots"): a member picks up the
   drops of monsters it hit and of monsters a mate hit, which the server reserves to the party when
