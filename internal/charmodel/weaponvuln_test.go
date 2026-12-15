@@ -62,6 +62,15 @@ func TestMonsterVulnerabilities(t *testing.T) {
 			t.Errorf("%s: damage scaled by %v, want %v", tt.name, got, tt.mul)
 		}
 	}
+	// A monster's own weapon meets the bot's vulnerability.
+	npc.Combat.Weapon = "BOW"
+	guarded := Profile{PDef: 100, MaxHP: 1000}
+	bare := guarded
+	guarded.WeaponVuln = f.Profile.WeaponVuln
+	archer := Monster(npc)
+	if got := hitDamage(archer, Attack{}, guarded) / hitDamage(archer, Attack{}, bare); math.Abs(got-0.5) > 0.01 {
+		t.Errorf("monster bow hit scaled by %v, want 0.5", got)
+	}
 	// A player's hit on a player reads the same.
 	bot.Weapon = "BOW"
 	me, resisting, open := Fighter{Profile: bot}, Fighter{Profile: f.Profile}, Fighter{Profile: plain.Profile}

@@ -55,8 +55,9 @@ type Profile struct {
 	// UserInfo carries none of them (Unreported), and Calibration leaves
 	// them as modeled.
 	ReuseRate, MagicReuseRate, BlowRate float64
-	// Weapon is the kind of weapon the side attacks with (WeaponKind), ""
-	// for fists and for a monster or servitor. WeaponVuln is what it takes
+	// Weapon is the kind of weapon the side attacks with (WeaponKind; a
+	// monster's is its right hand's, Combat.Weapon), "" for fists and for a
+	// servitor. WeaponVuln is what it takes
 	// from each kind, from its passives, sets and effects. Calibration
 	// leaves both as modeled.
 	Weapon     string
@@ -311,6 +312,7 @@ func monster(n datapack.NPC) (p Fighter, unevaluated int, err error) {
 		RunSpeed:   float64(creaturestat.NPCRunSpeed(c, f)),
 		BowReuse:   s.BowReuse,
 		Dual:       s.Dual,
+		Weapon:     s.Weapon,
 		WeaponVuln: weaponVulns(calc),
 	}
 	return out, len(skipped), nil
