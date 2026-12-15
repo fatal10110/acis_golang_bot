@@ -240,13 +240,17 @@ func (s *signsErrand) shun(now time.Time) {
 	s.end(now, visitShunFor)
 }
 
-// sent records a packet of the visit that went out at now: a bypass or a
-// talk leaves the page behind, and the priest stop moves on (priestSent).
+// sent records a packet of the visit that went out at now: a bypass counts
+// toward signsBypasses (a link the pacer holds does not), a bypass or a talk
+// leaves the page behind, and the priest stop moves on (priestSent).
 func (s *signsErrand) sent(a Action, now time.Time) {
 	if !s.v.active() || a.object == 0 || a.object != s.v.obj {
 		return
 	}
 	s.priestSent(a, now)
+	if a.kind == actBypass {
+		s.bypasses++
+	}
 	if a.kind == actMultiSellChoose {
 		return
 	}
@@ -350,7 +354,7 @@ func (b *Brain) ruleSigns(now time.Time) (Action, bool) {
 			s.end(now, rest)
 			return Action{}, false
 		}
-		if s.bypasses++; s.bypasses > signsBypasses {
+		if s.bypasses >= signsBypasses {
 			b.giveUp(errandSigns, stepPage, reasonBypassCap, now)
 			s.shun(now)
 			return Action{}, false
