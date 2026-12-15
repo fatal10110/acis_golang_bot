@@ -211,8 +211,8 @@ GOMEMLIMIT=1GiB bots swarm \
     ready, and Go's `select` picks one at random: half the time the wake ran before the events
     queued meanwhile were applied, so it decided on a world as old as the stall, and could give
     up a Logout, a walk segment or an inspect whose answer was queued unread. `Brain.Run` now
-    applies the queued events before a timed wake (`takeQueued`). The verdict and mail arms keep
-    their order: they are the panel's own and are never queued by a stall.
+    applies the queued events before a timed wake (`takeQueued`). Only the events are applied first: the verdict and mail
+    arms (the panel's commands) keep their order.
   - *The bot's, not a cause.* About 3 goroutines and 1 timer per bot (about 3,000 and 1,000 for
     1,000 bots), none growing with the run; every timer is reset once per pass; the pacer's
     bucket caps at one burst after a stall, so a stall never makes a flood. A route plan
