@@ -38,7 +38,7 @@ orders of `decide` and `send` (the spike tried 4 of 36 orders that matter, all o
 | `internal/brain/<feature>` | One package for each FM4 feature, plus the always-on ones (below); one Go type holding that feature's state | the packages below it in the layer order, and the four base packages |
 | `internal/brain/facts` | The fact types, the derived events and the per-event record's type: values, no behavior beyond reading them | `internal/botclient` only |
 | `internal/brain/kit` | What features take from today's kernel files: `holds[K]`, `alarm`, the build of a bot (a fact the kernel computes), the skill toggles, `stepState` | `botclient`, `facts` |
-| `internal/brain/view` | Functions with no state of their own that read the world model, the configuration and game data: the calls the estimate below finds pure | `botclient` |
+| `internal/brain/view` | Functions with no state of their own that read the world model, the configuration, game data and facts: the calls the estimate below finds pure | `botclient`, `facts` |
 | `internal/brain/walk` | The walker and the escape breaker (`walker*.go`, `water_escape.go`, `escape.go`) | `botclient`, `facts`, `kit`, `view` |
 | `internal/brain/errand` | NB6's helpers: the approach to an NPC, the wait for an answer, `giveUp` (`visit.go`, `giveup.go`) and the errand interface | `botclient`, `facts`, `kit`, `view`, `walk` |
 
@@ -51,7 +51,7 @@ by `botclient`.
 A package imports only packages of a lower layer, and inside a layer only those before it.
 The layers are NB10's groups, so a group written later can call the groups already written:
 
-0. base: `walk`, `errand`, `view` (with `facts` and `kit` below all);
+0. base: `facts`, `kit` and `view` below all, then `walk` and `errand`;
 1. the hunting core and the always-on features;
 2. the party (ME2's first group, see "The order of the groups");
 3. the supplies;
@@ -63,14 +63,15 @@ The layers are NB10's groups, so a group written later can call the groups alrea
 Inside a layer the order is the one with the fewest places that cross upward (a search over
 single moves, run on the measurements):
 
-`walk < errand < view < combat < spots < rest < servitor < spoil < chat < inspect < outcome <
+`view < walk < errand < combat < spots < rest < servitor < spoil < chat < inspect < outcome <
 orders < status < trip < usemeter < buffs < shots < pvp < death < farming < loot < corpse <
 partybuffer < party < shop < supplytrip < trade < market < warehouse < gear < dyes < enchant <
 multisell < newbie < sevensigns < townhops < training < classchange < crafting < clan < valuables
 < workshop < project < store < kernel`.
 
-The packages split out of one measured feature (below) take the place of the feature they come
-from.
+For this order only, the packages split out of one measured feature (below) are counted as that
+feature, since the measurement cannot see them apart; their layers are the ones the table below
+gives (the PvP modes in layer 6, `prompts`, `goal` and `idle` in layer 1).
 
 ### A feature that is off
 
@@ -274,44 +275,46 @@ The input is ME1's crossings at `1390095`: 744 ordered pairs of measured feature
 130 of them mutual pairs. Mapped to section 1's packages (the analyzer's feature granularity),
 every place gets one resolution by these rules:
 
-1. **Inside** one package: no crossing is left (374 places).
+1. **Inside** one package: no crossing is left (383 places).
 2. **View:** a call that reads only the world model, the configuration, the build and game data
    moves into `view` (566 places, 125 functions).
-3. **Kernel:** a feature's use of the kernel's files moves to `kit` or becomes a fact (224 places;
+3. **Kernel:** a feature's use of the kernel's files moves to `kit` or becomes a fact (223 places;
    the table below).
 4. **Down:** a package uses a lower one by its exported methods; a field read becomes an accessor
-   and a field write a method of the owner (2,236 places).
+   and a field write a method of the owner (2,239 places).
 5. **Up**, from a lower package to a higher one, by what the place does:
-   - a read, or a call that changes nothing but a cache: a **fact** the higher one publishes (457);
+   - a read, or a call that changes nothing but a cache: a **fact** the higher one publishes (461);
    - a question about what the bot keeps or wants (keeps, wants, valuables, junk, upgrades): an
      entry of NB7's **needs list**, each with the feature that asked (68);
    - a call that changes the higher one's state and returns nothing the caller uses: a **derived
      event** the higher one handles (173);
    - a call that changes its state and returns an answer the caller uses in the same step: a
-     **small interface** declared by the caller and wired by the kernel (D71) (58 places, 40
-     methods, 35 interfaces, listed below).
+     **small interface** declared by the caller and wired by the kernel (D71) (45 places, 36
+     methods, 32 interfaces, listed below).
 
 Which call reads only, changes a cache, or changes state is an *estimate*: a scan of each
 method's body for assignments through its receiver or the brain and of the calls it makes, with
 the caches named (`built*`, `gearVal`, `gearModel`, `towns`, `fares`, `members`, `board`,
 `pvpMix.version`, the pacer's refill). Spot checks: `worn` is a read with a cache; `preparing`
 disarms its gate lazily and is read as a fact the owner keeps current; `errandRunning` and
-`onErrand` are the errand fact (NB5). A PR that writes a pair checks its rows and, where a row is
+`onErrand` are the errand fact (NB5); `gearModel.value` writes only its memo (`gear_model.go`), so
+it is a fact although the scan's transitive writes reached the world through names it shares with
+other methods. A PR that writes a pair checks its rows and, where a row is
 wrong, amends this section.
 
 ### The order of the groups
 
 NB10 says ME2 orders the groups, and ME2's table (`rule-decisions.md`) gives party, supplies,
 market and trade, town errands, the order section 1 uses. The upward places the layers leave
-between the four groups under each order (excluding the hunting core's own upward places, which
-are the same in all):
+between the four groups under each order (the places from the hunting core up into the four groups
+are counted too; they are the same under every order):
 
 | Order | Upward places |
 | --- | ---: |
-| supplies, town errands, market and trade, party (fewest) | 495 |
-| supplies, town errands, party, market and trade (NB10's list) | 504 |
-| party, supplies, market and trade, town errands (ME2's, used here) | 572 |
-| party, market and trade, town errands, supplies (most) | 626 |
+| supplies, town errands, market and trade, party (fewest) | 484 |
+| supplies, town errands, party, market and trade (NB10's list) | 493 |
+| party, supplies, market and trade, town errands (ME2's, used here) | 561 |
+| party, market and trade, town errands, supplies (most) | 615 |
 
 ME2's order costs 77 places more than the cheapest, each a fact, an event or an interface instead
 of a call; it builds first the group that most decisions run in (party, 28.9 % of the decisions of
@@ -359,30 +362,30 @@ importing `facts`, `kit` and `view`:
 | buffs | spots, usemeter | combat |
 | usemeter | outcome | — |
 | trip | errand, spots | status |
-| status | spots | walk, view, orders |
+| status | spots | view, walk, orders |
 | orders | spots, chat, inspect | — |
 | outcome | — | spots, servitor |
 | inspect | errand | spots |
 | chat | — | — |
 | spoil | combat | — |
-| servitor | spots | combat, rest |
+| servitor | combat, spots | rest |
 | rest | — | combat, spots |
 | spots | walk, errand | combat |
 | combat | walk | — |
-| view | — | — |
 | errand | walk | — |
 | walk | — | — |
+| view | — | — |
 
-Today, on the same packages, the reads alone have 65 mutual pairs and the calls 62; ME1's call
+Today, on the same packages, the reads alone have 65 mutual pairs and the calls 61; ME1's call
 graph is one group.
 
 ### What features take from the kernel's files
 
 | Name | Places | Used by | Becomes |
 | --- | ---: | --- | --- |
-| `Brain.build` | 65 | classchange, combat, corpse, death, dyes, gear, outcome, party, partybuffer, pvp, rest, servitor, shop, spoil, spots, status, training | fact (the build) |
+| `Brain.build` | 66 | classchange, combat, corpse, death, dyes, gear, outcome, party, partybuffer, pvp, rest, servitor, shop, spoil, spots, status, training | fact (the build) |
 | `holds.held` | 34 | combat, market, multisell, newbie, party, pvp, sevensigns, shop, spots, townhops, training, trip, warehouse, workshop | `kit` |
-| `Brain.toggle` | 30 | combat, corpse, death, errand, farming, loot, market, party, partybuffer, pvp, spoil, store, supplytrip, walk | `kit` |
+| `Brain.toggle` | 31 | combat, corpse, death, errand, farming, loot, market, party, partybuffer, pvp, spoil, store, supplytrip, walk | `kit` |
 | `holds.set` | 21 | combat, market, multisell, newbie, party, pvp, sevensigns, shop, spots, supplytrip, training, trip, warehouse | `kit` |
 | `alarm.at` | 13 | chat, party, partybuffer | `kit` |
 | `holds.prune` | 8 | combat, market, party, pvp, spots | `kit` |
@@ -390,7 +393,6 @@ graph is one group.
 | `Brain.buffWeapon` | 5 | party, partybuffer | `kit` |
 | `alarm.armed` | 4 | chat, party, partybuffer | `kit` |
 | `escapeBreaker.open` | 4 | death, party, walk | `walk` |
-| `Brain.flee` | 3 | combat, pvp | `kit` |
 | `logoutState.requested` | 3 | inspect, orders | kernel; event "logout ordered", fact for `inspect` |
 | `rule.name` | 3 | party | fact of the decision |
 | `Brain.requestLogout` | 2 | orders | kernel; event "logout ordered" |
@@ -413,11 +415,25 @@ graph is one group.
 
 `Brain.build` and `buildKey`: the build is a fact the kernel computes once per decision and event
 (today's cache). `holds`, `alarm`: types in `kit`. `Brain.toggle`, `stepState`, `buffWeapon`,
-`wornKind`, `flee`: `kit` functions over the world and the build (they read no feature's state).
+`wornKind`: `kit` functions over the world and the build (they read no feature's state).
 `escapeBreaker`: `walk`. `logoutState` and `requestLogout`: the kernel owns the logout; `orders`
 emits "logout ordered", and `inspect` reads a fact of it. `rule.name`, `rule.stays`: facts of the
 decision (the rule that holds, the stay filter). `Brain.send` from `inspect`: the answer is an
 action the kernel sends like any other, attributed to the panel's inspect.
+
+Two methods take an owner the measurement does not give them, and the tables of this section count
+them there:
+
+- `Brain.flee` and `fleePoint` (`rules.go`), with the `fleeing` run of `brain.go`, are `combat`'s:
+  flee orders the servitor out (`servitorStop`), casts the kit's Flee skill (`castOn`), and walks
+  (`goTo`), so it is no `kit` function. `combat` calls it from its own rows (critical, outnumbered,
+  attacked), and `pvp`'s break-off calls it down. What it reads above `combat` is a fact:
+  `servitorStop` (the servitor's stop order, which changes nothing until the kernel sends it) and
+  `karmaLine` (`pvp`'s karma margin).
+- `Brain.castOn` (`support.go`) is the cast action every caster uses (stand, wait out a cast,
+  `sightWalk`, select, cast), not a party buffer's service: it moves down into `combat`, its lowest
+  user, where `castPending` and `sightWalk` already are. `servitor`, `pvp`, `party` and
+  `partybuffer` call it down, and a brain without `partybuffer` still casts.
 
 ### The D71 interfaces
 
@@ -427,40 +443,37 @@ implementation; a PR that finds a fact or an event fits removes it here.
 | # | Caller | Implemented by | Methods |
 | --- | --- | --- | --- |
 | 1 | clan | project | `Brain.projectClanRows` |
-| 2 | combat | partybuffer | `Brain.castOn` |
-| 3 | combat | pvp | `Brain.partyFoe` |
-| 4 | crafting | workshop | `Brain.crystalLoot` |
-| 5 | death | party | `Brain.partyTrip` |
-| 6 | errand | party | `Brain.spawnWalk`, `Brain.townLeash` |
-| 7 | loot | warehouse | `Brain.startPrivate` |
-| 8 | market | gear | `Brain.sourcePieces` |
-| 9 | market | warehouse | `Brain.startPrivate` |
-| 10 | orders | party | `Brain.clearSlot` |
-| 11 | orders | valuables | `Brain.whisperHeard` |
-| 12 | party | workshop | `Brain.huntOver` |
-| 13 | partybuffer | party | `Brain.defendTarget` |
-| 14 | pvp | gear | `gearModel.value` |
-| 15 | pvp | partybuffer | `Brain.assistTarget`, `Brain.castOn` |
-| 16 | servitor | partybuffer | `Brain.castOn` |
-| 17 | shop | dyes | `Brain.plannedDye` |
-| 18 | shop | gear | `Brain.jumpGoal` |
-| 19 | shop | market | `Brain.shopGoal` |
-| 20 | shop | multisell | `Brain.shadowNext` |
-| 21 | shop | supplytrip | `Brain.loadSendsHome` |
-| 22 | shots | shop | `Brain.nextWeapon` |
-| 23 | spots | market | `Brain.claimHuntSpot` |
-| 24 | spots | townhops | `Brain.rotate` |
-| 25 | spots | trip | `Brain.starterTrip` |
-| 26 | spots | workshop | `Brain.workshopRotate` |
-| 27 | supplytrip | workshop | `Brain.huntOver` |
-| 28 | trade | market | `Brain.buysItem`, `Brain.postItemSale` |
-| 29 | trade | project | `Brain.postScrollSale`, `Brain.projectComplete` |
-| 30 | trade | store | `Brain.storeLoot` |
-| 31 | trip | party | `Brain.fareHold` |
-| 32 | trip | project | `Brain.saleTown` |
-| 33 | usemeter | shots | `Brain.shotWeapons` |
-| 34 | valuables | store | `Brain.tradeReady` |
-| 35 | workshop | store | `Brain.buyWork`, `Brain.productWork` |
+| 2 | combat | pvp | `Brain.partyFoe` |
+| 3 | crafting | workshop | `Brain.crystalLoot` |
+| 4 | death | party | `Brain.partyTrip` |
+| 5 | errand | party | `Brain.spawnWalk`, `Brain.townLeash` |
+| 6 | loot | warehouse | `Brain.startPrivate` |
+| 7 | market | gear | `Brain.sourcePieces` |
+| 8 | market | warehouse | `Brain.startPrivate` |
+| 9 | orders | party | `Brain.clearSlot` |
+| 10 | orders | valuables | `Brain.whisperHeard` |
+| 11 | party | workshop | `Brain.huntOver` |
+| 12 | partybuffer | party | `Brain.defendTarget` |
+| 13 | pvp | partybuffer | `Brain.assistTarget` |
+| 14 | shop | dyes | `Brain.plannedDye` |
+| 15 | shop | gear | `Brain.jumpGoal` |
+| 16 | shop | market | `Brain.shopGoal` |
+| 17 | shop | multisell | `Brain.shadowNext` |
+| 18 | shop | supplytrip | `Brain.loadSendsHome` |
+| 19 | shots | shop | `Brain.nextWeapon` |
+| 20 | spots | market | `Brain.claimHuntSpot` |
+| 21 | spots | townhops | `Brain.rotate` |
+| 22 | spots | trip | `Brain.starterTrip` |
+| 23 | spots | workshop | `Brain.workshopRotate` |
+| 24 | supplytrip | workshop | `Brain.huntOver` |
+| 25 | trade | market | `Brain.buysItem`, `Brain.postItemSale` |
+| 26 | trade | project | `Brain.postScrollSale`, `Brain.projectComplete` |
+| 27 | trade | store | `Brain.storeLoot` |
+| 28 | trip | party | `Brain.fareHold` |
+| 29 | trip | project | `Brain.saleTown` |
+| 30 | usemeter | shots | `Brain.shotWeapons` |
+| 31 | valuables | store | `Brain.tradeReady` |
+| 32 | workshop | store | `Brain.buyWork`, `Brain.productWork` |
 
 The errand interface of NB6 (is it under way, the NPC visits it holds, is it a town errand, drop
 it) is not a D71 use: every errand implements it.
@@ -472,18 +485,18 @@ is a down call, inside one package, or a move to `view` or `kit`.
 
 | from | to | places | fact | needs list (NB7) | derived event | interface (D71) |
 | --- | --- | ---: | --- | --- | --- | --- |
+| view | status | 1 | `Brain.nearestTown` |  |  |  |
 | walk | spots | 7 | `Brain.swimOut`, `navPoint.m` |  | `spotVisit.adrift`, `swimFor.dest`, `swimFor.drops`, `swimFor.walk` |  |
 | walk | pvp | 2 | `Brain.karmaArea`, `Brain.siegeArea` |  |  |  |
 | walk | store | 1 | `storeState.stoodAt` |  |  |  |
 | errand | orders | 1 | `orders.follow` |  |  |  |
 | errand | party | 2 |  |  |  | `Brain.spawnWalk`, `Brain.townLeash` |
-| view | status | 1 | `Brain.nearestTown` |  |  |  |
 | combat | spots | 2 | `spotCand.i` |  |  |  |
 | combat | rest | 1 | `Brain.restWithheld` |  |  |  |
-| combat | servitor | 2 | `Brain.servitorLeading`, `Brain.servitorOrder` |  |  |  |
+| combat | servitor | 3 | `Brain.servitorLeading`, `Brain.servitorOrder`, `Brain.servitorStop` |  |  |  |
 | combat | orders | 1 | `Brain.assisted` |  |  |  |
-| combat | pvp | 30 | `Brain.castInRange`, `Brain.duelFoe`, `Brain.fightKind`, `Brain.fightRule`, `Brain.inDuel`, `Brain.longCastHeld`, `Brain.meleeInRange`, `Brain.moveOK`, `Brain.olympiadFoe`, `Brain.poleHeld`, `Brain.poleReposition`, `Brain.sameField`, `Brain.selectPending`, `Brain.selfHealer`, `Brain.siegeAlly`, `Brain.standIn`, `Brain.stepHeld`, `Brain.swingHeld` |  | `Brain.pkFightBack`, `Brain.pvpCast` | `Brain.partyFoe` |
-| combat | partybuffer | 7 | `assistPlan.target` |  |  | `Brain.castOn` |
+| combat | pvp | 31 | `Brain.castInRange`, `Brain.duelFoe`, `Brain.fightKind`, `Brain.fightRule`, `Brain.inDuel`, `Brain.karmaLine`, `Brain.longCastHeld`, `Brain.meleeInRange`, `Brain.moveOK`, `Brain.olympiadFoe`, `Brain.poleHeld`, `Brain.poleReposition`, `Brain.sameField`, `Brain.selectPending`, `Brain.selfHealer`, `Brain.siegeAlly`, `Brain.standIn`, `Brain.stepHeld`, `Brain.swingHeld` |  | `Brain.pkFightBack`, `Brain.pvpCast` | `Brain.partyFoe` |
+| combat | partybuffer | 1 | `assistPlan.target` |  |  |  |
 | combat | party | 1 | `Brain.buffsMembers` |  |  |  |
 | spots | servitor | 2 | `Brain.servitorModel`, `Brain.spotMargin` |  |  |  |
 | spots | outcome | 3 | `Brain.stayArrive`, `Brain.stayEnd`, `spotStay.open` |  |  |  |
@@ -501,7 +514,7 @@ is a down call, inside one package, or a move to `view` or `kit`.
 | spots | workshop | 9 | `Brain.workshopGear` |  | `workshopCycle.hunt`, `workshopCycle.targets`, `workshopKey.common`, `workshopKey.commonLevel`, `workshopKey.dwarven`, `workshopKey.dwarvenLevel` | `Brain.workshopRotate` |
 | spots | project | 1 | `projectSession.hunt` |  |  |  |
 | rest | party | 3 | `Brain.buffsMembers`, `Brain.partyCrew`, `Brain.rebuffCost` |  |  |  |
-| servitor | partybuffer | 10 | `buffKey.target` |  | `buffKey.skill`, `buffKey.target` | `Brain.castOn` |
+| servitor | partybuffer | 7 | `buffKey.target` |  | `buffKey.skill`, `buffKey.target` |  |
 | servitor | shop | 15 | `reagent.count`, `reagent.item` |  | `reagent.count`, `reagent.item` |  |
 | chat | valuables | 5 | `whisperOut.to`, `whisperQueue.out` |  | `Brain.ruleWhisper`, `Brain.whisperSent`, `whisperQueue.out` |  |
 | inspect | shop | 1 | `shopVisit.v` |  |  |  |
@@ -543,10 +556,10 @@ is a down call, inside one package, or a move to `view` or `kit`.
 | shots | gear | 8 | `Brain.valuer`, `Brain.worn`, `gearItem.part`, `gearModel.role`, `gearModel.tank` | `Brain.beatsBy` |  |  |
 | shots | multisell | 1 |  | `Brain.keptWeapon` |  |  |
 | shots | clan | 2 |  |  | `clanShots.grades`, `clanShots.table` |  |
-| pvp | partybuffer | 13 | `Brain.healSkill`, `Brain.patients`, `assistPlan.seen`, `assistPlan.target` |  | `buffKey.skill`, `buffKey.target` | `Brain.assistTarget`, `Brain.castOn` |
+| pvp | partybuffer | 11 | `Brain.healSkill`, `Brain.patients`, `assistPlan.seen`, `assistPlan.target` |  | `buffKey.skill`, `buffKey.target` | `Brain.assistTarget` |
 | pvp | party | 7 | `Brain.channelMate`, `Brain.onErrand`, `partyStrand.carried` |  |  |  |
 | pvp | supplytrip | 3 | `Brain.onFoot`, `supplyTrip.active` |  |  |  |
-| pvp | gear | 22 | `Brain.townFare`, `gearInputs.key`, `gearModel.build`, `gearModel.buildOf`, `gearModel.calib`, `gearModel.dressed`, `gearModel.in`, `gearModel.norm`, `gearModel.pvp`, `outfit.dyes`, `outfit.key`, `outfit.sets`, `outfit.shot`, `outfit.w` |  | `gearModel.pvp` | `gearModel.value` |
+| pvp | gear | 22 | `Brain.townFare`, `gearInputs.key`, `gearModel.build`, `gearModel.buildOf`, `gearModel.calib`, `gearModel.dressed`, `gearModel.in`, `gearModel.norm`, `gearModel.pvp`, `gearModel.value`, `outfit.dyes`, `outfit.key`, `outfit.sets`, `outfit.shot`, `outfit.w` |  | `gearModel.pvp` |  |
 | pvp | classchange | 1 | `classVisit.nobleAsked` |  |  |  |
 | death | party | 6 | `Brain.leaderReported`, `Brain.partyCrew`, `Brain.recallAfterLeader` |  | `Brain.chaseRecall`, `Brain.leaveSlot` | `Brain.partyTrip` |
 | death | shop | 1 |  | `Brain.floor` |  |  |
@@ -636,15 +649,39 @@ ME1's Surface table (`brain-crossings.md`, "Surface", at `1390095`) is the list,
 622 unexported names of kept code that brain code uses. #1151 exports them by these rules:
 
 - **Methods, functions, constants, variables and types** (173 methods, 19 functions, 147
-  constants, 19 variables, 29 types) are exported under their own name, capitalized, unless a
-  name is used only by a feature the design moves into kept code.
+  constants, 19 variables, 29 types) are exported under their own name, capitalized, except the
+  names only code that stays in `botclient` uses (below).
 - **Fields of kept types other than `TravelMap`** (175): read ones get an accessor; the 106
   written ones are written today by brain code, and each gets the owner's method that states the
   write, or moves with its feature (the `PartyClaims` writes are the `partyclaim` package's, which
   calls the registry's methods).
 - **`TravelMap`** (60 fields, 31 methods): section 7.
-- **Not exported:** the 41 names only written (13 of `TravelMap`, the builder's own; 5 of
-  `PartyClaims`; 5 of `decodeError`; and others), unless a reader appears.
+- **Kept code the measurement counts as features.** Two files hold code that stays in `botclient`
+  although the analyzer's map gives them to a feature: `travel.go`'s builder, `NewTravelMap` (which
+  `cmd/bots` calls, with `setHennas`), and `decodeskip.go`'s `gameDecodeError` and
+  `loginDecodeError` (which `login.go` and `character.go` call). The names only they use stay
+  unexported: the eight functions `indexBuffPotions`, `indexMaxCharges`, `indexMultisells`,
+  `indexPotions`, `indexShots`, `indexSkillStacks`, `indexSupply`, `indexWeights`; the method
+  `TravelMap.setHennas`; the type `decodeError`. The rest of `travel.go` goes with `trip`; of
+  `decodeskip.go` only `Brain.skipped` is brain code (the kernel's), the rest is the session's.
+  The map is revised with the rest (#1281).
+- **Not exported:** the 41 fields brain code writes and never reads. The writes go through the
+  owner's methods (the bullet on fields) or stay in kept code:
+  - `TravelMap` (13, written only by `NewTravelMap`): `aggro`, `bosses`, `corpseTimes`,
+    `maxCharges`, `monsters`, `npcLevels`, `potions`, `reagents`, `refMobs`, `skillStacks`,
+    `stacks`, `supply`, `undead`;
+  - `decodeError` (5, written only by its two constructors): `err`, `key`, `length`, `login`,
+    `packet`;
+  - `PartyClaims` (5, the `partyclaim` package's, through the registry's methods): `byBot`,
+    `byLeader`, `carried`, `fares`, `roomJoins`;
+  - the other 18, each through a method or constructor of its owner type that #1151 adds:
+    `AdBoard` `last`, `perHour`, `regionGap` (valuables); `Channel` `asked` and `ChannelParty`
+    `askedAt` (party); `CraftBoard` `clans` (crafting); `OutcomeQueue` `ch` (outcome); `SelfState`
+    `answerLag` (walk); `demandPiece` `most`, `gradePiece` `item`, `most`, `pays`, `wantPiece`
+    `units` (market, gear); `marketBuyRow` `count`, `marketCraftRow` `product`, `marketListing`
+    `name` (store); `stockCount` `count`, `item` (workshop).
+
+  A name of this list that gains a reader is exported then.
 - **Added to it:** the four errors of a session's end, the session's constructor (NB9), the
   pacer's methods (`pacer` is in the table), and what `view`'s 125 functions read that the table
   does not list yet (they are brain code today, so their names are in the table already; a
@@ -681,18 +718,22 @@ lane of this repository (several hours, not the 44 minutes of a spec set). The h
 (#1156) are the first measurement; M18 is resized from them before the groups start.
 
 **Specs still to write.** A feature is rewritten only after its specs are green (NB10). By section
-2, these packages hold fewer than 3 specs and need a set: in the town errands `classchange`,
-`gear`, `multisell`, `dyes`, `warehouse`, `enchant`, `newbie`, `sevensigns`, `townhops` (9); in
-the party `partyrooms`, `partyclaim` (2); in market and trade `market` (1); in the special
-features `valuables`, `clan`, `crafting`, `project`, `workshop` and the six PvP modes (11). That is
-23 sets, about 23 × 44 minutes, 17 lane-hours, at the measured rate.
+2, these packages hold fewer than 3 specs and need a set: in the hunter's row `partyclaim` (1);
+in the town errands `classchange`, `gear`, `multisell`, `dyes`, `warehouse`, `enchant`, `newbie`,
+`sevensigns`, `townhops` (9); in the party `partyrooms` (1); in market and trade `market` (1); in
+the special features `valuables`, `clan`, `crafting`, `project`, `workshop` and the six PvP modes
+(11). That is 23 sets, about 23 × 44 minutes, 17 lane-hours, at the measured rate. The kernel's
+and the hunter's rows are exempt from the rule except where a package has no spec at all: their
+sets are phase 1's (#1093, #1097), written for the hunter as a whole, so `errand`, `goal` and
+`inspect` (1 spec each) need none; `partyclaim` (none) needs one, written in the hunter's row,
+the layer section 1 gives it.
 
 | Row | Features | Present lines | Lanes at the assumption | Specs today | Sets to write |
 | --- | --- | ---: | ---: | ---: | ---: |
 | NB9 (#1151) | the seam, the exports of section 6, the guard | — | 3 (#1152 to #1154) | — | — |
 | Kernel (#1155) | the kernel, `facts`, `kit`, `view`, `walk`, `errand`; the tags of section 2; the analyzer's map | 3,833 + 2,646 | 7 | 34 | — |
-| The hunter (#1156) | 19 + 5 always-on | 20,312 (pvp's 6,853 included) | 25 | 226 | 0 |
-| Party (#1162) | 3 | 6,377 | 5 | 53 | 2 |
+| The hunter (#1156) | 19 + 5 always-on | 20,312 (pvp's 6,853 included) | 25 | 226 | 1 |
+| Party (#1162) | 3 | 6,377 | 5 | 53 | 1 |
 | Supplies (#1160) | 2 | 2,243 | 3 | 27 | 0 |
 | Market and trade (#1163) | 2 | 4,595 | 4 | 10 | 1 |
 | Other town errands (#1161) | 10 | 8,813 | 13 | 11 | 9 |
@@ -701,8 +742,10 @@ features `valuables`, `clan`, `crafting`, `project`, `workshop` and the six PvP 
 | NB12 (#1168) | the present brain's 59,490 lines of measured features, less the kept types | — | 1 | — | — |
 
 The pvp code is counted once, in the hunter's row; the modes' share of it moves to the special
-row when the analyzer's map is revised. In total: 48 features and 5 always-on packages, about 67
-lanes at the assumption, and 23 spec sets.
+row when the analyzer's map is revised. In total: 48 features and 5 always-on packages, and 23 spec sets.
+The rows sum to 71 lanes at the assumption: 67 for the kernel and the six groups, the rewrite
+itself, and 4 for NB9's seam (3) and NB12 (1); the presets', NB7's and RS2's issues are as filed
+and not counted.
 
 ## 9. What the new brain must keep, item by item (gate item 7, the seventh point)
 
@@ -726,7 +769,7 @@ No item is broken.
 - **NB3:** the template is seven slots of thirteen handlers, entries doing one kind's work are
   split, derived events take no template, handlers declare their kinds, and the conditions around
   groups of calls are derived events (section 4). `composition.md` points here.
-- **NB5:** the D71 uses are the 35 of section 5, and NB7's needs list is also the way features ask
+- **NB5:** the D71 uses are the 32 of section 5, and NB7's needs list is also the way features ask
   each other what the bot keeps.
 - **NB8:** `TravelMap` has 60 fields, not 59, and is not split.
 - **NB10:** the order of the groups is ME2's, with its cost stated (section 5).
@@ -743,5 +786,5 @@ No item is broken.
   analyzer's map is revised (#1281).
 - **`decide`'s and `send`'s forms are untried;** the kernel's PR is their first test.
 - **The rewrite rate is assumed,** not measured; the hunter measures it.
-- **35 D71 interfaces** is more than an exception sounds like. The owner allowed them for this case
+- **32 D71 interfaces** is more than an exception sounds like. The owner allowed them for this case
   (PQ14); the list says where facts or events did not fit by the estimate's rules.
