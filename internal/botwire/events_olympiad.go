@@ -1,14 +1,18 @@
 package botwire
 
+import (
+	"github.com/fatal10110/acis_golang/shared/network/wireconst"
+)
+
 // The Olympiad match packets a competitor gets (serverpackets/olympiad_match.go).
 
 // The modes ExOlympiadMode switches the client to (serverpackets
 // OlympiadMode*): none, a competitor's side, or a spectator's.
 const (
-	OlympiadModeNone     uint8 = 0
-	OlympiadModeSide1    uint8 = 1
-	OlympiadModeSide2    uint8 = 2
-	OlympiadModeObserver uint8 = 3
+	OlympiadModeNone     uint8 = wireconst.OlympiadModeNone
+	OlympiadModeSide1    uint8 = wireconst.OlympiadModeSide1
+	OlympiadModeSide2    uint8 = wireconst.OlympiadModeSide2
+	OlympiadModeObserver uint8 = wireconst.OlympiadModeObserver
 )
 
 // ExOlympiadMode switches the bot's client into an Olympiad mode: its side

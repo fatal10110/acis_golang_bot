@@ -2,6 +2,7 @@ package botwire
 
 import (
 	gameclient "github.com/fatal10110/acis_golang/shared/network/clientpackets"
+	gameserver "github.com/fatal10110/acis_golang/shared/network/serverpackets"
 	"github.com/fatal10110/acis_golang/shared/opcode"
 	"github.com/fatal10110/acis_golang/shared/wire"
 )
@@ -84,60 +85,6 @@ func (PartySmallWindowUpdate) IsEvent() {}
 
 func (PartyMemberPosition) IsEvent() {}
 
-// decodeAskJoinParty: requester name, loot rule (serverpackets/party.go).
-func decodeAskJoinParty(r *wire.Reader) Event {
-	return AskJoinParty{Requester: r.ReadString(), Loot: r.ReadInt32()}
-}
-
-// readPartyMember reads the vitals row: object id, name, CP, max CP, HP,
-// max HP, MP, max MP, level, class id (writePartyMemberVitals).
-func readPartyMember(r *wire.Reader) PartyMember {
-	return PartyMember{
-		ObjectID: r.ReadInt32(), Name: r.ReadString(),
-		CP: r.ReadInt32(), MaxCP: r.ReadInt32(),
-		HP: r.ReadInt32(), MaxHP: r.ReadInt32(),
-		MP: r.ReadInt32(), MaxMP: r.ReadInt32(),
-		Level: r.ReadInt32(), ClassID: r.ReadInt32(),
-	}
-}
-
-// decodePartySmallWindowAll: leader id, loot rule, member count, then per
-// member its vitals row, a zero and its race, both dropped. The count comes
-// off the wire, so the loop ends at the first short read.
-func decodePartySmallWindowAll(r *wire.Reader) Event {
-	e := PartySmallWindowAll{LeaderID: r.ReadInt32(), Loot: r.ReadInt32()}
-	for n := r.ReadInt32(); n > 0 && r.Err() == nil; n-- {
-		m := readPartyMember(r)
-		r.Skip(2 * 4)
-		e.Members = append(e.Members, m)
-	}
-	return e
-}
-
-// decodePartySmallWindowAdd: leader id, loot rule, the vitals row, then two
-// zeros.
-func decodePartySmallWindowAdd(r *wire.Reader) Event {
-	e := PartySmallWindowAdd{LeaderID: r.ReadInt32(), Loot: r.ReadInt32(), Member: readPartyMember(r)}
-	r.Skip(2 * 4)
-	return e
-}
-
-// decodePartySmallWindowDelete: object id, name.
-func decodePartySmallWindowDelete(r *wire.Reader) Event {
-	return PartySmallWindowDelete{ObjectID: r.ReadInt32(), Name: r.ReadString()}
-}
-
-// decodePartyMemberPosition: member count, then per member object id and
-// position. The count comes off the wire, so the loop ends at the first
-// short read.
-func decodePartyMemberPosition(r *wire.Reader) Event {
-	var e PartyMemberPosition
-	for n := r.ReadInt32(); n > 0 && r.Err() == nil; n-- {
-		e.Members = append(e.Members, PartyMemberAt{ObjectID: r.ReadInt32(), Pos: readPoint(r)})
-	}
-	return e
-}
-
 // EncodeRequestOustPartyMember expels the member named name from the
 // party the bot leads; the server ignores it from anyone else or for a
 // name no member has (network/party.go requestOustPartyMember).
@@ -170,4 +117,44 @@ func EncodeRequestAnswerJoinParty(accept bool) []byte {
 // nothing.
 func EncodeRequestWithdrawParty() []byte {
 	return wire.NewPacketWriter(opcode.GameClientRequestWithdrawParty).Bytes()
+}
+
+func askJoinPartyEvent(p gameserver.AskJoinParty) Event {
+	return AskJoinParty{Requester: p.Requester, Loot: p.Loot}
+}
+
+func joinPartyEvent(p gameserver.JoinParty) Event { return JoinParty{Response: p.Response} }
+
+func partyMemberOf(m gameserver.PartyMemberVitals) PartyMember {
+	return PartyMember{
+		ObjectID: m.ObjectID, Name: m.Name,
+		CP: m.CP, MaxCP: m.MaxCP, HP: m.HP, MaxHP: m.MaxHP, MP: m.MP, MaxMP: m.MaxMP,
+		Level: m.Level, ClassID: m.ClassID,
+	}
+}
+
+// partySmallWindowAllEvent drops each member's race, which the window shows
+// and the brain does not keep.
+func partySmallWindowAllEvent(p gameserver.PartySmallWindowAll) Event {
+	return PartySmallWindowAll{LeaderID: p.LeaderID, Loot: p.Loot, Members: rowsOrNil(p.Members, func(m gameserver.PartyWindowMember) PartyMember {
+		return partyMemberOf(m.PartyMemberVitals)
+	})}
+}
+
+func partySmallWindowAddEvent(p gameserver.PartySmallWindowAdd) Event {
+	return PartySmallWindowAdd{LeaderID: p.LeaderID, Loot: p.Loot, Member: partyMemberOf(p.Member)}
+}
+
+func partySmallWindowDeleteEvent(p gameserver.PartySmallWindowDelete) Event {
+	return PartySmallWindowDelete{ObjectID: p.ObjectID, Name: p.Name}
+}
+
+func partySmallWindowUpdateEvent(p gameserver.PartySmallWindowUpdate) Event {
+	return PartySmallWindowUpdate{Member: partyMemberOf(p.Member)}
+}
+
+func partyMemberPositionEvent(p gameserver.PartyMemberPosition) Event {
+	return PartyMemberPosition{Members: rowsOrNil(p.Members, func(m gameserver.PartyMemberAt) PartyMemberAt {
+		return PartyMemberAt{ObjectID: m.ObjectID, Pos: Point{X: m.X, Y: m.Y, Z: m.Z}}
+	})}
 }

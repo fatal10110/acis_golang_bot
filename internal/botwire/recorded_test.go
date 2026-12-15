@@ -19,7 +19,7 @@ var recordedMustDecode = []byte{
 	opcode.GameServerSystemMessage, opcode.GameServerLeaveWorld, opcode.GameServerSkillList, opcode.GameServerSkillCoolTime, opcode.GameServerItemList,
 	opcode.GameServerAskJoinPledge, opcode.GameServerJoinPledge, opcode.GameServerPledgeShowMemberListAll,
 	opcode.GameServerPledgeShowMemberListDelAll, opcode.GameServerWarehouseDepositList, opcode.GameServerWarehouseWithdrawList,
-	opcode.GameServerRecipeBookItemList, opcode.GameServerRecipeItemMakeInfo,
+	opcode.GameServerRecipeBookItemList, opcode.GameServerRecipeItemMakeInfo, opcode.GameServerHennaInfo,
 }
 
 // TestRecordedFixtures replays the -record captures checked in under

@@ -1,7 +1,6 @@
 package botwire
 
 import (
-	"bytes"
 	"reflect"
 	"testing"
 
@@ -85,75 +84,6 @@ func TestUserInfoSiegeRelation(t *testing.T) {
 			}
 			if !reflect.DeepEqual(ev, tc.want) {
 				t.Fatalf("decoded\n got %+v\nwant %+v", ev, tc.want)
-			}
-		})
-	}
-}
-
-// TestSiegeListDecode decodes the siege lists laid out as the server
-// writes them (serverpackets/siege.go FrameSiegeAttackerList,
-// FrameSiegeDefenderList: castle id, 0, 1, 0, count twice, then per clan
-// its id, name, leader, crest id, 0, the side code in the defender list
-// only, ally id, ally name, "", ally crest id, strings as UTF-16LE closed by
-// a zero character). Each decoder consumes exactly len(payload).
-func TestSiegeListDecode(t *testing.T) {
-	tests := []struct {
-		name string
-		raw  []byte
-		want Event
-	}{
-		{
-			"attackers of castle 5, one clan",
-			[]byte{
-				0xca,
-				0x05, 0x00, 0x00, 0x00, // castle id 5
-				0x00, 0x00, 0x00, 0x00, // 0
-				0x01, 0x00, 0x00, 0x00, // 1
-				0x00, 0x00, 0x00, 0x00, // 0
-				0x01, 0x00, 0x00, 0x00, // count 1
-				0x01, 0x00, 0x00, 0x00, // count 1 again
-				0x01, 0x00, 0x00, 0x0a, // clan id 0x0a000001
-				'A', 0, 0, 0, // name "A"
-				'L', 0, 0, 0, // leader "L"
-				0x07, 0x00, 0x00, 0x00, // crest id 7
-				0x00, 0x00, 0x00, 0x00, // 0
-				0x00, 0x00, 0x00, 0x00, // ally id 0
-				0, 0, // ally name ""
-				0, 0, // ""
-				0x00, 0x00, 0x00, 0x00, // ally crest id 0
-			},
-			SiegeAttackerList{CastleID: 5, Clans: []SiegeClan{{ClanID: 0x0a000001, Name: "A", Leader: "L", CrestID: 7}}},
-		},
-		{
-			"attackers, none",
-			packet(opcode.GameServerSiegeAttackerList, 9, 0, 1, 0, 0, 0),
-			SiegeAttackerList{CastleID: 9, Clans: []SiegeClan{}},
-		},
-		{
-			"defenders of castle 2, the owner then a waiting clan",
-			packet(opcode.GameServerSiegeDefenderList, 2, 0, 1, 0, 2, 2,
-				0x0a000002, "Own", "Lord", 0, 0, SiegeDefenderOwner, 0x0b000001, "Al", "", 3,
-				0x0a000003, "W", "X", 0, 0, SiegeDefenderPending, 0, "", "", 0),
-			SiegeDefenderList{CastleID: 2, Clans: []SiegeClan{
-				{ClanID: 0x0a000002, Name: "Own", Leader: "Lord", Side: SiegeDefenderOwner, AllyID: 0x0b000001, AllyName: "Al", AllyCrest: 3},
-				{ClanID: 0x0a000003, Name: "W", Leader: "X", Side: SiegeDefenderPending},
-			}},
-		},
-	}
-	for _, tc := range tests {
-		t.Run(tc.name, func(t *testing.T) {
-			ev, ok, err := DecodeEvent(tc.raw)
-			if err != nil || !ok {
-				t.Fatalf("DecodeEvent = %v, %v", ok, err)
-			}
-			if !reflect.DeepEqual(ev, tc.want) {
-				t.Fatalf("decoded\n got %+v\nwant %+v", ev, tc.want)
-			}
-			if _, _, err := DecodeEvent(tc.raw[:len(tc.raw)-1]); err == nil {
-				t.Error("a frame one byte short decoded")
-			}
-			if _, _, err := DecodeEvent(append(bytes.Clone(tc.raw), 0)); err == nil {
-				t.Error("a frame one byte long decoded")
 			}
 		})
 	}

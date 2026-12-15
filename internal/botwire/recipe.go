@@ -3,6 +3,7 @@ package botwire
 import (
 	gameclient "github.com/fatal10110/acis_golang/shared/network/clientpackets"
 	gameserver "github.com/fatal10110/acis_golang/shared/network/serverpackets"
+	"github.com/fatal10110/acis_golang/shared/network/wireconst"
 )
 
 // RecipeBookItemList is one page of the bot's recipe book: dwarven or
@@ -17,8 +18,8 @@ type RecipeBookItemList struct {
 // (serverpackets/recipe.go RecipeMakeInfo*).
 const (
 	RecipeMadeNone    int32 = -1
-	RecipeMadeFailed  int32 = 0
-	RecipeMadeSuccess int32 = 1
+	RecipeMadeFailed  int32 = wireconst.RecipeMakeInfoFailed
+	RecipeMadeSuccess int32 = wireconst.RecipeMakeInfoSuccess
 )
 
 // RecipeItemMakeInfo is the craft window of RecipeID after a craft: its

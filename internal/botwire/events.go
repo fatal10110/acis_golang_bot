@@ -1,5 +1,10 @@
 package botwire
 
+import (
+	modelskill "github.com/fatal10110/acis_golang/shared/model/skill"
+	"github.com/fatal10110/acis_golang/shared/network/wireconst"
+)
+
 // Event is one decoded server packet, handed from a session's reader to its
 // brain through Events. Every event is a value type that shares no memory
 // with the frame it was decoded from: the reader reuses its frame buffer, so
@@ -55,8 +60,8 @@ type LeaveWorld struct{}
 type ServerClose struct{}
 
 // AbnormalStealth is the abnormal effect bit of an invisible game master
-// in its own UserInfo (server skill.AbnormalStealth, userinfo.go).
-const AbnormalStealth int32 = 0x100000
+// in its own UserInfo (shared skill.AbnormalStealth).
+const AbnormalStealth int32 = modelskill.AbnormalStealth
 
 // UserInfo is the bot's own character in full. The server sends it on
 // entering the world and again whenever the character changes.
@@ -310,10 +315,10 @@ type WaitType int32
 
 // The stances ChangeWaitType reports (serverpackets/stance_social.go).
 const (
-	WaitSitting        WaitType = 0
-	WaitStanding       WaitType = 1
-	WaitFakeDeathStart WaitType = 2
-	WaitFakeDeathStop  WaitType = 3
+	WaitSitting        = WaitType(wireconst.WaitSitting)
+	WaitStanding       = WaitType(wireconst.WaitStanding)
+	WaitFakeDeathStart = WaitType(wireconst.WaitFakeDeathStart)
+	WaitFakeDeathStop  = WaitType(wireconst.WaitFakeDeathStop)
 )
 
 // ChangeWaitType reports an object at Pos changing stance.

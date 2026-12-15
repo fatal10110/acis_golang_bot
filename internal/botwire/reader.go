@@ -7,7 +7,6 @@ import (
 	"github.com/fatal10110/acis_golang/shared/model/location"
 	gameserver "github.com/fatal10110/acis_golang/shared/network/serverpackets"
 	"github.com/fatal10110/acis_golang/shared/opcode"
-	"github.com/fatal10110/acis_golang/shared/wire"
 )
 
 // ErrTrailingBytes reports a frame longer than its decoder's layout.
@@ -91,12 +90,64 @@ var sharedDecoders = [256]func(raw []byte) (Event, error){
 	opcode.GameServerTradePressOwnOk:   bare(TradePressOwnOk{}, gameserver.DecodeTradePressOwnOk),
 	opcode.GameServerTradePressOtherOk: bare(TradePressOtherOk{}, gameserver.DecodeTradePressOtherOk),
 	opcode.GameServerSendTradeDone:     fromShared(gameserver.DecodeSendTradeDone, sendTradeDoneEvent),
+
+	opcode.GameServerSiegeAttackerList: fromShared(gameserver.DecodeSiegeAttackerList, siegeAttackerListEvent),
+	opcode.GameServerSiegeDefenderList: fromShared(gameserver.DecodeSiegeDefenderList, siegeDefenderListEvent),
+	opcode.GameServerPartySpelled:      fromShared(gameserver.DecodePartySpelled, partySpelledEvent),
+	opcode.GameServerNpcHtmlMessage:    fromShared(gameserver.DecodeNpcHtmlMessage, npcHtmlMessageEvent),
+
+	opcode.GameServerAskJoinParty:              fromShared(gameserver.DecodeAskJoinParty, askJoinPartyEvent),
+	opcode.GameServerJoinParty:                 fromShared(gameserver.DecodeJoinParty, joinPartyEvent),
+	opcode.GameServerPartySmallWindowAll:       fromShared(gameserver.DecodePartySmallWindowAll, partySmallWindowAllEvent),
+	opcode.GameServerPartySmallWindowAdd:       fromShared(gameserver.DecodePartySmallWindowAdd, partySmallWindowAddEvent),
+	opcode.GameServerPartySmallWindowDeleteAll: bare(PartySmallWindowDeleteAll{}, gameserver.DecodePartySmallWindowDeleteAll),
+	opcode.GameServerPartySmallWindowDelete:    fromShared(gameserver.DecodePartySmallWindowDelete, partySmallWindowDeleteEvent),
+	opcode.GameServerPartySmallWindowUpdate:    fromShared(gameserver.DecodePartySmallWindowUpdate, partySmallWindowUpdateEvent),
+	opcode.GameServerPartyMemberPosition:       fromShared(gameserver.DecodePartyMemberPosition, partyMemberPositionEvent),
+	opcode.GameServerPartyMatchList:            fromShared(gameserver.DecodePartyMatchList, partyMatchListEvent),
+	opcode.GameServerPartyMatchDetail:          fromShared(gameserver.DecodePartyMatchDetail, partyMatchDetailEvent),
+
+	opcode.GameServerAcquireSkillList: fromShared(gameserver.DecodeAcquireSkillList, acquireSkillListEvent),
+	opcode.GameServerAcquireSkillInfo: fromShared(gameserver.DecodeAcquireSkillInfo, acquireSkillInfoEvent),
+	opcode.GameServerAcquireSkillDone: bare(AcquireSkillDone{}, gameserver.DecodeAcquireSkillDone),
+	opcode.GameServerHennaEquipList:   fromShared(gameserver.DecodeHennaEquipList, hennaEquipListEvent),
+	opcode.GameServerHennaInfo:        fromShared(gameserver.DecodeHennaInfo, hennaInfoEvent),
+
+	opcode.GameServerPetStatusShow:       fromShared(gameserver.DecodePetStatusShow, petStatusShowEvent),
+	opcode.GameServerPetInfo:             fromShared(gameserver.DecodePetInfo, petInfoEvent),
+	opcode.GameServerPetStatusUpdate:     fromShared(gameserver.DecodePetStatusUpdate, petStatusUpdateEvent),
+	opcode.GameServerPetDelete:           fromShared(gameserver.DecodePetDelete, petDeleteEvent),
+	opcode.GameServerSetSummonRemainTime: fromShared(gameserver.DecodeSetSummonRemainTime, setSummonRemainTimeEvent),
+
+	opcode.GameServerAskJoinPledge:              fromShared(gameserver.DecodeAskJoinPledge, askJoinPledgeEvent),
+	opcode.GameServerJoinPledge:                 fromShared(gameserver.DecodeJoinPledge, joinPledgeEvent),
+	opcode.GameServerPledgeShowMemberListAll:    fromShared(gameserver.DecodePledgeShowMemberListAll, pledgeShowMemberListAllEvent),
+	opcode.GameServerPledgeShowMemberListDelAll: bare(PledgeShowMemberListDeleteAll{}, gameserver.DecodePledgeShowMemberListDeleteAll),
 }
 
 // sharedExtDecoders is sharedDecoders for the extended (0xfe) sub-opcodes.
 var sharedExtDecoders = map[uint16]func(raw []byte) (Event, error){
 	opcode.GameServerExAutoSoulShot:    fromShared(gameserver.DecodeExAutoSoulShot, exAutoSoulShotEvent),
 	opcode.GameServerExStorageMaxCount: fromShared(gameserver.DecodeExStorageMaxCount, exStorageMaxCountEvent),
+
+	opcode.GameServerExClosePartyRoom:   bare(ExClosePartyRoom{}, gameserver.DecodeExClosePartyRoom),
+	opcode.GameServerExAskJoinPartyRoom: fromShared(gameserver.DecodeExAskJoinPartyRoom, exAskJoinPartyRoomEvent),
+
+	opcode.GameServerExOpenMPCC:                     bare(ExOpenMPCC{}, gameserver.DecodeExOpenMPCC),
+	opcode.GameServerExCloseMPCC:                    bare(ExCloseMPCC{}, gameserver.DecodeExCloseMPCC),
+	opcode.GameServerExMPCCPartyInfoUpdate:          fromShared(gameserver.DecodeExMPCCPartyInfoUpdate, exMPCCPartyInfoUpdateEvent),
+	opcode.GameServerExMPCCShowPartyMemberInfo:      fromShared(gameserver.DecodeExMPCCShowPartyMemberInfo, exMPCCShowPartyMemberInfoEvent),
+	opcode.GameServerExMultiPartyCommandChannelInfo: fromShared(gameserver.DecodeExMultiPartyCommandChannelInfo, exMultiPartyCommandChannelInfoEvent),
+
+	opcode.GameServerExDuelAskStart:       fromShared(gameserver.DecodeExDuelAskStart, exDuelAskStartEvent),
+	opcode.GameServerExDuelReady:          fromShared(gameserver.DecodeExDuelReady, exDuelReadyEvent),
+	opcode.GameServerExDuelStart:          fromShared(gameserver.DecodeExDuelStart, exDuelStartEvent),
+	opcode.GameServerExDuelEnd:            fromShared(gameserver.DecodeExDuelEnd, exDuelEndEvent),
+	opcode.GameServerExDuelUpdateUserInfo: fromShared(gameserver.DecodeExDuelUpdateUserInfo, exDuelUpdateUserInfoEvent),
+
+	opcode.GameServerExOlympiadUserInfo: fromShared(gameserver.DecodeExOlympiadUserInfo, exOlympiadUserInfoEvent),
+	opcode.GameServerExOlympiadMode:     fromShared(gameserver.DecodeExOlympiadMode, exOlympiadModeEvent),
+	opcode.GameServerExOlympiadMatchEnd: bare(ExOlympiadMatchEnd{}, gameserver.DecodeExOlympiadMatchEnd),
 }
 
 // fromShared is the decoder of a packet the shared module reads: decode takes
@@ -129,76 +180,20 @@ func rowsOrNil[S, E any](rows []S, row func(S) E) []E {
 	return rowsOf(rows, row)
 }
 
-// bare is the decoder of a packet that is its opcode alone, which decode
-// checks. The reader picks it by that opcode, so a payload decode refuses is
-// one that goes on after it.
+// bare is the decoder of a packet that is its opcode alone (and, for an
+// extended one, its sub-opcode), which decode checks. The reader picks it by
+// that opcode, so a payload decode refuses is one that goes on after it.
 func bare(ev Event, decode func([]byte) error) func([]byte) (Event, error) {
 	return func(raw []byte) (Event, error) {
 		if err := decode(raw); err != nil {
-			return nil, fmt.Errorf("%w (%d): %w", ErrTrailingBytes, len(raw)-1, err)
+			header := 1 // the opcode, and the sub-opcode of an extended packet
+			if len(raw) > 0 && raw[0] == opcode.GameServerExtended {
+				header = 3
+			}
+			return nil, fmt.Errorf("%w (%d): %w", ErrTrailingBytes, max(len(raw)-header, 0), err)
 		}
 		return ev, nil
 	}
-}
-
-// eventDecoders holds a decoder per further opcode the brain consumes; an
-// opcode is in it or in sharedDecoders, and the reader drops frames of every
-// other one. A decoder copies every field out of the frame and leaves error
-// checks to DecodeEvent.
-var eventDecoders = [256]func(*wire.Reader) Event{
-	opcode.GameServerSiegeAttackerList:         decodeSiegeAttackerList,
-	opcode.GameServerSiegeDefenderList:         decodeSiegeDefenderList,
-	opcode.GameServerPartySpelled:              decodePartySpelled,
-	opcode.GameServerAskJoinParty:              decodeAskJoinParty,
-	opcode.GameServerPartyMatchList:            decodePartyMatchList,
-	opcode.GameServerPartyMatchDetail:          decodePartyMatchDetail,
-	opcode.GameServerJoinParty:                 func(r *wire.Reader) Event { return JoinParty{Response: r.ReadInt32()} },
-	opcode.GameServerPartySmallWindowAll:       decodePartySmallWindowAll,
-	opcode.GameServerPartySmallWindowAdd:       decodePartySmallWindowAdd,
-	opcode.GameServerPartySmallWindowDeleteAll: func(*wire.Reader) Event { return PartySmallWindowDeleteAll{} },
-	opcode.GameServerPartySmallWindowDelete:    decodePartySmallWindowDelete,
-	opcode.GameServerPartySmallWindowUpdate:    func(r *wire.Reader) Event { return PartySmallWindowUpdate{Member: readPartyMember(r)} },
-	opcode.GameServerPartyMemberPosition:       decodePartyMemberPosition,
-	opcode.GameServerNpcHtmlMessage:            decodeNpcHtmlMessage,
-	opcode.GameServerAcquireSkillList:          decodeAcquireSkillList,
-	opcode.GameServerAcquireSkillInfo:          decodeAcquireSkillInfo,
-	opcode.GameServerAcquireSkillDone:          func(*wire.Reader) Event { return AcquireSkillDone{} },
-	opcode.GameServerHennaEquipList:            decodeHennaEquipList,
-	opcode.GameServerHennaInfo:                 decodeHennaInfo,
-
-	opcode.GameServerPetStatusShow:       func(r *wire.Reader) Event { return PetStatusShow{SummonType: r.ReadInt32()} },
-	opcode.GameServerPetInfo:             decodePetInfo,
-	opcode.GameServerPetStatusUpdate:     decodePetStatusUpdate,
-	opcode.GameServerPetDelete:           func(r *wire.Reader) Event { return PetDelete{SummonType: r.ReadInt32(), ObjectID: r.ReadInt32()} },
-	opcode.GameServerSetSummonRemainTime: decodeSetSummonRemainTime,
-
-	opcode.GameServerAskJoinPledge:              decodeAskJoinPledge,
-	opcode.GameServerJoinPledge:                 func(r *wire.Reader) Event { return JoinPledge{ClanID: r.ReadInt32()} },
-	opcode.GameServerPledgeShowMemberListAll:    decodePledgeShowMemberListAll,
-	opcode.GameServerPledgeShowMemberListDelAll: func(*wire.Reader) Event { return PledgeShowMemberListDeleteAll{} },
-}
-
-// extEventDecoders holds a decoder per extended (0xfe) sub-opcode the brain
-// consumes, like eventDecoders; every other extended frame is dropped.
-var extEventDecoders = map[uint16]func(*wire.Reader) Event{
-	opcode.GameServerExClosePartyRoom:   func(*wire.Reader) Event { return ExClosePartyRoom{} },
-	opcode.GameServerExAskJoinPartyRoom: func(r *wire.Reader) Event { return ExAskJoinPartyRoom{Requester: r.ReadString()} },
-
-	opcode.GameServerExOpenMPCC:                     func(*wire.Reader) Event { return ExOpenMPCC{} },
-	opcode.GameServerExCloseMPCC:                    func(*wire.Reader) Event { return ExCloseMPCC{} },
-	opcode.GameServerExMPCCPartyInfoUpdate:          decodeExMPCCPartyInfoUpdate,
-	opcode.GameServerExMPCCShowPartyMemberInfo:      decodeExMPCCShowPartyMemberInfo,
-	opcode.GameServerExMultiPartyCommandChannelInfo: decodeExMultiPartyCommandChannelInfo,
-
-	opcode.GameServerExDuelAskStart:       decodeExDuelAskStart,
-	opcode.GameServerExDuelReady:          func(r *wire.Reader) Event { return ExDuelReady{Party: r.ReadInt32() != 0} },
-	opcode.GameServerExDuelStart:          func(r *wire.Reader) Event { return ExDuelStart{Party: r.ReadInt32() != 0} },
-	opcode.GameServerExDuelEnd:            func(r *wire.Reader) Event { return ExDuelEnd{Party: r.ReadInt32() != 0} },
-	opcode.GameServerExDuelUpdateUserInfo: decodeExDuelUpdateUserInfo,
-
-	opcode.GameServerExOlympiadUserInfo: decodeExOlympiadUserInfo,
-	opcode.GameServerExOlympiadMode:     func(r *wire.Reader) Event { return ExOlympiadMode{Mode: r.ReadUint8()} },
-	opcode.GameServerExOlympiadMatchEnd: func(*wire.Reader) Event { return ExOlympiadMatchEnd{} },
 }
 
 // DecodeEvent decodes a non-empty frame; ok is false for an opcode, or an
@@ -206,30 +201,15 @@ var extEventDecoders = map[uint16]func(*wire.Reader) Event{
 // too short to carry its sub-opcode. A frame shorter or longer than its
 // layout is an error: each decoder consumes exactly len(raw).
 func DecodeEvent(raw []byte) (ev Event, ok bool, err error) {
-	shared, decode := sharedDecoders[raw[0]], eventDecoders[raw[0]]
+	decode := sharedDecoders[raw[0]]
 	if raw[0] == opcode.GameServerExtended && len(raw) >= 3 {
-		sub := uint16(raw[1]) | uint16(raw[2])<<8
-		shared, decode = sharedExtDecoders[sub], extEventDecoders[sub]
-	}
-	if shared != nil {
-		if ev, err = shared(raw); err != nil {
-			return nil, false, fmt.Errorf("decode opcode %s: %w", opcodeName(raw), err)
-		}
-		return ev, true, nil
+		decode = sharedExtDecoders[uint16(raw[1])|uint16(raw[2])<<8]
 	}
 	if decode == nil {
 		return nil, false, nil
 	}
-	r := wire.NewPacketReader(raw)
-	if raw[0] == opcode.GameServerExtended {
-		r.Skip(2) // the sub-opcode, read above
-	}
-	ev = decode(r)
-	if err := r.Err(); err != nil {
+	if ev, err = decode(raw); err != nil {
 		return nil, false, fmt.Errorf("decode opcode %s: %w", opcodeName(raw), err)
-	}
-	if n := r.Remaining(); n != 0 {
-		return nil, false, fmt.Errorf("decode opcode %s: %w (%d)", opcodeName(raw), ErrTrailingBytes, n)
 	}
 	return ev, true, nil
 }
@@ -251,8 +231,4 @@ func opcodeName(raw []byte) string {
 // point is a shared packet's location as the events carry it.
 func point(l location.Location) Point {
 	return Point{X: int32(l.X), Y: int32(l.Y), Z: int32(l.Z)}
-}
-
-func readPoint(r *wire.Reader) Point {
-	return Point{X: r.ReadInt32(), Y: r.ReadInt32(), Z: r.ReadInt32()}
 }

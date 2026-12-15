@@ -2,7 +2,7 @@ package botwire
 
 import (
 	gameclient "github.com/fatal10110/acis_golang/shared/network/clientpackets"
-	"github.com/fatal10110/acis_golang/shared/wire"
+	gameserver "github.com/fatal10110/acis_golang/shared/network/serverpackets"
 )
 
 // NpcHtmlMessage opens a dialog: the HTML page of object ObjectID, or of
@@ -14,12 +14,6 @@ type NpcHtmlMessage struct {
 }
 
 func (NpcHtmlMessage) IsEvent() {}
-
-// decodeNpcHtmlMessage: object id, the page, item id
-// (serverpackets/npchtmlmessage.go).
-func decodeNpcHtmlMessage(r *wire.Reader) Event {
-	return NpcHtmlMessage{ObjectID: r.ReadInt32(), HTML: r.ReadString(), ItemID: r.ReadInt32()}
-}
 
 // EncodeRequestBypassToServer sends bypass command cmd
 // (clientpackets/html.go).
@@ -34,4 +28,8 @@ func EncodeRequestBypassToServer(cmd string) []byte {
 // sends it.
 func EncodeSendBypassBuildCmd(cmd string) []byte {
 	return clientFrame(gameclient.EncodeSendBypassBuildCmd, gameclient.SendBypassBuildCmd{Command: cmd})
+}
+
+func npcHtmlMessageEvent(p gameserver.NpcHtmlMessage) Event {
+	return NpcHtmlMessage{ObjectID: p.ObjectID, HTML: p.HTML, ItemID: p.ItemID}
 }

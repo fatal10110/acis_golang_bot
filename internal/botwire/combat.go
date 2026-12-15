@@ -1,23 +1,22 @@
 package botwire
 
-// Combat events, made from the shared module's packets, and capFor, which
-// bounds what a count off the wire allocates in the decoders the bot still
-// owns.
+// Combat events, made from the shared module's packets.
 
 import (
 	"errors"
 	"time"
 
+	"github.com/fatal10110/acis_golang/shared/network/wireconst"
+
 	gameserver "github.com/fatal10110/acis_golang/shared/network/serverpackets"
-	"github.com/fatal10110/acis_golang/shared/wire"
 )
 
-// Attack hit flags (model/actor/attack/controller.go).
+// Attack hit flags.
 const (
-	HitSoulshot uint8 = 0x10
-	HitCritical uint8 = 0x20
-	HitShield   uint8 = 0x40
-	HitMiss     uint8 = 0x80
+	HitSoulshot uint8 = wireconst.AttackHitSoulshot
+	HitCritical uint8 = wireconst.AttackHitCritical
+	HitShield   uint8 = wireconst.AttackHitShield
+	HitMiss     uint8 = wireconst.AttackHitMiss
 )
 
 // AttackHit is one target of a swing.
@@ -94,8 +93,8 @@ type RelationChanged struct {
 // server sets RelationOneSidedWar with RelationMutualWar at mutual war
 // (network/relations.go relationTo), so a mutual war reads 0x18000.
 const (
-	RelationMutualWar   int32 = 0x8000
-	RelationOneSidedWar int32 = 0x10000
+	RelationMutualWar   int32 = wireconst.RelationMutualWar
+	RelationOneSidedWar int32 = wireconst.RelationOneSidedWar
 )
 
 // The siege bits of RelationChanged (serverpackets/relationchanged.go,
@@ -107,10 +106,10 @@ const (
 // observer's, so a side read from RelationAttacker stays right where
 // RelationAlly and RelationEnemy may lag.
 const (
-	RelationInSiege  int32 = 0x200
-	RelationAttacker int32 = 0x400
-	RelationAlly     int32 = 0x800
-	RelationEnemy    int32 = 0x1000
+	RelationInSiege  int32 = wireconst.RelationInSiege
+	RelationAttacker int32 = wireconst.RelationAttacker
+	RelationAlly     int32 = wireconst.RelationAlly
+	RelationEnemy    int32 = wireconst.RelationEnemy
 )
 
 // MutualWar reports whether the player's clan and the bot's are at war
@@ -129,12 +128,6 @@ func (SkillList) IsEvent() {}
 func (SkillCoolTime) IsEvent() {}
 
 func (RelationChanged) IsEvent() {}
-
-// capFor is the capacity for n entries of size bytes each that r can still
-// hold.
-func capFor(r *wire.Reader, n, size int) int {
-	return max(min(n, r.Remaining()/size), 0)
-}
 
 func autoAttackStartEvent(p gameserver.AutoAttackStart) Event {
 	return AutoAttackStart{ObjectID: p.ObjectID}

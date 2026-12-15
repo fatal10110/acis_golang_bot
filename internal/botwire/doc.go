@@ -2,9 +2,9 @@
 // they read, on the login and the game connection. The opcodes and the codecs
 // are those of the acis_golang server's shared module, the only server code
 // the bot may import. The client packets the bot sends, the login and
-// handshake replies, ServerClose, LeaveWorld and ActionFailed are laid out
-// by the module's packet packages; the other server packets are still
-// redeclared here from the server's (#1144).
+// handshake replies and every server packet the bot reads are laid out by the
+// module's packet packages; this package keeps the events the brain gets
+// from them (#1144).
 //
 // DecodeEvent turns one decrypted game frame into a typed value Event that
 // shares no memory with the frame, so it may cross from the reader goroutine

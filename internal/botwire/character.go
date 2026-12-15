@@ -5,6 +5,7 @@ import (
 	"math/rand/v2"
 
 	gameserver "github.com/fatal10110/acis_golang/shared/network/serverpackets"
+	"github.com/fatal10110/acis_golang/shared/network/wireconst"
 )
 
 // StartingClass is one of the nine root professions a character may be
@@ -49,8 +50,8 @@ func StartingClasses() []StartingClass {
 
 // The sexes RequestCharacterCreate accepts for a player.
 const (
-	SexMale   int32 = 0
-	SexFemale int32 = 1
+	SexMale   int32 = wireconst.SexMale
+	SexFemale int32 = wireconst.SexFemale
 )
 
 // Appearance is a new character's sex, hair and face. The server refuses a

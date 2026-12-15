@@ -2,6 +2,7 @@ package botwire
 
 import (
 	gameclient "github.com/fatal10110/acis_golang/shared/network/clientpackets"
+	gameserver "github.com/fatal10110/acis_golang/shared/network/serverpackets"
 	"github.com/fatal10110/acis_golang/shared/opcode"
 	"github.com/fatal10110/acis_golang/shared/wire"
 )
@@ -47,32 +48,6 @@ func (PartyMatchDetail) IsEvent() {}
 func (ExClosePartyRoom) IsEvent() {}
 
 func (ExAskJoinPartyRoom) IsEvent() {}
-
-// decodePartyMatchList: a flag (1 when rows follow), the row count, then
-// per row id, title, location, min level, max level, members, max members
-// and leader name (FramePartyMatchList). The count comes off the wire, so
-// the loop ends at the first short read.
-func decodePartyMatchList(r *wire.Reader) Event {
-	var e PartyMatchList
-	r.Skip(4)
-	for n := r.ReadInt32(); n > 0 && r.Err() == nil; n-- {
-		e.Rooms = append(e.Rooms, PartyRoom{
-			ID: r.ReadInt32(), Title: r.ReadString(), Location: r.ReadInt32(),
-			MinLevel: r.ReadInt32(), MaxLevel: r.ReadInt32(),
-			Members: r.ReadInt32(), MaxMembers: r.ReadInt32(), Leader: r.ReadString(),
-		})
-	}
-	return e
-}
-
-// decodePartyMatchDetail: room id, max members, min level, max level,
-// loot, location, title (FramePartyMatchDetail).
-func decodePartyMatchDetail(r *wire.Reader) Event {
-	return PartyMatchDetail{
-		RoomID: r.ReadInt32(), MaxMembers: r.ReadInt32(), MinLevel: r.ReadInt32(),
-		MaxLevel: r.ReadInt32(), Loot: r.ReadInt32(), Location: r.ReadInt32(), Title: r.ReadString(),
-	}
-}
 
 // EncodeRequestListPartyWaiting opens the rooms window: the server puts the
 // asker on the waiting list and answers PartyMatchList with the rooms at
@@ -126,4 +101,24 @@ func EncodeRequestAskJoinPartyRoom(target string) []byte {
 // a full room or a level out of its range answers system message 1413.
 func EncodeAnswerJoinPartyRoom(accept bool) []byte {
 	return clientFrame(gameclient.EncodeAnswerJoinPartyRoom, gameclient.Response{Response: wire.BoolInt32(accept)})
+}
+
+func partyMatchListEvent(p gameserver.PartyMatchList) Event {
+	return PartyMatchList{Rooms: rowsOrNil(p.Rooms, func(r gameserver.PartyRoom) PartyRoom {
+		return PartyRoom{
+			ID: r.ID, Title: r.Title, Location: r.Location, MinLevel: r.MinLevel, MaxLevel: r.MaxLevel,
+			Members: r.Members, MaxMembers: r.MaxMembers, Leader: r.LeaderName,
+		}
+	})}
+}
+
+func partyMatchDetailEvent(p gameserver.PartyMatchDetail) Event {
+	return PartyMatchDetail{
+		RoomID: p.ID, MaxMembers: p.MaxMembers, MinLevel: p.MinLevel, MaxLevel: p.MaxLevel,
+		Loot: p.Loot, Location: p.Location, Title: p.Title,
+	}
+}
+
+func exAskJoinPartyRoomEvent(p gameserver.ExAskJoinPartyRoom) Event {
+	return ExAskJoinPartyRoom{Requester: p.Requester}
 }

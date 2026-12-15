@@ -11,7 +11,6 @@
 // valuables, crafting, PvP, Seven Signs) are rules and state the brain runs;
 // docs/architecture.md maps them to their files.
 //
-// The wire codecs live in botwire; opcode constants are redeclared there
-// from the acis_golang server until the bot imports them from the server's
-// shared module, the only server code it may import.
+// The wire codecs live in botwire, which reads and writes the packets with
+// the server's shared module, the only server code the bot may import.
 package botclient

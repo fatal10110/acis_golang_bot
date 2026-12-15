@@ -3,18 +3,17 @@ package botwire
 import (
 	"time"
 
-	"github.com/fatal10110/acis_golang/shared/wire"
+	"github.com/fatal10110/acis_golang/shared/network/wireconst"
+
+	gameserver "github.com/fatal10110/acis_golang/shared/network/serverpackets"
 )
 
 // The summon types the pet packets carry (model/actor/summon
 // live_accessors.go SummonType): a servitor, or a pet.
 const (
-	SummonServitor int32 = 1
-	SummonPet      int32 = 2
+	SummonServitor int32 = wireconst.SummonTypeServitor
+	SummonPet      int32 = wireconst.SummonTypePet
 )
-
-// petTemplateBase is what PetInfo adds to the summon's NPC template id.
-const petTemplateBase = 1000000
 
 // PetInfo opens or refreshes the window of the bot's own summon: everything
 // the brain keeps of it. The server sends it to the owner alone; other
@@ -22,7 +21,8 @@ const petTemplateBase = 1000000
 type PetInfo struct {
 	SummonType int32
 	ObjectID   int32
-	// TemplateID is the summon's NPC template id (the wire's less 1000000).
+	// TemplateID is the summon's NPC template id (the wire's less
+	// npcTemplateOffset, which PetInfo adds as NPCInfo does).
 	TemplateID      int32
 	Pos             Point
 	PAtkSpd         int32
@@ -69,71 +69,35 @@ func (PetDelete) IsEvent()           {}
 func (SetSummonRemainTime) IsEvent() {}
 func (PetStatusShow) IsEvent()       {}
 
-// decodePetInfo follows FramePetInfo (serverpackets/petinfo.go): type,
-// object id, template id + 1000000, 0; x, y, z, heading, 0, M.Atk speed,
-// P.Atk speed; four run and walk speed pairs; four float64 (move and attack
-// speed multipliers, collision radius and height); weapon, armor, 0; five
-// bytes (1, 1, in combat, alike dead, 2); name and title; then 134 fixed
-// bytes: 1, PvP flag, karma, fed and max fed, HP, max HP, MP, max MP, SP,
-// level; three int64 exp values; weight and its limit; P.Atk, P.Def, M.Atk,
-// M.Def, accuracy, evasion, critical, move speed, P.Atk speed, M.Atk speed;
-// the abnormal mask; uint16 mountable, uint8 move type, uint16 0, uint8
-// team; soulshots and spiritshots per hit.
-func decodePetInfo(r *wire.Reader) Event {
-	p := PetInfo{SummonType: r.ReadInt32(), ObjectID: r.ReadInt32()}
-	p.TemplateID = r.ReadInt32() - petTemplateBase
-	r.Skip(4) // 0
-	p.Pos = Point{r.ReadInt32(), r.ReadInt32(), r.ReadInt32()}
-	r.Skip(4 + 4 + 4) // heading, 0, M.Atk speed
-	p.PAtkSpd = r.ReadInt32()
-	r.Skip(8 * 4) // run and walk speed pairs
-	r.Skip(2 * 8) // move and attack speed multipliers
-	p.CollisionRadius = r.ReadFloat64()
-	r.Skip(8)     // collision height
-	r.Skip(3 * 4) // weapon, armor, 0
-	r.Skip(2)     // 1, 1
-	p.InCombat = r.ReadUint8() != 0
-	p.Dead = r.ReadUint8() != 0
-	r.Skip(1)      // 2
-	r.ReadString() // name
-	r.ReadString() // title
-	r.Skip(5 * 4)  // 1, PvP flag, karma, fed, max fed
-	p.CurHP, p.MaxHP = r.ReadInt32(), r.ReadInt32()
-	p.CurMP, p.MaxMP = r.ReadInt32(), r.ReadInt32()
-	r.Skip(4) // SP
-	p.Level = r.ReadInt32()
-	r.Skip(3*8 + 2*4) // exp, exp of this and the next level, weight, its limit
-	p.PAtk, p.PDef = r.ReadInt32(), r.ReadInt32()
-	p.MAtk, p.MDef = r.ReadInt32(), r.ReadInt32()
-	r.Skip(3 * 4) // accuracy, evasion, critical
-	p.MoveSpeed = r.ReadInt32()
-	r.Skip(2 * 4) // P.Atk and M.Atk speed
-	p.AbnormalMask = r.ReadInt32()
-	r.Skip(2 + 1 + 2 + 1 + 2*4) // mountable, move type, 0, team, shots per hit
-	return p
+func petStatusShowEvent(p gameserver.PetStatusShow) Event {
+	return PetStatusShow{SummonType: p.SummonType}
 }
 
-// decodePetStatusUpdate follows FramePetStatusUpdate: type, object id, x,
-// y, z, title, fed and max fed, HP, max HP, MP, max MP, level, then three
-// int64 exp values.
-func decodePetStatusUpdate(r *wire.Reader) Event {
-	p := PetStatusUpdate{SummonType: r.ReadInt32(), ObjectID: r.ReadInt32()}
-	p.Pos = Point{r.ReadInt32(), r.ReadInt32(), r.ReadInt32()}
-	r.ReadString() // title
-	r.Skip(2 * 4)  // fed, max fed
-	p.CurHP, p.MaxHP = r.ReadInt32(), r.ReadInt32()
-	p.CurMP, p.MaxMP = r.ReadInt32(), r.ReadInt32()
-	p.Level = r.ReadInt32()
-	r.Skip(3 * 8) // exp, exp of this and the next level
-	return p
+func petDeleteEvent(p gameserver.PetDelete) Event {
+	return PetDelete{SummonType: p.SummonType, ObjectID: p.ObjectID}
 }
 
-// decodeSetSummonRemainTime follows FrameSetSummonRemainTime: the total and
-// the remaining lifetime, in ms.
-func decodeSetSummonRemainTime(r *wire.Reader) Event {
-	total := r.ReadInt32()
+func setSummonRemainTimeEvent(p gameserver.SetSummonRemainTime) Event {
 	return SetSummonRemainTime{
-		Total:     time.Duration(total) * time.Millisecond,
-		Remaining: time.Duration(r.ReadInt32()) * time.Millisecond,
+		Total:     time.Duration(p.Total) * time.Millisecond,
+		Remaining: time.Duration(p.Remaining) * time.Millisecond,
+	}
+}
+
+func petInfoEvent(p gameserver.PetInfo) Event {
+	return PetInfo{
+		SummonType: p.SummonType, ObjectID: p.ObjectID, TemplateID: p.TemplateID - npcTemplateOffset,
+		Pos: point(p.At), PAtkSpd: p.PAtkSpd, CollisionRadius: p.CollisionRadius,
+		InCombat: p.InCombat, Dead: p.AlikeDead,
+		CurHP: p.CurHP, MaxHP: p.MaxHP, CurMP: p.CurMP, MaxMP: p.MaxMP, Level: p.Level,
+		PAtk: p.PAtk, PDef: p.PDef, MAtk: p.MAtk, MDef: p.MDef,
+		AbnormalMask: p.AbnormalEffect, MoveSpeed: p.MoveSpeed,
+	}
+}
+
+func petStatusUpdateEvent(p gameserver.PetStatusUpdate) Event {
+	return PetStatusUpdate{
+		SummonType: p.SummonType, ObjectID: p.ObjectID, Pos: point(p.At),
+		CurHP: p.CurHP, MaxHP: p.MaxHP, CurMP: p.CurMP, MaxMP: p.MaxMP, Level: p.Level,
 	}
 }

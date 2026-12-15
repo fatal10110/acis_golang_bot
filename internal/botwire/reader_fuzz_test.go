@@ -20,17 +20,9 @@ func FuzzDecodeEvent(f *testing.F) {
 	}
 	f.Add(packet(opcode.GameServerLeaveWorld))
 	f.Add([]byte{opcode.GameServerUserInfo, 1})
-	f.Add(packet(opcode.GameServerAskJoinParty, "GM", 1))
-	f.Add(packet(opcode.GameServerAskJoinPledge, gmID, "Crafters"))
-	f.Add(clanRoster(clanID, 0, "Crafters", "GM", "GM", "bot7"))
-	f.Add(partyWindowAll(gmID, 1, []int32{0, 3}, gmRow, mateRow))
-	f.Add(packet(opcode.GameServerPartySmallWindowUpdate, vitals(gmRow)...))
-	f.Add(packet(opcode.GameServerPartyMemberPosition, 2, selfID, 1, 2, 3, gmID, -4, 5, -6))
-	f.Add(packet(opcode.GameServerNpcHtmlMessage, trainerObj, trainerPage(trainerObj), 0))
-	f.Add(skillList(AcquirableSkill{1011, 1, 160}, AcquirableSkill{1068, 1, 470}))
-	f.Add(packet(opcode.GameServerAcquireSkillInfo, 1011, 1, 160, 0, 1, 99, 1152, 1, 50))
-	f.Add(packet(opcode.GameServerHennaEquipList, int32(50000), int32(2), int32(1), int32(1), int32(4445), int32(10), int32(37000), int32(1)))
-	f.Add(packet(opcode.GameServerHennaInfo, byte(0), byte(1), byte(0), byte(0), byte(0), byte(0), int32(2), int32(1), int32(1), int32(1)))
+	for _, tt := range socialCases() {
+		f.Add(tt.raw)
+	}
 	f.Add([]byte{0xfe, 0x1b, 0x00})
 	f.Fuzz(func(t *testing.T, raw []byte) {
 		if len(raw) == 0 {
