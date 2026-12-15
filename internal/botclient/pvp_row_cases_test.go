@@ -205,7 +205,7 @@ func TestPvPBreakOffUltimateDefenseKN(t *testing.T) {
 		if _, err := b.send(a, stay); err != nil {
 			t.Fatal(err)
 		}
-		interval := swingTime(b.world.Self.PAtkSpd)
+		interval := b.world.swingLength()
 		if rule, a := b.decide(stay.Add(interval + 100*time.Millisecond)); rule != "arena leave" || a.kind != actHold {
 			t.Fatalf("rule %q action %v under Ultimate Defense after the interval, want the hold", rule, a.kind)
 		}

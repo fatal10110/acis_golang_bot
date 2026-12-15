@@ -185,7 +185,7 @@ func (b *Brain) poleReposition(id int32, now time.Time) Action {
 	}
 	from, to := b.world.Self.Position(now), o.Position(now)
 	st := &b.pvp.stand
-	if st.target == id && b.world.Self.Moving(now) && now.Sub(st.sent) < swingTime(b.world.Self.PAtkSpd) {
+	if st.target == id && b.world.Self.Moving(now) && now.Sub(st.sent) < b.world.swingLength() {
 		return Action{}
 	}
 	ring := float64(poleRange) + b.world.Self.CollisionRadius + b.radiusOf(id) - 10

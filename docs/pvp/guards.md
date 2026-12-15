@@ -44,20 +44,23 @@ Against any karma-free arena opponent, flagged or not:
 
 - a damage step starts only while the opponent's edge distance exceeds its run speed × (**free
   time** + `EdgeSlack` 0.5 s). Free time = time to landing (the predicted scaled hit time,
-  [interrupts](layer.md#interrupts), or the attack interval for a swing; once its own
+  [interrupts](layer.md#interrupts), or for a swing its length; once its own
   `MagicSkillUse` arrives, that hit time) minus the time a root the bot landed still **holds** it,
   floored at 0. A root holds from a landing with no 139 and the 0x200 bit in the `CharInfo` mask,
   for its datapack duration (Dryad Root 1201, Seal of Binding 1208); a `CharInfo` clearing the bit
   ends it. Stun and sleep do not count (a hit ends a stun one time in ten and wakes a sleeper, and the arena's other players may hit it). The
   bot's own edge distance must exceed `ArenaEdge` (150);
+- **swing length** is the server's finish for the held weapon (`swingTime`): the attack interval,
+  three quarters of it with a dual sword or dual fists (the second hit lands at its half), and the
+  attack time of a bow. A bow's reuse adds nothing: it delays the next shot, not the one under way;
 - it stops, moving to a point at least `ArenaEdge` inside, when the opponent's edge distance falls
-  under run speed × (attack interval + `EdgeSlack`), it is seen outside, a counted root ends with
+  under run speed × (swing length + `EdgeSlack`), it is seen outside, a counted root ends with
   the step in flight and the distance is under run speed × (time to landing + `EdgeSlack`), or its
   own `MagicSkillUse` carries a longer hit time than predicted (no spiritshot) and the distance is
   under run speed × (time left + `EdgeSlack`); attacks resume once the opponent is back inside by
   the margin;
 - its own moves (chase, kite, stand points) stay `ArenaEdge` inside; to leave (`ArenaAlone`,
-  `ArenaStay`, `ArenaDeaths`) it stops, waits one attack interval after the move, then walks out;
+  `ArenaStay`, `ArenaDeaths`) it stops, waits one swing length after the move, then walks out;
 - **cost.** Opponents run 121-144 and no point of Dion, Gludin or Giran is more than about 490
   from an edge, so a step starts only under about 2.9-3.5 s at the middle (490 / speed − 0.5).
   Against the [long hit times](server-casts.md), bow rows and the Orc Mystic fight square

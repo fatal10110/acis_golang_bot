@@ -22,7 +22,7 @@ func TestSwingTimeWholeMillis(t *testing.T) {
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			if got := swingTime(tc.speed); got != tc.want {
+			if got := swingTime(tc.speed, swingSingle); got != tc.want {
 				t.Errorf("swingTime(%d) = %v, want %v", tc.speed, got, tc.want)
 			}
 		})
