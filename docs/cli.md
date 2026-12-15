@@ -88,7 +88,7 @@ Used by `swarm` and `ui`; `navbuild` and `geoquery` take the map flags too.
 
 | Flag | Default | Meaning |
 | --- | --- | --- |
-| `-datapack DIR` | none | Local copy of the server's `aCis_datapack/data/xml`: farming spots, NPCs, items, skills, zones, doors. |
+| `-datapack DIR` | none | Local copy of the server's `aCis_datapack/data/xml`: farming spots, NPCs, items, skills, zones, doors. The server's `data/html` must be in an `html` directory beside it (the dialog pages that open the multisell lists): the process stops at start without it. |
 | `-geodata DIR` | none | Geodata region files the caches were built from. Only stat'ed (size and mtime key the cache). |
 | `-geoengine FILE` | none | Local copy of the server's `geoengine.properties` (region list, `GeoDataType`). |
 | `-geodata-cache FILE` | none | Cache written by `bots geopack`. |
