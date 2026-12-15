@@ -168,13 +168,12 @@ kernel's files; `partyrooms`, `partyclaim` from party; the six PvP modes from pv
 crossings with each other and with their source are inside one measured feature, so section 5
 does not resolve them. The first step of M18 that touches them revises
 `testdata/crossing_features.txt` to this table, as its header asks, and resolves what the
-analyzer then shows by section 5's rules; this document is amended with the result (follow-up
-filed with this PR).
+analyzer then shows by section 5's rules; this document is amended with the result (#1281).
 
 ## 2. The specs by feature (gate item 7, "the tags are revised here once")
 
 Phase 1 tagged each spec with `// Features:` in free text: 78 distinct tags on 176 of the 216
-`TestSpec` functions (43 files); 40 have none (the session, limits, first decision and shared
+`TestSpec` functions, in 32 of the 43 spec files; 40 have none (the session, limits, first decision and shared
 prefixes, and the shop's files). The revision maps every tag to a package of section 1, and each
 untagged spec by what it asserts:
 
@@ -199,12 +198,12 @@ untagged spec by what it asserts:
 | training | trainer, trainer give-up; untagged `TestSpecTrainerPageOpensSkillList` |
 | gear, trade, store, valuables, crafting, duels, market | gear; trade; private store; valuables round; crafting; duel; customer sale |
 
-The 40 `TestSpecOrder...` functions name two features each and run for a brain only when both are
+The 37 `TestSpecOrder...` functions name two features each and run for a brain only when both are
 in its list (`brain-orders.md`). Counts by package are in section 1's table; by layer: kernel 33,
 base 1, the hunting core and the always-on 226 (deathpenalty 4, prompts 6, goal 1 and idle 3 included),
 party 53, supplies 27, market and trade 10, town errands 11, special 8.
 
-Applying the revision to the `// Features:` comments is a test-only edit of 43 files, done in the
+Applying the revision to the `// Features:` comments is a test-only edit of the spec files (the 32 tagged today and those with untagged specs), done in the
 kernel's first PR (#1155) so that it lands with the registration of specs per brain (NB10); this
 document does not edit them, to stay out of the spec files the running lanes edit.
 
@@ -212,14 +211,14 @@ document does not edit them, to stay out of the spec files the running lanes edi
 
 | Contract (BT4, `brain-orders.md`) | Where the new brain keeps it | What proves it |
 | --- | --- | --- |
-| `handle` before `World.Apply`: the 14 hooks and the captures (`inParty`, `member`) | The kernel's event lists, one file: each kind's `before` list starts from the template (section 4) | `TestSpecOrder...BeforeApply` (12), `TestSpecOrderEnteredDeadBeforeDeathRecord`, `TestSpecOrderSpotJoinAfterApply` |
+| `handle` before `World.Apply`: the 14 hooks and the captures (`inParty`, `member`) | The kernel's event lists, one file: each kind's `before` list starts from the template (section 4) | `TestSpecOrder...BeforeApply` (11), `TestSpecOrderEnteredDeadBeforeDeathRecord`, `TestSpecOrderSpotJoinAfterApply` |
 | `handle` after `Apply`, before the switch | Each kind's `after` list, from the template | `TestSpecOrder...AfterApply`, `TestSpecOrderMeterBeforeCombatState`, `TestSpecOrderMeterBeforeStayEnd` |
 | The switch's orders (spoil and corpse around `castRefused`, `castAt`'s clear, the gatekeeper flag, the reverse on `Die`) | The per-kind lists; `castRefused` a derived event emitted in the `SystemMessage` list at today's place | `TestSpecOrderSpoilBeforeCastRefused`, `...CorpseBeforeCastRefused`, `...StandCasterBeforeCastEnd`, `...OnceCastBeforeCastEnd`, `...GatekeeperFlagBeforeTripEnd`, `...CorpseBeforeSpoilOnDie`, `...DeathLogBeforeSpotLeave` |
 | Values from hook to hook (`pvpAt`, the penalty mark, the gatekeeper flag, `enteredDie`, the captured membership) | Fields of the per-event record (`facts.Record`), owned by the kernel, reset for each event | the same specs |
 | The tail (`reactAt`) | The record carries `pvpAt`; the kernel arms `reactAt` after the lists | `TestSpecOrderPvPAfterApply` |
 | `decide`: the table chosen first, then 17 calls before the first rule, 3 that matter | The kernel's rule file: the store fact chooses the table; a `before` list in that file, in today's order, of entries features supply; the two filters (karma, stays) are entries that return a skip set, computed before the rows | `TestSpecOrderJoinTripBeforeFollowTrip`, `...KarmaFilterBeforeRules`, `...BufferStaysBeforeRules`, `...PlayerTownBeforeRules` |
 | The rule table: order, names, attribution, first match wins, the stop column | The kernel's rule file, one list of names under the comment of its order; rows supplied by features; a row's `stop` is the feature's stop call | the rule names the specs assert (every `want`), `TestSpecSessionReleasesAtEachEnd` |
-| `send`: the pacer and `out.Send` before any record; `guardSent` before `fightSent`; 36 free | The kernel's `sent` list in one file, after the pacer and the writer (section 4) | `TestSpecOrderSendBeforeRecord`, `TestSpecOrderGuardBeforeFightCount` |
+| `send`: the pacer and `out.Send` before any record; `guardSent` before `fightSent`; the rest free | The kernel's `sent` list in one file, after the pacer and the writer (section 4) | `TestSpecOrderSendBeforeRecord`, `TestSpecOrderGuardBeforeFightCount` |
 | `wake`'s calls around the three (`tidyPartyClaim`, `resolveOrder` before; `standDieCheck`, `publishStatus`, `send`, `edgeCross` after) | The kernel's wake, in that order; `tidyPartyClaim` from `partyclaim`, `resolveOrder` from `orders`, `publishStatus` from `status`, `edgeCross` from `walk` | the order and session specs; `brain-orders.md` names them outside its lists, and the kernel's PR adds their rows |
 | The limits | The present pacer's code (`botclient`, NB9 exports it); every frame through the kernel's one `send`; the driver's check on every spec; the guard under the sender (NB9) | `spec_limits_test.go`, the driver's frame check |
 | How a session starts and ends | The kernel's `Run`: nil and the same four errors (exported by NB9), the releases (the rule table's stop column and the end list) before it returns, the first decision on entry | `spec_session_test.go` (13), `TestSpecFirstDecision*` |
@@ -741,7 +740,7 @@ No item is broken.
 - **The resolution is an estimate.** The classes of section 5 come from a scan of method bodies,
   not from types; each M18 PR checks the rows of its pairs.
 - **Eleven packages are not measured apart** (section 1); their crossings are resolved when the
-  analyzer's map is revised.
+  analyzer's map is revised (#1281).
 - **`decide`'s and `send`'s forms are untried;** the kernel's PR is their first test.
 - **The rewrite rate is assumed,** not measured; the hunter measures it.
 - **35 D71 interfaces** is more than an exception sounds like. The owner allowed them for this case
