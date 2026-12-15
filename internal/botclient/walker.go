@@ -81,12 +81,13 @@ const (
 	// units from the human start point to Talking Island's trainers take
 	// more than 60000.
 	walkBudget = 400000
-	// swimBreath is how long one stretch of a route may swim: half the
-	// shortest base breath, 60 s times the dwarf's 0.8 (acis_golang
+	// swimBreath is how long one stretch of a route may swim for every
+	// walk but a follower's, and for a follower whose HP is unknown: half
+	// the shortest base breath, 60 s times the dwarf's 0.8 (acis_golang
 	// network/taskeffects.go breathTime, model/actor/player/race.go
-	// BreathMultiplier). The bot cannot see a Breath stat change, and with
-	// the server's AllowWater off it gets no countdown, so the margin is
-	// wide (docs/navigation.md, "Swimming").
+	// BreathMultiplier). The bot cannot see a Breath stat change, so the
+	// margin is wide. A follower's swim is budgeted on what drowning leaves
+	// it (swimBudget, docs/navigation.md, "Swimming").
 	swimBreath = 24 * time.Second
 	// walkSwimNear is how close to the box a walk spans a water zone must
 	// lie for a walk the hierarchy cannot route to try the swimming cell
@@ -105,6 +106,9 @@ const (
 	// plans again every segment, and a swim past one breath costs two cell
 	// searches of up to walkBudget cells each.
 	swimReweigh = 1000
+	// swimRegrow is how much a follower's swim limit may have grown since a
+	// search kept the dry route before that search runs again.
+	swimRegrow = 1.25
 	// walkRetry is how long a walk that ended unreachable stays so for the
 	// same destination and purpose: a consumer asking again after it
 	// gives up gets a fresh walk.
@@ -328,8 +332,26 @@ type walker struct {
 	// when ok. A new walk keeps it: a moving leader's every move starts one.
 	keptDry struct {
 		from, to location.Location
-		ok       bool
+		// swim is the plan's swim limit the search ran with: a limit that
+		// has grown since (the bot healed) searches again.
+		swim float64
+		ok   bool
 	}
+	// breath is one breath's swim in world units, plan.Swim of every walk
+	// but a follower's: what a straight click may swim (wetLine).
+	breath float64
+	// wet is where the bot stood in water as of its last stops (trackWet):
+	// since is when its stay in water began, zero when it stands dry, dry
+	// the time of its last stop in the dry.
+	wet struct{ since, dry time.Time }
+	// swimMobs is the monsters in water in sight at the last plan of a
+	// follow (swimMonsters).
+	swimMobs int
+	// swimRefused is set by a follow plan whose swim was refused with water
+	// near the way (swimRoute); wetGiveUp is set from the first follow plan
+	// that ended unreachable because of water until a follow plan finds a
+	// route, so the give-up is counted and logged once per episode.
+	swimRefused, wetGiveUp bool
 	// asked is set when a decision called goTo, cleared at the start of
 	// each decision; wokeAt is when the walk wake last fired (walkWake).
 	asked  bool
@@ -464,6 +486,7 @@ func (b *Brain) walkStep(dest Point, arrive int32, purpose walkPurpose, now time
 	if s.Sitting {
 		return b.toggle(now), walkWalking
 	}
+	b.trackWet(now)
 	b.walker()
 	if len(w.route) == 0 {
 		if a, ok := b.planWalk(pos, now); !ok {
@@ -508,7 +531,11 @@ func (b *Brain) walker() *walker {
 	s, w := &b.world.Self, &b.walk
 	w.plan.Lmax = float64(max(s.RunSpeed, s.WalkSpeed)) * navEmax.Seconds()
 	w.plan.CollisionHeight = cmpOr(s.CollisionHeight, defaultCollisionHeight)
-	w.plan.Swim = float64(s.SwimSpeed) * swimBreath.Seconds()
+	w.breath = float64(s.SwimSpeed) * swimBreath.Seconds()
+	w.plan.Swim = w.breath
+	if w.purpose.follows() && w.nav != nil {
+		w.plan.Swim = b.followSwim(b.clock.Now())
+	}
 	w.plan.MaxSegment = w.purpose.segmentCap()
 	return w
 }
@@ -641,6 +668,11 @@ func (b *Brain) planWalk(pos Point, now time.Time) (Action, bool) {
 	// of the running battlefields it does not fight in (docs/pvp/siege.md
 	// "Not taking part").
 	karma, siege := b.karmaArea(pos, w.dest), b.siegeArea(pos, w.dest, now)
+	// A follower's swim is budgeted on the monsters in water too.
+	if w.swimMobs = 0; w.purpose.follows() {
+		w.swimMobs = b.swimMonsters(now)
+	}
+	b.walker()
 	w.plan.Avoid.Area = joinAreas(karma, siege)
 	start := b.clock.Now()
 	a, ok := b.planRoute(pos, now)
@@ -654,6 +686,9 @@ func (b *Brain) planWalk(pos Point, now time.Time) (Action, bool) {
 	b.metrics.NavPlan(w.planOutcome(ok), b.clock.Now().Sub(start))
 	if w.purpose.follows() {
 		b.logFollowPlan(pos, ok)
+		b.followWater(pos, ok, now)
+	} else {
+		w.wetGiveUp = false
 	}
 	return a, ok
 }
@@ -689,7 +724,7 @@ func (b *Brain) logFollowPlan(pos Point, ok bool) {
 			args = append(args, "weighed_dry", int(math.Round(w.weighed.dry)), "weighed_swim", int(math.Round(w.weighed.swim)))
 		}
 	case w.status == walkUnreachable:
-		args = append(args, "kind", "unreachable", "reason", w.reason)
+		args = append(args, "kind", "unreachable", "reason", w.reason, "swim", int(w.plan.Swim))
 	default:
 		args = append(args, "kind", "unstuck")
 	}
@@ -762,6 +797,7 @@ func (b *Brain) planRoute(pos Point, now time.Time) (Action, bool) {
 	}
 	w.pins.Current = cur
 	w.weighed.dry, w.weighed.swim = 0, 0
+	w.swimRefused = false
 	// The door count is read before the search reads the door state, so a
 	// door toggled while it runs leaves the route's segments to be checked.
 	doors := w.nav.doorChanges()
@@ -892,14 +928,22 @@ func (w *walker) take(route []location.Location) {
 // sea floor) stays unreachable.
 func (w *walker) swimRoute(from location.Location) ([]location.Location, bool) {
 	to := toLoc(w.dest)
-	if w.plan.Swim <= 0 || !w.nav.Water.Near(from, to, walkSwimNear) {
+	if !w.nav.Water.Near(from, to, walkSwimNear) {
+		return nil, false
+	}
+	if w.plan.Swim <= 0 {
+		w.swimRefused = w.purpose.follows()
 		return nil, false
 	}
 	if c, ok := w.plan.Locate(to); ok && !w.purpose.follows() && w.nav.Water.Contains(to.X, to.Y, int(c.Z)) {
 		return nil, false
 	}
 	route, err := w.plan.Route(from, to)
-	return route, err == nil && len(route) >= 2
+	if err != nil || len(route) < 2 {
+		w.swimRefused = w.purpose.follows()
+		return nil, false
+	}
+	return route, true
 }
 
 // swimAcross is the swimming planner's route for a follower whose dry route
@@ -922,7 +966,7 @@ func (w *walker) swimAcross(from location.Location, dry []location.Location) ([]
 		return nil, false
 	}
 	to, k := toLoc(w.dest), &w.keptDry
-	if k.ok && horizontalDist(k.from, from) < swimReweigh && horizontalDist(k.to, to) < swimReweigh {
+	if k.ok && horizontalDist(k.from, from) < swimReweigh && horizontalDist(k.to, to) < swimReweigh && w.plan.Swim <= swimRegrow*k.swim {
 		return nil, false
 	}
 	swim, ok := w.swimRoute(from)
@@ -935,7 +979,7 @@ func (w *walker) swimAcross(from location.Location, dry []location.Location) ([]
 			return swim, true
 		}
 	}
-	k.from, k.to, k.ok = from, to, true
+	k.from, k.to, k.swim, k.ok = from, to, w.plan.Swim, true
 	return nil, false
 }
 
@@ -1433,7 +1477,7 @@ func (w *walker) wetLine(a, b location.Location, raw Point) bool {
 	if water.Contains(b.X, b.Y, b.Z) || water.Contains(int(raw.X), int(raw.Y), int(raw.Z)) {
 		return true
 	}
-	return w.plan.LongestSwim([]location.Location{a, b}) > w.plan.Swim
+	return w.plan.LongestSwim([]location.Location{a, b}) > w.breath
 }
 
 // sightOpen reports whether the bot at from sees a target of collision

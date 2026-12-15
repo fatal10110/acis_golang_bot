@@ -226,10 +226,14 @@ Table-driven, with an injected clock:
     flight runs out (it cannot be cut short) and the walk replans from its end with the cap. A
     leader that stands still again for `followStill` turns the walk back to long segments the same
     way.
-- **A leader across water (#942).** A follower swims to a leader across water when one breath
-  covers the swim and the dry route is at least 1.5 times and 3000 units longer than it, else it
-  walks dry; every other walk keeps its dry route. Each follow plan logs its route kind, length
-  and ratio to the straight line at DEBUG (`docs/navigation.md`, "Swimming").
+- **A leader across water (#942, #1276).** A follower swims to a leader across water when its
+  swim budget covers the swim (what drowning leaves it, `docs/navigation.md`, "Swimming") and the
+  dry route is at least 1.5 times and 3000 units longer than it, else it walks dry; every other
+  walk keeps its dry route. Each follow plan logs its route kind, length and ratio to the straight
+  line at DEBUG. A follow that stays unreachable because of water (the swim refused with water near
+  the way, the leader in water, or the bot in water with no landing in reach) logs one INFO line
+  `follow unreachable by water` per episode, until a follow plan finds a route, and counts
+  `nav_follow_water_total`.
 - **Tests.**
   - The leader moves `Repath` while the bot is mid-route: during the delay, the bot is never idle
     past its segment's end + 100 ms.
@@ -331,6 +335,8 @@ Table-driven, with an injected clock:
   way), `no_route`, `isolated` (the /unstuck asks counted too) and `no_nav` (the bot off the
   navigation). `nav_plan_us` is each plan's duration on the brain's clock, in microseconds.
   Both are on the panel's dashboard ("Route plans") and in `/debug/vars`.
+- **Metric** `nav_follow_water_total` (#1276): the episodes of a follow that stayed unreachable
+  because of water, counted with the INFO line `follow unreachable by water`.
 - **Spot rule back-off**: a walk to a spot that ends unreachable gives the spot up for `walkRetry`
   and the bot picks the next candidate; after `spotFailMax` (3) such walks in a row it looks for no
   spot for `spotRetry`, the run's spots avoided past it, so each window tries the next three

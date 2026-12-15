@@ -30,6 +30,7 @@ func record(b *Bot, n int) {
 		b.NavBlocked()
 		b.NavDesync()
 		b.NavDoorReplan()
+		b.NavFollowWater()
 		b.ValuablesAd()
 		b.ValuablesReply()
 		b.ValuablesSold(ViaTrade)
