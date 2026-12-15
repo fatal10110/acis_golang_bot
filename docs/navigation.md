@@ -1231,8 +1231,8 @@ planner's routes to the 9 spots whose centre is in water only to follow a leader
 registry drops those spots (#275; the shore spots of #1276 aside, "Spots" above).
 
 **Seven Signs dungeon gatekeepers (#1064).** No bot has a route to any of the 14 Dungeon
-Gatekeepers (31095 to 31102 of the necropolises, 31114 to 31119 of the catacombs) from the standard destination above it. `TestOwnerSignsGateRoutes` and
-`TestOwnerSignsShaft` (`internal/botclient/signs_gate_owner_test.go`, local only) re-probe it on
+Gatekeepers (31095 to 31102 of the necropolises, 31114 to 31119 of the catacombs) from the
+standard destination above it. `TestOwnerSignsGateRoutes` and `TestOwnerSignsShaft` (`internal/botclient/signs_gate_owner_test.go`, local only) re-probe it on
 the owner's caches (nav.cache v9) with the follower's swim budget of #1276 (swim speed 50 times
 `swimBudget`: 8,427 units for an elf mage, 16,001 for a human fighter, 19,326 for a dwarf fighter,
 all at full HP, against the 1,200 the issue probed with):
@@ -1264,11 +1264,11 @@ all at full HP, against the 1,200 the issue probed with):
   (the test asserts both). The dungeon spots stay reachable from the inside landing of a
   gatekeeper only.
 
-What a route would need, all three (#1318): the cell planner weighs a step out of
-a wet cell as a swim, not a fall; a walk of the gatekeeper leg may swim about 4,000 units, which
-is one breath of 24 s only for 1,200 (`swimBudget` limits it by HP, as a follower's) and takes a
-drowning check of its own; and the trip search ranks the leg by a swim-aware distance, as
-`navDistance` is the dry hierarchy's.
+What a route would need, all three (#1318): the cell planner weighs a step out of a wet cell as
+a swim, not a fall; a walk of the gatekeeper leg may swim about 4,000 units, which is one breath
+of 24 s only for 1,200 (`swimBudget` limits it by HP, as a follower's) and takes a drowning check
+of its own; and the trip search ranks the leg by a swim-aware distance, as `navDistance` is the
+dry hierarchy's.
 
 ### 3. `botclient`: door table and walker
 

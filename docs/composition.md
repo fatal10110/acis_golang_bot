@@ -147,8 +147,8 @@ bear on this plan:
 | #950 | `TestLiveSupport` flakes beside other party scenarios: the bot casts nothing after its buffs | — | RS2 (NB8) waits for it |
 
 Left alone, with the reason: #640 and #315 (navigation; the town tour that would have read them
-is left out), #1064 (no route to a Dungeon Gatekeeper: a map question), #850 (swim
-speed, waits for fatal10110/acis_golang#5590), #5, #1074, #1075 and #735 (the live harness), #661
+is left out), #1318 (no route to a Dungeon Gatekeeper, follow-up of #1064: a map question), #850
+(swim speed, waits for fatal10110/acis_golang#5590), #5, #1074, #1075 and #735 (the live harness), #661
 (backlog), #398 and #990 (home-run measurements only the owner can run; "Testing" asks for both
 before FE2), #1053 and #1060 (M16's epic and its acceptance). M16 has five open issues: this plan
 takes two of them as M16 follow-up work (#1077 in GD1, #1072 in FE4), and none of its own work
@@ -267,7 +267,7 @@ Non-goals:
   the black-box suite, the live scenarios and the home-run numbers;
 - specs for tests that do not test the brain (decoders, the world model, pure functions);
 - changing what the pacer or the login gate do;
-- navigation changes. #640 and #315 stay with M7, #1064 with M13;
+- navigation changes. #640 and #315 stay with M7, #1318 (follow-up of #1064) with M13;
 - special cases for bots on the server. The server issues of section 7 move code and change no
   behavior.
 
