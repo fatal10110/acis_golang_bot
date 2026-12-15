@@ -9,8 +9,8 @@ import (
 	"github.com/fatal10110/acis_golang_bot/internal/nav"
 )
 
-// TestDrySpots drops the spots whose centre snaps to a wet cell (#275) and
-// keeps the rest in order: a spot on the shore, one past the lake, one whose
+// TestDrySpots drops the spots whose centre snaps to a wet cell and that have
+// no territory to farm from the shore (#275), and keeps the rest in order: a spot on the shore, one past the lake, one whose
 // centre has no geodata. Without navigation or water none is dropped.
 func TestDrySpots(t *testing.T) {
 	n, err := buildTestNavWater(geotest.Scenes(), navWindow(0, 0, 1, 0), nav.NewWater([]nav.WaterBox{swimLake}))
@@ -37,7 +37,7 @@ func TestDrySpots(t *testing.T) {
 		{"without navigation", nil, []string{"shore", "lake", "far", "above the lake", "no geodata"}, 0},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			got, dropped := tc.n.DrySpots(slices.Clone(spots))
+			got, dropped, _ := tc.n.DrySpots(slices.Clone(spots))
 			var names []string
 			for _, sp := range got {
 				names = append(names, sp.Maker)

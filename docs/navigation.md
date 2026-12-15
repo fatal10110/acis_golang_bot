@@ -1155,11 +1155,41 @@ world units):
   Otherwise it walks to a stand point, which keeps out of wet cells, or gives the target up: a
   monster in the sea is blacklisted, an item in it is left. A pick-up within `pickupStand` sends no
   walk and is not checked. The swim-out above stays the only swim past a breath.
-- **Spots**: no farmer can hold a spot whose centre snaps to a wet cell (`Planner.WetAt`), so with
-  the navigation loaded the spot registry leaves those out at start (`Nav.DrySpots`, #275) and logs
-  how many (`wet_dropped`): 120 of 4664 on the owner's data, 113 of them region 21_24's sea floor,
-  6 in Innadril, 1 in Aden. Without the navigation the registry keeps them. Farming such a spot
-  from a dry shore is not done.
+- **Spots**: no farmer stays in water: it cannot stand there, and it drowns once its breath and
+  then its HP run out. A spot whose centre snaps to a wet cell (`Planner.WetAt`) is farmed from its
+  dry ground or not at all (#275, #1276). With the navigation loaded, the spot registry keeps such a
+  spot at start only as a shore spot (`Nav.DrySpots`, `shoreSpot`). Two conditions hold for one:
+  - a dry walkable cell of its territory lies within `spotSnap` (400) of the centre, the cell the
+    claim snaps to (`Brain.snapSpot`, in the bot's SCC);
+  - at least `spotDryShare` (half) of its territory, sampled on a 64-unit grid
+    (`Planner.GroundShare`), is dry walkable ground.
+
+  The bot walks to the dry cell and farms there like any spot. Monsters in water are fought only
+  when they come ashore or, for a ranged bot, from the shore (Clicks, above). Monsters swim and
+  never drown, and an archer shoots from the water, so a spot whose territory is mostly water
+  would leave a melee bot fleeing. The registry drops every other wet-centred spot and logs
+  `wet_dropped` and `shore_kept`. Without the navigation it keeps them all. No bot fights in water:
+  that would cost drowning and the monster's damage at once, and needs a surfacing rule and wet
+  exceptions to clicks, blacklisting and loot. Neither the hierarchy nor the nav cache changes.
+
+  **Measured for #1276** with `TestOwnerWetSpots` (`internal/nav/spot_water_owner_test.go`, local
+  only, the variables of `TestOwnerSwimSample`) on the owner's data. 120 of 6380 spot centres are
+  wet: 113 in region 21_24 (the sea around Devil's Isle, levels 43 to 54), 6 in Innadril (22_25)
+  and 1 in Aden (23_19). The centres lie under the top of their water zone by:
+
+  | Depth | Spots |
+  | --- | --- |
+  | up to 100 | 3 |
+  | 101 to 300 | 71 |
+  | 301 to 800 | 31 |
+  | more than 800 | 15 |
+
+  - **Kept (2):** `innadrill05_18` and `innadrill05_20`. The centre is a wet speck in a dry
+    territory (dry share 0.98 and 0.99).
+  - **Dropped, a dry cell near the centre (53):** all in 21_24, but the territory is mostly
+    sea. Dry share is 0.47 for the four `t21_24_096xx`, 0.36 for the six `t21_24_094xx`,
+    0.19 for the seven `t21_24_088xx`, and 0.14 or less for the other 36.
+  - **Dropped, no dry cell within 400 of the centre (65):** in 17 of them, none within 3000.
 - **Walker**: `Planner.Swim` is the swim speed times `swimBreath`, 24 s: half the dwarf's 48 s,
   since the bot sees neither its Breath stat nor, with `AllowWater` off, a countdown. The bot's
   own dead reckoning swims the part of a move in water (`Water.Span`) at the swim speed in 3D,
@@ -1187,7 +1217,7 @@ on the sea floor near (41000..51000, 199000..207000) route where the swim is sho
 deepest (`t21_24_00302` to `t21_24_00802`, floors -4093 to -4580) need a longer swim than 24 s of
 breath. `oren13_1920_052sm1` is over budget either way; water is not why. The walker takes the
 planner's routes to the 9 spots whose centre is in water only to follow a leader there; the spot
-registry drops those spots (#275).
+registry drops those spots (#275; the shore spots of #1276 aside, "Spots" above).
 
 ### 3. `botclient`: door table and walker
 
