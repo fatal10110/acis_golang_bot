@@ -130,6 +130,22 @@ it. Six of the lines are from four bots whose nearest town at the end was Gludio
 to 57: `walk` / `unreachable`, `timeout` and `not_at_spawn`, `talk` / `clicks` and `timeout`);
 a bot's town at the end is not proof of where its line was written.
 
+## The shop and the warehouse (#1259)
+
+The causes of the four rows, read from the server's dialogs, the datapack and a route probe on
+the home run's geodata. The log names no NPC, so which share of a row each cause wrote is not
+measured.
+
+| Row | Cause |
+| --- | --- |
+| shop `talk` `clicks`, `unreachable` | Every NPC with a buylist counted as a merchant: castle chamberlains, mercenary managers and clan hall managers too. No route reached 61 of their 62 spawns, and their pages sell to the residence's owner alone. In the later `09dcc86` run, five accounts wrote 73 `clicks` each beside Dion castle. |
+| shop `page` `no_link` | A manor manager's page (24 spawns, all reachable) links the manor alone; a few merchants' first page lacks Sell or a list's link; and a list no longer wanted when the page opened was counted and its merchant shunned, though nothing failed. |
+| warehouse `page` `no_link` | 18 of the 50 spawned keepers are freightmen, whose pages link freight alone; two more have no page. |
+
+The travel map now holds only the lists and keepers a page serves, and a visit that nothing is
+wanted from ends with no give-up. Still expected: a chaotic bot's `-pk` page links nothing.
+Not established: any `unreachable` left at an ordinary merchant or keeper.
+
 ## The multisell errands (#776)
 
 **There are no rows: neither the shadow rental nor the list 1001 exchange started.** The
