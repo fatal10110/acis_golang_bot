@@ -24,6 +24,10 @@ const (
 	// settlement: the supply trip gap (10 minutes, supplytrip.go), the walk
 	// to town, the post, the claim and the trade.
 	saleVisit = 15 * time.Minute
+	// scrollGone bounds the wait for the InventoryUpdate that removes the
+	// registered scroll after the book: a few ticks of the server's 333 ms
+	// batching and the network.
+	scrollGone = 10 * time.Second
 )
 
 // saleFarmerPersona is the sale farmer's: the project farmer's
@@ -174,9 +178,17 @@ func TestLiveMarketScrollSale(t *testing.T) {
 			t.Errorf("%s's adena after the trade went %v, want a rise of the offered %d", f.name, run, price)
 		}
 	}
-	if f.carries(towerShieldScroll) != 0 || ws.carries(towerShieldScroll) != 0 {
-		t.Errorf("scroll carried after the sale: %s %d, %s %d", f.name, f.carries(towerShieldScroll), ws.name, ws.carries(towerShieldScroll))
-	}
+	// The server sends the book (network/recipe.go useRecipeItem, which
+	// destroys the scroll) before the InventoryUpdate that removes it: the
+	// update is queued and goes out on the next tick of
+	// task.InventoryUpdateTick (333 ms). The wait is a few ticks plus
+	// latency, and fails with the carried counts when the scroll stays.
+	untilBy(t, ctx, "the scroll leaves both inventories", time.Now().Add(scrollGone), func() string {
+		if f.carries(towerShieldScroll) == 0 && ws.carries(towerShieldScroll) == 0 {
+			return ""
+		}
+		return fmt.Sprintf("scroll carried after the sale: %s %d, %s %d", f.name, f.carries(towerShieldScroll), ws.name, ws.carries(towerShieldScroll))
+	})
 	for _, b := range []*farmer{f, ws} {
 		for _, p := range sentOf(b.watch.Sent(), botclient.OpRequestSellItem) {
 			if slices.Contains(soldTemplates(p), towerShieldScroll) {
