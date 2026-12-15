@@ -36,18 +36,6 @@ func (PartySpelled) IsEvent() {}
 // level, seconds left.
 const effectSize = 4 + 2 + 4
 
-// decodeAbnormalStatusUpdate: a uint16 count, then per effect skill id,
-// uint16 level and whole seconds left, -1 for a permanent one
-// (serverpackets/status_effects.go FrameAbnormalStatusUpdate).
-func decodeAbnormalStatusUpdate(r *wire.Reader) Event {
-	n := int(r.ReadUint16())
-	e := AbnormalStatusUpdate{Effects: make([]Effect, 0, capFor(r, n, effectSize))}
-	for ; n > 0 && r.Err() == nil; n-- {
-		e.Effects = append(e.Effects, readEffect(r))
-	}
-	return e
-}
-
 // decodePartySpelled: kind, object id, an int32 count, then per effect
 // skill id, uint16 level and whole seconds left (FramePartySpelled). A
 // permanent effect's -1 ms truncates to 0 there, so 0 reads permanent: an

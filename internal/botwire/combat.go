@@ -1,10 +1,8 @@
 package botwire
 
-// Combat events and their decoders. Each decoder follows the server writer
-// it names field by field (serverpackets under
-// internal/gameserver/network), so DecodeEvent sees the whole frame
-// consumed. A count read off the wire bounds a loop that ends at the first
-// short read, and never sizes an allocation past what the frame can hold.
+// Combat events, made from the shared module's packets, and capFor, which
+// bounds what a count off the wire allocates in the decoders the bot still
+// owns.
 
 import (
 	"errors"
@@ -132,106 +130,10 @@ func (SkillCoolTime) IsEvent() {}
 
 func (RelationChanged) IsEvent() {}
 
-// Wire sizes of the repeated entries, to bound allocations.
-const (
-	attackHitSize  = 4 + 4 + 1
-	knownSkillSize = 4 + 4 + 4 + 1
-	skillTimerSize = 4 * 4
-)
-
 // capFor is the capacity for n entries of size bytes each that r can still
 // hold.
 func capFor(r *wire.Reader, n, size int) int {
 	return max(min(n, r.Remaining()/size), 0)
-}
-
-func readAttackHit(r *wire.Reader) AttackHit {
-	return AttackHit{TargetID: r.ReadInt32(), Damage: r.ReadInt32(), Flags: r.ReadUint8()}
-}
-
-// decodeAttack: attacker id, the first hit (target, damage, flags), the
-// attacker's position, a uint16 count of further hits, then each of them
-// (serverpackets/attack.go).
-func decodeAttack(r *wire.Reader) Event {
-	a := Attack{AttackerID: r.ReadInt32()}
-	first := readAttackHit(r)
-	a.Pos = readPoint(r)
-	n := int(r.ReadUint16())
-	a.Hits = make([]AttackHit, 1, 1+capFor(r, n, attackHitSize))
-	a.Hits[0] = first
-	for ; n > 0 && r.Err() == nil; n-- {
-		a.Hits = append(a.Hits, readAttackHit(r))
-	}
-	return a
-}
-
-// decodeMagicSkillUse: caster id, target id, skill id, level, hit time and
-// reuse delay in ms, caster position, an int32 flag followed by a uint16
-// when set, then the target position (serverpackets/magic_skill.go).
-func decodeMagicSkillUse(r *wire.Reader) Event {
-	m := MagicSkillUse{CasterID: r.ReadInt32(), TargetID: r.ReadInt32(), SkillID: r.ReadInt32(), Level: r.ReadInt32()}
-	m.HitTime = time.Duration(r.ReadInt32()) * time.Millisecond
-	m.Reuse = time.Duration(r.ReadInt32()) * time.Millisecond
-	m.CasterPos = readPoint(r)
-	if r.ReadInt32() != 0 {
-		r.Skip(2)
-	}
-	m.TargetPos = readPoint(r)
-	return m
-}
-
-// decodeMagicSkillLaunched: caster id, skill id, level, target count, then a
-// target id each; no target is written as two zero int32s
-// (serverpackets/magic_skill.go).
-func decodeMagicSkillLaunched(r *wire.Reader) Event {
-	m := MagicSkillLaunched{CasterID: r.ReadInt32(), SkillID: r.ReadInt32(), Level: r.ReadInt32()}
-	n := int(r.ReadInt32())
-	if n == 0 {
-		r.Skip(4)
-		return m
-	}
-	m.Targets = make([]int32, 0, capFor(r, n, 4))
-	for ; n > 0 && r.Err() == nil; n-- {
-		m.Targets = append(m.Targets, r.ReadInt32())
-	}
-	return m
-}
-
-// decodeSkillList: count, then per skill passive (int32), level, id and
-// disabled (uint8) (serverpackets/skilllist.go).
-func decodeSkillList(r *wire.Reader) Event {
-	n := int(r.ReadInt32())
-	l := SkillList{Skills: make([]KnownSkill, 0, capFor(r, n, knownSkillSize))}
-	for ; n > 0 && r.Err() == nil; n-- {
-		s := KnownSkill{Passive: r.ReadInt32() != 0, Level: r.ReadInt32(), ID: r.ReadInt32()}
-		s.Disabled = r.ReadUint8() != 0
-		l.Skills = append(l.Skills, s)
-	}
-	return l
-}
-
-// decodeSkillCoolTime: count, then per timer skill id, level, reuse and
-// remaining time in seconds (serverpackets/skillcooltime.go).
-func decodeSkillCoolTime(r *wire.Reader) Event {
-	n := int(r.ReadInt32())
-	c := SkillCoolTime{Timers: make([]SkillTimer, 0, capFor(r, n, skillTimerSize))}
-	for ; n > 0 && r.Err() == nil; n-- {
-		t := SkillTimer{SkillID: r.ReadInt32(), Level: r.ReadInt32()}
-		t.Reuse = time.Duration(r.ReadInt32()) * time.Second
-		t.Remaining = time.Duration(r.ReadInt32()) * time.Second
-		c.Timers = append(c.Timers, t)
-	}
-	return c
-}
-
-// decodeRelationChanged: object id, relation bits, auto-attackable flag,
-// karma, PvP flag (serverpackets/relationchanged.go).
-func decodeRelationChanged(r *wire.Reader) Event {
-	e := RelationChanged{ObjectID: r.ReadInt32(), Relation: r.ReadInt32()}
-	e.AutoAttackable = r.ReadInt32() != 0
-	e.Karma = r.ReadInt32()
-	e.PvPFlag = uint8(r.ReadInt32())
-	return e
 }
 
 func autoAttackStartEvent(p gameserver.AutoAttackStart) Event {

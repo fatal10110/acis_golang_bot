@@ -269,15 +269,15 @@ func TestServitorSummonReplay(t *testing.T) {
 				t.Errorf("after PetStatusUpdate: HP %d at %v", s.HP, s.Pos)
 			}
 		}},
-		// Die (die.go): object id, to village, clan hall, castle, siege HQ,
-		// sweepable, fixed.
-		{summonFrame(opcode.GameServerDie, npcID, int32(0), int32(0), int32(0), int32(0), int32(0), int32(0)), func(t *testing.T, s *Servitor) {
+		// Die (die.go): object id, to village (always 1), clan hall, castle,
+		// siege HQ, sweepable, fixed.
+		{summonFrame(opcode.GameServerDie, npcID, int32(1), int32(0), int32(0), int32(0), int32(0), int32(0)), func(t *testing.T, s *Servitor) {
 			if s.Target != 0 || s.Dead {
 				t.Errorf("after its target died: target %#x, dead %v", s.Target, s.Dead)
 			}
 		}},
 		{statusUpdate(0), nil},
-		{summonFrame(opcode.GameServerDie, ownServitor, int32(0), int32(0), int32(0), int32(0), int32(0), int32(0)), func(t *testing.T, s *Servitor) {
+		{summonFrame(opcode.GameServerDie, ownServitor, int32(1), int32(0), int32(0), int32(0), int32(0), int32(0)), func(t *testing.T, s *Servitor) {
 			if s == nil || !s.Dead {
 				t.Fatalf("after its Die: %+v", s)
 			}

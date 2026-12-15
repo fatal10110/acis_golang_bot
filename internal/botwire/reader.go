@@ -14,7 +14,8 @@ import (
 var ErrTrailingBytes = errors.New("trailing bytes")
 
 // sharedDecoders holds the decoders built on the shared module's, which take
-// the whole payload and check it themselves.
+// the whole payload and check it themselves: a short payload, bytes after the
+// packet and a fixed field or flag the server does not write are errors.
 var sharedDecoders = [256]func(raw []byte) (Event, error){
 	opcode.GameServerServerClose:  bare(ServerClose{}, gameserver.DecodeServerClose),
 	opcode.GameServerLeaveWorld:   bare(LeaveWorld{}, gameserver.DecodeLeaveWorld),
@@ -85,45 +86,12 @@ func bare(ev Event, decode func([]byte) error) func([]byte) (Event, error) {
 // other one. A decoder copies every field out of the frame and leaves error
 // checks to DecodeEvent.
 var eventDecoders = [256]func(*wire.Reader) Event{
-	opcode.GameServerMoveToLocation:     decodeMoveToLocation,
-	opcode.GameServerDeleteObject:       decodeDeleteObject,
-	opcode.GameServerTeleportToLocation: decodeTeleportToLocation,
-	opcode.GameServerStopMove:           decodeStopMove,
-	opcode.GameServerValidateLocation:   decodeValidateLocation,
-
-	opcode.GameServerUserInfo:         decodeUserInfoEvent,
-	opcode.GameServerStatusUpdate:     decodeStatusUpdate,
-	opcode.GameServerCharInfo:         decodeCharInfo,
-	opcode.GameServerNPCInfo:          decodeNPCInfo,
-	opcode.GameServerMoveToPawn:       decodeMoveToPawn,
-	opcode.GameServerDie:              decodeDie,
-	opcode.GameServerRevive:           func(r *wire.Reader) Event { return Revive{ObjectID: r.ReadInt32()} },
-	opcode.GameServerMyTargetSelected: decodeMyTargetSelected,
-	opcode.GameServerTargetUnselected: decodeTargetUnselected,
-	opcode.GameServerSystemMessage:    decodeSystemMessage,
-	opcode.GameServerCreatureSay:      decodeCreatureSay,
-	opcode.GameServerChangeWaitType:   decodeChangeWaitType,
-	opcode.GameServerAutoAttackStart:  func(r *wire.Reader) Event { return AutoAttackStart{ObjectID: r.ReadInt32()} },
-	opcode.GameServerAutoAttackStop:   func(r *wire.Reader) Event { return AutoAttackStop{ObjectID: r.ReadInt32()} },
-	opcode.GameServerDoorInfo:         decodeDoorInfo,
-	opcode.GameServerDoorStatusUpdate: decodeDoorStatusUpdate,
-
-	opcode.GameServerAttack:                    decodeAttack,
-	opcode.GameServerMagicSkillUse:             decodeMagicSkillUse,
-	opcode.GameServerMagicSkillLaunched:        decodeMagicSkillLaunched,
-	opcode.GameServerMagicSkillCanceled:        func(r *wire.Reader) Event { return MagicSkillCanceled{CasterID: r.ReadInt32()} },
-	opcode.GameServerSkillList:                 decodeSkillList,
-	opcode.GameServerSkillCoolTime:             decodeSkillCoolTime,
-	opcode.GameServerRelationChanged:           decodeRelationChanged,
 	opcode.GameServerSiegeAttackerList:         decodeSiegeAttackerList,
 	opcode.GameServerSiegeDefenderList:         decodeSiegeDefenderList,
-	opcode.GameServerAbnormalStatusUpdate:      decodeAbnormalStatusUpdate,
-	opcode.GameServerEtcStatusUpdate:           decodeEtcStatusUpdate,
 	opcode.GameServerPartySpelled:              decodePartySpelled,
 	opcode.GameServerAskJoinParty:              decodeAskJoinParty,
 	opcode.GameServerPartyMatchList:            decodePartyMatchList,
 	opcode.GameServerPartyMatchDetail:          decodePartyMatchDetail,
-	opcode.GameServerConfirmDlg:                decodeConfirmDlg,
 	opcode.GameServerJoinParty:                 func(r *wire.Reader) Event { return JoinParty{Response: r.ReadInt32()} },
 	opcode.GameServerPartySmallWindowAll:       decodePartySmallWindowAll,
 	opcode.GameServerPartySmallWindowAdd:       decodePartySmallWindowAdd,
@@ -265,34 +233,4 @@ func point(l location.Location) Point {
 
 func readPoint(r *wire.Reader) Point {
 	return Point{X: r.ReadInt32(), Y: r.ReadInt32(), Z: r.ReadInt32()}
-}
-
-// decodeMoveToLocation: object id, destination, origin
-// (serverpackets/movetolocation.go).
-func decodeMoveToLocation(r *wire.Reader) Event {
-	return MoveToLocation{ObjectID: r.ReadInt32(), Dest: readPoint(r), Origin: readPoint(r)}
-}
-
-// decodeStopMove: object id, position, heading
-// (serverpackets/movement_control.go).
-func decodeStopMove(r *wire.Reader) Event {
-	return StopMove{ObjectID: r.ReadInt32(), Pos: readPoint(r), Heading: r.ReadInt32()}
-}
-
-// decodeValidateLocation has StopMove's layout
-// (serverpackets/movement_control.go).
-func decodeValidateLocation(r *wire.Reader) Event {
-	return ValidateLocation{ObjectID: r.ReadInt32(), Pos: readPoint(r), Heading: r.ReadInt32()}
-}
-
-// decodeTeleportToLocation: object id, position, fast flag as int32
-// (serverpackets/teleporttolocation.go).
-func decodeTeleportToLocation(r *wire.Reader) Event {
-	return TeleportToLocation{ObjectID: r.ReadInt32(), Pos: readPoint(r), Fast: r.ReadInt32() != 0}
-}
-
-// decodeDeleteObject: object id, then 0 for a seated character and 1
-// otherwise (serverpackets/deleteobject.go).
-func decodeDeleteObject(r *wire.Reader) Event {
-	return DeleteObject{ObjectID: r.ReadInt32(), Seated: r.ReadInt32() == 0}
 }
