@@ -70,6 +70,10 @@ const (
 	// corpse is in sight long before (the server shows every player within
 	// its known radius), after which the raise is the one in sight.
 	raiseWalkArrive = 300
+	// raiseWalkHold is how long a raiser leaves a corpse alone after a walk to
+	// its reported position found nothing or no way: until the next report
+	// puts it elsewhere, or this long, whichever is first.
+	raiseWalkHold = time.Minute
 	// raiseWalkHP is the HP percent under which a raiser does not leave for
 	// a corpse out of sight: rule "heal" and the rest come first.
 	raiseWalkHP = 50
@@ -81,13 +85,24 @@ const (
 // (raiseWhy), answered the resurrection offer the bot as a dead player
 // accepted last (offerAnswered). It is owned by the brain goroutine.
 type raiseState struct {
-	last     int32
-	held     map[int32]time.Time
-	why      map[int32]string
+	last int32
+	held map[int32]time.Time
+	why  map[int32]string
+	// noWalk are the corpses a walk to the reported position ended at with
+	// none found or no way on (raiseWalk), until the report changes or
+	// raiseWalkHold passes.
+	noWalk   map[int32]walkEnd
 	answered raiseAnswer
 	// restarted is set once the death's restart record is written, until the
 	// bot's Revive.
 	restarted bool
+}
+
+// walkEnd is a walk to a corpse that led nowhere: the position it went to and
+// when the bot walks there again at the earliest.
+type walkEnd struct {
+	at    Point
+	until time.Time
 }
 
 // raiseAnswer is a resurrection offer the dead bot accepted: who made it and
@@ -213,7 +228,9 @@ func (b *Brain) raiseWhy(ids []int32, reason string, now time.Time) {
 
 // raiseForget drops the reasons of members no longer fallen.
 func (b *Brain) raiseForget(fallen []int32) {
-	maps.DeleteFunc(b.raise.why, func(id int32, _ string) bool { return !slices.Contains(fallen, id) })
+	gone := func(id int32, _ any) bool { return !slices.Contains(fallen, id) }
+	maps.DeleteFunc(b.raise.why, func(id int32, v string) bool { return gone(id, v) })
+	maps.DeleteFunc(b.raise.noWalk, func(id int32, v walkEnd) bool { return gone(id, v) })
 }
 
 // raiseWalk walks the raiser to a fallen member out of its sight, to the
@@ -227,7 +244,10 @@ func (b *Brain) raiseForget(fallen []int32) {
 // raiseWalkHP, nothing hitting it, no gatekeeper trip or town errand, and
 // the corpse within raiseWalkMax, claimed (RaiseClaims) so one bot of the
 // process walks to it. It ends where it arrives with no corpse in sight
-// (the next report corrects the position) or where no way leads on. One
+// (the next report corrects the position) or where no way leads on: the
+// corpse is then left alone until its report changes or raiseWalkHold
+// passes, and the claim is given up, so the walker is not sent back and
+// forth, no route is planned at every decision, and another raiser may try. One
 // move per decision through the walker (MoveBackwardToLocation, the frame
 // pacer's limit); the reason is logged (raiseWhy).
 func (b *Brain) raiseWalk(fallen []int32, now time.Time) (Action, bool) {
@@ -236,7 +256,7 @@ func (b *Brain) raiseWalk(fallen []int32, now time.Time) (Action, bool) {
 	var id int32
 	for _, f := range fallen {
 		m := w.Party.Members[f]
-		if w.object(f) == nil && !m.PosAt.IsZero() && !now.Before(b.raise.held[f]) {
+		if w.object(f) == nil && !m.PosAt.IsZero() && !now.Before(b.raise.held[f]) && !b.raise.walkedOut(f, m.Pos, now) {
 			id = f
 			break
 		}
@@ -249,7 +269,7 @@ func (b *Brain) raiseWalk(fallen []int32, now time.Time) (Action, bool) {
 	case b.partyTrip() || b.townErrand(now):
 		b.raiseWhy([]int32{id}, "trip", now)
 		return Action{}, false
-	case below(s.HP, s.MaxHP, raiseWalkHP) || b.attacked(now):
+	case below(s.HP, s.MaxHP, raiseWalkHP) || !b.safeToEscape(now):
 		b.raiseWhy([]int32{id}, "unsafe", now)
 		return Action{}, false
 	case s.Casting(now) || b.castPending(now):
@@ -273,26 +293,35 @@ func (b *Brain) raiseWalk(fallen []int32, now time.Time) (Action, bool) {
 	}
 	a, st := b.goTo(m.Pos, raiseWalkArrive, walkPlace, now)
 	switch st {
-	case walkArrived:
-		b.raiseWhy([]int32{id}, "not_found", now)
-		return Action{}, false
-	case walkUnreachable:
-		b.raiseWhy([]int32{id}, "no_route", now)
+	case walkArrived, walkUnreachable:
+		reason := "not_found"
+		if st == walkUnreachable {
+			reason = "no_route"
+		}
+		b.raiseWhy([]int32{id}, reason, now)
+		b.raise.walkEnded(id, m.Pos, now)
+		b.cfg.Raises.release(id, s.ObjectID)
 		return Action{}, false
 	}
 	b.raiseWhy([]int32{id}, "walking", now)
 	return a, true
 }
 
-// attacked reports whether anything hit the bot within attackerWindow of
-// now.
-func (b *Brain) attacked(now time.Time) bool {
-	for id := range b.world.Attackers {
-		if b.world.attacking(id, now) {
-			return true
-		}
+// walkEnded notes that the walk to the corpse id at pos led nowhere, so the
+// raiser leaves it alone (walkedOut) and its claim lapses to another raiser.
+func (r *raiseState) walkEnded(id int32, pos Point, now time.Time) {
+	if r.noWalk == nil {
+		r.noWalk = make(map[int32]walkEnd)
 	}
-	return false
+	maps.DeleteFunc(r.noWalk, func(_ int32, e walkEnd) bool { return !now.Before(e.until) })
+	r.noWalk[id] = walkEnd{at: pos, until: now.Add(raiseWalkHold)}
+}
+
+// walkedOut reports whether a walk to the corpse id at pos already led
+// nowhere and the hold still runs: a report that puts it elsewhere ends it.
+func (r *raiseState) walkedOut(id int32, pos Point, now time.Time) bool {
+	e, ok := r.noWalk[id]
+	return ok && e.at == pos && now.Before(e.until)
 }
 
 // offerAnswered notes the resurrection offer the bot answers at now, before

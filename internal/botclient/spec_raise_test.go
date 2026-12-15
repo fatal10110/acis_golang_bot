@@ -54,13 +54,35 @@ func clericBehindLeader(t *testing.T) *logged {
 	t.Helper()
 	cfg := specConfig()
 	cfg.Nav = botclient.FixtureNav(t) // a member walks after its leader
+	return clericWith(t, cfg, selfID)
+}
+
+// clericWith is clericBehindLeader over cfg, as the character id: a second
+// raiser of the process shares the first's RaiseClaims (cfg.Raises) and
+// differs in its object id.
+func clericWith(t *testing.T, cfg botclient.BrainConfig, id int32) *logged {
+	t.Helper()
 	l := newLogged(t, cfg)
-	l.enter(me(botclient.ClassCleric, 20, 0), knows(raiseSkill), leader)
+	self := me(botclient.ClassCleric, 20, 0)
+	self.ObjectID = id
+	l.d.Enter(l.now, botclient.Self{ObjectID: id, Name: "bot1"}, self, knows(raiseSkill), leader)
+	l.sent = append(l.sent, l.d.Sent()...)
 	l.feed(botclient.AskJoinParty{Requester: leaderName})
 	l.want(10*time.Second, "prompt", botwire.ClientRequestAnswerJoinParty{Accept: true})
 	l.feed(botclient.PartySmallWindowAll{LeaderID: leaderID, Members: []botclient.PartyMember{leaderRow}})
 	l.settle()
 	return l
+}
+
+// corpseOutOfSight is the events of the leader dying, going out of sight and
+// being reported at pos.
+func corpseOutOfSight(pos botclient.Point) []botclient.Event {
+	return []botclient.Event{
+		botclient.Die{ObjectID: leaderID},
+		leaderDown,
+		botclient.DeleteObject{ObjectID: leaderID},
+		botclient.PartyMemberPosition{Members: []botclient.PartyMemberAt{{ObjectID: leaderID, Pos: pos}}},
+	}
 }
 
 // raiseFrames are the frames of rule "raise" among sent, decoded.
@@ -207,4 +229,112 @@ func TestSpecResurrectionReceivedIsLogged(t *testing.T) {
 	if got := l.recordsOf("bot: restart"); len(got) != 0 {
 		t.Fatalf("restart records = %v, want none", got)
 	}
+	// The offer lapses at the next death: the bot restarts after its wait and
+	// the village revival that follows is no resurrection.
+	l.feed(sessionDie(true))
+	if got := countFrames[botwire.ClientRequestRestartPoint](l.framesFor(6 * time.Minute)); got == 0 {
+		t.Fatal("no restart after the wait")
+	}
+	l.feed(botclient.Revive{ObjectID: selfID})
+	if got := l.recordsOf("bot: resurrected"); len(got) != 1 {
+		t.Fatalf("resurrected records after a restart = %v, want the one before", got)
+	}
+	if got := l.recordsOf("bot: restart"); len(got) != 1 || got[0]["reason"] != "wait_elapsed" {
+		t.Fatalf("restart records = %v, want one with reason wait_elapsed", got)
+	}
+}
+
+// A walk to a corpse that leads nowhere is not walked again at every
+// decision: where it arrives with no corpse in sight, or no route leads on,
+// rule raise leaves the corpse alone until its report changes, and another
+// raiser of the process may claim it meanwhile.
+func TestSpecRaiseLeavesACorpseItFoundNothingAt(t *testing.T) {
+	claims := botclient.NewRaiseClaims()
+	cfg := specConfig()
+	cfg.Nav, cfg.Raises = botclient.FixtureNav(t), claims
+	first := clericWith(t, cfg, selfID)
+	second := clericWith(t, cfg, selfID+0x100)
+	corpse := botclient.Point{X: 900}
+	first.feed(corpseOutOfSight(corpse)...)
+	if rule, p := first.next(5 * time.Second); rule != "raise" || !isWalk(p) {
+		t.Fatalf("first raiser: rule %q %#v, want a walk toward the corpse", rule, p)
+	}
+	// The first holds the claim: the second does not walk to the same corpse.
+	second.feed(corpseOutOfSight(corpse)...)
+	if got := raiseFrames(t, second.played(10*time.Second)); len(got) != 0 {
+		t.Fatalf("second raiser walked to a claimed corpse: %#v", got)
+	}
+	if got := second.held(); len(got) == 0 || got[len(got)-1] != "claimed" {
+		t.Fatalf("second raiser reasons = %v, want claimed", got)
+	}
+	// The first arrives and finds no corpse: it sends no more frames for it,
+	// and the claim is the second's to take.
+	first.feed(placed(botclient.Point{X: 700}))
+	if got := raiseFrames(t, first.played(40*time.Second)); len(got) > 1 {
+		t.Fatalf("first raiser after arriving: %d raise frames, want no walk again: %#v", len(got), got)
+	}
+	if got := first.held(); got[len(got)-1] != "not_found" {
+		t.Fatalf("first raiser reasons = %v, want not_found last", got)
+	}
+	if got := raiseFrames(t, second.played(10*time.Second)); len(got) == 0 || !isWalk(got[0]) {
+		t.Fatalf("second raiser after the release: %#v, want a walk toward the corpse", got)
+	}
+	// A report that puts the corpse elsewhere ends the hold.
+	first.feed(botclient.PartyMemberPosition{Members: []botclient.PartyMemberAt{{ObjectID: leaderID, Pos: botclient.Point{X: 1500}}}})
+	if got := raiseFrames(t, first.played(10*time.Second)); len(got) == 0 || !isWalk(got[0]) {
+		t.Fatalf("first raiser after a new report: %#v, want a walk", got)
+	}
+}
+
+// With no way to the corpse the raiser plans no route at every decision: its
+// reason is no_route once and rule raise sends nothing.
+func TestSpecRaiseNoRouteToACorpse(t *testing.T) {
+	cfg := specConfig() // no navigation: no route leads anywhere
+	l := clericWith(t, cfg, selfID)
+	l.feed(corpseOutOfSight(botclient.Point{X: 900})...)
+	if got := raiseFrames(t, l.played(2*time.Minute)); len(got) != 0 {
+		t.Fatalf("raise frames with no route: %#v", got)
+	}
+	if got := l.held(); len(got) != 1 || got[0] != "no_route" {
+		t.Fatalf("raise held reasons = %v, want [no_route]", got)
+	}
+}
+
+// A corpse beyond the walk's reach is left where it lies, and the record says
+// so.
+func TestSpecRaiseCorpseTooFar(t *testing.T) {
+	l := clericBehindLeader(t)
+	l.feed(corpseOutOfSight(botclient.Point{X: 9000})...)
+	if got := raiseFrames(t, l.played(30*time.Second)); len(got) != 0 {
+		t.Fatalf("raise frames for a corpse 9000 away: %#v", got)
+	}
+	if got := l.held(); len(got) != 1 || got[0] != "too_far" {
+		t.Fatalf("raise held reasons = %v, want [too_far]", got)
+	}
+}
+
+// A restart the server leaves unanswered is asked again after the retry, and
+// the death keeps one record.
+func TestSpecDeathRestartRetryLogsOnce(t *testing.T) {
+	cfg := specConfig()
+	cfg.Nav = botclient.FixtureNav(t)
+	l := newLogged(t, cfg)
+	l.enter(me(0, 20, 0), leader)
+	l.feed(botclient.AskJoinParty{Requester: leaderName})
+	l.want(10*time.Second, "prompt", botwire.ClientRequestAnswerJoinParty{Accept: true})
+	l.feed(botclient.PartySmallWindowAll{LeaderID: leaderID, Members: []botclient.PartyMember{leaderDown.Member}})
+	l.settle()
+	l.feed(sessionDie(true))
+	if got := countFrames[botwire.ClientRequestRestartPoint](l.framesFor(time.Minute)); got < 2 {
+		t.Fatalf("restart frames in a minute = %d, want the restart and its retries", got)
+	}
+	if recs := l.recordsOf("bot: restart"); len(recs) != 1 {
+		t.Fatalf("restart records = %v, want one for the death", recs)
+	}
+}
+
+// isWalk reports whether p is a walk frame.
+func isWalk(p botwire.ClientPacket) bool {
+	_, ok := p.(botwire.ClientMoveBackwardToLocation)
+	return ok
 }

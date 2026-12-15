@@ -161,8 +161,8 @@ func (b *Brain) restartReason(now time.Time) string {
 // restartLog writes the INFO record of a restart request going out at now
 // (#1277), with the reason (restartReason) and the party the home run counts
 // the death's possible raisers from (partyDetail). A retry of a restart the
-// server left unanswered writes none (one record a death, rearmed by the bot's Revive), and the restart ends the offer the bot
-// had accepted.
+// server left unanswered writes none (one record a death, rearmed by the
+// bot's Revive), and the restart ends the offer the bot had accepted.
 func (b *Brain) restartLog(now time.Time) {
 	b.raise.answered = raiseAnswer{}
 	if b.raise.restarted {
