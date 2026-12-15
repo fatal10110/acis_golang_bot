@@ -2,6 +2,7 @@ package botwire
 
 import (
 	gameclient "github.com/fatal10110/acis_golang/shared/network/clientpackets"
+	gameserver "github.com/fatal10110/acis_golang/shared/network/serverpackets"
 	"github.com/fatal10110/acis_golang/shared/wire"
 )
 
@@ -70,6 +71,41 @@ func (TradePressOwnOk) IsEvent() {}
 func (TradePressOtherOk) IsEvent() {}
 
 func (SendTradeDone) IsEvent() {}
+
+func sendTradeRequestEvent(p gameserver.SendTradeRequest) Event {
+	return SendTradeRequest{SenderID: p.SenderID}
+}
+
+func tradeStartEvent(p gameserver.TradeStart) Event {
+	return TradeStart{PartnerID: p.PartnerID, Items: rowsOrNil(p.Items, tradeItemOf)}
+}
+
+func tradeOwnAddEvent(p gameserver.TradeOwnAdd) Event {
+	return TradeOwnAdd{Item: tradeItemOf(p.Item)}
+}
+
+func tradeOtherAddEvent(p gameserver.TradeOtherAdd) Event {
+	return TradeOtherAdd{Item: tradeItemOf(p.Item)}
+}
+
+func tradeItemUpdateEvent(p gameserver.TradeItemUpdate) Event {
+	return TradeItemUpdate{Items: rowsOrNil(p.Changes, func(c gameserver.TradeChange) TradeAvail {
+		return TradeAvail{Mode: c.Mode, Item: tradeItemOf(c.Item)}
+	})}
+}
+
+func sendTradeDoneEvent(p gameserver.SendTradeDone) Event {
+	return SendTradeDone{Success: p.Success}
+}
+
+func tradeItemOf(it gameserver.TradeItem) TradeItem {
+	return TradeItem{
+		ObjectID: it.ObjectID, TemplateID: it.ItemID, Count: it.Count,
+		Category: it.Category, SubCategory: it.SubCategory,
+		CustomType1: it.CustomType1, CustomType2: it.CustomType2,
+		BodySlot: it.BodyPart, Enchant: it.Enchant,
+	}
+}
 
 // readTradeItem reads a trade item row: category, object id, template id,
 // count, subcategory, custom type 1, body slot, enchant, custom type 2 and

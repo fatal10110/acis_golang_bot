@@ -2,6 +2,7 @@ package botwire
 
 import (
 	gameclient "github.com/fatal10110/acis_golang/shared/network/clientpackets"
+	gameserver "github.com/fatal10110/acis_golang/shared/network/serverpackets"
 	"github.com/fatal10110/acis_golang/shared/opcode"
 	"github.com/fatal10110/acis_golang/shared/wire"
 )
@@ -61,6 +62,31 @@ func (RecipeShopSellList) IsEvent() {}
 func (RecipeShopItemInfo) IsEvent() {}
 
 func (RecipeShopMsg) IsEvent() {}
+
+func recipeShopManageListEvent(p gameserver.RecipeShopManageList) Event {
+	// The book's recipes are numbered from 1 in order on the wire.
+	book := make([]WorkshopRecipe, len(p.Book))
+	for i, id := range p.Book {
+		book[i] = WorkshopRecipe{RecipeID: id, Index: int32(i) + 1}
+	}
+	return RecipeShopManageList{OwnerID: p.OwnerID, Adena: p.Adena, Dwarven: !p.Common, Book: book, Offered: rowsOf(p.Offered, workshopOfferOf)}
+}
+
+func recipeShopSellListEvent(p gameserver.RecipeShopSellList) Event {
+	return RecipeShopSellList{CrafterID: p.CrafterID, MP: p.MP, MaxMP: p.MaxMP, CustomerAdena: p.Adena, Offered: rowsOf(p.Recipes, workshopOfferOf)}
+}
+
+func recipeShopItemInfoEvent(p gameserver.RecipeShopItemInfo) Event {
+	return RecipeShopItemInfo{CrafterID: p.CrafterID, RecipeID: p.RecipeID, MP: p.MP, MaxMP: p.MaxMP}
+}
+
+func recipeShopMsgEvent(p gameserver.RecipeShopMsg) Event {
+	return RecipeShopMsg{OwnerID: p.OwnerID, Title: p.Name}
+}
+
+func workshopOfferOf(m gameserver.ManufactureRecipe) WorkshopOffer {
+	return WorkshopOffer{RecipeID: m.RecipeID, Cost: m.Cost}
+}
 
 // readWorkshopOffers reads an int32 row count and the offered recipes:
 // recipe id, a zero, cost (serverpackets/privatestore.go

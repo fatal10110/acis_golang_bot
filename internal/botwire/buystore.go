@@ -2,6 +2,7 @@ package botwire
 
 import (
 	gameclient "github.com/fatal10110/acis_golang/shared/network/clientpackets"
+	gameserver "github.com/fatal10110/acis_golang/shared/network/serverpackets"
 	"github.com/fatal10110/acis_golang/shared/opcode"
 	"github.com/fatal10110/acis_golang/shared/wire"
 )
@@ -68,6 +69,40 @@ func (PrivateStoreManageListBuy) IsEvent() {}
 func (PrivateStoreListBuy) IsEvent() {}
 
 func (PrivateStoreMsgBuy) IsEvent() {}
+
+func privateStoreManageListBuyEvent(p gameserver.PrivateStoreManageListBuy) Event {
+	return PrivateStoreManageListBuy{
+		OwnerID: p.OwnerID, Adena: p.Adena,
+		Candidates: rowsOf(p.Candidates, buyCandidateOf), Listed: rowsOf(p.Listed, buyListingOf),
+	}
+}
+
+func privateStoreListBuyEvent(p gameserver.PrivateStoreListBuy) Event {
+	return PrivateStoreListBuy{OwnerID: p.OwnerID, SellerAdena: p.SellerAdena, Items: rowsOf(p.Offers, buyOfferOf)}
+}
+
+func privateStoreMsgBuyEvent(p gameserver.PrivateStoreMsgBuy) Event {
+	return PrivateStoreMsgBuy{OwnerID: p.OwnerID, Title: p.Title}
+}
+
+func buyCandidateOf(it gameserver.StoreBuyItem) BuyStoreItem {
+	return BuyStoreItem{
+		TemplateID: it.ItemID, Enchant: it.Enchant, Count: it.Count,
+		ReferencePrice: it.ReferencePrice, BodySlot: it.BodyPart, Type2: it.SubCategory,
+	}
+}
+
+func buyListingOf(l gameserver.StoreBuyListing) BuyStoreItem {
+	it := buyCandidateOf(l.StoreBuyItem)
+	it.Price = l.Price
+	return it
+}
+
+func buyOfferOf(o gameserver.StoreBuyOffer) BuyStoreItem {
+	it := buyCandidateOf(o.StoreBuyItem)
+	it.ObjectID, it.Price, it.Wanted = o.ObjectID, o.Price, o.Wanted
+	return it
+}
 
 // readBuyRow reads a buy store row: item id, enchant, count, reference
 // price, a zero, body slot and type2 (serverpackets/privatestore.go

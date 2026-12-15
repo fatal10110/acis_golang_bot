@@ -1,7 +1,9 @@
 package botwire
 
 import (
+	"github.com/fatal10110/acis_golang/shared/model/multisell"
 	gameclient "github.com/fatal10110/acis_golang/shared/network/clientpackets"
+	gameserver "github.com/fatal10110/acis_golang/shared/network/serverpackets"
 	"github.com/fatal10110/acis_golang/shared/wire"
 )
 
@@ -46,6 +48,25 @@ const (
 	multiSellProductSize    = 2 + 4 + 2 + 4 + 2 + 4 + 4
 	multiSellIngredientSize = 2 + 2 + 4 + 2 + 4 + 4
 )
+
+func multiSellListEvent(p gameserver.MultiSellList) Event {
+	return MultiSellList{
+		ListID: p.ListID, Page: p.Page, Finished: p.Last, PageSize: multisell.PageSize,
+		Entries: rowsOf(p.Entries, multiSellEntryOf),
+	}
+}
+
+func multiSellEntryOf(e gameserver.MultiSellEntry) MultiSellEntry {
+	return MultiSellEntry{
+		ID: e.Number, Stackable: e.Stackable,
+		Products: rowsOf(e.Products, func(p gameserver.MultiSellProduct) MultiSellItem {
+			return MultiSellItem{ItemID: int32(p.ItemID), BodySlot: p.BodyPart, Type2: p.SubCategory, Count: p.Count, Enchant: p.Enchant}
+		}),
+		Ingredients: rowsOf(e.Ingredients, func(in gameserver.MultiSellIngredient) MultiSellItem {
+			return MultiSellItem{ItemID: int32(in.ItemID), Type2: in.SubCategory, Count: in.Count, Enchant: in.Enchant}
+		}),
+	}
+}
 
 // decodeMultiSellList: list id, page, finished, page size and the entry
 // count of this page as int32, then per entry its id, two zeros, the

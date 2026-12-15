@@ -2,6 +2,7 @@ package botwire
 
 import (
 	gameclient "github.com/fatal10110/acis_golang/shared/network/clientpackets"
+	gameserver "github.com/fatal10110/acis_golang/shared/network/serverpackets"
 	"github.com/fatal10110/acis_golang/shared/wire"
 )
 
@@ -29,6 +30,14 @@ const (
 func (ChooseInventoryItem) IsEvent() {}
 
 func (EnchantResult) IsEvent() {}
+
+func chooseInventoryItemEvent(p gameserver.ChooseInventoryItem) Event {
+	return ChooseInventoryItem{ScrollItemID: p.ItemID}
+}
+
+func enchantResultEvent(p gameserver.EnchantResult) Event {
+	return EnchantResult{Code: EnchantCode(p.Result)}
+}
 
 // decodeChooseInventoryItem: the scroll's template id as int32.
 func decodeChooseInventoryItem(r *wire.Reader) Event {

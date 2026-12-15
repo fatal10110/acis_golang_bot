@@ -2,6 +2,7 @@ package botwire
 
 import (
 	gameclient "github.com/fatal10110/acis_golang/shared/network/clientpackets"
+	gameserver "github.com/fatal10110/acis_golang/shared/network/serverpackets"
 	"github.com/fatal10110/acis_golang/shared/wire"
 )
 
@@ -40,6 +41,26 @@ func (SellList) IsEvent() {}
 
 // shopItemSize is the wire size of a window row.
 const shopItemSize = 2 + 4 + 4 + 4 + 2 + 2 + 4 + 2 + 2 + 2 + 4
+
+// buyListEvent: a sold-out product of limited stock is counted but not
+// written, so a BuyList may hold fewer rows than the server's count.
+func buyListEvent(p gameserver.BuyList) Event {
+	return BuyList{Money: p.Money, ListID: p.ListID, Items: rowsOf(p.Items, shopItemOf)}
+}
+
+// sellListEvent leaves ListID 0: the server writes a zero where the list id
+// goes.
+func sellListEvent(p gameserver.SellList) Event {
+	return SellList{Money: p.Money, Items: rowsOf(p.Items, shopItemOf)}
+}
+
+func shopItemOf(it gameserver.ShopItem) ShopItem {
+	return ShopItem{
+		ObjectID: it.ObjectID, TemplateID: it.ItemID, Count: it.Count,
+		Category: it.Category, SubCategory: it.SubCategory,
+		BodySlot: it.BodyPart, Enchant: it.Enchant, Price: it.Price,
+	}
+}
 
 // readShopItem reads a window row: category, object id, template id,
 // count, subcategory, custom type 1, body slot, enchant, custom type 2, a

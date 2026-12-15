@@ -1,6 +1,9 @@
 package botwire
 
-import "github.com/fatal10110/acis_golang/shared/wire"
+import (
+	gameserver "github.com/fatal10110/acis_golang/shared/network/serverpackets"
+	"github.com/fatal10110/acis_golang/shared/wire"
+)
 
 // ExStorageMaxCount is the player's storage limits: slots of the
 // inventory, the warehouse and the freight, rows of the private sell and
@@ -14,6 +17,14 @@ type ExStorageMaxCount struct {
 }
 
 func (ExStorageMaxCount) IsEvent() {}
+
+func exStorageMaxCountEvent(p gameserver.ExStorageMaxCount) Event {
+	return ExStorageMaxCount{
+		Inventory: p.Inventory, Warehouse: p.Warehouse, Freight: p.Freight,
+		SellStore: p.PrivateSell, BuyStore: p.PrivateBuy,
+		DwarfRecipe: p.DwarfRecipe, CommonRecipe: p.CommonRecipe,
+	}
+}
 
 // decodeExStorageMaxCount: inventory, warehouse, freight, private sell
 // store, private buy store, dwarven recipe and common recipe limits

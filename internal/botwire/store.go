@@ -2,6 +2,7 @@ package botwire
 
 import (
 	gameclient "github.com/fatal10110/acis_golang/shared/network/clientpackets"
+	gameserver "github.com/fatal10110/acis_golang/shared/network/serverpackets"
 	"github.com/fatal10110/acis_golang/shared/opcode"
 	"github.com/fatal10110/acis_golang/shared/wire"
 )
@@ -56,6 +57,36 @@ func (PrivateStoreManageListSell) IsEvent() {}
 func (PrivateStoreListSell) IsEvent() {}
 
 func (PrivateStoreMsgSell) IsEvent() {}
+
+func privateStoreManageListSellEvent(p gameserver.PrivateStoreManageListSell) Event {
+	return PrivateStoreManageListSell{
+		OwnerID: p.OwnerID, Packaged: p.Packaged, Adena: p.Adena,
+		Candidates: rowsOf(p.Candidates, storeCandidateOf), Listed: rowsOf(p.Listed, storeListingOf),
+	}
+}
+
+func privateStoreListSellEvent(p gameserver.PrivateStoreListSell) Event {
+	return PrivateStoreListSell{OwnerID: p.OwnerID, Packaged: p.Packaged, BuyerAdena: p.BuyerAdena, Items: rowsOf(p.Items, storeListingOf)}
+}
+
+func privateStoreMsgSellEvent(p gameserver.PrivateStoreMsgSell) Event {
+	return PrivateStoreMsgSell{OwnerID: p.OwnerID, Title: p.Title}
+}
+
+// storeCandidateOf: a candidate row's one price is the template's reference
+// price.
+func storeCandidateOf(it gameserver.StoreSellItem) StoreItem {
+	return StoreItem{
+		Type2: it.SubCategory, ObjectID: it.ObjectID, TemplateID: it.ItemID, Count: it.Count,
+		Enchant: it.Enchant, BodySlot: it.BodyPart, Price: it.Price, ReferencePrice: it.Price,
+	}
+}
+
+func storeListingOf(l gameserver.StoreSellListing) StoreItem {
+	it := storeCandidateOf(l.StoreSellItem)
+	it.ReferencePrice = l.ReferencePrice
+	return it
+}
 
 // readStoreItem reads a sell store row: type2, object id, item id, count,
 // a zero, enchant, a zero, body slot and price, then for a listed row the

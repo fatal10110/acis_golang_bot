@@ -2,6 +2,7 @@ package botwire
 
 import (
 	gameclient "github.com/fatal10110/acis_golang/shared/network/clientpackets"
+	gameserver "github.com/fatal10110/acis_golang/shared/network/serverpackets"
 	"github.com/fatal10110/acis_golang/shared/wire"
 )
 
@@ -34,6 +35,18 @@ func (SpawnItem) IsEvent() {}
 func (DropItem) IsEvent() {}
 
 func (GetItem) IsEvent() {}
+
+func spawnItemEvent(p gameserver.SpawnItem) Event {
+	return SpawnItem{Item: GroundItem{ObjectID: p.ObjectID, TemplateID: p.ItemID, Pos: point(p.At), Stackable: p.Stackable, Count: p.Count}}
+}
+
+func dropItemEvent(p gameserver.DropItem) Event {
+	return DropItem{DropperID: p.DropperID, Item: GroundItem{ObjectID: p.ObjectID, TemplateID: p.ItemID, Pos: point(p.At), Stackable: p.Stackable, Count: p.Count}}
+}
+
+func getItemEvent(p gameserver.GetItem) Event {
+	return GetItem{PickerID: p.PickerID, ObjectID: p.ObjectID, Pos: point(p.At)}
+}
 
 // readGroundItem reads the ground item rows of SpawnItem and DropItem:
 // object id, template id, position, stackable flag and count.

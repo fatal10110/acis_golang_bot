@@ -2,6 +2,7 @@ package botwire
 
 import (
 	gameclient "github.com/fatal10110/acis_golang/shared/network/clientpackets"
+	gameserver "github.com/fatal10110/acis_golang/shared/network/serverpackets"
 	"github.com/fatal10110/acis_golang/shared/wire"
 )
 
@@ -43,6 +44,14 @@ type RecipeItemMakeInfo struct {
 func (RecipeBookItemList) IsEvent() {}
 
 func (RecipeItemMakeInfo) IsEvent() {}
+
+func recipeBookItemListEvent(p gameserver.RecipeBookItemList) Event {
+	return RecipeBookItemList{Dwarven: !p.Common, MaxMP: p.MaxMP, Recipes: rowsOf(p.Recipes, func(id int32) int32 { return id })}
+}
+
+func recipeItemMakeInfoEvent(p gameserver.RecipeItemMakeInfo) Event {
+	return RecipeItemMakeInfo{RecipeID: p.RecipeID, Dwarven: !p.Common, MP: p.MP, MaxMP: p.MaxMP, Status: p.Status}
+}
 
 // decodeRecipeBookItemList: page, max MP, count, then per recipe its id
 // and its 1-based position (serverpackets/recipe.go

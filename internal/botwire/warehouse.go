@@ -2,6 +2,7 @@ package botwire
 
 import (
 	"fmt"
+	gameserver "github.com/fatal10110/acis_golang/shared/network/serverpackets"
 
 	gameclient "github.com/fatal10110/acis_golang/shared/network/clientpackets"
 	"github.com/fatal10110/acis_golang/shared/wire"
@@ -42,6 +43,27 @@ func (WarehouseWithdrawList) IsEvent() {}
 
 // warehouseItemSize is the wire size of a warehouse list row.
 const warehouseItemSize = 40
+
+func warehouseDepositListEvent(p gameserver.WarehouseDepositList) Event {
+	return WarehouseDepositList{Type: uint16(p.Type), Adena: p.Adena, Items: rowsOf(p.Items, warehouseItemOf)}
+}
+
+func warehouseWithdrawListEvent(p gameserver.WarehouseWithdrawList) Event {
+	return WarehouseWithdrawList{Type: uint16(p.Type), Adena: p.Adena, Items: rowsOf(p.Items, warehouseItemOf)}
+}
+
+// warehouseItemOf: the row carries the augmentation as two int32 words, low
+// then high (serverpackets.EncodeWarehouseItem); the shared decoder joins
+// them into one int32, and the event keeps the two words.
+func warehouseItemOf(it gameserver.WarehouseItem) WarehouseItem {
+	return WarehouseItem{
+		ObjectID: it.ObjectID, TemplateID: it.ItemID, Count: it.Count,
+		Category: it.Category, SubCategory: it.SubCategory,
+		CustomType1: it.CustomType1, CustomType2: it.CustomType2,
+		BodySlot: it.BodyPart, Enchant: it.Enchant,
+		Augmentation: int64(uint16(it.Augmentation)) | int64(it.Augmentation>>16)<<32,
+	}
+}
 
 // readWarehouseItem reads a list row: category, object id, template id,
 // count, subcategory, custom type 1, body slot, enchant, custom type 2, a

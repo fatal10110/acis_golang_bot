@@ -54,6 +54,49 @@ var sharedDecoders = [256]func(raw []byte) (Event, error){
 	opcode.GameServerRelationChanged:      fromShared(gameserver.DecodeRelationChanged, relationChangedEvent),
 	opcode.GameServerAbnormalStatusUpdate: fromShared(gameserver.DecodeAbnormalStatusUpdate, abnormalStatusUpdateEvent),
 	opcode.GameServerEtcStatusUpdate:      fromShared(gameserver.DecodeEtcStatusUpdate, etcStatusUpdateEvent),
+
+	opcode.GameServerBuyList:               fromShared(gameserver.DecodeBuyList, buyListEvent),
+	opcode.GameServerSellList:              fromShared(gameserver.DecodeSellList, sellListEvent),
+	opcode.GameServerMultiSellList:         fromShared(gameserver.DecodeMultiSellList, multiSellListEvent),
+	opcode.GameServerWarehouseDepositList:  fromShared(gameserver.DecodeWarehouseDepositList, warehouseDepositListEvent),
+	opcode.GameServerWarehouseWithdrawList: fromShared(gameserver.DecodeWarehouseWithdrawList, warehouseWithdrawListEvent),
+	opcode.GameServerRecipeBookItemList:    fromShared(gameserver.DecodeRecipeBookItemList, recipeBookItemListEvent),
+	opcode.GameServerRecipeItemMakeInfo:    fromShared(gameserver.DecodeRecipeItemMakeInfo, recipeItemMakeInfoEvent),
+	opcode.GameServerChooseInventoryItem:   fromShared(gameserver.DecodeChooseInventoryItem, chooseInventoryItemEvent),
+	opcode.GameServerEnchantResult:         fromShared(gameserver.DecodeEnchantResult, enchantResultEvent),
+
+	opcode.GameServerPrivateStoreManageListSell: fromShared(gameserver.DecodePrivateStoreManageListSell, privateStoreManageListSellEvent),
+	opcode.GameServerPrivateStoreListSell:       fromShared(gameserver.DecodePrivateStoreListSell, privateStoreListSellEvent),
+	opcode.GameServerPrivateStoreMsgSell:        fromShared(gameserver.DecodePrivateStoreMsgSell, privateStoreMsgSellEvent),
+	opcode.GameServerPrivateStoreManageListBuy:  fromShared(gameserver.DecodePrivateStoreManageListBuy, privateStoreManageListBuyEvent),
+	opcode.GameServerPrivateStoreListBuy:        fromShared(gameserver.DecodePrivateStoreListBuy, privateStoreListBuyEvent),
+	opcode.GameServerPrivateStoreMsgBuy:         fromShared(gameserver.DecodePrivateStoreMsgBuy, privateStoreMsgBuyEvent),
+	opcode.GameServerRecipeShopManageList:       fromShared(gameserver.DecodeRecipeShopManageList, recipeShopManageListEvent),
+	opcode.GameServerRecipeShopSellList:         fromShared(gameserver.DecodeRecipeShopSellList, recipeShopSellListEvent),
+	opcode.GameServerRecipeShopItemInfo:         fromShared(gameserver.DecodeRecipeShopItemInfo, recipeShopItemInfoEvent),
+	opcode.GameServerRecipeShopMsg:              fromShared(gameserver.DecodeRecipeShopMsg, recipeShopMsgEvent),
+
+	opcode.GameServerItemList:        fromShared(gameserver.DecodeItemList, itemListEvent),
+	opcode.GameServerInventoryUpdate: fromShared(gameserver.DecodeInventoryUpdate, inventoryUpdateEvent),
+
+	opcode.GameServerSpawnItem: fromShared(gameserver.DecodeSpawnItem, spawnItemEvent),
+	opcode.GameServerDropItem:  fromShared(gameserver.DecodeDropItem, dropItemEvent),
+	opcode.GameServerGetItem:   fromShared(gameserver.DecodeGetItem, getItemEvent),
+
+	opcode.GameServerSendTradeRequest:  fromShared(gameserver.DecodeSendTradeRequest, sendTradeRequestEvent),
+	opcode.GameServerTradeStart:        fromShared(gameserver.DecodeTradeStart, tradeStartEvent),
+	opcode.GameServerTradeOwnAdd:       fromShared(gameserver.DecodeTradeOwnAdd, tradeOwnAddEvent),
+	opcode.GameServerTradeOtherAdd:     fromShared(gameserver.DecodeTradeOtherAdd, tradeOtherAddEvent),
+	opcode.GameServerTradeItemUpdate:   fromShared(gameserver.DecodeTradeItemUpdate, tradeItemUpdateEvent),
+	opcode.GameServerTradePressOwnOk:   bare(TradePressOwnOk{}, gameserver.DecodeTradePressOwnOk),
+	opcode.GameServerTradePressOtherOk: bare(TradePressOtherOk{}, gameserver.DecodeTradePressOtherOk),
+	opcode.GameServerSendTradeDone:     fromShared(gameserver.DecodeSendTradeDone, sendTradeDoneEvent),
+}
+
+// sharedExtDecoders is sharedDecoders for the extended (0xfe) sub-opcodes.
+var sharedExtDecoders = map[uint16]func(raw []byte) (Event, error){
+	opcode.GameServerExAutoSoulShot:    fromShared(gameserver.DecodeExAutoSoulShot, exAutoSoulShotEvent),
+	opcode.GameServerExStorageMaxCount: fromShared(gameserver.DecodeExStorageMaxCount, exStorageMaxCountEvent),
 }
 
 // fromShared is the decoder of a packet the shared module reads: decode takes
@@ -67,6 +110,23 @@ func fromShared[P any](decode func([]byte) (P, error), event func(P) Event) func
 		}
 		return event(p), nil
 	}
+}
+
+// rowsOf converts a shared packet's rows to an event's; no rows are an empty
+// list. rowsOrNil converts no rows to nil.
+func rowsOf[S, E any](rows []S, row func(S) E) []E {
+	list := make([]E, len(rows))
+	for i := range rows {
+		list[i] = row(rows[i])
+	}
+	return list
+}
+
+func rowsOrNil[S, E any](rows []S, row func(S) E) []E {
+	if len(rows) == 0 {
+		return nil
+	}
+	return rowsOf(rows, row)
 }
 
 // bare is the decoder of a packet that is its opcode alone, which decode
@@ -185,15 +245,16 @@ var extEventDecoders = map[uint16]func(*wire.Reader) Event{
 // too short to carry its sub-opcode. A frame shorter or longer than its
 // layout is an error: each decoder consumes exactly len(raw).
 func DecodeEvent(raw []byte) (ev Event, ok bool, err error) {
-	if shared := sharedDecoders[raw[0]]; shared != nil {
+	shared, decode := sharedDecoders[raw[0]], eventDecoders[raw[0]]
+	if raw[0] == opcode.GameServerExtended && len(raw) >= 3 {
+		sub := uint16(raw[1]) | uint16(raw[2])<<8
+		shared, decode = sharedExtDecoders[sub], extEventDecoders[sub]
+	}
+	if shared != nil {
 		if ev, err = shared(raw); err != nil {
 			return nil, false, fmt.Errorf("decode opcode %s: %w", opcodeName(raw), err)
 		}
 		return ev, true, nil
-	}
-	decode := eventDecoders[raw[0]]
-	if raw[0] == opcode.GameServerExtended && len(raw) >= 3 {
-		decode = extEventDecoders[uint16(raw[1])|uint16(raw[2])<<8]
 	}
 	if decode == nil {
 		return nil, false, nil

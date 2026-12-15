@@ -2,6 +2,7 @@ package botwire
 
 import (
 	gameclient "github.com/fatal10110/acis_golang/shared/network/clientpackets"
+	gameserver "github.com/fatal10110/acis_golang/shared/network/serverpackets"
 	"github.com/fatal10110/acis_golang/shared/opcode"
 	"github.com/fatal10110/acis_golang/shared/wire"
 )
@@ -69,6 +70,30 @@ func (ItemList) IsEvent() {}
 func (InventoryUpdate) IsEvent() {}
 
 func (ExAutoSoulShot) IsEvent() {}
+
+func itemListEvent(p gameserver.ItemList) Event {
+	return ItemList{ShowWindow: p.ShowWindow, Items: rowsOrNil(p.Items, itemOf)}
+}
+
+func inventoryUpdateEvent(p gameserver.InventoryUpdate) Event {
+	return InventoryUpdate{Changes: rowsOrNil(p.Changes, func(c gameserver.ItemChange) ItemChange {
+		return ItemChange{State: ItemState(c.State), Item: itemOf(c.ItemRow)}
+	})}
+}
+
+func exAutoSoulShotEvent(p gameserver.ExAutoSoulShot) Event {
+	return ExAutoSoulShot{TemplateID: p.ItemID, Enabled: p.Enabled}
+}
+
+func itemOf(row gameserver.ItemRow) Item {
+	return Item{
+		ObjectID: row.ObjectID, TemplateID: row.ItemID, Count: row.Count,
+		Category: row.Category, SubCategory: row.SubCategory,
+		CustomType1: row.CustomType1, CustomType2: row.CustomType2,
+		Equipped: row.Equipped, BodySlot: row.BodyPart, Enchant: row.Enchant,
+		Augmentation: row.Augmentation, ManaLeft: row.ManaLeft,
+	}
+}
 
 // readItem reads an item row: category, object id, template id, count,
 // subcategory, custom type 1, equipped, body slot, enchant, custom type 2,
