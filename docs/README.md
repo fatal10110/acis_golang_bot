@@ -50,6 +50,7 @@ the reference. For a summary of the decisions, see [`decisions.md`](decisions.md
 | M13 | [`pvp/`](pvp/README.md) | Bots that fight players: duels, arenas, flagged and karma players, clan wars, sieges, the Olympiad. |
 | M14 | [`structure.md`](structure.md) | Hardening, the route planner and the structure of the brain. |
 | proposed (M17, M18) | [`composition.md`](composition.md) | A proposal in two phases. Phase 1 refactors what a rewrite keeps: a black-box test suite, one fight estimate, presets as lists of parts, server code from a shared module. Phase 2 is a new brain built from its profile's features, switched in profile by profile. |
+| proposed (M18) | [`new-brain.md`](new-brain.md) | The new brain's design (gate item 7, #1148): packages by feature in layers, the contracts and where each is kept, what replaces each crossing, the exported surface, the cost and the M18 sizes. |
 
 Inside a design document, a path like `internal/gameserver/...` usually points into the server's
 repository, [fatal10110/acis_golang](https://github.com/fatal10110/acis_golang). Each document says

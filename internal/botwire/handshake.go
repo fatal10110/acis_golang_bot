@@ -4,15 +4,15 @@ import (
 	"fmt"
 
 	gamecipher "github.com/fatal10110/acis_golang/shared/cipher"
-	"github.com/fatal10110/acis_golang/shared/opcode"
+	gameclient "github.com/fatal10110/acis_golang/shared/network/clientpackets"
+	gameserver "github.com/fatal10110/acis_golang/shared/network/serverpackets"
 	"github.com/fatal10110/acis_golang/shared/wire"
 )
 
 // The game server's handshake packets, from ProtocolVersion to the UserInfo
-// of the EnterWorld burst (internal/gameserver/network).
-
-// versionCheckSize is VersionCheck's payload length, opcode included.
-const versionCheckSize = 18
+// of the EnterWorld burst. The layouts are the shared module's
+// (shared/network); this file turns them into the bot's types. UserInfo is a
+// character packet: DecodeUserInfo still reads it from the bot's own layout.
 
 // Self is the bot's own character as the EnterWorld burst described it.
 type Self struct {
@@ -35,13 +35,35 @@ type Self struct {
 // DecodeVersionCheck returns the full cipher key (the dynamic half the
 // packet carries plus the static half) and whether the server enabled crypt.
 func DecodeVersionCheck(raw []byte) ([]byte, bool, error) {
-	if len(raw) != versionCheckSize || raw[0] != opcode.GameServerVersionCheck {
-		return nil, false, fmt.Errorf("first game packet is not VersionCheck (%d bytes, opcode %#x)", len(raw), raw[0])
+	p, err := gameserver.DecodeVersionCheck(raw)
+	if err != nil {
+		return nil, false, fmt.Errorf("first game packet is not VersionCheck (%d bytes): %w", len(raw), err)
 	}
 	key := make([]byte, gamecipher.KeySize)
-	copy(key[:8], raw[2:10])
-	copy(key[8:], gamecipher.StaticKey[:])
-	return key, wire.NewReader(raw[10:14]).ReadInt32() != 0, nil
+	n := copy(key, p.Key[:])
+	copy(key[n:], gamecipher.StaticKey[:])
+	return key, p.CipherEnabled, nil
+}
+
+// DecodeAuthLoginFail returns why the game server refused the session keys.
+func DecodeAuthLoginFail(raw []byte) (int32, error) {
+	p, err := gameserver.DecodeAuthLoginFail(raw)
+	return int32(p.Reason), err
+}
+
+// DecodeCharCreateOk checks a CharCreateOk.
+func DecodeCharCreateOk(raw []byte) error { return gameserver.DecodeCharCreateOk(raw) }
+
+// DecodeCharCreateFail returns why a character creation was refused.
+func DecodeCharCreateFail(raw []byte) (int32, error) {
+	p, err := gameserver.DecodeCharCreateFail(raw)
+	return int32(p.Reason), err
+}
+
+// DecodeCharSelected returns the name of the character CharSelected echoes.
+func DecodeCharSelected(raw []byte) (string, error) {
+	p, err := gameserver.DecodeCharSelected(raw)
+	return p.Name, err
 }
 
 // DecodeUserInfo reads the leading position and object id of UserInfo.
@@ -57,51 +79,40 @@ func DecodeUserInfo(raw []byte) (Self, error) {
 	return s, nil
 }
 
-// EncodeProtocolVersion writes the client's protocol revision
-// (protocolversion.go).
+// EncodeProtocolVersion writes the client's protocol revision.
 func EncodeProtocolVersion(revision int32) []byte {
-	w := wire.NewPacketWriter(opcode.GameClientProtocolVersion)
-	w.WriteInt32(revision)
+	var w wire.Writer
+	gameclient.EncodeProtocolVersion(&w, gameclient.ProtocolVersion{Revision: revision})
 	return w.Bytes()
 }
 
-// EncodeAuthLogin writes the keys in the protocol's fixed order: play key 2
-// before play key 1, then the login keys.
+// EncodeAuthLogin writes the account name and the session keys.
 func EncodeAuthLogin(account string, k SessionKeys) []byte {
-	w := wire.NewPacketWriter(opcode.GameClientAuthLogin)
-	w.WriteString(account)
-	w.WriteInt32(k.PlayKey2)
-	w.WriteInt32(k.PlayKey1)
-	w.WriteInt32(k.LoginKey1)
-	w.WriteInt32(k.LoginKey2)
+	var w wire.Writer
+	gameclient.EncodeAuthLogin(&w, gameclient.AuthLogin{
+		LoginName: account,
+		PlayKey1:  k.PlayKey1, PlayKey2: k.PlayKey2,
+		LoginKey1: k.LoginKey1, LoginKey2: k.LoginKey2,
+	})
 	return w.Bytes()
 }
 
 // EncodeRequestCharacterCreate asks for a character named name of class c
-// with appearance a; the six stat fields are ignored by the server.
+// with appearance a; the six stat fields are ignored by the server. a passes
+// Validate: the shared packet holds the sex in an int8 and the hair and face
+// in a byte each, as the server reads them.
 func EncodeRequestCharacterCreate(name string, c StartingClass, a Appearance) []byte {
-	w := wire.NewPacketWriter(opcode.GameClientRequestCharacterCreate)
-	w.WriteString(name)
-	w.WriteInt32(c.Race)
-	w.WriteInt32(a.Sex)
-	w.WriteInt32(c.ID)
-	for range 6 {
-		w.WriteInt32(0)
-	}
-	w.WriteInt32(a.HairStyle)
-	w.WriteInt32(a.HairColor)
-	w.WriteInt32(a.Face)
+	var w wire.Writer
+	gameclient.EncodeRequestCharacterCreate(&w, gameclient.RequestCharacterCreate{
+		Name: name, Race: c.Race, Sex: int8(a.Sex), ClassID: c.ID,
+		HairStyle: byte(a.HairStyle), HairColor: byte(a.HairColor), Face: byte(a.Face),
+	})
 	return w.Bytes()
 }
 
-// EncodeRequestGameStart selects the character in slot; the trailing fields
-// are unused by the server (requestgamestart.go).
+// EncodeRequestGameStart selects the character in slot.
 func EncodeRequestGameStart(slot int32) []byte {
-	w := wire.NewPacketWriter(opcode.GameClientRequestGameStart)
-	w.WriteInt32(slot)
-	w.WriteUint16(0)
-	for range 3 {
-		w.WriteInt32(0)
-	}
+	var w wire.Writer
+	gameclient.EncodeRequestGameStart(&w, gameclient.RequestGameStart{Slot: slot})
 	return w.Bytes()
 }

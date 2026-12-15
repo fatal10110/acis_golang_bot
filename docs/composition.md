@@ -1436,10 +1436,11 @@ out refuses the orders that would need it (FM4).
 
 **NB3, events.** Each event kind has two ordered lists of handler names, one run before
 `World.Apply` and one after, all of them in one file, as the rule order is. The handlers that run
-on every kind and compare state (the meter, the trail, the fight meter, the party's end, the
-spot's weight) sit at five places among the per-kind ones today, so they are not one list with
+on every kind and compare state sit among the per-kind ones today, so they are not one list with
 one position: they are the entries of a template that every kind's two lists start from, so a
-kind added later cannot miss them and each keeps its place. Kinds that share an arm today (the
+kind added later cannot miss them and each keeps its place. The spike (#1149) counted thirteen
+such handlers in seven slots, not the five places first read; the design document
+(`new-brain.md`, section 4) gives the template and the other changes the spike asked for. Kinds that share an arm today (the
 four inventory lists) share a list. Features supply the handlers; a handler of a feature that is
 off is absent. This keeps the contract where it can be read: the order is per event kind, not per
 feature, so spoil can precede corpse on one kind and follow it on another.
@@ -1507,9 +1508,9 @@ Its acceptance cases are #901 and #776.
 says: openers, self heals and their percents, the PvP gates, the steps on another attacker. The
 attack order comes from RS1's play where the scorer's table shows the two agree (RS2, PQ5).
 `TravelMap` (F6) stays the type behind `BrainConfig.Travel`. The new brain's features read it
-through methods and never through its 59 fields, and they add none to it. Whether it is then
-split into parts is the design document's call, with ME1's surface in hand. Behind those
-methods are the shared loaders of fatal10110/acis_golang#5655, and the fight model stands on
+through methods and never through its 60 fields, and they add none to it. It is not split into
+parts (`new-brain.md`, section 7). Behind those methods are the shared loaders of
+fatal10110/acis_golang#5655, and the fight model stands on
 the shared formulas of #5654: phase 2 waits for both ("Decided", PQ9), so no feature is
 written on a type that will change.
 
@@ -1861,8 +1862,8 @@ lane's at a time.
 ## Gaps
 
 - **Phase 2 is a shape, not a design.** "Its shape" has not been checked against the code the
-  way phase 1's designs were. That check is the design document of the gate, and it may change
-  NB1 to NB8.
+  way phase 1's designs were. That check is the design document of the gate, `new-brain.md`,
+  and its section 10 lists what it changes in NB1 to NB12.
 - **The size of the suite is not known.** About 375 test files test a feature through a brain;
   how many specs they become, how large the seam list gets and how many of their states no
   events reach is known after BT5's first three features. The design review's sample of 16

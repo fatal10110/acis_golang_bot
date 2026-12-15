@@ -7,7 +7,6 @@ import (
 	"math/rand/v2"
 
 	"github.com/fatal10110/acis_golang/shared/opcode"
-	"github.com/fatal10110/acis_golang/shared/wire"
 	"github.com/fatal10110/acis_golang_bot/internal/botnames"
 	"github.com/fatal10110/acis_golang_bot/internal/botwire"
 )
@@ -196,11 +195,16 @@ func (g *GameConn) createCharacter(ctx context.Context, ch Character) ([]charSlo
 			return nil, "", fmt.Errorf("read CharCreateOk: %w", err)
 		}
 		if reply[0] == opcode.GameServerCharCreateFail {
-			last = wire.NewPacketReader(reply).ReadInt32()
+			if last, err = botwire.DecodeCharCreateFail(reply); err != nil {
+				return nil, "", gameDecodeError("CharCreateFail", reply, err)
+			}
 			if last == createFailNameTaken || last == createFailInvalidName {
 				continue
 			}
 			return nil, "", &GameStartError{Packet: "CharCreateFail", Reason: last}
+		}
+		if err := botwire.DecodeCharCreateOk(reply); err != nil {
+			return nil, "", gameDecodeError("CharCreateOk", reply, err)
 		}
 		reply, err = g.readUntil(ctx, opcode.GameServerCharSelectInfo)
 		if err != nil {

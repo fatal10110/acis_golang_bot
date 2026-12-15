@@ -26,8 +26,8 @@ var recordedMustDecode = []byte{
 // testdata/recorded: every payload with a decoder must decode with exactly
 // len(payload) consumed and carry a plausible object id. Ids, coordinates
 // and times vary between runs and are not pinned. A payload with no decoder
-// yet is skipped, not passed. CharSelectInfo, which the handshake reads,
-// is TestRecordedCharSelectInfo's.
+// yet is skipped, not passed. The packets the handshake reads are
+// TestRecordedHandshake's.
 func TestRecordedFixtures(t *testing.T) {
 	paths, err := filepath.Glob(filepath.Join("testdata", "recorded", "*.bin"))
 	if err != nil {
@@ -50,8 +50,9 @@ func TestRecordedFixtures(t *testing.T) {
 			if len(raw) == 0 || filepath.Base(path) != fmt.Sprintf("%02x.bin", raw[0]) {
 				t.Fatalf("fixture name does not match its opcode")
 			}
-			if raw[0] == opcode.GameServerCharSelectInfo {
-				t.Skip("handshake packet: TestRecordedCharSelectInfo decodes it")
+			switch raw[0] {
+			case opcode.GameServerCharSelectInfo, opcode.GameServerCharSelected, opcode.GameServerCharCreateOk:
+				t.Skip("handshake packet: TestRecordedHandshake decodes it")
 			}
 			ev, ok, err := DecodeEvent(raw)
 			if err != nil {

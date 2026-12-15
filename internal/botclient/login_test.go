@@ -11,7 +11,6 @@ import (
 	"time"
 
 	"github.com/fatal10110/acis_golang/shared/opcode"
-	"github.com/fatal10110/acis_golang_bot/internal/botwire"
 )
 
 // Opcodes and field orders in the expected payloads are the server's
@@ -52,10 +51,10 @@ func TestLoginSession(t *testing.T) {
 	key := []byte("0123456789abcdef")
 	const sessionID = 0x4242
 	credentials := step{check: func(p []byte) error {
-		var want [botwire.AuthBlockSize]byte
+		var want [authBlockSize]byte
 		copy(want[0x5e:], "bot7")
 		copy(want[0x6c:], "secret")
-		if p[0] != 0x00 || len(p) < 1+botwire.AuthBlockSize || !bytes.Equal(rsaDecryptBlock(priv, p[1:1+botwire.AuthBlockSize]), want[:]) {
+		if p[0] != 0x00 || len(p) < 1+authBlockSize || !bytes.Equal(rsaDecryptBlock(priv, p[1:1+authBlockSize]), want[:]) {
 			return fmt.Errorf("RequestAuthLogin %x does not carry the credentials", p)
 		}
 		return nil

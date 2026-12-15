@@ -34,14 +34,27 @@ func charSelectInfoPacket(slots ...charSlot) []byte {
 		w.WriteString(s.Name)
 		w.WriteInt32(0x00030b7a) // char id
 		w.WriteString("bot7")    // login name
-		for range 10 {           // session id .. z
+		w.WriteInt32(next())     // session id
+		w.WriteInt32(next())     // clan id
+		w.WriteInt32(0)          // builder level
+		for range 3 {            // sex, race, base class
+			w.WriteInt32(next())
+		}
+		w.WriteInt32(1)
+		for range 3 { // x, y, z
 			w.WriteInt32(next())
 		}
 		w.WriteFloat64(97.5) // current hp
 		w.WriteFloat64(41.5) // current mp
 		w.WriteInt32(next()) // sp
 		w.WriteInt64(1 << 40)
-		for range 4 + 7 + 2*paperdollSlots + 3 {
+		for range 4 { // level, karma, pk kills, pvp kills
+			w.WriteInt32(next())
+		}
+		for range 7 {
+			w.WriteInt32(0)
+		}
+		for range 2*paperdollSlots + 3 { // paperdoll ids, hair style and color, face
 			w.WriteInt32(next())
 		}
 		w.WriteFloat64(120) // max hp
@@ -109,7 +122,7 @@ func TestCharEnterGame(t *testing.T) {
 	enter := func(slot int, name string) []step {
 		return []step{
 			recvStep(packet(0x0d, slot, uint16(0), 0, 0, 0)),
-			sendStep(packet(0x15, name, objectID)),
+			sendStep(charSelectedPacket(name, objectID)),
 			recvStep([]byte{0x03}),
 			sendStep(userInfo(-71000, 258000, -3100, 49152, objectID)),
 		}

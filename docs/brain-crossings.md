@@ -64,18 +64,19 @@ Each name has its count: r read, w write, c call.
 | combat | engage | 0 | 0 | 4 | `Brain.attackReach` c1, `Brain.engageWalk` c3 |
 | combat | kernel | 0 | 0 | 12 | `Brain.build` c5, `Brain.flee` c2, `Brain.toggle` c1, `holds.held` c2, `holds.prune` c1, `holds.set` c1 |
 | combat | pvp | 0 | 0 | 22 | `Brain.duelFoe` c1, `Brain.fightKind` c1, `Brain.fightRule` c2, `Brain.immobile` c2, `Brain.meleeInRange` c1, `Brain.moveOK` c1, `Brain.olympiadFoe` c1, `Brain.partyFoe` c1, `Brain.pkFightBack` c1, `Brain.poleHeld` c1, `Brain.poleReposition` c1, `Brain.pvpCast` c1, `Brain.sameArena` c1, `Brain.sameField` c1, `Brain.selectPending` c1, `Brain.selfHealer` c1, `Brain.siegeAlly` c1, `Brain.standIn` c2, `Brain.swingHeld` c1 |
+| combat | rest | 0 | 0 | 1 | `Brain.restWithheld` c1 |
 | combat | restraint | 0 | 0 | 3 | `Brain.restrained` c3 |
 | combat | rotation | 0 | 0 | 5 | `Brain.rotationCast` c2, `Brain.sideCasting` c2, `Brain.toggleCast` c1 |
 | combat | servitor | 0 | 0 | 2 | `Brain.servitorLeading` c1, `Brain.servitorOrder` c1 |
 | combat | walker | 3 | 0 | 7 | `Brain.standing` c2, `Brain.walker` c2, `walker.chaseWet` c1, `walker.nav` r2, `walker.plan` r1, `walker.segmentOK` c2 |
 | command | chat | 0 | 0 | 1 | `Brain.chatHeard` c1 |
 | command | craft | 0 | 0 | 3 | `Brain.craftOrder` c1, `Brain.heardClan` c1, `Brain.heardCraft` c1 |
-| command | follow | 0 | 0 | 2 | `Brain.wakeBy` c2 |
+| command | follow | 0 | 0 | 3 | `Brain.wakeBy` c3 |
 | command | inspect | 0 | 0 | 1 | `Brain.inspectAsked` c1 |
-| command | kernel | 2 | 2 | 4 | `Brain.reactDelay` c2, `Brain.requestLogout` c2, `logoutState.commanded` w2, `logoutState.requested` r2 |
+| command | kernel | 2 | 2 | 5 | `Brain.reactDelay` c3, `Brain.requestLogout` c2, `logoutState.commanded` w2, `logoutState.requested` r2 |
 | command | party | 0 | 0 | 11 | `Brain.clearSlot` c5, `Brain.heardJoin` c1, `Brain.playerInviteMe` c2, `Brain.setPartySlot` c1, `Brain.slotted` c1, `Brain.unparty` c1 |
 | command | project | 0 | 0 | 1 | `Brain.abandonProject` c1 |
-| command | pvp | 0 | 0 | 1 | `Brain.heardDuel` c1 |
+| command | pvp | 0 | 0 | 2 | `Brain.heardDuel` c1, `Brain.takesDuels` c1 |
 | command | spots | 2 | 5 | 2 | `Brain.leaveSpot` c1, `Brain.spotDest` c1, `spotVisit.at` w1, `spotVisit.held` r1 w1, `spotVisit.idx` r1 w1, `spotVisit.retryAt` w1, `spotVisit.weight` w1 |
 | command | town | 0 | 0 | 1 | `Brain.farmNow` c1 |
 | command | whispers | 0 | 0 | 1 | `Brain.whisperHeard` c1 |
@@ -105,11 +106,12 @@ Each name has its count: r read, w write, c call.
 | crystal | workshop | 16 | 13 | 16 | `Brain.crystalLoot` c3, `Brain.crystalWorth` c1, `Brain.unwantedGear` c1, `Brain.workshopKeep` c7, `Brain.workshops` c4, `workshopCycle.aged` r1 w1, `workshopCycle.bought` r4 w5, `workshopCycle.productSeen` r1 w1, `workshopCycle.shopGear` r2 w6, `workshopKeep.crystals` r3, `workshopKeep.materials` r3, `workshopKeep.products` r2 |
 | customersale | clan | 0 | 0 | 3 | `Brain.memberActive` c1, `Brain.recipeScrolls` c2 |
 | customersale | demand | 8 | 3 | 3 | `Brain.demandSettings` c3, `DemandSettings.Keep` r3, `demandHunt.kept` r4 w3, `demandHunt.pubSent` r1 |
+| customersale | escape | 0 | 0 | 1 | `Brain.tripStart` c1 |
+| customersale | giveup | 0 | 0 | 1 | `Brain.giveUp` c1 |
 | customersale | handover | 10 | 10 | 6 | `Brain.boardTown` c2, `Brain.claimLive` c1, `Brain.claimed` c1, `Brain.forgetClaim` c1, `Brain.salePays` c1, `handoverRun.buys` r1, `handoverRun.claim` r2, `handoverRun.customer` r2, `handoverRun.failed` w1, `handoverRun.handed` w1, `handoverRun.id` w1, `handoverRun.post` r1 w1, `handoverRun.price` w1, `handoverRun.readyAt` r2 w1, `handoverRun.rows` w1, `handoverRun.sale` w1, `handoverRun.scroll` r1, `handoverRun.sells` w1, `handoverRun.sent` w1, `handoverRun.traded` r1 |
 | customersale | market | 2 | 0 | 2 | `Brain.readBoard` c2, `customerDemand.sent` r2 |
 | customersale | scrollsale | 0 | 0 | 1 | `Brain.saleScroll` c1 |
 | customersale | shop | 0 | 0 | 2 | `Brain.carried` c1, `Brain.keepsOwn` c1 |
-| customersale | status | 0 | 0 | 1 | `Brain.nearestTown` c1 |
 | customersale | weight | 0 | 0 | 2 | `Brain.loadFits` c1, `Brain.slowed` c1 |
 | customersale | workshop | 0 | 0 | 4 | `Brain.workshops` c4 |
 | danger | gear | 0 | 0 | 1 | `Brain.reported` c1 |
@@ -120,13 +122,13 @@ Each name has its count: r read, w write, c call.
 | death | combat | 0 | 0 | 1 | `Brain.attackers` c1 |
 | death | command | 1 | 0 | 2 | `Brain.followed` c2, `orders.follow` r1 |
 | death | danger | 0 | 0 | 1 | `Brain.packFight` c1 |
+| death | escape | 0 | 0 | 1 | `Brain.tripStart` c1 |
 | death | kernel | 1 | 0 | 6 | `Brain.build` c1, `Brain.toggle` c3, `escapeBreaker.landed` c1, `escapeBreaker.open` c1, `escapeBreaker.walker` r1 |
 | death | party | 0 | 0 | 7 | `Brain.chaseRecall` c1, `Brain.leaderReported` c1, `Brain.leading` c1, `Brain.leaveSlot` c1, `Brain.partyCrew` c1, `Brain.partyTrip` c1, `Brain.recallAfterLeader` c1 |
 | death | pvp | 0 | 0 | 2 | `Brain.killer` c1, `Brain.skillAt` c1 |
 | death | servitor | 0 | 0 | 1 | `Brain.spotMargin` c1 |
 | death | shop | 0 | 0 | 4 | `Brain.carried` c3, `Brain.floor` c1 |
 | death | spots | 7 | 2 | 2 | `spotVisit.deaths` r4 w2, `spotVisit.earning` r1, `spotVisit.farming` c2, `spotVisit.idx` r2 |
-| death | status | 0 | 0 | 1 | `Brain.nearestTown` c1 |
 | death | usemeter | 0 | 0 | 1 | `Brain.soldWithin` c1 |
 | demand | customersale | 0 | 0 | 7 | `Brain.demandKeepTick` c1, `Brain.demandRoute` c2, `Brain.demands` c2, `Brain.itemSaleOn` c2 |
 | demand | danger | 0 | 0 | 1 | `Brain.packFits` c1 |
@@ -165,6 +167,11 @@ Each name has its count: r read, w write, c call.
 | engage | kernel | 0 | 0 | 1 | `holds.set` c1 |
 | engage | pvp | 0 | 0 | 6 | `Brain.immobile` c1, `Brain.inDuel` c1, `Brain.moveOK` c4 |
 | engage | walker | 9 | 0 | 5 | `Brain.goTo` c1, `Brain.walker` c1, `segment.from` r1, `segment.to` r2, `walker.lineOpen` c1, `walker.nav` r1, `walker.next` r1, `walker.route` r4, `walker.sightOpen` c1, `walker.standPointWhere` c1 |
+| escape | customersale | 0 | 0 | 1 | `Brain.buyTown` c1 |
+| escape | gear | 0 | 0 | 1 | `Brain.gearTown` c1 |
+| escape | scrollsale | 0 | 0 | 1 | `Brain.saleTown` c1 |
+| escape | status | 0 | 0 | 4 | `Brain.nearestTown` c4 |
+| escape | supplytrip | 2 | 4 | 0 | `supplyTrip.cause` r1, `supplyTrip.goal` w3, `supplyTrip.walk` r1 w1 |
 | exchange | craft | 0 | 0 | 3 | `Brain.carriedLoose` c3 |
 | exchange | crystal | 0 | 0 | 1 | `Brain.crystalExchange` c1 |
 | exchange | gear | 4 | 1 | 3 | `Brain.gearClass` c1, `Brain.gearItem` c1, `Brain.gearPlan` c1, `gearItem.kind` r1, `gearState.plan` w1, `gearState.planning` r1, `planCache.ids` r1, `planCache.ok` r1 |
@@ -195,17 +202,18 @@ Each name has its count: r read, w write, c call.
 | follow | walker | 0 | 0 | 3 | `Brain.goTo` c1, `Brain.walker` c1, `walker.inSCC` c1 |
 | gear | arrows | 0 | 0 | 3 | `Brain.armedBow` c1, `Brain.bowWaits` c1, `Brain.unarmedBow` c1 |
 | gear | clan | 2 | 0 | 3 | `Brain.memberActive` c1, `Brain.memberMaterials` c1, `Brain.memberShotGrades` c1, `memberState.inHold` r1, `memberState.wired` r1 |
+| gear | escape | 0 | 0 | 1 | `Brain.tripStart` c1 |
 | gear | exchange | 2 | 0 | 1 | `Brain.merchantGoal` c1, `exchangeErrand.refused` r2 |
 | gear | kernel | 0 | 4 | 3 | `Brain.build` c3, `buildKey.class` w1, `buildKey.level` w1, `buildKey.role` w1, `buildKey.servitorLines` w1 |
 | gear | market | 4 | 0 | 8 | `Brain.pieceCost` c1, `Brain.piecePrice` c2, `Brain.pieceSpend` c1, `Brain.planPieces` c2, `Brain.shopGoal` c1, `Brain.shopPlan` c1, `marketBook.items` r2, `marketBook.prices` r2 |
 | gear | multisell | 0 | 0 | 1 | `Brain.multisellTown` c1 |
 | gear | party | 0 | 0 | 1 | `Brain.adena` c1 |
-| gear | pvp | 0 | 0 | 3 | `Brain.gearPvP` c2, `gearModel.delta` c1 |
+| gear | pvp | 0 | 1 | 3 | `Brain.gearPvP` c2, `gearModel.delta` c1, `gearPvP.values` w1 |
 | gear | shadow | 0 | 0 | 4 | `Brain.isShadow` c1, `Brain.keptOverShadow` c1, `Brain.keptWeapon` c1, `Brain.shadowToWear` c1 |
 | gear | shop | 1 | 0 | 11 | `Brain.carried` c3, `Brain.floor` c4, `Brain.hold` c3, `Brain.reaches` c1, `shopVisit.v` r1 |
 | gear | shots | 0 | 0 | 5 | `Brain.shotIn` c4, `Brain.shotValues` c1 |
 | gear | spots | 1 | 0 | 3 | `Brain.locate` c1, `spotVisit.atSpot` c1, `spotVisit.farming` c1, `spotVisit.idx` r1 |
-| gear | status | 0 | 0 | 2 | `Brain.nearestTown` c1, `Brain.travelTowns` c1 |
+| gear | status | 0 | 0 | 1 | `Brain.travelTowns` c1 |
 | gear | strand | 0 | 0 | 2 | `Brain.wayBack` c2 |
 | gear | supplytrip | 8 | 4 | 2 | `supplyTrip.active` c1, `supplyTrip.escapeAt` r1 w1, `supplyTrip.gate` r1 w1, `supplyTrip.goal` r6, `supplyTrip.teleported` c1, `supplyTrip.town` w1, `supplyTrip.walk` w1 |
 | gear | townprep | 0 | 0 | 1 | `Brain.preparing` c1 |
@@ -218,6 +226,7 @@ Each name has its count: r read, w write, c call.
 | handover | clan | 0 | 0 | 2 | `Brain.memberActive` c1, `Brain.recipeScrolls` c1 |
 | handover | customersale | 0 | 0 | 3 | `Brain.buysItem` c1, `Brain.postItemSale` c1, `Brain.ruleItemBuy` c1 |
 | handover | demand | 0 | 0 | 1 | `Brain.wantSaleOver` c1 |
+| handover | giveup | 0 | 0 | 3 | `Brain.giveUp` c3 |
 | handover | market | 0 | 0 | 6 | `Brain.boardWorkshop` c1, `Brain.chainStock` c1, `Brain.readBoard` c3, `Brain.workshopNeed` c1 |
 | handover | party | 0 | 0 | 6 | `Brain.craftAsideDone` c1, `Brain.craftAsideStands` c1, `Brain.craftHandStep` c1, `Brain.craftTakeStep` c1, `Brain.postCraftHandover` c1, `Brain.takesCraft` c1 |
 | handover | project | 6 | 0 | 6 | `Brain.projectComplete` c1, `Brain.projectOrderable` c1, `Brain.projectScroll` c2, `Brain.projectsOn` c2, `projectBook.open` r6 |
@@ -256,7 +265,7 @@ Each name has its count: r read, w write, c call.
 | kernel | chat | 0 | 1 | 3 | `Brain.chatSent` c1, `Brain.ruleChat` c2, `chatReply.alarm` w1 |
 | kernel | clan | 0 | 0 | 2 | `Brain.ruleMember` c1, `Brain.wireMember` c1 |
 | kernel | classchange | 0 | 0 | 3 | `Brain.classPage` c1, `Brain.ruleClassChange` c1, `classVisit.sent` c1 |
-| kernel | combat | 0 | 0 | 22 | `Brain.attackers` c3, `Brain.attempt` c2, `Brain.castRefused` c1, `Brain.disengage` c1, `Brain.fight` c4, `Brain.knowsAttackSkill` c1, `Brain.landed` c2, `Brain.mayFight` c2, `Brain.mayFlee` c1, `Brain.ruleOutnumbered` c1, `Brain.standCaster` c1, `Brain.turnAround` c2, `Brain.unfought` c1 |
+| kernel | combat | 0 | 0 | 21 | `Brain.attackers` c3, `Brain.attempt` c2, `Brain.castRefused` c1, `Brain.disengage` c1, `Brain.fight` c4, `Brain.landed` c2, `Brain.mayFight` c2, `Brain.mayFlee` c1, `Brain.ruleOutnumbered` c1, `Brain.standCaster` c1, `Brain.turnAround` c2, `Brain.unfought` c1 |
 | kernel | command | 2 | 3 | 9 | `Brain.applyStanding` c1, `Brain.assisted` c1, `Brain.command` c1, `Brain.heard` c1, `Brain.obey` c1, `Brain.resolveOrder` c1, `Brain.ruleCommand` c2, `Brain.ruleStay` c1, `orders.reply` r1 w1, `orders.withdraw` r1 w2 |
 | kernel | corpse | 0 | 0 | 5 | `Brain.corpseEvent` c4, `Brain.ruleCorpse` c1 |
 | kernel | craft | 0 | 0 | 7 | `Brain.craftEvent` c2, `Brain.craftSent` c1, `Brain.releaseCraftBoard` c1, `Brain.ruleAnnounce` c1, `Brain.ruleCraft` c1, `crafterCycle.resumeFrom` c1 |
@@ -285,6 +294,7 @@ Each name has its count: r read, w write, c call.
 | kernel | raise | 0 | 0 | 4 | `Brain.raiseProposed` c1, `Brain.raiseSent` c2, `Brain.ruleRaise` c1 |
 | kernel | reagents | 0 | 0 | 1 | `Brain.castReady` c1 |
 | kernel | recipe | 0 | 0 | 4 | `Brain.recipeEvent` c2, `Brain.ruleRecipe` c1, `recipeLearn.sent` c1 |
+| kernel | rest | 0 | 0 | 6 | `Brain.inRestGap` c1, `Brain.leaderStands` c1, `Brain.partyCarries` c1, `Brain.restLevels` c2, `Brain.winsByPlainHit` c1 |
 | kernel | restraint | 0 | 0 | 4 | `Brain.restrained` c4 |
 | kernel | rotation | 3 | 0 | 12 | `Brain.forgetOnce` c2, `Brain.forgetSide` c2, `Brain.isToggle` c1, `Brain.onceCast` c1, `Brain.sitDown` c2, `Brain.sustain` c2, `Brain.sustaining` c2, `onceRecord.skills` r1, `onceRecord.target` r2 |
 | kernel | servitor | 0 | 0 | 11 | `Brain.petEvent` c1, `Brain.ruleServitor` c1, `Brain.ruleSummon` c1, `Brain.servitorBuffCanceled` c1, `Brain.servitorBuffStarted` c1, `Brain.servitorDied` c1, `Brain.servitorRefused` c1, `Brain.servitorSent` c1, `Brain.servitorStop` c1, `Brain.summonGate` c1, `Brain.upkeepSent` c1 |
@@ -376,14 +386,16 @@ Each name has its count: r read, w write, c call.
 | party | exchange | 1 | 1 | 1 | `exchangeErrand.end` c1, `exchangeErrand.v` r1 w1 |
 | party | follow | 7 | 0 | 6 | `Brain.leader` c1, `Brain.wakeBy` c5, `followState.anchor` r1, `followState.anchored` r1, `followState.leader` r1, `followState.stuck` r1, `followState.traveling` r1, `leaderView.pos` r2 |
 | party | gear | 1 | 0 | 0 | `gearState.until` r1 |
+| party | giveup | 0 | 0 | 10 | `Brain.giveUp` c10 |
 | party | handover | 8 | 8 | 1 | `Brain.boardTown` c1, `handoverRun.failed` w1, `handoverRun.handed` w1, `handoverRun.id` w1, `handoverRun.post` r1 w1, `handoverRun.price` w1, `handoverRun.rows` r4 w1, `handoverRun.sale` w1, `handoverRun.sent` w1, `handoverRun.takes` r3 |
 | party | hunt | 0 | 0 | 2 | `Brain.huntValues` c1, `Brain.huntValuesBy` c1 |
-| party | kernel | 6 | 2 | 32 | `Brain.between` c3, `Brain.buffWeapon` c3, `Brain.build` c7, `Brain.reactDelay` c3, `Brain.toggle` c3, `alarm.armed` w1, `alarm.at` r2 w1, `escapeBreaker.open` c1, `holds.extend` c1, `holds.held` c4, `holds.prune` c4, `holds.set` c3, `rule.name` r3, `rule.stays` r1 |
+| party | kernel | 6 | 2 | 34 | `Brain.between` c3, `Brain.buffWeapon` c4, `Brain.build` c7, `Brain.classOf` c1, `Brain.reactDelay` c3, `Brain.toggle` c3, `alarm.armed` w1, `alarm.at` r2 w1, `escapeBreaker.open` c1, `holds.extend` c1, `holds.held` c4, `holds.prune` c4, `holds.set` c3, `rule.name` r3, `rule.stays` r1 |
 | party | loot | 4 | 3 | 2 | `Brain.lootFits` c1, `lootQueue.items` r2 w1, `lootQueue.own` r2 w2, `lootQueue.skip` c1 |
 | party | market | 1 | 1 | 2 | `Brain.readBoard` c1, `marketVisit.end` c1, `marketVisit.v` r1 w1 |
 | party | newbie | 2 | 1 | 0 | `newbieVisit.v` r2 w1 |
-| party | pvp | 7 | 0 | 10 | `Brain.duel` c2, `Brain.partyMate` c1, `Brain.partySkillHeld` c1, `Brain.skillData` c1, `Duel.Phase` r2, `arenaTrip.active` c5, `pvpWorld.arena` r5 |
+| party | pvp | 7 | 0 | 11 | `Brain.duel` c2, `Brain.partyMate` c1, `Brain.partySkillHeld` c1, `Brain.skillData` c2, `Duel.Phase` r2, `arenaTrip.active` c5, `pvpWorld.arena` r5 |
 | party | reagents | 0 | 0 | 1 | `Brain.castReady` c1 |
+| party | rest | 0 | 0 | 2 | `Brain.restWithheld` c2 |
 | party | restraint | 0 | 0 | 1 | `Brain.restrained` c1 |
 | party | rotation | 0 | 0 | 2 | `Brain.buffDue` c1, `Brain.buffDueWithin` c1 |
 | party | shadow | 1 | 1 | 1 | `shadowErrand.end` c1, `shadowErrand.v` r1 w1 |
@@ -394,7 +406,7 @@ Each name has its count: r read, w write, c call.
 | party | store | 1 | 0 | 3 | `storeState.active` c3, `storeState.stoodAt` r1 |
 | party | strand | 0 | 0 | 5 | `Brain.spotNear` c1, `Brain.wayBack` c4 |
 | party | supplytrip | 0 | 0 | 9 | `Brain.onFoot` c3, `Brain.safeToEscape` c1, `supplyTrip.active` c5 |
-| party | support | 2 | 4 | 3 | `Brain.kitBuffDue` c1, `Brain.kitRebuff` c1, `Brain.maySupport` c1, `assistPlan.seen` r1, `assistPlan.target` r1, `buffKey.skill` w2, `buffKey.target` w2 |
+| party | support | 2 | 4 | 4 | `Brain.kitBuffDue` c1, `Brain.kitRebuff` c1, `Brain.maySupport` c1, `Brain.patients` c1, `assistPlan.seen` r1, `assistPlan.target` r1, `buffKey.skill` w2, `buffKey.target` w2 |
 | party | town | 1 | 0 | 1 | `Brain.rotates` c1, `townRota.farm` r1 |
 | party | townprep | 1 | 0 | 0 | `townPrep.armed` r1 |
 | party | trade | 0 | 0 | 6 | `Brain.inTradeRange` c6 |
@@ -452,6 +464,11 @@ Each name has its count: r read, w write, c call.
 | reagents | shop | 0 | 0 | 4 | `Brain.carried` c4 |
 | recipe | craft | 0 | 0 | 2 | `Brain.craftLearn` c1, `crafterCycle.bookPending` c1 |
 | recipe | workshop | 0 | 0 | 1 | `Brain.workshopLearn` c1 |
+| rest | combat | 0 | 0 | 1 | `Brain.knowsAttackSkill` c1 |
+| rest | danger | 0 | 0 | 2 | `Brain.fitMargin` c1, `Brain.spotInput` c1 |
+| rest | kernel | 0 | 0 | 1 | `Brain.build` c1 |
+| rest | party | 0 | 0 | 6 | `Brain.buffsMembers` c1, `Brain.inBotParty` c1, `Brain.leading` c1, `Brain.leadsBotParty` c1, `Brain.partyCrew` c1, `Brain.rebuffCost` c1 |
+| rest | spots | 2 | 0 | 0 | `spotVisit.held` r1, `spotVisit.idx` r1 |
 | restraint | kernel | 0 | 0 | 1 | `Brain.build` c1 |
 | restraint | party | 0 | 0 | 3 | `Brain.buffsMembers` c1, `Brain.inBotParty` c1, `Brain.leading` c1 |
 | restraint | pvp | 0 | 0 | 1 | `Brain.selfHealer` c1 |
@@ -467,6 +484,7 @@ Each name has its count: r read, w write, c call.
 | rotation | support | 1 | 0 | 6 | `Brain.castOn` c6, `assistPlan.target` r1 |
 | scrollsale | clan | 0 | 0 | 6 | `Brain.memberActive` c1, `Brain.recipeScrolls` c5 |
 | scrollsale | customersale | 0 | 0 | 4 | `Brain.itemBuyers` c1, `Brain.itemSaleOn` c1, `Brain.merchantPays` c1, `Brain.saleItems` c1 |
+| scrollsale | escape | 0 | 0 | 1 | `Brain.tripStart` c1 |
 | scrollsale | gear | 0 | 0 | 1 | `Brain.townFare` c1 |
 | scrollsale | handover | 1 | 7 | 1 | `Brain.boardTown` c1, `handoverRun.failed` w1, `handoverRun.handed` w1, `handoverRun.id` w1, `handoverRun.post` r1 w1, `handoverRun.price` w1, `handoverRun.sale` w1, `handoverRun.sent` w1 |
 | scrollsale | market | 0 | 0 | 2 | `Brain.readBoard` c2 |
@@ -474,13 +492,13 @@ Each name has its count: r read, w write, c call.
 | scrollsale | project | 0 | 0 | 1 | `Brain.projectScroll` c1 |
 | scrollsale | shop | 0 | 0 | 3 | `Brain.carried` c2, `Brain.floor` c1 |
 | scrollsale | shots | 0 | 0 | 1 | `Brain.shotTable` c1 |
-| scrollsale | status | 0 | 0 | 1 | `Brain.nearestTown` c1 |
 | scrollsale | workshop | 1 | 0 | 2 | `Brain.learnableBy` c1, `Brain.workshops` c1, `workshopCycle.refused` r1 |
 | servitor | combat | 0 | 0 | 7 | `Brain.attackers` c3, `Brain.castPending` c1, `Brain.mayFight` c3 |
 | servitor | corpse | 0 | 0 | 1 | `Brain.summonFrom` c1 |
 | servitor | kernel | 0 | 0 | 6 | `Brain.build` c6 |
 | servitor | pvp | 0 | 0 | 2 | `Brain.skillData` c2 |
 | servitor | reagents | 9 | 6 | 2 | `Brain.castReady` c2, `reagent.count` r6 w3, `reagent.item` r3 w3 |
+| servitor | rest | 0 | 0 | 1 | `Brain.restWithheld` c1 |
 | servitor | restraint | 0 | 0 | 3 | `Brain.restrained` c3 |
 | servitor | shop | 0 | 0 | 2 | `Brain.carried` c2 |
 | servitor | spots | 1 | 0 | 2 | `Brain.diedAtSpot` c1, `spotVisit.farming` c1, `spotVisit.idx` r1 |
@@ -602,16 +620,17 @@ Each name has its count: r read, w write, c call.
 | store | workshop | 9 | 0 | 15 | `Brain.recipeScroll` c1, `Brain.shotWithoutCrystal` c1, `Brain.workshopGear` c2, `Brain.workshopInput` c2, `Brain.workshopKeep` c2, `Brain.workshopScrolls` c1, `Brain.workshopShot` c1, `Brain.workshops` c4, `sessionSelector.next` c1, `workshopCycle.refused` r1, `workshopCycle.sessions` r1, `workshopCycle.town` r1, `workshopCycle.until` r3, `workshopKeep.crystals` r1, `workshopKeep.materials` r1, `workshopKeep.products` r1 |
 | strand | gear | 0 | 0 | 1 | `Brain.townFare` c1 |
 | strand | status | 0 | 0 | 1 | `Brain.nearestTown` c1 |
-| supplytrip | customersale | 0 | 0 | 2 | `Brain.buyTown` c2 |
+| supplytrip | customersale | 0 | 0 | 1 | `Brain.buyTown` c1 |
 | supplytrip | death | 5 | 0 | 1 | `Brain.penaltyTrip` c1, `leaderWatch.home` r1, `leaderWatch.lost` r1, `leaderWatch.name` r1, `leaderWatch.seen` r1, `leaderWatch.teleported` r1 |
 | supplytrip | demand | 0 | 0 | 2 | `Brain.demandFound` c1, `Brain.demandTripped` c1 |
 | supplytrip | enchant | 0 | 0 | 1 | `Brain.inTown` c1 |
+| supplytrip | escape | 0 | 0 | 4 | `Brain.planGoal` c1, `Brain.walkInstead` c3 |
 | supplytrip | follow | 1 | 0 | 1 | `Brain.leader` c1, `leaderView.pos` r1 |
-| supplytrip | gear | 0 | 0 | 4 | `Brain.gearTown` c2, `Brain.towardGoal` c2 |
+| supplytrip | gear | 0 | 0 | 3 | `Brain.gearTown` c1, `Brain.towardGoal` c2 |
+| supplytrip | giveup | 0 | 0 | 4 | `Brain.giveUp` c4 |
 | supplytrip | kernel | 0 | 0 | 2 | `Brain.toggle` c1, `holds.set` c1 |
 | supplytrip | party | 0 | 0 | 3 | `Brain.inBotParty` c1, `Brain.leading` c1, `Brain.partyTrip` c1 |
 | supplytrip | reagents | 0 | 0 | 1 | `Brain.reagentShort` c1 |
-| supplytrip | scrollsale | 0 | 0 | 2 | `Brain.saleTown` c2 |
 | supplytrip | shop | 0 | 0 | 3 | `Brain.carried` c2, `Brain.junk` c1 |
 | supplytrip | shots | 0 | 0 | 2 | `Brain.shotWeapons` c1, `Brain.shotsFor` c1 |
 | supplytrip | spots | 1 | 0 | 7 | `Brain.leaveSpot` c1, `Brain.locate` c2, `Brain.locatePlace` c1, `Brain.navDistance` c1, `spotVisit.arrived` r1, `spotVisit.farming` c2 |
@@ -620,7 +639,7 @@ Each name has its count: r read, w write, c call.
 | supplytrip | strand | 0 | 0 | 1 | `Brain.farmsNear` c1 |
 | supplytrip | town | 0 | 0 | 1 | `Brain.farmOver` c1 |
 | supplytrip | townprep | 0 | 0 | 1 | `Brain.townArrival` c1 |
-| supplytrip | travel | 4 | 1 | 3 | `Brain.planPath` c2, `Brain.ruleTravel` c1, `travelTrip.onward` r1 w1, `travelTrip.shunned` r1, `travelTrip.v` r2 |
+| supplytrip | travel | 5 | 1 | 3 | `Brain.planPath` c2, `Brain.ruleTravel` c1, `travelTrip.onward` r1 w1, `travelTrip.shunned` r1, `travelTrip.step` r1, `travelTrip.v` r2 |
 | supplytrip | usemeter | 0 | 0 | 5 | `Brain.firstShotRate` c1, `Brain.supplyPotion` c2, `useMeter.rate` c2 |
 | supplytrip | visit | 0 | 0 | 2 | `npcVisit.active` c2 |
 | supplytrip | walker | 0 | 0 | 1 | `Brain.goTo` c1 |
@@ -633,6 +652,7 @@ Each name has its count: r read, w write, c call.
 | support | party | 0 | 0 | 1 | `Brain.defendTarget` c1 |
 | support | pvp | 1 | 0 | 8 | `Brain.duel` c1, `Brain.longCastHeld` c2, `Brain.partySkillHeld` c2, `Brain.sightedBuff` c1, `Brain.skillData` c1, `Brain.supportAllowed` c1, `Duel.Phase` r1 |
 | support | reagents | 3 | 0 | 5 | `Brain.affords` c1, `Brain.castReady` c3, `Brain.reagentOf` c1, `reagent.count` r1, `reagent.item` r2 |
+| support | rest | 0 | 0 | 1 | `Brain.restWithheld` c1 |
 | support | restraint | 0 | 0 | 1 | `Brain.restrained` c1 |
 | support | rotation | 0 | 0 | 3 | `Brain.buffDue` c1, `Brain.idleStep` c1, `Brain.toggleCast` c1 |
 | support | servitor | 0 | 0 | 1 | `Brain.servitorBuff` c1 |
@@ -758,11 +778,11 @@ every feature.
 
 Within a group each feature reaches every other through calls.
 
-- 68 features: arrows, buffpotion, cast, chain, channel, chat, clan, combat, command, corpse, craft, crystal, customersale, danger, death, demand, dyes, earn, enchant, engage, exchange, farm, finisher, follow, gear, handover, hunt, inspect, ledger, loot, lootslots, market, multisell, outcome, party, project, pvp, raise, reagents, restraint, rotation, scrollsale, servitor, sevensigns, shadow, shop, shots, spots, starter, status, store, strand, supplytrip, support, town, townnames, townprep, trade, trainer, travel, usemeter, valuables, visit, walker, warehouse, weight, whispers, workshop
+- 70 features: arrows, buffpotion, cast, chain, channel, chat, clan, combat, command, corpse, craft, crystal, customersale, danger, death, demand, dyes, earn, enchant, engage, escape, exchange, farm, finisher, follow, gear, handover, hunt, inspect, ledger, loot, lootslots, market, multisell, outcome, party, project, pvp, raise, reagents, rest, restraint, rotation, scrollsale, servitor, sevensigns, shadow, shop, shots, spots, starter, status, store, strand, supplytrip, support, town, townnames, townprep, trade, trainer, travel, usemeter, valuables, visit, walker, warehouse, weight, whispers, workshop
 
 ### Cycles
 
-The 162 cycles with no call between two of their features but the cycle's own. Every
+The 168 cycles with no call between two of their features but the cycle's own. Every
 other cycle runs through all the features of one of these, and more. The names behind each
 call are in the crossings. Breaking a call of one can leave a
 longer cycle that it cut short.
@@ -781,6 +801,7 @@ longer cycle that it cut short.
 - clan > shots > clan
 - combat > engage > combat
 - combat > pvp > combat
+- combat > rest > combat
 - combat > rotation > combat
 - combat > servitor > combat
 - command > craft > command
@@ -796,6 +817,7 @@ longer cycle that it cut short.
 - crystal > store > crystal
 - crystal > workshop > crystal
 - customersale > demand > customersale
+- customersale > escape > customersale
 - customersale > handover > customersale
 - customersale > scrollsale > customersale
 - customersale > shop > customersale
@@ -810,6 +832,8 @@ longer cycle that it cut short.
 - earn > spots > earn
 - enchant > party > enchant
 - engage > pvp > engage
+- escape > gear > escape
+- escape > scrollsale > escape
 - exchange > gear > exchange
 - exchange > market > exchange
 - exchange > multisell > exchange
@@ -844,6 +868,7 @@ longer cycle that it cut short.
 - market > workshop > market
 - multisell > shadow > multisell
 - party > pvp > party
+- party > rest > party
 - party > restraint > party
 - party > shop > party
 - party > spots > party
@@ -895,11 +920,10 @@ longer cycle that it cut short.
 - command > inspect > store > command
 - command > whispers > store > command
 - danger > gear > spots > danger
+- danger > servitor > rest > danger
 - danger > servitor > spots > danger
 - death > pvp > supplytrip > death
-- death > status > demand > death
 - demand > earn > status > demand
-- demand > scrollsale > status > demand
 - demand > workshop > status > demand
 - dyes > gear > party > dyes
 - earn > status > hunt > earn
@@ -913,17 +937,19 @@ longer cycle that it cut short.
 - clan > valuables > market > craft > clan
 - command > town > enchant > store > command
 - customersale > market > pvp > supplytrip > customersale
+- death > escape > status > demand > death
 - death > pvp > travel > starter > death
 - demand > market > pvp > supplytrip > demand
 - enchant > gear > travel > town > enchant
 - exchange > weight > scrollsale > workshop > exchange
-- market > pvp > supplytrip > scrollsale > market
 - command > inspect > hunt > earn > death > command
+- command > town > status > demand > death > command
 - danger > gear > townprep > usemeter > outcome > danger
 - danger > gear > travel > starter > death > danger
 - danger > gear > travel > starter > earn > danger
 - danger > servitor > pvp > supplytrip > demand > danger
 - enchant > store > market > pvp > supplytrip > enchant
+- market > pvp > supplytrip > weight > scrollsale > market
 - market > pvp > supplytrip > weight > valuables > market
 - command > project > gear > travel > starter > death > command
 - danger > servitor > pvp > travel > starter > earn > danger
@@ -945,7 +971,7 @@ one feature also shows in the crossings, field by field.
 | `castAt` | `time.Time` | 5 | combat r3 w1, corpse r1 w1, kernel w2, raise w2, spoil w1, store r1 |
 | `castObject` | `int32` | 4 | cast r3, corpse r1, kernel w1, raise r3 w1, rotation r1 |
 | `castSkill` | `int32` | 5 | combat r3, corpse r3, kernel w1, raise r2 w1, rotation r2, spoil r1 |
-| `cfg` | `BrainConfig` | 66 | ads r8, arrows r7, buffpotion r7, chain r4, chat r3, clan r17, combat r1, command r8, corpse r2, craft r46, crystal r15, customersale r11, danger r4, death r11, demand r30, dyes r4, earn r4, engage r4, exchange r9, farm r2, finisher r1, gear r46, handover r30, hunt r9, inspect r3, kernel r14 w1, ledger r2, loot r6, lootslots r1, market r41, multisell r1, newbie r2, outcome r4, party r88, project r36, pvp r51, raise r4, reagents r5, restraint r2, rotation r1, scrollsale r9, servitor r6, sevensigns r2, shadow r5, shop r13, shots r17, spoil r1, spots r25, starter r1, status r6, store r27, strand r2, supplytrip r6, town r3, townnames r1, townprep r3, trade r2, trainer r1, travel r6, undead r2, usemeter r11, valuables r51, visit r2, warehouse r2, weight r6, whispers r15, workshop r30 |
+| `cfg` | `BrainConfig` | 68 | ads r8, arrows r7, buffpotion r7, chain r4, chat r3, clan r17, combat r1, command r8, corpse r2, craft r46, crystal r15, customersale r11, danger r5, death r11, demand r30, dyes r4, earn r4, engage r4, escape r1, exchange r9, farm r2, finisher r1, gear r46, handover r30, hunt r9, inspect r3, kernel r14 w1, ledger r2, loot r6, lootslots r1, market r41, multisell r1, newbie r2, outcome r4, party r88, project r36, pvp r51, raise r4, reagents r5, rest r2, restraint r2, rotation r1, scrollsale r9, servitor r6, sevensigns r2, shadow r5, shop r13, shots r17, spoil r1, spots r25, starter r1, status r6, store r27, strand r2, supplytrip r6, town r3, townnames r1, townprep r3, trade r2, trainer r1, travel r6, undead r2, usemeter r11, valuables r51, visit r2, warehouse r2, weight r6, whispers r15, workshop r30 |
 | `chain` | `craftChain` | 4 | chain r1 w3, market r5 w13, townprep w1, warehouse w1 |
 | `class` | `classVisit` | 4 | classchange w7, kernel r1, party r3 w2, pvp r1, store r1 |
 | `clock` | `Clock` | 7 | clan r1, customersale r1, hunt r1, kernel r10 w1, multisell r1, spots r1, supplytrip r1, walker r2 |
@@ -961,8 +987,8 @@ one feature also shows in the crossings, field by field.
 | `escape` | `escapeBreaker` | 3 | death r3, kernel r1, party r1, walker r4 |
 | `exchange` | `exchangeErrand` | 5 | crystal r1, exchange r1 w9, gear r2, kernel r1 w1, multisell w1, party r2 w1 |
 | `follow` | `followState` | 2 | follow w2, kernel w2, party w2 |
-| `gear` | `gearState` | 9 | enchant r1, exchange r1 w1, gear r12 w15, kernel r1, party r1, project w2, townprep w2, valuables r1, warehouse w2, weight r1 |
-| `hand` | `handoverRun` | 6 | customersale w2, handover r7 w14, party r7 w1, scrollsale w1, townprep w1, trade r1 |
+| `gear` | `gearState` | 9 | enchant r1, exchange r1 w1, gear r13 w14, kernel r1, party r1, project w2, townprep w2, valuables r1, warehouse w2, weight r1 |
+| `hand` | `handoverRun` | 6 | customersale w2, handover r7 w15, party r7 w1, scrollsale w1, townprep w1, trade r1 |
 | `hunted` | `int32` | 2 | party r4, pvp w1 |
 | `lastRule` | `string` | 3 | death r1, kernel w1, party r2, status r1 |
 | `lead` | `leaderWatch` | 5 | command w1, death r3 w6, kernel r1 w4, party r2 w8, supplytrip w1, travel r1 |
@@ -981,7 +1007,7 @@ one feature also shows in the crossings, field by field.
 | `orders` | `orders` | 8 | command r7 w7, death r1, kernel r2 w3, multisell r1, party r4 w9, pvp w1, status r1, trainer r1, visit r1 |
 | `pace` | `pacer` | 8 | ads r1, channel r2, chat r1, command r2, craft r1, death r1, kernel r4 w1, party r3, weight r1 |
 | `partyStrand` | `partyStrand` | 4 | party r7 w5, pvp r4, status r1, trainer r1 |
-| `persona` | `Persona` | 63 | ads r2, arrows w1, chain r1, chat w3, clan r1 w1, classchange w2, combat r3, command r1, craft r9 w4, crystal r3, danger r2, death r6 w3, demand w2, dyes r2 w2, earn r1 w2, enchant r6, engage r1, exchange r1 w2, farm r3, finisher r1, follow w2, gear r22 w4, handover w1, hunt r2 w1, inspect r2, items r2, kernel r13 w4, loot r5 w5, market r12 w6, multisell r1, newbie w1, outcome r2, party r39 w6, project r6, pvp r26 w3, raise r1, reagents w1, recipe w1, restraint r1, rotation r1, scrollsale r2, servitor r5, sevensigns r2, shadow r4 w1, shop r7 w3, shots r6, spots r9 w9, starter r2, status r1, store r10 w8, strand w1, supplytrip r9 w1, support r3, town r1 w5, townprep r1, trade r4 w2, trainer r2, travel r4 w2, usemeter r14 w2, valuables r24, warehouse w1, weight r3, whispers r5, workshop r8 w5 |
+| `persona` | `Persona` | 65 | ads r2, arrows w1, chain r1, chat w3, clan r2 w1, classchange w2, combat r3, command r2, craft r10 w4, crystal r3, danger r2, death r8 w3, demand w2, dyes r2 w2, earn r1 w2, enchant r6, engage r1, exchange r1 w2, farm r3, finisher r1, follow w2, gear r22 w4, handover w1, hunt r2 w1, inspect r2, items r2, kernel r15 w4, loot r5 w5, market r12 w6, multisell r2, newbie w1, outcome r2, party r41 w6, project r7, pvp r27 w3, raise r1, reagents w1, recipe w1, rest r7 w2, restraint r1, rotation r1, scrollsale r2, servitor r5, sevensigns r2, shadow r4 w1, shop r7 w3, shots r6, spoil r1, spots r9 w9, starter r2, status r2, store r11 w8, strand w1, supplytrip r10 w1, support r3, town r4 w4, townprep r3, trade r4 w2, trainer r2, travel r5 w2, usemeter r14 w2, valuables r24, warehouse w1, weight r4, whispers r5, workshop r9 w5 |
 | `prep` | `townPrep` | 5 | command w1, party r1, spots r1, townprep w2, usemeter r1 |
 | `proj` | `projectSession` | 5 | hunt r1, market w2, project r2 w16, townprep w1, warehouse w1 |
 | `pvp` | `pvpWorld` | 3 | kernel r1 w3, loot r1, party r5, pvp r75 w65 |
@@ -990,16 +1016,16 @@ one feature also shows in the crossings, field by field.
 | `rota` | `townRota` | 3 | party r1, spots r1, town r6 w3 |
 | `round` | `sessionRound` | 2 | party r2, valuables r16 w17 |
 | `shadow` | `shadowErrand` | 3 | kernel r1 w1, multisell w1, party r2 w1, shadow r2 w10 |
-| `shop` | `shopVisit` | 12 | arrows r1 w2, chain r1, gear r1, inspect r1, kernel r2 w1, market r5, party r4 w1, project r1, shop r4 w6, store r1, townprep r2 w1, trainer r1, weight r1 |
+| `shop` | `shopVisit` | 12 | arrows r1 w2, chain r1, gear r1, inspect r1, kernel r2 w1, market r5, party r4 w1, project r1, shop r4 w7, store r1, townprep r2 w1, trainer r1, weight r1 |
 | `shotOff` | `map[int32]bool` | 2 | kernel w3, pvp w1, shots r1 |
 | `side` | `sideCast` | 2 | pvp w1, rotation r2 w4 |
 | `sided` | `int32` | 3 | combat r1, pvp w1, rotation r2 w2 |
 | `spoils` | `map[int32]spoilMark` | 2 | corpse r1, kernel w1, spoil r6 w7 |
-| `spot` | `spotVisit` | 21 | buffpotion w1, chain r2, command r2 w5, death r7 w1, demand r3 w5, earn r1 w4, farm r1 w2, gear r3, kernel w2, outcome w2, party r7 w5, project r1, pvp r3 w2, servitor r2, spots r12 w20, starter r2 w1, status r6, supplytrip r3, trainer r1, travel w2, walker w1, weight r1 |
+| `spot` | `spotVisit` | 22 | buffpotion w1, chain r2, command r2 w5, death r7 w1, demand r3 w5, earn r1 w4, farm r1 w2, gear r3, kernel w2, outcome w2, party r7 w5, project r1, pvp r3 w2, rest r2, servitor r2, spots r12 w20, starter r2 w1, status r6, supplytrip r3, trainer r1, travel w2, walker w1, weight r1 |
 | `stashDue` | `bool` | 2 | townprep w1, weight r1 w1 |
 | `stay` | `spotStay` | 2 | outcome r1 w7, spots r1 |
 | `store` | `storeState` | 12 | crystal w1, enchant r1, handover r2, inspect w2, kernel r2 w1, lootslots r1, party r4, store r19 w34, supplytrip r1, trade r2, valuables r2, walker r1, workshop r1 w1 |
-| `supplyTrip` | `supplyTrip` | 4 | gear w2, kernel r2, party r5, pvp r1, supplytrip r1 w7 |
+| `supplyTrip` | `supplyTrip` | 5 | escape r1 w2, gear w2, kernel r2, party r5, pvp r1, supplytrip r1 w7 |
 | `towns` | `[]Point` | 3 | gear r5, status r2 w1, strand r1 |
 | `train` | `trainerVisit` | 5 | classchange w2, kernel r1 w1, party r3 w3, shop r1 w2, store r1, trainer w7 |
 | `trip` | `travelTrip` | 11 | demand w1, earn w1, gear r1 w1, kernel r3 w1, party r13 w7, pvp r1 w2, spots r4 w4, starter w1, store r1, supplytrip w3, town w2, travel w5 |
@@ -1008,12 +1034,12 @@ one feature also shows in the crossings, field by field.
 | `walk` | `walker` | 8 | engage w1, exchange r1, kernel r1 w3, sevensigns r1, shadow r1, spots r7 w5, status r1, visit r2, walker r2 w23 |
 | `wh` | `warehouseErrand` | 16 | chain w2, clan r7, craft r7 w1, crystal r5, gear r6 w2, hunt r2, inspect r1, kernel r1 w1, market w2, party r2 w1, project r4 w3, status r1, store r2, valuables r15 w5, warehouse r10 w10, weight r1 w2, workshop r6 w2 |
 | `whispers` | `whisperQueue` | 2 | chat r1 w1, kernel r2, whispers r6 w2 |
-| `world` | `*World` | 73 | ads r1, arrows r2, buffpotion r4, cast r5, chain r1, channel r3, clan r13, classchange r8, combat r35, command r11, corpse r16, craft r64, crystal r23, customersale r11, danger r4, death r32, demand r12, dyes r5, earn r6, enchant r8, engage r6, exchange r5, farm r7, finisher r2, follow r3, gear r47, giveup r1, handover r19, hunt r7, inspect r3, items r1, kernel r45 w1, ledger r2, loot r23, lootslots r12, market r28, multisell r2, newbie r4, outcome r11, party r173, project r6, pvp r221, raise r12, reagents r2, recipe r5, restraint r3, rotation r18, scrollsale r6, servitor r25, sevensigns r10, shadow r12, shop r9, shots r5, spoil r5, spots r12, starter r3, status r1, store r51, strand r2, supplytrip r13, support r22, town r2, townprep r1, trade r18, trainer r16, travel r8, undead r1, usemeter r7, valuables r24, visit r11, walker r12, warehouse r9, weight r11, workshop r33 |
+| `world` | `*World` | 75 | ads r1, arrows r2, buffpotion r4, cast r5, chain r1, channel r3, clan r13, classchange r8, combat r35, command r11, corpse r16, craft r64, crystal r23, customersale r10, danger r4, death r31, demand r12, dyes r5, earn r6, enchant r8, engage r6, escape r4, exchange r5, farm r7, finisher r2, follow r3, gear r47, giveup r1, handover r19, hunt r7, inspect r3, items r1, kernel r45 w1, ledger r2, loot r23, lootslots r12, market r28, multisell r2, newbie r4, outcome r11, party r174, project r6, pvp r221, raise r12, reagents r2, recipe r5, rest r9, restraint r3, rotation r18, scrollsale r5, servitor r25, sevensigns r10, shadow r12, shop r10, shots r5, spoil r5, spots r12, starter r3, status r1, store r51, strand r2, supplytrip r13, support r22, town r2, townprep r1, trade r18, trainer r16, travel r8, undead r1, usemeter r7, valuables r24, visit r11, walker r12, warehouse r9, weight r11, workshop r33 |
 | `ws` | `workshopCycle` | 8 | crystal w5, handover r4, hunt w2, kernel w1, market w3, party r2, scrollsale r1, store r2 w1, workshop r12 w16 |
 
 ## Surface
 
-The 620 unexported names of kept code that brain code uses: what a brain in a package of its
+The 622 unexported names of kept code that brain code uses: what a brain in a package of its
 own needs exported (#1151).
 
 | kept type | names |
@@ -1041,7 +1067,7 @@ own needs exported (#1151).
 | `OlympiadPolicy` | 2 |
 | `OutcomeQueue` | 1 |
 | `PartyClaims` | 24 |
-| `Persona` | 1 |
+| `Persona` | 3 |
 | `ProjectInspection` | 1 |
 | `RaiseClaims` | 1 |
 | `RoomPolicy` | 1 |
@@ -1115,7 +1141,7 @@ own needs exported (#1151).
 | (package level, core files) | `chatTell` | const | r1 | command |
 | (package level, core files) | `chooseLine` | func | r1 | kernel |
 | (package level, core files) | `classMaster` | const | r1 | classchange |
-| (package level, core files) | `composePersona` | func | r1 | kernel |
+| (package level, core files) | `composePersona` | func | r2 | hunter kernel |
 | (package level, core files) | `craftGap` | const | r5 | craft crystal market |
 | (package level, core files) | `darkFighterKit` | var | r1 | kernel |
 | (package level, core files) | `darkMysticKit` | var | r1 | kernel |
@@ -1133,11 +1159,11 @@ own needs exported (#1151).
 | (package level, core files) | `hpRecover` | const | r1 | danger |
 | (package level, core files) | `humanFighterKit` | var | r1 | kernel |
 | (package level, core files) | `humanMysticKit` | var | r1 | kernel |
+| (package level, core files) | `huntingPart` | var | r1 | hunter |
 | (package level, core files) | `indexBuffPotions` | func | r1 | travel |
 | (package level, core files) | `indexMaxCharges` | func | r1 | travel |
 | (package level, core files) | `indexMultisells` | func | r1 | travel |
 | (package level, core files) | `indexPotions` | func | r1 | travel |
-| (package level, core files) | `indexRegions` | func | r1 | travel |
 | (package level, core files) | `indexShots` | func | r1 | travel |
 | (package level, core files) | `indexSkillStacks` | func | r1 | travel |
 | (package level, core files) | `indexSupply` | func | r1 | travel |
@@ -1270,7 +1296,7 @@ own needs exported (#1151).
 | `GroundClaims` | `unkeep` | method | c1 | party |
 | `LeadPolicy` | `withDefaults` | method | c14 | party supplytrip travel |
 | `Ledger` | `huntWorth` | method | c3 | customersale hunt |
-| `MeleePolicy` | `allows` | method | c1 | combat |
+| `MeleePolicy` | `allows` | method | c2 | combat rest |
 | `Nav` | `closed` | method | c3 | spots walker |
 | `Nav` | `doorChanges` | method | c2 | walker |
 | `Object` | `move` | field | r4 | follow pvp |
@@ -1301,6 +1327,8 @@ own needs exported (#1151).
 | `PartyClaims` | `settle` | method | c1 | party |
 | `PartyClaims` | `settleFare` | method | c2 | party |
 | `PartyClaims` | `takeFare` | method | c1 | party |
+| `Persona` | `has` | method | c25 | clan command craft death kernel multisell party project pvp spoil status store supplytrip town townprep travel weight workshop |
+| `Persona` | `openRestLevels` | method | c2 | rest |
 | `Persona` | `override` | method | c1 | kernel |
 | `ProjectInspection` | `clone` | method | c1 | inspect |
 | `RaiseClaims` | `claim` | method | c2 | raise |
@@ -1311,7 +1339,7 @@ own needs exported (#1151).
 | `SelfState` | `castEnd` | field | r13 | party pvp supplytrip walker |
 | `SelfState` | `deathPenaltyKnown` | field | r2 | death starter |
 | `SelfState` | `lag` | method | c1 | walker |
-| `SelfState` | `move` | field | r7 | customersale death gear pvp scrollsale usemeter walker |
+| `SelfState` | `move` | field | r5 | escape pvp usemeter walker |
 | `SelfState` | `moved` | method | c1 | walker |
 | `SevenSignsPolicy` | `member` | method | c1 | sevensigns |
 | `SevenSignsPolicy` | `seal` | method | c1 | sevensigns |
@@ -1331,7 +1359,7 @@ own needs exported (#1151).
 | `SpotRegistry` | `points` | field | r2 | spots |
 | `SpotRegistry` | `releaseN` | method | c1 | spots |
 | `SpotRegistry` | `reweigh` | method | c1 | party |
-| `SpotRegistry` | `spots` | field | r23 w34 | death demand earn farm gear hunt outcome party spots status strand travel undead |
+| `SpotRegistry` | `spots` | field | r23 w35 | death demand earn farm gear hunt outcome party rest spots status strand travel undead |
 | `SpotRegistry` | `withinLimit` | method | c3 | demand travel |
 | `StatWeights` | `score` | method | c3 | gear |
 | `Step` | `fromTable` | method | c3 | kernel |
@@ -1427,8 +1455,8 @@ own needs exported (#1151).
 | `TravelMap` | `refMob` | method | c1 | gear |
 | `TravelMap` | `refMobs` | field | w1 | travel |
 | `TravelMap` | `refStep` | method | c1 | pvp |
-| `TravelMap` | `regions` | field | w1 | travel |
 | `TravelMap` | `restartRegion` | method | c3 | ads valuables |
+| `TravelMap` | `restarts` | field | r1 w1 | escape travel |
 | `TravelMap` | `scrollSources` | field | r1 w1 | inspect travel |
 | `TravelMap` | `servitors` | field | r2 w1 | servitor travel |
 | `TravelMap` | `setFuncs` | method | c1 | gear |
@@ -1668,7 +1696,7 @@ own needs exported (#1151).
 | `marketView` | `wants` | field | r2 | customersale scrollsale |
 | `marketWant` | `owner` | field | r7 | customersale scrollsale |
 | `motion` | `end` | method | c2 | pvp walker |
-| `motion` | `to` | field | r9 | customersale death follow gear pvp scrollsale usemeter |
+| `motion` | `to` | field | r7 | escape follow pvp usemeter |
 | `motion` | `wet` | method | c1 | walker |
 | `multisellList` | `id` | field | r2 | exchange shadow |
 | `multisellList` | `name` | field | r6 | crystal exchange |
@@ -1704,8 +1732,8 @@ own needs exported (#1151).
 | `stockCount` | `item` | field | w1 | workshop |
 | `stockCount` | `stockCount` | type | r4 | workshop |
 | `tell` | `clan` | field | r1 w1 | craft |
-| `tell` | `cmd` | field | r7 w2 | command craft |
-| `tell` | `name` | field | r18 w2 | command craft party pvp |
+| `tell` | `cmd` | field | r8 w2 | command craft |
+| `tell` | `name` | field | r19 w2 | command craft party pvp |
 | `tell` | `sender` | field | r3 w2 | command craft |
 | `tell` | `tell` | type | r9 | command craft party pvp |
 | `valueScore` | `r` | field | r1 | valuables |
@@ -1751,6 +1779,7 @@ own needs exported (#1151).
 | earn | earn.go earn_giveup.go |
 | enchant | enchant.go |
 | engage | engage.go |
+| escape | escape_town.go |
 | exchange | exchange.go |
 | farm | farm.go |
 | finisher | finisher.go |
@@ -1759,6 +1788,7 @@ own needs exported (#1151).
 | giveup | giveup.go |
 | handover | handover.go |
 | hunt | hunt.go |
+| hunter | hunter.go |
 | inspect | inspect.go inspect_market.go |
 | items | items.go |
 | kernel | alarm.go brain.go build.go escape.go holds.go rules.go |
@@ -1775,6 +1805,7 @@ own needs exported (#1151).
 | raise | raise.go |
 | reagents | reagents.go |
 | recipe | recipe.go |
+| rest | rest_levels.go rest_party.go |
 | restraint | restraint.go |
 | rotation | rotation.go |
 | scrollsale | scrollsale.go |

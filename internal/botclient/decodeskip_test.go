@@ -256,7 +256,7 @@ func TestSessionDecodeErrorBeforeWorld(t *testing.T) {
 	}
 }
 
-// TestEnterGameDecodeErrors: a CharSelectInfo, UserInfo head or whole burst
+// TestEnterGameDecodeErrors: a handshake reply, UserInfo head or whole burst
 // UserInfo that fails to decode ends EnterGame with errDecode.
 func TestEnterGameDecodeErrors(t *testing.T) {
 	const objectID = 0x10000001
@@ -265,9 +265,14 @@ func TestEnterGameDecodeErrors(t *testing.T) {
 		authLogin,
 		sendStep(charSelectInfoPacket(named("bot7")...)),
 		recvStep(packet(0x0d, 0, uint16(0), 0, 0, 0)),
-		sendStep(packet(0x15, "bot7", objectID)),
+		sendStep(charSelectedPacket("bot7", objectID)),
 		recvStep([]byte{0x03}),
 		sendStep(packet(0x16, 0x10000002, 20101)),
+	}
+	create := []step{
+		authLogin,
+		sendStep(charSelectInfoPacket()),
+		recvStep(packet(0x0b, "bot7", 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0)),
 	}
 	tests := []struct {
 		name   string
@@ -275,6 +280,10 @@ func TestEnterGameDecodeErrors(t *testing.T) {
 		want   error
 	}{
 		{"CharSelectInfo", []step{authLogin, sendStep(packet(opcode.GameServerCharSelectInfo, -1))}, nil},
+		{"AuthLoginFail", []step{authLogin, sendStep(packet(opcode.GameServerAuthLoginFail))}, wire.ErrShortPacket},
+		{"CharCreateFail", append(create[:3:3], sendStep(packet(opcode.GameServerCharCreateFail))), wire.ErrShortPacket},
+		{"CharCreateOk", append(create[:3:3], sendStep(packet(opcode.GameServerCharCreateOk, 2))), nil},
+		{"CharSelected", append(gameStart[:3:3], sendStep(packet(opcode.GameServerCharSelected, "bot7", objectID))), wire.ErrShortPacket},
 		{"UserInfo head", append(gameStart[:6:6], sendStep(packet(opcode.GameServerUserInfo, 1, 2, 3, 4))), wire.ErrShortPacket},
 		{"burst UserInfo", append(gameStart[:6:6], sendStep(userInfoHead(1, 2, 3, 4, objectID))), wire.ErrShortPacket},
 		{"burst UserInfo trailing", append(gameStart[:6:6], sendStep(append(userInfo(1, 2, 3, 4, objectID), 0))), botwire.ErrTrailingBytes},
