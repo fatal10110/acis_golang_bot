@@ -183,32 +183,33 @@ func volunteering(cfg *botclient.BrainConfig) {
 // Features: errands, trainer, shop, supply trip, gatekeeper trip, private store, party
 // prompts, party match rooms.
 //
-// (a) Does a bot on the errand accept a party invitation? A direct invitation
-// is answered by the persona on every errand (no errand list is read); an
-// invitation into a party match room is declined on every errand (onErrand).
-// Owner question 1 on #1092.
+// (a) Does a bot on the errand accept a party invitation? Neither kind: a
+// direct invitation, answered by the persona, and an invitation into a party
+// match room are both declined on every errand (onErrand). A bot party's named
+// leader is no row: its join is accepted ahead of the persona (slotAnswer, D29).
+// Owner question 1 on #1092, answered 2026-12-15.
 func TestSpecErrandPartyInvitation(t *testing.T) {
 	for _, tc := range []struct {
 		row         errandRow
 		party, room bool
 	}{
 		{noErrand, true, true},
-		{trainerSelecting, true, false},
-		{trainerTalking, true, false},
-		{trainerListing, true, false},
-		{trainerCosting, true, false},
-		{trainerLearning, true, false},
-		{supplyWalking, true, false},
-		{supplyAtGate, true, false},
-		{supplyLeaving, true, false},
-		{storeOpening, true, false},
-		{shopWalking, true, false},
-		{shopSelecting, true, false},
-		{shopTalking, true, false},
-		{shopAsksSell, true, false},
-		{shopSelling, true, false},
-		{shopAsksBuy, true, false},
-		{shopBuying, true, false},
+		{trainerSelecting, false, false},
+		{trainerTalking, false, false},
+		{trainerListing, false, false},
+		{trainerCosting, false, false},
+		{trainerLearning, false, false},
+		{supplyWalking, false, false},
+		{supplyAtGate, false, false},
+		{supplyLeaving, false, false},
+		{storeOpening, false, false},
+		{shopWalking, false, false},
+		{shopSelecting, false, false},
+		{shopTalking, false, false},
+		{shopAsksSell, false, false},
+		{shopSelling, false, false},
+		{shopAsksBuy, false, false},
+		{shopBuying, false, false},
 		{hunterNoErrand, false, false},
 		{keeperWalking, false, false},
 		{keeperTalking, false, false},
@@ -427,8 +428,10 @@ func TestSpecErrandPartyCall(t *testing.T) {
 	}
 }
 
-// asMember reaches the row's state with navigation and then takes the
-// leader's invitation, the leader standing at at.
+// asMember reaches the row's state with navigation and then puts the bot in
+// the party of the leader, who stands at at. The bot declines an invitation on
+// an errand (TestSpecErrandPartyInvitation): it took this one before the
+// errand began, and the party window of joined is what the server sent then.
 func (r errandRow) asMember(t *testing.T, at botclient.Point) *spec {
 	t.Helper()
 	cfg := r.config(t)
@@ -436,7 +439,7 @@ func (r errandRow) asMember(t *testing.T, at botclient.Point) *spec {
 		cfg.Nav = botclient.FixtureNav(t) // a member walks after its leader
 	}
 	s := r.reach(t, cfg)
-	s.joins(at)
+	s.joined(at)
 	return s
 }
 
@@ -471,6 +474,13 @@ func (s *spec) joins(at botclient.Point) {
 	s.t.Helper()
 	s.feed(botclient.AskJoinParty{Requester: leaderName})
 	s.until(10*time.Second, botwire.ClientRequestAnswerJoinParty{})
+	s.joined(at)
+}
+
+// joined is the server's answer to an accepted invitation: the party's window
+// and the leader at at.
+func (s *spec) joined(at botclient.Point) {
+	s.t.Helper()
 	s.feed(botclient.PartySmallWindowAll{LeaderID: leaderID, Members: []botclient.PartyMember{leaderRow}},
 		botclient.MoveToLocation{ObjectID: leaderID, Origin: at, Dest: at})
 }
@@ -978,7 +988,9 @@ func (s *spec) answersDuel() {
 // goal, idle.
 //
 // While the server shows it in its store the bot still answers prompts and
-// whispers, and does nothing else. The history is the server seating the bot
+// whispers, and does nothing else. The store is an errand under way, so it
+// declines a party invitation as it declines a room invitation (owner
+// question 1 on #1092). The history is the server seating the bot
 // in a sell store (UserInfo, ChangeWaitType). Attacked, it leaves the store
 // and fights: the other deeds are stopped only until the store closes.
 func TestSpecStateStore(t *testing.T) {
@@ -1006,7 +1018,7 @@ func TestSpecStateStore(t *testing.T) {
 		}
 	})
 	stateTable(t, inStore, map[string]bool{
-		"takes a party invitation":                        true,
+		"takes a party invitation":                        false,
 		"takes a party room invitation":                   false,
 		"takes a clan invitation":                         true,
 		"replies to a whisper":                            true,
