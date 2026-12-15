@@ -2,16 +2,53 @@ package botclient
 
 import (
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
 	"github.com/fatal10110/acis_golang/shared/opcode"
 	"github.com/fatal10110/acis_golang_bot/internal/botwire"
+	"github.com/fatal10110/acis_golang_bot/internal/datapack"
 )
 
 // npcTypeWarehouseKeeper is the NPC template type of a warehouse keeper
 // (npcs/*.xml; model/actor/npc/folk_warehouse.go warehouseKinds).
 const npcTypeWarehouseKeeper = "WarehouseKeeper"
+
+// warehouseKeepers are the warehouse keeper templates of spawns whose pages
+// link a warehouse, private or clan. A freightman's link freight alone, and a
+// keeper without a page links nothing: a visit to either could only give up
+// (#1259). Without an html directory every keeper counts. A keeper with one
+// kind of the two is left to the visit's marks (warehouseLink).
+func warehouseKeepers(dp *datapack.Datapack, spawns map[int32][]Point) map[int32]bool {
+	out := make(map[int32]bool)
+	pages := multisellPages{html: dp.HTML, cache: make(map[string]multisellPage)}
+	for id := range spawns {
+		if dp.NPCs[id].Type == npcTypeWarehouseKeeper && (dp.HTML == nil || linksWarehouse(pages, id)) {
+			out[id] = true
+		}
+	}
+	return out
+}
+
+// linksWarehouse reports whether the pages of keeper template npc that a
+// visit reads, its first and the "Chat" pages behind it (warehouseLink),
+// link a warehouse (openLink).
+func linksWarehouse(pages multisellPages, npc int32) bool {
+	queue, seen := []int{0}, map[int]bool{0: true}
+	for i := 0; i < len(queue) && i <= warehouseChats; i++ {
+		for _, cmd := range pages.read(pages.chatPage("warehouse", npc, queue[i])).bypasses {
+			if cmd == "DepositC" || cmd == "WithdrawC" || cmd == "DepositP" || strings.HasPrefix(cmd, "WithdrawP") {
+				return true
+			}
+			page, ok := strings.CutPrefix(cmd, "Chat ")
+			if n, err := strconv.Atoi(page); ok && err == nil && !seen[n] {
+				queue, seen[n] = append(queue, n), true
+			}
+		}
+	}
+	return false
+}
 
 // Clan warehouse errand limits.
 const (
