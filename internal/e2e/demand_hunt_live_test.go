@@ -47,6 +47,13 @@ const (
 	// the party's non-hitter, and within the party band (3) of the
 	// Scavenger.
 	demandHealerLevel int32 = 30
+	// demandHealerAdena pays the Cleric's gatekeeper trip after its leader
+	// to the town of its sale, and the way back: with none it leaves the
+	// party the moment the leader takes the find to town ("no gatekeeper trip
+	// its adena pays to its leader's town"), and a party left with no bot
+	// member breaks on that before the organizer's next pass reads the find
+	// and ends it on WhyDemandFound.
+	demandHealerAdena int32 = 100000
 	// demandWorkshopLevel and Create Item 2 let the workshop make the
 	// Soulshot D (craftplan.Targets: the recipe's level at most its Create
 	// Item level + 1).
@@ -392,6 +399,7 @@ func TestLiveDemandParty(t *testing.T) {
 	levelTo(t, ctx, gm, healer, demandHealerLevel)
 	gmOn(t, ctx, gm, healer, fmt.Sprintf("skill set %d 1", pvpHeal), fmt.Sprintf("skill set %d 1", pvpBattleHeal))
 	waitFor(t, ctx, healer.name+" knowing its heals", func() bool { return healer.bot.Status().Heals })
+	gmGiveAdena(t, ctx, gm, healer, demandHealerAdena)
 	gmTeleport(t, ctx, gm, orcBarracks)
 	recallBot(t, ctx, tg, gm, healer.name)
 	waitForBy(t, ctx, healer.name+" at the Orc Barracks", time.Now().Add(time.Minute), func() bool {
