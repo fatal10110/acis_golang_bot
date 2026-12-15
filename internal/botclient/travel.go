@@ -37,10 +37,12 @@ type TravelMap struct {
 	dungeonGates []gatekeeper
 	// spawns are the fixed spawn points of each NPC template.
 	spawns map[int32][]Point
-	// shops are the buylists of each merchant NPC template, and cheapest
-	// the lowest base price of each item they sell.
+	// shops are the buylists of each merchant NPC template a bot can open
+	// (servedShops), and cheapest the lowest base price of each item they
+	// sell. noSell are the merchants among them whose page buys nothing.
 	shops    map[int32][]shopList
 	cheapest map[int32]int32
+	noSell   map[int32]bool
 	// gear are the weapon and armor templates bots may wear, and shopGear
 	// the ones spawned merchants sell, in any town, by slot then price
 	// (gearCandidates ranks them by score).
@@ -105,7 +107,8 @@ type TravelMap struct {
 	// unwielded are the weapons a player cannot get, which the reference
 	// gear leaves out (indexUnwielded).
 	unwielded map[int32]bool
-	// keepers are the warehouse keeper templates with a fixed spawn.
+	// keepers are the warehouse keeper templates with a fixed spawn whose
+	// pages link a warehouse (warehouseKeepers).
 	keepers map[int32]bool
 	// bosses are the raid and grand boss templates, whose drops the server
 	// locks for lootRaidGrace.
@@ -254,7 +257,9 @@ type destination struct {
 // of dp.HTML.
 func NewTravelMap(dp *datapack.Datapack, supply SupplyConfig) *TravelMap {
 	m := &TravelMap{spawns: make(map[int32][]Point)}
-	m.shops, m.cheapest = indexShops(dp.BuyLists)
+	lists, noSell := servedShops(dp)
+	m.shops, m.cheapest = indexShops(lists)
+	m.noSell = noSell
 	m.gear, m.shopGear = indexGear(dp.Items, m.cheapest)
 	m.sets, m.setPieces = indexSets(dp.ArmorSets, m.gear)
 	m.arrows = indexArrows(dp.Items)
@@ -326,12 +331,7 @@ func NewTravelMap(dp *datapack.Datapack, supply SupplyConfig) *TravelMap {
 			m.bosses[id] = true
 		}
 	}
-	m.keepers = make(map[int32]bool)
-	for id := range m.spawns {
-		if dp.NPCs[id].Type == npcTypeWarehouseKeeper {
-			m.keepers[id] = true
-		}
-	}
+	m.keepers = warehouseKeepers(dp, m.spawns)
 	guardIDs := make([]int32, 0)
 	for id := range m.spawns {
 		if dp.NPCs[id].Type == npcTypeGuard {

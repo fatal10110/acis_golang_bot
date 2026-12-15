@@ -136,7 +136,8 @@ func indexMultisells(dp *datapack.Datapack, spawns map[int32][]Point) map[int32]
 	return out
 }
 
-// multisellPages reads the html pages indexMultisells walks, each once.
+// multisellPages reads the html pages the travel map walks (indexMultisells,
+// servedShops, warehouseKeepers), each once.
 type multisellPages struct {
 	html  *sharedxml.HTML
 	cache map[string]multisellPage
