@@ -73,3 +73,28 @@ func TestSpecLootTakesBackItemTakenOver(t *testing.T) {
 		t.Fatalf("clicked %v after the claim lapsed, want %d", got, lootA)
 	}
 }
+
+// Features: loot.
+//
+// An item passed over for another bot's claim waits while it lies outside the
+// loot radius: the lapse of the claim does not send the bot back to it, coming
+// back inside the radius does.
+func TestSpecLootLapsedClaimWaitsOutOfRadius(t *testing.T) {
+	claims := botclient.NewGroundClaims()
+	// Held to 25 s on, so it still runs when the bot looks at the item at 15 s.
+	if !claims.Claim(lootA, otherBot, specStart.Add(10*time.Second)) {
+		t.Fatal("claim refused")
+	}
+	s := newSpec(t, claimConfig(claims))
+	s.enter(me(0, 20, 0))
+	s.feed(seen(lies(lootA, adenaTemplate, 20)))
+	if got := s.pickups(18 * time.Second); got != nil {
+		t.Fatalf("clicked %v while another bot claims it", got)
+	}
+	s.feed(botclient.StopMove{ObjectID: selfID, Pos: botclient.Point{X: 2000}})
+	if got := s.pickups(30 * time.Second); got != nil {
+		t.Fatalf("clicked %v from outside the loot radius", got)
+	}
+	s.feed(botclient.StopMove{ObjectID: selfID, Pos: botclient.Point{}})
+	s.want(5*time.Second, "loot", click(lootA))
+}
