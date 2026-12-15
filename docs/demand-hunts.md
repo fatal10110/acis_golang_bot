@@ -588,7 +588,12 @@ Its spot reach (30,000) is past the nearest Turek spots: the organizer forms a p
 spot its leader reports it can walk to (`OrderKill.Spots`, #1174), and the leader claims the
 spot only within that reach. The Scavenger wears a Brigandine Tunic over its Saber: with the
 starter shirt and pants alone the kill model has a level 27 Scavenger die before it kills a
-Turek (kill 38 s, die 25-32 s), so it reports no kill time against the order. A spot of the
+Turek (kill 38 s, die 25-32 s), so it reports no kill time against the order. Its spot margin is
+4 (`SpotPolicy.Margin`): with the potions it buys it lasts 1.2 to 2.3 times a Turek kill alone, so
+it would pick the Turek spot by itself, and with the Cleric's heals in the crew (`packFits`) it
+claims the spot as its party's leader. The Cleric carries the fare of the leader's sale trip: with
+none it leaves the party when the leader takes the find to town, and the party breaks with no bot
+member before the organizer's next pass ends it on the find. A spot of the
 Scavenger's own level near the Turek (the Sobbing and Babbling Winds, 26-27) fits it by no pack
 model, and with the model off it died there before its party formed.
 
