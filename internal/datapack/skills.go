@@ -1,6 +1,7 @@
 package datapack
 
 import (
+	"errors"
 	"fmt"
 	"maps"
 	"slices"
@@ -211,8 +212,9 @@ const firstEnchantLevel = 101
 // level of it. As on the server, a level that does not build is left out
 // with every later skill of its file or, for a level's own values, with the
 // later levels of its route, and reported to opts (sharedxml.OnProblem). A
-// level with a condition that does not compile is still returned; Load
-// reports it and leaves it out (leaveOutUncompiled).
+// level with a condition that does not compile, or whose clause holds no
+// condition, is still returned; Load reports it and leaves it out
+// (leaveOutUncompiled).
 func LoadSkills(dir string, opts ...sharedxml.Option) (map[SkillRef]Skill, error) {
 	skills, _, err := loadSkills(dir, opts...)
 	return skills, err
@@ -238,10 +240,19 @@ func loadSkills(dir string, opts ...sharedxml.Option) (map[SkillRef]Skill, *skil
 }
 
 // leaveOutUncompiled reports each level of skills one of whose conditions
-// does not compile, and removes it: the server keeps such a level and
-// refuses every cast of it, so a bot has no use for it. A passive level
-// stays, as nothing casts it and its stat functions apply all the same. dir
-// is the skills directory: a definition does not say which file it is from.
+// does not compile, or compiles to none (conditions.Compile returns nil: an
+// unknown element, a leaf with no attribute it recognizes, a <not> with no
+// child, the zero clause), and removes it: the server keeps such a level and
+// refuses every cast of it (EvaluateSkill aborts on a clause whose root
+// holds nothing, whatever the other clauses say), so a bot has no use for
+// it. A passive level stays, as nothing casts it and its stat functions
+// apply all the same, a nil gate being no gate. A root that is a <not> (or a
+// chain of them) around a node that holds nothing is caught as well: the
+// server evaluates the root of every clause, and the nil child aborts the
+// evaluation as a nil root does. A <not> or <and> deeper in the tree is
+// not looked into: whether its evaluation is reached depends on the other
+// clauses. dir is the skills directory: a definition does not say which
+// file it is from.
 func leaveOutUncompiled(skills map[SkillRef]Skill, table *skill.Table, dir string, report func(sharedxml.Problem)) {
 	for _, d := range table.All() {
 		ref := SkillRef{ID: int32(d.ID), Level: int32(d.Level)}
@@ -249,7 +260,11 @@ func leaveOutUncompiled(skills map[SkillRef]Skill, table *skill.Table, dir strin
 			continue
 		}
 		for _, c := range d.Conditions {
-			if _, err := conditions.Compile(c.Root); err != nil {
+			cond, err := conditions.Compile(c.Root)
+			if err == nil && holdsNothing(cond) {
+				err = noConditionError(c.Root.Kind)
+			}
+			if err != nil {
 				report(sharedxml.Problem{
 					Kind: sharedxml.RejectedRow, File: dir, Element: "list/skill/cond",
 					Err: fmt.Errorf("skill %d level %d: %w", d.ID, d.Level, err),
@@ -261,6 +276,27 @@ func leaveOutUncompiled(skills map[SkillRef]Skill, table *skill.Table, dir strin
 			}
 		}
 	}
+}
+
+// holdsNothing reports a compiled root that is nil, or a <not> chain ending
+// in nil.
+func holdsNothing(cond conditions.Condition) bool {
+	for {
+		not, ok := cond.(conditions.Not)
+		if !ok {
+			return cond == nil
+		}
+		cond = not.Condition
+	}
+}
+
+// noConditionError names a clause whose root holds no condition; kind is the
+// root's element name, empty for the zero clause.
+func noConditionError(kind string) error {
+	if kind == "" {
+		return errors.New("condition: empty clause holds no condition")
+	}
+	return fmt.Errorf("condition: <%s> holds no condition", kind)
 }
 
 // newSkill derives the Skill of one definition.
