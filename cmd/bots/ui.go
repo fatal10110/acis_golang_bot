@@ -67,6 +67,8 @@ type uiOptions struct {
 	spawnMultiplier float64
 	// spawnEvents is the server's SpawnEvents (-spawn-events).
 	spawnEvents string
+	// spotDryShare is -spot-dry-share.
+	spotDryShare float64
 	// servitorLines turns the persona switch ServitorLines on
 	// (-servitor-lines).
 	servitorLines bool
@@ -109,6 +111,7 @@ func parseUIFlags(args []string, stderr io.Writer) (uiOptions, error) {
 	fs.StringVar(&o.datapack, "datapack", "", "server datapack XML directory (aCis_datapack/data/xml), with the server's dialog pages (data/html) in an html directory beside it; the presets town and merchant and farming need it")
 	fs.Float64Var(&o.spawnMultiplier, "spawn-multiplier", 1, "the server's SpawnMultiplier (npcs.properties), which scales how many bots a farming spot takes")
 	addSpawnEventsFlag(fs, &o.spawnEvents)
+	addSpotDryShareFlag(fs, &o.spotDryShare)
 	addServitorLinesFlag(fs, &o.servitorLines)
 	addRestShareFlags(fs, &o.rest)
 	addPartyFlags(fs, &o.party)
@@ -148,6 +151,9 @@ func parseUIFlags(args []string, stderr io.Writer) (uiOptions, error) {
 		return o, fmt.Errorf("-timeout %s: want a positive duration", o.timeout)
 	case o.spawnMultiplier <= 0 || math.IsNaN(o.spawnMultiplier) || math.IsInf(o.spawnMultiplier, 1):
 		return o, fmt.Errorf("-spawn-multiplier %g: want a positive number", o.spawnMultiplier)
+	}
+	if err := validateSpotDryShare(o.spotDryShare); err != nil {
+		return o, err
 	}
 	if err := o.party.validate(); err != nil {
 		return o, err
@@ -348,7 +354,7 @@ func playUI(ctx context.Context, o uiOptions, stderr io.Writer) error {
 	clock := botclient.SystemClock{}
 	w, cleanup, err := buildShared(wiringOptions{
 		allowlisted: o.allowlisted, outcomeLog: o.outcomeLog, datapack: o.datapack, spawnMultiplier: o.spawnMultiplier,
-		spawnEvents: o.spawnEvents, store: o.store, geo: o.geo, stores: true, servitorLines: o.servitorLines,
+		spawnEvents: o.spawnEvents, spotDryShare: o.spotDryShare, store: o.store, geo: o.geo, stores: true, servitorLines: o.servitorLines,
 	}, clock, log)
 	if err != nil {
 		return err

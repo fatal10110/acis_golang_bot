@@ -13,13 +13,19 @@ import (
 	"github.com/fatal10110/acis_golang_bot/internal/geo/geodata"
 )
 
+// ownerDryShare is botclient.DefaultSpotDryShare (#1306); package nav cannot
+// import botclient, so the value is repeated here.
+const ownerDryShare = 0.36
+
 // TestOwnerWetSpots measures the farming spots whose centre is on a wet cell
 // (#275, #1276): for each, the depth of its centre's floor under the top of
 // its water zone, the share of its territory on dry walkable ground, and the
 // nearest dry walkable cell inside the territory. The spot registry keeps a
 // spot as a shore spot when that cell lies within 400 units of the centre
-// (botclient spotSnap) and half its territory or more is dry
-// (botclient.Nav.DrySpots, spotDryShare; docs/navigation.md, "Swimming"). It reads the
+// (botclient spotSnap) and at least ownerDryShare of its territory is dry
+// (botclient.Nav.DrySpots, DefaultSpotDryShare; docs/navigation.md,
+// "Swimming"). The share is logged to four places: the two-place shares in the
+// docs (0.36 for the six t21_24_094xx) hide whether each reaches the default. It reads the
 // owner's geodata, so it skips unless BOT_NAV_GEODATA, BOT_NAV_GEOENGINE,
 // BOT_NAV_GEODATA_CACHE and BOT_NAV_DATAPACK (the xml directory) are set.
 func TestOwnerWetSpots(t *testing.T) {
@@ -104,7 +110,7 @@ func TestOwnerWetSpots(t *testing.T) {
 		k[1]++
 		if r.shore <= snap {
 			near++
-			if share >= 0.5 {
+			if share >= ownerDryShare {
 				kept++
 				k[0]++
 			}
@@ -120,7 +126,7 @@ func TestOwnerWetSpots(t *testing.T) {
 		default:
 			depths[">800"]++
 		}
-		t.Logf("wet spot %-32s region %s lvl %d-%d npcs %d depth %d shore %.0f dry share %.2f (dry %d wet %d)",
+		t.Logf("wet spot %-32s region %s lvl %d-%d npcs %d depth %d shore %.0f dry share %.4f (dry %d wet %d)",
 			r.maker, r.region, r.lo, r.hi, r.npcs, r.depth, r.shore, share, r.dry, r.wet)
 	}
 	t.Logf("wet spot centres %d of %d; dry walkable cell in the territory within %.0f of the centre %d; shore spots kept %d; by region (kept, wet) %v; centre depth under the zone top %v",

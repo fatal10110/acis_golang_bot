@@ -116,7 +116,7 @@ func TestLoadSpotsLogsMultisells(t *testing.T) {
 		t.Fatal(err)
 	}
 	var logs bytes.Buffer
-	if _, _, _, err := loadSpots(dir, 1, botclient.DefaultSupplyConfig(), nil, slog.New(slog.NewTextHandler(&logs, nil))); err != nil {
+	if _, _, _, err := loadSpots(dir, 1, botclient.DefaultSupplyConfig(), botclient.DefaultSpotDryShare, nil, slog.New(slog.NewTextHandler(&logs, nil))); err != nil {
 		t.Fatalf("loadSpots: %v", err)
 	}
 	if want := `msg="multisell index" rows=0 items=0 gear_items=0 dual_gear=0 luxury_gear=0`; !strings.Contains(logs.String(), want) {

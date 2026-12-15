@@ -15,8 +15,11 @@ type wiringOptions struct {
 	datapack        string
 	spawnMultiplier float64
 	spawnEvents     string
-	store           storeOptions
-	geo             geoOptions
+	// spotDryShare is the dry share a wet-centred spot needs to be kept
+	// (-spot-dry-share).
+	spotDryShare float64
+	store        storeOptions
+	geo          geoOptions
 	// stores builds the store registry over the travel map: the swarm's
 	// store presets only, the panel always (it picks presets at runtime).
 	stores bool
@@ -76,7 +79,7 @@ func buildShared(o wiringOptions, clock botclient.Clock, log *slog.Logger) (w wi
 	}
 	if o.datapack != "" {
 		sh := &w.shared
-		if sh.spots, sh.travel, w.dp, err = loadSpots(o.datapack, o.spawnMultiplier, supplyConfig(o.spawnEvents), sh.nav, log); err != nil {
+		if sh.spots, sh.travel, w.dp, err = loadSpots(o.datapack, o.spawnMultiplier, supplyConfig(o.spawnEvents), o.spotDryShare, sh.nav, log); err != nil {
 			cleanup()
 			return wiring{}, nil, err
 		}

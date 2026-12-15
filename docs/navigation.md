@@ -1161,14 +1161,18 @@ world units):
   spot at start only as a shore spot (`Nav.DrySpots`, `shoreSpot`). Two conditions hold for one:
   - a dry walkable cell of its territory lies within `spotSnap` (400) of the centre, the cell the
     claim snaps to (`Brain.snapSpot`, in the bot's SCC);
-  - at least `spotDryShare` (half) of its territory, sampled on a 64-unit grid
-    (`Planner.GroundShare`), is dry walkable ground.
+  - at least the dry share of its territory, sampled on a 64-unit grid
+    (`Planner.GroundShare`), is dry walkable ground. The share is
+    `botclient.DefaultSpotDryShare`, 0.36, or what `-spot-dry-share` says (#1306; it was half
+    until then).
 
   The bot walks to the dry cell and farms there like any spot. Monsters in water are fought only
   when they come ashore or, for a ranged bot, from the shore (Clicks, above). Monsters swim and
   never drown, and an archer shoots from the water, so a spot whose territory is mostly water
-  would leave a melee bot fleeing. The registry drops every other wet-centred spot and logs
-  `wet_dropped` and `shore_kept`. Without the navigation it keeps them all. No bot fights in water:
+  would leave a melee bot fleeing; the owner accepted that for the 0.36 spots (#1306) and the
+  next home run measures the shore bots' deaths and exp before more are opened. The registry
+  drops every other wet-centred spot and logs `wet_dropped`, `shore_kept` and the `dry_share` it
+  judged by on the `farming spots` line. Without the navigation it keeps them all. No bot fights in water:
   that would cost drowning and the monster's damage at once, and needs a surfacing rule and wet
   exceptions to clicks, blacklisting and loot. Neither the hierarchy nor the nav cache changes.
 
@@ -1184,12 +1188,19 @@ world units):
   | 301 to 800 | 31 |
   | more than 800 | 15 |
 
-  - **Kept (2):** `innadrill05_18` and `innadrill05_20`. The centre is a wet speck in a dry
-    territory (dry share 0.98 and 0.99).
-  - **Dropped, a dry cell near the centre (53):** all in 21_24, but the territory is mostly
-    sea. Dry share is 0.47 for the four `t21_24_096xx`, 0.36 for the six `t21_24_094xx`,
-    0.19 for the seven `t21_24_088xx`, and 0.14 or less for the other 36.
+  - **Kept at half (2):** `innadrill05_18` and `innadrill05_20`. The centre is a wet speck in a
+    dry territory (dry share 0.98 and 0.99).
+  - **A dry cell near the centre, a mostly-sea territory (53):** all in 21_24. Dry share is 0.47
+    for the four `t21_24_096xx`, 0.36 for the six `t21_24_094xx`, 0.19 for the seven
+    `t21_24_088xx`, and 0.14 or less for the other 36. Half dropped all 53. **Owner decision
+    (#1306, 2026-12-15):** the default share is 0.36, which keeps the 10 spots of the first two
+    groups, so 12 are kept and 108 dropped, and the 43 under 0.36 stay out. These counts are
+    the 2 + 10 and the 118 - 10 of the #1276 measurement, not a new run: the shares above are
+    rounded to two places, so a `t21_24_094xx` share just under 0.36 would still drop the six.
+    `TestOwnerWetSpots` now logs four places, and the `shore_kept` of the `farming spots` start
+    line is the check; `-spot-dry-share 0.35` opens them if it shows 6 fewer than 12.
   - **Dropped, no dry cell within 400 of the centre (65):** in 17 of them, none within 3000.
+    The sea floor stays out whatever the share.
 - **Walker**: `Planner.Swim` is the swim speed times `swimBreath`, 24 s: half the dwarf's 48 s,
   since the bot sees neither its Breath stat nor, with `AllowWater` off, a countdown. The bot's
   own dead reckoning swims the part of a move in water (`Water.Span`) at the swim speed in 3D,
