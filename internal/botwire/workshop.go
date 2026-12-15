@@ -7,13 +7,6 @@ import (
 	"github.com/fatal10110/acis_golang/shared/wire"
 )
 
-// The wire sizes of a workshop recipe book entry (recipe id, index) and of
-// an offered recipe (recipe id, a zero, cost).
-const (
-	workshopBookRowSize  = 2 * 4
-	workshopOfferRowSize = 3 * 4
-)
-
 // WorkshopRecipe is one recipe of the crafter's book in its workshop
 // manage window: the recipe id and its 1-based place on the book page.
 type WorkshopRecipe struct{ RecipeID, Index int32 }
@@ -86,56 +79,6 @@ func recipeShopMsgEvent(p gameserver.RecipeShopMsg) Event {
 
 func workshopOfferOf(m gameserver.ManufactureRecipe) WorkshopOffer {
 	return WorkshopOffer{RecipeID: m.RecipeID, Cost: m.Cost}
-}
-
-// readWorkshopOffers reads an int32 row count and the offered recipes:
-// recipe id, a zero, cost (serverpackets/privatestore.go
-// writeManufactureItems). The loop ends at the first short read.
-func readWorkshopOffers(r *wire.Reader) []WorkshopOffer {
-	n := int(r.ReadInt32())
-	offers := make([]WorkshopOffer, 0, capFor(r, n, workshopOfferRowSize))
-	for ; n > 0 && r.Err() == nil; n-- {
-		o := WorkshopOffer{RecipeID: r.ReadInt32()}
-		r.Skip(4)
-		o.Cost = r.ReadInt32()
-		offers = append(offers, o)
-	}
-	return offers
-}
-
-// decodeRecipeShopManageList: owner id, adena, the book page (0 dwarven,
-// 1 common), the book's recipes (id, 1-based index), then the offered
-// recipes (FrameRecipeShopManageList).
-func decodeRecipeShopManageList(r *wire.Reader) Event {
-	l := RecipeShopManageList{OwnerID: r.ReadInt32(), Adena: r.ReadInt32(), Dwarven: r.ReadInt32() == 0}
-	n := int(r.ReadInt32())
-	l.Book = make([]WorkshopRecipe, 0, capFor(r, n, workshopBookRowSize))
-	for ; n > 0 && r.Err() == nil; n-- {
-		l.Book = append(l.Book, WorkshopRecipe{RecipeID: r.ReadInt32(), Index: r.ReadInt32()})
-	}
-	l.Offered = readWorkshopOffers(r)
-	return l
-}
-
-// decodeRecipeShopSellList: crafter id, MP, max MP, the customer's adena,
-// then the offered recipes (FrameRecipeShopSellList).
-func decodeRecipeShopSellList(r *wire.Reader) Event {
-	l := RecipeShopSellList{CrafterID: r.ReadInt32(), MP: r.ReadInt32(), MaxMP: r.ReadInt32(), CustomerAdena: r.ReadInt32()}
-	l.Offered = readWorkshopOffers(r)
-	return l
-}
-
-// decodeRecipeShopItemInfo: crafter id, recipe id, MP, max MP and a -1
-// (FrameRecipeShopItemInfo).
-func decodeRecipeShopItemInfo(r *wire.Reader) Event {
-	info := RecipeShopItemInfo{CrafterID: r.ReadInt32(), RecipeID: r.ReadInt32(), MP: r.ReadInt32(), MaxMP: r.ReadInt32()}
-	r.Skip(4)
-	return info
-}
-
-// decodeRecipeShopMsg: owner id, title (frameStoreMessage).
-func decodeRecipeShopMsg(r *wire.Reader) Event {
-	return RecipeShopMsg{OwnerID: r.ReadInt32(), Title: r.ReadString()}
 }
 
 // The workshop senders go out through the connection's writer and its

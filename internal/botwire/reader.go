@@ -163,44 +163,8 @@ var eventDecoders = [256]func(*wire.Reader) Event{
 	opcode.GameServerAcquireSkillList:          decodeAcquireSkillList,
 	opcode.GameServerAcquireSkillInfo:          decodeAcquireSkillInfo,
 	opcode.GameServerAcquireSkillDone:          func(*wire.Reader) Event { return AcquireSkillDone{} },
-	opcode.GameServerBuyList:                   decodeBuyList,
-	opcode.GameServerSellList:                  decodeSellList,
-	opcode.GameServerMultiSellList:             decodeMultiSellList,
-	opcode.GameServerWarehouseDepositList:      decodeWarehouseDepositList,
-	opcode.GameServerWarehouseWithdrawList:     decodeWarehouseWithdrawList,
-	opcode.GameServerRecipeBookItemList:        decodeRecipeBookItemList,
-	opcode.GameServerRecipeItemMakeInfo:        decodeRecipeItemMakeInfo,
 	opcode.GameServerHennaEquipList:            decodeHennaEquipList,
 	opcode.GameServerHennaInfo:                 decodeHennaInfo,
-	opcode.GameServerChooseInventoryItem:       decodeChooseInventoryItem,
-	opcode.GameServerEnchantResult:             decodeEnchantResult,
-
-	opcode.GameServerPrivateStoreManageListSell: decodePrivateStoreManageListSell,
-	opcode.GameServerPrivateStoreListSell:       decodePrivateStoreListSell,
-	opcode.GameServerPrivateStoreMsgSell:        decodePrivateStoreMsgSell,
-	opcode.GameServerPrivateStoreManageListBuy:  decodePrivateStoreManageListBuy,
-	opcode.GameServerPrivateStoreListBuy:        decodePrivateStoreListBuy,
-	opcode.GameServerPrivateStoreMsgBuy:         decodePrivateStoreMsgBuy,
-	opcode.GameServerRecipeShopManageList:       decodeRecipeShopManageList,
-	opcode.GameServerRecipeShopSellList:         decodeRecipeShopSellList,
-	opcode.GameServerRecipeShopItemInfo:         decodeRecipeShopItemInfo,
-	opcode.GameServerRecipeShopMsg:              decodeRecipeShopMsg,
-
-	opcode.GameServerItemList:        decodeItemList,
-	opcode.GameServerInventoryUpdate: decodeInventoryUpdate,
-
-	opcode.GameServerSpawnItem: decodeSpawnItem,
-	opcode.GameServerDropItem:  decodeDropItem,
-	opcode.GameServerGetItem:   decodeGetItem,
-
-	opcode.GameServerSendTradeRequest:  func(r *wire.Reader) Event { return SendTradeRequest{SenderID: r.ReadInt32()} },
-	opcode.GameServerTradeStart:        decodeTradeStart,
-	opcode.GameServerTradeOwnAdd:       decodeTradeOwnAdd,
-	opcode.GameServerTradeOtherAdd:     decodeTradeOtherAdd,
-	opcode.GameServerTradeItemUpdate:   decodeTradeItemUpdate,
-	opcode.GameServerTradePressOwnOk:   func(*wire.Reader) Event { return TradePressOwnOk{} },
-	opcode.GameServerTradePressOtherOk: func(*wire.Reader) Event { return TradePressOtherOk{} },
-	opcode.GameServerSendTradeDone:     func(r *wire.Reader) Event { return SendTradeDone{Success: r.ReadInt32() == 1} },
 
 	opcode.GameServerPetStatusShow:       func(r *wire.Reader) Event { return PetStatusShow{SummonType: r.ReadInt32()} },
 	opcode.GameServerPetInfo:             decodePetInfo,
@@ -217,7 +181,6 @@ var eventDecoders = [256]func(*wire.Reader) Event{
 // extEventDecoders holds a decoder per extended (0xfe) sub-opcode the brain
 // consumes, like eventDecoders; every other extended frame is dropped.
 var extEventDecoders = map[uint16]func(*wire.Reader) Event{
-	opcode.GameServerExAutoSoulShot:     decodeExAutoSoulShot,
 	opcode.GameServerExClosePartyRoom:   func(*wire.Reader) Event { return ExClosePartyRoom{} },
 	opcode.GameServerExAskJoinPartyRoom: func(r *wire.Reader) Event { return ExAskJoinPartyRoom{Requester: r.ReadString()} },
 
@@ -236,8 +199,6 @@ var extEventDecoders = map[uint16]func(*wire.Reader) Event{
 	opcode.GameServerExOlympiadUserInfo: decodeExOlympiadUserInfo,
 	opcode.GameServerExOlympiadMode:     func(r *wire.Reader) Event { return ExOlympiadMode{Mode: r.ReadUint8()} },
 	opcode.GameServerExOlympiadMatchEnd: func(*wire.Reader) Event { return ExOlympiadMatchEnd{} },
-
-	opcode.GameServerExStorageMaxCount: decodeExStorageMaxCount,
 }
 
 // DecodeEvent decodes a non-empty frame; ok is false for an opcode, or an

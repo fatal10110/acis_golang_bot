@@ -3,7 +3,6 @@ package botwire
 import (
 	gameclient "github.com/fatal10110/acis_golang/shared/network/clientpackets"
 	gameserver "github.com/fatal10110/acis_golang/shared/network/serverpackets"
-	"github.com/fatal10110/acis_golang/shared/wire"
 )
 
 // GroundItem is an item lying on the ground.
@@ -46,35 +45,6 @@ func dropItemEvent(p gameserver.DropItem) Event {
 
 func getItemEvent(p gameserver.GetItem) Event {
 	return GetItem{PickerID: p.PickerID, ObjectID: p.ObjectID, Pos: point(p.At)}
-}
-
-// readGroundItem reads the ground item rows of SpawnItem and DropItem:
-// object id, template id, position, stackable flag and count.
-func readGroundItem(r *wire.Reader) GroundItem {
-	return GroundItem{ObjectID: r.ReadInt32(), TemplateID: r.ReadInt32(), Pos: readPoint(r), Stackable: r.ReadInt32() != 0, Count: r.ReadInt32()}
-}
-
-// decodeSpawnItem: the ground item, then a constant 0
-// (serverpackets/grounditems.go FrameSpawnItem).
-func decodeSpawnItem(r *wire.Reader) Event {
-	e := SpawnItem{Item: readGroundItem(r)}
-	r.ReadInt32()
-	return e
-}
-
-// decodeDropItem: the dropper, the ground item, then a constant 1
-// (serverpackets/grounditems.go FrameDropItem).
-func decodeDropItem(r *wire.Reader) Event {
-	e := DropItem{DropperID: r.ReadInt32()}
-	e.Item = readGroundItem(r)
-	r.ReadInt32()
-	return e
-}
-
-// decodeGetItem: picker, ground item, position
-// (serverpackets/grounditems.go FrameGetItem).
-func decodeGetItem(r *wire.Reader) Event {
-	return GetItem{PickerID: r.ReadInt32(), ObjectID: r.ReadInt32(), Pos: readPoint(r)}
 }
 
 // EncodeRequestDropItem drops count of carried item objectID at p, which

@@ -107,52 +107,6 @@ func tradeItemOf(it gameserver.TradeItem) TradeItem {
 	}
 }
 
-// readTradeItem reads a trade item row: category, object id, template id,
-// count, subcategory, custom type 1, body slot, enchant, custom type 2 and
-// a zero (writeTradeItem).
-func readTradeItem(r *wire.Reader) TradeItem {
-	it := TradeItem{
-		Category: r.ReadUint16(), ObjectID: r.ReadInt32(), TemplateID: r.ReadInt32(),
-		Count: r.ReadInt32(), SubCategory: r.ReadUint16(), CustomType1: r.ReadUint16(),
-		BodySlot: r.ReadInt32(), Enchant: r.ReadUint16(), CustomType2: r.ReadUint16(),
-	}
-	r.Skip(2)
-	return it
-}
-
-// decodeTradeStart: partner id, row count as uint16, then the rows. The
-// count comes off the wire, so the loop ends at the first short read.
-func decodeTradeStart(r *wire.Reader) Event {
-	e := TradeStart{PartnerID: r.ReadInt32()}
-	for n := r.ReadUint16(); n > 0 && r.Err() == nil; n-- {
-		e.Items = append(e.Items, readTradeItem(r))
-	}
-	return e
-}
-
-// decodeTradeOwnAdd and decodeTradeOtherAdd: a row count, always 1
-// (frameTradeAdd), then the row.
-func decodeTradeOwnAdd(r *wire.Reader) Event {
-	r.Skip(2)
-	return TradeOwnAdd{Item: readTradeItem(r)}
-}
-
-func decodeTradeOtherAdd(r *wire.Reader) Event {
-	r.Skip(2)
-	return TradeOtherAdd{Item: readTradeItem(r)}
-}
-
-// decodeTradeItemUpdate: row count as uint16, then per row its mode as
-// uint16 and the row (FrameTradeUpdate, writeTradeItemUpdate). The loop
-// ends at the first short read.
-func decodeTradeItemUpdate(r *wire.Reader) Event {
-	var e TradeItemUpdate
-	for n := r.ReadUint16(); n > 0 && r.Err() == nil; n-- {
-		e.Items = append(e.Items, TradeAvail{Mode: r.ReadUint16(), Item: readTradeItem(r)})
-	}
-	return e
-}
-
 // EncodeTradeRequest asks the player objectID to trade with the bot.
 func EncodeTradeRequest(objectID int32) []byte {
 	return clientFrame(gameclient.EncodeTradeRequest, gameclient.TradeRequest{ObjectID: objectID})
