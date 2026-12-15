@@ -3,6 +3,7 @@ package botwire
 import (
 	gameclient "github.com/fatal10110/acis_golang/shared/network/clientpackets"
 	gameserver "github.com/fatal10110/acis_golang/shared/network/serverpackets"
+	"github.com/fatal10110/acis_golang/shared/network/wireconst"
 )
 
 // ChooseInventoryItem asks the client to pick the item to enchant with the
@@ -19,11 +20,11 @@ type EnchantCode int32
 
 // EnchantResult codes.
 const (
-	EnchantSuccess            EnchantCode = 0
-	EnchantBrokenWithCrystals EnchantCode = 1
-	EnchantCancelled          EnchantCode = 2
-	EnchantUnsuccess          EnchantCode = 3
-	EnchantBrokenNoCrystals   EnchantCode = 4
+	EnchantSuccess            EnchantCode = EnchantCode(wireconst.EnchantResultSuccess)
+	EnchantBrokenWithCrystals EnchantCode = EnchantCode(wireconst.EnchantResultBrokenWithCrystals)
+	EnchantCancelled          EnchantCode = EnchantCode(wireconst.EnchantResultCancelled)
+	EnchantUnsuccess          EnchantCode = EnchantCode(wireconst.EnchantResultUnsuccess)
+	EnchantBrokenNoCrystals   EnchantCode = EnchantCode(wireconst.EnchantResultBrokenNoCrystals)
 )
 
 func (ChooseInventoryItem) IsEvent() {}

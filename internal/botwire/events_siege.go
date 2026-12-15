@@ -1,5 +1,9 @@
 package botwire
 
+import (
+	"github.com/fatal10110/acis_golang/shared/network/wireconst"
+)
+
 // The siege packets the bot reads (serverpackets/siege.go, userinfo.go;
 // docs/pvp/siege.md).
 
@@ -7,9 +11,9 @@ package botwire
 // clan leader's, then a siege attacker's and a siege defender's. The
 // attacker's bits hold the defender's.
 const (
-	UserRelationLeader        int32 = 0x40
-	UserRelationSiegeAttacker int32 = 0x180
-	UserRelationSiegeDefender int32 = 0x80
+	UserRelationLeader        int32 = wireconst.UserInfoRelationClanLeader
+	UserRelationSiegeAttacker int32 = wireconst.UserInfoRelationSiegeAttacker
+	UserRelationSiegeDefender int32 = wireconst.UserInfoRelationSiegeDefender
 )
 
 // SiegeSide is a character's siege state: none, or the side it fights on.
@@ -50,9 +54,9 @@ type SiegeClan struct {
 
 // The defender list's side codes (serverpackets/siege.go).
 const (
-	SiegeDefenderOwner    int32 = 1
-	SiegeDefenderPending  int32 = 2
-	SiegeDefenderApproved int32 = 3
+	SiegeDefenderOwner    int32 = wireconst.SiegeDefenderOwner
+	SiegeDefenderPending  int32 = wireconst.SiegeDefenderPending
+	SiegeDefenderApproved int32 = wireconst.SiegeDefenderApproved
 )
 
 // SiegeAttackerList answers RequestSiegeAttackerList: the attacking clans

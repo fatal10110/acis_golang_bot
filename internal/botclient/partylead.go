@@ -8,17 +8,18 @@ import (
 	"strings"
 	"time"
 
+	"github.com/fatal10110/acis_golang/shared/network/wireconst"
 	"github.com/fatal10110/acis_golang_bot/internal/botwire"
 )
 
 // The loot rules of a party (party/party.go on the server): finders
 // keepers, random, random with spoil, by turn, by turn with spoil.
 const (
-	lootFindersKeepers int32 = iota
-	lootRandom
-	lootRandomSpoil
-	lootByTurn
-	lootByTurnSpoil
+	lootFindersKeepers = int32(wireconst.LootFindersKeepers)
+	lootRandom         = int32(wireconst.LootRandom)
+	lootRandomSpoil    = int32(wireconst.LootRandomIncludingSpoil)
+	lootByTurn         = int32(wireconst.LootByTurn)
+	lootByTurnSpoil    = int32(wireconst.LootByTurnIncludingSpoil)
 )
 
 // partyLoot is the loot rule every invitation of a lead bot carries (D27),

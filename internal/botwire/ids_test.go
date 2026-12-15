@@ -10,10 +10,5 @@ const (
 	skillShield         int32 = 1040 // trainer.go
 	skillMight          int32 = 1068 // trainer.go
 
-	msgInvitedToClan          = 67   // clan.go: S1HasInvitedYouToJoinTheClanS2
-	msgDeathPenaltyLevelAdded = 1916 // deathpenalty.go
-
-	chatClan          int32  = 4 // craftorder.go: the Say2 channel of clan chat
-	acquireSkillUsual int32  = 0 // trainer.go: the class trainer's skill list
 	clanWarehouseType uint16 = 2 // warehouse.go: a clan warehouse list
 )

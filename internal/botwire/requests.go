@@ -2,6 +2,7 @@ package botwire
 
 import (
 	gameclient "github.com/fatal10110/acis_golang/shared/network/clientpackets"
+	"github.com/fatal10110/acis_golang/shared/network/wireconst"
 )
 
 // Values the in-world client packets carry (the server's
@@ -26,9 +27,9 @@ const (
 	ActionCommonManufacture  int32 = 51
 	// ChatAll is the Say2 channel heard around the speaker; ChatShout and
 	// ChatTrade the ones the server delivers to the players of a region.
-	ChatAll   int32 = 0
-	ChatShout int32 = 1
-	ChatTrade int32 = 8
+	ChatAll   int32 = wireconst.SayTypeAll
+	ChatShout int32 = wireconst.SayTypeShout
+	ChatTrade int32 = wireconst.SayTypeTrade
 	// MoveByMouse is the MoveBackwardToLocation movement field of a click.
 	MoveByMouse int32 = 1
 	// RestartVillage is the RequestRestartPoint type of the nearest town
@@ -110,4 +111,4 @@ func EncodeSay2Tell(target, text string) []byte {
 // server answers a whisper with CreatureSay of that type to its target
 // and an echo to the speaker, named "->" and the target's name
 // (chat.go chatTell).
-const ChatTell int32 = 2
+const ChatTell int32 = wireconst.SayTypeTell

@@ -3,7 +3,6 @@ package botwire
 import (
 	gameclient "github.com/fatal10110/acis_golang/shared/network/clientpackets"
 	gameserver "github.com/fatal10110/acis_golang/shared/network/serverpackets"
-	"github.com/fatal10110/acis_golang/shared/wire"
 )
 
 // ExOpenMPCC opens the command channel window: the bot's party joined a
@@ -61,36 +60,6 @@ func (ExMPCCPartyInfoUpdate) IsEvent() {}
 func (ExMPCCShowPartyMemberInfo) IsEvent() {}
 
 func (ExMultiPartyCommandChannelInfo) IsEvent() {}
-
-// decodeExMPCCPartyInfoUpdate: leader name, leader id, member count, then 1
-// for an added party, 0 for a removed one (FrameExMPCCPartyInfoUpdate).
-func decodeExMPCCPartyInfoUpdate(r *wire.Reader) Event {
-	return ExMPCCPartyInfoUpdate{LeaderName: r.ReadString(), LeaderID: r.ReadInt32(), Count: r.ReadInt32(), Added: r.ReadInt32() != 0}
-}
-
-// decodeExMPCCShowPartyMemberInfo: the row count, then per row name, object
-// id and class id (FrameExMPCCShowPartyMemberInfo). The count comes off the
-// wire, so the loop ends at the first short read.
-func decodeExMPCCShowPartyMemberInfo(r *wire.Reader) Event {
-	var e ExMPCCShowPartyMemberInfo
-	for n := r.ReadInt32(); n > 0 && r.Err() == nil; n-- {
-		e.Members = append(e.Members, ChannelMember{Name: r.ReadString(), ObjectID: r.ReadInt32(), ClassID: r.ReadInt32()})
-	}
-	return e
-}
-
-// decodeExMultiPartyCommandChannelInfo: leader name, a loot field always 0,
-// the member count, the party count, then per party leader name, leader id
-// and member count (FrameExMultiPartyCommandChannelInfo).
-func decodeExMultiPartyCommandChannelInfo(r *wire.Reader) Event {
-	e := ExMultiPartyCommandChannelInfo{LeaderName: r.ReadString()}
-	r.Skip(4)
-	e.Count = r.ReadInt32()
-	for n := r.ReadInt32(); n > 0 && r.Err() == nil; n-- {
-		e.Parties = append(e.Parties, ChannelPartyRow{LeaderName: r.ReadString(), LeaderID: r.ReadInt32(), Count: r.ReadInt32()})
-	}
-	return e
-}
 
 // EncodeRequestExMPCCShowPartyMembersInfo asks for the members of the
 // party the player leaderID is in; the server answers nothing for a player

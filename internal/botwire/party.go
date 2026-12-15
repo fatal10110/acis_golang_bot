@@ -85,60 +85,6 @@ func (PartySmallWindowUpdate) IsEvent() {}
 
 func (PartyMemberPosition) IsEvent() {}
 
-// decodeAskJoinParty: requester name, loot rule (serverpackets/party.go).
-func decodeAskJoinParty(r *wire.Reader) Event {
-	return AskJoinParty{Requester: r.ReadString(), Loot: r.ReadInt32()}
-}
-
-// readPartyMember reads the vitals row: object id, name, CP, max CP, HP,
-// max HP, MP, max MP, level, class id (writePartyMemberVitals).
-func readPartyMember(r *wire.Reader) PartyMember {
-	return PartyMember{
-		ObjectID: r.ReadInt32(), Name: r.ReadString(),
-		CP: r.ReadInt32(), MaxCP: r.ReadInt32(),
-		HP: r.ReadInt32(), MaxHP: r.ReadInt32(),
-		MP: r.ReadInt32(), MaxMP: r.ReadInt32(),
-		Level: r.ReadInt32(), ClassID: r.ReadInt32(),
-	}
-}
-
-// decodePartySmallWindowAll: leader id, loot rule, member count, then per
-// member its vitals row, a zero and its race, both dropped. The count comes
-// off the wire, so the loop ends at the first short read.
-func decodePartySmallWindowAll(r *wire.Reader) Event {
-	e := PartySmallWindowAll{LeaderID: r.ReadInt32(), Loot: r.ReadInt32()}
-	for n := r.ReadInt32(); n > 0 && r.Err() == nil; n-- {
-		m := readPartyMember(r)
-		r.Skip(2 * 4)
-		e.Members = append(e.Members, m)
-	}
-	return e
-}
-
-// decodePartySmallWindowAdd: leader id, loot rule, the vitals row, then two
-// zeros.
-func decodePartySmallWindowAdd(r *wire.Reader) Event {
-	e := PartySmallWindowAdd{LeaderID: r.ReadInt32(), Loot: r.ReadInt32(), Member: readPartyMember(r)}
-	r.Skip(2 * 4)
-	return e
-}
-
-// decodePartySmallWindowDelete: object id, name.
-func decodePartySmallWindowDelete(r *wire.Reader) Event {
-	return PartySmallWindowDelete{ObjectID: r.ReadInt32(), Name: r.ReadString()}
-}
-
-// decodePartyMemberPosition: member count, then per member object id and
-// position. The count comes off the wire, so the loop ends at the first
-// short read.
-func decodePartyMemberPosition(r *wire.Reader) Event {
-	var e PartyMemberPosition
-	for n := r.ReadInt32(); n > 0 && r.Err() == nil; n-- {
-		e.Members = append(e.Members, PartyMemberAt{ObjectID: r.ReadInt32(), Pos: readPoint(r)})
-	}
-	return e
-}
-
 // EncodeRequestOustPartyMember expels the member named name from the
 // party the bot leads; the server ignores it from anyone else or for a
 // name no member has (network/party.go requestOustPartyMember).

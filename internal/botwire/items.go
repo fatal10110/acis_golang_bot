@@ -3,6 +3,7 @@ package botwire
 import (
 	gameclient "github.com/fatal10110/acis_golang/shared/network/clientpackets"
 	gameserver "github.com/fatal10110/acis_golang/shared/network/serverpackets"
+	"github.com/fatal10110/acis_golang/shared/network/wireconst"
 	"github.com/fatal10110/acis_golang/shared/opcode"
 	"github.com/fatal10110/acis_golang/shared/wire"
 )
@@ -42,9 +43,9 @@ type ItemState uint16
 
 // InventoryUpdate states; 0 is the client's "unchanged" and is never sent.
 const (
-	ItemAdded    ItemState = 1
-	ItemModified ItemState = 2
-	ItemRemoved  ItemState = 3
+	ItemAdded    ItemState = wireconst.InventoryUpdateAdded
+	ItemModified ItemState = wireconst.InventoryUpdateModified
+	ItemRemoved  ItemState = wireconst.InventoryUpdateRemoved
 )
 
 // ItemChange is one entry of an InventoryUpdate: the item as it is after
