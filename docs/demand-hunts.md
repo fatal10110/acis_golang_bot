@@ -583,10 +583,14 @@ A demand party seats no stranded bot (its spot pick found nothing in reach and n
 adena pays) and no bot its preset calls back (`PartyCall`, a town spell among them), and forms
 only where the order's worth an hour beats the members' `EarnHour`. So the party scenario's
 Scavenger farms a lower spot 24,000 from the nearest Turek maker (level 14 monsters, no wanted
-item's source: adena alone), its reach short of the Turek spots, and the Cleric has no spot
-registry (no earnings, never stranded). A spot of the Scavenger's own level near the Turek (the
-Sobbing and Babbling Winds, 26-27) fits a level 27 Scavenger with a Saber and no armor by no
-pack model, and with the model off it died there before its party formed.
+item's source: adena alone), and the Cleric has no spot registry (no earnings, never stranded).
+Its spot reach (30,000) is past the nearest Turek spots: the organizer forms a party only for a
+spot its leader reports it can walk to (`OrderKill.Spots`, #1174), and the leader claims the
+spot only within that reach. The Scavenger wears a Brigandine Tunic over its Saber: with the
+starter shirt and pants alone the kill model has a level 27 Scavenger die before it kills a
+Turek (kill 38 s, die 25-32 s), so it reports no kill time against the order. A spot of the
+Scavenger's own level near the Turek (the Sobbing and Babbling Winds, 26-27) fits it by no pack
+model, and with the model off it died there before its party formed.
 
 The scroll scenario found that a bot in town past `storeTownRadius` of the gatekeepers stood in
 no board town: its Scroll of Escape landed on a Gludin restart point 3,100 from them, and the
