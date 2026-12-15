@@ -53,7 +53,7 @@ func killAttack(st Step, sk datapack.Skill) (charmodel.Attack, bool) {
 	if sustainStep(st) || st.Undead || sk.Power <= 0 || !slices.Contains(damageSkillTypes, sk.Type) {
 		return charmodel.Attack{}, false
 	}
-	a := charmodel.Attack{Magic: slices.Contains(magicSkillTypes, sk.Type), Power: sk.Power, HitTime: sk.HitTime, CoolTime: sk.CoolTime, Reuse: sk.ReuseDelay, MPCost: float64(sk.MPInitialConsume + sk.MPConsume)}
+	a := charmodel.Attack{Magic: slices.Contains(magicSkillTypes, sk.Type), Power: sk.Power, MPCost: float64(sk.MPInitialConsume + sk.MPConsume)}.Timed(sk)
 	if !a.Magic {
 		a.Blow, a.CritRate = sk.Type == "BLOW", float64(sk.BaseCritRate)
 		if a.Blow {

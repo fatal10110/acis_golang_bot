@@ -4,8 +4,10 @@ import (
 	"math"
 	"time"
 
+	modelskill "github.com/fatal10110/acis_golang/shared/model/skill"
 	"github.com/fatal10110/acis_golang/shared/skill/formulas"
 	"github.com/fatal10110/acis_golang/shared/skill/statbonus"
+	"github.com/fatal10110/acis_golang_bot/internal/datapack"
 )
 
 // Shot is the shot an attack is charged with.
@@ -32,6 +34,9 @@ type Attack struct {
 	// HitTime, CoolTime and Reuse are the skill's base hit time, cool time
 	// and reuse delay, before the attack or cast speed scales them.
 	HitTime, CoolTime, Reuse time.Duration
+	// StaticHitTime keeps the hit and cool time as they are, StaticReuse
+	// the reuse: no speed, spiritshot or reuse rate scales them.
+	StaticHitTime, StaticReuse bool
 	// MPCost is the MP one cast takes.
 	MPCost float64
 	Shot   Shot
@@ -43,6 +48,17 @@ type Attack struct {
 	// (PDAM or BLOW) baseCritRate, the base of the critical STR scales
 	// (SkillCritRate). Both are 0 or less for none.
 	LandRate, CritRate float64
+}
+
+// Timed is a with s's base cast timing and its static flags. A fusion
+// channel or a timed signet keeps all of it unscaled whatever the flags
+// (cast/controller.go FusionTimeline).
+func (a Attack) Timed(s datapack.Skill) Attack {
+	typ := modelskill.SkillType(typeKey(s.Type))
+	fusion := typ == modelskill.SkillTypeFusion || typ == modelskill.SkillTypeSignetCastTime
+	a.HitTime, a.CoolTime, a.Reuse = s.HitTime, s.CoolTime, s.ReuseDelay
+	a.StaticHitTime, a.StaticReuse = s.StaticHitTime || fusion, s.StaticReuse || fusion
+	return a
 }
 
 // never is the time a fight that deals no damage takes.
@@ -143,10 +159,13 @@ func swingInterval(p Profile) time.Duration {
 }
 
 // castPeriod is the time between two casts of a: its cast time (castTime)
-// and its reuse scaled by the speed that times it (formulas.SkillReuse, with
-// no reuse-rate modifier), whichever is longer.
+// and its reuse, scaled by the speed that times it unless it is static
+// (formulas.SkillReuse, with no reuse-rate modifier), whichever is longer.
 func castPeriod(p Profile, a Attack) time.Duration {
-	reuse := formulas.SkillReuse(int(a.Reuse.Milliseconds()), 1, whole(castSpeed(p, a)))
+	reuse := int(a.Reuse.Milliseconds())
+	if !a.StaticReuse {
+		reuse = formulas.SkillReuse(reuse, 1, whole(castSpeed(p, a)))
+	}
 	return max(castTime(p, a), time.Duration(reuse)*time.Millisecond)
 }
 
@@ -156,11 +175,15 @@ func castPeriod(p Profile, a Attack) time.Duration {
 const launchSplitMin = 410
 
 // castTime is how long one cast of a keeps p in it (formulas.CastTime; a
-// spiritshot is what charges a magic cast): the hit time, and after a hit
-// time over launchSplitMin the cool time.
+// spiritshot is what charges a magic cast; a static hit and cool time stay
+// as they are): the hit time, and after a hit time over launchSplitMin the
+// cool time.
 func castTime(p Profile, a Attack) time.Duration {
-	speed := whole(castSpeed(p, a))
-	hit, cool := formulas.CastTime(a.Magic, a.Shot != NoShot, speed, speed, int(a.HitTime.Milliseconds()), int(a.CoolTime.Milliseconds()))
+	hit, cool := int(a.HitTime.Milliseconds()), int(a.CoolTime.Milliseconds())
+	if !a.StaticHitTime {
+		speed := whole(castSpeed(p, a))
+		hit, cool = formulas.CastTime(a.Magic, a.Shot != NoShot, speed, speed, hit, cool)
+	}
 	if hit > launchSplitMin {
 		hit += cool
 	}

@@ -48,7 +48,10 @@ type Role struct {
 	// (castTime), which HealCoolTime lengthens.
 	HealPower, HealMP                    float64
 	HealHitTime, HealCoolTime, HealReuse time.Duration
-	HealMAtk                             bool
+	// HealStaticHitTime and HealStaticReuse are the heal's static flags
+	// (Attack.StaticHitTime, Attack.StaticReuse).
+	HealStaticHitTime, HealStaticReuse bool
+	HealMAtk                           bool
 	// HealSps is the healSps entry of a HealMAtk heal, which a charged
 	// cast adds; the zero value adds nothing, as for a heal no entry
 	// applies to.
@@ -75,7 +78,10 @@ func Value(p Profile, role Role, target Profile) float64 {
 			return 0
 		}
 		casts, heal := p.MaxMP/role.HealMP, supportHeal(p, role)
-		each := castPeriod(p, Attack{Magic: true, HitTime: role.HealHitTime, CoolTime: role.HealCoolTime, Reuse: role.HealReuse, Shot: role.Attack.Shot})
+		each := castPeriod(p, Attack{
+			Magic: true, HitTime: role.HealHitTime, CoolTime: role.HealCoolTime, Reuse: role.HealReuse,
+			StaticHitTime: role.HealStaticHitTime, StaticReuse: role.HealStaticReuse, Shot: role.Attack.Shot,
+		})
 		cycle := casts*float64(each) + float64(role.RestTime)
 		if cycle <= 0 {
 			return 0

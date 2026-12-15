@@ -157,7 +157,11 @@ func grantedLevel(cl datapack.Class, id int32, level int) int {
 // mpConsume as the server charges them (cast/controller.go CanCast); not ok
 // for any other skill or one that costs no MP.
 func healOf(sk datapack.Skill) (charmodel.Heal, bool) {
-	h := charmodel.Heal{HitTime: sk.HitTime, CoolTime: sk.CoolTime, Reuse: sk.ReuseDelay, MPCost: float64(sk.MPInitialConsume + sk.MPConsume)}
+	t := charmodel.Attack{}.Timed(sk)
+	h := charmodel.Heal{
+		HitTime: t.HitTime, CoolTime: t.CoolTime, Reuse: t.Reuse, StaticHitTime: t.StaticHitTime, StaticReuse: t.StaticReuse,
+		MPCost: float64(sk.MPInitialConsume + sk.MPConsume),
+	}
 	switch sk.Type {
 	case "HEAL":
 		h.Power, h.MAtk = sk.Power, true
