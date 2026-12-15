@@ -3,6 +3,8 @@ package botclient
 import (
 	"testing"
 	"time"
+
+	"github.com/fatal10110/acis_golang_bot/internal/datapack"
 )
 
 // TestSwingTimeByWeapon checks swingTime against hand-worked values of the
@@ -29,6 +31,29 @@ func TestSwingTimeByWeapon(t *testing.T) {
 				if got := swingTime(tc.speed, kind); got != want {
 					t.Errorf("swingTime(%d, %d) = %v, want %v", tc.speed, kind, got, want)
 				}
+			}
+		})
+	}
+}
+
+// TestSwingKindOf checks which weapon templates swing how (DoAttack's switch
+// on the weapon's type). A bow differs from a single hit by 1 ms at most, so
+// no spec of the brain can tell the two apart.
+func TestSwingKindOf(t *testing.T) {
+	tests := []struct {
+		kind, part string
+		want       swingKind
+	}{
+		{"SWORD", "rhand", swingSingle},
+		{"POLE", "lrhand", swingSingle},
+		{"DUAL", "lrhand", swingDual},
+		{"DUALFIST", "lrhand", swingDual},
+		{"BOW", "lrhand", swingBow},
+	}
+	for _, tc := range tests {
+		t.Run(tc.kind, func(t *testing.T) {
+			if got := swingKindOf(datapack.Item{Type: "Weapon", BodyPart: tc.part, Kind: tc.kind}); got != tc.want {
+				t.Errorf("swingKindOf(%s) = %d, want %d", tc.kind, got, tc.want)
 			}
 		})
 	}
