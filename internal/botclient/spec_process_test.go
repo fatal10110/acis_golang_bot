@@ -645,7 +645,8 @@ func TestSpecTrainerGiveUpRecord(t *testing.T) {
 
 	r := l.record("trainer: giving up until the next level")
 	// level is the bot's: it takes the key of slog's own level.
-	want := strings.Fields("after level sp why")
+	// Every trainer it tried is shunned by now, so the line names none.
+	want := strings.Fields("after class level sp why x y z")
 	if got := processKeys(r); !slices.Equal(got, want) {
 		t.Fatalf("give-up record keys %q, want %q", got, want)
 	}

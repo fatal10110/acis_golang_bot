@@ -217,10 +217,62 @@ func (b *Brain) giveUpTrain(now time.Time) {
 		why, step = "the trainer's skill list or answers never came", t.step.errandStep()
 	}
 	b.giveUp(errandTrainer, step, reasonTimeout, now)
-	b.log.Info("trainer: giving up until the next level", "level", s.Level, "sp", s.SP,
-		"after", now.Sub(t.since).Round(time.Second), "why", why)
+	b.log.Info("trainer: giving up until the next level", append([]any{
+		"level", s.Level, "sp", s.SP,
+		"after", now.Sub(t.since).Round(time.Second), "why", why,
+	}, b.trainWhere(now)...)...)
 	t.doneLevel, t.needSP, t.since = s.Level, 0, time.Time{}
 	t.reset()
+}
+
+// giveUpTry records that one try of the errand stopped at step, and why,
+// before the try is dropped: the errand's give-up line and counter, and a
+// line with the trainer and the place (trainWhere), which that line lacks
+// (#1051).
+func (b *Brain) giveUpTry(step errandStep, why giveUpReason, now time.Time) {
+	s := &b.world.Self
+	b.giveUp(errandTrainer, step, why, now)
+	b.log.Info("trainer: try failed", append([]any{
+		"step", step.String(), "reason", why.String(),
+		"char_level", s.Level, "sp", s.SP,
+	}, b.trainWhere(now)...)...)
+}
+
+// trainWhere are the log attributes of where the trainer errand stands at
+// now: the bot's class and position and, while a trainer is pursued, its
+// template (npc) and where it stands (npc_x, npc_y, npc_z: its spawn on the
+// walk there, else where it stood when the visit picked it), the point the
+// bot walks to for it (aim_x, aim_y, aim_z), the clicks spent on it in
+// sight, and the walker's reason (walk) when the walk there ended
+// unreachable.
+func (b *Brain) trainWhere(now time.Time) []any {
+	t, s := &b.train, &b.world.Self
+	from := s.Position(now)
+	attrs := []any{"class", s.ClassID, "x", from.X, "y", from.Y, "z", from.Z}
+	v := t.walk
+	if t.npc != 0 {
+		v = t.v
+		attrs = append(attrs, "clicks", v.clicks)
+	}
+	if !v.active() {
+		return attrs
+	}
+	attrs = append(attrs, "npc", v.npcID, "npc_x", v.at.X, "npc_y", v.at.Y, "npc_z", v.at.Z)
+	// The stand point once the trainer is in sight, else the walk's aim.
+	aim := v.stand
+	if aim == (Point{}) {
+		aim = v.walkAt
+	}
+	if aim == (Point{}) {
+		return attrs
+	}
+	attrs = append(attrs, "aim_x", aim.X, "aim_y", aim.Y, "aim_z", aim.Z)
+	// The walker serves every rule: its reason is the errand's only while it
+	// still holds the errand's destination.
+	if why := b.walk.failed(); why != "" && horizontal2(b.walk.dest, aim) <= walkSameDest*walkSameDest {
+		attrs = append(attrs, "walk", why)
+	}
+	return attrs
 }
 
 // trainHeld reports whether the bot's party needs it elsewhere, so it holds
@@ -354,7 +406,7 @@ func (b *Brain) ruleTrain(now time.Time) (Action, bool) {
 	// line first, then the clicks, bounded by visitClicks.
 	a, ok := b.approach(&t.v, now)
 	if !ok {
-		b.giveUp(errandTrainer, stepTalk, t.v.why, now)
+		b.giveUpTry(stepTalk, t.v.why, now)
 		t.shun(now)
 		return Action{}, false
 	}
@@ -442,7 +494,7 @@ func (b *Brain) trainerLeg(now time.Time) (Action, bool) {
 	if a, ok := b.walkTo(&t.walk, now); ok {
 		return a, true
 	}
-	b.giveUp(errandTrainer, stepWalk, t.walk.why, now)
+	b.giveUpTry(stepWalk, t.walk.why, now)
 	t.walkShunned.set(t.walk.npcID, now.Add(visitShunFor))
 	t.walk = npcVisit{}
 	return Action{}, false
@@ -487,7 +539,7 @@ func (b *Brain) trainEvent(ev Event, now time.Time) {
 		if !b.world.Dialog.Has(skillListBypass(t.npc)) {
 			// A page with no skill list link: the trainer does not teach
 			// the bot's class (its no-skills page).
-			b.giveUp(errandTrainer, stepPage, reasonNoLink, now)
+			b.giveUpTry(stepPage, reasonNoLink, now)
 			t.shun(now)
 			return
 		}
