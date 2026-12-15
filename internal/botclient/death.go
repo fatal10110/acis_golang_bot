@@ -64,8 +64,9 @@ type RecoverPolicy struct {
 	// false declines it.
 	AcceptResurrection bool
 	// ResurrectWait is how long a dead bot in a party waits for a
-	// resurrection before its death policy (Persona.Death) runs; 0 waits
-	// none.
+	// resurrection before its death policy (Persona.Death) runs, while a
+	// member of its party lives who could raise it; 0 waits none. With no
+	// member alive the bot does not wait (restartReason).
 	ResurrectWait time.Duration
 	// SitByLeader has the bot sit by the body of the leader it follows
 	// while the leader lies dead in sight, and stand once it revives.
@@ -96,7 +97,8 @@ type RecoverPolicy struct {
 }
 
 // defaultRecoverPolicy is the support persona's (docs/plan.md, personas):
-// a party member waits two minutes for a resurrection, a bot whose leader
+// a party member waits five minutes for a resurrection (a raiser out of
+// combat may walk back to it first, ruleRaise), a bot whose leader
 // is gone waits five minutes before it gives up on it, a member of a bot
 // party out of it waits six (the organizer's LeaderGone plus two of its
 // ticks) for its leader's invitation, and a death penalty is lifted with
@@ -104,7 +106,7 @@ type RecoverPolicy struct {
 func defaultRecoverPolicy() RecoverPolicy {
 	return RecoverPolicy{
 		AcceptResurrection: true,
-		ResurrectWait:      2 * time.Minute,
+		ResurrectWait:      5 * time.Minute,
 		SitByLeader:        true,
 		LeaderWait:         5 * time.Minute,
 		Whisper:            "where did you go?",
@@ -112,6 +114,71 @@ func defaultRecoverPolicy() RecoverPolicy {
 		JoinWait:           6 * time.Minute,
 		LiftDeathPenalty:   true,
 	}
+}
+
+// Why a dead bot restarts (restartReason), the "reason" of its INFO record.
+const (
+	restartNoParty  = "no_party"     // in no party: its death policy alone
+	restartNoRaiser = "no_raiser"    // no member of its party is alive to raise it
+	restartNoWait   = "no_wait"      // ResurrectWait is 0
+	restartWaitOut  = "wait_elapsed" // a member lived, and none raised it in ResurrectWait
+	restartPolicy   = "policy"       // its death policy, while the wait still ran
+)
+
+// membersAlive counts the party members that could raise a dead bot: those
+// whose rows show HP, and those whose row carries no vitals yet (MaxHP 0:
+// unknown is not dead). A member's scroll is not visible, so any living one
+// may hold one.
+func (w *World) membersAlive() int {
+	n := 0
+	for _, m := range w.Party.Members {
+		if m.HP > 0 || m.MaxHP <= 0 {
+			n++
+		}
+	}
+	return n
+}
+
+// restartReason is why a dead bot may restart at now: "" while it still
+// waits for a resurrection. A bot in a party waits Recover.ResurrectWait
+// from its death while a member lives to raise it (#1277); with none alive
+// it restarts at once, and every restart gives its reason (restartLog).
+func (b *Brain) restartReason(now time.Time) string {
+	w, r := b.world, &b.persona.Recover
+	switch {
+	case !w.Party.In():
+		return restartNoParty
+	case w.membersAlive() == 0:
+		return restartNoRaiser
+	case r.ResurrectWait <= 0:
+		return restartNoWait
+	case now.Sub(w.Prompts.Restart.At) >= r.ResurrectWait:
+		return restartWaitOut
+	}
+	return ""
+}
+
+// restartLog writes the INFO record of a restart request going out at now
+// (#1277), with the reason (restartReason) and the party the home run counts
+// the death's possible raisers from (partyDetail). A retry of a restart the
+// server left unanswered writes none (one record a death, rearmed by the
+// bot's Revive), and the restart ends the offer the bot had accepted.
+func (b *Brain) restartLog(now time.Time) {
+	b.raise.answered = raiseAnswer{}
+	if b.raise.restarted {
+		return
+	}
+	b.raise.restarted = true
+	w := b.world
+	reason := b.restartReason(now)
+	if reason == "" {
+		reason = restartPolicy
+	}
+	p := w.Self.Position(now)
+	b.log.Info("bot: restart", "character", w.Self.Name, "reason", reason,
+		"dead_s", int(now.Sub(w.Prompts.Restart.At).Seconds()), "wait_s", int(b.persona.Recover.ResurrectWait.Seconds()),
+		"x", p.X, "y", p.Y, "z", p.Z, "members", len(w.Party.Members), "members_alive", w.membersAlive(),
+		"party", b.partyDetail())
 }
 
 // leaderWatch is the party leader the bot follows and its loss, owned by

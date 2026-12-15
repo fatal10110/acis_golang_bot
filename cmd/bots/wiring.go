@@ -45,6 +45,11 @@ type wiring struct {
 // writer: call it once every bot returned. On an error buildShared has
 // released what it built and cleanup is nil.
 func buildShared(o wiringOptions, clock botclient.Clock, log *slog.Logger) (w wiring, cleanup func(), err error) {
+	if o.datapack != "" {
+		if err := requireHTML(o.datapack); err != nil {
+			return wiring{}, nil, err
+		}
+	}
 	w.gate = botclient.NewLoginGate(clock, nil)
 	if o.allowlisted {
 		w.gate = botclient.NewAllowlistedLoginGate(clock, nil)

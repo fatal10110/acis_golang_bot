@@ -47,3 +47,16 @@ func (c *RaiseClaims) claim(id, bot int32, now time.Time) bool {
 	c.claims[id] = groundClaim{bot: bot, until: now.Add(raiseClaimFor)}
 	return true
 }
+
+// release drops bot's claim on corpse id, as when its walk to the corpse led
+// nowhere, so another bot may claim it at once; a claim of another bot stays.
+func (c *RaiseClaims) release(id, bot int32) {
+	if c == nil {
+		return
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if g, ok := c.claims[id]; ok && g.bot == bot {
+		delete(c.claims, id)
+	}
+}
