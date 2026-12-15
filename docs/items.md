@@ -777,7 +777,15 @@ grocer lists).
   The farmer and merchant presets take any item (`GroundAny`); every other persona takes only
   what it keeps rather than sells (adena, its potions, shots, arrows, supplies and keep set, and
   what its keep hook holds, such as a clan crafter's materials) and gear that beats what it wears
-  (`GroundFit`). None takes its own drops or its `Loot.Junk`. The wire
+  (`GroundFit`); `GroundNone` takes none of them. None takes its own drops or its `Loot.Junk`. An
+  item a party mate drops (`DropItem` from a member of the bot's party, a player's recipe scroll or
+  material among them) is taken after the same 15 s whatever the policy (#1275): the bot cannot tell
+  a player mate from a bot mate, so it takes what a bot sheds too, and the pickup caps keep that
+  from looping (no pickup takes the load to `Loot.StopAbove`, below the immobile band at which a
+  bot sheds); it keeps leaving its own `Loot.Junk`, and a drop that comes into sight rather than falls
+  from a mate is a plain ground item. An item the bot leaves, for its weight, for want of a slot,
+  for the supplies it lacks or because it was ordered to stay, is logged once ("loot: a party
+  mate's drop left on the ground"). The wire
   names no loot owner, and the server lifts its 15 s lock of a kill's drops to the killer
   without a packet (`data/manager/killrewards.go`), so the bot leaves such an item alone for
   15 s after it first sees it. The bots of one process share a claim table (`GroundClaims`), so

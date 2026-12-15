@@ -104,7 +104,8 @@ type LootPolicy struct {
 	// Ground queues, besides the drops of the creatures the bot fought, the
 	// other ground items in Radius the bot picks up (#435), lootGrace after
 	// it first sees them: none, those that fit the bot, or any. Its own
-	// drops and Junk are never taken.
+	// drops and Junk are never taken. A party mate's drop is taken whatever
+	// the policy, GroundNone's too (mateDropped).
 	Ground GroundLoot
 }
 
@@ -171,6 +172,11 @@ type lootQueue struct {
 	// ground are the ground items in sight the bot did not fight for, not
 	// queued yet, and when each may be (lootGrace).
 	ground map[int32]time.Time
+	// mates are the ground items in sight a party mate dropped (lootEvent),
+	// which groundTakes takes whatever the policy (#1275); told is why the
+	// bot left each of them alone, logged once (leftMateDrop).
+	mates map[int32]bool
+	told  map[int32]string
 	// claimed is the item the bot holds a GroundClaims claim on, 0 for none.
 	claimed int32
 	// passed are the items given up for another bot's claim (passOver), by
@@ -272,7 +278,7 @@ func (b *Brain) lootEvent(ev Event, now time.Time) {
 	case SpawnItem:
 		b.groundSeen(e.Item.ObjectID, now, lootGrace)
 	case GetItem:
-		delete(b.loot.ground, e.ObjectID)
+		b.loot.forget(e.ObjectID)
 		b.cfg.Ground.drop(e.ObjectID)
 		if e.PickerID == self {
 			b.loot.misses, b.loot.pauseUntil, b.loot.picked = 0, time.Time{}, now
@@ -281,15 +287,18 @@ func (b *Brain) lootEvent(ev Event, now time.Time) {
 		// The record forgets what World.Ground forgets (World.Apply), so it
 		// stays bounded by what lies in sight, also for a member that
 		// leaves the loot alone and never scans it (groundScan).
-		delete(b.loot.ground, e.ObjectID)
+		b.loot.forget(e.ObjectID)
 	case TeleportToLocation:
 		if e.ObjectID == self && !e.Fast {
 			clear(b.loot.ground)
+			clear(b.loot.mates)
+			clear(b.loot.told)
 			clear(b.loot.passed)
 		}
 	case DropItem:
 		if !b.lootable(e, now) {
 			if e.DropperID != b.world.Self.ObjectID {
+				b.mateDropped(e)
 				b.groundSeen(e.Item.ObjectID, now, b.dropGrace(e.DropperID))
 			}
 			return
@@ -432,10 +441,10 @@ func (m *TravelMap) raidBoss(npcID int32) bool {
 // (lootEvent), which bounds it by what lies in sight at a constant cost per
 // sighting (#495).
 func (b *Brain) groundSeen(id int32, now time.Time, grace time.Duration) {
-	if p := &b.persona.Loot; !p.Pickup || p.Ground == GroundNone {
+	l := &b.loot
+	if p := &b.persona.Loot; !p.Pickup || p.Ground == GroundNone && !l.mates[id] {
 		return
 	}
-	l := &b.loot
 	if l.ground == nil {
 		l.ground = make(map[int32]time.Time)
 	}
@@ -450,7 +459,7 @@ func (b *Brain) groundSeen(id int32, now time.Time, grace time.Duration) {
 // record. One out of the radius stays recorded while it is in sight.
 func (b *Brain) groundScan(now time.Time) {
 	p, w, l := &b.persona.Loot, b.world, &b.loot
-	if len(l.ground) == 0 || !p.Pickup || p.Ground == GroundNone || b.leavesLoot() || now.Before(l.pauseUntil) {
+	if len(l.ground) == 0 || !p.Pickup || b.leavesLoot() || now.Before(l.pauseUntil) {
 		return
 	}
 	var due []int32
@@ -480,7 +489,8 @@ func (b *Brain) groundScan(now time.Time) {
 }
 
 // groundTakes reports whether the policy takes ground item it, which the
-// bot did not fight for (LootPolicy.Ground): never its Junk. GroundFit
+// bot did not fight for (LootPolicy.Ground): never its Junk, and always an
+// item a party mate dropped (mateDropped), whatever the policy. GroundFit
 // takes a piece that beats what the bot wears only while its bag lacks
 // the pieces to fill that jewelry slot (bagFills). A party's workshop
 // takes every crafting item (keeperTakes, #1008).
@@ -489,7 +499,7 @@ func (b *Brain) groundTakes(it GroundItem) bool {
 	if slices.Contains(p.Junk, it.TemplateID) {
 		return false
 	}
-	if b.keeperTakes(it) {
+	if b.keeperTakes(it) || b.loot.mates[it.ObjectID] {
 		return true
 	}
 	switch p.Ground {
@@ -503,6 +513,81 @@ func (b *Brain) groundTakes(it GroundItem) bool {
 		return b.beats(it.TemplateID, &w) && !b.bagFills(it.TemplateID, &w)
 	}
 	return false
+}
+
+// forget drops what the queue holds of ground item id, which left the
+// ground.
+func (l *lootQueue) forget(id int32) {
+	delete(l.ground, id)
+	delete(l.mates, id)
+	delete(l.told, id)
+}
+
+// mateDropped marks the item of drop e as a party mate's, when its dropper
+// is one of the bot's party members and the bot picks up at all: a mate's
+// deliberate drop is meant to be taken, so groundTakes takes it whatever the
+// policy, the bot's Junk excepted (#1275). The mate may be a player, who
+// drops a recipe the party needs, or another bot shedding load: the wire
+// tells neither, and the pickup caps (lootFits) keep the second from
+// becoming a loop, as they do for a farmer. The mark lasts while the item
+// lies in sight (forget), which bounds it like the ground record.
+func (b *Brain) mateDropped(e DropItem) {
+	if !b.persona.Loot.Pickup || !b.partyMate(e.DropperID) {
+		return
+	}
+	l := &b.loot
+	if l.mates == nil {
+		l.mates = make(map[int32]bool)
+	}
+	l.mates[e.Item.ObjectID] = true
+}
+
+// leftMateDrop logs, once per item and reason, why the bot leaves ground
+// item id, a party mate's drop, where it lies; it logs nothing for any other
+// item, which the bot never promised to take.
+func (b *Brain) leftMateDrop(id int32, why string) {
+	l := &b.loot
+	if !l.mates[id] || l.told[id] == why {
+		return
+	}
+	if l.told == nil {
+		l.told = make(map[int32]string)
+	}
+	l.told[id] = why
+	it := b.world.Ground[id]
+	b.log.Info("loot: a party mate's drop left on the ground", "item", it.TemplateID, "count", it.Count, "why", why)
+}
+
+// leftMateDropUnfit is leftMateDrop for an item nextLoot gave up for its
+// weight or for want of a slot (lootFits); keeperFits logs the crafting item
+// it refuses itself.
+func (b *Brain) leftMateDropUnfit(id int32) {
+	it := b.world.Ground[id]
+	switch {
+	case !b.slotsFit(it):
+		b.leftMateDrop(id, "no free inventory slot")
+	case !b.lootFits(it):
+		b.leftMateDrop(id, "its weight would take the load past the cap")
+	}
+}
+
+// stayLeavesMateDrops logs, once per item, the party mates' drops in sight
+// whose grace is over, or that the bot queued before the order, while it is
+// ordered to stay, which keeps its loot rule from running. It reads the
+// ground record and the queue and queues nothing.
+func (b *Brain) stayLeavesMateDrops(now time.Time) {
+	l := &b.loot
+	if len(l.mates) == 0 {
+		return
+	}
+	for _, id := range slices.Sorted(maps.Keys(l.mates)) {
+		at, due := l.ground[id]
+		if (due && !now.Before(at)) || slices.Contains(l.items, id) {
+			if _, ok := b.world.Ground[id]; ok {
+				b.leftMateDrop(id, "the bot is ordered to stay")
+			}
+		}
+	}
 }
 
 // lootQueued reports whether a queued item is still waiting at now.
@@ -583,6 +668,7 @@ func (b *Brain) nextLoot(now time.Time) int32 {
 			continue
 		}
 		if id != 0 && !l.own[id] && !b.groundLeavesSupplies(b.world.Ground[id]) {
+			b.leftMateDrop(id, "its weight would leave no room for the supplies the bot lacks")
 			l.skip()
 			b.groundSeen(id, now, lootGrace)
 			continue
@@ -592,9 +678,15 @@ func (b *Brain) nextLoot(now time.Time) int32 {
 			b.groundSeen(id, now, 0)
 			continue
 		}
-		if id != 0 && (!b.keeperFits(id, now) || !b.lootFits(b.world.Ground[id])) {
-			l.skip()
-			continue
+		if id != 0 {
+			kept := b.keeperFits(id, now)
+			if !kept || !b.lootFits(b.world.Ground[id]) {
+				if kept { // keeperFits logs the item it refuses itself
+					b.leftMateDropUnfit(id)
+				}
+				l.skip()
+				continue
+			}
 		}
 		if id != 0 && !b.cfg.Ground.claim(id, self, now) {
 			b.passOver(id)
