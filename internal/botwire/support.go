@@ -75,3 +75,9 @@ func abnormalStatusUpdateEvent(p gameserver.AbnormalStatusUpdate) Event {
 	}
 	return e
 }
+
+func partySpelledEvent(p gameserver.PartySpelled) Event {
+	return PartySpelled{Kind: p.Kind, ObjectID: p.ObjectID, Effects: rowsOf(p.Effects, effectOf)}
+}
+
+func effectOf(i gameserver.EffectIcon) Effect { return newEffect(i.SkillID, i.Level, i.Seconds) }

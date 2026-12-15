@@ -2,6 +2,7 @@ package botwire
 
 import (
 	gameclient "github.com/fatal10110/acis_golang/shared/network/clientpackets"
+	gameserver "github.com/fatal10110/acis_golang/shared/network/serverpackets"
 	"github.com/fatal10110/acis_golang/shared/wire"
 )
 
@@ -34,4 +35,8 @@ func EncodeRequestBypassToServer(cmd string) []byte {
 // sends it.
 func EncodeSendBypassBuildCmd(cmd string) []byte {
 	return clientFrame(gameclient.EncodeSendBypassBuildCmd, gameclient.SendBypassBuildCmd{Command: cmd})
+}
+
+func npcHtmlMessageEvent(p gameserver.NpcHtmlMessage) Event {
+	return NpcHtmlMessage{ObjectID: p.ObjectID, HTML: p.HTML, ItemID: p.ItemID}
 }

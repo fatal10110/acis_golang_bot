@@ -2,6 +2,7 @@ package botwire
 
 import (
 	gameclient "github.com/fatal10110/acis_golang/shared/network/clientpackets"
+	gameserver "github.com/fatal10110/acis_golang/shared/network/serverpackets"
 	"github.com/fatal10110/acis_golang/shared/wire"
 )
 
@@ -42,4 +43,21 @@ func EncodeRequestDuelAnswerStart(party, accepted bool) []byte {
 // (network/floodprotector.go).
 func EncodeRequestTargetCancel() []byte {
 	return clientFrame(gameclient.EncodeRequestTargetCancel, gameclient.RequestTargetCancel{Unselect: 0})
+}
+
+func exDuelAskStartEvent(p gameserver.ExDuelAskStart) Event {
+	return ExDuelAskStart{Requester: p.Requester, Party: p.Party}
+}
+
+func exDuelReadyEvent(p gameserver.ExDuelReady) Event { return ExDuelReady{Party: p.Party} }
+
+func exDuelStartEvent(p gameserver.ExDuelStart) Event { return ExDuelStart{Party: p.Party} }
+
+func exDuelEndEvent(p gameserver.ExDuelEnd) Event { return ExDuelEnd{Party: p.Party} }
+
+func exDuelUpdateUserInfoEvent(p gameserver.ExDuelUpdateUserInfo) Event {
+	return ExDuelUpdateUserInfo{
+		Name: p.Name, ObjectID: p.ObjectID, ClassID: p.ClassID, Level: p.Level,
+		HP: p.HP, MaxHP: p.MaxHP, MP: p.MP, MaxMP: p.MaxMP, CP: p.CP, MaxCP: p.MaxCP,
+	}
 }

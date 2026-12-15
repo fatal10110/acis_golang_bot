@@ -2,6 +2,7 @@ package botwire
 
 import (
 	gameclient "github.com/fatal10110/acis_golang/shared/network/clientpackets"
+	gameserver "github.com/fatal10110/acis_golang/shared/network/serverpackets"
 	"github.com/fatal10110/acis_golang/shared/opcode"
 	"github.com/fatal10110/acis_golang/shared/wire"
 )
@@ -170,4 +171,44 @@ func EncodeRequestAnswerJoinParty(accept bool) []byte {
 // nothing.
 func EncodeRequestWithdrawParty() []byte {
 	return wire.NewPacketWriter(opcode.GameClientRequestWithdrawParty).Bytes()
+}
+
+func askJoinPartyEvent(p gameserver.AskJoinParty) Event {
+	return AskJoinParty{Requester: p.Requester, Loot: p.Loot}
+}
+
+func joinPartyEvent(p gameserver.JoinParty) Event { return JoinParty{Response: p.Response} }
+
+func partyMemberOf(m gameserver.PartyMemberVitals) PartyMember {
+	return PartyMember{
+		ObjectID: m.ObjectID, Name: m.Name,
+		CP: m.CP, MaxCP: m.MaxCP, HP: m.HP, MaxHP: m.MaxHP, MP: m.MP, MaxMP: m.MaxMP,
+		Level: m.Level, ClassID: m.ClassID,
+	}
+}
+
+// partySmallWindowAllEvent drops each member's race, which the window shows
+// and the brain does not keep.
+func partySmallWindowAllEvent(p gameserver.PartySmallWindowAll) Event {
+	return PartySmallWindowAll{LeaderID: p.LeaderID, Loot: p.Loot, Members: rowsOrNil(p.Members, func(m gameserver.PartyWindowMember) PartyMember {
+		return partyMemberOf(m.PartyMemberVitals)
+	})}
+}
+
+func partySmallWindowAddEvent(p gameserver.PartySmallWindowAdd) Event {
+	return PartySmallWindowAdd{LeaderID: p.LeaderID, Loot: p.Loot, Member: partyMemberOf(p.Member)}
+}
+
+func partySmallWindowDeleteEvent(p gameserver.PartySmallWindowDelete) Event {
+	return PartySmallWindowDelete{ObjectID: p.ObjectID, Name: p.Name}
+}
+
+func partySmallWindowUpdateEvent(p gameserver.PartySmallWindowUpdate) Event {
+	return PartySmallWindowUpdate{Member: partyMemberOf(p.Member)}
+}
+
+func partyMemberPositionEvent(p gameserver.PartyMemberPosition) Event {
+	return PartyMemberPosition{Members: rowsOrNil(p.Members, func(m gameserver.PartyMemberAt) PartyMemberAt {
+		return PartyMemberAt{ObjectID: m.ObjectID, Pos: Point{X: m.X, Y: m.Y, Z: m.Z}}
+	})}
 }

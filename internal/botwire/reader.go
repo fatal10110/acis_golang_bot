@@ -91,12 +91,64 @@ var sharedDecoders = [256]func(raw []byte) (Event, error){
 	opcode.GameServerTradePressOwnOk:   bare(TradePressOwnOk{}, gameserver.DecodeTradePressOwnOk),
 	opcode.GameServerTradePressOtherOk: bare(TradePressOtherOk{}, gameserver.DecodeTradePressOtherOk),
 	opcode.GameServerSendTradeDone:     fromShared(gameserver.DecodeSendTradeDone, sendTradeDoneEvent),
+
+	opcode.GameServerSiegeAttackerList: fromShared(gameserver.DecodeSiegeAttackerList, siegeAttackerListEvent),
+	opcode.GameServerSiegeDefenderList: fromShared(gameserver.DecodeSiegeDefenderList, siegeDefenderListEvent),
+	opcode.GameServerPartySpelled:      fromShared(gameserver.DecodePartySpelled, partySpelledEvent),
+	opcode.GameServerNpcHtmlMessage:    fromShared(gameserver.DecodeNpcHtmlMessage, npcHtmlMessageEvent),
+
+	opcode.GameServerAskJoinParty:              fromShared(gameserver.DecodeAskJoinParty, askJoinPartyEvent),
+	opcode.GameServerJoinParty:                 fromShared(gameserver.DecodeJoinParty, joinPartyEvent),
+	opcode.GameServerPartySmallWindowAll:       fromShared(gameserver.DecodePartySmallWindowAll, partySmallWindowAllEvent),
+	opcode.GameServerPartySmallWindowAdd:       fromShared(gameserver.DecodePartySmallWindowAdd, partySmallWindowAddEvent),
+	opcode.GameServerPartySmallWindowDeleteAll: bare(PartySmallWindowDeleteAll{}, gameserver.DecodePartySmallWindowDeleteAll),
+	opcode.GameServerPartySmallWindowDelete:    fromShared(gameserver.DecodePartySmallWindowDelete, partySmallWindowDeleteEvent),
+	opcode.GameServerPartySmallWindowUpdate:    fromShared(gameserver.DecodePartySmallWindowUpdate, partySmallWindowUpdateEvent),
+	opcode.GameServerPartyMemberPosition:       fromShared(gameserver.DecodePartyMemberPosition, partyMemberPositionEvent),
+	opcode.GameServerPartyMatchList:            fromShared(gameserver.DecodePartyMatchList, partyMatchListEvent),
+	opcode.GameServerPartyMatchDetail:          fromShared(gameserver.DecodePartyMatchDetail, partyMatchDetailEvent),
+
+	opcode.GameServerAcquireSkillList: fromShared(gameserver.DecodeAcquireSkillList, acquireSkillListEvent),
+	opcode.GameServerAcquireSkillInfo: fromShared(gameserver.DecodeAcquireSkillInfo, acquireSkillInfoEvent),
+	opcode.GameServerAcquireSkillDone: bare(AcquireSkillDone{}, gameserver.DecodeAcquireSkillDone),
+	opcode.GameServerHennaEquipList:   fromShared(gameserver.DecodeHennaEquipList, hennaEquipListEvent),
+	opcode.GameServerHennaInfo:        fromShared(gameserver.DecodeHennaInfo, hennaInfoEvent),
+
+	opcode.GameServerPetStatusShow:       fromShared(gameserver.DecodePetStatusShow, petStatusShowEvent),
+	opcode.GameServerPetInfo:             fromShared(gameserver.DecodePetInfo, petInfoEvent),
+	opcode.GameServerPetStatusUpdate:     fromShared(gameserver.DecodePetStatusUpdate, petStatusUpdateEvent),
+	opcode.GameServerPetDelete:           fromShared(gameserver.DecodePetDelete, petDeleteEvent),
+	opcode.GameServerSetSummonRemainTime: fromShared(gameserver.DecodeSetSummonRemainTime, setSummonRemainTimeEvent),
+
+	opcode.GameServerAskJoinPledge:              fromShared(gameserver.DecodeAskJoinPledge, askJoinPledgeEvent),
+	opcode.GameServerJoinPledge:                 fromShared(gameserver.DecodeJoinPledge, joinPledgeEvent),
+	opcode.GameServerPledgeShowMemberListAll:    fromShared(gameserver.DecodePledgeShowMemberListAll, pledgeShowMemberListAllEvent),
+	opcode.GameServerPledgeShowMemberListDelAll: bare(PledgeShowMemberListDeleteAll{}, gameserver.DecodePledgeShowMemberListDeleteAll),
 }
 
 // sharedExtDecoders is sharedDecoders for the extended (0xfe) sub-opcodes.
 var sharedExtDecoders = map[uint16]func(raw []byte) (Event, error){
 	opcode.GameServerExAutoSoulShot:    fromShared(gameserver.DecodeExAutoSoulShot, exAutoSoulShotEvent),
 	opcode.GameServerExStorageMaxCount: fromShared(gameserver.DecodeExStorageMaxCount, exStorageMaxCountEvent),
+
+	opcode.GameServerExClosePartyRoom:   bare(ExClosePartyRoom{}, gameserver.DecodeExClosePartyRoom),
+	opcode.GameServerExAskJoinPartyRoom: fromShared(gameserver.DecodeExAskJoinPartyRoom, exAskJoinPartyRoomEvent),
+
+	opcode.GameServerExOpenMPCC:                     bare(ExOpenMPCC{}, gameserver.DecodeExOpenMPCC),
+	opcode.GameServerExCloseMPCC:                    bare(ExCloseMPCC{}, gameserver.DecodeExCloseMPCC),
+	opcode.GameServerExMPCCPartyInfoUpdate:          fromShared(gameserver.DecodeExMPCCPartyInfoUpdate, exMPCCPartyInfoUpdateEvent),
+	opcode.GameServerExMPCCShowPartyMemberInfo:      fromShared(gameserver.DecodeExMPCCShowPartyMemberInfo, exMPCCShowPartyMemberInfoEvent),
+	opcode.GameServerExMultiPartyCommandChannelInfo: fromShared(gameserver.DecodeExMultiPartyCommandChannelInfo, exMultiPartyCommandChannelInfoEvent),
+
+	opcode.GameServerExDuelAskStart:       fromShared(gameserver.DecodeExDuelAskStart, exDuelAskStartEvent),
+	opcode.GameServerExDuelReady:          fromShared(gameserver.DecodeExDuelReady, exDuelReadyEvent),
+	opcode.GameServerExDuelStart:          fromShared(gameserver.DecodeExDuelStart, exDuelStartEvent),
+	opcode.GameServerExDuelEnd:            fromShared(gameserver.DecodeExDuelEnd, exDuelEndEvent),
+	opcode.GameServerExDuelUpdateUserInfo: fromShared(gameserver.DecodeExDuelUpdateUserInfo, exDuelUpdateUserInfoEvent),
+
+	opcode.GameServerExOlympiadUserInfo: fromShared(gameserver.DecodeExOlympiadUserInfo, exOlympiadUserInfoEvent),
+	opcode.GameServerExOlympiadMode:     fromShared(gameserver.DecodeExOlympiadMode, exOlympiadModeEvent),
+	opcode.GameServerExOlympiadMatchEnd: bare(ExOlympiadMatchEnd{}, gameserver.DecodeExOlympiadMatchEnd),
 }
 
 // fromShared is the decoder of a packet the shared module reads: decode takes
@@ -135,7 +187,11 @@ func rowsOrNil[S, E any](rows []S, row func(S) E) []E {
 func bare(ev Event, decode func([]byte) error) func([]byte) (Event, error) {
 	return func(raw []byte) (Event, error) {
 		if err := decode(raw); err != nil {
-			return nil, fmt.Errorf("%w (%d): %w", ErrTrailingBytes, len(raw)-1, err)
+			header := 1 // the opcode, and the sub-opcode of an extended packet
+			if len(raw) > 0 && raw[0] == opcode.GameServerExtended {
+				header = 3
+			}
+			return nil, fmt.Errorf("%w (%d): %w", ErrTrailingBytes, max(len(raw)-header, 0), err)
 		}
 		return ev, nil
 	}

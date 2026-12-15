@@ -2,6 +2,7 @@ package botwire
 
 import (
 	gameclient "github.com/fatal10110/acis_golang/shared/network/clientpackets"
+	gameserver "github.com/fatal10110/acis_golang/shared/network/serverpackets"
 	"github.com/fatal10110/acis_golang/shared/wire"
 )
 
@@ -73,4 +74,16 @@ func EncodeRequestAnswerJoinPledge(accept bool) []byte {
 // (clientpackets/pledge.go).
 func EncodeRequestJoinPledge(target, pledgeType int32) []byte {
 	return clientFrame(gameclient.EncodeRequestJoinPledge, gameclient.RequestJoinPledge{TargetID: target, PledgeType: pledgeType})
+}
+
+func askJoinPledgeEvent(p gameserver.AskJoinPledge) Event {
+	return AskJoinPledge{RequesterID: p.RequesterID, Clan: p.PledgeName}
+}
+
+func joinPledgeEvent(p gameserver.JoinPledge) Event { return JoinPledge{ClanID: p.ClanID} }
+
+// pledgeShowMemberListAllEvent keeps the roster's header; the rows are not
+// the brain's.
+func pledgeShowMemberListAllEvent(p gameserver.PledgeShowMemberListAll) Event {
+	return PledgeShowMemberListAll{ClanID: p.ClanID, PledgeType: p.PledgeType, Name: p.PledgeName, Leader: p.LeaderName}
 }

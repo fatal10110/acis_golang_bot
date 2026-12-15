@@ -2,6 +2,7 @@ package botwire
 
 import (
 	gameclient "github.com/fatal10110/acis_golang/shared/network/clientpackets"
+	gameserver "github.com/fatal10110/acis_golang/shared/network/serverpackets"
 	"github.com/fatal10110/acis_golang/shared/wire"
 )
 
@@ -97,4 +98,20 @@ func decodeExMultiPartyCommandChannelInfo(r *wire.Reader) Event {
 // requestChannelPartyMembers).
 func EncodeRequestExMPCCShowPartyMembersInfo(leaderID int32) []byte {
 	return clientFrame(gameclient.EncodeRequestExMPCCShowPartyMembersInfo, gameclient.RequestExMPCCShowPartyMembersInfo{PartyLeaderID: leaderID})
+}
+
+func exMPCCPartyInfoUpdateEvent(p gameserver.ExMPCCPartyInfoUpdate) Event {
+	return ExMPCCPartyInfoUpdate{LeaderName: p.LeaderName, LeaderID: p.LeaderID, Count: p.Members, Added: p.Added}
+}
+
+func exMPCCShowPartyMemberInfoEvent(p gameserver.ExMPCCShowPartyMemberInfo) Event {
+	return ExMPCCShowPartyMemberInfo{Members: rowsOrNil(p.Members, func(m gameserver.PartyChannelMember) ChannelMember {
+		return ChannelMember{Name: m.Name, ObjectID: m.ObjectID, ClassID: m.ClassID}
+	})}
+}
+
+func exMultiPartyCommandChannelInfoEvent(p gameserver.ExMultiPartyCommandChannelInfo) Event {
+	return ExMultiPartyCommandChannelInfo{LeaderName: p.LeaderName, Count: p.Members, Parties: rowsOrNil(p.Parties, func(c gameserver.ChannelParty) ChannelPartyRow {
+		return ChannelPartyRow{LeaderName: c.LeaderName, LeaderID: c.LeaderID, Count: c.Members}
+	})}
 }

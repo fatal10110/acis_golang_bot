@@ -2,6 +2,7 @@ package botwire
 
 import (
 	gameclient "github.com/fatal10110/acis_golang/shared/network/clientpackets"
+	gameserver "github.com/fatal10110/acis_golang/shared/network/serverpackets"
 	"github.com/fatal10110/acis_golang/shared/opcode"
 	"github.com/fatal10110/acis_golang/shared/wire"
 )
@@ -126,4 +127,24 @@ func EncodeRequestAskJoinPartyRoom(target string) []byte {
 // a full room or a level out of its range answers system message 1413.
 func EncodeAnswerJoinPartyRoom(accept bool) []byte {
 	return clientFrame(gameclient.EncodeAnswerJoinPartyRoom, gameclient.Response{Response: wire.BoolInt32(accept)})
+}
+
+func partyMatchListEvent(p gameserver.PartyMatchList) Event {
+	return PartyMatchList{Rooms: rowsOrNil(p.Rooms, func(r gameserver.PartyRoom) PartyRoom {
+		return PartyRoom{
+			ID: r.ID, Title: r.Title, Location: r.Location, MinLevel: r.MinLevel, MaxLevel: r.MaxLevel,
+			Members: r.Members, MaxMembers: r.MaxMembers, Leader: r.LeaderName,
+		}
+	})}
+}
+
+func partyMatchDetailEvent(p gameserver.PartyMatchDetail) Event {
+	return PartyMatchDetail{
+		RoomID: p.ID, MaxMembers: p.MaxMembers, MinLevel: p.MinLevel, MaxLevel: p.MaxLevel,
+		Loot: p.Loot, Location: p.Location, Title: p.Title,
+	}
+}
+
+func exAskJoinPartyRoomEvent(p gameserver.ExAskJoinPartyRoom) Event {
+	return ExAskJoinPartyRoom{Requester: p.Requester}
 }

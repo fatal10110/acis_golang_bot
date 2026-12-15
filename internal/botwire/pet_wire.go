@@ -3,6 +3,7 @@ package botwire
 import (
 	"time"
 
+	gameserver "github.com/fatal10110/acis_golang/shared/network/serverpackets"
 	"github.com/fatal10110/acis_golang/shared/wire"
 )
 
@@ -135,5 +136,38 @@ func decodeSetSummonRemainTime(r *wire.Reader) Event {
 	return SetSummonRemainTime{
 		Total:     time.Duration(total) * time.Millisecond,
 		Remaining: time.Duration(r.ReadInt32()) * time.Millisecond,
+	}
+}
+
+func petStatusShowEvent(p gameserver.PetStatusShow) Event {
+	return PetStatusShow{SummonType: p.SummonType}
+}
+
+func petDeleteEvent(p gameserver.PetDelete) Event {
+	return PetDelete{SummonType: p.SummonType, ObjectID: p.ObjectID}
+}
+
+func setSummonRemainTimeEvent(p gameserver.SetSummonRemainTime) Event {
+	return SetSummonRemainTime{
+		Total:     time.Duration(p.Total) * time.Millisecond,
+		Remaining: time.Duration(p.Remaining) * time.Millisecond,
+	}
+}
+
+func petInfoEvent(p gameserver.PetInfo) Event {
+	return PetInfo{
+		SummonType: p.SummonType, ObjectID: p.ObjectID, TemplateID: p.TemplateID - petTemplateBase,
+		Pos: point(p.At), PAtkSpd: p.PAtkSpd, CollisionRadius: p.CollisionRadius,
+		InCombat: p.InCombat, Dead: p.AlikeDead,
+		CurHP: p.CurHP, MaxHP: p.MaxHP, CurMP: p.CurMP, MaxMP: p.MaxMP, Level: p.Level,
+		PAtk: p.PAtk, PDef: p.PDef, MAtk: p.MAtk, MDef: p.MDef,
+		AbnormalMask: p.AbnormalEffect, MoveSpeed: p.MoveSpeed,
+	}
+}
+
+func petStatusUpdateEvent(p gameserver.PetStatusUpdate) Event {
+	return PetStatusUpdate{
+		SummonType: p.SummonType, ObjectID: p.ObjectID, Pos: point(p.At),
+		CurHP: p.CurHP, MaxHP: p.MaxHP, CurMP: p.CurMP, MaxMP: p.MaxMP, Level: p.Level,
 	}
 }

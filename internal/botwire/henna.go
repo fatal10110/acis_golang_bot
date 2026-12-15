@@ -2,6 +2,7 @@ package botwire
 
 import (
 	gameclient "github.com/fatal10110/acis_golang/shared/network/clientpackets"
+	gameserver "github.com/fatal10110/acis_golang/shared/network/serverpackets"
 	"github.com/fatal10110/acis_golang/shared/wire"
 )
 
@@ -83,4 +84,19 @@ func EncodeRequestHennaEquip(symbolID int32) []byte {
 // (clientpackets/henna.go: one int32).
 func EncodeRequestHennaUnequip(symbolID int32) []byte {
 	return clientFrame(gameclient.EncodeRequestHennaUnequip, gameclient.RequestHennaSymbol{SymbolID: symbolID})
+}
+
+func hennaEquipListEvent(p gameserver.HennaEquipList) Event {
+	return HennaEquipList{Adena: p.Adena, MaxSlots: p.MaxSlots, Symbols: rowsOf(p.Hennas, func(h gameserver.HennaOffer) HennaRow {
+		return HennaRow{SymbolID: h.SymbolID, DyeID: h.DyeID, Dyes: h.DyeAmount, Price: h.Price}
+	})}
+}
+
+func hennaInfoEvent(p gameserver.HennaInfo) Event {
+	return HennaInfo{
+		INT: p.INT, STR: p.STR, CON: p.CON, MEN: p.MEN, DEX: p.DEX, WIT: p.WIT, MaxSlots: p.MaxSlots,
+		Worn: rowsOf(p.Equipped, func(s gameserver.HennaSlot) WornSymbol {
+			return WornSymbol{SymbolID: s.SymbolID, Active: s.ActiveSymbolID}
+		}),
+	}
 }

@@ -4,6 +4,7 @@ import (
 	"fmt"
 
 	gameclient "github.com/fatal10110/acis_golang/shared/network/clientpackets"
+	gameserver "github.com/fatal10110/acis_golang/shared/network/serverpackets"
 	"github.com/fatal10110/acis_golang/shared/wire"
 )
 
@@ -88,4 +89,16 @@ func EncodeSkillRequest(op byte, id, level, typ int32) []byte {
 		return clientFrame(gameclient.EncodeRequestAcquireSkill, gameclient.RequestAcquireSkill{SkillID: id, Level: level, SkillType: typ})
 	}
 	panic(fmt.Sprintf("botwire: %#02x is not a skill request", op))
+}
+
+func acquireSkillListEvent(p gameserver.AcquireSkillList) Event {
+	return AcquireSkillList{Type: int32(p.Type), Skills: rowsOf(p.Skills, func(s gameserver.AcquireSkillListEntry) AcquirableSkill {
+		return AcquirableSkill{ID: s.ID, Level: s.Level, Cost: s.Cost}
+	})}
+}
+
+func acquireSkillInfoEvent(p gameserver.AcquireSkillInfo) Event {
+	return AcquireSkillInfo{ID: p.ID, Level: p.Level, Cost: p.SPCost, Type: p.Mode, Requirements: rowsOrNil(p.Requirements, func(r gameserver.SkillRequirement) SkillRequirement {
+		return SkillRequirement{Type: r.Type, ItemID: r.ItemID, Count: r.Count}
+	})}
 }
