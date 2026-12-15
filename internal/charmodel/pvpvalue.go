@@ -188,10 +188,10 @@ func skillDamage(f Fighter, a Attack, target Fighter) float64 {
 	case a.Magic:
 		return MagicDamage(p.MAtk, t.MDef, a.Power, a.Shot) * f.mul("pvpMagicalDmg")
 	case a.Blow:
-		d := blowDamage(p.PAtk, a.Power, t.PDef, a.Shot != NoShot, true, f.mul("pvpPhysSkillsDmg"))
+		d := blowDamage(p.PAtk, a.Power, t.PDef, a.Shot != NoShot, true, f.mul("pvpPhysSkillsDmg"), t.WeaponVuln.Of("DAGGER"))
 		return d * BlowLandRate(p, a) / 1000 * crit
 	}
-	return PhysicalSkillDamage(p.PAtk, a.Power, t.PDef, a.Shot != NoShot) * f.mul("pvpPhysSkillsDmg") * crit
+	return physicalSkillDamage(p.PAtk, a.Power, t.PDef, a.Shot != NoShot, t.WeaponVuln.Of(p.Weapon)) * f.mul("pvpPhysSkillsDmg") * crit
 }
 
 // Blend is a gear candidate's score for a persona that weighs PvP by w

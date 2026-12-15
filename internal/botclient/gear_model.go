@@ -462,8 +462,8 @@ func (b *Brain) rawWorn() worn {
 // not reported yet is 0 and calibrates nothing (charmodel.Calibrate). The
 // bow reuse and the dual swing, which UserInfo does not carry, are the
 // equipped weapon template's (charmodel.BowReuse, charmodel.DualSwing),
-// the reuse and blow rates its skills' (withRates), unset without a travel
-// map.
+// the weapon kind its template's, the reuse and blow rates and weapon
+// vulnerabilities its skills' (withRates), unset without a travel map.
 func (b *Brain) reported() charmodel.Profile {
 	s := &b.world.Self
 	p := charmodel.Profile{
@@ -476,7 +476,7 @@ func (b *Brain) reported() charmodel.Profile {
 		w := b.rawWorn()
 		if g, ok := m.gear[w[slotWeapon].TemplateID]; ok {
 			worn := []datapack.Item{g.tmpl}
-			p.BowReuse, p.Dual = charmodel.BowReuse(worn), charmodel.DualSwing(worn)
+			p.BowReuse, p.Dual, p.Weapon = charmodel.BowReuse(worn), charmodel.DualSwing(worn), charmodel.WeaponKind(worn)
 		}
 		p = b.withRates(m, &w, p)
 	}
@@ -500,8 +500,8 @@ type rateCache struct {
 	p    charmodel.Profile
 }
 
-// withRates is p with the reuse and blow rates of the bot's passive skills,
-// worn armor set and effects (charmodel.WithUnreported), modeled again only
+// withRates is p with the reuse and blow rates and weapon vulnerabilities of
+// the bot's passive skills, worn armor set and effects (charmodel.WithUnreported), modeled again only
 // when those change; p as it is where none has one.
 func (b *Brain) withRates(m *TravelMap, w *worn, p charmodel.Profile) charmodel.Profile {
 	s := &b.world.Self
@@ -550,7 +550,7 @@ func (b *Brain) withRates(m *TravelMap, w *worn, p charmodel.Profile) charmodel.
 		b.rates = rateCache{from: from, p: charmodel.WithUnreported(charmodel.Profile{}, bd)}
 	}
 	r := b.rates.p
-	p.ReuseRate, p.MagicReuseRate, p.BlowRate = r.ReuseRate, r.MagicReuseRate, r.BlowRate
+	p.ReuseRate, p.MagicReuseRate, p.BlowRate, p.WeaponVuln = r.ReuseRate, r.MagicReuseRate, r.BlowRate, r.WeaponVuln
 	return p
 }
 
@@ -837,7 +837,11 @@ func indexRefMobs(npcs map[int32]datapack.NPC) map[int]charmodel.Profile {
 	out := make(map[int]charmodel.Profile, len(byLevel))
 	for lvl, mobs := range byLevel {
 		slices.SortFunc(mobs, func(x, y mob) int { return cmp.Or(cmp.Compare(x.p.MaxHP, y.p.MaxHP), cmp.Compare(x.id, y.id)) })
-		out[lvl] = mobs[len(mobs)/2].p
+		ref := mobs[len(mobs)/2].p
+		// The reference stands for a monster of the level: one template's
+		// weak point or resistance would choose the weapon kind.
+		ref.WeaponVuln = charmodel.WeaponVulns{}
+		out[lvl] = ref
 	}
 	return out
 }

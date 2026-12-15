@@ -270,10 +270,7 @@ func scoreMonsters(spots []datapack.Spot, level int) []scoreMonster {
 	out := make([]scoreMonster, 0, len(ids))
 	for _, id := range ids {
 		m := mobs[id]
-		out = append(out, scoreMonster{n: count[id], f: charmodel.Fighter{
-			Profile: charmodel.Monster(datapack.NPC{Level: m.Level, Combat: m.Combat}),
-			Level:   m.Level, CON: m.Combat.CON, MEN: m.Combat.MEN,
-		}})
+		out = append(out, scoreMonster{n: count[id], f: charmodel.MonsterFighter(datapack.NPC{Level: m.Level, Combat: m.Combat})})
 	}
 	hp := make([]float64, len(out))
 	for i, m := range out {

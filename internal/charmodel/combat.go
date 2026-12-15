@@ -79,18 +79,30 @@ const never = time.Duration(math.MaxInt64)
 // doubled by a soulshot, at least 1; 0 for a profile of no P.Atk, which the
 // fight model reads as an attacker that does not attack.
 func PhysicalDamage(pAtk, pDef float64, soulshot bool) float64 {
+	return physicalDamage(pAtk, pDef, soulshot, 1)
+}
+
+// physicalDamage is PhysicalDamage on a target of weapon vulnerability
+// vuln.
+func physicalDamage(pAtk, pDef float64, soulshot bool, vuln float64) float64 {
 	return formulas.PhysicalAttackDamage(formulas.PhysicalAttackInput{
 		AttackPower: pAtk, Defence: max(pDef, 1), SoulShot: soulshot, NoDamage: pAtk <= 0,
-		PosMul: 1, ElementalMul: 1, RandomMul: 1, RaceMul: 1, WeaponVulnMul: 1, PvPMul: 1,
+		PosMul: 1, ElementalMul: 1, RandomMul: 1, RaceMul: 1, WeaponVulnMul: vuln, PvPMul: 1,
 	})
 }
 
 // PhysicalSkillDamage is a physical skill's damage
 // (formulas.PhysicalSkillDamage), without the same factors.
 func PhysicalSkillDamage(pAtk, power, pDef float64, soulshot bool) float64 {
+	return physicalSkillDamage(pAtk, power, pDef, soulshot, 1)
+}
+
+// physicalSkillDamage is PhysicalSkillDamage on a target of weapon
+// vulnerability vuln.
+func physicalSkillDamage(pAtk, power, pDef float64, soulshot bool, vuln float64) float64 {
 	return formulas.PhysicalSkillDamage(formulas.PhysicalSkillInput{
 		AttackPower: pAtk, SkillPower: power, Defence: max(pDef, 1), SoulShot: soulshot,
-		ElementalMul: 1, RandomMul: 1, RaceMul: 1, WeaponVulnMul: 1, PvPMul: 1,
+		ElementalMul: 1, RandomMul: 1, RaceMul: 1, WeaponVulnMul: vuln, PvPMul: 1,
 	})
 }
 
@@ -99,14 +111,16 @@ func PhysicalSkillDamage(pAtk, power, pDef float64, soulshot bool) float64 {
 // damage and position factors are 1 from the front with no buff or toggle
 // the model leaves out.
 func BlowDamage(pAtk, power, pDef float64, soulshot bool) float64 {
-	return blowDamage(pAtk, power, pDef, soulshot, false, 1)
+	return blowDamage(pAtk, power, pDef, soulshot, false, 1, 1)
 }
 
-// blowDamage is BlowDamage, on a player when pvp with the PvP bonus mul.
-func blowDamage(pAtk, power, pDef float64, soulshot, pvp bool, mul float64) float64 {
+// blowDamage is BlowDamage, on a player when pvp with the PvP bonus mul,
+// the target's dagger vulnerability daggerVuln: the server takes it for
+// every blow, whatever the weapon (formula.go ResolveBlowInput).
+func blowDamage(pAtk, power, pDef float64, soulshot, pvp bool, mul, daggerVuln float64) float64 {
 	return formulas.BlowDamage(formulas.BlowInput{
 		AttackPower: pAtk, SkillPower: power, Defence: max(pDef, 1), SoulShot: soulshot, IsPvP: pvp, PvPMul: mul,
-		RandomMul: 1, PosMul: 1, CritDamageMul: 1, CritDamagePosMul: 1, CritVulnMul: 1, DaggerVulnMul: 1,
+		RandomMul: 1, PosMul: 1, CritDamageMul: 1, CritDamagePosMul: 1, CritVulnMul: 1, DaggerVulnMul: daggerVuln,
 	})
 }
 
@@ -218,18 +232,20 @@ func castSpeed(p Profile, a Attack) float64 {
 // it), a magic skill's plain damage, a physical skill's weighed by its
 // critical rate (SkillCritRate, a critical doubles it), a blow's also by
 // its landing rate (BlowLandRate: a blow that does not land deals
-// nothing).
+// nothing). A physical hit is weighed by target's vulnerability to p's
+// weapon, a blow by its dagger one; magic by neither.
 func hitDamage(p Profile, a Attack, target Profile) float64 {
+	vuln := target.WeaponVuln.Of(p.Weapon)
 	switch {
 	case a.Magic:
 		return MagicDamage(p.MAtk, target.MDef, a.Power, a.Shot)
 	case a.Blow:
-		d := BlowDamage(p.PAtk, a.Power, target.PDef, a.Shot != NoShot)
+		d := blowDamage(p.PAtk, a.Power, target.PDef, a.Shot != NoShot, false, 1, target.WeaponVuln.Of("DAGGER"))
 		return d * BlowLandRate(p, a) / 1000 * (1 + SkillCritRate(a.CritRate, p.STR)/1000)
 	case a.Power > 0:
-		return PhysicalSkillDamage(p.PAtk, a.Power, target.PDef, a.Shot != NoShot) * (1 + SkillCritRate(a.CritRate, p.STR)/1000)
+		return physicalSkillDamage(p.PAtk, a.Power, target.PDef, a.Shot != NoShot, vuln) * (1 + SkillCritRate(a.CritRate, p.STR)/1000)
 	}
-	d := PhysicalDamage(p.PAtk, target.PDef, a.Shot != NoShot)
+	d := physicalDamage(p.PAtk, target.PDef, a.Shot != NoShot, vuln)
 	return d * HitRate(p.Accuracy, target.Evasion) / 1000 * (1 + p.Critical/1000)
 }
 
