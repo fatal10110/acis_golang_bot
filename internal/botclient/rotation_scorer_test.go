@@ -281,10 +281,11 @@ func scoreMonsters(spots []datapack.Spot, level int) []scoreMonster {
 }
 
 // referenceWeapon is the weapon r's reference fighter wears and whether it
-// wears a shield, and whether that weapon is a player's one: the price
-// median of a grade's weapons of a type can land on a monster's weapon the
-// datapack grades and prices like a player's (under a third of the P.Atk of
-// the type's best at that grade).
+// wears a shield, and whether that weapon is a player's one by its stats, a
+// check on refGear that does not use its own rule alone: not under a third of
+// the P.Atk of the best weapon a player gets of the type and grade, as the
+// monsters' weapons the datapack grades and prices like players' ones are
+// (#1209).
 func referenceWeapon(m *TravelMap, r scoreRow) (weapon datapack.Item, shield, usable bool) {
 	grade := expertiseGrade(int(r.end))
 	worn, _ := m.refGear(refGearClass(r.class, r.bow), grade)
@@ -297,8 +298,8 @@ func referenceWeapon(m *TravelMap, r scoreRow) (weapon datapack.Item, shield, us
 		}
 	}
 	best := 0.0
-	for _, g := range m.gear {
-		if g.grade == grade && g.kind == m.gear[weapon.ID].kind && slotOf(g.part) == slotWeapon {
+	for id, g := range m.gear {
+		if g.grade == grade && g.kind == m.gear[weapon.ID].kind && slotOf(g.part) == slotWeapon && !m.unwielded[id] {
 			best = max(best, g.tmpl.Stats.PAtk)
 		}
 	}
