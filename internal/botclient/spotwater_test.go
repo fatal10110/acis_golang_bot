@@ -38,7 +38,7 @@ func TestDrySpots(t *testing.T) {
 		{"without navigation", nil, []string{"shore", "lake", "far", "above the lake", "no geodata"}, 0},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			got, dropped, _ := tc.n.DrySpots(slices.Clone(spots))
+			got, dropped, _ := tc.n.DrySpots(slices.Clone(spots), DefaultSpotDryShare)
 			var names []string
 			for _, sp := range got {
 				names = append(names, sp.Maker)

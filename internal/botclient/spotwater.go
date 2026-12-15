@@ -7,14 +7,16 @@ import (
 )
 
 const (
-	// spotDryShare is the share of a wet-centred spot's territory that must
-	// be dry walkable ground for the registry to keep it as a shore spot
-	// (#1276). The bot farms it from the dry part and never enters the
-	// water. Its monsters spawn over the whole territory and swim, so with
-	// less than half of it dry most of them stand where a melee bot cannot
-	// reach them (walker.wetLine) and an archer among them shoots it from
-	// the water.
-	spotDryShare = 0.5
+	// DefaultSpotDryShare is the share of a wet-centred spot's territory
+	// that must be dry walkable ground for the registry to keep it as a
+	// shore spot (#1276, #1306), unless -spot-dry-share says otherwise. The
+	// bot farms it from the dry part and never enters the water. Its
+	// monsters spawn over the whole territory and swim, so with little of it
+	// dry most of them stand where a melee bot cannot reach them
+	// (walker.wetLine) and an archer among them shoots it from the water.
+	// The owner chose 0.36 for the first home-run measurement (#1306): it
+	// opens the t21_24_096xx and t21_24_094xx spots of the owner's data.
+	DefaultSpotDryShare = 0.36
 	// spotShareStep is the grid, in world units, a territory's ground is
 	// sampled on (nav.Planner.GroundShare): four geodata cells.
 	spotShareStep = 64
@@ -30,8 +32,10 @@ const (
 // (docs/navigation.md, "Swimming"): no farmer can hold such a spot, and
 // dropping it up front spares every farmer the walk there and the search it
 // costs. A spot whose centre has no geodata is kept, as the walker judges it.
+// A shore spot needs at least dryShare of its territory dry; callers pass a
+// share in (0, 1], DefaultSpotDryShare unless the operator chose one.
 // A nil n drops none.
-func (n *Nav) DrySpots(spots []datapack.Spot) (kept []datapack.Spot, dropped, shore int) {
+func (n *Nav) DrySpots(spots []datapack.Spot, dryShare float64) (kept []datapack.Spot, dropped, shore int) {
 	if n == nil || n.Water == nil {
 		return spots, 0, 0
 	}
@@ -42,7 +46,7 @@ func (n *Nav) DrySpots(spots []datapack.Spot) (kept []datapack.Spot, dropped, sh
 	for i := range spots {
 		sp := &spots[i]
 		if p.WetAt(toLoc(Point{X: sp.Center.X, Y: sp.Center.Y, Z: sp.Z})) {
-			if !shoreSpot(&p, sp) {
+			if !shoreSpot(&p, sp, dryShare) {
 				continue
 			}
 			shore++
@@ -54,10 +58,10 @@ func (n *Nav) DrySpots(spots []datapack.Spot) (kept []datapack.Spot, dropped, sh
 
 // shoreSpot reports whether the wet-centred spot sp is a shore spot: a dry
 // walkable cell of its territory lies within spotSnap of the centre, as the
-// claim's snap needs, and at least spotDryShare of the territory is dry
+// claim's snap needs, and at least dryShare of the territory is dry
 // walkable ground. A spot without a territory polygon has no ground to weigh
 // and is none.
-func shoreSpot(p *nav.Planner, sp *datapack.Spot) bool {
+func shoreSpot(p *nav.Planner, sp *datapack.Spot, dryShare float64) bool {
 	t := sp.Territory
 	if t == nil || len(t.Nodes) < 3 {
 		return false
@@ -74,5 +78,5 @@ func shoreSpot(p *nav.Planner, sp *datapack.Spot) bool {
 		x0, y0, x1, y1 = min(x0, nd.X), min(y0, nd.Y), max(x1, nd.X), max(y1, nd.Y)
 	}
 	dry, wet := p.GroundShare(int(x0), int(y0), int(x1), int(y1), int(sp.Z), spotShareStep, inside)
-	return dry > 0 && float64(dry) >= spotDryShare*float64(dry+wet)
+	return dry > 0 && float64(dry) >= dryShare*float64(dry+wet)
 }

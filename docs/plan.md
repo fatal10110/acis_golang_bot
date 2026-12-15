@@ -397,7 +397,7 @@ Talking Island no spot (#133). A process-wide spot registry (one owner) caps bot
 dies holding a spot avoids it for 30 minutes, a persona default (#258). With the navigation loaded,
 the registry leaves out at start the spots whose centre snaps to a wet cell, where a bot would
 drown (#275), but for a shore spot, mostly dry ground, which the bot farms from the dry part
-(#1276; 2 of the 120 on the owner's data). Each race starts
+(#1276, #1306; at the default `-spot-dry-share` of 0.36, 12 of the 120 on the owner's data). Each race starts
 in its own newbie zone. Owner decision (#137): the farmers spread so that as many spots as possible
 are covered rather than waiting for one. A bot claims, among the fitting spots in its own SCC (D13)
 within `MaxTravel` (20000) of where it stands in straight line, the nearest by abstract-graph distance

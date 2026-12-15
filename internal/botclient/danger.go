@@ -157,7 +157,7 @@ func (b *Brain) spotInput(s *datapack.Spot, bd *Build, margin float64, c *crew) 
 	attack, _, priced := b.spotAttack(bd)
 	in := charmodel.FightInput{
 		Self: b.reported(), Step: attack, Unpriced: !priced,
-		Targets: s.Mobs, Threats: s.Mobs,
+		Targets: s.Mobs, Threats: s.Mobs, Minions: s.Minions,
 		Margin: margin, Fights: spotPack(s),
 		Attackers: c.attackers(), Healers: c.healers(),
 	}

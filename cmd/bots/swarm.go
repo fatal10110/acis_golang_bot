@@ -59,6 +59,8 @@ type swarmOptions struct {
 	datapack        string
 	spawnMultiplier float64
 	spawnEvents     string
+	// spotDryShare is -spot-dry-share.
+	spotDryShare float64
 	// servitorLines turns the persona switch ServitorLines on
 	// (-servitor-lines).
 	servitorLines bool
@@ -121,6 +123,7 @@ func parseSwarmFlags(args []string, stderr io.Writer) (swarmOptions, error) {
 	fs.StringVar(&o.datapack, "datapack", "", "server datapack XML directory (aCis_datapack/data/xml) the bots pick farming spots from, with the server's dialog pages (data/html) in an html directory beside it; default: farm nowhere")
 	fs.Float64Var(&o.spawnMultiplier, "spawn-multiplier", 1, "the server's SpawnMultiplier (npcs.properties), which scales how many bots a farming spot takes")
 	addSpawnEventsFlag(fs, &o.spawnEvents)
+	addSpotDryShareFlag(fs, &o.spotDryShare)
 	addServitorLinesFlag(fs, &o.servitorLines)
 	addRestShareFlags(fs, &o.rest)
 	fs.StringVar(&o.metrics, "metrics", "", "loopback address (for example 127.0.0.1:6060) that serves live metrics at "+botmetrics.VarsPath+"; default: serve none")
@@ -155,6 +158,9 @@ func parseSwarmFlags(args []string, stderr io.Writer) (swarmOptions, error) {
 	}
 	if o.spawnMultiplier <= 0 || math.IsNaN(o.spawnMultiplier) || math.IsInf(o.spawnMultiplier, 1) {
 		return o, fmt.Errorf("-spawn-multiplier %g: want a positive number", o.spawnMultiplier)
+	}
+	if err := validateSpotDryShare(o.spotDryShare); err != nil {
+		return o, err
 	}
 	if err := o.gm.validate(); err != nil {
 		return o, err
@@ -259,7 +265,7 @@ func runSwarm(ctx context.Context, args []string, stderr io.Writer) int {
 	p, _ := findPreset(o.persona) // validated by parseSwarmFlags
 	w, cleanup, err := buildShared(wiringOptions{
 		allowlisted: o.allowlisted, outcomeLog: o.outcomeLog, datapack: o.datapack, spawnMultiplier: o.spawnMultiplier,
-		spawnEvents: o.spawnEvents, store: o.store, geo: o.geo, stores: p.has(store) || o.workshops > 0, servitorLines: o.servitorLines,
+		spawnEvents: o.spawnEvents, spotDryShare: o.spotDryShare, store: o.store, geo: o.geo, stores: p.has(store) || o.workshops > 0, servitorLines: o.servitorLines,
 	}, clock, log)
 	if err != nil {
 		fmt.Fprintf(stderr, "bots swarm: %v\n", err)
@@ -427,9 +433,10 @@ func serveMetrics(ctx context.Context, ln net.Listener, reg *botmetrics.Registry
 // datapack for the caller to take what else it needs from (the panel's
 // catalog) and drop. With the navigation n the registry leaves out the
 // spots whose centre is in water but for the shore spots, farmed from their
-// dry ground (Nav.DrySpots, #275, #1276). supply is what the travel map
+// dry ground (Nav.DrySpots, #275, #1276), those with at least dryShare of
+// their territory dry (-spot-dry-share, #1306). supply is what the travel map
 // computes the items' supply with.
-func loadSpots(dir string, multiplier float64, supply botclient.SupplyConfig, n *botclient.Nav, log *slog.Logger) (*botclient.SpotRegistry, *botclient.TravelMap, *datapack.Datapack, error) {
+func loadSpots(dir string, multiplier float64, supply botclient.SupplyConfig, dryShare float64, n *botclient.Nav, log *slog.Logger) (*botclient.SpotRegistry, *botclient.TravelMap, *datapack.Datapack, error) {
 	dp, err := datapack.Load(dir)
 	if err != nil {
 		return nil, nil, nil, err
@@ -441,8 +448,8 @@ func loadSpots(dir string, multiplier float64, supply botclient.SupplyConfig, n 
 	if err := datapack.UnknownNames(dp.Problems); err != nil {
 		return nil, nil, nil, err
 	}
-	spots, wet, shore := n.DrySpots(dp.Spots())
-	log.Info("farming spots", "spots", len(spots), "wet_dropped", wet, "shore_kept", shore, "makers", len(dp.Spawnlist.Makers))
+	spots, wet, shore := n.DrySpots(dp.Spots(), dryShare)
+	log.Info("farming spots", "spots", len(spots), "wet_dropped", wet, "shore_kept", shore, "dry_share", dryShare, "makers", len(dp.Spawnlist.Makers))
 	travel := botclient.NewTravelMap(dp, supply)
 	log.Info("travel map", "gatekeepers", travel.Gatekeepers())
 	// Zero rows means the shadow rental and the exchange errands have no
@@ -456,6 +463,19 @@ func loadSpots(dir string, multiplier float64, supply botclient.SupplyConfig, n 
 // addServitorLinesFlag adds -servitor-lines, off by default (D51 answer 2).
 func addServitorLinesFlag(fs *flag.FlagSet, on *bool) {
 	fs.BoolVar(on, "servitor-lines", false, "draw the bots' branches with the servitor lines: a Support Knight may go on to the Dark Avenger, a Damage wizard to the Necromancer, the Warlock, the Elemental Summoner or the Phantom Summoner (docs/servitors.md); default: the branch tables without them")
+}
+
+// addSpotDryShareFlag adds -spot-dry-share to fs (#1306).
+func addSpotDryShareFlag(fs *flag.FlagSet, share *float64) {
+	fs.Float64Var(share, "spot-dry-share", botclient.DefaultSpotDryShare, "with the navigation loaded, the share (0-1] of a wet-centred farming spot's territory that must be dry walkable ground for the spot to be kept as a shore spot, farmed from its dry part; the other wet-centred spots are dropped (docs/navigation.md, Spots)")
+}
+
+// validateSpotDryShare rejects a -spot-dry-share outside (0, 1], NaN too.
+func validateSpotDryShare(share float64) error {
+	if !(share > 0 && share <= 1) {
+		return fmt.Errorf("-spot-dry-share %g: want a number in (0, 1]", share)
+	}
+	return nil
 }
 
 // addSpawnEventsFlag adds -spawn-events, the server's SpawnEvents the bot

@@ -13,7 +13,8 @@ import (
 // weapons a player can get: one a spawned merchant sells, a multisell list
 // gives (the list's NPC does not matter) or a recipe makes. The D swords of
 // refItems cost 100 to 400: with the 200 one a monster's, the median is the
-// 300 one. Shields and jewelry without a source stay.
+// 300 one. It leaves m.unworn unset, so shields and jewelry are not filtered here;
+// TestRefGearPlayerArmor covers them.
 func TestRefGearPlayerWeapon(t *testing.T) {
 	m := refTravel()
 	m.unwielded = indexUnwielded(m.gear,

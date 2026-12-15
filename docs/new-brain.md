@@ -5,8 +5,12 @@ Item 7 of the gate (`docs/composition.md` section 9, #1147; this document is #11
 "What the new brain must keep" how the design keeps it. Whether phase 2 starts, changes or stops
 is the owner's decision (#1147), not this document's.
 
-**Measured at** `1390095` (main, 2026-12-15). `docs/brain-crossings.md` was regenerated at that
-commit for this document; every count below that comes from it is of that file. Counts marked
+**Measured at** `7e34b1b` (main, 2026-12-16). `docs/brain-crossings.md` was regenerated at that
+commit by #1281, which revised the analyzer's map to section 1's table; every count below that
+comes from it is of that file, and every line count of the table is of the files at that commit.
+This document first measured at `1390095`: the 20 commits of code between the two (among them
+`swim_budget.go` and `multisell_counts.go`) are in the new counts, so a count that moved may have
+moved for them and not for the map. Counts marked
 *estimate* come from a pattern scan described where they are used, and a PR that depends on one
 counts it again (the plan's rule, "Gaps", "Estimates").
 
@@ -65,13 +69,15 @@ single moves, run on the measurements):
 
 `view < walk < errand < combat < spots < rest < servitor < spoil < chat < inspect < outcome <
 orders < status < trip < usemeter < buffs < shots < pvp < death < farming < loot < corpse <
-partybuffer < party < shop < supplytrip < trade < market < warehouse < gear < dyes < enchant <
-multisell < newbie < sevensigns < townhops < training < classchange < crafting < clan < valuables
-< workshop < project < store < kernel`.
+deathpenalty < partyclaim < prompts < goal < idle < partybuffer < party < partyrooms < shop <
+supplytrip < trade < market < warehouse < gear < dyes < enchant < multisell < newbie < sevensigns <
+townhops < training < classchange < crafting < clan < valuables < workshop < project < store <
+duels < olympiad < playerhunting < partypvp < arena < siege < kernel`.
 
-For this order only, the packages split out of one measured feature (below) are counted as that
-feature, since the measurement cannot see them apart; their layers are the ones the table below
-gives (the PvP modes in layer 6, `prompts`, `goal` and `idle` in layer 1).
+The packages that the analyzer measures apart since #1281 (`deathpenalty`, `partyclaim`,
+`partyrooms`, the six PvP modes) were placed by the same search inside their layers; `prompts`,
+`goal` and `idle`, which it cannot see, are last in layer 1 (section 5). The modes are in layer 6,
+`prompts`, `goal` and `idle` in layer 1, as the table below gives.
 
 ### A feature that is off
 
@@ -91,56 +97,57 @@ because their effects are outside the bot ("What can turn a feature on at run ti
 `inspect`, `outcome` (the stay record), `usemeter` and `partyclaim` (the party claims). The door
 table stays in `botclient` (`DoorReporter`), fed by the kernel's `doors.Observe` entry.
 
-"Present code" names the measured features (`testdata/crossing_features.txt`, a file's prefix
-unless listed) the package is built from; "lines" is their non-test files at `1390095`; "rows" are
+"Present code" names the measured features (`testdata/crossing_features.txt`: since #1281 one for
+each package, by file) the package is built from; "lines" is their non-test files at `7e34b1b`;
+"rows" are
 the play table's rule rows of the feature (`rules.go`); "specs" counts the `TestSpec` functions
 whose revised tag (section 2) names it, so a spec of two features counts in both.
 
 | Layer | Package | FM4 feature | Present code | Lines | Rows | Specs |
 | --- | --- | --- | --- | ---: | --- | ---: |
-| 0 | `walk` | — | walker | 1,937 | — | 0 |
+| 0 | `walk` | — | walker, escape (`walker*.go`, `water_escape.go`, `escape.go`, `swim_budget.go`) | 2,237 | — | 0 |
 | 0 | `errand` | — | visit, giveup | 487 | — | 1 |
 | 0 | `view` | — | items, townnames, and 125 functions moved from others (section 5) | 222 | — | 0 |
-| 1 | `death` | death | death (but `deathpenalty.go`), `ruleDead` | 986 | dead | 14 |
-| 1 | `deathpenalty` | death penalty | `deathpenalty.go` | in death | recover | 4 |
-| 1 | `prompts` | prompts | `rulePrompt` and the prompt answers of the kernel files | in kernel | prompt | 6 |
-| 1 | `orders` | panel orders | command | 796 | command, stay | 9 |
+| 1 | `death` | death | death (but `deathpenalty.go`); `ruleDead` is `rules.go`'s | 910 | dead | 14 |
+| 1 | `deathpenalty` | death penalty | `deathpenalty.go` | 143 | recover | 4 |
+| 1 | `prompts` | prompts | `rulePrompt` of `rules.go` (the prompt answers of the kernel's files are it) | in kernel | prompt | 6 |
+| 1 | `orders` | panel orders | command | 797 | command, stay | 9 |
 | 1 | `combat` | combat | combat, engage, cast, rotation, finisher, restraint, undead | 1,670 | critical, heal, outnumbered, attacked | 33 |
-| 1 | `pvp` | PvP guards | pvp: the fight against players and `pvp_guards.go`, `pvp_karma.go` | 6,853 (all of pvp) | guard | 6 |
+| 1 | `pvp` | PvP guards | pvp, but the files of the six modes: the fight against players and `pvp_guards.go`, `pvp_karma.go` | 4,439 | guard | 6 |
 | 1 | `spoil` | spoil | spoil | 270 | sweep | 3 |
 | 1 | `corpse` | corpse casts | corpse | 306 | corpse | 3 |
 | 1 | `servitor` | servitor | servitor | 899 | servitor, summon | 5 |
 | 1 | `chat` | chat | chat | 205 | chat | 6 |
-| 1 | `shots` | shots | shots | 619 | shots | 3 |
-| 1 | `loot` | loot | loot, lootslots, weight | 1,328 | overweight, overweight hold, loot | 22 |
+| 1 | `shots` | shots | shots | 622 | shots | 3 |
+| 1 | `loot` | loot | loot, lootslots, weight | 1,478 | overweight, overweight hold, loot | 22 |
 | 1 | `rest` | rest | rest | 259 | rest | 53 |
 | 1 | `buffs` | buffs | buffpotion | 96 | rebuff, buffpotion | 4 |
-| 1 | `trip` | gatekeeper trip | travel, escape (`escape_town.go`), strand | 1,162 | travel | 9 |
+| 1 | `trip` | gatekeeper trip | travel, escape (`escape_town.go`), strand | 1,170 | travel | 9 |
 | 1 | `spots` | spots | spots, starter, earn, hunt, danger | 2,933 | spot | 15 |
 | 1 | `farming` | farming | farm | 153 | farm | 12 |
-| 1 | `goal` | goal | `ruleGoal` | in kernel | goal | 1 |
-| 1 | `idle` | idle | `ruleIdle` | in kernel | idle | 3 |
+| 1 | `goal` | goal | `ruleGoal` of `rules.go` | in kernel | goal | 1 |
+| 1 | `idle` | idle | `ruleIdle` of `rules.go` | in kernel | idle | 3 |
 | 1 | `status` | always on | status | 473 | — | 4 |
 | 1 | `inspect` | always on | inspect | 545 | — | 1 |
 | 1 | `outcome` | always on | outcome | 331 | — | 6 |
-| 1 | `usemeter` | always on | usemeter | 428 | — | 4 |
-| 1 | `partyclaim` | always on | `partyclaim.go` | in party | — | 0 |
-| 2 | `party` | party | party (but `partyclaim.go`, `partymatch.go`), follow, channel, raise | 5,888 | raise, party, channel, assist, fare, craftgive, leader, pull, follow | 43 |
-| 2 | `partyrooms` | party rooms | `partymatch.go` | in party | rooms | 0 |
-| 2 | `partybuffer` | party buffer | support | 489 | combat rebuff, buff reach | 10 |
-| 3 | `shop` | shop | shop, reagents, arrows | 1,577 | shop | 21 |
+| 1 | `usemeter` | always on | usemeter | 444 | — | 4 |
+| 1 | `partyclaim` | always on | `partyclaim.go` | 257 | — | 0 |
+| 2 | `party` | party | party (but `partyclaim.go`, `partymatch.go`, `party_buffer.go`), follow, channel, raise | 5,041 | raise, party, channel, assist, fare, craftgive, leader, pull, follow | 43 |
+| 2 | `partyrooms` | party rooms | `partymatch.go` | 472 | rooms | 0 |
+| 2 | `partybuffer` | party buffer | support, `party_buffer.go` | 863 | combat rebuff, buff reach | 10 |
+| 3 | `shop` | shop | shop, reagents, arrows | 1,645 | shop | 21 |
 | 3 | `supplytrip` | supply trip | supplytrip, townprep | 666 | escape, supply | 6 |
 | 4 | `market` | market | market, chain, customersale, demand | 3,457 | market | 1 |
 | 4 | `trade` | trade | trade, handover | 1,138 | handover | 9 |
 | 5 | `classchange` | class change | classchange | 248 | classchange | 0 |
-| 5 | `training` | training | trainer | 531 | train | 10 |
-| 5 | `gear` | gear | gear, ledger | 3,407 | gear | 1 |
-| 5 | `multisell` | multisell | multisell, shadow, exchange | 1,629 | shadow, exchange | 0 |
+| 5 | `training` | training | trainer | 583 | train | 10 |
+| 5 | `gear` | gear | gear, ledger (`ledger_sources.go`) | 3,524 | gear | 1 |
+| 5 | `multisell` | multisell | multisell, shadow, exchange | 1,663 | shadow, exchange | 0 |
 | 5 | `dyes` | dyes | dyes | 547 | dyes | 0 |
-| 5 | `warehouse` | warehouse | warehouse | 977 | warehouse | 0 |
+| 5 | `warehouse` | warehouse | warehouse | 1,014 | warehouse | 0 |
 | 5 | `enchant` | enchant | enchant | 335 | enchant | 0 |
 | 5 | `newbie` | newbie guide | newbie | 145 | newbie | 0 |
-| 5 | `sevensigns` | Seven Signs | sevensigns | 758 | signs | 0 |
+| 5 | `sevensigns` | Seven Signs | sevensigns | 762 | signs | 0 |
 | 5 | `townhops` | town hops | town | 236 | — (planned by `travel`) | 0 |
 | 6 | `store` | store | store | 1,923 | store | 4 |
 | 6 | `valuables` | valuables | valuables, ads, whispers | 2,507 | valuables | 1 |
@@ -148,13 +155,13 @@ whose revised tag (section 2) names it, so a spec of two features counts in both
 | 6 | `crafting` | crafting | craft, crystal, recipe | 3,273 | announce, recipe, craft | 2 |
 | 6 | `project` | recipe project | project, scrollsale | 1,266 | — | 0 |
 | 6 | `workshop` | workshop | workshop | 1,216 | workshop | 0 |
-| 6 | `duels` | duels | `pvp_party_duel.go` and the duel parts of pvp | in pvp | duel | 1 |
-| 6 | `olympiad` | olympiad | `pvp_olympiad.go` | in pvp | olympiad, olympiad wait, olympiad entry | 0 |
-| 6 | `partypvp` | party PvP | `pvp_party.go` | in pvp | party buff, party fight | 0 |
-| 6 | `arena` | arena | `pvp_arena.go` | in pvp | arena leave, arena fight, arena | 0 |
-| 6 | `siege` | siege | `pvp_siege.go` | in pvp | siege leave, siege fight, siege | 0 |
-| 6 | `playerhunting` | player hunting | `pvp_finding.go` and the challenge | in pvp | hunt, challenge | 0 |
-| 7 | `internal/brain` | — | kernel (`alarm.go`, `brain.go`, `build.go`, `escape.go`, `holds.go`, `rules.go`), decodeskip | 3,833 | — | 33 |
+| 6 | `duels` | duels | `pvp_party_duel.go`; the duel parts of `pvp_world.go`, `pvp_ground.go`, `pvp_counters.go` and `pvp_finding.go` stay in those files | 86 | duel | 1 |
+| 6 | `olympiad` | olympiad | `pvp_olympiad.go` | 525 | olympiad, olympiad wait, olympiad entry | 0 |
+| 6 | `partypvp` | party PvP | `pvp_party.go` | 448 | party buff, party fight | 0 |
+| 6 | `arena` | arena | `pvp_arena.go` | 436 | arena leave, arena fight, arena | 0 |
+| 6 | `siege` | siege | `pvp_siege.go` | 618 | siege leave, siege fight, siege | 0 |
+| 6 | `playerhunting` | player hunting | `pvp_finding.go` (the challenge is in it) | 436 | hunt, challenge | 0 |
+| 7 | `internal/brain` | — | kernel (`alarm.go`, `brain.go`, `build.go`, `holds.go`, `rules.go`), `hunter.go`, `decodeskip.go` | 3,835 | — | 33 |
 
 The play table has 75 rows; the store's table has 6 more, which repeat five of them and add
 `store`. The hunter's 19 features hold 27 of the 75 (`dead`, `prompt`, `command`, `critical`,
@@ -163,13 +170,26 @@ The play table has 75 rows; the store's table has 6 more, which repeat five of t
 `travel`, `spot`, `farm`, `goal`, `idle`), counted from `rules.go` against `huntingPart`; NB10's
 27 stands and the plan's "26 to 30" is settled.
 
-Where the measurement cannot see the split: eleven packages come out of a measured feature that
-the analyzer does not divide (`deathpenalty` from death; `prompts`, `goal`, `idle` from the
-kernel's files; `partyrooms`, `partyclaim` from party; the six PvP modes from pvp). Their
-crossings with each other and with their source are inside one measured feature, so section 5
-does not resolve them. The first step of M18 that touches them revises
-`testdata/crossing_features.txt` to this table, as its header asks, and resolves what the
-analyzer then shows by section 5's rules; this document is amended with the result (#1281).
+The analyzer's map was revised to this table once (#1281): each package is a feature of
+`testdata/crossing_features.txt`, assigned its files, and its header says which files and which
+functions go to the packages the table builds from a part of a file. D72 keeps every rule body in
+its file while two brains exist, so a package is measured only as far as it is files of its own:
+
+- Eight packages are whole files and are measured as such: `deathpenalty` (`deathpenalty.go`),
+  `partyclaim` (`partyclaim.go`), `partyrooms` (`partymatch.go`), and the PvP modes `olympiad`,
+  `partypvp`, `arena`, `siege`, `playerhunting` (`pvp_olympiad.go`, `pvp_party.go`, `pvp_arena.go`,
+  `pvp_siege.go`, `pvp_finding.go`).
+- `duels` is `pvp_party_duel.go`, and its other code (the duel functions of `pvp_world.go`,
+  `pvp_ground.go`, `pvp_counters.go` and `pvp_finding.go`, named in section 5) stays in those
+  files and is counted to `pvp` and `playerhunting`.
+- `prompts`, `goal` and `idle` are `rulePrompt`, `ruleGoal` and `ruleIdle` of `rules.go`, and
+  `death`'s `ruleDead` is there too: `rules.go` stays the kernel's in the map and section 5
+  resolves the three by hand.
+- Files the table did not name: `swim_budget.go` goes to `walk` (the walker's `wetFor`, with
+  the follower's `followSwim` and `followWater`, which `party` calls down), `escape.go` (the escape
+  breaker) to `walk` as the tree says, `ledger_sources.go` to `gear`, `party_buffer.go` to
+  `partybuffer`, `multisell_counts.go` to `multisell`; `hunter.go` (`HunterPersona`, which composes
+  the hunting part) and `decodeskip.go` stay with the kernel.
 
 ## 2. The specs by feature (gate item 7, "the tags are revised here once")
 
@@ -270,27 +290,57 @@ its first test.
 
 ### Method
 
-The input is ME1's crossings at `1390095`: 744 ordered pairs of measured features (2,479 call,
-1,169 read and 508 write places), one call-connected group of 70 features, 168 shortest cycles,
-130 of them mutual pairs. Mapped to section 1's packages (the analyzer's feature granularity),
-every place gets one resolution by these rules:
+The input is ME1's crossings at `7e34b1b` (main when #1281 revised the map): 588 ordered pairs of
+packages (2,454 call, 1,104 read and 496 write places), one call-connected group of 49 packages,
+150 shortest cycles, 117 of them mutual pairs. Since #1281 the analyzer's features are section 1's
+packages (`testdata/crossing_features.txt`, which names each one's files), so a pair of
+`brain-crossings.md` is a pair of packages. The map is by file name, and D72 keeps every rule body
+in its file while two brains exist, so the analyzer divides a package only as far as it is files of
+its own:
 
-1. **Inside** one package: no crossing is left (383 places).
+- **Measured apart, by file:** `deathpenalty` (`deathpenalty.go`), `partyclaim` (`partyclaim.go`),
+  `partyrooms` (`partymatch.go`), `olympiad` (`pvp_olympiad.go`), `partypvp` (`pvp_party.go`),
+  `arena` (`pvp_arena.go`), `siege` (`pvp_siege.go`), `playerhunting` (`pvp_finding.go`) and
+  `duels` (`pvp_party_duel.go`).
+- **`duels` is the one file only.** The duel code of `pvp_world.go` (`duel`, `inDuel`, `duelFoe`,
+  `ruleDuel`, `takesDuels`, `declineDuel` and their helpers), `pvp_ground.go` (`duelGroundOK`,
+  `duelClearOK`, `duelHeld`, `duelGroundStop`), `pvp_counters.go` (`DuelResult`, `duelDecided`) and
+  `pvp_finding.go` (`heardDuel`, `duelReady`, `duelGround`, `duelBlocked`, `mayDuel`, `foeMayDuel`,
+  `answerDuel`) stays in those files, so it is counted to `pvp` and to `playerhunting`, and its
+  crossings are rows of those two. The M18 PR that moves it to `duels` checks their rows for the
+  duel names.
+- **Not measured apart: `prompts`, `goal`, `idle`.** They are `rulePrompt`, `ruleGoal` and
+  `ruleIdle` of `rules.go`, a kernel file, so the tables count them to the kernel (so is `ruleDead`,
+  `death`'s). A function-level run of the same analyzer, a throwaway patch of `crossings_test.go`
+  not kept (the map names files), gave their places by hand, in "Prompts, goal and idle" below.
+
+Every place of the tables gets one resolution by these rules; the counts are of places, summed by
+script from the regenerated tables and the lists below:
+
+1. **Inside** one package: no crossing is left, and the analyzer lists none, apart from 8
+   places of `castOn` and `flee`, which this section gives to `combat` (below). The earlier map
+   listed 4,233 places at this commit, between measured features; the revised one lists 4,054, all
+   between packages.
 2. **View:** a call that reads only the world model, the configuration, the build and game data
-   moves into `view` (566 places, 125 functions).
-3. **Kernel:** a feature's use of the kernel's files moves to `kit` or becomes a fact (223 places;
-   the table below).
+   moves into `view` (589 places, 125 functions).
+3. **Kernel:** a feature's use of the kernel's files moves to `kit` or becomes a fact (215
+   places; the table below).
 4. **Down:** a package uses a lower one by its exported methods; a field read becomes an accessor
-   and a field write a method of the owner (2,239 places).
+   and a field write a method of the owner (2,447 places).
 5. **Up**, from a lower package to a higher one, by what the place does:
-   - a read, or a call that changes nothing but a cache: a **fact** the higher one publishes (461);
+   - a read, or a call that changes nothing but a cache: a **fact** the higher one publishes (494);
    - a question about what the bot keeps or wants (keeps, wants, valuables, junk, upgrades): an
      entry of NB7's **needs list**, each with the feature that asked (68);
    - a call that changes the higher one's state and returns nothing the caller uses: a **derived
-     event** the higher one handles (173);
+     event** the higher one handles (187);
    - a call that changes its state and returns an answer the caller uses in the same step: a
-     **small interface** declared by the caller and wired by the kernel (D71) (45 places, 36
-     methods, 32 interfaces, listed below).
+     **small interface** declared by the caller and wired by the kernel (D71) (46 places, 38
+     methods, 33 interfaces, listed below).
+
+The class of a name is the first resolution's where it had one (by pair, else by name). The
+names that are new (the PvP modes') are classed by the same rule: a call that returns nothing is an
+event (`unableSeen`, `siegeEvent`, `arenaEnd`, the `...Seen` handlers); one that returns an `Action`
+the caller runs is an interface (`partySleep`, `answerDuel`); the rest read.
 
 Which call reads only, changes a cache, or changes state is an *estimate*: a scan of each
 method's body for assignments through its receiver or the brain and of the calls it makes, with
@@ -302,19 +352,44 @@ it is a fact although the scan's transitive writes reached the world through nam
 other methods. A PR that writes a pair checks its rows and, where a row is
 wrong, amends this section.
 
+### Prompts, goal and idle
+
+Their rule bodies stay in `rules.go` (D72), so the tables above count them to the kernel. The
+function-level run found 16 places in them (12 calls, 4 reads), resolved here by hand and not in the
+totals above:
+
+| from | to | places | resolution |
+| --- | --- | ---: | --- |
+| prompts | view | 2 | `Brain.slotAnswer` and `Brain.workshops`, two of the 125 |
+| prompts | party | 1 | fact: `Brain.strandLeft` (whether the bot left that leader's party as stranding it) |
+| prompts | partyrooms | 1 | interface: `Brain.answerRoomInvite` (its answer is the action this step sends) |
+| prompts | trade | 1 | interface: `Brain.ruleTrade` (an open trade holds the bot; its answer is the action) |
+| idle | combat | 2 | down: `Brain.turnAround` |
+| idle | walk | 6 | down: `Brain.goTo` (2) and the walker's `dest`, `purpose` and `status` through accessors |
+| idle | kernel | 3 | `kit`: `Brain.toggle` (2); `Brain.driftPoint` (1) moves with `idle` |
+| goal | — | 0 | nothing: `ruleGoal` selects nothing of another package |
+
+`prompts` is in layer 1 and the three it calls are higher (`party`, `partyrooms`, `trade`), so its
+two interfaces and its fact are upward places of its own; with them the D71 list has 35
+interfaces and 40 methods. Each of the three features' own prompts (the party invitation by
+`party`, a room's by `partyrooms`, a trade's by `trade`) would remove both interfaces if the
+feature answered its prompt itself; this design keeps `prompts` one rule, as the play table has
+it, and leaves the choice to the M18 PR of `prompts`.
+
 ### The order of the groups
 
 NB10 says ME2 orders the groups, and ME2's table (`rule-decisions.md`) gives party, supplies,
 market and trade, town errands, the order section 1 uses. The upward places the layers leave
 between the four groups under each order (the places from the hunting core up into the four groups
-are counted too; they are the same under every order):
+are counted too; they are the same under every order; the places of `view` and of the kernel are
+left out):
 
 | Order | Upward places |
 | --- | ---: |
-| supplies, town errands, market and trade, party (fewest) | 484 |
-| supplies, town errands, party, market and trade (NB10's list) | 493 |
-| party, supplies, market and trade, town errands (ME2's, used here) | 561 |
-| party, market and trade, town errands, supplies (most) | 615 |
+| supplies, town errands, market and trade, party (fewest) | 728 |
+| supplies, town errands, party, market and trade (NB10's list) | 737 |
+| party, supplies, market and trade, town errands (ME2's, used here) | 805 |
+| party, market and trade, town errands, supplies (most) | 859 |
 
 ME2's order costs 77 places more than the cheapest, each a fact, an event or an interface instead
 of a call; it builds first the group that most decisions run in (party, 28.9 % of the decisions of
@@ -322,101 +397,117 @@ run 9b4abd0, against supplies 2.7 %). Which weighs more is the owner's choice: t
 either way, since a crossing is resolved by the layer order whatever it is, and changing the order
 moves rows between "down" and the up columns of the table below.
 
+The packages the analyzer now measures apart take their place in the order by a search over single
+moves inside their layer, as the rest did: `deathpenalty` and `partyclaim` after `corpse`, then
+`prompts`, `goal` and `idle` (by hand, last of the hunting core), `partyrooms` after `party`, and
+the six PvP modes after `store`, in the order `duels < olympiad < playerhunting < partypvp < arena <
+siege`. The mode packages are layer 6, as section 1 gives them, so the places of `pvp` into a mode
+are upward (a fact or an event) and a mode's use of the lower groups is down.
+
 ### The graph after the resolution
 
 No cycle is left between packages: every import goes down a layer or to a package before it in
-the order. The graph of calls (an import for a command) and of reads (an import for a read or a
-query) the resolution leaves, the kernel apart (it imports every package), and every package also
+the order. The graph of calls (an import for a command) and of reads (an import for a query or a
+field) the resolution leaves, the kernel apart (it imports every package), and every package also
 importing `facts`, `kit` and `view`:
 
 | package | calls (imports for a command) | reads (imports for a query or a field) |
 | --- | --- | --- |
-| store | errand, shop, trade, gear, multisell, crafting, valuables, workshop | orders, trip, market, warehouse, dyes, newbie, training, classchange |
-| project | errand, spots, shop, supplytrip, trade, market, warehouse, gear, clan, valuables | trip, party, workshop |
-| workshop | walk, spots, trade, warehouse, gear, multisell, crafting | status, shots, market, enchant, clan |
-| valuables | walk, shots, shop, trade, warehouse, gear | market, enchant, crafting, clan |
-| clan | usemeter, shots, shop, warehouse, gear | crafting |
-| crafting | chat, orders, party, shop, warehouse, multisell | — |
-| classchange | errand, training | pvp |
-| training | errand, spots, party, shop | orders |
-| townhops | errand, spots, trip | status, enchant |
-| sevensigns | walk, errand, pvp, shop, multisell | — |
-| newbie | errand | — |
-| multisell | walk, errand, shop, gear | orders, shots, market |
-| enchant | — | combat, party, gear |
-| dyes | errand, pvp, shop, gear | shots |
-| gear | errand, spots, trip, pvp, loot, shop, supplytrip, market, warehouse | status, usemeter, shots |
-| warehouse | errand, loot, party, market | — |
-| market | errand, spots, trip, usemeter, shots, pvp, shop, supplytrip, trade | walk, death |
-| trade | walk, party, shop | status |
-| supplytrip | walk, errand, spots, trip, usemeter, shots, death, loot, party, shop | status |
-| shop | errand, usemeter, buffs, shots, loot, party | — |
-| party | walk, errand, combat, spots, chat, orders, trip, usemeter, death, loot, partybuffer | rest, status, pvp |
-| partybuffer | combat, servitor, pvp | rest, orders |
-| corpse | — | combat, spoil, pvp |
-| loot | walk, errand, spots, usemeter, shots | combat, pvp |
-| farming | combat, spots | servitor, pvp, death |
-| death | spots | combat, servitor, orders, trip, pvp |
-| pvp | walk, errand, combat, spots, trip, usemeter | view, orders, status, shots |
-| shots | usemeter | — |
-| buffs | spots, usemeter | combat |
-| usemeter | outcome | — |
-| trip | errand, spots | status |
-| status | spots | view, walk, orders |
-| orders | spots, chat, inspect | — |
-| outcome | — | spots, servitor |
-| inspect | errand | spots |
-| chat | — | — |
-| spoil | combat | — |
-| servitor | combat, spots | rest |
-| rest | — | combat, spots |
-| spots | walk, errand | combat |
-| combat | walk | — |
-| errand | walk | — |
-| walk | — | — |
+| siege | walk, combat, spots, pvp, olympiad, playerhunting, view | party |
+| arena | walk, errand, combat, spots, status, trip, pvp, supplytrip, gear, playerhunting, view | party |
+| partypvp | walk, combat, orders, pvp, partybuffer, playerhunting, view | — |
+| playerhunting | combat, spots, pvp, partyrooms, duels, view | orders, party |
+| olympiad | errand, combat, pvp, view | classchange |
+| duels | orders, pvp, view | partybuffer |
+| store | errand, orders, shop, trade, market, gear, multisell, crafting, valuables, workshop, view | trip, warehouse, dyes, newbie, training, classchange |
+| project | errand, spots, trip, party, shop, supplytrip, trade, market, warehouse, gear, clan, valuables, view | workshop |
+| workshop | walk, spots, status, trade, market, warehouse, gear, enchant, multisell, crafting, clan, view | shots |
+| valuables | walk, shots, shop, trade, market, warehouse, gear, view | enchant, crafting, clan |
+| clan | usemeter, shots, shop, warehouse, gear, view | crafting |
+| crafting | chat, orders, party, shop, warehouse, multisell, view | — |
+| classchange | errand, training, view | — |
+| training | walk, errand, spots, party, shop, view | orders |
+| townhops | errand, spots, status, trip, enchant, view | — |
+| sevensigns | walk, errand, pvp, shop, multisell, view | — |
+| newbie | errand, view | — |
+| multisell | walk, errand, shots, shop, market, gear, view | orders |
+| enchant | combat, party, gear, view | — |
+| dyes | errand, shots, pvp, shop, gear, view | — |
+| gear | errand, spots, status, trip, shots, pvp, loot, shop, supplytrip, market, warehouse, view | usemeter |
+| warehouse | errand, loot, party, market, view | — |
+| market | walk, errand, spots, trip, usemeter, shots, pvp, death, shop, supplytrip, trade, view | — |
+| trade | walk, status, party, shop, view | — |
+| supplytrip | walk, errand, spots, status, trip, usemeter, shots, loot, deathpenalty, party, shop, view | death |
+| shop | errand, usemeter, buffs, shots, loot, party, view | — |
+| partyrooms | errand, party, view | trip, pvp |
+| party | walk, errand, combat, spots, rest, chat, orders, status, trip, usemeter, pvp, death, loot, partybuffer, view | — |
+| partybuffer | walk, combat, rest, servitor, orders, pvp, view | — |
+| idle | combat, walk, view | — |
+| goal | — | — |
+| prompts | view | — |
+| partyclaim | — | — |
+| deathpenalty | combat, trip, view | — |
+| corpse | combat, pvp, view | spoil |
+| loot | walk, errand, combat, spots, usemeter, shots, pvp, view | — |
+| farming | combat, spots, servitor, pvp, death | — |
+| death | walk, spots, servitor, orders, pvp, view | — |
+| pvp | walk, combat, spots, usemeter, view | shots |
+| shots | usemeter, view | — |
+| buffs | combat, spots, usemeter, view | — |
+| usemeter | outcome, view | — |
+| trip | errand, spots, status, view | — |
+| status | walk, spots, view | orders |
+| orders | spots, chat, inspect, view | — |
+| outcome | spots, servitor, view | — |
+| inspect | errand, spots, view | — |
+| chat | view | — |
+| spoil | combat, view | — |
+| servitor | combat, spots, rest, view | — |
+| rest | combat, spots, view | — |
+| spots | walk, errand, combat, view | — |
+| combat | walk, view | — |
+| errand | walk, view | — |
+| walk | view | — |
 | view | — | — |
 
-Today, on the same packages, the reads alone have 65 mutual pairs and the calls 61; ME1's call
-graph is one group.
+Today, on the same packages, the reads alone have 21 mutual pairs and the calls 98
+(the 125 functions of `view` left out); ME1's call graph is one group.
 
 ### What features take from the kernel's files
 
 | Name | Places | Used by | Becomes |
 | --- | ---: | --- | --- |
-| `Brain.build` | 66 | classchange, combat, corpse, death, dyes, gear, outcome, party, partybuffer, pvp, rest, servitor, shop, spoil, spots, status, training | fact (the build) |
-| `holds.held` | 34 | combat, market, multisell, newbie, party, pvp, sevensigns, shop, spots, townhops, training, trip, warehouse, workshop | `kit` |
-| `Brain.toggle` | 31 | combat, corpse, death, errand, farming, loot, market, party, partybuffer, pvp, spoil, store, supplytrip, walk | `kit` |
-| `holds.set` | 21 | combat, market, multisell, newbie, party, pvp, sevensigns, shop, spots, supplytrip, training, trip, warehouse | `kit` |
-| `alarm.at` | 13 | chat, party, partybuffer | `kit` |
-| `holds.prune` | 8 | combat, market, party, pvp, spots | `kit` |
-| `Brain.stepState` | 7 | combat, pvp | `kit` |
-| `Brain.buffWeapon` | 5 | party, partybuffer | `kit` |
-| `alarm.armed` | 4 | chat, party, partybuffer | `kit` |
-| `escapeBreaker.open` | 4 | death, party, walk | `walk` |
+| `Brain.build` | 66 | combat, spots, rest, servitor, spoil, outcome, status, pvp, death, corpse, partybuffer, party, shop, gear, dyes, training, classchange, playerhunting, partypvp | fact (the build) |
+| `holds.held` | 34 | combat, spots, trip, pvp, party, partyrooms, shop, market, warehouse, multisell, newbie, sevensigns, townhops, training, workshop, playerhunting | `kit` |
+| `Brain.toggle` | 31 | walk, errand, combat, spoil, pvp, death, farming, loot, corpse, partybuffer, party, supplytrip, market, store, olympiad, playerhunting, partypvp, arena, siege | `kit` |
+| `holds.set` | 21 | combat, spots, trip, pvp, party, partyrooms, shop, supplytrip, market, warehouse, multisell, newbie, sevensigns, training, playerhunting | `kit` |
+| `alarm.at` | 13 | chat, partybuffer, party | `kit` |
+| `holds.prune` | 8 | combat, spots, pvp, party, partyrooms, market | `kit` |
+| `Brain.stepState` | 7 | combat, pvp, partypvp | `kit` |
+| `Brain.buffWeapon` | 5 | partybuffer | `kit` |
+| `alarm.armed` | 4 | chat, partybuffer, party | `kit` |
 | `logoutState.requested` | 3 | inspect, orders | kernel; event "logout ordered", fact for `inspect` |
 | `rule.name` | 3 | party | fact of the decision |
 | `Brain.requestLogout` | 2 | orders | kernel; event "logout ordered" |
-| `logoutState.commanded` | 2 | orders | kernel; event "logout ordered", fact for `inspect` |
-| `escapeBreaker.landed` | 2 | death, walk | `walk` |
-| `escapeBreaker.walker` | 2 | death, walk | `walk` |
-| `buildKey.class` | 2 | gear, pvp | fact (the build) |
-| `holds.extend` | 2 | party, spots | `kit` |
 | `Brain.wornKind` | 2 | combat, pvp | `kit` |
-| `stepState.player` | 1 | combat | `kit` |
+| `buildKey.class` | 2 | pvp, gear | fact (the build) |
+| `holds.extend` | 2 | spots, party | `kit` |
+| `logoutState.commanded` | 2 | orders | kernel; event "logout ordered", fact for `inspect` |
+| `Brain.send` | 1 | inspect | an action the kernel sends |
 | `buildKey.level` | 1 | gear | fact (the build) |
 | `buildKey.role` | 1 | gear | fact (the build) |
 | `buildKey.servitorLines` | 1 | gear | fact (the build) |
-| `Brain.send` | 1 | inspect | an action the kernel sends |
 | `logoutState.pending` | 1 | inspect | kernel; event "logout ordered", fact for `inspect` |
 | `rule.stays` | 1 | party | fact of the decision |
 | `stepState.breaking` | 1 | pvp | `kit` |
 | `stepState.interrupt` | 1 | pvp | `kit` |
 | `stepState.peel` | 1 | pvp | `kit` |
+| `stepState.player` | 1 | combat | `kit` |
 
 `Brain.build` and `buildKey`: the build is a fact the kernel computes once per decision and event
 (today's cache). `holds`, `alarm`: types in `kit`. `Brain.toggle`, `stepState`, `buffWeapon`,
 `wornKind`: `kit` functions over the world and the build (they read no feature's state).
-`escapeBreaker`: `walk`. `logoutState` and `requestLogout`: the kernel owns the logout; `orders`
+`logoutState` and `requestLogout`: the kernel owns the logout; `orders`
 emits "logout ordered", and `inspect` reads a fact of it. `rule.name`, `rule.stays`: facts of the
 decision (the rule that holds, the stay filter). `Brain.send` from `inspect`: the answer is an
 action the kernel sends like any other, attributed to the panel's inspect.
@@ -443,7 +534,7 @@ implementation; a PR that finds a fact or an event fits removes it here.
 | # | Caller | Implemented by | Methods |
 | --- | --- | --- | --- |
 | 1 | clan | project | `Brain.projectClanRows` |
-| 2 | combat | pvp | `Brain.partyFoe` |
+| 2 | combat | partypvp | `Brain.partyFoe` |
 | 3 | crafting | workshop | `Brain.crystalLoot` |
 | 4 | death | party | `Brain.partyTrip` |
 | 5 | errand | party | `Brain.spawnWalk`, `Brain.townLeash` |
@@ -453,27 +544,28 @@ implementation; a PR that finds a fact or an event fits removes it here.
 | 9 | orders | party | `Brain.clearSlot` |
 | 10 | orders | valuables | `Brain.whisperHeard` |
 | 11 | party | workshop | `Brain.huntOver` |
-| 12 | partybuffer | party | `Brain.defendTarget` |
-| 13 | pvp | partybuffer | `Brain.assistTarget` |
-| 14 | shop | dyes | `Brain.plannedDye` |
-| 15 | shop | gear | `Brain.jumpGoal` |
-| 16 | shop | market | `Brain.shopGoal` |
-| 17 | shop | multisell | `Brain.shadowNext` |
-| 18 | shop | supplytrip | `Brain.loadSendsHome` |
-| 19 | shots | shop | `Brain.nextWeapon` |
-| 20 | spots | market | `Brain.claimHuntSpot` |
-| 21 | spots | townhops | `Brain.rotate` |
-| 22 | spots | trip | `Brain.starterTrip` |
-| 23 | spots | workshop | `Brain.workshopRotate` |
-| 24 | supplytrip | workshop | `Brain.huntOver` |
-| 25 | trade | market | `Brain.buysItem`, `Brain.postItemSale` |
-| 26 | trade | project | `Brain.postScrollSale`, `Brain.projectComplete` |
-| 27 | trade | store | `Brain.storeLoot` |
-| 28 | trip | party | `Brain.fareHold` |
-| 29 | trip | project | `Brain.saleTown` |
-| 30 | usemeter | shots | `Brain.shotWeapons` |
-| 31 | valuables | store | `Brain.tradeReady` |
-| 32 | workshop | store | `Brain.buyWork`, `Brain.productWork` |
+| 12 | partybuffer | party | `Brain.defendTarget`, `Brain.partyTrip` |
+| 13 | pvp | partypvp | `Brain.partySleep` |
+| 14 | pvp | playerhunting | `Brain.answerDuel` |
+| 15 | shop | dyes | `Brain.plannedDye` |
+| 16 | shop | gear | `Brain.jumpGoal` |
+| 17 | shop | market | `Brain.shopGoal` |
+| 18 | shop | multisell | `Brain.shadowNext` |
+| 19 | shop | supplytrip | `Brain.loadSendsHome` |
+| 20 | shots | shop | `Brain.nextWeapon` |
+| 21 | spots | market | `Brain.claimHuntSpot` |
+| 22 | spots | townhops | `Brain.rotate` |
+| 23 | spots | trip | `Brain.starterTrip` |
+| 24 | spots | workshop | `Brain.workshopRotate` |
+| 25 | supplytrip | workshop | `Brain.huntOver` |
+| 26 | trade | market | `Brain.buysItem`, `Brain.postItemSale` |
+| 27 | trade | project | `Brain.postScrollSale`, `Brain.projectComplete` |
+| 28 | trade | store | `Brain.storeLoot` |
+| 29 | trip | party | `Brain.fareHold` |
+| 30 | trip | project | `Brain.saleTown` |
+| 31 | usemeter | shots | `Brain.shotWeapons` |
+| 32 | valuables | store | `Brain.tradeReady` |
+| 33 | workshop | store | `Brain.buyWork`, `Brain.productWork` |
 
 The errand interface of NB6 (is it under way, the NPC visits it holds, is it a town errand, drop
 it) is not a D71 use: every errand implements it.
@@ -481,28 +573,32 @@ it) is not a D71 use: every errand implements it.
 ### Every upward pair
 
 The pairs with an upward place, in the layer order, and what replaces each name. Every other pair
-is a down call, inside one package, or a move to `view` or `kit`.
+is a down call, inside one package, or a move to `view` or `kit`. The three hand rows of "Prompts,
+goal and idle" are not in it.
 
 | from | to | places | fact | needs list (NB7) | derived event | interface (D71) |
 | --- | --- | ---: | --- | --- | --- | --- |
 | view | status | 1 | `Brain.nearestTown` |  |  |  |
 | walk | spots | 7 | `Brain.swimOut`, `navPoint.m` |  | `spotVisit.adrift`, `swimFor.dest`, `swimFor.drops`, `swimFor.walk` |  |
-| walk | pvp | 2 | `Brain.karmaArea`, `Brain.siegeArea` |  |  |  |
+| walk | pvp | 1 | `Brain.karmaArea` |  |  |  |
 | walk | store | 1 | `storeState.stoodAt` |  |  |  |
+| walk | siege | 1 | `Brain.siegeArea` |  |  |  |
 | errand | orders | 1 | `orders.follow` |  |  |  |
 | errand | party | 2 |  |  |  | `Brain.spawnWalk`, `Brain.townLeash` |
 | combat | spots | 2 | `spotCand.i` |  |  |  |
 | combat | rest | 1 | `Brain.restWithheld` |  |  |  |
-| combat | servitor | 3 | `Brain.servitorLeading`, `Brain.servitorOrder`, `Brain.servitorStop` |  |  |  |
+| combat | servitor | 2 | `Brain.servitorLeading`, `Brain.servitorOrder` |  |  |  |
 | combat | orders | 1 | `Brain.assisted` |  |  |  |
-| combat | pvp | 31 | `Brain.castInRange`, `Brain.duelFoe`, `Brain.fightKind`, `Brain.fightRule`, `Brain.inDuel`, `Brain.karmaLine`, `Brain.longCastHeld`, `Brain.meleeInRange`, `Brain.moveOK`, `Brain.olympiadFoe`, `Brain.poleHeld`, `Brain.poleReposition`, `Brain.sameField`, `Brain.selectPending`, `Brain.selfHealer`, `Brain.siegeAlly`, `Brain.standIn`, `Brain.stepHeld`, `Brain.swingHeld` |  | `Brain.pkFightBack`, `Brain.pvpCast` | `Brain.partyFoe` |
-| combat | partybuffer | 1 | `assistPlan.target` |  |  |  |
-| combat | party | 1 | `Brain.buffsMembers` |  |  |  |
+| combat | pvp | 24 | `Brain.castInRange`, `Brain.duelFoe`, `Brain.fightKind`, `Brain.fightRule`, `Brain.inDuel`, `Brain.longCastHeld`, `Brain.meleeInRange`, `Brain.moveOK`, `Brain.poleHeld`, `Brain.poleReposition`, `Brain.selectPending`, `Brain.standIn`, `Brain.stepHeld`, `Brain.swingHeld` |  | `Brain.pkFightBack`, `Brain.pvpCast` |  |
+| combat | partybuffer | 2 | `Brain.buffsMembers`, `assistPlan.target` |  |  |  |
+| combat | olympiad | 1 | `Brain.olympiadFoe` |  |  |  |
+| combat | partypvp | 3 | `Brain.selfHealer` |  |  | `Brain.partyFoe` |
+| combat | siege | 2 | `Brain.sameField`, `Brain.siegeAlly` |  |  |  |
 | spots | servitor | 2 | `Brain.servitorModel`, `Brain.spotMargin` |  |  |  |
 | spots | outcome | 3 | `Brain.stayArrive`, `Brain.stayEnd`, `spotStay.open` |  |  |  |
 | spots | status | 1 | `Brain.nearestTown` |  |  |  |
 | spots | trip | 13 | `Brain.farmsNear`, `Brain.planTrip`, `travelTrip.onward`, `travelTrip.unpaidUntil`, `travelTrip.v` |  | `travelTrip.onward` | `Brain.starterTrip` |
-| spots | pvp | 3 | `Brain.karmaWalkFailed`, `Brain.siegeBlocks` |  |  |  |
+| spots | pvp | 1 | `Brain.karmaWalkFailed` |  |  |  |
 | spots | death | 5 | `Brain.deathBars`, `Brain.deathsBroke` |  |  |  |
 | spots | farming | 1 | `Brain.farmTarget` |  |  |  |
 | spots | party | 13 | `Brain.bandPackFits`, `Brain.claimHunt`, `Brain.farmsBand`, `Brain.logNoCarryTrip`, `Brain.misfit`, `Brain.partyCrew`, `Brain.partyExpRates`, `crew.attackers`, `crew.healers` |  |  |  |
@@ -513,7 +609,9 @@ is a down call, inside one package, or a move to `view` or `kit`.
 | spots | townhops | 2 | `townRota.farm` |  |  | `Brain.rotate` |
 | spots | workshop | 9 | `Brain.workshopGear` |  | `workshopCycle.hunt`, `workshopCycle.targets`, `workshopKey.common`, `workshopKey.commonLevel`, `workshopKey.dwarven`, `workshopKey.dwarvenLevel` | `Brain.workshopRotate` |
 | spots | project | 1 | `projectSession.hunt` |  |  |  |
-| rest | party | 3 | `Brain.buffsMembers`, `Brain.partyCrew`, `Brain.rebuffCost` |  |  |  |
+| spots | siege | 2 | `Brain.siegeBlocks` |  |  |  |
+| rest | partybuffer | 2 | `Brain.buffsMembers`, `Brain.rebuffCost` |  |  |  |
+| rest | party | 1 | `Brain.partyCrew` |  |  |  |
 | servitor | partybuffer | 7 | `buffKey.target` |  | `buffKey.skill`, `buffKey.target` |  |
 | servitor | shop | 15 | `reagent.count`, `reagent.item` |  | `reagent.count`, `reagent.item` |  |
 | chat | valuables | 5 | `whisperOut.to`, `whisperQueue.out` |  | `Brain.ruleWhisper`, `Brain.whisperSent`, `whisperQueue.out` |  |
@@ -527,14 +625,16 @@ is a down call, inside one package, or a move to `view` or `kit`.
 | inspect | store | 17 | `manufactureSession.fees`, `manufactureSession.orders`, `storeState.active`, `storeState.adenaAtOpen`, `storeState.bought`, `storeState.craft`, `storeState.kind`, `storeState.products`, `storeState.productsSold`, `storeState.sold`, `storeState.spent`, `storeState.step` | `Brain.buyNeeds` |  |  |
 | outcome | usemeter | 2 | `useMeter.fought` |  |  |  |
 | outcome | party | 1 | `Brain.partyCrew` |  |  |  |
-| orders | pvp | 1 |  |  | `Brain.heardDuel` |  |
+| orders | loot | 1 |  |  | `Brain.stayLeavesMateDrops` |  |
 | orders | party | 13 |  |  | `Brain.heardJoin`, `Brain.playerInviteMe`, `Brain.setPartySlot`, `Brain.unparty`, `Brain.wakeBy` | `Brain.clearSlot` |
 | orders | townhops | 1 |  |  | `Brain.farmNow` |  |
 | orders | crafting | 3 |  |  | `Brain.craftOrder`, `Brain.heardClan`, `Brain.heardCraft` |  |
 | orders | valuables | 1 |  |  |  | `Brain.whisperHeard` |
 | orders | project | 1 |  |  | `Brain.abandonProject` |  |
+| orders | playerhunting | 1 |  |  | `Brain.heardDuel` |  |
 | status | pvp | 1 | `Brain.pvpStatus` |  |  |  |
-| status | party | 7 | `Brain.buffsMissing`, `Brain.carryTrip`, `Brain.lapsesWithin`, `Brain.partyCall`, `Brain.statusErrand`, `Brain.stranded`, `partyStrand.carried` |  |  |  |
+| status | partybuffer | 2 | `Brain.buffsMissing`, `Brain.lapsesWithin` |  |  |  |
+| status | party | 5 | `Brain.carryTrip`, `Brain.partyCall`, `Brain.statusErrand`, `Brain.stranded`, `partyStrand.carried` |  |  |  |
 | status | market | 1 | `Brain.demandStatus` |  |  |  |
 | status | warehouse | 1 | `warehouseErrand.stashed` |  |  |  |
 | status | gear | 1 | `Brain.paidTowns` |  |  |  |
@@ -549,20 +649,23 @@ is a down call, inside one package, or a move to `view` or `kit`.
 | trip | sevensigns | 2 | `Brain.signsEnters`, `Brain.signsRefused` |  |  |  |
 | trip | townhops | 1 | `Brain.planHop` |  |  |  |
 | trip | project | 1 |  |  |  | `Brain.saleTown` |
-| usemeter | shots | 5 | `Brain.buyShot`, `weapon.atkSpd`, `weapon.soulshots`, `weapon.spiritshots` |  |  | `Brain.shotWeapons` |
+| usemeter | shots | 7 | `Brain.buyShot`, `weapon.atkSpd`, `weapon.reuse`, `weapon.soulshots`, `weapon.spiritshots`, `weapon.swing` |  |  | `Brain.shotWeapons` |
 | usemeter | supplytrip | 1 | `townPrep.armed` |  |  |  |
 | shots | shop | 2 | `shopList.products` |  |  | `Brain.nextWeapon` |
 | shots | market | 1 | `marketBook.prices` |  |  |  |
 | shots | gear | 8 | `Brain.valuer`, `Brain.worn`, `gearItem.part`, `gearModel.role`, `gearModel.tank` | `Brain.beatsBy` |  |  |
 | shots | multisell | 1 |  | `Brain.keptWeapon` |  |  |
 | shots | clan | 2 |  |  | `clanShots.grades`, `clanShots.table` |  |
-| pvp | partybuffer | 11 | `Brain.healSkill`, `Brain.patients`, `assistPlan.seen`, `assistPlan.target` |  | `buffKey.skill`, `buffKey.target` | `Brain.assistTarget` |
-| pvp | party | 7 | `Brain.channelMate`, `Brain.onErrand`, `partyStrand.carried` |  |  |  |
-| pvp | supplytrip | 3 | `Brain.onFoot`, `supplyTrip.active` |  |  |  |
-| pvp | gear | 22 | `Brain.townFare`, `gearInputs.key`, `gearModel.build`, `gearModel.buildOf`, `gearModel.calib`, `gearModel.dressed`, `gearModel.in`, `gearModel.norm`, `gearModel.pvp`, `gearModel.value`, `outfit.dyes`, `outfit.key`, `outfit.sets`, `outfit.shot`, `outfit.w` |  | `gearModel.pvp` |  |
-| pvp | classchange | 1 | `classVisit.nobleAsked` |  |  |  |
-| death | party | 6 | `Brain.leaderReported`, `Brain.partyCrew`, `Brain.recallAfterLeader` |  | `Brain.chaseRecall`, `Brain.leaveSlot` | `Brain.partyTrip` |
-| death | shop | 1 |  | `Brain.floor` |  |  |
+| pvp | partybuffer | 3 | `Brain.healSkill` |  | `buffKey.skill`, `buffKey.target` |  |
+| pvp | party | 2 | `Brain.channelMate` |  |  |  |
+| pvp | gear | 23 | `gearInputs.key`, `gearItem.part`, `gearModel.build`, `gearModel.buildOf`, `gearModel.calib`, `gearModel.dressed`, `gearModel.in`, `gearModel.norm`, `gearModel.pvp`, `gearModel.value`, `outfit.dyes`, `outfit.key`, `outfit.sets`, `outfit.shot`, `outfit.w` |  | `gearModel.pvp` |  |
+| pvp | duels | 3 | `Brain.partyDuelFoe`, `Brain.partyDuelLive` |  |  |  |
+| pvp | olympiad | 6 | `Brain.inOlympiad`, `Brain.olympiadFoe` |  | `Brain.olympiadEvent` |  |
+| pvp | playerhunting | 11 | `Brain.engages`, `Brain.nearestPlayer`, `Brain.noHunt`, `Brain.pvpFighters` |  | `Brain.unableSeen`, `findState.hold`, `findState.whisper` | `Brain.answerDuel` |
+| pvp | partypvp | 7 | `Brain.partyFight`, `Brain.partyStrike`, `Brain.sleeps` |  | `Brain.healSeen`, `Brain.launchSeen`, `Brain.partyAttack` | `Brain.partySleep` |
+| pvp | arena | 5 | `arenaTrip.active` |  | `Brain.arenaEnd`, `arenaTrip.died` |  |
+| pvp | siege | 8 | `Brain.battlefield`, `Brain.fieldZone`, `Brain.sameField`, `Brain.siegeAlly`, `Brain.siegeFoe` |  | `Brain.combatZoneSeen`, `Brain.siegeDied`, `Brain.siegeEvent` |  |
+| death | party | 10 | `Brain.leaderReported`, `Brain.partyCrew`, `Brain.partyDetail`, `Brain.recallAfterLeader`, `raiseState.restarted` |  | `Brain.chaseRecall`, `Brain.leaveSlot`, `raiseState.answered`, `raiseState.restarted` | `Brain.partyTrip` |
 | farming | party | 2 | `Brain.gathering` |  |  |  |
 | loot | party | 6 | `Brain.craftAside` | `Brain.keepForKeeper`, `Brain.keeperFits`, `Brain.keeperTakes`, `Brain.keptForKeeper`, `Brain.requeueKept` |  |  |
 | loot | shop | 6 | `shopVisit.v` | `Brain.junk`, `Brain.keepsItem`, `Brain.uses` |  |  |
@@ -572,24 +675,40 @@ is a down call, inside one package, or a move to `view` or `kit`.
 | loot | valuables | 3 |  | `Brain.valuable`, `Brain.valuableFees` |  |  |
 | loot | project | 1 | `Brain.saleScroll` |  |  |  |
 | loot | store | 1 | `storeState.stoodAt` |  |  |  |
-| partybuffer | party | 1 |  |  |  | `Brain.defendTarget` |
+| deathpenalty | shop | 1 |  | `Brain.floor` |  |  |
+| partyclaim | partyrooms | 2 | `roomAsk.leader`, `roomVolunteer.asked` |  |  |  |
+| partybuffer | party | 3 | `Brain.townOf` |  |  | `Brain.defendTarget`, `Brain.partyTrip` |
+| partybuffer | partyrooms | 2 | `Brain.onErrand` |  |  |  |
 | partybuffer | shop | 3 | `reagent.count`, `reagent.item` |  |  |  |
-| party | shop | 5 | `shopVisit.v` |  | `shopVisit.teleported`, `shopVisit.v` |  |
-| party | supplytrip | 9 | `Brain.onFoot`, `supplyTrip.active`, `townPrep.armed` |  |  |  |
+| partybuffer | enchant | 1 | `Brain.inTown` |  |  |  |
+| party | partyrooms | 1 | `Brain.knownGM` |  |  |  |
+| party | shop | 4 | `shopVisit.v` |  | `shopVisit.teleported`, `shopVisit.v` |  |
+| party | supplytrip | 8 | `Brain.onFoot`, `supplyTrip.active`, `townPrep.armed` |  |  |  |
 | party | trade | 17 | `Brain.boardTown`, `handoverRun.post`, `handoverRun.rows`, `handoverRun.takes` |  | `handoverRun.failed`, `handoverRun.handed`, `handoverRun.id`, `handoverRun.post`, `handoverRun.price`, `handoverRun.rows`, `handoverRun.sale`, `handoverRun.sent` |  |
 | party | market | 5 | `Brain.huntHolds`, `Brain.readBoard`, `marketVisit.end`, `marketVisit.v` |  | `marketVisit.v` |  |
 | party | warehouse | 3 | `warehouseErrand.running` |  | `warehouseErrand.fail`, `warehouseErrand.v` |  |
 | party | gear | 1 | `gearState.until` |  |  |  |
-| party | dyes | 6 | `dyeVisit.v` |  | `dyeVisit.end`, `dyeVisit.v` |  |
-| party | enchant | 2 | `Brain.inTown` |  |  |  |
+| party | dyes | 5 | `dyeVisit.v` |  | `dyeVisit.end`, `dyeVisit.v` |  |
+| party | enchant | 1 | `Brain.inTown` |  |  |  |
 | party | multisell | 6 | `exchangeErrand.v`, `shadowErrand.v` |  | `exchangeErrand.end`, `exchangeErrand.v`, `shadowErrand.end`, `shadowErrand.v` |  |
-| party | newbie | 3 | `newbieVisit.v` |  | `newbieVisit.v` |  |
+| party | newbie | 2 | `newbieVisit.v` |  | `newbieVisit.v` |  |
 | party | townhops | 1 | `townRota.farm` |  |  |  |
-| party | training | 9 | `trainerVisit.npc`, `trainerVisit.v`, `trainerVisit.walk` |  | `trainerVisit.reset`, `trainerVisit.v`, `trainerVisit.walk` |  |
-| party | classchange | 8 | `classVisit.v` |  | `classVisit.asked`, `classVisit.menu`, `classVisit.v` |  |
-| party | valuables | 4 | `Brain.errandRunning`, `sessionRound.phase` |  |  |  |
+| party | training | 8 | `trainerVisit.npc`, `trainerVisit.v`, `trainerVisit.walk` |  | `trainerVisit.reset`, `trainerVisit.v`, `trainerVisit.walk` |  |
+| party | classchange | 7 | `classVisit.v` |  | `classVisit.asked`, `classVisit.menu`, `classVisit.v` |  |
+| party | valuables | 2 | `Brain.errandRunning`, `sessionRound.phase` |  |  |  |
 | party | workshop | 3 | `workshopCycle.town`, `workshopCycle.until` |  |  | `Brain.huntOver` |
-| party | store | 4 | `storeState.stoodAt` |  | `storeState.active` |  |
+| party | store | 3 | `storeState.stoodAt` |  | `storeState.active` |  |
+| party | partypvp | 1 | `Brain.inParty` |  |  |  |
+| party | arena | 4 | `arenaTrip.active` |  |  |  |
+| partyrooms | shop | 1 | `shopVisit.v` |  |  |  |
+| partyrooms | supplytrip | 1 | `supplyTrip.active` |  |  |  |
+| partyrooms | dyes | 1 | `dyeVisit.v` |  |  |  |
+| partyrooms | newbie | 1 | `newbieVisit.v` |  |  |  |
+| partyrooms | training | 1 | `trainerVisit.npc` |  |  |  |
+| partyrooms | classchange | 1 | `classVisit.v` |  |  |  |
+| partyrooms | valuables | 2 | `Brain.errandRunning`, `sessionRound.phase` |  |  |  |
+| partyrooms | store | 1 |  |  | `storeState.active` |  |
+| partyrooms | arena | 1 | `arenaTrip.active` |  |  |  |
 | shop | supplytrip | 1 |  |  |  | `Brain.loadSendsHome` |
 | shop | market | 5 | `Brain.workshopOre` | `Brain.chainKeeps`, `Brain.chainLacks`, `Brain.demandKept` |  | `Brain.shopGoal` |
 | shop | gear | 14 | `Brain.pieceScore`, `Brain.spend`, `Brain.worn`, `gearItem.part` | `Brain.gearWants`, `Brain.keepsForSet`, `Brain.upgrade` | `Brain.gearGoal` | `Brain.jumpGoal` |
@@ -632,6 +751,7 @@ is a down call, inside one package, or a move to `view` or `kit`.
 | enchant | store | 1 |  |  | `storeState.active` |  |
 | multisell | crafting | 1 |  |  | `Brain.crystalExchange` |  |
 | multisell | store | 1 | `Brain.freeCrystals` |  |  |  |
+| classchange | olympiad | 2 | `Brain.nobleDue` |  |  |  |
 | crafting | clan | 1 | `Brain.shotGradesNow` |  |  |  |
 | crafting | workshop | 45 | `Brain.crystalWorth`, `Brain.workshopLearn`, `workshopCycle.aged`, `workshopCycle.bought`, `workshopCycle.productSeen`, `workshopCycle.shopGear`, `workshopKeep.crystals`, `workshopKeep.materials`, `workshopKeep.products` | `Brain.unwantedGear`, `Brain.workshopKeep` | `Brain.endWorkshopCraft`, `Brain.tripWorkshopCraft`, `Brain.workshopReplan`, `workshopCycle.aged`, `workshopCycle.bought`, `workshopCycle.productSeen`, `workshopCycle.shopGear` | `Brain.crystalLoot` |
 | crafting | store | 8 | `buyListed.gear`, `buyListed.row`, `buySession.held`, `buySession.rows`, `storeState.buy` |  |  |  |
@@ -640,46 +760,51 @@ is a down call, inside one package, or a move to `view` or `kit`.
 | valuables | project | 1 |  | `Brain.projectKeeps` |  |  |
 | valuables | store | 10 | `Brain.called`, `Brain.storeListed`, `Brain.storePrice` |  | `storeState.active` | `Brain.tradeReady` |
 | workshop | store | 8 | `Brain.called`, `storeState.kind`, `storeState.products` |  | `Brain.pickSession`, `storeState.active` | `Brain.buyWork`, `Brain.productWork` |
+| duels | playerhunting | 2 | `Brain.duelGround`, `Brain.nearestPlayer` |  |  |  |
+| playerhunting | arena | 1 | `arenaTrip.active` |  |  |  |
+| playerhunting | siege | 1 | `siegeState.fields` |  |  |  |
 
 The 125 functions that move to `view`: `Brain.adena`, `Brain.affords`, `Brain.agreedDeal`, `Brain.arenaAt`, `Brain.bagFull`, `Brain.between`, `Brain.bookRoom`, `Brain.botLevels`, `Brain.bowEquipped`, `Brain.bowWaits`, `Brain.buffDue`, `Brain.buffDueWithin`, `Brain.buyListable`, `Brain.buyPrice`, `Brain.carried`, `Brain.carriedLoose`, `Brain.carrying`, `Brain.castReach`, `Brain.castReady`, `Brain.chatDelay`, `Brain.classOf`, `Brain.craftGiveFrom`, `Brain.craftLevel`, `Brain.craftStock`, `Brain.crafting`, `Brain.demandSettings`, `Brain.dualsOn`, `Brain.firstShotRate`, `Brain.fitBand`, `Brain.gatherHold`, `Brain.gearClass`, `Brain.gearFits`, `Brain.gearItem`, `Brain.giveUp`, `Brain.hold`, `Brain.huntLeads`, `Brain.huntReceiver`, `Brain.immobile`, `Brain.inBotParty`, `Brain.inTradeRange`, `Brain.inviteSent`, `Brain.isShadow`, `Brain.itemSaleOn`, `Brain.keepsPvPItem`, `Brain.keepsRecovery`, `Brain.keepsScroll`, `Brain.leader`, `Brain.leaderStands`, `Brain.leading`, `Brain.leadsBotMembers`, `Brain.leadsBotParty`, `Brain.leadsWide`, `Brain.learnable`, `Brain.learnableBy`, `Brain.liveServitor`, `Brain.loadFits`, `Brain.manufactureWork`, `Brain.mateRestrained`, `Brain.mayFlee`, `Brain.memberActive`, `Brain.memberShotGrades`, `Brain.merchantPays`, `Brain.missingItem`, `Brain.monsterOnly`, `Brain.nearestNPC`, `Brain.partyClaimEvent`, `Brain.partyHunt`, `Brain.partyMate`, `Brain.partyMateNamed`, `Brain.penaltyLog`, `Brain.projectScroll`, `Brain.projectShare`, `Brain.projectsOn`, `Brain.raiseScrollWants`, `Brain.rawWorn`, `Brain.reaches`, `Brain.reactDelay`, `Brain.reagentOf`, `Brain.recipeWorth`, `Brain.recoveryWants`, `Brain.releaseCraftBoard`, `Brain.releasePartyClaim`, `Brain.reported`, `Brain.restockOf`, `Brain.rotates`, `Brain.safeToEscape`, `Brain.sameArena`, `Brain.scrollSaleOn`, `Brain.shareLevel`, `Brain.shotStock`, `Brain.shotTable`, `Brain.shotWithoutCrystal`, `Brain.shotsFor`, `Brain.signsMode`, `Brain.skillAt`, `Brain.skillData`, `Brain.slotAnswer`, `Brain.slotted`, `Brain.slowed`, `Brain.soldNear`, `Brain.soldWithin`, `Brain.spell`, `Brain.spiritshotCharged`, `Brain.spotItems`, `Brain.spotNear`, `Brain.spotWeight`, `Brain.stepShares`, `Brain.summonAffords`, `Brain.summonFrom`, `Brain.summonLife`, `Brain.supplyCures`, `Brain.supplyPotion`, `Brain.takesDuels`, `Brain.tripChoose`, `Brain.tripCount`, `Brain.unarmedBow`, `Brain.unsaved`, `Brain.valuableUnit`, `Brain.valuablesByScore`, `Brain.vitals`, `Brain.weightCap`, `Brain.withdrawRows`, `Brain.workshopInput`, `Brain.workshopShot`, `Brain.workshops`.
 
 ## 6. The surface of kept code (gate item 7, third point; #1151)
 
-ME1's Surface table (`brain-crossings.md`, "Surface", at `1390095`) is the list, name by name:
-622 unexported names of kept code that brain code uses. #1151 exports them by these rules:
+ME1's Surface table (`brain-crossings.md`, "Surface", at `7e34b1b`) is the list, name by name:
+643 unexported names of kept code that brain code uses. #1151 exports them by these rules:
 
-- **Methods, functions, constants, variables and types** (173 methods, 19 functions, 147
-  constants, 19 variables, 29 types) are exported under their own name, capitalized, except the
+- **Methods, functions, constants, variables and types** (180 methods, 19 functions, 149
+  constants, 20 variables, 32 types) are exported under their own name, capitalized, except the
   names only code that stays in `botclient` uses (below).
-- **Fields of kept types other than `TravelMap`** (175): read ones get an accessor; the 106
+- **Fields of kept types other than `TravelMap`** (180): read ones get an accessor; the 110
   written ones are written today by brain code, and each gets the owner's method that states the
   write, or moves with its feature (the `PartyClaims` writes are the `partyclaim` package's, which
   calls the registry's methods).
-- **`TravelMap`** (60 fields, 31 methods): section 7.
+- **`TravelMap`** (63 fields, 32 methods): section 7.
 - **Kept code the measurement counts as features.** Two files hold code that stays in `botclient`
-  although the analyzer's map gives them to a feature: `travel.go`'s builder, `NewTravelMap` (which
+  although the analyzer's map gives them to a package (`travel.go` to `trip`, `decodeskip.go` to
+  the kernel): `travel.go`'s builder, `NewTravelMap` (which
   `cmd/bots` calls, with `setHennas`), and `decodeskip.go`'s `gameDecodeError` and
   `loginDecodeError` (which `login.go` and `character.go` call). The names only they use stay
   unexported: the eight functions `indexBuffPotions`, `indexMaxCharges`, `indexMultisells`,
   `indexPotions`, `indexShots`, `indexSkillStacks`, `indexSupply`, `indexWeights`; the method
   `TravelMap.setHennas`; the type `decodeError`. The rest of `travel.go` goes with `trip`; of
   `decodeskip.go` only `Brain.skipped` is brain code (the kernel's), the rest is the session's.
-  The map is revised with the rest (#1281).
-- **Not exported:** the 41 fields brain code writes and never reads. The writes go through the
+  The map of #1281 gives them these owners; the names above do not change.
+- **Not exported:** the 46 fields brain code writes and never reads. The writes go through the
   owner's methods (the bullet on fields) or stay in kept code:
-  - `TravelMap` (13, written only by `NewTravelMap`): `aggro`, `bosses`, `corpseTimes`,
+  - `TravelMap` (14, written only by `NewTravelMap`): `aggro`, `bosses`, `corpseTimes`,
     `maxCharges`, `monsters`, `npcLevels`, `potions`, `reagents`, `refMobs`, `skillStacks`,
-    `stacks`, `supply`, `undead`;
+    `stacks`, `supply`, `undead`, `unwielded`, `unworn`;
   - `decodeError` (5, written only by its two constructors): `err`, `key`, `length`, `login`,
     `packet`;
   - `PartyClaims` (5, the `partyclaim` package's, through the registry's methods): `byBot`,
     `byLeader`, `carried`, `fares`, `roomJoins`;
-  - the other 18, each through a method or constructor of its owner type that #1151 adds:
+  - the other 22, each through a method or constructor of its owner type that #1151 adds:
     `AdBoard` `last`, `perHour`, `regionGap` (valuables); `Channel` `asked` and `ChannelParty`
     `askedAt` (party); `CraftBoard` `clans` (crafting); `OutcomeQueue` `ch` (outcome); `SelfState`
-    `answerLag` (walk); `demandPiece` `most`, `gradePiece` `item`, `most`, `pays`, `wantPiece`
+    `answerLag` (walk) and `coolEnd` (pvp); `World` `heldSwing` (the kernel); `demandPiece` `most`, `gradePiece` `item`, `most`, `pays`, `wantPiece`
     `units` (market, gear); `marketBuyRow` `count`, `marketCraftRow` `product`, `marketListing`
-    `name` (store); `stockCount` `count`, `item` (workshop).
+    `name` (store); `multisellPages` `cache`, `html` (shop, warehouse); `stockCount` `count`, `item`
+    (workshop).
 
   A name of this list that gains a reader is exported then.
 - **Added to it:** the four errors of a session's end, the session's constructor (NB9), the
@@ -687,7 +812,7 @@ ME1's Surface table (`brain-crossings.md`, "Surface", at `1390095`) is the list,
   does not list yet (they are brain code today, so their names are in the table already; a
   function that moves into kept code instead adds its own exported name).
 
-The 51 names whose only user is the kernel are in the export list too: the new kernel needs them.
+The 60 names whose only user is the kernel are in the export list too: the new kernel needs them.
 
 ## 7. `TravelMap` (gate item 7, the fifth question)
 
@@ -698,7 +823,8 @@ only through methods.
   assigns its receiver, `setHennas`, is called only by the builder), and then shared read-only
   across the bots' goroutines. That ownership is what a split would have to keep, and one type
   keeps it most simply.
-- 45 of its 60 fields are read by features other than the builder; 15 are the builder's alone.
+- 45 of its 63 fields are read by packages other than `trip`, which holds the builder's file; 18
+  are read only there or by no brain code.
   The new brain's features read the 45 through methods #1151 adds, beside the 31 methods they use
   today. A split into parts (places, items and prices, recipes, fights, merchants) behind the same
   methods would change only kept code, which both brains share in a split run (NB10), for no
@@ -731,19 +857,19 @@ the layer section 1 gives it.
 | Row | Features | Present lines | Lanes at the assumption | Specs today | Sets to write |
 | --- | --- | ---: | ---: | ---: | ---: |
 | NB9 (#1151) | the seam, the exports of section 6, the guard | — | 3 (#1152 to #1154) | — | — |
-| Kernel (#1155) | the kernel, `facts`, `kit`, `view`, `walk`, `errand`; the tags of section 2; the analyzer's map | 3,833 + 2,646 | 7 | 34 | — |
-| The hunter (#1156) | 19 + 5 always-on | 20,312 (pvp's 6,853 included) | 25 | 226 | 1 |
-| Party (#1162) | 3 | 6,377 | 5 | 53 | 1 |
-| Supplies (#1160) | 2 | 2,243 | 3 | 27 | 0 |
+| Kernel (#1155) | the kernel, `facts`, `kit`, `view`, `walk`, `errand`; the tags of section 2 | 3,835 + 2,946 | 7 | 34 | — |
+| The hunter (#1156) | 19 + 5 always-on | 18,400 (pvp's 4,439 included) | 25 | 226 | 1 |
+| Party (#1162) | 3 | 6,376 | 6 | 53 | 1 |
+| Supplies (#1160) | 2 | 2,311 | 3 | 27 | 0 |
 | Market and trade (#1163) | 2 | 4,595 | 4 | 10 | 1 |
-| Other town errands (#1161) | 10 | 8,813 | 13 | 11 | 9 |
-| Special (#1164) | 12 | 10,671 + the PvP modes | 10 | 8 | 11 |
+| Other town errands (#1161) | 10 | 9,057 | 13 | 11 | 9 |
+| Special (#1164) | 12 | 13,220 (the six PvP modes' 2,549 included) | 16 | 8 | 11 |
 | Presets (#1165), NB7 and RS2 (#1166, #1167) | — | — | as filed | — | — |
-| NB12 (#1168) | the present brain's 59,490 lines of measured features, less the kept types | — | 1 | — | — |
+| NB12 (#1168) | the present brain's 60,740 lines of measured features, less the kept types | — | 1 | — | — |
 
-The pvp code is counted once, in the hunter's row; the modes' share of it moves to the special
-row when the analyzer's map is revised. In total: 48 features and 5 always-on packages, and 23 spec sets.
-The rows sum to 71 lanes at the assumption: 67 for the kernel and the six groups, the rewrite
+The pvp code is counted once: `pvp`'s 4,439 lines in the hunter's row, the six modes' 2,549 in the
+special row, as the analyzer's map now divides them. In total: 48 features and 5 always-on packages, and 23 spec sets.
+The rows sum to 78 lanes at the assumption: 74 for the kernel and the six groups, the rewrite
 itself, and 4 for NB9's seam (3) and NB12 (1); the presets', NB7's and RS2's issues are as filed
 and not counted.
 
@@ -769,9 +895,9 @@ No item is broken.
 - **NB3:** the template is seven slots of thirteen handlers, entries doing one kind's work are
   split, derived events take no template, handlers declare their kinds, and the conditions around
   groups of calls are derived events (section 4). `composition.md` points here.
-- **NB5:** the D71 uses are the 32 of section 5, and NB7's needs list is also the way features ask
+- **NB5:** the D71 uses are the 33 of section 5 (35 with the two of `prompts`), and NB7's needs list is also the way features ask
   each other what the bot keeps.
-- **NB8:** `TravelMap` has 60 fields, not 59, and is not split.
+- **NB8:** `TravelMap` has 63 fields at `7e34b1b` (60 at `1390095`, not 59), and is not split.
 - **NB10:** the order of the groups is ME2's, with its cost stated (section 5).
 - **M18:** the sizes and the order of section 8. The issues are amended to this document after it
   merges (the amendment is part of #1148's acceptance).
@@ -782,9 +908,10 @@ No item is broken.
   6 is open on that.
 - **The resolution is an estimate.** The classes of section 5 come from a scan of method bodies,
   not from types; each M18 PR checks the rows of its pairs.
-- **Eleven packages are not measured apart** (section 1); their crossings are resolved when the
-  analyzer's map is revised (#1281).
+- **Three packages are not measured apart,** `prompts`, `goal` and `idle` (rule bodies of
+  `rules.go`, kept there by D72), and `duels` only in its one file (section 1); section 5 resolves
+  them by hand, and an M18 PR that moves their code checks those rows.
 - **`decide`'s and `send`'s forms are untried;** the kernel's PR is their first test.
 - **The rewrite rate is assumed,** not measured; the hunter measures it.
-- **32 D71 interfaces** is more than an exception sounds like. The owner allowed them for this case
+- **33 D71 interfaces** (35 with `prompts`') is more than an exception sounds like. The owner allowed them for this case
   (PQ14); the list says where facts or events did not fit by the estimate's rules.

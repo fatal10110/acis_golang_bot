@@ -1161,14 +1161,18 @@ world units):
   spot at start only as a shore spot (`Nav.DrySpots`, `shoreSpot`). Two conditions hold for one:
   - a dry walkable cell of its territory lies within `spotSnap` (400) of the centre, the cell the
     claim snaps to (`Brain.snapSpot`, in the bot's SCC);
-  - at least `spotDryShare` (half) of its territory, sampled on a 64-unit grid
-    (`Planner.GroundShare`), is dry walkable ground.
+  - at least the dry share of its territory, sampled on a 64-unit grid
+    (`Planner.GroundShare`), is dry walkable ground. The share is
+    `botclient.DefaultSpotDryShare`, 0.36, or what `-spot-dry-share` says (#1306; it was half
+    until then).
 
   The bot walks to the dry cell and farms there like any spot. Monsters in water are fought only
   when they come ashore or, for a ranged bot, from the shore (Clicks, above). Monsters swim and
   never drown, and an archer shoots from the water, so a spot whose territory is mostly water
-  would leave a melee bot fleeing. The registry drops every other wet-centred spot and logs
-  `wet_dropped` and `shore_kept`. Without the navigation it keeps them all. No bot fights in water:
+  would leave a melee bot fleeing; the owner accepted that for the 0.36 spots (#1306) and the
+  next home run measures the shore bots' deaths and exp before more are opened. The registry
+  drops every other wet-centred spot and logs `wet_dropped`, `shore_kept` and the `dry_share` it
+  judged by on the `farming spots` line. Without the navigation it keeps them all. No bot fights in water:
   that would cost drowning and the monster's damage at once, and needs a surfacing rule and wet
   exceptions to clicks, blacklisting and loot. Neither the hierarchy nor the nav cache changes.
 
@@ -1184,12 +1188,19 @@ world units):
   | 301 to 800 | 31 |
   | more than 800 | 15 |
 
-  - **Kept (2):** `innadrill05_18` and `innadrill05_20`. The centre is a wet speck in a dry
-    territory (dry share 0.98 and 0.99).
-  - **Dropped, a dry cell near the centre (53):** all in 21_24, but the territory is mostly
-    sea. Dry share is 0.47 for the four `t21_24_096xx`, 0.36 for the six `t21_24_094xx`,
-    0.19 for the seven `t21_24_088xx`, and 0.14 or less for the other 36.
+  - **Kept at half (2):** `innadrill05_18` and `innadrill05_20`. The centre is a wet speck in a
+    dry territory (dry share 0.98 and 0.99).
+  - **A dry cell near the centre, a mostly-sea territory (53):** all in 21_24. Dry share is 0.47
+    for the four `t21_24_096xx`, 0.36 for the six `t21_24_094xx`, 0.19 for the seven
+    `t21_24_088xx`, and 0.14 or less for the other 36. Half dropped all 53. **Owner decision
+    (#1306, 2026-12-15):** the default share is 0.36, which keeps the 10 spots of the first two
+    groups, so 12 are kept and 108 dropped, and the 43 under 0.36 stay out. Measured on the
+    owner's data with `TestOwnerWetSpots` at aeba9f5: `shore spots kept 12`, 55 spots with a dry
+    cell within 400 of the centre, the six `t21_24_094xx` at 0.3605 and the four `t21_24_096xx`
+    at 0.4725. The `t21_24_094xx` clear the default by 0.0005, so a share set above 0.3605
+    drops them; the `shore_kept` of the `farming spots` start line is the check.
   - **Dropped, no dry cell within 400 of the centre (65):** in 17 of them, none within 3000.
+    The sea floor stays out whatever the share.
 - **Walker**: `Planner.Swim` is the swim speed times `swimBreath`, 24 s: half the dwarf's 48 s,
   since the bot sees neither its Breath stat nor, with `AllowWater` off, a countdown. The bot's
   own dead reckoning swims the part of a move in water (`Water.Span`) at the swim speed in 3D,
@@ -1218,6 +1229,47 @@ deepest (`t21_24_00302` to `t21_24_00802`, floors -4093 to -4580) need a longer 
 breath. `oren13_1920_052sm1` is over budget either way; water is not why. The walker takes the
 planner's routes to the 9 spots whose centre is in water only to follow a leader there; the spot
 registry drops those spots (#275; the shore spots of #1276 aside, "Spots" above).
+
+**Seven Signs dungeon gatekeepers (#1064).** No bot has a route to any of the 14 Dungeon
+Gatekeepers (31095 to 31102 of the necropolises, 31114 to 31119 of the catacombs) from the
+standard destination above it. `TestOwnerSignsGateRoutes` and `TestOwnerSignsShaft`
+(`internal/botclient/signs_gate_owner_test.go`, local only) re-probe it on the owner's caches
+(nav.cache v9) with the follower's swim budget of #1276 (swim speed 50 times `swimBudget`: 8,427
+units for an elf mage, 16,001 for a human fighter, 19,326 for a dwarf fighter,
+all at full HP, against the 1,200 the issue probed with):
+
+- The hierarchy has no route, doors open or as spawned, and the cell planner's search spends its
+  4,000,000 cells (`ErrBudget`) with every one of those swims, so the outcome of #1064 does not
+  change with the breath.
+- The issue's cause was wrong for the way down. Every ziggurat has a shaft (a 640 or 752 square
+  water zone about 2,300 tall) under its surface destination, then a flooded tunnel (577 tall)
+  to a dry pocket with the gatekeeper. The surface runs down a ramp whose last cells are under the
+  shaft zone's top (31095: floors -3448 and -3472 under -3434), and the server's own `CanMove`
+  lets a swimmer there go on down to the shaft's floor 2,200 units below (-5656): a real player
+  gets down, so this is not a server or geodata gap, and no nav build link is needed. Each leg
+  plans on its own: destination to ramp 446 units, ramp to shaft floor, shaft to tunnel, tunnel to
+  the dry end, dry end to gatekeeper 1,244 units (`TestOwnerSignsShaft` logs them).
+- The planner cannot find it in one search, because the step down into the shaft costs as a fall:
+  `dropCost` weighs 1,000 per 96 units of the 2,200 (fall damage; the server skips its fall check
+  for a swimmer, `CheckFall` with `!liveSwimming`), about 22,000 tenths of a cell, so the search
+  floods the world first. With that cost left out for a step out of a wet cell (a scratch change,
+  not shipped), the leg from the ramp takes 0.1 s instead of 4.4 s and, planned in three legs
+  (destination to the shaft's floor, to the tunnel's middle, to the gatekeeper, each within the
+  walker's 400,000 cells), all 14 gatekeepers route: longest swims 2,200 to 2,400 for the shaft,
+  about 1,100 along the tunnel and 500 to 570 more to the dry end, a swim of about 4,000 units
+  (80 s at speed 50) in all. One search from the destination still ends `ErrBudget` for 13 of the
+  14 (the 14th, 31119, finds one of 3,422 units), so a route needs waypoints or a planner that
+  weighs depth.
+- A member plans no trip that never completes: the gatekeeper is not in the destination's SCC, so
+  `navDistance` is false and the trip search never takes the leg, nor any `ssq_*` spot near it
+  (the test asserts both). The dungeon spots stay reachable from the inside landing of a
+  gatekeeper only.
+
+What a route would need, all three (#1318): the cell planner weighs a step out of a wet cell as
+a swim, not a fall; a walk of the gatekeeper leg may swim about 4,000 units, which is one breath
+of 24 s only for 1,200 (`swimBudget` limits it by HP, as a follower's) and takes a drowning check
+of its own; and the trip search ranks the leg by a swim-aware distance, as `navDistance` is the
+dry hierarchy's.
 
 ### 3. `botclient`: door table and walker
 
@@ -1509,7 +1561,12 @@ unreachable (with a reason).
     Answers with a far origin rose in the same hours (134 against 42 an hour, and 116 against 63)
     and were not examined. A line does not say which click its answer belongs to, so how many of
     them the rule above removes is not measured. What kept the bot's PC busy in those hours is not
-    known (#1287).
+    known: the same process and build were quiet after 22:35, which is consistent with the PC not
+    scheduling the bot, not proof (#1287; the statement and its evidence are in `docs/home.md`,
+    "Late wakeups"). The bot's own part, a timer wake running before the queued events were
+    applied, is fixed: `Brain.Run` applies them first, so the answer of a walk segment already
+    queued is read before the wake gives the segment up. `wake_stalls` in the metrics lists the
+    minutes with a late wake for the next run.
   - **Answers around a click-ahead.** The connection keeps the server's order, so what the server
     sent about the previous segment before it took the click arrives before the click's answer,
     and that answer always moves (a direct click toward the next waypoint):

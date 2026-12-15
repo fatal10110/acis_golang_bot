@@ -21,10 +21,12 @@ var (
 
 // TestLiveNavSwim has a bot follow the GM from swimShore across the water
 // to swimFar, out of sight. runWatched asserts nav_desync_total 0 and the
-// blocked stops the step chain predicts.
+// blocked stops the step chain predicts. Its account group "ws" is its own:
+// "wm" is TestLiveFollowMovingLeader's, and a second login of an account
+// already in game evicts the first (docs/e2e-live.md).
 func TestLiveNavSwim(t *testing.T) {
 	t.Parallel()
-	followAcross(t, "wm", swimShore, swimFar)
+	followAcross(t, "ws", swimShore, swimFar)
 }
 
 // TestLiveNavSwimBack is TestLiveNavSwim the other way, from swimFar back

@@ -651,10 +651,11 @@ Generated: do not edit. Regenerate with
     go test ./internal/botclient -run TestBrainCrossings -update-brain-crossings
 
 The two tables of ME1 (docs/composition.md section 8, #1131), measured on the
-non-test files of ` + "`internal/botclient`" + ` by ` + "`crossings_test.go`" + `. Which file is
-which feature, and which types are kept, is
-` + "`internal/botclient/testdata/crossing_features.txt`" + `. They are measurements and
-enforce nothing.
+non-test files of ` + "`internal/botclient`" + ` by ` + "`crossings_test.go`" + `. A feature
+below is a package of the new brain (docs/new-brain.md section 1). Which file is
+which one, which part of a file it is not measured apart from, and which types
+are kept, is ` + "`internal/botclient/testdata/crossing_features.txt`" + `. They are
+measurements and enforce nothing.
 
 Brain code is every method of ` + "`Brain`" + ` and, outside the core files, everything
 that is not a kept type or a method of one. A count is of places in the source.

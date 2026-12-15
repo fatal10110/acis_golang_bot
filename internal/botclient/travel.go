@@ -107,6 +107,9 @@ type TravelMap struct {
 	// unwielded are the weapons a player cannot get, which the reference
 	// gear leaves out (indexUnwielded).
 	unwielded map[int32]bool
+	// unworn are the armor and jewelry a player cannot get, which the
+	// reference gear leaves out too (indexUnworn).
+	unworn map[int32]bool
 	// keepers are the warehouse keeper templates with a fixed spawn whose
 	// pages link a warehouse (warehouseKeepers).
 	keepers map[int32]bool
@@ -331,6 +334,7 @@ func NewTravelMap(dp *datapack.Datapack, supply SupplyConfig) *TravelMap {
 			m.bosses[id] = true
 		}
 	}
+	m.unworn = indexUnworn(m.gear, m.spawnedSold, dp.Multisells, m.craftItems, dp.NPCs, m.bosses)
 	m.keepers = warehouseKeepers(dp, m.spawns)
 	guardIDs := make([]int32, 0)
 	for id := range m.spawns {

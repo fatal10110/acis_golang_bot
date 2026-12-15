@@ -26,10 +26,12 @@ func expertiseGrade(level int) int32 {
 // type among those a player can get (indexUnwielded), with a one-handed
 // weapon the set's shield where gc wears a shield
 // (else the grade's middle-priced shield), and the grade's middle-priced
-// necklace, two earrings and two rings. "Middle-priced" is the median by
-// reference price, the lower one of an even count, the template id
-// breaking ties: the grade's cheapest pieces (common items) and its top
-// ones (raid jewelry) are not what a player of the grade typically wears.
+// necklace, two earrings and two rings. Only a piece a player can get
+// counts there too (indexUnworn, #1292): a set whose every piece is one,
+// and a shield or a piece of jewelry that is. "Middle-priced" is the median
+// by reference price, the lower one of an even count, the template id
+// breaking ties: the grade's cheapest pieces (common items) are not what a
+// player of the grade typically wears.
 // items are the templates, funcs the complete set's skills' stat functions
 // (setFuncs); none below grade D or for a slot the grade has no piece of.
 func (m *TravelMap) refGear(gc GearClass, grade int32) (items []datapack.Item, funcs []datapack.StatFunc) {
@@ -47,18 +49,26 @@ func (m *TravelMap) refGear(gc GearClass, grade int32) (items []datapack.Item, f
 				weapons = append(weapons, id)
 			}
 		case slotShield:
-			shields = append(shields, id)
+			if !m.unworn[id] {
+				shields = append(shields, id)
+			}
 		case slotNeck:
-			neck = append(neck, id)
+			if !m.unworn[id] {
+				neck = append(neck, id)
+			}
 		case slotEar:
-			ear = append(ear, id)
+			if !m.unworn[id] {
+				ear = append(ear, id)
+			}
 		case slotFinger:
-			finger = append(finger, id)
+			if !m.unworn[id] {
+				finger = append(finger, id)
+			}
 		}
 	}
 	var sets []int32
-	for chest := range m.sets {
-		if g := m.gear[chest]; g.grade == grade && g.kind == gc.Armor {
+	for chest, set := range m.sets {
+		if g := m.gear[chest]; g.grade == grade && g.kind == gc.Armor && !m.setUnworn(set) {
 			sets = append(sets, chest)
 		}
 	}
@@ -109,6 +119,57 @@ func indexUnwielded(gear map[int32]gearItem, sold map[int32]bool, multisells []d
 		}
 	}
 	return out
+}
+
+// indexUnworn is the armor and jewelry of gear (every slot but the
+// weapon's, which indexUnwielded covers) a player cannot get: not among
+// sold (spawnedSold) or crafted (indexCraftItems) and neither a multisell
+// list's product nor dropped or spoiled by an NPC that is no boss (bosses).
+// Monsters' pieces and the datapack's unobtainable ones (the Blessing
+// jewelry, which only a shop list no NPC opens sells) are graded and priced
+// like players' ones, and a raid boss's jewelry is not what a player of the
+// grade typically wears (#1292). Every multisell list counts, as for
+// weapons; a quest reward is not read, so a piece only a quest gives counts
+// as none a player can get.
+func indexUnworn(gear map[int32]gearItem, sold map[int32]bool, multisells []datapack.Multisell, crafted map[int32]bool, npcs map[int32]datapack.NPC, bosses map[int32]bool) map[int32]bool {
+	got := make(map[int32]bool)
+	for _, ms := range multisells {
+		for _, row := range ms.Rows {
+			for _, p := range row.Products {
+				got[p.ItemID] = true
+			}
+		}
+	}
+	for id, n := range npcs {
+		if bosses[id] {
+			continue
+		}
+		for _, c := range n.Drops {
+			if c.Kind != datapack.DropKindDrop && c.Kind != datapack.DropKindSpoil {
+				continue
+			}
+			for _, d := range c.Drops {
+				got[d.ItemID] = true
+			}
+		}
+	}
+	out := make(map[int32]bool)
+	for id, g := range gear {
+		if slotOf(g.part) != slotWeapon && !sold[id] && !crafted[id] && !got[id] {
+			out[id] = true
+		}
+	}
+	return out
+}
+
+// setUnworn reports whether a piece of set is one a player cannot get.
+func (m *TravelMap) setUnworn(set armorSet) bool {
+	for _, id := range set.pieces {
+		if m.unworn[id] {
+			return true
+		}
+	}
+	return false
 }
 
 // piecePrice is gear template id's reference price.

@@ -1,16 +1,41 @@
-# The file-to-feature map of the crossings analyzer (crossings_test.go,
+# The file-to-package map of the crossings analyzer (crossings_test.go,
 # docs/composition.md section 8, ME1). A measurement's input: it enforces
-# nothing, and the design document of the new brain revises it once.
+# nothing. It was revised once to the table of docs/new-brain.md section 1
+# (#1281), so a feature below is a package of that table, and the pairs of
+# docs/brain-crossings.md are the crossings between those packages.
 #
 #   core <pattern>...             files of kept code (section 1, "What a
 #                                 rewrite would keep"): not a feature
-#   feature <name> <pattern>...   files of one feature; "kernel" is the loop
+#   feature <name> <pattern>...   files of one package; "kernel" is the loop
 #                                 and rules engine, left out of the cycles
 #   kept <Type>...                kept types declared outside the core files
 #
 # A pattern matches a file name (path.Match); the first line that matches
 # wins. A file no line matches belongs to the feature named by its name up to
-# the first "_", so a new file needs no entry here.
+# the first "_", which is a package of the table for most of them, so a new
+# file of one needs no entry here.
+#
+# The analyzer maps by file name only: it counts a whole declaration to its
+# file's feature, and D72 (docs/decisions.md) keeps every rule body in its
+# file while two brains exist. So a package that the table builds from a part
+# of a file is measured only as far as that part is a file of its own:
+#
+#   deathpenalty, partyclaim, partyrooms, olympiad, partypvp, arena, siege and
+#   playerhunting are the files named on their lines below.
+#   duels is pvp_party_duel.go; its other duel code (pvp_world.go: duel,
+#   inDuel, ruleDuel, takesDuels, declineDuel and their helpers; pvp_ground.go:
+#   duelGroundOK, duelClearOK, duelHeld, duelGroundStop; pvp_counters.go:
+#   DuelResult, duelDecided; pvp_finding.go: heardDuel, duelReady, duelGround,
+#   duelBlocked, mayDuel, foeMayDuel, answerDuel) stays counted to pvp and to
+#   playerhunting.
+#   prompts, goal and idle are rulePrompt, ruleGoal and ruleIdle of rules.go,
+#   and death's ruleDead is there too: rules.go stays the kernel's, and
+#   section 5 of docs/new-brain.md resolves their crossings by hand.
+#   Brain.flee, fleePoint (rules.go) and castOn (support.go) are likewise
+#   counted where their file is; section 5 gives them to combat.
+#   travel.go: its builder NewTravelMap stays in botclient, the rest is trip.
+#   decodeskip.go: only Brain.skipped is brain code, the kernel's.
+#   escape.go (the escape breaker) goes with walk, not the kernel.
 
 core authority.go branch.go challengeholds.go character.go clan.go clock.go
 core combat_world.go dial*.go doc.go doortable.go events.go forwards.go game.go
@@ -22,25 +47,50 @@ core spotregistry.go spotwater.go storemsg.go storeregistry.go supply.go
 core valuables_score.go world.go
 
 # The present brain's own, which goes with it or is reused as code.
-feature kernel alarm.go brain.go build.go escape.go holds.go rules.go
+feature kernel alarm.go brain.go build.go decodeskip.go holds.go hunter.go rules.go
 
-# Files of one stem that the first "_" does not group.
+# The packages of docs/new-brain.md section 1, one line each. The first
+# line that matches wins, so a package split out of a stem comes before the
+# stem's own line.
+feature deathpenalty deathpenalty.go
+feature partyclaim partyclaim.go
+feature partyrooms partymatch.go
+feature duels pvp_party_duel.go
+feature olympiad pvp_olympiad.go
+feature partypvp pvp_party.go
+feature arena pvp_arena.go
+feature siege pvp_siege.go
+feature playerhunting pvp_finding.go
+feature walk escape.go swim_budget.go walker.go walker_*.go water_escape.go
+feature errand giveup.go visit.go
+feature view items.go townnames.go
 feature clan clanmember.go
-feature command mailbox.go
-feature craft craftboard.go craftorder.go crafter*.go
-feature crystal crystallize.go
-feature death deathbreaker.go deathlog.go deathpenalty.go deathtrail.go
-feature demand demandhunt.go demandparty.go
-feature dyes henna.go
-feature party partycall.go partyclaim.go partyfare.go partyhunt.go partylead.go
-feature party partyloot.go partymatch.go partyplayers.go partyslot.go
-feature party partyspot.go partystrand.go partytravel.go
-feature shop budget.go
-feature shots shotore.go
-feature spots spot_value.go spotpoints.go spots*.go
-feature store store*.go
-feature walker water_escape.go
-feature weight overweight.go weightpenalty.go weightstash.go
+feature farming farm.go
+feature shots shotore.go shots.go
+feature death death.go deathbreaker.go deathlog.go deathtrail.go
+feature orders command.go mailbox.go
+feature combat cast_sight.go combat_rules.go engage.go finisher.go restraint.go rotation.go undead.go
+feature pvp pvp_*.go
+feature loot loot.go lootslots.go overweight.go weightpenalty.go weightstash.go
+feature buffs buffpotion.go
+feature trip escape_town.go strand.go travel.go
+feature spots danger.go earn.go earn_giveup.go hunt.go spot_value.go spotpoints.go spots.go spots_*.go starter.go
+feature partybuffer party_buffer.go support.go
+feature party channel.go follow.go party_*.go partycall.go partyfare.go partyhunt.go partylead.go partyloot.go partyplayers.go partyslot.go partyspot.go partystrand.go partytravel.go raise.go
+feature shop arrows.go budget.go reagents.go shop.go
+feature supplytrip supplytrip.go townprep.go
+feature market chain_withdraw.go customersale.go demandhunt.go demandparty.go market.go market_*.go
+feature trade handover.go trade.go
+feature training trainer.go
+feature gear gear.go gear_*.go ledger_sources.go
+feature multisell exchange.go multisell_counts.go multisell_town.go multisell_trip.go shadow.go
+feature dyes dyes.go henna.go
+feature townhops town.go
+feature store store.go store_*.go
+feature valuables ads.go valuables.go valuables_hold.go valuables_look.go valuables_round.go valuables_trade.go whispers.go
+feature crafting craftboard.go crafter.go crafter_*.go craftorder.go crystal_c.go crystal_supply.go crystallize.go recipe.go
+feature project project.go project_priority.go scrollsale.go
+feature rest rest_levels.go rest_party.go
 
 # The registries and configuration types declared beside brain methods.
 kept Sender BrainConfig

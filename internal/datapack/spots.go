@@ -29,14 +29,22 @@ type Spot struct {
 	// Area is the territory's area on the X/Y plane.
 	Area float64
 	// Aggressive is the number of aggressive monsters the maker keeps, its
-	// declared totals capped at MaximumNPCs; AggroRange, ClanRange and
-	// RunSpeed are the largest aggro range, clan call range and run speed
-	// among them.
+	// declared totals capped at MaximumNPCs, and the minions of those (the
+	// pack that draws on a bot); AggroRange, ClanRange and RunSpeed are the
+	// largest aggro range, clan call range and run speed among the monsters
+	// themselves, not their minions.
 	Aggressive, AggroRange, ClanRange int
 	RunSpeed                          float64
 	// Mobs are its aggressive monsters, one per spawn: what a bot weighs a
 	// fight there with.
 	Mobs []Mob
+	// Minions are the escorts of its aggressive monsters (<private> rows),
+	// one row per kind a monster has, its Count that monster's spawn total.
+	// They fight beside their master and add to the damage a bot takes
+	// there, and count in the pack size; a bot does not choose to kill them
+	// and weighs neither the earnings nor the levels by them, so they are in
+	// neither Mobs nor Monsters (#1234).
+	Minions []Mob
 	// Monsters are all its monsters, aggressive or not, one per spawn: what
 	// a bot weighs the spot's earnings with (#527).
 	Monsters []Mob
@@ -79,7 +87,7 @@ func (d *Datapack) spot(m *Maker) (Spot, bool) {
 	}
 	t := m.Territories[0]
 	s := Spot{Maker: m.Name, Event: m.Event, Territory: t, Center: t.inner(), Z: t.MinZ + (t.MaxZ-t.MinZ)/2, MaximumNPCs: m.MaximumNPCs, Area: t.area()}
-	monsters := 0
+	monsters, minions := 0, 0
 	for _, sp := range m.Spawns {
 		npc, ok := d.NPCs[sp.NPCID]
 		if !ok {
@@ -104,6 +112,7 @@ func (d *Datapack) spot(m *Maker) (Spot, bool) {
 			s.Monsters = append(s.Monsters, mob)
 		}
 		if npc.AggroRange > 0 {
+			s.Minions, minions = d.minionsOf(sp, npc, s.Minions, minions)
 			s.AggroLevel = max(s.AggroLevel, npc.Level)
 			s.Aggressive += sp.Total
 			s.AggroRange = max(s.AggroRange, npc.AggroRange)
@@ -118,7 +127,36 @@ func (d *Datapack) spot(m *Maker) (Spot, bool) {
 	if m.MaximumNPCs > 0 {
 		s.Aggressive = min(s.Aggressive, m.MaximumNPCs)
 	}
+	// The cap is the maker's declared spawns; its minions are more NPCs.
+	s.Aggressive += minions
 	return s, monsters > 0
+}
+
+// minionsOf appends to out the minions of spawn sp of template npc, one Mob
+// for each <private> row of a monster template the datapack has, sp's own
+// rows replacing npc's (Spawn.Privates), and adds their count to n. The
+// server places one private per row for each master; a row's weight is only
+// a script weight point (CreatePrivates), not a count. It counts every row,
+// as the datapack carries no AI parameter that says whether the master
+// summons its privates, the side of the bot's safety (supply.go does the
+// same for drops).
+func (d *Datapack) minionsOf(sp Spawn, npc NPC, out []Mob, n int) ([]Mob, int) {
+	if sp.Total <= 0 {
+		return out, n
+	}
+	privates := sp.Privates
+	if len(privates) == 0 {
+		privates = npc.Privates
+	}
+	for _, pr := range privates {
+		mn, ok := d.NPCs[pr.NPCID]
+		if !ok || mn.Type != "Monster" {
+			continue
+		}
+		out = append(out, Mob{NPCID: pr.NPCID, Level: mn.Level, Count: sp.Total, Combat: mn.Combat, Exp: mn.Exp})
+		n += sp.Total
+	}
+	return out, n
 }
 
 // SevenSignsEvent reports whether event switches on the monsters of a

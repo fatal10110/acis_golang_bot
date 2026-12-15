@@ -73,20 +73,32 @@ func TestUseMeterFirstEstimate(t *testing.T) {
 		class  int32
 		weapon int32
 		atkSpd int
+		swing  swingKind
+		reuse  time.Duration
 		margin int
 		want   map[int32]int32
 	}{
-		{"fighter at 60 attacks a minute", classHumanFight, ngSword, 500, 0, map[int32]int32{soulshotNoGrade: 3600, lesserHealingPotion: 10, scrollOfEscape: 2}},
-		{"no attack speed is the base speed", classHumanFight, ngSword, 0, 0, map[int32]int32{soulshotNoGrade: int32(math.Ceil(60 * 60000.0 / (500000 / 333)))}},
-		{"margin", classHumanFight, ngSword, 500, 20, map[int32]int32{soulshotNoGrade: 4320, lesserHealingPotion: 12, scrollOfEscape: 2}},
-		{"mystic casts", classHumanMystic, ngWand, 500, 0, map[int32]int32{blessedNoGrade: 900}},
+		{"fighter at 60 attacks a minute", classHumanFight, ngSword, 500, swingSingle, 0, 0, map[int32]int32{soulshotNoGrade: 3600, lesserHealingPotion: 10, scrollOfEscape: 2}},
+		{"no attack speed is the base speed", classHumanFight, ngSword, 0, swingSingle, 0, 0, map[int32]int32{soulshotNoGrade: int32(math.Ceil(60 * 60000.0 / (500000 / 333)))}},
+		{"margin", classHumanFight, ngSword, 500, swingSingle, 0, 20, map[int32]int32{soulshotNoGrade: 4320, lesserHealingPotion: 12, scrollOfEscape: 2}},
+		{"mystic casts", classHumanMystic, ngWand, 500, swingSingle, 0, 0, map[int32]int32{blessedNoGrade: 900}},
+		// A dual repeats at three quarters of the attack time: 750 ms at
+		// 1000 ms, 80 attacks a minute.
+		{"dual repeats at three quarters", classHumanFight, ngSword, 500, swingDual, 0, 0, map[int32]int32{soulshotNoGrade: 4800}},
+		// The 1 ms a quarter's floor takes: 500000/333 = 1501, whose
+		// quarters are 375 and 3 of them 1125.
+		{"dual at the base speed", classHumanFight, ngSword, 0, swingDual, 0, 0, map[int32]int32{soulshotNoGrade: int32(math.Ceil(60 * 60000.0 / 1125))}},
+		// A bow shoots the attack time (500000/293 = 1706 ms) and waits its
+		// reuse scaled by attack speed (1500 * 345 / 293 = 1766 ms): 3472 ms.
+		{"bow waits its reuse", classHumanFight, ngSword, 293, swingBow, 1500 * time.Millisecond, 0, map[int32]int32{soulshotNoGrade: int32(math.Ceil(60 * 60000.0 / 3472))}},
+		{"bow with no reuse shoots at the attack time", classHumanFight, ngSword, 500, swingBow, 0, 0, map[int32]int32{soulshotNoGrade: 3600}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			b := newMeterBrain(t, tt.class, wielded(1, tt.weapon))
 			b.persona.Supply.Margin = tt.margin
 			w := b.cfg.Travel.weapons[tt.weapon]
-			w.atkSpd = tt.atkSpd
+			w.atkSpd, w.swing, w.reuse = tt.atkSpd, tt.swing, tt.reuse
 			b.cfg.Travel.weapons[tt.weapon] = w
 			for id, want := range tt.want {
 				if got := b.tripTarget(id); got != want {

@@ -45,6 +45,9 @@ type Registry struct {
 	// parties (docs/parties/panel.md, "Metrics"); guarded by mu.
 	partiesFormed uint64
 	partiesBroken map[string]uint64
+	// stalls is the minutes with a late wakeup, oldest first, at most
+	// StallMinutes; guarded by mu.
+	stalls []WakeStall
 
 	last atomic.Pointer[Snapshot]
 	// navCache reads the nav cache's counts (SetNavCache); nil: none.
@@ -108,6 +111,9 @@ func (r *Registry) Remove(b *Bot) {
 		return
 	}
 	r.retained.fold(b)
+	// A window not yet collected goes to the next collection.
+	r.retained.lateWakes.Add(b.lateWakes.Load())
+	r.retained.raiseLate(b.lateMax.Load())
 	r.bots = slices.Delete(r.bots, i, i+1)
 }
 
@@ -135,6 +141,23 @@ func (r *Registry) PartyBroken(why string) {
 	}
 	r.partiesBroken[why]++
 	r.mu.Unlock()
+}
+
+const (
+	// StallThreshold is how late a timed wakeup is a stall.
+	StallThreshold = time.Second
+	// StallMinutes bounds WakeStalls: the minutes it keeps.
+	StallMinutes = 360
+)
+
+// WakeStall is one minute's late wakeups: how many ran StallThreshold or
+// more after they were due, over every bot, and the latest of them in
+// microseconds. The minute is that of the collection that read them, so a
+// wakeup counts in the minute after the one it was due in at the most.
+type WakeStall struct {
+	Minute    time.Time `json:"minute"`
+	Late      uint64    `json:"late"`
+	MaxMicros int64     `json:"max_us"`
 }
 
 // Snapshot is the sum of every Bot at one collection, the removed ones
@@ -187,6 +210,12 @@ type Snapshot struct {
 	ErrandGiveUps map[string]uint64 `json:"errand_giveups_total"`
 	QueueDepth    HistogramSnapshot `json:"queue_depth"`
 	WakeLagMicros HistogramSnapshot `json:"wake_lag_us"`
+	// WakeStalls lists the minutes in which a timed wakeup ran StallThreshold
+	// or more late, oldest first, the last StallMinutes of them: where the
+	// totals above tell nothing of when, this tells the hours apart. Many
+	// wakeups in one minute across the swarm is the process not running; a
+	// few is the brains' own busy time. No entry for a quiet minute.
+	WakeStalls []WakeStall `json:"wake_stalls"`
 	// NavWalkIdleMillis is how long each walker segment went out after the
 	// previous segment's modeled arrival, in milliseconds; NavWalkEfficiency
 	// is each arrived walk's route length over its elapsed time times the
@@ -296,10 +325,15 @@ func (r *Registry) Collect(at time.Time) *Snapshot {
 		s.PartiesBroken[why] = n
 	}
 	sum.fold(&r.retained)
+	late, lateMax := r.retained.takeLate()
 	for _, b := range r.bots {
 		sum.fold(b)
 		s.ValuablesHeld += b.valuablesHeld.Load()
+		n, m := b.takeLate()
+		late, lateMax = late+n, max(lateMax, m)
 	}
+	r.noteStalls(at, late, lateMax)
+	s.WakeStalls = append(make([]WakeStall, 0, len(r.stalls)), r.stalls...)
 	r.mu.Unlock()
 	s.Events = sum.events.Load()
 	s.Sent = sum.sent.Load()
@@ -346,6 +380,27 @@ func (r *Registry) Collect(at time.Time) *Snapshot {
 	return s
 }
 
+// noteStalls records the late wakeups a collection at at read: late of them,
+// the latest lateMax microseconds late, in the minute of at. A minute collected
+// twice (a test's ticks, or a period under a minute) adds up. The caller
+// holds r.mu.
+func (r *Registry) noteStalls(at time.Time, late uint64, lateMax int64) {
+	if late == 0 {
+		return
+	}
+	minute := at.Truncate(time.Minute)
+	if n := len(r.stalls); n > 0 && r.stalls[n-1].Minute.Equal(minute) {
+		last := &r.stalls[n-1]
+		last.Late += late
+		last.MaxMicros = max(last.MaxMicros, lateMax)
+		return
+	}
+	if len(r.stalls) == StallMinutes {
+		r.stalls = slices.Delete(r.stalls, 0, 1)
+	}
+	r.stalls = append(r.stalls, WakeStall{Minute: minute, Late: late, MaxMicros: lateMax})
+}
+
 // Last returns the latest collection, or an empty one before the first.
 // The caller must not modify it.
 func (r *Registry) Last() *Snapshot {
@@ -356,7 +411,7 @@ func (r *Registry) Last() *Snapshot {
 	for _, n := range planNames {
 		plans[n] = 0
 	}
-	s := &Snapshot{Rules: map[string]uint64{}, RulesByPreset: map[string]uint64{}, NavPlans: plans, NavLocates: navLocates(NavCache{}), ValuablesSold: map[string]uint64{ViaTrade: 0, ViaStore: 0}, DecodeErrors: map[string]uint64{}}
+	s := &Snapshot{Rules: map[string]uint64{}, RulesByPreset: map[string]uint64{}, NavPlans: plans, NavLocates: navLocates(NavCache{}), WakeStalls: []WakeStall{}, ValuablesSold: map[string]uint64{ViaTrade: 0, ViaStore: 0}, DecodeErrors: map[string]uint64{}}
 	(&pvpSums{}).fill(s)
 	(&marketSums{}).fill(s)
 	return s
@@ -397,9 +452,14 @@ type Bot struct {
 	giveUps                                 []atomic.Uint64 // indexed by reg.giveUps (GiveUp)
 	depth                                   Histogram
 	wakeLag                                 Histogram // microseconds
-	walkIdle                                Histogram // milliseconds
-	walkEfficiency                          Histogram // per mille
-	planTime                                Histogram // microseconds
+	// lateWakes counts the wakeups StallThreshold or more late since the last
+	// collection took them (takeLate), and lateMax is the latest of them in
+	// microseconds: the window behind Snapshot.WakeStalls. fold leaves them.
+	lateWakes      atomic.Uint64
+	lateMax        atomic.Int64
+	walkIdle       Histogram // milliseconds
+	walkEfficiency Histogram // per mille
+	planTime       Histogram // microseconds
 }
 
 // fold adds src's counters, rule hits, PvP and market counters and histograms to b:
@@ -470,9 +530,32 @@ func (b *Bot) Paced() {
 
 // WakeLag records how late a timed wakeup ran after it was due.
 func (b *Bot) WakeLag(d time.Duration) {
-	if b != nil {
-		b.wakeLag.Observe(d.Microseconds())
+	if b == nil {
+		return
 	}
+	b.wakeLag.Observe(d.Microseconds())
+	if d >= StallThreshold {
+		b.lateWakes.Add(1)
+		b.raiseLate(d.Microseconds())
+	}
+}
+
+// raiseLate lifts lateMax to v.
+func (b *Bot) raiseLate(v int64) {
+	for {
+		m := b.lateMax.Load()
+		if v <= m || b.lateMax.CompareAndSwap(m, v) {
+			return
+		}
+	}
+}
+
+// takeLate returns the late wakeups recorded since the last call and starts
+// the next window. Only the collection calls it. A wakeup recorded between its
+// two swaps lands in the next window with the other's maximum, which
+// moves a count by one window at most.
+func (b *Bot) takeLate() (uint64, int64) {
+	return b.lateWakes.Swap(0), b.lateMax.Swap(0)
 }
 
 // Reconnect records a new session after the previous one ended.
