@@ -9,19 +9,6 @@ import (
 	"github.com/fatal10110/acis_golang_bot/internal/botwire"
 )
 
-// walkSent is the next walk segment the brain writes, whatever rule asked.
-func walkSent(s *spec, within time.Duration) botwire.ClientMoveBackwardToLocation {
-	s.t.Helper()
-	deadline := s.now.Add(within)
-	for {
-		if _, p := s.next(deadline.Sub(s.now)); p != nil {
-			if walk, ok := p.(botwire.ClientMoveBackwardToLocation); ok {
-				return walk
-			}
-		}
-	}
-}
-
 // Features: walking, party travel.
 //
 // The bot's process stalls with a walk segment unanswered (#1274): the wake
@@ -68,7 +55,7 @@ func TestSpecLateAnswerOfAGivenUpSegment(t *testing.T) {
 			s.want(10*time.Second, "prompt", botwire.ClientRequestAnswerJoinParty{Accept: true})
 			s.feed(botclient.PartySmallWindowAll{LeaderID: leaderID, Members: []botclient.PartyMember{leaderRow}})
 			s.feed(botclient.MoveToLocation{ObjectID: leaderID, Origin: leader.Pos, Dest: botclient.Point{X: 1500}})
-			first := walkSent(s, 10*time.Second)
+			first := s.until(10*time.Second, botwire.ClientMoveBackwardToLocation{}).(botwire.ClientMoveBackwardToLocation)
 
 			// The leader walks on, and the bot notices while its click is
 			// unanswered: the status of its own wakes a decision, which arms
@@ -84,7 +71,7 @@ func TestSpecLateAnswerOfAGivenUpSegment(t *testing.T) {
 				t.Fatalf("wake: %v", err)
 			}
 			s.sent = append(s.sent, s.d.Sent()...)
-			second := walkSent(s, 10*time.Second)
+			second := s.until(10*time.Second, botwire.ClientMoveBackwardToLocation{}).(botwire.ClientMoveBackwardToLocation)
 
 			if d := second.To.X - first.To.X; d < 100 {
 				t.Fatalf("second segment to %+v ends %d past the first to %+v, want it to follow the leader on", second.To, d, first.To)

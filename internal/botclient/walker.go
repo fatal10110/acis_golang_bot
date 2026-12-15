@@ -609,25 +609,25 @@ func (w *walker) segmentDone(now, end time.Time) bool {
 
 // lateAnswer reports whether the bot's move toward dest, one that is no
 // blocked correction, is the late answer of a segment the watchdog gave up
-// unanswered rather than the answer of the segment in flight. The server
-// takes the bot's clicks in the order it receives them
-// (network/movement.go startLiveMove) and the move carries no click's
+// unanswered rather than the answer of the segment in flight, and that
+// segment's end. The server takes the bot's clicks in the order it receives
+// them (network/movement.go startLiveMove) and the move carries no click's
 // number, so such an answer reaches the bot ahead of the one in flight; it
 // does when the bot's process stalls past walkAnswerWait (#1274). A dest the
 // segment in flight clicked is its own answer. Any other move means the
 // server is past the given-up clicks: they are forgotten.
-func (w *walker) lateAnswer(dest Point) bool {
+func (w *walker) lateAnswer(dest Point) (givenUp Point, late bool) {
 	inFlight := !w.seg.sentAt.IsZero() && !w.seg.answered
 	if !inFlight || horizontal2(dest, w.seg.to) > walkSlop*walkSlop {
 		for i, to := range w.late {
 			if horizontal2(dest, to) <= walkSlop*walkSlop {
 				w.late = w.late[i+1:]
-				return inFlight
+				return to, inFlight
 			}
 		}
 	}
 	w.late = nil
-	return false
+	return Point{}, false
 }
 
 // planWalk plans the route from pos, the bot standing there, to the walk's
@@ -1192,12 +1192,14 @@ func (b *Brain) observeWalk(ev Event, now time.Time) {
 		}
 		still := e.Origin.X == e.Dest.X && e.Origin.Y == e.Dest.Y
 		seg := &w.seg
-		if !still && w.lateAnswer(e.Dest) {
-			// Apply moves the bot as the server does; the segment in flight
-			// waits for its own answer.
-			b.log.Info("nav late answer", "to", logPoint(seg.to),
-				"server_origin", logPoint(e.Origin), "server_dest", logPoint(e.Dest))
-			return
+		if !still {
+			if givenUp, late := w.lateAnswer(e.Dest); late {
+				// Apply moves the bot as the server does; the segment in
+				// flight waits for its own answer.
+				b.log.Info("nav late answer", "to", logPoint(seg.to), "given_up", logPoint(givenUp),
+					"server_origin", logPoint(e.Origin), "server_dest", logPoint(e.Dest))
+				return
+			}
 		}
 		switch {
 		case seg.ahead && !seg.answered && still:
