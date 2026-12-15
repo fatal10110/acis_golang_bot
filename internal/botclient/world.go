@@ -144,10 +144,11 @@ type SelfState struct {
 	answerLag time.Duration
 	// water is the water zones the bot's own moves swim in; nil is none.
 	water *nav.Water
-	// castEnd is when the bot's own cast in progress hits, swingEnd when
+	// castEnd is when the bot's own cast in progress hits, coolEnd when its
+	// cool time ends (zero for a cast with none), swingEnd when
 	// its own melee swing in progress ends, postureEnd when its own sit-down
 	// or stand-up ends.
-	castEnd, swingEnd, postureEnd time.Time
+	castEnd, coolEnd, swingEnd, postureEnd time.Time
 	// Cubics are the ids of the bot's active cubics in grant order
 	// (UserInfo.Cubics): every UserInfo replaces them, and its own death,
 	// which stops every cubic with no packet (network/cubic.go
@@ -932,7 +933,7 @@ func (w *World) Apply(ev Event, now time.Time) {
 		// The bot's own cast stopped before it hit (X1); another caster's
 		// last cast is the PvP opponent record's (X4).
 		if e.CasterID == w.Self.ObjectID {
-			w.Self.castEnd = time.Time{}
+			w.Self.castEnd, w.Self.coolEnd = time.Time{}, time.Time{}
 		}
 	case SkillList:
 		w.applySkillList(e)
@@ -1138,7 +1139,7 @@ func (w *World) applyDie(e Die, now time.Time) {
 	if e.ObjectID == w.Self.ObjectID {
 		w.Self.Dead = true
 		w.Self.move = stopAt(w.Self.move.at(now))
-		w.Self.castEnd = time.Time{}
+		w.Self.castEnd, w.Self.coolEnd = time.Time{}, time.Time{}
 		w.Self.Cubics = nil
 		clear(w.Attackers)
 		w.lastHit = lastHit{}

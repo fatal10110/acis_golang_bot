@@ -43,12 +43,14 @@ var builtinShots = map[int32]shotItem{
 // ChargeSpiritshot).
 //
 // atkSpd is the template's attack speed, the use meter's first estimate
-// (firstShotRate), and swing how it swings (swingTime).
+// (firstShotRate), swing how it swings (swingTime) and reuse what a bow waits
+// after each shot (Item.Reuse; 0 for any other weapon).
 type weapon struct {
 	grade                  int32
 	soulshots, spiritshots int
 	atkSpd                 int
 	swing                  swingKind
+	reuse                  time.Duration
 }
 
 // indexWeapons indexes every weapon template of items by what it charges.
@@ -56,7 +58,7 @@ func indexWeapons(items map[int32]datapack.Item) map[int32]weapon {
 	out := make(map[int32]weapon)
 	for id, it := range items {
 		if it.Type == "Weapon" {
-			out[id] = weapon{grade: int32(it.Grade), soulshots: it.Soulshots, spiritshots: it.Spiritshots, atkSpd: int(it.Stats.PAtkSpd), swing: swingKindOf(it)}
+			out[id] = weapon{grade: int32(it.Grade), soulshots: it.Soulshots, spiritshots: it.Spiritshots, atkSpd: int(it.Stats.PAtkSpd), swing: swingKindOf(it), reuse: it.Reuse}
 		}
 	}
 	return out

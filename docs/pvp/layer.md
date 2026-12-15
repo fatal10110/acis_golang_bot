@@ -67,7 +67,8 @@ server computes it ([cast time](server-casts.md), `formulas.CastTime`): template
 speed (magic) or attack speed (`UserInfo`; unscaled while that speed is not known), truncated; × 0.70
 for an `isMagic` step while a spiritshot is expected charged (auto-use reported on,
 `Inventory.AutoShots` from `ExAutoSoulShot`, `items.go:178-181`, `:224-227`, and a stack carried),
-truncated again; floored at 500 ms for a template time of 500 or more. A short
+truncated again; floored at 500 ms for a template time of 500 or more; a static hit time, a
+fusion channel and a timed signet stay as the template has them (`Brain.hitTime`). A short
 prediction costs one late interrupt; the arena-edge rule re-checks against its own `MagicSkillUse`.
 
 - A landed stun (Shield Stun, Stun Attack, Stunning Fist, Stunning Shot) or sleep aborts the cast.

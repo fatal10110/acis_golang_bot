@@ -6,6 +6,7 @@ import (
 	"strings"
 	"time"
 
+	modelskill "github.com/fatal10110/acis_golang/shared/model/skill"
 	"github.com/fatal10110/acis_golang/shared/skill/formulas"
 	"github.com/fatal10110/acis_golang_bot/internal/botwire"
 	"github.com/fatal10110/acis_golang_bot/internal/datapack"
@@ -74,22 +75,81 @@ func (b *Brain) damageStep(skill int32) bool {
 // (docs/pvp/layer.md "Interrupts"): the server's formulas.CastTime of the
 // template hit time at cast speed for a magic skill or attack speed else,
 // with the cut of a magic skill while a spiritshot is expected charged. A
-// speed not known yet leaves the template time unscaled. 0 for a skill with
-// no datapack entry.
+// static hit time, a fusion channel and a timed signet stay as the template
+// has them (staticCast). A speed not known yet leaves the template time
+// unscaled. 0 for a skill with no datapack entry.
 func (b *Brain) hitTime(skill int32) time.Duration {
 	s, ok := b.skillData(skill)
 	if !ok {
 		return 0
 	}
-	speed := int(b.world.Self.PAtkSpd)
-	if s.Magic {
-		speed = int(b.world.Self.CastSpd)
+	hit, _ := b.castTimes(s)
+	return hit
+}
+
+// coolTime is the predicted cool time of the bot's cast of skill: the time
+// the server keeps a player caster in the cast after its hit
+// (cast/controller.go buildPlan), scaled as the hit time is (castTimes). It
+// is 0 for a cast whose hit is over launchSplitMin no more, for a skill with
+// no cool time and for one with no datapack entry.
+func (b *Brain) coolTime(skill int32) time.Duration {
+	s, ok := b.skillData(skill)
+	if !ok {
+		return 0
 	}
-	if speed <= 0 {
-		speed = formulas.AttackSpeedBase
+	hit, cool := b.castTimes(s)
+	if hit <= launchSplitMin {
+		return 0
 	}
-	hit, _ := formulas.CastTime(s.Magic, b.spiritshotCharged(), speed, speed, int(s.HitTime.Milliseconds()), 0)
-	return time.Duration(hit) * time.Millisecond
+	return cool
+}
+
+// launchSplitMin is the scaled hit time a cast must exceed for the server to
+// hold a player caster for the cool time after it (cast/controller.go
+// buildPlan).
+const launchSplitMin = 410 * time.Millisecond
+
+// castTimes is the hit and cool time of the bot's cast of s as the server
+// plans it: formulas.CastTime at cast speed for a magic skill or attack speed
+// else, with the spiritshot cut of a magic skill while one is expected
+// charged. A static cast keeps both as the template has them.
+func (b *Brain) castTimes(s datapack.Skill) (hit, cool time.Duration) {
+	hitMs, coolMs := int(s.HitTime.Milliseconds()), int(s.CoolTime.Milliseconds())
+	if !staticCast(s) {
+		speed := int(b.world.Self.PAtkSpd)
+		if s.Magic {
+			speed = int(b.world.Self.CastSpd)
+		}
+		if speed <= 0 {
+			speed = formulas.AttackSpeedBase
+		}
+		hitMs, coolMs = formulas.CastTime(s.Magic, b.spiritshotCharged(), speed, speed, hitMs, coolMs)
+	}
+	return time.Duration(hitMs) * time.Millisecond, time.Duration(coolMs) * time.Millisecond
+}
+
+// staticCast reports whether the server leaves the timing of s as its
+// template has it: a skill with a static hit time, and a fusion channel or a
+// timed signet whatever the flag (cast/controller.go buildPlan,
+// FusionTimeline).
+func staticCast(s datapack.Skill) bool {
+	typ := modelskill.SkillType(s.Type).Normalized()
+	return s.StaticHitTime || typ == modelskill.SkillTypeFusion || typ == modelskill.SkillTypeSignetCastTime
+}
+
+// castCool records the cool time of the bot's own cast on its start
+// (MagicSkillUse): the server keeps the caster casting through it, and an
+// action sent then is answered ActionFailed and run at its end
+// (SelfState.Casting; docs/pvp/server-casts.md). A cast whose hit time the
+// packet carries is over launchSplitMin has one, so the hit time the server
+// planned and not the predicted one gates it.
+func (b *Brain) castCool(e MagicSkillUse, now time.Time) {
+	if e.CasterID != b.world.Self.ObjectID || e.HitTime <= launchSplitMin {
+		return
+	}
+	if cool := b.coolTime(e.SkillID); cool > 0 {
+		b.world.Self.coolEnd = now.Add(e.HitTime + cool)
+	}
 }
 
 // spiritshotCharged reports whether a spiritshot is expected charged: the
@@ -356,7 +416,7 @@ func (b *Brain) guardSent(a Action, now time.Time) {
 // casting reports whether the bot's own cast is in flight at now: asked
 // for, or started and not hit yet.
 func (b *Brain) casting(now time.Time) bool {
-	return b.world.Self.Casting(now) || b.castPending(now)
+	return b.world.Self.Landing(now) || b.castPending(now)
 }
 
 // guardDue is the player or summon the guards must stop on at now, 0 for
@@ -391,7 +451,7 @@ func (b *Brain) guardDue(now time.Time) int32 {
 	if id == g.intent && b.edgeHeld(0, w, b.world.swingLength(), now) {
 		return id
 	}
-	if inFlight && b.world.Self.Casting(now) && b.edgeHeld(id, w, b.world.Self.castEnd.Sub(now), now) {
+	if inFlight && b.world.Self.Landing(now) && b.edgeHeld(id, w, b.world.Self.castEnd.Sub(now), now) {
 		return id
 	}
 	return 0
@@ -411,12 +471,12 @@ func (b *Brain) ruleGuard(now time.Time) (Action, bool) {
 	g, s := &b.pvp.guard, &b.world.Self
 	g.stopping = id
 	if b.casting(now) {
-		if g.castOn == id && g.castDamage && s.Casting(now) && now.Before(s.castEnd.Add(-escLead)) && !g.escFor.Equal(s.castEnd) {
+		if g.castOn == id && g.castDamage && s.Landing(now) && now.Before(s.castEnd.Add(-escLead)) && !g.escFor.Equal(s.castEnd) {
 			return Action{kind: actTargetCancel, payload: botwire.EncodeRequestTargetCancel()}, true
 		}
 		// Past the window (or answered with no MagicSkillUse yet): it
 		// lands; the move goes first once it did.
-		if s.Casting(now) && (b.reactAt.IsZero() || s.castEnd.Before(b.reactAt)) {
+		if s.Landing(now) && (b.reactAt.IsZero() || s.castEnd.Before(b.reactAt)) {
 			b.reactAt = s.castEnd
 		}
 		return Action{}, true
