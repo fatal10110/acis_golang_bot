@@ -87,11 +87,20 @@ build's first weapon type (a bow where the opponent's row shoots: a scout line s
 or an archer row HK, SR, PR; `ClassRow`, `Row.Shoots`), with a one-handed weapon on a shield build the set's shield (else the
 grade's median-priced shield), and the grade's median-priced necklace, two earrings and two rings;
 the complete set's skills count, enchants, dyes and passive skills do not. The median (the lower of
-an even count) skips both the grade's common items and its raid jewelry.
+an even count) skips the grade's common items; its raid jewelry is left out by the rule below.
 
 Only a weapon a player can get counts (#1209): one a spawned merchant sells, a multisell list gives
 or a recipe makes. The datapack grades and prices monster weapons like players' ones (the D dagger
 "Nos Sword" has P. Atk 5), and they have none of these sources.
+
+Armor and jewelry follow the same rule with one more source (#1292): a piece also counts when a
+non-boss NPC drops or spoils it (`indexUnworn`). A set counts when every piece does; a shield, a
+necklace, an earring or a ring when it does. Boots and gloves of the D light and magic sets are
+only monsters' drops, so a rule blind to drops would move those sets; a raid or grand boss's drop
+is no source (the Earring of Antharas, 6656), and neither is a piece only a shop list no NPC opens
+sells (the Blessing jewelry 936, 874, 905). The B necklace, earring and ring medians are then 922,
+856 and 891, the S earring's 6724; the other medians, the shields' and the sets' included, do not
+move. A quest reward is not read: a piece only a quest gives counts as none a player can get.
 
 ## PvP value
 
