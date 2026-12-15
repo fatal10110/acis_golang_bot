@@ -1194,11 +1194,11 @@ world units):
     for the four `t21_24_096xx`, 0.36 for the six `t21_24_094xx`, 0.19 for the seven
     `t21_24_088xx`, and 0.14 or less for the other 36. Half dropped all 53. **Owner decision
     (#1306, 2026-12-15):** the default share is 0.36, which keeps the 10 spots of the first two
-    groups, so 12 are kept and 108 dropped, and the 43 under 0.36 stay out. These counts are
-    the 2 + 10 and the 118 - 10 of the #1276 measurement, not a new run: the shares above are
-    rounded to two places, so a `t21_24_094xx` share just under 0.36 would still drop the six.
-    `TestOwnerWetSpots` now logs four places, and the `shore_kept` of the `farming spots` start
-    line is the check; `-spot-dry-share 0.35` opens them if it shows 6 fewer than 12.
+    groups, so 12 are kept and 108 dropped, and the 43 under 0.36 stay out. Measured on the
+    owner's data with `TestOwnerWetSpots` at aeba9f5: `shore spots kept 12`, 55 spots with a dry
+    cell within 400 of the centre, the six `t21_24_094xx` at 0.3605 and the four `t21_24_096xx`
+    at 0.4725. The `t21_24_094xx` clear the default by 0.0005, so a share set above 0.3605
+    drops them; the `shore_kept` of the `farming spots` start line is the check.
   - **Dropped, no dry cell within 400 of the centre (65):** in 17 of them, none within 3000.
     The sea floor stays out whatever the share.
 - **Walker**: `Planner.Swim` is the swim speed times `swimBreath`, 24 s: half the dwarf's 48 s,
