@@ -1232,10 +1232,10 @@ registry drops those spots (#275; the shore spots of #1276 aside, "Spots" above)
 
 **Seven Signs dungeon gatekeepers (#1064).** No bot has a route to any of the 14 Dungeon
 Gatekeepers (31095 to 31102 of the necropolises, 31114 to 31119 of the catacombs) from the
-standard destination above it. `TestOwnerSignsGateRoutes` and `TestOwnerSignsShaft` (`internal/botclient/signs_gate_owner_test.go`, local only) re-probe it on
-the owner's caches (nav.cache v9) with the follower's swim budget of #1276 (swim speed 50 times
-`swimBudget`: 8,427 units for an elf mage, 16,001 for a human fighter, 19,326 for a dwarf fighter,
-all at full HP, against the 1,200 the issue probed with):
+standard destination above it. `TestOwnerSignsGateRoutes` and `TestOwnerSignsShaft`
+(`internal/botclient/signs_gate_owner_test.go`, local only) re-probe it on the owner's caches
+(nav.cache v9) with the follower's swim budget of #1276 (swim speed 50 times `swimBudget`: 8,427
+units for an elf mage, 16,001 for a human fighter, 19,326 for a dwarf fighter, all at full HP, against the 1,200 the issue probed with):
 
 - The hierarchy has no route, doors open or as spawned, and the cell planner's search spends its
   4,000,000 cells (`ErrBudget`) with every one of those swims, so the outcome of #1064 does not
