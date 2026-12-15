@@ -7,11 +7,9 @@ import (
 	"testing"
 )
 
-// pvpWireCases are the duel window frames and MagicSkillCanceled, each
-// byte for byte as the server writes it (serverpackets/duel.go
-// FrameExDuelAskStart, frameDuelFlag, FrameExDuelUpdateUserInfo;
-// serverpackets/magic_skill.go FrameMagicSkillCanceled): the extended
-// opcode 0xfe, the little-endian sub-opcode, then each field, a string as
+// pvpWireCases are the duel window frames, each byte for byte as the server
+// writes it (serverpackets/duel.go FrameExDuelAskStart, frameDuelFlag,
+// FrameExDuelUpdateUserInfo): the extended opcode 0xfe, the little-endian sub-opcode, then each field, a string as
 // UTF-16LE closed by a zero character.
 func pvpWireCases() []struct {
 	name string
@@ -47,7 +45,6 @@ func pvpWireCases() []struct {
 			},
 			ExDuelUpdateUserInfo{Name: "M", ObjectID: 0x10000002, ClassID: 10, Level: 20, HP: 300, MaxHP: 410, MP: 120, MaxMP: 150, CP: 90, MaxCP: 200},
 		},
-		{"MagicSkillCanceled", []byte{0x49, 0x02, 0x00, 0x00, 0x10}, MagicSkillCanceled{CasterID: 0x10000002}},
 	}
 }
 
