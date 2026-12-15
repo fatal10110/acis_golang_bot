@@ -221,6 +221,12 @@ func receiver(o *HuntOrder, cs []*Candidate) string {
 	return ""
 }
 
+// huntFound reports a demand party one of whose members' want claims found an item of its order
+// (the finder takes its sale trip, DH1).
+func (pl *planner) huntFound(pt *Party) bool {
+	return pt.Hunt != nil && slices.ContainsFunc(pl.present(pt), func(c *Candidate) bool { return found(c, pt.Hunt.Items) })
+}
+
 // tendHunt ends a live demand party (Demand): demand parties turned off, its order's units filled
 // (no order on its template this pass, or none outstanding), a member's want claim found one of its
 // items (the finder takes its sale trip, DH1), past Hold (its order and members then cool down
@@ -239,7 +245,7 @@ func (pl *planner) tendHunt(pt *Party) {
 		pt.Units = 0
 		pl.breakParty(pt, WhyDemandFilled)
 		return
-	case slices.ContainsFunc(cs, func(c *Candidate) bool { return found(c, pt.Hunt.Items) }):
+	case pl.huntFound(pt):
 		pl.breakParty(pt, WhyDemandFound)
 		return
 	case pl.since(pt.FormedAt, pl.p.Demand.Hold):

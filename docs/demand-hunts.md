@@ -592,9 +592,9 @@ Turek (kill 38 s, die 25-32 s), so it reports no kill time against the order. It
 4 (`SpotPolicy.Margin`): with the potions it buys it lasts 1.2 to 2.3 times a Turek kill alone, so
 at the class's margin it picked the Turek spot by itself, ahead of the party, and with 4 it stays
 on its lower spot until the organizer forms the party. The scenario ends on the find, before the
-leader walks to the Turek spot, so no step asserts that claim. The Cleric carries the fare of the leader's sale trip: with
-none it leaves the party when the leader takes the find to town, and the party breaks with no bot
-member before the organizer's next pass ends it on the find. A spot of the
+leader walks to the Turek spot, so no step asserts that claim. The Cleric finds no gatekeeper trip to follow the leader's
+sale trip to town and leaves the party with it, so the planner reads the find before a party
+with no bot member (`huntFound`): it ends on the find whichever the pass sees first. A spot of the
 Scavenger's own level near the Turek (the Sobbing and Babbling Winds, 26-27) fits it by no pack
 model, and with the model off it died there before its party formed.
 
