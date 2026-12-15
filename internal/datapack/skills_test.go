@@ -70,13 +70,14 @@ func TestLoadSkills(t *testing.T) {
 		return Skill{
 			Name: "Focused Force", Type: "BUFF", OperateType: "ACTIVE", Target: "SELF", WeaponsAllowed: []string{"DUALFIST"},
 			HitTime: 900 * time.Millisecond, ReuseDelay: time.Second, MPConsume: 5,
+			StaticHitTime: true, StaticReuse: true,
 			NumCharges: 1, MaxCharges: max, Charges: ChargeCond{Min: max, Not: true},
 		}
 	}
-	hurricane := func(mp, initMP int, power float64) Skill {
+	hurricane := func(mp, initMP int, power float64, cool time.Duration) Skill {
 		return Skill{
 			Name: "Hurricane Assault", Type: "CHARGEDAM", OperateType: "ACTIVE", Target: "ONE", WeaponsAllowed: []string{"DUALFIST"},
-			CastRange: 40, HitTime: 1360 * time.Millisecond, ReuseDelay: 17 * time.Second, MPConsume: mp, MPInitialConsume: initMP, Power: power,
+			CastRange: 40, HitTime: 1360 * time.Millisecond, CoolTime: cool, ReuseDelay: 17 * time.Second, MPConsume: mp, MPInitialConsume: initMP, Power: power,
 			BaseCritRate: 15, NumCharges: 2, Charges: ChargeCond{Min: 2},
 		}
 	}
@@ -99,14 +100,15 @@ func TestLoadSkills(t *testing.T) {
 			Funcs: []StatFunc{{Op: "add", Stat: "accCombat", Value: 3}},
 		}},
 	}
-	want[SkillRef{ID: 284, Level: 1}] = hurricane(49, 12, 501)
-	want[SkillRef{ID: 284, Level: 2}] = hurricane(50, 13, 535)
+	want[SkillRef{ID: 284, Level: 1}] = hurricane(49, 12, 501, 600*time.Millisecond)
+	want[SkillRef{ID: 284, Level: 2}] = hurricane(50, 13, 535, 660*time.Millisecond)
 	want[SkillRef{ID: 290, Level: 1}] = passive("Final Frenzy", StatFunc{Op: "add", Stat: "pAtk", Value: 2, OtherCond: true})
 	want[SkillRef{ID: 3502, Level: 1}] = passive("Mithril Heavy Armor Set", StatFunc{Op: "addMul", Stat: "poisonVuln", Value: 20})
 	// None of these sets a landing or cure field: each reads its default.
 	// The damage skills are offensive by their type, and only a PDAM or
 	// BLOW skill has a critical rate of 0 when it sets none.
 	for ref, sk := range want {
+		sk.ID = ref.ID
 		sk.Radius, sk.AbnormalLevel, sk.EffectAbnormalLevel, sk.NegateLevel = 80, -1, -1, -1
 		sk.Offensive = sk.Type == "CHARGEDAM" || sk.Type == "MDAM" || sk.Type == "PDAM"
 		if sk.BaseCritRate == 0 && sk.Type != "PDAM" {

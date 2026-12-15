@@ -164,7 +164,7 @@ func SkillDamage(f Fighter, s datapack.Skill, target Fighter) float64 {
 // skillAttack is the Attack one cast of s with shot is: a physical skill
 // carries its critical rate, a blow its landing rate too.
 func skillAttack(s datapack.Skill, shot Shot) Attack {
-	a := Attack{Magic: s.Magic, Power: s.Power, HitTime: s.HitTime, Reuse: s.ReuseDelay, Shot: shot}
+	a := Attack{Magic: s.Magic, Power: s.Power, Shot: shot}.Timed(s)
 	if !a.Magic {
 		a.Blow, a.CritRate = typeKey(s.Type) == "BLOW", float64(s.BaseCritRate)
 		if a.Blow {
@@ -188,10 +188,10 @@ func skillDamage(f Fighter, a Attack, target Fighter) float64 {
 	case a.Magic:
 		return MagicDamage(p.MAtk, t.MDef, a.Power, a.Shot) * f.mul("pvpMagicalDmg")
 	case a.Blow:
-		d := blowDamage(p.PAtk, a.Power, t.PDef, a.Shot != NoShot, true, f.mul("pvpPhysSkillsDmg"))
-		return d * BlowLandRate(a.LandRate, p.DEX) / 1000 * crit
+		d := blowDamage(p.PAtk, a.Power, t.PDef, a.Shot != NoShot, true, f.mul("pvpPhysSkillsDmg"), t.WeaponVuln.Of("DAGGER"))
+		return d * BlowLandRate(p, a) / 1000 * crit
 	}
-	return PhysicalSkillDamage(p.PAtk, a.Power, t.PDef, a.Shot != NoShot) * f.mul("pvpPhysSkillsDmg") * crit
+	return physicalSkillDamage(p.PAtk, a.Power, t.PDef, a.Shot != NoShot, t.WeaponVuln.Of(p.Weapon)) * f.mul("pvpPhysSkillsDmg") * crit
 }
 
 // Blend is a gear candidate's score for a persona that weighs PvP by w

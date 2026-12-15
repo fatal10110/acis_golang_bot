@@ -62,6 +62,14 @@ func TestArmNPCs(t *testing.T) {
 			if got := npcs[1].Combat.Dual; got != tt.dual {
 				t.Errorf("Dual = %v, want %v", got, tt.dual)
 			}
+			// The kind of any weapon in the hand, none of anything else.
+			want := ""
+			if it, ok := items[tt.id]; ok && it.Type == "Weapon" {
+				want = it.Kind
+			}
+			if got := npcs[1].Combat.Weapon; got != want {
+				t.Errorf("Weapon = %q, want %q", got, want)
+			}
 		})
 	}
 }

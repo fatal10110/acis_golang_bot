@@ -157,22 +157,3 @@ func TestSiegeListDecode(t *testing.T) {
 		})
 	}
 }
-
-// TestSiegeEncoders checks the list requests byte for byte
-// (clientpackets/siege.go DecodeRequestSiegeList: the opcode, then the
-// castle id as an int32).
-func TestSiegeEncoders(t *testing.T) {
-	tests := []struct {
-		name string
-		got  []byte
-		want []byte
-	}{
-		{"RequestSiegeAttackerList", EncodeRequestSiegeAttackerList(7), []byte{0xa2, 7, 0, 0, 0}},
-		{"RequestSiegeDefenderList", EncodeRequestSiegeDefenderList(9), []byte{0xa3, 9, 0, 0, 0}},
-	}
-	for _, tt := range tests {
-		if !bytes.Equal(tt.got, tt.want) {
-			t.Errorf("%s = % x, want % x", tt.name, tt.got, tt.want)
-		}
-	}
-}

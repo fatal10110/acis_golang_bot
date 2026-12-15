@@ -1,7 +1,7 @@
 package botwire
 
 import (
-	"github.com/fatal10110/acis_golang/shared/opcode"
+	gameclient "github.com/fatal10110/acis_golang/shared/network/clientpackets"
 	"github.com/fatal10110/acis_golang/shared/wire"
 )
 
@@ -96,8 +96,5 @@ func decodeExMultiPartyCommandChannelInfo(r *wire.Reader) Event {
 // offline or in no party (network/party_channel.go
 // requestChannelPartyMembers).
 func EncodeRequestExMPCCShowPartyMembersInfo(leaderID int32) []byte {
-	w := wire.NewPacketWriter(opcode.GameClientExtended)
-	w.WriteUint16(opcode.GameClientRequestExMPCCShowPartyMembersInfo)
-	w.WriteInt32(leaderID)
-	return w.Bytes()
+	return clientFrame(gameclient.EncodeRequestExMPCCShowPartyMembersInfo, gameclient.RequestExMPCCShowPartyMembersInfo{PartyLeaderID: leaderID})
 }

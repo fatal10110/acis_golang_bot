@@ -187,11 +187,12 @@ func TestRowSNSetValue(t *testing.T) {
 	checkSecondSets(t, 12, setVerdict(RoleDamage, setDemon, true, false), setVerdict(RoleSupport, setDemon, false, false), nukerKarmianVerdicts)
 }
 
-// TestRowSGSetValue: Karmian (kit: SG's); Demon is model-chosen. The spellsinger's
-// Demon loses value against a harmless target too, its lost WIT costing
-// more cast speed than the INT adds.
+// TestRowSGSetValue: Karmian (kit: SG's); Demon is model-chosen. Against a
+// harmless target the spellsinger's Demon INT gains in the Damage role at
+// 40, as the sorcerer's does: Quick Recovery shortens its reuse, so the MP
+// a kill takes weighs more than the cast speed the lost WIT costs.
 func TestRowSGSetValue(t *testing.T) {
-	checkSecondSets(t, 27, nukerKarmianVerdicts, bothRoles(setDemon, false, false))
+	checkSecondSets(t, 27, setVerdict(RoleDamage, setDemon, true, false), setVerdict(RoleSupport, setDemon, false, false), nukerKarmianVerdicts)
 }
 
 // TestRowSHSetValue: Karmian (kit: SH's).

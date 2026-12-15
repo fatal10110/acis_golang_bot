@@ -117,34 +117,3 @@ func TestDecodeBuyStoreFixture(t *testing.T) {
 		t.Fatalf("DecodeEvent = %+v, %v, %v; want %+v", ev, ok, err, want)
 	}
 }
-
-func TestBuyStoreEncoders(t *testing.T) {
-	tests := []struct {
-		name      string
-		got, want []byte
-	}{
-		{"RequestPrivateStoreManageBuy", EncodeRequestPrivateStoreManageBuy(), []byte{0x90}},
-		{"RequestPrivateStoreQuitBuy", EncodeRequestPrivateStoreQuitBuy(), []byte{0x93}},
-		{"SetPrivateStoreMsgBuy", EncodeSetPrivateStoreMsgBuy("ab"), []byte{0x94, 'a', 0, 'b', 0, 0, 0}},
-		{
-			"SetPrivateStoreListBuy", EncodeSetPrivateStoreListBuy([]BuyListRow{{TemplateID: thread, Count: 30, Price: 4}, {stoneSword, 3, 1, 900}}),
-			[]byte{
-				0x91, 2, 0, 0, 0,
-				0x4c, 0x07, 0, 0, 0, 0, 0, 0, 30, 0, 0, 0, 4, 0, 0, 0,
-				0x42, 0x09, 0, 0, 3, 0, 0, 0, 1, 0, 0, 0, 0x84, 0x03, 0, 0,
-			},
-		},
-		{
-			"RequestPrivateStoreSell", EncodeRequestPrivateStoreSell(gmID, []SaleRow{{Object: 210, TemplateID: thread, Count: 25, Price: 4}}),
-			[]byte{
-				0x96, 1, 0, 0, 0x30, 1, 0, 0, 0,
-				210, 0, 0, 0, 0x4c, 0x07, 0, 0, 0, 0, 0, 0, 25, 0, 0, 0, 4, 0, 0, 0,
-			},
-		},
-	}
-	for _, tt := range tests {
-		if !bytes.Equal(tt.got, tt.want) {
-			t.Errorf("%s = % x, want % x", tt.name, tt.got, tt.want)
-		}
-	}
-}

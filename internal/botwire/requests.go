@@ -1,8 +1,7 @@
 package botwire
 
 import (
-	"github.com/fatal10110/acis_golang/shared/opcode"
-	"github.com/fatal10110/acis_golang/shared/wire"
+	gameclient "github.com/fatal10110/acis_golang/shared/network/clientpackets"
 )
 
 // Values the in-world client packets carry (the server's
@@ -40,77 +39,52 @@ const (
 // EncodeMoveBackwardToLocation asks to walk or run to to from origin, as a
 // mouse click: target first, then origin, then the movement field.
 func EncodeMoveBackwardToLocation(to, origin Point) []byte {
-	w := wire.NewPacketWriter(opcode.GameClientMoveBackwardToLocation)
-	writePoint(w, to)
-	writePoint(w, origin)
-	w.WriteInt32(MoveByMouse)
-	return w.Bytes()
+	return clientFrame(gameclient.EncodeMoveBackwardToLocation, gameclient.MoveBackwardToLocation{
+		TargetX: to.X, TargetY: to.Y, TargetZ: to.Z,
+		OriginX: origin.X, OriginY: origin.Y, OriginZ: origin.Z,
+		MoveMovement: MoveByMouse,
+	})
 }
 
 // EncodeAction clicks objectID from origin: the first click selects it, a
 // click on the selected object acts on it (attack, talk, pick up).
 func EncodeAction(objectID int32, origin Point) []byte {
-	w := wire.NewPacketWriter(opcode.GameClientAction)
-	w.WriteInt32(objectID)
-	writePoint(w, origin)
-	w.WriteUint8(0) // shift not held
-	return w.Bytes()
+	return clientFrame(gameclient.EncodeAction, gameclient.Action{ObjectID: objectID, OriginX: origin.X, OriginY: origin.Y, OriginZ: origin.Z})
 }
 
 // EncodeRequestActionUse runs action-bar command id with ctrl and shift
 // released.
 func EncodeRequestActionUse(id int32) []byte {
-	w := wire.NewPacketWriter(opcode.GameClientRequestActionUse)
-	w.WriteInt32(id)
-	w.WriteInt32(0) // ctrl
-	w.WriteUint8(0) // shift
-	return w.Bytes()
+	return clientFrame(gameclient.EncodeRequestActionUse, gameclient.RequestActionUse{ActionID: id})
 }
 
 // EncodeRequestSocialAction plays emote id (the server accepts 2-13).
 func EncodeRequestSocialAction(id int32) []byte {
-	w := wire.NewPacketWriter(opcode.GameClientRequestSocialAction)
-	w.WriteInt32(id)
-	return w.Bytes()
+	return clientFrame(gameclient.EncodeRequestSocialAction, gameclient.RequestSocialAction{ActionID: id})
 }
 
 // EncodeSay2 says text on channel; a tell (channel 2) would add the
 // recipient, which no caller sends yet.
 func EncodeSay2(text string, channel int32) []byte {
-	w := wire.NewPacketWriter(opcode.GameClientSay2)
-	w.WriteString(text)
-	w.WriteInt32(channel)
-	return w.Bytes()
+	return clientFrame(gameclient.EncodeSay2, gameclient.Say2{Text: text, Type: channel})
 }
 
 // EncodeValidatePosition reports the character at p facing heading, not on
 // a boat.
 func EncodeValidatePosition(p Point, heading int32) []byte {
-	w := wire.NewPacketWriter(opcode.GameClientValidatePosition)
-	writePoint(w, p)
-	w.WriteInt32(heading)
-	w.WriteInt32(0) // boat id
-	return w.Bytes()
-}
-
-func writePoint(w *wire.Writer, p Point) {
-	w.WriteInt32(p.X)
-	w.WriteInt32(p.Y)
-	w.WriteInt32(p.Z)
+	return clientFrame(gameclient.EncodeValidatePosition, gameclient.ValidatePosition{X: p.X, Y: p.Y, Z: p.Z, Heading: heading})
 }
 
 // EncodeAppearing tells the server the client has loaded the destination of
 // a teleport, which puts the character back in the world.
 func EncodeAppearing() []byte {
-	return wire.NewPacketWriter(opcode.GameClientAppearing).Bytes()
+	return clientFrame(gameclient.EncodeAppearing, gameclient.Appearing{})
 }
 
 // EncodeRequestRestartPoint asks a dead character to restart at the point
 // of type kind.
 func EncodeRequestRestartPoint(kind int32) []byte {
-	w := wire.NewPacketWriter(opcode.GameClientRequestRestartPoint)
-	w.WriteInt32(kind)
-	return w.Bytes()
+	return clientFrame(gameclient.EncodeRequestRestartPoint, gameclient.RequestRestartPoint{RequestType: kind})
 }
 
 // EncodeAttackRequest force-attacks objectID from origin, as a ctrl-click:
@@ -118,34 +92,18 @@ func EncodeRequestRestartPoint(kind int32) []byte {
 // any other object it only selects it (client_ingame.go
 // handleAttackRequest). It has Action's layout.
 func EncodeAttackRequest(objectID int32, origin Point) []byte {
-	w := wire.NewPacketWriter(opcode.GameClientAttackRequest)
-	w.WriteInt32(objectID)
-	writePoint(w, origin)
-	w.WriteUint8(0) // shift not held
-	return w.Bytes()
+	return clientFrame(gameclient.EncodeAttackRequest, gameclient.AttackRequest{ObjectID: objectID, OriginX: origin.X, OriginY: origin.Y, OriginZ: origin.Z})
 }
 
 // EncodeRequestMagicSkillUse casts skill id at the selected target, ctrl
 // held for a forced cast, shift released (magic_skill_use.go).
 func EncodeRequestMagicSkillUse(id int32, ctrl bool) []byte {
-	w := wire.NewPacketWriter(opcode.GameClientRequestMagicSkillUse)
-	w.WriteInt32(id)
-	var c int32
-	if ctrl {
-		c = 1
-	}
-	w.WriteInt32(c)
-	w.WriteUint8(0) // shift
-	return w.Bytes()
+	return clientFrame(gameclient.EncodeRequestMagicSkillUse, gameclient.RequestMagicSkillUse{SkillID: id, CtrlPressed: ctrl})
 }
 
 // EncodeSay2Tell whispers text to the player named target.
 func EncodeSay2Tell(target, text string) []byte {
-	w := wire.NewPacketWriter(opcode.GameClientSay2)
-	w.WriteString(text)
-	w.WriteInt32(ChatTell)
-	w.WriteString(target)
-	return w.Bytes()
+	return clientFrame(gameclient.EncodeSay2, gameclient.Say2{Text: text, Type: ChatTell, Target: target})
 }
 
 // ChatTell is the Say2 channel of a whisper (say2.go say2Tell): the

@@ -1,7 +1,7 @@
 package botwire
 
 import (
-	"github.com/fatal10110/acis_golang/shared/opcode"
+	gameclient "github.com/fatal10110/acis_golang/shared/network/clientpackets"
 	"github.com/fatal10110/acis_golang/shared/wire"
 )
 
@@ -72,18 +72,10 @@ func decodeRecipeItemMakeInfo(r *wire.Reader) Event {
 // EncodeRequestRecipeBookOpen asks for the dwarven or the common page of
 // the recipe book (clientpackets/recipe.go: any page but 0 is common).
 func EncodeRequestRecipeBookOpen(dwarven bool) []byte {
-	w := wire.NewPacketWriter(opcode.GameClientRequestRecipeBookOpen)
-	page := RecipePageCommon
-	if dwarven {
-		page = RecipePageDwarven
-	}
-	w.WriteInt32(page)
-	return w.Bytes()
+	return clientFrame(gameclient.EncodeRequestRecipeBookOpen, gameclient.RequestRecipeBookOpen{Dwarven: dwarven})
 }
 
 // EncodeRequestRecipeItemMakeSelf crafts recipeID for the bot itself.
 func EncodeRequestRecipeItemMakeSelf(recipeID int32) []byte {
-	w := wire.NewPacketWriter(opcode.GameClientRequestRecipeItemMakeSelf)
-	w.WriteInt32(recipeID)
-	return w.Bytes()
+	return clientFrame(gameclient.EncodeRequestRecipeItemMakeSelf, gameclient.RequestRecipeItemMakeSelf{RecipeID: recipeID})
 }

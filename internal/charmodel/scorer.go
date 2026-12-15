@@ -11,8 +11,8 @@ import (
 // order with a greedy one on. Unlike play it has an order, reuse, MP,
 // charges and an end at 0 HP. It is built from the same parts (hitDamage,
 // castTime, castPeriod, effectLand) and changes nothing play or the PvP
-// value compute. It reads a skill's hit time only: datapack.Skill has no
-// cool time.
+// value compute. A cast holds what castTime says: its hit time and, after a
+// hit time over launchSplitMin (410 ms), its cool time.
 
 // Move is a skill a stepped fight may cast, with the gates it models on
 // top of MP and charges. A zero gate is none.

@@ -15,9 +15,9 @@ func TestBlowRates(t *testing.T) {
 		got  float64
 		want float64
 	}{
-		{"deadly blow at DEX 35", BlowLandRate(200, 35), 460},
-		{"capped", BlowLandRate(500, 35), 800},
-		{"no base rate never lands", BlowLandRate(0, 35), 0},
+		{"deadly blow at DEX 35", BlowLandRate(Profile{DEX: 35}, Attack{LandRate: 200}), 460},
+		{"capped", BlowLandRate(Profile{DEX: 35}, Attack{LandRate: 500}), 800},
+		{"no base rate never lands", BlowLandRate(Profile{DEX: 35}, Attack{}), 0},
 		{"critical at STR 40", SkillCritRate(15, 40), 180},
 		{"critical at STR 44", SkillCritRate(15, 44), 207},
 		{"no base critical", SkillCritRate(0, 44), 0},

@@ -766,8 +766,8 @@ behavior").
   SK's Life Leech, PL's and PR's Drain Health; #676). A physical skill crits on its
   `baseCritRate`×10×STR bonus per mille, doubling its damage (`creature/formula.go`
   PhysicalSkillCrit); a blow (`BLOW`: Deadly Blow, Backstab) lands on its `baseLandRate`×2×DEX
-  bonus per mille, at most 800, from the target's front where a monster fighting the bot faces it,
-  and deals (P.Atk + power)×77/P.Def (`formulas/damage.go` BlowSucceeds, BlowDamage), nothing when
+  bonus×`blowRate` per mille, at most 800, from the target's front where a monster fighting the bot
+  faces it (Backstab, told by its skill id, 30 from there), and deals (P.Atk + power)×77/P.Def (`formulas/damage.go` BlowSucceeds, BlowDamage), nothing when
   it misses (#983). A physical skill whose reuse, scaled by attack speed, outlasts its cast time
   leaves the bot swinging its weapon until the skill is ready again: each period is the cast plus
   the melee hits that fit in the rest of the reuse at the attack interval, counted fractionally,
@@ -789,7 +789,17 @@ behavior").
   break-cast hits count it too. A magic skill and a skill whose cast time covers its reuse are
   priced alone, and the MP a kill takes counts the casts only. Cast speed shortens a magic cast's
   reuse as it does its cast time (`cast/controller.go` buildPlan, unless the skill's reuse is
-  static), so it counts for a reuse-bound nuke too. A role's weights are persona defaults (D6).
+  static), so it counts for a reuse-bound nuke too. A cast keeps its caster for its hit time and,
+  after a scaled hit over 410 ms, its cool time, both scaled by the speed (a spiritshot cuts both),
+  while the reuse runs from the start of the cast (#1210); `staticHitTime`, `staticReuse` and a
+  fusion or timed signet cast are not scaled. The `pReuse` and `mReuse` of passives, sets and
+  effects (Quick Recovery) scale a reuse; UserInfo reports neither them nor `blowRate`, so the
+  reported profile takes them from the bot's own skills. A physical hit is weighed by the target's
+  vulnerability to the attacker's weapon kind and every blow by its dagger one (`creature/formula.go`
+  WeaponVulnerability, ResolveBlowInput), so a monster's passives price it (the reference monster
+  gear is valued against keeps none); magic takes no weapon vulnerability. A monster's `rootVuln`,
+  `stunVuln` and the other landing vulnerabilities weigh what lands on it. A role's weights are
+  persona defaults (D6).
 
 ### 4. The build (`internal/botclient`)
 

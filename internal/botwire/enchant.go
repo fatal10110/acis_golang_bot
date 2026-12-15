@@ -1,7 +1,7 @@
 package botwire
 
 import (
-	"github.com/fatal10110/acis_golang/shared/opcode"
+	gameclient "github.com/fatal10110/acis_golang/shared/network/clientpackets"
 	"github.com/fatal10110/acis_golang/shared/wire"
 )
 
@@ -44,7 +44,5 @@ func decodeEnchantResult(r *wire.Reader) Event {
 // the scroll the last UseItem selected (clientpackets/item_ops.go
 // DecodeRequestEnchantItem: one int32; the server ignores a 0).
 func EncodeRequestEnchantItem(objectID int32) []byte {
-	w := wire.NewPacketWriter(opcode.GameClientRequestEnchantItem)
-	w.WriteInt32(objectID)
-	return w.Bytes()
+	return clientFrame(gameclient.EncodeRequestEnchantItem, gameclient.RequestEnchantItem{ObjectID: objectID})
 }

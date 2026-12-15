@@ -1,7 +1,7 @@
 package botwire
 
 import (
-	"github.com/fatal10110/acis_golang/shared/opcode"
+	gameclient "github.com/fatal10110/acis_golang/shared/network/clientpackets"
 	"github.com/fatal10110/acis_golang/shared/wire"
 )
 
@@ -68,9 +68,5 @@ func decodeGetItem(r *wire.Reader) Event {
 // the server accepts within 150 of the character (the server's
 // clientpackets/item_ops.go, inventory.go dropInRange).
 func EncodeRequestDropItem(objectID, count int32, p Point) []byte {
-	w := wire.NewPacketWriter(opcode.GameClientRequestDropItem)
-	w.WriteInt32(objectID)
-	w.WriteInt32(count)
-	writePoint(w, p)
-	return w.Bytes()
+	return clientFrame(gameclient.EncodeRequestDropItem, gameclient.RequestDropItem{ObjectID: objectID, Count: count, X: p.X, Y: p.Y, Z: p.Z})
 }
