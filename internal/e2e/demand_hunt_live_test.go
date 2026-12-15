@@ -222,11 +222,10 @@ func scavengerPersona() botclient.Persona {
 // partyScavengerPersona is scavengerPersona with a spot reach of
 // demandReach: the demand party's leader, which farms the lower spot it
 // stands at (leaderSpot) and reaches the Turek spots its party hunts. A
-// farming bot is not stranded (Status.Stranded
-// keeps a bot out of a demand party: its pick found no spot of its level
-// in reach and no trip its adena pays), and it earns its spot's adena an
-// hour (Status.EarnHour), which the Turek order's worth beats at a 0
-// margin.
+// farming bot is not stranded (Status.Stranded keeps a bot out of a demand
+// party: its pick found no spot of its level in reach and no trip its adena
+// pays), and it earns its spot's adena an hour (Status.EarnHour), which the
+// Turek order's worth beats at a 0 margin.
 func partyScavengerPersona() botclient.Persona {
 	p := scavengerPersona()
 	p.Spots.MaxTravel, p.Spots.Wander, p.Spots.FarWalk = demandReach, demandReach, demandReach
@@ -260,8 +259,8 @@ func demandHealerPersona() botclient.Persona {
 // spots, stripped of an earlier run's scroll 1804, adena and consumables
 // (ending as end says, at its level), wielding a Saber and wearing a Brigandine
 // Tunic (a starter club, or no armor, has it die before it kills a Turek by
-// the kill model, packFight, so it would be no hitter of the order), made a level demandScavLevel Scavenger with its spoil kit by the
-// GM.
+// the kill model, packFight, so it would be no hitter of the order), made a
+// level demandScavLevel Scavenger with its spoil kit by the GM.
 func runScavenger(t *testing.T, ctx context.Context, tg *Target, gm *GMClient, account string, persona func() botclient.Persona, end stripEnd, items map[int32]datapack.Item, travel *botclient.TravelMap, board *botclient.StoreRegistry, spots *botclient.SpotRegistry) *farmer {
 	t.Helper()
 	end.level = demandScavLevel
