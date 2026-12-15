@@ -238,6 +238,12 @@ func partyScavengerPersona() botclient.Persona {
 	// walks to the Turek spot, so what the margin does to that claim
 	// (packFits with the Cleric in the crew) is asserted by no step.
 	p.Spots.Margin = demandSpotMargin
+	// The Scavenger starts with no potions or arrows (strip) and, with its
+	// fare in adena, runs out of them within minutes at the lower spot: its
+	// supply trip then lands it in Gludio, 50000 from the spots and past its
+	// reach, a stranded bot no party seats, before the organizer forms one.
+	// The sale trip after the find is not a run-out trip.
+	p.Supply.ReturnMinutes = 0
 	return p
 }
 
