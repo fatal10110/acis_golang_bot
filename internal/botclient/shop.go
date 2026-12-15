@@ -4,6 +4,7 @@ import (
 	"math"
 	"slices"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/fatal10110/acis_golang_bot/internal/botwire"
@@ -199,6 +200,55 @@ func indexShops(lists []datapack.BuyList) (map[int32][]shopList, map[int32]int32
 	return out, cheapest
 }
 
+// NPC template types of the shops the travel map reads pages for (npcs/*.xml).
+const (
+	npcTypeMerchant  = "Merchant"
+	npcTypeFisherman = "Fisherman"
+)
+
+// ownerShops are the NPC types with buylists whose pages link no shop to a
+// talker who does not own their residence, which no bot does
+// (model/actor/npc/folk_residence_chat.go: chamberlain/no.htm,
+// mercmanager/mseller002.htm, clanHallManager/chamberlain-no.htm), and the
+// manor manager, whose page links the manor menu alone (folk_chat.go
+// folkChats, manormanager/manager.htm). Most stand behind a castle's or a
+// clan hall's closed doors, where a walk or a click never arrives (#1259).
+var ownerShops = map[string]bool{
+	"CastleChamberlain":   true,
+	"ClanHallManagerNpc":  true,
+	"MercenaryManagerNpc": true,
+	"ManorManagerNpc":     true,
+}
+
+// servedShops are the buylists of dp a bot can open, and the merchants
+// among their NPCs whose page has no sell link: every list but those of
+// ownerShops and, of a Merchant or Fisherman, the ones its first chat page
+// does not link (boat ticket sellers, a few Mammon-side merchants). A visit
+// follows no other page, and a chaotic bot's -pk page, which links nothing,
+// is its karma's, not the merchant's. Without an html directory every list
+// of a merchant is served.
+func servedShops(dp *datapack.Datapack) (lists []datapack.BuyList, noSell map[int32]bool) {
+	noSell = make(map[int32]bool)
+	pages := multisellPages{html: dp.HTML, cache: make(map[string]multisellPage)}
+	for _, l := range dp.BuyLists {
+		typ := dp.NPCs[l.NPCID].Type
+		if ownerShops[typ] {
+			continue
+		}
+		if dp.HTML != nil && (typ == npcTypeMerchant || typ == npcTypeFisherman) {
+			links := pages.read(pages.chatPage(chatDirs[typ], l.NPCID, 0)).bypasses
+			if !slices.ContainsFunc(links, func(c string) bool { return strings.EqualFold(c, "Sell") }) {
+				noSell[l.NPCID] = true
+			}
+			if !slices.Contains(links, "Buy "+strconv.Itoa(int(l.ID))) {
+				continue
+			}
+		}
+		lists = append(lists, l)
+	}
+	return lists, noSell
+}
+
 // shopStep is the answer a shop visit waits for.
 type shopStep uint8
 
@@ -332,6 +382,18 @@ func (sh *shopVisit) sent(a Action, now time.Time) {
 // model/actor/npc/folk_bypass.go merchantCommand).
 func sellCommand(obj int32) string { return npcBypass(obj, "Sell") }
 
+// sellLink is the sell link of merchant obj on the page d. The server reads
+// the command in any case (folk_bypass.go) and some pages write "sell",
+// while the bypass whitelist takes a link only as the page has it.
+func sellLink(d Dialog, obj int32) (string, bool) {
+	want := sellCommand(obj)
+	i := slices.IndexFunc(d.Links, func(l string) bool { return strings.EqualFold(l, want) })
+	if i < 0 {
+		return "", false
+	}
+	return d.Links[i], true
+}
+
 func buyCommand(obj, listID int32) string {
 	return npcBypass(obj, "Buy "+strconv.Itoa(int(listID)))
 }
@@ -389,29 +451,35 @@ func (b *Brain) ruleShop(now time.Time) (Action, bool) {
 		return Action{}, false
 	}
 	if v.opened {
+		// missing is set once the page lacks a link the visit came for.
+		missing := false
 		if sh.sell {
-			if cmd := sellCommand(v.obj); b.world.Dialog.Has(cmd) {
+			if cmd, ok := sellLink(b.world.Dialog, v.obj); ok {
 				sh.next = shopAskSell
 				return bypassTo(v.obj, cmd), true
 			}
 			// This merchant buys nothing.
-			sh.sell = false
+			sh.sell, missing = false, true
 		}
 		for len(sh.lists) > 0 {
-			// A list whose wants an earlier purchase met, or that the page
-			// does not link, is left out.
-			if cmd := buyCommand(v.obj, sh.lists[0]); b.listWanted(v.npcID, sh.lists[0]) && b.world.Dialog.Has(cmd) {
-				sh.next = shopAskBuy
-				return bypassTo(v.obj, cmd), true
+			// A list whose wants were met on the way or by an earlier
+			// purchase, or that the page does not link, is left out.
+			if b.listWanted(v.npcID, sh.lists[0]) {
+				if cmd := buyCommand(v.obj, sh.lists[0]); b.world.Dialog.Has(cmd) {
+					sh.next = shopAskBuy
+					return bypassTo(v.obj, cmd), true
+				}
+				missing = true
 			}
 			sh.dropList()
 		}
-		// A merchant whose page had none of the links the visit needed
-		// is left alone.
-		if sh.asked == 0 {
+		// A merchant whose page had none of the links the visit needed is
+		// left alone. A visit nothing is wanted from any more just ends.
+		failed := sh.asked == 0 && missing
+		if failed {
 			b.giveUp(errandShop, stepPage, reasonNoLink, now)
 		}
-		b.endShop(now, sh.asked == 0)
+		b.endShop(now, failed)
 		return Action{}, false
 	}
 	a, ok := b.approach(v, now)
@@ -511,7 +579,7 @@ func (b *Brain) startShop(now time.Time) bool {
 			}
 			ok = ok || sells(l, need)
 		}
-		return ids, ok || (anyMerchant && sellDue && len(shops[npcID]) > 0)
+		return ids, ok || (anyMerchant && sellDue && len(shops[npcID]) > 0 && !b.cfg.Travel.noSell[npcID])
 	}
 	// within reports whether a merchant spawned at at is in the visit's
 	// reach: within Reach of the bot, or, in a town, of its gatekeeper,
@@ -569,7 +637,7 @@ func (b *Brain) startShop(now time.Time) bool {
 		sh.rounds++
 		return false
 	}
-	sh.v, sh.lists, sh.sell = best.v, best.lists, sell
+	sh.v, sh.lists, sh.sell = best.v, best.lists, sell && !b.cfg.Travel.noSell[best.v.npcID]
 	return true
 }
 

@@ -48,7 +48,7 @@ wrong.
 | Shots | Turns on auto-use for **every** shot template it carries (`shotTemplates`, all grades). Restocks only **no-grade** soulshots (fighters, 100-500) or no-grade spiritshots (mystics, 50-200). | `items.go` `ruleShots`, `shop.go` `defaultShopPolicy` |
 | Potions | Drinks the best of 1539, 1061, 1060 below 20 % HP in combat. Restocks only Lesser Healing Potion (5-20). | `items.go` `drinkPotion`, `rules.go` `ruleCritical` |
 | Arrows | Grade-matched arrows for the worn bow and for the next bow, 200-1000. They are supplies, so a bot carrying a bow that waits for them visits their merchant before a merchant selling only gear (#370). This is done right. | `arrows.go` |
-| Restocking | Only when a merchant is in sight or its spawn is within `Shop.Reach` (8000) of the bot, or, in a town, of the town's gatekeeper (#880), at most every 5 min. The gear goal's merchant comes first among the gear tier's. A miss pushes the next try 5 min out. A loading-screen teleport (a recall, a restart, an escape) drops a visit under way without shunning its merchant, and the next visit, near the landing, is due at once (#732). | `shop.go` `startShop`, `shopVisit.teleported` |
+| Restocking | Only when a merchant is in sight or its spawn is within `Shop.Reach` (8000) of the bot, or, in a town, of the town's gatekeeper (#880), at most every 5 min. The gear goal's merchant comes first among the gear tier's. A miss pushes the next try 5 min out. A loading-screen teleport (a recall, a restart, an escape) drops a visit under way without shunning its merchant, and the next visit, near the landing, is due at once (#732). A castle's or a clan hall's NPC and a manor manager are no merchant, and a Merchant or Fisherman sells only the lists its first page links and buys only where it links Sell (#1259). | `shop.go` `startShop`, `shopVisit.teleported` |
 | Selling | Everything not kept is junk and goes to an NPC merchant. Enchant scrolls of a grade and kind the bot wears are kept (section 10). Merchants sell loot in their store. | `shop.go` `junk`, `store.go` |
 | Enchant | Enchants the worn gear to the safe level in town (section 10). | `enchant.go` |
 | Dyes, class change, crafting, buying from player stores | None. | — |
@@ -1028,8 +1028,8 @@ is never published, so never hunted.
 - **Enchant scrolls.** The plain scroll (`normalScrolls`) of each worn graded piece's kind and
   grade, one per level up to its safe level (+3, +4 for full-body armor, section 10), whatever
   `Enchant.Risk` says, less the scrolls of that kind and grade carried (plain, blessed or
-  crystal). In the shipped datapack the D, C and B armor scrolls are on a spawned steward's or
-  merchant's list and stay out; the weapon scrolls and the A and S armor scrolls drop.
+  crystal). In the shipped datapack no merchant sells a bot one: the D, C and B armor scrolls are
+  on clan hall managers' lists only, which serve the hall's owner (#1259).
 - **Exchange crystals.** The Crystal D and C a planned multisell exchange of the gear plan lacks
   (`exchangeOffer.short`: list 1001 and the luxury lists,
   [`multisell.md`](multisell.md) sections 1 and 4); a workshop's own Crystal C batch is not

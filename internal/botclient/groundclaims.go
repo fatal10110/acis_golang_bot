@@ -9,7 +9,8 @@ import (
 
 // lootClaimFor is how long a bot's claim on a ground item outlives the last
 // decision that renewed it (GroundClaims.claim): a bot that stops looting,
-// logs out or dies frees its item for the others this long after.
+// logs out or dies frees its item for the others this long after, and those
+// that passed it over take it back (requeuePassed).
 const lootClaimFor = 15 * time.Second
 
 // GroundClaims are the ground items the bots of a process are after, so no
@@ -50,6 +51,18 @@ func (c *GroundClaims) claim(id, bot int32, now time.Time) bool {
 	}
 	c.claims[id] = groundClaim{bot: bot, until: now.Add(lootClaimFor)}
 	return true
+}
+
+// heldByOther reports whether another bot's claim on item id runs at now,
+// which would refuse bot the claim. A nil table holds none.
+func (c *GroundClaims) heldByOther(id, bot int32, now time.Time) bool {
+	if c == nil {
+		return false
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	g, ok := c.claims[id]
+	return ok && g.bot != bot && now.Before(g.until)
 }
 
 // release gives back bot's claim on item id, if it holds one.
