@@ -244,7 +244,8 @@ func TestSpecLootFreesGivenUpItem(t *testing.T) {
 // Features: loot.
 //
 // A bot whose claim lapsed and whose item another bot took over leaves it to
-// that bot: it clicks the item no more, and the other's claim stands.
+// that bot: it does not click the item while the other's claim runs, and that
+// claim stands.
 func TestSpecLootLeavesItemTakenOver(t *testing.T) {
 	s, claims := clickedA(t)
 	// The other bot's claim, made once this bot's has lapsed.
