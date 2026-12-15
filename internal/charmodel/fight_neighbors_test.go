@@ -43,6 +43,28 @@ func TestPackFightNeighbors(t *testing.T) {
 			}
 		})
 	}
+	// The unit: the spot's own counts are territory totals and the neighbors'
+	// are local, so OwnShare scales the own ones; the same neighbor weighs
+	// ten times as much against an own share of 0.1, and an own share changes
+	// nothing with no neighbor.
+	nb := []datapack.Neighbor{{Level: 20, Combat: &strong, Count: 2}}
+	for _, tt := range []struct {
+		name      string
+		own       float64
+		neighbors []datapack.Neighbor
+		dps       float64
+	}{
+		{name: "the whole own count", own: 1, neighbors: nb, dps: (2*own + 2*rate(20, strong)) / 4},
+		{name: "a tenth of it", own: 0.1, neighbors: nb, dps: (0.2*own + 2*rate(20, strong)) / 2.2},
+		{name: "no neighbor: the share cancels", own: 0.1, dps: own},
+		{name: "the zero value is the whole count", neighbors: nb, dps: (2*own + 2*rate(20, strong)) / 4},
+	} {
+		in := base
+		in.Neighbors, in.OwnShare = tt.neighbors, tt.own
+		if f, ok := PackFight(in); !ok || !near(f.Die, fightBot.MaxHP/tt.dps) {
+			t.Errorf("%s: PackFight = %+v, %v; want Die %v", tt.name, f, ok, fightBot.MaxHP/tt.dps)
+		}
+	}
 	// Neighbors alone are no fight: the bot has no threat of the spot's own.
 	if f, ok := PackFight(FightInput{Self: fightBot, Targets: []datapack.Mob{leader}, Neighbors: []datapack.Neighbor{{Level: 20, Combat: &strong, Count: 2}}, Margin: 2}); ok {
 		t.Errorf("PackFight with no threat = %+v, want not ok", f)

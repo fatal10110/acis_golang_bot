@@ -94,7 +94,7 @@ func TestNeighborSizingShipped(t *testing.T) {
 					case "none":
 						in.Fights -= s.NeighborCount()
 					case "mean":
-						in.Neighbors = s.Neighbors
+						in.Neighbors, in.OwnShare = s.Neighbors, s.OwnShare()
 					case "added":
 						own := 0
 						for _, m := range s.Mobs {

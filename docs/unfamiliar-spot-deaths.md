@@ -202,12 +202,12 @@ them. Sized on the shipped datapack (`TestShippedNeighborsSizing`, `TestNeighbor
 
 | Band | Rows | Passing on own monsters | With neighbors as threats | As one more attacker each |
 | --- | ---: | ---: | ---: | ---: |
-| 1-19, no potion | 36 | 1,544 | 1,525 (1.2 % lost) | 407 (73.6 % lost) |
-| 20-39, no potion | 43 | 3,931 | 3,886 (1.1 % lost) | 2,163 (45.0 % lost) |
-| 40-75, no potion | 60 | 3,587 | 3,557 (0.8 % lost) | 469 (86.9 % lost) |
-| 1-19, potions | 36 | 2,184 | 1,949 (10.8 % lost) | 615 (71.8 % lost) |
-| 20-39, potions | 43 | 5,627 | 4,547 (19.2 % lost) | 2,490 (55.7 % lost) |
-| 40-75, potions | 60 | 5,292 | 4,385 (17.1 % lost) | 790 (85.1 % lost) |
+| 1-19, no potion | 36 | 1,544 | 1,511 (2.1 % lost) | 407 (73.6 % lost) |
+| 20-39, no potion | 43 | 3,931 | 3,871 (1.5 % lost) | 2,163 (45.0 % lost) |
+| 40-75, no potion | 60 | 3,587 | 3,550 (1.0 % lost) | 469 (86.9 % lost) |
+| 1-19, potions | 36 | 2,184 | 1,947 (10.9 % lost) | 615 (71.8 % lost) |
+| 20-39, potions | 43 | 5,627 | 4,541 (19.3 % lost) | 2,490 (55.7 % lost) |
+| 40-75, potions | 60 | 5,292 | 4,383 (17.2 % lost) | 790 (85.1 % lost) |
 
   Bare, no row is left with none. With potions 2, 3 and 8 rows of the three bands pass none of
   the spots they passed: the ones whose passing spots were few and in the Ant Nest. The Ant Nest
@@ -216,7 +216,10 @@ them. Sized on the shipped datapack (`TestShippedNeighborsSizing`, `TestNeighbor
   40-75; none in 1-19), with potions 786 of 813 and 535 of 1,874. The per-row lines are in the
   test's log.
 - The shipped weighing keeps the model's calibration, a pack of the spot's own monsters weighed as
-  their mean, so it refuses a spot only where the neighbors are stronger than its own monsters, or
+  their mean, in one unit with the neighbors: the spot's own counts are territory totals and a
+  neighbor's is local (the monsters a bot has about it), so the own ones are scaled by
+  `Spot.OwnShare` (the disc of aggro plus clan range over the area, as `spotPack` spreads them;
+  `FightInput.OwnShare`), minions too, so it refuses a spot only where the neighbors are stronger than its own monsters, or
   where the pack they make shares the potions too thin (the fights the potions are shared over
   count the neighbors); same-kind neighbors act only through the latter. The other reading
   refuses most spots of every band, so it is not the one to ship before the home run shows whether

@@ -798,7 +798,9 @@ its territories, as `spotPack` spreads a spot's own), times the share of the spo
 (sample points) that any of those territories reaches. A spawn with fixed positions is a point
 there, and a maker with no territory strays 200 from its position (the server's drift range). A
 neighbor of the spot's own template counts too. In the fight the neighbors are threats weighed by
-their count (`FightInput.Neighbors`): their damage enters the mean with the spot's own monsters, so a
+their count (`FightInput.Neighbors`): their damage enters the mean with the spot's own monsters (whose
+counts are territory totals, so scaled by `Spot.OwnShare`, the share of them about a bot, into the
+neighbors' local unit; `FightInput.OwnShare`), so a
 stronger kind raises the damage rate and a weaker one lowers it, the same kind leaves it; they
 are not targets, so not in the kill time, and not in `Mobs` or `Monsters`, so not in the value.
 Their count adds to the pack size (`spotPack`, whose own part stays gated on the spot's own

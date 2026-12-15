@@ -33,6 +33,24 @@ func (s *Spot) NeighborCount() float64 {
 	return n
 }
 
+// ownShareFloor keeps OwnShare above zero: a spot whose own monsters reach
+// nothing still has them in a threat mean, weighed far below any neighbor.
+const ownShareFloor = 1e-6
+
+// OwnShare is the share of the spot's own aggressive monsters a bot there has
+// about it: those spread evenly over the territory within the aggro range
+// plus the clan call range of the bot (the unit Neighbor.Count is in).
+// Spot.Mobs counts are territory totals, so a mean that mixes them with the
+// neighbors scales them by it. At least ownShareFloor, and 1 for a spot with
+// no area.
+func (s *Spot) OwnShare() float64 {
+	if s.Area <= 0 {
+		return 1
+	}
+	r := float64(s.AggroRange + s.ClanRange)
+	return max(ownShareFloor, min(1, math.Pi*r*r/s.Area))
+}
+
 const (
 	// neighborGrid is the number of sample points per side over a spot's
 	// bounding box; the ones inside its territory weigh the share of it a

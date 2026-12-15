@@ -45,6 +45,13 @@ type FightInput struct {
 	// choose to kill them: they are not targets, so they do not enter the
 	// kill time.
 	Neighbors []datapack.Neighbor
+	// OwnShare is the share of the spot's own Threats and Minions a bot at
+	// the spot has about it (datapack.Spot.OwnShare): their counts are the
+	// spot's territory totals, the Neighbors' counts are local, and the mean
+	// weighs both in the local unit by scaling the own counts by it. The
+	// zero value is 1, the whole of them, which is the unit when there are
+	// no Neighbors.
+	OwnShare float64
 	// Margin is how many times the kill time the bot is to last, the time
 	// its potions and heals have to restore HP in. Fights is how many fights
 	// their totals are shared over, taken as at least 1.
@@ -83,7 +90,8 @@ type CrewHealer struct {
 // its Attackers, each with the faster of theirs (TimeTogether). The threats
 // all hit the bot, its servitor and crew drawing none of them off
 // (TimeToDie), with the Neighbors among them and their Minions' damage on
-// top, and it lasts its MaxHP plus what its potions and Healers restore in
+// top (the spot's own threats and minions weighed by OwnShare, in the
+// Neighbors' unit), and it lasts its MaxHP plus what its potions and Healers restore in
 // Margin kills. MP counts the casts of Step that fit in the kill time of
 // each target Step is faster on, fractionally, as TimeToKill counts
 // actions. Regeneration is left out.
@@ -115,12 +123,17 @@ func PackFight(in FightInput) (Fight, bool) {
 			mp += cnt * (float64(t) / float64(p)) * in.Step.MPCost
 		}
 	}
+	own := in.OwnShare
+	if own <= 0 {
+		own = 1
+	}
 	var threats, dps float64
 	for i := range in.Threats {
 		mob, cnt, ok := packMonster(&in.Threats[i])
 		if !ok {
 			continue
 		}
+		cnt *= own
 		threats += cnt
 		dps += cnt * self.MaxHP / max(TimeToDie(self, mob).Seconds(), 1e-3)
 	}
@@ -137,7 +150,7 @@ func PackFight(in FightInput) (Fight, bool) {
 	}
 	for i := range in.Minions {
 		if mob, cnt, ok := packMonster(&in.Minions[i]); ok {
-			dps += cnt * self.MaxHP / max(TimeToDie(self, mob).Seconds(), 1e-3)
+			dps += cnt * own * self.MaxHP / max(TimeToDie(self, mob).Seconds(), 1e-3)
 		}
 	}
 	kill, mp, dps = kill/targets, mp/targets, dps/threats

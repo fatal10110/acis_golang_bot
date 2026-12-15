@@ -170,3 +170,26 @@ func TestSpotNeighborsOwnMakerAndOrder(t *testing.T) {
 		t.Errorf("NeighborCount = %v, want 3", c)
 	}
 }
+
+// TestSpotOwnShare checks the share of a spot's own monsters a bot has about
+// it (#1110): the disc of aggro plus clan range over the area, at most 1, 1
+// with no area, and never zero.
+func TestSpotOwnShare(t *testing.T) {
+	tests := []struct {
+		name string
+		spot Spot
+		want float64
+	}{
+		{name: "a disc inside the area", spot: Spot{Area: 4e6, AggroRange: 500, ClanRange: 500}, want: math.Pi * 1e6 / 4e6},
+		{name: "the area inside the disc", spot: Spot{Area: 1e5, AggroRange: 500, ClanRange: 500}, want: 1},
+		{name: "no area", spot: Spot{AggroRange: 500}, want: 1},
+		{name: "no range", spot: Spot{Area: 1e6}, want: ownShareFloor},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := tt.spot.OwnShare(); math.Abs(got-tt.want) > 1e-9 {
+				t.Errorf("OwnShare = %v, want %v", got, tt.want)
+			}
+		})
+	}
+}
