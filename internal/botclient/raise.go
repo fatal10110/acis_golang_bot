@@ -2,7 +2,10 @@ package botclient
 
 import (
 	"maps"
+	"math"
 	"slices"
+	"strconv"
+	"strings"
 	"time"
 
 	"github.com/fatal10110/acis_golang_bot/internal/botwire"
@@ -57,12 +60,57 @@ const msgResAlreadyProposed = 1513
 // offer stays open until the dead player answers it.
 const raiseProposedHold = time.Minute
 
+// The walk of a raiser to a party member lying dead out of its sight
+// (raiseWalk).
+const (
+	// raiseWalkMax is the farthest a raiser walks back to a corpse: a run of
+	// about a minute at a bot's speed, well within the dead bot's wait.
+	raiseWalkMax = 6000
+	// raiseWalkArrive is how near the reported position the walk ends; the
+	// corpse is in sight long before (the server shows every player within
+	// its known radius), after which the raise is the one in sight.
+	raiseWalkArrive = 300
+	// raiseWalkHold is how long a raiser leaves a corpse alone after a walk to
+	// its reported position found nothing or no way: until the next report
+	// puts it elsewhere, or this long, whichever is first.
+	raiseWalkHold = time.Minute
+	// raiseWalkHP is the HP percent under which a raiser does not leave for
+	// a corpse out of sight: rule "heal" and the rest come first.
+	raiseWalkHP = 50
+)
+
 // raiseState is the brain's memory of its raises: last the corpse of the
 // raise it asked last, held the corpses it leaves alone until their time
-// (raiseProposed). It is owned by the brain goroutine.
+// (raiseProposed), why the reason it last logged for each fallen member
+// (raiseWhy), answered the resurrection offer the bot as a dead player
+// accepted last (offerAnswered). It is owned by the brain goroutine.
 type raiseState struct {
 	last int32
 	held map[int32]time.Time
+	why  map[int32]string
+	// noWalk are the corpses a walk to the reported position ended at with
+	// none found or no way on (raiseWalk), until the report changes or
+	// raiseWalkHold passes.
+	noWalk   map[int32]walkEnd
+	answered raiseAnswer
+	// restarted is set once the death's restart record is written, until the
+	// bot's Revive.
+	restarted bool
+}
+
+// walkEnd is a walk to a corpse that led nowhere: the position it went to and
+// when the bot walks there again at the earliest.
+type walkEnd struct {
+	at    Point
+	until time.Time
+}
+
+// raiseAnswer is a resurrection offer the dead bot accepted: who made it and
+// how long the bot had lain dead.
+type raiseAnswer struct {
+	ok      bool
+	reviver string
+	dead    time.Duration
 }
 
 // ruleRaise is the raise of a party (docs/parties/members.md, "Events"):
@@ -84,13 +132,19 @@ type raiseState struct {
 // same, its cast held by castTimeout (raiseSent).
 func (b *Brain) ruleRaise(now time.Time) (Action, bool) {
 	s := &b.world.Self
-	if s.InCombat || !b.knowsRaise() && !b.carriesRaiseScroll() {
+	if !b.knowsRaise() && !b.carriesRaiseScroll() {
+		return Action{}, false
+	}
+	fallen := b.fallen()
+	b.raiseForget(fallen)
+	if s.InCombat {
+		b.raiseWhy(fallen, "in_combat", now)
 		return Action{}, false
 	}
 	dead := b.raisable(now)
 	switch {
 	case len(dead) == 0:
-		return Action{}, false
+		return b.raiseWalk(fallen, now)
 	case s.Casting(now) || b.castPending(now):
 		if isRaise(b.castSkill) && slices.Contains(dead, b.castObject) {
 			b.cfg.Raises.claim(b.castObject, s.ObjectID, now)
@@ -99,12 +153,15 @@ func (b *Brain) ruleRaise(now time.Time) (Action, bool) {
 	}
 	skill, scroll := b.raiseMeans(now)
 	if skill == 0 {
+		b.raiseWhy(dead, b.noRaiseReason(), now)
 		return Action{}, false
 	}
 	for _, id := range dead {
 		if !b.cfg.Raises.claim(id, s.ObjectID, now) {
+			b.raiseWhy([]int32{id}, "claimed", now)
 			continue
 		}
+		b.raiseWhy([]int32{id}, "raising", now)
 		a := b.castOn(id, skill, true, now)
 		if scroll.ObjectID != 0 && a.kind == actCast {
 			a = Action{kind: actUseItem, payload: botwire.EncodeUseItem(scroll.ObjectID), item: scroll.TemplateID, object: id, skill: skill}
@@ -112,6 +169,200 @@ func (b *Brain) ruleRaise(now time.Time) (Action, bool) {
 		return a, true
 	}
 	return Action{}, false
+}
+
+// noRaiseReason is why raiseMeans found no raise: MP under SitMP (a skill
+// raiser rests first), else the raise skill or scroll on reuse or refused.
+func (b *Brain) noRaiseReason() string {
+	s := &b.world.Self
+	if b.knowsRaise() && below(s.MP, s.MaxMP, b.build().Thresholds.SitMP) {
+		return "mp"
+	}
+	return "reuse"
+}
+
+// fallen are the party members whose rows show them dead (HP 0 of a
+// MaxHP the server reported), the leader first and the others by object id:
+// the corpses the bot knows of, in sight or not.
+func (b *Brain) fallen() []int32 {
+	p := &b.world.Party
+	ids := slices.Sorted(maps.Keys(p.Members))
+	if i := slices.Index(ids, p.LeaderID); i > 0 {
+		ids = slices.Insert(slices.Delete(ids, i, i+1), 0, p.LeaderID)
+	}
+	return slices.DeleteFunc(ids, func(id int32) bool {
+		m := p.Members[id]
+		return m.MaxHP <= 0 || m.HP > 0
+	})
+}
+
+// raiseWhy logs, once for each change of reason, why the bot has not raised
+// the fallen members ids yet (INFO "bot: raise held"; "raising" is the cast
+// it asks), so a home run can tell a raise that never came from one that
+// did. A fallen member is forgotten once raised (raiseForget).
+func (b *Brain) raiseWhy(ids []int32, reason string, now time.Time) {
+	r := &b.raise
+	for _, id := range ids {
+		if r.why[id] == reason {
+			continue
+		}
+		if r.why == nil {
+			r.why = make(map[int32]string)
+		}
+		r.why[id] = reason
+		name, dist := "", int64(-1)
+		if m := b.world.Party.Members[id]; m != nil {
+			name = m.Name
+			if o := b.world.object(id); o != nil {
+				dist = int64(math.Sqrt(float64(horizontal2(b.world.Self.Position(now), o.Position(now)))))
+			} else if !m.PosAt.IsZero() {
+				dist = int64(math.Sqrt(float64(horizontal2(b.world.Self.Position(now), m.Pos))))
+			}
+		}
+		_, insight := b.world.Objects[id]
+		b.log.Info("bot: raise held", "character", b.world.Self.Name, "corpse", id, "name", name,
+			"reason", reason, "in_sight", insight, "distance", dist, "in_combat", b.world.Self.InCombat,
+			"mp", b.world.Self.MP, "max_mp", b.world.Self.MaxMP)
+	}
+}
+
+// raiseForget drops the reasons of members no longer fallen.
+func (b *Brain) raiseForget(fallen []int32) {
+	gone := func(id int32, _ any) bool { return !slices.Contains(fallen, id) }
+	maps.DeleteFunc(b.raise.why, func(id int32, v string) bool { return gone(id, v) })
+	maps.DeleteFunc(b.raise.noWalk, func(id int32, v walkEnd) bool { return gone(id, v) })
+}
+
+// raiseWalk walks the raiser to a fallen member out of its sight, to the
+// position PartyMemberPosition last gave (the server sends every member's,
+// the dead included, party_channel.go sendPartyPositions, every 12 s; its
+// row shows HP 0 from the VitalsChanged of the death, live_player_events.go
+// and party.go sendPartyVitals): the
+// corpse is then in sight and the raise is the one in sight, whose cast
+// the server walks to castRange. It walks only where it is safe and the
+// raise can follow: the bot has a raise now (raiseMeans), HP at or over
+// raiseWalkHP, nothing hitting it, no gatekeeper trip or town errand, and
+// the corpse within raiseWalkMax, claimed (RaiseClaims) so one bot of the
+// process walks to it. It ends where it arrives with no corpse in sight
+// (the next report corrects the position) or where no way leads on: the
+// corpse is then left alone until its report changes or raiseWalkHold
+// passes, and the claim is given up, so the walker is not sent back and
+// forth, no route is planned at every decision, and another raiser may try. One
+// move per decision through the walker (MoveBackwardToLocation, the frame
+// pacer's limit); the reason is logged (raiseWhy).
+func (b *Brain) raiseWalk(fallen []int32, now time.Time) (Action, bool) {
+	w := b.world
+	s := &w.Self
+	var id int32
+	for _, f := range fallen {
+		m := w.Party.Members[f]
+		if w.object(f) == nil && !m.PosAt.IsZero() && !now.Before(b.raise.held[f]) && !b.raise.walkedOut(f, m.Pos, now) {
+			id = f
+			break
+		}
+	}
+	if id == 0 {
+		return Action{}, false
+	}
+	m := w.Party.Members[id]
+	switch {
+	case b.partyTrip() || b.townErrand(now):
+		b.raiseWhy([]int32{id}, "trip", now)
+		return Action{}, false
+	case below(s.HP, s.MaxHP, raiseWalkHP) || !b.safeToEscape(now):
+		b.raiseWhy([]int32{id}, "unsafe", now)
+		return Action{}, false
+	case s.Casting(now) || b.castPending(now):
+		return Action{}, true
+	}
+	if skill, _ := b.raiseMeans(now); skill == 0 {
+		b.raiseWhy([]int32{id}, b.noRaiseReason(), now)
+		return Action{}, false
+	}
+	from := s.Position(now)
+	if d := horizontal2(from, m.Pos); d > raiseWalkMax*raiseWalkMax {
+		b.raiseWhy([]int32{id}, "too_far", now)
+		return Action{}, false
+	}
+	if !b.cfg.Raises.claim(id, s.ObjectID, now) {
+		b.raiseWhy([]int32{id}, "claimed", now)
+		return Action{}, false
+	}
+	if s.Sitting {
+		return b.toggle(now), true
+	}
+	a, st := b.goTo(m.Pos, raiseWalkArrive, walkPlace, now)
+	switch st {
+	case walkArrived, walkUnreachable:
+		reason := "not_found"
+		if st == walkUnreachable {
+			reason = "no_route"
+		}
+		b.raiseWhy([]int32{id}, reason, now)
+		b.raise.walkEnded(id, m.Pos, now)
+		b.cfg.Raises.release(id, s.ObjectID)
+		return Action{}, false
+	}
+	b.raiseWhy([]int32{id}, "walking", now)
+	return a, true
+}
+
+// walkEnded notes that the walk to the corpse id at pos led nowhere, so the
+// raiser leaves it alone (walkedOut) and its claim lapses to another raiser.
+func (r *raiseState) walkEnded(id int32, pos Point, now time.Time) {
+	if r.noWalk == nil {
+		r.noWalk = make(map[int32]walkEnd)
+	}
+	maps.DeleteFunc(r.noWalk, func(_ int32, e walkEnd) bool { return !now.Before(e.until) })
+	r.noWalk[id] = walkEnd{at: pos, until: now.Add(raiseWalkHold)}
+}
+
+// walkedOut reports whether a walk to the corpse id at pos already led
+// nowhere and the hold still runs: a report that puts it elsewhere ends it.
+func (r *raiseState) walkedOut(id int32, pos Point, now time.Time) bool {
+	e, ok := r.noWalk[id]
+	return ok && e.at == pos && now.Before(e.until)
+}
+
+// offerAnswered notes the resurrection offer the bot answers at now, before
+// the brain clears it, for resurrectedLog: only an accepted one counts.
+func (b *Brain) offerAnswered(now time.Time) {
+	o := b.world.Prompts.Resurrect
+	b.raise.answered = raiseAnswer{}
+	if o.Open && b.persona.Recover.AcceptResurrection {
+		b.raise.answered = raiseAnswer{ok: true, reviver: o.Reviver, dead: now.Sub(b.world.Prompts.Restart.At)}
+	}
+}
+
+// resurrectedLog writes the INFO record of a resurrection received (#1277):
+// the bot's own Revive after it accepted an offer, with who raised it and how
+// long it lay dead. A Revive after a restart request writes none; the
+// restart's record (restartLog) came first.
+func (b *Brain) resurrectedLog(now time.Time) {
+	a := b.raise.answered
+	b.raise.answered, b.raise.restarted = raiseAnswer{}, false
+	if !a.ok {
+		return
+	}
+	p := b.world.Self.Position(now)
+	b.log.Info("bot: resurrected", "character", b.world.Self.Name, "reviver", a.reviver,
+		"dead_s", int(a.dead.Seconds()), "x", p.X, "y", p.Y, "z", p.Z, "party", b.world.Party.In())
+}
+
+// partyDetail lists the party rows as class/level/up|down, for the records
+// the home run counts a death's raisers from.
+func (b *Brain) partyDetail() string {
+	ids := slices.Sorted(maps.Keys(b.world.Party.Members))
+	rows := make([]string, 0, len(ids))
+	for _, id := range ids {
+		m := b.world.Party.Members[id]
+		state := "up"
+		if m.HP <= 0 {
+			state = "down"
+		}
+		rows = append(rows, strconv.Itoa(int(m.ClassID))+"/"+strconv.Itoa(int(m.Level))+"/"+state)
+	}
+	return strings.Join(rows, ",")
 }
 
 // knowsRaise reports whether the bot knows a raise skill (raiseSkills).
