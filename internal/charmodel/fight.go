@@ -32,6 +32,12 @@ type FightInput struct {
 	// Targets are the monsters the bot kills and Threats the ones that hit
 	// it, each weighed by its spawn count.
 	Targets, Threats []datapack.Mob
+	// Minions are the escorts that fight beside the threats: each follows its
+	// master and turns on the master's target, so a threat and its minions
+	// hit the bot together. Each is weighed by the masters it escorts (its
+	// count), and its damage adds to the threats' mean per threat instead of
+	// entering it as one more threat.
+	Minions []datapack.Mob
 	// Margin is how many times the kill time the bot is to last, the time
 	// its potions and heals have to restore HP in. Fights is how many fights
 	// their totals are shared over, taken as at least 1.
@@ -69,8 +75,8 @@ type CrewHealer struct {
 // (TimeToKill), together with its servitor's melee (TimeWithServitor) and
 // its Attackers, each with the faster of theirs (TimeTogether). The threats
 // all hit the bot, its servitor and crew drawing none of them off
-// (TimeToDie), and it lasts its MaxHP plus what its potions and Healers
-// restore in Margin kills. MP counts the casts of Step that fit in the kill
+// (TimeToDie), with their Minions' damage on top, and it lasts its MaxHP
+// plus what its potions and Healers restore in Margin kills. MP counts the casts of Step that fit in the kill
 // time of each target Step is faster on, fractionally, as TimeToKill counts
 // actions. Regeneration is left out.
 //
@@ -112,6 +118,11 @@ func PackFight(in FightInput) (Fight, bool) {
 	}
 	if targets == 0 || threats == 0 {
 		return Fight{}, false
+	}
+	for i := range in.Minions {
+		if mob, cnt, ok := packMonster(&in.Minions[i]); ok {
+			dps += cnt * self.MaxHP / max(TimeToDie(self, mob).Seconds(), 1e-3)
+		}
 	}
 	kill, mp, dps = kill/targets, mp/targets, dps/threats
 	fights := max(1, in.Fights)
