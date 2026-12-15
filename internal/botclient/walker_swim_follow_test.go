@@ -73,6 +73,9 @@ func TestFollowerSwimsAcrossRiver(t *testing.T) {
 			var logs bytes.Buffer
 			b.log = slog.New(slog.NewTextHandler(&logs, &slog.HandlerOptions{Level: slog.LevelDebug}))
 			b.world.Self.SwimSpeed = tc.swim
+			// HP unknown: a follower's swim is one 24 s breath (swimBudget);
+			// walker_swim_budget_test.go budgets on HP.
+			b.world.Self.HP, b.world.Self.MaxHP = 0, 0
 			a, st := b.goTo(tc.dest, 0, tc.purpose, t0)
 			t.Log(strings.TrimSpace(logs.String()))
 			if tc.want == "unreachable" {
@@ -142,7 +145,8 @@ func TestSwimPays(t *testing.T) {
 func TestFollowerSwimReweighs(t *testing.T) {
 	n := testRiverNav(t)
 	b, _, _ := newNavBrain(t, n, Persona{}, riverPoint(150, 100))
-	b.world.Self.SwimSpeed = 20 // 480 units of breath for 608 of river
+	b.world.Self.SwimSpeed = 20                // 480 units of breath for 608 of river
+	b.world.Self.HP, b.world.Self.MaxHP = 0, 0 // unknown HP: one 24 s breath
 	swims := func(dest Point) bool {
 		t.Helper()
 		a, st := b.goTo(dest, 0, walkFollow, t0)
@@ -158,11 +162,13 @@ func TestFollowerSwimReweighs(t *testing.T) {
 	if swims(riverPoint(290, 100)) || !b.walk.keptDry.ok {
 		t.Fatalf("past one breath: want the dry route kept, keptDry %+v", b.walk.keptDry)
 	}
-	// One breath now covers the river, but the leader moved 480 units.
-	b.world.Self.SwimSpeed = 50
-	if swims(riverPoint(290, 130)) {
-		t.Error("leader 480 units on: swam, want the dry route kept without a search")
+	kept := b.walk.keptDry
+	// The leader moved 480 units: no search, its verdict stands.
+	if swims(riverPoint(290, 130)) || b.walk.keptDry != kept {
+		t.Errorf("leader 480 units on: want the dry route kept without a search, keptDry %+v, was %+v", b.walk.keptDry, kept)
 	}
+	// One breath now covers the river.
+	b.world.Self.SwimSpeed = 50
 	if !swims(riverPoint(290, 200)) {
 		t.Error("leader 1600 units on: kept dry, want a new search to swim")
 	}
