@@ -108,6 +108,11 @@ type Combat struct {
 	// attack/controller.go DoAttack). Load sets it (armNPCs); LoadNPCs
 	// alone leaves it false.
 	Dual bool
+	// Weapon is the kind (weapon_type) of the weapon in the NPC's right
+	// hand, "" for none: the attack type a target's weapon vulnerability
+	// meets (npc/hostile_attack.go AttackType). Load sets it (armNPCs);
+	// LoadNPCs alone leaves it "".
+	Weapon string
 	// Passives are the template's passive skills, in its order, as the
 	// server's pipeline applies them to the stats above (hostile.go
 	// attachPassives, summon/live.go attachTemplatePassives); an entry the
@@ -115,11 +120,12 @@ type Combat struct {
 	Passives []*skill.Definition
 }
 
-// armNPCs sets the Combat.BowReuse and Combat.Dual of every NPC in npcs
-// whose RightHand is a bow or a dual weapon in items. As the server's
+// armNPCs sets the Combat.Weapon of every NPC in npcs whose RightHand is a
+// weapon in items, and the Combat.BowReuse or Combat.Dual of a bow or a dual
+// weapon. As the server's
 // resolveHeld (npc/hostile_held.go) arms an NPC only with a weapon
 // template, an unknown id, or an armor or etc item, leaves it unarmed: no
-// bow reuse, no dual swing. A weapon of another kind has neither.
+// weapon kind, bow reuse or dual swing.
 func armNPCs(npcs map[int32]NPC, items map[int32]Item) {
 	for id, n := range npcs {
 		if n.RightHand == 0 {
@@ -129,13 +135,12 @@ func armNPCs(npcs map[int32]NPC, items map[int32]Item) {
 		if !ok || it.Type != "Weapon" {
 			continue
 		}
+		n.Combat.Weapon = it.Kind
 		switch it.Kind {
 		case "BOW":
 			n.Combat.BowReuse = it.Reuse
 		case "DUAL", "DUALFIST":
 			n.Combat.Dual = true
-		default:
-			continue
 		}
 		npcs[id] = n
 	}

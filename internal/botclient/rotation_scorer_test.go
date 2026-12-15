@@ -270,10 +270,7 @@ func scoreMonsters(spots []datapack.Spot, level int) []scoreMonster {
 	out := make([]scoreMonster, 0, len(ids))
 	for _, id := range ids {
 		m := mobs[id]
-		out = append(out, scoreMonster{n: count[id], f: charmodel.Fighter{
-			Profile: charmodel.Monster(datapack.NPC{Level: m.Level, Combat: m.Combat}),
-			Level:   m.Level, CON: m.Combat.CON, MEN: m.Combat.MEN,
-		}})
+		out = append(out, scoreMonster{n: count[id], f: charmodel.MonsterFighter(datapack.NPC{Level: m.Level, Combat: m.Combat})})
 	}
 	hp := make([]float64, len(out))
 	for i, m := range out {
@@ -435,8 +432,10 @@ after a row, a skill or the fight model changes (PR CI fails when this file is s
   expected damage a second of cast first, charging only when no step deals damage.
 - Both model the weapon, MP, charges and the target's HP. A step with any other gate is in neither
   and is listed. Both land plain hits while no step may go; neither has the finisher pass.
-- Not modeled: cool time (the datapack model carries no coolTime), MP regeneration and MP consume
-  stats, item reagents (assumed carried), movement, the monster's own attacks, debuffs, stuns.
+- A cast keeps its caster for its hit time and, after a hit over 410 ms, its cool time, as the
+  server does; no other play goes on meanwhile.
+- Not modeled: MP regeneration and MP consume stats, item reagents (assumed carried), movement, the
+  monster's own attacks, debuffs, stuns.
 - A difference is a row the greedy play beats by more than %d %% on kill time while spending no more
   than the MP above the row's reserve. "faster" below 0 is a row that beats the greedy play: taking
   the most damage a cast second is a heuristic, not the best order.
