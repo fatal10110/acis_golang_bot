@@ -30,7 +30,7 @@ func lakeShoreSpot(name string, x, x0, x1 int32) datapack.Spot {
 // on dry ground beside the lake. A spot all in the lake is dropped.
 func TestSpecHunterFarmsFromTheShore(t *testing.T) {
 	n := botclient.FixtureLakeNav(t)
-	spots, dropped, shore := n.DrySpots([]datapack.Spot{lakeShoreSpot("lake", 5500, 5100, 5900), lakeShoreSpot("shore", 5100, 4300, 5200)})
+	spots, dropped, shore := n.DrySpots([]datapack.Spot{lakeShoreSpot("lake", 5500, 5100, 5900), lakeShoreSpot("shore", 5100, 4300, 5200)}, botclient.DefaultSpotDryShare)
 	if len(spots) != 1 || spots[0].Maker != "shore" || dropped != 1 || shore != 1 {
 		t.Fatalf("DrySpots kept %d (dropped %d, shore %d), want the shore spot alone", len(spots), dropped, shore)
 	}

@@ -32,7 +32,7 @@ func TestLoadSpotsUnknownName(t *testing.T) {
 			if err := os.WriteFile(path, []byte(tt.body), 0o600); err != nil {
 				t.Fatal(err)
 			}
-			_, _, _, err := loadSpots(dir, 1, botclient.DefaultSupplyConfig(), nil, slog.New(slog.NewTextHandler(io.Discard, nil)))
+			_, _, _, err := loadSpots(dir, 1, botclient.DefaultSupplyConfig(), botclient.DefaultSpotDryShare, nil, slog.New(slog.NewTextHandler(io.Discard, nil)))
 			if !tt.stop {
 				if err != nil {
 					t.Fatalf("loadSpots: %v", err)

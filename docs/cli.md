@@ -96,6 +96,7 @@ Used by `swarm` and `ui`; `navbuild` and `geoquery` take the map flags too.
 | `-nav-lru-bytes N` | 64 MiB | Bound of the process-wide cluster result cache of the nav hierarchy. |
 | `-spawn-multiplier F` | `1` | The server's `SpawnMultiplier` (`npcs.properties`); scales how many bots a spot takes. |
 | `-spawn-events LIST` | `extra_mob;18age;start_weapon` | The server's `SpawnEvents`, semicolon-separated: which event spawns run. |
+| `-spot-dry-share F` | `0.36` | With the navigation loaded, the share (0 to 1] of a wet-centred farming spot's territory that must be dry walkable ground for the spot to be kept as a shore spot (#1306). The `farming spots` start line logs it with `wet_dropped` and `shore_kept`. Spots whose nearest dry ground is past 400 units of the centre (the sea floor) are dropped whatever the share. |
 | `-servitor-lines` | off | Draw the bots' branches with the servitor lines (Dark Avenger, Necromancer, Warlock, Elemental Summoner, Phantom Summoner; `docs/servitors.md`). Off keeps the branch tables without them (D51). |
 
 The bots read both caches without changing them, and never rebuild them. If a cache is missing or
