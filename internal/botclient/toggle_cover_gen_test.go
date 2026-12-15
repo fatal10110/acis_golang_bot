@@ -27,8 +27,9 @@ const toggleCoverHead = `package botclient
 //
 //	BOT_DATAPACK_XML=<data/xml> go test ./internal/botclient -run TestToggleCoverTable -update-toggle-cover
 //
-// An entry is the first level from which the class covers the toggle at every
-// level of its row; a class and toggle with none are covered from the first.
+// An entry is the first level from which the class's row covers the toggle at
+// every level of it (0: from the first), 127 where its last level is not
+// covered either.
 
 // toggleCoverFrom is keyed by class and toggle skill.
 var toggleCoverFrom = map[toggleKey]int32{
@@ -38,11 +39,12 @@ var toggleCoverFrom = map[toggleKey]int32{
 // each class row and level, the draining toggles of its kit in order, each kept
 // while the drains kept and its own stay within the MP a standing character
 // regenerates a second (the posture of a fight); a toggle it does not keep
-// raises its entry to the level above.
+// raises its entry to the level above, to toggleNever at the row's last level.
 func (d budgetData) toggleCoverTable(t *testing.T) map[toggleKey]int32 {
 	t.Helper()
 	table := make(map[toggleKey]int32)
 	for _, r := range d.coverRows() {
+		_, end, _ := rowSpan(r.class)
 		c := d.budgetCharacter(t, r, false)
 		var kept float64
 		for _, tg := range r.bd.Kit.Toggles {
@@ -51,12 +53,15 @@ func (d budgetData) toggleCoverTable(t *testing.T) map[toggleKey]int32 {
 				continue
 			}
 			drain := drainOf(c.brain.cfg.Travel.skills[datapack.SkillRef{ID: tg.Skill, Level: k.Level}])
+			key := toggleKey{r.class, tg.Skill}
 			switch {
 			case drain <= 0:
 			case kept+drain <= c.mp.standing:
 				kept += drain
+				table[key] = max(table[key], 0)
+			case r.level == end:
+				table[key] = toggleNever
 			default:
-				key := toggleKey{r.class, tg.Skill}
 				table[key] = max(table[key], r.level+1)
 			}
 		}

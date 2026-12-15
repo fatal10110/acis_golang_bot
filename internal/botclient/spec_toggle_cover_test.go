@@ -27,21 +27,26 @@ func TestSpecToggleCover(t *testing.T) {
 	}
 	for _, tc := range []struct {
 		name  string
+		class int32
 		level int32
 		burst []botclient.Event
 		casts []int32
 	}{
-		{"neither is covered at level 30", 30, nil, nil},
-		{"Accuracy is covered from level 31", 31, nil, []int32{accuracy}},
-		{"Vicious Stance is covered at no level", 39, nil, []int32{accuracy}},
-		{"a toggle on stays on", 30, []botclient.Event{on(accuracy)}, nil},
+		{"neither is covered at level 30", botclient.ClassWarrior, 30, nil, nil},
+		{"Accuracy is covered from level 31", botclient.ClassWarrior, 31, nil, []int32{accuracy}},
+		{"Vicious Stance is covered at no level", botclient.ClassWarrior, 39, nil, []int32{accuracy}},
+		{"nor past the row's last level, waiting for the transfer", botclient.ClassWarrior, 40, nil, []int32{accuracy}},
+		{"a toggle on stays on", botclient.ClassWarrior, 30, []botclient.Event{on(accuracy)}, nil},
+		{"Soul Cry is covered at no level of an orc mystic's", botclient.ClassOrcMystic, 19, nil, nil},
+		{"nor past them", botclient.ClassOrcMystic, 20, nil, nil},
+		{"a class that plays its parent's row", botclient.ClassOrcMystic + 2, 40, nil, nil},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			cfg := specConfig()
 			cfg.Persona.Role = botclient.RoleDamage
 			cfg.Nav = botclient.FixtureNav(t)
 			s := newSpec(t, cfg)
-			s.enter(append([]botclient.Event{me(botclient.ClassWarrior, tc.level, 0), knows(accuracy, vicious), restWolfAt(50)}, tc.burst...)...)
+			s.enter(append([]botclient.Event{me(tc.class, tc.level, 0), knows(accuracy, vicious, botclient.SkillSoulCry), restWolfAt(50)}, tc.burst...)...)
 			s.feed(vitals(100, 100))
 			s.feed(append(hitBy(restWolf), botclient.MyTargetSelected{ObjectID: restWolf})...)
 			var casts []int32
