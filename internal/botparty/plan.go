@@ -162,13 +162,22 @@ func cleared(c *Candidate, pt *Party) bool {
 }
 
 // partyBot reports c a bot that takes part in bot parties: one that plays in a party
-// (Candidate.PlaysParty) and that its weight (Policy.Weights) puts above 0 (#1008).
+// (Candidate.PlaysParty) and that its weight (Policy.Weights) puts above 0 (#1008). A pin keeps
+// to it (leftPin, pins): the organizer's carry does not reach one.
 func (pl *planner) partyBot(c *Candidate) bool { return c.PlaysParty && pl.p.Weights.Of(c) > 0 }
 
+// carryBot reports c a bot the organizer groups whatever its weight: one that plays in a party
+// and is stranded (#946) or carried in a party it joined so, which the weight of 0 of a `town`
+// bot does not keep out (#1045, owner 2026-12-14). It leads none (group skips a stranded
+// candidate). Once it is neither stranded nor carried, a weight of 0 puts it out of the party
+// bots again.
+func carryBot(c *Candidate) bool { return c.PlaysParty && (c.Stranded || c.Carried) }
+
 // offOnPurpose reports a bot made ineligible on purpose: mode off, out of the party bots
-// (partyBot), called back by its preset (PartyCall, #1008), a standing or whispered order.
+// (partyBot) and not one the carry takes whatever its weight (carryBot), called back by its
+// preset (PartyCall, #1008), a standing or whispered order.
 func (pl *planner) offOnPurpose(c *Candidate) bool {
-	return c.Mode == ModeOff || !pl.partyBot(c) || c.PartyCall != "" || c.Order != "" || c.Whispered
+	return c.Mode == ModeOff || !pl.partyBot(c) && !carryBot(c) || c.PartyCall != "" || c.Order != "" || c.Whispered
 }
 
 // leftPin reports a pinned bot that leaves its pin: its delivered slot reads empty with PartyLeft

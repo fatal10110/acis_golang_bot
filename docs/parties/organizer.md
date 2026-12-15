@@ -97,7 +97,8 @@ every remaining member its `join`; a fill sends the new and longer `join`s befor
 
 ## Eligible bots
 
-Online in the world, a weight above 0 (`Policy.Weights`, #1008: the `-party-weights` flag and
+Online in the world, a weight above 0 or stranded (`Status.Stranded` or `Status.Carried`: a stranded
+bot is carried whatever it weighs, #1045) (`Policy.Weights`, #1008: the `-party-weights` flag and
 the `party_weights` panel setting; by default every preset but `town`, `crafter` and `hunter` (whose persona has no party,
 #1124, so no weight groups it),
 [composition](composition.md#grouping)), its preset in a farming phase (`Status.PartyCall`
@@ -111,7 +112,7 @@ party but a bot party the organizer formed, and with a town (a travel map).
 A member is **dropped** (that pass) when it cleared its slot, was gone past `LeaderGone` (5 min, the
 plan's leader wait; back sooner, it is re-invited), fell behind (past `BehindFor`, 10 min; the pair
 banned for `RePairAfter`, the leader ousting it) or was made ineligible on purpose (mode `off`,
-weighted to 0, called back by its preset (`PartyCall`), a standing or whispered order): out of
+weighted to 0 unless it is carried (`Status.Carried`, #1045: it stays until its party ends or its preset calls it back; a `town` bot's town spell begins once it is back in a town), called back by its preset (`PartyCall`), a standing or whispered order): out of
 the record, cooled
 down, `unparty` if it has a live run and no order pending (else once answered; meanwhile at most a
 `PartyTick` in the [join hold](members.md#join-hold)), shorter `join`s and `lead` to the rest. One
@@ -208,7 +209,8 @@ Planner (unit, table-driven: `State`, candidates, fixed `now` in; `State` and or
   party of spread 21 is refused under `level 20`, forms under `none` and breaks as `xp cutoff` once
   the setting is back at `level 20`.
 - `TestPlanWeights`, `TestPlanCalledBack`, `TestPlanKeepers`, `TestParseWeights` (#1008): weight
-  0 never grouped (`town`, `crafter` by default; a preset or a role factor set to 0); the heavier
+  0 never grouped (`town`, `crafter` by default; a preset or a role factor set to 0), but carried
+  while stranded (`TestPlanStrandedTown`, `TestPlanCarriedTown`, #1045); the heavier
   leads first and is taken first, though lower or farther; equal weights take a Support before a
   Damage candidate; a Damage factor reverses it; the carry rule before a heavier candidate; a bot
   its preset calls back is not free, dropped as a member, breaks the party it leads, kept by a

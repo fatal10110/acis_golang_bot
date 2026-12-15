@@ -67,7 +67,8 @@ optional `role:damage`, `role:healer`, `role:support` factors (0 to 100; 1 when 
 default is `farmer=1 merchant=1 pvp=1 support=1 workshop=1`: `town`, `crafter` and `hunter` weigh 0, and equal
 weights keep the level order below, so a pool of farmers and supports groups as before. A candidate
 that weighs 0 is never grouped (nor pinned, nor formed on the panel), and the next pass drops such
-a member and breaks an auto party it leads (`leader ineligible`). Among the others the heavier
+a member and breaks an auto party it leads (`leader ineligible`), except a stranded one, which a
+party carries whatever it weighs (below, #1045). Among the others the heavier
 Damage candidate leads first and the heavier candidate is taken first at every pick; the carry
 rule (#946) still comes first. A leader is a Damage candidate that is not stranded: one that can
 pick a spot for the group by today's spot choice (a workshop leader picks its spot by its hunt
@@ -139,7 +140,9 @@ and its adena pays the trip to no town with a healerless Damage candidate of its
 (`WhySeatNoTrip`); or no party of its town fits it and no such candidate stands anywhere
 (`WhySeatNone`).
 
-A stranded candidate (`Status.Stranded`, #946: no spot of its level in walking reach, no trip its
+A stranded candidate (`Status.Stranded`, #946; one that plays in a party, whatever its weight: a `town` bot
+weighs 0 by default and is carried all the same, owner 2026-12-14, #1045, though a `hunter` plays in
+no party and is not: no spot of its level in walking reach, no trip its
 adena pays; [rooms, stranding](rooms.md#stranding)) leads no group, and a group whose leader is
 above it *carries* it: at every pick of that group (healer, third member) it comes before any
 nearer candidate, and it may stand as far as `MaxSpread` (5, the party's exp band) below every bot

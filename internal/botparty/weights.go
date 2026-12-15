@@ -52,7 +52,7 @@ func (c *Candidate) Role() Role {
 const WeightLimit = 100
 
 // Weights rank the free candidates of a pass (#1008, composition.md "Grouping"): a candidate
-// weighs its preset's weight times its role's factor. One that weighs 0 is never grouped; among
+// weighs its preset's weight times its role's factor. One that weighs 0 is never grouped, but a stranded one is carried whatever it weighs (#1045); among
 // the others the heavier leads first and is taken first, after the carry rule (#946). Its text
 // form (String, ParseWeights) is space- or comma-separated entries "preset=weight" and
 // "role:role=factor", the -party-weights flag's and the panel setting's. A preset it does not

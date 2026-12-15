@@ -200,7 +200,7 @@ func (s *Supervisor) partyBot(account string) PartyBot {
 }
 
 // weight is what account's bot of preset weighs in its snapshot v by the
-// party policy's Weights (#1008): 0 is never in a bot party.
+// party policy's Weights (#1008): 0 is never in a bot party, bar a stranded bot a party carries (#1045).
 func (s *Supervisor) weight(account, preset string, v botclient.Status) float64 {
 	c := partyCandidateOf(s.cfg.PresetTraits, account, preset, v, &partyLink{})
 	return s.cfg.Party.Weights.Of(&c)
