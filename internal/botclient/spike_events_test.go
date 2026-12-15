@@ -112,7 +112,7 @@ var spikeKinds = []spikeKind{
 	{of: []Event{Revive{}}, arm: []string{"revived"}},
 	{of: []Event{Attack{}}, arm: []string{"earn", "swingLanded", "leaderHit", "mateHit", "loot"}},
 	{of: []Event{MagicSkillUse{}}, arm: []string{
-		"earn", "standCaster", "onceCast", "servitorBuffStarted", "castAnswered", "inSight", "castLanded",
+		"earn", "standCaster", "onceCast", "servitorBuffStarted", "castCool", "castAnswered", "inSight", "castLanded",
 		"spoil", "corpse", "leaderHit", "mateHit", "loot",
 	}},
 	{of: []Event{MagicSkillCanceled{}}, arm: []string{"servitorBuffCanceled"}},
@@ -540,6 +540,11 @@ var spikeHandlers = map[string]spikeHandler{
 	"servitorBuffStarted": func(k *spike, r *spikeRecord) {
 		if e, ok := k.ownCast(r); ok {
 			k.b.servitorBuffStarted(e, r.now)
+		}
+	},
+	"castCool": func(k *spike, r *spikeRecord) {
+		if e, ok := k.ownCast(r); ok {
+			k.b.castCool(e, r.now)
 		}
 	},
 	"castAnswered": func(k *spike, r *spikeRecord) {

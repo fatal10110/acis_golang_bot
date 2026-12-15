@@ -24,8 +24,16 @@ type Attacker struct {
 }
 
 // Casting reports whether the character's own cast is still in progress at
-// now.
-func (s *SelfState) Casting(now time.Time) bool { return now.Before(s.castEnd) }
+// now: until its hit, and through its cool time, which the server counts as
+// casting too (cast/controller.go CastingNow), so an action sent in it is
+// answered ActionFailed and run at its end.
+func (s *SelfState) Casting(now time.Time) bool {
+	return now.Before(s.castEnd) || now.Before(s.coolEnd)
+}
+
+// Landing reports whether the character's own cast has not hit yet at now:
+// the window the PvP guards time their Esc and their hold by.
+func (s *SelfState) Landing(now time.Time) bool { return now.Before(s.castEnd) }
 
 // SkillReady reports whether the character knows the active skill id, has
 // it enabled, and its reuse is over at now.
@@ -90,7 +98,8 @@ func (w *World) applyAttack(e Attack, now time.Time) {
 }
 
 // applyMagicSkillUse starts the bot's own cast and its skill's reuse: the
-// cast lasts the hit time, and the skill is ready again its reuse after the
+// cast hits after the hit time (its cool time is Brain.castCool's: the world
+// has no datapack), and the skill is ready again its reuse after the
 // cast starts, as the server disables it at the cast's start
 // (cast/controller.go chargeStart: DisableSkill(plan.ReuseKey,
 // plan.ReuseDelay); #975). A cast at
@@ -103,7 +112,7 @@ func (w *World) applyAttack(e Attack, now time.Time) {
 // knows whether it asked for it (Brain.standCaster).
 func (w *World) applyMagicSkillUse(e MagicSkillUse, now time.Time) {
 	if e.CasterID == w.Self.ObjectID {
-		w.Self.castEnd = now.Add(e.HitTime)
+		w.Self.castEnd, w.Self.coolEnd = now.Add(e.HitTime), time.Time{}
 		w.holdSkill(e.SkillID, now.Add(e.Reuse))
 		return
 	}

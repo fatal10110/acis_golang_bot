@@ -933,6 +933,7 @@ func (b *Brain) handle(batch []Event, now time.Time) error {
 				b.standCaster(e)
 				b.onceCast(e, now)
 				b.servitorBuffStarted(e, now)
+				b.castCool(e, now)
 				b.castAt = time.Time{}
 				if e.TargetID == b.unseen.id {
 					// The server took a cast at it: it is in sight.

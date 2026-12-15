@@ -355,7 +355,7 @@ func (b *Brain) arenaLeave(now time.Time) (Action, bool) {
 	t, s, g := &b.pvp.arena, &b.world.Self, &b.pvp.guard
 	if t.stopAt.IsZero() {
 		if b.casting(now) {
-			if s.Casting(now) && now.Before(s.castEnd.Add(-escLead)) && !g.escFor.Equal(s.castEnd) {
+			if s.Landing(now) && now.Before(s.castEnd.Add(-escLead)) && !g.escFor.Equal(s.castEnd) {
 				return Action{kind: actTargetCancel, payload: botwire.EncodeRequestTargetCancel()}, true
 			}
 			return Action{}, true
