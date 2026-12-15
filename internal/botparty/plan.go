@@ -357,6 +357,10 @@ func (pl *planner) tend(pt *Party) {
 		pl.breakParty(pt, WhyLeaderOff)
 	case pl.since(pt.LeaderGoneSince, pl.p.LeaderGone):
 		pl.breakParty(pt, WhyLeaderGone)
+	case pl.huntFound(pt):
+		// Before the members' leaving: the finder's sale trip takes the party's members off it, and the
+		// party ended on the find, not on their going.
+		pl.breakParty(pt, WhyDemandFound)
 	case len(pt.Members) == 0:
 		pl.breakParty(pt, WhyNoMember)
 	case pl.since(pt.NoHealerSince, pl.p.NoHealerFor):

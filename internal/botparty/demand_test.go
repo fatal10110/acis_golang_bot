@@ -177,6 +177,11 @@ func TestPlanDemandSevenSigns(t *testing.T) {
 	}
 }
 
+// left is the bot of account clearing its party slot itself, as a member does that leaves.
+func left(account string) func([]Candidate) {
+	return mod(account, func(c *Candidate) { c.Leader, c.Members, c.Slot = "", nil, "" })
+}
+
 func TestPlanDemandEnds(t *testing.T) {
 	tests := []struct {
 		name  string
@@ -193,6 +198,11 @@ func TestPlanDemandEnds(t *testing.T) {
 		{
 			name: "a member found the last unit", after: time.Minute, hunts: []HuntOrder{order1804(1, "")},
 			cands: mod("scav", func(c *Candidate) { c.Found = []int32{1804} }), why: WhyDemandFound,
+		},
+		{
+			// The finder's sale trip takes the members off the party before the pass that reads the find.
+			name: "a member found it and the members left", after: time.Minute, hunts: []HuntOrder{order1804(1, "")},
+			cands: mods(mod("fighter28", func(c *Candidate) { c.Found = []int32{1804} }), left("scav"), left("healer")), why: WhyDemandFound,
 		},
 		{name: "under the margin", after: time.Minute, hunts: []HuntOrder{func() HuntOrder {
 			o := order1804(1, "")

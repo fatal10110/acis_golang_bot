@@ -31,7 +31,7 @@ So the bots' rest rule is right that MP comes back faster sitting, but not by mu
 
 ## How a row is priced
 
-- **Character.** The row's class at its band's end level, with the grade-typical gear of the PvP reference (`refGear`), its weapon a player's one; below grade D, no-grade pieces. No dyes, no clan hall, no overload. It knows what a bot knows: the server's free grants and the row's `Kit.Skills`, so the masteries a row does not buy are not counted. "Every passive" shows the share were the whole class tree learned.
+- **Character.** The row's class at its band's end level, with the grade-typical gear of the PvP reference (`refGear`), its pieces ones a player gets; below grade D, no-grade pieces. No dyes, no clan hall, no overload. It knows what a bot knows: the server's free grants and the row's `Kit.Skills`, so the masteries a row does not buy are not counted. "Every passive" shows the share were the whole class tree learned.
 - **Regeneration and MP costs** run through the server's own pipeline (the shared module), over its class, skill and item data.
 - **A fight** is `charmodel.PackFight` with the first kill step the worn weapon allows, the median over the spots the bot holds (the default spot policy, the row's margin). `‡`: no spot of its level passes, so the highest lower spots that do (as `claimLower`). `†`: none passes at all, every fitting spot.
 - **An hour** is a kill every kill time plus 10 s, the gap spent running; the share is given at 5 and 20 s too. The bot stands still while it fights.
