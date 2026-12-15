@@ -75,8 +75,8 @@ type CrewHealer struct {
 // (TimeToKill), together with its servitor's melee (TimeWithServitor) and
 // its Attackers, each with the faster of theirs (TimeTogether). The threats
 // all hit the bot, its servitor and crew drawing none of them off
-// (TimeToDie), with their Minions' damage on top, and it lasts its MaxHP plus what its potions and Healers
-// restore in Margin kills. MP counts the casts of Step that fit in the kill
+// (TimeToDie), with their Minions' damage on top, and it lasts its MaxHP
+// plus what its potions and Healers restore in Margin kills. MP counts the casts of Step that fit in the kill
 // time of each target Step is faster on, fractionally, as TimeToKill counts
 // actions. Regeneration is left out.
 //
