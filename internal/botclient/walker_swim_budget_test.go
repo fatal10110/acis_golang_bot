@@ -221,3 +221,55 @@ func TestHurtFollowerSwimsAshore(t *testing.T) {
 		t.Error("the first segment fails the walker's checks")
 	}
 }
+
+// TestFollowerSwimsToLeaderInWater checks the budget on a destination in
+// water (#1276), the swimRoute path: a leader in the river, about 288 units
+// from either bank, is past the 240 units of one breath of a swim speed of
+// 10. A follower with the HP to drown on swims to it; a dwarf at half HP,
+// whose budget is its one breath, ends unreachable, with one INFO line and
+// one count of the follow that stays unreachable because of water.
+func TestFollowerSwimsToLeaderInWater(t *testing.T) {
+	n := testRiverNav(t)
+	leader := riverPoint(218, 100)
+	for _, tc := range []struct {
+		name      string
+		hp, maxHP int32
+		race      int32
+		swims     bool
+	}{
+		{"full HP", 1000, 1000, botwire.RaceDwarf, true},
+		{"dwarf at half HP", 500, 1000, botwire.RaceDwarf, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			b, _, reg := newNavBrain(t, n, Persona{}, riverPoint(150, 100))
+			var logs bytes.Buffer
+			b.log = slog.New(slog.NewTextHandler(&logs, &slog.HandlerOptions{Level: slog.LevelInfo}))
+			b.world.Self.SwimSpeed = 10
+			b.world.Self.Race = tc.race
+			b.world.Self.HP, b.world.Self.MaxHP = tc.hp, tc.maxHP
+			a, st := b.goTo(leader, 0, walkFollow, t0)
+			lines := strings.Count(logs.String(), `msg="follow unreachable by water"`)
+			count := reg.Collect(t0).NavFollowWater
+			if tc.swims {
+				if st != walkWalking || a.kind != actMove || !swimsRoute(b) {
+					t.Fatalf("status %v kind %v swims %v (%s), want a swim to the leader", st, a.kind, swimsRoute(b), b.walk.reason)
+				}
+				if lines != 0 || count != 0 {
+					t.Errorf("%d lines, count %d for a follow that swims, want none", lines, count)
+				}
+				return
+			}
+			if st != walkUnreachable {
+				t.Fatalf("status %v (%s), want unreachable", st, b.walk.reason)
+			}
+			if lines != 1 || count != 1 {
+				t.Errorf("%d lines, count %d, want one of each\n%s", lines, count, logs.String())
+			}
+			for _, want := range []string{"level=INFO", "leader_wet=true", "swim_speed=10"} {
+				if !strings.Contains(logs.String(), want) {
+					t.Errorf("line %q lacks %q", logs.String(), want)
+				}
+			}
+		})
+	}
+}
