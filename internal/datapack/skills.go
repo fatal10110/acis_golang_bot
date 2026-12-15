@@ -246,10 +246,13 @@ func loadSkills(dir string, opts ...sharedxml.Option) (map[SkillRef]Skill, *skil
 // refuses every cast of it (EvaluateSkill aborts on a clause whose root
 // holds nothing, whatever the other clauses say), so a bot has no use for
 // it. A passive level stays, as nothing casts it and its stat functions
-// apply all the same, a nil gate being no gate. A <not> around a node that
-// holds nothing is not caught: it compiles, and the server refuses a cast
-// only where its evaluation reaches it. dir is the skills directory: a
-// definition does not say which file it is from.
+// apply all the same, a nil gate being no gate. A root that is a <not> (or a
+// chain of them) around a node that holds nothing is caught as well: the
+// server evaluates the root of every clause, and the nil child aborts the
+// evaluation as a nil root does. A <not> or <and> deeper in the tree is
+// not looked into: whether its evaluation is reached depends on the other
+// clauses. dir is the skills directory: a definition does not say which
+// file it is from.
 func leaveOutUncompiled(skills map[SkillRef]Skill, table *skill.Table, dir string, report func(sharedxml.Problem)) {
 	for _, d := range table.All() {
 		ref := SkillRef{ID: int32(d.ID), Level: int32(d.Level)}
@@ -258,7 +261,7 @@ func leaveOutUncompiled(skills map[SkillRef]Skill, table *skill.Table, dir strin
 		}
 		for _, c := range d.Conditions {
 			cond, err := conditions.Compile(c.Root)
-			if err == nil && cond == nil {
+			if err == nil && holdsNothing(cond) {
 				err = noConditionError(c.Root.Kind)
 			}
 			if err != nil {
@@ -272,6 +275,18 @@ func leaveOutUncompiled(skills map[SkillRef]Skill, table *skill.Table, dir strin
 				break
 			}
 		}
+	}
+}
+
+// holdsNothing reports a compiled root that is nil, or a <not> chain ending
+// in nil.
+func holdsNothing(cond conditions.Condition) bool {
+	for {
+		not, ok := cond.(conditions.Not)
+		if !ok {
+			return cond == nil
+		}
+		cond = not.Condition
 	}
 }
 
