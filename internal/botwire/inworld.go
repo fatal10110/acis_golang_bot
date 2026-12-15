@@ -5,7 +5,7 @@ package botwire
 // skipped by width, so DecodeEvent still sees the whole frame consumed.
 
 import (
-	"github.com/fatal10110/acis_golang/shared/opcode"
+	gameclient "github.com/fatal10110/acis_golang/shared/network/clientpackets"
 	"github.com/fatal10110/acis_golang/shared/wire"
 )
 
@@ -310,10 +310,16 @@ func decodeChangeWaitType(r *wire.Reader) Event {
 	return ChangeWaitType{ObjectID: r.ReadInt32(), Type: WaitType(r.ReadInt32()), Pos: readPoint(r)}
 }
 
+// EncodeEnterWorld asks for the EnterWorld burst.
 func EncodeEnterWorld() []byte {
-	return wire.NewPacketWriter(opcode.GameClientEnterWorld).Bytes()
+	var w wire.Writer
+	gameclient.EncodeEnterWorld(&w)
+	return w.Bytes()
 }
 
+// EncodeLogout asks to leave the world.
 func EncodeLogout() []byte {
-	return wire.NewPacketWriter(opcode.GameClientLogout).Bytes()
+	var w wire.Writer
+	gameclient.EncodeLogout(&w)
+	return w.Bytes()
 }

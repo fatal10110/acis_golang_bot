@@ -2,13 +2,14 @@ package datapack
 
 import (
 	"fmt"
+	"maps"
 	"slices"
-	"strconv"
 	"strings"
 	"time"
 
 	sharedxml "github.com/fatal10110/acis_golang/shared/data/xml"
 	"github.com/fatal10110/acis_golang/shared/model/skill"
+	"github.com/fatal10110/acis_golang/shared/skill/conditions"
 )
 
 // Skill is what bots derive from one level of a shared skill definition
@@ -200,7 +201,9 @@ const firstEnchantLevel = 101
 // (sharedxml.LoadSkillDefinitions) and derives a Skill from every regular
 // level of it. As on the server, a level that does not build is left out
 // with every later skill of its file or, for a level's own values, with the
-// later levels of its route, and reported to opts (sharedxml.OnProblem).
+// later levels of its route, and reported to opts (sharedxml.OnProblem). A
+// level with a condition that does not compile is still returned; Load
+// reports it and leaves it out (leaveOutUncompiled).
 func LoadSkills(dir string, opts ...sharedxml.Option) (map[SkillRef]Skill, error) {
 	skills, _, err := loadSkills(dir, opts...)
 	return skills, err
@@ -220,22 +223,40 @@ func loadSkills(dir string, opts ...sharedxml.Option) (map[SkillRef]Skill, *skil
 		if d.Level >= firstEnchantLevel {
 			continue
 		}
-		sk, err := newSkill(d)
-		if err != nil {
-			return nil, nil, fmt.Errorf("datapack: skill %d level %d: %w", d.ID, d.Level, err)
-		}
-		skills[SkillRef{ID: int32(d.ID), Level: int32(d.Level)}] = sk
+		skills[SkillRef{ID: int32(d.ID), Level: int32(d.Level)}] = newSkill(d)
 	}
 	return skills, table, nil
 }
 
-// newSkill derives the Skill of one definition.
-func newSkill(d *skill.Definition) (Skill, error) {
-	x := d.Extra()
-	charges, err := chargeCond(d.Conditions)
-	if err != nil {
-		return Skill{}, err
+// leaveOutUncompiled reports each level of skills one of whose conditions
+// does not compile, and removes it: the server keeps such a level and
+// refuses every cast of it, so a bot has no use for it. A passive level
+// stays, as nothing casts it and its stat functions apply all the same. dir
+// is the skills directory: a definition does not say which file it is from.
+func leaveOutUncompiled(skills map[SkillRef]Skill, table *skill.Table, dir string, report func(sharedxml.Problem)) {
+	for _, d := range table.All() {
+		ref := SkillRef{ID: int32(d.ID), Level: int32(d.Level)}
+		if _, ok := skills[ref]; !ok {
+			continue
+		}
+		for _, c := range d.Conditions {
+			if _, err := conditions.Compile(c.Root); err != nil {
+				report(sharedxml.Problem{
+					Kind: sharedxml.RejectedRow, File: dir, Element: "list/skill/cond",
+					Err: fmt.Errorf("skill %d level %d: %w", d.ID, d.Level, err),
+				})
+				if d.Activation != skill.ActivationPassive {
+					delete(skills, ref)
+				}
+				break
+			}
+		}
 	}
+}
+
+// newSkill derives the Skill of one definition.
+func newSkill(d *skill.Definition) Skill {
+	x := d.Extra()
 	sk := Skill{
 		Name: d.Name, Potion: d.Potion, CastRange: int32(d.CastRange),
 		Type: string(d.SkillType), OperateType: d.Activation.String(), Target: d.Target.String(),
@@ -252,7 +273,7 @@ func newSkill(d *skill.Definition) (Skill, error) {
 		Power:        float64(d.Power),
 		BaseLandRate: x.BaseLandRate, BaseCritRate: d.BaseCritRate,
 		NumCharges: x.NumCharges, MaxCharges: x.MaxCharges,
-		Charges: charges,
+		Charges: chargeCond(d.Conditions),
 		Radius:  int32(d.Radius), Magic: d.Magic,
 		Debuff: d.Debuff, Offensive: d.Offensive, NextActionAttack: d.NextActionIsAttack,
 		MagicLevel: d.MagicLevel, LevelDepend: d.LevelDepend,
@@ -279,7 +300,7 @@ func newSkill(d *skill.Definition) (Skill, error) {
 			})
 		}
 	}
-	return sk, nil
+	return sk
 }
 
 // milliseconds is a definition's time, ms milliseconds, as a Duration.
@@ -287,24 +308,27 @@ func milliseconds(ms int) time.Duration { return time.Duration(ms) * time.Millis
 
 // chargeCond is the Charges condition among a definition's conditions (its
 // <cond> elements): the first whose predicate is <player Charges>, or <not>
-// of one; the zero value for none.
-func chargeCond(conds []skill.ConditionClause) (ChargeCond, error) {
+// of one; the zero value for none. The attribute's name is matched and its
+// value read as the server does (conditions.DecodeInt).
+func chargeCond(conds []skill.ConditionClause) ChargeCond {
 	for _, c := range conds {
 		pred, not := c.Root, false
 		if pred.Kind == "not" && len(pred.Children) > 0 {
 			pred, not = pred.Children[0], true
 		}
-		raw, ok := pred.Attrs["Charges"]
-		if pred.Kind != "player" || !ok {
+		if pred.Kind != "player" {
 			continue
 		}
-		n, err := strconv.Atoi(raw)
-		if err != nil {
-			return ChargeCond{}, fmt.Errorf("cond: Charges: %w", err)
+		for _, name := range slices.Sorted(maps.Keys(pred.Attrs)) {
+			if !strings.EqualFold(name, "charges") {
+				continue
+			}
+			if n, err := conditions.DecodeInt(pred.Attrs[name]); err == nil {
+				return ChargeCond{Min: n, Not: not}
+			}
 		}
-		return ChargeCond{Min: n, Not: not}, nil
 	}
-	return ChargeCond{}, nil
+	return ChargeCond{}
 }
 
 // statFuncs derives the StatFunc of every function template; nil for none.

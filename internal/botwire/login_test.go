@@ -12,6 +12,9 @@ import (
 	commoncrypt "github.com/fatal10110/acis_golang/shared/crypt"
 )
 
+// authBlockSize is the length of the RSA block RequestAuthLogin carries.
+const authBlockSize = 128
+
 // Opcodes and field orders in the expected payloads are the server's
 // decoders (internal/loginserver/network/clientpackets) and encoders
 // (internal/loginserver/network/serverpackets), written out literally.
@@ -49,10 +52,10 @@ func TestEncodeRequestAuthLogin(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			p := EncodeRequestAuthLogin(&priv.PublicKey, tt.account, tt.password)
-			if len(p) != 1+AuthBlockSize || p[0] != 0x00 {
-				t.Fatalf("RequestAuthLogin = %d bytes, opcode %#x; want %d, 0x00", len(p), p[0], 1+AuthBlockSize)
+			if len(p) != 1+authBlockSize || p[0] != 0x00 {
+				t.Fatalf("RequestAuthLogin = %d bytes, opcode %#x; want %d, 0x00", len(p), p[0], 1+authBlockSize)
 			}
-			var want [AuthBlockSize]byte
+			var want [authBlockSize]byte
 			copy(want[0x5e:], tt.wantName)
 			copy(want[0x6c:], tt.wantPass)
 			if block := rsaDecryptBlock(priv, p[1:]); !bytes.Equal(block, want[:]) {
@@ -84,16 +87,17 @@ func TestDecodeInit(t *testing.T) {
 }
 
 func TestDecodeLoginReplies(t *testing.T) {
-	// LoginOk carries more after its keys (loginok.go); PlayOk only them.
-	loginOk := packet(0x03, 11, -22, 0, 0, 0x3ea, 0, 0, 0, make([]byte, 16))
-	if k1, k2, err := DecodeKeyPair(loginOk); err != nil || k1 != 11 || k2 != -22 {
+	// LoginOk: the keys, two zeros, a fixed 0x3ea, three zeros and 16 zero
+	// bytes (loginok.go); PlayOk: the keys alone.
+	loginOk := padded(packet(0x03, 11, -22, 0, 0, 0x3ea, 0, 0, 0, make([]byte, 16)))
+	if k1, k2, err := DecodeLoginOk(loginOk); err != nil || k1 != 11 || k2 != -22 {
 		t.Errorf("LoginOk keys = %d, %d, %v", k1, k2, err)
 	}
-	if k1, k2, err := DecodeKeyPair(packet(0x07, 33, -44)); err != nil || k1 != 33 || k2 != -44 {
+	if k1, k2, err := DecodePlayOk(padded(packet(0x07, 33, -44))); err != nil || k1 != 33 || k2 != -44 {
 		t.Errorf("PlayOk keys = %d, %d, %v", k1, k2, err)
 	}
-	if _, _, err := DecodeKeyPair(packet(0x07, 33)); err == nil {
-		t.Error("short PlayOk decoded without error")
+	if _, _, err := DecodePlayOk(padded(packet(0x07))); err == nil {
+		t.Error("PlayOk a block short decoded without error")
 	}
 
 	// count, last server, then per server: id, ip, port, age limit, pvp,
@@ -101,14 +105,22 @@ func TestDecodeLoginReplies(t *testing.T) {
 	list := packet(0x04, byte(2), byte(1),
 		byte(1), []byte{127, 0, 0, 1}, 7777, byte(0), byte(0), uint16(0), uint16(300), byte(1), 0, byte(0),
 		byte(2), []byte{10, 0, 0, 2}, 7778, byte(18), byte(1), uint16(5), uint16(100), byte(0), 0x06, byte(1))
-	servers, err := DecodeServerList(list)
+	servers, err := DecodeServerList(padded(list))
 	wantServers := []ServerEntry{{ID: 1, Addr: "127.0.0.1:7777", Online: true}, {ID: 2, Addr: "10.0.0.2:7778"}}
 	if err != nil || !reflect.DeepEqual(servers, wantServers) {
 		t.Errorf("ServerList = %+v, %v; want %+v", servers, err, wantServers)
 	}
-	if _, err := DecodeServerList(list[:len(list)-1]); err == nil {
+	if _, err := DecodeServerList(padded(list[:len(list)-8])); err == nil {
 		t.Error("truncated ServerList decoded without error")
 	}
+}
+
+// padded is a decrypted login frame: payload, then the filler and the
+// checksum up to the next Blowfish block.
+func padded(payload []byte) []byte {
+	frame := make([]byte, commoncrypt.PaddedSize(len(payload)+4))
+	copy(frame, payload)
+	return frame
 }
 
 // testStaticBootstrapKey is the login server's fixed first-packet Blowfish

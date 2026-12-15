@@ -32,7 +32,7 @@ func TestPinningEnterGame(t *testing.T) {
 	enter := func(slot int, name string) []step {
 		return []step{
 			recvStep(packet(0x0d, slot, uint16(0), 0, 0, 0)),
-			sendStep(packet(0x15, name, objectID)),
+			sendStep(charSelectedPacket(name, objectID)),
 			recvStep([]byte{0x03}),
 			sendStep(userInfo(-71000, 258000, -3100, 49152, objectID)),
 		}

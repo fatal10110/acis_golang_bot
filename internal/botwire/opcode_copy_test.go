@@ -14,7 +14,7 @@ import (
 var opcodeConstName = regexp.MustCompile(`^[Oo]p(Game|Login)`)
 
 // decoderTables are the reader's maps from opcode to decoder.
-var decoderTables = map[string]bool{"eventDecoders": true, "extEventDecoders": true}
+var decoderTables = map[string]bool{"sharedDecoders": true, "eventDecoders": true, "extEventDecoders": true}
 
 // noNumber reports expr when it is a number written out.
 func noNumber(t *testing.T, fset *token.FileSet, expr ast.Expr) {
