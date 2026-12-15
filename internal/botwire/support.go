@@ -3,6 +3,7 @@ package botwire
 import (
 	"time"
 
+	gameserver "github.com/fatal10110/acis_golang/shared/network/serverpackets"
 	"github.com/fatal10110/acis_golang/shared/wire"
 )
 
@@ -35,18 +36,6 @@ func (PartySpelled) IsEvent() {}
 // level, seconds left.
 const effectSize = 4 + 2 + 4
 
-// decodeAbnormalStatusUpdate: a uint16 count, then per effect skill id,
-// uint16 level and whole seconds left, -1 for a permanent one
-// (serverpackets/status_effects.go FrameAbnormalStatusUpdate).
-func decodeAbnormalStatusUpdate(r *wire.Reader) Event {
-	n := int(r.ReadUint16())
-	e := AbnormalStatusUpdate{Effects: make([]Effect, 0, capFor(r, n, effectSize))}
-	for ; n > 0 && r.Err() == nil; n-- {
-		e.Effects = append(e.Effects, readEffect(r))
-	}
-	return e
-}
-
 // decodePartySpelled: kind, object id, an int32 count, then per effect
 // skill id, uint16 level and whole seconds left (FramePartySpelled). A
 // permanent effect's -1 ms truncates to 0 there, so 0 reads permanent: an
@@ -62,13 +51,27 @@ func decodePartySpelled(r *wire.Reader) Event {
 	return e
 }
 
-// readEffect reads one effect entry; seconds left under one are permanent.
+// readEffect reads one effect entry.
 func readEffect(r *wire.Reader) Effect {
-	e := Effect{SkillID: r.ReadInt32(), Level: int32(r.ReadUint16())}
-	if s := r.ReadInt32(); s > 0 {
-		e.Left = time.Duration(s) * time.Second
+	return newEffect(r.ReadInt32(), r.ReadUint16(), r.ReadInt32())
+}
+
+// newEffect is an effect entry's Effect; seconds left under one are
+// permanent.
+func newEffect(skillID int32, level uint16, seconds int32) Effect {
+	e := Effect{SkillID: skillID, Level: int32(level)}
+	if seconds > 0 {
+		e.Left = time.Duration(seconds) * time.Second
 	} else {
 		e.Permanent = true
+	}
+	return e
+}
+
+func abnormalStatusUpdateEvent(p gameserver.AbnormalStatusUpdate) Event {
+	e := AbnormalStatusUpdate{Effects: make([]Effect, len(p.Effects))}
+	for i, icon := range p.Effects {
+		e.Effects[i] = newEffect(icon.SkillID, icon.Level, icon.Seconds)
 	}
 	return e
 }

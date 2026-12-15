@@ -40,16 +40,6 @@ func olympiadFrames() []struct {
 			},
 			ExOlympiadUserInfo{Side: 1, ObjectID: 0x10000002, Name: "Ma", ClassID: 88, HP: 300, MaxHP: 410, CP: 90, MaxCP: 200},
 		},
-		{
-			"SystemMessage 1492 stadium in 30 s",
-			[]byte{0x64, 0xd4, 0x05, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 30, 0, 0, 0},
-			SystemMessage{ID: 1492, Number: 30},
-		},
-		{
-			"SystemMessage 1657 gained points",
-			[]byte{0x64, 0x79, 0x06, 0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 'M', 0, 0, 0, 1, 0, 0, 0, 6, 0, 0, 0},
-			SystemMessage{ID: 1657, Text: [2]string{"M"}, Number: 6},
-		},
 	}
 }
 

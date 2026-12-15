@@ -5,6 +5,7 @@ import (
 	"reflect"
 	"testing"
 
+	gameserver "github.com/fatal10110/acis_golang/shared/network/serverpackets"
 	"github.com/fatal10110/acis_golang/shared/opcode"
 )
 
@@ -29,9 +30,9 @@ func TestUserInfoSiegeRelation(t *testing.T) {
 	}
 	for _, tc := range users {
 		t.Run("UserInfo "+tc.name, func(t *testing.T) {
-			u := testUserInfo
+			u := sharedUserInfo
 			u.Relation = tc.relation
-			raw := userInfoPacket(u, 120, 80, 1.3)
+			raw := serverFrame(gameserver.EncodeUserInfo, &u)
 			ev, ok, err := DecodeEvent(raw)
 			if err != nil || !ok {
 				t.Fatalf("DecodeEvent = %v, %v", ok, err)

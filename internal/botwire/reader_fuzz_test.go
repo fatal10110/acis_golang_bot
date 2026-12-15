@@ -12,25 +12,14 @@ import (
 // within a heap budget bounded by its length, and an accepted frame decodes
 // to the same event again.
 func FuzzDecodeEvent(f *testing.F) {
-	f.Add(moveToLocation(1, Point{X: 1}, Point{Y: 2}))
-	f.Add(stopMove(1, Point{Z: 3}, 4))
-	f.Add(packet(opcode.GameServerDeleteObject, 1, 0))
-	f.Add(packet(opcode.GameServerDoorInfo, 0x10000001, 24190001, 0, 1, 1, 1000, 1000, 0, 0))
-	f.Add(packet(opcode.GameServerDoorStatusUpdate, 0x10000001, 0, 0, 0, 24190001, 1000, 1000))
-	f.Add(packet(opcode.GameServerTeleportToLocation, 1, 2, 3, 4))
+	for _, tt := range worldCases() {
+		f.Add(tt.raw)
+	}
 	f.Add(packet(opcode.GameServerLeaveWorld))
 	f.Add([]byte{opcode.GameServerUserInfo, 1})
-	f.Add(userInfoPacket(withCubics(testUserInfo, 1, 3), 120, 80, 1.3))
-	f.Add(charInfoPacket(testCharInfo, 120, 80, 1.3, 1))
-	f.Add(npcInfoPacket(testNPCInfo, 130, 40, 1.5))
-	f.Add(packet(opcode.GameServerStatusUpdate, 7, 2, 9, 300, 18, 333))
-	f.Add(packet(opcode.GameServerEtcStatusUpdate, 0, 2, 0, 0, 0, 0, 3))
-	f.Add(packet(opcode.GameServerSystemMessage, 1147, 3, 0, "text", 4, 1216, 2, 7, 1, 2, 3))
-	f.Add(packet(opcode.GameServerCreatureSay, 7, 1, "bot7", "hello"))
 	f.Add(packet(opcode.GameServerAskJoinParty, "GM", 1))
 	f.Add(packet(opcode.GameServerAskJoinPledge, gmID, "Crafters"))
 	f.Add(clanRoster(clanID, 0, "Crafters", "GM", "GM", "bot7"))
-	f.Add(packet(opcode.GameServerConfirmDlg, 1842, 2, 0, "GM", 7, 1, 2, 3, 30000, gmID))
 	f.Add(partyWindowAll(gmID, 1, []int32{0, 3}, gmRow, mateRow))
 	f.Add(packet(opcode.GameServerPartySmallWindowUpdate, vitals(gmRow)...))
 	f.Add(packet(opcode.GameServerPartyMemberPosition, 2, selfID, 1, 2, 3, gmID, -4, 5, -6))

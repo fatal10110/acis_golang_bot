@@ -46,7 +46,7 @@ which armor and items pay off. The bots ignore almost all of it.
 | Dyes | One table per profession. | `dyes.go` `defaultDyeTable` |
 | Thresholds | One set for every class: flee, rest, MP reserve, outmatched. | `rules.go` `DefaultPersona` |
 | Spot | Fit by monster level bounds and pack size only; a death teaches the pack (#281). | `spots.go` `SpotPolicy.fits` |
-| Own stats | `UserInfo` carries race, the six base stats and the eight combat stats; the decoder skips them. | `inworld.go` `decodeUserInfoEvent` |
+| Own stats | `UserInfo` carries race, the six base stats and the eight combat stats; the decoder skips them. | `inworld.go` `userInfoEvent` |
 
 So a fighter, five of the nine starting classes, only auto-attacks; every mystic plays a healer,
 even alone; race shows only where it is free (run speed in `FleeOutrun`, the newbie zone).
@@ -705,7 +705,7 @@ the crafter's line (M9, D18).
 
 ### 1. Own stats from `UserInfo` (`inworld.go`, `world.go`)
 
-`decodeUserInfoEvent` keeps the six base stats and the eight combat stats it skips today, into
+`userInfoEvent` keeps the six base stats and the eight combat stats it skips today, into
 `Self`: `STR, DEX, CON, INT, WIT, MEN`, `PAtk, PDef, Evasion, Accuracy, Critical, MAtk, CastSpd,
 MDef` (P.Atk speed is already kept). They are the truth for the bot's current state: hennas, set
 skills, buffs and masteries are all in them. The model (section 3) uses them to calibrate and only

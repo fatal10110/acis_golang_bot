@@ -210,7 +210,7 @@ MP an hour while up and farming (no rest counted), a solo bot:
 | Row | Roles | Max MP | Regen standing | Regen seated | Kill s | Kills | Rebuffs | + each member | Heals | Toggles |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | GL (2) | damage, support, crafter | 1447 | 8313 | 11336 | 27.7 | 21164 | 0 | 0 | 0 | 42768 |
-| WL (3) ‡ | damage, support, crafter | 1447 | 8313 | 11336 | 29.6 | 16305 | 0 | 0 | 0 | 67968 |
+| WL (3) ‡ | damage, support, crafter | 1447 | 8313 | 11336 | 28.6 | 16154 | 0 | 0 | 0 | 67968 |
 | PL (5) | damage, support, crafter | 1447 | 8313 | 11336 | 34.7 | 24119 | 484 | 0 | 73609 | 21312 |
 | KN (6) | damage, support, crafter | 1447 | 8313 | 11336 | 16.7 | 0 | 971 | 0 | 0 | 21312 |
 | TH (8) ‡ | damage, support, crafter | 1447 | 8313 | 11336 | 24.6 | 3212 | 0 | 0 | 0 | 24768 |
@@ -238,14 +238,14 @@ MP an hour while up and farming (no rest counted), a solo bot:
 | TY (48) | damage, support, crafter | 1481 | 8508 | 11601 | 30.4 | 18837 | 1920 | 0 | 0 | 18000 |
 | WC (52) ‡ | damage, crafter | 2291 | 11846 | 16153 | 17.7 | 86997 | 4620 | 95 | 0 | 36000 |
 | WC (52) ‡ | support | 2291 | 11846 | 16153 | 17.7 | 86997 | 4620 | 95 | 0 | 36000 |
-| BH (55) | damage, support, crafter | 1481 | 8508 | 11601 | 35.9 | 20419 | 0 | 0 | 0 | 18000 |
+| BH (55) | damage, support, crafter | 1481 | 8508 | 11601 | 34.2 | 20199 | 0 | 0 | 0 | 18000 |
 
 The MP rest and FE2's lever:
 
 | Row | Roles | Sit/stand % (FE2 stand) | Rest today (gap 5-20 s) | Rest at FE2 stand | Rests an hour today → FE2 | Refill s today → FE2 | Plain hit: spots, rest | Full party | Toggles off | Every passive | Lever |
 | --- | --- | --- | --- | ---: | --- | --- | --- | ---: | ---: | ---: | --- |
 | GL (2) | damage, support, crafter | 20/80 (41) | 77 % (73 %-79 %) | 67 % | 10.0 → 25.1 | 272 → 91 | none pass | 77 % | 55 % | 74 % | damage: party rule; support, crafter: none (keeps its levels) |
-| WL (3) ‡ | damage, support, crafter | 20/80 (35) | 75 % (69 %-78 %) | 53 % | 9.8 → 27.5 | 272 → 64 | 68 %, 0 % | 75 % | 44 % | 74 % | damage: plain hit; support, crafter: none (keeps its levels) |
+| WL (3) ‡ | damage, support, crafter | 20/80 (34) | 75 % (69 %-77 %) | 51 % | 9.7 → 28.3 | 272 → 60 | 86 %, 0 % | 75 % | 43 % | 73 % | damage: plain hit; support, crafter: none (keeps its levels) |
 | PL (5) | damage, support, crafter | 20/80 (61) | 91 % (89 %-92 %) | 91 % | 11.8 → 17.1 | 272 → 186 | none pass | 91 % | 89 % | 84 % | damage: party rule; support, crafter: none (keeps its levels) |
 | KN (6) | damage, support, crafter | 20/80 (30) | 0 % (0 %-0 %) | 0 % | 0.0 → 0.0 | 272 → 42 | 100 %, 0 % | 0 % | 0 % | 0 % | none (no MP rest) |
 | TH (8) ‡ | damage, support, crafter | 20/80 (30) | 0 % (0 %-0 %) | 0 % | 0.0 → 0.0 | 272 → 42 | 79 %, 0 % | 0 % | 0 % | 0 % | none (no MP rest) |
@@ -273,7 +273,7 @@ The MP rest and FE2's lever:
 | TY (48) | damage, support, crafter | 20/80 (39) | 69 % (65 %-71 %) | 63 % | 9.0 → 26.0 | 272 → 82 | none pass | 69 % | 54 % | 70 % | damage: party rule; support, crafter: none (keeps its levels) |
 | WC (52) ‡ | damage, crafter | 30/90 (88) | 91 % (89 %-92 %) | 91 % | 10.7 → 10.9 | 303 → 295 | 2 %, 73 % | 92 % | 88 % | 90 % | damage: party rule; crafter: none (keeps its levels) |
 | WC (52) ‡ | support | 50/90 (90) | 91 % (89 %-92 %) | 91 % | 16.0 → 16.0 | 201 → 201 | 2 %, 73 % | 92 % | 88 % | 90 % | party rule (buffer) |
-| BH (55) | damage, support, crafter | 20/80 (45) | 68 % (64 %-70 %) | 63 % | 8.9 → 19.4 | 272 → 112 | none pass | 68 % | 52 % | 60 % | damage: party rule; support, crafter: none (keeps its levels) |
+| BH (55) | damage, support, crafter | 20/80 (43) | 68 % (64 %-70 %) | 62 % | 8.8 → 20.5 | 272 → 104 | none pass | 68 % | 52 % | 60 % | damage: party rule; support, crafter: none (keeps its levels) |
 
 ## The two classes that rest most (#1068)
 

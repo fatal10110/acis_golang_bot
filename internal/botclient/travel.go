@@ -104,6 +104,9 @@ type TravelMap struct {
 	shots       map[int32]shotItem
 	weapons     map[int32]weapon
 	spawnedSold map[int32]bool
+	// unwielded are the weapons a player cannot get, which the reference
+	// gear leaves out (indexUnwielded).
+	unwielded map[int32]bool
 	// keepers are the warehouse keeper templates with a fixed spawn whose
 	// pages link a warehouse (warehouseKeepers).
 	keepers map[int32]bool
@@ -315,6 +318,7 @@ func NewTravelMap(dp *datapack.Datapack, supply SupplyConfig) *TravelMap {
 	// (#880): a list no spawned merchant opens sells nothing.
 	m.shopGear = slices.DeleteFunc(m.shopGear, func(id int32) bool { return !m.spawnedSold[id] })
 	m.multisells = indexMultisells(dp, m.spawns)
+	m.unwielded = indexUnwielded(m.gear, m.spawnedSold, dp.Multisells, m.craftItems)
 	m.dualGear = indexExchangeGear(m.multisells, m.gear, dualList)
 	m.luxuryGear = indexExchangeGear(m.multisells, m.gear, luxuryLists...)
 	m.supply = indexSupply(dp, m.spawns, supply)
