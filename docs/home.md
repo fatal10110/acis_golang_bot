@@ -195,6 +195,35 @@ GOMEMLIMIT=1GiB bots swarm \
   healthy bot that reconnects then may wait up to 2 min.
 - `-game <public host:port>` when `Hostname` is not public (section 2).
 - The bot cap (`-bots`) and `GOMEMLIMIT` bound the process on the owner's machine.
+- **Late wakeups (#1287).** `wake_lag_us` is how late a brain's timer ran after it was due, summed
+  since the start. In the home runs of 2026-12-13 and 12-14 it showed seconds to minutes of
+  lateness for hours in some runs and not in others (`docs/navigation.md`, "More desyncs in the
+  home runs"). What is the PC's and what is the bot's, with the evidence:
+  - *The PC's, consistent with it and not proven.* 09dcc86 ran one process with one build and one
+    server: through 22:35 it had 6.55 M wakeups with a mean of 28 ms, a maximum of 168.6 s and
+    about 44,500 over 1 s; from 22:35 to 04:31, 18.6 M more with a mean of 0.78 ms and about 250
+    over 1 s. Over 44,000 late wakeups are dozens of stalls that hit the 1,000 brains together,
+    for tens of seconds to about three minutes, and then they stopped with no change in the
+    process. A bot's own code does not switch off at one hour in the same process, so the process
+    was probably not scheduled (CPU or memory pressure, background throttling, power plan,
+    sleep). The bot cannot see or set that, and the bot's resource cap has no CPU term.
+  - *The bot's, found and fixed.* After a stall the brain's timer and its event queue are both
+    ready, and Go's `select` picks one at random: half the time the wake ran before the events
+    queued meanwhile were applied, so it decided on a world as old as the stall, and could give
+    up a Logout, a walk segment or an inspect whose answer was queued unread. `Brain.Run` now
+    applies the queued events before a timed wake (`takeQueued`). The verdict and mail arms keep
+    their order: they are the panel's own and are never queued by a stall.
+  - *The bot's, not a cause.* About 3 goroutines and 1 timer per bot (about 3,000 and 1,000 for
+    1,000 bots), none growing with the run; every timer is reset once per pass; the pacer's
+    bucket caps at one burst after a stall, so a stall never makes a flood. A route plan
+    averages 24 to 49 ms and a big drain batch takes longer, which makes one brain late for a
+    moment, not every brain for minutes. GC could not be judged: no saved dashboard has the
+    runtime's `memstats`.
+  - *Next run.* `wake_stalls` has one entry per late minute: an entry whose `late` is near the
+    bot count is the process not running, one with a handful is a brain's own time. Sample
+    `/debug/vars` once a minute: `memstats` (`NumGC`, `PauseTotalNs`, `GCCPUFraction`) next to
+    `wake_stalls` rules the garbage collector in or out, and the PC's own CPU and memory counters
+    for the same minutes (outside this repository) say what held the process.
 - Farmer and support bots form bot parties (`docs/parties/`): `-support N` makes the last N bots
   play `support`, the healers the farmers lead; `-no-parties` keeps the bots in player parties
   only.

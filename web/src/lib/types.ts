@@ -140,6 +140,8 @@ export interface Metrics {
   rules: Record<string, number> | null;
   queue_depth: Histogram;
   wake_lag_us: Histogram;
+  /** The minutes in which a timed wakeup ran 1 s or more late, oldest first (at most 360). */
+  wake_stalls: { minute: string; late: number; max_us: number }[];
   /** The walker's route plans by outcome (ok, budget, door, blocked, no_route, isolated, no_nav). */
   nav_plans_total: Record<string, number> | null;
   /** How long each route plan took, in microseconds. */

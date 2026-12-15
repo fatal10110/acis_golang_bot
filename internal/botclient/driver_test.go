@@ -40,7 +40,8 @@ type Sent struct {
 //
 // The test is the scheduler, so it keeps Run's order: a call's time is never
 // before the last call's, no arm but Wake comes after Due, and Wake comes no
-// sooner than Due. OffSchedule lifts the last two for one arm.
+// sooner than Due. OffSchedule lifts the last two for one arm. Events queued
+// by Queued wait for the next arm; Wake applies them first, as Run does.
 type Driver struct {
 	bot   *Bot
 	clock *fakeClock
@@ -139,6 +140,22 @@ func (d *Driver) Events(now time.Time, evs ...Event) error {
 	})
 }
 
+// Queued is the reader queueing evs while the brain does not read: they wait
+// for the next arm, as in a stall, when the timer's wake may come first and
+// applies them before it decides. It returns the error Run would not return:
+// none, the queue arm waits for an arm of its own.
+func (d *Driver) Queued(evs ...Event) error {
+	if !d.playing {
+		return fmt.Errorf("%w: no session plays", ErrRefused)
+	}
+	for _, ev := range evs {
+		if !d.queue.tryPut(ev) {
+			return fmt.Errorf("%w: the queue holds %d", ErrRefused, eventLimit)
+		}
+	}
+	return nil
+}
+
 // Lost is the reader losing the connection to cause. It returns the error Run
 // would return.
 func (d *Driver) Lost(now time.Time, cause error) error {
@@ -188,7 +205,13 @@ func (d *Driver) Wake(now time.Time) (rule string, err error) {
 	}
 	d.at(now)
 	d.brain.metrics.WakeLag(now.Sub(d.due))
-	err = d.brain.wake(now)
+	// Run applies what the reader queued before the timer's decision.
+	if batch := d.brain.takeQueued(nil); len(batch) > 0 {
+		err = handleEvents(d.brain, batch, now)
+	}
+	if err == nil {
+		err = d.brain.wake(now)
+	}
 	rule = d.brain.decided
 	return rule, d.after(now, err)
 }

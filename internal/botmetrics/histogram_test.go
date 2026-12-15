@@ -63,9 +63,16 @@ func TestMetricsNoAllocs(t *testing.T) {
 		{"Rule", func() { bot.Rule("farmer", "idle") }},
 		{"Rule other", func() { bot.Rule("farmer", "unknown") }},
 		{"WakeLag", func() { bot.WakeLag(3 * time.Millisecond) }},
+		{"WakeLag stalled", func() { bot.WakeLag(5 * time.Second) }},
 		{"Reconnect", bot.Reconnect},
 		{"Abort", bot.Abort},
-		{"nil Bot", func() { none.Drained(1); none.Sent(); none.Rule("farmer", "idle"); none.WakeLag(time.Second) }},
+		{"nil Bot", func() {
+			none.Drained(1)
+			none.Sent()
+			none.Rule("farmer", "idle")
+			none.WakeLag(time.Second)
+			none.WakeLag(time.Minute)
+		}},
 	}
 	for _, tt := range tests {
 		if n := testing.AllocsPerRun(1000, tt.f); n != 0 {
