@@ -87,23 +87,6 @@ func (b *Brain) hitTime(skill int32) time.Duration {
 	return hit
 }
 
-// coolTime is the predicted cool time of the bot's cast of skill: the time
-// the server keeps a player caster in the cast after its hit
-// (cast/controller.go buildPlan), scaled as the hit time is (castTimes). It
-// is 0 for a cast whose hit is over launchSplitMin no more, for a skill with
-// no cool time and for one with no datapack entry.
-func (b *Brain) coolTime(skill int32) time.Duration {
-	s, ok := b.skillData(skill)
-	if !ok {
-		return 0
-	}
-	hit, cool := b.castTimes(s)
-	if hit <= launchSplitMin {
-		return 0
-	}
-	return cool
-}
-
 // launchSplitMin is the scaled hit time a cast must exceed for the server to
 // hold a player caster for the cool time after it (cast/controller.go
 // buildPlan).
@@ -142,12 +125,17 @@ func staticCast(s datapack.Skill) bool {
 // action sent then is answered ActionFailed and run at its end
 // (SelfState.Casting; docs/pvp/server-casts.md). A cast whose hit time the
 // packet carries is over launchSplitMin has one, so the hit time the server
-// planned and not the predicted one gates it.
+// planned and not the predicted one gates it; the cool time itself is the
+// predicted one (castTimes).
 func (b *Brain) castCool(e MagicSkillUse, now time.Time) {
 	if e.CasterID != b.world.Self.ObjectID || e.HitTime <= launchSplitMin {
 		return
 	}
-	if cool := b.coolTime(e.SkillID); cool > 0 {
+	s, ok := b.skillData(e.SkillID)
+	if !ok {
+		return
+	}
+	if _, cool := b.castTimes(s); cool > 0 {
 		b.world.Self.coolEnd = now.Add(e.HitTime + cool)
 	}
 }
