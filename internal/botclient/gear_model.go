@@ -557,7 +557,7 @@ func (b *Brain) gearRole() (role charmodel.Role, tank bool) {
 			if sk, ok := known(h.Skill); ok && !h.MP && sk.Type == "HEAL" && sk.MPInitialConsume+sk.MPConsume > 0 && bd.Kit.Melee != MeleeAlways {
 				return charmodel.Role{
 					Kind: charmodel.Support, RestTime: charmodel.DefaultRestTime, SurvivalFloor: charmodel.DefaultSurvivalFloor,
-					HealPower: sk.Power, HealMP: float64(sk.MPInitialConsume + sk.MPConsume), HealHitTime: sk.HitTime, HealReuse: sk.ReuseDelay, HealMAtk: true,
+					HealPower: sk.Power, HealMP: float64(sk.MPInitialConsume + sk.MPConsume), HealHitTime: sk.HitTime, HealCoolTime: sk.CoolTime, HealReuse: sk.ReuseDelay, HealMAtk: true,
 					HealSps: charmodel.SpsCorrection{
 						Table: m.healSps, Skill: modelskill.ID(h.Skill),
 						Level: int(b.world.Skills[h.Skill].Level), MagicLevel: sk.MagicLevel,

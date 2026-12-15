@@ -45,10 +45,10 @@ type Role struct {
 	// type HEAL; a HEAL_STATIC adds nothing: formulas/heal.go HealAmount),
 	// a mage's M. Atk doubled under a spiritshot (Attack.Shot Soulshot)
 	// and quadrupled under a blessed one. A shot also cuts the cast
-	// (castTime).
-	HealPower, HealMP      float64
-	HealHitTime, HealReuse time.Duration
-	HealMAtk               bool
+	// (castTime), which HealCoolTime lengthens.
+	HealPower, HealMP                    float64
+	HealHitTime, HealCoolTime, HealReuse time.Duration
+	HealMAtk                             bool
 	// HealSps is the healSps entry of a HealMAtk heal, which a charged
 	// cast adds; the zero value adds nothing, as for a heal no entry
 	// applies to.
@@ -75,7 +75,7 @@ func Value(p Profile, role Role, target Profile) float64 {
 			return 0
 		}
 		casts, heal := p.MaxMP/role.HealMP, supportHeal(p, role)
-		each := castPeriod(p, Attack{Magic: true, HitTime: role.HealHitTime, Reuse: role.HealReuse, Shot: role.Attack.Shot})
+		each := castPeriod(p, Attack{Magic: true, HitTime: role.HealHitTime, CoolTime: role.HealCoolTime, Reuse: role.HealReuse, Shot: role.Attack.Shot})
 		cycle := casts*float64(each) + float64(role.RestTime)
 		if cycle <= 0 {
 			return 0

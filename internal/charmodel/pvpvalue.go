@@ -164,7 +164,7 @@ func SkillDamage(f Fighter, s datapack.Skill, target Fighter) float64 {
 // skillAttack is the Attack one cast of s with shot is: a physical skill
 // carries its critical rate, a blow its landing rate too.
 func skillAttack(s datapack.Skill, shot Shot) Attack {
-	a := Attack{Magic: s.Magic, Power: s.Power, HitTime: s.HitTime, Reuse: s.ReuseDelay, Shot: shot}
+	a := Attack{Magic: s.Magic, Power: s.Power, HitTime: s.HitTime, CoolTime: s.CoolTime, Reuse: s.ReuseDelay, Shot: shot}
 	if !a.Magic {
 		a.Blow, a.CritRate = typeKey(s.Type) == "BLOW", float64(s.BaseCritRate)
 		if a.Blow {

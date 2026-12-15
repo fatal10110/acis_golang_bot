@@ -29,9 +29,9 @@ type Attack struct {
 	Magic bool
 	// Power is the skill's power.
 	Power float64
-	// HitTime and Reuse are the skill's base cast time and reuse delay,
-	// before the attack or cast speed scales them.
-	HitTime, Reuse time.Duration
+	// HitTime, CoolTime and Reuse are the skill's base hit time, cool time
+	// and reuse delay, before the attack or cast speed scales them.
+	HitTime, CoolTime, Reuse time.Duration
 	// MPCost is the MP one cast takes.
 	MPCost float64
 	Shot   Shot
@@ -150,11 +150,20 @@ func castPeriod(p Profile, a Attack) time.Duration {
 	return max(castTime(p, a), time.Duration(reuse)*time.Millisecond)
 }
 
-// castTime is how long one cast of a takes (formulas.CastTime; a spiritshot
-// is what charges a magic cast).
+// launchSplitMin is the scaled hit time, in milliseconds, a cast must
+// exceed for the server to hold a player caster for the cool time after it
+// (cast/controller.go buildPlan).
+const launchSplitMin = 410
+
+// castTime is how long one cast of a keeps p in it (formulas.CastTime; a
+// spiritshot is what charges a magic cast): the hit time, and after a hit
+// time over launchSplitMin the cool time.
 func castTime(p Profile, a Attack) time.Duration {
 	speed := whole(castSpeed(p, a))
-	hit, _ := formulas.CastTime(a.Magic, a.Shot != NoShot, speed, speed, int(a.HitTime.Milliseconds()), 0)
+	hit, cool := formulas.CastTime(a.Magic, a.Shot != NoShot, speed, speed, int(a.HitTime.Milliseconds()), int(a.CoolTime.Milliseconds()))
+	if hit > launchSplitMin {
+		hit += cool
+	}
 	return time.Duration(hit) * time.Millisecond
 }
 

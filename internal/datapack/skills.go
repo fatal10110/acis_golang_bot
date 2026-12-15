@@ -19,6 +19,8 @@ import (
 // the effects it lands, with their stack types, and the stat functions it
 // applies.
 type Skill struct {
+	// ID is the skill's id (its key's): what the server tells Backstab by.
+	ID   int32
 	Name string
 	// Type is skillType (BUFF, CHARGEDAM, CONT, ...), OperateType is
 	// operateType (ACTIVE, PASSIVE, TOGGLE, ...) and Target is target (ONE,
@@ -31,6 +33,13 @@ type Skill struct {
 	// HitTime and ReuseDelay are hitTime and reuseDelay (default 0): how
 	// long the cast takes and how long until the skill may be cast again.
 	HitTime, ReuseDelay time.Duration
+	// CoolTime is coolTime (default 0): how long the caster stays in the
+	// cast after its hit, scaled by the speed as HitTime is.
+	CoolTime time.Duration
+	// StaticHitTime is staticHitTime, a cast whose hit and cool time no
+	// speed or spiritshot scales, and StaticReuse staticReuse, a reuse no
+	// speed or reuse rate scales (cast/controller.go buildPlan).
+	StaticHitTime, StaticReuse bool
 	// MPConsume is mpConsume (default 0), the MP a cast costs when it
 	// lands, and MPInitialConsume mpInitialConsume (default 0), the MP it
 	// costs up front: the server charges a cast both (cast/controller.go
@@ -258,10 +267,12 @@ func leaveOutUncompiled(skills map[SkillRef]Skill, table *skill.Table, dir strin
 func newSkill(d *skill.Definition) Skill {
 	x := d.Extra()
 	sk := Skill{
-		Name: d.Name, Potion: d.Potion, CastRange: int32(d.CastRange),
+		ID: int32(d.ID), Name: d.Name, Potion: d.Potion, CastRange: int32(d.CastRange),
 		Type: string(d.SkillType), OperateType: d.Activation.String(), Target: d.Target.String(),
 		WeaponsAllowed: splitKinds(x.WeaponsAllowed),
 		HitTime:        milliseconds(d.HitTime), ReuseDelay: milliseconds(d.ReuseDelay),
+		CoolTime:      milliseconds(d.CoolTime),
+		StaticHitTime: d.StaticHitTime, StaticReuse: d.StaticReuse,
 		MPConsume: d.MPConsume, MPInitialConsume: d.MPInitialConsume,
 		Dance: d.Dance, NextDanceCost: x.NextDanceCost,
 		ItemConsumeID: int32(d.ItemConsumeID), ItemConsumeCount: int32(d.ItemConsumeCount),

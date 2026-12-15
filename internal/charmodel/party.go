@@ -19,9 +19,9 @@ type Heal struct {
 	// (formulas/heal.go HealAmount); a HEAL_STATIC or a heal over time adds
 	// nothing.
 	MAtk bool
-	// HitTime and Reuse are the skill's base cast time and reuse delay,
-	// timed as a magic cast (castPeriod).
-	HitTime, Reuse time.Duration
+	// HitTime, CoolTime and Reuse are the skill's base hit time, cool time
+	// and reuse delay, timed as a magic cast (castPeriod).
+	HitTime, CoolTime, Reuse time.Duration
 	// MPCost is the MP one cast takes.
 	MPCost float64
 }
@@ -34,7 +34,7 @@ func HealAmount(p Profile, h Heal) float64 {
 // HealPeriod is the time between two casts of h by p: its cast time and
 // its reuse, scaled by p's cast speed, whichever is longer.
 func HealPeriod(p Profile, h Heal) time.Duration {
-	return castPeriod(p, Attack{Magic: true, HitTime: h.HitTime, Reuse: h.Reuse})
+	return castPeriod(p, Attack{Magic: true, HitTime: h.HitTime, CoolTime: h.CoolTime, Reuse: h.Reuse})
 }
 
 // TimeTogether is how long attackers who each kill a target alone in one
