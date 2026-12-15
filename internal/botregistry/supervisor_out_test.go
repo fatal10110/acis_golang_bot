@@ -173,14 +173,19 @@ func TestSupervisorOutAlarm(t *testing.T) {
 	}
 
 	// Running but out of the world (reconnecting) counts as out too. The
-	// drop comes between two ticks, so the alarm comes before the cool-down
-	// ends.
+	// drop comes between two ticks. The first tick after it only reaches the
+	// next tick boundary, so the alarm tick (OutAlarm after the last tick
+	// that saw a bot) falls half a tick before the cool-down ends: the
+	// two timers never come due at one clock reading (their order is not
+	// defined), and the alarm is the first.
 	h.clock.Advance(WatchTick / 2)
 	back["hz2"].end <- botclient.ErrRepeatedAborts
 	h.settle(t, "hz2", RunActive)
-	for range int(DefaultOutAlarm/WatchTick) + 1 {
+	h.watchTick(t, WatchTick/2)
+	for range int(DefaultOutAlarm/WatchTick) - 1 {
 		h.watchTick(t, WatchTick)
 	}
+	h.watchTick(t, WatchTick) // the cool-down ends
 	alarms = logs.find("no bot in the world")
 	if len(alarms) != 2 || attr(alarms[1], "running") != "2" || !strings.Contains(attr(alarms[1], "reasons"), "1 cooling down: "+botclient.ErrRepeatedAborts.Error()) {
 		t.Fatalf("second outage: %d alarms, last running %q reasons %q", len(alarms), attr(alarms[len(alarms)-1], "running"), attr(alarms[len(alarms)-1], "reasons"))
