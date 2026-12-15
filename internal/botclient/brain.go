@@ -619,6 +619,7 @@ func NewBrain(w *World, q *Events, out Sender, clock Clock, cfg BrainConfig) *Br
 		b.wireWorkshop()
 	}
 	b.walk = newWalker(cfg.Nav)
+	w.heldSwing = b.heldSwing
 	if cfg.Nav != nil {
 		w.SetGround(cfg.Nav.Engine)
 		w.SetWater(cfg.Nav.Water)

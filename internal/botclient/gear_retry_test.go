@@ -81,7 +81,7 @@ func TestBrainGearRetry(t *testing.T) {
 		{
 			name:    "swing holds the retry",
 			brain:   sword,
-			steps:   held("swing", Attack{AttackerID: selfID, Hits: []AttackHit{{TargetID: npcID}}}, swingTime(0)),
+			steps:   held("swing", Attack{AttackerID: selfID, Hits: []AttackHit{{TargetID: npcID}}}, slowSwing),
 			tpl:     longSword,
 			refused: true,
 		},

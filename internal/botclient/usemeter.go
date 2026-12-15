@@ -5,6 +5,8 @@ import (
 	"math"
 	"slices"
 	"time"
+
+	"github.com/fatal10110/acis_golang/shared/skill/formulas"
 )
 
 // scrollOfEscape is the Scroll of Escape, an etc item of type SCROLL that
@@ -28,10 +30,6 @@ const (
 	// meterPrior is how many minutes of fighting the first estimate weighs
 	// before any fight; it decays with them like any other.
 	meterPrior = 5.0
-	// attackSpeedBase is the attack speed at which the server runs a cast
-	// unscaled (formulas.AttackSpeedBase, skill/formulas/speed.go); a
-	// weapon template with no attack speed is taken at it.
-	attackSpeedBase = 333
 	// castsPerMinute is the first estimate of a mystic's casts per minute
 	// of fighting: one 4 s nuke at the base casting speed (formulas.AtkSpd)
 	// after another.
@@ -190,16 +188,17 @@ func (b *Brain) metered(id int32) bool {
 // firstShotRate is the first estimate of the shots weapon w spends per
 // minute of fighting: its soulshots per attack at the attacks per minute
 // its attack speed gives (formulas.TimeBetweenAttacks), or a mystic's
-// spiritshots per cast at castsPerMinute.
+// spiritshots per cast at castsPerMinute. A template with no attack speed is
+// taken at formulas.AttackSpeedBase.
 func (b *Brain) firstShotRate(w weapon) float64 {
 	if slices.Contains(mysticClasses, b.world.Self.ClassID) {
 		return float64(w.spiritshots) * castsPerMinute
 	}
 	spd := w.atkSpd
 	if spd <= 0 {
-		spd = attackSpeedBase
+		spd = formulas.AttackSpeedBase
 	}
-	return float64(w.soulshots) * 60000 / float64(max(500000/spd, 100))
+	return float64(w.soulshots) * 60000 / float64(formulas.TimeBetweenAttacks(spd))
 }
 
 // tripCount is a trip's worth of rate per minute of fighting, margin
