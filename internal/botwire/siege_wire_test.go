@@ -32,7 +32,7 @@ func TestUserInfoSiegeRelation(t *testing.T) {
 		t.Run("UserInfo "+tc.name, func(t *testing.T) {
 			u := sharedUserInfo
 			u.Relation = tc.relation
-			raw := frame(gameserver.EncodeUserInfo, &u)
+			raw := serverFrame(gameserver.EncodeUserInfo, &u)
 			ev, ok, err := DecodeEvent(raw)
 			if err != nil || !ok {
 				t.Fatalf("DecodeEvent = %v, %v", ok, err)
