@@ -238,11 +238,12 @@ func partyScavengerPersona() botclient.Persona {
 	p := scavengerPersona()
 	p.Spots.MaxTravel, p.Spots.Wander, p.Spots.FarWalk = demandReach, demandReach, demandReach
 	p.Spots.Overflow = false
-	// A lone Scavenger lasts too short against a Turek pack for the spot
-	// margin (demandSpotMargin), so it farms its lower spot and walks to a
-	// Turek spot only as its party's leader, with the Cleric's heals in
-	// the crew (packFits). Left to the class's margin, the potions it buys
-	// with its adena had it pick the Turek spot alone.
+	// Left to its class's spot margin, the potions the Scavenger buys with
+	// its adena had it pick a Turek spot alone, ahead of the party: with
+	// demandSpotMargin it stays on its lower spot until the organizer
+	// forms the party. The scenario ends with the find, before the leader
+	// walks to the Turek spot, so what the margin does to that claim
+	// (packFits with the Cleric in the crew) is asserted by no step.
 	p.Spots.Margin = demandSpotMargin
 	return p
 }
