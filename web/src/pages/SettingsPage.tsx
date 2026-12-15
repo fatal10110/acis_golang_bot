@@ -58,7 +58,7 @@ const about: Record<string, { label: string; help: string }> = {
   },
   party_weights: {
     label: "Party weights",
-    help: "preset=weight entries (crafter, farmer, merchant, pvp, support, town, workshop; 0 to 100, a preset left out weighs 0) and optional role:damage, role:healer or role:support factors (0 to 100, 1 when left out). A bot weighs its preset's weight times its role's factor: 0 is never in a bot party, and the heavier Damage bot leads first and the heavier bot is taken first. The next party pass drops a member weighted to 0 and breaks an auto party whose leader is, as leader ineligible",
+    help: "preset=weight entries (crafter, farmer, merchant, pvp, support, town, workshop; 0 to 100, a preset left out weighs 0) and optional role:damage, role:healer or role:support factors (0 to 100, 1 when left out). A bot weighs its preset's weight times its role's factor: 0 is never in a bot party (a stranded bot is carried whatever it weighs), and the heavier Damage bot leads first and the heavier bot is taken first. The next party pass drops a member weighted to 0 and breaks an auto party whose leader is, as leader ineligible",
   },
   kill_falloff_gap: {
     label: "Kill falloff gap",

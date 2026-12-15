@@ -85,7 +85,9 @@ moves there (#933, after #915; code `internal/botclient/partystrand.go`).
   volunteers for the rooms whatever its role and lists at once, and the organizer gives it first to a
   bot party whose leader is above it ([composition](composition.md#grouping)), a `pvp` bot too
   (#957). With no party it
-  stays in town, alive, its reason on the panel (`no_spot`).
+  stays in town, alive, its reason on the panel (`no_spot`). A `town` bot weighs 0 and opens no
+  room (`Rooms.Join` false), yet the organizer carries it all the same (#1045): it gives the stranded
+  bot to a leader and the leader invites it, in its farming spell (its town spell, `PartyCall`, holds it out).
 - **Carried.** A bot that joins a party stranded (on the party window that puts it in one) is
   carried until that party ends (a leader change resets the party windows, `PartySmallWindowDeleteAll`
   then `PartySmallWindowAll`; a party back within 2 s keeps the carry): the stay rule below never takes it out, its bot leader's gatekeeper

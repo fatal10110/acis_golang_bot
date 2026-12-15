@@ -437,7 +437,8 @@ scrolls) valued at the party's kill rate, within the band fit.
 
 **Amended 2026-12-02 (#1008).** Every preset may take part by its weight: a weight of 0 keeps a
 preset out (by default `town` and `crafter`), the heavier Damage bot leads first and the heavier
-bot is taken first, after a stranded bot a party carries. Any preset but `support` is a damage bot
+bot is taken first, after a stranded bot a party carries. A stranded bot is carried whatever its
+weight (owner 2026-12-14, #1045): `town` weighs 0 and joins no party otherwise. Any preset but `support` is a damage bot
 (`farmer`, `workshop`, `merchant`, `pvp`).
 
 **Why.** Small parties stay within a farming spot's capacity and keep down the cost of bots that
