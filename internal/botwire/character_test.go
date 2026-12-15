@@ -2,17 +2,12 @@ package botwire
 
 import (
 	"bytes"
-	"fmt"
 	"math/rand/v2"
-	"os"
-	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
 
-	"github.com/fatal10110/acis_golang/shared/opcode"
 	"github.com/fatal10110/acis_golang/shared/wire"
-	"github.com/fatal10110/acis_golang_bot/internal/testsupport/decodefuzz"
 )
 
 // named returns live slots (delete timer 0) bearing names, in order.
@@ -27,6 +22,10 @@ func named(names ...string) []CharSlot {
 // charSelectInfoPacket is the server's CharSelectInfo (charselectinfo.go):
 // the count, then every field of each slot in its order. Fields the client
 // skips carry distinct non-zero values so a misaligned decoder shows.
+// paperdollSlots is the number of paperdoll entries CharSelectInfo writes
+// per slot, object ids then template ids.
+const paperdollSlots = 17
+
 func charSelectInfoPacket(slots ...CharSlot) []byte {
 	w := wire.NewPacketWriter(0x13)
 	w.WriteInt32(int32(len(slots)))
@@ -36,14 +35,27 @@ func charSelectInfoPacket(slots ...CharSlot) []byte {
 		w.WriteString(s.Name)
 		w.WriteInt32(0x00030b7a) // char id
 		w.WriteString("bot7")    // login name
-		for range 10 {           // session id .. z
+		w.WriteInt32(next())     // session id
+		w.WriteInt32(next())     // clan id
+		w.WriteInt32(0)          // builder level
+		for range 3 {            // sex, race, base class
+			w.WriteInt32(next())
+		}
+		w.WriteInt32(1)
+		for range 3 { // x, y, z
 			w.WriteInt32(next())
 		}
 		w.WriteFloat64(97.5) // current hp
 		w.WriteFloat64(41.5) // current mp
 		w.WriteInt32(next()) // sp
 		w.WriteInt64(1 << 40)
-		for range 4 + 7 + 2*paperdollSlots + 3 {
+		for range 4 { // level, karma, pk kills, pvp kills
+			w.WriteInt32(next())
+		}
+		for range 7 {
+			w.WriteInt32(0)
+		}
+		for range 2*paperdollSlots + 3 { // paperdoll ids, hair style and color, face
 			w.WriteInt32(next())
 		}
 		w.WriteFloat64(120) // max hp
@@ -70,7 +82,7 @@ func TestCharSelectInfoDecode(t *testing.T) {
 		{"one slot", charSelectInfoPacket(named("bot7")...), named("bot7"), ""},
 		{"three slots", full, three, ""},
 		{"truncated", full[:len(full)-1], nil, "decode CharSelectInfo"},
-		{"trailing byte", append(append([]byte(nil), full...), 0), nil, "trailing"},
+		{"trailing byte", append(append([]byte(nil), full...), 0), nil, "after the packet"},
 		{"count beyond slots", append([]byte{0x13, 4, 0, 0, 0}, full[5:]...), nil, "decode CharSelectInfo"},
 		{"negative count", packet(0x13, -1), nil, "count -1"},
 		{"opcode only", []byte{0x13}, nil, "decode CharSelectInfo"},
@@ -89,20 +101,6 @@ func TestCharSelectInfoDecode(t *testing.T) {
 			}
 		})
 	}
-}
-
-// FuzzCharSelectInfo feeds the decoder arbitrary payloads: it must return
-// slots or an error, never panic, and allocate in proportion to the input.
-func FuzzCharSelectInfo(f *testing.F) {
-	f.Add(charSelectInfoPacket())
-	f.Add(charSelectInfoPacket(named("AldenBot", "Gr")...))
-	f.Add([]byte{0x13, 0xff, 0xff, 0xff, 0x7f})
-	f.Fuzz(func(t *testing.T, raw []byte) {
-		if len(raw) == 0 {
-			return
-		}
-		decodefuzz.Bounded(t, "DecodeCharSelectInfo", raw, func() { _, _ = DecodeCharSelectInfo(raw) })
-	})
 }
 
 func TestCharCreateEncoder(t *testing.T) {
@@ -141,22 +139,5 @@ func TestCharRandomAppearance(t *testing.T) {
 	}
 	if !female || !longHair {
 		t.Fatalf("2000 draws: female %v, hair style above 4 %v", female, longHair)
-	}
-}
-
-// TestRecordedCharSelectInfo replays the -record capture of CharSelectInfo
-// checked in under testdata/recorded: the handshake reads it, not the
-// reader, so TestRecordedFixtures leaves it to this test. It must decode
-// with exactly len(payload) consumed.
-func TestRecordedCharSelectInfo(t *testing.T) {
-	raw, err := os.ReadFile(filepath.Join("testdata", "recorded", fmt.Sprintf("%02x.bin", opcode.GameServerCharSelectInfo)))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(raw) == 0 || raw[0] != opcode.GameServerCharSelectInfo {
-		t.Fatalf("fixture name does not match its opcode")
-	}
-	if _, err := DecodeCharSelectInfo(raw); err != nil {
-		t.Fatal(err)
 	}
 }

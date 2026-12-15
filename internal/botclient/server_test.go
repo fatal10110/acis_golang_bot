@@ -54,6 +54,38 @@ func packet(opcode byte, fields ...any) []byte {
 	return w.Bytes()
 }
 
+// authBlockSize is the length of the RSA block RequestAuthLogin carries.
+const authBlockSize = 128
+
+// charSelectedPacket is the server's CharSelected of the character name with
+// objectID (charselected.go): name, object id, title, session id, clan id, a
+// zero, sex, race, class, a one, position, hp, mp, sp, exp, level, karma, pk
+// kills, six attributes, 32 zeros, game time, a zero, the class again and
+// four zeros.
+func charSelectedPacket(name string, objectID int32) []byte {
+	w := wire.NewPacketWriter(0x15)
+	w.WriteString(name)
+	w.WriteInt32(objectID)
+	w.WriteString("") // title
+	for _, v := range []int32{0x1234, 0, 0, 1, 1, 18, 1, -71000, 258000, -3100} {
+		w.WriteInt32(v)
+	}
+	w.WriteFloat64(97.5)
+	w.WriteFloat64(41.5)
+	w.WriteInt32(7) // sp
+	w.WriteInt64(1 << 40)
+	for _, v := range []int32{3, 0, 0, 21, 30, 43, 25, 30, 11} {
+		w.WriteInt32(v)
+	}
+	for range 32 {
+		w.WriteInt32(0)
+	}
+	for _, v := range []int32{720, 0, 18, 0, 0, 0, 0} {
+		w.WriteInt32(v)
+	}
+	return w.Bytes()
+}
+
 // newLoginKey generates the login server's 1024-bit RSA key and the
 // scrambled modulus Init carries.
 func newLoginKey(t *testing.T) (*rsa.PrivateKey, []byte) {

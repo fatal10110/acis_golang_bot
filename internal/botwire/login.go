@@ -1,30 +1,23 @@
 package botwire
 
 import (
+	"bytes"
 	"crypto/rsa"
 	"fmt"
 	"net"
 	"strconv"
 
 	commoncrypt "github.com/fatal10110/acis_golang/shared/crypt"
+	loginclient "github.com/fatal10110/acis_golang/shared/login/clientpackets"
 	logincrypt "github.com/fatal10110/acis_golang/shared/login/crypt"
-	"github.com/fatal10110/acis_golang/shared/opcode"
+	loginserver "github.com/fatal10110/acis_golang/shared/login/serverpackets"
 	"github.com/fatal10110/acis_golang/shared/wire"
 )
 
-// The login server's packets (internal/loginserver/network): what the login
-// client reads and sends from Init to PlayOk.
-
-// Credential block layout of RequestAuthLogin: the name and password sit at
-// fixed offsets of one AuthBlockSize-byte RSA block.
-const (
-	AuthBlockSize   = 128
-	authNameOffset  = 0x5e
-	authNameMax     = 14
-	authPassOffset  = 0x6c
-	authPassMax     = 16
-	initPayloadSize = 1 + 4 + 4 + 128 + 16 + 16 + 1
-)
+// The login server's packets: what the login client reads and sends from Init
+// to PlayOk. The layouts are the shared module's (shared/login); this file
+// turns them into the bot's types. A decoder takes a decrypted frame, its
+// filler and checksum included.
 
 // SessionKeys are the login and play key pairs the login server hands out;
 // the game server checks them against the login server on AuthLogin.
@@ -49,73 +42,91 @@ type Init struct {
 	BlowfishKey []byte
 }
 
+// decodeLogin cuts a login frame to the payload it carries and decodes that.
+// It fails on a frame that is not the length the login crypt pads the packet
+// to.
+func decodeLogin[T any](frame []byte, decode func([]byte) (T, error)) (T, error) {
+	payload, err := loginserver.Unpad(frame)
+	if err != nil {
+		var zero T
+		return zero, err
+	}
+	return decode(payload)
+}
+
 // DecodeInit decrypts the first login packet in place and parses it.
 func DecodeInit(frame []byte) (Init, error) {
-	var p Init
 	if err := logincrypt.DecryptFirst(frame); err != nil {
-		return p, err
+		return Init{}, err
 	}
-	if len(frame) < initPayloadSize || frame[0] != opcode.LoginServerInit {
-		return p, fmt.Errorf("first login packet is not Init (%d bytes, opcode %#x)", len(frame), frame[0])
-	}
-	r := wire.NewPacketReader(frame)
-	p.SessionID = r.ReadInt32()
-	_ = r.ReadInt32() // protocol revision
-	pub, err := commoncrypt.UnscrambleModulus(r.ReadBytes(128))
+	p, err := decodeLogin(frame, loginserver.DecodeInit)
 	if err != nil {
-		return p, err
+		return Init{}, fmt.Errorf("first login packet is not Init: %w", err)
 	}
-	p.PublicKey = pub
-	_ = r.ReadBytes(16) // GameGuard placeholder
-	p.BlowfishKey = append([]byte(nil), r.ReadBytes(16)...)
-	return p, r.Err()
+	pub, err := commoncrypt.UnscrambleModulus(p.ScrambledModulus)
+	if err != nil {
+		return Init{}, err
+	}
+	return Init{SessionID: p.SessionID, PublicKey: pub, BlowfishKey: bytes.Clone(p.BlowfishKey)}, nil
 }
 
-// DecodeKeyPair reads the two leading session keys of LoginOk or PlayOk.
-func DecodeKeyPair(reply []byte) (key1, key2 int32, err error) {
-	r := wire.NewPacketReader(reply)
-	key1, key2 = r.ReadInt32(), r.ReadInt32()
-	return key1, key2, r.Err()
+// DecodeLoginOk returns the login key pair of LoginOk.
+func DecodeLoginOk(frame []byte) (key1, key2 int32, err error) {
+	p, err := decodeLogin(frame, loginserver.DecodeLoginOk)
+	return p.SessionKey1, p.SessionKey2, err
 }
 
-// DecodeServerList reads every row of ServerList (serverlist.go).
-func DecodeServerList(reply []byte) ([]ServerEntry, error) {
-	r := wire.NewPacketReader(reply)
-	n := int(r.ReadUint8())
-	_ = r.ReadUint8() // last server
-	servers := make([]ServerEntry, 0, n)
-	for range n {
-		var s ServerEntry
-		s.ID = r.ReadUint8()
-		ip := net.IP(r.ReadBytes(4))
-		port := r.ReadInt32()
-		s.Addr = net.JoinHostPort(ip.String(), strconv.Itoa(int(port)))
-		_ = r.ReadUint8()  // age limit
-		_ = r.ReadUint8()  // PvP
-		_ = r.ReadUint16() // current players
-		_ = r.ReadUint16() // max players
-		s.Online = r.ReadUint8() != 0
-		_ = r.ReadInt32() // server type bits
-		_ = r.ReadUint8() // brackets
-		if r.Err() != nil {
-			break
-		}
-		servers = append(servers, s)
-	}
-	if err := r.Err(); err != nil {
+// DecodePlayOk returns the play key pair of PlayOk.
+func DecodePlayOk(frame []byte) (key1, key2 int32, err error) {
+	p, err := decodeLogin(frame, loginserver.DecodePlayOk)
+	return p.SessionKey1, p.SessionKey2, err
+}
+
+// DecodeServerList returns the rows of ServerList.
+func DecodeServerList(frame []byte) ([]ServerEntry, error) {
+	p, err := decodeLogin(frame, loginserver.DecodeServerList)
+	if err != nil {
 		return nil, fmt.Errorf("decode ServerList: %w", err)
+	}
+	servers := make([]ServerEntry, 0, len(p.Servers))
+	for _, s := range p.Servers {
+		addr := net.JoinHostPort(net.IP(s.IP[:]).String(), strconv.Itoa(int(s.Port)))
+		servers = append(servers, ServerEntry{ID: s.ID, Addr: addr, Online: s.Online})
 	}
 	return servers, nil
 }
 
-// EncodeAuthGameGuard writes the session id, then four zero GameGuard words
-// (authgameguard.go).
+// The three refusals are read from the head of the frame, the opcode and the
+// reason, whatever follows. The credential breaker counts a LoginFail, so a
+// refusal of an unexpected length must still be read as one, never as an
+// undecodable packet the bot retries. The reason of a frame too short to
+// carry it is 0.
+
+// LoginFailReason is the reason of a LoginFail.
+func LoginFailReason(frame []byte) int32 {
+	p, _ := loginserver.DecodeLoginFail(head(frame, 5))
+	return int32(p.Reason)
+}
+
+// PlayFailReason is the reason of a PlayFail.
+func PlayFailReason(frame []byte) int32 {
+	p, _ := loginserver.DecodePlayFail(head(frame, 2))
+	return int32(p.Reason)
+}
+
+// AccountKickedReason is the reason of an AccountKicked.
+func AccountKickedReason(frame []byte) int32 {
+	p, _ := loginserver.DecodeAccountKicked(head(frame, 5))
+	return int32(p.Reason)
+}
+
+// head is the first n bytes of frame, or all of a shorter one.
+func head(frame []byte, n int) []byte { return frame[:min(len(frame), n)] }
+
+// EncodeAuthGameGuard writes the session id, then four zero GameGuard words.
 func EncodeAuthGameGuard(sessionID int32) []byte {
-	w := wire.NewPacketWriter(opcode.LoginClientAuthGameGuard)
-	w.WriteInt32(sessionID)
-	for range 4 {
-		w.WriteInt32(0)
-	}
+	var w wire.Writer
+	loginclient.EncodeAuthGameGuard(&w, loginclient.AuthGameGuard{SessionID: sessionID})
 	return w.Bytes()
 }
 
@@ -123,28 +134,21 @@ func EncodeAuthGameGuard(sessionID int32) []byte {
 // with the session's public key. Longer names and passwords are truncated
 // to their fields.
 func EncodeRequestAuthLogin(pub *rsa.PublicKey, account, password string) []byte {
-	var block [AuthBlockSize]byte
-	copy(block[authNameOffset:authNameOffset+authNameMax], account)
-	copy(block[authPassOffset:authPassOffset+authPassMax], password)
-	w := wire.NewPacketWriter(opcode.LoginClientRequestAuthLogin)
-	w.WriteBytes(commoncrypt.EncryptDynamicKey(pub, block[:]))
+	var w wire.Writer
+	loginclient.EncodeRequestAuthLogin(&w, loginclient.RequestAuthLogin{Username: account, Password: password}, pub)
 	return w.Bytes()
 }
 
-// EncodeRequestServerList writes the login key pair (requestserverlist.go).
+// EncodeRequestServerList writes the login key pair.
 func EncodeRequestServerList(key1, key2 int32) []byte {
-	w := wire.NewPacketWriter(opcode.LoginClientRequestServerList)
-	w.WriteInt32(key1)
-	w.WriteInt32(key2)
+	var w wire.Writer
+	loginclient.EncodeRequestServerList(&w, loginclient.RequestServerList{SessionKey1: key1, SessionKey2: key2})
 	return w.Bytes()
 }
 
-// EncodeRequestServerLogin writes the login key pair and the chosen server
-// (requestserverlogin.go).
+// EncodeRequestServerLogin writes the login key pair and the chosen server.
 func EncodeRequestServerLogin(key1, key2 int32, serverID byte) []byte {
-	w := wire.NewPacketWriter(opcode.LoginClientRequestServerLogin)
-	w.WriteInt32(key1)
-	w.WriteInt32(key2)
-	w.WriteUint8(serverID)
+	var w wire.Writer
+	loginclient.EncodeRequestServerLogin(&w, loginclient.RequestServerLogin{SessionKey1: key1, SessionKey2: key2, ServerID: serverID})
 	return w.Bytes()
 }

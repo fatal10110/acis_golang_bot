@@ -99,7 +99,7 @@ func TestEnterGame(t *testing.T) {
 	gameStart := []step{
 		recvStep(packet(0x0d, 0, uint16(0), 0, 0, 0)),
 		sendStep(packet(0x2f, 1)), // unrelated frames before CharSelected are skipped
-		sendStep(packet(0x15, "bot7", objectID)),
+		sendStep(charSelectedPacket("bot7", objectID)),
 		recvStep([]byte{0x03}),
 	}
 	npcInfo := packet(0x16, 0x10000002, 20101)

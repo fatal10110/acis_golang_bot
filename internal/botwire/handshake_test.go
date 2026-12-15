@@ -56,7 +56,7 @@ func TestDecodeVersionCheck(t *testing.T) {
 	}{
 		{"enabled", versionCheck(dynamic, true), true, false},
 		{"disabled", versionCheck(dynamic, false), false, false},
-		{"short", versionCheck(dynamic, true)[:versionCheckSize-1], false, true},
+		{"short", versionCheck(dynamic, true)[:17], false, true},
 		{"long", append(versionCheck(dynamic, true), 0), false, true},
 		{"wrong opcode", append([]byte{0x2e}, versionCheck(dynamic, true)[1:]...), false, true},
 	}
