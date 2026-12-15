@@ -426,8 +426,9 @@ func serveMetrics(ctx context.Context, ln net.Listener, reg *botmetrics.Registry
 // spot registry and the travel map every bot of the process shares, and the
 // datapack for the caller to take what else it needs from (the panel's
 // catalog) and drop. With the navigation n the registry leaves out the
-// spots whose centre is in water (Nav.DrySpots, #275). supply is what the
-// travel map computes the items' supply with.
+// spots whose centre is in water but for the shore spots, farmed from their
+// dry ground (Nav.DrySpots, #275, #1276). supply is what the travel map
+// computes the items' supply with.
 func loadSpots(dir string, multiplier float64, supply botclient.SupplyConfig, n *botclient.Nav, log *slog.Logger) (*botclient.SpotRegistry, *botclient.TravelMap, *datapack.Datapack, error) {
 	dp, err := datapack.Load(dir)
 	if err != nil {
@@ -440,8 +441,8 @@ func loadSpots(dir string, multiplier float64, supply botclient.SupplyConfig, n 
 	if err := datapack.UnknownNames(dp.Problems); err != nil {
 		return nil, nil, nil, err
 	}
-	spots, wet := n.DrySpots(dp.Spots())
-	log.Info("farming spots", "spots", len(spots), "wet_dropped", wet, "makers", len(dp.Spawnlist.Makers))
+	spots, wet, shore := n.DrySpots(dp.Spots())
+	log.Info("farming spots", "spots", len(spots), "wet_dropped", wet, "shore_kept", shore, "makers", len(dp.Spawnlist.Makers))
 	travel := botclient.NewTravelMap(dp, supply)
 	log.Info("travel map", "gatekeepers", travel.Gatekeepers())
 	// Zero rows means the shadow rental and the exchange errands have no
