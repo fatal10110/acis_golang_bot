@@ -89,6 +89,10 @@ grade's median-priced shield), and the grade's median-priced necklace, two earri
 the complete set's skills count, enchants, dyes and passive skills do not. The median (the lower of
 an even count) skips both the grade's common items and its raid jewelry.
 
+Only a weapon a player can get counts (#1209): one a spawned merchant sells, a multisell list gives
+or a recipe makes. The datapack grades and prices monster weapons like players' ones (the D dagger
+"Nos Sword" has P. Atk 5), and they have none of these sources.
+
 ## PvP value
 
 The expected share of won fights over the mix (row `r`, share `s_r`). A **reference opponent**

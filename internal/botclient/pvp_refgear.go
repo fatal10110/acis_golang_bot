@@ -23,7 +23,8 @@ func expertiseGrade(level int) int32 {
 // refGear is the grade-typical loadout of a player of build gc at grade
 // (docs/pvp/model.md "Engage estimate"): the middle-priced complete armor
 // set of gc's armor type, the middle-priced weapon of gc's first weapon
-// type, with a one-handed weapon the set's shield where gc wears a shield
+// type among those a player can get (indexUnwielded), with a one-handed
+// weapon the set's shield where gc wears a shield
 // (else the grade's middle-priced shield), and the grade's middle-priced
 // necklace, two earrings and two rings. "Middle-priced" is the median by
 // reference price, the lower one of an even count, the template id
@@ -42,7 +43,7 @@ func (m *TravelMap) refGear(gc GearClass, grade int32) (items []datapack.Item, f
 		}
 		switch slotOf(g.part) {
 		case slotWeapon:
-			if len(gc.Weapons) > 0 && g.kind == gc.Weapons[0] {
+			if len(gc.Weapons) > 0 && g.kind == gc.Weapons[0] && !m.unwielded[id] {
 				weapons = append(weapons, id)
 			}
 		case slotShield:
@@ -83,6 +84,31 @@ func (m *TravelMap) refGear(gc GearClass, grade int32) (items []datapack.Item, f
 		}
 	}
 	return items, m.setFuncs(&w)
+}
+
+// indexUnwielded is the weapons of gear a player cannot get: not among sold
+// (spawnedSold) or crafted (indexCraftItems, whose recipe scrolls are no
+// weapons) and no multisell list's product. These are the monsters'
+// weapons, which the datapack grades and prices like players' ones, and a
+// few others without a source (#1209). Every multisell list counts, also
+// one the bot cannot open (TravelMap.multisells leaves out the
+// inventory-only and Mammon ones): a player can.
+func indexUnwielded(gear map[int32]gearItem, sold map[int32]bool, multisells []datapack.Multisell, crafted map[int32]bool) map[int32]bool {
+	given := make(map[int32]bool)
+	for _, ms := range multisells {
+		for _, row := range ms.Rows {
+			for _, p := range row.Products {
+				given[p.ItemID] = true
+			}
+		}
+	}
+	out := make(map[int32]bool)
+	for id, g := range gear {
+		if slotOf(g.part) == slotWeapon && !sold[id] && !crafted[id] && !given[id] {
+			out[id] = true
+		}
+	}
+	return out
 }
 
 // piecePrice is gear template id's reference price.
