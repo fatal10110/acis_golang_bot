@@ -534,7 +534,9 @@ func (b *Brain) walker() *walker {
 	w.breath = float64(s.SwimSpeed) * swimBreath.Seconds()
 	w.plan.Swim = w.breath
 	if w.purpose.follows() && w.nav != nil {
-		w.plan.Swim = b.followSwim(b.clock.Now())
+		// Never under one breath: the step checks of a swim leg need a swim
+		// limit above zero, and a bot already in water must swim ashore.
+		w.plan.Swim = max(w.breath, b.followSwim(b.clock.Now()))
 	}
 	w.plan.MaxSegment = w.purpose.segmentCap()
 	return w

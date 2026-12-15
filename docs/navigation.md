@@ -1101,7 +1101,9 @@ world units):
     attackable monster in sight that stands in water (`swimMonsters`), the rate of a fighter or a
     mage (`mysticClasses`). HP already lost therefore shortens it, and so does a monster. A human
     fighter at full HP gets 320 s, an elf mage 168 s, a bot at half HP only its half breath, and a
-    bot with no HP or max HP known yet (before its first StatusUpdate) the old 24 s. The planner
+    bot with no HP or max HP known yet (before its first StatusUpdate) the old 24 s. It is never under
+    that 24 s: a bot in water with no budget left still swims ashore (the step checks of a swim leg
+    need a limit above zero). The planner
     limits each wet stretch in units (swim speed x budget); the damage of a stretch persists past
     the breath's restart on a water exit, which the reserve covers, and the follower plans again
     every segment from its HP then. Every other walk, the straight-click check (`wetLine`) and the

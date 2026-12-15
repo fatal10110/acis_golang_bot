@@ -94,7 +94,7 @@ func (b *Brain) spotsFrom(here navPoint) bool {
 // dry landing in an abstract SCC that land takes and that it reaches first
 // (Planner.RouteToNearest, wet steps weighed at their swim cost), however
 // far it swims: a bot left in water drowns once its breath runs out, so a
-// landing past one breath's swim (walker plan.Swim) is still its way out,
+// landing past one breath's swim (walker.breath) is still its way out,
 // and a drowning ends in the death and restart flow (#809). The search
 // spends at most the walk's budget. A swim past one breath is logged once
 // per standing point (walker.swamFrom), at INFO. False without a swim speed
@@ -111,7 +111,7 @@ func (b *Brain) spotsFrom(here navPoint) bool {
 // another land runs. The caller ran walker().
 func (b *Brain) swimOut(from location.Location, want swimFor, land func(navPoint) bool) ([]location.Location, bool) {
 	w := &b.walk
-	if w.plan.Swim <= 0 {
+	if w.breath <= 0 {
 		return nil, false
 	}
 	fresh := w.plan.Avoid.Len() == 0
@@ -135,10 +135,10 @@ func (b *Brain) swimOut(from location.Location, want swimFor, land func(navPoint
 	if route == nil {
 		return nil, false
 	}
-	if swim := w.plan.LongestSwim(route); swim > w.plan.Swim && w.swamFrom != from {
+	if swim := w.plan.LongestSwim(route); swim > w.breath && w.swamFrom != from {
 		w.swamFrom = from
 		b.log.Info("swimming ashore past one breath", "from", logPoint(fromLoc(from)),
-			"landing", logPoint(fromLoc(route[len(route)-1])), "swim", int(swim), "breath", int(w.plan.Swim))
+			"landing", logPoint(fromLoc(route[len(route)-1])), "swim", int(swim), "breath", int(w.breath))
 	}
 	return route, true
 }

@@ -198,3 +198,26 @@ func TestFollowerSwimRegrows(t *testing.T) {
 		t.Errorf("healed: status %v, swims %v, want a swim", st, swimsRoute(b))
 	}
 }
+
+// TestHurtFollowerSwimsAshore checks that a follower in water whose breath is
+// spent and whose HP is under the reserve, so its swim budget is nothing,
+// keeps one breath's limit (never less) and swims to land, its segments
+// passing the walker's checks, instead of giving up or asking /unstuck:
+// staying in water is what drowns it.
+func TestHurtFollowerSwimsAshore(t *testing.T) {
+	n := testRiverNav(t)
+	b, _, _ := newNavBrain(t, n, Persona{}, riverPoint(218, 100))
+	b.world.Self.SwimSpeed = 50
+	b.world.Self.HP, b.world.Self.MaxHP = 40, 100
+	b.walk.wet.since, b.walk.wet.dry = t0.Add(-5*time.Minute), t0.Add(-5*time.Minute)
+	a, st := b.goTo(riverPoint(290, 100), 0, walkFollow, t0)
+	if got, want := b.walk.plan.Swim, b.walk.breath; got != want || want <= 0 {
+		t.Errorf("follow swim limit %.0f, want the one breath %.0f", got, want)
+	}
+	if st != walkWalking || a.kind != actMove || b.walk.escaping {
+		t.Errorf("status %v kind %v escaping %v (%s), want a move toward land", st, a.kind, b.walk.escaping, b.walk.reason)
+	}
+	if !b.walk.segmentOK(moveOrigin(a.payload), moveTarget(a.payload)) {
+		t.Error("the first segment fails the walker's checks")
+	}
+}

@@ -683,7 +683,7 @@ func (b *Brain) pickSpot(now time.Time) {
 		here, ok = b.ashore(here)
 		// Without a swim speed (its stats not in yet) no search ran: the
 		// pick looks again, the bot is not adrift.
-		b.spot.adrift = !ok && b.walk.plan.Swim > 0
+		b.spot.adrift = !ok && b.walk.breath > 0
 	}
 	if !ok {
 		b.claimSpot(nil, now, nil)
