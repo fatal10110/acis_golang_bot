@@ -20,7 +20,7 @@ func TestRefGearPlayerArmor(t *testing.T) {
 	for id := range m.gear {
 		sold[id] = true
 	}
-	for _, id := range []int32{refShield1, refShield2, refNeck2, refRing1, refRing2, refLight2Legs} {
+	for _, id := range []int32{refShield1, refShield2, refNeck2, refRing1, refRing2, refLight2Legs, refSword2} {
 		delete(sold, id)
 	}
 	npcs := map[int32]datapack.NPC{
