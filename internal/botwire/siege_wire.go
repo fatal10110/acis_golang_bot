@@ -1,7 +1,7 @@
 package botwire
 
 import (
-	"github.com/fatal10110/acis_golang/shared/opcode"
+	gameclient "github.com/fatal10110/acis_golang/shared/network/clientpackets"
 	"github.com/fatal10110/acis_golang/shared/wire"
 )
 
@@ -55,15 +55,11 @@ func decodeSiegeList(r *wire.Reader, defenders bool) (int32, []SiegeClan) {
 // dialog (network/siege.go requestSiegeAttackerList); the brain sends one
 // per bypassGap, at most nine per siege state change.
 func EncodeRequestSiegeAttackerList(castle int32) []byte {
-	w := wire.NewPacketWriter(opcode.GameClientRequestSiegeAttackerList)
-	w.WriteInt32(castle)
-	return w.Bytes()
+	return siegeListFrame(gameclient.OpcodeRequestSiegeAttackerList, castle)
 }
 
 // EncodeRequestSiegeDefenderList asks for the defending clans of castle id,
 // paced like EncodeRequestSiegeAttackerList.
 func EncodeRequestSiegeDefenderList(castle int32) []byte {
-	w := wire.NewPacketWriter(opcode.GameClientRequestSiegeDefenderList)
-	w.WriteInt32(castle)
-	return w.Bytes()
+	return siegeListFrame(gameclient.OpcodeRequestSiegeDefenderList, castle)
 }

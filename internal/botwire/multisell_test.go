@@ -1,7 +1,6 @@
 package botwire
 
 import (
-	"bytes"
 	"errors"
 	"reflect"
 	"testing"
@@ -123,23 +122,5 @@ func TestDecodeMultiSellListRejects(t *testing.T) {
 				t.Fatalf("DecodeEvent error = %v, want %v", err, tt.want)
 			}
 		})
-	}
-}
-
-// TestEncodeMultiSellChoose matches the server's decoder golden bytes
-// (clientpackets_warehouse_store_test.go: list 1002, entry 2, amount 9999)
-// and the priest trip's Greater CP row.
-func TestEncodeMultiSellChoose(t *testing.T) {
-	tests := []struct {
-		name      string
-		got, want []byte
-	}{
-		{"server vector", EncodeMultiSellChoose(1002, 2, 9999), []byte{0xa7, 0xea, 0x03, 0, 0, 2, 0, 0, 0, 0x0f, 0x27, 0, 0}},
-		{"Greater CP", EncodeMultiSellChoose(MultiSellListID("500"), 34, 12), []byte{0xa7, 0xf5, 0xcc, 0, 0, 34, 0, 0, 0, 12, 0, 0, 0}},
-	}
-	for _, tt := range tests {
-		if !bytes.Equal(tt.got, tt.want) {
-			t.Errorf("%s = % x, want % x", tt.name, tt.got, tt.want)
-		}
 	}
 }

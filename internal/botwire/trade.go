@@ -1,7 +1,7 @@
 package botwire
 
 import (
-	"github.com/fatal10110/acis_golang/shared/opcode"
+	gameclient "github.com/fatal10110/acis_golang/shared/network/clientpackets"
 	"github.com/fatal10110/acis_golang/shared/wire"
 )
 
@@ -119,40 +119,23 @@ func decodeTradeItemUpdate(r *wire.Reader) Event {
 
 // EncodeTradeRequest asks the player objectID to trade with the bot.
 func EncodeTradeRequest(objectID int32) []byte {
-	w := wire.NewPacketWriter(opcode.GameClientTradeRequest)
-	w.WriteInt32(objectID)
-	return w.Bytes()
+	return clientFrame(gameclient.EncodeTradeRequest, gameclient.TradeRequest{ObjectID: objectID})
 }
 
 // EncodeAnswerTradeRequest answers the pending trade request: 1 accepts, 0
 // declines.
 func EncodeAnswerTradeRequest(accept bool) []byte {
-	w := wire.NewPacketWriter(opcode.GameClientAnswerTradeRequest)
-	w.WriteInt32(boolInt32(accept))
-	return w.Bytes()
+	return clientFrame(gameclient.EncodeAnswerTradeRequest, gameclient.AnswerTradeRequest{Response: wire.BoolInt32(accept)})
 }
 
 // EncodeAddTradeItem adds count of the item objectID to the bot's offer.
 // The leading trade id is read and ignored by the server
 // (handleAddTradeItem); the bot sends 0.
 func EncodeAddTradeItem(objectID, count int32) []byte {
-	w := wire.NewPacketWriter(opcode.GameClientAddTradeItem)
-	w.WriteInt32(0)
-	w.WriteInt32(objectID)
-	w.WriteInt32(count)
-	return w.Bytes()
+	return clientFrame(gameclient.EncodeAddTradeItem, gameclient.AddTradeItem{ObjectID: objectID, Count: count})
 }
 
 // EncodeTradeDone confirms the trade (1) or cancels it (0).
 func EncodeTradeDone(confirm bool) []byte {
-	w := wire.NewPacketWriter(opcode.GameClientTradeDone)
-	w.WriteInt32(boolInt32(confirm))
-	return w.Bytes()
-}
-
-func boolInt32(b bool) int32 {
-	if b {
-		return 1
-	}
-	return 0
+	return clientFrame(gameclient.EncodeTradeDone, gameclient.TradeDone{Response: wire.BoolInt32(confirm)})
 }

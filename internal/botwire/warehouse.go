@@ -1,6 +1,11 @@
 package botwire
 
-import "github.com/fatal10110/acis_golang/shared/wire"
+import (
+	"fmt"
+
+	gameclient "github.com/fatal10110/acis_golang/shared/network/clientpackets"
+	"github.com/fatal10110/acis_golang/shared/wire"
+)
 
 // WarehouseItem is one row of a warehouse list: a carried item a deposit
 // may move, or an item the warehouse holds.
@@ -87,11 +92,15 @@ type WarehouseRow struct{ Object, Item, Count int32 }
 // and count, exactly 4+8*rows bytes after the opcode
 // (clientpackets/warehouse.go decodeExactItemRequestBatch).
 func EncodeWarehouseRequest(op byte, rows []WarehouseRow) []byte {
-	w := wire.NewPacketWriter(op)
-	w.WriteInt32(int32(len(rows)))
-	for _, r := range rows {
-		w.WriteInt32(r.Object)
-		w.WriteInt32(r.Count)
+	items := make([]gameclient.ItemRequest, len(rows))
+	for i, r := range rows {
+		items[i] = gameclient.ItemRequest{ObjectID: r.Object, Count: r.Count}
 	}
-	return w.Bytes()
+	switch op {
+	case gameclient.OpcodeSendWarehouseDeposit:
+		return clientFrame(gameclient.EncodeSendWarehouseDepositList, gameclient.SendWarehouseDepositList{Items: items})
+	case gameclient.OpcodeSendWarehouseWithdraw:
+		return clientFrame(gameclient.EncodeSendWarehouseWithdrawList, gameclient.SendWarehouseWithdrawList{Items: items})
+	}
+	panic(fmt.Sprintf("botwire: %#02x is not a warehouse request", op))
 }

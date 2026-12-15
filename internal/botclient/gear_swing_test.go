@@ -24,7 +24,7 @@ func TestBrainGearWaitsSwingAndCast(t *testing.T) {
 		{
 			name: "swing",
 			ev:   Attack{AttackerID: selfID, Hits: []AttackHit{{TargetID: npcID}}},
-			end:  swingTime(0),
+			end:  slowSwing,
 		},
 		{
 			name: "cast",

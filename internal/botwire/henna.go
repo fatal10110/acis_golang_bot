@@ -1,7 +1,7 @@
 package botwire
 
 import (
-	"github.com/fatal10110/acis_golang/shared/opcode"
+	gameclient "github.com/fatal10110/acis_golang/shared/network/clientpackets"
 	"github.com/fatal10110/acis_golang/shared/wire"
 )
 
@@ -76,15 +76,11 @@ func decodeHennaInfo(r *wire.Reader) Event {
 // EncodeRequestHennaEquip draws symbolID (clientpackets/henna.go: one
 // int32).
 func EncodeRequestHennaEquip(symbolID int32) []byte {
-	w := wire.NewPacketWriter(opcode.GameClientRequestHennaEquip)
-	w.WriteInt32(symbolID)
-	return w.Bytes()
+	return clientFrame(gameclient.EncodeRequestHennaEquip, gameclient.RequestHennaSymbol{SymbolID: symbolID})
 }
 
 // EncodeRequestHennaUnequip removes the worn symbolID
 // (clientpackets/henna.go: one int32).
 func EncodeRequestHennaUnequip(symbolID int32) []byte {
-	w := wire.NewPacketWriter(opcode.GameClientRequestHennaUnequip)
-	w.WriteInt32(symbolID)
-	return w.Bytes()
+	return clientFrame(gameclient.EncodeRequestHennaUnequip, gameclient.RequestHennaSymbol{SymbolID: symbolID})
 }

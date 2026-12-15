@@ -1,6 +1,7 @@
 package botwire
 
 import (
+	gameclient "github.com/fatal10110/acis_golang/shared/network/clientpackets"
 	"github.com/fatal10110/acis_golang/shared/opcode"
 	"github.com/fatal10110/acis_golang/shared/wire"
 )
@@ -120,9 +121,7 @@ func decodeRecipeShopMsg(r *wire.Reader) Event {
 // (DecodeStoreMessage). The server drops a title over 29 UTF-16 units
 // silently (privatestore.MaxMessageLength).
 func EncodeRequestRecipeShopMessageSet(title string) []byte {
-	w := wire.NewPacketWriter(opcode.GameClientRequestRecipeShopMessageSet)
-	w.WriteString(title)
-	return w.Bytes()
+	return storeMessageFrame(gameclient.OpcodeRequestRecipeShopMessageSet, title)
 }
 
 // EncodeRequestRecipeShopListSet lists the recipes the workshop crafts:
@@ -132,13 +131,11 @@ func EncodeRequestRecipeShopMessageSet(title string) []byte {
 // it has not loaded (network/privatestore_dispatch.go), so a caller lists
 // only recipe ids the server sent this session (epic #778).
 func EncodeRequestRecipeShopListSet(rows []WorkshopOffer) []byte {
-	w := wire.NewPacketWriter(opcode.GameClientRequestRecipeShopListSet)
-	w.WriteInt32(int32(len(rows)))
-	for _, r := range rows {
-		w.WriteInt32(r.RecipeID)
-		w.WriteInt32(r.Cost)
+	items := make([]gameclient.RecipeShopRow, len(rows))
+	for i, r := range rows {
+		items[i] = gameclient.RecipeShopRow{RecipeID: r.RecipeID, Cost: r.Cost}
 	}
-	return w.Bytes()
+	return clientFrame(gameclient.EncodeRequestRecipeShopListSet, gameclient.RequestRecipeShopListSet{Items: items})
 }
 
 // EncodeRequestRecipeShopManageQuit closes the workshop, or leaves its
@@ -150,10 +147,7 @@ func EncodeRequestRecipeShopManageQuit() []byte {
 // EncodeRequestRecipeShopMakeInfo asks a workshop's window for one of its
 // recipes: crafter id, recipe id (DecodeRequestRecipeShopMakeInfo).
 func EncodeRequestRecipeShopMakeInfo(crafter, recipe int32) []byte {
-	w := wire.NewPacketWriter(opcode.GameClientRequestRecipeShopMakeInfo)
-	w.WriteInt32(crafter)
-	w.WriteInt32(recipe)
-	return w.Bytes()
+	return clientFrame(gameclient.EncodeRequestRecipeShopMakeInfo, gameclient.RequestRecipeShopMakeInfo{CrafterID: crafter, RecipeID: recipe})
 }
 
 // EncodeRequestRecipeShopMakeItem orders one craft of recipe at the
@@ -164,9 +158,5 @@ func EncodeRequestRecipeShopMakeInfo(crafter, recipe int32) []byte {
 // caller spaces its orders by that window and treats a missing reply as
 // dropped.
 func EncodeRequestRecipeShopMakeItem(crafter, recipe int32) []byte {
-	w := wire.NewPacketWriter(opcode.GameClientRequestRecipeShopMakeItem)
-	w.WriteInt32(crafter)
-	w.WriteInt32(recipe)
-	w.WriteInt32(0)
-	return w.Bytes()
+	return clientFrame(gameclient.EncodeRequestRecipeShopMakeItem, gameclient.RequestRecipeShopMakeItem{CrafterID: crafter, RecipeID: recipe})
 }

@@ -1,7 +1,7 @@
 package botwire
 
 import (
-	"github.com/fatal10110/acis_golang/shared/opcode"
+	gameclient "github.com/fatal10110/acis_golang/shared/network/clientpackets"
 	"github.com/fatal10110/acis_golang/shared/wire"
 )
 
@@ -89,27 +89,20 @@ type SellRow struct{ Object, Item, Count int32 }
 // EncodeRequestBuyItem buys rows from buylist listID: list id, row count,
 // then per row item id and count (clientpackets/shop_trade.go).
 func EncodeRequestBuyItem(listID int32, rows []BuyRow) []byte {
-	w := wire.NewPacketWriter(opcode.GameClientRequestBuyItem)
-	w.WriteInt32(listID)
-	w.WriteInt32(int32(len(rows)))
-	for _, r := range rows {
-		w.WriteInt32(r.Item)
-		w.WriteInt32(r.Count)
+	items := make([]gameclient.BuyItemRequest, len(rows))
+	for i, r := range rows {
+		items[i] = gameclient.BuyItemRequest{ItemID: r.Item, Count: r.Count}
 	}
-	return w.Bytes()
+	return clientFrame(gameclient.EncodeRequestBuyItem, gameclient.RequestBuyItem{ListID: listID, Items: items})
 }
 
 // EncodeRequestSellItem sells rows to the targeted merchant: list id, row
 // count, then per row object id, item id and count
 // (clientpackets/shop_trade.go).
 func EncodeRequestSellItem(listID int32, rows []SellRow) []byte {
-	w := wire.NewPacketWriter(opcode.GameClientRequestSellItem)
-	w.WriteInt32(listID)
-	w.WriteInt32(int32(len(rows)))
-	for _, r := range rows {
-		w.WriteInt32(r.Object)
-		w.WriteInt32(r.Item)
-		w.WriteInt32(r.Count)
+	items := make([]gameclient.SellItemRequest, len(rows))
+	for i, r := range rows {
+		items[i] = gameclient.SellItemRequest{ObjectID: r.Object, ItemID: r.Item, Count: r.Count}
 	}
-	return w.Bytes()
+	return clientFrame(gameclient.EncodeRequestSellItem, gameclient.RequestSellItem{ListID: listID, Items: items})
 }
