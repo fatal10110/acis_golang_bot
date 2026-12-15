@@ -296,7 +296,7 @@ func (b *Brain) stepHeld(id, skill int32, now time.Time) bool {
 
 // swingHeld reports whether the guards hold the bot's swing at id at now.
 func (b *Brain) swingHeld(id int32, now time.Time) bool {
-	return b.damageHeld(id, swingTime(b.world.Self.PAtkSpd), now) ||
+	return b.damageHeld(id, b.world.swingLength(), now) ||
 		b.duelHeld(id, now) && !b.meleeInRange(id, now)
 }
 
@@ -388,7 +388,7 @@ func (b *Brain) guardDue(now time.Time) int32 {
 	case w == nil:
 		return 0
 	}
-	if id == g.intent && b.edgeHeld(0, w, swingTime(b.world.Self.PAtkSpd), now) {
+	if id == g.intent && b.edgeHeld(0, w, b.world.swingLength(), now) {
 		return id
 	}
 	if inFlight && b.world.Self.Casting(now) && b.edgeHeld(id, w, b.world.Self.castEnd.Sub(now), now) {
@@ -475,7 +475,7 @@ func (b *Brain) edgeCross(now time.Time) time.Time {
 	if !ok || w == nil || !w.Moving(now) {
 		return time.Time{}
 	}
-	swing, frame := swingTime(b.world.Self.PAtkSpd), time.Second/frameRate
+	swing, frame := b.world.swingLength(), time.Second/frameRate
 	end := w.move.end().Add(frame)
 	for t := now.Add(frame); !t.After(end); t = t.Add(frame) {
 		if b.edgeHeld(0, w, swing, t) {

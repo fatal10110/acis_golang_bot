@@ -4,6 +4,9 @@ import (
 	"time"
 
 	"github.com/fatal10110/acis_golang/shared/skill/formulas"
+
+	"github.com/fatal10110/acis_golang_bot/internal/charmodel"
+	"github.com/fatal10110/acis_golang_bot/internal/datapack"
 )
 
 // attackerWindow is how long a creature that hit the bot counts as its
@@ -76,7 +79,7 @@ func (w *World) applyAttack(e Attack, now time.Time) {
 		*m = stopAt(e.Pos)
 	}
 	if e.AttackerID == w.Self.ObjectID {
-		w.Self.swingEnd = now.Add(swingTime(w.Self.PAtkSpd))
+		w.Self.swingEnd = now.Add(w.swingLength())
 		return
 	}
 	for _, h := range e.Hits {
@@ -137,17 +140,67 @@ func (w *World) applySkillList(e SkillList) {
 	}
 }
 
-// swingTime is how long a melee swing at attack speed pAtkSpd lasts: the
-// finish of the server's one-hit swing, formulas.SwingTiming over
-// formulas.TimeBetweenAttacks (attack/controller.go), for every weapon. An
-// attack speed not known yet (no UserInfo) takes slowSwing, longer than any
-// usual swing.
-func swingTime(pAtkSpd int32) time.Duration {
+// swingKind is how the held weapon swings, which sets how long a swing
+// lasts (attack/controller.go DoAttack).
+type swingKind uint8
+
+const (
+	// swingSingle is every other weapon and none: its hits land together,
+	// halfway through (a pole's sweep too).
+	swingSingle swingKind = iota
+	// swingDual is dual swords and dual fists: two hits.
+	swingDual
+	// swingBow is one shot.
+	swingBow
+)
+
+// swingKindOf is how weapon template it swings.
+func swingKindOf(it datapack.Item) swingKind {
+	switch {
+	case charmodel.DualSwing([]datapack.Item{it}):
+		return swingDual
+	case it.Kind == "BOW":
+		return swingBow
+	}
+	return swingSingle
+}
+
+// swingTime is how long a swing of a weapon of kind at attack speed pAtkSpd
+// lasts, until the server stops counting the bot as attacking
+// (attack/controller.go DoAttack, formulas.SwingTiming over
+// formulas.TimeBetweenAttacks): both halves of the attack time for a single
+// hit, three of its quarters for a dual, the whole of it for a bow. No hit
+// lands later, so the guards take it for the landing too. A bow's reuse is
+// not part of it: the server moves, equips and picks up through the reuse
+// (finishBow), and only the next attack, which it re-runs itself, waits it
+// out. An attack speed not known yet (no UserInfo) takes slowSwing, longer
+// than any usual swing.
+func swingTime(pAtkSpd int32, kind swingKind) time.Duration {
 	if pAtkSpd <= 0 {
 		return slowSwing
 	}
-	_, finish := formulas.SwingTiming(formulas.TimeBetweenAttacks(int(pAtkSpd)), false)
-	return time.Duration(finish) * time.Millisecond
+	millis := formulas.TimeBetweenAttacks(int(pAtkSpd))
+	if kind != swingBow {
+		_, millis = formulas.SwingTiming(millis, kind == swingDual)
+	}
+	return time.Duration(millis) * time.Millisecond
+}
+
+// swingLength is swingTime of the bot's attack speed and of the weapon it
+// holds, a single hit's while nothing tells the weapon (World.heldSwing).
+func (w *World) swingLength() time.Duration {
+	kind := swingSingle
+	if w.heldSwing != nil {
+		kind = w.heldSwing()
+	}
+	return swingTime(w.Self.PAtkSpd, kind)
+}
+
+// heldSwing is how the weapon the bot holds swings: a single hit with no
+// weapon, no travel map or a template the map does not know.
+func (b *Brain) heldSwing() swingKind {
+	w, _ := b.wornWeapon()
+	return w.swing
 }
 
 // slowSwing is the swing of an unknown attack speed: 500000/200 ms.

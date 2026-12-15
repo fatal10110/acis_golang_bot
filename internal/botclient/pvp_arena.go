@@ -348,7 +348,7 @@ func (b *Brain) arenaTeleported(now time.Time, gk bool) {
 // arenaLeave is the arena-edge leave (docs/pvp/guards.md "Arena edge"): an
 // Esc for its damage cast while the server still honours it (else the cast
 // lands first), a stop move that keeps arenaEdge inside (disengage,
-// moveOK), one attack interval after it, then the walk back out toward
+// moveOK), one swing's length after it (World.swingLength), then the walk back out toward
 // where the trip set out once Ultimate Defense ends (immobile); outside
 // the arena the trip ends and the spot rule picks again.
 func (b *Brain) arenaLeave(now time.Time) (Action, bool) {
@@ -363,7 +363,7 @@ func (b *Brain) arenaLeave(now time.Time) (Action, bool) {
 		t.stopAt = now
 		return b.disengage(now), true
 	}
-	if now.Sub(t.stopAt) < swingTime(s.PAtkSpd) {
+	if now.Sub(t.stopAt) < b.world.swingLength() {
 		return Action{}, true
 	}
 	if b.arenaAt(s.Position(now)).Arena == 0 {

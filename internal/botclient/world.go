@@ -68,6 +68,9 @@ type World struct {
 	Servitor *Servitor
 	// meter is the session's count (meter.go).
 	meter sessionMeter
+	// heldSwing, when set, tells how the weapon the bot holds swings
+	// (NewBrain): the World knows no weapon templates.
+	heldSwing func() swingKind
 }
 
 // Symbols are the bot's dye symbols as the last HennaInfo told them: the
