@@ -2,7 +2,7 @@ package botwire
 
 import (
 	gameclient "github.com/fatal10110/acis_golang/shared/network/clientpackets"
-	"github.com/fatal10110/acis_golang/shared/wire"
+	gameserver "github.com/fatal10110/acis_golang/shared/network/serverpackets"
 )
 
 // GroundItem is an item lying on the ground.
@@ -35,33 +35,16 @@ func (DropItem) IsEvent() {}
 
 func (GetItem) IsEvent() {}
 
-// readGroundItem reads the ground item rows of SpawnItem and DropItem:
-// object id, template id, position, stackable flag and count.
-func readGroundItem(r *wire.Reader) GroundItem {
-	return GroundItem{ObjectID: r.ReadInt32(), TemplateID: r.ReadInt32(), Pos: readPoint(r), Stackable: r.ReadInt32() != 0, Count: r.ReadInt32()}
+func spawnItemEvent(p gameserver.SpawnItem) Event {
+	return SpawnItem{Item: GroundItem{ObjectID: p.ObjectID, TemplateID: p.ItemID, Pos: point(p.At), Stackable: p.Stackable, Count: p.Count}}
 }
 
-// decodeSpawnItem: the ground item, then a constant 0
-// (serverpackets/grounditems.go FrameSpawnItem).
-func decodeSpawnItem(r *wire.Reader) Event {
-	e := SpawnItem{Item: readGroundItem(r)}
-	r.ReadInt32()
-	return e
+func dropItemEvent(p gameserver.DropItem) Event {
+	return DropItem{DropperID: p.DropperID, Item: GroundItem{ObjectID: p.ObjectID, TemplateID: p.ItemID, Pos: point(p.At), Stackable: p.Stackable, Count: p.Count}}
 }
 
-// decodeDropItem: the dropper, the ground item, then a constant 1
-// (serverpackets/grounditems.go FrameDropItem).
-func decodeDropItem(r *wire.Reader) Event {
-	e := DropItem{DropperID: r.ReadInt32()}
-	e.Item = readGroundItem(r)
-	r.ReadInt32()
-	return e
-}
-
-// decodeGetItem: picker, ground item, position
-// (serverpackets/grounditems.go FrameGetItem).
-func decodeGetItem(r *wire.Reader) Event {
-	return GetItem{PickerID: r.ReadInt32(), ObjectID: r.ReadInt32(), Pos: readPoint(r)}
+func getItemEvent(p gameserver.GetItem) Event {
+	return GetItem{PickerID: p.PickerID, ObjectID: p.ObjectID, Pos: point(p.At)}
 }
 
 // EncodeRequestDropItem drops count of carried item objectID at p, which

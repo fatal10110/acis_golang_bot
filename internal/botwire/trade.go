@@ -2,6 +2,7 @@ package botwire
 
 import (
 	gameclient "github.com/fatal10110/acis_golang/shared/network/clientpackets"
+	gameserver "github.com/fatal10110/acis_golang/shared/network/serverpackets"
 	"github.com/fatal10110/acis_golang/shared/wire"
 )
 
@@ -71,50 +72,39 @@ func (TradePressOtherOk) IsEvent() {}
 
 func (SendTradeDone) IsEvent() {}
 
-// readTradeItem reads a trade item row: category, object id, template id,
-// count, subcategory, custom type 1, body slot, enchant, custom type 2 and
-// a zero (writeTradeItem).
-func readTradeItem(r *wire.Reader) TradeItem {
-	it := TradeItem{
-		Category: r.ReadUint16(), ObjectID: r.ReadInt32(), TemplateID: r.ReadInt32(),
-		Count: r.ReadInt32(), SubCategory: r.ReadUint16(), CustomType1: r.ReadUint16(),
-		BodySlot: r.ReadInt32(), Enchant: r.ReadUint16(), CustomType2: r.ReadUint16(),
+func sendTradeRequestEvent(p gameserver.SendTradeRequest) Event {
+	return SendTradeRequest{SenderID: p.SenderID}
+}
+
+func tradeStartEvent(p gameserver.TradeStart) Event {
+	return TradeStart{PartnerID: p.PartnerID, Items: rowsOrNil(p.Items, tradeItemOf)}
+}
+
+func tradeOwnAddEvent(p gameserver.TradeOwnAdd) Event {
+	return TradeOwnAdd{Item: tradeItemOf(p.Item)}
+}
+
+func tradeOtherAddEvent(p gameserver.TradeOtherAdd) Event {
+	return TradeOtherAdd{Item: tradeItemOf(p.Item)}
+}
+
+func tradeItemUpdateEvent(p gameserver.TradeItemUpdate) Event {
+	return TradeItemUpdate{Items: rowsOrNil(p.Changes, func(c gameserver.TradeChange) TradeAvail {
+		return TradeAvail{Mode: c.Mode, Item: tradeItemOf(c.Item)}
+	})}
+}
+
+func sendTradeDoneEvent(p gameserver.SendTradeDone) Event {
+	return SendTradeDone{Success: p.Success}
+}
+
+func tradeItemOf(it gameserver.TradeItem) TradeItem {
+	return TradeItem{
+		ObjectID: it.ObjectID, TemplateID: it.ItemID, Count: it.Count,
+		Category: it.Category, SubCategory: it.SubCategory,
+		CustomType1: it.CustomType1, CustomType2: it.CustomType2,
+		BodySlot: it.BodyPart, Enchant: it.Enchant,
 	}
-	r.Skip(2)
-	return it
-}
-
-// decodeTradeStart: partner id, row count as uint16, then the rows. The
-// count comes off the wire, so the loop ends at the first short read.
-func decodeTradeStart(r *wire.Reader) Event {
-	e := TradeStart{PartnerID: r.ReadInt32()}
-	for n := r.ReadUint16(); n > 0 && r.Err() == nil; n-- {
-		e.Items = append(e.Items, readTradeItem(r))
-	}
-	return e
-}
-
-// decodeTradeOwnAdd and decodeTradeOtherAdd: a row count, always 1
-// (frameTradeAdd), then the row.
-func decodeTradeOwnAdd(r *wire.Reader) Event {
-	r.Skip(2)
-	return TradeOwnAdd{Item: readTradeItem(r)}
-}
-
-func decodeTradeOtherAdd(r *wire.Reader) Event {
-	r.Skip(2)
-	return TradeOtherAdd{Item: readTradeItem(r)}
-}
-
-// decodeTradeItemUpdate: row count as uint16, then per row its mode as
-// uint16 and the row (FrameTradeUpdate, writeTradeItemUpdate). The loop
-// ends at the first short read.
-func decodeTradeItemUpdate(r *wire.Reader) Event {
-	var e TradeItemUpdate
-	for n := r.ReadUint16(); n > 0 && r.Err() == nil; n-- {
-		e.Items = append(e.Items, TradeAvail{Mode: r.ReadUint16(), Item: readTradeItem(r)})
-	}
-	return e
 }
 
 // EncodeTradeRequest asks the player objectID to trade with the bot.

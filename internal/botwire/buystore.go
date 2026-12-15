@@ -2,17 +2,9 @@ package botwire
 
 import (
 	gameclient "github.com/fatal10110/acis_golang/shared/network/clientpackets"
+	gameserver "github.com/fatal10110/acis_golang/shared/network/serverpackets"
 	"github.com/fatal10110/acis_golang/shared/opcode"
 	"github.com/fatal10110/acis_golang/shared/wire"
-)
-
-// buyRowSize is the wire size of a buy store row (writeStoreBuyRow); a
-// listed row adds the price and the reference price, an offered row the
-// seller's object id before it and the price and the wanted count after.
-const (
-	buyRowSize        = 4 + 2 + 4 + 4 + 2 + 4 + 2
-	buyListedRowSize  = buyRowSize + 4 + 4
-	buyOfferedRowSize = 4 + buyRowSize + 4 + 4
 )
 
 // BuyStoreItem is one row of a private buy store window.
@@ -69,71 +61,38 @@ func (PrivateStoreListBuy) IsEvent() {}
 
 func (PrivateStoreMsgBuy) IsEvent() {}
 
-// readBuyRow reads a buy store row: item id, enchant, count, reference
-// price, a zero, body slot and type2 (serverpackets/privatestore.go
-// writeStoreBuyRow).
-func readBuyRow(r *wire.Reader, it *BuyStoreItem) {
-	it.TemplateID, it.Enchant = r.ReadInt32(), r.ReadUint16()
-	it.Count, it.ReferencePrice = r.ReadInt32(), r.ReadInt32()
-	r.Skip(2)
-	it.BodySlot, it.Type2 = r.ReadInt32(), r.ReadUint16()
-}
-
-// readBuyRows reads an int32 row count and the rows, each read by row
-// with size bytes on the wire. The loop ends at the first short read.
-func readBuyRows(r *wire.Reader, size int, row func(*wire.Reader) BuyStoreItem) []BuyStoreItem {
-	n := int(r.ReadInt32())
-	items := make([]BuyStoreItem, 0, capFor(r, n, size))
-	for ; n > 0 && r.Err() == nil; n-- {
-		items = append(items, row(r))
+func privateStoreManageListBuyEvent(p gameserver.PrivateStoreManageListBuy) Event {
+	return PrivateStoreManageListBuy{
+		OwnerID: p.OwnerID, Adena: p.Adena,
+		Candidates: rowsOf(p.Candidates, buyCandidateOf), Listed: rowsOf(p.Listed, buyListingOf),
 	}
-	return items
 }
 
-func readBuyCandidate(r *wire.Reader) BuyStoreItem {
-	var it BuyStoreItem
-	readBuyRow(r, &it)
+func privateStoreListBuyEvent(p gameserver.PrivateStoreListBuy) Event {
+	return PrivateStoreListBuy{OwnerID: p.OwnerID, SellerAdena: p.SellerAdena, Items: rowsOf(p.Offers, buyOfferOf)}
+}
+
+func privateStoreMsgBuyEvent(p gameserver.PrivateStoreMsgBuy) Event {
+	return PrivateStoreMsgBuy{OwnerID: p.OwnerID, Title: p.Title}
+}
+
+func buyCandidateOf(it gameserver.StoreBuyItem) BuyStoreItem {
+	return BuyStoreItem{
+		TemplateID: it.ItemID, Enchant: it.Enchant, Count: it.Count,
+		ReferencePrice: it.ReferencePrice, BodySlot: it.BodyPart, Type2: it.SubCategory,
+	}
+}
+
+func buyListingOf(l gameserver.StoreBuyListing) BuyStoreItem {
+	it := buyCandidateOf(l.StoreBuyItem)
+	it.Price = l.Price
 	return it
 }
 
-// readBuyListed reads a listed row: the row, its price and the template's
-// reference price again.
-func readBuyListed(r *wire.Reader) BuyStoreItem {
-	var it BuyStoreItem
-	readBuyRow(r, &it)
-	it.Price, it.ReferencePrice = r.ReadInt32(), r.ReadInt32()
+func buyOfferOf(o gameserver.StoreBuyOffer) BuyStoreItem {
+	it := buyCandidateOf(o.StoreBuyItem)
+	it.ObjectID, it.Price, it.Wanted = o.ObjectID, o.Price, o.Wanted
 	return it
-}
-
-// readBuyOffered reads an offered row: the seller's object id, the row,
-// its price and the units still wanted.
-func readBuyOffered(r *wire.Reader) BuyStoreItem {
-	it := BuyStoreItem{ObjectID: r.ReadInt32()}
-	readBuyRow(r, &it)
-	it.Price, it.Wanted = r.ReadInt32(), r.ReadInt32()
-	return it
-}
-
-// decodePrivateStoreManageListBuy: owner id, adena, the candidates, then
-// the listed rows (FramePrivateStoreManageListBuy).
-func decodePrivateStoreManageListBuy(r *wire.Reader) Event {
-	l := PrivateStoreManageListBuy{OwnerID: r.ReadInt32(), Adena: r.ReadInt32()}
-	l.Candidates = readBuyRows(r, buyRowSize, readBuyCandidate)
-	l.Listed = readBuyRows(r, buyListedRowSize, readBuyListed)
-	return l
-}
-
-// decodePrivateStoreListBuy: owner id, the seller's adena, then the
-// offered rows (FramePrivateStoreListBuy).
-func decodePrivateStoreListBuy(r *wire.Reader) Event {
-	l := PrivateStoreListBuy{OwnerID: r.ReadInt32(), SellerAdena: r.ReadInt32()}
-	l.Items = readBuyRows(r, buyOfferedRowSize, readBuyOffered)
-	return l
-}
-
-// decodePrivateStoreMsgBuy: owner id, title (frameStoreMessage).
-func decodePrivateStoreMsgBuy(r *wire.Reader) Event {
-	return PrivateStoreMsgBuy{OwnerID: r.ReadInt32(), Title: r.ReadString()}
 }
 
 // BuyListRow is one row of a buy list: the item template the store buys,

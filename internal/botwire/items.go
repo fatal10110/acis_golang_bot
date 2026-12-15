@@ -2,6 +2,7 @@ package botwire
 
 import (
 	gameclient "github.com/fatal10110/acis_golang/shared/network/clientpackets"
+	gameserver "github.com/fatal10110/acis_golang/shared/network/serverpackets"
 	"github.com/fatal10110/acis_golang/shared/opcode"
 	"github.com/fatal10110/acis_golang/shared/wire"
 )
@@ -70,42 +71,28 @@ func (InventoryUpdate) IsEvent() {}
 
 func (ExAutoSoulShot) IsEvent() {}
 
-// readItem reads an item row: category, object id, template id, count,
-// subcategory, custom type 1, equipped, body slot, enchant, custom type 2,
-// augmentation, mana (writeItemList and writeInventoryUpdate).
-func readItem(r *wire.Reader) Item {
+func itemListEvent(p gameserver.ItemList) Event {
+	return ItemList{ShowWindow: p.ShowWindow, Items: rowsOrNil(p.Items, itemOf)}
+}
+
+func inventoryUpdateEvent(p gameserver.InventoryUpdate) Event {
+	return InventoryUpdate{Changes: rowsOrNil(p.Changes, func(c gameserver.ItemChange) ItemChange {
+		return ItemChange{State: ItemState(c.State), Item: itemOf(c.ItemRow)}
+	})}
+}
+
+func exAutoSoulShotEvent(p gameserver.ExAutoSoulShot) Event {
+	return ExAutoSoulShot{TemplateID: p.ItemID, Enabled: p.Enabled}
+}
+
+func itemOf(row gameserver.ItemRow) Item {
 	return Item{
-		Category: r.ReadUint16(), ObjectID: r.ReadInt32(), TemplateID: r.ReadInt32(),
-		Count: r.ReadInt32(), SubCategory: r.ReadUint16(), CustomType1: r.ReadUint16(),
-		Equipped: r.ReadUint16() != 0, BodySlot: r.ReadInt32(), Enchant: r.ReadUint16(),
-		CustomType2: r.ReadUint16(), Augmentation: r.ReadInt32(), ManaLeft: r.ReadInt32(),
+		ObjectID: row.ObjectID, TemplateID: row.ItemID, Count: row.Count,
+		Category: row.Category, SubCategory: row.SubCategory,
+		CustomType1: row.CustomType1, CustomType2: row.CustomType2,
+		Equipped: row.Equipped, BodySlot: row.BodyPart, Enchant: row.Enchant,
+		Augmentation: row.Augmentation, ManaLeft: row.ManaLeft,
 	}
-}
-
-// decodeItemList: show-window flag and item count as uint16, then the
-// rows. The count comes off the wire, so the loop ends at the first short
-// read.
-func decodeItemList(r *wire.Reader) Event {
-	e := ItemList{ShowWindow: r.ReadUint16() != 0}
-	for n := r.ReadUint16(); n > 0 && r.Err() == nil; n-- {
-		e.Items = append(e.Items, readItem(r))
-	}
-	return e
-}
-
-// decodeInventoryUpdate: entry count as uint16, then per entry its state
-// as uint16 and the item row. The loop ends at the first short read.
-func decodeInventoryUpdate(r *wire.Reader) Event {
-	var e InventoryUpdate
-	for n := r.ReadUint16(); n > 0 && r.Err() == nil; n-- {
-		e.Changes = append(e.Changes, ItemChange{State: ItemState(r.ReadUint16()), Item: readItem(r)})
-	}
-	return e
-}
-
-// decodeExAutoSoulShot: template id, enabled as int32.
-func decodeExAutoSoulShot(r *wire.Reader) Event {
-	return ExAutoSoulShot{TemplateID: r.ReadInt32(), Enabled: r.ReadInt32() != 0}
 }
 
 // EncodeUseItem uses the carried item objectID with ctrl released.
