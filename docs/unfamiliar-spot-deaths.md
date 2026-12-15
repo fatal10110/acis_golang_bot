@@ -177,6 +177,7 @@ changes them.
   their damage to their master's (`charmodel.FightInput.Minions`), apart from the neighbors. A death
   to one of them is still `npc_of_spot` false, as in the three runs above, so that the number FE3a
   is accepted on counts the same deaths in the run after as in `2f59cfe`. Its minions column is
-  where #1234 shows: the run after is compared on it with 93 (62 and 46 in the runs before).
+  where #1234 shows, per farming hour, as the other columns are: 0.11 an hour in `2f59cfe` (93 of
+  its 1,353 deaths, which are 1.57 an hour), 0.07 and 0.76 an hour at used and under-used spots.
 - 6,267 of the 6,373 spots with aggressive monsters have an aggressive neighbor maker: size the
   weight before refusing spots, as #1110 already asks.
