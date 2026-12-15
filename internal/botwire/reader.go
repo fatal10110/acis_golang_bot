@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 
+	"github.com/fatal10110/acis_golang/shared/model/location"
 	gameserver "github.com/fatal10110/acis_golang/shared/network/serverpackets"
 	"github.com/fatal10110/acis_golang/shared/opcode"
 	"github.com/fatal10110/acis_golang/shared/wire"
@@ -13,11 +14,59 @@ import (
 var ErrTrailingBytes = errors.New("trailing bytes")
 
 // sharedDecoders holds the decoders built on the shared module's, which take
-// the whole payload and check it themselves.
+// the whole payload and check it themselves: a short payload, bytes after the
+// packet and a fixed field or flag the server does not write are errors.
 var sharedDecoders = [256]func(raw []byte) (Event, error){
 	opcode.GameServerServerClose:  bare(ServerClose{}, gameserver.DecodeServerClose),
 	opcode.GameServerLeaveWorld:   bare(LeaveWorld{}, gameserver.DecodeLeaveWorld),
 	opcode.GameServerActionFailed: bare(ActionFailed{}, gameserver.DecodeActionFailed),
+
+	opcode.GameServerMoveToLocation:     fromShared(gameserver.DecodeMoveToLocation, moveToLocationEvent),
+	opcode.GameServerDeleteObject:       fromShared(gameserver.DecodeDeleteObject, deleteObjectEvent),
+	opcode.GameServerTeleportToLocation: fromShared(gameserver.DecodeTeleportToLocation, teleportToLocationEvent),
+	opcode.GameServerStopMove:           fromShared(gameserver.DecodeStopMove, stopMoveEvent),
+	opcode.GameServerValidateLocation:   fromShared(gameserver.DecodeValidateLocation, validateLocationEvent),
+	opcode.GameServerMoveToPawn:         fromShared(gameserver.DecodeMoveToPawn, moveToPawnEvent),
+	opcode.GameServerChangeWaitType:     fromShared(gameserver.DecodeChangeWaitType, changeWaitTypeEvent),
+
+	opcode.GameServerUserInfo:         fromShared(gameserver.DecodeUserInfo, userInfoEvent),
+	opcode.GameServerCharInfo:         fromShared(gameserver.DecodeCharInfo, charInfoEvent),
+	opcode.GameServerNPCInfo:          fromShared(gameserver.DecodeNPCInfo, npcInfoEvent),
+	opcode.GameServerStatusUpdate:     fromShared(gameserver.DecodeStatusUpdate, statusUpdateEvent),
+	opcode.GameServerDie:              fromShared(gameserver.DecodeDie, dieEvent),
+	opcode.GameServerRevive:           fromShared(gameserver.DecodeRevive, reviveEvent),
+	opcode.GameServerMyTargetSelected: fromShared(gameserver.DecodeMyTargetSelected, myTargetSelectedEvent),
+	opcode.GameServerTargetUnselected: fromShared(gameserver.DecodeTargetUnselected, targetUnselectedEvent),
+	opcode.GameServerSystemMessage:    fromShared(gameserver.DecodeSystemMessage, systemMessageEvent),
+	opcode.GameServerCreatureSay:      fromShared(gameserver.DecodeCreatureSay, creatureSayEvent),
+	opcode.GameServerConfirmDlg:       fromShared(gameserver.DecodeConfirmDlg, confirmDlgEvent),
+	opcode.GameServerDoorInfo:         fromShared(gameserver.DecodeDoorInfo, doorInfoEvent),
+	opcode.GameServerDoorStatusUpdate: fromShared(gameserver.DecodeDoorStatusUpdate, doorStatusUpdateEvent),
+
+	opcode.GameServerAutoAttackStart:      fromShared(gameserver.DecodeAutoAttackStart, autoAttackStartEvent),
+	opcode.GameServerAutoAttackStop:       fromShared(gameserver.DecodeAutoAttackStop, autoAttackStopEvent),
+	opcode.GameServerAttack:               decodeSharedAttack,
+	opcode.GameServerMagicSkillUse:        fromShared(gameserver.DecodeMagicSkillUse, magicSkillUseEvent),
+	opcode.GameServerMagicSkillLaunched:   fromShared(gameserver.DecodeMagicSkillLaunched, magicSkillLaunchedEvent),
+	opcode.GameServerMagicSkillCanceled:   fromShared(gameserver.DecodeMagicSkillCanceled, magicSkillCanceledEvent),
+	opcode.GameServerSkillList:            fromShared(gameserver.DecodeSkillList, skillListEvent),
+	opcode.GameServerSkillCoolTime:        fromShared(gameserver.DecodeSkillCoolTime, skillCoolTimeEvent),
+	opcode.GameServerRelationChanged:      fromShared(gameserver.DecodeRelationChanged, relationChangedEvent),
+	opcode.GameServerAbnormalStatusUpdate: fromShared(gameserver.DecodeAbnormalStatusUpdate, abnormalStatusUpdateEvent),
+	opcode.GameServerEtcStatusUpdate:      fromShared(gameserver.DecodeEtcStatusUpdate, etcStatusUpdateEvent),
+}
+
+// fromShared is the decoder of a packet the shared module reads: decode takes
+// the whole payload and refuses one the server does not write, event makes
+// the brain's event of the packet.
+func fromShared[P any](decode func([]byte) (P, error), event func(P) Event) func([]byte) (Event, error) {
+	return func(raw []byte) (Event, error) {
+		p, err := decode(raw)
+		if err != nil {
+			return nil, err
+		}
+		return event(p), nil
+	}
 }
 
 // bare is the decoder of a packet that is its opcode alone, which decode
@@ -37,45 +86,12 @@ func bare(ev Event, decode func([]byte) error) func([]byte) (Event, error) {
 // other one. A decoder copies every field out of the frame and leaves error
 // checks to DecodeEvent.
 var eventDecoders = [256]func(*wire.Reader) Event{
-	opcode.GameServerMoveToLocation:     decodeMoveToLocation,
-	opcode.GameServerDeleteObject:       decodeDeleteObject,
-	opcode.GameServerTeleportToLocation: decodeTeleportToLocation,
-	opcode.GameServerStopMove:           decodeStopMove,
-	opcode.GameServerValidateLocation:   decodeValidateLocation,
-
-	opcode.GameServerUserInfo:         decodeUserInfoEvent,
-	opcode.GameServerStatusUpdate:     decodeStatusUpdate,
-	opcode.GameServerCharInfo:         decodeCharInfo,
-	opcode.GameServerNPCInfo:          decodeNPCInfo,
-	opcode.GameServerMoveToPawn:       decodeMoveToPawn,
-	opcode.GameServerDie:              decodeDie,
-	opcode.GameServerRevive:           func(r *wire.Reader) Event { return Revive{ObjectID: r.ReadInt32()} },
-	opcode.GameServerMyTargetSelected: decodeMyTargetSelected,
-	opcode.GameServerTargetUnselected: decodeTargetUnselected,
-	opcode.GameServerSystemMessage:    decodeSystemMessage,
-	opcode.GameServerCreatureSay:      decodeCreatureSay,
-	opcode.GameServerChangeWaitType:   decodeChangeWaitType,
-	opcode.GameServerAutoAttackStart:  func(r *wire.Reader) Event { return AutoAttackStart{ObjectID: r.ReadInt32()} },
-	opcode.GameServerAutoAttackStop:   func(r *wire.Reader) Event { return AutoAttackStop{ObjectID: r.ReadInt32()} },
-	opcode.GameServerDoorInfo:         decodeDoorInfo,
-	opcode.GameServerDoorStatusUpdate: decodeDoorStatusUpdate,
-
-	opcode.GameServerAttack:                    decodeAttack,
-	opcode.GameServerMagicSkillUse:             decodeMagicSkillUse,
-	opcode.GameServerMagicSkillLaunched:        decodeMagicSkillLaunched,
-	opcode.GameServerMagicSkillCanceled:        func(r *wire.Reader) Event { return MagicSkillCanceled{CasterID: r.ReadInt32()} },
-	opcode.GameServerSkillList:                 decodeSkillList,
-	opcode.GameServerSkillCoolTime:             decodeSkillCoolTime,
-	opcode.GameServerRelationChanged:           decodeRelationChanged,
 	opcode.GameServerSiegeAttackerList:         decodeSiegeAttackerList,
 	opcode.GameServerSiegeDefenderList:         decodeSiegeDefenderList,
-	opcode.GameServerAbnormalStatusUpdate:      decodeAbnormalStatusUpdate,
-	opcode.GameServerEtcStatusUpdate:           decodeEtcStatusUpdate,
 	opcode.GameServerPartySpelled:              decodePartySpelled,
 	opcode.GameServerAskJoinParty:              decodeAskJoinParty,
 	opcode.GameServerPartyMatchList:            decodePartyMatchList,
 	opcode.GameServerPartyMatchDetail:          decodePartyMatchDetail,
-	opcode.GameServerConfirmDlg:                decodeConfirmDlg,
 	opcode.GameServerJoinParty:                 func(r *wire.Reader) Event { return JoinParty{Response: r.ReadInt32()} },
 	opcode.GameServerPartySmallWindowAll:       decodePartySmallWindowAll,
 	opcode.GameServerPartySmallWindowAdd:       decodePartySmallWindowAdd,
@@ -210,36 +226,11 @@ func opcodeName(raw []byte) string {
 	return fmt.Sprintf("%#02x:%#04x", raw[0], sub)
 }
 
+// point is a shared packet's location as the events carry it.
+func point(l location.Location) Point {
+	return Point{X: int32(l.X), Y: int32(l.Y), Z: int32(l.Z)}
+}
+
 func readPoint(r *wire.Reader) Point {
 	return Point{X: r.ReadInt32(), Y: r.ReadInt32(), Z: r.ReadInt32()}
-}
-
-// decodeMoveToLocation: object id, destination, origin
-// (serverpackets/movetolocation.go).
-func decodeMoveToLocation(r *wire.Reader) Event {
-	return MoveToLocation{ObjectID: r.ReadInt32(), Dest: readPoint(r), Origin: readPoint(r)}
-}
-
-// decodeStopMove: object id, position, heading
-// (serverpackets/movement_control.go).
-func decodeStopMove(r *wire.Reader) Event {
-	return StopMove{ObjectID: r.ReadInt32(), Pos: readPoint(r), Heading: r.ReadInt32()}
-}
-
-// decodeValidateLocation has StopMove's layout
-// (serverpackets/movement_control.go).
-func decodeValidateLocation(r *wire.Reader) Event {
-	return ValidateLocation{ObjectID: r.ReadInt32(), Pos: readPoint(r), Heading: r.ReadInt32()}
-}
-
-// decodeTeleportToLocation: object id, position, fast flag as int32
-// (serverpackets/teleporttolocation.go).
-func decodeTeleportToLocation(r *wire.Reader) Event {
-	return TeleportToLocation{ObjectID: r.ReadInt32(), Pos: readPoint(r), Fast: r.ReadInt32() != 0}
-}
-
-// decodeDeleteObject: object id, then 0 for a seated character and 1
-// otherwise (serverpackets/deleteobject.go).
-func decodeDeleteObject(r *wire.Reader) Event {
-	return DeleteObject{ObjectID: r.ReadInt32(), Seated: r.ReadInt32() == 0}
 }

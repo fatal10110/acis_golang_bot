@@ -75,22 +75,3 @@ func TestDecodeVersionCheck(t *testing.T) {
 		})
 	}
 }
-
-// userInfo is a whole UserInfo of bot7 at x, y, z, heading, with object id
-// objectID (userinfo.go): EnterGame decodes it whole.
-func userInfo(x, y, z, heading, objectID int32) []byte {
-	u := testUserInfo
-	u.Pos, u.Heading, u.ObjectID = Point{X: x, Y: y, Z: z}, heading, objectID
-	return userInfoPacket(u, 120, 80, 1.3)
-}
-
-func TestDecodeUserInfo(t *testing.T) {
-	got, err := DecodeUserInfo(userInfo(-71000, 258000, -3100, 49152, 0x10000001))
-	want := Self{ObjectID: 0x10000001, X: -71000, Y: 258000, Z: -3100, Heading: 49152}
-	if err != nil || got.ObjectID != want.ObjectID || got.X != want.X || got.Y != want.Y || got.Z != want.Z || got.Heading != want.Heading {
-		t.Fatalf("UserInfo = %+v, %v; want %+v", got, err, want)
-	}
-	if _, err := DecodeUserInfo(packet(0x04, 1, 2, 3, 4)); err == nil {
-		t.Fatal("short UserInfo decoded without error")
-	}
-}

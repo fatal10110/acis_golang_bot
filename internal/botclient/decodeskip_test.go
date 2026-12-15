@@ -36,7 +36,7 @@ func TestReadEventsSkipsMalformedFrame(t *testing.T) {
 		then    Event // queued after the skip; nil: the next frame's event
 	}{
 		{"short frame", packet(opcode.GameServerStopMove, seed), decodeSkipped{key: opcodeKey{op: opcode.GameServerStopMove}, length: 5}, wire.ErrShortPacket, nil},
-		{"trailing bytes", append(stopMove(5, at, 9), 0), decodeSkipped{key: opcodeKey{op: opcode.GameServerStopMove}, length: 22}, botwire.ErrTrailingBytes, nil},
+		{"trailing bytes", append(stopMove(5, at, 9), 0), decodeSkipped{key: opcodeKey{op: opcode.GameServerStopMove}, length: 22}, nil, nil},
 		{"extended", packet(opcode.GameServerExtended, opcode.GameServerExAutoSoulShot, seed), decodeSkipped{key: opcodeKey{op: opcode.GameServerExtended, sub: opcode.GameServerExAutoSoulShot}, length: 7}, wire.ErrShortPacket, nil},
 		{"ServerClose", append(packet(opcode.GameServerServerClose), 0), decodeSkipped{key: opcodeKey{op: opcode.GameServerServerClose}, length: 2}, botwire.ErrTrailingBytes, ServerClose{}},
 		{"LeaveWorld", append(packet(opcode.GameServerLeaveWorld), 0), decodeSkipped{key: opcodeKey{op: opcode.GameServerLeaveWorld}, length: 2}, botwire.ErrTrailingBytes, LeaveWorld{}},
@@ -58,7 +58,7 @@ func TestReadEventsSkipsMalformedFrame(t *testing.T) {
 				t.Fatalf("events = %#v, want %#v", got, want)
 			}
 			skip, ok := got[0].(decodeSkipped)
-			if !ok || skip.key != tt.want.key || skip.length != tt.want.length || !errors.Is(skip.err, tt.wantErr) {
+			if !ok || skip.key != tt.want.key || skip.length != tt.want.length || skip.err == nil || tt.wantErr != nil && !errors.Is(skip.err, tt.wantErr) {
 				t.Fatalf("first event = %#v, want %#v with %v", got[0], tt.want, tt.wantErr)
 			}
 			for i := 1; i < len(want); i++ {
@@ -286,7 +286,7 @@ func TestEnterGameDecodeErrors(t *testing.T) {
 		{"CharSelected", append(gameStart[:3:3], sendStep(packet(opcode.GameServerCharSelected, "bot7", objectID))), wire.ErrShortPacket},
 		{"UserInfo head", append(gameStart[:6:6], sendStep(packet(opcode.GameServerUserInfo, 1, 2, 3, 4))), wire.ErrShortPacket},
 		{"burst UserInfo", append(gameStart[:6:6], sendStep(userInfoHead(1, 2, 3, 4, objectID))), wire.ErrShortPacket},
-		{"burst UserInfo trailing", append(gameStart[:6:6], sendStep(append(userInfo(1, 2, 3, 4, objectID), 0))), botwire.ErrTrailingBytes},
+		{"burst UserInfo trailing", append(gameStart[:6:6], sendStep(append(userInfo(1, 2, 3, 4, objectID), 0))), nil},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
