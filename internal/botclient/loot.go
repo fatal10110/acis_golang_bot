@@ -559,8 +559,8 @@ func (b *Brain) leftMateDrop(id int32, why string) {
 }
 
 // leftMateDropUnfit is leftMateDrop for an item nextLoot gave up for its
-// weight or for want of a slot (lootFits). A crafting item the bot left for
-// its party (keeperFits) logs itself.
+// weight or for want of a slot (lootFits); keeperFits logs the crafting item
+// it refuses itself.
 func (b *Brain) leftMateDropUnfit(id int32) {
 	it := b.world.Ground[id]
 	switch {
@@ -572,15 +572,17 @@ func (b *Brain) leftMateDropUnfit(id int32) {
 }
 
 // stayLeavesMateDrops logs, once per item, the party mates' drops in sight
-// whose grace is over while the bot is ordered to stay, which keeps its loot
-// rule from running. It reads the ground record and queues nothing.
+// whose grace is over, or that the bot queued before the order, while it is
+// ordered to stay, which keeps its loot rule from running. It reads the
+// ground record and the queue and queues nothing.
 func (b *Brain) stayLeavesMateDrops(now time.Time) {
 	l := &b.loot
 	if len(l.mates) == 0 {
 		return
 	}
 	for _, id := range slices.Sorted(maps.Keys(l.mates)) {
-		if at, ok := l.ground[id]; ok && !now.Before(at) {
+		at, due := l.ground[id]
+		if (due && !now.Before(at)) || slices.Contains(l.items, id) {
 			if _, ok := b.world.Ground[id]; ok {
 				b.leftMateDrop(id, "the bot is ordered to stay")
 			}
@@ -676,10 +678,15 @@ func (b *Brain) nextLoot(now time.Time) int32 {
 			b.groundSeen(id, now, 0)
 			continue
 		}
-		if id != 0 && (!b.keeperFits(id, now) || !b.lootFits(b.world.Ground[id])) {
-			b.leftMateDropUnfit(id)
-			l.skip()
-			continue
+		if id != 0 {
+			kept := b.keeperFits(id, now)
+			if !kept || !b.lootFits(b.world.Ground[id]) {
+				if kept { // keeperFits logs the item it refuses itself
+					b.leftMateDropUnfit(id)
+				}
+				l.skip()
+				continue
+			}
 		}
 		if id != 0 && !b.cfg.Ground.claim(id, self, now) {
 			b.passOver(id)

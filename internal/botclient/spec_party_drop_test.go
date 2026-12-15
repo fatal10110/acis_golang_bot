@@ -251,3 +251,28 @@ func TestSpecPartyDropLeftSaysWhy(t *testing.T) {
 		})
 	}
 }
+
+// Features: loot, party.
+//
+// A mate's drop the bot already queued and clicked when the order to stay
+// comes is left too, and the bot says so, once.
+func TestSpecPartyDropQueuedThenStay(t *testing.T) {
+	var buf bytes.Buffer
+	cfg := partyConfig(t, botclient.GroundFit)
+	botclient.SetWeights(cfg.Travel, map[int32]int32{lightTpl: 1})
+	s := partyOf(t, cfg, botclient.LoggingBrain(slog.New(slog.NewTextHandler(&buf, nil))))
+	ui := me(0, 20, 0)
+	ui.Load, ui.MaxLoad = 100, hunterMaxLoad
+	s.feed(ui)
+	s.feed(dropped(leaderID, lies(partyDropObj, lightTpl, 20)))
+	if got := s.pickups(16 * time.Second); len(got) != 1 {
+		t.Fatalf("clicked %v, want the drop clicked once the grace is over", got)
+	}
+	if err := s.order(botclient.Command{Kind: botclient.CommandStay}); err != nil {
+		t.Fatal(err)
+	}
+	s.framesFor(time.Minute)
+	if n := strings.Count(buf.String(), "ordered to stay"); n != 1 {
+		t.Fatalf("%d \"ordered to stay\" lines, want 1: %s", n, buf.String())
+	}
+}
