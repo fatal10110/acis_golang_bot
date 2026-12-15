@@ -779,6 +779,13 @@ before any price is set ("Decided", PQ1).
    rate and the pack size only (FE1's threats). They do not enter the kill time, since the bot
    does not choose to kill them, nor the value's drops.
 
+The spot's own minions (#1234) come first: a `<private>` row of an aggressive monster's spawn
+entry, or of its template when the entry has none, is one minion for each of that monster
+(`Spot.Minions`, computed at load). A minion fights beside its master, so its damage adds to the
+master's in the fight (`FightInput.Minions`) instead of entering the threats' mean, and it adds to
+the pack size beyond the maker's cap. It is in neither the kill time nor the value's drops, and a
+death to one is still `npc_of_spot` false (`docs/unfamiliar-spot-deaths.md`).
+
 FE3a changes which spots fit. Its acceptance is the number its own measurement gives: deaths to
 aggressive monsters that are not the spot's (in the death record: `spot` set, `npc_of_spot`
 false, `npc_aggro` true; without `spot` the flag is false for any bot that is not farming) per

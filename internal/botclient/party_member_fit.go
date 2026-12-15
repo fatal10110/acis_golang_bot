@@ -63,6 +63,6 @@ func (b *Brain) lowestDie(s *datapack.Spot, lo int) (die float64, ok bool) {
 // arithmetic. Not ok without HP, P.Def, attack speed or a monster in s with
 // HP and P.Def.
 func memberDie(p *charmodel.Profile, s *datapack.Spot) (float64, bool) {
-	f, ok := charmodel.PackFight(charmodel.FightInput{Self: *p, Targets: s.Mobs, Threats: s.Mobs})
+	f, ok := charmodel.PackFight(charmodel.FightInput{Self: *p, Targets: s.Mobs, Threats: s.Mobs, Minions: s.Minions})
 	return f.Die, ok
 }
