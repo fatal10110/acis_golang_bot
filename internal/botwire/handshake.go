@@ -66,17 +66,15 @@ func DecodeCharSelected(raw []byte) (string, error) {
 	return p.Name, err
 }
 
-// DecodeUserInfo reads the leading position and object id of UserInfo.
+// DecodeUserInfo checks the whole UserInfo and returns the position, heading
+// and object id it carries.
 func DecodeUserInfo(raw []byte) (Self, error) {
-	r := wire.NewPacketReader(raw)
-	var s Self
-	s.X, s.Y, s.Z = r.ReadInt32(), r.ReadInt32(), r.ReadInt32()
-	s.Heading = r.ReadInt32()
-	s.ObjectID = r.ReadInt32()
-	if err := r.Err(); err != nil {
-		return Self{}, fmt.Errorf("decode UserInfo: %w", err)
+	p, err := gameserver.DecodeUserInfo(raw)
+	if err != nil {
+		return Self{}, err
 	}
-	return s, nil
+	at := point(p.At)
+	return Self{X: at.X, Y: at.Y, Z: at.Z, Heading: p.Heading, ObjectID: p.ObjectID}, nil
 }
 
 // EncodeProtocolVersion writes the client's protocol revision.

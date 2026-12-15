@@ -7,8 +7,10 @@ package botwire
 // short read, and never sizes an allocation past what the frame can hold.
 
 import (
+	"errors"
 	"time"
 
+	gameserver "github.com/fatal10110/acis_golang/shared/network/serverpackets"
 	"github.com/fatal10110/acis_golang/shared/wire"
 )
 
@@ -230,4 +232,77 @@ func decodeRelationChanged(r *wire.Reader) Event {
 	e.Karma = r.ReadInt32()
 	e.PvPFlag = uint8(r.ReadInt32())
 	return e
+}
+
+func autoAttackStartEvent(p gameserver.AutoAttackStart) Event {
+	return AutoAttackStart{ObjectID: p.ObjectID}
+}
+
+func autoAttackStopEvent(p gameserver.AutoAttackStop) Event {
+	return AutoAttackStop{ObjectID: p.ObjectID}
+}
+
+// errAttackWithoutHit reports an Attack that is its opcode alone. The shared
+// decoder reads it as an attack with no hit; the brain reads Hits[0] of every
+// Attack, so the reader refuses it.
+var errAttackWithoutHit = errors.New("attack without a hit")
+
+func decodeSharedAttack(raw []byte) (Event, error) {
+	p, err := gameserver.DecodeAttack(raw)
+	if err != nil {
+		return nil, err
+	}
+	if len(p.Hits) == 0 {
+		return nil, errAttackWithoutHit
+	}
+	a := Attack{AttackerID: p.AttackerID, Pos: point(p.At), Hits: make([]AttackHit, len(p.Hits))}
+	for i, h := range p.Hits {
+		a.Hits[i] = AttackHit{TargetID: h.TargetID, Damage: h.Damage, Flags: h.Flags}
+	}
+	return a, nil
+}
+
+func magicSkillUseEvent(p gameserver.MagicSkillUse) Event {
+	return MagicSkillUse{
+		CasterID: p.Caster.ObjectID, TargetID: p.Target.ObjectID,
+		SkillID: p.SkillID, Level: p.Level,
+		HitTime:   time.Duration(p.HitTime) * time.Millisecond,
+		Reuse:     time.Duration(p.ReuseDelay) * time.Millisecond,
+		CasterPos: point(p.Caster.Location), TargetPos: point(p.Target.Location),
+	}
+}
+
+func magicSkillLaunchedEvent(p gameserver.MagicSkillLaunched) Event {
+	return MagicSkillLaunched{CasterID: p.ObjectID, SkillID: p.SkillID, Level: p.Level, Targets: p.TargetIDs}
+}
+
+func magicSkillCanceledEvent(p gameserver.MagicSkillCanceled) Event {
+	return MagicSkillCanceled{CasterID: p.ObjectID}
+}
+
+func skillListEvent(p gameserver.SkillList) Event {
+	l := SkillList{Skills: make([]KnownSkill, len(p.Skills))}
+	for i, s := range p.Skills {
+		l.Skills[i] = KnownSkill{ID: s.ID, Level: s.Level, Passive: s.Passive, Disabled: s.Disabled}
+	}
+	return l
+}
+
+func skillCoolTimeEvent(p gameserver.SkillCoolTime) Event {
+	c := SkillCoolTime{Timers: make([]SkillTimer, len(p.Entries))}
+	for i, e := range p.Entries {
+		c.Timers[i] = SkillTimer{
+			SkillID: e.SkillID, Level: e.Level,
+			Reuse:     time.Duration(e.ReuseSeconds) * time.Second,
+			Remaining: time.Duration(e.RemainingSeconds) * time.Second,
+		}
+	}
+	return c
+}
+
+func relationChangedEvent(p gameserver.RelationChanged) Event {
+	return RelationChanged{
+		ObjectID: p.ObjectID, Relation: p.Relation, AutoAttackable: p.IsAutoAttackable,
+		Karma: p.Karma, PvPFlag: uint8(p.PvPFlag),
+	}
 }

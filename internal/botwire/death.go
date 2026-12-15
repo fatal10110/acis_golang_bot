@@ -2,6 +2,8 @@ package botwire
 
 import (
 	gameclient "github.com/fatal10110/acis_golang/shared/network/clientpackets"
+	gameserver "github.com/fatal10110/acis_golang/shared/network/serverpackets"
+	"github.com/fatal10110/acis_golang/shared/network/wireconst"
 	"github.com/fatal10110/acis_golang/shared/wire"
 )
 
@@ -63,4 +65,16 @@ func EncodeDlgAnswer(msg int32, accept bool, requester int32) []byte {
 // EncodeRequestUserCommand runs a numbered slash command.
 func EncodeRequestUserCommand(id int32) []byte {
 	return clientFrame(gameclient.EncodeRequestUserCommand, gameclient.RequestUserCommand{CommandID: id})
+}
+
+// confirmDlgEvent names the dialog after its first text parameter.
+func confirmDlgEvent(p gameserver.ConfirmDlg) Event {
+	e := ConfirmDlg{MessageID: p.ID, Time: p.Time, RequesterID: p.RequesterID}
+	for _, a := range p.Params {
+		if a.Type == wireconst.SystemMessageParamText {
+			e.Name = a.Text
+			break
+		}
+	}
+	return e
 }

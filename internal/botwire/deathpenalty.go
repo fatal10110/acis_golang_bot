@@ -1,6 +1,7 @@
 package botwire
 
 import (
+	gameserver "github.com/fatal10110/acis_golang/shared/network/serverpackets"
 	"github.com/fatal10110/acis_golang/shared/wire"
 )
 
@@ -30,4 +31,11 @@ func decodeEtcStatusUpdate(r *wire.Reader) Event {
 	r.Skip(4) // charm of courage
 	e.DeathPenalty = r.ReadInt32()
 	return e
+}
+
+func etcStatusUpdateEvent(p gameserver.EtcStatusUpdate) Event {
+	return EtcStatusUpdate{
+		Charges: p.Charges, WeightPenalty: p.WeightPenalty,
+		GradePenalty: wire.BoolInt32(p.GradePenalty), DeathPenalty: p.DeathPenaltyLevel,
+	}
 }

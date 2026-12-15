@@ -1,6 +1,7 @@
 package botwire
 
 import (
+	gameserver "github.com/fatal10110/acis_golang/shared/network/serverpackets"
 	"github.com/fatal10110/acis_golang/shared/wire"
 )
 
@@ -45,4 +46,12 @@ func decodeDoorStatusUpdate(r *wire.Reader) Event {
 	ev.DoorID = r.ReadInt32()
 	r.Skip(8) // max HP, HP
 	return ev
+}
+
+func doorInfoEvent(p gameserver.DoorInfo) Event {
+	return DoorInfo{ObjectID: p.ObjectID, DoorID: p.DoorID, Closed: p.Closed}
+}
+
+func doorStatusUpdateEvent(p gameserver.DoorStatusUpdate) Event {
+	return DoorStatusUpdate{ObjectID: p.ObjectID, DoorID: p.DoorID, Closed: p.Closed}
 }
