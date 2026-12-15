@@ -187,9 +187,9 @@ func (b *Brain) metered(id int32) bool {
 
 // firstShotRate is the first estimate of the shots weapon w spends per
 // minute of fighting: its soulshots per attack at the attacks per minute
-// its attack speed gives (formulas.TimeBetweenAttacks), or a mystic's
-// spiritshots per cast at castsPerMinute. A template with no attack speed is
-// taken at formulas.AttackSpeedBase.
+// its attack period gives (attackPeriod), or a mystic's spiritshots per cast
+// at castsPerMinute. A template with no attack speed is taken at
+// formulas.AttackSpeedBase.
 func (b *Brain) firstShotRate(w weapon) float64 {
 	if slices.Contains(mysticClasses, b.world.Self.ClassID) {
 		return float64(w.spiritshots) * castsPerMinute
@@ -198,7 +198,24 @@ func (b *Brain) firstShotRate(w weapon) float64 {
 	if spd <= 0 {
 		spd = formulas.AttackSpeedBase
 	}
-	return float64(w.soulshots) * 60000 / float64(formulas.TimeBetweenAttacks(spd))
+	return float64(w.soulshots) * 60000 / float64(attackPeriod(w, spd))
+}
+
+// attackPeriod is the milliseconds between one attack of weapon w at attack
+// speed spd and the next, which the server repeats at the end of the one
+// before (attack/controller.go DoAttack): the attack time
+// (formulas.TimeBetweenAttacks) for a single hit, three quarters of it for a
+// dual (formulas.SwingTiming), and for a bow the attack time and the bow's
+// reuse scaled by attack speed (formulas.BowReuse, finishBow).
+func attackPeriod(w weapon, spd int) int {
+	millis := formulas.TimeBetweenAttacks(spd)
+	switch w.swing {
+	case swingDual:
+		_, millis = formulas.SwingTiming(millis, true)
+	case swingBow:
+		millis += formulas.BowReuse(int(w.reuse.Milliseconds()), spd)
+	}
+	return millis
 }
 
 // tripCount is a trip's worth of rate per minute of fighting, margin

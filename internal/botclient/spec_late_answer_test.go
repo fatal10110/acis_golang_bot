@@ -61,7 +61,9 @@ func TestSpecLateAnswerOfAGivenUpSegment(t *testing.T) {
 			// unanswered: the status of its own wakes a decision, which arms
 			// the re-path (without one the second click heads for the old
 			// slot). Then nothing is read for longer than a segment's
-			// answer wait, and the timer comes first.
+			// answer wait: the answer is still in the socket, the reader
+			// has queued nothing, so the timer's wake has nothing to read
+			// first (an answer already queued is applied before the wake).
 			s.feed(botclient.MoveToLocation{ObjectID: leaderID, Origin: botclient.Point{X: 900}, Dest: botclient.Point{X: 1500}}, vitals(100, 100))
 			if frames := s.framesFor(time.Second); len(frames) != 0 {
 				t.Fatalf("frames %#v while the first segment waits for its answer", frames)

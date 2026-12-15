@@ -1509,7 +1509,12 @@ unreachable (with a reason).
     Answers with a far origin rose in the same hours (134 against 42 an hour, and 116 against 63)
     and were not examined. A line does not say which click its answer belongs to, so how many of
     them the rule above removes is not measured. What kept the bot's PC busy in those hours is not
-    known (#1287).
+    known: the same process and build were quiet after 22:35, which is consistent with the PC not
+    scheduling the bot, not proof (#1287; the statement and its evidence are in `docs/home.md`,
+    "Late wakeups"). The bot's own part, a timer wake running before the queued events were
+    applied, is fixed: `Brain.Run` applies them first, so the answer of a walk segment already
+    queued is read before the wake gives the segment up. `wake_stalls` in the metrics lists the
+    minutes with a late wake for the next run.
   - **Answers around a click-ahead.** The connection keeps the server's order, so what the server
     sent about the previous segment before it took the click arrives before the click's answer,
     and that answer always moves (a direct click toward the next waypoint):
