@@ -140,11 +140,10 @@ and its adena pays the trip to no town with a healerless Damage candidate of its
 (`WhySeatNoTrip`); or no party of its town fits it and no such candidate stands anywhere
 (`WhySeatNone`).
 
-A stranded candidate (`Status.Stranded`, #946; one that plays in a party, whatever its weight: a `town` bot
-weighs 0 by default and is carried all the same, owner 2026-12-14, #1045, though a `hunter` plays in
-no party and is not: no spot of its level in walking reach, no trip its
-adena pays; [rooms, stranding](rooms.md#stranding)) leads no group, and a group whose leader is
-above it *carries* it: at every pick of that group (healer, third member) it comes before any
+A stranded candidate (`Status.Stranded`, #946: no spot of its level in walking reach, no trip its
+adena pays; [rooms, stranding](rooms.md#stranding)) is carried whatever its weight (a `town` bot
+weighs 0 by default; owner 2026-12-14, #1045); a `hunter` plays in no party and is not. It leads no group, and a group whose leader
+is above it *carries* it: at every pick of that group (healer, third member) it comes before any
 nearer candidate, and it may stand as far as `MaxSpread` (5, the party's exp band) below every bot
 member instead of `Band` (3), as long as the exp cutoff counts it. Step 2 takes such a candidate first, then a Support candidate, then a
 healerless Damage one. So "higher level" is the leader's level above the stranded bot's, within the

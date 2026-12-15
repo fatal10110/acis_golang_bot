@@ -97,11 +97,11 @@ every remaining member its `join`; a fill sends the new and longer `join`s befor
 
 ## Eligible bots
 
-Online in the world, a weight above 0 or stranded (`Status.Stranded` or `Status.Carried`: a stranded
-bot is carried whatever it weighs, #1045) (`Policy.Weights`, #1008: the `-party-weights` flag and
+Online in the world, a weight above 0 (`Policy.Weights`, #1008: the `-party-weights` flag and
 the `party_weights` panel setting; by default every preset but `town`, `crafter` and `hunter` (whose persona has no party,
 #1124, so no weight groups it),
-[composition](composition.md#grouping)), its preset in a farming phase (`Status.PartyCall`
+[composition](composition.md#grouping)) or stranded (`Status.Stranded` or `Status.Carried`: a
+stranded bot is carried whatever it weighs, #1045), its preset in a farming phase (`Status.PartyCall`
 empty), party mode not `off`, no
 standing panel order (`stay`, `go`, `follow`, `assist`), `Status.Whispered` false (`Order` shows only the standing order,
 `status.go:91,137`; a whispered one lives in the brain's `orders`, `command.go:183-193`), in no
