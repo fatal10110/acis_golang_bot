@@ -94,7 +94,9 @@ type Datapack struct {
 	// without failing the load: a row left out, an element or attribute they
 	// do not read, in the order reported. Problem.File names the table's
 	// file. It covers every table of this Datapack, and an html page the
-	// server cannot read.
+	// server cannot read. It also holds each skill level with a condition
+	// that does not compile, which the server keeps and refuses to cast;
+	// File is then the skills directory.
 	Problems []sharedxml.Problem
 	// HTML is the server's page cache over the datapack's html directory
 	// (data/html, the sibling of the XML directory): each page is read on its
@@ -118,7 +120,8 @@ type Datapack struct {
 // fails all the same, the error holds those names too.
 func Load(xmlDir string) (_ *Datapack, err error) {
 	var problems []sharedxml.Problem
-	report := sharedxml.OnProblem(func(p sharedxml.Problem) { problems = append(problems, p) })
+	addProblem := func(p sharedxml.Problem) { problems = append(problems, p) }
+	report := sharedxml.OnProblem(addProblem)
 	// A loader that fails on a renamed attribute says only what it missed.
 	defer func() {
 		if err != nil {
@@ -140,10 +143,12 @@ func Load(xmlDir string) (_ *Datapack, err error) {
 	if err != nil {
 		return nil, err
 	}
-	skills, skillTable, err := loadSkills(filepath.Join(xmlDir, "skills"), report)
+	skillsDir := filepath.Join(xmlDir, "skills")
+	skills, skillTable, err := loadSkills(skillsDir, report)
 	if err != nil {
 		return nil, err
 	}
+	leaveOutUncompiled(skills, skillTable, skillsDir, addProblem)
 	buyLists, err := LoadBuyLists(filepath.Join(xmlDir, "buyLists.xml"), itemTemplates, report)
 	if err != nil {
 		return nil, err
