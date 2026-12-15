@@ -124,6 +124,13 @@ owner. Pacing, refusals and cool-downs are the errand's ([items](../items.md#8-b
   `exit`, read from the page; a page without it shuns the gatekeeper like a standard one's. No
   teleport after the link (the refusal page) closes that seal's dungeons until the period is read
   again.
+  No bot reaches one today (#1064): each gatekeeper stands in a dry pocket past a flooded shaft
+  and tunnel under its surface destination, which the planner does not find a route down (the
+  step into the shaft is costed as a fall, and a non-follower swims one breath), so the trip
+  search never takes the leg and no member farms a dungeon spot; the way and what it needs are in
+  `docs/navigation.md`, "Swimming", "Seven Signs dungeon gatekeepers"; the work is #1318. The leg
+  is built and tested from a bot inside the dungeon or beside the gatekeeper
+  (`TestSevenSignsGateLeg`, `TestLiveSevenSignsJoin`).
 - *Keep.* Seal stones 6360-6362 are kept by a member like CP potions (`keepsPvPItem`): never sold,
   deposited or offered, and never contributed. Their drop value is the kill value the earning mode
   reads (`indexKillValues`, at their reference price); only a member farms the monsters that drop

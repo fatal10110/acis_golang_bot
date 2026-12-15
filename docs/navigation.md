@@ -1230,6 +1230,47 @@ breath. `oren13_1920_052sm1` is over budget either way; water is not why. The wa
 planner's routes to the 9 spots whose centre is in water only to follow a leader there; the spot
 registry drops those spots (#275; the shore spots of #1276 aside, "Spots" above).
 
+**Seven Signs dungeon gatekeepers (#1064).** No bot has a route to any of the 14 Dungeon
+Gatekeepers (31095 to 31102 of the necropolises, 31114 to 31119 of the catacombs) from the
+standard destination above it. `TestOwnerSignsGateRoutes` and `TestOwnerSignsShaft`
+(`internal/botclient/signs_gate_owner_test.go`, local only) re-probe it on the owner's caches
+(nav.cache v9) with the follower's swim budget of #1276 (swim speed 50 times `swimBudget`: 8,427
+units for an elf mage, 16,001 for a human fighter, 19,326 for a dwarf fighter,
+all at full HP, against the 1,200 the issue probed with):
+
+- The hierarchy has no route, doors open or as spawned, and the cell planner's search spends its
+  4,000,000 cells (`ErrBudget`) with every one of those swims, so the outcome of #1064 does not
+  change with the breath.
+- The issue's cause was wrong for the way down. Every ziggurat has a shaft (a 640 or 752 square
+  water zone about 2,300 tall) under its surface destination, then a flooded tunnel (577 tall)
+  to a dry pocket with the gatekeeper. The surface runs down a ramp whose last cells are under the
+  shaft zone's top (31095: floors -3448 and -3472 under -3434), and the server's own `CanMove`
+  lets a swimmer there go on down to the shaft's floor 2,200 units below (-5656): a real player
+  gets down, so this is not a server or geodata gap, and no nav build link is needed. Each leg
+  plans on its own: destination to ramp 446 units, ramp to shaft floor, shaft to tunnel, tunnel to
+  the dry end, dry end to gatekeeper 1,244 units (`TestOwnerSignsShaft` logs them).
+- The planner cannot find it in one search, because the step down into the shaft costs as a fall:
+  `dropCost` weighs 1,000 per 96 units of the 2,200 (fall damage; the server skips its fall check
+  for a swimmer, `CheckFall` with `!liveSwimming`), about 22,000 tenths of a cell, so the search
+  floods the world first. With that cost left out for a step out of a wet cell (a scratch change,
+  not shipped), the leg from the ramp takes 0.1 s instead of 4.4 s and, planned in three legs
+  (destination to the shaft's floor, to the tunnel's middle, to the gatekeeper, each within the
+  walker's 400,000 cells), all 14 gatekeepers route: longest swims 2,200 to 2,400 for the shaft,
+  about 1,100 along the tunnel and 500 to 570 more to the dry end, a swim of about 4,000 units
+  (80 s at speed 50) in all. One search from the destination still ends `ErrBudget` for 13 of the
+  14 (the 14th, 31119, finds one of 3,422 units), so a route needs waypoints or a planner that
+  weighs depth.
+- A member plans no trip that never completes: the gatekeeper is not in the destination's SCC, so
+  `navDistance` is false and the trip search never takes the leg, nor any `ssq_*` spot near it
+  (the test asserts both). The dungeon spots stay reachable from the inside landing of a
+  gatekeeper only.
+
+What a route would need, all three (#1318): the cell planner weighs a step out of a wet cell as
+a swim, not a fall; a walk of the gatekeeper leg may swim about 4,000 units, which is one breath
+of 24 s only for 1,200 (`swimBudget` limits it by HP, as a follower's) and takes a drowning check
+of its own; and the trip search ranks the leg by a swim-aware distance, as `navDistance` is the
+dry hierarchy's.
+
 ### 3. `botclient`: door table and walker
 
 **Door table (process-wide).**
