@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"math/rand/v2"
 
-	"github.com/fatal10110/acis_golang/shared/wire"
+	gameserver "github.com/fatal10110/acis_golang/shared/network/serverpackets"
 )
 
 // StartingClass is one of the nine root professions a character may be
@@ -105,53 +105,16 @@ type CharSlot struct {
 	ClassID int32
 }
 
-// paperdollSlots is the number of paperdoll entries CharSelectInfo writes
-// per slot, object ids then template ids (paperdollWriteOrder).
-const paperdollSlots = 17
-
-// DecodeCharSelectInfo reads every slot of CharSelectInfo in the server's
-// field order (charselectinfo.go), keeping the name, delete timer and class, and
-// fails unless it consumes the whole payload.
+// DecodeCharSelectInfo keeps the name, delete timer and class of every slot
+// of CharSelectInfo.
 func DecodeCharSelectInfo(raw []byte) ([]CharSlot, error) {
-	r := wire.NewPacketReader(raw)
-	n := r.ReadInt32()
-	if n < 0 {
-		return nil, fmt.Errorf("decode CharSelectInfo: count %d", n)
-	}
-	var slots []CharSlot
-	for i := int32(0); i < n && r.Err() == nil; i++ {
-		var s CharSlot
-		s.Name = r.ReadString()
-		r.ReadInt32()  // char id
-		r.ReadString() // login name
-		// session id, clan id, builder level, sex, race, base class, a one,
-		// x, y, z
-		for range 10 {
-			r.ReadInt32()
-		}
-		r.ReadFloat64() // current hp
-		r.ReadFloat64() // current mp
-		r.ReadInt32()   // sp
-		r.ReadInt64()   // exp
-		// level, karma, pk, pvp, seven zeros, paperdoll object then template
-		// ids, hair style, hair color, face
-		for range 4 + 7 + 2*paperdollSlots + 3 {
-			r.ReadInt32()
-		}
-		r.ReadFloat64() // max hp
-		r.ReadFloat64() // max mp
-		s.DeleteTimer = r.ReadInt32()
-		s.ClassID = r.ReadInt32()
-		r.ReadInt32() // active
-		r.ReadUint8() // weapon enchant
-		r.ReadInt32() // augmentation
-		slots = append(slots, s)
-	}
-	if err := r.Err(); err != nil {
+	p, err := gameserver.DecodeCharSelectInfo(raw)
+	if err != nil {
 		return nil, fmt.Errorf("decode CharSelectInfo: %w", err)
 	}
-	if r.Remaining() != 0 {
-		return nil, fmt.Errorf("decode CharSelectInfo: %d trailing bytes", r.Remaining())
+	var slots []CharSlot
+	for _, e := range p.Characters {
+		slots = append(slots, CharSlot{Name: e.Name, DeleteTimer: e.DeleteTimerSeconds, ClassID: e.ClassID})
 	}
 	return slots, nil
 }

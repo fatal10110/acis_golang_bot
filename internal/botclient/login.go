@@ -206,7 +206,7 @@ func authenticate(ctx context.Context, conn net.Conn, account, password string, 
 	// With ShowLicence off the server answers the credentials with the
 	// ServerList itself and does not check the session keys afterwards.
 	if len(reply) > 0 && reply[0] == opcode.LoginServerLoginOk {
-		if res.Keys.LoginKey1, res.Keys.LoginKey2, err = botwire.DecodeKeyPair(reply); err != nil {
+		if res.Keys.LoginKey1, res.Keys.LoginKey2, err = botwire.DecodeLoginOk(reply); err != nil {
 			return nil, res, nil, loginDecodeError("LoginOk", opcode.LoginServerLoginOk, len(reply), err)
 		}
 		if err := c.send(ctx, botwire.EncodeRequestServerList(res.Keys.LoginKey1, res.Keys.LoginKey2)); err != nil {
@@ -250,7 +250,7 @@ func loginSession(ctx context.Context, conn net.Conn, account, password string, 
 	if err := expectLoginReply(reply, opcode.LoginServerPlayOk, "PlayOk"); err != nil {
 		return res, err
 	}
-	if res.Keys.PlayKey1, res.Keys.PlayKey2, err = botwire.DecodeKeyPair(reply); err != nil {
+	if res.Keys.PlayKey1, res.Keys.PlayKey2, err = botwire.DecodePlayOk(reply); err != nil {
 		return res, loginDecodeError("PlayOk", opcode.LoginServerPlayOk, len(reply), err)
 	}
 	return res, nil
@@ -262,16 +262,15 @@ func expectLoginReply(reply []byte, want byte, name string) error {
 	if len(reply) == 0 {
 		return errors.New("empty login reply")
 	}
-	r := wire.NewPacketReader(reply)
 	switch reply[0] {
 	case want:
 		return nil
 	case opcode.LoginServerLoginFail:
-		return &LoginError{Packet: "LoginFail", Reason: r.ReadInt32()}
+		return &LoginError{Packet: "LoginFail", Reason: botwire.LoginFailReason(reply)}
 	case opcode.LoginServerPlayFail:
-		return &LoginError{Packet: "PlayFail", Reason: int32(r.ReadUint8())}
+		return &LoginError{Packet: "PlayFail", Reason: botwire.PlayFailReason(reply)}
 	case opcode.LoginServerAccountKicked:
-		return &LoginError{Packet: "AccountKicked", Reason: r.ReadInt32()}
+		return &LoginError{Packet: "AccountKicked", Reason: botwire.AccountKickedReason(reply)}
 	}
 	return fmt.Errorf("login reply opcode %#x, want %s (%#x)", reply[0], name, want)
 }

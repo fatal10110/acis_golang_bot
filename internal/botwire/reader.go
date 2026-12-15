@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 
+	gameserver "github.com/fatal10110/acis_golang/shared/network/serverpackets"
 	"github.com/fatal10110/acis_golang/shared/opcode"
 	"github.com/fatal10110/acis_golang/shared/wire"
 )
@@ -11,17 +12,36 @@ import (
 // ErrTrailingBytes reports a frame longer than its decoder's layout.
 var ErrTrailingBytes = errors.New("trailing bytes")
 
-// eventDecoders holds a decoder per opcode the brain consumes; the reader
-// drops frames of every other opcode. A decoder copies every field out of
-// the frame and leaves error checks to DecodeEvent.
+// sharedDecoders holds the decoders built on the shared module's, which take
+// the whole payload and check it themselves.
+var sharedDecoders = [256]func(raw []byte) (Event, error){
+	opcode.GameServerServerClose:  bare(ServerClose{}, gameserver.DecodeServerClose),
+	opcode.GameServerLeaveWorld:   bare(LeaveWorld{}, gameserver.DecodeLeaveWorld),
+	opcode.GameServerActionFailed: bare(ActionFailed{}, gameserver.DecodeActionFailed),
+}
+
+// bare is the decoder of a packet that is its opcode alone, which decode
+// checks. The reader picks it by that opcode, so a payload decode refuses is
+// one that goes on after it.
+func bare(ev Event, decode func([]byte) error) func([]byte) (Event, error) {
+	return func(raw []byte) (Event, error) {
+		if err := decode(raw); err != nil {
+			return nil, fmt.Errorf("%w (%d): %w", ErrTrailingBytes, len(raw)-1, err)
+		}
+		return ev, nil
+	}
+}
+
+// eventDecoders holds a decoder per further opcode the brain consumes; an
+// opcode is in it or in sharedDecoders, and the reader drops frames of every
+// other one. A decoder copies every field out of the frame and leaves error
+// checks to DecodeEvent.
 var eventDecoders = [256]func(*wire.Reader) Event{
 	opcode.GameServerMoveToLocation:     decodeMoveToLocation,
 	opcode.GameServerDeleteObject:       decodeDeleteObject,
-	opcode.GameServerServerClose:        func(*wire.Reader) Event { return ServerClose{} },
 	opcode.GameServerTeleportToLocation: decodeTeleportToLocation,
 	opcode.GameServerStopMove:           decodeStopMove,
 	opcode.GameServerValidateLocation:   decodeValidateLocation,
-	opcode.GameServerLeaveWorld:         func(*wire.Reader) Event { return LeaveWorld{} },
 
 	opcode.GameServerUserInfo:         decodeUserInfoEvent,
 	opcode.GameServerStatusUpdate:     decodeStatusUpdate,
@@ -33,7 +53,6 @@ var eventDecoders = [256]func(*wire.Reader) Event{
 	opcode.GameServerMyTargetSelected: decodeMyTargetSelected,
 	opcode.GameServerTargetUnselected: decodeTargetUnselected,
 	opcode.GameServerSystemMessage:    decodeSystemMessage,
-	opcode.GameServerActionFailed:     func(*wire.Reader) Event { return ActionFailed{} },
 	opcode.GameServerCreatureSay:      decodeCreatureSay,
 	opcode.GameServerChangeWaitType:   decodeChangeWaitType,
 	opcode.GameServerAutoAttackStart:  func(r *wire.Reader) Event { return AutoAttackStart{ObjectID: r.ReadInt32()} },
@@ -150,6 +169,12 @@ var extEventDecoders = map[uint16]func(*wire.Reader) Event{
 // too short to carry its sub-opcode. A frame shorter or longer than its
 // layout is an error: each decoder consumes exactly len(raw).
 func DecodeEvent(raw []byte) (ev Event, ok bool, err error) {
+	if shared := sharedDecoders[raw[0]]; shared != nil {
+		if ev, err = shared(raw); err != nil {
+			return nil, false, fmt.Errorf("decode opcode %s: %w", opcodeName(raw), err)
+		}
+		return ev, true, nil
+	}
 	decode := eventDecoders[raw[0]]
 	if raw[0] == opcode.GameServerExtended && len(raw) >= 3 {
 		decode = extEventDecoders[uint16(raw[1])|uint16(raw[2])<<8]

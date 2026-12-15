@@ -216,7 +216,11 @@ func (g *GameConn) enterGame(ctx context.Context, account string, keys SessionKe
 		return Self{}, fmt.Errorf("read CharSelectInfo: %w", err)
 	}
 	if reply[0] == opcode.GameServerAuthLoginFail {
-		return Self{}, &GameStartError{Packet: "AuthLoginFail", Reason: wire.NewPacketReader(reply).ReadInt32()}
+		reason, err := botwire.DecodeAuthLoginFail(reply)
+		if err != nil {
+			return Self{}, gameDecodeError("AuthLoginFail", reply, err)
+		}
+		return Self{}, &GameStartError{Packet: "AuthLoginFail", Reason: reason}
 	}
 	slots, err := botwire.DecodeCharSelectInfo(reply)
 	if err != nil {
@@ -239,7 +243,11 @@ func (g *GameConn) enterGame(ctx context.Context, account string, keys SessionKe
 	if err != nil {
 		return Self{}, fmt.Errorf("read CharSelected: %w", err)
 	}
-	if got := wire.NewPacketReader(selected).ReadString(); got != name {
+	got, err := botwire.DecodeCharSelected(selected)
+	if err != nil {
+		return Self{}, gameDecodeError("CharSelected", selected, err)
+	}
+	if got != name {
 		return Self{}, fmt.Errorf("selected slot %d as %q, server selected %q", slot, name, got)
 	}
 	if err := g.send(ctx, botwire.EncodeEnterWorld()); err != nil {
