@@ -105,6 +105,20 @@ func (b *Brain) penaltyLog(before penaltyMark) {
 // hardest hitting NPC attacker, else the NPC it was engaged with, else its
 // NPC target; 0 when none is known.
 func (b *Brain) deathNPC(now time.Time) int32 {
+	if npc := b.attackerNPC(now); npc != 0 {
+		return npc
+	}
+	for _, id := range []int32{b.engaged, b.world.Target} {
+		if o := b.world.object(id); id != 0 && o != nil && o.Kind != KindPlayer && !o.Summon && o.NPCID != 0 {
+			return o.NPCID
+		}
+	}
+	return 0
+}
+
+// attackerNPC is the template id of the hardest hitting NPC that attacked
+// the bot at now; 0 when none did.
+func (b *Brain) attackerNPC(now time.Time) int32 {
 	var (
 		best   *Object
 		damage int64
@@ -118,15 +132,10 @@ func (b *Brain) deathNPC(now time.Time) int32 {
 			best, damage = o, a.Damage
 		}
 	}
-	if best != nil {
-		return best.NPCID
+	if best == nil {
+		return 0
 	}
-	for _, id := range []int32{b.engaged, b.world.Target} {
-		if o := b.world.object(id); id != 0 && o != nil && o.Kind != KindPlayer && !o.Summon && o.NPCID != 0 {
-			return o.NPCID
-		}
-	}
-	return 0
+	return best.NPCID
 }
 
 // spotMobLevel is the level of the monster template npc at the spot the bot

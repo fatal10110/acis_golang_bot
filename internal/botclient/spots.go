@@ -880,6 +880,8 @@ func (b *Brain) claimOrder(cands []spotCand, now time.Time) (order []int, n int)
 	if b.leadsWide() && !b.huntLeads(hunt) {
 		exp = b.partyExpRates(cands, now)
 	}
+	b.tableScale(hunt, now)
+	b.tableScale(exp, now)
 	slices.SortStableFunc(cands, func(x, y spotCand) int {
 		return cmp.Or(boolCmp(undead[y.i], undead[x.i]), cmp.Compare(exp[y.i], exp[x.i]), cmp.Compare(hunt[y.i], hunt[x.i]), cmp.Compare(x.d, y.d))
 	})

@@ -61,6 +61,8 @@ type swarmOptions struct {
 	spawnEvents     string
 	// spotDryShare is -spot-dry-share.
 	spotDryShare float64
+	// spotTable is -spot-table and -spot-table-death-hours.
+	spotTable spotTableFlags
 	// servitorLines turns the persona switch ServitorLines on
 	// (-servitor-lines).
 	servitorLines bool
@@ -124,6 +126,7 @@ func parseSwarmFlags(args []string, stderr io.Writer) (swarmOptions, error) {
 	fs.Float64Var(&o.spawnMultiplier, "spawn-multiplier", 1, "the server's SpawnMultiplier (npcs.properties), which scales how many bots a farming spot takes")
 	addSpawnEventsFlag(fs, &o.spawnEvents)
 	addSpotDryShareFlag(fs, &o.spotDryShare)
+	addSpotTableFlags(fs, &o.spotTable)
 	addServitorLinesFlag(fs, &o.servitorLines)
 	addRestShareFlags(fs, &o.rest)
 	fs.StringVar(&o.metrics, "metrics", "", "loopback address (for example 127.0.0.1:6060) that serves live metrics at "+botmetrics.VarsPath+"; default: serve none")
@@ -160,6 +163,9 @@ func parseSwarmFlags(args []string, stderr io.Writer) (swarmOptions, error) {
 		return o, fmt.Errorf("-spawn-multiplier %g: want a positive number", o.spawnMultiplier)
 	}
 	if err := validateSpotDryShare(o.spotDryShare); err != nil {
+		return o, err
+	}
+	if err := o.spotTable.validate(); err != nil {
 		return o, err
 	}
 	if err := o.gm.validate(); err != nil {
@@ -265,7 +271,7 @@ func runSwarm(ctx context.Context, args []string, stderr io.Writer) int {
 	p, _ := findPreset(o.persona) // validated by parseSwarmFlags
 	w, cleanup, err := buildShared(wiringOptions{
 		allowlisted: o.allowlisted, outcomeLog: o.outcomeLog, datapack: o.datapack, spawnMultiplier: o.spawnMultiplier,
-		spawnEvents: o.spawnEvents, spotDryShare: o.spotDryShare, store: o.store, geo: o.geo, stores: p.has(store) || o.workshops > 0, servitorLines: o.servitorLines,
+		spawnEvents: o.spawnEvents, spotDryShare: o.spotDryShare, spotTable: o.spotTable, store: o.store, geo: o.geo, stores: p.has(store) || o.workshops > 0, servitorLines: o.servitorLines,
 	}, clock, log)
 	if err != nil {
 		fmt.Fprintf(stderr, "bots swarm: %v\n", err)

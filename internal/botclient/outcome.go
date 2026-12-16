@@ -128,6 +128,15 @@ type spotStay struct {
 	// before the bot landed a hit on them, at most stayHitsMax: a kill the
 	// bot finishes on one of them is shared.
 	others map[int32]struct{}
+	// The spot table's feed (cfg.SpotTable, stayFeed): fedMin the minutes
+	// of the stay fed so far, deaths the monster deaths not yet fed,
+	// monsterDied that the Die being applied is one (stayDeathEvent) and
+	// grouped that the bot was in a party during the stay, which feeds
+	// nothing more.
+	fedMin      float64
+	deaths      int
+	monsterDied bool
+	grouped     bool
 }
 
 // stayHit is a monster the bot landed a hit on: when it first did and
@@ -140,10 +149,11 @@ type stayHit struct {
 func (st *spotStay) running() bool { return st.open && !st.since.IsZero() }
 
 // stayArrive opens the stay at the spot the bot just arrived at, or resumes
-// the one open there, at now. Nothing without an outcome queue.
+// the one open there, at now. Nothing without an outcome queue or a spot
+// table.
 func (b *Brain) stayArrive(now time.Time) {
 	st, v := &b.stay, &b.spot
-	if b.cfg.Outcomes == nil || b.cfg.Spots == nil {
+	if b.cfg.Spots == nil || b.cfg.Outcomes == nil && b.cfg.SpotTable == nil {
 		return
 	}
 	if st.open && st.idx != v.idx {
@@ -155,6 +165,10 @@ func (b *Brain) stayArrive(now time.Time) {
 	if st.since.IsZero() {
 		s := &b.world.Self
 		st.since, st.fought, st.exp, st.adena, st.hp = now, b.meter.fought, s.Exp, int64(b.carried(adenaID)), s.HP
+	}
+	if b.world.Party.In() {
+		// Not a solo stay: the spot table takes nothing of it from now on.
+		st.grouped = true
 	}
 }
 
@@ -195,6 +209,7 @@ func (b *Brain) stayPause(now time.Time) {
 	r.Exp += s.Exp - st.exp
 	r.Adena += int64(b.carried(adenaID)) - st.adena
 	st.since, st.hits, st.others = time.Time{}, nil, nil
+	b.stayFeed(now, true)
 }
 
 // stayEnd ends the stay at now and hands its record to the outcome queue:
@@ -215,7 +230,9 @@ func (b *Brain) stayEnd(now time.Time) {
 	if solo := r.Kills - r.Shared; solo > 0 {
 		r.SoloKillSeconds = st.soloSum / float64(solo)
 	}
-	b.cfg.Outcomes.Put(*r)
+	if b.cfg.Outcomes != nil {
+		b.cfg.Outcomes.Put(*r)
+	}
 	*st = spotStay{}
 }
 
@@ -229,10 +246,16 @@ func (b *Brain) stayEvent(ev Event, now time.Time) {
 	}
 	if d, ok := ev.(Die); ok && d.ObjectID == self && !b.enteredDie {
 		st.rec.Deaths++
+		if st.monsterDied && st.running() {
+			st.deaths++
+		}
+		st.monsterDied = false
+		b.stayFeed(now, true)
 	}
 	if !st.running() {
 		return
 	}
+	b.stayFeed(now, false)
 	if hp := b.world.Self.HP; hp < st.hp {
 		st.rec.HPLost += int64(st.hp - hp)
 	}
