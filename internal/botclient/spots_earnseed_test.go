@@ -20,8 +20,9 @@ var earnSeedWorn = []int32{425, 461, 2368}
 // scenario's ground, fits a few spots without a death penalty and none at
 // penalty 1, so it earns; but the HP the Lesser Healing Potions an earlier
 // run's supply trip left it restore (potionsHeal) make spots fit at
-// penalty 1, among them lyonn07_18_14_02m1 and lyonn07_18_14_16m1 the
-// failing runs farmed as ordinary spots. So the scenario's seed destroys
+// penalty 1, among them lyonn07_18_14_02m1 the failing runs farmed as an
+// ordinary spot (and lyonn07_18_14_16m1, which the neighbors around it,
+// #1110, take out of the fit). So the scenario's seed destroys
 // the bot's healing potions. The model's stats are the class's at level 5
 // in its gear with the Death Penalty's functions of the level (skill
 // 5076).
@@ -44,7 +45,7 @@ func TestEarnSeedPotions(t *testing.T) {
 	}{
 		{name: "no penalty", fit: true},
 		{name: "penalty 1", penalty: 1},
-		{name: "penalty 1, 12 potions", penalty: 1, potions: 12, fit: true, includes: []string{"lyonn07_18_14_02m1", "lyonn07_18_14_16m1"}},
+		{name: "penalty 1, 12 potions", penalty: 1, potions: 12, fit: true, includes: []string{"lyonn07_18_14_02m1"}},
 		{name: "penalty 15, 12 potions", penalty: 15, potions: 12},
 	}
 	for _, tt := range tests {

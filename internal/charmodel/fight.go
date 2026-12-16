@@ -38,6 +38,20 @@ type FightInput struct {
 	// count), and its damage adds to the threats' mean per threat instead of
 	// entering it as one more threat.
 	Minions []datapack.Mob
+	// Neighbors are the aggressive monsters of other makers around the spot
+	// (datapack.Spot.Neighbors), each kind weighed by how many of it a bot
+	// there has about it on average. They are threats like the spot's own,
+	// their damage entering the mean with their count, but the bot does not
+	// choose to kill them: they are not targets, so they do not enter the
+	// kill time.
+	Neighbors []datapack.Neighbor
+	// OwnShare is the share of the spot's own Threats and Minions a bot at
+	// the spot has about it (datapack.Spot.OwnShare): their counts are the
+	// spot's territory totals, the Neighbors' counts are local, and the mean
+	// weighs both in the local unit by scaling the own counts by it. The
+	// zero value is 1, the whole of them, which is the unit when there are
+	// no Neighbors.
+	OwnShare float64
 	// Margin is how many times the kill time the bot is to last, the time
 	// its potions and heals have to restore HP in. Fights is how many fights
 	// their totals are shared over, taken as at least 1.
@@ -75,9 +89,11 @@ type CrewHealer struct {
 // (TimeToKill), together with its servitor's melee (TimeWithServitor) and
 // its Attackers, each with the faster of theirs (TimeTogether). The threats
 // all hit the bot, its servitor and crew drawing none of them off
-// (TimeToDie), with their Minions' damage on top, and it lasts its MaxHP
-// plus what its potions and Healers restore in Margin kills. MP counts the casts of Step that fit in the kill
-// time of each target Step is faster on, fractionally, as TimeToKill counts
+// (TimeToDie), with the Neighbors among them and their Minions' damage on
+// top (the spot's own threats and minions weighed by OwnShare, in the
+// Neighbors' unit), and it lasts its MaxHP plus what its potions and Healers restore in
+// Margin kills. MP counts the casts of Step that fit in the kill time of
+// each target Step is faster on, fractionally, as TimeToKill counts
 // actions. Regeneration is left out.
 //
 // Not ok when it cannot judge: Self has no P.Def, attack speed or HP (its
@@ -107,21 +123,34 @@ func PackFight(in FightInput) (Fight, bool) {
 			mp += cnt * (float64(t) / float64(p)) * in.Step.MPCost
 		}
 	}
+	own := in.OwnShare
+	if own <= 0 {
+		own = 1
+	}
 	var threats, dps float64
 	for i := range in.Threats {
 		mob, cnt, ok := packMonster(&in.Threats[i])
 		if !ok {
 			continue
 		}
+		cnt *= own
 		threats += cnt
 		dps += cnt * self.MaxHP / max(TimeToDie(self, mob).Seconds(), 1e-3)
 	}
 	if targets == 0 || threats == 0 {
 		return Fight{}, false
 	}
+	for i := range in.Neighbors {
+		n := &in.Neighbors[i]
+		if n.Count > 0 && n.Combat != nil && n.Combat.HP > 0 && n.Combat.PDef > 0 {
+			mob := Monster(datapack.NPC{Level: n.Level, Combat: *n.Combat})
+			threats += n.Count
+			dps += n.Count * self.MaxHP / max(TimeToDie(self, mob).Seconds(), 1e-3)
+		}
+	}
 	for i := range in.Minions {
 		if mob, cnt, ok := packMonster(&in.Minions[i]); ok {
-			dps += cnt * self.MaxHP / max(TimeToDie(self, mob).Seconds(), 1e-3)
+			dps += cnt * own * self.MaxHP / max(TimeToDie(self, mob).Seconds(), 1e-3)
 		}
 	}
 	kill, mp, dps = kill/targets, mp/targets, dps/threats

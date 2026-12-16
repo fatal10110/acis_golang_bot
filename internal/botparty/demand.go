@@ -221,10 +221,18 @@ func receiver(o *HuntOrder, cs []*Candidate) string {
 	return ""
 }
 
+// huntFound reports a demand party one of whose members' want claims found an item of its order
+// (the finder takes its sale trip, DH1). tend ends such a party (WhyDemandFound) ahead of every
+// other reason after its leader's, so a find wins over demand parties turned off, the order's
+// units filled, the members' leaving, and the no-spot break (which then sets no PairBans or
+// OrderCool for a found party).
+func (pl *planner) huntFound(pt *Party) bool {
+	return pt.Hunt != nil && slices.ContainsFunc(pl.present(pt), func(c *Candidate) bool { return found(c, pt.Hunt.Items) })
+}
+
 // tendHunt ends a live demand party (Demand): demand parties turned off, its order's units filled
-// (no order on its template this pass, or none outstanding), a member's want claim found one of its
-// items (the finder takes its sale trip, DH1), past Hold (its order and members then cool down
-// for Cooldown), or its worth an hour under the margin over its members' earnings at forming (its
+// (no order on its template this pass, or none outstanding), past Hold (its order and members then
+// cool down for Cooldown), or its worth an hour under the margin over its members' earnings at forming (its
 // order then cools down, so it is not formed again at once). A member's kill time it no longer
 // reports keeps the last one (rated).
 func (pl *planner) tendHunt(pt *Party) {
@@ -238,9 +246,6 @@ func (pl *planner) tendHunt(pt *Party) {
 	case o == nil || o.Units <= 0:
 		pt.Units = 0
 		pl.breakParty(pt, WhyDemandFilled)
-		return
-	case slices.ContainsFunc(cs, func(c *Candidate) bool { return found(c, pt.Hunt.Items) }):
-		pl.breakParty(pt, WhyDemandFound)
 		return
 	case pl.since(pt.FormedAt, pl.p.Demand.Hold):
 		until := pl.now.Add(pl.p.Demand.Cooldown)
