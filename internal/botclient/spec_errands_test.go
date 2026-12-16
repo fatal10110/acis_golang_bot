@@ -760,7 +760,7 @@ var deeds = []deed{
 		s.feed(botclient.MyTargetSelected{ObjectID: wolfID})
 		return s.says(5*time.Second, botwire.ClientRequestActionUse{ID: botwire.ActionServitorAttack})
 	}},
-	{name: "drinks its buff potion at its spot", free: true, config: hasting, prepare: arrives, done: func(s *spec) bool {
+	{name: "drinks its buff potion", free: true, config: hasting, prepare: arrives, done: func(s *spec) bool {
 		s.feed(itemGained(hasteObj, hastePotion, 4))
 		return s.says(5*time.Second, botwire.ClientUseItem{ObjectID: hasteObj})
 	}},
@@ -985,7 +985,7 @@ func TestSpecStateDuel(t *testing.T) {
 		"drains a corpse":                                 false,
 		"heals its servitor":                              true,
 		"sends its servitor onto the servitor's attacker": false,
-		"drinks its buff potion at its spot":              false,
+		"drinks its buff potion":                          false,
 		"reads a Scroll: Recovery":                        false,
 		"acts on its goal":                                false,
 		"drifts while idle":                               false,
@@ -1069,7 +1069,7 @@ func TestSpecStateStore(t *testing.T) {
 		"drains a corpse":                                 false,
 		"heals its servitor":                              false,
 		"sends its servitor onto the servitor's attacker": false,
-		"drinks its buff potion at its spot":              false,
+		"drinks its buff potion":                          false,
 		"reads a Scroll: Recovery":                        false,
 		"acts on its goal":                                false,
 		"drifts while idle":                               false,
@@ -1086,10 +1086,11 @@ func TestSpecStateStore(t *testing.T) {
 //
 // A join member of its bot party beside its leader takes no room invitation
 // and no spot of its own, by walking or by gatekeeper, and waits for a
-// resurrection before it restarts. Having given its spot up it drinks no buff
-// potion, and holding by its leader's side it acts on no goal and drifts
-// nowhere. It keeps every other deed. It keeps its trainer visit with its
-// leader out of town, which a member of a player's party drops
+// resurrection before it restarts. Having given its spot up it drinks its buff
+// potion beside its leader instead (TestSpecBuffPotionMember; owner question 6
+// on #1092, answered 2026-12-15), and holding by its leader's side it acts on no
+// goal and drifts nowhere. It keeps every other deed. It keeps its trainer
+// visit with its leader out of town, which a member of a player's party drops
 // (TestSpecErrandPartyCall).
 func TestSpecStateBotParty(t *testing.T) {
 	stateTable(t, func(s *spec, _ botclient.UserInfo) {
@@ -1120,7 +1121,7 @@ func TestSpecStateBotParty(t *testing.T) {
 		"drains a corpse":                                 true,
 		"heals its servitor":                              true,
 		"sends its servitor onto the servitor's attacker": true,
-		"drinks its buff potion at its spot":              false,
+		"drinks its buff potion":                          true,
 		"stops its attack on a player whose flag ends":    true,
 		"reads a Scroll: Recovery":                        true,
 		"acts on its goal":                                false,

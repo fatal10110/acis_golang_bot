@@ -24,7 +24,8 @@ func (b *Brain) buffPotion() (int32, buffPotion, bool) {
 }
 
 // ruleBuffPotion drinks the build's buff potion (buffPotion) at the bot's
-// spot, out of combat with no attacker on it and standing, while no effect
+// spot, or a member of a bot party beside its leader (besideLeader), out of
+// combat with no attacker on it and standing, while no effect
 // of the potion's stack type with an equal or higher order is on the bot
 // (buffCovered): a support bot's Haste or Acumen, the Newbie Guide's
 // beginner buffs or the potion's own effect. One UseItem goes out per
@@ -32,7 +33,8 @@ func (b *Brain) buffPotion() (int32, buffPotion, bool) {
 // pacer bounds the rest.
 func (b *Brain) ruleBuffPotion(now time.Time) (Action, bool) {
 	s, v := &b.world.Self, &b.spot
-	if b.cfg.Spots == nil || !v.farming() || !v.arrived || s.InCombat || s.Sitting || len(b.attackers(now)) > 0 {
+	atSpot := b.cfg.Spots != nil && v.farming() && v.arrived
+	if !atSpot && !b.besideLeader(now) || s.InCombat || s.Sitting || len(b.attackers(now)) > 0 {
 		return Action{}, false
 	}
 	id, bp, ok := b.buffPotion()
@@ -50,6 +52,19 @@ func (b *Brain) ruleBuffPotion(now time.Time) (Action, bool) {
 		return Action{}, false
 	}
 	return useItemAction(it), true
+}
+
+// besideLeader reports whether the bot is a join member of its bot party off
+// its leader's gatekeeper trip, its leader within partyBuffReach of it, in
+// sight or at its last reported position: it holds no spot to drink at
+// (ruleSpot), and is where the party is (#1092). Town is no bar: the member
+// goes where its leader goes.
+func (b *Brain) besideLeader(now time.Time) bool {
+	if !b.inBotParty() || b.leading() || b.partyTrip() {
+		return false
+	}
+	at, _, ok := b.mateAt(b.world.Party.LeaderID, now)
+	return ok && dist2(b.world.Self.Position(now), at) <= partyBuffReach*partyBuffReach
 }
 
 // buffCovered reports whether an effect on the bot that has not run out at
