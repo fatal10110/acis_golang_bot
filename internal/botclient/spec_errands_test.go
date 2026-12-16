@@ -15,10 +15,11 @@ import (
 
 // The tables of what an errand under way blocks (docs/composition.md section 1,
 // BT4), one a question, a row for an errand in each of its states. The bot
-// keeps seven hand-kept lists of "is an errand running" (F4), and a row
-// records what the bot does today: where the answers of two rows or two
-// questions disagree, the difference is the owner's question on #1092 and no
-// part of the spec settles it. A feature's spec set adds its errands' rows.
+// kept seven hand-kept lists of "is an errand running" (F4), and a row records
+// what the bot does: where the answers of two rows or two questions disagree,
+// the difference is an owner question on #1092, and the six asked so far are
+// answered (2026-12-15), the rows following the answers. A feature's spec set
+// adds its errands' rows.
 
 // errandRow is an errand in one of its states.
 type errandRow struct {
@@ -79,6 +80,8 @@ func supplyRow(name string, play func(s *spec)) errandRow {
 		reach: func(t *testing.T, cfg botclient.BrainConfig) *spec {
 			t.Helper()
 			s := newSpec(t, cfg)
+			// The frames a party room list adds depend on the driver's draws.
+			s.skipsUndecoded = true
 			s.runsOutOfPotions(leader)
 			play(s)
 			return s
@@ -181,32 +184,33 @@ func volunteering(cfg *botclient.BrainConfig) {
 // Features: errands, trainer, shop, supply trip, gatekeeper trip, private store, party
 // prompts, party match rooms.
 //
-// (a) Does a bot on the errand accept a party invitation? A direct invitation
-// is answered by the persona on every errand (no errand list is read); an
-// invitation into a party match room is declined on every errand (onErrand).
-// Owner question 1 on #1092.
+// (a) Does a bot on the errand accept a party invitation? Neither kind: a
+// direct invitation, answered by the persona, and an invitation into a party
+// match room are both declined on every errand (onErrand). A bot party's named
+// leader is no row: its join is accepted ahead of the persona (slotAnswer, D29).
+// Owner question 1 on #1092, answered 2026-12-15.
 func TestSpecErrandPartyInvitation(t *testing.T) {
 	for _, tc := range []struct {
 		row         errandRow
 		party, room bool
 	}{
 		{noErrand, true, true},
-		{trainerSelecting, true, false},
-		{trainerTalking, true, false},
-		{trainerListing, true, false},
-		{trainerCosting, true, false},
-		{trainerLearning, true, false},
-		{supplyWalking, true, false},
-		{supplyAtGate, true, false},
-		{supplyLeaving, true, false},
-		{storeOpening, true, false},
-		{shopWalking, true, false},
-		{shopSelecting, true, false},
-		{shopTalking, true, false},
-		{shopAsksSell, true, false},
-		{shopSelling, true, false},
-		{shopAsksBuy, true, false},
-		{shopBuying, true, false},
+		{trainerSelecting, false, false},
+		{trainerTalking, false, false},
+		{trainerListing, false, false},
+		{trainerCosting, false, false},
+		{trainerLearning, false, false},
+		{supplyWalking, false, false},
+		{supplyAtGate, false, false},
+		{supplyLeaving, false, false},
+		{storeOpening, false, false},
+		{shopWalking, false, false},
+		{shopSelecting, false, false},
+		{shopTalking, false, false},
+		{shopAsksSell, false, false},
+		{shopSelling, false, false},
+		{shopAsksBuy, false, false},
+		{shopBuying, false, false},
 		{hunterNoErrand, false, false},
 		{keeperWalking, false, false},
 		{keeperTalking, false, false},
@@ -237,10 +241,12 @@ func TestSpecErrandPartyInvitation(t *testing.T) {
 
 // Features: errands, trainer, shop, supply trip, gatekeeper trip, private store, trade.
 //
-// (b) Does a bot on the errand answer a trade? As with none: no errand list is
-// read, and a partner the persona exempts is accepted in every state. Owner
-// question 2 on #1092. An opening store is no row: the server delivers no
-// trade request to a bot managing a store or in store mode
+// (b) Does a bot on the errand answer a trade? It declines one on every errand,
+// a partner the persona exempts included (onErrand); the hand-over, the fare
+// and the crafting give belong to errands themselves and a valuables round's
+// agreed partner to its round, which no row here is. Owner question 2 on
+// #1092, answered 2026-12-15. An opening store is no row: the server delivers
+// no trade request to a bot managing a store or in store mode
 // (network/trade.go handleTradeRequest).
 func TestSpecErrandTradeRequest(t *testing.T) {
 	for _, tc := range []struct {
@@ -248,26 +254,26 @@ func TestSpecErrandTradeRequest(t *testing.T) {
 		accept bool
 	}{
 		{noErrand, true},
-		{trainerSelecting, true},
-		{trainerTalking, true},
-		{trainerListing, true},
-		{trainerCosting, true},
-		{trainerLearning, true},
-		{supplyWalking, true},
-		{supplyAtGate, true},
-		{supplyLeaving, true},
-		{shopWalking, true},
-		{shopSelecting, true},
-		{shopTalking, true},
-		{shopAsksSell, true},
-		{shopSelling, true},
-		{shopAsksBuy, true},
-		{shopBuying, true},
+		{trainerSelecting, false},
+		{trainerTalking, false},
+		{trainerListing, false},
+		{trainerCosting, false},
+		{trainerLearning, false},
+		{supplyWalking, false},
+		{supplyAtGate, false},
+		{supplyLeaving, false},
+		{shopWalking, false},
+		{shopSelecting, false},
+		{shopTalking, false},
+		{shopAsksSell, false},
+		{shopSelling, false},
+		{shopAsksBuy, false},
+		{shopBuying, false},
 		{hunterNoErrand, true},
-		{keeperWalking, true},
-		{keeperTalking, true},
-		{keeperListing, true},
-		{keeperLeaving, true},
+		{keeperWalking, false},
+		{keeperTalking, false},
+		{keeperListing, false},
+		{keeperLeaving, false},
 	} {
 		t.Run(tc.row.name, func(t *testing.T) {
 			cfg := tc.row.config(t)
@@ -284,9 +290,10 @@ func TestSpecErrandTradeRequest(t *testing.T) {
 
 // Features: errands, trainer, shop, supply trip, gatekeeper trip, private store, status.
 //
-// (c) Does the status report the errand? The trainer visit and the supply trip
-// are reported; a store opening, an errand for the other lists, is not, and no
-// more is a gatekeeper trip to a spot. Owner questions 3 and 5 on #1092.
+// (c) Does the status report the errand? The trainer visit, the shop visit, the
+// supply trip, the store opening and the gatekeeper trip to a spot are, the
+// supply trip's own gatekeeper trip as "supply". Owner questions 3 and 5 on
+// #1092, answered 2026-12-15.
 func TestSpecErrandStatus(t *testing.T) {
 	for _, tc := range []struct {
 		row    errandRow
@@ -301,7 +308,7 @@ func TestSpecErrandStatus(t *testing.T) {
 		{supplyWalking, "supply"},
 		{supplyAtGate, "supply"},
 		{supplyLeaving, "supply"},
-		{storeOpening, ""},
+		{storeOpening, "store"},
 		{shopWalking, "shop"},
 		{shopSelecting, "shop"},
 		{shopTalking, "shop"},
@@ -310,10 +317,10 @@ func TestSpecErrandStatus(t *testing.T) {
 		{shopAsksBuy, "shop"},
 		{shopBuying, "shop"},
 		{hunterNoErrand, ""},
-		{keeperWalking, ""},
-		{keeperTalking, ""},
-		{keeperListing, ""},
-		{keeperLeaving, ""},
+		{keeperWalking, "travel"},
+		{keeperTalking, "travel"},
+		{keeperListing, "travel"},
+		{keeperLeaving, "travel"},
 	} {
 		t.Run(tc.row.name, func(t *testing.T) {
 			s := tc.row.reach(t, tc.row.config(t))
@@ -370,12 +377,14 @@ func TestSpecErrandHoldsInTown(t *testing.T) {
 // Features: errands, trainer, shop, supply trip, player's party.
 //
 // (e) Does a bot on the errand drop it when the party calls? A member of a
-// player's party whose leader leaves the town drops its trainer visit and its
-// shop visit, at once while it walks to or selects the NPC and else after the
-// step in flight; a shop visit awaiting a window or an answer ends with that
-// wait, called or not. It goes on with its supply trip (dropTownErrands names
-// no supply trip). Owner question 4 on #1092. With the leader staying, every
-// row still reports its errand at the same moments.
+// player's party whose leader leaves the town drops its trainer visit, its
+// shop visit and its supply trip, at once while it walks to or selects the NPC
+// and else after the step in flight: a shop visit awaiting a window or an
+// answer ends with that wait, called or not, and a supply trip's gatekeeper
+// visit likewise, its teleport asked of the gatekeeper being a step that lands
+// it in town (TestSpecErrandPartyCallLanding). With the leader staying, every
+// row still reports its errand at the same moments. Owner question 4 on #1092,
+// answered 2026-12-15.
 func TestSpecErrandPartyCall(t *testing.T) {
 	const soon = 3 * time.Second
 	for _, tc := range []struct {
@@ -393,7 +402,7 @@ func TestSpecErrandPartyCall(t *testing.T) {
 		{trainerListing, 50, 30 * time.Second, "train", "train", ""},
 		{trainerCosting, 50, 30 * time.Second, "train", "train", ""},
 		{trainerLearning, 50, 30 * time.Second, "train", "train", ""},
-		{supplyAtGate, 1950, 30 * time.Second, "supply", "supply", "supply"},
+		{supplyAtGate, 1950, 30 * time.Second, "supply", "supply", ""},
 		{supplyLeaving, 1950, 5 * time.Second, "supply", "supply", "supply"},
 		{shopWalking, 50, soon, "shop", "", ""},
 		{shopSelecting, 50, soon, "shop", "", ""},
@@ -425,8 +434,33 @@ func TestSpecErrandPartyCall(t *testing.T) {
 	}
 }
 
-// asMember reaches the row's state with navigation and then takes the
-// leader's invitation, the leader standing at at.
+// Features: errands, supply trip, gatekeeper trip, player's party.
+//
+// A member of a player's party whose leader left the town it stands in has
+// asked the gatekeeper of its supply trip for the teleport: the call waits for
+// the teleport, which lands the bot in town and ends the trip, no trip left
+// over.
+func TestSpecErrandPartyCallLanding(t *testing.T) {
+	s := supplyLeaving.asMember(t, botclient.Point{X: 1950})
+	away := botclient.Point{X: 40000}
+	s.feed(botclient.MoveToLocation{ObjectID: leaderID, Origin: away, Dest: away})
+	s.rulesFor(3 * time.Second)
+	if got := s.d.Bot().Status().Errand; got != "supply" {
+		t.Fatalf("leader gone, the teleport asked: errand %q, want %q", got, "supply")
+	}
+	landed := me(0, 5, 0)
+	landed.Pos = botclient.Point{X: botclient.TravelDest}
+	s.feed(botclient.TeleportToLocation{ObjectID: selfID, Pos: landed.Pos}, landed)
+	s.rulesFor(10 * time.Second)
+	if got := s.d.Bot().Status().Errand; got != "" {
+		t.Errorf("landed in town: errand %q, want none", got)
+	}
+}
+
+// asMember reaches the row's state with navigation and then puts the bot in
+// the party of the leader, who stands at at. The bot declines an invitation on
+// an errand (TestSpecErrandPartyInvitation): it took this one before the
+// errand began, and the party window of joined is what the server sent then.
 func (r errandRow) asMember(t *testing.T, at botclient.Point) *spec {
 	t.Helper()
 	cfg := r.config(t)
@@ -434,7 +468,7 @@ func (r errandRow) asMember(t *testing.T, at botclient.Point) *spec {
 		cfg.Nav = botclient.FixtureNav(t) // a member walks after its leader
 	}
 	s := r.reach(t, cfg)
-	s.joins(at)
+	s.joined(at)
 	return s
 }
 
@@ -469,6 +503,13 @@ func (s *spec) joins(at botclient.Point) {
 	s.t.Helper()
 	s.feed(botclient.AskJoinParty{Requester: leaderName})
 	s.until(10*time.Second, botwire.ClientRequestAnswerJoinParty{})
+	s.joined(at)
+}
+
+// joined is the server's answer to an accepted invitation: the party's window
+// and the leader at at.
+func (s *spec) joined(at botclient.Point) {
+	s.t.Helper()
 	s.feed(botclient.PartySmallWindowAll{LeaderID: leaderID, Members: []botclient.PartyMember{leaderRow}},
 		botclient.MoveToLocation{ObjectID: leaderID, Origin: at, Dest: at})
 }
@@ -720,7 +761,7 @@ var deeds = []deed{
 		s.feed(botclient.MyTargetSelected{ObjectID: wolfID})
 		return s.says(5*time.Second, botwire.ClientRequestActionUse{ID: botwire.ActionServitorAttack})
 	}},
-	{name: "drinks its buff potion at its spot", free: true, config: hasting, prepare: arrives, done: func(s *spec) bool {
+	{name: "drinks its buff potion", free: true, config: hasting, prepare: arrives, done: func(s *spec) bool {
 		s.feed(itemGained(hasteObj, hastePotion, 4))
 		return s.says(5*time.Second, botwire.ClientUseItem{ObjectID: hasteObj})
 	}},
@@ -945,7 +986,7 @@ func TestSpecStateDuel(t *testing.T) {
 		"drains a corpse":                                 false,
 		"heals its servitor":                              true,
 		"sends its servitor onto the servitor's attacker": false,
-		"drinks its buff potion at its spot":              false,
+		"drinks its buff potion":                          false,
 		"reads a Scroll: Recovery":                        false,
 		"acts on its goal":                                false,
 		"drifts while idle":                               false,
@@ -976,7 +1017,9 @@ func (s *spec) answersDuel() {
 // goal, idle.
 //
 // While the server shows it in its store the bot still answers prompts and
-// whispers, and does nothing else. The history is the server seating the bot
+// whispers, and does nothing else. The store is an errand under way, so it
+// declines a party invitation as it declines a room invitation (owner
+// question 1 on #1092). The history is the server seating the bot
 // in a sell store (UserInfo, ChangeWaitType). Attacked, it leaves the store
 // and fights: the other deeds are stopped only until the store closes.
 func TestSpecStateStore(t *testing.T) {
@@ -1004,7 +1047,7 @@ func TestSpecStateStore(t *testing.T) {
 		}
 	})
 	stateTable(t, inStore, map[string]bool{
-		"takes a party invitation":                        true,
+		"takes a party invitation":                        false,
 		"takes a party room invitation":                   false,
 		"takes a clan invitation":                         true,
 		"replies to a whisper":                            true,
@@ -1027,7 +1070,7 @@ func TestSpecStateStore(t *testing.T) {
 		"drains a corpse":                                 false,
 		"heals its servitor":                              false,
 		"sends its servitor onto the servitor's attacker": false,
-		"drinks its buff potion at its spot":              false,
+		"drinks its buff potion":                          false,
 		"reads a Scroll: Recovery":                        false,
 		"acts on its goal":                                false,
 		"drifts while idle":                               false,
@@ -1044,10 +1087,11 @@ func TestSpecStateStore(t *testing.T) {
 //
 // A join member of its bot party beside its leader takes no room invitation
 // and no spot of its own, by walking or by gatekeeper, and waits for a
-// resurrection before it restarts. Having given its spot up it drinks no buff
-// potion, and holding by its leader's side it acts on no goal and drifts
-// nowhere. It keeps every other deed. It keeps its trainer visit with its
-// leader out of town, which a member of a player's party drops
+// resurrection before it restarts. Having given its spot up it drinks its buff
+// potion beside its leader instead (TestSpecBuffPotionMember; owner question 6
+// on #1092, answered 2026-12-15), and holding by its leader's side it acts on no
+// goal and drifts nowhere. It keeps every other deed. It keeps its trainer
+// visit with its leader out of town, which a member of a player's party drops
 // (TestSpecErrandPartyCall).
 func TestSpecStateBotParty(t *testing.T) {
 	stateTable(t, func(s *spec, _ botclient.UserInfo) {
@@ -1078,7 +1122,7 @@ func TestSpecStateBotParty(t *testing.T) {
 		"drains a corpse":                                 true,
 		"heals its servitor":                              true,
 		"sends its servitor onto the servitor's attacker": true,
-		"drinks its buff potion at its spot":              false,
+		"drinks its buff potion":                          true,
 		"stops its attack on a player whose flag ends":    true,
 		"reads a Scroll: Recovery":                        true,
 		"acts on its goal":                                false,

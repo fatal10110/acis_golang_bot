@@ -16,7 +16,9 @@ re-orders.
 The bot marker plays no part: `botnames.Marks` (`names.go:66-79`) is a case-insensitive suffix or
 prefix match that takes a player named Talbot for a bot (default `Bot` suffix, `names.go:51`). Every
 other invitation goes to the persona and the claim table as today, and accepting it clears the
-slot, `join` or `lead` (players first, D28; [orders](orders.md#slot-clearing)).
+slot, `join` or `lead` (players first, D28; [orders](orders.md#slot-clearing)). The persona declines
+one, a party match room's included, while an errand is under way (`onErrand`; the named leader's
+`join` is no such invitation: it is accepted, #1092).
 
 On joining any party it does not lead, a bot gives back its spot or beside count (`leaveSpot`,
 `spots.go:601-610`), which fixes today's member keeping an unused spot. Play is follow, assist,
@@ -208,6 +210,8 @@ the rule's reach (8000: `TrainerReach`, `rules.go:239`; `Reach`, `classchange.go
 and back, under the gather gate and `BehindFor`. A buffer's own errands wait for town
 ([buffers](#buffers)). A member of a player's party walks to an NPC out of sight only in the town
 its leader stands in ([players](players.md#a-players-party), #941).
+A `join` member drinks its build's buff potion (`ruleBuffPotion`) beside its leader, within
+`partyBuffReach` (1000) of it, since it holds no spot to drink at (#1092).
 A trainer errand that has not got its trainer's skill list `trainerErrandFor` (5 min) after it
 started, its shuns between tries counted in, gives up until the next level with an INFO line; a
 carry party holds none: its leader while it farms no spot yet, nor a member it carries (#1049).

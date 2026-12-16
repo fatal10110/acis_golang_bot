@@ -31,6 +31,10 @@ type spec struct {
 	sent []botclient.Sent
 	// broke takes a frame that breaks a pacing limit; it fails the spec.
 	broke func(error)
+	// skipsUndecoded makes next and framesFor pass over the frames the suite
+	// has no decoder for, as heard does, instead of failing the spec: a
+	// history whose frames depend on a draw of the driver's seed sets it.
+	skipsUndecoded bool
 }
 
 // specConfig is the brain configuration the specs start from: the default
@@ -99,28 +103,33 @@ func (s *spec) feed(evs ...botclient.Event) {
 
 // next is the next frame the brain writes, decoded, with the rule that wrote
 // it. It plays the timer on until there is one and fails the spec when none
-// comes within the bound.
+// comes within the bound. A frame the suite cannot decode fails the spec,
+// unless it is set to skip those (skipsUndecoded).
 func (s *spec) next(within time.Duration) (string, botwire.ClientPacket) {
 	s.t.Helper()
 	deadline := s.now.Add(within)
-	for len(s.sent) == 0 {
-		due := s.d.Due()
-		if due.IsZero() || due.After(deadline) {
-			s.t.Fatalf("no frame within %s", within)
+	for {
+		for len(s.sent) == 0 {
+			due := s.d.Due()
+			if due.IsZero() || due.After(deadline) {
+				s.t.Fatalf("no frame within %s", within)
+			}
+			s.now = due
+			if _, err := s.d.Wake(due); err != nil {
+				s.t.Fatalf("wake: %v", err)
+			}
+			s.sent = append(s.sent, s.d.Sent()...)
 		}
-		s.now = due
-		if _, err := s.d.Wake(due); err != nil {
-			s.t.Fatalf("wake: %v", err)
+		f := s.sent[0]
+		s.sent = s.sent[1:]
+		p, err := botwire.DecodeClientPacket(f.Frame)
+		if err == nil {
+			return f.Rule, p
 		}
-		s.sent = append(s.sent, s.d.Sent()...)
+		if !s.skipsUndecoded {
+			s.t.Fatal(err)
+		}
 	}
-	f := s.sent[0]
-	s.sent = s.sent[1:]
-	p, err := botwire.DecodeClientPacket(f.Frame)
-	if err != nil {
-		s.t.Fatal(err)
-	}
-	return f.Rule, p
 }
 
 // want fails the spec unless the next frame, within the bound, is want,

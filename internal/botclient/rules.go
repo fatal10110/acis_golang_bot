@@ -866,7 +866,8 @@ func (b *Brain) ruleDead(now time.Time) (Action, bool) {
 
 // rulePrompt is rule 2: an open prompt waits for the persona's answer. A
 // party invitation still answerable is accepted or declined at once, per
-// the party slot (slotAnswer), else the persona, declined from a leader
+// the party slot (slotAnswer), else the persona, declined while an errand is
+// under way (onErrand, as the room invitation is) and from a leader
 // whose party the bot left as stranding it (strandLeft), then a room invitation
 // (answerRoomInvite), then a clan invitation, then a trade request, and an
 // open trade holds the bot (ruleTrade); the restart prompt opens only while
@@ -882,7 +883,7 @@ func (b *Brain) rulePrompt(now time.Time) (Action, bool) {
 			return answerPartyAction(accept), true
 		}
 		join := b.persona.JoinParty
-		return answerPartyAction(join != nil && b.persona.has(FeatureParty) && !b.strandLeft(inv.Requester, now) && join(b.world, inv.Requester, now)), true
+		return answerPartyAction(join != nil && b.persona.has(FeatureParty) && !b.onErrand() && !b.strandLeft(inv.Requester, now) && join(b.world, inv.Requester, now)), true
 	}
 	if a, ok := b.answerRoomInvite(now); ok {
 		return a, true

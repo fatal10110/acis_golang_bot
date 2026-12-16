@@ -71,6 +71,9 @@ func (s *spec) framesFor(d time.Duration) []botwire.ClientPacket {
 	for _, f := range append(s.sent, sent...) {
 		p, err := botwire.DecodeClientPacket(f.Frame)
 		if err != nil {
+			if s.skipsUndecoded {
+				continue
+			}
 			s.t.Fatal(err)
 		}
 		out = append(out, p)

@@ -18,7 +18,7 @@ counts it again (the plan's rule, "Gaps", "Estimates").
 
 | Item | State on 2026-12-15 |
 | --- | --- |
-| 1. BT1 and the first four contracts of BT4 | Met: #1083, #1088 to #1091 closed. #1087 stays open for BT4e (#1092), the two tables that grow with the features; its owner questions are open and this design keeps today's behavior for each |
+| 1. BT1 and the first four contracts of BT4 | Met: #1083, #1088 to #1091 closed. #1087 stays open for BT4e (#1092), the two tables that grow with the features; its six owner questions are answered (2026-12-15, #1092) and the specs follow the answers |
 | 2. The hunter's spec sets and the rate | Met: #1093, #1097 closed; `docs/spec-rate.md` |
 | 3. FE1, RS0, RS1 | Met: #1098, #1112, #1117 closed |
 | 4. FM2, FM4, TR1 | Met by the work (#1118, #1122 to #1124, #1126, #1127 closed); the parents #1121 and #1125 are open |

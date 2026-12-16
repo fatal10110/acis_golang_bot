@@ -109,9 +109,10 @@ crossing alone flips neither. Its leader leaving that town still drops it (`leas
   NPC (`multisellTown`) stays out: it would leave the leader.
 - **The leader leaves the town** (`leashLeft`: its place outside the bot's town, in the field or in
   another town, or teleported away and not reported since): the step in flight finishes (an open
-  NPC page, a click awaiting its answer, an open trade, a cast, the gear `UseItem`; `townStep`),
-  then every town errand's visit drops as a teleport would drop it (no NPC shunned; a warehouse
-  request ends unreachable), the errands marked `stays` wait, `pickVisit` picks none, and rule
+  NPC page, a click awaiting its answer, an open trade, a cast, the gear `UseItem`, a supply
+  trip's Scroll of Escape; `townStep`), then every town errand's visit drops as a teleport would
+  drop it (no NPC shunned; a warehouse request ends unreachable; a supply trip ends with its
+  gatekeeper trip, the next one due after `supplyTripGap`, #1092), the errands marked `stays` wait, `pickVisit` picks none, and rule
   `follow` takes the bot after its leader (`playerTownTick`). A leader reported in another town out
   of walking reach is reached by gatekeeper (`tripToLeaderTown`: `planPath`, within
   `Travel.MaxPrice` and the adena carried, as the leader's trip; none found, it walks and plans
