@@ -18,8 +18,10 @@ type wiringOptions struct {
 	// spotDryShare is the dry share a wet-centred spot needs to be kept
 	// (-spot-dry-share).
 	spotDryShare float64
-	store        storeOptions
-	geo          geoOptions
+	// spotTable is -spot-table and -spot-table-death-hours.
+	spotTable spotTableFlags
+	store     storeOptions
+	geo       geoOptions
 	// stores builds the store registry over the travel map: the swarm's
 	// store presets only, the panel always (it picks presets at runtime).
 	stores bool
@@ -59,7 +61,10 @@ func buildShared(o wiringOptions, clock botclient.Clock, log *slog.Logger) (w wi
 	}
 	w.shared = shared{
 		claims: botclient.NewPartyClaims(), ground: botclient.NewGroundClaims(), raises: botclient.NewRaiseClaims(), challenges: botclient.NewChallengeHolds(), board: botclient.NewCraftBoard(), storeBudget: o.store.budget, workshopBudget: o.store.workshopBudget,
-		ads: o.store.adBoard(), valuablesBudget: o.store.valuablesBudget, servitorLines: o.servitorLines,
+		ads: o.store.adBoard(), valuablesBudget: o.store.valuablesBudget, servitorLines: o.servitorLines, spotTable: o.spotTable.table(),
+	}
+	if w.shared.spotTable != nil {
+		log.Info("spot table on", "death_hours", o.spotTable.deathHours)
 	}
 	outcomes, stopOutcomes, err := startOutcomeLog(o.outcomeLog, log)
 	if err != nil {

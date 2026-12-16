@@ -44,7 +44,7 @@ var (
 	// farms gives the bots the spot registry and the outcome queue: without
 	// it they farm nowhere.
 	farms = part{name: "farms", apply: func(cfg *botclient.BrainConfig, s shared) {
-		cfg.Spots, cfg.Outcomes = s.spots, s.outcomes
+		cfg.Spots, cfg.Outcomes, cfg.SpotTable = s.spots, s.outcomes, s.spotTable
 	}}
 	// store makes the bots merchants: they open private stores of their
 	// loot with the store budget.
@@ -280,6 +280,8 @@ type shared struct {
 	sevenSigns botclient.SevenSignsPolicy
 	// outcomes is the outcome log's queue (-outcome-log), nil without one.
 	outcomes *botclient.OutcomeQueue
+	// spotTable is the spot table (-spot-table), nil without the flag.
+	spotTable *botclient.SpotTable
 	// servitorLines is every bot's persona switch ServitorLines
 	// (-servitor-lines).
 	servitorLines bool

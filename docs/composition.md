@@ -840,6 +840,16 @@ question SD4. The owner decides on FE3a's home run ("Decided", PQ2):
 The filter and the death breaker (#808) stay as they are in both steps. OP1 (learning the kill
 and damage factors) stays as `structure.md` proposed it.
 
+*FE3b as built (#1111).* `-spot-table` turns it on, `-spot-table-death-hours` prices a death (0.25,
+and 0 only gathers). The table is `SpotTable` (`internal/botclient/spotstay_table.go`), one per
+process, its mutex the one owner of its cells, keyed by spot, a level band of five levels and the
+bot's role, with the pooled hours and deaths of each band and role beside them; every cell decays
+with a half-life of six hours, and the shrink toward the pooled rate weighs two hours. A stay feeds
+it every five minutes of stay time, when a death ends it and when it pauses or ends, only while no
+party has been in it; a death counts when no player hit the bot and a monster did. A table that has
+met no death scales nothing. The killer's kind is kept on the stay, not in the outcome record, so
+`-outcome-log` is unchanged.
+
 **FE4, one way to claim a spot (#1072).** `claimHuntSpot` (`demandparty.go`) builds candidates,
 claims and sets the visit itself, without the far path of `claimSpot` (the gatekeeper trip, the
 carry and fare rules). FE4 makes the demand hunt a filter and an order passed to `claimSpot`, so a
