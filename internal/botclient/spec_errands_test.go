@@ -375,12 +375,14 @@ func TestSpecErrandHoldsInTown(t *testing.T) {
 // Features: errands, trainer, shop, supply trip, player's party.
 //
 // (e) Does a bot on the errand drop it when the party calls? A member of a
-// player's party whose leader leaves the town drops its trainer visit and its
-// shop visit, at once while it walks to or selects the NPC and else after the
-// step in flight; a shop visit awaiting a window or an answer ends with that
-// wait, called or not. It goes on with its supply trip (dropTownErrands names
-// no supply trip). Owner question 4 on #1092. With the leader staying, every
-// row still reports its errand at the same moments.
+// player's party whose leader leaves the town drops its trainer visit, its
+// shop visit and its supply trip, at once while it walks to or selects the NPC
+// or stands at the gatekeeper and else after the step in flight; a shop visit
+// awaiting a window or an answer ends with that wait, called or not, and a
+// supply trip's teleport asked of the gatekeeper is a step in flight that lands
+// it in town (TestSpecErrandPartyCallLanding). With the leader staying, every
+// row still reports its errand at the same moments. Owner question 4 on #1092,
+// answered 2026-12-15.
 func TestSpecErrandPartyCall(t *testing.T) {
 	const soon = 3 * time.Second
 	for _, tc := range []struct {
@@ -398,7 +400,7 @@ func TestSpecErrandPartyCall(t *testing.T) {
 		{trainerListing, 50, 30 * time.Second, "train", "train", ""},
 		{trainerCosting, 50, 30 * time.Second, "train", "train", ""},
 		{trainerLearning, 50, 30 * time.Second, "train", "train", ""},
-		{supplyAtGate, 1950, 30 * time.Second, "supply", "supply", "supply"},
+		{supplyAtGate, 1950, 30 * time.Second, "supply", "", ""},
 		{supplyLeaving, 1950, 5 * time.Second, "supply", "supply", "supply"},
 		{shopWalking, 50, soon, "shop", "", ""},
 		{shopSelecting, 50, soon, "shop", "", ""},
@@ -427,6 +429,29 @@ func TestSpecErrandPartyCall(t *testing.T) {
 				t.Errorf("leader gone: errand %q then %q, want %q then %q", atSoon, atLate, tc.atSoon, tc.atLate)
 			}
 		})
+	}
+}
+
+// Features: errands, supply trip, gatekeeper trip, player's party.
+//
+// A member of a player's party whose leader left the town it stands in has
+// asked the gatekeeper of its supply trip for the teleport: the call waits for
+// the teleport, which lands the bot in town and ends the trip, no trip left
+// over.
+func TestSpecErrandPartyCallLanding(t *testing.T) {
+	s := supplyLeaving.asMember(t, botclient.Point{X: 1950})
+	away := botclient.Point{X: 40000}
+	s.feed(botclient.MoveToLocation{ObjectID: leaderID, Origin: away, Dest: away})
+	s.rulesFor(3 * time.Second)
+	if got := s.d.Bot().Status().Errand; got != "supply" {
+		t.Fatalf("leader gone, the teleport asked: errand %q, want %q", got, "supply")
+	}
+	landed := me(0, 5, 0)
+	landed.Pos = botclient.Point{X: botclient.TravelDest}
+	s.feed(botclient.TeleportToLocation{ObjectID: selfID, Pos: landed.Pos}, landed)
+	s.rulesFor(10 * time.Second)
+	if got := s.d.Bot().Status().Errand; got != "" {
+		t.Errorf("landed in town: errand %q, want none", got)
 	}
 }
 

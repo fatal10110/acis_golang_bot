@@ -219,11 +219,16 @@ func (b *Brain) townVisits() []*npcVisit {
 }
 
 // townStep reports whether a step of a town errand is in flight at now: a
-// cast, an open trade, a gear UseItem awaiting its answer, or an NPC
-// visit whose page is open or whose click awaits its answer. It finishes
+// cast, an open trade, a gear UseItem awaiting its answer, an NPC
+// visit whose page is open or whose click awaits its answer, or a supply
+// trip's teleport asked of a gatekeeper or its Scroll of Escape read, which
+// land the bot in town (supplyTrip.teleported). It finishes
 // before a member whose leader left town drops its errands.
 func (b *Brain) townStep(now time.Time) bool {
 	if b.world.Self.Casting(now) || b.world.Trade.Open() || now.Before(b.gear.until) {
+		return true
+	}
+	if t := &b.supplyTrip; t.active() && (!t.escapeAt.IsZero() || b.trip.v.active() && b.trip.step == tripGone) {
 		return true
 	}
 	for _, v := range b.townVisits() {
@@ -260,7 +265,9 @@ func (b *Brain) playerTownTick(now time.Time) bool {
 
 // dropTownErrands ends every town errand's NPC visit running, as a
 // teleport that cut it short would: no NPC is shunned for it, and the
-// next visit is due when the member stands in its leader's town again.
+// next visit is due when the member stands in its leader's town again. A
+// supply trip ends with the gatekeeper trip it carries (supplyTrip.gate), the
+// next one due after supplyTripGap, no give-up recorded.
 // A running warehouse request ends unreachable (WarehouseUnreachable): it
 // went out to no keeper.
 func (b *Brain) dropTownErrands(now time.Time) {
@@ -282,6 +289,12 @@ func (b *Brain) dropTownErrands(now time.Time) {
 	}
 	if b.wh.running {
 		b.wh.fail(WarehouseUnreachable, 0, now)
+	}
+	if t := &b.supplyTrip; t.active() {
+		if t.gate && b.trip.v.active() {
+			b.trip.end(now, 0)
+		}
+		t.end(now)
 	}
 	if c := &b.class; c.v.active() {
 		c.v, c.menu, c.asked = npcVisit{}, false, false
