@@ -213,6 +213,7 @@ var (
 			p.Emotes = []int32{2, 6, 7, 10, 11} // greet, yes, bow, laugh, applaud
 			p.Spots = defaultSpotPolicy()
 			p.RebuffBefore = time.Minute
+			p.SongRebuffBefore = 10 * time.Second
 			p.FinisherMargin = 1.1
 			p.DebuffFloor = 50
 			p.ServitorLead = 1500 * time.Millisecond
