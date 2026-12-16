@@ -34,7 +34,8 @@ func newCarryLeader(t *testing.T, carried bool) *Brain {
 // level 30 leader carrying a stranded level 5 member, no spot of their band
 // in walking reach, plans its gatekeeper trip to one and publishes CarryTrip
 // with no spot, the organizer's cue to hold its party's no-spot timer; one
-// carrying nobody on the same trip publishes none, and one whose fare call
+// carrying nobody on the same trip publishes none and reports the trip as its
+// errand (Status.Errand), and one whose fare call
 // failed takes no trip, logs why at INFO and farms its own spot.
 func TestStatusCarryTrip(t *testing.T) {
 	tests := []struct {
@@ -42,9 +43,10 @@ func TestStatusCarryTrip(t *testing.T) {
 		carried, unpaid bool
 		trip, carryTrip bool
 		spot, logged    string
+		errand          string
 	}{
 		{name: "carrying a stranded member: the trip", carried: true, trip: true, carryTrip: true},
-		{name: "carrying nobody: a trip, no carry", trip: true},
+		{name: "carrying nobody: a trip, no carry, an errand", trip: true, errand: "travel"},
 		{name: "carrying, a fare call failed: its own spot", carried: true, unpaid: true, spot: "own", logged: noTripUnpaid},
 	}
 	for _, tt := range tests {
@@ -63,8 +65,8 @@ func TestStatusCarryTrip(t *testing.T) {
 			if b.trip.v.active() != tt.trip || st.CarryTrip != tt.carryTrip || st.Spot != tt.spot {
 				t.Fatalf("trip %v CarryTrip %v spot %q, want %v %v %q", b.trip.v.active(), st.CarryTrip, st.Spot, tt.trip, tt.carryTrip, tt.spot)
 			}
-			if st.Errand != "" {
-				t.Fatalf("Errand %q, want none", st.Errand)
+			if st.Errand != tt.errand {
+				t.Fatalf("Errand %q, want %q", st.Errand, tt.errand)
 			}
 			out := logged.String()
 			if tt.logged == "" && strings.Contains(out, "no carry trip") {

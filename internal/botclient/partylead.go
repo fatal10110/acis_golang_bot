@@ -293,6 +293,11 @@ func (b *Brain) leading() bool {
 // (townPrep).
 const errandPrep = "preparing"
 
+// errandTravel is Status.Errand while the bot's own gatekeeper trip is under way
+// (the rule "travel"): to a spot, a town or a party's town. A supply trip's is
+// "supply", a leader's carry trip (carryTrip) none.
+const errandTravel = "travel"
+
 // errandStore is Status.Errand while a private store opens or stands open
 // (storeState.active, Self.StoreType).
 const errandStore = "store"
@@ -303,7 +308,7 @@ const errandStore = "store"
 // rule that stays, "classchange" and "supply"), else a trainer, class
 // master, merchant, Symbol Maker visit or a supply trip under way (whose
 // rule a fight or a rest may have taken the turn from), a private store
-// opening or open (errandStore), else errandPrep while
+// opening or open (errandStore), a gatekeeper trip (errandTravel), else errandPrep while
 // the town preparation holds it. A stranded bot handed to a leader on one
 // waits in town on the errand, and its party breaks on no spot: the
 // organizer hands it none such.
@@ -325,6 +330,8 @@ func (b *Brain) statusErrand() string {
 		return "supply"
 	case b.store.active() || b.world.Self.StoreType != 0:
 		return errandStore
+	case b.trip.v.active() && !b.carryTrip():
+		return errandTravel
 	case b.prep.armed:
 		return errandPrep
 	}

@@ -290,8 +290,9 @@ func TestSpecErrandTradeRequest(t *testing.T) {
 // Features: errands, trainer, shop, supply trip, gatekeeper trip, private store, status.
 //
 // (c) Does the status report the errand? The trainer visit, the shop visit, the
-// supply trip and the store opening are; a gatekeeper trip to a spot is not.
-// Owner question 3 on #1092, answered 2026-12-15.
+// supply trip, the store opening and the gatekeeper trip to a spot are, the
+// supply trip's own gatekeeper trip as "supply". Owner questions 3 and 5 on
+// #1092, answered 2026-12-15.
 func TestSpecErrandStatus(t *testing.T) {
 	for _, tc := range []struct {
 		row    errandRow
@@ -315,10 +316,10 @@ func TestSpecErrandStatus(t *testing.T) {
 		{shopAsksBuy, "shop"},
 		{shopBuying, "shop"},
 		{hunterNoErrand, ""},
-		{keeperWalking, ""},
-		{keeperTalking, ""},
-		{keeperListing, ""},
-		{keeperLeaving, ""},
+		{keeperWalking, "travel"},
+		{keeperTalking, "travel"},
+		{keeperListing, "travel"},
+		{keeperLeaving, "travel"},
 	} {
 		t.Run(tc.row.name, func(t *testing.T) {
 			s := tc.row.reach(t, tc.row.config(t))

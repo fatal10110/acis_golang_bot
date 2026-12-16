@@ -144,7 +144,8 @@ type Status struct {
 	// Errand is the town errand that holds the bot off a spot while online
 	// (statusErrand, #1045): the rule of its latest decision when it walks the
 	// bot to a town NPC ("train", "classchange", "shop" and the like), "store"
-	// while a private store opens or stands open, else
+	// while a private store opens or stands open, "travel" on a gatekeeper trip
+	// of its own (a leader's carry trip is none), else
 	// "preparing" while the town preparation holds it; "" for none, and
 	// offline. The organizer hands no stranded bot to a leader on one.
 	Errand string
