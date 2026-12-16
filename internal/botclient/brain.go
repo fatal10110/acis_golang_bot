@@ -135,6 +135,12 @@ type BrainConfig struct {
 	// spot stay to (Outcome, OP0), shared by every bot of the process and
 	// written by the command that opened the log. Nil records nothing.
 	Outcomes *OutcomeQueue
+	// SpotTable, when set, is the table of what the bots of the process met
+	// at a spot (SpotTable, FE3b), shared by every bot of the process: a
+	// solo stay feeds it and the spot orders scale their values by it. It
+	// keeps the stay bookkeeping on without an outcome queue. Nil does
+	// neither.
+	SpotTable *SpotTable
 	// Challenges, when set, are the challenge holds of the process
 	// (ChallengeHolds), shared by every bot of the process, so one player
 	// gets at most one own challenge per challengeSameEvery from all of
@@ -769,6 +775,9 @@ func (b *Brain) handle(batch []Event, now time.Time) error {
 		// raised death penalty.
 		penalty := b.deathLog(ev, now)
 		b.recordDeath(ev, now)
+		// Before Apply: the same Die clears the attackers the stay's
+		// killer kind is read from.
+		b.stayDeathEvent(ev, now)
 		// Before Apply: a PartySpelled replaces the list the lapses are
 		// read from.
 		b.buffLapseEvent(ev, now)

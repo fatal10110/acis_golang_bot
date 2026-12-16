@@ -159,6 +159,15 @@ func (b *Brain) earnOrder(cands []spotCand, now time.Time) (rich, low []int) {
 			ranked = append(ranked, paid{c, rate})
 		}
 	}
+	if t := b.cfg.SpotTable; t != nil && len(ranked) > 0 {
+		spots := make([]int, len(ranked))
+		for k, e := range ranked {
+			spots[k] = e.c.i
+		}
+		for k, f := range t.factors(spots, b.world.Self.Level, b.persona.Role, now) {
+			ranked[k].rate *= f
+		}
+	}
 	slices.SortStableFunc(ranked, func(x, y paid) int { return cmp.Or(cmp.Compare(y.rate, x.rate), cmp.Compare(x.c.d, y.c.d)) })
 	for _, e := range ranked {
 		rich = append(rich, e.c.i)

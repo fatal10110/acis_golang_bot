@@ -786,6 +786,28 @@ master's in the fight (`FightInput.Minions`) instead of entering the threats' me
 the pack size beyond the maker's cap. It is in neither the kill time nor the value's drops, and a
 death to one is still `npc_of_spot` false (`docs/unfamiliar-spot-deaths.md`).
 
+The neighbors (#1110) are `Spot.Neighbors`, computed once in `Datapack.Spots` from every maker of
+the spawnlist, whatever keeps it out of the spot list (an event it is not on, banned areas, a boss,
+a quest maker; its spawns that are likely quest mobs stay out, as for a spot). A kind of aggressive
+monster is a neighbor of a spot when the maker that spawns it, other than the spot's, roams within
+its aggro range of the spot's territory, which is the server's aggro test (a sphere around the
+monster: the plane gap and the gap between the Z ranges together). The count is how many of the
+kind a bot at the spot has about it on average: the maker's declared total (capped at its
+`MaximumNPCs`), times the share of the monsters within aggro range of a point (spread evenly over
+its territories, as `spotPack` spreads a spot's own), times the share of the spot's territory
+(sample points) that any of those territories reaches. A spawn with fixed positions is a point
+there, and a maker with no territory strays 200 from its position (the server's drift range). A
+neighbor of the spot's own template counts too. In the fight the neighbors are threats weighed by
+their count (`FightInput.Neighbors`): their damage enters the mean with the spot's own monsters (whose
+counts are territory totals, so scaled by `Spot.OwnShare`, the share of them about a bot, into the
+neighbors' local unit; `FightInput.OwnShare`), so a
+stronger kind raises the damage rate and a weaker one lowers it, the same kind leaves it; they
+are not targets, so not in the kill time, and not in `Mobs` or `Monsters`, so not in the value.
+Their count adds to the pack size (`spotPack`, whose own part stays gated on the spot's own
+aggressive monsters) and so to the fights the potions are shared over. The neighbors' own minions
+are not counted. The sizing against the shipped datapack, per class and band, is in
+`docs/unfamiliar-spot-deaths.md`, "For #1110".
+
 FE3a changes which spots fit. Its acceptance is the number its own measurement gives: deaths to
 aggressive monsters that are not the spot's (in the death record: `spot` set, `npc_of_spot`
 false, `npc_aggro` true; without `spot` the flag is false for any bot that is not farming) per
@@ -817,6 +839,18 @@ question SD4. The owner decides on FE3a's home run ("Decided", PQ2):
 
 The filter and the death breaker (#808) stay as they are in both steps. OP1 (learning the kill
 and damage factors) stays as `structure.md` proposed it.
+
+*FE3b as built (#1111).* `-spot-table` turns it on, `-spot-table-death-hours` prices a death (0.25,
+and 0 only gathers). The table is `SpotTable` (`internal/botclient/spotstay_table.go`), one per
+process, its mutex the one owner of its cells, keyed by spot, a level band of five levels and the
+bot's role, with the pooled hours and deaths of each band and role beside them; every cell decays
+with a half-life of six hours, and the shrink toward the pooled rate weighs two hours. A stay feeds
+it every five minutes of stay time, when a death ends it and when it pauses or ends, only while no
+party has been in it and an earning spot's stays feed nothing (a death penalty's looser survival
+bound would raise the healthy bots' rates); a death counts when no player hit the bot and a monster
+did. A table that has
+met no death scales nothing. The killer's kind is kept on the stay, not in the outcome record, so
+`-outcome-log` is unchanged.
 
 **FE4, one way to claim a spot (#1072).** `claimHuntSpot` (`demandparty.go`) builds candidates,
 claims and sets the visit itself, without the far path of `claimSpot` (the gatekeeper trip, the

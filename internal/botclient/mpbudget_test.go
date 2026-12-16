@@ -542,9 +542,20 @@ func (d budgetData) cost(t *testing.T, c budgetChar, id int32, dances int) (cost
 	return float64(c.consume(def, def.MPInitialConsume) + c.consume(def, mp)), int(k.Level)
 }
 
-// budgetUpkeep is the row's upkeep, its buffs recast recast before they
-// end.
-func (d budgetData) budgetUpkeep(t *testing.T, r budgetRow, c budgetChar, recast time.Duration) budgetUpkeep {
+// drainOf is the MP a second a skill's over-time effects take while they last.
+func drainOf(s datapack.Skill) float64 {
+	var mp float64
+	for _, e := range s.Effects {
+		if e.Time > 0 && slices.Contains([]string{"ManaDamOverTime", "Relax", "ChameleonRest"}, e.Name) {
+			mp += e.Value / float64(e.Time)
+		}
+	}
+	return mp
+}
+
+// budgetUpkeep is the row's upkeep, its buffs recast recast before they end,
+// its songs and dances songRecast before.
+func (d budgetData) budgetUpkeep(t *testing.T, r budgetRow, c budgetChar, recast, songRecast time.Duration) budgetUpkeep {
 	t.Helper()
 	var u budgetUpkeep
 	m := c.brain.cfg.Travel
@@ -559,7 +570,7 @@ func (d budgetData) budgetUpkeep(t *testing.T, r budgetRow, c budgetChar, recast
 			}
 		}
 	}
-	if recast == 0 {
+	if songRecast == 0 {
 		dances = max(0, dances-1)
 	}
 	// kept is skill id cast every time its effect (or summon) is about to
@@ -568,6 +579,10 @@ func (d budgetData) budgetUpkeep(t *testing.T, r budgetRow, c budgetChar, recast
 		cost, lv := d.cost(t, c, id, dances)
 		if lv == 0 || cost == 0 {
 			return budgetBuff{}, false
+		}
+		margin := recast
+		if def, ok := d.skills.Get(modelskill.ID(id), lv); ok && def.Dance {
+			margin = songRecast
 		}
 		s := sk(id, lv)
 		last := s.SummonLifetime.Seconds()
@@ -579,7 +594,7 @@ func (d budgetData) budgetUpkeep(t *testing.T, r budgetRow, c budgetChar, recast
 		}
 		if buff > 0 {
 			last = buff
-			if rebuff := recast.Seconds(); last > rebuff {
+			if rebuff := margin.Seconds(); last > rebuff {
 				last -= rebuff
 			}
 		}
@@ -625,17 +640,11 @@ func (d budgetData) budgetUpkeep(t *testing.T, r budgetRow, c budgetChar, recast
 		break
 	}
 	// over is the MP a second a toggle's over-time effect takes.
-	over := func(id int32, lv int) float64 {
-		var mp float64
-		for _, e := range sk(id, lv).Effects {
-			if e.Time > 0 && slices.Contains([]string{"ManaDamOverTime", "Relax", "ChameleonRest"}, e.Name) {
-				mp += e.Value / float64(e.Time)
-			}
-		}
-		return mp
-	}
+	over := func(id int32, lv int) float64 { return drainOf(sk(id, lv)) }
 	for _, tg := range r.bd.Kit.Toggles {
-		if cost, lv := d.cost(t, c, tg.Skill, 0); lv > 0 && !tg.Servitor && c.allows(tg.Weapons) {
+		// A toggle the row's regeneration does not cover is not turned on
+		// (toggleCoverFrom, #1240).
+		if cost, lv := d.cost(t, c, tg.Skill, 0); lv > 0 && !tg.Servitor && c.allows(tg.Weapons) && coveredIn(shippedToggleCover, r.class, tg.Skill, r.level) {
 			u.toggleOn += cost
 			if drain := over(tg.Skill, lv); drain > 0 {
 				u.drain += drain
@@ -747,7 +756,7 @@ func (d budgetData) price(t *testing.T, r budgetRow, all bool) budgetResult {
 	t.Helper()
 	res := budgetResult{row: r, char: d.budgetCharacter(t, r, all)}
 	res.fight, res.plain, res.plainShare, res.where = d.budgetFights(t, r, res.char)
-	res.up = d.budgetUpkeep(t, r, res.char, res.char.brain.persona.RebuffBefore)
+	res.up = d.budgetUpkeep(t, r, res.char, res.char.brain.persona.RebuffBefore, res.char.brain.persona.SongRebuffBefore)
 	res.sit, res.stand, res.proposed = budgetLevels(r, res.char, res.fight.mp)
 	return res
 }
@@ -960,7 +969,7 @@ func budgetTables(t *testing.T, d budgetData) string {
 	line("")
 	line("## The two classes that rest most (#1068)")
 	line("")
-	line("Swordsinger (21) rested 52 %% and Orc Shaman (50) 50 %% of polled time. Each is priced at levels across its band. \"No attack MP\" is the floor of FE2's levers: the plain hit for every kill, the rebuffs, heals and toggles left. \"Recast at expiry\" is no FE2 lever: it keeps the buff until it ends in place of recasting it %.0f s before.", DefaultPersona().RebuffBefore.Seconds())
+	line("Swordsinger (21) rested 52 %% and Orc Shaman (50) 50 %% of polled time. Each is priced at levels across its band. \"No attack MP\" is the floor of FE2's levers: the plain hit for every kill, the rebuffs, heals and toggles left. \"Recast at expiry\" is no FE2 lever: it keeps the buff until it ends in place of recasting it %.0f s before (a song or dance, %.0f s).", DefaultPersona().RebuffBefore.Seconds(), DefaultPersona().SongRebuffBefore.Seconds())
 	line("")
 	line("| Row | Roles | Level | Party | Rebuffs an hour | Regen seated | Rest today | No attack MP | and no toggles | and recast at expiry |")
 	line("| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |")
@@ -970,7 +979,7 @@ func budgetTables(t *testing.T, d budgetData) string {
 			for _, at := range budgetBuilds(d.travel.classes, class, level) {
 				res := d.price(t, at, false)
 				expiry := res
-				expiry.up = d.budgetUpkeep(t, at, res.char, 0)
+				expiry.up = d.budgetUpkeep(t, at, res.char, 0, 0)
 				for _, members := range []int{0, budgetMembers} {
 					noAttack := func(x budgetResult) float64 {
 						f := x.fight

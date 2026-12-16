@@ -69,6 +69,8 @@ type uiOptions struct {
 	spawnEvents string
 	// spotDryShare is -spot-dry-share.
 	spotDryShare float64
+	// spotTable is -spot-table and -spot-table-death-hours.
+	spotTable spotTableFlags
 	// servitorLines turns the persona switch ServitorLines on
 	// (-servitor-lines).
 	servitorLines bool
@@ -112,6 +114,7 @@ func parseUIFlags(args []string, stderr io.Writer) (uiOptions, error) {
 	fs.Float64Var(&o.spawnMultiplier, "spawn-multiplier", 1, "the server's SpawnMultiplier (npcs.properties), which scales how many bots a farming spot takes")
 	addSpawnEventsFlag(fs, &o.spawnEvents)
 	addSpotDryShareFlag(fs, &o.spotDryShare)
+	addSpotTableFlags(fs, &o.spotTable)
 	addServitorLinesFlag(fs, &o.servitorLines)
 	addRestShareFlags(fs, &o.rest)
 	addPartyFlags(fs, &o.party)
@@ -153,6 +156,9 @@ func parseUIFlags(args []string, stderr io.Writer) (uiOptions, error) {
 		return o, fmt.Errorf("-spawn-multiplier %g: want a positive number", o.spawnMultiplier)
 	}
 	if err := validateSpotDryShare(o.spotDryShare); err != nil {
+		return o, err
+	}
+	if err := o.spotTable.validate(); err != nil {
 		return o, err
 	}
 	if err := o.party.validate(); err != nil {
@@ -354,7 +360,7 @@ func playUI(ctx context.Context, o uiOptions, stderr io.Writer) error {
 	clock := botclient.SystemClock{}
 	w, cleanup, err := buildShared(wiringOptions{
 		allowlisted: o.allowlisted, outcomeLog: o.outcomeLog, datapack: o.datapack, spawnMultiplier: o.spawnMultiplier,
-		spawnEvents: o.spawnEvents, spotDryShare: o.spotDryShare, store: o.store, geo: o.geo, stores: true, servitorLines: o.servitorLines,
+		spawnEvents: o.spawnEvents, spotDryShare: o.spotDryShare, spotTable: o.spotTable, store: o.store, geo: o.geo, stores: true, servitorLines: o.servitorLines,
 	}, clock, log)
 	if err != nil {
 		return err
