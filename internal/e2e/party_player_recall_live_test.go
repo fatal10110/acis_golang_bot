@@ -29,9 +29,10 @@ const (
 const errandDecline = 3 * time.Minute
 
 // inviteAfterErrand invites the player named name into c's party until it
-// accepts, asking again after a decline (the bot's errand, the status it logs)
-// for errandDecline.
-func inviteAfterErrand(t *testing.T, ctx context.Context, c *Client, b *botclient.Bot, name string) {
+// accepts. After a decline it waits for b's errand to end (Status().Errand),
+// then runs back, which puts the bot where the scenario wants it again (the
+// errand walked it into the town), and asks again, for errandDecline.
+func inviteAfterErrand(t *testing.T, ctx context.Context, c *Client, b *botclient.Bot, name string, back func()) {
 	t.Helper()
 	deadline := time.Now().Add(errandDecline)
 	for {
@@ -40,15 +41,18 @@ func inviteAfterErrand(t *testing.T, ctx context.Context, c *Client, b *botclien
 		if r == 1 {
 			return
 		}
+		t.Logf("%s declined on errand %q", name, errand)
+		for b.Status().Errand != "" && time.Now().Before(deadline) {
+			select {
+			case <-ctx.Done():
+				t.Fatal(ctx.Err())
+			case <-time.After(2 * time.Second):
+			}
+		}
 		if time.Now().After(deadline) {
-			t.Fatalf("%s answered %d for %v, errand %q, want 1", name, r, errandDecline, errand)
+			t.Fatalf("%s answered %d for %v, errand %q, want 1", name, r, errandDecline, b.Status().Errand)
 		}
-		t.Logf("%s declined on errand %q, asking again", name, errand)
-		select {
-		case <-ctx.Done():
-			t.Fatal(ctx.Err())
-		case <-time.After(5 * time.Second):
-		}
+		back()
 	}
 }
 
@@ -67,15 +71,18 @@ func TestLivePlayerPartyRecall(t *testing.T) {
 	f := runWatched(t, ctx, tg, account, botSetup{persona: partyPersona, brain: withTravel(travel)})
 	b, name := f.bot, f.name
 
-	gmTeleport(t, ctx, gm, villageFar)
-	recallBot(t, ctx, tg, gm, name)
-	botLanded(t, ctx, gm, b, gm.Pos())
-	if err := gm.Select(ctx, f.id); err != nil {
-		t.Fatal(err)
+	field := func() {
+		gmTeleport(t, ctx, gm, villageFar)
+		recallBot(t, ctx, tg, gm, name)
+		botLanded(t, ctx, gm, b, gm.Pos())
+		if err := gm.Select(ctx, f.id); err != nil {
+			t.Fatal(err)
+		}
 	}
+	field()
 	gmGive(t, ctx, gm, f, scrollOfEscape, 1)
 	joined := len(f.watch.Seen(0))
-	inviteAfterErrand(t, ctx, gm.Client, f.bot, name)
+	inviteAfterErrand(t, ctx, gm.Client, b, name, field)
 	if _, _, err := f.watch.Await(ctx, joined, func(ev botclient.Event) bool {
 		_, ok := ev.(botclient.PartySmallWindowAll)
 		return ok
