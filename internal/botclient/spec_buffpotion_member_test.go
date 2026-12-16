@@ -11,8 +11,8 @@ import (
 // Features: buffs, party slot, bot party.
 //
 // Does a join member of a bot party drink its buff potion? It holds no spot
-// to drink at, so it drinks beside its leader (within the party's buff reach)
-// out of town, and not with its leader farther off. A free bot at its spot
+// to drink at, so it drinks beside its leader (within the party's buff reach),
+// town or not, and not with its leader farther off. A free bot at its spot
 // drinks it (the deed of the state tables). Owner question 6 on #1092,
 // answered 2026-12-15.
 func TestSpecBuffPotionMember(t *testing.T) {
