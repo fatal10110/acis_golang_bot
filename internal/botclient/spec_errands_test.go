@@ -15,10 +15,11 @@ import (
 
 // The tables of what an errand under way blocks (docs/composition.md section 1,
 // BT4), one a question, a row for an errand in each of its states. The bot
-// keeps seven hand-kept lists of "is an errand running" (F4), and a row
-// records what the bot does today: where the answers of two rows or two
-// questions disagree, the difference is the owner's question on #1092 and no
-// part of the spec settles it. A feature's spec set adds its errands' rows.
+// kept seven hand-kept lists of "is an errand running" (F4), and a row records
+// what the bot does: where the answers of two rows or two questions disagree,
+// the difference is an owner question on #1092, and the six asked so far are
+// answered (2026-12-15), the rows following the answers. A feature's spec set
+// adds its errands' rows.
 
 // errandRow is an errand in one of its states.
 type errandRow struct {
@@ -378,9 +379,9 @@ func TestSpecErrandHoldsInTown(t *testing.T) {
 // (e) Does a bot on the errand drop it when the party calls? A member of a
 // player's party whose leader leaves the town drops its trainer visit, its
 // shop visit and its supply trip, at once while it walks to or selects the NPC
-// or stands at the gatekeeper and else after the step in flight; a shop visit
-// awaiting a window or an answer ends with that wait, called or not, and a
-// supply trip's teleport asked of the gatekeeper is a step in flight that lands
+// and else after the step in flight: a shop visit awaiting a window or an
+// answer ends with that wait, called or not, and a supply trip's gatekeeper
+// visit likewise, its teleport asked of the gatekeeper being a step that lands
 // it in town (TestSpecErrandPartyCallLanding). With the leader staying, every
 // row still reports its errand at the same moments. Owner question 4 on #1092,
 // answered 2026-12-15.
@@ -401,7 +402,7 @@ func TestSpecErrandPartyCall(t *testing.T) {
 		{trainerListing, 50, 30 * time.Second, "train", "train", ""},
 		{trainerCosting, 50, 30 * time.Second, "train", "train", ""},
 		{trainerLearning, 50, 30 * time.Second, "train", "train", ""},
-		{supplyAtGate, 1950, 30 * time.Second, "supply", "", ""},
+		{supplyAtGate, 1950, 30 * time.Second, "supply", "supply", ""},
 		{supplyLeaving, 1950, 5 * time.Second, "supply", "supply", "supply"},
 		{shopWalking, 50, soon, "shop", "", ""},
 		{shopSelecting, 50, soon, "shop", "", ""},

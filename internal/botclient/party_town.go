@@ -220,15 +220,16 @@ func (b *Brain) townVisits() []*npcVisit {
 
 // townStep reports whether a step of a town errand is in flight at now: a
 // cast, an open trade, a gear UseItem awaiting its answer, an NPC
-// visit whose page is open or whose click awaits its answer, or a supply
-// trip's teleport asked of a gatekeeper or its Scroll of Escape read, which
-// land the bot in town (supplyTrip.teleported). It finishes
+// visit whose page is open or whose click awaits its answer, the supply
+// trip's gatekeeper visit included, or a supply trip's Scroll of Escape read:
+// the teleport asked of the gatekeeper or the recall lands the bot in town,
+// which ends the trip (supplyTrip.teleported). It finishes
 // before a member whose leader left town drops its errands.
 func (b *Brain) townStep(now time.Time) bool {
 	if b.world.Self.Casting(now) || b.world.Trade.Open() || now.Before(b.gear.until) {
 		return true
 	}
-	if t := &b.supplyTrip; t.active() && (!t.escapeAt.IsZero() || b.trip.v.active() && b.trip.step == tripGone) {
+	if t, v := &b.supplyTrip, &b.trip.v; t.active() && (!t.escapeAt.IsZero() || v.active() && (v.opened || now.Before(v.waitUntil))) {
 		return true
 	}
 	for _, v := range b.townVisits() {

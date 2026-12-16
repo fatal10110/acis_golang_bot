@@ -220,7 +220,7 @@ func (b *Brain) ruleTrade(now time.Time) (Action, bool) {
 // mode, an opening included (the server forbids it), in combat, from a player out of sight,
 // and while an errand is under way (onErrand) but for the hand-over, the fare
 // and the crafting give the errands themselves take, and a valuables round's
-// partner with an agreed price; else, unless the partner is exempt, within Every of its last accepted request
+// partner with an agreed price or a round settling; else, unless the partner is exempt, within Every of its last accepted request
 // (but for a partner with an agreed price in a valuables round) or with no
 // goods for sale, a valuable counting as goods in a round (valuableGoods).
 func (b *Brain) acceptTrade(partner int32, now time.Time) bool {
@@ -234,9 +234,10 @@ func (b *Brain) acceptTrade(partner int32, now time.Time) bool {
 	if b.handoverPartner(partner, now) || b.fareFrom(partner) || b.craftGiveFrom(partner, now) {
 		return true
 	}
-	if b.onErrand() && !b.agreedDeal(partner) {
+	if b.onErrand() && b.round.phase != roundSettle && !b.agreedDeal(partner) {
 		// A request would interrupt the errand; a valuables round's partner
-		// with an agreed price is the round's own business.
+		// with an agreed price is the round's own business, and a settling
+		// round waits for the requests pending (closeStep).
 		return false
 	}
 	if b.claimLive(now) && !b.hand.traded {
