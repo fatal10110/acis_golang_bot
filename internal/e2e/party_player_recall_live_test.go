@@ -22,6 +22,36 @@ const (
 	townRadius = 3000
 )
 
+// errandDecline is how long inviteAfterErrand keeps asking: a bot declines an
+// invitation while an errand is under way (a trainer or merchant visit, a
+// supply trip, a gatekeeper trip: #1092), and a bot just recalled to a town
+// often starts one.
+const errandDecline = 3 * time.Minute
+
+// inviteAfterErrand invites the player named name into c's party until it
+// accepts, asking again after a decline (the bot's errand, the status it logs)
+// for errandDecline.
+func inviteAfterErrand(t *testing.T, ctx context.Context, c *Client, b *botclient.Bot, name string) {
+	t.Helper()
+	deadline := time.Now().Add(errandDecline)
+	for {
+		errand := b.Status().Errand
+		r := invite(t, ctx, c, name)
+		if r == 1 {
+			return
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("%s answered %d for %v, errand %q, want 1", name, r, errandDecline, errand)
+		}
+		t.Logf("%s declined on errand %q, asking again", name, errand)
+		select {
+		case <-ctx.Done():
+			t.Fatal(ctx.Err())
+		case <-time.After(5 * time.Second):
+		}
+	}
+}
+
 // TestLivePlayerPartyRecall has the GM, a player-style leader (no bot
 // party slot names it), lead a bot carrying a Scroll of Escape in the field
 // by Talking Island and teleport to the village in its sight: the bot
@@ -45,9 +75,7 @@ func TestLivePlayerPartyRecall(t *testing.T) {
 	}
 	gmGive(t, ctx, gm, f, scrollOfEscape, 1)
 	joined := len(f.watch.Seen(0))
-	if r := invite(t, ctx, gm.Client, name); r != 1 {
-		t.Fatalf("%s answered %d, want 1", name, r)
-	}
+	inviteAfterErrand(t, ctx, gm.Client, f.bot, name)
 	if _, _, err := f.watch.Await(ctx, joined, func(ev botclient.Event) bool {
 		_, ok := ev.(botclient.PartySmallWindowAll)
 		return ok
