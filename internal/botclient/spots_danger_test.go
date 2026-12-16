@@ -250,7 +250,7 @@ func TestPackFitShipped(t *testing.T) {
 		{"gludio32_1725_27m1", squire6, 0, true},
 		{"gludio32_1725_28m1", squire6, 0, true},
 		{"gludio32_1725_29m1", squire6, 0, true},
-		{"gludio32_1725_30m1", squire6, 0, true},
+		{"gludio32_1725_30m1", squire6, 0, false},
 	}
 	spots := make(map[string]datapack.Spot)
 	for _, s := range dp.Spots() {

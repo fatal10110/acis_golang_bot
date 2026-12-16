@@ -177,13 +177,15 @@ func (p *SpotPolicy) fits(s *datapack.Spot, level int) bool { return p.fitsBand(
 // draws: those of them, spread evenly over its territory, within its aggro
 // range plus its clan call range of the bot, as a monster that sees the bot
 // attacks it (npc hostile_target.go) and calls the members of its clan
-// within ClanRange around it (npc/clan.go).
+// within ClanRange around it (npc/clan.go), and the neighbors the bot has
+// about it there (Spot.NeighborCount, which is already the monsters within
+// reach). A spot with no aggressive monster of its own has no pack.
 func spotPack(s *datapack.Spot) float64 {
 	if s.Aggressive == 0 || s.Area <= 0 {
 		return 0
 	}
 	r := float64(s.AggroRange + s.ClanRange)
-	return float64(s.Aggressive) * min(1, math.Pi*r*r/s.Area)
+	return float64(s.Aggressive)*min(1, math.Pi*r*r/s.Area) + s.NeighborCount()
 }
 
 // spotFits reports whether s fits the bot at now: its level, no pack a
