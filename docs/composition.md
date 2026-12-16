@@ -846,7 +846,9 @@ process, its mutex the one owner of its cells, keyed by spot, a level band of fi
 bot's role, with the pooled hours and deaths of each band and role beside them; every cell decays
 with a half-life of six hours, and the shrink toward the pooled rate weighs two hours. A stay feeds
 it every five minutes of stay time, when a death ends it and when it pauses or ends, only while no
-party has been in it; a death counts when no player hit the bot and a monster did. A table that has
+party has been in it and an earning spot's stays feed nothing (a death penalty's looser survival
+bound would raise the healthy bots' rates); a death counts when no player hit the bot and a monster
+did. A table that has
 met no death scales nothing. The killer's kind is kept on the stay, not in the outcome record, so
 `-outcome-log` is unchanged.
 

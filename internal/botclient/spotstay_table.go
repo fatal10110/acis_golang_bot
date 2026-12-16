@@ -201,7 +201,7 @@ func (b *Brain) tableScale(values map[int]float64, now time.Time) {
 	}
 }
 
-// stayExposure is the minutes the stay has run at now.
+// exposure is the minutes the stay has run at now.
 func (st *spotStay) exposure(now time.Time) float64 {
 	m := st.rec.Minutes
 	if st.running() {
@@ -213,23 +213,26 @@ func (st *spotStay) exposure(now time.Time) float64 {
 // stayDeathEvent notes, before the world applies ev, that ev is the bot's
 // own death to a monster: the Die clears the attackers its killer is read
 // from. A death to a player (killer), to nothing that attacked it (a fall,
-// the water) and one it entered the world with are not.
+// the water, whatever the bot had targeted) and one it entered the world
+// with are not.
 func (b *Brain) stayDeathEvent(ev Event, now time.Time) {
 	s, st := &b.world.Self, &b.stay
 	if e, ok := ev.(Die); !ok || !st.open || b.cfg.SpotTable == nil || e.ObjectID != s.ObjectID || s.Dead || b.enteredDie {
 		return
 	}
-	st.monsterDied = b.killer(now) == "" && b.deathNPC(now) != 0
+	st.monsterDied = b.killer(now) == "" && b.attackerNPC(now) != 0
 }
 
 // stayFeed feeds the stay's hours since its last feed, and its monster
 // deaths, to the spot table at now: when tableFeedEvery of them are due,
 // when force is set (a death, a pause, the stay's end) or when the bot has
 // joined a party (the hours before were solo, and the stay feeds nothing
-// more). Nothing for a stay that was in a party.
+// more). Nothing for a stay that was in a party, nor for an earning spot's:
+// a bot under a death penalty farms there by a looser survival bound
+// (earnMargin), which would raise the rates of the healthy bots' band.
 func (b *Brain) stayFeed(now time.Time, force bool) {
 	t, st := b.cfg.SpotTable, &b.stay
-	if t == nil || !st.open || st.grouped {
+	if t == nil || !st.open || st.grouped || st.rec.Earning {
 		return
 	}
 	if b.world.Party.In() {

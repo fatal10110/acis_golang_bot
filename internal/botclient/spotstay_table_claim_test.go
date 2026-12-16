@@ -7,9 +7,10 @@ import (
 	"github.com/fatal10110/acis_golang_bot/internal/datapack"
 )
 
-// The claim and earning orders under the spot table (FE3b, #1111). They are
-// white-box over the spot value and earning fixtures (valueSpots, earnSpot):
-// the spec suite's builders cannot reach the travel map's kill values.
+// The earning order and the value scaling under the spot table (FE3b, #1111).
+// The claim order is a spec (spec_spot_table_test.go). These are white-box
+// like TestEarnClaim, over its fixtures: the earning mode starts from a death
+// penalty and a bot too weak for every spot, a state no spec builder makes.
 
 // deadlyAt feeds table with hours and deaths at spot for brain b's band and
 // role, at its pick's time.
@@ -17,68 +18,9 @@ func deadlyAt(b *Brain, table *SpotTable, spot int, hours, deaths float64) {
 	table.Feed(spot, b.world.Self.Level, b.persona.Role, hours, deaths, at(0))
 }
 
-// TestSpotTableClaimValue: the spot value a hunter ranks by is scaled by the
-// deaths an hour the table holds of each spot, for its band and role; the
-// walk and the other keys stay as they were, and a bot with no table, a free
-// table, an empty one and one of another band or role claims as before.
-func TestSpotTableClaimValue(t *testing.T) {
-	gem := earnSpot("gem", 3000)
-	gem.Mobs = []datapack.Mob{{NPCID: valueGemMob, Level: 5, Count: 5, Combat: giantToad}}
-	gem.Monsters = gem.Mobs
-	ore := earnSpot("ore", 1000)
-	ore.Mobs = []datapack.Mob{{NPCID: valueOreMob, Level: 5, Count: 5, Combat: giantToad}}
-	ore.Monsters = ore.Mobs
-	spots := []datapack.Spot{ore, gem}
-	tests := []struct {
-		name  string
-		price float64
-		feed  func(b *Brain, t *SpotTable)
-		want  int
-	}{
-		{name: "no table: the gems, the better paid", want: 1},
-		{name: "an empty table", price: 1, feed: func(*Brain, *SpotTable) {}, want: 1},
-		{name: "the gems kill, the price 1", price: 1, feed: func(b *Brain, t *SpotTable) {
-			deadlyAt(b, t, 0, 100, 0)
-			deadlyAt(b, t, 1, 100, 5000)
-		}, want: 0},
-		{name: "the gems kill, a free table", price: 0, feed: func(b *Brain, t *SpotTable) {
-			deadlyAt(b, t, 0, 100, 0)
-			deadlyAt(b, t, 1, 100, 5000)
-		}, want: 1},
-		{name: "the gems kill another band", price: 1, feed: func(b *Brain, t *SpotTable) {
-			t.Feed(1, b.world.Self.Level+tableBandWidth, b.persona.Role, 10, 200, at(0))
-		}, want: 1},
-		{name: "the gems kill another role", price: 1, feed: func(b *Brain, t *SpotTable) {
-			t.Feed(1, b.world.Self.Level, RoleSupport+1, 10, 200, at(0))
-		}, want: 1},
-		{name: "both kill alike: the better paid still", price: 1, feed: func(b *Brain, t *SpotTable) {
-			deadlyAt(b, t, 0, 10, 10)
-			deadlyAt(b, t, 1, 10, 10)
-		}, want: 1},
-		{name: "the deaths are old", price: 1, feed: func(b *Brain, t *SpotTable) {
-			t.Feed(1, b.world.Self.Level, b.persona.Role, 10, 200, at(0).Add(-30*tableHalfLife))
-			deadlyAt(b, t, 0, 10, 0)
-		}, want: 1},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			b := newValueBrain(t, valueNPCs(), spots...)
-			if tt.feed != nil {
-				b.cfg.SpotTable = NewSpotTable(tt.price)
-				tt.feed(b, b.cfg.SpotTable)
-			}
-			b.pickSpot(at(time.Second))
-			if v := &b.spot; !v.held || v.idx != tt.want {
-				t.Fatalf("spot %d held %v, want %d", v.idx, v.held, tt.want)
-			}
-		})
-	}
-}
-
-// TestSpotTableClaimOrderKeys: the table scales a value and leaves its key
-// order: a spot with no value (the walk alone ranks it) is not touched
-// however deadly the table says it is, and the map keeps its keys.
-func TestSpotTableClaimOrderKeys(t *testing.T) {
+// TestSpotTableScale: the table scales a value an hour and keeps the map's
+// keys, so the order the claim compares its keys in is the one it had.
+func TestSpotTableScale(t *testing.T) {
 	b := newValueBrain(t, valueNPCs(), valueSpots()...)
 	table := NewSpotTable(1)
 	b.cfg.SpotTable = table
@@ -93,15 +35,6 @@ func TestSpotTableClaimOrderKeys(t *testing.T) {
 	b.tableScale(none, at(0))
 	if none != nil {
 		t.Fatalf("a nil map became %v", none)
-	}
-	// Spots no value ranks stay as the walk orders them: no hunt value, no
-	// scaled key.
-	b = newSpotBrain(t, 6, earnSpot("near", 1000), earnSpot("far", 3000))
-	b.cfg.SpotTable = NewSpotTable(1)
-	deadlyAt(b, b.cfg.SpotTable, 0, 10, 100)
-	b.pickSpot(at(time.Second))
-	if v := &b.spot; !v.held || v.idx != 0 {
-		t.Fatalf("spot %d held %v, want the near one: the walk alone ranks it", v.idx, v.held)
 	}
 }
 
@@ -131,6 +64,45 @@ func TestSpotTableEarn(t *testing.T) {
 			b.decide(at(time.Second))
 			if v := &b.spot; !v.held || !v.earning || v.idx != tt.want {
 				t.Fatalf("spot %d held %v earning %v, want %d earning", v.idx, v.held, v.earning, tt.want)
+			}
+		})
+	}
+}
+
+// TestSpotTableStayKinds: the table alone opens the stay (no outcome queue,
+// and no record put on a nil one), a stay on an earning spot feeds nothing,
+// and the queue and the table both get a stay they are both on.
+func TestSpotTableStayKinds(t *testing.T) {
+	for _, tt := range []struct {
+		name    string
+		queue   bool
+		earning bool
+		want    bool
+	}{
+		{name: "the table alone", want: true},
+		{name: "the table and the queue", queue: true, want: true},
+		{name: "an earning spot", earning: true},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			b, q, r := newStayBrain(t)
+			table := NewSpotTable(1)
+			b.cfg.SpotTable = table
+			if !tt.queue {
+				b.cfg.Outcomes = nil
+			}
+			b.spot.earning = tt.earning
+			r.arrive(0)
+			now := r.clockTo(2 * time.Minute)
+			b.leaveSpot()
+			if b.stay.open {
+				t.Fatal("the stay is open after the spot was given up")
+			}
+			if tt.queue && len(drainOutcomes(q)) != 1 {
+				t.Fatal("the queue got no record")
+			}
+			hours, _ := table.Cell(0, b.world.Self.Level, b.persona.Role, now)
+			if got := hours > 1.9/60 && hours < 2.1/60; got != tt.want || !tt.want && hours != 0 {
+				t.Fatalf("%.4f hours in the table, want two minutes: %v", hours, tt.want)
 			}
 		})
 	}

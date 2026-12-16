@@ -108,6 +108,21 @@ func TestSpecSpotTableDeathWithoutAttacker(t *testing.T) {
 	}
 }
 
+// Features: spot table, spots.
+//
+// A death to nothing that attacked the bot is not a monster's even when the
+// bot had a monster targeted.
+func TestSpecSpotTableDeathWithTarget(t *testing.T) {
+	s, table := tableSpec(t)
+	s.stays(2 * time.Minute)
+	s.feed(monster(firstWolf, 20001, botclient.Point{X: 30}))
+	s.feed(botclient.MyTargetSelected{ObjectID: firstWolf})
+	s.feed(selfDie)
+	if _, d := cell(s, table); d != 0 {
+		t.Fatalf("%v deaths, want none: nothing hit the bot", d)
+	}
+}
+
 // Features: spot table, party.
 //
 // A stay that was in a party is not solo: the hours before the party count
@@ -156,5 +171,66 @@ func TestSpecSpotTableNoDeathChangesNothing(t *testing.T) {
 	}
 	if len(with) == 0 || !reflect.DeepEqual(with, without) {
 		t.Fatalf("frames differ with a table that holds hours and no death:\n%v\n%v", with, without)
+	}
+}
+
+// valuedSpots are two spots of orc lieutenants the hunter fits, the near one
+// at 700 with a kill worth little, the far one at 1500 worth much: the spot
+// value ranks the far one first, the walk the near one.
+func valuedSpots(t *testing.T, table *botclient.SpotTable, worth bool) botclient.BrainConfig {
+	t.Helper()
+	far := packSpot("far", 1500)
+	far.Mobs[0].NPCID = 2
+	far.Monsters = far.Mobs
+	cfg := onSpots(t, packSpot("near", 700), far)
+	if worth {
+		botclient.SetKillValues(cfg.Travel, map[int32]float64{1: 10, 2: 100})
+	}
+	cfg.SpotTable = table
+	return cfg
+}
+
+// Features: spot table, spots.
+//
+// The spot value a hunter claims by is scaled by the deaths an hour the
+// table holds of each spot, for the hunter's level band and role: a spot
+// that kills is passed over for the one that pays less, and only that. A
+// table with nothing in it, one with the deaths of another band or role and
+// one at a price of 0 claim as no table does, and the hunter whose spots have
+// no value, ranked by the walk alone, takes the near one whatever the table
+// says of it.
+func TestSpecSpotTableClaim(t *testing.T) {
+	role := botclient.HunterPersona().Role
+	deadly := func(spot int, level int32, role botclient.Role) func(*botclient.SpotTable) {
+		return func(tb *botclient.SpotTable) {
+			tb.Feed(spot, level, role, 100, 5000, specStart)
+			tb.Feed(1-spot, level, role, 100, 0, specStart)
+		}
+	}
+	for _, tt := range []struct {
+		name  string
+		price float64
+		worth bool
+		feed  func(*botclient.SpotTable)
+		want  int32
+	}{
+		{name: "no deaths: the value ranks", price: 1, worth: true, want: 1500},
+		{name: "the far spot kills", price: 1, worth: true, feed: deadly(1, hunterLevel, role), want: 700},
+		{name: "the near spot kills: the far one stays", price: 1, worth: true, feed: deadly(0, hunterLevel, role), want: 1500},
+		{name: "the far spot kills at a price of 0", price: 0, worth: true, feed: deadly(1, hunterLevel, role), want: 1500},
+		{name: "the far spot kills another band", price: 1, worth: true, feed: deadly(1, hunterLevel+10, role), want: 1500},
+		{name: "the far spot kills another role", price: 1, worth: true, feed: deadly(1, hunterLevel, botclient.RoleSupport), want: 1500},
+		{name: "the near spot kills and no value ranks: the walk", price: 1, feed: deadly(0, hunterLevel, role), want: 700},
+		{name: "the far spot kills and no value ranks: the walk", price: 1, feed: deadly(1, hunterLevel, role), want: 700},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			table := botclient.NewSpotTable(tt.price)
+			if tt.feed != nil {
+				tt.feed(table)
+			}
+			s := newSpec(t, valuedSpots(t, table, tt.worth))
+			s.enter(armedHunter())
+			s.walksToSpot(tt.want)
+		})
 	}
 }
