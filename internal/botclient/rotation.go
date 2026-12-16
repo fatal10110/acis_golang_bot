@@ -324,8 +324,10 @@ func (b *Brain) isToggle(skill int32) bool {
 // on while fighting with MP above its bound and its weapon worn
 // (Toggle.Weapons) and, for a servitor toggle, its servitor out and alive
 // (Toggle.Servitor), off with MP under it, with another weapon, without the
-// servitor or out of a fight (docs/strategy.md, Design section 9). Each switch waits for the
-// last one to settle; ok is false when none is due.
+// servitor or out of a fight (docs/strategy.md, Design section 9). A toggle
+// the bot's class does not regenerate the drain of (toggleCovered, #1240) is
+// not turned on; one already on follows the rules above. Each switch waits
+// for the last one to settle; ok is false when none is due.
 func (b *Brain) toggleCast(toggles []Toggle, fighting bool, now time.Time) (Action, bool) {
 	s := &b.world.Self
 	var worn string
@@ -337,7 +339,7 @@ func (b *Brain) toggleCast(toggles []Toggle, fighting bool, now time.Time) (Acti
 		armed := fighting && (len(t.Weapons) == 0 || slices.Contains(t.Weapons, worn)) && (!t.Servitor || b.liveServitor() != nil)
 		switch {
 		case on && armed && !below(s.MP, s.MaxMP, t.MPAbove),
-			!on && (!armed || !above(s.MP, s.MaxMP, t.MPAbove)),
+			!on && (!armed || !above(s.MP, s.MaxMP, t.MPAbove) || !toggleCovered(s.ClassID, t.Skill, s.Level)),
 			b.toggleSettling(t.Skill, now) || !b.castReady(t.Skill, now):
 			continue
 		}
@@ -412,12 +414,23 @@ func (b *Brain) effectsOf(id int32) (Buffs, map[int32]int32) {
 // under the stack rule (docs/strategy.md, Design section 4): only while
 // the patient holds no effect of the skill's stack type at an equal or
 // higher stack order, except the skill's own effect at its order with
-// under RebuffBefore left, which it renews. A weaker effect of the type is
-// upgraded, as the server replaces it. A skill without a known stack type
-// (no travel map, no stacking effect) is due while its own effect is
-// missing or ends within RebuffBefore.
+// under RebuffBefore left (a song or dance: SongRebuffBefore), which it
+// renews. A weaker effect of the type is upgraded, as the server replaces
+// it. A skill without a known stack type (no travel map, no stacking
+// effect) is due while its own effect is missing or ends within that margin.
 func (b *Brain) buffDue(id, skill int32, now time.Time) bool {
-	return b.buffDueWithin(id, skill, b.persona.RebuffBefore, now)
+	return b.buffDueWithin(id, skill, b.rebuffBefore(skill), now)
+}
+
+// rebuffBefore is how long before it ends a buff skill is renewed:
+// SongRebuffBefore for a song or dance (a skill the datapack marks Dance, at
+// the level the bot knows), RebuffBefore for any other. Without a travel map
+// every skill is the latter.
+func (b *Brain) rebuffBefore(skill int32) time.Duration {
+	if b.cfg.Travel.isDance(skill, b.world.Skills[skill].Level) {
+		return b.persona.SongRebuffBefore
+	}
+	return b.persona.RebuffBefore
 }
 
 // buffDueWithin is buffDue with before in place of RebuffBefore: with none,

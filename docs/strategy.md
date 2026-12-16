@@ -870,8 +870,8 @@ type Build struct {
   its HP bound: Group Heal at two under 60 %, Chant of Life at one under 50 %). **Stack rule**
   (S6, for every buff, self, party or member): a buff is cast on a target only while that target
   has no effect of the skill's `stackType` at an equal or higher `stackOrder`; the one exception
-  is the same skill's own effect at the same order with less than `RebuffBefore` left, which it
-  renews. An equal-order partner's effect (Guts over Frenzy) or a stronger one is never cast over;
+  is the same skill's own effect at the same order with less than `RebuffBefore` left (a song or
+  dance: `SongRebuffBefore`, 10 s, #1239), which it renews. An equal-order partner's effect (Guts over Frenzy) or a stronger one is never cast over;
   a weaker effect of another skill in the stack is upgraded, as the server replaces it (Chant of
   Shielding level 2, order 2, over Shield level 1, order 1). Sources:
   `AbnormalStatusUpdate` for the bot, `PartySpelled` (skill id, level, seconds left) for members,
@@ -1059,6 +1059,9 @@ every 5 s, Vicious Stance by level, Relax 2 MP every 2 s (`skills/1000-1099.xml`
 
 - **Combat toggles** (Soul Cry, Accuracy, Vicious Stance) go on when the bot engages and its MP is above the
   row's bound, and off when MP falls under it, when the fight ends, and always before the bot sits.
+  A draining one is turned on only where the class's regeneration covers its drain (#1240,
+  `toggleCovered`; `docs/mp-budget.md` "How a row is priced"): where it does not, the toggle is not
+  turned on at engage, and one already on follows the rules above.
 - **Relax** replaces the plain sit for the rows that have it (human and orc fighter trees): out of
   combat, standing, below `SitHP` and with MP for it, the bot casts Relax, which sits it. It stands
   as today at `StandHP`, or the server ends Relax at full HP. A bot without the MP sits plainly.

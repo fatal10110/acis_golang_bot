@@ -34,6 +34,7 @@ func literalDefaultPersona() Persona {
 		TrainerReach:        8000,
 		Spots:               defaultSpotPolicy(),
 		RebuffBefore:        time.Minute,
+		SongRebuffBefore:    10 * time.Second,
 		FinisherMargin:      1.1,
 		DebuffFloor:         50,
 		AssistMin:           500 * time.Millisecond,

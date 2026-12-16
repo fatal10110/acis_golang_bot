@@ -24,6 +24,9 @@ func (r *recordSender) Send(p []byte) error {
 // the build compiles the real row.
 func newTestBrain(t *testing.T, p Persona) (*Brain, *recordSender) {
 	t.Helper()
+	// The rows' tests pin each kit's toggles, with the cover table off
+	// (toggleCovered; spec_toggle_cover_test.go plays it).
+	noToggleCover(t)
 	w := newTestWorld(t)
 	w.Self.HP, w.Self.MaxHP, w.Self.MP, w.Self.MaxMP = 100, 100, 100, 100
 	out := &recordSender{}

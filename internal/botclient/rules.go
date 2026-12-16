@@ -77,8 +77,12 @@ type Persona struct {
 	// Buffs are the buffs the bot keeps on itself and on the party members
 	// in sight, the leader first, renewed out of combat once missing or
 	// with under RebuffBefore left (rule 7). Only known skills are cast.
-	Buffs        []Buff
-	RebuffBefore time.Duration
+	// SongRebuffBefore is RebuffBefore for a song or dance, which lasts 2
+	// minutes and whose recast costs more MP for each one already up
+	// (#1239); 0 renews one only once it has ended.
+	Buffs            []Buff
+	RebuffBefore     time.Duration
+	SongRebuffBefore time.Duration
 	// FinisherMargin is how much a magic attack step's modeled damage must
 	// exceed a monster's HP left to count as a kill: rotationCast casts the
 	// cheapest ready step that kills first (finisherCast; #979). 0 or less
