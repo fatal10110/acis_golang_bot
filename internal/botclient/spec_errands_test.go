@@ -240,10 +240,12 @@ func TestSpecErrandPartyInvitation(t *testing.T) {
 
 // Features: errands, trainer, shop, supply trip, gatekeeper trip, private store, trade.
 //
-// (b) Does a bot on the errand answer a trade? As with none: no errand list is
-// read, and a partner the persona exempts is accepted in every state. Owner
-// question 2 on #1092. An opening store is no row: the server delivers no
-// trade request to a bot managing a store or in store mode
+// (b) Does a bot on the errand answer a trade? It declines one on every errand,
+// a partner the persona exempts included (onErrand); the hand-over, the fare
+// and the crafting give belong to errands themselves and a valuables round's
+// agreed partner to its round, which no row here is. Owner question 2 on
+// #1092, answered 2026-12-15. An opening store is no row: the server delivers
+// no trade request to a bot managing a store or in store mode
 // (network/trade.go handleTradeRequest).
 func TestSpecErrandTradeRequest(t *testing.T) {
 	for _, tc := range []struct {
@@ -251,26 +253,26 @@ func TestSpecErrandTradeRequest(t *testing.T) {
 		accept bool
 	}{
 		{noErrand, true},
-		{trainerSelecting, true},
-		{trainerTalking, true},
-		{trainerListing, true},
-		{trainerCosting, true},
-		{trainerLearning, true},
-		{supplyWalking, true},
-		{supplyAtGate, true},
-		{supplyLeaving, true},
-		{shopWalking, true},
-		{shopSelecting, true},
-		{shopTalking, true},
-		{shopAsksSell, true},
-		{shopSelling, true},
-		{shopAsksBuy, true},
-		{shopBuying, true},
+		{trainerSelecting, false},
+		{trainerTalking, false},
+		{trainerListing, false},
+		{trainerCosting, false},
+		{trainerLearning, false},
+		{supplyWalking, false},
+		{supplyAtGate, false},
+		{supplyLeaving, false},
+		{shopWalking, false},
+		{shopSelecting, false},
+		{shopTalking, false},
+		{shopAsksSell, false},
+		{shopSelling, false},
+		{shopAsksBuy, false},
+		{shopBuying, false},
 		{hunterNoErrand, true},
-		{keeperWalking, true},
-		{keeperTalking, true},
-		{keeperListing, true},
-		{keeperLeaving, true},
+		{keeperWalking, false},
+		{keeperTalking, false},
+		{keeperListing, false},
+		{keeperLeaving, false},
 	} {
 		t.Run(tc.row.name, func(t *testing.T) {
 			cfg := tc.row.config(t)
