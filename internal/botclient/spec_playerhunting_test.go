@@ -274,9 +274,9 @@ func TestSpecHuntPKModeTakesOneVictimAnHour(t *testing.T) {
 	}
 }
 
-// challengeSpecConfig is a bot that challenges: Duels mode on, a spot at x 700
+// huntSpecChallengeConfig is a bot that challenges: Duels mode on, a spot at x 700
 // and the game data of the engage estimate.
-func challengeSpecConfig(t *testing.T) botclient.BrainConfig {
+func huntSpecChallengeConfig(t *testing.T) botclient.BrainConfig {
 	t.Helper()
 	cfg := huntSpecConfig(t, botclient.PvPPolicy{Duels: true})
 	cfg.Nav = botclient.FixtureNav(t)
@@ -284,9 +284,9 @@ func challengeSpecConfig(t *testing.T) botclient.BrainConfig {
 	return cfg
 }
 
-// challengeSpecAtSpot is the bot self of cfg farming its spot at x 700 with the
+// huntSpecChallengeAtSpot is the bot self of cfg farming its spot at x 700 with the
 // players evs in sight there.
-func challengeSpecAtSpot(t *testing.T, cfg botclient.BrainConfig, self botclient.UserInfo, evs ...botclient.Event) *spec {
+func huntSpecChallengeAtSpot(t *testing.T, cfg botclient.BrainConfig, self botclient.UserInfo, evs ...botclient.Event) *spec {
 	t.Helper()
 	s := newSpec(t, cfg)
 	s.enter(self)
@@ -297,17 +297,17 @@ func challengeSpecAtSpot(t *testing.T, cfg botclient.BrainConfig, self botclient
 	return s
 }
 
-// challengeSpecAt is a player at the spot's side.
-func challengeSpecAt(id int32, name string, class int32) botclient.CharInfo {
+// huntSpecChallengeAt is a player at the spot's side.
+func huntSpecChallengeAt(id int32, name string, class int32) botclient.CharInfo {
 	return botclient.CharInfo{
 		ObjectID: id, Name: name, ClassID: class, Pos: botclient.Point{X: 700, Y: 300}, RunSpeed: 124, Running: true, CollisionRadius: 9,
 	}
 }
 
-// challenges are the names the frames sent challenge to a duel: the rule
+// huntSpecChallenges are the names the frames sent challenge to a duel: the rule
 // "challenge"'s RequestDuelStart, which the suite has no decoder for, read as
 // bytes.
-func challenges(sent []botclient.Sent, names ...string) []string {
+func huntSpecChallenges(sent []botclient.Sent, names ...string) []string {
 	var got []string
 	for _, f := range sent {
 		for _, name := range names {
@@ -319,13 +319,13 @@ func challenges(sent []botclient.Sent, names ...string) []string {
 	return got
 }
 
-// challengeSpecWaits plays s on a second at a time until the bot challenges name,
+// huntSpecChallengeWaits plays s on a second at a time until the bot challenges name,
 // and fails the spec when it does not within the bound. The challenge's answer
 // is due before the next frame, as the server's is.
-func challengeSpecWaits(s *spec, name string, within time.Duration) {
+func huntSpecChallengeWaits(s *spec, name string, within time.Duration) {
 	s.t.Helper()
 	for range int(within / time.Second) {
-		if len(challenges(s.played(time.Second), name)) > 0 {
+		if len(huntSpecChallenges(s.played(time.Second), name)) > 0 {
 			return
 		}
 	}
@@ -338,11 +338,11 @@ func challengeSpecWaits(s *spec, name string, within time.Duration) {
 // to a duel, by the rule "challenge": one RequestDuelStart naming it, and no
 // second while that challenge waits.
 func TestSpecChallengeAsksAPlayerAtItsSpot(t *testing.T) {
-	s := challengeSpecAtSpot(t, challengeSpecConfig(t), huntSpecSelf(), challengeSpecAt(huntSpecFoe, huntSpecName, 0))
-	if got := challenges(s.played(30*time.Second), huntSpecName); len(got) != 1 {
+	s := huntSpecChallengeAtSpot(t, huntSpecChallengeConfig(t), huntSpecSelf(), huntSpecChallengeAt(huntSpecFoe, huntSpecName, 0))
+	if got := huntSpecChallenges(s.played(30*time.Second), huntSpecName); len(got) != 1 {
 		t.Fatalf("challenges %v within 30 seconds, want one of %q", got, huntSpecName)
 	}
-	if got := challenges(s.played(5*time.Minute), huntSpecName); len(got) != 0 {
+	if got := huntSpecChallenges(s.played(5*time.Minute), huntSpecName); len(got) != 0 {
 		t.Fatalf("challenges %v while the first waits", got)
 	}
 }
@@ -375,7 +375,7 @@ func TestSpecChallengeHoldsBack(t *testing.T) {
 		{name: "the bot's mode is off", edit: func(c *botclient.BrainConfig) { c.Persona.PvP.Duels = false }},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
-			cfg, self, foe := challengeSpecConfig(t), huntSpecSelf(), challengeSpecAt(huntSpecFoe, huntSpecName, 0)
+			cfg, self, foe := huntSpecChallengeConfig(t), huntSpecSelf(), huntSpecChallengeAt(huntSpecFoe, huntSpecName, 0)
 			if tt.edit != nil {
 				tt.edit(&cfg)
 			}
@@ -385,11 +385,11 @@ func TestSpecChallengeHoldsBack(t *testing.T) {
 			if tt.foe != nil {
 				tt.foe(&foe)
 			}
-			s := challengeSpecAtSpot(t, cfg, self, foe)
+			s := huntSpecChallengeAtSpot(t, cfg, self, foe)
 			if tt.then != nil {
 				s.feed(tt.then)
 			}
-			if got := challenges(s.played(2*time.Minute), huntSpecName, foe.Name); len(got) != 0 {
+			if got := huntSpecChallenges(s.played(2*time.Minute), huntSpecName, foe.Name); len(got) != 0 {
 				t.Fatalf("challenges %v", got)
 			}
 		})
@@ -401,12 +401,12 @@ func TestSpecChallengeHoldsBack(t *testing.T) {
 // A bot that is not at its spot, or on the road to it, challenges nobody on its
 // own.
 func TestSpecChallengeNeedsASpot(t *testing.T) {
-	cfg := challengeSpecConfig(t)
+	cfg := huntSpecChallengeConfig(t)
 	cfg.Spots = nil
 	s := newSpec(t, cfg)
 	s.enter(huntSpecSelf())
 	s.feed(huntSpecPlayer(huntSpecFoe, huntSpecName, 0, 0, 0))
-	if got := challenges(s.played(5*time.Minute), huntSpecName); len(got) != 0 {
+	if got := huntSpecChallenges(s.played(5*time.Minute), huntSpecName); len(got) != 0 {
 		t.Fatalf("challenges %v with no spot", got)
 	}
 }
@@ -417,19 +417,19 @@ func TestSpecChallengeNeedsASpot(t *testing.T) {
 // sooner than three minutes after the first, and the player who declined not
 // for two hours.
 func TestSpecChallengePacing(t *testing.T) {
-	s := challengeSpecAtSpot(t, challengeSpecConfig(t), huntSpecSelf(), challengeSpecAt(huntSpecFoe, huntSpecName, 0))
-	challengeSpecWaits(s, huntSpecName, 30*time.Second)
+	s := huntSpecChallengeAtSpot(t, huntSpecChallengeConfig(t), huntSpecSelf(), huntSpecChallengeAt(huntSpecFoe, huntSpecName, 0))
+	huntSpecChallengeWaits(s, huntSpecName, 30*time.Second)
 	first := s.now
-	s.feed(botclient.SystemMessage{ID: botclient.MsgS1DeclinedYourDuel, Text: [2]string{huntSpecName}}, challengeSpecAt(huntSpecOther, "Other", 0))
-	if got := challenges(s.played(first.Add(3*time.Minute-time.Second).Sub(s.now)), huntSpecName, "Other"); len(got) != 0 {
+	s.feed(botclient.SystemMessage{ID: botclient.MsgS1DeclinedYourDuel, Text: [2]string{huntSpecName}}, huntSpecChallengeAt(huntSpecOther, "Other", 0))
+	if got := huntSpecChallenges(s.played(first.Add(3*time.Minute-time.Second).Sub(s.now)), huntSpecName, "Other"); len(got) != 0 {
 		t.Fatalf("challenges %v inside three minutes of the last", got)
 	}
-	challengeSpecWaits(s, "Other", 30*time.Second)
+	huntSpecChallengeWaits(s, "Other", 30*time.Second)
 	s.feed(botclient.SystemMessage{ID: botclient.MsgS1DeclinedYourDuel, Text: [2]string{"Other"}})
-	if got := challenges(s.played(first.Add(119*time.Minute).Sub(s.now)), huntSpecName); len(got) != 0 {
+	if got := huntSpecChallenges(s.played(first.Add(119*time.Minute).Sub(s.now)), huntSpecName); len(got) != 0 {
 		t.Fatalf("challenges %v of the player who declined, inside two hours", got)
 	}
-	challengeSpecWaits(s, huntSpecName, 10*time.Minute)
+	huntSpecChallengeWaits(s, huntSpecName, 10*time.Minute)
 }
 
 // Features: playerhunting, duels.
@@ -438,7 +438,7 @@ func TestSpecChallengePacing(t *testing.T) {
 // reaction, wherever the bot is: no spot is needed. One heard in the combat
 // stance is dropped, though the stance ends.
 func TestSpecChallengeAnswersAWhisperedDuel(t *testing.T) {
-	cfg := challengeSpecConfig(t)
+	cfg := huntSpecChallengeConfig(t)
 	cfg.Spots = nil
 	for _, tt := range []struct {
 		name   string
@@ -459,7 +459,7 @@ func TestSpecChallengeAnswersAWhisperedDuel(t *testing.T) {
 			s.feed(tt.before...)
 			s.feed(botclient.CreatureSay{ObjectID: huntSpecFoe, Type: botwire.ChatTell, Name: huntSpecName, Text: "duel"})
 			s.feed(tt.after...)
-			got := challenges(s.played(time.Minute), huntSpecName)
+			got := huntSpecChallenges(s.played(time.Minute), huntSpecName)
 			if (len(got) == 1) != tt.want || len(got) > 1 {
 				t.Fatalf("challenges %v, want one: %v", got, tt.want)
 			}

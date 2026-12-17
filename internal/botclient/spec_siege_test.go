@@ -547,3 +547,30 @@ func TestSpecSiegeKeepsSpotsOutOfARunningBattlefield(t *testing.T) {
 		t.Fatal("no walk back to the spot after the block lapsed")
 	}
 }
+
+// Features: siege, pvp.
+//
+// A player of the bot's own side that hits it in the battlefield is not fought
+// back, even when it hits; one of the other side is, by the attacked rule.
+func TestSpecSiegeNeverFightsItsOwnSideBack(t *testing.T) {
+	const siege = botwire.RelationInSiege
+	for _, tt := range []struct {
+		name     string
+		relation int32
+		back     bool
+	}{
+		{name: "a defender hits", relation: siege | botwire.RelationEnemy, back: true},
+		{name: "a fellow attacker hits", relation: siege | botwire.RelationAttacker},
+		{name: "a fellow attacker shown as ally hits", relation: siege | botwire.RelationAttacker | botwire.RelationAlly},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			s := siegeSpecTakingPart(t)
+			s.feed(siegeSpecPlayer(siegeSpecFoe, 3600, tt.relation)...)
+			s.feed(hitsFrom(siegeSpecFoe, 3600, 5, 90)...)
+			sent := s.played(20 * time.Second)
+			if got := arenaSpecActsOn(sent, "attacked", siegeSpecFoe); got != tt.back {
+				t.Fatalf("fought back = %v, want %v", got, tt.back)
+			}
+		})
+	}
+}
