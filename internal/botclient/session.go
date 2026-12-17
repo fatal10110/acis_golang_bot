@@ -462,7 +462,11 @@ func (b *Bot) play(ctx context.Context, g gameSession, self Self) error {
 		}
 	}()
 	reading = true
-	brain := b.newBrain(w, q, g, b.cfg.Clock, b.sessionBrain(skips))
+	// The brain writes through the send guard, which only counts (guard.go).
+	// It starts full now, so the frames of entering the game, written
+	// before, are not counted.
+	out := newSendGuard(g, b.cfg.Clock, entered, b.brain.Metrics, b.log)
+	brain := b.newBrain(w, q, out, b.cfg.Clock, b.sessionBrain(skips))
 	stop := context.AfterFunc(ctx, func() { close(logout) })
 	defer stop()
 	b.setInSession(true)

@@ -181,6 +181,11 @@ type Snapshot struct {
 	// world or in the EnterWorld burst the bot skipped, or a packet before
 	// the world that ended its attempt (docs/plan.md D45).
 	DecodeErrors map[string]uint64 `json:"decode_errors_total"`
+	// SendLimitBreaches counts the frames the bots wrote past a limit of
+	// the session's send guard (Bot.SendLimitBreach), by limit, every limit
+	// listed: "frames" for the frame bucket and one per reuse gate. The
+	// guard only counts; a clean run reads zero everywhere.
+	SendLimitBreaches map[string]uint64 `json:"send_limit_breaches_total"`
 	// NavBlocked, NavDesync and NavDoorReplan count the server's answers
 	// to the walker's own segments that differ from its check: a blocked
 	// stop, another destination, and another destination on a segment
@@ -361,6 +366,10 @@ func (r *Registry) Collect(at time.Time) *Snapshot {
 	for i := range sum.navPlans {
 		s.NavPlans[planNames[i]] = sum.navPlans[i].Load()
 	}
+	s.SendLimitBreaches = make(map[string]uint64, SendLimits)
+	for i := range sum.sendBreaches {
+		s.SendLimitBreaches[sendLimitNames[i]] = sum.sendBreaches[i].Load()
+	}
 	s.DecodeErrors = make(map[string]uint64)
 	for i := range sum.decodeErrors {
 		if n := sum.decodeErrors[i].Load(); n != 0 {
@@ -411,7 +420,7 @@ func (r *Registry) Last() *Snapshot {
 	for _, n := range planNames {
 		plans[n] = 0
 	}
-	s := &Snapshot{Rules: map[string]uint64{}, RulesByPreset: map[string]uint64{}, NavPlans: plans, NavLocates: navLocates(NavCache{}), WakeStalls: []WakeStall{}, ValuablesSold: map[string]uint64{ViaTrade: 0, ViaStore: 0}, DecodeErrors: map[string]uint64{}}
+	s := &Snapshot{Rules: map[string]uint64{}, RulesByPreset: map[string]uint64{}, NavPlans: plans, NavLocates: navLocates(NavCache{}), WakeStalls: []WakeStall{}, ValuablesSold: map[string]uint64{ViaTrade: 0, ViaStore: 0}, DecodeErrors: map[string]uint64{}, SendLimitBreaches: zeroSendBreaches()}
 	(&pvpSums{}).fill(s)
 	(&marketSums{}).fill(s)
 	return s
@@ -438,6 +447,7 @@ type Bot struct {
 	events, sent, paced, reconnects, aborts atomic.Uint64
 	panics                                  atomic.Uint64
 	decodeErrors                            [decodeSlots]atomic.Uint64
+	sendBreaches                            [SendLimits]atomic.Uint64
 	navBlocked, navDesync, navDoorReplan    atomic.Uint64
 	navSegments, navFollowWater             atomic.Uint64
 	navPlans                                [planOutcomes]atomic.Uint64
@@ -480,6 +490,9 @@ func (b *Bot) fold(src *Bot) {
 	b.navDoorReplan.Add(src.navDoorReplan.Load())
 	b.navSegments.Add(src.navSegments.Load())
 	b.navFollowWater.Add(src.navFollowWater.Load())
+	for i := range src.sendBreaches {
+		b.sendBreaches[i].Add(src.sendBreaches[i].Load())
+	}
 	for i := range src.navPlans {
 		b.navPlans[i].Add(src.navPlans[i].Load())
 	}
