@@ -13,9 +13,9 @@ import (
 	"github.com/fatal10110/acis_golang_bot/internal/brain/facts"
 )
 
-// featureRig is a brain whose features are the stubs of a test: table is
+// ruleRig is a brain whose features are the stubs of a test: table is
 // what newBrain wires, for the persona that names the features of the table.
-func featureRig(t *testing.T, mod func(cfg *botclient.BrainConfig), table ...featureEntry) *rig {
+func ruleRig(t *testing.T, mod func(cfg *botclient.BrainConfig), table ...featureEntry) *rig {
 	t.Helper()
 	var cfg botclient.BrainConfig
 	cfg.Rand = rand.New(rand.NewPCG(1, 2))
@@ -31,32 +31,32 @@ func featureRig(t *testing.T, mod func(cfg *botclient.BrainConfig), table ...fea
 	return r
 }
 
-func entry(f botclient.Feature, wire func(b *Brain)) featureEntry {
+func ruleEntry(f botclient.Feature, wire func(b *Brain)) featureEntry {
 	return featureEntry{feature: f, wire: wire}
 }
 
-// trace is what the stubs of a test saw, in order.
-type trace struct{ steps []string }
+// ruleTrace is what the stubs of a test saw, in order.
+type ruleTrace struct{ steps []string }
 
-func (tr *trace) add(s string) { tr.steps = append(tr.steps, s) }
+func (tr *ruleTrace) add(s string) { tr.steps = append(tr.steps, s) }
 
 // row is a play or store row that writes its name to tr and matches or not;
 // a matching row sends a.
-func (tr *trace) row(name string, matches bool, a botclient.Action) rule {
+func (tr *ruleTrace) row(name string, matches bool, a botclient.Action) rule {
 	return rule{run: func(time.Time) (botclient.Action, bool) {
 		tr.add(name)
 		return a, matches
 	}}
 }
 
-func moveAction() botclient.Action {
+func ruleMove() botclient.Action {
 	var a botclient.Action
 	a.SetKind(botclient.ActMove)
 	a.SetPayload([]byte{9})
 	return a
 }
 
-func names(rows []tableRow) []string {
+func rowNames(rows []tableRow) []string {
 	out := make([]string, len(rows))
 	for i, r := range rows {
 		out[i] = r.name
@@ -65,7 +65,7 @@ func names(rows []tableRow) []string {
 }
 
 func TestRulesTableIsThePresentOne(t *testing.T) {
-	play := names(playTable)
+	play := rowNames(playTable)
 	// botclient.RuleNames merges the present play and store tables, each name
 	// once: the store's names are all play names, so it is the play table.
 	if want := botclient.RuleNames(); !slices.Equal(play, want) {
@@ -74,7 +74,7 @@ func TestRulesTableIsThePresentOne(t *testing.T) {
 	if len(play) != 75 {
 		t.Errorf("%d rules, want 75", len(play))
 	}
-	if got := names(storeTable); !slices.Equal(got, []string{"dead", "prompt", "command", "chat", "handover", "store"}) {
+	if got := rowNames(storeTable); !slices.Equal(got, []string{"dead", "prompt", "command", "chat", "handover", "store"}) {
 		t.Errorf("store table = %v", got)
 	}
 	for _, r := range storeTable {
@@ -125,7 +125,7 @@ func TestRulesSkipLists(t *testing.T) {
 	if !slices.Equal(staysRows, stays) {
 		t.Errorf("stays rows = %v", staysRows)
 	}
-	play := names(playTable)
+	play := rowNames(playTable)
 	for _, set := range []skipSet{karmaRows, staysRows} {
 		for _, n := range set {
 			if !slices.Contains(play, n) {
@@ -203,7 +203,7 @@ func TestRulesSupplyIsChecked(t *testing.T) {
 			var got any
 			func() {
 				defer func() { got = recover() }()
-				featureRig(t, nil, entry(botclient.FeatureDeath, tc.do))
+				ruleRig(t, nil, ruleEntry(botclient.FeatureDeath, tc.do))
 			}()
 			if msg, _ := got.(string); !strings.Contains(msg, tc.want) {
 				t.Fatalf("panic = %v, want one containing %q", got, tc.want)
@@ -213,7 +213,7 @@ func TestRulesSupplyIsChecked(t *testing.T) {
 }
 
 func TestRulesDecide(t *testing.T) {
-	hit := moveAction()
+	hit := ruleMove()
 	type rowSpec struct {
 		f       botclient.Feature
 		name    string
@@ -290,7 +290,7 @@ func TestRulesDecide(t *testing.T) {
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			var tr trace
+			var tr ruleTrace
 			byFeature := map[botclient.Feature][]func(b *Brain){}
 			var order []botclient.Feature
 			add := func(f botclient.Feature, do func(b *Brain)) {
@@ -310,13 +310,13 @@ func TestRulesDecide(t *testing.T) {
 			}
 			var table []featureEntry
 			for _, f := range order {
-				table = append(table, entry(f, func(b *Brain) {
+				table = append(table, ruleEntry(f, func(b *Brain) {
 					for _, do := range byFeature[f] {
 						do(b)
 					}
 				}))
 			}
-			r := featureRig(t, nil, table...)
+			r := ruleRig(t, nil, table...)
 			if tc.mod != nil {
 				tc.mod(r)
 			}
@@ -338,13 +338,13 @@ func TestRulesDecide(t *testing.T) {
 }
 
 func TestRulesMatchWithNoFrameEndsTheDecision(t *testing.T) {
-	var tr trace
-	r := featureRig(t, nil,
-		entry(botclient.FeatureDeath, func(b *Brain) {
+	var tr ruleTrace
+	r := ruleRig(t, nil,
+		ruleEntry(botclient.FeatureDeath, func(b *Brain) {
 			b.supplyRule(botclient.FeatureDeath, "dead", tr.row("dead", true, botclient.Action{}))
 		}),
-		entry(botclient.FeatureIdle, func(b *Brain) {
-			b.supplyRule(botclient.FeatureIdle, "idle", tr.row("idle", true, moveAction()))
+		ruleEntry(botclient.FeatureIdle, func(b *Brain) {
+			b.supplyRule(botclient.FeatureIdle, "idle", tr.row("idle", true, ruleMove()))
 		}))
 	name, a := r.b.decide(t0)
 	if name != "dead" || a.Kind() != botclient.ActHold || !slices.Equal(tr.steps, []string{"dead"}) {
@@ -353,9 +353,9 @@ func TestRulesMatchWithNoFrameEndsTheDecision(t *testing.T) {
 }
 
 func TestRulesAFeatureThatIsOffHasNoRows(t *testing.T) {
-	var tr trace
+	var tr ruleTrace
 	wire := func(f botclient.Feature, name string) featureEntry {
-		return entry(f, func(b *Brain) { b.supplyRule(f, name, tr.row(name, false, botclient.Action{})) })
+		return ruleEntry(f, func(b *Brain) { b.supplyRule(f, name, tr.row(name, false, botclient.Action{})) })
 	}
 	table := []featureEntry{wire(botclient.FeatureDeath, "dead"), wire(botclient.FeatureCombat, "critical"), wire(botclient.FeatureIdle, "idle")}
 	var cfg botclient.BrainConfig
@@ -371,13 +371,13 @@ func TestRulesAFeatureThatIsOffHasNoRows(t *testing.T) {
 // TestRulesCallsRunInOrder supplies every call and filter in the reverse of
 // the list's order and holds the run to the list's.
 func TestRulesCallsRunInOrder(t *testing.T) {
-	var tr trace
+	var tr ruleTrace
 	var want []string
 	want = append(want, wakeBefore...)
 	for _, s := range beforeFirstRule {
 		want = append(want, s.name)
 	}
-	r := featureRig(t, nil, entry(botclient.FeatureParty, func(b *Brain) {
+	r := ruleRig(t, nil, ruleEntry(botclient.FeatureParty, func(b *Brain) {
 		for _, n := range slices.Backward(wakeBefore) {
 			b.supplyCall(n, func(time.Time) { tr.add(n) })
 		}
@@ -411,8 +411,8 @@ func TestRulesCallsRunInOrder(t *testing.T) {
 }
 
 func TestRulesPlayerTownRunsWhateverTheBufferSays(t *testing.T) {
-	var tr trace
-	r := featureRig(t, nil, entry(botclient.FeatureParty, func(b *Brain) {
+	var tr ruleTrace
+	r := ruleRig(t, nil, ruleEntry(botclient.FeatureParty, func(b *Brain) {
 		b.supplyFilter("bufferStays", func(time.Time) skipSet { tr.add("bufferStays"); return staysRows })
 		b.supplyFilter("playerTown", func(time.Time) skipSet { tr.add("playerTown"); return nil })
 	}))
@@ -423,18 +423,18 @@ func TestRulesPlayerTownRunsWhateverTheBufferSays(t *testing.T) {
 }
 
 func TestRulesFiltersAreComputedAfterTheTableAndTheCalls(t *testing.T) {
-	var tr trace
-	r := featureRig(t, nil,
-		entry(botclient.FeatureParty, func(b *Brain) {
+	var tr ruleTrace
+	r := ruleRig(t, nil,
+		ruleEntry(botclient.FeatureParty, func(b *Brain) {
 			// A call raising karma runs before the karma filter reads it, and one
 			// opening a store runs after the table was chosen.
 			b.supplyCall("karmaTick", func(time.Time) { b.world.Self.Karma = 1 })
 			b.supplyCall("projectTick", func(time.Time) { b.world.Self.StoreType = 1 })
 		}),
-		entry(botclient.FeatureTraining, func(b *Brain) { b.supplyRule(botclient.FeatureTraining, "train", tr.row("train", true, moveAction())) }),
-		entry(botclient.FeatureSpots, func(b *Brain) { b.supplyRule(botclient.FeatureSpots, "spot", tr.row("spot", true, moveAction())) }),
-		entry(botclient.FeatureStore, func(b *Brain) {
-			b.supplyStoreRule(botclient.FeatureStore, "store", tr.row("store", true, moveAction()))
+		ruleEntry(botclient.FeatureTraining, func(b *Brain) { b.supplyRule(botclient.FeatureTraining, "train", tr.row("train", true, ruleMove())) }),
+		ruleEntry(botclient.FeatureSpots, func(b *Brain) { b.supplyRule(botclient.FeatureSpots, "spot", tr.row("spot", true, ruleMove())) }),
+		ruleEntry(botclient.FeatureStore, func(b *Brain) {
+			b.supplyStoreRule(botclient.FeatureStore, "store", tr.row("store", true, ruleMove()))
 		}))
 	if name, _ := r.b.decide(t0); name != "spot" {
 		t.Errorf("rule = %q, want spot: the table is chosen before the calls, the karma read after them", name)
@@ -446,15 +446,15 @@ func TestRulesFiltersAreComputedAfterTheTableAndTheCalls(t *testing.T) {
 }
 
 func TestRulesStoreFactChoosesTheTable(t *testing.T) {
-	var tr trace
+	var tr ruleTrace
 	var fact facts.Store
-	r := featureRig(t, nil,
-		entry(botclient.FeatureCombat, func(b *Brain) {
-			b.supplyRule(botclient.FeatureCombat, "critical", tr.row("critical", true, moveAction()))
+	r := ruleRig(t, nil,
+		ruleEntry(botclient.FeatureCombat, func(b *Brain) {
+			b.supplyRule(botclient.FeatureCombat, "critical", tr.row("critical", true, ruleMove()))
 		}),
-		entry(botclient.FeatureStore, func(b *Brain) {
+		ruleEntry(botclient.FeatureStore, func(b *Brain) {
 			b.supplyStoreFact(&fact)
-			b.supplyStoreRule(botclient.FeatureStore, "store", tr.row("store", true, moveAction()))
+			b.supplyStoreRule(botclient.FeatureStore, "store", tr.row("store", true, ruleMove()))
 		}))
 	if name, _ := r.b.decide(t0); name != "critical" {
 		t.Errorf("rule = %q, want critical", name)
@@ -467,10 +467,10 @@ func TestRulesStoreFactChoosesTheTable(t *testing.T) {
 
 func TestRulesAfterCalls(t *testing.T) {
 	reg := botmetrics.NewRegistry(botclient.RuleNames()...)
-	var tr trace
+	var tr ruleTrace
 	var r *rig
-	r = featureRig(t, func(cfg *botclient.BrainConfig) { cfg.Metrics = reg.NewBot() },
-		entry(botclient.FeatureParty, func(b *Brain) {
+	r = ruleRig(t, func(cfg *botclient.BrainConfig) { cfg.Metrics = reg.NewBot() },
+		ruleEntry(botclient.FeatureParty, func(b *Brain) {
 			for _, n := range slices.Backward(wakeAfter) {
 				if slices.Contains(kernelSlots, n) {
 					continue
@@ -480,7 +480,7 @@ func TestRulesAfterCalls(t *testing.T) {
 				})
 			}
 		}),
-		entry(botclient.FeatureTraining, func(b *Brain) { b.supplyRule(botclient.FeatureTraining, "train", tr.row("train", true, moveAction())) }))
+		ruleEntry(botclient.FeatureTraining, func(b *Brain) { b.supplyRule(botclient.FeatureTraining, "train", tr.row("train", true, ruleMove())) }))
 	r.b.decide(t0)
 	want := []string{
 		"train",
@@ -512,12 +512,12 @@ func TestRulesStopColumn(t *testing.T) {
 	var log []string
 	stop := func(n string) func() { return func() { log = append(log, n) } }
 	row := func(f botclient.Feature, name string, stop func()) featureEntry {
-		return entry(f, func(b *Brain) {
+		return ruleEntry(f, func(b *Brain) {
 			b.supplyRule(f, name, rule{run: func(time.Time) (botclient.Action, bool) { return botclient.Action{}, false }, stop: stop})
 		})
 	}
 	// Wired in the reverse of the table's order: spot, craft, store, rooms.
-	r := featureRig(t, nil,
+	r := ruleRig(t, nil,
 		row(botclient.FeatureSpots, "spot", stop("spot")),
 		row(botclient.FeatureCrafting, "craft", stop("craft")),
 		row(botclient.FeatureStore, "store", stop("store")),
@@ -531,7 +531,7 @@ func TestRulesStopColumn(t *testing.T) {
 
 func TestRulesStopsBeforeEnds(t *testing.T) {
 	var log []string
-	r := featureRig(t, nil, entry(botclient.FeatureSpots, func(b *Brain) {
+	r := ruleRig(t, nil, ruleEntry(botclient.FeatureSpots, func(b *Brain) {
 		b.supplyRule(botclient.FeatureSpots, "spot", rule{
 			run:  func(time.Time) (botclient.Action, bool) { return botclient.Action{}, false },
 			stop: func() { log = append(log, "stop") },
@@ -545,9 +545,9 @@ func TestRulesStopsBeforeEnds(t *testing.T) {
 }
 
 func TestRulesDecideIsTheWakesDecision(t *testing.T) {
-	var tr trace
-	r := featureRig(t, nil, entry(botclient.FeatureCombat, func(b *Brain) {
-		b.supplyRule(botclient.FeatureCombat, "critical", tr.row("critical", true, moveAction()))
+	var tr ruleTrace
+	r := ruleRig(t, nil, ruleEntry(botclient.FeatureCombat, func(b *Brain) {
+		b.supplyRule(botclient.FeatureCombat, "critical", tr.row("critical", true, ruleMove()))
 	}))
 	r.b.start(t0)
 	if err := r.b.wake(r.b.nextTick); err != nil {

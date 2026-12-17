@@ -10,7 +10,7 @@ import (
 	"github.com/fatal10110/acis_golang_bot/internal/botclient"
 )
 
-func kindAction(k botclient.ActionKind) botclient.Action {
+func sendAction(k botclient.ActionKind) botclient.Action {
 	var a botclient.Action
 	a.SetKind(k)
 	a.SetPayload([]byte{byte(k)})
@@ -55,7 +55,7 @@ func TestSendSupplyIsChecked(t *testing.T) {
 			var got any
 			func() {
 				defer func() { got = recover() }()
-				featureRig(t, nil, entry(botclient.FeatureCombat, tc.do))
+				ruleRig(t, nil, ruleEntry(botclient.FeatureCombat, tc.do))
 			}()
 			if msg, _ := got.(string); !strings.Contains(msg, tc.want) {
 				t.Fatalf("panic = %v, want one containing %q", got, tc.want)
@@ -88,7 +88,7 @@ func TestSendHooksRunForTheirDeclaredKinds(t *testing.T) {
 	}
 	for _, k := range kinds {
 		var ran []string
-		rig := featureRig(t, nil, entry(botclient.FeatureCombat, func(b *Brain) {
+		rig := ruleRig(t, nil, ruleEntry(botclient.FeatureCombat, func(b *Brain) {
 			for _, d := range decls {
 				run := func(a botclient.Action, now time.Time) {
 					if a.Kind() != k || !now.Equal(t0) {
@@ -112,7 +112,7 @@ func TestSendHooksRunForTheirDeclaredKinds(t *testing.T) {
 			}
 		}
 		for _, h := range rig.b.sentHooks {
-			h(kindAction(k), t0)
+			h(sendAction(k), t0)
 		}
 		if !slices.Equal(ran, want) {
 			t.Errorf("kind %v: hooks ran %v, want %v", k, ran, want)
@@ -132,7 +132,7 @@ func TestSendNoHooksAddsNone(t *testing.T) {
 func TestSendHooksFollowTheFrame(t *testing.T) {
 	setup := func(t *testing.T) (*rig, *int) {
 		var n int
-		r := featureRig(t, nil, entry(botclient.FeatureCombat, func(b *Brain) {
+		r := ruleRig(t, nil, ruleEntry(botclient.FeatureCombat, func(b *Brain) {
 			b.supplySentEvery("guardSent", func(botclient.Action, time.Time) { n++ })
 		}))
 		r.b.start(t0)
@@ -145,7 +145,7 @@ func TestSendHooksFollowTheFrame(t *testing.T) {
 		r.b.sentHooks = append(r.b.sentHooks, func(botclient.Action, time.Time) {
 			written, stamped = r.out.count(), r.b.pace.LastSent()
 		})
-		ok, err := r.b.send(kindAction(botclient.ActMove), at(time.Second))
+		ok, err := r.b.send(sendAction(botclient.ActMove), at(time.Second))
 		if err != nil || !ok || *n != 1 {
 			t.Fatalf("ok=%v err=%v hook ran %d", ok, err, *n)
 		}
@@ -157,7 +157,7 @@ func TestSendHooksFollowTheFrame(t *testing.T) {
 		r, n := setup(t)
 		sent := 0
 		for range 40 {
-			if ok, err := r.b.send(kindAction(botclient.ActMove), at(0)); err != nil {
+			if ok, err := r.b.send(sendAction(botclient.ActMove), at(0)); err != nil {
 				t.Fatal(err)
 			} else if ok {
 				sent++
@@ -170,7 +170,7 @@ func TestSendHooksFollowTheFrame(t *testing.T) {
 	t.Run("a failed write runs no hook", func(t *testing.T) {
 		r, n := setup(t)
 		r.out.err = errors.New("pipe broke")
-		if ok, err := r.b.send(kindAction(botclient.ActMove), at(0)); ok || err == nil || *n != 0 {
+		if ok, err := r.b.send(sendAction(botclient.ActMove), at(0)); ok || err == nil || *n != 0 {
 			t.Errorf("ok=%v err=%v hook ran %d", ok, err, *n)
 		}
 	})
