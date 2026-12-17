@@ -82,7 +82,7 @@ func TestSpecHunterDeathAcceptsResurrection(t *testing.T) {
 	s.want(answered.Add(botclient.SessionRestartRetry+10*time.Second).Sub(s.now), "dead", sessionRestart)
 }
 
-// Features: death penalty.
+// Features: deathpenalty.
 //
 // With a death penalty level the hunter reads a Scroll: Recovery of its level
 // band that it carries, one in the scroll's reuse.
@@ -99,7 +99,7 @@ func TestSpecHunterReadsRecoveryScroll(t *testing.T) {
 	s.want(used.Add(time.Minute).Sub(s.now), "recover", read)
 }
 
-// Features: death penalty.
+// Features: deathpenalty.
 //
 // No scroll is read without a penalty level, without a scroll of the bot's
 // band, in combat or seated.

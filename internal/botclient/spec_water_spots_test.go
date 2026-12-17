@@ -23,7 +23,7 @@ func lakeShoreSpot(name string, x, x0, x1 int32) datapack.Spot {
 	return sp
 }
 
-// Features: spots, water.
+// Features: spots.
 //
 // A spot whose centre is in the lake but whose territory is mostly shore is
 // kept, and the hunter farms it from the shore: every walk of rule spot ends

@@ -40,7 +40,7 @@ func packSpot(name string, x int32, minions ...datapack.Mob) datapack.Spot {
 	return sp
 }
 
-// Features: spots, danger.
+// Features: spots.
 //
 // A spot whose monsters fit the hunter is refused when their minions make
 // the pack too much for it, and the next spot is claimed; with minions it

@@ -11,7 +11,7 @@ import (
 	"github.com/fatal10110/acis_golang_bot/internal/botwire"
 )
 
-// Features: war targets, combat.
+// Features: pvp, combat.
 //
 // A war mark ends with the bot's own clan, which is read from the applied
 // world: the event that changes the clan is the one that drops the mark.
@@ -48,7 +48,7 @@ func TestSpecOrderPvPAfterApply(t *testing.T) {
 	}
 }
 
-// Features: gatekeeper trip, supply trip.
+// Features: trip, supplytrip.
 //
 // A supply trip home is over, as an arrival in town, on the landing of its
 // own gatekeeper: that is told by the trip still standing, before the

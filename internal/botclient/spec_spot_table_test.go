@@ -41,7 +41,7 @@ func cell(s *spec, table *botclient.SpotTable) (hours, deaths float64) {
 	return table.Cell(0, 20, botclient.DefaultPersona().Role, s.now)
 }
 
-// Features: spot table, spot outcomes.
+// Features: outcome.
 //
 // A solo stay feeds the table while it runs, every few minutes, and not at its
 // end alone: the hours of a survivor are in the table before it leaves.
@@ -62,7 +62,7 @@ func TestSpecSpotTableFedDuringStay(t *testing.T) {
 	}
 }
 
-// Features: spot table, death record, spots.
+// Features: outcome, death, spots.
 //
 // A death to a monster is in the table when it ends the stay, with the hours
 // the stay had run: the Die clears the attackers its killer is read from.
@@ -78,7 +78,7 @@ func TestSpecSpotTableMonsterDeath(t *testing.T) {
 	}
 }
 
-// Features: spot table, spot outcomes.
+// Features: outcome.
 //
 // A death to a player is not the spot's: it is not in the table, though the
 // stay's hours before it are.
@@ -95,7 +95,7 @@ func TestSpecSpotTablePvPDeath(t *testing.T) {
 	}
 }
 
-// Features: spot table, spot outcomes.
+// Features: outcome.
 //
 // A death to nothing that attacked the bot (a fall, the water) is not a
 // monster's.
@@ -108,7 +108,7 @@ func TestSpecSpotTableDeathWithoutAttacker(t *testing.T) {
 	}
 }
 
-// Features: spot table, spots.
+// Features: outcome, spots.
 //
 // A death to nothing that attacked the bot is not a monster's even when the
 // bot had a monster targeted.
@@ -123,7 +123,7 @@ func TestSpecSpotTableDeathWithTarget(t *testing.T) {
 	}
 }
 
-// Features: spot table, party.
+// Features: outcome, party.
 //
 // A stay that was in a party is not solo: the hours before the party count
 // and nothing after it, a death in it included.
@@ -145,7 +145,7 @@ func TestSpecSpotTablePartyStay(t *testing.T) {
 	}
 }
 
-// Features: spot table, spots.
+// Features: outcome, spots.
 //
 // A bot with a table that has met no death plays as one with none: the same
 // frames from the same events, while the table gathers its hours.
@@ -190,7 +190,7 @@ func valuedSpots(t *testing.T, table *botclient.SpotTable, worth bool) botclient
 	return cfg
 }
 
-// Features: spot table, spots.
+// Features: outcome, spots.
 //
 // The spot value a hunter claims by is scaled by the deaths an hour the
 // table holds of each spot, for the hunter's level band and role: a spot

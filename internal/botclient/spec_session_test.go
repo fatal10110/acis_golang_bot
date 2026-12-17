@@ -177,6 +177,8 @@ func sessionEnds() []sessionEnd {
 	}
 }
 
+// Features: kernel.
+//
 // TestSpecSessionEndsWith: what Run returns for each end of a session, which
 // is what the session does next: nil ends it cleanly, ErrCommandedLogout
 // stops the bot, a ServerClose or a LeaveWorld marks it kicked, a lost
@@ -204,6 +206,8 @@ func TestSpecSessionEndsWith(t *testing.T) {
 	}
 }
 
+// Features: kernel.
+//
 // TestSpecSessionLostCarriesCause: the session reads why the connection was
 // lost, so the reader's error stays in the chain.
 func TestSpecSessionLostCarriesCause(t *testing.T) {
@@ -301,6 +305,8 @@ func sessionHolds() []sessionHold {
 	}
 }
 
+// Features: kernel.
+//
 // TestSpecSessionReleasesAtEachEnd: after any end nothing in the process's
 // registries is left to the bot, and the inspect still waiting is answered.
 func TestSpecSessionReleasesAtEachEnd(t *testing.T) {
@@ -335,6 +341,8 @@ func TestSpecSessionReleasesAtEachEnd(t *testing.T) {
 	}
 }
 
+// Features: kernel.
+//
 // TestSpecSessionRunReleasesBeforeItReturns: Run gives back what the bot
 // holds before it returns, so before the session closes the connection. The
 // driver runs its own copy of those releases; this is Run's.
@@ -369,6 +377,8 @@ func TestSpecSessionRunReleasesBeforeItReturns(t *testing.T) {
 	}
 }
 
+// Features: kernel.
+//
 // TestSpecSessionEnter: entering sends nothing and shows the bot online; the
 // first decision follows within its reaction, on what the burst told: an
 // invitation already waiting is answered.
@@ -384,6 +394,8 @@ func TestSpecSessionEnter(t *testing.T) {
 	s.want(sessionSoon, "prompt", botwire.ClientRequestAnswerJoinParty{Accept: true})
 }
 
+// Features: death.
+//
 // TestSpecSessionEnterDead: the first decision is taken on what the burst
 // told, so a bot that enters dead restarts.
 func TestSpecSessionEnterDead(t *testing.T) {
@@ -392,6 +404,8 @@ func TestSpecSessionEnterDead(t *testing.T) {
 	s.want(sessionSoon, "dead", sessionRestart)
 }
 
+// Features: kernel.
+//
 // TestSpecSessionLogoutHoldsDecisions: while a Logout waits for its answer
 // the bot sends nothing else, a party invitation included.
 func TestSpecSessionLogoutHoldsDecisions(t *testing.T) {
@@ -404,6 +418,8 @@ func TestSpecSessionLogoutHoldsDecisions(t *testing.T) {
 	}
 }
 
+// Features: kernel.
+//
 // TestSpecSessionLogoutRefused: an ActionFailed refuses the Logout: the bot
 // plays on, asks again after the retry pause, and ends cleanly on the answer.
 func TestSpecSessionLogoutRefused(t *testing.T) {
@@ -430,6 +446,8 @@ func TestSpecSessionLogoutRefused(t *testing.T) {
 	s.ended(nil)
 }
 
+// Features: kernel.
+//
 // TestSpecSessionLogoutRefusedToTheLimit: a server that refuses every Logout
 // does not keep the session: it ends as unanswered at the logout's limit.
 func TestSpecSessionLogoutRefusedToTheLimit(t *testing.T) {
@@ -459,6 +477,8 @@ func sessionDie(village bool) botclient.Die {
 	return botclient.Die{ObjectID: selfID, Restart: botclient.RestartPoints{Village: village}}
 }
 
+// Features: death.
+//
 // TestSpecSessionDeathRestarts: a dead bot restarts in the village; a death
 // after a revival restarts at once; and while the server leaves a restart
 // unanswered the bot asks again only after the retry.
@@ -482,6 +502,8 @@ func TestSpecSessionDeathRestarts(t *testing.T) {
 	}
 }
 
+// Features: death.
+//
 // TestSpecSessionDeathWithNoVillage: with no village offered the bot waits.
 func TestSpecSessionDeathWithNoVillage(t *testing.T) {
 	s := newSessionSpec(t, specConfig())
@@ -492,6 +514,8 @@ func TestSpecSessionDeathWithNoVillage(t *testing.T) {
 	}
 }
 
+// Features: death, party.
+//
 // TestSpecSessionDeathInPartyWaits: a dead bot in a party waits for a
 // resurrection before it restarts.
 func TestSpecSessionDeathInPartyWaits(t *testing.T) {
@@ -510,6 +534,8 @@ func TestSpecSessionDeathInPartyWaits(t *testing.T) {
 	}
 }
 
+// Features: prompts.
+//
 // TestSpecSessionPrompts: a bot answers each prompt of the server as its
 // persona says.
 func TestSpecSessionPrompts(t *testing.T) {

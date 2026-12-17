@@ -190,7 +190,7 @@ func TestSpecRestClassLevels(t *testing.T) {
 	}
 }
 
-// Features: rest, send limits.
+// Features: rest, kernel.
 //
 // A toggle the server has not answered is not sent again for 2 s: a second
 // one would undo the first.
@@ -241,7 +241,7 @@ func TestSpecRestWaitsForTheFight(t *testing.T) {
 	s.sits()
 }
 
-// Features: rest, critical, combat.
+// Features: rest, combat.
 //
 // A hit ends a rest: the bot stands, to fight or, at critical HP, to run.
 func TestSpecRestHitStands(t *testing.T) {
@@ -396,7 +396,7 @@ func restParty(hp int32) []botclient.Event {
 	}
 }
 
-// Features: rest, player's party.
+// Features: rest, party.
 //
 // Rest is above the support rules: a seat for no rest is left to heal, a
 // resting bot is not, a bot short of MP sits rather than heal or rebuff, and
@@ -473,7 +473,7 @@ func attackBy(attacker, target int32) botclient.Attack {
 	return botclient.Attack{AttackerID: attacker, Hits: []botclient.AttackHit{{TargetID: target, Damage: 30}}}
 }
 
-// Features: rest, bot party, player's party, assist.
+// Features: rest, party.
 //
 // A seated member of a bot party stands once its leader engages a monster,
 // its HP and MP above their sit levels.
@@ -518,7 +518,7 @@ func TestSpecRestLeaderEngages(t *testing.T) {
 	}
 }
 
-// Features: rest, bot party, assist.
+// Features: rest, party.
 //
 // The engage counts for 10 s: a member that recovers above its sit level
 // within them stands, one that recovers later stays seated.
@@ -548,7 +548,7 @@ func TestSpecRestStaleEngage(t *testing.T) {
 	}
 }
 
-// Features: rest, bot party, assist, panel orders, chat.
+// Features: rest, party, orders, chat.
 //
 // A commander's "assist" whisper takes the bot out of its bot party, and the
 // commander's hit is no engage: the bot stays seated.

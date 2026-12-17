@@ -12,17 +12,20 @@ import (
 // The specs of the shared pieces: each prefix leaves the bot where its name
 // says, and each shared seam stands for another bot.
 
+// Features: rest.
 func TestSpecSeatedStandsUpRecovered(t *testing.T) {
 	s := seated(t)
 	s.feed(vitals(100, 100))
 	s.want(30*time.Second, "rest", sitToggle)
 }
 
+// Features: training.
 func TestSpecTrainerPageOpensSkillList(t *testing.T) {
 	s := atTrainerPage(t)
 	s.want(10*time.Second, "train", botwire.ClientRequestBypassToServer{Command: skillList})
 }
 
+// Features: party.
 func TestSpecMemberFollowsLeader(t *testing.T) {
 	s := inPartyBehindLeader(t)
 	away := botclient.Point{X: 1500}
@@ -34,6 +37,7 @@ func TestSpecMemberFollowsLeader(t *testing.T) {
 	}
 }
 
+// Features: combat.
 func TestSpecDrinksPotionGained(t *testing.T) {
 	const potionObj, wolf = int32(0x30000001), int32(0x20000001)
 	s := newSpec(t, specConfig())
@@ -43,6 +47,8 @@ func TestSpecDrinksPotionGained(t *testing.T) {
 	s.want(10*time.Second, "critical", botwire.ClientUseItem{ObjectID: potionObj})
 }
 
+// Features: party.
+//
 // A leader another bot of the process holds is not this bot's to join.
 func TestSpecDeclinesClaimedLeader(t *testing.T) {
 	claims := botclient.NewPartyClaims()
@@ -57,6 +63,8 @@ func TestSpecDeclinesClaimedLeader(t *testing.T) {
 	s.want(10*time.Second, "prompt", botwire.ClientRequestAnswerJoinParty{})
 }
 
+// Features: spots.
+//
 // A spot another bot filled is passed over for the next one.
 func TestSpecPassesOverClaimedSpot(t *testing.T) {
 	spot := func(name string, x int32) datapack.Spot {

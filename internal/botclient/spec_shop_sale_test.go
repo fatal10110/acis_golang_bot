@@ -9,6 +9,8 @@ import (
 	"github.com/fatal10110/acis_golang_bot/internal/botwire"
 )
 
+// Features: shop.
+//
 // A sale is answered by its rows leaving the inventory, whether or not adena
 // moved: the visit goes on to the purchase at once. A change that takes none
 // of them leaves the sale unanswered, and the errand gives the sale up.

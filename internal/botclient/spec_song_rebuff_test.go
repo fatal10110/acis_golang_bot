@@ -12,7 +12,7 @@ import (
 	"github.com/fatal10110/acis_golang_bot/internal/datapack"
 )
 
-// Features: rebuff.
+// Features: buffs.
 //
 // A song with more than the margin left is not recast, and is recast once it
 // has less; a buff that is not a song is recast with under a minute left, and

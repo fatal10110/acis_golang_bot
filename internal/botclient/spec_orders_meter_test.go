@@ -37,7 +37,7 @@ var (
 	fightStop  = botclient.AutoAttackStop{ObjectID: selfID}
 )
 
-// Features: use meter, spot outcomes.
+// Features: usemeter, outcome.
 //
 // A potion drunk is the fall of its stack, counted against the stack the
 // update overwrites.
@@ -53,7 +53,7 @@ func TestSpecOrderMeterBeforeApply(t *testing.T) {
 	}
 }
 
-// Features: use meter, combat.
+// Features: usemeter, combat.
 //
 // The time between two events is fighting time when the bot was in combat
 // over it, not by what the second event says.
@@ -69,7 +69,7 @@ func TestSpecOrderMeterBeforeCombatState(t *testing.T) {
 	}
 }
 
-// Features: use meter, spot outcomes.
+// Features: usemeter, outcome.
 //
 // The fighting that ends a stay is in its record: it is counted before the
 // death gives the spot up.
@@ -83,7 +83,7 @@ func TestSpecOrderMeterBeforeStayEnd(t *testing.T) {
 	}
 }
 
-// Features: spot outcomes, panel orders.
+// Features: outcome, orders.
 //
 // The HP a stay lost is read from the HP an event left: a stay a decision
 // ends right after has it.

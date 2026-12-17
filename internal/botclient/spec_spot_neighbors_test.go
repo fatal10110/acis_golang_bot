@@ -16,7 +16,7 @@ func neighbored(sp datapack.Spot, neighbors ...datapack.Neighbor) datapack.Spot 
 	return sp
 }
 
-// Features: spots, danger.
+// Features: spots.
 //
 // A spot whose own monsters fit the hunter is refused when the aggressive
 // monsters of neighboring makers make the threats too much for it, and the

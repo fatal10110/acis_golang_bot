@@ -49,7 +49,7 @@ func feebleRogue() botclient.UserInfo {
 	return u
 }
 
-// Features: rest, bot party, party lead.
+// Features: rest, party.
 //
 // A damage leader takes no MP rest while each healer's MP pays for the heals
 // one fight needs and the fight passes with the plain hit; else it rests as
@@ -93,7 +93,7 @@ func TestSpecRestPartyLeader(t *testing.T) {
 	}
 }
 
-// Features: rest, bot party, party lead.
+// Features: rest, party.
 //
 // The healer's MP falling short later sits the leader, and the rest it takes
 // runs to the stand level also once the healer recovers.
@@ -149,7 +149,7 @@ func leaderPosture(t botclient.WaitType) botclient.ChangeWaitType {
 	return botclient.ChangeWaitType{ObjectID: abelID, Type: t}
 }
 
-// Features: rest, bot party, player's party.
+// Features: rest, party.
 //
 // A seated member stands once its leader is seen standing, unless its own HP
 // or MP is under its sit level.
@@ -196,7 +196,7 @@ func TestSpecRestPartyMember(t *testing.T) {
 	}
 }
 
-// Features: rest, bot party.
+// Features: rest, party.
 //
 // Having stood with its leader, a member takes no MP rest for restGap. An HP
 // rest it still takes; with MP under its sit level it stands from it at
@@ -242,7 +242,7 @@ func TestSpecRestPartyGap(t *testing.T) {
 	}
 }
 
-// Features: rest, bot party, assist, buffs.
+// Features: rest, party, buffs.
 //
 // In the gap with MP under its sit level a member follows and assists with the
 // plain hit and casts nothing, as it would sitting; at its sit level it casts.
@@ -325,7 +325,7 @@ func TestSpecRestPartyGapCastsNothing(t *testing.T) {
 	})
 }
 
-// Features: rest, bot party, assist, toggles.
+// Features: rest, party, combat.
 //
 // In the gap with MP under its sit level a member assisting turns no toggle on
 // and casts no sustain step at a monster that is not on it, as it would
@@ -386,7 +386,7 @@ func TestSpecRestPartyGapAssistsUncast(t *testing.T) {
 	}
 }
 
-// Features: rest, bot party, pull.
+// Features: rest, party.
 //
 // A member pulls rested: in the gap with MP under its sit level it pulls
 // nothing.
@@ -413,7 +413,7 @@ func TestSpecRestPartyGapPullsNothing(t *testing.T) {
 	}
 }
 
-// Features: rest, bot party, servitors.
+// Features: rest, party, servitor.
 //
 // In the gap with MP under its sit level a member summons nothing.
 func TestSpecRestPartyGapSummonsNothing(t *testing.T) {
@@ -444,7 +444,7 @@ func TestSpecRestPartyGapSummonsNothing(t *testing.T) {
 	}
 }
 
-// Features: rest, bot party, party buffer.
+// Features: rest, party, partybuffer.
 //
 // In the gap with MP under its sit level a member walks to nobody for a buff.
 func TestSpecRestPartyGapReachesNobody(t *testing.T) {
@@ -482,7 +482,7 @@ func TestSpecRestPartyGapReachesNobody(t *testing.T) {
 	}
 }
 
-// Features: rest, bot party, crafting.
+// Features: rest, party, crafting.
 //
 // A rest set outside rule rest keeps its stand level beside a standing leader.
 func TestSpecRestPartyCraftRest(t *testing.T) {
@@ -504,7 +504,7 @@ func TestSpecRestPartyCraftRest(t *testing.T) {
 	s.stands()
 }
 
-// Features: rest, bot party.
+// Features: rest, party.
 //
 // A leader that sits and stands every few seconds toggles a member twice in a
 // restGap at most; with the switch off the member stays seated through it.

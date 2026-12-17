@@ -70,7 +70,7 @@ func (s *spec) order(c botclient.Command) error {
 	}
 }
 
-// Features: panel orders.
+// Features: orders.
 //
 // The party's orders are refused: the hunter plays without a party. A leave
 // finds none to leave.
@@ -94,7 +94,7 @@ func TestSpecHunterRefusesPartyOrders(t *testing.T) {
 	}
 }
 
-// Features: panel orders.
+// Features: orders.
 //
 // A stay stops a move under way, and the hunter then starts none.
 func TestSpecHunterStayStops(t *testing.T) {
@@ -110,7 +110,7 @@ func TestSpecHunterStayStops(t *testing.T) {
 	}
 }
 
-// Features: panel orders, combat.
+// Features: orders, combat.
 //
 // A stayed hunter still fights what hits it.
 func TestSpecHunterStayStillFightsBack(t *testing.T) {
@@ -122,7 +122,7 @@ func TestSpecHunterStayStillFightsBack(t *testing.T) {
 	s.want(10*time.Second, "attacked", attack(wolfID))
 }
 
-// Features: panel orders, spots.
+// Features: orders, spots.
 //
 // A go to a spot of the hunter's ground walks it there; an unknown spot is
 // refused and nothing moves.
@@ -162,7 +162,7 @@ func TestSpecHunterGoesToASpot(t *testing.T) {
 	}
 }
 
-// Features: panel orders.
+// Features: orders.
 //
 // A logout asks the server to log out, once.
 func TestSpecHunterLogsOutOnOrder(t *testing.T) {

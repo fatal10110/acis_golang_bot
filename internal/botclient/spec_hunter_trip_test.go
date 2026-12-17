@@ -84,7 +84,7 @@ func tripping(t *testing.T, adena int32) *spec {
 	return newHunter(t, keeperConfig(t), itemGained(adenaObj, adenaID, adena))
 }
 
-// Features: gatekeeper trip, spots.
+// Features: trip, spots.
 //
 // A hunter whose fitting spot is out of walking reach pays a gatekeeper to
 // take it near: it walks to the gatekeeper, talks, follows the two links and,
@@ -101,7 +101,7 @@ func TestSpecHunterTripToItsSpot(t *testing.T) {
 	}
 }
 
-// Features: gatekeeper trip.
+// Features: trip.
 //
 // A hunter that cannot pay the gatekeeper does not go to it.
 func TestSpecHunterTripNeedsTheFare(t *testing.T) {
@@ -113,7 +113,7 @@ func TestSpecHunterTripNeedsTheFare(t *testing.T) {
 	}
 }
 
-// Features: gatekeeper trip.
+// Features: trip.
 //
 // A gatekeeper that takes the link and teleports no one is left alone.
 func TestSpecHunterTripGivesUp(t *testing.T) {

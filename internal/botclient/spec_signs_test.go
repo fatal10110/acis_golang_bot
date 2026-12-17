@@ -37,6 +37,8 @@ func priestLinkFrame(link string) botwire.ClientRequestBypassToServer {
 	return botwire.ClientRequestBypassToServer{Command: fmt.Sprintf("npc_%d_%s", botclient.SignsPriestObject, link)}
 }
 
+// Features: sevensigns.
+//
 // A link the bypass gate holds is decided again and again before it goes out.
 // Only the send counts toward the links of a visit, so the sign-up goes on to
 // its last link (#1199).
@@ -57,6 +59,8 @@ func TestSpecSignsHeldLinksDoNotCount(t *testing.T) {
 	}
 }
 
+// Features: sevensigns.
+//
 // A priest that answers every link with the same page takes ten links of a
 // visit, held or not, and no eleventh.
 func TestSpecSignsLinksCapped(t *testing.T) {
