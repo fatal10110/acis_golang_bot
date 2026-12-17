@@ -102,9 +102,7 @@ func (v *valuablesSpec) looks(stored ...botclient.WarehouseItem) {
 	v.feed(botclient.MyTargetSelected{ObjectID: valuablesKeeper})
 	v.until(time.Minute, botwire.ClientAction{})
 	v.feed(botclient.KeeperPage(valuablesKeeper))
-	if got := v.until(time.Minute, botwire.ClientRequestBypassToServer{}); got != botwire.ClientPacket(valuablesBypass("WithdrawP")) {
-		v.t.Fatalf("the look asks for %#v, want the private withdrawal link", got)
-	}
+	v.want(time.Minute, "valuables", valuablesBypass("WithdrawP"))
 	v.feed(botclient.WarehouseWithdrawList{Type: 1, Items: stored})
 }
 
@@ -128,38 +126,13 @@ func (v *valuablesSpec) tradeLine(within time.Duration) (string, time.Time) {
 	}
 }
 
-// rawFrame plays v on to the next frame the suite cannot decode within the
-// bound and returns it with the rule that wrote it: the warehouse requests.
-func (v *valuablesSpec) rawFrame(within time.Duration) botclient.Sent {
-	v.t.Helper()
-	deadline := v.now.Add(within)
-	for {
-		for len(v.sent) > 0 {
-			f := v.sent[0]
-			v.sent = v.sent[1:]
-			if _, err := botwire.DecodeClientPacket(f.Frame); err != nil {
-				return f
-			}
-		}
-		due := v.d.Due()
-		if due.IsZero() || due.After(deadline) {
-			v.t.Fatalf("no warehouse request within %s", within)
-		}
-		v.now = due
-		if _, err := v.d.Wake(due); err != nil {
-			v.t.Fatalf("wake: %v", err)
-		}
-		v.sent = append(v.sent, v.d.Sent()...)
-	}
-}
-
 // wantRequest fails the spec unless the next warehouse request, within the
 // bound, is the valuables rule's op over rows.
 func (v *valuablesSpec) wantRequest(within time.Duration, op byte, rows ...botwire.WarehouseRow) {
 	v.t.Helper()
-	f := v.rawFrame(within)
-	if want := botwire.EncodeWarehouseRequest(op, rows); f.Rule != "valuables" || !bytes.Equal(f.Frame, want) {
-		v.t.Fatalf("warehouse request = rule %q %x, want rule valuables %x", f.Rule, f.Frame, want)
+	rule, frame := v.rawRequest(within)
+	if want := botwire.EncodeWarehouseRequest(op, rows); rule != "valuables" || !bytes.Equal(frame, want) {
+		v.t.Fatalf("warehouse request = rule %q %x, want rule valuables %x", rule, frame, want)
 	}
 }
 
@@ -232,7 +205,7 @@ func (v *valuablesSpec) inRound() {
 	v.buyerSees()
 }
 
-// valuablesNever fails the spec if the bot writes a frame of the valuables rule that
+// valuablesNever fails the spec if the bot writes a frame, of any rule, that
 // match takes within d.
 func (v *valuablesSpec) valuablesNever(d time.Duration, what string, match func(botwire.ClientPacket) bool) {
 	v.t.Helper()
@@ -305,7 +278,22 @@ func TestSpecValuablesKeeperMarked(t *testing.T) {
 	v.feed(botclient.MyTargetSelected{ObjectID: valuablesKeeper})
 	v.until(time.Minute, botwire.ClientAction{})
 	v.feed(botclient.NpcHtmlMessage{ObjectID: valuablesKeeper, HTML: "<html><body>Warehouse keeper</body></html>"})
-	if lines, _ := v.valuablesLines(10 * time.Minute); len(lines) != 0 {
+	var lines []string
+	for _, f := range v.played(10 * time.Minute) {
+		p, err := botwire.DecodeClientPacket(f.Frame)
+		if err != nil {
+			continue
+		}
+		switch p := p.(type) {
+		case botwire.ClientSay2:
+			if p.Channel == valuablesTradeChat {
+				lines = append(lines, p.Text)
+			}
+		case botwire.ClientRequestBypassToServer:
+			t.Fatalf("bypass %q by rule %q from a merchant with no private warehouse link", p.Command, f.Rule)
+		}
+	}
+	if len(lines) != 0 {
 		t.Fatalf("Trade lines %q from a merchant with no private warehouse", lines)
 	}
 	if n := v.snap().ValuablesAds; n != 0 {
@@ -493,7 +481,7 @@ func TestSpecValuablesRoundEnd(t *testing.T) {
 	if got := v.ledger(); len(got) != 1 || got[0].Rounds != 1 || got[0].Ask != 156400 {
 		t.Errorf("ledger %+v, want the sword at one round and an ask of 156400", got)
 	}
-	// Stored, it starts no round; the whispers meanwhile are answered.
+	// Stored, it starts no round.
 	if lines, _ := v.valuablesLines(2 * time.Hour); len(lines) != 0 {
 		t.Errorf("Trade lines %q after the deposit, want none", lines)
 	}
@@ -692,7 +680,7 @@ func (v *valuablesSpec) tradeOpen() botclient.TradeItem {
 	v.want(30*time.Second, "valuables", botwire.ClientTradeRequest{ObjectID: valuablesBuyer})
 	row := botclient.TradeItem{ObjectID: valuablesSword, TemplateID: botclient.ValuableSword, Count: 1}
 	v.feed(botclient.TradeStart{PartnerID: valuablesBuyer, Items: []botclient.TradeItem{row}})
-	v.until(30*time.Second, botwire.ClientAddTradeItem{TradeID: 0, ObjectID: valuablesSword, Count: 1})
+	v.want(30*time.Second, "prompt", botwire.ClientAddTradeItem{TradeID: 0, ObjectID: valuablesSword, Count: 1})
 	v.feed(botclient.TradeOwnAdd{Item: row})
 	return row
 }
@@ -761,16 +749,28 @@ func TestSpecValuablesTradeBudget(t *testing.T) {
 		{ObjectID: second, TemplateID: botclient.ValuableSword, Count: 1},
 	}
 	v.feed(botclient.TradeStart{PartnerID: valuablesBuyer, Items: rows})
-	add := v.until(30*time.Second, botwire.ClientAddTradeItem{}).(botwire.ClientAddTradeItem)
+	var add botwire.ClientAddTradeItem
+	for deadline := v.now.Add(30 * time.Second); add == (botwire.ClientAddTradeItem{}); {
+		rule, p := v.next(deadline.Sub(v.now))
+		if a, ok := p.(botwire.ClientAddTradeItem); ok {
+			if rule != "prompt" {
+				t.Fatalf("offer by rule %q, want prompt", rule)
+			}
+			add = a
+		}
+	}
 	if add.Count != 1 {
 		t.Fatalf("offered %d swords, want the one the budget lets it sell", add.Count)
+	}
+	if add.ObjectID != valuablesSword && add.ObjectID != second {
+		t.Fatalf("offered object %#x, want one of its swords", add.ObjectID)
 	}
 	sold, left := rows[0], rows[1]
 	if add.ObjectID == second {
 		sold, left = left, sold
 	}
 	v.feed(botclient.TradeOwnAdd{Item: sold}, botclient.TradeOtherAdd{Item: botclient.TradeItem{ObjectID: 900, TemplateID: adenaItem, Count: 170000}})
-	v.until(10*time.Second, botwire.ClientTradeDone{})
+	v.want(10*time.Second, "prompt", botwire.ClientTradeDone{Confirm: true})
 	v.feed(botclient.TradePressOwnOk{}, botclient.TradePressOtherOk{}, botclient.SendTradeDone{Success: true},
 		botclient.InventoryUpdate{Changes: []botclient.ItemChange{{State: botclient.ItemRemoved, Item: valuablesSwordOf(sold.ObjectID)}}})
 	if got := v.snap().ValuablesSold[botmetrics.ViaTrade]; got != 1 {

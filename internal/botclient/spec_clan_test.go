@@ -75,22 +75,19 @@ func (s *spec) clanAtKeeper() botwire.ClientPacket {
 	return p
 }
 
-// clanWantRequest plays s on to the next frame the suite cannot decode and
-// fails the spec unless it is the warehouse rule's op over rows.
-func (s *spec) clanWantRequest(within time.Duration, op byte, rows ...botwire.WarehouseRow) {
+// rawRequest plays s on to the next frame the suite cannot decode, a
+// warehouse request, and returns it with the rule that wrote it (the specs
+// of valuables and clan share it).
+func (s *spec) rawRequest(within time.Duration) (rule string, frame []byte) {
 	s.t.Helper()
 	deadline := s.now.Add(within)
 	for {
 		for len(s.sent) > 0 {
 			f := s.sent[0]
 			s.sent = s.sent[1:]
-			if _, err := botwire.DecodeClientPacket(f.Frame); err == nil {
-				continue
+			if _, err := botwire.DecodeClientPacket(f.Frame); err != nil {
+				return f.Rule, f.Frame
 			}
-			if want := botwire.EncodeWarehouseRequest(op, rows); f.Rule != "warehouse" || !bytes.Equal(f.Frame, want) {
-				s.t.Fatalf("warehouse request = rule %q %x, want rule warehouse %x", f.Rule, f.Frame, want)
-			}
-			return
 		}
 		due := s.d.Due()
 		if due.IsZero() || due.After(deadline) {
@@ -101,6 +98,16 @@ func (s *spec) clanWantRequest(within time.Duration, op byte, rows ...botwire.Wa
 			s.t.Fatalf("wake: %v", err)
 		}
 		s.sent = append(s.sent, s.d.Sent()...)
+	}
+}
+
+// clanWantRequest plays s on to the next warehouse request and fails the spec
+// unless it is the warehouse rule's op over rows.
+func (s *spec) clanWantRequest(within time.Duration, op byte, rows ...botwire.WarehouseRow) {
+	s.t.Helper()
+	rule, frame := s.rawRequest(within)
+	if want := botwire.EncodeWarehouseRequest(op, rows); rule != "warehouse" || !bytes.Equal(frame, want) {
+		s.t.Fatalf("warehouse request = rule %q %x, want rule warehouse %x", rule, frame, want)
 	}
 }
 
@@ -297,5 +304,132 @@ func TestSpecClanWithdrawUnanswered(t *testing.T) {
 	}
 	if !board.TakeLease(sessionClanID, other, s.now) {
 		t.Error("the member kept the warehouse lease after its visit failed")
+	}
+}
+
+const (
+	// clanWielded is the D-grade weapon the shot orders' bot wields: it
+	// charges soulshots, so the bot's supply is Soulshot D.
+	clanWielded    int32 = 0x30000050
+	clanWieldedTpl int32 = 7882
+	clanSoulOre    int32 = 0x30000051
+	// clanShotMax is the persona's Soulshots.Max, the bot's trip target.
+	clanShotMax int32 = 600
+	// clanCraftShots is what a craft of Soulshot D yields; a craft takes
+	// three Soul Ore.
+	clanCraftShots int64 = 156
+)
+
+// clanShooter is clanDepositor's clan with a crafter whose book has Soulshot
+// D and who makes D-grade shots now, and a member wielding a D-grade weapon
+// with a trip target of clanShotMax Soulshots D.
+func clanShooter(t *testing.T) botclient.BrainConfig {
+	t.Helper()
+	cfg := clanDepositor(t)
+	book := botclient.SetClanShotCraft(cfg.Travel, clanWieldedTpl)
+	cfg.Persona.Shop.Soulshots = botclient.ShotStock{Min: clanShotMax / 2, Max: clanShotMax}
+	cfg.CraftBoard = botclient.NewCraftBoard()
+	cfg.CraftBoard.Publish(sessionClanID, botclient.CrafterEntry{
+		Bot: strangerID, Name: "crafter", Recipes: book, ShotGrades: []int{1},
+	})
+	return cfg
+}
+
+// Features: clan.
+//
+// A member of a clan whose crafter makes the shots it shoots posts, once its
+// deposit is in, an order for them on the board: as many as the Soul Ore it
+// carries makes in whole crafts, up to its trip target less its open orders,
+// with the materials in. The ore goes to the clan warehouse with the deposit,
+// three a craft; the order waits for the server to have moved it.
+func TestSpecClanShotOrder(t *testing.T) {
+	tests := []struct {
+		name string
+		ore  int32
+		// open is the count of Soulshots D the member already has ordered.
+		open int64
+		// want is the order the visit posts.
+		want int64
+	}{
+		{name: "ore for the whole target", ore: 60, want: int64(clanShotMax)},
+		{name: "ore for two crafts", ore: 6, want: 2 * clanCraftShots},
+		{name: "an open order lowers it", ore: 60, open: 300, want: int64(clanShotMax) - 300},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			cfg := clanShooter(t)
+			board := cfg.CraftBoard
+			if tc.open > 0 {
+				if _, ok := board.Post(sessionClanID, "bot1", botclient.ClanSoulshot, tc.open); !ok {
+					t.Fatal("the open order was refused")
+				}
+			}
+			wield := botclient.InventoryUpdate{Changes: []botclient.ItemChange{{
+				State: botclient.ItemAdded,
+				Item:  botclient.Item{ObjectID: clanWielded, TemplateID: clanWieldedTpl, Count: 1, Equipped: true, BodySlot: botclient.RightHandSlot},
+			}}}
+			ore := botclient.Item{ObjectID: clanSoulOre, TemplateID: botclient.ClanSoulOre, Count: tc.ore}
+			s := clanMemberSpec(t, cfg, sessionClanID, wield, itemGained(ore.ObjectID, ore.TemplateID, ore.Count))
+			s.clanAtKeeper()
+			s.feed(botclient.WarehouseDepositList{Type: botclient.ClanWarehouse, Adena: 100000, Items: clanListed(ore)})
+
+			// The ore of the whole crafts the order takes, three a craft.
+			sent := (tc.want + clanCraftShots - 1) / clanCraftShots * 3
+			s.clanWantRequest(time.Minute, clanDeposit, clanRow(botclient.Item{ObjectID: ore.ObjectID, TemplateID: ore.TemplateID, Count: int32(sent)}))
+			if got := clanPosted(board, s.now); got != 0 {
+				t.Fatalf("%d Soulshots D ordered before the server moved the ore", got)
+			}
+
+			left := botclient.ItemChange{State: botclient.ItemModified, Item: botclient.Item{ObjectID: ore.ObjectID, TemplateID: ore.TemplateID, Count: tc.ore - int32(sent)}}
+			if left.Item.Count == 0 {
+				left.State = botclient.ItemRemoved
+			}
+			s.feed(botclient.InventoryUpdate{Changes: []botclient.ItemChange{left}})
+			s.framesFor(5 * time.Second)
+			var made []botclient.CraftOrder
+			for _, o := range board.Orders(sessionClanID, s.now) {
+				if o.State == botclient.OrderMaterialsIn {
+					made = append(made, o)
+				}
+			}
+			if len(made) != 1 || made[0].Member != "bot1" || made[0].Product != botclient.ClanSoulshot || made[0].Count != tc.want {
+				t.Fatalf("orders with their materials in = %+v, want %d Soulshots D for bot1", made, tc.want)
+			}
+		})
+	}
+}
+
+// clanPosted is the count of Soulshots D ordered with their materials in.
+func clanPosted(board *botclient.CraftBoard, now time.Time) (n int64) {
+	for _, o := range board.Orders(sessionClanID, now) {
+		if o.State == botclient.OrderMaterialsIn && o.Product == botclient.ClanSoulshot {
+			n += o.Count
+		}
+	}
+	return n
+}
+
+// Features: clan.
+//
+// A crafter that cannot make shots now (no grade on its entry) gets no shot
+// order: the Soul Ore the member carries is only a material it keeps for the
+// clan, deposited whole, and nothing is ordered once it is in.
+func TestSpecClanNoShotOrderWithoutGrades(t *testing.T) {
+	cfg := clanShooter(t)
+	board := cfg.CraftBoard
+	board.Publish(sessionClanID, botclient.CrafterEntry{Bot: strangerID, Name: "crafter", Recipes: []int32{botclient.ClanShotRecipe}})
+	wield := botclient.InventoryUpdate{Changes: []botclient.ItemChange{{
+		State: botclient.ItemAdded,
+		Item:  botclient.Item{ObjectID: clanWielded, TemplateID: clanWieldedTpl, Count: 1, Equipped: true, BodySlot: botclient.RightHandSlot},
+	}}}
+	ore := botclient.Item{ObjectID: clanSoulOre, TemplateID: botclient.ClanSoulOre, Count: 60}
+	s := clanMemberSpec(t, cfg, sessionClanID, wield, itemGained(ore.ObjectID, ore.TemplateID, ore.Count))
+	s.clanAtKeeper()
+	s.feed(botclient.WarehouseDepositList{Type: botclient.ClanWarehouse, Adena: 100000, Items: clanListed(ore)})
+	s.clanWantRequest(time.Minute, clanDeposit, clanRow(ore))
+	s.feed(botclient.InventoryUpdate{Changes: []botclient.ItemChange{{State: botclient.ItemRemoved, Item: ore}}})
+	s.framesFor(5 * time.Second)
+	if got := board.Orders(sessionClanID, s.now); len(got) != 0 {
+		t.Fatalf("orders = %+v, want none", got)
 	}
 }
