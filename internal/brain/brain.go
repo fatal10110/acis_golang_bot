@@ -153,6 +153,10 @@ type Brain struct {
 	// kernel runs; each is empty when no feature supplies an entry, and
 	// nothing else of a feature that is off is in them.
 
+	// lists are the handlers the features registered and the event lists the
+	// kernel resolved from them (events.go); listEvents installs before and
+	// after from them.
+	lists eventLists
 	// before and after give the event lists of an event around World.Apply
 	// (docs/new-brain.md section 4); nil lists no handler.
 	before, after func(ev botclient.Event) []handler
@@ -255,6 +259,7 @@ func newBrain(w *botclient.World, q *botclient.Events, out botclient.Sender, clo
 	b.wire(table)
 	b.linkRules()
 	b.linkSend()
+	b.listEvents()
 	return b
 }
 
