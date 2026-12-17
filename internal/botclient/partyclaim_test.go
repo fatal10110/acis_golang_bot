@@ -181,7 +181,7 @@ func TestPartyClaims(t *testing.T) {
 func TestPartyClaimRunReleases(t *testing.T) {
 	claims := NewPartyClaims()
 	b, _ := newClaimBrain(t, claimBot0, claims)
-	if !claims.claim("Leader", claimBot0, t0) {
+	if !claims.Claim("Leader", claimBot0, t0) {
 		t.Fatal("claim refused on an empty table")
 	}
 	done := make(chan struct{})

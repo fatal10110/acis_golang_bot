@@ -223,7 +223,7 @@ func (b *Brain) huntWants() map[int32]float64 {
 	if wants := b.demandWants(b.clock.Now()); len(wants) > 0 {
 		l, w := b.cfg.Market.Ledger(), b.demandSettings().Weight
 		for id := range wants {
-			add(id, float64(l.huntWorth(id))*w)
+			add(id, float64(l.HuntWorth(id))*w)
 		}
 	}
 	return want

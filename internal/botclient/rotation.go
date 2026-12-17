@@ -25,9 +25,9 @@ const (
 	rankFiller
 )
 
-// rank is the step's pass in fight: a filler's whatever its target, and a
+// Rank is the step's pass in fight: a filler's whatever its target, and a
 // step on another attacker or on the leader's target is an attack.
-func (s Step) rank() int {
+func (s Step) Rank() int {
 	switch {
 	case s.Filler:
 		return rankFiller
@@ -71,7 +71,7 @@ func (b *Brain) rotationCast(id int32, rot []Step, underReserve bool, now time.T
 			}
 		}
 		for _, step := range rot {
-			if step.rank() != pass {
+			if step.Rank() != pass {
 				continue
 			}
 			if a, ok := b.tryStep(id, step, st, underReserve, now); ok {
@@ -93,9 +93,9 @@ func (b *Brain) rotationCast(id int32, rot []Step, underReserve bool, now time.T
 // another only in cast range. Only an attack uses up the opener. ok is false
 // when it does not.
 func (b *Brain) tryStep(id int32, step Step, st stepState, underReserve bool, now time.Time) (Action, bool) {
-	r := step.rank()
+	r := step.Rank()
 	if step.Idle || (r == rankAttack || r == rankFiller) && underReserve ||
-		!step.passes(st) || !b.castReady(step.Skill, now) ||
+		!step.Passes(st) || !b.castReady(step.Skill, now) ||
 		step.Target != TargetSelf && b.stepHeld(id, step.Skill, now) ||
 		step.Target != TargetSelf && b.immobile(now) && !b.castInRange(id, step.Skill, now) {
 		return Action{}, false
@@ -271,7 +271,7 @@ func (b *Brain) sustain(now time.Time) (Action, bool) {
 	id, rot := b.world.Target, b.build().Kit.Rotation
 	st := b.stepState(id, rot, now)
 	for _, step := range rot {
-		if step.SelfHPBelow == 0 || !slices.Contains(critSustain, step.Skill) || !step.passes(st) || !b.castReady(step.Skill, now) || b.longCastHeld(step.Skill, now) {
+		if step.SelfHPBelow == 0 || !slices.Contains(critSustain, step.Skill) || !step.Passes(st) || !b.castReady(step.Skill, now) || b.longCastHeld(step.Skill, now) {
 			continue
 		}
 		switch step.Target {
@@ -391,7 +391,7 @@ func (b *Brain) idleStep(rot []Step, now time.Time) (Action, bool) {
 	self := b.world.Self.ObjectID
 	st := b.stepState(0, rot, now)
 	for _, step := range rot {
-		if step.Idle && step.Target == TargetSelf && step.passes(st) && b.castReady(step.Skill, now) {
+		if step.Idle && step.Target == TargetSelf && step.Passes(st) && b.castReady(step.Skill, now) {
 			return b.castOn(self, step.Skill, false, now), true
 		}
 	}
@@ -438,12 +438,12 @@ func (b *Brain) rebuffBefore(skill int32) time.Duration {
 func (b *Brain) buffDueWithin(id, skill int32, before time.Duration, now time.Time) bool {
 	buffs, levels := b.effectsOf(id)
 	m := b.cfg.Travel
-	mine, ok := m.skillStackOf(skill, b.world.Skills[skill].Level)
+	mine, ok := m.SkillStackOf(skill, b.world.Skills[skill].Level)
 	if !ok {
 		return buffs.Due(skill, before, now)
 	}
 	for e := range buffs {
-		st, ok := m.skillStackOf(e, levels[e])
+		st, ok := m.SkillStackOf(e, levels[e])
 		switch {
 		case !ok || st.kind != mine.kind || st.order < mine.order:
 			continue

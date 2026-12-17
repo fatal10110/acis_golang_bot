@@ -36,7 +36,7 @@ func (b *Brain) startPeek(now time.Time) bool {
 		if !sellsToBot(o) || m.cooled.held(id, now) {
 			continue
 		}
-		if _, listed := b.board.listing(id, storeSell); listed {
+		if _, listed := b.board.Listing(id, storeSell); listed {
 			continue
 		}
 		if d := dist2(from, o.Position(now)); d < bestDist || d == bestDist && id < best {

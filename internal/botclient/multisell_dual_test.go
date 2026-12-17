@@ -119,7 +119,7 @@ func TestDualPlan(t *testing.T) {
 		{name: "a human fighter", items: []Item{adenaStack(2000000), dualCrystalStack(dualCrystals)}, setup: func(b *Brain) { b.world.Self.ClassID = 0 }},
 		{name: "buying off", items: []Item{adenaStack(2000000), dualCrystalStack(dualCrystals)}, setup: func(b *Brain) { b.persona.Gear.Buy = false }},
 		{name: "the row refused", items: []Item{adenaStack(2000000), dualCrystalStack(dualCrystals)}, setup: func(b *Brain) {
-			b.exchange.refused = map[MultisellSource]bool{b.cfg.Travel.multisellSources(dualSword)[0]: true}
+			b.exchange.refused = map[MultisellSource]bool{b.cfg.Travel.MultisellSources(dualSword)[0]: true}
 		}},
 		{name: "the merchant not spawned", items: []Item{adenaStack(2000000), dualCrystalStack(dualCrystals)}, setup: func(b *Brain) { b.cfg.Travel.spawnedSold = nil }},
 		// Expertise C: no merchant sells the C sword, so the C dual is
@@ -242,7 +242,7 @@ func TestDualKeeps(t *testing.T) {
 		t.Fatal("keeps: want the crystals and the sword, not another sword")
 	}
 	b = newDualBrain(t, items...)
-	b.exchange.refused = map[MultisellSource]bool{b.cfg.Travel.multisellSources(dualSword)[0]: true}
+	b.exchange.refused = map[MultisellSource]bool{b.cfg.Travel.MultisellSources(dualSword)[0]: true}
 	if _, ok := b.junk()[dualArtisan1.ObjectID]; !ok {
 		t.Fatal("the Artisan's Sword kept with no dual planned")
 	}

@@ -74,7 +74,7 @@ func TestBrainCrafterReconnect(t *testing.T) {
 			}
 
 			b.publishStatus(first, true)
-			st := l.board.load().Crafter
+			st := l.board.Load().Crafter
 			if st == nil || st.Last != (CraftCycleEnd{At: end, Outcome: tt.wantLast}) {
 				t.Fatalf("status crafter = %+v, want the last cycle %v at %v", st, tt.wantLast, end)
 			}

@@ -113,14 +113,14 @@ func TestDeathLog(t *testing.T) {
 			s := &b.world.Self
 			s.DeathPenalty, s.deathPenaltyKnown, s.Dead = tt.penalty, true, tt.dead
 			if tt.held {
-				i, ok := b.cfg.Spots.claim([]int{0})
+				i, ok := b.cfg.Spots.Claim([]int{0})
 				if !ok {
 					t.Fatal("spot not claimed")
 				}
 				b.spot.idx, b.spot.held, b.spot.earning = i, true, tt.earning
 			}
 			for _, h := range tt.hits {
-				b.world.hitBy(h.id, h.damage, now.Add(-time.Second))
+				b.world.HitBy(h.id, h.damage, now.Add(-time.Second))
 			}
 			b.engaged, b.lastRule = tt.engaged, deathLogRule
 			pos := s.Position(now)

@@ -157,9 +157,9 @@ func (b *Brain) huntHolds() bool {
 func (b *Brain) overClaimed() bool {
 	r, i := b.cfg.Spots, b.spot.idx
 	if b.huntHolds() {
-		return !r.withinLimit(i, 0)
+		return !r.WithinLimit(i, 0)
 	}
-	return r.overCap(i)
+	return r.OverCap(i)
 }
 
 // huntMoves reports whether the leader of a demand party looks for its hunt
@@ -232,9 +232,9 @@ func (b *Brain) claimHuntSpot(here *navPoint, now time.Time) bool {
 	for i, c := range cands {
 		idx[i] = c.i
 	}
-	i, ok := b.cfg.Spots.claimN(idx, w)
+	i, ok := b.cfg.Spots.ClaimN(idx, w)
 	if !ok && p.Overflow {
-		i, ok = b.cfg.Spots.claimOverN(idx, w)
+		i, ok = b.cfg.Spots.ClaimOverN(idx, w)
 	}
 	if !ok {
 		b.refuseHunt(h, huntFull)
@@ -312,7 +312,7 @@ func (b *Brain) partyClaims(now time.Time) {
 	}
 	for item, who := range d.party {
 		if who != recv || !slices.Contains(h.Items, item) {
-			r.releaseHunt(who, item)
+			r.ReleaseHunt(who, item)
 			delete(d.party, item)
 		}
 	}
@@ -321,7 +321,7 @@ func (b *Brain) partyClaims(now time.Time) {
 	}
 	d.partyAt = now.Add(demandGap)
 	for _, item := range h.Items {
-		if !r.claimWant(recv, item, false, wantClaimTTL, now) {
+		if !r.ClaimWant(recv, item, false, wantClaimTTL, now) {
 			delete(d.party, item)
 			continue
 		}

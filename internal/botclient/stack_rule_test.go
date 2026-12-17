@@ -256,11 +256,11 @@ func TestFightOpener(t *testing.T) {
 func TestStepCharges(t *testing.T) {
 	b := kitBrain(t, ClassKit{}, 80)
 	step := Step{Skill: 54, Charges: 1}
-	if step.passes(b.stepState(npcID, nil, at(time.Second))) {
+	if step.Passes(b.stepState(npcID, nil, at(time.Second))) {
 		t.Fatal("a Charges step passes with no charges")
 	}
 	b.world.Apply(EtcStatusUpdate{Charges: 1}, t0)
-	if !step.passes(b.stepState(npcID, nil, at(time.Second))) {
+	if !step.Passes(b.stepState(npcID, nil, at(time.Second))) {
 		t.Error("a Charges step does not pass with a charge")
 	}
 }

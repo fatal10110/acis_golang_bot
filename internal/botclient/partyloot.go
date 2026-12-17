@@ -149,9 +149,9 @@ func (b *Brain) keeperTick(now time.Time) {
 	b.craftAsideTick(now)
 	g, c, self := b.cfg.Ground, &b.ploot, b.world.Self.ObjectID
 	b.leaseOrder(now)
-	c.orders = g.orderItems(self, now)
+	c.orders = g.OrderItems(self, now)
 	if b.keepsCraft() {
-		g.keep(self, now)
+		g.Keep(self, now)
 		c.keeping, c.keeper, c.base = true, 0, nil
 		b.recvTick(now)
 		return
@@ -160,7 +160,7 @@ func (b *Brain) keeperTick(now time.Time) {
 		return
 	}
 	if c.keeping {
-		g.unkeep(self)
+		g.Unkeep(self)
 		c.keeping = false
 	}
 	b.craftKeeperTick(now)
@@ -174,7 +174,7 @@ func (b *Brain) craftKeeperTick(now time.Time) {
 	var keeper int32
 	if pt.In() && pt.Loot == partyLootFindersKeepers {
 		for _, id := range slices.Sorted(maps.Keys(pt.Members)) {
-			if g.keeper(id, now) {
+			if g.Keeper(id, now) {
 				keeper = id
 				break
 			}
@@ -201,7 +201,7 @@ func (b *Brain) craftKeeperTick(now time.Time) {
 	}
 	if len(owed) > 0 && c.to == 0 {
 		c.to, c.owed, c.until, c.sent, c.tries, c.toRecv = c.keeper, owed, now.Add(craftGiveWait), time.Time{}, 0, false
-		g.give(self, c.to, slices.Sorted(maps.Keys(owed)), c.until)
+		g.Give(self, c.to, slices.Sorted(maps.Keys(owed)), c.until)
 		b.log.Info("party loot: handing crafting items to the workshop", "workshop", c.to, "items", len(owed))
 	}
 	c.keeper, c.base = 0, nil
@@ -216,7 +216,7 @@ func (b *Brain) leaseOrder(now time.Time) {
 		return
 	}
 	if recv := b.huntReceiver(); recv != 0 {
-		b.cfg.Ground.keepOrder(recv, h.Items, now)
+		b.cfg.Ground.KeepOrder(recv, h.Items, now)
 	}
 }
 
@@ -232,7 +232,7 @@ func (b *Brain) recvTick(now time.Time) {
 	var items []int32
 	if len(c.orders) == 0 && pt.In() && pt.Loot == partyLootFindersKeepers {
 		for _, id := range slices.Sorted(maps.Keys(pt.Members)) {
-			if items = g.orderItems(id, now); len(items) > 0 {
+			if items = g.OrderItems(id, now); len(items) > 0 {
 				recv = id
 				break
 			}
@@ -269,12 +269,12 @@ func (b *Brain) recvTick(now time.Time) {
 		for t, n := range owed {
 			c.owed[t] = max(c.owed[t], n)
 		}
-		g.give(self, c.to, slices.Sorted(maps.Keys(c.owed)), c.until)
+		g.Give(self, c.to, slices.Sorted(maps.Keys(c.owed)), c.until)
 	case c.to != 0:
 		b.log.Info("party loot: a hand-over runs, the order's items owed to the receiver stay", "receiver", c.recv, "items", len(owed))
 	default:
 		c.to, c.owed, c.until, c.sent, c.tries, c.toRecv = c.recv, owed, now.Add(craftGiveWait), time.Time{}, 0, true
-		g.give(self, c.to, slices.Sorted(maps.Keys(owed)), c.until)
+		g.Give(self, c.to, slices.Sorted(maps.Keys(owed)), c.until)
 		b.log.Info("party loot: handing the order's items to the receiver", "receiver", c.to, "items", len(owed))
 	}
 	c.recv, c.recvItems, c.recvBase = 0, nil, nil
@@ -339,7 +339,7 @@ func (b *Brain) keptForKeeper(id int32, now time.Time) bool {
 		return false
 	}
 	k := b.keeperOf(it.TemplateID)
-	if k == 0 || b.world.Party.Members[k] == nil || b.cfg.Ground.left(id, now) {
+	if k == 0 || b.world.Party.Members[k] == nil || b.cfg.Ground.Left(id, now) {
 		return false
 	}
 	o := b.world.Objects[k]
@@ -418,10 +418,10 @@ func (b *Brain) keeperFits(id int32, now time.Time) bool {
 		b.lootFits(it) && b.loadFits(buyRow{Item: it.TemplateID, Count: max(it.Count, 1)}) {
 		return true
 	}
-	if !b.cfg.Ground.left(id, now) {
+	if !b.cfg.Ground.Left(id, now) {
 		b.log.Info("party loot: a crafting drop too heavy, left for the party", "item", it.TemplateID, "count", it.Count)
 	}
-	b.cfg.Ground.leave(id, now)
+	b.cfg.Ground.Leave(id, now)
 	return false
 }
 
@@ -532,7 +532,7 @@ func (b *Brain) craftGiveOver(why string, failed bool, now time.Time) {
 			b.log.Info("demand: item handed", "item", t, "count", left[t], "customer", c.to, "price", 0)
 		}
 	}
-	b.cfg.Ground.endGive(b.world.Self.ObjectID)
+	b.cfg.Ground.EndGive(b.world.Self.ObjectID)
 	b.log.Info("party loot: crafting hand-over over", "workshop", c.to, "why", why)
 	c.to, c.owed, c.until, c.sent, c.tries, c.toRecv = 0, nil, time.Time{}, time.Time{}, 0, false
 }
@@ -574,7 +574,7 @@ func (b *Brain) craftGiveEvent(ev Event, now time.Time) {
 // its crafting items, or the receiver its order's items (DH6): the keeper
 // accepts its trade request.
 func (b *Brain) craftGiveFrom(partner int32, now time.Time) bool {
-	return partner != 0 && b.cfg.Ground.giving(partner, now) == b.world.Self.ObjectID
+	return partner != 0 && b.cfg.Ground.Giving(partner, now) == b.world.Self.ObjectID
 }
 
 // craftGiveTrade reports whether the open trade hands crafting items to a
@@ -605,7 +605,7 @@ func (b *Brain) craftGiveStep(giver bool, now time.Time) Action {
 		}
 		rows := make([]buyRow, 0, len(t.Other))
 		for _, it := range t.Other {
-			if !b.craftItem(it.TemplateID) && !slices.Contains(b.cfg.Ground.givingItems(t.PartnerID, now), it.TemplateID) {
+			if !b.craftItem(it.TemplateID) && !slices.Contains(b.cfg.Ground.GivingItems(t.PartnerID, now), it.TemplateID) {
 				return tradeCancelAction()
 			}
 			rows = append(rows, buyRow{Item: it.TemplateID, Count: it.Count})
@@ -766,7 +766,7 @@ func (b *Brain) postCraftHandover(now time.Time) bool {
 		return false
 	}
 	c.posts++
-	id := b.cfg.Market.postCraftHandover(b.world.Self.ObjectID, c.asideTo, town, rows, now)
+	id := b.cfg.Market.PostCraftHandover(b.world.Self.ObjectID, c.asideTo, town, rows, now)
 	h.post, h.id, h.sent, h.failed, h.handed, h.sale, h.price, h.rows = false, id, time.Time{}, false, 0, 0, 0, rows
 	b.cfg.log.Info("crafting hand-over posted", "id", id, "workshop", c.asideTo, "town", town, "rows", len(rows))
 	return true

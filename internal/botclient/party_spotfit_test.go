@@ -38,7 +38,7 @@ func TestPartySpotFitByLevels(t *testing.T) {
 			lo, hi, band := b.fitBand()
 			var fit []string
 			for i := range spots {
-				if b.persona.Spots.fitsBand(&spots[i], lo, hi) {
+				if b.persona.Spots.FitsBand(&spots[i], lo, hi) {
 					fit = append(fit, spots[i].Maker)
 				}
 			}

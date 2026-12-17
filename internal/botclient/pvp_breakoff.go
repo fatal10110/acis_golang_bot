@@ -325,7 +325,7 @@ func (b *Brain) breakCastOK(id int32, s datapack.Skill, skill int32, bot, opp ch
 	if !s.Magic || hit < breakHit {
 		return true
 	}
-	r, o, self := b.pvp.opponents[id], b.world.object(id), &b.world.Self
+	r, o, self := b.pvp.opponents[id], b.world.Object(id), &b.world.Self
 	if r == nil || o == nil {
 		return false
 	}
@@ -365,7 +365,7 @@ func (b *Brain) sustainReady(rot []Step, st stepState, now time.Time) bool {
 		return true
 	}
 	return slices.ContainsFunc(rot, func(step Step) bool {
-		return step.SelfHPBelow > 0 && slices.Contains(critSustain, step.Skill) && step.passes(st) &&
+		return step.SelfHPBelow > 0 && slices.Contains(critSustain, step.Skill) && step.Passes(st) &&
 			b.castReady(step.Skill, now) && !b.longCastHeld(step.Skill, now)
 	})
 }
@@ -381,7 +381,7 @@ func (b *Brain) outruns(id int32, now time.Time) bool {
 	if !b.persona.FleeOutrun {
 		return true
 	}
-	o := b.world.object(id)
+	o := b.world.Object(id)
 	return o == nil || o.RunSpeed < b.world.Self.RunSpeed
 }
 

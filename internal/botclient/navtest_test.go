@@ -158,7 +158,7 @@ func runFor(a, b Point) time.Duration {
 // segRun is how long after now the walker of b sends its next segment: one
 // position tick past the modeled end of the bot's own move (the walk wake).
 func segRun(b *Brain, now time.Time) time.Duration {
-	return b.world.Self.arrival().Add(positionTick).Sub(now)
+	return b.world.Self.Arrival().Add(positionTick).Sub(now)
 }
 
 // walkOn has brain b walk on the shared synthetic navigation, as NewBrain

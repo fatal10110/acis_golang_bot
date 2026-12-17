@@ -51,7 +51,7 @@ func castRange(b *Brain, skill, r int32) {
 // hold keeps skills on reuse for a minute after now.
 func hold(b *Brain, now time.Time, skills ...int32) {
 	for _, id := range skills {
-		b.world.holdSkill(id, now.Add(time.Minute))
+		b.world.HoldSkill(id, now.Add(time.Minute))
 	}
 }
 

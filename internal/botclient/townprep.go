@@ -22,7 +22,7 @@ type townPrep struct {
 // visit would ever open the gate) and lets the shop errand start a visit at once: a miss far
 // from town held the next one off shopRetry.
 func (b *Brain) armPrep() {
-	if b.cfg.Spots == nil || b.cfg.Travel == nil || !b.persona.has(FeatureSupplyTrip) || !b.persona.has(FeatureShop) {
+	if b.cfg.Spots == nil || b.cfg.Travel == nil || !b.persona.Has(FeatureSupplyTrip) || !b.persona.Has(FeatureShop) {
 		return
 	}
 	b.prep = townPrep{armed: true, rounds: b.shop.rounds}

@@ -82,12 +82,12 @@ func (r *StoreRegistry) Open() int {
 	return len(r.stores)
 }
 
-// townPoint is where town i stands (the i-th of the towns the registry
+// TownPoint is where town i stands (the i-th of the towns the registry
 // was made with, i below Towns).
-func (r *StoreRegistry) townPoint(i int) Point { return r.towns[i] }
+func (r *StoreRegistry) TownPoint(i int) Point { return r.towns[i] }
 
-// town is the town at is in: the nearest one within storeTownRadius.
-func (r *StoreRegistry) town(at Point) (int, bool) {
+// Town is the town at is in: the nearest one within storeTownRadius.
+func (r *StoreRegistry) Town(at Point) (int, bool) {
 	best, bestDist := 0, math.Inf(1)
 	for i, t := range r.towns {
 		if d := Dist2D(at, t); d <= StoreTownRadius && d < bestDist {
@@ -104,7 +104,7 @@ func (r *StoreRegistry) town(at Point) (int, bool) {
 // it only while a workshop holds another place of the town, so merchant
 // loot stores cannot starve the workshops. r.mu must be held.
 func (r *StoreRegistry) roomLocked(at Point, workshop bool) (int, bool) {
-	town, ok := r.town(at)
+	town, ok := r.Town(at)
 	if !ok {
 		return 0, false
 	}
@@ -126,17 +126,17 @@ func (r *StoreRegistry) roomLocked(at Point, workshop bool) (int, bool) {
 	return town, n < r.perTown
 }
 
-// hasRoom reports whether a store, a workshop's or not, may open at at.
-func (r *StoreRegistry) hasRoom(at Point, workshop bool) bool {
+// HasRoom reports whether a store, a workshop's or not, may open at at.
+func (r *StoreRegistry) HasRoom(at Point, workshop bool) bool {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	_, ok := r.roomLocked(at, workshop)
 	return ok
 }
 
-// claim takes the place of a store, a workshop's or not, at at and reports
+// Claim takes the place of a store, a workshop's or not, at at and reports
 // its claim id; none when it may not open there.
-func (r *StoreRegistry) claim(at Point, workshop bool) (int, bool) {
+func (r *StoreRegistry) Claim(at Point, workshop bool) (int, bool) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	town, ok := r.roomLocked(at, workshop)
@@ -148,8 +148,8 @@ func (r *StoreRegistry) claim(at Point, workshop bool) (int, bool) {
 	return r.nextID, true
 }
 
-// release gives back the place claim took, and drops its listing.
-func (r *StoreRegistry) release(id int) {
+// Release gives back the place claim took, and drops its listing.
+func (r *StoreRegistry) Release(id int) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	delete(r.stores, id)

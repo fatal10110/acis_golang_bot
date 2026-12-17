@@ -76,7 +76,7 @@ func TestLootGround(t *testing.T) {
 			name: "another bot of the process is after it", persona: anyLoot,
 			setup: func(b *Brain) {
 				b.cfg.Ground = NewGroundClaims()
-				b.cfg.Ground.claim(junkDrop, pcID, at(lootGrace))
+				b.cfg.Ground.Claim(junkDrop, pcID, at(lootGrace))
 			},
 			evs: stray(strayDrop),
 		},
@@ -165,7 +165,7 @@ func TestLootGroundClaims(t *testing.T) {
 	// The first one's item leaves the ground: its claim ends, and the
 	// second keeps its own.
 	brains[0].lootEvent(GetItem{PickerID: selfID, ObjectID: adenaDrop}, now)
-	if claims.claim(adenaDrop, pcID, now) != true || claims.claim(junkDrop, pcID, now) {
+	if claims.Claim(adenaDrop, pcID, now) != true || claims.Claim(junkDrop, pcID, now) {
 		t.Fatal("claims after the pick-up: want adena free and the stem held")
 	}
 }
@@ -181,14 +181,14 @@ func TestGroundClaims(t *testing.T) {
 		do   func() bool
 		want bool
 	}{
-		{"a claims", func() bool { return c.claim(item, a, at(0)) }, true},
-		{"b is refused", func() bool { return c.claim(item, b, at(time.Second)) }, false},
-		{"a renews", func() bool { return c.claim(item, a, at(10*time.Second)) }, true},
-		{"b is refused past the first claim's lapse", func() bool { return c.claim(item, b, at(lootClaimFor)) }, false},
-		{"b releasing does nothing", func() bool { c.release(item, b); return c.claim(item, b, at(lootClaimFor)) }, false},
-		{"b claims once a's renewal lapsed", func() bool { return c.claim(item, b, at(10*time.Second+lootClaimFor)) }, true},
-		{"b releases, a claims", func() bool { c.release(item, b); return c.claim(item, a, at(30*time.Second)) }, true},
-		{"the item leaves the ground, b claims", func() bool { c.drop(item); return c.claim(item, b, at(30*time.Second)) }, true},
+		{"a claims", func() bool { return c.Claim(item, a, at(0)) }, true},
+		{"b is refused", func() bool { return c.Claim(item, b, at(time.Second)) }, false},
+		{"a renews", func() bool { return c.Claim(item, a, at(10*time.Second)) }, true},
+		{"b is refused past the first claim's lapse", func() bool { return c.Claim(item, b, at(lootClaimFor)) }, false},
+		{"b releasing does nothing", func() bool { c.Release(item, b); return c.Claim(item, b, at(lootClaimFor)) }, false},
+		{"b claims once a's renewal lapsed", func() bool { return c.Claim(item, b, at(10*time.Second+lootClaimFor)) }, true},
+		{"b releases, a claims", func() bool { c.Release(item, b); return c.Claim(item, a, at(30*time.Second)) }, true},
+		{"the item leaves the ground, b claims", func() bool { c.Drop(item); return c.Claim(item, b, at(30*time.Second)) }, true},
 	}
 	for _, s := range steps {
 		if got := s.do(); got != s.want {
@@ -196,11 +196,11 @@ func TestGroundClaims(t *testing.T) {
 		}
 	}
 	var none *GroundClaims
-	if !none.claim(item, a, at(0)) {
+	if !none.Claim(item, a, at(0)) {
 		t.Fatal("a nil table refused a claim")
 	}
-	none.release(item, a)
-	none.drop(item)
+	none.Release(item, a)
+	none.Drop(item)
 }
 
 // TestLootGroundGear checks GroundFit's gear: a ground piece is taken when

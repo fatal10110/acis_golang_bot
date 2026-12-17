@@ -141,7 +141,7 @@ func (b *Brain) postItemSale(now time.Time) bool {
 			continue
 		}
 		p := int32(min(price, math.MaxInt32))
-		id := b.cfg.Market.postItemSale(b.world.Self.ObjectID, item, town, buyers, p, SaleRosterTTL, now)
+		id := b.cfg.Market.PostItemSale(b.world.Self.ObjectID, item, town, buyers, p, SaleRosterTTL, now)
 		h.post, h.id, h.sent, h.failed, h.handed, h.sale, h.price, h.rows, h.sells = false, id, time.Time{}, false, 0, item, p, nil, true
 		b.cfg.log.Info("demand: item sale posted", "item", item, "price", p, "town", town, "buyers", len(buyers))
 		return true
@@ -204,7 +204,7 @@ func (b *Brain) ruleItemBuy(now time.Time) (Action, bool) {
 		return Action{}, false
 	}
 	if c.readyAt.IsZero() {
-		if !r.readyHandover(c.claim, b.world.Self.ObjectID, b.world.Self.Position(now), now) {
+		if !r.ReadyHandover(c.claim, b.world.Self.ObjectID, b.world.Self.Position(now), now) {
 			return Action{}, false
 		}
 		c.readyAt = now
@@ -230,7 +230,7 @@ func (b *Brain) claimItemSale(now time.Time) bool {
 	}
 	self := b.world.Self.ObjectID
 	for _, e := range b.itemSalePosts(now) {
-		if e.town == town && b.cfg.Market.claimHandover(e.id, self, town, now) {
+		if e.town == town && b.cfg.Market.ClaimHandover(e.id, self, town, now) {
 			b.claimed(e)
 			return true
 		}
@@ -255,11 +255,11 @@ func (b *Brain) buyTown(now time.Time) (Point, bool) {
 	}
 	e := posts[0]
 	if near := b.tripStart(); near != nil {
-		if t, ok := r.town(*near); ok && t == e.town {
+		if t, ok := r.Town(*near); ok && t == e.town {
 			return Point{}, true
 		}
 	}
-	return r.townPoint(e.town), true
+	return r.TownPoint(e.town), true
 }
 
 // demandKeepTick notes, at now, since when the bot carries each item
@@ -278,7 +278,7 @@ func (b *Brain) demandKeepTick(now time.Time) {
 	seen := make(map[int32]bool)
 	for _, it := range b.world.Inventory.Items {
 		t := it.TemplateID
-		if it.Equipped || it.Count <= 0 || t == adenaID || seen[t] || l.huntWorth(t) <= b.merchantPays(t) {
+		if it.Equipped || it.Count <= 0 || t == adenaID || seen[t] || l.HuntWorth(t) <= b.merchantPays(t) {
 			continue
 		}
 		seen[t] = true
@@ -287,7 +287,7 @@ func (b *Brain) demandKeepTick(now time.Time) {
 				d.kept = make(map[int32]time.Time)
 			}
 			d.kept[t] = now
-			b.cfg.log.Info("demand: item kept for a buyer", "item", t, "hunt", l.huntWorth(t), "keep", b.demandSettings().Keep)
+			b.cfg.log.Info("demand: item kept for a buyer", "item", t, "hunt", l.HuntWorth(t), "keep", b.demandSettings().Keep)
 		}
 	}
 	maps.DeleteFunc(d.kept, func(t int32, _ time.Time) bool { return !seen[t] })

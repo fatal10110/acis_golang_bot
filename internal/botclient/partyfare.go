@@ -64,17 +64,17 @@ type namedDebt struct {
 	fareDebt
 }
 
-// purse is the adena the carried bot named name carries, and whether it is
+// Purse is the adena the carried bot named name carries, and whether it is
 // carried.
-func (c *PartyClaims) purse(name string) (int64, bool) {
+func (c *PartyClaims) Purse(name string) (int64, bool) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	a, ok := c.carried[name]
 	return a, ok
 }
 
-// setPurse records the adena of the carried bot named name.
-func (c *PartyClaims) setPurse(name string, adena int64) {
+// SetPurse records the adena of the carried bot named name.
+func (c *PartyClaims) SetPurse(name string, adena int64) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	if _, ok := c.carried[name]; ok {
@@ -82,23 +82,23 @@ func (c *PartyClaims) setPurse(name string, adena int64) {
 	}
 }
 
-// callFare posts d, owed to the bot named name.
-func (c *PartyClaims) callFare(name string, d fareDebt) {
+// CallFare posts d, owed to the bot named name.
+func (c *PartyClaims) CallFare(name string, d fareDebt) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	c.fares[name] = d
 }
 
-// fare is the debt owed to the bot named name.
-func (c *PartyClaims) fare(name string) (fareDebt, bool) {
+// Fare is the debt owed to the bot named name.
+func (c *PartyClaims) Fare(name string) (fareDebt, bool) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	d, ok := c.fares[name]
 	return d, ok
 }
 
-// openFares are leader's debts nobody took yet.
-func (c *PartyClaims) openFares(leader string) []namedDebt {
+// OpenFares are leader's debts nobody took yet.
+func (c *PartyClaims) OpenFares(leader string) []namedDebt {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	var open []namedDebt
@@ -110,9 +110,9 @@ func (c *PartyClaims) openFares(leader string) []namedDebt {
 	return open
 }
 
-// takeFare gives the debt owed to name, called by leader, to giver; false
+// TakeFare gives the debt owed to name, called by leader, to giver; false
 // when it is gone or taken.
-func (c *PartyClaims) takeFare(name, leader string, giver int32) bool {
+func (c *PartyClaims) TakeFare(name, leader string, giver int32) bool {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	d, ok := c.fares[name]
@@ -124,8 +124,8 @@ func (c *PartyClaims) takeFare(name, leader string, giver int32) bool {
 	return true
 }
 
-// settleFare ends giver's debt owed to name, paid or failed.
-func (c *PartyClaims) settleFare(name string, giver int32, paid bool) {
+// SettleFare ends giver's debt owed to name, paid or failed.
+func (c *PartyClaims) SettleFare(name string, giver int32, paid bool) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	if d, ok := c.fares[name]; ok && d.giver == giver {
@@ -134,10 +134,10 @@ func (c *PartyClaims) settleFare(name string, giver int32, paid bool) {
 	}
 }
 
-// fareState reports whether one of leader's debts failed, whether one is
+// FareState reports whether one of leader's debts failed, whether one is
 // untaken, whether one is in a giver's hands, taken and not settled, and
 // how many are paid.
-func (c *PartyClaims) fareState(leader string) (failed, untaken, busy bool, paid int) {
+func (c *PartyClaims) FareState(leader string) (failed, untaken, busy bool, paid int) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	for _, d := range c.fares {
@@ -153,8 +153,8 @@ func (c *PartyClaims) fareState(leader string) (failed, untaken, busy bool, paid
 	return failed, untaken, busy, paid
 }
 
-// dropFares drops leader's debts, or the one owed to name with name set.
-func (c *PartyClaims) dropFares(leader, name string) {
+// DropFares drops leader's debts, or the one owed to name with name set.
+func (c *PartyClaims) DropFares(leader, name string) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	for n, d := range c.fares {
@@ -181,7 +181,7 @@ type fareGive struct {
 // purseTick publishes a carried bot's adena to its leader (fareShorts).
 func (b *Brain) purseTick() {
 	if c, name := b.cfg.PartyClaims, b.world.Self.Name; c != nil && name != "" && b.partyStrand.carried {
-		c.setPurse(name, b.adena())
+		c.SetPurse(name, b.adena())
 	}
 }
 
@@ -204,7 +204,7 @@ func (b *Brain) fareHold(now time.Time) bool {
 	if len(shorts) == 0 {
 		if !tr.fareAt.IsZero() {
 			b.log.Info("party fare: carried members hold the trip's fees", "price", price)
-			c.dropFares(self, "")
+			c.DropFares(self, "")
 			tr.fareAt, tr.fareIdle, tr.fares, tr.farePaid = time.Time{}, time.Time{}, 0, 0
 		}
 		return false
@@ -216,12 +216,12 @@ func (b *Brain) fareHold(now time.Time) bool {
 			if d.at == (Point{}) {
 				d.at = tr.dest.at
 			}
-			c.callFare(d.name, d.fareDebt)
+			c.CallFare(d.name, d.fareDebt)
 			b.log.Info("party fare: calling a carried member's fare", "member", d.name, "short", d.amount, "price", price)
 		}
 		return true
 	}
-	failed, untaken, busy, paid := c.fareState(self)
+	failed, untaken, busy, paid := c.FareState(self)
 	if busy || paid != tr.farePaid {
 		tr.fareIdle, tr.farePaid = now, paid
 	}
@@ -229,7 +229,7 @@ func (b *Brain) fareHold(now time.Time) bool {
 	if failed || idle || now.Sub(tr.fareAt) >= fareWait*time.Duration(tr.fares) {
 		b.log.Info("party fare: no bot of the party pays the fare, far walk", "failed", failed, "untaken", untaken,
 			"price", price, "adena", b.adena())
-		c.dropFares(self, "")
+		c.DropFares(self, "")
 		why := reasonTimeout
 		if failed {
 			why = reasonUnsettled
@@ -253,7 +253,7 @@ func (b *Brain) fareShorts(price int64) []namedDebt {
 		if !slotNames(slot, m.Name) || m.HP <= 0 {
 			continue
 		}
-		if purse, ok := c.purse(m.Name); ok && purse < price {
+		if purse, ok := c.Purse(m.Name); ok && purse < price {
 			out = append(out, namedDebt{name: m.Name, fareDebt: fareDebt{receiver: id, amount: price - purse}})
 		}
 	}
@@ -294,7 +294,7 @@ func (b *Brain) ruleFare(now time.Time) (Action, bool) {
 	if g.name == "" && !b.takeFare() {
 		return Action{}, false
 	}
-	d, ok := c.fare(g.name)
+	d, ok := c.Fare(g.name)
 	if !ok || d.giver != w.Self.ObjectID || d.paid || d.failed {
 		*g = fareGive{}
 		return Action{}, false
@@ -351,7 +351,7 @@ func (b *Brain) takeFare() bool {
 	if leader == "" {
 		return false
 	}
-	for _, d := range c.openFares(leader) {
+	for _, d := range c.OpenFares(leader) {
 		back, ok := b.wayBack(d.at)
 		keep := d.price + back
 		if !ok || b.adena()-keep < d.amount {
@@ -362,7 +362,7 @@ func (b *Brain) takeFare() bool {
 			}
 			continue
 		}
-		if !c.takeFare(d.name, leader, w.Self.ObjectID) {
+		if !c.TakeFare(d.name, leader, w.Self.ObjectID) {
 			continue
 		}
 		b.give = fareGive{name: d.name, to: d.receiver, amount: d.amount, keep: keep}
@@ -377,7 +377,7 @@ func (b *Brain) takeFare() bool {
 func (b *Brain) fareFailed(why string) {
 	g := &b.give
 	if c := b.cfg.PartyClaims; c != nil {
-		c.settleFare(g.name, b.world.Self.ObjectID, false)
+		c.SettleFare(g.name, b.world.Self.ObjectID, false)
 	}
 	b.log.Info("party fare: hand-over failed", "member", g.name, "why", why)
 	*g = fareGive{}
@@ -406,7 +406,7 @@ func (b *Brain) fareEvent(ev Event) {
 			b.fareFailed("trade not settled")
 			return
 		}
-		b.cfg.PartyClaims.settleFare(g.name, b.world.Self.ObjectID, true)
+		b.cfg.PartyClaims.SettleFare(g.name, b.world.Self.ObjectID, true)
 		b.log.Info("party fare: handed", "member", g.name, "amount", g.amount)
 		*g = fareGive{}
 	case SystemMessage:
@@ -424,7 +424,7 @@ func (b *Brain) fareFrom(partner int32) bool {
 	if c == nil || !b.partyStrand.carried {
 		return false
 	}
-	d, ok := c.fare(b.world.Self.Name)
+	d, ok := c.Fare(b.world.Self.Name)
 	return ok && d.giver == partner && !d.paid && !d.failed
 }
 

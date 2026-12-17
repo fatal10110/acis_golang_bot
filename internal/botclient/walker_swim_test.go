@@ -74,7 +74,7 @@ func TestWalkerSwims(t *testing.T) {
 				segs++
 				ans := segAnswer(origin, to)
 				b.handle([]Event{ans}, now)
-				run := b.world.Self.arrival().Sub(now)
+				run := b.world.Self.Arrival().Sub(now)
 				if t0, t1, ok := n.Water.Span(toLoc(origin), toLoc(to)); ok && t1 > t0 {
 					swum = true
 					if dry := runFor(origin, to) - positionTick; run <= dry {

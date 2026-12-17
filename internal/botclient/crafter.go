@@ -233,7 +233,7 @@ func (c *crafterCycle) begin(ph crafterPhase, req WarehouseRequest, now time.Tim
 // crafting reports whether the brain plays the crafter's cycle: its persona
 // has the feature and a cycle, and there is a craft board and the recipes.
 func (b *Brain) crafting() bool {
-	return b.persona.has(FeatureCrafting) && b.persona.Crafter.CheckEvery > 0 && b.cfg.CraftBoard != nil && b.cfg.Travel != nil && b.cfg.Travel.recipes != nil
+	return b.persona.Has(FeatureCrafting) && b.persona.Crafter.CheckEvery > 0 && b.cfg.CraftBoard != nil && b.cfg.Travel != nil && b.cfg.Travel.recipes != nil
 }
 
 // warehouseWant is the warehouse request the errand starts: the crafter's

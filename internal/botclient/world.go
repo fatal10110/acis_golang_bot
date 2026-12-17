@@ -210,16 +210,16 @@ func (s *SelfState) swimmer() swimLine {
 	return swimLine{water: s.water, speed: s.SwimSpeed}
 }
 
-// lag is A, the walker's answer latency floored at positionTick: the bot's
+// Lag is A, the walker's answer latency floored at positionTick: the bot's
 // own move received within positionTick plus A of its modeled end counts as
 // a fresh start (docs/walking.md, "One arrival model").
-func (s *SelfState) lag() time.Duration { return max(s.answerLag, positionTick) }
+func (s *SelfState) Lag() time.Duration { return max(s.answerLag, positionTick) }
 
-// arrival is the modeled end of the bot's own move (docs/walking.md, "One
+// Arrival is the modeled end of the bot's own move (docs/walking.md, "One
 // arrival model"): when it stopped for a stop, zero before its first move.
-func (s *SelfState) arrival() time.Time { return s.move.end() }
+func (s *SelfState) Arrival() time.Time { return s.move.End() }
 
-// moved is the bot's own motion once the server's answer moving it from
+// Moved is the bot's own motion once the server's answer moving it from
 // origin toward dest is received at now, timed like the server's arrival
 // timer. An answer whose origin is its destination stands the bot there at
 // now: the server's blocked correction, or a click on the cell it stands in.
@@ -228,7 +228,7 @@ func (s *SelfState) arrival() time.Time { return s.move.end() }
 // update count running (creature.go moveToLocationLocked); any other starts
 // afresh, which errs late. The distance timed is the larger of origin to
 // dest and the sampled position to dest.
-func (s *SelfState) moved(now time.Time, origin, dest Point) motion {
+func (s *SelfState) Moved(now time.Time, origin, dest Point) motion {
 	old := s.move
 	if origin.X == dest.X && origin.Y == dest.Y {
 		m := StopAt(dest)
@@ -236,7 +236,7 @@ func (s *SelfState) moved(now time.Time, origin, dest Point) motion {
 		return m
 	}
 	anchor := now
-	if old.moving(now) && now.Before(old.end().Add(-(positionTick + s.lag()))) {
+	if old.moving(now) && now.Before(old.End().Add(-(positionTick + s.Lag()))) {
 		anchor = old.anchor()
 	}
 	m := old
@@ -276,7 +276,7 @@ func (s *SelfState) continueFrom(now time.Time, from, p Point) {
 	old := s.move
 	if !old.moving(now) {
 		m := StopAt(from)
-		m.start = old.end()
+		m.start = old.End()
 		s.move = m
 		return
 	}
@@ -288,7 +288,7 @@ func (s *SelfState) continueFrom(now time.Time, from, p Point) {
 	m.speed = speed
 	var keep time.Time
 	if m.speed == old.speed {
-		keep = old.end()
+		keep = old.End()
 	}
 	s.move = m.timed(old.anchor(), s.WalkSpeed, scale(p, from, old.to), keep)
 }
@@ -476,7 +476,7 @@ func (m motion) arrivalTicks(u int, k float64) int {
 	}
 	line := []stretch{{flat, step, true}}
 	turns := 0
-	if m.wet() {
+	if m.Wet() {
 		s := m.swim()
 		space := math.Sqrt(dx*dx+dy*dy+dz*dz) * k
 		line = []stretch{
@@ -515,9 +515,9 @@ func (m motion) arrivalTicks(u int, k float64) int {
 	return max(int(math.Ceil(t-float64(u)-1e-9)), 1) + turns
 }
 
-// end is when the motion arrives: the bot's own move's modeled arrival,
+// End is when the motion arrives: the bot's own move's modeled arrival,
 // else its start plus its duration.
-func (m motion) end() time.Time {
+func (m motion) End() time.Time {
 	if m.self != nil {
 		return m.self.end
 	}
@@ -565,12 +565,12 @@ func (m motion) swim() *swimLine {
 	return &m.self.swim
 }
 
-// wet reports whether a part of the motion's line is in water.
-func (m motion) wet() bool { s := m.swim(); return s != nil && s.wet1 > s.wet0 }
+// Wet reports whether a part of the motion's line is in water.
+func (m motion) Wet() bool { s := m.swim(); return s != nil && s.wet1 > s.wet0 }
 
 // swimming reports whether the point p of the motion lies in water.
 func (m motion) swimming(p Point) bool {
-	return m.wet() && m.swim().water.Contains(int(p.X), int(p.Y), int(p.Z))
+	return m.Wet() && m.swim().water.Contains(int(p.X), int(p.Y), int(p.Z))
 }
 
 // pieces are the motion's stretches in order: each as the fraction of the
@@ -579,7 +579,7 @@ func (m motion) pieces() [3][2]float64 {
 	dx, dy, dz := float64(m.to.X-m.from.X), float64(m.to.Y-m.from.Y), float64(m.to.Z-m.from.Z)
 	flat := math.Hypot(dx, dy)
 	speed := float64(max(m.speed, 1))
-	if !m.wet() {
+	if !m.Wet() {
 		return [3][2]float64{{1, flat / speed}}
 	}
 	space := math.Sqrt(dx*dx + dy*dy + dz*dz)
@@ -642,7 +642,7 @@ func (m motion) at(now time.Time) Point {
 		return m.from
 	}
 	dx, dy := float64(m.to.X-m.from.X), float64(m.to.Y-m.from.Y)
-	if dx == 0 && dy == 0 && !m.wet() {
+	if dx == 0 && dy == 0 && !m.Wet() {
 		return m.to
 	}
 	f := m.progress(elapsed)
@@ -762,18 +762,18 @@ func buildWorld(self Self, evs []Event, now time.Time) *World {
 	return w
 }
 
-// object is the record of id, nil for the bot's own character or an
+// Object is the record of id, nil for the bot's own character or an
 // object not in sight.
-func (w *World) object(id int32) *Object {
+func (w *World) Object(id int32) *Object {
 	if id == w.Self.ObjectID {
 		return nil
 	}
 	return w.Objects[id]
 }
 
-// motionOf is the motion of id, nil when id is neither the bot's own
+// MotionOf is the motion of id, nil when id is neither the bot's own
 // character nor in sight.
-func (w *World) motionOf(id int32) *motion {
+func (w *World) MotionOf(id int32) *motion {
 	if id == w.Self.ObjectID {
 		return &w.Self.move
 	}
@@ -783,8 +783,8 @@ func (w *World) motionOf(id int32) *motion {
 	return nil
 }
 
-// speedOf is the speed id moves at.
-func (w *World) speedOf(id int32) int32 {
+// SpeedOf is the speed id moves at.
+func (w *World) SpeedOf(id int32) int32 {
 	if id == w.Self.ObjectID {
 		return pace(w.Self.Running, w.Self.RunSpeed, w.Self.WalkSpeed)
 	}
@@ -834,16 +834,16 @@ func (w *World) Apply(ev Event, now time.Time) {
 	case MoveToLocation:
 		w.servitorWalks(e, now)
 		if e.ObjectID == w.Self.ObjectID {
-			w.Self.move = w.Self.moved(now, e.Origin, e.Dest)
-		} else if m := w.motionOf(e.ObjectID); m != nil {
-			*m = m.moveTo(now, e.Origin, e.Dest, w.speedOf(e.ObjectID))
+			w.Self.move = w.Self.Moved(now, e.Origin, e.Dest)
+		} else if m := w.MotionOf(e.ObjectID); m != nil {
+			*m = m.moveTo(now, e.Origin, e.Dest, w.SpeedOf(e.ObjectID))
 		}
 	case MoveToPawn:
 		w.servitorTargets(e.ObjectID, e.TargetID)
-		if m := w.motionOf(e.ObjectID); m != nil {
+		if m := w.MotionOf(e.ObjectID); m != nil {
 			from := m.sample(now, e.Origin)
 			dest := from
-			t := w.motionOf(e.TargetID)
+			t := w.MotionOf(e.TargetID)
 			if t != nil {
 				dest = short(from, t.at(now), e.Distance)
 			}
@@ -854,19 +854,19 @@ func (w *World) Apply(ev Event, now time.Time) {
 				// current location): the bot stands there, not on its own
 				// estimate of a pawn approach's end, so its next segment
 				// starts where the server's walk does (#434).
-				w.Self.move = w.Self.moved(now, e.Origin, e.Origin)
+				w.Self.move = w.Self.Moved(now, e.Origin, e.Origin)
 			case e.ObjectID == w.Self.ObjectID:
 				// The bot's own approach keeps its swim and arrival model.
 				// Stopping short of a creature, the server's timer runs one
 				// update past the one that ends the walk (creature.go
 				// arrivalDelayLocked, within).
-				mv := w.Self.moved(now, e.Origin, dest)
+				mv := w.Self.Moved(now, e.Origin, dest)
 				if t != nil && e.Distance > 0 && mv.moving(now) {
 					mv.self.end = mv.self.end.Add(positionTick)
 				}
 				w.Self.move = mv
 			default:
-				*m = motion{from: from, to: dest, start: now, speed: w.speedOf(e.ObjectID)}
+				*m = motion{from: from, to: dest, start: now, speed: w.SpeedOf(e.ObjectID)}
 			}
 		}
 	case StopMove:
@@ -877,7 +877,7 @@ func (w *World) Apply(ev Event, now time.Time) {
 		if e.ObjectID == w.Self.ObjectID {
 			w.Self.correct(now, e.Pos)
 			w.Self.Heading = e.Heading
-		} else if m := w.motionOf(e.ObjectID); m != nil {
+		} else if m := w.MotionOf(e.ObjectID); m != nil {
 			*m = m.resample(now, e.Pos)
 			w.setHeading(e.ObjectID, e.Heading)
 		}
@@ -902,7 +902,7 @@ func (w *World) Apply(ev Event, now time.Time) {
 			w.Self.Dead = false
 			w.Prompts.Restart = RestartPrompt{}
 			w.Prompts.Resurrect = ResurrectOffer{}
-		} else if o := w.object(e.ObjectID); o != nil {
+		} else if o := w.Object(e.ObjectID); o != nil {
 			o.Dead = false
 		}
 	case EtcStatusUpdate:
@@ -944,7 +944,7 @@ func (w *World) Apply(ev Event, now time.Time) {
 			w.skillReady[t.SkillID] = now.Add(t.Remaining + time.Second)
 		}
 	case RelationChanged:
-		if o := w.object(e.ObjectID); o != nil {
+		if o := w.Object(e.ObjectID); o != nil {
 			o.Karma, o.PvPFlag = e.Karma, e.PvPFlag
 			if o.Kind == KindPlayer {
 				o.Attackable = e.AutoAttackable
@@ -1028,7 +1028,7 @@ func (w *World) applyStatus(e StatusUpdate) {
 		set(StatusKarma, &s.Karma, e.Karma)
 		return
 	}
-	o := w.object(e.ObjectID)
+	o := w.Object(e.ObjectID)
 	if o == nil {
 		return
 	}
@@ -1099,7 +1099,7 @@ func (w *World) applyNPCInfo(e NPCInfo, now time.Time) {
 
 // stop ends id's move at the position the server reports at now.
 func (w *World) stop(id int32, pos Point, heading int32, now time.Time) {
-	if m := w.motionOf(id); m != nil {
+	if m := w.MotionOf(id); m != nil {
 		*m = StopAt(pos)
 		m.start = now
 		w.setHeading(id, heading)
@@ -1119,7 +1119,7 @@ func (w *World) setHeading(id, heading int32) {
 // target, as the client does: the server shows the objects around the
 // landing point again once the client reports Appearing.
 func (w *World) applyTeleport(e TeleportToLocation) {
-	m := w.motionOf(e.ObjectID)
+	m := w.MotionOf(e.ObjectID)
 	if m == nil {
 		return
 	}
@@ -1147,7 +1147,7 @@ func (w *World) applyDie(e Die, now time.Time) {
 		return
 	}
 	delete(w.Attackers, e.ObjectID)
-	if o := w.object(e.ObjectID); o != nil {
+	if o := w.Object(e.ObjectID); o != nil {
 		o.Dead = true
 		o.move = StopAt(o.move.at(now))
 	}
@@ -1158,7 +1158,7 @@ func (w *World) applyDie(e Die, now time.Time) {
 // bot's own fake death leaves its model alive.
 func (w *World) applyWaitType(e ChangeWaitType, now time.Time) {
 	self := e.ObjectID == w.Self.ObjectID
-	o := w.object(e.ObjectID)
+	o := w.Object(e.ObjectID)
 	if !self && o == nil {
 		return
 	}

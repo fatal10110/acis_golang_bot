@@ -58,7 +58,7 @@ func newDemandBrain(t *testing.T, level int32, spots ...datapack.Spot) *Brain {
 	b.persona.Project.SellScrolls, b.persona.Project.SellGrade = true, 1
 	r := NewStoreRegistry(nil, m, 5, 150)
 	b.cfg.Market = r
-	r.setWants(dhWorkshop, []WantPiece{{item: dhScroll, units: 1, price: dhPrice}})
+	r.SetWants(dhWorkshop, []WantPiece{{item: dhScroll, units: 1, price: dhPrice}})
 	r.rebuildLedger(t0)
 	return b
 }
@@ -90,14 +90,14 @@ func TestDemandHuntRanks(t *testing.T) {
 		{name: "weight 2", edit: func(b *Brain) { b.cfg.Spots.SetDemand(DemandSettings{Weight: 2, Hold: time.Hour}) }, worth: 2 * float64(dhPrice)},
 		{name: "weight 0", edit: func(b *Brain) { b.cfg.Spots.SetDemand(DemandSettings{Hold: time.Hour}) }},
 		{name: "claims full", edit: func(b *Brain) {
-			b.cfg.Market.claimWant(other1, dhScroll, false, wantClaimTTL, t0)
-			b.cfg.Market.claimWant(other2, dhScroll, false, wantClaimTTL, t0)
+			b.cfg.Market.ClaimWant(other1, dhScroll, false, wantClaimTTL, t0)
+			b.cfg.Market.ClaimWant(other2, dhScroll, false, wantClaimTTL, t0)
 		}},
 		{name: "one claim of two", edit: func(b *Brain) {
-			b.cfg.Market.claimWant(other1, dhScroll, false, wantClaimTTL, t0)
+			b.cfg.Market.ClaimWant(other1, dhScroll, false, wantClaimTTL, t0)
 		}, worth: float64(dhPrice)},
 		{name: "found by another", edit: func(b *Brain) {
-			b.cfg.Market.claimWant(other1, dhScroll, true, wantClaimTTL, t0)
+			b.cfg.Market.ClaimWant(other1, dhScroll, true, wantClaimTTL, t0)
 		}},
 		{name: "carried", edit: func(b *Brain) {
 			b.world.Apply(ItemList{Items: []Item{{ObjectID: 900, TemplateID: dhScroll, Count: 1}}}, t0)
@@ -178,7 +178,7 @@ func TestDemandLowerSpot(t *testing.T) {
 		if v := &b.spot; !v.held || v.idx != 1 || !v.demand {
 			t.Fatalf("spot %d held %v demand %v, want the Turek spot for its want", v.idx, v.held, v.demand)
 		}
-		b.cfg.Market.setWants(dhWorkshop, nil)
+		b.cfg.Market.SetWants(dhWorkshop, nil)
 		later := at(spotRetry + demandGap + 2*time.Second)
 		b.demandTick(later)
 		if !b.repicks(later) || b.demandHolds() {
@@ -196,8 +196,8 @@ func TestDemandLowerSpot(t *testing.T) {
 		b := newDemandBrain(t, 34, spots()...)
 		r, now := b.cfg.Market, at(time.Second)
 		stale := *b.readBoard(now)
-		r.claimWant(other1, dhScroll, false, wantClaimTTL, t0)
-		r.claimWant(other2, dhScroll, false, wantClaimTTL, t0)
+		r.ClaimWant(other1, dhScroll, false, wantClaimTTL, t0)
+		r.ClaimWant(other2, dhScroll, false, wantClaimTTL, t0)
 		stale.version = r.boardVersion(now)
 		b.board = stale
 		b.pickSpot(now)
@@ -266,7 +266,7 @@ func TestDemandFind(t *testing.T) {
 		t.Fatalf("scroll worth %v once found, want 0", w)
 	}
 	const other int32 = 0x10000f11
-	if r.claimWant(other, dhScroll, false, wantClaimTTL, at(11*time.Second)) {
+	if r.ClaimWant(other, dhScroll, false, wantClaimTTL, at(11*time.Second)) {
 		t.Fatal("another bot claims the want its one unit found")
 	}
 	b.leaveSpot()
@@ -313,46 +313,46 @@ func TestDemandTrippedFind(t *testing.T) {
 // bot's stop (leave) takes its claims and wants off.
 func TestWantClaims(t *testing.T) {
 	r := NewStoreRegistry(nil, nil, 5, 150)
-	r.setWants(dhWorkshop, []WantPiece{{item: dhScroll, units: 1, price: dhPrice}})
+	r.SetWants(dhWorkshop, []WantPiece{{item: dhScroll, units: 1, price: dhPrice}})
 	const a, b, c int32 = 1, 2, 3
-	if !r.claimWant(a, dhScroll, false, wantClaimTTL, t0) || !r.claimWant(b, dhScroll, false, wantClaimTTL, t0) {
+	if !r.ClaimWant(a, dhScroll, false, wantClaimTTL, t0) || !r.ClaimWant(b, dhScroll, false, wantClaimTTL, t0) {
 		t.Fatal("two bots of one unit refused")
 	}
-	if r.claimWant(c, dhScroll, false, wantClaimTTL, t0) {
+	if r.ClaimWant(c, dhScroll, false, wantClaimTTL, t0) {
 		t.Fatal("a third bot claims a want of one unit")
 	}
-	if r.claimWant(c, dhScroll+1, false, wantClaimTTL, t0) {
+	if r.ClaimWant(c, dhScroll+1, false, wantClaimTTL, t0) {
 		t.Fatal("a claim on an item no workshop wants")
 	}
-	if !r.claimWant(c, dhScroll, true, wantClaimTTL, t0) {
+	if !r.ClaimWant(c, dhScroll, true, wantClaimTTL, t0) {
 		t.Fatal("a find refused for want of room")
 	}
 	v0 := r.boardVersion(t0)
-	if !r.claimWant(a, dhScroll, false, wantClaimTTL, at(2*time.Minute)) || r.boardVersion(at(2*time.Minute)) != v0 {
+	if !r.ClaimWant(a, dhScroll, false, wantClaimTTL, at(2*time.Minute)) || r.boardVersion(at(2*time.Minute)) != v0 {
 		t.Fatal("a renewal refused or moved the version")
 	}
 	if got := claimsOf(r, dhScroll, at(4*time.Minute)); !slices.Equal(got, []int32{a}) {
 		t.Fatalf("claims %v past the TTL of the unrenewed, want the renewed one", got)
 	}
-	r.leave(a)
-	r.leave(dhWorkshop)
-	v, _ := r.snapshot(0, at(4*time.Minute))
+	r.Leave(a)
+	r.Leave(dhWorkshop)
+	v, _ := r.Snapshot(0, at(4*time.Minute))
 	if len(v.claims) != 0 || len(v.wants) != 0 {
 		t.Fatalf("claims %v wants %v after leave, want none", v.claims, v.wants)
 	}
 
 	// The want withdrawn: a hunting claim's renewal is refused and ends it,
 	// a found claim keeps renewing until its sale ends.
-	r.setWants(dhWorkshop, []WantPiece{{item: dhScroll, units: 1, price: dhPrice}})
-	if !r.claimWant(a, dhScroll, false, wantClaimTTL, at(5*time.Minute)) || !r.claimWant(c, dhScroll, true, wantClaimTTL, at(5*time.Minute)) {
+	r.SetWants(dhWorkshop, []WantPiece{{item: dhScroll, units: 1, price: dhPrice}})
+	if !r.ClaimWant(a, dhScroll, false, wantClaimTTL, at(5*time.Minute)) || !r.ClaimWant(c, dhScroll, true, wantClaimTTL, at(5*time.Minute)) {
 		t.Fatal("a hunt and a find refused")
 	}
-	r.setWants(dhWorkshop, nil)
+	r.SetWants(dhWorkshop, nil)
 	v1 := r.boardVersion(at(6 * time.Minute))
-	if r.claimWant(a, dhScroll, false, wantClaimTTL, at(6*time.Minute)) || r.boardVersion(at(6*time.Minute)) == v1 {
+	if r.ClaimWant(a, dhScroll, false, wantClaimTTL, at(6*time.Minute)) || r.boardVersion(at(6*time.Minute)) == v1 {
 		t.Fatal("a hunting claim renewed on a want withdrawn, or its end kept the version")
 	}
-	if !r.claimWant(c, dhScroll, false, wantClaimTTL, at(6*time.Minute)) {
+	if !r.ClaimWant(c, dhScroll, false, wantClaimTTL, at(6*time.Minute)) {
 		t.Fatal("a found claim's renewal refused on a want withdrawn")
 	}
 	if got := claimsOf(r, dhScroll, at(6*time.Minute)); !slices.Equal(got, []int32{c}) {
@@ -362,7 +362,7 @@ func TestWantClaims(t *testing.T) {
 
 // claimsOf are the bots claiming the want of item on r at now, sorted.
 func claimsOf(r *StoreRegistry, item int32, now time.Time) []int32 {
-	v, _ := r.snapshot(0, now)
+	v, _ := r.Snapshot(0, now)
 	var out []int32
 	for _, c := range v.claims {
 		if c.item == item {

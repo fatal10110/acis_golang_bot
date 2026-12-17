@@ -94,7 +94,7 @@ func TestPvPPartyDuelAnswer(t *testing.T) {
 			m.MP, m.MaxMP = 40, 100
 		}},
 		{name: "a member in combat stance", setup: func(b *Brain) { b.world.Apply(AutoAttackStart{ObjectID: ptyCL}, t0) }},
-		{name: "a member flagged", setup: func(b *Brain) { b.world.object(ptyCL).PvPFlag = 1 }},
+		{name: "a member flagged", setup: func(b *Brain) { b.world.Object(ptyCL).PvPFlag = 1 }},
 		{name: "a member in a town", setup: func(b *Brain) {
 			b.cfg.Travel.zones.Towns = []datapack.Zone{box(-150, -50, -50, 50)}
 		}},
@@ -145,7 +145,7 @@ func TestPvPPartyDuelAnswer(t *testing.T) {
 		}
 		wantHold(t, b, at(4*time.Second))
 		// Its leader is a foe before any window names it: never healed.
-		if b.supportAllowed(pcID, b.world.object(pcID), at(4*time.Second)) {
+		if b.supportAllowed(pcID, b.world.Object(pcID), at(4*time.Second)) {
 			t.Error("the other side's leader may be supported")
 		}
 	})
@@ -253,7 +253,7 @@ func TestPvPPartyDuelFight(t *testing.T) {
 		from := partyDuelUntilFight(t, b, at(time.Second))
 		wantHold(t, b, from.Add(-time.Millisecond))
 		wantDecision(t, b, from, "duel", ActSelect, pcID, 0)
-		if k := b.fightKind(ptyFoe2, b.world.object(ptyFoe2), from); k != FightDuel {
+		if k := b.fightKind(ptyFoe2, b.world.Object(ptyFoe2), from); k != FightDuel {
 			t.Errorf("the other foe's fight kind %v, want the duel's", k)
 		}
 		b.handleOne(t, window(pcID, foeName, 1), from.Add(time.Second))
@@ -328,10 +328,10 @@ func TestPvPPartyDuelFight(t *testing.T) {
 	t.Run("its own side supported, the other never", func(t *testing.T) {
 		b := duelMember(t)
 		from := partyDuelUntilFight(t, b, at(time.Second))
-		if !b.supportAllowed(ptyCL, b.world.object(ptyCL), from) {
+		if !b.supportAllowed(ptyCL, b.world.Object(ptyCL), from) {
 			t.Error("its own party's CL may not be supported")
 		}
-		if b.supportAllowed(ptyFoe2, b.world.object(ptyFoe2), from) {
+		if b.supportAllowed(ptyFoe2, b.world.Object(ptyFoe2), from) {
 			t.Error("a foe may be supported")
 		}
 	})

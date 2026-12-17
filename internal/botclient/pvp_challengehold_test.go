@@ -59,31 +59,31 @@ func TestChallengeHolds(t *testing.T) {
 				now := t0.Add(s.at)
 				switch s.op {
 				case "claim":
-					if got := h.claim(s.name, s.bot, now); got != s.want {
+					if got := h.Claim(s.name, s.bot, now); got != s.want {
 						t.Fatalf("step %d: bot %d claim of %q at %v = %v, want %v", i, s.bot, s.name, s.at, got, s.want)
 					}
 				case "sent":
-					h.sent(s.name, s.bot, now)
+					h.Sent(s.name, s.bot, now)
 				case "hold":
-					h.hold(s.name, now)
+					h.Hold(s.name, now)
 				}
 			}
 		})
 	}
 	t.Run("lapsed entries leave the table", func(t *testing.T) {
 		h := NewChallengeHolds()
-		h.claim(foeName, 1, t0)
-		h.hold(otherName, t0)
-		h.sent(markedName, 2, t0.Add(declineHold))
+		h.Claim(foeName, 1, t0)
+		h.Hold(otherName, t0)
+		h.Sent(markedName, 2, t0.Add(declineHold))
 		if len(h.asked) != 1 || len(h.held) != 0 {
 			t.Fatalf("asked %v, held %v; want only %q", h.asked, h.held, markedName)
 		}
 	})
 	t.Run("nil allows every challenge", func(t *testing.T) {
 		var h *ChallengeHolds
-		h.sent(foeName, 1, t0)
-		h.hold(foeName, t0)
-		if !h.claim(foeName, 2, t0) {
+		h.Sent(foeName, 1, t0)
+		h.Hold(foeName, t0)
+		if !h.Claim(foeName, 2, t0) {
 			t.Fatal("a nil table held a claim")
 		}
 	})
@@ -99,9 +99,9 @@ func TestChallengeHoldsConcurrent(t *testing.T) {
 	for i := range bots {
 		wg.Go(func() {
 			bot := int32(i + 1)
-			h.sent("p"+strconv.Itoa(i), bot, t0)
-			h.hold("q"+strconv.Itoa(i), t0)
-			got[i] = h.claim(foeName, bot, t0.Add(time.Second))
+			h.Sent("p"+strconv.Itoa(i), bot, t0)
+			h.Hold("q"+strconv.Itoa(i), t0)
+			got[i] = h.Claim(foeName, bot, t0.Add(time.Second))
 		})
 	}
 	wg.Wait()

@@ -148,7 +148,7 @@ func (b *Brain) ruleChannel(now time.Time) (Action, bool) {
 		switch {
 		case c.listAsked.IsZero() || now.Sub(c.listAsked) >= channelRetry:
 			a := Action{kind: ActChannelAsk, payload: botwire.EncodeRequestUserCommand(userCommandChannelList)}
-			if !b.pace.allow(a.gate(), now) {
+			if !b.pace.Allow(a.Gate(), now) {
 				return Action{}, false
 			}
 			c.listAsked, c.askedAt = now, now
@@ -159,7 +159,7 @@ func (b *Brain) ruleChannel(now time.Time) (Action, bool) {
 	}
 	var due int32
 	for leader, p := range c.Parties {
-		if b.inParty(leader) || !p.due(arena, now) {
+		if b.inParty(leader) || !p.Due(arena, now) {
 			continue
 		}
 		if due == 0 || leader < due {
@@ -170,17 +170,17 @@ func (b *Brain) ruleChannel(now time.Time) (Action, bool) {
 		return Action{}, false
 	}
 	a := Action{kind: ActChannelAsk, payload: botwire.EncodeRequestExMPCCShowPartyMembersInfo(due)}
-	if !b.pace.allow(a.gate(), now) {
+	if !b.pace.Allow(a.Gate(), now) {
 		return Action{}, false
 	}
 	c.Parties[due].askedAt, c.asked, c.askedAt = now, due, now
 	return a, true
 }
 
-// due reports whether the party's member list is to be asked for at now:
+// Due reports whether the party's member list is to be asked for at now:
 // never listed and not asked within channelRetry, or in an arena listed
 // channelRefresh ago.
-func (p *ChannelParty) due(arena bool, now time.Time) bool {
+func (p *ChannelParty) Due(arena bool, now time.Time) bool {
 	if !p.askedAt.IsZero() && now.Sub(p.askedAt) < channelRetry {
 		return false
 	}

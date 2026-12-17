@@ -89,12 +89,12 @@ func TestPartyCarriedStatus(t *testing.T) {
 		b := newCarryMember(t, stranded, true, far, NewPartyClaims())
 		now := at(2 * time.Second)
 		b.publishStatus(now, true)
-		if st := b.cfg.link.board.load(); st.Carried != stranded || st.Stranded {
+		if st := b.cfg.link.board.Load(); st.Carried != stranded || st.Stranded {
 			t.Fatalf("stranded %v: status Carried %v Stranded %v, want %v and false", stranded, st.Carried, st.Stranded, stranded)
 		}
 		handleAt(t, b, at(3*time.Second), PartySmallWindowDeleteAll{})
 		b.publishStatus(at(3*time.Second), true)
-		if st := b.cfg.link.board.load(); st.Carried {
+		if st := b.cfg.link.board.Load(); st.Carried {
 			t.Fatalf("stranded %v: status Carried after the party ended", stranded)
 		}
 	}

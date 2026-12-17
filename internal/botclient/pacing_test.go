@@ -46,12 +46,12 @@ func TestPacerGates(t *testing.T) {
 			p := NewPacer(t0)
 			for _, tr := range tc.tries {
 				now := at(tr.at)
-				got := p.allow(tr.g, now)
+				got := p.Allow(tr.g, now)
 				if got != tr.want {
 					t.Fatalf("allow(gate %d) at %v = %v, want %v", tr.g, tr.at, got, tr.want)
 				}
 				if got {
-					p.sent(tr.g, now)
+					p.Sent(tr.g, now)
 				}
 			}
 		})
@@ -61,19 +61,19 @@ func TestPacerGates(t *testing.T) {
 func TestPacerBurstThenRate(t *testing.T) {
 	p := NewPacer(t0)
 	for i := range frameBurst {
-		if !p.allow(gateNone, t0) {
+		if !p.Allow(gateNone, t0) {
 			t.Fatalf("frame %d of the burst refused", i)
 		}
-		p.sent(gateNone, t0)
+		p.Sent(gateNone, t0)
 	}
-	if p.allow(gateNone, t0) {
+	if p.Allow(gateNone, t0) {
 		t.Fatal("frame past the burst allowed")
 	}
 	step := time.Second / FrameRate
-	if p.allow(gateNone, t0.Add(step-time.Millisecond)) {
+	if p.Allow(gateNone, t0.Add(step-time.Millisecond)) {
 		t.Fatal("frame allowed before a token refilled")
 	}
-	if !p.allow(gateNone, t0.Add(step)) {
+	if !p.Allow(gateNone, t0.Add(step)) {
 		t.Fatal("frame refused after a token refilled")
 	}
 }
@@ -88,10 +88,10 @@ func TestPacerSoak(t *testing.T) {
 	for ms := range int64(2 * time.Hour / time.Millisecond) {
 		now := t0.Add(time.Duration(ms) * time.Millisecond)
 		g := gate(rng.IntN(int(gateCount)))
-		if !p.allow(g, now) {
+		if !p.Allow(g, now) {
 			continue
 		}
-		p.sent(g, now)
+		p.Sent(g, now)
 		frames = append(frames, now)
 		if g == gateEmote && !last[g].IsZero() && now.Sub(last[g]) < serverSocialGap {
 			t.Fatalf("emotes %v apart, server gate is %v", now.Sub(last[g]), serverSocialGap)

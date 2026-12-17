@@ -112,8 +112,8 @@ func (b *Brain) killer(now time.Time) string {
 		damage int64
 	)
 	for id, a := range b.world.Attackers {
-		o := b.world.object(id)
-		if o == nil || !b.world.attacking(id, now) {
+		o := b.world.Object(id)
+		if o == nil || !b.world.Attacking(id, now) {
 			continue
 		}
 		n := o.Name
@@ -181,7 +181,7 @@ func (b *Brain) pkStart(id int32, now time.Time) {
 // restarts as the bot answers it, unless the attacker is the victim of a
 // PK within pkEvery (a victim past it is a new PK).
 func (b *Brain) pkFightBack(id int32, now time.Time) {
-	o := b.world.object(id)
+	o := b.world.Object(id)
 	if o == nil || o.Kind != KindPlayer || b.pkVictim(id, now) || b.fightRule(id, o, now) != FightPK {
 		return
 	}
@@ -199,7 +199,7 @@ func (b *Brain) pkHunt(now time.Time) int32 {
 		return 0
 	}
 	if v := b.karma.victim; b.pkVictim(v, now) {
-		if o := b.world.object(v); o != nil && !o.Dead && !b.noHunt(o.Position(now)) {
+		if o := b.world.Object(v); o != nil && !o.Dead && !b.noHunt(o.Position(now)) {
 			return v
 		}
 		return 0
@@ -229,7 +229,7 @@ func (b *Brain) pkSkill(skill int32) bool {
 // by force: its self and sustain steps, and the attacks pkSkill allows.
 func (b *Brain) pkSteps(rot []Step) []Step {
 	return slices.DeleteFunc(slices.Clone(rot), func(st Step) bool {
-		return st.rank() == rankAttack && !b.pkSkill(st.Skill)
+		return st.Rank() == rankAttack && !b.pkSkill(st.Skill)
 	})
 }
 

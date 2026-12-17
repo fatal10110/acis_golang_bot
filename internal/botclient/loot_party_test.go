@@ -123,7 +123,7 @@ func TestLootPartyKill(t *testing.T) {
 			setup: func(b *Brain) {
 				lootParty(partyLootFindersKeepers)(b)
 				b.cfg.Ground = NewGroundClaims()
-				b.cfg.Ground.claim(adenaDrop, pcID, t0)
+				b.cfg.Ground.Claim(adenaDrop, pcID, t0)
 			},
 			evs:  mateKill(adenaOnGround, junkOnGround),
 			want: botwire.EncodeAction(junkDrop, Point{}),

@@ -43,7 +43,7 @@ func runDaggerFights(t *testing.T, class int32, skills []int32, fights []daggerF
 				b.opened = npcID
 			}
 			for _, id := range tt.hold {
-				b.world.holdSkill(id, now.Add(time.Minute))
+				b.world.HoldSkill(id, now.Add(time.Minute))
 			}
 			object := tt.object
 			if object == 0 {

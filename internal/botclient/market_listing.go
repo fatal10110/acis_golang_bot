@@ -88,7 +88,7 @@ func (b *Brain) listingsTick(now time.Time) {
 	ttl := b.persona.Market.ListingTTL
 	changed := false
 	for owner, l := range k.listings {
-		o := b.world.object(owner)
+		o := b.world.Object(owner)
 		if !l.board && now.Sub(l.read) >= ttl || o != nil && o.StoreType != storeTypeSell {
 			b.endListing(owner, now)
 			changed = true

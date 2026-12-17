@@ -74,7 +74,7 @@ func TestArcherSpotFits(t *testing.T) {
 				fits = make(map[int]bool)
 				for i := range b.cfg.Spots.spots {
 					sp := &b.cfg.Spots.spots[i]
-					if !b.persona.Spots.fitsBand(sp, 40, 40) {
+					if !b.persona.Spots.FitsBand(sp, 40, 40) {
 						continue
 					}
 					if b.spotFitsBand(sp, 40, 40, t0) {

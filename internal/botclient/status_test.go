@@ -13,7 +13,7 @@ import (
 func TestBrainStatusRate(t *testing.T) {
 	b, _ := newCommandBrain(t, DefaultPersona())
 	l := linkBrain(b, standing{cmd: Command{Kind: CommandStay}})
-	l.board.store(Status{Preset: "fighter", Reconnects: 2})
+	l.board.Store(Status{Preset: "fighter", Reconnects: 2})
 	b.cfg.Travel = &TravelMap{gatekeepers: []Gatekeeper{{at: Point{X: -9000}}, {at: Point{X: 4000, Y: 100}}}}
 	b.world.Apply(PartySmallWindowAll{LeaderID: gmID, Members: []PartyMember{gmRow}}, t0)
 	b.lastRule = "follow"

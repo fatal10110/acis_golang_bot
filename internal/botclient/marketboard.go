@@ -99,17 +99,17 @@ type RosterEntry struct {
 
 // same reports whether e and o name the same entry.
 func (e *RosterEntry) same(o *RosterEntry) bool {
-	return e.sameHead(o) && slices.Equal(e.book, o.book)
+	return e.SameHead(o) && slices.Equal(e.book, o.book)
 }
 
-// sameHead reports whether e and o match but for their books.
-func (e *RosterEntry) sameHead(o *RosterEntry) bool {
+// SameHead reports whether e and o match but for their books.
+func (e *RosterEntry) SameHead(o *RosterEntry) bool {
 	return e.owner == o.owner && e.town == o.town && e.createItem == o.createItem && slices.Equal(e.skip, o.skip)
 }
 
-// bookIs reports whether e's book is the pages dwarven then common, with
+// BookIs reports whether e's book is the pages dwarven then common, with
 // no copy of them.
-func (e *RosterEntry) bookIs(dwarven, common []int32) bool {
+func (e *RosterEntry) BookIs(dwarven, common []int32) bool {
 	n := len(dwarven)
 	return len(e.book) == n+len(common) && slices.Equal(e.book[:n], dwarven) && slices.Equal(e.book[n:], common)
 }
@@ -276,10 +276,10 @@ type MarketView struct {
 	claims []wantClaim
 }
 
-// publish sets the listing of the store holding claim at now, its town and
+// Publish sets the listing of the store holding claim at now, its town and
 // place the claim's; it reports false when claim is not held. An unchanged
 // listing keeps its update time and the version.
-func (r *StoreRegistry) publish(claim int, l MarketListing, now time.Time) bool {
+func (r *StoreRegistry) Publish(claim int, l MarketListing, now time.Time) bool {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	place, ok := r.stores[claim]
@@ -297,8 +297,8 @@ func (r *StoreRegistry) publish(claim int, l MarketListing, now time.Time) bool 
 	return true
 }
 
-// setDemand sets customer's demand to pieces, none removing it.
-func (r *StoreRegistry) setDemand(customer int32, pieces []DemandPiece) {
+// SetDemand sets customer's demand to pieces, none removing it.
+func (r *StoreRegistry) SetDemand(customer int32, pieces []DemandPiece) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	old, had := r.board.demand[customer]
@@ -313,9 +313,9 @@ func (r *StoreRegistry) setDemand(customer int32, pieces []DemandPiece) {
 	r.board.version++
 }
 
-// setRoster sets owner's roster entry to e, nil removing it; an unchanged
+// SetRoster sets owner's roster entry to e, nil removing it; an unchanged
 // entry keeps the version.
-func (r *StoreRegistry) setRoster(owner int32, e *RosterEntry) {
+func (r *StoreRegistry) SetRoster(owner int32, e *RosterEntry) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	old, had := r.board.roster[owner]
@@ -336,9 +336,9 @@ func (r *StoreRegistry) setRoster(owner int32, e *RosterEntry) {
 	r.board.version++
 }
 
-// setWants sets workshop owner's wants to pieces, none removing them (DH1);
+// SetWants sets workshop owner's wants to pieces, none removing them (DH1);
 // unchanged wants keep the version.
-func (r *StoreRegistry) setWants(owner int32, pieces []WantPiece) {
+func (r *StoreRegistry) SetWants(owner int32, pieces []WantPiece) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	old, had := r.board.wants[owner]
@@ -353,7 +353,7 @@ func (r *StoreRegistry) setWants(owner int32, pieces []WantPiece) {
 	r.board.version++
 }
 
-// claimWant has bot claim the board's want of item at now until ttl from
+// ClaimWant has bot claim the board's want of item at now until ttl from
 // now, and reports whether it holds the claim: a claim it holds is renewed
 // (found set when found), a hunting one taken only while the want has room
 // (wantTotal.room), a found one whenever a workshop wants the item. A
@@ -361,7 +361,7 @@ func (r *StoreRegistry) setWants(owner int32, pieces []WantPiece) {
 // bot stops holding a spot for it. A found claim keeps its renewal until
 // its sale ends. A new claim, a claim turning found or ending moves the
 // version.
-func (r *StoreRegistry) claimWant(bot, item int32, found bool, ttl time.Duration, now time.Time) bool {
+func (r *StoreRegistry) ClaimWant(bot, item int32, found bool, ttl time.Duration, now time.Time) bool {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.expireLocked(now)
@@ -373,7 +373,7 @@ func (r *StoreRegistry) claimWant(bot, item int32, found bool, ttl time.Duration
 		b.version++
 		return false
 	case had:
-	case t.units <= 0 || !found && !t.room(bot):
+	case t.units <= 0 || !found && !t.Room(bot):
 		return false
 	default:
 		c = wantClaim{bot: bot, item: item}
@@ -387,8 +387,8 @@ func (r *StoreRegistry) claimWant(bot, item int32, found bool, ttl time.Duration
 	return true
 }
 
-// releaseWant drops bot's claim on the want of item, if any.
-func (r *StoreRegistry) releaseWant(bot, item int32) {
+// ReleaseWant drops bot's claim on the want of item, if any.
+func (r *StoreRegistry) ReleaseWant(bot, item int32) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	k := wantKey{bot: bot, item: item}
@@ -398,9 +398,9 @@ func (r *StoreRegistry) releaseWant(bot, item int32) {
 	}
 }
 
-// releaseHunt drops bot's claim on the want of item while it is a hunting
+// ReleaseHunt drops bot's claim on the want of item while it is a hunting
 // one: a found one stays for its sale.
-func (r *StoreRegistry) releaseHunt(bot, item int32) {
+func (r *StoreRegistry) ReleaseHunt(bot, item int32) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	k := wantKey{bot: bot, item: item}
@@ -420,9 +420,9 @@ type wantTotal struct {
 	hunting, found []int32
 }
 
-// room reports whether bot may hunt the want: it claims it already, or
+// Room reports whether bot may hunt the want: it claims it already, or
 // fewer bots hunt it than twice the units no find covers yet.
-func (t *wantTotal) room(bot int32) bool {
+func (t *wantTotal) Room(bot int32) bool {
 	if slices.Contains(t.hunting, bot) || slices.Contains(t.found, bot) {
 		return true
 	}
@@ -467,11 +467,11 @@ func (v *MarketView) wantTotals() map[int32]wantTotal {
 	return v.totals(false)
 }
 
-// huntTotals are the view's wantTotal by item over the workshops' wants and
+// HuntTotals are the view's wantTotal by item over the workshops' wants and
 // the customers' demand pieces (DH6): a piece adds its units at its pays,
 // one at pays 0 nothing, so it draws no hunter. What a hunter hunts
 // (demandWants) and the bound of its claims (claimWant).
-func (v *MarketView) huntTotals() map[int32]wantTotal {
+func (v *MarketView) HuntTotals() map[int32]wantTotal {
 	return v.totals(true)
 }
 
@@ -510,18 +510,18 @@ func (v *MarketView) totals(demand bool) map[int32]wantTotal {
 	return out
 }
 
-// postHandover posts customer's hand-over of recipe in registry town at
+// PostHandover posts customer's hand-over of recipe in registry town at
 // now, claimable by the workshops of crafters, for price adena (0 for a
 // project's hand-over), and reports its id: the live one of the same
 // customer and recipe when there is one, its crafters set while it is
 // still unclaimed. The post waits handoverPostTTL.
-func (r *StoreRegistry) postHandover(customer, recipe int32, town int, crafters []int32, price int32, now time.Time) int {
-	return r.postHandoverFor(customer, recipe, town, crafters, price, HandoverPostTTL, now)
+func (r *StoreRegistry) PostHandover(customer, recipe int32, town int, crafters []int32, price int32, now time.Time) int {
+	return r.PostHandoverFor(customer, recipe, town, crafters, price, HandoverPostTTL, now)
 }
 
-// postHandoverFor is postHandover with a post that waits ttl: a sale
+// PostHandoverFor is postHandover with a post that waits ttl: a sale
 // naming a workshop out of the town waits saleRosterTTL (postScrollSale).
-func (r *StoreRegistry) postHandoverFor(customer, recipe int32, town int, crafters []int32, price int32, ttl time.Duration, now time.Time) int {
+func (r *StoreRegistry) PostHandoverFor(customer, recipe int32, town int, crafters []int32, price int32, ttl time.Duration, now time.Time) int {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.expireLocked(now)
@@ -542,11 +542,11 @@ func (r *StoreRegistry) postHandoverFor(customer, recipe int32, town int, crafte
 	return id
 }
 
-// postCraftHandover posts customer's crafting hand-over of item rows in
+// PostCraftHandover posts customer's crafting hand-over of item rows in
 // registry town at now, price 0, claimable by crafter alone (#1020,
 // partyloot.go), and reports its id: the customer's live unclaimed one when
 // there is one, its rows and crafter set. The post waits handoverPostTTL.
-func (r *StoreRegistry) postCraftHandover(customer, crafter int32, town int, rows []buyRow, now time.Time) int {
+func (r *StoreRegistry) PostCraftHandover(customer, crafter int32, town int, rows []buyRow, now time.Time) int {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.expireLocked(now)
@@ -565,11 +565,11 @@ func (r *StoreRegistry) postCraftHandover(customer, crafter int32, town int, row
 	return id
 }
 
-// postItemSale posts holder's customer sale of one item in registry town
+// PostItemSale posts holder's customer sale of one item in registry town
 // at now (DH6, customersale.go), claimable by buyers at price adena, and
 // reports its id: holder's live one of item when there is one, its buyers
 // and price set while it is still unclaimed. The post waits ttl.
-func (r *StoreRegistry) postItemSale(holder, item int32, town int, buyers []int32, price int32, ttl time.Duration, now time.Time) int {
+func (r *StoreRegistry) PostItemSale(holder, item int32, town int, buyers []int32, price int32, ttl time.Duration, now time.Time) int {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.expireLocked(now)
@@ -590,11 +590,11 @@ func (r *StoreRegistry) postItemSale(holder, item int32, town int, buyers []int3
 	return id
 }
 
-// claimHandover has crafter, in registry town, claim posted hand-over id at
+// ClaimHandover has crafter, in registry town, claim posted hand-over id at
 // now, until handoverClaimTTL; false when it is gone, claimed already,
 // posted in another town (docs/crafter-market.md 7.4: only a workshop of
 // the customer's town claims) or crafter is not one the post names.
-func (r *StoreRegistry) claimHandover(id int, crafter int32, town int, now time.Time) bool {
+func (r *StoreRegistry) ClaimHandover(id int, crafter int32, town int, now time.Time) bool {
 	return r.moveHandover(id, now, func(h *MarketHandover) bool {
 		if h.state != HandoverPosted || crafter == 0 || h.town != town || !slices.Contains(h.crafters, crafter) {
 			return false
@@ -604,9 +604,9 @@ func (r *StoreRegistry) claimHandover(id int, crafter int32, town int, now time.
 	})
 }
 
-// readyHandover marks hand-over id, which crafter claimed, ready at now,
+// ReadyHandover marks hand-over id, which crafter claimed, ready at now,
 // the crafter standing at at.
-func (r *StoreRegistry) readyHandover(id int, crafter int32, at Point, now time.Time) bool {
+func (r *StoreRegistry) ReadyHandover(id int, crafter int32, at Point, now time.Time) bool {
 	return r.moveHandover(id, now, func(h *MarketHandover) bool {
 		if h.state != HandoverClaimed || h.crafter != crafter {
 			return false
@@ -616,9 +616,9 @@ func (r *StoreRegistry) readyHandover(id int, crafter int32, at Point, now time.
 	})
 }
 
-// doneHandover marks ready hand-over id done at now, by its customer or
+// DoneHandover marks ready hand-over id done at now, by its customer or
 // its crafter. It stays until its claim's end.
-func (r *StoreRegistry) doneHandover(id int, by int32, now time.Time) bool {
+func (r *StoreRegistry) DoneHandover(id int, by int32, now time.Time) bool {
 	return r.moveHandover(id, now, func(h *MarketHandover) bool {
 		if h.state != HandoverReady || by != h.customer && by != h.crafter {
 			return false
@@ -643,10 +643,10 @@ func (r *StoreRegistry) moveHandover(id int, now time.Time, step func(*MarketHan
 	return true
 }
 
-// leave takes bot off the board when it stops: its listings, its demand,
+// Leave takes bot off the board when it stops: its listings, its demand,
 // its roster entry, its wants, its want claims and every hand-over it is
 // the customer or the crafter of. Its store places go back through release.
-func (r *StoreRegistry) leave(bot int32) {
+func (r *StoreRegistry) Leave(bot int32) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	b := &r.board
@@ -674,10 +674,10 @@ func (r *StoreRegistry) boardVersion(now time.Time) uint64 {
 	return r.board.version
 }
 
-// snapshot copies the board at now when its version moved from since: a
+// Snapshot copies the board at now when its version moved from since: a
 // brain keeps its view and passes its version, and copies only where a
 // market, trip, target or hand-over decision runs.
-func (r *StoreRegistry) snapshot(since uint64, now time.Time) (MarketView, bool) {
+func (r *StoreRegistry) Snapshot(since uint64, now time.Time) (MarketView, bool) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.expireLocked(now)
@@ -750,23 +750,23 @@ func (r *StoreRegistry) ledgerInput(now time.Time) ledgerInput {
 	return in
 }
 
-// setNextGrade sets customer's next-grade pieces, none removing them (DH3).
-func (r *StoreRegistry) setNextGrade(customer int32, pieces []GradePiece) {
+// SetNextGrade sets customer's next-grade pieces, none removing them (DH3).
+func (r *StoreRegistry) SetNextGrade(customer int32, pieces []GradePiece) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	putPieces(r.board.nextGrade, customer, pieces)
 }
 
-// setProjects sets the drop-only ingredients of owner's recipe project,
+// SetProjects sets the drop-only ingredients of owner's recipe project,
 // none removing them (DH3).
-func (r *StoreRegistry) setProjects(owner int32, pieces []WantPiece) {
+func (r *StoreRegistry) SetProjects(owner int32, pieces []WantPiece) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	putPieces(r.board.projects, owner, pieces)
 }
 
-// setStock sets workshop owner's craft stock, none removing it (DH3).
-func (r *StoreRegistry) setStock(owner int32, stock []StockCount) {
+// SetStock sets workshop owner's craft stock, none removing it (DH3).
+func (r *StoreRegistry) SetStock(owner int32, stock []StockCount) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	putPieces(r.board.stock, owner, stock)

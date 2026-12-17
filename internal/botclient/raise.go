@@ -147,7 +147,7 @@ func (b *Brain) ruleRaise(now time.Time) (Action, bool) {
 		return b.raiseWalk(fallen, now)
 	case s.Casting(now) || b.castPending(now):
 		if isRaise(b.castSkill) && slices.Contains(dead, b.castObject) {
-			b.cfg.Raises.claim(b.castObject, s.ObjectID, now)
+			b.cfg.Raises.Claim(b.castObject, s.ObjectID, now)
 		}
 		return Action{}, true
 	}
@@ -157,7 +157,7 @@ func (b *Brain) ruleRaise(now time.Time) (Action, bool) {
 		return Action{}, false
 	}
 	for _, id := range dead {
-		if !b.cfg.Raises.claim(id, s.ObjectID, now) {
+		if !b.cfg.Raises.Claim(id, s.ObjectID, now) {
 			b.raiseWhy([]int32{id}, "claimed", now)
 			continue
 		}
@@ -213,7 +213,7 @@ func (b *Brain) raiseWhy(ids []int32, reason string, now time.Time) {
 		name, dist := "", int64(-1)
 		if m := b.world.Party.Members[id]; m != nil {
 			name = m.Name
-			if o := b.world.object(id); o != nil {
+			if o := b.world.Object(id); o != nil {
 				dist = int64(math.Sqrt(float64(horizontal2(b.world.Self.Position(now), o.Position(now)))))
 			} else if !m.PosAt.IsZero() {
 				dist = int64(math.Sqrt(float64(horizontal2(b.world.Self.Position(now), m.Pos))))
@@ -256,7 +256,7 @@ func (b *Brain) raiseWalk(fallen []int32, now time.Time) (Action, bool) {
 	var id int32
 	for _, f := range fallen {
 		m := w.Party.Members[f]
-		if w.object(f) == nil && !m.PosAt.IsZero() && !now.Before(b.raise.held[f]) && !b.raise.walkedOut(f, m.Pos, now) {
+		if w.Object(f) == nil && !m.PosAt.IsZero() && !now.Before(b.raise.held[f]) && !b.raise.walkedOut(f, m.Pos, now) {
 			id = f
 			break
 		}
@@ -284,7 +284,7 @@ func (b *Brain) raiseWalk(fallen []int32, now time.Time) (Action, bool) {
 		b.raiseWhy([]int32{id}, "too_far", now)
 		return Action{}, false
 	}
-	if !b.cfg.Raises.claim(id, s.ObjectID, now) {
+	if !b.cfg.Raises.Claim(id, s.ObjectID, now) {
 		b.raiseWhy([]int32{id}, "claimed", now)
 		return Action{}, false
 	}
@@ -300,7 +300,7 @@ func (b *Brain) raiseWalk(fallen []int32, now time.Time) (Action, bool) {
 		}
 		b.raiseWhy([]int32{id}, reason, now)
 		b.raise.walkEnded(id, m.Pos, now)
-		b.cfg.Raises.release(id, s.ObjectID)
+		b.cfg.Raises.Release(id, s.ObjectID)
 		return Action{}, false
 	}
 	b.raiseWhy([]int32{id}, "walking", now)
@@ -421,7 +421,7 @@ func (b *Brain) raiseSent(a Action, now time.Time) {
 	b.raise.last = a.object
 	if a.kind == ActUseItem {
 		b.castAt, b.castSkill, b.castObject = now, a.skill, a.object
-		b.world.holdSkill(a.skill, now.Add(castTimeout))
+		b.world.HoldSkill(a.skill, now.Add(castTimeout))
 	}
 }
 
@@ -461,7 +461,7 @@ func (b *Brain) corpses(now time.Time) []int32 {
 		ids = slices.Insert(slices.Delete(ids, i, i+1), 0, p.LeaderID)
 	}
 	return slices.DeleteFunc(ids, func(id int32) bool {
-		o := b.world.object(id)
+		o := b.world.Object(id)
 		return id == self || o == nil || o.Kind != KindPlayer || !o.Dead || !b.supportAllowed(id, o, now)
 	})
 }

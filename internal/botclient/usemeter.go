@@ -257,7 +257,7 @@ func (b *Brain) supplyPotion() int32 {
 // where the bot stands or heads.
 func (b *Brain) soldNear(item int32) bool {
 	for _, o := range b.world.Objects {
-		if o.Kind == KindNPC && !o.Dead && b.cfg.Travel.npcSells(o.NPCID, item) {
+		if o.Kind == KindNPC && !o.Dead && b.cfg.Travel.NpcSells(o.NPCID, item) {
 			return true
 		}
 	}
@@ -269,15 +269,15 @@ func (b *Brain) soldNear(item int32) bool {
 func (b *Brain) soldWithin(item int32, from Point) bool {
 	m, reach := b.cfg.Travel, int64(b.persona.Shop.Reach)*int64(b.persona.Shop.Reach)
 	for npcID := range m.shops {
-		if slices.ContainsFunc(m.spawns[npcID], func(at Point) bool { return dist2(from, at) <= reach }) && m.npcSells(npcID, item) {
+		if slices.ContainsFunc(m.spawns[npcID], func(at Point) bool { return dist2(from, at) <= reach }) && m.NpcSells(npcID, item) {
 			return true
 		}
 	}
 	return false
 }
 
-// npcSells reports whether a buylist of merchant npcID sells item.
-func (m *TravelMap) npcSells(npcID, item int32) bool {
+// NpcSells reports whether a buylist of merchant npcID sells item.
+func (m *TravelMap) NpcSells(npcID, item int32) bool {
 	return slices.ContainsFunc(m.shops[npcID], func(l shopList) bool { _, ok := l.sells(item); return ok })
 }
 
@@ -396,7 +396,7 @@ func (b *Brain) tripTarget(id int32) int32 {
 // explicit override of its trip target.
 func (b *Brain) restockOf(id int32) (Restock, bool) {
 	for _, r := range b.persona.Shop.Restock {
-		if r.Item == id && r.For.fits(b.world.Self.ClassID) {
+		if r.Item == id && r.For.Fits(b.world.Self.ClassID) {
 			return r, true
 		}
 	}

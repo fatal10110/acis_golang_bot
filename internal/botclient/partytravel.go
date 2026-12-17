@@ -56,7 +56,7 @@ func (b *Brain) partyTrip() bool {
 func (b *Brain) partyTripEvent(ev Event, now time.Time) {
 	e, ok := ev.(TeleportToLocation)
 	l, w := b.cfg.link, b.world
-	if !ok || e.Fast || b.cfg.Travel == nil || !b.persona.has(FeatureGatekeeperTrip) || e.ObjectID != w.Party.LeaderID {
+	if !ok || e.Fast || b.cfg.Travel == nil || !b.persona.Has(FeatureGatekeeperTrip) || e.ObjectID != w.Party.LeaderID {
 		return
 	}
 	b.endJoinTrip(now)
@@ -74,7 +74,7 @@ func (b *Brain) partyTripEvent(ev Event, now time.Time) {
 	if o == nil {
 		return
 	}
-	gi, d, ok := b.cfg.Travel.tripTaken(o.Position(now), e.Pos)
+	gi, d, ok := b.cfg.Travel.TripTaken(o.Position(now), e.Pos)
 	if !ok {
 		return
 	}
@@ -121,10 +121,10 @@ func (b *Brain) endJoinTrip(now time.Time) {
 	}
 }
 
-// tripTaken finds the gatekeeper trip a jump from from to to took: the
+// TripTaken finds the gatekeeper trip a jump from from to to took: the
 // nearest gatekeeper within partyTripGateRange of from with a destination
 // within partyTripLandRange of to, by index, and that destination.
-func (m *TravelMap) tripTaken(from, to Point) (int, Destination, bool) {
+func (m *TravelMap) TripTaken(from, to Point) (int, Destination, bool) {
 	gate, land := int64(partyTripGateRange)*partyTripGateRange, int64(partyTripLandRange)*partyTripLandRange
 	best, bestDist := -1, gate+1
 	var dest Destination
@@ -193,7 +193,7 @@ func (b *Brain) memberAway(now time.Time) bool {
 		return false
 	}
 	slot, from := b.cfg.link.party, b.world.Self.Position(now)
-	r := int64(b.persona.Lead.withDefaults().GatherRange)
+	r := int64(b.persona.Lead.WithDefaults().GatherRange)
 	for id, m := range b.world.Party.Members {
 		if !slotNames(slot, m.Name) || m.HP <= 0 {
 			continue

@@ -55,7 +55,7 @@ func (b *Brain) spotNear(at Point) bool {
 	far := int64(max(p.MaxTravel, p.Wander))
 	for i := range r.spots {
 		sp := &r.spots[i]
-		if p.fits(sp, level) && horizontal2(at, Point{X: sp.Center.X, Y: sp.Center.Y}) <= far*far {
+		if p.Fits(sp, level) && horizontal2(at, Point{X: sp.Center.X, Y: sp.Center.Y}) <= far*far {
 			return true
 		}
 	}

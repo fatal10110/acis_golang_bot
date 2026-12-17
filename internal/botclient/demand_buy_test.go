@@ -88,19 +88,19 @@ func TestSaleTownItems(t *testing.T) {
 	}{
 		{name: "a Giran workshop wants it", want: giranTown},
 		{name: "an Oren workshop wants it too", setup: func(_ *Brain, r *StoreRegistry) {
-			claim, ok := r.claim(orenTown, true)
+			claim, ok := r.Claim(orenTown, true)
 			l := saleListing
 			l.kind, l.owner = storeManufacture, saleTownWs+1
-			if !ok || !r.publish(claim, l, t0) {
+			if !ok || !r.Publish(claim, l, t0) {
 				t.Fatal("Oren workshop listing not published")
 			}
-			r.setWants(saleTownWs+1, []WantPiece{{item: drPiece, units: 1, price: wantPrice}})
+			r.SetWants(saleTownWs+1, []WantPiece{{item: drPiece, units: 1, price: wantPrice}})
 		}},
 		{name: "a customer pays for it", setup: func(_ *Brain, r *StoreRegistry) {
-			r.setDemand(drCustomer, []DemandPiece{{item: drPiece, most: drMost, pays: drPays, units: 1}})
+			r.SetDemand(drCustomer, []DemandPiece{{item: drPiece, most: drMost, pays: drPays, units: 1}})
 		}},
 		{name: "a want at the fare", setup: func(_ *Brain, r *StoreRegistry) {
-			r.setWants(saleTownWs, []WantPiece{{item: drPiece, units: 1, price: giranFare}})
+			r.SetWants(saleTownWs, []WantPiece{{item: drPiece, units: 1, price: giranFare}})
 		}},
 		{name: "a want at what a merchant pays", setup: func(b *Brain, _ *StoreRegistry) {
 			b.cfg.Travel.prices[drPiece] = int32(wantPrice) * 2
@@ -113,7 +113,7 @@ func TestSaleTownItems(t *testing.T) {
 			b.persona.Project.SellScrolls = false
 			b.world.Inventory.Items[drPieceObj] = lootStack(drPieceObj, drPiece, 1)
 			b.cfg.Travel.prices[drPiece] = drRef
-			r.setWants(saleTownWs, []WantPiece{{item: drPiece, units: 1, price: wantPrice}})
+			r.SetWants(saleTownWs, []WantPiece{{item: drPiece, units: 1, price: wantPrice}})
 			if tt.setup != nil {
 				tt.setup(b, r)
 			}

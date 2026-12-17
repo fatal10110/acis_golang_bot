@@ -206,7 +206,7 @@ func (b *Brain) patients(now time.Time) []int32 {
 // maySupport reports whether the bot may heal or buff party member id at
 // now: in sight, alive and allowed by the support gate (supportAllowed).
 func (b *Brain) maySupport(id int32, now time.Time) bool {
-	o := b.world.object(id)
+	o := b.world.Object(id)
 	return o != nil && !o.Dead && b.supportAllowed(id, o, now)
 }
 
@@ -249,7 +249,7 @@ func (b *Brain) patientsUnder(pct int, now time.Time) int {
 	from := s.Position(now)
 	n := 0
 	for _, id := range b.patients(now) {
-		if o := b.world.object(id); id != s.ObjectID && (o == nil || dist2(from, o.Position(now)) > partyBuffReach*partyBuffReach) {
+		if o := b.world.Object(id); id != s.ObjectID && (o == nil || dist2(from, o.Position(now)) > partyBuffReach*partyBuffReach) {
 			continue
 		}
 		if hp, maxHP := b.vitals(id); hp > 0 && below(hp, maxHP, pct) {
@@ -389,13 +389,13 @@ func (b *Brain) kitRebuff(buffs []Buff, now time.Time) (Action, bool) {
 					continue
 				}
 				on = s.ObjectID
-				if o := b.world.object(id); id != s.ObjectID && (o == nil || dist2(from, o.Position(now)) > partyBuffReach*partyBuffReach) {
+				if o := b.world.Object(id); id != s.ObjectID && (o == nil || dist2(from, o.Position(now)) > partyBuffReach*partyBuffReach) {
 					continue
 				}
 			}
 			sk, known := b.skillData(bf.Skill)
 			centred := !bf.Party && known && casterCentered(sk.Target)
-			if (bf.Self || centred) && id != s.ObjectID || !bf.fits(weapon, b.classOf(id)) || !b.kitBuffDue(id, bf, now) ||
+			if (bf.Self || centred) && id != s.ObjectID || !bf.Fits(weapon, b.classOf(id)) || !b.kitBuffDue(id, bf, now) ||
 				!b.castReady(bf.Skill, now) || now.Sub(b.buffedAt[buffKey{on, bf.Skill}]) < buffRetry {
 				continue
 			}

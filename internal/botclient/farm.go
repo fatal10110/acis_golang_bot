@@ -102,7 +102,7 @@ func (b *Brain) farmTarget(now time.Time) int32 {
 // same: kill stealing is allowed (owner decision on #138, plan "Shared
 // behavior").
 func (b *Brain) mayFarm(id int32, sp *datapack.Spot, centre Point, now time.Time) bool {
-	if !b.world.monster(id) || !b.mayFight(id, now) || b.deathShuns(b.world.Objects[id].NPCID, now) || b.restrained(id) {
+	if !b.world.Monster(id) || !b.mayFight(id, now) || b.deathShuns(b.world.Objects[id].NPCID, now) || b.restrained(id) {
 		return false
 	}
 	leash := int64(b.persona.Spots.Leash)
@@ -143,11 +143,11 @@ func (b *Brain) idleOut(now time.Time) bool {
 	return now.Sub(v.idleSince) >= d
 }
 
-// monster reports whether id is an attackable NPC in sight that is alive.
+// Monster reports whether id is an attackable NPC in sight that is alive.
 // A player's summon is not one: the server marks it attackable when its
 // owner is flagged, has karma or stands in a PvP zone (visibility.go
 // AttackableWithoutForceBy), and hitting it is PvP.
-func (w *World) monster(id int32) bool {
-	o := w.object(id)
+func (w *World) Monster(id int32) bool {
+	o := w.Object(id)
 	return o != nil && o.Kind == KindNPC && o.Attackable && !o.Summon && !o.Dead
 }

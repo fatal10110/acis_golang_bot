@@ -56,7 +56,7 @@ func TestStatusHealsKeptOffline(t *testing.T) {
 	b, _ := newTestBrain(t, DefaultPersona())
 	bot := &Bot{cfg: SessionConfig{Clock: newFakeClock(t0)}}
 	bot.link.mail = make(chan Mail, mailboxSize)
-	bot.link.board.store(Status{})
+	bot.link.board.Store(Status{})
 	b.cfg.link, b.mail = &bot.link, bot.link.mail
 	b.world.Self.ClassID = classCleric
 	b.world.Skills = map[int32]KnownSkill{skillBattleHeal: {ID: skillBattleHeal, Level: 1}}

@@ -69,7 +69,7 @@ func (b *Brain) positionOf(id int32, now time.Time) (Point, bool) {
 	if id == b.world.Self.ObjectID {
 		return b.world.Self.Position(now), true
 	}
-	o := b.world.object(id)
+	o := b.world.Object(id)
 	if o == nil {
 		return Point{}, false
 	}
@@ -87,7 +87,7 @@ func (b *Brain) poleWielded() bool {
 // summon or pet, so outside a duel only a swing at a player or summon
 // counts.
 func (b *Brain) poleHeld(id int32, now time.Time) bool {
-	o := b.world.object(id)
+	o := b.world.Object(id)
 	if o == nil || !guarded(o) && !b.inDuel(now) || !b.poleWielded() {
 		return false
 	}
@@ -148,7 +148,7 @@ func (b *Brain) bystanderCounts(id int32, o *Object, now time.Time) bool {
 	if own := b.arenaAt(b.world.Self.Position(now)); own.Arena != 0 {
 		w := o
 		if o.Summon {
-			w = b.world.object(b.playerNamed(b.pvp.owners[id]))
+			w = b.world.Object(b.playerNamed(b.pvp.owners[id]))
 		} else if _, mate := b.world.Party.Members[id]; mate {
 			return false
 		}
@@ -179,13 +179,13 @@ type poleStand struct {
 // goes out only once the bot reached the last or a swing time passed. It
 // holds while Ultimate Defense holds the bot (immobile).
 func (b *Brain) poleReposition(id int32, now time.Time) Action {
-	o := b.world.object(id)
+	o := b.world.Object(id)
 	if o == nil || b.immobile(now) {
 		return Action{}
 	}
 	from, to := b.world.Self.Position(now), o.Position(now)
 	st := &b.pvp.stand
-	if st.target == id && b.world.Self.Moving(now) && now.Sub(st.sent) < b.world.swingLength() {
+	if st.target == id && b.world.Self.Moving(now) && now.Sub(st.sent) < b.world.SwingLength() {
 		return Action{}
 	}
 	ring := float64(poleRange) + b.world.Self.CollisionRadius + b.radiusOf(id) - 10

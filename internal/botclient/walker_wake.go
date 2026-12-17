@@ -31,7 +31,7 @@ func (b *Brain) walkDue() time.Time {
 	if b.walk.held {
 		return b.holdEnd()
 	}
-	return b.world.Self.arrival().Add(positionTick)
+	return b.world.Self.Arrival().Add(positionTick)
 }
 
 // spendWalkWake fires the walk wake at now, the decision gate passed: once

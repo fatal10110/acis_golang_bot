@@ -30,7 +30,7 @@ func (b *Brain) sightedBuff(steps []Step, now time.Time) (Action, bool) {
 		for _, id := range slices.Sorted(maps.Keys(b.pvp.opponents)) {
 			r := b.pvp.opponents[id]
 			if !slices.Contains(step.Vs, r.Archetype) || !b.inReach(id, sightedReach, now) || !b.sightedFoe(id, now) ||
-				!step.passes(b.stepState(id, steps, now)) {
+				!step.Passes(b.stepState(id, steps, now)) {
 				continue
 			}
 			sk, _ := b.skillData(step.Skill)
@@ -44,6 +44,6 @@ func (b *Brain) sightedBuff(steps []Step, now time.Time) (Action, bool) {
 // MayFight's rules (mayFight), without recording the rule on its opponent
 // record: seeing it is not fighting it.
 func (b *Brain) sightedFoe(id int32, now time.Time) bool {
-	o := b.world.object(id)
+	o := b.world.Object(id)
 	return o != nil && o.Kind == KindPlayer && !o.Dead && b.fightRule(id, o, now) != fightNone && !b.blacklist.held(id, now)
 }

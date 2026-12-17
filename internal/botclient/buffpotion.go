@@ -76,7 +76,7 @@ func (b *Brain) buffCovered(want StackEffect, now time.Time) bool {
 		if !end.IsZero() && !end.After(now) {
 			continue
 		}
-		st, ok := b.cfg.Travel.stackOf(id, b.world.BuffLevels[id])
+		st, ok := b.cfg.Travel.StackOf(id, b.world.BuffLevels[id])
 		if ok && st.kind == want.kind && st.order >= want.order {
 			return true
 		}

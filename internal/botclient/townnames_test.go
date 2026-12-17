@@ -43,7 +43,7 @@ func TestBrainStatusTownName(t *testing.T) {
 			b.cfg.Travel.zones.Towns = []datapack.Zone{zone(16, 15000, 168000, 19000, 172000), zone(9, 78000, 142000, 90000, 153000)}
 			b.world.Self.move = StopAt(tt.at)
 			b.publishStatus(t0, true)
-			st := l.board.load()
+			st := l.board.Load()
 			if st.Town == nil || *st.Town != tt.town || st.TownName != tt.want || st.InTown != tt.in {
 				t.Fatalf("town %v %q in %v, want %v %q in %v", st.Town, st.TownName, st.InTown, tt.town, tt.want, tt.in)
 			}

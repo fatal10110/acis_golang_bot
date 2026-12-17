@@ -166,7 +166,7 @@ func startCharges(dp *datapack.Datapack, r scoreRow) int {
 // skill with a scored step is not listed.
 func scoreMoves(dp *datapack.Datapack, r scoreRow, weapon string, shield bool) (moves []charmodel.Move, left []string) {
 	steps := slices.Clone(r.build.Kit.Rotation)
-	slices.SortStableFunc(steps, func(a, b Step) int { return cmp.Compare(a.rank(), b.rank()) })
+	slices.SortStableFunc(steps, func(a, b Step) int { return cmp.Compare(a.Rank(), b.Rank()) })
 	why := make(map[string]bool)
 	scored := make(map[int32]bool)
 	var skipped []struct {
@@ -252,7 +252,7 @@ func scoreMonsters(spots []datapack.Spot, level int) []scoreMonster {
 	count := make(map[int32]float64)
 	mobs := make(map[int32]datapack.Mob)
 	for i := range spots {
-		if !policy.fits(&spots[i], level) {
+		if !policy.Fits(&spots[i], level) {
 			continue
 		}
 		for _, m := range spots[i].Monsters {
@@ -339,7 +339,7 @@ func scoreTable(dp *datapack.Datapack, m *TravelMap) (string, []string, error) {
 	var rows, diffs, unscored strings.Builder
 	var differ []string
 	for _, r := range scoreRows(dp.Classes) {
-		f, ok := m.refFighter(r.class, r.bow, int(r.end))
+		f, ok := m.RefFighter(r.class, r.bow, int(r.end))
 		if !ok {
 			return "", nil, fmt.Errorf("%s: no class template", r.name)
 		}

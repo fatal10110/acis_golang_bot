@@ -170,8 +170,8 @@ func defaultSpotPolicy() SpotPolicy {
 	}
 }
 
-// fits reports whether s fits a bot of level.
-func (p *SpotPolicy) fits(s *datapack.Spot, level int) bool { return p.fitsBand(s, level, level) }
+// Fits reports whether s fits a bot of level.
+func (p *SpotPolicy) Fits(s *datapack.Spot, level int) bool { return p.FitsBand(s, level, level) }
 
 // spotPack is how many of s's aggressive monsters a fight there likely
 // draws: those of them, spread evenly over its territory, within its aggro
@@ -201,7 +201,7 @@ func (b *Brain) spotFits(s *datapack.Spot, now time.Time) bool {
 // lowest members must last against the pack too (bandPackFits).
 func (b *Brain) spotFitsBand(s *datapack.Spot, lo, hi int, now time.Time) bool {
 	self := &b.world.Self
-	return b.spotOpen(s, now) && b.persona.Spots.fitsBand(s, lo, hi) && !b.spot.pack.covers(s, int(self.Level), self.RunSpeed, now) && b.bandPackFits(s, lo, hi, now) &&
+	return b.spotOpen(s, now) && b.persona.Spots.FitsBand(s, lo, hi) && !b.spot.pack.covers(s, int(self.Level), self.RunSpeed, now) && b.bandPackFits(s, lo, hi, now) &&
 		!b.deathBars(s, now)
 }
 
@@ -766,9 +766,9 @@ func (b *Brain) claimSpot(cands []spotCand, now time.Time, here *navPoint) {
 	}
 	isLow := func(i int) bool { return slices.ContainsFunc(low, func(c spotCand) bool { return c.i == i }) }
 	order, n := b.claimOrder(all, now)
-	i, ok := r.claimN(order[:n], w)
+	i, ok := r.ClaimN(order[:n], w)
 	if !ok {
-		i, ok = r.claimN(order[n:], w)
+		i, ok = r.ClaimN(order[n:], w)
 	}
 	if !ok {
 		order = slices.DeleteFunc(order, isLow)
@@ -837,7 +837,7 @@ func (b *Brain) claimSpot(cands []spotCand, now time.Time, here *navPoint) {
 			return
 		}
 		if p.Overflow {
-			i, ok = r.claimOverN(order, w)
+			i, ok = r.ClaimOverN(order, w)
 		}
 		if !ok {
 			if !v.held {
@@ -915,18 +915,18 @@ func (b *Brain) claimOwn(here navPoint, now time.Time) bool {
 		// The candidates were already its own level's.
 		return false
 	}
-	if v.held && (!b.misfit() || p.fits(&r.spots[v.idx], own)) {
+	if v.held && (!b.misfit() || p.Fits(&r.spots[v.idx], own)) {
 		return true
 	}
 	cands := b.candsWhere(here, now, b.spotFits)
 	order, n := b.claimOrder(cands, now)
 	w := b.spotWeight()
-	i, ok := r.claimN(order[:n], w)
+	i, ok := r.ClaimN(order[:n], w)
 	if !ok {
-		i, ok = r.claimN(order[n:], w)
+		i, ok = r.ClaimN(order[n:], w)
 	}
 	if !ok && p.Overflow {
-		i, ok = r.claimOverN(order, w)
+		i, ok = r.ClaimOverN(order, w)
 	}
 	if !ok {
 		if len(order) > 0 {
@@ -1006,13 +1006,13 @@ func (b *Brain) claimLower(here navPoint, now time.Time) bool {
 			order = append(order, c.i)
 		}
 	}
-	i, ok := r.claimTiers(order, 1)
+	i, ok := r.ClaimTiers(order, 1)
 	if !ok && keep {
 		v.lower = true
 		return true
 	}
 	if !ok && p.Overflow {
-		i, ok = r.claimOverN(order, 1)
+		i, ok = r.ClaimOverN(order, 1)
 	}
 	if !ok {
 		return false
@@ -1037,7 +1037,7 @@ func (b *Brain) farmBeside(cands []spotCand, order []int, w int) {
 	if !b.persona.Spots.Beside {
 		return
 	}
-	if i, ok := r.farmBesideN(order, w); ok {
+	if i, ok := r.FarmBesideN(order, w); ok {
 		v.idx, v.beside, v.at, v.weight = i, true, candAt(cands, i), w
 	}
 }
@@ -1107,9 +1107,9 @@ func (b *Brain) leaveSpot() {
 	}
 	switch {
 	case v.held:
-		b.cfg.Spots.releaseN(v.idx, v.claimWeight())
+		b.cfg.Spots.ReleaseN(v.idx, v.claimWeight())
 	case v.beside:
-		b.cfg.Spots.leaveBesideN(v.idx, v.claimWeight())
+		b.cfg.Spots.LeaveBesideN(v.idx, v.claimWeight())
 	}
 	b.releaseWants()
 	v.idx, v.held, v.beside, v.lower, v.earning, v.at, v.arrived, v.weight = 0, false, false, false, false, Point{}, false, 0

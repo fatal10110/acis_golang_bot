@@ -30,17 +30,17 @@ type Nav struct {
 	Water *nav.Water
 }
 
-// doorChanges is the door table's change count (DoorTable.Changes), zero
+// DoorChanges is the door table's change count (DoorTable.Changes), zero
 // without a door table: every door then stays open.
-func (n *Nav) doorChanges() uint64 {
+func (n *Nav) DoorChanges() uint64 {
 	if n.Doors == nil {
 		return 0
 	}
 	return n.Doors.Changes()
 }
 
-// closed is the door state a route search reads, nil without a door table.
-func (n *Nav) closed() func(door int) bool {
+// Closed is the door state a route search reads, nil without a door table.
+func (n *Nav) Closed() func(door int) bool {
 	if n.Doors == nil {
 		return nil
 	}
@@ -452,7 +452,7 @@ func (b *Brain) walkStep(dest Point, arrive int32, purpose walkPurpose, now time
 		if a, ok := b.clickAhead(now); ok {
 			return a, walkWalking
 		}
-		if !w.segmentDone(now, s.arrival()) {
+		if !w.segmentDone(now, s.Arrival()) {
 			return Action{}, w.status
 		}
 		if w.status == walkUnreachable {
@@ -519,7 +519,7 @@ func (b *Brain) walkStep(dest Point, arrive int32, purpose walkPurpose, now time
 // that time.
 func (b *Brain) holdEnd() time.Time {
 	s := &b.world.Self
-	return s.arrival().Add(positionTick + s.lag())
+	return s.Arrival().Add(positionTick + s.Lag())
 }
 
 // walker is the bot's walker with its checks sized for the bot as it is
@@ -584,7 +584,7 @@ type planCheck struct {
 func (w *walker) verified(pos Point) bool {
 	c, k := &w.checked, len(w.planned)-len(w.route)
 	return c.ok && k >= 1 && len(w.route) > 0 && &w.planned[k] == &w.route[0] && w.planned[k-1] == pos &&
-		c.doors == w.nav.doorChanges() && c.lmax == w.plan.Lmax && c.height == w.plan.CollisionHeight
+		c.doors == w.nav.DoorChanges() && c.lmax == w.plan.Lmax && c.height == w.plan.CollisionHeight
 }
 
 // checkSegment is segmentOK for the segment walkStep is about to send,
@@ -802,7 +802,7 @@ func (b *Brain) planRoute(pos Point, now time.Time) (Action, bool) {
 	w.swimRefused = false
 	// The door count is read before the search reads the door state, so a
 	// door toggled while it runs leaves the route's segments to be checked.
-	doors := w.nav.doorChanges()
+	doors := w.nav.DoorChanges()
 	hier := false
 	var route []location.Location
 	switch cur.Kind() {
@@ -845,10 +845,10 @@ func (b *Brain) planRoute(pos Point, now time.Time) (Action, bool) {
 			// A one-way drop toward the destination: the hierarchy routes
 			// across it over the SCCs between, so a far leader costs no
 			// more cells than one in the bot's SCC.
-			route, err = h.RouteOneWay(&w.plan, from, to, w.nav.closed())
+			route, err = h.RouteOneWay(&w.plan, from, to, w.nav.Closed())
 			hier = true
 		case ok:
-			route, err = h.Route(&w.plan, from, to, w.nav.closed())
+			route, err = h.Route(&w.plan, from, to, w.nav.Closed())
 			hier = true
 		default:
 			if route, ok = w.swimRoute(from); !ok {
@@ -1266,7 +1266,7 @@ func (b *Brain) observeWalk(ev Event, now time.Time) {
 				}
 				w.pinned.walks = 0
 				// The arrival model Apply builds from this answer next.
-				end := s.moved(now, e.Origin, e.Dest).end()
+				end := s.Moved(now, e.Origin, e.Dest).End()
 				seg.deadline = end.Add(end.Sub(now)/2 + walkSlack)
 			}
 		case !seg.sentAt.IsZero() && still:

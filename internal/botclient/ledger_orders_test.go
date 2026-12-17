@@ -43,7 +43,7 @@ func TestLedgerHuntWorth(t *testing.T) {
 		if !ok || it.Hunt != tt.hunt {
 			t.Errorf("item %d: hunt %d (on the ledger %v), want %d", tt.item, it.Hunt, ok, tt.hunt)
 		}
-		if got := l.huntWorth(tt.item); got != tt.hunt {
+		if got := l.HuntWorth(tt.item); got != tt.hunt {
 			t.Errorf("item %d: huntWorth %d, want %d", tt.item, got, tt.hunt)
 		}
 	}
@@ -51,7 +51,7 @@ func TestLedgerHuntWorth(t *testing.T) {
 		t.Errorf("set legs worth %d, want its most 20000: Worth ranks, Hunt hunts", it.Worth)
 	}
 	var none *Ledger
-	if none.huntWorth(ldScroll1804) != 0 || none.Orders(nil, 20, true, nil) != nil {
+	if none.HuntWorth(ldScroll1804) != 0 || none.Orders(nil, 20, true, nil) != nil {
 		t.Error("a nil ledger has hunt worth or orders")
 	}
 }
@@ -180,7 +180,7 @@ func TestOrdersSevenSigns(t *testing.T) {
 	m.drops[necro] = indexDrops(map[int32]datapack.NPC{necro: dropsOf(datapack.DropKindSpoil, 100, dhScroll, 10, 1, 1)})[necro]
 	r := NewStoreRegistry(nil, m, 5, 150)
 	b.cfg.Market = r
-	r.setWants(dhWorkshop, []WantPiece{{item: dhScroll, units: 1, price: dhPrice}})
+	r.SetWants(dhWorkshop, []WantPiece{{item: dhScroll, units: 1, price: dhPrice}})
 	now := at(time.Second)
 	r.rebuildLedger(now)
 	l, spots := r.Ledger(), b.cfg.Spots.spots
@@ -213,7 +213,7 @@ func TestDemandHuntLedger(t *testing.T) {
 	b := newDemandBrain(t, 27)
 	r := NewStoreRegistry(nil, b.cfg.Travel, 5, 150)
 	b.cfg.Market = r
-	r.setWants(dhWorkshop, []WantPiece{{item: dhScroll, units: 1, price: dhPrice}})
+	r.SetWants(dhWorkshop, []WantPiece{{item: dhScroll, units: 1, price: dhPrice}})
 	if w := b.huntWants()[dhScroll]; w != 0 {
 		t.Fatalf("scroll worth %v before the ledger's first build, want 0", w)
 	}
@@ -221,7 +221,7 @@ func TestDemandHuntLedger(t *testing.T) {
 	if w := b.huntWants()[dhScroll]; w != float64(dhPrice) {
 		t.Fatalf("scroll worth %v, want the posted %d", w, dhPrice)
 	}
-	r.setWants(dhWorkshop, []WantPiece{{item: dhScroll, units: 1, price: 2 * dhPrice}})
+	r.SetWants(dhWorkshop, []WantPiece{{item: dhScroll, units: 1, price: 2 * dhPrice}})
 	if w := b.huntWants()[dhScroll]; w != float64(dhPrice) {
 		t.Fatalf("scroll worth %v before the next build, want the ledger's %d", w, dhPrice)
 	}
@@ -229,7 +229,7 @@ func TestDemandHuntLedger(t *testing.T) {
 	if w := b.huntWants()[dhScroll]; w != float64(2*dhPrice) {
 		t.Fatalf("scroll worth %v after the next build, want %d", w, 2*dhPrice)
 	}
-	r.setStock(dhWorkshop+1, []StockCount{{item: dhScroll, count: 1}})
+	r.SetStock(dhWorkshop+1, []StockCount{{item: dhScroll, count: 1}})
 	r.rebuildLedger(at(2 * demandGap))
 	if w := b.huntWants()[dhScroll]; w != 0 {
 		t.Fatalf("scroll worth %v with the want's unit in a workshop's stock, want 0", w)

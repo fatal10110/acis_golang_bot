@@ -220,7 +220,7 @@ func TestPvPArenaTarget(t *testing.T) {
 		if _, err := b.send(a, stay.Add(100*time.Millisecond)); err != nil {
 			t.Fatal(err)
 		}
-		interval := b.world.swingLength()
+		interval := b.world.SwingLength()
 		if rule, a := b.decide(stay.Add(100*time.Millisecond + interval/2)); rule != "arena leave" || a.kind != ActHold {
 			t.Fatalf("rule %q action %v inside the attack interval, want the hold", rule, a.kind)
 		}

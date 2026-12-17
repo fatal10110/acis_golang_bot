@@ -41,7 +41,7 @@ func TestRoomInviteAnswer(t *testing.T) {
 		{"persona declines", func(b *Brain, _ *PartyClaims) {
 			b.persona.JoinParty = func(*World, string, time.Time) bool { return false }
 		}, [][]byte{roomDeclineFrame}},
-		{"claimed by another bot", func(_ *Brain, c *PartyClaims) { c.claim("Lea", otherBotID, t0) }, [][]byte{roomDeclineFrame}},
+		{"claimed by another bot", func(_ *Brain, c *PartyClaims) { c.Claim("Lea", otherBotID, t0) }, [][]byte{roomDeclineFrame}},
 		{"in a party", func(b *Brain, _ *PartyClaims) {
 			handleAt(t, b, t0, PartySmallWindowAll{LeaderID: leaID, Members: []PartyMember{{ObjectID: leaID, Name: "Lea"}}})
 		}, [][]byte{roomDeclineFrame}},
@@ -85,7 +85,7 @@ func TestRoomInviteNoListTurn(t *testing.T) {
 	b, out := roomBrain(t, selfID, claims)
 	handleAt(t, b, t0, ExAskJoinPartyRoom{Requester: "Lea"})
 	for d := time.Duration(0); d < PartyInviteTimeout; d += time.Second {
-		claims.listTurn(at(d)) // another bot of the process takes every turn
+		claims.ListTurn(at(d)) // another bot of the process takes every turn
 		promptStep(t, b, at(d))
 		if len(out.frames) == 0 && d >= roomInviteLast {
 			t.Fatalf("no answer at %v", d)
@@ -105,7 +105,7 @@ func TestRoomInviteLateListTurn(t *testing.T) {
 	b, out := roomBrain(t, selfID, claims)
 	handleAt(t, b, t0, ExAskJoinPartyRoom{Requester: "Lea"})
 	for d := time.Duration(0); d < roomInviteLast; d += time.Second {
-		claims.listTurn(at(d)) // another bot of the process takes every turn
+		claims.ListTurn(at(d)) // another bot of the process takes every turn
 		promptStep(t, b, at(d))
 	}
 	late := roomInviteLast + roomListGap // the turn is free again
@@ -213,12 +213,12 @@ func TestRoomFillReleases(t *testing.T) {
 		b.world.Objects[gmID] = &Object{Kind: KindPlayer, Name: gmRoomName}
 		b.cfg.Authority = NewAuthority(AuthorityConfig{Commanders: []int32{gmID}, Clock: b.clock})
 		answered := roomList(t, b, gmRoom)
-		if !claims.claimRoom(gmRoomName, otherBotID, 2) || claims.claimRoom(gmRoomName, otherBotID+1, 2) {
+		if !claims.ClaimRoom(gmRoomName, otherBotID, 2) || claims.ClaimRoom(gmRoomName, otherBotID+1, 2) {
 			t.Fatalf("%T: the room's two places hold other than the first bot and one more", end)
 		}
-		claims.releaseRoom(otherBotID)
+		claims.ReleaseRoom(otherBotID)
 		handleAt(t, b, answered, end)
-		if !claims.claimRoom(gmRoomName, otherBotID, 1) {
+		if !claims.ClaimRoom(gmRoomName, otherBotID, 1) {
 			t.Fatalf("%T: the first bot holds its place after it", end)
 		}
 	}

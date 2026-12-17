@@ -99,7 +99,7 @@ func TestBrainCastPosition(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
-			m := b.world.motionOf(tt.id)
+			m := b.world.MotionOf(tt.id)
 			now := at(tt.check)
 			if got := m.at(now); got != tt.want {
 				t.Errorf("position %+v, want %+v", got, tt.want)

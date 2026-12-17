@@ -59,7 +59,7 @@ func (b *Brain) partyCrew(now time.Time) crew {
 		return c
 	}
 	slot, from := b.cfg.link.party, b.world.Self.Position(now)
-	far := int64(b.persona.Lead.withDefaults().FarAway)
+	far := int64(b.persona.Lead.WithDefaults().FarAway)
 	ids := make([]int32, 0, len(b.world.Party.Members))
 	for id := range b.world.Party.Members {
 		ids = append(ids, id)

@@ -22,8 +22,8 @@ func boardRegistry(t *testing.T, ls ...MarketListing) *StoreRegistry {
 		if at == (Point{}) {
 			at = Point{X: boardStoreX}
 		}
-		claim, ok := r.claim(at, l.kind == storeManufacture)
-		if !ok || !r.publish(claim, l, t0) {
+		claim, ok := r.Claim(at, l.kind == storeManufacture)
+		if !ok || !r.Publish(claim, l, t0) {
 			t.Fatal("claim or publish refused")
 		}
 	}
@@ -202,7 +202,7 @@ func TestBoardWalkOrderStart(t *testing.T) {
 			b.world.Apply(workshopChar(), t0)
 		}, want: true},
 		{name: "not listing the recipe", l: all, setup: func(b *Brain) {
-			if !b.cfg.Market.publish(1, chainWorkshop(crafterObj, chainLow), t0) {
+			if !b.cfg.Market.Publish(1, chainWorkshop(crafterObj, chainLow), t0) {
 				t.Fatal("publish refused")
 			}
 		}},
@@ -276,7 +276,7 @@ func TestBoardWalkEnds(t *testing.T) {
 			if a, ok := b.ruleMarket(at(2 * time.Second)); !ok || a.kind != ActMove && a.kind != 0 {
 				t.Fatalf("ruleMarket = %+v, %v: want the walk going on", a, ok)
 			}
-			b.cfg.Market.leave(tc.owner)
+			b.cfg.Market.Leave(tc.owner)
 			if a, ok := b.ruleMarket(at(time.Minute)); ok || b.market.active() {
 				t.Fatalf("ruleMarket = %+v, %v, visit %+v: want it over", a, ok, b.market.v)
 			}

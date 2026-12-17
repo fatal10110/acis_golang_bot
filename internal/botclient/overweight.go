@@ -31,7 +31,7 @@ const immobileBand = 4
 // (network/inventory.go dropLiveItem), so an immobile bot may drop.
 func (b *Brain) ruleOverweight(now time.Time) (Action, bool) {
 	a, ok := b.shedStep(now)
-	if !ok || a.kind != ActDrop || !b.pace.allow(GateDrop, now) {
+	if !ok || a.kind != ActDrop || !b.pace.Allow(GateDrop, now) {
 		return Action{}, false
 	}
 	return a, true

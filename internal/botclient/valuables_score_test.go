@@ -270,7 +270,7 @@ func TestValueScore(t *testing.T) {
 					tt.edit(dp)
 				}
 			})
-			sc := m.valueScore(DefaultValuablePolicy(), tt.id, tt.enchant)
+			sc := m.ValueScore(DefaultValuablePolicy(), tt.id, tt.enchant)
 			if math.Abs(sc.r-tt.wantR) > 1e-9 || sc.w != tt.wantW {
 				t.Fatalf("R %v W %v, want R %v W %v", sc.r, sc.w, tt.wantR, tt.wantW)
 			}
@@ -312,12 +312,12 @@ func TestValueScoreThresholds(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			if got := tt.p.valuable(m.valueScore(tt.p, tt.id, 0)); got != tt.want {
+			if got := tt.p.Valuable(m.ValueScore(tt.p, tt.id, 0)); got != tt.want {
 				t.Fatalf("valuable = %v, want %v", got, tt.want)
 			}
 		})
 	}
-	if a, b := m.valueScore(def, scoreLoot, 0).v, m.valueScore(scarce, scoreLoot, 0).v; a == b {
+	if a, b := m.ValueScore(def, scoreLoot, 0).v, m.ValueScore(scarce, scoreLoot, 0).v; a == b {
 		t.Fatalf("two CommonSupply on one map score %v both", a)
 	}
 }
@@ -343,12 +343,12 @@ func TestRestartRegion(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			if got := m.restartRegion(tt.x, tt.y); got != tt.want {
+			if got := m.RestartRegion(tt.x, tt.y); got != tt.want {
 				t.Fatalf("restartRegion(%d, %d) = %d, want %d", tt.x, tt.y, got, tt.want)
 			}
 		})
 	}
-	if got := (&TravelMap{}).restartRegion(-83990, 243336); got != -1 {
+	if got := (&TravelMap{}).RestartRegion(-83990, 243336); got != -1 {
 		t.Fatalf("no restart points: region %d, want -1", got)
 	}
 }

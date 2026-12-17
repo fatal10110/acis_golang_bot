@@ -120,7 +120,7 @@ func (b *Brain) wants(comfort bool) []want {
 		add(tierSupplies, books)
 	}
 	for _, r := range p.Restock {
-		if _, shot := b.shotTable()[r.Item]; !r.For.fits(b.world.Self.ClassID) || shot && !b.usableShot(r.Item) {
+		if _, shot := b.shotTable()[r.Item]; !r.For.Fits(b.world.Self.ClassID) || shot && !b.usableShot(r.Item) {
 			continue
 		}
 		if have := b.carried(r.Item); have < r.Min && r.Max > have {

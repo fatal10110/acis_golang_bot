@@ -125,7 +125,7 @@ func (b *Brain) postScrollSale(now time.Time) bool {
 			ttl = SaleRosterTTL
 		}
 		recipe := b.recipeScrolls()[scroll][0]
-		id := b.cfg.Market.postHandoverFor(self, recipe, town, owners, price, ttl, now)
+		id := b.cfg.Market.PostHandoverFor(self, recipe, town, owners, price, ttl, now)
 		h.post, h.id, h.sent, h.failed, h.handed, h.sale, h.price = false, id, time.Time{}, false, 0, scroll, price
 		b.cfg.log.Info("recipe scroll sale posted", "scroll", scroll, "price", price, "town", town, "owners", len(owners), "away", away)
 		return true
@@ -166,7 +166,7 @@ func (b *Brain) saleTown(now time.Time) Point {
 	if len(scrolls)+len(items) == 0 || near == nil {
 		return Point{}
 	}
-	home, inBoard := r.town(*near)
+	home, inBoard := r.Town(*near)
 	takes := func(town int, fare int64) bool {
 		return slices.ContainsFunc(scrolls, func(t int32) bool {
 			owners, _, price := b.scrollSale(t, town, now)
@@ -185,7 +185,7 @@ func (b *Brain) saleTown(now time.Time) Point {
 		if inBoard && i == home {
 			continue
 		}
-		at := r.townPoint(i)
+		at := r.TownPoint(i)
 		fare, ok := b.townFare(*near, at)
 		if ok && fare <= left && (best < 0 || fare < best) && takes(i, fare) {
 			town, best = at, fare

@@ -29,5 +29,5 @@ func SessionStoreGoods() []Item { return []Item{adenaStack(1000), skinLoot, swor
 // trip does. The demand a brain publishes follows its gear plan, which takes
 // the gear fixtures to reach.
 func (r *StoreRegistry) SessionDemand(customer, item int32) {
-	r.setDemand(customer, []DemandPiece{{item: item, most: 100, units: 1}})
+	r.SetDemand(customer, []DemandPiece{{item: item, most: 100, units: 1}})
 }

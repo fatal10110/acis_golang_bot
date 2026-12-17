@@ -91,7 +91,7 @@ func EarnTravel() *TravelMap {
 
 // CarryStranded notes on c that the bot name joined its party stranded with
 // no adena, as that bot's session does.
-func CarryStranded(c *PartyClaims, name string) { c.carry(name, true, 0) }
+func CarryStranded(c *PartyClaims, name string) { c.Carry(name, true, 0) }
 
 // BuildLedger builds r's demand ledger at now, as one tick of RunLedger does.
 func BuildLedger(r *StoreRegistry, now time.Time) { r.rebuildLedger(now) }
@@ -107,5 +107,5 @@ func SquireSelf(u *UserInfo) {
 // DemandUnits publishes customer's demand of units of item at pays adena a
 // unit, as its session does.
 func DemandUnits(r *StoreRegistry, customer, item, units int32, pays int64) {
-	r.setDemand(customer, []DemandPiece{{item: item, units: units, most: pays, pays: pays}})
+	r.SetDemand(customer, []DemandPiece{{item: item, units: units, most: pays, pays: pays}})
 }

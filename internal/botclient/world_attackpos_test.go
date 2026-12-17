@@ -54,7 +54,7 @@ func TestWorldAttackPosition(t *testing.T) {
 			for _, s := range tt.steps {
 				w.Apply(s.ev, at(s.at))
 			}
-			m := w.motionOf(tt.id)
+			m := w.MotionOf(tt.id)
 			now := at(tt.check)
 			if got := m.at(now); got != tt.want {
 				t.Errorf("position %+v, want %+v", got, tt.want)

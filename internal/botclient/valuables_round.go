@@ -60,7 +60,7 @@ func (b *Brain) roundReady(now time.Time) bool {
 		return false
 	}
 	pos := b.world.Self.Position(now)
-	region := b.cfg.Travel.restartRegion(pos.X, pos.Y)
+	region := b.cfg.Travel.RestartRegion(pos.X, pos.Y)
 	return region >= 0 && b.cfg.Ads.Free(region, now)
 }
 
@@ -333,7 +333,7 @@ func (b *Brain) countRound() {
 			continue
 		}
 		e.rounds++
-		e.ask = p.lowered(e.ask, m.valueScore(p, k.template, int(k.enchant)).ref, b.valuableFloor(k))
+		e.ask = p.Lowered(e.ask, m.ValueScore(p, k.template, int(k.enchant)).ref, b.valuableFloor(k))
 	}
 }
 

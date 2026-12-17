@@ -14,7 +14,7 @@ import (
 func cleanFoe(t *testing.T, b *Brain, class int32, p Point) {
 	t.Helper()
 	b.handleOne(t, CharInfo{ObjectID: pcID, Name: foeName, ClassID: class, Pos: p, RunSpeed: 124, CollisionRadius: 9}, t0)
-	b.world.object(pcID).move = StopAt(p)
+	b.world.Object(pcID).move = StopAt(p)
 }
 
 // pkVictimFight makes clean pcID the PK victim of b, which attacks it: in
@@ -96,7 +96,7 @@ func TestPvPPKCap(t *testing.T) {
 		// The victim gone, another clean player is no PK within the hour.
 		b.handleOne(t, DeleteObject{ObjectID: pcID}, later)
 		b.handleOne(t, CharInfo{ObjectID: pcID + 1, Name: "Bran", ClassID: 10, Pos: Point{X: 300}, RunSpeed: 124, CollisionRadius: 9}, later)
-		b.world.object(pcID + 1).move = StopAt(Point{X: 300})
+		b.world.Object(pcID + 1).move = StopAt(Point{X: 300})
 		b.world.Self.InCombat, b.world.Target = false, 0
 		if fightsWith(b, "hunt", pcID+1, later.Add(30*time.Minute)) {
 			t.Fatal("a second PK within the hour of the first")
@@ -112,7 +112,7 @@ func TestPvPPKCap(t *testing.T) {
 		if a.kind != ActCast || a.skill != skillPowerSmash || string(a.payload) != string(botwire.EncodeRequestMagicSkillUse(skillPowerSmash, true)) {
 			t.Fatalf("decision %v skill %d, want the ctrl-held Power Smash", a.kind, a.skill)
 		}
-		b.world.holdSkill(skillPowerSmash, at(time.Minute))
+		b.world.HoldSkill(skillPowerSmash, at(time.Minute))
 		_, a = b.decide(at(time.Second))
 		if a.kind != ActAttack || a.object != pcID {
 			t.Fatalf("decision %v skill %d, want the AttackRequest (Stun Attack is isDebuff)", a.kind, a.skill)
@@ -141,7 +141,7 @@ func TestPvPPKCap(t *testing.T) {
 				return
 			case a.kind == ActCast:
 				// A self step first: it lands, then the attack.
-				b.world.holdSkill(a.skill, at(time.Minute))
+				b.world.HoldSkill(a.skill, at(time.Minute))
 			default:
 				t.Fatalf("decision %d: %v, want Wind Strike", i, a.kind)
 			}
@@ -162,11 +162,11 @@ func TestPvPPKCap(t *testing.T) {
 		b := pvpRowBrain(t, 1, 36, "BIGBLUNT", lyrWarrior, skillPowerSmash, skillStunAttack)
 		pkVictimFight(t, b, lyrWarrior, Point{X: 90})
 		b.handleOne(t, RelationChanged{ObjectID: pcID, PvPFlag: 2}, t0)
-		if o := b.world.object(pcID); b.blinking(pcID, o, at(time.Second)) {
+		if o := b.world.Object(pcID); b.blinking(pcID, o, at(time.Second)) {
 			t.Fatal("the flag guard holds the PK victim")
 		}
 		b.karma.victim = 0
-		if o := b.world.object(pcID); !b.blinking(pcID, o, at(time.Second)) {
+		if o := b.world.Object(pcID); !b.blinking(pcID, o, at(time.Second)) {
 			t.Fatal("the flag guard lets a blinking non-victim through")
 		}
 	})

@@ -225,8 +225,8 @@ func TestLedgerRun(t *testing.T) {
 	if first == nil || !first.Built.Equal(t0) || len(first.Items) != 0 {
 		t.Fatalf("first ledger %+v, want an empty one built at %v", first, t0)
 	}
-	r.setDemand(1, []DemandPiece{shots(1).DemandPiece})
-	r.setDemand(2, []DemandPiece{shots(2).DemandPiece})
+	r.SetDemand(1, []DemandPiece{shots(1).DemandPiece})
+	r.SetDemand(2, []DemandPiece{shots(2).DemandPiece})
 	clk.Advance(demandGap - time.Second)
 	if r.Ledger() != first {
 		t.Fatal("rebuilt on a board change before demandGap")
@@ -255,13 +255,13 @@ func TestLedgerRun(t *testing.T) {
 // never a brain's view nor its version, and go with the bot.
 func TestLedgerBoard(t *testing.T) {
 	r := NewStoreRegistry(nil, nil, 5, 150)
-	r.setDemand(1, []DemandPiece{shots(1).DemandPiece})
-	v0, _ := r.snapshot(0, t0)
-	r.setNextGrade(1, []GradePiece{{item: ldSetLegs, most: 20000, pays: 100}})
-	r.setProjects(2, []WantPiece{{item: ldMatB, units: 4, price: 70}})
-	r.setStock(3, []StockCount{{item: ldMatA, count: 5}})
-	r.setStock(4, []StockCount{{item: ldMatA, count: 2}, {item: ldMatB, count: 1}})
-	if v, ok := r.snapshot(v0.version, t0); ok {
+	r.SetDemand(1, []DemandPiece{shots(1).DemandPiece})
+	v0, _ := r.Snapshot(0, t0)
+	r.SetNextGrade(1, []GradePiece{{item: ldSetLegs, most: 20000, pays: 100}})
+	r.SetProjects(2, []WantPiece{{item: ldMatB, units: 4, price: 70}})
+	r.SetStock(3, []StockCount{{item: ldMatA, count: 5}})
+	r.SetStock(4, []StockCount{{item: ldMatA, count: 2}, {item: ldMatB, count: 1}})
+	if v, ok := r.Snapshot(v0.version, t0); ok {
 		t.Fatalf("ledger-only pieces moved the version to %d", v.version)
 	}
 	in := r.ledgerInput(t0)
@@ -274,7 +274,7 @@ func TestLedgerBoard(t *testing.T) {
 		t.Errorf("ledger input grade %+v projects %+v stock %v", in.grade, in.projects, in.stock)
 	}
 	for _, bot := range []int32{1, 2, 3, 4} {
-		r.leave(bot)
+		r.Leave(bot)
 	}
 	if in := r.ledgerInput(t0); in.grade != nil || in.projects != nil || len(in.stock) != 0 {
 		t.Errorf("after leave: grade %+v projects %+v stock %v", in.grade, in.projects, in.stock)

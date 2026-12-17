@@ -45,8 +45,8 @@ func newHandoverPairListing(t *testing.T, craft []MarketCraftRow) hoPair {
 	m.craftItems = indexCraftItems(m.recipes)
 	ws.world.Skills[skillCreateItem] = KnownSkill{ID: skillCreateItem, Level: 3}
 	ws.store.step, ws.store.kind, ws.world.Self.StoreType = storeOpen, storeManufacture, storeTypeManufacture
-	claim, ok := r.claim(Point{}, true)
-	if !ok || !r.publish(claim, MarketListing{
+	claim, ok := r.Claim(Point{}, true)
+	if !ok || !r.Publish(claim, MarketListing{
 		kind: storeManufacture, owner: selfID, createItem: 3, maxMP: 300,
 		craft: craft,
 	}, t0) {
@@ -80,7 +80,7 @@ func hoDeliver(t *testing.T, b *Brain, now time.Time, evs ...Event) {
 // handoverState is the state of the board's only hand-over at now, false
 // for none.
 func (p hoPair) state(now time.Time) (handoverState, bool) {
-	v, _ := p.r.snapshot(0, now)
+	v, _ := p.r.Snapshot(0, now)
 	if len(v.handovers) != 1 {
 		return 0, false
 	}
@@ -228,8 +228,8 @@ func runHandoverFlow(t *testing.T, crafterFirst bool) {
 
 	// The workshop lists the chain: the customer plans its project there
 	// and the product of its order completes the project.
-	claim, _ := p.r.claim(Point{X: 200}, true)
-	p.r.publish(claim, MarketListing{
+	claim, _ := p.r.Claim(Point{X: 200}, true)
+	p.r.Publish(claim, MarketListing{
 		kind: storeManufacture, owner: selfID, createItem: 3, maxMP: 300,
 		craft: []MarketCraftRow{{recipe: projRecipe, product: projProduct, fee: 100}, {recipe: projMidRecipe, product: projMid, fee: 100}},
 	}, now)

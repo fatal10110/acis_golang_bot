@@ -21,7 +21,7 @@ func fareLeader(t *testing.T, adena int32, purse int64) *Brain {
 	b := newPartyTripLeader(t, mate(abelID, 20))
 	b.world.Self.Name = "Lead"
 	b.cfg.PartyClaims = NewPartyClaims()
-	b.cfg.PartyClaims.carry("Abel", true, purse)
+	b.cfg.PartyClaims.Carry("Abel", true, purse)
 	b.world.Inventory.Items = map[int32]Item{1: {ObjectID: 1, TemplateID: adenaID, Count: adena}}
 	handleAt(t, b, t0, CharInfo{ObjectID: abelID, Name: "Abel", Pos: Point{X: 50}, RunSpeed: 100, WalkSpeed: 50})
 	b.ruleSpot(at(time.Second))
@@ -56,13 +56,13 @@ func TestPartyFareLeaderGives(t *testing.T) {
 		},
 	})
 	handleAt(t, b, at(7*time.Second), TradePressOwnOk{}, TradePressOtherOk{}, SendTradeDone{Success: true})
-	if d, ok := b.cfg.PartyClaims.fare("Abel"); !ok || !d.paid || b.give.name != "" {
+	if d, ok := b.cfg.PartyClaims.Fare("Abel"); !ok || !d.paid || b.give.name != "" {
 		t.Fatalf("debt %+v %v give %+v: want it paid, the giver free", d, ok, b.give)
 	}
 	// Abel's brain publishes its purse (purseTick).
-	b.cfg.PartyClaims.setPurse("Abel", 1000)
+	b.cfg.PartyClaims.SetPurse("Abel", 1000)
 	runTrainerSteps(t, b, []trainerStep{{name: "fee held: to the gatekeeper", at: 8 * time.Second, wantRule: "travel", wantKind: ActMove}})
-	if _, ok := b.cfg.PartyClaims.fare("Abel"); ok || !b.trip.fareAt.IsZero() {
+	if _, ok := b.cfg.PartyClaims.Fare("Abel"); ok || !b.trip.fareAt.IsZero() {
 		t.Fatalf("debt kept or call open %v: want them gone", b.trip.fareAt)
 	}
 }
@@ -104,7 +104,7 @@ func TestPartyFareFallback(t *testing.T) {
 			if tt.fallback != !b.trip.v.active() || tt.fallback != b.trip.unpaidUntil.Equal(at(tt.at).Add(fareRetry)) {
 				t.Fatalf("rule %q trip %v unpaid until %v: want fallback %v", rule, b.trip.v.active(), b.trip.unpaidUntil, tt.fallback)
 			}
-			if _, ok := b.cfg.PartyClaims.fare("Abel"); ok {
+			if _, ok := b.cfg.PartyClaims.Fare("Abel"); ok {
 				t.Fatal("debt kept: want none")
 			}
 			if !tt.fallback {
@@ -148,8 +148,8 @@ func TestPartyFareReceiver(t *testing.T) {
 			b.world.Self.Name = "Carried"
 			b.cfg.PartyClaims = NewPartyClaims()
 			b.setCarried(true)
-			b.cfg.PartyClaims.callFare("Carried", fareDebt{leader: "Leader", receiver: selfID, amount: 800, price: 1000})
-			if !b.cfg.PartyClaims.takeFare("Carried", "Leader", tt.giver) {
+			b.cfg.PartyClaims.CallFare("Carried", fareDebt{leader: "Leader", receiver: selfID, amount: 800, price: 1000})
+			if !b.cfg.PartyClaims.TakeFare("Carried", "Leader", tt.giver) {
 				t.Fatal("takeFare = false")
 			}
 			handleAt(t, b, at(time.Second), SendTradeRequest{SenderID: slotLeaderID})
@@ -203,7 +203,7 @@ func TestPartyFareFarWalk(t *testing.T) {
 				b.setPartySlot(lead("Abel"))
 				feed(t, b, 0, leadWindow(mate(abelID, 3)))
 				b.cfg.PartyClaims = NewPartyClaims()
-				b.cfg.PartyClaims.carry("Abel", true, 0)
+				b.cfg.PartyClaims.Carry("Abel", true, 0)
 			}
 			b.ruleSpot(at(time.Second))
 			if b.spot.held != tt.claim || tt.claim && b.spot.idx != 0 {

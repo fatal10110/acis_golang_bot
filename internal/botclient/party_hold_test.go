@@ -36,13 +36,13 @@ func TestPartyJoinReleasesSpot(t *testing.T) {
 			b, _, _ := clearBrain(t, tt.slot, tt.before, Persona{JoinParty: acceptParty})
 			r := b.cfg.Spots
 			if tt.beside {
-				i, ok := r.farmBesideN([]int{0}, 1)
+				i, ok := r.FarmBesideN([]int{0}, 1)
 				if !ok {
 					t.Fatal("no room beside wolves")
 				}
 				b.spot.idx, b.spot.beside = i, true
 			} else {
-				i, ok := r.claim([]int{0})
+				i, ok := r.Claim([]int{0})
 				if !ok {
 					t.Fatal("wolves not claimed")
 				}
@@ -175,7 +175,7 @@ func TestPartyMemberLeaderLost(t *testing.T) {
 			t.Fatal("at JoinWait: still held by rule leader")
 		}
 		b.publishStatus(gone.Add(join), true)
-		if st := l.board.load(); l.party != (Command{}) || st.Party != "" || st.PartyLeft != partyLeftTimeout {
+		if st := l.board.Load(); l.party != (Command{}) || st.Party != "" || st.PartyLeft != partyLeftTimeout {
 			t.Fatalf("slot %q status party %q left %q, want cleared by timeout", l.party, st.Party, st.PartyLeft)
 		}
 		if b.lead != (leaderWatch{}) {
@@ -202,7 +202,7 @@ func TestPartyMemberLeaderLost(t *testing.T) {
 			held(t, b, out, now)
 			c.do(t, b, now)
 			b.publishStatus(now, true)
-			if st := l.board.load(); l.party != (Command{}) || st.PartyLeft != c.left {
+			if st := l.board.Load(); l.party != (Command{}) || st.PartyLeft != c.left {
 				t.Fatalf("slot %q left %q, want cleared, left %q", l.party, st.PartyLeft, c.left)
 			}
 			if b.lead != (leaderWatch{}) {

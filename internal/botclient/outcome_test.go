@@ -197,9 +197,9 @@ func TestOutcomeStayKinds(t *testing.T) {
 		{
 			"beside a full spot",
 			func(b *Brain) {
-				b.cfg.Spots.releaseN(0, 1)
+				b.cfg.Spots.ReleaseN(0, 1)
 				b.spot.held = false
-				if _, ok := b.cfg.Spots.farmBesideN([]int{0}, 1); !ok {
+				if _, ok := b.cfg.Spots.FarmBesideN([]int{0}, 1); !ok {
 					panic("no beside")
 				}
 				b.spot.beside = true

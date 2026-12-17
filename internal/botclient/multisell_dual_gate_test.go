@@ -94,7 +94,7 @@ func TestDualAdenaGate(t *testing.T) {
 			if !b.exchange.shunned.held(dualSmith, end) || !b.exchange.restUntil.Equal(end.Add(exchangeRest)) {
 				t.Fatalf("blacksmith shunned %v, rest until %v, want both", b.exchange.shunned.held(dualSmith, end), b.exchange.restUntil)
 			}
-			if b.exchange.refused[b.cfg.Travel.multisellSources(dualSword)[0]] {
+			if b.exchange.refused[b.cfg.Travel.MultisellSources(dualSword)[0]] {
 				t.Fatal("the row refused for good over its adena")
 			}
 		})

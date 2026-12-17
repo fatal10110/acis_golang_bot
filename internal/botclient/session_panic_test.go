@@ -339,14 +339,14 @@ func TestPanicReleasesHolds(t *testing.T) {
 		}},
 		{"store", func(t *testing.T) (*Brain, func() bool) {
 			b := newStoreBrain(t, 1000)
-			id, _ := b.cfg.Stores.claim(Point{}, false)
+			id, _ := b.cfg.Stores.Claim(Point{}, false)
 			b.store.claim, b.store.claimed, b.store.step = id, true, storeOpen
 			return b, func() bool { return b.cfg.Stores.Open() != 0 }
 		}},
 		{"party claim", func(t *testing.T) (*Brain, func() bool) {
 			claims := NewPartyClaims()
 			b, _ := newClaimBrain(t, claimBot0, claims)
-			if !claims.claim("Leader", claimBot0, t0) {
+			if !claims.Claim("Leader", claimBot0, t0) {
 				t.Fatal("claim refused on an empty table")
 			}
 			return b, func() bool { return claims.Held() != 0 }

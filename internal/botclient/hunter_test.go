@@ -21,7 +21,7 @@ func TestHunterRuleRows(t *testing.T) {
 	var rows, others []string
 	for _, r := range playRules {
 		switch {
-		case p.has(r.feature):
+		case p.Has(r.feature):
 			rows = append(rows, r.name)
 		case r.always:
 			others = append(others, r.name)

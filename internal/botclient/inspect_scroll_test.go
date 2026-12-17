@@ -65,7 +65,7 @@ func TestWorkshopInspectScrolls(t *testing.T) {
 	if len(got) != 2 || len(got[wsSword]) != 2 || got[wsSword][0].NPC != 1 || got[wsHelm] != nil {
 		t.Fatalf("targets' sources %+v, want the sword's two and none for the helm", got)
 	}
-	c := w.clone()
+	c := w.Clone()
 	for i := range c.Targets {
 		if c.Targets[i].Product == wsSword {
 			c.Targets[i].Sources[0].NPC = 99

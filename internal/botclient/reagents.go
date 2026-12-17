@@ -46,10 +46,10 @@ func indexReagents(skills map[datapack.SkillRef]datapack.Skill) map[int32]map[in
 	return out
 }
 
-// reagentOf is the reagent of skill at level (indexReagents), an
+// ReagentOf is the reagent of skill at level (indexReagents), an
 // enchanted level's that of the top plain level (the reader skips the
 // enchanted levels); the zero value for none or with no travel map.
-func (m *TravelMap) reagentOf(skill, level int32) reagent {
+func (m *TravelMap) ReagentOf(skill, level int32) reagent {
 	if m == nil {
 		return reagent{}
 	}
@@ -73,7 +73,7 @@ func (b *Brain) reagentOf(skill int32) reagent {
 	if !ok {
 		return reagent{}
 	}
-	return b.cfg.Travel.reagentOf(skill, s.Level)
+	return b.cfg.Travel.ReagentOf(skill, s.Level)
 }
 
 // affords reports whether the bot carries the reagent a cast of skill

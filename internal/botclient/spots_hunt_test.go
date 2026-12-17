@@ -111,7 +111,7 @@ func TestHuntClaim(t *testing.T) {
 		}, want: 0},
 		{name: "the drop spot full: the nearer", npcs: scroll, edit: func(b *Brain) {
 			for {
-				if _, ok := b.cfg.Spots.claimN([]int{1}, 1); !ok {
+				if _, ok := b.cfg.Spots.ClaimN([]int{1}, 1); !ok {
 					break
 				}
 			}

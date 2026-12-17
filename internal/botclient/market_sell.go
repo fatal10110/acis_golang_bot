@@ -49,7 +49,7 @@ func (b *Brain) startSale(now time.Time) bool {
 	if len(stores) == 0 && len(walks) == 0 {
 		return false
 	}
-	listed := b.readBoard(now).buyRows()
+	listed := b.readBoard(now).BuyRows()
 	peek := p.Market.PeekGap > 0 && !now.Before(k.nextPeek)
 	from := b.world.Self.Position(now)
 	var junk map[int32]Item
@@ -106,7 +106,7 @@ func (b *Brain) startSale(now time.Time) bool {
 // without a board (Config.Market).
 func (b *Brain) readBoard(now time.Time) *MarketView {
 	if r := b.cfg.Market; r != nil {
-		if v, ok := r.snapshot(b.board.version, now); ok {
+		if v, ok := r.Snapshot(b.board.version, now); ok {
 			b.board = v
 			b.boardListings(now)
 		}
@@ -114,8 +114,8 @@ func (b *Brain) readBoard(now time.Time) *MarketView {
 	return &b.board
 }
 
-// buyRows are the rows of the buy store listings of v, by owner.
-func (v *MarketView) buyRows() map[int32][]MarketBuyRow {
+// BuyRows are the rows of the buy store listings of v, by owner.
+func (v *MarketView) BuyRows() map[int32][]MarketBuyRow {
 	var out map[int32][]MarketBuyRow
 	for _, l := range v.listings {
 		if l.kind != storeBuy {

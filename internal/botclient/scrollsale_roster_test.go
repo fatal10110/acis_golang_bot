@@ -13,24 +13,24 @@ import (
 func TestMarketRoster(t *testing.T) {
 	r := NewStoreRegistry([]Point{{}}, nil, 5, 150)
 	e := RosterEntry{town: 0, createItem: 3, book: []int32{wsSwordRcp}}
-	r.setRoster(selfID, &e)
+	r.SetRoster(selfID, &e)
 	v0 := r.boardVersion(t0)
-	v, _ := r.snapshot(0, t0)
+	v, _ := r.Snapshot(0, t0)
 	want := []RosterEntry{{owner: selfID, town: 0, createItem: 3, book: []int32{wsSwordRcp}}}
 	if len(v.roster) != 1 || !v.roster[0].same(&want[0]) {
 		t.Fatalf("roster %+v, want %+v", v.roster, want)
 	}
-	if r.setRoster(selfID, &e); r.boardVersion(t0) != v0 {
+	if r.SetRoster(selfID, &e); r.boardVersion(t0) != v0 {
 		t.Fatal("an unchanged entry moved the version")
 	}
 	e.createItem = 4
-	if r.setRoster(selfID, &e); r.boardVersion(t0) == v0 {
+	if r.SetRoster(selfID, &e); r.boardVersion(t0) == v0 {
 		t.Fatal("a changed entry kept the version")
 	}
-	r.setRoster(hoStranger, &e)
-	r.setRoster(hoStranger, nil)
-	r.leave(selfID)
-	if v, _ := r.snapshot(0, t0); len(v.roster) != 0 {
+	r.SetRoster(hoStranger, &e)
+	r.SetRoster(hoStranger, nil)
+	r.Leave(selfID)
+	if v, _ := r.Snapshot(0, t0); len(v.roster) != 0 {
 		t.Fatalf("roster %+v after the withdrawal and the leave, want none", v.roster)
 	}
 }
@@ -65,13 +65,13 @@ func TestScrollSaleRosterPost(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			r := NewStoreRegistry([]Point{{}, {X: 100000}}, nil, 5, 150)
 			if tt.roster != nil {
-				r.setRoster(selfID, tt.roster)
+				r.SetRoster(selfID, tt.roster)
 			}
 			if tt.listing != nil {
-				claim, ok := r.claim(Point{}, true)
+				claim, ok := r.Claim(Point{}, true)
 				l := *tt.listing
 				l.kind, l.owner = storeManufacture, selfID
-				if !ok || !r.publish(claim, l, t0) {
+				if !ok || !r.Publish(claim, l, t0) {
 					t.Fatal("workshop listing not published")
 				}
 			}
@@ -192,13 +192,13 @@ func TestWorkshopRosterPublish(t *testing.T) {
 			r := NewStoreRegistry([]Point{town}, nil, 5, 150)
 			ws := newRosterWorkshop(t, r)
 			ws.workshopRotate(t0)
-			if v, _ := r.snapshot(0, t0); !ws.ws.rostered || len(v.roster) != 1 {
+			if v, _ := r.Snapshot(0, t0); !ws.ws.rostered || len(v.roster) != 1 {
 				t.Fatalf("roster %+v (%v), board %+v: want the entry posted", ws.ws.roster, ws.ws.rostered, v.roster)
 			}
 			tt.setup(ws)
 			now := at(time.Second)
 			ws.workshopRotate(now)
-			v, _ := r.snapshot(0, now)
+			v, _ := r.Snapshot(0, now)
 			if tt.gone {
 				if ws.ws.rostered || len(v.roster) != 0 {
 					t.Fatalf("roster %+v (%v), board %+v: want the entry withdrawn", ws.ws.roster, ws.ws.rostered, v.roster)
@@ -241,7 +241,7 @@ func TestScrollSaleCallsNot(t *testing.T) {
 				tt.setup(ws)
 			}
 			now := at(time.Second)
-			r.postHandoverFor(hoCustomer, artisanRecipe, tt.town, []int32{selfID}, tt.price, SaleRosterTTL, now)
+			r.PostHandoverFor(hoCustomer, artisanRecipe, tt.town, []int32{selfID}, tt.price, SaleRosterTTL, now)
 			ws.workshopRotate(now)
 			if tt.cut {
 				if !ws.ws.until.Equal(now) || !ws.huntOver(now) {

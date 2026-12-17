@@ -50,7 +50,7 @@ func TestWalkerHoldsThroughServerRoute(t *testing.T) {
 			for i, leg := range legs[1:] {
 				// The walker's old click time: the leg's modeled end plus a
 				// tick, before the next leg arrives.
-				now = b.world.Self.arrival().Add(positionTick)
+				now = b.world.Self.Arrival().Add(positionTick)
 				if a, _ := walkStep(t, b, dest, now); a.kind != ActHold {
 					t.Fatalf("leg %d at its end plus a tick: %v, want a hold", i+1, a.kind)
 				}
@@ -60,7 +60,7 @@ func TestWalkerHoldsThroughServerRoute(t *testing.T) {
 			if b.walk.desync != 1 {
 				t.Errorf("desync %d after the route, want 1: a continuation leg is no answer", b.walk.desync)
 			}
-			due := b.world.Self.arrival().Add(positionTick + b.world.Self.lag())
+			due := b.world.Self.Arrival().Add(positionTick + b.world.Self.Lag())
 			if got := b.decisionAt(); got != due {
 				t.Fatalf("decision at %v, want the hold's end %v", got.Sub(t0), due.Sub(t0))
 			}

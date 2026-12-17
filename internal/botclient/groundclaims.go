@@ -35,11 +35,11 @@ func NewGroundClaims() *GroundClaims {
 	return &GroundClaims{claims: make(map[int32]groundClaim)}
 }
 
-// claim gives ground item id to bot until lootClaimFor after now, renewing
+// Claim gives ground item id to bot until lootClaimFor after now, renewing
 // a claim bot holds, and reports whether bot holds it: false while another
 // bot's claim on it runs. Lapsed claims are dropped here, which bounds the
 // table by the items the bots are after. A nil table gives every claim.
-func (c *GroundClaims) claim(id, bot int32, now time.Time) bool {
+func (c *GroundClaims) Claim(id, bot int32, now time.Time) bool {
 	if c == nil {
 		return true
 	}
@@ -53,9 +53,9 @@ func (c *GroundClaims) claim(id, bot int32, now time.Time) bool {
 	return true
 }
 
-// heldByOther reports whether another bot's claim on item id runs at now,
+// HeldByOther reports whether another bot's claim on item id runs at now,
 // which would refuse bot the claim. A nil table holds none.
-func (c *GroundClaims) heldByOther(id, bot int32, now time.Time) bool {
+func (c *GroundClaims) HeldByOther(id, bot int32, now time.Time) bool {
 	if c == nil {
 		return false
 	}
@@ -65,8 +65,8 @@ func (c *GroundClaims) heldByOther(id, bot int32, now time.Time) bool {
 	return ok && g.bot != bot && now.Before(g.until)
 }
 
-// release gives back bot's claim on item id, if it holds one.
-func (c *GroundClaims) release(id, bot int32) {
+// Release gives back bot's claim on item id, if it holds one.
+func (c *GroundClaims) Release(id, bot int32) {
 	if c == nil || id == 0 {
 		return
 	}
@@ -77,8 +77,8 @@ func (c *GroundClaims) release(id, bot int32) {
 	}
 }
 
-// drop ends every claim on item id: it left the ground.
-func (c *GroundClaims) drop(id int32) {
+// Drop ends every claim on item id: it left the ground.
+func (c *GroundClaims) Drop(id int32) {
 	if c == nil {
 		return
 	}
@@ -118,9 +118,9 @@ type orderLease struct {
 	until time.Time
 }
 
-// keepOrder marks bot its demand party's receiver of items until
+// KeepOrder marks bot its demand party's receiver of items until
 // lootClaimFor after now.
-func (c *GroundClaims) keepOrder(bot int32, items []int32, now time.Time) {
+func (c *GroundClaims) KeepOrder(bot int32, items []int32, now time.Time) {
 	if c == nil {
 		return
 	}
@@ -138,9 +138,9 @@ func (c *GroundClaims) keepOrder(bot int32, items []int32, now time.Time) {
 	c.k.orders[bot] = l
 }
 
-// orderItems are the items bot receives for its demand party at now, nil
+// OrderItems are the items bot receives for its demand party at now, nil
 // for none.
-func (c *GroundClaims) orderItems(bot int32, now time.Time) []int32 {
+func (c *GroundClaims) OrderItems(bot int32, now time.Time) []int32 {
 	if c == nil {
 		return nil
 	}
@@ -153,8 +153,8 @@ func (c *GroundClaims) orderItems(bot int32, now time.Time) []int32 {
 	return l.items
 }
 
-// keep marks bot a keeper until lootClaimFor after now.
-func (c *GroundClaims) keep(bot int32, now time.Time) {
+// Keep marks bot a keeper until lootClaimFor after now.
+func (c *GroundClaims) Keep(bot int32, now time.Time) {
 	if c == nil {
 		return
 	}
@@ -167,8 +167,8 @@ func (c *GroundClaims) keep(bot int32, now time.Time) {
 	c.k.keepers[bot] = now.Add(lootClaimFor)
 }
 
-// unkeep ends bot's keeper lease.
-func (c *GroundClaims) unkeep(bot int32) {
+// Unkeep ends bot's keeper lease.
+func (c *GroundClaims) Unkeep(bot int32) {
 	if c == nil {
 		return
 	}
@@ -177,8 +177,8 @@ func (c *GroundClaims) unkeep(bot int32) {
 	delete(c.k.keepers, bot)
 }
 
-// keeper reports whether bot is a keeper at now.
-func (c *GroundClaims) keeper(bot int32, now time.Time) bool {
+// Keeper reports whether bot is a keeper at now.
+func (c *GroundClaims) Keeper(bot int32, now time.Time) bool {
 	if c == nil {
 		return false
 	}
@@ -188,9 +188,9 @@ func (c *GroundClaims) keeper(bot int32, now time.Time) bool {
 	return ok && now.Before(until)
 }
 
-// leave marks item id given up by its keeper until lootClaimFor after now:
+// Leave marks item id given up by its keeper until lootClaimFor after now:
 // the members pick it up.
-func (c *GroundClaims) leave(id int32, now time.Time) {
+func (c *GroundClaims) Leave(id int32, now time.Time) {
 	if c == nil {
 		return
 	}
@@ -203,8 +203,8 @@ func (c *GroundClaims) leave(id int32, now time.Time) {
 	c.k.left[id] = now.Add(lootClaimFor)
 }
 
-// left reports whether a keeper gave item id up at now.
-func (c *GroundClaims) left(id int32, now time.Time) bool {
+// Left reports whether a keeper gave item id up at now.
+func (c *GroundClaims) Left(id int32, now time.Time) bool {
 	if c == nil {
 		return false
 	}
@@ -214,8 +214,8 @@ func (c *GroundClaims) left(id int32, now time.Time) bool {
 	return ok && now.Before(until)
 }
 
-// give opens bot's hand-over of items to keeper to until until.
-func (c *GroundClaims) give(bot, to int32, items []int32, until time.Time) {
+// Give opens bot's hand-over of items to keeper to until until.
+func (c *GroundClaims) Give(bot, to int32, items []int32, until time.Time) {
 	if c == nil {
 		return
 	}
@@ -227,8 +227,8 @@ func (c *GroundClaims) give(bot, to int32, items []int32, until time.Time) {
 	c.k.gives[bot] = craftGiveClaim{to: to, items: slices.Clone(items), until: until}
 }
 
-// endGive ends bot's hand-over.
-func (c *GroundClaims) endGive(bot int32) {
+// EndGive ends bot's hand-over.
+func (c *GroundClaims) EndGive(bot int32) {
 	if c == nil {
 		return
 	}
@@ -237,8 +237,8 @@ func (c *GroundClaims) endGive(bot int32) {
 	delete(c.k.gives, bot)
 }
 
-// giving is the keeper bot hands its crafting items to at now, 0 for none.
-func (c *GroundClaims) giving(bot int32, now time.Time) int32 {
+// Giving is the keeper bot hands its crafting items to at now, 0 for none.
+func (c *GroundClaims) Giving(bot int32, now time.Time) int32 {
 	if c == nil {
 		return 0
 	}
@@ -251,9 +251,9 @@ func (c *GroundClaims) giving(bot int32, now time.Time) int32 {
 	return g.to
 }
 
-// givingItems are the items bot's open hand-over hands at now, nil for
+// GivingItems are the items bot's open hand-over hands at now, nil for
 // none.
-func (c *GroundClaims) givingItems(bot int32, now time.Time) []int32 {
+func (c *GroundClaims) GivingItems(bot int32, now time.Time) []int32 {
 	if c == nil {
 		return nil
 	}

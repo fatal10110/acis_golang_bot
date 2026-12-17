@@ -364,7 +364,7 @@ func (b *Brain) ruleTrain(now time.Time) (Action, bool) {
 			return b.trainerLeg(now)
 		}
 	}
-	o := b.world.object(t.npc)
+	o := b.world.Object(t.npc)
 	if o == nil || o.Dead {
 		// Out of sight: the visit starts over in this decision, by the walk
 		// to a spawn when no other trainer is in sight, so the errand runs

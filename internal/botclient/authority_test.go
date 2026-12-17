@@ -102,7 +102,7 @@ func TestAuthorityAskAtOnce(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			a := NewAuthority(tt.cfg)
-			v, done := a.ask(cmd, t0, make(chan Verdict, 1))
+			v, done := a.Ask(cmd, t0, make(chan Verdict, 1))
 			if !done || v.ok != tt.wantOK || v.Tell != cmd {
 				t.Fatalf("ask = %+v, %v; want ok %v at once", v, done, tt.wantOK)
 			}
@@ -145,7 +145,7 @@ func TestAuthorityDatabase(t *testing.T) {
 		a := NewAuthority(AuthorityConfig{Lookup: db, Clock: newFakeClock(t0)})
 		reply := make(chan Verdict, 1)
 		tl := Tell{sender: tt.id, name: "x", cmd: command{kind: cmdStay}}
-		if _, done := a.ask(tl, t0, reply); done {
+		if _, done := a.Ask(tl, t0, reply); done {
 			t.Fatalf("id %d: answered at once, want a database check", tt.id)
 		}
 		if v := answer(t, a, reply); v.ok != tt.wantOK || v.Tell != tl {
@@ -154,7 +154,7 @@ func TestAuthorityDatabase(t *testing.T) {
 		if got := a.knows(tt.id, t0); got != tt.wantOK {
 			t.Errorf("id %d: knows = %v, want %v", tt.id, got, tt.wantOK)
 		}
-		_, done := a.ask(tl, at(time.Second), reply)
+		_, done := a.Ask(tl, at(time.Second), reply)
 		if done != tt.wantCached {
 			t.Errorf("id %d: second ask at once = %v, want %v", tt.id, done, tt.wantCached)
 		}
@@ -169,20 +169,20 @@ func TestAuthorityNegativeCache(t *testing.T) {
 	a := NewAuthority(AuthorityConfig{Lookup: db, Clock: clock})
 	reply := make(chan Verdict, 1)
 	tl := Tell{sender: pcID, name: "other", cmd: command{kind: cmdFollow}}
-	if _, done := a.ask(tl, t0, reply); done {
+	if _, done := a.Ask(tl, t0, reply); done {
 		t.Fatal("first command answered at once")
 	}
 	answer(t, a, reply)
 	for i := range 50 {
 		now := at(time.Duration(i) * time.Second)
-		if v, done := a.ask(tl, now, reply); !done || v.ok {
+		if v, done := a.Ask(tl, now, reply); !done || v.ok {
 			t.Fatalf("command %d at %v: %+v, %v; want refused at once", i, now.Sub(t0), v, done)
 		}
 	}
 	if got := db.count(pcID); got != 1 {
 		t.Fatalf("%d queries, want 1", got)
 	}
-	if _, done := a.ask(tl, at(deniedFor), reply); done {
+	if _, done := a.Ask(tl, at(deniedFor), reply); done {
 		t.Fatal("command after the negative cache expired answered at once")
 	}
 	clock.Advance(deniedFor)
@@ -215,7 +215,7 @@ func TestAuthorityTokenBucket(t *testing.T) {
 		{3 * authRefill, true},
 	}
 	for i, s := range steps {
-		v, done := a.ask(tl, at(s.at), reply)
+		v, done := a.Ask(tl, at(s.at), reply)
 		if done != s.wantDone || (done && v.ok) {
 			t.Fatalf("step %d at %v: %+v, %v; want at once %v", i, s.at, v, done, s.wantDone)
 		}
@@ -226,11 +226,11 @@ func TestAuthorityQueueFull(t *testing.T) {
 	a := NewAuthority(AuthorityConfig{Lookup: newFakeLevels(nil), Clock: newFakeClock(t0)})
 	reply := make(chan Verdict, 1)
 	for i := range authQueue {
-		if _, done := a.ask(Tell{sender: int32(1000 + i)}, t0, reply); done {
+		if _, done := a.Ask(Tell{sender: int32(1000 + i)}, t0, reply); done {
 			t.Fatalf("check %d answered at once", i)
 		}
 	}
-	if v, done := a.ask(Tell{sender: 5000}, t0, reply); !done || v.ok {
+	if v, done := a.Ask(Tell{sender: 5000}, t0, reply); !done || v.ok {
 		t.Fatalf("past the queue: %+v, %v; want refused at once", v, done)
 	}
 }
@@ -241,7 +241,7 @@ func TestAuthorityVerdictDropped(t *testing.T) {
 	a := NewAuthority(AuthorityConfig{Lookup: newFakeLevels(map[int32]levelRow{gmID: {level: 7}}), Clock: newFakeClock(t0)})
 	reply := make(chan Verdict, 1)
 	reply <- Verdict{}
-	a.ask(Tell{sender: gmID}, t0, reply)
+	a.Ask(Tell{sender: gmID}, t0, reply)
 	a.check(t.Context(), <-a.queue)
 	if len(reply) != 1 {
 		t.Fatalf("%d verdicts queued, want the 1 already there", len(reply))
@@ -259,7 +259,7 @@ func TestAuthorityRun(t *testing.T) {
 	}()
 	reply := make(chan Verdict, 1)
 	tl := Tell{sender: gmID, name: "GM", cmd: command{kind: cmdLeave}}
-	if _, done := a.ask(tl, t0, reply); done {
+	if _, done := a.Ask(tl, t0, reply); done {
 		t.Fatal("answered at once")
 	}
 	if v := <-reply; !v.ok || v.Tell != tl {
@@ -309,7 +309,7 @@ func TestAuthorityHooks(t *testing.T) {
 			w := newTestWorld(t)
 			a := NewAuthority(tt.cfg)
 			if tt.whisper {
-				a.ask(Tell{sender: farGM, name: "Far"}, t0, nil)
+				a.Ask(Tell{sender: farGM, name: "Far"}, t0, nil)
 			}
 			p := a.Hooks(Persona{JoinParty: tt.join})
 			if got := p.JoinParty(w, tt.requester, at(tt.when)); got != tt.wantJoin {
@@ -332,7 +332,7 @@ func TestAuthorityHooksDatabase(t *testing.T) {
 		t.Fatal("unchecked GM known")
 	}
 	reply := make(chan Verdict, 1)
-	a.ask(Tell{sender: gmID, name: "GM"}, t0, reply)
+	a.Ask(Tell{sender: gmID, name: "GM"}, t0, reply)
 	answer(t, a, reply)
 	if !p.JoinParty(w, "GM", t0) || !p.Trade.Exempt(w, gmID) || !p.Trade.Exempt(w, ownExempt) {
 		t.Fatal("checked GM or the persona's own exempt not known")

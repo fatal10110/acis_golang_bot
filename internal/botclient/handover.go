@@ -108,7 +108,7 @@ func (b *Brain) boardTown(now time.Time) (int, bool) {
 		return 0, false
 	}
 	at := b.world.Self.Position(now)
-	if town, ok := r.town(at); ok {
+	if town, ok := r.Town(at); ok {
 		return town, true
 	}
 	t := b.nearestTown(at)
@@ -119,7 +119,7 @@ func (b *Brain) boardTown(now time.Time) (int, bool) {
 	if id := townAt(zones, *t); id == 0 || !inTown(zones, id, at) {
 		return 0, false
 	}
-	return r.town(*t)
+	return r.Town(*t)
 }
 
 // handoverTarget is the board workshops of town, by owner, that could
@@ -297,7 +297,7 @@ func (b *Brain) postProjectHandover(now time.Time) bool {
 		return false
 	}
 	recipe := b.cfg.projects.open.Recipe
-	h.post, h.id, h.sent, h.failed, h.handed = false, b.cfg.Market.postHandover(b.world.Self.ObjectID, recipe, town, crafters, 0, now), time.Time{}, false, 0
+	h.post, h.id, h.sent, h.failed, h.handed = false, b.cfg.Market.PostHandover(b.world.Self.ObjectID, recipe, town, crafters, 0, now), time.Time{}, false, 0
 	h.sale, h.price = 0, 0
 	b.cfg.log.Info("recipe hand-over posted", "recipe", recipe, "town", town, "crafters", len(crafters))
 	return true
@@ -384,7 +384,7 @@ func (b *Brain) handoverClaim(now time.Time) bool {
 		if e.state != HandoverPosted || e.town != town || e.customer == self || !slices.Contains(e.crafters, self) || !b.takesHandover(e) {
 			continue
 		}
-		if b.cfg.Market.claimHandover(e.id, self, town, now) {
+		if b.cfg.Market.ClaimHandover(e.id, self, town, now) {
 			b.claimed(e)
 			return true
 		}
@@ -469,7 +469,7 @@ func (b *Brain) handoverHolds(now time.Time) bool {
 		return true
 	}
 	if c.readyAt.IsZero() {
-		if !b.cfg.Market.readyHandover(c.claim, b.world.Self.ObjectID, b.world.Self.Position(now), now) {
+		if !b.cfg.Market.ReadyHandover(c.claim, b.world.Self.ObjectID, b.world.Self.Position(now), now) {
 			return false
 		}
 		c.readyAt = now
@@ -611,7 +611,7 @@ func (b *Brain) handoverEvent(ev Event, now time.Time) {
 		self := b.world.Self.ObjectID
 		if crafter {
 			h.traded = true
-			b.cfg.Market.doneHandover(h.claim, self, now)
+			b.cfg.Market.DoneHandover(h.claim, self, now)
 			if h.buys {
 				b.cfg.log.Info("demand: item bought", "id", h.claim, "item", h.scroll, "holder", h.customer, "price", h.pays)
 				b.forgetClaim()
@@ -621,26 +621,26 @@ func (b *Brain) handoverEvent(ev Event, now time.Time) {
 			return
 		}
 		if h.rows != nil {
-			b.cfg.Market.doneHandover(h.id, self, now)
+			b.cfg.Market.DoneHandover(h.id, self, now)
 			b.craftAsideDone(h.rows)
 			b.cfg.log.Info("crafting hand-over handed", "id", h.id, "rows", len(h.rows))
 			b.dropHandover("handed")
 			return
 		}
 		if h.sells {
-			b.cfg.Market.doneHandover(h.id, self, now)
+			b.cfg.Market.DoneHandover(h.id, self, now)
 			b.cfg.log.Info("demand: item sold", "id", h.id, "item", h.sale, "customer", b.world.Trade.PartnerID, "price", h.price)
 			b.dropHandover("sold")
 			return
 		}
 		if h.sale != 0 {
-			b.cfg.Market.doneHandover(h.id, self, now)
+			b.cfg.Market.DoneHandover(h.id, self, now)
 			b.cfg.log.Info("recipe scroll sold", "id", h.id, "scroll", h.sale, "price", h.price)
 			b.dropHandover("sold")
 			return
 		}
 		h.handed = b.cfg.projects.open.Recipe
-		b.cfg.Market.doneHandover(h.id, self, now)
+		b.cfg.Market.DoneHandover(h.id, self, now)
 		b.cfg.log.Info("recipe hand-over scroll handed", "id", h.id, "recipe", h.handed)
 	case SystemMessage:
 		if h.id != 0 && !h.sent.IsZero() && !b.world.Trade.Open() && h.handed == 0 && tradeRequestRefusals[e.ID] {

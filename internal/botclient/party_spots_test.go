@@ -274,32 +274,32 @@ func TestPartyCrowdOwnWeight(t *testing.T) {
 // claimOverN held plus n within the limit, and no count goes below 0.
 func TestSpotRegistryWeighted(t *testing.T) {
 	r := NewSpotRegistry([]datapack.Spot{testSpot("a", 0, 0, 1, 3, 6), testSpot("b", 0, 0, 1, 3, 9)}, 1)
-	if i, ok := r.claimN([]int{0, 1}, 3); !ok || i != 1 || r.Held(1) != 3 {
+	if i, ok := r.ClaimN([]int{0, 1}, 3); !ok || i != 1 || r.Held(1) != 3 {
 		t.Fatalf("claimN 3 = %d, %v held %d: want b, 3 (a's cap is 2)", i, ok, r.Held(1))
 	}
-	if _, ok := r.claimN([]int{1}, 1); ok {
+	if _, ok := r.ClaimN([]int{1}, 1); ok {
 		t.Fatal("claimN past b's cap")
 	}
-	if i, ok := r.claimOverN([]int{0, 1}, 7); ok {
+	if i, ok := r.ClaimOverN([]int{0, 1}, 7); ok {
 		t.Fatalf("claimOverN 7 = %d: want none (a's limit is 6, b's 9 with 3 held)", i)
 	}
-	if i, ok := r.claimOverN([]int{1}, 5); !ok || i != 1 || r.Held(1) != 8 {
+	if i, ok := r.ClaimOverN([]int{1}, 5); !ok || i != 1 || r.Held(1) != 8 {
 		t.Fatalf("claimOverN 5 = %d, %v held %d: want b, 8", i, ok, r.Held(1))
 	}
-	if _, ok := r.claimOverN([]int{1}, 2); ok {
+	if _, ok := r.ClaimOverN([]int{1}, 2); ok {
 		t.Fatal("claimOverN past b's limit")
 	}
-	r.reweigh(1, false, 5, 2)
-	r.releaseN(1, 2)
+	r.Reweigh(1, false, 5, 2)
+	r.ReleaseN(1, 2)
 	if r.Held(1) != 3 {
 		t.Fatalf("held %d after a re-weigh 5 to 2 and a release of 2: want 3", r.Held(1))
 	}
-	r.releaseN(1, 9)
-	if i, ok := r.farmBesideN([]int{0}, 3); !ok || i != 0 || r.Beside(0) != 3 {
+	r.ReleaseN(1, 9)
+	if i, ok := r.FarmBesideN([]int{0}, 3); !ok || i != 0 || r.Beside(0) != 3 {
 		t.Fatalf("farmBesideN 3 = %d, %v beside %d: want a, 3", i, ok, r.Beside(0))
 	}
-	r.reweigh(0, true, 3, 1)
-	r.leaveBesideN(0, 4)
+	r.Reweigh(0, true, 3, 1)
+	r.LeaveBesideN(0, 4)
 	if r.Held(1) != 0 || r.Beside(0) != 0 {
 		t.Fatalf("held %d beside %d: want none below 0", r.Held(1), r.Beside(0))
 	}

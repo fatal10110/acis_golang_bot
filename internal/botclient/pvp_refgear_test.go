@@ -202,7 +202,7 @@ func TestPvPEngageRefGear(t *testing.T) {
 			s.PAtk, s.PDef, s.MAtk, s.MDef = int32(p.PAtk), int32(p.PDef), int32(p.MAtk), int32(p.MDef)
 			s.PAtkSpd, s.CastSpd, s.Accuracy, s.Evasion, s.Critical = int32(p.PAtkSpd), int32(p.MAtkSpd), int32(p.Accuracy), int32(p.Evasion), int32(p.Critical)
 			s.MaxCP, s.CP, s.CON, s.MEN = int32(geared.MaxCP), int32(geared.MaxCP), int32(geared.CON), int32(geared.MEN)
-			if o := b.world.object(pcID); o == nil || o.ClassID != s.ClassID {
+			if o := b.world.Object(pcID); o == nil || o.ClassID != s.ClassID {
 				t.Fatalf("opponent %+v, want class %d", o, s.ClassID)
 			}
 			if got := b.engages(pcID); got != tc.want {
@@ -215,7 +215,7 @@ func TestPvPEngageRefGear(t *testing.T) {
 		ref := refTravel()
 		b.cfg.Travel.gear, b.cfg.Travel.sets, b.cfg.Travel.skills = ref.gear, ref.sets, ref.skills
 		b.cfg.Travel.classes[7] = findFighter // Rogue
-		b.world.object(pcID).ClassID = 7
+		b.world.Object(pcID).ClassID = 7
 		b.pvp.opponents = map[int32]*Opponent{pcID: {Row: charmodel.Row{Bow: true}}}
 		_, opp, ok := b.pvpFighters(pcID)
 		if !ok {

@@ -57,7 +57,7 @@ func TestRaiseScroll(t *testing.T) {
 		},
 		{
 			name: "a read refused: held", items: []Item{raiseStack(1)},
-			setup: func(b *Brain) { b.world.holdSkill(skillScrollResurrection, now.Add(castRefusedHold)) },
+			setup: func(b *Brain) { b.world.HoldSkill(skillScrollResurrection, now.Add(castRefusedHold)) },
 		},
 		{
 			name: "the leader already offered: the other member", items: []Item{raiseStack(1)},
@@ -203,7 +203,7 @@ func TestRaiseClaims(t *testing.T) {
 	}
 
 	var none *RaiseClaims
-	if !none.claim(pcID, selfID, now) || !none.claim(pcID, selfID+1, now) {
+	if !none.Claim(pcID, selfID, now) || !none.Claim(pcID, selfID+1, now) {
 		t.Error("a nil table refused a claim")
 	}
 }

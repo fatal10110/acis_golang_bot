@@ -17,8 +17,8 @@ func TestPartyFareTwoCarried(t *testing.T) {
 	b.setPartySlot(lead("Abel Beth"))
 	b.world.Self.Name = "Lead"
 	b.cfg.PartyClaims = NewPartyClaims()
-	b.cfg.PartyClaims.carry("Abel", true, 200)
-	b.cfg.PartyClaims.carry("Beth", true, 200)
+	b.cfg.PartyClaims.Carry("Abel", true, 200)
+	b.cfg.PartyClaims.Carry("Beth", true, 200)
 	adena := int32(9000)
 	b.world.Inventory.Items = map[int32]Item{1: {ObjectID: 1, TemplateID: adenaID, Count: adena}}
 	handleAt(t, b, t0,
@@ -57,13 +57,13 @@ func TestPartyFareTwoCarried(t *testing.T) {
 			},
 		})
 		handleAt(t, b, step(4*time.Second), TradePressOwnOk{}, TradePressOtherOk{}, SendTradeDone{Success: true})
-		if d, ok := b.cfg.PartyClaims.fare(names[to]); !ok || !d.paid || b.give.name != "" {
+		if d, ok := b.cfg.PartyClaims.Fare(names[to]); !ok || !d.paid || b.give.name != "" {
 			t.Fatalf("%s's debt %+v %v give %+v: want it paid, the giver free", names[to], d, ok, b.give)
 		}
 		paid[to] = true
 		adena -= 800
 		b.world.Inventory.Items = map[int32]Item{1: {ObjectID: 1, TemplateID: adenaID, Count: adena}}
-		b.cfg.PartyClaims.setPurse(names[to], 1000)
+		b.cfg.PartyClaims.SetPurse(names[to], 1000)
 		if !b.trip.v.active() {
 			t.Fatalf("trip ended after %s's fare", names[to])
 		}
@@ -119,19 +119,19 @@ func TestPartyFareOtherGiver(t *testing.T) {
 			b.world.Self.Name = "Lead"
 			c := NewPartyClaims()
 			b.cfg.PartyClaims = c
-			c.carry("Abel", true, 200)
-			c.carry("Beth", true, 200)
+			c.Carry("Abel", true, 200)
+			c.Carry("Beth", true, 200)
 			// The leader's adena pays its own fee only: it spares nothing.
 			b.world.Inventory.Items = map[int32]Item{1: {ObjectID: 1, TemplateID: adenaID, Count: 1000}}
 			b.ruleSpot(at(time.Second))
 			runTrainerSteps(t, b, []trainerStep{{name: "the call holds the trip", at: 2 * time.Second, wantRule: "travel"}})
 			for _, st := range tt.steps {
-				if st.take != "" && !c.takeFare(st.take, "Lead", giver) {
+				if st.take != "" && !c.TakeFare(st.take, "Lead", giver) {
 					t.Fatalf("at %v: takeFare(%s) = false", st.at, st.take)
 				}
 				if st.settle != "" {
-					c.settleFare(st.settle, giver, true)
-					c.setPurse(st.settle, 1000)
+					c.SettleFare(st.settle, giver, true)
+					c.SetPurse(st.settle, 1000)
 				}
 				rule, a := b.decide(at(st.at))
 				if st.fallback == b.trip.v.active() || !st.fallback && (rule != "travel" || a.kind != st.want) {

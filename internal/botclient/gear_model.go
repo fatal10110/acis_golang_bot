@@ -176,7 +176,7 @@ func (b *Brain) presentValuer() *gearModel {
 	if !ok {
 		return nil
 	}
-	target, ok := m.refMob(int(s.Level))
+	target, ok := m.RefMob(int(s.Level))
 	if !ok {
 		return nil
 	}
@@ -218,7 +218,7 @@ func (v *gearModel) buildOf(m *TravelMap, w *worn, sets bool, dyes charmodel.Att
 	}
 	bd.Worn, bd.Enchant = v.worn, v.enchant
 	if sets {
-		if f := m.setFuncs(w); len(f) > 0 {
+		if f := m.SetFuncs(w); len(f) > 0 {
 			v.funcs = append(append(v.funcs[:0], bd.Funcs...), f...)
 			bd.Funcs = v.funcs
 		}
@@ -393,7 +393,7 @@ func (b *Brain) pieceScore(w *worn, g *gearItem, it Item) float64 {
 // keeping a weapon charged only when carried is set (shotsBacked).
 func (b *Brain) pieceScoreBy(w *worn, g *gearItem, it Item, carried bool) float64 {
 	c := b.gearClass()
-	stat := c.weights().score(&g.tmpl, int(it.Enchant))
+	stat := c.EffectiveWeights().Score(&g.tmpl, int(it.Enchant))
 	v := b.valuer()
 	if v == nil {
 		return stat
@@ -427,10 +427,10 @@ func (b *Brain) statFactor() float64 {
 	return statTieBreak
 }
 
-// setFuncs are the stat functions of the skills of the armor set w
+// SetFuncs are the stat functions of the skills of the armor set w
 // completes: the set skill, and the shield skill with the set's shield
 // worn too (skill/persistence.go armorSetGrants); none without one.
-func (m *TravelMap) setFuncs(w *worn) []datapack.StatFunc {
+func (m *TravelMap) SetFuncs(w *worn) []datapack.StatFunc {
 	s, ok := m.sets[w[slotBody].TemplateID]
 	if !ok || !s.complete(w) {
 		return nil
@@ -530,7 +530,7 @@ func (b *Brain) withRates(m *TravelMap, w *worn, p charmodel.Profile) charmodel.
 			buffs++
 		}
 	}
-	set := m.setFuncs(w)
+	set := m.SetFuncs(w)
 	from.set = len(set) > 0
 	if n == 0 && buffs == 0 && !slices.ContainsFunc(set, unreported) {
 		return p
@@ -549,7 +549,7 @@ func (b *Brain) withRates(m *TravelMap, w *worn, p charmodel.Profile) charmodel.
 		for _, ref := range from.passives[:n] {
 			bd.Funcs = append(bd.Funcs, m.skills[ref].Funcs...)
 		}
-		bd.Funcs = append(append(bd.Funcs, set...), m.effectRates(from.buffs[:buffs])...)
+		bd.Funcs = append(append(bd.Funcs, set...), m.EffectRates(from.buffs[:buffs])...)
 		b.rates = rateCache{from: from, p: charmodel.WithUnreported(charmodel.Profile{}, bd)}
 	}
 	r := b.rates.p
@@ -565,10 +565,10 @@ func compareSkillRefs(x, y datapack.SkillRef) int {
 	return cmp.Or(cmp.Compare(x.ID, y.ID), cmp.Compare(x.Level, y.Level))
 }
 
-// effectRates are the stat functions of the effects of skills that change a
+// EffectRates are the stat functions of the effects of skills that change a
 // stat UserInfo does not carry: the rest of what an effect does is in the
 // reported stats already.
-func (m *TravelMap) effectRates(skills []datapack.SkillRef) []datapack.StatFunc {
+func (m *TravelMap) EffectRates(skills []datapack.SkillRef) []datapack.StatFunc {
 	var funcs []datapack.StatFunc
 	for _, ref := range skills {
 		for _, e := range m.skills[ref].Effects {
@@ -589,7 +589,7 @@ func (b *Brain) buffRates() []datapack.StatFunc {
 		refs = append(refs, datapack.SkillRef{ID: id, Level: b.world.BuffLevels[id]})
 	}
 	slices.SortFunc(refs, compareSkillRefs)
-	return b.cfg.Travel.effectRates(refs)
+	return b.cfg.Travel.EffectRates(refs)
 }
 
 // passiveFuncs are the stat functions of the passive skills the bot
@@ -849,9 +849,9 @@ func indexRefMobs(npcs map[int32]datapack.NPC) map[int]charmodel.Profile {
 	return out
 }
 
-// refMob is the reference monster of level, else of the nearest level
+// RefMob is the reference monster of level, else of the nearest level
 // below it that has one, else of the nearest above.
-func (m *TravelMap) refMob(level int) (charmodel.Profile, bool) {
+func (m *TravelMap) RefMob(level int) (charmodel.Profile, bool) {
 	best, ok := 0, false
 	for lvl := range m.refMobs {
 		switch {

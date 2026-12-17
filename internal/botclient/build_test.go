@@ -13,7 +13,7 @@ import (
 // brain plays it.
 func compileFor(p Persona, class, level int32) Build {
 	race, _ := datapack.ClassRace(class)
-	return p.override(CompileBuild(race, class, level, p.Role, BranchChoice{}), class)
+	return p.Override(CompileBuild(race, class, level, p.Role, BranchChoice{}), class)
 }
 
 func stepSkills(steps []Step) []int32 {
@@ -262,7 +262,7 @@ func TestStepPasses(t *testing.T) {
 		{"opener used", Step{Opener: true}, base, false},
 	}
 	for _, tt := range tests {
-		if got := tt.step.passes(tt.st); got != tt.want {
+		if got := tt.step.Passes(tt.st); got != tt.want {
 			t.Errorf("%s: passes = %v, want %v", tt.name, got, tt.want)
 		}
 	}
@@ -283,7 +283,7 @@ func TestMeleePolicy(t *testing.T) {
 		{MeleeAlone, true, true, true},
 	}
 	for _, tt := range tests {
-		if got := tt.m.allows(tt.underReserve, tt.alone); got != tt.want {
+		if got := tt.m.Allows(tt.underReserve, tt.alone); got != tt.want {
 			t.Errorf("%d.allows(%v, %v) = %v, want %v", tt.m, tt.underReserve, tt.alone, got, tt.want)
 		}
 	}
@@ -305,7 +305,7 @@ func TestBuffFits(t *testing.T) {
 		{Buff{Members: []int32{classHumanMystic}}, "", HumanFighter.ID, false},
 	}
 	for _, tt := range tests {
-		if got := tt.bf.fits(tt.weapon, tt.class); got != tt.want {
+		if got := tt.bf.Fits(tt.weapon, tt.class); got != tt.want {
 			t.Errorf("%+v.fits(%q, %d) = %v, want %v", tt.bf, tt.weapon, tt.class, got, tt.want)
 		}
 	}

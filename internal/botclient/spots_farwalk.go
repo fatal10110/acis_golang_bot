@@ -66,7 +66,7 @@ func (b *Brain) claimFar(here navPoint, now time.Time) bool {
 	var fars []far
 	for i := range r.spots {
 		sp := &r.spots[i]
-		if v.avoid.held(i, now) || !r.hasRoomFor(i, w) || !(b.spotFitsBand(sp, lo, hi, now) || starter && b.starterFits(sp, now)) {
+		if v.avoid.held(i, now) || !r.HasRoomFor(i, w) || !(b.spotFitsBand(sp, lo, hi, now) || starter && b.starterFits(sp, now)) {
 			continue
 		}
 		line := math.Sqrt(float64(horizontal2(here.at, Point{X: sp.Center.X, Y: sp.Center.Y})))
@@ -89,7 +89,7 @@ func (b *Brain) claimFar(here navPoint, now time.Time) bool {
 			v.farUnsafe = v.farUnsafe || c.routed
 			continue
 		}
-		i, ok := r.claimN([]int{f.i}, w)
+		i, ok := r.ClaimN([]int{f.i}, w)
 		if !ok {
 			continue
 		}
@@ -119,7 +119,7 @@ func (b *Brain) farSafe(i int, here navPoint, level int32) farRoute {
 	c := farRoute{from: here.at, level: level}
 	if at, ok := b.spotPoint(i, here); ok {
 		c.at = at.at
-		route, err := w.nav.Hier.Route(&w.plan, toLoc(here.at), toLoc(at.at), w.nav.closed())
+		route, err := w.nav.Hier.Route(&w.plan, toLoc(here.at), toLoc(at.at), w.nav.Closed())
 		if c.routed = err == nil; c.routed {
 			path := make([]Point, 0, len(route)+1)
 			path = append(path, here.at)
@@ -143,7 +143,7 @@ func (b *Brain) farSafe(i int, here navPoint, level int32) farRoute {
 // roam.
 func (b *Brain) routeSafe(path []Point, level int) bool {
 	r, p := b.cfg.Spots, &b.persona.Spots
-	bound := level + p.aggroAbove(level)
+	bound := level + p.AggroAboveOf(level)
 	for i := range r.spots {
 		sp := &r.spots[i]
 		if sp.AggroLevel <= bound || sp.Territory == nil || len(sp.Territory.Nodes) < 3 {

@@ -197,11 +197,11 @@ func TestStoreStart(t *testing.T) {
 		{name: "trade request", setup: func(b *Brain) { b.world.Prompts.Trade = TradeInvite{Open: true, PartnerID: pcID, At: now} }},
 		{name: "shop visit", setup: func(b *Brain) { b.shop.v.npcID = 30004 }},
 		{name: "out of town", setup: func(b *Brain) { b.world.Self.move = StopAt(Point{X: 5000}) }},
-		{name: "next to another store", setup: func(b *Brain) { b.cfg.Stores.claim(Point{X: 100}, false) }},
+		{name: "next to another store", setup: func(b *Brain) { b.cfg.Stores.Claim(Point{X: 100}, false) }},
 		{
 			name: "town full", setup: func(b *Brain) {
 				for i := range 5 {
-					b.cfg.Stores.claim(Point{X: 200 + 200*int32(i)}, false)
+					b.cfg.Stores.Claim(Point{X: 200 + 200*int32(i)}, false)
 				}
 			},
 		},
@@ -266,7 +266,7 @@ func TestStoreEnds(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			b := newStoreBrain(t, 1000, adenaStack(10), skinLoot)
-			id, _ := b.cfg.Stores.claim(Point{}, false)
+			id, _ := b.cfg.Stores.Claim(Point{}, false)
 			b.store.claim, b.store.claimed, b.store.step = id, true, tt.step
 			if tt.setup != nil {
 				tt.setup(b)
@@ -296,7 +296,7 @@ func TestStoreEnds(t *testing.T) {
 // TestStoreRunReleases checks that a session ending gives the claim back.
 func TestStoreRunReleases(t *testing.T) {
 	b := newStoreBrain(t, 1000)
-	id, _ := b.cfg.Stores.claim(Point{}, false)
+	id, _ := b.cfg.Stores.Claim(Point{}, false)
 	b.store.claim, b.store.claimed, b.store.step = id, true, storeOpen
 	done := make(chan struct{})
 	close(done)
@@ -338,20 +338,20 @@ func TestStoreRegistry(t *testing.T) {
 	}
 	var ids []int
 	for _, s := range steps {
-		id, ok := r.claim(s.at, s.workshop)
-		if ok != s.want || r.hasRoom(s.at, s.workshop) {
+		id, ok := r.Claim(s.at, s.workshop)
+		if ok != s.want || r.HasRoom(s.at, s.workshop) {
 			t.Fatalf("claim(%+v, workshop %v) = %v, want %v, and no room left there", s.at, s.workshop, ok, s.want)
 		}
 		if ok {
 			ids = append(ids, id)
 		}
 	}
-	r.release(ids[0])
-	if !r.hasRoom(Point{X: 400}, true) {
+	r.Release(ids[0])
+	if !r.HasRoom(Point{X: 400}, true) {
 		t.Error("no room after a release, want the town's place back")
 	}
 	for _, id := range ids {
-		r.release(id)
+		r.Release(id)
 	}
 	if r.Open() != 0 {
 		t.Errorf("Open = %d after every release, want 0", r.Open())
@@ -367,7 +367,7 @@ func TestStoreRegistryRace(t *testing.T) {
 	var ids []int
 	for i := range 16 {
 		wg.Go(func() {
-			if id, ok := r.claim(Point{X: int32(i) * 160}, false); ok {
+			if id, ok := r.Claim(Point{X: int32(i) * 160}, false); ok {
 				mu.Lock()
 				ids = append(ids, id)
 				mu.Unlock()
@@ -379,7 +379,7 @@ func TestStoreRegistryRace(t *testing.T) {
 		t.Fatalf("%d claims, %d open, want 4", len(ids), r.Open())
 	}
 	for _, id := range ids {
-		wg.Go(func() { r.release(id) })
+		wg.Go(func() { r.Release(id) })
 	}
 	wg.Wait()
 	if r.Open() != 0 {

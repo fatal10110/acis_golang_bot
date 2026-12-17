@@ -142,8 +142,8 @@ func (p *ConnPacer) wait(ctx context.Context, g gate) error {
 			return err
 		}
 		now := p.clock.Now()
-		if p.p.allow(g, now) {
-			p.p.sent(g, now)
+		if p.p.Allow(g, now) {
+			p.p.Sent(g, now)
 			return nil
 		}
 		timer := p.clock.NewTimer(p.p.readyIn(g, now))

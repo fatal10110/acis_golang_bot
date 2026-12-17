@@ -247,14 +247,14 @@ func TestIndexCorpseTimes(t *testing.T) {
 		npc  int32
 		want time.Duration
 	}{{1, defaultCorpseTime}, {2, 30 * time.Second}, {3, defaultCorpseTime}} {
-		if got := m.corpseTime(tt.npc); got != tt.want {
+		if got := m.CorpseTime(tt.npc); got != tt.want {
 			t.Errorf("corpseTime(%d) = %v, want %v", tt.npc, got, tt.want)
 		}
 	}
 	if len(m.corpseTimes) != 1 {
 		t.Errorf("indexed %v, want template 2 only", m.corpseTimes)
 	}
-	if got := (*TravelMap)(nil).corpseTime(1); got != defaultCorpseTime {
+	if got := (*TravelMap)(nil).CorpseTime(1); got != defaultCorpseTime {
 		t.Errorf("nil map corpseTime = %v, want %v", got, defaultCorpseTime)
 	}
 }
@@ -285,7 +285,7 @@ func TestSweepRuleSteps(t *testing.T) {
 		{name: "ready: casts", setup: func(*Brain, time.Time) {}, wantOK: true, wantKind: ActCast, object: npcID},
 		{name: "seated: stands up", setup: func(b *Brain, _ time.Time) { b.world.Self.Sitting = true }, wantOK: true, wantKind: ActSitStand},
 		{name: "corpse not the target: selects it", setup: func(b *Brain, _ time.Time) { b.world.Target = 0 }, wantOK: true, wantKind: ActSelect, object: npcID},
-		{name: "own reuse: holds", setup: func(b *Brain, now time.Time) { b.world.holdSkill(SkillSweeper, now.Add(500*time.Millisecond)) }, wantOK: true},
+		{name: "own reuse: holds", setup: func(b *Brain, now time.Time) { b.world.HoldSkill(SkillSweeper, now.Add(500*time.Millisecond)) }, wantOK: true},
 		{name: "disabled: yields", setup: func(b *Brain, _ time.Time) {
 			k := b.world.Skills[SkillSweeper]
 			k.Disabled = true

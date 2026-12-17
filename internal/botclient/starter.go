@@ -34,7 +34,7 @@ func (b *Brain) preNuke(bd *Build) bool {
 func (b *Brain) starterFits(s *datapack.Spot, now time.Time) bool {
 	self := &b.world.Self
 	level := int(self.Level)
-	return b.spotOpen(s, now) && b.persona.Spots.fits(s, level) && !b.spot.pack.covers(s, level, self.RunSpeed, now) && !b.deathBars(s, now)
+	return b.spotOpen(s, now) && b.persona.Spots.Fits(s, level) && !b.spot.pack.covers(s, level, self.RunSpeed, now) && !b.deathBars(s, now)
 }
 
 // claimStarter is pickSpot's fallback for a mystic its row gives no nuke at
@@ -75,9 +75,9 @@ func (b *Brain) starterMode() bool {
 func (b *Brain) takeStarter(cands []spotCand) bool {
 	r, v := b.cfg.Spots, &b.spot
 	order := b.lowestFirst(cands)
-	i, ok := r.claimTiers(order, 1)
+	i, ok := r.ClaimTiers(order, 1)
 	if !ok && b.persona.Spots.Overflow {
-		i, ok = r.claimOverN(order, 1)
+		i, ok = r.ClaimOverN(order, 1)
 	}
 	if !ok {
 		return false

@@ -46,7 +46,7 @@ func TestRefStepUndead(t *testing.T) {
 		{"plain step", false, true},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
-			if _, ok := m.refStep(classBishop, Step{Skill: skillMightOfHeaven, Undead: tt.undead}, 40); ok != tt.want {
+			if _, ok := m.RefStep(classBishop, Step{Skill: skillMightOfHeaven, Undead: tt.undead}, 40); ok != tt.want {
 				t.Fatalf("refStep ok = %v, want %v", ok, tt.want)
 			}
 		})

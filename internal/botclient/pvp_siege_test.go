@@ -268,7 +268,7 @@ func TestPvPSiegeLeave(t *testing.T) {
 		b := siegeBrain(t, false, Point{X: 3000, Y: 2000})
 		b.handleOne(t, entered, t0)
 		player(t, b, pcID, foeName, Point{X: 3100, Y: 2000}, 2, 0, 9)
-		if b.blinking(pcID, b.world.object(pcID), at(time.Second)) {
+		if b.blinking(pcID, b.world.Object(pcID), at(time.Second)) {
 			t.Fatal("flag guard holds on a blinking player inside the battlefield")
 		}
 		if b.forced(pcID, at(time.Second)) {

@@ -43,7 +43,7 @@ func TestValuablesShipped(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			sc := m.valueScore(p, tt.id, 0)
+			sc := m.ValueScore(p, tt.id, 0)
 			t.Logf("ref %d S %.4f R %.4f V %.0f", sc.ref, sc.s, sc.r, sc.v)
 			// The figures are rounded: S to 2 significant digits, R to
 			// 0.01, V to 3 significant digits.
@@ -56,7 +56,7 @@ func TestValuablesShipped(t *testing.T) {
 					t.Errorf("R from S alone %v, want %v", r, tt.unmarked)
 				}
 			}
-			if got := p.valuable(sc); got != tt.valuable {
+			if got := p.Valuable(sc); got != tt.valuable {
 				t.Errorf("valuable = %v, want %v", got, tt.valuable)
 			}
 		})

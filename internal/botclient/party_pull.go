@@ -47,10 +47,10 @@ type defendPlan struct {
 // monster: a second one waits until the first is gone. Players hitting a
 // mate stay under the PvP policy (partyStrike), not here.
 func (b *Brain) mateHit(attacker, target int32, now time.Time) {
-	if b.persona.AssistMax <= 0 || !b.partyMate(target) || !b.world.monster(attacker) {
+	if b.persona.AssistMax <= 0 || !b.partyMate(target) || !b.world.Monster(attacker) {
 		return
 	}
-	if o := b.world.object(target); o == nil || o.Dead {
+	if o := b.world.Object(target); o == nil || o.Dead {
 		return
 	}
 	d := &b.defend
@@ -193,7 +193,7 @@ func (b *Brain) atSlot(lead Point, now time.Time) bool {
 // repeated-death breaker shuns (mayFarm's tests, with the leader for the
 // spot).
 func (b *Brain) mayPull(id int32, lead Point, now time.Time) bool {
-	if !b.world.monster(id) || !b.mayFight(id, now) || b.restrained(id) || b.deathShuns(b.world.Objects[id].NPCID, now) {
+	if !b.world.Monster(id) || !b.mayFight(id, now) || b.restrained(id) || b.deathShuns(b.world.Objects[id].NPCID, now) {
 		return false
 	}
 	r := int64(b.persona.Party.PullRange)
@@ -210,7 +210,7 @@ func (b *Brain) mayPull(id int32, lead Point, now time.Time) bool {
 func (b *Brain) pullGathering(lead Point, now time.Time) bool {
 	l := b.cfg.link
 	slot := l != nil && l.party.Kind == CommandJoin
-	behind := b.holdSince(slot && b.botsBehind(l.party, lead, now, b.persona.Lead.withDefaults()), &b.pullGatherSince, now)
+	behind := b.holdSince(slot && b.botsBehind(l.party, lead, now, b.persona.Lead.WithDefaults()), &b.pullGatherSince, now)
 	var due []buffKey
 	if slot {
 		due = b.slotBuffsDue(l.party, now)

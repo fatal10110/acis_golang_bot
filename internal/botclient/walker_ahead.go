@@ -28,11 +28,11 @@ import (
 // leaves the walk at its last update point (creature.go catchUpLocked).
 const aheadFanSlack = 2 * navEmax
 
-// aheadLead is how long before the modeled end of the segment in flight a
+// AheadLead is how long before the modeled end of the segment in flight a
 // click-ahead goes out: the answer latency A and one position tick, so it
 // reaches the server about a tick before the server's own arrival (the
 // modeled end errs late by the downlink).
-func (s *SelfState) aheadLead() time.Duration { return s.lag() + positionTick }
+func (s *SelfState) AheadLead() time.Duration { return s.Lag() + positionTick }
 
 // aheadAt is when the segment in flight may click ahead: aheadLead before
 // its modeled end, while it is answered, from a server origin on its line,
@@ -43,7 +43,7 @@ func (b *Brain) aheadAt() (time.Time, bool) {
 		return time.Time{}, false
 	}
 	s := &b.world.Self
-	return s.arrival().Add(-s.aheadLead()), true
+	return s.Arrival().Add(-s.AheadLead()), true
 }
 
 // aheadable reports whether the segment in flight is one a click-ahead may
@@ -68,7 +68,7 @@ func (b *Brain) clickAhead(now time.Time) (Action, bool) {
 	seg := &w.seg
 	to := w.route[1]
 	a0, a1, ok := w.fan(s)
-	if !ok || s.move.wet() || w.crossesWater(seg.to, to) || w.crossesDoor(seg.origin, seg.to) || w.crossesDoor(seg.to, to) {
+	if !ok || s.move.Wet() || w.crossesWater(seg.to, to) || w.crossesDoor(seg.origin, seg.to) || w.crossesDoor(seg.to, to) {
 		seg.noAhead = true
 		return Action{}, false
 	}
@@ -95,7 +95,7 @@ func (w *walker) fan(s *SelfState) (a0, a1 Point, ok bool) {
 	seg := &w.seg
 	from, to := seg.origin, seg.to
 	length := math.Sqrt(float64(horizontal2(from, to)))
-	back := speed * (s.aheadLead() + aheadFanSlack).Seconds()
+	back := speed * (s.AheadLead() + aheadFanSlack).Seconds()
 	if back >= length {
 		return from, to, true
 	}

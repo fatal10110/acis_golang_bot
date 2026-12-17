@@ -111,7 +111,7 @@ func TestNeighborSizingShipped(t *testing.T) {
 				var z [2]sizing
 				for i := range d.spots {
 					s := &d.spots[i]
-					if s.Event != "" || !policy.fits(s, int(level)) {
+					if s.Event != "" || !policy.Fits(s, int(level)) {
 						continue
 					}
 					isAnt := strings.HasPrefix(s.Maker, "gludio05_1923")

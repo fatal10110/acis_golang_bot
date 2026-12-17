@@ -133,7 +133,7 @@ func TestOwnerSignsGateRoutes(t *testing.T) {
 			for _, doors := range []struct {
 				name   string
 				closed func(int) bool
-			}{{"open", nil}, {"spawned", n.closed()}} {
+			}{{"open", nil}, {"spawned", n.Closed()}} {
 				if r, err := n.Hier.Route(&plan, toLoc(from), to, doors.closed); err == nil {
 					t.Errorf("hierarchy doors %s: a route of %d points, %.0f units", doors.name, len(r), routeLength(r))
 				}

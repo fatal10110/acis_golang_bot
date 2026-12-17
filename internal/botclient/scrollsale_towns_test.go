@@ -27,9 +27,9 @@ func newSaleTownBrain(t *testing.T, adena int32, l MarketListing, at ...Point) (
 	r := NewStoreRegistry([]Point{orenTown, giranTown}, nil, 5, 150)
 	b.cfg.Market = r
 	for i, p := range at {
-		claim, ok := r.claim(p, true)
+		claim, ok := r.Claim(p, true)
 		l.kind, l.owner = storeManufacture, saleTownWs+int32(i)
-		if !ok || !r.publish(claim, l, t0) {
+		if !ok || !r.Publish(claim, l, t0) {
 			t.Fatalf("workshop listing at %v not published", p)
 		}
 	}
@@ -175,7 +175,7 @@ func TestSaleTownPost(t *testing.T) {
 				return
 			}
 			e, ok := b.boardHandover(b.hand.id, now)
-			giran, _ := r.town(giranTown)
+			giran, _ := r.Town(giranTown)
 			if !ok || b.hand.sale != artisanScroll || e.town != giran || !slices.Equal(e.crafters, []int32{saleTownWs}) || e.price != salePrice {
 				t.Fatalf("hand-over %+v board %+v, want the scroll's sale in Giran naming its workshop", b.hand, e)
 			}

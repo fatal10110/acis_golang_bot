@@ -45,11 +45,11 @@ type CorpseKit struct {
 	Drain, Burst int32
 }
 
-// any reports whether the row casts on corpses at all.
-func (k CorpseKit) any() bool { return len(k.Summons) > 0 || k.Drain != 0 || k.Burst != 0 }
+// Any reports whether the row casts on corpses at all.
+func (k CorpseKit) Any() bool { return len(k.Summons) > 0 || k.Drain != 0 || k.Burst != 0 }
 
-// has reports whether skill is one of the row's corpse casts.
-func (k CorpseKit) has(skill int32) bool {
+// Has reports whether skill is one of the row's corpse casts.
+func (k CorpseKit) Has(skill int32) bool {
 	return skill != 0 && (skill == k.Drain || skill == k.Burst || slices.Contains(k.Summons, skill))
 }
 
@@ -73,19 +73,19 @@ func (b *Brain) corpseEvent(ev Event, now time.Time) {
 	switch e := ev.(type) {
 	case Die:
 		kit := b.build().Kit.Corpse
-		if !kit.any() || e.Sweepable {
+		if !kit.Any() || e.Sweepable {
 			return
 		}
 		if m, ok := b.spoils[e.ObjectID]; ok && m.state != spoilResisted {
 			return
 		}
-		o := b.world.object(e.ObjectID)
+		o := b.world.Object(e.ObjectID)
 		if o == nil || o.Kind != KindNPC || !o.Attackable || o.Summon {
 			return
 		}
 		// A template with no corpse time leaves its corpse (hostile_rewards.go
 		// scheduleDecay): too rare to plan on, so it is not tracked.
-		ct := b.cfg.Travel.corpseTime(o.NPCID)
+		ct := b.cfg.Travel.CorpseTime(o.NPCID)
 		if ct <= 0 {
 			return
 		}
@@ -96,7 +96,7 @@ func (b *Brain) corpseEvent(ev Event, now time.Time) {
 		b.mobCorpses[e.ObjectID] = corpse{pos: o.Position(now), cutoff: now.Add(ct / 2)}
 	case SystemMessage:
 		if (e.ID == msgCorpseTooOld || e.ID == msgInvalidTarget) && b.castPending(now) &&
-			b.build().Kit.Corpse.has(b.castSkill) {
+			b.build().Kit.Corpse.Has(b.castSkill) {
 			delete(b.mobCorpses, b.castObject)
 			if e.ID == msgCorpseTooOld {
 				// castRefused does not end the cast on 1247: nothing is in
@@ -109,7 +109,7 @@ func (b *Brain) corpseEvent(ev Event, now time.Time) {
 			}
 		}
 	case MagicSkillUse:
-		if e.CasterID == b.world.Self.ObjectID && b.build().Kit.Corpse.has(e.SkillID) {
+		if e.CasterID == b.world.Self.ObjectID && b.build().Kit.Corpse.Has(e.SkillID) {
 			delete(b.mobCorpses, e.TargetID)
 		}
 	case DeleteObject:
@@ -121,7 +121,7 @@ func (b *Brain) corpseEvent(ev Event, now time.Time) {
 // sight.
 func (b *Brain) pruneCorpses(now time.Time) {
 	for id, c := range b.mobCorpses {
-		if o := b.world.object(id); o == nil || !o.Dead || !now.Before(c.cutoff) {
+		if o := b.world.Object(id); o == nil || !o.Dead || !now.Before(c.cutoff) {
 			delete(b.mobCorpses, id)
 		}
 	}
@@ -251,7 +251,7 @@ func (b *Brain) corpseReach(id int32, c corpse, skill int32, now time.Time) bool
 	if gap <= 0 {
 		return true
 	}
-	return gap <= float64(b.world.speedOf(s.ObjectID))*left.Seconds()
+	return gap <= float64(b.world.SpeedOf(s.ObjectID))*left.Seconds()
 }
 
 // burstFits is the Corpse Burst test of a corpse: two or more of the bot's

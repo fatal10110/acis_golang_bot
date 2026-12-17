@@ -236,7 +236,7 @@ func TestServitorAttackersNotTheBots(t *testing.T) {
 		t.Fatalf("Attackers = %v after a hit on the servitor, want none", b.world.Attackers)
 	}
 	b.world.Apply(Attack{AttackerID: wolf, Pos: Point{X: 40}, Hits: []AttackHit{{TargetID: b.world.Self.ObjectID, Damage: 50}}}, t0)
-	if !b.world.attacking(wolf, t0) {
+	if !b.world.Attacking(wolf, t0) {
 		t.Fatal("a hit on the bot is no attacker")
 	}
 }

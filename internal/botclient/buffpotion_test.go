@@ -89,7 +89,7 @@ func TestIndexBuffPotions(t *testing.T) {
 		{skillMight, 1, StackEffect{}, false},
 	}
 	for _, tt := range tests {
-		if got, ok := m.stackOf(tt.skill, tt.level); got != tt.want || ok != tt.ok {
+		if got, ok := m.StackOf(tt.skill, tt.level); got != tt.want || ok != tt.ok {
 			t.Errorf("stackOf(%d, %d) = %v, %v, want %v, %v", tt.skill, tt.level, got, ok, tt.want, tt.ok)
 		}
 	}

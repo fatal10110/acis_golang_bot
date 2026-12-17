@@ -175,7 +175,7 @@ func (b *Brain) exchangeOffer(id int32) (exchangeOffer, bool) {
 	}
 	var best exchangeOffer
 	found := false
-	for _, src := range b.cfg.Travel.multisellSources(id) {
+	for _, src := range b.cfg.Travel.MultisellSources(id) {
 		if b.exchange.refused[src] || !b.exchangesOn(src.list.name) {
 			continue
 		}
@@ -560,7 +560,7 @@ func (b *Brain) exchangeTrade(now time.Time) (Action, bool) {
 	}
 	switch t.step {
 	case msTalk:
-		o := b.world.object(r.v.obj)
+		o := b.world.Object(r.v.obj)
 		if o == nil || o.Dead || b.world.Target != r.v.obj {
 			b.giveUp(errandExchange, stepList, reasonLost, now)
 			r.shun(now)

@@ -100,7 +100,7 @@ func TestCrystallizeWant(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			if got := czMap().crystallizeWant(tt.contents, tt.reserved, tt.level, tt.room); !reflect.DeepEqual(got, tt.want) {
+			if got := czMap().CrystallizeWant(tt.contents, tt.reserved, tt.level, tt.room); !reflect.DeepEqual(got, tt.want) {
 				t.Fatalf("crystallizeWant = %v, want %v", got, tt.want)
 			}
 		})
@@ -289,7 +289,7 @@ func TestBrainCrafterDepositsOrderedShots(t *testing.T) {
 
 func TestCrystallizeAction(t *testing.T) {
 	a := crystallizeAction(500)
-	if a.kind != ActCrystallize || a.object != 500 || a.gate() != gateCraft {
+	if a.kind != ActCrystallize || a.object != 500 || a.Gate() != gateCraft {
 		t.Fatalf("crystallizeAction = %+v, want a crystallize of 500 through the craft gate", a)
 	}
 }

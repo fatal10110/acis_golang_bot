@@ -152,11 +152,11 @@ func TestPartyTripFallback(t *testing.T) {
 			tr := &b.trip
 			switch {
 			case tt.wantGK == 0 && tr.v.active():
-				t.Fatalf("trip by %d to %d: want none", b.cfg.Travel.gate(tr.gk).npcID, tr.dest.index)
+				t.Fatalf("trip by %d to %d: want none", b.cfg.Travel.Gate(tr.gk).npcID, tr.dest.index)
 			case tt.wantGK != 0 && !tr.v.active():
 				t.Fatalf("no trip, spot %+v: want one by %d to %d", b.spot, tt.wantGK, tt.wantIndex)
-			case tt.wantGK != 0 && (b.cfg.Travel.gate(tr.gk).npcID != tt.wantGK || tr.dest.index != tt.wantIndex):
-				t.Fatalf("trip by %d to %d: want %d to %d", b.cfg.Travel.gate(tr.gk).npcID, tr.dest.index, tt.wantGK, tt.wantIndex)
+			case tt.wantGK != 0 && (b.cfg.Travel.Gate(tr.gk).npcID != tt.wantGK || tr.dest.index != tt.wantIndex):
+				t.Fatalf("trip by %d to %d: want %d to %d", b.cfg.Travel.Gate(tr.gk).npcID, tr.dest.index, tt.wantGK, tt.wantIndex)
 			}
 			if tt.check != nil {
 				tt.check(t, b)

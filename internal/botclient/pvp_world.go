@@ -409,7 +409,7 @@ func (b *Brain) charInfo(e CharInfo, now time.Time) bool {
 		// RelationChanged (docs/pvp/war.md "The enemy leaves its clan").
 		r.War, changed = false, true
 	}
-	_, bow := b.cfg.Travel.arrowsOf(e.RHand)
+	_, bow := b.cfg.Travel.ArrowsOf(e.RHand)
 	if row, ok := charmodel.ClassRow(e.ClassID, bow); ok {
 		r.Archetype, r.Row = row.Archetype(), row
 		if b.persona.PvP.GearWeight > 0 {
@@ -473,7 +473,7 @@ func classTier(id int32) int {
 // player at a party member, or one marking the enemy healer.
 func (b *Brain) castSeen(e MagicSkillUse, now time.Time) time.Time {
 	self := b.world.Self.ObjectID
-	offensive := b.cfg.Travel.offensive(e.SkillID, e.Level)
+	offensive := b.cfg.Travel.Offensive(e.SkillID, e.Level)
 	if offensive {
 		b.partyStrike(e.CasterID, e.TargetID, now)
 	}
@@ -484,13 +484,13 @@ func (b *Brain) castSeen(e MagicSkillUse, now time.Time) time.Time {
 	if r := b.pvp.opponents[e.CasterID]; r != nil {
 		r.LastCast = CastSeen{Skill: e.SkillID, Level: e.Level, Target: e.TargetID, At: now, Lands: now.Add(e.HitTime)}
 	}
-	o := b.world.object(e.CasterID)
+	o := b.world.Object(e.CasterID)
 	if o == nil {
 		return time.Time{}
 	}
 	player := o.Kind == KindPlayer
 	if e.TargetID == self && (player || o.Summon) && offensive {
-		b.world.hitBy(e.CasterID, 0, now)
+		b.world.HitBy(e.CasterID, 0, now)
 	}
 	if o.Summon {
 		b.petHealSeen(e, now)
@@ -595,15 +595,15 @@ func (b *Brain) unasked(d *Duel, now time.Time, held bool) time.Time {
 	}
 	if held && d.Challenged {
 		b.pvp.find.hold(d.Name, now)
-		b.cfg.Challenges.hold(d.Name, now)
+		b.cfg.Challenges.Hold(d.Name, now)
 	}
 	*d = Duel{Result: d.Result}
 	return b.pvpReact(now)
 }
 
-// arrowsOf is the arrow template bow weapon shoots; ok is false for a
+// ArrowsOf is the arrow template bow weapon shoots; ok is false for a
 // weapon that is no bow, or with no travel map.
-func (m *TravelMap) arrowsOf(weapon int32) (arrow int32, ok bool) {
+func (m *TravelMap) ArrowsOf(weapon int32) (arrow int32, ok bool) {
 	if m == nil {
 		return 0, false
 	}
@@ -611,11 +611,11 @@ func (m *TravelMap) arrowsOf(weapon int32) (arrow int32, ok bool) {
 	return arrow, ok
 }
 
-// offensive reports whether skill at level is offensive (the datapack's
+// Offensive reports whether skill at level is offensive (the datapack's
 // offensive, defaulted from its type and isDebuff); false for a skill the
 // travel map does not hold, or with no travel map: a cast the bot cannot
 // tell is no attack.
-func (m *TravelMap) offensive(skill, level int32) bool {
+func (m *TravelMap) Offensive(skill, level int32) bool {
 	return m != nil && m.skills[datapack.SkillRef{ID: skill, Level: level}].Offensive
 }
 
@@ -746,11 +746,11 @@ func (b *Brain) pvpReact(now time.Time) time.Time {
 // opponent, one hitting it, its target while it may fight it, or another
 // player in its arena.
 func (b *Brain) fights(id int32, now time.Time) bool {
-	o := b.world.object(id)
+	o := b.world.Object(id)
 	if o == nil || o.Kind != KindPlayer {
 		return false
 	}
-	return b.duelFoeOf(id, now) || b.world.attacking(id, now) ||
+	return b.duelFoeOf(id, now) || b.world.Attacking(id, now) ||
 		id == b.world.Target && b.mayFight(id, now) || b.sameArena(id, now)
 }
 
@@ -763,7 +763,7 @@ func (b *Brain) fightKind(id int32, o *Object, now time.Time) FightKind {
 		switch {
 		case k != fightNone:
 			r.Kind = k
-		case b.world.attacking(id, now):
+		case b.world.Attacking(id, now):
 			r.Kind = FightUnfought
 		}
 	}
@@ -814,7 +814,7 @@ func (b *Brain) fightRule(id int32, o *Object, now time.Time) FightKind {
 	if b.clanMate(id) {
 		return fightNone
 	}
-	attacking := b.world.attacking(id, now)
+	attacking := b.world.Attacking(id, now)
 	// Rule 5: a bot only once it hit the bot first (D38).
 	if b.cfg.markers.Marks(o.Name) && !attacking {
 		return fightNone
@@ -892,12 +892,12 @@ func (b *Brain) maySummon(id int32, o *Object, now time.Time) bool {
 		if b.friend(owner) {
 			return false
 		}
-		if oo := b.world.object(owner); !oo.Dead && b.fightRule(owner, oo, now) != fightNone && !b.summonPays(id, owner, now) {
+		if oo := b.world.Object(owner); !oo.Dead && b.fightRule(owner, oo, now) != fightNone && !b.summonPays(id, owner, now) {
 			return false
 		}
 	}
 	if own := b.arenaAt(b.world.Self.Position(now)); own.Arena != 0 {
-		oo := b.world.object(b.playerNamed(name))
+		oo := b.world.Object(b.playerNamed(name))
 		if oo == nil {
 			return false
 		}
@@ -910,7 +910,7 @@ func (b *Brain) maySummon(id int32, o *Object, now time.Time) bool {
 // summonOwner is the object id of summon id's owner when in sight and
 // fightable at now: the one fought in the summon's stead.
 func (b *Brain) summonOwner(id int32, now time.Time) int32 {
-	o := b.world.object(id)
+	o := b.world.Object(id)
 	if o == nil || !o.Summon {
 		return 0
 	}
@@ -955,7 +955,7 @@ func clean(o *Object) bool { return o.PvPFlag == 0 && o.Karma == 0 }
 func (b *Brain) partySkillHeld(now time.Time) bool {
 	from := b.world.Self.Position(now)
 	for id := range b.world.Party.Members {
-		o := b.world.object(id)
+		o := b.world.Object(id)
 		if o == nil || o.Dead || dist2(from, o.Position(now)) > partyBuffReach*partyBuffReach {
 			continue
 		}
@@ -996,7 +996,7 @@ func (b *Brain) inArena(now time.Time) bool {
 // at now: attackable without force there (character_social.go
 // SocialWithoutForce).
 func (b *Brain) sameArena(id int32, now time.Time) bool {
-	o := b.world.object(id)
+	o := b.world.Object(id)
 	if o == nil || o.Kind != KindPlayer {
 		return false
 	}
@@ -1058,7 +1058,7 @@ func (b *Brain) ruleDuel(now time.Time) (Action, bool) {
 // takesDuels reports whether the persona takes duel challenges: it has the
 // feature and its policy says so (PvPPolicy.Duels).
 func (b *Brain) takesDuels() bool {
-	return b.persona.has(FeatureDuels) && b.persona.PvP.Duels
+	return b.persona.Has(FeatureDuels) && b.persona.PvP.Duels
 }
 
 // declineDuel declines the open duel challenge, of either kind, at once (at

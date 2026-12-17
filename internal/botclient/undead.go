@@ -31,19 +31,19 @@ func indexUndead(npcs map[int32]datapack.NPC) map[int32]bool {
 	return out
 }
 
-// undeadOf reports whether NPC template npcID is undead; false for one the
+// UndeadOf reports whether NPC template npcID is undead; false for one the
 // map lacks or without a map.
-func (m *TravelMap) undeadOf(npcID int32) bool {
+func (m *TravelMap) UndeadOf(npcID int32) bool {
 	return m != nil && m.undead[npcID]
 }
 
-// undeadSpot reports whether at least half of s's monsters by spawn count
+// UndeadSpot reports whether at least half of s's monsters by spawn count
 // are undead.
-func (m *TravelMap) undeadSpot(s *datapack.Spot) bool {
+func (m *TravelMap) UndeadSpot(s *datapack.Spot) bool {
 	var undead, all int
 	for _, mob := range s.Monsters {
 		all += mob.Count
-		if m.undeadOf(mob.NPCID) {
+		if m.UndeadOf(mob.NPCID) {
 			undead += mob.Count
 		}
 	}
@@ -60,7 +60,7 @@ func (b *Brain) undeadSpots(cands []spotCand) map[int]bool {
 	}
 	out := make(map[int]bool)
 	for _, c := range cands {
-		if b.cfg.Travel.undeadSpot(&b.cfg.Spots.spots[c.i]) {
+		if b.cfg.Travel.UndeadSpot(&b.cfg.Spots.spots[c.i]) {
 			out[c.i] = true
 		}
 	}

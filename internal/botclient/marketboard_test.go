@@ -11,7 +11,7 @@ import (
 // boardView is r's board at now, failing t when no copy comes.
 func boardView(t *testing.T, r *StoreRegistry, now time.Time) MarketView {
 	t.Helper()
-	v, ok := r.snapshot(0, now)
+	v, ok := r.Snapshot(0, now)
 	if !ok && r.boardVersion(now) != 0 {
 		t.Fatal("snapshot(0) copied nothing from a board that moved")
 	}
@@ -22,8 +22,8 @@ func boardView(t *testing.T, r *StoreRegistry, now time.Time) MarketView {
 // version and the update time move only on a change, and reads copy out.
 func TestMarketBoardListings(t *testing.T) {
 	r := NewStoreRegistry([]Point{{}, {X: 100000}}, nil, 5, 150)
-	a, _ := r.claim(Point{X: 10}, false)
-	w, _ := r.claim(Point{X: 100010}, true)
+	a, _ := r.Claim(Point{X: 10}, false)
+	w, _ := r.Claim(Point{X: 100010}, true)
 	skin := MarketListing{kind: storeSell, owner: 1, name: "A", sell: []MarketSellRow{{item: animalSkin, count: 10, price: 7}}}
 	sold := skin
 	sold.sell = []MarketSellRow{{item: animalSkin, count: 4, price: 7}}
@@ -36,27 +36,27 @@ func TestMarketBoardListings(t *testing.T) {
 		moved   bool
 		listing []MarketListing
 	}{
-		{name: "publish", do: func() bool { return r.publish(a, skin, at(0)) }, want: true, moved: true, listing: []MarketListing{
+		{name: "publish", do: func() bool { return r.Publish(a, skin, at(0)) }, want: true, moved: true, listing: []MarketListing{
 			{kind: storeSell, owner: 1, name: "A", town: 0, at: Point{X: 10}, sell: skin.sell, updated: at(0)},
 		}},
-		{name: "same rows", at: time.Second, do: func() bool { return r.publish(a, skin, at(time.Second)) }, want: true, listing: []MarketListing{
+		{name: "same rows", at: time.Second, do: func() bool { return r.Publish(a, skin, at(time.Second)) }, want: true, listing: []MarketListing{
 			{kind: storeSell, owner: 1, name: "A", town: 0, at: Point{X: 10}, sell: skin.sell, updated: at(0)},
 		}},
-		{name: "a sale", at: 2 * time.Second, do: func() bool { return r.publish(a, sold, at(2*time.Second)) }, want: true, moved: true, listing: []MarketListing{
+		{name: "a sale", at: 2 * time.Second, do: func() bool { return r.Publish(a, sold, at(2*time.Second)) }, want: true, moved: true, listing: []MarketListing{
 			{kind: storeSell, owner: 1, name: "A", town: 0, at: Point{X: 10}, sell: sold.sell, updated: at(2 * time.Second)},
 		}},
-		{name: "a workshop in the second town", at: 3 * time.Second, do: func() bool { return r.publish(w, craft, at(3*time.Second)) }, want: true, moved: true, listing: []MarketListing{
-			{kind: storeSell, owner: 1, name: "A", town: 0, at: Point{X: 10}, sell: sold.sell, updated: at(2 * time.Second)},
-			{kind: storeManufacture, owner: 2, name: "W", town: 1, at: Point{X: 100010}, craft: craft.craft, createItem: 3, maxMP: 400, updated: at(3 * time.Second)},
-		}},
-		{name: "no place", at: 4 * time.Second, do: func() bool { return r.publish(99, skin, at(4*time.Second)) }, listing: []MarketListing{
+		{name: "a workshop in the second town", at: 3 * time.Second, do: func() bool { return r.Publish(w, craft, at(3*time.Second)) }, want: true, moved: true, listing: []MarketListing{
 			{kind: storeSell, owner: 1, name: "A", town: 0, at: Point{X: 10}, sell: sold.sell, updated: at(2 * time.Second)},
 			{kind: storeManufacture, owner: 2, name: "W", town: 1, at: Point{X: 100010}, craft: craft.craft, createItem: 3, maxMP: 400, updated: at(3 * time.Second)},
 		}},
-		{name: "the store closes", at: 5 * time.Second, do: func() bool { r.release(a); return true }, want: true, moved: true, listing: []MarketListing{
+		{name: "no place", at: 4 * time.Second, do: func() bool { return r.Publish(99, skin, at(4*time.Second)) }, listing: []MarketListing{
+			{kind: storeSell, owner: 1, name: "A", town: 0, at: Point{X: 10}, sell: sold.sell, updated: at(2 * time.Second)},
 			{kind: storeManufacture, owner: 2, name: "W", town: 1, at: Point{X: 100010}, craft: craft.craft, createItem: 3, maxMP: 400, updated: at(3 * time.Second)},
 		}},
-		{name: "a placeless release", at: 6 * time.Second, do: func() bool { r.release(a); return true }, want: true, listing: []MarketListing{
+		{name: "the store closes", at: 5 * time.Second, do: func() bool { r.Release(a); return true }, want: true, moved: true, listing: []MarketListing{
+			{kind: storeManufacture, owner: 2, name: "W", town: 1, at: Point{X: 100010}, craft: craft.craft, createItem: 3, maxMP: 400, updated: at(3 * time.Second)},
+		}},
+		{name: "a placeless release", at: 6 * time.Second, do: func() bool { r.Release(a); return true }, want: true, listing: []MarketListing{
 			{kind: storeManufacture, owner: 2, name: "W", town: 1, at: Point{X: 100010}, craft: craft.craft, createItem: 3, maxMP: 400, updated: at(3 * time.Second)},
 		}},
 	}
@@ -65,7 +65,7 @@ func TestMarketBoardListings(t *testing.T) {
 		if got := s.do(); got != s.want {
 			t.Fatalf("%s: %v, want %v", s.name, got, s.want)
 		}
-		v, moved := r.snapshot(seen, at(s.at))
+		v, moved := r.Snapshot(seen, at(s.at))
 		if moved != s.moved {
 			t.Fatalf("%s: version moved %v, want %v", s.name, moved, s.moved)
 		}
@@ -106,8 +106,8 @@ func TestMarketBoardDemand(t *testing.T) {
 	}
 	var seen uint64
 	for _, s := range steps {
-		r.setDemand(s.customer, s.pieces)
-		v, moved := r.snapshot(seen, t0)
+		r.SetDemand(s.customer, s.pieces)
+		v, moved := r.Snapshot(seen, t0)
 		if moved != s.moved {
 			t.Fatalf("%s: version moved %v, want %v", s.name, moved, s.moved)
 		}
@@ -142,51 +142,51 @@ func TestMarketBoardHandovers(t *testing.T) {
 		state []MarketHandover
 	}{
 		{name: "post", do: func(now time.Time) bool {
-			id = r.postHandover(customer, recipe, 0, []int32{crafter}, 0, now)
+			id = r.PostHandover(customer, recipe, 0, []int32{crafter}, 0, now)
 			return id == 1
 		}, want: true, moved: true, state: []MarketHandover{
 			{id: 1, customer: customer, recipe: recipe, crafters: []int32{crafter}, state: HandoverPosted, expires: at(HandoverPostTTL)},
 		}},
-		{name: "posted again", at: time.Minute, do: func(now time.Time) bool { return r.postHandover(customer, recipe, 0, []int32{crafter}, 0, now) == id }, want: true, state: []MarketHandover{
+		{name: "posted again", at: time.Minute, do: func(now time.Time) bool { return r.PostHandover(customer, recipe, 0, []int32{crafter}, 0, now) == id }, want: true, state: []MarketHandover{
 			{id: 1, customer: customer, recipe: recipe, crafters: []int32{crafter}, state: HandoverPosted, expires: at(HandoverPostTTL)},
 		}},
-		{name: "ready before a claim", at: time.Minute, do: func(now time.Time) bool { return r.readyHandover(id, crafter, readyAt, now) }, state: []MarketHandover{
+		{name: "ready before a claim", at: time.Minute, do: func(now time.Time) bool { return r.ReadyHandover(id, crafter, readyAt, now) }, state: []MarketHandover{
 			{id: 1, customer: customer, recipe: recipe, crafters: []int32{crafter}, state: HandoverPosted, expires: at(HandoverPostTTL)},
 		}},
-		{name: "claim by a workshop the post does not name", at: 2 * time.Minute, do: func(now time.Time) bool { return r.claimHandover(id, other, 0, now) }, state: []MarketHandover{
+		{name: "claim by a workshop the post does not name", at: 2 * time.Minute, do: func(now time.Time) bool { return r.ClaimHandover(id, other, 0, now) }, state: []MarketHandover{
 			{id: 1, customer: customer, recipe: recipe, crafters: []int32{crafter}, state: HandoverPosted, expires: at(HandoverPostTTL)},
 		}},
-		{name: "claim", at: 2 * time.Minute, do: func(now time.Time) bool { return r.claimHandover(id, crafter, 0, now) }, want: true, moved: true, state: []MarketHandover{
+		{name: "claim", at: 2 * time.Minute, do: func(now time.Time) bool { return r.ClaimHandover(id, crafter, 0, now) }, want: true, moved: true, state: []MarketHandover{
 			{id: 1, customer: customer, crafter: crafter, recipe: recipe, crafters: []int32{crafter}, state: HandoverClaimed, expires: at(2*time.Minute + handoverClaimTTL)},
 		}},
-		{name: "claimed already", at: 3 * time.Minute, do: func(now time.Time) bool { return r.claimHandover(id, other, 0, now) }, state: []MarketHandover{
+		{name: "claimed already", at: 3 * time.Minute, do: func(now time.Time) bool { return r.ClaimHandover(id, other, 0, now) }, state: []MarketHandover{
 			{id: 1, customer: customer, crafter: crafter, recipe: recipe, crafters: []int32{crafter}, state: HandoverClaimed, expires: at(2*time.Minute + handoverClaimTTL)},
 		}},
-		{name: "ready by another crafter", at: 3 * time.Minute, do: func(now time.Time) bool { return r.readyHandover(id, other, readyAt, now) }, state: []MarketHandover{
+		{name: "ready by another crafter", at: 3 * time.Minute, do: func(now time.Time) bool { return r.ReadyHandover(id, other, readyAt, now) }, state: []MarketHandover{
 			{id: 1, customer: customer, crafter: crafter, recipe: recipe, crafters: []int32{crafter}, state: HandoverClaimed, expires: at(2*time.Minute + handoverClaimTTL)},
 		}},
-		{name: "ready", at: 4 * time.Minute, do: func(now time.Time) bool { return r.readyHandover(id, crafter, readyAt, now) }, want: true, moved: true, state: []MarketHandover{
+		{name: "ready", at: 4 * time.Minute, do: func(now time.Time) bool { return r.ReadyHandover(id, crafter, readyAt, now) }, want: true, moved: true, state: []MarketHandover{
 			{id: 1, customer: customer, crafter: crafter, recipe: recipe, crafters: []int32{crafter}, state: HandoverReady, expires: at(2*time.Minute + handoverClaimTTL), at: readyAt},
 		}},
-		{name: "done by a stranger", at: 5 * time.Minute, do: func(now time.Time) bool { return r.doneHandover(id, other, now) }, state: []MarketHandover{
+		{name: "done by a stranger", at: 5 * time.Minute, do: func(now time.Time) bool { return r.DoneHandover(id, other, now) }, state: []MarketHandover{
 			{id: 1, customer: customer, crafter: crafter, recipe: recipe, crafters: []int32{crafter}, state: HandoverReady, expires: at(2*time.Minute + handoverClaimTTL), at: readyAt},
 		}},
-		{name: "done", at: 5 * time.Minute, do: func(now time.Time) bool { return r.doneHandover(id, customer, now) }, want: true, moved: true, state: []MarketHandover{
+		{name: "done", at: 5 * time.Minute, do: func(now time.Time) bool { return r.DoneHandover(id, customer, now) }, want: true, moved: true, state: []MarketHandover{
 			{id: 1, customer: customer, crafter: crafter, recipe: recipe, crafters: []int32{crafter}, state: HandoverDone, expires: at(2*time.Minute + handoverClaimTTL), at: readyAt},
 		}},
 		{name: "the claim ends", at: 2*time.Minute + handoverClaimTTL, do: func(time.Time) bool { return true }, want: true, moved: true},
 		{name: "a second post", at: 13 * time.Minute, do: func(now time.Time) bool {
-			id = r.postHandover(customer, recipe, 0, []int32{crafter}, 0, now)
+			id = r.PostHandover(customer, recipe, 0, []int32{crafter}, 0, now)
 			return id == 2
 		}, want: true, moved: true, state: []MarketHandover{
 			{id: 2, customer: customer, recipe: recipe, crafters: []int32{crafter}, state: HandoverPosted, expires: at(13*time.Minute + HandoverPostTTL)},
 		}},
 		{name: "posted again naming another workshop", at: 14 * time.Minute, do: func(now time.Time) bool {
-			return r.postHandover(customer, recipe, 0, []int32{other}, 0, now) == id
+			return r.PostHandover(customer, recipe, 0, []int32{other}, 0, now) == id
 		}, want: true, moved: true, state: []MarketHandover{
 			{id: 2, customer: customer, recipe: recipe, crafters: []int32{other}, state: HandoverPosted, expires: at(13*time.Minute + HandoverPostTTL)},
 		}},
-		{name: "claimed as its post ends", at: 13*time.Minute + HandoverPostTTL, do: func(now time.Time) bool { return r.claimHandover(id, crafter, 0, now) }, moved: true},
+		{name: "claimed as its post ends", at: 13*time.Minute + HandoverPostTTL, do: func(now time.Time) bool { return r.ClaimHandover(id, crafter, 0, now) }, moved: true},
 	}
 	var seen uint64
 	for _, s := range steps {
@@ -194,7 +194,7 @@ func TestMarketBoardHandovers(t *testing.T) {
 		if got := s.do(now); got != s.want {
 			t.Fatalf("%s: %v, want %v", s.name, got, s.want)
 		}
-		v, moved := r.snapshot(seen, now)
+		v, moved := r.Snapshot(seen, now)
 		if moved != s.moved {
 			t.Fatalf("%s: version moved %v, want %v", s.name, moved, s.moved)
 		}
@@ -211,29 +211,29 @@ func TestMarketBoardHandovers(t *testing.T) {
 // demand and every hand-over it is a side of; the other bots' stay.
 func TestMarketBoardLeave(t *testing.T) {
 	r := NewStoreRegistry([]Point{{}}, nil, 5, 150)
-	a, _ := r.claim(Point{}, false)
-	b, _ := r.claim(Point{X: 500}, false)
-	r.publish(a, MarketListing{kind: storeSell, owner: 1}, t0)
-	r.publish(b, MarketListing{kind: storeBuy, owner: 2, buy: []MarketBuyRow{{item: 60, count: 5, price: 30, wanted: 3}}}, t0)
-	r.setDemand(1, []DemandPiece{{item: 50, most: 10}})
-	r.setDemand(2, []DemandPiece{{item: 60, most: 10}})
-	r.postHandover(1, 7, 0, []int32{3}, 0, t0)
-	asCrafter := r.postHandover(3, 8, 0, []int32{1}, 0, t0)
-	r.claimHandover(asCrafter, 1, 0, t0)
-	others := r.postHandover(2, 9, 0, []int32{4}, 0, t0)
-	r.claimHandover(others, 4, 0, t0)
+	a, _ := r.Claim(Point{}, false)
+	b, _ := r.Claim(Point{X: 500}, false)
+	r.Publish(a, MarketListing{kind: storeSell, owner: 1}, t0)
+	r.Publish(b, MarketListing{kind: storeBuy, owner: 2, buy: []MarketBuyRow{{item: 60, count: 5, price: 30, wanted: 3}}}, t0)
+	r.SetDemand(1, []DemandPiece{{item: 50, most: 10}})
+	r.SetDemand(2, []DemandPiece{{item: 60, most: 10}})
+	r.PostHandover(1, 7, 0, []int32{3}, 0, t0)
+	asCrafter := r.PostHandover(3, 8, 0, []int32{1}, 0, t0)
+	r.ClaimHandover(asCrafter, 1, 0, t0)
+	others := r.PostHandover(2, 9, 0, []int32{4}, 0, t0)
+	r.ClaimHandover(others, 4, 0, t0)
 	before := r.boardVersion(t0)
-	r.leave(1)
+	r.Leave(1)
 	v := boardView(t, r, t0)
 	if v.version == before || len(v.listings) != 1 || v.listings[0].owner != 2 || v.listings[0].buy[0].wanted != 3 ||
 		!reflect.DeepEqual(v.demand, []MarketDemand{{2, DemandPiece{item: 60, most: 10}}}) ||
 		len(v.handovers) != 1 || v.handovers[0].id != others {
 		t.Errorf("board %+v after bot 1 left, want only bot 2's listing and demand and hand-over %d, the version moved", v, others)
 	}
-	if r.leave(5); r.boardVersion(t0) != v.version {
+	if r.Leave(5); r.boardVersion(t0) != v.version {
 		t.Error("version moved as a bot with nothing on the board left")
 	}
-	if _, ok := r.snapshot(v.version, t0); ok {
+	if _, ok := r.Snapshot(v.version, t0); ok {
 		t.Error("snapshot copied with the version unmoved")
 	}
 }
@@ -258,10 +258,10 @@ func TestStoreRegistryWorkshopPlace(t *testing.T) {
 			r := NewStoreRegistry([]Point{{}}, nil, tt.perTown, 150)
 			for i, w := range tt.claims {
 				at := Point{X: int32(i) * 200}
-				if room := r.hasRoom(at, w); room != tt.want[i] {
+				if room := r.HasRoom(at, w); room != tt.want[i] {
 					t.Fatalf("claim %d (workshop %v): room %v, want %v", i, w, room, tt.want[i])
 				}
-				if _, ok := r.claim(at, w); ok != tt.want[i] {
+				if _, ok := r.Claim(at, w); ok != tt.want[i] {
 					t.Fatalf("claim %d (workshop %v) = %v, want %v", i, w, ok, tt.want[i])
 				}
 			}
@@ -287,7 +287,7 @@ func TestStorePublishesListing(t *testing.T) {
 			wantPayload: botwire.EncodeSetPrivateStoreListSell(false, []storeRow{{Object: 102, Count: 10, Price: 7}, {Object: 107, Count: 1, Price: 700}}),
 		},
 	})
-	if v, ok := b.cfg.Stores.snapshot(0, at(8*time.Second)); ok {
+	if v, ok := b.cfg.Stores.Snapshot(0, at(8*time.Second)); ok {
 		t.Fatalf("board %+v before the store showed open, want nothing listed", v)
 	}
 	name := b.world.Self.Name
@@ -322,11 +322,11 @@ func TestStorePublishesListing(t *testing.T) {
 			moved: true,
 		},
 	}
-	seen, _ := b.cfg.Stores.snapshot(0, at(8*time.Second))
+	seen, _ := b.cfg.Stores.Snapshot(0, at(8*time.Second))
 	for _, s := range steps {
 		runTrainerSteps(t, b, []trainerStep{s.step})
 		now := at(s.step.at)
-		v, moved := b.cfg.Stores.snapshot(seen.version, now)
+		v, moved := b.cfg.Stores.Snapshot(seen.version, now)
 		if moved != s.moved {
 			t.Fatalf("%s: version moved %v, want %v", s.step.name, moved, s.moved)
 		}
@@ -349,12 +349,12 @@ func TestStoreRunLeavesMarket(t *testing.T) {
 	b := newStoreBrain(t, 1000)
 	r := b.cfg.Stores
 	b.cfg.Market = r
-	id, _ := r.claim(Point{}, false)
+	id, _ := r.Claim(Point{}, false)
 	b.store.claim, b.store.claimed, b.store.step = id, true, storeOpen
-	r.publish(id, MarketListing{kind: storeSell, owner: selfID}, t0)
-	r.setDemand(selfID, []DemandPiece{{item: 50, most: 10}})
-	r.setDemand(pcID, []DemandPiece{{item: 60, most: 10}})
-	r.claimHandover(r.postHandover(pcID, 7, 0, []int32{selfID}, 0, t0), selfID, 0, t0)
+	r.Publish(id, MarketListing{kind: storeSell, owner: selfID}, t0)
+	r.SetDemand(selfID, []DemandPiece{{item: 50, most: 10}})
+	r.SetDemand(pcID, []DemandPiece{{item: 60, most: 10}})
+	r.ClaimHandover(r.PostHandover(pcID, 7, 0, []int32{selfID}, 0, t0), selfID, 0, t0)
 	done := make(chan struct{})
 	close(done)
 	if err := b.Run(done, nil); err != nil {

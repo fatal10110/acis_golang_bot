@@ -445,7 +445,7 @@ func (d budgetData) budgetFights(t *testing.T, r budgetRow, c budgetChar) (step,
 	var held, lower []*datapack.Spot
 	for i := range d.spots {
 		s := &d.spots[i]
-		fits := policy.fits(s, int(r.level))
+		fits := policy.Fits(s, int(r.level))
 		under := s.MaxLevel < int(r.level)-policy.Above
 		if s.Event != "" || !fits && !under {
 			continue
@@ -823,7 +823,7 @@ func (res budgetResult) plainFight() budgetFight {
 // Damage one whose kit may hit under the reserve, alone, and that passes its
 // margin with no kill step on most of the spots it holds.
 func (res budgetResult) plainWins(role Role) bool {
-	return role == RoleDamage && res.row.bd.Kit.Melee.allows(true, true) && res.plainShare >= 0.5
+	return role == RoleDamage && res.row.bd.Kit.Melee.Allows(true, true) && res.plainShare >= 0.5
 }
 
 // lever names what FE2 has for the row in role (docs/composition.md FE2).
@@ -954,7 +954,7 @@ func budgetTables(t *testing.T, d budgetData) string {
 			plain := "none pass"
 			if res.plainShare > 0 {
 				plain = fmt.Sprintf("%s, %s", budgetPct(res.plainShare), budgetPct(res.plainRest(0)))
-				if !res.row.bd.Kit.Melee.allows(true, true) {
+				if !res.row.bd.Kit.Melee.Allows(true, true) {
 					plain += " (kit holds)"
 				}
 			}

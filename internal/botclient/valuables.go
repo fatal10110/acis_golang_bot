@@ -413,7 +413,7 @@ func (b *Brain) valuableTemplate(template int32, enchant uint16) bool {
 	if _, shopSells := m.cheapest[template]; shopSells {
 		return false
 	}
-	return p.valuable(m.valueScore(p, template, int(enchant)))
+	return p.Valuable(m.ValueScore(p, template, int(enchant)))
 }
 
 // valuableRow reports whether private warehouse row r passes the warehouse
@@ -462,7 +462,7 @@ func (b *Brain) syncValuables(now time.Time) {
 // their reference price, never below the floor.
 func (b *Brain) firstAsk(k valuableKey) int64 {
 	p := b.persona.Valuables
-	sc := b.cfg.Travel.valueScore(p, k.template, int(k.enchant))
+	sc := b.cfg.Travel.ValueScore(p, k.template, int(k.enchant))
 	pct := min(p.MaxAsk, 100+p.AskPerRarity*sc.r)
 	ask := int64(math.Ceil(float64(sc.ref)*pct/100)) + int64(sc.w) - int64(sc.ref)
 	return max(ask, b.valuableFloor(k))
@@ -473,13 +473,13 @@ func (b *Brain) firstAsk(k valuableKey) int64 {
 // whichever is higher.
 func (b *Brain) valuableFloor(k valuableKey) int64 {
 	p := b.persona.Valuables
-	sc := b.cfg.Travel.valueScore(p, k.template, int(k.enchant))
+	sc := b.cfg.Travel.ValueScore(p, k.template, int(k.enchant))
 	return max(int64(math.Ceil(sc.w*float64(p.FloorPct)/100)), int64(b.storePrice(sc.ref)))
 }
 
-// lowered is the ask after an unsold round: RoundStep points of the
+// Lowered is the ask after an unsold round: RoundStep points of the
 // reference price ref lower, never below floor.
-func (p ValuablePolicy) lowered(ask int64, ref int32, floor int64) int64 {
+func (p ValuablePolicy) Lowered(ask int64, ref int32, floor int64) int64 {
 	return max(ask-int64(p.RoundStep)*int64(ref)/100, floor)
 }
 
@@ -528,21 +528,21 @@ func (b *Brain) ruleValuables(now time.Time) (Action, bool) {
 // gradeLetters are the crystal grades as an ad names them, by grade.
 var gradeLetters = [...]string{1: "D", 2: "C", 3: "B", 4: "A", 5: "S"}
 
-// itemLabel is how an ad names units of entry k at price each
+// ItemLabel is how an ad names units of entry k at price each
 // (docs/valuables/ads.md "Lines"): "2x " for several units, "+5 " for an
 // enchanted one, the template's name ("item <id>" for none), " (C)" for
 // graded gear, and the price as players write it (priceText).
-func (m *TravelMap) itemLabel(k valuableKey, units, price int64) string {
-	label := m.itemName(k) + " " + priceText(price)
+func (m *TravelMap) ItemLabel(k valuableKey, units, price int64) string {
+	label := m.ItemName(k) + " " + priceText(price)
 	if units > 1 {
 		return fmt.Sprintf("%dx %s", units, label)
 	}
 	return label
 }
 
-// itemName is how a line names entry k: itemLabel's without units or
+// ItemName is how a line names entry k: itemLabel's without units or
 // price.
-func (m *TravelMap) itemName(k valuableKey) string {
+func (m *TravelMap) ItemName(k valuableKey) string {
 	var sb strings.Builder
 	if k.enchant > 0 {
 		fmt.Fprintf(&sb, "+%d ", k.enchant)

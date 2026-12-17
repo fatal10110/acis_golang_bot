@@ -282,7 +282,7 @@ func TestBrainStatusPenalties(t *testing.T) {
 				b.world.Apply(SkillList{Skills: []KnownSkill{{ID: gradePenaltySkill, Level: 1, Passive: true}}}, t0)
 			}
 			b.publishStatus(t0, true)
-			st := l.board.load()
+			st := l.board.Load()
 			want := tt.want
 			want.RunSpeed, want.Running, want.DeathPenalty = 63, true, 2
 			got := Status{

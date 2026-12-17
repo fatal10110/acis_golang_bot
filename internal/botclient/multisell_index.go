@@ -47,9 +47,9 @@ type MultisellSource struct {
 	entry int
 }
 
-// multisellSources are the multisell rows that make item, in list file
+// MultisellSources are the multisell rows that make item, in list file
 // order then row order: nil when no list a spawned NPC opens makes it.
-func (m *TravelMap) multisellSources(item int32) []MultisellSource {
+func (m *TravelMap) MultisellSources(item int32) []MultisellSource {
 	return m.multisells[item]
 }
 
@@ -150,9 +150,9 @@ type MultisellPage struct {
 	found    bool
 }
 
-// read reads page; a page that does not read (missing, or climbing out
+// Read reads page; a page that does not read (missing, or climbing out
 // with "..") is not found and links nothing.
-func (p MultisellPages) read(page string) MultisellPage {
+func (p MultisellPages) Read(page string) MultisellPage {
 	if pg, ok := p.cache[page]; ok {
 		return pg
 	}
@@ -162,16 +162,16 @@ func (p MultisellPages) read(page string) MultisellPage {
 	return pg
 }
 
-// chatPage is chat page val of an NPC of template npc whose pages are in
+// ChatPage is chat page val of an NPC of template npc whose pages are in
 // dir (npc/folk_chat.go chatPage): <npc>.htm for 0, else <npc>-<val>.htm;
 // a page missing from data/html/default reads npcdefault.htm.
-func (p MultisellPages) chatPage(dir string, npc int32, val int) string {
+func (p MultisellPages) ChatPage(dir string, npc int32, val int) string {
 	name := strconv.Itoa(int(npc))
 	if val != 0 {
 		name += "-" + strconv.Itoa(val)
 	}
 	page := dir + "/" + name + ".htm"
-	if dir == "default" && !p.read(page).found {
+	if dir == "default" && !p.Read(page).found {
 		return "npcdefault.htm"
 	}
 	return page
@@ -206,12 +206,12 @@ func (p MultisellPages) opens(npc int32, typ string) map[string]MultisellReach {
 		seen[key] = true
 		queue = append(queue, step{page: page, bypasses: path, minLevel: minLevel, maxLevel: maxLevel})
 	}
-	visit(p.chatPage(dir, npc, 0), nil, 0, 0)
+	visit(p.ChatPage(dir, npc, 0), nil, 0, 0)
 	out := make(map[string]MultisellReach)
 	for len(queue) > 0 {
 		at := queue[0]
 		queue = queue[1:]
-		for _, cmd := range p.read(at.page).bypasses {
+		for _, cmd := range p.Read(at.page).bypasses {
 			path := append(slices.Clip(at.bypasses), cmd)
 			if name, ok := multisellName(cmd, merchant); ok {
 				if _, done := out[name]; !done {
@@ -238,7 +238,7 @@ func (p MultisellPages) opens(npc int32, typ string) map[string]MultisellReach {
 						val = int(n)
 					}
 				}
-				visit(p.chatPage(dir, npc, val), path, at.minLevel, at.maxLevel)
+				visit(p.ChatPage(dir, npc, val), path, at.minLevel, at.maxLevel)
 			case strings.HasPrefix(cmd, "Link") && len(cmd) > len("Link "):
 				visit(strings.TrimSpace(cmd[len("Link "):]), path, at.minLevel, at.maxLevel)
 			}

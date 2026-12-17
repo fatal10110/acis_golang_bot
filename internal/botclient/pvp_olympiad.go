@@ -119,9 +119,9 @@ func defaultOlympiadPolicy() OlympiadPolicy {
 	}
 }
 
-// open reports whether the server takes a registration at now: inside a
+// Open reports whether the server takes a registration at now: inside a
 // competition window and at least olympiadClosing before its end.
-func (p OlympiadPolicy) open(now time.Time) bool {
+func (p OlympiadPolicy) Open(now time.Time) bool {
 	zone := p.Zone
 	if zone == nil {
 		zone = time.UTC
@@ -138,8 +138,8 @@ func (p OlympiadPolicy) open(now time.Time) bool {
 	return false
 }
 
-// day is the server's calendar day of now, which the daily tries count.
-func (p OlympiadPolicy) day(now time.Time) string {
+// Day is the server's calendar day of now, which the daily tries count.
+func (p OlympiadPolicy) Day(now time.Time) string {
 	if p.Zone != nil {
 		now = now.In(p.Zone)
 	} else {
@@ -404,7 +404,7 @@ func (b *Brain) olympiadSent(a Action, now time.Time) {
 // (the stadium's strip takes it out of its party).
 func (b *Brain) mayRegister(now time.Time) bool {
 	o, p, s := &b.oly, &b.persona.Olympiad, &b.world.Self
-	if o.stopped || o.tries >= p.Tries || now.Before(o.retryAt) || !p.open(now) {
+	if o.stopped || o.tries >= p.Tries || now.Before(o.retryAt) || !p.Open(now) {
 		return false
 	}
 	full := s.InvLimit > 0 && 5*int32(len(b.world.Inventory.Items)) >= 4*s.InvLimit
@@ -462,7 +462,7 @@ func (b *Brain) ruleOlympiadEntry(now time.Time) (Action, bool) {
 	if !b.olympiadOn() || b.inOlympiad(now) || b.world.Self.InCombat {
 		return Action{}, false
 	}
-	if day := p.day(now); day != o.day {
+	if day := p.Day(now); day != o.day {
 		o.day, o.tries, o.stopped = day, 0, false
 	}
 	v := &o.v

@@ -250,7 +250,7 @@ func TestUndeadSpot(t *testing.T) {
 		{"under half", []datapack.Mob{{NPCID: 1, Count: 1}, {NPCID: 2, Count: 2}}, false},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
-			if got := m.undeadSpot(&datapack.Spot{Monsters: tt.mobs}); got != tt.want {
+			if got := m.UndeadSpot(&datapack.Spot{Monsters: tt.mobs}); got != tt.want {
 				t.Errorf("undeadSpot = %v, want %v", got, tt.want)
 			}
 		})

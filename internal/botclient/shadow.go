@@ -128,7 +128,7 @@ func (b *Brain) keptWeapon(w *worn) Item {
 		if !ok || slotOf(g.part) != slotWeapon || !b.upgrade(it, &bare) {
 			continue
 		}
-		if best.ObjectID == 0 || cmp.Or(cmp.Compare(b.pieceScore(&bare, &bestG, best), b.pieceScore(&bare, &g, it)), cmp.Compare(class.weaponRank(g.kind), class.weaponRank(bestG.kind)), cmp.Compare(it.ObjectID, best.ObjectID)) < 0 {
+		if best.ObjectID == 0 || cmp.Or(cmp.Compare(b.pieceScore(&bare, &bestG, best), b.pieceScore(&bare, &g, it)), cmp.Compare(class.WeaponRank(g.kind), class.WeaponRank(bestG.kind)), cmp.Compare(it.ObjectID, best.ObjectID)) < 0 {
 			best, bestG = it, g
 		}
 	}
@@ -302,8 +302,8 @@ func (b *Brain) weaponNear(w *worn) bool {
 	return false
 }
 
-// inBand reports whether reach r opens its list to a talker of level.
-func (r MultisellReach) inBand(level int32) bool {
+// InBand reports whether reach r opens its list to a talker of level.
+func (r MultisellReach) InBand(level int32) bool {
 	return (r.minLevel == 0 || int(level) >= r.minLevel) && (r.maxLevel == 0 || int(level) <= r.maxLevel)
 }
 
@@ -360,9 +360,9 @@ func (b *Brain) rental(now time.Time) (shadowOffer, bool) {
 		}
 		g := m.shadowWeapons[id]
 		score := b.pieceScore(&perm, &g, it)
-		for _, src := range m.multisellSources(id) {
+		for _, src := range m.MultisellSources(id) {
 			price, ok := rowAdena(src.list.rows[src.entry])
-			if !ok || price > left || !slices.ContainsFunc(src.list.reach, func(r MultisellReach) bool { return r.inBand(level) }) {
+			if !ok || price > left || !slices.ContainsFunc(src.list.reach, func(r MultisellReach) bool { return r.InBand(level) }) {
 				continue
 			}
 			if best.item == 0 || score > bestScore || score == bestScore && price < best.price {
@@ -431,7 +431,7 @@ func (b *Brain) ruleShadow(now time.Time) (Action, bool) {
 func (b *Brain) shadowReach(npcID int32) (MultisellReach, bool) {
 	level := b.world.Self.Level
 	for _, r := range b.shadow.offer.src.list.reach {
-		if r.npc == npcID && r.inBand(level) {
+		if r.npc == npcID && r.InBand(level) {
 			return r, true
 		}
 	}
@@ -454,7 +454,7 @@ func (b *Brain) startShadow(now time.Time) bool {
 	level := b.world.Self.Level
 	var npcs []int32
 	for _, reach := range offer.src.list.reach {
-		if reach.inBand(level) && !r.shunned.held(reach.npc, now) {
+		if reach.InBand(level) && !r.shunned.held(reach.npc, now) {
 			npcs = append(npcs, reach.npc)
 		}
 	}
@@ -480,7 +480,7 @@ func (b *Brain) shadowTrade(now time.Time) (Action, bool) {
 	}
 	switch t.step {
 	case msTalk:
-		o := b.world.object(r.v.obj)
+		o := b.world.Object(r.v.obj)
 		if o == nil || o.Dead || b.world.Target != r.v.obj {
 			b.giveUp(errandShadow, stepList, reasonLost, now)
 			r.shun(now)

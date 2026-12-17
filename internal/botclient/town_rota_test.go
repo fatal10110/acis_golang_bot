@@ -23,7 +23,7 @@ func TestTownRotation(t *testing.T) {
 	b := newTripBrain(t, soeStack(2))
 	b.persona.Town = rotaPolicy(stay, farm)
 	b.spot = spotVisit{}
-	b.cfg.Spots.releaseN(0, 1)
+	b.cfg.Spots.ReleaseN(0, 1)
 	start := at(time.Second)
 
 	if _, ok := b.ruleSpot(start); ok || b.spot.held || b.cfg.Spots.Held(0) != 0 {
@@ -174,7 +174,7 @@ func TestTownRotationOrder(t *testing.T) {
 			b := newTripBrain(t, soeStack(2))
 			b.persona.Town = rotaPolicy(stay, farm)
 			b.spot = spotVisit{}
-			b.cfg.Spots.releaseN(0, 1)
+			b.cfg.Spots.ReleaseN(0, 1)
 			b.world.Self.move = StopAt(town)
 			now := at(time.Minute)
 			b.rota = tc.rota(now)

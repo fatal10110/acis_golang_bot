@@ -4,4 +4,4 @@ package botclient
 
 // Status reads the snapshot the brain's link holds. White-box tests call it;
 // a spec reads Driver.Bot().Status().
-func (b *Brain) Status() Status { return b.cfg.link.board.load() }
+func (b *Brain) Status() Status { return b.cfg.link.board.Load() }

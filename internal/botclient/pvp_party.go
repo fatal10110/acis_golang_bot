@@ -81,7 +81,7 @@ func (b *Brain) partyStrike(attacker, target int32, now time.Time) bool {
 		p.struck[target] = now
 		return false
 	}
-	o := b.world.object(attacker)
+	o := b.world.Object(attacker)
 	if o == nil || !b.inParty(target) || o.Kind != KindPlayer && !o.Summon {
 		return false
 	}
@@ -129,7 +129,7 @@ func (b *Brain) healSeen(caster, skill, level int32, targets []int32, now time.T
 // targets at now (healSeen), and reports when the PvP reaction to it is
 // due.
 func (b *Brain) launchSeen(e MagicSkillLaunched, now time.Time) time.Time {
-	o := b.world.object(e.CasterID)
+	o := b.world.Object(e.CasterID)
 	if o == nil || o.Kind != KindPlayer || !b.healSeen(e.CasterID, e.SkillID, e.Level, e.Targets, now) {
 		return time.Time{}
 	}
@@ -145,7 +145,7 @@ func (b *Brain) hitters(now time.Time) map[int32]partyHit {
 		if now.Sub(h.at) > AttackerWindow {
 			continue
 		}
-		if o := b.world.object(id); o != nil && o.Summon {
+		if o := b.world.Object(id); o != nil && o.Summon {
 			if id = b.summonOwner(id, now); id == 0 {
 				continue
 			}
@@ -168,7 +168,7 @@ func (b *Brain) partyEnemies(now time.Time) []int32 {
 	}
 	var ids []int32
 	add := func(id int32) {
-		if o := b.world.object(id); o != nil && o.Kind == KindPlayer && !slices.Contains(ids, id) && b.mayFight(id, now) {
+		if o := b.world.Object(id); o != nil && o.Kind == KindPlayer && !slices.Contains(ids, id) && b.mayFight(id, now) {
 			ids = append(ids, id)
 		}
 	}
@@ -323,14 +323,14 @@ func (b *Brain) rulePartyFight(now time.Time) (Action, bool) {
 // fights back (ruleAttacked).
 func (b *Brain) healerStand(now time.Time) (Action, bool) {
 	enemies := b.partyEnemies(now)
-	lead := b.world.object(b.assisted())
+	lead := b.world.Object(b.assisted())
 	if len(enemies) == 0 || lead == nil || len(b.attackers(now)) > 0 {
 		return Action{}, false
 	}
 	var cx, cy float64
 	n := 0
 	for _, id := range enemies {
-		if o := b.world.object(id); o != nil {
+		if o := b.world.Object(id); o != nil {
 			p := o.Position(now)
 			cx, cy, n = cx+float64(p.X), cy+float64(p.Y), n+1
 		}
@@ -386,7 +386,7 @@ func (b *Brain) rulePartyBuff(now time.Time) (Action, bool) {
 			r := b.pvp.opponents[id]
 			return r != nil && slices.Contains(step.Vs, r.Archetype)
 		})
-		if i < 0 || !step.passes(b.stepState(enemies[i], kit.PvP, now)) {
+		if i < 0 || !step.Passes(b.stepState(enemies[i], kit.PvP, now)) {
 			continue
 		}
 		on := []int32{self}
@@ -420,12 +420,12 @@ func (b *Brain) partySleep(id int32, rot []Step, underReserve bool, now time.Tim
 	enemies := b.partyEnemies(now)
 	for _, step := range rot {
 		s, ok := b.skillData(step.Skill)
-		if !ok || step.Target != TargetEnemy || step.rank() != rankAttack || step.Idle || step.Interrupt || step.Break || step.Peel ||
+		if !ok || step.Target != TargetEnemy || step.Rank() != rankAttack || step.Idle || step.Interrupt || step.Break || step.Peel ||
 			!lands(s, "SLEEP", "Sleep") || !b.castReady(step.Skill, now) {
 			continue
 		}
 		for _, e := range enemies {
-			if e == id || b.struck(e, now) || b.stepHeld(e, step.Skill, now) || !step.passes(b.stepState(e, rot, now)) {
+			if e == id || b.struck(e, now) || b.stepHeld(e, step.Skill, now) || !step.Passes(b.stepState(e, rot, now)) {
 				continue
 			}
 			if bot, opp, fighters := b.pvpFighters(e); !b.controlDue(e, step.Skill, bot, opp, fighters, now) {

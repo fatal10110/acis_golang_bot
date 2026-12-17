@@ -159,7 +159,7 @@ func TestSevenSignsVote(t *testing.T) {
 				}
 				s.held = duskSeals(tt.status)
 			}
-			if got := s.vote(SevenSignsPolicy{Seal: tt.pref}.seal()); got != tt.want {
+			if got := s.vote(SevenSignsPolicy{Seal: tt.pref}.VotedSeal()); got != tt.want {
 				t.Fatalf("vote = %d, want %d", got, tt.want)
 			}
 		})

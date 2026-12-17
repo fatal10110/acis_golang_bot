@@ -32,7 +32,7 @@ func warSetup(t *testing.T, b *Brain, name string, p Point) {
 	b.persona.PvP.FightWar = true
 	b.world.Clan.ID = warOwnClan
 	b.handleOne(t, warFoe(name, warEnemyClan, p), t0)
-	b.world.object(pcID).move = StopAt(p)
+	b.world.Object(pcID).move = StopAt(p)
 	clear(b.world.Attackers)
 	b.reactAt = time.Time{}
 }
@@ -227,7 +227,7 @@ func TestPvPWarGuard(t *testing.T) {
 		blink := flagTo(2)
 		blink.Relation = warMark.Relation
 		b.handleOne(t, blink, at(500*time.Millisecond))
-		if o := b.world.object(pcID); b.blinking(pcID, o, at(time.Second)) {
+		if o := b.world.Object(pcID); b.blinking(pcID, o, at(time.Second)) {
 			t.Fatal("the flag guard holds damage on a marked enemy: a kill is a PvP kill")
 		}
 		b.handleOne(t, warFoe(foeName, 0, Point{Y: 300}), at(time.Second))
@@ -237,7 +237,7 @@ func TestPvPWarGuard(t *testing.T) {
 			t.Fatal("a flagged player whose mark cleared is no longer fought")
 		}
 		b.handleOne(t, flagTo(2), at(2*time.Second))
-		if o := b.world.object(pcID); !b.blinking(pcID, o, at(2*time.Second)) {
+		if o := b.world.Object(pcID); !b.blinking(pcID, o, at(2*time.Second)) {
 			t.Fatal("the flag guard is off for a blinking player whose mark cleared")
 		}
 	})

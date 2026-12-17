@@ -75,7 +75,7 @@ func TestRowHF(t *testing.T) {
 		skill  int32 // 0: a melee click
 	}{
 		{"sword", 5, "SWORD", nil, skillPowerStrike},
-		{"sword cooling", 5, "SWORD", func(b *Brain) { b.world.holdSkill(skillPowerStrike, now.Add(time.Minute)) }, 0},
+		{"sword cooling", 5, "SWORD", func(b *Brain) { b.world.HoldSkill(skillPowerStrike, now.Add(time.Minute)) }, 0},
 		{"dagger", 5, "DAGGER", nil, skillMortalBlow},
 		{"bow", 5, "BOW", nil, skillPowerShot},
 		{"bow under 20 % MP", 5, "BOW", func(b *Brain) { b.world.Self.MP = 15 }, 0},
@@ -141,7 +141,7 @@ func TestRowEF(t *testing.T) {
 			b.world.Self.HP = tt.hp
 			b.world.Apply(Attack{AttackerID: npcID, Pos: Point{X: 30}, Hits: []AttackHit{{TargetID: selfID, Damage: 10}}}, t0)
 			if tt.cooling {
-				b.world.holdSkill(SkillElementalHeal, now.Add(time.Minute))
+				b.world.HoldSkill(SkillElementalHeal, now.Add(time.Minute))
 			}
 			rule, a := b.decide(now)
 			if rule != tt.rule || a.kind != tt.want {
@@ -195,7 +195,7 @@ func TestRowDF(t *testing.T) {
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			b := rowBrain(t, tt.class, 15, "", SkillDrainHealth)
-			b.world.holdSkill(SkillDrainHealth, now.Add(time.Minute))
+			b.world.HoldSkill(SkillDrainHealth, now.Add(time.Minute))
 			b.world.Self.HP = 55
 			hitByTwo(b)
 			onGround(t, b)

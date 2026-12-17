@@ -28,7 +28,7 @@ func TestStoreRegistrySetLimits(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			r := NewStoreRegistry([]Point{{}}, nil, 3, 150)
 			for _, at := range []Point{{X: 0}, {X: 200}} {
-				if _, ok := r.claim(at, true); !ok {
+				if _, ok := r.Claim(at, true); !ok {
 					t.Fatalf("store at %v refused", at)
 				}
 			}
@@ -39,7 +39,7 @@ func TestStoreRegistrySetLimits(t *testing.T) {
 			if got := r.Open(); got != 2 {
 				t.Fatalf("%d stores open after the change, want 2: none closed", got)
 			}
-			if room := r.hasRoom(tt.next, true); room != tt.want {
+			if room := r.HasRoom(tt.next, true); room != tt.want {
 				t.Fatalf("room at %v = %v, want %v", tt.next, room, tt.want)
 			}
 		})

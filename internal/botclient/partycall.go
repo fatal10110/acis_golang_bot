@@ -35,6 +35,6 @@ func (b *Brain) hunting() bool {
 	if b.hunted == 0 || (b.world.Target != b.hunted && b.engaged != b.hunted) {
 		return false
 	}
-	o := b.world.object(b.hunted)
+	o := b.world.Object(b.hunted)
 	return o != nil && !o.Dead
 }

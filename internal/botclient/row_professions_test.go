@@ -83,7 +83,7 @@ func TestRowKN(t *testing.T) {
 		{"aggression opens from 400", 24, true, func(b *Brain) {
 			b.world.Apply(NPCInfo{ObjectID: npcID, NPCID: 20001, Attackable: true, Pos: Point{X: 400}}, t0)
 		}, skillAggression},
-		{"drain health while aggression cools", 24, true, func(b *Brain) { b.world.holdSkill(skillAggression, now.Add(time.Minute)) }, SkillDrainHealth},
+		{"drain health while aggression cools", 24, true, func(b *Brain) { b.world.HoldSkill(skillAggression, now.Add(time.Minute)) }, SkillDrainHealth},
 		{"drain health opens before 24", 23, true, nil, SkillDrainHealth},
 		{"shield stun with a shield", 24, true, func(b *Brain) { b.opened = npcID }, skillShieldStun},
 		{"no shield stun without one", 24, false, func(b *Brain) { b.opened = npcID }, skillPowerStrike},
@@ -124,7 +124,7 @@ func TestRowWA(t *testing.T) {
 	}{
 		{"war cry", "BIGBLUNT", append([]int32{skillWarCry}, attacks...), nil, skillWarCry, selfID},
 		{"stun attack", "BIGBLUNT", attacks, nil, skillStunAttack, npcID},
-		{"power smash", "BIGBLUNT", attacks, func(b *Brain) { b.world.holdSkill(skillStunAttack, now.Add(time.Minute)) }, skillPowerSmash, npcID},
+		{"power smash", "BIGBLUNT", attacks, func(b *Brain) { b.world.HoldSkill(skillStunAttack, now.Add(time.Minute)) }, skillPowerSmash, npcID},
 		{"pole, one attacker", "POLE", attacks, nil, 0, 0},
 		{"pole, two attackers", "POLE", attacks, hitByTwo, skillWildSweep, npcID},
 		{"toggle on at engage", "BIGBLUNT", []int32{skillAccuracy, skillViciousStance, skillStunAttack}, nil, skillAccuracy, selfID},
@@ -277,7 +277,7 @@ func TestRowAS(t *testing.T) {
 	}
 	b.opened = npcID
 	fightCast(t, b, now, skillBleed, npcID)
-	b.world.holdSkill(skillBleed, now.Add(time.Minute))
+	b.world.HoldSkill(skillBleed, now.Add(time.Minute))
 	fightCast(t, b, now, skillMortalBlow, npcID)
 
 	b = rowBrain(t, classAssassin, 24, "BOW", all...)
@@ -313,7 +313,7 @@ func TestRowOR(t *testing.T) {
 			b := rowBrain(t, classOrcRaider, 36, "BIGBLUNT", all...)
 			b.cfg.Travel.skillStacks = stackTravel().skillStacks
 			b.world.Self.HP = 25
-			b.world.holdSkill(skillFrenzy, now.Add(time.Minute))
+			b.world.HoldSkill(skillFrenzy, now.Add(time.Minute))
 			ef := []Effect{{SkillID: skillRage, Level: 1, Left: rowEffectDuration}}
 			if tt.frenzy {
 				ef = append(ef, Effect{SkillID: skillFrenzy, Level: 1, Left: time.Minute})
@@ -504,7 +504,7 @@ func TestIndexMaxCharges(t *testing.T) {
 		{m, skillForceBlaster, 1, 0},
 		{nil, skillFocusedForce, 1, 0},
 	} {
-		if got := tt.m.maxChargesOf(tt.skill, tt.level); got != tt.want {
+		if got := tt.m.MaxChargesOf(tt.skill, tt.level); got != tt.want {
 			t.Errorf("maxChargesOf(%d, %d) = %d, want %d", tt.skill, tt.level, got, tt.want)
 		}
 	}

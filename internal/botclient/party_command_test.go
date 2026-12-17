@@ -34,7 +34,7 @@ func newSlotBrain(t *testing.T, l *botLink, p Persona) (*Brain, *recordSender) {
 // newSlotLink is a Bot's link holding order.
 func newSlotLink(order standing) *botLink {
 	l := &botLink{mail: make(chan Mail, mailboxSize), order: order}
-	l.board.store(Status{})
+	l.board.Store(Status{})
 	return l
 }
 
@@ -164,7 +164,7 @@ func TestPartyJoinReplacesStanding(t *testing.T) {
 		}
 		mustPanel(t, b, Command{Kind: CommandJoin, Arg: "Leader Mate"}, at(2*time.Second))
 		b.publishStatus(at(2*time.Second), true)
-		if st := l.board.load(); st.Order != (Command{}) || st.Party != "join Leader Mate" {
+		if st := l.board.Load(); st.Order != (Command{}) || st.Party != "join Leader Mate" {
 			t.Fatalf("status order %q party %q, want none and the join", st.Order, st.Party)
 		}
 		if b.followed() != 0 || b.orderPending {
@@ -300,10 +300,10 @@ func TestPartyJoinAssignedLeader(t *testing.T) {
 		if claims.Held() != 1 {
 			t.Fatalf("claims hold %d leaders, want the holder's one", claims.Held())
 		}
-		if leader, _, _ := claims.held(claimBot0); leader != "" {
+		if leader, _, _ := claims.HeldBy(claimBot0); leader != "" {
 			t.Fatalf("the joining bot holds %q", leader)
 		}
-		if leader, _, _ := claims.held(claimBot1); leader != "Leader" {
+		if leader, _, _ := claims.HeldBy(claimBot1); leader != "Leader" {
 			t.Fatalf("the holder holds %q, want Leader", leader)
 		}
 	})
@@ -357,7 +357,7 @@ func TestPartyWhispered(t *testing.T) {
 			l := linkBrain(b, standing{})
 			b.obey(Verdict{Tell: Tell{sender: gmID, name: "GM", cmd: command{kind: kind, spot: "Wolves"}}, ok: true}, at(time.Second))
 			b.publishStatus(at(time.Second), true)
-			if !l.board.load().Whispered {
+			if !l.board.Load().Whispered {
 				t.Fatal("status not whispered")
 			}
 			for _, c := range []Command{{Kind: CommandJoin, Arg: "Leader"}, {Kind: CommandLead, Arg: "Mate"}} {
@@ -370,7 +370,7 @@ func TestPartyWhispered(t *testing.T) {
 			}
 			mustPanel(t, b, Command{Kind: CommandStay}, at(3*time.Second))
 			b.publishStatus(at(3*time.Second), true)
-			if l.board.load().Whispered {
+			if l.board.Load().Whispered {
 				t.Fatal("status whispered after the panel's stay")
 			}
 			mustPanel(t, b, Command{Kind: CommandJoin, Arg: "Leader"}, at(4*time.Second))
@@ -470,22 +470,22 @@ func TestPartyStatus(t *testing.T) {
 	l := newSlotLink(standing{})
 	b, _ := newSlotBrain(t, l, Persona{})
 	b.publishStatus(at(time.Second), true)
-	if st := l.board.load(); st.Party != "" || st.Whispered || st.PartyLeft != "" {
+	if st := l.board.Load(); st.Party != "" || st.Whispered || st.PartyLeft != "" {
 		t.Fatalf("no slot: party %q whispered %v left %q", st.Party, st.Whispered, st.PartyLeft)
 	}
 	mustPanel(t, b, Command{Kind: CommandLead, Arg: "A B"}, at(2*time.Second))
 	b.publishStatus(at(2*time.Second), true)
-	if st := l.board.load(); st.Party != "lead A B" {
+	if st := l.board.Load(); st.Party != "lead A B" {
 		t.Fatalf("party %q, want lead A B", st.Party)
 	}
 	mustPanel(t, b, Command{Kind: CommandJoin, Arg: "L A B"}, at(3*time.Second))
 	b.publishStatus(at(3*time.Second), true)
-	if st := l.board.load(); st.Party != "join L A B" {
+	if st := l.board.Load(); st.Party != "join L A B" {
 		t.Fatalf("party %q, want join L A B", st.Party)
 	}
 	bot, _, _ := startBot(t, true, &fakeNet{})
 	bot.link.party = Command{Kind: CommandJoin, Arg: "L A"}
-	bot.link.board.store(Status{Whispered: true})
+	bot.link.board.Store(Status{Whispered: true})
 	bot.publish(StateReconnecting, nil)
 	if st := bot.Status(); st.Party != "join L A" || st.Whispered {
 		t.Fatalf("offline party %q whispered %v, want the slot and no hold", st.Party, st.Whispered)

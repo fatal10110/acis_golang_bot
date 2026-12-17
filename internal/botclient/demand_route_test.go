@@ -48,7 +48,7 @@ func drPair(t *testing.T) (holder, cust *Brain, r *StoreRegistry) {
 	cust.cfg.Market = r
 	keepNoFloor(cust)
 	cust.demand.sent = []DemandPiece{{item: drPiece, most: drMost, pays: drPays, units: 1}}
-	r.setDemand(hoCustomer, cust.demand.sent)
+	r.SetDemand(hoCustomer, cust.demand.sent)
 	hoDeliver(t, holder, t0, CharInfo{ObjectID: hoCustomer, Name: "customer", Pos: Point{X: 20}})
 	hoDeliver(t, cust, t0, CharInfo{ObjectID: selfID, Name: "holder", Pos: Point{}})
 	return holder, cust, r
@@ -160,10 +160,10 @@ func TestCustomerSalePost(t *testing.T) {
 	}{
 		{name: "posted and claimed", post: true, claim: true},
 		{name: "pays at the merchant's", edit: func(h, _ *Brain, _ *StoreRegistry) { h.cfg.Travel.prices[drPiece] = int32(drPays) * 2 }},
-		{name: "no buyer", edit: func(_, _ *Brain, r *StoreRegistry) { r.setDemand(hoCustomer, nil) }},
+		{name: "no buyer", edit: func(_, _ *Brain, r *StoreRegistry) { r.SetDemand(hoCustomer, nil) }},
 		{name: "the finder's own demand", edit: func(h, _ *Brain, r *StoreRegistry) {
-			r.setDemand(hoCustomer, nil)
-			r.setDemand(selfID, []DemandPiece{{item: drPiece, most: drMost, pays: drPays, units: 1}})
+			r.SetDemand(hoCustomer, nil)
+			r.SetDemand(selfID, []DemandPiece{{item: drPiece, most: drMost, pays: drPays, units: 1}})
 		}},
 		{name: "a workshop finder", edit: func(h, _ *Brain, _ *StoreRegistry) { h.persona.Workshop.TownMax = 1 }},
 		{name: "the piece kept for the finder's use", edit: func(h, _ *Brain, _ *StoreRegistry) { h.persona.Shop.Keep = []int32{drPiece} }},
@@ -205,8 +205,8 @@ func drDemandBrain(t *testing.T, pays int64, spots ...datapack.Spot) *Brain {
 	m, r := b.cfg.Travel, b.cfg.Market
 	m.prices[drPiece] = drRef
 	m.drops = indexDrops(map[int32]datapack.NPC{dhTurek: dropsOf(datapack.DropKindDrop, 100, drPiece, 2.48, 1, 1)})
-	r.setWants(dhWorkshop, nil)
-	r.setDemand(drCustomer, []DemandPiece{{item: drPiece, most: 400_000, pays: pays, units: 1}})
+	r.SetWants(dhWorkshop, nil)
+	r.SetDemand(drCustomer, []DemandPiece{{item: drPiece, most: 400_000, pays: pays, units: 1}})
 	r.rebuildLedger(t0)
 	return b
 }
@@ -232,8 +232,8 @@ func TestDemandCustomerPieceRanks(t *testing.T) {
 		}},
 		{name: "a workshop", pays: 200_000, edit: func(b *Brain) { b.persona.Workshop.TownMax = 1 }},
 		{name: "claims full", pays: 200_000, edit: func(b *Brain) {
-			b.cfg.Market.claimWant(other1, drPiece, false, wantClaimTTL, t0)
-			b.cfg.Market.claimWant(other2, drPiece, false, wantClaimTTL, t0)
+			b.cfg.Market.ClaimWant(other1, drPiece, false, wantClaimTTL, t0)
+			b.cfg.Market.ClaimWant(other2, drPiece, false, wantClaimTTL, t0)
 		}},
 	}
 	for _, tt := range tests {
@@ -279,7 +279,7 @@ func TestDemandPiecesPays(t *testing.T) {
 			t.Fatalf("adena %d: pieces %+v, want the mail at most %d pays %d", adena, ps, 429000*3/2, min(int64(429000*3/2), left))
 		}
 		r := c.cfg.Market
-		r.setDemand(selfID, ps)
+		r.SetDemand(selfID, ps)
 		r.rebuildLedger(t0)
 		if it, ok := r.Ledger().Item(salamanderMail); !ok || it.Hunt != ps[0].pays {
 			t.Fatalf("adena %d: ledger %+v, want hunt %d", adena, it, ps[0].pays)
@@ -335,7 +335,7 @@ func TestDemandKeepJunk(t *testing.T) {
 func TestDemandPartyRouting(t *testing.T) {
 	recv, mate := craftLootPair(t)
 	recv.persona.Workshop = WorkshopPolicy{}
-	recv.cfg.Ground.keepOrder(pcID, []int32{huntPlate}, t0)
+	recv.cfg.Ground.KeepOrder(pcID, []int32{huntPlate}, t0)
 	recv.keeperTick(t0)
 	if !slices.Equal(recv.ploot.orders, []int32{huntPlate}) || !recv.keeperTakes(plateOnGround) {
 		t.Fatalf("receiver orders %v, want the plate kept", recv.ploot.orders)
@@ -399,7 +399,7 @@ func TestDemandPartyLeader(t *testing.T) {
 	r := NewStoreRegistry(nil, b.cfg.Travel, 5, 150)
 	b.cfg.Market, b.cfg.Ground = r, NewGroundClaims()
 	b.world.Party.Loot = partyLootFindersKeepers
-	r.setDemand(drCustomer, []DemandPiece{{item: drPiece, most: drMost, pays: drPays, units: 1}})
+	r.SetDemand(drCustomer, []DemandPiece{{item: drPiece, most: drMost, pays: drPays, units: 1}})
 	name := leadNames[abelID]
 	b.setPartySlot(Command{Kind: CommandLead, Arg: "Abel Beth Cole", Hunt: &PartyHunt{NPC: 20001, Level: 24, Spot: "low", Items: []int32{drPiece}, Receiver: name}})
 	now := at(time.Second)
@@ -408,7 +408,7 @@ func TestDemandPartyLeader(t *testing.T) {
 		t.Fatalf("hunt holds %v receiver %d, want the hunt's spot and %d", b.huntHolds(), b.huntReceiver(), abelID)
 	}
 	b.keeperTick(now)
-	if got := b.cfg.Ground.orderItems(abelID, now); !slices.Equal(got, []int32{drPiece}) {
+	if got := b.cfg.Ground.OrderItems(abelID, now); !slices.Equal(got, []int32{drPiece}) {
 		t.Fatalf("receiver's lease %v, want the piece", got)
 	}
 	b.partyClaims(now)

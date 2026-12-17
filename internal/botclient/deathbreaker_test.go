@@ -317,7 +317,7 @@ func TestDeathBreakerShipped(t *testing.T) {
 				t.Fatalf("breaker %v, death %d: the model gives %s kill %.0f s, die %.0f s (ok %v): no death loop", breaker, k+1, sp.Maker, kill, die, ok)
 			}
 			r := b.cfg.Spots
-			if _, ok := r.claimN([]int{i}, 1); !ok {
+			if _, ok := r.ClaimN([]int{i}, 1); !ok {
 				t.Fatalf("breaker %v: %s full", breaker, sp.Maker)
 			}
 			b.spot.idx, b.spot.held, b.spot.earning, b.spot.at = i, true, true, Point{X: sp.Center.X, Y: sp.Center.Y, Z: sp.Z}

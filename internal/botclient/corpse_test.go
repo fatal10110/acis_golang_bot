@@ -181,8 +181,8 @@ func TestCorpsePriority(t *testing.T) {
 			b.world.Self.HP = 65
 		}, want: skillCorpseLifeDrain},
 		{name: "summons cool: drain", skills: allCorpse, setup: func(b *Brain, now time.Time) {
-			b.world.holdSkill(skillSummonCursedMan, now.Add(time.Minute))
-			b.world.holdSkill(skillSummonReanimatedMan, now.Add(time.Minute))
+			b.world.HoldSkill(skillSummonCursedMan, now.Add(time.Minute))
+			b.world.HoldSkill(skillSummonReanimatedMan, now.Add(time.Minute))
 			b.world.Self.HP = 65
 		}, want: skillCorpseLifeDrain},
 		{name: "summon MP short: drain", skills: allCorpse, setup: func(b *Brain, _ time.Time) {

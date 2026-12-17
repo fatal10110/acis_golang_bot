@@ -51,7 +51,7 @@ func TestSpotMarginRows(t *testing.T) {
 	}
 	p := DefaultPersona()
 	p.Spots.Margin = 2.5
-	if got := p.override(CompileBuild(0, OrcFighter.ID, 20, RoleDamage, BranchChoice{}), OrcFighter.ID).Kit.SpotMargin; got != 2.5 {
+	if got := p.Override(CompileBuild(0, OrcFighter.ID, 20, RoleDamage, BranchChoice{}), OrcFighter.ID).Kit.SpotMargin; got != 2.5 {
 		t.Errorf("persona Margin 2.5 compiles %v", got)
 	}
 }

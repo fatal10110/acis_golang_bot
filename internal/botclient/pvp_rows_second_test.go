@@ -214,8 +214,8 @@ func TestPvPMixArcherRowGear(t *testing.T) {
 	m := refTravel()
 	m.classes = map[int32]datapack.Class{th: c}
 	const level = 20
-	bow, _ := m.refFighter(th, true, level)
-	dagger, _ := m.refFighter(th, false, level)
+	bow, _ := m.RefFighter(th, true, level)
+	dagger, _ := m.RefFighter(th, false, level)
 	if bow.Profile.PAtk == dagger.Profile.PAtk {
 		t.Fatalf("bow and dagger references both P. Atk %v", bow.Profile.PAtk)
 	}

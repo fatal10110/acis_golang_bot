@@ -124,7 +124,7 @@ func TestSupportRules(t *testing.T) {
 			setup: func(b *Brain) {
 				healer(b, 34, 100)
 				b.world.Target = pcID
-				b.world.holdSkill(skillBattleHeal, at(time.Minute))
+				b.world.HoldSkill(skillBattleHeal, at(time.Minute))
 			},
 			wantRule: "heal", wantKind: ActCast, wantObject: pcID, wantSkill: skillHeal,
 		},

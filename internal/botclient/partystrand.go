@@ -217,7 +217,7 @@ func (b *Brain) stranded() bool {
 func (b *Brain) setCarried(on bool) {
 	b.partyStrand.carried = on
 	if c, name := b.cfg.PartyClaims, b.world.Self.Name; c != nil && name != "" {
-		c.carry(name, on, b.adena())
+		c.Carry(name, on, b.adena())
 	}
 }
 
@@ -235,7 +235,7 @@ func (b *Brain) carrying() bool {
 	for _, m := range p.Members {
 		names = append(names, m.Name)
 	}
-	return c.carries(names)
+	return c.Carries(names)
 }
 
 // headBackTick plans, once its party ended with it a member

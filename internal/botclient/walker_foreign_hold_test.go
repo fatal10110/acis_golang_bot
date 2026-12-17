@@ -38,7 +38,7 @@ func TestWalkerHoldsThroughForeignRoute(t *testing.T) {
 			origin := Point{}
 			for i, leg := range tt.legs {
 				if i > 0 {
-					now = b.world.Self.arrival().Add(positionTick)
+					now = b.world.Self.Arrival().Add(positionTick)
 					if a, _ := walkStep(t, b, dest, now); a.kind != ActHold {
 						t.Fatalf("leg %d at its end plus a tick: %v, want a hold", i, a.kind)
 					}
@@ -52,7 +52,7 @@ func TestWalkerHoldsThroughForeignRoute(t *testing.T) {
 			}
 			due := now
 			if tt.held {
-				due = b.world.Self.arrival().Add(positionTick + b.world.Self.lag())
+				due = b.world.Self.Arrival().Add(positionTick + b.world.Self.Lag())
 				if a, _ := walkStep(t, b, dest, due.Add(-time.Millisecond)); a.kind != ActHold {
 					t.Fatalf("before the hold's end: %v, want a hold", a.kind)
 				}

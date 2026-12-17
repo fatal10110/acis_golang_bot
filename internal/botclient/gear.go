@@ -227,16 +227,16 @@ var (
 // swordAtkSpd is a sword's attack speed, the one PAtkSpd scales from.
 const swordAtkSpd = 379
 
-// weights are the class's stat weights: evenWeights when it sets none.
-func (c *GearClass) weights() StatWeights {
+// EffectiveWeights are the class's stat weights: evenWeights when it sets none.
+func (c *GearClass) EffectiveWeights() StatWeights {
 	if c.Weights == (StatWeights{}) {
 		return evenWeights
 	}
 	return c.Weights
 }
 
-// score is the score of gear template it at enchant level enchant.
-func (w StatWeights) score(it *datapack.Item, enchant int) float64 {
+// Score is the score of gear template it at enchant level enchant.
+func (w StatWeights) Score(it *datapack.Item, enchant int) float64 {
 	stat := func(name string, base float64) float64 { return base + charmodel.EnchantGain(*it, name, enchant) }
 	atk := stat("pAtk", it.Stats.PAtk)
 	if spd := it.Stats.PAtkSpd; w.PAtkSpd != 0 && spd > 0 {
@@ -792,7 +792,7 @@ func (b *Brain) beatsAsBy(v *gearModel, it Item, g gearItem, w *worn, carried bo
 	case s == slotWeapon && c.part != g.part:
 		// A two-handed weapon for a one-handed one and its shield, or the
 		// other way round.
-		if !class.swaps(c.kind, g.kind) {
+		if !class.Swaps(c.kind, g.kind) {
 			return false
 		}
 		// Both directions value the one-handed side with the best shield
@@ -836,18 +836,18 @@ func (b *Brain) leavesUnlisted(g gearItem, w *worn, class *GearClass) bool {
 	return true
 }
 
-// swaps reports whether weapon types a and b are a one-handed type and its
+// Swaps reports whether weapon types a and b are a one-handed type and its
 // two-handed one, both of which the class wields.
-func (c *GearClass) swaps(a, b string) bool {
+func (c *GearClass) Swaps(a, b string) bool {
 	return a != b && strings.TrimPrefix(a, "BIG") == strings.TrimPrefix(b, "BIG") &&
 		slices.Contains(c.Weapons, a) && slices.Contains(c.Weapons, b)
 }
 
-// weaponRank is where piece kind kind stands in the class's Weapons, the
+// WeaponRank is where piece kind kind stands in the class's Weapons, the
 // first listed first: it breaks a tie between two pieces of one score
 // (ruleGear, planGear). A type the class does not list, and armor, rank
 // last.
-func (c *GearClass) weaponRank(kind string) int {
+func (c *GearClass) WeaponRank(kind string) int {
 	if i := slices.Index(c.Weapons, kind); i >= 0 {
 		return i
 	}
@@ -972,7 +972,7 @@ func (b *Brain) ruleGear(now time.Time) (Action, bool) {
 	}
 	class := b.gearClass()
 	before := func(it Item, gi *gearItem, other Item, og *gearItem) bool {
-		return other.ObjectID == 0 || cmp.Or(cmp.Compare(slotOf(gi.part), slotOf(og.part)), cmp.Compare(b.pieceScore(&w, og, other), b.pieceScore(&w, gi, it)), cmp.Compare(class.weaponRank(gi.kind), class.weaponRank(og.kind)), cmp.Compare(it.ObjectID, other.ObjectID)) < 0
+		return other.ObjectID == 0 || cmp.Or(cmp.Compare(slotOf(gi.part), slotOf(og.part)), cmp.Compare(b.pieceScore(&w, og, other), b.pieceScore(&w, gi, it)), cmp.Compare(class.WeaponRank(gi.kind), class.WeaponRank(og.kind)), cmp.Compare(it.ObjectID, other.ObjectID)) < 0
 	}
 	for _, it := range b.world.Inventory.Items {
 		if !b.upgrade(it, &w) || b.bowWaits(it) {
@@ -1169,7 +1169,7 @@ func (b *Brain) freshPlan(jump int64) (ids, set []int32) {
 	class := b.gearClass()
 	slices.SortStableFunc(ids, func(x, y int32) int {
 		gx, gy := b.cfg.Travel.gear[x], b.cfg.Travel.gear[y]
-		return cmp.Or(cmp.Compare(slotOf(gx.part), slotOf(gy.part)), cmp.Compare(b.pieceScore(&w, &gy, Item{}), b.pieceScore(&w, &gx, Item{})), cmp.Compare(class.weaponRank(gx.kind), class.weaponRank(gy.kind)))
+		return cmp.Or(cmp.Compare(slotOf(gx.part), slotOf(gy.part)), cmp.Compare(b.pieceScore(&w, &gy, Item{}), b.pieceScore(&w, &gx, Item{})), cmp.Compare(class.WeaponRank(gx.kind), class.WeaponRank(gy.kind)))
 	})
 	return ids, set
 }

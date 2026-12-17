@@ -157,18 +157,18 @@ func indexSkillStacks(skills map[datapack.SkillRef]datapack.Skill) map[int32]map
 	return stacks
 }
 
-// stackOf is the stack effect of skill at level (indexBuffPotions); false
+// StackOf is the stack effect of skill at level (indexBuffPotions); false
 // for a skill of no buff potion's stack type. An enchanted level (101 and
 // up), which the skill reader does not read, stacks as the skill's top
 // level.
-func (m *TravelMap) stackOf(skill, level int32) (StackEffect, bool) {
+func (m *TravelMap) StackOf(skill, level int32) (StackEffect, bool) {
 	return stackAt(m.stacks[skill], level)
 }
 
-// skillStackOf is the stack effect of skill at level (indexSkillStacks),
+// SkillStackOf is the stack effect of skill at level (indexSkillStacks),
 // false for a skill without one or with no travel map; an enchanted level
 // stacks as stackOf's.
-func (m *TravelMap) skillStackOf(skill, level int32) (StackEffect, bool) {
+func (m *TravelMap) SkillStackOf(skill, level int32) (StackEffect, bool) {
 	if m == nil {
 		return StackEffect{}, false
 	}
@@ -193,9 +193,9 @@ func indexMaxCharges(skills map[datapack.SkillRef]datapack.Skill) map[datapack.S
 	return out
 }
 
-// maxChargesOf is the most force charges skill holds at level
+// MaxChargesOf is the most force charges skill holds at level
 // (indexMaxCharges); 0 for a skill level without, or with no travel map.
-func (m *TravelMap) maxChargesOf(skill, level int32) int {
+func (m *TravelMap) MaxChargesOf(skill, level int32) int {
 	if m == nil {
 		return 0
 	}

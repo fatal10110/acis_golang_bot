@@ -291,17 +291,17 @@ type statusBoard struct {
 	at time.Time
 }
 
-func (s *statusBoard) load() Status    { return *s.cur.Load() }
-func (s *statusBoard) store(st Status) { s.cur.Store(&st) }
+func (s *statusBoard) Load() Status    { return *s.cur.Load() }
+func (s *statusBoard) Store(st Status) { s.cur.Store(&st) }
 
 // Status is the bot's latest snapshot. It is safe from any goroutine.
-func (b *Bot) Status() Status { return b.link.board.load() }
+func (b *Bot) Status() Status { return b.link.board.Load() }
 
 // publish publishes the bot's offline state, keeping what the last session
 // saw; err, when set, becomes the snapshot's error. It runs on Run's
 // goroutine.
 func (b *Bot) publish(state BotState, err error) {
-	st := b.link.board.load()
+	st := b.link.board.Load()
 	st.At, st.State, st.Rule, st.Spot, st.Walk, st.Stuck, st.Crafter = b.cfg.Clock.Now(), state, "", "", "", "", nil
 	st.Character, st.Order, st.Reconnects = cmp.Or(b.char.Name, st.Character), b.link.order.cmd, b.reconnects
 	st.Party, st.Whispered, st.PartyLeft, st.PartyCall = b.link.party.String(), false, b.link.partyLeft, ""
@@ -315,7 +315,7 @@ func (b *Bot) publish(state BotState, err error) {
 	if err != nil {
 		st.Err = err
 	}
-	b.link.board.store(st)
+	b.link.board.Store(st)
 }
 
 // publishStatus publishes the bot's snapshot online at now: at once when
@@ -326,7 +326,7 @@ func (b *Brain) publishStatus(now time.Time, force bool) {
 		return
 	}
 	l.board.at = now
-	st, w := l.board.load(), b.world
+	st, w := l.board.Load(), b.world
 	s := &w.Self
 	st.At, st.State, st.Rule, st.Order = now, StateOnline, b.lastRule, l.order.cmd
 	st.Party, st.Whispered, st.PartyLeft = l.party.String(), b.orders.whispered, l.partyLeft
@@ -350,8 +350,8 @@ func (b *Brain) publishStatus(now time.Time, force bool) {
 	if s.MaxLoad > 0 {
 		st.Weight = int32(int64(s.Load) * 100 / int64(s.MaxLoad))
 	}
-	st.PartyOff = !b.persona.has(FeatureParty)
-	st.WeightPenalty, st.GradePenalty, st.DeathPenalty = weightBand(s.Load, s.MaxLoad), w.gradePenalty(), s.DeathPenalty
+	st.PartyOff = !b.persona.Has(FeatureParty)
+	st.WeightPenalty, st.GradePenalty, st.DeathPenalty = weightBand(s.Load, s.MaxLoad), w.GradePenalty(), s.DeathPenalty
 	st.Stash = b.wh.stashed
 	st.Stash.Rows = slices.Clone(st.Stash.Rows)
 	b.townStatus(&st)
@@ -384,7 +384,7 @@ func (b *Brain) publishStatus(now time.Time, force bool) {
 		slices.Sort(st.Members)
 	}
 	st.Sighted = sightedPlayers(w.Objects)
-	l.board.store(st)
+	l.board.Store(st)
 }
 
 // SightedPlayer is a player in a bot's sight.

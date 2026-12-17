@@ -67,9 +67,9 @@ func (b *Brain) slowed() bool {
 	return weightBand(s.Load, s.MaxLoad) >= slowBand
 }
 
-// gradePenalty reports whether the server holds the grade penalty on the
+// GradePenalty reports whether the server holds the grade penalty on the
 // bot (skill 4267 in its SkillList).
-func (w *World) gradePenalty() bool { return w.Skills[gradePenaltySkill].Level > 0 }
+func (w *World) GradePenalty() bool { return w.Skills[gradePenaltySkill].Level > 0 }
 
 // overGrade is the worn piece ruleGear takes off for the grade penalty,
 // the zero Item for none: while the server holds the penalty, the worn
@@ -79,7 +79,7 @@ func (w *World) gradePenalty() bool { return w.Skills[gradePenaltySkill].Level >
 // fights barehanded for it). A piece the server would not take off within
 // gearTimeout is left alone.
 func (b *Brain) overGrade(w *worn) Item {
-	if !b.world.gradePenalty() {
+	if !b.world.GradePenalty() {
 		return Item{}
 	}
 	exp := b.world.Skills[expertiseSkill].Level

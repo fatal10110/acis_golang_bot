@@ -29,7 +29,7 @@ func TestWorldCombat(t *testing.T) {
 				if a := w.Attackers[npcID]; a == nil || a.Damage != 25 || !a.Last.Equal(at(2*time.Second)) {
 					t.Fatalf("attacker = %+v, want 25 damage, last at 2s", a)
 				}
-				if !w.attacking(npcID, at(12*time.Second)) || w.attacking(npcID, at(13*time.Second)) {
+				if !w.Attacking(npcID, at(12*time.Second)) || w.Attacking(npcID, at(13*time.Second)) {
 					t.Error("attacker window is not 10s after the last hit")
 				}
 			},
@@ -56,7 +56,7 @@ func TestWorldCombat(t *testing.T) {
 			name:  "a monster's cast at the bot is an attack",
 			steps: []step{{0, MagicSkillUse{CasterID: npcID, TargetID: selfID, SkillID: 4001}}},
 			check: func(t *testing.T, w *World) {
-				if !w.attacking(npcID, t0) {
+				if !w.Attacking(npcID, t0) {
 					t.Fatal("monster cast not counted")
 				}
 			},
@@ -65,7 +65,7 @@ func TestWorldCombat(t *testing.T) {
 			name:  "an unflagged player's cast at the bot is not",
 			steps: []step{{0, MagicSkillUse{CasterID: pcID, TargetID: selfID, SkillID: 1204}}},
 			check: func(t *testing.T, w *World) {
-				if w.attacking(pcID, t0) {
+				if w.Attacking(pcID, t0) {
 					t.Fatal("buff counted as an attack")
 				}
 			},
@@ -76,7 +76,7 @@ func TestWorldCombat(t *testing.T) {
 			name:  "a flagged player's cast at the bot is left to the brain",
 			steps: []step{{0, RelationChanged{ObjectID: pcID, PvPFlag: 1}}, {0, MagicSkillUse{CasterID: pcID, TargetID: selfID, SkillID: 1177}}},
 			check: func(t *testing.T, w *World) {
-				if w.attacking(pcID, t0) || w.Objects[pcID].PvPFlag != 1 {
+				if w.Attacking(pcID, t0) || w.Objects[pcID].PvPFlag != 1 {
 					t.Fatal("the world counted a player's cast")
 				}
 			},

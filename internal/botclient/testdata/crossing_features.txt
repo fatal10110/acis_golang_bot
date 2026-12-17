@@ -45,6 +45,7 @@ core navmetrics.go navopen.go pacing.go party.go persona_parts.go pvp_wire.go
 core raiseclaims.go reader.go recorder.go session.go skilltable.go
 core spotregistry.go spotwater.go storemsg.go storeregistry.go supply.go
 core valuables_score.go world.go
+core surface_access.go
 
 # The present brain's own, which goes with it or is reused as code.
 feature kernel alarm.go brain.go build.go decodeskip.go holds.go hunter.go rules.go

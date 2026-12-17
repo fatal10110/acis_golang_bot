@@ -25,7 +25,7 @@ func (b *Brain) partyMayDuel(now time.Time) bool {
 		return false
 	}
 	for id, m := range b.world.Party.Members {
-		o := b.world.object(id)
+		o := b.world.Object(id)
 		if o == nil || o.Kind != KindPlayer || o.Dead || o.InCombat || !clean(o) || o.StoreType != 0 ||
 			!b.duelGround(o.Position(now)) || !halfOf(m.HP, m.MaxHP) || !halfOf(m.MP, m.MaxMP) {
 			return false
@@ -56,7 +56,7 @@ func (b *Brain) partyDuelLive(id int32, now time.Time) bool {
 	if !foe || down {
 		return false
 	}
-	o := b.world.object(id)
+	o := b.world.Object(id)
 	return o != nil && o.Kind == KindPlayer && !o.Dead && !b.cfg.markers.Marks(o.Name)
 }
 

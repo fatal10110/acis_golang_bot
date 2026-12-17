@@ -15,7 +15,7 @@ func TestSpotRegistryStatuses(t *testing.T) {
 	a := testSpot("a", 0, 0, 1, 3, 6)
 	a.AggroLevel = 2
 	r := NewSpotRegistry([]datapack.Spot{a, testSpot("b", 0, 0, 10, 14, 3)}, 1)
-	if _, ok := r.claim([]int{0}); !ok {
+	if _, ok := r.Claim([]int{0}); !ok {
 		t.Fatal("claim a refused")
 	}
 	want := []SpotStatus{

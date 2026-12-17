@@ -176,7 +176,7 @@ func (b *Brain) chatDelay() time.Duration {
 // Whispers have no server gate.
 func (b *Brain) ruleChat(now time.Time) (Action, bool) {
 	b.whispers.out = whisperOut{}
-	if !b.pace.allow(GateChat, now) {
+	if !b.pace.Allow(GateChat, now) {
 		return Action{}, false
 	}
 	c := &b.chat

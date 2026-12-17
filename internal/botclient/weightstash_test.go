@@ -173,7 +173,7 @@ func TestStashStatus(t *testing.T) {
 		l := linkBrain(b, standing{})
 		b.wh.stashed = r
 		b.publishStatus(t0, true)
-		if got := l.board.load().Stash; !reflect.DeepEqual(got, r) {
+		if got := l.board.Load().Stash; !reflect.DeepEqual(got, r) {
 			t.Fatalf("Status.Stash = %+v, want %+v", got, r)
 		}
 	}

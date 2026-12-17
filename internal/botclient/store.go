@@ -381,7 +381,7 @@ func (b *Brain) storeAttacked(now time.Time) bool {
 		return true
 	}
 	for id := range w.Attackers {
-		if w.attacking(id, now) {
+		if w.Attacking(id, now) {
 			return true
 		}
 	}
@@ -479,11 +479,11 @@ func (b *Brain) startStore(now time.Time) (Action, bool) {
 		return b.startProducts(now)
 	}
 	if st := &b.store; st.awayFromTown {
-		if _, in := b.cfg.Stores.town(b.world.Self.Position(now)); !in {
+		if _, in := b.cfg.Stores.Town(b.world.Self.Position(now)); !in {
 			st.awayFromTown = false
 		}
 	}
-	if !b.persona.has(FeatureStore) || !b.storeReady(now) {
+	if !b.persona.Has(FeatureStore) || !b.storeReady(now) {
 		b.releaseStore()
 		return Action{}, false
 	}
@@ -498,7 +498,7 @@ func (b *Brain) openStore(now time.Time, k storeKind) (Action, bool) {
 	workshop := k == storeManufacture || b.store.products
 	s := &b.world.Self
 	at := s.Position(now)
-	if !b.store.claimed && !b.cfg.Stores.hasRoom(at, workshop) {
+	if !b.store.claimed && !b.cfg.Stores.HasRoom(at, workshop) {
 		return Action{}, false
 	}
 	if s.Sitting {
@@ -508,7 +508,7 @@ func (b *Brain) openStore(now time.Time, k storeKind) (Action, bool) {
 		return Action{}, true
 	}
 	if !b.store.claimed {
-		id, ok := b.cfg.Stores.claim(at, workshop)
+		id, ok := b.cfg.Stores.Claim(at, workshop)
 		if !ok {
 			return Action{}, false
 		}
@@ -744,7 +744,7 @@ func (b *Brain) publishListing(now time.Time) {
 	case storeBuy:
 		l.buy = b.buyMarketRows()
 	}
-	b.cfg.Stores.publish(st.claim, l, now)
+	b.cfg.Stores.Publish(st.claim, l, now)
 }
 
 // valuableStoreRows are the released valuables' rows of the opening
@@ -986,7 +986,7 @@ func (b *Brain) endStore(now time.Time) {
 func (b *Brain) releaseStore() {
 	st := &b.store
 	if st.claimed {
-		b.cfg.Stores.release(st.claim)
+		b.cfg.Stores.Release(st.claim)
 		st.claim, st.claimed = 0, false
 	}
 }
@@ -997,7 +997,7 @@ func (b *Brain) releaseStore() {
 func (b *Brain) leaveMarket() {
 	b.releaseStore()
 	if m, id := b.cfg.Market, b.world.Self.ObjectID; m != nil && id != 0 {
-		m.leave(id)
+		m.Leave(id)
 	}
 	b.demand = customerDemand{}
 }

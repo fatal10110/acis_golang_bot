@@ -71,12 +71,12 @@ func indexCrystals(items map[int32]datapack.Item) map[int32]crystalYield {
 	return out
 }
 
-// worthCrystallizing reports whether the crafter crystallizes a +0 item of
+// WorthCrystallizing reports whether the crafter crystallizes a +0 item of
 // template t with Crystallize at level (docs/crafting.md section 6): t's
 // grade within the skill's, and its crystals worth more than the item by
 // reference prices; an unpriced item or crystal never is, nor a shadow
 // item, which the server never crystallizes (model/item/crystal.go).
-func (m *TravelMap) worthCrystallizing(t, level int32) (crystalYield, bool) {
+func (m *TravelMap) WorthCrystallizing(t, level int32) (crystalYield, bool) {
 	y, ok := m.crystals[t]
 	if !ok || m.shadows[t] || int32(y.grade) > level {
 		return crystalYield{}, false
@@ -85,7 +85,7 @@ func (m *TravelMap) worthCrystallizing(t, level int32) (crystalYield, bool) {
 	return y, price > 0 && crystal > 0 && int64(y.count)*int64(crystal) > int64(price)
 }
 
-// crystallizeWant is the gear of the clan warehouse's contents the crafter
+// CrystallizeWant is the gear of the clan warehouse's contents the crafter
 // withdraws to crystallize, by template: +0 unaugmented items worth it at
 // level (worthCrystallizing), never the ledger's reserved counts (every
 // member's items and the other crafters' reservations), which it takes
@@ -94,7 +94,7 @@ func (m *TravelMap) worthCrystallizing(t, level int32) (crystalYield, bool) {
 // weight than room. A template the contents also hold enchanted or
 // augmented is left whole: the withdrawal takes a template's items in the
 // list's order, so it could take the one never crystallized.
-func (m *TravelMap) crystallizeWant(contents []WarehouseItem, reserved map[int32]int64, level int32, room int64) map[int32]int32 {
+func (m *TravelMap) CrystallizeWant(contents []WarehouseItem, reserved map[int32]int64, level int32, room int64) map[int32]int32 {
 	if level <= 0 {
 		return nil
 	}
@@ -109,7 +109,7 @@ func (m *TravelMap) crystallizeWant(contents []WarehouseItem, reserved map[int32
 	out := make(map[int32]int32)
 	left, weight := int64(crystallizePerCycle), int64(0)
 	for _, t := range slices.Sorted(maps.Keys(plain)) {
-		if _, ok := m.worthCrystallizing(t, level); !ok || whole[t] {
+		if _, ok := m.WorthCrystallizing(t, level); !ok || whole[t] {
 			continue
 		}
 		n := min(plain[t]-reserved[t], left)
@@ -179,7 +179,7 @@ func (b *Brain) planCrystallize() {
 		}
 	}
 	reserved := b.cfg.CraftBoard.Reserved(b.world.Clan.ID, b.world.Self.ObjectID)
-	cz.want = b.cfg.Travel.crystallizeWant(b.wh.status.Contents, reserved, b.world.Skills[skillCrystallize].Level, room)
+	cz.want = b.cfg.Travel.CrystallizeWant(b.wh.status.Contents, reserved, b.world.Skills[skillCrystallize].Level, room)
 }
 
 // notePoolGear notes the withdrawn gear the bot carries on the board
@@ -236,7 +236,7 @@ func (b *Brain) crystalTargets() []Item {
 	level := b.world.Skills[skillCrystallize].Level
 	var out []Item
 	for _, it := range b.withdrawnGear() {
-		if _, ok := b.cfg.Travel.worthCrystallizing(it.TemplateID, level); ok && it.Enchant == 0 && it.Augmentation == 0 && !cz.tried[it.ObjectID] {
+		if _, ok := b.cfg.Travel.WorthCrystallizing(it.TemplateID, level); ok && it.Enchant == 0 && it.Augmentation == 0 && !cz.tried[it.ObjectID] {
 			out = append(out, it)
 		}
 	}

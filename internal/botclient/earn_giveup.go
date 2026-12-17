@@ -50,7 +50,7 @@ func (b *Brain) earnEvent(ev Event, now time.Time) {
 		return
 	}
 	hit := func(id int32) {
-		if o := b.world.object(id); o == nil || o.Kind != KindNPC || !o.Attackable || o.Summon {
+		if o := b.world.Object(id); o == nil || o.Kind != KindNPC || !o.Attackable || o.Summon {
 			return
 		}
 		if w.hits == nil {

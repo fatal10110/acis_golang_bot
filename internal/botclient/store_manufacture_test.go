@@ -278,9 +278,9 @@ func TestWorkshopRows(t *testing.T) {
 			name: "hand-over first, demand before the rest", extra: 3,
 			prep: func(b *Brain) {
 				r := b.cfg.Market
-				id := r.postHandover(pcID, extra, 0, []int32{selfID}, 0, t0)
-				r.claimHandover(id, selfID, 0, t0)
-				r.setDemand(pcID, []DemandPiece{{item: extra + 101, most: 500}})
+				id := r.PostHandover(pcID, extra, 0, []int32{selfID}, 0, t0)
+				r.ClaimHandover(id, selfID, 0, t0)
+				r.SetDemand(pcID, []DemandPiece{{item: extra + 101, most: 500}})
 				b.readBoard(t0)
 			},
 			want: []int32{extra, wsSwordRcp, wsHelmRcp, extra + 1, extra + 2},
@@ -289,8 +289,8 @@ func TestWorkshopRows(t *testing.T) {
 			name: "another crafter's hand-over is not first", extra: 3,
 			prep: func(b *Brain) {
 				r := b.cfg.Market
-				id := r.postHandover(pcID, extra, 0, []int32{kindsCustomer}, 0, t0)
-				r.claimHandover(id, kindsCustomer, 0, t0)
+				id := r.PostHandover(pcID, extra, 0, []int32{kindsCustomer}, 0, t0)
+				r.ClaimHandover(id, kindsCustomer, 0, t0)
 				b.readBoard(t0)
 			},
 			want: []int32{wsSwordRcp, wsHelmRcp, extra + 2, extra + 1, extra},

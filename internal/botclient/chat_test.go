@@ -116,7 +116,7 @@ func TestBrainChatGate(t *testing.T) {
 	if err := b.handle([]Event{whisper(pcID, "Alden", "hi")}, t0); err != nil {
 		t.Fatal(err)
 	}
-	b.pace.sent(GateChat, at(chatDelay-time.Second))
+	b.pace.Sent(GateChat, at(chatDelay-time.Second))
 	if name, _ := b.decide(at(chatDelay)); name == "chat" {
 		t.Fatal("replied inside the chat gate")
 	}

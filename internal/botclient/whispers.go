@@ -163,7 +163,7 @@ func (b *Brain) whisperHeard(e CreatureSay, now time.Time) bool {
 	switch {
 	case v.round.open:
 	case b.answering(now):
-		named, _ := b.cfg.Travel.whisperNames(e.Text, b.whisperKeys(true))
+		named, _ := b.cfg.Travel.WhisperNames(e.Text, b.whisperKeys(true))
 		if len(named) == 0 && !askingPrice(e.Text) {
 			return false
 		}
@@ -268,7 +268,7 @@ func (b *Brain) roundReply(w whisperWait) (string, whisperOut) {
 		return "", whisperOut{}
 	}
 	m, p := b.cfg.Travel, b.persona.Valuables
-	named, rest := m.whisperNames(w.text, keys)
+	named, rest := m.WhisperNames(w.text, keys)
 	if len(named) > 1 {
 		return b.listReply(w.to, named, false, ", which?"), whisperOut{}
 	}
@@ -293,14 +293,14 @@ func (b *Brain) roundReply(w whisperWait) (string, whisperOut) {
 			}
 		}
 		if len(named) == 1 {
-			return m.itemLabel(k, 1, d.current) + ", trade me", whisperOut{deal: dl, price: d.current}
+			return m.ItemLabel(k, 1, d.current) + ", trade me", whisperOut{deal: dl, price: d.current}
 		}
-		return m.itemLabel(k, 1, d.current) + ", trade me", whisperOut{}
+		return m.ItemLabel(k, 1, d.current) + ", trade me", whisperOut{}
 	}
 	if len(named) == 1 {
 		// The named entry's deal, for the trade's goods (valuableGoods).
 		d := b.deal(w.to, named[0])
-		return m.itemLabel(named[0], 1, d.current) + ", trade me", whisperOut{deal: whisperDeal{w.to, named[0]}, price: d.current}
+		return m.ItemLabel(named[0], 1, d.current) + ", trade me", whisperOut{deal: whisperDeal{w.to, named[0]}, price: d.current}
 	}
 	return b.listReply(w.to, keys, false, ", trade me"), whisperOut{}
 }
@@ -316,11 +316,11 @@ func (b *Brain) afterReply(w whisperWait) string {
 		return ""
 	}
 	m := b.cfg.Travel
-	if named, _ := m.whisperNames(w.text, keys); len(named) == 1 {
+	if named, _ := m.WhisperNames(w.text, keys); len(named) == 1 {
 		if price, ok := b.storeListed(named[0]); ok {
-			return m.itemName(named[0]) + " in my store " + priceText(price)
+			return m.ItemName(named[0]) + " in my store " + priceText(price)
 		}
-		return m.itemName(named[0]) + " not now, wts again soon"
+		return m.ItemName(named[0]) + " not now, wts again soon"
 	}
 	keys = slices.DeleteFunc(keys, b.cfg.valuables.released)
 	if len(keys) == 0 {
@@ -338,9 +338,9 @@ func (b *Brain) listReply(partner int32, keys []valuableKey, after bool, tail st
 	for i, k := range keys {
 		e := b.cfg.valuables.entries[k]
 		if after {
-			labels[i] = b.cfg.Travel.itemLabel(k, e.carried+e.stored, e.ask)
+			labels[i] = b.cfg.Travel.ItemLabel(k, e.carried+e.stored, e.ask)
 		} else {
-			labels[i] = b.cfg.Travel.itemLabel(k, e.carried, b.deal(partner, k).current)
+			labels[i] = b.cfg.Travel.ItemLabel(k, e.carried, b.deal(partner, k).current)
 		}
 	}
 	text, n := listText(adHead, tail, labels)
@@ -378,11 +378,11 @@ func askingPrice(line string) bool {
 	return strings.Contains(l, "?") || strings.Contains(l, "how much") || strings.Contains(l, "price")
 }
 
-// whisperNames are the entries among keys line names
+// WhisperNames are the entries among keys line names
 // (docs/valuables/whispers.md "Naming an item"): one when it names one,
 // several when it points at several, none when it names nothing; and the
 // line, lower case, with every full name it contains taken out.
-func (m *TravelMap) whisperNames(line string, keys []valuableKey) ([]valuableKey, string) {
+func (m *TravelMap) WhisperNames(line string, keys []valuableKey) ([]valuableKey, string) {
 	lower := strings.ToLower(line)
 	names := make([]string, len(keys))
 	best := 0

@@ -84,7 +84,7 @@ var handoverStates = [...]string{HandoverPosted: "posted", HandoverClaimed: "cla
 // MarketReport reports the board at now from one snapshot. Like every read
 // of the board it drops the hand-overs and claims expired by now.
 func (r *StoreRegistry) MarketReport(now time.Time) MarketReport {
-	v, _ := r.snapshot(0, now)
+	v, _ := r.Snapshot(0, now)
 	rep := MarketReport{Version: v.version, Stores: len(v.listings), WantPieces: len(v.wants), Claims: len(v.claims)}
 
 	demand, customers := make(map[int32]*DemandReport), make(map[int32]bool)

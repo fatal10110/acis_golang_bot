@@ -22,7 +22,7 @@ func (b *Brain) standIn(id int32, now time.Time) int32 {
 // own (maySummon: the same flag, karma, arena and friend guards as a summon
 // whose owner is out of sight).
 func (b *Brain) firstSummon(owner int32, now time.Time) int32 {
-	o := b.world.object(owner)
+	o := b.world.Object(owner)
 	if o == nil || o.Kind != KindPlayer || o.Name == "" {
 		return 0
 	}
@@ -45,7 +45,7 @@ func (b *Brain) summonPays(id, owner int32, now time.Time) bool {
 	if at, ok := b.pvp.petHeals[id]; ok && now.Sub(at) <= enemyHealerFor {
 		return true
 	}
-	if !b.world.attacking(id, now) || !b.world.attacking(owner, now) {
+	if !b.world.Attacking(id, now) || !b.world.Attacking(owner, now) {
 		return false
 	}
 	s, o := b.world.Attackers[id].Damage, b.world.Attackers[owner].Damage

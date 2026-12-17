@@ -70,7 +70,7 @@ func (l *Ledger) Orders(spots []datapack.Spot, level int, spoils bool, open func
 	npcs = slices.Compact(npcs)
 	var out []HuntOrder
 	for _, npc := range npcs {
-		o := HuntOrder{NPC: npc, Level: l.m.levelOf(npc)}
+		o := HuntOrder{NPC: npc, Level: l.m.LevelOf(npc)}
 		o.Spots = orderSpots(spots, npc, open)
 		if len(o.Spots) == 0 {
 			continue
@@ -147,9 +147,9 @@ func spotMobLevel(s *datapack.Spot, npc int32) int {
 	return 0
 }
 
-// huntWorth is item id's hunt worth a unit on the ledger (LedgerItem.Hunt)
+// HuntWorth is item id's hunt worth a unit on the ledger (LedgerItem.Hunt)
 // while units of it are outstanding, else 0: none for a nil ledger.
-func (l *Ledger) huntWorth(id int32) int64 {
+func (l *Ledger) HuntWorth(id int32) int64 {
 	it, ok := l.Item(id)
 	if !ok || it.Outstanding <= 0 {
 		return 0

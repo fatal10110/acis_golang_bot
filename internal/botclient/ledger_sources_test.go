@@ -194,7 +194,7 @@ func TestLedgerSourceCrystals(t *testing.T) {
 			if got := b.sourcePieces(); !reflect.DeepEqual(got, want) {
 				t.Fatalf("sourcePieces = %+v, want %+v", got, want)
 			}
-			r.setSources(srcBot, want)
+			r.SetSources(srcBot, want)
 			r.rebuildLedger(t0)
 			for _, p := range want {
 				it, ok := r.Ledger().Item(p.item)
@@ -236,11 +236,11 @@ func TestLedgerSourcePacing(t *testing.T) {
 	if got, ok := r.board.sources[srcBot]; ok {
 		t.Fatalf("unchanged pieces sent again: %+v", got)
 	}
-	r.setSources(srcBot, some)
+	r.SetSources(srcBot, some)
 	if r.board.version != version {
 		t.Fatalf("board version %d, want %d: only the ledger reads the sources", r.board.version, version)
 	}
-	r.leave(srcBot)
+	r.Leave(srcBot)
 	if got, ok := r.board.sources[srcBot]; ok {
 		t.Fatalf("sources %+v kept after the bot left", got)
 	}
@@ -257,7 +257,7 @@ func TestLedgerSourceWorkshopBatch(t *testing.T) {
 	if !ok || !o.batch || o.crystals[0] == 0 {
 		t.Fatalf("planned exchange %+v, %v; want a Crystal C batch taking Crystal D", o, ok)
 	}
-	if !r.index.sourced(crystalD) {
+	if !r.index.Sourced(crystalD) {
 		t.Fatal("ledger index does not source Crystal D")
 	}
 	if got := b.sourcePieces(); got != nil {

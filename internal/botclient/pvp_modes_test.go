@@ -97,9 +97,9 @@ func TestPvPSummonGuard(t *testing.T) {
 		b := guardBrain(t, true, 0, 0)
 		b.handleOne(t, DeleteObject{ObjectID: pcID}, t0)
 		player(t, b, pvpThird, "owner", Point{X: 1000}, 0, 0, 9)
-		b.world.object(pvpThird).Dead = true
+		b.world.Object(pvpThird).Dead = true
 		summonAt(t, b, "owner", Point{Y: 200}, 0, 0)
-		if !b.maySummon(pvpSummon, b.world.object(pvpSummon), at(time.Second)) {
+		if !b.maySummon(pvpSummon, b.world.Object(pvpSummon), at(time.Second)) {
 			t.Fatal("a summon whose owner lies dead inside the arena is not fought")
 		}
 	})

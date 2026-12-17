@@ -120,7 +120,7 @@ func ownerSwimAshore(t *testing.T, n *Nav, spots []datapack.Spot, pos Point, lev
 		}
 		ans := segAnswer(moveOrigin(a.payload), to)
 		b.handle([]Event{ans}, now)
-		now, held = now.Add(b.world.Self.arrival().Sub(now)+positionTick+time.Millisecond), ans.Dest
+		now, held = now.Add(b.world.Self.Arrival().Sub(now)+positionTick+time.Millisecond), ans.Dest
 		if here, ok := b.locate(b.standing(now)); ok && !landed && here.m.Kind() == nav.InSCC && !n.Water.Contains(int(here.at.X), int(here.at.Y), int(here.at.Z)) {
 			landed = true
 			t.Logf("ashore at %+v after %d segments, spot %s", here.at, i+1, spots[b.spot.idx].Maker)

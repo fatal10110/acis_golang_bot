@@ -279,7 +279,7 @@ func (b *Brain) lootEvent(ev Event, now time.Time) {
 		b.groundSeen(e.Item.ObjectID, now, lootGrace)
 	case GetItem:
 		b.loot.forget(e.ObjectID)
-		b.cfg.Ground.drop(e.ObjectID)
+		b.cfg.Ground.Drop(e.ObjectID)
 		if e.PickerID == self {
 			b.loot.misses, b.loot.pauseUntil, b.loot.picked = 0, time.Time{}, now
 		}
@@ -339,7 +339,7 @@ func (b *Brain) fought(id int32, now time.Time) {
 	if _, mate := b.world.Party.Members[id]; mate {
 		return
 	}
-	if o := b.world.object(id); o == nil || b.fightKind(id, o, now) == fightNone {
+	if o := b.world.Object(id); o == nil || b.fightKind(id, o, now) == fightNone {
 		return
 	}
 	l := &b.loot
@@ -361,7 +361,7 @@ func (b *Brain) fought(id int32, now time.Time) {
 // A heal or buff on a mate is no hit: its target is no monster.
 // lootFoughtFor bounds the record, like fought.
 func (b *Brain) mateFought(mate, target int32, now time.Time) {
-	if !(b.partyMate(mate) || b.mateSummon(mate)) || !b.world.monster(target) {
+	if !(b.partyMate(mate) || b.mateSummon(mate)) || !b.world.Monster(target) {
 		return
 	}
 	l := &b.loot
@@ -423,15 +423,15 @@ func (b *Brain) leavesLoot() bool {
 // other. The boss's corpse stays in sight when its drops fall: the server
 // deletes it only when the corpse decays.
 func (b *Brain) dropGrace(dropper int32) time.Duration {
-	if o := b.world.object(dropper); o != nil && o.Kind == KindNPC && b.cfg.Travel.raidBoss(o.NPCID) {
+	if o := b.world.Object(dropper); o != nil && o.Kind == KindNPC && b.cfg.Travel.RaidBoss(o.NPCID) {
 		return lootRaidGrace
 	}
 	return lootGrace
 }
 
-// raidBoss reports whether NPC template npcID is a raid or grand boss;
+// RaidBoss reports whether NPC template npcID is a raid or grand boss;
 // false without a travel map.
-func (m *TravelMap) raidBoss(npcID int32) bool {
+func (m *TravelMap) RaidBoss(npcID int32) bool {
 	return m != nil && m.bosses[npcID]
 }
 
@@ -625,7 +625,7 @@ func (b *Brain) requeuePassed(now time.Time) {
 			delete(l.passed, id)
 			continue
 		}
-		if b.leavesLoot() || dist2(from, it.Pos) > r*r || b.cfg.Ground.heldByOther(id, w.Self.ObjectID, now) {
+		if b.leavesLoot() || dist2(from, it.Pos) > r*r || b.cfg.Ground.HeldByOther(id, w.Self.ObjectID, now) {
 			continue
 		}
 		own := l.passed[id]
@@ -688,12 +688,12 @@ func (b *Brain) nextLoot(now time.Time) int32 {
 				continue
 			}
 		}
-		if id != 0 && !b.cfg.Ground.claim(id, self, now) {
+		if id != 0 && !b.cfg.Ground.Claim(id, self, now) {
 			b.passOver(id)
 			continue
 		}
 		if l.claimed != id {
-			b.cfg.Ground.release(l.claimed, self)
+			b.cfg.Ground.Release(l.claimed, self)
 			l.claimed = id
 		}
 		return id

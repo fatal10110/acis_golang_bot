@@ -152,7 +152,7 @@ func testHoldNoLoot(t *testing.T) {
 	b.cfg.Travel.spawnedSold = map[int32]bool{lesserHealingPotion: true}
 	b.cfg.Travel.weights = map[int32]int32{lesserHealingPotion: 5, scrollOfEscape: 120}
 	b.cfg.Spots = NewSpotRegistry([]datapack.Spot{testSpot("s", 0, 0, 3, 6, 9)}, 1)
-	b.cfg.Spots.claim([]int{0})
+	b.cfg.Spots.Claim([]int{0})
 	b.spot.idx, b.spot.held, b.spot.arrived = 0, true, true
 	b.supplyTrip.potions = true
 	hold := b.persona.Valuables.StoreHold

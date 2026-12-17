@@ -72,7 +72,7 @@ func TestCraftLootMember(t *testing.T) {
 			ws.world.Party.Loot, mate.world.Party.Loot = lootByTurn, lootByTurn
 		}, want: click(scrollOnGround)},
 		{name: "the workshop gave it up: takes the scroll", drops: []GroundItem{scrollOnGround}, edit: func(ws, _ *Brain) {
-			ws.cfg.Ground.leave(scrollOnGround.ObjectID, at(time.Second))
+			ws.cfg.Ground.Leave(scrollOnGround.ObjectID, at(time.Second))
 		}, want: click(scrollOnGround)},
 		{name: "a dead workshop: takes the scroll", drops: []GroundItem{scrollOnGround}, seen: func(mate *Brain) {
 			mate.world.Objects[pcID].Dead = true
@@ -133,7 +133,7 @@ func TestCraftLootWorkshop(t *testing.T) {
 	if a, ok := ws.ruleLoot(at(2 * time.Second)); ok && a.kind == ActPickup {
 		t.Fatalf("workshop at 70 %% after the pickup clicks %+v", a)
 	}
-	if !ws.cfg.Ground.left(scrollOnGround.ObjectID, at(2*time.Second)) {
+	if !ws.cfg.Ground.Left(scrollOnGround.ObjectID, at(2*time.Second)) {
 		t.Fatal("the workshop did not give the scroll up")
 	}
 	if rule, a := mate.decide(at(3 * time.Second)); rule != "loot" || a.object != scrollOnGround.ObjectID {
@@ -190,12 +190,12 @@ func TestCraftLootHandover(t *testing.T) {
 	}
 
 	handleAt(t, mate, at(5*time.Second), TradePressOwnOk{}, TradePressOtherOk{}, SendTradeDone{Success: true})
-	if mate.ploot.to != 0 || mate.cfg.Ground.giving(selfID, at(5*time.Second)) != 0 {
+	if mate.ploot.to != 0 || mate.cfg.Ground.Giving(selfID, at(5*time.Second)) != 0 {
 		t.Fatalf("hand-over still open after the trade: to %d", mate.ploot.to)
 	}
 
 	other, _ := craftLootPair(t)
-	other.cfg.Ground.give(selfID, pcID, nil, at(time.Minute))
+	other.cfg.Ground.Give(selfID, pcID, nil, at(time.Minute))
 	other.world.Objects[selfID] = &Object{Kind: KindPlayer}
 	handleAt(t, other, at(time.Second), TradeStart{PartnerID: selfID})
 	handleAt(t, other, at(2*time.Second), TradeOtherAdd{Item: TradeItem{ObjectID: 9, TemplateID: adenaID, Count: 10}}, TradePressOtherOk{})

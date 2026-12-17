@@ -100,14 +100,14 @@ type valueScore struct {
 	priced bool
 }
 
-// valueScore scores one item of template id at enchant level enchant under
+// ValueScore scores one item of template id at enchant level enchant under
 // p (docs/valuables/score.md "Rarity, marks and worth"): R is
 // log10(CommonSupply / S) clamped to [0, RMax], 0 for no drop source, an item
 // a counted buylist sells or a spawned NPC's non-upgrade multisell makes,
 // divided by CraftDivisor for a recipe product, plus EnchantRare per level
 // past safe; W is the reference price plus a normal scroll of the item's
 // grade and kind per level. An unpriced template scores nothing.
-func (m *TravelMap) valueScore(p ValuablePolicy, id int32, enchant int) valueScore {
+func (m *TravelMap) ValueScore(p ValuablePolicy, id int32, enchant int) valueScore {
 	ref, ok := m.prices[id]
 	if !ok {
 		return valueScore{}
@@ -132,11 +132,11 @@ func (m *TravelMap) valueScore(p ValuablePolicy, id int32, enchant int) valueSco
 	return sc
 }
 
-// valuable reports whether sc passes p's numeric test: a reference price of
+// Valuable reports whether sc passes p's numeric test: a reference price of
 // at least PriceFloor and a score of at least ValueMin. The zero policy
 // passes nothing. What else the valuable test excludes (equipped, kept, sold
 // by a buylist, ...) is the caller's.
-func (p ValuablePolicy) valuable(sc valueScore) bool {
+func (p ValuablePolicy) Valuable(sc valueScore) bool {
 	if !p.Enabled || !sc.priced {
 		return false
 	}

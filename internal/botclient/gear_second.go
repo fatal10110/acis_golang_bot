@@ -61,21 +61,21 @@ func (b *Brain) rowSets(w *worn) (sets [2]setPlan, n int) {
 		bare[s] = Item{}
 	}
 	first, ok := b.bestSet(&bare, pool, b.valuer())
-	if !ok || !m.isSet(&first) {
+	if !ok || !m.IsSet(&first) {
 		return sets, 0
 	}
 	sets[0], n = first, 1
 	if sv := b.safeValuer(); sv != nil {
-		if second, ok := b.bestSet(&bare, pool, sv); ok && m.isSet(&second) && second.pieces[slotBody] != first.pieces[slotBody] {
+		if second, ok := b.bestSet(&bare, pool, sv); ok && m.IsSet(&second) && second.pieces[slotBody] != first.pieces[slotBody] {
 			sets[1], n = second, 2
 		}
 	}
 	return sets, n
 }
 
-// isSet reports whether plan p puts on one armor set whole (a set plan of
+// IsSet reports whether plan p puts on one armor set whole (a set plan of
 // bestSet's, not an armor pair of pieces outside a set).
-func (m *TravelMap) isSet(p *setPlan) bool {
+func (m *TravelMap) IsSet(p *setPlan) bool {
 	set, ok := m.sets[p.pieces[slotBody]]
 	if !ok {
 		return false

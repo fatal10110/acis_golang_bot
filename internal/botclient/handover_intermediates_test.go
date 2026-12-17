@@ -143,8 +143,8 @@ func TestHandoverClaimNamedWorkshop(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			p := newHandoverPairListing(t, hoRows(tt.craft...))
 			cust, ws := p.cust, p.ws
-			claim, ok := p.r.claim(Point{X: 400}, true)
-			if !ok || !p.r.publish(claim, MarketListing{kind: storeManufacture, owner: other, createItem: 3, maxMP: 300, craft: hoRows(wsSwordRcp, projMidRecipe)}, t0) {
+			claim, ok := p.r.Claim(Point{X: 400}, true)
+			if !ok || !p.r.Publish(claim, MarketListing{kind: storeManufacture, owner: other, createItem: 3, maxMP: 300, craft: hoRows(wsSwordRcp, projMidRecipe)}, t0) {
 				t.Fatal("second workshop listing not published")
 			}
 
@@ -152,7 +152,7 @@ func TestHandoverClaimNamedWorkshop(t *testing.T) {
 			if _, ok := cust.ruleHandover(now); !ok || cust.hand.id == 0 {
 				t.Fatalf("customer hand-over %+v, want posted and held", cust.hand)
 			}
-			v, _ := p.r.snapshot(0, now)
+			v, _ := p.r.Snapshot(0, now)
 			if len(v.handovers) != 1 || !reflect.DeepEqual(v.handovers[0].crafters, tt.want) {
 				t.Fatalf("hand-overs %+v, want one naming %v", v.handovers, tt.want)
 			}
