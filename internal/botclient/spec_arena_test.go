@@ -433,9 +433,13 @@ func arenaSpecDies(s *spec) {
 //
 // The first four deaths in the arena within an hour keep the trip: the bot
 // restarts and walks back to the arena by the rule "arena". The fifth ends it:
-// the bot writes no frame of the arena's rules for an hour and a quarter.
+// the bot goes to its spot (the rule "spot") and writes no frame of the arena's
+// rules for an hour and a quarter.
 func TestSpecArenaDeathsKeepTheTripUntilTheFifth(t *testing.T) {
-	s, _ := arenaSpecInside(t, arenaSpecConfig(t))
+	// No breaker of repeated deaths: it would hold the bot off its spot too.
+	cfg := arenaSpecConfig(t)
+	cfg.Persona.Spots.DeathRun, cfg.Persona.Spots.DeathPenalty, cfg.Persona.Spots.DeathAvoid = 0, 0, 0
+	s, _ := arenaSpecInside(t, cfg)
 	for i := 1; i <= 4; i++ {
 		arenaSpecDies(s)
 		back, _ := arenaSpecTrip(s, time.Minute)
@@ -446,11 +450,17 @@ func TestSpecArenaDeathsKeepTheTripUntilTheFifth(t *testing.T) {
 		s.played(time.Minute)
 	}
 	arenaSpecDies(s)
+	var spot bool
 	for _, f := range s.played(70 * time.Minute) {
 		switch f.Rule {
 		case "arena", "arena leave", "arena fight":
 			t.Fatalf("frame of rule %q after the fifth death: %x", f.Rule, f.Frame)
+		case "spot":
+			spot = true
 		}
+	}
+	if !spot {
+		t.Fatal("the bot did not go to its spot after the fifth death")
 	}
 }
 
