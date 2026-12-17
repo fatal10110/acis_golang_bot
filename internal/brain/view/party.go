@@ -111,6 +111,28 @@ func InBotParty(w *botclient.World, slot botclient.Command) bool {
 	return inSlotParty(w, slot)
 }
 
+// restsAsMember reports whether the bot rests as a member of its bot party:
+// the persona's party rest rules (RestWithParty, and the rests by fight of a
+// damage role with open rest levels) while it is in the party its slot names
+// and does not lead it. It is Brain.restsAsMember with restsWithParty and
+// restsByFight read in place.
+func restsAsMember(w *botclient.World, p *botclient.Persona, slot botclient.Command) bool {
+	return p.RestWithParty && p.Role == botclient.RoleDamage && p.OpenRestLevels() &&
+		InBotParty(w, slot) && !Leading(w)
+}
+
+// LeaderStands reports whether the bot is a member sitting while its leader is
+// seen standing. A leader out of sight has no known posture. It replaces
+// Brain.leaderStands; slot is the bot's party slot (the zero Command for a
+// brain with no link).
+func LeaderStands(w *botclient.World, p *botclient.Persona, slot botclient.Command) bool {
+	if !w.Self.Sitting || !restsAsMember(w, p, slot) {
+		return false
+	}
+	o := w.Objects[w.Party.LeaderID]
+	return o != nil && !o.Dead && !o.Sitting
+}
+
 // SlotAnswer is the party slot's answer to an invitation from requester, ok
 // false for one it leaves to the persona and the claim table: a join accepts
 // its named leader's ahead of the persona, outside the claim table (D29), and

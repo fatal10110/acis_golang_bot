@@ -95,6 +95,27 @@ func BowWaits(w *botclient.World, m *botclient.TravelMap, it botclient.Item) boo
 	return ok && Carried(w, a) == 0
 }
 
+// UnarmedBow reports whether gear id is a bow the bot carries none of the
+// arrows of and the shop errand never buys them for (Shop.ArrowsMin or
+// ArrowsMax 0): BowWaits would keep it off for good, so the gear errand does
+// not buy it. It replaces Brain.unarmedBow, with Brain.arrowRow's bool read in
+// place (arrowBuys).
+func UnarmedBow(w *botclient.World, p *botclient.Persona, m *botclient.TravelMap, id int32) bool {
+	if m == nil {
+		return false
+	}
+	a, ok := m.Arrows()[id]
+	return ok && Carried(w, a) == 0 && !arrowBuys(w, p, a)
+}
+
+// arrowBuys reports whether the shop errand buys arrows id: up to
+// Shop.ArrowsMax once fewer than ArrowsMin are carried, never for id 0. It is
+// the bool of Brain.arrowRow, whose row nothing here reads.
+func arrowBuys(w *botclient.World, p *botclient.Persona, id int32) bool {
+	have := Carried(w, id)
+	return id != 0 && have < p.Shop.ArrowsMin && p.Shop.ArrowsMax > have
+}
+
 // SoldNear reports whether a merchant the shop errand can visit sells item
 // (startShop): one in sight, or one spawned within Shop.Reach of where the bot
 // stands or heads. It replaces Brain.soldNear.
@@ -282,11 +303,12 @@ func ProjectsOn(p *botclient.Persona, cfg *botclient.BrainConfig) bool {
 }
 
 // Rotates reports whether the bot rotates between town and farming spells
-// (townRota): a persona that hops between towns (hops, the kernel's: the
-// persona has the feature and a hop span) and has town spells, and a brain
-// with a spot registry. A workshop rotates on its own (workshopCycle). It
-// replaces Brain.rotates.
-func Rotates(p *botclient.Persona, cfg *botclient.BrainConfig, hops bool) bool {
+// (townRota): a persona that hops between towns (the feature, and a hop span
+// in its policy) and has town spells, and a brain with a spot registry. A
+// workshop rotates on its own (workshopCycle). It replaces Brain.rotates, with
+// Brain.hops read in place.
+func Rotates(p *botclient.Persona, cfg *botclient.BrainConfig) bool {
+	hops := p.Has(botclient.FeatureTownHops) && p.Town.HopMax > 0
 	return hops && p.Town.StayMax > 0 && cfg.Spots != nil && !Workshops(p, cfg.Travel)
 }
 

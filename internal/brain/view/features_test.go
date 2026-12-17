@@ -94,7 +94,7 @@ func TestFeatureSwitches(t *testing.T) {
 				"MemberActive": MemberActive(w, &p, cfg),
 				"ItemSaleOn":   ItemSaleOn(w, &p, cfg),
 				"ScrollSaleOn": ScrollSaleOn(w, &p, cfg),
-				"Rotates":      Rotates(&p, cfg, true),
+				"Rotates":      Rotates(&p, cfg),
 			}
 			want := map[string]bool{
 				"Workshops": tt.workshops, "Crafting": tt.crafting, "MemberActive": tt.member,
@@ -105,8 +105,15 @@ func TestFeatureSwitches(t *testing.T) {
 					t.Errorf("%s = %v, want %v", name, got[name], w)
 				}
 			}
-			if Rotates(&p, cfg, false) {
-				t.Error("Rotates for a persona that does not hop")
+			for name, nohop := range map[string]func(*botclient.Persona){
+				"no hop span":      func(p *botclient.Persona) { p.Town.HopMax = 0 },
+				"hops feature off": func(p *botclient.Persona) { p.Features = botclient.FeatureSet(1) << botclient.FeatureDuels },
+			} {
+				q := p
+				nohop(&q)
+				if Rotates(&q, cfg) {
+					t.Errorf("Rotates for a persona with %s", name)
+				}
 			}
 		})
 	}

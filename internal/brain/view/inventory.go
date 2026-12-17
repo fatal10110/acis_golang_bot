@@ -1,12 +1,18 @@
 package view
 
 import (
+	"slices"
+
 	"github.com/fatal10110/acis_golang_bot/internal/botclient"
 	"github.com/fatal10110/acis_golang_bot/internal/datapack"
 )
 
 // adenaID is the template id of adena, as botclient's adenaID.
 const adenaID int32 = 57
+
+// scrollOfEscape is the template id of the Scroll of Escape, as botclient's
+// scrollOfEscape.
+const scrollOfEscape int32 = 736
 
 // bagNear is how many places short of the inventory limit the bag counts as
 // full, as botclient's bagNear.
@@ -178,4 +184,33 @@ func weightBand(load, maxLoad int32) int32 {
 func Slowed(w *botclient.World) bool {
 	s := &w.Self
 	return weightBand(s.Load, s.MaxLoad) >= slowBand
+}
+
+// CraftStock is the bot's crafting stock by template: its unequipped items a
+// recipe uses or makes, less adena, every shot, its healing potions and
+// Scrolls of Escape, which are its own supplies (craftplan.Input.Inventory).
+// It replaces Brain.craftStock.
+func CraftStock(w *botclient.World, p *botclient.Persona, m *botclient.TravelMap) map[int32]int64 {
+	stock := make(map[int32]int64)
+	if m == nil {
+		return stock
+	}
+	craft := m.CraftItems()
+	for _, it := range w.Inventory.Items {
+		t := it.TemplateID
+		if it.Equipped || !craft[t] || ownSupply(p, m, t) {
+			continue
+		}
+		stock[t] += int64(it.Count)
+	}
+	return stock
+}
+
+// ownSupply reports whether CraftStock leaves template t out as the bot's own
+// supply: adena, every shot, its healing potions and Scrolls of Escape. It is
+// Brain.ownSupply.
+func ownSupply(p *botclient.Persona, m *botclient.TravelMap, t int32) bool {
+	_, shot := m.Shots()[t]
+	return shot || t == adenaID || t == scrollOfEscape ||
+		slices.Contains(p.Shots, t) || slices.Contains(p.Potions, t)
 }
