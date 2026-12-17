@@ -467,3 +467,41 @@ func TestSpecTownRotationHop(t *testing.T) {
 		})
 	}
 }
+
+// Features: townhops, orders.
+//
+// An order to a spot (go) ends a rotating bot's town spell at once: the bot
+// walks to the spot long before its spell would have been over.
+func TestSpecTownRotationOrder(t *testing.T) {
+	const name = "by gludio"
+	s := rotator(t, 10*time.Minute, 24*time.Hour, spotAtPoint(name, botclient.Point{X: gludioSpawn.X + 800, Y: gludioSpawn.Y}))
+	if n := s.rulesFor(time.Minute)["spot"]; n != 0 {
+		t.Fatalf("%d walks to a spot in the town spell, want none", n)
+	}
+	if err := s.order(botclient.Command{Kind: botclient.CommandGo, Arg: name}); err != nil {
+		t.Fatalf("order refused: %v", err)
+	}
+	if n := s.rulesFor(30 * time.Second)["spot"]; n == 0 {
+		t.Fatal("no walk to the spot after the order")
+	}
+}
+
+// Features: townhops.
+//
+// The town persona hops between 10 and 30 minutes after its first decision:
+// not in the first nine, and by the thirty-first.
+func TestSpecTownPersonaHops(t *testing.T) {
+	cfg := hopConfig(t, time.Minute)
+	cfg.Persona = botclient.TownPersona()
+	cfg.Persona.IdleChance = 0
+	cfg.Persona.Newbie.MaxLevel = 0
+	cfg.Persona.Gear = botclient.GearPolicy{}
+	cfg.Persona.Town.Reach = 8000
+	s := hopper(t, cfg, 100000)
+	if n := travelFrames(s.played(9 * time.Minute)); n != 0 {
+		t.Fatalf("%d frames of a hop within nine minutes, want none", n)
+	}
+	if n := travelFrames(s.played(22 * time.Minute)); n == 0 {
+		t.Fatal("no hop within thirty-one minutes")
+	}
+}
