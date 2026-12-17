@@ -324,6 +324,7 @@ func TestSpecEnchantWaitsWhileBusy(t *testing.T) {
 		free botclient.Event
 	}{
 		{name: "in combat", busy: botclient.AutoAttackStart{ObjectID: selfID}, free: botclient.AutoAttackStop{ObjectID: selfID}},
+		{name: "dead", busy: botclient.Die{ObjectID: selfID}, free: botclient.Revive{ObjectID: selfID}},
 		{name: "sitting", busy: botclient.ChangeWaitType{ObjectID: selfID, Type: botclient.WaitSitting}, free: botclient.ChangeWaitType{ObjectID: selfID, Type: botclient.WaitStanding}},
 	} {
 		t.Run(tt.name, func(t *testing.T) {

@@ -20,16 +20,15 @@ import (
 // The dye specs' cast: the Symbol Maker in sight, the adena stack, and the
 // symbols the specs draw with the dye and the price of each (hennas.xml).
 const (
-	dyeRule              = "dyes"
-	dyeMaker       int32 = 0x20000060
-	dyeAdenaObj    int32 = 0x30000001
-	dyeAdenaItem   int32 = 57
-	dyeStrObj      int32 = 200
-	dyeDexObj      int32 = 201
-	dyeWithin            = 30 * time.Second
-	dyeSlack             = 15 * time.Second
-	dyeRich        int32 = 200000
-	dyeFirstSymbol int32 = 1
+	dyeRule            = "dyes"
+	dyeMaker     int32 = 0x20000060
+	dyeAdenaObj  int32 = 0x30000001
+	dyeAdenaItem int32 = 57
+	dyeStrObj    int32 = 200
+	dyeDexObj    int32 = 201
+	dyeWithin          = 30 * time.Second
+	dyeSlack           = 15 * time.Second
+	dyeRich      int32 = 200000
 )
 
 // dyeSymbols are the symbols the specs draw: id to dye and draw price.
@@ -213,9 +212,9 @@ func TestSpecDyesDrawsTheTable(t *testing.T) {
 // Features: dyes.
 //
 // TestSpecDyesSettlesOnTheAnswer has the bot draw its next symbol only once
-// the answer to the last one is in: the inventory update and the HennaInfo,
-// in either order, or after the reply timeout when the update never came or
-// came first (HennaInfo alone settles the request at the timeout).
+// the answer to the last one is in: the HennaInfo and then the inventory
+// update settle it at once; the update first, or the HennaInfo alone, leave
+// the next draw to wait out the reply timeout.
 func TestSpecDyesSettlesOnTheAnswer(t *testing.T) {
 	spent := dyeSpent(dyeStack(dyeStrObj, botclient.DyeStr, 0))
 	for _, tt := range []struct {
@@ -225,6 +224,7 @@ func TestSpecDyesSettlesOnTheAnswer(t *testing.T) {
 		slow bool
 	}{
 		{name: "HennaInfo, then the update", answer: []botclient.Event{dyeInfo(2, 1), spent}},
+		{name: "the update, then HennaInfo", answer: []botclient.Event{spent, dyeInfo(2, 1)}, slow: true},
 		{name: "HennaInfo alone", answer: []botclient.Event{dyeInfo(2, 1)}, slow: true},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
@@ -379,8 +379,8 @@ func TestSpecDyesLeavesAFightAlone(t *testing.T) {
 // Features: dyes.
 //
 // TestSpecDyesKeepsToTheMakersNearby has the bot visit a maker that is out of
-// sight only within the persona's reach of its spawn, and any maker in sight
-// whatever its spawn.
+// sight only within the persona's reach of its spawn (it sets out for the
+// spawn then), and any maker in sight whatever its spawn.
 func TestSpecDyesKeepsToTheMakersNearby(t *testing.T) {
 	items := []botclient.Item{dyeAdena(dyeRich), dyeStack(dyeStrObj, botclient.DyeStr, 10)}
 	for _, tt := range []struct {
@@ -388,14 +388,21 @@ func TestSpecDyesKeepsToTheMakersNearby(t *testing.T) {
 		sight   bool
 		reach   int32
 		visited bool
+		// walks is whether the bot sets out for the spawn, on ground it can walk.
+		walks bool
 	}{
 		{name: "in sight, far from the spawn", sight: true, reach: 0, visited: true},
+		{name: "out of sight, within the reach", reach: 6000, walks: true},
 		{name: "out of sight, past the reach", reach: 4000},
 		{name: "out of sight, no reach", reach: 0},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			cfg := dyeConfig()
 			cfg.Persona.Dyes.Reach = tt.reach
+			if !tt.sight {
+				// Ground to walk on, so a visit that starts shows as a frame.
+				cfg.Nav = botclient.FixtureNav(t)
+			}
 			s := newSpec(t, cfg)
 			burst := []botclient.Event{me(1, 30, 0), botclient.ItemList{Items: items}, botclient.HennaInfo{MaxSlots: 2}}
 			if tt.sight {
@@ -404,6 +411,10 @@ func TestSpecDyesKeepsToTheMakersNearby(t *testing.T) {
 			s.enter(burst...)
 			if tt.visited {
 				s.dyeWantTalk(dyeWithin)
+				return
+			}
+			if tt.walks {
+				s.gearFrame(dyeRule, dyeWithin)
 				return
 			}
 			s.gearQuiet(dyeRule, time.Minute)
