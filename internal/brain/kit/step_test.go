@@ -170,6 +170,12 @@ func TestFillStepState(t *testing.T) {
 			want: StepState{HP: 40, MaxHP: 100, MP: 70, MaxMP: 100, TargetHP: 1, TargetMaxHP: 1, Dist: 400, Fresh: true, Player: true, MonsterOnly: []int32{12}, Vs: charmodel.Caster, Peel: true},
 		},
 		{
+			name: "a player of an unknown archetype is melee",
+			id:   3,
+			feed: StepFeed{Archetype: func(int32) (charmodel.Archetype, bool) { return charmodel.Caster, false }},
+			want: StepState{HP: 40, MaxHP: 100, MP: 70, MaxMP: 100, TargetHP: 1, TargetMaxHP: 1, Dist: 400, Fresh: true, Player: true},
+		},
+		{
 			name: "a player with no feed",
 			id:   3,
 			want: StepState{HP: 40, MaxHP: 100, MP: 70, MaxMP: 100, TargetHP: 1, TargetMaxHP: 1, Dist: 400, Fresh: true, Player: true},

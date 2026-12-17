@@ -160,7 +160,9 @@ func FillStepState(w *botclient.World, travel *botclient.TravelMap, feed StepFee
 			}
 		}
 		if feed.Archetype != nil {
-			st.Vs, _ = feed.Archetype(id)
+			if v, ok := feed.Archetype(id); ok {
+				st.Vs = v
+			}
 		}
 		if feed.Peels != nil {
 			st.Peel = feed.Peels(id, now)
