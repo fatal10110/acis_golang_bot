@@ -143,6 +143,12 @@ type Brain struct {
 	// each event.
 	rec facts.Record
 
+	// rules and sends are what the features supplied for the rule file and
+	// the send file (rules.go, send.go); the constructor links them into
+	// decide, stops and sentHooks after the features wired.
+	rules ruleTable
+	sends sendTable
+
 	// The lists below are what the features wire (features.go) and the
 	// kernel runs; each is empty when no feature supplies an entry, and
 	// nothing else of a feature that is off is in them.
@@ -247,6 +253,8 @@ func newBrain(w *botclient.World, q *botclient.Events, out botclient.Sender, clo
 		}
 	}
 	b.wire(table)
+	b.linkRules()
+	b.linkSend()
 	return b
 }
 
