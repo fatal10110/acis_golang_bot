@@ -556,6 +556,7 @@ func TestSpecValuablesHaggle(t *testing.T) {
 		{name: "offers the ask", offers: []string{"sword 170k"}, replies: []string{"ok 170k, trade me"}},
 		{name: "offers under the ask, counters, then agrees", offers: []string{"sword 140k", "sword 140k", "sword 140k"},
 			replies: []string{"155k lowest", "148k lowest", "ok 140k, trade me"}},
+		{name: "offers half the floor", offers: []string{"sword 68k"}, replies: []string{"136k lowest"}},
 		{name: "offers under the floor", offers: []string{"sword 100k", "sword 100k", "sword 100k"},
 			replies: []string{"136k lowest", "136k lowest", "sorry, no"}},
 		{name: "offers less than half the floor", offers: []string{"sword 50k"}, replies: []string{quote}},
