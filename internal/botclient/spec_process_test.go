@@ -412,7 +412,8 @@ var processMetricNames = strings.Fields(`at bots events sent paced reconnects ab
 	valuables_ads_total valuables_replies_total valuables_sold_total valuables_deposits_total
 	valuables_released_total valuables_held parties_formed_total parties_broken_total
 	party_buffs_lapsed_total pvp_fights_total pvp_deaths_total duels_total pvp_interrupts_total
-	market_store_sessions_total market_orders_total market_store_sells_total market_peeks_total`)
+	market_store_sessions_total market_orders_total market_store_sells_total market_peeks_total
+	send_limit_breaches_total`)
 
 // processLabels are the labels of the labeled metrics a brain counts.
 var processLabels = map[string]string{
@@ -424,6 +425,7 @@ var processLabels = map[string]string{
 	"market_store_sessions_total": "buy manufacture sell",
 	"market_orders_total":         "failed made missing no_adena no_mp silent",
 	"nav_plans_total":             "blocked budget door isolated no_nav no_route ok",
+	"send_limit_breaches_total":   "bypass chat craft drop emote frames multisell",
 }
 
 // Features: metrics.
