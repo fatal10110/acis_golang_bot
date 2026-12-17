@@ -3,6 +3,7 @@ package brain
 import (
 	"bytes"
 	"errors"
+	"fmt"
 	"math/rand/v2"
 	"strings"
 	"sync"
@@ -887,6 +888,64 @@ func TestLoopRunTimerWakesTheDecision(t *testing.T) {
 	defer mu.Unlock()
 	if len(seen) == 0 || seen[0].Before(at(time.Second)) {
 		t.Errorf("decisions at %v", seen)
+	}
+}
+
+// A failed send reaches Run's caller as the wrapped error, with the stop
+// column and the end list run first.
+func TestLoopRunFailedSendEndsTheSession(t *testing.T) {
+	r := newRig(t, nil)
+	log := endLog(r)
+	cause := errors.New("pipe broke")
+	r.out.err = cause
+	r.b.decide = func(time.Time) (string, botclient.Action) {
+		return "walk", action(botclient.ActMove, []byte{5})
+	}
+	res := r.run(make(chan struct{}), nil)
+	<-r.clock.armed
+	r.clock.Advance(2 * time.Second)
+	err := <-res
+	if !errors.Is(err, cause) || err.Error() != "send game packet: pipe broke" {
+		t.Fatalf("Run = %v, want the wrapped send error", err)
+	}
+	if got := *log; len(got) != 3 || got[2] != "end" {
+		t.Errorf("end calls = %v, want the stops, then the end list", got)
+	}
+}
+
+// errLoggedOut reaching the loop is the clean end: Run returns nil.
+func TestLoopRunLoggedOutReturnsNil(t *testing.T) {
+	r := newRig(t, nil)
+	log := endLog(r)
+	r.b.wakeFirst = append(r.b.wakeFirst, func(time.Time) error { return fmt.Errorf("answered: %w", errLoggedOut) })
+	res := r.run(make(chan struct{}), nil)
+	<-r.clock.armed
+	r.clock.Advance(2 * time.Second)
+	if err := <-res; err != nil {
+		t.Fatalf("Run = %v, want nil", err)
+	}
+	if got := *log; len(got) != 3 {
+		t.Errorf("end calls = %v", got)
+	}
+}
+
+// The mail and verdict arms run their handlers on the loop.
+func TestLoopRunMailAndVerdictArms(t *testing.T) {
+	r := newRig(t, nil)
+	mailbox := make(chan botclient.Mail)
+	r.b.mailbox = mailbox
+	gotMail, gotVerdict := make(chan struct{}, 1), make(chan struct{}, 1)
+	r.b.command = func(botclient.Mail, time.Time) { gotMail <- struct{}{} }
+	r.b.verdict = func(botclient.Verdict, time.Time) { gotVerdict <- struct{}{} }
+	done := make(chan struct{})
+	res := r.run(done, nil)
+	mailbox <- botclient.Mail{}
+	<-gotMail
+	r.b.verdicts <- botclient.Verdict{}
+	<-gotVerdict
+	close(done)
+	if err := <-res; err != nil {
+		t.Fatalf("Run = %v, want nil", err)
 	}
 }
 

@@ -282,8 +282,9 @@ func (b *Brain) requestLogout(now time.Time) {
 }
 
 // endSession ends the session with err from a handler: it sets the record's
-// stop flag, which ends the event's list and the batch, and Run returns err
-// (nil plays on, with the rest of the batch dropped).
+// stop flag, which ends the event's list and the batch, and Run returns err.
+// err is never nil: a nil one would drop the batch's remaining events while
+// the session played on.
 func (b *Brain) endSession(err error) {
 	b.rec.Stop, b.endErr = true, err
 }
