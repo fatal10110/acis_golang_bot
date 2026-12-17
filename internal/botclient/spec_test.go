@@ -8,12 +8,14 @@ package botclient_test
 import (
 	"math/rand/v2"
 	"reflect"
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/fatal10110/acis_golang_bot/internal/botclient"
 	"github.com/fatal10110/acis_golang_bot/internal/botnames"
 	"github.com/fatal10110/acis_golang_bot/internal/botwire"
+	"github.com/fatal10110/acis_golang_bot/internal/brain"
 )
 
 // specStart is the instant every spec's clock starts at.
@@ -45,9 +47,22 @@ func specConfig() botclient.BrainConfig {
 	return botclient.BrainConfig{Persona: p}
 }
 
+// newBrainRun is the top-level test that runs the specs registered for the
+// new brain (spec_brains_test.go): a spec's brain is the new one when its name
+// is under it, and the present one otherwise.
+const newBrainRun = "TestNewBrainSpecs"
+
+// onNewBrain reports whether t is a spec run on the new brain.
+func onNewBrain(t *testing.T) bool { return strings.HasPrefix(t.Name(), newBrainRun+"/") }
+
 // newSpec builds the suite's driver over the brain the bot plays with.
 func newSpec(t *testing.T, cfg botclient.BrainConfig) *spec {
 	t.Helper()
+	if onNewBrain(t) {
+		return newSpecBuilt(t, cfg, func(w *botclient.World, q *botclient.Events, out botclient.Sender, clock botclient.Clock, cfg botclient.BrainConfig, brain func(botclient.Sender) botclient.Stepped) botclient.Stepped {
+			return brain(out)
+		})
+	}
 	return newSpecOf(t, cfg, botclient.NewBrain)
 }
 
@@ -55,8 +70,52 @@ func newSpec(t *testing.T, cfg botclient.BrainConfig) *spec {
 // on to the brain or stands between it and its sender. It is the one place
 // that makes a spec's driver, and so where the checks over every frame of the
 // suite are installed: the pacing limits (botclient.Limits). Each of opts
-// sets what of the Bot's configuration is not the brain's.
+// sets what of the Bot's configuration is not the brain's. It builds the
+// present brain: a spec that runs on the new brain builds through
+// newSpecBuilt.
 func newSpecOf(t *testing.T, cfg botclient.BrainConfig, build botclient.BrainFunc, opts ...func(*botclient.BotConfig)) *spec {
+	t.Helper()
+	if onNewBrain(t) {
+		t.Fatal("the spec builds the present brain, and is registered for the new one")
+	}
+	return newSpecWith(t, cfg, opts, func(bot botclient.BotConfig, rng *rand.Rand, limits *botclient.Limits) (*botclient.Driver, error) {
+		return botclient.NewDriver(botclient.SessionConfig{}, "bot1", bot, rng, specStart,
+			func(w *botclient.World, q *botclient.Events, out botclient.Sender, clock botclient.Clock, cfg botclient.BrainConfig) *botclient.Brain {
+				// Every session starts its limits over, as it does its pacer.
+				limits.Start(clock.Now())
+				return build(w, q, out, clock, cfg)
+			})
+	})
+}
+
+// specBuild builds the brain of a spec that runs on either brain. brain makes
+// the suite's brain over the sender it is given: a spec that stands between
+// the brain and its sender wraps out first.
+type specBuild func(w *botclient.World, q *botclient.Events, out botclient.Sender, clock botclient.Clock, cfg botclient.BrainConfig, brain func(botclient.Sender) botclient.Stepped) botclient.Stepped
+
+// newSpecBuilt is newSpecOf over the brain the spec runs on: the present one,
+// or the new one under newBrainRun. The limits check is installed the same.
+func newSpecBuilt(t *testing.T, cfg botclient.BrainConfig, build specBuild, opts ...func(*botclient.BotConfig)) *spec {
+	t.Helper()
+	newBrain := onNewBrain(t)
+	return newSpecWith(t, cfg, opts, func(bot botclient.BotConfig, rng *rand.Rand, limits *botclient.Limits) (*botclient.Driver, error) {
+		return botclient.NewDriverOf(botclient.SessionConfig{}, "bot1", bot, rng, specStart,
+			func(w *botclient.World, q *botclient.Events, out botclient.Sender, clock botclient.Clock, cfg botclient.BrainConfig) botclient.Stepped {
+				// Every session starts its limits over, as it does its pacer.
+				limits.Start(clock.Now())
+				return build(w, q, out, clock, cfg, func(out botclient.Sender) botclient.Stepped {
+					if newBrain {
+						return brain.NewPartial(w, q, out, clock, cfg)
+					}
+					return botclient.Stepping(botclient.NewBrain(w, q, out, clock, cfg))
+				})
+			})
+	})
+}
+
+// newSpecWith makes the spec and the driver that mk makes, and installs the
+// limits check over every frame.
+func newSpecWith(t *testing.T, cfg botclient.BrainConfig, opts []func(*botclient.BotConfig), mk func(botclient.BotConfig, *rand.Rand, *botclient.Limits) (*botclient.Driver, error)) *spec {
 	t.Helper()
 	rng := rand.New(rand.NewPCG(1, 2))
 	ch, err := botclient.NewCharacter(botnames.DefaultMarker, "bot1", rng)
@@ -69,12 +128,7 @@ func newSpecOf(t *testing.T, cfg botclient.BrainConfig, build botclient.BrainFun
 	for _, o := range opts {
 		o(&bot)
 	}
-	s.d, err = botclient.NewDriver(botclient.SessionConfig{}, "bot1", bot, rng, specStart,
-		func(w *botclient.World, q *botclient.Events, out botclient.Sender, clock botclient.Clock, cfg botclient.BrainConfig) *botclient.Brain {
-			// Every session starts its limits over, as it does its pacer.
-			limits.Start(clock.Now())
-			return build(w, q, out, clock, cfg)
-		})
+	s.d, err = mk(bot, rng, &limits)
 	if err != nil {
 		t.Fatal(err)
 	}

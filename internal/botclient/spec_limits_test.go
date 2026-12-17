@@ -25,7 +25,7 @@ func TestSpecKeepalive(t *testing.T) {
 	}
 }
 
-// Features: kernel.
+// Features: kernel, siege.
 //
 // TestSpecSiegeListsKeepTheBypassGate: a bot in a siege asks the castles'
 // lists one after the other through the bypass gate. Here it is prompted to
@@ -65,9 +65,9 @@ func TestSpecLimitsCatch(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			var out botclient.Sender
 			var clock *botclient.FakeClock
-			s := newSpecOf(t, specConfig(), func(w *botclient.World, q *botclient.Events, o botclient.Sender, c botclient.Clock, cfg botclient.BrainConfig) *botclient.Brain {
+			s := newSpecBuilt(t, specConfig(), func(w *botclient.World, q *botclient.Events, o botclient.Sender, c botclient.Clock, cfg botclient.BrainConfig, brain func(botclient.Sender) botclient.Stepped) botclient.Stepped {
 				out, clock = o, c.(*botclient.FakeClock)
-				return botclient.NewBrain(w, q, o, c, cfg)
+				return brain(o)
 			})
 			var caught []error
 			s.broke = func(err error) { caught = append(caught, err) }

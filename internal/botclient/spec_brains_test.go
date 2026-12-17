@@ -1,0 +1,140 @@
+package botclient_test
+
+// The specs per brain (docs/composition.md, "What holds for every profile";
+// docs/new-brain.md section 2). The present brain plays every TestSpec. The
+// new brain plays the specs registered here: the specs whose "Features:" tags
+// are kernel and the features the brain has (brain.Tags). A spec of a feature
+// the brain lacks is not registered, which is not the same as skipped: it does
+// not run for that brain, and the count of skipped tests stays a signal.
+
+import (
+	"go/ast"
+	"go/parser"
+	"go/token"
+	"path/filepath"
+	"reflect"
+	"runtime"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/fatal10110/acis_golang_bot/internal/brain"
+)
+
+// newBrainSpecs are the specs registered for the new brain, by the function
+// itself: TestBrainRegistration holds the list to the tags. Adding a feature
+// to the brain makes it fail until the specs of that feature are listed.
+var newBrainSpecs = []func(*testing.T){
+	TestSpecKeepalive,
+	TestSpecLimitsCatch,
+	TestSpecMetricNames,
+	TestSpecQueuedEventsComeBeforeAWake,
+	TestSpecRuleNames,
+	TestSpecSessionLogoutRefusedToTheLimit,
+	TestSpecSessionLostCarriesCause,
+}
+
+// TestNewBrainSpecs runs the registered specs on the new brain. A spec finds
+// its brain by this test's name (newSpec).
+func TestNewBrainSpecs(t *testing.T) {
+	for _, spec := range newBrainSpecs {
+		t.Run(specName(spec), spec)
+	}
+}
+
+// specName is the name of the spec function f.
+func specName(f func(*testing.T)) string {
+	name := runtime.FuncForPC(reflect.ValueOf(f).Pointer()).Name()
+	return name[strings.LastIndex(name, ".")+1:]
+}
+
+// specTags reads the "Features:" line of every TestSpec function of the
+// package's test files: the tags of its doc comment, which may run on to a
+// second line and end at the period.
+func specTags(t *testing.T) map[string][]string {
+	t.Helper()
+	files, err := filepath.Glob("*_test.go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	tags := map[string][]string{}
+	for _, file := range files {
+		f, err := parser.ParseFile(token.NewFileSet(), file, nil, parser.ParseComments|parser.SkipObjectResolution)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, d := range f.Decls {
+			fn, ok := d.(*ast.FuncDecl)
+			if !ok || fn.Recv != nil || !strings.HasPrefix(fn.Name.Name, "TestSpec") {
+				continue
+			}
+			tags[fn.Name.Name] = featuresOf(fn.Doc.Text())
+		}
+	}
+	return tags
+}
+
+// featuresOf reads the tags of the "Features:" line of a doc comment, nil for
+// a comment with none.
+func featuresOf(doc string) []string {
+	var line string
+	lines := strings.Split(doc, "\n")
+	for i, l := range lines {
+		rest, ok := strings.CutPrefix(l, "Features:")
+		if !ok {
+			continue
+		}
+		line = rest
+		for !strings.HasSuffix(strings.TrimSpace(line), ".") && i+1 < len(lines) && lines[i+1] != "" {
+			i++
+			line += " " + lines[i]
+		}
+		break
+	}
+	var tags []string
+	for _, tag := range strings.Split(strings.TrimSuffix(strings.TrimSpace(line), "."), ",") {
+		if tag = strings.TrimSpace(tag); tag != "" {
+			tags = append(tags, tag)
+		}
+	}
+	return tags
+}
+
+func TestBrainRegistration(t *testing.T) {
+	has := append([]string{"kernel"}, brain.Tags()...)
+	var want []string
+	for name, tags := range specTags(t) {
+		if len(tags) == 0 {
+			t.Errorf("%s has no Features line", name)
+		}
+		if len(tags) != 0 && !slices.ContainsFunc(tags, func(tag string) bool { return !slices.Contains(has, tag) }) {
+			want = append(want, name)
+		}
+	}
+	var got []string
+	for _, spec := range newBrainSpecs {
+		got = append(got, specName(spec))
+	}
+	slices.Sort(want)
+	slices.Sort(got)
+	if !slices.Equal(got, want) {
+		t.Errorf("registered for the new brain %q, the tags of its features (%q) give %q", got, has, want)
+	}
+}
+
+// TestFeaturesLine holds the reader of the tags to the forms the specs use.
+func TestFeaturesLine(t *testing.T) {
+	for _, tt := range []struct {
+		doc  string
+		want []string
+	}{
+		{"Features: kernel.\n\nText.", []string{"kernel"}},
+		{"Features: kernel, pvp.\n", []string{"kernel", "pvp"}},
+		{"Text.\n\nFeatures: a, b,\nc.\n\nMore.", []string{"a", "b", "c"}},
+		{"No tags.", nil},
+	} {
+		if got := featuresOf(tt.doc); !slices.Equal(got, tt.want) {
+			t.Errorf("featuresOf(%q) = %q, want %q", tt.doc, got, tt.want)
+		}
+	}
+}

@@ -48,8 +48,7 @@ func (b *Brain) Run(done, logout <-chan struct{}) error {
 			b.requestLogout(b.clock.Now())
 		case <-b.queue.Ready():
 			batch = b.queue.Drain(batch[:0])
-			b.metrics.Drained(len(batch))
-			err = b.events(batch, b.clock.Now())
+			err = b.queueArm(batch, b.clock.Now())
 			clear(batch)
 		case v := <-b.verdicts:
 			b.obey(v, b.clock.Now())
@@ -60,16 +59,7 @@ func (b *Brain) Run(done, logout <-chan struct{}) error {
 			// picks either: the events queued meanwhile are applied first, so
 			// the decision is never made on a world as old as the stall, nor
 			// a deadline spent that an unread answer would have cleared.
-			now := b.clock.Now()
-			b.metrics.WakeLag(now.Sub(due))
-			batch = b.takeQueued(batch[:0])
-			if len(batch) > 0 {
-				err = b.events(batch, now)
-				clear(batch)
-			}
-			if err == nil {
-				err = b.wake(now)
-			}
+			batch, err = b.timerArm(batch, b.clock.Now(), due)
 		}
 		if errors.Is(err, errLoggedOut) {
 			return nil
@@ -94,6 +84,29 @@ func (b *Brain) finish() {
 	for _, end := range b.ends {
 		end(now)
 	}
+}
+
+// queueArm is the queue arm: batch is what the reader queued, drained at now.
+func (b *Brain) queueArm(batch []botclient.Event, now time.Time) error {
+	b.metrics.Drained(len(batch))
+	return b.events(batch, now)
+}
+
+// timerArm is the timer arm: the timer that was due at due fired at now. It
+// applies the events queued meanwhile, then wakes. batch is the loop's buffer
+// for them, which it returns emptied.
+func (b *Brain) timerArm(batch []botclient.Event, now, due time.Time) ([]botclient.Event, error) {
+	b.metrics.WakeLag(now.Sub(due))
+	batch = b.takeQueued(batch[:0])
+	var err error
+	if len(batch) > 0 {
+		err = b.events(batch, now)
+		clear(batch)
+	}
+	if err == nil {
+		err = b.wake(now)
+	}
+	return batch, err
 }
 
 // takeQueued appends the events queued so far to dst for a timed wakeup to

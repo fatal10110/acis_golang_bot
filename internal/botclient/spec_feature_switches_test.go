@@ -360,7 +360,9 @@ func depositsForClan(t *testing.T, cfg botclient.BrainConfig) bool {
 	})
 }
 
-// Features: kernel.
+// Features: kernel, training, shop, sevensigns, spots, supplytrip, deathpenalty,
+// warehouse, townhops, trip, gear, workshop, project, party, prompts, partyrooms, duels, spoil,
+// store, crafting, clan.
 //
 // TestSpecSwitchFeatureOff: with a feature in the set the bot does the thing,
 // with the NPC in sight and the need present; with it out of the set it does

@@ -30,7 +30,29 @@ and one whose heap request failed (11:22) are left out.
 CPU from 10:51 to 14:20: 36,693 CPU-seconds in 12,538 s, **2.9 cores on average** (18 % of the
 machine). The collector ran about 45 times a minute.
 
-The cost of one step of the brain is in the `BenchmarkStep*` benchmarks, which CI runs.
+The cost of one step of the brain is in the `BenchmarkStep*` benchmarks, which CI runs
+(`internal/botclient` for the present brain, `internal/brain` for the new one).
+
+### One step, present brain and new kernel (#1136, #1155)
+
+Three runs of each, the middle one shown: `go test -run '^$' -bench '^BenchmarkStep' -benchmem
+-count=3 ./internal/botclient ./internal/brain`, go1.27.1 linux/amd64, AMD Ryzen 7 5800X, 2026-12-17.
+
+| Step | Present brain | New kernel, no feature |
+| --- | --- | --- |
+| Decision, alone | 4,422 ns, 1,332 B, 15 allocs | 272 ns, 0 B, 0 allocs |
+| Decision, crowd of 30 | 6,679 ns, 1,332 B, 15 allocs | 273 ns, 0 B, 0 allocs |
+| Batch of 21 events, crowd of 30 | 3,900 ns, 352 B, 1 alloc | 1,412 ns, 0 B, 0 allocs |
+| Send, keepalive | 160 ns, 88 B, 2 allocs | 27 ns, 0 B, 0 allocs |
+| Send, attack | 192 ns, 88 B, 2 allocs | 27 ns, 0 B, 0 allocs |
+
+The new column is a **lower bound**, not a comparison: the kernel has no feature, so no rule table
+row is read, no handler is on an event list and no sent hook runs; what it measures is the loop,
+the world's `Apply` and the pacer. Each feature that lands adds its work to these steps, and the
+numbers are to be read again when the hunting core is in. The present brain's steps run through
+the driver, which clones each frame it records (about 88 B and 2 allocs of a send, and part of a
+decision's 15), and the new kernel's run through its arms with a writer that counts, so the
+allocation columns are not equal footing either.
 
 ## The meter beside the brain (ME5)
 
