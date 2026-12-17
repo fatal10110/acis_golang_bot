@@ -2,6 +2,7 @@ package botclient_test
 
 import (
 	"strconv"
+	"strings"
 	"testing"
 	"time"
 
@@ -126,14 +127,26 @@ func classFrames(sent []botclient.Sent) int {
 // The new class in UserInfo ends the visit, and the trainer is visited at
 // once: the new class learns its own skills there.
 func TestSpecClassChangeTransfer(t *testing.T) {
-	s := atMasterPage(t, classConfig(t), me(botclient.ClassHumanMystic, 20, 200), trainerInSight)
+	reg := botmetrics.NewRegistryWithNames(botmetrics.Names{GiveUps: botclient.GiveUpNames()})
+	cfg := classConfig(t)
+	cfg.Metrics = reg.NewBot()
+	s := atMasterPage(t, cfg, me(botclient.ClassHumanMystic, 20, 200), trainerInSight)
 	s.asksMenu()
 	s.feed(classMenuPage(11, botclient.ClassCleric))
 	s.want(10*time.Second, "classchange", masterBypass("change_class "+strconv.Itoa(int(botclient.ClassCleric))))
+	// The server answers within the time it is waited for: no give-up.
+	if sent := s.played(3 * time.Second); len(sent) != 0 {
+		t.Fatalf("%d frames while the transfer was awaited, the first of rule %q", len(sent), sent[0].Rule)
+	}
 	s.feed(me(botclient.ClassCleric, 20, 200))
-	s.selectsTrainer()
+	s.want(2*time.Second, "train", botwire.ClientAction{ObjectID: trainerID})
 	if n := classFrames(s.played(10 * time.Minute)); n != 0 {
 		t.Fatalf("%d frames of the visit after the class changed, want none", n)
+	}
+	for key, n := range reg.Collect(s.now).ErrandGiveUps {
+		if n != 0 && strings.HasPrefix(key, "class/") {
+			t.Fatalf("give-up %s = %d, want none", key, n)
+		}
 	}
 }
 
