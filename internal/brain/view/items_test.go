@@ -3,6 +3,7 @@ package view
 import (
 	"bytes"
 	"cmp"
+	"slices"
 	"testing"
 	"time"
 
@@ -75,5 +76,16 @@ func TestDrinkPotion(t *testing.T) {
 				t.Errorf("DrinkPotion = item %d kind %v ok %v, want template %d", a.Item(), a.Kind(), ok, tt.want)
 			}
 		})
+	}
+}
+
+func TestHealingPotions(t *testing.T) {
+	got := HealingPotions()
+	if !slices.Equal(got, []int32{1539, 1061, 1060}) {
+		t.Fatalf("HealingPotions = %v, want best first: 1539, 1061, 1060", got)
+	}
+	got[0] = 0
+	if HealingPotions()[0] != 1539 {
+		t.Error("HealingPotions shares its list with the caller")
 	}
 }

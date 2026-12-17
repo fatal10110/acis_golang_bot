@@ -5,7 +5,7 @@ import (
 	"github.com/fatal10110/acis_golang_bot/internal/datapack"
 )
 
-// TownNames are the names of the towns of the datapack's TownZone.xml by
+// townNames are the names of the towns of the datapack's TownZone.xml by
 // their townId, each the text of a server NpcString (model/npcstring
 // table.go, the id beside it), copied here as the bot imports no server
 // package. A castle town takes its castle's town name, NpcString 1001000
@@ -14,7 +14,7 @@ import (
 // town. A village takes the 1010001-and-up string naming it. Floran (16)
 // and Primeval Isle (19) have no string on the server, so no name. A second
 // copy of botclient's table, which its party and workshop files still read.
-var TownNames = map[int]string{
+var townNames = map[int]string{
 	1:  "The Dark Elf Village",   // 1010003
 	2:  "Talking Island Village", // 1010001
 	3:  "The Elven Village",      // 1010002
@@ -32,6 +32,10 @@ var TownNames = map[int]string{
 	15: "Innadril",               // 1001006, castle 6
 	17: "Schuttgart",             // 1001009, castle 9
 }
+
+// TownName is the name of town id (a TownZone townId), "" for a town the
+// server names not.
+func TownName(id int) string { return townNames[id] }
 
 // NearTownRadius is how far from a town's point (TravelMap.Towns) outside
 // its town zone the status still names the town as near: a town zone
@@ -74,7 +78,7 @@ func TownStatus(st *botclient.Status, towns []datapack.Zone, nearest *botclient.
 		return
 	}
 	id := TownAt(towns, *st.Town)
-	name := TownNames[id]
+	name := townNames[id]
 	if name == "" {
 		return
 	}

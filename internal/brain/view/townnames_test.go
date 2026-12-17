@@ -65,6 +65,15 @@ func TestTownStatus(t *testing.T) {
 	}
 }
 
+func TestTownName(t *testing.T) {
+	if got := TownName(9); got != "Giran" {
+		t.Errorf("TownName(9) = %q, want Giran", got)
+	}
+	if got := TownName(16); got != "" {
+		t.Errorf("TownName(16) = %q, want none (Floran has no string)", got)
+	}
+}
+
 // TestTownAtInTown checks the horizontal lookup against the height-banded one.
 func TestTownAtInTown(t *testing.T) {
 	z := cuboidZone(0, 1000, 0, 1000, -100, 100)
@@ -107,7 +116,7 @@ func TestTownNamesShipped(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, z := range dp.Zones.Towns {
-		if _, ok := TownNames[z.TownID]; !ok && z.TownID != 16 && z.TownID != 19 {
+		if _, ok := townNames[z.TownID]; !ok && z.TownID != 16 && z.TownID != 19 {
 			t.Errorf("town %d has no name", z.TownID)
 		}
 	}
@@ -115,9 +124,9 @@ func TestTownNamesShipped(t *testing.T) {
 	for _, at := range botclient.NewTravelMap(dp, botclient.DefaultSupplyConfig()).Towns() {
 		id := TownAt(dp.Zones.Towns, at)
 		named[id] = true
-		t.Logf("town at %v: %d %q", at, id, TownNames[id])
+		t.Logf("town at %v: %d %q", at, id, townNames[id])
 	}
-	for id, name := range TownNames {
+	for id, name := range townNames {
 		if !named[id] {
 			t.Errorf("no town point in %q (%d)", name, id)
 		}

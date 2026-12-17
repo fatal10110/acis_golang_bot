@@ -1,6 +1,7 @@
 package view
 
 import (
+	"slices"
 	"time"
 
 	"github.com/fatal10110/acis_golang_bot/internal/botclient"
@@ -32,8 +33,10 @@ const ShotRetry = 30 * time.Second
 // id. This is the list of a bot without a datapack; with one,
 // TravelMap.WithItemIndex puts the datapack's in its place. It is a second
 // copy of botclient's list, which stays there for the persona and the item
-// index; nothing here writes it.
-var HealingPotions = []int32{1539, 1061, 1060}
+// index; each call returns a list of its own.
+func HealingPotions() []int32 { return slices.Clone(healingPotions) }
+
+var healingPotions = []int32{1539, 1061, 1060}
 
 // UseItemAction uses it. It replaces botclient's useItemAction.
 func UseItemAction(it botclient.Item) botclient.Action {
