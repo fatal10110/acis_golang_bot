@@ -18,7 +18,7 @@ const (
 	firstSoon = 5 * time.Second
 )
 
-// Features: kernel.
+// Features: kernel, rest.
 //
 // TestSpecFirstDecision: the burst makes the world and the first decision is
 // taken on it. A support bot with no leader leaves a monster in sight alone,

@@ -478,7 +478,7 @@ func processMoved(t *testing.T, counts map[string]uint64) {
 	}
 }
 
-// Features: kernel.
+// Features: kernel, rest, walk, spots, prompts, party, partybuffer, valuables, pvp.
 //
 // A brain counts what it does under those names: each history moves the
 // counters its row names.

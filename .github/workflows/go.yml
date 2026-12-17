@@ -108,7 +108,7 @@ jobs:
       # drops the output of what passes. It stays above the cache clean-up, so
       # its build entries are kept.
       - name: Benchmarks
-        run: go test -run '^$' -bench '^BenchmarkStep' -benchmem -timeout 5m ./internal/botclient
+        run: go test -run '^$' -bench '^BenchmarkStep' -benchmem -timeout 5m ./internal/botclient ./internal/brain
 
       # Go skips writing an output it already holds byte for byte, so an
       # action entry written this run can name an output file left backdated;

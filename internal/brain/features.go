@@ -21,6 +21,10 @@ var ErrMissingFeature = errors.New("the brain lacks a feature the persona names"
 type featureEntry struct {
 	feature botclient.Feature
 	wire    func(b *Brain)
+	// tags are the names the entry's feature packages carry in their specs'
+	// "Features:" line (docs/new-brain.md section 2): the suite registers a
+	// spec on the brain when each of its tags is one of the brain's (Tags).
+	tags []string
 }
 
 // features is the table of the features the brain has, in the order they are

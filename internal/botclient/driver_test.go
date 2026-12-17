@@ -28,6 +28,123 @@ type Sent struct {
 	Frame []byte
 }
 
+// Stepped is a brain the driver steps: the arms of Run as exported methods,
+// which the brain of internal/brain has itself and Stepping gives the present
+// brain (docs/composition.md, BT1, "A second brain"). Each is one arm of Run,
+// or one of its ends, and does what Run does for it.
+type Stepped interface {
+	// Run is the brain's own loop, which a spec may also play whole.
+	Run(done, logout <-chan struct{}) error
+	// Start is the start of Run.
+	Start(now time.Time)
+	// Due is when Run's timer fires next.
+	Due() time.Time
+	// QueueArm is the queue arm over batch, which the reader queued. end is
+	// set when Run returns after it, with err: nil after the LeaveWorld that
+	// answers a Logout the bot asked for.
+	QueueArm(batch []Event, now time.Time) (end bool, err error)
+	// TimerArm is the timer arm, the timer having been due at due: the events
+	// queued meanwhile, then the wake. It returns the rule that decided, and
+	// end and err as QueueArm does.
+	TimerArm(now, due time.Time) (rule string, end bool, err error)
+	// FrameRule is the rule of the decision writing the frame being sent, for
+	// the sender to read.
+	FrameRule() string
+	// MailWaiting and MailArm: the panel's mail and the arm that takes the
+	// oldest.
+	MailWaiting() int
+	MailArm(now time.Time) bool
+	// VerdictsWaiting and VerdictArm: the authority's answers and the arm that
+	// takes the oldest.
+	VerdictsWaiting() int
+	VerdictArm(now time.Time) bool
+	// RequestLogout is the logout arm.
+	RequestLogout(now time.Time)
+	// Finish is what Run does as it returns.
+	Finish()
+}
+
+// presentArms is Stepping's adapter: the present brain's arms by the
+// unexported calls Run makes.
+type presentArms struct{ b *Brain }
+
+// Stepping is the present brain as a Stepped.
+func Stepping(b *Brain) Stepped { return presentArms{b} }
+
+func (p presentArms) Run(done, logout <-chan struct{}) error { return p.b.Run(done, logout) }
+func (p presentArms) Start(now time.Time)                    { p.b.start(now) }
+func (p presentArms) Due() time.Time                         { return p.b.due() }
+func (p presentArms) FrameRule() string {
+	if p.b.deciding {
+		return p.b.decided
+	}
+	return ""
+}
+func (p presentArms) MailWaiting() int            { return len(p.b.mail) }
+func (p presentArms) VerdictsWaiting() int        { return len(p.b.verdicts) }
+func (p presentArms) RequestLogout(now time.Time) { p.b.requestLogout(now) }
+
+// ended is the arms' end and err for what an arm of the present brain
+// returned: the logout the bot asked for ends Run with nil.
+func ended(err error) (bool, error) {
+	if errors.Is(err, errLoggedOut) {
+		return true, nil
+	}
+	return err != nil, err
+}
+
+func (p presentArms) QueueArm(batch []Event, now time.Time) (bool, error) {
+	p.b.metrics.Drained(len(batch))
+	// Brain.handle, or the kernel spike that stands in for it
+	// (spike_events_test.go).
+	return ended(handleEvents(p.b, batch, now))
+}
+
+func (p presentArms) TimerArm(now, due time.Time) (string, bool, error) {
+	p.b.metrics.WakeLag(now.Sub(due))
+	var err error
+	// Run applies what the reader queued before the timer's decision.
+	if batch := p.b.takeQueued(nil); len(batch) > 0 {
+		err = handleEvents(p.b, batch, now)
+	}
+	if err == nil {
+		err = p.b.wake(now)
+	}
+	end, err := ended(err)
+	return p.b.decided, end, err
+}
+
+func (p presentArms) MailArm(now time.Time) bool {
+	select {
+	case m := <-p.b.mail:
+		p.b.command(m, now)
+		return true
+	default:
+		return false
+	}
+}
+
+func (p presentArms) VerdictArm(now time.Time) bool {
+	select {
+	case v := <-p.b.verdicts:
+		p.b.obey(v, now)
+		return true
+	default:
+		return false
+	}
+}
+
+// Finish runs the stop column and answers an inspect still waiting, as Run's
+// defers do.
+func (p presentArms) Finish() {
+	for _, r := range playRules {
+		if r.stop != nil {
+			r.stop(p.b)
+		}
+	}
+	p.b.answerInspect(p.b.clock.Now(), true)
+}
+
 // Driver is a bot without a network. It holds a real Bot that never dials and
 // steps each session's brain by hand: a method is one arm of Brain.Run's
 // select, or one of its ends. It starts no goroutine and no timer, and its
@@ -41,8 +158,12 @@ type Driver struct {
 	bot   *Bot
 	clock *fakeClock
 
-	// The session that plays, or played last.
+	// The session that plays, or played last: its arms, and the present brain
+	// when that is the one built (nil for another).
+	arms  Stepped
 	brain *Brain
+	// build makes another brain than the bot's own, nil for the bot's.
+	build func(w *World, q *Events, out Sender, clock Clock, cfg BrainConfig) Stepped
 	queue *Events
 	// due is when Run would wake next, as its brain said after the last arm,
 	// which was at armed.
@@ -56,6 +177,17 @@ type Driver struct {
 	offSchedule bool
 	sent        []Sent
 	observers   []func(Sent)
+}
+
+// NewDriverOf is NewDriver for a brain that is not the present one: build
+// makes each session's brain, the bot's own constructor going unused.
+func NewDriverOf(cfg SessionConfig, account string, bot BotConfig, rng *rand.Rand, start time.Time, build func(w *World, q *Events, out Sender, clock Clock, cfg BrainConfig) Stepped) (*Driver, error) {
+	d, err := NewDriver(cfg, account, bot, rng, start, nil)
+	if err != nil {
+		return nil, err
+	}
+	d.build = build
+	return d, nil
 }
 
 // NewDriver takes what NewBot takes (the bot never logs in, so no password),
@@ -111,11 +243,16 @@ func (d *Driver) Enter(now time.Time, self Self, burst ...Event) {
 	evs, skips := decodeBurst(self)
 	w := buildWorld(self, append(evs, burst...), now)
 	d.queue = NewEvents(eventLimit)
-	d.brain = d.bot.newBrain(w, d.queue, driverSender{d}, d.clock, d.bot.sessionBrain(skips))
+	if d.build != nil {
+		d.brain, d.arms = nil, d.build(w, d.queue, driverSender{d}, d.clock, d.bot.sessionBrain(skips))
+	} else {
+		d.brain = d.bot.newBrain(w, d.queue, driverSender{d}, d.clock, d.bot.sessionBrain(skips))
+		d.arms = Stepping(d.brain)
+	}
 	d.bot.setInSession(true)
 	d.playing, d.ended, d.err, d.logoutClosed, d.offSchedule = true, false, nil, false, false
-	d.brain.start(now)
-	d.due, d.armed = d.brain.due(), now
+	d.arms.Start(now)
+	d.due, d.armed = d.arms.Due(), now
 }
 
 // OffSchedule lets the next arm come at a time Run could not: after Due, or
@@ -184,11 +321,8 @@ func (d *Driver) drain(now time.Time, fill func()) error {
 		return err
 	}
 	fill()
-	batch := d.queue.Drain(nil)
-	d.brain.metrics.Drained(len(batch))
-	// Brain.handle, or the kernel spike that stands in for it
-	// (spike_events_test.go).
-	return d.after(now, handleEvents(d.brain, batch, now))
+	end, err := d.arms.QueueArm(d.queue.Drain(nil), now)
+	return d.after(now, end, err)
 }
 
 // Wake is the timer arm. It returns the rule that decided, "" for a wake that
@@ -203,16 +337,8 @@ func (d *Driver) Wake(now time.Time) (rule string, err error) {
 		return "", fmt.Errorf("%w: a wake at %s, before the timer due at %s", ErrRefused, now, due)
 	}
 	d.at(now)
-	d.brain.metrics.WakeLag(now.Sub(d.due))
-	// Run applies what the reader queued before the timer's decision.
-	if batch := d.brain.takeQueued(nil); len(batch) > 0 {
-		err = handleEvents(d.brain, batch, now)
-	}
-	if err == nil {
-		err = d.brain.wake(now)
-	}
-	rule = d.brain.decided
-	return rule, d.after(now, err)
+	rule, end, err := d.arms.TimerArm(now, d.due)
+	return rule, d.after(now, end, err)
 }
 
 // Due is when Run's timer would fire; zero while no session plays.
@@ -229,14 +355,14 @@ func (d *Driver) Due() time.Time {
 // Mail is the mail arm: it takes the oldest of what Command and Inspect
 // queued.
 func (d *Driver) Mail(now time.Time) error {
-	if d.playing && len(d.brain.mail) == 0 {
+	if d.playing && d.arms.MailWaiting() == 0 {
 		return fmt.Errorf("%w: no mail", ErrRefused)
 	}
 	if err := d.arm(now); err != nil {
 		return err
 	}
-	d.brain.command(<-d.brain.mail, now)
-	return d.after(now, nil)
+	d.arms.MailArm(now)
+	return d.after(now, false, nil)
 }
 
 // Verdict is the verdicts arm: the authority's answer to a GM's tell. The
@@ -244,7 +370,7 @@ func (d *Driver) Mail(now time.Time) error {
 // here in place of Authority.Run's workers, fill it.
 func (d *Driver) Verdict(now time.Time) error {
 	a := d.bot.brain.Authority
-	if d.playing && len(d.brain.verdicts) == 0 && (a == nil || len(a.queue) == 0) {
+	if d.playing && d.arms.VerdictsWaiting() == 0 && (a == nil || len(a.queue) == 0) {
 		return fmt.Errorf("%w: no verdict", ErrRefused)
 	}
 	if err := d.arm(now); err != nil {
@@ -253,14 +379,13 @@ func (d *Driver) Verdict(now time.Time) error {
 	// The check reads the authority's clock, so it runs once the arm moved
 	// the driver's. A check of an earlier session answers its brain's
 	// channel, as it does live.
-	for a != nil && len(d.brain.verdicts) == 0 && len(a.queue) > 0 {
+	for a != nil && d.arms.VerdictsWaiting() == 0 && len(a.queue) > 0 {
 		a.check(context.Background(), <-a.queue)
 	}
-	if len(d.brain.verdicts) == 0 {
+	if !d.arms.VerdictArm(now) {
 		return fmt.Errorf("%w: no verdict", ErrRefused)
 	}
-	d.brain.obey(<-d.brain.verdicts, now)
-	return d.after(now, nil)
+	return d.after(now, false, nil)
 }
 
 // Logout is the logout arm, which Run takes once a session: a second call,
@@ -273,8 +398,8 @@ func (d *Driver) Logout(now time.Time) {
 		panic(err)
 	}
 	d.logoutClosed = true
-	d.brain.requestLogout(now)
-	_ = d.after(now, nil)
+	d.arms.RequestLogout(now)
+	_ = d.after(now, false, nil)
 }
 
 // End is done closing: Run returns nil. With no session playing it does
@@ -340,29 +465,21 @@ func (d *Driver) arm(now time.Time) error {
 // at moves the clock on to now. The driver arms no timer for it to fire.
 func (d *Driver) at(now time.Time) { d.clock.Advance(now.Sub(d.clock.Now())) }
 
-// after does what Run does once an arm returned err.
-func (d *Driver) after(now time.Time, err error) error {
-	switch {
-	case errors.Is(err, errLoggedOut):
-		d.end(now, nil)
-		return nil
-	case err != nil:
+// after does what Run does once an arm returned: it returns, when end is set,
+// with err.
+func (d *Driver) after(now time.Time, end bool, err error) error {
+	if end {
 		d.end(now, err)
 		return err
 	}
-	d.due, d.armed = d.brain.due(), now
+	d.due, d.armed = d.arms.Due(), now
 	return nil
 }
 
 // end returns from the session with err, running what Run defers, in its
 // order, and then what Bot.play does.
 func (d *Driver) end(now time.Time, err error) {
-	for _, r := range playRules {
-		if r.stop != nil {
-			r.stop(d.brain)
-		}
-	}
-	d.brain.answerInspect(now, true)
+	d.arms.Finish()
 	d.bot.setInSession(false)
 	d.playing, d.ended, d.err = false, true, err
 }
@@ -373,9 +490,7 @@ type driverSender struct{ d *Driver }
 func (s driverSender) Send(p []byte) error {
 	d := s.d
 	f := Sent{At: d.clock.Now(), Frame: slices.Clone(p)}
-	if d.brain.deciding {
-		f.Rule = d.brain.decided
-	}
+	f.Rule = d.arms.FrameRule()
 	d.sent = append(d.sent, f)
 	for _, observe := range d.observers {
 		g := f

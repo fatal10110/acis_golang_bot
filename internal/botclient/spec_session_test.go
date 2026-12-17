@@ -33,7 +33,7 @@ var errSessionWrite = errors.New("write failed")
 type sessionSpec struct {
 	*spec
 	// brain is the session's brain, for Run.
-	brain *botclient.Brain
+	brain botclient.Stepped
 	// broken makes every later frame fail to go out.
 	broken bool
 }
@@ -54,8 +54,8 @@ func (w sessionSender) Send(p []byte) error {
 func newSessionSpec(t *testing.T, cfg botclient.BrainConfig) *sessionSpec {
 	t.Helper()
 	s := &sessionSpec{}
-	s.spec = newSpecOf(t, cfg, func(w *botclient.World, q *botclient.Events, out botclient.Sender, clock botclient.Clock, cfg botclient.BrainConfig) *botclient.Brain {
-		s.brain = botclient.NewBrain(w, q, sessionSender{s, out}, clock, cfg)
+	s.spec = newSpecBuilt(t, cfg, func(w *botclient.World, q *botclient.Events, out botclient.Sender, clock botclient.Clock, cfg botclient.BrainConfig, brain func(botclient.Sender) botclient.Stepped) botclient.Stepped {
+		s.brain = brain(sessionSender{s, out})
 		return s.brain
 	})
 	return s
@@ -177,7 +177,7 @@ func sessionEnds() []sessionEnd {
 	}
 }
 
-// Features: kernel.
+// Features: kernel, orders.
 //
 // TestSpecSessionEndsWith: what Run returns for each end of a session, which
 // is what the session does next: nil ends it cleanly, ErrCommandedLogout
@@ -305,7 +305,7 @@ func sessionHolds() []sessionHold {
 	}
 }
 
-// Features: kernel.
+// Features: kernel, prompts, inspect, orders, partyclaim, spots, store, market, crafting.
 //
 // TestSpecSessionReleasesAtEachEnd: after any end nothing in the process's
 // registries is left to the bot, and the inspect still waiting is answered.
@@ -341,7 +341,7 @@ func TestSpecSessionReleasesAtEachEnd(t *testing.T) {
 	}
 }
 
-// Features: kernel.
+// Features: kernel, prompts, inspect, partyclaim, spots, store, market, crafting.
 //
 // TestSpecSessionRunReleasesBeforeItReturns: Run gives back what the bot
 // holds before it returns, so before the session closes the connection. The
@@ -377,7 +377,7 @@ func TestSpecSessionRunReleasesBeforeItReturns(t *testing.T) {
 	}
 }
 
-// Features: kernel.
+// Features: kernel, prompts, status.
 //
 // TestSpecSessionEnter: entering sends nothing and shows the bot online; the
 // first decision follows within its reaction, on what the burst told: an
@@ -418,7 +418,7 @@ func TestSpecSessionLogoutHoldsDecisions(t *testing.T) {
 	}
 }
 
-// Features: kernel.
+// Features: kernel, prompts.
 //
 // TestSpecSessionLogoutRefused: an ActionFailed refuses the Logout: the bot
 // plays on, asks again after the retry pause, and ends cleanly on the answer.
