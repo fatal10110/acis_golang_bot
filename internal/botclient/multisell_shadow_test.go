@@ -69,9 +69,9 @@ func newShadowBrain(t *testing.T, items ...Item) *Brain {
 	list := &multisellList{
 		name: "319463001", id: shadowListID, applyTaxes: true,
 		rows:  []datapack.MultisellRow{shadowRow(shadowDual), shadowRow(shadowSword)},
-		reach: []multisellReach{{npc: shadowNPC, bypasses: []string{"Multisell_Shadow", "multisell 319463001"}, minLevel: 40, maxLevel: 45}},
+		reach: []MultisellReach{{npc: shadowNPC, bypasses: []string{"Multisell_Shadow", "multisell 319463001"}, minLevel: 40, maxLevel: 45}},
 	}
-	m.multisells = map[int32][]multisellSource{shadowDual: {{list: list, entry: 0}}, shadowSword: {{list: list, entry: 1}}}
+	m.multisells = map[int32][]MultisellSource{shadowDual: {{list: list, entry: 0}}, shadowSword: {{list: list, entry: 1}}}
 	m.spawns[shadowNPC] = []Point{{X: 3000}}
 	return b
 }
@@ -194,13 +194,13 @@ func shadowVisit(t *testing.T, b *Brain) {
 
 // shadowStep decides the rule at now, wants kind and payload (nil for any),
 // and sends it.
-func shadowStep(t *testing.T, b *Brain, now time.Time, kind actionKind, payload []byte) {
+func shadowStep(t *testing.T, b *Brain, now time.Time, kind ActionKind, payload []byte) {
 	t.Helper()
 	a, ok := b.ruleShadow(now)
 	if !ok || a.kind != kind || payload != nil && !bytes.Equal(a.payload, payload) {
 		t.Fatalf("ruleShadow = %d %v % x, want %d % x", a.kind, ok, a.payload, kind, payload)
 	}
-	if kind == actHold {
+	if kind == ActHold {
 		return
 	}
 	if sent, err := b.send(a, now); err != nil || !sent {
@@ -215,14 +215,14 @@ func shadowStep(t *testing.T, b *Brain, now time.Time, kind actionKind, payload 
 func TestShadowRentalVisit(t *testing.T) {
 	b := newShadowBrain(t, adenaStack(200000), shWornArtisan)
 	shadowVisit(t, b)
-	shadowStep(t, b, at(time.Second), actBypass, botwire.EncodeRequestBypassToServer(npcBypass(shadowObj, "Multisell_Shadow")))
-	shadowStep(t, b, at(1500*time.Millisecond), actHold, nil)
+	shadowStep(t, b, at(time.Second), ActBypass, botwire.EncodeRequestBypassToServer(npcBypass(shadowObj, "Multisell_Shadow")))
+	shadowStep(t, b, at(1500*time.Millisecond), ActHold, nil)
 	b.handleOne(t, shadowBandPage, at(2*time.Second))
-	shadowStep(t, b, at(2*time.Second), actBypass, botwire.EncodeRequestBypassToServer(npcBypass(shadowObj, "multisell 319463001")))
-	shadowStep(t, b, at(2500*time.Millisecond), actHold, nil)
+	shadowStep(t, b, at(2*time.Second), ActBypass, botwire.EncodeRequestBypassToServer(npcBypass(shadowObj, "multisell 319463001")))
+	shadowStep(t, b, at(2500*time.Millisecond), ActHold, nil)
 	b.handleOne(t, shadowList(shadowTax), at(3*time.Second))
-	shadowStep(t, b, at(3*time.Second), actMultiSellChoose, botwire.EncodeMultiSellChoose(shadowListID, 2, 1))
-	shadowStep(t, b, at(3500*time.Millisecond), actHold, nil)
+	shadowStep(t, b, at(3*time.Second), ActMultiSellChoose, botwire.EncodeMultiSellChoose(shadowListID, 2, 1))
+	shadowStep(t, b, at(3500*time.Millisecond), ActHold, nil)
 	rented := spareShadow()
 	b.handleOne(t, InventoryUpdate{Changes: []ItemChange{{State: ItemAdded, Item: rented}, {State: ItemModified, Item: adenaStack(200000 - shadowPrice - shadowTax)}}}, at(4*time.Second))
 	b.handleOne(t, SystemMessage{ID: msgTradedWithNpc}, at(4*time.Second))
@@ -264,13 +264,13 @@ func TestShadowRentalEnds(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			b := newShadowBrain(t, adenaStack(tt.adena), shWornArtisan)
 			shadowVisit(t, b)
-			shadowStep(t, b, at(time.Second), actBypass, nil)
+			shadowStep(t, b, at(time.Second), ActBypass, nil)
 			b.handleOne(t, shadowBandPage, at(2*time.Second))
-			shadowStep(t, b, at(2*time.Second), actBypass, nil)
+			shadowStep(t, b, at(2*time.Second), ActBypass, nil)
 			b.handleOne(t, shadowList(tt.tax), at(3*time.Second))
 			end := at(3 * time.Second)
 			if tt.msg != 0 {
-				shadowStep(t, b, end, actMultiSellChoose, nil)
+				shadowStep(t, b, end, ActMultiSellChoose, nil)
 				b.handleOne(t, SystemMessage{ID: tt.msg}, at(3500*time.Millisecond))
 				end = at(4 * time.Second)
 			}

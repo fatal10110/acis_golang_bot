@@ -55,7 +55,7 @@ func hitByTwo(b *Brain) {
 // wantCast fails unless a is a cast of skill on object.
 func wantCast(t *testing.T, a Action, skill, object int32) {
 	t.Helper()
-	if a.kind != actCast || a.skill != skill || a.object != object {
+	if a.kind != ActCast || a.skill != skill || a.object != object {
 		t.Fatalf("action kind %d skill %d object %#x, want a cast of %d on %#x", a.kind, a.skill, a.object, skill, object)
 	}
 }
@@ -88,7 +88,7 @@ func TestRowHF(t *testing.T) {
 			}
 			a := b.fight(npcID, now)
 			if tt.skill == 0 {
-				if a.kind != actAttack {
+				if a.kind != ActAttack {
 					t.Fatalf("fight = kind %d skill %d, want a melee click", a.kind, a.skill)
 				}
 				return
@@ -99,10 +99,10 @@ func TestRowHF(t *testing.T) {
 	for _, tt := range []struct {
 		name string
 		mp   int32
-		want actionKind
+		want ActionKind
 	}{
-		{"relax", 100, actCast},
-		{"no MP for it", 10, actSitStand},
+		{"relax", 100, ActCast},
+		{"no MP for it", 10, ActSitStand},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			b := rowBrain(t, HumanFighter.ID, 5, "SWORD", all...)
@@ -112,7 +112,7 @@ func TestRowHF(t *testing.T) {
 			if rule != "rest" || a.kind != tt.want {
 				t.Fatalf("decide = %q kind %d, want rest kind %d", rule, a.kind, tt.want)
 			}
-			if tt.want == actCast {
+			if tt.want == ActCast {
 				wantCast(t, a, skillRelax, selfID)
 			}
 		})
@@ -129,26 +129,26 @@ func TestRowEF(t *testing.T) {
 		hp      int32
 		cooling bool
 		rule    string
-		want    actionKind
+		want    ActionKind
 	}{
-		{"critical heals first", 20, false, "critical", actCast},
-		{"critical heal cooling drinks", 20, true, "critical", actUseItem},
-		{"under 50 % in the fight", 45, false, "attacked", actCast},
+		{"critical heals first", 20, false, "critical", ActCast},
+		{"critical heal cooling drinks", 20, true, "critical", ActUseItem},
+		{"under 50 % in the fight", 45, false, "attacked", ActCast},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
-			b := rowBrain(t, ElvenFighter.ID, 15, "SWORD", skillElementalHeal, skillPowerStrike)
+			b := rowBrain(t, ElvenFighter.ID, 15, "SWORD", SkillElementalHeal, skillPowerStrike)
 			b.world.Apply(ItemList{Items: []Item{potionsOf(20), {ObjectID: rowWeapon, TemplateID: rowWeaponID, Count: 1, Equipped: true, BodySlot: partRHand}}}, t0)
 			b.world.Self.HP = tt.hp
 			b.world.Apply(Attack{AttackerID: npcID, Pos: Point{X: 30}, Hits: []AttackHit{{TargetID: selfID, Damage: 10}}}, t0)
 			if tt.cooling {
-				b.world.holdSkill(skillElementalHeal, now.Add(time.Minute))
+				b.world.holdSkill(SkillElementalHeal, now.Add(time.Minute))
 			}
 			rule, a := b.decide(now)
 			if rule != tt.rule || a.kind != tt.want {
 				t.Fatalf("decide = %q kind %d skill %d, want %q kind %d", rule, a.kind, a.skill, tt.rule, tt.want)
 			}
-			if tt.want == actCast {
-				wantCast(t, a, skillElementalHeal, selfID)
+			if tt.want == ActCast {
+				wantCast(t, a, SkillElementalHeal, selfID)
 			}
 		})
 	}
@@ -160,28 +160,28 @@ func TestRowEF(t *testing.T) {
 // OutmatchedHP 60) where the human fighter fights on.
 func TestRowDF(t *testing.T) {
 	now := at(time.Second)
-	b := rowBrain(t, DarkFighter.ID, 15, "", skillDrainHealth, skillPowerStrike)
+	b := rowBrain(t, DarkFighter.ID, 15, "", SkillDrainHealth, skillPowerStrike)
 	a := b.fight(npcID, now)
-	wantCast(t, a, skillDrainHealth, npcID)
+	wantCast(t, a, SkillDrainHealth, npcID)
 	if !a.opens {
 		t.Error("the opener does not use the opener up")
 	}
 	b.opened = npcID
-	if a := b.fight(npcID, now); a.kind != actAttack {
+	if a := b.fight(npcID, now); a.kind != ActAttack {
 		t.Errorf("fight on an opened target = kind %d skill %d, want a melee click", a.kind, a.skill)
 	}
 	b.world.Self.HP = 55
 	a = b.fight(npcID, now)
-	wantCast(t, a, skillDrainHealth, npcID)
+	wantCast(t, a, SkillDrainHealth, npcID)
 	if a.opens {
 		t.Error("the sustain Drain Health uses the opener up")
 	}
 
 	// Seated when HP goes critical in combat: the sustain Drain Health
 	// waits for the stand, as the server refuses a seated cast.
-	b = rowBrain(t, DarkFighter.ID, 15, "", skillDrainHealth)
+	b = rowBrain(t, DarkFighter.ID, 15, "", SkillDrainHealth)
 	b.world.Self.Sitting, b.world.Self.HP = true, 20
-	if a, ok := b.sustain(now); !ok || a.kind != actSitStand {
+	if a, ok := b.sustain(now); !ok || a.kind != ActSitStand {
 		t.Errorf("seated sustain = %v kind %d skill %d, want a stand", ok, a.kind, a.skill)
 	}
 
@@ -194,13 +194,13 @@ func TestRowDF(t *testing.T) {
 		{"human fighter fights on", HumanFighter.ID, false},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
-			b := rowBrain(t, tt.class, 15, "", skillDrainHealth)
-			b.world.holdSkill(skillDrainHealth, now.Add(time.Minute))
+			b := rowBrain(t, tt.class, 15, "", SkillDrainHealth)
+			b.world.holdSkill(SkillDrainHealth, now.Add(time.Minute))
 			b.world.Self.HP = 55
 			hitByTwo(b)
 			onGround(t, b)
 			rule, a := b.decide(now)
-			if rule != "outnumbered" || (a.kind == actMove) != tt.flee {
+			if rule != "outnumbered" || (a.kind == ActMove) != tt.flee {
 				t.Fatalf("decide = %q kind %d, want outnumbered with a flee %v", rule, a.kind, tt.flee)
 			}
 		})
@@ -224,7 +224,7 @@ func TestRowOF(t *testing.T) {
 			b := rowBrain(t, OrcFighter.ID, 5, tt.weapon, skillIronPunch, skillPowerStrike)
 			a := b.fight(npcID, now)
 			if tt.skill == 0 {
-				if a.kind != actAttack {
+				if a.kind != ActAttack {
 					t.Fatalf("fight = kind %d skill %d, want a melee click", a.kind, a.skill)
 				}
 				return
@@ -241,7 +241,7 @@ func TestRowOF(t *testing.T) {
 		hitByTwo(b)
 		onGround(t, b)
 		rule, a := b.decide(now)
-		if rule != "outnumbered" || (a.kind == actMove) != tt.flee {
+		if rule != "outnumbered" || (a.kind == ActMove) != tt.flee {
 			t.Errorf("HP %d: decide = %q kind %d, want outnumbered with a flee %v", tt.hp, rule, a.kind, tt.flee)
 		}
 	}
@@ -251,17 +251,17 @@ func TestRowOF(t *testing.T) {
 // sweep: row_spoil_test.go), melees before and once it opened, and plays
 // its row's thresholds.
 func TestRowWF(t *testing.T) {
-	b := rowBrain(t, DwarvenFighter.ID, 9, "BLUNT", skillSpoil)
-	if a := b.fight(npcID, at(time.Second)); a.kind != actAttack {
+	b := rowBrain(t, DwarvenFighter.ID, 9, "BLUNT", SkillSpoil)
+	if a := b.fight(npcID, at(time.Second)); a.kind != ActAttack {
 		t.Fatalf("fight at 9 = kind %d skill %d, want a melee click", a.kind, a.skill)
 	}
-	b = rowBrain(t, DwarvenFighter.ID, 10, "BLUNT", skillSpoil)
-	wantCast(t, b.fight(npcID, at(time.Second)), skillSpoil, npcID)
+	b = rowBrain(t, DwarvenFighter.ID, 10, "BLUNT", SkillSpoil)
+	wantCast(t, b.fight(npcID, at(time.Second)), SkillSpoil, npcID)
 	b.opened = npcID
-	if a := b.fight(npcID, at(time.Second)); a.kind != actAttack {
+	if a := b.fight(npcID, at(time.Second)); a.kind != ActAttack {
 		t.Fatalf("fight once opened = kind %d skill %d, want a melee click", a.kind, a.skill)
 	}
-	if th := b.build().Thresholds; th != dwarvenFighterKit.Thresholds {
-		t.Errorf("thresholds %+v, want the row's %+v", th, dwarvenFighterKit.Thresholds)
+	if th := b.build().Thresholds; th != DwarvenFighterKit.Thresholds {
+		t.Errorf("thresholds %+v, want the row's %+v", th, DwarvenFighterKit.Thresholds)
 	}
 }

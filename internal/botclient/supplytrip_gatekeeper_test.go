@@ -24,9 +24,9 @@ func newGateTripBrain(t *testing.T, adena int32) *Brain {
 	t.Helper()
 	b := newTripBrain(t, Item{ObjectID: 1, TemplateID: adenaID, Count: adena})
 	b.supplyTrip.potions = true
-	b.world.Self.move = stopAt(gateFrom)
-	b.cfg.Travel.gatekeepers = []gatekeeper{
-		{npcID: townGK, at: Point{X: 2000}, dests: []destination{{index: 2, at: Point{X: travelDest}, price: 1000}}},
+	b.world.Self.move = StopAt(gateFrom)
+	b.cfg.Travel.gatekeepers = []Gatekeeper{
+		{npcID: townGK, at: Point{X: 2000}, dests: []Destination{{index: 2, at: Point{X: travelDest}, price: 1000}}},
 		{npcID: 30059, at: eastTown},
 		{npcID: 30060, at: farTown},
 	}
@@ -43,23 +43,23 @@ func TestSupplyTripGatekeeper(t *testing.T) {
 	arrivals := 0
 	b.persona.Supply.InTown = func(*World) { arrivals++ }
 	runTrainerSteps(t, b, []trainerStep{
-		{name: "town across the wall: leg to the gatekeeper", at: time.Minute, wantRule: "supply", wantKind: actMove},
+		{name: "town across the wall: leg to the gatekeeper", at: time.Minute, wantRule: "supply", wantKind: ActMove},
 		{
 			name: "gatekeeper in sight: select", at: time.Minute + time.Second,
-			setup:    func(b *Brain) { b.world.Self.move = stopAt(Point{X: 2100}) },
+			setup:    func(b *Brain) { b.world.Self.move = StopAt(Point{X: 2100}) },
 			events:   []Event{NPCInfo{ObjectID: gkObj, NPCID: townGK, Pos: Point{X: 2000}}},
-			wantRule: "supply", wantKind: actSelect, wantPayload: botwire.EncodeAction(gkObj, Point{X: 2100}),
+			wantRule: "supply", wantKind: ActSelect, wantPayload: botwire.EncodeAction(gkObj, Point{X: 2100}),
 		},
-		{name: "talk", at: time.Minute + 2*time.Second, events: []Event{MyTargetSelected{ObjectID: gkObj}}, wantRule: "supply", wantKind: actTalk},
+		{name: "talk", at: time.Minute + 2*time.Second, events: []Event{MyTargetSelected{ObjectID: gkObj}}, wantRule: "supply", wantKind: ActTalk},
 		{name: "wait for the page", at: time.Minute + 3*time.Second, wantRule: "supply"},
 		{
 			name: "list link", at: time.Minute + 4*time.Second, events: []Event{NpcHtmlMessage{ObjectID: gkObj, HTML: gkPage(gkObj)}},
-			wantRule: "supply", wantKind: actBypass, wantPayload: botwire.EncodeRequestBypassToServer("npc_" + itoa(gkObj) + "_teleport_request"),
+			wantRule: "supply", wantKind: ActBypass, wantPayload: botwire.EncodeRequestBypassToServer("npc_" + itoa(gkObj) + "_teleport_request"),
 		},
 		{name: "wait for the list", at: time.Minute + 5*time.Second, wantRule: "supply"},
 		{
 			name: "destination link", at: time.Minute + 6*time.Second, events: []Event{NpcHtmlMessage{ObjectID: gkObj, HTML: gkList(gkObj, 2)}},
-			wantRule: "supply", wantKind: actBypass, wantPayload: botwire.EncodeRequestBypassToServer("npc_" + itoa(gkObj) + "_teleport 2"),
+			wantRule: "supply", wantKind: ActBypass, wantPayload: botwire.EncodeRequestBypassToServer("npc_" + itoa(gkObj) + "_teleport 2"),
 		},
 		{name: "wait for the teleport", at: time.Minute + 8*time.Second, wantRule: "supply"},
 	})
@@ -101,19 +101,19 @@ func TestSupplyTripGatekeeperPlan(t *testing.T) {
 			name: "the trip's town before a cheaper other town", adena: 5000, wantIndex: 2,
 			setup: func(b *Brain) {
 				g := &b.cfg.Travel.gatekeepers[0]
-				g.dests = append(g.dests, destination{index: 0, at: Point{X: 15000, Y: 8000}, price: 500})
+				g.dests = append(g.dests, Destination{index: 0, at: Point{X: 15000, Y: 8000}, price: 500})
 			},
 		},
 		{
 			name: "no way to the trip's town: another town", adena: 5000, wantIndex: 0,
 			setup: func(b *Brain) {
-				b.cfg.Travel.gatekeepers[0].dests = []destination{{index: 0, at: Point{X: 15000, Y: 8000}, price: 1000}}
+				b.cfg.Travel.gatekeepers[0].dests = []Destination{{index: 0, at: Point{X: 15000, Y: 8000}, price: 1000}}
 			},
 		},
 		{
 			name: "no destination in a town", adena: 5000, wantIndex: -1,
 			setup: func(b *Brain) {
-				b.cfg.Travel.gatekeepers[0].dests = []destination{{index: 0, at: Point{X: 13000, Y: 2000}, price: 1000}}
+				b.cfg.Travel.gatekeepers[0].dests = []Destination{{index: 0, at: Point{X: 13000, Y: 2000}, price: 1000}}
 			},
 		},
 		{name: "not enough adena", adena: 999, wantIndex: -1},
@@ -122,7 +122,7 @@ func TestSupplyTripGatekeeperPlan(t *testing.T) {
 		{name: "gatekeeper shunned", adena: 5000, wantIndex: -1, setup: func(b *Brain) { b.trip.shunned = map[int]time.Time{0: at(time.Hour)} }},
 		{
 			name: "town in walking reach: walks", adena: 5000, wantIndex: -1, wantWalk: true,
-			setup: func(b *Brain) { b.world.Self.move = stopAt(Point{X: 4500}) },
+			setup: func(b *Brain) { b.world.Self.move = StopAt(Point{X: 4500}) },
 		},
 	}
 	for _, tt := range tests {
@@ -135,12 +135,12 @@ func TestSupplyTripGatekeeperPlan(t *testing.T) {
 			rule, a := b.decide(now)
 			switch {
 			case tt.wantIndex >= 0:
-				if rule != "supply" || a.kind != actMove || !b.supplyTrip.gate || !b.trip.v.active() || b.trip.dest.index != tt.wantIndex {
+				if rule != "supply" || a.kind != ActMove || !b.supplyTrip.gate || !b.trip.v.active() || b.trip.dest.index != tt.wantIndex {
 					t.Fatalf("decide = rule %q action %d, gatekeeper trip %v, travel trip %v to %d: want a supply leg to destination %d",
 						rule, a.kind, b.supplyTrip.gate, b.trip.v.active(), b.trip.dest.index, tt.wantIndex)
 				}
 			case tt.wantWalk:
-				if rule != "supply" || a.kind != actMove || b.supplyTrip.gate || b.trip.v.active() || b.supplyTrip.town != (Point{X: 2000}) {
+				if rule != "supply" || a.kind != ActMove || b.supplyTrip.gate || b.trip.v.active() || b.supplyTrip.town != (Point{X: 2000}) {
 					t.Fatalf("decide = rule %q action %d, gatekeeper trip %v, walking to %v: want a supply walk to (2000, 0)",
 						rule, a.kind, b.supplyTrip.gate, b.supplyTrip.town)
 				}
@@ -198,20 +198,20 @@ func gateDialog(start time.Duration, obj, npcID int32, npcAt, stand Point, index
 	return []trainerStep{
 		{
 			name: "gatekeeper in sight: select", at: s(0),
-			setup:    func(b *Brain) { b.world.Self.move = stopAt(stand) },
+			setup:    func(b *Brain) { b.world.Self.move = StopAt(stand) },
 			events:   []Event{NPCInfo{ObjectID: obj, NPCID: npcID, Pos: npcAt}},
-			wantRule: "supply", wantKind: actSelect, wantPayload: botwire.EncodeAction(obj, stand),
+			wantRule: "supply", wantKind: ActSelect, wantPayload: botwire.EncodeAction(obj, stand),
 		},
-		{name: "talk", at: s(1), events: []Event{MyTargetSelected{ObjectID: obj}}, wantRule: "supply", wantKind: actTalk},
+		{name: "talk", at: s(1), events: []Event{MyTargetSelected{ObjectID: obj}}, wantRule: "supply", wantKind: ActTalk},
 		{name: "wait for the page", at: s(2), wantRule: "supply"},
 		{
 			name: "list link", at: s(3), events: []Event{NpcHtmlMessage{ObjectID: obj, HTML: gkPage(obj)}},
-			wantRule: "supply", wantKind: actBypass, wantPayload: botwire.EncodeRequestBypassToServer("npc_" + itoa(obj) + "_teleport_request"),
+			wantRule: "supply", wantKind: ActBypass, wantPayload: botwire.EncodeRequestBypassToServer("npc_" + itoa(obj) + "_teleport_request"),
 		},
 		{name: "wait for the list", at: s(4), wantRule: "supply"},
 		{
 			name: "destination link", at: s(5), events: []Event{NpcHtmlMessage{ObjectID: obj, HTML: gkList(obj, index)}},
-			wantRule: "supply", wantKind: actBypass, wantPayload: botwire.EncodeRequestBypassToServer("npc_" + itoa(obj) + "_teleport " + itoa(int32(index))),
+			wantRule: "supply", wantKind: ActBypass, wantPayload: botwire.EncodeRequestBypassToServer("npc_" + itoa(obj) + "_teleport " + itoa(int32(index))),
 		},
 	}
 }
@@ -238,14 +238,14 @@ func TestSupplyTripGatekeeperUnreachable(t *testing.T) {
 			// own further from the farmer than (2000, 0); its destination
 			// lands in eastTown.
 			b.cfg.Travel.gatekeepers = append(b.cfg.Travel.gatekeepers,
-				gatekeeper{npcID: 30070, at: Point{X: 7500, Y: 5000}, dests: []destination{{index: 2, at: Point{X: travelDest}, price: 1000}}})
+				Gatekeeper{npcID: 30070, at: Point{X: 7500, Y: 5000}, dests: []Destination{{index: 2, at: Point{X: travelDest}, price: 1000}}})
 			arrivals := 0
 			b.persona.Supply.InTown = func(*World) { arrivals++ }
 			now := at(time.Minute)
 			// The town (2000, 0) is in walking reach of (4500, 0), and the
 			// walker's last walk there ended unreachable (a door, the watchdog).
 			from, home := Point{X: 4500}, Point{X: 2000}
-			b.world.Self.move = stopAt(from)
+			b.world.Self.move = StopAt(from)
 			if !b.onFoot(from, home) {
 				t.Fatalf("onFoot(%v, %v) = false, want the town in walking reach", from, home)
 			}
@@ -253,7 +253,7 @@ func TestSupplyTripGatekeeperUnreachable(t *testing.T) {
 			b.walk.status, b.walk.endedAt = walkUnreachable, now
 			rule, a := b.decide(now)
 			if tt.wantTrip {
-				if rule != "supply" || a.kind != actMove || !b.supplyTrip.gate || !b.supplyTrip.active() || !b.trip.v.active() || b.trip.gk != 3 || b.trip.dest.index != 2 {
+				if rule != "supply" || a.kind != ActMove || !b.supplyTrip.gate || !b.supplyTrip.active() || !b.trip.v.active() || b.trip.gk != 3 || b.trip.dest.index != 2 {
 					t.Fatalf("decide = rule %q action %d, gatekeeper trip %v, supply trip %v, travel trip %v from %d to %d: want a supply leg to gatekeeper 3, destination 2",
 						rule, a.kind, b.supplyTrip.gate, b.supplyTrip.active(), b.trip.v.active(), b.trip.gk, b.trip.dest.index)
 				}
@@ -279,12 +279,12 @@ func TestSupplyTripGatekeeperTwoHops(t *testing.T) {
 	const objB = gkObj + 1
 	mid, gkB := Point{X: 15000, Y: 2000}, Point{X: 15500, Y: 2000}
 	b := newGateTripBrain(t, 5000)
-	b.cfg.Travel.gatekeepers[0].dests = []destination{{index: 1, at: mid, price: 1000}}
+	b.cfg.Travel.gatekeepers[0].dests = []Destination{{index: 1, at: mid, price: 1000}}
 	b.cfg.Travel.gatekeepers = append(b.cfg.Travel.gatekeepers,
-		gatekeeper{npcID: 30070, at: gkB, dests: []destination{{index: 0, at: Point{X: travelDest}, price: 1000}}})
+		Gatekeeper{npcID: 30070, at: gkB, dests: []Destination{{index: 0, at: Point{X: travelDest}, price: 1000}}})
 	arrivals := 0
 	b.persona.Supply.InTown = func(*World) { arrivals++ }
-	steps := append([]trainerStep{{name: "leg to gatekeeper A", at: time.Minute, wantRule: "supply", wantKind: actMove}},
+	steps := append([]trainerStep{{name: "leg to gatekeeper A", at: time.Minute, wantRule: "supply", wantKind: ActMove}},
 		gateDialog(time.Minute+time.Second, gkObj, townGK, Point{X: 2000}, Point{X: 2100}, 1)...)
 	runTrainerSteps(t, b, steps)
 	if b.trip.onward != 1 || b.trip.gk != 0 {
@@ -306,11 +306,11 @@ func TestSupplyTripGatekeeperTwoHops(t *testing.T) {
 	runTrainerSteps(t, b, append([]trainerStep{{
 		name: "leg to gatekeeper B", at: time.Minute + 9*time.Second,
 		setup: func(b *Brain) {
-			if sent, err := b.send(Action{kind: actAppear, payload: botwire.EncodeAppearing()}, land); err != nil || !sent {
+			if sent, err := b.send(Action{kind: ActAppear, payload: botwire.EncodeAppearing()}, land); err != nil || !sent {
 				t.Fatalf("Appearing: send = %v, %v", sent, err)
 			}
 		},
-		wantRule: "supply", wantKind: actMove, wantTo: gkB, wantWithin: talkReach,
+		wantRule: "supply", wantKind: ActMove, wantTo: gkB, wantWithin: talkReach,
 	}}, gateDialog(time.Minute+10*time.Second, objB, 30070, gkB, Point{X: 15400, Y: 2000}, 0)...))
 	if b.trip.gk != 3 || b.trip.onward != 0 {
 		t.Fatalf("travel trip from gatekeeper %d, %d onward: want from gatekeeper 3, none onward", b.trip.gk, b.trip.onward)
@@ -335,7 +335,7 @@ func TestSupplyTripGatekeeperRefused(t *testing.T) {
 	arrivals := 0
 	b.persona.Supply.InTown = func(*World) { arrivals++ }
 	link := time.Minute + 6*time.Second
-	steps := append([]trainerStep{{name: "leg to the gatekeeper", at: time.Minute, wantRule: "supply", wantKind: actMove}},
+	steps := append([]trainerStep{{name: "leg to the gatekeeper", at: time.Minute, wantRule: "supply", wantKind: ActMove}},
 		gateDialog(time.Minute+time.Second, gkObj, townGK, Point{X: 2000}, Point{X: 2100}, 2)...)
 	runTrainerSteps(t, b, append(steps, trainerStep{name: "wait for the teleport", at: link + tripDepartTimeout - time.Millisecond, wantRule: "supply"}))
 	now := at(link + tripDepartTimeout)

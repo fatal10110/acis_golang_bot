@@ -35,7 +35,7 @@ func newBufferBrain(t *testing.T) *Brain {
 	p := DefaultPersona()
 	p.IdleChance = 0
 	b, _ := newTestBrain(t, p)
-	b.world.Self.move = stopAt(Point{})
+	b.world.Self.move = StopAt(Point{})
 	b.towns = []Point{{X: 90000}}
 	b.world.Apply(SkillList{Skills: []KnownSkill{{ID: skillHeal, Level: 1}, {ID: skillMight, Level: 1}, {ID: skillShield, Level: 1}}}, t0)
 	b.cfg.link = newSlotLink(standing{})
@@ -67,7 +67,7 @@ func TestBufferStays(t *testing.T) {
 		{name: "the bot in town", edit: func(b *Brain) { b.towns = []Point{{X: 1000}} }},
 		{name: "the leader in town", edit: func(b *Brain) {
 			b.towns = []Point{{X: 9000}}
-			b.world.Objects[abelID].move = stopAt(Point{X: 8000})
+			b.world.Objects[abelID].move = StopAt(Point{X: 8000})
 		}},
 		{name: "the leader reported in town", edit: func(b *Brain) {
 			b.towns = []Point{{X: 9000}}
@@ -183,7 +183,7 @@ func TestBufferGatherHold(t *testing.T) {
 			b.world.Objects = map[int32]*Object{}
 			spotAt(b, 0, false, 3)
 			b.spot.arrived = true
-			b.world.Self.move = stopAt(Point{X: 2000})
+			b.world.Self.move = StopAt(Point{X: 2000})
 			b.world.Apply(NPCInfo{ObjectID: mob, NPCID: 20001, Attackable: true, Pos: Point{X: 2300}}, at(time.Second))
 			own := hour
 			if tt.noBuffs {
@@ -324,10 +324,10 @@ func TestBufferReach(t *testing.T) {
 				}
 				return
 			}
-			if rule != tt.rule || a.kind == actHold {
+			if rule != tt.rule || a.kind == ActHold {
 				t.Fatalf("decide = %q %d, want %q", rule, a.kind, tt.rule)
 			}
-			if rule == "buff reach" && (b.buffWalk.id != bethID || a.kind != actMove) {
+			if rule == "buff reach" && (b.buffWalk.id != bethID || a.kind != ActMove) {
 				t.Fatalf("walk to %#x with action %d, want a move to Beth", b.buffWalk.id, a.kind)
 			}
 		})
@@ -391,7 +391,7 @@ func TestBufferDeathRebuff(t *testing.T) {
 	cast := func(d time.Duration) (string, int32) {
 		t.Helper()
 		rule, a := b.decide(at(d))
-		if a.kind != actCast || a.object != bethID {
+		if a.kind != ActCast || a.object != bethID {
 			t.Fatalf("at %v: decide = %q %d on %#x, want a cast on Beth", d, rule, a.kind, a.object)
 		}
 		b.buffSent(a, at(d))

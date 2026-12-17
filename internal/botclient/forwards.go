@@ -190,7 +190,7 @@ const (
 	ItemAdded                 = botwire.ItemAdded
 	ItemModified              = botwire.ItemModified
 	ItemRemoved               = botwire.ItemRemoved
-	classMaster               = botwire.ClassMaster
+	ClassMaster               = botwire.ClassMaster
 	SummonServitor            = botwire.SummonServitor
 	SummonPet                 = botwire.SummonPet
 )
@@ -207,15 +207,15 @@ type (
 )
 
 const (
-	actionSitStand = botwire.ActionSitStand
-	actionWalkRun  = botwire.ActionWalkRun
-	// actionServitorAttack and actionServitorStop are the servitor orders
+	ActionSitStand = botwire.ActionSitStand
+	ActionWalkRun  = botwire.ActionWalkRun
+	// ActionServitorAttack and actionServitorStop are the servitor orders
 	// (servitor_orders.go).
-	actionServitorAttack = botwire.ActionServitorAttack
-	actionServitorStop   = botwire.ActionServitorStop
-	chatAll              = botwire.ChatAll
-	chatTell             = botwire.ChatTell
-	restartVillage       = botwire.RestartVillage
+	ActionServitorAttack = botwire.ActionServitorAttack
+	ActionServitorStop   = botwire.ActionServitorStop
+	ChatAll              = botwire.ChatAll
+	ChatTell             = botwire.ChatTell
+	RestartVillage       = botwire.RestartVillage
 )
 
 // The login and handshake types: the session API and cmd/bots name them.

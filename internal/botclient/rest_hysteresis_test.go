@@ -13,9 +13,9 @@ import (
 func TestRestPerResource(t *testing.T) {
 	type step struct {
 		hp, mp   int32
-		wantKind actionKind
+		wantKind ActionKind
 	}
-	sit, hold, stand := actSitStand, actionKind(0), actSitStand
+	sit, hold, stand := ActSitStand, ActionKind(0), ActSitStand
 	tests := []struct {
 		name   string
 		skills []int32
@@ -118,7 +118,7 @@ func TestRestLeaderEngages(t *testing.T) {
 				b.handleOne(t, ev, at(time.Second))
 			}
 			rule, a := b.decide(at(tt.d))
-			if stood := a.kind == actSitStand; rule != "rest" || stood != tt.wantStand {
+			if stood := a.kind == ActSitStand; rule != "rest" || stood != tt.wantStand {
 				t.Fatalf("decide = rule %q action %d, want rule rest and a stand %v", rule, a.kind, tt.wantStand)
 			}
 		})

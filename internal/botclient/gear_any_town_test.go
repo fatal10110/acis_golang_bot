@@ -72,9 +72,9 @@ func newAnyTownBrain(t *testing.T, adena int32, items ...Item) *Brain {
 		giranSmith:   {{X: 16000, Y: 10500}},
 		giranArmorer: {{X: 16000, Y: 7000}},
 	}
-	m.gatekeepers = []gatekeeper{
-		{npcID: townGK, at: orenTown, dests: []destination{{index: 3, at: giranTown, price: giranFare}}},
-		{npcID: giranGK, at: giranTown, dests: []destination{{index: 1, at: orenTown, price: giranFare}}},
+	m.gatekeepers = []Gatekeeper{
+		{npcID: townGK, at: orenTown, dests: []Destination{{index: 3, at: giranTown, price: giranFare}}},
+		{npcID: giranGK, at: giranTown, dests: []Destination{{index: 1, at: orenTown, price: giranFare}}},
 	}
 	return b
 }
@@ -106,8 +106,8 @@ func TestGearTown(t *testing.T) {
 			name: "the cheapest fare of two towns that sell it", adena: rich, wantTown: Point{X: 8000, Y: 8000}, wantPaid: true,
 			setup: func(b *Brain) {
 				m := b.cfg.Travel
-				m.gatekeepers = append(m.gatekeepers, gatekeeper{npcID: 30081, at: Point{X: 8000, Y: 8000}})
-				m.gatekeepers[0].dests = append(m.gatekeepers[0].dests, destination{index: 4, at: Point{X: 8000, Y: 8000}, price: giranFare - 1})
+				m.gatekeepers = append(m.gatekeepers, Gatekeeper{npcID: 30081, at: Point{X: 8000, Y: 8000}})
+				m.gatekeepers[0].dests = append(m.gatekeepers[0].dests, Destination{index: 4, at: Point{X: 8000, Y: 8000}, price: giranFare - 1})
 				m.spawns[giranSmith] = append(m.spawns[giranSmith], Point{X: 8000, Y: 9000})
 			},
 		},
@@ -178,7 +178,7 @@ func TestGearTownTrip(t *testing.T) {
 			}
 			rule, a := b.decide(at(time.Minute))
 			v := &b.supplyTrip
-			if rule != "supply" || a.kind != actMove || v.cause != causeGear || v.town != tt.wantTown || v.gate != tt.wantGate {
+			if rule != "supply" || a.kind != ActMove || v.cause != causeGear || v.town != tt.wantTown || v.gate != tt.wantGate {
 				t.Fatalf("decide = rule %q action %d, trip cause %d to %v gate %v: want a gear trip's move to %v, gate %v",
 					rule, a.kind, v.cause, v.town, v.gate, tt.wantTown, tt.wantGate)
 			}
@@ -195,7 +195,7 @@ func TestGearTownTrip(t *testing.T) {
 func TestGearTownEscape(t *testing.T) {
 	b := newAnyTownBrain(t, 300_000_000, soeStack(1))
 	now := at(time.Minute)
-	if rule, a := decideSend(t, b, now); rule != "supply" || a.kind != actUseItem || a.item != scrollOfEscape {
+	if rule, a := decideSend(t, b, now); rule != "supply" || a.kind != ActUseItem || a.item != scrollOfEscape {
 		t.Fatalf("decide = rule %q action %d item %d, want the scroll read", rule, a.kind, a.item)
 	}
 	if b.supplyTrip.goal != giranTown {
@@ -211,7 +211,7 @@ func TestGearTownEscape(t *testing.T) {
 			b.supplyTrip.active(), b.supplyTrip.walk, b.prep.armed)
 	}
 	rule, a := b.decide(land.Add(time.Second))
-	if rule != "supply" || a.kind != actMove || !b.supplyTrip.gate || b.trip.dest.index != 3 {
+	if rule != "supply" || a.kind != ActMove || !b.supplyTrip.gate || b.trip.dest.index != 3 {
 		t.Fatalf("decide = rule %q action %d, gate %v destination %d: want a move to the gatekeeper to Giran", rule, a.kind, b.supplyTrip.gate, b.trip.dest.index)
 	}
 	b.trip.step = tripGone
@@ -229,7 +229,7 @@ func TestGearTownEscape(t *testing.T) {
 // nearer armorer selling another gear piece.
 func TestGearTownShop(t *testing.T) {
 	b := newAnyTownBrain(t, 300_000_000)
-	b.world.Self.move = stopAt(Point{X: 16000, Y: 5500})
+	b.world.Self.move = StopAt(Point{X: 16000, Y: 5500})
 	if !b.startShop(at(time.Minute)) {
 		t.Fatal("startShop = false, want a visit")
 	}

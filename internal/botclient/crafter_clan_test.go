@@ -38,7 +38,7 @@ func TestCrafterPersonaClanInvite(t *testing.T) {
 				t.Fatal(err)
 			}
 			_, a := b.decide(at(time.Second))
-			if a.kind != actAnswerClan || !bytes.Equal(a.payload, botwire.EncodeRequestAnswerJoinPledge(tt.want)) {
+			if a.kind != ActAnswerClan || !bytes.Equal(a.payload, botwire.EncodeRequestAnswerJoinPledge(tt.want)) {
 				t.Fatalf("answer %d % x, want accept=%v", a.kind, a.payload, tt.want)
 			}
 		})
@@ -68,7 +68,7 @@ func TestCrafterPersonaCreateItem(t *testing.T) {
 	b, _ := newTestBrain(t, p)
 	b.world.Self.ClassID, b.world.Self.Level, b.world.Self.SP = DwarvenFighter.ID, 5, 1000
 	b.world.Apply(NPCInfo{ObjectID: trainerObj, NPCID: 30298, Pos: Point{X: 300}}, t0)
-	if rule, a := b.decide(at(time.Second)); rule != "train" || a.kind != actSelect {
+	if rule, a := b.decide(at(time.Second)); rule != "train" || a.kind != ActSelect {
 		t.Fatalf("decide = %q %d, want to select the dwarven trainer", rule, a.kind)
 	}
 }

@@ -30,7 +30,7 @@ func TestValuablesRoundNoOpen(t *testing.T) {
 			if b.wh.openDue(end) && !end.Before(b.wh.retryAt) {
 				t.Fatal("fixture: an open is due at the end")
 			}
-			if rule, a := b.decide(end); rule == "valuables" || a.kind == actSelect || a.kind == actTalk {
+			if rule, a := b.decide(end); rule == "valuables" || a.kind == ActSelect || a.kind == ActTalk {
 				t.Fatalf("no open due: rule %q action %d, want the rule let go with no keeper visit", rule, a.kind)
 			}
 			wantNoRound(t, "no open due", b)
@@ -61,10 +61,10 @@ func newMarksBrain(t *testing.T, rolfe bool, stored []WarehouseItem, items ...It
 // marks Rant.
 func markSteps(start time.Duration) []trainerStep {
 	return []trainerStep{
-		{name: "select Rant", at: start, wantRule: "valuables", wantKind: actSelect},
-		{name: "talk", at: start + time.Second, events: []Event{MyTargetSelected{ObjectID: rantObj}}, wantRule: "valuables", wantKind: actTalk},
-		{name: "chat link", at: start + 2*time.Second, events: []Event{keeperPage(rantObj, "Chat 1")}, wantRule: "valuables", wantKind: actBypass, wantPayload: chatBypass(rantObj, "1")},
-		{name: "freight page: talk again", at: start + 3*time.Second, events: []Event{keeperPage(rantObj, "DepositF", "WithdrawF", "Chat 0")}, wantRule: "valuables", wantKind: actTalk},
+		{name: "select Rant", at: start, wantRule: "valuables", wantKind: ActSelect},
+		{name: "talk", at: start + time.Second, events: []Event{MyTargetSelected{ObjectID: rantObj}}, wantRule: "valuables", wantKind: ActTalk},
+		{name: "chat link", at: start + 2*time.Second, events: []Event{keeperPage(rantObj, "Chat 1")}, wantRule: "valuables", wantKind: ActBypass, wantPayload: chatBypass(rantObj, "1")},
+		{name: "freight page: talk again", at: start + 3*time.Second, events: []Event{keeperPage(rantObj, "DepositF", "WithdrawF", "Chat 0")}, wantRule: "valuables", wantKind: ActTalk},
 	}
 }
 
@@ -105,7 +105,7 @@ func TestValuablesRoundMarks(t *testing.T) {
 			}
 			switch {
 			case tt.rolfe:
-				wantTurn(t, "marked: Rolfe at once", rule, a, "valuables", actSelect, nil)
+				wantTurn(t, "marked: Rolfe at once", rule, a, "valuables", ActSelect, nil)
 				got, want, phase := b.wh.req.Withdraw, staffRows, roundWithdraw
 				if tt.deposit {
 					got, want, phase = b.wh.req.Deposit, swordRows, roundDeposit
@@ -114,7 +114,7 @@ func TestValuablesRoundMarks(t *testing.T) {
 					t.Errorf("request %+v at keeper %d phase %d; want rows %+v at Rolfe in phase %d", b.wh.req, b.wh.v.npcID, b.round.phase, want, phase)
 				}
 			case !tt.deposit:
-				wantTurn(t, "marked, none left: back at the anchor, the first line", rule, a, "valuables", actSay, line)
+				wantTurn(t, "marked, none left: back at the anchor, the first line", rule, a, "valuables", ActSay, line)
 				if e := entryOf(t, b, ledgerStaff, 5); b.wh.running || e.stored != 1 {
 					t.Errorf("errand running %v staff %+v; want no request and the staff stored", b.wh.running, e)
 				}
@@ -149,16 +149,16 @@ func TestValuablesRoundSessions(t *testing.T) {
 		}
 		// The round is pending on the open: the rule holds the turn with a
 		// wait (StoreHold, V7b).
-		if rule, a := tradeTurn(t, c, at(5*time.Second), privateList()); rule != "valuables" || a.kind != actHold || c.cfg.valuables.round.open {
+		if rule, a := tradeTurn(t, c, at(5*time.Second), privateList()); rule != "valuables" || a.kind != ActHold || c.cfg.valuables.round.open {
 			t.Fatalf("look listed: rule %q action %d, want the look done and no round, the rule waiting", rule, a.kind)
 		}
 		due := 3*time.Second + warehouseOpenGap
-		if rule, a := c.decide(at(due - time.Second)); a.kind != actHold || c.cfg.valuables.round.open {
+		if rule, a := c.decide(at(due - time.Second)); a.kind != ActHold || c.cfg.valuables.round.open {
 			t.Fatalf("open not due: rule %q action %d round open %v; want no round", rule, a.kind, c.cfg.valuables.round.open)
 		}
 		line := roundLine(t, c)
 		rule, a := tradeTurn(t, c, at(due))
-		wantTurn(t, "open due: the first line", rule, a, "valuables", actSay, line)
+		wantTurn(t, "open due: the first line", rule, a, "valuables", ActSay, line)
 		end := due + c.persona.Valuables.RoundWait
 		steps := depositSteps(end, swordDepositList, swordDepositRows)
 		// The look's keeper target dropped meanwhile: the deposit selects it.
@@ -181,7 +181,7 @@ func TestValuablesRoundSessions(t *testing.T) {
 			t.Fatal("fixture: the gear errand does not wear the staff next")
 		}
 		runTrainerSteps(t, b, append(keeperSteps(0, "WithdrawP"), trainerStep{
-			name: "withdraw both", at: 5 * time.Second, events: []Event{privateList(storedStaff, storedSword)}, wantRule: "valuables", wantKind: actWarehouseWithdraw,
+			name: "withdraw both", at: 5 * time.Second, events: []Event{privateList(storedStaff, storedSword)}, wantRule: "valuables", wantKind: ActWarehouseWithdraw,
 			wantPayload: botwire.EncodeWarehouseRequest(opcode.GameClientSendWarehouseWithdraw, []warehouseRow{{Object: 201, Item: ledgerStaff, Count: 1}, {Object: 202, Item: ledgerSword, Count: 1}}),
 		}))
 		now := at(6 * time.Second)
@@ -190,7 +190,7 @@ func TestValuablesRoundSessions(t *testing.T) {
 		}
 		line := roundLine(t, b)
 		rule, a := tradeTurn(t, b, now)
-		wantTurn(t, "the first line: the two swords", rule, a, "valuables", actSay, line)
+		wantTurn(t, "the first line: the two swords", rule, a, "valuables", ActSay, line)
 		if e, ok := b.cfg.valuables.entries[staffKey5]; ok && (e.carried > 0 || e.stored > 0) {
 			t.Errorf("staff %+v, want it out of the ledger", e)
 		}

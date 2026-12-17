@@ -214,7 +214,7 @@ func indexPotionHeals(etc map[int32]datapack.EtcItem, skills map[datapack.SkillR
 			continue
 		}
 		for _, e := range skills[it.Skills[0]].Effects {
-			if e.Name == "HealOverTime" && e.StackType == hpRecover && e.Time > 0 {
+			if e.Name == "HealOverTime" && e.StackType == HpRecover && e.Time > 0 {
 				out[id] = potionHeal{total: e.Value * float64(e.Count), rate: e.Value / float64(e.Time)}
 				break
 			}

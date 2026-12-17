@@ -168,7 +168,7 @@ func TestRowBI(t *testing.T) {
 func TestRowPP(t *testing.T) {
 	const pp = classProphet
 	stacks := func(b *Brain) {
-		b.cfg.Travel.skillStacks = map[int32]map[int32]stackEffect{
+		b.cfg.Travel.skillStacks = map[int32]map[int32]StackEffect{
 			skillGreaterMight:  {1: {"pa_pd_up", 1}},
 			skillGreaterShield: {1: {"pa_pd_up", 1}},
 		}
@@ -196,7 +196,7 @@ func TestRowPP(t *testing.T) {
 	b := mysticBrain(t, pp, 40, RoleSupport, "", skillDryadRoot, skillWindStrike)
 	fightCast(t, b, now, skillWindStrike, npcID)
 	hitByTwo(b)
-	if a := b.fight(npcID, now); a.kind != actSelect || a.object != rowNPC2 {
+	if a := b.fight(npcID, now); a.kind != ActSelect || a.object != rowNPC2 {
 		t.Fatalf("fight = kind %d object %#x, want a select of the second attacker", a.kind, a.object)
 	}
 	b.world.Target = rowNPC2
@@ -209,7 +209,7 @@ func TestRowPP(t *testing.T) {
 // 48 ahead of Heal, Major Heal from 56; Clarity on the mystic members from
 // 58.
 func TestRowEE(t *testing.T) {
-	heals := []int32{skillBattleHeal, skillGroupHeal, skillMajorHeal, skillGreaterHeal, skillVitalize, skillHeal, skillRecharge}
+	heals := []int32{skillBattleHeal, SkillGroupHeal, skillMajorHeal, skillGreaterHeal, skillVitalize, skillHeal, skillRecharge}
 	mpParty := func(leader, other PartyMember) func(b *Brain, now time.Time) {
 		return func(b *Brain, _ time.Time) { healerParty(b, leader, other) }
 	}
@@ -255,7 +255,7 @@ func rechargeCases(heals []int32) []healCase {
 		{name: "no recharge at 40 % MP", level: 40, skills: heals, setup: mpParty(partyRow(rowPC2, classHumanMystic, 100, 40), 100), none: true},
 		{name: "never on the bot", level: 40, skills: heals, setup: mpParty(partyRow(rowPC2, classHumanMystic, 100, 100), 30), none: true},
 	}
-	for _, c := range rechargeClasses {
+	for _, c := range RechargeClasses {
 		cases = append(cases, healCase{
 			name: fmt.Sprintf("never on class %d", c), level: 40, skills: heals,
 			setup: mpParty(partyRow(rowPC2, c, 100, 10), 100), none: true,
@@ -281,10 +281,10 @@ func TestRowSE(t *testing.T) {
 			setup: func(b *Brain, now time.Time) { assisting(b, now); b.opened = npcID }, skill: skillWindStrike, object: npcID,
 		},
 	})
-	heals := []int32{skillBattleHeal, skillGreaterGroupHeal, skillGroupHeal, skillGreaterHeal, skillHeal, skillRecharge}
+	heals := []int32{skillBattleHeal, skillGreaterGroupHeal, SkillGroupHeal, skillGreaterHeal, skillHeal, skillRecharge}
 	runHealCases(t, classShillienElder, append(rechargeCases(heals), []healCase{
 		{name: "greater group heal at 48", level: 48, skills: heals, setup: party(50, 50), skill: skillGreaterGroupHeal, object: selfID},
-		{name: "group heal at 47", level: 47, skills: heals, setup: party(50, 50), skill: skillGroupHeal, object: selfID},
+		{name: "group heal at 47", level: 47, skills: heals, setup: party(50, 50), skill: SkillGroupHeal, object: selfID},
 		{name: "greater heal at 48", level: 48, skills: heals, setup: party(50, 100), skill: skillGreaterHeal, object: pcID},
 	}...))
 	runRebuffCases(t, classShillienElder, []rebuffCase{

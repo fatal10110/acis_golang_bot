@@ -34,7 +34,7 @@ const subCategoryQuest = 3
 // answerTradeAction answers the open trade request; an accepted one names
 // partner, for the per-partner rate limit.
 func answerTradeAction(accept bool, partner int32) Action {
-	a := Action{kind: actAnswerTrade, payload: botwire.EncodeAnswerTradeRequest(accept)}
+	a := Action{kind: ActAnswerTrade, payload: botwire.EncodeAnswerTradeRequest(accept)}
 	if accept {
 		a.object = partner
 	}
@@ -42,15 +42,15 @@ func answerTradeAction(accept bool, partner int32) Action {
 }
 
 func addTradeItemAction(it TradeItem) Action {
-	return Action{kind: actTradeAdd, payload: botwire.EncodeAddTradeItem(it.ObjectID, it.Count)}
+	return Action{kind: ActTradeAdd, payload: botwire.EncodeAddTradeItem(it.ObjectID, it.Count)}
 }
 
 func tradeConfirmAction() Action {
-	return Action{kind: actTradeConfirm, payload: botwire.EncodeTradeDone(true)}
+	return Action{kind: ActTradeConfirm, payload: botwire.EncodeTradeDone(true)}
 }
 
 func tradeCancelAction() Action {
-	return Action{kind: actTradeCancel, payload: botwire.EncodeTradeDone(false)}
+	return Action{kind: ActTradeCancel, payload: botwire.EncodeTradeDone(false)}
 }
 
 // TradeInvite is a trade request waiting for the bot's answer.
@@ -456,7 +456,7 @@ func (b *Brain) inTradeRange(partner int32, now time.Time) bool {
 func (b *Brain) tradeSent(a Action, now time.Time) {
 	t := &b.world.Trade
 	switch a.kind {
-	case actAnswerTrade:
+	case ActAnswerTrade:
 		// The server takes the request with the first answer.
 		b.world.Prompts.Trade = TradeInvite{}
 		if a.object != 0 {
@@ -467,16 +467,16 @@ func (b *Brain) tradeSent(a Action, now time.Time) {
 			}
 			b.tradedAt[a.object] = now
 		}
-	case actTradeAdd:
+	case ActTradeAdd:
 		t.added++
-	case actTradeConfirm:
+	case ActTradeConfirm:
 		t.confirmed = true
 		if t.valuable {
 			t.sale = b.tradeDue()
 		}
-	case actTradeCancel:
+	case ActTradeCancel:
 		t.cancelAt = now
-	case actTradeRequest:
+	case ActTradeRequest:
 		b.inviteSent(a.object, now)
 		b.handoverSent(a.object, now)
 		b.fareSent(a.object, now)

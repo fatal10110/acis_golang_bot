@@ -14,15 +14,15 @@ func TestTrainerBookArrivesMidVisit(t *testing.T) {
 	needsBook := AcquireSkillInfo{ID: skillHeal, Level: 1, Cost: 160, Requirements: []SkillRequirement{{Type: spellbookRequirement, ItemID: healBook, Count: 1}}}
 	book := Item{ObjectID: 300, TemplateID: healBook, Count: 1}
 	runTrainerSteps(t, b, []trainerStep{
-		{name: "select", wantRule: "train", wantKind: actSelect},
-		{name: "talk", at: time.Second, events: []Event{MyTargetSelected{ObjectID: trainerObj}}, wantRule: "train", wantKind: actTalk},
-		{name: "skill list", at: 2 * time.Second, events: []Event{NpcHtmlMessage{ObjectID: trainerObj, HTML: trainerPage(trainerObj)}}, wantRule: "train", wantKind: actBypass},
-		{name: "heal's cost", at: 3 * time.Second, events: []Event{AcquireSkillList{Skills: []AcquirableSkill{heal1, might1}}}, wantRule: "train", wantKind: actSkillInfo},
-		{name: "book missing: might's cost", at: 4 * time.Second, events: []Event{needsBook}, wantRule: "train", wantKind: actSkillInfo},
+		{name: "select", wantRule: "train", wantKind: ActSelect},
+		{name: "talk", at: time.Second, events: []Event{MyTargetSelected{ObjectID: trainerObj}}, wantRule: "train", wantKind: ActTalk},
+		{name: "skill list", at: 2 * time.Second, events: []Event{NpcHtmlMessage{ObjectID: trainerObj, HTML: trainerPage(trainerObj)}}, wantRule: "train", wantKind: ActBypass},
+		{name: "heal's cost", at: 3 * time.Second, events: []Event{AcquireSkillList{Skills: []AcquirableSkill{heal1, might1}}}, wantRule: "train", wantKind: ActSkillInfo},
+		{name: "book missing: might's cost", at: 4 * time.Second, events: []Event{needsBook}, wantRule: "train", wantKind: ActSkillInfo},
 		{
 			name: "the book arrives, might learned", at: 5 * time.Second,
 			events:   []Event{InventoryUpdate{Changes: []ItemChange{{State: ItemAdded, Item: book}}}, AcquireSkillInfo{ID: skillMight, Level: 1, Cost: 30}},
-			wantRule: "train", wantKind: actLearnSkill,
+			wantRule: "train", wantKind: ActLearnSkill,
 		},
 	})
 	// The list after the learn offers Heal only, skipped in this visit:
@@ -31,7 +31,7 @@ func TestTrainerBookArrivesMidVisit(t *testing.T) {
 		t.Fatal(err)
 	}
 	b.decide(at(6 * time.Second))
-	if rule, a := b.decide(at(7 * time.Second)); rule != "train" || a.kind != actTalk {
+	if rule, a := b.decide(at(7 * time.Second)); rule != "train" || a.kind != ActTalk {
 		t.Fatalf("decide after the visit = rule %q action %d, want the trainer talked to again", rule, a.kind)
 	}
 }

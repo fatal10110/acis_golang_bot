@@ -94,7 +94,7 @@ func TestRowTH(t *testing.T) {
 	t.Run("walks in before 52", func(t *testing.T) {
 		b := rowBrain(t, classTreasureHunter, 51, "DAGGER", all...)
 		b.world.Apply(NPCInfo{ObjectID: npcID, NPCID: 20001, Attackable: true, Pos: Point{X: 400}}, t0)
-		if a := b.fight(npcID, at(time.Second)); a.kind == actCast && a.skill == skillLure {
+		if a := b.fight(npcID, at(time.Second)); a.kind == ActCast && a.skill == skillLure {
 			t.Fatal("fight casts Lure at 51, want no Lure before 52")
 		}
 	})
@@ -131,7 +131,7 @@ func pwBuffsOn(b *Brain, rest bool) {
 func TestRowPW(t *testing.T) {
 	all := []int32{
 		skillEntangle, skillLure, skillBlindingBlow, skillDeadlyBlow, skillBleed, skillMortalBlow,
-		skillElementalHeal, skillUltimateEvasion, skillMortalStrike, skillSprint, skillChameleonRest,
+		SkillElementalHeal, skillUltimateEvasion, skillMortalStrike, skillSprint, skillChameleonRest,
 	}
 	runDaggerFights(t, classPlainsWalker, all, []daggerFight{
 		{name: "Entangle opens from 400", level: 46, x: 400, skill: skillEntangle, opens: true},
@@ -141,7 +141,7 @@ func TestRowPW(t *testing.T) {
 		{name: "no Mortal Strike at 57", level: 57, opened: true, skill: skillDeadlyBlow},
 		{name: "Blinding Blow from 66", level: 66, opened: true, hold: []int32{skillMortalStrike}, skill: skillBlindingBlow},
 		{name: "no Blinding Blow at 65", level: 65, opened: true, hold: []int32{skillMortalStrike}, skill: skillDeadlyBlow},
-		{name: "Elemental Heal under 50 % HP", level: 46, opened: true, hp: 45, skill: skillElementalHeal, object: selfID},
+		{name: "Elemental Heal under 50 % HP", level: 46, opened: true, hp: 45, skill: SkillElementalHeal, object: selfID},
 	})
 
 	t.Run("Sprint to flee", func(t *testing.T) {
@@ -166,7 +166,7 @@ func TestRowPW(t *testing.T) {
 				wantCast(t, a, skillChameleonRest, selfID)
 				return
 			}
-			if a.kind != actSitStand {
+			if a.kind != ActSitStand {
 				t.Fatalf("rest = kind %d skill %d, want a plain sit", a.kind, a.skill)
 			}
 		})
@@ -187,7 +187,7 @@ func TestRowPW(t *testing.T) {
 			b.resting, b.world.Self.Sitting = true, true
 			a := restDecision(t, b, tt.hp, tt.mp, now)
 			switch {
-			case tt.stand && a.kind != actSitStand:
+			case tt.stand && a.kind != ActSitStand:
 				t.Fatalf("rest = kind %d skill %d, want a stand", a.kind, a.skill)
 			case !tt.stand && a.kind != 0:
 				t.Fatalf("rest = kind %d skill %d, want the bot seated", a.kind, a.skill)
@@ -202,13 +202,13 @@ func TestRowPW(t *testing.T) {
 // target at 50 % HP or more, Sting, Mortal Blow.
 func TestRowAW(t *testing.T) {
 	all := []int32{
-		skillDrainHealth, skillBlindingBlow, skillDeadlyBlow, skillBleed, skillSting, skillMortalBlow,
+		SkillDrainHealth, skillBlindingBlow, skillDeadlyBlow, skillBleed, skillSting, skillMortalBlow,
 		skillUltimateEvasion, skillMortalStrike,
 	}
 	cool := []int32{skillMortalStrike, skillBlindingBlow, skillDeadlyBlow, skillBleed, skillSting}
 	runDaggerFights(t, classAbyssWalker, all, []daggerFight{
-		{name: "Drain Health opens from 600", level: 40, x: 600, skill: skillDrainHealth, opens: true},
-		{name: "Drain Health under 60 % HP first", level: 40, opened: true, hp: 50, skill: skillDrainHealth},
+		{name: "Drain Health opens from 600", level: 40, x: 600, skill: SkillDrainHealth, opens: true},
+		{name: "Drain Health under 60 % HP first", level: 40, opened: true, hp: 50, skill: SkillDrainHealth},
 		{name: "Mortal Strike from 58", level: 58, opened: true, skill: skillMortalStrike, object: selfID},
 		{name: "Blinding Blow from 66", level: 66, opened: true, hold: cool[:1], skill: skillBlindingBlow},
 		{name: "no Blinding Blow at 65", level: 65, opened: true, hold: cool[:1], skill: skillDeadlyBlow},

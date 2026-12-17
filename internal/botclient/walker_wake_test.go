@@ -17,7 +17,7 @@ func wakeWalk(t *testing.T, dest Point, answer func(origin, to Point) MoveToLoca
 	t.Helper()
 	b, _, _ := newNavBrain(t, testNav(t), Persona{}, Point{})
 	a, st := walkStep(t, b, dest, t0)
-	if st != walkWalking || a.kind != actMove {
+	if st != walkWalking || a.kind != ActMove {
 		t.Fatalf("first decision: status %v kind %v (%s), want a move", st, a.kind, b.walk.reason)
 	}
 	// The wake at the segment's end: the click-ahead's earlier wake is
@@ -62,7 +62,7 @@ func TestWalkWake(t *testing.T) {
 					t.Fatalf("arrival at %v, want %v", got.Sub(t0), end.Sub(t0))
 				}
 				due := end.Add(positionTick)
-				if a, _ := walkStep(t, b, dest, due.Add(-time.Millisecond)); a.kind != actHold {
+				if a, _ := walkStep(t, b, dest, due.Add(-time.Millisecond)); a.kind != ActHold {
 					t.Fatalf("%v sent before the end plus a tick", a.kind)
 				}
 				return due
@@ -132,12 +132,12 @@ func TestWalkWake(t *testing.T) {
 			act: func(t *testing.T, b *Brain, seg segment) time.Time {
 				other := Point{X: 2000}
 				b.walk.asked = false
-				if a, _ := walkStep(t, b, other, at(time.Second)); a.kind != actHold {
+				if a, _ := walkStep(t, b, other, at(time.Second)); a.kind != ActHold {
 					t.Fatalf("%v sent mid-segment", a.kind)
 				}
 				due := b.world.Self.arrival().Add(positionTick)
 				a, _ := walkStep(t, b, other, due)
-				if a.kind != actMove || horizontal2(moveOrigin(a.payload), seg.to) > walkSlop*walkSlop {
+				if a.kind != ActMove || horizontal2(moveOrigin(a.payload), seg.to) > walkSlop*walkSlop {
 					t.Fatalf("at the wake: %v from %+v, want the next segment from %+v", a.kind, moveOrigin(a.payload), seg.to)
 				}
 				return b.world.Self.arrival().Add(positionTick)
@@ -159,10 +159,10 @@ func TestWalkWake(t *testing.T) {
 				if got := b.decisionAt(); got != due {
 					t.Fatalf("decision at %v, want the hold's end %v", got.Sub(t0), due.Sub(t0))
 				}
-				if a, _ := walkStep(t, b, dest, due.Add(-time.Millisecond)); a.kind != actHold {
+				if a, _ := walkStep(t, b, dest, due.Add(-time.Millisecond)); a.kind != ActHold {
 					t.Fatalf("%v sent before the hold's end", a.kind)
 				}
-				if a, _ := walkStep(t, b, dest, due); a.kind != actMove {
+				if a, _ := walkStep(t, b, dest, due); a.kind != ActMove {
 					t.Fatalf("at the wake: %v, want the replan's segment", a.kind)
 				}
 				return b.world.Self.arrival().Add(positionTick)
@@ -181,7 +181,7 @@ func TestWalkWake(t *testing.T) {
 						t.Fatalf("blocked stop %d: decision at %v, want %v", i, got.Sub(t0), due.Sub(t0))
 					}
 					a, st := walkStep(t, b, dest, due)
-					if st != walkWalking || a.kind != actMove {
+					if st != walkWalking || a.kind != ActMove {
 						t.Fatalf("blocked stop %d: status %v kind %v, want the replan's segment", i, st, a.kind)
 					}
 					now = due.Add(wakeAnswerLag)
@@ -208,7 +208,7 @@ func TestWalkWake(t *testing.T) {
 				if !b.appearing {
 					t.Fatal("Appearing went out with no pacer token")
 				}
-				return due.Add(time.Second / frameRate)
+				return due.Add(time.Second / FrameRate)
 			},
 		},
 	}

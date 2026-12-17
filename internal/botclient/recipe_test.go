@@ -48,17 +48,17 @@ func newRecipeBrain(t *testing.T, script *learnScript, items ...Item) *Brain {
 // holding recipe 1, from start.
 func openBookSteps(start time.Duration) []trainerStep {
 	return []trainerStep{
-		{name: "open the common page", at: start, wantRule: "recipe", wantKind: actRecipeBook, wantPayload: botwire.EncodeRequestRecipeBookOpen(false)},
+		{name: "open the common page", at: start, wantRule: "recipe", wantKind: ActRecipeBook, wantPayload: botwire.EncodeRequestRecipeBookOpen(false)},
 		{name: "wait for the page", at: start + time.Second},
 		{
 			name: "open the dwarven page", at: start + 2*time.Second,
 			events:   []Event{RecipeBookItemList{MaxMP: 100, Recipes: []int32{}}},
-			wantRule: "recipe", wantKind: actRecipeBook, wantPayload: botwire.EncodeRequestRecipeBookOpen(true),
+			wantRule: "recipe", wantKind: ActRecipeBook, wantPayload: botwire.EncodeRequestRecipeBookOpen(true),
 		},
 		{
 			name: "use the scroll", at: start + 3*time.Second,
 			events:   []Event{RecipeBookItemList{Dwarven: true, MaxMP: 100, Recipes: []int32{1}}},
-			wantRule: "recipe", wantKind: actUseItem, wantPayload: botwire.EncodeUseItem(ssdScrollItem.ObjectID),
+			wantRule: "recipe", wantKind: ActUseItem, wantPayload: botwire.EncodeUseItem(ssdScrollItem.ObjectID),
 		},
 	}
 }
@@ -118,7 +118,7 @@ func TestBrainLearnRecipeRefused(t *testing.T) {
 				trainerStep{name: "no retry before learnRetry", at: 4*time.Second + learnRetry - time.Millisecond},
 				trainerStep{
 					name: "retry due", at: 4*time.Second + learnRetry,
-					wantRule: "recipe", wantKind: actUseItem, wantPayload: botwire.EncodeUseItem(ssdScrollItem.ObjectID),
+					wantRule: "recipe", wantKind: ActUseItem, wantPayload: botwire.EncodeUseItem(ssdScrollItem.ObjectID),
 				},
 			)
 			runTrainerSteps(t, b, steps)
@@ -170,7 +170,7 @@ func TestBrainLearnRecipeBookOpen(t *testing.T) {
 			script := &learnScript{scrolls: []int32{ssdScroll}}
 			b := newRecipeBrain(t, script, ssdScrollItem)
 			runTrainerSteps(t, b, []trainerStep{
-				{name: "open", at: 0, wantRule: "recipe", wantKind: actRecipeBook},
+				{name: "open", at: 0, wantRule: "recipe", wantKind: ActRecipeBook},
 				{name: "still waiting", at: tt.at - time.Millisecond},
 				{name: "ended", at: tt.at, events: tt.events},
 			})
@@ -196,7 +196,7 @@ func TestBrainLearnRecipeNotDue(t *testing.T) {
 		script := &learnScript{scrolls: []int32{ssdScroll}}
 		b := newRecipeBrain(t, script, ssdScrollItem)
 		b.world.Self.InCombat = true
-		if rule, a := b.decide(t0); rule == "recipe" || a.kind != actHold || len(script.seen) != 0 {
+		if rule, a := b.decide(t0); rule == "recipe" || a.kind != ActHold || len(script.seen) != 0 {
 			t.Fatalf("decide = %q %d, asked %d; want no attempt in combat", rule, a.kind, len(script.seen))
 		}
 	})

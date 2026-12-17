@@ -80,7 +80,7 @@ func (k spikeKind) after() []string {
 // spikeKinds are the kinds with handlers of their own. Any other event type
 // runs the template alone.
 var spikeKinds = []spikeKind{
-	{of: []Event{LeaveWorld{}, ServerClose{}, connLost{}}, arm: []string{"sessionEnd"}},
+	{of: []Event{LeaveWorld{}, ServerClose{}, ConnLost{}}, arm: []string{"sessionEnd"}},
 	{of: []Event{ActionFailed{}}, arm: []string{"actionFailed"}},
 	{
 		of:     []Event{SystemMessage{}},
@@ -206,7 +206,7 @@ func newSpike(b *Brain, mode string) *spike {
 
 func (k *spike) handle(batch []Event, now time.Time) error {
 	for _, ev := range batch {
-		if e, ok := ev.(decodeSkipped); ok {
+		if e, ok := ev.(DecodeSkipped); ok {
 			// Not an event of the world: no template.
 			k.b.skipped(e.key, e.length, 1, "world", e.err)
 			continue
@@ -370,7 +370,7 @@ var spikeHandlers = map[string]spikeHandler{
 			}
 		case ServerClose:
 			r.end = ErrServerClose
-		case connLost:
+		case ConnLost:
 			r.end = fmt.Errorf("%w: %w", ErrConnLost, e.err)
 		}
 	},
@@ -379,7 +379,7 @@ var spikeHandlers = map[string]spikeHandler{
 		k.b.lootFailed(r.now)
 		if l := &k.b.logout; l.pending && !l.refused {
 			l.refused = true
-			if grace := r.now.Add(logoutRefusalGrace); grace.Before(l.deadline) {
+			if grace := r.now.Add(LogoutRefusalGrace); grace.Before(l.deadline) {
 				l.deadline = grace
 			}
 		}

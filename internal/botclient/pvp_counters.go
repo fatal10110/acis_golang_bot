@@ -56,7 +56,7 @@ func (b *Brain) pvpStatus() *PvPStatus {
 // fight: a new duel with the same player counts again (Brain.duelWindow
 // clears the record's fight).
 func (b *Brain) fightSent(a Action, now time.Time) {
-	if a.kind != actAttack && (a.kind != actCast || !b.pvp.guard.castDamage) {
+	if a.kind != ActAttack && (a.kind != ActCast || !b.pvp.guard.castDamage) {
 		return
 	}
 	r := b.pvp.opponents[a.object]

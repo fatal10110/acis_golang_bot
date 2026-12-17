@@ -66,7 +66,7 @@ func TestSupplyCausePenalty(t *testing.T) {
 		}},
 		{name: "sold only in a town the trip does not reach", dp: 1, past: recoveryPrice, edit: func(b *Brain) {
 			far := Point{X: 60000}
-			b.cfg.Travel.gatekeepers = append(b.cfg.Travel.gatekeepers, gatekeeper{npcID: townGK + 1, at: far})
+			b.cfg.Travel.gatekeepers = append(b.cfg.Travel.gatekeepers, Gatekeeper{npcID: townGK + 1, at: far})
 			b.cfg.Travel.spawns = map[int32][]Point{recoveryMerchant: {far}}
 		}},
 		{name: "not sold", dp: 1, past: recoveryPrice, edit: func(b *Brain) { delete(b.cfg.Travel.cheapest, recoveryNoGrade) }},

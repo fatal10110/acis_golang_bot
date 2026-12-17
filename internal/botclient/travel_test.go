@@ -46,9 +46,9 @@ const (
 )
 
 func testTravelMap() *TravelMap {
-	return &TravelMap{gatekeepers: []gatekeeper{{
+	return &TravelMap{gatekeepers: []Gatekeeper{{
 		npcID: 30006, at: Point{X: 2000},
-		dests: []destination{{index: 0, at: Point{X: 6000, Y: 7000}, price: 18000}, {index: 2, at: Point{X: travelDest}, price: 1000}},
+		dests: []Destination{{index: 0, at: Point{X: 6000, Y: 7000}, price: 18000}, {index: 2, at: Point{X: travelDest}, price: 1000}},
 	}}}
 }
 
@@ -100,7 +100,7 @@ func TestNewTravelMap(t *testing.T) {
 	if want := map[int32]int32{1867: 10}; !reflect.DeepEqual(m.prices, want) {
 		t.Fatalf("prices = %v, want %v", m.prices, want)
 	}
-	want := []gatekeeper{{npcID: 30006, at: Point{X: 10, Y: 1, Z: 2}, dests: []destination{
+	want := []Gatekeeper{{npcID: 30006, at: Point{X: 10, Y: 1, Z: 2}, dests: []Destination{
 		{index: 0, at: Point{X: 100}, price: 100},
 		{index: 3, at: Point{X: 400}, price: 100},
 	}}}
@@ -136,7 +136,7 @@ func TestTravelMapShipped(t *testing.T) {
 			continue
 		}
 		// Talking Island's Roxxy: Gludin is the first of her list.
-		if g.at != (Point{X: -84108, Y: 244604, Z: -3729}) || g.dests[0] != (destination{index: 0, at: Point{X: -80749, Y: 149834, Z: -3043}, price: 18000}) {
+		if g.at != (Point{X: -84108, Y: 244604, Z: -3729}) || g.dests[0] != (Destination{index: 0, at: Point{X: -80749, Y: 149834, Z: -3043}, price: 18000}) {
 			t.Fatalf("Roxxy = %+v", g)
 		}
 		if len(m.spawns[30598]) != 1 {
@@ -155,18 +155,18 @@ func TestBrainTravel(t *testing.T) {
 	b := newTravelBrain(t, 5000)
 	runTrainerSteps(t, b, []trainerStep{
 		{name: "no spot in reach plans a trip", at: time.Second},
-		{name: "leg to the gatekeeper", at: 2 * time.Second, wantRule: "travel", wantKind: actMove},
+		{name: "leg to the gatekeeper", at: 2 * time.Second, wantRule: "travel", wantKind: ActMove},
 		{
 			name: "gatekeeper in sight: select", at: 3 * time.Second,
-			setup:    func(b *Brain) { b.world.Self.move = stopAt(Point{X: 1900}) },
+			setup:    func(b *Brain) { b.world.Self.move = StopAt(Point{X: 1900}) },
 			events:   []Event{NPCInfo{ObjectID: gkObj, NPCID: 30006, Pos: Point{X: 2000}}},
-			wantRule: "travel", wantKind: actSelect, wantPayload: botwire.EncodeAction(gkObj, Point{X: 1900}),
+			wantRule: "travel", wantKind: ActSelect, wantPayload: botwire.EncodeAction(gkObj, Point{X: 1900}),
 		},
-		{name: "talk", at: 4 * time.Second, events: []Event{MyTargetSelected{ObjectID: gkObj}}, wantRule: "travel", wantKind: actTalk},
+		{name: "talk", at: 4 * time.Second, events: []Event{MyTargetSelected{ObjectID: gkObj}}, wantRule: "travel", wantKind: ActTalk},
 		{name: "wait for the page", at: 5 * time.Second, wantRule: "travel"},
-		{name: "list link", at: 6 * time.Second, events: []Event{NpcHtmlMessage{ObjectID: gkObj, HTML: gkPage(gkObj)}}, wantRule: "travel", wantKind: actBypass, wantPayload: botwire.EncodeRequestBypassToServer("npc_" + itoa(gkObj) + "_teleport_request")},
+		{name: "list link", at: 6 * time.Second, events: []Event{NpcHtmlMessage{ObjectID: gkObj, HTML: gkPage(gkObj)}}, wantRule: "travel", wantKind: ActBypass, wantPayload: botwire.EncodeRequestBypassToServer("npc_" + itoa(gkObj) + "_teleport_request")},
 		{name: "wait for the list", at: 7 * time.Second, wantRule: "travel"},
-		{name: "destination link", at: 8 * time.Second, events: []Event{NpcHtmlMessage{ObjectID: gkObj, HTML: gkList(gkObj, 0, 2)}}, wantRule: "travel", wantKind: actBypass, wantPayload: botwire.EncodeRequestBypassToServer("npc_" + itoa(gkObj) + "_teleport 2")},
+		{name: "destination link", at: 8 * time.Second, events: []Event{NpcHtmlMessage{ObjectID: gkObj, HTML: gkList(gkObj, 0, 2)}}, wantRule: "travel", wantKind: ActBypass, wantPayload: botwire.EncodeRequestBypassToServer("npc_" + itoa(gkObj) + "_teleport 2")},
 		{name: "wait for the teleport", at: 10 * time.Second, wantRule: "travel"},
 	})
 	if err := b.handle([]Event{TeleportToLocation{ObjectID: selfID, Pos: Point{X: travelDest}}}, at(11*time.Second)); err != nil {
@@ -177,7 +177,7 @@ func TestBrainTravel(t *testing.T) {
 	}
 	b.appearing = false // the Appearing went out
 	rule, a := b.decide(at(12 * time.Second))
-	if rule != "spot" || a.kind != actMove || !b.spot.held || b.spot.idx != 1 {
+	if rule != "spot" || a.kind != ActMove || !b.spot.held || b.spot.idx != 1 {
 		t.Fatalf("after arrival = %q %d spot %+v, want a walk to spot far", rule, a.kind, b.spot)
 	}
 }
@@ -217,8 +217,8 @@ func TestTravelPlan(t *testing.T) {
 			// walks of 2000 and 500 and 1000 adena, 1250.
 			name: "cheapest path first", adena: 5000,
 			setup: func(b *Brain) {
-				b.cfg.Travel.gatekeepers = append(b.cfg.Travel.gatekeepers, gatekeeper{
-					npcID: 30059, at: Point{X: 500}, dests: []destination{{index: 5, at: Point{X: travelFar}, price: 1100}},
+				b.cfg.Travel.gatekeepers = append(b.cfg.Travel.gatekeepers, Gatekeeper{
+					npcID: 30059, at: Point{X: 500}, dests: []Destination{{index: 5, at: Point{X: travelFar}, price: 1100}},
 				})
 			},
 			wantGK: 30059, wantIndex: 5,
@@ -226,8 +226,8 @@ func TestTravelPlan(t *testing.T) {
 		{
 			name: "a dear teleport loses to a longer walk", adena: 50000,
 			setup: func(b *Brain) {
-				b.cfg.Travel.gatekeepers = append(b.cfg.Travel.gatekeepers, gatekeeper{
-					npcID: 30059, at: Point{X: 500}, dests: []destination{{index: 5, at: Point{X: travelFar}, price: 20000}},
+				b.cfg.Travel.gatekeepers = append(b.cfg.Travel.gatekeepers, Gatekeeper{
+					npcID: 30059, at: Point{X: 500}, dests: []Destination{{index: 5, at: Point{X: travelFar}, price: 20000}},
 				})
 			},
 			wantGK: 30006, wantIndex: 2,
@@ -242,8 +242,8 @@ func TestTravelPlan(t *testing.T) {
 				// the bot's reach, in its first destination's.
 				b.persona.Spots.MaxTravel = 5000
 				b.cfg.Travel.gatekeepers[0].dests = b.cfg.Travel.gatekeepers[0].dests[:1]
-				b.cfg.Travel.gatekeepers = append(b.cfg.Travel.gatekeepers, gatekeeper{
-					npcID: 30059, at: Point{X: 6500, Y: 7000}, dests: []destination{{index: 5, at: Point{X: travelDest}, price: 1000}},
+				b.cfg.Travel.gatekeepers = append(b.cfg.Travel.gatekeepers, Gatekeeper{
+					npcID: 30059, at: Point{X: 6500, Y: 7000}, dests: []Destination{{index: 5, at: Point{X: travelDest}, price: 1000}},
 				})
 			},
 			wantGK: 30006, wantIndex: 0,
@@ -256,10 +256,10 @@ func TestTravelPlan(t *testing.T) {
 			setup: func(b *Brain) {
 				b.persona.Spots.MaxTravel = 5000
 				b.cfg.Travel.gatekeepers[0].dests = b.cfg.Travel.gatekeepers[0].dests[:1]
-				b.cfg.Travel.gatekeepers = append(b.cfg.Travel.gatekeepers, gatekeeper{
-					npcID: 30059, at: Point{X: 6500, Y: 7000}, dests: []destination{{index: 5, at: Point{X: travelDest}, price: 1000}},
-				}, gatekeeper{
-					npcID: 30060, dests: []destination{{index: 1, at: Point{X: 6000, Y: 7000}, price: 18050}},
+				b.cfg.Travel.gatekeepers = append(b.cfg.Travel.gatekeepers, Gatekeeper{
+					npcID: 30059, at: Point{X: 6500, Y: 7000}, dests: []Destination{{index: 5, at: Point{X: travelDest}, price: 1000}},
+				}, Gatekeeper{
+					npcID: 30060, dests: []Destination{{index: 1, at: Point{X: 6000, Y: 7000}, price: 18050}},
 				})
 			},
 			wantGK: 30006, wantIndex: 0,
@@ -272,8 +272,8 @@ func TestTravelPlan(t *testing.T) {
 				b.persona.Spots.MaxTravel = 5000
 				b.trip.endedAt, b.trip.onward = at(-time.Minute), 1
 				b.cfg.Travel.gatekeepers[0].dests = b.cfg.Travel.gatekeepers[0].dests[:1]
-				b.cfg.Travel.gatekeepers = append(b.cfg.Travel.gatekeepers, gatekeeper{
-					npcID: 30059, at: Point{X: 6500, Y: 7000}, dests: []destination{{index: 5, at: Point{X: travelDest}, price: 1000}},
+				b.cfg.Travel.gatekeepers = append(b.cfg.Travel.gatekeepers, Gatekeeper{
+					npcID: 30059, at: Point{X: 6500, Y: 7000}, dests: []Destination{{index: 5, at: Point{X: travelDest}, price: 1000}},
 				})
 			},
 			wantIndex: -1,
@@ -290,8 +290,8 @@ func TestTravelPlan(t *testing.T) {
 				// the bot's reach, in its first destination's.
 				b.persona.Spots.MaxTravel = 5000
 				b.cfg.Travel.gatekeepers[0].dests = b.cfg.Travel.gatekeepers[0].dests[:1]
-				b.cfg.Travel.gatekeepers = append(b.cfg.Travel.gatekeepers, gatekeeper{
-					npcID: 30059, at: Point{X: 6500, Y: 7000}, dests: []destination{{index: 5, at: Point{X: travelDest}, price: 1000}},
+				b.cfg.Travel.gatekeepers = append(b.cfg.Travel.gatekeepers, Gatekeeper{
+					npcID: 30059, at: Point{X: 6500, Y: 7000}, dests: []Destination{{index: 5, at: Point{X: travelDest}, price: 1000}},
 				})
 			},
 			wantIndex: -1,
@@ -325,7 +325,7 @@ func TestTravelPlan(t *testing.T) {
 // tripNoLinkShunFor), and that another teleport ends a trip unshunned.
 func TestTravelGivesUp(t *testing.T) {
 	inSight := func(b *Brain) {
-		b.world.Self.move = stopAt(Point{X: 1900})
+		b.world.Self.move = StopAt(Point{X: 1900})
 		b.world.Apply(NPCInfo{ObjectID: gkObj, NPCID: 30006, Pos: Point{X: 2000}}, t0)
 		b.world.Target = gkObj
 	}
@@ -338,8 +338,8 @@ func TestTravelGivesUp(t *testing.T) {
 			name: "teleport link unanswered",
 			steps: []trainerStep{
 				{name: "plan", at: time.Second, setup: inSight},
-				{name: "talk", at: 2 * time.Second, wantRule: "travel", wantKind: actTalk},
-				{name: "list", at: 3 * time.Second, events: []Event{NpcHtmlMessage{ObjectID: gkObj, HTML: gkList(gkObj, 2)}}, wantRule: "travel", wantKind: actBypass},
+				{name: "talk", at: 2 * time.Second, wantRule: "travel", wantKind: ActTalk},
+				{name: "list", at: 3 * time.Second, events: []Event{NpcHtmlMessage{ObjectID: gkObj, HTML: gkList(gkObj, 2)}}, wantRule: "travel", wantKind: ActBypass},
 				{name: "wait", at: 3*time.Second + tripDepartTimeout - time.Millisecond, wantRule: "travel"},
 				{name: "refused", at: 3*time.Second + tripDepartTimeout},
 			},
@@ -349,7 +349,7 @@ func TestTravelGivesUp(t *testing.T) {
 			name: "page without the links",
 			steps: []trainerStep{
 				{name: "plan", at: time.Second, setup: inSight},
-				{name: "talk", at: 2 * time.Second, wantRule: "travel", wantKind: actTalk},
+				{name: "talk", at: 2 * time.Second, wantRule: "travel", wantKind: ActTalk},
 				{name: "no link", at: 3 * time.Second, events: []Event{NpcHtmlMessage{ObjectID: gkObj, HTML: gkList(gkObj, 0)}}},
 			},
 			shunFor: tripNoLinkShunFor,
@@ -357,7 +357,7 @@ func TestTravelGivesUp(t *testing.T) {
 		{
 			name: "gatekeeper not at its spawn",
 			steps: []trainerStep{
-				{name: "plan", at: time.Second, setup: func(b *Brain) { b.world.Self.move = stopAt(Point{X: 1800}) }},
+				{name: "plan", at: time.Second, setup: func(b *Brain) { b.world.Self.move = StopAt(Point{X: 1800}) }},
 				{name: "nobody there", at: 2 * time.Second},
 			},
 			shunFor: visitShunFor,
@@ -366,15 +366,15 @@ func TestTravelGivesUp(t *testing.T) {
 			name: "talks unanswered",
 			steps: []trainerStep{
 				{name: "plan", at: time.Second, setup: inSight},
-				{name: "talk 1", at: 2 * time.Second, wantRule: "travel", wantKind: actTalk},
-				{name: "talk 2", at: 23 * time.Second, wantRule: "travel", wantKind: actTalk},
-				{name: "talk 3", at: 44 * time.Second, wantRule: "travel", wantKind: actTalk},
-				{name: "talk 4", at: 65 * time.Second, wantRule: "travel", wantKind: actTalk},
-				{name: "talk 5", at: 86 * time.Second, wantRule: "travel", wantKind: actTalk},
-				{name: "talk 6", at: 107 * time.Second, wantRule: "travel", wantKind: actTalk},
+				{name: "talk 1", at: 2 * time.Second, wantRule: "travel", wantKind: ActTalk},
+				{name: "talk 2", at: 23 * time.Second, wantRule: "travel", wantKind: ActTalk},
+				{name: "talk 3", at: 44 * time.Second, wantRule: "travel", wantKind: ActTalk},
+				{name: "talk 4", at: 65 * time.Second, wantRule: "travel", wantKind: ActTalk},
+				{name: "talk 5", at: 86 * time.Second, wantRule: "travel", wantKind: ActTalk},
+				{name: "talk 6", at: 107 * time.Second, wantRule: "travel", wantKind: ActTalk},
 				// The trip given up, no spot of its level is left: it
 				// falls back to the one under it (#446).
-				{name: "clicks spent", at: 128 * time.Second, wantRule: "spot", wantKind: actMove},
+				{name: "clicks spent", at: 128 * time.Second, wantRule: "spot", wantKind: ActMove},
 			},
 			shunFor: visitShunFor,
 		},
@@ -382,7 +382,7 @@ func TestTravelGivesUp(t *testing.T) {
 			name: "teleported elsewhere",
 			steps: []trainerStep{
 				{name: "plan", at: time.Second, setup: inSight},
-				{name: "talk", at: 2 * time.Second, wantRule: "travel", wantKind: actTalk},
+				{name: "talk", at: 2 * time.Second, wantRule: "travel", wantKind: ActTalk},
 				{name: "recalled", at: 3 * time.Second, events: []Event{TeleportToLocation{ObjectID: selfID, Pos: Point{X: -40000}}}},
 			},
 		},

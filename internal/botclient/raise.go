@@ -34,7 +34,7 @@ const (
 
 // raiseSkills are the raise skills a bot casts on a dead party member, in
 // the order it tries them.
-var raiseSkills = []int32{skillResurrection, skillBlessedResurrection}
+var raiseSkills = []int32{SkillResurrection, skillBlessedResurrection}
 
 // raiseScroll is a resurrection scroll and the skill reading it casts.
 type raiseScroll struct{ item, skill int32 }
@@ -163,8 +163,8 @@ func (b *Brain) ruleRaise(now time.Time) (Action, bool) {
 		}
 		b.raiseWhy([]int32{id}, "raising", now)
 		a := b.castOn(id, skill, true, now)
-		if scroll.ObjectID != 0 && a.kind == actCast {
-			a = Action{kind: actUseItem, payload: botwire.EncodeUseItem(scroll.ObjectID), item: scroll.TemplateID, object: id, skill: skill}
+		if scroll.ObjectID != 0 && a.kind == ActCast {
+			a = Action{kind: ActUseItem, payload: botwire.EncodeUseItem(scroll.ObjectID), item: scroll.TemplateID, object: id, skill: skill}
 		}
 		return a, true
 	}
@@ -419,7 +419,7 @@ func (b *Brain) raiseSent(a Action, now time.Time) {
 		return
 	}
 	b.raise.last = a.object
-	if a.kind == actUseItem {
+	if a.kind == ActUseItem {
 		b.castAt, b.castSkill, b.castObject = now, a.skill, a.object
 		b.world.holdSkill(a.skill, now.Add(castTimeout))
 	}

@@ -30,25 +30,25 @@ func TestRaiseScroll(t *testing.T) {
 		skills []int32
 		items  []Item
 		setup  func(b *Brain)
-		want   actionKind // actHold: no match
+		want   ActionKind // actHold: no match
 		item   int32      // the scroll used, for actUseItem
 		object int32
 		hold   bool // matched with nothing to send
 	}{
-		{name: "selects the dead leader", items: []Item{raiseStack(2)}, want: actSelect, object: pcID},
-		{name: "selected: reads the scroll", items: []Item{raiseStack(2)}, setup: target(pcID), want: actUseItem, item: scrollResurrection, object: pcID},
-		{name: "only the Blessed one", items: []Item{blessedStack(1)}, setup: target(pcID), want: actUseItem, item: scrollBlessedResurrection, object: pcID},
-		{name: "the plain one first", items: []Item{blessedStack(1), raiseStack(1)}, setup: target(pcID), want: actUseItem, item: scrollResurrection, object: pcID},
+		{name: "selects the dead leader", items: []Item{raiseStack(2)}, want: ActSelect, object: pcID},
+		{name: "selected: reads the scroll", items: []Item{raiseStack(2)}, setup: target(pcID), want: ActUseItem, item: scrollResurrection, object: pcID},
+		{name: "only the Blessed one", items: []Item{blessedStack(1)}, setup: target(pcID), want: ActUseItem, item: scrollBlessedResurrection, object: pcID},
+		{name: "the plain one first", items: []Item{blessedStack(1), raiseStack(1)}, setup: target(pcID), want: ActUseItem, item: scrollResurrection, object: pcID},
 		{
 			name: "out of cast range: reads it, the server walks", items: []Item{raiseStack(1)},
 			setup: func(b *Brain) {
 				b.world.Apply(StopMove{ObjectID: pcID, Pos: Point{X: 2000}}, t0)
 				b.world.Target = pcID
 			},
-			want: actUseItem, item: scrollResurrection, object: pcID,
+			want: ActUseItem, item: scrollResurrection, object: pcID,
 		},
-		{name: "a player's party without a slot", items: []Item{raiseStack(1)}, setup: func(b *Brain) { b.cfg.link = nil; b.world.Target = pcID }, want: actUseItem, item: scrollResurrection, object: pcID},
-		{name: "sitting: stands first", items: []Item{raiseStack(1)}, setup: func(b *Brain) { b.world.Self.Sitting = true }, want: actSitStand},
+		{name: "a player's party without a slot", items: []Item{raiseStack(1)}, setup: func(b *Brain) { b.cfg.link = nil; b.world.Target = pcID }, want: ActUseItem, item: scrollResurrection, object: pcID},
+		{name: "sitting: stands first", items: []Item{raiseStack(1)}, setup: func(b *Brain) { b.world.Self.Sitting = true }, want: ActSitStand},
 		{name: "no scroll", items: nil},
 		{name: "in combat", items: []Item{raiseStack(1)}, setup: func(b *Brain) { b.world.Self.InCombat = true }},
 		{
@@ -67,7 +67,7 @@ func TestRaiseScroll(t *testing.T) {
 				b.raiseProposed(msgResAlreadyProposed, now)
 				b.world.Target = rowPC2
 			},
-			want: actUseItem, item: scrollResurrection, object: rowPC2,
+			want: ActUseItem, item: scrollResurrection, object: rowPC2,
 		},
 		{
 			name: "the leader already offered", items: []Item{raiseStack(1)},
@@ -83,11 +83,11 @@ func TestRaiseScroll(t *testing.T) {
 				b.raiseProposed(msgResAlreadyProposed, now.Add(-raiseProposedHold))
 				b.world.Target = pcID
 			},
-			want: actUseItem, item: scrollResurrection, object: pcID,
+			want: ActUseItem, item: scrollResurrection, object: pcID,
 		},
 		{
-			name: "knows Resurrection, on reuse: no scroll", skills: []int32{skillResurrection}, items: []Item{raiseStack(1)},
-			setup: func(b *Brain) { b.world.skillReady[skillResurrection] = now.Add(time.Minute) },
+			name: "knows Resurrection, on reuse: no scroll", skills: []int32{SkillResurrection}, items: []Item{raiseStack(1)},
+			setup: func(b *Brain) { b.world.skillReady[SkillResurrection] = now.Add(time.Minute) },
 		},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
@@ -99,8 +99,8 @@ func TestRaiseScroll(t *testing.T) {
 			}
 			a, ok := b.ruleRaise(now)
 			switch {
-			case tt.want == actUseItem:
-				if !ok || a.kind != actUseItem || a.item != tt.item || a.object != tt.object || a.skill == 0 {
+			case tt.want == ActUseItem:
+				if !ok || a.kind != ActUseItem || a.item != tt.item || a.object != tt.object || a.skill == 0 {
 					t.Fatalf("ruleRaise = kind %d item %d object %#x skill %d, %v; want a read of %d on %#x", a.kind, a.item, a.object, a.skill, ok, tt.item, tt.object)
 				}
 				obj := raiseScrollObj
@@ -110,7 +110,7 @@ func TestRaiseScroll(t *testing.T) {
 				if !bytes.Equal(a.payload, botwire.EncodeUseItem(obj)) {
 					t.Fatalf("payload % x, want UseItem of %#x", a.payload, obj)
 				}
-			case tt.want != actHold:
+			case tt.want != ActHold:
 				if !ok || a.kind != tt.want || a.object != tt.object {
 					t.Fatalf("ruleRaise = kind %d object %#x, %v; want kind %d object %#x", a.kind, a.object, ok, tt.want, tt.object)
 				}
@@ -132,14 +132,14 @@ func TestRaiseScrollSent(t *testing.T) {
 	b.world.Apply(ItemList{Items: []Item{raiseStack(2)}}, t0)
 	b.world.Target = pcID
 	a, ok := b.ruleRaise(now)
-	if !ok || a.kind != actUseItem {
+	if !ok || a.kind != ActUseItem {
 		t.Fatalf("ruleRaise = kind %d, %v; want a read", a.kind, ok)
 	}
 	b.raiseSent(a, now)
 	if a, ok := b.ruleRaise(now.Add(time.Second)); !ok || a.kind != 0 {
 		t.Fatalf("read in flight: ruleRaise = kind %d, %v; want a hold", a.kind, ok)
 	}
-	if a, ok := b.ruleRaise(now.Add(castTimeout)); !ok || a.kind != actUseItem {
+	if a, ok := b.ruleRaise(now.Add(castTimeout)); !ok || a.kind != ActUseItem {
 		t.Fatalf("past castTimeout: ruleRaise = kind %d, %v; want a read again", a.kind, ok)
 	}
 	b.raiseSent(a, now.Add(castTimeout))
@@ -159,7 +159,7 @@ func TestRaiseScrollSent(t *testing.T) {
 func TestRaiseClaims(t *testing.T) {
 	now := at(time.Second)
 	newRaiser := func(id int32, claims *RaiseClaims, dead ...int32) *Brain {
-		b := mysticBrain(t, classCleric, 20, RoleSupport, "", skillResurrection)
+		b := mysticBrain(t, classCleric, 20, RoleSupport, "", SkillResurrection)
 		b.world.Self.ObjectID = id
 		raiseParty(b, Command{}, pcID, dead...)
 		b.cfg.Raises = claims
@@ -172,12 +172,12 @@ func TestRaiseClaims(t *testing.T) {
 	if !ok {
 		t.Fatal("first raiser: no raise")
 	}
-	wantCast(t, a, skillResurrection, pcID)
+	wantCast(t, a, SkillResurrection, pcID)
 	if a, ok := second.ruleRaise(now); ok || a.kind != 0 {
 		t.Fatalf("second raiser: ruleRaise = kind %d, %v; want no match", a.kind, ok)
 	}
 	// The first renews its claim while its cast is in flight.
-	first.castAt, first.castSkill, first.castObject = now, skillResurrection, pcID
+	first.castAt, first.castSkill, first.castObject = now, SkillResurrection, pcID
 	if _, ok := first.ruleRaise(now.Add(raiseClaimFor - time.Second)); !ok {
 		t.Fatal("first raiser: no hold while casting")
 	}
@@ -187,7 +187,7 @@ func TestRaiseClaims(t *testing.T) {
 	if a, ok := second.ruleRaise(now.Add(2*raiseClaimFor - time.Second)); !ok {
 		t.Fatal("second raiser: no raise once the claim lapsed")
 	} else {
-		wantCast(t, a, skillResurrection, pcID)
+		wantCast(t, a, SkillResurrection, pcID)
 	}
 
 	other := NewRaiseClaims()
@@ -199,7 +199,7 @@ func TestRaiseClaims(t *testing.T) {
 	if a, ok := second.ruleRaise(now); !ok {
 		t.Fatal("second raiser: no raise of the other member")
 	} else {
-		wantCast(t, a, skillResurrection, rowPC2)
+		wantCast(t, a, SkillResurrection, rowPC2)
 	}
 
 	var none *RaiseClaims
@@ -240,7 +240,7 @@ func TestRaiseScrollWants(t *testing.T) {
 				inParty(b, 100, 100)
 			}
 			if tt.skill {
-				b.world.Skills[skillResurrection] = KnownSkill{ID: skillResurrection, Level: 1}
+				b.world.Skills[SkillResurrection] = KnownSkill{ID: SkillResurrection, Level: 1}
 			}
 			if tt.have > 0 {
 				b.world.Apply(InventoryUpdate{Changes: []ItemChange{{State: ItemAdded, Item: raiseStack(tt.have)}}}, t0)
@@ -311,7 +311,7 @@ func TestRaiseShipped(t *testing.T) {
 	}
 	skills := dp.Skills
 	for id, want := range map[int32]string{
-		skillResurrection: "CORPSE_PLAYER", skillBlessedResurrection: "CORPSE_PLAYER",
+		SkillResurrection: "CORPSE_PLAYER", skillBlessedResurrection: "CORPSE_PLAYER",
 		skillScrollResurrection: "CORPSE_PLAYER", skillBlessedScrollResurrect: "CORPSE_PLAYER", 1254: "CORPSE_ALLY",
 	} {
 		if got := skills[datapack.SkillRef{ID: id, Level: 1}].Target; got != want {

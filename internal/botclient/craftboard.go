@@ -134,12 +134,12 @@ type CrafterEntry struct {
 // gives back what a stopping bot holds. Clan id 0 (no clan) holds nothing.
 type CraftBoard struct {
 	mu     sync.Mutex
-	clans  map[int32]*clanBoard
+	clans  map[int32]*ClanBoard
 	nextID OrderID
 }
 
-// clanBoard is one clan's part of a CraftBoard.
-type clanBoard struct {
+// ClanBoard is one clan's part of a CraftBoard.
+type ClanBoard struct {
 	// leaseBot holds the warehouse lease until leaseUntil; 0 is free.
 	leaseBot   int32
 	leaseUntil time.Time
@@ -160,14 +160,14 @@ type clanBoard struct {
 
 // NewCraftBoard returns an empty board.
 func NewCraftBoard() *CraftBoard {
-	return &CraftBoard{clans: make(map[int32]*clanBoard)}
+	return &CraftBoard{clans: make(map[int32]*ClanBoard)}
 }
 
 // clan returns clan id's board, made on first use; the caller holds mu.
-func (b *CraftBoard) clan(id int32) *clanBoard {
+func (b *CraftBoard) clan(id int32) *ClanBoard {
 	c, ok := b.clans[id]
 	if !ok {
-		c = &clanBoard{
+		c = &ClanBoard{
 			crafters: make(map[int32]CrafterEntry),
 			orders:   make(map[OrderID]CraftOrder),
 			members:  make(map[string]map[int32]int64),
@@ -409,7 +409,7 @@ func (b *CraftBoard) update(clan int32, id OrderID, now time.Time, f func(*Craft
 }
 
 // lapse releases the claims that expired at now; the caller holds mu.
-func (c *clanBoard) lapse(now time.Time) {
+func (c *ClanBoard) lapse(now time.Time) {
 	for id, o := range c.orders {
 		if o.State == OrderClaimed && !now.Before(o.ClaimUntil) {
 			c.orders[id] = unclaimed(o)

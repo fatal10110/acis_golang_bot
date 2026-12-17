@@ -114,7 +114,7 @@ func TestCraftAsideBoardHandover(t *testing.T) {
 	r := ws.cfg.Market
 	ws.store.step, ws.store.kind, ws.world.Self.StoreType = storeOpen, storeManufacture, storeTypeManufacture
 	claim, ok := r.claim(Point{}, true)
-	if !ok || !r.publish(claim, marketListing{kind: storeManufacture, owner: selfID, createItem: 1, maxMP: 300, craft: []marketCraftRow{{recipe: wsSwordRcp, product: wsSword, fee: 1000}}}, t0) {
+	if !ok || !r.publish(claim, MarketListing{kind: storeManufacture, owner: selfID, createItem: 1, maxMP: 300, craft: []MarketCraftRow{{recipe: wsSwordRcp, product: wsSword, fee: 1000}}}, t0) {
 		t.Fatal("workshop listing not published")
 	}
 
@@ -152,17 +152,17 @@ func TestCraftAsideBoardHandover(t *testing.T) {
 
 	// The workshop claims it, quits its store and stands ready.
 	now = at(2 * time.Second)
-	if name, a := ws.decide(now); name != "store" || a.kind != actStoreQuit {
+	if name, a := ws.decide(now); name != "store" || a.kind != ActStoreQuit {
 		t.Fatalf("workshop rule %q kind %v, want the store quit", name, a.kind)
 	}
-	if st := state(now); st != handoverClaimed || len(ws.hand.takes) != 2 {
+	if st := state(now); st != HandoverClaimed || len(ws.hand.takes) != 2 {
 		t.Fatalf("board %v claim %+v, want claimed with both rows", st, ws.hand)
 	}
 	ws.store = storeState{kind: storeSell, nextAt: now}
 	ws.world.Self.StoreType, ws.world.Self.Sitting = 0, false
 	now = at(3 * time.Second)
 	ws.decide(now)
-	if st := state(now); st != handoverReady {
+	if st := state(now); st != HandoverReady {
 		t.Fatalf("board %v, want ready", st)
 	}
 
@@ -202,13 +202,13 @@ func TestCraftAsideBoardHandover(t *testing.T) {
 	if a := cust.tradeStep(now); a.kind != 0 {
 		t.Fatalf("customer step %+v before the workshop's confirm, want none", a)
 	}
-	if a := ws.tradeStep(now); a.kind != actTradeConfirm {
+	if a := ws.tradeStep(now); a.kind != ActTradeConfirm {
 		t.Fatalf("workshop step %+v, want its confirm", a)
 	}
 	ws.tradeSent(tradeConfirmAction(), now)
 	hoDeliver(t, ws, now, TradePressOwnOk{})
 	hoDeliver(t, cust, now, TradePressOtherOk{})
-	if a := cust.tradeStep(now); a.kind != actTradeConfirm {
+	if a := cust.tradeStep(now); a.kind != ActTradeConfirm {
 		t.Fatalf("customer step %+v, want its confirm", a)
 	}
 	cust.tradeSent(tradeConfirmAction(), now)
@@ -218,7 +218,7 @@ func TestCraftAsideBoardHandover(t *testing.T) {
 	hoDeliver(t, cust, now, TradePressOwnOk{}, SendTradeDone{Success: true}, InventoryUpdate{Changes: gone})
 	came := []ItemChange{{State: ItemAdded, Item: lootStack(0x2a01, wsOre, 5)}, {State: ItemAdded, Item: lootStack(0x2a02, wsGem, 2)}}
 	hoDeliver(t, ws, now, TradePressOtherOk{}, SendTradeDone{Success: true}, InventoryUpdate{Changes: came})
-	if st := state(now); st != handoverDone || !ws.hand.traded {
+	if st := state(now); st != HandoverDone || !ws.hand.traded {
 		t.Fatalf("board %v workshop %+v, want done", st, ws.hand)
 	}
 	if ws.carried(wsOre) != 5 || ws.carried(wsGem) != 2 {
@@ -242,13 +242,13 @@ func TestCraftTakeStep(t *testing.T) {
 		name  string
 		other []TradeItem
 		own   []TradeItem
-		want  actionKind
+		want  ActionKind
 	}{
 		{name: "a row missing", other: []TradeItem{ore}, want: 0},
-		{name: "every row in", other: []TradeItem{ore, {ObjectID: cfGem, TemplateID: wsGem, Count: 2}}, want: actTradeConfirm},
-		{name: "a count past the row", other: []TradeItem{{ObjectID: cfOre, TemplateID: wsOre, Count: 6}}, want: actTradeCancel},
-		{name: "an item not named", other: []TradeItem{ore, {ObjectID: 9, TemplateID: adenaID, Count: 10}}, want: actTradeCancel},
-		{name: "an offer of its own", other: []TradeItem{ore}, own: []TradeItem{{ObjectID: 9, TemplateID: adenaID, Count: 10}}, want: actTradeCancel},
+		{name: "every row in", other: []TradeItem{ore, {ObjectID: cfGem, TemplateID: wsGem, Count: 2}}, want: ActTradeConfirm},
+		{name: "a count past the row", other: []TradeItem{{ObjectID: cfOre, TemplateID: wsOre, Count: 6}}, want: ActTradeCancel},
+		{name: "an item not named", other: []TradeItem{ore, {ObjectID: 9, TemplateID: adenaID, Count: 10}}, want: ActTradeCancel},
+		{name: "an offer of its own", other: []TradeItem{ore}, own: []TradeItem{{ObjectID: 9, TemplateID: adenaID, Count: 10}}, want: ActTradeCancel},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -286,7 +286,7 @@ func TestPostCraftHandoverGate(t *testing.T) {
 			r := NewStoreRegistry([]Point{{}, far}, nil, 4, 0)
 			if tt.listing != nil {
 				claim, ok := r.claim(*tt.listing, true)
-				if !ok || !r.publish(claim, marketListing{kind: storeManufacture, owner: selfID, createItem: 1}, t0) {
+				if !ok || !r.publish(claim, MarketListing{kind: storeManufacture, owner: selfID, createItem: 1}, t0) {
 					t.Fatal("workshop listing not published")
 				}
 			}

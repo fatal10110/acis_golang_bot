@@ -16,7 +16,7 @@ var (
 	// sleep rule (no HP DOT on the opponent) and the break-cast gate; then
 	// the flee.
 	bishopPvP = []Step{
-		{Skill: skillMentalShield, Target: TargetSelf, Vs: mysticVsCB},
+		{Skill: SkillMentalShield, Target: TargetSelf, Vs: mysticVsCB},
 		{Skill: skillDryadRoot, Vs: mysticVsM},
 		{Skill: skillIceBolt, Vs: mysticVsM},
 		{Skill: skillWindStrike},
@@ -27,7 +27,7 @@ var (
 	// elvenElderPvP (EE): as BI, with Wind Shackle on melee ahead of Dryad
 	// Root.
 	elvenElderPvP = []Step{
-		{Skill: skillMentalShield, Target: TargetSelf, Vs: mysticVsCB},
+		{Skill: SkillMentalShield, Target: TargetSelf, Vs: mysticVsCB},
 		{Skill: skillWindShackle, Vs: mysticVsM},
 		{Skill: skillDryadRoot, Vs: mysticVsM},
 		{Skill: skillIceBolt, Vs: mysticVsM},

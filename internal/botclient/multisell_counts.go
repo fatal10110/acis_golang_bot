@@ -20,7 +20,7 @@ type MultisellCounts struct {
 // lists.
 func (m *TravelMap) MultisellCounts() MultisellCounts {
 	c := MultisellCounts{Items: len(m.multisells), DualGear: len(m.dualGear), LuxuryGear: len(m.luxuryGear)}
-	rows := make(map[multisellSource]struct{})
+	rows := make(map[MultisellSource]struct{})
 	for item, srcs := range m.multisells {
 		if _, ok := m.gear[item]; ok {
 			c.GearItems++

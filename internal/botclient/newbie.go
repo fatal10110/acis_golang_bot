@@ -60,7 +60,7 @@ func (n *newbieVisit) sent(a Action, now time.Time, level int32) {
 	if !n.v.active() {
 		return
 	}
-	if a.kind == actBypass && a.object != 0 && a.object == n.v.obj {
+	if a.kind == ActBypass && a.object != 0 && a.object == n.v.obj {
 		n.doneLevel, n.v = level, npcVisit{}
 		return
 	}

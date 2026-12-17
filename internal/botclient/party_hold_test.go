@@ -85,7 +85,7 @@ func holdBrain(t *testing.T, slot Command) (*Brain, *botLink, *recordSender, tim
 func held(t *testing.T, b *Brain, out *recordSender, now time.Time) {
 	t.Helper()
 	n := len(out.frames)
-	if name, a := deathStep(t, b, now); name != "leader" || a.kind != actHold {
+	if name, a := deathStep(t, b, now); name != "leader" || a.kind != ActHold {
 		t.Fatalf("at %v: rule %q kind %d, want leader holding", now.Sub(t0), name, a.kind)
 	}
 	if r := b.cfg.Spots; r.Held(0)+r.Beside(0) != 0 || b.spot.held || b.spot.beside || len(out.frames) != n {
@@ -140,7 +140,7 @@ func TestPartyMemberLeaderLost(t *testing.T) {
 	t.Run("fights back", func(t *testing.T) {
 		b, _, out, gone := holdBrain(t, joinSlot)
 		b.world.Self.InCombat, b.world.Target = true, npcID
-		if name, a := deathStep(t, b, gone.Add(time.Minute)); name != "attacked" || a.kind != actAttack || a.object != npcID {
+		if name, a := deathStep(t, b, gone.Add(time.Minute)); name != "attacked" || a.kind != ActAttack || a.object != npcID {
 			t.Fatalf("attacked: rule %q kind %d on %#x, want attacked attacking %#x", name, a.kind, a.object, npcID)
 		}
 		b.world.Self.InCombat, b.world.Target = false, 0
@@ -221,7 +221,7 @@ func TestPartyMemberLeaderLost(t *testing.T) {
 	}
 	t.Run("no slot", func(t *testing.T) {
 		b, _, _, gone := holdBrain(t, Command{})
-		if name, a := deathStep(t, b, gone.Add(time.Second)); name != "leader" || a.kind != actHold {
+		if name, a := deathStep(t, b, gone.Add(time.Second)); name != "leader" || a.kind != ActHold {
 			t.Fatalf("in LeaderWait: rule %q kind %d, want leader holding", name, a.kind)
 		}
 		name, a := deathStep(t, b, gone.Add(wait))

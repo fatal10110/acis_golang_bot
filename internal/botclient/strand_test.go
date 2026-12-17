@@ -61,7 +61,7 @@ func TestPartyTripWayBack(t *testing.T) {
 			b := newPartyTripMember(t, tt.adena, Point{X: 2100})
 			b.persona.Spots.MaxTravel, b.persona.Spots.Wander = 2000, tt.wander
 			m := b.cfg.Travel
-			m.gatekeepers = append(m.gatekeepers, gatekeeper{npcID: 30059, at: Point{X: travelDest}, dests: []destination{{index: 0, at: Point{X: 2000}, price: 1000}}})
+			m.gatekeepers = append(m.gatekeepers, Gatekeeper{npcID: 30059, at: Point{X: travelDest}, dests: []Destination{{index: 0, at: Point{X: 2000}, price: 1000}}})
 			leaderJumps(t, b, leaderLanding)
 			if got := b.partyTrip(); got != tt.follow {
 				t.Fatalf("partyTrip = %v, want %v", got, tt.follow)
@@ -98,7 +98,7 @@ func TestStarterTrip(t *testing.T) {
 			b.persona.Role = RoleDamage
 			nearPolicy(b)
 			b.world.Apply(ItemList{Items: []Item{adenaStack(tt.adena)}}, t0)
-			b.cfg.Travel.gatekeepers = []gatekeeper{{npcID: 30006, at: Point{X: 500}, dests: []destination{{index: 0, at: Point{X: 7000}, price: 100}}}}
+			b.cfg.Travel.gatekeepers = []Gatekeeper{{npcID: 30006, at: Point{X: 500}, dests: []Destination{{index: 0, at: Point{X: 7000}, price: 100}}}}
 			b.ruleSpot(at(time.Second))
 			if got := b.trip.v.active(); got != tt.trip || tt.trip && b.trip.dest.at.X != 7000 {
 				t.Fatalf("trip %v to %+v, want %v to X 7000", got, b.trip.dest.at, tt.trip)

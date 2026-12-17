@@ -454,7 +454,7 @@ func maxPerSecond(sent []Sent) int {
 }
 
 // frameCap is the pacer's bound on frames in any second
-// (botclient.Pacer: burst 10 plus rate 5), far under the server's 160.
+// (botclient.ConnPacer: burst 10 plus rate 5), far under the server's 160.
 const frameCap = 15
 
 // until is untilBy with the default step bound.

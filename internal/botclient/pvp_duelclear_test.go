@@ -103,7 +103,7 @@ func TestPvPDuelClearStand(t *testing.T) {
 		b := brain(t, false)
 		aggroMob(t, b, mob, clearAggro)
 		a, walk := b.engageWalk(pcID, r, now)
-		if !walk || a.kind != actMove || b.engage.stand != nearest {
+		if !walk || a.kind != ActMove || b.engage.stand != nearest {
 			t.Fatalf("walk %v kind %v stand %v, want a walk to %v", walk, a.kind, b.engage.stand, nearest)
 		}
 	})
@@ -112,7 +112,7 @@ func TestPvPDuelClearStand(t *testing.T) {
 		aggroMob(t, b, mob, clearAggro)
 		a, walk := b.engageWalk(pcID, r, now)
 		st := b.engage.stand
-		if !walk || a.kind != actMove || st == (Point{}) {
+		if !walk || a.kind != ActMove || st == (Point{}) {
 			t.Fatalf("walk %v kind %v stand %v, want a walk", walk, a.kind, st)
 		}
 		if st == nearest || dist2(st, mob) <= disc*disc || segmentDist(float64(mob.X), float64(mob.Y), float64(inside.X), float64(inside.Y), float64(st.X), float64(st.Y)) <= float64(disc) {
@@ -138,7 +138,7 @@ func TestPvPDuelClearStand(t *testing.T) {
 		// point, not the bot (480 off).
 		aggroMob(t, b, behind, 50)
 		a, walk := b.engageWalk(pcID, r, now)
-		if !walk || a.kind != actHold {
+		if !walk || a.kind != ActHold {
 			t.Fatalf("walk %v kind %v, want the hold", walk, a.kind)
 		}
 		if _, ok := b.blacklist[pcID]; ok {
@@ -150,7 +150,7 @@ func TestPvPDuelClearStand(t *testing.T) {
 	})
 	t.Run("in a duel, a walk under way when no stand point passes: one stop, then the hold", func(t *testing.T) {
 		b := brain(t, true)
-		if a, walk := b.engageWalk(pcID, r, now); !walk || a.kind != actMove || b.engage.stand != nearest {
+		if a, walk := b.engageWalk(pcID, r, now); !walk || a.kind != ActMove || b.engage.stand != nearest {
 			t.Fatalf("walk %v kind %v stand %v, want a walk to %v", walk, a.kind, b.engage.stand, nearest)
 		}
 		// The server walks the bot toward the stand point; then the
@@ -163,7 +163,7 @@ func TestPvPDuelClearStand(t *testing.T) {
 		}
 		pos := b.world.Self.Position(mid)
 		a, walk := b.engageWalk(pcID, r, mid)
-		if !walk || a.kind != actMove || moveDest(t, a) != b.standing(mid) || horizontal2(moveDest(t, a), pos) > 1 {
+		if !walk || a.kind != ActMove || moveDest(t, a) != b.standing(mid) || horizontal2(moveDest(t, a), pos) > 1 {
 			t.Fatalf("walk %v kind %v to %v, want a stop at %v", walk, a.kind, a, pos)
 		}
 		if _, ok := b.blacklist[pcID]; ok {
@@ -175,7 +175,7 @@ func TestPvPDuelClearStand(t *testing.T) {
 		if b.world.Self.Moving(next) {
 			t.Fatal("the bot still moving after the stop")
 		}
-		if a, walk := b.engageWalk(pcID, r, next); !walk || a.kind != actHold {
+		if a, walk := b.engageWalk(pcID, r, next); !walk || a.kind != ActHold {
 			t.Fatalf("walk %v kind %v, want the hold", walk, a.kind)
 		}
 	})

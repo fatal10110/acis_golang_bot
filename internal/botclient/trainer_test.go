@@ -54,7 +54,7 @@ func TestPacerBypassGate(t *testing.T) {
 	if bypassGap < serverBypassTime {
 		t.Fatalf("bypassGap = %v, under the server's %v", bypassGap, serverBypassTime)
 	}
-	p := newPacer(t0)
+	p := NewPacer(t0)
 	for _, try := range []struct {
 		at   time.Duration
 		want bool
@@ -67,9 +67,9 @@ func TestPacerBypassGate(t *testing.T) {
 			p.sent(gateBypass, now)
 		}
 	}
-	for _, a := range []Action{bypassAction("x"), talkAction(1, Point{}), {kind: actSkillInfo}, {kind: actLearnSkill}} {
+	for _, a := range []Action{BypassAction("x"), talkAction(1, Point{}), {kind: ActSkillInfo}, {kind: ActLearnSkill}} {
 		want := gateNone
-		if a.kind == actBypass {
+		if a.kind == ActBypass {
 			want = gateBypass
 		}
 		if g := a.gate(); g != want {
@@ -103,7 +103,7 @@ type trainerStep struct {
 	setup    func(b *Brain)
 	events   []Event
 	wantRule string
-	wantKind actionKind
+	wantKind ActionKind
 	// wantPayload, when set, is the exact packet.
 	wantPayload []byte
 	// wantWithin, when set, is how far (horizontally) from wantTo the
@@ -136,7 +136,7 @@ func runTrainerSteps(t *testing.T, b *Brain, steps []trainerStep) {
 				t.Fatalf("%s: walk %v to %+v, want a walk within %d of %+v", st.name, a.walk, to, st.wantWithin, st.wantTo)
 			}
 		}
-		if a.kind != actHold {
+		if a.kind != ActHold {
 			if sent, err := b.send(a, now); err != nil || !sent {
 				t.Fatalf("%s: send = %v, %v", st.name, sent, err)
 			}
@@ -162,17 +162,17 @@ func TestBrainTrainerVisit(t *testing.T) {
 	heal1, heal2, might := AcquirableSkill{ID: skillHeal, Level: 1, Cost: 160}, AcquirableSkill{ID: skillHeal, Level: 2, Cost: 160}, AcquirableSkill{ID: skillMight, Level: 1, Cost: 470}
 	anti := AcquirableSkill{ID: 146, Level: 1, Cost: 240} // offered, not wanted
 	runTrainerSteps(t, b, []trainerStep{
-		{name: "select", wantRule: "train", wantKind: actSelect, wantPayload: botwire.EncodeAction(trainerObj, Point{})},
-		{name: "selection not confirmed yet clicks again", at: time.Second, wantRule: "train", wantKind: actSelect},
-		{name: "talk", at: 2 * time.Second, events: []Event{MyTargetSelected{ObjectID: trainerObj}}, wantRule: "train", wantKind: actTalk, wantPayload: botwire.EncodeAction(trainerObj, Point{})},
+		{name: "select", wantRule: "train", wantKind: ActSelect, wantPayload: botwire.EncodeAction(trainerObj, Point{})},
+		{name: "selection not confirmed yet clicks again", at: time.Second, wantRule: "train", wantKind: ActSelect},
+		{name: "talk", at: 2 * time.Second, events: []Event{MyTargetSelected{ObjectID: trainerObj}}, wantRule: "train", wantKind: ActTalk, wantPayload: botwire.EncodeAction(trainerObj, Point{})},
 		{name: "wait for the page", at: 10 * time.Second, wantRule: "train"},
 		{name: "a page of another NPC changes nothing", at: 11 * time.Second, events: []Event{NpcHtmlMessage{ObjectID: npcID, HTML: trainerPage(npcID)}}, wantRule: "train"},
-		{name: "skill list link", at: 12 * time.Second, events: []Event{page}, wantRule: "train", wantKind: actBypass, wantPayload: botwire.EncodeRequestBypassToServer(skillListBypass(trainerObj))},
+		{name: "skill list link", at: 12 * time.Second, events: []Event{page}, wantRule: "train", wantKind: ActBypass, wantPayload: botwire.EncodeRequestBypassToServer(skillListBypass(trainerObj))},
 		{name: "wait for the list", at: 13 * time.Second, wantRule: "train"},
-		{name: "ask the cost of the first wanted skill", at: 14 * time.Second, events: []Event{AcquireSkillList{Skills: []AcquirableSkill{anti, might, heal1}}}, wantRule: "train", wantKind: actSkillInfo, wantPayload: infoReq(skillHeal, 1)},
+		{name: "ask the cost of the first wanted skill", at: 14 * time.Second, events: []Event{AcquireSkillList{Skills: []AcquirableSkill{anti, might, heal1}}}, wantRule: "train", wantKind: ActSkillInfo, wantPayload: infoReq(skillHeal, 1)},
 		{name: "wait for the cost", at: 15 * time.Second, wantRule: "train"},
 		{name: "an answer for another skill changes nothing", at: 15 * time.Second, events: []Event{AcquireSkillInfo{ID: skillMight, Level: 1, Cost: 470}}, wantRule: "train"},
-		{name: "learn", at: 16 * time.Second, events: []Event{AcquireSkillInfo{ID: skillHeal, Level: 1, Cost: 160}}, wantRule: "train", wantKind: actLearnSkill, wantPayload: learnReq(skillHeal, 1)},
+		{name: "learn", at: 16 * time.Second, events: []Event{AcquireSkillInfo{ID: skillHeal, Level: 1, Cost: 160}}, wantRule: "train", wantKind: ActLearnSkill, wantPayload: learnReq(skillHeal, 1)},
 		{name: "wait for the learn", at: 17 * time.Second, wantRule: "train"},
 		{
 			name: "the next level costs more than the SP left", at: 18 * time.Second,
@@ -180,11 +180,11 @@ func TestBrainTrainerVisit(t *testing.T) {
 			events: []Event{SkillList{Skills: []KnownSkill{{ID: skillHeal, Level: 1}}}, AcquireSkillList{Skills: []AcquirableSkill{anti, might, heal2}}},
 		},
 		{name: "not due below the cheapest cost", at: 30 * time.Second, setup: func(b *Brain) { b.world.Self.SP = 159 }},
-		{name: "due again at the SP of the cheapest cost", at: 31 * time.Second, setup: func(b *Brain) { b.world.Self.SP = 160 }, wantRule: "train", wantKind: actTalk},
-		{name: "page", at: 32 * time.Second, events: []Event{page}, wantRule: "train", wantKind: actBypass},
+		{name: "due again at the SP of the cheapest cost", at: 31 * time.Second, setup: func(b *Brain) { b.world.Self.SP = 160 }, wantRule: "train", wantKind: ActTalk},
+		{name: "page", at: 32 * time.Second, events: []Event{page}, wantRule: "train", wantKind: ActBypass},
 		{name: "learn window closes", at: 33 * time.Second, events: []Event{AcquireSkillDone{}}},
 		{name: "not due at the same level", at: 40 * time.Second},
-		{name: "due after a level-up", at: 50 * time.Second, setup: func(b *Brain) { b.world.Self.Level = 16 }, wantRule: "train", wantKind: actTalk},
+		{name: "due after a level-up", at: 50 * time.Second, setup: func(b *Brain) { b.world.Self.Level = 16 }, wantRule: "train", wantKind: ActTalk},
 	})
 	if b.train.npc != trainerObj || b.train.doneLevel != 15 {
 		t.Errorf("visit = %+v, want one running after level 15's", b.train)
@@ -198,17 +198,17 @@ func TestBrainTrainerSkips(t *testing.T) {
 	b.world.Target = trainerObj
 	heal, might, shield := AcquirableSkill{ID: skillHeal, Level: 1, Cost: 160}, AcquirableSkill{ID: skillMight, Level: 1, Cost: 470}, AcquirableSkill{ID: skillShield, Level: 1, Cost: 470}
 	runTrainerSteps(t, b, []trainerStep{
-		{name: "talk", wantRule: "train", wantKind: actTalk},
-		{name: "page", at: time.Second, events: []Event{NpcHtmlMessage{ObjectID: trainerObj, HTML: trainerPage(trainerObj)}}, wantRule: "train", wantKind: actBypass},
-		{name: "Heal first", at: 2 * time.Second, events: []Event{AcquireSkillList{Skills: []AcquirableSkill{shield, might, heal}}}, wantRule: "train", wantKind: actSkillInfo, wantPayload: infoReq(skillHeal, 1)},
-		{name: "corrected cost past the SP skips Heal", at: 3 * time.Second, events: []Event{AcquireSkillInfo{ID: skillHeal, Level: 1, Cost: 600}}, wantRule: "train", wantKind: actSkillInfo, wantPayload: infoReq(skillMight, 1)},
-		{name: "Might", at: 4 * time.Second, events: []Event{AcquireSkillInfo{ID: skillMight, Level: 1, Cost: 470}}, wantRule: "train", wantKind: actLearnSkill, wantPayload: learnReq(skillMight, 1)},
+		{name: "talk", wantRule: "train", wantKind: ActTalk},
+		{name: "page", at: time.Second, events: []Event{NpcHtmlMessage{ObjectID: trainerObj, HTML: trainerPage(trainerObj)}}, wantRule: "train", wantKind: ActBypass},
+		{name: "Heal first", at: 2 * time.Second, events: []Event{AcquireSkillList{Skills: []AcquirableSkill{shield, might, heal}}}, wantRule: "train", wantKind: ActSkillInfo, wantPayload: infoReq(skillHeal, 1)},
+		{name: "corrected cost past the SP skips Heal", at: 3 * time.Second, events: []Event{AcquireSkillInfo{ID: skillHeal, Level: 1, Cost: 600}}, wantRule: "train", wantKind: ActSkillInfo, wantPayload: infoReq(skillMight, 1)},
+		{name: "Might", at: 4 * time.Second, events: []Event{AcquireSkillInfo{ID: skillMight, Level: 1, Cost: 470}}, wantRule: "train", wantKind: ActLearnSkill, wantPayload: learnReq(skillMight, 1)},
 		{
 			name: "a refused learn skips Might", at: 5 * time.Second,
 			events:   []Event{AcquireSkillList{Skills: []AcquirableSkill{shield, might, heal}}},
-			wantRule: "train", wantKind: actSkillInfo, wantPayload: infoReq(skillShield, 1),
+			wantRule: "train", wantKind: ActSkillInfo, wantPayload: infoReq(skillShield, 1),
 		},
-		{name: "Shield", at: 6 * time.Second, events: []Event{AcquireSkillInfo{ID: skillShield, Level: 1, Cost: 470}}, wantRule: "train", wantKind: actLearnSkill},
+		{name: "Shield", at: 6 * time.Second, events: []Event{AcquireSkillInfo{ID: skillShield, Level: 1, Cost: 470}}, wantRule: "train", wantKind: ActLearnSkill},
 		{
 			name: "learned; nothing else affordable ends the visit", at: 7 * time.Second,
 			setup:  func(b *Brain) { b.world.Self.SP = 30 },
@@ -227,21 +227,21 @@ func TestBrainTrainerRetries(t *testing.T) {
 		b := newTrainerBrain(t, 500)
 		b.world.Target = trainerObj
 		runTrainerSteps(t, b, []trainerStep{
-			{name: "talk", wantRule: "train", wantKind: actTalk},
-			{name: "page", at: time.Second, events: []Event{NpcHtmlMessage{ObjectID: trainerObj, HTML: trainerPage(trainerObj)}}, wantRule: "train", wantKind: actBypass},
+			{name: "talk", wantRule: "train", wantKind: ActTalk},
+			{name: "page", at: time.Second, events: []Event{NpcHtmlMessage{ObjectID: trainerObj, HTML: trainerPage(trainerObj)}}, wantRule: "train", wantKind: ActBypass},
 			{name: "still waiting", at: time.Second + trainerReplyTimeout - time.Millisecond, wantRule: "train"},
-			{name: "talk again", at: time.Second + trainerReplyTimeout, wantRule: "train", wantKind: actTalk},
+			{name: "talk again", at: time.Second + trainerReplyTimeout, wantRule: "train", wantKind: ActTalk},
 		})
 	})
 	t.Run("a page replaced before the link talks again", func(t *testing.T) {
 		b := newTrainerBrain(t, 500)
 		b.world.Target = trainerObj
 		runTrainerSteps(t, b, []trainerStep{
-			{name: "talk", wantRule: "train", wantKind: actTalk},
+			{name: "talk", wantRule: "train", wantKind: ActTalk},
 			{
 				name: "another page replaces the trainer's", at: time.Second,
 				events:   []Event{NpcHtmlMessage{ObjectID: trainerObj, HTML: trainerPage(trainerObj)}, NpcHtmlMessage{ObjectID: npcID, HTML: trainerPage(npcID)}},
-				wantRule: "train", wantKind: actTalk,
+				wantRule: "train", wantKind: ActTalk,
 			},
 		})
 	})
@@ -251,7 +251,7 @@ func TestBrainTrainerRetries(t *testing.T) {
 		b := newTrainerBrain(t, 500)
 		b.world.Target = trainerObj
 		runTrainerSteps(t, b, []trainerStep{
-			{name: "talk", wantRule: "train", wantKind: actTalk},
+			{name: "talk", wantRule: "train", wantKind: ActTalk},
 			{name: "no link", at: time.Second, events: []Event{NpcHtmlMessage{ObjectID: trainerObj, HTML: "<html><body>I cannot teach you.</body></html>"}}},
 			{name: "still shunned", at: trainerErrandFor - time.Millisecond},
 			{name: "given up", at: trainerErrandFor, setup: func(b *Brain) {
@@ -271,7 +271,7 @@ func TestBrainTrainerRetries(t *testing.T) {
 		b.world.Target = trainerObj
 		var steps []trainerStep
 		for i := range visitClicks {
-			steps = append(steps, trainerStep{name: "talk", at: time.Duration(i) * trainerTalkTimeout, wantRule: "train", wantKind: actTalk})
+			steps = append(steps, trainerStep{name: "talk", at: time.Duration(i) * trainerTalkTimeout, wantRule: "train", wantKind: ActTalk})
 		}
 		steps = append(steps, trainerStep{name: "give up", at: visitClicks * trainerTalkTimeout})
 		runTrainerSteps(t, b, steps)
@@ -282,7 +282,7 @@ func TestBrainTrainerRetries(t *testing.T) {
 	t.Run("trainer out of sight ends the visit", func(t *testing.T) {
 		b := newTrainerBrain(t, 500)
 		runTrainerSteps(t, b, []trainerStep{
-			{name: "select", wantRule: "train", wantKind: actSelect},
+			{name: "select", wantRule: "train", wantKind: ActSelect},
 			{name: "gone", at: time.Second, events: []Event{DeleteObject{ObjectID: trainerObj}}},
 		})
 		if b.train.npc != 0 || b.train.doneLevel != 0 {
@@ -297,26 +297,26 @@ func TestRuleTrainStarts(t *testing.T) {
 		name     string
 		setup    func(b *Brain)
 		wantRule string
-		wantKind actionKind
+		wantKind ActionKind
 	}{
-		{"trainer of the class in sight", nil, "train", actSelect},
-		{"a fighter wants no skill", func(b *Brain) { b.world.Self.ClassID = 0 }, "", actHold},
-		{"no trainer of the class in sight", func(b *Brain) { b.world.Self.ClassID = classDarkMystic }, "", actHold},
-		{"persona with no skills for the class", func(b *Brain) { b.persona.LearnSkills = map[int32][]int32{} }, "", actHold},
-		{"dead trainer", func(b *Brain) { b.world.Objects[trainerObj].Dead = true }, "", actHold},
-		{"sitting stands up first", func(b *Brain) { b.world.Self.Sitting, b.world.Target = true, trainerObj }, "train", actSitStand},
-		{"combat goes first", func(b *Brain) { b.world.Self.InCombat = true }, "attacked", actHold},
-		{"resting goes first", func(b *Brain) { b.world.Self.HP = 10 }, "rest", actSitStand},
-		{"done at this level", func(b *Brain) { b.train.doneLevel = 15 }, "", actHold},
-		{"done at this level, SP short of the cheapest skill", func(b *Brain) { b.train.doneLevel, b.train.needSP = 15, 501 }, "", actHold},
-		{"done at a lower level", func(b *Brain) { b.train.doneLevel = 14 }, "train", actSelect},
+		{"trainer of the class in sight", nil, "train", ActSelect},
+		{"a fighter wants no skill", func(b *Brain) { b.world.Self.ClassID = 0 }, "", ActHold},
+		{"no trainer of the class in sight", func(b *Brain) { b.world.Self.ClassID = classDarkMystic }, "", ActHold},
+		{"persona with no skills for the class", func(b *Brain) { b.persona.LearnSkills = map[int32][]int32{} }, "", ActHold},
+		{"dead trainer", func(b *Brain) { b.world.Objects[trainerObj].Dead = true }, "", ActHold},
+		{"sitting stands up first", func(b *Brain) { b.world.Self.Sitting, b.world.Target = true, trainerObj }, "train", ActSitStand},
+		{"combat goes first", func(b *Brain) { b.world.Self.InCombat = true }, "attacked", ActHold},
+		{"resting goes first", func(b *Brain) { b.world.Self.HP = 10 }, "rest", ActSitStand},
+		{"done at this level", func(b *Brain) { b.train.doneLevel = 15 }, "", ActHold},
+		{"done at this level, SP short of the cheapest skill", func(b *Brain) { b.train.doneLevel, b.train.needSP = 15, 501 }, "", ActHold},
+		{"done at a lower level", func(b *Brain) { b.train.doneLevel = 14 }, "train", ActSelect},
 		{
 			"nearest trainer first",
 			func(b *Brain) {
 				b.world.Apply(NPCInfo{ObjectID: trainerObj + 1, NPCID: 30030, Pos: Point{X: 100}}, t0)
 				b.world.Target = trainerObj + 1
 			},
-			"train", actTalk,
+			"train", ActTalk,
 		},
 	}
 	for _, tt := range tests {
@@ -348,7 +348,7 @@ func TestDefaultPersonaSkills(t *testing.T) {
 	}
 	kit := func(c int32) ClassKit { return compileFor(p, c, 1).Kit }
 	for _, c := range []int32{classHumanMystic, classElvenMystic, classDarkMystic} {
-		if got := kit(c).Skills; !slices.Equal(got[:5], []int32{skillHeal, skillBattleHeal, skillGroupHeal, skillMight, skillShield}) || !slices.Contains(got, skillWindStrike) {
+		if got := kit(c).Skills; !slices.Equal(got[:5], []int32{skillHeal, skillBattleHeal, SkillGroupHeal, skillMight, skillShield}) || !slices.Contains(got, skillWindStrike) {
 			t.Errorf("class %d skills = %v", c, got)
 		}
 	}

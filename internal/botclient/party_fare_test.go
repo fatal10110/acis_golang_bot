@@ -42,17 +42,17 @@ func TestPartyFareLeaderGives(t *testing.T) {
 	runTrainerSteps(t, b, []trainerStep{
 		{name: "the call holds the trip", at: 2 * time.Second, wantRule: "travel"},
 		{
-			name: "the leader takes the debt: trade request", at: 3 * time.Second, wantRule: "fare", wantKind: actTradeRequest,
+			name: "the leader takes the debt: trade request", at: 3 * time.Second, wantRule: "fare", wantKind: ActTradeRequest,
 			wantPayload: botwire.EncodeTradeRequest(abelID),
 		},
 		{name: "waits for the answer", at: 4 * time.Second, wantRule: "fare"},
 		{
 			name: "adds the fare", at: 5 * time.Second, events: []Event{TradeStart{PartnerID: abelID, Items: []TradeItem{adenaRow}}},
-			wantRule: "prompt", wantKind: actTradeAdd, wantPayload: botwire.EncodeAddTradeItem(1, 800),
+			wantRule: "prompt", wantKind: ActTradeAdd, wantPayload: botwire.EncodeAddTradeItem(1, 800),
 		},
 		{
 			name: "confirms its row", at: 6 * time.Second, events: []Event{TradeOwnAdd{Item: TradeItem{ObjectID: 1, TemplateID: adenaID, Count: 800}}},
-			wantRule: "prompt", wantKind: actTradeConfirm, wantPayload: botwire.EncodeTradeDone(true),
+			wantRule: "prompt", wantKind: ActTradeConfirm, wantPayload: botwire.EncodeTradeDone(true),
 		},
 	})
 	handleAt(t, b, at(7*time.Second), TradePressOwnOk{}, TradePressOtherOk{}, SendTradeDone{Success: true})
@@ -61,7 +61,7 @@ func TestPartyFareLeaderGives(t *testing.T) {
 	}
 	// Abel's brain publishes its purse (purseTick).
 	b.cfg.PartyClaims.setPurse("Abel", 1000)
-	runTrainerSteps(t, b, []trainerStep{{name: "fee held: to the gatekeeper", at: 8 * time.Second, wantRule: "travel", wantKind: actMove}})
+	runTrainerSteps(t, b, []trainerStep{{name: "fee held: to the gatekeeper", at: 8 * time.Second, wantRule: "travel", wantKind: ActMove}})
 	if _, ok := b.cfg.PartyClaims.fare("Abel"); ok || !b.trip.fareAt.IsZero() {
 		t.Fatalf("debt kept or call open %v: want them gone", b.trip.fareAt)
 	}
@@ -94,7 +94,7 @@ func TestPartyFareFallback(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			b := fareLeader(t, tt.adena, tt.purse)
 			b.decide(at(2 * time.Second))
-			if a, ok := b.ruleFare(at(3 * time.Second)); ok && a.kind == actTradeRequest {
+			if a, ok := b.ruleFare(at(3 * time.Second)); ok && a.kind == ActTradeRequest {
 				if sent, err := b.send(a, at(3*time.Second)); err != nil || !sent {
 					t.Fatalf("send = %v, %v", sent, err)
 				}
@@ -136,10 +136,10 @@ func TestPartyFareReceiver(t *testing.T) {
 		giver   int32
 		offer   TradeItem
 		accepts bool
-		want    actionKind
+		want    ActionKind
 	}{
-		{name: "its giver's adena", giver: slotLeaderID, offer: adena, accepts: true, want: actTradeConfirm},
-		{name: "its giver's other item", giver: slotLeaderID, offer: TradeItem{ObjectID: 10, TemplateID: 1060, Count: 1}, accepts: true, want: actTradeCancel},
+		{name: "its giver's adena", giver: slotLeaderID, offer: adena, accepts: true, want: ActTradeConfirm},
+		{name: "its giver's other item", giver: slotLeaderID, offer: TradeItem{ObjectID: 10, TemplateID: 1060, Count: 1}, accepts: true, want: ActTradeCancel},
 		{name: "no debt from that player", giver: slotMateID},
 	}
 	for _, tt := range tests {
@@ -162,7 +162,7 @@ func TestPartyFareReceiver(t *testing.T) {
 			}
 			b.tradeSent(a, at(time.Second))
 			handleAt(t, b, at(2*time.Second), TradeStart{PartnerID: slotLeaderID})
-			if a, ok := b.ruleTrade(at(2 * time.Second)); !ok || a.kind != actHold {
+			if a, ok := b.ruleTrade(at(2 * time.Second)); !ok || a.kind != ActHold {
 				t.Fatalf("before the giver's add: %+v %v, want a hold", a, ok)
 			}
 			handleAt(t, b, at(3*time.Second), TradeOtherAdd{Item: tt.offer}, TradePressOtherOk{})
@@ -195,7 +195,7 @@ func TestPartyFareFarWalk(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			b := newSpotBrain(t, 5, tt.spots...)
-			b.world.Self.move = stopAt(farFrom)
+			b.world.Self.move = StopAt(farFrom)
 			nearPolicy(b)
 			b.persona.Spots.FarWalk = 10000
 			if tt.party {

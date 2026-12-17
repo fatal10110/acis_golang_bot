@@ -26,7 +26,7 @@ import (
 const (
 	// guardFrame is the least time between two frames, 80 % of the pacer's
 	// (time.Second / frameRate); the bucket refills one frame in it.
-	guardFrame = time.Second / frameRate * 4 / 5
+	guardFrame = time.Second / FrameRate * 4 / 5
 	// guardBucket holds frameBurst+2 frames.
 	guardBucket = (frameBurst + 2) * guardFrame
 )
@@ -40,11 +40,11 @@ func guardGap(g gate) time.Duration { return gateGaps[g] * 4 / 5 }
 // the two in step.
 var opcodeGates = map[byte]gate{
 	opcode.GameClientRequestSocialAction:       gateEmote,
-	opcode.GameClientSay2:                      gateChat,
+	opcode.GameClientSay2:                      GateChat,
 	opcode.GameClientRequestBypassToServer:     gateBypass,
 	opcode.GameClientRequestSiegeAttackerList:  gateBypass,
 	opcode.GameClientRequestSiegeDefenderList:  gateBypass,
-	opcode.GameClientRequestDropItem:           gateDrop,
+	opcode.GameClientRequestDropItem:           GateDrop,
 	opcode.GameClientRequestRecipeItemMakeSelf: gateCraft,
 	opcode.GameClientRequestCrystallizeItem:    gateCraft,
 	opcode.GameClientRequestRecipeShopMakeItem: gateCraft,
@@ -53,8 +53,8 @@ var opcodeGates = map[byte]gate{
 
 // gateLimits names the metric of each gate's breach.
 var gateLimits = [gateCount]botmetrics.SendLimit{
-	gateEmote: botmetrics.SendEmote, gateChat: botmetrics.SendChat, gateBypass: botmetrics.SendBypass,
-	gateDrop: botmetrics.SendDrop, gateCraft: botmetrics.SendCraft, gateMultiSell: botmetrics.SendMultiSell,
+	gateEmote: botmetrics.SendEmote, GateChat: botmetrics.SendChat, gateBypass: botmetrics.SendBypass,
+	GateDrop: botmetrics.SendDrop, gateCraft: botmetrics.SendCraft, gateMultiSell: botmetrics.SendMultiSell,
 }
 
 // sendGuard is the guard. It is owned by the brain goroutine, the

@@ -42,26 +42,26 @@ var supportMagic = botwire.EncodeRequestBypassToServer(supportMagicBypass)
 func TestBrainNewbieBuffs(t *testing.T) {
 	b := newNewbieBrain(t, 8)
 	runTrainerSteps(t, b, []trainerStep{
-		{name: "a segment toward the guide's spawn", at: time.Second, wantRule: "newbie", wantKind: actMove},
+		{name: "a segment toward the guide's spawn", at: time.Second, wantRule: "newbie", wantKind: ActMove},
 		{name: "walking", at: 2 * time.Second, setup: func(b *Brain) {
 			b.world.Self.move = motion{from: Point{}, to: Point{X: 3000}, start: at(time.Second), speed: 100}
 		}, wantRule: "newbie"},
 		{
 			name: "guide in sight far off: a walk to a stand point by it", at: 40 * time.Second,
-			setup:    func(b *Brain) { b.world.Self.move = stopAt(Point{X: 4000}) },
+			setup:    func(b *Brain) { b.world.Self.move = StopAt(Point{X: 4000}) },
 			events:   []Event{NPCInfo{ObjectID: guideObj, NPCID: 30598, Pos: Point{X: 5000}}},
-			wantRule: "newbie", wantKind: actMove, wantTo: Point{X: 5000}, wantWithin: visitTalkRange,
+			wantRule: "newbie", wantKind: ActMove, wantTo: Point{X: 5000}, wantWithin: visitTalkRange,
 		},
 		{
 			name: "close: select", at: 41 * time.Second,
-			setup:    func(b *Brain) { b.world.Self.move = stopAt(Point{X: 4800}) },
-			wantRule: "newbie", wantKind: actSelect,
+			setup:    func(b *Brain) { b.world.Self.move = StopAt(Point{X: 4800}) },
+			wantRule: "newbie", wantKind: ActSelect,
 		},
-		{name: "talk", at: 42 * time.Second, events: []Event{MyTargetSelected{ObjectID: guideObj}}, wantRule: "newbie", wantKind: actTalk},
+		{name: "talk", at: 42 * time.Second, events: []Event{MyTargetSelected{ObjectID: guideObj}}, wantRule: "newbie", wantKind: ActTalk},
 		{name: "a page of another NPC changes nothing", at: 43 * time.Second, events: []Event{NpcHtmlMessage{ObjectID: npcID, HTML: guidePage}}, wantRule: "newbie"},
-		{name: "buff link", at: 44 * time.Second, events: []Event{NpcHtmlMessage{ObjectID: guideObj, HTML: guidePage}}, wantRule: "newbie", wantKind: actBypass, wantPayload: supportMagic},
+		{name: "buff link", at: 44 * time.Second, events: []Event{NpcHtmlMessage{ObjectID: guideObj, HTML: guidePage}}, wantRule: "newbie", wantKind: ActBypass, wantPayload: supportMagic},
 		{name: "not due again at the same level", at: 45 * time.Second},
-		{name: "due after a level-up", at: 50 * time.Second, setup: func(b *Brain) { b.world.Self.Level = 9 }, wantRule: "newbie", wantKind: actTalk},
+		{name: "due after a level-up", at: 50 * time.Second, setup: func(b *Brain) { b.world.Self.Level = 9 }, wantRule: "newbie", wantKind: ActTalk},
 	})
 	if b.newbie.doneLevel != 8 {
 		t.Fatalf("doneLevel = %d, want 8", b.newbie.doneLevel)
@@ -74,11 +74,11 @@ func TestNewbieDue(t *testing.T) {
 		name     string
 		level    int32
 		setup    func(b *Brain)
-		wantKind actionKind // actHold: no visit
+		wantKind ActionKind // actHold: no visit
 	}{
 		{name: "below the window", level: 7, setup: guideInSight},
-		{name: "first level of the window", level: 8, setup: guideInSight, wantKind: actTalk},
-		{name: "last level of the window", level: 24, setup: guideInSight, wantKind: actTalk},
+		{name: "first level of the window", level: 8, setup: guideInSight, wantKind: ActTalk},
+		{name: "last level of the window", level: 24, setup: guideInSight, wantKind: ActTalk},
 		{name: "above the window", level: 25, setup: guideInSight},
 		{name: "asked at this level", level: 10, setup: func(b *Brain) { guideInSight(b); b.newbie.doneLevel = 10 }},
 		{name: "persona never asks", level: 10, setup: func(b *Brain) { guideInSight(b); b.persona.Newbie.MaxLevel = 0 }},
@@ -87,8 +87,8 @@ func TestNewbieDue(t *testing.T) {
 			b.newbie.shunned = map[int32]time.Time{30598: at(time.Hour)}
 			b.cfg.Travel = nil
 		}},
-		{name: "a guide in sight beyond reach", level: 10, setup: func(b *Brain) { guideInSight(b); b.persona.Newbie.Reach = 0 }, wantKind: actTalk},
-		{name: "spawn in reach", level: 10, wantKind: actMove},
+		{name: "a guide in sight beyond reach", level: 10, setup: func(b *Brain) { guideInSight(b); b.persona.Newbie.Reach = 0 }, wantKind: ActTalk},
+		{name: "spawn in reach", level: 10, wantKind: ActMove},
 		{name: "spawn beyond reach", level: 10, setup: func(b *Brain) { b.persona.Newbie.Reach = 4999 }},
 		{name: "no travel map", level: 10, setup: func(b *Brain) { b.cfg.Travel = nil }},
 		{name: "in combat", level: 10, setup: func(b *Brain) { guideInSight(b); b.world.Self.InCombat = true }},
@@ -104,7 +104,7 @@ func TestNewbieDue(t *testing.T) {
 				tt.setup(b)
 			}
 			rule, a := b.decide(at(time.Second))
-			if a.kind != tt.wantKind || (tt.wantKind != actHold && rule != "newbie") {
+			if a.kind != tt.wantKind || (tt.wantKind != ActHold && rule != "newbie") {
 				t.Fatalf("decide = %q %d, want %d", rule, a.kind, tt.wantKind)
 			}
 		})
@@ -120,14 +120,14 @@ func TestNewbieGivesUp(t *testing.T) {
 		{
 			name: "page without the buff link",
 			steps: []trainerStep{
-				{name: "talk", at: time.Second, setup: guideInSight, wantRule: "newbie", wantKind: actTalk},
+				{name: "talk", at: time.Second, setup: guideInSight, wantRule: "newbie", wantKind: ActTalk},
 				{name: "no link", at: 2 * time.Second, events: []Event{NpcHtmlMessage{ObjectID: guideObj, HTML: gkPage(guideObj)}}},
 			},
 		},
 		{
 			name: "guide not at its spawn",
 			steps: []trainerStep{
-				{name: "nobody there", at: time.Second, setup: func(b *Brain) { b.world.Self.move = stopAt(Point{X: 4800}) }},
+				{name: "nobody there", at: time.Second, setup: func(b *Brain) { b.world.Self.move = StopAt(Point{X: 4800}) }},
 			},
 		},
 	}

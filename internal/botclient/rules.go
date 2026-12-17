@@ -326,7 +326,7 @@ type Hold struct {
 // feature it does not configure (town hops, Seven Signs, the valuables, the
 // crafting ones) is in the set and idle.
 func DefaultPersona() Persona {
-	return composePersona(defaultParts...)
+	return ComposePersona(DefaultParts...)
 }
 
 // turnStep is the length of the short step that turns the character.
@@ -334,7 +334,7 @@ const turnStep = 40
 
 // Action is one packet the brain may send. The zero Action sends nothing.
 type Action struct {
-	kind    actionKind
+	kind    ActionKind
 	payload []byte
 	// object is the object an attack, a selection or a cast acts on, or
 	// the item a gear UseItem puts on or takes off.
@@ -360,113 +360,113 @@ type Action struct {
 	learn bool
 }
 
-type actionKind uint8
+type ActionKind uint8
 
 const (
-	actHold actionKind = iota
-	actMove
-	actAttack
-	actSitStand
-	actEmote
-	actSay
-	actKeepalive
-	actLogout
-	actAppear
-	actRestart
-	actSelect
-	actCast
-	actAnswerParty
-	actAnswerClan
-	actLeaveParty
-	actUseItem
-	actAutoShot
-	actAutoShotOff
-	actTalk
-	actBypass
-	actSkillInfo
-	actLearnSkill
-	actWalkRun
-	actBuyItem
-	actSellItem
-	actAnswerTrade
-	actTradeAdd
-	actTradeConfirm
-	actTradeCancel
-	// actTradeRequest asks a whisperer of a valuables round for a trade
+	ActHold ActionKind = iota
+	ActMove
+	ActAttack
+	ActSitStand
+	ActEmote
+	ActSay
+	ActKeepalive
+	ActLogout
+	ActAppear
+	ActRestart
+	ActSelect
+	ActCast
+	ActAnswerParty
+	ActAnswerClan
+	ActLeaveParty
+	ActUseItem
+	ActAutoShot
+	ActAutoShotOff
+	ActTalk
+	ActBypass
+	ActSkillInfo
+	ActLearnSkill
+	ActWalkRun
+	ActBuyItem
+	ActSellItem
+	ActAnswerTrade
+	ActTradeAdd
+	ActTradeConfirm
+	ActTradeCancel
+	// ActTradeRequest asks a whisperer of a valuables round for a trade
 	// (valuables_trade.go).
-	actTradeRequest
-	actTell
-	actPickup
-	actDrop
-	actDlgAnswer
-	actUserCommand
-	actStoreManage
-	actStoreTitle
-	actStoreList
-	actStoreQuit
-	actChatReply
-	actWarehouseDeposit
-	actWarehouseWithdraw
-	actRecipeBook
-	actCraft
-	// actCrystallize breaks an item into crystals (crystallize.go).
-	actCrystallize
-	actStoreBuy
-	// actStoreSell sells junk to a buy store (market_sell.go).
-	actStoreSell
-	// actOrder orders a craft at a workshop (RequestRecipeShopMakeItem),
+	ActTradeRequest
+	ActTell
+	ActPickup
+	ActDrop
+	ActDlgAnswer
+	ActUserCommand
+	ActStoreManage
+	ActStoreTitle
+	ActStoreList
+	ActStoreQuit
+	ActChatReply
+	ActWarehouseDeposit
+	ActWarehouseWithdraw
+	ActRecipeBook
+	ActCraft
+	// ActCrystallize breaks an item into crystals (crystallize.go).
+	ActCrystallize
+	ActStoreBuy
+	// ActStoreSell sells junk to a buy store (market_sell.go).
+	ActStoreSell
+	// ActOrder orders a craft at a workshop (RequestRecipeShopMakeItem),
 	// actMakeInfo asks a workshop's crafter's MP
 	// (RequestRecipeShopMakeInfo) (market_order.go).
-	actOrder
-	actMakeInfo
-	// actAnswer is a craft order's answer (a whisper or a clan chat line),
+	ActOrder
+	ActMakeInfo
+	// ActAnswer is a craft order's answer (a whisper or a clan chat line),
 	// actAnnounce a finished GM order's clan chat line (craftorder.go).
-	actAnswer
-	actAnnounce
-	// actHennaEquip draws a dye symbol, actHennaUnequip removes one
+	ActAnswer
+	ActAnnounce
+	// ActHennaEquip draws a dye symbol, actHennaUnequip removes one
 	// (dyes.go).
-	actHennaEquip
-	actHennaUnequip
-	// actEnchant enchants an item with the selected scroll (enchant.go).
-	actEnchant
-	// actItemList asks for the inventory for the panel's inspect
+	ActHennaEquip
+	ActHennaUnequip
+	// ActEnchant enchants an item with the selected scroll (enchant.go).
+	ActEnchant
+	// ActItemList asks for the inventory for the panel's inspect
 	// (inspect.go).
-	actItemList
-	// actInviteParty invites a member, actOustParty expels one and
+	ActItemList
+	// ActInviteParty invites a member, actOustParty expels one and
 	// actChangeLeader hands the party over (partylead.go).
-	actInviteParty
-	actOustParty
-	actChangeLeader
-	// actRoomList lists the party-matching rooms, actRoomJoin asks to
+	ActInviteParty
+	ActOustParty
+	ActChangeLeader
+	// ActRoomList lists the party-matching rooms, actRoomJoin asks to
 	// enter one, actRoomExit leaves the waiting list and actRoomWithdraw a
 	// room; actRoomRelist puts the bot back on the waiting list for a room
 	// invitation and actRoomAnswer answers one (partymatch.go).
-	actRoomList
-	actRoomJoin
-	actRoomExit
-	actRoomWithdraw
-	actRoomRelist
-	actRoomAnswer
-	// actTargetCancel is the Esc key the guards stop the bot's own cast
+	ActRoomList
+	ActRoomJoin
+	ActRoomExit
+	ActRoomWithdraw
+	ActRoomRelist
+	ActRoomAnswer
+	// ActTargetCancel is the Esc key the guards stop the bot's own cast
 	// with (pvp_guards.go), actDuelAnswer the answer to a duel challenge
 	// (Brain.declineDuel), actDuelStart the bot's challenge
 	// (Brain.ruleChallenge).
-	actTargetCancel
-	actDuelAnswer
-	actDuelStart
-	// actChannelAsk asks for the bot's command channel: its overview or a
+	ActTargetCancel
+	ActDuelAnswer
+	ActDuelStart
+	// ActChannelAsk asks for the bot's command channel: its overview or a
 	// party's members (channel.go).
-	actChannelAsk
-	// actSiegeList asks a castle's attacker or defender list
+	ActChannelAsk
+	// ActSiegeList asks a castle's attacker or defender list
 	// (pvp_siege.go).
-	actSiegeList
-	// actMultiSellChoose trades a row of the multisell list the server
+	ActSiegeList
+	// ActMultiSellChoose trades a row of the multisell list the server
 	// showed (sevensigns_priest.go).
-	actMultiSellChoose
-	// actServitorAttack orders the servitor onto the bot's target,
+	ActMultiSellChoose
+	// ActServitorAttack orders the servitor onto the bot's target,
 	// actServitorStop recalls it (servitor_orders.go).
-	actServitorAttack
-	actServitorStop
+	ActServitorAttack
+	ActServitorStop
 )
 
 // gate is the reuse gate the action's frame passes. Appearing,
@@ -517,21 +517,21 @@ const (
 // panel bounds the inspects (inspect.go).
 func (a Action) gate() gate {
 	switch a.kind {
-	case actEmote:
+	case ActEmote:
 		return gateEmote
-	case actSay, actTell, actChatReply, actAnswer, actAnnounce:
-		return gateChat
-	case actBypass, actSiegeList:
+	case ActSay, ActTell, ActChatReply, ActAnswer, ActAnnounce:
+		return GateChat
+	case ActBypass, ActSiegeList:
 		// RequestSiegeAttackerList and RequestSiegeDefenderList have no
 		// flood protector (network/client_dispatch.go registers them
 		// whenLive): the siege errand keeps the bypass gate, at most
 		// siegeCastles a siege state change.
 		return gateBypass
-	case actDrop:
-		return gateDrop
-	case actMultiSellChoose:
+	case ActDrop:
+		return GateDrop
+	case ActMultiSellChoose:
 		return gateMultiSell
-	case actCraft, actCrystallize, actOrder:
+	case ActCraft, ActCrystallize, ActOrder:
 		// RequestCrystallizeItem has no server gate (network/client_dispatch.go
 		// registers it whenLive, no flood protector): the crafter sends one
 		// per answer or crystallizeTimeout, and it keeps the craft gate.
@@ -543,25 +543,25 @@ func (a Action) gate() gate {
 }
 
 func moveAction(to, from Point) Action {
-	return Action{kind: actMove, payload: botwire.EncodeMoveBackwardToLocation(to, from)}
+	return Action{kind: ActMove, payload: botwire.EncodeMoveBackwardToLocation(to, from)}
 }
 
 // attackAction clicks the selected object id, which attacks it.
 func attackAction(id int32, from Point) Action {
-	return Action{kind: actAttack, payload: botwire.EncodeAction(id, from), object: id}
+	return Action{kind: ActAttack, payload: botwire.EncodeAction(id, from), object: id}
 }
 
 func sitStandAction() Action {
-	return Action{kind: actSitStand, payload: botwire.EncodeRequestActionUse(actionSitStand)}
+	return Action{kind: ActSitStand, payload: botwire.EncodeRequestActionUse(ActionSitStand)}
 }
 
 func emoteAction(id int32) Action {
-	return Action{kind: actEmote, payload: botwire.EncodeRequestSocialAction(id)}
+	return Action{kind: ActEmote, payload: botwire.EncodeRequestSocialAction(id)}
 }
 
 // sayAction says text on the all channel.
 func sayAction(text string) Action {
-	return Action{kind: actSay, payload: botwire.EncodeSay2(text, chatAll)}
+	return Action{kind: ActSay, payload: botwire.EncodeSay2(text, ChatAll)}
 }
 
 // restartToVillage is the death policy that restarts in the nearest town
@@ -570,7 +570,7 @@ func restartToVillage(w *World, _ time.Time) Action {
 	if !w.Prompts.Restart.Points.Village {
 		return Action{}
 	}
-	return Action{kind: actRestart, payload: botwire.EncodeRequestRestartPoint(restartVillage)}
+	return Action{kind: ActRestart, payload: botwire.EncodeRequestRestartPoint(RestartVillage)}
 }
 
 // rule is one row of the decision table. run reports whether the rule
@@ -858,7 +858,7 @@ func (b *Brain) ruleDead(now time.Time) (Action, bool) {
 		return Action{}, true
 	}
 	a := b.persona.Death(b.world, now)
-	if a.kind == actRestart && !b.restartedAt.IsZero() && now.Sub(b.restartedAt) < restartRetry {
+	if a.kind == ActRestart && !b.restartedAt.IsZero() && now.Sub(b.restartedAt) < restartRetry {
 		return Action{}, true
 	}
 	return a, true
@@ -880,17 +880,17 @@ func (b *Brain) rulePrompt(now time.Time) (Action, bool) {
 				b.log.Info("party invitation declined: a workshop joins finders keepers only", "leader", inv.Requester, "loot", inv.Loot)
 				accept = false
 			}
-			return answerPartyAction(accept), true
+			return AnswerPartyAction(accept), true
 		}
 		join := b.persona.JoinParty
-		return answerPartyAction(join != nil && b.persona.has(FeatureParty) && !b.onErrand() && !b.strandLeft(inv.Requester, now) && join(b.world, inv.Requester, now)), true
+		return AnswerPartyAction(join != nil && b.persona.has(FeatureParty) && !b.onErrand() && !b.strandLeft(inv.Requester, now) && join(b.world, inv.Requester, now)), true
 	}
 	if a, ok := b.answerRoomInvite(now); ok {
 		return a, true
 	}
 	if inv := b.world.Prompts.Clan; inv.Pending(now) {
 		join := b.persona.JoinClan
-		return answerClanAction(join != nil && inv.Requester != "" && join(b.world, inv.Requester, inv.Clan, now)), true
+		return AnswerClanAction(join != nil && inv.Requester != "" && join(b.world, inv.Requester, inv.Clan, now)), true
 	}
 	if a, ok := b.ruleTrade(now); ok {
 		return a, true
@@ -1214,7 +1214,7 @@ func (b *Brain) ruleRest(now time.Time) (Action, bool) {
 // and assist off (AssistMax 0) are no engage.
 func (b *Brain) leaderEngaged(now time.Time) bool {
 	a := b.assist
-	return a.target != 0 && now.Sub(a.seen) <= attackerWindow && b.inBotParty() &&
+	return a.target != 0 && now.Sub(a.seen) <= AttackerWindow && b.inBotParty() &&
 		b.assisted() == b.world.Party.LeaderID && b.mayFight(a.target, now)
 }
 

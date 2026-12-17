@@ -59,7 +59,7 @@ func TestFightFinisher(t *testing.T) {
 			if tt.setup != nil {
 				tt.setup(b)
 			}
-			if a := b.fight(npcID, at(time.Second)); a.kind != actCast || a.skill != tt.want || a.object != npcID {
+			if a := b.fight(npcID, at(time.Second)); a.kind != ActCast || a.skill != tt.want || a.object != npcID {
 				t.Errorf("fight = kind %d skill %d object %d, want a cast of %d on the target", a.kind, a.skill, a.object, tt.want)
 			}
 		})
@@ -97,7 +97,7 @@ func TestFightDebuffFloor(t *testing.T) {
 				// clean one (pkSteps).
 				b.world.Objects[npcID].Kind, b.world.Objects[npcID].PvPFlag = KindPlayer, 1
 			}
-			if a := b.fight(npcID, at(time.Second)); a.kind != actCast || a.skill != tt.want || a.object != npcID {
+			if a := b.fight(npcID, at(time.Second)); a.kind != ActCast || a.skill != tt.want || a.object != npcID {
 				t.Errorf("fight = kind %d skill %d object %d, want a cast of %d on the target", a.kind, a.skill, a.object, tt.want)
 			}
 		})

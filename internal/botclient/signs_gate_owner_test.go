@@ -159,7 +159,7 @@ func TestOwnerSignsGateRoutes(t *testing.T) {
 // ownerSignsTrip checks that a member standing at from plans no trip over
 // gatekeeper g: its place is not in from's SCC (navDistance), and neither is
 // any ssq_* spot within 3000 of it.
-func ownerSignsTrip(t *testing.T, n *Nav, d *datapack.Datapack, from Point, g gatekeeper) {
+func ownerSignsTrip(t *testing.T, n *Nav, d *datapack.Datapack, from Point, g Gatekeeper) {
 	t.Helper()
 	b, _, _ := newNavBrain(t, n, DefaultPersona(), from)
 	here, ok := b.locatePlace(from)

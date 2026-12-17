@@ -44,19 +44,19 @@ func TestPartyRaise(t *testing.T) {
 		leader int32
 		dead   []int32
 		setup  func(b *Brain)
-		want   actionKind // actHold: no match
+		want   ActionKind // actHold: no match
 		object int32
 		hold   bool // matched with nothing to send
 	}{
-		{name: "the leader dead: selects it", dead: []int32{pcID}, want: actSelect, object: pcID},
-		{name: "the leader dead, selected: casts", dead: []int32{pcID}, setup: target(pcID), want: actCast, object: pcID},
-		{name: "the leader first", dead: []int32{rowPC2, pcID}, setup: target(rowPC2), want: actSelect, object: pcID},
-		{name: "another member", dead: []int32{rowPC2}, setup: target(rowPC2), want: actCast, object: rowPC2},
+		{name: "the leader dead: selects it", dead: []int32{pcID}, want: ActSelect, object: pcID},
+		{name: "the leader dead, selected: casts", dead: []int32{pcID}, setup: target(pcID), want: ActCast, object: pcID},
+		{name: "the leader first", dead: []int32{rowPC2, pcID}, setup: target(rowPC2), want: ActSelect, object: pcID},
+		{name: "another member", dead: []int32{rowPC2}, setup: target(rowPC2), want: ActCast, object: rowPC2},
 		{
 			name: "a lead leader raises a member", slot: &Command{Kind: CommandLead}, leader: selfID,
-			dead: []int32{rowPC2}, setup: target(rowPC2), want: actCast, object: rowPC2,
+			dead: []int32{rowPC2}, setup: target(rowPC2), want: ActCast, object: rowPC2,
 		},
-		{name: "sitting: stands first", dead: []int32{pcID}, setup: func(b *Brain) { b.world.Self.Sitting = true }, want: actSitStand},
+		{name: "sitting: stands first", dead: []int32{pcID}, setup: func(b *Brain) { b.world.Self.Sitting = true }, want: ActSitStand},
 		{name: "none dead", setup: target(pcID)},
 		{name: "in combat", dead: []int32{pcID}, setup: func(b *Brain) { b.world.Self.InCombat = true }},
 		{name: "out of sight", dead: []int32{pcID}, setup: func(b *Brain) { delete(b.world.Objects, pcID) }},
@@ -67,13 +67,13 @@ func TestPartyRaise(t *testing.T) {
 				b.world.Objects[pcID].PvPFlag = 1
 				b.persona.PvP.SupportFlagged = true
 			},
-			want: actSelect, object: pcID,
+			want: ActSelect, object: pcID,
 		},
-		{name: "a player's party: selects its dead leader", slot: &Command{}, dead: []int32{pcID}, want: actSelect, object: pcID},
-		{name: "another leader's party", slot: &Command{Kind: CommandJoin, Arg: "someone"}, dead: []int32{pcID}, setup: target(pcID), want: actCast, object: pcID},
+		{name: "a player's party: selects its dead leader", slot: &Command{}, dead: []int32{pcID}, want: ActSelect, object: pcID},
+		{name: "another leader's party", slot: &Command{Kind: CommandJoin, Arg: "someone"}, dead: []int32{pcID}, setup: target(pcID), want: ActCast, object: pcID},
 		{
 			name: "on reuse", dead: []int32{pcID},
-			setup: func(b *Brain) { b.world.skillReady[skillResurrection] = now.Add(time.Minute) },
+			setup: func(b *Brain) { b.world.skillReady[SkillResurrection] = now.Add(time.Minute) },
 		},
 		{name: "MP under SitMP", dead: []int32{pcID}, setup: func(b *Brain) { b.world.Self.MP = 20 }},
 		{name: "a cast in flight", dead: []int32{pcID}, setup: func(b *Brain) { b.castAt = now }, hold: true},
@@ -81,7 +81,7 @@ func TestPartyRaise(t *testing.T) {
 		{name: "a level-19 Elven Mystic", class: classElvenMystic, level: 19, skills: []int32{}, dead: []int32{pcID}},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
-			class, level, skills, slot, leader := classCleric, int32(20), []int32{skillResurrection}, join, int32(pcID)
+			class, level, skills, slot, leader := classCleric, int32(20), []int32{SkillResurrection}, join, int32(pcID)
 			if tt.class != 0 {
 				class, level = tt.class, tt.level
 			}
@@ -101,12 +101,12 @@ func TestPartyRaise(t *testing.T) {
 			}
 			a, ok := b.ruleRaise(now)
 			switch {
-			case tt.want == actCast:
+			case tt.want == ActCast:
 				if !ok {
 					t.Fatal("ruleRaise: no raise")
 				}
-				wantCast(t, a, skillResurrection, tt.object)
-			case tt.want != actHold:
+				wantCast(t, a, SkillResurrection, tt.object)
+			case tt.want != ActHold:
 				if !ok || a.kind != tt.want || a.object != tt.object {
 					t.Fatalf("ruleRaise = kind %d object %#x, %v; want kind %d object %#x", a.kind, a.object, ok, tt.want, tt.object)
 				}
@@ -142,14 +142,14 @@ func TestPartyRaiseLearned(t *testing.T) {
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			b := mysticBrain(t, tt.class, tt.level, RoleSupport, "")
-			if got := slices.Contains(b.build().Kit.Skills, skillResurrection); got != tt.want {
+			if got := slices.Contains(b.build().Kit.Skills, SkillResurrection); got != tt.want {
 				t.Errorf("learns Resurrection %v, want %v", got, tt.want)
 			}
 		})
 	}
-	b := mysticBrain(t, classCleric, 20, RoleSupport, "", skillResurrection)
+	b := mysticBrain(t, classCleric, 20, RoleSupport, "", SkillResurrection)
 	raiseParty(b, Command{Kind: CommandJoin, Arg: "other"}, pcID, pcID)
-	if rule, a := b.decide(at(time.Second)); rule != "raise" || a.kind != actSelect || a.object != pcID {
+	if rule, a := b.decide(at(time.Second)); rule != "raise" || a.kind != ActSelect || a.object != pcID {
 		t.Errorf("decide = %q kind %d object %#x, want raise selecting the dead leader", rule, a.kind, a.object)
 	}
 	// Only the servitor's orders run between them (docs/servitors.md
@@ -185,7 +185,7 @@ func TestPartyRaiseShipped(t *testing.T) {
 		{"SO", classShillienOracle, 20},
 		{"EM", classElvenMystic, 0},
 	} {
-		lvl, ok := firstMinLevel(classes[tt.class], skillResurrection)
+		lvl, ok := firstMinLevel(classes[tt.class], SkillResurrection)
 		if !ok {
 			lvl = 0
 		}
@@ -193,7 +193,7 @@ func TestPartyRaiseShipped(t *testing.T) {
 			t.Errorf("%s learns Resurrection first at %d, want %d", tt.name, lvl, tt.want)
 		}
 	}
-	if sk := skills[datapack.SkillRef{ID: skillResurrection, Level: 1}]; sk.Target != "CORPSE_PLAYER" {
+	if sk := skills[datapack.SkillRef{ID: SkillResurrection, Level: 1}]; sk.Target != "CORPSE_PLAYER" {
 		t.Errorf("Resurrection targets %q, want CORPSE_PLAYER", sk.Target)
 	}
 }

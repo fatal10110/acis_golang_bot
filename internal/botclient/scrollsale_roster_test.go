@@ -12,11 +12,11 @@ import (
 // workshop withdraws it or stops (leave).
 func TestMarketRoster(t *testing.T) {
 	r := NewStoreRegistry([]Point{{}}, nil, 5, 150)
-	e := rosterEntry{town: 0, createItem: 3, book: []int32{wsSwordRcp}}
+	e := RosterEntry{town: 0, createItem: 3, book: []int32{wsSwordRcp}}
 	r.setRoster(selfID, &e)
 	v0 := r.boardVersion(t0)
 	v, _ := r.snapshot(0, t0)
-	want := []rosterEntry{{owner: selfID, town: 0, createItem: 3, book: []int32{wsSwordRcp}}}
+	want := []RosterEntry{{owner: selfID, town: 0, createItem: 3, book: []int32{wsSwordRcp}}}
 	if len(v.roster) != 1 || !v.roster[0].same(&want[0]) {
 		t.Fatalf("roster %+v, want %+v", v.roster, want)
 	}
@@ -45,21 +45,21 @@ func TestMarketRoster(t *testing.T) {
 func TestScrollSaleRosterPost(t *testing.T) {
 	tests := []struct {
 		name    string
-		roster  *rosterEntry
-		listing *marketListing
+		roster  *RosterEntry
+		listing *MarketListing
 		ttl     time.Duration
 	}{
-		{name: "a roster workshop, its book empty", roster: &rosterEntry{createItem: 3}, ttl: saleRosterTTL},
-		{name: "a roster workshop at the recipe's level", roster: &rosterEntry{createItem: 4, book: []int32{wsSwordRcp}}, ttl: saleRosterTTL},
-		{name: "a roster workshop two levels below", roster: &rosterEntry{createItem: 2}},
-		{name: "a roster workshop holding the recipe", roster: &rosterEntry{createItem: 4, book: []int32{artisanRecipe}}},
-		{name: "a roster workshop of another town", roster: &rosterEntry{town: 1, createItem: 3}},
+		{name: "a roster workshop, its book empty", roster: &RosterEntry{createItem: 3}, ttl: SaleRosterTTL},
+		{name: "a roster workshop at the recipe's level", roster: &RosterEntry{createItem: 4, book: []int32{wsSwordRcp}}, ttl: SaleRosterTTL},
+		{name: "a roster workshop two levels below", roster: &RosterEntry{createItem: 2}},
+		{name: "a roster workshop holding the recipe", roster: &RosterEntry{createItem: 4, book: []int32{artisanRecipe}}},
+		{name: "a roster workshop of another town", roster: &RosterEntry{town: 1, createItem: 3}},
 		{name: "no workshop"},
-		{name: "a roster workshop with a listing", roster: &rosterEntry{createItem: 3}, listing: &saleListing, ttl: handoverPostTTL},
-		{name: "a roster workshop skipping the scroll", roster: &rosterEntry{createItem: 3, skip: []int32{artisanScroll}}},
-		{name: "a listed roster workshop skipping the scroll", roster: &rosterEntry{createItem: 3, skip: []int32{artisanScroll}}, listing: &saleListing},
-		{name: "a roster workshop skipping another scroll", roster: &rosterEntry{createItem: 3, skip: []int32{falchScroll}}, ttl: saleRosterTTL},
-		{name: "a roster workshop whose listing lists the recipe", roster: &rosterEntry{createItem: 4}, listing: &marketListing{createItem: 4, craft: []marketCraftRow{{recipe: artisanRecipe, product: artisansSword, fee: 100}}}},
+		{name: "a roster workshop with a listing", roster: &RosterEntry{createItem: 3}, listing: &saleListing, ttl: HandoverPostTTL},
+		{name: "a roster workshop skipping the scroll", roster: &RosterEntry{createItem: 3, skip: []int32{artisanScroll}}},
+		{name: "a listed roster workshop skipping the scroll", roster: &RosterEntry{createItem: 3, skip: []int32{artisanScroll}}, listing: &saleListing},
+		{name: "a roster workshop skipping another scroll", roster: &RosterEntry{createItem: 3, skip: []int32{falchScroll}}, ttl: SaleRosterTTL},
+		{name: "a roster workshop whose listing lists the recipe", roster: &RosterEntry{createItem: 4}, listing: &MarketListing{createItem: 4, craft: []MarketCraftRow{{recipe: artisanRecipe, product: artisansSword, fee: 100}}}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -107,7 +107,7 @@ func TestScrollSaleHuntingWorkshop(t *testing.T) {
 	if ws.ws.town || !ws.ws.until.Equal(t0.Add(rosterHunt)) || !ws.workshopFarms(t0) {
 		t.Fatalf("cycle %+v farms %v, want the farm path's hunting spell", ws.ws, ws.workshopFarms(t0))
 	}
-	want := rosterEntry{owner: selfID, town: 0, createItem: 3}
+	want := RosterEntry{owner: selfID, town: 0, createItem: 3}
 	if !ws.ws.rostered || !ws.ws.roster.same(&want) {
 		t.Fatalf("roster %+v (%v), want %+v", ws.ws.roster, ws.ws.rostered, want)
 	}
@@ -140,7 +140,7 @@ func TestScrollSaleHuntingWorkshop(t *testing.T) {
 	if !ws.handoverClaim(now) {
 		t.Fatal("the workshop did not claim the sale")
 	}
-	if e, ok := ws.boardHandover(cust.hand.id, now); !ok || e.state != handoverClaimed || e.crafter != selfID || e.price != salePrice {
+	if e, ok := ws.boardHandover(cust.hand.id, now); !ok || e.state != HandoverClaimed || e.crafter != selfID || e.price != salePrice {
 		t.Fatalf("hand-over %+v, want claimed by the workshop at the price", e)
 	}
 	if ws.workshopRotate(now); !ws.ws.town {
@@ -205,7 +205,7 @@ func TestWorkshopRosterPublish(t *testing.T) {
 				}
 				return
 			}
-			want := rosterEntry{owner: selfID, town: 0, createItem: 3, skip: tt.skip}
+			want := RosterEntry{owner: selfID, town: 0, createItem: 3, skip: tt.skip}
 			if !ws.ws.rostered || len(v.roster) != 1 || !v.roster[0].same(&want) || !ws.ws.roster.same(&want) {
 				t.Fatalf("roster %+v (%v), board %+v: want %+v", ws.ws.roster, ws.ws.rostered, v.roster, want)
 			}
@@ -241,7 +241,7 @@ func TestScrollSaleCallsNot(t *testing.T) {
 				tt.setup(ws)
 			}
 			now := at(time.Second)
-			r.postHandoverFor(hoCustomer, artisanRecipe, tt.town, []int32{selfID}, tt.price, saleRosterTTL, now)
+			r.postHandoverFor(hoCustomer, artisanRecipe, tt.town, []int32{selfID}, tt.price, SaleRosterTTL, now)
 			ws.workshopRotate(now)
 			if tt.cut {
 				if !ws.ws.until.Equal(now) || !ws.huntOver(now) {

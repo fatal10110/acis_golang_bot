@@ -160,7 +160,7 @@ func (b *Brain) ruleCorpse(now time.Time) (Action, bool) {
 	case b.world.Target != id:
 		return selectAction(id, s.Position(now)), true
 	}
-	return Action{kind: actCast, payload: botwire.EncodeRequestMagicSkillUse(skill, false), object: id, skill: skill}, true
+	return Action{kind: ActCast, payload: botwire.EncodeRequestMagicSkillUse(skill, false), object: id, skill: skill}, true
 }
 
 // corpseCast is the corpse cast the rule makes at now and its corpse, 0 and

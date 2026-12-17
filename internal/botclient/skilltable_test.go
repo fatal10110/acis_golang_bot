@@ -30,7 +30,7 @@ func TestSkillTableRowGates(t *testing.T) {
 	}
 	check := func(class, start int32, row string, bd Build) {
 		from := func(kind string, skill, got int32) {
-			want, ok := skillTable[skill].Granted[class]
+			want, ok := SkillTable[skill].Granted[class]
 			if !ok {
 				fail("%s: %s %d is granted to the class at no level", row, kind, skill)
 			} else if max(start, got) != max(start, want) {
@@ -41,7 +41,7 @@ func TestSkillTableRowGates(t *testing.T) {
 			from("toggle", tg.Skill, tg.From)
 		}
 		for _, st := range slices.Concat(bd.Kit.Rotation, bd.Kit.PvP) {
-			e, ok := skillTable[st.Skill]
+			e, ok := SkillTable[st.Skill]
 			if !ok {
 				fail("%s: step %d has no table entry", row, st.Skill)
 				continue
@@ -67,7 +67,7 @@ func TestSkillTableRowGates(t *testing.T) {
 			}
 		}
 		for _, bf := range bd.Kit.Buffs {
-			e, ok := skillTable[bf.Skill]
+			e, ok := SkillTable[bf.Skill]
 			if !ok {
 				fail("%s: buff %d has no table entry", row, bf.Skill)
 				continue
@@ -106,7 +106,7 @@ func TestSkillTableRowGates(t *testing.T) {
 // gates from the table, and the server would refuse its casts.
 func TestSkillTableCoversKits(t *testing.T) {
 	for _, id := range castSkills(shippedKits) {
-		if _, ok := skillTable[id]; !ok {
+		if _, ok := SkillTable[id]; !ok {
 			t.Errorf("skill %d: a kit casts it, skilltable.go has no entry", id)
 		}
 	}

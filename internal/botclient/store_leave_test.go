@@ -38,11 +38,11 @@ func TestStoreLeavesOnOrder(t *testing.T) {
 					name: "order", at: time.Minute,
 					setup:    func(b *Brain) { b.orders.follow = pcID },
 					events:   []Event{InventoryUpdate{Changes: []ItemChange{{State: ItemModified, Item: adenaStack(40)}}}},
-					wantRule: "store", wantKind: actStoreQuit, wantPayload: quit,
+					wantRule: "store", wantKind: ActStoreQuit, wantPayload: quit,
 				},
 				{name: "store still shown", at: time.Minute + time.Second, wantRule: "store"},
 				{name: "store closed: follow", at: time.Minute + 2*time.Second, setup: closed, wantRule: "follow"},
-				{name: "stand up to follow", at: time.Minute + 3*time.Second, wantRule: "follow", wantKind: actSitStand},
+				{name: "stand up to follow", at: time.Minute + 3*time.Second, wantRule: "follow", wantKind: ActSitStand},
 			},
 			wantSold: 30,
 		},
@@ -50,7 +50,7 @@ func TestStoreLeavesOnOrder(t *testing.T) {
 			name:  "GM assist order",
 			setup: opened(storeOpen),
 			steps: []trainerStep{
-				{name: "order", at: time.Minute, setup: func(b *Brain) { b.orders.assist = pcID }, wantRule: "store", wantKind: actStoreQuit, wantPayload: quit},
+				{name: "order", at: time.Minute, setup: func(b *Brain) { b.orders.assist = pcID }, wantRule: "store", wantKind: ActStoreQuit, wantPayload: quit},
 				// Back to play, and no store opens while it assists.
 				{name: "store closed", at: time.Minute + 2*time.Second, setup: closed},
 			},
@@ -64,7 +64,7 @@ func TestStoreLeavesOnOrder(t *testing.T) {
 					setup: func(b *Brain) {
 						b.world.Party = Party{LeaderID: pcID, Members: map[int32]*PartyMate{pcID: {}}}
 					},
-					wantRule: "store", wantKind: actStoreQuit, wantPayload: quit,
+					wantRule: "store", wantKind: ActStoreQuit, wantPayload: quit,
 				},
 				{name: "store closed: follow", at: time.Minute + 2*time.Second, setup: closed, wantRule: "follow"},
 			},
@@ -77,7 +77,7 @@ func TestStoreLeavesOnOrder(t *testing.T) {
 				b.store.waitUntil = at(2 * time.Minute)
 			},
 			steps: []trainerStep{
-				{name: "order", at: time.Minute, setup: func(b *Brain) { b.orders.follow = pcID }, wantRule: "store", wantKind: actStoreQuit, wantPayload: quit},
+				{name: "order", at: time.Minute, setup: func(b *Brain) { b.orders.follow = pcID }, wantRule: "store", wantKind: ActStoreQuit, wantPayload: quit},
 				{name: "follow", at: time.Minute + time.Second, wantRule: "follow"},
 			},
 		},
@@ -85,7 +85,7 @@ func TestStoreLeavesOnOrder(t *testing.T) {
 			name:  "store the bot did not open",
 			setup: func(b *Brain) { b.world.Self.StoreType = storeTypeSell },
 			steps: []trainerStep{
-				{name: "order", at: time.Minute, setup: func(b *Brain) { b.orders.follow = pcID }, wantRule: "store", wantKind: actStoreQuit, wantPayload: quit},
+				{name: "order", at: time.Minute, setup: func(b *Brain) { b.orders.follow = pcID }, wantRule: "store", wantKind: ActStoreQuit, wantPayload: quit},
 				// One quit per Retry while the server still shows it.
 				{name: "store still shown", at: time.Minute + time.Second, wantRule: "store"},
 				{name: "store closed: follow", at: time.Minute + 2*time.Second, setup: closed, wantRule: "follow"},

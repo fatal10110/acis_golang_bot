@@ -28,17 +28,17 @@ func newTrainerWalkBrain(t *testing.T) *Brain {
 func TestBrainTrainerWalk(t *testing.T) {
 	b := newTrainerWalkBrain(t)
 	runTrainerSteps(t, b, []trainerStep{
-		{name: "a segment toward the trainer's spawn", at: time.Second, wantRule: "train", wantKind: actMove},
+		{name: "a segment toward the trainer's spawn", at: time.Second, wantRule: "train", wantKind: ActMove},
 		{name: "walking", at: 2 * time.Second, setup: func(b *Brain) {
 			b.world.Self.move = motion{from: Point{}, to: Point{X: 3000}, start: at(time.Second), speed: 100}
 		}, wantRule: "train"},
 		{
 			name: "trainer in sight: select", at: 40 * time.Second,
-			setup:    func(b *Brain) { b.world.Self.move = stopAt(Point{X: 4800}) },
+			setup:    func(b *Brain) { b.world.Self.move = StopAt(Point{X: 4800}) },
 			events:   []Event{NPCInfo{ObjectID: trainerObj, NPCID: 30022, Pos: Point{X: 5000}}},
-			wantRule: "train", wantKind: actSelect,
+			wantRule: "train", wantKind: ActSelect,
 		},
-		{name: "talk", at: 41 * time.Second, events: []Event{MyTargetSelected{ObjectID: trainerObj}}, wantRule: "train", wantKind: actTalk},
+		{name: "talk", at: 41 * time.Second, events: []Event{MyTargetSelected{ObjectID: trainerObj}}, wantRule: "train", wantKind: ActTalk},
 	})
 	if b.train.npc != trainerObj || b.train.walk.active() {
 		t.Fatalf("train = npc %d walk %+v, want the visit at the trainer and no walk", b.train.npc, b.train.walk)
@@ -75,7 +75,7 @@ func TestTrainerWalkDue(t *testing.T) {
 				tt.setup(b)
 			}
 			rule, a := b.decide(at(time.Second))
-			if got := rule == "train" && a.kind == actMove; got != tt.wantWalk {
+			if got := rule == "train" && a.kind == ActMove; got != tt.wantWalk {
 				t.Fatalf("decide = %q %d, want walk %v", rule, a.kind, tt.wantWalk)
 			}
 			if b.train.walk.active() != tt.wantWalk {
@@ -98,8 +98,8 @@ func TestTrainerWalkGivesUp(t *testing.T) {
 		{
 			name: "trainer not at its spawn",
 			steps: []trainerStep{
-				{name: "leg", at: time.Second, wantRule: "train", wantKind: actMove},
-				{name: "nobody there", at: 40 * time.Second, setup: func(b *Brain) { b.world.Self.move = stopAt(Point{X: 4800}) }},
+				{name: "leg", at: time.Second, wantRule: "train", wantKind: ActMove},
+				{name: "nobody there", at: 40 * time.Second, setup: func(b *Brain) { b.world.Self.move = StopAt(Point{X: 4800}) }},
 			},
 			wantShun: true,
 		},
@@ -117,8 +117,8 @@ func TestTrainerWalkGivesUp(t *testing.T) {
 		{
 			name: "teleported out of reach",
 			steps: []trainerStep{
-				{name: "leg", at: time.Second, wantRule: "train", wantKind: actMove},
-				{name: "far away", at: 2 * time.Second, setup: func(b *Brain) { b.world.Self.move = stopAt(Point{X: 50000}) }},
+				{name: "leg", at: time.Second, wantRule: "train", wantKind: ActMove},
+				{name: "far away", at: 2 * time.Second, setup: func(b *Brain) { b.world.Self.move = StopAt(Point{X: 50000}) }},
 			},
 		},
 	}

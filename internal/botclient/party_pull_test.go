@@ -23,7 +23,7 @@ func newPullBrain(t *testing.T, role Role) *Brain {
 	p.IdleChance = 0
 	p.AssistMin, p.AssistMax = time.Second, time.Second
 	b, _ := newTestBrain(t, p)
-	b.world.Self.move = stopAt(Point{})
+	b.world.Self.move = StopAt(Point{})
 	b.world.Apply(CharInfo{ObjectID: abelID, Name: "Abel", Pos: Point{X: 200}}, t0)
 	b.world.Apply(CharInfo{ObjectID: bethID, Name: "Beth", Pos: Point{X: -200}}, t0)
 	b.world.Apply(PartySmallWindowAll{LeaderID: abelID, Members: []PartyMember{mate(abelID, 20), mate(bethID, 20)}}, t0)
@@ -77,8 +77,8 @@ func TestPartyPull(t *testing.T) {
 		{name: "walking to the slot", role: RoleDamage, setup: func(b *Brain) { b.follow.traveling = true }},
 		{name: "a re-path pending", role: RoleDamage, setup: func(b *Brain) { b.follow.at = at(2 * time.Second) }},
 		{name: "no slot taken yet", role: RoleDamage, setup: func(b *Brain) { b.follow = followState{} }},
-		{name: "the leader moved on", role: RoleDamage, setup: func(b *Brain) { b.world.Objects[abelID].move = stopAt(Point{X: 500}) }},
-		{name: "the bot drifted off", role: RoleDamage, setup: func(b *Brain) { b.world.Self.move = stopAt(Point{X: -450}) }},
+		{name: "the leader moved on", role: RoleDamage, setup: func(b *Brain) { b.world.Objects[abelID].move = StopAt(Point{X: 500}) }},
+		{name: "the bot drifted off", role: RoleDamage, setup: func(b *Brain) { b.world.Self.move = StopAt(Point{X: -450}) }},
 		{name: "the leader dead", role: RoleDamage, setup: func(b *Brain) { b.world.Objects[abelID].Dead = true }},
 		{name: "the leader out of sight", role: RoleDamage, setup: func(b *Brain) { delete(b.world.Objects, abelID) }},
 		{name: "told to follow a commander", role: RoleDamage, setup: func(b *Brain) { b.orders.follow = talbotID }},
@@ -109,7 +109,7 @@ func TestPartyPull(t *testing.T) {
 			rule, a := b.decide(at(time.Second))
 			switch {
 			case tt.stand:
-				if rule != "pull" || a.kind != actSitStand {
+				if rule != "pull" || a.kind != ActSitStand {
 					t.Fatalf("rule %q action %d, want rule pull standing up", rule, a.kind)
 				}
 				return
@@ -124,7 +124,7 @@ func TestPartyPull(t *testing.T) {
 			if pulled := rule == "pull"; pulled != (tt.want != 0) || pulled && a.object != tt.want {
 				t.Fatalf("rule %q action %d on %#x, want a pull of %#x", rule, a.kind, a.object, tt.want)
 			}
-			if tt.want != 0 && a.kind != actSelect && a.kind != actAttack {
+			if tt.want != 0 && a.kind != ActSelect && a.kind != ActAttack {
 				t.Fatalf("pull action %d, want a selection or an attack", a.kind)
 			}
 		})

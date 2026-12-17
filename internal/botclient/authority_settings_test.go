@@ -12,7 +12,7 @@ import (
 func TestAuthoritySetCommanders(t *testing.T) {
 	const added = int32(0x30000077)
 	a := NewAuthority(AuthorityConfig{Commanders: []int32{gmID}, Clock: newFakeClock(t0)})
-	follow := func(id int32, name string) tell { return tell{sender: id, name: name, cmd: command{kind: cmdFollow}} }
+	follow := func(id int32, name string) Tell { return Tell{sender: id, name: name, cmd: command{kind: cmdFollow}} }
 	if v, done := a.ask(follow(added, "Added"), t0, nil); !done || v.ok {
 		t.Fatalf("before the change: %+v, %v; want refused at once", v, done)
 	}
@@ -51,11 +51,11 @@ func TestAuthorityCommandersWithDatabase(t *testing.T) {
 	db := newFakeLevels(map[int32]levelRow{pcID: {level: 7}})
 	a := NewAuthority(AuthorityConfig{Lookup: db, Clock: newFakeClock(t0)})
 	a.SetCommanders([]int32{gmID})
-	if v, done := a.ask(tell{sender: gmID, name: "GM"}, t0, nil); !done || !v.ok {
+	if v, done := a.ask(Tell{sender: gmID, name: "GM"}, t0, nil); !done || !v.ok {
 		t.Fatalf("commander: %+v, %v; want obeyed at once", v, done)
 	}
-	reply := make(chan verdict, 1)
-	if _, done := a.ask(tell{sender: pcID, name: "other"}, t0, reply); done {
+	reply := make(chan Verdict, 1)
+	if _, done := a.ask(Tell{sender: pcID, name: "other"}, t0, reply); done {
 		t.Fatal("a sender not a commander answered at once, want a database check")
 	}
 	if v := answer(t, a, reply); !v.ok {
@@ -73,9 +73,9 @@ func TestAuthoritySetMinLevel(t *testing.T) {
 	clock := newFakeClock(t0)
 	a := NewAuthority(AuthorityConfig{Lookup: db, Clock: clock})
 	a.SetCommanders([]int32{0x30000077})
-	reply := make(chan verdict, 1)
-	ask := func(id int32, now time.Time) (verdict, bool) {
-		return a.ask(tell{sender: id, name: "x", cmd: command{kind: cmdStay}}, now, reply)
+	reply := make(chan Verdict, 1)
+	ask := func(id int32, now time.Time) (Verdict, bool) {
+		return a.ask(Tell{sender: id, name: "x", cmd: command{kind: cmdStay}}, now, reply)
 	}
 	for _, id := range []int32{pcID, gmID} {
 		if _, done := ask(id, t0); done {

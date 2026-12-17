@@ -35,7 +35,7 @@ const (
 var tradeRequestRefusals = map[int32]bool{
 	msgTradeDeclined: true, msgTargetIncorrect: true, msgStoreUnderWay: true, msgTradeInStoreMode: true,
 	msgNotAuthorized: true, msgBlockedEverything: true, msgIgnoredBy: true, msgS1: true,
-	msgAlreadyTrading: true, msgS1IsBusyTryLater: true,
+	msgAlreadyTrading: true, MsgS1IsBusyTryLater: true,
 }
 
 // valuableInvite is a round's trade request to a whisperer: the bot walks
@@ -49,7 +49,7 @@ type valuableInvite struct {
 }
 
 func tradeRequestAction(partner int32) Action {
-	return Action{kind: actTradeRequest, payload: botwire.EncodeTradeRequest(partner), object: partner}
+	return Action{kind: ActTradeRequest, payload: botwire.EncodeTradeRequest(partner), object: partner}
 }
 
 // valuablesLeft is what the session's valuables budget has left

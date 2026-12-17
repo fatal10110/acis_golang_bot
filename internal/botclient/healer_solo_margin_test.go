@@ -25,7 +25,7 @@ func TestSoloHealerMargin(t *testing.T) {
 	}{
 		{"human mystic 15", classHumanMystic, 15, skillHeal, marginGlassCannon},
 		{"Cleric 25", classCleric, 25, skillHeal, marginGlassCannon},
-		{"Orc Shaman 25", classOrcShaman, 25, skillChantLife, marginNormal},
+		{"Orc Shaman 25", classOrcShaman, 25, SkillChantLife, marginNormal},
 	} {
 		for _, tt := range []struct {
 			name string

@@ -18,10 +18,10 @@ var (
 	// at reuse otherwise), then Shackle from 55 vs C, H, A and to break
 	// off; Aggression only as a Peel.
 	paladinPvP = []Step{
-		{Skill: skillUltimateDefense, Target: TargetSelf, SelfHPBelow: 20, Vs: vsM},
+		{Skill: SkillUltimateDefense, Target: TargetSelf, SelfHPBelow: 20, Vs: vsM},
 		{Skill: skillDeflectArrow, Target: TargetSelf, Vs: vsA, Sighted: true},
-		{Skill: skillDrainHealth, SelfHPBelow: 60},
-		{Skill: skillDrainHealth, Opener: true, Vs: vsCA},
+		{Skill: SkillDrainHealth, SelfHPBelow: 60},
+		{Skill: SkillDrainHealth, Opener: true, Vs: vsCA},
 		{Skill: skillShieldStun, Hold: true},
 		{Skill: skillShackle, Vs: vsCHA},
 		{Skill: skillShackle, Break: true},
@@ -32,7 +32,7 @@ var (
 	// its 150 reach, then Entangle, to break off; Aggression only as a
 	// Peel. Damage only for an interrupt.
 	templeKnightPvP = []Step{
-		{Skill: skillUltimateDefense, Target: TargetSelf, SelfHPBelow: 20, Vs: vsM},
+		{Skill: SkillUltimateDefense, Target: TargetSelf, SelfHPBelow: 20, Vs: vsM},
 		{Skill: skillDeflectArrow, Target: TargetSelf, Vs: vsA, Sighted: true},
 		{Skill: skillEntangle, Vs: vsCA},
 		{Skill: skillArrest, Vs: vsCHA},
@@ -46,7 +46,7 @@ var (
 	// Freezing Strike, to break off; Aggression only as a Peel. Damage
 	// only for an interrupt.
 	shillienKnightPvP = []Step{
-		{Skill: skillUltimateDefense, Target: TargetSelf, SelfHPBelow: 20, Vs: vsM},
+		{Skill: SkillUltimateDefense, Target: TargetSelf, SelfHPBelow: 20, Vs: vsM},
 		{Skill: skillDeflectArrow, Target: TargetSelf, Vs: vsA, Sighted: true},
 		{Skill: skillPoison, Vs: vsCH},
 		{Skill: skillPowerBreak, Vs: vsMA},

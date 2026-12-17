@@ -57,12 +57,12 @@ func runRecipeCraftSteps(t *testing.T, b *Brain, steps []recipeCraftStep) {
 		}
 		rule, a := b.decide(now)
 		switch {
-		case st.wantBook == nil && a.kind == actRecipeBook:
+		case st.wantBook == nil && a.kind == ActRecipeBook:
 			t.Fatalf("%s: rule %q opens the book % x, want no open", st.name, rule, a.payload)
-		case st.wantBook != nil && (rule != st.wantRule || a.kind != actRecipeBook || !bytes.Equal(a.payload, st.wantBook)):
+		case st.wantBook != nil && (rule != st.wantRule || a.kind != ActRecipeBook || !bytes.Equal(a.payload, st.wantBook)):
 			t.Fatalf("%s: decide = rule %q action %d % x, want rule %q open % x", st.name, rule, a.kind, a.payload, st.wantRule, st.wantBook)
 		}
-		if a.kind != actHold {
+		if a.kind != ActHold {
 			if sent, err := b.send(a, now); err != nil || !sent {
 				t.Fatalf("%s: send = %v, %v", st.name, sent, err)
 			}
@@ -181,7 +181,7 @@ func TestRecipeLearnSentOwnOpen(t *testing.T) {
 			learnView{scroll: ssdScroll, opening: true, waitUntil: now.Add(recipeReplyTimeout)},
 		},
 		{"errand's open with no attempt", recipeLearn{}, learnBookAction(true), learnView{}},
-		{"another item's use", recipeLearn{scroll: ssdScroll}, Action{kind: actUseItem, item: ssdScroll + 1}, learnView{scroll: ssdScroll}},
+		{"another item's use", recipeLearn{scroll: ssdScroll}, Action{kind: ActUseItem, item: ssdScroll + 1}, learnView{scroll: ssdScroll}},
 		{
 			"the scroll's use",
 			recipeLearn{scroll: ssdScroll},

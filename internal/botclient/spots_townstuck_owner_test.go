@@ -116,7 +116,7 @@ func TestOwnerTownStuck(t *testing.T) {
 					t.Fatalf("300 adena: far walk to %s on verdict %+v", sp.Maker, c)
 				}
 				t.Logf("300 adena: far walk to %s (%d,%d) levels %d-%d, %.0f off", sp.Maker, sp.Center.X, sp.Center.Y, sp.MinLevel, sp.MaxLevel,
-					dist2D(here.at, Point{X: sp.Center.X, Y: sp.Center.Y}))
+					Dist2D(here.at, Point{X: sp.Center.X, Y: sp.Center.Y}))
 			} else if why := b.spotWhy(); why != noSpotRoute && why != noSpotNone {
 				t.Fatalf("300 adena: spotWhy = %q, want the far walk's or the adena's reason", why)
 			} else {

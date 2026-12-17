@@ -62,7 +62,7 @@ func TestRoomInviteAnswer(t *testing.T) {
 				tt.setup(b, claims)
 			}
 			handleAt(t, b, t0, ExAskJoinPartyRoom{Requester: "Lea"})
-			for d := time.Duration(0); d < partyInviteTimeout; d += time.Second {
+			for d := time.Duration(0); d < PartyInviteTimeout; d += time.Second {
 				promptStep(t, b, at(d))
 			}
 			wantFrames(t, out, tt.want...)
@@ -84,7 +84,7 @@ func TestRoomInviteNoListTurn(t *testing.T) {
 	claims := NewPartyClaims()
 	b, out := roomBrain(t, selfID, claims)
 	handleAt(t, b, t0, ExAskJoinPartyRoom{Requester: "Lea"})
-	for d := time.Duration(0); d < partyInviteTimeout; d += time.Second {
+	for d := time.Duration(0); d < PartyInviteTimeout; d += time.Second {
 		claims.listTurn(at(d)) // another bot of the process takes every turn
 		promptStep(t, b, at(d))
 		if len(out.frames) == 0 && d >= roomInviteLast {

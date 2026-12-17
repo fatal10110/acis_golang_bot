@@ -14,10 +14,10 @@ const buffPotionWait = 5 * time.Second
 // buffPotion is the build's buff potion (GearClass.BuffPotion) and its
 // datapack entry; false when the build drinks none or the travel map
 // knows no such potion.
-func (b *Brain) buffPotion() (int32, buffPotion, bool) {
+func (b *Brain) buffPotion() (int32, BuffPotion, bool) {
 	id := b.gearClass().BuffPotion
 	if id == 0 || b.cfg.Travel == nil {
-		return 0, buffPotion{}, false
+		return 0, BuffPotion{}, false
 	}
 	bp, ok := b.cfg.Travel.buffPotions[id]
 	return id, bp, ok
@@ -71,7 +71,7 @@ func (b *Brain) besideLeader(now time.Time) bool {
 // now has the stack type of want with an equal or higher order, at the
 // level the bot's abnormals list it at (TravelMap.stackOf): the server
 // would not land want over it.
-func (b *Brain) buffCovered(want stackEffect, now time.Time) bool {
+func (b *Brain) buffCovered(want StackEffect, now time.Time) bool {
 	for id, end := range b.world.Buffs {
 		if !end.IsZero() && !end.After(now) {
 			continue

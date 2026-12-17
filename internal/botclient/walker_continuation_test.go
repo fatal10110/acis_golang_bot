@@ -33,7 +33,7 @@ func TestWalkerHoldsThroughServerRoute(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			b, out, _ := newNavBrain(t, testNav(t), Persona{}, Point{})
 			a, st := walkStep(t, b, dest, t0)
-			if st != walkWalking || a.kind != actMove {
+			if st != walkWalking || a.kind != ActMove {
 				t.Fatalf("first decision: status %v kind %v (%s), want a move", st, a.kind, b.walk.reason)
 			}
 			b.nextTick, b.reactAt = t0.Add(time.Minute), time.Time{}
@@ -51,7 +51,7 @@ func TestWalkerHoldsThroughServerRoute(t *testing.T) {
 				// The walker's old click time: the leg's modeled end plus a
 				// tick, before the next leg arrives.
 				now = b.world.Self.arrival().Add(positionTick)
-				if a, _ := walkStep(t, b, dest, now); a.kind != actHold {
+				if a, _ := walkStep(t, b, dest, now); a.kind != ActHold {
 					t.Fatalf("leg %d at its end plus a tick: %v, want a hold", i+1, a.kind)
 				}
 				now = now.Add(legGap)
@@ -64,7 +64,7 @@ func TestWalkerHoldsThroughServerRoute(t *testing.T) {
 			if got := b.decisionAt(); got != due {
 				t.Fatalf("decision at %v, want the hold's end %v", got.Sub(t0), due.Sub(t0))
 			}
-			if a, _ := walkStep(t, b, dest, due.Add(-time.Millisecond)); a.kind != actHold {
+			if a, _ := walkStep(t, b, dest, due.Add(-time.Millisecond)); a.kind != ActHold {
 				t.Fatalf("before the hold's end: %v, want a hold", a.kind)
 			}
 			if len(out.frames) != sent {
@@ -72,12 +72,12 @@ func TestWalkerHoldsThroughServerRoute(t *testing.T) {
 			}
 			a, st = walkStep(t, b, dest, due)
 			if tt.arrives {
-				if st != walkArrived || a.kind != actHold {
+				if st != walkArrived || a.kind != ActHold {
 					t.Fatalf("at the hold's end: status %v kind %v, want arrived with no segment", st, a.kind)
 				}
 				return
 			}
-			if a.kind != actMove {
+			if a.kind != ActMove {
 				t.Fatalf("at the hold's end: status %v kind %v (%s), want the replan's segment", st, a.kind, b.walk.reason)
 			}
 			if o := moveOrigin(a.payload); o.X != tt.last || o.Y != 0 {
@@ -114,7 +114,7 @@ func TestWalkerHoldEnds(t *testing.T) {
 			if b.walk.held {
 				t.Fatal("still held after the server's standstill")
 			}
-			if a, st := walkStep(t, b, dest, now); a.kind != actMove {
+			if a, st := walkStep(t, b, dest, now); a.kind != ActMove {
 				t.Fatalf("after the standstill: status %v kind %v (%s), want the replan's segment", st, a.kind, b.walk.reason)
 			}
 		})

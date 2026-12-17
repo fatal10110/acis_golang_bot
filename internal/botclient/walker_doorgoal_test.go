@@ -47,7 +47,7 @@ func TestWalkerDoorGoal(t *testing.T) {
 		b, _, _ := newNavBrain(t, &n, Persona{}, from)
 		a, st := walkStep(t, b, dest, t0)
 		switch {
-		case opened && (st != walkWalking || a.kind != actMove):
+		case opened && (st != walkWalking || a.kind != ActMove):
 			t.Errorf("door open: status %v kind %v (%s), want a move", st, a.kind, b.walk.reason)
 		case !opened && (st != walkUnreachable || b.walk.reason != reasonDoor):
 			t.Errorf("door closed: status %v kind %v (%s), want unreachable for the door", st, a.kind, b.walk.reason)

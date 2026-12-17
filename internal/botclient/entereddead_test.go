@@ -154,7 +154,7 @@ func TestEnteredDeadPvP(t *testing.T) {
 			b.persona.Death = restartToVillage
 			b.spot.held = false
 			arenaTripAt(b, arena)
-			b.world.Self.move = stopAt(Point{})
+			b.world.Self.move = StopAt(Point{})
 			b.entry = phase
 			b.handleOne(t, hitSelf(pcID, 50), t0)
 			b.handleOne(t, Die{ObjectID: selfID}, at(time.Second))

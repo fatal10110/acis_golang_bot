@@ -56,7 +56,7 @@ var exchangeCrystals = [2]int32{crystalD, crystalC}
 // priced for the bot as it stands.
 type exchangeOffer struct {
 	item int32
-	src  multisellSource
+	src  MultisellSource
 	// gear are the row's gear ingredients, one entry a unit (a pair of one
 	// template is in twice), and crystals its Crystal D and C
 	// (exchangeCrystals).
@@ -135,10 +135,10 @@ func exchangeRow(name string, row datapack.MultisellRow, gear map[int32]gearItem
 // indexExchangeGear are the gear templates the rows of lists names make
 // (exchangeRow), ascending: the pieces the gear plan ranks beside the
 // merchants' and the stores' (planPieces).
-func indexExchangeGear(multisells map[int32][]multisellSource, gear map[int32]gearItem, names ...string) []int32 {
+func indexExchangeGear(multisells map[int32][]MultisellSource, gear map[int32]gearItem, names ...string) []int32 {
 	var out []int32
 	for id, srcs := range multisells {
-		if slices.ContainsFunc(srcs, func(s multisellSource) bool {
+		if slices.ContainsFunc(srcs, func(s MultisellSource) bool {
 			_, _, _, ok := exchangeRow(s.list.name, s.list.rows[s.entry], gear)
 			return ok && slices.Contains(names, s.list.name)
 		}) {
@@ -195,7 +195,7 @@ func (b *Brain) exchangeOffer(id int32) (exchangeOffer, bool) {
 // ones at their market price. ok is false
 // when a missing piece or missing crystals have no price: no price, no
 // plan.
-func (b *Brain) priceExchange(id int32, src multisellSource) (exchangeOffer, bool) {
+func (b *Brain) priceExchange(id int32, src MultisellSource) (exchangeOffer, bool) {
 	m := b.cfg.Travel
 	row := src.list.rows[src.entry]
 	pieces, crystals, adena, ok := exchangeRow(src.list.name, row, m.gear)
@@ -413,7 +413,7 @@ type exchangeErrand struct {
 	shunned holds[int32]
 	// refused are the rows the server refused, or dropped twice, or a
 	// received list lacked: never planned again (like gearState.refused).
-	refused map[multisellSource]bool
+	refused map[MultisellSource]bool
 }
 
 // end ends the visit; the next is due no sooner than rest from now.
@@ -431,7 +431,7 @@ func (r *exchangeErrand) shun(now time.Time) {
 // refuse ends the visit with its row refused for good.
 func (r *exchangeErrand) refuse(now time.Time) {
 	if r.refused == nil {
-		r.refused = make(map[multisellSource]bool)
+		r.refused = make(map[MultisellSource]bool)
 	}
 	r.refused[r.offer.src] = true
 	r.shun(now)
@@ -444,7 +444,7 @@ func (r *exchangeErrand) sent(a Action, now time.Time) {
 		return
 	}
 	r.trip.sent(a, now)
-	if a.kind != actMultiSellChoose {
+	if a.kind != ActMultiSellChoose {
 		r.v.sent(a, now)
 	}
 }
@@ -488,7 +488,7 @@ func (b *Brain) ruleExchange(now time.Time) (Action, bool) {
 	}
 	if v.opened {
 		if t.step == msNone {
-			i := slices.IndexFunc(r.offer.src.list.reach, func(x multisellReach) bool { return x.npc == v.npcID })
+			i := slices.IndexFunc(r.offer.src.list.reach, func(x MultisellReach) bool { return x.npc == v.npcID })
 			if i < 0 {
 				b.giveUp(errandExchange, stepPage, reasonNotOffered, now)
 				r.shun(now)

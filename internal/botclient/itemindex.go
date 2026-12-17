@@ -8,8 +8,8 @@ import (
 	"github.com/fatal10110/acis_golang_bot/internal/datapack"
 )
 
-// hpRecover is the stack type of the potions that heal HP over time.
-const hpRecover = "hp_recover"
+// HpRecover is the stack type of the potions that heal HP over time.
+const HpRecover = "hp_recover"
 
 // indexPotions lists the healing potions of a datapack: the potions whose
 // first skill heals HP over time (a HealOverTime effect of stack type
@@ -23,7 +23,7 @@ func indexPotions(etc map[int32]datapack.EtcItem, skills map[datapack.SkillRef]d
 		}
 		ref := it.Skills[0]
 		for _, e := range skills[ref].Effects {
-			if e.Name == "HealOverTime" && e.StackType == hpRecover {
+			if e.Name == "HealOverTime" && e.StackType == HpRecover {
 				order[id] = e.StackOrder
 				break
 			}
@@ -81,32 +81,32 @@ func (m *TravelMap) WithItemIndex(p Persona) Persona {
 	return p
 }
 
-// stackEffect is the stack type and order of a skill level's effect: of two
+// StackEffect is the stack type and order of a skill level's effect: of two
 // effects of one type the server keeps the one of the higher order.
-type stackEffect struct {
+type StackEffect struct {
 	kind  string
 	order float64
 }
 
-// buffPotion is a buff potion: the skill level it lands, that effect's
+// BuffPotion is a buff potion: the skill level it lands, that effect's
 // stack, and how long the effect lasts.
-type buffPotion struct {
+type BuffPotion struct {
 	skill datapack.SkillRef
-	stack stackEffect
+	stack StackEffect
 	lasts time.Duration
 }
 
 // stackless are the stack types that stack with any effect, or that
 // indexPotions covers.
-var stackless = []string{"", "none", hpRecover}
+var stackless = []string{"", "none", HpRecover}
 
 // indexBuffPotions indexes the buff potions of a datapack, the potions
 // whose first skill lands a timed Buff effect of a stack type, and the
 // stack effect of every skill level with an effect of one of those types,
 // by skill id then level: a support's Haste or Acumen and the Newbie
 // Guide's beginner buffs, each at the order its level's #stackOrder gives.
-func indexBuffPotions(etc map[int32]datapack.EtcItem, skills map[datapack.SkillRef]datapack.Skill) (map[int32]buffPotion, map[int32]map[int32]stackEffect) {
-	potions := make(map[int32]buffPotion)
+func indexBuffPotions(etc map[int32]datapack.EtcItem, skills map[datapack.SkillRef]datapack.Skill) (map[int32]BuffPotion, map[int32]map[int32]StackEffect) {
+	potions := make(map[int32]BuffPotion)
 	kinds := make(map[string]bool)
 	for id, it := range etc {
 		if it.Kind != datapack.EtcPotion || len(it.Skills) == 0 {
@@ -115,22 +115,22 @@ func indexBuffPotions(etc map[int32]datapack.EtcItem, skills map[datapack.SkillR
 		ref := it.Skills[0]
 		for _, e := range skills[ref].Effects {
 			if e.Name == "Buff" && e.Time > 0 && !slices.Contains(stackless, e.StackType) {
-				potions[id] = buffPotion{skill: ref, stack: stackEffect{e.StackType, e.StackOrder}, lasts: time.Duration(e.Time) * time.Second}
+				potions[id] = BuffPotion{skill: ref, stack: StackEffect{e.StackType, e.StackOrder}, lasts: time.Duration(e.Time) * time.Second}
 				kinds[e.StackType] = true
 				break
 			}
 		}
 	}
-	stacks := make(map[int32]map[int32]stackEffect)
+	stacks := make(map[int32]map[int32]StackEffect)
 	for ref, sk := range skills {
 		for _, e := range sk.Effects {
 			if !kinds[e.StackType] {
 				continue
 			}
 			if stacks[ref.ID] == nil {
-				stacks[ref.ID] = make(map[int32]stackEffect)
+				stacks[ref.ID] = make(map[int32]StackEffect)
 			}
-			stacks[ref.ID][ref.Level] = stackEffect{e.StackType, e.StackOrder}
+			stacks[ref.ID][ref.Level] = StackEffect{e.StackType, e.StackOrder}
 			break
 		}
 	}
@@ -140,17 +140,17 @@ func indexBuffPotions(etc map[int32]datapack.EtcItem, skills map[datapack.SkillR
 // indexSkillStacks indexes the stack effect of every skill level whose
 // effects have a stack type that stacks with anything but its own kind
 // (not stackless): its first such effect's, by skill id then level.
-func indexSkillStacks(skills map[datapack.SkillRef]datapack.Skill) map[int32]map[int32]stackEffect {
-	stacks := make(map[int32]map[int32]stackEffect)
+func indexSkillStacks(skills map[datapack.SkillRef]datapack.Skill) map[int32]map[int32]StackEffect {
+	stacks := make(map[int32]map[int32]StackEffect)
 	for ref, sk := range skills {
 		for _, e := range sk.Effects {
 			if slices.Contains(stackless, e.StackType) {
 				continue
 			}
 			if stacks[ref.ID] == nil {
-				stacks[ref.ID] = make(map[int32]stackEffect)
+				stacks[ref.ID] = make(map[int32]StackEffect)
 			}
-			stacks[ref.ID][ref.Level] = stackEffect{e.StackType, e.StackOrder}
+			stacks[ref.ID][ref.Level] = StackEffect{e.StackType, e.StackOrder}
 			break
 		}
 	}
@@ -161,16 +161,16 @@ func indexSkillStacks(skills map[datapack.SkillRef]datapack.Skill) map[int32]map
 // for a skill of no buff potion's stack type. An enchanted level (101 and
 // up), which the skill reader does not read, stacks as the skill's top
 // level.
-func (m *TravelMap) stackOf(skill, level int32) (stackEffect, bool) {
+func (m *TravelMap) stackOf(skill, level int32) (StackEffect, bool) {
 	return stackAt(m.stacks[skill], level)
 }
 
 // skillStackOf is the stack effect of skill at level (indexSkillStacks),
 // false for a skill without one or with no travel map; an enchanted level
 // stacks as stackOf's.
-func (m *TravelMap) skillStackOf(skill, level int32) (stackEffect, bool) {
+func (m *TravelMap) skillStackOf(skill, level int32) (StackEffect, bool) {
 	if m == nil {
-		return stackEffect{}, false
+		return StackEffect{}, false
 	}
 	return stackAt(m.skillStacks[skill], level)
 }
@@ -204,16 +204,16 @@ func (m *TravelMap) maxChargesOf(skill, level int32) int {
 
 // stackAt is the stack effect of levels at level, an enchanted level's
 // that of the top plain level.
-func stackAt(levels map[int32]stackEffect, level int32) (stackEffect, bool) {
+func stackAt(levels map[int32]StackEffect, level int32) (StackEffect, bool) {
 	if st, ok := levels[level]; ok {
 		return st, true
 	}
-	if level <= enchantLevels {
-		return stackEffect{}, false
+	if level <= EnchantLevels {
+		return StackEffect{}, false
 	}
 	top := int32(0)
 	for l := range levels {
-		if l <= enchantLevels {
+		if l <= EnchantLevels {
 			top = max(top, l)
 		}
 	}
@@ -221,6 +221,6 @@ func stackAt(levels map[int32]stackEffect, level int32) (stackEffect, bool) {
 	return st, ok
 }
 
-// enchantLevels is the last plain skill level: an enchanted skill level is
+// EnchantLevels is the last plain skill level: an enchanted skill level is
 // 101 and up.
-const enchantLevels = 100
+const EnchantLevels = 100

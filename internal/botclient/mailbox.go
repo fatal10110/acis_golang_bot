@@ -99,7 +99,7 @@ func (c Command) valid() bool {
 
 // maxPartyNames is the most names a lead or a join takes: the other members
 // of a full party (maxPartyMembers).
-const maxPartyNames = maxPartyMembers - 1
+const maxPartyNames = MaxPartyMembers - 1
 
 // validPartyNames reports 1 to maxPartyNames character names, single-spaced,
 // each 1 to 16 ASCII letters or digits, none twice in any case.
@@ -162,14 +162,14 @@ var (
 	ErrNoPartyFeature = errors.New("the bot's profile plays no party")
 )
 
-// mail is a command in a Bot's mailbox. queued is set when it came while no
+// Mail is a command in a Bot's mailbox. queued is set when it came while no
 // session ran: a follow or an assist then waits for its player to come in
 // sight instead of being refused. answer has room for the one answer.
 //
-// A mail with inspect set is an inspect instead (Bot.Inspect): the brain
+// A Mail with inspect set is an inspect instead (Bot.Inspect): the brain
 // answers it on inspect, which has room for the one Inspection, by
 // deadline on the bot's clock.
-type mail struct {
+type Mail struct {
 	cmd    Command
 	queued bool
 	answer chan error
@@ -192,7 +192,7 @@ type standing struct {
 // slot, the cycle end and publishes the status as their one owner. A Bot
 // plays one run, so a new run starts with no slot and no known leader.
 type botLink struct {
-	mail  chan mail
+	mail  chan Mail
 	order standing
 	// party is the party slot: the latest lead or join of the panel, the
 	// zero Command for none (docs/parties/orders.md). leaders are the
@@ -233,7 +233,7 @@ func (b *Bot) Command(c Command) (<-chan error, error) {
 	if b.stopped {
 		return nil, ErrStopped
 	}
-	m := mail{cmd: c, queued: !b.inSession, answer: make(chan error, 1)}
+	m := Mail{cmd: c, queued: !b.inSession, answer: make(chan error, 1)}
 	select {
 	case b.link.mail <- m:
 		return m.answer, nil
@@ -272,7 +272,7 @@ func (b *Bot) stop() {
 
 // command carries out a panel command at now and answers it, or takes an
 // inspect.
-func (b *Brain) command(m mail, now time.Time) {
+func (b *Brain) command(m Mail, now time.Time) {
 	if m.inspect != nil {
 		b.inspectAsked(m, now)
 		return

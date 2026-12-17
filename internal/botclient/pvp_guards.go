@@ -384,19 +384,19 @@ func (b *Brain) selectPending(id int32, now time.Time) bool {
 func (b *Brain) guardSent(a Action, now time.Time) {
 	g := &b.pvp.guard
 	switch a.kind {
-	case actAttack:
+	case ActAttack:
 		g.intent, g.clicked = a.object, a.object
-	case actCast:
+	case ActCast:
 		g.castOn = a.object
 		g.castDamage = a.object != b.world.Self.ObjectID && b.damageStep(a.skill) && b.mayFight(a.object, now)
 		if g.castDamage {
 			g.intent = a.object
 		}
-	case actMove, actSitStand:
+	case ActMove, ActSitStand:
 		g.intent, g.stopping = 0, 0
-	case actSelect:
+	case ActSelect:
 		g.selecting, g.selectAt, g.clicked = a.object, now, a.object
-	case actTargetCancel:
+	case ActTargetCancel:
 		g.escFor = b.world.Self.castEnd
 	}
 }
@@ -460,7 +460,7 @@ func (b *Brain) ruleGuard(now time.Time) (Action, bool) {
 	g.stopping = id
 	if b.casting(now) {
 		if g.castOn == id && g.castDamage && s.Landing(now) && now.Before(s.castEnd.Add(-escLead)) && !g.escFor.Equal(s.castEnd) {
-			return Action{kind: actTargetCancel, payload: botwire.EncodeRequestTargetCancel()}, true
+			return Action{kind: ActTargetCancel, payload: botwire.EncodeRequestTargetCancel()}, true
 		}
 		// Past the window (or answered with no MagicSkillUse yet): it
 		// lands; the move goes first once it did.
@@ -498,7 +498,7 @@ func (b *Brain) guardWake(ev Event, now time.Time) time.Time {
 	case RelationChanged, CharInfo, MoveToLocation, MagicSkillUse, MagicSkillCanceled, TargetUnselected, StopMove, ValidateLocation,
 		SystemMessage, UserInfo, JoinPledge, PledgeShowMemberListAll, PledgeShowMemberListDeleteAll:
 		if b.guardTarget(now) != 0 {
-			return now.Add(time.Second / frameRate)
+			return now.Add(time.Second / FrameRate)
 		}
 		return b.edgeCross(now)
 	}
@@ -523,7 +523,7 @@ func (b *Brain) edgeCross(now time.Time) time.Time {
 	if !ok || w == nil || !w.Moving(now) {
 		return time.Time{}
 	}
-	swing, frame := b.world.swingLength(), time.Second/frameRate
+	swing, frame := b.world.swingLength(), time.Second/FrameRate
 	end := w.move.end().Add(frame)
 	for t := now.Add(frame); !t.After(end); t = t.Add(frame) {
 		if b.edgeHeld(0, w, swing, t) {

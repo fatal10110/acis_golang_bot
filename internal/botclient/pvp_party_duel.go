@@ -73,7 +73,7 @@ func (b *Brain) partyDuelFoe(d *Duel, now time.Time) int32 {
 		return d.Opponent
 	}
 	id := int32(0)
-	if a := b.assist; b.assisted() != 0 && now.Sub(a.seen) <= attackerWindow && b.partyDuelLive(a.target, now) {
+	if a := b.assist; b.assisted() != 0 && now.Sub(a.seen) <= AttackerWindow && b.partyDuelLive(a.target, now) {
 		id = a.target
 	} else {
 		id = b.nearestPlayer(now, func(id int32, _ *Object) bool { return b.partyDuelLive(id, now) })

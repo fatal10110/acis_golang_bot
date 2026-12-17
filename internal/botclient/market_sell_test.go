@@ -28,7 +28,7 @@ func newSaleBrain(t *testing.T, items ...Item) *Brain {
 	p.Shop.Restock, p.Shop.Soulshots, p.Shop.Spiritshots = nil, ShotStock{}, ShotStock{}
 	p.Supply, p.Gear.Buy, p.Shop.SellAt = SupplyPolicy{}, false, 1
 	b.cfg.Travel.prices = map[int32]int32{animalSkin: 10, thread: 1}
-	b.world.Self.move = stopAt(Point{X: 520})
+	b.world.Self.move = StopAt(Point{X: 520})
 	return b
 }
 
@@ -69,13 +69,13 @@ func TestSaleToBuyStore(t *testing.T) {
 			if tc.keep {
 				b.persona.Holds = func(_ *World, it Item) Hold { return Hold{Keep: it.TemplateID == animalSkin} }
 			}
-			last := trainerStep{name: "list read: nothing sold", at: 4 * time.Second, events: []Event{skinWanted(buyerObj, tc.price)}, wantRule: "shop", wantKind: actMove}
+			last := trainerStep{name: "list read: nothing sold", at: 4 * time.Second, events: []Event{skinWanted(buyerObj, tc.price)}, wantRule: "shop", wantKind: ActMove}
 			if tc.sold != nil {
-				last.name, last.wantRule, last.wantKind, last.wantPayload = "list read: the skins sold", "market", actStoreSell, tc.sold
+				last.name, last.wantRule, last.wantKind, last.wantPayload = "list read: the skins sold", "market", ActStoreSell, tc.sold
 			}
 			runTrainerSteps(t, b, []trainerStep{
-				{name: "buy store in sight: peek, select", at: time.Second, events: []Event{buyStore(buyerObj, 600)}, wantRule: "market", wantKind: actSelect},
-				{name: "second click opens the list", at: 2 * time.Second, events: []Event{MyTargetSelected{ObjectID: buyerObj}}, wantRule: "market", wantKind: actTalk},
+				{name: "buy store in sight: peek, select", at: time.Second, events: []Event{buyStore(buyerObj, 600)}, wantRule: "market", wantKind: ActSelect},
+				{name: "second click opens the list", at: 2 * time.Second, events: []Event{MyTargetSelected{ObjectID: buyerObj}}, wantRule: "market", wantKind: ActTalk},
 				{name: "wait for the list", at: 3 * time.Second, wantRule: "market"},
 				last,
 			})
@@ -97,7 +97,7 @@ func TestSaleToBuyStore(t *testing.T) {
 			if err := b.handle([]Event{sold}, at(6*time.Second)); err != nil {
 				t.Fatal(err)
 			}
-			if rule, a := b.decide(at(6 * time.Second)); rule == "market" || a.kind == actStoreSell || b.market.active() {
+			if rule, a := b.decide(at(6 * time.Second)); rule == "market" || a.kind == ActStoreSell || b.market.active() {
 				t.Fatalf("decide = %q action %d, visit %+v: want the visit over", rule, a.kind, b.market)
 			}
 			if !b.market.cooled.held(buyerObj, at(6*time.Second)) {
@@ -113,11 +113,11 @@ func TestSaleToBuyStore(t *testing.T) {
 func TestSaleUnanswered(t *testing.T) {
 	b := newSaleBrain(t, skin)
 	runTrainerSteps(t, b, []trainerStep{
-		{name: "select", at: time.Second, events: []Event{buyStore(buyerObj, 600)}, wantRule: "market", wantKind: actSelect},
-		{name: "open", at: 2 * time.Second, events: []Event{MyTargetSelected{ObjectID: buyerObj}}, wantRule: "market", wantKind: actTalk},
-		{name: "sell", at: 3 * time.Second, events: []Event{skinWanted(buyerObj, 7)}, wantRule: "market", wantKind: actStoreSell},
+		{name: "select", at: time.Second, events: []Event{buyStore(buyerObj, 600)}, wantRule: "market", wantKind: ActSelect},
+		{name: "open", at: 2 * time.Second, events: []Event{MyTargetSelected{ObjectID: buyerObj}}, wantRule: "market", wantKind: ActTalk},
+		{name: "sell", at: 3 * time.Second, events: []Event{skinWanted(buyerObj, 7)}, wantRule: "market", wantKind: ActStoreSell},
 		{name: "wait for the deal", at: 3*time.Second + marketReplyTimeout - time.Millisecond, wantRule: "market"},
-		{name: "given up: the shop sells the skins", at: 3*time.Second + marketReplyTimeout, wantRule: "shop", wantKind: actMove},
+		{name: "given up: the shop sells the skins", at: 3*time.Second + marketReplyTimeout, wantRule: "shop", wantKind: ActMove},
 	})
 	if until := at(3*time.Second + marketReplyTimeout + b.persona.Market.Cooldown); !b.market.cooled[buyerObj].Equal(until) {
 		t.Fatalf("cooled = %v, want the owner left alone until %v", b.market.cooled, until)
@@ -131,15 +131,15 @@ func TestSaleUnanswered(t *testing.T) {
 func TestSaleBoard(t *testing.T) {
 	tests := []struct {
 		name   string
-		row    marketBuyRow
+		row    MarketBuyRow
 		cooled bool
 		want   bool
 	}{
-		{name: "wanted at 70 %: visited", row: marketBuyRow{item: animalSkin, count: 20, price: 7, wanted: 20}, want: true},
-		{name: "wanted at 40 %: not visited", row: marketBuyRow{item: animalSkin, count: 20, price: 4, wanted: 20}},
-		{name: "no longer wanted: not visited", row: marketBuyRow{item: animalSkin, count: 20, price: 7}},
-		{name: "another template: not visited", row: marketBuyRow{item: thread, count: 20, price: 7, wanted: 20}},
-		{name: "owner cooling down: not visited", row: marketBuyRow{item: animalSkin, count: 20, price: 7, wanted: 20}, cooled: true},
+		{name: "wanted at 70 %: visited", row: MarketBuyRow{item: animalSkin, count: 20, price: 7, wanted: 20}, want: true},
+		{name: "wanted at 40 %: not visited", row: MarketBuyRow{item: animalSkin, count: 20, price: 4, wanted: 20}},
+		{name: "no longer wanted: not visited", row: MarketBuyRow{item: animalSkin, count: 20, price: 7}},
+		{name: "another template: not visited", row: MarketBuyRow{item: thread, count: 20, price: 7, wanted: 20}},
+		{name: "owner cooling down: not visited", row: MarketBuyRow{item: animalSkin, count: 20, price: 7, wanted: 20}, cooled: true},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
@@ -147,7 +147,7 @@ func TestSaleBoard(t *testing.T) {
 			b.persona.Shop.SellAt = 5 // the shop errand stays out of it
 			r := NewStoreRegistry([]Point{{}}, nil, 5, 150)
 			claim, _ := r.claim(Point{X: 600}, false)
-			if !r.publish(claim, marketListing{kind: storeBuy, owner: buyerObj, name: "buyer", buy: []marketBuyRow{tc.row}}, t0) {
+			if !r.publish(claim, MarketListing{kind: storeBuy, owner: buyerObj, name: "buyer", buy: []MarketBuyRow{tc.row}}, t0) {
 				t.Fatal("publish refused")
 			}
 			b.cfg.Market = r
@@ -158,7 +158,7 @@ func TestSaleBoard(t *testing.T) {
 			}
 			want := trainerStep{name: "store in sight", at: time.Second, events: []Event{buyStore(buyerObj, 600)}}
 			if tc.want {
-				want.wantRule, want.wantKind = "market", actSelect
+				want.wantRule, want.wantKind = "market", ActSelect
 			}
 			runTrainerSteps(t, b, []trainerStep{want})
 			if !b.listings.nextPeek.Equal(peekAt) {

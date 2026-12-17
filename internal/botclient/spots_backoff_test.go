@@ -26,7 +26,7 @@ var backoffSelf = Point{X: 4000, Y: 4000}
 func newBackoffBrain(t *testing.T, spots ...datapack.Spot) (*Brain, *botmetrics.Registry) {
 	t.Helper()
 	b := newSpotBrain(t, 5, spots...)
-	b.world.Self.move = stopAt(backoffSelf)
+	b.world.Self.move = StopAt(backoffSelf)
 	b.walk.plan.Budget = 1
 	reg := botmetrics.NewRegistry()
 	b.metrics = reg.NewBot()
@@ -108,7 +108,7 @@ func TestSpotFailedRun(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			b, _ := newBackoffBrain(t, backoffSpots...)
-			b.world.Self.move = stopAt(tt.self)
+			b.world.Self.move = StopAt(tt.self)
 			if tt.budget == 0 {
 				b.walk.plan.Budget = walkBudget
 			}

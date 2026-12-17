@@ -18,24 +18,24 @@ import (
 // the same gates, so the three agree.
 func TestGuardGates(t *testing.T) {
 	// The frames of each gated kind, as the brain builds them.
-	frames := map[actionKind][][]byte{
-		actEmote:           {emoteAction(1).payload},
-		actSay:             {sayAction("x").payload},
-		actTell:            {botwire.EncodeSay2Tell("n", "x")},
-		actChatReply:       {botwire.EncodeSay2Tell("n", "x")},
-		actAnswer:          {botwire.EncodeSay2Tell("n", "x"), sayAction("x").payload},
-		actAnnounce:        {sayAction("x").payload},
-		actBypass:          {botwire.EncodeRequestBypassToServer("x")},
-		actSiegeList:       {botwire.EncodeRequestSiegeAttackerList(1), botwire.EncodeRequestSiegeDefenderList(1)},
-		actDrop:            {botwire.EncodeRequestDropItem(1, 1, Point{})},
-		actMultiSellChoose: {botwire.EncodeMultiSellChoose(1, 1, 1)},
-		actCraft:           {craftAction(1).payload},
-		actCrystallize:     {crystallizeAction(1).payload},
-		actOrder:           {botwire.EncodeRequestRecipeShopMakeItem(1, 1)},
+	frames := map[ActionKind][][]byte{
+		ActEmote:           {emoteAction(1).payload},
+		ActSay:             {sayAction("x").payload},
+		ActTell:            {botwire.EncodeSay2Tell("n", "x")},
+		ActChatReply:       {botwire.EncodeSay2Tell("n", "x")},
+		ActAnswer:          {botwire.EncodeSay2Tell("n", "x"), sayAction("x").payload},
+		ActAnnounce:        {sayAction("x").payload},
+		ActBypass:          {botwire.EncodeRequestBypassToServer("x")},
+		ActSiegeList:       {botwire.EncodeRequestSiegeAttackerList(1), botwire.EncodeRequestSiegeDefenderList(1)},
+		ActDrop:            {botwire.EncodeRequestDropItem(1, 1, Point{})},
+		ActMultiSellChoose: {botwire.EncodeMultiSellChoose(1, 1, 1)},
+		ActCraft:           {craftAction(1).payload},
+		ActCrystallize:     {crystallizeAction(1).payload},
+		ActOrder:           {botwire.EncodeRequestRecipeShopMakeItem(1, 1)},
 	}
 	seen := map[byte]bool{}
 	for k := range 1 << 8 {
-		kind := actionKind(k)
+		kind := ActionKind(k)
 		g := Action{kind: kind}.gate()
 		if g == gateNone {
 			if frames[kind] != nil {
@@ -70,13 +70,13 @@ func TestGuardGates(t *testing.T) {
 }
 
 // gateNames are the limits check's names of the gates.
-var gateNames = [gateCount]string{gateEmote: "emote", gateChat: "chat", gateBypass: "bypass", gateDrop: "drop", gateCraft: "craft", gateMultiSell: "multisell"}
+var gateNames = [gateCount]string{gateEmote: "emote", GateChat: "chat", gateBypass: "bypass", GateDrop: "drop", gateCraft: "craft", gateMultiSell: "multisell"}
 
 // TestGuardNumbers pins the guard's numbers to the stated margin.
 func TestGuardNumbers(t *testing.T) {
 	want := map[gate]time.Duration{
-		gateEmote: 2400 * time.Millisecond, gateChat: 2400 * time.Millisecond, gateBypass: 400 * time.Millisecond,
-		gateDrop: 1600 * time.Millisecond, gateCraft: 400 * time.Millisecond, gateMultiSell: 400 * time.Millisecond,
+		gateEmote: 2400 * time.Millisecond, GateChat: 2400 * time.Millisecond, gateBypass: 400 * time.Millisecond,
+		GateDrop: 1600 * time.Millisecond, gateCraft: 400 * time.Millisecond, gateMultiSell: 400 * time.Millisecond,
 	}
 	for g, d := range want {
 		if guardGap(g) != d {
@@ -173,7 +173,7 @@ func TestGuardBucket(t *testing.T) {
 			// 5 frames a second for a minute, after a full burst.
 			frames(g, frameBurst, t0)
 			for i := range 300 {
-				frames(g, 1, t0.Add(time.Duration(i+1)*time.Second/frameRate))
+				frames(g, 1, t0.Add(time.Duration(i+1)*time.Second/FrameRate))
 			}
 		}, 0},
 	}

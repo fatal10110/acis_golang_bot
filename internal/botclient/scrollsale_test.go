@@ -44,7 +44,7 @@ func newSaleCustomer(t *testing.T, r *StoreRegistry) *Brain {
 // newSalePair is a workshop (newManufactureBrain) at Create Item level,
 // with saleWsAdena, its open workshop listed on the board as l (owner and
 // kind set here), and a customer of newSaleCustomer; each sees the other.
-func newSalePair(t *testing.T, level int32, l marketListing) hoPair {
+func newSalePair(t *testing.T, level int32, l MarketListing) hoPair {
 	t.Helper()
 	ws := newManufactureBrain(t)
 	r := ws.cfg.Market
@@ -68,7 +68,7 @@ func newSalePair(t *testing.T, level int32, l marketListing) hoPair {
 
 // saleListing is the workshop's listing of the sale tests: Create Item 3
 // and the sword's row.
-var saleListing = marketListing{createItem: 3, maxMP: 300, craft: []marketCraftRow{{recipe: wsSwordRcp, product: wsSword, fee: 1000}}}
+var saleListing = MarketListing{createItem: 3, maxMP: 300, craft: []MarketCraftRow{{recipe: wsSwordRcp, product: wsSword, fee: 1000}}}
 
 // TestSaleScrollKept checks which recipe scroll a bot keeps from merchants
 // for a sale (saleScroll): a scroll of a D-grade product or above (the
@@ -129,14 +129,14 @@ func TestSaleScrollKept(t *testing.T) {
 func TestScrollSalePost(t *testing.T) {
 	tests := []struct {
 		name    string
-		listing marketListing
+		listing MarketListing
 		want    bool
 	}{
 		{name: "craft one level below", listing: saleListing, want: true},
-		{name: "craft at the level", listing: marketListing{createItem: 4}, want: true},
-		{name: "craft two levels below", listing: marketListing{createItem: 2}},
-		{name: "a store with no craft level", listing: marketListing{}},
-		{name: "the recipe listed", listing: marketListing{createItem: 4, craft: []marketCraftRow{{recipe: artisanRecipe, product: artisansSword, fee: 100}}}},
+		{name: "craft at the level", listing: MarketListing{createItem: 4}, want: true},
+		{name: "craft two levels below", listing: MarketListing{createItem: 2}},
+		{name: "a store with no craft level", listing: MarketListing{}},
+		{name: "the recipe listed", listing: MarketListing{createItem: 4, craft: []MarketCraftRow{{recipe: artisanRecipe, product: artisansSword, fee: 100}}}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -150,7 +150,7 @@ func TestScrollSalePost(t *testing.T) {
 				return
 			}
 			v, _ := p.r.snapshot(0, at(time.Second))
-			want := marketHandover{id: cust.hand.id, customer: hoCustomer, recipe: artisanRecipe, price: salePrice, crafters: []int32{selfID}, state: handoverPosted, expires: at(time.Second).Add(handoverPostTTL)}
+			want := MarketHandover{id: cust.hand.id, customer: hoCustomer, recipe: artisanRecipe, price: salePrice, crafters: []int32{selfID}, state: HandoverPosted, expires: at(time.Second).Add(HandoverPostTTL)}
 			if len(v.handovers) != 1 || !reflect.DeepEqual(v.handovers[0], want) || cust.hand.sale != artisanScroll || cust.hand.price != salePrice {
 				t.Fatalf("board %+v customer %+v, want %+v", v.handovers, cust.hand, want)
 			}
@@ -209,26 +209,26 @@ func TestScrollSaleFlow(t *testing.T) {
 		t.Fatalf("customer hand-over %+v, want posted and held", cust.hand)
 	}
 	now = at(2 * time.Second)
-	if name, a := ws.decide(now); name != "store" || a.kind != actStoreQuit {
+	if name, a := ws.decide(now); name != "store" || a.kind != ActStoreQuit {
 		t.Fatalf("workshop rule %q kind %v, want the store quit", name, a.kind)
 	}
 	ws.store = storeState{kind: storeSell, nextAt: now}
 	ws.world.Self.StoreType, ws.world.Self.Sitting = 0, false
 	now = at(3 * time.Second)
 	ws.decide(now)
-	if st, _ := p.state(now); st != handoverReady {
+	if st, _ := p.state(now); st != HandoverReady {
 		t.Fatalf("board %v, want ready", st)
 	}
 
 	now = at(4 * time.Second)
 	a, ok := cust.ruleHandover(now)
-	if !ok || a.kind != actTradeRequest || !reflect.DeepEqual(a.payload, botwire.EncodeTradeRequest(selfID)) {
+	if !ok || a.kind != ActTradeRequest || !reflect.DeepEqual(a.payload, botwire.EncodeTradeRequest(selfID)) {
 		t.Fatalf("customer action %+v %v, want a trade request to the workshop", a, ok)
 	}
 	cust.tradeSent(a, now)
 	now = at(5 * time.Second)
 	hoDeliver(t, ws, now, SendTradeRequest{SenderID: hoCustomer})
-	if a, ok := ws.ruleTrade(now); !ok || a.kind != actAnswerTrade {
+	if a, ok := ws.ruleTrade(now); !ok || a.kind != ActAnswerTrade {
 		t.Fatalf("workshop answer %+v, want an accept", a)
 	}
 	ws.tradeSent(answerTradeAction(true, hoCustomer), now)
@@ -243,7 +243,7 @@ func TestScrollSaleFlow(t *testing.T) {
 		t.Fatalf("customer step %+v before the price, want none", a)
 	}
 	a = ws.tradeStep(now)
-	if a.kind != actTradeAdd || !reflect.DeepEqual(a.payload, botwire.EncodeAddTradeItem(100, salePrice)) {
+	if a.kind != ActTradeAdd || !reflect.DeepEqual(a.payload, botwire.EncodeAddTradeItem(100, salePrice)) {
 		t.Fatalf("workshop step %+v, want the price's add", a)
 	}
 	ws.tradeSent(a, now)
@@ -259,7 +259,7 @@ func TestScrollSaleFlow(t *testing.T) {
 	// The customer adds the scroll, the workshop confirms, the customer
 	// last.
 	a = cust.tradeStep(now)
-	if a.kind != actTradeAdd || !reflect.DeepEqual(a.payload, botwire.EncodeAddTradeItem(saleScrollObj, 1)) {
+	if a.kind != ActTradeAdd || !reflect.DeepEqual(a.payload, botwire.EncodeAddTradeItem(saleScrollObj, 1)) {
 		t.Fatalf("customer step %+v, want the scroll's add", a)
 	}
 	cust.tradeSent(a, now)
@@ -268,13 +268,13 @@ func TestScrollSaleFlow(t *testing.T) {
 	if a := cust.tradeStep(now); a.kind != 0 {
 		t.Fatalf("customer step %+v before the workshop's confirm, want none", a)
 	}
-	if a := ws.tradeStep(now); a.kind != actTradeConfirm {
+	if a := ws.tradeStep(now); a.kind != ActTradeConfirm {
 		t.Fatalf("workshop step %+v, want its confirm", a)
 	}
 	ws.tradeSent(tradeConfirmAction(), now)
 	hoDeliver(t, ws, now, TradePressOwnOk{})
 	hoDeliver(t, cust, now, TradePressOtherOk{})
-	if a := cust.tradeStep(now); a.kind != actTradeConfirm {
+	if a := cust.tradeStep(now); a.kind != ActTradeConfirm {
 		t.Fatalf("customer step %+v, want its confirm", a)
 	}
 	cust.tradeSent(tradeConfirmAction(), now)
@@ -286,7 +286,7 @@ func TestScrollSaleFlow(t *testing.T) {
 	hoDeliver(t, ws, now, TradePressOtherOk{}, SendTradeDone{Success: true}, InventoryUpdate{Changes: []ItemChange{
 		{State: ItemAdded, Item: lootStack(0x2a01, artisanScroll, 1)}, {State: ItemModified, Item: adenaStack(saleWsAdena - salePrice)},
 	}})
-	if st, _ := p.state(now); st != handoverDone || !ws.hand.traded || cust.hand.id != 0 || cust.hand.sale != 0 {
+	if st, _ := p.state(now); st != HandoverDone || !ws.hand.traded || cust.hand.id != 0 || cust.hand.sale != 0 {
 		t.Fatalf("board %v workshop %+v customer %+v, want done and the customer's hand-over over", st, ws.hand, cust.hand)
 	}
 	if _, held := cust.ruleHandover(now); held {
@@ -311,23 +311,23 @@ func TestScrollSaleTradeRefuses(t *testing.T) {
 		offerable  []TradeItem
 		otherOk    bool
 		edit       func(b *Brain)
-		want       actionKind
+		want       ActionKind
 	}{
-		{name: "crafter: adds the price", crafter: true, offerable: []TradeItem{{ObjectID: 100, TemplateID: adenaID, Count: saleWsAdena}}, want: actTradeAdd},
-		{name: "crafter: no adena row to add", crafter: true, offerable: []TradeItem{{ObjectID: 100, TemplateID: adenaID, Count: salePrice - 1}}, want: actTradeCancel},
+		{name: "crafter: adds the price", crafter: true, offerable: []TradeItem{{ObjectID: 100, TemplateID: adenaID, Count: saleWsAdena}}, want: ActTradeAdd},
+		{name: "crafter: no adena row to add", crafter: true, offerable: []TradeItem{{ObjectID: 100, TemplateID: adenaID, Count: salePrice - 1}}, want: ActTradeCancel},
 		{
 			name: "crafter: adena under its floor since the claim", crafter: true, offerable: []TradeItem{{ObjectID: 100, TemplateID: adenaID, Count: saleWsAdena}},
-			edit: func(b *Brain) { b.world.Inventory.Items[100] = adenaStack(salePrice) }, want: actTradeCancel,
+			edit: func(b *Brain) { b.world.Inventory.Items[100] = adenaStack(salePrice) }, want: ActTradeCancel,
 		},
-		{name: "crafter: the scroll in", crafter: true, own: []TradeItem{pay}, other: []TradeItem{scroll}, want: actTradeConfirm},
-		{name: "crafter: two scrolls", crafter: true, own: []TradeItem{pay}, other: []TradeItem{{ObjectID: 5, TemplateID: artisanScroll, Count: 2}}, want: actTradeCancel},
-		{name: "crafter: another item", crafter: true, own: []TradeItem{pay}, other: []TradeItem{{ObjectID: 6, TemplateID: projPart, Count: 1}}, want: actTradeCancel},
-		{name: "crafter: its add short", crafter: true, own: []TradeItem{{ObjectID: 100, TemplateID: adenaID, Count: 100}}, other: []TradeItem{scroll}, want: actTradeCancel},
-		{name: "customer: paid", other: []TradeItem{pay}, own: []TradeItem{scroll}, otherOk: true, want: actTradeConfirm},
-		{name: "customer: paid more", other: []TradeItem{{ObjectID: 100, TemplateID: adenaID, Count: salePrice + 1}}, own: []TradeItem{scroll}, otherOk: true, want: actTradeConfirm},
-		{name: "customer: paid less", other: []TradeItem{{ObjectID: 100, TemplateID: adenaID, Count: salePrice - 1}}, own: []TradeItem{scroll}, want: actTradeCancel},
-		{name: "customer: an item for adena", other: []TradeItem{{ObjectID: 6, TemplateID: projPart, Count: 1}}, own: []TradeItem{scroll}, want: actTradeCancel},
-		{name: "customer: adena and an item", other: []TradeItem{pay, {ObjectID: 6, TemplateID: projPart, Count: 1}}, own: []TradeItem{scroll}, want: actTradeCancel},
+		{name: "crafter: the scroll in", crafter: true, own: []TradeItem{pay}, other: []TradeItem{scroll}, want: ActTradeConfirm},
+		{name: "crafter: two scrolls", crafter: true, own: []TradeItem{pay}, other: []TradeItem{{ObjectID: 5, TemplateID: artisanScroll, Count: 2}}, want: ActTradeCancel},
+		{name: "crafter: another item", crafter: true, own: []TradeItem{pay}, other: []TradeItem{{ObjectID: 6, TemplateID: projPart, Count: 1}}, want: ActTradeCancel},
+		{name: "crafter: its add short", crafter: true, own: []TradeItem{{ObjectID: 100, TemplateID: adenaID, Count: 100}}, other: []TradeItem{scroll}, want: ActTradeCancel},
+		{name: "customer: paid", other: []TradeItem{pay}, own: []TradeItem{scroll}, otherOk: true, want: ActTradeConfirm},
+		{name: "customer: paid more", other: []TradeItem{{ObjectID: 100, TemplateID: adenaID, Count: salePrice + 1}}, own: []TradeItem{scroll}, otherOk: true, want: ActTradeConfirm},
+		{name: "customer: paid less", other: []TradeItem{{ObjectID: 100, TemplateID: adenaID, Count: salePrice - 1}}, own: []TradeItem{scroll}, want: ActTradeCancel},
+		{name: "customer: an item for adena", other: []TradeItem{{ObjectID: 6, TemplateID: projPart, Count: 1}}, own: []TradeItem{scroll}, want: ActTradeCancel},
+		{name: "customer: adena and an item", other: []TradeItem{pay, {ObjectID: 6, TemplateID: projPart, Count: 1}}, own: []TradeItem{scroll}, want: ActTradeCancel},
 		{name: "customer: paid, not confirmed", other: []TradeItem{pay}, own: []TradeItem{scroll}, want: 0},
 	}
 	for _, tt := range tests {
@@ -368,7 +368,7 @@ func TestScrollSaleTradeRefuses(t *testing.T) {
 // scroll, a lower template the workshop's listing already lists, is passed
 // over and the Artisan's Sword's posted.
 func TestScrollSalePostSkipsUntaken(t *testing.T) {
-	listed := marketListing{createItem: 3, craft: []marketCraftRow{{recipe: falchRecipe, product: falchion, fee: 100}}}
+	listed := MarketListing{createItem: 3, craft: []MarketCraftRow{{recipe: falchRecipe, product: falchion, fee: 100}}}
 	p := newSalePair(t, 3, listed)
 	cust := p.cust
 	cust.world.Inventory.Items[0x10000d03] = lootStack(0x10000d03, falchScroll, 1)

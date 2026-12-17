@@ -12,7 +12,7 @@ import (
 // without force, whom the server attacks on the second click instead of
 // opening its store (network/player_follow.go actOnPlayer).
 func buysFromBot(o *Object) bool {
-	return o != nil && o.Kind == KindPlayer && o.StoreType == storeTypeBuy && !o.Dead && !flagged(o) && !o.Attackable
+	return o != nil && o.Kind == KindPlayer && o.StoreType == storeTypeBuy && !o.Dead && !Flagged(o) && !o.Attackable
 }
 
 // startSale starts a market visit at a buy store in sight whose owner is
@@ -104,7 +104,7 @@ func (b *Brain) startSale(now time.Time) bool {
 // only when the board's version moved (StoreRegistry.snapshot), its sell
 // listings then taken into the listing cache (boardListings); empty
 // without a board (Config.Market).
-func (b *Brain) readBoard(now time.Time) *marketView {
+func (b *Brain) readBoard(now time.Time) *MarketView {
 	if r := b.cfg.Market; r != nil {
 		if v, ok := r.snapshot(b.board.version, now); ok {
 			b.board = v
@@ -115,14 +115,14 @@ func (b *Brain) readBoard(now time.Time) *marketView {
 }
 
 // buyRows are the rows of the buy store listings of v, by owner.
-func (v *marketView) buyRows() map[int32][]marketBuyRow {
-	var out map[int32][]marketBuyRow
+func (v *MarketView) buyRows() map[int32][]MarketBuyRow {
+	var out map[int32][]MarketBuyRow
 	for _, l := range v.listings {
 		if l.kind != storeBuy {
 			continue
 		}
 		if out == nil {
-			out = make(map[int32][]marketBuyRow)
+			out = make(map[int32][]MarketBuyRow)
 		}
 		out[l.owner] = append(out[l.owner], l.buy...)
 	}
@@ -133,7 +133,7 @@ func (v *marketView) buyRows() map[int32][]marketBuyRow {
 // template of junk at a price over the merchant's buy-back, priced at the
 // travel map's reference price: a template it holds no price for is
 // left to the list a click opens.
-func (b *Brain) boardBuys(rows []marketBuyRow, junk map[int32]Item) bool {
+func (b *Brain) boardBuys(rows []MarketBuyRow, junk map[int32]Item) bool {
 	for _, r := range rows {
 		if r.wanted < 1 {
 			continue

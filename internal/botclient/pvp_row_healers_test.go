@@ -46,16 +46,16 @@ func checkHealerPvPRows(t *testing.T, classes map[int32]datapack.Class, skills m
 // learn; PP plays the Cleric's list and SE the Shillien Oracle's; the CL,
 // EO and SO lists stay as they are for their first professions.
 func TestPvPRowHealerKits(t *testing.T) {
-	cl := []int32{skillMentalShield, skillDryadRoot, skillIceBolt, skillWindStrike, skillDryadRoot}
-	eo := []int32{skillMentalShield, skillWindShackle, skillDryadRoot, skillIceBolt, skillWindStrike, skillDryadRoot}
-	so := []int32{skillMentalShield, skillVampiricTouch, skillWindShackle, skillDryadRoot, skillCursePoison, skillIceBolt, skillWindStrike, skillDryadRoot}
+	cl := []int32{SkillMentalShield, skillDryadRoot, skillIceBolt, skillWindStrike, skillDryadRoot}
+	eo := []int32{SkillMentalShield, skillWindShackle, skillDryadRoot, skillIceBolt, skillWindStrike, skillDryadRoot}
+	so := []int32{SkillMentalShield, SkillVampiricTouch, skillWindShackle, skillDryadRoot, skillCursePoison, skillIceBolt, skillWindStrike, skillDryadRoot}
 	for _, tc := range []struct {
 		name  string
 		class int32
 		want  []int32
 	}{
-		{"BI", classBishop, []int32{skillMentalShield, skillDryadRoot, skillIceBolt, skillWindStrike, skillTrance, skillDryadRoot, skillTrance}},
-		{"EE", classElvenElder, []int32{skillMentalShield, skillWindShackle, skillDryadRoot, skillIceBolt, skillWindStrike, skillTrance, skillDryadRoot, skillTrance}},
+		{"BI", classBishop, []int32{SkillMentalShield, skillDryadRoot, skillIceBolt, skillWindStrike, skillTrance, skillDryadRoot, skillTrance}},
+		{"EE", classElvenElder, []int32{SkillMentalShield, skillWindShackle, skillDryadRoot, skillIceBolt, skillWindStrike, skillTrance, skillDryadRoot, skillTrance}},
 		{"PP", classProphet, cl},
 		{"SE", classShillienElder, so},
 		{"CL", classCleric, cl},
@@ -63,7 +63,7 @@ func TestPvPRowHealerKits(t *testing.T) {
 		{"SO", classShillienOracle, so},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			kit := professionKits[tc.class]
+			kit := ProfessionKits[tc.class]
 			if got := stepSkills(kit.PvP); !slices.Equal(got, tc.want) {
 				t.Errorf("kit PvP %v, want %v", got, tc.want)
 			}
@@ -96,12 +96,12 @@ func TestPvPRowHealerKits(t *testing.T) {
 // from a poisoned one.
 func TestPvPRowBI(t *testing.T) {
 	shielded := func(t *testing.T, b *Brain) {
-		b.handleOne(t, AbnormalStatusUpdate{Effects: []Effect{{SkillID: skillMentalShield, Level: 1, Left: 1200 * time.Second}}}, at(time.Second))
+		b.handleOne(t, AbnormalStatusUpdate{Effects: []Effect{{SkillID: SkillMentalShield, Level: 1, Left: 1200 * time.Second}}}, at(time.Second))
 	}
 	runPvPRowCases(t, []pvpRowCase{
 		{name: "vs melee: Dryad Root", class: classBishop, level: 56, opp: lyrWarrior, skill: skillDryadRoot},
 		{name: "vs melee, Dryad Root on reuse: Ice Bolt (kite)", class: classBishop, level: 56, opp: lyrWarrior, setup: reusing(skillDryadRoot), skill: skillIceBolt},
-		{name: "vs a caster: Mental Shield", class: classBishop, level: 56, opp: lyrMystic, skill: skillMentalShield, onSelf: true},
+		{name: "vs a caster: Mental Shield", class: classBishop, level: 56, opp: lyrMystic, skill: SkillMentalShield, onSelf: true},
 		{name: "vs a caster, shielded: Wind Strike, no Trance", class: classBishop, level: 56, opp: lyrMystic, setup: shielded, skill: skillWindStrike},
 		{name: "@56 vs a Cleric's Heal (5 s): Trance", class: classBishop, level: 56, opp: lyrCleric, setup: both(opened, healCast(5*time.Second)), skill: skillTrance},
 		{name: "@55 vs a Cleric's Heal (5 s): no Trance, Wind Strike", class: classBishop, level: 55, opp: lyrCleric, setup: both(opened, healCast(5*time.Second)), skill: skillWindStrike},

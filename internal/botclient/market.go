@@ -153,17 +153,17 @@ func (m *marketVisit) sent(a Action, now time.Time) {
 		return
 	}
 	switch a.kind {
-	case actSelect:
+	case ActSelect:
 		m.clicks++
-	case actTalk:
+	case ActTalk:
 		m.clicks++
 		m.step, m.waitUntil = marketAsked, now.Add(marketReplyTimeout)
-	case actStoreBuy, actStoreSell:
+	case ActStoreBuy, ActStoreSell:
 		m.step, m.list, m.sale, m.waitUntil = marketBuying, nil, nil, now.Add(marketReplyTimeout)
-	case actOrder:
+	case ActOrder:
 		m.orders++
 		m.step, m.outcome, m.waitUntil, m.invSeen = marketOrdering, orderSilent, now.Add(marketReplyTimeout), false
-	case actMakeInfo:
+	case ActMakeInfo:
 		m.nextInfo = now.Add(makeInfoGap)
 	}
 }
@@ -174,7 +174,7 @@ func (m *marketVisit) sent(a Action, now time.Time) {
 // attackable without force, whom the server attacks on the second click
 // instead of opening its store (network/player_follow.go actOnPlayer).
 func sellsToBot(o *Object) bool {
-	return o != nil && o.Kind == KindPlayer && o.StoreType == storeTypeSell && !o.Dead && !flagged(o) && !o.Attackable
+	return o != nil && o.Kind == KindPlayer && o.StoreType == storeTypeSell && !o.Dead && !Flagged(o) && !o.Attackable
 }
 
 // ruleMarket is a rule 9 errand: with supplies to refill or a gear goal,
@@ -246,14 +246,14 @@ func (b *Brain) ruleMarket(now time.Time) (Action, bool) {
 	}
 	if l := m.list; l != nil {
 		if rows := b.marketRows(*l); len(rows) > 0 {
-			return Action{kind: actStoreBuy, payload: botwire.EncodeRequestPrivateStoreBuy(l.OwnerID, rows), object: m.v.obj}, true
+			return Action{kind: ActStoreBuy, payload: botwire.EncodeRequestPrivateStoreBuy(l.OwnerID, rows), object: m.v.obj}, true
 		}
 		m.end(now, cooldown)
 		return Action{}, false
 	}
 	if l := m.sale; l != nil {
 		if rows := b.saleRows(*l); len(rows) > 0 {
-			return Action{kind: actStoreSell, payload: botwire.EncodeRequestPrivateStoreSell(l.OwnerID, rows), object: m.v.obj}, true
+			return Action{kind: ActStoreSell, payload: botwire.EncodeRequestPrivateStoreSell(l.OwnerID, rows), object: m.v.obj}, true
 		}
 		m.end(now, cooldown)
 		return Action{}, false
@@ -304,7 +304,7 @@ func (b *Brain) startMarket(now time.Time) bool {
 	from := b.world.Self.Position(now)
 	var wants []want
 	planned := false
-	wanted := func(rows []marketSellRow) bool {
+	wanted := func(rows []MarketSellRow) bool {
 		if !planned {
 			wants, planned = b.marketWants(), true
 		}

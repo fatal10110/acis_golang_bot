@@ -19,9 +19,9 @@ const (
 // sourcePiece is the piece of n units of id a customer carrying adena
 // publishes at tier t: its reference price, bounded so the units take at
 // most the adena past the tier's floor.
-func sourcePiece(b *Brain, id int32, n int32, adena int64, t tier) wantPiece {
+func sourcePiece(b *Brain, id int32, n int32, adena int64, t tier) WantPiece {
 	left := max(adena-b.floor(t), 0)
-	return wantPiece{item: id, units: n, price: min(int64(b.cfg.Travel.prices[id]), left/int64(n))}
+	return WantPiece{item: id, units: n, price: min(int64(b.cfg.Travel.prices[id]), left/int64(n))}
 }
 
 // sourceMarket gives b object id srcBot and a market board over its travel
@@ -75,9 +75,9 @@ func TestLedgerSourceArrows(t *testing.T) {
 			b := newArcherBrain(t, 1, append(tt.items, adenaStack(adena))...)
 			arrowSource(b.cfg.Travel, tt.sold, tt.crafted, tt.dropped)
 			r := sourceMarket(b)
-			var want []wantPiece
+			var want []WantPiece
 			if tt.units > 0 {
-				want = []wantPiece{sourcePiece(b, boneArrow, tt.units, adena, tierSupplies)}
+				want = []WantPiece{sourcePiece(b, boneArrow, tt.units, adena, tierSupplies)}
 			}
 			if got := b.sourcePieces(); !reflect.DeepEqual(got, want) {
 				t.Fatalf("sourcePieces = %+v, want %+v", got, want)
@@ -144,7 +144,7 @@ func TestLedgerSourceEnchant(t *testing.T) {
 				m.drops[srcNPC] = append(m.drops[srcNPC], itemDrop{item: scrollAD, each: 0.001})
 			}
 			r := sourceMarket(b)
-			var want []wantPiece
+			var want []WantPiece
 			for _, id := range []int32{scrollWD, scrollAD} {
 				if n := tt.want[id]; n > 0 {
 					want = append(want, sourcePiece(b, id, n, adena, tierGear))
@@ -184,7 +184,7 @@ func TestLedgerSourceCrystals(t *testing.T) {
 			b := newLuxuryBrain(t, tt.items...)
 			b.listings.prices = map[int32]int64{crystalC: 1000, crystalD: 300}
 			r := sourceMarket(b)
-			var want []wantPiece
+			var want []WantPiece
 			if tt.d > 0 {
 				want = append(want, sourcePiece(b, crystalD, tt.d, 2000000, tierGear))
 			}
@@ -215,7 +215,7 @@ func TestLedgerSourcePacing(t *testing.T) {
 	arrowSource(b.cfg.Travel, false, true, false)
 	r := sourceMarket(b)
 	version := r.board.version
-	full := []wantPiece{sourcePiece(b, boneArrow, 1000, adena, tierSupplies)}
+	full := []WantPiece{sourcePiece(b, boneArrow, 1000, adena, tierSupplies)}
 	b.publishDemand(t0)
 	if got := r.board.sources[srcBot]; !reflect.DeepEqual(got, full) {
 		t.Fatalf("board sources at t0 %+v, want %+v", got, full)
@@ -226,7 +226,7 @@ func TestLedgerSourcePacing(t *testing.T) {
 	if got := r.board.sources[srcBot]; !reflect.DeepEqual(got, full) {
 		t.Fatalf("board sources within the gap %+v, want the t0 ones", got)
 	}
-	some := []wantPiece{sourcePiece(b, boneArrow, 850, adena, tierSupplies)}
+	some := []WantPiece{sourcePiece(b, boneArrow, 850, adena, tierSupplies)}
 	b.publishDemand(t0.Add(demandGap))
 	if got := r.board.sources[srcBot]; !reflect.DeepEqual(got, some) {
 		t.Fatalf("board sources after the gap %+v, want %+v", got, some)

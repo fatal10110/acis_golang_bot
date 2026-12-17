@@ -189,17 +189,17 @@ func TestStoreIterates(t *testing.T) {
 	runTrainerSteps(t, b, storeSessionSteps())
 	manage := PrivateStoreManageListSell{OwnerID: selfID, Adena: 10, Candidates: []StoreItem{skinCand}}
 	runTrainerSteps(t, b, []trainerStep{
-		{name: "quit at the deadline", at: deadline, wantRule: "store", wantKind: actStoreQuit, wantPayload: botwire.EncodeRequestPrivateStoreQuitSell()},
-		{name: "stand up", at: deadline + 2*time.Second, setup: func(b *Brain) { b.world.Self.StoreType = 0 }, wantRule: "store", wantKind: actSitStand},
+		{name: "quit at the deadline", at: deadline, wantRule: "store", wantKind: ActStoreQuit, wantPayload: botwire.EncodeRequestPrivateStoreQuitSell()},
+		{name: "stand up", at: deadline + 2*time.Second, setup: func(b *Brain) { b.world.Self.StoreType = 0 }, wantRule: "store", wantKind: ActSitStand},
 		{name: "wait for the stand", at: deadline + 3*time.Second, wantRule: "store"},
 		{name: "stood: session over", at: over, events: []Event{ChangeWaitType{ObjectID: selfID, Type: WaitStanding}}},
 		{name: "Retry over, still in town: no store", at: over + 6*time.Minute},
 		{name: "out of town", at: over + 7*time.Minute, events: []Event{TeleportToLocation{ObjectID: selfID, Pos: Point{X: 10000}}}},
-		{name: "back in town: open", at: over + 8*time.Minute, events: []Event{TeleportToLocation{ObjectID: selfID, Pos: Point{}}}, wantRule: "store", wantKind: actStoreManage},
-		{name: "title", at: over + 8*time.Minute + time.Second, events: []Event{manage}, wantRule: "store", wantKind: actStoreTitle},
+		{name: "back in town: open", at: over + 8*time.Minute, events: []Event{TeleportToLocation{ObjectID: selfID, Pos: Point{}}}, wantRule: "store", wantKind: ActStoreManage},
+		{name: "title", at: over + 8*time.Minute + time.Second, events: []Event{manage}, wantRule: "store", wantKind: ActStoreTitle},
 		{
 			// 1.26 times the buy-back of 5, down from 1.4 times.
-			name: "list the unsold skin cheaper", at: over + 8*time.Minute + 2*time.Second, wantRule: "store", wantKind: actStoreList,
+			name: "list the unsold skin cheaper", at: over + 8*time.Minute + 2*time.Second, wantRule: "store", wantKind: ActStoreList,
 			wantPayload: botwire.EncodeSetPrivateStoreListSell(false, []storeRow{{Object: 102, Count: 10, Price: 6}}),
 		},
 	})

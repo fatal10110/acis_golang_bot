@@ -247,7 +247,7 @@ func TestSummonFlow(t *testing.T) {
 	if rule, a := b.decide(at(time.Second)); rule != "summon" || !bytes.Equal(a.payload, encodeCast(skillSummonKai)) {
 		t.Fatalf("decide = %q % x, want the summon", rule, a.payload)
 	}
-	sendNow(t, b, Action{kind: actCast, payload: encodeCast(skillSummonKai), object: selfID, skill: skillSummonKai}, at(time.Second))
+	sendNow(t, b, Action{kind: ActCast, payload: encodeCast(skillSummonKai), object: selfID, skill: skillSummonKai}, at(time.Second))
 	b.world.Apply(kaiInfo(1000), at(17*time.Second))
 	b.world.Apply(Die{ObjectID: kaiServitor}, at(60*time.Second))
 	if rule, _ := b.decide(at(61 * time.Second)); rule == "summon" {
@@ -312,7 +312,7 @@ func TestServitorBuffs(t *testing.T) {
 	}
 	cast := func(d time.Duration, skill int32, started bool) {
 		t.Helper()
-		sendNow(t, b, Action{kind: actCast, payload: encodeCast(skill), object: kaiServitor, skill: skill}, at(d))
+		sendNow(t, b, Action{kind: ActCast, payload: encodeCast(skill), object: kaiServitor, skill: skill}, at(d))
 		b.castAt = time.Time{}
 		b.world.holdSkill(skill, time.Time{})
 		if started {
@@ -372,7 +372,7 @@ func TestServitorBuffCanceled(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			b := upkeepBrain(t, summonerTestKit, allSummons)
 			b.world.Apply(kaiInfo(1000), t0)
-			sendNow(t, b, Action{kind: actCast, payload: pdef, object: kaiServitor, skill: skillServitorPDef}, at(time.Second))
+			sendNow(t, b, Action{kind: ActCast, payload: pdef, object: kaiServitor, skill: skillServitorPDef}, at(time.Second))
 			b.castAt = time.Time{}
 			b.world.holdSkill(skillServitorPDef, time.Time{})
 			events := []Event{

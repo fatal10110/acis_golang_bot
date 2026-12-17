@@ -48,7 +48,7 @@ func TestRotationFiller(t *testing.T) {
 			}
 			a := b.fight(npcID, now)
 			if tt.skill == 0 {
-				if a.kind == actCast && a.skill == fixFiller {
+				if a.kind == ActCast && a.skill == fixFiller {
 					t.Fatal("the filler went out under the MP reserve")
 				}
 				return

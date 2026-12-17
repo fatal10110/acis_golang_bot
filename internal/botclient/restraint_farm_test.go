@@ -29,7 +29,7 @@ func TestRestraintFarmTarget(t *testing.T) {
 				t.Fatal("no spot held")
 			}
 			b.spot.arrived = true
-			b.world.Self.move = stopAt(b.spot.at)
+			b.world.Self.move = StopAt(b.spot.at)
 			b.world.Self.Level = 20
 			b.persona.Party.Restrain = tt.restrain
 			b.cfg.Travel.npcLevels = map[int32]int{toadNPC: 2, breakToad: tt.other}
@@ -85,7 +85,7 @@ func TestRestraintServitorGuard(t *testing.T) {
 			now := at(time.Second)
 			b.world.Apply(tt.hit, now)
 			a, ok := b.ruleServitor(now)
-			if got := ok && a.kind == actSelect && a.object == npcID; got != tt.want {
+			if got := ok && a.kind == ActSelect && a.object == npcID; got != tt.want {
 				t.Fatalf("guard %v (%v on %#x), want the monster selected %v", ok, a.kind, a.object, tt.want)
 			}
 		})

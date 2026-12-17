@@ -73,7 +73,7 @@ func archerKites(t *testing.T, class, skill int32, skills []int32, setup func(*t
 		setup(t, b)
 	}
 	play(t, b, []beat{
-		{at: time.Second, kind: actCast, skill: skill},
+		{at: time.Second, kind: ActCast, skill: skill},
 		{at: time.Second + 100*time.Millisecond, ev: selfCast(skill, 3*time.Second), noDecide: true},
 	})
 	b.world.holdSkill(skill, at(time.Minute)) // its reuse
@@ -89,7 +89,7 @@ func archerKites(t *testing.T, class, skill int32, skills []int32, setup func(*t
 	if _, err := b.send(a, now); err != nil {
 		t.Fatal(err)
 	}
-	b.world.Self.move = stopAt(want)
+	b.world.Self.move = StopAt(want)
 	if got := castOf(t, b, at(6*time.Second)); got != next {
 		t.Fatalf("cast %d at the stand point, want %d", got, next)
 	}

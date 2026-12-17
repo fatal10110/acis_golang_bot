@@ -92,12 +92,12 @@ var (
 	ErrConnLost = errors.New("game connection lost")
 )
 
-// connLost is queued by the session's reader goroutine after ReadEvents
+// ConnLost is queued by the session's reader goroutine after ReadEvents
 // ends with an error, behind every event read before: the brain sees a
 // ServerClose or LeaveWorld before it.
-type connLost struct{ err error }
+type ConnLost struct{ err error }
 
-func (connLost) IsEvent() {}
+func (ConnLost) IsEvent() {}
 
 // panicError is a panic recovered at one of a bot's isolation boundaries:
 // its attempt (Bot.attempt) or its session's reader. It ends that attempt
@@ -269,7 +269,7 @@ func NewBot(cfg SessionConfig, account, password string, bot BotConfig, rng *ran
 		b.newBrain = NewBrain
 	}
 	b.net = netDialer{cfg: &b.cfg}
-	b.link.mail = make(chan mail, mailboxSize)
+	b.link.mail = make(chan Mail, mailboxSize)
 	b.link.board.store(Status{State: StateNew, Character: ch.Name, Preset: bot.Preset, Ledger: b.valuables.ledger(), Project: b.projects.status()})
 	return b, nil
 }
@@ -458,7 +458,7 @@ func (b *Bot) play(ctx context.Context, g gameSession, self Self) error {
 	go func() {
 		defer close(readerDone)
 		if err := b.read(g, q, done); err != nil {
-			q.push(connLost{err: err}, done)
+			q.push(ConnLost{err: err}, done)
 		}
 	}()
 	reading = true

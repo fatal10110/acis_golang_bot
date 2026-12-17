@@ -23,7 +23,7 @@ func newTownStoreBrain(t *testing.T, keeper Point) *Brain {
 func landAtKeeper(b *Brain, keeper Point) {
 	b.wh.queue.take()
 	b.wh.private = WarehouseStatus{Known: true}
-	b.world.Self.move = stopAt(keeper)
+	b.world.Self.move = StopAt(keeper)
 }
 
 // TestWorkshopTownStore replays a town spell in a town whose only private
@@ -61,12 +61,12 @@ func TestWorkshopTownStore(t *testing.T) {
 		if picked := b.store.kind != storeSell || b.store.products; picked || b.walk.dest != (Point{}) {
 			t.Fatalf("decision %d: walk to %+v, session picked %v: want the walk to the anchor and no session", i, b.walk.dest, picked)
 		}
-		if a.kind == actHold {
+		if a.kind == ActHold {
 			// The walker waits a position tick past a segment's end.
 			now = now.Add(positionTick)
 			continue
 		}
-		if a.kind != actMove || !a.walk {
+		if a.kind != ActMove || !a.walk {
 			t.Fatalf("decision %d: action %d walk %v, want a walk segment or a hold", i, a.kind, a.walk)
 		}
 		if sent, err := b.send(a, now); err != nil || !sent {
@@ -141,7 +141,7 @@ func TestWorkshopTownSteps(t *testing.T) {
 			}
 			now := at(time.Second)
 			a, ok := b.ruleWorkshop(now)
-			if walks := ok && a.kind == actMove; walks != tt.wantWalk {
+			if walks := ok && a.kind == ActMove; walks != tt.wantWalk {
 				t.Fatalf("at the keeper: rule %v action %d, want a walk back %v", ok, a.kind, tt.wantWalk)
 			}
 			if b.ws.step != wsSessions {
@@ -152,7 +152,7 @@ func TestWorkshopTownSteps(t *testing.T) {
 				// The segment never ran: the walk back is still walking
 				// when its deadline comes.
 				now = now.Add(workshopStepTimeout)
-				if a, ok := b.ruleWorkshop(now); ok || a.kind == actMove {
+				if a, ok := b.ruleWorkshop(now); ok || a.kind == ActMove {
 					t.Fatalf("at the deadline: rule %v action %d, want the walk back given up", ok, a.kind)
 				}
 				walking = false
@@ -164,7 +164,7 @@ func TestWorkshopTownSteps(t *testing.T) {
 				t.Fatalf("walk back given up at %v, want %v", b.ws.backBy, now)
 			}
 			if tt.timeout {
-				if a, ok := b.ruleWorkshop(now.Add(time.Second)); ok || a.kind == actMove {
+				if a, ok := b.ruleWorkshop(now.Add(time.Second)); ok || a.kind == ActMove {
 					t.Fatalf("after the deadline: rule %v action %d, want no new walk back this spell", ok, a.kind)
 				}
 			}

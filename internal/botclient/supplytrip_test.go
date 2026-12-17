@@ -35,7 +35,7 @@ func newTripBrain(t *testing.T, items ...Item) *Brain {
 	b.persona.Supply = defaultSupplyPolicy()
 	b.persona.Potions = []int32{lesserHealingPotion}
 	b.cfg.Travel = &TravelMap{
-		gatekeepers: []gatekeeper{{npcID: townGK, at: town}},
+		gatekeepers: []Gatekeeper{{npcID: townGK, at: town}},
 		weights:     map[int32]int32{lesserHealingPotion: 5, scrollOfEscape: 120, junkMat: 10, keptMat: 10},
 		spawnedSold: map[int32]bool{lesserHealingPotion: true},
 	}
@@ -164,7 +164,7 @@ func TestSupplyCauseGear(t *testing.T) {
 func decideSend(t *testing.T, b *Brain, now time.Time) (string, Action) {
 	t.Helper()
 	rule, a := b.decide(now)
-	if a.kind != actHold {
+	if a.kind != ActHold {
 		if _, err := b.send(a, now); err != nil {
 			t.Fatal(err)
 		}
@@ -182,7 +182,7 @@ func TestSupplyTripScroll(t *testing.T) {
 	b.supplyTrip.potions = true
 	now := at(time.Minute)
 	rule, a := decideSend(t, b, now)
-	if rule != "supply" || a.kind != actUseItem || a.item != scrollOfEscape {
+	if rule != "supply" || a.kind != ActUseItem || a.item != scrollOfEscape {
 		t.Fatalf("decide = rule %q action %d item %d, want supply UseItem of the scroll", rule, a.kind, a.item)
 	}
 	if b.spot.held || b.cfg.Spots.Held(0) != 0 {
@@ -222,7 +222,7 @@ func TestSupplyTripScroll(t *testing.T) {
 		if h.edit != nil {
 			h.edit(b, when)
 		}
-		if rule, a := decideSend(t, b, when); rule != h.rule || a.kind != actHold {
+		if rule, a := decideSend(t, b, when); rule != h.rule || a.kind != ActHold {
 			t.Fatalf("%s: decide = rule %q action %d, want a hold by %q", h.name, rule, a.kind, h.rule)
 		}
 	}
@@ -245,7 +245,7 @@ func TestSupplyTripStandsUp(t *testing.T) {
 	b := newTripBrain(t, soeStack(1))
 	b.supplyTrip.potions = true
 	b.world.Self.Sitting = true
-	if rule, a := b.decide(at(time.Minute)); rule != "supply" || a.kind != actSitStand {
+	if rule, a := b.decide(at(time.Minute)); rule != "supply" || a.kind != ActSitStand {
 		t.Fatalf("decide = rule %q action %d, want supply stand up", rule, a.kind)
 	}
 }
@@ -265,13 +265,13 @@ func TestSupplyTripSafety(t *testing.T) {
 		// for never.
 		hit   time.Duration
 		after time.Duration
-		want  actionKind
+		want  ActionKind
 	}{
-		{name: "safe", want: actUseItem},
-		{name: "monster close by, not attacking (#251)", mob: true, want: actUseItem},
-		{name: "attacker", mob: true, hit: time.Second, want: actHold},
-		{name: "last hit past attackerWindow", mob: true, hit: attackerWindow + time.Second, want: actUseItem},
-		{name: "attacker past SafeWait: walks", mob: true, hit: time.Second, after: 2 * time.Minute, want: actMove},
+		{name: "safe", want: ActUseItem},
+		{name: "monster close by, not attacking (#251)", mob: true, want: ActUseItem},
+		{name: "attacker", mob: true, hit: time.Second, want: ActHold},
+		{name: "last hit past attackerWindow", mob: true, hit: AttackerWindow + time.Second, want: ActUseItem},
+		{name: "attacker past SafeWait: walks", mob: true, hit: time.Second, after: 2 * time.Minute, want: ActMove},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -290,7 +290,7 @@ func TestSupplyTripSafety(t *testing.T) {
 				t.Fatalf("decide = rule %q action %d, want supply", rule, a.kind)
 			}
 			if tt.after > 0 {
-				if rule, a := decide(start.Add(tt.after - time.Second)); rule != "supply" || a.kind != actHold {
+				if rule, a := decide(start.Add(tt.after - time.Second)); rule != "supply" || a.kind != ActHold {
 					t.Fatalf("before SafeWait: decide = rule %q action %d, want a supply hold", rule, a.kind)
 				}
 			}
@@ -317,17 +317,17 @@ func TestSupplyTripNoTeleport(t *testing.T) {
 			b := newTripBrain(t, soeStack(2))
 			b.supplyTrip.potions = true
 			now := at(time.Minute)
-			if _, a := decideSend(t, b, now); a.kind != actUseItem {
+			if _, a := decideSend(t, b, now); a.kind != ActUseItem {
 				t.Fatalf("decide = action %d, want UseItem", a.kind)
 			}
 			if tt.cast > 0 {
 				b.world.Apply(MagicSkillUse{CasterID: selfID, TargetID: selfID, SkillID: 2013, HitTime: tt.cast}, now)
 			}
 			wait := now.Add(tt.cast + escapeRetry)
-			if rule, a := b.decide(wait.Add(-time.Second)); rule != "escape" || a.kind != actHold {
+			if rule, a := b.decide(wait.Add(-time.Second)); rule != "escape" || a.kind != ActHold {
 				t.Fatalf("before escapeRetry: decide = rule %q action %d, want an escape hold", rule, a.kind)
 			}
-			if rule, a := b.decide(wait); rule != "supply" || a.kind != actMove {
+			if rule, a := b.decide(wait); rule != "supply" || a.kind != ActMove {
 				t.Fatalf("after escapeRetry: decide = rule %q action %d, want a supply walk", rule, a.kind)
 			}
 		})
@@ -340,13 +340,13 @@ func TestSupplyTripWalk(t *testing.T) {
 	b := newTripBrain(t)
 	b.supplyTrip.potions = true
 	now := at(time.Minute)
-	if rule, a := b.decide(now); rule != "supply" || a.kind != actMove {
+	if rule, a := b.decide(now); rule != "supply" || a.kind != ActMove {
 		t.Fatalf("decide = rule %q action %d, want a supply walk", rule, a.kind)
 	}
 	if b.spot.held || b.supplyTrip.town != town {
 		t.Fatalf("spot held %v, walking to %v: want released, to %v", b.spot.held, b.supplyTrip.town, town)
 	}
-	b.world.Self.move = stopAt(Point{X: town.X - 500})
+	b.world.Self.move = StopAt(Point{X: town.X - 500})
 	arrive := now.Add(time.Minute)
 	if rule, _ := b.decide(arrive); rule == "supply" {
 		t.Fatalf("decide in town = rule %q, want the trip over", rule)

@@ -17,8 +17,6 @@ var (
 )
 
 const (
-	SkillSpoil           = skillSpoil
-	SkillSweeper         = skillSweeper
 	SkillSurrenderToFire = skillSurrenderToFire
 	SkillSummonCursedMan = skillSummonCursedMan
 	SkillIceBolt         = skillIceBolt
@@ -131,7 +129,7 @@ func KeeperPage(obj int32) NpcHtmlMessage {
 // DemandPays publishes customer's demand piece of item, which it pays pays
 // for, as its session does.
 func (r *StoreRegistry) DemandPays(customer, item int32, pays int64) {
-	r.setDemand(customer, []demandPiece{{item: item, most: pays, pays: pays}})
+	r.setDemand(customer, []DemandPiece{{item: item, most: pays, pays: pays}})
 }
 
 // StandReady claims customer's posted hand-over as crafter and stands ready

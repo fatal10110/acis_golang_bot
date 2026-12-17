@@ -14,7 +14,7 @@ import (
 func blockMidway(t *testing.T, b *Brain, dest Point) (origin, to, stop Point) {
 	t.Helper()
 	a, st := walkStep(t, b, dest, t0)
-	if st != walkWalking || a.kind != actMove {
+	if st != walkWalking || a.kind != ActMove {
 		t.Fatalf("first decision: status %v kind %v (%s), want a move", st, a.kind, b.walk.reason)
 	}
 	origin, to = moveOrigin(a.payload), moveTarget(a.payload)
@@ -45,7 +45,7 @@ func TestWalkerBlockedStopAvoidsSegment(t *testing.T) {
 
 	now := t0.Add(time.Second)
 	a, st := walkStep(t, b, dest, now)
-	if st != walkWalking || a.kind != actMove {
+	if st != walkWalking || a.kind != ActMove {
 		t.Fatalf("replan: status %v kind %v (%s), want a move", st, a.kind, b.walk.reason)
 	}
 	o2, to2 := moveOrigin(a.payload), moveTarget(a.payload)
@@ -60,7 +60,7 @@ func TestWalkerBlockedStopAvoidsSegment(t *testing.T) {
 	mid := Point{X: (o2.X + to2.X) / 2, Y: (o2.Y + to2.Y) / 2, Z: o2.Z}
 	b.handle([]Event{segAnswer(o2, to2), StopMove{ObjectID: selfID, Pos: mid}}, now)
 	now = now.Add(time.Second)
-	if a, st := walkStep(t, b, dest, now); st != walkWalking || a.kind != actMove {
+	if a, st := walkStep(t, b, dest, now); st != walkWalking || a.kind != ActMove {
 		t.Fatalf("second replan: status %v kind %v (%s), want a move", st, a.kind, b.walk.reason)
 	}
 	if got := b.walk.plan.Avoid.Len(); got != avoided {
@@ -87,7 +87,7 @@ func TestWalkerAvoidCutsEveryWay(t *testing.T) {
 	for i := 1; i < len(ring); i++ {
 		b.walk.plan.Avoid.AddLine(toLoc(ring[i-1]), toLoc(ring[i]))
 	}
-	if a, st := walkStep(t, b, dest, t0.Add(time.Second)); st != walkUnreachable || a.kind != actHold || b.walk.reason != reasonBlocked {
+	if a, st := walkStep(t, b, dest, t0.Add(time.Second)); st != walkUnreachable || a.kind != ActHold || b.walk.reason != reasonBlocked {
 		t.Fatalf("status %v kind %v reason %q, want unreachable: %q", st, a.kind, b.walk.reason, reasonBlocked)
 	}
 }

@@ -21,11 +21,11 @@ const (
 	msgPurchasedS3S2SFromS1           = 561  // a stack
 	msgPurchasePriceHigherThanMoney   = 720  // a buy list the owner's adena cannot pay
 	msgNoRecipesRegistered            = 895  // a workshop listing no recipe
-	msgS2CreatedForS1ForS3Adena       = 1145 // the crafter's: made for name
-	msgS1CreatedS2ForS3Adena          = 1146 // the customer's: name made it
-	msgS2S3SCreatedForS1ForS4Adena    = 1147 // the crafter's, several units
-	msgS1CreatedS2S3SForS4Adena       = 1148 // the customer's, several units
-	msgCreationOfS2ForS1AtS3AdenaFail = 1149 // the crafter's: the craft failed
-	msgS1FailedToCreateS2ForS3Adena   = 1150 // the customer's: the craft failed
+	MsgS2CreatedForS1ForS3Adena       = 1145 // the crafter's: made for name
+	MsgS1CreatedS2ForS3Adena          = 1146 // the customer's: name made it
+	MsgS2S3SCreatedForS1ForS4Adena    = 1147 // the crafter's, several units
+	MsgS1CreatedS2S3SForS4Adena       = 1148 // the customer's, several units
+	MsgCreationOfS2ForS1AtS3AdenaFail = 1149 // the crafter's: the craft failed
+	MsgS1FailedToCreateS2ForS3Adena   = 1150 // the customer's: the craft failed
 	msgExceededTheMaximum             = 1369 // a list longer than its store limit
 )

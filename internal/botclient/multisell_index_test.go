@@ -46,7 +46,7 @@ type reached struct {
 	min, max int
 }
 
-func reachedOf(rs []multisellReach) []reached {
+func reachedOf(rs []MultisellReach) []reached {
 	out := make([]reached, 0, len(rs))
 	for _, r := range rs {
 		out = append(out, reached{r.npc, r.bypasses, r.minLevel, r.maxLevel})

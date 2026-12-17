@@ -18,9 +18,9 @@ const clanInviteTimeout = 15 * time.Second
 // it right before AskJoinPledge (network/clan.go requestJoinPledge).
 const msgInvitedToClan = 67
 
-// answerClanAction answers the open clan invitation.
-func answerClanAction(accept bool) Action {
-	return Action{kind: actAnswerClan, payload: botwire.EncodeRequestAnswerJoinPledge(accept)}
+// AnswerClanAction answers the open clan invitation.
+func AnswerClanAction(accept bool) Action {
+	return Action{kind: ActAnswerClan, payload: botwire.EncodeRequestAnswerJoinPledge(accept)}
 }
 
 // AcceptClanFrom is the clan invitation policy of a bot that joins a

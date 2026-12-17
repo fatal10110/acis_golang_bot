@@ -35,10 +35,10 @@ var (
 func withTowns(b *Brain) {
 	b.persona.Gear.Buy = true
 	b.persona.Shop.Reach = 3000
-	b.cfg.Travel.gatekeepers = []gatekeeper{
-		{npcID: townGK, at: orenTown, dests: []destination{{index: 3, at: giranTown, price: giranFare}, {index: 4, at: adenTown, price: adenFare}}},
-		{npcID: giranGK, at: giranTown, dests: []destination{{index: 1, at: orenTown, price: giranFare}}},
-		{npcID: adenGK, at: adenTown, dests: []destination{{index: 1, at: orenTown, price: adenFare}}},
+	b.cfg.Travel.gatekeepers = []Gatekeeper{
+		{npcID: townGK, at: orenTown, dests: []Destination{{index: 3, at: giranTown, price: giranFare}, {index: 4, at: adenTown, price: adenFare}}},
+		{npcID: giranGK, at: giranTown, dests: []Destination{{index: 1, at: orenTown, price: giranFare}}},
+		{npcID: adenGK, at: adenTown, dests: []Destination{{index: 1, at: orenTown, price: adenFare}}},
 	}
 	b.towns, b.fares = nil, nil
 }
@@ -86,7 +86,7 @@ func TestRentalTown(t *testing.T) {
 			setup: func(b *Brain) {
 				b.cfg.Travel.gatekeepers[0].dests[1].price = giranFare - 1
 				l := b.cfg.Travel.multisells[shadowSword][0].list
-				l.reach = append(l.reach, multisellReach{npc: shadowNPC2, minLevel: 46, maxLevel: 51})
+				l.reach = append(l.reach, MultisellReach{npc: shadowNPC2, minLevel: 46, maxLevel: 51})
 				b.cfg.Travel.spawns[shadowNPC2] = []Point{adenNPCAt}
 			},
 		},
@@ -297,8 +297,8 @@ func withHoodExchange(b *Brain) {
 	}
 	list := &multisellList{
 		name: luxuryLists[0], id: luxuryListID, rows: []datapack.MultisellRow{row},
-		reach: []multisellReach{{npc: luxuryMerchant, bypasses: []string{"multisell " + luxuryLists[0]}}},
+		reach: []MultisellReach{{npc: luxuryMerchant, bypasses: []string{"multisell " + luxuryLists[0]}}},
 	}
-	m.multisells[cHood] = []multisellSource{{list: list}}
+	m.multisells[cHood] = []MultisellSource{{list: list}}
 	m.luxuryGear = indexExchangeGear(m.multisells, m.gear, luxuryLists...)
 }

@@ -16,7 +16,7 @@ func TestPvPArenaEdgeWalk(t *testing.T) {
 	const (
 		start    = time.Second
 		crossing = start + 1950*time.Millisecond
-		frame    = time.Second / frameRate
+		frame    = time.Second / FrameRate
 	)
 	tests := []struct {
 		name string
@@ -35,7 +35,7 @@ func TestPvPArenaEdgeWalk(t *testing.T) {
 			b := guardBrain(t, true, 0, 0)
 			b.handleOne(t, foeAt(Point{Y: 1510}, 0, 0, 0), t0)
 			b.reactAt = time.Time{}
-			if rule, a := b.decide(t0); a.kind != actAttack {
+			if rule, a := b.decide(t0); a.kind != ActAttack {
 				t.Fatalf("first decision: rule %q kind %v, want an attack", rule, a.kind)
 			} else if _, err := b.send(a, t0); err != nil {
 				t.Fatal(err)
@@ -69,7 +69,7 @@ func TestPvPArenaEdgeWalk(t *testing.T) {
 			if rule, a := b.decide(got.Add(-frame)); rule == "guard" {
 				t.Fatalf("a frame before the crossing: rule %q kind %v, want no guard", rule, a.kind)
 			}
-			if rule, a := b.decide(got); a.kind != actMove || rule != "guard" {
+			if rule, a := b.decide(got); a.kind != ActMove || rule != "guard" {
 				t.Fatalf("at the crossing: rule %q kind %v, want the guard's move", rule, a.kind)
 			}
 		})

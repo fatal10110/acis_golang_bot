@@ -248,14 +248,14 @@ func (s *signsErrand) sent(a Action, now time.Time) {
 		return
 	}
 	s.priestSent(a, now)
-	if a.kind == actBypass {
+	if a.kind == ActBypass {
 		s.bypasses++
 	}
-	if a.kind == actMultiSellChoose {
+	if a.kind == ActMultiSellChoose {
 		return
 	}
 	s.v.sent(a, now)
-	if a.kind == actBypass || a.kind == actTalk {
+	if a.kind == ActBypass || a.kind == ActTalk {
 		s.page = signsLinks
 	}
 }

@@ -79,7 +79,7 @@ func TestRebuffSelfTarget(t *testing.T) {
 			a, ok := b.ruleRebuff(now)
 			switch {
 			case tt.selected:
-				if !ok || a.kind != actSelect || a.object != selfID {
+				if !ok || a.kind != ActSelect || a.object != selfID {
 					t.Fatalf("ruleRebuff = kind %d object %#x, want the bot selected", a.kind, a.object)
 				}
 			case tt.skill == 0:
@@ -96,7 +96,7 @@ func TestRebuffSelfTarget(t *testing.T) {
 				if a.object != selfID {
 					t.Fatalf("ruleRebuff = kind %d skill %d on %#x, want nothing on a member", a.kind, a.skill, a.object)
 				}
-				if a.kind == actSelect {
+				if a.kind == ActSelect {
 					b.world.Target = selfID
 					continue
 				}

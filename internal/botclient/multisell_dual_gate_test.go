@@ -74,9 +74,9 @@ func TestDualAdenaGate(t *testing.T) {
 				t.Fatal("no exchange ready with every ingredient carried")
 			}
 			dualVisit(t, b)
-			dualStep(t, b, at(time.Second), actBypass, nil)
+			dualStep(t, b, at(time.Second), ActBypass, nil)
 			b.handleOne(t, dualLinkPage, at(2*time.Second))
-			dualStep(t, b, at(2*time.Second), actBypass, nil)
+			dualStep(t, b, at(2*time.Second), ActBypass, nil)
 			shown := dualShown(dualCrystals)
 			if tt.shown > 0 {
 				e := &shown.Entries[1]
@@ -85,7 +85,7 @@ func TestDualAdenaGate(t *testing.T) {
 			b.handleOne(t, shown, at(3*time.Second))
 			end := at(3 * time.Second)
 			if tt.choose {
-				dualStep(t, b, end, actMultiSellChoose, botwire.EncodeMultiSellChoose(dualListID, 2, 1))
+				dualStep(t, b, end, ActMultiSellChoose, botwire.EncodeMultiSellChoose(dualListID, 2, 1))
 				return
 			}
 			if a, ok := b.ruleExchange(end); ok || b.exchange.v.active() {

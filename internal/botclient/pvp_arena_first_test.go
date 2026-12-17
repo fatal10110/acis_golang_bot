@@ -38,7 +38,7 @@ func TestPvPArenaFirst(t *testing.T) {
 			if rule, _ := b.decide(due.Add(-time.Second)); rule == "arena" {
 				t.Fatal("an arena trip before it is due")
 			}
-			if rule, a := b.decide(due); rule != "arena" || a.kind != actMove {
+			if rule, a := b.decide(due); rule != "arena" || a.kind != ActMove {
 				t.Fatalf("rule %q action %v when due, want the walk", rule, a.kind)
 			}
 			end := due.Add(time.Minute)

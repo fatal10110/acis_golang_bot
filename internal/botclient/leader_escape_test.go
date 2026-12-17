@@ -14,11 +14,11 @@ func loseLeader(t *testing.T, b *Brain, lost time.Time) time.Time {
 	t.Helper()
 	deathApply(t, b, lost, PartySmallWindowDeleteAll{}, DeleteObject{ObjectID: gmID})
 	now := lost.Add(b.persona.Recover.LeaderWait)
-	if name, a := deathStep(t, b, now); name != "leader" || a.kind != actTell {
+	if name, a := deathStep(t, b, now); name != "leader" || a.kind != ActTell {
 		t.Fatalf("after the wait: %q kind %v, want the whisper", name, a.kind)
 	}
 	now = now.Add(chatGap)
-	if name, a := deathStep(t, b, now); name != "leader" || a.kind != actUserCommand {
+	if name, a := deathStep(t, b, now); name != "leader" || a.kind != ActUserCommand {
 		t.Fatalf("after the whisper: %q kind %v, want /unstuck", name, a.kind)
 	}
 	return now
@@ -32,7 +32,7 @@ func TestLeaderEscapeBreaker(t *testing.T) {
 	type step struct {
 		at     time.Duration // from the first /unstuck
 		events []Event
-		kind   actionKind // of rule "leader"
+		kind   ActionKind // of rule "leader"
 		// noAsk: rule "leader" is not in charge (the bot is in town, or
 		// followed again); only no /unstuck is checked.
 		noAsk bool
@@ -47,26 +47,26 @@ func TestLeaderEscapeBreaker(t *testing.T) {
 		steps []step
 	}{
 		{"petition refusal stops the asks", []step{
-			{at: time.Second, events: petition, kind: actHold},
-			{at: escapeRetry + time.Second, kind: actHold},
-			{at: escapeEvery + time.Minute, kind: actHold},
-			{at: 2 * escapeEvery, kind: actHold},
+			{at: time.Second, events: petition, kind: ActHold},
+			{at: escapeRetry + time.Second, kind: ActHold},
+			{at: escapeEvery + time.Minute, kind: ActHold},
+			{at: 2 * escapeEvery, kind: ActHold},
 		}},
 		{"breaker after escapeTries asks", []step{
-			{at: escapeRetry, kind: actUserCommand},
-			{at: 2 * escapeRetry, kind: actUserCommand},
-			{at: 3 * escapeRetry, kind: actHold},
-			{at: escapeEvery - time.Second, kind: actHold},
-			{at: escapeEvery, kind: actUserCommand},
+			{at: escapeRetry, kind: ActUserCommand},
+			{at: 2 * escapeRetry, kind: ActUserCommand},
+			{at: 3 * escapeRetry, kind: ActHold},
+			{at: escapeEvery - time.Second, kind: ActHold},
+			{at: escapeEvery, kind: ActUserCommand},
 		}},
 		{"no ask for escapeEvery after a landed recall", []step{
 			{at: time.Minute, events: land, noAsk: true},
 			{at: 2 * time.Minute, events: rejoin, noAsk: true},
-			{at: 3 * time.Minute, events: leave, kind: actHold},
-			{at: 3*time.Minute + wait, kind: actTell},
-			{at: 3*time.Minute + wait + chatGap, kind: actHold},
-			{at: time.Minute + escapeEvery - time.Second, kind: actHold},
-			{at: time.Minute + escapeEvery, kind: actUserCommand},
+			{at: 3 * time.Minute, events: leave, kind: ActHold},
+			{at: 3*time.Minute + wait, kind: ActTell},
+			{at: 3*time.Minute + wait + chatGap, kind: ActHold},
+			{at: time.Minute + escapeEvery - time.Second, kind: ActHold},
+			{at: time.Minute + escapeEvery, kind: ActUserCommand},
 		}},
 	}
 	for _, tt := range tests {
@@ -80,7 +80,7 @@ func TestLeaderEscapeBreaker(t *testing.T) {
 				}
 				name, a := deathStep(t, b, now)
 				if s.noAsk {
-					if a.kind == actUserCommand {
+					if a.kind == ActUserCommand {
 						t.Fatalf("step %d at %v: %q sent /unstuck", i, s.at, name)
 					}
 					continue
@@ -111,7 +111,7 @@ func TestLeaderEscapeRefusalScoped(t *testing.T) {
 			t.Fatalf("leader refused %v, walker refused %v: want the leader's only", b.lead.refused, b.walk.escapeRefused)
 		}
 		now := t0.Add(2 * time.Second)
-		if a, st := walkStep(t, b, dest, now); a.kind != actUserCommand || st != walkWalking {
+		if a, st := walkStep(t, b, dest, now); a.kind != ActUserCommand || st != walkWalking {
 			t.Fatalf("walker on isolated ground: kind %v status %v (%s), want /unstuck", a.kind, st, b.walk.reason)
 		}
 		deathApply(t, b, now.Add(time.Second), petition)

@@ -107,7 +107,7 @@ func (b *Brain) claimFar(here navPoint, now time.Time) bool {
 // for the bot standing at at for a walker of level.
 func (b *Brain) farKnown(i int, at Point, level int32) (farRoute, bool) {
 	c, ok := b.spot.far[i]
-	return c, ok && c.level == level && dist2D(c.from, at) <= farReuse
+	return c, ok && c.level == level && Dist2D(c.from, at) <= farReuse
 }
 
 // farSafe plans the walker's route from here to spot i's point on walkable

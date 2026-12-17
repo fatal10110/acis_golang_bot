@@ -117,14 +117,14 @@ func (t *multisellTrip) sent(a Action, now time.Time) {
 		return
 	}
 	switch {
-	case a.kind == actTalk && (t.step == msTalk || t.step == msPath):
+	case a.kind == ActTalk && (t.step == msTalk || t.step == msPath):
 		t.step, t.hop = msPath, 0
-	case a.kind == actBypass && t.step == msPath && t.hop < len(t.path) &&
+	case a.kind == ActBypass && t.step == msPath && t.hop < len(t.path) &&
 		bytes.Equal(a.payload, botwire.EncodeRequestBypassToServer(npcBypass(t.obj, t.path[t.hop]))):
 		if t.hop++; t.hop == len(t.path) {
 			t.step, t.pages, t.list, t.waitUntil = msList, 0, nil, now.Add(multisellAnswerWait)
 		}
-	case a.kind == actMultiSellChoose && t.step == msListed:
+	case a.kind == ActMultiSellChoose && t.step == msListed:
 		t.step, t.waitUntil, t.traded, t.chosen = msChose, now.Add(multisellAnswerWait), false, t.products(a.item)
 		t.chooses++
 	}
@@ -282,5 +282,5 @@ func (b *Brain) tripChoose(t *multisellTrip, e *MultiSellEntry, n int32) (Action
 			return Action{}, false
 		}
 	}
-	return Action{kind: actMultiSellChoose, payload: botwire.EncodeMultiSellChoose(t.id, e.ID, n), object: t.obj, item: e.ID}, true
+	return Action{kind: ActMultiSellChoose, payload: botwire.EncodeMultiSellChoose(t.id, e.ID, n), object: t.obj, item: e.ID}, true
 }

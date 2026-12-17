@@ -135,7 +135,7 @@ func TestWalkSegmentCap(t *testing.T) {
 				}
 				break
 			}
-			if a.kind != actMove {
+			if a.kind != ActMove {
 				now = now.Add(positionTick)
 				continue
 			}

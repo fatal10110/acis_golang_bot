@@ -23,15 +23,15 @@ func TestLeaderLostGroundLoot(t *testing.T) {
 		// want is the rule in charge after LeaderWait, then after chatGap,
 		// and kinds what each sends.
 		want  [2]string
-		kinds [2]actionKind
+		kinds [2]ActionKind
 	}{
 		{
 			name: "a fitting persona loots ahead of its lost leader", ground: GroundFit,
-			want: [2]string{"loot", "loot"}, kinds: [2]actionKind{actPickup, actPickup},
+			want: [2]string{"loot", "loot"}, kinds: [2]ActionKind{ActPickup, ActPickup},
 		},
 		{
 			name: "GroundNone whispers, then casts /unstuck", ground: GroundNone,
-			want: [2]string{"leader", "leader"}, kinds: [2]actionKind{actTell, actUserCommand},
+			want: [2]string{"leader", "leader"}, kinds: [2]ActionKind{ActTell, ActUserCommand},
 		},
 	}
 	for _, tt := range tests {

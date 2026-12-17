@@ -17,26 +17,26 @@ func TestPlanTownFarms(t *testing.T) {
 	outTown := Point{X: 16000, Y: 1000}
 	tests := []struct {
 		name  string
-		dests []destination
+		dests []Destination
 		level int32
 		// wantIndex is the planned destination's index, -1 for no trip.
 		wantIndex int
 	}{
 		{
 			name:      "a farther town that farms before a cheaper one",
-			dests:     []destination{{index: 0, at: Point{X: 15000, Y: 8000}, price: 1000}, {index: 1, at: Point{X: 15500, Y: 1000}, price: 500}},
+			dests:     []Destination{{index: 0, at: Point{X: 15000, Y: 8000}, price: 1000}, {index: 1, at: Point{X: 15500, Y: 1000}, price: 500}},
 			level:     5,
 			wantIndex: 0,
 		},
 		{
 			name:      "only a town that does not farm: no trip",
-			dests:     []destination{{index: 1, at: Point{X: 15500, Y: 1000}, price: 500}},
+			dests:     []Destination{{index: 1, at: Point{X: 15500, Y: 1000}, price: 500}},
 			level:     5,
 			wantIndex: -1,
 		},
 		{
 			name:      "no town farms: no trip",
-			dests:     []destination{{index: 0, at: Point{X: 15000, Y: 8000}, price: 1000}, {index: 1, at: Point{X: 15500, Y: 1000}, price: 500}},
+			dests:     []Destination{{index: 0, at: Point{X: 15000, Y: 8000}, price: 1000}, {index: 1, at: Point{X: 15500, Y: 1000}, price: 500}},
 			level:     40,
 			wantIndex: -1,
 		},
@@ -49,7 +49,7 @@ func TestPlanTownFarms(t *testing.T) {
 			b.persona.Spots.MaxTravel, b.persona.Spots.Wander = 5000, 5000
 			m := b.cfg.Travel
 			m.gatekeepers[0].dests = tt.dests
-			m.gatekeepers = append(m.gatekeepers, gatekeeper{npcID: 30061, at: outTown})
+			m.gatekeepers = append(m.gatekeepers, Gatekeeper{npcID: 30061, at: outTown})
 			b.supplyTrip.town = eastTown
 			got := b.planTown(at(time.Minute))
 			switch {
@@ -74,7 +74,7 @@ func TestStrandCache(t *testing.T) {
 	if back, ok := b.wayBack(farTown); ok {
 		t.Fatalf("wayBack(farTown) = %d true, want none: no gatekeeper leaves it", back)
 	}
-	b.cfg.Travel.gatekeepers[2].dests = []destination{{index: 0, at: Point{X: 2500}, price: 700}}
+	b.cfg.Travel.gatekeepers[2].dests = []Destination{{index: 0, at: Point{X: 2500}, price: 700}}
 	b.cfg.Spots.spots = nil
 	if !b.farmsNear(Point{X: 2000}) {
 		t.Fatal("farmsNear((2000, 0)) = false at the same level, want the memoized true")

@@ -160,11 +160,11 @@ func TestPvPSiegeRoute(t *testing.T) {
 // apart (docs/pvp/siege.md "Telling 283 and 284 apart"): a 283 in the
 // second keeps the first's block, a 284 or a lapse ends only its own.
 func TestPvPSiegeFields(t *testing.T) {
-	entered, left := SystemMessage{ID: msgEnteredCombatZone}, SystemMessage{ID: msgLeftCombatZone}
+	entered, left := SystemMessage{ID: MsgEnteredCombatZone}, SystemMessage{ID: MsgLeftCombatZone}
 	hall, castle := Point{X: 22000, Y: 2000}, Point{X: 3000, Y: 2000}
 	b := siegeBrain(t, false, hall)
 	b.handleOne(t, entered, t0)
-	b.world.Self.move = stopAt(castle)
+	b.world.Self.move = StopAt(castle)
 	b.handleOne(t, entered, at(time.Second))
 	now := at(2 * time.Second)
 	if !b.siegeBlocks(hall, now) || !b.siegeBlocks(castle, now) || b.duelGround(hall) || b.duelGround(castle) {

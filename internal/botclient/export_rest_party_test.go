@@ -12,7 +12,6 @@ const (
 	ClassWarlock         int32 = 14
 	SkillSummonKatTheCat       = skillSummonKatTheCat
 	ClassDarkAvenger     int32 = 6
-	SkillDrainHealth           = skillDrainHealth
 	SkillShieldFortress        = skillShieldFortress
 )
 

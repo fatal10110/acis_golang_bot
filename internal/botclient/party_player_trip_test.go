@@ -63,7 +63,7 @@ func TestPlayerPartyTripRefused(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			gks := append(testTravelMap().gatekeepers, gatekeeper{npcID: 30059, at: Point{X: travelDest}})
+			gks := append(testTravelMap().gatekeepers, Gatekeeper{npcID: 30059, at: Point{X: travelDest}})
 			b := playerMember(t, Point{}, Point{X: 2100}, gks, Item{ObjectID: 1, TemplateID: adenaID, Count: 5000})
 			start := jump
 			if tt.leader {
@@ -92,10 +92,10 @@ func TestPlayerPartyTripRefused(t *testing.T) {
 			whispers := 0
 			for d := time.Second; d < 2*time.Minute; d += 5 * time.Second {
 				rule, a := decideSend(t, b, refused.Add(d))
-				if a.kind == actLeaveParty || !b.world.Party.In() {
+				if a.kind == ActLeaveParty || !b.world.Party.In() {
 					t.Fatalf("at +%v: rule %q left the party", d, rule)
 				}
-				if a.kind == actTell {
+				if a.kind == ActTell {
 					whispers++
 					if !bytes.Equal(a.payload, botwire.EncodeSay2Tell("Leader", b.persona.Recover.FeeWhisper)) {
 						t.Fatalf("at +%v: whisper % x, want FeeWhisper to Leader", d, a.payload)
@@ -113,7 +113,7 @@ func TestPlayerPartyTripRefused(t *testing.T) {
 // its leader's town (#941, tripToLeaderTown): it plans none again before
 // townTripRetry, then plans one.
 func TestPlayerPartyLeaderTownRetry(t *testing.T) {
-	gks := append(testTravelMap().gatekeepers, gatekeeper{npcID: 30059, at: Point{X: travelDest}})
+	gks := append(testTravelMap().gatekeepers, Gatekeeper{npcID: 30059, at: Point{X: travelDest}})
 	b := playerMember(t, Point{}, Point{X: 2100}, gks, Item{ObjectID: 1, TemplateID: adenaID, Count: 5000})
 	now := at(time.Minute)
 	handleAt(t, b, now, DeleteObject{ObjectID: slotLeaderID})

@@ -28,8 +28,8 @@ type tableSkill struct {
 	Granted map[int32]int32
 }
 
-// skillTable is keyed by skill id.
-var skillTable = map[int32]tableSkill{
+// SkillTable is keyed by skill id.
+var SkillTable = map[int32]tableSkill{
 	// Triple Slash
 	1: {Target: "ONE", Weapons: []string{"DUAL"}, Granted: map[int32]int32{2: 40, 88: 40}},
 	// Power Strike

@@ -217,7 +217,7 @@ type Brain struct {
 	builtFor buildKey
 	builtOK  bool
 
-	pace pacer
+	pace Pacer
 	// nextTick is the next regular decision; reactAt, when set, replaces it
 	// with the reaction to an event.
 	nextTick, reactAt time.Time
@@ -403,7 +403,7 @@ type Brain struct {
 	listings marketBook
 	// board is the brain's copy of the market board (Config.Market,
 	// readBoard).
-	board marketView
+	board MarketView
 	// demand is what the bot last published to the board's demand
 	// (publishDemand).
 	demand customerDemand
@@ -473,11 +473,11 @@ type Brain struct {
 	// orders are the GM commands in force; verdicts brings the answers to
 	// commands the authority checks in the database.
 	orders   orders
-	verdicts chan verdict
+	verdicts chan Verdict
 	// mail is the Bot's mailbox (BrainConfig.link), nil for none.
-	mail <-chan mail
+	mail <-chan Mail
 	// inspect are the panel's inspects waiting for their answer.
-	inspect inspectState
+	inspect InspectState
 	// orderPending is set while the standing follow or assist waits for
 	// its player to come in sight (resolveOrder).
 	orderPending bool
@@ -610,7 +610,7 @@ func NewBrain(w *World, q *Events, out Sender, clock Clock, cfg BrainConfig) *Br
 		tries: make(map[int32]int), blacklist: make(holds[int32]),
 		usedAt: make(map[int32]time.Time), shotAsked: make(map[int32]shotAsk), shotOff: make(map[int32]bool),
 		buffedAt: make(map[buffKey]time.Time), tradedAt: make(map[int32]time.Time),
-		verdicts: make(chan verdict, verdictQueue),
+		verdicts: make(chan Verdict, verdictQueue),
 		spot:     spotVisit{avoid: make(holds[int])}, trip: travelTrip{shunned: make(holds[int])},
 		shop: shopVisit{shunned: make(holds[int32])}, newbie: newbieVisit{shunned: make(holds[int32])},
 		signs:  signsErrand{shunned: make(holds[int32]), refused: make(holds[Seal])},
@@ -738,7 +738,7 @@ func (b *Brain) takeQueued(dst []Event) []Event {
 
 // start readies the brain to play from now.
 func (b *Brain) start(now time.Time) {
-	b.pace = newPacer(now)
+	b.pace = NewPacer(now)
 	b.nextTick = now.Add(b.tickDelay())
 	b.anchor = b.world.Self.Position(now)
 	// A fresh login prepares before it leaves for a spot.
@@ -752,7 +752,7 @@ func (b *Brain) start(now time.Time) {
 func (b *Brain) handle(batch []Event, now time.Time) error {
 	self := b.world.Self.ObjectID
 	for _, ev := range batch {
-		if e, ok := ev.(decodeSkipped); ok {
+		if e, ok := ev.(DecodeSkipped); ok {
 			b.skipped(e.key, e.length, 1, "world", e.err)
 			continue
 		}
@@ -822,7 +822,7 @@ func (b *Brain) handle(batch []Event, now time.Time) error {
 			return ErrLeftWorld
 		case ServerClose:
 			return ErrServerClose
-		case connLost:
+		case ConnLost:
 			return fmt.Errorf("%w: %w", ErrConnLost, e.err)
 		case ActionFailed:
 			// A refused click leaves no attack in flight: rule 5 may click
@@ -831,7 +831,7 @@ func (b *Brain) handle(batch []Event, now time.Time) error {
 			b.lootFailed(now)
 			if l := &b.logout; l.pending && !l.refused {
 				l.refused = true
-				if grace := now.Add(logoutRefusalGrace); grace.Before(l.deadline) {
+				if grace := now.Add(LogoutRefusalGrace); grace.Before(l.deadline) {
 					l.deadline = grace
 				}
 			}
@@ -1154,12 +1154,12 @@ func (b *Brain) wake(now time.Time) error {
 		l.retryAt = now.Add(logoutRetry)
 	}
 	if l.requested && !now.Before(l.retryAt) {
-		sent, err := b.send(Action{kind: actLogout, payload: botwire.EncodeLogout()}, now)
+		sent, err := b.send(Action{kind: ActLogout, payload: botwire.EncodeLogout()}, now)
 		if err != nil {
 			return err
 		}
 		if !sent {
-			l.retryAt = now.Add(time.Second / frameRate)
+			l.retryAt = now.Add(time.Second / FrameRate)
 		} else {
 			l.pending, l.deadline = true, now.Add(b.cfg.LogoutTimeout)
 			return nil
@@ -1175,12 +1175,12 @@ func (b *Brain) wake(now time.Time) error {
 		b.whispers.spendWake(now)
 		b.spendWalkWake(now)
 		if b.appearing {
-			sent, err := b.send(Action{kind: actAppear, payload: botwire.EncodeAppearing()}, now)
+			sent, err := b.send(Action{kind: ActAppear, payload: botwire.EncodeAppearing()}, now)
 			if err != nil {
 				return err
 			}
 			if !sent {
-				b.reactAt = now.Add(time.Second / frameRate)
+				b.reactAt = now.Add(time.Second / FrameRate)
 				return nil
 			}
 			// The decision waits for the landing: a prompt answered now
@@ -1203,7 +1203,7 @@ func (b *Brain) wake(now time.Time) error {
 		b.standDieCheck(name, a, now)
 		b.metrics.Rule(b.cfg.preset, name)
 		b.publishStatus(now, false)
-		if a.kind != actHold {
+		if a.kind != ActHold {
 			b.deciding = true
 			_, err := b.send(a, now)
 			b.deciding = false
@@ -1217,9 +1217,9 @@ func (b *Brain) wake(now time.Time) error {
 			b.wakeBy(t)
 		}
 	}
-	if !b.appearing && now.Sub(b.pace.lastSent) >= keepaliveAfter {
+	if !b.appearing && now.Sub(b.pace.lastSent) >= KeepaliveAfter {
 		s := &b.world.Self
-		ka := Action{kind: actKeepalive, payload: botwire.EncodeValidatePosition(s.Position(now), s.Heading)}
+		ka := Action{kind: ActKeepalive, payload: botwire.EncodeValidatePosition(s.Position(now), s.Heading)}
 		if _, err := b.send(ka, now); err != nil {
 			return err
 		}
@@ -1271,7 +1271,7 @@ func (b *Brain) due() time.Time {
 		if l.requested && l.retryAt.Before(t) {
 			t = l.retryAt
 		}
-		if k := b.pace.lastSent.Add(keepaliveAfter); !b.appearing && k.Before(t) {
+		if k := b.pace.lastSent.Add(KeepaliveAfter); !b.appearing && k.Before(t) {
 			t = k
 		}
 	}
@@ -1300,13 +1300,13 @@ func (b *Brain) send(a Action, now time.Time) (bool, error) {
 	b.guardSent(a, now)
 	b.fightSent(a, now)
 	switch a.kind {
-	case actAttack:
+	case ActAttack:
 		b.engaged, b.opened = a.object, a.object
 		b.attempt(a.object, now)
-	case actCast:
+	case ActCast:
 		b.castAt, b.castSkill, b.castObject = now, a.skill, a.object
 		b.spoilTarget = 0
-		if a.skill == skillSpoil || a.skill == skillSweeper {
+		if a.skill == SkillSpoil || a.skill == SkillSweeper {
 			b.spoilTarget = a.object
 		}
 		if a.opens {
@@ -1326,16 +1326,16 @@ func (b *Brain) send(a Action, now time.Time) (bool, error) {
 		if a.interrupts {
 			b.interruptSent(a.object)
 		}
-	case actServitorAttack, actServitorStop:
+	case ActServitorAttack, ActServitorStop:
 		b.servitorSent(a, now)
-	case actMove:
+	case ActMove:
 		// A move replaces the attack intention on the server.
 		b.engaged = 0
-	case actSitStand:
+	case ActSitStand:
 		// Sitting down drops the attack intention as well.
 		b.engaged = 0
 		b.toggledAt = now
-	case actDuelAnswer:
+	case ActDuelAnswer:
 		// The server takes the challenge with the first answer. An
 		// acceptance keeps the challenge, with its challenger's name, for
 		// 1930, ExDuelReady or a refusal to move on.
@@ -1343,29 +1343,29 @@ func (b *Brain) send(a Action, now time.Time) (bool, error) {
 		if d := &b.pvp.duel; d.Phase == DuelAsked && !d.Challenged && !a.yes {
 			*d = Duel{Result: d.Result}
 		}
-	case actDuelStart:
+	case ActDuelStart:
 		b.challengeSent(a, now)
-	case actAppear:
+	case ActAppear:
 		b.appearing, b.appearedAt = false, now
-	case actRestart:
+	case ActRestart:
 		b.restartLog(now)
 		b.restartedAt = now
-	case actDlgAnswer:
+	case ActDlgAnswer:
 		// The server closes the offer with the first answer; an accepted
 		// one revives the bot at once.
 		b.offerAnswered(now)
 		b.world.Prompts.Resurrect = ResurrectOffer{}
 		b.restartedAt = now
-	case actUserCommand:
+	case ActUserCommand:
 		b.escape.asked(now, a.walk)
 		if !a.walk {
 			b.lead.escapeAt = now
 		}
-	case actLeaveParty:
+	case ActLeaveParty:
 		// A party the bot left on its own loses it no leader.
 		b.lead = leaderWatch{}
 		b.orders.withdraw = false
-	case actAnswerParty:
+	case ActAnswerParty:
 		// The server takes the invitation with the first answer. A
 		// withdrawal not sent yet was for a party the bot is no longer in.
 		b.world.Prompts.Party = PartyInvite{}
@@ -1373,11 +1373,11 @@ func (b *Brain) send(a Action, now time.Time) (bool, error) {
 		if b.orders.withdraw {
 			b.orders.withdraw, b.lead = false, leaderWatch{}
 		}
-	case actAnswerClan:
+	case ActAnswerClan:
 		// The server takes the invitation with the first answer, or lets
 		// it lapse.
 		b.world.Prompts.Clan = ClanInvite{}
-	case actUseItem:
+	case ActUseItem:
 		b.usedAt[a.item] = now
 		b.supplyTrip.sent(a, now)
 		if a.item == scrollOfEscape && !b.supplyTrip.active() && b.lead.teleported {
@@ -1385,25 +1385,25 @@ func (b *Brain) send(a Action, now time.Time) (bool, error) {
 		}
 		b.cureSent(a.item, now)
 		b.raiseSent(a, now)
-	case actAutoShot:
+	case ActAutoShot:
 		b.shotAsked[a.item] = shotAsk{at: now, on: true}
-	case actAutoShotOff:
+	case ActAutoShotOff:
 		b.shotAsked[a.item] = shotAsk{at: now}
 		b.shotOff[a.item] = true
-	case actWalkRun:
+	case ActWalkRun:
 		b.follow.runToggledAt = now
-	case actChatReply:
+	case ActChatReply:
 		b.chatSent(now)
-	case actAnswer, actAnnounce:
+	case ActAnswer, ActAnnounce:
 		b.announce = b.announce[1:]
 	}
 	if a.kind == b.orders.reply.kind {
 		b.orders.reply = Action{}
 	}
-	if (a.kind == actMove && a.walk) || a.kind == actTalk {
+	if (a.kind == ActMove && a.walk) || a.kind == ActTalk {
 		b.metrics.NavSegment()
 	}
-	if a.kind == actMove && a.walk {
+	if a.kind == ActMove && a.walk {
 		b.meterSegment(now)
 	}
 	b.walk.sent(a, now)

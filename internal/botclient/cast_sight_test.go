@@ -28,7 +28,7 @@ func sightBrain(t *testing.T, geodata bool, class, level int32, self, at Point, 
 		known[i] = KnownSkill{ID: id, Level: 1}
 	}
 	b.world.Apply(SkillList{Skills: known}, t0)
-	castRange(b, skillResurrection, 400)
+	castRange(b, SkillResurrection, 400)
 	linkBrain(b, standing{}).party = Command{Kind: CommandJoin, Arg: "other"}
 	b.world.Apply(CharInfo{ObjectID: pcID, Name: "other", Pos: at}, t0)
 	b.world.Apply(PartySmallWindowAll{LeaderID: pcID, Members: []PartyMember{
@@ -114,27 +114,27 @@ func TestCastSight(t *testing.T) {
 		{
 			name: "immobile under Ultimate Defense: casts again", cast: heal, geodata: true, self: inU, at: behindBase,
 			between: func(b *Brain, now time.Time) {
-				b.world.Buffs = Buffs{skillUltimateDefense: time.Time{}}
+				b.world.Buffs = Buffs{SkillUltimateDefense: time.Time{}}
 			},
 		},
 		{
 			name: "a cast at the leader taken meanwhile: casts again", cast: raise, raise: true, geodata: true, self: inU, at: behindBase,
 			between: func(b *Brain, now time.Time) {
-				if err := b.handle([]Event{MagicSkillUse{CasterID: selfID, TargetID: pcID, SkillID: skillResurrection, Level: 1}}, now); err != nil {
+				if err := b.handle([]Event{MagicSkillUse{CasterID: selfID, TargetID: pcID, SkillID: SkillResurrection, Level: 1}}, now); err != nil {
 					t.Fatal(err)
 				}
 			},
 		},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
-			class, level, skills := classCleric, int32(20), []int32{skillResurrection}
+			class, level, skills := classCleric, int32(20), []int32{SkillResurrection}
 			if !tt.raise {
 				class, level, skills = classHumanMystic, 14, []int32{skillHeal, skillBattleHeal}
 			}
 			b := sightBrain(t, tt.geodata, class, level, tt.self, tt.at, tt.raise, skills...)
 			now := t0.Add(time.Second)
 			a, ok := tt.cast(b, now)
-			if !ok || a.kind != actCast || a.object != pcID {
+			if !ok || a.kind != ActCast || a.object != pcID {
 				t.Fatalf("first cast = kind %d object %#x, %v; want a cast at the leader", a.kind, a.object, ok)
 			}
 			if sent, err := b.send(a, now); !sent || err != nil {
@@ -147,13 +147,13 @@ func TestCastSight(t *testing.T) {
 				tt.between(b, now)
 			}
 			// The refused skill is held for castRefusedHold either way.
-			if a, ok := tt.cast(b, now.Add(time.Second)); ok && a.kind == actCast && a.skill == b.castSkill {
+			if a, ok := tt.cast(b, now.Add(time.Second)); ok && a.kind == ActCast && a.skill == b.castSkill {
 				t.Fatalf("refused skill %d cast again within castRefusedHold", a.skill)
 			}
 			now = now.Add(castRefusedHold + time.Second)
 			a, ok = tt.cast(b, now)
 			if !tt.wantWalk {
-				if !ok || a.kind != actCast || a.object != pcID {
+				if !ok || a.kind != ActCast || a.object != pcID {
 					t.Fatalf("next cast = kind %d object %#x walk %v, %v; want a cast at the leader", a.kind, a.object, a.walk, ok)
 				}
 				if b.unseen != (unseenState{}) {
@@ -161,7 +161,7 @@ func TestCastSight(t *testing.T) {
 				}
 				return
 			}
-			if !ok || a.kind != actMove || !a.walk {
+			if !ok || a.kind != ActMove || !a.walk {
 				t.Fatalf("next cast = kind %d object %#x walk %v (%s), %v; want a walk", a.kind, a.object, a.walk, b.walk.reason, ok)
 			}
 			stand := b.unseen.stand
@@ -182,7 +182,7 @@ func TestCastSight(t *testing.T) {
 			if err := b.handle([]Event{StopMove{ObjectID: selfID, Pos: stand}}, now); err != nil {
 				t.Fatal(err)
 			}
-			if a, ok = tt.cast(b, now); !ok || a.kind != actCast || a.object != pcID {
+			if a, ok = tt.cast(b, now); !ok || a.kind != ActCast || a.object != pcID {
 				t.Fatalf("cast at the stand point = kind %d object %#x walk %v (%s), %v; want a cast at the leader", a.kind, a.object, a.walk, b.walk.reason, ok)
 			}
 		})

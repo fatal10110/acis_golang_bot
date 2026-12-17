@@ -152,7 +152,7 @@ func TestMultisellTripChoose(t *testing.T) {
 			if ok != tt.want {
 				t.Fatalf("tripChoose = %v, want %v", ok, tt.want)
 			}
-			if ok && (a.kind != actMultiSellChoose || a.object != priestObj || a.item != tt.e.ID ||
+			if ok && (a.kind != ActMultiSellChoose || a.object != priestObj || a.item != tt.e.ID ||
 				!bytes.Equal(a.payload, botwire.EncodeMultiSellChoose(priestListID, tt.e.ID, tt.n))) {
 				t.Fatalf("tripChoose = %+v, want MultiSellChoose(%d, %d, %d)", a, priestListID, tt.e.ID, tt.n)
 			}
@@ -198,7 +198,7 @@ func TestMultisellTripAnswer(t *testing.T) {
 			tr := msListing()
 			tr.page(priestShopPage)
 			tr.reopened = tt.reopened
-			tr.sent(Action{kind: actMultiSellChoose, object: priestObj, item: priestGreaterRow.ID}, t0)
+			tr.sent(Action{kind: ActMultiSellChoose, object: priestObj, item: priestGreaterRow.ID}, t0)
 			if tr.step != msChose || tr.chooses != 1 {
 				t.Fatalf("after the choice: step %d, chooses %d", tr.step, tr.chooses)
 			}
@@ -225,9 +225,9 @@ func TestSevenSignsPriestRefusal(t *testing.T) {
 	validated(s)
 	s.v = npcVisit{npcID: 31085, at: Point{X: 200}, obj: priestObj}
 	b.handleOne(t, NpcHtmlMessage{ObjectID: priestObj, HTML: duskPriest2a}, t0)
-	for i, want := range []actionKind{actBypass, actMultiSellChoose} {
+	for i, want := range []ActionKind{ActBypass, ActMultiSellChoose} {
 		now := at(time.Duration(i+1) * time.Second)
-		if want == actMultiSellChoose {
+		if want == ActMultiSellChoose {
 			b.handleOne(t, priestShopPage, now)
 		}
 		a, ok := b.ruleSigns(now)
@@ -257,7 +257,7 @@ func TestSevenSignsPriestMultiPage(t *testing.T) {
 	s.v = npcVisit{npcID: 31085, at: Point{X: 200}, obj: priestObj}
 	b.handleOne(t, NpcHtmlMessage{ObjectID: priestObj, HTML: duskPriest2a}, t0)
 	a, ok := b.ruleSigns(at(time.Second))
-	if !ok || a.kind != actBypass {
+	if !ok || a.kind != ActBypass {
 		t.Fatalf("ruleSigns = %d %v, want the multisell bypass", a.kind, ok)
 	}
 	if sent, err := b.send(a, at(time.Second)); err != nil || !sent {
@@ -266,7 +266,7 @@ func TestSevenSignsPriestMultiPage(t *testing.T) {
 	first := MultiSellList{ListID: priestListID, Page: 1, PageSize: 2, Entries: []MultiSellEntry{priestSoulRow, priestCPRow}}
 	second := MultiSellList{ListID: priestListID, Page: 2, Finished: true, PageSize: 2, Entries: []MultiSellEntry{priestGreaterRow}}
 	b.handleOne(t, first, at(1500*time.Millisecond))
-	if a, ok := b.ruleSigns(at(1500 * time.Millisecond)); !ok || a.kind != actHold {
+	if a, ok := b.ruleSigns(at(1500 * time.Millisecond)); !ok || a.kind != ActHold {
 		t.Fatalf("on the first page: ruleSigns = %d %v, want a hold", a.kind, ok)
 	}
 	b.handleOne(t, second, at(1600*time.Millisecond))
@@ -296,7 +296,7 @@ func TestSevenSignsPriestDropRow(t *testing.T) {
 			now := t0
 			step := func() time.Time { now = now.Add(time.Second); return now }
 			b.handleOne(t, NpcHtmlMessage{ObjectID: priestObj, HTML: duskPriest2a}, now)
-			send := func(want actionKind, payload []byte) {
+			send := func(want ActionKind, payload []byte) {
 				t.Helper()
 				a, ok := b.ruleSigns(now)
 				if !ok || a.kind != want || (payload != nil && !bytes.Equal(a.payload, payload)) {
@@ -307,17 +307,17 @@ func TestSevenSignsPriestDropRow(t *testing.T) {
 				}
 			}
 			step()
-			send(actBypass, priestBypass(priestShop))
+			send(ActBypass, priestBypass(priestShop))
 			b.handleOne(t, priestShopPage, step())
 			for i, c := range choices {
-				send(actMultiSellChoose, c.payload)
+				send(ActMultiSellChoose, c.payload)
 				if i == drop {
 					now = now.Add(multisellAnswerWait + time.Second)
-					send(actTalk, nil)
+					send(ActTalk, nil)
 					b.handleOne(t, NpcHtmlMessage{ObjectID: priestObj, HTML: duskPriest2a}, step())
-					send(actBypass, priestBypass(priestShop))
+					send(ActBypass, priestBypass(priestShop))
 					b.handleOne(t, priestShopPage, step())
-					send(actMultiSellChoose, c.payload)
+					send(ActMultiSellChoose, c.payload)
 				}
 				if err := b.handle(c.answer, step()); err != nil {
 					t.Fatal(err)

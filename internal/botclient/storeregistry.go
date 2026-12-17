@@ -6,11 +6,11 @@ import (
 	"sync/atomic"
 )
 
-// storeTownRadius is how far from its town's centre a bot store opens: a
+// StoreTownRadius is how far from its town's centre a bot store opens: a
 // town is the spawn of a gatekeeper (TravelMap.Towns), and the gatekeepers
 // of one town within it are one town. The server needs no town zone for a
 // store (jail is its only no-store zone).
-const storeTownRadius = 3000
+const StoreTownRadius = 3000
 
 // StoreRegistry is the bot stores of a process and its market board
 // (docs/crafter-market.md section 6): in which town each store stands and
@@ -90,7 +90,7 @@ func (r *StoreRegistry) townPoint(i int) Point { return r.towns[i] }
 func (r *StoreRegistry) town(at Point) (int, bool) {
 	best, bestDist := 0, math.Inf(1)
 	for i, t := range r.towns {
-		if d := dist2D(at, t); d <= storeTownRadius && d < bestDist {
+		if d := Dist2D(at, t); d <= StoreTownRadius && d < bestDist {
 			best, bestDist = i, d
 		}
 	}
@@ -116,7 +116,7 @@ func (r *StoreRegistry) roomLocked(at Point, workshop bool) (int, bool) {
 				workshops++
 			}
 		}
-		if dist2D(at, s.at) < float64(r.spacing) {
+		if Dist2D(at, s.at) < float64(r.spacing) {
 			return 0, false
 		}
 	}
@@ -156,8 +156,8 @@ func (r *StoreRegistry) release(id int) {
 	r.unlistLocked(id)
 }
 
-// dist2D is the horizontal distance between a and b.
-func dist2D(a, b Point) float64 {
+// Dist2D is the horizontal distance between a and b.
+func Dist2D(a, b Point) float64 {
 	return math.Hypot(float64(a.X-b.X), float64(a.Y-b.Y))
 }
 
@@ -168,7 +168,7 @@ func (m *TravelMap) Towns() []Point {
 	for _, g := range m.gatekeepers {
 		merged := false
 		for _, t := range towns {
-			if dist2D(g.at, t) <= storeTownRadius {
+			if Dist2D(g.at, t) <= StoreTownRadius {
 				merged = true
 				break
 			}

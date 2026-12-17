@@ -6,7 +6,7 @@ package botclient
 // market. It plays the Damage role, as every preset that farms alone does
 // (D21); its other values are the core's.
 func HunterPersona() Persona {
-	p := composePersona(huntingPart)
+	p := ComposePersona(HuntingPart)
 	p.Role = RoleDamage
 	return p
 }

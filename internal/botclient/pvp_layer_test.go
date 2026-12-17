@@ -15,7 +15,7 @@ const (
 	lyrStun    = int32(9201) // a stun, hit 1000 at attack speed 333
 	lyrSleep   = int32(9202) // a magic sleep, hit 4000
 	lyrNuke    = int32(9203) // a magic damage step, hit 1000, power set per case
-	lyrHeal    = skillSelfHeal
+	lyrHeal    = SkillSelfHeal
 	lyrStunLow = int32(9205) // a stun landing at effect power 10
 	lyrStunHi  = int32(9206) // a stun landing at effect power 90
 	lyrBigNuke = int32(9207) // a magic damage step of power 1e4
@@ -72,7 +72,7 @@ func layerBrain(t *testing.T, class int32, steps ...Step) *Brain {
 func castOf(t *testing.T, b *Brain, now time.Time) int32 {
 	t.Helper()
 	_, a := b.decide(now)
-	if a.kind != actCast {
+	if a.kind != ActCast {
 		return 0
 	}
 	return a.skill
@@ -223,7 +223,7 @@ func TestPvPLongCastRule(t *testing.T) {
 			b := layerBrain(t, 0, heal)
 			b.world.Self.HP = 400
 			b.handleOne(t, CharInfo{ObjectID: pcID, Name: foeName, ClassID: 0, Pos: tc.pos, RunSpeed: 124, Running: true, PvPFlag: 1, Abnormal: tc.abnormal, CollisionRadius: 9}, at(time.Second))
-			b.world.object(pcID).move = stopAt(tc.pos)
+			b.world.object(pcID).move = StopAt(tc.pos)
 			if got := castOf(t, b, at(time.Second)) == lyrHeal; got != tc.want {
 				t.Errorf("heal %v, want %v", got, tc.want)
 			}
@@ -262,7 +262,7 @@ func TestPvPControlLandRate(t *testing.T) {
 		free := rooted
 		free.Abnormal = 0
 		play(t, b, []beat{
-			{at: 0, kind: actCast, skill: grdRoot},
+			{at: 0, kind: ActCast, skill: grdRoot},
 			{at: 100 * time.Millisecond, ev: selfCast(grdRoot, time.Second), noDecide: true},
 			{at: 1200 * time.Millisecond, ev: rooted, noDecide: true},
 		})
@@ -278,10 +278,10 @@ func TestPvPControlLandRate(t *testing.T) {
 		b := layerBrain(t, lyrWarrior, Step{Skill: grdRoot})
 		resist := SystemMessage{ID: msgResisted}
 		play(t, b, []beat{
-			{at: 0, kind: actCast, skill: grdRoot},
+			{at: 0, kind: ActCast, skill: grdRoot},
 			{at: 100 * time.Millisecond, ev: selfCast(grdRoot, time.Second), noDecide: true},
 			{at: 1100 * time.Millisecond, ev: resist, noDecide: true},
-			{at: 5 * time.Second, kind: actCast, skill: grdRoot},
+			{at: 5 * time.Second, kind: ActCast, skill: grdRoot},
 			{at: 5100 * time.Millisecond, ev: selfCast(grdRoot, time.Second), noDecide: true},
 			{at: 6100 * time.Millisecond, ev: resist, noDecide: true},
 		})

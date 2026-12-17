@@ -17,7 +17,7 @@ import (
 // per session.
 func TestBrainGearRetry(t *testing.T) {
 	use := func(name string, d time.Duration, obj int32, ev ...Event) trainerStep {
-		return trainerStep{name: name, at: d, events: ev, wantRule: "gear", wantKind: actUseItem, wantPayload: botwire.EncodeUseItem(obj)}
+		return trainerStep{name: name, at: d, events: ev, wantRule: "gear", wantKind: ActUseItem, wantPayload: botwire.EncodeUseItem(obj)}
 	}
 	modified := func(it Item) Event {
 		return InventoryUpdate{Changes: []ItemChange{{State: ItemModified, Item: it}}}

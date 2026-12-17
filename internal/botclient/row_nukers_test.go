@@ -85,7 +85,7 @@ func wantCritical(t *testing.T, b *Brain, hp int32, now time.Time, skill int32) 
 func TestRowSN(t *testing.T) {
 	all := []int32{
 		skillProminence, skillSurrenderToFire, skillRainOfFire, skillAuraBolt, skillAuraFlare, skillBlaze, skillIceBolt,
-		skillVampiricTouch, skillBodyToMind,
+		SkillVampiricTouch, skillBodyToMind,
 	}
 	sn := func(name string, level int32, setup func(b *Brain, now time.Time), skill, object int32) mysticCase {
 		return mysticCase{name: name, class: classSorcerer, level: level, role: RoleDamage, skills: all, setup: setup, skill: skill, object: object}
@@ -108,7 +108,7 @@ func TestRowSN(t *testing.T) {
 		sn("no aura flare beyond 150", 40, nukeSteps(cool, nukeHolding(skillAuraBolt), func(b *Brain, _ time.Time) { moveNPC(b, 151) }), skillBlaze, npcID),
 		sn("blaze while the others cool", 40, nukeSteps(cool, nukeHolding(skillAuraBolt, skillAuraFlare)), skillBlaze, npcID),
 		sn("ice bolt while blaze cools", 40, nukeSteps(cool, nukeHolding(skillAuraBolt, skillAuraFlare, skillBlaze)), skillIceBolt, npcID),
-		sn("vampiric touch under 60 % HP", 40, hp(55), skillVampiricTouch, npcID),
+		sn("vampiric touch under 60 % HP", 40, hp(55), SkillVampiricTouch, npcID),
 		sn("no vampiric touch at 60 % HP", 40, hp(60), skillProminence, npcID),
 		sn("body to mind", 40, func(b *Brain, _ time.Time) { b.world.Self.MP, b.world.Self.HP = 20, 80 }, skillBodyToMind, selfID),
 		sn("melee under 10 % MP at 70 % HP (no body to mind)", 40, func(b *Brain, _ time.Time) { b.world.Self.MP, b.world.Self.HP = 5, 70 }, 0, 0),
@@ -143,7 +143,7 @@ func TestRowSN(t *testing.T) {
 func TestRowSG(t *testing.T) {
 	all := []int32{
 		skillWindShackle, skillHydroBlast, skillIceDagger, skillSolarFlare, skillAquaSplash, skillAuraBolt, skillAuraFlare,
-		skillSolarSpark, skillAquaSwirl, skillSelfHeal,
+		skillSolarSpark, skillAquaSwirl, SkillSelfHeal,
 	}
 	sg := func(name string, level int32, setup func(b *Brain, now time.Time), skill, object int32) mysticCase {
 		return mysticCase{name: name, class: classSpellsinger, level: level, role: RoleDamage, skills: all, setup: setup, skill: skill, object: object}
@@ -157,7 +157,7 @@ func TestRowSG(t *testing.T) {
 		sg("aqua splash from 58 with two attackers", 58, nukeSteps(nukeOpened, nukeHolding(skillHydroBlast, skillIceDagger, skillSolarFlare), nukeTwo), skillAquaSplash, npcID),
 		sg("no aqua splash with one attacker", 58, nukeSteps(nukeOpened, nukeHolding(skillHydroBlast, skillIceDagger, skillSolarFlare)), skillAuraBolt, npcID),
 		sg("solar spark while the others cool", 40, nukeSteps(nukeOpened, nukeHolding(skillHydroBlast, skillSolarFlare, skillAuraBolt, skillAuraFlare)), skillSolarSpark, npcID),
-		sg("self heal under 40 % HP", 40, hp(30), skillSelfHeal, selfID),
+		sg("self heal under 40 % HP", 40, hp(30), SkillSelfHeal, selfID),
 	})
 
 	now := at(time.Second)
@@ -188,7 +188,7 @@ func TestRowSG(t *testing.T) {
 func TestRowSH(t *testing.T) {
 	all := []int32{
 		skillCursePoison, skillHurricane, skillDeathSpike, skillShadowFlare, skillTempest, skillShadowSpark, skillTwister,
-		skillAuraBurn, skillVampiricClaw, skillVampiricTouch, skillBodyToMind,
+		skillAuraBurn, SkillVampiricClaw, SkillVampiricTouch, skillBodyToMind,
 	}
 	sh := func(name string, level int32, setup func(b *Brain, now time.Time), skill, object int32) mysticCase {
 		return mysticCase{name: name, class: classSpellhowler, level: level, role: RoleDamage, skills: all, setup: setup, skill: skill, object: object}
@@ -210,20 +210,20 @@ func TestRowSH(t *testing.T) {
 		sh("no death spike at 43", 43, nukeSteps(nukeOpened, nukeHolding(skillHurricane), bone(1)), skillShadowFlare, npcID),
 		sh("tempest from 48 with two attackers", 48, nukeSteps(nukeOpened, nukeHolding(skillHurricane, skillDeathSpike, skillShadowFlare), nukeTwo), skillTempest, npcID),
 		sh("no tempest with one attacker", 48, nukeSteps(nukeOpened, nukeHolding(skillHurricane, skillDeathSpike, skillShadowFlare)), skillShadowSpark, npcID),
-		sh("vampiric claw under 70 % HP", 40, hp(65), skillVampiricClaw, npcID),
-		sh("vampiric claw before vampiric touch", 40, hp(55), skillVampiricClaw, npcID),
-		sh("vampiric touch under 60 % while vampiric claw cools", 40, nukeSteps(hp(55), nukeHolding(skillVampiricClaw)), skillVampiricTouch, npcID),
-		sh("no vampiric touch at 65 % while vampiric claw cools", 40, nukeSteps(hp(65), nukeHolding(skillVampiricClaw)), skillCursePoison, npcID),
+		sh("vampiric claw under 70 % HP", 40, hp(65), SkillVampiricClaw, npcID),
+		sh("vampiric claw before vampiric touch", 40, hp(55), SkillVampiricClaw, npcID),
+		sh("vampiric touch under 60 % while vampiric claw cools", 40, nukeSteps(hp(55), nukeHolding(SkillVampiricClaw)), SkillVampiricTouch, npcID),
+		sh("no vampiric touch at 65 % while vampiric claw cools", 40, nukeSteps(hp(65), nukeHolding(SkillVampiricClaw)), skillCursePoison, npcID),
 	})
 
 	now := at(10 * time.Second)
 	t.Run("vampiric claw from ruleCritical before a potion", func(t *testing.T) {
-		wantCritical(t, mysticBrain(t, classSpellhowler, 40, RoleDamage, "", all...), 30, now, skillVampiricClaw)
+		wantCritical(t, mysticBrain(t, classSpellhowler, 40, RoleDamage, "", all...), 30, now, SkillVampiricClaw)
 	})
 	t.Run("vampiric touch from ruleCritical while vampiric claw cools", func(t *testing.T) {
 		b := mysticBrain(t, classSpellhowler, 40, RoleDamage, "", all...)
-		hold(b, now, skillVampiricClaw)
-		wantCritical(t, b, 30, now, skillVampiricTouch)
+		hold(b, now, SkillVampiricClaw)
+		wantCritical(t, b, 30, now, SkillVampiricTouch)
 	})
 }
 
@@ -236,14 +236,14 @@ func TestRowSH(t *testing.T) {
 // War Chant from 58 out of combat; Steal Essence from ruleCritical before
 // a potion.
 func TestRowWC(t *testing.T) {
-	all := []int32{skillStealEssence, skillFrostFlame, skillHammerCrush, skillStunAttack, skillLifeDrain}
+	all := []int32{SkillStealEssence, skillFrostFlame, skillHammerCrush, skillStunAttack, skillLifeDrain}
 	wc := func(name string, role Role, setup func(b *Brain, now time.Time), skill, object int32) mysticCase {
 		return mysticCase{name: name, class: classWarcryer, level: 40, role: role, skills: all, setup: setup, skill: skill, object: object}
 	}
 	runMysticCases(t, "BLUNT", []mysticCase{
-		wc("steal essence opens from 900", RoleDamage, at900(skillStealEssence), skillStealEssence, npcID),
-		wc("steal essence under 70 % HP", RoleDamage, nukeSteps(nukeOpened, hp(65)), skillStealEssence, npcID),
-		wc("life drain under 70 % while steal essence cools", RoleDamage, nukeSteps(nukeOpened, hp(65), nukeHolding(skillStealEssence)), skillLifeDrain, npcID),
+		wc("steal essence opens from 900", RoleDamage, at900(SkillStealEssence), SkillStealEssence, npcID),
+		wc("steal essence under 70 % HP", RoleDamage, nukeSteps(nukeOpened, hp(65)), SkillStealEssence, npcID),
+		wc("life drain under 70 % while steal essence cools", RoleDamage, nukeSteps(nukeOpened, hp(65), nukeHolding(SkillStealEssence)), skillLifeDrain, npcID),
 		wc("frost flame once opened", RoleDamage, nukeOpened, skillFrostFlame, npcID),
 		wc("hammer crush with a blunt", RoleDamage, nukeSteps(nukeOpened, nukeHolding(skillFrostFlame)), skillHammerCrush, npcID),
 		wc("hammer crush beyond 40", RoleDamage, nukeSteps(nukeOpened, nukeHolding(skillFrostFlame), func(b *Brain, _ time.Time) { moveNPC(b, 60) }), skillHammerCrush, npcID),
@@ -258,7 +258,7 @@ func TestRowWC(t *testing.T) {
 		},
 		{
 			name: "no soul cry at 30 % MP", class: classWarcryer, level: 40, role: RoleDamage, skills: append([]int32{skillSoulCry}, all...),
-			setup: mp(30), skill: skillStealEssence, object: npcID,
+			setup: mp(30), skill: SkillStealEssence, object: npcID,
 		},
 	})
 	runMysticCases(t, "", []mysticCase{
@@ -270,14 +270,14 @@ func TestRowWC(t *testing.T) {
 		leaderHP int32
 		cast     bool
 	}{{45, true}, {50, false}} {
-		b := mysticBrain(t, classWarcryer, 40, RoleSupport, "", skillChantLife)
+		b := mysticBrain(t, classWarcryer, 40, RoleSupport, "", SkillChantLife)
 		inParty(b, tt.leaderHP, 100)
 		a, ok := b.ruleHeal(now)
 		if ok != tt.cast {
 			t.Fatalf("leader at %d: ruleHeal = kind %d skill %d %v, want a cast %v", tt.leaderHP, a.kind, a.skill, ok, tt.cast)
 		}
 		if tt.cast {
-			wantCast(t, a, skillChantLife, selfID)
+			wantCast(t, a, SkillChantLife, selfID)
 		}
 	}
 
@@ -310,6 +310,6 @@ func TestRowWC(t *testing.T) {
 	t.Run("steal essence from ruleCritical before a potion", func(t *testing.T) {
 		b := mysticBrain(t, classWarcryer, 40, RoleDamage, "BLUNT", all...)
 		b.opened = npcID
-		wantCritical(t, b, 20, now, skillStealEssence)
+		wantCritical(t, b, 20, now, SkillStealEssence)
 	})
 }

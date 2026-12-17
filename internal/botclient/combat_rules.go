@@ -116,7 +116,7 @@ func (p PvPPolicy) MaySupport(o *Object) bool {
 
 // selectAction clicks id to select it.
 func selectAction(id int32, from Point) Action {
-	return Action{kind: actSelect, payload: botwire.EncodeAction(id, from), object: id}
+	return Action{kind: ActSelect, payload: botwire.EncodeAction(id, from), object: id}
 }
 
 // mayFight reports whether the bot may attack id at now: in sight, alive,
@@ -389,7 +389,7 @@ func (b *Brain) fight(id int32, now time.Time) Action {
 			return a
 		}
 		if forced {
-			return Action{kind: actAttack, payload: botwire.EncodeAttackRequest(id, from), object: id}
+			return Action{kind: ActAttack, payload: botwire.EncodeAttackRequest(id, from), object: id}
 		}
 		return attackAction(id, from)
 	}
@@ -427,7 +427,7 @@ func (b *Brain) fight(id int32, now time.Time) Action {
 // plain Action and casts only.
 func (b *Brain) forced(id int32, now time.Time) bool {
 	o := b.world.object(id)
-	return o != nil && o.Kind == KindPlayer && id != b.duelFoe(now) && id != b.olympiadFoe(now) && !flagged(o) && !b.sameArena(id, now) &&
+	return o != nil && o.Kind == KindPlayer && id != b.duelFoe(now) && id != b.olympiadFoe(now) && !Flagged(o) && !b.sameArena(id, now) &&
 		(!b.sameField(id, now) || b.siegeAlly(id))
 }
 
@@ -563,7 +563,7 @@ func (b *Brain) sideStep(id int32, now time.Time) Action {
 // startLiveMove replaces the intention before it simulates the walk), so an
 // attack in flight ends either way.
 func (b *Brain) orStay(step Action, now time.Time) Action {
-	if step.kind == actMove {
+	if step.kind == ActMove {
 		return step
 	}
 	return moveAction(b.standing(now), b.world.Self.Position(now))
@@ -645,6 +645,6 @@ func (b *Brain) standCaster(e MagicSkillUse) {
 		return
 	}
 	if m := b.world.motionOf(e.CasterID); m != nil {
-		*m = stopAt(e.CasterPos)
+		*m = StopAt(e.CasterPos)
 	}
 }

@@ -100,24 +100,24 @@ func TestSupportRules(t *testing.T) {
 		name       string
 		setup      func(b *Brain)
 		wantRule   string
-		wantKind   actionKind
+		wantKind   ActionKind
 		wantObject int32
 		wantSkill  int32
 	}{
 		{
 			name:     "leader under 60 % is selected",
 			setup:    func(b *Brain) { healer(b, 59, 100) },
-			wantRule: "heal", wantKind: actSelect, wantObject: pcID,
+			wantRule: "heal", wantKind: ActSelect, wantObject: pcID,
 		},
 		{
 			name:     "selected leader under 60 % gets Heal",
 			setup:    func(b *Brain) { healer(b, 59, 100); b.world.Target = pcID },
-			wantRule: "heal", wantKind: actCast, wantObject: pcID, wantSkill: skillHeal,
+			wantRule: "heal", wantKind: ActCast, wantObject: pcID, wantSkill: skillHeal,
 		},
 		{
 			name:     "selected leader under 35 % gets Battle Heal",
 			setup:    func(b *Brain) { healer(b, 34, 100); b.world.Target = pcID },
-			wantRule: "heal", wantKind: actCast, wantObject: pcID, wantSkill: skillBattleHeal,
+			wantRule: "heal", wantKind: ActCast, wantObject: pcID, wantSkill: skillBattleHeal,
 		},
 		{
 			name: "Battle Heal on reuse falls back to Heal",
@@ -126,7 +126,7 @@ func TestSupportRules(t *testing.T) {
 				b.world.Target = pcID
 				b.world.holdSkill(skillBattleHeal, at(time.Minute))
 			},
-			wantRule: "heal", wantKind: actCast, wantObject: pcID, wantSkill: skillHeal,
+			wantRule: "heal", wantKind: ActCast, wantObject: pcID, wantSkill: skillHeal,
 		},
 		{
 			name:     "leader at 60 % is not healed",
@@ -136,17 +136,17 @@ func TestSupportRules(t *testing.T) {
 		{
 			name:     "leader before self",
 			setup:    func(b *Brain) { healer(b, 50, 100); b.world.Self.HP = 10 },
-			wantRule: "heal", wantKind: actSelect, wantObject: pcID,
+			wantRule: "heal", wantKind: ActSelect, wantObject: pcID,
 		},
 		{
 			name:     "self before others",
 			setup:    func(b *Brain) { healer(b, 100, 10); b.world.Self.HP = 50 },
-			wantRule: "heal", wantKind: actSelect, wantObject: selfID,
+			wantRule: "heal", wantKind: ActSelect, wantObject: selfID,
 		},
 		{
 			name:     "another member last",
 			setup:    func(b *Brain) { healer(b, 100, 50); b.world.Target = pc2 },
-			wantRule: "heal", wantKind: actCast, wantObject: pc2, wantSkill: skillHeal,
+			wantRule: "heal", wantKind: ActCast, wantObject: pc2, wantSkill: skillHeal,
 		},
 		{
 			name: "a flagged member is not healed",
@@ -175,7 +175,7 @@ func TestSupportRules(t *testing.T) {
 				b.world.Target = pcID
 				b.castAt = t0.Add(time.Second / 2)
 			},
-			wantRule: "heal", wantKind: actHold,
+			wantRule: "heal", wantKind: ActHold,
 		},
 		{
 			name: "a sitting bot stands up to heal",
@@ -183,7 +183,7 @@ func TestSupportRules(t *testing.T) {
 				healer(b, 50, 100)
 				b.world.Self.Sitting = true
 			},
-			wantRule: "heal", wantKind: actSitStand,
+			wantRule: "heal", wantKind: ActSitStand,
 		},
 		{
 			name: "a bot resting its MP stays seated",
@@ -200,7 +200,7 @@ func TestSupportRules(t *testing.T) {
 				healer(b, 50, 100)
 				b.world.Self.MP = 20
 			},
-			wantRule: "rest", wantKind: actSitStand,
+			wantRule: "rest", wantKind: ActSitStand,
 		},
 		{
 			name: "in combat a bot short of MP still heals",
@@ -208,7 +208,7 @@ func TestSupportRules(t *testing.T) {
 				healer(b, 50, 100)
 				b.world.Self.InCombat, b.world.Self.MP = true, 20
 			},
-			wantRule: "heal", wantKind: actSelect, wantObject: pcID,
+			wantRule: "heal", wantKind: ActSelect, wantObject: pcID,
 		},
 		{
 			name: "heals before fighting back",
@@ -217,7 +217,7 @@ func TestSupportRules(t *testing.T) {
 				b.world.Self.InCombat = true
 				b.world.Apply(Attack{AttackerID: npcID, Hits: []AttackHit{{TargetID: selfID, Damage: 5}}}, t0)
 			},
-			wantRule: "heal", wantKind: actSelect, wantObject: pcID,
+			wantRule: "heal", wantKind: ActSelect, wantObject: pcID,
 		},
 		{
 			name: "critical heals itself before fleeing",
@@ -225,7 +225,7 @@ func TestSupportRules(t *testing.T) {
 				healer(b, 100, 100)
 				b.world.Self.InCombat, b.world.Self.HP, b.world.Target = true, 10, selfID
 			},
-			wantRule: "critical", wantKind: actCast, wantObject: selfID, wantSkill: skillBattleHeal,
+			wantRule: "critical", wantKind: ActCast, wantObject: selfID, wantSkill: skillBattleHeal,
 		},
 		{
 			name: "critical with no heal flees",
@@ -233,7 +233,7 @@ func TestSupportRules(t *testing.T) {
 				party(b, 100, 100)
 				b.world.Self.InCombat, b.world.Self.HP = true, 10
 			},
-			wantRule: "critical", wantKind: actMove,
+			wantRule: "critical", wantKind: ActMove,
 		},
 		{
 			name: "own buff missing is renewed on the bot",
@@ -242,7 +242,7 @@ func TestSupportRules(t *testing.T) {
 				b.world.Target = selfID
 				b.world.Apply(AbnormalStatusUpdate{Effects: []Effect{{SkillID: skillShield, Left: time.Hour}}}, t0)
 			},
-			wantRule: "rebuff", wantKind: actCast, wantObject: selfID, wantSkill: skillMight,
+			wantRule: "rebuff", wantKind: ActCast, wantObject: selfID, wantSkill: skillMight,
 		},
 		{
 			name: "leader's buff under 60 s is renewed first",
@@ -251,7 +251,7 @@ func TestSupportRules(t *testing.T) {
 				b.world.Apply(PartySpelled{ObjectID: pcID, Effects: []Effect{{SkillID: skillMight, Left: time.Hour}, {SkillID: skillShield, Left: 30 * time.Second}}}, t0)
 				b.world.Apply(AbnormalStatusUpdate{}, t0)
 			},
-			wantRule: "rebuff", wantKind: actSelect, wantObject: pcID,
+			wantRule: "rebuff", wantKind: ActSelect, wantObject: pcID,
 		},
 		{
 			name: "a member with no list gets every buff",
@@ -260,7 +260,7 @@ func TestSupportRules(t *testing.T) {
 				b.world.Party.Members[pc2].Buffs = nil
 				b.world.Target = pc2
 			},
-			wantRule: "rebuff", wantKind: actCast, wantObject: pc2, wantSkill: skillMight,
+			wantRule: "rebuff", wantKind: ActCast, wantObject: pc2, wantSkill: skillMight,
 		},
 		{
 			name: "buff cast lately on a member is not cast again",
@@ -279,7 +279,7 @@ func TestSupportRules(t *testing.T) {
 				b.world.Apply(AbnormalStatusUpdate{}, t0)
 				b.world.Self.InCombat = true
 			},
-			wantRule: "combat rebuff", wantKind: actCast, wantObject: selfID, wantSkill: skillMight,
+			wantRule: "combat rebuff", wantKind: ActCast, wantObject: selfID, wantSkill: skillMight,
 		},
 		{
 			name: "no rebuff in combat while hit",
@@ -289,7 +289,7 @@ func TestSupportRules(t *testing.T) {
 				b.world.Self.InCombat = true
 				b.world.Apply(Attack{AttackerID: npcID, Hits: []AttackHit{{TargetID: selfID, Damage: 5}}}, t0)
 			},
-			wantRule: "attacked", wantKind: actSelect, wantObject: npcID,
+			wantRule: "attacked", wantKind: ActSelect, wantObject: npcID,
 		},
 		{
 			name: "no rebuff in combat under SitMP",
@@ -298,7 +298,7 @@ func TestSupportRules(t *testing.T) {
 				b.world.Apply(AbnormalStatusUpdate{}, t0)
 				b.world.Self.InCombat, b.world.Self.MP = true, 10
 			},
-			wantRule: "attacked", wantKind: actHold,
+			wantRule: "attacked", wantKind: ActHold,
 		},
 		{
 			name: "an orc mystic casts its party chant on itself",
@@ -308,7 +308,7 @@ func TestSupportRules(t *testing.T) {
 				b.world.Apply(AbnormalStatusUpdate{Effects: []Effect{{SkillID: skillSoulShield, Left: time.Hour}}}, t0)
 				b.world.Target = npcID
 			},
-			wantRule: "rebuff", wantKind: actCast, wantObject: selfID, wantSkill: skillChantBattle,
+			wantRule: "rebuff", wantKind: ActCast, wantObject: selfID, wantSkill: skillChantBattle,
 		},
 		{
 			name: "the leader's hit is assisted after the delay",
@@ -316,7 +316,7 @@ func TestSupportRules(t *testing.T) {
 				party(b, 100, 100)
 				leaderHits(b, 0)
 			},
-			wantRule: "assist", wantKind: actSelect, wantObject: npcID,
+			wantRule: "assist", wantKind: ActSelect, wantObject: npcID,
 		},
 		{
 			name: "no assist before the delay",
@@ -349,13 +349,13 @@ func TestSupportRules(t *testing.T) {
 				b.handleOne(t, MagicSkillUse{CasterID: pcID, TargetID: npcID, SkillID: 1177}, t0)
 				b.world.Target = npcID
 			},
-			wantRule: "assist", wantKind: actAttack, wantObject: npcID,
+			wantRule: "assist", wantKind: ActAttack, wantObject: npcID,
 		},
 		{
 			name: "an assist the leader stopped hitting expires",
 			setup: func(b *Brain) {
 				party(b, 100, 100)
-				leaderHits(b, -attackerWindow)
+				leaderHits(b, -AttackerWindow)
 			},
 			wantRule: "",
 		},
@@ -366,7 +366,7 @@ func TestSupportRules(t *testing.T) {
 				b.world.Self.InCombat = true
 				leaderHits(b, 0)
 			},
-			wantRule: "attacked", wantKind: actSelect, wantObject: npcID,
+			wantRule: "attacked", wantKind: ActSelect, wantObject: npcID,
 		},
 		{
 			name: "under the MP reserve it hits instead of casting",
@@ -377,7 +377,7 @@ func TestSupportRules(t *testing.T) {
 				b.world.Apply(Attack{AttackerID: npcID, Hits: []AttackHit{{TargetID: selfID, Damage: 5}}}, t0)
 				b.world.Target = npcID
 			},
-			wantRule: "attacked", wantKind: actAttack, wantObject: npcID,
+			wantRule: "attacked", wantKind: ActAttack, wantObject: npcID,
 		},
 	}
 	for _, tc := range tests {
@@ -389,7 +389,7 @@ func TestSupportRules(t *testing.T) {
 			b, _ := newTestBrain(t, p)
 			tc.setup(b)
 			// A flee walks: it needs ground under it.
-			if tc.wantKind == actMove {
+			if tc.wantKind == ActMove {
 				onGround(t, b)
 			}
 			rule, a := b.decide(now)
@@ -399,7 +399,7 @@ func TestSupportRules(t *testing.T) {
 			if a.object != tc.wantObject || a.skill != tc.wantSkill {
 				t.Errorf("action on %#x skill %d, want %#x skill %d", a.object, a.skill, tc.wantObject, tc.wantSkill)
 			}
-			if a.kind == actCast && !bytes.Equal(a.payload, botwire.EncodeRequestMagicSkillUse(tc.wantSkill, false)) {
+			if a.kind == ActCast && !bytes.Equal(a.payload, botwire.EncodeRequestMagicSkillUse(tc.wantSkill, false)) {
 				t.Errorf("cast payload % x", a.payload)
 			}
 		})

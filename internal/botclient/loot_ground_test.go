@@ -129,7 +129,7 @@ func TestLootGroundWeight(t *testing.T) {
 			b.world.Ground = map[int32]GroundItem{item.ObjectID: item}
 			b.lootEvent(DropItem{DropperID: npcID, Item: item}, t0)
 			var got int32
-			if a, ok := b.ruleLoot(t0.Add(lootGrace)); ok && a.kind == actPickup {
+			if a, ok := b.ruleLoot(t0.Add(lootGrace)); ok && a.kind == ActPickup {
 				got = a.object
 			}
 			if got != tt.want {

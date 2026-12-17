@@ -71,7 +71,7 @@ func TestTrainerErrandBounded(t *testing.T) {
 			name:  "the page never opens",
 			setup: inSight,
 			answer: func(a Action) []Event {
-				if a.kind == actSelect {
+				if a.kind == ActSelect {
 					return []Event{MyTargetSelected{ObjectID: a.object}}
 				}
 				return nil
@@ -82,9 +82,9 @@ func TestTrainerErrandBounded(t *testing.T) {
 			setup: inSight,
 			answer: func(a Action) []Event {
 				switch a.kind {
-				case actSelect:
+				case ActSelect:
 					return []Event{MyTargetSelected{ObjectID: a.object}}
-				case actTalk:
+				case ActTalk:
 					return []Event{NpcHtmlMessage{ObjectID: a.object, HTML: trainerPage(a.object)}}
 				}
 				return nil
@@ -126,7 +126,7 @@ func TestTrainerErrandBounded(t *testing.T) {
 						late++
 					}
 				}
-				if a.kind == actHold {
+				if a.kind == ActHold {
 					continue
 				}
 				if _, err := b.send(a, now); err != nil {

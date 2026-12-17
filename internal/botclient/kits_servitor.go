@@ -88,16 +88,16 @@ var (
 	// role is a tank, as the Paladin's (gearRole: MeleeAlways).
 	darkAvengerKit = ClassKit{
 		Skills: []int32{
-			skillAggression, skillDrainHealth, skillAuraOfHate, skillShieldStun, skillJudgment, skillPowerStrike,
-			skillDivineHeal, skillUltimateDefense, skillMajesty, skillIronWill, skillReflectDamage,
+			skillAggression, SkillDrainHealth, skillAuraOfHate, skillShieldStun, skillJudgment, skillPowerStrike,
+			SkillDivineHeal, SkillUltimateDefense, skillMajesty, skillIronWill, skillReflectDamage,
 			skillShieldFortress, skillRelax, skillSummonDarkPanther, skillLifeScavenge,
 		},
 		Rotation: []Step{
-			{Skill: skillDivineHeal, Target: TargetSelf, SelfHPBelow: 40},
-			{Skill: skillUltimateDefense, Target: TargetSelf, SelfHPBelow: 20},
-			{Skill: skillDrainHealth, SelfHPBelow: 60},
+			{Skill: SkillDivineHeal, Target: TargetSelf, SelfHPBelow: 40},
+			{Skill: SkillUltimateDefense, Target: TargetSelf, SelfHPBelow: 20},
+			{Skill: SkillDrainHealth, SelfHPBelow: 60},
 			{Skill: skillAggression, Opener: true},
-			{Skill: skillDrainHealth, Opener: true},
+			{Skill: SkillDrainHealth, Opener: true},
 			{Skill: skillAuraOfHate, Attackers: 2},
 			{Skill: skillShieldStun},
 			{Skill: skillJudgment},
@@ -113,7 +113,7 @@ var (
 		Summons: []int32{skillSummonDarkPanther},
 		Corpse:  CorpseKit{Drain: skillLifeScavenge},
 		Base:    []int32{skillRelax},
-		Fixed:   []int32{skillDivineHeal, skillPowerStrike},
+		Fixed:   []int32{SkillDivineHeal, skillPowerStrike},
 		Thresholds: Thresholds{
 			CriticalHP: 15, CrowdedHP: 60, OutmatchedHP: 30, MPReserve: 20,
 			SitHP: 35, SitMP: 20, StandHP: 90, StandMP: 80,
@@ -129,11 +129,11 @@ var (
 		Skills: []int32{
 			skillSummonKaiTheCat, skillSummonFelineQueen, skillServitorHeal,
 			skillServitorPhysicalShield, skillServitorMagicShield, skillServitorHaste, skillFastServitor, skillTransferPain,
-			skillBlaze, skillIceBolt, skillAuraBurn, skillVampiricTouch, skillBodyToMind, skillConcentration,
+			skillBlaze, skillIceBolt, skillAuraBurn, SkillVampiricTouch, skillBodyToMind, skillConcentration,
 			skillSummonKatTheCat,
 		},
 		Rotation: []Step{
-			{Skill: skillVampiricTouch, SelfHPBelow: 60},
+			{Skill: SkillVampiricTouch, SelfHPBelow: 60},
 			nukerBodyToMind,
 			{Skill: skillBlaze},
 			{Skill: skillIceBolt},
@@ -146,7 +146,7 @@ var (
 		ServitorHeal:       skillServitorHeal,
 		ServitorBuffs:      servitorBuffs(skillFastServitor),
 		Toggles:            []Toggle{transferPain},
-		Fixed:              []int32{skillBlaze, skillIceBolt, skillAuraBurn, skillVampiricTouch, skillBodyToMind},
+		Fixed:              []int32{skillBlaze, skillIceBolt, skillAuraBurn, SkillVampiricTouch, skillBodyToMind},
 		Thresholds:         summonerThresholds,
 		SpotMargin:         marginGlassCannon,
 		ServitorSpotMargin: marginNormal,
@@ -163,17 +163,17 @@ var (
 	// servitor up.
 	necromancerKit = ClassKit{
 		Skills: []int32{
-			skillCursePoison, skillDeathSpike, skillVampiricClaw, skillBodyToMind, skillCorpseLifeDrain, skillCorpseBurst,
+			skillCursePoison, skillDeathSpike, SkillVampiricClaw, skillBodyToMind, skillCorpseLifeDrain, skillCorpseBurst,
 			skillSummonReanimatedMan, skillSummonCursedMan,
-			skillBlaze, skillIceBolt, skillAuraBurn, skillVampiricTouch, skillConcentration, skillServitorHeal,
+			skillBlaze, skillIceBolt, skillAuraBurn, SkillVampiricTouch, skillConcentration, skillServitorHeal,
 		},
 		Rotation: []Step{
-			{Skill: skillVampiricClaw, SelfHPBelow: 70},
-			{Skill: skillVampiricTouch, SelfHPBelow: 60},
+			{Skill: SkillVampiricClaw, SelfHPBelow: 70},
+			{Skill: SkillVampiricTouch, SelfHPBelow: 60},
 			nukerBodyToMind,
 			{Skill: skillCursePoison, Opener: true, MPAbove: 60, Debuff: true},
 			{Skill: skillDeathSpike},
-			{Skill: skillVampiricClaw},
+			{Skill: SkillVampiricClaw},
 			{Skill: skillBlaze},
 			{Skill: skillIceBolt},
 			auraBurn,
@@ -185,7 +185,7 @@ var (
 			Summons: []int32{skillSummonCursedMan, skillSummonReanimatedMan},
 			Drain:   skillCorpseLifeDrain, Burst: skillCorpseBurst,
 		},
-		Fixed: []int32{skillBlaze, skillIceBolt, skillAuraBurn, skillVampiricTouch, skillServitorHeal},
+		Fixed: []int32{skillBlaze, skillIceBolt, skillAuraBurn, SkillVampiricTouch, skillServitorHeal},
 		Thresholds: Thresholds{
 			CriticalHP: 35, CrowdedHP: 90, OutmatchedHP: 65, MPReserve: 10,
 			SitHP: 55, SitMP: 20, StandHP: 95, StandMP: 90,
@@ -202,11 +202,11 @@ var (
 		Skills: []int32{
 			skillSummonMerrowTheUnicorn, skillSummonUnicornSeraphim, skillServitorHeal,
 			skillServitorPhysicalShield, skillServitorMagicShield, skillServitorHaste, skillBrightServitor, skillTransferPain,
-			skillWindShackle, skillSolarSpark, skillAquaSwirl, skillIceBolt, skillAuraBurn, skillSelfHeal, skillConcentration,
+			skillWindShackle, skillSolarSpark, skillAquaSwirl, skillIceBolt, skillAuraBurn, SkillSelfHeal, skillConcentration,
 			skillSummonBoxerTheUnicorn,
 		},
 		Rotation: []Step{
-			{Skill: skillSelfHeal, Target: TargetSelf, SelfHPBelow: 40},
+			{Skill: SkillSelfHeal, Target: TargetSelf, SelfHPBelow: 40},
 			{Skill: skillWindShackle, Opener: true, MPAbove: 50, Debuff: true},
 			{Skill: skillSolarSpark},
 			{Skill: skillAquaSwirl},
@@ -220,7 +220,7 @@ var (
 		ServitorHeal:       skillServitorHeal,
 		ServitorBuffs:      servitorBuffs(skillBrightServitor),
 		Toggles:            []Toggle{transferPain},
-		Base:               []int32{skillSelfHeal},
+		Base:               []int32{SkillSelfHeal},
 		Fixed:              []int32{skillSolarSpark, skillAquaSwirl, skillIceBolt, skillAuraBurn},
 		Thresholds:         summonerThresholds,
 		SpotMargin:         marginGlassCannon,
@@ -236,11 +236,11 @@ var (
 		Skills: []int32{
 			skillSummonSoulless, skillSummonNightshade, skillServitorHeal,
 			skillServitorPhysicalShield, skillServitorMagicShield, skillServitorHaste, skillMightyServitor, skillTransferPain,
-			skillWindShackle, skillShadowSpark, skillTwister, skillIceBolt, skillAuraBurn, skillVampiricTouch, skillBodyToMind,
+			skillWindShackle, skillShadowSpark, skillTwister, skillIceBolt, skillAuraBurn, SkillVampiricTouch, skillBodyToMind,
 			skillConcentration, skillSummonShadow,
 		},
 		Rotation: []Step{
-			{Skill: skillVampiricTouch, SelfHPBelow: 70},
+			{Skill: SkillVampiricTouch, SelfHPBelow: 70},
 			nukerBodyToMind,
 			{Skill: skillWindShackle, Opener: true, MPAbove: 50, Debuff: true},
 			{Skill: skillShadowSpark},
@@ -255,7 +255,7 @@ var (
 		ServitorHeal:  skillServitorHeal,
 		ServitorBuffs: servitorBuffs(skillMightyServitor),
 		Toggles:       []Toggle{transferPain},
-		Fixed:         []int32{skillShadowSpark, skillTwister, skillIceBolt, skillAuraBurn, skillVampiricTouch, skillBodyToMind},
+		Fixed:         []int32{skillShadowSpark, skillTwister, skillIceBolt, skillAuraBurn, SkillVampiricTouch, skillBodyToMind},
 		Thresholds: Thresholds{
 			CriticalHP: 35, CrowdedHP: 90, OutmatchedHP: 65, MPReserve: 20,
 			SitHP: 55, SitMP: 30, StandHP: 95, StandMP: 90,

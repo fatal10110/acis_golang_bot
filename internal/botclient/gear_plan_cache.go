@@ -34,7 +34,7 @@ type planCache struct {
 	// refused are the templates the gear errand never wears again, and
 	// exchangeRefused the exchange rows never planned again.
 	refused         map[int32]bool
-	exchangeRefused map[multisellSource]bool
+	exchangeRefused map[MultisellSource]bool
 	// stored and known are the bot's own warehouse as last known
 	// (WarehouseStatus): its set pieces count as owned (shopPool), and an
 	// unknown one holds the second set (secondBuy, setsUnknown).

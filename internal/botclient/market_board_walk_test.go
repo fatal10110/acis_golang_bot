@@ -14,7 +14,7 @@ const otherOwner = int32(0x10000061)
 // boardRegistry is a store registry of a town at the origin and another at
 // (100000, 0) whose board lists ls, the first under claim 1, each at its
 // place or else at (boardStoreX, 0), out of a bot's sight at (520, 0).
-func boardRegistry(t *testing.T, ls ...marketListing) *StoreRegistry {
+func boardRegistry(t *testing.T, ls ...MarketListing) *StoreRegistry {
 	t.Helper()
 	r := NewStoreRegistry([]Point{{}, {X: 100000}}, nil, 5, 150)
 	for _, l := range ls {
@@ -31,24 +31,24 @@ func boardRegistry(t *testing.T, ls ...marketListing) *StoreRegistry {
 }
 
 // placed is l at x on the x axis.
-func placed(l marketListing, x int32) marketListing {
+func placed(l MarketListing, x int32) MarketListing {
 	l.at = Point{X: x}
 	return l
 }
 
 // skinBuyer is buyerObj's buy store listing wanting 20 animal skins at
 // price.
-func skinBuyer(owner, price int32) marketListing {
-	return marketListing{kind: storeBuy, owner: owner, name: "buyer", buy: []marketBuyRow{{item: animalSkin, count: 20, price: price, wanted: 20}}}
+func skinBuyer(owner, price int32) MarketListing {
+	return MarketListing{kind: storeBuy, owner: owner, name: "buyer", buy: []MarketBuyRow{{item: animalSkin, count: 20, price: price, wanted: 20}}}
 }
 
 // chainWorkshop is crafterObj's workshop listing listing recipes at the
 // chain's fees, its crafter at Create Item 5 and 500 max MP.
-func chainWorkshop(owner int32, recipes ...int32) marketListing {
+func chainWorkshop(owner int32, recipes ...int32) MarketListing {
 	products := map[int32]int32{chainLow: chainA, chainMid: chainB, chainTop: salamanderMail}
-	l := marketListing{kind: storeManufacture, owner: owner, name: "crafter", createItem: 5, maxMP: 500}
+	l := MarketListing{kind: storeManufacture, owner: owner, name: "crafter", createItem: 5, maxMP: 500}
 	for _, r := range recipes {
-		l.craft = append(l.craft, marketCraftRow{recipe: r, product: products[r], fee: allChainFee[r]})
+		l.craft = append(l.craft, MarketCraftRow{recipe: r, product: products[r], fee: allChainFee[r]})
 	}
 	return l
 }
@@ -64,7 +64,7 @@ func TestBoardWalkSale(t *testing.T) {
 	b.persona.Shop.SellAt = 5 // the shop errand stays out of it
 	b.cfg.Market = boardRegistry(t, skinBuyer(buyerObj, 7))
 	runTrainerSteps(t, b, []trainerStep{
-		{name: "listed out of sight: walk there", at: time.Second, wantRule: "market", wantKind: actMove, wantTo: Point{X: boardStoreX}, wantWithin: visitArrive},
+		{name: "listed out of sight: walk there", at: time.Second, wantRule: "market", wantKind: ActMove, wantTo: Point{X: boardStoreX}, wantWithin: visitArrive},
 	})
 	if !b.market.buyer || b.market.v.at != (Point{X: boardStoreX}) {
 		t.Fatalf("visit %+v, want a sale at the listed store", b.market)
@@ -73,12 +73,12 @@ func TestBoardWalkSale(t *testing.T) {
 	runTrainerSteps(t, b, []trainerStep{
 		{
 			name: "owner in sight, a list no click opened: select", at: 20 * time.Second, events: []Event{buyStore(buyerObj, boardStoreX), skinWanted(buyerObj, 7)},
-			setup:    func(b *Brain) { b.world.Self.move = stopAt(Point{X: boardStoreX - 80}) },
-			wantRule: "market", wantKind: actSelect,
+			setup:    func(b *Brain) { b.world.Self.move = StopAt(Point{X: boardStoreX - 80}) },
+			wantRule: "market", wantKind: ActSelect,
 		},
-		{name: "second click opens the list", at: 21 * time.Second, events: []Event{MyTargetSelected{ObjectID: buyerObj}}, wantRule: "market", wantKind: actTalk},
+		{name: "second click opens the list", at: 21 * time.Second, events: []Event{MyTargetSelected{ObjectID: buyerObj}}, wantRule: "market", wantKind: ActTalk},
 		{name: "wait for the list", at: 22 * time.Second, wantRule: "market"},
-		{name: "list read: the skins sold", at: 23 * time.Second, events: []Event{skinWanted(buyerObj, 7)}, wantRule: "market", wantKind: actStoreSell, wantPayload: sold},
+		{name: "list read: the skins sold", at: 23 * time.Second, events: []Event{skinWanted(buyerObj, 7)}, wantRule: "market", wantKind: ActStoreSell, wantPayload: sold},
 		{name: "the list again: no second request", at: 24 * time.Second, events: []Event{skinWanted(buyerObj, 7)}, wantRule: "market"},
 	})
 }
@@ -92,8 +92,8 @@ func TestBoardWalkSale(t *testing.T) {
 func TestBoardWalkSaleStart(t *testing.T) {
 	tests := []struct {
 		name    string
-		l       marketListing
-		more    []marketListing
+		l       MarketListing
+		more    []MarketListing
 		setup   func(b *Brain)
 		want    bool
 		wantObj int32
@@ -101,27 +101,27 @@ func TestBoardWalkSaleStart(t *testing.T) {
 	}{
 		{name: "over the buy-back: walked to", l: skinBuyer(buyerObj, 7), want: true, wantAt: Point{X: boardStoreX}},
 		{name: "at the buy-back: ignored", l: skinBuyer(buyerObj, 5)},
-		{name: "no longer wanted", l: marketListing{kind: storeBuy, owner: buyerObj, buy: []marketBuyRow{{item: animalSkin, count: 20, price: 7}}}},
-		{name: "another template", l: marketListing{kind: storeBuy, owner: buyerObj, buy: []marketBuyRow{{item: thread, count: 20, price: 7, wanted: 20}}}},
+		{name: "no longer wanted", l: MarketListing{kind: storeBuy, owner: buyerObj, buy: []MarketBuyRow{{item: animalSkin, count: 20, price: 7}}}},
+		{name: "another template", l: MarketListing{kind: storeBuy, owner: buyerObj, buy: []MarketBuyRow{{item: thread, count: 20, price: 7, wanted: 20}}}},
 		{name: "the bot's own store", l: skinBuyer(selfID, 7)},
 		{name: "owner cooling down", l: skinBuyer(buyerObj, 7), setup: func(b *Brain) {
 			b.market.cooled = map[int32]time.Time{buyerObj: at(time.Hour)}
 		}},
 		{name: "bot in another town", l: skinBuyer(buyerObj, 7), setup: func(b *Brain) {
-			b.world.Self.move = stopAt(Point{X: 100500})
+			b.world.Self.move = StopAt(Point{X: 100500})
 		}},
 		{name: "in sight: visited where it stands", l: skinBuyer(buyerObj, 7), setup: func(b *Brain) {
 			b.world.Apply(buyStore(buyerObj, 600), t0)
 		}, want: true},
 		{
 			name: "listed store in sight nearer than a listing: visited where it stands",
-			l:    placed(skinBuyer(buyerObj, 7), 600), more: []marketListing{skinBuyer(otherOwner, 7)},
+			l:    placed(skinBuyer(buyerObj, 7), 600), more: []MarketListing{skinBuyer(otherOwner, 7)},
 			setup: func(b *Brain) { b.world.Apply(buyStore(buyerObj, 600), t0) },
 			want:  true,
 		},
 		{
 			name: "listing nearer than a listed store in sight: walked to",
-			l:    placed(skinBuyer(buyerObj, 7), 2900), more: []marketListing{skinBuyer(otherOwner, 7)},
+			l:    placed(skinBuyer(buyerObj, 7), 2900), more: []MarketListing{skinBuyer(otherOwner, 7)},
 			setup: func(b *Brain) { b.world.Apply(buyStore(buyerObj, 2900), t0) },
 			want:  true, wantObj: otherOwner, wantAt: Point{X: boardStoreX},
 		},
@@ -129,7 +129,7 @@ func TestBoardWalkSaleStart(t *testing.T) {
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
 			b := newSaleBrain(t, skin)
-			b.cfg.Market = boardRegistry(t, append([]marketListing{tc.l}, tc.more...)...)
+			b.cfg.Market = boardRegistry(t, append([]MarketListing{tc.l}, tc.more...)...)
 			if tc.setup != nil {
 				tc.setup(b)
 			}
@@ -157,7 +157,7 @@ func TestBoardWalkOrder(t *testing.T) {
 	b := newChainBrain(t, nil, carriedX, carriedY, carriedZ)
 	b.cfg.Market = boardRegistry(t, chainWorkshop(crafterObj, chainLow, chainMid, chainTop))
 	runTrainerSteps(t, b, []trainerStep{
-		{name: "listed out of sight: walk there", at: time.Second, wantRule: "market", wantKind: actMove, wantTo: Point{X: boardStoreX}, wantWithin: visitArrive},
+		{name: "listed out of sight: walk there", at: time.Second, wantRule: "market", wantKind: ActMove, wantTo: Point{X: boardStoreX}, wantWithin: visitArrive},
 	})
 	if b.chain.recipe != chainTop || !b.market.workshop || b.market.v.at != (Point{X: boardStoreX}) {
 		t.Fatalf("chain recipe %d, visit %+v: want an order at the listed workshop", b.chain.recipe, b.market)
@@ -166,12 +166,12 @@ func TestBoardWalkOrder(t *testing.T) {
 	runTrainerSteps(t, b, []trainerStep{
 		{
 			name: "crafter in sight, a window no click opened: select", at: 20 * time.Second, events: []Event{char, workshopWindow(300)},
-			setup:    func(b *Brain) { b.world.Self.move = stopAt(Point{X: boardStoreX - 80}) },
-			wantRule: "market", wantKind: actSelect,
+			setup:    func(b *Brain) { b.world.Self.move = StopAt(Point{X: boardStoreX - 80}) },
+			wantRule: "market", wantKind: ActSelect,
 		},
-		{name: "second click opens the window", at: 21 * time.Second, events: []Event{MyTargetSelected{ObjectID: crafterObj}}, wantRule: "market", wantKind: actTalk},
+		{name: "second click opens the window", at: 21 * time.Second, events: []Event{MyTargetSelected{ObjectID: crafterObj}}, wantRule: "market", wantKind: ActTalk},
 		{name: "wait for the window", at: 22 * time.Second, wantRule: "market"},
-		{name: "window read: first order", at: 23 * time.Second, events: []Event{workshopWindow(300)}, wantRule: "market", wantKind: actOrder, wantPayload: orderOf(chainLow)},
+		{name: "window read: first order", at: 23 * time.Second, events: []Event{workshopWindow(300)}, wantRule: "market", wantKind: ActOrder, wantPayload: orderOf(chainLow)},
 	})
 }
 
@@ -184,8 +184,8 @@ func TestBoardWalkOrderStart(t *testing.T) {
 	other := chainWorkshop(otherOwner, chainLow, chainMid, chainTop)
 	tests := []struct {
 		name    string
-		l       marketListing
-		more    []marketListing
+		l       MarketListing
+		more    []MarketListing
 		setup   func(b *Brain)
 		want    bool
 		wantObj int32
@@ -196,7 +196,7 @@ func TestBoardWalkOrderStart(t *testing.T) {
 			b.market.cooled = map[int32]time.Time{crafterObj: at(time.Hour)}
 		}},
 		{name: "bot in another town", l: all, setup: func(b *Brain) {
-			b.world.Self.move = stopAt(Point{X: 100500})
+			b.world.Self.move = StopAt(Point{X: 100500})
 		}},
 		{name: "in sight: visited where it stands", l: all, setup: func(b *Brain) {
 			b.world.Apply(workshopChar(), t0)
@@ -208,13 +208,13 @@ func TestBoardWalkOrderStart(t *testing.T) {
 		}},
 		{
 			name: "workshop in sight nearer than a listing: visited where it stands",
-			l:    placed(all, 600), more: []marketListing{other},
+			l:    placed(all, 600), more: []MarketListing{other},
 			setup: func(b *Brain) { b.world.Apply(workshopChar(), t0) },
 			want:  true,
 		},
 		{
 			name: "listing nearer than a workshop in sight: walked to",
-			l:    placed(all, 2900), more: []marketListing{other},
+			l:    placed(all, 2900), more: []MarketListing{other},
 			setup: func(b *Brain) {
 				c := workshopChar()
 				c.Pos = Point{X: 2900}
@@ -226,7 +226,7 @@ func TestBoardWalkOrderStart(t *testing.T) {
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
 			b := newChainBrain(t, nil, carriedX, carriedY, carriedZ)
-			b.cfg.Market = boardRegistry(t, append([]marketListing{tc.l}, tc.more...)...)
+			b.cfg.Market = boardRegistry(t, append([]MarketListing{tc.l}, tc.more...)...)
 			now := at(time.Second)
 			b.planChain(now)
 			if b.chain.recipe != chainTop {
@@ -271,9 +271,9 @@ func TestBoardWalkEnds(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			b := tc.brain(t)
 			runTrainerSteps(t, b, []trainerStep{
-				{name: "walk there", at: time.Second, wantRule: "market", wantKind: actMove},
+				{name: "walk there", at: time.Second, wantRule: "market", wantKind: ActMove},
 			})
-			if a, ok := b.ruleMarket(at(2 * time.Second)); !ok || a.kind != actMove && a.kind != 0 {
+			if a, ok := b.ruleMarket(at(2 * time.Second)); !ok || a.kind != ActMove && a.kind != 0 {
 				t.Fatalf("ruleMarket = %+v, %v: want the walk going on", a, ok)
 			}
 			b.cfg.Market.leave(tc.owner)

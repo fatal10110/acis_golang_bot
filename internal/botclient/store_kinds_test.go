@@ -21,11 +21,11 @@ const (
 func storeSessionSteps() []trainerStep {
 	manage := PrivateStoreManageListSell{OwnerID: selfID, Adena: 10, Candidates: []StoreItem{skinCand}}
 	return []trainerStep{
-		{name: "stand up", at: time.Second, wantRule: "store", wantKind: actSitStand},
+		{name: "stand up", at: time.Second, wantRule: "store", wantKind: ActSitStand},
 		{name: "stood", at: 2 * time.Second, events: []Event{ChangeWaitType{ObjectID: selfID, Type: WaitStanding}}, wantRule: "store"},
-		{name: "open", at: 5 * time.Second, wantRule: "store", wantKind: actStoreManage, wantPayload: botwire.EncodeRequestPrivateStoreManageSell()},
-		{name: "title", at: 6 * time.Second, events: []Event{manage}, wantRule: "store", wantKind: actStoreTitle, wantPayload: botwire.EncodeSetPrivateStoreMsgSell("Loot for sale")},
-		{name: "list", at: 7 * time.Second, wantRule: "store", wantKind: actStoreList, wantPayload: botwire.EncodeSetPrivateStoreListSell(false, []storeRow{{Object: 102, Count: 10, Price: 7}})},
+		{name: "open", at: 5 * time.Second, wantRule: "store", wantKind: ActStoreManage, wantPayload: botwire.EncodeRequestPrivateStoreManageSell()},
+		{name: "title", at: 6 * time.Second, events: []Event{manage}, wantRule: "store", wantKind: ActStoreTitle, wantPayload: botwire.EncodeSetPrivateStoreMsgSell("Loot for sale")},
+		{name: "list", at: 7 * time.Second, wantRule: "store", wantKind: ActStoreList, wantPayload: botwire.EncodeSetPrivateStoreListSell(false, []storeRow{{Object: 102, Count: 10, Price: 7}})},
 		{name: "wait for the store", at: 8 * time.Second, wantRule: "store"},
 		{
 			// The server seats a bot opening a store.
@@ -57,9 +57,9 @@ func TestStoreSessionEnds(t *testing.T) {
 			name: "deadline",
 			tail: []trainerStep{
 				{name: "hold before the deadline", at: deadline - time.Second, wantRule: "store"},
-				{name: "quit at the deadline", at: deadline, wantRule: "store", wantKind: actStoreQuit, wantPayload: quit},
+				{name: "quit at the deadline", at: deadline, wantRule: "store", wantKind: ActStoreQuit, wantPayload: quit},
 				{name: "wait for the store to close", at: deadline + time.Second, wantRule: "store"},
-				{name: "stand up", at: deadline + 2*time.Second, setup: closed, wantRule: "store", wantKind: actSitStand},
+				{name: "stand up", at: deadline + 2*time.Second, setup: closed, wantRule: "store", wantKind: ActSitStand},
 				{name: "wait for the stand", at: deadline + 3*time.Second, wantRule: "store"},
 				{name: "stood: session over", at: deadline + 4*time.Second, events: stood},
 			},
@@ -71,19 +71,19 @@ func TestStoreSessionEnds(t *testing.T) {
 				{
 					name: "quit", at: time.Minute,
 					events:   []Event{Attack{AttackerID: kindsMob, Hits: []AttackHit{{TargetID: selfID, Damage: 12}}}},
-					wantRule: "store", wantKind: actStoreQuit, wantPayload: quit,
+					wantRule: "store", wantKind: ActStoreQuit, wantPayload: quit,
 				},
-				{name: "stand up", at: time.Minute + time.Second, setup: closed, wantRule: "store", wantKind: actSitStand},
+				{name: "stand up", at: time.Minute + time.Second, setup: closed, wantRule: "store", wantKind: ActSitStand},
 				{name: "stood: session over", at: time.Minute + 2*time.Second, events: stood},
-				{name: "fight back", at: time.Minute + 3*time.Second, events: []Event{AutoAttackStart{ObjectID: selfID}}, wantRule: "attacked", wantKind: actSelect},
+				{name: "fight back", at: time.Minute + 3*time.Second, events: []Event{AutoAttackStart{ObjectID: selfID}}, wantRule: "attacked", wantKind: ActSelect},
 			},
 			endAt: time.Minute + 2*time.Second,
 		},
 		{
 			name: "combat stance",
 			tail: []trainerStep{
-				{name: "quit", at: time.Minute, events: []Event{AutoAttackStart{ObjectID: selfID}}, wantRule: "store", wantKind: actStoreQuit, wantPayload: quit},
-				{name: "stand up", at: time.Minute + time.Second, setup: closed, wantRule: "store", wantKind: actSitStand},
+				{name: "quit", at: time.Minute, events: []Event{AutoAttackStart{ObjectID: selfID}}, wantRule: "store", wantKind: ActStoreQuit, wantPayload: quit},
+				{name: "stand up", at: time.Minute + time.Second, setup: closed, wantRule: "store", wantKind: ActSitStand},
 				{name: "stood: session over", at: time.Minute + 2*time.Second, events: stood},
 				{name: "play rules", at: time.Minute + 3*time.Second, wantRule: "attacked"},
 			},
@@ -92,8 +92,8 @@ func TestStoreSessionEnds(t *testing.T) {
 		{
 			name: "monster walks up",
 			tail: []trainerStep{
-				{name: "quit", at: time.Minute, events: []Event{MoveToPawn{ObjectID: kindsMob, TargetID: selfID, Distance: 40}}, wantRule: "store", wantKind: actStoreQuit, wantPayload: quit},
-				{name: "stand up", at: time.Minute + time.Second, setup: closed, wantRule: "store", wantKind: actSitStand},
+				{name: "quit", at: time.Minute, events: []Event{MoveToPawn{ObjectID: kindsMob, TargetID: selfID, Distance: 40}}, wantRule: "store", wantKind: ActStoreQuit, wantPayload: quit},
+				{name: "stand up", at: time.Minute + time.Second, setup: closed, wantRule: "store", wantKind: ActSitStand},
 				{name: "stood: session over", at: time.Minute + 2*time.Second, events: stood},
 			},
 			endAt: time.Minute + 2*time.Second,
@@ -101,8 +101,8 @@ func TestStoreSessionEnds(t *testing.T) {
 		{
 			name: "flagged player walks up",
 			tail: []trainerStep{
-				{name: "quit", at: time.Minute, events: []Event{MoveToPawn{ObjectID: kindsFlagged, TargetID: selfID, Distance: 40}}, wantRule: "store", wantKind: actStoreQuit, wantPayload: quit},
-				{name: "stand up", at: time.Minute + time.Second, setup: closed, wantRule: "store", wantKind: actSitStand},
+				{name: "quit", at: time.Minute, events: []Event{MoveToPawn{ObjectID: kindsFlagged, TargetID: selfID, Distance: 40}}, wantRule: "store", wantKind: ActStoreQuit, wantPayload: quit},
+				{name: "stand up", at: time.Minute + time.Second, setup: closed, wantRule: "store", wantKind: ActSitStand},
 				{name: "stood: session over", at: time.Minute + 2*time.Second, events: stood},
 			},
 			endAt: time.Minute + 2*time.Second,
@@ -115,8 +115,8 @@ func TestStoreSessionEnds(t *testing.T) {
 					events:   []Event{MoveToPawn{ObjectID: kindsCustomer, TargetID: selfID, Distance: 40}, MoveToPawn{ObjectID: kindsPet, TargetID: selfID, Distance: 40}},
 					wantRule: "store",
 				},
-				{name: "quit at the deadline", at: deadline, wantRule: "store", wantKind: actStoreQuit, wantPayload: quit},
-				{name: "stand up", at: deadline + time.Second, setup: closed, wantRule: "store", wantKind: actSitStand},
+				{name: "quit at the deadline", at: deadline, wantRule: "store", wantKind: ActStoreQuit, wantPayload: quit},
+				{name: "stand up", at: deadline + time.Second, setup: closed, wantRule: "store", wantKind: ActSitStand},
 				{name: "stood: session over", at: deadline + 2*time.Second, events: stood},
 			},
 			endAt: deadline + 2*time.Second,
@@ -139,10 +139,10 @@ func TestStoreSessionEnds(t *testing.T) {
 			// the stand finishes and the session ends.
 			name: "called after the deadline quit",
 			tail: []trainerStep{
-				{name: "quit at the deadline", at: deadline, wantRule: "store", wantKind: actStoreQuit, wantPayload: quit},
+				{name: "quit at the deadline", at: deadline, wantRule: "store", wantKind: ActStoreQuit, wantPayload: quit},
 				{name: "called: no second quit", at: deadline + time.Second, setup: func(b *Brain) { b.orders.follow = pcID }, wantRule: "store"},
 				{name: "still no second quit", at: deadline + 2*time.Second, wantRule: "store"},
-				{name: "stand up", at: deadline + 3*time.Second, setup: closed, wantRule: "store", wantKind: actSitStand},
+				{name: "stand up", at: deadline + 3*time.Second, setup: closed, wantRule: "store", wantKind: ActSitStand},
 				{name: "stood: session over", at: deadline + 4*time.Second, events: stood},
 			},
 			endAt: deadline + 4*time.Second,
@@ -150,7 +150,7 @@ func TestStoreSessionEnds(t *testing.T) {
 		{
 			name: "store never closes",
 			tail: []trainerStep{
-				{name: "quit at the deadline", at: deadline, wantRule: "store", wantKind: actStoreQuit, wantPayload: quit},
+				{name: "quit at the deadline", at: deadline, wantRule: "store", wantKind: ActStoreQuit, wantPayload: quit},
 				{name: "wait for the store to close", at: deadline + storeReplyTimeout - time.Second, wantRule: "store"},
 				{name: "give up", at: deadline + storeReplyTimeout},
 			},
@@ -203,8 +203,8 @@ func TestStoreAttackedWhileOpening(t *testing.T) {
 			},
 			steps: []trainerStep{
 				// Standing already: the session ends with the quit.
-				{name: "quit", at: time.Minute, events: hit, wantRule: "store", wantKind: actStoreQuit, wantPayload: quit},
-				{name: "session over", at: time.Minute + time.Second, events: []Event{AutoAttackStart{ObjectID: selfID}}, wantRule: "attacked", wantKind: actSelect},
+				{name: "quit", at: time.Minute, events: hit, wantRule: "store", wantKind: ActStoreQuit, wantPayload: quit},
+				{name: "session over", at: time.Minute + time.Second, events: []Event{AutoAttackStart{ObjectID: selfID}}, wantRule: "attacked", wantKind: ActSelect},
 			},
 		},
 		{
@@ -213,8 +213,8 @@ func TestStoreAttackedWhileOpening(t *testing.T) {
 				b.world.Self.StoreType, b.world.Self.Sitting = storeTypeSell, true
 			},
 			steps: []trainerStep{
-				{name: "quit", at: time.Minute, events: hit, wantRule: "store", wantKind: actStoreQuit, wantPayload: quit},
-				{name: "stand up", at: time.Minute + time.Second, setup: func(b *Brain) { b.world.Self.StoreType = 0 }, wantRule: "store", wantKind: actSitStand},
+				{name: "quit", at: time.Minute, events: hit, wantRule: "store", wantKind: ActStoreQuit, wantPayload: quit},
+				{name: "stand up", at: time.Minute + time.Second, setup: func(b *Brain) { b.world.Self.StoreType = 0 }, wantRule: "store", wantKind: ActSitStand},
 				{name: "stood: session over", at: time.Minute + 2*time.Second, events: []Event{ChangeWaitType{ObjectID: selfID, Type: WaitStanding}}},
 			},
 		},

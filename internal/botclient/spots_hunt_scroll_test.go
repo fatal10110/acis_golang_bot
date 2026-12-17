@@ -56,8 +56,8 @@ func newHuntCBrain(t *testing.T, spoiler bool) *Brain {
 	b.world.Skills[skillCreateItem] = KnownSkill{ID: skillCreateItem, Level: 4}
 	if spoiler {
 		b.world.Self.ClassID = DwarvenFighter.ID
-		b.world.Skills[skillSpoil] = KnownSkill{ID: skillSpoil, Level: 1}
-		b.world.Skills[skillSweeper] = KnownSkill{ID: skillSweeper, Level: 1}
+		b.world.Skills[SkillSpoil] = KnownSkill{ID: SkillSpoil, Level: 1}
+		b.world.Skills[SkillSweeper] = KnownSkill{ID: SkillSweeper, Level: 1}
 	}
 	return b
 }

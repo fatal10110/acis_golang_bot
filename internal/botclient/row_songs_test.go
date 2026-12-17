@@ -97,7 +97,7 @@ func TestRowSS(t *testing.T) {
 func TestRowBD(t *testing.T) {
 	now := at(time.Second)
 	dances := []int32{skillDanceOfFire, skillDanceOfInspiration, skillDanceOfWarrior, skillDanceOfFury, skillDanceOfVampire}
-	attacks := []int32{skillDrainHealth, skillPowerBreak, skillPoisonBladeDance, skillDemonicBladeDance, skillSting, skillFreezingStrike, skillUltimateDefense}
+	attacks := []int32{SkillDrainHealth, skillPowerBreak, skillPoisonBladeDance, skillDemonicBladeDance, skillSting, skillFreezingStrike, SkillUltimateDefense}
 	for _, tt := range []struct {
 		weapon string
 		cast   bool
@@ -117,7 +117,7 @@ func TestRowBD(t *testing.T) {
 
 	b := rowBrain(t, classBladedancer, 40, "DUAL", attacks...)
 	b.world.Apply(NPCInfo{ObjectID: npcID, NPCID: 20001, Attackable: true, Pos: Point{X: 600}}, t0)
-	if a := fightCast(t, b, now, skillDrainHealth, npcID); !a.opens {
+	if a := fightCast(t, b, now, SkillDrainHealth, npcID); !a.opens {
 		t.Error("Drain Health does not use the opener up")
 	}
 
@@ -133,7 +133,7 @@ func TestRowBD(t *testing.T) {
 		{"before 55", 54, "DUAL", true, 100, skillSting},
 		{"one attacker", 55, "DUAL", false, 100, skillSting},
 		{"sword", 55, "SWORD", true, 100, skillSting},
-		{"drain under 60", 55, "DUAL", true, 50, skillDrainHealth},
+		{"drain under 60", 55, "DUAL", true, 50, SkillDrainHealth},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			b := rowBrain(t, classBladedancer, tt.level, tt.weapon, attacks...)

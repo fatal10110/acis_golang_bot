@@ -30,9 +30,9 @@ func TestSpecSwingLastsByHeldWeapon(t *testing.T) {
 		swing  time.Duration
 	}{
 		{name: "a sword", weapon: botclient.SwingSword, part: botclient.RightHandSlot, swing: 10 * time.Second},
-		{name: "a dual sword", weapon: botclient.SwingDual, part: botclient.BothHandsSlot, swing: 7500 * time.Millisecond},
+		{name: "a dual sword", weapon: botclient.DualSwordTemplate, part: botclient.BothHandsSlot, swing: 7500 * time.Millisecond},
 		{name: "dual fists", weapon: botclient.SwingDualFists, part: botclient.BothHandsSlot, swing: 7500 * time.Millisecond},
-		{name: "a bow, not its reuse", weapon: botclient.SwingBow, part: botclient.BothHandsSlot, swing: 10 * time.Second},
+		{name: "a bow, not its reuse", weapon: botclient.ShortBowTemplate, part: botclient.BothHandsSlot, swing: 10 * time.Second},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			cfg := specConfig()

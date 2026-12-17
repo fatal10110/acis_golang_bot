@@ -115,7 +115,7 @@ func walkToSpot(t *testing.T, b *Brain, n *Nav) (end, first Point, swum bool) {
 		if b.spot.arrived {
 			return end, first, swum
 		}
-		if !ok || a.kind != actMove {
+		if !ok || a.kind != ActMove {
 			t.Fatalf("decision %d: rule took %v, kind %v (walk %q), want a move", i, ok, a.kind, b.walk.failed())
 		}
 		if ok, err := b.send(a, now); !ok || err != nil {

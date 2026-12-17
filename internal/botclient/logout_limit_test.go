@@ -28,7 +28,7 @@ func TestBrainLogoutLimit(t *testing.T) {
 		{"refused until the limit", math.MaxInt, shutdownGrace, 3},
 		// Refused at 0s, retried at 11s and left unanswered: its timeout
 		// ends the loop before the limit.
-		{"retry unanswered", 1, logoutRefusalGrace + logoutRetry + defaultLogoutTimeout, 2},
+		{"retry unanswered", 1, LogoutRefusalGrace + logoutRetry + defaultLogoutTimeout, 2},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {

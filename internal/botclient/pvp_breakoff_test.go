@@ -25,7 +25,7 @@ var breakSkills = map[datapack.SkillRef]datapack.Skill{
 	{ID: brkSleep, Level: 1}:             {Type: "SLEEP", Target: "ONE", Magic: true, Offensive: true, HitTime: 4 * time.Second, EffectPower: 90, Effects: []datapack.Effect{{Name: "Sleep", Time: 30, EffectPower: -1}}},
 	{ID: brkFear, Level: 1}:              {Type: "FEAR", Target: "ONE", Magic: true, Offensive: true, HitTime: time.Second, EffectPower: 90, Effects: []datapack.Effect{{Name: "Fear", Time: 10, EffectPower: -1}}},
 	{ID: brkDot, Level: 1}:               {Type: "MDOT", Target: "ONE", Magic: true, Offensive: true, HitTime: time.Second, Effects: dot("", "", 10)},
-	{ID: skillUltimateDefense, Level: 1}: {Type: "BUFF", Target: "SELF", HitTime: time.Second, Effects: []datapack.Effect{{Name: "ImobileBuff", Time: 30}}},
+	{ID: SkillUltimateDefense, Level: 1}: {Type: "BUFF", Target: "SELF", HitTime: time.Second, Effects: []datapack.Effect{{Name: "ImobileBuff", Time: 30}}},
 }
 
 // breakBrain is layerBrain against a Warrior 300 away with steps (the
@@ -69,64 +69,64 @@ func TestPvPBreakOff(t *testing.T) {
 		name  string
 		steps []Step
 		setup func(t *testing.T, b *Brain)
-		kind  actionKind
+		kind  ActionKind
 		skill int32
 	}{
-		{name: "open world, every condition: the Break step", steps: []Step{root, ws}, kind: actCast, skill: grdRoot},
-		{name: "no Break step: the flee at once", steps: []Step{ws}, kind: actMove},
+		{name: "open world, every condition: the Break step", steps: []Step{root, ws}, kind: ActCast, skill: grdRoot},
+		{name: "no Break step: the flee at once", steps: []Step{ws}, kind: ActMove},
 		{
-			name: "a duel: fights on", steps: []Step{root, ws}, kind: actCast, skill: skillWindStrike,
+			name: "a duel: fights on", steps: []Step{root, ws}, kind: ActCast, skill: skillWindStrike,
 			setup: func(t *testing.T, b *Brain) { duelUntil(t, b, DuelFighting, t0) },
 		},
 		{
-			name: "an arena: fights on", steps: []Step{root, ws}, kind: actCast, skill: skillWindStrike,
+			name: "an arena: fights on", steps: []Step{root, ws}, kind: ActCast, skill: skillWindStrike,
 			setup: func(_ *testing.T, b *Brain) {
 				b.cfg.Travel.zones.Arenas = []datapack.Zone{box(-2000, -2000, 2000, 2000)}
 			},
 		},
 		{
-			name: "CP left: fights on", steps: []Step{root, ws}, kind: actCast, skill: skillWindStrike,
+			name: "CP left: fights on", steps: []Step{root, ws}, kind: ActCast, skill: skillWindStrike,
 			setup: func(_ *testing.T, b *Brain) { b.world.Self.CP = 1 },
 		},
 		{
-			name: "HP at the bound: fights on", steps: []Step{root, ws}, kind: actCast, skill: skillWindStrike,
+			name: "HP at the bound: fights on", steps: []Step{root, ws}, kind: ActCast, skill: skillWindStrike,
 			setup: func(_ *testing.T, b *Brain) { b.world.Self.HP = 300 },
 		},
 		{
-			name: "a glass cannon at 35 %: breaks off", steps: []Step{root, ws}, kind: actCast, skill: grdRoot,
+			name: "a glass cannon at 35 %: breaks off", steps: []Step{root, ws}, kind: ActCast, skill: grdRoot,
 			setup: func(_ *testing.T, b *Brain) {
 				b.world.Self.HP = 350
 				withKit(b, ClassKit{Rotation: b.built.Kit.Rotation, SpotMargin: marginGlassCannon})
 			},
 		},
 		{
-			name: "winning: fights on", steps: []Step{root, ws}, kind: actCast, skill: skillWindStrike,
+			name: "winning: fights on", steps: []Step{root, ws}, kind: ActCast, skill: skillWindStrike,
 			setup: func(_ *testing.T, b *Brain) { b.pvp.opponents[pcID].HP = 100 },
 		},
 		{
-			name: "the opponent's HP unknown: fights on", steps: []Step{root, ws}, kind: actCast, skill: skillWindStrike,
+			name: "the opponent's HP unknown: fights on", steps: []Step{root, ws}, kind: ActCast, skill: skillWindStrike,
 			setup: func(_ *testing.T, b *Brain) { b.pvp.opponents[pcID].MaxHP = 0 },
 		},
 		{
-			name: "an HP potion ready: fights on", steps: []Step{root, ws}, kind: actCast, skill: skillWindStrike,
+			name: "an HP potion ready: fights on", steps: []Step{root, ws}, kind: ActCast, skill: skillWindStrike,
 			setup: func(_ *testing.T, b *Brain) {
 				b.world.Inventory.Items[1] = Item{ObjectID: 1, TemplateID: b.persona.Potions[0], Count: 3}
 			},
 		},
 		{
-			name: "the opponent faster: fights on", steps: []Step{root, ws}, kind: actCast, skill: skillWindStrike,
+			name: "the opponent faster: fights on", steps: []Step{root, ws}, kind: ActCast, skill: skillWindStrike,
 			setup: func(_ *testing.T, b *Brain) { b.world.Self.RunSpeed = 124 },
 		},
 		{
-			name: "a sleep Break on an opponent free of DOTs: the sleep", steps: []Step{sleep, fear, ws}, kind: actCast, skill: brkSleep,
+			name: "a sleep Break on an opponent free of DOTs: the sleep", steps: []Step{sleep, fear, ws}, kind: ActCast, skill: brkSleep,
 			setup: func(t *testing.T, b *Brain) { b.handleOne(t, foeAt(Point{Y: 600}, 1, 0, 0), at(time.Second)) },
 		},
 		{
-			name: "a sleep Break on a poison mask bit: the fear", steps: []Step{sleep, fear, ws}, kind: actCast, skill: brkFear,
+			name: "a sleep Break on a poison mask bit: the fear", steps: []Step{sleep, fear, ws}, kind: ActCast, skill: brkFear,
 			setup: func(t *testing.T, b *Brain) { b.handleOne(t, foeAt(Point{Y: 600}, 1, 0, 0x2), at(time.Second)) },
 		},
 		{
-			name: "a sleep Break 5 s after its own DOT landed: the fear", steps: []Step{sleep, fear, ws, {Skill: brkDot}}, kind: actCast, skill: brkFear,
+			name: "a sleep Break 5 s after its own DOT landed: the fear", steps: []Step{sleep, fear, ws, {Skill: brkDot}}, kind: ActCast, skill: brkFear,
 			setup: func(t *testing.T, b *Brain) {
 				b.handleOne(t, foeAt(Point{Y: 600}, 1, 0, 0), at(time.Second))
 				b.handleOne(t, selfCast(brkDot, time.Second), at(4*time.Second))
@@ -140,7 +140,7 @@ func TestPvPBreakOff(t *testing.T) {
 				tc.setup(t, b)
 			}
 			_, a := b.decide(at(10 * time.Second))
-			if a.kind != tc.kind || tc.kind == actCast && a.skill != tc.skill {
+			if a.kind != tc.kind || tc.kind == ActCast && a.skill != tc.skill {
 				t.Fatalf("action %v skill %d, want %v skill %d", a.kind, a.skill, tc.kind, tc.skill)
 			}
 		})
@@ -148,9 +148,9 @@ func TestPvPBreakOff(t *testing.T) {
 	t.Run("the Break step, then the flee", func(t *testing.T) {
 		b := breakBrain(t, marginNormal, root, ws)
 		play(t, b, []beat{
-			{at: 10 * time.Second, kind: actCast, skill: grdRoot},
+			{at: 10 * time.Second, kind: ActCast, skill: grdRoot},
 			{at: 10*time.Second + 100*time.Millisecond, ev: selfCast(grdRoot, time.Second), noDecide: true},
-			{at: 11*time.Second + 200*time.Millisecond, ev: foeAt(Point{Y: 300}, 1, 0, rootAbnormal), kind: actMove},
+			{at: 11*time.Second + 200*time.Millisecond, ev: foeAt(Point{Y: 300}, 1, 0, rootAbnormal), kind: ActMove},
 		})
 	})
 }
@@ -186,10 +186,10 @@ func TestPvPBreakCastGate(t *testing.T) {
 				tc.edit(b)
 			}
 			_, a := b.decide(at(10 * time.Second))
-			if got := a.kind == actCast && a.skill == brkSleep; got != tc.cast {
+			if got := a.kind == ActCast && a.skill == brkSleep; got != tc.cast {
 				t.Fatalf("action %v skill %d, want the sleep %v", a.kind, a.skill, tc.cast)
 			}
-			if !tc.cast && a.kind != actMove {
+			if !tc.cast && a.kind != ActMove {
 				t.Fatalf("action %v, want the flee", a.kind)
 			}
 		})
@@ -220,26 +220,26 @@ func TestPvPBreakCastGate(t *testing.T) {
 // the guards' Esc and disengage move still go, and the arena leave walks
 // out once it ends.
 func TestPvPUltimateDefense(t *testing.T) {
-	ud := Step{Skill: skillUltimateDefense, Target: TargetSelf, SelfHPBelow: 20}
+	ud := Step{Skill: SkillUltimateDefense, Target: TargetSelf, SelfHPBelow: 20}
 	ws := Step{Skill: skillWindStrike}
-	udOn := AbnormalStatusUpdate{Effects: []Effect{{SkillID: skillUltimateDefense, Level: 1, Left: 30 * time.Second}}}
+	udOn := AbnormalStatusUpdate{Effects: []Effect{{SkillID: SkillUltimateDefense, Level: 1, Left: 30 * time.Second}}}
 	tests := []struct {
 		name  string
 		setup func(t *testing.T, b *Brain)
-		kind  actionKind
+		kind  ActionKind
 		skill int32
 	}{
-		{name: "CP gone, HP under 20 %, losing, able to outrun: flees, no Ultimate Defense", kind: actMove},
+		{name: "CP gone, HP under 20 %, losing, able to outrun: flees, no Ultimate Defense", kind: ActMove},
 		{
-			name: "unable to outrun: Ultimate Defense", kind: actCast, skill: skillUltimateDefense,
+			name: "unable to outrun: Ultimate Defense", kind: ActCast, skill: SkillUltimateDefense,
 			setup: func(_ *testing.T, b *Brain) { b.world.Self.RunSpeed = 100 },
 		},
 		{
-			name: "in a duel: Ultimate Defense", kind: actCast, skill: skillUltimateDefense,
+			name: "in a duel: Ultimate Defense", kind: ActCast, skill: SkillUltimateDefense,
 			setup: func(t *testing.T, b *Brain) { duelUntil(t, b, DuelFighting, t0) },
 		},
 		{
-			name: "under it: no flee, the next cast in place", kind: actCast, skill: skillWindStrike,
+			name: "under it: no flee, the next cast in place", kind: ActCast, skill: skillWindStrike,
 			setup: func(t *testing.T, b *Brain) {
 				// Its reuse holds Ultimate Defense itself.
 				b.handleOne(t, udOn, at(5*time.Second))
@@ -247,14 +247,14 @@ func TestPvPUltimateDefense(t *testing.T) {
 			},
 		},
 		{
-			name: "under it, no cast left: no chase", kind: actHold,
+			name: "under it, no cast left: no chase", kind: ActHold,
 			setup: func(t *testing.T, b *Brain) {
 				b.handleOne(t, udOn, at(5*time.Second))
 				withKit(b, ClassKit{SpotMargin: marginTank})
 			},
 		},
 		{
-			name: "no cast left and free to move: the chase", kind: actAttack,
+			name: "no cast left and free to move: the chase", kind: ActAttack,
 			setup: func(t *testing.T, b *Brain) {
 				b.world.Self.RunSpeed = 100
 				withKit(b, ClassKit{SpotMargin: marginTank})
@@ -269,7 +269,7 @@ func TestPvPUltimateDefense(t *testing.T) {
 				tc.setup(t, b)
 			}
 			_, a := b.decide(at(10 * time.Second))
-			if a.kind != tc.kind || tc.kind == actCast && a.skill != tc.skill {
+			if a.kind != tc.kind || tc.kind == ActCast && a.skill != tc.skill {
 				t.Fatalf("action %v skill %d, want %v skill %d", a.kind, a.skill, tc.kind, tc.skill)
 			}
 		})
@@ -277,7 +277,7 @@ func TestPvPUltimateDefense(t *testing.T) {
 	t.Run("under it: flee sends nothing", func(t *testing.T) {
 		b := breakBrain(t, marginTank, ud)
 		b.handleOne(t, udOn, at(5*time.Second))
-		if a := b.flee(pcID, at(10*time.Second)); a.kind != actHold {
+		if a := b.flee(pcID, at(10*time.Second)); a.kind != ActHold {
 			t.Fatalf("flee %v under Ultimate Defense, want nothing", a.kind)
 		}
 	})
@@ -286,7 +286,7 @@ func TestPvPUltimateDefense(t *testing.T) {
 		b := kiteBrain(t, false, foe, nil, nil)
 		b.handleOne(t, udOn, at(9*time.Second))
 		rootLands(t, b, foe)
-		if _, a := b.decide(at(11*time.Second + 500*time.Millisecond)); a.kind == actMove {
+		if _, a := b.decide(at(11*time.Second + 500*time.Millisecond)); a.kind == ActMove {
 			t.Fatal("a kite walk under Ultimate Defense")
 		}
 	})
@@ -294,12 +294,12 @@ func TestPvPUltimateDefense(t *testing.T) {
 		b := guardBrain(t, false, 1, 0, ws)
 		b.handleOne(t, udOn, t0)
 		play(t, b, []beat{
-			{at: 0, kind: actCast, skill: skillWindStrike},
+			{at: 0, kind: ActCast, skill: skillWindStrike},
 			{at: 100 * time.Millisecond, ev: selfCast(skillWindStrike, 4*time.Second), noDecide: true},
-			{at: time.Second, ev: flagTo(2), kind: actTargetCancel, rule: "guard"},
-			{at: time.Second + 100*time.Millisecond, ev: MagicSkillCanceled{CasterID: selfID}, kind: actMove, rule: "guard"},
-			{at: time.Second + 200*time.Millisecond, ev: ActionFailed{}, kind: actHold},
-			{at: 3 * time.Second, kind: actHold},
+			{at: time.Second, ev: flagTo(2), kind: ActTargetCancel, rule: "guard"},
+			{at: time.Second + 100*time.Millisecond, ev: MagicSkillCanceled{CasterID: selfID}, kind: ActMove, rule: "guard"},
+			{at: time.Second + 200*time.Millisecond, ev: ActionFailed{}, kind: ActHold},
+			{at: 3 * time.Second, kind: ActHold},
 		})
 	})
 	t.Run("under it: ArenaStay sends the stop move, then walks out once it ends", func(t *testing.T) {
@@ -316,19 +316,19 @@ func TestPvPUltimateDefense(t *testing.T) {
 		stay := at(arenaStay + time.Second)
 		b.handleOne(t, udOn, stay)
 		rule, a := b.decide(stay)
-		if rule != "arena leave" || a.kind != actMove {
+		if rule != "arena leave" || a.kind != ActMove {
 			t.Fatalf("rule %q action %v, want the stop move", rule, a.kind)
 		}
 		if _, err := b.send(a, stay); err != nil {
 			t.Fatal(err)
 		}
 		interval := b.world.swingLength()
-		if rule, a := b.decide(stay.Add(interval + 100*time.Millisecond)); rule != "arena leave" || a.kind != actHold {
+		if rule, a := b.decide(stay.Add(interval + 100*time.Millisecond)); rule != "arena leave" || a.kind != ActHold {
 			t.Fatalf("rule %q action %v under Ultimate Defense after the interval, want the hold", rule, a.kind)
 		}
 		end := stay.Add(interval + 200*time.Millisecond)
 		b.handleOne(t, AbnormalStatusUpdate{}, end)
-		if rule, a := b.decide(end); rule != "arena leave" || a.kind != actMove || moveTarget(a.payload).X <= 0 {
+		if rule, a := b.decide(end); rule != "arena leave" || a.kind != ActMove || moveTarget(a.payload).X <= 0 {
 			t.Fatalf("rule %q action %v once it ended, want the walk out", rule, a.kind)
 		}
 	})
@@ -352,7 +352,7 @@ func TestPvPUltimateDefense(t *testing.T) {
 					b.handleOne(t, udOn, t0)
 				}
 				a, walk := b.engageWalk(engageMob, b.attackReach(), at(time.Second))
-				return walk && a.kind == actMove
+				return walk && a.kind == ActMove
 			},
 		},
 		{
@@ -365,7 +365,7 @@ func TestPvPUltimateDefense(t *testing.T) {
 				}
 				now := at(time.Second)
 				a, ok := b.tryStep(pcID, ws, b.stepState(pcID, []Step{ws}, now), false, now)
-				return ok && a.kind == actCast
+				return ok && a.kind == ActCast
 			},
 		},
 		{
@@ -376,7 +376,7 @@ func TestPvPUltimateDefense(t *testing.T) {
 				if immobile {
 					b.handleOne(t, udOn, t0)
 				}
-				return b.poleReposition(pcID, at(time.Second)).kind == actMove
+				return b.poleReposition(pcID, at(time.Second)).kind == ActMove
 			},
 		},
 		{
@@ -392,7 +392,7 @@ func TestPvPUltimateDefense(t *testing.T) {
 				if !b.meleeInRange(engageMob, now) {
 					t.Fatal("the target out of melee reach: the chase guard, not the side step's, holds")
 				}
-				return b.fight(engageMob, now).kind == actMove
+				return b.fight(engageMob, now).kind == ActMove
 			},
 		},
 	}

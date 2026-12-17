@@ -246,7 +246,7 @@ func (b *Brain) adTurn(now time.Time) (Action, bool) {
 		r.named = nil
 	}
 	text, n := adText(labels)
-	if n == 0 || !b.pace.allow(gateChat, now) || !b.cfg.Ads.Claim(region, now) {
+	if n == 0 || !b.pace.allow(GateChat, now) || !b.cfg.Ads.Claim(region, now) {
 		return Action{}, false
 	}
 	if r.named == nil {
@@ -261,5 +261,5 @@ func (b *Brain) adTurn(now time.Time) (Action, bool) {
 	r.ads++
 	r.adAt = now
 	b.metrics.ValuablesAd()
-	return Action{kind: actSay, payload: botwire.EncodeSay2(text, chatTrade)}, true
+	return Action{kind: ActSay, payload: botwire.EncodeSay2(text, chatTrade)}, true
 }

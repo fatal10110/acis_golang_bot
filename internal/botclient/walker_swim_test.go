@@ -44,7 +44,7 @@ func TestWalkerSwims(t *testing.T) {
 			b.world.Self.SwimSpeed = tc.swim
 			if !tc.arrive {
 				// The bot would drown in the lake, or cannot swim at all.
-				if a, st := b.goTo(tc.dest, 0, tc.purpose, t0); st != walkUnreachable || a.kind == actMove {
+				if a, st := b.goTo(tc.dest, 0, tc.purpose, t0); st != walkUnreachable || a.kind == ActMove {
 					t.Fatalf("status %v kind %v (%s), want unreachable and no move", st, a.kind, b.walk.reason)
 				}
 				return
@@ -56,7 +56,7 @@ func TestWalkerSwims(t *testing.T) {
 					t.Fatal("no arrival after 60 decisions")
 				}
 				a, st := b.goTo(tc.dest, 0, tc.purpose, now)
-				if a.kind != actHold {
+				if a.kind != ActHold {
 					if ok, err := b.send(a, now); !ok || err != nil {
 						t.Fatalf("send %v: sent %v, %v", a.kind, ok, err)
 					}
@@ -64,7 +64,7 @@ func TestWalkerSwims(t *testing.T) {
 				if st == walkArrived {
 					break
 				}
-				if st != walkWalking || a.kind != actMove {
+				if st != walkWalking || a.kind != ActMove {
 					t.Fatalf("decision %d: status %v kind %v (%s), want a move", i, st, a.kind, b.walk.reason)
 				}
 				origin, to := moveOrigin(a.payload), moveTarget(a.payload)
@@ -110,7 +110,7 @@ func TestCheckedStepKeepsDry(t *testing.T) {
 	if a := b.checkedStep(300, t0, 0); a.kind != 0 {
 		t.Errorf("step into the lake: kind %v to %+v, want none", a.kind, moveTarget(a.payload))
 	}
-	if a := b.checkedStep(300, t0, 0, math.Pi); a.kind != actMove || moveTarget(a.payload).X >= 4900 {
+	if a := b.checkedStep(300, t0, 0, math.Pi); a.kind != ActMove || moveTarget(a.payload).X >= 4900 {
 		t.Errorf("step away from the lake: kind %v, want a move west", a.kind)
 	}
 }

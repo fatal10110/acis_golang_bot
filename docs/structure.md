@@ -488,7 +488,7 @@ the cost is mechanical and wide:
   call sites in 27 files) calls `botwire`; the ones that exist only there
   (`EncodeRequestDestroyItem`, `EncodeSendBypassBuildCmd`) move to `botwire`, and the ones that
   adapt an argument (`EncodeRequestPrivateStoreBuy`, `EncodeSetPrivateStoreListSell`,
-  `EncodeWalkRunToggle`, `EncodeRequestJoinPledge`) stay as adapters over it. `Pacer`,
+  `EncodeWalkRunToggle`, `EncodeRequestJoinPledge`) stay as adapters over it. `ConnPacer` (once `Pacer`),
   `CredentialRefused` and `RecoveryScroll` stay.
 - **Login and handshake wire (WP3).** The login server's packets (`login.go`: `Init`, the
   credentials, the server list) and the game handshake's codecs, which are in `gamepackets.go`

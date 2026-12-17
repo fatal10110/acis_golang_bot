@@ -102,7 +102,7 @@ func TestServitorRecordedReplay(t *testing.T) {
 			}
 			if !fought {
 				mob, fought = e.Hits[0].TargetID, true
-				if !slices.ContainsFunc(ends, func(p Point) bool { return dist2D(p, e.Pos) <= chaseNear }) {
+				if !slices.ContainsFunc(ends, func(p Point) bool { return Dist2D(p, e.Pos) <= chaseNear }) {
 					t.Errorf("frame %d: the servitor swung at %v, no walk onto the orc before (walks ending at %v)", i+1, e.Pos, ends)
 				}
 			}
@@ -118,7 +118,7 @@ func TestServitorRecordedReplay(t *testing.T) {
 			case e.ObjectID == ui.ObjectID:
 				owner = &e.Dest
 			case summon == 0 || e.ObjectID != summon:
-			case owner != nil && dist2D(e.Dest, *owner) <= followNear:
+			case owner != nil && Dist2D(e.Dest, *owner) <= followNear:
 				out, back = out || !fought, back || mobDied
 				if s.Target != 0 {
 					t.Errorf("frame %d: the servitor walks after its owner, target %d", i+1, s.Target)

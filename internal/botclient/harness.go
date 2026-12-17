@@ -14,7 +14,7 @@ import (
 // them, and encodes its packets with botwire, the brain's own encoders, so
 // every wire layout keeps one owner. The Encode functions here adapt an
 // argument a script does not choose; every frame a script sends passes a
-// Pacer first.
+// ConnPacer first.
 
 // Client packet opcodes a scenario finds in the frames a bot wrote
 // (FrameTap.RecordSent): each packet's first field after the opcode is the
@@ -62,7 +62,7 @@ const RecoveryReuse = recoveryReuse
 
 // EncodeWalkRunToggle switches between walking and running (the action
 // bar's toggle, RequestActionUse 1).
-func EncodeWalkRunToggle() []byte { return botwire.EncodeRequestActionUse(actionWalkRun) }
+func EncodeWalkRunToggle() []byte { return botwire.EncodeRequestActionUse(ActionWalkRun) }
 
 // EncodeRequestListPartyWaiting opens the sender's rooms window, which puts
 // it on the party-matching waiting list (see botwire.EncodeRequestListPartyWaiting).
@@ -110,31 +110,31 @@ func EncodeSetPrivateStoreListSell(rows []StoreBuy) []byte {
 // does not match its layout is an error.
 func DecodeEvent(raw []byte) (ev Event, ok bool, err error) { return decodeEvent(raw) }
 
-// Pacer applies the brain's send limits (pacing.go) to a connection a
+// ConnPacer applies the brain's send limits (pacing.go) to a connection a
 // script drives: the frame bucket for every frame, and the bypass gap
 // (bypassGap) for a command, which keeps GM commands at a dialog click's
 // pace. Its methods may be called from any goroutine; waiters go one at a
 // time.
-type Pacer struct {
+type ConnPacer struct {
 	clock Clock
 	mu    sync.Mutex
-	p     pacer // guarded by mu
+	p     Pacer // guarded by mu
 }
 
-// NewPacer returns a pacer with a full bucket, timed by clock.
-func NewPacer(clock Clock) *Pacer {
-	return &Pacer{clock: clock, p: newPacer(clock.Now())}
+// NewConnPacer returns a pacer with a full bucket, timed by clock.
+func NewConnPacer(clock Clock) *ConnPacer {
+	return &ConnPacer{clock: clock, p: NewPacer(clock.Now())}
 }
 
 // Frame waits until one more frame may go out and spends it; it fails only
 // once ctx ends.
-func (p *Pacer) Frame(ctx context.Context) error { return p.wait(ctx, gateNone) }
+func (p *ConnPacer) Frame(ctx context.Context) error { return p.wait(ctx, gateNone) }
 
 // Command is Frame for a command frame, also spaced bypassGap after the
 // previous command.
-func (p *Pacer) Command(ctx context.Context) error { return p.wait(ctx, gateBypass) }
+func (p *ConnPacer) Command(ctx context.Context) error { return p.wait(ctx, gateBypass) }
 
-func (p *Pacer) wait(ctx context.Context, g gate) error {
+func (p *ConnPacer) wait(ctx context.Context, g gate) error {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	for {
@@ -159,11 +159,11 @@ func (p *Pacer) wait(ctx context.Context, g gate) error {
 
 // readyIn is how long until a frame passing g may go out, at least a
 // millisecond: the bucket's next token and g's gap, whichever is later.
-func (p *pacer) readyIn(g gate, now time.Time) time.Duration {
+func (p *Pacer) readyIn(g gate, now time.Time) time.Duration {
 	p.refill(now)
 	var d time.Duration
 	if p.tokens < 1 {
-		d = time.Duration((1 - p.tokens) / frameRate * float64(time.Second))
+		d = time.Duration((1 - p.tokens) / FrameRate * float64(time.Second))
 	}
 	if last := p.gateSent[g]; gateGaps[g] > 0 && !last.IsZero() {
 		d = max(d, last.Add(gateGaps[g]).Sub(now))

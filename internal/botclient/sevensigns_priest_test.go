@@ -109,20 +109,20 @@ func TestSevenSignsPriestTrip(t *testing.T) {
 	b := priestBrain(t, redStones(30), ancientAA(2400), priestAdena(10000))
 	page := func(html string) []Event { return []Event{NpcHtmlMessage{ObjectID: priestObj, HTML: html}} }
 	runTrainerSteps(t, b, []trainerStep{
-		{name: "talk", at: time.Second, wantRule: "signs", wantKind: actTalk},
-		{name: "exchange stones", at: 2 * time.Second, events: page(duskPriest2a), wantRule: "signs", wantKind: actBypass, wantPayload: priestBypass(priestExchange)},
-		{name: "all of them", at: 3 * time.Second, events: page(signs16Dusk), wantRule: "signs", wantKind: actBypass, wantPayload: priestBypass(priestAllStone)},
+		{name: "talk", at: time.Second, wantRule: "signs", wantKind: ActTalk},
+		{name: "exchange stones", at: 2 * time.Second, events: page(duskPriest2a), wantRule: "signs", wantKind: ActBypass, wantPayload: priestBypass(priestExchange)},
+		{name: "all of them", at: 3 * time.Second, events: page(signs16Dusk), wantRule: "signs", wantKind: ActBypass, wantPayload: priestBypass(priestAllStone)},
 		{
-			name: "talk again", at: 4 * time.Second, wantRule: "signs", wantKind: actTalk,
+			name: "talk again", at: 4 * time.Second, wantRule: "signs", wantKind: ActTalk,
 			events: []Event{
 				NpcHtmlMessage{ObjectID: priestObj, HTML: signs18Dusk},
 				InventoryUpdate{Changes: []ItemChange{{State: ItemRemoved, Item: redStones(0)}, {State: ItemModified, Item: ancientAA(2700)}}},
 			},
 		},
 		{name: "wait for the greeting", at: 5 * time.Second, wantRule: "signs"},
-		{name: "open the shop", at: 6 * time.Second, events: page(duskPriest2c), wantRule: "signs", wantKind: actBypass, wantPayload: priestBypass(priestShop)},
+		{name: "open the shop", at: 6 * time.Second, events: page(duskPriest2c), wantRule: "signs", wantKind: ActBypass, wantPayload: priestBypass(priestShop)},
 		{name: "wait for the list", at: 6500 * time.Millisecond, wantRule: "signs"},
-		{name: "Greater CP", at: 7 * time.Second, events: []Event{priestShopPage}, wantRule: "signs", wantKind: actMultiSellChoose, wantPayload: choose(34, 4)},
+		{name: "Greater CP", at: 7 * time.Second, events: []Event{priestShopPage}, wantRule: "signs", wantKind: ActMultiSellChoose, wantPayload: choose(34, 4)},
 		{name: "one per answer", at: 7200 * time.Millisecond, wantRule: "signs"},
 	})
 	s := &b.signs
@@ -131,7 +131,7 @@ func TestSevenSignsPriestTrip(t *testing.T) {
 		t.Fatal(err)
 	}
 	rule, a := b.decide(now)
-	if rule != "signs" || a.kind != actMultiSellChoose || !bytes.Equal(a.payload, choose(33, 1)) {
+	if rule != "signs" || a.kind != ActMultiSellChoose || !bytes.Equal(a.payload, choose(33, 1)) {
 		t.Fatalf("after the Greater CP: decide = %q %d % x, want the CP Potion row for 1", rule, a.kind, a.payload)
 	}
 	if sent, err := b.send(a, now); err != nil || sent {
@@ -139,7 +139,7 @@ func TestSevenSignsPriestTrip(t *testing.T) {
 	}
 	// The held choice is decided again, its row not passed.
 	now = at(7500 * time.Millisecond)
-	if rule, a = b.decide(now); rule != "signs" || a.kind != actMultiSellChoose || !bytes.Equal(a.payload, choose(33, 1)) {
+	if rule, a = b.decide(now); rule != "signs" || a.kind != ActMultiSellChoose || !bytes.Equal(a.payload, choose(33, 1)) {
 		t.Fatalf("after the held choice: decide = %q %d % x, want the CP Potion row for 1 again", rule, a.kind, a.payload)
 	}
 	if sent, err := b.send(a, now); err != nil || !sent {
@@ -188,7 +188,7 @@ func TestSevenSignsPriestPages(t *testing.T) {
 			switch {
 			case tt.wantCmd == "" && (ok || s.v.active()):
 				t.Fatalf("ruleSigns = %d %v, visit %+v, want the visit over", a.kind, ok, s.v)
-			case tt.wantCmd != "" && (!ok || a.kind != actBypass || !bytes.Equal(a.payload, priestBypass(tt.wantCmd))):
+			case tt.wantCmd != "" && (!ok || a.kind != ActBypass || !bytes.Equal(a.payload, priestBypass(tt.wantCmd))):
 				t.Fatalf("ruleSigns = %d %v % x, want the bypass %q", a.kind, ok, a.payload, tt.wantCmd)
 			}
 			if tt.wantCmd == "" && s.period != signsValidation && b.priestDue(at(time.Minute)) {
@@ -286,7 +286,7 @@ func TestSevenSignsPriestSilentDrop(t *testing.T) {
 	validated(s)
 	s.v = npcVisit{npcID: 31085, at: Point{X: 200}, obj: priestObj}
 	b.handleOne(t, NpcHtmlMessage{ObjectID: priestObj, HTML: duskPriest2a}, t0)
-	sendSigns := func(now time.Time, want actionKind) Action {
+	sendSigns := func(now time.Time, want ActionKind) Action {
 		t.Helper()
 		a, ok := b.ruleSigns(now)
 		if !ok || a.kind != want {
@@ -297,21 +297,21 @@ func TestSevenSignsPriestSilentDrop(t *testing.T) {
 		}
 		return a
 	}
-	sendSigns(at(time.Second), actBypass)
+	sendSigns(at(time.Second), ActBypass)
 	b.handleOne(t, priestShopPage, at(2*time.Second))
-	sendSigns(at(2*time.Second), actMultiSellChoose)
+	sendSigns(at(2*time.Second), ActMultiSellChoose)
 	b.handleOne(t, changed(priestAdena(9000)), at(3*time.Second))
-	if a, ok := b.ruleSigns(at(6 * time.Second)); !ok || a.kind != actHold {
+	if a, ok := b.ruleSigns(at(6 * time.Second)); !ok || a.kind != ActHold {
 		t.Fatalf("within the answer wait: ruleSigns = %d %v, want a hold", a.kind, ok)
 	}
 	// The drop: the list re-opens through the greeting.
-	sendSigns(at(8*time.Second), actTalk)
+	sendSigns(at(8*time.Second), ActTalk)
 	b.handleOne(t, NpcHtmlMessage{ObjectID: priestObj, HTML: duskPriest2a}, at(9*time.Second))
-	if a := sendSigns(at(9*time.Second), actBypass); !bytes.Equal(a.payload, priestBypass(priestShop)) {
+	if a := sendSigns(at(9*time.Second), ActBypass); !bytes.Equal(a.payload, priestBypass(priestShop)) {
 		t.Fatalf("re-open: bypass % x, want multisell 500", a.payload)
 	}
 	b.handleOne(t, priestShopPage, at(10*time.Second))
-	if a := sendSigns(at(10*time.Second), actMultiSellChoose); !bytes.Equal(a.payload, choose(34, 10)) {
+	if a := sendSigns(at(10*time.Second), ActMultiSellChoose); !bytes.Equal(a.payload, choose(34, 10)) {
 		t.Fatalf("after the re-open: choice % x, want the Greater CP row for 10", a.payload)
 	}
 	if _, ok := b.ruleSigns(at(16 * time.Second)); ok || s.v.active() || s.trip.chooses != 0 {

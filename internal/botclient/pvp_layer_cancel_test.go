@@ -64,7 +64,7 @@ func TestPvPCastCanceled(t *testing.T) {
 				t.Fatalf("slow due %v, want %v", due, !tc.wantKite)
 			}
 			if !tc.wantKite {
-				if _, a := b.decide(now); a.kind == actMove {
+				if _, a := b.decide(now); a.kind == ActMove {
 					t.Fatalf("kite walk to %v on a slow that never landed", moveDest(t, a))
 				}
 			}

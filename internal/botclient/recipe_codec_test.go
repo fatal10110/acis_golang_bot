@@ -37,17 +37,17 @@ func TestCraftGate(t *testing.T) {
 	if a.gate() != gateCraft || !bytes.Equal(a.payload, []byte{0xaf, 20, 0, 0, 0}) {
 		t.Fatalf("craftAction = gate %d payload % x", a.gate(), a.payload)
 	}
-	if craftGap < 300*time.Millisecond {
-		t.Fatalf("craftGap %v is inside the server's ManufactureDelay", craftGap)
+	if CraftGap < 300*time.Millisecond {
+		t.Fatalf("craftGap %v is inside the server's ManufactureDelay", CraftGap)
 	}
 	if recipeBookAction(true).gate() != gateNone {
 		t.Fatal("a book open passes a reuse gate")
 	}
-	p := newPacer(t0)
+	p := NewPacer(t0)
 	tries := []struct {
 		at   time.Duration
 		want bool
-	}{{0, true}, {craftGap - time.Millisecond, false}, {craftGap, true}, {craftGap + time.Millisecond, false}}
+	}{{0, true}, {CraftGap - time.Millisecond, false}, {CraftGap, true}, {CraftGap + time.Millisecond, false}}
 	for _, tr := range tries {
 		now := at(tr.at)
 		if got := p.allow(gateCraft, now); got != tr.want {

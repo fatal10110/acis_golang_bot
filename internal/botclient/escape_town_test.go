@@ -59,7 +59,7 @@ func TestEscapeTown(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			b := newTripBrain(t)
-			b.cfg.Travel.gatekeepers = []gatekeeper{{at: near}, {at: region}, {at: other}}
+			b.cfg.Travel.gatekeepers = []Gatekeeper{{at: near}, {at: region}, {at: other}}
 			b.towns = nil
 			if !tt.noTable {
 				b.cfg.Travel.restarts = table
@@ -76,7 +76,7 @@ func TestEscapeTown(t *testing.T) {
 // towns: the one by the most of them.
 func TestLandingTown(t *testing.T) {
 	b := newTripBrain(t)
-	b.cfg.Travel.gatekeepers = []gatekeeper{{at: Point{}}, {at: Point{X: 50000}}}
+	b.cfg.Travel.gatekeepers = []Gatekeeper{{at: Point{}}, {at: Point{X: 50000}}}
 	b.towns = nil
 	got := b.landingTown([]location.Location{{X: 100}, {X: 49000}, {X: 51000}})
 	if got == nil || *got != (Point{X: 50000}) {
@@ -145,9 +145,9 @@ func TestRecallThatTookNowherePlansAgain(t *testing.T) {
 func TestBuyTownFromLanding(t *testing.T) {
 	for _, scroll := range []bool{true, false} {
 		holder, cust, _ := drPair(t)
-		holder.world.Self.move = stopAt(drFar)
+		holder.world.Self.move = StopAt(drFar)
 		holder.ruleHandover(at(time.Second))
-		cust.cfg.Travel.gatekeepers = []gatekeeper{{at: Point{}}, {at: drFar}}
+		cust.cfg.Travel.gatekeepers = []Gatekeeper{{at: Point{}}, {at: drFar}}
 		cust.towns = nil
 		landIn(cust, drFar)
 		want := drFar

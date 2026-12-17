@@ -41,8 +41,8 @@ func TestShopTeleportedVisit(t *testing.T) {
 			tr := b.cfg.Travel
 			tr.shops, tr.cheapest, tr.spawns, tr.spawnedSold = shops, cheapest, spawns, spawnedSold(shops, spawns)
 			runTrainerSteps(t, b, []trainerStep{
-				{name: "leg to the grocer's spawn", at: time.Second, wantRule: "shop", wantKind: actMove, wantTo: grocer, wantWithin: visitArrive},
-				{name: "teleported", at: 3 * time.Second, events: []Event{tt.to}, wantRule: "shop", wantKind: actMove, wantTo: tt.wantTo, wantWithin: visitArrive},
+				{name: "leg to the grocer's spawn", at: time.Second, wantRule: "shop", wantKind: ActMove, wantTo: grocer, wantWithin: visitArrive},
+				{name: "teleported", at: 3 * time.Second, events: []Event{tt.to}, wantRule: "shop", wantKind: ActMove, wantTo: tt.wantTo, wantWithin: visitArrive},
 			})
 			if b.shop.shunned.held(30004, at(3*time.Second)) {
 				t.Errorf("grocer shunned until %v, want it left as it was", b.shop.shunned[30004])

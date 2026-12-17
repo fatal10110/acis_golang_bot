@@ -57,11 +57,11 @@ var (
 	plainsWalkerKit = ClassKit{
 		Skills: []int32{
 			skillEntangle, skillLure, skillBlindingBlow, skillDeadlyBlow, skillBleed, skillMortalBlow,
-			skillElementalHeal, skillUltimateEvasion, skillMortalStrike, skillAccuracy, skillViciousStance,
+			SkillElementalHeal, skillUltimateEvasion, skillMortalStrike, skillAccuracy, skillViciousStance,
 			skillSprint, skillDefenseAura, skillAttackAura, skillSpiritBarrier, skillChameleonRest, skillStunningShot,
 		},
 		Rotation: []Step{
-			{Skill: skillElementalHeal, Target: TargetSelf, SelfHPBelow: 50},
+			{Skill: SkillElementalHeal, Target: TargetSelf, SelfHPBelow: 50},
 			{Skill: skillUltimateEvasion, Target: TargetSelf, SelfHPBelow: 30},
 			{Skill: skillMortalStrike, Target: TargetSelf},
 			{Skill: skillEntangle, Opener: true},
@@ -92,15 +92,15 @@ var (
 	// plainly. It learns Freezing Strike for its PvP row's break-off.
 	abyssWalkerKit = ClassKit{
 		Skills: []int32{
-			skillDrainHealth, skillBlindingBlow, skillDeadlyBlow, skillBleed, skillSting, skillMortalBlow,
+			SkillDrainHealth, skillBlindingBlow, skillDeadlyBlow, skillBleed, skillSting, skillMortalBlow,
 			skillUltimateEvasion, skillMortalStrike, skillAccuracy, skillViciousStance, skillDefenseAura, skillAttackAura,
 			skillPoison, skillPowerBreak, skillFreezingStrike, skillStunningShot,
 		},
 		Rotation: []Step{
-			{Skill: skillDrainHealth, SelfHPBelow: 60},
+			{Skill: SkillDrainHealth, SelfHPBelow: 60},
 			{Skill: skillUltimateEvasion, Target: TargetSelf, SelfHPBelow: 30},
 			{Skill: skillMortalStrike, Target: TargetSelf},
-			{Skill: skillDrainHealth, Opener: true},
+			{Skill: SkillDrainHealth, Opener: true},
 			{Skill: skillBlindingBlow},
 			{Skill: skillDeadlyBlow},
 			{Skill: skillBleed, MinTargetHP: 50},

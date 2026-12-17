@@ -174,15 +174,15 @@ func TestEarnStuckEnds(t *testing.T) {
 func TestEarnHoldsInTown(t *testing.T) {
 	b := newHz58(t)
 	town := Point{X: 5000}
-	b.cfg.Travel.gatekeepers = []gatekeeper{{npcID: 30006, at: town}}
+	b.cfg.Travel.gatekeepers = []Gatekeeper{{npcID: 30006, at: town}}
 	b.decide(at(time.Second))
 	now := at(b.persona.Spots.EarnGiveUp + time.Second)
-	b.world.Self.move = stopAt(Point{X: 1000})
+	b.world.Self.move = StopAt(Point{X: 1000})
 	a, ok := b.ruleSpot(now)
 	if !ok || !b.spot.earn.stuck || b.walk.dest != town {
 		t.Fatalf("ruleSpot = %v (action %d), stuck %v, walk to %v; want a walk to %v", ok, a.kind, b.spot.earn.stuck, b.walk.dest, town)
 	}
-	b.world.Self.move = stopAt(town)
+	b.world.Self.move = StopAt(town)
 	now = now.Add(time.Minute)
 	if a, ok := b.ruleSpot(now); ok {
 		t.Fatalf("at the town: ruleSpot = action %d, want none", a.kind)
@@ -200,14 +200,14 @@ func TestEarnHoldsInTown(t *testing.T) {
 func TestEarnHeldIdle(t *testing.T) {
 	b := newHz58(t)
 	town := Point{X: 5000}
-	b.cfg.Travel.gatekeepers = []gatekeeper{{npcID: 30006, at: town}}
+	b.cfg.Travel.gatekeepers = []Gatekeeper{{npcID: 30006, at: town}}
 	b.decide(at(time.Second))
 	now := at(b.persona.Spots.EarnGiveUp + time.Second)
-	b.world.Self.move = stopAt(Point{X: 1000})
+	b.world.Self.move = StopAt(Point{X: 1000})
 	if _, ok := b.ruleSpot(now); !ok || !b.spot.earn.stuck {
 		t.Fatalf("ruleSpot = %v, stuck %v; want the give-up's walk to town", ok, b.spot.earn.stuck)
 	}
-	b.world.Self.move = stopAt(town)
+	b.world.Self.move = StopAt(town)
 	now = now.Add(time.Minute)
 	b.decide(now)
 	if !b.spot.earn.home || b.anchor != town {

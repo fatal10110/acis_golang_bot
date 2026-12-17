@@ -17,9 +17,9 @@ func newCarryMember(t *testing.T, stranded, slot bool, lead Point, claims *Party
 	b.world.Self.Name = "Carried"
 	b.cfg.PartyClaims = claims
 	b.persona.Spots.MaxTravel, b.persona.Spots.Wander = 2000, 5000
-	b.cfg.Travel.gatekeepers = []gatekeeper{
-		{npcID: townGK, at: town, dests: []destination{{index: 1, at: Point{X: strandTown + 50}, price: 900}}},
-		{npcID: 30059, at: Point{X: strandTown}, dests: []destination{{index: 0, at: Point{X: town.X + 50}, price: strandFare}}},
+	b.cfg.Travel.gatekeepers = []Gatekeeper{
+		{npcID: townGK, at: town, dests: []Destination{{index: 1, at: Point{X: strandTown + 50}, price: 900}}},
+		{npcID: 30059, at: Point{X: strandTown}, dests: []Destination{{index: 0, at: Point{X: town.X + 50}, price: strandFare}}},
 	}
 	if stranded {
 		b.spot.why = noSpotNone
@@ -65,7 +65,7 @@ func TestPartyCarried(t *testing.T) {
 			}
 			now := at(2 * time.Second)
 			_, a := b.decide(now)
-			if leaves := a.kind == actLeaveParty || b.strandLeft("Leader", now); leaves == tt.stranded {
+			if leaves := a.kind == ActLeaveParty || b.strandLeft("Leader", now); leaves == tt.stranded {
 				t.Fatalf("decide sent kind %d, strandLeft %v: want leaving %v", a.kind, b.strandLeft("Leader", now), !tt.stranded)
 			}
 			handleAt(t, b, at(3*time.Second), PartySmallWindowDeleteAll{})
@@ -144,7 +144,7 @@ func TestPartyCarriedTrip(t *testing.T) {
 			b := newPartyTripMember(t, tt.adena, Point{X: 2100})
 			b.persona.Spots.MaxTravel, b.persona.Spots.Wander = 2000, 3000
 			m := b.cfg.Travel
-			m.gatekeepers = append(m.gatekeepers, gatekeeper{npcID: 30059, at: Point{X: travelDest}, dests: []destination{{index: 0, at: Point{X: 2000}, price: 1000}}})
+			m.gatekeepers = append(m.gatekeepers, Gatekeeper{npcID: 30059, at: Point{X: travelDest}, dests: []Destination{{index: 0, at: Point{X: 2000}, price: 1000}}})
 			b.partyStrand.carried = tt.carried
 			leaderJumps(t, b, leaderLanding)
 			if got := b.partyTrip(); got != tt.follow {
@@ -212,7 +212,7 @@ func TestRoomsStranded(t *testing.T) {
 				b.spot.why = noSpotRoute
 			}
 			a, ok := b.ruleRooms(t0)
-			if got := ok && a.kind == actRoomList; got != tt.lists {
+			if got := ok && a.kind == ActRoomList; got != tt.lists {
 				t.Fatalf("ruleRooms at once = %v kind %d, want a list %v", ok, a.kind, tt.lists)
 			}
 		})

@@ -163,7 +163,7 @@ func (b *Brain) servitorSummon(s *Servitor) (datapack.Skill, bool) {
 		if !ok {
 			continue
 		}
-		for l := min(k.Level, enchantLevels); l >= 1; l-- {
+		for l := min(k.Level, EnchantLevels); l >= 1; l-- {
 			if sk, ok := m.skills[datapack.SkillRef{ID: id, Level: l}]; ok && sk.NPCID == s.TemplateID {
 				return sk, true
 			}
@@ -207,7 +207,7 @@ func (b *Brain) freshPull(id int32, now time.Time) bool {
 	}
 	s := b.liveServitor()
 	return s == nil || (id != s.Target && id != s.Struck &&
-		(id != s.AttackedBy || now.Sub(s.AttackedAt) > attackerWindow))
+		(id != s.AttackedBy || now.Sub(s.AttackedAt) > AttackerWindow))
 }
 
 // ruleSummon summons the servitor out of combat (docs/servitors.md section

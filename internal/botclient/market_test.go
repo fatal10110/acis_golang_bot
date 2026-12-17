@@ -63,19 +63,19 @@ func TestMarketVisit(t *testing.T) {
 		{State: ItemAdded, Item: Item{ObjectID: 950, TemplateID: greaterPotion, Count: 10, SubCategory: 5}},
 	}}
 	runTrainerSteps(t, b, []trainerStep{
-		{name: "store in sight: leg into range first", at: time.Second, events: []Event{sellStore(sellerObj, 600)}, wantRule: "market", wantKind: actMove},
+		{name: "store in sight: leg into range first", at: time.Second, events: []Event{sellStore(sellerObj, 600)}, wantRule: "market", wantKind: ActMove},
 		{
 			name: "in range: select", at: 10 * time.Second,
-			setup:    func(b *Brain) { b.world.Self.move = stopAt(Point{X: 520}) },
-			wantRule: "market", wantKind: actSelect,
+			setup:    func(b *Brain) { b.world.Self.move = StopAt(Point{X: 520}) },
+			wantRule: "market", wantKind: ActSelect,
 		},
-		{name: "second click opens the list", at: 11 * time.Second, events: []Event{MyTargetSelected{ObjectID: sellerObj}}, wantRule: "market", wantKind: actTalk},
+		{name: "second click opens the list", at: 11 * time.Second, events: []Event{MyTargetSelected{ObjectID: sellerObj}}, wantRule: "market", wantKind: ActTalk},
 		{name: "wait for the list", at: 12 * time.Second, wantRule: "market"},
 		{
 			// 9000 adena past the reserve: the 4 at 400, then 6 of the 20
 			// at 450; the row at 460 is above 1.5 x the reference price.
 			name: "buy", at: 13 * time.Second, events: []Event{list},
-			wantRule: "market", wantKind: actStoreBuy,
+			wantRule: "market", wantKind: ActStoreBuy,
 			wantPayload: botwire.EncodeRequestPrivateStoreBuy(sellerObj, []storeRow{{Object: 900, Count: 4, Price: 400}, {Object: 901, Count: 6, Price: 450}}),
 		},
 		{name: "one request per list", at: 14 * time.Second, events: []Event{list}, wantRule: "market"},
@@ -90,15 +90,15 @@ func TestMarketVisit(t *testing.T) {
 // visit, also one whose list never came.
 func TestMarketCooldown(t *testing.T) {
 	b := newMarketBrain(t, adenaStack(10000), potionsOf(50))
-	b.world.Self.move = stopAt(Point{X: 520})
+	b.world.Self.move = StopAt(Point{X: 520})
 	cool := b.persona.Market.Cooldown
 	runTrainerSteps(t, b, []trainerStep{
-		{name: "select", at: time.Second, events: []Event{sellStore(sellerObj, 600)}, wantRule: "market", wantKind: actSelect},
-		{name: "click", at: 2 * time.Second, events: []Event{MyTargetSelected{ObjectID: sellerObj}}, wantRule: "market", wantKind: actTalk},
+		{name: "select", at: time.Second, events: []Event{sellStore(sellerObj, 600)}, wantRule: "market", wantKind: ActSelect},
+		{name: "click", at: 2 * time.Second, events: []Event{MyTargetSelected{ObjectID: sellerObj}}, wantRule: "market", wantKind: ActTalk},
 		{name: "wait for the list", at: 2*time.Second + marketReplyTimeout - time.Millisecond, wantRule: "market"},
 		{name: "no list: the visit ends", at: 2*time.Second + marketReplyTimeout},
 		{name: "cooling down", at: 2*time.Second + marketReplyTimeout + cool - time.Second},
-		{name: "cooled: visited again", at: 2*time.Second + marketReplyTimeout + cool, wantRule: "market", wantKind: actTalk},
+		{name: "cooled: visited again", at: 2*time.Second + marketReplyTimeout + cool, wantRule: "market", wantKind: ActTalk},
 	})
 }
 

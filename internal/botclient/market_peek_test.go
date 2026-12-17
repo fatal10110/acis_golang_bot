@@ -32,7 +32,7 @@ func newPeekBrain(t *testing.T, adena int32, items ...Item) *Brain {
 	t.Helper()
 	carried := append([]Item{wornArtisan, wornLeather, wornGaiters, wornHelmet, adenaStack(adena)}, items...)
 	b := newGearBrain(t, 1, carried...)
-	b.world.Self.move = stopAt(Point{X: 520})
+	b.world.Self.move = StopAt(Point{X: 520})
 	return b
 }
 
@@ -54,12 +54,12 @@ func TestPeekBuysStoreGear(t *testing.T) {
 		t.Fatalf("gearGoal = %v before the peek, want none", goal)
 	}
 	runTrainerSteps(t, b, []trainerStep{
-		{name: "store in sight: peek, select", at: time.Second, events: []Event{sellStore(sellerObj, 600)}, wantRule: "market", wantKind: actSelect},
-		{name: "second click opens the list", at: 2 * time.Second, events: []Event{MyTargetSelected{ObjectID: sellerObj}}, wantRule: "market", wantKind: actTalk},
+		{name: "store in sight: peek, select", at: time.Second, events: []Event{sellStore(sellerObj, 600)}, wantRule: "market", wantKind: ActSelect},
+		{name: "second click opens the list", at: 2 * time.Second, events: []Event{MyTargetSelected{ObjectID: sellerObj}}, wantRule: "market", wantKind: ActTalk},
 		{name: "wait for the list", at: 3 * time.Second, wantRule: "market"},
 		{
 			name: "list read: the mail bought at its listed price", at: 4 * time.Second, events: []Event{mailList(sellerObj, mailPrice)},
-			wantRule: "market", wantKind: actStoreBuy,
+			wantRule: "market", wantKind: ActStoreBuy,
 			wantPayload: botwire.EncodeRequestPrivateStoreBuy(sellerObj, []storeRow{{Object: 901, Count: 1, Price: mailPrice}}),
 		},
 	})
@@ -114,12 +114,12 @@ func TestPeekGrade(t *testing.T) {
 			}
 			last := trainerStep{name: "list read: nothing bought", at: 4 * time.Second, events: []Event{shirtList}}
 			if tc.wantBuy {
-				last.name, last.wantRule, last.wantKind = "list read: the shirt bought at its listed price", "market", actStoreBuy
+				last.name, last.wantRule, last.wantKind = "list read: the shirt bought at its listed price", "market", ActStoreBuy
 				last.wantPayload = botwire.EncodeRequestPrivateStoreBuy(sellerObj, []storeRow{{Object: 902, Count: 1, Price: shirtPrice}})
 			}
 			runTrainerSteps(t, b, []trainerStep{
-				{name: "store in sight: peek, select", at: time.Second, events: []Event{sellStore(sellerObj, 600)}, wantRule: "market", wantKind: actSelect},
-				{name: "second click opens the list", at: 2 * time.Second, events: []Event{MyTargetSelected{ObjectID: sellerObj}}, wantRule: "market", wantKind: actTalk},
+				{name: "store in sight: peek, select", at: time.Second, events: []Event{sellStore(sellerObj, 600)}, wantRule: "market", wantKind: ActSelect},
+				{name: "second click opens the list", at: 2 * time.Second, events: []Event{MyTargetSelected{ObjectID: sellerObj}}, wantRule: "market", wantKind: ActTalk},
 				{name: "wait for the list", at: 3 * time.Second, wantRule: "market"},
 				last,
 			})
@@ -150,8 +150,8 @@ func TestPeekGap(t *testing.T) {
 	}}
 	gap := b.persona.Market.PeekGap
 	runTrainerSteps(t, b, []trainerStep{
-		{name: "peek: select", at: time.Second, events: []Event{sellStore(sellerObj, 600)}, wantRule: "market", wantKind: actSelect},
-		{name: "click", at: 2 * time.Second, events: []Event{MyTargetSelected{ObjectID: sellerObj}}, wantRule: "market", wantKind: actTalk},
+		{name: "peek: select", at: time.Second, events: []Event{sellStore(sellerObj, 600)}, wantRule: "market", wantKind: ActSelect},
+		{name: "click", at: 2 * time.Second, events: []Event{MyTargetSelected{ObjectID: sellerObj}}, wantRule: "market", wantKind: ActTalk},
 	})
 	if err := b.handle([]Event{nothing, sellStore(second, 600)}, at(3*time.Second)); err != nil {
 		t.Fatal(err)

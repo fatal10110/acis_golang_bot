@@ -27,7 +27,7 @@ func TestSwingTimeByWeapon(t *testing.T) {
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			for kind, want := range map[swingKind]time.Duration{swingSingle: tc.single, swingDual: tc.dual, swingBow: tc.bow} {
+			for kind, want := range map[SwingKind]time.Duration{swingSingle: tc.single, SwingDual: tc.dual, SwingBow: tc.bow} {
 				if got := swingTime(tc.speed, kind); got != want {
 					t.Errorf("swingTime(%d, %d) = %v, want %v", tc.speed, kind, got, want)
 				}
@@ -42,17 +42,17 @@ func TestSwingTimeByWeapon(t *testing.T) {
 func TestSwingKindOf(t *testing.T) {
 	tests := []struct {
 		kind, part string
-		want       swingKind
+		want       SwingKind
 	}{
 		{"SWORD", "rhand", swingSingle},
 		{"POLE", "lrhand", swingSingle},
-		{"DUAL", "lrhand", swingDual},
-		{"DUALFIST", "lrhand", swingDual},
-		{"BOW", "lrhand", swingBow},
+		{"DUAL", "lrhand", SwingDual},
+		{"DUALFIST", "lrhand", SwingDual},
+		{"BOW", "lrhand", SwingBow},
 	}
 	for _, tc := range tests {
 		t.Run(tc.kind, func(t *testing.T) {
-			if got := swingKindOf(datapack.Item{Type: "Weapon", BodyPart: tc.part, Kind: tc.kind}); got != tc.want {
+			if got := SwingKindOf(datapack.Item{Type: "Weapon", BodyPart: tc.part, Kind: tc.kind}); got != tc.want {
 				t.Errorf("swingKindOf(%s) = %d, want %d", tc.kind, got, tc.want)
 			}
 		})

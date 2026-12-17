@@ -70,7 +70,7 @@ func TestCorpseRecordedReplay(t *testing.T) {
 		t.Fatalf("wolf %d's corpse not tracked after its Die", wolf)
 	}
 	name, a := b.decide(now)
-	if name != "corpse" || a.kind != actSelect || a.object != wolf {
+	if name != "corpse" || a.kind != ActSelect || a.object != wolf {
 		t.Fatalf("after the Die: rule %q kind %d object %d, want the corpse rule selecting wolf %d", name, a.kind, a.object, wolf)
 	}
 	mustSend(t, b, a, now)

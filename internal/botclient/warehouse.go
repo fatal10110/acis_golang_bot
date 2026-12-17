@@ -22,7 +22,7 @@ const npcTypeWarehouseKeeper = "WarehouseKeeper"
 // kind of the two is left to the visit's marks (warehouseLink).
 func warehouseKeepers(dp *datapack.Datapack, spawns map[int32][]Point) map[int32]bool {
 	out := make(map[int32]bool)
-	pages := multisellPages{html: dp.HTML, cache: make(map[string]multisellPage)}
+	pages := MultisellPages{html: dp.HTML, cache: make(map[string]MultisellPage)}
 	for id := range spawns {
 		if dp.NPCs[id].Type == npcTypeWarehouseKeeper && (dp.HTML == nil || linksWarehouse(pages, id)) {
 			out[id] = true
@@ -34,7 +34,7 @@ func warehouseKeepers(dp *datapack.Datapack, spawns map[int32][]Point) map[int32
 // linksWarehouse reports whether the pages of keeper template npc that a
 // visit reads, its first and the "Chat" pages behind it (warehouseLink),
 // link a warehouse (openLink).
-func linksWarehouse(pages multisellPages, npc int32) bool {
+func linksWarehouse(pages MultisellPages, npc int32) bool {
 	queue, seen := []int{0}, map[int]bool{0: true}
 	for i := 0; i < len(queue) && i <= warehouseChats; i++ {
 		for _, cmd := range pages.read(pages.chatPage("warehouse", npc, queue[i])).bypasses {
@@ -481,15 +481,15 @@ func (e *warehouseErrand) sent(a Action, now time.Time) {
 	}
 	v.sent(a, now)
 	switch a.kind {
-	case actTalk:
+	case ActTalk:
 		e.talked = true
-	case actBypass:
+	case ActBypass:
 		if e.next == whOpening {
 			e.step, e.openedAt, e.exempt = whOpening, now, false
 			v.waitUntil = now.Add(warehouseReplyTimeout)
 		}
 		e.next = whTalk
-	case actWarehouseDeposit, actWarehouseWithdraw:
+	case ActWarehouseDeposit, ActWarehouseWithdraw:
 		e.step = whSent
 		v.waitUntil = now.Add(warehouseReplyTimeout)
 	}
@@ -685,7 +685,7 @@ func (b *Brain) warehouseRequest(now time.Time) (Action, bool) {
 			return Action{}, false
 		}
 		e.rows = rows
-		return Action{kind: actWarehouseWithdraw, payload: botwire.EncodeWarehouseRequest(opcode.GameClientSendWarehouseWithdraw, rows), object: e.v.obj}, true
+		return Action{kind: ActWarehouseWithdraw, payload: botwire.EncodeWarehouseRequest(opcode.GameClientSendWarehouseWithdraw, rows), object: e.v.obj}, true
 	}
 	rows, o, msg := b.depositRows(stock)
 	if o != WarehouseNone {
@@ -694,7 +694,7 @@ func (b *Brain) warehouseRequest(now time.Time) (Action, bool) {
 		return Action{}, false
 	}
 	e.rows = rows
-	return Action{kind: actWarehouseDeposit, payload: botwire.EncodeWarehouseRequest(opcode.GameClientSendWarehouseDeposit, rows), object: e.v.obj}, true
+	return Action{kind: ActWarehouseDeposit, payload: botwire.EncodeWarehouseRequest(opcode.GameClientSendWarehouseDeposit, rows), object: e.v.obj}, true
 }
 
 // whStock is an item a request may pick rows from.

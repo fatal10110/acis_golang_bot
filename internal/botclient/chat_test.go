@@ -47,7 +47,7 @@ func TestBrainChatHeard(t *testing.T) {
 		{"default suffix under a prefix marker", whisper(pcID, "AldenBot", "hi"), botnames.Markers{prefixed}, false, true},
 		{"first of two markers", whisper(pcID, "AldenBot", "hi"), botnames.Markers{botnames.DefaultMarker, prefixed}, false, false},
 		{"second of two markers", whisper(pcID, "X1Alden", "hi"), botnames.Markers{botnames.DefaultMarker, prefixed}, false, false},
-		{"all channel", CreatureSay{ObjectID: pcID, Type: chatAll, Name: "Alden", Text: "hi"}, nil, false, false},
+		{"all channel", CreatureSay{ObjectID: pcID, Type: ChatAll, Name: "Alden", Text: "hi"}, nil, false, false},
 		{"shout", CreatureSay{ObjectID: pcID, Type: chatShout, Name: "Alden", Text: "hi"}, nil, false, false},
 		{"trade", CreatureSay{ObjectID: pcID, Type: chatTrade, Name: "Alden", Text: "hi"}, nil, false, false},
 		{"echo of the bot's whisper", whisper(pcID, "->Alden", "hi"), nil, false, false},
@@ -69,7 +69,7 @@ func TestBrainChatHeard(t *testing.T) {
 			if err := b.handle([]Event{tt.ev}, t0); err != nil {
 				t.Fatal(err)
 			}
-			if got := b.chat.reply.kind == actChatReply; got != tt.want {
+			if got := b.chat.reply.kind == ActChatReply; got != tt.want {
 				t.Fatalf("reply scheduled = %v, want %v", got, tt.want)
 			}
 		})
@@ -100,7 +100,7 @@ func TestBrainChatReply(t *testing.T) {
 	if b.lastRule != "chat" || len(out.frames) != 1 || !bytes.Equal(out.frames[0], want) {
 		t.Fatalf("rule %q sent %x, want chat sending %x", b.lastRule, out.frames, want)
 	}
-	if b.chat.reply.kind != actHold || b.chat.armed {
+	if b.chat.reply.kind != ActHold || b.chat.armed {
 		t.Fatalf("reply still waiting: %+v", b.chat)
 	}
 	if name, _ := b.decide(at(time.Minute)); name == "chat" {
@@ -116,7 +116,7 @@ func TestBrainChatGate(t *testing.T) {
 	if err := b.handle([]Event{whisper(pcID, "Alden", "hi")}, t0); err != nil {
 		t.Fatal(err)
 	}
-	b.pace.sent(gateChat, at(chatDelay-time.Second))
+	b.pace.sent(GateChat, at(chatDelay-time.Second))
 	if name, _ := b.decide(at(chatDelay)); name == "chat" {
 		t.Fatal("replied inside the chat gate")
 	}
@@ -140,7 +140,7 @@ func TestBrainChatAfterSurvival(t *testing.T) {
 	if name, _ := b.decide(at(chatDelay)); name != "critical" {
 		t.Fatalf("critical HP with a reply due: rule %q, want critical", name)
 	}
-	if b.chat.reply.kind != actChatReply {
+	if b.chat.reply.kind != ActChatReply {
 		t.Fatal("reply dropped while fleeing")
 	}
 	s.InCombat, s.HP = false, 100
@@ -161,7 +161,7 @@ func TestBrainChatApartFromCommands(t *testing.T) {
 	if _, err := b.send(b.chat.reply, at(chatDelay)); err != nil {
 		t.Fatal(err)
 	}
-	if b.orders.reply.kind != actTell {
+	if b.orders.reply.kind != ActTell {
 		t.Fatal("the chat reply cleared the command reply")
 	}
 	if err := b.handle([]Event{whisper(pcID+1, "Other", "hi")}, at(2*chatGap)); err != nil {
@@ -170,7 +170,7 @@ func TestBrainChatApartFromCommands(t *testing.T) {
 	if _, err := b.send(command, at(3*chatGap)); err != nil {
 		t.Fatal(err)
 	}
-	if b.chat.reply.kind != actChatReply {
+	if b.chat.reply.kind != ActChatReply {
 		t.Fatal("the command reply cleared the chat reply")
 	}
 }
@@ -232,7 +232,7 @@ func TestChatLogLifetime(t *testing.T) {
 	if err := next.handle([]Event{whisper(pcID+1, "Other", "hi")}, at(1000*time.Hour)); err != nil {
 		t.Fatal(err)
 	}
-	if next.chat.reply.kind != actHold {
+	if next.chat.reply.kind != ActHold {
 		t.Fatal("replied past the bot's lifetime cap in its next session")
 	}
 }

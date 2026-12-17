@@ -85,7 +85,7 @@ func TestLootSlotLimit(t *testing.T) {
 // for none, and whether the rule holds the decision.
 func pickedUp(b *Brain, now time.Time) (int32, bool) {
 	a, ok := b.ruleLoot(now)
-	if ok && a.kind == actPickup {
+	if ok && a.kind == ActPickup {
 		b.loot.sent(a, now)
 		return a.object, true
 	}
@@ -321,7 +321,7 @@ func TestJunkSpareJewelry(t *testing.T) {
 		t.Fatalf("junk = %v, want %v", got, want)
 	}
 	a, ok := b.ruleGear(t0)
-	if !ok || a.kind != actUseItem {
+	if !ok || a.kind != ActUseItem {
 		t.Fatalf("ruleGear = %v %v, want a piece used", a.kind, ok)
 	}
 	// Worn: the first necklace, earrings and rings.

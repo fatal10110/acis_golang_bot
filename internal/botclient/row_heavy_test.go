@@ -182,9 +182,9 @@ func TestRowWL(t *testing.T) {
 		{"polearm accuracy at engage from 58", 58, "POLE", []int32{skillPolearmAccuracy}, nil, skillPolearmAccuracy, selfID},
 		{"no polearm accuracy at 57", 57, "POLE", []int32{skillPolearmAccuracy}, nil, skillThunderStorm, npcID},
 		{"no polearm accuracy with a sword", 58, "SWORD", []int32{skillPolearmAccuracy}, nil, 0, 0},
-		{"revival under 15 % from 55", 55, "POLE", []int32{skillRevival}, func(b *Brain) { b.world.Self.HP = 10 }, skillRevival, selfID},
-		{"no revival at 54", 54, "POLE", []int32{skillRevival}, func(b *Brain) { b.world.Self.HP = 10 }, skillThunderStorm, npcID},
-		{"no revival at 20 %", 55, "POLE", []int32{skillRevival}, func(b *Brain) { b.world.Self.HP = 20 }, skillThunderStorm, npcID},
+		{"revival under 15 % from 55", 55, "POLE", []int32{SkillRevival}, func(b *Brain) { b.world.Self.HP = 10 }, SkillRevival, selfID},
+		{"no revival at 54", 54, "POLE", []int32{SkillRevival}, func(b *Brain) { b.world.Self.HP = 10 }, skillThunderStorm, npcID},
+		{"no revival at 20 %", 55, "POLE", []int32{SkillRevival}, func(b *Brain) { b.world.Self.HP = 20 }, skillThunderStorm, npcID},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			b := rowBrain(t, classWarlord, tt.level, tt.weapon, append(slices.Clone(attacks), tt.extra...)...)
@@ -203,7 +203,7 @@ func TestRowWL(t *testing.T) {
 	}
 
 	t.Run("revival before a potion", func(t *testing.T) {
-		b := rowBrain(t, classWarlord, 55, "POLE", skillRevival)
+		b := rowBrain(t, classWarlord, 55, "POLE", SkillRevival)
 		carrying(b, Item{ObjectID: rowWeapon, TemplateID: rowWeaponID, Count: 1, Equipped: true, BodySlot: partRHand}, potionsOf(20))
 		b.world.Self.HP = 10
 		b.world.Apply(Attack{AttackerID: npcID, Pos: Point{X: 30}, Hits: []AttackHit{{TargetID: selfID, Damage: 10}}}, t0)
@@ -211,7 +211,7 @@ func TestRowWL(t *testing.T) {
 		if rule != "critical" {
 			t.Fatalf("decide = %q kind %d skill %d, want critical", rule, a.kind, a.skill)
 		}
-		wantCast(t, a, skillRevival, selfID)
+		wantCast(t, a, SkillRevival, selfID)
 	})
 
 	for _, tt := range []struct {
@@ -228,7 +228,7 @@ func TestRowWL(t *testing.T) {
 			hitByTwo(b)
 			onGround(t, b)
 			rule, a := b.decide(now)
-			if rule != "outnumbered" || (a.kind == actMove) != tt.flee {
+			if rule != "outnumbered" || (a.kind == ActMove) != tt.flee {
 				t.Errorf("decide = %q kind %d, want outnumbered with a flee %v", rule, a.kind, tt.flee)
 			}
 		})
@@ -326,10 +326,10 @@ func TestRowDS(t *testing.T) {
 // Crush, then Stun Attack while it cools; War Frenzy at engage from 58.
 func TestRowBH(t *testing.T) {
 	now := at(time.Second)
-	all := []int32{skillSpoil, skillHammerCrush, skillStunAttack, skillSweeper}
+	all := []int32{SkillSpoil, skillHammerCrush, skillStunAttack, SkillSweeper}
 	b := rowBrain(t, classBountyHunter, 40, "BLUNT", all...)
-	fightCast(t, b, now, skillSpoil, npcID)
-	b.world.holdSkill(skillSpoil, now.Add(time.Minute))
+	fightCast(t, b, now, SkillSpoil, npcID)
+	b.world.holdSkill(SkillSpoil, now.Add(time.Minute))
 	fightCast(t, b, now, skillHammerCrush, npcID)
 	b.world.holdSkill(skillHammerCrush, now.Add(time.Minute))
 	fightCast(t, b, now, skillStunAttack, npcID)
@@ -337,7 +337,7 @@ func TestRowBH(t *testing.T) {
 	for _, tt := range []struct {
 		level int32
 		skill int32
-	}{{58, skillWarFrenzy}, {57, skillSpoil}} {
+	}{{58, skillWarFrenzy}, {57, SkillSpoil}} {
 		b := rowBrain(t, classBountyHunter, tt.level, "BLUNT", append(slices.Clone(all), skillWarFrenzy)...)
 		obj := npcID
 		if tt.skill == skillWarFrenzy {

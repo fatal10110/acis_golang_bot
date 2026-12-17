@@ -29,21 +29,21 @@ func TestMarketMessages(t *testing.T) {
 	}{
 		{
 			"order made, the customer's",
-			packet(opcode.GameServerSystemMessage, int32(msgS1CreatedS2ForS3Adena), int32(3),
+			packet(opcode.GameServerSystemMessage, int32(MsgS1CreatedS2ForS3Adena), int32(3),
 				sysParamText, crafter, sysParamItemName, iron, sysParamItemNumber, price),
-			SystemMessage{ID: msgS1CreatedS2ForS3Adena, Text: [2]string{crafter}, Item: iron, Number: price},
+			SystemMessage{ID: MsgS1CreatedS2ForS3Adena, Text: [2]string{crafter}, Item: iron, Number: price},
 		},
 		{
 			"order made, several units, the crafter's",
-			packet(opcode.GameServerSystemMessage, int32(msgS2S3SCreatedForS1ForS4Adena), int32(4),
+			packet(opcode.GameServerSystemMessage, int32(MsgS2S3SCreatedForS1ForS4Adena), int32(4),
 				sysParamText, crafter, sysParamNumber, int32(5), sysParamItemName, iron, sysParamItemNumber, price),
-			SystemMessage{ID: msgS2S3SCreatedForS1ForS4Adena, Text: [2]string{crafter}, Item: iron, Number: 5},
+			SystemMessage{ID: MsgS2S3SCreatedForS1ForS4Adena, Text: [2]string{crafter}, Item: iron, Number: 5},
 		},
 		{
 			"order failed, the customer's",
-			packet(opcode.GameServerSystemMessage, int32(msgS1FailedToCreateS2ForS3Adena), int32(3),
+			packet(opcode.GameServerSystemMessage, int32(MsgS1FailedToCreateS2ForS3Adena), int32(3),
 				sysParamText, crafter, sysParamItemName, iron, sysParamItemNumber, price),
-			SystemMessage{ID: msgS1FailedToCreateS2ForS3Adena, Text: [2]string{crafter}, Item: iron, Number: price},
+			SystemMessage{ID: MsgS1FailedToCreateS2ForS3Adena, Text: [2]string{crafter}, Item: iron, Number: price},
 		},
 		{
 			"stack sold to a buy store, the seller's",

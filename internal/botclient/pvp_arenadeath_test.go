@@ -17,10 +17,10 @@ func TestPvPArenaDeath(t *testing.T) {
 	// (a loading-screen teleport) a second later.
 	die := func(t *testing.T, b *Brain, d time.Duration) {
 		t.Helper()
-		b.world.Self.move = stopAt(Point{})
+		b.world.Self.move = StopAt(Point{})
 		b.handleOne(t, hitSelf(pcID, 50), at(d))
 		b.handleOne(t, Die{ObjectID: selfID, Restart: RestartPoints{Village: true}}, at(d+time.Second))
-		if rule, a := b.decide(at(d + 2*time.Second)); rule != "dead" || a.kind != actRestart {
+		if rule, a := b.decide(at(d + 2*time.Second)); rule != "dead" || a.kind != ActRestart {
 			t.Fatalf("death at %v: rule %q action %v, want the village restart", d, rule, a.kind)
 		}
 		b.handleOne(t, TeleportToLocation{ObjectID: selfID, Pos: Point{X: 20000, Y: 20000}}, at(d+3*time.Second))

@@ -67,10 +67,10 @@ var mfRows = []botwire.WorkshopOffer{{RecipeID: wsSwordRcp, Cost: 1000}, {Recipe
 func manufactureOpenSteps() []trainerStep {
 	return []trainerStep{
 		{name: "the town spell picks the workshop", at: time.Second},
-		{name: "open", at: 2 * time.Second, wantRule: "store", wantKind: actStoreManage, wantPayload: botwire.EncodeRequestActionUse(botwire.ActionDwarvenManufacture)},
+		{name: "open", at: 2 * time.Second, wantRule: "store", wantKind: ActStoreManage, wantPayload: botwire.EncodeRequestActionUse(botwire.ActionDwarvenManufacture)},
 		{name: "wait for the manage list", at: 2*time.Second + 500*time.Millisecond, wantRule: "store"},
-		{name: "title", at: 3 * time.Second, events: []Event{mfManage}, wantRule: "store", wantKind: actStoreTitle, wantPayload: botwire.EncodeRequestRecipeShopMessageSet("Workshop")},
-		{name: "list", at: 4 * time.Second, wantRule: "store", wantKind: actStoreList, wantPayload: botwire.EncodeRequestRecipeShopListSet(mfRows)},
+		{name: "title", at: 3 * time.Second, events: []Event{mfManage}, wantRule: "store", wantKind: ActStoreTitle, wantPayload: botwire.EncodeRequestRecipeShopMessageSet("Workshop")},
+		{name: "list", at: 4 * time.Second, wantRule: "store", wantKind: ActStoreList, wantPayload: botwire.EncodeRequestRecipeShopListSet(mfRows)},
 		{name: "wait for the workshop", at: 5 * time.Second, wantRule: "store"},
 		{
 			// The server seats a crafter opening a workshop.
@@ -93,7 +93,7 @@ func TestManufactureSession(t *testing.T) {
 	closed := func(b *Brain) { b.world.Self.StoreType = 0 }
 	lowMP := func(b *Brain) { b.world.Self.MP = 20 }
 	stood := []Event{ChangeWaitType{ObjectID: selfID, Type: WaitStanding}}
-	made := SystemMessage{ID: msgS2CreatedForS1ForS3Adena, Text: [2]string{"buyer"}}
+	made := SystemMessage{ID: MsgS2CreatedForS1ForS3Adena, Text: [2]string{"buyer"}}
 	const deadline, listed = 10*time.Minute + 2*time.Second, 4 * time.Second
 	idle := listed + 5*time.Minute
 	tests := []struct {
@@ -110,18 +110,18 @@ func TestManufactureSession(t *testing.T) {
 				{name: "order made", at: time.Minute, events: []Event{made}, wantRule: "store"},
 				{
 					name: "order of several units", at: 2 * time.Minute,
-					events:   []Event{SystemMessage{ID: msgS2S3SCreatedForS1ForS4Adena, Text: [2]string{"buyer"}, Number: 3}},
+					events:   []Event{SystemMessage{ID: MsgS2S3SCreatedForS1ForS4Adena, Text: [2]string{"buyer"}, Number: 3}},
 					wantRule: "store",
 				},
 				{
 					name: "order failed: the fee is paid all the same", at: 3 * time.Minute,
-					events:   []Event{SystemMessage{ID: msgCreationOfS2ForS1AtS3AdenaFail, Text: [2]string{"buyer"}}, InventoryUpdate{Changes: []ItemChange{{State: ItemModified, Item: adenaStack(4000)}}}},
+					events:   []Event{SystemMessage{ID: MsgCreationOfS2ForS1AtS3AdenaFail, Text: [2]string{"buyer"}}, InventoryUpdate{Changes: []ItemChange{{State: ItemModified, Item: adenaStack(4000)}}}},
 					wantRule: "store",
 				},
-				{name: "the customer's message is not an order", at: 4 * time.Minute, events: []Event{SystemMessage{ID: msgS1CreatedS2ForS3Adena, Text: [2]string{"other"}}}, wantRule: "store"},
+				{name: "the customer's message is not an order", at: 4 * time.Minute, events: []Event{SystemMessage{ID: MsgS1CreatedS2ForS3Adena, Text: [2]string{"other"}}}, wantRule: "store"},
 				{name: "hold before the deadline", at: deadline - time.Second, wantRule: "store"},
-				{name: "quit at the deadline", at: deadline, wantRule: "store", wantKind: actStoreQuit, wantPayload: quit},
-				{name: "stand up", at: deadline + time.Second, setup: closed, wantRule: "store", wantKind: actSitStand},
+				{name: "quit at the deadline", at: deadline, wantRule: "store", wantKind: ActStoreQuit, wantPayload: quit},
+				{name: "stand up", at: deadline + time.Second, setup: closed, wantRule: "store", wantKind: ActSitStand},
 				{name: "stood: session over", at: deadline + 2*time.Second, events: stood},
 			},
 			endAt: deadline + 2*time.Second, orders: 3, fees: 3000,
@@ -130,8 +130,8 @@ func TestManufactureSession(t *testing.T) {
 			name: "MP idle",
 			tail: []trainerStep{
 				{name: "hold before MP idle", at: idle - time.Second, setup: lowMP, wantRule: "store"},
-				{name: "quit after MP idle", at: idle, wantRule: "store", wantKind: actStoreQuit, wantPayload: quit},
-				{name: "stand up", at: idle + time.Second, setup: closed, wantRule: "store", wantKind: actSitStand},
+				{name: "quit after MP idle", at: idle, wantRule: "store", wantKind: ActStoreQuit, wantPayload: quit},
+				{name: "stand up", at: idle + time.Second, setup: closed, wantRule: "store", wantKind: ActSitStand},
 				{name: "stood: session over", at: idle + 2*time.Second, events: stood},
 			},
 			endAt: idle + 2*time.Second,
@@ -141,8 +141,8 @@ func TestManufactureSession(t *testing.T) {
 			tail: []trainerStep{
 				{name: "order made", at: 3 * time.Minute, setup: lowMP, events: []Event{made}, wantRule: "store"},
 				{name: "no quit at the first MP idle", at: idle, wantRule: "store"},
-				{name: "quit MP idle after the order", at: 8 * time.Minute, wantRule: "store", wantKind: actStoreQuit, wantPayload: quit},
-				{name: "stand up", at: 8*time.Minute + time.Second, setup: closed, wantRule: "store", wantKind: actSitStand},
+				{name: "quit MP idle after the order", at: 8 * time.Minute, wantRule: "store", wantKind: ActStoreQuit, wantPayload: quit},
+				{name: "stand up", at: 8*time.Minute + time.Second, setup: closed, wantRule: "store", wantKind: ActSitStand},
 				{name: "stood: session over", at: 8*time.Minute + 2*time.Second, events: stood},
 			},
 			endAt: 8*time.Minute + 2*time.Second, orders: 1,
@@ -151,8 +151,8 @@ func TestManufactureSession(t *testing.T) {
 			name: "MP enough for the helm: no MP idle",
 			tail: []trainerStep{
 				{name: "no quit at MP idle", at: idle, setup: func(b *Brain) { b.world.Self.MP = 30 }, wantRule: "store"},
-				{name: "quit at the deadline", at: deadline, wantRule: "store", wantKind: actStoreQuit, wantPayload: quit},
-				{name: "stand up", at: deadline + time.Second, setup: closed, wantRule: "store", wantKind: actSitStand},
+				{name: "quit at the deadline", at: deadline, wantRule: "store", wantKind: ActStoreQuit, wantPayload: quit},
+				{name: "stand up", at: deadline + time.Second, setup: closed, wantRule: "store", wantKind: ActSitStand},
 				{name: "stood: session over", at: deadline + 2*time.Second, events: stood},
 			},
 			endAt: deadline + 2*time.Second,
@@ -163,9 +163,9 @@ func TestManufactureSession(t *testing.T) {
 				{
 					name: "quit", at: time.Minute,
 					events:   []Event{Attack{AttackerID: kindsMob, Hits: []AttackHit{{TargetID: selfID, Damage: 12}}}},
-					wantRule: "store", wantKind: actStoreQuit, wantPayload: quit,
+					wantRule: "store", wantKind: ActStoreQuit, wantPayload: quit,
 				},
-				{name: "stand up", at: time.Minute + time.Second, setup: closed, wantRule: "store", wantKind: actSitStand},
+				{name: "stand up", at: time.Minute + time.Second, setup: closed, wantRule: "store", wantKind: ActSitStand},
 				{name: "stood: session over", at: time.Minute + 2*time.Second, events: stood},
 			},
 			endAt: time.Minute + 2*time.Second,
@@ -181,7 +181,7 @@ func TestManufactureSession(t *testing.T) {
 				t.Fatalf("open workshop %+v, want it claimed with its deadline at %v", *st, at(deadline))
 			}
 			v := boardView(t, b.cfg.Stores, at(6*time.Second))
-			want := []marketCraftRow{{recipe: wsSwordRcp, product: wsSword, fee: 1000}, {recipe: wsHelmRcp, product: wsHelm, fee: 100}}
+			want := []MarketCraftRow{{recipe: wsSwordRcp, product: wsSword, fee: 1000}, {recipe: wsHelmRcp, product: wsHelm, fee: 100}}
 			if len(v.listings) != 1 || v.listings[0].kind != storeManufacture || !reflect.DeepEqual(v.listings[0].craft, want) ||
 				v.listings[0].createItem != 1 || v.listings[0].maxMP != 300 {
 				t.Fatalf("board listings %+v, want the workshop's recipes %+v with Create Item 1 and max MP 300", v.listings, want)
@@ -212,7 +212,7 @@ func TestManufactureOpeningRefused(t *testing.T) {
 		b := newManufactureBrain(t)
 		steps := manufactureOpenSteps()[:5]
 		steps = append(steps,
-			trainerStep{name: "refused: quit", at: 5 * time.Second, events: []Event{mfManage}, wantRule: "store", wantKind: actStoreQuit, wantPayload: botwire.EncodeRequestRecipeShopManageQuit()},
+			trainerStep{name: "refused: quit", at: 5 * time.Second, events: []Event{mfManage}, wantRule: "store", wantKind: ActStoreQuit, wantPayload: botwire.EncodeRequestRecipeShopManageQuit()},
 		)
 		runTrainerSteps(t, b, steps)
 		if st := &b.store; st.active() || st.claimed || st.kind != storeSell || !st.nextAt.Equal(at(5*time.Second+5*time.Minute)) {
@@ -232,8 +232,8 @@ func TestManufactureOpeningRefused(t *testing.T) {
 		unknown := RecipeShopManageList{OwnerID: selfID, Dwarven: true, Book: []botwire.WorkshopRecipe{{RecipeID: 9999, Index: 1}}}
 		steps := manufactureOpenSteps()[:3]
 		steps = append(steps,
-			trainerStep{name: "title", at: 3 * time.Second, events: []Event{unknown}, wantRule: "store", wantKind: actStoreTitle},
-			trainerStep{name: "quit", at: 4 * time.Second, wantRule: "store", wantKind: actStoreQuit, wantPayload: botwire.EncodeRequestRecipeShopManageQuit()},
+			trainerStep{name: "title", at: 3 * time.Second, events: []Event{unknown}, wantRule: "store", wantKind: ActStoreTitle},
+			trainerStep{name: "quit", at: 4 * time.Second, wantRule: "store", wantKind: ActStoreQuit, wantPayload: botwire.EncodeRequestRecipeShopManageQuit()},
 		)
 		runTrainerSteps(t, b, steps)
 		if st := &b.store; st.active() || st.claimed {
@@ -280,7 +280,7 @@ func TestWorkshopRows(t *testing.T) {
 				r := b.cfg.Market
 				id := r.postHandover(pcID, extra, 0, []int32{selfID}, 0, t0)
 				r.claimHandover(id, selfID, 0, t0)
-				r.setDemand(pcID, []demandPiece{{item: extra + 101, most: 500}})
+				r.setDemand(pcID, []DemandPiece{{item: extra + 101, most: 500}})
 				b.readBoard(t0)
 			},
 			want: []int32{extra, wsSwordRcp, wsHelmRcp, extra + 1, extra + 2},

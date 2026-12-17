@@ -79,11 +79,11 @@ func TestFollowerSwimsAcrossRiver(t *testing.T) {
 			a, st := b.goTo(tc.dest, 0, tc.purpose, t0)
 			t.Log(strings.TrimSpace(logs.String()))
 			if tc.want == "unreachable" {
-				if st != walkUnreachable || a.kind == actMove {
+				if st != walkUnreachable || a.kind == ActMove {
 					t.Fatalf("status %v kind %v, want unreachable and no move", st, a.kind)
 				}
 			} else {
-				if st != walkWalking || a.kind != actMove {
+				if st != walkWalking || a.kind != ActMove {
 					t.Fatalf("status %v kind %v (%s), want a move", st, a.kind, b.walk.reason)
 				}
 				if !b.walk.segmentOK(moveOrigin(a.payload), moveTarget(a.payload)) {
@@ -150,7 +150,7 @@ func TestFollowerSwimReweighs(t *testing.T) {
 	swims := func(dest Point) bool {
 		t.Helper()
 		a, st := b.goTo(dest, 0, walkFollow, t0)
-		if st != walkWalking || a.kind != actMove {
+		if st != walkWalking || a.kind != ActMove {
 			t.Fatalf("to %+v: status %v kind %v (%s), want a move", dest, st, a.kind, b.walk.reason)
 		}
 		route := make([]location.Location, len(b.walk.planned))

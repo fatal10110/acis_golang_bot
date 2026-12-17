@@ -49,7 +49,7 @@ func TestWaterClicks(t *testing.T) {
 			b.world.Target = engageMob
 			now := t0.Add(time.Second)
 			a := b.fight(engageMob, now)
-			if attack := a.kind == actAttack; attack != tc.attack {
+			if attack := a.kind == ActAttack; attack != tc.attack {
 				t.Fatalf("fight = kind %v walk %v (%s), attack %v, want %v", a.kind, a.walk, b.walk.reason, attack, tc.attack)
 			}
 			if lost := now.Before(b.blacklist[engageMob]); tc.lost && !lost {
@@ -63,7 +63,7 @@ func TestWaterClicks(t *testing.T) {
 			b.world.Ground = map[int32]GroundItem{engageItem: {ObjectID: engageItem, TemplateID: 57, Pos: tc.at, Count: 1}}
 			b.loot.items = []int32{engageItem}
 			a, ok := b.ruleLoot(t0.Add(time.Second))
-			if pick := ok && a.kind == actPickup; pick != tc.pickUp {
+			if pick := ok && a.kind == ActPickup; pick != tc.pickUp {
 				t.Fatalf("ruleLoot = kind %v walk %v ok %v (%s), pick-up %v, want %v", a.kind, a.walk, ok, b.walk.reason, pick, tc.pickUp)
 			}
 			if lost := len(b.loot.items) == 0; tc.lost && !lost {
@@ -139,7 +139,7 @@ func TestWaterChase(t *testing.T) {
 			b.world.Self.SwimSpeed = tc.swim
 			b.world.Apply(NPCInfo{ObjectID: engageMob, NPCID: 20001, Attackable: true, Pos: near}, t0)
 			b.world.Target = engageMob
-			if a := b.fight(engageMob, t0); a.kind != actAttack {
+			if a := b.fight(engageMob, t0); a.kind != ActAttack {
 				t.Fatalf("first fight = kind %v, want the attack", a.kind)
 			}
 			b.engaged = engageMob
@@ -150,7 +150,7 @@ func TestWaterChase(t *testing.T) {
 				t.Fatal("bot not moving, want it chasing")
 			}
 			a := b.fight(engageMob, now)
-			if move := a.kind == actMove; move != tc.move || !tc.move && a.kind != 0 {
+			if move := a.kind == ActMove; move != tc.move || !tc.move && a.kind != 0 {
 				t.Fatalf("chase fight = kind %v walk %v (%s), want move %v", a.kind, a.walk, b.walk.reason, tc.move)
 			}
 			if lost := now.Before(b.blacklist[engageMob]); lost != tc.lost {
@@ -178,7 +178,7 @@ func TestWaterChaseStand(t *testing.T) {
 	b.world.Apply(NPCInfo{ObjectID: engageMob, NPCID: 20001, Attackable: true, Pos: near}, t0)
 	b.world.Target = engageMob
 	a := b.fight(engageMob, t0)
-	if sent, err := b.send(a, t0); a.kind != actAttack || !sent || err != nil {
+	if sent, err := b.send(a, t0); a.kind != ActAttack || !sent || err != nil {
 		t.Fatalf("first fight = kind %v sent %v %v, want the attack sent", a.kind, sent, err)
 	}
 	// The server chases; the monster steps just into the lake.
@@ -186,7 +186,7 @@ func TestWaterChaseStand(t *testing.T) {
 	b.world.Apply(StopMove{ObjectID: engageMob, Pos: wet}, t0)
 	now := t0.Add(100 * time.Millisecond)
 	a = b.fight(engageMob, now)
-	if a.kind != actMove || b.engage.stand == (Point{}) || int(b.engage.stand.X) >= swimLake.X1 {
+	if a.kind != ActMove || b.engage.stand == (Point{}) || int(b.engage.stand.X) >= swimLake.X1 {
 		t.Fatalf("chase fight = kind %v walk %v (%s), stand %+v, want the walk to a dry stand point", a.kind, a.walk, b.walk.reason, b.engage.stand)
 	}
 	if sent, err := b.send(a, now); !sent || err != nil {

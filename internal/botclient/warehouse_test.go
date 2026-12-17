@@ -80,12 +80,12 @@ func openSteps(start time.Duration, deposit bool) []trainerStep {
 		cmd = "DepositC"
 	}
 	return []trainerStep{
-		{name: "select the keeper", at: start, wantRule: "warehouse", wantKind: actSelect},
-		{name: "talk", at: start + time.Second, events: []Event{MyTargetSelected{ObjectID: keeperObj}}, wantRule: "warehouse", wantKind: actTalk},
+		{name: "select the keeper", at: start, wantRule: "warehouse", wantKind: ActSelect},
+		{name: "talk", at: start + time.Second, events: []Event{MyTargetSelected{ObjectID: keeperObj}}, wantRule: "warehouse", wantKind: ActTalk},
 		{name: "wait for the page", at: start + 2*time.Second, wantRule: "warehouse"},
 		{
 			name: "open", at: start + 3*time.Second, events: []Event{keeperPage(keeperObj, "DepositP", "WithdrawP", "DepositC", "WithdrawC")},
-			wantRule: "warehouse", wantKind: actBypass, wantPayload: botwire.EncodeRequestBypassToServer(clanWarehouseCommand(keeperObj, deposit)),
+			wantRule: "warehouse", wantKind: ActBypass, wantPayload: botwire.EncodeRequestBypassToServer(clanWarehouseCommand(keeperObj, deposit)),
 		},
 		{name: "wait for the " + cmd + " list", at: start + 4*time.Second, wantRule: "warehouse"},
 	}
@@ -103,7 +103,7 @@ func TestBrainWarehouseDeposit(t *testing.T) {
 			events: []Event{WarehouseDepositList{Type: clanWarehouseType, Adena: 1000, Items: []WarehouseItem{
 				{ObjectID: 102, TemplateID: animalSkin, Count: 10}, {ObjectID: 104, TemplateID: leatherShirt, Count: 1},
 			}}},
-			wantRule: "warehouse", wantKind: actWarehouseDeposit, wantPayload: depositReq(warehouseRow{Object: 102, Item: animalSkin, Count: 10}),
+			wantRule: "warehouse", wantKind: ActWarehouseDeposit, wantPayload: depositReq(warehouseRow{Object: 102, Item: animalSkin, Count: 10}),
 		},
 		trainerStep{name: "wait for the deposit", at: 6 * time.Second, wantRule: "warehouse"},
 		trainerStep{
@@ -111,7 +111,7 @@ func TestBrainWarehouseDeposit(t *testing.T) {
 			events: []Event{InventoryUpdate{Changes: []ItemChange{{State: ItemRemoved, Item: whCarriedSkins}, {State: ItemModified, Item: adenaStack(970)}}}},
 		},
 		trainerStep{name: "no open before MinOpenGap", at: 3*time.Second + warehouseOpenGap - time.Millisecond},
-		trainerStep{name: "open due again", at: 3*time.Second + warehouseOpenGap, wantRule: "warehouse", wantKind: actTalk},
+		trainerStep{name: "open due again", at: 3*time.Second + warehouseOpenGap, wantRule: "warehouse", wantKind: ActTalk},
 	)
 	runTrainerSteps(t, b, steps)
 	if got := b.wh.status.Deposit; got.Outcome != WarehouseDone || !got.At.Equal(at(7*time.Second)) ||
@@ -137,22 +137,22 @@ func TestBrainWarehouseWithdrawThenDeposit(t *testing.T) {
 		trainerStep{
 			name: "withdraw no more than listed", at: 5 * time.Second,
 			events:   []Event{WarehouseWithdrawList{Type: clanWarehouseType, Adena: 1000, Items: []WarehouseItem{whStoredSkins, whStoredSword}}},
-			wantRule: "warehouse", wantKind: actWarehouseWithdraw, wantPayload: withdrawReq(warehouseRow{Object: whStoredSkins.ObjectID, Item: animalSkin, Count: 20}),
+			wantRule: "warehouse", wantKind: ActWarehouseWithdraw, wantPayload: withdrawReq(warehouseRow{Object: whStoredSkins.ObjectID, Item: animalSkin, Count: 20}),
 		},
 		trainerStep{name: "wait for the withdrawal", at: 6 * time.Second, wantRule: "warehouse"},
 		trainerStep{
 			name: "withdrawn: talk again for the deposit", at: 7 * time.Second,
 			events:   []Event{InventoryUpdate{Changes: []ItemChange{{State: ItemAdded, Item: Item{ObjectID: 105, TemplateID: animalSkin, Count: 20}}}}},
-			wantRule: "warehouse", wantKind: actTalk,
+			wantRule: "warehouse", wantKind: ActTalk,
 		},
 		trainerStep{
 			name: "deposit open at once", at: 8 * time.Second, events: []Event{keeperPage(keeperObj, "DepositC", "WithdrawC")},
-			wantRule: "warehouse", wantKind: actBypass, wantPayload: botwire.EncodeRequestBypassToServer(clanWarehouseCommand(keeperObj, true)),
+			wantRule: "warehouse", wantKind: ActBypass, wantPayload: botwire.EncodeRequestBypassToServer(clanWarehouseCommand(keeperObj, true)),
 		},
 		trainerStep{
 			name: "deposit", at: 9 * time.Second,
 			events:   []Event{WarehouseDepositList{Type: clanWarehouseType, Adena: 1000, Items: []WarehouseItem{{ObjectID: 104, TemplateID: leatherShirt, Count: 1}}}},
-			wantRule: "warehouse", wantKind: actWarehouseDeposit, wantPayload: depositReq(warehouseRow{Object: 104, Item: leatherShirt, Count: 1}),
+			wantRule: "warehouse", wantKind: ActWarehouseDeposit, wantPayload: depositReq(warehouseRow{Object: 104, Item: leatherShirt, Count: 1}),
 		},
 		trainerStep{name: "deposited", at: 10 * time.Second, events: []Event{InventoryUpdate{Changes: []ItemChange{{State: ItemRemoved, Item: whCarriedShirt}}}}},
 		trainerStep{name: "no open before MinOpenGap since the deposit's", at: 8*time.Second + warehouseOpenGap - time.Millisecond},
@@ -178,11 +178,11 @@ func TestBrainWarehouseEmpty(t *testing.T) {
 	steps = append(steps,
 		trainerStep{
 			name: "empty: talk again for the deposit", at: 5 * time.Second,
-			events: []Event{SystemMessage{ID: msgNoItemDepositedInW}}, wantRule: "warehouse", wantKind: actTalk,
+			events: []Event{SystemMessage{ID: msgNoItemDepositedInW}}, wantRule: "warehouse", wantKind: ActTalk,
 		},
 		trainerStep{
 			name: "deposit open", at: 6 * time.Second, events: []Event{keeperPage(keeperObj, "DepositC")},
-			wantRule: "warehouse", wantKind: actBypass, wantPayload: botwire.EncodeRequestBypassToServer(clanWarehouseCommand(keeperObj, true)),
+			wantRule: "warehouse", wantKind: ActBypass, wantPayload: botwire.EncodeRequestBypassToServer(clanWarehouseCommand(keeperObj, true)),
 		},
 	)
 	runTrainerSteps(t, b, steps)
@@ -214,11 +214,11 @@ func TestBrainWarehouseRefused(t *testing.T) {
 		t.Run(itoa(tt.msg), func(t *testing.T) {
 			req := WarehouseRequest{Withdraw: []WarehouseRow{{TemplateID: animalSkin}}}
 			list := Event(WarehouseWithdrawList{Type: clanWarehouseType, Items: []WarehouseItem{whStoredSkins}})
-			kind := actWarehouseWithdraw
+			kind := ActWarehouseWithdraw
 			if tt.deposit {
 				req = WarehouseRequest{Deposit: []WarehouseRow{{TemplateID: animalSkin}}}
 				list = WarehouseDepositList{Type: clanWarehouseType, Items: []WarehouseItem{{ObjectID: 102, TemplateID: animalSkin, Count: 10}}}
-				kind = actWarehouseDeposit
+				kind = ActWarehouseDeposit
 			}
 			b := newWarehouseBrain(t, &whWants{reqs: []WarehouseRequest{req}}, adenaStack(1000), whCarriedSkins)
 			steps := openSteps(0, tt.deposit)
@@ -300,7 +300,7 @@ func TestWarehouseCheckedBeforeOpen(t *testing.T) {
 	}
 	runTrainerSteps(t, b, []trainerStep{{name: "asked again", at: warehouseOpenGap, setup: func(b *Brain) {
 		b.world.Apply(InventoryUpdate{Changes: []ItemChange{{State: ItemModified, Item: adenaStack(30)}}}, t0)
-	}, wantRule: "warehouse", wantKind: actSelect}})
+	}, wantRule: "warehouse", wantKind: ActSelect}})
 }
 
 // TestBrainWarehouseTimeout takes an open the server never answers as a
@@ -315,7 +315,7 @@ func TestBrainWarehouseTimeout(t *testing.T) {
 		trainerStep{name: "still waiting", at: 3*time.Second + warehouseReplyTimeout - time.Millisecond, wantRule: "warehouse"},
 		trainerStep{name: "unanswered", at: 3*time.Second + warehouseReplyTimeout},
 		trainerStep{name: "backed off past MinOpenGap", at: 3*time.Second + 2*warehouseOpenGap - time.Millisecond},
-		trainerStep{name: "open due", at: 3*time.Second + 2*warehouseOpenGap, wantRule: "warehouse", wantKind: actTalk},
+		trainerStep{name: "open due", at: 3*time.Second + 2*warehouseOpenGap, wantRule: "warehouse", wantKind: ActTalk},
 	)
 	runTrainerSteps(t, b, steps)
 	if got := b.wh.status.Deposit.Outcome; got != WarehouseTimeout || b.wh.timeouts != 1 {
@@ -335,17 +335,17 @@ func TestBrainWarehouseRequestTimeoutBackoff(t *testing.T) {
 	second := 3*time.Second + 2*warehouseOpenGap
 	steps := openSteps(0, true)
 	steps = append(steps,
-		trainerStep{name: "deposit", at: 5 * time.Second, events: []Event{list}, wantRule: "warehouse", wantKind: actWarehouseDeposit, wantPayload: sent},
+		trainerStep{name: "deposit", at: 5 * time.Second, events: []Event{list}, wantRule: "warehouse", wantKind: ActWarehouseDeposit, wantPayload: sent},
 		trainerStep{name: "deposit unanswered", at: 5*time.Second + warehouseReplyTimeout},
-		trainerStep{name: "talk again", at: second, wantRule: "warehouse", wantKind: actTalk},
+		trainerStep{name: "talk again", at: second, wantRule: "warehouse", wantKind: ActTalk},
 		trainerStep{
 			name: "open again", at: second + time.Second, events: []Event{keeperPage(keeperObj, "DepositC", "WithdrawC")},
-			wantRule: "warehouse", wantKind: actBypass, wantPayload: botwire.EncodeRequestBypassToServer(clanWarehouseCommand(keeperObj, true)),
+			wantRule: "warehouse", wantKind: ActBypass, wantPayload: botwire.EncodeRequestBypassToServer(clanWarehouseCommand(keeperObj, true)),
 		},
-		trainerStep{name: "deposit again", at: second + 2*time.Second, events: []Event{list}, wantRule: "warehouse", wantKind: actWarehouseDeposit, wantPayload: sent},
+		trainerStep{name: "deposit again", at: second + 2*time.Second, events: []Event{list}, wantRule: "warehouse", wantKind: ActWarehouseDeposit, wantPayload: sent},
 		trainerStep{name: "unanswered again", at: second + 2*time.Second + warehouseReplyTimeout},
 		trainerStep{name: "backed off past twice MinOpenGap", at: second + time.Second + 4*warehouseOpenGap - time.Millisecond},
-		trainerStep{name: "open due", at: second + time.Second + 4*warehouseOpenGap, wantRule: "warehouse", wantKind: actTalk},
+		trainerStep{name: "open due", at: second + time.Second + 4*warehouseOpenGap, wantRule: "warehouse", wantKind: ActTalk},
 	)
 	runTrainerSteps(t, b, steps)
 	if b.wh.timeouts != 2 {
@@ -378,22 +378,22 @@ func TestBrainWarehouseChatPages(t *testing.T) {
 		b := newWarehouseBrain(t, &whWants{reqs: []WarehouseRequest{{Deposit: []WarehouseRow{{TemplateID: animalSkin}}}}}, adenaStack(1000), whCarriedSkins)
 		first := keeperPage(keeperObj, "Chat 1", "Chat 2", "Quest")
 		runTrainerSteps(t, b, []trainerStep{
-			{name: "select", wantRule: "warehouse", wantKind: actSelect},
-			{name: "talk", at: time.Second, events: []Event{MyTargetSelected{ObjectID: keeperObj}}, wantRule: "warehouse", wantKind: actTalk},
-			{name: "first chat link", at: 2 * time.Second, events: []Event{first}, wantRule: "warehouse", wantKind: actBypass, wantPayload: botwire.EncodeRequestBypassToServer("npc_" + itoa(keeperObj) + "_Chat 1")},
-			{name: "freight page: talk again", at: 3 * time.Second, events: []Event{keeperPage(keeperObj, "DepositF", "WithdrawF", "Chat 0")}, wantRule: "warehouse", wantKind: actTalk},
-			{name: "next chat link", at: 4 * time.Second, events: []Event{first}, wantRule: "warehouse", wantKind: actBypass, wantPayload: botwire.EncodeRequestBypassToServer("npc_" + itoa(keeperObj) + "_Chat 2")},
-			{name: "clan page: open", at: 5 * time.Second, events: []Event{keeperPage(keeperObj, "DepositC", "WithdrawC", "Chat 0")}, wantRule: "warehouse", wantKind: actBypass, wantPayload: botwire.EncodeRequestBypassToServer(clanWarehouseCommand(keeperObj, true))},
+			{name: "select", wantRule: "warehouse", wantKind: ActSelect},
+			{name: "talk", at: time.Second, events: []Event{MyTargetSelected{ObjectID: keeperObj}}, wantRule: "warehouse", wantKind: ActTalk},
+			{name: "first chat link", at: 2 * time.Second, events: []Event{first}, wantRule: "warehouse", wantKind: ActBypass, wantPayload: botwire.EncodeRequestBypassToServer("npc_" + itoa(keeperObj) + "_Chat 1")},
+			{name: "freight page: talk again", at: 3 * time.Second, events: []Event{keeperPage(keeperObj, "DepositF", "WithdrawF", "Chat 0")}, wantRule: "warehouse", wantKind: ActTalk},
+			{name: "next chat link", at: 4 * time.Second, events: []Event{first}, wantRule: "warehouse", wantKind: ActBypass, wantPayload: botwire.EncodeRequestBypassToServer("npc_" + itoa(keeperObj) + "_Chat 2")},
+			{name: "clan page: open", at: 5 * time.Second, events: []Event{keeperPage(keeperObj, "DepositC", "WithdrawC", "Chat 0")}, wantRule: "warehouse", wantKind: ActBypass, wantPayload: botwire.EncodeRequestBypassToServer(clanWarehouseCommand(keeperObj, true))},
 		})
 	})
 	t.Run("no clan warehouse", func(t *testing.T) {
 		b := newWarehouseBrain(t, &whWants{reqs: []WarehouseRequest{{Deposit: []WarehouseRow{{TemplateID: animalSkin}}}}}, adenaStack(1000), whCarriedSkins)
 		first := keeperPage(keeperObj, "Chat 1", "Quest")
 		runTrainerSteps(t, b, []trainerStep{
-			{name: "select", wantRule: "warehouse", wantKind: actSelect},
-			{name: "talk", at: time.Second, events: []Event{MyTargetSelected{ObjectID: keeperObj}}, wantRule: "warehouse", wantKind: actTalk},
-			{name: "chat link", at: 2 * time.Second, events: []Event{first}, wantRule: "warehouse", wantKind: actBypass},
-			{name: "freight page: talk again", at: 3 * time.Second, events: []Event{keeperPage(keeperObj, "DepositF", "Chat 0")}, wantRule: "warehouse", wantKind: actTalk},
+			{name: "select", wantRule: "warehouse", wantKind: ActSelect},
+			{name: "talk", at: time.Second, events: []Event{MyTargetSelected{ObjectID: keeperObj}}, wantRule: "warehouse", wantKind: ActTalk},
+			{name: "chat link", at: 2 * time.Second, events: []Event{first}, wantRule: "warehouse", wantKind: ActBypass},
+			{name: "freight page: talk again", at: 3 * time.Second, events: []Event{keeperPage(keeperObj, "DepositF", "Chat 0")}, wantRule: "warehouse", wantKind: ActTalk},
 			{name: "first page again, nothing left: given up", at: 4 * time.Second, events: []Event{first}},
 		})
 		if !b.wh.noClan[keeperNPC] || b.wh.status.Deposit.Outcome != WarehouseUnreachable || b.wh.running {
@@ -409,18 +409,18 @@ func TestBrainWarehouseWalk(t *testing.T) {
 	for _, tt := range []struct {
 		name  string
 		spawn Point
-		want  actionKind
+		want  ActionKind
 		rule  string
 	}{
-		{"within reach", Point{X: 5000}, actMove, "warehouse"},
-		{"out of reach", Point{X: 9000}, actHold, ""},
+		{"within reach", Point{X: 5000}, ActMove, "warehouse"},
+		{"out of reach", Point{X: 9000}, ActHold, ""},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			b := newWarehouseBrain(t, &whWants{reqs: []WarehouseRequest{req}}, adenaStack(1000), whCarriedSkins)
 			b.world.Apply(DeleteObject{ObjectID: keeperObj}, t0)
 			b.cfg.Travel.spawns[keeperNPC] = []Point{tt.spawn}
 			runTrainerSteps(t, b, []trainerStep{{name: "start", wantRule: tt.rule, wantKind: tt.want}})
-			if tt.want == actHold && b.wh.status.Deposit.Outcome != WarehouseUnreachable {
+			if tt.want == ActHold && b.wh.status.Deposit.Outcome != WarehouseUnreachable {
 				t.Fatalf("deposit = %+v, want unreachable", b.wh.status.Deposit)
 			}
 		})

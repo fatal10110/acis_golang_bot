@@ -70,7 +70,7 @@ func TestPvPAreaBystander(t *testing.T) {
 		arena, duel  bool
 		target       Point
 		setup        func(t *testing.T, b *Brain)
-		kind         actionKind
+		kind         ActionKind
 		skill        int32
 		notAttack    bool
 		notSweepCast bool
@@ -78,27 +78,27 @@ func TestPvPAreaBystander(t *testing.T) {
 		{
 			name: "a flagged bystander 165 beyond the target: no Wild Sweep, the swing goes", target: near,
 			setup: func(t *testing.T, b *Brain) { player(t, b, pvpThird, "x", Point{X: 205}, 1, 0, 9) },
-			kind:  actAttack,
+			kind:  ActAttack,
 		},
 		{
 			name: "175 beyond: Wild Sweep", target: near,
 			setup: func(t *testing.T, b *Brain) { player(t, b, pvpThird, "x", Point{X: 215}, 1, 0, 9) },
-			kind:  actCast, skill: skillWildSweep,
+			kind:  ActCast, skill: skillWildSweep,
 		},
 		{
 			name: "a male Orc Fighter (11) 169 beyond: no Wild Sweep", target: near,
 			setup: func(t *testing.T, b *Brain) { player(t, b, pvpThird, "x", Point{X: 209}, 1, 0, 11) },
-			kind:  actAttack,
+			kind:  ActAttack,
 		},
 		{
 			name: "a female Dwarven Fighter (5) 165 beyond: Wild Sweep", target: near,
 			setup: func(t *testing.T, b *Brain) { player(t, b, pvpThird, "x", Point{X: 205}, 1, 0, 5) },
-			kind:  actCast, skill: skillWildSweep,
+			kind:  ActCast, skill: skillWildSweep,
 		},
 		{
 			name: "the bystander with karma: Wild Sweep", target: near,
 			setup: func(t *testing.T, b *Brain) { player(t, b, pvpThird, "x", Point{X: 205}, 1, 20, 9) },
-			kind:  actCast, skill: skillWildSweep,
+			kind:  ActCast, skill: skillWildSweep,
 		},
 		{
 			name: "a flagged party member: Wild Sweep", target: near,
@@ -106,22 +106,22 @@ func TestPvPAreaBystander(t *testing.T) {
 				player(t, b, pvpThird, "x", Point{X: 205}, 1, 0, 9)
 				b.world.Apply(PartySmallWindowAll{LeaderID: pvpThird, Members: []PartyMember{{ObjectID: pvpThird, HP: 100, MaxHP: 100}}}, t0)
 			},
-			kind: actCast, skill: skillWildSweep,
+			kind: ActCast, skill: skillWildSweep,
 		},
 		{
 			name: "a flagged karma-free summon 165 beyond: no Wild Sweep", target: near,
 			setup: func(t *testing.T, b *Brain) { summonAt(t, b, "nobody", Point{X: 205}, 1, 0) },
-			kind:  actAttack,
+			kind:  ActAttack,
 		},
 		{
 			name: "the summon with karma: Wild Sweep", target: near,
 			setup: func(t *testing.T, b *Brain) { summonAt(t, b, "nobody", Point{X: 205}, 1, 5) },
-			kind:  actCast, skill: skillWildSweep,
+			kind:  ActCast, skill: skillWildSweep,
 		},
 		{
 			name: "the summon clean: Wild Sweep", target: near,
 			setup: func(t *testing.T, b *Brain) { summonAt(t, b, "nobody", Point{X: 205}, 0, 0) },
-			kind:  actCast, skill: skillWildSweep,
+			kind:  ActCast, skill: skillWildSweep,
 		},
 		{
 			name: "the pole at a monster with a flagged player in its cone: the swing goes",
@@ -133,7 +133,7 @@ func TestPvPAreaBystander(t *testing.T) {
 				b.world.Target = grdMob
 				player(t, b, pvpThird, "x", Point{X: 40, Y: 10}, 1, 0, 9)
 			},
-			kind: actAttack,
+			kind: ActAttack,
 		},
 		{
 			name: "a flagged bystander 95 from the bot in the cone: no swing", target: far,
@@ -146,7 +146,7 @@ func TestPvPAreaBystander(t *testing.T) {
 				player(t, b, pvpThird, "owner", Point{X: 2500}, 0, 0, 9)
 				summonAt(t, b, "owner", Point{X: 205}, 0, 0)
 			},
-			kind: actAttack,
+			kind: ActAttack,
 		},
 		{
 			name: "arena: a summon whose owner is inside by more than 150: Wild Sweep", arena: true, target: near,
@@ -154,12 +154,12 @@ func TestPvPAreaBystander(t *testing.T) {
 				player(t, b, pvpThird, "owner", Point{X: 1000, Y: 1000}, 0, 0, 9)
 				summonAt(t, b, "owner", Point{X: 205}, 0, 0)
 			},
-			kind: actCast, skill: skillWildSweep,
+			kind: ActCast, skill: skillWildSweep,
 		},
 		{
 			name: "arena: target 160 inside, a flagged player 165 from it just outside: no Wild Sweep", arena: true, target: Point{X: 1840},
 			setup: func(t *testing.T, b *Brain) {
-				b.world.Self.move = stopAt(Point{X: 1800})
+				b.world.Self.move = StopAt(Point{X: 1800})
 				player(t, b, pvpThird, "x", Point{X: 2005}, 1, 0, 9)
 			},
 			notSweepCast: true,
@@ -167,7 +167,7 @@ func TestPvPAreaBystander(t *testing.T) {
 		{
 			name: "arena: an unflagged player 100 inside: no Wild Sweep", arena: true, target: Point{X: 1840},
 			setup: func(t *testing.T, b *Brain) {
-				b.world.Self.move = stopAt(Point{X: 1800})
+				b.world.Self.move = StopAt(Point{X: 1800})
 				player(t, b, pvpThird, "x", Point{X: 1900}, 0, 0, 9)
 			},
 			notSweepCast: true,
@@ -175,28 +175,28 @@ func TestPvPAreaBystander(t *testing.T) {
 		{
 			name: "arena: an unflagged player 200 inside: Wild Sweep", arena: true, target: Point{X: 1840},
 			setup: func(t *testing.T, b *Brain) {
-				b.world.Self.move = stopAt(Point{X: 1800})
+				b.world.Self.move = StopAt(Point{X: 1800})
 				player(t, b, pvpThird, "x", Point{X: 1800, Y: 100}, 0, 0, 9)
 			},
-			kind: actCast, skill: skillWildSweep,
+			kind: ActCast, skill: skillWildSweep,
 		},
 		{
 			name: "arena: a player with karma outside: Wild Sweep", arena: true, target: Point{X: 1840},
 			setup: func(t *testing.T, b *Brain) {
-				b.world.Self.move = stopAt(Point{X: 1800})
+				b.world.Self.move = StopAt(Point{X: 1800})
 				player(t, b, pvpThird, "x", Point{X: 2005}, 1, 10, 9)
 			},
-			kind: actCast, skill: skillWildSweep,
+			kind: ActCast, skill: skillWildSweep,
 		},
 		{
 			name: "arena: an unflagged player deep inside: Wild Sweep", arena: true, target: near,
 			setup: func(t *testing.T, b *Brain) { player(t, b, pvpThird, "x", Point{X: 205}, 0, 0, 9) },
-			kind:  actCast, skill: skillWildSweep,
+			kind:  ActCast, skill: skillWildSweep,
 		},
 		{
 			name: "duel: an unflagged third player 165 beyond: no Wild Sweep, the swing goes", duel: true, target: near,
 			setup: func(t *testing.T, b *Brain) { player(t, b, pvpThird, "x", Point{X: 205}, 0, 0, 9) },
-			kind:  actAttack,
+			kind:  ActAttack,
 		},
 		{
 			name: "duel: a monster 165 beyond: no Wild Sweep", duel: true, target: near,
@@ -204,7 +204,7 @@ func TestPvPAreaBystander(t *testing.T) {
 				b.handleOne(t, NPCInfo{ObjectID: grdMob, NPCID: 20001, Attackable: true, Pos: Point{X: 205}, CollisionRadius: 9}, t0)
 				place(t, b, grdMob, Point{X: 205})
 			},
-			kind: actAttack,
+			kind: ActAttack,
 		},
 		{
 			name: "duel: an NPC of radius 30 at 115 in the cone: the reposition move", duel: true, target: near,
@@ -212,7 +212,7 @@ func TestPvPAreaBystander(t *testing.T) {
 				b.handleOne(t, NPCInfo{ObjectID: grdMob, NPCID: 20001, Attackable: true, Pos: Point{X: 115}, CollisionRadius: 30}, t0)
 				place(t, b, grdMob, Point{X: 115})
 			},
-			kind: actMove,
+			kind: ActMove,
 		},
 	}
 	for _, tc := range tests {
@@ -228,14 +228,14 @@ func TestPvPAreaBystander(t *testing.T) {
 			_, a := b.decide(now)
 			switch {
 			case tc.notAttack:
-				if a.kind == actAttack {
+				if a.kind == ActAttack {
 					t.Fatal("swung with a bystander in the cone")
 				}
 			case tc.notSweepCast:
-				if a.kind == actCast && a.skill == skillWildSweep {
+				if a.kind == ActCast && a.skill == skillWildSweep {
 					t.Fatal("Wild Sweep cast with a bystander in reach")
 				}
-			case a.kind != tc.kind || tc.kind == actCast && a.skill != tc.skill:
+			case a.kind != tc.kind || tc.kind == ActCast && a.skill != tc.skill:
 				t.Fatalf("decision %v skill %d, want %v skill %d", a.kind, a.skill, tc.kind, tc.skill)
 			}
 		})
@@ -258,7 +258,7 @@ func TestPvPPoleReposition(t *testing.T) {
 		if !b.stepHeld(pcID, grdSmash, now) {
 			t.Error("a nextActionAttack step goes with a bystander in the pole's cone")
 		}
-		play(t, b, []beat{{at: time.Second, kind: actMove, rule: "guard"}})
+		play(t, b, []beat{{at: time.Second, kind: ActMove, rule: "guard"}})
 		rule, a := b.decide(at(1200 * time.Millisecond))
 		if rule != "attacked" {
 			t.Fatalf("rule %q, want attacked", rule)
@@ -267,8 +267,8 @@ func TestPvPPoleReposition(t *testing.T) {
 		if b.coneHit(pcID, st, Point{X: 90}, now) {
 			t.Fatalf("stand point %v has the bystander in its cone", st)
 		}
-		b.world.Self.move = stopAt(st)
-		if _, a := b.decide(at(2 * time.Second)); a.kind != actAttack {
+		b.world.Self.move = StopAt(st)
+		if _, a := b.decide(at(2 * time.Second)); a.kind != ActAttack {
 			t.Fatalf("at the stand point: %v, want the attack", a.kind)
 		}
 	})
@@ -276,11 +276,11 @@ func TestPvPPoleReposition(t *testing.T) {
 		b := areaBrain(t, false, false, Point{X: 60}, Step{Skill: grdWarCry, Target: TargetSelf}, Step{Skill: skillWildSweep})
 		player(t, b, pvpThird, "x", Point{X: 60, Y: 15}, 1, 0, 9)
 		play(t, b, []beat{
-			{at: time.Second, kind: actCast, skill: grdWarCry},
+			{at: time.Second, kind: ActCast, skill: grdWarCry},
 			{at: 1100 * time.Millisecond, ev: MagicSkillUse{CasterID: selfID, TargetID: selfID, SkillID: grdWarCry, Level: 1}, noDecide: true},
 			{at: 1100 * time.Millisecond, ev: AbnormalStatusUpdate{Effects: []Effect{{SkillID: grdWarCry, Level: 1, Left: time.Hour}}}, noDecide: true},
-			{at: 1200 * time.Millisecond, kind: actHold},
-			{at: 2 * time.Second, ev: DeleteObject{ObjectID: pvpThird}, kind: actCast, skill: skillWildSweep},
+			{at: 1200 * time.Millisecond, kind: ActHold},
+			{at: 2 * time.Second, ev: DeleteObject{ObjectID: pvpThird}, kind: ActCast, skill: skillWildSweep},
 		})
 	})
 }

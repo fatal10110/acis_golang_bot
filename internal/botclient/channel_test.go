@@ -186,7 +186,7 @@ func TestRuleChannelAsks(t *testing.T) {
 				switch {
 				case s.want == nil && ok:
 					t.Fatalf("%v: ask % x, want none", s.at, a.payload)
-				case s.want != nil && (!ok || a.kind != actChannelAsk || !bytes.Equal(a.payload, s.want)):
+				case s.want != nil && (!ok || a.kind != ActChannelAsk || !bytes.Equal(a.payload, s.want)):
 					t.Fatalf("%v: ask %v % x, want % x", s.at, ok, a.payload, s.want)
 				case s.asked != 0 && b.world.Channel.asked != s.asked:
 					t.Fatalf("%v: asked %#x, want %#x", s.at, b.world.Channel.asked, s.asked)

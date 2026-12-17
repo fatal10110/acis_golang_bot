@@ -40,7 +40,7 @@ func siegeBrain(t *testing.T, siege bool, self Point) *Brain {
 	z := &b.cfg.Travel.zones
 	z.Sieges = []datapack.Zone{hall, castle}
 	z.Arenas = []datapack.Zone{box(-24000, 1000, -20000, 3000)}
-	b.world.Self.move = stopAt(self)
+	b.world.Self.move = StopAt(self)
 	b.spot.held = false
 	b.reactAt = time.Time{}
 	return b
@@ -66,7 +66,7 @@ func siegeFoeAt(t *testing.T, b *Brain, name string, p Point, rel RelationChange
 // they are the arena's, inside a siege polygon 283 blocks it until 284
 // there or siegeLength, elsewhere they are ignored.
 func TestPvPSiegeZoneNotice(t *testing.T) {
-	entered, left := SystemMessage{ID: msgEnteredCombatZone}, SystemMessage{ID: msgLeftCombatZone}
+	entered, left := SystemMessage{ID: MsgEnteredCombatZone}, SystemMessage{ID: MsgLeftCombatZone}
 	inside := Point{X: 3000, Y: 2000}
 	t.Run("283 inside an arena polygon is the arena's", func(t *testing.T) {
 		b := siegeBrain(t, false, Point{X: -22000, Y: 2000})
@@ -133,7 +133,7 @@ func TestPvPSiegeZoneNotice(t *testing.T) {
 // taking part"): 283 inside a castle polygon walks it out by the nearest
 // exit, no target picked, an attacker fought back; a spot inside waits.
 func TestPvPSiegeLeave(t *testing.T) {
-	entered := SystemMessage{ID: msgEnteredCombatZone}
+	entered := SystemMessage{ID: MsgEnteredCombatZone}
 	for _, tc := range []struct {
 		name  string
 		setup func(*Brain)
@@ -164,7 +164,7 @@ func TestPvPSiegeLeave(t *testing.T) {
 			siegeFoeAt(t, b, foeName, Point{X: 4400, Y: 2300}, siegeEnemy)
 			b.handleOne(t, entered, t0)
 			rule, a := b.decide(at(time.Second))
-			if rule != "siege leave" || a.kind != actMove {
+			if rule != "siege leave" || a.kind != ActMove {
 				t.Fatalf("rule %q action %v, want siege leave's move", rule, a.kind)
 			}
 			if got := moveTarget(a.payload); got.X != 5000+siegeMargin || got.Y != 2000 {
@@ -241,12 +241,12 @@ func TestPvPSiegeLeave(t *testing.T) {
 		b := newSpotBrain(t, 3, testSpot("in", 400, 0, 1, 3, 9), testSpot("out", 0, 2000, 1, 3, 9))
 		b.cfg.Travel = pvpTravel(false)
 		b.cfg.Travel.zones.Sieges = []datapack.Zone{box(200, -300, 600, 300)}
-		if rule, a := b.decide(at(time.Second)); rule != "spot" || a.kind != actMove || b.spot.idx != 0 {
+		if rule, a := b.decide(at(time.Second)); rule != "spot" || a.kind != ActMove || b.spot.idx != 0 {
 			t.Fatalf("first decide = %q %d spot %d, want the walk to spot 0", rule, a.kind, b.spot.idx)
 		}
 		b.pvp.siege.fields = map[int]time.Time{1: t0.Add(siegeLength)} // a 283 there
 		rule, a := b.decide(at(2 * time.Second))
-		if rule != "spot" || a.kind != actMove || b.spot.idx != 1 || b.cfg.Spots.Held(0) != 0 {
+		if rule != "spot" || a.kind != ActMove || b.spot.idx != 1 || b.cfg.Spots.Held(0) != 0 {
 			t.Fatalf("decide = %q %d spot %d, spot 0 held %d, want spot 0 given back and the walk to spot 1", rule, a.kind, b.spot.idx, b.cfg.Spots.Held(0))
 		}
 	})
@@ -255,11 +255,11 @@ func TestPvPSiegeLeave(t *testing.T) {
 		b := siegeBrain(t, true, Point{X: 3000, Y: 2000})
 		b.handleOne(t, entered, t0)
 		siegeSide(b, botwire.UserRelationSiegeDefender, t0)
-		if rule, a := b.decide(at(time.Second)); rule != "siege" || a.kind != actSiegeList {
+		if rule, a := b.decide(at(time.Second)); rule != "siege" || a.kind != ActSiegeList {
 			t.Fatalf("rule %q action %v, want the defender list asked, no leave", rule, a.kind)
 		}
 		b.handleOne(t, SiegeDefenderList{CastleID: siegeCastle, Clans: []botwire.SiegeClan{{ClanID: siegeClan, Side: botwire.SiegeDefenderOwner}}}, at(time.Second))
-		if rule, a := b.decide(at(2 * time.Second)); rule != "siege" || a.kind != actHold {
+		if rule, a := b.decide(at(2 * time.Second)); rule != "siege" || a.kind != ActHold {
 			t.Fatalf("rule %q action %v, want the siege's hold inside", rule, a.kind)
 		}
 	})
@@ -291,7 +291,7 @@ func listSends(t *testing.T, b *Brain, from time.Time, d time.Duration, answer f
 	t.Helper()
 	for now := from; now.Before(from.Add(d)); now = now.Add(100 * time.Millisecond) {
 		rule, a := b.decide(now)
-		if rule != "siege" || a.kind != actSiegeList {
+		if rule != "siege" || a.kind != ActSiegeList {
 			continue
 		}
 		sent, err := b.send(a, now)
@@ -314,7 +314,7 @@ func listSends(t *testing.T, b *Brain, from time.Time, d time.Duration, answer f
 // part"): its side's list asked per castle paced by bypassGap, the walk in
 // after the start, its targets, the fifth death and the siege's end.
 func TestPvPSiegeFight(t *testing.T) {
-	entered := SystemMessage{ID: msgEnteredCombatZone}
+	entered := SystemMessage{ID: MsgEnteredCombatZone}
 	t.Run("the lists: its side's, paced, until its clan shows", func(t *testing.T) {
 		b := siegeBrain(t, true, Point{})
 		siegeSide(b, botwire.UserRelationSiegeAttacker, t0)
@@ -406,15 +406,15 @@ func TestPvPSiegeFight(t *testing.T) {
 	t.Run("walks in after the start", func(t *testing.T) {
 		b := taking(t, Point{X: 500, Y: 2000})
 		rule, a := b.decide(at(time.Second))
-		if rule != "siege" || a.kind != actMove {
+		if rule != "siege" || a.kind != ActMove {
 			t.Fatalf("rule %q action %v, want the siege's walk in", rule, a.kind)
 		}
 		if got := moveTarget(a.payload); got.X != 1000+siegeDepth || got.Y != 2000 {
 			t.Fatalf("walks to %v, want (%d, 2000)", got, 1000+siegeDepth)
 		}
-		b.world.Self.move = stopAt(Point{X: 1000 + siegeDepth, Y: 2000})
+		b.world.Self.move = StopAt(Point{X: 1000 + siegeDepth, Y: 2000})
 		b.handleOne(t, entered, at(2*time.Second))
-		if rule, a := b.decide(at(3 * time.Second)); rule != "siege" || a.kind != actHold {
+		if rule, a := b.decide(at(3 * time.Second)); rule != "siege" || a.kind != ActHold {
 			t.Fatalf("rule %q action %v inside, want the siege's hold", rule, a.kind)
 		}
 	})
@@ -464,7 +464,7 @@ func TestPvPSiegeFight(t *testing.T) {
 		b.handleOne(t, entered, t0)
 		siegeFoeAt(t, b, foeName, Point{X: 3000, Y: 2300}, siegeEnemy)
 		rule, a := b.decide(at(time.Second))
-		if rule != "siege fight" || a.object != pcID || a.kind != actSelect {
+		if rule != "siege fight" || a.object != pcID || a.kind != ActSelect {
 			t.Fatalf("rule %q action %v on %d, want the siege fight's selection of %d", rule, a.kind, a.object, pcID)
 		}
 		if k := b.pvp.opponents[pcID].Kind; k != FightSiege || k.String() != "siege" {

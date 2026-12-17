@@ -87,8 +87,8 @@ func TestBrainAppearingPaced(t *testing.T) {
 		t.Fatalf("refused Appearing: sent % x, %d decisions; want none", opcodes(out), turns)
 	}
 	retry := b.due()
-	if retry.Sub(react) != time.Second/frameRate {
-		t.Fatalf("retry due %v after the refusal, want %v", retry.Sub(react), time.Second/frameRate)
+	if retry.Sub(react) != time.Second/FrameRate {
+		t.Fatalf("retry due %v after the refusal, want %v", retry.Sub(react), time.Second/FrameRate)
 	}
 	if err := b.wake(retry); err != nil {
 		t.Fatal(err)
@@ -172,10 +172,10 @@ func TestDeathPolicy(t *testing.T) {
 	tests := []struct {
 		name   string
 		points RestartPoints
-		want   actionKind
+		want   ActionKind
 	}{
-		{"village offered", RestartPoints{Village: true, Fixed: true}, actRestart},
-		{"no village", RestartPoints{ClanHall: true}, actHold},
+		{"village offered", RestartPoints{Village: true, Fixed: true}, ActRestart},
+		{"no village", RestartPoints{ClanHall: true}, ActHold},
 	}
 	for _, tt := range tests {
 		b, _ := newTestBrain(t, DefaultPersona())

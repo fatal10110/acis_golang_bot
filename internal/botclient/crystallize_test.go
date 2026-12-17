@@ -175,13 +175,13 @@ func TestBrainCrystallizePlan(t *testing.T) {
 func TestBrainCrystallize(t *testing.T) {
 	b := crystallizingBrain(t)
 	rule, a := b.decide(t0)
-	if rule != "craft" || a.kind != actCrystallize || !bytes.Equal(a.payload, botwire.EncodeRequestCrystallizeItem(gotWeapon.ObjectID, 1)) {
+	if rule != "craft" || a.kind != ActCrystallize || !bytes.Equal(a.payload, botwire.EncodeRequestCrystallizeItem(gotWeapon.ObjectID, 1)) {
 		t.Fatalf("decide = %q %d % x, want the first withdrawn weapon crystallized", rule, a.kind, a.payload)
 	}
 	if ok, err := b.send(a, t0); err != nil || !ok {
 		t.Fatalf("send = %v, %v", ok, err)
 	}
-	if rule, a := b.decide(t0.Add(time.Second)); rule != "craft" || a.kind != actHold {
+	if rule, a := b.decide(t0.Add(time.Second)); rule != "craft" || a.kind != ActHold {
 		t.Fatalf("waiting for the answer: %q %d, want a hold", rule, a.kind)
 	}
 	crystals := Item{ObjectID: 600, TemplateID: crystalD, Count: 1170}
@@ -191,12 +191,12 @@ func TestBrainCrystallize(t *testing.T) {
 	}, t0.Add(100*time.Millisecond)); err != nil {
 		t.Fatal(err)
 	}
-	if rule, a := b.decide(t0.Add(craftGap - time.Millisecond)); rule != "craft" || a.kind != actHold {
+	if rule, a := b.decide(t0.Add(CraftGap - time.Millisecond)); rule != "craft" || a.kind != ActHold {
 		t.Fatalf("inside craftGap: %q %d, want a hold", rule, a.kind)
 	}
-	next := t0.Add(craftGap + craftJitter)
+	next := t0.Add(CraftGap + craftJitter)
 	rule, a = b.decide(next)
-	if a.kind != actCrystallize || a.object != gotOther.ObjectID {
+	if a.kind != ActCrystallize || a.object != gotOther.ObjectID {
 		t.Fatalf("decide = %q %d %d, want the second withdrawn weapon", rule, a.kind, a.object)
 	}
 	if ok, err := b.send(a, next); err != nil || !ok {
@@ -209,7 +209,7 @@ func TestBrainCrystallize(t *testing.T) {
 	}, next.Add(100*time.Millisecond)); err != nil {
 		t.Fatal(err)
 	}
-	b.decide(next.Add(craftGap + craftJitter))
+	b.decide(next.Add(CraftGap + craftJitter))
 	c := &b.craft
 	if c.phase != craftDeposit || !reflect.DeepEqual(c.req.Deposit, []WarehouseRow{{TemplateID: crystalD, Count: 2340}}) {
 		t.Fatalf("phase %d deposit %+v, want the crystals deposited, the spare kept", c.phase, c.req.Deposit)
@@ -237,7 +237,7 @@ func TestBrainCrystallizeAnswers(t *testing.T) {
 		b := crystallizingBrain(t)
 		b.persona.Crafter.TimeoutStreak = 2
 		sendCz(t, b, t0, gotWeapon.ObjectID)
-		if rule, a := b.decide(t0.Add(crystallizeTimeout - time.Millisecond)); rule != "craft" || a.kind != actHold {
+		if rule, a := b.decide(t0.Add(crystallizeTimeout - time.Millisecond)); rule != "craft" || a.kind != ActHold {
 			t.Fatalf("before the timeout: %q %d, want a hold", rule, a.kind)
 		}
 		later := t0.Add(crystallizeTimeout)
@@ -257,7 +257,7 @@ var bothWhole = []WarehouseRow{{TemplateID: czWeapon, Count: 1, Object: gotWeapo
 func sendCz(t *testing.T, b *Brain, now time.Time, object int32) {
 	t.Helper()
 	rule, a := b.decide(now)
-	if rule != "craft" || a.kind != actCrystallize || a.object != object {
+	if rule != "craft" || a.kind != ActCrystallize || a.object != object {
 		t.Fatalf("decide at %v = %q %d %d, want a crystallize of %d", now.Sub(t0), rule, a.kind, a.object, object)
 	}
 	if ok, err := b.send(a, now); err != nil || !ok {
@@ -289,7 +289,7 @@ func TestBrainCrafterDepositsOrderedShots(t *testing.T) {
 
 func TestCrystallizeAction(t *testing.T) {
 	a := crystallizeAction(500)
-	if a.kind != actCrystallize || a.object != 500 || a.gate() != gateCraft {
+	if a.kind != ActCrystallize || a.object != 500 || a.gate() != gateCraft {
 		t.Fatalf("crystallizeAction = %+v, want a crystallize of 500 through the craft gate", a)
 	}
 }

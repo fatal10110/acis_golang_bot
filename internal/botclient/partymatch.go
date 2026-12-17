@@ -142,7 +142,7 @@ type RoomInvite struct {
 // now: the server keeps it as long as a party invitation
 // (request.RequestTimeout).
 func (p RoomInvite) Pending(now time.Time) bool {
-	return p.Open && now.Sub(p.At) < partyInviteTimeout
+	return p.Open && now.Sub(p.At) < PartyInviteTimeout
 }
 
 // roomAsk is a room join the bot sent.
@@ -154,7 +154,7 @@ type roomAsk struct {
 
 // roomListAction asks for the rooms near the bot that its level fits.
 func roomListAction() Action {
-	return Action{kind: actRoomList, payload: botwire.EncodeRequestListPartyWaiting(1, roomsNearMe, roomsLevelsMine)}
+	return Action{kind: ActRoomList, payload: botwire.EncodeRequestListPartyWaiting(1, roomsNearMe, roomsLevelsMine)}
 }
 
 // ruleRooms runs a partyless support bot's room volunteering
@@ -192,14 +192,14 @@ func (b *Brain) ruleRooms(now time.Time) (Action, bool) {
 	// leader does not lead (it took another invitation): the server takes
 	// it out only when it leaves the party (partymatch LeaveWithParty).
 	if v.inRoom != 0 && (!inParty || v.roomLeader != "" && b.ledByOther(v.roomLeader)) {
-		return Action{kind: actRoomWithdraw, payload: botwire.EncodeRequestWithdrawPartyRoom(v.inRoom)}, true
+		return Action{kind: ActRoomWithdraw, payload: botwire.EncodeRequestWithdrawPartyRoom(v.inRoom)}, true
 	}
 	if !v.listedAt.IsZero() && (v.got || now.Sub(v.listedAt) >= roomListAnswer) {
 		if !b.mayVolunteer(now) {
 			v.pick = PartyRoom{}
 		} else if r, ok := b.pickRoom(now); ok {
 			v.pick = r
-			return Action{kind: actRoomJoin, payload: botwire.EncodeRequestJoinPartyRoom(r.ID, roomsNearMe, roomsLevelsMine)}, true
+			return Action{kind: ActRoomJoin, payload: botwire.EncodeRequestJoinPartyRoom(r.ID, roomsNearMe, roomsLevelsMine)}, true
 		}
 		v.pick, v.listedAt, v.list, v.got = PartyRoom{}, time.Time{}, nil, false
 		b.releaseRoomJoin()
@@ -208,7 +208,7 @@ func (b *Brain) ruleRooms(now time.Time) (Action, bool) {
 		return Action{}, false
 	}
 	if v.waiting {
-		return Action{kind: actRoomExit, payload: botwire.EncodeRequestExitPartyMatchingWaitingRoom()}, true
+		return Action{kind: ActRoomExit, payload: botwire.EncodeRequestExitPartyMatchingWaitingRoom()}, true
 	}
 	if !b.mayVolunteer(now) {
 		return Action{}, false
@@ -360,7 +360,7 @@ func (b *Brain) answerRoomInvite(now time.Time) (Action, bool) {
 		}
 		return roomAnswerAction(false), true
 	case b.cfg.PartyClaims.listTurn(now):
-		return Action{kind: actRoomRelist, payload: roomListAction().payload}, true
+		return Action{kind: ActRoomRelist, payload: roomListAction().payload}, true
 	}
 	return Action{}, false
 }
@@ -381,7 +381,7 @@ func (b *Brain) mayAnswerRoom(requester string, now time.Time) bool {
 
 // roomAnswerAction answers the open room invitation.
 func roomAnswerAction(accept bool) Action {
-	return Action{kind: actRoomAnswer, payload: botwire.EncodeAnswerJoinPartyRoom(accept), yes: accept}
+	return Action{kind: ActRoomAnswer, payload: botwire.EncodeAnswerJoinPartyRoom(accept), yes: accept}
 }
 
 // roomGiveUp ends the room join in flight with no party from it: its
@@ -447,21 +447,21 @@ func (b *Brain) roomEvent(ev Event, now time.Time) {
 func (b *Brain) roomSent(a Action, now time.Time) {
 	v, pol := &b.rooms, b.persona.Rooms.withDefaults()
 	switch a.kind {
-	case actRoomList:
+	case ActRoomList:
 		v.listedAt, v.list, v.got, v.waiting = now, nil, false, true
 		v.next = b.nextRoomList(now, pol)
-	case actRoomJoin:
+	case ActRoomJoin:
 		v.asked = roomAsk{room: v.pick.ID, leader: v.pick.Leader, at: now}
 		v.pick, v.listedAt, v.list, v.got = PartyRoom{}, time.Time{}, nil, false
-	case actRoomExit:
+	case ActRoomExit:
 		v.waiting = false
-	case actRoomWithdraw:
+	case ActRoomWithdraw:
 		v.inRoom, v.roomLeader = 0, ""
-	case actRoomRelist:
+	case ActRoomRelist:
 		// The list's answer is no rooms window the rule picks from: the
 		// invitation names its room.
 		v.waiting = true
-	case actRoomAnswer:
+	case ActRoomAnswer:
 		// The server takes the invitation with the answer.
 		if a.yes {
 			v.asked = roomAsk{leader: b.world.Prompts.Room.Requester, at: now}

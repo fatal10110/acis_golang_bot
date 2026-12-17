@@ -18,7 +18,7 @@ const (
 var warMark = RelationChanged{ObjectID: pcID, Relation: botwire.RelationMutualWar | botwire.RelationOneSidedWar}
 
 // warEnded is SystemMessage 1567 naming the enemy clan.
-var warEnded = SystemMessage{ID: msgWarAgainstS1Stopped, Text: [2]string{"Enemies"}}
+var warEnded = SystemMessage{ID: MsgWarAgainstS1Stopped, Text: [2]string{"Enemies"}}
 
 // warFoe is pcID's CharInfo at p in clan, clean, standing.
 func warFoe(name string, clan int32, p Point) CharInfo {
@@ -32,7 +32,7 @@ func warSetup(t *testing.T, b *Brain, name string, p Point) {
 	b.persona.PvP.FightWar = true
 	b.world.Clan.ID = warOwnClan
 	b.handleOne(t, warFoe(name, warEnemyClan, p), t0)
-	b.world.object(pcID).move = stopAt(p)
+	b.world.object(pcID).move = StopAt(p)
 	clear(b.world.Attackers)
 	b.reactAt = time.Time{}
 }
@@ -60,9 +60,9 @@ func TestPvPWarTarget(t *testing.T) {
 		{name: "a marked bot that hit", foe: markedName, evs: []Event{warMark, hitSelf(pcID, 5)}, fight: true},
 		{name: "a newer RelationChanged without the bit", evs: []Event{warMark, RelationChanged{ObjectID: pcID}}},
 		{name: "1567", evs: []Event{warMark, warEnded}},
-		{name: "1566", evs: []Event{warMark, SystemMessage{ID: msgClanS1DecidedToStopWar, Text: [2]string{"Enemies"}}}},
+		{name: "1566", evs: []Event{warMark, SystemMessage{ID: MsgClanS1DecidedToStopWar, Text: [2]string{"Enemies"}}}},
 		{name: "1567, then a new RelationChanged", evs: []Event{warMark, warEnded, warMark}, fight: true},
-		{name: "another system message keeps the mark", evs: []Event{warMark, SystemMessage{ID: msgYouDidS1Dmg, Number: 10}}, fight: true},
+		{name: "another system message keeps the mark", evs: []Event{warMark, SystemMessage{ID: MsgYouDidS1Dmg, Number: 10}}, fight: true},
 		{name: "the bot's clan id changes in UserInfo", evs: []Event{warMark, UserInfo{ObjectID: selfID, Name: "bot", ClanID: 8}}},
 		{name: "the bot leaves its clan in UserInfo", evs: []Event{warMark, UserInfo{ObjectID: selfID, Name: "bot"}}},
 		{name: "the bot's clan member list cleared", evs: []Event{warMark, PledgeShowMemberListDeleteAll{}}},
@@ -96,12 +96,12 @@ func TestPvPWarTarget(t *testing.T) {
 		warSetup(t, b, foeName, foeAt)
 		b.handleOne(t, warMark, t0)
 		rule, a := b.decide(at(time.Second))
-		if rule != "hunt" || a.kind != actSelect || a.object != pcID {
+		if rule != "hunt" || a.kind != ActSelect || a.object != pcID {
 			t.Fatalf("rule %q action %v on %d, want hunting's selection of %d", rule, a.kind, a.object, pcID)
 		}
 		b.world.Target = pcID
 		rule, a = b.decide(at(2 * time.Second))
-		if rule != "hunt" || a.kind != actAttack || a.object != pcID {
+		if rule != "hunt" || a.kind != ActAttack || a.object != pcID {
 			t.Fatalf("rule %q action %v on %d, want hunting's AttackRequest on %d", rule, a.kind, a.object, pcID)
 		}
 		if k := b.pvp.opponents[pcID].Kind; k != FightWar || k.String() != "war" {
@@ -140,7 +140,7 @@ func TestPvPWarTarget(t *testing.T) {
 		b.world.Self.InCombat, b.world.Target = true, pcID
 		b.reactAt = time.Time{}
 		_, a := b.decide(at(time.Second))
-		if a.kind != actCast || a.skill != skillStunAttack || string(a.payload) != string(botwire.EncodeRequestMagicSkillUse(skillStunAttack, true)) {
+		if a.kind != ActCast || a.skill != skillStunAttack || string(a.payload) != string(botwire.EncodeRequestMagicSkillUse(skillStunAttack, true)) {
 			t.Fatalf("decision %v skill %d, want the ctrl-held Stun Attack", a.kind, a.skill)
 		}
 	})
@@ -165,7 +165,7 @@ func TestPvPWarTarget(t *testing.T) {
 // the flag guard, which holds no damage while the mark stands.
 func TestPvPWarGuard(t *testing.T) {
 	ws := Step{Skill: skillWindStrike}
-	frame := time.Second / frameRate
+	frame := time.Second / FrameRate
 	warGuard := func(t *testing.T, steps ...Step) *Brain {
 		b := guardBrain(t, false, 0, 0, steps...)
 		warSetup(t, b, foeName, Point{Y: 300})
@@ -196,19 +196,19 @@ func TestPvPWarGuard(t *testing.T) {
 		t.Run(tc.name+" mid-cast: Esc, then a move", func(t *testing.T) {
 			b := warGuard(t, ws)
 			play(t, b, []beat{
-				{at: 0, kind: actCast, skill: skillWindStrike},
+				{at: 0, kind: ActCast, skill: skillWindStrike},
 				{at: 100 * time.Millisecond, ev: selfCast(skillWindStrike, 4*time.Second), noDecide: true},
-				{at: time.Second, ev: tc.clear, kind: actTargetCancel, rule: "guard", wake: time.Second + frame},
-				{at: time.Second + 50*time.Millisecond, kind: actHold, rule: "guard"},
-				{at: time.Second + 100*time.Millisecond, ev: MagicSkillCanceled{CasterID: selfID}, kind: actMove, rule: "guard", wake: time.Second + 100*time.Millisecond + frame},
+				{at: time.Second, ev: tc.clear, kind: ActTargetCancel, rule: "guard", wake: time.Second + frame},
+				{at: time.Second + 50*time.Millisecond, kind: ActHold, rule: "guard"},
+				{at: time.Second + 100*time.Millisecond, ev: MagicSkillCanceled{CasterID: selfID}, kind: ActMove, rule: "guard", wake: time.Second + 100*time.Millisecond + frame},
 			})
 			stopped(t, b, at(2*time.Second))
 		})
 		t.Run(tc.name+" mid-swing: a move", func(t *testing.T) {
 			b := warGuard(t)
 			play(t, b, []beat{
-				{at: 0, kind: actAttack},
-				{at: time.Second, ev: tc.clear, kind: actMove, rule: "guard", wake: time.Second + frame},
+				{at: 0, kind: ActAttack},
+				{at: time.Second, ev: tc.clear, kind: ActMove, rule: "guard", wake: time.Second + frame},
 			})
 			stopped(t, b, at(2*time.Second))
 		})
@@ -216,7 +216,7 @@ func TestPvPWarGuard(t *testing.T) {
 	t.Run("the first cast is ctrl-held", func(t *testing.T) {
 		b := warGuard(t, ws)
 		_, a := b.decide(t0)
-		if a.kind != actCast || string(a.payload) != string(botwire.EncodeRequestMagicSkillUse(skillWindStrike, true)) {
+		if a.kind != ActCast || string(a.payload) != string(botwire.EncodeRequestMagicSkillUse(skillWindStrike, true)) {
 			t.Fatalf("decision %v, want the ctrl-held Wind Strike", a.kind)
 		}
 	})

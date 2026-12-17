@@ -39,7 +39,7 @@ func TestWalkerHoldsThroughForeignRoute(t *testing.T) {
 			for i, leg := range tt.legs {
 				if i > 0 {
 					now = b.world.Self.arrival().Add(positionTick)
-					if a, _ := walkStep(t, b, dest, now); a.kind != actHold {
+					if a, _ := walkStep(t, b, dest, now); a.kind != ActHold {
 						t.Fatalf("leg %d at its end plus a tick: %v, want a hold", i, a.kind)
 					}
 					now = now.Add(legGap)
@@ -53,7 +53,7 @@ func TestWalkerHoldsThroughForeignRoute(t *testing.T) {
 			due := now
 			if tt.held {
 				due = b.world.Self.arrival().Add(positionTick + b.world.Self.lag())
-				if a, _ := walkStep(t, b, dest, due.Add(-time.Millisecond)); a.kind != actHold {
+				if a, _ := walkStep(t, b, dest, due.Add(-time.Millisecond)); a.kind != ActHold {
 					t.Fatalf("before the hold's end: %v, want a hold", a.kind)
 				}
 			}
@@ -61,7 +61,7 @@ func TestWalkerHoldsThroughForeignRoute(t *testing.T) {
 				t.Fatalf("sent %d packets before the hold's end, want none", len(out.frames))
 			}
 			a, st := walkStep(t, b, dest, due)
-			if a.kind != actMove {
+			if a.kind != ActMove {
 				t.Fatalf("at the hold's end: status %v kind %v (%s), want a segment", st, a.kind, b.walk.reason)
 			}
 			last := tt.legs[len(tt.legs)-1]

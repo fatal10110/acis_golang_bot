@@ -36,7 +36,7 @@ func (ix *ledgerIndex) sourced(id int32) bool {
 // tier. Only the sourced ones (ledgerIndex.sourced) are published, each at
 // its reference price, bounded so its units take at most the adena past
 // its tier's floor.
-func (b *Brain) sourcePieces() []wantPiece {
+func (b *Brain) sourcePieces() []WantPiece {
 	r, m := b.cfg.Market, b.cfg.Travel
 	if r == nil || m == nil {
 		return nil
@@ -62,9 +62,9 @@ func (b *Brain) sourcePieces() []wantPiece {
 			put(exchangeCrystals[i], n, tierGear)
 		}
 	}
-	var out []wantPiece
+	var out []WantPiece
 	for _, id := range slices.Sorted(maps.Keys(units)) {
-		out = append(out, wantPiece{item: id, units: int32(min(units[id], int64(1<<31-1))), price: price[id]})
+		out = append(out, WantPiece{item: id, units: int32(min(units[id], int64(1<<31-1))), price: price[id]})
 	}
 	return out
 }
@@ -99,7 +99,7 @@ func (b *Brain) enchantNeeds() map[int32]int64 {
 	}
 	out := make(map[int32]int64)
 	for k, n := range need {
-		if id := normalScrolls[k]; id != 0 && n > 0 {
+		if id := NormalScrolls[k]; id != 0 && n > 0 {
 			out[id] = n
 		}
 	}
@@ -108,7 +108,7 @@ func (b *Brain) enchantNeeds() map[int32]int64 {
 
 // setSources sets customer's ledger source pieces, none removing them
 // (DH8). Only the ledger reads them (ledgerInput): no version moves.
-func (r *StoreRegistry) setSources(customer int32, pieces []wantPiece) {
+func (r *StoreRegistry) setSources(customer int32, pieces []WantPiece) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	putPieces(r.board.sources, customer, pieces)

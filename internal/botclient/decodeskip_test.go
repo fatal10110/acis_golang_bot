@@ -31,15 +31,15 @@ func TestReadEventsSkipsMalformedFrame(t *testing.T) {
 	tests := []struct {
 		name    string
 		frame   []byte
-		want    decodeSkipped
+		want    DecodeSkipped
 		wantErr error
 		then    Event // queued after the skip; nil: the next frame's event
 	}{
-		{"short frame", packet(opcode.GameServerStopMove, seed), decodeSkipped{key: opcodeKey{op: opcode.GameServerStopMove}, length: 5}, wire.ErrShortPacket, nil},
-		{"trailing bytes", append(stopMove(5, at, 9), 0), decodeSkipped{key: opcodeKey{op: opcode.GameServerStopMove}, length: 22}, nil, nil},
-		{"extended", packet(opcode.GameServerExtended, opcode.GameServerExAutoSoulShot, seed), decodeSkipped{key: opcodeKey{op: opcode.GameServerExtended, sub: opcode.GameServerExAutoSoulShot}, length: 7}, wire.ErrShortPacket, nil},
-		{"ServerClose", append(packet(opcode.GameServerServerClose), 0), decodeSkipped{key: opcodeKey{op: opcode.GameServerServerClose}, length: 2}, botwire.ErrTrailingBytes, ServerClose{}},
-		{"LeaveWorld", append(packet(opcode.GameServerLeaveWorld), 0), decodeSkipped{key: opcodeKey{op: opcode.GameServerLeaveWorld}, length: 2}, botwire.ErrTrailingBytes, LeaveWorld{}},
+		{"short frame", packet(opcode.GameServerStopMove, seed), DecodeSkipped{key: opcodeKey{op: opcode.GameServerStopMove}, length: 5}, wire.ErrShortPacket, nil},
+		{"trailing bytes", append(stopMove(5, at, 9), 0), DecodeSkipped{key: opcodeKey{op: opcode.GameServerStopMove}, length: 22}, nil, nil},
+		{"extended", packet(opcode.GameServerExtended, opcode.GameServerExAutoSoulShot, seed), DecodeSkipped{key: opcodeKey{op: opcode.GameServerExtended, sub: opcode.GameServerExAutoSoulShot}, length: 7}, wire.ErrShortPacket, nil},
+		{"ServerClose", append(packet(opcode.GameServerServerClose), 0), DecodeSkipped{key: opcodeKey{op: opcode.GameServerServerClose}, length: 2}, botwire.ErrTrailingBytes, ServerClose{}},
+		{"LeaveWorld", append(packet(opcode.GameServerLeaveWorld), 0), DecodeSkipped{key: opcodeKey{op: opcode.GameServerLeaveWorld}, length: 2}, botwire.ErrTrailingBytes, LeaveWorld{}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -57,7 +57,7 @@ func TestReadEventsSkipsMalformedFrame(t *testing.T) {
 			if len(got) != len(want) {
 				t.Fatalf("events = %#v, want %#v", got, want)
 			}
-			skip, ok := got[0].(decodeSkipped)
+			skip, ok := got[0].(DecodeSkipped)
 			if !ok || skip.key != tt.want.key || skip.length != tt.want.length || skip.err == nil || tt.wantErr != nil && !errors.Is(skip.err, tt.wantErr) {
 				t.Fatalf("first event = %#v, want %#v with %v", got[0], tt.want, tt.wantErr)
 			}
@@ -189,8 +189,8 @@ func TestSessionDecodeSkips(t *testing.T) {
 	reg := botmetrics.NewRegistry()
 	bad := packet(opcode.GameServerStopMove, seed)
 	n := &fakeNet{games: []gameScript{{events: []Event{
-		decodeSkipped{key: opcodeKey{op: opcode.GameServerStopMove}, length: len(bad), err: wire.ErrShortPacket},
-		decodeSkipped{key: opcodeKey{op: opcode.GameServerStopMove}, length: len(bad), err: wire.ErrShortPacket},
+		DecodeSkipped{key: opcodeKey{op: opcode.GameServerStopMove}, length: len(bad), err: wire.ErrShortPacket},
+		DecodeSkipped{key: opcodeKey{op: opcode.GameServerStopMove}, length: len(bad), err: wire.ErrShortPacket},
 		ServerClose{},
 	}}}}
 	for range 300 {

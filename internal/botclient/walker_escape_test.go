@@ -20,12 +20,12 @@ func TestWalkerEscapeRetry(t *testing.T) {
 		at      time.Duration
 		events  []Event
 		castEnd time.Duration // > 0: the recall cast ends then
-		kind    actionKind
+		kind    ActionKind
 		status  walkStatus
 	}
-	ask := func(at time.Duration) step { return step{at: at, kind: actUserCommand, status: walkWalking} }
-	hold := func(at time.Duration) step { return step{at: at, kind: actHold, status: walkWalking} }
-	isolated := func(at time.Duration) step { return step{at: at, kind: actHold, status: walkUnreachable} }
+	ask := func(at time.Duration) step { return step{at: at, kind: ActUserCommand, status: walkWalking} }
+	hold := func(at time.Duration) step { return step{at: at, kind: ActHold, status: walkWalking} }
+	isolated := func(at time.Duration) step { return step{at: at, kind: ActHold, status: walkUnreachable} }
 	petition := []Event{SystemMessage{ID: msgNoUnstuckPetition}}
 	teleport := []Event{TeleportToLocation{ObjectID: selfID, Pos: from}}
 	cut := 2 * time.Second
@@ -36,8 +36,8 @@ func TestWalkerEscapeRetry(t *testing.T) {
 		{"no cast asks again", []step{ask(0), hold(time.Second), hold(escapeRetry - time.Second), ask(escapeRetry)}},
 		{"cast cut short asks again after its end", []step{
 			ask(0),
-			{at: time.Second, castEnd: 5 * time.Minute, kind: actHold, status: walkWalking},
-			{at: cut, castEnd: cut, kind: actHold, status: walkWalking},
+			{at: time.Second, castEnd: 5 * time.Minute, kind: ActHold, status: walkWalking},
+			{at: cut, castEnd: cut, kind: ActHold, status: walkWalking},
 			hold(cut + escapeRetry - time.Second),
 			ask(cut + escapeRetry),
 		}},
@@ -49,17 +49,17 @@ func TestWalkerEscapeRetry(t *testing.T) {
 		}},
 		{"recall landing on isolated ground opens the breaker", []step{
 			ask(0),
-			{at: time.Second, castEnd: 5 * time.Minute, kind: actHold, status: walkWalking},
-			{at: 5 * time.Minute, events: teleport, kind: actHold, status: walkUnreachable},
+			{at: time.Second, castEnd: 5 * time.Minute, kind: ActHold, status: walkWalking},
+			{at: 5 * time.Minute, events: teleport, kind: ActHold, status: walkUnreachable},
 			isolated(5*time.Minute + walkRetry),
 			isolated(5*time.Minute + escapeEvery - walkRetry/2),
 			ask(5*time.Minute + escapeEvery + walkRetry/2),
 		}},
 		{"petition refusal gives up until a teleport", []step{
 			ask(0),
-			{at: time.Second, events: petition, kind: actHold, status: walkUnreachable},
+			{at: time.Second, events: petition, kind: ActHold, status: walkUnreachable},
 			isolated(escapeEvery + walkRetry),
-			{at: escapeEvery + walkRetry + time.Second, events: teleport, kind: actUserCommand, status: walkWalking},
+			{at: escapeEvery + walkRetry + time.Second, events: teleport, kind: ActUserCommand, status: walkWalking},
 		}},
 	}
 	for _, tt := range tests {

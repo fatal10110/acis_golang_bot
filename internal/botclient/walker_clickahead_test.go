@@ -22,7 +22,7 @@ var aheadStart, aheadDest = Point{X: 16, Y: 200}, Point{X: 1000, Y: 300}
 func followStep(t *testing.T, b *Brain, dest Point, now time.Time) (Action, walkStatus) {
 	t.Helper()
 	a, st := b.goTo(dest, 0, walkFollow, now)
-	if a.kind != actHold {
+	if a.kind != ActHold {
 		if ok, err := b.send(a, now); !ok || err != nil {
 			t.Fatalf("send %v at %v: sent %v, %v", a.kind, now.Sub(t0), ok, err)
 		}
@@ -38,7 +38,7 @@ func aheadWalk(t *testing.T) (b *Brain, reg *botmetrics.Registry, first segment,
 	t.Helper()
 	b, _, reg = newNavBrain(t, testNav(t), Persona{}, aheadStart)
 	a, st := followStep(t, b, aheadDest, t0)
-	if st != walkWalking || a.kind != actMove {
+	if st != walkWalking || a.kind != ActMove {
 		t.Fatalf("first decision: status %v kind %v (%s), want a move", st, a.kind, b.walk.reason)
 	}
 	if len(b.walk.route) < 2 {
@@ -54,7 +54,7 @@ func aheadWalk(t *testing.T) (b *Brain, reg *botmetrics.Registry, first segment,
 func aheadSent(t *testing.T) (b *Brain, reg *botmetrics.Registry, prev segment, at time.Time) {
 	t.Helper()
 	b, reg, prev, at = aheadWalk(t)
-	if a, _ := followStep(t, b, aheadDest, at); a.kind != actMove {
+	if a, _ := followStep(t, b, aheadDest, at); a.kind != ActMove {
 		t.Fatalf("click-ahead at %v: %v, want a move", at.Sub(t0), a.kind)
 	}
 	return b, reg, prev, at
@@ -72,7 +72,7 @@ func TestClickAheadAtCheckedCorner(t *testing.T) {
 	if got := b.decisionAt(); !got.Equal(at) {
 		t.Fatalf("decision at %v, want the click-ahead at %v", got.Sub(t0), at.Sub(t0))
 	}
-	if a, _ := followStep(t, b, aheadDest, at.Add(-time.Millisecond)); a.kind != actHold {
+	if a, _ := followStep(t, b, aheadDest, at.Add(-time.Millisecond)); a.kind != ActHold {
 		t.Fatalf("%v sent before the click-ahead time", a.kind)
 	}
 	if !s.Moving(at) {
@@ -80,7 +80,7 @@ func TestClickAheadAtCheckedCorner(t *testing.T) {
 	}
 	pos := s.Position(at)
 	a, st := followStep(t, b, aheadDest, at)
-	if st != walkWalking || a.kind != actMove {
+	if st != walkWalking || a.kind != ActMove {
 		t.Fatalf("click-ahead: status %v kind %v, want a move", st, a.kind)
 	}
 	if got := moveTarget(a.payload); got != w2 {
@@ -107,7 +107,7 @@ func TestClickAheadAtCheckedCorner(t *testing.T) {
 		if i > 20 {
 			t.Fatal("no arrival after 20 decisions")
 		}
-		if a.kind == actMove {
+		if a.kind == ActMove {
 			answerAt := now.Add(wakeAnswerLag)
 			b.handleOne(t, segAnswer(s.Position(answerAt), moveTarget(a.payload)), answerAt)
 		}
@@ -115,7 +115,7 @@ func TestClickAheadAtCheckedCorner(t *testing.T) {
 		if a, st = followStep(t, b, aheadDest, now); st == walkArrived {
 			break
 		}
-		if a.kind == actMove && w.seg.ahead {
+		if a.kind == ActMove && w.seg.ahead {
 			ahead++
 		}
 	}
@@ -215,7 +215,7 @@ func TestClickAheadRefused(t *testing.T) {
 			if !s.Moving(at) {
 				t.Fatal("the bot must still move at the click-ahead time")
 			}
-			if a, _ := followStep(t, b, aheadDest, at); a.kind != actHold {
+			if a, _ := followStep(t, b, aheadDest, at); a.kind != ActHold {
 				t.Fatalf("%v sent early", a.kind)
 			}
 			if w.seg.noAhead != tt.marked {
@@ -229,7 +229,7 @@ func TestClickAheadRefused(t *testing.T) {
 				t.Fatalf("decision at %v, want the end plus a tick %v", got.Sub(t0), due.Sub(t0))
 			}
 			a, _ := followStep(t, b, aheadDest, due)
-			if a.kind != actMove || moveOrigin(a.payload) != w1 || w.seg.ahead {
+			if a.kind != ActMove || moveOrigin(a.payload) != w1 || w.seg.ahead {
 				t.Errorf("at the end plus a tick: %v from %+v ahead %v, want a standstill segment from %+v", a.kind, moveOrigin(a.payload), w.seg.ahead, w1)
 			}
 		})
@@ -286,13 +286,13 @@ func TestClickAheadUCorners(t *testing.T) {
 		if st == walkArrived {
 			break
 		}
-		if a.kind != actMove || w.seg.ahead {
+		if a.kind != ActMove || w.seg.ahead {
 			t.Fatalf("decision %d: %v ahead %v, want a standstill move", i, a.kind, w.seg.ahead)
 		}
 		b.handleOne(t, segAnswer(moveOrigin(a.payload), moveTarget(a.payload)), now)
 		if len(w.route) >= 2 {
 			at := s.arrival().Add(-s.aheadLead())
-			if a, _ := walkStep(t, b, dest, at); a.kind != actHold {
+			if a, _ := walkStep(t, b, dest, at); a.kind != ActHold {
 				t.Fatalf("segment %d: %v sent ahead at a wall-hugging corner", i, a.kind)
 			}
 			if w.seg.noAhead {

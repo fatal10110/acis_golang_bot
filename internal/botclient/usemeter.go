@@ -210,9 +210,9 @@ func (b *Brain) firstShotRate(w weapon) float64 {
 func attackPeriod(w weapon, spd int) int {
 	millis := formulas.TimeBetweenAttacks(spd)
 	switch w.swing {
-	case swingDual:
+	case SwingDual:
 		_, millis = formulas.SwingTiming(millis, true)
-	case swingBow:
+	case SwingBow:
 		millis += formulas.BowReuse(int(w.reuse.Milliseconds()), spd)
 	}
 	return millis

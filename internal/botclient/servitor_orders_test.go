@@ -175,7 +175,7 @@ func TestServitorLead(t *testing.T) {
 				}
 			}
 			a = b.fight(npcID, at(tt.at))
-			if got := a.kind == actCast && a.skill == skillWindStrike; got != tt.cast {
+			if got := a.kind == ActCast && a.skill == skillWindStrike; got != tt.cast {
 				t.Fatalf("at %v: %v (skill %d), want the opener %v", tt.at, a.kind, a.skill, tt.cast)
 			}
 		})
@@ -231,12 +231,12 @@ func TestServitorGuard(t *testing.T) {
 			now := at(time.Second)
 			a, ok := b.ruleServitor(now)
 			if !tt.want {
-				if ok || a.kind != actHold {
+				if ok || a.kind != ActHold {
 					t.Fatalf("guard %v (%v) % x, want none", ok, a.kind, a.payload)
 				}
 				return
 			}
-			if !ok || a.kind != actSelect || a.object != npcID {
+			if !ok || a.kind != ActSelect || a.object != npcID {
 				t.Fatalf("guard %v (%v on %d), want the monster selected", ok, a.kind, a.object)
 			}
 			sendNow(t, b, a, now)
@@ -245,7 +245,7 @@ func TestServitorGuard(t *testing.T) {
 				t.Fatalf("guard %v (%v) % x, want the attack order", ok, a.kind, a.payload)
 			}
 			sendNow(t, b, a, now)
-			if a, ok = b.ruleServitor(at(2 * time.Second)); ok || a.kind != actHold {
+			if a, ok = b.ruleServitor(at(2 * time.Second)); ok || a.kind != ActHold {
 				t.Fatalf("guard %v (%v) % x while the order awaits its answer, want none", ok, a.kind, a.payload)
 			}
 		})

@@ -63,9 +63,9 @@ func TestPvPArenaColosseum(t *testing.T) {
 			b := newTripBrain(t, Item{ObjectID: 1, TemplateID: adenaID, Count: tt.adena})
 			b.persona.PvP.Arenas = true
 			b.world.Self.ClassID = tt.class
-			b.world.Self.move = stopAt(gateFrom)
-			b.cfg.Travel.gatekeepers = []gatekeeper{
-				{npcID: townGK, at: Point{X: 2000}, dests: []destination{{index: 2, at: Point{X: travelDest}, price: 1000}}},
+			b.world.Self.move = StopAt(gateFrom)
+			b.cfg.Travel.gatekeepers = []Gatekeeper{
+				{npcID: townGK, at: Point{X: 2000}, dests: []Destination{{index: 2, at: Point{X: travelDest}, price: 1000}}},
 			}
 			b.cfg.Travel.zones.Arenas = tt.arenas
 			if tt.arenas == nil {

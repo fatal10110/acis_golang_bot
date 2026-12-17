@@ -27,9 +27,9 @@ var spoilRows = []struct {
 	skills       []int32
 	then         int32
 }{
-	{"WF", DwarvenFighter.ID, 10, "BLUNT", []int32{skillSpoil, skillSweeper}, 0},
-	{"SC", classScavenger, 20, "BLUNT", []int32{skillSpoil, skillStunAttack, skillSweeper}, skillStunAttack},
-	{"BH", classBountyHunter, 40, "BLUNT", []int32{skillSpoil, skillHammerCrush, skillStunAttack, skillSweeper}, skillHammerCrush},
+	{"WF", DwarvenFighter.ID, 10, "BLUNT", []int32{SkillSpoil, SkillSweeper}, 0},
+	{"SC", classScavenger, 20, "BLUNT", []int32{SkillSpoil, skillStunAttack, SkillSweeper}, skillStunAttack},
+	{"BH", classBountyHunter, 40, "BLUNT", []int32{SkillSpoil, skillHammerCrush, skillStunAttack, SkillSweeper}, skillHammerCrush},
 }
 
 // mustSend sends a at now through the brain's own send path.
@@ -62,9 +62,9 @@ var (
 func castSpoil(t *testing.T, b *Brain, verdict ...Event) {
 	t.Helper()
 	a := b.fight(npcID, spoilCastAt)
-	wantCast(t, a, skillSpoil, npcID)
+	wantCast(t, a, SkillSpoil, npcID)
 	mustSend(t, b, a, spoilCastAt)
-	mustHandle(t, b, spoilUseAt, MagicSkillUse{CasterID: selfID, TargetID: npcID, SkillID: skillSpoil, Level: 1, HitTime: 1800 * time.Millisecond, Reuse: 10 * time.Second})
+	mustHandle(t, b, spoilUseAt, MagicSkillUse{CasterID: selfID, TargetID: npcID, SkillID: SkillSpoil, Level: 1, HitTime: 1800 * time.Millisecond, Reuse: 10 * time.Second})
 	if len(verdict) > 0 {
 		mustHandle(t, b, spoilVerdictAt, verdict...)
 	}
@@ -90,14 +90,14 @@ func TestSpoilOpensThenSweeps(t *testing.T) {
 			if rule != "sweep" {
 				t.Fatalf("decide after the kill = %q, want sweep", rule)
 			}
-			wantCast(t, a, skillSweeper, npcID)
+			wantCast(t, a, SkillSweeper, npcID)
 			mustSend(t, b, a, dead)
 			// Waiting for the sweep's MagicSkillUse, nothing is picked up.
 			if rule, a := b.decide(dead.Add(100 * time.Millisecond)); rule != "sweep" || a.payload != nil {
 				t.Errorf("decide with the sweep in flight = %q kind %d, want sweep holding", rule, a.kind)
 			}
 			swept := dead.Add(200 * time.Millisecond)
-			mustHandle(t, b, swept, MagicSkillUse{CasterID: selfID, TargetID: npcID, SkillID: skillSweeper, Level: 1, HitTime: 500 * time.Millisecond})
+			mustHandle(t, b, swept, MagicSkillUse{CasterID: selfID, TargetID: npcID, SkillID: SkillSweeper, Level: 1, HitTime: 500 * time.Millisecond})
 			if rule, _ := b.decide(swept.Add(time.Second)); rule == "sweep" || len(b.spoils) != 0 {
 				t.Errorf("decide after the sweep = %q with spoils %v, want no sweep", rule, b.spoils)
 			}
@@ -127,17 +127,17 @@ func TestSpoilVerdicts(t *testing.T) {
 		{name: "another message", verdict: []Event{SystemMessage{ID: msgCantSeeTarget}}},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
-			b := rowBrain(t, DwarvenFighter.ID, 10, "BLUNT", skillSpoil, skillSweeper)
+			b := rowBrain(t, DwarvenFighter.ID, 10, "BLUNT", SkillSpoil, SkillSweeper)
 			castSpoil(t, b)
 			if tt.other {
-				mustSend(t, b, Action{kind: actCast, payload: botwire.EncodeRequestMagicSkillUse(skillOther, false), object: selfID, skill: skillOther}, spoilVerdictAt)
+				mustSend(t, b, Action{kind: ActCast, payload: botwire.EncodeRequestMagicSkillUse(skillOther, false), object: selfID, skill: skillOther}, spoilVerdictAt)
 			}
 			for _, ev := range tt.verdict {
 				mustHandle(t, b, spoilVerdictAt, ev)
 			}
 			want := int32(0)
 			if tt.respoil {
-				want = skillSpoil
+				want = SkillSpoil
 			}
 			fightCast(t, b, spoilReadyAt, want, npcID)
 
@@ -170,13 +170,13 @@ func TestSweepWindow(t *testing.T) {
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			for _, after := range []time.Duration{tt.window - time.Millisecond, tt.window} {
-				b := rowBrain(t, DwarvenFighter.ID, 10, "BLUNT", skillSpoil, skillSweeper)
+				b := rowBrain(t, DwarvenFighter.ID, 10, "BLUNT", SkillSpoil, SkillSweeper)
 				b.cfg.Travel.corpseTimes = tt.corpse
 				castSpoil(t, b, SystemMessage{ID: msgSpoilSuccess})
 				dead := spoilReadyAt
 				mustHandle(t, b, dead, Die{ObjectID: npcID, Sweepable: tt.sweepable})
 				open := tt.sweepable && after < tt.window
-				if rule, a := b.decide(dead.Add(after)); (rule == "sweep" && a.kind == actCast) != open {
+				if rule, a := b.decide(dead.Add(after)); (rule == "sweep" && a.kind == ActCast) != open {
 					t.Errorf("decide %v after the kill = %q kind %d, want a sweep %v", after, rule, a.kind, open)
 				}
 				if !open && len(b.spoils) != 0 {
@@ -204,12 +204,12 @@ func TestSweepDropped(t *testing.T) {
 		{"another's DeleteObject", DeleteObject{ObjectID: rowNPC2}, false},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
-			b := rowBrain(t, DwarvenFighter.ID, 10, "BLUNT", skillSpoil, skillSweeper)
+			b := rowBrain(t, DwarvenFighter.ID, 10, "BLUNT", SkillSpoil, SkillSweeper)
 			castSpoil(t, b, SystemMessage{ID: msgSpoilSuccess})
 			dead := spoilReadyAt
 			mustHandle(t, b, dead, Die{ObjectID: npcID, Sweepable: true})
 			_, a := b.decide(dead)
-			wantCast(t, a, skillSweeper, npcID)
+			wantCast(t, a, SkillSweeper, npcID)
 			mustSend(t, b, a, dead)
 			mustHandle(t, b, dead.Add(50*time.Millisecond), tt.ev)
 			_, kept := b.spoils[npcID]
@@ -263,7 +263,7 @@ func TestIndexCorpseTimes(t *testing.T) {
 // spoil items to sweep, at the returned time.
 func sweepReady(t *testing.T) (*Brain, time.Time) {
 	t.Helper()
-	b := rowBrain(t, DwarvenFighter.ID, 10, "BLUNT", skillSpoil, skillSweeper)
+	b := rowBrain(t, DwarvenFighter.ID, 10, "BLUNT", SkillSpoil, SkillSweeper)
 	b.markSpoil(npcID, spoilMine)
 	dead := spoilReadyAt
 	mustHandle(t, b, dead, Die{ObjectID: npcID, Sweepable: true})
@@ -279,17 +279,17 @@ func TestSweepRuleSteps(t *testing.T) {
 		name     string
 		setup    func(b *Brain, now time.Time)
 		wantOK   bool
-		wantKind actionKind
+		wantKind ActionKind
 		object   int32
 	}{
-		{name: "ready: casts", setup: func(*Brain, time.Time) {}, wantOK: true, wantKind: actCast, object: npcID},
-		{name: "seated: stands up", setup: func(b *Brain, _ time.Time) { b.world.Self.Sitting = true }, wantOK: true, wantKind: actSitStand},
-		{name: "corpse not the target: selects it", setup: func(b *Brain, _ time.Time) { b.world.Target = 0 }, wantOK: true, wantKind: actSelect, object: npcID},
-		{name: "own reuse: holds", setup: func(b *Brain, now time.Time) { b.world.holdSkill(skillSweeper, now.Add(500*time.Millisecond)) }, wantOK: true},
+		{name: "ready: casts", setup: func(*Brain, time.Time) {}, wantOK: true, wantKind: ActCast, object: npcID},
+		{name: "seated: stands up", setup: func(b *Brain, _ time.Time) { b.world.Self.Sitting = true }, wantOK: true, wantKind: ActSitStand},
+		{name: "corpse not the target: selects it", setup: func(b *Brain, _ time.Time) { b.world.Target = 0 }, wantOK: true, wantKind: ActSelect, object: npcID},
+		{name: "own reuse: holds", setup: func(b *Brain, now time.Time) { b.world.holdSkill(SkillSweeper, now.Add(500*time.Millisecond)) }, wantOK: true},
 		{name: "disabled: yields", setup: func(b *Brain, _ time.Time) {
-			k := b.world.Skills[skillSweeper]
+			k := b.world.Skills[SkillSweeper]
 			k.Disabled = true
-			b.world.Skills[skillSweeper] = k
+			b.world.Skills[SkillSweeper] = k
 		}},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
@@ -312,7 +312,7 @@ func TestSweepRefused(t *testing.T) {
 		for _, pending := range []bool{true, false} {
 			b, dead := sweepReady(t)
 			_, a := b.decide(dead)
-			wantCast(t, a, skillSweeper, npcID)
+			wantCast(t, a, SkillSweeper, npcID)
 			mustSend(t, b, a, dead)
 			refused := dead.Add(100 * time.Millisecond)
 			if !pending {
@@ -334,7 +334,7 @@ func TestSweepRefused(t *testing.T) {
 			if !ok {
 				t.Fatalf("message %d: no sweep after the hold", msg)
 			}
-			wantCast(t, a, skillSweeper, npcID)
+			wantCast(t, a, SkillSweeper, npcID)
 		}
 	}
 }
@@ -348,15 +348,15 @@ func TestSweepWalksIn(t *testing.T) {
 	s := &b.world.Self
 	s.ClassID, s.Level, s.RunSpeed = DwarvenFighter.ID, 10, 200
 	b.builtOK = false
-	b.cfg.Travel = &TravelMap{castRanges: map[datapack.SkillRef]int32{{ID: skillSweeper, Level: 1}: 20}}
-	b.world.Apply(SkillList{Skills: []KnownSkill{{ID: skillSpoil, Level: 1}, {ID: skillSweeper, Level: 1}}}, t0)
+	b.cfg.Travel = &TravelMap{castRanges: map[datapack.SkillRef]int32{{ID: SkillSweeper, Level: 1}: 20}}
+	b.world.Apply(SkillList{Skills: []KnownSkill{{ID: SkillSpoil, Level: 1}, {ID: SkillSweeper, Level: 1}}}, t0)
 	b.world.Apply(NPCInfo{ObjectID: npcID, NPCID: 20001, Attackable: true, Pos: corpse}, t0)
 	b.world.Target = npcID
 	b.markSpoil(npcID, spoilMine)
 	dead := t0.Add(time.Second)
 	mustHandle(t, b, dead, Die{ObjectID: npcID, Sweepable: true})
 	a, ok := b.ruleSweep(dead)
-	if !ok || a.kind != actMove || !a.walk {
+	if !ok || a.kind != ActMove || !a.walk {
 		t.Fatalf("ruleSweep = kind %d walk %v ok %v (%s), want a walk", a.kind, a.walk, ok, b.walk.reason)
 	}
 	if d := distance3(b.engage.stand, corpse); d > meleeStand {

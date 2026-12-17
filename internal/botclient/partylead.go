@@ -92,7 +92,7 @@ type LeadPolicy struct {
 // defaultLeadPolicy is every persona's.
 func defaultLeadPolicy() LeadPolicy {
 	return LeadPolicy{
-		InviteWait:   partyInviteTimeout + 2*time.Second,
+		InviteWait:   PartyInviteTimeout + 2*time.Second,
 		InviteRetry:  30 * time.Second,
 		HandoverWait: 5 * time.Second,
 		HandoverFor:  150 * time.Second,
@@ -243,7 +243,7 @@ func inviteRefused(m SystemMessage, invitee string) bool {
 	switch m.ID {
 	case msgWrongTarget, msgOnlyLeaderInvites, msgPartyFull, msgNoSuchInvitee:
 		return m.Text[0] == ""
-	case msgS1IsBusyTryLater, msgAlreadyInParty, msgIgnoredBy, msgBlockedEverything:
+	case MsgS1IsBusyTryLater, msgAlreadyInParty, msgIgnoredBy, msgBlockedEverything:
 		return m.Text[0] == invitee
 	case msgS1:
 		return m.Text[0] == inviteDetachedText || m.Text[0] == inviteJailedText
@@ -393,7 +393,7 @@ func (b *Brain) invite(slot Command, now time.Time) (Action, bool) {
 		// (network/party.go).
 		v.endInvite(now, pol.InviteRetry)
 	}
-	if now.Before(v.next) || len(p.Members)+1 >= maxPartyMembers {
+	if now.Before(v.next) || len(p.Members)+1 >= MaxPartyMembers {
 		return Action{}, false
 	}
 	name, player := b.nextInvitee(slot, now)
@@ -438,7 +438,7 @@ func (b *Brain) nextInvitee(slot Command, now time.Time) (name string, player bo
 // theirs. The server answers an invitation into a full party 155
 // (party/party.go BeginInvite).
 func (b *Brain) freePlaces(slot Command) int {
-	n := maxPartyMembers - 1 - len(b.world.Party.Members)
+	n := MaxPartyMembers - 1 - len(b.world.Party.Members)
 	for _, name := range strings.Fields(slot.Arg) {
 		if name != b.world.Self.Name && !b.partyNamed(name) {
 			n--
@@ -532,15 +532,15 @@ func (b *Brain) partyPlayers(slot Command) []int32 {
 
 // inviteAction invites the player named name under loot rule loot.
 func inviteAction(name string, loot int32) Action {
-	return Action{kind: actInviteParty, payload: botwire.EncodeRequestJoinParty(name, loot)}
+	return Action{kind: ActInviteParty, payload: botwire.EncodeRequestJoinParty(name, loot)}
 }
 
 // oustAction expels the member named name.
 func oustAction(name string) Action {
-	return Action{kind: actOustParty, payload: botwire.EncodeRequestOustPartyMember(name)}
+	return Action{kind: ActOustParty, payload: botwire.EncodeRequestOustPartyMember(name)}
 }
 
 // changeLeaderAction hands the party to the member named name.
 func changeLeaderAction(name string) Action {
-	return Action{kind: actChangeLeader, payload: botwire.EncodeRequestChangePartyLeader(name)}
+	return Action{kind: ActChangeLeader, payload: botwire.EncodeRequestChangePartyLeader(name)}
 }

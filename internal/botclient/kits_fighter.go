@@ -7,8 +7,8 @@ const (
 	skillMortalBlow    int32 = 16
 	skillIronPunch     int32 = 29
 	skillPowerShot     int32 = 56
-	skillElementalHeal int32 = 58
-	skillDrainHealth   int32 = 70
+	SkillElementalHeal int32 = 58
+	SkillDrainHealth   int32 = 70
 	skillAttackAura    int32 = 77
 	skillDefenseAura   int32 = 91
 	skillRelax         int32 = 226
@@ -29,8 +29,8 @@ var fighterAttacks = []Step{
 // Power Strike with a sword or blunt (row OF).
 var (
 	darkFighterSteps = append([]Step{
-		{Skill: skillDrainHealth, SelfHPBelow: 60},
-		{Skill: skillDrainHealth, Opener: true},
+		{Skill: SkillDrainHealth, SelfHPBelow: 60},
+		{Skill: SkillDrainHealth, Opener: true},
 	}, fighterAttacks...)
 	orcFighterAttacks = []Step{
 		{Skill: skillIronPunch},
@@ -48,9 +48,9 @@ var fighterAuras = []Buff{{Skill: skillDefenseAura, Self: true}, {Skill: skillAt
 // learns at a trainer, its attacks for the weapon it may wield first, then
 // its sustain, buffs and Relax.
 var (
-	// humanFighterKit (HF): Power Strike, Mortal Blow or Power Shot by
+	// HumanFighterKit (HF): Power Strike, Mortal Blow or Power Shot by
 	// weapon; rests on HP with Relax.
-	humanFighterKit = ClassKit{
+	HumanFighterKit = ClassKit{
 		Skills:   []int32{skillPowerStrike, skillMortalBlow, skillPowerShot, skillRelax},
 		Rotation: fighterAttacks,
 		PvP:      fighterAttacks,
@@ -61,12 +61,12 @@ var (
 		},
 		SpotMargin: marginNormal,
 	}
-	// elvenFighterKit (EF): HF's attacks, Elemental Heal on itself under
+	// ElvenFighterKit (EF): HF's attacks, Elemental Heal on itself under
 	// 50 % HP from 15, the auras out of combat.
-	elvenFighterKit = ClassKit{
-		Skills: []int32{skillPowerStrike, skillMortalBlow, skillPowerShot, skillElementalHeal, skillDefenseAura, skillAttackAura},
+	ElvenFighterKit = ClassKit{
+		Skills: []int32{skillPowerStrike, skillMortalBlow, skillPowerShot, SkillElementalHeal, skillDefenseAura, skillAttackAura},
 		Rotation: append([]Step{
-			{Skill: skillElementalHeal, Target: TargetSelf, SelfHPBelow: 50},
+			{Skill: SkillElementalHeal, Target: TargetSelf, SelfHPBelow: 50},
 		}, fighterAttacks...),
 		PvP:   fighterAttacks,
 		Buffs: fighterAuras,
@@ -76,10 +76,10 @@ var (
 		},
 		SpotMargin: marginNormal,
 	}
-	// darkFighterKit (DF): Drain Health under 60 % HP and as the opener from
+	// DarkFighterKit (DF): Drain Health under 60 % HP and as the opener from
 	// 15, then HF's attacks; the auras out of combat.
-	darkFighterKit = ClassKit{
-		Skills:   []int32{skillDrainHealth, skillPowerStrike, skillMortalBlow, skillPowerShot, skillDefenseAura, skillAttackAura},
+	DarkFighterKit = ClassKit{
+		Skills:   []int32{SkillDrainHealth, skillPowerStrike, skillMortalBlow, skillPowerShot, skillDefenseAura, skillAttackAura},
 		Rotation: darkFighterSteps,
 		PvP:      darkFighterSteps,
 		Buffs:    fighterAuras,
@@ -89,9 +89,9 @@ var (
 		},
 		SpotMargin: marginGlassCannon,
 	}
-	// orcFighterKit (OF): Iron Punch with fist weapons, Power Strike with a
+	// OrcFighterKit (OF): Iron Punch with fist weapons, Power Strike with a
 	// sword or blunt; rests on HP with Relax and fights on longest.
-	orcFighterKit = ClassKit{
+	OrcFighterKit = ClassKit{
 		Skills:   []int32{skillIronPunch, skillPowerStrike, skillRelax},
 		Rotation: orcFighterAttacks,
 		PvP:      orcFighterAttacks,
@@ -102,12 +102,12 @@ var (
 		},
 		SpotMargin: marginTank,
 	}
-	// dwarvenFighterKit (WF): Spoil opens on a fresh target from 10, then
+	// DwarvenFighterKit (WF): Spoil opens on a fresh target from 10, then
 	// melee; Sweeper on the spoiled corpse (ruleSweep).
-	dwarvenFighterKit = ClassKit{
-		Skills:   []int32{skillSpoil, skillSweeper},
-		Rotation: []Step{{Skill: skillSpoil, Spoil: true}},
-		Sweep:    skillSweeper,
+	DwarvenFighterKit = ClassKit{
+		Skills:   []int32{SkillSpoil, SkillSweeper},
+		Rotation: []Step{{Skill: SkillSpoil, Spoil: true}},
+		Sweep:    SkillSweeper,
 		Thresholds: Thresholds{
 			CriticalHP: 15, CrowdedHP: 60, OutmatchedHP: 30,
 			SitHP: 35, SitMP: 20, StandHP: 90, StandMP: 80,

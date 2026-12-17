@@ -147,7 +147,7 @@ func TestStarterSpots(t *testing.T) {
 			farmer := func(r *SpotRegistry) *Brain {
 				b := newSpotBrain(t, 1)
 				b.cfg.Spots = r
-				b.world.Self.move = stopAt(start)
+				b.world.Self.move = StopAt(start)
 				return b
 			}
 

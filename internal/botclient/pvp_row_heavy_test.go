@@ -130,7 +130,7 @@ func TestPvPRowGL(t *testing.T) {
 				t.Fatalf("break chance %.1f %%, want it on the %v side of MinBreak", chance, tc.interrupt)
 			}
 			_, a := b.decide(now)
-			if a.interrupts != tc.interrupt || tc.interrupt && (a.kind != actCast || a.skill != skillTripleSlash) {
+			if a.interrupts != tc.interrupt || tc.interrupt && (a.kind != ActCast || a.skill != skillTripleSlash) {
 				t.Fatalf("action %v skill %d interrupts %v at a break chance of %.1f %%, want the interrupt %v", a.kind, a.skill, a.interrupts, chance, tc.interrupt)
 			}
 		})
@@ -200,7 +200,7 @@ func TestPvPRowWL(t *testing.T) {
 // cases with weapon: held against a Cleric, Hammer Crush before its Heal
 // lands, Stun Attack only with Hammer Crush cooling; both at reuse against
 // a Warrior, Hammer Crush first.
-func heavyStunCases(weapon string, skills []int32, after int32, afterKind actionKind) []rowCase {
+func heavyStunCases(weapon string, skills []int32, after int32, afterKind ActionKind) []rowCase {
 	stuns := []int32{skillHammerCrush, skillStunAttack}
 	nearCleric := func(t *testing.T, b *Brain) { foeOf(t, b, lyrCleric, Point{Y: 60}, 0) }
 	return []rowCase{
@@ -235,7 +235,7 @@ func TestPvPRowDS(t *testing.T) {
 // TestPvPRowBH checks the bounty hunter's PvP row: the shared stun cases
 // (heavyStunCases), a plain swing once both stuns are held or cooling.
 func TestPvPRowBH(t *testing.T) {
-	playRow(t, classBountyHunter, heavyStunCases("BLUNT", []int32{skillHammerCrush, skillStunAttack}, 0, actAttack))
+	playRow(t, classBountyHunter, heavyStunCases("BLUNT", []int32{skillHammerCrush, skillStunAttack}, 0, ActAttack))
 }
 
 // TestPvPControlLandRateHammerCrush checks the Hammer Crush case of the

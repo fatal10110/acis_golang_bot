@@ -41,15 +41,15 @@ func TestCompileBuild(t *testing.T) {
 		heals, buffs int
 		kit          ClassKit
 	}{
-		{class: HumanFighter.ID, level: 1, kit: humanFighterKit},
-		{class: HumanFighter.ID, level: 5, rotation: attacks, kit: humanFighterKit},
-		{class: ElvenFighter.ID, level: 10, rotation: attacks, buffs: 2, kit: elvenFighterKit},
-		{class: ElvenFighter.ID, level: 15, rotation: append([]int32{skillElementalHeal}, attacks...), buffs: 2, kit: elvenFighterKit},
-		{class: DarkFighter.ID, level: 10, rotation: attacks, buffs: 2, kit: darkFighterKit},
-		{class: DarkFighter.ID, level: 15, rotation: append([]int32{skillDrainHealth, skillDrainHealth}, attacks...), buffs: 2, kit: darkFighterKit},
-		{class: OrcFighter.ID, level: 10, rotation: []int32{skillIronPunch, skillPowerStrike}, kit: orcFighterKit},
-		{class: DwarvenFighter.ID, level: 9, kit: dwarvenFighterKit},
-		{class: DwarvenFighter.ID, level: 10, rotation: []int32{skillSpoil}, kit: dwarvenFighterKit},
+		{class: HumanFighter.ID, level: 1, kit: HumanFighterKit},
+		{class: HumanFighter.ID, level: 5, rotation: attacks, kit: HumanFighterKit},
+		{class: ElvenFighter.ID, level: 10, rotation: attacks, buffs: 2, kit: ElvenFighterKit},
+		{class: ElvenFighter.ID, level: 15, rotation: append([]int32{SkillElementalHeal}, attacks...), buffs: 2, kit: ElvenFighterKit},
+		{class: DarkFighter.ID, level: 10, rotation: attacks, buffs: 2, kit: DarkFighterKit},
+		{class: DarkFighter.ID, level: 15, rotation: append([]int32{SkillDrainHealth, SkillDrainHealth}, attacks...), buffs: 2, kit: DarkFighterKit},
+		{class: OrcFighter.ID, level: 10, rotation: []int32{skillIronPunch, skillPowerStrike}, kit: OrcFighterKit},
+		{class: DwarvenFighter.ID, level: 9, kit: DwarvenFighterKit},
+		{class: DwarvenFighter.ID, level: 10, rotation: []int32{SkillSpoil}, kit: DwarvenFighterKit},
 	}
 	for _, tt := range tests {
 		race, _ := datapack.ClassRace(tt.class)
@@ -57,9 +57,9 @@ func TestCompileBuild(t *testing.T) {
 			bd := CompileBuild(race, tt.class, tt.level, role, BranchChoice{})
 			k := bd.Kit
 			wantTh, wantSkills := tt.kit.Thresholds, tt.kit.Skills
-			l, _ := chooseLine(tt.class, role, BranchChoice{})
+			l, _ := ChooseLine(tt.class, role, BranchChoice{})
 			wantGear := gearClassOf(defaultGearClasses(), tt.class)
-			if w := branchWeapons[l.second]; w != nil {
+			if w := BranchWeapons[l.second]; w != nil {
 				wantGear.Weapons, wantGear.Shield = w, false
 			}
 			if bd.Role != role || bd.Branch == 0 || bd.Branch != l.first || bd.Thresholds != wantTh || k.Relax != tt.kit.Relax || k.Sweep != tt.kit.Sweep {
@@ -120,8 +120,8 @@ func TestBuildRecompiles(t *testing.T) {
 		next         int32
 		skills       []int32
 	}{
-		{class: classOrcMystic, level: 6, rotation: nil, next: classOrcShaman, skills: orcMysticKit.Roles[RoleSupport].Skills},
-		{class: classOrcMystic, level: 7, rotation: []int32{skillLifeDrain, skillChillFlame, skillLifeDrain}, next: classOrcShaman, skills: orcMysticKit.Roles[RoleSupport].Skills},
+		{class: classOrcMystic, level: 6, rotation: nil, next: classOrcShaman, skills: OrcMysticKit.Roles[RoleSupport].Skills},
+		{class: classOrcMystic, level: 7, rotation: []int32{skillLifeDrain, skillChillFlame, skillLifeDrain}, next: classOrcShaman, skills: OrcMysticKit.Roles[RoleSupport].Skills},
 		{class: classOrcShaman, level: 20, rotation: []int32{skillLifeDrain, skillFrostFlame, skillLifeDrain, skillStunAttack}, next: classWarcryer, skills: orcShamanKit.Skills},
 	}
 	for _, st := range steps {
@@ -198,10 +198,10 @@ func TestOverridesInPlay(t *testing.T) {
 	for _, tt := range []struct {
 		name    string
 		reserve int
-		want    actionKind
+		want    ActionKind
 	}{
-		{"build reserve", 0, actCast},
-		{"persona reserve wins", 90, actAttack},
+		{"build reserve", 0, ActCast},
+		{"persona reserve wins", 90, ActAttack},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			p := DefaultPersona()

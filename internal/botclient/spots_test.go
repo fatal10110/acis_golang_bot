@@ -150,31 +150,31 @@ func TestRuleSpot(t *testing.T) {
 		name     string
 		setup    func(b *Brain)
 		wantRule string
-		wantKind actionKind
+		wantKind ActionKind
 		// wantMove is the walk's destination of a move.
 		wantMove Point
 		wantHeld int
 		// wantSpot is the spot held after, -1 for none.
 		wantSpot int
 	}{
-		{name: "nearest fitting spot: straight to it", wantRule: "spot", wantKind: actMove, wantMove: Point{X: 4000}, wantSpot: 3},
-		{name: "leg to the end", setup: func(b *Brain) { b.world.Self.move = stopAt(Point{X: 1500}) }, wantRule: "spot", wantKind: actMove, wantMove: Point{X: 4000}, wantSpot: 3},
+		{name: "nearest fitting spot: straight to it", wantRule: "spot", wantKind: ActMove, wantMove: Point{X: 4000}, wantSpot: 3},
+		{name: "leg to the end", setup: func(b *Brain) { b.world.Self.move = StopAt(Point{X: 1500}) }, wantRule: "spot", wantKind: ActMove, wantMove: Point{X: 4000}, wantSpot: 3},
 		{name: "no registry", setup: func(b *Brain) { b.cfg.Spots = nil }, wantSpot: -1},
 		{name: "combat goes first", setup: func(b *Brain) { b.world.Self.InCombat = true }, wantRule: "attacked", wantSpot: -1},
 		{
 			name:     "nearest full: the next one",
 			setup:    func(b *Brain) { b.cfg.Spots.claim([]int{3}); b.cfg.Spots.claim([]int{3}); b.cfg.Spots.claim([]int{3}) },
-			wantRule: "spot", wantKind: actMove, wantMove: Point{Y: 5000}, wantSpot: 2,
+			wantRule: "spot", wantKind: ActMove, wantMove: Point{Y: 5000}, wantSpot: 2,
 		},
 		{
 			name:     "nearest avoided: the next one",
 			setup:    func(b *Brain) { b.spot.avoid = map[int]time.Time{3: at(time.Minute)} },
-			wantRule: "spot", wantKind: actMove, wantMove: Point{Y: 5000}, wantSpot: 2,
+			wantRule: "spot", wantKind: ActMove, wantMove: Point{Y: 5000}, wantSpot: 2,
 		},
 		{
 			name:     "avoidance over",
 			setup:    func(b *Brain) { b.spot.avoid = map[int]time.Time{3: now} },
-			wantRule: "spot", wantKind: actMove, wantMove: Point{X: 4000}, wantSpot: 3,
+			wantRule: "spot", wantKind: ActMove, wantMove: Point{X: 4000}, wantSpot: 3,
 		},
 		{
 			name:     "none of its level: the highest under it (#446)",
@@ -184,7 +184,7 @@ func TestRuleSpot(t *testing.T) {
 		{
 			name:     "sitting stands up first",
 			setup:    func(b *Brain) { b.world.Self.Sitting = true },
-			wantRule: "spot", wantKind: actSitStand, wantSpot: 3,
+			wantRule: "spot", wantKind: ActSitStand, wantSpot: 3,
 		},
 		{
 			name:     "on the way: holds",
@@ -194,14 +194,14 @@ func TestRuleSpot(t *testing.T) {
 		{
 			name: "arrived: the goal's turn",
 			setup: func(b *Brain) {
-				b.world.Self.move = stopAt(Point{X: 3900})
+				b.world.Self.move = StopAt(Point{X: 3900})
 			},
 			wantSpot: 3,
 		},
 		{
 			name: "arrived crowded: moves on",
 			setup: func(b *Brain) {
-				b.world.Self.move = stopAt(Point{X: 3900})
+				b.world.Self.move = StopAt(Point{X: 3900})
 				for i := range int32(4) {
 					b.world.Apply(CharInfo{ObjectID: pcID + 1 + i, Name: "p", Pos: Point{X: 4000}}, t0)
 				}
@@ -217,7 +217,7 @@ func TestRuleSpot(t *testing.T) {
 				b.cfg.Spots.claim([]int{3})
 				b.cfg.Spots.claim([]int{3})
 				b.spot.avoid = map[int]time.Time{2: at(time.Minute)}
-				b.world.Self.move = stopAt(Point{X: 3900})
+				b.world.Self.move = StopAt(Point{X: 3900})
 				for i := range int32(5) {
 					b.world.Apply(CharInfo{ObjectID: pcID + 1 + i, Name: "p", Pos: Point{X: 4000}}, t0)
 				}
@@ -227,7 +227,7 @@ func TestRuleSpot(t *testing.T) {
 		{
 			name: "players beyond the leash are no crowd",
 			setup: func(b *Brain) {
-				b.world.Self.move = stopAt(Point{X: 3900})
+				b.world.Self.move = StopAt(Point{X: 3900})
 				for i := range int32(4) {
 					b.world.Apply(CharInfo{ObjectID: pcID + 1 + i, Name: "p", Pos: Point{X: 4000, Y: 1600}}, t0)
 				}
@@ -237,7 +237,7 @@ func TestRuleSpot(t *testing.T) {
 		{
 			name: "party members are no crowd",
 			setup: func(b *Brain) {
-				b.world.Self.move = stopAt(Point{X: 3900})
+				b.world.Self.move = StopAt(Point{X: 3900})
 				b.world.Party.LeaderID = selfID
 				b.world.Party.Members = map[int32]*PartyMate{}
 				for i := range int32(4) {
@@ -252,16 +252,16 @@ func TestRuleSpot(t *testing.T) {
 			setup: func(b *Brain) {
 				b.cfg.Spots.claim([]int{3})
 				b.spot.idx, b.spot.held, b.spot.arrived, b.spot.at = 3, true, true, Point{X: 4000}
-				b.world.Self.move = stopAt(Point{X: 2000})
+				b.world.Self.move = StopAt(Point{X: 2000})
 			},
-			wantRule: "spot", wantKind: actMove, wantMove: Point{X: 4000}, wantHeld: 1, wantSpot: 3,
+			wantRule: "spot", wantKind: ActMove, wantMove: Point{X: 4000}, wantHeld: 1, wantSpot: 3,
 		},
 		{
 			name: "within the leash after a fight",
 			setup: func(b *Brain) {
 				b.cfg.Spots.claim([]int{3})
 				b.spot.idx, b.spot.held, b.spot.arrived, b.spot.at = 3, true, true, Point{X: 4000}
-				b.world.Self.move = stopAt(Point{X: 3000})
+				b.world.Self.move = StopAt(Point{X: 3000})
 			},
 			wantHeld: 1, wantSpot: 3,
 		},
@@ -277,7 +277,7 @@ func TestRuleSpot(t *testing.T) {
 			if rule != tt.wantRule || a.kind != tt.wantKind {
 				t.Fatalf("decide = rule %q action %d, want rule %q action %d", rule, a.kind, tt.wantRule, tt.wantKind)
 			}
-			if a.kind == actMove && (!a.walk || b.walk.dest != tt.wantMove) {
+			if a.kind == ActMove && (!a.walk || b.walk.dest != tt.wantMove) {
 				t.Fatalf("move walk %v to %+v, want a walker segment to %+v", a.walk, b.walk.dest, tt.wantMove)
 			}
 			gotSpot := -1
@@ -302,18 +302,18 @@ func TestSpotCrowdMovesOn(t *testing.T) {
 	for i := range int32(4) {
 		b.world.Apply(CharInfo{ObjectID: pcID + i, Name: "p", Pos: Point{X: 400}}, t0)
 	}
-	if rule, a := b.decide(at(time.Second)); rule != "spot" || a.kind != actMove {
+	if rule, a := b.decide(at(time.Second)); rule != "spot" || a.kind != ActMove {
 		t.Fatalf("first decide = %q %d, want a move", rule, a.kind)
 	}
-	b.world.Self.move = stopAt(Point{X: 350})
-	if rule, a := b.decide(at(2 * time.Second)); rule != "spot" || a.kind != actHold || b.spot.held {
+	b.world.Self.move = StopAt(Point{X: 350})
+	if rule, a := b.decide(at(2 * time.Second)); rule != "spot" || a.kind != ActHold || b.spot.held {
 		t.Fatalf("arrival = %q %d held %v, want moving on", rule, a.kind, b.spot.held)
 	}
 	if b.cfg.Spots.Held(0) != 0 {
 		t.Fatalf("crowded spot still held %d", b.cfg.Spots.Held(0))
 	}
 	rule, a := b.decide(at(3 * time.Second))
-	if rule != "spot" || a.kind != actMove || b.spot.idx != 1 {
+	if rule != "spot" || a.kind != ActMove || b.spot.idx != 1 {
 		t.Fatalf("after moving on = %q %d spot %d, want a move to spot 1", rule, a.kind, b.spot.idx)
 	}
 	if got, want := b.walk.dest, (Point{Y: 2000}); !a.walk || got != want {
@@ -326,7 +326,7 @@ func TestSpotCrowdMovesOn(t *testing.T) {
 func TestSpotTeleportWalksBack(t *testing.T) {
 	b := newSpotBrain(t, 3, testSpot("near", 4000, 0, 1, 3, 9))
 	b.world.Objects = map[int32]*Object{}
-	b.world.Self.move = stopAt(Point{X: 3950})
+	b.world.Self.move = StopAt(Point{X: 3950})
 	b.decide(at(time.Second))
 	if !b.spot.held || !b.spot.arrived {
 		t.Fatalf("not at the spot: held %v arrived %v", b.spot.held, b.spot.arrived)
@@ -337,10 +337,10 @@ func TestSpotTeleportWalksBack(t *testing.T) {
 	if b.spot.arrived || !b.spot.held || b.cfg.Spots.Held(0) != 1 {
 		t.Fatalf("after teleport: %+v held %d, want the claim kept and the walk reset", b.spot, b.cfg.Spots.Held(0))
 	}
-	b.world.Self.move = stopAt(Point{X: 7000})
+	b.world.Self.move = StopAt(Point{X: 7000})
 	b.appearing = false // the Appearing the teleport asks went out
 	rule, a := b.decide(at(3 * time.Second))
-	if rule != "spot" || a.kind != actMove {
+	if rule != "spot" || a.kind != ActMove {
 		t.Fatalf("after teleport = %q %d, want a walk to the spot", rule, a.kind)
 	}
 	if got, want := b.walk.dest, (Point{X: 4000}); !a.walk || got != want {
@@ -353,7 +353,7 @@ func TestSpotTeleportWalksBack(t *testing.T) {
 func TestSpotWalkUnreachable(t *testing.T) {
 	b := newSpotBrain(t, 3, testSpot("near", 4000, 0, 1, 3, 9), testSpot("next", 0, 5000, 1, 3, 9))
 	b.world.Objects = map[int32]*Object{}
-	if rule, a := b.decide(at(time.Second)); rule != "spot" || a.kind != actMove || b.spot.idx != 0 {
+	if rule, a := b.decide(at(time.Second)); rule != "spot" || a.kind != ActMove || b.spot.idx != 0 {
 		t.Fatalf("first decide = %q %d spot %d, want a walk to spot 0", rule, a.kind, b.spot.idx)
 	}
 	b.walk.unreachable(reasonBlocked)
@@ -363,7 +363,7 @@ func TestSpotWalkUnreachable(t *testing.T) {
 	if !b.spot.avoid[0].Equal(at(2*time.Second).Add(walkRetry)) || b.cfg.Spots.Held(0) != 0 {
 		t.Fatalf("unreachable spot not avoided for walkRetry or still held: %v, %d", b.spot.avoid, b.cfg.Spots.Held(0))
 	}
-	if rule, a := b.decide(at(3 * time.Second)); rule != "spot" || a.kind != actMove || !b.spot.held || b.spot.idx != 1 {
+	if rule, a := b.decide(at(3 * time.Second)); rule != "spot" || a.kind != ActMove || !b.spot.held || b.spot.idx != 1 {
 		t.Fatalf("next decide = %q %d spot %+v, want a walk to spot 1", rule, a.kind, b.spot)
 	}
 }

@@ -71,7 +71,7 @@ func (f *findState) hold(name string, now time.Time) {
 // "Sources"): the challenge rule answers it at the PvP reaction. No
 // authority is asked: anyone may whisper it, as a join (D20). One heard in
 // combat stance is dropped, as is one waiting when a stance starts.
-func (b *Brain) heardDuel(t tell, now time.Time) {
+func (b *Brain) heardDuel(t Tell, now time.Time) {
 	if b.world.Self.InCombat {
 		return
 	}
@@ -209,7 +209,7 @@ func (b *Brain) answerDuel(now time.Time) (Action, bool) {
 	if yes && now.Before(a.due) {
 		return Action{}, false
 	}
-	return Action{kind: actDuelAnswer, payload: botwire.EncodeRequestDuelAnswerStart(a.party, yes), yes: yes}, true
+	return Action{kind: ActDuelAnswer, payload: botwire.EncodeRequestDuelAnswerStart(a.party, yes), yes: yes}, true
 }
 
 // ruleChallenge is the bot's RequestDuelStart (docs/pvp/finding.md
@@ -307,7 +307,7 @@ func (b *Brain) nearestPlayer(now time.Time, ok func(id int32, o *Object) bool) 
 // challenge is the RequestDuelStart of player id, a one-on-one duel or a
 // party duel (yes marks it).
 func (b *Brain) challenge(id int32, party bool) Action {
-	return Action{kind: actDuelStart, payload: botwire.EncodeRequestDuelStart(b.world.object(id).Name, party), object: id, yes: party}
+	return Action{kind: ActDuelStart, payload: botwire.EncodeRequestDuelStart(b.world.object(id).Name, party), object: id, yes: party}
 }
 
 // challengeSent keeps the bot's challenge a sent at now: the shared and

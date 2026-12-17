@@ -54,7 +54,7 @@ func TestWorkshopProductAge(t *testing.T) {
 			b.persona.Workshop.ProductAge = tt.age
 			b.persona.Workshop.ProductMarkupMin, b.persona.Workshop.ProductMarkupMax, b.persona.Workshop.Budget = 100, 100, 5000000
 			if tt.asked {
-				b.board.demand = []marketDemand{{demandPiece: demandPiece{item: czWeapon, most: 1}}}
+				b.board.demand = []MarketDemand{{DemandPiece: DemandPiece{item: czWeapon, most: 1}}}
 			}
 			b.stampProducts(start)
 			if b.unwantedGear(old) || !b.productItem(old) {
@@ -64,7 +64,7 @@ func TestWorkshopProductAge(t *testing.T) {
 			now := start.Add(tt.after)
 			b.ws.step, b.ws.deadline, b.ws.until = wsCraft, now.Add(workshopStepTimeout), now.Add(time.Hour)
 			a, _ := craftStep(t, b, now)
-			crystallized := a.kind == actCrystallize
+			crystallized := a.kind == ActCrystallize
 			if crystallized && a.object != old.ObjectID {
 				t.Fatalf("crystallized object %d, want only the old product %d", a.object, old.ObjectID)
 			}
@@ -108,7 +108,7 @@ func TestProductRowsAskedShot(t *testing.T) {
 				t.Fatal("Soulshot D is no product, want the learned shot sold")
 			}
 			if tt.asked {
-				b.board.demand = []marketDemand{{customer: 5001, demandPiece: demandPiece{item: soulshotD, most: 15, recipe: 20}}}
+				b.board.demand = []MarketDemand{{customer: 5001, DemandPiece: DemandPiece{item: soulshotD, most: 15, recipe: 20}}}
 			}
 			b.store.candidates = []StoreItem{pdCand(pdHelm), pdCand(shots), pdCand(pdCrystals), pdCand(pdSwordScroll), pdCand(pdSword)}
 			rows := b.productRows()
@@ -197,7 +197,7 @@ func TestBuyGearRows(t *testing.T) {
 		}},
 		{"worth less as crystals", func(b *Brain) { b.cfg.Travel.prices[crystalD] = 100 }},
 		{"a customer asks for it", func(b *Brain) {
-			b.board.demand = []marketDemand{{demandPiece: demandPiece{item: czWeapon, most: 1}}}
+			b.board.demand = []MarketDemand{{DemandPiece: DemandPiece{item: czWeapon, most: 1}}}
 		}},
 		{"only enchanted", func(b *Brain) {
 			it := b.world.Inventory.Items[9510]
@@ -257,7 +257,7 @@ func TestBoughtProductCrystallized(t *testing.T) {
 	}
 	now := at(time.Minute)
 	c.ws.step, c.ws.deadline, c.ws.until = wsCraft, now.Add(workshopStepTimeout), now.Add(time.Hour)
-	if a, _ := craftStep(t, c, now); a.kind != actCrystallize || a.object != sold.ObjectID {
+	if a, _ := craftStep(t, c, now); a.kind != ActCrystallize || a.object != sold.ObjectID {
 		t.Fatalf("craft step: action %d object %d, want the crystallize of the bought piece %d", a.kind, a.object, sold.ObjectID)
 	}
 	if c.unwantedGear(own) || !c.productItem(own) {

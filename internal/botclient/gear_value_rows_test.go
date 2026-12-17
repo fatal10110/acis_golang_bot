@@ -15,11 +15,11 @@ import (
 // first known rotation step that deals damage: a human mystic's Self Heal
 // (HEAL, first in its rotation) is passed over for Wind Strike (#369).
 func TestGearRoleSkipsHeals(t *testing.T) {
-	skills := []KnownSkill{{ID: skillSelfHeal, Level: 1}, {ID: skillWindStrike, Level: 1}}
+	skills := []KnownSkill{{ID: SkillSelfHeal, Level: 1}, {ID: skillWindStrike, Level: 1}}
 	b := newModelBrain(t, classHumanMystic, 15, RoleDamage, skills, nil)
 	m := b.cfg.Travel
 	m.skills = maps.Clone(m.skills)
-	m.skills[datapack.SkillRef{ID: skillSelfHeal, Level: 1}] = datapack.Skill{Type: "HEAL", OperateType: "ACTIVE", Power: 42, HitTime: 5 * time.Second, ReuseDelay: 10 * time.Second, MPConsume: 7}
+	m.skills[datapack.SkillRef{ID: SkillSelfHeal, Level: 1}] = datapack.Skill{Type: "HEAL", OperateType: "ACTIVE", Power: 42, HitTime: 5 * time.Second, ReuseDelay: 10 * time.Second, MPConsume: 7}
 	role, tank := b.gearRole()
 	want := charmodel.Attack{Magic: true, Power: 12, HitTime: 4 * time.Second, Reuse: 6 * time.Second, MPCost: 10}
 	if tank || role.Kind != charmodel.Damage || role.Attack != want {

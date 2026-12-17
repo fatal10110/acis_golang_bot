@@ -52,7 +52,7 @@ func TestWalkerSkipsVerifiedSegments(t *testing.T) {
 		if st == walkArrived {
 			break
 		}
-		if st != walkWalking || a.kind != actMove {
+		if st != walkWalking || a.kind != ActMove {
 			t.Fatalf("decision %d: status %v kind %v (%s), want a move", i, st, a.kind, b.walk.reason)
 		}
 		segs++
@@ -117,7 +117,7 @@ func TestWalkerRechecksSegments(t *testing.T) {
 			// line the plan checked, so the check passes.
 			name: "a position off the waypoint", nav: n,
 			between: func(_ *testing.T, b *Brain, _, waypoint, next Point) {
-				b.world.Self.move = stopAt(Point{X: waypoint.X + (next.X-waypoint.X)/8, Y: waypoint.Y + (next.Y-waypoint.Y)/8, Z: waypoint.Z})
+				b.world.Self.move = StopAt(Point{X: waypoint.X + (next.X-waypoint.X)/8, Y: waypoint.Y + (next.Y-waypoint.Y)/8, Z: waypoint.Z})
 			},
 			checks: 1, sent: true,
 		},
@@ -126,7 +126,7 @@ func TestWalkerRechecksSegments(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			b, _, _ := newNavBrain(t, tt.nav, Persona{}, from)
 			a, _ := walkStep(t, b, dest, t0)
-			if a.kind != actMove || b.walk.checks != 0 || len(b.walk.route) < 2 {
+			if a.kind != ActMove || b.walk.checks != 0 || len(b.walk.route) < 2 {
 				t.Fatalf("first decision: kind %v, %d checks, route %v: want an unchecked move on a route of several segments", a.kind, b.walk.checks, b.walk.route)
 			}
 			origin, waypoint, next := moveOrigin(a.payload), moveTarget(a.payload), b.walk.route[1]
@@ -139,18 +139,18 @@ func TestWalkerRechecksSegments(t *testing.T) {
 				t.Errorf("%d checks, want %d", b.walk.checks, tt.checks)
 			}
 			if tt.sent {
-				if st != walkWalking || a.kind != actMove || moveTarget(a.payload) != next || moveOrigin(a.payload) != pos {
+				if st != walkWalking || a.kind != ActMove || moveTarget(a.payload) != next || moveOrigin(a.payload) != pos {
 					t.Fatalf("status %v kind %v, want the move from %+v to %+v", st, a.kind, pos, next)
 				}
 				return
 			}
-			if st != walkWalking || a.kind != actHold || b.walk.route != nil || b.walk.watchdog != 1 {
+			if st != walkWalking || a.kind != ActHold || b.walk.route != nil || b.walk.watchdog != 1 {
 				t.Fatalf("status %v kind %v route %v watchdog %d, want a hold and the route dropped", st, a.kind, b.walk.route, b.walk.watchdog)
 			}
 			// The next decision plans again from where the bot stands.
 			a, st = walkStep(t, b, dest, now)
 			switch {
-			case st == walkWalking && a.kind == actMove:
+			case st == walkWalking && a.kind == ActMove:
 				if moveOrigin(a.payload) != pos {
 					t.Errorf("replanned from %+v, want %+v", moveOrigin(a.payload), pos)
 				}
@@ -174,7 +174,7 @@ func BenchmarkWalkerURoute(bm *testing.B) {
 		now := t0
 		for range 60 {
 			a, st := b.goTo(dest, 0, walkPlace, now)
-			if st != walkWalking || a.kind != actMove {
+			if st != walkWalking || a.kind != ActMove {
 				break
 			}
 			if ok, err := b.send(a, now); !ok || err != nil {

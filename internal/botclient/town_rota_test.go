@@ -37,15 +37,15 @@ func TestTownRotation(t *testing.T) {
 	}
 
 	farming := start.Add(stay)
-	b.world.Self.move = stopAt(town)
+	b.world.Self.move = StopAt(town)
 	a, ok := b.ruleSpot(farming)
 	if !b.rota.farm || b.rota.until != farming.Add(farm) || !b.spot.held {
 		t.Fatalf("farming spell: rota %+v, spot held %v; want farming until %v with the spot", b.rota, b.spot.held, farming.Add(farm))
 	}
-	if !ok || a.kind != actMove || !a.walk || b.walk.dest != b.spot.at {
+	if !ok || a.kind != ActMove || !a.walk || b.walk.dest != b.spot.at {
 		t.Fatalf("farming spell from town: ruleSpot %v action %d walk %v to %+v, want a walk to the spot %+v", ok, a.kind, a.walk, b.walk.dest, b.spot.at)
 	}
-	b.world.Self.move = stopAt(Point{})
+	b.world.Self.move = StopAt(Point{})
 	if c := b.idleCenter(Point{X: 50}); c == town {
 		t.Fatal("farming spell drift centre is the town, want the anchor")
 	}
@@ -60,7 +60,7 @@ func TestTownRotation(t *testing.T) {
 		t.Fatalf("spell over at the spot: cause %d, want causeRotation", c)
 	}
 	b.supplyTrip.checkAt = time.Time{}
-	if rule, a := decideSend(t, b, over); rule != "supply" || a.kind != actUseItem || a.item != scrollOfEscape {
+	if rule, a := decideSend(t, b, over); rule != "supply" || a.kind != ActUseItem || a.item != scrollOfEscape {
 		t.Fatalf("decide = rule %q action %d, want supply reading the scroll", rule, a.kind)
 	}
 	if b.spot.held || b.cfg.Spots.Held(0) != 0 {
@@ -175,7 +175,7 @@ func TestTownRotationOrder(t *testing.T) {
 			b.persona.Town = rotaPolicy(stay, farm)
 			b.spot = spotVisit{}
 			b.cfg.Spots.releaseN(0, 1)
-			b.world.Self.move = stopAt(town)
+			b.world.Self.move = StopAt(town)
 			now := at(time.Minute)
 			b.rota = tc.rota(now)
 
@@ -189,7 +189,7 @@ func TestTownRotationOrder(t *testing.T) {
 				t.Fatal("farming spell over after the order")
 			}
 			a, ok := b.ruleSpot(now)
-			if !ok || a.kind != actMove || !a.walk || b.walk.dest != b.spot.at || !b.spot.held {
+			if !ok || a.kind != ActMove || !a.walk || b.walk.dest != b.spot.at || !b.spot.held {
 				t.Fatalf("ruleSpot %v action %d walk %v to %+v (held %v), want a walk to the spot %+v", ok, a.kind, a.walk, b.walk.dest, b.spot.held, b.spot.at)
 			}
 		})

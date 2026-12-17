@@ -73,13 +73,13 @@ func gludioMember(t *testing.T, zoned bool) *Brain {
 	t.Helper()
 	b := newShopBrain(t, adenaStack(5000), potionsOf(2))
 	m := b.cfg.Travel
-	m.gatekeepers, b.towns = []gatekeeper{{npcID: townGK, at: gludioPoint}}, nil
+	m.gatekeepers, b.towns = []Gatekeeper{{npcID: townGK, at: gludioPoint}}, nil
 	m.spawns = map[int32][]Point{30004: {gludioGrocer}}
 	m.spawnedSold = spawnedSold(m.shops, m.spawns)
 	if zoned {
 		m.zones.Towns = []datapack.Zone{gludioZone}
 	}
-	b.world.Self.move = stopAt(gludioSelf)
+	b.world.Self.move = StopAt(gludioSelf)
 	joinMember(t, b, Command{}, memberParty, gludioLeader)
 	if !b.playerLed() {
 		t.Fatal("want a member of a player's party")
@@ -112,10 +112,10 @@ func shopFollowFlips(rules []string) int {
 // merchant is past its town's edge and it follows. It never alternates
 // "shop" and "follow" more than once.
 func TestPlayerPartyTownEdge(t *testing.T) {
-	if d := dist2D(gludioLeader, gludioPoint); d < 2900 || d > storeTownRadius {
+	if d := Dist2D(gludioLeader, gludioPoint); d < 2900 || d > StoreTownRadius {
 		t.Fatalf("leader %.0f from the town point, want 2,900 to 3,000", d)
 	}
-	if d := dist2D(gludioGrocer, gludioPoint); d < 3900 || d > 4000 {
+	if d := Dist2D(gludioGrocer, gludioPoint); d < 3900 || d > 4000 {
 		t.Fatalf("merchant %.0f from the town point, want 3,900", d)
 	}
 	// The lap the live bots ran: out past the circle, the west gate, round
@@ -148,7 +148,7 @@ func TestPlayerPartyTownEdge(t *testing.T) {
 				// The lap's route is the server's walk round the buildings,
 				// not the test ground's straight line: each step plans afresh
 				// from where the lap put the bot.
-				b.world.Self.move = stopAt(p)
+				b.world.Self.move = StopAt(p)
 				b.walk = newWalker(testNav(t))
 				rule, a := decideSend(t, b, now)
 				rules = append(rules, rule)
@@ -164,9 +164,9 @@ func TestPlayerPartyTownEdge(t *testing.T) {
 			}
 			// In reach: it talks to the merchant.
 			now := at(time.Minute)
-			b.world.Self.move = stopAt(gludio(-16250, 124300))
+			b.world.Self.move = StopAt(gludio(-16250, 124300))
 			handleAt(t, b, now, NPCInfo{ObjectID: merchantObj, NPCID: 30004, Pos: gludioGrocer})
-			if rule, a := decideSend(t, b, now.Add(time.Second)); rule != "shop" || a.kind != actSelect {
+			if rule, a := decideSend(t, b, now.Add(time.Second)); rule != "shop" || a.kind != ActSelect {
 				t.Fatalf("at the merchant: rule %q kind %d, want shop selecting it", rule, a.kind)
 			}
 		})
@@ -201,7 +201,7 @@ func TestPlayerPartyErrandTown(t *testing.T) {
 			// The tick ahead of the rules in town holds the errand's town.
 			b.playerTownTick(now)
 			now = now.Add(time.Second)
-			b.world.Self.move = stopAt(out)
+			b.world.Self.move = StopAt(out)
 			handleAt(t, b, now, CharInfo{ObjectID: slotLeaderID, Name: "Leader", Pos: tt.lead, RunSpeed: 100, WalkSpeed: 50, Running: true})
 			if got := b.townLeash(now); got != tt.want {
 				t.Fatalf("leash past the edge = %d, want %d", got, tt.want)

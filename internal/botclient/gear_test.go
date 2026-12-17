@@ -199,7 +199,7 @@ func TestBrainGearEquip(t *testing.T) {
 	runTrainerSteps(t, b, []trainerStep{
 		{
 			name: "wear the long sword", at: 2 * time.Second,
-			wantRule: "gear", wantKind: actUseItem, wantPayload: botwire.EncodeUseItem(newSword.ObjectID),
+			wantRule: "gear", wantKind: ActUseItem, wantPayload: botwire.EncodeUseItem(newSword.ObjectID),
 		},
 		{name: "wait for the answer", at: 3 * time.Second},
 		{
@@ -269,9 +269,9 @@ func TestGearStoreLoot(t *testing.T) {
 func TestBrainGearRefused(t *testing.T) {
 	b := newGearBrain(t, 0, wornSword, newSword)
 	runTrainerSteps(t, b, []trainerStep{
-		{name: "wear", at: time.Second, wantRule: "gear", wantKind: actUseItem, wantPayload: botwire.EncodeUseItem(newSword.ObjectID)},
+		{name: "wear", at: time.Second, wantRule: "gear", wantKind: ActUseItem, wantPayload: botwire.EncodeUseItem(newSword.ObjectID)},
 		{name: "waiting", at: time.Second + gearTimeout - time.Millisecond},
-		{name: "retry", at: time.Second + gearTimeout, wantRule: "gear", wantKind: actUseItem, wantPayload: botwire.EncodeUseItem(newSword.ObjectID)},
+		{name: "retry", at: time.Second + gearTimeout, wantRule: "gear", wantKind: ActUseItem, wantPayload: botwire.EncodeUseItem(newSword.ObjectID)},
 		{name: "waiting again", at: time.Second + 2*gearTimeout - time.Millisecond},
 		{name: "refused", at: time.Second + 2*gearTimeout},
 		{name: "not again", at: time.Minute},
@@ -289,7 +289,7 @@ func TestBrainGearRefused(t *testing.T) {
 func TestBrainGearBestFirst(t *testing.T) {
 	b := newGearBrain(t, 0, wornSword, newSword, newFalchon)
 	runTrainerSteps(t, b, []trainerStep{
-		{name: "wear the falchion", at: time.Second, wantRule: "gear", wantKind: actUseItem, wantPayload: botwire.EncodeUseItem(newFalchon.ObjectID)},
+		{name: "wear the falchion", at: time.Second, wantRule: "gear", wantKind: ActUseItem, wantPayload: botwire.EncodeUseItem(newFalchon.ObjectID)},
 		{
 			name: "worn", at: 2 * time.Second,
 			events: []Event{InventoryUpdate{Changes: []ItemChange{
@@ -370,7 +370,7 @@ func TestGearWants(t *testing.T) {
 func TestBrainGearShopVisit(t *testing.T) {
 	b := newGearBrain(t, 0, wornSword, wornShirt, wornPants, adenaStack(300000))
 	runTrainerSteps(t, b, []trainerStep{
-		{name: "leg to the gear merchant's spawn", at: time.Second, wantRule: "shop", wantKind: actMove},
+		{name: "leg to the gear merchant's spawn", at: time.Second, wantRule: "shop", wantKind: ActMove},
 	})
 	if b.shop.v.npcID != gearMerchant || !slices.Equal(b.shop.lists, []int32{1}) {
 		t.Fatalf("visit = %+v, want merchant %d list 1", b.shop.v, gearMerchant)

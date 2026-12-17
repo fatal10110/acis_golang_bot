@@ -10,12 +10,12 @@ import (
 )
 
 // inspectMail is an inspect with deadline at.
-func inspectMail(at time.Time) mail {
-	return mail{inspect: make(chan Inspection, 1), deadline: at}
+func inspectMail(at time.Time) Mail {
+	return Mail{inspect: make(chan Inspection, 1), deadline: at}
 }
 
 // answered is the Inspection waiting on m's reply, false for none.
-func answered(m mail) (Inspection, bool) {
+func answered(m Mail) (Inspection, bool) {
 	select {
 	case in, ok := <-m.inspect:
 		return in, ok
@@ -36,7 +36,7 @@ func TestBrainInspect(t *testing.T) {
 		name string
 		// run drives the brain with the inspect mails ms; it returns when
 		// the answer is due.
-		run       func(t *testing.T, b *Brain, ms []mail)
+		run       func(t *testing.T, b *Brain, ms []Mail)
 		mails     int
 		at        []time.Time
 		wantSent  int
@@ -46,7 +46,7 @@ func TestBrainInspect(t *testing.T) {
 		{
 			name:  "the ItemList answers it",
 			mails: 1, at: []time.Time{deadline},
-			run: func(t *testing.T, b *Brain, ms []mail) {
+			run: func(t *testing.T, b *Brain, ms []Mail) {
 				if err := b.wake(t0); err != nil {
 					t.Fatal(err)
 				}
@@ -65,7 +65,7 @@ func TestBrainInspect(t *testing.T) {
 		{
 			name:  "no ItemList: stale at the deadline",
 			mails: 1, at: []time.Time{deadline},
-			run: func(t *testing.T, b *Brain, ms []mail) {
+			run: func(t *testing.T, b *Brain, ms []Mail) {
 				if err := b.wake(t0); err != nil {
 					t.Fatal(err)
 				}
@@ -87,13 +87,13 @@ func TestBrainInspect(t *testing.T) {
 		{
 			name:  "a deadline past in the mailbox: stale at once, nothing sent",
 			mails: 1, at: []time.Time{t0},
-			run:       func(*testing.T, *Brain, []mail) {},
+			run:       func(*testing.T, *Brain, []Mail) {},
 			wantStale: true, wantItems: []Item{potion, sword},
 		},
 		{
 			name:  "an ItemList before the ask answers with none sent",
 			mails: 1, at: []time.Time{deadline},
-			run: func(t *testing.T, b *Brain, _ []mail) {
+			run: func(t *testing.T, b *Brain, _ []Mail) {
 				if err := b.handle([]Event{ItemList{Items: []Item{listed}}}, t0); err != nil {
 					t.Fatal(err)
 				}
@@ -106,12 +106,12 @@ func TestBrainInspect(t *testing.T) {
 		{
 			name:  "the frame bucket holds it: it goes out on the next wake",
 			mails: 1, at: []time.Time{deadline},
-			run: func(t *testing.T, b *Brain, _ []mail) {
+			run: func(t *testing.T, b *Brain, _ []Mail) {
 				b.pace.tokens = 0
 				if err := b.wake(t0); err != nil {
 					t.Fatal(err)
 				}
-				retry := t0.Add(time.Second / frameRate)
+				retry := t0.Add(time.Second / FrameRate)
 				if got := b.due(); !got.Equal(retry) {
 					t.Fatalf("due %v, want the retry %v", got, retry)
 				}
@@ -127,7 +127,7 @@ func TestBrainInspect(t *testing.T) {
 		{
 			name:  "two inspects share one RequestItemList",
 			mails: 2, at: []time.Time{deadline, deadline.Add(time.Second)},
-			run: func(t *testing.T, b *Brain, _ []mail) {
+			run: func(t *testing.T, b *Brain, _ []Mail) {
 				if err := b.wake(t0); err != nil {
 					t.Fatal(err)
 				}
@@ -140,7 +140,7 @@ func TestBrainInspect(t *testing.T) {
 		{
 			name:  "Appearing still due holds it: stale at the deadline, nothing sent",
 			mails: 1, at: []time.Time{deadline},
-			run: func(t *testing.T, b *Brain, _ []mail) {
+			run: func(t *testing.T, b *Brain, _ []Mail) {
 				b.appearing = true
 				heldUntilDeadline(t, b, deadline)
 			},
@@ -149,13 +149,13 @@ func TestBrainInspect(t *testing.T) {
 		{
 			name:  "held until Appearing is out, then it goes out",
 			mails: 1, at: []time.Time{deadline},
-			run: func(t *testing.T, b *Brain, _ []mail) {
+			run: func(t *testing.T, b *Brain, _ []Mail) {
 				b.appearing = true
 				if err := b.wake(t0); err != nil {
 					t.Fatal(err)
 				}
 				b.appearing = false
-				retry := t0.Add(time.Second / frameRate)
+				retry := t0.Add(time.Second / FrameRate)
 				if err := b.wake(retry); err != nil {
 					t.Fatal(err)
 				}
@@ -168,7 +168,7 @@ func TestBrainInspect(t *testing.T) {
 		{
 			name:  "a Logout awaiting its answer holds it",
 			mails: 1, at: []time.Time{deadline},
-			run: func(t *testing.T, b *Brain, _ []mail) {
+			run: func(t *testing.T, b *Brain, _ []Mail) {
 				b.logout.requested, b.logout.pending, b.logout.deadline = true, true, deadline.Add(time.Minute)
 				heldUntilDeadline(t, b, deadline)
 			},
@@ -177,7 +177,7 @@ func TestBrainInspect(t *testing.T) {
 		{
 			name:  "a market visit holds it",
 			mails: 1, at: []time.Time{deadline},
-			run: func(t *testing.T, b *Brain, _ []mail) {
+			run: func(t *testing.T, b *Brain, _ []Mail) {
 				b.market.v.obj = 0x10000001
 				heldUntilDeadline(t, b, deadline)
 			},
@@ -186,7 +186,7 @@ func TestBrainInspect(t *testing.T) {
 		{
 			name:  "a shop purchase holds it and its ItemList answers it",
 			mails: 1, at: []time.Time{deadline},
-			run: func(t *testing.T, b *Brain, _ []mail) {
+			run: func(t *testing.T, b *Brain, _ []Mail) {
 				b.shop.v.npcID, b.shop.step = 30001, shopBuying
 				if err := b.wake(t0); err != nil {
 					t.Fatal(err)
@@ -203,7 +203,7 @@ func TestBrainInspect(t *testing.T) {
 		{
 			name:  "the session ends first: stale",
 			mails: 1, at: []time.Time{deadline},
-			run: func(t *testing.T, b *Brain, _ []mail) {
+			run: func(t *testing.T, b *Brain, _ []Mail) {
 				if err := b.wake(t0); err != nil {
 					t.Fatal(err)
 				}
@@ -231,7 +231,7 @@ func TestBrainInspect(t *testing.T) {
 			s.ClassID, s.Load, s.MaxLoad, s.DeathPenalty, s.RunSpeed = 1, 7000, 10000, 2, 63
 			s.Level, s.HP, s.MaxHP, s.MP, s.MaxMP, s.CP, s.MaxCP = 21, 300, 400, 50, 120, 90, 200
 			out.frames = nil
-			ms := make([]mail, tc.mails)
+			ms := make([]Mail, tc.mails)
 			for i := range ms {
 				ms[i] = inspectMail(tc.at[i])
 				b.command(ms[i], t0)
@@ -283,7 +283,7 @@ func heldUntilDeadline(t *testing.T, b *Brain, deadline time.Time) {
 	if err := b.wake(t0); err != nil {
 		t.Fatal(err)
 	}
-	retry := t0.Add(time.Second / frameRate)
+	retry := t0.Add(time.Second / FrameRate)
 	if at, ok := b.inspect.due(); !ok || !at.Equal(retry) {
 		t.Fatalf("due %v %v, want the retry %v", at, ok, retry)
 	}
@@ -327,7 +327,7 @@ func TestBotInspect(t *testing.T) {
 // TestRequestItemListGate checks that RequestItemList passes no gate of its
 // own: the frame bucket bounds it.
 func TestRequestItemListGate(t *testing.T) {
-	if g := (Action{kind: actItemList}).gate(); g != gateNone {
+	if g := (Action{kind: ActItemList}).gate(); g != gateNone {
 		t.Fatalf("RequestItemList gate %v, want none: the frame bucket bounds it", g)
 	}
 }

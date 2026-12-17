@@ -753,7 +753,7 @@ func (b *Brain) postCraftHandover(now time.Time) bool {
 		return false
 	}
 	town, ok := b.boardTown(now)
-	if !ok || !slices.ContainsFunc(b.readBoard(now).listings, func(l marketListing) bool { return l.owner == c.asideTo && l.town == town }) {
+	if !ok || !slices.ContainsFunc(b.readBoard(now).listings, func(l MarketListing) bool { return l.owner == c.asideTo && l.town == town }) {
 		return false
 	}
 	var rows []buyRow
@@ -775,7 +775,7 @@ func (b *Brain) postCraftHandover(now time.Time) bool {
 // craftAsideStands reports whether the bot's crafting hand-over e still
 // stands on its side: it names the workshop the bot keeps the items aside
 // for, and the bot carries every row.
-func (b *Brain) craftAsideStands(e marketHandover) bool {
+func (b *Brain) craftAsideStands(e MarketHandover) bool {
 	if c := &b.ploot; c.asideTo == 0 || !slices.Contains(e.crafters, c.asideTo) {
 		return false
 	}

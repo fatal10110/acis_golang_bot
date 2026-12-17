@@ -168,7 +168,7 @@ func (b *Brain) engageWalk(id int32, r reach, now time.Time) (Action, bool) {
 		purpose = walkRanged
 	}
 	a, st := b.goTo(e.stand, walkSlop, purpose, now)
-	if duel && a.kind == actMove && a.walk && !b.routeClear(now) {
+	if duel && a.kind == ActMove && a.walk && !b.routeClear(now) {
 		e.skipped = append(e.skipped, e.stand)
 		e.stand = Point{}
 		if len(e.skipped) >= duelStandSkips {

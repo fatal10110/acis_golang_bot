@@ -8,7 +8,7 @@ import "slices"
 const (
 	skillDash             int32 = 4
 	skillAggression       int32 = 28
-	skillDivineHeal       int32 = 45
+	SkillDivineHeal       int32 = 45
 	skillFocusedForce     int32 = 50
 	skillForceBlaster     int32 = 54
 	skillBearTotem        int32 = 76
@@ -24,18 +24,18 @@ const (
 	skillStunningShot     int32 = 101
 	skillEntangle         int32 = 102
 	skillFreezingStrike   int32 = 105
-	skillUltimateDefense  int32 = 110
+	SkillUltimateDefense  int32 = 110
 	skillUltimateEvasion  int32 = 111
 	skillPowerBreak       int32 = 115
 	skillStunningFist     int32 = 120
-	skillBattleRoar       int32 = 121
+	SkillBattleRoar       int32 = 121
 	skillGuts             int32 = 139
 	skillFrenzy           int32 = 176
 	skillSting            int32 = 223
 	skillSprint           int32 = 230
 	skillWildSweep        int32 = 245
-	skillSpoil            int32 = 254
-	skillSweeper          int32 = 42
+	SkillSpoil            int32 = 254
+	SkillSweeper          int32 = 42
 	skillPowerSmash       int32 = 255
 	skillAccuracy         int32 = 256
 	skillHurricaneAssault int32 = 284
@@ -76,25 +76,25 @@ var (
 // RO ES AS, column 6).
 var rapidShot = Step{Skill: skillRapidShot, Weapons: bowBranch, Branch: true, Target: TargetSelf}
 
-// professionKits are the kits of the first professions with a row of their
+// ProfessionKits are the kits of the first professions with a row of their
 // own, by class id (docs/strategy.md, "Behavior per class", columns 3-8):
 // CompileBuild plays them in place of the line's base row (lineKits). Each
 // serves every branch of its class: the weapon gates pick the steps for the
 // weapon the branch wears. Base lists the skills a row tags "(base)": the
 // profession knows them from its base class (TestBehaviorRowsShipped).
-var professionKits = map[int32]ClassKit{
+var ProfessionKits = map[int32]ClassKit{
 	// KN: Aggression opens from 24 (Drain Health before it, and while it
 	// cools), Shield Stun only with a shield, Power Strike; Drain Health
 	// under 60 % HP, Divine Heal under 40 % from 28, Ultimate Defense under
 	// 20 %; Majesty out of combat; rests with Relax.
 	4: {
-		Skills: []int32{skillAggression, skillDrainHealth, skillShieldStun, skillPowerStrike, skillDivineHeal, skillUltimateDefense, skillMajesty, skillRelax, skillDeflectArrow},
+		Skills: []int32{skillAggression, SkillDrainHealth, skillShieldStun, skillPowerStrike, SkillDivineHeal, SkillUltimateDefense, skillMajesty, skillRelax, skillDeflectArrow},
 		Rotation: []Step{
-			{Skill: skillDivineHeal, Target: TargetSelf, SelfHPBelow: 40},
-			{Skill: skillUltimateDefense, Target: TargetSelf, SelfHPBelow: 20},
-			{Skill: skillDrainHealth, SelfHPBelow: 60},
+			{Skill: SkillDivineHeal, Target: TargetSelf, SelfHPBelow: 40},
+			{Skill: SkillUltimateDefense, Target: TargetSelf, SelfHPBelow: 20},
+			{Skill: SkillDrainHealth, SelfHPBelow: 60},
 			{Skill: skillAggression, Opener: true},
-			{Skill: skillDrainHealth, Opener: true},
+			{Skill: SkillDrainHealth, Opener: true},
 			{Skill: skillShieldStun},
 			{Skill: skillPowerStrike},
 		},
@@ -112,9 +112,9 @@ var professionKits = map[int32]ClassKit{
 	// with a blunt, Power Smash, Wild Sweep with a pole and two attackers;
 	// the stance toggles; rests with Relax.
 	1: {
-		Skills: []int32{skillStunAttack, skillPowerSmash, skillWildSweep, skillBattleRoar, skillWarCry, skillAccuracy, skillViciousStance, skillRelax, skillLionheart},
+		Skills: []int32{skillStunAttack, skillPowerSmash, skillWildSweep, SkillBattleRoar, skillWarCry, skillAccuracy, skillViciousStance, skillRelax, skillLionheart},
 		Rotation: []Step{
-			{Skill: skillBattleRoar, Target: TargetSelf, SelfHPBelow: 30},
+			{Skill: SkillBattleRoar, Target: TargetSelf, SelfHPBelow: 30},
 			{Skill: skillWarCry, Target: TargetSelf},
 			{Skill: skillStunAttack},
 			{Skill: skillPowerSmash},
@@ -153,10 +153,10 @@ var professionKits = map[int32]ClassKit{
 	// EK: Elemental Heal under 50 % HP, Ultimate Defense under 20 %;
 	// Aggression opens from 24, Entangle from 36, Power Strike; the auras.
 	19: {
-		Skills: []int32{skillAggression, skillEntangle, skillPowerStrike, skillElementalHeal, skillUltimateDefense, skillDefenseAura, skillAttackAura, skillDeflectArrow},
+		Skills: []int32{skillAggression, skillEntangle, skillPowerStrike, SkillElementalHeal, SkillUltimateDefense, skillDefenseAura, skillAttackAura, skillDeflectArrow},
 		Rotation: []Step{
-			{Skill: skillElementalHeal, Target: TargetSelf, SelfHPBelow: 50},
-			{Skill: skillUltimateDefense, Target: TargetSelf, SelfHPBelow: 20},
+			{Skill: SkillElementalHeal, Target: TargetSelf, SelfHPBelow: 50},
+			{Skill: SkillUltimateDefense, Target: TargetSelf, SelfHPBelow: 20},
 			{Skill: skillAggression, Opener: true},
 			{Skill: skillEntangle, Opener: true},
 			{Skill: skillPowerStrike},
@@ -175,9 +175,9 @@ var professionKits = map[int32]ClassKit{
 	// branches, then the dagger and bow steps; the stance toggles; Sprint to
 	// flee; the auras.
 	22: {
-		Skills: []int32{skillEntangle, skillBleed, skillMortalBlow, skillStunningShot, skillPowerShot, skillElementalHeal, skillUltimateEvasion, skillRapidShot, skillAccuracy, skillViciousStance, skillSprint, skillDefenseAura, skillAttackAura},
+		Skills: []int32{skillEntangle, skillBleed, skillMortalBlow, skillStunningShot, skillPowerShot, SkillElementalHeal, skillUltimateEvasion, skillRapidShot, skillAccuracy, skillViciousStance, skillSprint, skillDefenseAura, skillAttackAura},
 		Rotation: slices.Concat([]Step{
-			{Skill: skillElementalHeal, Target: TargetSelf, SelfHPBelow: 50},
+			{Skill: SkillElementalHeal, Target: TargetSelf, SelfHPBelow: 50},
 			{Skill: skillUltimateEvasion, Target: TargetSelf, SelfHPBelow: 30},
 			rapidShot,
 			{Skill: skillEntangle, Opener: true},
@@ -198,12 +198,12 @@ var professionKits = map[int32]ClassKit{
 	// Power Break from 32; Sting with its weapons from 24, Freezing Strike
 	// from 36, Power Strike; the auras.
 	32: {
-		Skills: []int32{skillAggression, skillDrainHealth, skillPowerBreak, skillSting, skillFreezingStrike, skillPowerStrike, skillUltimateDefense, skillDefenseAura, skillAttackAura, skillDeflectArrow, skillPoison},
+		Skills: []int32{skillAggression, SkillDrainHealth, skillPowerBreak, skillSting, skillFreezingStrike, skillPowerStrike, SkillUltimateDefense, skillDefenseAura, skillAttackAura, skillDeflectArrow, skillPoison},
 		Rotation: []Step{
-			{Skill: skillUltimateDefense, Target: TargetSelf, SelfHPBelow: 20},
-			{Skill: skillDrainHealth, SelfHPBelow: 60},
+			{Skill: SkillUltimateDefense, Target: TargetSelf, SelfHPBelow: 20},
+			{Skill: SkillDrainHealth, SelfHPBelow: 60},
 			{Skill: skillAggression, Opener: true, Role: RoleSupport},
-			{Skill: skillDrainHealth, Opener: true},
+			{Skill: SkillDrainHealth, Opener: true},
 			{Skill: skillPowerBreak, Opener: true},
 			{Skill: skillSting},
 			{Skill: skillFreezingStrike},
@@ -223,12 +223,12 @@ var professionKits = map[int32]ClassKit{
 	// Bleed, Mortal Blow and Sting from 24; the bow steps; the stance
 	// toggles; the auras.
 	35: {
-		Skills: []int32{skillDrainHealth, skillBleed, skillMortalBlow, skillSting, skillStunningShot, skillPowerShot, skillUltimateEvasion, skillRapidShot, skillAccuracy, skillViciousStance, skillDefenseAura, skillAttackAura, skillPoison, skillPowerBreak},
+		Skills: []int32{SkillDrainHealth, skillBleed, skillMortalBlow, skillSting, skillStunningShot, skillPowerShot, skillUltimateEvasion, skillRapidShot, skillAccuracy, skillViciousStance, skillDefenseAura, skillAttackAura, skillPoison, skillPowerBreak},
 		Rotation: slices.Concat([]Step{
 			{Skill: skillUltimateEvasion, Target: TargetSelf, SelfHPBelow: 30},
 			rapidShot,
-			{Skill: skillDrainHealth, SelfHPBelow: 60},
-			{Skill: skillDrainHealth, Weapons: daggerBranch, Branch: true, Opener: true},
+			{Skill: SkillDrainHealth, SelfHPBelow: 60},
+			{Skill: SkillDrainHealth, Weapons: daggerBranch, Branch: true, Opener: true},
 		}, daggerSteps, []Step{
 			{Skill: skillSting, Weapons: daggerBranch, Branch: true},
 		}, bowSteps),
@@ -247,9 +247,9 @@ var professionKits = map[int32]ClassKit{
 	// Frenzy is on), Rage in combat from 24; Stun Attack with a blunt, Power
 	// Smash; the stance toggles; rests with Relax.
 	45: {
-		Skills: []int32{skillStunAttack, skillPowerSmash, skillBattleRoar, skillRage, skillFrenzy, skillGuts, skillAccuracy, skillViciousStance, skillRelax, skillLionheart},
+		Skills: []int32{skillStunAttack, skillPowerSmash, SkillBattleRoar, skillRage, skillFrenzy, skillGuts, skillAccuracy, skillViciousStance, skillRelax, skillLionheart},
 		Rotation: []Step{
-			{Skill: skillBattleRoar, Target: TargetSelf, SelfHPBelow: 30},
+			{Skill: SkillBattleRoar, Target: TargetSelf, SelfHPBelow: 30},
 			{Skill: skillFrenzy, Target: TargetSelf, SelfHPBelow: 30},
 			{Skill: skillGuts, Target: TargetSelf, SelfHPBelow: 30},
 			{Skill: skillRage, Target: TargetSelf},
@@ -298,13 +298,13 @@ var professionKits = map[int32]ClassKit{
 	// SC: Spoil opens on a fresh target, then Stun Attack with a blunt;
 	// Sweeper on the spoiled corpse (ruleSweep).
 	54: {
-		Skills: []int32{skillSpoil, skillStunAttack, skillSweeper},
+		Skills: []int32{SkillSpoil, skillStunAttack, SkillSweeper},
 		Rotation: []Step{
-			{Skill: skillSpoil, Spoil: true},
+			{Skill: SkillSpoil, Spoil: true},
 			{Skill: skillStunAttack},
 		},
 		PvP:   scavengerPvP,
-		Sweep: skillSweeper,
+		Sweep: SkillSweeper,
 		Thresholds: Thresholds{
 			CriticalHP: 15, CrowdedHP: 60, OutmatchedHP: 30, MPReserve: 10,
 			SitHP: 35, SitMP: 20, StandHP: 90, StandMP: 80,

@@ -24,7 +24,7 @@ func TestFightOnStandPoints(t *testing.T) {
 		self     Point
 		mob      Point
 		cast     bool
-		wantKind actionKind
+		wantKind ActionKind
 		wantWalk bool
 		// wantReach is how far from the mob the walk's stand point may lie
 		// (a melee one also has the straight line to it open).
@@ -33,23 +33,23 @@ func TestFightOnStandPoints(t *testing.T) {
 	}{
 		{
 			name: "melee, line open: attack", self: scenePoint(geotest.UBehind, 0, 0), mob: scenePoint(geotest.UBehind, 10, 0),
-			wantKind: actAttack,
+			wantKind: ActAttack,
 		},
 		{
 			name: "melee behind the U's base: walk to a stand point", self: scenePoint(geotest.UInside, 0, 0), mob: scenePoint(geotest.UBehind, 0, 0),
-			wantKind: actMove, wantWalk: true, wantReach: meleeStand,
+			wantKind: ActMove, wantWalk: true, wantReach: meleeStand,
 		},
 		{
 			name: "cast, line open: cast", self: scenePoint(geotest.UBehind, 0, 0), mob: scenePoint(geotest.UBehind, 20, 0), cast: true,
-			wantKind: actCast,
+			wantKind: ActCast,
 		},
 		{
 			name: "cast behind the U's base, out of sight: walk to a stand point in sight", self: scenePoint(geotest.UInside, 0, 0), mob: scenePoint(geotest.UBehind, 0, 0), cast: true,
-			wantKind: actMove, wantWalk: true, wantReach: rangedReach,
+			wantKind: ActMove, wantWalk: true, wantReach: rangedReach,
 		},
 		{
 			name: "mob inside the walled pocket: blacklisted", self: scenePoint(geotest.PocketOutside, 0, 0), mob: scenePoint(geotest.PocketInside, 0, 0),
-			wantKind: actHold, wantBlocked: true,
+			wantKind: ActHold, wantBlocked: true,
 		},
 	}
 	for _, tt := range tests {
@@ -99,7 +99,7 @@ func TestFightWalksAgainWhenTheLineCloses(t *testing.T) {
 	b.world.Target = engageMob
 	now := t0.Add(time.Second)
 	a := b.fight(engageMob, now)
-	if a.kind != actAttack {
+	if a.kind != ActAttack {
 		t.Fatalf("line open: kind %v, want an attack", a.kind)
 	}
 	if ok, err := b.send(a, now); !ok || err != nil {
@@ -108,7 +108,7 @@ func TestFightWalksAgainWhenTheLineCloses(t *testing.T) {
 	b.world.Apply(NPCInfo{ObjectID: engageMob, NPCID: 20001, Attackable: true, Pos: scenePoint(geotest.UBehind, 0, 0)}, now)
 	now = now.Add(time.Second)
 	a = b.fight(engageMob, now)
-	if a.kind != actMove || !a.walk {
+	if a.kind != ActMove || !a.walk {
 		t.Fatalf("line closed: kind %v walk %v (%s), want a walker move", a.kind, a.walk, b.walk.reason)
 	}
 	if ok, err := b.send(a, now); !ok || err != nil {
@@ -129,12 +129,12 @@ func TestLootOnStandPoints(t *testing.T) {
 		name     string
 		self     Point
 		item     Point
-		wantKind actionKind
+		wantKind ActionKind
 		wantWalk bool
 		wantSkip bool
 	}{
-		{name: "open: pick up", self: scenePoint(geotest.UBehind, 0, 0), item: scenePoint(geotest.UBehind, 8, 0), wantKind: actPickup},
-		{name: "behind the U's base: walk to a stand point", self: scenePoint(geotest.UInside, 0, 0), item: scenePoint(geotest.UBehind, 0, 0), wantKind: actMove, wantWalk: true},
+		{name: "open: pick up", self: scenePoint(geotest.UBehind, 0, 0), item: scenePoint(geotest.UBehind, 8, 0), wantKind: ActPickup},
+		{name: "behind the U's base: walk to a stand point", self: scenePoint(geotest.UInside, 0, 0), item: scenePoint(geotest.UBehind, 0, 0), wantKind: ActMove, wantWalk: true},
 		{name: "inside the walled pocket: given up", self: scenePoint(geotest.PocketOutside, 0, 0), item: scenePoint(geotest.PocketInside, 0, 0), wantSkip: true},
 	}
 	for _, tt := range tests {

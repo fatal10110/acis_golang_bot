@@ -39,7 +39,7 @@ func TestWorldResurrectOffer(t *testing.T) {
 func deathStep(t *testing.T, b *Brain, now time.Time) (string, Action) {
 	t.Helper()
 	name, a := b.decide(now)
-	if a.kind != actHold {
+	if a.kind != ActHold {
 		if _, err := b.send(a, now); err != nil {
 			t.Fatal(err)
 		}
@@ -66,7 +66,7 @@ func TestRuleDeadRecover(t *testing.T) {
 	const wait = 5 * time.Minute
 	village := Die{ObjectID: selfID, Restart: RestartPoints{Village: true}}
 	offer := ConfirmDlg{MessageID: confirmResurrect, Name: "cleric"}
-	restart := botwire.EncodeRequestRestartPoint(restartVillage)
+	restart := botwire.EncodeRequestRestartPoint(RestartVillage)
 	tests := []struct {
 		name    string
 		recover func(*RecoverPolicy)
@@ -106,7 +106,7 @@ func TestRuleDeadRecover(t *testing.T) {
 // waits as for a living member.
 func TestRuleDeadNoRaiser(t *testing.T) {
 	village := Die{ObjectID: selfID, Restart: RestartPoints{Village: true}}
-	restart := botwire.EncodeRequestRestartPoint(restartVillage)
+	restart := botwire.EncodeRequestRestartPoint(RestartVillage)
 	down := gmAlive()
 	down.HP = 0
 	for _, tt := range []struct {
@@ -145,15 +145,15 @@ func TestDeadBotReturnsToLeader(t *testing.T) {
 		Die{ObjectID: selfID, Restart: RestartPoints{Village: true}},
 		ConfirmDlg{MessageID: confirmResurrect, Name: "GM"},
 	)
-	if name, a := deathStep(t, b, at(time.Second)); name != "dead" || a.kind != actDlgAnswer {
+	if name, a := deathStep(t, b, at(time.Second)); name != "dead" || a.kind != ActDlgAnswer {
 		t.Fatalf("first decision %q kind %d, want the offer answered", name, a.kind)
 	}
 	// The server never revived: the answer holds a restart for restartRetry,
 	// then the rest of the wait runs out.
-	if name, a := deathStep(t, b, at(5*time.Minute-time.Second)); name != "dead" || a.kind != actHold {
+	if name, a := deathStep(t, b, at(5*time.Minute-time.Second)); name != "dead" || a.kind != ActHold {
 		t.Fatalf("in the wait: %q kind %d, want dead holding", name, a.kind)
 	}
-	if name, a := deathStep(t, b, at(5*time.Minute)); name != "dead" || a.kind != actRestart {
+	if name, a := deathStep(t, b, at(5*time.Minute)); name != "dead" || a.kind != ActRestart {
 		t.Fatalf("after the wait: %q kind %d, want a restart", name, a.kind)
 	}
 	town := Point{X: 1000, Y: 2000}
@@ -166,7 +166,7 @@ func TestDeadBotReturnsToLeader(t *testing.T) {
 	}
 	var to Point
 	for d := 3 * time.Second; d < 10*time.Second && to == (Point{}); d += 100 * time.Millisecond {
-		if name, a := deathStep(t, b, at(5*time.Minute+d)); a.kind == actMove {
+		if name, a := deathStep(t, b, at(5*time.Minute+d)); a.kind == ActMove {
 			if name != "follow" {
 				t.Fatalf("moved by %q, want follow", name)
 			}
@@ -195,15 +195,15 @@ func newLeaderBrain(t *testing.T) *Brain {
 func TestLeaderDeadSitByBody(t *testing.T) {
 	b := newLeaderBrain(t)
 	deathApply(t, b, at(time.Second), Die{ObjectID: gmID})
-	if name, a := deathStep(t, b, at(2*time.Second)); name != "leader" || a.kind != actSitStand {
+	if name, a := deathStep(t, b, at(2*time.Second)); name != "leader" || a.kind != ActSitStand {
 		t.Fatalf("leader dead: %q kind %d, want leader sitting down", name, a.kind)
 	}
 	deathApply(t, b, at(2500*time.Millisecond), ChangeWaitType{ObjectID: selfID, Type: WaitSitting})
-	if name, a := deathStep(t, b, at(3*time.Second)); name != "leader" || a.kind != actHold {
+	if name, a := deathStep(t, b, at(3*time.Second)); name != "leader" || a.kind != ActHold {
 		t.Fatalf("sitting by the body: %q kind %d, want leader holding", name, a.kind)
 	}
 	deathApply(t, b, at(4*time.Second), Revive{ObjectID: gmID})
-	if name, a := deathStep(t, b, at(5*time.Second)); name != "leader" || a.kind != actSitStand {
+	if name, a := deathStep(t, b, at(5*time.Second)); name != "leader" || a.kind != ActSitStand {
 		t.Fatalf("leader revived: %q kind %d, want leader standing up", name, a.kind)
 	}
 	deathApply(t, b, at(5500*time.Millisecond), ChangeWaitType{ObjectID: selfID, Type: WaitStanding})
@@ -215,7 +215,7 @@ func TestLeaderDeadSitByBody(t *testing.T) {
 func TestLeaderDeadFarAway(t *testing.T) {
 	b := newLeaderBrain(t)
 	deathApply(t, b, at(time.Second), CharInfo{ObjectID: gmID, Name: "GM", Pos: Point{X: 5000}, RunSpeed: 100}, Die{ObjectID: gmID})
-	if name, a := deathStep(t, b, at(2*time.Second)); name != "follow" || a.kind == actSitStand {
+	if name, a := deathStep(t, b, at(2*time.Second)); name != "follow" || a.kind == ActSitStand {
 		t.Fatalf("body far away: %q kind %d, want follow", name, a.kind)
 	}
 }
@@ -225,7 +225,7 @@ func TestLeaderLeftFallsBackToTown(t *testing.T) {
 	lost := at(time.Second)
 	deathApply(t, b, lost, PartySmallWindowDeleteAll{}, DeleteObject{ObjectID: gmID})
 	wait := b.persona.Recover.LeaderWait
-	if name, a := deathStep(t, b, lost.Add(wait-time.Millisecond)); name != "leader" || a.kind != actHold {
+	if name, a := deathStep(t, b, lost.Add(wait-time.Millisecond)); name != "leader" || a.kind != ActHold {
 		t.Fatalf("in the wait: %q kind %d, want leader holding", name, a.kind)
 	}
 	now := lost.Add(wait)
@@ -238,11 +238,11 @@ func TestLeaderLeftFallsBackToTown(t *testing.T) {
 		t.Fatalf("after the whisper: %q kind %d, want /unstuck", name, a.kind)
 	}
 	deathApply(t, b, now.Add(time.Second), MagicSkillUse{CasterID: selfID, TargetID: selfID, SkillID: 2099, HitTime: 5 * time.Minute})
-	if name, a := deathStep(t, b, now.Add(4*time.Minute)); name != "leader" || a.kind != actHold {
+	if name, a := deathStep(t, b, now.Add(4*time.Minute)); name != "leader" || a.kind != ActHold {
 		t.Fatalf("recall casting: %q kind %d, want leader holding", name, a.kind)
 	}
 	// The cast ended with no recall: ask again.
-	if name, a := deathStep(t, b, now.Add(5*time.Minute+time.Second)); name != "leader" || a.kind != actUserCommand {
+	if name, a := deathStep(t, b, now.Add(5*time.Minute+time.Second)); name != "leader" || a.kind != ActUserCommand {
 		t.Fatalf("recall ended without a teleport: %q kind %d, want /unstuck again", name, a.kind)
 	}
 	home := now.Add(6 * time.Minute)
@@ -267,11 +267,11 @@ func TestLeaderTeleported(t *testing.T) {
 	if b.lead.lost.IsZero() || !b.lead.teleported {
 		t.Fatalf("watch = %+v, want the leader lost by teleport", b.lead)
 	}
-	if name, a := deathStep(t, b, lost.Add(time.Minute)); name != "leader" || a.kind != actHold {
+	if name, a := deathStep(t, b, lost.Add(time.Minute)); name != "leader" || a.kind != ActHold {
 		t.Fatalf("in the wait: %q kind %d, want leader holding", name, a.kind)
 	}
 	b.lead.told, b.lead.home = true, true
-	if name, a := deathStep(t, b, lost.Add(10*time.Minute)); name != "leader" || a.kind != actHold {
+	if name, a := deathStep(t, b, lost.Add(10*time.Minute)); name != "leader" || a.kind != ActHold {
 		t.Fatalf("in town with the leader away: %q kind %d, want leader holding", name, a.kind)
 	}
 	deathApply(t, b, lost.Add(11*time.Minute), CharInfo{ObjectID: gmID, Name: "GM", Pos: Point{X: 300}})
@@ -290,7 +290,7 @@ func TestLeaderLossEdges(t *testing.T) {
 		wantLost bool
 	}{
 		{"bot left on its own", func(b *Brain) {
-			if _, err := b.send(leavePartyAction(), at(time.Second)); err != nil {
+			if _, err := b.send(LeavePartyAction(), at(time.Second)); err != nil {
 				t.Fatal(err)
 			}
 			deathApply(t, b, at(2*time.Second), PartySmallWindowDeleteAll{})

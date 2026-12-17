@@ -14,11 +14,11 @@ func TestBrainStoreGivenLoot(t *testing.T) {
 	b := newStoreBrain(t, 1000, adenaStack(1000), skinLoot)
 	manage := PrivateStoreManageListSell{OwnerID: selfID, Adena: 1000, Candidates: []StoreItem{skinCand, swordCand}}
 	runTrainerSteps(t, b, []trainerStep{
-		{name: "open", at: time.Second, wantRule: "store", wantKind: actStoreManage, wantPayload: botwire.EncodeRequestPrivateStoreManageSell()},
-		{name: "title", at: 2 * time.Second, events: []Event{manage}, wantRule: "store", wantKind: actStoreTitle, wantPayload: botwire.EncodeSetPrivateStoreMsgSell("Loot for sale")},
+		{name: "open", at: time.Second, wantRule: "store", wantKind: ActStoreManage, wantPayload: botwire.EncodeRequestPrivateStoreManageSell()},
+		{name: "title", at: 2 * time.Second, events: []Event{manage}, wantRule: "store", wantKind: ActStoreTitle, wantPayload: botwire.EncodeSetPrivateStoreMsgSell("Loot for sale")},
 		{
 			name: "list", at: 3 * time.Second, events: []Event{InventoryUpdate{Changes: []ItemChange{{State: ItemAdded, Item: swordLoot}}}},
-			wantRule: "store", wantKind: actStoreList,
+			wantRule: "store", wantKind: ActStoreList,
 			wantPayload: botwire.EncodeSetPrivateStoreListSell(false, []storeRow{{Object: 102, Count: 10, Price: 7}, {Object: 107, Count: 1, Price: 700}}),
 		},
 	})

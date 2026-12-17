@@ -82,14 +82,14 @@ func TestFollowerSwimBudget(t *testing.T) {
 			b.world.Self.SwimSpeed = 15
 			b.world.Self.HP, b.world.Self.MaxHP = tc.hp, tc.maxHP
 			for i := range tc.mobs {
-				b.world.Objects[int32(5000+i)] = &Object{Kind: KindNPC, Attackable: true, move: stopAt(riverPoint(218, 100+10*i))}
+				b.world.Objects[int32(5000+i)] = &Object{Kind: KindNPC, Attackable: true, move: StopAt(riverPoint(218, 100+10*i))}
 			}
 			if tc.mobs > 0 {
 				// Not a ground-level monster of the dry side.
-				b.world.Objects[9000] = &Object{Kind: KindNPC, Attackable: true, move: stopAt(riverPoint(150, 100))}
+				b.world.Objects[9000] = &Object{Kind: KindNPC, Attackable: true, move: StopAt(riverPoint(150, 100))}
 			}
 			a, st := b.goTo(riverPoint(290, 100), 0, tc.purpose, t0)
-			if st != walkWalking || a.kind != actMove {
+			if st != walkWalking || a.kind != ActMove {
 				t.Fatalf("status %v kind %v (%s), want a move", st, a.kind, b.walk.reason)
 			}
 			if got := swimsRoute(b); got != tc.swims {
@@ -122,7 +122,7 @@ func TestTrackWet(t *testing.T) {
 	n := testRiverNav(t)
 	b, _, _ := newNavBrain(t, n, Persona{}, riverPoint(150, 100))
 	at := func(p Point, d time.Duration) time.Duration {
-		b.world.Self.move = stopAt(p)
+		b.world.Self.move = StopAt(p)
 		b.trackWet(t0.Add(d))
 		return b.walk.wetFor(t0.Add(d))
 	}
@@ -214,7 +214,7 @@ func TestHurtFollowerSwimsAshore(t *testing.T) {
 	if got, want := b.walk.plan.Swim, b.walk.breath; got != want || want <= 0 {
 		t.Errorf("follow swim limit %.0f, want the one breath %.0f", got, want)
 	}
-	if st != walkWalking || a.kind != actMove || b.walk.escaping {
+	if st != walkWalking || a.kind != ActMove || b.walk.escaping {
 		t.Errorf("status %v kind %v escaping %v (%s), want a move toward land", st, a.kind, b.walk.escaping, b.walk.reason)
 	}
 	if !b.walk.segmentOK(moveOrigin(a.payload), moveTarget(a.payload)) {
@@ -251,7 +251,7 @@ func TestFollowerSwimsToLeaderInWater(t *testing.T) {
 			lines := strings.Count(logs.String(), `msg="follow unreachable by water"`)
 			count := reg.Collect(t0).NavFollowWater
 			if tc.swims {
-				if st != walkWalking || a.kind != actMove || !swimsRoute(b) {
+				if st != walkWalking || a.kind != ActMove || !swimsRoute(b) {
 					t.Fatalf("status %v kind %v swims %v (%s), want a swim to the leader", st, a.kind, swimsRoute(b), b.walk.reason)
 				}
 				if lines != 0 || count != 0 {

@@ -87,7 +87,7 @@ func TestPvPRowNukerKits(t *testing.T) {
 		{"WC", classWarcryer, wc},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			kit := professionKits[tc.class]
+			kit := ProfessionKits[tc.class]
 			if got := stepSkills(kit.PvP); !slices.Equal(got, tc.want) {
 				t.Errorf("kit PvP %v, want %v", got, tc.want)
 			}
@@ -148,8 +148,8 @@ func TestPvPRowSN(t *testing.T) {
 		},
 		{name: "vs a Cleric's Heal, a strong hit: Aura Bolt", class: classSorcerer, level: 40, opp: lyrCleric, setup: both(opened, matk(5000), healCast(5*time.Second)), skill: skillAuraBolt},
 		{name: "vs a Cleric's Heal, a weak hit: no Int", class: classSorcerer, level: 40, opp: lyrCleric, setup: both(opened, healCast(5*time.Second)), skill: skillProminence},
-		{name: "breaking off: Ice Bolt", class: classSorcerer, level: 40, opp: lyrWarrior, setup: both(breaking, reusing(skillVampiricTouch)), skill: skillIceBolt},
-		{name: "breaking off, still slowed: the flee", class: classSorcerer, level: 40, opp: lyrWarrior, setup: both(breaking, reusing(skillVampiricTouch), landedOn(skillIceBolt)), move: true},
+		{name: "breaking off: Ice Bolt", class: classSorcerer, level: 40, opp: lyrWarrior, setup: both(breaking, reusing(SkillVampiricTouch)), skill: skillIceBolt},
+		{name: "breaking off, still slowed: the flee", class: classSorcerer, level: 40, opp: lyrWarrior, setup: both(breaking, reusing(SkillVampiricTouch), landedOn(skillIceBolt)), move: true},
 	})
 }
 
@@ -173,8 +173,8 @@ func TestPvPRowSG(t *testing.T) {
 		{name: "vs a caster, opened: Hydro Blast ahead of Solar Spark", class: classSpellsinger, level: 40, opp: lyrMystic, setup: opened, skill: skillHydroBlast},
 		{name: "vs a caster, Hydro Blast on reuse: Solar Flare, no Frost Bolt", class: classSpellsinger, level: 40, opp: lyrMystic, setup: both(opened, reusing(skillHydroBlast)), skill: skillSolarFlare},
 		{name: "vs a Cleric's Heal, a strong hit: Aura Bolt", class: classSpellsinger, level: 40, opp: lyrCleric, setup: both(opened, matk(5000), healCast(5*time.Second)), skill: skillAuraBolt},
-		{name: "breaking off: Frost Bolt", class: classSpellsinger, level: 40, opp: lyrWarrior, setup: both(breaking, reusing(skillSelfHeal)), skill: skillFrostBolt},
-		{name: "breaking off, still slowed: the flee", class: classSpellsinger, level: 40, opp: lyrWarrior, setup: both(breaking, reusing(skillSelfHeal), landedOn(skillFrostBolt)), move: true},
+		{name: "breaking off: Frost Bolt", class: classSpellsinger, level: 40, opp: lyrWarrior, setup: both(breaking, reusing(SkillSelfHeal)), skill: skillFrostBolt},
+		{name: "breaking off, still slowed: the flee", class: classSpellsinger, level: 40, opp: lyrWarrior, setup: both(breaking, reusing(SkillSelfHeal), landedOn(skillFrostBolt)), move: true},
 	})
 }
 
@@ -186,7 +186,7 @@ func TestPvPRowSG(t *testing.T) {
 // Break: Ice Bolt.
 func TestPvPRowSH(t *testing.T) {
 	silenced := both(landedOn(skillSilence), foeSeen(lyrCleric, Point{Y: 300}, muted))
-	sustain := reusing(skillVampiricClaw, skillVampiricTouch)
+	sustain := reusing(SkillVampiricClaw, SkillVampiricTouch)
 	runPvPRowCases(t, []pvpRowCase{
 		{name: "vs a Cleric: Silence", class: classSpellhowler, level: 40, opp: lyrCleric, skill: skillSilence},
 		{name: "vs a Cleric, muted: Curse: Poison", class: classSpellhowler, level: 40, opp: lyrCleric, setup: silenced, skill: skillCursePoison},
@@ -228,7 +228,7 @@ func TestPvPRowSH(t *testing.T) {
 func TestPvPRowWC(t *testing.T) {
 	near := foeSeen(lyrCleric, Point{Y: 50}, 0)
 	blunt := wield("BLUNT")
-	sustain := reusing(skillStealEssence, skillLifeDrain)
+	sustain := reusing(SkillStealEssence, skillLifeDrain)
 	// far is a melee opponent 600 away: within Dreaming Spirit's and
 	// Fear's 600 range, too far to break their cast (breakCastOK).
 	far := func(abnormal int32) func(*testing.T, *Brain) { return foeSeen(lyrWarrior, Point{Y: 600}, abnormal) }
@@ -240,7 +240,7 @@ func TestPvPRowWC(t *testing.T) {
 			setup: both(blunt, opened, near, reusing(skillHammerCrush), healCast(5*time.Second)), skill: skillStunAttack,
 		},
 		{name: "vs melee in reach: Hammer Crush at reuse", class: classWarcryer, level: 40, opp: lyrWarrior, setup: both(blunt, foeSeen(lyrWarrior, Point{Y: 50}, 0)), skill: skillHammerCrush},
-		{name: "vs melee at 300: Steal Essence opens", class: classWarcryer, level: 40, opp: lyrWarrior, setup: blunt, skill: skillStealEssence},
+		{name: "vs melee at 300: Steal Essence opens", class: classWarcryer, level: 40, opp: lyrWarrior, setup: blunt, skill: SkillStealEssence},
 		{name: "vs melee at 300, opened: Frost Flame", class: classWarcryer, level: 40, opp: lyrWarrior, setup: both(blunt, opened), skill: skillFrostFlame},
 		{name: "vs a Cleric, opened: Aura Sink", class: classWarcryer, level: 40, opp: lyrCleric, setup: opened, skill: skillAuraSink},
 		{name: "vs a caster: Chant of Fire", class: classWarcryer, level: 40, opp: lyrMystic, skill: skillChantFire},

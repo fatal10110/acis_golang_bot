@@ -59,8 +59,8 @@ func ledgerTravel() *TravelMap {
 }
 
 // shots asks for one craft's batch of Soulshot D at 15 a shot.
-func shots(customer int32) marketDemand {
-	return marketDemand{customer: customer, demandPiece: demandPiece{item: soulshotD, most: 15, pays: 15, recipe: 20, units: 156}}
+func shots(customer int32) MarketDemand {
+	return MarketDemand{customer: customer, DemandPiece: DemandPiece{item: soulshotD, most: 15, pays: 15, recipe: 20, units: 156}}
 }
 
 // TestLedgerBuild (DH3): the ledger sums the posted demand, takes the
@@ -75,7 +75,7 @@ func TestLedgerBuild(t *testing.T) {
 	scrollRow := func(worth int64) LedgerItem {
 		return LedgerItem{Item: ldScroll1804, Source: SourceSpoiled, Customers: 3, Units: 1, Outstanding: 1, Worth: worth, Monsters: []int32{ldTurek}}
 	}
-	threeCustomers := marketView{demand: []marketDemand{shots(1), shots(2), shots(3)}}
+	threeCustomers := MarketView{demand: []MarketDemand{shots(1), shots(2), shots(3)}}
 	tests := []struct {
 		name string
 		in   ledgerInput
@@ -86,7 +86,7 @@ func TestLedgerBuild(t *testing.T) {
 			// recipe 20: its scroll is wanted at 468 x 15, Crystal D is
 			// crystallized and Soul Ore bought, so neither is hunted.
 			name: "Soulshot D, no learned workshop",
-			in:   ledgerInput{marketView: threeCustomers},
+			in:   ledgerInput{MarketView: threeCustomers},
 			want: []LedgerItem{
 				{Item: soulshotD, Source: SourceCrafted, Customers: 3, Units: 468, Outstanding: 468, Worth: 15, Hunt: 15, Recipe: 20},
 				scrollRow(468 * 15), soulOreRow(9), crystalRow(3),
@@ -95,9 +95,9 @@ func TestLedgerBuild(t *testing.T) {
 		{
 			// A sell store lists 100 shots: 368 are left, still three crafts.
 			name: "listing of 100 shots",
-			in: ledgerInput{marketView: marketView{
+			in: ledgerInput{MarketView: MarketView{
 				demand:   threeCustomers.demand,
-				listings: []marketListing{{owner: 50, sell: []marketSellRow{{item: soulshotD, count: 100, price: 12}}}},
+				listings: []MarketListing{{owner: 50, sell: []MarketSellRow{{item: soulshotD, count: 100, price: 12}}}},
 			}},
 			want: []LedgerItem{
 				{Item: soulshotD, Source: SourceCrafted, Customers: 3, Units: 468, Supply: 100, Outstanding: 368, Worth: 15, Hunt: 15, Recipe: 20},
@@ -109,10 +109,10 @@ func TestLedgerBuild(t *testing.T) {
 			// left. A workshop learned recipe 20: no scroll is wanted.
 			name: "stock, a found claim and a learned recipe",
 			in: ledgerInput{
-				marketView: marketView{
+				MarketView: MarketView{
 					demand: threeCustomers.demand,
 					claims: []wantClaim{{bot: 60, item: soulshotD, found: true}, {bot: 61, item: soulshotD}},
-					roster: []rosterEntry{{owner: 70, createItem: 2, book: []int32{20}}},
+					roster: []RosterEntry{{owner: 70, createItem: 2, book: []int32{20}}},
 				},
 				stock: map[int32]int64{soulshotD: 50},
 			},
@@ -126,9 +126,9 @@ func TestLedgerBuild(t *testing.T) {
 			// holds one product and the A of two crafts.
 			name: "learned recipe, lacking materials only",
 			in: ledgerInput{
-				marketView: marketView{
-					demand: []marketDemand{{customer: 1, demandPiece: demandPiece{item: ldProduct, most: 1000, pays: 1000, recipe: ldRecipe, units: 3}}},
-					roster: []rosterEntry{{owner: 70, createItem: 1, book: []int32{ldRecipe}}},
+				MarketView: MarketView{
+					demand: []MarketDemand{{customer: 1, DemandPiece: DemandPiece{item: ldProduct, most: 1000, pays: 1000, recipe: ldRecipe, units: 3}}},
+					roster: []RosterEntry{{owner: 70, createItem: 1, book: []int32{ldRecipe}}},
 				},
 				stock: map[int32]int64{ldProduct: 1, ldMatA: 4},
 			},
@@ -140,7 +140,7 @@ func TestLedgerBuild(t *testing.T) {
 		{
 			// A next-grade set piece only monsters give maps to them.
 			name: "drop-only set piece",
-			in:   ledgerInput{grade: []marketGrade{{customer: 7, gradePiece: gradePiece{item: ldSetLegs, most: 20000, pays: 5000}}}},
+			in:   ledgerInput{grade: []marketGrade{{customer: 7, GradePiece: GradePiece{item: ldSetLegs, most: 20000, pays: 5000}}}},
 			want: []LedgerItem{
 				{Item: ldSetLegs, Source: SourceDropped, Customers: 1, Units: 1, Outstanding: 1, Worth: 20000, Hunt: 5000, Monsters: []int32{ldOrcNPC, ldBugNPC}},
 			},
@@ -148,7 +148,7 @@ func TestLedgerBuild(t *testing.T) {
 		{
 			// X is made of Y and Y of X: the chain stops at X.
 			name: "cycle",
-			in:   ledgerInput{marketView: marketView{demand: []marketDemand{{customer: 1, demandPiece: demandPiece{item: ldCycleX, most: 300, pays: 300, units: 1}}}}},
+			in:   ledgerInput{MarketView: MarketView{demand: []MarketDemand{{customer: 1, DemandPiece: DemandPiece{item: ldCycleX, most: 300, pays: 300, units: 1}}}}},
 			want: []LedgerItem{
 				{Item: ldCycleX, Source: SourceCrafted, Customers: 1, Units: 1, Outstanding: 1, Worth: 300, Hunt: 300, Recipe: ldRecipeX},
 				{Item: ldScrollX, Source: SourceNone, Customers: 1, Units: 1, Outstanding: 1, Worth: 300},
@@ -161,8 +161,8 @@ func TestLedgerBuild(t *testing.T) {
 			// up, at the highest price posted.
 			name: "wants and projects",
 			in: ledgerInput{
-				marketView: marketView{wants: []marketWant{{owner: 70, wantPiece: wantPiece{item: ldMatB, units: 1, price: 90}}}},
-				projects:   []marketWant{{owner: 8, wantPiece: wantPiece{item: ldMatB, units: 4}}},
+				MarketView: MarketView{wants: []marketWant{{owner: 70, WantPiece: WantPiece{item: ldMatB, units: 1, price: 90}}}},
+				projects:   []marketWant{{owner: 8, WantPiece: WantPiece{item: ldMatB, units: 4}}},
 			},
 			want: []LedgerItem{
 				{Item: ldMatB, Source: SourceDropped, Customers: 2, Units: 5, Outstanding: 5, Worth: 90, Hunt: 90, Monsters: []int32{ldDropNPC}},
@@ -225,8 +225,8 @@ func TestLedgerRun(t *testing.T) {
 	if first == nil || !first.Built.Equal(t0) || len(first.Items) != 0 {
 		t.Fatalf("first ledger %+v, want an empty one built at %v", first, t0)
 	}
-	r.setDemand(1, []demandPiece{shots(1).demandPiece})
-	r.setDemand(2, []demandPiece{shots(2).demandPiece})
+	r.setDemand(1, []DemandPiece{shots(1).DemandPiece})
+	r.setDemand(2, []DemandPiece{shots(2).DemandPiece})
 	clk.Advance(demandGap - time.Second)
 	if r.Ledger() != first {
 		t.Fatal("rebuilt on a board change before demandGap")
@@ -255,21 +255,21 @@ func TestLedgerRun(t *testing.T) {
 // never a brain's view nor its version, and go with the bot.
 func TestLedgerBoard(t *testing.T) {
 	r := NewStoreRegistry(nil, nil, 5, 150)
-	r.setDemand(1, []demandPiece{shots(1).demandPiece})
+	r.setDemand(1, []DemandPiece{shots(1).DemandPiece})
 	v0, _ := r.snapshot(0, t0)
-	r.setNextGrade(1, []gradePiece{{item: ldSetLegs, most: 20000, pays: 100}})
-	r.setProjects(2, []wantPiece{{item: ldMatB, units: 4, price: 70}})
-	r.setStock(3, []stockCount{{item: ldMatA, count: 5}})
-	r.setStock(4, []stockCount{{item: ldMatA, count: 2}, {item: ldMatB, count: 1}})
+	r.setNextGrade(1, []GradePiece{{item: ldSetLegs, most: 20000, pays: 100}})
+	r.setProjects(2, []WantPiece{{item: ldMatB, units: 4, price: 70}})
+	r.setStock(3, []StockCount{{item: ldMatA, count: 5}})
+	r.setStock(4, []StockCount{{item: ldMatA, count: 2}, {item: ldMatB, count: 1}})
 	if v, ok := r.snapshot(v0.version, t0); ok {
 		t.Fatalf("ledger-only pieces moved the version to %d", v.version)
 	}
 	in := r.ledgerInput(t0)
-	if !reflect.DeepEqual(in.marketView, v0) {
-		t.Errorf("ledger view %+v, want the brains' %+v", in.marketView, v0)
+	if !reflect.DeepEqual(in.MarketView, v0) {
+		t.Errorf("ledger view %+v, want the brains' %+v", in.MarketView, v0)
 	}
-	wantGrade := []marketGrade{{customer: 1, gradePiece: gradePiece{item: ldSetLegs, most: 20000, pays: 100}}}
-	wantProj := []marketWant{{owner: 2, wantPiece: wantPiece{item: ldMatB, units: 4, price: 70}}}
+	wantGrade := []marketGrade{{customer: 1, GradePiece: GradePiece{item: ldSetLegs, most: 20000, pays: 100}}}
+	wantProj := []marketWant{{owner: 2, WantPiece: WantPiece{item: ldMatB, units: 4, price: 70}}}
 	if !reflect.DeepEqual(in.grade, wantGrade) || !reflect.DeepEqual(in.projects, wantProj) || !maps.Equal(in.stock, map[int32]int64{ldMatA: 7, ldMatB: 1}) {
 		t.Errorf("ledger input grade %+v projects %+v stock %v", in.grade, in.projects, in.stock)
 	}

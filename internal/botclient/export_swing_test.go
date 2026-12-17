@@ -12,11 +12,11 @@ import (
 // The templates of SwingTravel: a one-hit sword, a dual sword, dual fists, a
 // bow whose reuse is 1500 ms and a shirt to put on.
 const (
-	SwingSword     = shortSword
-	SwingDual      = dualSword
-	SwingDualFists = int32(8301)
-	SwingBow       = shortBow
-	SwingShirt     = squireShirt
+	SwingSword        = shortSword
+	DualSwordTemplate = dualSword
+	SwingDualFists    = int32(8301)
+	ShortBowTemplate  = shortBow
+	SwingShirt        = squireShirt
 )
 
 // The body part masks of a two-handed weapon and of a chest armor.
@@ -28,11 +28,11 @@ const (
 // SwingTravel is game data with those templates.
 func SwingTravel() *TravelMap {
 	items := map[int32]datapack.Item{
-		SwingSword:     gearTemplates[SwingSword],
-		SwingDual:      dualTemplates[SwingDual],
-		SwingDualFists: {ID: SwingDualFists, Type: "Weapon", BodyPart: "lrhand", Kind: "DUALFIST", Price: 1},
-		SwingBow:       {ID: SwingBow, Type: "Weapon", BodyPart: "lrhand", Kind: "BOW", Price: 768, Reuse: 1500 * time.Millisecond},
-		SwingShirt:     gearTemplates[SwingShirt],
+		SwingSword:        gearTemplates[SwingSword],
+		DualSwordTemplate: dualTemplates[DualSwordTemplate],
+		SwingDualFists:    {ID: SwingDualFists, Type: "Weapon", BodyPart: "lrhand", Kind: "DUALFIST", Price: 1},
+		ShortBowTemplate:  {ID: ShortBowTemplate, Type: "Weapon", BodyPart: "lrhand", Kind: "BOW", Price: 768, Reuse: 1500 * time.Millisecond},
+		SwingShirt:        gearTemplates[SwingShirt],
 	}
 	gear, shopGear := indexGear(items, nil)
 	return &TravelMap{gear: gear, shopGear: shopGear, weapons: indexWeapons(items)}

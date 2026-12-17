@@ -31,8 +31,8 @@ const (
 // potions (critSustain; owner decision 5 on #624): Life Leech (SK), Steal
 // Essence (WC), Vampiric Claw (SH) and Revival (WL).
 const (
-	skillRevival      int32 = 181
-	skillLifeLeech    int32 = 289
-	skillVampiricClaw int32 = 1234
-	skillStealEssence int32 = 1245
+	SkillRevival      int32 = 181
+	SkillLifeLeech    int32 = 289
+	SkillVampiricClaw int32 = 1234
+	SkillStealEssence int32 = 1245
 )

@@ -16,7 +16,7 @@ func tradeTurn(t *testing.T, b *Brain, now time.Time, evs ...Event) (string, Act
 		t.Fatal(err)
 	}
 	rule, a := b.decide(now)
-	if a.kind != actHold {
+	if a.kind != ActHold {
 		if sent, err := b.send(a, now); err != nil || !sent {
 			t.Fatalf("at %v: send %d = %v, %v", now.Sub(t0), a.kind, sent, err)
 		}
@@ -25,7 +25,7 @@ func tradeTurn(t *testing.T, b *Brain, now time.Time, evs ...Event) (string, Act
 }
 
 // wantTurn checks a decision's rule, kind and, when set, exact payload.
-func wantTurn(t *testing.T, name, rule string, a Action, wantRule string, wantKind actionKind, wantPayload []byte) {
+func wantTurn(t *testing.T, name, rule string, a Action, wantRule string, wantKind ActionKind, wantPayload []byte) {
 	t.Helper()
 	if rule != wantRule || a.kind != wantKind {
 		t.Fatalf("%s: decide = rule %q action %d, want rule %q action %d", name, rule, a.kind, wantRule, wantKind)
@@ -39,7 +39,7 @@ func wantTurn(t *testing.T, name, rule string, a Action, wantRule string, wantKi
 // arrive of to.
 func wantWalk(t *testing.T, name string, b *Brain, rule string, a Action, to Point, arrive int32) {
 	t.Helper()
-	wantTurn(t, name, rule, a, "valuables", actMove, nil)
+	wantTurn(t, name, rule, a, "valuables", ActMove, nil)
 	if !a.walk || b.walk.arrive != arrive || horizontal2(b.walk.dest, to) > int64(arrive)*int64(arrive) {
 		t.Fatalf("%s: walk %v to %+v within %d, want a walk within %d of %+v", name, a.walk, b.walk.dest, b.walk.arrive, arrive, to)
 	}
@@ -91,7 +91,7 @@ func inviteSent(t *testing.T, b *Brain) time.Time {
 	wantWalk(t, "legs to the whisperer", b, rule, a, Point{X: 600}, inviteArrive)
 	now := at(2 * time.Second)
 	rule, a = tradeTurn(t, b, now, teleportSelf(Point{X: 550}, seen(pcID, Point{X: 600}))...)
-	wantTurn(t, "request", rule, a, "valuables", actTradeRequest, botwire.EncodeTradeRequest(pcID))
+	wantTurn(t, "request", rule, a, "valuables", ActTradeRequest, botwire.EncodeTradeRequest(pcID))
 	return now
 }
 
@@ -110,7 +110,7 @@ func TestValuablesTradeInvite(t *testing.T) {
 		{"store setting up: 340", SystemMessage{ID: msgStoreUnderWay}, time.Second},
 		{"store mode: 1065", SystemMessage{ID: msgTradeInStoreMode}, time.Second},
 		{"blocks everyone: 940", SystemMessage{ID: msgBlockedEverything, Text: [2]string{"buyer"}}, time.Second},
-		{"busy: 153", SystemMessage{ID: msgS1IsBusyTryLater, Text: [2]string{"buyer"}}, time.Second},
+		{"busy: 153", SystemMessage{ID: MsgS1IsBusyTryLater, Text: [2]string{"buyer"}}, time.Second},
 		{"silence: 15 s", nil, tradeRequestTimeout},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
@@ -120,7 +120,7 @@ func TestValuablesTradeInvite(t *testing.T) {
 			b.cfg.valuables.talk.to[pcID+1] = 1
 			placePlayer(t, b, pcID+1, Point{X: 500})
 			rule, a := tradeTurn(t, b, sent.Add(tt.after-time.Millisecond))
-			wantTurn(t, "request open", rule, a, "valuables", actHold, nil)
+			wantTurn(t, "request open", rule, a, "valuables", ActHold, nil)
 			var evs []Event
 			if tt.answer != nil {
 				evs = append(evs, tt.answer)
@@ -133,12 +133,12 @@ func TestValuablesTradeInvite(t *testing.T) {
 			rule, a = tradeTurn(t, b, now.Add(time.Second), teleportSelf(Point{X: 50}, around...)...)
 			wantWalk(t, "legs to the second", b, rule, a, Point{X: 500}, inviteArrive)
 			rule, a = tradeTurn(t, b, now.Add(2*time.Second), teleportSelf(Point{X: 480}, around...)...)
-			wantTurn(t, "second request", rule, a, "valuables", actTradeRequest, botwire.EncodeTradeRequest(pcID+1))
+			wantTurn(t, "second request", rule, a, "valuables", ActTradeRequest, botwire.EncodeTradeRequest(pcID+1))
 			rule, a = tradeTurn(t, b, now.Add(3*time.Second), SystemMessage{ID: msgTradeDeclined})
 			wantWalk(t, "walk back again", b, rule, a, Point{}, anchorArrive)
 			for _, d := range []time.Duration{4 * time.Second, 10 * time.Second, 30 * time.Second} {
 				rule, a = tradeTurn(t, b, now.Add(d), teleportSelf(Point{X: 50}, around...)...)
-				wantTurn(t, "nobody left", rule, a, "valuables", actHold, nil)
+				wantTurn(t, "nobody left", rule, a, "valuables", ActHold, nil)
 			}
 		})
 	}
@@ -148,7 +148,7 @@ func TestValuablesTradeInvite(t *testing.T) {
 		sent := inviteSent(t, b)
 		start := TradeStart{PartnerID: pcID, Items: []TradeItem{{ObjectID: 101, TemplateID: ledgerSword, Count: 1}}}
 		rule, a := tradeTurn(t, b, sent.Add(time.Second), start)
-		wantTurn(t, "offer", rule, a, "prompt", actTradeAdd, botwire.EncodeAddTradeItem(101, 1))
+		wantTurn(t, "offer", rule, a, "prompt", ActTradeAdd, botwire.EncodeAddTradeItem(101, 1))
 		// The trade ends after AdEvery: the walk back comes before the line.
 		now := at(b.persona.Valuables.AdEvery + time.Second)
 		rule, a = tradeTurn(t, b, now, SendTradeDone{})
@@ -189,7 +189,7 @@ func TestValuablesTradeInvite(t *testing.T) {
 				tt.setup(b)
 			}
 			rule, a := tradeTurn(t, b, at(tt.now))
-			if a.kind == actMove || a.kind == actTradeRequest {
+			if a.kind == ActMove || a.kind == ActTradeRequest {
 				t.Fatalf("decide = rule %q action %d, want no legs or request", rule, a.kind)
 			}
 			if b.cfg.valuables.round.invite.partner != 0 {
@@ -257,13 +257,13 @@ func TestValuablesTradeConfirm(t *testing.T) {
 		agree(b, swordKey, 150000, true)
 		tradeOpen(t, b, t0, rowOf(staff), rowOf(sword))
 		rule, a := tradeTurn(t, b, at(time.Second))
-		wantTurn(t, "offer", rule, a, "prompt", actTradeAdd, botwire.EncodeAddTradeItem(101, 1))
+		wantTurn(t, "offer", rule, a, "prompt", ActTradeAdd, botwire.EncodeAddTradeItem(101, 1))
 		rule, a = tradeTurn(t, b, at(2*time.Second), TradeOwnAdd{Item: rowOf(sword)}, TradeOtherAdd{Item: adenaPaid(149999)})
-		wantTurn(t, "short", rule, a, "prompt", actHold, nil)
+		wantTurn(t, "short", rule, a, "prompt", ActHold, nil)
 		rule, a = tradeTurn(t, b, at(time.Minute-time.Millisecond))
-		wantTurn(t, "short still", rule, a, "prompt", actHold, nil)
+		wantTurn(t, "short still", rule, a, "prompt", ActHold, nil)
 		rule, a = tradeTurn(t, b, at(time.Minute))
-		wantTurn(t, "Timeout", rule, a, "prompt", actTradeCancel, nil)
+		wantTurn(t, "Timeout", rule, a, "prompt", ActTradeCancel, nil)
 	})
 
 	t.Run("confirm while short: cancel at once", func(t *testing.T) {
@@ -272,7 +272,7 @@ func TestValuablesTradeConfirm(t *testing.T) {
 		tradeOpen(t, b, t0, rowOf(sword))
 		tradeTurn(t, b, at(time.Second))
 		rule, a := tradeTurn(t, b, at(2*time.Second), TradeOwnAdd{Item: rowOf(sword)}, TradeOtherAdd{Item: adenaPaid(100000)}, TradePressOtherOk{})
-		wantTurn(t, "cancel", rule, a, "prompt", actTradeCancel, nil)
+		wantTurn(t, "cancel", rule, a, "prompt", ActTradeCancel, nil)
 	})
 
 	t.Run("paid: confirm, counted, entry gone, next line", func(t *testing.T) {
@@ -282,7 +282,7 @@ func TestValuablesTradeConfirm(t *testing.T) {
 		tradeOpen(t, b, t0, rowOf(staff), rowOf(sword))
 		tradeTurn(t, b, at(time.Second))
 		rule, a := tradeTurn(t, b, at(2*time.Second), TradeOwnAdd{Item: rowOf(sword)}, TradeOtherAdd{Item: adenaPaid(150000)})
-		wantTurn(t, "confirm", rule, a, "prompt", actTradeConfirm, botwire.EncodeTradeDone(true))
+		wantTurn(t, "confirm", rule, a, "prompt", ActTradeConfirm, botwire.EncodeTradeDone(true))
 		settle := []Event{
 			TradePressOwnOk{},
 			TradePressOtherOk{},
@@ -307,10 +307,10 @@ func TestValuablesTradeConfirm(t *testing.T) {
 	t.Run("no round: not offered, request declined", func(t *testing.T) {
 		b := newBrain(t, false)
 		rule, a := tradeTurn(t, b, at(time.Second), SendTradeRequest{SenderID: pcID})
-		wantTurn(t, "decline", rule, a, "prompt", actAnswerTrade, botwire.EncodeAnswerTradeRequest(false))
+		wantTurn(t, "decline", rule, a, "prompt", ActAnswerTrade, botwire.EncodeAnswerTradeRequest(false))
 		tradeOpen(t, b, at(2*time.Second), rowOf(sword), rowOf(staff))
 		rule, a = tradeTurn(t, b, at(3*time.Second))
-		wantTurn(t, "nothing to offer", rule, a, "prompt", actTradeCancel, nil)
+		wantTurn(t, "nothing to offer", rule, a, "prompt", ActTradeCancel, nil)
 	})
 
 	t.Run("Every holds back all but an agreed partner", func(t *testing.T) {
@@ -320,7 +320,7 @@ func TestValuablesTradeConfirm(t *testing.T) {
 			agree(b, swordKey, 150000, agreed)
 			b.tradedAt[pcID] = t0
 			rule, a := tradeTurn(t, b, at(time.Second), SendTradeRequest{SenderID: pcID})
-			wantTurn(t, "answer", rule, a, "prompt", actAnswerTrade, botwire.EncodeAnswerTradeRequest(agreed))
+			wantTurn(t, "answer", rule, a, "prompt", ActAnswerTrade, botwire.EncodeAnswerTradeRequest(agreed))
 		}
 	})
 
@@ -375,7 +375,7 @@ func TestValuablesTradeConfirm(t *testing.T) {
 		placePlayer(t, b, pcID, Point{Y: 100})
 		b.valuablesSold = b.persona.Valuables.Budget
 		rule, a := tradeTurn(t, b, at(time.Second), SendTradeRequest{SenderID: pcID})
-		wantTurn(t, "decline", rule, a, "prompt", actAnswerTrade, botwire.EncodeAnswerTradeRequest(false))
+		wantTurn(t, "decline", rule, a, "prompt", ActAnswerTrade, botwire.EncodeAnswerTradeRequest(false))
 	})
 }
 

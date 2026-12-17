@@ -91,7 +91,7 @@ func TestCrystalGearWants(t *testing.T) {
 		{name: "cheaper per crystal past the budget", level: 1, setup: func(b *Brain) { addCheapGear(b); keepAdena(b, 300000) }, want: []buyRow{{Item: csBoots, Count: 1}}},
 		{name: "no piece within the budget", level: 1, setup: func(b *Brain) { keepAdena(b, 19000) }},
 		{name: "a customer asks for the boots", level: 1, setup: func(b *Brain) {
-			b.board.demand = []marketDemand{{customer: 1, demandPiece: demandPiece{item: csBoots, most: 30000}}}
+			b.board.demand = []MarketDemand{{customer: 1, DemandPiece: DemandPiece{item: csBoots, most: 30000}}}
 		}, want: []buyRow{{Item: csGloves, Count: 1}}},
 		{name: "a large lack rounds up", level: 1, setup: func(b *Brain) { takeShotCrystals(b, 40) }, want: []buyRow{{Item: csBoots, Count: 2}}},
 	}
@@ -255,9 +255,9 @@ func crystalCBrain(t *testing.T, level int32, items ...Item) *Brain {
 	}
 	list := &multisellList{
 		name: dualList, id: dualListID, rows: []datapack.MultisellRow{row(csCrimsonDue, csCrimson, 54), row(csDual2, csSword2, 178)},
-		reach: []multisellReach{{npc: dualSmith, bypasses: []string{"Link common/duals_01.htm", "multisell 1001"}}},
+		reach: []MultisellReach{{npc: dualSmith, bypasses: []string{"Link common/duals_01.htm", "multisell 1001"}}},
 	}
-	m.multisells = map[int32][]multisellSource{csCrimsonDue: {{list: list, entry: 0}}, csDual2: {{list: list, entry: 1}}}
+	m.multisells = map[int32][]MultisellSource{csCrimsonDue: {{list: list, entry: 0}}, csDual2: {{list: list, entry: 1}}}
 	m.dualGear = indexExchangeGear(m.multisells, m.gear, dualList)
 	m.spawns[dualSmith] = []Point{{X: 3000}}
 	b.ws.planned = false
@@ -295,7 +295,7 @@ func TestCrystalCBatch(t *testing.T) {
 		{name: "swords and Crystal D carried", level: 2, items: []Item{crimson(962), crimson(963), {ObjectID: 964, TemplateID: crystalD, Count: 56}}, offer: csCrimsonDue, ready: true},
 		{name: "dual carried", level: 2, items: []Item{dual}, gear: []buyRow{{Item: csBoots, Count: 1}}},
 		{name: "row refused", level: 2, setup: func(b *Brain) {
-			b.exchange.refused = map[multisellSource]bool{b.cfg.Travel.multisells[csCrimsonDue][0]: true}
+			b.exchange.refused = map[MultisellSource]bool{b.cfg.Travel.multisells[csCrimsonDue][0]: true}
 		}, offer: csDual2, swords: 2, gear: []buyRow{{Item: csBoots, Count: 5}}},
 	}
 	for _, tt := range tests {

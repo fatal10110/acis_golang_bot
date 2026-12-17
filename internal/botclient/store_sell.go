@@ -250,5 +250,5 @@ func (b *Brain) productRows() []storeRow {
 // one row for it ahead of the price ranking (productRows), as a shot's
 // reference price ranks it under most products.
 func (b *Brain) askedShot(t int32) bool {
-	return b.workshopShot(t) && slices.ContainsFunc(b.board.demand, func(d marketDemand) bool { return d.item == t })
+	return b.workshopShot(t) && slices.ContainsFunc(b.board.demand, func(d MarketDemand) bool { return d.item == t })
 }

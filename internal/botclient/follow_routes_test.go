@@ -34,13 +34,13 @@ func walkRule(t *testing.T, b *Brain, now time.Time, decide func(time.Time) Acti
 	for i := range 80 {
 		a := decide(now)
 		switch a.kind {
-		case actHold:
+		case ActHold:
 			if !walking() {
 				return ends, now
 			}
 			now = now.Add(200 * time.Millisecond)
 			continue
-		case actMove:
+		case ActMove:
 		default:
 			t.Fatalf("decision %d: kind %d, want a segment or a hold", i, a.kind)
 		}
@@ -141,7 +141,7 @@ func TestFollowRoutes(t *testing.T) {
 				// same slot.
 				for range 5 {
 					now = now.Add(time.Second)
-					if a := followDecide(t, b)(now); a.kind != actHold || !b.follow.at.IsZero() {
+					if a := followDecide(t, b)(now); a.kind != ActHold || !b.follow.at.IsZero() {
 						t.Fatalf("kind %d, re-path at %v; want holding with the leader put", a.kind, b.follow.at.Sub(t0))
 					}
 				}
@@ -227,7 +227,7 @@ func TestIdleDriftInSCC(t *testing.T) {
 		if !n.Hier.SameSCC(home, member(t, b, w.dest)) || w.dest.Z != geotest.Ground {
 			t.Fatalf("drift %d to %+v, want ground of the bot's SCC", i, w.dest)
 		}
-		if a.kind == actMove && !a.walk {
+		if a.kind == ActMove && !a.walk {
 			t.Fatalf("drift %d: a move outside the walker", i)
 		}
 	}
@@ -260,7 +260,7 @@ func TestFollowOffOneWayGround(t *testing.T) {
 	b := sceneFollower(t, from, scenePoint(geotest.PitOutside, 0, 0))
 	now := at(time.Second)
 	a := followDecide(t, b)(now)
-	if a.kind != actMove {
+	if a.kind != ActMove {
 		t.Fatalf("kind %d (%s), want the first segment", a.kind, b.walk.reason)
 	}
 	end := moveTarget(a.payload)

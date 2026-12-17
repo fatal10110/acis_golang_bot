@@ -108,7 +108,7 @@ func settle(t *testing.T, b *Brain, at time.Time, limit int) ([]int32, time.Time
 		if !ok {
 			return used, at
 		}
-		if a.kind != actUseItem {
+		if a.kind != ActUseItem {
 			t.Fatalf("gear action %v, want UseItem", a.kind)
 		}
 		used = append(used, a.object)

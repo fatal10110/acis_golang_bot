@@ -18,7 +18,7 @@ func TestSevenSignsPriestListID(t *testing.T) {
 	s.v = npcVisit{npcID: 31085, at: Point{X: 200}, obj: priestObj}
 	b.handleOne(t, NpcHtmlMessage{ObjectID: priestObj, HTML: duskPriest2a}, t0)
 	a, ok := b.ruleSigns(at(time.Second))
-	if !ok || a.kind != actBypass {
+	if !ok || a.kind != ActBypass {
 		t.Fatalf("ruleSigns = %d %v, want the multisell bypass", a.kind, ok)
 	}
 	if sent, err := b.send(a, at(time.Second)); err != nil || !sent {
@@ -27,11 +27,11 @@ func TestSevenSignsPriestListID(t *testing.T) {
 	raw := priestShopPage
 	raw.ListID = 500
 	b.handleOne(t, raw, at(2*time.Second))
-	if a, ok := b.ruleSigns(at(2 * time.Second)); ok && a.kind == actMultiSellChoose {
+	if a, ok := b.ruleSigns(at(2 * time.Second)); ok && a.kind == ActMultiSellChoose {
 		t.Fatalf("ruleSigns chose %x off list 500", a.payload)
 	}
 	b.handleOne(t, priestShopPage, at(3*time.Second))
-	if a, ok := b.ruleSigns(at(3 * time.Second)); !ok || a.kind != actMultiSellChoose {
+	if a, ok := b.ruleSigns(at(3 * time.Second)); !ok || a.kind != ActMultiSellChoose {
 		t.Fatalf("ruleSigns = %d %v, want a MultiSellChoose on list 52469", a.kind, ok)
 	}
 }

@@ -10,7 +10,7 @@ import (
 
 // enchantAction enchants it with the selected scroll.
 func enchantAction(it Item) Action {
-	return Action{kind: actEnchant, payload: botwire.EncodeRequestEnchantItem(it.ObjectID), item: it.TemplateID}
+	return Action{kind: ActEnchant, payload: botwire.EncodeRequestEnchantItem(it.ObjectID), item: it.TemplateID}
 }
 
 // enchantScroll is an enchant scroll the server takes: a weapon or an armor
@@ -124,9 +124,9 @@ func (e *enchantState) backOff(now time.Time, dur time.Duration) {
 // planned scroll's UseItem, then RequestEnchantItem.
 func (e *enchantState) sent(a Action, now time.Time) {
 	switch {
-	case e.step == enchantIdle && e.scroll != 0 && a.kind == actUseItem && a.item == e.scroll:
+	case e.step == enchantIdle && e.scroll != 0 && a.kind == ActUseItem && a.item == e.scroll:
 		e.step, e.waitUntil = enchantUsed, now.Add(enchantReplyTimeout)
-	case e.step == enchantChosen && a.kind == actEnchant:
+	case e.step == enchantChosen && a.kind == ActEnchant:
 		e.step, e.waitUntil = enchantRequested, now.Add(enchantReplyTimeout)
 	}
 }

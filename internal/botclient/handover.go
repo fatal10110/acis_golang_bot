@@ -86,13 +86,13 @@ type handoverRun struct {
 }
 
 // boardHandover is the board's hand-over id at now.
-func (b *Brain) boardHandover(id int, now time.Time) (marketHandover, bool) {
+func (b *Brain) boardHandover(id int, now time.Time) (MarketHandover, bool) {
 	for _, h := range b.readBoard(now).handovers {
 		if h.id == id {
 			return h, true
 		}
 	}
-	return marketHandover{}, false
+	return MarketHandover{}, false
 }
 
 // boardTown is the market board's town the bot stands in at now: within
@@ -183,7 +183,7 @@ func (b *Brain) ruleHandover(now time.Time) (Action, bool) {
 		return Action{}, false
 	}
 	switch e.state {
-	case handoverPosted, handoverClaimed, handoverDone:
+	case HandoverPosted, HandoverClaimed, HandoverDone:
 		return Action{}, true
 	}
 	switch {
@@ -258,7 +258,7 @@ func (b *Brain) handoverFailed(step errandStep, why giveUpReason, now time.Time)
 // on its side: a crafting hand-over's rows are still carried and kept
 // aside for its workshop (craftAsideStands), a sale's scroll or item is
 // still carried, a project's recipe is still the open project's.
-func (b *Brain) handoverStands(e marketHandover) bool {
+func (b *Brain) handoverStands(e MarketHandover) bool {
 	switch h := &b.hand; {
 	case h.rows != nil:
 		return b.craftAsideStands(e)
@@ -350,7 +350,7 @@ func (b *Brain) forgetClaim() {
 
 // claimed records the bot's claim of posted hand-over e: a customer sale's
 // item is the template it takes, a recipe's its scroll.
-func (b *Brain) claimed(e marketHandover) {
+func (b *Brain) claimed(e MarketHandover) {
 	c := &b.hand
 	c.claim, c.customer, c.recipe = e.id, e.customer, e.recipe
 	c.scroll, c.buys = e.item, e.item != 0
@@ -381,7 +381,7 @@ func (b *Brain) handoverClaim(now time.Time) bool {
 	}
 	self := b.world.Self.ObjectID
 	for _, e := range b.handoverOrder(b.readBoard(now).handovers) {
-		if e.state != handoverPosted || e.town != town || e.customer == self || !slices.Contains(e.crafters, self) || !b.takesHandover(e) {
+		if e.state != HandoverPosted || e.town != town || e.customer == self || !slices.Contains(e.crafters, self) || !b.takesHandover(e) {
 			continue
 		}
 		if b.cfg.Market.claimHandover(e.id, self, town, now) {
@@ -398,7 +398,7 @@ func (b *Brain) handoverClaim(now time.Time) bool {
 // scroll (buysScroll) and the adena past its workshop tier's floor pays the
 // price, a customer sale's when it wants the item at that price (buysItem,
 // DH6).
-func (b *Brain) takesHandover(e marketHandover) bool {
+func (b *Brain) takesHandover(e MarketHandover) bool {
 	if e.item != 0 {
 		return b.buysItem(e)
 	}
@@ -502,7 +502,7 @@ func (b *Brain) handoverTrade(now time.Time) (crafter, ok bool) {
 	if h.id != 0 && h.handed == 0 && !h.sent.IsZero() {
 		// The crafter's brain may handle its SendTradeDone first and mark
 		// the board done before this one's arrives.
-		if e, live := b.boardHandover(h.id, now); live && (e.state == handoverReady || e.state == handoverDone) && e.crafter == t.PartnerID {
+		if e, live := b.boardHandover(h.id, now); live && (e.state == HandoverReady || e.state == HandoverDone) && e.crafter == t.PartnerID {
 			return false, true
 		}
 	}

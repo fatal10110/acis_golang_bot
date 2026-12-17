@@ -16,7 +16,7 @@ import (
 // bot's sight is keyed the same as one in sight and needs no object id.
 type PartyClaims struct {
 	mu       sync.Mutex
-	byLeader map[string]partyClaim
+	byLeader map[string]PartyClaim
 	byBot    map[int32]string
 	// listed is when a bot of the process last asked for the
 	// party-matching rooms (listTurn).
@@ -34,10 +34,10 @@ type PartyClaims struct {
 	fares map[string]fareDebt
 }
 
-// partyClaim is the bot holding a leader, and when it last claimed it.
+// PartyClaim is the bot holding a leader, and when it last claimed it.
 // pending marks a claim taken on a player's invite me, before the bot's
 // own withdrawal (claimPending).
-type partyClaim struct {
+type PartyClaim struct {
 	bot     int32
 	at      time.Time
 	pending bool
@@ -46,7 +46,7 @@ type partyClaim struct {
 // NewPartyClaims returns an empty claim table.
 func NewPartyClaims() *PartyClaims {
 	return &PartyClaims{
-		byLeader: make(map[string]partyClaim), byBot: make(map[int32]string), roomJoins: make(map[int32]string),
+		byLeader: make(map[string]PartyClaim), byBot: make(map[int32]string), roomJoins: make(map[int32]string),
 		carried: make(map[string]int64), fares: make(map[string]fareDebt),
 	}
 }
@@ -103,7 +103,7 @@ func (c *PartyClaims) Held() int {
 // held. It reports false, taking nothing, when another bot holds leader; a
 // bot claiming the leader it holds keeps it, from now.
 func (c *PartyClaims) claim(leader string, bot int32, now time.Time) bool {
-	return c.take(leader, partyClaim{bot: bot, at: now})
+	return c.take(leader, PartyClaim{bot: bot, at: now})
 }
 
 // claimPending claims leader, a player whose invite me the bot obeys, for
@@ -111,11 +111,11 @@ func (c *PartyClaims) claim(leader string, bot int32, now time.Time) bool {
 // bot's own withdrawal keeps it (settle), so a second member hearing the
 // same player stays.
 func (c *PartyClaims) claimPending(leader string, bot int32, now time.Time) bool {
-	return c.take(leader, partyClaim{bot: bot, at: now, pending: true})
+	return c.take(leader, PartyClaim{bot: bot, at: now, pending: true})
 }
 
 // take gives leader to h.bot unless another bot holds it.
-func (c *PartyClaims) take(leader string, h partyClaim) bool {
+func (c *PartyClaims) take(leader string, h PartyClaim) bool {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	if o, ok := c.byLeader[leader]; ok && o.bot != h.bot {
@@ -223,7 +223,7 @@ func (b *Brain) tidyPartyClaim(now time.Time) {
 	}
 	// A room join waits RoomPolicy.Wait for its invitation and gives its
 	// claim back itself (ruleRooms).
-	if leader, at, ok := c.held(self); ok && leader != b.rooms.asked.leader && now.Sub(at) >= partyInviteTimeout {
+	if leader, at, ok := c.held(self); ok && leader != b.rooms.asked.leader && now.Sub(at) >= PartyInviteTimeout {
 		c.release(self)
 	}
 }

@@ -59,7 +59,7 @@ const (
 // nothing waits visitShunFor before the next.
 func defaultClassChangePolicy() ClassChangePolicy {
 	return ClassChangePolicy{
-		Masters:    []int32{classMaster},
+		Masters:    []int32{ClassMaster},
 		Reach:      8000,
 		RetryAfter: visitShunFor,
 	}
@@ -111,7 +111,7 @@ func (c *classVisit) sent(a Action, now time.Time) {
 	if !c.v.active() {
 		return
 	}
-	if a.kind == actBypass && a.object != 0 && a.object == c.v.obj {
+	if a.kind == ActBypass && a.object != 0 && a.object == c.v.obj {
 		c.asked = true
 		if bytes.Equal(a.payload, botwire.EncodeRequestBypassToServer(npcBypass(c.v.obj, becomeNobleCommand))) {
 			c.nobleAsked, c.nobling = true, true

@@ -107,7 +107,7 @@ const spellbookRequirement int32 = 99
 
 // talkAction clicks the selected NPC id from origin, which talks to it.
 func talkAction(id int32, from Point) Action {
-	return Action{kind: actTalk, payload: botwire.EncodeAction(id, from), object: id}
+	return Action{kind: ActTalk, payload: botwire.EncodeAction(id, from), object: id}
 }
 
 // trainStep is where a trainer visit stands.
@@ -315,13 +315,13 @@ func (t *trainerVisit) sent(a Action, now time.Time) {
 		return
 	}
 	switch a.kind {
-	case actSelect, actTalk:
+	case ActSelect, ActTalk:
 		t.v.sent(a, now)
-	case actBypass:
+	case ActBypass:
 		if a.object == t.npc {
 			t.waitUntil = now.Add(trainerReplyTimeout)
 		}
-	case actSkillInfo, actLearnSkill:
+	case ActSkillInfo, ActLearnSkill:
 		t.waitUntil = now.Add(trainerReplyTimeout)
 	}
 }
@@ -397,10 +397,10 @@ func (b *Brain) ruleTrain(now time.Time) (Action, bool) {
 			return Action{}, false
 		}
 		t.pending = sk
-		return Action{kind: actSkillInfo, payload: botwire.EncodeSkillRequest(opcode.GameClientRequestAcquireSkillInfo, sk.ID, sk.Level, acquireSkillUsual)}, true
+		return Action{kind: ActSkillInfo, payload: botwire.EncodeSkillRequest(opcode.GameClientRequestAcquireSkillInfo, sk.ID, sk.Level, acquireSkillUsual)}, true
 	case trainLearn:
 		sk := t.pending
-		return Action{kind: actLearnSkill, payload: botwire.EncodeSkillRequest(opcode.GameClientRequestAcquireSkill, sk.ID, sk.Level, acquireSkillUsual)}, true
+		return Action{kind: ActLearnSkill, payload: botwire.EncodeSkillRequest(opcode.GameClientRequestAcquireSkill, sk.ID, sk.Level, acquireSkillUsual)}, true
 	}
 	// The way to the page, as every NPC visit's: a stand point with an open
 	// line first, then the clicks, bounded by visitClicks.

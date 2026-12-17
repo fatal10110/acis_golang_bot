@@ -36,7 +36,7 @@ func TestSevenSignsPriestHeld(t *testing.T) {
 		{
 			name: "all stones from the exchange page", items: []Item{redStones(30), ancientAA(2400), priestAdena(10000)},
 			steps: []trainerStep{
-				{name: "exchange stones", at: 2 * time.Second, events: page(duskPriest2a), wantRule: "signs", wantKind: actBypass, wantPayload: priestBypass(priestExchange)},
+				{name: "exchange stones", at: 2 * time.Second, events: page(duskPriest2a), wantRule: "signs", wantKind: ActBypass, wantPayload: priestBypass(priestExchange)},
 			},
 			page: signs16Dusk, at: 2300 * time.Millisecond,
 			want: priestAllStone, wantStep: priestExchanged,
@@ -45,7 +45,7 @@ func TestSevenSignsPriestHeld(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			b := priestBrain(t, tt.items...)
-			runTrainerSteps(t, b, append([]trainerStep{{name: "talk", at: time.Second, wantRule: "signs", wantKind: actTalk}}, tt.steps...))
+			runTrainerSteps(t, b, append([]trainerStep{{name: "talk", at: time.Second, wantRule: "signs", wantKind: ActTalk}}, tt.steps...))
 			if tt.gateAt > 0 {
 				b.pace.sent(gateBypass, at(tt.gateAt))
 			}
@@ -57,7 +57,7 @@ func TestSevenSignsPriestHeld(t *testing.T) {
 			for i, d := range []time.Duration{0, 100 * time.Millisecond, bypassGap} {
 				now := now.Add(d)
 				rule, a := b.decide(now)
-				if rule != "signs" || a.kind != actBypass || !bytes.Equal(a.payload, priestBypass(tt.want)) {
+				if rule != "signs" || a.kind != ActBypass || !bytes.Equal(a.payload, priestBypass(tt.want)) {
 					t.Fatalf("decide %d at +%v = %q %d % x, want %q", i, d, rule, a.kind, a.payload, tt.want)
 				}
 				sent, err := b.send(a, now)

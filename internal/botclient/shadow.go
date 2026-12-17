@@ -34,7 +34,7 @@ const shadowRest = 30 * time.Minute
 // alone, and the row's adena before the castle tax.
 type shadowOffer struct {
 	item  int32
-	src   multisellSource
+	src   MultisellSource
 	price int64
 }
 
@@ -77,7 +77,7 @@ func (r *shadowErrand) sent(a Action, now time.Time) {
 		return
 	}
 	r.trip.sent(a, now)
-	if a.kind != actMultiSellChoose {
+	if a.kind != ActMultiSellChoose {
 		r.v.sent(a, now)
 	}
 }
@@ -303,7 +303,7 @@ func (b *Brain) weaponNear(w *worn) bool {
 }
 
 // inBand reports whether reach r opens its list to a talker of level.
-func (r multisellReach) inBand(level int32) bool {
+func (r MultisellReach) inBand(level int32) bool {
 	return (r.minLevel == 0 || int(level) >= r.minLevel) && (r.maxLevel == 0 || int(level) <= r.maxLevel)
 }
 
@@ -362,7 +362,7 @@ func (b *Brain) rental(now time.Time) (shadowOffer, bool) {
 		score := b.pieceScore(&perm, &g, it)
 		for _, src := range m.multisellSources(id) {
 			price, ok := rowAdena(src.list.rows[src.entry])
-			if !ok || price > left || !slices.ContainsFunc(src.list.reach, func(r multisellReach) bool { return r.inBand(level) }) {
+			if !ok || price > left || !slices.ContainsFunc(src.list.reach, func(r MultisellReach) bool { return r.inBand(level) }) {
 				continue
 			}
 			if best.item == 0 || score > bestScore || score == bestScore && price < best.price {
@@ -428,14 +428,14 @@ func (b *Brain) ruleShadow(now time.Time) (Action, bool) {
 
 // shadowReach is how merchant npcID opens the offer's list at the bot's
 // level.
-func (b *Brain) shadowReach(npcID int32) (multisellReach, bool) {
+func (b *Brain) shadowReach(npcID int32) (MultisellReach, bool) {
 	level := b.world.Self.Level
 	for _, r := range b.shadow.offer.src.list.reach {
 		if r.npc == npcID && r.inBand(level) {
 			return r, true
 		}
 	}
-	return multisellReach{}, false
+	return MultisellReach{}, false
 }
 
 // startShadow starts a visit when a rental is due (rental) and its rest is

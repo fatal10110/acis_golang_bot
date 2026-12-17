@@ -392,7 +392,7 @@ type Client struct {
 	Self    botclient.Self
 	conn    gameConn
 	clock   botclient.Clock
-	pacer   *botclient.Pacer
+	pacer   *botclient.ConnPacer
 	release func()
 	once    sync.Once
 	closed  atomic.Bool
@@ -413,7 +413,7 @@ type Client struct {
 // starts its reader, the connection's only reader from then on.
 func newClient(account string, self botclient.Self, conn gameConn, clock botclient.Clock, release func()) *Client {
 	c := &Client{
-		Account: account, Self: self, conn: conn, clock: clock, pacer: botclient.NewPacer(clock), release: release,
+		Account: account, Self: self, conn: conn, clock: clock, pacer: botclient.NewConnPacer(clock), release: release,
 		in: newInbox(inboxLimit, self.ObjectID), drained: make(chan struct{}),
 		pos: botclient.Point{X: self.X, Y: self.Y, Z: self.Z},
 	}

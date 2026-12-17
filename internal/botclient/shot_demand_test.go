@@ -18,10 +18,10 @@ func TestDemandShots(t *testing.T) {
 		weapon   int32
 		cat      bool
 		noRecipe bool
-		want     []demandPiece
+		want     []DemandPiece
 	}{
-		{name: "D-grade sword", weapon: dSword, want: []demandPiece{{item: dSoulshot, most: 15, recipe: 20, units: 156}}},
-		{name: "D-grade blade", weapon: dBlade, want: []demandPiece{{item: dSoulshot, most: 15, recipe: 20, units: 156}}},
+		{name: "D-grade sword", weapon: dSword, want: []DemandPiece{{item: dSoulshot, most: 15, recipe: 20, units: 156}}},
+		{name: "D-grade blade", weapon: dBlade, want: []DemandPiece{{item: dSoulshot, most: 15, recipe: 20, units: 156}}},
 		{name: "no-grade sword", weapon: ngSword},
 		{name: "the Sales Cat spawned", weapon: dSword, cat: true},
 		{name: "no recipe makes the shot", weapon: dSword, noRecipe: true},
@@ -35,7 +35,7 @@ func TestDemandShots(t *testing.T) {
 				m.recipes = maps.Clone(shotRecipes)
 			}
 			b.persona.Market.MaxOverReference = 150
-			var got []demandPiece
+			var got []DemandPiece
 			for _, p := range b.demandPieces() {
 				if _, shot := b.shotTable()[p.item]; shot {
 					got = append(got, p)
@@ -108,7 +108,7 @@ func TestShotDemandRecipeWorth(t *testing.T) {
 			b.world.Recipes.Dwarven = []int32{wsSwordRcp, 317}
 			b.persona.Spots.RecipeValueMax, b.persona.Spots.HuntWeight = 200_000, 1
 			for i := range tt.customers {
-				b.board.demand = append(b.board.demand, marketDemand{customer: int32(5000 + i), demandPiece: demandPiece{item: soulshotD, most: 15, recipe: 20}})
+				b.board.demand = append(b.board.demand, MarketDemand{customer: int32(5000 + i), DemandPiece: DemandPiece{item: soulshotD, most: 15, recipe: 20}})
 			}
 			b.planWorkshopWants(t0.Add(time.Second))
 			i := slices.IndexFunc(b.ws.buys.scrolls, func(w want) bool { return w.Item == scroll })

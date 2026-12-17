@@ -113,7 +113,7 @@ type SaleRow struct {
 }
 
 // The buy store senders go out through the connection's writer and its
-// frame pacer (botclient.Pacer), one frame per decision, like the sell
+// frame pacer (botclient.ConnPacer), one frame per decision, like the sell
 // store's.
 
 // EncodeRequestPrivateStoreManageBuy opens the buy store manage window; no

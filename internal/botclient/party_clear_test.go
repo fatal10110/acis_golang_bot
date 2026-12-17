@@ -50,7 +50,7 @@ func handleAt(t *testing.T, b *Brain, now time.Time, evs ...Event) {
 
 // gmSays has b obey the GM's whispered command kind (spot for a go) at now.
 func gmSays(b *Brain, kind commandKind, spot string, now time.Time) {
-	b.obey(verdict{tell: tell{sender: gmID, name: "GM", cmd: command{kind: kind, spot: spot}}, ok: true}, now)
+	b.obey(Verdict{Tell: Tell{sender: gmID, name: "GM", cmd: command{kind: kind, spot: spot}}, ok: true}, now)
 }
 
 // cleared fails unless b's slot is empty and its status reads left.

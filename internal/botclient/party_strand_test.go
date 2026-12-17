@@ -25,9 +25,9 @@ func newStrandMember(t *testing.T, adena int32, slot bool, leaderLevel int32, le
 	b := newTripBrain(t, adenaStack(adena))
 	b.leaveSpot()
 	b.persona.Spots.MaxTravel, b.persona.Spots.Wander = 2000, 5000
-	b.cfg.Travel.gatekeepers = []gatekeeper{
-		{npcID: townGK, at: town, dests: []destination{{index: 1, at: Point{X: strandTown + 50}, price: 900}}},
-		{npcID: 30059, at: Point{X: strandTown}, dests: []destination{{index: 0, at: Point{X: town.X + 50}, price: strandFare}}},
+	b.cfg.Travel.gatekeepers = []Gatekeeper{
+		{npcID: townGK, at: town, dests: []Destination{{index: 1, at: Point{X: strandTown + 50}, price: 900}}},
+		{npcID: 30059, at: Point{X: strandTown}, dests: []Destination{{index: 0, at: Point{X: town.X + 50}, price: strandFare}}},
 	}
 	party := PartySmallWindowAll{LeaderID: slotLeaderID, Loot: 1, Members: []PartyMember{
 		{ObjectID: slotLeaderID, Name: "Leader", Level: leaderLevel},
@@ -73,7 +73,7 @@ func TestPartyStrandLeave(t *testing.T) {
 		{name: "bot party member with the fare", adena: strandFare, slot: true, level: 20, lead: &far},
 		{
 			name: "member by the leader's town", level: 20, lead: &far,
-			edit: func(b *Brain) { b.world.Self.move = stopAt(Point{X: strandTown - 500}) },
+			edit: func(b *Brain) { b.world.Self.move = StopAt(Point{X: strandTown - 500}) },
 		},
 		{
 			name: "known GM leader", level: 20, lead: &far,
@@ -99,7 +99,7 @@ func TestPartyStrandLeave(t *testing.T) {
 			}
 			now := at(2 * time.Second)
 			_, a := b.decide(now)
-			if got := a.kind == actLeaveParty; got != tt.leaves {
+			if got := a.kind == ActLeaveParty; got != tt.leaves {
 				t.Fatalf("decide sent kind %d: leaves %v, want %v", a.kind, got, tt.leaves)
 			}
 			if got := b.strandLeft("Leader", now); got != tt.leaves {
@@ -141,7 +141,7 @@ func TestPartyStrandRejoin(t *testing.T) {
 		held(b, nil)
 		handleAt(t, b, t0, AskJoinParty{Requester: "Lea", Loot: 1})
 		a, ok := b.rulePrompt(t0)
-		if !ok || a.kind != actAnswerParty || a.yes {
+		if !ok || a.kind != ActAnswerParty || a.yes {
 			t.Fatalf("rulePrompt = %+v %v: want the invitation declined", a, ok)
 		}
 	})

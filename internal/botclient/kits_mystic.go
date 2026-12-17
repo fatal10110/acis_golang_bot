@@ -14,9 +14,9 @@ const (
 	skillFlameChant     int32 = 1002
 	skillChantFire      int32 = 1006
 	skillChantShielding int32 = 1009
-	skillMentalShield   int32 = 1035
-	skillResurrection   int32 = 1016
-	skillGroupHeal      int32 = 1027
+	SkillMentalShield   int32 = 1035
+	SkillResurrection   int32 = 1016
+	SkillGroupHeal      int32 = 1027
 	skillHolyWeapon     int32 = 1043
 	skillGreaterEmpower int32 = 1059
 	skillFocus          int32 = 1077
@@ -28,7 +28,7 @@ const (
 	skillDreamingSpirit int32 = 1097
 	skillAuraSink       int32 = 1102
 	skillFrostFlame     int32 = 1107
-	skillVampiricTouch  int32 = 1147
+	SkillVampiricTouch  int32 = 1147
 	skillBodyToMind     int32 = 1157
 	skillSlow           int32 = 1160
 	skillCurseWeakness  int32 = 1164
@@ -41,10 +41,10 @@ const (
 	skillWindWalk       int32 = 1204
 	skillWindShackle    int32 = 1206
 	skillSealBinding    int32 = 1208
-	skillSelfHeal       int32 = 1216
+	SkillSelfHeal       int32 = 1216
 	skillBlaze          int32 = 1220
 	skillCurseChaos     int32 = 1222
-	skillChantLife      int32 = 1229
+	SkillChantLife      int32 = 1229
 	skillSolarSpark     int32 = 1264
 	skillShadowSpark    int32 = 1266
 	skillVampiricRage   int32 = 1268
@@ -72,7 +72,7 @@ var (
 // 60 %, Heal under 60 %; patients leader first (Brain.patients).
 var healerHeals = []Heal{
 	{Skill: skillBattleHeal, HP: 35},
-	{Skill: skillGroupHeal, HP: 60, Members: 2},
+	{Skill: SkillGroupHeal, HP: 60, Members: 2},
 	{Skill: skillHeal, HP: 60},
 }
 
@@ -83,7 +83,7 @@ var healerHeals = []Heal{
 // under MPReserve), and its learn table's heals and buffs.
 var (
 	baseMysticHeals = func() []Heal {
-		from := map[int32]int32{skillBattleHeal: 14, skillGroupHeal: 14, skillHeal: 7}
+		from := map[int32]int32{skillBattleHeal: 14, SkillGroupHeal: 14, skillHeal: 7}
 		hs := make([]Heal, len(healerHeals))
 		for i, h := range healerHeals {
 			h.Role, h.From = RoleSupport, from[h.Skill]
@@ -96,7 +96,7 @@ var (
 		{Skill: skillShield, From: 7, Role: RoleSupport},
 	}
 	baseMysticSupportPart   = RolePart{Melee: MeleeUnderReserve, Thresholds: Thresholds{MPReserve: 50, SitMP: 30}}
-	baseMysticSupportSkills = []int32{skillHeal, skillBattleHeal, skillGroupHeal, skillMight, skillShield}
+	baseMysticSupportSkills = []int32{skillHeal, skillBattleHeal, SkillGroupHeal, skillMight, skillShield}
 )
 
 // healerBuffs are Might and Shield (base) and Wind Walk, the party buffs
@@ -122,13 +122,13 @@ var healerThresholds = Thresholds{
 // a part of its own (Crafter) plays the row's role-neutral steps with the
 // Damage role's thresholds and melee policy.
 var (
-	// humanMysticKit (HM): Ice Bolt from 7, then Wind Strike; Self Heal
+	// HumanMysticKit (HM): Ice Bolt from 7, then Wind Strike; Self Heal
 	// under 40 % HP, Vampiric Touch under 60 % from 14.
-	humanMysticKit = ClassKit{
-		Skills: []int32{skillIceBolt, skillWindStrike, skillSelfHeal, skillVampiricTouch, skillCurseWeakness, skillCursePoison},
+	HumanMysticKit = ClassKit{
+		Skills: []int32{skillIceBolt, skillWindStrike, SkillSelfHeal, SkillVampiricTouch, skillCurseWeakness, skillCursePoison},
 		Rotation: []Step{
-			{Skill: skillSelfHeal, Target: TargetSelf, SelfHPBelow: 40},
-			{Skill: skillVampiricTouch, SelfHPBelow: 60},
+			{Skill: SkillSelfHeal, Target: TargetSelf, SelfHPBelow: 40},
+			{Skill: SkillVampiricTouch, SelfHPBelow: 60},
 			{Skill: skillIceBolt},
 			{Skill: skillWindStrike},
 		},
@@ -140,17 +140,17 @@ var (
 			SitHP: 50, SitMP: 20, StandHP: 90, StandMP: 90,
 		},
 		Roles: map[Role]RolePart{RoleSupport: supportPart(baseMysticSupportPart,
-			skillIceBolt, skillWindStrike, skillSelfHeal, skillVampiricTouch, skillCurseWeakness, skillCursePoison)},
+			skillIceBolt, skillWindStrike, SkillSelfHeal, SkillVampiricTouch, skillCurseWeakness, skillCursePoison)},
 		PvP:        humanMysticPvP,
 		SpotMargin: marginGlassCannon,
 	}
-	// elvenMysticKit (EM): the Damage role opens with Wind Shackle from 14
+	// ElvenMysticKit (EM): the Damage role opens with Wind Shackle from 14
 	// above 50 % MP; Ice Bolt, Wind Strike; Self Heal under 50 % HP, no
 	// drain.
-	elvenMysticKit = ClassKit{
-		Skills: []int32{skillWindShackle, skillIceBolt, skillWindStrike, skillSelfHeal, skillCurseWeakness},
+	ElvenMysticKit = ClassKit{
+		Skills: []int32{skillWindShackle, skillIceBolt, skillWindStrike, SkillSelfHeal, skillCurseWeakness},
 		Rotation: []Step{
-			{Skill: skillSelfHeal, Target: TargetSelf, SelfHPBelow: 50},
+			{Skill: SkillSelfHeal, Target: TargetSelf, SelfHPBelow: 50},
 			{Skill: skillWindShackle, Opener: true, MPAbove: 50, Role: RoleDamage, Debuff: true},
 			{Skill: skillIceBolt},
 			{Skill: skillWindStrike},
@@ -163,18 +163,18 @@ var (
 			SitHP: 50, SitMP: 20, StandHP: 90, StandMP: 90,
 		},
 		Roles: map[Role]RolePart{RoleSupport: supportPart(baseMysticSupportPart,
-			skillIceBolt, skillWindStrike, skillSelfHeal, skillWindShackle, skillCurseWeakness)},
+			skillIceBolt, skillWindStrike, SkillSelfHeal, skillWindShackle, skillCurseWeakness)},
 		PvP:        elvenMysticPvP,
 		SpotMargin: marginGlassCannon,
 	}
-	// darkMysticKit (DM): the Damage role opens with Curse: Poison from 7
+	// DarkMysticKit (DM): the Damage role opens with Curse: Poison from 7
 	// above 60 % MP; Ice Bolt, Wind Strike; Vampiric Touch under 70 % HP
 	// from 14, Self Heal under 40 %.
-	darkMysticKit = ClassKit{
-		Skills: []int32{skillCursePoison, skillIceBolt, skillWindStrike, skillVampiricTouch, skillSelfHeal, skillWindShackle},
+	DarkMysticKit = ClassKit{
+		Skills: []int32{skillCursePoison, skillIceBolt, skillWindStrike, SkillVampiricTouch, SkillSelfHeal, skillWindShackle},
 		Rotation: []Step{
-			{Skill: skillVampiricTouch, SelfHPBelow: 70},
-			{Skill: skillSelfHeal, Target: TargetSelf, SelfHPBelow: 40},
+			{Skill: SkillVampiricTouch, SelfHPBelow: 70},
+			{Skill: SkillSelfHeal, Target: TargetSelf, SelfHPBelow: 40},
 			{Skill: skillCursePoison, Opener: true, MPAbove: 60, Role: RoleDamage, Debuff: true},
 			{Skill: skillIceBolt},
 			{Skill: skillWindStrike},
@@ -187,17 +187,17 @@ var (
 			SitHP: 55, SitMP: 20, StandHP: 95, StandMP: 90,
 		},
 		Roles: map[Role]RolePart{RoleSupport: supportPart(baseMysticSupportPart,
-			skillIceBolt, skillWindStrike, skillVampiricTouch, skillSelfHeal, skillWindShackle, skillCursePoison)},
+			skillIceBolt, skillWindStrike, SkillVampiricTouch, SkillSelfHeal, skillWindShackle, skillCursePoison)},
 		PvP:        darkMysticPvP,
 		SpotMargin: marginGlassCannon,
 	}
-	// orcMysticKit (OM): Chill Flame opens from 7, then Life Drain, which
+	// OrcMysticKit (OM): Chill Flame opens from 7, then Life Drain, which
 	// also drains under 70 % HP; Soul Cry on in combat above 30 % MP; Soul
 	// Shield from 7 and Chant of Battle on the party from 14. The Support
 	// role learns the armor masteries (RaceProfile.MysticArmor), stands in
 	// a fight (melee always) and stops nuking at 50 % MP; the Damage role
 	// stays in a robe and melees only under its 30 % MPReserve.
-	orcMysticKit = ClassKit{
+	OrcMysticKit = ClassKit{
 		Skills: []int32{
 			skillChillFlame, skillLifeDrain, skillSoulCry, skillSoulShield, skillChantBattle, skillRobeMastery,
 			skillVenom, skillDreamingSpirit, skillFear,
@@ -251,9 +251,9 @@ var (
 	// spots (owner decision on #975).
 	clericKit = ClassKit{
 		Skills: []int32{
-			skillHeal, skillBattleHeal, skillGroupHeal, skillMight, skillShield, skillWindWalk,
-			skillAcumen, skillConcentration, skillWindStrike, skillDisruptUndead, skillResurrection, skillDryadRoot,
-			skillHolyWeapon, skillBerserkerSpirit, skillIceBolt, skillMentalShield,
+			skillHeal, skillBattleHeal, SkillGroupHeal, skillMight, skillShield, skillWindWalk,
+			skillAcumen, skillConcentration, skillWindStrike, skillDisruptUndead, SkillResurrection, skillDryadRoot,
+			skillHolyWeapon, skillBerserkerSpirit, skillIceBolt, SkillMentalShield,
 		},
 		Rotation: []Step{
 			{Skill: skillDryadRoot, Target: TargetOtherAttacker, Attackers: 2},
@@ -280,9 +280,9 @@ var (
 	// Wind Walk, Agility and Holy Weapon from 25; Resurrection as the Cleric.
 	elvenOracleKit = ClassKit{
 		Skills: []int32{
-			skillHeal, skillBattleHeal, skillGroupHeal, skillMight, skillShield, skillWindWalk,
-			skillAgility, skillHolyWeapon, skillDryadRoot, skillWindStrike, skillDisruptUndead, skillResurrection, skillWindShackle,
-			skillIceBolt, skillMentalShield,
+			skillHeal, skillBattleHeal, SkillGroupHeal, skillMight, skillShield, skillWindWalk,
+			skillAgility, skillHolyWeapon, skillDryadRoot, skillWindStrike, skillDisruptUndead, SkillResurrection, skillWindShackle,
+			skillIceBolt, SkillMentalShield,
 		},
 		Rotation: []Step{
 			{Skill: skillDryadRoot, Target: TargetOtherAttacker, Attackers: 2},
@@ -307,9 +307,9 @@ var (
 	// Cleric.
 	shillienOracleKit = ClassKit{
 		Skills: []int32{
-			skillHeal, skillBattleHeal, skillGroupHeal, skillMight, skillShield, skillWindWalk,
+			skillHeal, skillBattleHeal, SkillGroupHeal, skillMight, skillShield, skillWindWalk,
 			skillGreaterEmpower, skillFocus, skillVampiricRage, skillWindShackle, skillWindStrike, skillDisruptUndead,
-			skillResurrection, skillDryadRoot, skillCursePoison, skillIceBolt, skillMentalShield, skillVampiricTouch,
+			SkillResurrection, skillDryadRoot, skillCursePoison, skillIceBolt, SkillMentalShield, SkillVampiricTouch,
 		},
 		Rotation: []Step{
 			{Skill: skillDryadRoot, Target: TargetOtherAttacker, Attackers: 2},
@@ -335,11 +335,11 @@ var (
 	// from 25 with MP under 30 % and HP above 70 %; Concentration.
 	humanWizardKit = ClassKit{
 		Skills: []int32{
-			skillBlaze, skillIceBolt, skillEnergyBolt, skillAuraBurn, skillVampiricTouch, skillBodyToMind, skillConcentration,
+			skillBlaze, skillIceBolt, skillEnergyBolt, skillAuraBurn, SkillVampiricTouch, skillBodyToMind, skillConcentration,
 			skillSlow, skillCurseChaos,
 		},
 		Rotation: []Step{
-			{Skill: skillVampiricTouch, SelfHPBelow: 60},
+			{Skill: SkillVampiricTouch, SelfHPBelow: 60},
 			{Skill: skillBodyToMind, Target: TargetSelf, MPBelow: 30, SelfHPAbove: 70},
 			{Skill: skillBlaze},
 			{Skill: skillIceBolt},
@@ -361,10 +361,10 @@ var (
 	elvenWizardKit = ClassKit{
 		Skills: []int32{
 			skillWindShackle, skillSolarSpark, skillAquaSwirl, skillIceBolt, skillEnergyBolt, skillAuraBurn,
-			skillSelfHeal, skillConcentration,
+			SkillSelfHeal, skillConcentration,
 		},
 		Rotation: []Step{
-			{Skill: skillSelfHeal, Target: TargetSelf, SelfHPBelow: 40},
+			{Skill: SkillSelfHeal, Target: TargetSelf, SelfHPBelow: 40},
 			{Skill: skillWindShackle, Opener: true, MPAbove: 50, Debuff: true},
 			{Skill: skillSolarSpark},
 			{Skill: skillAquaSwirl},
@@ -374,7 +374,7 @@ var (
 		},
 		Buffs: selfConcentration,
 		Melee: MeleeUnderReserve,
-		Base:  []int32{skillSelfHeal},
+		Base:  []int32{SkillSelfHeal},
 		Thresholds: Thresholds{
 			CriticalHP: 30, CrowdedHP: 85, OutmatchedHP: 60, MPReserve: 10,
 			SitHP: 50, SitMP: 20, StandHP: 90, StandMP: 90,
@@ -387,11 +387,11 @@ var (
 	// Touch under 70 % HP, Body To Mind from 25; Concentration.
 	darkWizardKit = ClassKit{
 		Skills: []int32{
-			skillCursePoison, skillShadowSpark, skillTwister, skillIceBolt, skillAuraBurn, skillVampiricTouch,
+			skillCursePoison, skillShadowSpark, skillTwister, skillIceBolt, skillAuraBurn, SkillVampiricTouch,
 			skillBodyToMind, skillConcentration, skillWindShackle, skillSlow,
 		},
 		Rotation: []Step{
-			{Skill: skillVampiricTouch, SelfHPBelow: 70},
+			{Skill: SkillVampiricTouch, SelfHPBelow: 70},
 			{Skill: skillBodyToMind, Target: TargetSelf, MPBelow: 30, SelfHPAbove: 70},
 			{Skill: skillCursePoison, Opener: true, MPAbove: 60, Debuff: true},
 			{Skill: skillShadowSpark},
@@ -417,7 +417,7 @@ var (
 	// learn the armor masteries; the Support role stops nuking at 50 % MP.
 	orcShamanKit = ClassKit{
 		Skills: []int32{
-			skillChantBattle, skillChantShielding, skillChantFire, skillFlameChant, skillSoulShield, skillChantLife,
+			skillChantBattle, skillChantShielding, skillChantFire, skillFlameChant, skillSoulShield, SkillChantLife,
 			skillLightArmorMastery, skillHeavyArmorMastery, skillRobeMastery,
 			skillSoulCry, skillFrostFlame, skillLifeDrain, skillStunAttack,
 			skillAuraSink, skillSealBinding, skillDreamingSpirit, skillFear,
@@ -429,7 +429,7 @@ var (
 			{Skill: skillStunAttack},
 		},
 		Toggles: []Toggle{{Skill: skillSoulCry, MPAbove: 30}},
-		Heals:   []Heal{{Skill: skillChantLife, HP: 50, Members: 1}},
+		Heals:   []Heal{{Skill: SkillChantLife, HP: 50, Members: 1}},
 		Buffs: []Buff{
 			{Skill: skillChantBattle},
 			{Skill: skillChantShielding},
@@ -531,7 +531,7 @@ var (
 	// Strike on its opponent; Break: Dryad Root. Its heals are the kit's,
 	// under the long-cast rule.
 	clericPvP = []Step{
-		{Skill: skillMentalShield, Target: TargetSelf, Vs: mysticVsCB},
+		{Skill: SkillMentalShield, Target: TargetSelf, Vs: mysticVsCB},
 		{Skill: skillDryadRoot, Vs: mysticVsM},
 		{Skill: skillIceBolt, Vs: mysticVsM},
 		{Skill: skillWindStrike},
@@ -540,7 +540,7 @@ var (
 	// elvenOraclePvP (EO): as CL, with Wind Shackle on melee first; its
 	// Dryad Root on a second attacker stays.
 	elvenOraclePvP = []Step{
-		{Skill: skillMentalShield, Target: TargetSelf, Vs: mysticVsCB},
+		{Skill: SkillMentalShield, Target: TargetSelf, Vs: mysticVsCB},
 		{Skill: skillWindShackle, Vs: mysticVsM},
 		{Skill: skillDryadRoot, Vs: mysticVsM},
 		{Skill: skillIceBolt, Vs: mysticVsM},
@@ -550,8 +550,8 @@ var (
 	// shillienOraclePvP (SO): as CL, with Wind Shackle on melee first,
 	// Curse: Poison on casters and healers and Vampiric Touch under 60 % HP.
 	shillienOraclePvP = []Step{
-		{Skill: skillMentalShield, Target: TargetSelf, Vs: mysticVsCB},
-		{Skill: skillVampiricTouch, SelfHPBelow: 60},
+		{Skill: SkillMentalShield, Target: TargetSelf, Vs: mysticVsCB},
+		{Skill: SkillVampiricTouch, SelfHPBelow: 60},
 		{Skill: skillWindShackle, Vs: mysticVsM},
 		{Skill: skillDryadRoot, Vs: mysticVsM},
 		{Skill: skillCursePoison, Vs: mysticVsCH},

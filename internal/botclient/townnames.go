@@ -74,7 +74,7 @@ func (b *Brain) townStatus(st *Status) {
 		return
 	}
 	st.InTown = inTown(zones, id, st.Position)
-	if st.InTown || dist2D(st.Position, *st.Town) <= nearTownRadius {
+	if st.InTown || Dist2D(st.Position, *st.Town) <= nearTownRadius {
 		st.TownName = name
 	}
 }

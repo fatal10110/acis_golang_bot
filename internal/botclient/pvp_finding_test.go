@@ -64,7 +64,7 @@ func ask(t *testing.T, b *Brain, d time.Duration) time.Time {
 // and yes.
 func duelAnswer(b *Brain, now time.Time) (answered, yes bool) {
 	rule, a := b.decide(now)
-	if rule != "duel" || a.kind != actDuelAnswer {
+	if rule != "duel" || a.kind != ActDuelAnswer {
 		return false, false
 	}
 	return true, string(a.payload) == string(botwire.EncodeRequestDuelAnswerStart(false, true))
@@ -74,7 +74,7 @@ func duelAnswer(b *Brain, now time.Time) (answered, yes bool) {
 func challenged(t *testing.T, b *Brain, now time.Time) string {
 	t.Helper()
 	rule, a := b.decide(now)
-	if a.kind != actDuelStart {
+	if a.kind != ActDuelStart {
 		return ""
 	}
 	if rule != "challenge" {
@@ -145,7 +145,7 @@ func TestPvPDuelAccept(t *testing.T) {
 			if tc.party || tc.edit != nil {
 				return
 			}
-			if _, a := b.decide(at(time.Second)); a.kind == actDuelAnswer && string(a.payload) != string(botwire.EncodeRequestDuelAnswerStart(false, false)) {
+			if _, a := b.decide(at(time.Second)); a.kind == ActDuelAnswer && string(a.payload) != string(botwire.EncodeRequestDuelAnswerStart(false, false)) {
 				t.Fatalf("payload % x, want the decline", a.payload)
 			}
 		})
@@ -167,7 +167,7 @@ func TestPvPDuelAccept(t *testing.T) {
 	})
 	t.Run("an unexplained 1940 holds", func(t *testing.T) {
 		b := findBrain(t, nil)
-		b.handleOne(t, SystemMessage{ID: msgUnableToRequestDuel}, at(time.Second))
+		b.handleOne(t, SystemMessage{ID: MsgUnableToRequestDuel}, at(time.Second))
 		due := ask(t, b, 2*time.Second)
 		if answered, yes := duelAnswer(b, due); !answered || yes {
 			t.Fatalf("answered %v yes %v after an unexplained 1940, want the decline", answered, yes)
@@ -182,7 +182,7 @@ func TestPvPDuelAccept(t *testing.T) {
 	})
 	t.Run("an unexplained 1940 ends 2000 away", func(t *testing.T) {
 		b := findBrain(t, nil)
-		b.handleOne(t, SystemMessage{ID: msgUnableToRequestDuel}, at(time.Second))
+		b.handleOne(t, SystemMessage{ID: MsgUnableToRequestDuel}, at(time.Second))
 		place(t, b, selfID, Point{X: 2100})
 		b.handleOne(t, CharInfo{ObjectID: pcID, Name: foeName, Pos: Point{X: 2100, Y: 300}}, at(time.Minute))
 		due := ask(t, b, time.Minute)
@@ -193,7 +193,7 @@ func TestPvPDuelAccept(t *testing.T) {
 	t.Run("a 1940 in combat stance holds nothing", func(t *testing.T) {
 		b := findBrain(t, nil)
 		b.handleOne(t, AutoAttackStart{ObjectID: selfID}, at(time.Second))
-		b.handleOne(t, SystemMessage{ID: msgUnableToRequestDuel}, at(time.Second))
+		b.handleOne(t, SystemMessage{ID: MsgUnableToRequestDuel}, at(time.Second))
 		due := ask(t, b, 2*time.Second)
 		if answered, yes := duelAnswer(b, due); !answered || yes {
 			t.Fatalf("answered %v yes %v in combat stance, want the decline", answered, yes)
@@ -234,7 +234,7 @@ func TestPvPChallengeWhisper(t *testing.T) {
 		if got := whisperAt(t, b, pcID, foeName, time.Second); got != foeName {
 			t.Fatalf("challenged %q, want %q", got, foeName)
 		}
-		b.handleOne(t, SystemMessage{ID: msgS1DeclinedYourDuel, Text: [2]string{foeName}}, at(2*time.Second))
+		b.handleOne(t, SystemMessage{ID: MsgS1DeclinedYourDuel, Text: [2]string{foeName}}, at(2*time.Second))
 		if got := whisperAt(t, b, pcID, foeName, 10*time.Minute); got != "" {
 			t.Fatalf("challenged %q again within 30 minutes", got)
 		}
@@ -262,7 +262,7 @@ func TestPvPChallengeWhisper(t *testing.T) {
 		if got := whisperAt(t, b, pcID, foeName, time.Second); got != foeName {
 			t.Fatalf("challenged %q, want %q", got, foeName)
 		}
-		b.handleOne(t, SystemMessage{ID: msgS1DeclinedYourDuel, Text: [2]string{foeName}}, at(2*time.Second))
+		b.handleOne(t, SystemMessage{ID: MsgS1DeclinedYourDuel, Text: [2]string{foeName}}, at(2*time.Second))
 		if got := whisperAt(t, b, findOther, otherName, 2*time.Minute); got != "" {
 			t.Fatalf("challenged %q within 3 minutes", got)
 		}
@@ -300,7 +300,7 @@ func TestPvPChallengeCooldown(t *testing.T) {
 		if got := challenged(t, b, at(time.Second)); got != foeName {
 			t.Fatalf("challenged %q, want %q", got, foeName)
 		}
-		b.handleOne(t, SystemMessage{ID: msgS1DeclinedYourDuel, Text: [2]string{foeName}}, at(2*time.Second))
+		b.handleOne(t, SystemMessage{ID: MsgS1DeclinedYourDuel, Text: [2]string{foeName}}, at(2*time.Second))
 		b.handleOne(t, CharInfo{ObjectID: findOther, Name: otherName, Pos: Point{X: 400}}, at(2*time.Second))
 		if got := challenged(t, b, at(2*time.Minute)); got != "" {
 			t.Fatalf("challenged %q within 3 minutes", got)
@@ -309,7 +309,7 @@ func TestPvPChallengeCooldown(t *testing.T) {
 			t.Fatalf("challenged %q after 3 minutes, want %q", got, otherName)
 		}
 	})
-	for _, id := range []int32{msgS1DeclinedYourDuel, msgS1IsBusyTryLater, msgNoOpponentForDuel} {
+	for _, id := range []int32{MsgS1DeclinedYourDuel, MsgS1IsBusyTryLater, MsgNoOpponentForDuel} {
 		t.Run("held after "+strconv.Itoa(int(id)), func(t *testing.T) {
 			b := findBrain(t, nil)
 			if got := challenged(t, b, at(time.Second)); got != foeName {
@@ -340,7 +340,7 @@ func TestPvPChallengeCooldown(t *testing.T) {
 		if got := challenged(t, b, at(2*time.Second)); got != otherName {
 			t.Fatalf("challenged %q, want %q (it beats)", got, otherName)
 		}
-		b.handleOne(t, SystemMessage{ID: msgS1DeclinedYourDuel, Text: [2]string{otherName}}, at(3*time.Second))
+		b.handleOne(t, SystemMessage{ID: MsgS1DeclinedYourDuel, Text: [2]string{otherName}}, at(3*time.Second))
 		b.handleOne(t, whisper(pcID, foeName, "duel"), at(4*time.Minute))
 		if got := challenged(t, b, b.pvp.find.whisper.due); got != foeName {
 			t.Fatalf("challenged %q on the losing candidate's whisper, want %q", got, foeName)

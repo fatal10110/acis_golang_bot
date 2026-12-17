@@ -288,7 +288,7 @@ func TestStandDieLine(t *testing.T) {
 				}
 				var a Action
 				if tk.act {
-					a.kind = actAttack
+					a.kind = ActAttack
 				}
 				b.standDieCheck(tk.rule, a, now)
 			}

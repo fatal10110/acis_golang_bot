@@ -20,13 +20,13 @@ const (
 )
 
 // listing is owner's listing of kind on board copy v, false for none.
-func (v *marketView) listing(owner int32, kind storeKind) (marketListing, bool) {
+func (v *MarketView) listing(owner int32, kind storeKind) (MarketListing, bool) {
 	for _, l := range v.listings {
 		if l.owner == owner && l.kind == kind {
 			return l, true
 		}
 	}
-	return marketListing{}, false
+	return MarketListing{}, false
 }
 
 // listedWants reports whether a sell store listing rows has a row that
@@ -34,7 +34,7 @@ func (v *marketView) listing(owner int32, kind storeKind) (marketListing, bool) 
 // or under the want's cap for it (offerCap), one of it paid by the adena
 // past the want's tier floor (for the project tier, its ProjectShare of
 // it). Board rows carry no reference price: the travel map's caps them.
-func (b *Brain) listedWants(rows []marketSellRow, wants []want) bool {
+func (b *Brain) listedWants(rows []MarketSellRow, wants []want) bool {
 	adena := int64(b.carried(adenaID))
 	for _, w := range wants {
 		t := w.tier
@@ -65,7 +65,7 @@ func (b *Brain) listedWants(rows []marketSellRow, wants []want) bool {
 // chain step (startOrder). The caller checks the rows. A listing in
 // another town is not: choosing a farther town is backlog (planTown
 // unchanged). Nil outside a town or without a board.
-func (b *Brain) townListings(now time.Time, kind storeKind) []marketListing {
+func (b *Brain) townListings(now time.Time, kind storeKind) []MarketListing {
 	r := b.cfg.Market
 	if r == nil {
 		return nil
@@ -74,7 +74,7 @@ func (b *Brain) townListings(now time.Time, kind storeKind) []marketListing {
 	if !ok {
 		return nil
 	}
-	var out []marketListing
+	var out []MarketListing
 	for _, l := range b.readBoard(now).listings {
 		if l.kind == kind && l.town == town && l.owner != b.world.Self.ObjectID && b.world.object(l.owner) == nil {
 			out = append(out, l)
@@ -310,10 +310,10 @@ func (b *Brain) workshopWants() []want {
 // source pieces. It is owned by the brain goroutine.
 type customerDemand struct {
 	next     time.Time
-	sent     []demandPiece
-	grade    []gradePiece
-	projects []wantPiece
-	sources  []wantPiece
+	sent     []DemandPiece
+	grade    []GradePiece
+	projects []WantPiece
+	sources  []WantPiece
 }
 
 // publishDemand publishes, at now, a bot's recipe project's drop-only
@@ -362,7 +362,7 @@ func (b *Brain) publishDemand(now time.Time) {
 // Only the ledger reads them: today's readers of the demand pieces
 // (workshopGear, the crystallize and buy-gear skips, askedShot, the
 // manufacture rows) never see them.
-func (b *Brain) gradePieces() []gradePiece {
+func (b *Brain) gradePieces() []GradePiece {
 	r, m := b.cfg.Market, b.cfg.Travel
 	next := b.world.Skills[expertiseSkill].Level + 1
 	if r == nil || m == nil || next > b.persona.Gear.MaxGrade || int(next) > len(expertiseLevels) {
@@ -376,10 +376,10 @@ func (b *Brain) gradePieces() []gradePiece {
 		weapon = g.kind
 	}
 	left := max(int64(b.carried(adenaID))-b.floor(tierGear), 0)
-	var out []gradePiece
+	var out []GradePiece
 	for _, id := range r.index.gradeGoal(next, cls.Armor, cls.Shield, weapon) {
 		most := int64(m.prices[id])
-		out = append(out, gradePiece{item: id, most: most, pays: min(most, left)})
+		out = append(out, GradePiece{item: id, most: most, pays: min(most, left)})
 	}
 	return out
 }
@@ -388,7 +388,7 @@ func (b *Brain) gradePieces() []gradePiece {
 // bot still lacks (projectSession.hunt), by item (DH3): the units not come
 // since the plan, at the reference price bounded by the adena past the
 // project tier's floor, 0 with none.
-func (b *Brain) projectPieces() []wantPiece {
+func (b *Brain) projectPieces() []WantPiece {
 	s, m := &b.proj, b.cfg.Travel
 	if len(s.hunt) == 0 || m == nil {
 		return nil
@@ -400,10 +400,10 @@ func (b *Brain) projectPieces() []wantPiece {
 			units[g.ItemID] += g.Count
 		}
 	}
-	var out []wantPiece
+	var out []WantPiece
 	for _, id := range slices.Sorted(maps.Keys(units)) {
 		if n := units[id] - max(b.carried(id)-s.carriedAt[id], 0); n > 0 {
-			out = append(out, wantPiece{item: id, units: n, price: min(int64(m.prices[id]), left)})
+			out = append(out, WantPiece{item: id, units: n, price: min(int64(m.prices[id]), left)})
 		}
 	}
 	return out
@@ -416,17 +416,17 @@ func (b *Brain) projectPieces() []wantPiece {
 // (the recipe's product count). A piece with no cap is left out: no store
 // sells it to the bot. Each pays its most bounded by the adena past the gear
 // tier's floor (DH6), as gradePieces; a piece at pays 0 stays.
-func (b *Brain) demandPieces() []demandPiece {
+func (b *Brain) demandPieces() []DemandPiece {
 	goal, _ := b.gearGoal()
 	shots := b.demandShots(goal)
 	left := max(int64(b.carried(adenaID))-b.floor(tierGear), 0)
-	var out []demandPiece
+	var out []DemandPiece
 	for _, id := range slices.Concat(goal, shots) {
 		most, ok := b.marketCap(id, 0)
 		if !ok || most <= 0 {
 			continue
 		}
-		p := demandPiece{item: id, most: most, pays: min(most, left), recipe: b.recipeFor(id), units: 1}
+		p := DemandPiece{item: id, most: most, pays: min(most, left), recipe: b.recipeFor(id), units: 1}
 		if slices.Contains(shots, id) && p.recipe != 0 {
 			p.units = max(b.cfg.Travel.recipes[p.recipe].Product.Count, 1)
 		}

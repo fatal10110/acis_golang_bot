@@ -188,7 +188,7 @@ func (b *Brain) standDieCheck(name string, a Action, now time.Time) {
 			attackers++
 		}
 	}
-	idle := a.kind == actHold && (name == "" || attackers == 0)
+	idle := a.kind == ActHold && (name == "" || attackers == 0)
 	if !idle || !s.InCombat || s.Dead {
 		*st = standStreak{next: st.next}
 		return

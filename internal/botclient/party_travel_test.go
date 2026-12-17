@@ -22,15 +22,15 @@ func gkSteps(rule string, start time.Duration, npcID int32, npcAt, stand Point, 
 	return []trainerStep{
 		{
 			name: "gatekeeper in sight: select", at: s(0),
-			setup:    func(b *Brain) { b.world.Self.move = stopAt(stand) },
+			setup:    func(b *Brain) { b.world.Self.move = StopAt(stand) },
 			events:   []Event{NPCInfo{ObjectID: gkObj, NPCID: npcID, Pos: npcAt}},
-			wantRule: rule, wantKind: actSelect, wantPayload: botwire.EncodeAction(gkObj, stand),
+			wantRule: rule, wantKind: ActSelect, wantPayload: botwire.EncodeAction(gkObj, stand),
 		},
-		{name: "talk", at: s(1), events: []Event{MyTargetSelected{ObjectID: gkObj}}, wantRule: rule, wantKind: actTalk},
+		{name: "talk", at: s(1), events: []Event{MyTargetSelected{ObjectID: gkObj}}, wantRule: rule, wantKind: ActTalk},
 		{name: "wait for the page", at: s(2), wantRule: rule},
 		{
 			name: "list link", at: s(3), events: []Event{NpcHtmlMessage{ObjectID: gkObj, HTML: gkPage(gkObj)}},
-			wantRule: rule, wantKind: actBypass, wantPayload: botwire.EncodeRequestBypassToServer(teleportListBypass(gkObj)),
+			wantRule: rule, wantKind: ActBypass, wantPayload: botwire.EncodeRequestBypassToServer(teleportListBypass(gkObj)),
 		},
 		{name: "wait for the list", at: s(4), wantRule: rule},
 		last,
@@ -89,9 +89,9 @@ func TestPartyTripGather(t *testing.T) {
 			if len(tt.ms) > 0 {
 				handleAt(t, b, at(time.Second), CharInfo{ObjectID: abelID, Name: "Abel", Pos: tt.member, RunSpeed: 100, WalkSpeed: 50})
 			}
-			last := trainerStep{name: "destination link", wantKind: actBypass, wantPayload: destLink}
+			last := trainerStep{name: "destination link", wantKind: ActBypass, wantPayload: destLink}
 			if tt.holds {
-				last.name, last.wantKind, last.wantPayload = "destination link held", actHold, nil
+				last.name, last.wantKind, last.wantPayload = "destination link held", ActHold, nil
 			}
 			runTrainerSteps(t, b, gkSteps("travel", start, travelGK, Point{X: 2000}, Point{X: 2100}, last))
 			if !tt.holds {
@@ -101,7 +101,7 @@ func TestPartyTripGather(t *testing.T) {
 			gw := b.persona.Lead.withDefaults().GatherWait
 			runTrainerSteps(t, b, []trainerStep{
 				{name: "still held", at: linked + gw - time.Second, wantRule: "travel"},
-				{name: "GatherWait out: the link", at: linked + gw, wantRule: "travel", wantKind: actBypass, wantPayload: destLink},
+				{name: "GatherWait out: the link", at: linked + gw, wantRule: "travel", wantKind: ActBypass, wantPayload: destLink},
 			})
 		})
 	}
@@ -200,9 +200,9 @@ func TestPartyTripMember(t *testing.T) {
 	if tr := &b.trip; !b.partyTrip() || tr.gk != 0 || tr.dest.index != 2 {
 		t.Fatalf("trip %+v: want the leader's, destination 2", b.trip)
 	}
-	steps := append([]trainerStep{{name: "leg to the gatekeeper", at: time.Minute + time.Second, wantRule: "travel", wantKind: actMove}},
+	steps := append([]trainerStep{{name: "leg to the gatekeeper", at: time.Minute + time.Second, wantRule: "travel", wantKind: ActMove}},
 		gkSteps("travel", time.Minute+2*time.Second, travelGK, Point{X: 2000}, Point{X: 2100},
-			trainerStep{name: "destination link", wantKind: actBypass, wantPayload: destLink})...)
+			trainerStep{name: "destination link", wantKind: ActBypass, wantPayload: destLink})...)
 	steps = append(steps, trainerStep{name: "wait for the teleport", at: time.Minute + 9*time.Second, wantRule: "travel"})
 	runTrainerSteps(t, b, steps)
 	landed := at(time.Minute + 10*time.Second)
@@ -257,7 +257,7 @@ func TestPartyTripMemberLeaves(t *testing.T) {
 					t.Fatalf("trip %+v: want the leader's", b.trip)
 				}
 				runTrainerSteps(t, b, gkSteps("travel", time.Minute+2*time.Second, travelGK, Point{X: 2000}, Point{X: 2100},
-					trainerStep{name: "destination link", wantKind: actBypass, wantPayload: destLink}))
+					trainerStep{name: "destination link", wantKind: ActBypass, wantPayload: destLink}))
 				if b.cfg.link.party != joinSlot {
 					t.Fatalf("slot %+v cleared before the refusal", b.cfg.link.party)
 				}
@@ -268,14 +268,14 @@ func TestPartyTripMemberLeaves(t *testing.T) {
 				t.Fatalf("slot %+v left %q trip %v: want the slot cleared as left, no trip", l.party, l.partyLeft, b.trip.v.active())
 			}
 			now = now.Add(time.Second)
-			if rule, a := decideSend(t, b, now); a.kind != actLeaveParty {
+			if rule, a := decideSend(t, b, now); a.kind != ActLeaveParty {
 				t.Fatalf("decide = rule %q kind %d, want the withdrawal", rule, a.kind)
 			}
 			handleAt(t, b, now.Add(time.Second), PartySmallWindowDeleteAll{})
 			for d := 2 * time.Second; d < 8*time.Minute; d += 10 * time.Second {
 				rule, a := decideSend(t, b, now.Add(d))
 				noLostLeaderAction(t, rule, a, now.Add(d))
-				if a.kind == actUseItem && a.item == scrollOfEscape {
+				if a.kind == ActUseItem && a.item == scrollOfEscape {
 					t.Fatalf("at %v: a recall for the leader it left", now.Add(d).Sub(t0))
 				}
 			}

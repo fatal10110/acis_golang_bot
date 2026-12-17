@@ -355,7 +355,7 @@ func (b *Brain) pvpKeep(ev Event, now time.Time) time.Time {
 			return b.pvpReact(now)
 		}
 	case SystemMessage:
-		if e.ID == msgClanS1DecidedToStopWar || e.ID == msgWarAgainstS1Stopped {
+		if e.ID == MsgClanS1DecidedToStopWar || e.ID == MsgWarAgainstS1Stopped {
 			// A war ended: which one the text names, not which players
 			// were in it (docs/pvp/war.md "Staleness").
 			b.warClear()
@@ -509,35 +509,35 @@ func (b *Brain) castSeen(e MagicSkillUse, now time.Time) time.Time {
 func (b *Brain) duelMessage(e SystemMessage, now time.Time) time.Time {
 	d := b.duel(now)
 	switch e.ID {
-	case msgYouDidS1Dmg:
+	case MsgYouDidS1Dmg:
 		b.dealt(e.Number)
 		return time.Time{}
 	case msgResisted:
 		b.pvp.root.resisted = true
 		b.resisted()
 		return time.Time{}
-	case msgS1AcceptedYourDuel, msgYouAcceptedS1Duel:
+	case MsgS1AcceptedYourDuel, MsgYouAcceptedS1Duel:
 		*d = Duel{Phase: DuelCountdown, Name: e.Text[0], Since: now}
-	case msgS1AcceptedYourPartyDuel, msgYouAcceptedS1PartyDuel:
+	case MsgS1AcceptedYourPartyDuel, MsgYouAcceptedS1PartyDuel:
 		*d = Duel{Phase: DuelCountdown, Name: e.Text[0], Since: now, Party: true, Result: d.Result}
-	case msgTransportedToDuelSite:
+	case MsgTransportedToDuelSite:
 		// A member's first word of its party's duel: only the leaders see
 		// the challenge and the acceptance (network/duel.go beginDuel).
 		if d.Phase < DuelCountdown {
 			*d = Duel{Phase: DuelCountdown, Since: now, Party: true, Result: d.Result}
 		}
-	case msgS1WonTheDuel, msgS1PartyWonTheDuel:
+	case MsgS1WonTheDuel, MsgS1PartyWonTheDuel:
 		d.Result = DuelLost
-		if e.Text[0] == b.world.Self.Name || e.ID == msgS1PartyWonTheDuel && b.partyMateNamed(e.Text[0]) {
+		if e.Text[0] == b.world.Self.Name || e.ID == MsgS1PartyWonTheDuel && b.partyMateNamed(e.Text[0]) {
 			d.Result = DuelWon
 		}
 		b.duelDecided(d.Result)
 		d.over(now)
-	case msgDuelEndedInTie:
+	case MsgDuelEndedInTie:
 		d.Result = DuelTie
 		b.duelDecided(d.Result)
 		d.over(now)
-	case msgOtherPartyIsFrozen:
+	case MsgOtherPartyIsFrozen:
 		// In a party duel the frozen one is the defeated player the bot
 		// last clicked, its side still fighting: the server answers a
 		// click on any frozen duellist so, a mate of its own side too
@@ -552,23 +552,23 @@ func (b *Brain) duelMessage(e SystemMessage, now time.Time) time.Time {
 			return b.pvpReact(now)
 		}
 		d.over(now)
-	case msgS1WithdrewS2Won, msgS1PartyWithdrewS2Won:
+	case MsgS1WithdrewS2Won, MsgS1PartyWithdrewS2Won:
 		d.over(now)
-	case msgEnteredCombatZone, msgLeftCombatZone:
+	case MsgEnteredCombatZone, MsgLeftCombatZone:
 		// In a match they are the stadium's (olympiad_match.go
 		// stadiumCombatNotice), not a siege's.
 		if !b.inOlympiad(now) {
-			b.combatZoneSeen(e.ID == msgEnteredCombatZone, now)
+			b.combatZoneSeen(e.ID == MsgEnteredCombatZone, now)
 		}
 		return time.Time{}
-	case msgUnableToRequestDuel:
+	case MsgUnableToRequestDuel:
 		b.unableSeen(now)
 		return b.unasked(d, now, false)
-	case msgS1DeclinedYourDuel, msgS1IsBusyTryLater, msgNoOpponentForDuel,
-		msgOpposingPartyDeclined, msgChallengedNotInParty, msgOpposingPartyUnableToDuel:
+	case MsgS1DeclinedYourDuel, MsgS1IsBusyTryLater, MsgNoOpponentForDuel,
+		MsgOpposingPartyDeclined, MsgChallengedNotInParty, MsgOpposingPartyUnableToDuel:
 		return b.unasked(d, now, true)
 	default:
-		if e.ID >= msgS1CannotDuelPrivateStore && e.ID <= msgS1CannotReceiveDuelTooFar {
+		if e.ID >= MsgS1CannotDuelPrivateStore && e.ID <= MsgS1CannotReceiveDuelTooFar {
 			return b.unasked(d, now, true)
 		}
 		return time.Time{}
@@ -832,7 +832,7 @@ func (b *Brain) fightRule(id int32, o *Object, now time.Time) FightKind {
 		}
 	}
 	// Rule 6.
-	if b.persona.PvP.FightFlagged && flagged(o) {
+	if b.persona.PvP.FightFlagged && Flagged(o) {
 		if attacking {
 			return FightBack
 		}
@@ -1072,5 +1072,5 @@ func (b *Brain) declineDuel(now time.Time) (Action, bool) {
 	if b.takesDuels() || a.at.IsZero() || now.Sub(a.at) > duelAskOpen {
 		return Action{}, false
 	}
-	return Action{kind: actDuelAnswer, payload: botwire.EncodeRequestDuelAnswerStart(a.party, false)}, true
+	return Action{kind: ActDuelAnswer, payload: botwire.EncodeRequestDuelAnswerStart(a.party, false)}, true
 }

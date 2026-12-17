@@ -48,7 +48,7 @@ func TestLootFailed(t *testing.T) {
 			b.store.stoodAt = now.Add(-storeStandSettle)
 		}},
 		{name: "another action after the click", x: near, after: func(b *Brain, now time.Time) {
-			b.loot.sent(Action{kind: actUseItem}, now.Add(10*time.Millisecond))
+			b.loot.sent(Action{kind: ActUseItem}, now.Add(10*time.Millisecond))
 		}},
 	}
 	for _, tt := range tests {

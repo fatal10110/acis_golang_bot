@@ -44,11 +44,11 @@ func TestPartyGatherGate(t *testing.T) {
 			b := newLeadSpotBrain(t, 1, []PartyMember{m}, testSpot("a", 2000, 0, 1, 3, 9))
 			b.world.Objects = map[int32]*Object{}
 			if tt.sight != nil {
-				b.world.Objects[tt.id] = &Object{Kind: KindPlayer, move: stopAt(*tt.sight)}
+				b.world.Objects[tt.id] = &Object{Kind: KindPlayer, move: StopAt(*tt.sight)}
 			}
 			spotAt(b, 0, false, 2)
 			b.spot.arrived = true
-			b.world.Self.move = stopAt(Point{X: 2000})
+			b.world.Self.move = StopAt(Point{X: 2000})
 			b.world.Apply(NPCInfo{ObjectID: mob, NPCID: 20001, Attackable: true, Pos: Point{X: 2300}}, at(time.Second))
 			if !tt.quiet {
 				feed(t, b, time.Second, PartyMemberPosition{Members: []PartyMemberAt{{ObjectID: tt.id, Pos: tt.pos}}})

@@ -23,12 +23,12 @@ func TestHandoverWalksToReadyCrafter(t *testing.T) {
 		// crafter.
 		custAt Point
 		seen   bool
-		kind   actionKind
+		kind   ActionKind
 		want   []byte
 	}{
-		{name: "out of sight", custAt: Point{X: 5000}, kind: actMove},
+		{name: "out of sight", custAt: Point{X: 5000}, kind: ActMove},
 		{name: "at the place, crafter unseen", custAt: stand},
-		{name: "in sight", custAt: stand, seen: true, kind: actTradeRequest, want: botwire.EncodeTradeRequest(selfID)},
+		{name: "in sight", custAt: stand, seen: true, kind: ActTradeRequest, want: botwire.EncodeTradeRequest(selfID)},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
@@ -41,20 +41,20 @@ func TestHandoverWalksToReadyCrafter(t *testing.T) {
 				t.Fatalf("customer hand-over %+v, want posted and held", cust.hand)
 			}
 			now = at(2 * time.Second)
-			if name, a := ws.decide(now); name != "store" || a.kind != actStoreQuit {
+			if name, a := ws.decide(now); name != "store" || a.kind != ActStoreQuit {
 				t.Fatalf("workshop rule %q kind %v, want the store quit", name, a.kind)
 			}
 			ws.store = storeState{kind: storeSell, nextAt: now}
-			ws.world.Self.move = stopAt(stand)
+			ws.world.Self.move = StopAt(stand)
 			ws.world.Self.StoreType, ws.world.Self.Sitting = 0, false
 			now = at(3 * time.Second)
 			ws.decide(now)
 			v, _ := p.r.snapshot(0, now)
-			if len(v.handovers) != 1 || v.handovers[0].state != handoverReady || v.handovers[0].at != stand {
+			if len(v.handovers) != 1 || v.handovers[0].state != HandoverReady || v.handovers[0].at != stand {
 				t.Fatalf("board %+v, want the hand-over ready at %v", v.handovers, stand)
 			}
 
-			cust.world.Self.move = stopAt(tc.custAt)
+			cust.world.Self.move = StopAt(tc.custAt)
 			if tc.seen {
 				hoDeliver(t, cust, now, CharInfo{ObjectID: selfID, Name: "workshop", Pos: stand})
 			}
@@ -62,14 +62,14 @@ func TestHandoverWalksToReadyCrafter(t *testing.T) {
 			a, ok := cust.ruleHandover(now)
 			// The walk's route plan may take a decision or more before its
 			// first step goes out.
-			for i := 0; tc.kind == actMove && ok && a.kind == 0 && i < 20; i++ {
+			for i := 0; tc.kind == ActMove && ok && a.kind == 0 && i < 20; i++ {
 				now = now.Add(100 * time.Millisecond)
 				a, ok = cust.ruleHandover(now)
 			}
 			if !ok || a.kind != tc.kind {
 				t.Fatalf("customer action %+v %v, want kind %v held (walk %v %v to %v, nav %v)", a, ok, tc.kind, cust.walk.status, cust.walk.reason, cust.walk.dest, cust.walk.nav != nil)
 			}
-			if tc.kind == actMove && cust.walk.dest != stand {
+			if tc.kind == ActMove && cust.walk.dest != stand {
 				t.Errorf("customer walks to %v, want the crafter's place %v", cust.walk.dest, stand)
 			}
 			if tc.want != nil && !reflect.DeepEqual(a.payload, tc.want) {

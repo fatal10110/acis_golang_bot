@@ -75,16 +75,16 @@ func (k opcodeKey) String() string {
 	return fmt.Sprintf("%#02x", k.op)
 }
 
-// decodeSkipped is queued by the session's reader for a frame that failed
+// DecodeSkipped is queued by the session's reader for a frame that failed
 // to decode, which it dropped (docs/plan.md D45); the brain logs and counts
 // it. It carries the frame's opcode and length, never its payload.
-type decodeSkipped struct {
+type DecodeSkipped struct {
 	key    opcodeKey
 	length int
 	err    error
 }
 
-func (decodeSkipped) IsEvent() {}
+func (DecodeSkipped) IsEvent() {}
 
 // BurstSkips counts the frames of an EnterWorld burst NewWorld skipped
 // because they failed to decode, by opcode. The brain logs and counts them

@@ -136,7 +136,7 @@ func TestBrainPartyInvite(t *testing.T) {
 		{"GM accepted", Persona{JoinParty: onlyGM}, "GM", 0, [][]byte{accept}},
 		{"player declined", Persona{JoinParty: onlyGM}, "player", 0, [][]byte{decline}},
 		{"no policy declines", Persona{}, "GM", 0, [][]byte{decline}},
-		{"expired before the decision", Persona{JoinParty: onlyGM}, "GM", partyInviteTimeout, nil},
+		{"expired before the decision", Persona{JoinParty: onlyGM}, "GM", PartyInviteTimeout, nil},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -177,7 +177,7 @@ func TestBrainPartyInvite(t *testing.T) {
 // TestBrainLeaveParty checks that a persona's leave decision goes out as
 // RequestWithdrawParty.
 func TestBrainLeaveParty(t *testing.T) {
-	b, out := newTestBrain(t, Persona{Goal: func(*World, time.Time) (Action, bool) { return leavePartyAction(), true }})
+	b, out := newTestBrain(t, Persona{Goal: func(*World, time.Time) (Action, bool) { return LeavePartyAction(), true }})
 	b.world.Apply(PartySmallWindowAll{LeaderID: gmID, Members: []PartyMember{gmRow}}, t0)
 	for _, w := range []time.Time{at(time.Second), at(3 * time.Second), at(5 * time.Second)} {
 		if err := b.wake(w); err != nil {

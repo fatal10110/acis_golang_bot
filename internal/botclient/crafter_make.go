@@ -136,15 +136,15 @@ func (b *Brain) craftSent(a Action, now time.Time) {
 	if c.phase == craftWithdraw && b.wh.running {
 		b.cfg.CraftBoard.TakeLease(b.world.Clan.ID, b.world.Self.ObjectID, now)
 	}
-	if a.kind == actCrystallize && c.phase == craftMake {
+	if a.kind == ActCrystallize && c.phase == craftMake {
 		b.crystallizeSent(a, now)
 		return
 	}
-	if a.kind != actCraft || c.phase != craftMake {
+	if a.kind != ActCraft || c.phase != craftMake {
 		return
 	}
 	c.pending, c.sentAt, c.failure = true, now, CraftFailNone
-	c.nextAt = now.Add(b.between(craftGap, craftGap+craftJitter))
+	c.nextAt = now.Add(b.between(CraftGap, CraftGap+craftJitter))
 }
 
 // craftEvent moves the craft under way on with the server's answer ev: its

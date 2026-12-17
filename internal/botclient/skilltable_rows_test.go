@@ -31,7 +31,7 @@ var keptGates = []keptGate{
 	{classElvenScout, skillEntangle, "BOW"},
 	{classElvenScout, skillEntangle, "DAGGER"},
 	{classSilverRanger, skillRapidShot, "BOW"},
-	{classAssassin, skillDrainHealth, "DAGGER"},
+	{classAssassin, SkillDrainHealth, "DAGGER"},
 	{classAssassin, skillRapidShot, "BOW"},
 	{classAssassin, skillPowerBreak, "DAGGER"},
 	{classAssassin, skillPoison, "DAGGER"},
@@ -55,7 +55,7 @@ func TestSkillTableRowLiterals(t *testing.T) {
 				if st.Weapons == nil {
 					continue
 				}
-				if slices.Equal(slices.Sorted(slices.Values(st.Weapons)), skillTable[st.Skill].Weapons) {
+				if slices.Equal(slices.Sorted(slices.Values(st.Weapons)), SkillTable[st.Skill].Weapons) {
 					t.Errorf("class %d: step %d writes the skill's own weapons %v", class, st.Skill, st.Weapons)
 					continue
 				}

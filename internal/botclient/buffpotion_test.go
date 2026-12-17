@@ -41,7 +41,7 @@ func buffPotionData() (map[int32]datapack.EtcItem, map[datapack.SkillRef]datapac
 		{ID: skillAcumenNewbie, Level: 1}: buff("casting_time_down", 4, 3600),
 		{ID: skillMight, Level: 1}:        buff("pa_up", 1, 1200),
 		{ID: 1040, Level: 1}:              buff("none", 0, 1200),
-		{ID: 2032, Level: 1}:              {Effects: []datapack.Effect{{Name: "HealOverTime", StackType: hpRecover, StackOrder: 2, Time: 2}}},
+		{ID: 2032, Level: 1}:              {Effects: []datapack.Effect{{Name: "HealOverTime", StackType: HpRecover, StackOrder: 2, Time: 2}}},
 	}
 	potion := func(skill int32) datapack.EtcItem {
 		return datapack.EtcItem{Kind: datapack.EtcPotion, Skills: []datapack.SkillRef{{ID: skill, Level: 1}}}
@@ -65,9 +65,9 @@ func buffPotionMap() *TravelMap {
 
 func TestIndexBuffPotions(t *testing.T) {
 	m := buffPotionMap()
-	wantPotions := map[int32]buffPotion{
-		alacrityPotion:   {skill: datapack.SkillRef{ID: skillAlacrity, Level: 1}, stack: stackEffect{"attack_time_down", 1}, lasts: 20 * time.Minute},
-		magicHastePotion: {skill: datapack.SkillRef{ID: skillMagicHaste, Level: 1}, stack: stackEffect{"casting_time_down", 2}, lasts: 20 * time.Minute},
+	wantPotions := map[int32]BuffPotion{
+		alacrityPotion:   {skill: datapack.SkillRef{ID: skillAlacrity, Level: 1}, stack: StackEffect{"attack_time_down", 1}, lasts: 20 * time.Minute},
+		magicHastePotion: {skill: datapack.SkillRef{ID: skillMagicHaste, Level: 1}, stack: StackEffect{"casting_time_down", 2}, lasts: 20 * time.Minute},
 	}
 	if !maps.Equal(m.buffPotions, wantPotions) {
 		t.Errorf("buff potions = %v, want %v", m.buffPotions, wantPotions)
@@ -77,16 +77,16 @@ func TestIndexBuffPotions(t *testing.T) {
 	}
 	tests := []struct {
 		skill, level int32
-		want         stackEffect
+		want         StackEffect
 		ok           bool
 	}{
-		{skillHaste, 1, stackEffect{"attack_time_down", 1}, true},
-		{skillHaste, 2, stackEffect{"attack_time_down", 2}, true},
-		{skillHaste, 115, stackEffect{"attack_time_down", 2}, true}, // enchanted: the top level's
-		{skillHaste, 3, stackEffect{}, false},
-		{skillAcumen, 3, stackEffect{"casting_time_down", 3}, true},
-		{skillHasteNewbie, 1, stackEffect{"attack_time_down", 2}, true},
-		{skillMight, 1, stackEffect{}, false},
+		{skillHaste, 1, StackEffect{"attack_time_down", 1}, true},
+		{skillHaste, 2, StackEffect{"attack_time_down", 2}, true},
+		{skillHaste, 115, StackEffect{"attack_time_down", 2}, true}, // enchanted: the top level's
+		{skillHaste, 3, StackEffect{}, false},
+		{skillAcumen, 3, StackEffect{"casting_time_down", 3}, true},
+		{skillHasteNewbie, 1, StackEffect{"attack_time_down", 2}, true},
+		{skillMight, 1, StackEffect{}, false},
 	}
 	for _, tt := range tests {
 		if got, ok := m.stackOf(tt.skill, tt.level); got != tt.want || ok != tt.ok {
@@ -205,7 +205,7 @@ func TestRuleBuffPotion(t *testing.T) {
 				}
 				return
 			}
-			if !ok || a.kind != actUseItem || !bytes.Equal(a.payload, botwire.EncodeUseItem(tt.want)) {
+			if !ok || a.kind != ActUseItem || !bytes.Equal(a.payload, botwire.EncodeUseItem(tt.want)) {
 				t.Fatalf("ruleBuffPotion = %v, %v, want a UseItem of %#x", a, ok, tt.want)
 			}
 			if rule, _ := b.decide(at(10 * time.Second)); rule != "buffpotion" {
@@ -346,20 +346,20 @@ func TestCrowdedPotion(t *testing.T) {
 		hp       int32
 		setup    func(b *Brain)
 		wantRule string
-		wantKind actionKind
+		wantKind ActionKind
 	}{
-		{name: "two attackers: drinks early", hp: 55, setup: func(b *Brain) { hitBy(b, npcID); hitBy(b, npc2) }, wantRule: "critical", wantKind: actUseItem},
+		{name: "two attackers: drinks early", hp: 55, setup: func(b *Brain) { hitBy(b, npcID); hitBy(b, npc2) }, wantRule: "critical", wantKind: ActUseItem},
 		{name: "one attacker: no early drink", hp: 55, setup: func(b *Brain) { hitBy(b, npcID) }, wantRule: "attacked"},
 		{name: "two attackers over CrowdedHP", hp: 65, setup: func(b *Brain) { hitBy(b, npcID); hitBy(b, npc2) }, wantRule: "outnumbered"},
 		{
 			name: "potion cooling: rule 4 flees", hp: 45,
 			setup:    func(b *Brain) { hitBy(b, npcID); hitBy(b, npc2); b.usedAt[healingPotion] = at(500 * time.Millisecond) },
-			wantRule: "outnumbered", wantKind: actMove,
+			wantRule: "outnumbered", wantKind: ActMove,
 		},
 		{
 			name: "sitting: rule 4 stands up", hp: 55,
 			setup:    func(b *Brain) { hitBy(b, npcID); hitBy(b, npc2); b.world.Self.Sitting = true },
-			wantRule: "outnumbered", wantKind: actSitStand,
+			wantRule: "outnumbered", wantKind: ActSitStand,
 		},
 		{
 			name: "CrowdedHP 0 never drinks early", hp: 55,
@@ -375,14 +375,14 @@ func TestCrowdedPotion(t *testing.T) {
 			b.world.Self.InCombat, b.world.Self.HP = true, tt.hp
 			tt.setup(b)
 			// A flee walks: it needs ground under it.
-			if tt.wantKind == actMove {
+			if tt.wantKind == ActMove {
 				onGround(t, b)
 			}
 			rule, a := b.decide(at(time.Second))
 			if rule != tt.wantRule || tt.wantKind != 0 && a.kind != tt.wantKind {
 				t.Fatalf("decide = %q %v, want %q kind %v", rule, a.kind, tt.wantRule, tt.wantKind)
 			}
-			if tt.wantKind == actUseItem && !bytes.Equal(a.payload, botwire.EncodeUseItem(potion.ObjectID)) {
+			if tt.wantKind == ActUseItem && !bytes.Equal(a.payload, botwire.EncodeUseItem(potion.ObjectID)) {
 				t.Fatalf("UseItem payload %x, want one of %#x", a.payload, potion.ObjectID)
 			}
 		})

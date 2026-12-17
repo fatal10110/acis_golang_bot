@@ -50,7 +50,7 @@ func craftBrain(t *testing.T, now time.Time, items ...Item) *Brain {
 func craftStep(t *testing.T, b *Brain, now time.Time) (Action, bool) {
 	t.Helper()
 	a, held := b.ruleWorkshop(now)
-	if a.kind != actHold {
+	if a.kind != ActHold {
 		if ok, err := b.send(a, now); err != nil || !ok {
 			t.Fatalf("send at %v = %v, %v", now.Sub(t0), ok, err)
 		}
@@ -61,7 +61,7 @@ func craftStep(t *testing.T, b *Brain, now time.Time) (Action, bool) {
 // wantCraft fails unless a is the craft of recipe.
 func wantCraft(t *testing.T, a Action, recipe int32, what string) {
 	t.Helper()
-	if a.kind != actCraft || !bytes.Equal(a.payload, craftAction(recipe).payload) {
+	if a.kind != ActCraft || !bytes.Equal(a.payload, craftAction(recipe).payload) {
 		t.Fatalf("%s: action %d % x, want the craft of recipe %d", what, a.kind, a.payload, recipe)
 	}
 }
@@ -107,22 +107,22 @@ func TestWorkshopCraftChain(t *testing.T) {
 	if !held || b.ws.step != wsCraft {
 		t.Fatalf("held %v step %d, want the craft step holding the turn", held, b.ws.step)
 	}
-	if a, held := b.ruleWorkshop(t1.Add(time.Second)); !held || a.kind != actHold {
+	if a, held := b.ruleWorkshop(t1.Add(time.Second)); !held || a.kind != ActHold {
 		t.Fatalf("awaiting the answer: %d held %v, want a hold", a.kind, held)
 	}
 	ingot := Item{ObjectID: 400, TemplateID: wcIngot, Count: 1}
 	craftAnswer(t, b, t1.Add(time.Second), 0, wcIngotRcp, RecipeMadeSuccess,
 		ItemChange{State: ItemRemoved, Item: ore}, ItemChange{State: ItemAdded, Item: ingot})
-	if a, held := b.ruleWorkshop(t1.Add(craftGap - time.Millisecond)); !held || a.kind != actHold {
+	if a, held := b.ruleWorkshop(t1.Add(CraftGap - time.Millisecond)); !held || a.kind != ActHold {
 		t.Fatalf("inside craftGap: %d held %v, want a hold", a.kind, held)
 	}
-	t2 := t1.Add(craftGap + craftJitter)
+	t2 := t1.Add(CraftGap + craftJitter)
 	a, _ = craftStep(t, b, t2)
 	wantCraft(t, a, wcBladeRcp, "ingot made")
 	craftAnswer(t, b, t2.Add(time.Second), 0, wcBladeRcp, RecipeMadeSuccess,
 		ItemChange{State: ItemRemoved, Item: ingot}, ItemChange{State: ItemRemoved, Item: gem},
 		ItemChange{State: ItemAdded, Item: Item{ObjectID: 500, TemplateID: wcBlade, Count: 1}})
-	if a, held := b.ruleWorkshop(t2.Add(craftGap + craftJitter)); held || a.kind != actHold {
+	if a, held := b.ruleWorkshop(t2.Add(CraftGap + craftJitter)); held || a.kind != ActHold {
 		t.Fatalf("chain made: %d held %v, want the turn given back", a.kind, held)
 	}
 	if b.ws.step != wsSessions || b.craft.own || b.craft.phase != craftIdle {
@@ -165,7 +165,7 @@ func TestWorkshopCraftReplan(t *testing.T) {
 			if b.craft.fails != tt.fails || !b.craft.replan {
 				t.Fatalf("fails %d replan %v, want %d and a re-plan", b.craft.fails, b.craft.replan, tt.fails)
 			}
-			a, held := craftStep(t, b, now.Add(craftGap+craftJitter))
+			a, held := craftStep(t, b, now.Add(CraftGap+craftJitter))
 			if tt.want != 0 {
 				wantCraft(t, a, tt.want, "re-planned")
 				return
@@ -197,7 +197,7 @@ func TestWorkshopCraftBreaker(t *testing.T) {
 	}
 	b.townSpell(now.Add(time.Minute))
 	b.ws.step, b.ws.deadline = wsCraft, now.Add(workshopStepTimeout)
-	if a, held := b.ruleWorkshop(now.Add(time.Minute)); held || a.kind != actHold || b.ws.step != wsSessions {
+	if a, held := b.ruleWorkshop(now.Add(time.Minute)); held || a.kind != ActHold || b.ws.step != wsSessions {
 		t.Fatalf("next spell inside the hold: %d held %v step %d, want no craft", a.kind, held, b.ws.step)
 	}
 }
@@ -242,7 +242,7 @@ func TestWorkshopUnwantedGear(t *testing.T) {
 			b.world.Recipes.Dwarven = append(b.world.Recipes.Dwarven, wcCzRcp)
 		}, false},
 		{"the market board's demand", Item{TemplateID: czWeapon}, 1, func(b *Brain) {
-			b.board.demand = []marketDemand{{demandPiece: demandPiece{item: czWeapon, most: 1}}}
+			b.board.demand = []MarketDemand{{DemandPiece: DemandPiece{item: czWeapon, most: 1}}}
 		}, false},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
@@ -277,7 +277,7 @@ func TestWorkshopCrystallize(t *testing.T) {
 	now := at(time.Minute)
 	b.ws.step, b.ws.deadline = wsCraft, now.Add(workshopStepTimeout)
 	a, held := craftStep(t, b, now)
-	if !held || a.kind != actCrystallize || a.object != spare.ObjectID {
+	if !held || a.kind != ActCrystallize || a.object != spare.ObjectID {
 		t.Fatalf("craft step: %d object %d held %v, want the spare weapon crystallized", a.kind, a.object, held)
 	}
 	crystals := Item{ObjectID: 600, TemplateID: crystalD, Count: 1170}
@@ -287,7 +287,7 @@ func TestWorkshopCrystallize(t *testing.T) {
 	}, now.Add(100*time.Millisecond)); err != nil {
 		t.Fatal(err)
 	}
-	if a, held := b.ruleWorkshop(now.Add(craftGap + craftJitter)); held || a.kind != actHold || b.ws.step != wsSessions {
+	if a, held := b.ruleWorkshop(now.Add(CraftGap + craftJitter)); held || a.kind != ActHold || b.ws.step != wsSessions {
 		t.Fatalf("crystallized: %d held %v step %d, want the step's end", a.kind, held, b.ws.step)
 	}
 }

@@ -27,7 +27,7 @@ func reportLeader(t *testing.T, b *Brain, now time.Time, pos Point) {
 // noLostLeaderAction fails on a whisper or an /unstuck.
 func noLostLeaderAction(t *testing.T, rule string, a Action, now time.Time) {
 	t.Helper()
-	if a.kind == actTell || a.kind == actUserCommand {
+	if a.kind == ActTell || a.kind == ActUserCommand {
 		t.Fatalf("at %v: rule %q sent kind %d, want no whisper or /unstuck", now.Sub(t0), rule, a.kind)
 	}
 }
@@ -79,7 +79,7 @@ func TestPartyLeaderTeleported(t *testing.T) {
 		{name: "no join slot, no spot: no trip", items: []Item{soeStack(2)}},
 		{
 			name: "in town: no trip", slot: joinSlot, items: []Item{soeStack(2)}, once: true,
-			edit: func(b *Brain) { b.world.Self.move = stopAt(town) },
+			edit: func(b *Brain) { b.world.Self.move = StopAt(town) },
 		},
 	}
 	for _, tt := range tests {
@@ -98,7 +98,7 @@ func TestPartyLeaderTeleported(t *testing.T) {
 			now := lost.Add(time.Second)
 			rule, a := decideSend(t, b, now)
 			if tt.trip {
-				if rule != "supply" || a.kind != actUseItem || a.item != scrollOfEscape || b.supplyTrip.cause != causeLeader {
+				if rule != "supply" || a.kind != ActUseItem || a.item != scrollOfEscape || b.supplyTrip.cause != causeLeader {
 					t.Fatalf("decide = rule %q kind %d item %d cause %d, want supply reading the scroll for the leader", rule, a.kind, a.item, b.supplyTrip.cause)
 				}
 				if b.cfg.link.party != tt.slot || !b.world.Party.In() {
@@ -127,7 +127,7 @@ func TestPartyLeaderTeleported(t *testing.T) {
 				if tt.follows && tt.slot.Kind != 0 && rule != "follow" {
 					t.Fatalf("at %v: rule %q, want follow", now.Sub(t0), rule)
 				}
-				moved = moved || rule == "follow" && a.kind == actMove
+				moved = moved || rule == "follow" && a.kind == ActMove
 			}
 			if tt.follows && (!moved || !b.follow.anchored) {
 				t.Fatalf("never walked: follow %+v", b.follow)
@@ -188,7 +188,7 @@ func TestPartyMemberSupply(t *testing.T) {
 		{name: "no slot, no spot", lead: Point{X: -1000}, edit: gone},
 		{
 			name: "in town beside the leader", slot: joinSlot, lead: Point{X: 3700},
-			edit: func(b *Brain) { gone(b); b.world.Self.move = stopAt(town) },
+			edit: func(b *Brain) { gone(b); b.world.Self.move = StopAt(town) },
 		},
 	}
 	for _, tt := range tests {
@@ -211,7 +211,7 @@ func TestPartyMemberSupply(t *testing.T) {
 				}
 				return
 			}
-			if rule != "supply" || a.kind != actUseItem || a.item != scrollOfEscape || b.supplyTrip.cause != tt.want {
+			if rule != "supply" || a.kind != ActUseItem || a.item != scrollOfEscape || b.supplyTrip.cause != tt.want {
 				t.Fatalf("decide = rule %q kind %d item %d cause %d, want supply reading the scroll for %d", rule, a.kind, a.item, b.supplyTrip.cause, tt.want)
 			}
 			if b.cfg.link.party != tt.slot || !b.world.Party.In() {
@@ -282,7 +282,7 @@ func TestPartyErrandWalks(t *testing.T) {
 				}
 				return
 			}
-			if rule != tt.rule || a.kind != actMove {
+			if rule != tt.rule || a.kind != ActMove {
 				t.Fatalf("decide = %q %d, want %q walking", rule, a.kind, tt.rule)
 			}
 		})
@@ -293,14 +293,14 @@ func TestPartyErrandWalks(t *testing.T) {
 	b := newTrainerWalkBrain(t)
 	joinMember(t, b, joinSlot, memberParty, near)
 	runTrainerSteps(t, b, []trainerStep{
-		{name: "a segment toward the trainer's spawn", at: time.Second, wantRule: "train", wantKind: actMove},
+		{name: "a segment toward the trainer's spawn", at: time.Second, wantRule: "train", wantKind: ActMove},
 		{
 			name: "trainer in sight: select", at: 40 * time.Second,
-			setup:    func(b *Brain) { b.world.Self.move = stopAt(Point{X: 4800}) },
+			setup:    func(b *Brain) { b.world.Self.move = StopAt(Point{X: 4800}) },
 			events:   []Event{NPCInfo{ObjectID: trainerObj, NPCID: 30022, Pos: Point{X: 5000}}},
-			wantRule: "train", wantKind: actSelect,
+			wantRule: "train", wantKind: ActSelect,
 		},
-		{name: "talk", at: 41 * time.Second, events: []Event{MyTargetSelected{ObjectID: trainerObj}}, wantRule: "train", wantKind: actTalk},
+		{name: "talk", at: 41 * time.Second, events: []Event{MyTargetSelected{ObjectID: trainerObj}}, wantRule: "train", wantKind: ActTalk},
 	})
 	b.train = trainerVisit{doneLevel: 15}
 	reportLeader(t, b, at(50*time.Second), near)

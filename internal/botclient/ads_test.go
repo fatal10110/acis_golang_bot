@@ -63,9 +63,9 @@ func decideAd(t *testing.T, name string, b *Brain, now time.Time) []byte {
 		t.Fatalf("%s: decide = rule %q, want valuables", name, rule)
 	}
 	switch a.kind {
-	case actHold:
+	case ActHold:
 		return nil
-	case actSay:
+	case ActSay:
 		if sent, err := b.send(a, now); err != nil || !sent {
 			t.Fatalf("%s: send = %v, %v; want the line out at its decision", name, sent, err)
 		}
@@ -217,7 +217,7 @@ func TestAdPacing(t *testing.T) {
 		board := NewAdBoard(DefaultAdRegionGap, DefaultAdProcessPerHour)
 		b := newAdBrain(t, board, 0, swordUnit(101, 0))
 		openAdRound(b, t0)
-		b.pace.sent(gateChat, at(-time.Second))
+		b.pace.sent(GateChat, at(-time.Second))
 		if got := decideAd(t, "within chatGap", b, t0); got != nil {
 			t.Fatalf("line % x within chatGap of a chat line", got)
 		}
@@ -306,7 +306,7 @@ func TestAdPacing(t *testing.T) {
 				tt.setup(b)
 				rule, a := b.decide(t0)
 				ends := strings.HasPrefix(tt.name, "disabled policy")
-				if rule != "valuables" && !ends || a.kind == actSay {
+				if rule != "valuables" && !ends || a.kind == ActSay {
 					t.Fatalf("decide = rule %q action %d, want rule valuables and no line", rule, a.kind)
 				}
 				if ends && b.cfg.valuables.round.open {

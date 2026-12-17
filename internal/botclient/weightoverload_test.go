@@ -91,7 +91,7 @@ func TestRuleOverweight(t *testing.T) {
 			}
 			a, ok := b.shedStep(now)
 			var got int32
-			if ok && a.kind == actDrop {
+			if ok && a.kind == ActDrop {
 				got = a.object
 			}
 			if got != tt.want || ok != (tt.want != 0 || tt.hold) {
@@ -116,7 +116,7 @@ func TestOverweightShedsAtOnce(t *testing.T) {
 		if rule != "overweight" {
 			break
 		}
-		if a.kind != actDrop {
+		if a.kind != ActDrop {
 			t.Fatalf("decide = %q %v, want a drop", rule, a.kind)
 		}
 		b.loot.sent(a, now)
@@ -232,7 +232,7 @@ func TestOverweightDropsWhereTheServerHolds(t *testing.T) {
 			t.Fatalf("at +%v the bot stands at %v, want %v", d, p, origin)
 		}
 		a, ok := b.ruleOverweight(now)
-		if want := dropAction(chains, origin); !ok || a.kind != actDrop || !bytes.Equal(a.payload, want.payload) {
+		if want := dropAction(chains, origin); !ok || a.kind != ActDrop || !bytes.Equal(a.payload, want.payload) {
 			t.Fatalf("at +%v ruleOverweight = %v %v, want the chains dropped at %v", d, ok, a.kind, origin)
 		}
 	}
@@ -288,7 +288,7 @@ func TestOverweightShedsInCombat(t *testing.T) {
 		}
 		now := at(time.Second)
 		rule, a := b.decide(now)
-		if rule != "overweight" || a.kind != actDrop || a.object != 60 {
+		if rule != "overweight" || a.kind != ActDrop || a.object != 60 {
 			t.Fatalf("combat %v: decide = %q %d object %d, want overweight's drop of 60", combat, rule, a.kind, a.object)
 		}
 		if ok, err := b.send(a, now); err != nil || !ok {
@@ -303,7 +303,7 @@ func TestOverweightShedsInCombat(t *testing.T) {
 			t.Fatalf("combat %v: drop gate closed: %q, want %q", combat, rule, wantBetween)
 		}
 		rule, a = b.decide(now.Add(dropGap))
-		if rule != "overweight" || a.kind != actDrop || a.object != 61 {
+		if rule != "overweight" || a.kind != ActDrop || a.object != 61 {
 			t.Fatalf("combat %v: gate open again: %q %d object %d, want overweight's drop of 61", combat, rule, a.kind, a.object)
 		}
 	}
@@ -344,7 +344,7 @@ func TestCraftNeverPastLimit(t *testing.T) {
 			c := &b.craft
 			var got string
 			switch {
-			case a.kind == actCraft:
+			case a.kind == ActCraft:
 				got = "craft"
 			case c.tripped || !c.nextCheck.Before(at(time.Second).Add(b.persona.Crafter.BreakerHold)):
 				// The trip ends the cycle at once with nothing to deposit,

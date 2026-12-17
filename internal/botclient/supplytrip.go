@@ -197,7 +197,7 @@ func (b *Brain) ruleSupply(now time.Time) (Action, bool) {
 
 // sent records the supply trip's Scroll of Escape going out at now.
 func (t *supplyTrip) sent(a Action, now time.Time) {
-	if t.active() && a.kind == actUseItem && a.item == scrollOfEscape {
+	if t.active() && a.kind == ActUseItem && a.item == scrollOfEscape {
 		t.escapeAt = now
 	}
 }
@@ -330,10 +330,10 @@ func (b *Brain) planTown(now time.Time) bool {
 		return false
 	}
 	onward := tr.onward
-	if !b.planPath(here, now, []Point{v.town}, storeTownRadius) {
+	if !b.planPath(here, now, []Point{v.town}, StoreTownRadius) {
 		tr.onward = onward
 		farms := slices.DeleteFunc(slices.Clone(b.travelTowns()), func(t Point) bool { return !b.farmsNear(t) })
-		if len(farms) == 0 || !b.planPath(here, now, farms, storeTownRadius) {
+		if len(farms) == 0 || !b.planPath(here, now, farms, StoreTownRadius) {
 			return false
 		}
 	}

@@ -58,7 +58,7 @@ func hold(b *Brain, now time.Time, skills ...int32) {
 // fightNothing fails unless fight on npcID at now sends nothing.
 func fightNothing(t *testing.T, b *Brain, now time.Time) {
 	t.Helper()
-	if a := b.fight(npcID, now); a.kind != actHold {
+	if a := b.fight(npcID, now); a.kind != ActHold {
 		t.Fatalf("fight = kind %d skill %d object %#x, want nothing", a.kind, a.skill, a.object)
 	}
 }
@@ -109,7 +109,7 @@ func hp(pct int32) func(b *Brain, now time.Time) {
 // it; the Support role stops at 50 %; Self Heal under 40 % HP, Vampiric
 // Touch under 60 % from 14; only the Support role heals.
 func TestRowHM(t *testing.T) {
-	all := []int32{skillIceBolt, skillWindStrike, skillSelfHeal, skillVampiricTouch}
+	all := []int32{skillIceBolt, skillWindStrike, SkillSelfHeal, SkillVampiricTouch}
 	hm := func(name string, level int32, role Role, setup func(b *Brain, now time.Time), skill, object int32) mysticCase {
 		return mysticCase{name: name, class: classHumanMystic, level: level, role: role, skills: all, setup: setup, skill: skill, object: object}
 	}
@@ -121,8 +121,8 @@ func TestRowHM(t *testing.T) {
 		hm("damage under 10 % MP melees", 7, RoleDamage, mp(5), 0, 0),
 		hm("support at 60 % MP", 7, RoleSupport, mp(60), skillIceBolt, npcID),
 		hm("support under 50 % MP melees", 7, RoleSupport, mp(40), 0, 0),
-		hm("self heal under 40 % HP", 7, RoleDamage, hp(30), skillSelfHeal, selfID),
-		hm("vampiric touch under 60 % HP", 14, RoleDamage, hp(50), skillVampiricTouch, npcID),
+		hm("self heal under 40 % HP", 7, RoleDamage, hp(30), SkillSelfHeal, selfID),
+		hm("vampiric touch under 60 % HP", 14, RoleDamage, hp(50), SkillVampiricTouch, npcID),
 		hm("no vampiric touch before 14", 13, RoleDamage, hp(50), skillIceBolt, npcID),
 		{
 			name: "support above 50 % MP with its nukes cooling sends nothing", class: classHumanMystic, level: 7, role: RoleSupport, skills: all,
@@ -131,14 +131,14 @@ func TestRowHM(t *testing.T) {
 		// TestLiveSupport: a level 15 mystic seeded only its heals and
 		// buffs knows no nuke, and melees its leader's target.
 		{name: "support knowing no nuke melees", class: classHumanMystic, level: 15, role: RoleSupport, skills: []int32{skillHeal, skillBattleHeal}},
-		{name: "damage knowing only self heal melees", class: classHumanMystic, level: 15, role: RoleDamage, skills: []int32{skillSelfHeal}},
+		{name: "damage knowing only self heal melees", class: classHumanMystic, level: 15, role: RoleDamage, skills: []int32{SkillSelfHeal}},
 	})
 	now := at(time.Second)
 	for _, tt := range []struct {
 		role Role
 		heal bool
 	}{{RoleSupport, true}, {RoleDamage, false}} {
-		b := mysticBrain(t, classHumanMystic, 14, tt.role, "", skillHeal, skillBattleHeal, skillGroupHeal)
+		b := mysticBrain(t, classHumanMystic, 14, tt.role, "", skillHeal, skillBattleHeal, SkillGroupHeal)
 		inParty(b, 30, 100)
 		b.world.Target = pcID
 		a, ok := b.ruleHeal(now)
@@ -155,7 +155,7 @@ func TestRowHM(t *testing.T) {
 // Shackle from 14 above 50 % MP, else Ice Bolt; the Support role never
 // shackles; Self Heal under 50 % HP.
 func TestRowEM(t *testing.T) {
-	all := []int32{skillWindShackle, skillIceBolt, skillWindStrike, skillSelfHeal}
+	all := []int32{skillWindShackle, skillIceBolt, skillWindStrike, SkillSelfHeal}
 	em := func(name string, level int32, role Role, setup func(b *Brain, now time.Time), skill, object int32) mysticCase {
 		return mysticCase{name: name, class: classElvenMystic, level: level, role: role, skills: all, setup: setup, skill: skill, object: object}
 	}
@@ -165,7 +165,7 @@ func TestRowEM(t *testing.T) {
 		em("damage before 14", 13, RoleDamage, nil, skillIceBolt, npcID),
 		em("damage once opened", 14, RoleDamage, func(b *Brain, _ time.Time) { b.opened = npcID }, skillIceBolt, npcID),
 		em("support never shackles", 14, RoleSupport, nil, skillIceBolt, npcID),
-		em("self heal under 50 % HP", 14, RoleDamage, hp(45), skillSelfHeal, selfID),
+		em("self heal under 50 % HP", 14, RoleDamage, hp(45), SkillSelfHeal, selfID),
 	})
 }
 
@@ -173,7 +173,7 @@ func TestRowEM(t *testing.T) {
 // Poison from 7 above 60 % MP; Vampiric Touch under 70 % HP from 14, Self
 // Heal under 40 %.
 func TestRowDM(t *testing.T) {
-	all := []int32{skillCursePoison, skillIceBolt, skillWindStrike, skillVampiricTouch, skillSelfHeal}
+	all := []int32{skillCursePoison, skillIceBolt, skillWindStrike, SkillVampiricTouch, SkillSelfHeal}
 	dm := func(name string, level int32, role Role, setup func(b *Brain, now time.Time), skill, object int32) mysticCase {
 		return mysticCase{name: name, class: classDarkMystic, level: level, role: role, skills: all, setup: setup, skill: skill, object: object}
 	}
@@ -181,8 +181,8 @@ func TestRowDM(t *testing.T) {
 		dm("damage opens with curse: poison", 7, RoleDamage, nil, skillCursePoison, npcID),
 		dm("damage at 60 % MP", 7, RoleDamage, mp(60), skillIceBolt, npcID),
 		dm("support never curses", 7, RoleSupport, nil, skillIceBolt, npcID),
-		dm("vampiric touch under 70 % HP", 14, RoleDamage, hp(65), skillVampiricTouch, npcID),
-		dm("self heal under 40 % HP", 14, RoleDamage, hp(35), skillSelfHeal, selfID),
+		dm("vampiric touch under 70 % HP", 14, RoleDamage, hp(65), SkillVampiricTouch, npcID),
+		dm("self heal under 40 % HP", 14, RoleDamage, hp(35), SkillSelfHeal, selfID),
 	})
 }
 
@@ -228,11 +228,11 @@ func checkHealerHeals(t *testing.T, class, level int32) {
 		skill, object     int32
 	}{
 		{"leader under 35 %", 30, 50, skillBattleHeal, pcID},
-		{"two under 60 %", 50, 50, skillGroupHeal, selfID},
+		{"two under 60 %", 50, 50, SkillGroupHeal, selfID},
 		{"one under 60 %", 50, 100, skillHeal, pcID},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
-			b := mysticBrain(t, class, level, RoleSupport, "", skillHeal, skillBattleHeal, skillGroupHeal)
+			b := mysticBrain(t, class, level, RoleSupport, "", skillHeal, skillBattleHeal, SkillGroupHeal)
 			inParty(b, tt.leaderHP, tt.otherHP)
 			b.world.Target = pcID
 			a, ok := b.ruleHeal(now)
@@ -289,7 +289,7 @@ func TestRowCL(t *testing.T) {
 // Vampiric Touch under 60 % HP; Body To Mind from 25 with MP under 30 %
 // and HP above 70 %; melee only under its 10 % MPReserve.
 func TestRowHW(t *testing.T) {
-	all := []int32{skillBlaze, skillIceBolt, skillEnergyBolt, skillAuraBurn, skillVampiricTouch, skillBodyToMind}
+	all := []int32{skillBlaze, skillIceBolt, skillEnergyBolt, skillAuraBurn, SkillVampiricTouch, skillBodyToMind}
 	near := func(x int32, held ...int32) func(b *Brain, now time.Time) {
 		return func(b *Brain, now time.Time) {
 			moveNPC(b, x)
@@ -306,7 +306,7 @@ func TestRowHW(t *testing.T) {
 		{name: "nothing at 450", class: classHumanWizard, level: 20, role: RoleDamage, skills: all, setup: near(450, skillBlaze, skillIceBolt), none: true},
 		hw("aura burn within 150", 20, near(100, skillBlaze, skillIceBolt, skillEnergyBolt), skillAuraBurn, npcID),
 		{name: "no aura burn at 200", class: classHumanWizard, level: 20, role: RoleDamage, skills: all, setup: near(200, skillBlaze, skillIceBolt, skillEnergyBolt), none: true},
-		hw("vampiric touch under 60 % HP", 20, hp(50), skillVampiricTouch, npcID),
+		hw("vampiric touch under 60 % HP", 20, hp(50), SkillVampiricTouch, npcID),
 		hw("body to mind", 25, func(b *Brain, _ time.Time) { b.world.Self.MP, b.world.Self.HP = 20, 80 }, skillBodyToMind, selfID),
 		hw("no body to mind at 70 % HP", 25, func(b *Brain, _ time.Time) { b.world.Self.MP, b.world.Self.HP = 20, 70 }, skillBlaze, npcID),
 		hw("melee under 10 % MP", 20, mp(5), 0, 0),
@@ -322,12 +322,12 @@ func TestRowEO(t *testing.T) {
 	b := mysticBrain(t, classElvenOracle, 25, RoleSupport, "", skillDryadRoot, skillWindStrike)
 	fightCast(t, b, now, skillWindStrike, npcID)
 	hitByTwo(b)
-	if a := b.fight(npcID, now); a.kind != actSelect || a.object != rowNPC2 {
+	if a := b.fight(npcID, now); a.kind != ActSelect || a.object != rowNPC2 {
 		t.Fatalf("fight = kind %d object %#x, want a select of the second attacker", a.kind, a.object)
 	}
 	b.world.Target = rowNPC2
 	wantCast(t, b.fight(npcID, now), skillDryadRoot, rowNPC2)
-	if a := b.fight(npcID, now); a.kind != actSelect || a.object != npcID {
+	if a := b.fight(npcID, now); a.kind != ActSelect || a.object != npcID {
 		t.Fatalf("fight = kind %d object %#x, want the fight's target selected again", a.kind, a.object)
 	}
 	b.world.Target = npcID
@@ -344,7 +344,7 @@ func TestRowEO(t *testing.T) {
 	mustHandle(t, b, now, Die{ObjectID: rowNPC2})
 	b.world.Target = npcID
 	hitByTwo(b)
-	if a := b.fight(npcID, now); a.kind != actSelect || a.object != rowNPC2 {
+	if a := b.fight(npcID, now); a.kind != ActSelect || a.object != rowNPC2 {
 		t.Fatalf("after the respawn: fight = kind %d object %#x, want a select of the second attacker", a.kind, a.object)
 	}
 
@@ -356,7 +356,7 @@ func TestRowEO(t *testing.T) {
 // TestRowEW checks the elven wizard: Wind Shackle opens above 50 % MP,
 // else Solar Spark from 25, Aqua Swirl before; Self Heal under 40 % HP.
 func TestRowEW(t *testing.T) {
-	all := []int32{skillWindShackle, skillSolarSpark, skillAquaSwirl, skillIceBolt, skillEnergyBolt, skillAuraBurn, skillSelfHeal}
+	all := []int32{skillWindShackle, skillSolarSpark, skillAquaSwirl, skillIceBolt, skillEnergyBolt, skillAuraBurn, SkillSelfHeal}
 	ew := func(name string, level int32, setup func(b *Brain, now time.Time), skill, object int32) mysticCase {
 		return mysticCase{name: name, class: classElvenWizard, level: level, role: RoleDamage, skills: all, setup: setup, skill: skill, object: object}
 	}
@@ -364,7 +364,7 @@ func TestRowEW(t *testing.T) {
 		ew("wind shackle opens", 25, nil, skillWindShackle, npcID),
 		ew("solar spark at 50 % MP", 25, mp(50), skillSolarSpark, npcID),
 		ew("aqua swirl before 25", 24, mp(50), skillAquaSwirl, npcID),
-		ew("self heal under 40 % HP", 25, hp(30), skillSelfHeal, selfID),
+		ew("self heal under 40 % HP", 25, hp(30), SkillSelfHeal, selfID),
 	})
 }
 
@@ -394,7 +394,7 @@ func TestRowSO(t *testing.T) {
 // TestRowDW checks the dark wizard: Curse: Poison opens above 60 % MP,
 // else Shadow Spark from 25, Twister before; Vampiric Touch under 70 % HP.
 func TestRowDW(t *testing.T) {
-	all := []int32{skillCursePoison, skillShadowSpark, skillTwister, skillIceBolt, skillAuraBurn, skillVampiricTouch, skillBodyToMind}
+	all := []int32{skillCursePoison, skillShadowSpark, skillTwister, skillIceBolt, skillAuraBurn, SkillVampiricTouch, skillBodyToMind}
 	dw := func(name string, level int32, setup func(b *Brain, now time.Time), skill, object int32) mysticCase {
 		return mysticCase{name: name, class: classDarkWizard, level: level, role: RoleDamage, skills: all, setup: setup, skill: skill, object: object}
 	}
@@ -402,7 +402,7 @@ func TestRowDW(t *testing.T) {
 		dw("curse: poison opens", 25, nil, skillCursePoison, npcID),
 		dw("shadow spark at 60 % MP", 25, mp(60), skillShadowSpark, npcID),
 		dw("twister before 25", 24, mp(60), skillTwister, npcID),
-		dw("vampiric touch under 70 % HP", 25, hp(65), skillVampiricTouch, npcID),
+		dw("vampiric touch under 70 % HP", 25, hp(65), SkillVampiricTouch, npcID),
 	})
 }
 
@@ -433,14 +433,14 @@ func TestRowOS(t *testing.T) {
 		leaderHP int32
 		cast     bool
 	}{{40, true}, {60, false}} {
-		b := mysticBrain(t, classOrcShaman, 20, RoleSupport, "", skillChantLife)
+		b := mysticBrain(t, classOrcShaman, 20, RoleSupport, "", SkillChantLife)
 		inParty(b, tt.leaderHP, 100)
 		a, ok := b.ruleHeal(now)
 		if ok != tt.cast {
 			t.Fatalf("leader at %d: ruleHeal = kind %d skill %d %v, want a cast %v", tt.leaderHP, a.kind, a.skill, ok, tt.cast)
 		}
 		if tt.cast {
-			wantCast(t, a, skillChantLife, selfID)
+			wantCast(t, a, SkillChantLife, selfID)
 		}
 	}
 
@@ -485,7 +485,7 @@ func TestCompileMysticBuild(t *testing.T) {
 		melee               MeleePolicy
 		learns              []int32
 	}{
-		{RaceHuman, classHumanMystic, RoleSupport, 3, 2, 0, 0, 50, 30, MeleeUnderReserve, []int32{skillGroupHeal}},
+		{RaceHuman, classHumanMystic, RoleSupport, 3, 2, 0, 0, 50, 30, MeleeUnderReserve, []int32{SkillGroupHeal}},
 		{RaceHuman, classHumanMystic, RoleDamage, 0, 0, 0, 0, 10, 20, MeleeUnderReserve, []int32{skillIceBolt}},
 		{RaceHuman, classHumanMystic, RoleCrafter, 0, 0, 0, 0, 10, 20, MeleeUnderReserve, []int32{skillIceBolt}},
 		{RaceElf, classElvenMystic, RoleSupport, 3, 2, 0, 0, 50, 30, MeleeUnderReserve, []int32{skillHeal}},

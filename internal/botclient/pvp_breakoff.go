@@ -398,6 +398,6 @@ func (b *Brain) pvpFoe(now time.Time) bool {
 // server idles a player that cannot move on any move, dropping every
 // intention (network/movement.go startLiveMove, live_player.go tryToIdle).
 func (b *Brain) immobile(now time.Time) bool {
-	end, ok := b.world.Buffs[skillUltimateDefense]
+	end, ok := b.world.Buffs[SkillUltimateDefense]
 	return ok && (end.IsZero() || now.Before(end))
 }

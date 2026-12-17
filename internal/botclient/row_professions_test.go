@@ -58,7 +58,7 @@ func fightCast(t *testing.T, b *Brain, now time.Time, skill, object int32) Actio
 	t.Helper()
 	a := b.fight(npcID, now)
 	if skill == 0 {
-		if a.kind != actAttack {
+		if a.kind != ActAttack {
 			t.Fatalf("fight = kind %d skill %d, want a melee click", a.kind, a.skill)
 		}
 		return a
@@ -72,7 +72,7 @@ func fightCast(t *testing.T, b *Brain, now time.Time, skill, object int32) Actio
 // worn, else Power Strike.
 func TestRowKN(t *testing.T) {
 	now := at(time.Second)
-	all := []int32{skillAggression, skillDrainHealth, skillShieldStun, skillPowerStrike}
+	all := []int32{skillAggression, SkillDrainHealth, skillShieldStun, skillPowerStrike}
 	for _, tt := range []struct {
 		name   string
 		level  int32
@@ -83,8 +83,8 @@ func TestRowKN(t *testing.T) {
 		{"aggression opens from 400", 24, true, func(b *Brain) {
 			b.world.Apply(NPCInfo{ObjectID: npcID, NPCID: 20001, Attackable: true, Pos: Point{X: 400}}, t0)
 		}, skillAggression},
-		{"drain health while aggression cools", 24, true, func(b *Brain) { b.world.holdSkill(skillAggression, now.Add(time.Minute)) }, skillDrainHealth},
-		{"drain health opens before 24", 23, true, nil, skillDrainHealth},
+		{"drain health while aggression cools", 24, true, func(b *Brain) { b.world.holdSkill(skillAggression, now.Add(time.Minute)) }, SkillDrainHealth},
+		{"drain health opens before 24", 23, true, nil, SkillDrainHealth},
 		{"shield stun with a shield", 24, true, func(b *Brain) { b.opened = npcID }, skillShieldStun},
 		{"no shield stun without one", 24, false, func(b *Brain) { b.opened = npcID }, skillPowerStrike},
 	} {
@@ -202,10 +202,10 @@ func TestRowRO(t *testing.T) {
 // HP; Aggression opens.
 func TestRowEK(t *testing.T) {
 	now := at(time.Second)
-	all := []int32{skillAggression, skillElementalHeal, skillPowerStrike}
+	all := []int32{skillAggression, SkillElementalHeal, skillPowerStrike}
 	b := rowBrain(t, classElvenKnight, 24, "SWORD", all...)
 	b.world.Self.HP = 45
-	fightCast(t, b, now, skillElementalHeal, selfID)
+	fightCast(t, b, now, SkillElementalHeal, selfID)
 
 	b = rowBrain(t, classElvenKnight, 24, "SWORD", all...)
 	if a := fightCast(t, b, now, skillAggression, npcID); !a.opens {
@@ -241,7 +241,7 @@ func TestRowES(t *testing.T) {
 // only, Drain Health in the Damage role.
 func TestRowPK(t *testing.T) {
 	now := at(time.Second)
-	all := []int32{skillAggression, skillDrainHealth, skillSting, skillPowerStrike}
+	all := []int32{skillAggression, SkillDrainHealth, skillSting, skillPowerStrike}
 	for _, tt := range []struct {
 		weapon string
 		skill  int32
@@ -255,7 +255,7 @@ func TestRowPK(t *testing.T) {
 	for _, tt := range []struct {
 		role  Role
 		skill int32
-	}{{RoleSupport, skillAggression}, {RoleDamage, skillDrainHealth}} {
+	}{{RoleSupport, skillAggression}, {RoleDamage, SkillDrainHealth}} {
 		t.Run(tt.role.String(), func(t *testing.T) {
 			b := rowBrain(t, classPalusKnight, 24, "SWORD", all...)
 			b.persona.Role, b.builtOK = tt.role, false
@@ -269,10 +269,10 @@ func TestRowPK(t *testing.T) {
 // bow Power Shot opens instead.
 func TestRowAS(t *testing.T) {
 	now := at(time.Second)
-	all := []int32{skillDrainHealth, skillBleed, skillMortalBlow, skillSting, skillPowerShot}
+	all := []int32{SkillDrainHealth, skillBleed, skillMortalBlow, skillSting, skillPowerShot}
 	b := rowBrain(t, classAssassin, 24, "DAGGER", all...)
 	b.world.Apply(NPCInfo{ObjectID: npcID, NPCID: 20001, Attackable: true, Pos: Point{X: 600}}, t0)
-	if a := fightCast(t, b, now, skillDrainHealth, npcID); !a.opens {
+	if a := fightCast(t, b, now, SkillDrainHealth, npcID); !a.opens {
 		t.Error("Drain Health does not use the opener up")
 	}
 	b.opened = npcID
@@ -332,7 +332,7 @@ func TestRowOR(t *testing.T) {
 		hitByTwo(b)
 		onGround(t, b)
 		rule, a := b.decide(now)
-		if rule != "outnumbered" || (a.kind == actMove) != tt.flee {
+		if rule != "outnumbered" || (a.kind == ActMove) != tt.flee {
 			t.Errorf("HP %d: decide = %q kind %d, want outnumbered with a flee %v", tt.hp, rule, a.kind, tt.flee)
 		}
 	}
@@ -438,12 +438,12 @@ func TestRowMO(t *testing.T) {
 // sword, and its row's thresholds.
 func TestRowSC(t *testing.T) {
 	now := at(time.Second)
-	b := rowBrain(t, classScavenger, 20, "BLUNT", skillSpoil, skillStunAttack)
-	fightCast(t, b, now, skillSpoil, npcID)
+	b := rowBrain(t, classScavenger, 20, "BLUNT", SkillSpoil, skillStunAttack)
+	fightCast(t, b, now, SkillSpoil, npcID)
 	b.opened = npcID
 	fightCast(t, b, now, skillStunAttack, npcID)
-	if th := b.build().Thresholds; th != professionKits[classScavenger].Thresholds {
-		t.Errorf("thresholds %+v, want the row's %+v", th, professionKits[classScavenger].Thresholds)
+	if th := b.build().Thresholds; th != ProfessionKits[classScavenger].Thresholds {
+		t.Errorf("thresholds %+v, want the row's %+v", th, ProfessionKits[classScavenger].Thresholds)
 	}
 	b = rowBrain(t, classScavenger, 20, "SWORD", skillStunAttack)
 	fightCast(t, b, now, 0, 0)
@@ -477,7 +477,7 @@ func TestCompileProfessionBuild(t *testing.T) {
 		if got := slices.Contains(stepSkills(bd.Kit.Rotation), skillAggression); got != tt.want {
 			t.Errorf("palus knight %v rotation %v, want Aggression %v", tt.role, stepSkills(bd.Kit.Rotation), tt.want)
 		}
-		if bd.Thresholds != professionKits[classPalusKnight].Thresholds {
+		if bd.Thresholds != ProfessionKits[classPalusKnight].Thresholds {
 			t.Errorf("palus knight %v thresholds %+v, want the row's", tt.role, bd.Thresholds)
 		}
 	}

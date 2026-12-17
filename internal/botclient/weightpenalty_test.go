@@ -126,7 +126,7 @@ func TestGearGradePenalty(t *testing.T) {
 			}
 			var got int32
 			if a, ok := b.ruleGear(at(time.Second)); ok {
-				if a.kind != actUseItem {
+				if a.kind != ActUseItem {
 					t.Fatalf("ruleGear = action %d, want UseItem", a.kind)
 				}
 				got = a.object
@@ -147,16 +147,16 @@ func TestBrainGearGradePenaltySwap(t *testing.T) {
 	t.Run("swap", func(t *testing.T) {
 		b := newPenaltyBrain(t, 0, true, wornArtisan, spareSword)
 		runTrainerSteps(t, b, []trainerStep{
-			{name: "take off", at: time.Second, wantRule: "gear", wantKind: actUseItem, wantPayload: botwire.EncodeUseItem(wornArtisan.ObjectID)},
+			{name: "take off", at: time.Second, wantRule: "gear", wantKind: ActUseItem, wantPayload: botwire.EncodeUseItem(wornArtisan.ObjectID)},
 			{name: "waiting", at: 2 * time.Second},
-			{name: "wear the short sword", at: 3 * time.Second, events: []Event{off}, wantRule: "gear", wantKind: actUseItem, wantPayload: botwire.EncodeUseItem(spareSword.ObjectID)},
+			{name: "wear the short sword", at: 3 * time.Second, events: []Event{off}, wantRule: "gear", wantKind: ActUseItem, wantPayload: botwire.EncodeUseItem(spareSword.ObjectID)},
 		})
 	})
 	t.Run("ignored", func(t *testing.T) {
 		b := newPenaltyBrain(t, 0, true, wornArtisan, spareSword)
 		runTrainerSteps(t, b, []trainerStep{
-			{name: "take off", at: time.Second, wantRule: "gear", wantKind: actUseItem, wantPayload: botwire.EncodeUseItem(wornArtisan.ObjectID)},
-			{name: "retry", at: time.Second + gearTimeout, wantRule: "gear", wantKind: actUseItem, wantPayload: botwire.EncodeUseItem(wornArtisan.ObjectID)},
+			{name: "take off", at: time.Second, wantRule: "gear", wantKind: ActUseItem, wantPayload: botwire.EncodeUseItem(wornArtisan.ObjectID)},
+			{name: "retry", at: time.Second + gearTimeout, wantRule: "gear", wantKind: ActUseItem, wantPayload: botwire.EncodeUseItem(wornArtisan.ObjectID)},
 			{name: "given up", at: time.Second + 2*gearTimeout},
 			{name: "not again", at: time.Minute},
 		})

@@ -19,7 +19,7 @@ var (
 	// reach, then Entangle, to break off; Aggression only as a Peel. Then M10: Power Strike (fixed),
 	// Elemental Heal under 50 %, the songs out of combat.
 	swordSingerPvP = []Step{
-		{Skill: skillUltimateDefense, Target: TargetSelf, SelfHPBelow: 20, Vs: vsM},
+		{Skill: SkillUltimateDefense, Target: TargetSelf, SelfHPBelow: 20, Vs: vsM},
 		{Skill: skillDeflectArrow, Target: TargetSelf, Vs: vsA, Sighted: true},
 		{Skill: skillEntangle, Vs: vsCA},
 		{Skill: skillArrest, Vs: vsCHA},
@@ -34,7 +34,7 @@ var (
 	// Health as the opener and under 60 %, the blade dances with duals and
 	// two attackers from 55 (under the area rule), Sting.
 	bladedancerPvP = []Step{
-		{Skill: skillUltimateDefense, Target: TargetSelf, SelfHPBelow: 20, Vs: vsM},
+		{Skill: SkillUltimateDefense, Target: TargetSelf, SelfHPBelow: 20, Vs: vsM},
 		{Skill: skillDeflectArrow, Target: TargetSelf, Vs: vsA, Sighted: true},
 		{Skill: skillPoison, Vs: vsCH},
 		{Skill: skillPowerBreak, Vs: vsMA},
