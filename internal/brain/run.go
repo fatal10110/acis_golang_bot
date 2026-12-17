@@ -159,24 +159,29 @@ func (b *Brain) obey(v botclient.Verdict, now time.Time) {
 
 // events is the event arm: it applies a batch received at now. For each
 // event the record resets, the event's before list runs, World.Apply, the
-// after list, then the kernel's own arms (the ends of a session, a refused
+// after list (the build fact published again after Apply), then the kernel's own arms (the ends of a session, a refused
 // Logout, a landing), and last the reaction the event arms. The first event
 // about the bot arms the reaction delay; later ones fold into that decision.
 func (b *Brain) events(batch []botclient.Event, now time.Time) error {
 	self := b.world.Self.ObjectID
 	for _, ev := range batch {
-		b.rec = facts.Record{}
+		b.rec, b.endErr = facts.Record{}, nil
 		if e, ok := ev.(botclient.DecodeSkipped); ok {
 			b.skipped(e, 1, "world")
 			continue
 		}
+		if b.doors != nil {
+			b.doors.Observe(ev)
+		}
 		b.publishBuild()
 		if b.run(b.before, ev, now) {
-			return nil
+			return b.endErr
 		}
 		b.world.Apply(ev, now)
+		// A UserInfo may change the class or the level the lists read.
+		b.publishBuild()
 		if b.run(b.after, ev, now) {
-			return nil
+			return b.endErr
 		}
 		if err := b.arms(ev, self, now); err != nil {
 			return err

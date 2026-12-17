@@ -182,6 +182,12 @@ type Brain struct {
 	command func(m botclient.Mail, now time.Time)
 	inspect func(m botclient.Mail, now time.Time)
 	verdict func(v botclient.Verdict, now time.Time)
+	// doors is the door table's reporter, nil with no navigation doors.
+	doors *botclient.DoorReporter
+	// endErr is the result a handler's end of the session gave the event
+	// being handled (endSession); events returns it once rec.Stop ends the
+	// batch.
+	endErr error
 	// decodeLogged is the opcodes whose first skipped frame was logged.
 	decodeLogged map[string]bool
 }
@@ -230,6 +236,16 @@ func newBrain(w *botclient.World, q *botclient.Events, out botclient.Sender, clo
 	if l := cfg.Link(); l != nil {
 		b.mailbox = l.Mail()
 	}
+	// The bot's height on the ground and its swimming read the navigation the
+	// world model positions the bot by (the keepalive reports that position);
+	// the door table is fed the events as they come (events).
+	if nav := cfg.Nav; nav != nil {
+		w.SetGround(nav.Engine)
+		w.SetWater(nav.Water)
+		if nav.Doors != nil {
+			b.doors = botclient.NewDoorReporter(nav.Doors)
+		}
+	}
 	b.wire(table)
 	return b
 }
@@ -263,6 +279,13 @@ func (b *Brain) requestLogout(now time.Time) {
 	if b.cfg.LogoutLimit > 0 {
 		b.logout.giveUpAt = now.Add(b.cfg.LogoutLimit)
 	}
+}
+
+// endSession ends the session with err from a handler: it sets the record's
+// stop flag, which ends the event's list and the batch, and Run returns err
+// (nil plays on, with the rest of the batch dropped).
+func (b *Brain) endSession(err error) {
+	b.rec.Stop, b.endErr = true, err
 }
 
 // logoutOrdered is the kernel's handler of the derived event of a logout the

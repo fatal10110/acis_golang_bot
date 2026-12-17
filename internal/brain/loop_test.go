@@ -299,19 +299,20 @@ func TestLoopEventLists(t *testing.T) {
 		}
 	})
 
-	t.Run("stop ends the list and the batch", func(t *testing.T) {
+	t.Run("a handler's end of the session ends the list and the batch with its result", func(t *testing.T) {
+		cause := errors.New("handler ended it")
 		var ran []string
 		r.b.before = func(botclient.Event) []handler {
 			return []handler{
-				func(botclient.Event, time.Time) { ran = append(ran, "a"); r.b.rec.Stop = true },
+				func(botclient.Event, time.Time) { ran = append(ran, "a"); r.b.endSession(cause) },
 				func(botclient.Event, time.Time) { ran = append(ran, "b") },
 			}
 		}
 		r.b.after = func(botclient.Event) []handler {
 			return []handler{func(botclient.Event, time.Time) { ran = append(ran, "after") }}
 		}
-		if err := r.b.events([]botclient.Event{botclient.UserInfo{}, botclient.UserInfo{}}, t0); err != nil {
-			t.Fatal(err)
+		if err := r.b.events([]botclient.Event{botclient.UserInfo{}, botclient.UserInfo{}}, t0); !errors.Is(err, cause) {
+			t.Fatalf("events = %v, want the handler's result", err)
 		}
 		if len(ran) != 1 || ran[0] != "a" {
 			t.Errorf("ran %v, want only the handler that stopped", ran)
@@ -915,11 +916,26 @@ func TestLoopNoLinkNeverMails(t *testing.T) {
 
 func TestLoopBuildFactPublished(t *testing.T) {
 	r := newRig(t, nil)
+	key := func() facts.BuildKey {
+		return facts.BuildKey{Class: r.b.world.Self.ClassID, Level: r.b.world.Self.Level}
+	}
 	if err := r.b.events([]botclient.Event{botclient.UserInfo{}}, t0); err != nil {
 		t.Fatal(err)
 	}
-	if !r.b.builtOK || r.b.Build().Key != (facts.BuildKey{Class: r.b.world.Self.ClassID, Level: r.b.world.Self.Level}) {
-		t.Fatalf("build fact = %+v ok=%v", r.b.Build().Key, r.b.builtOK)
+	if !r.b.builtOK || r.b.built.Key != key() {
+		t.Fatalf("build fact = %+v ok=%v", r.b.built.Key, r.b.builtOK)
+	}
+	// An event that changes the level is seen by the lists after Apply.
+	var afterLevel int32
+	r.b.after = func(botclient.Event) []handler {
+		return []handler{func(botclient.Event, time.Time) { afterLevel = r.b.built.Key.Level }}
+	}
+	r.b.world.Self.Level = 20
+	if err := r.b.events([]botclient.Event{botclient.Die{ObjectID: self + 1}}, t0); err != nil {
+		t.Fatal(err)
+	}
+	if afterLevel != 20 {
+		t.Errorf("an after handler saw level %d, want 20", afterLevel)
 	}
 }
 
