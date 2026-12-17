@@ -34,9 +34,6 @@ func CraftOrderTravel() *TravelMap {
 	return m
 }
 
-// CraftReplyTimeout is how long a craft waits for its answer.
-const CraftReplyTimeout = craftReplyTimeout
-
 // The crystallizing's names: the skill whose level bounds the grade, the
 // system message that answers a crystallize, and the gear of CraftCrystalTravel
 // (a D weapon whose crystals are worth more than it) and its crystals.

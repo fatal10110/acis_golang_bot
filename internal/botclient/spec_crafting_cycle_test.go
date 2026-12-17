@@ -23,23 +23,25 @@ import (
 // The crafter specs' cast: its clan, the warehouse keeper in sight, the ore
 // and the steel the recipe makes of it, and the objects they are.
 const (
-	craftClan           int32 = 77
-	craftKeeper         int32 = 0x20000021
-	craftOreObj         int32 = 200
-	craftSteelObj       int32 = 300
-	craftWarehouseOre   int32 = 0x10000400
-	craftLeaderID       int32 = 0x30000002
-	craftLeaderName           = "Lead"
-	craftCheckEvery           = 5 * time.Minute
-	craftWithin               = 2 * time.Minute
-	craftRule                 = "craft"
-	craftWarehouseRule        = "warehouse"
-	craftOreTmpl              = botclient.RestMaterial
-	craftSteelTmpl            = botclient.CraftProduct
-	craftRecipe               = botclient.RestRecipe
-	craftWithdrawLink         = "WithdrawC"
-	craftDepositLink          = "DepositC"
-	craftWarehouseGap         = 60 * time.Second
+	craftClan          int32 = 77
+	craftKeeper        int32 = 0x20000021
+	craftOreObj        int32 = 200
+	craftSteelObj      int32 = 300
+	craftWarehouseOre  int32 = 0x10000400
+	craftLeaderID      int32 = 0x30000002
+	craftLeaderName          = "Lead"
+	craftCheckEvery          = 5 * time.Minute
+	craftWithin              = 2 * time.Minute
+	craftRule                = "craft"
+	craftWarehouseRule       = "warehouse"
+	craftOreTmpl             = botclient.RestMaterial
+	craftSteelTmpl           = botclient.CraftProduct
+	craftRecipe              = botclient.RestRecipe
+	craftWithdrawLink        = "WithdrawC"
+	craftDepositLink         = "DepositC"
+	// craftReplyBound is the least a craft waits for its answer: the server's
+	// answer comes within a second, and the bot gives up on it after five.
+	craftReplyBound = 5 * time.Second
 )
 
 // craftConfig is a clan crafter's brain: the crafter persona with its draws
@@ -75,18 +77,25 @@ func craftEnter(t *testing.T, cfg botclient.BrainConfig, items []botclient.Item,
 	return craftEnterOf(t, cfg, craftSelf(), craftBook(), items, more...)
 }
 
-// craftEnterOf enters the character u, its recipe book showing the pages
-// given (none: it has not read it yet).
-func craftEnterOf(t *testing.T, cfg botclient.BrainConfig, u botclient.UserInfo, book []botclient.Event, items []botclient.Item, more ...botclient.Event) *spec {
-	t.Helper()
+// craftBurst is the events of a crafter's entry: the character u, its recipe
+// book showing the pages given (none: it has not read it yet), its items and
+// the warehouse keeper in sight.
+func craftBurst(u botclient.UserInfo, book []botclient.Event, items []botclient.Item, more ...botclient.Event) []botclient.Event {
 	burst := []botclient.Event{u, knows(botclient.CreateItemSkill)}
 	burst = append(burst, book...)
 	burst = append(burst,
 		botclient.PledgeShowMemberListAll{ClanID: craftClan, Name: "Crafters", Leader: craftLeaderName},
 		botclient.ItemList{Items: items},
 		botclient.NPCInfo{ObjectID: craftKeeper, NPCID: botclient.KeeperNPC, Pos: botclient.Point{X: 100}})
+	return append(burst, more...)
+}
+
+// craftEnterOf enters the character u, its recipe book showing the pages
+// given (none: it has not read it yet).
+func craftEnterOf(t *testing.T, cfg botclient.BrainConfig, u botclient.UserInfo, book []botclient.Event, items []botclient.Item, more ...botclient.Event) *spec {
+	t.Helper()
 	s := newSpec(t, cfg)
-	s.enter(append(burst, more...)...)
+	s.enter(craftBurst(u, book, items, more...)...)
 	return s
 }
 
@@ -279,8 +288,8 @@ func TestSpecCrafterAnswers(t *testing.T) {
 		{"made", []botclient.Event{craftMade(botclient.RecipeMadeSuccess)}, botclient.CraftGap},
 		{"a failed roll", []botclient.Event{botclient.SystemMessage{ID: 719}, craftMade(botclient.RecipeMadeFailed)}, botclient.CraftGap},
 		{"refused in combat", []botclient.Event{botclient.SystemMessage{ID: 1135}}, botclient.CraftGap},
-		{"no answer", nil, botclient.CraftReplyTimeout},
-		{"another recipe's window", []botclient.Event{botclient.RecipeItemMakeInfo{RecipeID: botclient.CraftHighRecipe, Dwarven: true, Status: botclient.RecipeMadeSuccess}}, botclient.CraftReplyTimeout},
+		{"no answer", nil, craftReplyBound},
+		{"another recipe's window", []botclient.Event{botclient.RecipeItemMakeInfo{RecipeID: botclient.CraftHighRecipe, Dwarven: true, Status: botclient.RecipeMadeSuccess}}, craftReplyBound},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			s, first := craftStarted(t, craftConfig(), craftSelf())
@@ -327,6 +336,18 @@ func TestSpecCrafterBreaker(t *testing.T) {
 			s.craftWant(craftWarehouseRule, 10*time.Minute, botwire.ClientAction{ObjectID: craftKeeper})
 		})
 	}
+	t.Run("the hold outlives the session", func(t *testing.T) {
+		s, _ := craftStarted(t, craftConfig(), craftSelf())
+		for range 2 {
+			s.craftWant(craftRule, craftWithin, botwire.ClientRequestRecipeItemMakeSelf{RecipeID: craftRecipe})
+		}
+		s.gearQuiet(craftRule, 2*time.Minute)
+		s.d.End(s.now)
+		s.now = s.now.Add(time.Minute)
+		s.enter(craftBurst(craftSelf(), craftBook(), []botclient.Item{stack(100, adenaItem, 1000)})...)
+		s.gearQuiet(craftWarehouseRule, 20*time.Minute)
+		s.craftWant(craftWarehouseRule, 15*time.Minute, botwire.ClientAction{ObjectID: craftKeeper})
+	})
 }
 
 // Features: crafting.

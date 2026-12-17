@@ -70,9 +70,11 @@ func recipeBot(t *testing.T, l *recipeLog, burst ...botclient.Event) *spec {
 	return s
 }
 
-// recipePages are the two pages of an empty book and one holding the known
-// recipe, as the server answers an open of each.
+// recipeCommon and recipeDwarven are the two pages of the book: an empty common
+// page, and the dwarven page holding the given
+// recipes, as the server answers an open of each.
 func recipeCommon() botclient.RecipeBookItemList { return botclient.RecipeBookItemList{MaxMP: 100} }
+
 func recipeDwarven(recipes ...int32) botclient.RecipeBookItemList {
 	return botclient.RecipeBookItemList{Dwarven: true, MaxMP: 100, Recipes: recipes}
 }

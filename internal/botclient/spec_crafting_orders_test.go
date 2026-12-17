@@ -71,7 +71,9 @@ func TestSpecCraftOrders(t *testing.T) {
 	tell := func(to, text string) botwire.ClientSay2 {
 		return craftSaid(t, botwire.EncodeSay2Tell(to, text)).(botwire.ClientSay2)
 	}
-	clan := func(text string) botwire.ClientSay2 { return craftSaid(t, botwire.EncodeSay2(text, craftClanChat)).(botwire.ClientSay2) }
+	clan := func(text string) botwire.ClientSay2 {
+		return craftSaid(t, botwire.EncodeSay2(text, craftClanChat)).(botwire.ClientSay2)
+	}
 	carried := []botclient.Item{craftOre(10)}
 	tests := []struct {
 		name  string
