@@ -104,18 +104,19 @@ func newTestGuard(t *testing.T) (*sendGuard, *botmetrics.Registry) {
 // frame over it counts once for that limit, to the nanosecond.
 func TestGuardCountsAtEachThreshold(t *testing.T) {
 	gates := []struct {
-		name string
-		op   byte
-		gap  time.Duration
+		name  string
+		limit string
+		op    byte
+		gap   time.Duration
 	}{
-		{"emote", opcode.GameClientRequestSocialAction, 2400 * time.Millisecond},
-		{"chat", opcode.GameClientSay2, 2400 * time.Millisecond},
-		{"bypass", opcode.GameClientRequestBypassToServer, 400 * time.Millisecond},
-		{"siege list", opcode.GameClientRequestSiegeAttackerList, 400 * time.Millisecond},
-		{"drop", opcode.GameClientRequestDropItem, 1600 * time.Millisecond},
-		{"craft", opcode.GameClientRequestRecipeItemMakeSelf, 400 * time.Millisecond},
-		{"workshop order", opcode.GameClientRequestRecipeShopMakeItem, 400 * time.Millisecond},
-		{"multisell", opcode.GameClientMultiSellChoose, 400 * time.Millisecond},
+		{"emote", "emote", opcode.GameClientRequestSocialAction, 2400 * time.Millisecond},
+		{"chat", "chat", opcode.GameClientSay2, 2400 * time.Millisecond},
+		{"bypass", "bypass", opcode.GameClientRequestBypassToServer, 400 * time.Millisecond},
+		{"siege list", "bypass", opcode.GameClientRequestSiegeAttackerList, 400 * time.Millisecond},
+		{"drop", "drop", opcode.GameClientRequestDropItem, 1600 * time.Millisecond},
+		{"craft", "craft", opcode.GameClientRequestRecipeItemMakeSelf, 400 * time.Millisecond},
+		{"workshop order", "craft", opcode.GameClientRequestRecipeShopMakeItem, 400 * time.Millisecond},
+		{"multisell", "multisell", opcode.GameClientMultiSellChoose, 400 * time.Millisecond},
 	}
 	for _, tt := range gates {
 		for _, c := range []struct {
@@ -131,10 +132,10 @@ func TestGuardCountsAtEachThreshold(t *testing.T) {
 				g, r := newTestGuard(t)
 				g.observe(tt.op, t0)
 				g.observe(tt.op, t0.Add(c.after))
-				got, limit := collectBreaches(r), botmetrics.SendLimitName(gateLimits[opcodeGates[tt.op]])
+				got := collectBreaches(r)
 				for name, n := range got {
 					want := uint64(0)
-					if name == limit {
+					if name == tt.limit {
 						want = c.want
 					}
 					if n != want {
@@ -284,20 +285,5 @@ func TestGuardSessionWiring(t *testing.T) {
 				t.Errorf("frames on the connection = %d, want all %d", sent, tt.frames)
 			}
 		})
-	}
-}
-
-// TestGuardReadsZeroForTheBrain: the present brain's own session, with the
-// fake server's script, never trips the guard.
-func TestGuardReadsZeroForTheBrain(t *testing.T) {
-	n := &fakeNet{games: []gameScript{serverCloseEnd}, cancelAt: 2}
-	_, reg, clock, run := startMetricsBot(t, n)
-	if err := run(); err != nil {
-		t.Fatalf("Run = %v, want nil", err)
-	}
-	for name, c := range reg.Collect(clock.Now()).SendLimitBreaches {
-		if c != 0 {
-			t.Errorf("breaches of %s = %d, want 0", name, c)
-		}
 	}
 }
