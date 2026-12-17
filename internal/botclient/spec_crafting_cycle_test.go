@@ -408,7 +408,7 @@ func TestSpecCrafterAborts(t *testing.T) {
 	})
 }
 
-// craftGearObj is where the withdrawn weapons of the crystallize spec go.
+// craftWeaponA and craftWeaponB are the two D weapons in the clan warehouse of the crystallize spec.
 const (
 	craftWeaponA int32 = 0x10000500
 	craftWeaponB int32 = 0x10000501
