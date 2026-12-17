@@ -81,7 +81,7 @@ func TestPartyWideBandPack(t *testing.T) {
 	if lo != 5 || hi != 30 || !band || !b.leadsWide() {
 		t.Fatalf("fitBand %d, %d, %v, want 5, 30, a wide band", lo, hi, band)
 	}
-	if !b.persona.Spots.fitsBand(brutes, lo, hi) {
+	if !b.persona.Spots.FitsBand(brutes, lo, hi) {
 		t.Fatal("the brutes do not fit the band by level")
 	}
 	if !b.spotFitsBand(toads, lo, hi, now) {

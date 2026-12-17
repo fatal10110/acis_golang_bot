@@ -113,8 +113,8 @@ func TestCraftAsideBoardHandover(t *testing.T) {
 	ws := newManufactureBrain(t)
 	r := ws.cfg.Market
 	ws.store.step, ws.store.kind, ws.world.Self.StoreType = storeOpen, storeManufacture, storeTypeManufacture
-	claim, ok := r.claim(Point{}, true)
-	if !ok || !r.publish(claim, MarketListing{kind: storeManufacture, owner: selfID, createItem: 1, maxMP: 300, craft: []MarketCraftRow{{recipe: wsSwordRcp, product: wsSword, fee: 1000}}}, t0) {
+	claim, ok := r.Claim(Point{}, true)
+	if !ok || !r.Publish(claim, MarketListing{kind: storeManufacture, owner: selfID, createItem: 1, maxMP: 300, craft: []MarketCraftRow{{recipe: wsSwordRcp, product: wsSword, fee: 1000}}}, t0) {
 		t.Fatal("workshop listing not published")
 	}
 
@@ -128,7 +128,7 @@ func TestCraftAsideBoardHandover(t *testing.T) {
 	hoDeliver(t, cust, t0, CharInfo{ObjectID: selfID, Name: "workshop", Pos: Point{X: 20}, StoreType: storeTypeManufacture})
 	hoDeliver(t, ws, t0, CharInfo{ObjectID: hoCustomer, Name: "customer", Pos: Point{}})
 	state := func(now time.Time) handoverState {
-		v, _ := r.snapshot(0, now)
+		v, _ := r.Snapshot(0, now)
 		if len(v.handovers) != 1 {
 			t.Fatalf("board hand-overs %+v, want one", v.handovers)
 		}
@@ -144,7 +144,7 @@ func TestCraftAsideBoardHandover(t *testing.T) {
 	if _, ok := cust.ruleHandover(now); !ok || cust.hand.id == 0 || cust.ploot.posts != 1 {
 		t.Fatalf("hand-over %+v posts %d, want posted and held", cust.hand, cust.ploot.posts)
 	}
-	v, _ := r.snapshot(0, now)
+	v, _ := r.Snapshot(0, now)
 	if e := v.handovers[0]; e.price != 0 || e.recipe != 0 || !reflect.DeepEqual(e.crafters, []int32{selfID}) ||
 		!reflect.DeepEqual(e.rows, []buyRow{{Item: wsOre, Count: 5}, {Item: wsGem, Count: 2}}) {
 		t.Fatalf("post %+v, want both rows at price 0 for the workshop alone", e)
@@ -285,8 +285,8 @@ func TestPostCraftHandoverGate(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			r := NewStoreRegistry([]Point{{}, far}, nil, 4, 0)
 			if tt.listing != nil {
-				claim, ok := r.claim(*tt.listing, true)
-				if !ok || !r.publish(claim, MarketListing{kind: storeManufacture, owner: selfID, createItem: 1}, t0) {
+				claim, ok := r.Claim(*tt.listing, true)
+				if !ok || !r.Publish(claim, MarketListing{kind: storeManufacture, owner: selfID, createItem: 1}, t0) {
 					t.Fatal("workshop listing not published")
 				}
 			}
@@ -301,7 +301,7 @@ func TestPostCraftHandoverGate(t *testing.T) {
 			cust.townArrival()
 			now := at(time.Second)
 			_, ok := cust.ruleHandover(now)
-			v, _ := r.snapshot(0, now)
+			v, _ := r.Snapshot(0, now)
 			if posted := len(v.handovers) == 1; ok != tt.want || posted != tt.want || (cust.hand.id != 0) != tt.want {
 				t.Fatalf("rule ok %v board %+v hand-over %+v, want posted %v", ok, v.handovers, cust.hand, tt.want)
 			}

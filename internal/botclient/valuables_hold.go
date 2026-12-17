@@ -45,7 +45,7 @@ func (b *Brain) trackHold(now time.Time) {
 	case b.round.phase != roundIdle:
 		at = b.round.anchor
 	}
-	if t, ok := b.cfg.Stores.town(at); !ok || t != h.town {
+	if t, ok := b.cfg.Stores.Town(at); !ok || t != h.town {
 		*h = storeHold{}
 	}
 }
@@ -67,10 +67,10 @@ func (b *Brain) roundPending(now time.Time) (pending, timers bool) {
 		return false, false
 	}
 	at := b.world.Self.Position(now)
-	if _, ok := b.cfg.Stores.town(at); !ok || !b.privateKeeper(at) {
+	if _, ok := b.cfg.Stores.Town(at); !ok || !b.privateKeeper(at) {
 		return false, false
 	}
-	round := (v.lastStart.IsZero() || now.Sub(v.lastStart) >= p.RoundGap) && v.carried() && b.cfg.Travel.restartRegion(at.X, at.Y) >= 0
+	round := (v.lastStart.IsZero() || now.Sub(v.lastStart) >= p.RoundGap) && v.carried() && b.cfg.Travel.RestartRegion(at.X, at.Y) >= 0
 	release := b.wh.private.Known && b.look.phase == lookIdle && v.releasedStored()
 	if !round && !release {
 		return false, false
@@ -84,7 +84,7 @@ func (b *Brain) roundPending(now time.Time) (pending, timers bool) {
 func (b *Brain) holding(now time.Time) bool {
 	h := &b.held
 	if h.since.IsZero() {
-		t, _ := b.cfg.Stores.town(b.world.Self.Position(now))
+		t, _ := b.cfg.Stores.Town(b.world.Self.Position(now))
 		*h = storeHold{town: t, since: now}
 	}
 	return now.Before(h.since.Add(b.persona.Valuables.StoreHold))

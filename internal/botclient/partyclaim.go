@@ -51,9 +51,9 @@ func NewPartyClaims() *PartyClaims {
 	}
 }
 
-// carry marks the bot named name carried by its party (on), carrying
+// Carry marks the bot named name carried by its party (on), carrying
 // adena, or not.
-func (c *PartyClaims) carry(name string, on bool, adena int64) {
+func (c *PartyClaims) Carry(name string, on bool, adena int64) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	if on {
@@ -63,8 +63,8 @@ func (c *PartyClaims) carry(name string, on bool, adena int64) {
 	}
 }
 
-// carries reports whether a bot of names is carried by its party.
-func (c *PartyClaims) carries(names []string) bool {
+// Carries reports whether a bot of names is carried by its party.
+func (c *PartyClaims) Carries(names []string) bool {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	for _, n := range names {
@@ -88,7 +88,7 @@ func (c *PartyClaims) Apply(cfg *BrainConfig) {
 		return
 	}
 	cfg.Persona.JoinParty = func(w *World, requester string, now time.Time) bool {
-		return join(w, requester, now) && c.claim(requester, w.Self.ObjectID, now)
+		return join(w, requester, now) && c.Claim(requester, w.Self.ObjectID, now)
 	}
 }
 
@@ -99,18 +99,18 @@ func (c *PartyClaims) Held() int {
 	return len(c.byLeader)
 }
 
-// claim takes leader for bot at now and gives back any other leader bot
+// Claim takes leader for bot at now and gives back any other leader bot
 // held. It reports false, taking nothing, when another bot holds leader; a
 // bot claiming the leader it holds keeps it, from now.
-func (c *PartyClaims) claim(leader string, bot int32, now time.Time) bool {
+func (c *PartyClaims) Claim(leader string, bot int32, now time.Time) bool {
 	return c.take(leader, PartyClaim{bot: bot, at: now})
 }
 
-// claimPending claims leader, a player whose invite me the bot obeys, for
+// ClaimPending claims leader, a player whose invite me the bot obeys, for
 // bot at now as claim does, marked pending: the window that answers the
 // bot's own withdrawal keeps it (settle), so a second member hearing the
 // same player stays.
-func (c *PartyClaims) claimPending(leader string, bot int32, now time.Time) bool {
+func (c *PartyClaims) ClaimPending(leader string, bot int32, now time.Time) bool {
 	return c.take(leader, PartyClaim{bot: bot, at: now, pending: true})
 }
 
@@ -129,9 +129,9 @@ func (c *PartyClaims) take(leader string, h PartyClaim) bool {
 	return true
 }
 
-// settle drops the pending mark of the claim bot holds and reports whether
+// Settle drops the pending mark of the claim bot holds and reports whether
 // there was one.
-func (c *PartyClaims) settle(bot int32) bool {
+func (c *PartyClaims) Settle(bot int32) bool {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	leader, ok := c.byBot[bot]
@@ -144,8 +144,8 @@ func (c *PartyClaims) settle(bot int32) bool {
 	return true
 }
 
-// held returns the leader bot holds and when it claimed it.
-func (c *PartyClaims) held(bot int32) (string, time.Time, bool) {
+// HeldBy returns the leader bot holds and when it claimed it.
+func (c *PartyClaims) HeldBy(bot int32) (string, time.Time, bool) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	leader, ok := c.byBot[bot]
@@ -155,10 +155,10 @@ func (c *PartyClaims) held(bot int32) (string, time.Time, bool) {
 	return leader, c.byLeader[leader].at, true
 }
 
-// listTurn reports whether a bot may ask for the party-matching rooms at
+// ListTurn reports whether a bot may ask for the party-matching rooms at
 // now, and takes the turn: at most one list per roomListGap across the
 // bots of the process. A nil table gives no turn.
-func (c *PartyClaims) listTurn(now time.Time) bool {
+func (c *PartyClaims) ListTurn(now time.Time) bool {
 	if c == nil {
 		return false
 	}
@@ -171,13 +171,13 @@ func (c *PartyClaims) listTurn(now time.Time) bool {
 	return true
 }
 
-// claimRoom counts bot among the bots of the process asking to enter the
+// ClaimRoom counts bot among the bots of the process asking to enter the
 // room of the GM named leader, which has free places: it reports false,
 // counting nothing, when as many other bots ask to enter it already. A GM's
 // room takes bots up to its places, not one (docs/parties/rooms.md); the
 // free places come from the bot's latest list, so a join past them is the
 // server's to refuse.
-func (c *PartyClaims) claimRoom(leader string, bot int32, free int32) bool {
+func (c *PartyClaims) ClaimRoom(leader string, bot int32, free int32) bool {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	var n int32
@@ -193,16 +193,16 @@ func (c *PartyClaims) claimRoom(leader string, bot int32, free int32) bool {
 	return true
 }
 
-// releaseRoom drops bot from the bots asking to enter a GM's room, if it
+// ReleaseRoom drops bot from the bots asking to enter a GM's room, if it
 // is one.
-func (c *PartyClaims) releaseRoom(bot int32) {
+func (c *PartyClaims) ReleaseRoom(bot int32) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	delete(c.roomJoins, bot)
 }
 
-// release gives back the leader bot holds, if any.
-func (c *PartyClaims) release(bot int32) {
+// Release gives back the leader bot holds, if any.
+func (c *PartyClaims) Release(bot int32) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	if leader, ok := c.byBot[bot]; ok {
@@ -223,8 +223,8 @@ func (b *Brain) tidyPartyClaim(now time.Time) {
 	}
 	// A room join waits RoomPolicy.Wait for its invitation and gives its
 	// claim back itself (ruleRooms).
-	if leader, at, ok := c.held(self); ok && leader != b.rooms.asked.leader && now.Sub(at) >= PartyInviteTimeout {
-		c.release(self)
+	if leader, at, ok := c.HeldBy(self); ok && leader != b.rooms.asked.leader && now.Sub(at) >= PartyInviteTimeout {
+		c.Release(self)
 	}
 }
 
@@ -241,7 +241,7 @@ func (b *Brain) partyClaimEvent(ev Event) {
 	if _, ok := ev.(PartySmallWindowDeleteAll); !ok {
 		return
 	}
-	if c := b.cfg.PartyClaims; c != nil && c.settle(b.world.Self.ObjectID) {
+	if c := b.cfg.PartyClaims; c != nil && c.Settle(b.world.Self.ObjectID) {
 		return
 	}
 	b.releasePartyClaim()
@@ -251,7 +251,7 @@ func (b *Brain) partyClaimEvent(ev Event) {
 // party ends or its leader changes, and when the brain stops.
 func (b *Brain) releasePartyClaim() {
 	if c := b.cfg.PartyClaims; c != nil {
-		c.release(b.world.Self.ObjectID)
-		c.releaseRoom(b.world.Self.ObjectID)
+		c.Release(b.world.Self.ObjectID)
+		c.ReleaseRoom(b.world.Self.ObjectID)
 	}
 }

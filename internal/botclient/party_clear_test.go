@@ -57,7 +57,7 @@ func gmSays(b *Brain, kind commandKind, spot string, now time.Time) {
 func cleared(t *testing.T, b *Brain, l *botLink, now time.Time) {
 	t.Helper()
 	b.publishStatus(now, true)
-	if st := l.board.load(); l.party != (Command{}) || st.Party != "" || st.PartyLeft != partyLeftLeft {
+	if st := l.board.Load(); l.party != (Command{}) || st.Party != "" || st.PartyLeft != partyLeftLeft {
 		t.Fatalf("slot %q status party %q left %q, want cleared and left", l.party, st.Party, st.PartyLeft)
 	}
 }
@@ -130,7 +130,7 @@ func TestPartyJoinPlayerClears(t *testing.T) {
 		}
 		mustPanel(t, b, Command{Kind: CommandJoin, Arg: "Leader"}, at(2*time.Second))
 		b.publishStatus(at(2*time.Second), true)
-		if st := l.board.load(); st.PartyLeft != "" {
+		if st := l.board.Load(); st.PartyLeft != "" {
 			t.Fatalf("left %q under a new slot, want none", st.PartyLeft)
 		}
 	})
@@ -244,7 +244,7 @@ func TestPartyWhisperedOrderClears(t *testing.T) {
 			}
 		}
 		cleared(t, b, l, at(2*time.Second))
-		if !l.board.load().Whispered {
+		if !l.board.Load().Whispered {
 			t.Fatal("status not whispered")
 		}
 	})

@@ -118,7 +118,7 @@ func TestRuleFarm(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			b := newSpotBrain(t, 5, testSpot("s", 0, 0, 3, 6, 9))
-			b.cfg.Spots.claim([]int{0})
+			b.cfg.Spots.Claim([]int{0})
 			b.spot.idx, b.spot.held, b.spot.arrived = 0, true, true
 			b.world.Objects = map[int32]*Object{}
 			b.world.Apply(CharInfo{ObjectID: pcID, Name: "other", Pos: Point{Y: 1000}}, t0)

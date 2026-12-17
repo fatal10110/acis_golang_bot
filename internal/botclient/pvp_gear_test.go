@@ -68,7 +68,7 @@ func TestPvPGearBlend(t *testing.T) {
 				want = charmodel.Blend(v.norm, dv, v.pvp.norm, dp, tc.weight) / v.norm
 			}
 			class := b.gearClass()
-			want += statTieBreak * class.weights().score(&g.tmpl, 0)
+			want += statTieBreak * class.EffectiveWeights().Score(&g.tmpl, 0)
 			if got := b.pieceScore(&w, &g, it); got != want {
 				t.Errorf("pieceScore = %v, want %v", got, want)
 			}
@@ -112,7 +112,7 @@ func TestPvPGearMithrilHeavy(t *testing.T) {
 	w[slotBody] = Item{TemplateID: 58, BodySlot: partChest}
 	w[slotLegs] = Item{TemplateID: 59, BodySlot: partLegs}
 	w[slotHead] = Item{TemplateID: 47, BodySlot: partHead}
-	if fs := shipped.setFuncs(&w); len(fs) == 0 {
+	if fs := shipped.SetFuncs(&w); len(fs) == 0 {
 		t.Fatal("the Mithril Heavy pieces complete no set")
 	}
 	table := pvpRowTable(shipped, shippedKits, level)

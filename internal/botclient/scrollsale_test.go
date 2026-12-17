@@ -55,9 +55,9 @@ func newSalePair(t *testing.T, level int32, l MarketListing) hoPair {
 	ws.world.Skills[skillCreateItem] = KnownSkill{ID: skillCreateItem, Level: level}
 	ws.world.Inventory.Items[100] = adenaStack(saleWsAdena)
 	ws.store.step, ws.store.kind, ws.world.Self.StoreType = storeOpen, storeManufacture, storeTypeManufacture
-	claim, ok := r.claim(Point{}, true)
+	claim, ok := r.Claim(Point{}, true)
 	l.kind, l.owner = storeManufacture, selfID
-	if !ok || !r.publish(claim, l, t0) {
+	if !ok || !r.Publish(claim, l, t0) {
 		t.Fatal("workshop listing not published")
 	}
 	cust := newSaleCustomer(t, r)
@@ -149,7 +149,7 @@ func TestScrollSalePost(t *testing.T) {
 			if !tt.want {
 				return
 			}
-			v, _ := p.r.snapshot(0, at(time.Second))
+			v, _ := p.r.Snapshot(0, at(time.Second))
 			want := MarketHandover{id: cust.hand.id, customer: hoCustomer, recipe: artisanRecipe, price: salePrice, crafters: []int32{selfID}, state: HandoverPosted, expires: at(time.Second).Add(HandoverPostTTL)}
 			if len(v.handovers) != 1 || !reflect.DeepEqual(v.handovers[0], want) || cust.hand.sale != artisanScroll || cust.hand.price != salePrice {
 				t.Fatalf("board %+v customer %+v, want %+v", v.handovers, cust.hand, want)

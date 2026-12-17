@@ -270,7 +270,7 @@ func (b *Brain) pvpCast(id int32, rot []Step, underReserve bool, now time.Time) 
 		return Action{}, false
 	}
 	for _, rank := range []int{rankSelf, rankSustain} {
-		if a, ok := first(func(s Step) bool { return s.rank() == rank && !b.longCastHeld(s.Skill, now) }); ok {
+		if a, ok := first(func(s Step) bool { return s.Rank() == rank && !b.longCastHeld(s.Skill, now) }); ok {
 			return a, true
 		}
 	}
@@ -291,14 +291,14 @@ func (b *Brain) pvpCast(id int32, rot []Step, underReserve bool, now time.Time) 
 	// it hits next: it goes on another enemy nobody hits (partySleep).
 	party := b.partyFight(now)
 	if a, ok := first(func(s Step) bool {
-		return s.rank() == rankAttack && control(s) && !(party && b.sleeps(s.Skill)) && b.controlDue(id, s.Skill, bot, opp, fighters, now)
+		return s.Rank() == rankAttack && control(s) && !(party && b.sleeps(s.Skill)) && b.controlDue(id, s.Skill, bot, opp, fighters, now)
 	}); ok {
 		return a, true
 	}
 	if a, ok := b.partySleep(id, rot, underReserve, now); ok {
 		return a, true
 	}
-	attack := func(s Step) bool { return s.rank() == rankAttack && !control(s) && !b.dotHolds(id, s.Skill, now) }
+	attack := func(s Step) bool { return s.Rank() == rankAttack && !control(s) && !b.dotHolds(id, s.Skill, now) }
 	if a, ok := first(func(s Step) bool { return attack(s) && s.Opener }); ok {
 		return a, true
 	}
@@ -514,7 +514,7 @@ func (b *Brain) walkTime(id, skill int32, now time.Time) (time.Duration, bool) {
 	if !approach || b.inReach(id, r.rng, now) {
 		return 0, true
 	}
-	s, o := &b.world.Self, b.world.object(id)
+	s, o := &b.world.Self, b.world.Object(id)
 	if o == nil || s.RunSpeed <= 0 {
 		return 0, false
 	}
@@ -554,7 +554,7 @@ func (b *Brain) kiting(id int32, now time.Time) (skill int32, ok bool) {
 // holds the bot (immobile): the bot casts where it stands.
 func (b *Brain) kiteWalk(id int32, now time.Time) (Action, bool) {
 	skill, ok := b.kiting(id, now)
-	o := b.world.object(id)
+	o := b.world.Object(id)
 	r, approach := b.castReach(skill)
 	if !ok || o == nil || !approach || b.immobile(now) {
 		b.pvp.kite = Point{}
@@ -663,7 +663,7 @@ func pvpRowTable(m *TravelMap, kits []map[int32]ClassKit, level int) charmodel.R
 			row, _ := charmodel.ClassRow(class, false)
 			bow, _ := charmodel.ClassRow(class, true)
 			for _, st := range pvpSteps(tableSteps(kit.PvP), tableSteps(kit.Rotation)) {
-				ref, ok := m.refStep(class, st, level)
+				ref, ok := m.RefStep(class, st, level)
 				if !ok {
 					continue
 				}
@@ -686,14 +686,14 @@ func pvpRowTable(m *TravelMap, kits []map[int32]ClassKit, level int) charmodel.R
 	return t
 }
 
-// refStep is step st of class's PvP row as the row table holds it at
+// RefStep is step st of class's PvP row as the row table holds it at
 // character level: its skill at the highest level class's tree grants by
 // level, from the later of st.From and the first grant's level; ok is
 // false for a step not played at level, of another role, not granted by
 // then, neither damage, DOT nor control, or not cast in a plain fight (a
 // Break, Peel or Interrupt step, a side cast on another attacker) or not
 // at a player (an undead-only step).
-func (m *TravelMap) refStep(class int32, st Step, level int) (charmodel.RefStep, bool) {
+func (m *TravelMap) RefStep(class int32, st Step, level int) (charmodel.RefStep, bool) {
 	if int(st.From) > level || st.Role != RoleNone && st.Role != RoleDamage || st.Break || st.Peel || st.Interrupt || st.Target == TargetOtherAttacker || st.Undead {
 		return charmodel.RefStep{}, false
 	}

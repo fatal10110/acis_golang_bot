@@ -17,10 +17,10 @@ import (
 // sends them only when they changed; publishing is board-local (setSources)
 // and sends no packet.
 
-// sourced reports whether item id is a ledger source's (DH8): its source
+// Sourced reports whether item id is a ledger source's (DH8): its source
 // is a craft, a drop, a spoil or the workshops' crystallizing, none a
 // spawned NPC sells.
-func (ix *ledgerIndex) sourced(id int32) bool {
+func (ix *ledgerIndex) Sourced(id int32) bool {
 	switch ix.source(id) {
 	case SourceCrafted, SourceDropped, SourceSpoiled, SourceCrystallized:
 		return true
@@ -44,7 +44,7 @@ func (b *Brain) sourcePieces() []WantPiece {
 	units := make(map[int32]int64)
 	price := make(map[int32]int64)
 	put := func(id int32, n int64, t tier) {
-		if id == 0 || n <= 0 || !r.index.sourced(id) {
+		if id == 0 || n <= 0 || !r.index.Sourced(id) {
 			return
 		}
 		left := max(int64(b.carried(adenaID))-b.floor(t), 0)
@@ -106,9 +106,9 @@ func (b *Brain) enchantNeeds() map[int32]int64 {
 	return out
 }
 
-// setSources sets customer's ledger source pieces, none removing them
+// SetSources sets customer's ledger source pieces, none removing them
 // (DH8). Only the ledger reads them (ledgerInput): no version moves.
-func (r *StoreRegistry) setSources(customer int32, pieces []WantPiece) {
+func (r *StoreRegistry) SetSources(customer int32, pieces []WantPiece) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	putPieces(r.board.sources, customer, pieces)

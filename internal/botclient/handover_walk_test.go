@@ -49,7 +49,7 @@ func TestHandoverWalksToReadyCrafter(t *testing.T) {
 			ws.world.Self.StoreType, ws.world.Self.Sitting = 0, false
 			now = at(3 * time.Second)
 			ws.decide(now)
-			v, _ := p.r.snapshot(0, now)
+			v, _ := p.r.Snapshot(0, now)
 			if len(v.handovers) != 1 || v.handovers[0].state != HandoverReady || v.handovers[0].at != stand {
 				t.Fatalf("board %+v, want the hand-over ready at %v", v.handovers, stand)
 			}

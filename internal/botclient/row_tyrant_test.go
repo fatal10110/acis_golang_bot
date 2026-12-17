@@ -96,7 +96,7 @@ func TestRowTY(t *testing.T) {
 	hold := func(skills ...int32) func(b *Brain) {
 		return func(b *Brain) {
 			for _, id := range skills {
-				b.world.holdSkill(id, now.Add(time.Minute))
+				b.world.HoldSkill(id, now.Add(time.Minute))
 			}
 		}
 	}

@@ -30,11 +30,11 @@ func NewRaiseClaims() *RaiseClaims {
 	return &RaiseClaims{claims: make(map[int32]groundClaim)}
 }
 
-// claim gives corpse id to bot until raiseClaimFor after now, renewing a
-// claim bot holds, and reports whether bot holds it: false while another
-// bot's claim on it runs. Lapsed claims are dropped here, which bounds the
-// table by the corpses the bots are raising. A nil table gives every claim.
-func (c *RaiseClaims) claim(id, bot int32, now time.Time) bool {
+// Claim gives corpse id to bot until raiseClaimFor after now, renewing a
+// Claim bot holds, and reports whether bot holds it: false while another
+// bot's Claim on it runs. Lapsed claims are dropped here, which bounds the
+// table by the corpses the bots are raising. A nil table gives every Claim.
+func (c *RaiseClaims) Claim(id, bot int32, now time.Time) bool {
 	if c == nil {
 		return true
 	}
@@ -48,9 +48,9 @@ func (c *RaiseClaims) claim(id, bot int32, now time.Time) bool {
 	return true
 }
 
-// release drops bot's claim on corpse id, as when its walk to the corpse led
+// Release drops bot's claim on corpse id, as when its walk to the corpse led
 // nowhere, so another bot may claim it at once; a claim of another bot stays.
-func (c *RaiseClaims) release(id, bot int32) {
+func (c *RaiseClaims) Release(id, bot int32) {
 	if c == nil {
 		return
 	}

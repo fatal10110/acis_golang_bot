@@ -211,8 +211,8 @@ func (b *Brain) projectInspection() (ProjectInspection, bool) {
 	return p, true
 }
 
-// clone is a copy of w that shares no slice with it, nil for nil.
-func (w *WorkshopInspection) clone() *WorkshopInspection {
+// Clone is a copy of w that shares no slice with it, nil for nil.
+func (w *WorkshopInspection) Clone() *WorkshopInspection {
 	if w == nil {
 		return nil
 	}
@@ -225,8 +225,8 @@ func (w *WorkshopInspection) clone() *WorkshopInspection {
 	return &c
 }
 
-// clone is a copy of p that shares no slice with it, nil for nil.
-func (p *ProjectInspection) clone() *ProjectInspection {
+// Clone is a copy of p that shares no slice with it, nil for nil.
+func (p *ProjectInspection) Clone() *ProjectInspection {
 	if p == nil {
 		return nil
 	}

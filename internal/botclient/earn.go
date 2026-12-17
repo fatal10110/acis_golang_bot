@@ -226,9 +226,9 @@ func (b *Brain) claimEarn(here navPoint, now time.Time) bool {
 	}
 	all := b.candsWhere(here, now, func(*datapack.Spot, time.Time) bool { return true })
 	rich, low := b.earnOrder(all, now)
-	i, ok := r.claimN(rich, 1)
+	i, ok := r.ClaimN(rich, 1)
 	if !ok {
-		i, ok = r.claimTiers(low, 1)
+		i, ok = r.ClaimTiers(low, 1)
 	}
 	if !ok {
 		return false

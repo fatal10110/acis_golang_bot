@@ -110,7 +110,7 @@ func TestRoomVolunteer(t *testing.T) {
 		{"level out of range", nil, []PartyRoom{high}, [][]byte{roomListFrame, roomExitFrame}},
 		{"room full", nil, []PartyRoom{full}, [][]byte{roomListFrame, roomExitFrame}},
 		{"bot leads it", nil, []PartyRoom{botLed}, [][]byte{roomListFrame, roomExitFrame}},
-		{"claimed by another bot", func(_ *Brain, c *PartyClaims) { c.claim("Lea", otherBotID, t0) }, []PartyRoom{matchRoom}, [][]byte{roomListFrame, roomExitFrame}},
+		{"claimed by another bot", func(_ *Brain, c *PartyClaims) { c.Claim("Lea", otherBotID, t0) }, []PartyRoom{matchRoom}, [][]byte{roomListFrame, roomExitFrame}},
 		{"leader in retry", func(b *Brain, _ *PartyClaims) {
 			b.rooms.retry = map[string]time.Time{"Lea": at(time.Hour)}
 		}, []PartyRoom{matchRoom}, [][]byte{roomListFrame, roomExitFrame}},
@@ -138,7 +138,7 @@ func TestRoomJoinAccepted(t *testing.T) {
 	asked := roomList(t, b, matchRoom)
 	handleAt(t, b, asked.Add(time.Second), PartyMatchDetail{RoomID: matchRoom.ID, MaxMembers: 4, MinLevel: 1, MaxLevel: 20})
 	b.tidyPartyClaim(asked.Add(30 * time.Second))
-	if leader, _, ok := claims.held(selfID); !ok || leader != "Lea" {
+	if leader, _, ok := claims.HeldBy(selfID); !ok || leader != "Lea" {
 		t.Fatalf("claim %q %v while waiting, want Lea", leader, ok)
 	}
 	inv := asked.Add(40 * time.Second)
@@ -155,7 +155,7 @@ func TestRoomJoinAccepted(t *testing.T) {
 		roomStep(t, b, inv.Add(d))
 	}
 	wantFrames(t, out, roomListFrame, roomJoinFrame, acceptFrame)
-	if leader, _, ok := claims.held(selfID); !ok || leader != "Lea" {
+	if leader, _, ok := claims.HeldBy(selfID); !ok || leader != "Lea" {
 		t.Fatalf("claim %q %v in the party, want Lea", leader, ok)
 	}
 }
@@ -259,7 +259,7 @@ func TestRoomListPacing(t *testing.T) {
 	if lists != 1 {
 		t.Fatalf("bot listed %d times within ListEvery, want 1", lists)
 	}
-	if got := (RoomPolicy{ListEvery: time.Second, Retry: time.Second}).withDefaults(); got.ListEvery != roomListMin || got.Retry != roomRetryMin {
+	if got := (RoomPolicy{ListEvery: time.Second, Retry: time.Second}).WithDefaults(); got.ListEvery != roomListMin || got.Retry != roomRetryMin {
 		t.Fatalf("withDefaults = %+v, want the floors", got)
 	}
 }
@@ -287,7 +287,7 @@ func TestRoomOtherInvitation(t *testing.T) {
 		roomStep(t, b, inv.Add(d))
 	}
 	wantFrames(t, out, roomListFrame, roomJoinFrame, acceptFrame, roomWithdrawFrame)
-	if leader, _, ok := claims.held(selfID); !ok || leader != "Mon" {
+	if leader, _, ok := claims.HeldBy(selfID); !ok || leader != "Mon" {
 		t.Fatalf("claim %q %v in Mon's party, want Mon", leader, ok)
 	}
 }

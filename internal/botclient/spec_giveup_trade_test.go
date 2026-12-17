@@ -37,7 +37,7 @@ func TestSpecFareGiveUp(t *testing.T) {
 	l.feed(botclient.AskJoinParty{Requester: leaderName})
 	l.want(10*time.Second, "prompt", botwire.ClientRequestAnswerJoinParty{Accept: true})
 	l.feed(joinedBy)
-	claims.CallFare(leaderName, leaderID, leaderName, 800, 1000)
+	claims.CallFareOf(leaderName, leaderID, leaderName, 800, 1000)
 	l.until(30*time.Second, botwire.ClientTradeRequest{})
 	l.feed(botclient.TradeStart{PartnerID: leaderID})
 	l.feed(botclient.SendTradeDone{})

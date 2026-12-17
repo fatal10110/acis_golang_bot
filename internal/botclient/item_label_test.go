@@ -58,7 +58,7 @@ func TestItemLabel(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			if got := m.itemLabel(tt.key, tt.units, tt.price); got != tt.want {
+			if got := m.ItemLabel(tt.key, tt.units, tt.price); got != tt.want {
 				t.Errorf("itemLabel = %q, want %q", got, tt.want)
 			}
 		})

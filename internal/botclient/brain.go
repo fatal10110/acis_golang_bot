@@ -630,7 +630,7 @@ func NewBrain(w *World, q *Events, out Sender, clock Clock, cfg BrainConfig) *Br
 	if cfg.Persona.ClanMember {
 		b.wireMember()
 	}
-	if cfg.Persona.has(FeatureWorkshop) && cfg.Persona.Workshop.TownMax > 0 {
+	if cfg.Persona.Has(FeatureWorkshop) && cfg.Persona.Workshop.TownMax > 0 {
 		b.wireWorkshop()
 	}
 	b.walk = newWalker(cfg.Nav)
@@ -1278,7 +1278,7 @@ func (b *Brain) due() time.Time {
 	if !l.giveUpAt.IsZero() && l.giveUpAt.Before(t) {
 		t = l.giveUpAt
 	}
-	if at, ok := b.inspect.due(); ok && at.Before(t) {
+	if at, ok := b.inspect.Due(); ok && at.Before(t) {
 		t = at
 	}
 	return t
@@ -1287,15 +1287,15 @@ func (b *Brain) due() time.Time {
 // send writes a's packet if the pacer lets it go out at now, reporting
 // whether it did.
 func (b *Brain) send(a Action, now time.Time) (bool, error) {
-	g := a.gate()
-	if !b.pace.allow(g, now) {
+	g := a.Gate()
+	if !b.pace.Allow(g, now) {
 		b.metrics.Paced()
 		return false, nil
 	}
 	if err := b.out.Send(a.payload); err != nil {
 		return false, fmt.Errorf("send game packet: %w", err)
 	}
-	b.pace.sent(g, now)
+	b.pace.Sent(g, now)
 	b.metrics.Sent()
 	b.guardSent(a, now)
 	b.fightSent(a, now)
@@ -1319,7 +1319,7 @@ func (b *Brain) send(a Action, now time.Time) (bool, error) {
 			b.skillToggledAt[a.skill] = now
 		}
 		b.attempt(a.object, now)
-		b.world.holdSkill(a.skill, now.Add(castTimeout))
+		b.world.HoldSkill(a.skill, now.Add(castTimeout))
 		b.buffSent(a, now)
 		b.upkeepSent(a, now)
 		b.raiseSent(a, now)

@@ -34,13 +34,13 @@ func TestCraftFailure(t *testing.T) {
 // ManufactureDelay (300 ms), inside which a craft is dropped in silence.
 func TestCraftGate(t *testing.T) {
 	a := craftAction(20)
-	if a.gate() != gateCraft || !bytes.Equal(a.payload, []byte{0xaf, 20, 0, 0, 0}) {
-		t.Fatalf("craftAction = gate %d payload % x", a.gate(), a.payload)
+	if a.Gate() != gateCraft || !bytes.Equal(a.payload, []byte{0xaf, 20, 0, 0, 0}) {
+		t.Fatalf("craftAction = gate %d payload % x", a.Gate(), a.payload)
 	}
 	if CraftGap < 300*time.Millisecond {
 		t.Fatalf("craftGap %v is inside the server's ManufactureDelay", CraftGap)
 	}
-	if recipeBookAction(true).gate() != gateNone {
+	if recipeBookAction(true).Gate() != gateNone {
 		t.Fatal("a book open passes a reuse gate")
 	}
 	p := NewPacer(t0)
@@ -50,11 +50,11 @@ func TestCraftGate(t *testing.T) {
 	}{{0, true}, {CraftGap - time.Millisecond, false}, {CraftGap, true}, {CraftGap + time.Millisecond, false}}
 	for _, tr := range tries {
 		now := at(tr.at)
-		if got := p.allow(gateCraft, now); got != tr.want {
+		if got := p.Allow(gateCraft, now); got != tr.want {
 			t.Fatalf("allow(gateCraft) at %v = %v, want %v", tr.at, got, tr.want)
 		}
 		if tr.want {
-			p.sent(gateCraft, now)
+			p.Sent(gateCraft, now)
 		}
 	}
 }

@@ -14,7 +14,7 @@ import (
 // linkBrain gives b a Bot's link, as a session does, holding order.
 func linkBrain(b *Brain, order standing) *botLink {
 	l := &botLink{mail: make(chan Mail, mailboxSize), order: order}
-	l.board.store(Status{})
+	l.board.Store(Status{})
 	b.cfg.link, b.mail = l, l.mail
 	return l
 }
@@ -116,7 +116,7 @@ func TestPanelGo(t *testing.T) {
 		t.Fatalf("go without spots = %v, want ErrNoSpots", err)
 	}
 	b.cfg.Spots = NewSpotRegistry(spots, 1)
-	b.cfg.Spots.claim([]int{1})
+	b.cfg.Spots.Claim([]int{1})
 	tests := []struct {
 		spot string
 		want error
@@ -179,7 +179,7 @@ func TestPanelStanding(t *testing.T) {
 		w := newTestWorld(t)
 		w.Self.HP, w.Self.MaxHP, w.Self.MP, w.Self.MaxMP = 100, 100, 100, 100
 		l := &botLink{mail: make(chan Mail, mailboxSize), order: order}
-		l.board.store(Status{})
+		l.board.Store(Status{})
 		cfg := BrainConfig{Persona: DefaultPersona(), Rand: rand.New(rand.NewPCG(1, 2)), link: l}
 		cfg.Spots = NewSpotRegistry([]datapack.Spot{testSpot("Wolves", 5000, 0, 1, 3, 3)}, 1)
 		b := NewBrain(w, NewEvents(64), &recordSender{}, newFakeClock(t0), cfg)

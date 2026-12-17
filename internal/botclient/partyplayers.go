@@ -31,7 +31,7 @@ func (b *Brain) heardJoin(t Tell, now time.Time) {
 		v.player && v.invitee == t.name || b.partyNamed(t.name) {
 		return
 	}
-	pol := b.persona.Lead.withDefaults()
+	pol := b.persona.Lead.WithDefaults()
 	v.heard.prune(now)
 	v.heard.set(t.name, now.Add(pol.InviteRetry))
 	if slot.Kind == CommandJoin {
@@ -57,7 +57,7 @@ func (b *Brain) heardJoin(t Tell, now time.Time) {
 // ChatPolicy.Total.
 func (b *Brain) joinReply(name, text string, now time.Time) {
 	if b.cfg.markers.Marks(name) || b.orders.reply.kind != ActHold ||
-		!b.cfg.chat.joinAllows(now, b.persona.Lead.withDefaults().JoinReplies) {
+		!b.cfg.chat.joinAllows(now, b.persona.Lead.WithDefaults().JoinReplies) {
 		return
 	}
 	b.orders.reply = tellAction(name, clipChat(text))
@@ -76,7 +76,7 @@ func (b *Brain) playerInviteMe(t Tell, now time.Time) {
 	if c == nil || l == nil || l.party.Kind != CommandJoin || b.persona.Role != RoleSupport || !b.inSlotParty(l.party) {
 		return
 	}
-	if !c.claimPending(t.name, b.world.Self.ObjectID, now) {
+	if !c.ClaimPending(t.name, b.world.Self.ObjectID, now) {
 		return
 	}
 	b.clearSlot()

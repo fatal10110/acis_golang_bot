@@ -136,7 +136,7 @@ func (b *Brain) goalSellers(goal []int32) [][]Point {
 	out := make([][]Point, len(goal))
 	for i, id := range goal {
 		for npcID := range m.shops {
-			if m.npcSells(npcID, id) {
+			if m.NpcSells(npcID, id) {
 				out[i] = append(out[i], m.spawns[npcID]...)
 			}
 		}

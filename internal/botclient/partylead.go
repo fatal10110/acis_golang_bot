@@ -28,8 +28,8 @@ const (
 // ones.
 const partyLoot = lootByTurn
 
-// loot is the loot rule the invitations of lead slot c carry.
-func (c Command) loot() int32 {
+// Loot is the Loot rule the invitations of lead slot c carry.
+func (c Command) Loot() int32 {
 	if c.Keepers {
 		return lootFindersKeepers
 	}
@@ -103,8 +103,8 @@ func defaultLeadPolicy() LeadPolicy {
 	}
 }
 
-// withDefaults is p with each field not above zero the default's.
-func (p LeadPolicy) withDefaults() LeadPolicy {
+// WithDefaults is p with each field not above zero the default's.
+func (p LeadPolicy) WithDefaults() LeadPolicy {
 	d := defaultLeadPolicy()
 	return LeadPolicy{
 		InviteWait:   positiveOr(p.InviteWait, d.InviteWait),
@@ -181,7 +181,7 @@ func (v *partyLead) waitFor(name string, now time.Time, d time.Duration) {
 // dispersal (PartySmallWindowDeleteAll) counts every member of the party
 // before it as left.
 func (b *Brain) partyLeadEvent(ev Event, now time.Time) {
-	v, pol := &b.partyLead, b.persona.Lead.withDefaults()
+	v, pol := &b.partyLead, b.persona.Lead.WithDefaults()
 	switch e := ev.(type) {
 	case JoinParty:
 		if v.invitee == "" {
@@ -384,7 +384,7 @@ func (b *Brain) invite(slot Command, now time.Time) (Action, bool) {
 	if p.In() && !b.leading() {
 		return Action{}, false
 	}
-	pol := b.persona.Lead.withDefaults()
+	pol := b.persona.Lead.WithDefaults()
 	if v.invitee != "" {
 		if now.Before(v.sentAt.Add(pol.InviteWait)) {
 			return Action{}, false
@@ -400,8 +400,8 @@ func (b *Brain) invite(slot Command, now time.Time) (Action, bool) {
 	if name == "" {
 		return Action{}, false
 	}
-	a := inviteAction(name, slot.loot())
-	if !b.pace.allow(a.gate(), now) {
+	a := inviteAction(name, slot.Loot())
+	if !b.pace.Allow(a.Gate(), now) {
 		return Action{}, false
 	}
 	if player {
@@ -470,7 +470,7 @@ func (b *Brain) oust(slot Command, now time.Time) (Action, bool) {
 			continue
 		}
 		a := oustAction(name)
-		if !b.pace.allow(a.gate(), now) {
+		if !b.pace.Allow(a.Gate(), now) {
 			return Action{}, false
 		}
 		if v.ousted == nil {
@@ -489,7 +489,7 @@ func (b *Brain) oust(slot Command, now time.Time) (Action, bool) {
 // withdraws past HandoverFor or once no player is left. The join hold
 // keeps it where it stands meanwhile (joinHold).
 func (b *Brain) handOver(slot Command, now time.Time) (Action, bool) {
-	v, pol := &b.partyLead.handover, b.persona.Lead.withDefaults()
+	v, pol := &b.partyLead.handover, b.persona.Lead.WithDefaults()
 	if v.start.IsZero() {
 		v.start = now
 	}
@@ -510,7 +510,7 @@ func (b *Brain) handOver(slot Command, now time.Time) (Action, bool) {
 		id = players[i]
 	}
 	a := changeLeaderAction(b.world.Party.Members[id].Name)
-	if !b.pace.allow(a.gate(), now) {
+	if !b.pace.Allow(a.Gate(), now) {
 		return Action{}, false
 	}
 	v.asked, v.at = id, now

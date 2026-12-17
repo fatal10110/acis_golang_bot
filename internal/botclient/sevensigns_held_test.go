@@ -47,7 +47,7 @@ func TestSevenSignsPriestHeld(t *testing.T) {
 			b := priestBrain(t, tt.items...)
 			runTrainerSteps(t, b, append([]trainerStep{{name: "talk", at: time.Second, wantRule: "signs", wantKind: ActTalk}}, tt.steps...))
 			if tt.gateAt > 0 {
-				b.pace.sent(gateBypass, at(tt.gateAt))
+				b.pace.Sent(gateBypass, at(tt.gateAt))
 			}
 			now := at(tt.at)
 			if err := b.handle(page(tt.page), now); err != nil {

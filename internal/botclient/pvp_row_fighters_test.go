@@ -67,7 +67,7 @@ func withStats(c datapack.Class, con, men int) datapack.Class {
 func foeOf(t *testing.T, b *Brain, class int32, p Point, abnormal int32) {
 	t.Helper()
 	b.handleOne(t, CharInfo{ObjectID: pcID, Name: foeName, ClassID: class, Pos: p, RunSpeed: 124, PvPFlag: 1, Abnormal: abnormal, CollisionRadius: 9}, t0)
-	b.world.object(pcID).move = StopAt(p)
+	b.world.Object(pcID).move = StopAt(p)
 }
 
 // asArcher makes pcID an archer (a scout with a bow).
@@ -160,7 +160,7 @@ func opened(_ *testing.T, b *Brain) { b.opened = pcID }
 func cooling(skills ...int32) func(*testing.T, *Brain) {
 	return func(_ *testing.T, b *Brain) {
 		for _, s := range skills {
-			b.world.holdSkill(s, at(time.Minute))
+			b.world.HoldSkill(s, at(time.Minute))
 		}
 	}
 }

@@ -12,7 +12,7 @@ func readyFor(t *testing.T, b *Brain, at_ Point) MarketHandover {
 	now := at(time.Second)
 	b.ruleHandover(now)
 	e, ok := b.boardHandover(b.hand.id, now)
-	if !ok || !b.cfg.Market.claimHandover(e.id, e.crafters[0], e.town, now) || !b.cfg.Market.readyHandover(e.id, e.crafters[0], at_, now) {
+	if !ok || !b.cfg.Market.ClaimHandover(e.id, e.crafters[0], e.town, now) || !b.cfg.Market.ReadyHandover(e.id, e.crafters[0], at_, now) {
 		t.Fatalf("hand-over %+v not ready: %+v", b.hand, e)
 	}
 	return e
@@ -57,9 +57,9 @@ func craftClaim(t *testing.T) *Brain {
 	t.Helper()
 	_, cust, r := drPair(t)
 	now := at(time.Second)
-	id := r.postCraftHandover(selfID, hoCustomer, 0, []buyRow{{Item: drPiece, Count: 1}}, now)
+	id := r.PostCraftHandover(selfID, hoCustomer, 0, []buyRow{{Item: drPiece, Count: 1}}, now)
 	e, ok := cust.boardHandover(id, now)
-	if !ok || !r.claimHandover(id, hoCustomer, e.town, now) {
+	if !ok || !r.ClaimHandover(id, hoCustomer, e.town, now) {
 		t.Fatalf("crafting hand-over %+v not claimed", e)
 	}
 	cust.claimed(e)
@@ -105,7 +105,7 @@ func TestGiveUpHandover(t *testing.T) {
 		{name: "crafting hand-over unclaimed", brain: func(t *testing.T) *Brain {
 			holder, _, r := drPair(t)
 			rows := []buyRow{{Item: drPiece, Count: 1}}
-			holder.hand.id, holder.hand.rows = r.postCraftHandover(selfID, hoCustomer, 0, rows, at(time.Second)), rows
+			holder.hand.id, holder.hand.rows = r.PostCraftHandover(selfID, hoCustomer, 0, rows, at(time.Second)), rows
 			return holder
 		}, drive: expire, want: []string{"crafthandover/post/timeout"}},
 		{name: "scroll handed, entry expired", brain: func(t *testing.T) *Brain {
@@ -196,7 +196,7 @@ func TestGiveUpFare(t *testing.T) {
 		{name: "no answer", brain: giver, drive: func(b *Brain) { b.ruleFare(at(3*time.Second + tradeRequestTimeout)) }, want: []string{"fare/request/unanswered"}},
 		{name: "no walk to the member", brain: func(t *testing.T) *Brain {
 			b := caller(5000)(t)
-			b.cfg.PartyClaims.takeFare("Abel", "Lead", selfID)
+			b.cfg.PartyClaims.TakeFare("Abel", "Lead", selfID)
 			b.give = fareGive{name: "Abel", to: abelID, amount: 800}
 			walledOff(t, b)
 			b.world.Objects[abelID].move = StopAt(pastWall)
@@ -213,8 +213,8 @@ func TestGiveUpFare(t *testing.T) {
 		}, want: []string{"fare/post/timeout"}},
 		{name: "leader: the debt failed", brain: caller(5000), drive: func(b *Brain) {
 			c := b.cfg.PartyClaims
-			c.takeFare("Abel", "Lead", hoStranger)
-			c.settleFare("Abel", hoStranger, false)
+			c.TakeFare("Abel", "Lead", hoStranger)
+			c.SettleFare("Abel", hoStranger, false)
 			b.fareHold(at(3 * time.Second))
 		}, want: []string{"fare/post/unsettled"}},
 	})

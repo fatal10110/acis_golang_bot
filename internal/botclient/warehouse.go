@@ -37,7 +37,7 @@ func warehouseKeepers(dp *datapack.Datapack, spawns map[int32][]Point) map[int32
 func linksWarehouse(pages MultisellPages, npc int32) bool {
 	queue, seen := []int{0}, map[int]bool{0: true}
 	for i := 0; i < len(queue) && i <= warehouseChats; i++ {
-		for _, cmd := range pages.read(pages.chatPage("warehouse", npc, queue[i])).bypasses {
+		for _, cmd := range pages.Read(pages.ChatPage("warehouse", npc, queue[i])).bypasses {
 			if cmd == "DepositC" || cmd == "WithdrawC" || cmd == "DepositP" || strings.HasPrefix(cmd, "WithdrawP") {
 				return true
 			}

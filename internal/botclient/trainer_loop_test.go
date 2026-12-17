@@ -168,7 +168,7 @@ func TestTrainHeldByParty(t *testing.T) {
 	carryLead := func(b *Brain, carried bool) {
 		claims := NewPartyClaims()
 		if carried {
-			claims.carry("Mate", true, 0)
+			claims.Carry("Mate", true, 0)
 		}
 		b.cfg.PartyClaims = claims
 		b.cfg.link = newSlotLink(standing{})

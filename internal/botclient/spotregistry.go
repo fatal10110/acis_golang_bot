@@ -144,17 +144,17 @@ func (r *SpotRegistry) Statuses() []SpotStatus {
 	return out
 }
 
-// claim takes the first spot of order (indices, best first) that no bot
+// Claim takes the first spot of order (indices, best first) that no bot
 // holds, else the first below its cap, and reports which; none when every
 // one is full. Empty spots first spread the bots over as many spots as
 // there are (#137).
-func (r *SpotRegistry) claim(order []int) (int, bool) { return r.claimN(order, 1) }
+func (r *SpotRegistry) Claim(order []int) (int, bool) { return r.ClaimN(order, 1) }
 
-// claimN takes n of a cap, as claim one: the first spot of order no bot
+// ClaimN takes n of a cap, as claim one: the first spot of order no bot
 // holds whose cap takes n, else the first with room for n under its cap. A
 // party's leader claims for its whole party (docs/parties/spots.md, "Claim
 // weight").
-func (r *SpotRegistry) claimN(order []int, n int) (int, bool) {
+func (r *SpotRegistry) ClaimN(order []int, n int) (int, bool) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	for _, i := range order {
@@ -172,17 +172,17 @@ func (r *SpotRegistry) claimN(order []int, n int) (int, bool) {
 	return 0, false
 }
 
-// claimTiers claims n (claimN) among the spots of order (sorted by
+// ClaimTiers claims n (claimN) among the spots of order (sorted by
 // MaxLevel, highest first) one MaxLevel at a time, highest first, so an
 // empty spot outranks a shared one only among spots of one level: a bot
 // under its level window takes the highest spot with room (#446).
-func (r *SpotRegistry) claimTiers(order []int, n int) (int, bool) {
+func (r *SpotRegistry) ClaimTiers(order []int, n int) (int, bool) {
 	for lo := 0; lo < len(order); {
 		hi := lo + 1
 		for hi < len(order) && r.spots[order[hi]].MaxLevel == r.spots[order[lo]].MaxLevel {
 			hi++
 		}
-		if i, ok := r.claimN(order[lo:hi], n); ok {
+		if i, ok := r.ClaimN(order[lo:hi], n); ok {
 			return i, true
 		}
 		lo = hi
@@ -190,13 +190,13 @@ func (r *SpotRegistry) claimTiers(order []int, n int) (int, bool) {
 	return 0, false
 }
 
-// claimOverN takes n, past its cap, at the spot of order whose held plus n
+// ClaimOverN takes n, past its cap, at the spot of order whose held plus n
 // stays within its limit that its bots fill least for its cap, the first
 // in order on a tie, and reports which; none when every one is too near its
 // limit. It is for a bot (n 1) or a party's leader (n its party) that finds
 // every spot that fits it at its cap: the overflow spreads evenly rather
 // than piling on the nearest spot (#137).
-func (r *SpotRegistry) claimOverN(order []int, n int) (int, bool) {
+func (r *SpotRegistry) ClaimOverN(order []int, n int) (int, bool) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	best := -1
@@ -216,14 +216,14 @@ func (r *SpotRegistry) claimOverN(order []int, n int) (int, bool) {
 	return best, true
 }
 
-// farmBesideN counts n bots (a bot, or a party's leader for its party)
+// FarmBesideN counts n bots (a bot, or a party's leader for its party)
 // farming, with no claim, the spot of order that the bots beside fill least
 // per monster the server keeps there (its limit), the first in order on a
 // tie, and reports which; none for an empty order. It is for a bot that
 // finds every spot that fits it full (SpotPolicy.Beside): those bots spread
 // over the full spots by their monsters rather than piling on the nearest
 // one.
-func (r *SpotRegistry) farmBesideN(order []int, n int) (int, bool) {
+func (r *SpotRegistry) FarmBesideN(order []int, n int) (int, bool) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	best := -1
@@ -240,52 +240,52 @@ func (r *SpotRegistry) farmBesideN(order []int, n int) (int, bool) {
 	return best, true
 }
 
-// leaveBesideN gives back n of the counts farmBesideN took, never below 0.
-func (r *SpotRegistry) leaveBesideN(i, n int) {
+// LeaveBesideN gives back n of the counts farmBesideN took, never below 0.
+func (r *SpotRegistry) LeaveBesideN(i, n int) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.beside[i] = max(0, r.beside[i]-n)
 }
 
-// overCap reports whether more bots than its cap hold spot i.
-func (r *SpotRegistry) overCap(i int) bool {
+// OverCap reports whether more bots than its cap hold spot i.
+func (r *SpotRegistry) OverCap(i int) bool {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	return r.held[i] > r.caps[i]
 }
 
-// hasRoomFor reports whether n more fit spot i under its cap, as claimN
+// HasRoomFor reports whether n more fit spot i under its cap, as claimN
 // takes them.
-func (r *SpotRegistry) hasRoomFor(i, n int) bool {
+func (r *SpotRegistry) HasRoomFor(i, n int) bool {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	return r.held[i]+n <= r.caps[i]
 }
 
-// withinLimit reports whether n more fit spot i within its limit, as
+// WithinLimit reports whether n more fit spot i within its limit, as
 // claimOverN takes them.
-func (r *SpotRegistry) withinLimit(i, n int) bool {
+func (r *SpotRegistry) WithinLimit(i, n int) bool {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	return r.held[i]+n <= r.limits[i]
 }
 
 // release gives back one claim took.
-func (r *SpotRegistry) release(i int) { r.releaseN(i, 1) }
+func (r *SpotRegistry) release(i int) { r.ReleaseN(i, 1) }
 
-// releaseN gives back n of a spot's held count, never below 0.
-func (r *SpotRegistry) releaseN(i, n int) {
+// ReleaseN gives back n of a spot's held count, never below 0.
+func (r *SpotRegistry) ReleaseN(i, n int) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.held[i] = max(0, r.held[i]-n)
 }
 
-// reweigh moves the count a party's leader holds at spot i, or farms beside
+// Reweigh moves the count a party's leader holds at spot i, or farms beside
 // it, from old to n in one step (docs/parties/spots.md, "Weighted
 // release"): a window add or delete, or the end of its leading. It checks
 // nothing: a held count weighed up may pass the cap, and the leader's spot
 // rule then looks for room (overCap).
-func (r *SpotRegistry) reweigh(i int, beside bool, old, n int) {
+func (r *SpotRegistry) Reweigh(i int, beside bool, old, n int) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	c := &r.held[i]
@@ -295,8 +295,8 @@ func (r *SpotRegistry) reweigh(i int, beside bool, old, n int) {
 	*c = max(0, *c+n-old)
 }
 
-// index is the spot of the maker named name, in any case.
-func (r *SpotRegistry) index(name string) (int, bool) {
+// Index is the spot of the maker named name, in any case.
+func (r *SpotRegistry) Index(name string) (int, bool) {
 	for i := range r.spots {
 		if strings.EqualFold(r.spots[i].Maker, name) {
 			return i, true

@@ -314,7 +314,7 @@ func (b *Brain) battlefield(now time.Time) int {
 // sameField reports whether player id stands in the running battlefield
 // the bot stands in at now.
 func (b *Brain) sameField(id int32, now time.Time) bool {
-	o := b.world.object(id)
+	o := b.world.Object(id)
 	if o == nil || o.Kind != KindPlayer {
 		return false
 	}
@@ -365,7 +365,7 @@ func (b *Brain) castleField() int {
 // so Ally and Enemy may still show the bot's state before the siege.
 func (b *Brain) siegeFoe(id int32, now time.Time) bool {
 	f := b.battlefield(now)
-	r, o := b.pvp.opponents[id], b.world.object(id)
+	r, o := b.pvp.opponents[id], b.world.Object(id)
 	if f == 0 || r == nil || o == nil || !b.takesPart(f) {
 		return false
 	}
@@ -555,7 +555,7 @@ func (b *Brain) ruleSiegeFight(now time.Time) (Action, bool) {
 // siegeTarget reports whether player id is one the bot fights in its siege
 // at now: MayFight lets it by rule 3b's siege target.
 func (b *Brain) siegeTarget(id int32, now time.Time) bool {
-	o := b.world.object(id)
+	o := b.world.Object(id)
 	return o != nil && o.Kind == KindPlayer && b.mayFight(id, now) && b.fightRule(id, o, now) == FightSiege
 }
 

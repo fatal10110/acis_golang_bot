@@ -66,7 +66,7 @@ func (b *Brain) deathLog(ev Event, now time.Time) penaltyMark {
 	npc := b.deathNPC(now)
 	level, ofSpot := b.spotMobLevel(npc)
 	if !ofSpot {
-		level = b.cfg.Travel.levelOf(npc)
+		level = b.cfg.Travel.LevelOf(npc)
 	}
 	p := s.Position(now)
 	hit := b.world.lastHit
@@ -75,7 +75,7 @@ func (b *Brain) deathLog(ev Event, now time.Time) penaltyMark {
 		"x", p.X, "y", p.Y, "z", p.Z,
 		"spot", spot, "earning", earning, "rule", b.lastRule,
 		"npc", npc, "npc_level", level, "npc_of_spot", ofSpot,
-		"npc_aggro", b.cfg.Travel.aggroOf(npc) > 0, "player", b.killer(now),
+		"npc_aggro", b.cfg.Travel.AggroOf(npc) > 0, "player", b.killer(now),
 		"death_penalty", s.DeathPenalty,
 		"hp_trail", b.trail.hpTrail(now), "in_combat", s.InCombat, "moving", s.Moving(now),
 		"last_rule", b.trail.rule, "last_rule_ago", b.trail.lastRuleAgo(now),
@@ -109,7 +109,7 @@ func (b *Brain) deathNPC(now time.Time) int32 {
 		return npc
 	}
 	for _, id := range []int32{b.engaged, b.world.Target} {
-		if o := b.world.object(id); id != 0 && o != nil && o.Kind != KindPlayer && !o.Summon && o.NPCID != 0 {
+		if o := b.world.Object(id); id != 0 && o != nil && o.Kind != KindPlayer && !o.Summon && o.NPCID != 0 {
 			return o.NPCID
 		}
 	}
@@ -124,8 +124,8 @@ func (b *Brain) attackerNPC(now time.Time) int32 {
 		damage int64
 	)
 	for id, a := range b.world.Attackers {
-		o := b.world.object(id)
-		if o == nil || o.Kind == KindPlayer || o.Summon || o.NPCID == 0 || !b.world.attacking(id, now) {
+		o := b.world.Object(id)
+		if o == nil || o.Kind == KindPlayer || o.Summon || o.NPCID == 0 || !b.world.Attacking(id, now) {
 			continue
 		}
 		if best == nil || a.Damage > damage || a.Damage == damage && o.NPCID < best.NPCID {

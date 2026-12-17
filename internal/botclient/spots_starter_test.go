@@ -30,7 +30,7 @@ func TestStarterClaim(t *testing.T) {
 	fill := func(i int) func(b *Brain) {
 		return func(b *Brain) {
 			for {
-				if _, ok := b.cfg.Spots.claimN([]int{i}, 1); !ok {
+				if _, ok := b.cfg.Spots.ClaimN([]int{i}, 1); !ok {
 					return
 				}
 			}
@@ -224,7 +224,7 @@ func TestStarterLeavesBeside(t *testing.T) {
 	b.world.Self.ClassID = 49
 	b.persona.Role = RoleDamage
 	r, v := b.cfg.Spots, &b.spot
-	if _, ok := r.farmBesideN([]int{0}, 1); !ok {
+	if _, ok := r.FarmBesideN([]int{0}, 1); !ok {
 		t.Fatal("farmBesideN: no spot")
 	}
 	v.idx, v.beside, v.weight = 0, true, 1

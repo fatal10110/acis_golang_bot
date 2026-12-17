@@ -76,7 +76,7 @@ func archerKites(t *testing.T, class, skill int32, skills []int32, setup func(*t
 		{at: time.Second, kind: ActCast, skill: skill},
 		{at: time.Second + 100*time.Millisecond, ev: selfCast(skill, 3*time.Second), noDecide: true},
 	})
-	b.world.holdSkill(skill, at(time.Minute)) // its reuse
+	b.world.HoldSkill(skill, at(time.Minute)) // its reuse
 	if _, ok := b.kiting(pcID, at(4500*time.Millisecond)); !ok {
 		t.Fatalf("skill %d does not count for the kite", skill)
 	}

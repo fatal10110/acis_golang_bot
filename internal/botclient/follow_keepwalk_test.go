@@ -13,7 +13,7 @@ import (
 func followRun(t *testing.T, b *Brain, now time.Time, sent func(seg segment, prevEnd time.Time), done func() bool) time.Time {
 	t.Helper()
 	for range 600 {
-		prevEnd := b.world.Self.arrival()
+		prevEnd := b.world.Self.Arrival()
 		if err := b.wake(now); err != nil {
 			t.Fatal(err)
 		}

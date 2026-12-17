@@ -91,7 +91,7 @@ func TestWalkerSegmentFromCorrection(t *testing.T) {
 		b, seg := wakeWalk(t, dest, segAnswer)
 		// Past the segment's modeled end, the server holds the bot 150 short
 		// of it.
-		due := b.world.Self.arrival().Add(positionTick)
+		due := b.world.Self.Arrival().Add(positionTick)
 		corr := seg.to
 		corr.X -= 150
 		b.handleOne(t, ValidateLocation{ObjectID: selfID, Pos: corr}, due)

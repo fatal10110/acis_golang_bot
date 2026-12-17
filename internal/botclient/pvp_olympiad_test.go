@@ -260,7 +260,7 @@ func TestOlympiadWindow(t *testing.T) {
 		{at: 24 * time.Hour},
 		{at: 12 * time.Hour},
 	} {
-		if got := p.open(day.Add(tc.at)); got != tc.open {
+		if got := p.Open(day.Add(tc.at)); got != tc.open {
 			t.Errorf("open at %v = %v, want %v", tc.at, got, tc.open)
 		}
 	}

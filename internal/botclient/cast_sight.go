@@ -24,7 +24,7 @@ type unseenState struct {
 // castRange > 0 skill), so the next cast at it is asked from elsewhere
 // (sightWalk). A cast at the bot itself is never refused for sight.
 func (b *Brain) sightRefused(now time.Time) {
-	o := b.world.object(b.castObject)
+	o := b.world.Object(b.castObject)
 	if o == nil || b.castObject == b.world.Self.ObjectID {
 		return
 	}
@@ -48,7 +48,7 @@ func (b *Brain) sightWalk(id, skill int32, now time.Time) (Action, bool) {
 		return Action{}, false
 	}
 	w := b.walker()
-	o := b.world.object(id)
+	o := b.world.Object(id)
 	if w.nav == nil || o == nil || b.immobile(now) {
 		*u = unseenState{}
 		return Action{}, false

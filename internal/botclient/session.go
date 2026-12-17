@@ -270,7 +270,7 @@ func NewBot(cfg SessionConfig, account, password string, bot BotConfig, rng *ran
 	}
 	b.net = netDialer{cfg: &b.cfg}
 	b.link.mail = make(chan Mail, mailboxSize)
-	b.link.board.store(Status{State: StateNew, Character: ch.Name, Preset: bot.Preset, Ledger: b.valuables.ledger(), Project: b.projects.status()})
+	b.link.board.Store(Status{State: StateNew, Character: ch.Name, Preset: bot.Preset, Ledger: b.valuables.ledger(), Project: b.projects.status()})
 	return b, nil
 }
 

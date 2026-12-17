@@ -162,11 +162,11 @@ func TestRefMob(t *testing.T) {
 		want  float64
 	}{{20, 20}, {25, 20}, {29, 20}, {31, 30}, {5, 10}, {9, 10}, {10, 10}}
 	for _, tt := range tests {
-		if got, ok := m.refMob(tt.level); !ok || got.MaxHP != tt.want {
+		if got, ok := m.RefMob(tt.level); !ok || got.MaxHP != tt.want {
 			t.Errorf("refMob(%d) = %v, %v; want the level %v monster", tt.level, got.MaxHP, ok, tt.want)
 		}
 	}
-	if _, ok := (&TravelMap{}).refMob(20); ok {
+	if _, ok := (&TravelMap{}).RefMob(20); ok {
 		t.Error("refMob on an empty index ok")
 	}
 }

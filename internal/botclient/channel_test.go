@@ -41,7 +41,7 @@ func TestPvPArenaChannelMate(t *testing.T) {
 	arena := func(b *Brain) int { return b.arenaAt(Point{Y: 300}).Arena }
 
 	b := pvpBrain(t, true, nil)
-	if k := b.fightKind(pcID, b.world.object(pcID), now); k != FightArena {
+	if k := b.fightKind(pcID, b.world.Object(pcID), now); k != FightArena {
 		t.Fatalf("before the channel: kind %v, want arena", k)
 	}
 
@@ -54,7 +54,7 @@ func TestPvPArenaChannelMate(t *testing.T) {
 			t.Errorf("player %#x is no channel mate", id)
 		}
 	}
-	if k := b.fightKind(pcID, b.world.object(pcID), now); k == FightArena {
+	if k := b.fightKind(pcID, b.world.Object(pcID), now); k == FightArena {
 		t.Error("a channel mate in the arena: kind arena")
 	}
 	if b.mayFight(pcID, now) || b.arenaTarget(pcID, arena(b), now) {
@@ -63,7 +63,7 @@ func TestPvPArenaChannelMate(t *testing.T) {
 	if !b.friend(pcID) {
 		t.Error("a channel mate is no friend")
 	}
-	if k := b.fightKind(bystander, b.world.object(bystander), now); k != FightArena {
+	if k := b.fightKind(bystander, b.world.Object(bystander), now); k != FightArena {
 		t.Errorf("a player out of the channel: kind %v, want arena", k)
 	}
 	if !b.arenaTarget(bystander, arena(b), now) {
@@ -71,7 +71,7 @@ func TestPvPArenaChannelMate(t *testing.T) {
 	}
 
 	b.world.Apply(ExCloseMPCC{}, now)
-	if b.channelMate(pcID) || b.fightKind(pcID, b.world.object(pcID), now) != FightArena {
+	if b.channelMate(pcID) || b.fightKind(pcID, b.world.Object(pcID), now) != FightArena {
 		t.Error("after ExCloseMPCC the former channel mate is still spared")
 	}
 }

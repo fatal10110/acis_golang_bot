@@ -314,7 +314,7 @@ func TestServitorBuffs(t *testing.T) {
 		t.Helper()
 		sendNow(t, b, Action{kind: ActCast, payload: encodeCast(skill), object: kaiServitor, skill: skill}, at(d))
 		b.castAt = time.Time{}
-		b.world.holdSkill(skill, time.Time{})
+		b.world.HoldSkill(skill, time.Time{})
 		if started {
 			if err := b.handle([]Event{MagicSkillUse{CasterID: selfID, TargetID: kaiServitor, SkillID: skill, Level: 1, HitTime: 4 * time.Second}}, at(d)); err != nil {
 				t.Fatal(err)
@@ -374,7 +374,7 @@ func TestServitorBuffCanceled(t *testing.T) {
 			b.world.Apply(kaiInfo(1000), t0)
 			sendNow(t, b, Action{kind: ActCast, payload: pdef, object: kaiServitor, skill: skillServitorPDef}, at(time.Second))
 			b.castAt = time.Time{}
-			b.world.holdSkill(skillServitorPDef, time.Time{})
+			b.world.HoldSkill(skillServitorPDef, time.Time{})
 			events := []Event{
 				MagicSkillUse{CasterID: selfID, TargetID: kaiServitor, SkillID: skillServitorPDef, Level: 1, HitTime: 4 * time.Second},
 			}
@@ -579,11 +579,11 @@ func TestNoSummonRowsUnchanged(t *testing.T) {
 func TestPersonaServitorOverride(t *testing.T) {
 	bd := Build{Kit: summonerTestKit}
 	var p Persona
-	if got := p.override(bd, classHumanMystic).Kit; got.ServitorHeal != skillServitorHeal || len(got.Summons) != 3 || len(got.ServitorBuffs) != 2 {
+	if got := p.Override(bd, classHumanMystic).Kit; got.ServitorHeal != skillServitorHeal || len(got.Summons) != 3 || len(got.ServitorBuffs) != 2 {
 		t.Fatalf("unset override changed the kit: %+v", got)
 	}
 	p.Summons, p.ServitorHeal, p.ServitorBuffs = []int32{skillSummonKat}, 1, []int32{skillServitorHaste}
-	got := p.override(bd, classHumanMystic).Kit
+	got := p.Override(bd, classHumanMystic).Kit
 	if got.ServitorHeal != 1 || len(got.Summons) != 1 || got.Summons[0] != skillSummonKat || len(got.ServitorBuffs) != 1 || got.ServitorBuffs[0] != skillServitorHaste {
 		t.Fatalf("override = %+v, want the persona's", got)
 	}

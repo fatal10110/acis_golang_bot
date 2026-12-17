@@ -366,7 +366,7 @@ func TestValuablesWhisperHaggle(t *testing.T) {
 		var labels []string
 		for _, k := range b.whisperKeys(false) {
 			e := b.cfg.valuables.entries[k]
-			labels = append(labels, b.cfg.Travel.itemLabel(k, e.carried, e.ask))
+			labels = append(labels, b.cfg.Travel.ItemLabel(k, e.carried, e.ask))
 		}
 		if len(labels) != 7 {
 			t.Fatalf("labels %q, want seven", labels)

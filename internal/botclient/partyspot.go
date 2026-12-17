@@ -100,7 +100,7 @@ func (b *Brain) reweighSpot() {
 	if n == old {
 		return
 	}
-	b.cfg.Spots.reweigh(v.idx, v.beside, old, n)
+	b.cfg.Spots.Reweigh(v.idx, v.beside, old, n)
 	v.weight = n
 }
 
@@ -194,7 +194,7 @@ func (b *Brain) fitBand() (lo, hi int, band bool) {
 	for i := range r.spots {
 		// A Seven Signs dungeon spot opens to no band: only to a member
 		// (spotOpen).
-		if r.spots[i].Event == "" && p.fitsBand(&r.spots[i], lo, hi) {
+		if r.spots[i].Event == "" && p.FitsBand(&r.spots[i], lo, hi) {
 			return lo, hi, true
 		}
 	}
@@ -212,7 +212,7 @@ func (b *Brain) misfit() bool {
 		return false
 	}
 	lo, hi, band := b.fitBand()
-	return band && !b.persona.Spots.fitsBand(&b.cfg.Spots.spots[v.idx], lo, hi)
+	return band && !b.persona.Spots.FitsBand(&b.cfg.Spots.spots[v.idx], lo, hi)
 }
 
 // farmsBand reports whether the bot holds or farms beside a spot that fits
@@ -224,7 +224,7 @@ func (b *Brain) farmsBand() bool {
 		return false
 	}
 	lo, hi, _ := b.fitBand()
-	return b.persona.Spots.fitsBand(&b.cfg.Spots.spots[v.idx], lo, hi)
+	return b.persona.Spots.FitsBand(&b.cfg.Spots.spots[v.idx], lo, hi)
 }
 
 // leadsBotMembers reports whether the bot leads its bot party with a bot
@@ -254,7 +254,7 @@ func (b *Brain) gathering(now time.Time) bool {
 // (memberBehind), at most GatherWait from since, when it fell behind: at its
 // spot (gathering) and at the gatekeeper before its teleport (ruleTravel).
 func (b *Brain) gatherHold(since *time.Time, now time.Time) bool {
-	return b.holdSince(b.memberBehind(now, b.persona.Lead.withDefaults()), since, now)
+	return b.holdSince(b.memberBehind(now, b.persona.Lead.WithDefaults()), since, now)
 }
 
 // holdSince reports whether a gather hold runs at now: a member is behind,
@@ -268,7 +268,7 @@ func (b *Brain) holdSince(behind bool, since *time.Time, now time.Time) bool {
 	if since.IsZero() {
 		*since = now
 	}
-	return now.Sub(*since) < b.persona.Lead.withDefaults().GatherWait
+	return now.Sub(*since) < b.persona.Lead.WithDefaults().GatherWait
 }
 
 // memberBehind reports whether a living bot member of the party the bot
@@ -310,7 +310,7 @@ func (b *Brain) botsBehind(slot Command, from Point, now time.Time, pol LeadPoli
 	return false
 }
 
-// fitsBand reports whether s fits bots of levels lo to hi: Below and
+// FitsBand reports whether s fits bots of levels lo to hi: Below and
 // AggroAbove (Newbie) against lo, so it is safe for the lowest, and Above
 // against hi, which keeps the top member close to the monsters' level, short
 // of the server's kill exp falloff (KillFalloff.Gap at its stock 5). A band wider than Below
@@ -318,13 +318,13 @@ func (b *Brain) botsBehind(slot Command, from Point, now time.Time, pol LeadPoli
 // for lo, and its leader prices the falloff instead, ranking them by the exp
 // an hour they pay the party (partyExpRates, #1007), rather than finding
 // none. fits is a band of one.
-func (p *SpotPolicy) fitsBand(s *datapack.Spot, lo, hi int) bool {
-	return s.MaxLevel <= lo+p.Below && s.AggroLevel <= lo+p.aggroAbove(lo) && (s.MaxLevel >= hi-p.Above || p.wideBand(lo, hi))
+func (p *SpotPolicy) FitsBand(s *datapack.Spot, lo, hi int) bool {
+	return s.MaxLevel <= lo+p.Below && s.AggroLevel <= lo+p.AggroAboveOf(lo) && (s.MaxLevel >= hi-p.Above || p.WideBand(lo, hi))
 }
 
-// wideBand reports whether no spot fits bots of levels lo to hi by both
+// WideBand reports whether no spot fits bots of levels lo to hi by both
 // bounds of fitsBand: its lowest is more than Below plus Above under its top.
-func (p *SpotPolicy) wideBand(lo, hi int) bool { return hi-lo > p.Below+p.Above }
+func (p *SpotPolicy) WideBand(lo, hi int) bool { return hi-lo > p.Below+p.Above }
 
 // leadsWide reports whether the bot leads bot members whose band is wide
 // (SpotPolicy.wideBand) while a spot of the map fits it (fitBand): its spots
@@ -332,7 +332,7 @@ func (p *SpotPolicy) wideBand(lo, hi int) bool { return hi-lo > p.Below+p.Above 
 // them (outleveled).
 func (b *Brain) leadsWide() bool {
 	lo, hi, band := b.fitBand()
-	return band && b.persona.Spots.wideBand(lo, hi)
+	return band && b.persona.Spots.WideBand(lo, hi)
 }
 
 // partyTop is the party level the server's falloff prices a kill at: its
@@ -383,9 +383,9 @@ func (b *Brain) partyExpRates(cands []spotCand, now time.Time) map[int]float64 {
 	return out
 }
 
-// aggroAbove is how far above level an aggressive monster may be for a bot
+// AggroAboveOf is how far above level an aggressive monster may be for a bot
 // of level: AggroAbove, or Below up to Newbie.
-func (p *SpotPolicy) aggroAbove(level int) int {
+func (p *SpotPolicy) AggroAboveOf(level int) int {
 	if level <= p.Newbie {
 		return max(p.AggroAbove, p.Below)
 	}

@@ -50,7 +50,7 @@ func runBowFights(t *testing.T, class int32, skills []int32, fights []bowFight) 
 				b.opened = npcID
 			}
 			for _, id := range tt.hold {
-				b.world.holdSkill(id, now.Add(time.Minute))
+				b.world.HoldSkill(id, now.Add(time.Minute))
 			}
 			object := tt.object
 			if object == 0 && tt.skill != 0 {

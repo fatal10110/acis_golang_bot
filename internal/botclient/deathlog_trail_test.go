@@ -61,14 +61,14 @@ func TestDeathLogNPCLevel(t *testing.T) {
 			}
 			now := at(deathLogDie)
 			if tt.held {
-				i, ok := b.cfg.Spots.claim([]int{0})
+				i, ok := b.cfg.Spots.Claim([]int{0})
 				if !ok {
 					t.Fatal("spot not claimed")
 				}
 				b.spot.idx, b.spot.held = i, true
 			}
 			if tt.hit != 0 {
-				b.world.hitBy(tt.hit, 10, now.Add(-time.Second))
+				b.world.HitBy(tt.hit, 10, now.Add(-time.Second))
 			}
 			b.engaged = tt.engaged
 			got := dieRecord(t, b, &buf, now)
@@ -176,7 +176,7 @@ func TestDeathLogTrail(t *testing.T) {
 				}
 			}
 			if tt.hit != 0 {
-				b.world.hitBy(tt.hit, 10, at(tt.hitAt))
+				b.world.HitBy(tt.hit, 10, at(tt.hitAt))
 			}
 			for _, r := range tt.rules {
 				b.trail.ruled(deathLogRule, at(r.at))
@@ -317,7 +317,7 @@ func TestIndexNPCLevels(t *testing.T) {
 		npc  int32
 		want int
 	}{{m, 20101, 7}, {m, 20102, 0}, {m, 20199, 0}, {none, 20101, 0}} {
-		if got := tt.m.levelOf(tt.npc); got != tt.want {
+		if got := tt.m.LevelOf(tt.npc); got != tt.want {
 			t.Errorf("levelOf(%d) = %d, want %d", tt.npc, got, tt.want)
 		}
 	}

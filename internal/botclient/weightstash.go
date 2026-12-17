@@ -76,7 +76,7 @@ func (b *Brain) stashHeld(now time.Time) bool {
 // (stashHeld) and the travel map has warehouse keepers. With none it
 // records the stash as WarehouseUnreachable for Status, which holds it.
 func (b *Brain) stashOpen(now time.Time) bool {
-	if !b.persona.has(FeatureWarehouse) || b.stashHeld(now) {
+	if !b.persona.Has(FeatureWarehouse) || b.stashHeld(now) {
 		return false
 	}
 	if len(b.cfg.Travel.keepers) == 0 {

@@ -19,8 +19,8 @@ const (
 	demandGap = time.Minute
 )
 
-// listing is owner's listing of kind on board copy v, false for none.
-func (v *MarketView) listing(owner int32, kind storeKind) (MarketListing, bool) {
+// Listing is owner's Listing of kind on board copy v, false for none.
+func (v *MarketView) Listing(owner int32, kind storeKind) (MarketListing, bool) {
 	for _, l := range v.listings {
 		if l.owner == owner && l.kind == kind {
 			return l, true
@@ -70,13 +70,13 @@ func (b *Brain) townListings(now time.Time, kind storeKind) []MarketListing {
 	if r == nil {
 		return nil
 	}
-	town, ok := r.town(b.world.Self.Position(now))
+	town, ok := r.Town(b.world.Self.Position(now))
 	if !ok {
 		return nil
 	}
 	var out []MarketListing
 	for _, l := range b.readBoard(now).listings {
-		if l.kind == kind && l.town == town && l.owner != b.world.Self.ObjectID && b.world.object(l.owner) == nil {
+		if l.kind == kind && l.town == town && l.owner != b.world.Self.ObjectID && b.world.Object(l.owner) == nil {
 			out = append(out, l)
 		}
 	}
@@ -100,7 +100,7 @@ func (b *Brain) walkListed(now time.Time) (Action, bool) {
 	case m.workshop:
 		kind = storeManufacture
 	}
-	if l, ok := b.readBoard(now).listing(m.v.obj, kind); !ok || l.at != m.v.at {
+	if l, ok := b.readBoard(now).Listing(m.v.obj, kind); !ok || l.at != m.v.at {
 		m.v.why = reasonLost
 		return Action{}, false
 	}
@@ -330,25 +330,25 @@ func (b *Brain) publishDemand(now time.Time) {
 	}
 	d.next = now.Add(demandGap)
 	if p := b.projectPieces(); !slices.Equal(p, d.projects) {
-		r.setProjects(self, p)
+		r.SetProjects(self, p)
 		d.projects = p
 	}
 	if b.workshops() {
 		return
 	}
 	if g := b.gradePieces(); !slices.Equal(g, d.grade) {
-		r.setNextGrade(self, g)
+		r.SetNextGrade(self, g)
 		d.grade = g
 	}
 	if s := b.sourcePieces(); !slices.Equal(s, d.sources) {
-		r.setSources(self, s)
+		r.SetSources(self, s)
 		d.sources = s
 	}
 	pieces := b.demandPieces()
 	if slices.Equal(pieces, d.sent) {
 		return
 	}
-	r.setDemand(self, pieces)
+	r.SetDemand(self, pieces)
 	d.sent = pieces
 }
 
@@ -377,7 +377,7 @@ func (b *Brain) gradePieces() []GradePiece {
 	}
 	left := max(int64(b.carried(adenaID))-b.floor(tierGear), 0)
 	var out []GradePiece
-	for _, id := range r.index.gradeGoal(next, cls.Armor, cls.Shield, weapon) {
+	for _, id := range r.index.GradeGoal(next, cls.Armor, cls.Shield, weapon) {
 		most := int64(m.prices[id])
 		out = append(out, GradePiece{item: id, most: most, pays: min(most, left)})
 	}

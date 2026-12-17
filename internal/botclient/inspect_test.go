@@ -50,7 +50,7 @@ func TestBrainInspect(t *testing.T) {
 				if err := b.wake(t0); err != nil {
 					t.Fatal(err)
 				}
-				if at, ok := b.inspect.due(); !ok || !at.Equal(deadline) {
+				if at, ok := b.inspect.Due(); !ok || !at.Equal(deadline) {
 					t.Fatalf("due %v %v, want the deadline once asked", at, ok)
 				}
 				if _, ok := answered(ms[0]); ok {
@@ -246,7 +246,7 @@ func TestBrainInspect(t *testing.T) {
 			if sent != tc.wantSent {
 				t.Errorf("sent %d RequestItemList, want %d", sent, tc.wantSent)
 			}
-			if _, ok := b.inspect.due(); ok {
+			if _, ok := b.inspect.Due(); ok {
 				t.Error("an inspect still waits")
 			}
 			for i, m := range ms {
@@ -284,7 +284,7 @@ func heldUntilDeadline(t *testing.T, b *Brain, deadline time.Time) {
 		t.Fatal(err)
 	}
 	retry := t0.Add(time.Second / FrameRate)
-	if at, ok := b.inspect.due(); !ok || !at.Equal(retry) {
+	if at, ok := b.inspect.Due(); !ok || !at.Equal(retry) {
 		t.Fatalf("due %v %v, want the retry %v", at, ok, retry)
 	}
 	if err := b.wake(retry); err != nil {
@@ -327,7 +327,7 @@ func TestBotInspect(t *testing.T) {
 // TestRequestItemListGate checks that RequestItemList passes no gate of its
 // own: the frame bucket bounds it.
 func TestRequestItemListGate(t *testing.T) {
-	if g := (Action{kind: ActItemList}).gate(); g != gateNone {
+	if g := (Action{kind: ActItemList}).Gate(); g != gateNone {
 		t.Fatalf("RequestItemList gate %v, want none: the frame bucket bounds it", g)
 	}
 }

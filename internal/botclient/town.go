@@ -103,7 +103,7 @@ func (b *Brain) rotates() bool {
 // hops reports whether the persona hops between towns: it has the feature and
 // its policy sets a spell between hops (TownPolicy.HopMax).
 func (b *Brain) hops() bool {
-	return b.persona.has(FeatureTownHops) && b.persona.Town.HopMax > 0
+	return b.persona.Has(FeatureTownHops) && b.persona.Town.HopMax > 0
 }
 
 // rotate advances the rotation at now and reports whether the bot is in its
@@ -173,7 +173,7 @@ func (b *Brain) hopSpell() time.Duration {
 // its town spells (townRota), a workshop never.
 func (b *Brain) planHop(now time.Time) bool {
 	m, tr, p := b.cfg.Travel, &b.trip, &b.persona.Town
-	if m == nil || !b.hops() || !b.persona.has(FeatureGatekeeperTrip) || b.rotates() && b.rota.farm || b.workshops() {
+	if m == nil || !b.hops() || !b.persona.Has(FeatureGatekeeperTrip) || b.rotates() && b.rota.farm || b.workshops() {
 		// A rotating bot hops in its town spells only; a workshop never: a
 		// teleport closes an open private store (privatestore.go
 		// closeStoreOnTeleport).
@@ -201,7 +201,7 @@ func (b *Brain) planHop(now time.Time) bool {
 		if d > reach || d >= bestDist || tr.shunned.held(gi, now) {
 			continue
 		}
-		dests := slices.DeleteFunc(m.hopDests(g, budget), func(d Destination) bool { return !b.hopFarms(d.at) })
+		dests := slices.DeleteFunc(m.HopDests(g, budget), func(d Destination) bool { return !b.hopFarms(d.at) })
 		if len(dests) > 0 {
 			best, bestDist, bestDests = gi, d, dests
 		}
@@ -216,10 +216,10 @@ func (b *Brain) planHop(now time.Time) bool {
 	return true
 }
 
-// hopDests are the destinations of gatekeeper g priced within budget that
+// HopDests are the destinations of gatekeeper g priced within budget that
 // lie in another town: near a gatekeeper of the map (the towns of Towns)
 // and away from g's own.
-func (m *TravelMap) hopDests(g *Gatekeeper, budget int32) []Destination {
+func (m *TravelMap) HopDests(g *Gatekeeper, budget int32) []Destination {
 	var out []Destination
 	for _, d := range g.dests {
 		if d.price > budget || Dist2D(d.at, g.at) <= StoreTownRadius {

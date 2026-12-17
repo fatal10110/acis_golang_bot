@@ -194,7 +194,7 @@ func (b *Brain) askAuthority(t Tell, now time.Time) {
 		}
 		return
 	}
-	if v, done := b.cfg.Authority.ask(t, now, b.verdicts); done {
+	if v, done := b.cfg.Authority.Ask(t, now, b.verdicts); done {
 		b.obey(v, now)
 	}
 }
@@ -212,7 +212,7 @@ func (b *Brain) obey(v Verdict, now time.Time) {
 	o := &b.orders
 	switch v.cmd.kind {
 	case cmdFollow, cmdAssist, cmdInviteMe:
-		if !b.persona.has(FeatureParty) {
+		if !b.persona.Has(FeatureParty) {
 			o.reply = tellAction(v.name, ErrNoPartyFeature.Error())
 			b.wakeBy(now.Add(b.reactDelay()))
 			return
@@ -284,14 +284,14 @@ func (b *Brain) goToSpot(name string, now time.Time) error {
 	if r == nil {
 		return ErrNoSpots
 	}
-	i, ok := r.index(name)
+	i, ok := r.Index(name)
 	switch {
 	case !ok:
 		return ErrUnknownSpot
 	case b.spot.held && b.spot.idx == i:
 		return nil
 	}
-	if _, ok := r.claim([]int{i}); !ok {
+	if _, ok := r.Claim([]int{i}); !ok {
 		return ErrSpotFull
 	}
 	b.leaveSpot()
@@ -317,14 +317,14 @@ func (b *Brain) ruleCommand(now time.Time) (Action, bool) {
 			// RequestWithdrawParty has no server gate but the frame bucket
 			// (server network/partymatch.go, withdrawParty).
 			a := LeavePartyAction()
-			if !b.pace.allow(a.gate(), now) {
+			if !b.pace.Allow(a.Gate(), now) {
 				return Action{}, false
 			}
 			return a, true
 		}
 	}
 	r := b.orders.reply
-	if r.kind == ActHold || !b.pace.allow(r.gate(), now) {
+	if r.kind == ActHold || !b.pace.Allow(r.Gate(), now) {
 		return Action{}, false
 	}
 	return r, true

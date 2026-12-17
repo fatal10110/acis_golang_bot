@@ -32,13 +32,13 @@ func NewChallengeHolds() *ChallengeHolds {
 	return &ChallengeHolds{asked: make(map[string]challengeMark), held: make(map[string]time.Time)}
 }
 
-// claim reports whether bot may challenge name on its own at now, and if
+// Claim reports whether bot may challenge name on its own at now, and if
 // so records that challenge in one step, so two bots deciding at once
 // cannot both pass: false while a decline hold on name runs or another
 // bot challenged name within challengeSameEvery. bot's own mark renews
 // (its per-bot clock holds its own repeats; one it decided but never sent
 // must not lock it out). A nil table allows every challenge.
-func (h *ChallengeHolds) claim(name string, bot int32, now time.Time) bool {
+func (h *ChallengeHolds) Claim(name string, bot int32, now time.Time) bool {
 	if h == nil {
 		return true
 	}
@@ -55,9 +55,9 @@ func (h *ChallengeHolds) claim(name string, bot int32, now time.Time) bool {
 	return true
 }
 
-// sent records bot's challenge of name sent at now, own or whispered: it
+// Sent records bot's challenge of name Sent at now, own or whispered: it
 // holds the other bots' own challenges of name challengeSameEvery.
-func (h *ChallengeHolds) sent(name string, bot int32, now time.Time) {
+func (h *ChallengeHolds) Sent(name string, bot int32, now time.Time) {
 	if h == nil {
 		return
 	}
@@ -67,9 +67,9 @@ func (h *ChallengeHolds) sent(name string, bot int32, now time.Time) {
 	h.asked[name] = challengeMark{bot: bot, at: now}
 }
 
-// hold holds every bot's own challenges of name declineHold from now: name
+// Hold holds every bot's own challenges of name declineHold from now: name
 // declined or refused a bot's challenge.
-func (h *ChallengeHolds) hold(name string, now time.Time) {
+func (h *ChallengeHolds) Hold(name string, now time.Time) {
 	if h == nil {
 		return
 	}

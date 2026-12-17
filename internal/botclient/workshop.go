@@ -206,7 +206,7 @@ type workshopKey struct {
 // workshops reports whether the brain plays the workshop: its persona has
 // the feature and town spells, and the travel map is there.
 func (b *Brain) workshops() bool {
-	return b.persona.has(FeatureWorkshop) && b.persona.Workshop.TownMax > 0 && b.cfg.Travel != nil
+	return b.persona.Has(FeatureWorkshop) && b.persona.Workshop.TownMax > 0 && b.cfg.Travel != nil
 }
 
 // workshopRotate advances the workshop's rotation at now and reports
@@ -346,7 +346,7 @@ func (b *Brain) publishRoster(now time.Time) {
 	town, ok := b.boardTown(now)
 	if !ok {
 		if t := b.nearestTown(b.world.Self.Position(now)); t != nil {
-			town, ok = r.town(*t)
+			town, ok = r.Town(*t)
 		}
 	}
 	ok = ok && e.createItem > 0
@@ -355,14 +355,14 @@ func (b *Brain) publishRoster(now time.Time) {
 	if ok {
 		e.town, e.skip = town, b.rosterSkips()
 	}
-	if ok == c.rostered && (!ok || c.roster.sameHead(&e) && c.roster.bookIs(book.Dwarven, book.Common)) {
+	if ok == c.rostered && (!ok || c.roster.SameHead(&e) && c.roster.BookIs(book.Dwarven, book.Common)) {
 		return
 	}
 	if ok {
 		e.book = slices.Concat(book.Dwarven, book.Common)
-		r.setRoster(self, &e)
+		r.SetRoster(self, &e)
 	} else {
-		r.setRoster(self, nil)
+		r.SetRoster(self, nil)
 	}
 	c.roster, c.rostered = e, ok
 }
@@ -375,7 +375,7 @@ func (b *Brain) publishStock(now time.Time, rostered bool) {
 	r, c, self := b.cfg.Market, &b.ws, b.world.Self.ObjectID
 	if !rostered {
 		if c.stock != nil {
-			r.setStock(self, nil)
+			r.SetStock(self, nil)
 		}
 		c.stock, c.stockNext = nil, time.Time{}
 		return
@@ -385,7 +385,7 @@ func (b *Brain) publishStock(now time.Time, rostered bool) {
 	}
 	c.stockNext = now.Add(demandGap)
 	if st := b.stockCounts(); !slices.Equal(st, c.stock) {
-		r.setStock(self, st)
+		r.SetStock(self, st)
 		c.stock = st
 	}
 }
@@ -569,10 +569,10 @@ func (b *Brain) workshopWalkBack(now time.Time) (Action, bool) {
 		return Action{}, false
 	}
 	if c.backBy.IsZero() {
-		if _, in := r.town(b.world.Self.Position(now)); in {
+		if _, in := r.Town(b.world.Self.Position(now)); in {
 			return Action{}, false
 		}
-		if _, ok := r.town(c.anchor); !ok {
+		if _, ok := r.Town(c.anchor); !ok {
 			return Action{}, false
 		}
 		c.backBy = now.Add(workshopStepTimeout)
@@ -892,7 +892,7 @@ func (b *Brain) crystalWorth(it Item) bool {
 	if !b.workshops() {
 		return false
 	}
-	if _, ok := b.cfg.Travel.worthCrystallizing(it.TemplateID, b.world.Skills[skillCrystallize].Level); !ok {
+	if _, ok := b.cfg.Travel.WorthCrystallizing(it.TemplateID, b.world.Skills[skillCrystallize].Level); !ok {
 		return false
 	}
 	return !slices.ContainsFunc(b.board.demand, func(d MarketDemand) bool { return d.item == it.TemplateID })

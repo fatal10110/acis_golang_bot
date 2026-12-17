@@ -179,7 +179,7 @@ func TestBrainCommandLogout(t *testing.T) {
 func TestRuleCommandChatGate(t *testing.T) {
 	b, _ := newCommandBrain(t, Persona{CriticalHP: 20, FleeDistance: 600})
 	b.start(t0)
-	b.pace.sent(GateChat, t0)
+	b.pace.Sent(GateChat, t0)
 	s := &b.world.Self
 	s.InCombat, s.HP, s.MaxHP = true, 10, 100
 	b.orders.reply = tellAction("GM", inviteMeText)
@@ -257,11 +257,11 @@ func TestBrainCommandGo(t *testing.T) {
 	if name, _ := b.decide(at(time.Second)); name != "follow" {
 		t.Fatalf("decide = %q, want follow before the command", name)
 	}
-	if i, ok := b.cfg.Spots.claim([]int{1}); !ok || i != 1 {
+	if i, ok := b.cfg.Spots.Claim([]int{1}); !ok || i != 1 {
 		t.Fatal("cannot fill the bears")
 	}
-	b.cfg.Spots.claim([]int{1})
-	b.cfg.Spots.claim([]int{1})
+	b.cfg.Spots.Claim([]int{1})
+	b.cfg.Spots.Claim([]int{1})
 	tests := []struct {
 		spot      string
 		wantReply string
@@ -362,7 +362,7 @@ func TestBrainRunVerdict(t *testing.T) {
 }
 
 func TestTellGate(t *testing.T) {
-	if g := tellAction("GM", "hi").gate(); g != GateChat {
+	if g := tellAction("GM", "hi").Gate(); g != GateChat {
 		t.Fatalf("tell gate %d, want gateChat", g)
 	}
 }

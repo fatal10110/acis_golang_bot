@@ -69,7 +69,7 @@ func TestSpotRegistryClaim(t *testing.T) {
 		if s.release >= 0 {
 			r.release(s.release)
 		}
-		got, ok := r.claim(s.claim)
+		got, ok := r.Claim(s.claim)
 		if ok != s.wantOK || (ok && got != s.want) {
 			t.Fatalf("%s: claim = %d, %v, want %d, %v", s.name, got, ok, s.want, s.wantOK)
 		}
@@ -93,7 +93,7 @@ func TestSpotRegistryConcurrent(t *testing.T) {
 	won := 0
 	for range 20 {
 		wg.Go(func() {
-			if _, ok := r.claim([]int{0}); ok {
+			if _, ok := r.Claim([]int{0}); ok {
 				mu.Lock()
 				won++
 				mu.Unlock()
@@ -128,7 +128,7 @@ func TestSpotPolicyFits(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			if got := p.fits(&tt.spot, tt.level); got != tt.want {
+			if got := p.Fits(&tt.spot, tt.level); got != tt.want {
 				t.Fatalf("fits = %v, want %v", got, tt.want)
 			}
 		})
@@ -163,7 +163,7 @@ func TestRuleSpot(t *testing.T) {
 		{name: "combat goes first", setup: func(b *Brain) { b.world.Self.InCombat = true }, wantRule: "attacked", wantSpot: -1},
 		{
 			name:     "nearest full: the next one",
-			setup:    func(b *Brain) { b.cfg.Spots.claim([]int{3}); b.cfg.Spots.claim([]int{3}); b.cfg.Spots.claim([]int{3}) },
+			setup:    func(b *Brain) { b.cfg.Spots.Claim([]int{3}); b.cfg.Spots.Claim([]int{3}); b.cfg.Spots.Claim([]int{3}) },
 			wantRule: "spot", wantKind: ActMove, wantMove: Point{Y: 5000}, wantSpot: 2,
 		},
 		{
@@ -214,8 +214,8 @@ func TestRuleSpot(t *testing.T) {
 				// Spot 3 takes 3 bots; the 2 others holding it stand there
 				// with 3 strangers: 5 in sight, 3 that count. The bot
 				// avoids the empty spot 2, which it would take first.
-				b.cfg.Spots.claim([]int{3})
-				b.cfg.Spots.claim([]int{3})
+				b.cfg.Spots.Claim([]int{3})
+				b.cfg.Spots.Claim([]int{3})
 				b.spot.avoid = map[int]time.Time{2: at(time.Minute)}
 				b.world.Self.move = StopAt(Point{X: 3900})
 				for i := range int32(5) {
@@ -250,7 +250,7 @@ func TestRuleSpot(t *testing.T) {
 		{
 			name: "beyond the leash: back",
 			setup: func(b *Brain) {
-				b.cfg.Spots.claim([]int{3})
+				b.cfg.Spots.Claim([]int{3})
 				b.spot.idx, b.spot.held, b.spot.arrived, b.spot.at = 3, true, true, Point{X: 4000}
 				b.world.Self.move = StopAt(Point{X: 2000})
 			},
@@ -259,7 +259,7 @@ func TestRuleSpot(t *testing.T) {
 		{
 			name: "within the leash after a fight",
 			setup: func(b *Brain) {
-				b.cfg.Spots.claim([]int{3})
+				b.cfg.Spots.Claim([]int{3})
 				b.spot.idx, b.spot.held, b.spot.arrived, b.spot.at = 3, true, true, Point{X: 4000}
 				b.world.Self.move = StopAt(Point{X: 3000})
 			},

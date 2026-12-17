@@ -89,8 +89,8 @@ func (p *Pacer) refill(now time.Time) {
 	}
 }
 
-// allow reports whether a frame passing g may go out at now.
-func (p *Pacer) allow(g gate, now time.Time) bool {
+// Allow reports whether a frame passing g may go out at now.
+func (p *Pacer) Allow(g gate, now time.Time) bool {
 	p.refill(now)
 	if p.tokens < 1 {
 		return false
@@ -99,8 +99,8 @@ func (p *Pacer) allow(g gate, now time.Time) bool {
 	return gateGaps[g] == 0 || last.IsZero() || now.Sub(last) >= gateGaps[g]
 }
 
-// sent records a frame passing g that went out at now.
-func (p *Pacer) sent(g gate, now time.Time) {
+// Sent records a frame passing g that went out at now.
+func (p *Pacer) Sent(g gate, now time.Time) {
 	p.refill(now)
 	p.tokens--
 	p.gateSent[g] = now

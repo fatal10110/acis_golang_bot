@@ -151,7 +151,7 @@ func bypassTo(obj int32, cmd string) Action {
 func (b *Brain) approach(v *npcVisit, now time.Time) (Action, bool) {
 	s := &b.world.Self
 	if v.obj != 0 {
-		if o := b.world.object(v.obj); o == nil || o.Dead {
+		if o := b.world.Object(v.obj); o == nil || o.Dead {
 			// Out of sight (a teleport clears the world): look again.
 			v.obj, v.opened, v.waitUntil = 0, false, time.Time{}
 			v.stand, v.standFor, v.noLine, v.failedAt = Point{}, Point{}, false, time.Time{}
@@ -182,7 +182,7 @@ func (b *Brain) approach(v *npcVisit, now time.Time) (Action, bool) {
 	if b.world.Target != v.obj {
 		return selectAction(v.obj, from), true
 	}
-	b.walk.talking(b.world.object(v.obj).Position(now), now)
+	b.walk.talking(b.world.Object(v.obj).Position(now), now)
 	return talkAction(v.obj, from), true
 }
 
@@ -238,7 +238,7 @@ const talkReach = visitTalkRange - 2*walkSlop
 func (b *Brain) closeIn(v *npcVisit, arrive float64, now time.Time) (Action, bool) {
 	s := &b.world.Self
 	from := s.Position(now)
-	to := b.world.object(v.obj).Position(now)
+	to := b.world.Object(v.obj).Position(now)
 	w := b.walker()
 	if !w.talkFailed && float64(dist2(from, to)) <= arrive*arrive && w.lineOpen(from, to) {
 		return Action{}, false

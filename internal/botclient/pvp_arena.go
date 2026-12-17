@@ -363,7 +363,7 @@ func (b *Brain) arenaLeave(now time.Time) (Action, bool) {
 		t.stopAt = now
 		return b.disengage(now), true
 	}
-	if now.Sub(t.stopAt) < b.world.swingLength() {
+	if now.Sub(t.stopAt) < b.world.SwingLength() {
 		return Action{}, true
 	}
 	if b.arenaAt(s.Position(now)).Arena == 0 {
@@ -426,7 +426,7 @@ func (b *Brain) ruleArenaFight(now time.Time) (Action, bool) {
 // now: one the bot may fight by rule 3, of its class tier, seen inside the
 // same arena by at least arenaEdge.
 func (b *Brain) arenaTarget(id int32, arena int, now time.Time) bool {
-	o := b.world.object(id)
+	o := b.world.Object(id)
 	if o == nil || o.Kind != KindPlayer || !b.mayFight(id, now) || b.fightRule(id, o, now) != FightArena ||
 		classTier(o.ClassID) != classTier(b.world.Self.ClassID) {
 		return false

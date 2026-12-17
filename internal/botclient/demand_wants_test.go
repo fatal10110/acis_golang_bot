@@ -33,7 +33,7 @@ func TestWorkshopBoardWants(t *testing.T) {
 			}
 			b.world.Apply(ItemList{Items: []Item{adenaStack(int32(b.floor(tierWorkshop) + tt.over))}}, t0)
 			b.demandTick(t0)
-			v, _ := r.snapshot(0, t0)
+			v, _ := r.Snapshot(0, t0)
 			var got []WantPiece
 			for _, w := range v.wants {
 				if w.owner != b.world.Self.ObjectID {
@@ -54,8 +54,8 @@ func TestWorkshopBoardWants(t *testing.T) {
 			if r.boardVersion(at(demandGap)) != ver {
 				t.Fatal("unchanged wants moved the version")
 			}
-			r.leave(b.world.Self.ObjectID)
-			if v, _ := r.snapshot(0, t0); len(v.wants) != 0 {
+			r.Leave(b.world.Self.ObjectID)
+			if v, _ := r.Snapshot(0, t0); len(v.wants) != 0 {
 				t.Fatalf("wants %+v after leave, want none", v.wants)
 			}
 		})
@@ -89,9 +89,9 @@ func TestDemandSale(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			b, r := newSaleTownBrain(t, 100_000, saleListing, orenTown, Point{X: orenTown.X + 300, Y: orenTown.Y, Z: orenTown.Z})
 			for o, ps := range tt.wants {
-				r.setWants(o, ps)
+				r.SetWants(o, ps)
 			}
-			town, ok := r.town(orenTown)
+			town, ok := r.Town(orenTown)
 			if !ok {
 				t.Fatal("Oren is no board town")
 			}

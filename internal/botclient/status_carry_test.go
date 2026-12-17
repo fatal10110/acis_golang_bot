@@ -25,7 +25,7 @@ func newCarryLeader(t *testing.T, carried bool) *Brain {
 	b.world.Objects = map[int32]*Object{}
 	b.cfg.PartyClaims = NewPartyClaims()
 	if carried {
-		b.cfg.PartyClaims.carry("Abel", true, 0)
+		b.cfg.PartyClaims.Carry("Abel", true, 0)
 	}
 	return b
 }
@@ -119,7 +119,7 @@ func TestStatusErrand(t *testing.T) {
 // the carry trip (#1045): neither holds between sessions.
 func TestStatusCarryOffline(t *testing.T) {
 	bot := &Bot{cfg: SessionConfig{Clock: newFakeClock(t0)}}
-	bot.link.board.store(Status{Errand: "train", CarryTrip: true})
+	bot.link.board.Store(Status{Errand: "train", CarryTrip: true})
 	bot.publish(StateReconnecting, nil)
 	if st := bot.Status(); st.Errand != "" || st.CarryTrip {
 		t.Fatalf("offline Errand %q CarryTrip %v, want none", st.Errand, st.CarryTrip)

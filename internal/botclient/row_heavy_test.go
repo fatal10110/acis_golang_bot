@@ -80,7 +80,7 @@ func TestRowGL(t *testing.T) {
 	hold := func(skills ...int32) func(b *Brain) {
 		return func(b *Brain) {
 			for _, id := range skills {
-				b.world.holdSkill(id, now.Add(time.Minute))
+				b.world.HoldSkill(id, now.Add(time.Minute))
 			}
 		}
 	}
@@ -159,7 +159,7 @@ func TestRowWL(t *testing.T) {
 	hold := func(skills ...int32) func(b *Brain) {
 		return func(b *Brain) {
 			for _, id := range skills {
-				b.world.holdSkill(id, now.Add(time.Minute))
+				b.world.HoldSkill(id, now.Add(time.Minute))
 			}
 		}
 	}
@@ -284,7 +284,7 @@ func TestRowDS(t *testing.T) {
 			b := rowBrain(t, classDestroyer, tt.level, tt.weapon, attacks...)
 			for _, skill := range tt.order {
 				fightCast(t, b, now, skill, npcID)
-				b.world.holdSkill(skill, now.Add(time.Minute))
+				b.world.HoldSkill(skill, now.Add(time.Minute))
 			}
 			fightCast(t, b, now, 0, 0)
 		})
@@ -311,7 +311,7 @@ func TestRowDS(t *testing.T) {
 			b.cfg.Travel.skillStacks = stackTravel().skillStacks
 			b.world.Self.HP = tt.hp
 			if tt.frenzyCooling {
-				b.world.holdSkill(skillFrenzy, now.Add(time.Minute))
+				b.world.HoldSkill(skillFrenzy, now.Add(time.Minute))
 			}
 			if tt.frenzyOn {
 				effectOn(b, skillFrenzy)
@@ -329,9 +329,9 @@ func TestRowBH(t *testing.T) {
 	all := []int32{SkillSpoil, skillHammerCrush, skillStunAttack, SkillSweeper}
 	b := rowBrain(t, classBountyHunter, 40, "BLUNT", all...)
 	fightCast(t, b, now, SkillSpoil, npcID)
-	b.world.holdSkill(SkillSpoil, now.Add(time.Minute))
+	b.world.HoldSkill(SkillSpoil, now.Add(time.Minute))
 	fightCast(t, b, now, skillHammerCrush, npcID)
-	b.world.holdSkill(skillHammerCrush, now.Add(time.Minute))
+	b.world.HoldSkill(skillHammerCrush, now.Add(time.Minute))
 	fightCast(t, b, now, skillStunAttack, npcID)
 
 	for _, tt := range []struct {

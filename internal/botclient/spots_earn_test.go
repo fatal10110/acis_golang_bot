@@ -105,7 +105,7 @@ func TestEarnClaim(t *testing.T) {
 			spots: []datapack.Spot{earnSpot("toads", 2000)},
 			edit: func(b *Brain) {
 				for {
-					if _, ok := b.cfg.Spots.claimN([]int{0}, 1); !ok {
+					if _, ok := b.cfg.Spots.ClaimN([]int{0}, 1); !ok {
 						break
 					}
 				}

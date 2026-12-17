@@ -45,7 +45,7 @@ func TestStatusSightedOffline(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	bot.link.board.store(Status{State: StateOnline, Sighted: []SightedPlayer{{100, "Ann"}}})
+	bot.link.board.Store(Status{State: StateOnline, Sighted: []SightedPlayer{{100, "Ann"}}})
 	bot.publish(StateReconnecting, nil)
 	if st := bot.Status(); st.Sighted != nil {
 		t.Fatalf("offline Sighted %+v, want nil", st.Sighted)

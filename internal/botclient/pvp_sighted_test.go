@@ -23,7 +23,7 @@ func calmRowBrain(t *testing.T, class, level int32) *Brain {
 func sightedArcher(t *testing.T, b *Brain, p Point, flag int32) {
 	t.Helper()
 	b.handleOne(t, CharInfo{ObjectID: pcID, Name: foeName, ClassID: lyrWarrior, Pos: p, RunSpeed: 124, PvPFlag: flag, CollisionRadius: 9}, t0)
-	b.world.object(pcID).move = StopAt(p)
+	b.world.Object(pcID).move = StopAt(p)
 	asArcher(b)
 }
 

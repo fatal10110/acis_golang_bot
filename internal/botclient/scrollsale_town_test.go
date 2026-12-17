@@ -25,7 +25,7 @@ func TestScrollSaleTownZone(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			r := NewStoreRegistry([]Point{{}, {X: 100000}}, nil, 5, 150)
-			r.setRoster(selfID, &RosterEntry{createItem: 3})
+			r.SetRoster(selfID, &RosterEntry{createItem: 3})
 			cust := newSaleCustomer(t, r)
 			cust.cfg.Travel.gatekeepers = []Gatekeeper{{at: Point{}}, {at: Point{X: 100000}}}
 			town := cuboidZone(-5000, 5000, -5000, 5000, -1000, 1000)

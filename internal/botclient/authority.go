@@ -208,11 +208,11 @@ func (a *Authority) Run(ctx context.Context) {
 	wg.Wait()
 }
 
-// ask decides t at now. It answers at once (true) for a commander, for a
+// Ask decides t at now. It answers at once (true) for a commander, for a
 // sender in the negative cache or out of tokens, and when there is no
 // database or its queue is full; otherwise it queues a database check whose
 // verdict goes to reply, dropped if reply is full.
-func (a *Authority) ask(t Tell, now time.Time, reply chan<- Verdict) (Verdict, bool) {
+func (a *Authority) Ask(t Tell, now time.Time, reply chan<- Verdict) (Verdict, bool) {
 	refuse := Verdict{Tell: t}
 	a.mu.Lock()
 	defer a.mu.Unlock()
@@ -322,9 +322,9 @@ func (a *Authority) knows(id int32, now time.Time) bool {
 	return ok && now.Sub(k.at) < knownFor
 }
 
-// knowsName reports whether the player named name is one a knows: a known
+// KnowsName reports whether the player named name is one a knows: a known
 // sender of that name, or a player of that name in sight.
-func (a *Authority) knowsName(w *World, name string, now time.Time) bool {
+func (a *Authority) KnowsName(w *World, name string, now time.Time) bool {
 	for id, o := range w.Objects {
 		if o.Kind == KindPlayer && o.Name == name && a.knows(id, now) {
 			return true
@@ -349,10 +349,10 @@ func (a *Authority) knowsName(w *World, name string, now time.Time) bool {
 func (a *Authority) Hooks(p Persona) Persona {
 	join, joinClan, exempt := p.JoinParty, p.JoinClan, p.Trade.Exempt
 	p.JoinParty = func(w *World, requester string, now time.Time) bool {
-		return a.knowsName(w, requester, now) || (join != nil && join(w, requester, now))
+		return a.KnowsName(w, requester, now) || (join != nil && join(w, requester, now))
 	}
 	p.JoinClan = func(w *World, requester, clan string, now time.Time) bool {
-		return a.knowsName(w, requester, now) || (joinClan != nil && joinClan(w, requester, clan, now))
+		return a.KnowsName(w, requester, now) || (joinClan != nil && joinClan(w, requester, clan, now))
 	}
 	p.Trade.Exempt = func(w *World, partner int32) bool {
 		return a.knows(partner, a.clock.Now()) || (exempt != nil && exempt(w, partner))

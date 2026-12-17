@@ -371,10 +371,10 @@ func TestShadowNeverCrystallized(t *testing.T) {
 		prices:   map[int32]int32{shadowSword: 1, cSword: 1, 1459: 100},
 		shadows:  map[int32]bool{shadowSword: true},
 	}
-	if _, ok := m.worthCrystallizing(shadowSword, 2); ok {
+	if _, ok := m.WorthCrystallizing(shadowSword, 2); ok {
 		t.Error("a shadow weapon worth crystallizing")
 	}
-	if _, ok := m.worthCrystallizing(cSword, 2); !ok {
+	if _, ok := m.WorthCrystallizing(cSword, 2); !ok {
 		t.Error("the permanent C sword not worth crystallizing")
 	}
 }

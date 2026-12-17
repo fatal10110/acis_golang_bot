@@ -20,33 +20,33 @@ func TestMarketReport(t *testing.T) {
 
 	claim := func(x int32, workshop bool) int {
 		t.Helper()
-		c, ok := r.claim(Point{X: x}, workshop)
+		c, ok := r.Claim(Point{X: x}, workshop)
 		if !ok {
 			t.Fatalf("no store place at %d", x)
 		}
 		return c
 	}
-	r.publish(claim(10, false), MarketListing{kind: storeSell, owner: 1, name: "A", sell: []MarketSellRow{{item: 100, count: 10, price: 7}, {item: 200, count: 1, price: 900}}}, now)
-	r.publish(claim(200, false), MarketListing{kind: storeSell, owner: 2, name: "B", sell: []MarketSellRow{{item: 100, count: 3, price: 5}}}, now)
-	r.publish(claim(400, false), MarketListing{kind: storeBuy, owner: 3, name: "C", buy: []MarketBuyRow{{item: 100, count: 20, price: 4, wanted: 15}}}, now)
-	r.publish(claim(600, true), MarketListing{kind: storeManufacture, owner: 4, name: "W", craft: []MarketCraftRow{{recipe: 5, product: 200, fee: 100}}}, now)
-	r.setDemand(10, []DemandPiece{{item: 200, most: 1000, recipe: 5, units: 1}, {item: 300, most: 50, units: 2}})
-	r.setDemand(11, []DemandPiece{{item: 200, most: 1500, recipe: 5, units: 1}})
-	r.setWants(4, []WantPiece{{item: 500, units: 2, price: 3000}})
-	r.setWants(5, []WantPiece{{item: 500, units: 1, price: 3500}, {item: 501, units: 1, price: 10}})
+	r.Publish(claim(10, false), MarketListing{kind: storeSell, owner: 1, name: "A", sell: []MarketSellRow{{item: 100, count: 10, price: 7}, {item: 200, count: 1, price: 900}}}, now)
+	r.Publish(claim(200, false), MarketListing{kind: storeSell, owner: 2, name: "B", sell: []MarketSellRow{{item: 100, count: 3, price: 5}}}, now)
+	r.Publish(claim(400, false), MarketListing{kind: storeBuy, owner: 3, name: "C", buy: []MarketBuyRow{{item: 100, count: 20, price: 4, wanted: 15}}}, now)
+	r.Publish(claim(600, true), MarketListing{kind: storeManufacture, owner: 4, name: "W", craft: []MarketCraftRow{{recipe: 5, product: 200, fee: 100}}}, now)
+	r.SetDemand(10, []DemandPiece{{item: 200, most: 1000, recipe: 5, units: 1}, {item: 300, most: 50, units: 2}})
+	r.SetDemand(11, []DemandPiece{{item: 200, most: 1500, recipe: 5, units: 1}})
+	r.SetWants(4, []WantPiece{{item: 500, units: 2, price: 3000}})
+	r.SetWants(5, []WantPiece{{item: 500, units: 1, price: 3500}, {item: 501, units: 1, price: 10}})
 	for _, c := range []struct {
 		bot, item int32
 		found     bool
 	}{{20, 500, false}, {21, 500, true}, {22, 501, false}} {
-		if !r.claimWant(c.bot, c.item, c.found, time.Minute, now) {
+		if !r.ClaimWant(c.bot, c.item, c.found, time.Minute, now) {
 			t.Fatalf("bot %d cannot claim %d", c.bot, c.item)
 		}
 	}
-	posted := r.postHandover(10, 5, 0, []int32{4}, 0, now)
-	claimed := r.postHandover(11, 6, 0, []int32{4}, 250, now)
-	done := r.postHandover(12, 7, 0, []int32{4}, 0, now)
-	if !r.claimHandover(claimed, 4, 0, now) || !r.claimHandover(done, 4, 0, now) ||
-		!r.readyHandover(done, 4, Point{}, now) || !r.doneHandover(done, 12, now) {
+	posted := r.PostHandover(10, 5, 0, []int32{4}, 0, now)
+	claimed := r.PostHandover(11, 6, 0, []int32{4}, 250, now)
+	done := r.PostHandover(12, 7, 0, []int32{4}, 0, now)
+	if !r.ClaimHandover(claimed, 4, 0, now) || !r.ClaimHandover(done, 4, 0, now) ||
+		!r.ReadyHandover(done, 4, Point{}, now) || !r.DoneHandover(done, 12, now) {
 		t.Fatal("the hand-overs do not move")
 	}
 

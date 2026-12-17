@@ -264,13 +264,13 @@ func (ix *ledgerIndex) monsters(id int32) []int32 {
 	return slices.Compact(out)
 }
 
-// gradeGoal is the next-grade selector of a customer (DH3): at grade, the
+// GradeGoal is the next-grade selector of a customer (DH3): at grade, the
 // pieces of the cheapest armor set whose chest is of kind armor (its
 // shield only for a class that wears one) and the cheapest weapon of kind
 // weapon, by reference price; at most one set and one weapon. Only the
 // pieces with a reference price whose source is a drop, a spoil or a
 // craft, by id.
-func (ix *ledgerIndex) gradeGoal(grade int32, armor string, shield bool, weapon string) []int32 {
+func (ix *ledgerIndex) GradeGoal(grade int32, armor string, shield bool, weapon string) []int32 {
 	var ids []int32
 	if s, ok := ix.sets[gradeKind{grade, armor}]; ok {
 		for slot, id := range s.pieces {

@@ -102,7 +102,7 @@ func (b *Brain) packOdds(s *datapack.Spot, now time.Time) (margin, kill, die flo
 // row without a margin leaves the model off.
 func (b *Brain) fitMargin(bd *Build, s *datapack.Spot) float64 {
 	m := b.spotMargin(bd)
-	if m <= 0 || b.persona.Spots.Margin != 0 || !b.soloSupportHealer() || b.cfg.Travel.undeadSpot(s) {
+	if m <= 0 || b.persona.Spots.Margin != 0 || !b.soloSupportHealer() || b.cfg.Travel.UndeadSpot(s) {
 		return m
 	}
 	return max(m, marginSoloHealer)

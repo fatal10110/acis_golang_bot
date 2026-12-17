@@ -185,7 +185,7 @@ func (b *Brain) valuablesByScore(keep func(*valuableEntry) bool) []valuableKey {
 	var es []scored
 	for k, e := range b.cfg.valuables.entries {
 		if keep(e) {
-			es = append(es, scored{k, m.valueScore(p, k.template, int(k.enchant)).v})
+			es = append(es, scored{k, m.ValueScore(p, k.template, int(k.enchant)).v})
 		}
 	}
 	slices.SortFunc(es, func(x, y scored) int {
@@ -205,7 +205,7 @@ func (b *Brain) adLabels(named map[valuableKey]bool) ([]valuableKey, []string) {
 	var labels []string
 	for _, k := range b.adEntries() {
 		e := b.cfg.valuables.entries[k]
-		l := b.cfg.Travel.itemLabel(k, e.carried, e.ask)
+		l := b.cfg.Travel.ItemLabel(k, e.carried, e.ask)
 		if _, n := adText([]string{l}); n == 0 || named[k] {
 			continue
 		}
@@ -236,7 +236,7 @@ func (b *Brain) adTurn(now time.Time) (Action, bool) {
 		return Action{}, false
 	}
 	pos := b.world.Self.Position(now)
-	region := m.restartRegion(pos.X, pos.Y)
+	region := m.RestartRegion(pos.X, pos.Y)
 	if region < 0 {
 		return Action{}, false
 	}
@@ -246,7 +246,7 @@ func (b *Brain) adTurn(now time.Time) (Action, bool) {
 		r.named = nil
 	}
 	text, n := adText(labels)
-	if n == 0 || !b.pace.allow(GateChat, now) || !b.cfg.Ads.Claim(region, now) {
+	if n == 0 || !b.pace.Allow(GateChat, now) || !b.cfg.Ads.Claim(region, now) {
 		return Action{}, false
 	}
 	if r.named == nil {

@@ -469,10 +469,10 @@ const (
 	ActServitorStop
 )
 
-// gate is the reuse gate the action's frame passes. Appearing,
+// Gate is the reuse Gate the action's frame passes. Appearing,
 // RequestRestartPoint, RequestAnswerJoinParty, RequestAnswerJoinPledge,
 // RequestWithdrawParty, UseItem, RequestAutoSoulShot,
-// RequestAcquireSkillInfo and RequestAcquireSkill have no reuse gate on the
+// RequestAcquireSkillInfo and RequestAcquireSkill have no reuse Gate on the
 // server: the frame bucket bounds them, restartRetry spaces a repeated
 // restart, an invitation is answered once, potionReuse spaces the potions
 // the bot drinks (the potions' shared heal over time), buffPotionWait a buff
@@ -483,13 +483,13 @@ const (
 // heal and buff casts) has none either: a cast waits for the one before it
 // (castPending, castTimeout) and its skill's reuse, and buffRetry spaces one
 // buff on one target. AnswerTradeRequest, AddTradeItem and TradeDone have no
-// reuse gate either (no flood protector covers them): a request is answered
+// reuse Gate either (no flood protector covers them): a request is answered
 // once, and a trade gets one add per offered row, each after the server's
 // answer to the one before (TradeOwnAdd), one confirm and one cancel
 // (Trade.offer, added, confirmed, cancelAt). A pickup click (Action) has none: lootRetry spaces
 // the clicks on one item. A whisper (Say2 Tell), a GM command's reply or a
-// chat reply, has no server gate either (chat.go chatTell): it keeps the
-// chat gate, as does a clan chat line (Say2 Clan: no server gate either,
+// chat reply, has no server Gate either (chat.go chatTell): it keeps the
+// chat Gate, as does a clan chat line (Say2 Clan: no server Gate either,
 // network/chat.go chatClan). DlgAnswer and RequestUserCommand have none either: an offer is
 // answered once, and escapeRetry spaces a repeated /unstuck. The sell store
 // packets (RequestPrivateStoreManageSell, SetPrivateStoreMsgSell,
@@ -515,7 +515,7 @@ const (
 // RequestItemList has none either (network/client_dispatch.go, no flood
 // protector): the panel's inspect sends one per inspect at most, and the
 // panel bounds the inspects (inspect.go).
-func (a Action) gate() gate {
+func (a Action) Gate() gate {
 	switch a.kind {
 	case ActEmote:
 		return gateEmote
@@ -827,7 +827,7 @@ func (b *Brain) decide(now time.Time) (string, Action) {
 	stays = b.playerTownTick(now) || stays
 	b.tripToBotLeader(now)
 	for _, r := range rules {
-		if !r.always && !b.persona.has(r.feature) || karma && r.karma || stays && r.stays {
+		if !r.always && !b.persona.Has(r.feature) || karma && r.karma || stays && r.stays {
 			continue
 		}
 		if a, ok := r.run(b, now); ok {
@@ -883,7 +883,7 @@ func (b *Brain) rulePrompt(now time.Time) (Action, bool) {
 			return AnswerPartyAction(accept), true
 		}
 		join := b.persona.JoinParty
-		return AnswerPartyAction(join != nil && b.persona.has(FeatureParty) && !b.onErrand() && !b.strandLeft(inv.Requester, now) && join(b.world, inv.Requester, now)), true
+		return AnswerPartyAction(join != nil && b.persona.Has(FeatureParty) && !b.onErrand() && !b.strandLeft(inv.Requester, now) && join(b.world, inv.Requester, now)), true
 	}
 	if a, ok := b.answerRoomInvite(now); ok {
 		return a, true
@@ -1033,7 +1033,7 @@ func (b *Brain) flee(id int32, now time.Time) Action {
 func (b *Brain) fleePoint(id int32, now time.Time) Point {
 	from := b.world.Self.Position(now)
 	angle := b.rng.Float64() * 2 * math.Pi
-	if o := b.world.object(id); o != nil {
+	if o := b.world.Object(id); o != nil {
 		if t := o.Position(now); t.X != from.X || t.Y != from.Y {
 			angle = math.Atan2(float64(from.Y-t.Y), float64(from.X-t.X))
 		}
@@ -1088,7 +1088,7 @@ func (b *Brain) ruleAttacked(now time.Time) (Action, bool) {
 	switch {
 	case !fightable && id != 0 && b.engaged == id:
 		return b.disengage(now), true
-	case fightable && (len(hits) == 0 || b.world.attacking(id, now)):
+	case fightable && (len(hits) == 0 || b.world.Attacking(id, now)):
 		return b.fight(id, now), true
 	case len(hits) > 0:
 		return b.fight(hits[0], now), true

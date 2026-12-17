@@ -46,7 +46,7 @@ func (b *Brain) rentalTown(now time.Time) (Point, bool) {
 	level := b.world.Self.Level
 	var npcs []int32
 	for _, reach := range offer.src.list.reach {
-		if reach.inBand(level) && !r.shunned.held(reach.npc, now) {
+		if reach.InBand(level) && !r.shunned.held(reach.npc, now) {
 			npcs = append(npcs, reach.npc)
 		}
 	}
@@ -82,7 +82,7 @@ func (b *Brain) exchangeTown(now time.Time) (Point, bool) {
 // errand visits it from where it stands), when no town has one, or the
 // gatekeepers reach none.
 func (b *Brain) listTown(npcs []int32, price int64, now time.Time) (Point, bool) {
-	if !b.persona.has(FeatureMultisell) {
+	if !b.persona.Has(FeatureMultisell) {
 		return Point{}, false
 	}
 	if len(npcs) == 0 {

@@ -60,11 +60,11 @@ func TestPacerBypassGate(t *testing.T) {
 		want bool
 	}{{0, true}, {bypassGap - time.Millisecond, false}, {bypassGap, true}} {
 		now := at(try.at)
-		if got := p.allow(gateBypass, now); got != try.want {
+		if got := p.Allow(gateBypass, now); got != try.want {
 			t.Fatalf("allow(bypass) at %v = %v, want %v", try.at, got, try.want)
 		}
 		if try.want {
-			p.sent(gateBypass, now)
+			p.Sent(gateBypass, now)
 		}
 	}
 	for _, a := range []Action{BypassAction("x"), talkAction(1, Point{}), {kind: ActSkillInfo}, {kind: ActLearnSkill}} {
@@ -72,7 +72,7 @@ func TestPacerBypassGate(t *testing.T) {
 		if a.kind == ActBypass {
 			want = gateBypass
 		}
-		if g := a.gate(); g != want {
+		if g := a.Gate(); g != want {
 			t.Errorf("kind %d gate = %d, want %d", a.kind, g, want)
 		}
 	}

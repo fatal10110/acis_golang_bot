@@ -159,7 +159,7 @@ func (w *World) servitorWalks(e MoveToLocation, now time.Time) {
 	near := summonFollowOffset + s.CollisionRadius + w.Self.CollisionRadius
 	toOwner := pointSeg(e.Dest, w.Self.Position(now), w.Self.move.to)
 	toTarget := math.Inf(1)
-	if t := w.Target; w.monster(t) {
+	if t := w.Target; w.Monster(t) {
 		o := w.Objects[t]
 		toTarget = pointSeg(e.Dest, o.Position(now), o.move.to)
 	}

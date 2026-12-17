@@ -293,7 +293,7 @@ func (b *Brain) panelOrder(c Command, queued bool, now time.Time) error {
 	o := &b.orders
 	switch c.Kind {
 	case CommandFollow, CommandAssist, CommandLead, CommandJoin:
-		if !b.persona.has(FeatureParty) {
+		if !b.persona.Has(FeatureParty) {
 			return ErrNoPartyFeature
 		}
 	}

@@ -213,7 +213,7 @@ func (b *Brain) ruleMarket(now time.Time) (Action, bool) {
 		return Action{}, false
 	}
 	cooldown := b.persona.Market.Cooldown
-	if m.v.at != (Point{}) && b.world.object(m.v.obj) == nil {
+	if m.v.at != (Point{}) && b.world.Object(m.v.obj) == nil {
 		// A board listing out of sight: walked to (walkListed).
 		if a, ok := b.walkListed(now); ok {
 			return a, true
@@ -222,7 +222,7 @@ func (b *Brain) ruleMarket(now time.Time) (Action, bool) {
 		m.end(now, cooldown)
 		return Action{}, false
 	}
-	if o := b.world.object(m.v.obj); m.workshop && !worksForBot(o) || m.buyer && !buysFromBot(o) || !m.buyer && !m.workshop && !sellsToBot(o) {
+	if o := b.world.Object(m.v.obj); m.workshop && !worksForBot(o) || m.buyer && !buysFromBot(o) || !m.buyer && !m.workshop && !sellsToBot(o) {
 		// Out of sight, closed, sold out, dead or flagged meanwhile. A
 		// store that closes while a trade is in flight sold out to it.
 		if m.step != marketBuying {
@@ -321,7 +321,7 @@ func (b *Brain) startMarket(now time.Time) bool {
 		if d >= bestDist {
 			continue
 		}
-		if l, ok := board.listing(id, storeSell); ok && !wanted(l.sell) {
+		if l, ok := board.Listing(id, storeSell); ok && !wanted(l.sell) {
 			continue
 		}
 		best, bestDist = id, d

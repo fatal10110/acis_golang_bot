@@ -44,7 +44,7 @@ func TestRotationFiller(t *testing.T) {
 			b := kitBrain(t, kit, tt.mp, fixFiller, fixHit, fixDrain, fixGuard)
 			b.world.Self.HP = tt.hp
 			if tt.cooling {
-				b.world.holdSkill(fixHit, now.Add(time.Minute))
+				b.world.HoldSkill(fixHit, now.Add(time.Minute))
 			}
 			a := b.fight(npcID, now)
 			if tt.skill == 0 {
@@ -80,7 +80,7 @@ func TestPvPNoFiller(t *testing.T) {
 		t.Fatalf("cast %d, want the nuke %d", got, lyrNuke)
 	}
 	b = layerBrain(t, lyrWarrior, filler, Step{Skill: lyrNuke})
-	b.world.holdSkill(lyrNuke, at(time.Hour))
+	b.world.HoldSkill(lyrNuke, at(time.Hour))
 	if got := castOf(t, b, at(time.Second)); got == fixFiller {
 		t.Fatal("the filler went out against a player")
 	}

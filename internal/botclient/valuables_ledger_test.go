@@ -155,10 +155,10 @@ func TestValuablesLedger(t *testing.T) {
 			})
 		}
 		p := DefaultValuablePolicy()
-		if got := p.lowered(170000, 136000, 136000); got != 156400 {
+		if got := p.Lowered(170000, 136000, 136000); got != 156400 {
 			t.Errorf("lowered once = %d, want 156400: 10 points of the reference price", got)
 		}
-		if got := p.lowered(140000, 136000, 136000); got != 136000 {
+		if got := p.Lowered(140000, 136000, 136000); got != 136000 {
 			t.Errorf("lowered past the floor = %d, want the floor 136000", got)
 		}
 	})

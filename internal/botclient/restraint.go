@@ -35,9 +35,9 @@ func (b *Brain) underRestraint() bool {
 // bot's while it is under restraint. A monster of a template the travel map
 // lacks (level 0) or a player never is.
 func (b *Brain) restrained(id int32) bool {
-	if !b.world.monster(id) {
+	if !b.world.Monster(id) {
 		return false
 	}
-	lvl := b.cfg.Travel.levelOf(b.world.Objects[id].NPCID)
+	lvl := b.cfg.Travel.LevelOf(b.world.Objects[id].NPCID)
 	return lvl > 0 && int32(lvl)+restraintGap < b.world.Self.Level && b.underRestraint()
 }

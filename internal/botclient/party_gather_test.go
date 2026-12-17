@@ -69,7 +69,7 @@ func TestPartyGatherGate(t *testing.T) {
 // TestPartyGatherPolicyDefaults: a zero LeadPolicy gathers as the design
 // says.
 func TestPartyGatherPolicyDefaults(t *testing.T) {
-	p := LeadPolicy{}.withDefaults()
+	p := LeadPolicy{}.WithDefaults()
 	if p.GatherRange != 1200 || p.GatherWait != time.Minute || p.FarAway != 10000 {
 		t.Fatalf("defaults %+v: want 1200, 1m, 10000", p)
 	}

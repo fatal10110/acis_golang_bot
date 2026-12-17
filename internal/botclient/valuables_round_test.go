@@ -117,7 +117,7 @@ func TestValuablesRoundStart(t *testing.T) {
 	t.Run("a full town within storeTownRadius", func(t *testing.T) {
 		b := newRoundBrain(t, nearKeeper, nil, swordUnit(101, 0))
 		b.cfg.Stores = NewStoreRegistry([]Point{{X: StoreTownRadius - 100}}, nil, 1, 150)
-		if _, ok := b.cfg.Stores.claim(Point{X: StoreTownRadius}, false); !ok || b.cfg.Stores.hasRoom(Point{}, false) {
+		if _, ok := b.cfg.Stores.Claim(Point{X: StoreTownRadius}, false); !ok || b.cfg.Stores.HasRoom(Point{}, false) {
 			t.Fatal("fixture: the town is not full")
 		}
 		firstLine(t, b)
@@ -208,8 +208,8 @@ func testRoundStale(t *testing.T) {
 		t.Fatalf("next session: rule %q action %d round open %v; want the round ended", rule, a.kind, c.cfg.valuables.round.open)
 	}
 	p := c.persona.Valuables
-	ref := c.cfg.Travel.valueScore(p, ledgerSword, 0).ref
-	if e := entryOf(t, c, ledgerSword, 0); e.rounds != 1 || e.ask != p.lowered(before.ask, ref, c.valuableFloor(swordKey)) {
+	ref := c.cfg.Travel.ValueScore(p, ledgerSword, 0).ref
+	if e := entryOf(t, c, ledgerSword, 0); e.rounds != 1 || e.ask != p.Lowered(before.ask, ref, c.valuableFloor(swordKey)) {
 		t.Errorf("sword %+v, want rounds 1 and the ask a RoundStep below %d", e, before.ask)
 	}
 }
@@ -243,8 +243,8 @@ func TestValuablesReadvertise(t *testing.T) {
 		k      valuableKey
 		before int64
 	}{{staffKey5, staffAsk}, {swordKey, swordAsk}} {
-		ref := b.cfg.Travel.valueScore(p, c.k.template, int(c.k.enchant)).ref
-		if e := entryOf(t, b, c.k.template, c.k.enchant); e.rounds != 1 || e.ask != p.lowered(c.before, ref, b.valuableFloor(c.k)) {
+		ref := b.cfg.Travel.ValueScore(p, c.k.template, int(c.k.enchant)).ref
+		if e := entryOf(t, b, c.k.template, c.k.enchant); e.rounds != 1 || e.ask != p.Lowered(c.before, ref, b.valuableFloor(c.k)) {
 			t.Errorf("%v: %+v, want rounds 1 and the ask a RoundStep below %d", c.k, e, c.before)
 		}
 	}

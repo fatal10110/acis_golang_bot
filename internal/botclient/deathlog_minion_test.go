@@ -15,13 +15,13 @@ func TestDeathLogMinion(t *testing.T) {
 	var buf bytes.Buffer
 	b := deathLogBrain(t, &buf)
 	b.cfg.Spots.spots[0].Minions = []datapack.Mob{{NPCID: deathTplOut, Level: deathLevelA, Count: 3}}
-	i, ok := b.cfg.Spots.claim([]int{0})
+	i, ok := b.cfg.Spots.Claim([]int{0})
 	if !ok {
 		t.Fatal("spot not claimed")
 	}
 	b.spot.idx, b.spot.held = i, true
 	now := at(deathLogDie)
-	b.world.hitBy(deathMobOut, 50, now.Add(-1))
+	b.world.HitBy(deathMobOut, 50, now.Add(-1))
 	if err := b.handle([]Event{Die{ObjectID: selfID}}, now); err != nil {
 		t.Fatal(err)
 	}

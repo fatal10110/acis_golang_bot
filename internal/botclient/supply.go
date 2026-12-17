@@ -306,8 +306,8 @@ func entryCycle(mk *datapack.Maker, sp datapack.Spawn, n int, cfg SupplyConfig) 
 	return cfg.NoRespawnCycle
 }
 
-// restartRegion is the index of the restart point whose map tiles hold
+// RestartRegion is the index of the restart point whose map tiles hold
 // (x, y), -1 for none (restart.Table.PointIndexAt).
-func (m *TravelMap) restartRegion(x, y int32) int {
+func (m *TravelMap) RestartRegion(x, y int32) int {
 	return m.restarts.PointIndexAt(location.Location{X: int(x), Y: int(y)})
 }

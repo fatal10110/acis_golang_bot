@@ -135,7 +135,7 @@ func TestLuxuryPlan(t *testing.T) {
 		{name: "no crystals, none listed"},
 		{name: "buying off", listed: map[int32]int64{crystalC: 1000, crystalD: 300}, setup: func(b *Brain) { b.persona.Gear.Buy = false }},
 		{name: "the row refused", listed: map[int32]int64{crystalC: 1000, crystalD: 300}, setup: func(b *Brain) {
-			b.exchange.refused = map[MultisellSource]bool{b.cfg.Travel.multisellSources(cSword)[0]: true}
+			b.exchange.refused = map[MultisellSource]bool{b.cfg.Travel.MultisellSources(cSword)[0]: true}
 		}},
 		{name: "a store lists the sword for less", listed: map[int32]int64{crystalC: 1000, crystalD: 300, cSword: 10000}, setup: func(b *Brain) { b.listings.items = []int32{cSword} }, price: 10000, store: true},
 	}

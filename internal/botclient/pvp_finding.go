@@ -134,7 +134,7 @@ func zoneHolds(set []datapack.Zone, p Point) bool {
 // aggressive monster in sight within its aggro range plus duelClear.
 func (b *Brain) clearOfMonsters(now time.Time) bool {
 	for id := range b.world.Attackers {
-		if o := b.world.object(id); o != nil && o.Kind == KindNPC && b.world.attacking(id, now) {
+		if o := b.world.Object(id); o != nil && o.Kind == KindNPC && b.world.Attacking(id, now) {
 			return false
 		}
 	}
@@ -183,7 +183,7 @@ func (b *Brain) mayDuel(now time.Time) bool {
 // bot sees of it: in sight within duelRange, alive, out of combat stance,
 // with no flag, karma or store, on allowed ground.
 func (b *Brain) foeMayDuel(id int32, now time.Time) bool {
-	o := b.world.object(id)
+	o := b.world.Object(id)
 	if o == nil || o.Kind != KindPlayer || o.Dead || o.InCombat || !clean(o) || o.StoreType != 0 {
 		return false
 	}
@@ -276,7 +276,7 @@ func (b *Brain) challengeFoe(now time.Time) int32 {
 	return b.nearestPlayer(now, func(id int32, o *Object) bool {
 		return !b.cfg.markers.Marks(o.Name) && !f.recent(o.Name, now) && !f.held.held(o.Name, now) &&
 			!b.avoided(o.Name, now) && classTier(o.ClassID) == tier && b.foeMayDuel(id, now) && b.engages(id) &&
-			b.cfg.Challenges.claim(o.Name, s.ObjectID, now)
+			b.cfg.Challenges.Claim(o.Name, s.ObjectID, now)
 	})
 }
 
@@ -307,14 +307,14 @@ func (b *Brain) nearestPlayer(now time.Time, ok func(id int32, o *Object) bool) 
 // challenge is the RequestDuelStart of player id, a one-on-one duel or a
 // party duel (yes marks it).
 func (b *Brain) challenge(id int32, party bool) Action {
-	return Action{kind: ActDuelStart, payload: botwire.EncodeRequestDuelStart(b.world.object(id).Name, party), object: id, yes: party}
+	return Action{kind: ActDuelStart, payload: botwire.EncodeRequestDuelStart(b.world.Object(id).Name, party), object: id, yes: party}
 }
 
 // challengeSent keeps the bot's challenge a sent at now: the shared and
 // per-player challenge clocks, the process-wide one (Challenges), and its
 // duel asked with the player named, a party duel's when a.yes.
 func (b *Brain) challengeSent(a Action, now time.Time) {
-	o := b.world.object(a.object)
+	o := b.world.Object(a.object)
 	if o == nil {
 		return
 	}
@@ -323,7 +323,7 @@ func (b *Brain) challengeSent(a Action, now time.Time) {
 		f.asked = make(map[string]time.Time)
 	}
 	f.lastAsk, f.asked[o.Name] = now, now
-	b.cfg.Challenges.sent(o.Name, b.world.Self.ObjectID, now)
+	b.cfg.Challenges.Sent(o.Name, b.world.Self.ObjectID, now)
 	b.pvp.duel = Duel{Phase: DuelAsked, Name: o.Name, Since: now, Challenged: true, Result: b.pvp.duel.Result, Party: a.yes}
 }
 
@@ -413,7 +413,7 @@ func (b *Brain) engages(id int32) bool {
 // ok is false without the bot's stats, the opponent's class template or a
 // travel map.
 func (b *Brain) pvpFighters(id int32) (bot, opp charmodel.Fighter, ok bool) {
-	m, o, s := b.cfg.Travel, b.world.object(id), &b.world.Self
+	m, o, s := b.cfg.Travel, b.world.Object(id), &b.world.Self
 	if m == nil || o == nil {
 		return bot, opp, false
 	}

@@ -75,7 +75,7 @@ func TestPvPMixRefGear(t *testing.T) {
 			t.Fatalf("mix of %d rows, want 2", len(mix))
 		}
 		for i, row := range []charmodel.Row{bow, dagger} { // ordered by row id
-			want, _ := m.refFighter(7, row.Bow, 20)
+			want, _ := m.RefFighter(7, row.Bow, 20)
 			if got := mix[i].Opponent; got.Row != row || got.Profile != want.Profile {
 				t.Errorf("row %d opponent row %+v, profile %+v; want %+v, %+v", i, got.Row, got.Profile, row, want.Profile)
 			}

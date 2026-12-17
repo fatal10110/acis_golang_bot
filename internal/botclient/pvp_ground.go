@@ -79,7 +79,7 @@ func (b *Brain) duelGroundOK(from, to Point, now time.Time) bool {
 	if !b.inDuel(now) {
 		return true
 	}
-	if o := b.world.object(b.duelOpponent(now)); o != nil && dist2(to, o.Position(now)) > duelLeash*duelLeash {
+	if o := b.world.Object(b.duelOpponent(now)); o != nil && dist2(to, o.Position(now)) > duelLeash*duelLeash {
 		return false
 	}
 	if b.groundDist(from, from) < duelEdge {
@@ -104,7 +104,7 @@ func (b *Brain) aggroDiscs(now time.Time) []aggroDisc {
 		if o.Kind != KindNPC || o.Dead || o.Summon || !o.Attackable {
 			continue
 		}
-		if r := int64(b.cfg.Travel.aggroOf(o.NPCID)); r > 0 {
+		if r := int64(b.cfg.Travel.AggroOf(o.NPCID)); r > 0 {
 			ds = append(ds, aggroDisc{at: o.Position(now), r: r + duelClear})
 		}
 	}
@@ -145,7 +145,7 @@ func (b *Brain) duelClearOK(from, to Point, now time.Time) bool {
 // inReach reports whether a hit of reach rng from the bot reaches id at now:
 // the 3D distance within rng and both collision radii.
 func (b *Brain) inReach(id int32, rng float64, now time.Time) bool {
-	o := b.world.object(id)
+	o := b.world.Object(id)
 	return o != nil && dist3(b.world.Self.Position(now), o.Position(now)) <= rng+b.world.Self.CollisionRadius+b.radiusOf(id)
 }
 
@@ -185,7 +185,7 @@ func (b *Brain) duelHeld(id int32, now time.Time) bool {
 	if !b.inDuel(now) || id != b.duelOpponent(now) {
 		return false
 	}
-	o := b.world.object(id)
+	o := b.world.Object(id)
 	if o == nil {
 		return false
 	}
@@ -223,7 +223,7 @@ func (b *Brain) duelGroundStop(id int32, now time.Time) bool {
 	}
 	// The follow walks the bot after the opponent along its path: a walk
 	// toward ground near forbidden stops as soon as it is seen.
-	if o := b.world.object(id); o != nil && o.Moving(now) && b.followBlocked(from, o.move.to, now) {
+	if o := b.world.Object(id); o != nil && o.Moving(now) && b.followBlocked(from, o.move.to, now) {
 		return true
 	}
 	return b.duelHeld(id, now)

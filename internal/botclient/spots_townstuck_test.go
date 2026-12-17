@@ -45,7 +45,7 @@ func TestNoSpotLog(t *testing.T) {
 			// A spot of its level in reach, full and with no room past its
 			// cap or beside it.
 			b.cfg.Spots = NewSpotRegistry([]datapack.Spot{testSpot("near", 500, 0, 4, 6, 1)}, 1)
-			if _, ok := b.cfg.Spots.claimN([]int{0}, 1); !ok {
+			if _, ok := b.cfg.Spots.ClaimN([]int{0}, 1); !ok {
 				t.Fatal("near: no room")
 			}
 			b.persona.Spots.Overflow, b.persona.Spots.Beside = false, false

@@ -170,7 +170,7 @@ func TestPvPHostileCast(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			b := pvpBrain(t, false, nil)
 			b.handleOne(t, castAt(pcID, selfID, tc.skill), at(time.Second))
-			if got := b.world.attacking(pcID, at(time.Second)); got != tc.want {
+			if got := b.world.Attacking(pcID, at(time.Second)); got != tc.want {
 				t.Errorf("attacking = %v, want %v", got, tc.want)
 			}
 		})
@@ -353,7 +353,7 @@ func TestPvPSummon(t *testing.T) {
 			setup: func(t *testing.T, b *Brain) {
 				b.handleOne(t, NPCInfo{ObjectID: pvpSummon, Summon: true, PvPFlag: 1, Title: "away"}, t0)
 				b.handleOne(t, castAt(pvpSummon, selfID, skillHeal), t0)
-				if b.world.attacking(pvpSummon, now) {
+				if b.world.Attacking(pvpSummon, now) {
 					t.Fatal("a summon's Heal counted as a hit")
 				}
 				b.handleOne(t, castAt(pvpSummon, selfID, skillWindStrike), t0)
@@ -654,7 +654,7 @@ func TestPvPDuelFight(t *testing.T) {
 			now:      fight,
 			wantRule: "duel", wantKind: ActSelect, wantObject: pcID,
 			check: func(t *testing.T, b *Brain, _ Action) {
-				if !b.world.attacking(pcID, fight) {
+				if !b.world.Attacking(pcID, fight) {
 					t.Error("the opponent's Wind Strike is not in the attackers table")
 				}
 			},
@@ -878,7 +878,7 @@ func TestPvPMayFight(t *testing.T) {
 			if tc.hit {
 				b.handleOne(t, hitSelf(pcID, 10), t0)
 			}
-			o := b.world.object(pcID)
+			o := b.world.Object(pcID)
 			if got := b.fightKind(pcID, o, now); got != tc.want {
 				t.Errorf("kind %v, want %v", got, tc.want)
 			}

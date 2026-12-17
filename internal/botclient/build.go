@@ -55,8 +55,8 @@ var defaultThresholds = Thresholds{
 	SitHP:     40, SitMP: 30, StandHP: 90, StandMP: 90,
 }
 
-// override is t with every non-zero value of o in its place.
-func (t Thresholds) override(o Thresholds) Thresholds {
+// Override is t with every non-zero value of o in its place.
+func (t Thresholds) Override(o Thresholds) Thresholds {
 	pick := func(dst *int, v int) {
 		if v != 0 {
 			*dst = v
@@ -215,9 +215,9 @@ type stepState struct {
 	monsterOnly []int32
 }
 
-// passes reports whether every gate of the step holds in st. Target is not
+// Passes reports whether every gate of the step holds in st. Target is not
 // a gate: fight picks the target by it.
-func (s Step) passes(st stepState) bool {
+func (s Step) Passes(st stepState) bool {
 	if len(s.Weapons) > 0 && !slices.ContainsFunc(s.Weapons, func(k string) bool {
 		return k == "SHIELD" && st.shield || k != "SHIELD" && k == st.weapon
 	}) {
@@ -266,9 +266,9 @@ const (
 	MeleeAlone
 )
 
-// allows reports whether the policy melees with MP under the reserve or
+// Allows reports whether the policy melees with MP under the reserve or
 // not, in a party or alone.
-func (m MeleePolicy) allows(underReserve, alone bool) bool {
+func (m MeleePolicy) Allows(underReserve, alone bool) bool {
 	switch m {
 	case MeleeUnderReserve:
 		return underReserve
@@ -478,10 +478,10 @@ type Build struct {
 	Thresholds Thresholds
 }
 
-// fromTable is s with the gates its row leaves to skillTable: its skill's
+// FromTable is s with the gates its row leaves to skillTable: its skill's
 // weaponsAllowed, its charge conditions, and Undead for a skill that goes at
 // undead targets only.
-func (s Step) fromTable() Step {
+func (s Step) FromTable() Step {
 	e := SkillTable[s.Skill]
 	if s.Weapons == nil {
 		s.Weapons = e.Weapons
@@ -499,7 +499,7 @@ func (s Step) fromTable() Step {
 func tableSteps(steps []Step) []Step {
 	out := make([]Step, len(steps))
 	for i, st := range steps {
-		out[i] = st.fromTable()
+		out[i] = st.FromTable()
 	}
 	return out
 }
@@ -533,8 +533,8 @@ func firstLevel(class int32) int32 {
 	return level
 }
 
-// fromTable is bf marked Party when its skill targets the party.
-func (bf Buff) fromTable() Buff {
+// FromTable is bf marked Party when its skill targets the party.
+func (bf Buff) FromTable() Buff {
 	bf.Party = bf.Party || SkillTable[bf.Skill].Target == "PARTY"
 	return bf
 }
@@ -643,18 +643,18 @@ func CompileBuild(race, class, level int32, role Role, choice BranchChoice) Buil
 		if part.Skills != nil {
 			k.Skills = part.Skills
 		}
-		k.Melee, bd.Thresholds = part.Melee, bd.Thresholds.override(part.Thresholds)
+		k.Melee, bd.Thresholds = part.Melee, bd.Thresholds.Override(part.Thresholds)
 	}
 	for _, st := range line.Rotation {
 		st.From = rowFrom(st.From, st.Skill, row)
 		if st.From <= level && plays(st.Role) {
-			k.Rotation = append(k.Rotation, st.fromTable())
+			k.Rotation = append(k.Rotation, st.FromTable())
 		}
 	}
 	for _, st := range line.PvP {
 		st.From = rowFrom(st.From, st.Skill, row)
 		if st.From <= level && plays(st.Role) {
-			k.PvP = append(k.PvP, st.fromTable())
+			k.PvP = append(k.PvP, st.FromTable())
 		}
 	}
 	for _, h := range line.Heals {
@@ -670,17 +670,17 @@ func CompileBuild(race, class, level int32, role Role, choice BranchChoice) Buil
 	}
 	for _, bf := range line.Buffs {
 		if bf.From <= level && plays(bf.Role) && !slices.ContainsFunc(line.Buffs, func(x Buff) bool { return x.Replaces == bf.Skill && x.From <= level && plays(x.Role) }) {
-			k.Buffs = append(k.Buffs, bf.fromTable())
+			k.Buffs = append(k.Buffs, bf.FromTable())
 		}
 	}
 	return bd
 }
 
-// override is bd with the persona's own tables and thresholds in place of
+// Override is bd with the persona's own tables and thresholds in place of
 // the build's, for class: each non-nil table and non-zero threshold or spot
 // margin of the persona replaces the build's (docs/strategy.md,
 // "Overrides").
-func (p *Persona) override(bd Build, class int32) Build {
+func (p *Persona) Override(bd Build, class int32) Build {
 	k := &bd.Kit
 	if p.LearnSkills != nil {
 		k.Skills = p.LearnSkills[class]
@@ -724,7 +724,7 @@ func (p *Persona) override(bd Build, class int32) Build {
 	if p.Spots.Margin != 0 {
 		k.SpotMargin, k.ServitorSpotMargin = p.Spots.Margin, 0
 	}
-	bd.Thresholds = bd.Thresholds.override(Thresholds{
+	bd.Thresholds = bd.Thresholds.Override(Thresholds{
 		CriticalHP: p.CriticalHP, CrowdedHP: p.CrowdedHP, OutmatchedHP: p.OutmatchedHP,
 		MPReserve: p.MPReserve,
 		SitHP:     p.SitHP, SitMP: p.SitMP, StandHP: p.StandHP, StandMP: p.StandMP,
@@ -760,7 +760,7 @@ func (b *Brain) build() Build {
 	if m := b.cfg.Travel; m != nil && k.role != RoleNone {
 		bd.Kit.Trainers = m.trainers[s.ClassID]
 	}
-	return b.persona.override(bd, s.ClassID)
+	return b.persona.Override(bd, s.ClassID)
 }
 
 // gearClassOf is the first entry of table for class, an entry without
@@ -787,7 +787,7 @@ func (b *Brain) stepState(id int32, steps []Step, now time.Time) stepState {
 	if b.once.target == id {
 		st.onced = b.once.skills
 	}
-	if o := b.world.object(id); o != nil && o.Kind == KindPlayer {
+	if o := b.world.Object(id); o != nil && o.Kind == KindPlayer {
 		// No Spoil on a player: the server spoils only a monster
 		// (handler/skill/spoil.go), so it would waste the cast.
 		st.player, st.spoilable = true, false
@@ -803,14 +803,14 @@ func (b *Brain) stepState(id int32, steps []Step, now time.Time) stepState {
 	}
 	if i := slices.IndexFunc(steps, func(x Step) bool { return x.ChargeToMax }); i >= 0 {
 		sk := steps[i].Skill
-		st.maxCharges = b.cfg.Travel.maxChargesOf(sk, b.world.Skills[sk].Level)
+		st.maxCharges = b.cfg.Travel.MaxChargesOf(sk, b.world.Skills[sk].Level)
 	}
 	if o := b.world.Objects[id]; o != nil {
 		if o.MaxHP > 0 {
 			st.targetHP, st.targetMaxHP = o.HP, o.MaxHP
 		}
 		st.dist = int32(math.Sqrt(float64(dist2(from, o.Position(now)))))
-		st.undead = o.Kind != KindPlayer && b.cfg.Travel.undeadOf(o.NPCID)
+		st.undead = o.Kind != KindPlayer && b.cfg.Travel.UndeadOf(o.NPCID)
 	}
 	if slices.ContainsFunc(steps, func(x Step) bool { return len(x.Weapons) > 0 }) {
 		st.weapon, st.shield = b.wornKind()
@@ -843,9 +843,9 @@ func (b *Brain) buffWeapon(buffs []Buff) string {
 	return kind
 }
 
-// fits reports whether the buff's gates let it go out with the worn weapon
+// Fits reports whether the buff's gates let it go out with the worn weapon
 // kind weapon on a patient of class.
-func (bf Buff) fits(weapon string, class int32) bool {
+func (bf Buff) Fits(weapon string, class int32) bool {
 	return (len(bf.Weapons) == 0 || slices.Contains(bf.Weapons, weapon)) &&
 		(len(bf.Members) == 0 || slices.Contains(bf.Members, class))
 }

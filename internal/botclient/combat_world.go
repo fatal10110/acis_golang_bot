@@ -42,21 +42,21 @@ func (w *World) SkillReady(id int32, now time.Time) bool {
 	return ok && !s.Passive && !s.Disabled && !now.Before(w.skillReady[id])
 }
 
-// holdSkill keeps skill id from being ready before until.
-func (w *World) holdSkill(id int32, until time.Time) {
+// HoldSkill keeps skill id from being ready before until.
+func (w *World) HoldSkill(id int32, until time.Time) {
 	if until.After(w.skillReady[id]) {
 		w.skillReady[id] = until
 	}
 }
 
-// attacking reports whether id hit the bot within attackerWindow of now.
-func (w *World) attacking(id int32, now time.Time) bool {
+// Attacking reports whether id hit the bot within attackerWindow of now.
+func (w *World) Attacking(id int32, now time.Time) bool {
 	a := w.Attackers[id]
 	return a != nil && now.Sub(a.Last) <= AttackerWindow
 }
 
-// hitBy records a hit of damage on the bot by id at now.
-func (w *World) hitBy(id int32, damage int32, now time.Time) {
+// HitBy records a hit of damage on the bot by id at now.
+func (w *World) HitBy(id int32, damage int32, now time.Time) {
 	for k, a := range w.Attackers {
 		if now.Sub(a.Last) > AttackerWindow {
 			delete(w.Attackers, k)
@@ -70,7 +70,7 @@ func (w *World) hitBy(id int32, damage int32, now time.Time) {
 	a.Damage += int64(max(damage, 0))
 	a.Last = now
 	w.lastHit = lastHit{id: id, at: now}
-	if o := w.object(id); o != nil && o.Kind != KindPlayer {
+	if o := w.Object(id); o != nil && o.Kind != KindPlayer {
 		w.lastHit.npc = o.NPCID
 	}
 }
@@ -83,16 +83,16 @@ func (w *World) applyAttack(e Attack, now time.Time) {
 	// stands then (attack/controller.go snapshot): exact, unlike a walk's
 	// dead-reckoned end, which a pawn walk ending on its first step in range
 	// misses by up to a step. The walker's next segment goes out from it.
-	if m := w.motionOf(e.AttackerID); m != nil {
+	if m := w.MotionOf(e.AttackerID); m != nil {
 		*m = StopAt(e.Pos)
 	}
 	if e.AttackerID == w.Self.ObjectID {
-		w.Self.swingEnd = now.Add(w.swingLength())
+		w.Self.swingEnd = now.Add(w.SwingLength())
 		return
 	}
 	for _, h := range e.Hits {
 		if h.TargetID == w.Self.ObjectID {
-			w.hitBy(e.AttackerID, h.Damage, now)
+			w.HitBy(e.AttackerID, h.Damage, now)
 		}
 	}
 }
@@ -113,7 +113,7 @@ func (w *World) applyAttack(e Attack, now time.Time) {
 func (w *World) applyMagicSkillUse(e MagicSkillUse, now time.Time) {
 	if e.CasterID == w.Self.ObjectID {
 		w.Self.castEnd, w.Self.coolEnd = now.Add(e.HitTime), time.Time{}
-		w.holdSkill(e.SkillID, now.Add(e.Reuse))
+		w.HoldSkill(e.SkillID, now.Add(e.Reuse))
 		return
 	}
 	// A monster, folk NPC, summon, pet or player stops before a cast whose
@@ -124,14 +124,14 @@ func (w *World) applyMagicSkillUse(e MagicSkillUse, now time.Time) {
 	// is the hit time in the packet that proves the template one. Script
 	// casts (cast/ai_call_skill.go CallSkill, CastUnchecked) do not stop and
 	// the packet cannot tell them apart: the caster's next move corrects it.
-	if o := w.object(e.CasterID); o != nil && e.HitTime >= castStopsFrom {
+	if o := w.Object(e.CasterID); o != nil && e.HitTime >= castStopsFrom {
 		o.move = StopAt(e.CasterPos)
 	}
 	if e.TargetID != w.Self.ObjectID {
 		return
 	}
-	if o := w.object(e.CasterID); o != nil && o.Kind == KindNPC && !o.Summon && o.Attackable {
-		w.hitBy(e.CasterID, 0, now)
+	if o := w.Object(e.CasterID); o != nil && o.Kind == KindNPC && !o.Summon && o.Attackable {
+		w.HitBy(e.CasterID, 0, now)
 	}
 }
 
@@ -195,9 +195,9 @@ func swingTime(pAtkSpd int32, kind SwingKind) time.Duration {
 	return time.Duration(millis) * time.Millisecond
 }
 
-// swingLength is swingTime of the bot's attack speed and of the weapon it
+// SwingLength is swingTime of the bot's attack speed and of the weapon it
 // holds, a single hit's while nothing tells the weapon (World.heldSwing).
-func (w *World) swingLength() time.Duration {
+func (w *World) SwingLength() time.Duration {
 	kind := swingSingle
 	if w.heldSwing != nil {
 		kind = w.heldSwing()

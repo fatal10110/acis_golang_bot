@@ -319,7 +319,7 @@ func TestPartyInviteMePlayer(t *testing.T) {
 			slices.IndexFunc(out.frames, func(f []byte) bool { return f[0] == opcode.GameClientSay2 }); i > j {
 			t.Fatal("whisper before the withdrawal")
 		}
-		if leader, _, ok := claims.held(b.world.Self.ObjectID); !ok || leader != "Pia" {
+		if leader, _, ok := claims.HeldBy(b.world.Self.ObjectID); !ok || leader != "Pia" {
 			t.Fatalf("claim %q %v, want Pia", leader, ok)
 		}
 	}
@@ -352,7 +352,7 @@ func TestPartyInviteMePlayer(t *testing.T) {
 	})
 	t.Run("held by another bot", func(t *testing.T) {
 		claims := NewPartyClaims()
-		claims.claim("Pia", otherBotID, t0)
+		claims.Claim("Pia", otherBotID, t0)
 		b, l, out := claimsBrain(t, selfID, joinSlot, &memberParty, RoleSupport, claims)
 		handleAt(t, b, at(time.Second), inviteMe)
 		ignored(t, b, l, out, joinSlot)
@@ -398,7 +398,7 @@ func TestPartyInviteMePlayer(t *testing.T) {
 			t.Fatalf("second member slot %q, sent %d frames; want kept, nothing", cl.party, len(cout.frames))
 		}
 		decideAt(t, b, 15*time.Second)
-		if _, _, ok := claims.held(selfID); !ok {
+		if _, _, ok := claims.HeldBy(selfID); !ok {
 			t.Fatal("claim gone at 15 s, want held 15 s from 1 s")
 		}
 		decideAt(t, b, 16*time.Second)
@@ -441,7 +441,7 @@ func TestPartyHandoverToPlayer(t *testing.T) {
 		if !slices.Equal(withdrew, []int{0, 1, 1}) {
 			t.Fatalf("withdrawals %v, want the claiming bot staying, the others leaving once", withdrew)
 		}
-		if leader, _, ok := claims.held(selfID); !ok || leader != "Abbot" || claims.Held() != 1 {
+		if leader, _, ok := claims.HeldBy(selfID); !ok || leader != "Abbot" || claims.Held() != 1 {
 			t.Fatalf("claim %q %v of %d, want the first bot holding Abbot", leader, ok, claims.Held())
 		}
 		// The withdrawn bot declines its old leader until the organizer

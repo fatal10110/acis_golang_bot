@@ -60,8 +60,8 @@ func TestPartyCarried(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			claims := NewPartyClaims()
 			b := newCarryMember(t, tt.stranded, tt.slot, far, claims)
-			if b.partyStrand.carried != tt.stranded || claims.carries([]string{"Carried"}) != tt.stranded {
-				t.Fatalf("carried %v, claims %v: want %v", b.partyStrand.carried, claims.carries([]string{"Carried"}), tt.stranded)
+			if b.partyStrand.carried != tt.stranded || claims.Carries([]string{"Carried"}) != tt.stranded {
+				t.Fatalf("carried %v, claims %v: want %v", b.partyStrand.carried, claims.Carries([]string{"Carried"}), tt.stranded)
 			}
 			now := at(2 * time.Second)
 			_, a := b.decide(now)
@@ -73,7 +73,7 @@ func TestPartyCarried(t *testing.T) {
 				t.Fatalf("carried %v within the settle: want %v", b.partyStrand.carried, tt.stranded)
 			}
 			b.decide(at(3 * time.Second).Add(partyEndSettle))
-			if b.partyStrand.carried || claims.carries([]string{"Carried"}) {
+			if b.partyStrand.carried || claims.Carries([]string{"Carried"}) {
 				t.Fatal("carried after the party ended")
 			}
 		})
@@ -116,8 +116,8 @@ func TestPartyCarriedLeaderChange(t *testing.T) {
 				{ObjectID: slotLeaderID, Name: "Leader", Level: 20},
 				{ObjectID: slotMateID, Name: "Mate", Level: 21},
 			}})
-			if b.partyStrand.carried != tt.carried || claims.carries([]string{"Carried"}) != tt.carried {
-				t.Fatalf("carried %v, claims %v: want %v", b.partyStrand.carried, claims.carries([]string{"Carried"}), tt.carried)
+			if b.partyStrand.carried != tt.carried || claims.Carries([]string{"Carried"}) != tt.carried {
+				t.Fatalf("carried %v, claims %v: want %v", b.partyStrand.carried, claims.Carries([]string{"Carried"}), tt.carried)
 			}
 		})
 	}
@@ -176,7 +176,7 @@ func TestPartyCarryingLeader(t *testing.T) {
 			b := newPartyTripLeader(t, mate(abelID, 20))
 			b.cfg.PartyClaims = NewPartyClaims()
 			if tt.carried != "" {
-				b.cfg.PartyClaims.carry(tt.carried, true, 0)
+				b.cfg.PartyClaims.Carry(tt.carried, true, 0)
 			}
 			if tt.unpaid {
 				b.trip.unpaidUntil = at(time.Second + fareRetry)

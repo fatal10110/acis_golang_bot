@@ -266,7 +266,7 @@ func TestPvPDuelClearRouteAhead(t *testing.T) {
 	detour := Point{X: corner.X, Y: corner.Y + 600, Z: corner.Z}
 	w.route = append([]Point{w.route[0], corner, detour}, w.route[2:]...)
 	aggroMob(t, b, Point{X: detour.X, Y: detour.Y + 380, Z: detour.Z}, clearAggro)
-	at := s.arrival().Add(-s.aheadLead())
+	at := s.Arrival().Add(-s.AheadLead())
 	if !s.Moving(at) || !b.moveOK(s.Position(at), stand, at) || !b.moveOK(w.seg.to, corner, at) {
 		t.Fatalf("scene: the bot must still move, and the straight line to %v and the click-ahead pass moveOK", stand)
 	}

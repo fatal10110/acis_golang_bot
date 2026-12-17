@@ -93,7 +93,7 @@ func (m *TravelMap) refGear(gc GearClass, grade int32) (items []datapack.Item, f
 			items = append(items, m.gear[it.TemplateID].tmpl) // the pair's second
 		}
 	}
-	return items, m.setFuncs(&w)
+	return items, m.SetFuncs(&w)
 }
 
 // indexUnwielded is the weapons of gear a player cannot get: not among sold
@@ -218,14 +218,14 @@ type refKey struct {
 	bow   bool
 }
 
-// refFighter is the reference opponent of class at level
+// RefFighter is the reference opponent of class at level
 // (docs/pvp/model.md "Engage estimate", "PvP value"): its class template at level
 // wearing the grade-typical gear (refGear) of its build (refGearClass, a
 // bow one where bow) at the Expertise grade of level, no dyes, no passive
 // skills; below level 20 (no grade) the bare template. The caller sets
 // Row; ok is false without class's template. The engage estimate
 // (Brain.pvpRef) and the PvP value mix (mixShares) both use it.
-func (m *TravelMap) refFighter(class int32, bow bool, level int) (charmodel.Fighter, bool) {
+func (m *TravelMap) RefFighter(class int32, bow bool, level int) (charmodel.Fighter, bool) {
 	cl, ok := m.classes[class]
 	if !ok {
 		return charmodel.Fighter{}, false
@@ -247,7 +247,7 @@ func (b *Brain) pvpRef(m *TravelMap, class int32, bow bool, level int) (charmode
 	if f, ok := p.refs[key]; ok {
 		return f, true
 	}
-	f, ok := m.refFighter(class, bow, level)
+	f, ok := m.RefFighter(class, bow, level)
 	if !ok {
 		return charmodel.Fighter{}, false
 	}

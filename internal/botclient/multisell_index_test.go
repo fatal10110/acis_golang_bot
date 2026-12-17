@@ -174,7 +174,7 @@ func TestIndexMultisells(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			var got []source
-			for _, s := range m.multisellSources(tt.product) {
+			for _, s := range m.MultisellSources(tt.product) {
 				got = append(got, source{s.list.name, s.list.id, s.list.applyTaxes, s.entry, reachedOf(s.list.reach)})
 			}
 			if !reflect.DeepEqual(got, tt.want) {
@@ -182,7 +182,7 @@ func TestIndexMultisells(t *testing.T) {
 			}
 		})
 	}
-	if src := m.multisellSources(2517); len(src) == 1 && !reflect.DeepEqual(src[0].list.rows, dp.Multisells[0].Rows) {
+	if src := m.MultisellSources(2517); len(src) == 1 && !reflect.DeepEqual(src[0].list.rows, dp.Multisells[0].Rows) {
 		t.Errorf("duals rows = %+v, want the list's", src[0].list.rows)
 	}
 
@@ -206,7 +206,7 @@ func TestShippedMultisellSources(t *testing.T) {
 		t.Fatalf("load: %v", err)
 	}
 	find := func(product int32, list string) *multisellList {
-		for _, s := range m.multisellSources(product) {
+		for _, s := range m.MultisellSources(product) {
 			if s.list.name == list {
 				return s.list
 			}

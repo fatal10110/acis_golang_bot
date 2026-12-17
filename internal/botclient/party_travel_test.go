@@ -98,7 +98,7 @@ func TestPartyTripGather(t *testing.T) {
 				return
 			}
 			linked := start + 5*time.Second
-			gw := b.persona.Lead.withDefaults().GatherWait
+			gw := b.persona.Lead.WithDefaults().GatherWait
 			runTrainerSteps(t, b, []trainerStep{
 				{name: "still held", at: linked + gw - time.Second, wantRule: "travel"},
 				{name: "GatherWait out: the link", at: linked + gw, wantRule: "travel", wantKind: ActBypass, wantPayload: destLink},
@@ -140,7 +140,7 @@ func TestPartyTripRegroup(t *testing.T) {
 			if b.trip.v.active() {
 				t.Fatal("trip still on after its landing")
 			}
-			gw := b.persona.Lead.withDefaults().GatherWait
+			gw := b.persona.Lead.WithDefaults().GatherWait
 			free := gw
 			switch {
 			case len(tt.ms) == 0:

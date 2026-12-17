@@ -58,7 +58,7 @@ func (b *Brain) liveServitor() *Servitor {
 func (b *Brain) servitorOrder(id int32, now time.Time) (Action, bool) {
 	s, o := b.liveServitor(), &b.servitorOrders
 	switch {
-	case s == nil, s.Target == id && o.stopped != id, b.world.Target != id, !b.world.monster(id), now.Before(o.held):
+	case s == nil, s.Target == id && o.stopped != id, b.world.Target != id, !b.world.Monster(id), now.Before(o.held):
 		return Action{}, false
 	case o.servitor == s.ObjectID && o.target == id && now.Sub(o.at) < servitorOrderRetry:
 		return Action{}, false
@@ -186,16 +186,16 @@ func (b *Brain) servitorGuardTarget(s *Servitor, now time.Time) int32 {
 		if b.engaged == t || b.opened == t {
 			return 0
 		}
-		if b.world.monster(t) && (b.world.attacking(t, now) || hitsServitor(t)) && !b.restrained(t) {
+		if b.world.Monster(t) && (b.world.Attacking(t, now) || hitsServitor(t)) && !b.restrained(t) {
 			return t
 		}
 	}
 	for _, id := range b.attackers(now) {
-		if b.world.monster(id) && !b.restrained(id) {
+		if b.world.Monster(id) && !b.restrained(id) {
 			return id
 		}
 	}
-	if id := s.AttackedBy; hitsServitor(id) && b.world.monster(id) && b.mayFight(id, now) && !b.restrained(id) {
+	if id := s.AttackedBy; hitsServitor(id) && b.world.Monster(id) && b.mayFight(id, now) && !b.restrained(id) {
 		return id
 	}
 	return 0

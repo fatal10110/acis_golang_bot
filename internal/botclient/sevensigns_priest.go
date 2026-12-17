@@ -164,7 +164,7 @@ func (s *signsErrand) priestSent(a Action, now time.Time) {
 // selected NPC, whose list a MultiSellChoose must match.
 func (b *Brain) priestTalk(now time.Time) (Action, bool) {
 	s := &b.signs
-	o := b.world.object(s.v.obj)
+	o := b.world.Object(s.v.obj)
 	if o == nil || o.Dead || b.world.Target != s.v.obj {
 		b.giveUp(errandSigns, stepTalk, reasonLost, now)
 		s.end(now, signsFresh)

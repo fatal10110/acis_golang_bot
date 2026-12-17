@@ -120,7 +120,7 @@ const (
 // (immobile: no walk starts).
 func (b *Brain) engageWalk(id int32, r reach, now time.Time) (Action, bool) {
 	w := b.walker()
-	o := b.world.object(id)
+	o := b.world.Object(id)
 	if w.nav == nil || o == nil || b.immobile(now) {
 		return Action{}, false
 	}

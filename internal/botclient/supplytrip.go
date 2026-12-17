@@ -379,7 +379,7 @@ func (b *Brain) gateHome(now time.Time) (Action, bool) {
 // and one that closes in during the read only deals damage.
 func (b *Brain) safeToEscape(now time.Time) bool {
 	for id := range b.world.Attackers {
-		if b.world.attacking(id, now) {
+		if b.world.Attacking(id, now) {
 			return false
 		}
 	}
@@ -456,7 +456,7 @@ func (b *Brain) nearSlotLeader(now time.Time) bool {
 	if !ok {
 		return false
 	}
-	r := int64(b.persona.Lead.withDefaults().GatherRange)
+	r := int64(b.persona.Lead.WithDefaults().GatherRange)
 	return dist2(b.world.Self.Position(now), lead.pos) <= r*r
 }
 
@@ -484,7 +484,7 @@ func (b *Brain) supplyCause() tripCause {
 		v.potions = true
 	}
 	// A trip to buy or sell at a merchant is of no use without the shop.
-	shop := b.persona.has(FeatureShop)
+	shop := b.persona.Has(FeatureShop)
 	switch {
 	case b.penaltyTrip():
 		return causePenalty

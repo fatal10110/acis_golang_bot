@@ -166,7 +166,7 @@ func (b *Brain) workshopGearRows() []WarehouseRow {
 			contents = append(contents, it)
 		}
 	}
-	want := b.cfg.Travel.crystallizeWant(contents, nil, level, room)
+	want := b.cfg.Travel.CrystallizeWant(contents, nil, level, room)
 	rows := make([]WarehouseRow, 0, len(want))
 	for _, t := range slices.Sorted(maps.Keys(want)) {
 		rows = append(rows, WarehouseRow{TemplateID: t, Count: want[t]})

@@ -30,9 +30,9 @@ func indexMonsters(npcs map[int32]datapack.NPC) map[int32]charmodel.Profile {
 	return out
 }
 
-// monsterOf is NPC template npcID's final stats; ok is false for one the
+// MonsterOf is NPC template npcID's final stats; ok is false for one the
 // map lacks or without a map.
-func (m *TravelMap) monsterOf(npcID int32) (charmodel.Profile, bool) {
+func (m *TravelMap) MonsterOf(npcID int32) (charmodel.Profile, bool) {
 	if m == nil {
 		return charmodel.Profile{}, false
 	}
@@ -53,7 +53,7 @@ func (b *Brain) finisherCast(id int32, rot []Step, st stepState, underReserve bo
 	if margin <= 0 || underReserve || st.player || o == nil || o.Kind == KindPlayer || o.MaxHP <= 0 {
 		return Action{}, false
 	}
-	mob, ok := b.cfg.Travel.monsterOf(o.NPCID)
+	mob, ok := b.cfg.Travel.MonsterOf(o.NPCID)
 	if !ok || mob.MaxHP <= 0 || b.world.Self.MAtk <= 0 {
 		return Action{}, false
 	}
@@ -71,7 +71,7 @@ func (b *Brain) finisherCast(id int32, rot []Step, st stepState, underReserve bo
 	}
 	var kills []kill
 	for _, s := range rot {
-		if s.rank() != rankAttack || s.Target != TargetEnemy && s.Target != TargetLeaderTarget {
+		if s.Rank() != rankAttack || s.Target != TargetEnemy && s.Target != TargetLeaderTarget {
 			continue
 		}
 		sk, ok := b.skillData(s.Skill)

@@ -60,8 +60,8 @@ const (
 	FighterClasses
 )
 
-// fits reports whether class id classID is of kind k.
-func (k ClassKind) fits(classID int32) bool {
+// Fits reports whether class id classID is of kind k.
+func (k ClassKind) Fits(classID int32) bool {
 	switch k {
 	case MysticClasses:
 		return slices.Contains(mysticClasses, classID)
@@ -236,7 +236,7 @@ func servedShops(dp *datapack.Datapack) (lists []datapack.BuyList, noSell map[in
 			continue
 		}
 		if dp.HTML != nil && (typ == npcTypeMerchant || typ == npcTypeFisherman) {
-			links := pages.read(pages.chatPage(ChatDirs[typ], l.NPCID, 0)).bypasses
+			links := pages.Read(pages.ChatPage(ChatDirs[typ], l.NPCID, 0)).bypasses
 			if !slices.ContainsFunc(links, func(c string) bool { return strings.EqualFold(c, "Sell") }) {
 				noSell[l.NPCID] = true
 			}

@@ -58,7 +58,7 @@ func TestWalkWake(t *testing.T) {
 			answer: answer,
 			act: func(t *testing.T, b *Brain, seg segment) time.Time {
 				end := t0.Add(wakeAnswerLag + landTicks(math.Sqrt(float64(horizontal2(seg.from, seg.to))))*positionTick)
-				if got := b.world.Self.arrival(); got != end {
+				if got := b.world.Self.Arrival(); got != end {
 					t.Fatalf("arrival at %v, want %v", got.Sub(t0), end.Sub(t0))
 				}
 				due := end.Add(positionTick)
@@ -72,35 +72,35 @@ func TestWalkWake(t *testing.T) {
 			name:   "slower speed mid-walk moves the wake later",
 			answer: answer,
 			act: func(t *testing.T, b *Brain, _ segment) time.Time {
-				before := b.world.Self.arrival()
+				before := b.world.Self.Arrival()
 				now := at(500 * time.Millisecond)
 				b.handleOne(t, UserInfo{
 					ObjectID: selfID, Name: "bot7", RunSpeed: 80, WalkSpeed: 50, Running: true,
 					HP: 100, MaxHP: 100, Pos: b.world.Self.Position(now),
 				}, now)
-				if !b.world.Self.arrival().After(before) {
-					t.Fatalf("arrival %v, want later than %v", b.world.Self.arrival().Sub(t0), before.Sub(t0))
+				if !b.world.Self.Arrival().After(before) {
+					t.Fatalf("arrival %v, want later than %v", b.world.Self.Arrival().Sub(t0), before.Sub(t0))
 				}
-				return b.world.Self.arrival().Add(positionTick)
+				return b.world.Self.Arrival().Add(positionTick)
 			},
 		},
 		{
 			name:   "ValidateLocation behind moves the wake later",
 			answer: answer,
 			act: func(t *testing.T, b *Brain, _ segment) time.Time {
-				before := b.world.Self.arrival()
+				before := b.world.Self.Arrival()
 				b.handleOne(t, ValidateLocation{ObjectID: selfID, Pos: Point{X: -250}}, at(500*time.Millisecond))
-				if !b.world.Self.arrival().After(before) {
-					t.Fatalf("arrival %v, want later than %v", b.world.Self.arrival().Sub(t0), before.Sub(t0))
+				if !b.world.Self.Arrival().After(before) {
+					t.Fatalf("arrival %v, want later than %v", b.world.Self.Arrival().Sub(t0), before.Sub(t0))
 				}
-				return b.world.Self.arrival().Add(positionTick)
+				return b.world.Self.Arrival().Add(positionTick)
 			},
 		},
 		{
 			name:   "held decision spends the wake and sleeps until the tick",
 			answer: answer,
 			act: func(t *testing.T, b *Brain, _ segment) time.Time {
-				due := b.world.Self.arrival().Add(positionTick)
+				due := b.world.Self.Arrival().Add(positionTick)
 				if got := b.decisionAt(); got != due {
 					t.Fatalf("decision at %v, want the wake at %v", got.Sub(t0), due.Sub(t0))
 				}
@@ -116,14 +116,14 @@ func TestWalkWake(t *testing.T) {
 			act: func(t *testing.T, b *Brain, _ segment) time.Time {
 				b.handleOne(t, StatusUpdate{ObjectID: selfID, Set: StatusHP, HP: 60}, at(200*time.Millisecond))
 				react := b.decisionAt()
-				if !react.Before(b.world.Self.arrival()) {
+				if !react.Before(b.world.Self.Arrival()) {
 					t.Fatalf("reaction at %v, want before the arrival", react.Sub(t0))
 				}
 				if err := b.wake(react); err != nil {
 					t.Fatal(err)
 				}
 				b.nextTick = t0.Add(time.Minute)
-				return b.world.Self.arrival().Add(positionTick)
+				return b.world.Self.Arrival().Add(positionTick)
 			},
 		},
 		{
@@ -135,12 +135,12 @@ func TestWalkWake(t *testing.T) {
 				if a, _ := walkStep(t, b, other, at(time.Second)); a.kind != ActHold {
 					t.Fatalf("%v sent mid-segment", a.kind)
 				}
-				due := b.world.Self.arrival().Add(positionTick)
+				due := b.world.Self.Arrival().Add(positionTick)
 				a, _ := walkStep(t, b, other, due)
 				if a.kind != ActMove || horizontal2(moveOrigin(a.payload), seg.to) > walkSlop*walkSlop {
 					t.Fatalf("at the wake: %v from %+v, want the next segment from %+v", a.kind, moveOrigin(a.payload), seg.to)
 				}
-				return b.world.Self.arrival().Add(positionTick)
+				return b.world.Self.Arrival().Add(positionTick)
 			},
 		},
 		{
@@ -150,12 +150,12 @@ func TestWalkWake(t *testing.T) {
 			},
 			act: func(t *testing.T, b *Brain, _ segment) time.Time {
 				end := t0.Add(wakeAnswerLag + landTicks(600)*positionTick)
-				if got := b.world.Self.arrival(); got != end {
+				if got := b.world.Self.Arrival(); got != end {
 					t.Fatalf("arrival at %v, want the server's move's end %v", got.Sub(t0), end.Sub(t0))
 				}
 				// The hold (#501): a next leg of the server's route may still
 				// come, so no decision before the end plus a tick plus A.
-				due := end.Add(positionTick + b.world.Self.lag())
+				due := end.Add(positionTick + b.world.Self.Lag())
 				if got := b.decisionAt(); got != due {
 					t.Fatalf("decision at %v, want the hold's end %v", got.Sub(t0), due.Sub(t0))
 				}
@@ -165,7 +165,7 @@ func TestWalkWake(t *testing.T) {
 				if a, _ := walkStep(t, b, dest, due); a.kind != ActMove {
 					t.Fatalf("at the wake: %v, want the replan's segment", a.kind)
 				}
-				return b.world.Self.arrival().Add(positionTick)
+				return b.world.Self.Arrival().Add(positionTick)
 			},
 		},
 		{
@@ -198,7 +198,7 @@ func TestWalkWake(t *testing.T) {
 			name:   "paced Appearing does not spin",
 			answer: answer,
 			act: func(t *testing.T, b *Brain, _ segment) time.Time {
-				due := b.world.Self.arrival().Add(positionTick)
+				due := b.world.Self.Arrival().Add(positionTick)
 				b.appearing = true
 				b.pace.refill(due)
 				b.pace.tokens = 0

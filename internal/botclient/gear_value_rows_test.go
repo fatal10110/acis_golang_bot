@@ -90,7 +90,7 @@ func shippedBrain(t *testing.T, class, level int32, role Role, harmless bool, ma
 		t.Fatal(err)
 	}
 	m := *shipped
-	target, ok := m.refMob(int(level))
+	target, ok := m.RefMob(int(level))
 	if !ok {
 		t.Fatalf("no reference monster at level %d", level)
 	}

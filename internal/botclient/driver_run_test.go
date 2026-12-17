@@ -434,7 +434,7 @@ func TestDriverEnds(t *testing.T) {
 			claims := NewPartyClaims()
 			d := testDriver(t, BrainConfig{PartyClaims: claims})
 			d.Enter(t0, driverSelf, driverHP)
-			if !claims.claim("Leader", selfID, t0) {
+			if !claims.Claim("Leader", selfID, t0) {
 				t.Fatal("claim refused on an empty table")
 			}
 			// Behind the mail in the brain's hands: the end answers it.

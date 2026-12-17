@@ -37,7 +37,7 @@ func classBuffs(class, level int32) []Buff {
 	var out []Buff
 	for _, bf := range line.Buffs {
 		if bf.From <= level && (bf.Role == RoleNone || bf.Role == RoleSupport) && memberBuff(bf) && len(bf.Weapons) == 0 {
-			out = append(out, bf.fromTable())
+			out = append(out, bf.FromTable())
 		}
 	}
 	return out
@@ -103,7 +103,7 @@ func (b *Brain) buffHold(due []buffKey, since *map[buffKey]time.Time, now time.T
 	if *since == nil {
 		*since = map[buffKey]time.Time{}
 	}
-	wait, hold := b.persona.Lead.withDefaults().GatherWait, false
+	wait, hold := b.persona.Lead.WithDefaults().GatherWait, false
 	for _, k := range due {
 		t, ok := (*since)[k]
 		if !ok {
@@ -214,7 +214,7 @@ func (b *Brain) buffReachTarget(now time.Time) (id int32, at Point, ok bool) {
 		return 0, Point{}, false
 	}
 	weapon, held, from := b.buffWeapon(kit), b.partySkillHeld(now), s.Position(now)
-	far := int64(b.persona.Lead.withDefaults().GatherRange) + partyBuffReach
+	far := int64(b.persona.Lead.WithDefaults().GatherRange) + partyBuffReach
 	for _, k := range slices.Sorted(maps.Keys(b.world.Party.Members)) {
 		m := b.world.Party.Members[k]
 		pos, seen, known := b.mateAt(k, now)
@@ -249,7 +249,7 @@ func (b *Brain) kitBuffFor(bf Buff, id int32, weapon string, class int32) bool {
 			return false
 		}
 	}
-	return bf.fits(weapon, class)
+	return bf.Fits(weapon, class)
 }
 
 // ruleCombatRebuff renews a buffer's kit buffs between swings in a long

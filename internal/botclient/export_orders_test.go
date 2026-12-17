@@ -58,20 +58,11 @@ const (
 	TravelDest         = travelDest
 )
 
-// KeepOrder leases the demand order on items to bot, as its party's leader
-// does.
-func (c *GroundClaims) KeepOrder(bot int32, items []int32, now time.Time) {
-	c.keepOrder(bot, items, now)
-}
-
-// CallFare calls the fare of the carried member name, the object receiver, of
+// CallFareOf calls the fare of the carried member name, the object receiver, of
 // leader's party, as the leader does.
-func (c *PartyClaims) CallFare(name string, receiver int32, leader string, amount, price int64) {
-	c.callFare(name, fareDebt{leader: leader, receiver: receiver, amount: amount, price: price})
+func (c *PartyClaims) CallFareOf(name string, receiver int32, leader string, amount, price int64) {
+	c.CallFare(name, fareDebt{leader: leader, receiver: receiver, amount: amount, price: price})
 }
-
-// Purse is the adena the carried bot name published to its leader.
-func (c *PartyClaims) Purse(name string) (int64, bool) { return c.purse(name) }
 
 // FixtureHunt is the persona and the game data of a bot that hunts: its PvP
 // modes, and the class templates the fight estimate takes.
@@ -129,19 +120,19 @@ func KeeperPage(obj int32) NpcHtmlMessage {
 // DemandPays publishes customer's demand piece of item, which it pays pays
 // for, as its session does.
 func (r *StoreRegistry) DemandPays(customer, item int32, pays int64) {
-	r.setDemand(customer, []DemandPiece{{item: item, most: pays, pays: pays}})
+	r.SetDemand(customer, []DemandPiece{{item: item, most: pays, pays: pays}})
 }
 
 // StandReady claims customer's posted hand-over as crafter and stands ready
 // for it at at, as the buyer's session does.
 func (r *StoreRegistry) StandReady(customer, crafter int32, at Point, now time.Time) bool {
-	town, ok := r.town(at)
+	town, ok := r.Town(at)
 	if !ok {
 		return false
 	}
 	for _, id := range r.postedHandovers(customer) {
-		if r.claimHandover(id, crafter, town, now) {
-			return r.readyHandover(id, crafter, at, now)
+		if r.ClaimHandover(id, crafter, town, now) {
+			return r.ReadyHandover(id, crafter, at, now)
 		}
 	}
 	return false

@@ -114,7 +114,7 @@ func TestOwnerTownStranded(t *testing.T) {
 				{ObjectID: slotLeaderID, Name: "Leader", Level: tc.level + 5},
 				{ObjectID: slotMateID, Name: "Mate", Level: tc.level + 4},
 			}})
-			if !b.partyStrand.carried || !b.cfg.PartyClaims.carries([]string{tc.name}) {
+			if !b.partyStrand.carried || !b.cfg.PartyClaims.Carries([]string{tc.name}) {
 				t.Fatal("joined stranded, not carried")
 			}
 			reportLeader(t, b, late.Add(time.Second), leader)

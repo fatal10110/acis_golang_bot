@@ -251,7 +251,7 @@ func (b *Brain) blinking(id int32, o *Object, now time.Time) bool {
 	if o.Karma > 0 || o.PvPFlag != 2 || b.inDuel(now) || b.inOlympiad(now) || b.persona.PvP.FightWar && b.atWar(id) {
 		return false
 	}
-	if v := b.karma.victim; b.pkVictim(v, now) && b.world.object(v) == o {
+	if v := b.karma.victim; b.pkVictim(v, now) && b.world.Object(v) == o {
 		// The guards are off for PK mode's victim (docs/pvp/karma.md).
 		return false
 	}
@@ -275,7 +275,7 @@ func (b *Brain) edgeWatched(id int32, o *Object, now time.Time) (w *Object, ok b
 		return nil, true
 	}
 	if o.Summon {
-		owner := b.world.object(b.playerNamed(b.pvp.owners[id]))
+		owner := b.world.Object(b.playerNamed(b.pvp.owners[id]))
 		return owner, owner != nil
 	}
 	return o, true
@@ -308,7 +308,7 @@ func (b *Brain) edgeHeld(id int32, w *Object, landing time.Duration, now time.Ti
 // damageHeld reports whether the guards hold a damage step on id landing
 // in landing at now: the flag guard, or the arena-edge rule.
 func (b *Brain) damageHeld(id int32, landing time.Duration, now time.Time) bool {
-	o := b.world.object(id)
+	o := b.world.Object(id)
 	if !guarded(o) {
 		return false
 	}
@@ -344,7 +344,7 @@ func (b *Brain) stepHeld(id, skill int32, now time.Time) bool {
 
 // swingHeld reports whether the guards hold the bot's swing at id at now.
 func (b *Brain) swingHeld(id int32, now time.Time) bool {
-	return b.damageHeld(id, b.world.swingLength(), now) ||
+	return b.damageHeld(id, b.world.SwingLength(), now) ||
 		b.duelHeld(id, now) && !b.meleeInRange(id, now)
 }
 
@@ -419,7 +419,7 @@ func (b *Brain) guardDue(now time.Time) int32 {
 	if inFlight {
 		id = g.castOn
 	}
-	o := b.world.object(id)
+	o := b.world.Object(id)
 	if !guarded(o) || o.Dead {
 		return 0
 	}
@@ -436,7 +436,7 @@ func (b *Brain) guardDue(now time.Time) int32 {
 	case w == nil:
 		return 0
 	}
-	if id == g.intent && b.edgeHeld(0, w, b.world.swingLength(), now) {
+	if id == g.intent && b.edgeHeld(0, w, b.world.SwingLength(), now) {
 		return id
 	}
 	if inFlight && b.world.Self.Landing(now) && b.edgeHeld(id, w, b.world.Self.castEnd.Sub(now), now) {
@@ -515,7 +515,7 @@ func (b *Brain) guardWake(ev Event, now time.Time) time.Time {
 // motion's arrival, so the frames sampled are bounded by its length.
 func (b *Brain) edgeCross(now time.Time) time.Time {
 	id := b.pvp.guard.intent
-	o := b.world.object(id)
+	o := b.world.Object(id)
 	if !guarded(o) || o.Dead {
 		return time.Time{}
 	}
@@ -523,8 +523,8 @@ func (b *Brain) edgeCross(now time.Time) time.Time {
 	if !ok || w == nil || !w.Moving(now) {
 		return time.Time{}
 	}
-	swing, frame := b.world.swingLength(), time.Second/FrameRate
-	end := w.move.end().Add(frame)
+	swing, frame := b.world.SwingLength(), time.Second/FrameRate
+	end := w.move.End().Add(frame)
 	for t := now.Add(frame); !t.After(end); t = t.Add(frame) {
 		if b.edgeHeld(0, w, swing, t) {
 			return t

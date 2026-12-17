@@ -417,9 +417,9 @@ func indexDungeonGates(dp *datapack.Datapack, spawns map[int32][]Point) []Gateke
 	return out
 }
 
-// gate is gatekeeper gi of the trip search: a standard one below
+// Gate is gatekeeper gi of the trip search: a standard one below
 // len(gatekeepers), a dungeon gatekeeper past them.
-func (m *TravelMap) gate(gi int) *Gatekeeper {
+func (m *TravelMap) Gate(gi int) *Gatekeeper {
 	if gi < len(m.gatekeepers) {
 		return &m.gatekeepers[gi]
 	}
@@ -435,7 +435,7 @@ func (b *Brain) gateOpen(gi int, now time.Time) bool {
 	if gi < len(m.gatekeepers) {
 		return true
 	}
-	g := m.gate(gi)
+	g := m.Gate(gi)
 	return b.signsMode() && (g.seal == 0 || b.signsEnters(g.seal, now))
 }
 
@@ -609,7 +609,7 @@ func (b *Brain) ruleTravel(now time.Time) (Action, bool) {
 		}
 		// No teleport: the server refused the trip (adena short, a
 		// besieged castle, a dungeon gatekeeper's verdict).
-		if g := b.cfg.Travel.gate(tr.gk); g.seal != 0 {
+		if g := b.cfg.Travel.Gate(tr.gk); g.seal != 0 {
 			b.signsRefused(g.seal, now)
 		}
 		follow := tr.follow
@@ -702,7 +702,7 @@ func (b *Brain) tripTeleported(now time.Time) {
 	tr.onward = onward
 	b.spot.retryAt = time.Time{}
 	if b.leadsBotMembers() {
-		tr.regroupUntil = now.Add(b.persona.Lead.withDefaults().GatherWait)
+		tr.regroupUntil = now.Add(b.persona.Lead.WithDefaults().GatherWait)
 	}
 }
 
@@ -776,9 +776,9 @@ func (b *Brain) planTrip(here navPoint, now time.Time, full bool) {
 	r, p, w := b.cfg.Spots, &b.persona.Spots, b.spotWeight()
 	lo, hi, _ := b.fitBand()
 	band := func(i int) bool { return b.spotFitsBand(&r.spots[i], lo, hi, now) }
-	tiers := []func(int) bool{func(i int) bool { return band(i) && r.hasRoomFor(i, w) }}
+	tiers := []func(int) bool{func(i int) bool { return band(i) && r.HasRoomFor(i, w) }}
 	if full && p.Overflow {
-		tiers = append(tiers, func(i int) bool { return band(i) && r.withinLimit(i, w) })
+		tiers = append(tiers, func(i int) bool { return band(i) && r.WithinLimit(i, w) })
 	}
 	if full && p.Beside {
 		tiers = append(tiers, band)
@@ -803,9 +803,9 @@ func (b *Brain) starterTrip(here navPoint, now time.Time, onward int) bool {
 	r := b.cfg.Spots
 	b.trip.onward = onward
 	starter := func(i int) bool { return b.starterFits(&r.spots[i], now) }
-	tiers := []func(int) bool{func(i int) bool { return starter(i) && r.hasRoomFor(i, 1) }}
+	tiers := []func(int) bool{func(i int) bool { return starter(i) && r.HasRoomFor(i, 1) }}
 	if b.persona.Spots.Overflow {
-		tiers = append(tiers, func(i int) bool { return starter(i) && r.withinLimit(i, 1) })
+		tiers = append(tiers, func(i int) bool { return starter(i) && r.WithinLimit(i, 1) })
 	}
 	return b.planPath(here, now, nil, 0, tiers...)
 }
@@ -816,7 +816,7 @@ func (b *Brain) starterTrip(here navPoint, now time.Time, onward int) bool {
 // (storeTownRadius for planTown, arenaLanding for planArena). It reports
 // whether it planned a trip.
 func (b *Brain) planPath(here navPoint, now time.Time, towns []Point, within float64, tiers ...func(int) bool) bool {
-	if !b.persona.has(FeatureGatekeeperTrip) {
+	if !b.persona.Has(FeatureGatekeeperTrip) {
 		return false
 	}
 	m, tr, p, s := b.cfg.Travel, &b.trip, &b.persona.Travel, &b.world.Self
@@ -874,7 +874,7 @@ func (b *Brain) planPath(here navPoint, now time.Time, towns []Point, within flo
 			expanded++
 			switch l.key.kind {
 			case tripSpot, tripTown:
-				g := m.gate(l.gk)
+				g := m.Gate(l.gk)
 				tr.v = npcVisit{npcID: g.npcID, at: g.at}
 				tr.step, tr.gk, tr.dest, tr.onward, tr.price, tr.goal = tripTalk, l.gk, l.dest, l.hops-1, int64(l.price), l.p.at
 				return true
@@ -882,7 +882,7 @@ func (b *Brain) planPath(here navPoint, now time.Time, towns []Point, within flo
 				if l.hops >= maxHops {
 					continue
 				}
-				for _, d := range m.gate(l.key.i).dests {
+				for _, d := range m.Gate(l.key.i).dests {
 					price := l.price + d.price
 					if price > budget {
 						continue
@@ -909,7 +909,7 @@ func (b *Brain) planPath(here navPoint, now time.Time, towns []Point, within flo
 			// Where the bot stands or a destination: walks to the gatekeepers in
 			// reach, and from a destination to the spots.
 			for gi := range len(m.gatekeepers) + len(m.dungeonGates) {
-				g := m.gate(gi)
+				g := m.Gate(gi)
 				if tr.shunned.held(gi, now) || horizontal2(l.p.at, g.at) > reach || !b.gateOpen(gi, now) {
 					continue
 				}

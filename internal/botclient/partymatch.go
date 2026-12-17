@@ -78,9 +78,9 @@ func defaultRoomPolicy() RoomPolicy {
 	return RoomPolicy{Join: true, ListEvery: 2 * time.Minute, Wait: 2 * time.Minute, Retry: 15 * time.Minute}
 }
 
-// withDefaults is p with each timing not above zero the default's, and
+// WithDefaults is p with each timing not above zero the default's, and
 // none below its floor.
-func (p RoomPolicy) withDefaults() RoomPolicy {
+func (p RoomPolicy) WithDefaults() RoomPolicy {
 	d := defaultRoomPolicy()
 	return RoomPolicy{
 		Join:      p.Join,
@@ -175,7 +175,7 @@ func roomListAction() Action {
 // All under the frame bucket; the server gates none of them beyond the
 // frame flood limits (network/client_dispatch.go).
 func (b *Brain) ruleRooms(now time.Time) (Action, bool) {
-	v, pol := &b.rooms, b.persona.Rooms.withDefaults()
+	v, pol := &b.rooms, b.persona.Rooms.WithDefaults()
 	inParty := b.world.Party.In()
 	if v.asked.leader != "" && (inParty || now.Sub(v.asked.at) >= pol.Wait) {
 		if !inParty {
@@ -220,7 +220,7 @@ func (b *Brain) ruleRooms(now time.Time) (Action, bool) {
 			v.next = now.Add(b.between(0, pol.ListEvery))
 		}
 	}
-	if now.Before(v.next) || !b.cfg.PartyClaims.listTurn(now) {
+	if now.Before(v.next) || !b.cfg.PartyClaims.ListTurn(now) {
 		return Action{}, false
 	}
 	return roomListAction(), true
@@ -255,7 +255,7 @@ func (b *Brain) mayVolunteer(now time.Time) bool {
 		return false
 	}
 	// A claim of the bot's own room join is no other party's.
-	if leader, _, ok := c.held(w.Self.ObjectID); ok && leader != b.rooms.pick.Leader && leader != b.rooms.asked.leader {
+	if leader, _, ok := c.HeldBy(w.Self.ObjectID); ok && leader != b.rooms.pick.Leader && leader != b.rooms.asked.leader {
 		return false
 	}
 	return !b.onErrand()
@@ -290,12 +290,12 @@ func (b *Brain) pickRoom(now time.Time) (PartyRoom, bool) {
 			continue
 		}
 		if b.knownGM(r.Leader, now) {
-			if c.claimRoom(r.Leader, self.ObjectID, r.MaxMembers-r.Members) {
+			if c.ClaimRoom(r.Leader, self.ObjectID, r.MaxMembers-r.Members) {
 				return r, true
 			}
 			continue
 		}
-		if !b.cfg.markers.Marks(r.Leader) && c.claim(r.Leader, self.ObjectID, now) {
+		if !b.cfg.markers.Marks(r.Leader) && c.Claim(r.Leader, self.ObjectID, now) {
 			return r, true
 		}
 	}
@@ -308,14 +308,14 @@ func (b *Brain) pickRoom(now time.Time) (PartyRoom, bool) {
 // looks like a player.
 func (b *Brain) knownGM(name string, now time.Time) bool {
 	a := b.cfg.Authority
-	return a != nil && a.knowsName(b.world, name, now)
+	return a != nil && a.KnowsName(b.world, name, now)
 }
 
 // releaseRoomJoin gives back the bot's place among the bots asking to
 // enter a GM's room (PartyClaims.claimRoom), if any.
 func (b *Brain) releaseRoomJoin() {
 	if c := b.cfg.PartyClaims; c != nil {
-		c.releaseRoom(b.world.Self.ObjectID)
+		c.ReleaseRoom(b.world.Self.ObjectID)
 	}
 }
 
@@ -354,12 +354,12 @@ func (b *Brain) answerRoomInvite(now time.Time) (Action, bool) {
 		// the next tick, after the invitation lapsed.
 		v.invite.accept = false
 		if c := b.cfg.PartyClaims; c != nil {
-			if leader, _, ok := c.held(b.world.Self.ObjectID); ok && leader == inv.Requester {
-				c.release(b.world.Self.ObjectID)
+			if leader, _, ok := c.HeldBy(b.world.Self.ObjectID); ok && leader == inv.Requester {
+				c.Release(b.world.Self.ObjectID)
 			}
 		}
 		return roomAnswerAction(false), true
-	case b.cfg.PartyClaims.listTurn(now):
+	case b.cfg.PartyClaims.ListTurn(now):
 		return Action{kind: ActRoomRelist, payload: roomListAction().payload}, true
 	}
 	return Action{}, false
@@ -372,7 +372,7 @@ func (b *Brain) answerRoomInvite(now time.Time) (Action, bool) {
 // the persona's JoinParty accepts requester.
 func (b *Brain) mayAnswerRoom(requester string, now time.Time) bool {
 	v := &b.rooms
-	if !b.persona.has(FeaturePartyRooms) || requester == "" || strings.EqualFold(requester, b.world.Self.Name) || b.store.active() || b.world.Self.StoreType != 0 ||
+	if !b.persona.Has(FeaturePartyRooms) || requester == "" || strings.EqualFold(requester, b.world.Self.Name) || b.store.active() || b.world.Self.StoreType != 0 ||
 		v.asked.leader != "" || v.inRoom != 0 || b.strandLeft(requester, now) || !b.mayVolunteer(now) {
 		return false
 	}
@@ -393,10 +393,10 @@ func (b *Brain) roomGiveUp(now time.Time, pol RoomPolicy) {
 	v.retry.prune(now)
 	v.retry.set(v.asked.leader, now.Add(pol.Retry))
 	if c := b.cfg.PartyClaims; c != nil {
-		if leader, _, ok := c.held(b.world.Self.ObjectID); ok && leader == v.asked.leader {
-			c.release(b.world.Self.ObjectID)
+		if leader, _, ok := c.HeldBy(b.world.Self.ObjectID); ok && leader == v.asked.leader {
+			c.Release(b.world.Self.ObjectID)
 		}
-		c.releaseRoom(b.world.Self.ObjectID)
+		c.ReleaseRoom(b.world.Self.ObjectID)
 	}
 }
 
@@ -437,7 +437,7 @@ func (b *Brain) roomEvent(ev Event, now time.Time) {
 	case SystemMessage:
 		if e.ID == msgCantEnterPartyRoom && v.asked.leader != "" {
 			// A refused join leaves the bot on the waiting list.
-			b.roomGiveUp(now, b.persona.Rooms.withDefaults())
+			b.roomGiveUp(now, b.persona.Rooms.WithDefaults())
 			v.asked = roomAsk{}
 		}
 	}
@@ -445,7 +445,7 @@ func (b *Brain) roomEvent(ev Event, now time.Time) {
 
 // roomSent records a room request the brain sent at now.
 func (b *Brain) roomSent(a Action, now time.Time) {
-	v, pol := &b.rooms, b.persona.Rooms.withDefaults()
+	v, pol := &b.rooms, b.persona.Rooms.WithDefaults()
 	switch a.kind {
 	case ActRoomList:
 		v.listedAt, v.list, v.got, v.waiting = now, nil, false, true

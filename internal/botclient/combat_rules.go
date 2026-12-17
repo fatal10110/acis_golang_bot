@@ -122,7 +122,7 @@ func selectAction(id int32, from Point) Action {
 // mayFight reports whether the bot may attack id at now: in sight, alive,
 // allowed by MayFight's rules (fightKind) and not blacklisted.
 func (b *Brain) mayFight(id int32, now time.Time) bool {
-	o := b.world.object(id)
+	o := b.world.Object(id)
 	return o != nil && !o.Dead && b.fightKind(id, o, now) != fightNone && !b.blacklist.held(id, now)
 }
 
@@ -131,7 +131,7 @@ func (b *Brain) mayFight(id int32, now time.Time) bool {
 func (b *Brain) attackers(now time.Time) []int32 {
 	var ids []int32
 	for id := range b.world.Attackers {
-		if !b.world.attacking(id, now) {
+		if !b.world.Attacking(id, now) {
 			continue
 		}
 		if id = b.standIn(id, now); !b.mayFight(id, now) {
@@ -152,7 +152,7 @@ func (b *Brain) attackers(now time.Time) []int32 {
 func (b *Brain) damageOf(id int32, now time.Time) int64 {
 	var d int64
 	for k, a := range b.world.Attackers {
-		if k == id || b.world.attacking(k, now) && b.standIn(k, now) == id {
+		if k == id || b.world.Attacking(k, now) && b.standIn(k, now) == id {
 			d += a.Damage
 		}
 	}
@@ -171,8 +171,8 @@ func (b *Brain) unfought(now time.Time) int32 {
 		damage int64
 	)
 	for k, a := range b.world.Attackers {
-		o := b.world.object(k)
-		if o == nil || o.Dead || !b.world.attacking(k, now) {
+		o := b.world.Object(k)
+		if o == nil || o.Dead || !b.world.Attacking(k, now) {
 			continue
 		}
 		karma := b.world.Self.Karma > 0 && b.fightRule(k, o, now) == fightNone
@@ -201,7 +201,7 @@ func (b *Brain) mayFlee(now time.Time) bool {
 	}
 	run := b.world.Self.RunSpeed
 	for id := range b.world.Attackers {
-		if o := b.world.object(id); o != nil && !o.Dead && b.world.attacking(id, now) && o.RunSpeed >= run {
+		if o := b.world.Object(id); o != nil && !o.Dead && b.world.Attacking(id, now) && o.RunSpeed >= run {
 			return false
 		}
 	}
@@ -296,7 +296,7 @@ func (b *Brain) restrainOther(id int32, now time.Time) (Action, bool) {
 func (b *Brain) knowsNuke(rot []Step) bool {
 	return slices.ContainsFunc(rot, func(st Step) bool {
 		s, ok := b.world.Skills[st.Skill]
-		return ok && !s.Passive && st.rank() == rankAttack
+		return ok && !s.Passive && st.Rank() == rankAttack
 	})
 }
 
@@ -354,7 +354,7 @@ func (b *Brain) fight(id int32, now time.Time) Action {
 	}
 	underReserve := withheld || below(s.MP, s.MaxMP, bd.Thresholds.MPReserve)
 	cast := b.rotationCast
-	if o := b.world.object(id); o != nil && o.Kind == KindPlayer {
+	if o := b.world.Object(id); o != nil && o.Kind == KindPlayer {
 		// Against a player: the PvP layer over the row (docs/pvp/layer.md,
 		// D35), for every preset.
 		cast = b.pvpCast
@@ -364,7 +364,7 @@ func (b *Brain) fight(id int32, now time.Time) Action {
 			return a
 		}
 	}
-	if !bd.Kit.Melee.allows(underReserve, !b.world.Party.In()) && b.knowsNuke(bd.Kit.Rotation) {
+	if !bd.Kit.Melee.Allows(underReserve, !b.world.Party.In()) && b.knowsNuke(bd.Kit.Rotation) {
 		return Action{}
 	}
 	r := b.attackReach()
@@ -398,7 +398,7 @@ func (b *Brain) fight(id int32, now time.Time) Action {
 		// water would pull the bot in past its breath (#884): walk to a dry
 		// stand point instead, or give the target up and stop where the bot
 		// stands.
-		if o := b.world.object(id); o != nil && b.walker().chaseWet(s.Position(now), o.Position(now)) {
+		if o := b.world.Object(id); o != nil && b.walker().chaseWet(s.Position(now), o.Position(now)) {
 			if a, walk := b.engageWalk(id, r, now); walk {
 				return b.orStay(a, now)
 			}
@@ -426,7 +426,7 @@ func (b *Brain) fight(id int32, now time.Time) Action {
 // neither flagged nor with karma. A summon never is: the bot fights one with
 // plain Action and casts only.
 func (b *Brain) forced(id int32, now time.Time) bool {
-	o := b.world.object(id)
+	o := b.world.Object(id)
 	return o != nil && o.Kind == KindPlayer && id != b.duelFoe(now) && id != b.olympiadFoe(now) && !Flagged(o) && !b.sameArena(id, now) &&
 		(!b.sameField(id, now) || b.siegeAlly(id))
 }
@@ -467,7 +467,7 @@ func (b *Brain) castRefused(id int32, now time.Time) {
 		fallthrough
 	case msgNotEnoughHP, msgNotEnoughMP, msgInvalidTarget, msgCantSeeTarget:
 		b.castAt = time.Time{}
-		b.world.holdSkill(b.castSkill, now.Add(castRefusedHold))
+		b.world.HoldSkill(b.castSkill, now.Add(castRefusedHold))
 	}
 }
 
@@ -487,7 +487,7 @@ func (b *Brain) chargesRefused(skill int32) {
 		switch {
 		case st.Skill != skill:
 		case st.ChargeToMax:
-			if mx := b.cfg.Travel.maxChargesOf(skill, b.world.Skills[skill].Level); mx > 0 {
+			if mx := b.cfg.Travel.MaxChargesOf(skill, b.world.Skills[skill].Level); mx > 0 {
 				s.Charges = int32(mx)
 			}
 			return
@@ -546,7 +546,7 @@ func (b *Brain) disengage(now time.Time) Action {
 func (b *Brain) sideStep(id int32, now time.Time) Action {
 	from := b.world.Self.Position(now)
 	angle := b.rng.Float64() * 2 * math.Pi
-	if o := b.world.object(id); o != nil {
+	if o := b.world.Object(id); o != nil {
 		if t := o.Position(now); t.X != from.X || t.Y != from.Y {
 			angle = math.Atan2(float64(t.Y-from.Y), float64(t.X-from.X)) + math.Pi/2
 			if b.rng.IntN(2) == 0 {
@@ -644,7 +644,7 @@ func (b *Brain) standCaster(e MagicSkillUse) {
 	if b.castAt.IsZero() || e.SkillID != b.castSkill || e.HitTime < castStopsFrom {
 		return
 	}
-	if m := b.world.motionOf(e.CasterID); m != nil {
+	if m := b.world.MotionOf(e.CasterID); m != nil {
 		*m = StopAt(e.CasterPos)
 	}
 }

@@ -47,7 +47,7 @@ func aheadWalk(t *testing.T) (b *Brain, reg *botmetrics.Registry, first segment,
 	b.handleOne(t, segAnswer(moveOrigin(a.payload), moveTarget(a.payload)), t0.Add(wakeAnswerLag))
 	b.nextTick, b.reactAt = t0.Add(time.Minute), time.Time{}
 	s := &b.world.Self
-	return b, reg, b.walk.seg, s.arrival().Add(-s.aheadLead())
+	return b, reg, b.walk.seg, s.Arrival().Add(-s.AheadLead())
 }
 
 // aheadSent is aheadWalk with the click-ahead sent at at.
@@ -186,7 +186,7 @@ func TestClickAheadRefused(t *testing.T) {
 				sm.swim = swimLine{water: water, speed: s.RunSpeed / 2}
 				s.move.self = &sm
 				s.move = s.move.withLine(s.move.from, s.move.to, s.move.start)
-				if !s.move.wet() {
+				if !s.move.Wet() {
 					t.Fatal("the move in flight is dry")
 				}
 			},
@@ -194,11 +194,11 @@ func TestClickAheadRefused(t *testing.T) {
 		},
 		{
 			name:  "casting",
-			setup: func(_ *testing.T, b *Brain) { b.world.Self.castEnd = b.world.Self.arrival() },
+			setup: func(_ *testing.T, b *Brain) { b.world.Self.castEnd = b.world.Self.Arrival() },
 		},
 		{
 			name:  "swinging",
-			setup: func(_ *testing.T, b *Brain) { b.world.Self.swingEnd = b.world.Self.arrival() },
+			setup: func(_ *testing.T, b *Brain) { b.world.Self.swingEnd = b.world.Self.Arrival() },
 		},
 		{
 			name:  "sitting",
@@ -211,7 +211,7 @@ func TestClickAheadRefused(t *testing.T) {
 			w, s := &b.walk, &b.world.Self
 			w1 := w.route[0]
 			tt.setup(t, b)
-			at := s.arrival().Add(-s.aheadLead())
+			at := s.Arrival().Add(-s.AheadLead())
 			if !s.Moving(at) {
 				t.Fatal("the bot must still move at the click-ahead time")
 			}
@@ -224,7 +224,7 @@ func TestClickAheadRefused(t *testing.T) {
 			if !tt.marked {
 				return
 			}
-			due := s.arrival().Add(positionTick)
+			due := s.Arrival().Add(positionTick)
 			if got := b.decisionAt(); !got.Equal(due) {
 				t.Fatalf("decision at %v, want the end plus a tick %v", got.Sub(t0), due.Sub(t0))
 			}
@@ -291,7 +291,7 @@ func TestClickAheadUCorners(t *testing.T) {
 		}
 		b.handleOne(t, segAnswer(moveOrigin(a.payload), moveTarget(a.payload)), now)
 		if len(w.route) >= 2 {
-			at := s.arrival().Add(-s.aheadLead())
+			at := s.Arrival().Add(-s.AheadLead())
 			if a, _ := walkStep(t, b, dest, at); a.kind != ActHold {
 				t.Fatalf("segment %d: %v sent ahead at a wall-hugging corner", i, a.kind)
 			}
@@ -299,7 +299,7 @@ func TestClickAheadUCorners(t *testing.T) {
 				refused++
 			}
 		}
-		now = s.arrival().Add(positionTick)
+		now = s.Arrival().Add(positionTick)
 	}
 	if refused == 0 {
 		t.Error("no fan was checked: the route has no corner")

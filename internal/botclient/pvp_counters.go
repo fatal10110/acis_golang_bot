@@ -60,7 +60,7 @@ func (b *Brain) fightSent(a Action, now time.Time) {
 		return
 	}
 	r := b.pvp.opponents[a.object]
-	o := b.world.object(a.object)
+	o := b.world.Object(a.object)
 	if r == nil || r.fight.kind != fightNone || o == nil || o.Kind != KindPlayer {
 		return
 	}

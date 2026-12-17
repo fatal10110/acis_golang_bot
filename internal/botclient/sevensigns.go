@@ -45,9 +45,9 @@ type SevenSignsPolicy struct {
 	Seal Seal
 }
 
-// member reports whether character name plays the mode (case-insensitive,
+// Member reports whether character name plays the mode (case-insensitive,
 // as the server's names are).
-func (p SevenSignsPolicy) member(name string) bool {
+func (p SevenSignsPolicy) Member(name string) bool {
 	return name != "" && slices.ContainsFunc(p.Members, func(m string) bool { return strings.EqualFold(m, name) })
 }
 
@@ -69,9 +69,9 @@ func (s SevenSignsPolicy) Check() error {
 	return fmt.Errorf("seven signs: unknown seal %d", s.Seal)
 }
 
-// seal is the seal the bot votes when Dusk holds none (Seal, Gnosis when
+// VotedSeal is the VotedSeal the bot votes when Dusk holds none (Seal, Gnosis when
 // unset).
-func (s SevenSignsPolicy) seal() Seal {
+func (s SevenSignsPolicy) VotedSeal() Seal {
 	if s.Seal == SealAvarice {
 		return SealAvarice
 	}
@@ -277,7 +277,7 @@ func (s *signsErrand) vote(pref Seal) Seal {
 // signsMode reports whether the bot plays Seven Signs member mode: its
 // character is named in Persona.SevenSigns.Members.
 func (b *Brain) signsMode() bool {
-	return b.persona.SevenSigns.member(b.world.Self.Name)
+	return b.persona.SevenSigns.Member(b.world.Self.Name)
 }
 
 // signsEnters reports whether the bot asks a dungeon gatekeeper of seal in
@@ -435,7 +435,7 @@ func (b *Brain) signsNext(now time.Time) (string, time.Duration) {
 		return "", signsFresh
 	case signsLinks:
 	}
-	seal := s.vote(b.persona.SevenSigns.seal())
+	seal := s.vote(b.persona.SevenSigns.VotedSeal())
 	switch {
 	case has(signsUp(seal)):
 		return signsUp(seal), 0

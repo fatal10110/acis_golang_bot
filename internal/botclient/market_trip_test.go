@@ -24,8 +24,8 @@ func newBoardTripBrain(t *testing.T, owner int32, rows ...MarketSellRow) *Brain 
 	b := newPeekBrain(t, 1000000)
 	b.cfg.Travel.prices = map[int32]int32{salamanderMail: 429000}
 	r := NewStoreRegistry([]Point{{}, {X: 100000}}, nil, 5, 150)
-	claim, _ := r.claim(Point{X: boardStoreX}, false)
-	if !r.publish(claim, MarketListing{kind: storeSell, owner: owner, name: "seller", sell: rows}, t0) {
+	claim, _ := r.Claim(Point{X: boardStoreX}, false)
+	if !r.Publish(claim, MarketListing{kind: storeSell, owner: owner, name: "seller", sell: rows}, t0) {
 		t.Fatal("publish refused")
 	}
 	b.cfg.Market = r
@@ -78,7 +78,7 @@ func TestMarketBoardTripEnds(t *testing.T) {
 		name  string
 		setup func(b *Brain)
 	}{
-		{name: "listing gone", setup: func(b *Brain) { b.cfg.Market.leave(sellerObj) }},
+		{name: "listing gone", setup: func(b *Brain) { b.cfg.Market.Leave(sellerObj) }},
 		{name: "at the place, nobody there", setup: func(b *Brain) {
 			b.world.Self.move = StopAt(Point{X: boardStoreX})
 			b.appearedAt = t0
@@ -170,7 +170,7 @@ func TestBoardListingsCache(t *testing.T) {
 	if _, ok := b.listings.listings[sellerObj]; !ok {
 		t.Fatal("board listing ended on the TTL")
 	}
-	b.cfg.Market.leave(sellerObj)
+	b.cfg.Market.Leave(sellerObj)
 	b.readBoard(at(ttl + 2*time.Second))
 	if _, ok := b.listings.listings[sellerObj]; ok {
 		t.Fatal("board listing kept after the board dropped it")

@@ -20,7 +20,7 @@ import (
 // Crystallize level crystallizes at a gain (worthCrystallizing, Crystal D
 // its yield).
 func (b *Brain) dGear(t int32) bool {
-	y, ok := b.cfg.Travel.worthCrystallizing(t, b.world.Skills[skillCrystallize].Level)
+	y, ok := b.cfg.Travel.WorthCrystallizing(t, b.world.Skills[skillCrystallize].Level)
 	return ok && y.crystal == crystalD
 }
 

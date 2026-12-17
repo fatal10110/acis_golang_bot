@@ -153,7 +153,7 @@ func (b *Brain) chainTick(now time.Time) {
 		if m.workshop && owner == m.v.obj {
 			return false
 		}
-		o := b.world.object(owner)
+		o := b.world.Object(owner)
 		return now.Sub(w.read) >= ttl || o != nil && o.StoreType != storeTypeManufacture
 	})
 	if now.Before(c.nextPlan) {
@@ -421,7 +421,7 @@ func (b *Brain) startOrder(now time.Time) bool {
 	var bestAt Point
 	var bestDist int64
 	for _, w := range b.knownWorkshops(now) {
-		o := b.world.object(w.owner)
+		o := b.world.Object(w.owner)
 		if !worksForBot(o) || m.cooled.held(w.owner, now) || !w.lists(c.recipe) {
 			continue
 		}

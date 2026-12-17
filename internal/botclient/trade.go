@@ -166,7 +166,7 @@ func defaultTradePolicy() TradePolicy {
 	return TradePolicy{Every: time.Minute, Timeout: time.Minute, MaxLoad: 50}
 }
 
-func (p *TradePolicy) exempt(w *World, partner int32) bool {
+func (p *TradePolicy) IsExempt(w *World, partner int32) bool {
 	return p.Exempt != nil && p.Exempt(w, partner)
 }
 
@@ -246,7 +246,7 @@ func (b *Brain) acceptTrade(partner int32, now time.Time) bool {
 		// its trade would make the customer's one request fail.
 		return false
 	}
-	if p.exempt(w, partner) {
+	if p.IsExempt(w, partner) {
 		return true
 	}
 	if last, ok := b.tradedAt[partner]; ok && now.Sub(last) < p.Every && !b.agreedDeal(partner) {
@@ -287,7 +287,7 @@ func (b *Brain) tradeStep(now time.Time) Action {
 	if giver, ok := b.craftGiveTrade(now); ok {
 		return b.craftGiveStep(giver, now)
 	}
-	exempt := p.exempt(b.world, t.PartnerID)
+	exempt := p.IsExempt(b.world, t.PartnerID)
 	if (p.Timeout > 0 && now.Sub(t.At) >= p.Timeout) || b.world.Self.InCombat || !b.tradeReceivable(exempt) {
 		return tradeCancelAction()
 	}

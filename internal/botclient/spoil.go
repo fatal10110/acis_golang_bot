@@ -62,7 +62,7 @@ type spoilMark struct {
 // known and it is fresh (Step.Opener), or the bot's last Spoil on it was
 // resisted.
 func (b *Brain) spoilable(id int32, fresh bool) bool {
-	if !b.persona.has(FeatureSpoil) {
+	if !b.persona.Has(FeatureSpoil) {
 		return false
 	}
 	m, ok := b.spoils[id]
@@ -140,10 +140,10 @@ func (b *Brain) spoilEvent(ev Event, now time.Time) {
 			delete(b.spoils, e.ObjectID)
 		default:
 			var npc int32
-			if o := b.world.object(e.ObjectID); o != nil {
+			if o := b.world.Object(e.ObjectID); o != nil {
 				npc = o.NPCID
 			}
-			m.sweepUntil = now.Add(2 * b.cfg.Travel.corpseTime(npc))
+			m.sweepUntil = now.Add(2 * b.cfg.Travel.CorpseTime(npc))
 			b.spoils[e.ObjectID] = m
 		}
 	}
@@ -241,26 +241,26 @@ func indexNPCLevels(npcs map[int32]datapack.NPC) map[int32]int {
 	return out
 }
 
-// levelOf is NPC template npcID's level, 0 for one the map lacks.
-func (m *TravelMap) levelOf(npcID int32) int {
+// LevelOf is NPC template npcID's level, 0 for one the map lacks.
+func (m *TravelMap) LevelOf(npcID int32) int {
 	if m == nil {
 		return 0
 	}
 	return m.npcLevels[npcID]
 }
 
-// aggroOf is NPC template npcID's aggro range, 0 for a passive one or one
+// AggroOf is NPC template npcID's aggro range, 0 for a passive one or one
 // the map lacks.
-func (m *TravelMap) aggroOf(npcID int32) int {
+func (m *TravelMap) AggroOf(npcID int32) int {
 	if m == nil {
 		return 0
 	}
 	return m.aggro[npcID]
 }
 
-// corpseTime is how long a corpse of NPC template npcID lasts: its
-// template's corpseTime, defaultCorpseTime when the map lacks it.
-func (m *TravelMap) corpseTime(npcID int32) time.Duration {
+// CorpseTime is how long a corpse of NPC template npcID lasts: its
+// template's CorpseTime, defaultCorpseTime when the map lacks it.
+func (m *TravelMap) CorpseTime(npcID int32) time.Duration {
 	if m != nil {
 		if d, ok := m.corpseTimes[npcID]; ok {
 			return d

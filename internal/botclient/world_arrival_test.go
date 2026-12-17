@@ -171,7 +171,7 @@ func TestSelfArrival(t *testing.T) {
 			for _, s := range tt.steps {
 				w.Apply(s.ev, at(s.at))
 			}
-			end := w.Self.arrival()
+			end := w.Self.Arrival()
 			if got := end.Sub(t0); got != tt.want {
 				t.Fatalf("arrival at %v, want %v", got, tt.want)
 			}
@@ -192,12 +192,12 @@ func TestSelfApproachKeepsSwim(t *testing.T) {
 	w.SetWater(nav.NewWater([]nav.WaterBox{{X1: 500, Y1: -100, X2: 1500, Y2: 100, MinZ: -200, MaxZ: 50}}))
 	w.Apply(UserInfo{ObjectID: selfID, Name: "bot7", RunSpeed: 100, WalkSpeed: 50, SwimSpeed: 50, Running: true}, t0)
 	w.Apply(MoveToPawn{ObjectID: selfID, TargetID: npcID, Distance: 40}, t0)
-	if !w.Self.move.wet() {
+	if !w.Self.move.Wet() {
 		t.Fatal("the approach through water does not swim")
 	}
 	// 500 dry (52.5 updates), 460 swum at 5, one change: 145 + 1, and the
 	// update past the one that stops short of the creature: 147.
-	if got := w.Self.arrival().Sub(t0); got != 14700*time.Millisecond {
+	if got := w.Self.Arrival().Sub(t0); got != 14700*time.Millisecond {
 		t.Errorf("arrival at %v, want 14.7s", got)
 	}
 }
@@ -221,7 +221,7 @@ func TestSelfApproachArrival(t *testing.T) {
 			w := newTestWorld(t)
 			w.Apply(UserInfo{ObjectID: selfID, Name: "bot7", RunSpeed: 100, WalkSpeed: 50, Running: true}, t0)
 			w.Apply(MoveToPawn{ObjectID: selfID, TargetID: npcID, Distance: tt.distance}, t0)
-			if got := w.Self.arrival().Sub(t0); got != tt.want {
+			if got := w.Self.Arrival().Sub(t0); got != tt.want {
 				t.Errorf("arrival at %v, want %v", got, tt.want)
 			}
 		})

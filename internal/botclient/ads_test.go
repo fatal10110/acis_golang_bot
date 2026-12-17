@@ -49,7 +49,7 @@ func adLine(t *testing.T, b *Brain, keys ...valuableKey) string {
 	labels := make([]string, len(keys))
 	for i, k := range keys {
 		e := entryOf(t, b, k.template, k.enchant)
-		labels[i] = b.cfg.Travel.itemLabel(k, e.carried, e.ask)
+		labels[i] = b.cfg.Travel.ItemLabel(k, e.carried, e.ask)
 	}
 	return "WTS " + strings.Join(labels, ", ") + ", pm me"
 }
@@ -217,7 +217,7 @@ func TestAdPacing(t *testing.T) {
 		board := NewAdBoard(DefaultAdRegionGap, DefaultAdProcessPerHour)
 		b := newAdBrain(t, board, 0, swordUnit(101, 0))
 		openAdRound(b, t0)
-		b.pace.sent(GateChat, at(-time.Second))
+		b.pace.Sent(GateChat, at(-time.Second))
 		if got := decideAd(t, "within chatGap", b, t0); got != nil {
 			t.Fatalf("line % x within chatGap of a chat line", got)
 		}

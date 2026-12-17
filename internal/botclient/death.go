@@ -125,11 +125,11 @@ const (
 	restartPolicy   = "policy"       // its death policy, while the wait still ran
 )
 
-// membersAlive counts the party members that could raise a dead bot: those
+// MembersAlive counts the party members that could raise a dead bot: those
 // whose rows show HP, and those whose row carries no vitals yet (MaxHP 0:
 // unknown is not dead). A member's scroll is not visible, so any living one
 // may hold one.
-func (w *World) membersAlive() int {
+func (w *World) MembersAlive() int {
 	n := 0
 	for _, m := range w.Party.Members {
 		if m.HP > 0 || m.MaxHP <= 0 {
@@ -148,7 +148,7 @@ func (b *Brain) restartReason(now time.Time) string {
 	switch {
 	case !w.Party.In():
 		return restartNoParty
-	case w.membersAlive() == 0:
+	case w.MembersAlive() == 0:
 		return restartNoRaiser
 	case r.ResurrectWait <= 0:
 		return restartNoWait
@@ -177,7 +177,7 @@ func (b *Brain) restartLog(now time.Time) {
 	p := w.Self.Position(now)
 	b.log.Info("bot: restart", "character", w.Self.Name, "reason", reason,
 		"dead_s", int(now.Sub(w.Prompts.Restart.At).Seconds()), "wait_s", int(b.persona.Recover.ResurrectWait.Seconds()),
-		"x", p.X, "y", p.Y, "z", p.Z, "members", len(w.Party.Members), "members_alive", w.membersAlive(),
+		"x", p.X, "y", p.Y, "z", p.Z, "members", len(w.Party.Members), "members_alive", w.MembersAlive(),
 		"party", b.partyDetail())
 }
 
@@ -373,7 +373,7 @@ func (b *Brain) ruleLeader(now time.Time) (Action, bool) {
 // through the chat gate.
 func (b *Brain) tellLeader(text string, now time.Time) Action {
 	a := tellAction(b.lead.name, text)
-	if !b.pace.allow(a.gate(), now) {
+	if !b.pace.Allow(a.Gate(), now) {
 		return Action{}
 	}
 	b.lead.told = true

@@ -115,10 +115,10 @@ type InspectState struct {
 	asked            bool
 }
 
-// due is when the loop must wake for the inspects: at wakeAt while the
+// Due is when the loop must wake for the inspects: at wakeAt while the
 // request still has to go out (the frame bucket may hold it), else at the
 // deadline; ok is false while none waits.
-func (s *InspectState) due() (t time.Time, ok bool) {
+func (s *InspectState) Due() (t time.Time, ok bool) {
 	if len(s.replies) == 0 {
 		return time.Time{}, false
 	}
@@ -202,7 +202,7 @@ func (b *Brain) answerInspect(now time.Time, stale bool) {
 	for i, r := range s.replies {
 		if i > 0 {
 			in.Items, in.Effects, in.Valuables = slices.Clone(in.Items), slices.Clone(in.Effects), slices.Clone(in.Valuables)
-			in.Workshop, in.Project = in.Workshop.clone(), in.Project.clone()
+			in.Workshop, in.Project = in.Workshop.Clone(), in.Project.Clone()
 		}
 		r <- in
 	}
@@ -217,7 +217,7 @@ func (b *Brain) inspection(now time.Time, stale bool) Inspection {
 		At: now, Stale: stale,
 		ClassID: s.ClassID, Level: s.Level, HP: s.HP, MaxHP: s.MaxHP, MP: s.MP, MaxMP: s.MaxMP, CP: s.CP, MaxCP: s.MaxCP,
 		Load: s.Load, MaxLoad: s.MaxLoad, WeightPenalty: weightBand(s.Load, s.MaxLoad),
-		GradePenalty: w.gradePenalty(), Expertise: w.Skills[expertiseSkill].Level,
+		GradePenalty: w.GradePenalty(), Expertise: w.Skills[expertiseSkill].Level,
 		DeathPenalty: s.DeathPenalty, RunSpeed: s.RunSpeed,
 	}
 	in.Items = make([]Item, 0, len(w.Inventory.Items))

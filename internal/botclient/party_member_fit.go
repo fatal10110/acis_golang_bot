@@ -24,7 +24,7 @@ func (b *Brain) bandPackFits(s *datapack.Spot, lo, hi int, now time.Time) bool {
 	if die < margin*kill {
 		return false
 	}
-	if !b.persona.Spots.wideBand(lo, hi) {
+	if !b.persona.Spots.WideBand(lo, hi) {
 		return true
 	}
 	mdie, ok := b.lowestDie(s, lo)

@@ -43,7 +43,7 @@ func TestWorkshopTownStore(t *testing.T) {
 		t.Fatalf("spell begun: step %d queued %+v, want the look %+v", b.ws.step, got, look)
 	}
 	landAtKeeper(b, keeper)
-	if b.cfg.Stores.hasRoom(keeper, true) {
+	if b.cfg.Stores.HasRoom(keeper, true) {
 		t.Fatal("the store registry has room at the keeper, want none past storeTownRadius")
 	}
 	// The walk back: each segment the walker sends is answered as the
@@ -73,7 +73,7 @@ func TestWorkshopTownStore(t *testing.T) {
 			t.Fatalf("decision %d: send = %v, %v", i, sent, err)
 		}
 		from, to := moveOrigin(a.payload), moveTarget(a.payload)
-		if _, in := b.cfg.Stores.town(from); in {
+		if _, in := b.cfg.Stores.Town(from); in {
 			edge = true
 		}
 		if err := b.handle([]Event{segAnswer(from, to)}, now); err != nil {

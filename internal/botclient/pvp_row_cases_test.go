@@ -121,7 +121,7 @@ func TestPvPBreakOffUltimateDefenseKN(t *testing.T) {
 	udUp := func(t *testing.T, b *Brain, when time.Time) {
 		t.Helper()
 		b.handleOne(t, udOn, when)
-		b.world.holdSkill(SkillUltimateDefense, when.Add(30*time.Minute))
+		b.world.HoldSkill(SkillUltimateDefense, when.Add(30*time.Minute))
 	}
 	knight := func(t *testing.T, skills ...int32) *Brain {
 		b := pvpRowBrain(t, classKnight, 28, "SWORD", lyrWarrior, skills...)
@@ -205,7 +205,7 @@ func TestPvPBreakOffUltimateDefenseKN(t *testing.T) {
 		if _, err := b.send(a, stay); err != nil {
 			t.Fatal(err)
 		}
-		interval := b.world.swingLength()
+		interval := b.world.SwingLength()
 		if rule, a := b.decide(stay.Add(interval + 100*time.Millisecond)); rule != "arena leave" || a.kind != ActHold {
 			t.Fatalf("rule %q action %v under Ultimate Defense after the interval, want the hold", rule, a.kind)
 		}
@@ -274,7 +274,7 @@ func TestPvPAreaBystanderWA(t *testing.T) {
 		if got := castOf(t, b, at(time.Second)); got != skillStunAttack {
 			t.Fatalf("cast %d, want Stun Attack", got)
 		}
-		b.world.holdSkill(skillStunAttack, at(time.Minute))
+		b.world.HoldSkill(skillStunAttack, at(time.Minute))
 		if got := castOf(t, b, at(time.Second)); got != skillPowerSmash {
 			t.Fatalf("cast %d, want Power Smash", got)
 		}

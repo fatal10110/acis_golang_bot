@@ -76,11 +76,11 @@ func (b *Brain) crystalExchange() (exchangeOffer, bool) {
 	var bestCost, bestYield int64 // best's cost, in 1/dc adena, and Crystal C
 	found := false
 	for _, id := range m.dualGear {
-		y, ok := m.worthCrystallizing(id, level)
+		y, ok := m.WorthCrystallizing(id, level)
 		if !ok || y.crystal != crystalC {
 			continue
 		}
-		for _, src := range m.multisellSources(id) {
+		for _, src := range m.MultisellSources(id) {
 			if src.list.name != dualList || b.exchange.refused[src] {
 				continue
 			}

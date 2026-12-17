@@ -110,7 +110,7 @@ func TestPvPStepGates(t *testing.T) {
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			if got := tc.step.passes(tc.st); got != tc.want {
+			if got := tc.step.Passes(tc.st); got != tc.want {
 				t.Errorf("passes %v, want %v", got, tc.want)
 			}
 		})
@@ -223,7 +223,7 @@ func TestPvPLongCastRule(t *testing.T) {
 			b := layerBrain(t, 0, heal)
 			b.world.Self.HP = 400
 			b.handleOne(t, CharInfo{ObjectID: pcID, Name: foeName, ClassID: 0, Pos: tc.pos, RunSpeed: 124, Running: true, PvPFlag: 1, Abnormal: tc.abnormal, CollisionRadius: 9}, at(time.Second))
-			b.world.object(pcID).move = StopAt(tc.pos)
+			b.world.Object(pcID).move = StopAt(tc.pos)
 			if got := castOf(t, b, at(time.Second)) == lyrHeal; got != tc.want {
 				t.Errorf("heal %v, want %v", got, tc.want)
 			}

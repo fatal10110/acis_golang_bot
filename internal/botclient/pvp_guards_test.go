@@ -476,7 +476,7 @@ func TestPvPArenaRule3(t *testing.T) {
 		b := guardBrain(t, true, 0, 0)
 		b.world.Clan.ID = 77
 		b.handleOne(t, CharInfo{ObjectID: pcID, Name: foeName, Pos: Point{Y: 300}, ClanID: 77}, at(time.Second))
-		if k := b.fightKind(pcID, b.world.object(pcID), at(time.Second)); k != FightArena {
+		if k := b.fightKind(pcID, b.world.Object(pcID), at(time.Second)); k != FightArena {
 			t.Errorf("clan mate in the arena: kind %v, want arena", k)
 		}
 	})
@@ -484,7 +484,7 @@ func TestPvPArenaRule3(t *testing.T) {
 		b := guardBrain(t, true, 0, 0)
 		b.world.Self.AllyID = 5
 		b.handleOne(t, CharInfo{ObjectID: pcID, Name: foeName, Pos: Point{Y: 300}, AllyID: 5}, at(time.Second))
-		if k := b.fightKind(pcID, b.world.object(pcID), at(time.Second)); k != FightArena {
+		if k := b.fightKind(pcID, b.world.Object(pcID), at(time.Second)); k != FightArena {
 			t.Errorf("ally in the arena: kind %v, want arena", k)
 		}
 	})
@@ -507,11 +507,11 @@ func TestPvPArenaRule3(t *testing.T) {
 		b := pvpBrain(t, true, nil)
 		b.cfg.Travel.skills[datapack.SkillRef{ID: skillWindStrike, Level: 1}] = guardSkills[datapack.SkillRef{ID: skillWindStrike, Level: 1}]
 		b.handleOne(t, MagicSkillUse{CasterID: pcID, TargetID: selfID, SkillID: skillHeal, Level: 1, HitTime: time.Second}, at(time.Second))
-		if b.world.attacking(pcID, at(time.Second)) {
+		if b.world.Attacking(pcID, at(time.Second)) {
 			t.Fatal("a healer is in the attackers table")
 		}
 		b.handleOne(t, castAt(pcID, selfID, skillWindStrike), at(2*time.Second))
-		if !b.world.attacking(pcID, at(2*time.Second)) {
+		if !b.world.Attacking(pcID, at(2*time.Second)) {
 			t.Fatal("a Wind Strike caster is not in the attackers table")
 		}
 	})

@@ -112,7 +112,7 @@ func (b *Brain) winsByPlainHit(bd *Build, now time.Time) bool {
 // Unlike packFits, a fight nothing judges is no win: the bot then rests as
 // before.
 func (b *Brain) plainHitFight(bd *Build, now time.Time) (charmodel.Fight, charmodel.FightInput, bool) {
-	if !bd.Kit.Melee.allows(true, !b.world.Party.In()) {
+	if !bd.Kit.Melee.Allows(true, !b.world.Party.In()) {
 		return charmodel.Fight{}, charmodel.FightInput{}, false
 	}
 	in, ok := b.heldFight(bd, now)
@@ -151,7 +151,7 @@ func (b *Brain) restsOnNeed() bool {
 // fights (FE2 "Scope"): a damage dealer whose rest levels are open
 // (openRestLevels).
 func (b *Brain) restsByFight() bool {
-	return b.persona.Role == RoleDamage && b.persona.openRestLevels()
+	return b.persona.Role == RoleDamage && b.persona.OpenRestLevels()
 }
 
 // restsForRebuff reports whether the persona's rests stand on the next rebuff:
@@ -159,14 +159,14 @@ func (b *Brain) restsByFight() bool {
 // (buffsMembers) and whose rest levels are open (openRestLevels).
 func (b *Brain) restsForRebuff() bool {
 	p := &b.persona
-	return p.RestForRebuff && p.Role == RoleSupport && p.openRestLevels() && b.buffsMembers()
+	return p.RestForRebuff && p.Role == RoleSupport && p.OpenRestLevels() && b.buffsMembers()
 }
 
-// openRestLevels reports whether the persona leaves its rest levels to the
+// OpenRestLevels reports whether the persona leaves its rest levels to the
 // rules that judge them: it fights no players (a bot starts a PvP hunt, a
 // siege or an arena fight only above its row's stand levels, aboveStand) and
 // names no sit or stand MP of its own, which would win.
-func (p *Persona) openRestLevels() bool {
+func (p *Persona) OpenRestLevels() bool {
 	pvp := &p.PvP
 	return p.SitMP == 0 && p.StandMP == 0 && !pvp.Hunt && !pvp.ForceAttack && !pvp.Arenas && !pvp.Siege
 }

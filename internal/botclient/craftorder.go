@@ -229,7 +229,7 @@ func (b *Brain) announceOrder(o CraftOrder, now time.Time) {
 // (clan chat and whispers have no server flood gate), and passes until
 // then.
 func (b *Brain) ruleAnnounce(now time.Time) (Action, bool) {
-	if len(b.announce) == 0 || !b.pace.allow(GateChat, now) {
+	if len(b.announce) == 0 || !b.pace.Allow(GateChat, now) {
 		return Action{}, false
 	}
 	return b.announce[0], true

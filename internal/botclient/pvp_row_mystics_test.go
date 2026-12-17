@@ -74,7 +74,7 @@ func foeSeen(class int32, p Point, abnormal int32) func(t *testing.T, b *Brain) 
 // at rowNow, landing after hit (5 s without a spiritshot, 3.5 s with one).
 func healCast(hit time.Duration) func(t *testing.T, b *Brain) {
 	return func(t *testing.T, b *Brain) {
-		p := b.world.object(pcID).Position(rowNow)
+		p := b.world.Object(pcID).Position(rowNow)
 		b.handleOne(t, MagicSkillUse{CasterID: pcID, TargetID: pcID, SkillID: skillHeal, Level: 1, HitTime: hit, CasterPos: p, TargetPos: p}, rowNow)
 	}
 }

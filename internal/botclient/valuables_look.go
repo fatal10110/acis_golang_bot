@@ -73,7 +73,7 @@ func (b *Brain) lookReady(now time.Time) bool {
 		return false
 	}
 	at := b.world.Self.Position(now)
-	if _, ok := b.cfg.Stores.town(at); !ok {
+	if _, ok := b.cfg.Stores.Town(at); !ok {
 		return false
 	}
 	return b.privateKeeper(at)

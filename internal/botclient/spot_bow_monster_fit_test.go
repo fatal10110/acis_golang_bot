@@ -37,7 +37,7 @@ func TestBowMonsterSpotFits(t *testing.T) {
 	} {
 		b := shippedBrain(t, tt.class, tt.level, RoleDamage, false, 0, Item{ObjectID: 399, TemplateID: tt.weapon, Count: 1, Equipped: true, BodySlot: tt.hand})
 		m := b.cfg.Travel
-		if p, ok := m.monsterOf(20006); !ok || p.BowReuse != 1500*time.Millisecond {
+		if p, ok := m.MonsterOf(20006); !ok || p.BowReuse != 1500*time.Millisecond {
 			t.Fatalf("Orc Archer 20006: BowReuse %v (known %v), want its bow's 1.5s", p.BowReuse, ok)
 		}
 		set, ok := m.sets[tt.chest]
@@ -86,7 +86,7 @@ func TestBowMonsterSpotFits(t *testing.T) {
 			fits = make(map[int]bool)
 			for i := range b.cfg.Spots.spots {
 				sp := &b.cfg.Spots.spots[i]
-				if !b.persona.Spots.fitsBand(sp, lvl, lvl) {
+				if !b.persona.Spots.FitsBand(sp, lvl, lvl) {
 					continue
 				}
 				if b.spotFitsBand(sp, lvl, lvl, t0) {

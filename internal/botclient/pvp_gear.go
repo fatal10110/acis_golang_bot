@@ -202,7 +202,7 @@ func mixShares(m *TravelMap, rows map[mixRow]int, level int) []charmodel.Share {
 		key := refKey{r.class, r.row.Shoots()}
 		opp, ok := refs[key]
 		if !ok {
-			opp, _ = m.refFighter(r.class, r.row.Shoots(), level)
+			opp, _ = m.RefFighter(r.class, r.row.Shoots(), level)
 			refs[key] = opp
 		}
 		opp.Row = r.row
@@ -243,7 +243,7 @@ func (v *gearModel) fighter(m *TravelMap, o outfit) charmodel.Fighter {
 	f := charmodel.ModelFighter(v.buildOf(m, o.w, o.sets, o.dyes))
 	f.Profile = v.calib.Apply(f.Profile)
 	f.Shot = o.shot
-	_, bow := m.arrowsOf(o.w[slotWeapon].TemplateID)
+	_, bow := m.ArrowsOf(o.w[slotWeapon].TemplateID)
 	f.Row, _ = charmodel.ClassRow(v.in.key.class, bow)
 	return f
 }

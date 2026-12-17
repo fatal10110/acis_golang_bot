@@ -70,7 +70,7 @@ func TestTravelReagentOf(t *testing.T) {
 		{2234, 1, reagent{}},
 		{skillWindStrike, 1, reagent{}},
 	} {
-		if got := m.reagentOf(tt.skill, tt.level); got != tt.want {
+		if got := m.ReagentOf(tt.skill, tt.level); got != tt.want {
 			t.Errorf("reagentOf(%d, %d) = %v, want %v", tt.skill, tt.level, got, tt.want)
 		}
 	}
@@ -78,7 +78,7 @@ func TestTravelReagentOf(t *testing.T) {
 		t.Error("Haste, with no reagent at any level, is indexed")
 	}
 	var none *TravelMap
-	if got := none.reagentOf(skillSonicBuster, 1); got != (reagent{}) {
+	if got := none.ReagentOf(skillSonicBuster, 1); got != (reagent{}) {
 		t.Errorf("nil map reagentOf = %v, want none", got)
 	}
 }

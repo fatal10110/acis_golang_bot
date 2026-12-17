@@ -317,7 +317,7 @@ func TestGearModelFallback(t *testing.T) {
 	w := b.worn()
 	g := b.cfg.Travel.gear[lightTop]
 	c := b.gearClass()
-	if got, want := b.pieceScore(&w, &g, w[slotBody]), c.weights().score(&g.tmpl, 0); got != want {
+	if got, want := b.pieceScore(&w, &g, w[slotBody]), c.EffectiveWeights().Score(&g.tmpl, 0); got != want {
 		t.Errorf("pieceScore = %v, want the StatWeights score %v", got, want)
 	}
 }

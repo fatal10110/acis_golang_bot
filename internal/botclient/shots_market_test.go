@@ -32,13 +32,13 @@ func TestShotFactorMarket(t *testing.T) {
 			r := NewStoreRegistry([]Point{{}}, nil, 5, 150)
 			b.cfg.Market = r
 			if tt.rows != nil {
-				claim, ok := r.claim(Point{}, false)
-				if !ok || !r.publish(claim, MarketListing{kind: storeSell, owner: seller, name: "workshop", sell: tt.rows}, t0) {
+				claim, ok := r.Claim(Point{}, false)
+				if !ok || !r.Publish(claim, MarketListing{kind: storeSell, owner: seller, name: "workshop", sell: tt.rows}, t0) {
 					t.Fatal("publish the sell listing")
 				}
 				b.readBoard(at(time.Second))
 				if tt.gone {
-					r.leave(seller)
+					r.Leave(seller)
 					b.readBoard(at(2 * time.Second))
 					b.listingsTick(at(2*time.Second + 31*time.Minute))
 				}

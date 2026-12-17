@@ -101,7 +101,7 @@ func TestCritSustainSecond(t *testing.T) {
 				b.world.Self.HP = 15
 				b.world.Apply(Attack{AttackerID: npcID, Pos: Point{X: 30}, Hits: []AttackHit{{TargetID: selfID, Damage: 10}}}, t0)
 				if cooling {
-					b.world.holdSkill(tt.skill, now.Add(time.Minute))
+					b.world.HoldSkill(tt.skill, now.Add(time.Minute))
 				}
 				rule, a := b.decide(now)
 				if rule != "critical" {

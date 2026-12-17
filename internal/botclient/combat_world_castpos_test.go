@@ -75,7 +75,7 @@ func TestWorldCasterPosition(t *testing.T) {
 			}
 			cast := at(time.Second)
 			w.Apply(tt.cast, cast)
-			m := w.motionOf(tt.id)
+			m := w.MotionOf(tt.id)
 			now := at(2 * time.Second)
 			if got := m.at(now); got != tt.want {
 				t.Errorf("position %+v, want %+v", got, tt.want)

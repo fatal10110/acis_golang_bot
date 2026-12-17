@@ -1,13 +1,7 @@
 package botclient
 
-import "time"
-
 // The ground loot's seam: another bot's claim of a ground item, and the game
 // data that tells a raid boss and weighs one weapon against another.
-
-// Claim is bot's claim of ground item id at now, and reports whether bot
-// holds it.
-func (c *GroundClaims) Claim(id, bot int32, now time.Time) bool { return c.claim(id, bot, now) }
 
 // RaidTravel is game data in which the NPC template npcID is a raid boss.
 func RaidTravel(npcID int32) *TravelMap {

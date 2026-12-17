@@ -105,12 +105,12 @@ func (b *Brain) setStat(w *worn) float64 {
 		return 0
 	}
 	class := b.gearClass()
-	wt := class.weights()
+	wt := class.EffectiveWeights()
 	var sum float64
 	for slot, id := range s.pieces {
 		if id != 0 && w[slot].TemplateID == id {
 			g := m.gear[id]
-			sum += wt.score(&g.tmpl, int(w[slot].Enchant))
+			sum += wt.Score(&g.tmpl, int(w[slot].Enchant))
 		}
 	}
 	return f * sum
@@ -152,12 +152,12 @@ func (b *Brain) armorStat(w *worn, sets bool) float64 {
 		return 0
 	}
 	class := b.gearClass()
-	wt := class.weights()
+	wt := class.EffectiveWeights()
 	var sum float64
 	for s := slotShield; s <= slotFeet; s++ {
 		if it := w[s]; it.TemplateID != 0 {
 			if g, ok := m.gear[it.TemplateID]; ok {
-				sum += wt.score(&g.tmpl, int(it.Enchant))
+				sum += wt.Score(&g.tmpl, int(it.Enchant))
 			}
 		}
 	}

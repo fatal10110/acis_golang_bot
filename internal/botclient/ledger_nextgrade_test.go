@@ -142,10 +142,10 @@ func TestLedgerNextGrade(t *testing.T) {
 
 	// The brains' board: the same with no next-grade piece published.
 	plain := NewStoreRegistry(nil, nil, 5, 150)
-	plain.setDemand(101, fighter.demand.sent)
-	plain.setDemand(102, novice.demand.sent)
-	withGrade, _ := r.snapshot(0, t0)
-	without, _ := plain.snapshot(0, t0)
+	plain.SetDemand(101, fighter.demand.sent)
+	plain.SetDemand(102, novice.demand.sent)
+	withGrade, _ := r.Snapshot(0, t0)
+	without, _ := plain.Snapshot(0, t0)
 	if !reflect.DeepEqual(withGrade.demand, without.demand) {
 		t.Fatalf("demand with next-grade pieces %+v, without %+v", withGrade.demand, without.demand)
 	}
@@ -178,8 +178,8 @@ func TestLedgerNextGrade(t *testing.T) {
 		t.Errorf("D chest crystallized %v, weighted %d: want crystallized and unweighted", got.crystal, got.gear[ngDChest])
 	}
 	// The pin's own check: a customer's demand piece does stop it.
-	plain.setDemand(103, []DemandPiece{{item: ngDChest, most: 7000, units: 1}})
-	asked, _ := plain.snapshot(0, t0)
+	plain.SetDemand(103, []DemandPiece{{item: ngDChest, most: 7000, units: 1}})
+	asked, _ := plain.Snapshot(0, t0)
 	if read(asked).crystal {
 		t.Error("D chest crystallized while a customer demands it")
 	}

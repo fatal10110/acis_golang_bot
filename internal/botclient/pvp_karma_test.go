@@ -55,7 +55,7 @@ func TestPvPKarma(t *testing.T) {
 		b.cfg.Travel.skills[datapack.SkillRef{ID: skillWindStrike, Level: 1}] = mysticPvPSkills[skillWindStrike]
 		clear(b.world.Attackers)
 		b.handleOne(t, castAt(pcID, selfID, skillWindStrike), at(500*time.Millisecond))
-		if !b.world.attacking(pcID, at(time.Second)) {
+		if !b.world.Attacking(pcID, at(time.Second)) {
 			t.Fatal("the Wind Strike put no attacker in the table")
 		}
 		if _, a := b.decide(at(time.Second)); !fled(a) {
@@ -79,7 +79,7 @@ func TestPvPKarma(t *testing.T) {
 	t.Run("unable to outrun: keeps fleeing", func(t *testing.T) {
 		b := karmaFight(t, 0, 0)
 		b.persona.FleeOutrun = true
-		b.world.object(pcID).RunSpeed = 200
+		b.world.Object(pcID).RunSpeed = 200
 		if _, a := b.decide(at(time.Second)); !fled(a) {
 			t.Fatalf("action %v, want a flee", a.kind)
 		}
@@ -108,7 +108,7 @@ func TestPvPKarma(t *testing.T) {
 		if b.karma.victim != pcID || !b.karma.lastPK.Equal(now) {
 			t.Fatalf("victim %d PK clock %v, want %d restarted at %v", b.karma.victim, b.karma.lastPK, pcID, now)
 		}
-		b.world.holdSkill(skillPowerSmash, at(time.Minute))
+		b.world.HoldSkill(skillPowerSmash, at(time.Minute))
 		if _, a := b.decide(at(2 * time.Second)); a.kind != ActAttack || a.object != pcID {
 			t.Fatalf("action %v skill %d, want the AttackRequest, never Stun Attack", a.kind, a.skill)
 		}
@@ -148,7 +148,7 @@ func TestPvPKarma(t *testing.T) {
 			t.Fatalf("action %v, want the flagged attacker fought", a.kind)
 		}
 		b.handleOne(t, RelationChanged{ObjectID: pcID, PvPFlag: 2}, at(1500*time.Millisecond))
-		if o := b.world.object(pcID); !b.blinking(pcID, o, at(2*time.Second)) {
+		if o := b.world.Object(pcID); !b.blinking(pcID, o, at(2*time.Second)) {
 			t.Fatal("the flag guard is off for a blinking attacker")
 		}
 	})

@@ -184,7 +184,7 @@ func (b *Brain) standDieCheck(name string, a Action, now time.Time) {
 	s, st := &b.world.Self, &b.trail.stand
 	attackers := 0
 	for id := range b.world.Attackers {
-		if b.world.attacking(id, now) {
+		if b.world.Attacking(id, now) {
 			attackers++
 		}
 	}

@@ -90,7 +90,7 @@ func TestFightMeleePolicy(t *testing.T) {
 				known = []int32{skillWindStrike}
 			}
 			b := kitBrain(t, ClassKit{Melee: tt.melee, Rotation: []Step{{Skill: skillWindStrike}}}, tt.mp, known...)
-			b.world.holdSkill(skillWindStrike, at(time.Minute))
+			b.world.HoldSkill(skillWindStrike, at(time.Minute))
 			if tt.party {
 				b.world.Apply(PartySmallWindowAll{LeaderID: pcID, Members: []PartyMember{{ObjectID: pcID}}}, t0)
 			}

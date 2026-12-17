@@ -156,7 +156,7 @@ func (b *Brain) publishWants(now time.Time) {
 	if slices.Equal(pieces, d.pubSent) {
 		return
 	}
-	b.cfg.Market.setWants(b.world.Self.ObjectID, pieces)
+	b.cfg.Market.SetWants(b.world.Self.ObjectID, pieces)
 	d.pubSent = pieces
 }
 
@@ -207,8 +207,8 @@ func (b *Brain) demandWants(now time.Time) map[int32]int64 {
 	}
 	d, self := &b.dem, b.world.Self.ObjectID
 	var out map[int32]int64
-	for item, t := range b.readBoard(now).huntTotals() {
-		if t.price <= 0 || slices.Contains(t.found, self) || !t.room(self) || now.Before(d.cool[item]) || b.carried(item) > 0 || !b.demandRoute(item) || b.demands(item) {
+	for item, t := range b.readBoard(now).HuntTotals() {
+		if t.price <= 0 || slices.Contains(t.found, self) || !t.Room(self) || now.Before(d.cool[item]) || b.carried(item) > 0 || !b.demandRoute(item) || b.demands(item) {
 			continue
 		}
 		if out == nil {
@@ -271,7 +271,7 @@ func (b *Brain) claimWantsAt(i int, lower bool, now time.Time) bool {
 	sp := &b.cfg.Spots.spots[i]
 	took := false
 	for _, item := range b.wantSources(sp, wants) {
-		if !r.claimWant(self, item, false, wantClaimTTL, now) {
+		if !r.ClaimWant(self, item, false, wantClaimTTL, now) {
 			continue
 		}
 		if d.claims == nil {
@@ -314,7 +314,7 @@ func (b *Brain) releaseWants() {
 func (b *Brain) dropWant(item int32) {
 	delete(b.dem.claims, item)
 	if r := b.cfg.Market; r != nil {
-		r.releaseWant(b.world.Self.ObjectID, item)
+		r.ReleaseWant(b.world.Self.ObjectID, item)
 	}
 }
 
@@ -337,7 +337,7 @@ func (b *Brain) wantChecks(now time.Time) {
 	d, r, self := &b.dem, b.cfg.Market, b.world.Self.ObjectID
 	set := b.demandSettings()
 	held := make(map[int32]int32)
-	for item := range b.readBoard(now).huntTotals() {
+	for item := range b.readBoard(now).HuntTotals() {
 		if !b.demandRoute(item) || b.demands(item) {
 			continue
 		}
@@ -349,7 +349,7 @@ func (b *Brain) wantChecks(now time.Time) {
 		if h, ok := d.claims[item]; ok && h.found {
 			continue
 		}
-		if r.claimWant(self, item, true, wantClaimTTL, now) {
+		if r.ClaimWant(self, item, true, wantClaimTTL, now) {
 			if d.claims == nil {
 				d.claims = make(map[int32]demandClaim)
 			}
@@ -376,7 +376,7 @@ func (b *Brain) wantChecks(now time.Time) {
 	}
 	d.renewAt = now.Add(demandGap)
 	for item, h := range d.claims {
-		if !r.claimWant(self, item, h.found, wantClaimTTL, now) {
+		if !r.ClaimWant(self, item, h.found, wantClaimTTL, now) {
 			delete(d.claims, item)
 		}
 	}

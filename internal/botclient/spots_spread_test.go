@@ -212,7 +212,7 @@ func TestStarterSpread(t *testing.T) {
 	}
 	wander := int64(p.Wander) * int64(p.Wander)
 	inReach := func(at Point, i int) bool {
-		return p.fits(&spots[i], 1) && dist2(at, Point{X: spots[i].Center.X, Y: spots[i].Center.Y}) <= wander
+		return p.Fits(&spots[i], 1) && dist2(at, Point{X: spots[i].Center.X, Y: spots[i].Center.Y}) <= wander
 	}
 	placed, beside := map[string]int{}, map[string]int{}
 	for _, f := range farmers {

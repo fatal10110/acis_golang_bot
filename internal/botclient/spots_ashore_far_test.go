@@ -132,6 +132,6 @@ func walkToSpot(t *testing.T, b *Brain, n *Nav) (end, first Point, swum bool) {
 			swum = true
 		}
 		b.handle([]Event{segAnswer(origin, to)}, now)
-		now, end = now.Add(b.world.Self.arrival().Sub(now)+positionTick+time.Millisecond), to
+		now, end = now.Add(b.world.Self.Arrival().Sub(now)+positionTick+time.Millisecond), to
 	}
 }

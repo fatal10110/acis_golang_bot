@@ -34,7 +34,7 @@ func TestLimitsGates(t *testing.T) {
 	opcodes := map[byte]bool{}
 	for k := range 1 << 8 {
 		kind := ActionKind(k)
-		g := Action{kind: kind}.gate()
+		g := Action{kind: kind}.Gate()
 		if g == gateNone {
 			if frames[kind] != nil {
 				t.Errorf("action kind %d passes no gate, and has frames here", k)
