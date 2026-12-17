@@ -1,0 +1,534 @@
+package botclient_test
+
+// The dyes' specs (docs/new-brain.md section 2, package dyes): the visit to a
+// Symbol Maker, seen from outside. The click and the Draw link are decoded;
+// RequestHennaEquip and RequestHennaUnequip have no decoder in the suite and
+// are compared raw with the encoders' bytes (see gearFrame).
+
+import (
+	"maps"
+	"strconv"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/fatal10110/acis_golang_bot/internal/botclient"
+	"github.com/fatal10110/acis_golang_bot/internal/botmetrics"
+	"github.com/fatal10110/acis_golang_bot/internal/botwire"
+)
+
+// The dye specs' cast: the Symbol Maker in sight, the adena stack, and the
+// symbols the specs draw with the dye and the price of each (hennas.xml).
+const (
+	dyeRule            = "dyes"
+	dyeMaker     int32 = 0x20000060
+	dyeAdenaObj  int32 = 0x30000001
+	dyeAdenaItem int32 = 57
+	dyeStrObj    int32 = 200
+	dyeDexObj    int32 = 201
+	dyeWithin          = 30 * time.Second
+	dyeSlack           = 15 * time.Second
+	dyeRich      int32 = 200000
+)
+
+// dyeSymbols are the symbols the specs draw: id to dye and draw price.
+var dyeSymbols = map[int32]struct{ dye, price int32 }{
+	1:  {botclient.DyeStr, 37000},
+	6:  {botclient.DyeDex, 37000},
+	37: {botclient.DyeStr2, 87000},
+	42: {botclient.DyeDex2, 87000},
+}
+
+// dyeAdena is n adena as the bot's stack.
+func dyeAdena(n int32) botclient.Item {
+	return botclient.Item{ObjectID: dyeAdenaObj, TemplateID: dyeAdenaItem, Count: n}
+}
+
+// dyeStack is n of dye template tmpl as object obj.
+func dyeStack(obj, tmpl, n int32) botclient.Item {
+	return botclient.Item{ObjectID: obj, TemplateID: tmpl, Count: n, SubCategory: 5}
+}
+
+// dyeSpent is the InventoryUpdate after a draw or a removal: item left with
+// its count, removed at 0.
+func dyeSpent(item botclient.Item) botclient.InventoryUpdate {
+	st := botclient.ItemModified
+	if item.Count == 0 {
+		st = botclient.ItemRemoved
+	}
+	return botclient.InventoryUpdate{Changes: []botclient.ItemChange{{State: st, Item: item}}}
+}
+
+// dyePage is the Symbol Maker's page (data/html/symbolmaker/SymbolMaker.htm),
+// with or without its Draw link.
+func dyePage(link bool) botclient.NpcHtmlMessage {
+	id := strconv.Itoa(int(dyeMaker))
+	html := `<html><body>Symbol Maker:<br><center>`
+	if link {
+		html += `<a action="bypass -h npc_` + id + `_Draw">Draw a Symbol.</a><br>`
+	}
+	html += `<a action="bypass -h npc_` + id + `_RemoveList">Delete a Symbol.</a><br></center></body></html>`
+	return botclient.NpcHtmlMessage{ObjectID: dyeMaker, HTML: html}
+}
+
+// dyeWindow is the draw window offering the symbols ids.
+func dyeWindow(slots int32, ids ...int32) botclient.HennaEquipList {
+	l := botclient.HennaEquipList{Adena: 1, MaxSlots: slots}
+	for _, id := range ids {
+		y := dyeSymbols[id]
+		l.Symbols = append(l.Symbols, botclient.HennaRow{SymbolID: id, DyeID: y.dye, Dyes: 10, Price: y.price})
+	}
+	return l
+}
+
+// dyeInfo is the HennaInfo of a bot with slots slots wearing symbols, each
+// usable by its class.
+func dyeInfo(slots int32, symbols ...int32) botclient.HennaInfo {
+	info := botclient.HennaInfo{MaxSlots: slots}
+	for _, id := range symbols {
+		info.Worn = append(info.Worn, botclient.WornSymbol{SymbolID: id, Active: id})
+	}
+	return info
+}
+
+// dyeBot enters a bot of class and level with the Symbol Maker in sight 200
+// away, wearing worn (nil for none; a HennaInfo is sent unless slots is
+// negative) and carrying items.
+func dyeBot(t *testing.T, cfg botclient.BrainConfig, class, level, slots int32, worn []botclient.WornSymbol, items ...botclient.Item) *spec {
+	t.Helper()
+	s := newSpec(t, cfg)
+	burst := []botclient.Event{
+		me(class, level, 0),
+		botclient.ItemList{Items: items},
+		botclient.NPCInfo{ObjectID: dyeMaker, NPCID: botclient.DyeMakerNPC, Pos: botclient.Point{X: 200}},
+	}
+	if slots >= 0 {
+		burst = append(burst, botclient.HennaInfo{MaxSlots: slots, Worn: worn})
+	}
+	s.enter(burst...)
+	return s
+}
+
+// dyeConfig is the default persona over game data with the dye tests'
+// symbols and a maker spawned 5000 away.
+func dyeConfig() botclient.BrainConfig {
+	cfg := specConfig()
+	cfg.Travel = botclient.DyeTravel(botclient.Point{X: 5000})
+	return cfg
+}
+
+// dyeMetered is cfg counting its errands' give-ups in the registry returned.
+func dyeMetered(cfg botclient.BrainConfig) (botclient.BrainConfig, *botmetrics.Registry) {
+	reg := botmetrics.NewRegistryWithNames(botmetrics.Names{GiveUps: botclient.GiveUpNames()})
+	cfg.Metrics = reg.NewBot()
+	return cfg, reg
+}
+
+// dyeGiveUps are the give-ups of the dye errand so far, by step and reason.
+func dyeGiveUps(reg *botmetrics.Registry, now time.Time) map[string]uint64 {
+	out := map[string]uint64{}
+	for k, n := range reg.Collect(now).ErrandGiveUps {
+		if strings.HasPrefix(k, "dyes/") && n > 0 {
+			out[k] = n
+		}
+	}
+	return out
+}
+
+// dyeWantGiveUps fails the spec unless the dye errand's give-ups are want.
+func (s *spec) dyeWantGiveUps(reg *botmetrics.Registry, want map[string]uint64) {
+	s.t.Helper()
+	if got := dyeGiveUps(reg, s.now); !maps.Equal(got, want) {
+		s.t.Fatalf("give-ups of the dyes = %v, want %v", got, want)
+	}
+}
+
+// dyeWantTalk fails the spec unless the next frame of the dyes is a click on
+// the Symbol Maker.
+func (s *spec) dyeWantTalk(within time.Duration) {
+	s.t.Helper()
+	f := s.gearFrame(dyeRule, within)
+	p, err := botwire.DecodeClientPacket(f.Frame)
+	if a, ok := p.(botwire.ClientAction); err != nil || !ok || a.ObjectID != dyeMaker {
+		s.t.Fatalf("next frame of the dyes = %#v (%v), want a click on the maker", p, err)
+	}
+}
+
+// dyeWantLink fails the spec unless the next frame of the dyes is the page's
+// Draw link.
+func (s *spec) dyeWantLink() {
+	s.t.Helper()
+	f := s.gearFrame(dyeRule, dyeWithin)
+	p, err := botwire.DecodeClientPacket(f.Frame)
+	want := botwire.ClientRequestBypassToServer{Command: "npc_" + strconv.Itoa(int(dyeMaker)) + "_Draw"}
+	if err != nil || p != want {
+		s.t.Fatalf("next frame of the dyes = %#v (%v), want %#v", p, err, want)
+	}
+}
+
+// dyeWantDraw fails the spec unless the next frame of the dyes draws symbol.
+func (s *spec) dyeWantDraw(symbol int32) {
+	s.t.Helper()
+	s.gearWantRaw(dyeRule, dyeWithin, botwire.EncodeRequestHennaEquip(symbol))
+}
+
+// dyeWantRemoval fails the spec unless the next frame of the dyes removes
+// symbol.
+func (s *spec) dyeWantRemoval(symbol int32) {
+	s.t.Helper()
+	s.gearWantRaw(dyeRule, dyeWithin, botwire.EncodeRequestHennaUnequip(symbol))
+}
+
+// dyeToWindow takes a bot to the open draw window: the click, the page, the
+// Draw link and the window offering symbols.
+func (s *spec) dyeToWindow(slots int32, offered ...int32) {
+	s.t.Helper()
+	s.dyeWantTalk(dyeWithin)
+	s.feed(dyePage(true))
+	s.dyeWantLink()
+	s.feed(dyeWindow(slots, offered...))
+}
+
+// Features: dyes.
+//
+// TestSpecDyesDrawsTheTable has a warrior with two free slots and the dyes of
+// its table draw both symbols: it talks to the maker, follows the page's Draw
+// link, and sends one draw per answer, the second only once the server's
+// HennaInfo and the inventory update behind it came. With both worn it is
+// done, and goes back to the maker no more.
+func TestSpecDyesDrawsTheTable(t *testing.T) {
+	s := dyeBot(t, dyeConfig(), 1, 30, 2, nil,
+		dyeAdena(dyeRich), dyeStack(dyeStrObj, botclient.DyeStr, 10), dyeStack(dyeDexObj, botclient.DyeDex, 10))
+	s.dyeToWindow(2, 1, 6)
+	s.dyeWantDraw(1)
+	s.gearQuiet(dyeRule, 4*time.Second)
+	s.feed(dyeInfo(2, 1), dyeSpent(dyeStack(dyeStrObj, botclient.DyeStr, 0)))
+	s.dyeWantDraw(6)
+	s.gearQuiet(dyeRule, 4*time.Second)
+	s.feed(dyeInfo(2, 1, 6), dyeSpent(dyeStack(dyeDexObj, botclient.DyeDex, 0)))
+	s.gearQuiet(dyeRule, 10*time.Minute)
+}
+
+// Features: dyes.
+//
+// TestSpecDyesSettlesOnTheAnswer has the bot draw its next symbol only once
+// the answer to the last one is in: the HennaInfo and then the inventory
+// update settle it at once; the update first, or the HennaInfo alone, leave
+// the next draw to wait out the reply timeout.
+func TestSpecDyesSettlesOnTheAnswer(t *testing.T) {
+	spent := dyeSpent(dyeStack(dyeStrObj, botclient.DyeStr, 0))
+	for _, tt := range []struct {
+		name   string
+		answer []botclient.Event
+		// slow is whether the next draw waits out the reply timeout.
+		slow bool
+	}{
+		{name: "HennaInfo, then the update", answer: []botclient.Event{dyeInfo(2, 1), spent}},
+		{name: "the update, then HennaInfo", answer: []botclient.Event{spent, dyeInfo(2, 1)}, slow: true},
+		{name: "HennaInfo alone", answer: []botclient.Event{dyeInfo(2, 1)}, slow: true},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			s := dyeBot(t, dyeConfig(), 1, 30, 2, nil,
+				dyeAdena(dyeRich), dyeStack(dyeStrObj, botclient.DyeStr, 10), dyeStack(dyeDexObj, botclient.DyeDex, 10))
+			s.dyeToWindow(2, 1, 6)
+			s.dyeWantDraw(1)
+			drawn := s.now
+			s.feed(tt.answer...)
+			s.dyeWantDraw(6)
+			if took := s.now.Sub(drawn); tt.slow != (took >= 4*time.Second) {
+				t.Fatalf("the next draw came %s after the last, want it after the reply timeout: %v", took, tt.slow)
+			}
+		})
+	}
+}
+
+// Features: dyes.
+//
+// TestSpecDyesRemovesBeforeItDraws has a treasure hunter that wears its first
+// profession's symbols, which its class no longer uses, remove both first,
+// one per answer, then follow the Draw link and fill all three slots with its
+// second profession's table: 42, 37 and 42 again.
+func TestSpecDyesRemovesBeforeItDraws(t *testing.T) {
+	inactive := []botclient.WornSymbol{{SymbolID: 1}, {SymbolID: 6}}
+	s := dyeBot(t, dyeConfig(), 8, 40, 3, inactive,
+		dyeAdena(1000000), dyeStack(dyeStrObj, botclient.DyeStr2, 10), dyeStack(dyeDexObj, botclient.DyeDex2, 20))
+	s.dyeWantTalk(dyeWithin)
+	s.feed(dyePage(true))
+	s.dyeWantRemoval(1)
+	s.gearQuiet(dyeRule, 4*time.Second)
+	s.feed(botclient.HennaInfo{MaxSlots: 3, Worn: []botclient.WornSymbol{{SymbolID: 6}}}, dyeSpent(dyeAdena(990000)))
+	s.dyeWantRemoval(6)
+	s.feed(botclient.HennaInfo{MaxSlots: 3}, dyeSpent(dyeAdena(980000)))
+	s.dyeWantLink()
+	s.feed(dyeWindow(3, 37, 42))
+	s.dyeWantDraw(42)
+	s.feed(dyeInfo(3, 42), dyeSpent(dyeStack(dyeDexObj, botclient.DyeDex2, 10)))
+	s.dyeWantDraw(37)
+	s.feed(dyeInfo(3, 42, 37), dyeSpent(dyeStack(dyeStrObj, botclient.DyeStr2, 0)))
+	s.dyeWantDraw(42)
+	s.feed(dyeInfo(3, 42, 37, 42), dyeSpent(dyeStack(dyeDexObj, botclient.DyeDex2, 0)))
+	s.gearQuiet(dyeRule, 10*time.Minute)
+}
+
+// Features: dyes.
+//
+// TestSpecDyesStartsWhenWorthIt has the bot go to the maker only with work it
+// can pay for: the dyes of a symbol of its table and the fee past its
+// reserve, or a worn symbol to remove and the removal's fee. A base class
+// with no slot, slots all taken, nine dyes of ten, a fee the reserve leaves
+// short and a bot not yet told its symbols have none.
+func TestSpecDyesStartsWhenWorthIt(t *testing.T) {
+	both := []botclient.Item{dyeAdena(dyeRich), dyeStack(dyeStrObj, botclient.DyeStr, 10), dyeStack(dyeDexObj, botclient.DyeDex, 10)}
+	for _, tt := range []struct {
+		name         string
+		class, slots int32
+		worn         []botclient.WornSymbol
+		items        []botclient.Item
+		want         bool
+	}{
+		{name: "the dyes and the fee in hand", class: 1, slots: 2, items: both, want: true},
+		{
+			name: "the dyes of one symbol", class: 1, slots: 2, want: true,
+			items: []botclient.Item{dyeAdena(dyeRich), dyeStack(dyeDexObj, botclient.DyeDex, 10)},
+		},
+		{
+			name: "nine dyes of ten", class: 1, slots: 2,
+			items: []botclient.Item{dyeAdena(dyeRich), dyeStack(dyeStrObj, botclient.DyeStr, 9)},
+		},
+		{
+			name: "a fee the reserve leaves short", class: 1, slots: 2,
+			items: []botclient.Item{dyeAdena(37000), dyeStack(dyeStrObj, botclient.DyeStr, 10)},
+		},
+		{name: "a base class", class: 0, slots: 0, items: both},
+		{name: "every slot taken", class: 1, slots: 2, items: both, worn: []botclient.WornSymbol{{SymbolID: 1, Active: 1}, {SymbolID: 6, Active: 6}}},
+		{
+			name: "a symbol to remove", class: 2, slots: 3, worn: []botclient.WornSymbol{{SymbolID: 1}},
+			items: []botclient.Item{dyeAdena(dyeRich)}, want: true,
+		},
+		{
+			name: "a removal's fee short", class: 2, slots: 3, worn: []botclient.WornSymbol{{SymbolID: 1}},
+			items: []botclient.Item{dyeAdena(1000)},
+		},
+		{name: "no HennaInfo yet", class: 1, slots: -1, items: both},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			s := dyeBot(t, dyeConfig(), tt.class, 30, tt.slots, tt.worn, tt.items...)
+			if tt.want {
+				s.dyeWantTalk(dyeWithin)
+				return
+			}
+			s.gearQuiet(dyeRule, time.Minute)
+		})
+	}
+}
+
+// Features: dyes.
+//
+// TestSpecDyesWearsThePersonasTable has the bot draw the symbols of the
+// persona's dye table for its class in place of the build's, skip a symbol
+// its class may not use, and draw nothing for a class the table has no entry
+// for.
+func TestSpecDyesWearsThePersonasTable(t *testing.T) {
+	both := []botclient.Item{
+		dyeAdena(dyeRich), dyeStack(dyeStrObj, botclient.DyeStr, 10), dyeStack(dyeDexObj, botclient.DyeDex, 10),
+		dyeStack(0x30000003, botclient.DyeStr2, 10),
+	}
+	for _, tt := range []struct {
+		name  string
+		table map[int32][]int32
+		draws []int32 // the symbols drawn in order, none for no visit
+	}{
+		{name: "one symbol of the build's two", table: map[int32][]int32{1: {6}}, draws: []int32{6}},
+		{name: "in the table's order", table: map[int32][]int32{1: {6, 1}}, draws: []int32{6, 1}},
+		{name: "a symbol of the second profession", table: map[int32][]int32{1: {37, 6}}, draws: []int32{6}},
+		{name: "no entry for the class", table: map[int32][]int32{2: {37}}},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			cfg := dyeConfig()
+			cfg.Persona.Dyes.Symbols = tt.table
+			s := dyeBot(t, cfg, 1, 30, 2, nil, both...)
+			if len(tt.draws) == 0 {
+				s.gearQuiet(dyeRule, time.Minute)
+				return
+			}
+			s.dyeToWindow(2, 1, 6)
+			var worn []int32
+			for _, id := range tt.draws {
+				s.dyeWantDraw(id)
+				worn = append(worn, id)
+				s.feed(dyeInfo(2, worn...), dyeSpent(dyeStack(0x30000010+id, dyeSymbols[id].dye, 5)))
+			}
+			s.gearQuiet(dyeRule, 10*time.Minute)
+		})
+	}
+}
+
+// Features: dyes.
+//
+// TestSpecDyesLeavesAFightAlone has the bot go to the maker only out of
+// combat, and on once the fight is over.
+func TestSpecDyesLeavesAFightAlone(t *testing.T) {
+	s := dyeBot(t, dyeConfig(), 1, 30, 2, nil,
+		dyeAdena(dyeRich), dyeStack(dyeStrObj, botclient.DyeStr, 10))
+	s.feed(botclient.AutoAttackStart{ObjectID: selfID})
+	s.gearQuiet(dyeRule, time.Minute)
+	s.feed(botclient.AutoAttackStop{ObjectID: selfID})
+	s.dyeWantTalk(dyeWithin)
+}
+
+// Features: dyes.
+//
+// TestSpecDyesKeepsToTheMakersNearby has the bot visit a maker that is out of
+// sight only within the persona's reach of its spawn (it sets out for the
+// spawn then), and any maker in sight whatever its spawn.
+func TestSpecDyesKeepsToTheMakersNearby(t *testing.T) {
+	items := []botclient.Item{dyeAdena(dyeRich), dyeStack(dyeStrObj, botclient.DyeStr, 10)}
+	for _, tt := range []struct {
+		name    string
+		sight   bool
+		reach   int32
+		visited bool
+		// walks is whether the bot sets out for the spawn, on ground it can walk.
+		walks bool
+	}{
+		{name: "in sight, far from the spawn", sight: true, reach: 0, visited: true},
+		{name: "out of sight, within the reach", reach: 6000, walks: true},
+		{name: "out of sight, past the reach", reach: 4000},
+		{name: "out of sight, no reach", reach: 0},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			cfg := dyeConfig()
+			cfg.Persona.Dyes.Reach = tt.reach
+			if !tt.sight {
+				// Ground to walk on, so a visit that starts shows as a frame.
+				cfg.Nav = botclient.FixtureNav(t)
+			}
+			s := newSpec(t, cfg)
+			burst := []botclient.Event{me(1, 30, 0), botclient.ItemList{Items: items}, botclient.HennaInfo{MaxSlots: 2}}
+			if tt.sight {
+				burst = append(burst, botclient.NPCInfo{ObjectID: dyeMaker, NPCID: botclient.DyeMakerNPC, Pos: botclient.Point{X: 200}})
+			}
+			s.enter(burst...)
+			if tt.visited {
+				s.dyeWantTalk(dyeWithin)
+				return
+			}
+			if tt.walks {
+				s.gearFrame(dyeRule, dyeWithin)
+				return
+			}
+			s.gearQuiet(dyeRule, time.Minute)
+		})
+	}
+}
+
+// Features: dyes.
+//
+// TestSpecDyesBacksOff has the bot leave the makers alone for the persona's
+// RetryAfter after a visit that could not finish, count the give-up under the
+// step it stood at and the reason, and visit again once the wait has passed:
+// each refusal the server answers a draw with, a draw or a Draw link it
+// leaves unanswered, a page without the link, a window that does not offer
+// the symbol, and a maker whose page never opens.
+func TestSpecDyesBacksOff(t *testing.T) {
+	retry := specConfig().Persona.Dyes.RetryAfter
+	for _, tt := range []struct {
+		name string
+		// play drives the visit from the bot's entering to the cause.
+		play func(s *spec)
+		// want is the give-up counted, by step and reason.
+		want string
+	}{
+		{name: "CantDrawSymbol", want: "dyes/request/refused", play: func(s *spec) {
+			s.dyeToWindow(2, 1, 6)
+			s.dyeWantDraw(1)
+			s.feed(botclient.SystemMessage{ID: botclient.DyeMsgCantDraw})
+		}},
+		{name: "SymbolsFull", want: "dyes/request/refused", play: func(s *spec) {
+			s.dyeToWindow(2, 1, 6)
+			s.dyeWantDraw(1)
+			s.feed(botclient.SystemMessage{ID: botclient.DyeMsgSymbolsFull})
+		}},
+		{name: "YouNotEnoughAdena", want: "dyes/request/refused", play: func(s *spec) {
+			s.dyeToWindow(2, 1, 6)
+			s.dyeWantDraw(1)
+			s.feed(botclient.SystemMessage{ID: botclient.DyeMsgNotEnoughAdena})
+		}},
+		{name: "NotEnoughItems", want: "dyes/request/refused", play: func(s *spec) {
+			s.dyeToWindow(2, 1, 6)
+			s.dyeWantDraw(1)
+			s.feed(botclient.SystemMessage{ID: botclient.DyeMsgNotEnoughItems})
+		}},
+		{name: "a draw left unanswered", want: "dyes/request/unanswered", play: func(s *spec) {
+			s.dyeToWindow(2, 1, 6)
+			s.dyeWantDraw(1)
+		}},
+		{name: "a Draw link left unanswered", want: "dyes/link/unanswered", play: func(s *spec) {
+			s.dyeWantTalk(dyeWithin)
+			s.feed(dyePage(true))
+			s.dyeWantLink()
+		}},
+		{name: "a page without the link", want: "dyes/page/no_link", play: func(s *spec) {
+			s.dyeWantTalk(dyeWithin)
+			s.feed(dyePage(false))
+		}},
+		{name: "a window without the symbols", want: "dyes/list/not_offered", play: func(s *spec) {
+			s.dyeToWindow(2, 42)
+		}},
+		{name: "a page that never opens", want: "dyes/talk/clicks", play: func(s *spec) {
+			// The visit clicks on, at most six clicks in all (visitClicks).
+			clicks := 0
+			for _, f := range s.played(dyeSlack) {
+				if f.Rule == dyeRule {
+					clicks++
+				}
+			}
+			if clicks == 0 || clicks > 6 {
+				s.t.Fatalf("the visit clicked %d times, want 1 to 6", clicks)
+			}
+		}},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			cfg, reg := dyeMetered(dyeConfig())
+			s := dyeBot(t, cfg, 1, 30, 2, nil,
+				dyeAdena(dyeRich), dyeStack(dyeStrObj, botclient.DyeStr, 10), dyeStack(dyeDexObj, botclient.DyeDex, 10))
+			tt.play(s)
+			s.gearQuiet(dyeRule, 2*dyeSlack)
+			s.dyeWantGiveUps(reg, map[string]uint64{tt.want: 1})
+			s.gearQuiet(dyeRule, retry-3*dyeSlack)
+			s.dyeWantTalk(2 * dyeSlack)
+		})
+	}
+}
+
+// Features: dyes.
+//
+// TestSpecDyesDrawsWhatTheWindowOffers has the bot draw, of the symbols of its
+// table it can pay for, the first one the draw window offers: the server
+// leaves out a symbol it does not let the class draw.
+func TestSpecDyesDrawsWhatTheWindowOffers(t *testing.T) {
+	cfg, reg := dyeMetered(dyeConfig())
+	s := dyeBot(t, cfg, 1, 30, 2, nil,
+		dyeAdena(dyeRich), dyeStack(dyeStrObj, botclient.DyeStr, 10), dyeStack(dyeDexObj, botclient.DyeDex, 10))
+	s.dyeToWindow(2, 6)
+	s.dyeWantDraw(6)
+	s.feed(dyeInfo(2, 6), dyeSpent(dyeStack(dyeDexObj, botclient.DyeDex, 0)))
+	// Symbol 1 is not offered: the visit ends, counted as a give-up.
+	s.gearQuiet(dyeRule, dyeSlack)
+	s.dyeWantGiveUps(reg, map[string]uint64{"dyes/list/not_offered": 1})
+}
+
+// Features: dyes.
+//
+// TestSpecDyesRemovalRefused has the bot back off a removal the server
+// refuses, as it does a draw.
+func TestSpecDyesRemovalRefused(t *testing.T) {
+	cfg, reg := dyeMetered(dyeConfig())
+	s := dyeBot(t, cfg, 2, 40, 3, []botclient.WornSymbol{{SymbolID: 1}}, dyeAdena(dyeRich))
+	s.dyeWantTalk(dyeWithin)
+	s.feed(dyePage(true))
+	s.dyeWantRemoval(1)
+	s.feed(botclient.SystemMessage{ID: botclient.DyeMsgNotEnoughAdena})
+	s.dyeWantGiveUps(reg, map[string]uint64{"dyes/request/refused": 1})
+	s.gearQuiet(dyeRule, 5*time.Minute)
+}
