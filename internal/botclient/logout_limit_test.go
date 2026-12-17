@@ -54,8 +54,8 @@ func TestBrainLogoutLimit(t *testing.T) {
 					synctest.Wait()
 					select {
 					case err := <-errc:
-						if !errors.Is(err, errLogoutTimeout) {
-							t.Fatalf("Run = %v, want %v", err, errLogoutTimeout)
+						if !errors.Is(err, ErrLogoutTimeout) {
+							t.Fatalf("Run = %v, want %v", err, ErrLogoutTimeout)
 						}
 						if took := clock.Now().Sub(t0); took != tc.want {
 							t.Fatalf("gave up after %s, want %s", took, tc.want)

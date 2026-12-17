@@ -379,11 +379,10 @@ What the sketch answers, each a thing the design review found a plain "one arm p
   arm. `End` is the `done` arm. `Ended` tells a session that returned nil from one that plays
   on, so a spec can say that a lost connection leaves no claim behind and that a logout the
   bot asked for ends in nil.
-- *What `Run` returns.* `Events`, `Wake` and `Lost` return the error `Run` would return. Four of
-  those errors are unexported (`errLeftWorld`, `errServerClose`, `errConnLost`,
-  `errLogoutTimeout`). The specs name them through the seam files; the real export waits for
-  NB9, when another package has to return them, since a rename now would touch some 13
-  existing test files. The reader's two unexported events get a method each: `connLost` is
+- *What `Run` returns.* `Events`, `Wake` and `Lost` return the error `Run` would return. The four
+  errors of a session's end are exported (`ErrLeftWorld`, `ErrServerClose`, `ErrConnLost`,
+  `ErrLogoutTimeout`, NB9a), since another package has to return them; the specs name them
+  directly and no seam file does. The reader's two unexported events get a method each: `connLost` is
   `Lost`, and BT1's PR does the same for a skipped decode.
 - *A decision that sends nothing.* A hold writes no frame, and the step tables check its rule all
   the time. `Status().Rule` is published at most once a second, so `Wake` returns the rule that

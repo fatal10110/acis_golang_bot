@@ -36,11 +36,3 @@ func (c *fakeClock) Advance(d time.Duration) {
 	c.now = c.now.Add(d)
 	c.fireLocked()
 }
-
-// The errors Run returns that the package keeps to itself.
-var (
-	ErrLeftWorld     = errLeftWorld
-	ErrServerClose   = errServerClose
-	ErrConnLost      = errConnLost
-	ErrLogoutTimeout = errLogoutTimeout
-)

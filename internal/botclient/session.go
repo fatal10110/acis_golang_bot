@@ -87,8 +87,9 @@ var (
 	// ErrCommandedLogout stops a bot a GM's whispered "logout" logged out:
 	// it stays out until the swarm restarts, and the session is no abort.
 	ErrCommandedLogout = errors.New("logged out on a GM command")
-	// errConnLost reports a game connection that ended under the brain.
-	errConnLost = errors.New("game connection lost")
+	// ErrConnLost is what a session's brain returns on a game connection
+	// that ended under it.
+	ErrConnLost = errors.New("game connection lost")
 )
 
 // connLost is queued by the session's reader goroutine after ReadEvents
@@ -159,6 +160,10 @@ type BotConfig struct {
 	// LogoutLimit and the markers are replaced per session. Its Metrics
 	// also count the bot's reconnects and server aborts.
 	Brain BrainConfig
+	// NewBrain builds each session's brain (BrainFunc): cmd/bots sets it from
+	// the profile, and the session calls it instead of building a brain
+	// itself. Nil is NewBrain, the present brain.
+	NewBrain BrainFunc
 	// Learned, when set, is called once per Bot, on Run's goroutine, with
 	// the name and class id of the character it learned: one chosen or
 	// created by a session of a bot whose Character had no known name. It
@@ -187,6 +192,7 @@ type BotConfig struct {
 type Bot struct {
 	cfg      SessionConfig
 	brain    BrainConfig
+	newBrain BrainFunc
 	learned  func(name string, classID int32)
 	account  string
 	password string
@@ -258,6 +264,10 @@ func NewBot(cfg SessionConfig, account, password string, bot BotConfig, rng *ran
 		projects:  restoreProject(bot.Project),
 	}
 	b.brain.preset = bot.Preset
+	b.newBrain = bot.NewBrain
+	if b.newBrain == nil {
+		b.newBrain = NewBrain
+	}
 	b.net = netDialer{cfg: &b.cfg}
 	b.link.mail = make(chan mail, mailboxSize)
 	b.link.board.store(Status{State: StateNew, Character: ch.Name, Preset: bot.Preset, Ledger: b.valuables.ledger(), Project: b.projects.status()})
@@ -452,7 +462,7 @@ func (b *Bot) play(ctx context.Context, g gameSession, self Self) error {
 		}
 	}()
 	reading = true
-	brain := NewBrain(w, q, g, b.cfg.Clock, b.sessionBrain(skips))
+	brain := b.newBrain(w, q, g, b.cfg.Clock, b.sessionBrain(skips))
 	stop := context.AfterFunc(ctx, func() { close(logout) })
 	defer stop()
 	b.setInSession(true)
@@ -564,7 +574,7 @@ func (b *Bot) afterSession(played time.Duration, err error) (time.Duration, erro
 	if played >= stableSession {
 		b.resetStable()
 	}
-	b.kicked = errors.Is(err, errServerClose) || errors.Is(err, errLeftWorld)
+	b.kicked = errors.Is(err, ErrServerClose) || errors.Is(err, ErrLeftWorld)
 	dead := deadLine(err)
 	if !b.kicked && !dead {
 		b.aborts++

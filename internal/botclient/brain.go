@@ -47,10 +47,12 @@ const (
 )
 
 var (
-	// errLeftWorld reports a LeaveWorld the bot did not ask for.
-	errLeftWorld = errors.New("server took the character out of the world")
-	// errLogoutTimeout reports a Logout the server never answered.
-	errLogoutTimeout = errors.New("no answer to Logout")
+	// ErrLeftWorld is what a session's brain returns on a LeaveWorld the bot
+	// did not ask for.
+	ErrLeftWorld = errors.New("server took the character out of the world")
+	// ErrLogoutTimeout is what a session's brain returns on a Logout the
+	// server never answered.
+	ErrLogoutTimeout = errors.New("no answer to Logout")
 	// errLoggedOut ends the loop after the LeaveWorld a Logout asked for.
 	errLoggedOut = errors.New("logged out")
 )
@@ -81,7 +83,7 @@ type BrainConfig struct {
 	// LogoutTimeout is how long a Logout waits for an answer.
 	LogoutTimeout time.Duration
 	// LogoutLimit, when set, bounds a requested logout in all, refusals
-	// included: past it Run returns errLogoutTimeout. Zero plays on until
+	// included: past it Run returns ErrLogoutTimeout. Zero plays on until
 	// the server lets the bot out.
 	LogoutLimit time.Duration
 	Rand        *rand.Rand
@@ -562,10 +564,17 @@ type logoutState struct {
 	deadline time.Time
 	// retryAt is when the next Logout may go out.
 	retryAt time.Time
-	// giveUpAt, when set, ends the loop with errLogoutTimeout
+	// giveUpAt, when set, ends the loop with ErrLogoutTimeout
 	// (BrainConfig.LogoutLimit).
 	giveUpAt time.Time
 }
+
+// BrainFunc builds one session's brain, as NewBrain does: the constructor a
+// bot's session calls (BotConfig.NewBrain) and the driver takes its brain as.
+// The session calls Run on the brain it returns; the driver's arms are calls
+// into it. It returns *Brain: no interface stands in for it before a second
+// implementation exists (docs/new-brain.md section 6).
+type BrainFunc func(w *World, q *Events, out Sender, clock Clock, cfg BrainConfig) *Brain
 
 // NewBrain returns the brain of a bot in world w, fed by q and writing to
 // out. Run starts it.
@@ -810,11 +819,11 @@ func (b *Brain) handle(batch []Event, now time.Time) error {
 			case b.logout.requested:
 				return errLoggedOut
 			}
-			return errLeftWorld
+			return ErrLeftWorld
 		case ServerClose:
-			return errServerClose
+			return ErrServerClose
 		case connLost:
-			return fmt.Errorf("%w: %w", errConnLost, e.err)
+			return fmt.Errorf("%w: %w", ErrConnLost, e.err)
 		case ActionFailed:
 			// A refused click leaves no attack in flight: rule 5 may click
 			// the target again.
@@ -1132,14 +1141,14 @@ func (b *Brain) wake(now time.Time) error {
 	b.interruptsDue(now)
 	l := &b.logout
 	if !l.giveUpAt.IsZero() && !now.Before(l.giveUpAt) {
-		return errLogoutTimeout
+		return ErrLogoutTimeout
 	}
 	if l.pending {
 		if now.Before(l.deadline) {
 			return nil
 		}
 		if !l.refused {
-			return errLogoutTimeout
+			return ErrLogoutTimeout
 		}
 		l.pending, l.refused = false, false
 		l.retryAt = now.Add(logoutRetry)

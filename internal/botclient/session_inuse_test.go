@@ -91,7 +91,7 @@ func TestSessionInUseDelay(t *testing.T) {
 
 func TestSessionDeadLineNoAbort(t *testing.T) {
 	readErr := func(errno syscall.Errno) error {
-		return fmt.Errorf("%w: %w", errConnLost, fmt.Errorf("read game frame: %w",
+		return fmt.Errorf("%w: %w", ErrConnLost, fmt.Errorf("read game frame: %w",
 			&net.OpError{Op: "read", Net: "tcp", Err: os.NewSyscallError("read", errno)}))
 	}
 	tests := []struct {
@@ -106,8 +106,8 @@ func TestSessionDeadLineNoAbort(t *testing.T) {
 		{name: "dead line after an ICMP host unreachable", err: readErr(syscall.EHOSTUNREACH)},
 		{name: "dead line after an ICMP net unreachable", err: readErr(syscall.ENETUNREACH)},
 		{name: "reset", err: readErr(syscall.ECONNRESET), wantAborts: maxAborts, wantStop: true},
-		{name: "EOF", err: fmt.Errorf("%w: %w", errConnLost, fmt.Errorf("read game frame: %w", io.EOF)), wantAborts: maxAborts, wantStop: true},
-		{name: "kick", err: errServerClose},
+		{name: "EOF", err: fmt.Errorf("%w: %w", ErrConnLost, fmt.Errorf("read game frame: %w", io.EOF)), wantAborts: maxAborts, wantStop: true},
+		{name: "kick", err: ErrServerClose},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

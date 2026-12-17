@@ -98,8 +98,8 @@ func TestBrainSkipsUndecodable(t *testing.T) {
 		lines   int
 	}{
 		{"plays on", nil, nil, map[string]uint64{"0x47": 2}, 1},
-		{"ServerClose kicks", append(packet(opcode.GameServerServerClose), 0), errServerClose, map[string]uint64{"0x47": 2, "0x26": 1}, 2},
-		{"LeaveWorld logs out", append(packet(opcode.GameServerLeaveWorld), 0), errLeftWorld, map[string]uint64{"0x47": 2, "0x7e": 1}, 2},
+		{"ServerClose kicks", append(packet(opcode.GameServerServerClose), 0), ErrServerClose, map[string]uint64{"0x47": 2, "0x26": 1}, 2},
+		{"LeaveWorld logs out", append(packet(opcode.GameServerLeaveWorld), 0), ErrLeftWorld, map[string]uint64{"0x47": 2, "0x7e": 1}, 2},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -199,7 +199,7 @@ func TestSessionDecodeSkips(t *testing.T) {
 	var buf bytes.Buffer
 	b := newDecodeBot(t, "bot1", false, n, gate, clock, reg, &buf)
 	err := runBot(t.Context(), b, clock)
-	if !errors.Is(err, errServerClose) {
+	if !errors.Is(err, ErrServerClose) {
 		t.Fatalf("Run = %v, want the session ended by its ServerClose", err)
 	}
 	if s := reg.Collect(clock.Now()); b.aborts != 0 || s.Aborts != 0 || s.DecodeErrors["0x47"] != 302 {

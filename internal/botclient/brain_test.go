@@ -88,8 +88,8 @@ func TestBrainLogout(t *testing.T) {
 		wantLogouts int
 	}{
 		{"LeaveWorld ends the loop", []step{{100 * time.Millisecond, []Event{LeaveWorld{}}}}, errLoggedOut, 1},
-		{"ServerClose ends the session", []step{{100 * time.Millisecond, []Event{ServerClose{}}}}, errServerClose, 1},
-		{"no answer times out", []step{{defaultLogoutTimeout, nil}}, errLogoutTimeout, 1},
+		{"ServerClose ends the session", []step{{100 * time.Millisecond, []Event{ServerClose{}}}}, ErrServerClose, 1},
+		{"no answer times out", []step{{defaultLogoutTimeout, nil}}, ErrLogoutTimeout, 1},
 		{"no answer before the deadline waits", []step{{defaultLogoutTimeout - time.Millisecond, nil}}, nil, 1},
 		{"refusal waits out the grace, then retries", []step{
 			{100 * time.Millisecond, []Event{ActionFailed{}}},
@@ -160,8 +160,8 @@ func TestBrainPlaysWhileLogoutRefused(t *testing.T) {
 
 func TestBrainUnaskedLeaveWorld(t *testing.T) {
 	b, _ := newTestBrain(t, Persona{})
-	if err := b.handle([]Event{LeaveWorld{}}, at(time.Second)); !errors.Is(err, errLeftWorld) {
-		t.Fatalf("err = %v, want %v", err, errLeftWorld)
+	if err := b.handle([]Event{LeaveWorld{}}, at(time.Second)); !errors.Is(err, ErrLeftWorld) {
+		t.Fatalf("err = %v, want %v", err, ErrLeftWorld)
 	}
 }
 
@@ -338,8 +338,8 @@ func TestBrainRun(t *testing.T) {
 	t.Run("ends on ServerClose", func(t *testing.T) {
 		b, _, _, errc := runTestBrain(t, Persona{})
 		b.events.push(ServerClose{}, nil)
-		if err := <-errc; !errors.Is(err, errServerClose) {
-			t.Fatalf("Run = %v, want %v", err, errServerClose)
+		if err := <-errc; !errors.Is(err, ErrServerClose) {
+			t.Fatalf("Run = %v, want %v", err, ErrServerClose)
 		}
 	})
 	t.Run("decides on its tick", func(t *testing.T) {

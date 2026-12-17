@@ -224,8 +224,8 @@ func TestPanicReader(t *testing.T) {
 	b := newPanicBot(t, panicNet{n}, gate, botClock, reg, BrainConfig{})
 	err := runPanicBot(ctx, b, botClock, clock, nil)
 	checkPanics(t, err, reg, botClock)
-	if !errors.Is(err, errConnLost) {
-		t.Errorf("Run = %v, want the session ended by %v", err, errConnLost)
+	if !errors.Is(err, ErrConnLost) {
+		t.Errorf("Run = %v, want the session ended by %v", err, ErrConnLost)
 	}
 	if n.entered != maxAborts {
 		t.Errorf("entered %d times, want %d", n.entered, maxAborts)
@@ -263,7 +263,7 @@ func TestPanicStableResets(t *testing.T) {
 			t.Fatalf("panics, aborts, backoff step = %d, %d, %d; want 1, 0, 1", b.panics, b.aborts, b.retry.n)
 		}
 		// A stable session that ends otherwise resets it too.
-		if _, err := b.after(true, stableSession, fmt.Errorf("%w: EOF", errConnLost)); err != nil {
+		if _, err := b.after(true, stableSession, fmt.Errorf("%w: EOF", ErrConnLost)); err != nil {
 			t.Fatal(err)
 		}
 		if b.panics != 0 {

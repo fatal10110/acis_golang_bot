@@ -411,8 +411,8 @@ func TestSessionStops(t *testing.T) {
 	}{
 		{"kick by another login is not fought", true, []error{nil, errInUse}, nil, []gameScript{serverCloseEnd}, ErrAccountTaken, 2},
 		{"repeated aborts", true, nil, nil, []gameScript{abortEnd, abortEnd, abortEnd}, ErrRepeatedAborts, 3},
-		{"not persistent, after a kick", false, nil, nil, []gameScript{serverCloseEnd}, errServerClose, 1},
-		{"not persistent, after an abort", false, nil, nil, []gameScript{abortEnd}, errConnLost, 1},
+		{"not persistent, after a kick", false, nil, nil, []gameScript{serverCloseEnd}, ErrServerClose, 1},
+		{"not persistent, after an abort", false, nil, nil, []gameScript{abortEnd}, ErrConnLost, 1},
 		{"banned account", true, []error{&LoginError{Packet: "AccountKicked", Reason: 0x20}}, nil, nil, &LoginError{}, 1},
 		{"unknown LoginFail", true, []error{&LoginError{Packet: "LoginFail", Reason: 0x11}}, nil, nil, &LoginError{}, 1},
 		{"character creation refused", true, nil, []error{charCreateFail}, nil, charCreateFail, 1},
@@ -536,14 +536,14 @@ func TestSessionHaltsInTurn(t *testing.T) {
 }
 
 func TestSessionDelayAfterSession(t *testing.T) {
-	lost := fmt.Errorf("%w: EOF", errConnLost)
+	lost := fmt.Errorf("%w: EOF", ErrConnLost)
 	tests := []struct {
 		name     string
 		err      error
 		min, max time.Duration
 	}{
-		{"after a ServerClose", errServerClose, kickWait, kickWait + kickJitter},
-		{"after an unasked LeaveWorld", errLeftWorld, kickWait, kickWait + kickJitter},
+		{"after a ServerClose", ErrServerClose, kickWait, kickWait + kickJitter},
+		{"after an unasked LeaveWorld", ErrLeftWorld, kickWait, kickWait + kickJitter},
 		{"after an abort", lost, retryBase / 2, retryBase},
 	}
 	for _, tt := range tests {
@@ -600,7 +600,7 @@ func TestSessionShutdown(t *testing.T) {
 
 func TestSessionStableResetsAborts(t *testing.T) {
 	b := &Bot{cfg: SessionConfig{Persistent: true}, rng: rand.New(rand.NewPCG(1, 2)), log: discardLog(), retry: backoff{base: retryBase, max: retryMax}}
-	lost := fmt.Errorf("%w: EOF", errConnLost)
+	lost := fmt.Errorf("%w: EOF", ErrConnLost)
 	for range maxAborts - 1 {
 		if _, err := b.after(true, time.Minute, lost); err != nil {
 			t.Fatal(err)
