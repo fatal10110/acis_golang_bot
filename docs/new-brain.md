@@ -256,14 +256,13 @@ adapts the present brain. `brain.NewPartial` builds the brain the suite runs: th
 table the persona names, without the refusal `New` makes for a set that names a feature the
 table lacks, which no spec's configuration (every feature) could pass.
 
-A tag says which features a spec needs, and `kernel` is its subject. Ten specs tagged `kernel`
+A tag says which features a spec needs, and `kernel` is its subject. Nine specs tagged `kernel`
 alone assert a frame that a rule writes, or a registry a feature holds, so they cannot pass on a
 brain without it; their tags name the feature they need and they register when it lands:
 `TestSpecFirstDecision` (rest), `TestSpecSiegeListsKeepTheBypassGate` (siege),
 `TestSpecSwitchFeatureOff` (the features of its rows), `TestSpecBrainMetrics` (rest, walk, spots,
 party, partybuffer, valuables, pvp), `TestSpecSessionEndsWith` (orders: a GM's logout),
-`TestSpecSessionEnter`, `TestSpecSessionLogoutHoldsDecisions` and `TestSpecSessionLogoutRefused`
-(prompts), `TestSpecSessionReleasesAtEachEnd` and `TestSpecSessionRunReleasesBeforeItReturns`
+`TestSpecSessionEnter` and `TestSpecSessionLogoutRefused` (prompts), `TestSpecSessionReleasesAtEachEnd` and `TestSpecSessionRunReleasesBeforeItReturns`
 (prompts, partyclaim, spots, store, market, crafting). The kernel's own proof of each row they
 share is in `internal/brain/contracts_test.go`.
 

@@ -404,7 +404,7 @@ func TestSpecSessionEnterDead(t *testing.T) {
 	s.want(sessionSoon, "dead", sessionRestart)
 }
 
-// Features: kernel, prompts.
+// Features: kernel.
 //
 // TestSpecSessionLogoutHoldsDecisions: while a Logout waits for its answer
 // the bot sends nothing else, a party invitation included.

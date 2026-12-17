@@ -30,6 +30,7 @@ var newBrainSpecs = []func(*testing.T){
 	TestSpecMetricNames,
 	TestSpecQueuedEventsComeBeforeAWake,
 	TestSpecRuleNames,
+	TestSpecSessionLogoutHoldsDecisions,
 	TestSpecSessionLogoutRefusedToTheLimit,
 	TestSpecSessionLostCarriesCause,
 }
