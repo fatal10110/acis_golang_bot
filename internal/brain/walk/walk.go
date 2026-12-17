@@ -178,6 +178,10 @@ func (w *Walker) EndedAt() time.Time { return w.endedAt }
 // talk click's straight approach short of talking range.
 func (w *Walker) TalkFailed() bool { return w.talkFailed }
 
+// ClearTalkFailed ends the failed talk approach TalkFailed reports: the NPC
+// visit that took the news plans a new stand point (errand's closeIn).
+func (w *Walker) ClearTalkFailed() { w.talkFailed = false }
+
 // Nav is the navigation the walker walks on, nil without.
 func (w *Walker) Nav() *botclient.Nav { return w.nav }
 
