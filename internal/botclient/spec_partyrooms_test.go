@@ -160,7 +160,7 @@ func (s *spec) invitedBy(requester string) {
 	s.joined(botclient.Point{X: 50})
 }
 
-// pmSecond is the second bot of claims, volunteering as the first.
+// pmBots builds n volunteering bots that share one claim table.
 func pmBots(t *testing.T, n int, tweak ...func(*botclient.BrainConfig)) ([]*spec, *botclient.PartyClaims) {
 	t.Helper()
 	claims := botclient.NewPartyClaims()

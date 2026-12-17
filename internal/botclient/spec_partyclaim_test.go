@@ -17,8 +17,9 @@ import (
 // errPartyClaimLost is the loss of a connection.
 var errPartyClaimLost = errors.New("connection lost")
 
-// pcSecondID is the second bot of the process, pcPlayerInID a player in
-// sight of the bots who is no leader of theirs.
+// pcSecondID is the second bot of the process, pcOtherID a third bot of the
+// process that holds a claim, and pcGM a game master whose authority the
+// bots obey.
 const (
 	pcSecondID int32 = 0x100000a1
 	pcOtherID  int32 = 0x100000a2
@@ -84,7 +85,7 @@ func pcPlay(d time.Duration, bots ...*spec) {
 	}
 }
 
-// holds reports the leader that the bot of object id holds in claims.
+// pcHolds reports the leader that the bot of object id holds in claims.
 func pcHolds(claims *botclient.PartyClaims, id int32) string {
 	leader, _, _ := claims.HeldBy(id)
 	return leader
@@ -342,7 +343,7 @@ func pcMember(t *testing.T, claims *botclient.PartyClaims, id int32, name string
 	return s
 }
 
-// inviteMe is the whisper of the player Stranger.
+// pcInviteMe is the whisper of the player Stranger.
 var pcInviteMe = botclient.CreatureSay{ObjectID: strangerID, Type: botclient.ChatTell, Name: strangerName, Text: "invite me"}
 
 // Features: partyclaim, party.
