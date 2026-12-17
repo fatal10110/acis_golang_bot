@@ -261,10 +261,10 @@ alone assert a frame that a rule writes, or a registry a feature holds, so they 
 brain without it; their tags name the feature they need and they register when it lands:
 `TestSpecFirstDecision` (rest), `TestSpecSiegeListsKeepTheBypassGate` (siege),
 `TestSpecSwitchFeatureOff` (the features of its rows), `TestSpecBrainMetrics` (rest, walk, spots,
-party, partybuffer, valuables, pvp), `TestSpecSessionEndsWith` (orders: a GM's logout),
-`TestSpecSessionEnter` and `TestSpecSessionLogoutRefused` (prompts), `TestSpecSessionReleasesAtEachEnd` and `TestSpecSessionRunReleasesBeforeItReturns`
-(prompts, partyclaim, spots, store, market, crafting). The kernel's own proof of each row they
-share is in `internal/brain/contracts_test.go`.
+prompts, party, partybuffer, valuables, pvp), `TestSpecSessionEndsWith` (orders: a GM's logout),
+`TestSpecSessionEnter` (prompts, status), `TestSpecSessionLogoutRefused` (prompts),
+`TestSpecSessionReleasesAtEachEnd` (prompts, inspect, orders, partyclaim, spots, store, market,
+crafting) and `TestSpecSessionRunReleasesBeforeItReturns` (the same without orders). The kernel's own proof of each row they share is in `internal/brain/contracts_test.go`.
 
 ## 3. The contracts and where each is kept (gate item 7, first point)
 
@@ -276,11 +276,11 @@ share is in `internal/brain/contracts_test.go`.
 | Values from hook to hook (`pvpAt`, the penalty mark, the gatekeeper flag, `enteredDie`, the captured membership) | Fields of the per-event record (`facts.Record`), owned by the kernel, reset for each event | the same specs |
 | The tail (`reactAt`) | The record carries `pvpAt`; the kernel arms `reactAt` after the lists | `TestSpecOrderPvPAfterApply` |
 | `decide`: the table chosen first, then 17 calls before the first rule, 3 that matter | The kernel's rule file: the store fact chooses the table; a `before` list in that file, in today's order, of entries features supply; the two filters (karma, stays) are entries that return a skip set, computed before the rows | `TestSpecOrderJoinTripBeforeFollowTrip`, `...KarmaFilterBeforeRules`, `...BufferStaysBeforeRules`, `...PlayerTownBeforeRules` |
-| The rule table: order, names, attribution, first match wins, the stop column | The kernel's rule file, one list of names under the comment of its order; rows supplied by features; a row's `stop` is the feature's stop call | the rule names the specs assert (every `want`), `TestSpecSessionReleasesAtEachEnd` |
+| The rule table: order, names, attribution, first match wins, the stop column | The kernel's rule file, one list of names under the comment of its order; rows supplied by features; a row's `stop` is the feature's stop call | the rule names the specs assert (every `want`), `TestSpecSessionReleasesAtEachEnd` (not run on the new brain until its features land); the kernel alone: `internal/brain/contracts_test.go` (`contractProofs`) |
 | `send`: the pacer and `out.Send` before any record; `guardSent` before `fightSent`; the rest free | The kernel's `sent` list in one file, after the pacer and the writer (section 4) | `TestSpecOrderSendBeforeRecord`, `TestSpecOrderGuardBeforeFightCount` |
 | `wake`'s calls around the three (`tidyPartyClaim`, `resolveOrder` before; `standDieCheck`, `publishStatus`, `send`, `edgeCross` after) | The kernel's wake, in that order; `tidyPartyClaim` from `partyclaim`, `resolveOrder` from `orders`, `publishStatus` from `status`, `edgeCross` from `walk` | the order and session specs; `brain-orders.md` names them outside its lists, and the kernel's PR adds their rows |
 | The limits | The present pacer's code (`botclient`, NB9 exports it); every frame through the kernel's one `send`; the driver's check on every spec; the guard under the sender (NB9) | `spec_limits_test.go`, the driver's frame check |
-| How a session starts and ends | The kernel's `Run`: nil and the same four errors (exported by NB9), the releases (the rule table's stop column and the end list) before it returns, the first decision on entry | `spec_session_test.go` (13), `TestSpecFirstDecision*` |
+| How a session starts and ends | The kernel's `Run`: nil and the same four errors (exported by NB9), the releases (the rule table's stop column and the end list) before it returns, the first decision on entry | `spec_session_test.go` (13), `TestSpecFirstDecision*`; the specs that need a feature are not registered on the new brain, so the kernel alone: `internal/brain/contracts_test.go` (`contractProofs`: #1090) |
 | What the process reads | `status`, `inspect`, `outcome`, `usemeter` (always on); the metric names through the same `botmetrics.Bot`; the log records in the features that write them today (the death record in `death`, the trainer's give-up in `training`, ER1's line in `errand`) | `spec_process*_test.go` |
 | What an errand under way blocks | The errand fact (`facts.Errand`: which errand, under way, a town errand, its NPC visits), written by the errand interface of NB6 for every errand, read by the party, the trade, the status | `spec_errands_test.go` tables |
 | Exclusive states (duel, private store, bot party) | Facts: `facts.Duel` (pvp), `facts.Store` (store), `facts.BotParty` (party), each with one definition | `TestSpecStateBotParty` and its kin; BT4e (#1092) adds the rest |

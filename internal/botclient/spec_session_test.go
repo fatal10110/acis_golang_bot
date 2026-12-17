@@ -305,7 +305,7 @@ func sessionHolds() []sessionHold {
 	}
 }
 
-// Features: kernel, prompts, partyclaim, spots, store, market, crafting.
+// Features: kernel, prompts, inspect, orders, partyclaim, spots, store, market, crafting.
 //
 // TestSpecSessionReleasesAtEachEnd: after any end nothing in the process's
 // registries is left to the bot, and the inspect still waiting is answered.
@@ -341,7 +341,7 @@ func TestSpecSessionReleasesAtEachEnd(t *testing.T) {
 	}
 }
 
-// Features: kernel, prompts, partyclaim, spots, store, market, crafting.
+// Features: kernel, prompts, inspect, partyclaim, spots, store, market, crafting.
 //
 // TestSpecSessionRunReleasesBeforeItReturns: Run gives back what the bot
 // holds before it returns, so before the session closes the connection. The
@@ -377,7 +377,7 @@ func TestSpecSessionRunReleasesBeforeItReturns(t *testing.T) {
 	}
 }
 
-// Features: kernel, prompts.
+// Features: kernel, prompts, status.
 //
 // TestSpecSessionEnter: entering sends nothing and shows the bot online; the
 // first decision follows within its reaction, on what the burst told: an
