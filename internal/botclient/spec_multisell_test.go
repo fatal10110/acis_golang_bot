@@ -50,7 +50,7 @@ func msAdena(n int32) botclient.Item {
 
 // msExpertise is the skill list of Expertise at level lvl (1 is D, 2 is C).
 func msExpertise(lvl int32) botclient.SkillList {
-	return botclient.SkillList{Skills: []botclient.KnownSkill{{ID: botclient.ExpertiseID, Level: lvl, Passive: true}}}
+	return botclient.SkillList{Skills: []botclient.KnownSkill{{ID: botclient.MultisellExpertise, Level: lvl, Passive: true}}}
 }
 
 // msNext is the next frame of rule within the bound: what the bot writes
@@ -148,7 +148,7 @@ func (s *spec) msRentsTo(tax int32) {
 // once the sword is in the bag the gear rule wears it, and the visit does not
 // come again within the rest.
 func TestSpecShadowRental(t *testing.T) {
-	s := msRental(t, msConfig(t, botclient.ShadowTravel()), msAdena(200000), msWeapon(220, botclient.ArtisansSword, true))
+	s := msRental(t, msConfig(t, botclient.ShadowTravel()), msAdena(200000), msWeapon(220, botclient.MultisellArtisansSword, true))
 	s.msRentsTo(botclient.ShadowTax)
 	s.msWant("shadow", 10*time.Second, msShadowChoose)
 	rented := botclient.ShadowSpare()
@@ -187,7 +187,7 @@ func TestSpecShadowRentalEnds(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			cfg, reg := msMetered(msConfig(t, botclient.ShadowTravel()))
-			s := msRental(t, cfg, msAdena(tt.adena), msWeapon(220, botclient.ArtisansSword, true))
+			s := msRental(t, cfg, msAdena(tt.adena), msWeapon(220, botclient.MultisellArtisansSword, true))
 			s.msRentsTo(tt.tax)
 			if tt.refuse {
 				s.msWant("shadow", 10*time.Second, msShadowChoose)
@@ -213,7 +213,7 @@ func TestSpecShadowRentalEnds(t *testing.T) {
 // weapon held (worn with mana left, or carried), but when the worn one is due
 // for renewal.
 func TestSpecShadowRentalDue(t *testing.T) {
-	artisan := func(worn bool) botclient.Item { return msWeapon(220, botclient.ArtisansSword, worn) }
+	artisan := func(worn bool) botclient.Item { return msWeapon(220, botclient.MultisellArtisansSword, worn) }
 	long := func(worn bool) botclient.Item { return msWeapon(221, botclient.ShadowLongSword, worn) }
 	tests := []struct {
 		name  string

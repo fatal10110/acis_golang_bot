@@ -10,13 +10,12 @@ import "github.com/fatal10110/acis_golang_bot/internal/datapack"
 // The shadow rental's cast: merchant 30084, who makes the shadow sword and
 // the shadow dual for levels 40 to 45 at 87600 adena and a 4380 tax.
 const (
-	ShadowMerchantNPC = shadowNPC
-	ShadowMerchantObj = shadowObj
-	ShadowSword       = shadowSword
-	ShadowPrice       = shadowPrice
-	ShadowTax         = shadowTax
-	ShadowBand        = shadowBand
-	ExpertiseID       = expertiseSkill
+	ShadowMerchantNPC  = shadowNPC
+	ShadowMerchantObj  = shadowObj
+	ShadowPrice        = shadowPrice
+	ShadowTax          = shadowTax
+	ShadowBand         = shadowBand
+	MultisellExpertise = expertiseSkill
 )
 
 // The pages of the shadow merchant: its first page, the Multisell_Shadow page
@@ -47,14 +46,14 @@ func ShadowSpare() Item          { return spareShadow() }
 // 30001 (its gearShop, the Artisan's Sword the best weapon it sells) at
 // (5000, 0), and merchant 30084 at (3000, 0) with its list.
 func ShadowTravel() *TravelMap {
-	m := gearTravel(shadowTemplates)
+	m := msGearTravel(shadowTemplates)
 	list := &multisellList{
 		name: "319463001", id: shadowListID, applyTaxes: true,
 		rows:  []datapack.MultisellRow{shadowRow(shadowDual), shadowRow(shadowSword)},
 		reach: []MultisellReach{{npc: shadowNPC, bypasses: []string{"Multisell_Shadow", "multisell 319463001"}, minLevel: 40, maxLevel: 45}},
 	}
 	m.multisells = map[int32][]MultisellSource{shadowDual: {{list: list, entry: 0}}, shadowSword: {{list: list, entry: 1}}}
-	m.shadows, m.shadowWeapons = indexShadows(gearTemplatesWith(shadowTemplates)), indexShadowWeapons(shadowTemplates)
+	m.shadows, m.shadowWeapons = indexShadows(msTemplatesWith(shadowTemplates)), indexShadowWeapons(shadowTemplates)
 	m.spawns[shadowNPC] = []Point{{X: 3000}}
 	return m
 }
@@ -62,13 +61,11 @@ func ShadowTravel() *TravelMap {
 // The dual exchange's cast: blacksmith 30526, who makes the D dual from two
 // Artisan's Swords and 145 Crystal D, and list 1001's C dual.
 const (
-	DualSmithNPC    = dualSmith
-	DualSmithObj    = dualObj
-	DualSword       = dualSword
-	DualCrystalItem = crystalD
-	DualCrystals    = dualCrystals
-	DualLevel       = dualLevel
-	ArtisansSword   = artisansSword
+	DualSmithNPC           = dualSmith
+	DualSmithObj           = dualObj
+	DualCrystals           = dualCrystals
+	DualLevel              = dualLevel
+	MultisellArtisansSword = artisansSword
 )
 
 // The pages of the blacksmith: its first page and duals_01.htm.
@@ -91,7 +88,7 @@ var DualMade = Item{ObjectID: 630, TemplateID: dualSword, Count: 1, BodySlot: pa
 // DualTravel is game data of the exchange: the gear templates and merchant
 // 30001 at (5000, 0), and blacksmith 30526 at (3000, 0) with list 1001.
 func DualTravel() *TravelMap {
-	m := gearTravel(dualTemplates)
+	m := msGearTravel(dualTemplates)
 	list := &multisellList{
 		name: dualList, id: dualListID, rows: dualRows(),
 		reach: []MultisellReach{{npc: dualSmith, bypasses: []string{"Link common/duals_01.htm", "multisell 1001"}}},
@@ -102,8 +99,8 @@ func DualTravel() *TravelMap {
 	return m
 }
 
-// gearTemplatesWith is the gear tests' templates and extra.
-func gearTemplatesWith(extra map[int32]datapack.Item) map[int32]datapack.Item {
+// msTemplatesWith is the gear tests' templates and extra.
+func msTemplatesWith(extra map[int32]datapack.Item) map[int32]datapack.Item {
 	all := make(map[int32]datapack.Item, len(gearTemplates)+len(extra))
 	for _, src := range []map[int32]datapack.Item{gearTemplates, extra} {
 		for id, it := range src {
@@ -113,11 +110,11 @@ func gearTemplatesWith(extra map[int32]datapack.Item) map[int32]datapack.Item {
 	return all
 }
 
-// gearTravel is merchant 30001 (list 1, gearShop) spawned at (5000, 0) and
+// msGearTravel is merchant 30001 (list 1, gearShop) spawned at (5000, 0) and
 // the gear templates with extra, indexed.
-func gearTravel(extra map[int32]datapack.Item) *TravelMap {
+func msGearTravel(extra map[int32]datapack.Item) *TravelMap {
 	shops, cheapest := indexShops([]datapack.BuyList{{ID: 1, NPCID: gearMerchant, Products: gearShop}})
 	spawns := map[int32][]Point{gearMerchant: {{X: 5000}}}
-	gear, shopGear := indexGear(gearTemplatesWith(extra), cheapest)
+	gear, shopGear := indexGear(msTemplatesWith(extra), cheapest)
 	return &TravelMap{spawns: spawns, shops: shops, cheapest: cheapest, spawnedSold: spawnedSold(shops, spawns), gear: gear, shopGear: shopGear}
 }
