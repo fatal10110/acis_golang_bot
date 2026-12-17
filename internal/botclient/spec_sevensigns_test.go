@@ -347,7 +347,10 @@ func signsChanged(it botclient.Item) botclient.InventoryUpdate {
 
 // signsLink plays s on to the next frame of the signs rule and fails the spec
 // unless it is a link to link.
-func (s *spec) signsLink(link string) { s.t.Helper(); s.signsWantNext(10*time.Second, priestLinkFrame(link)) }
+func (s *spec) signsLink(link string) {
+	s.t.Helper()
+	s.signsWantNext(10*time.Second, priestLinkFrame(link))
+}
 
 // Features: sevensigns.
 //
