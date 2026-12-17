@@ -49,8 +49,8 @@ type tableSkill struct {
 	Granted map[int32]int32
 }
 
-// skillTable is keyed by skill id.
-var skillTable = map[int32]tableSkill{
+// SkillTable is keyed by skill id.
+var SkillTable = map[int32]tableSkill{
 `
 
 // castSkills are the ids of every skill a kit of kits casts, sorted: its
