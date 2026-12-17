@@ -44,8 +44,10 @@ func clanMemberSpec(t *testing.T, cfg botclient.BrainConfig, clan int32, items .
 	s.skipsUndecoded = true
 	self := me(0, 10, 0)
 	self.Pos, self.MaxLoad, self.ClanID = turek, 100000, clan
-	s.enter(append([]botclient.Event{self, itemGained(0x30000002, adenaItem, 100000), itemGained(scrollEscapeObj, scrollEscape, 1),
-		botclient.EtcStatusUpdate{DeathPenalty: 1}}, items...)...)
+	s.enter(append([]botclient.Event{
+		self, itemGained(0x30000002, adenaItem, 100000), itemGained(scrollEscapeObj, scrollEscape, 1),
+		botclient.EtcStatusUpdate{DeathPenalty: 1},
+	}, items...)...)
 	s.until(time.Minute, botwire.ClientUseItem{})
 	s.feed(botclient.TeleportToLocation{ObjectID: selfID, Pos: gludioSpawn},
 		botclient.NPCInfo{ObjectID: clanKeeper, NPCID: botclient.KeeperNPC, Pos: gludioGK})
@@ -145,8 +147,10 @@ func TestSpecClanDepositKept(t *testing.T) {
 	}{
 		{name: "the ore of a crafter's recipe", items: []botclient.Item{clanOreItem}, rows: []botclient.Item{clanOreItem}},
 		{name: "a recipe scroll", items: []botclient.Item{clanScrollItem, clanOreItem}, rows: []botclient.Item{clanOreItem, clanScrollItem}},
-		{name: "graded gear it would not wear", items: []botclient.Item{clanSpareSword, clanOreItem},
-			rows: []botclient.Item{clanOreItem, clanSpareSword}, graded: true},
+		{
+			name: "graded gear it would not wear", items: []botclient.Item{clanSpareSword, clanOreItem},
+			rows: []botclient.Item{clanOreItem, clanSpareSword}, graded: true,
+		},
 		{name: "gear the server does not crystallize", items: []botclient.Item{clanSpareSword, clanOreItem}, rows: []botclient.Item{clanOreItem}},
 		{name: "not what nobody asks for", items: []botclient.Item{clanPotionItem, clanOreItem}, rows: []botclient.Item{clanOreItem}},
 	}

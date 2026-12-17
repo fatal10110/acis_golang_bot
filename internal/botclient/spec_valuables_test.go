@@ -554,11 +554,15 @@ func TestSpecValuablesHaggle(t *testing.T) {
 	}{
 		{name: "asks the price", offers: []string{"how much?"}, replies: []string{"WTS Sword of Watershadow 170k, trade me"}},
 		{name: "offers the ask", offers: []string{"sword 170k"}, replies: []string{"ok 170k, trade me"}},
-		{name: "offers under the ask, counters, then agrees", offers: []string{"sword 140k", "sword 140k", "sword 140k"},
-			replies: []string{"155k lowest", "148k lowest", "ok 140k, trade me"}},
+		{
+			name: "offers under the ask, counters, then agrees", offers: []string{"sword 140k", "sword 140k", "sword 140k"},
+			replies: []string{"155k lowest", "148k lowest", "ok 140k, trade me"},
+		},
 		{name: "offers half the floor", offers: []string{"sword 68k"}, replies: []string{"136k lowest"}},
-		{name: "offers under the floor", offers: []string{"sword 100k", "sword 100k", "sword 100k"},
-			replies: []string{"136k lowest", "136k lowest", "sorry, no"}},
+		{
+			name: "offers under the floor", offers: []string{"sword 100k", "sword 100k", "sword 100k"},
+			replies: []string{"136k lowest", "136k lowest", "sorry, no"},
+		},
 		{name: "offers less than half the floor", offers: []string{"sword 50k"}, replies: []string{quote}},
 	}
 	for _, tc := range tests {
@@ -655,9 +659,12 @@ func TestSpecValuablesInvite(t *testing.T) {
 		v.walksTo(botwire.ClientMoveBackwardToLocation{}, func(p botclient.Point) bool { return p.Y > 400 })
 		v.want(30*time.Second, "valuables", botwire.ClientTradeRequest{ObjectID: valuablesBuyer})
 		v.feed(botclient.SystemMessage{ID: 119})
-		v.valuablesNever(2*time.Minute, "a second request to the partner", func(p botwire.ClientPacket) bool {
-			_, ok := p.(botwire.ClientTradeRequest)
-			return ok
+		// Back at the anchor the round has the partner in reach again.
+		v.walksTo(botwire.ClientMoveBackwardToLocation{}, func(p botclient.Point) bool { return p.Y < 100 })
+		v.valuablesNever(2*time.Minute, "a second walk to the partner or request to it", func(p botwire.ClientPacket) bool {
+			_, ask := p.(botwire.ClientTradeRequest)
+			walk, ok := p.(botwire.ClientMoveBackwardToLocation)
+			return ask || ok && walk.To.Y > 300
 		})
 	})
 	t.Run("out of reach", func(t *testing.T) {
