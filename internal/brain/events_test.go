@@ -21,8 +21,9 @@ import (
 // name, a declared kind with no list, and a registered handler no list holds.
 // A name in a list that no handler is registered under is a feature that is
 // off and no fault. It also reports a lists table that holds a kind twice or
-// a name twice in one kind's lists. Features' own tests call it on their
-// handlers; no feature needs a table of its own.
+// a name twice in one kind's lists. TestEventsDeclarationsHold runs it over
+// the handlers the wired features table registers, so it bites as features
+// land.
 func declarationFaults(kinds []kindLists, derived []derivedList, reg map[string]eventHandler) []string {
 	var faults []string
 	fault := func(format string, args ...any) { faults = append(faults, fmt.Sprintf(format, args...)) }
