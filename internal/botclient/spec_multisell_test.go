@@ -20,14 +20,13 @@ import (
 	"github.com/fatal10110/acis_golang_bot/internal/botwire"
 )
 
-// The messages a choice is answered with (multisell_trip.go), and the rests
-// the rules take after a visit, written out so a changed constant fails a
-// spec: 30 minutes after a visit that traded nothing, five after one that did.
+// The messages a choice is answered with (multisell_trip.go), and the rest
+// the rules take after a visit that traded nothing, written out so a changed
+// constant fails a spec: 30 minutes.
 const (
 	msTraded         int32 = 1656
 	msNotEnoughItems int32 = 351
 	msRestNothing          = 30 * time.Minute
-	msRestTraded           = 5 * time.Minute
 	// msAdenaItem is adena's template.
 	msAdenaItem int32 = 57
 )
