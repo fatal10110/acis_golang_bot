@@ -98,8 +98,11 @@ func dyeInfo(slots int32, symbols ...int32) botclient.HennaInfo {
 func dyeBot(t *testing.T, cfg botclient.BrainConfig, class, level, slots int32, worn []botclient.WornSymbol, items ...botclient.Item) *spec {
 	t.Helper()
 	s := newSpec(t, cfg)
-	burst := []botclient.Event{me(class, level, 0), botclient.ItemList{Items: items},
-		botclient.NPCInfo{ObjectID: dyeMaker, NPCID: botclient.DyeMakerNPC, Pos: botclient.Point{X: 200}}}
+	burst := []botclient.Event{
+		me(class, level, 0),
+		botclient.ItemList{Items: items},
+		botclient.NPCInfo{ObjectID: dyeMaker, NPCID: botclient.DyeMakerNPC, Pos: botclient.Point{X: 200}},
+	}
 	if slots >= 0 {
 		burst = append(burst, botclient.HennaInfo{MaxSlots: slots, Worn: worn})
 	}
@@ -187,13 +190,13 @@ func (s *spec) dyeToWindow(slots int32, offered ...int32) {
 	s.feed(dyeWindow(slots, offered...))
 }
 
+// Features: dyes.
+//
 // TestSpecDyesDrawsTheTable has a warrior with two free slots and the dyes of
 // its table draw both symbols: it talks to the maker, follows the page's Draw
 // link, and sends one draw per answer, the second only once the server's
 // HennaInfo and the inventory update behind it came. With both worn it is
 // done, and goes back to the maker no more.
-//
-// Features: dyes.
 func TestSpecDyesDrawsTheTable(t *testing.T) {
 	s := dyeBot(t, dyeConfig(), 1, 30, 2, nil,
 		dyeAdena(dyeRich), dyeStack(dyeStrObj, botclient.DyeStr, 10), dyeStack(dyeDexObj, botclient.DyeDex, 10))
@@ -207,12 +210,12 @@ func TestSpecDyesDrawsTheTable(t *testing.T) {
 	s.gearQuiet(dyeRule, 10*time.Minute)
 }
 
+// Features: dyes.
+//
 // TestSpecDyesSettlesOnTheAnswer has the bot draw its next symbol only once
 // the answer to the last one is in: the inventory update and the HennaInfo,
 // in either order, or after the reply timeout when the update never came or
 // came first (HennaInfo alone settles the request at the timeout).
-//
-// Features: dyes.
 func TestSpecDyesSettlesOnTheAnswer(t *testing.T) {
 	spent := dyeSpent(dyeStack(dyeStrObj, botclient.DyeStr, 0))
 	for _, tt := range []struct {
@@ -239,12 +242,12 @@ func TestSpecDyesSettlesOnTheAnswer(t *testing.T) {
 	}
 }
 
+// Features: dyes.
+//
 // TestSpecDyesRemovesBeforeItDraws has a treasure hunter that wears its first
 // profession's symbols, which its class no longer uses, remove both first,
 // one per answer, then follow the Draw link and fill all three slots with its
 // second profession's table: 42, 37 and 42 again.
-//
-// Features: dyes.
 func TestSpecDyesRemovesBeforeItDraws(t *testing.T) {
 	inactive := []botclient.WornSymbol{{SymbolID: 1}, {SymbolID: 6}}
 	s := dyeBot(t, dyeConfig(), 8, 40, 3, inactive,
@@ -267,13 +270,13 @@ func TestSpecDyesRemovesBeforeItDraws(t *testing.T) {
 	s.gearQuiet(dyeRule, 10*time.Minute)
 }
 
+// Features: dyes.
+//
 // TestSpecDyesStartsWhenWorthIt has the bot go to the maker only with work it
 // can pay for: the dyes of a symbol of its table and the fee past its
 // reserve, or a worn symbol to remove and the removal's fee. A base class
 // with no slot, slots all taken, nine dyes of ten, a fee the reserve leaves
 // short and a bot not yet told its symbols have none.
-//
-// Features: dyes.
 func TestSpecDyesStartsWhenWorthIt(t *testing.T) {
 	both := []botclient.Item{dyeAdena(dyeRich), dyeStack(dyeStrObj, botclient.DyeStr, 10), dyeStack(dyeDexObj, botclient.DyeDex, 10)}
 	for _, tt := range []struct {
@@ -284,18 +287,28 @@ func TestSpecDyesStartsWhenWorthIt(t *testing.T) {
 		want         bool
 	}{
 		{name: "the dyes and the fee in hand", class: 1, slots: 2, items: both, want: true},
-		{name: "the dyes of one symbol", class: 1, slots: 2, want: true,
-			items: []botclient.Item{dyeAdena(dyeRich), dyeStack(dyeDexObj, botclient.DyeDex, 10)}},
-		{name: "nine dyes of ten", class: 1, slots: 2,
-			items: []botclient.Item{dyeAdena(dyeRich), dyeStack(dyeStrObj, botclient.DyeStr, 9)}},
-		{name: "a fee the reserve leaves short", class: 1, slots: 2,
-			items: []botclient.Item{dyeAdena(37000), dyeStack(dyeStrObj, botclient.DyeStr, 10)}},
+		{
+			name: "the dyes of one symbol", class: 1, slots: 2, want: true,
+			items: []botclient.Item{dyeAdena(dyeRich), dyeStack(dyeDexObj, botclient.DyeDex, 10)},
+		},
+		{
+			name: "nine dyes of ten", class: 1, slots: 2,
+			items: []botclient.Item{dyeAdena(dyeRich), dyeStack(dyeStrObj, botclient.DyeStr, 9)},
+		},
+		{
+			name: "a fee the reserve leaves short", class: 1, slots: 2,
+			items: []botclient.Item{dyeAdena(37000), dyeStack(dyeStrObj, botclient.DyeStr, 10)},
+		},
 		{name: "a base class", class: 0, slots: 0, items: both},
 		{name: "every slot taken", class: 1, slots: 2, items: both, worn: []botclient.WornSymbol{{SymbolID: 1, Active: 1}, {SymbolID: 6, Active: 6}}},
-		{name: "a symbol to remove", class: 2, slots: 3, worn: []botclient.WornSymbol{{SymbolID: 1}},
-			items: []botclient.Item{dyeAdena(dyeRich)}, want: true},
-		{name: "a removal's fee short", class: 2, slots: 3, worn: []botclient.WornSymbol{{SymbolID: 1}},
-			items: []botclient.Item{dyeAdena(1000)}},
+		{
+			name: "a symbol to remove", class: 2, slots: 3, worn: []botclient.WornSymbol{{SymbolID: 1}},
+			items: []botclient.Item{dyeAdena(dyeRich)}, want: true,
+		},
+		{
+			name: "a removal's fee short", class: 2, slots: 3, worn: []botclient.WornSymbol{{SymbolID: 1}},
+			items: []botclient.Item{dyeAdena(1000)},
+		},
 		{name: "no HennaInfo yet", class: 1, slots: -1, items: both},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
@@ -309,15 +322,17 @@ func TestSpecDyesStartsWhenWorthIt(t *testing.T) {
 	}
 }
 
+// Features: dyes.
+//
 // TestSpecDyesWearsThePersonasTable has the bot draw the symbols of the
 // persona's dye table for its class in place of the build's, skip a symbol
 // its class may not use, and draw nothing for a class the table has no entry
 // for.
-//
-// Features: dyes.
 func TestSpecDyesWearsThePersonasTable(t *testing.T) {
-	both := []botclient.Item{dyeAdena(dyeRich), dyeStack(dyeStrObj, botclient.DyeStr, 10), dyeStack(dyeDexObj, botclient.DyeDex, 10),
-		dyeStack(0x30000003, botclient.DyeStr2, 10)}
+	both := []botclient.Item{
+		dyeAdena(dyeRich), dyeStack(dyeStrObj, botclient.DyeStr, 10), dyeStack(dyeDexObj, botclient.DyeDex, 10),
+		dyeStack(0x30000003, botclient.DyeStr2, 10),
+	}
 	for _, tt := range []struct {
 		name  string
 		table map[int32][]int32
@@ -348,10 +363,10 @@ func TestSpecDyesWearsThePersonasTable(t *testing.T) {
 	}
 }
 
+// Features: dyes.
+//
 // TestSpecDyesLeavesAFightAlone has the bot go to the maker only out of
 // combat, and on once the fight is over.
-//
-// Features: dyes.
 func TestSpecDyesLeavesAFightAlone(t *testing.T) {
 	s := dyeBot(t, dyeConfig(), 1, 30, 2, nil,
 		dyeAdena(dyeRich), dyeStack(dyeStrObj, botclient.DyeStr, 10))
@@ -361,11 +376,11 @@ func TestSpecDyesLeavesAFightAlone(t *testing.T) {
 	s.dyeWantTalk(dyeWithin)
 }
 
+// Features: dyes.
+//
 // TestSpecDyesKeepsToTheMakersNearby has the bot visit a maker that is out of
 // sight only within the persona's reach of its spawn, and any maker in sight
 // whatever its spawn.
-//
-// Features: dyes.
 func TestSpecDyesKeepsToTheMakersNearby(t *testing.T) {
 	items := []botclient.Item{dyeAdena(dyeRich), dyeStack(dyeStrObj, botclient.DyeStr, 10)}
 	for _, tt := range []struct {
@@ -396,14 +411,14 @@ func TestSpecDyesKeepsToTheMakersNearby(t *testing.T) {
 	}
 }
 
+// Features: dyes.
+//
 // TestSpecDyesBacksOff has the bot leave the makers alone for the persona's
 // RetryAfter after a visit that could not finish, count the give-up under the
 // step it stood at and the reason, and visit again once the wait has passed:
 // each refusal the server answers a draw with, a draw or a Draw link it
 // leaves unanswered, a page without the link, a window that does not offer
 // the symbol, and a maker whose page never opens.
-//
-// Features: dyes.
 func TestSpecDyesBacksOff(t *testing.T) {
 	retry := specConfig().Persona.Dyes.RetryAfter
 	for _, tt := range []struct {
@@ -475,11 +490,11 @@ func TestSpecDyesBacksOff(t *testing.T) {
 	}
 }
 
+// Features: dyes.
+//
 // TestSpecDyesDrawsWhatTheWindowOffers has the bot draw, of the symbols of its
 // table it can pay for, the first one the draw window offers: the server
 // leaves out a symbol it does not let the class draw.
-//
-// Features: dyes.
 func TestSpecDyesDrawsWhatTheWindowOffers(t *testing.T) {
 	cfg, reg := dyeMetered(dyeConfig())
 	s := dyeBot(t, cfg, 1, 30, 2, nil,
@@ -492,10 +507,10 @@ func TestSpecDyesDrawsWhatTheWindowOffers(t *testing.T) {
 	s.dyeWantGiveUps(reg, map[string]uint64{"dyes/list/not_offered": 1})
 }
 
+// Features: dyes.
+//
 // TestSpecDyesRemovalRefused has the bot back off a removal the server
 // refuses, as it does a draw.
-//
-// Features: dyes.
 func TestSpecDyesRemovalRefused(t *testing.T) {
 	cfg, reg := dyeMetered(dyeConfig())
 	s := dyeBot(t, cfg, 2, 40, 3, []botclient.WornSymbol{{SymbolID: 1}}, dyeAdena(dyeRich))

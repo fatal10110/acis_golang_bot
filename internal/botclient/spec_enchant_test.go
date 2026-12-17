@@ -128,13 +128,13 @@ func (s *spec) enchantSucceeds(target enchantPiece) {
 	s.feed(botclient.EnchantResult{Code: botclient.EnchantSuccess}, target.at(target.level+1).change())
 }
 
+// Features: enchant.
+//
 // TestSpecEnchantExchange has a bot in town enchant its weapon with a scroll:
 // the scroll's UseItem, nothing while the server's selection is awaited, the
 // request for the weapon once it came, and the next scroll only after the
 // result and the inventory update showing the new level, whichever of the
 // two comes first.
-//
-// Features: enchant.
 func TestSpecEnchantExchange(t *testing.T) {
 	for _, tt := range []struct {
 		name string
@@ -160,12 +160,12 @@ func TestSpecEnchantExchange(t *testing.T) {
 	}
 }
 
+// Features: enchant.
+//
 // TestSpecEnchantStopsAtSafeLevel has the bot enchant a piece only below the
 // server's safe level (a scroll below it always succeeds): +3 for a worn
 // piece, +4 for a full-body armor, whatever the scroll and the piece's level
 // past it, unless the persona risks it.
-//
-// Features: enchant.
 func TestSpecEnchantStopsAtSafeLevel(t *testing.T) {
 	for _, tt := range []struct {
 		name   string
@@ -196,11 +196,11 @@ func TestSpecEnchantStopsAtSafeLevel(t *testing.T) {
 	}
 }
 
+// Features: enchant.
+//
 // TestSpecEnchantTakesThePieceInOrder has the bot enchant the weapon to its
 // safe level before it takes an armor piece, with the scroll of the kind of
 // the piece, then the body armor before boots that gain as much.
-//
-// Features: enchant.
 func TestSpecEnchantTakesThePieceInOrder(t *testing.T) {
 	s := enchantBot(t, enchantConfig(enchantTown, false),
 		enchantFeet.item(), enchantBody.item(), enchantWeapon.item(),
@@ -223,11 +223,11 @@ func TestSpecEnchantTakesThePieceInOrder(t *testing.T) {
 	s.gearQuiet(enchantRule, time.Minute)
 }
 
+// Features: enchant.
+//
 // TestSpecEnchantChoosesTheScroll has the bot use a scroll of the grade and
 // kind of the piece it enchants, a plain or crystal scroll before a blessed
 // one, and none when it carries only scrolls that do not fit.
-//
-// Features: enchant.
 func TestSpecEnchantChoosesTheScroll(t *testing.T) {
 	const none int32 = 0
 	for _, tt := range []struct {
@@ -236,14 +236,22 @@ func TestSpecEnchantChoosesTheScroll(t *testing.T) {
 		scrolls []botclient.Item
 		want    int32 // the template of the scroll, none for no exchange
 	}{
-		{name: "a weapon scroll for the weapon", piece: enchantWeapon, want: scrollWeaponD,
-			scrolls: []botclient.Item{enchantScrolls(enchantScrollA, scrollArmorD, 5), enchantScrolls(enchantScrollB, scrollWeaponD, 5)}},
-		{name: "an armor scroll for the armor", piece: enchantBody, want: scrollArmorD,
-			scrolls: []botclient.Item{enchantScrolls(enchantScrollA, scrollWeaponD, 5), enchantScrolls(enchantScrollB, scrollArmorD, 5)}},
-		{name: "plain before blessed", piece: enchantWeapon, want: scrollWeaponD,
-			scrolls: []botclient.Item{enchantScrolls(enchantScrollA, scrollWeaponBlessedD, 5), enchantScrolls(enchantScrollB, scrollWeaponD, 5)}},
-		{name: "blessed when it is all there is", piece: enchantBody, want: scrollArmorBlessedD,
-			scrolls: []botclient.Item{enchantScrolls(enchantScrollA, scrollArmorBlessedD, 5)}},
+		{
+			name: "a weapon scroll for the weapon", piece: enchantWeapon, want: scrollWeaponD,
+			scrolls: []botclient.Item{enchantScrolls(enchantScrollA, scrollArmorD, 5), enchantScrolls(enchantScrollB, scrollWeaponD, 5)},
+		},
+		{
+			name: "an armor scroll for the armor", piece: enchantBody, want: scrollArmorD,
+			scrolls: []botclient.Item{enchantScrolls(enchantScrollA, scrollWeaponD, 5), enchantScrolls(enchantScrollB, scrollArmorD, 5)},
+		},
+		{
+			name: "plain before blessed", piece: enchantWeapon, want: scrollWeaponD,
+			scrolls: []botclient.Item{enchantScrolls(enchantScrollA, scrollWeaponBlessedD, 5), enchantScrolls(enchantScrollB, scrollWeaponD, 5)},
+		},
+		{
+			name: "blessed when it is all there is", piece: enchantBody, want: scrollArmorBlessedD,
+			scrolls: []botclient.Item{enchantScrolls(enchantScrollA, scrollArmorBlessedD, 5)},
+		},
 		{name: "no weapon scroll for armor", piece: enchantBody, scrolls: []botclient.Item{enchantScrolls(enchantScrollA, scrollWeaponD, 5)}},
 		{name: "no armor scroll for the weapon", piece: enchantWeapon, scrolls: []botclient.Item{enchantScrolls(enchantScrollA, scrollArmorD, 5)}},
 		{name: "no scroll of a higher grade", piece: enchantWeapon, scrolls: []botclient.Item{enchantScrolls(enchantScrollA, scrollWeaponC, 5)}},
@@ -266,10 +274,10 @@ func TestSpecEnchantChoosesTheScroll(t *testing.T) {
 	}
 }
 
+// Features: enchant.
+//
 // TestSpecEnchantRunsOutOfScrolls has the bot stop when the last scroll of a
 // stack is spent, though the piece is below its safe level.
-//
-// Features: enchant.
 func TestSpecEnchantRunsOutOfScrolls(t *testing.T) {
 	s := enchantBot(t, enchantConfig(enchantTown, false), enchantWeapon.item(), enchantScrolls(enchantScrollA, scrollWeaponD, 1))
 	s.enchantWantExchange(enchantScrollA, scrollWeaponD, enchantWeapon)
@@ -278,11 +286,11 @@ func TestSpecEnchantRunsOutOfScrolls(t *testing.T) {
 	s.gearQuiet(enchantRule, time.Minute)
 }
 
+// Features: enchant.
+//
 // TestSpecEnchantOnlyInTown has the bot start an exchange only within the
 // store town radius of a gatekeeper: the server lets it enchant anywhere, and
 // the bot keeps to where it is safe.
-//
-// Features: enchant.
 func TestSpecEnchantOnlyInTown(t *testing.T) {
 	for _, tt := range []struct {
 		name       string
@@ -305,10 +313,10 @@ func TestSpecEnchantOnlyInTown(t *testing.T) {
 	}
 }
 
+// Features: enchant.
+//
 // TestSpecEnchantWaitsWhileBusy has the bot start no exchange while it fights
 // or sits, nor after it died, and start one when it is free again.
-//
-// Features: enchant.
 func TestSpecEnchantWaitsWhileBusy(t *testing.T) {
 	for _, tt := range []struct {
 		name string
@@ -328,14 +336,14 @@ func TestSpecEnchantWaitsWhileBusy(t *testing.T) {
 	}
 }
 
+// Features: enchant.
+//
 // TestSpecEnchantBacksOff has the bot enchant nothing for the persona's
 // RetryAfter after an exchange that could not finish, and start a new one
 // when it has passed: a selection or a result that never comes, a selection
 // the server cancelled, a result that is no success, a success the inventory
 // never shows, and a piece whose level changed before the request went out
 // (a scroll used then would go past the plan).
-//
-// Features: enchant.
 func TestSpecEnchantBacksOff(t *testing.T) {
 	retry := specConfig().Persona.Enchant.RetryAfter
 	for _, tt := range []struct {
@@ -375,12 +383,12 @@ func TestSpecEnchantBacksOff(t *testing.T) {
 	}
 }
 
+// Features: enchant.
+//
 // TestSpecEnchantAnswersAGoneTarget has the bot send its request even when
 // the piece left the inventory since the scroll was used: the server cancels
 // the selection with an EnchantResult, where a request never sent would
 // leave the scroll selected (and a logout refused).
-//
-// Features: enchant.
 func TestSpecEnchantAnswersAGoneTarget(t *testing.T) {
 	s := enchantBot(t, enchantConfig(enchantTown, false), enchantWeapon.item(), enchantScrolls(enchantScrollA, scrollWeaponD, 5))
 	s.enchantWantChosen(enchantScrollA, scrollWeaponD)
@@ -390,11 +398,11 @@ func TestSpecEnchantAnswersAGoneTarget(t *testing.T) {
 	s.gearQuiet(enchantRule, time.Minute)
 }
 
+// Features: enchant, gear.
+//
 // TestSpecEnchantWaitsForTheGear has the bot start no exchange while a piece
 // it put on is awaited: the gear's UseItem goes first, and the enchant's
 // scroll after the server answered it.
-//
-// Features: enchant, gear.
 func TestSpecEnchantWaitsForTheGear(t *testing.T) {
 	const (
 		shirt      int32 = 1146 // Squire's Shirt, the chest piece worn
