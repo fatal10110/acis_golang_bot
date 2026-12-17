@@ -457,7 +457,7 @@ func TestSpecClassChangeNobleDue(t *testing.T) {
 // Features: classchange.
 //
 // A GM's //set class lands mid-visit (#883): the server hides the world for a
-// while, so the visit finds no master and gives up; the new class in
+// while, so the visit finds no master and sends nothing; the new class in
 // UserInfo, with the master back in sight, ends that wait and the visit
 // starts again, to noblesse for a bot that plays Olympiad.
 func TestSpecClassChangeGMSetClass(t *testing.T) {

@@ -124,7 +124,9 @@ func TestSpecTownHop(t *testing.T) {
 	if n := travelFrames(s.played(spell - 30*time.Second)); n != 0 {
 		t.Fatalf("%d frames of a hop before a spell from the landing was over, want none", n)
 	}
-	for {
+	// Bounded: a persona that keeps writing other frames fails here instead of
+	// spinning to the test timeout.
+	for range 100 {
 		if rule, p := s.next(time.Minute); rule == "travel" {
 			if _, ok := p.(botwire.ClientMoveBackwardToLocation); !ok {
 				t.Fatalf("frame = %#v, want the next hop's leg to the gatekeeper", p)
@@ -132,6 +134,7 @@ func TestSpecTownHop(t *testing.T) {
 			return
 		}
 	}
+	t.Fatal("no leg to the gatekeeper after the second spell")
 }
 
 // Features: townhops.
@@ -167,7 +170,7 @@ func TestSpecTownHopFare(t *testing.T) {
 // Features: townhops.
 //
 // The gatekeeper is walked to within the persona's reach of the bot, as the
-// map has it, in sight or not.
+// map has it (the gatekeeper is in sight in both cases).
 func TestSpecTownHopReach(t *testing.T) {
 	tests := []struct {
 		name  string
@@ -336,7 +339,7 @@ func TestSpecTownHopRefused(t *testing.T) {
 	}
 }
 
-// Features: townhops.
+// Features: townhops, idle.
 //
 // A town bot with no farming spots drifts around the town nearest it, not
 // around where it logged in: from the field it walks toward the town. A bot
