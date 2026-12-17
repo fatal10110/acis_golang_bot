@@ -19,7 +19,7 @@ const (
 	demandGap = time.Minute
 )
 
-// Listing is owner's Listing of kind on board copy v, false for none.
+// Listing is owner's listing of kind on board copy v, false for none.
 func (v *MarketView) Listing(owner int32, kind storeKind) (MarketListing, bool) {
 	for _, l := range v.listings {
 		if l.owner == owner && l.kind == kind {

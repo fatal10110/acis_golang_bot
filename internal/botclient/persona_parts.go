@@ -156,8 +156,8 @@ func (s FeatureSet) Has(f Feature) bool {
 	return s&featureSet(f) != 0
 }
 
-// Has reports whether the persona Has f, which every switch of the brain
-// asks. An empty set is a Persona no part composed (built by hand): it Has
+// Has reports whether the persona has f, which every switch of the brain
+// asks. An empty set is a Persona no part composed (built by hand): it has
 // every feature, so what it configures plays. A composed persona always
 // names some.
 func (p *Persona) Has(f Feature) bool {

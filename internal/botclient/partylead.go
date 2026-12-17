@@ -28,7 +28,7 @@ const (
 // ones.
 const partyLoot = lootByTurn
 
-// Loot is the Loot rule the invitations of lead slot c carry.
+// Loot is the loot rule the invitations of lead slot c carry.
 func (c Command) Loot() int32 {
 	if c.Keepers {
 		return lootFindersKeepers

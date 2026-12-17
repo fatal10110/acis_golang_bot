@@ -36,9 +36,9 @@ func NewGroundClaims() *GroundClaims {
 }
 
 // Claim gives ground item id to bot until lootClaimFor after now, renewing
-// a Claim bot holds, and reports whether bot holds it: false while another
-// bot's Claim on it runs. Lapsed claims are dropped here, which bounds the
-// table by the items the bots are after. A nil table gives every Claim.
+// a claim bot holds, and reports whether bot holds it: false while another
+// bot's claim on it runs. Lapsed claims are dropped here, which bounds the
+// table by the items the bots are after. A nil table gives every claim.
 func (c *GroundClaims) Claim(id, bot int32, now time.Time) bool {
 	if c == nil {
 		return true
@@ -177,7 +177,7 @@ func (c *GroundClaims) Unkeep(bot int32) {
 	delete(c.k.keepers, bot)
 }
 
-// Keeper reports whether bot is a Keeper at now.
+// Keeper reports whether bot is a keeper at now.
 func (c *GroundClaims) Keeper(bot int32, now time.Time) bool {
 	if c == nil {
 		return false

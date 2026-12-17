@@ -216,7 +216,7 @@ func (s *SelfState) swimmer() swimLine {
 func (s *SelfState) Lag() time.Duration { return max(s.answerLag, positionTick) }
 
 // Arrival is the modeled end of the bot's own move (docs/walking.md, "One
-// Arrival model"): when it stopped for a stop, zero before its first move.
+// arrival model"): when it stopped for a stop, zero before its first move.
 func (s *SelfState) Arrival() time.Time { return s.move.End() }
 
 // Moved is the bot's own motion once the server's answer moving it from
@@ -763,7 +763,7 @@ func buildWorld(self Self, evs []Event, now time.Time) *World {
 }
 
 // Object is the record of id, nil for the bot's own character or an
-// Object not in sight.
+// object not in sight.
 func (w *World) Object(id int32) *Object {
 	if id == w.Self.ObjectID {
 		return nil

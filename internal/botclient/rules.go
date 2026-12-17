@@ -469,10 +469,10 @@ const (
 	ActServitorStop
 )
 
-// Gate is the reuse Gate the action's frame passes. Appearing,
+// Gate is the reuse gate the action's frame passes. Appearing,
 // RequestRestartPoint, RequestAnswerJoinParty, RequestAnswerJoinPledge,
 // RequestWithdrawParty, UseItem, RequestAutoSoulShot,
-// RequestAcquireSkillInfo and RequestAcquireSkill have no reuse Gate on the
+// RequestAcquireSkillInfo and RequestAcquireSkill have no reuse gate on the
 // server: the frame bucket bounds them, restartRetry spaces a repeated
 // restart, an invitation is answered once, potionReuse spaces the potions
 // the bot drinks (the potions' shared heal over time), buffPotionWait a buff
@@ -483,13 +483,13 @@ const (
 // heal and buff casts) has none either: a cast waits for the one before it
 // (castPending, castTimeout) and its skill's reuse, and buffRetry spaces one
 // buff on one target. AnswerTradeRequest, AddTradeItem and TradeDone have no
-// reuse Gate either (no flood protector covers them): a request is answered
+// reuse gate either (no flood protector covers them): a request is answered
 // once, and a trade gets one add per offered row, each after the server's
 // answer to the one before (TradeOwnAdd), one confirm and one cancel
 // (Trade.offer, added, confirmed, cancelAt). A pickup click (Action) has none: lootRetry spaces
 // the clicks on one item. A whisper (Say2 Tell), a GM command's reply or a
-// chat reply, has no server Gate either (chat.go chatTell): it keeps the
-// chat Gate, as does a clan chat line (Say2 Clan: no server Gate either,
+// chat reply, has no server gate either (chat.go chatTell): it keeps the
+// chat gate, as does a clan chat line (Say2 Clan: no server gate either,
 // network/chat.go chatClan). DlgAnswer and RequestUserCommand have none either: an offer is
 // answered once, and escapeRetry spaces a repeated /unstuck. The sell store
 // packets (RequestPrivateStoreManageSell, SetPrivateStoreMsgSell,

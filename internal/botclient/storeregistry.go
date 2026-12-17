@@ -86,7 +86,7 @@ func (r *StoreRegistry) Open() int {
 // was made with, i below Towns).
 func (r *StoreRegistry) TownPoint(i int) Point { return r.towns[i] }
 
-// Town is the Town at is in: the nearest one within storeTownRadius.
+// Town is the town at is in: the nearest one within storeTownRadius.
 func (r *StoreRegistry) Town(at Point) (int, bool) {
 	best, bestDist := 0, math.Inf(1)
 	for i, t := range r.towns {
@@ -135,7 +135,7 @@ func (r *StoreRegistry) HasRoom(at Point, workshop bool) bool {
 }
 
 // Claim takes the place of a store, a workshop's or not, at at and reports
-// its Claim id; none when it may not open there.
+// its claim id; none when it may not open there.
 func (r *StoreRegistry) Claim(at Point, workshop bool) (int, bool) {
 	r.mu.Lock()
 	defer r.mu.Unlock()

@@ -134,7 +134,7 @@ func (m *TravelMap) ValueScore(p ValuablePolicy, id int32, enchant int) valueSco
 
 // Valuable reports whether sc passes p's numeric test: a reference price of
 // at least PriceFloor and a score of at least ValueMin. The zero policy
-// passes nothing. What else the Valuable test excludes (equipped, kept, sold
+// passes nothing. What else the valuable test excludes (equipped, kept, sold
 // by a buylist, ...) is the caller's.
 func (p ValuablePolicy) Valuable(sc valueScore) bool {
 	if !p.Enabled || !sc.priced {

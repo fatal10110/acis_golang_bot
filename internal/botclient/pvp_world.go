@@ -611,8 +611,8 @@ func (m *TravelMap) ArrowsOf(weapon int32) (arrow int32, ok bool) {
 	return arrow, ok
 }
 
-// Offensive reports whether skill at level is Offensive (the datapack's
-// Offensive, defaulted from its type and isDebuff); false for a skill the
+// Offensive reports whether skill at level is offensive (the datapack's
+// offensive, defaulted from its type and isDebuff); false for a skill the
 // travel map does not hold, or with no travel map: a cast the bot cannot
 // tell is no attack.
 func (m *TravelMap) Offensive(skill, level int32) bool {

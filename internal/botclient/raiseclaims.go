@@ -31,9 +31,9 @@ func NewRaiseClaims() *RaiseClaims {
 }
 
 // Claim gives corpse id to bot until raiseClaimFor after now, renewing a
-// Claim bot holds, and reports whether bot holds it: false while another
-// bot's Claim on it runs. Lapsed claims are dropped here, which bounds the
-// table by the corpses the bots are raising. A nil table gives every Claim.
+// claim bot holds, and reports whether bot holds it: false while another
+// bot's claim on it runs. Lapsed claims are dropped here, which bounds the
+// table by the corpses the bots are raising. A nil table gives every claim.
 func (c *RaiseClaims) Claim(id, bot int32, now time.Time) bool {
 	if c == nil {
 		return true

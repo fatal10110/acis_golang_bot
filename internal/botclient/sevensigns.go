@@ -69,7 +69,7 @@ func (s SevenSignsPolicy) Check() error {
 	return fmt.Errorf("seven signs: unknown seal %d", s.Seal)
 }
 
-// VotedSeal is the VotedSeal the bot votes when Dusk holds none (Seal, Gnosis when
+// VotedSeal is the seal the bot votes when Dusk holds none (Seal, Gnosis when
 // unset).
 func (s SevenSignsPolicy) VotedSeal() Seal {
 	if s.Seal == SealAvarice {

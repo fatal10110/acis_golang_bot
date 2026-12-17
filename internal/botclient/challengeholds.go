@@ -55,7 +55,7 @@ func (h *ChallengeHolds) Claim(name string, bot int32, now time.Time) bool {
 	return true
 }
 
-// Sent records bot's challenge of name Sent at now, own or whispered: it
+// Sent records bot's challenge of name sent at now, own or whispered: it
 // holds the other bots' own challenges of name challengeSameEvery.
 func (h *ChallengeHolds) Sent(name string, bot int32, now time.Time) {
 	if h == nil {

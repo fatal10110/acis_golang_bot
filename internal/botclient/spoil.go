@@ -259,7 +259,7 @@ func (m *TravelMap) AggroOf(npcID int32) int {
 }
 
 // CorpseTime is how long a corpse of NPC template npcID lasts: its
-// template's CorpseTime, defaultCorpseTime when the map lacks it.
+// template's corpseTime, defaultCorpseTime when the map lacks it.
 func (m *TravelMap) CorpseTime(npcID int32) time.Duration {
 	if m != nil {
 		if d, ok := m.corpseTimes[npcID]; ok {

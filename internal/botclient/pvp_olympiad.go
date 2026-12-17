@@ -138,7 +138,7 @@ func (p OlympiadPolicy) Open(now time.Time) bool {
 	return false
 }
 
-// Day is the server's calendar Day of now, which the daily tries count.
+// Day is the server's calendar day of now, which the daily tries count.
 func (p OlympiadPolicy) Day(now time.Time) string {
 	if p.Zone != nil {
 		now = now.In(p.Zone)

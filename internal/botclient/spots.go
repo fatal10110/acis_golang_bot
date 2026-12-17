@@ -170,7 +170,7 @@ func defaultSpotPolicy() SpotPolicy {
 	}
 }
 
-// Fits reports whether s Fits a bot of level.
+// Fits reports whether s fits a bot of level.
 func (p *SpotPolicy) Fits(s *datapack.Spot, level int) bool { return p.FitsBand(s, level, level) }
 
 // spotPack is how many of s's aggressive monsters a fight there likely

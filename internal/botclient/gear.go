@@ -227,7 +227,7 @@ var (
 // swordAtkSpd is a sword's attack speed, the one PAtkSpd scales from.
 const swordAtkSpd = 379
 
-// EffectiveWeights are the class's stat EffectiveWeights: evenWeights when it sets none.
+// EffectiveWeights are the class's stat weights: evenWeights when it sets none.
 func (c *GearClass) EffectiveWeights() StatWeights {
 	if c.Weights == (StatWeights{}) {
 		return evenWeights
@@ -235,7 +235,7 @@ func (c *GearClass) EffectiveWeights() StatWeights {
 	return c.Weights
 }
 
-// Score is the Score of gear template it at enchant level enchant.
+// Score is the score of gear template it at enchant level enchant.
 func (w StatWeights) Score(it *datapack.Item, enchant int) float64 {
 	stat := func(name string, base float64) float64 { return base + charmodel.EnchantGain(*it, name, enchant) }
 	atk := stat("pAtk", it.Stats.PAtk)

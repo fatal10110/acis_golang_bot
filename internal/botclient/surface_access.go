@@ -584,8 +584,8 @@ func (m MultisellPage) Bypasses() []string { return m.bypasses }
 // SetCache sets the cache of a MultisellPages.
 func (m *MultisellPages) SetCache(val map[string]MultisellPage) { m.cache = val }
 
-// SetHtml sets the html of a MultisellPages.
-func (m *MultisellPages) SetHtml(val *sharedxml.HTML) { m.html = val }
+// SetHTML sets the html of a MultisellPages.
+func (m *MultisellPages) SetHTML(val *sharedxml.HTML) { m.html = val }
 
 // MultisellReach
 
@@ -946,11 +946,11 @@ func (t *TravelMap) ScrollSources() map[int32][]ScrollSource { return t.scrollSo
 // stats the model counts a servitor with (servitorModel).
 func (t *TravelMap) Servitors() map[int32]datapack.NPC { return t.servitors }
 
-// SetPieces returns the setPieces of a TravelMap.
-func (t *TravelMap) SetPieces() map[int32]bool { return t.setPieces }
+// ArmorSetPieces returns the setPieces of a TravelMap.
+func (t *TravelMap) ArmorSetPieces() map[int32]bool { return t.setPieces }
 
-// SetSkills returns the setSkills of a TravelMap.
-func (t *TravelMap) SetSkills() map[int32]bool { return t.setSkills }
+// ArmorSetSkills returns the setSkills of a TravelMap.
+func (t *TravelMap) ArmorSetSkills() map[int32]bool { return t.setSkills }
 
 // Sets returns the sets of a TravelMap.
 //

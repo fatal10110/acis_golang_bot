@@ -150,7 +150,7 @@ type MultisellPage struct {
 	found    bool
 }
 
-// Read reads page; a page that does not Read (missing, or climbing out
+// Read reads page; a page that does not read (missing, or climbing out
 // with "..") is not found and links nothing.
 func (p MultisellPages) Read(page string) MultisellPage {
 	if pg, ok := p.cache[page]; ok {
@@ -163,7 +163,7 @@ func (p MultisellPages) Read(page string) MultisellPage {
 }
 
 // ChatPage is chat page val of an NPC of template npc whose pages are in
-// dir (npc/folk_chat.go ChatPage): <npc>.htm for 0, else <npc>-<val>.htm;
+// dir (npc/folk_chat.go chatPage): <npc>.htm for 0, else <npc>-<val>.htm;
 // a page missing from data/html/default reads npcdefault.htm.
 func (p MultisellPages) ChatPage(dir string, npc int32, val int) string {
 	name := strconv.Itoa(int(npc))
