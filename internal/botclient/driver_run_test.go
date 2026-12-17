@@ -242,10 +242,10 @@ func TestDriverMatchesRun(t *testing.T) {
 			{at: 40 * time.Second, logout: true},
 			{at: 41 * time.Second, events: []Event{LeaveWorld{}}},
 		}, true, nil},
-		{"ServerClose", hunt, []runStep{hit, {at: 5 * time.Second, events: []Event{ServerClose{}}}}, true, errServerClose},
-		{"connection lost", hunt, []runStep{hit, {at: 5 * time.Second, events: []Event{connLost{err: io.ErrUnexpectedEOF}}}}, true, errConnLost},
-		{"LeaveWorld unasked", hunt, []runStep{hit, {at: 5 * time.Second, events: []Event{LeaveWorld{}}}}, true, errLeftWorld},
-		{"logout left unanswered", hunt, []runStep{hit, {at: 5 * time.Second, logout: true}, {at: time.Minute}}, true, errLogoutTimeout},
+		{"ServerClose", hunt, []runStep{hit, {at: 5 * time.Second, events: []Event{ServerClose{}}}}, true, ErrServerClose},
+		{"connection lost", hunt, []runStep{hit, {at: 5 * time.Second, events: []Event{connLost{err: io.ErrUnexpectedEOF}}}}, true, ErrConnLost},
+		{"LeaveWorld unasked", hunt, []runStep{hit, {at: 5 * time.Second, events: []Event{LeaveWorld{}}}}, true, ErrLeftWorld},
+		{"logout left unanswered", hunt, []runStep{hit, {at: 5 * time.Second, logout: true}, {at: time.Minute}}, true, ErrLogoutTimeout},
 		{"idle past the keepalive, then done", []Event{driverHP}, []runStep{{at: 11 * time.Minute, done: true}}, true, nil},
 		{"still playing", hunt, []runStep{hit, {at: 30 * time.Second}}, false, nil},
 	}
@@ -416,11 +416,11 @@ func TestDriverEnds(t *testing.T) {
 		want error
 	}{
 		{"done", func(_ *testing.T, d *Driver) error { d.End(t0); _, err := d.Ended(); return err }, nil},
-		{"lost", func(_ *testing.T, d *Driver) error { return d.Lost(t0, io.EOF) }, errConnLost},
-		{"ServerClose", func(_ *testing.T, d *Driver) error { return d.Events(t0, ServerClose{}) }, errServerClose},
+		{"lost", func(_ *testing.T, d *Driver) error { return d.Lost(t0, io.EOF) }, ErrConnLost},
+		{"ServerClose", func(_ *testing.T, d *Driver) error { return d.Events(t0, ServerClose{}) }, ErrServerClose},
 		{"a ServerClose in a bad layout", func(_ *testing.T, d *Driver) error {
 			return d.Skipped(t0, []byte{opcode.GameServerServerClose, 1})
-		}, errServerClose},
+		}, ErrServerClose},
 		{"the Logout's answer", func(t *testing.T, d *Driver) error {
 			d.Logout(t0)
 			if _, err := d.PlayUntil(t0); err != nil {
@@ -492,8 +492,8 @@ func TestDriverLogoutOnce(t *testing.T) {
 	if !d.Due().Equal(due) {
 		t.Fatalf("a second Logout moved the timer to %s", d.Due().Sub(t0))
 	}
-	if _, err := d.PlayUntil(t0.Add(time.Minute)); !errors.Is(err, errLogoutTimeout) {
-		t.Fatalf("PlayUntil = %v, want errLogoutTimeout", err)
+	if _, err := d.PlayUntil(t0.Add(time.Minute)); !errors.Is(err, ErrLogoutTimeout) {
+		t.Fatalf("PlayUntil = %v, want ErrLogoutTimeout", err)
 	}
 }
 
@@ -503,7 +503,7 @@ func TestDriverReconnect(t *testing.T) {
 	d := testDriver(t, BrainConfig{})
 	d.Enter(t0, driverSelf, driverHP)
 	chat, ledger, projects := d.brain.cfg.chat, d.brain.cfg.valuables, d.brain.cfg.projects
-	if err := d.Lost(t0, io.EOF); !errors.Is(err, errConnLost) {
+	if err := d.Lost(t0, io.EOF); !errors.Is(err, ErrConnLost) {
 		t.Fatalf("Lost = %v", err)
 	}
 	answer, err := d.Bot().Command(Command{Kind: CommandStay})

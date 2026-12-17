@@ -19,11 +19,6 @@ import (
 // the arm to take. The session is as it was.
 var ErrRefused = errors.New("driver: arm refused")
 
-// BrainFunc builds one session's brain, as NewBrain does. It is the value the
-// driver takes its brain as: Run's arms are the driver's own calls into the
-// brain it returns.
-type BrainFunc func(w *World, q *Events, out Sender, clock Clock, cfg BrainConfig) *Brain
-
 // Sent is one frame the brain wrote. Rule is the rule of the decision that
 // wrote it, as Status.Rule and the rule counters name it; "" for a frame no
 // rule wrote.
@@ -45,7 +40,6 @@ type Sent struct {
 type Driver struct {
 	bot   *Bot
 	clock *fakeClock
-	build BrainFunc
 
 	// The session that plays, or played last.
 	brain *Brain
@@ -67,8 +61,10 @@ type Driver struct {
 // NewDriver takes what NewBot takes (the bot never logs in, so no password),
 // the instant its clock starts at and how a brain is built. A *FakeClock in
 // cfg.Clock becomes the driver's, so that what else reads it (an Authority)
-// shares its time; any other clock is replaced. It panics on a FakeClock that
-// stands after start: time does not go back.
+// shares its time; any other clock is replaced. A non-nil brain is the bot's
+// constructor (BotConfig.NewBrain), the one a session's Bot.play calls, so a
+// spec runs the brain through the path a session takes. It panics on a
+// FakeClock that stands after start: time does not go back.
 func NewDriver(cfg SessionConfig, account string, bot BotConfig, rng *rand.Rand, start time.Time, brain BrainFunc) (*Driver, error) {
 	clock, ok := cfg.Clock.(*fakeClock)
 	if ok {
@@ -80,11 +76,14 @@ func NewDriver(cfg SessionConfig, account string, bot BotConfig, rng *rand.Rand,
 		clock = newFakeClock(start)
 	}
 	cfg.Clock = clock
+	if brain != nil {
+		bot.NewBrain = brain
+	}
 	b, err := NewBot(cfg, account, "", bot, rng)
 	if err != nil {
 		return nil, err
 	}
-	return &Driver{bot: b, clock: clock, build: brain}, nil
+	return &Driver{bot: b, clock: clock}, nil
 }
 
 // Observe adds f to what sees every frame as the brain writes it, the one in
@@ -112,7 +111,7 @@ func (d *Driver) Enter(now time.Time, self Self, burst ...Event) {
 	evs, skips := decodeBurst(self)
 	w := buildWorld(self, append(evs, burst...), now)
 	d.queue = NewEvents(eventLimit)
-	d.brain = d.build(w, d.queue, driverSender{d}, d.clock, d.bot.sessionBrain(skips))
+	d.brain = d.bot.newBrain(w, d.queue, driverSender{d}, d.clock, d.bot.sessionBrain(skips))
 	d.bot.setInSession(true)
 	d.playing, d.ended, d.err, d.logoutClosed, d.offSchedule = true, false, nil, false, false
 	d.brain.start(now)

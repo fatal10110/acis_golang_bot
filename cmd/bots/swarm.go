@@ -524,7 +524,7 @@ func newBots(cfg botclient.SessionConfig, p preset, brain botclient.BrainConfig,
 	rng := rand.New(rand.NewPCG(rand.Uint64(), rand.Uint64()))
 	bots := make([]*botclient.Bot, 0, len(accounts))
 	for _, a := range accounts {
-		bot := botclient.BotConfig{Brain: brain, Preset: p.name}
+		bot := botclient.BotConfig{Brain: brain, NewBrain: botclient.NewBrain, Preset: p.name}
 		rest.apply(&bot.Brain.Persona, a.Name)
 		if reg != nil {
 			bot.Brain.Metrics = reg.NewBot()

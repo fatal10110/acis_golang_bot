@@ -178,9 +178,9 @@ func (e *GameStartError) Error() string {
 	return fmt.Sprintf("game server replied %s (reason %d)", e.Packet, e.Reason)
 }
 
-// errServerClose reports the server's ServerClose, its last packet before it
+// ErrServerClose reports the server's ServerClose, its last packet before it
 // drops the connection.
-var errServerClose = errors.New("server sent ServerClose")
+var ErrServerClose = errors.New("server sent ServerClose")
 
 // ErrLogoutRefused reports a Logout the server refused (in combat, in a zone
 // that forbids it): it answered ActionFailed and kept the connection open.
@@ -277,7 +277,7 @@ func (g *GameConn) enterGame(ctx context.Context, account string, keys SessionKe
 			self.UserInfo = append([]byte(nil), raw...)
 			return self, nil
 		case opcode.GameServerServerClose:
-			return Self{}, errServerClose
+			return Self{}, ErrServerClose
 		}
 		burst = append(burst, append([]byte(nil), raw...))
 	}
@@ -316,7 +316,7 @@ func (g *GameConn) Logout(ctx context.Context) error {
 		case opcode.GameServerLeaveWorld:
 			return nil
 		case opcode.GameServerServerClose:
-			return errServerClose
+			return ErrServerClose
 		case opcode.GameServerActionFailed:
 			if !refused {
 				refused = true
@@ -343,7 +343,7 @@ func (g *GameConn) readUntil(ctx context.Context, opcodes ...byte) ([]byte, erro
 			}
 		}
 		if reply[0] == opcode.GameServerServerClose {
-			return nil, errServerClose
+			return nil, ErrServerClose
 		}
 	}
 }

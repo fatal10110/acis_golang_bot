@@ -139,8 +139,8 @@ func TestEnterGame(t *testing.T) {
 			Self{},
 			&GameStartError{Packet: "CharCreateFail", Reason: 2},
 		},
-		{"ServerClose in burst", true, cat([]step{authLogin, charSelectInfo("bot7")}, gameStart, []step{sendStep(packet(0x26))}), Self{}, errServerClose},
-		{"ServerClose before select", true, []step{authLogin, sendStep(packet(0x26))}, Self{}, errServerClose},
+		{"ServerClose in burst", true, cat([]step{authLogin, charSelectInfo("bot7")}, gameStart, []step{sendStep(packet(0x26))}), Self{}, ErrServerClose},
+		{"ServerClose before select", true, []step{authLogin, sendStep(packet(0x26))}, Self{}, ErrServerClose},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -196,7 +196,7 @@ func TestLogout(t *testing.T) {
 		// at once.
 		{"refused", []step{logout, actionFailed}, false, 0, ErrLogoutRefused, ""},
 		{"closed without LeaveWorld", []step{logout}, true, time.Minute, nil, "read LeaveWorld"},
-		{"ServerClose", []step{logout, sendStep(packet(0x26))}, true, time.Minute, errServerClose, ""},
+		{"ServerClose", []step{logout, sendStep(packet(0x26))}, true, time.Minute, ErrServerClose, ""},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

@@ -366,12 +366,12 @@ var spikeHandlers = map[string]spikeHandler{
 			case k.b.logout.requested:
 				r.end = errLoggedOut
 			default:
-				r.end = errLeftWorld
+				r.end = ErrLeftWorld
 			}
 		case ServerClose:
-			r.end = errServerClose
+			r.end = ErrServerClose
 		case connLost:
-			r.end = fmt.Errorf("%w: %w", errConnLost, e.err)
+			r.end = fmt.Errorf("%w: %w", ErrConnLost, e.err)
 		}
 	},
 	"actionFailed": func(k *spike, r *spikeRecord) {
