@@ -16,7 +16,7 @@ func TestPlanHopFromVillageMerchant(t *testing.T) {
 	b := newTownBrain(t, 50000)
 	b.persona.Town.Reach = TownPersona().Town.Reach
 	gk := b.cfg.Travel.gatekeepers[0].at
-	b.world.Self.move = stopAt(Point{X: gk.X - 96, Y: gk.Y - 4201, Z: gk.Z})
+	b.world.Self.move = StopAt(Point{X: gk.X - 96, Y: gk.Y - 4201, Z: gk.Z})
 	b.trip.hopAt = due
 	if !b.planHop(due) || b.trip.gk != 0 {
 		t.Fatalf("hop planned %v from gatekeeper %d, want one from gatekeeper 0 (reach %d)", b.trip.v.active(), b.trip.gk, b.persona.Town.Reach)

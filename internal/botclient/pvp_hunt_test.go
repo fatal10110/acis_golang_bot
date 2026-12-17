@@ -20,7 +20,7 @@ func huntBrain(t *testing.T) *Brain {
 // fightsWith reports whether the bot's decision at now by rule acts on id.
 func fightsWith(b *Brain, rule string, id int32, now time.Time) bool {
 	got, a := b.decide(now)
-	return got == rule && a.object == id && (a.kind == actSelect || a.kind == actAttack || a.kind == actCast)
+	return got == rule && a.object == id && (a.kind == ActSelect || a.kind == ActAttack || a.kind == ActCast)
 }
 
 // TestPvPHuntFlagged checks hunting (docs/pvp/targets.md "Hunting").
@@ -171,7 +171,7 @@ func TestPvPArenaTarget(t *testing.T) {
 		b := arena(t)
 		two(t, b)
 		b.world.Self.MP = 50
-		if _, a := b.decide(at(time.Second)); a.kind != actSitStand {
+		if _, a := b.decide(at(time.Second)); a.kind != ActSitStand {
 			t.Fatalf("action %v, want it to sit", a.kind)
 		}
 	})
@@ -206,7 +206,7 @@ func TestPvPArenaTarget(t *testing.T) {
 		b.handleOne(t, AutoAttackStart{ObjectID: selfID}, stay)
 		b.handleOne(t, MagicSkillUse{CasterID: selfID, TargetID: near, SkillID: skillWindStrike, Level: 1, HitTime: 4 * time.Second}, stay)
 		rule, a := b.decide(stay)
-		if rule != "arena leave" || a.kind != actTargetCancel {
+		if rule != "arena leave" || a.kind != ActTargetCancel {
 			t.Fatalf("rule %q action %v, want the Esc", rule, a.kind)
 		}
 		if _, err := b.send(a, stay); err != nil {
@@ -214,18 +214,18 @@ func TestPvPArenaTarget(t *testing.T) {
 		}
 		b.handleOne(t, MagicSkillCanceled{CasterID: selfID}, stay.Add(100*time.Millisecond))
 		rule, a = b.decide(stay.Add(100 * time.Millisecond))
-		if rule != "arena leave" || a.kind != actMove || b.arenaAt(moveTarget(a.payload)).Edge < arenaEdge {
+		if rule != "arena leave" || a.kind != ActMove || b.arenaAt(moveTarget(a.payload)).Edge < arenaEdge {
 			t.Fatalf("rule %q action %v, want the stop move inside", rule, a.kind)
 		}
 		if _, err := b.send(a, stay.Add(100*time.Millisecond)); err != nil {
 			t.Fatal(err)
 		}
 		interval := b.world.swingLength()
-		if rule, a := b.decide(stay.Add(100*time.Millisecond + interval/2)); rule != "arena leave" || a.kind != actHold {
+		if rule, a := b.decide(stay.Add(100*time.Millisecond + interval/2)); rule != "arena leave" || a.kind != ActHold {
 			t.Fatalf("rule %q action %v inside the attack interval, want the hold", rule, a.kind)
 		}
 		rule, a = b.decide(stay.Add(200*time.Millisecond + interval))
-		if rule != "arena leave" || a.kind != actMove || moveTarget(a.payload).X <= 0 {
+		if rule != "arena leave" || a.kind != ActMove || moveTarget(a.payload).X <= 0 {
 			t.Fatalf("rule %q action %v after the interval, want the walk out", rule, a.kind)
 		}
 	})
@@ -253,7 +253,7 @@ func TestPvPArenaTrip(t *testing.T) {
 		t.Fatal("an arena trip before it is due")
 	}
 	rule, a := b.decide(due)
-	if rule != "arena" || a.kind != actMove {
+	if rule != "arena" || a.kind != ActMove {
 		t.Fatalf("rule %q action %v when due, want the walk", rule, a.kind)
 	}
 	if b.spot.held || b.pvp.arena.arena != 1 {
@@ -263,15 +263,15 @@ func TestPvPArenaTrip(t *testing.T) {
 	place(t, b, selfID, Point{X: 1500})
 	b.handleOne(t, CharInfo{ObjectID: findOther, Name: otherName, Pos: Point{X: 1600}, ClassID: 4}, in)
 	place(t, b, findOther, Point{X: 1600})
-	if rule, a := b.decide(in); rule != "arena" || a.kind != actHold {
+	if rule, a := b.decide(in); rule != "arena" || a.kind != ActHold {
 		t.Fatalf("rule %q action %v inside with company, want the stay", rule, a.kind)
 	}
 	b.handleOne(t, DeleteObject{ObjectID: findOther}, in.Add(time.Minute))
 	b.decide(in.Add(time.Minute))
-	if rule, a := b.decide(in.Add(time.Minute + arenaAlone - time.Second)); rule != "arena" || a.kind != actHold {
+	if rule, a := b.decide(in.Add(time.Minute + arenaAlone - time.Second)); rule != "arena" || a.kind != ActHold {
 		t.Fatalf("rule %q action %v alone under ArenaAlone, want the stay", rule, a.kind)
 	}
-	if rule, a := b.decide(in.Add(time.Minute + arenaAlone)); rule != "arena leave" || a.kind != actMove {
+	if rule, a := b.decide(in.Add(time.Minute + arenaAlone)); rule != "arena leave" || a.kind != ActMove {
 		t.Fatalf("rule %q action %v alone ArenaAlone, want the stop move", rule, a.kind)
 	}
 }

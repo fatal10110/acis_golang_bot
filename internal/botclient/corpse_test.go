@@ -316,7 +316,7 @@ func TestCorpseRefusedDrop(t *testing.T) {
 				t.Fatal("cast still in flight after 1247")
 			}
 			a, _ = b.ruleCorpse(refused)
-			if a.kind != actSelect || a.object != corpseMob2 {
+			if a.kind != ActSelect || a.object != corpseMob2 {
 				t.Fatalf("after 1247: kind %d object %#x, want the next corpse selected", a.kind, a.object)
 			}
 		})
@@ -356,13 +356,13 @@ func TestCorpseRuleSteps(t *testing.T) {
 	for _, tt := range []struct {
 		name     string
 		setup    func(b *Brain, now time.Time)
-		wantKind actionKind
+		wantKind ActionKind
 		object   int32
 	}{
-		{name: "ready: casts", setup: func(*Brain, time.Time) {}, wantKind: actCast, object: npcID},
-		{name: "seated: stands up", setup: func(b *Brain, _ time.Time) { b.world.Self.Sitting = true }, wantKind: actSitStand},
+		{name: "ready: casts", setup: func(*Brain, time.Time) {}, wantKind: ActCast, object: npcID},
+		{name: "seated: stands up", setup: func(b *Brain, _ time.Time) { b.world.Self.Sitting = true }, wantKind: ActSitStand},
 		{name: "cast in flight: holds", setup: func(b *Brain, now time.Time) { b.castAt = now }},
-		{name: "corpse not the target: selects it", setup: func(b *Brain, _ time.Time) { b.world.Target = 0 }, wantKind: actSelect, object: npcID},
+		{name: "corpse not the target: selects it", setup: func(b *Brain, _ time.Time) { b.world.Target = 0 }, wantKind: ActSelect, object: npcID},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			b := corpseBrain(t, allCorpse...)

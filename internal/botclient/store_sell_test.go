@@ -220,10 +220,10 @@ func TestProductSession(t *testing.T) {
 	b := newProductBrain(t)
 	runTrainerSteps(t, b, []trainerStep{
 		{name: "the town spell picks the sell store", at: time.Second},
-		{name: "open", at: 2 * time.Second, wantRule: "store", wantKind: actStoreManage, wantPayload: botwire.EncodeRequestPrivateStoreManageSell()},
+		{name: "open", at: 2 * time.Second, wantRule: "store", wantKind: ActStoreManage, wantPayload: botwire.EncodeRequestPrivateStoreManageSell()},
 		{name: "wait for the manage list", at: 2*time.Second + 500*time.Millisecond, wantRule: "store"},
-		{name: "title", at: 3 * time.Second, events: []Event{pdManage}, wantRule: "store", wantKind: actStoreTitle, wantPayload: botwire.EncodeSetPrivateStoreMsgSell("Workshop")},
-		{name: "list", at: 4 * time.Second, wantRule: "store", wantKind: actStoreList, wantPayload: botwire.EncodeSetPrivateStoreListSell(false, rows)},
+		{name: "title", at: 3 * time.Second, events: []Event{pdManage}, wantRule: "store", wantKind: ActStoreTitle, wantPayload: botwire.EncodeSetPrivateStoreMsgSell("Workshop")},
+		{name: "list", at: 4 * time.Second, wantRule: "store", wantKind: ActStoreList, wantPayload: botwire.EncodeSetPrivateStoreListSell(false, rows)},
 		{name: "wait for the store", at: 5 * time.Second, wantRule: "store"},
 		{
 			name: "open for business", at: 6 * time.Second,
@@ -236,7 +236,7 @@ func TestProductSession(t *testing.T) {
 	if !st.products || st.kind != storeSell || !st.claimed || !b.cfg.Stores.stores[st.claim].workshop || !st.deadline.Equal(at(deadline)) {
 		t.Fatalf("store %+v, want a products session on the workshop place with its deadline at %v", *st, at(deadline))
 	}
-	want := []marketSellRow{{item: wsSword, count: 1, price: 50000}, {item: crystalC, count: 10, price: 3000}, {item: wsHelm, count: 1, price: 3000}, {item: wsSwordScroll, count: 1, price: 1000}}
+	want := []MarketSellRow{{item: wsSword, count: 1, price: 50000}, {item: crystalC, count: 10, price: 3000}, {item: wsHelm, count: 1, price: 3000}, {item: wsSwordScroll, count: 1, price: 1000}}
 	if v := boardView(t, b.cfg.Stores, at(6*time.Second)); len(v.listings) != 1 || v.listings[0].kind != storeSell || !reflect.DeepEqual(v.listings[0].sell, want) {
 		t.Fatalf("board listings %+v, want the product rows %+v", v.listings, want)
 	}
@@ -251,8 +251,8 @@ func TestProductSession(t *testing.T) {
 	}
 	runTrainerSteps(t, b, []trainerStep{
 		{name: "hold before the deadline", at: deadline - time.Second, wantRule: "store"},
-		{name: "quit at the deadline", at: deadline, wantRule: "store", wantKind: actStoreQuit, wantPayload: botwire.EncodeRequestPrivateStoreQuitSell()},
-		{name: "stand up", at: deadline + time.Second, setup: closed, wantRule: "store", wantKind: actSitStand},
+		{name: "quit at the deadline", at: deadline, wantRule: "store", wantKind: ActStoreQuit, wantPayload: botwire.EncodeRequestPrivateStoreQuitSell()},
+		{name: "stand up", at: deadline + time.Second, setup: closed, wantRule: "store", wantKind: ActSitStand},
 		{name: "stood: session over", at: deadline + 2*time.Second, events: []Event{ChangeWaitType{ObjectID: selfID, Type: WaitStanding}}},
 	})
 	if st.active() || st.claimed || b.cfg.Stores.Open() != 0 || st.products || st.productMarkup != 0 || st.kind != storeSell {
@@ -274,10 +274,10 @@ func TestProductOpeningRefused(t *testing.T) {
 	b := newProductBrain(t)
 	runTrainerSteps(t, b, []trainerStep{
 		{name: "the town spell picks the sell store", at: time.Second},
-		{name: "open", at: 2 * time.Second, wantRule: "store", wantKind: actStoreManage, wantPayload: botwire.EncodeRequestPrivateStoreManageSell()},
-		{name: "title", at: 3 * time.Second, events: []Event{pdManage}, wantRule: "store", wantKind: actStoreTitle},
-		{name: "list", at: 4 * time.Second, wantRule: "store", wantKind: actStoreList},
-		{name: "refused: quit", at: 5 * time.Second, events: []Event{pdManage}, wantRule: "store", wantKind: actStoreQuit, wantPayload: botwire.EncodeRequestPrivateStoreQuitSell()},
+		{name: "open", at: 2 * time.Second, wantRule: "store", wantKind: ActStoreManage, wantPayload: botwire.EncodeRequestPrivateStoreManageSell()},
+		{name: "title", at: 3 * time.Second, events: []Event{pdManage}, wantRule: "store", wantKind: ActStoreTitle},
+		{name: "list", at: 4 * time.Second, wantRule: "store", wantKind: ActStoreList},
+		{name: "refused: quit", at: 5 * time.Second, events: []Event{pdManage}, wantRule: "store", wantKind: ActStoreQuit, wantPayload: botwire.EncodeRequestPrivateStoreQuitSell()},
 	})
 	if st := &b.store; st.active() || st.claimed || st.products || !st.nextAt.Equal(at(5*time.Second+5*time.Minute)) {
 		t.Fatalf("store %+v, want the opening ended and the next Retry away", *st)
@@ -291,9 +291,9 @@ func TestMerchantStoreUnchanged(t *testing.T) {
 	b := newStoreBrain(t, 1000, adenaStack(1000), skinLoot)
 	manage := PrivateStoreManageListSell{OwnerID: selfID, Adena: 1000, Candidates: []StoreItem{skinCand}}
 	runTrainerSteps(t, b, []trainerStep{
-		{name: "open", at: time.Second, wantRule: "store", wantKind: actStoreManage, wantPayload: botwire.EncodeRequestPrivateStoreManageSell()},
-		{name: "title", at: 2 * time.Second, events: []Event{manage}, wantRule: "store", wantKind: actStoreTitle, wantPayload: botwire.EncodeSetPrivateStoreMsgSell("Loot for sale")},
-		{name: "list", at: 3 * time.Second, wantRule: "store", wantKind: actStoreList, wantPayload: botwire.EncodeSetPrivateStoreListSell(false, []storeRow{{Object: 102, Count: 10, Price: 7}})},
+		{name: "open", at: time.Second, wantRule: "store", wantKind: ActStoreManage, wantPayload: botwire.EncodeRequestPrivateStoreManageSell()},
+		{name: "title", at: 2 * time.Second, events: []Event{manage}, wantRule: "store", wantKind: ActStoreTitle, wantPayload: botwire.EncodeSetPrivateStoreMsgSell("Loot for sale")},
+		{name: "list", at: 3 * time.Second, wantRule: "store", wantKind: ActStoreList, wantPayload: botwire.EncodeSetPrivateStoreListSell(false, []storeRow{{Object: 102, Count: 10, Price: 7}})},
 	})
 	if st := &b.store; st.products || st.kind != storeSell || !st.claimed || b.cfg.Stores.stores[st.claim].workshop {
 		t.Fatalf("store %+v, want the merchant's loot store on an ordinary place", *st)

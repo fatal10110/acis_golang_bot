@@ -174,9 +174,9 @@ type personaPart struct {
 	apply    func(p *Persona)
 }
 
-// composePersona is the persona of parts: their values, and the union of
+// ComposePersona is the persona of parts: their values, and the union of
 // their features.
-func composePersona(parts ...personaPart) Persona {
+func ComposePersona(parts ...personaPart) Persona {
 	var p Persona
 	for _, part := range parts {
 		part.apply(&p)
@@ -186,10 +186,10 @@ func composePersona(parts ...personaPart) Persona {
 }
 
 var (
-	// huntingPart claims a spot, fights, rests, loots, drinks potions, dies
+	// HuntingPart claims a spot, fights, rests, loots, drinks potions, dies
 	// and restarts. It fights back against flagged and karma players, as every
 	// preset does (D35).
-	huntingPart = personaPart{
+	HuntingPart = personaPart{
 		name: "hunting core",
 		features: []Feature{
 			FeatureDeath, FeaturePrompts, FeaturePanelOrders, FeatureCombat, FeaturePvPGuards,
@@ -295,8 +295,8 @@ var (
 	}
 )
 
-// defaultParts are the parts of DefaultPersona: all of them.
-var defaultParts = []personaPart{
-	huntingPart, suppliesPart, errandsPart, partyPart, marketPart,
+// DefaultParts are the parts of DefaultPersona: all of them.
+var DefaultParts = []personaPart{
+	HuntingPart, suppliesPart, errandsPart, partyPart, marketPart,
 	storePart, valuablesPart, craftingPart, pvpPart,
 }

@@ -67,7 +67,7 @@ func withStats(c datapack.Class, con, men int) datapack.Class {
 func foeOf(t *testing.T, b *Brain, class int32, p Point, abnormal int32) {
 	t.Helper()
 	b.handleOne(t, CharInfo{ObjectID: pcID, Name: foeName, ClassID: class, Pos: p, RunSpeed: 124, PvPFlag: 1, Abnormal: abnormal, CollisionRadius: 9}, t0)
-	b.world.object(pcID).move = stopAt(p)
+	b.world.object(pcID).move = StopAt(p)
 }
 
 // asArcher makes pcID an archer (a scout with a bow).
@@ -112,7 +112,7 @@ type rowCase struct {
 	setup  func(t *testing.T, b *Brain)
 	heal   bool
 	want   int32
-	kind   actionKind
+	kind   ActionKind
 	not    []int32
 }
 
@@ -136,7 +136,7 @@ func playRow(t *testing.T, class int32, cases []rowCase) {
 			_, a := b.decide(now)
 			switch {
 			case tc.want != 0:
-				if a.kind != actCast || a.skill != tc.want {
+				if a.kind != ActCast || a.skill != tc.want {
 					t.Fatalf("action %v skill %d, want the cast of %d", a.kind, a.skill, tc.want)
 				}
 			case tc.kind != 0:
@@ -145,7 +145,7 @@ func playRow(t *testing.T, class int32, cases []rowCase) {
 				}
 			}
 			for _, n := range tc.not {
-				if a.kind == actCast && a.skill == n {
+				if a.kind == ActCast && a.skill == n {
 					t.Fatalf("cast %d", n)
 				}
 			}
@@ -195,7 +195,7 @@ func TestPvPRowHF(t *testing.T) {
 	playRow(t, int32(HumanFighter.ID), []rowCase{
 		{name: "bow: Power Shot opens", level: 20, weapon: "BOW", skills: fighterSkills, opp: lyrCleric, want: skillPowerShot},
 		{name: "sword: Power Strike", level: 20, weapon: "SWORD", skills: fighterSkills, opp: lyrWarrior, want: skillPowerStrike},
-		{name: "breaking off: the flee", level: 20, weapon: "SWORD", skills: fighterSkills, opp: lyrWarrior, setup: breakingOff, kind: actMove},
+		{name: "breaking off: the flee", level: 20, weapon: "SWORD", skills: fighterSkills, opp: lyrWarrior, setup: breakingOff, kind: ActMove},
 	})
 }
 
@@ -203,15 +203,15 @@ func TestPvPRowHF(t *testing.T) {
 // under 50 % HP with no melee opponent in reach (TestPvPLongCastRuleEF has
 // the rule); breaking off it flees.
 func TestPvPRowEF(t *testing.T) {
-	heal := append([]int32{skillElementalHeal}, fighterSkills...)
+	heal := append([]int32{SkillElementalHeal}, fighterSkills...)
 	playRow(t, int32(ElvenFighter.ID), []rowCase{
 		{name: "bow: Power Shot opens", level: 20, weapon: "BOW", skills: fighterSkills, opp: lyrMystic, want: skillPowerShot},
 		{name: "sword: Power Strike", level: 20, weapon: "SWORD", skills: fighterSkills, opp: lyrWarrior, want: skillPowerStrike},
 		{
 			name: "under 50 %, the opponent out of reach: Elemental Heal", level: 20, weapon: "SWORD", skills: heal, opp: lyrWarrior,
-			setup: func(_ *testing.T, b *Brain) { b.world.Self.HP = 450 }, want: skillElementalHeal,
+			setup: func(_ *testing.T, b *Brain) { b.world.Self.HP = 450 }, want: SkillElementalHeal,
 		},
-		{name: "breaking off: the flee", level: 20, weapon: "SWORD", skills: fighterSkills, opp: lyrWarrior, setup: breakingOff, kind: actMove},
+		{name: "breaking off: the flee", level: 20, weapon: "SWORD", skills: fighterSkills, opp: lyrWarrior, setup: breakingOff, kind: ActMove},
 	})
 }
 
@@ -220,17 +220,17 @@ func TestPvPRowEF(t *testing.T) {
 // a glass cannon, it breaks off under 40 % and flees once Drain Health
 // cools.
 func TestPvPRowDF(t *testing.T) {
-	all := append([]int32{skillDrainHealth}, fighterSkills...)
+	all := append([]int32{SkillDrainHealth}, fighterSkills...)
 	playRow(t, int32(DarkFighter.ID), []rowCase{
-		{name: "Drain Health opens on a Warrior", level: 20, weapon: "SWORD", skills: all, opp: lyrWarrior, want: skillDrainHealth},
+		{name: "Drain Health opens on a Warrior", level: 20, weapon: "SWORD", skills: all, opp: lyrWarrior, want: SkillDrainHealth},
 		{name: "opened: Power Strike", level: 20, weapon: "SWORD", skills: all, opp: lyrWarrior, setup: opened, want: skillPowerStrike},
 		{
 			name: "under 60 %: Drain Health", level: 20, weapon: "SWORD", skills: all, opp: lyrWarrior,
-			setup: both(opened, func(_ *testing.T, b *Brain) { b.world.Self.HP = 550 }), want: skillDrainHealth,
+			setup: both(opened, func(_ *testing.T, b *Brain) { b.world.Self.HP = 550 }), want: SkillDrainHealth,
 		},
 		{
 			name: "at 35 %, Drain Health cooling: the flee", level: 20, weapon: "SWORD", skills: all, opp: lyrWarrior,
-			setup: both(breakingOff, cooling(skillDrainHealth), func(_ *testing.T, b *Brain) { b.world.Self.HP = 350 }), kind: actMove,
+			setup: both(breakingOff, cooling(SkillDrainHealth), func(_ *testing.T, b *Brain) { b.world.Self.HP = 350 }), kind: ActMove,
 		},
 	})
 }
@@ -245,7 +245,7 @@ func TestPvPRowOF(t *testing.T) {
 			name: "at 25 %: fights on", level: 20, weapon: "DUALFIST", skills: all, opp: lyrWarrior,
 			setup: both(breakingOff, func(_ *testing.T, b *Brain) { b.world.Self.HP = 250 }), want: skillIronPunch,
 		},
-		{name: "under 20 %: the flee", level: 20, weapon: "DUALFIST", skills: all, opp: lyrWarrior, setup: breakingOff, kind: actMove},
+		{name: "under 20 %: the flee", level: 20, weapon: "DUALFIST", skills: all, opp: lyrWarrior, setup: breakingOff, kind: ActMove},
 	})
 }
 
@@ -253,7 +253,7 @@ func TestPvPRowOF(t *testing.T) {
 // player, the plain attack.
 func TestPvPRowWF(t *testing.T) {
 	playRow(t, int32(DwarvenFighter.ID), []rowCase{
-		{name: "no Spoil: the attack", level: 20, weapon: "BLUNT", skills: []int32{skillSpoil}, opp: lyrWarrior, kind: actAttack, not: []int32{skillSpoil}},
+		{name: "no Spoil: the attack", level: 20, weapon: "BLUNT", skills: []int32{SkillSpoil}, opp: lyrWarrior, kind: ActAttack, not: []int32{SkillSpoil}},
 	})
 }
 
@@ -263,10 +263,10 @@ func TestPvPRowWF(t *testing.T) {
 // archer; Ultimate Defense only vs M (TestPvPBreakOffUltimateDefense has
 // the break-off side).
 func TestPvPRowKN(t *testing.T) {
-	all := []int32{skillDrainHealth, skillShieldStun, skillPowerStrike, skillAggression, skillUltimateDefense, skillDeflectArrow}
+	all := []int32{SkillDrainHealth, skillShieldStun, skillPowerStrike, skillAggression, SkillUltimateDefense, skillDeflectArrow}
 	stuck := func(_ *testing.T, b *Brain) { b.world.Self.RunSpeed = 100 }
 	playRow(t, classKnight, []rowCase{
-		{name: "Drain Health opens on a Human Mystic", level: 28, weapon: "SWORD", shield: true, skills: all, opp: lyrMystic, want: skillDrainHealth, not: []int32{skillAggression}},
+		{name: "Drain Health opens on a Human Mystic", level: 28, weapon: "SWORD", shield: true, skills: all, opp: lyrMystic, want: SkillDrainHealth, not: []int32{skillAggression}},
 		{name: "a Warrior: Shield Stun at reuse", level: 28, weapon: "SWORD", shield: true, skills: all, opp: lyrWarrior, want: skillShieldStun},
 		{name: "a Warrior, Shield Stun cooling: Power Strike, no Aggression", level: 28, weapon: "SWORD", shield: true, skills: all, opp: lyrWarrior, setup: cooling(skillShieldStun), want: skillPowerStrike},
 		{name: "a Cleric: Shield Stun held", level: 28, weapon: "SWORD", shield: true, skills: all, opp: lyrCleric, want: skillPowerStrike},
@@ -278,7 +278,7 @@ func TestPvPRowKN(t *testing.T) {
 		{name: "before 24: no Deflect Arrow", level: 23, weapon: "SWORD", shield: true, skills: all, opp: lyrWarrior, setup: func(_ *testing.T, b *Brain) { asArcher(b) }, not: []int32{skillDeflectArrow}},
 		{
 			name: "under 20 %, unable to outrun a caster: no Ultimate Defense", level: 28, weapon: "SWORD", shield: true, skills: all, opp: lyrMystic,
-			setup: both(breakingOff, stuck), not: []int32{skillUltimateDefense},
+			setup: both(breakingOff, stuck), not: []int32{SkillUltimateDefense},
 		},
 	})
 }
@@ -358,16 +358,16 @@ func TestPvPRowES(t *testing.T) {
 // any opponent, then Poison on a Cleric; Power Break, then Freezing
 // Strike, on a Warrior; never Aggression; Deflect Arrow against an archer.
 func TestPvPRowPK(t *testing.T) {
-	all := []int32{skillPoison, skillPowerBreak, skillFreezingStrike, skillDrainHealth, skillSting, skillPowerStrike, skillAggression, skillDeflectArrow}
+	all := []int32{skillPoison, skillPowerBreak, skillFreezingStrike, SkillDrainHealth, skillSting, skillPowerStrike, skillAggression, skillDeflectArrow}
 	playRow(t, classPalusKnight, []rowCase{
-		{name: "a Cleric: Drain Health opens", level: 36, weapon: "SWORD", skills: all, opp: lyrCleric, want: skillDrainHealth},
+		{name: "a Cleric: Drain Health opens", level: 36, weapon: "SWORD", skills: all, opp: lyrCleric, want: SkillDrainHealth},
 		{name: "a Cleric, opened: Poison", level: 36, weapon: "SWORD", skills: all, opp: lyrCleric, setup: opened, want: skillPoison},
 		{name: "a Warrior: Power Break", level: 36, weapon: "SWORD", skills: all, opp: lyrWarrior, want: skillPowerBreak},
 		{name: "a Warrior, opened, Power Break cooling: Freezing Strike", level: 36, weapon: "SWORD", skills: all, opp: lyrWarrior, setup: both(opened, cooling(skillPowerBreak)), want: skillFreezingStrike},
 		{name: "a Human Mystic, opened: Poison, no Power Break", level: 36, weapon: "SWORD", skills: all, opp: lyrMystic, setup: opened, want: skillPoison},
 		{
 			name: "a Human Mystic, Poison cooling: no Freezing Strike, no Aggression", level: 36, weapon: "SWORD", skills: all, opp: lyrMystic,
-			setup: both(opened, cooling(skillPoison, skillDrainHealth)), want: skillSting,
+			setup: both(opened, cooling(skillPoison, SkillDrainHealth)), want: skillSting,
 		},
 		{name: "an archer: Deflect Arrow", level: 36, weapon: "SWORD", skills: all, opp: lyrWarrior, setup: func(_ *testing.T, b *Brain) { asArcher(b) }, want: skillDeflectArrow},
 	})
@@ -377,10 +377,10 @@ func TestPvPRowPK(t *testing.T) {
 // opens, then Poison on a Cleric, Power Break on a Warrior; with a bow
 // Stunning Shot held on a Cleric until its Heal (as RO).
 func TestPvPRowAS(t *testing.T) {
-	dagger := []int32{skillDrainHealth, skillPoison, skillPowerBreak, skillBleed, skillMortalBlow}
+	dagger := []int32{SkillDrainHealth, skillPoison, skillPowerBreak, skillBleed, skillMortalBlow}
 	bow := []int32{skillStunningShot, skillPowerShot}
 	playRow(t, classAssassin, []rowCase{
-		{name: "dagger, a Cleric: Drain Health opens", level: 36, weapon: "DAGGER", skills: dagger, opp: lyrCleric, want: skillDrainHealth},
+		{name: "dagger, a Cleric: Drain Health opens", level: 36, weapon: "DAGGER", skills: dagger, opp: lyrCleric, want: SkillDrainHealth},
 		{name: "dagger, a Cleric, opened: Poison", level: 36, weapon: "DAGGER", skills: dagger, opp: lyrCleric, setup: opened, want: skillPoison},
 		{name: "dagger, a Warrior: Power Break", level: 36, weapon: "DAGGER", skills: dagger, opp: lyrWarrior, want: skillPowerBreak},
 		{name: "bow, a Cleric: Stunning Shot held", level: 36, weapon: "BOW", skills: bow, opp: lyrCleric, want: skillPowerShot},
@@ -434,10 +434,10 @@ func TestPvPRowMO(t *testing.T) {
 // TestPvPRowSC checks the scavenger's PvP row: no Spoil on a player; Stun
 // Attack at reuse on a Warrior, held on a Cleric until its Heal.
 func TestPvPRowSC(t *testing.T) {
-	all := []int32{skillSpoil, skillStunAttack}
+	all := []int32{SkillSpoil, skillStunAttack}
 	playRow(t, classScavenger, []rowCase{
 		{name: "a Warrior: no Spoil, Stun Attack", level: 20, weapon: "BLUNT", skills: all, opp: lyrWarrior, want: skillStunAttack},
-		{name: "a Cleric: Stun Attack held, the attack", level: 20, weapon: "BLUNT", skills: all, opp: lyrCleric, kind: actAttack, not: []int32{skillSpoil}},
+		{name: "a Cleric: Stun Attack held, the attack", level: 20, weapon: "BLUNT", skills: all, opp: lyrCleric, kind: ActAttack, not: []int32{SkillSpoil}},
 		{
 			name: "the Cleric's Heal: Stun Attack", level: 20, weapon: "BLUNT", skills: all, opp: lyrCleric, heal: true,
 			setup: func(t *testing.T, b *Brain) { foeOf(t, b, lyrCleric, Point{Y: 60}, 0) }, want: skillStunAttack,

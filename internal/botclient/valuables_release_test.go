@@ -41,9 +41,9 @@ func listRows(b *Brain, cands ...StoreItem) []storeRow {
 // of cands, listing rows.
 func openingSteps(start time.Duration, rows []storeRow, cands ...StoreItem) []trainerStep {
 	return []trainerStep{
-		{name: "open", at: start, wantRule: "store", wantKind: actStoreManage, wantPayload: botwire.EncodeRequestPrivateStoreManageSell()},
-		{name: "title", at: start + time.Second, events: []Event{PrivateStoreManageListSell{OwnerID: selfID, Adena: 1000, Candidates: cands}}, wantRule: "store", wantKind: actStoreTitle},
-		{name: "list", at: start + 2*time.Second, wantRule: "store", wantKind: actStoreList, wantPayload: botwire.EncodeSetPrivateStoreListSell(false, rows)},
+		{name: "open", at: start, wantRule: "store", wantKind: ActStoreManage, wantPayload: botwire.EncodeRequestPrivateStoreManageSell()},
+		{name: "title", at: start + time.Second, events: []Event{PrivateStoreManageListSell{OwnerID: selfID, Adena: 1000, Candidates: cands}}, wantRule: "store", wantKind: ActStoreTitle},
+		{name: "list", at: start + 2*time.Second, wantRule: "store", wantKind: ActStoreList, wantPayload: botwire.EncodeSetPrivateStoreListSell(false, rows)},
 	}
 }
 
@@ -255,7 +255,7 @@ func testReleaseInRound(t *testing.T) {
 	release(t, b, staffKey5)
 	release(t, b, sword3Key)
 	runTrainerSteps(t, b, append(keeperSteps(0, "WithdrawP"), trainerStep{
-		name: "withdraw the released staff", at: 5 * time.Second, events: []Event{privateList(storedStaff)}, wantRule: "valuables", wantKind: actWarehouseWithdraw,
+		name: "withdraw the released staff", at: 5 * time.Second, events: []Event{privateList(storedStaff)}, wantRule: "valuables", wantKind: ActWarehouseWithdraw,
 		wantPayload: botwire.EncodeWarehouseRequest(opcode.GameClientSendWarehouseWithdraw, []warehouseRow{{Object: 201, Item: ledgerStaff, Count: 1}}),
 	}))
 	now := at(6 * time.Second)
@@ -268,7 +268,7 @@ func testReleaseInRound(t *testing.T) {
 	}
 	line := roundLine(t, b)
 	rule, a := tradeTurn(t, b, now)
-	wantTurn(t, "the first line", rule, a, "valuables", actSay, line)
+	wantTurn(t, "the first line", rule, a, "valuables", ActSay, line)
 	if got := replyTo(t, b, pcID, "Alden", "conjuror's staff?", now.Add(time.Second)); strings.Contains(strings.ToLower(got), "conjuror") {
 		t.Errorf("whisper naming the staff: reply %q, want none naming it", got)
 	}
@@ -333,7 +333,7 @@ func testReleaseLook(t *testing.T) {
 		wantHeld(t, "open not due", b, at(open-time.Second))
 		// The look's keeper is still selected: the visit talks at once.
 		runTrainerSteps(t, b, append(keeperSteps(open-time.Second, "WithdrawP")[1:], trainerStep{
-			name: "withdraw the staff", at: open + 4*time.Second, events: []Event{privateList(storedStaff)}, wantRule: "valuables", wantKind: actWarehouseWithdraw,
+			name: "withdraw the staff", at: open + 4*time.Second, events: []Event{privateList(storedStaff)}, wantRule: "valuables", wantKind: ActWarehouseWithdraw,
 			wantPayload: botwire.EncodeWarehouseRequest(opcode.GameClientSendWarehouseWithdraw, []warehouseRow{{Object: 201, Item: ledgerStaff, Count: 1}}),
 		}))
 		floor := b.valuableFloor(staffKey5)
@@ -343,7 +343,7 @@ func testReleaseLook(t *testing.T) {
 		withdrawn := trainerStep{
 			name: "withdrawn: walk back", at: open + 6*time.Second,
 			events:   []Event{InventoryUpdate{Changes: []ItemChange{{State: ItemAdded, Item: carriedOf(storedStaff)}}}, TeleportToLocation{ObjectID: selfID, Pos: Point{X: 250}}},
-			wantRule: "valuables", wantKind: actMove, wantTo: Point{}, wantWithin: anchorArrive,
+			wantRule: "valuables", wantKind: ActMove, wantTo: Point{}, wantWithin: anchorArrive,
 		}
 		steps := openingSteps(open+8*time.Second, []storeRow{{Object: 201, Count: 1, Price: int32(floor)}, {Object: 102, Count: 10, Price: 7}}, staffCand, skinCand)
 		steps[0].events = []Event{TeleportToLocation{ObjectID: selfID, Pos: Point{X: 50}}}
@@ -450,7 +450,7 @@ func TestValuablesStoreSplit(t *testing.T) {
 		if want := []storeRow{{Object: 101, Count: 1, Price: int32(floor)}, {Object: 102, Count: 10, Price: 7}, {Object: 107, Count: 1, Price: 700}}; !reflect.DeepEqual(rows, want) {
 			t.Fatalf("rows %v, want %v", rows, want)
 		}
-		b.storeSent(Action{kind: actStoreList}, t0)
+		b.storeSent(Action{kind: ActStoreList}, t0)
 		b.store.step = storeOpen
 		paid := int32(1000 + floor + 700)
 		if err := b.handle([]Event{InventoryUpdate{Changes: []ItemChange{{State: ItemModified, Item: adenaStack(paid)}, {State: ItemRemoved, Item: swordUnit(101, 0)}, {State: ItemRemoved, Item: swordLoot}}}}, at(time.Second)); err != nil {
@@ -477,7 +477,7 @@ func TestValuablesStoreSplit(t *testing.T) {
 			t.Fatalf("rows %v, want 3 of the 5 recipes", rows)
 		}
 		before := b.valuablesSold
-		b.storeSent(Action{kind: actStoreList}, t0)
+		b.storeSent(Action{kind: ActStoreList}, t0)
 		b.store.step = storeOpen
 		recipe.Count = 4
 		if err := b.handle([]Event{InventoryUpdate{Changes: []ItemChange{{State: ItemModified, Item: adenaStack(int32(1000 + floor))}, {State: ItemModified, Item: recipe}}}}, at(time.Second)); err != nil {

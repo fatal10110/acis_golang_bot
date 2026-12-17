@@ -72,7 +72,7 @@ func (b *Brain) townOf(at Point) (Point, bool) {
 		}
 	}
 	t := b.nearestTown(at)
-	if t == nil || dist2D(at, *t) > storeTownRadius {
+	if t == nil || Dist2D(at, *t) > StoreTownRadius {
 		return Point{}, false
 	}
 	return *t, true
@@ -84,7 +84,7 @@ func zoneTown(z datapack.Zone, towns []Point, at Point) (Point, bool) {
 	var best Point
 	found := false
 	for _, t := range towns {
-		if z.HoldsXY(t.X, t.Y) && (!found || dist2D(at, t) < dist2D(at, best)) {
+		if z.HoldsXY(t.X, t.Y) && (!found || Dist2D(at, t) < Dist2D(at, best)) {
 			best, found = t, true
 		}
 	}
@@ -324,7 +324,7 @@ func (b *Brain) tripToLeaderTown(now time.Time) {
 		return
 	}
 	here, ok := b.locate(from)
-	if !ok || !b.planPath(here, now, []Point{t}, storeTownRadius) {
+	if !ok || !b.planPath(here, now, []Point{t}, StoreTownRadius) {
 		tr.leaderTownAt = now.Add(townTripRetry)
 		return
 	}

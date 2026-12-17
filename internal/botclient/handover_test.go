@@ -31,12 +31,12 @@ type hoPair struct {
 // its project open and a town arrival behind it. Each sees the other.
 func newHandoverPair(t *testing.T) hoPair {
 	t.Helper()
-	return newHandoverPairListing(t, []marketCraftRow{{recipe: wsSwordRcp, product: wsSword, fee: 1000}, {recipe: projMidRecipe, product: projMid, fee: 100}})
+	return newHandoverPairListing(t, []MarketCraftRow{{recipe: wsSwordRcp, product: wsSword, fee: 1000}, {recipe: projMidRecipe, product: projMid, fee: 100}})
 }
 
 // newHandoverPairListing is newHandoverPair with the workshop's board
 // listing of craft rows.
-func newHandoverPairListing(t *testing.T, craft []marketCraftRow) hoPair {
+func newHandoverPairListing(t *testing.T, craft []MarketCraftRow) hoPair {
 	t.Helper()
 	ws := newManufactureBrain(t)
 	r := ws.cfg.Market
@@ -46,7 +46,7 @@ func newHandoverPairListing(t *testing.T, craft []marketCraftRow) hoPair {
 	ws.world.Skills[skillCreateItem] = KnownSkill{ID: skillCreateItem, Level: 3}
 	ws.store.step, ws.store.kind, ws.world.Self.StoreType = storeOpen, storeManufacture, storeTypeManufacture
 	claim, ok := r.claim(Point{}, true)
-	if !ok || !r.publish(claim, marketListing{
+	if !ok || !r.publish(claim, MarketListing{
 		kind: storeManufacture, owner: selfID, createItem: 3, maxMP: 300,
 		craft: craft,
 	}, t0) {
@@ -111,16 +111,16 @@ func runHandoverFlow(t *testing.T, crafterFirst bool) {
 	if _, ok := cust.ruleHandover(now); !ok || cust.hand.id == 0 {
 		t.Fatalf("customer hand-over %+v, want posted and held", cust.hand)
 	}
-	if st, ok := p.state(now); !ok || st != handoverPosted {
+	if st, ok := p.state(now); !ok || st != HandoverPosted {
 		t.Fatalf("board state %v %v, want posted", st, ok)
 	}
 
 	// The claim ends the workshop's session at once.
 	now = at(2 * time.Second)
-	if name, a := ws.decide(now); name != "store" || a.kind != actStoreQuit {
+	if name, a := ws.decide(now); name != "store" || a.kind != ActStoreQuit {
 		t.Fatalf("workshop rule %q kind %v, want the store quit", name, a.kind)
 	}
-	if st, _ := p.state(now); st != handoverClaimed || ws.hand.claim == 0 || ws.hand.customer != hoCustomer {
+	if st, _ := p.state(now); st != HandoverClaimed || ws.hand.claim == 0 || ws.hand.customer != hoCustomer {
 		t.Fatalf("board %v claim %+v, want claimed by the workshop", st, ws.hand)
 	}
 	// The store closed and the workshop stood up: it stands ready, opens
@@ -129,14 +129,14 @@ func runHandoverFlow(t *testing.T, crafterFirst bool) {
 	ws.world.Self.StoreType, ws.world.Self.Sitting = 0, false
 	now = at(3 * time.Second)
 	ws.decide(now)
-	if st, _ := p.state(now); st != handoverReady || ws.store.active() || ws.store.kind != storeSell {
+	if st, _ := p.state(now); st != HandoverReady || ws.store.active() || ws.store.kind != storeSell {
 		t.Fatalf("board %v store %+v, want ready with no store", st, ws.store)
 	}
 
 	// The customer sends the claim's one trade request.
 	now = at(4 * time.Second)
 	a, ok := cust.ruleHandover(now)
-	if !ok || a.kind != actTradeRequest || !reflect.DeepEqual(a.payload, botwire.EncodeTradeRequest(selfID)) {
+	if !ok || a.kind != ActTradeRequest || !reflect.DeepEqual(a.payload, botwire.EncodeTradeRequest(selfID)) {
 		t.Fatalf("customer action %+v %v, want a trade request to the workshop", a, ok)
 	}
 	cust.tradeSent(a, now)
@@ -150,7 +150,7 @@ func runHandoverFlow(t *testing.T, crafterFirst bool) {
 		t.Fatal("workshop accepted a stranger's trade during its claim")
 	}
 	hoDeliver(t, ws, now, SendTradeRequest{SenderID: hoCustomer})
-	if a, ok := ws.ruleTrade(now); !ok || a.kind != actAnswerTrade || !reflect.DeepEqual(a.payload, botwire.EncodeAnswerTradeRequest(true)) {
+	if a, ok := ws.ruleTrade(now); !ok || a.kind != ActAnswerTrade || !reflect.DeepEqual(a.payload, botwire.EncodeAnswerTradeRequest(true)) {
 		t.Fatalf("workshop answer %+v, want an accept", a)
 	}
 	ws.tradeSent(answerTradeAction(true, hoCustomer), now)
@@ -164,7 +164,7 @@ func runHandoverFlow(t *testing.T, crafterFirst bool) {
 		t.Fatalf("workshop step %+v before the scroll, want none", a)
 	}
 	a = cust.tradeStep(now)
-	if a.kind != actTradeAdd || !reflect.DeepEqual(a.payload, botwire.EncodeAddTradeItem(hoScroll, 1)) {
+	if a.kind != ActTradeAdd || !reflect.DeepEqual(a.payload, botwire.EncodeAddTradeItem(hoScroll, 1)) {
 		t.Fatalf("customer step %+v, want the scroll's add", a)
 	}
 	cust.tradeSent(a, now)
@@ -178,13 +178,13 @@ func runHandoverFlow(t *testing.T, crafterFirst bool) {
 	}
 
 	// The workshop confirms first, the customer last.
-	if a := ws.tradeStep(now); a.kind != actTradeConfirm {
+	if a := ws.tradeStep(now); a.kind != ActTradeConfirm {
 		t.Fatalf("workshop step %+v, want its confirm", a)
 	}
 	ws.tradeSent(tradeConfirmAction(), now)
 	hoDeliver(t, ws, now, TradePressOwnOk{})
 	hoDeliver(t, cust, now, TradePressOtherOk{})
-	if a := cust.tradeStep(now); a.kind != actTradeConfirm {
+	if a := cust.tradeStep(now); a.kind != ActTradeConfirm {
 		t.Fatalf("customer step %+v, want its confirm", a)
 	}
 	cust.tradeSent(tradeConfirmAction(), now)
@@ -202,7 +202,7 @@ func runHandoverFlow(t *testing.T, crafterFirst bool) {
 		custDone()
 		wsDone()
 	}
-	if st, _ := p.state(now); st != handoverDone || !ws.hand.traded || cust.hand.handed != projRecipe {
+	if st, _ := p.state(now); st != HandoverDone || !ws.hand.traded || cust.hand.handed != projRecipe {
 		t.Fatalf("board %v workshop %+v customer %+v, want done", st, ws.hand, cust.hand)
 	}
 	if cust.projectLost() {
@@ -229,9 +229,9 @@ func runHandoverFlow(t *testing.T, crafterFirst bool) {
 	// The workshop lists the chain: the customer plans its project there
 	// and the product of its order completes the project.
 	claim, _ := p.r.claim(Point{X: 200}, true)
-	p.r.publish(claim, marketListing{
+	p.r.publish(claim, MarketListing{
 		kind: storeManufacture, owner: selfID, createItem: 3, maxMP: 300,
-		craft: []marketCraftRow{{recipe: projRecipe, product: projProduct, fee: 100}, {recipe: projMidRecipe, product: projMid, fee: 100}},
+		craft: []MarketCraftRow{{recipe: projRecipe, product: projProduct, fee: 100}, {recipe: projMidRecipe, product: projMid, fee: 100}},
 	}, now)
 	cust.persona.Market.MaxOrders = 5
 	cust.planChain(now)
@@ -259,8 +259,8 @@ func TestHandoverExpiry(t *testing.T) {
 		// workshop's live claim at at.
 		custHeld, wsLive, wsHolds bool
 	}{
-		{name: "post waits", at: handoverPostTTL - time.Second, custHeld: true},
-		{name: "post expired", at: handoverPostTTL + time.Second},
+		{name: "post waits", at: HandoverPostTTL - time.Second, custHeld: true},
+		{name: "post expired", at: HandoverPostTTL + time.Second},
 		{name: "claim waits", claim: true, at: handoverWait - time.Second, custHeld: true, wsLive: true, wsHolds: true},
 		{name: "claim past the wait", claim: true, at: handoverWait + 2*time.Second, custHeld: true, wsLive: true},
 		{name: "claim expired", claim: true, at: handoverClaimTTL + 2*time.Second},
@@ -310,13 +310,13 @@ func TestHandoverCrafterRefuses(t *testing.T) {
 	tests := []struct {
 		name  string
 		other []TradeItem
-		want  actionKind
+		want  ActionKind
 	}{
 		{name: "nothing yet", want: 0},
-		{name: "the scroll", other: []TradeItem{scroll}, want: actTradeConfirm},
-		{name: "two scrolls", other: []TradeItem{{ObjectID: 5, TemplateID: projScroll, Count: 2}}, want: actTradeCancel},
-		{name: "another item", other: []TradeItem{{ObjectID: 6, TemplateID: projPart, Count: 1}}, want: actTradeCancel},
-		{name: "the scroll and adena", other: []TradeItem{scroll, {ObjectID: 7, TemplateID: adenaID, Count: 100}}, want: actTradeCancel},
+		{name: "the scroll", other: []TradeItem{scroll}, want: ActTradeConfirm},
+		{name: "two scrolls", other: []TradeItem{{ObjectID: 5, TemplateID: projScroll, Count: 2}}, want: ActTradeCancel},
+		{name: "another item", other: []TradeItem{{ObjectID: 6, TemplateID: projPart, Count: 1}}, want: ActTradeCancel},
+		{name: "the scroll and adena", other: []TradeItem{scroll, {ObjectID: 7, TemplateID: adenaID, Count: 100}}, want: ActTradeCancel},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

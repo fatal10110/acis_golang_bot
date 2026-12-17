@@ -107,17 +107,17 @@ func TestBrainSevenSignsSignUp(t *testing.T) {
 	priestInSight(b)
 	page := func(html string) []Event { return []Event{NpcHtmlMessage{ObjectID: priestObj, HTML: html}} }
 	runTrainerSteps(t, b, []trainerStep{
-		{name: "talk", at: time.Second, wantRule: "signs", wantKind: actTalk},
+		{name: "talk", at: time.Second, wantRule: "signs", wantKind: ActTalk},
 		{name: "wait for the page", at: 2 * time.Second, wantRule: "signs"},
-		{name: "participate", at: 3 * time.Second, events: page(duskPriest1), wantRule: "signs", wantKind: actBypass, wantPayload: priestBypass(signsJoin)},
+		{name: "participate", at: 3 * time.Second, events: page(duskPriest1), wantRule: "signs", wantKind: ActBypass, wantPayload: priestBypass(signsJoin)},
 		{name: "wait for the answer", at: 3500 * time.Millisecond, wantRule: "signs"},
-		{name: "ask", at: 4 * time.Second, events: page(signs3Dusk), wantRule: "signs", wantKind: actBypass, wantPayload: priestBypass(signsAsk)},
-		{name: "status page first", at: 5 * time.Second, events: page(signs33Dusk), wantRule: "signs", wantKind: actBypass, wantPayload: priestBypass(signsStatus)},
-		{name: "back from the status", at: 6 * time.Second, events: page(signsStatusPage), wantRule: "signs", wantKind: actBypass, wantPayload: priestBypass(signsBack)},
-		{name: "participate again", at: 7 * time.Second, events: page(duskPriest1), wantRule: "signs", wantKind: actBypass, wantPayload: priestBypass(signsJoin)},
-		{name: "ask again", at: 8 * time.Second, events: page(signs3Dusk), wantRule: "signs", wantKind: actBypass, wantPayload: priestBypass(signsAsk)},
-		{name: "the seal Dusk holds", at: 9 * time.Second, events: page(signs33Dusk), wantRule: "signs", wantKind: actBypass, wantPayload: priestBypass("SevenSigns 19 1 1")},
-		{name: "sign up", at: 10 * time.Second, events: page(signs19AvariceDusk), wantRule: "signs", wantKind: actBypass, wantPayload: priestBypass("SevenSigns 4 1 1")},
+		{name: "ask", at: 4 * time.Second, events: page(signs3Dusk), wantRule: "signs", wantKind: ActBypass, wantPayload: priestBypass(signsAsk)},
+		{name: "status page first", at: 5 * time.Second, events: page(signs33Dusk), wantRule: "signs", wantKind: ActBypass, wantPayload: priestBypass(signsStatus)},
+		{name: "back from the status", at: 6 * time.Second, events: page(signsStatusPage), wantRule: "signs", wantKind: ActBypass, wantPayload: priestBypass(signsBack)},
+		{name: "participate again", at: 7 * time.Second, events: page(duskPriest1), wantRule: "signs", wantKind: ActBypass, wantPayload: priestBypass(signsJoin)},
+		{name: "ask again", at: 8 * time.Second, events: page(signs3Dusk), wantRule: "signs", wantKind: ActBypass, wantPayload: priestBypass(signsAsk)},
+		{name: "the seal Dusk holds", at: 9 * time.Second, events: page(signs33Dusk), wantRule: "signs", wantKind: ActBypass, wantPayload: priestBypass("SevenSigns 19 1 1")},
+		{name: "sign up", at: 10 * time.Second, events: page(signs19AvariceDusk), wantRule: "signs", wantKind: ActBypass, wantPayload: priestBypass("SevenSigns 4 1 1")},
 		{name: "accepted: a member, nothing more", at: 11 * time.Second, events: page(signs4Dusk)},
 		{name: "not due again soon", at: time.Hour},
 	})
@@ -369,7 +369,7 @@ func TestSevenSignsUnansweredLink(t *testing.T) {
 	s := &b.signs
 	s.v = npcVisit{npcID: 31085, at: Point{X: 200}, obj: priestObj}
 	b.handleOne(t, NpcHtmlMessage{ObjectID: priestObj, HTML: duskPriest1}, t0)
-	if rule, a := b.decide(at(time.Second)); rule != "signs" || a.kind != actBypass {
+	if rule, a := b.decide(at(time.Second)); rule != "signs" || a.kind != ActBypass {
 		t.Fatalf("decide = %q %d, want the signs bypass", rule, a.kind)
 	} else if _, err := b.send(a, at(time.Second)); err != nil {
 		t.Fatal(err)

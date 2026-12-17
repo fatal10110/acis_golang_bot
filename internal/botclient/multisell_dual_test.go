@@ -65,9 +65,9 @@ func newDualBrain(t *testing.T, items ...Item) *Brain {
 	m.spawnedSold = spawnedSold(m.shops, m.spawns)
 	list := &multisellList{
 		name: dualList, id: dualListID, rows: dualRows(),
-		reach: []multisellReach{{npc: dualSmith, bypasses: []string{"Link common/duals_01.htm", "multisell 1001"}}},
+		reach: []MultisellReach{{npc: dualSmith, bypasses: []string{"Link common/duals_01.htm", "multisell 1001"}}},
 	}
-	m.multisells = map[int32][]multisellSource{dualSword: {{list: list, entry: 0}}, dualSwordC: {{list: list, entry: 1}}}
+	m.multisells = map[int32][]MultisellSource{dualSword: {{list: list, entry: 0}}, dualSwordC: {{list: list, entry: 1}}}
 	m.dualGear = indexExchangeGear(m.multisells, m.gear, dualList)
 	m.spawns[dualSmith] = []Point{{X: 3000}}
 	return b
@@ -90,7 +90,7 @@ func TestIndexDualGear(t *testing.T) {
 	}
 	// A shadow list's row is no dual recipe.
 	shadow := &multisellList{name: "319463001", rows: []datapack.MultisellRow{shadowRow(dualSword)}}
-	if got := indexExchangeGear(map[int32][]multisellSource{dualSword: {{list: shadow}}}, b.cfg.Travel.gear, dualList); len(got) != 0 {
+	if got := indexExchangeGear(map[int32][]MultisellSource{dualSword: {{list: shadow}}}, b.cfg.Travel.gear, dualList); len(got) != 0 {
 		t.Fatalf("dualGear = %v from a shadow list", got)
 	}
 }
@@ -119,7 +119,7 @@ func TestDualPlan(t *testing.T) {
 		{name: "a human fighter", items: []Item{adenaStack(2000000), dualCrystalStack(dualCrystals)}, setup: func(b *Brain) { b.world.Self.ClassID = 0 }},
 		{name: "buying off", items: []Item{adenaStack(2000000), dualCrystalStack(dualCrystals)}, setup: func(b *Brain) { b.persona.Gear.Buy = false }},
 		{name: "the row refused", items: []Item{adenaStack(2000000), dualCrystalStack(dualCrystals)}, setup: func(b *Brain) {
-			b.exchange.refused = map[multisellSource]bool{b.cfg.Travel.multisellSources(dualSword)[0]: true}
+			b.exchange.refused = map[MultisellSource]bool{b.cfg.Travel.multisellSources(dualSword)[0]: true}
 		}},
 		{name: "the merchant not spawned", items: []Item{adenaStack(2000000), dualCrystalStack(dualCrystals)}, setup: func(b *Brain) { b.cfg.Travel.spawnedSold = nil }},
 		// Expertise C: no merchant sells the C sword, so the C dual is
@@ -242,7 +242,7 @@ func TestDualKeeps(t *testing.T) {
 		t.Fatal("keeps: want the crystals and the sword, not another sword")
 	}
 	b = newDualBrain(t, items...)
-	b.exchange.refused = map[multisellSource]bool{b.cfg.Travel.multisellSources(dualSword)[0]: true}
+	b.exchange.refused = map[MultisellSource]bool{b.cfg.Travel.multisellSources(dualSword)[0]: true}
 	if _, ok := b.junk()[dualArtisan1.ObjectID]; !ok {
 		t.Fatal("the Artisan's Sword kept with no dual planned")
 	}
@@ -278,13 +278,13 @@ func dualVisit(t *testing.T, b *Brain) {
 
 // dualStep decides the rule at now, wants kind and payload (nil for any),
 // and sends it.
-func dualStep(t *testing.T, b *Brain, now time.Time, kind actionKind, payload []byte) {
+func dualStep(t *testing.T, b *Brain, now time.Time, kind ActionKind, payload []byte) {
 	t.Helper()
 	a, ok := b.ruleExchange(now)
 	if !ok || a.kind != kind || payload != nil && !bytes.Equal(a.payload, payload) {
 		t.Fatalf("ruleExchange = %d %v % x, want %d % x", a.kind, ok, a.payload, kind, payload)
 	}
-	if kind == actHold {
+	if kind == ActHold {
 		return
 	}
 	if sent, err := b.send(a, now); err != nil || !sent {
@@ -307,14 +307,14 @@ func TestDualExchange(t *testing.T) {
 		t.Fatal("no exchange ready with every ingredient carried")
 	}
 	dualVisit(t, b)
-	dualStep(t, b, at(time.Second), actBypass, botwire.EncodeRequestBypassToServer(npcBypass(dualObj, "Link common/duals_01.htm")))
-	dualStep(t, b, at(1500*time.Millisecond), actHold, nil)
+	dualStep(t, b, at(time.Second), ActBypass, botwire.EncodeRequestBypassToServer(npcBypass(dualObj, "Link common/duals_01.htm")))
+	dualStep(t, b, at(1500*time.Millisecond), ActHold, nil)
 	b.handleOne(t, dualLinkPage, at(2*time.Second))
-	dualStep(t, b, at(2*time.Second), actBypass, botwire.EncodeRequestBypassToServer(npcBypass(dualObj, "multisell 1001")))
-	dualStep(t, b, at(2500*time.Millisecond), actHold, nil)
+	dualStep(t, b, at(2*time.Second), ActBypass, botwire.EncodeRequestBypassToServer(npcBypass(dualObj, "multisell 1001")))
+	dualStep(t, b, at(2500*time.Millisecond), ActHold, nil)
 	b.handleOne(t, dualShown(dualCrystals), at(3*time.Second))
-	dualStep(t, b, at(3*time.Second), actMultiSellChoose, botwire.EncodeMultiSellChoose(dualListID, 2, 1))
-	dualStep(t, b, at(3500*time.Millisecond), actHold, nil)
+	dualStep(t, b, at(3*time.Second), ActMultiSellChoose, botwire.EncodeMultiSellChoose(dualListID, 2, 1))
+	dualStep(t, b, at(3500*time.Millisecond), ActHold, nil)
 	made := Item{ObjectID: 630, TemplateID: dualSword, Count: 1, BodySlot: partLRHand}
 	b.handleOne(t, InventoryUpdate{Changes: []ItemChange{
 		{State: ItemRemoved, Item: dualArtisan1},
@@ -353,9 +353,9 @@ func TestDualExchangeEnds(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			b := newDualBrain(t, append(dualReadyItems(), dualCrystalStack(dualCrystals+1))...)
 			dualVisit(t, b)
-			dualStep(t, b, at(time.Second), actBypass, nil)
+			dualStep(t, b, at(time.Second), ActBypass, nil)
 			b.handleOne(t, dualLinkPage, at(2*time.Second))
-			dualStep(t, b, at(2*time.Second), actBypass, nil)
+			dualStep(t, b, at(2*time.Second), ActBypass, nil)
 			shown := dualShown(tt.crystals)
 			if tt.name == "no such row" {
 				shown.Entries = shown.Entries[:1]
@@ -363,7 +363,7 @@ func TestDualExchangeEnds(t *testing.T) {
 			b.handleOne(t, shown, at(3*time.Second))
 			end := at(3 * time.Second)
 			if tt.msg != 0 {
-				dualStep(t, b, end, actMultiSellChoose, nil)
+				dualStep(t, b, end, ActMultiSellChoose, nil)
 				b.handleOne(t, SystemMessage{ID: tt.msg}, at(3500*time.Millisecond))
 				end = at(4 * time.Second)
 			}

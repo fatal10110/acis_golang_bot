@@ -179,7 +179,7 @@ func TestProjectEnds(t *testing.T) {
 			if !ok || cmd.kind != cmdAbandon {
 				t.Fatalf("parse = %+v %v, want abandon", cmd, ok)
 			}
-			b.obey(verdict{tell: tell{name: "gm", cmd: cmd}, ok: true}, t0)
+			b.obey(Verdict{Tell: Tell{name: "gm", cmd: cmd}, ok: true}, t0)
 		}},
 	}
 	for _, tt := range tests {
@@ -258,7 +258,7 @@ func TestProjectPrivateDeposit(t *testing.T) {
 	steps = append(steps,
 		trainerStep{
 			name: "private list", at: 5 * time.Second, events: []Event{WarehouseDepositList{Type: privateWarehouseType, Items: deposit}},
-			wantRule: "warehouse", wantKind: actWarehouseDeposit,
+			wantRule: "warehouse", wantKind: ActWarehouseDeposit,
 			wantPayload: depositReq(warehouseRow{Object: 110, Item: projScroll, Count: 1}, warehouseRow{Object: 111, Item: projPart, Count: 4}),
 		},
 		trainerStep{name: "deposited", at: 6 * time.Second, events: []Event{InventoryUpdate{Changes: []ItemChange{
@@ -284,11 +284,11 @@ func TestProjectNextKeeper(t *testing.T) {
 	m.spawns[rantNPC], m.keepers[rantNPC] = []Point{{X: 100}}, true
 	b.world.Apply(NPCInfo{ObjectID: rantObj, NPCID: rantNPC, Pos: Point{X: 100}}, t0)
 	runTrainerSteps(t, b, []trainerStep{
-		{name: "select Rant", wantRule: "warehouse", wantKind: actSelect},
-		{name: "talk", at: time.Second, events: []Event{MyTargetSelected{ObjectID: rantObj}}, wantRule: "warehouse", wantKind: actTalk},
-		{name: "chat link", at: 2 * time.Second, events: []Event{keeperPage(rantObj, "Chat 1")}, wantRule: "warehouse", wantKind: actBypass, wantPayload: chatBypass(rantObj, "1")},
-		{name: "freight page: talk again", at: 3 * time.Second, events: []Event{keeperPage(rantObj, "DepositF", "WithdrawF", "Chat 0")}, wantRule: "warehouse", wantKind: actTalk},
-		{name: "first page again: the next keeper", at: 4 * time.Second, events: []Event{keeperPage(rantObj, "Chat 1")}, wantRule: "warehouse", wantKind: actSelect},
+		{name: "select Rant", wantRule: "warehouse", wantKind: ActSelect},
+		{name: "talk", at: time.Second, events: []Event{MyTargetSelected{ObjectID: rantObj}}, wantRule: "warehouse", wantKind: ActTalk},
+		{name: "chat link", at: 2 * time.Second, events: []Event{keeperPage(rantObj, "Chat 1")}, wantRule: "warehouse", wantKind: ActBypass, wantPayload: chatBypass(rantObj, "1")},
+		{name: "freight page: talk again", at: 3 * time.Second, events: []Event{keeperPage(rantObj, "DepositF", "WithdrawF", "Chat 0")}, wantRule: "warehouse", wantKind: ActTalk},
+		{name: "first page again: the next keeper", at: 4 * time.Second, events: []Event{keeperPage(rantObj, "Chat 1")}, wantRule: "warehouse", wantKind: ActSelect},
 	})
 	want := []WarehouseRow{{TemplateID: projScroll, Count: 1, Object: 110}, {TemplateID: projPart, Count: 4, Object: 111}}
 	if !b.wh.noPrivate[rantNPC] || b.wh.v.npcID != keeperNPC || b.wh.from != sourceProject || !slices.Equal(b.wh.req.Deposit, want) {

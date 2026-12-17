@@ -79,12 +79,12 @@ var (
 	silverRangerKit = ClassKit{
 		Skills: []int32{
 			skillEntangle, skillStunningShot, skillDoubleShot, skillBurstShot, skillPowerShot,
-			skillElementalHeal, skillUltimateEvasion, skillRapidShot, skillSpiritOfSagittarius, skillRapidFire,
+			SkillElementalHeal, skillUltimateEvasion, skillRapidShot, skillSpiritOfSagittarius, skillRapidFire,
 			skillDefenseAura, skillAttackAura, skillSpiritBarrier, skillSoulOfSagittarius, skillBlessingOfSagittarius,
 			skillAccuracy, skillViciousStance, skillSprint,
 		},
 		Rotation: []Step{
-			{Skill: skillElementalHeal, Target: TargetSelf, SelfHPBelow: 50},
+			{Skill: SkillElementalHeal, Target: TargetSelf, SelfHPBelow: 50},
 			{Skill: skillUltimateEvasion, Target: TargetSelf, SelfHPBelow: 30},
 			rapidShot,
 			spiritOfSagittarius,
@@ -121,13 +121,13 @@ var (
 	// Strike for its PvP row.
 	phantomRangerKit = ClassKit{
 		Skills: []int32{
-			skillStunningShot, skillFatalCounter, skillDoubleShot, skillPowerShot, skillDrainHealth,
+			skillStunningShot, skillFatalCounter, skillDoubleShot, skillPowerShot, SkillDrainHealth,
 			skillUltimateEvasion, skillRapidShot, skillSpiritOfSagittarius, skillDeadEye,
 			skillDefenseAura, skillAttackAura, skillSoulOfSagittarius, skillAccuracy, skillViciousStance,
 			skillPoison, skillPowerBreak, skillFreezingStrike,
 		},
 		Rotation: []Step{
-			{Skill: skillDrainHealth, SelfHPBelow: 60},
+			{Skill: SkillDrainHealth, SelfHPBelow: 60},
 			{Skill: skillUltimateEvasion, Target: TargetSelf, SelfHPBelow: 30},
 			rapidShot,
 			spiritOfSagittarius,

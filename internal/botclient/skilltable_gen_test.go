@@ -190,7 +190,7 @@ func checkSkillTable(t *testing.T, classes map[int32]datapack.Class, skills map[
 // least, without the datapack: a target, a granted class, and one of the two
 // charge gates at most.
 func TestSkillTableEntries(t *testing.T) {
-	for id, e := range skillTable {
+	for id, e := range SkillTable {
 		if e.Target == "" || len(e.Granted) == 0 || e.ChargeToMax && e.Charges != 0 {
 			t.Errorf("skill %d: incomplete or contradictory entry %+v", id, e)
 		}

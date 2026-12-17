@@ -34,15 +34,15 @@ var healingPotions = []int32{1539, 1061, 1060}
 
 // useItemAction uses it.
 func useItemAction(it Item) Action {
-	return Action{kind: actUseItem, payload: botwire.EncodeUseItem(it.ObjectID), item: it.TemplateID}
+	return Action{kind: ActUseItem, payload: botwire.EncodeUseItem(it.ObjectID), item: it.TemplateID}
 }
 
 // autoShotAction turns auto use of the shot template templateID on, or
 // off.
 func autoShotAction(templateID int32, enable bool) Action {
-	kind := actAutoShot
+	kind := ActAutoShot
 	if !enable {
-		kind = actAutoShotOff
+		kind = ActAutoShotOff
 	}
 	return Action{kind: kind, payload: botwire.EncodeRequestAutoSoulShot(templateID, enable), item: templateID}
 }

@@ -25,15 +25,15 @@ func TestSpotFarmWalkPastLeash(t *testing.T) {
 		goneBeyond bool
 		// wantRule and wantKind are the decision that ends the walk.
 		wantRule string
-		wantKind actionKind
+		wantKind ActionKind
 	}{
-		{name: "walks around and attacks", wantRule: "farm", wantKind: actAttack},
-		{name: "target gone on the way: back to the spot", goneBeyond: true, wantRule: "spot", wantKind: actMove},
+		{name: "walks around and attacks", wantRule: "farm", wantKind: ActAttack},
+		{name: "target gone on the way: back to the spot", goneBeyond: true, wantRule: "spot", wantKind: ActMove},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			b := newSpotBrain(t, 3, testSpot("wall", centre.X, centre.Y, 1, 3, 9))
-			b.world.Self.move = stopAt(centre)
+			b.world.Self.move = StopAt(centre)
 			b.world.Objects = map[int32]*Object{}
 			b.world.Apply(NPCInfo{ObjectID: mob, NPCID: 20003, Attackable: true, Pos: mobAt}, t0)
 			if b.walk.lineOpen(centre, mobAt) {
@@ -47,12 +47,12 @@ func TestSpotFarmWalkPastLeash(t *testing.T) {
 				}
 				rule, a := b.decide(now)
 				switch {
-				case a.kind == actSelect:
+				case a.kind == ActSelect:
 					// The server's MyTargetSelected.
 					b.world.Target = a.object
 					now = now.Add(time.Second)
 					continue
-				case a.kind == actMove && rule == "farm":
+				case a.kind == ActMove && rule == "farm":
 					if ok, err := b.send(a, now); !ok || err != nil {
 						t.Fatalf("decision %d: send: %v, %v", i, ok, err)
 					}
@@ -70,10 +70,10 @@ func TestSpotFarmWalkPastLeash(t *testing.T) {
 				if !past {
 					t.Fatal("the walk never left the leash: the test no longer covers #269")
 				}
-				if a.kind == actAttack && a.object != mob {
+				if a.kind == ActAttack && a.object != mob {
 					t.Fatalf("attacks %d, want the monster %d", a.object, mob)
 				}
-				if a.kind == actMove && b.walk.dest != centre {
+				if a.kind == ActMove && b.walk.dest != centre {
 					t.Fatalf("walks to %+v, want back to the spot %+v", b.walk.dest, centre)
 				}
 				return

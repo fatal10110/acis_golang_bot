@@ -73,7 +73,7 @@ type World struct {
 	// brain goroutine calls it (World.Apply and its rules), and it reads
 	// this World's inventory and TravelMap.weapons, which the bots share
 	// and never write.
-	heldSwing func() swingKind
+	heldSwing func() SwingKind
 }
 
 // Symbols are the bot's dye symbols as the last HennaInfo told them: the
@@ -231,7 +231,7 @@ func (s *SelfState) arrival() time.Time { return s.move.end() }
 func (s *SelfState) moved(now time.Time, origin, dest Point) motion {
 	old := s.move
 	if origin.X == dest.X && origin.Y == dest.Y {
-		m := stopAt(dest)
+		m := StopAt(dest)
 		m.start = now
 		return m
 	}
@@ -275,7 +275,7 @@ func (s *SelfState) correct(now time.Time, p Point) {
 func (s *SelfState) continueFrom(now time.Time, from, p Point) {
 	old := s.move
 	if !old.moving(now) {
-		m := stopAt(from)
+		m := StopAt(from)
 		m.start = old.end()
 		s.move = m
 		return
@@ -624,8 +624,8 @@ func (m motion) duration() time.Duration {
 // returns (creature.go retimeLocked).
 func (m motion) stalled() bool { return m.self != nil && m.speed <= 0 && m.from != m.to }
 
-// stopAt is a motion standing still at p.
-func stopAt(p Point) motion { return motion{from: p, to: p} }
+// StopAt is a motion standing still at p.
+func StopAt(p Point) motion { return motion{from: p, to: p} }
 
 // at is the dead-reckoned position at now: along the line from from to to
 // in the horizontal plane, z following in proportion, never past to; the
@@ -693,7 +693,7 @@ func (m motion) sample(now time.Time, p Point) Point {
 func (m motion) resample(now time.Time, p Point) motion {
 	from := m.sample(now, p)
 	if !m.moving(now) {
-		return stopAt(from)
+		return StopAt(from)
 	}
 	return m.withLine(from, m.to, now)
 }
@@ -748,7 +748,7 @@ func decodeBurst(self Self) (evs []Event, skips BurstSkips) {
 func buildWorld(self Self, evs []Event, now time.Time) *World {
 	pos := Point{X: self.X, Y: self.Y, Z: self.Z}
 	w := &World{
-		Self:       SelfState{ObjectID: self.ObjectID, Name: self.Name, Heading: self.Heading, move: stopAt(pos)},
+		Self:       SelfState{ObjectID: self.ObjectID, Name: self.Name, Heading: self.Heading, move: StopAt(pos)},
 		Objects:    make(map[int32]*Object),
 		Skills:     make(map[int32]KnownSkill),
 		skillReady: make(map[int32]time.Time),
@@ -1052,7 +1052,7 @@ func (w *World) upsert(id int32, pos Point, now time.Time) *Object {
 	}
 	o := w.Objects[id]
 	if o == nil {
-		o = &Object{move: stopAt(pos)}
+		o = &Object{move: StopAt(pos)}
 		w.Objects[id] = o
 		return o
 	}
@@ -1100,7 +1100,7 @@ func (w *World) applyNPCInfo(e NPCInfo, now time.Time) {
 // stop ends id's move at the position the server reports at now.
 func (w *World) stop(id int32, pos Point, heading int32, now time.Time) {
 	if m := w.motionOf(id); m != nil {
-		*m = stopAt(pos)
+		*m = StopAt(pos)
 		m.start = now
 		w.setHeading(id, heading)
 	}
@@ -1123,7 +1123,7 @@ func (w *World) applyTeleport(e TeleportToLocation) {
 	if m == nil {
 		return
 	}
-	*m = stopAt(e.Pos)
+	*m = StopAt(e.Pos)
 	if e.ObjectID == w.Self.ObjectID && !e.Fast {
 		// The landing closes the bot's store and says nothing
 		// (network/privatestore.go closeStoreOnTeleport).
@@ -1138,7 +1138,7 @@ func (w *World) applyTeleport(e TeleportToLocation) {
 func (w *World) applyDie(e Die, now time.Time) {
 	if e.ObjectID == w.Self.ObjectID {
 		w.Self.Dead = true
-		w.Self.move = stopAt(w.Self.move.at(now))
+		w.Self.move = StopAt(w.Self.move.at(now))
 		w.Self.castEnd, w.Self.coolEnd = time.Time{}, time.Time{}
 		w.Self.Cubics = nil
 		clear(w.Attackers)
@@ -1149,7 +1149,7 @@ func (w *World) applyDie(e Die, now time.Time) {
 	delete(w.Attackers, e.ObjectID)
 	if o := w.object(e.ObjectID); o != nil {
 		o.Dead = true
-		o.move = stopAt(o.move.at(now))
+		o.move = StopAt(o.move.at(now))
 	}
 }
 
@@ -1167,16 +1167,16 @@ func (w *World) applyWaitType(e ChangeWaitType, now time.Time) {
 		sitting := e.Type == WaitSitting
 		if self {
 			w.Self.Sitting = sitting
-			w.Self.move = stopAt(e.Pos)
+			w.Self.move = StopAt(e.Pos)
 			w.Self.postureEnd = now.Add(postureTransition)
 		} else {
 			o.Sitting = sitting
-			o.move = stopAt(e.Pos)
+			o.move = StopAt(e.Pos)
 		}
 	case WaitFakeDeathStart, WaitFakeDeathStop:
 		if !self {
 			o.Dead = e.Type == WaitFakeDeathStart
-			o.move = stopAt(o.move.at(now))
+			o.move = StopAt(o.move.at(now))
 		}
 	}
 }

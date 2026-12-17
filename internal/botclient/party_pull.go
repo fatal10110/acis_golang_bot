@@ -69,7 +69,7 @@ func (b *Brain) mateHit(attacker, target int32, now time.Time) {
 // that hit a mate within attackerWindow and that the bot may still fight.
 func (b *Brain) defendLive(now time.Time) bool {
 	d := &b.defend
-	return d.target != 0 && now.Sub(d.seen) <= attackerWindow && b.mayFight(d.target, now)
+	return d.target != 0 && now.Sub(d.seen) <= AttackerWindow && b.mayFight(d.target, now)
 }
 
 // defendTarget is the monster to defend a mate against at now, or 0: none
@@ -91,7 +91,7 @@ func (b *Brain) defendTarget(now time.Time) int32 {
 // its delay running or over: either goes ahead of a fresh pull.
 func (b *Brain) fightPending(now time.Time) bool {
 	a := &b.assist
-	return a.target != 0 && now.Sub(a.seen) <= attackerWindow || b.defendLive(now)
+	return a.target != 0 && now.Sub(a.seen) <= AttackerWindow || b.defendLive(now)
 }
 
 // rulePull is the Damage member's pull (#938): out of combat at its follow

@@ -202,7 +202,7 @@ func TestDeathShuns(t *testing.T) {
 				t.Fatal("no spot held")
 			}
 			b.spot.arrived = true
-			b.world.Self.move = stopAt(b.spot.at)
+			b.world.Self.move = StopAt(b.spot.at)
 			for i := range tt.deaths {
 				b.spot.deaths = append(b.spot.deaths, deathMark{at: at(time.Duration(i) * time.Minute), npc: toadNPC})
 			}

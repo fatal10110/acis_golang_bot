@@ -131,7 +131,7 @@ func newNavBrain(t testing.TB, n *Nav, p Persona, pos Point) (*Brain, *recordSen
 	t.Helper()
 	w := newTestWorld(t)
 	w.Self.HP, w.Self.MaxHP, w.Self.MP, w.Self.MaxMP = 100, 100, 100, 100
-	w.Self.move = stopAt(pos)
+	w.Self.move = StopAt(pos)
 	reg := botmetrics.NewRegistry()
 	out := &recordSender{}
 	b := NewBrain(w, NewEvents(64), out, newFakeClock(t0), BrainConfig{

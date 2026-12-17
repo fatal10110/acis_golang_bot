@@ -55,7 +55,7 @@ func (b *Brain) demandRoute(item int32) bool {
 // demands reports whether item is one of the bot's own published demand
 // pieces: a piece it hunts for itself is no sale.
 func (b *Brain) demands(item int32) bool {
-	return slices.ContainsFunc(b.demand.sent, func(p demandPiece) bool { return p.item == item })
+	return slices.ContainsFunc(b.demand.sent, func(p DemandPiece) bool { return p.item == item })
 }
 
 // merchantPays is what a merchant pays for one item template t: half its
@@ -99,8 +99,8 @@ func (b *Brain) itemBuyers(item int32, town int, now time.Time) ([]int32, int64)
 		}
 	}
 	inTown := func(o int32) bool {
-		return slices.ContainsFunc(v.listings, func(l marketListing) bool { return l.town == town && l.owner == o }) ||
-			slices.ContainsFunc(v.roster, func(e rosterEntry) bool { return e.town == town && e.owner == o })
+		return slices.ContainsFunc(v.listings, func(l MarketListing) bool { return l.town == town && l.owner == o }) ||
+			slices.ContainsFunc(v.roster, func(e RosterEntry) bool { return e.town == town && e.owner == o })
 	}
 	for _, w := range v.wants {
 		if w.item == item && w.owner != self && w.price > 0 && inTown(w.owner) {
@@ -141,7 +141,7 @@ func (b *Brain) postItemSale(now time.Time) bool {
 			continue
 		}
 		p := int32(min(price, math.MaxInt32))
-		id := b.cfg.Market.postItemSale(b.world.Self.ObjectID, item, town, buyers, p, saleRosterTTL, now)
+		id := b.cfg.Market.postItemSale(b.world.Self.ObjectID, item, town, buyers, p, SaleRosterTTL, now)
 		h.post, h.id, h.sent, h.failed, h.handed, h.sale, h.price, h.rows, h.sells = false, id, time.Time{}, false, 0, item, p, nil, true
 		b.cfg.log.Info("demand: item sale posted", "item", item, "price", p, "town", town, "buyers", len(buyers))
 		return true
@@ -155,7 +155,7 @@ func (b *Brain) postItemSale(now time.Time) bool {
 // demandGap of the demand's refresh is no second purchase) is at least e's
 // price, the adena past its floor pays it now (salePays) and the item fits
 // its load (loadFits).
-func (b *Brain) buysItem(e marketHandover) bool {
+func (b *Brain) buysItem(e MarketHandover) bool {
 	var posted int64
 	if b.workshops() {
 		for _, w := range b.dem.pubSent {
@@ -175,11 +175,11 @@ func (b *Brain) buysItem(e marketHandover) bool {
 
 // itemSalePosts are the posted customer sales of the board at now that name
 // the bot and that it buys (buysItem), oldest first.
-func (b *Brain) itemSalePosts(now time.Time) []marketHandover {
+func (b *Brain) itemSalePosts(now time.Time) []MarketHandover {
 	self := b.world.Self.ObjectID
-	var out []marketHandover
+	var out []MarketHandover
 	for _, e := range b.readBoard(now).handovers {
-		if e.item != 0 && e.state == handoverPosted && e.customer != self && slices.Contains(e.crafters, self) && b.buysItem(e) {
+		if e.item != 0 && e.state == HandoverPosted && e.customer != self && slices.Contains(e.crafters, self) && b.buysItem(e) {
 			out = append(out, e)
 		}
 	}

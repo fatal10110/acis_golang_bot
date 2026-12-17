@@ -35,7 +35,7 @@ const (
 func newEnchantBrain(t *testing.T, items ...Item) *Brain {
 	t.Helper()
 	b := newScoreBrain(t, classHumanFight, 1, items...)
-	b.cfg.Travel.gatekeepers = []gatekeeper{{npcID: 30006, at: Point{X: 100}}}
+	b.cfg.Travel.gatekeepers = []Gatekeeper{{npcID: 30006, at: Point{X: 100}}}
 	return b
 }
 
@@ -107,7 +107,7 @@ func TestEnchantFree(t *testing.T) {
 		want bool
 	}{
 		{name: "in town", want: true},
-		{name: "out of town", edit: func(b *Brain) { b.cfg.Travel.gatekeepers[0].at = Point{X: storeTownRadius + 200} }},
+		{name: "out of town", edit: func(b *Brain) { b.cfg.Travel.gatekeepers[0].at = Point{X: StoreTownRadius + 200} }},
 		{name: "no travel map", edit: func(b *Brain) { b.cfg.Travel = nil }},
 		{name: "in combat", edit: func(b *Brain) { b.world.Self.InCombat = true }},
 		{name: "sitting", edit: func(b *Brain) { b.world.Self.Sitting = true }},
@@ -143,7 +143,7 @@ type enchantTestStep struct {
 	name    string
 	at      time.Duration
 	events  []Event
-	want    actionKind
+	want    ActionKind
 	payload []byte
 	// none is set when the rule must not match.
 	none bool
@@ -163,7 +163,7 @@ func runEnchantSteps(t *testing.T, b *Brain, steps []enchantTestStep) {
 		if st.payload != nil && !bytes.Equal(a.payload, st.payload) {
 			t.Fatalf("%s: payload % x, want % x", st.name, a.payload, st.payload)
 		}
-		if a.kind != actHold {
+		if a.kind != ActHold {
 			if sent, err := b.send(a, now); err != nil || !sent {
 				t.Fatalf("%s: send = %v, %v", st.name, sent, err)
 			}
@@ -192,17 +192,17 @@ func TestBrainEnchantToSafe(t *testing.T) {
 	b := newEnchantBrain(t, enchanted(enchWeaponObj, artisansSword, partRHand, 0), scrollStack(enchScrollObj, scrollWD, 4))
 	use, req := botwire.EncodeUseItem(enchScrollObj), botwire.EncodeRequestEnchantItem(enchWeaponObj)
 	runEnchantSteps(t, b, []enchantTestStep{
-		{name: "use the scroll", at: time.Second, want: actUseItem, payload: use},
-		{name: "wait for the window", at: 2 * time.Second, want: actHold},
-		{name: "request on the weapon", at: 3 * time.Second, events: []Event{ChooseInventoryItem{ScrollItemID: scrollWD}}, want: actEnchant, payload: req},
-		{name: "wait for the result", at: 4 * time.Second, want: actHold},
-		{name: "wait for the inventory", at: 5 * time.Second, events: []Event{EnchantResult{Code: EnchantSuccess}}, want: actHold},
-		{name: "+1: the second scroll", at: 6 * time.Second, events: []Event{weaponAt(1, 3)}, want: actUseItem, payload: use},
-		{name: "request again", at: 7 * time.Second, events: []Event{ChooseInventoryItem{ScrollItemID: scrollWD}}, want: actEnchant, payload: req},
+		{name: "use the scroll", at: time.Second, want: ActUseItem, payload: use},
+		{name: "wait for the window", at: 2 * time.Second, want: ActHold},
+		{name: "request on the weapon", at: 3 * time.Second, events: []Event{ChooseInventoryItem{ScrollItemID: scrollWD}}, want: ActEnchant, payload: req},
+		{name: "wait for the result", at: 4 * time.Second, want: ActHold},
+		{name: "wait for the inventory", at: 5 * time.Second, events: []Event{EnchantResult{Code: EnchantSuccess}}, want: ActHold},
+		{name: "+1: the second scroll", at: 6 * time.Second, events: []Event{weaponAt(1, 3)}, want: ActUseItem, payload: use},
+		{name: "request again", at: 7 * time.Second, events: []Event{ChooseInventoryItem{ScrollItemID: scrollWD}}, want: ActEnchant, payload: req},
 		// The inventory update first, then the result: the next scroll
 		// goes at once.
-		{name: "+2: the third scroll", at: 8 * time.Second, events: []Event{weaponAt(2, 2), EnchantResult{Code: EnchantSuccess}}, want: actUseItem, payload: use},
-		{name: "request a third time", at: 9 * time.Second, events: []Event{ChooseInventoryItem{ScrollItemID: scrollWD}}, want: actEnchant, payload: req},
+		{name: "+2: the third scroll", at: 8 * time.Second, events: []Event{weaponAt(2, 2), EnchantResult{Code: EnchantSuccess}}, want: ActUseItem, payload: use},
+		{name: "request a third time", at: 9 * time.Second, events: []Event{ChooseInventoryItem{ScrollItemID: scrollWD}}, want: ActEnchant, payload: req},
 		{name: "+3: done", at: 10 * time.Second, events: []Event{EnchantResult{Code: EnchantSuccess}, weaponAt(3, 1)}, none: true},
 		{name: "still done", at: time.Hour, none: true},
 	})
@@ -230,24 +230,24 @@ func TestBrainEnchantBacksOff(t *testing.T) {
 		{
 			name: "no window",
 			steps: []enchantTestStep{
-				{name: "use", at: time.Second, want: actUseItem, payload: use},
-				{name: "another scroll's window is not ours", at: 2 * time.Second, events: []Event{ChooseInventoryItem{ScrollItemID: scrollAD}}, want: actHold},
+				{name: "use", at: time.Second, want: ActUseItem, payload: use},
+				{name: "another scroll's window is not ours", at: 2 * time.Second, events: []Event{ChooseInventoryItem{ScrollItemID: scrollAD}}, want: ActHold},
 				{name: "timeout", at: time.Second + enchantReplyTimeout, none: true},
 			},
 		},
 		{
 			name: "no result",
 			steps: []enchantTestStep{
-				{name: "use", at: time.Second, want: actUseItem, payload: use},
-				{name: "request", at: 2 * time.Second, events: choose, want: actEnchant, payload: req},
+				{name: "use", at: time.Second, want: ActUseItem, payload: use},
+				{name: "request", at: 2 * time.Second, events: choose, want: ActEnchant, payload: req},
 				{name: "timeout", at: 2*time.Second + enchantReplyTimeout, none: true},
 			},
 		},
 		{
 			name: "cancelled",
 			steps: []enchantTestStep{
-				{name: "use", at: time.Second, want: actUseItem, payload: use},
-				{name: "request", at: 2 * time.Second, events: choose, want: actEnchant, payload: req},
+				{name: "use", at: time.Second, want: ActUseItem, payload: use},
+				{name: "request", at: 2 * time.Second, events: choose, want: ActEnchant, payload: req},
 				{name: "cancelled", at: 3 * time.Second, events: []Event{EnchantResult{Code: EnchantCancelled}}, none: true},
 			},
 		},
@@ -256,7 +256,7 @@ func TestBrainEnchantBacksOff(t *testing.T) {
 			// request went: the request would go unanswered.
 			name: "cancelled before the request",
 			steps: []enchantTestStep{
-				{name: "use", at: time.Second, want: actUseItem, payload: use},
+				{name: "use", at: time.Second, want: ActUseItem, payload: use},
 				{name: "cancelled", at: 2 * time.Second, events: []Event{ChooseInventoryItem{ScrollItemID: scrollWD}, EnchantResult{Code: EnchantCancelled}}, none: true},
 			},
 		},
@@ -264,9 +264,9 @@ func TestBrainEnchantBacksOff(t *testing.T) {
 			// An older selection's cancel does not end this exchange.
 			name: "an older cancel before the window",
 			steps: []enchantTestStep{
-				{name: "use", at: time.Second, want: actUseItem, payload: use},
-				{name: "older cancel", at: 2 * time.Second, events: []Event{EnchantResult{Code: EnchantCancelled}}, want: actHold},
-				{name: "request", at: 3 * time.Second, events: choose, want: actEnchant, payload: req},
+				{name: "use", at: time.Second, want: ActUseItem, payload: use},
+				{name: "older cancel", at: 2 * time.Second, events: []Event{EnchantResult{Code: EnchantCancelled}}, want: ActHold},
+				{name: "request", at: 3 * time.Second, events: choose, want: ActEnchant, payload: req},
 				{name: "cancelled", at: 4 * time.Second, events: []Event{EnchantResult{Code: EnchantCancelled}}, none: true},
 			},
 		},
@@ -275,8 +275,8 @@ func TestBrainEnchantBacksOff(t *testing.T) {
 			name: "target gone",
 			gone: true,
 			steps: []enchantTestStep{
-				{name: "use", at: time.Second, want: actUseItem, payload: use},
-				{name: "request on the gone target", at: 2 * time.Second, events: []Event{ChooseInventoryItem{ScrollItemID: scrollWD}, gone}, want: actEnchant, payload: req},
+				{name: "use", at: time.Second, want: ActUseItem, payload: use},
+				{name: "request on the gone target", at: 2 * time.Second, events: []Event{ChooseInventoryItem{ScrollItemID: scrollWD}, gone}, want: ActEnchant, payload: req},
 				{name: "cancelled", at: 3 * time.Second, events: []Event{EnchantResult{Code: EnchantCancelled}}, none: true},
 			},
 		},
@@ -284,16 +284,16 @@ func TestBrainEnchantBacksOff(t *testing.T) {
 			// No request: the scroll would go past the planned level.
 			name: "target level changed",
 			steps: []enchantTestStep{
-				{name: "use", at: time.Second, want: actUseItem, payload: use},
+				{name: "use", at: time.Second, want: ActUseItem, payload: use},
 				{name: "no request", at: 2 * time.Second, events: []Event{ChooseInventoryItem{ScrollItemID: scrollWD}, weaponAt(1, 4)}, none: true},
 			},
 		},
 		{
 			name: "no inventory update",
 			steps: []enchantTestStep{
-				{name: "use", at: time.Second, want: actUseItem, payload: use},
-				{name: "request", at: 2 * time.Second, events: choose, want: actEnchant, payload: req},
-				{name: "success", at: 3 * time.Second, events: []Event{EnchantResult{Code: EnchantSuccess}}, want: actHold},
+				{name: "use", at: time.Second, want: ActUseItem, payload: use},
+				{name: "request", at: 2 * time.Second, events: choose, want: ActEnchant, payload: req},
+				{name: "success", at: 3 * time.Second, events: []Event{EnchantResult{Code: EnchantSuccess}}, want: ActHold},
 				{name: "timeout", at: 3*time.Second + enchantReplyTimeout, none: true},
 			},
 		},
@@ -315,7 +315,7 @@ func TestBrainEnchantBacksOff(t *testing.T) {
 				}
 				return
 			}
-			if a, ok := b.ruleEnchant(last.Add(b.persona.Enchant.RetryAfter)); !ok || a.kind != actUseItem {
+			if a, ok := b.ruleEnchant(last.Add(b.persona.Enchant.RetryAfter)); !ok || a.kind != ActUseItem {
 				t.Fatalf("ruleEnchant after RetryAfter = %d, %v; want the scroll used again", a.kind, ok)
 			}
 		})
@@ -327,7 +327,7 @@ func TestBrainEnchantBacksOff(t *testing.T) {
 func TestBrainEnchantRuleOrder(t *testing.T) {
 	b := newEnchantBrain(t, enchanted(enchWeaponObj, artisansSword, partRHand, 0), scrollStack(enchScrollObj, scrollWD, 1))
 	b.persona.Gear.Buy = false
-	if rule, a := b.decide(at(time.Second)); rule != "enchant" || a.kind != actUseItem {
+	if rule, a := b.decide(at(time.Second)); rule != "enchant" || a.kind != ActUseItem {
 		t.Fatalf("decide = %q %d, want enchant UseItem", rule, a.kind)
 	}
 }

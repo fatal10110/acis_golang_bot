@@ -62,7 +62,7 @@ func pvpBrain(t *testing.T, arena bool, edit func(*Persona)) *Brain {
 // ExDuelUpdateUserInfo).
 func duelUntil(t *testing.T, b *Brain, phase DuelPhase, from time.Time) {
 	t.Helper()
-	b.handleOne(t, SystemMessage{ID: msgYouAcceptedS1Duel, Text: [2]string{foeName}}, from)
+	b.handleOne(t, SystemMessage{ID: MsgYouAcceptedS1Duel, Text: [2]string{foeName}}, from)
 	if phase >= DuelStarted {
 		b.handleOne(t, ExDuelReady{}, from.Add(5*time.Second))
 		b.handleOne(t, ExDuelStart{}, from.Add(5*time.Second))
@@ -129,7 +129,7 @@ func TestPvPOpponentRecord(t *testing.T) {
 	b.handleOne(t, CharInfo{ObjectID: pcID, Name: foeName, CP: 300, MaxCP: 300}, t1)
 	b.handleOne(t, StatusUpdate{ObjectID: pcID, Set: StatusHP | StatusMaxHP, HP: 500, MaxHP: 1000}, t1)
 	b.world.Target = pcID
-	b.handleOne(t, SystemMessage{ID: msgYouDidS1Dmg, Number: 400}, t2)
+	b.handleOne(t, SystemMessage{ID: MsgYouDidS1Dmg, Number: 400}, t2)
 	f := b.pvp.opponents[pcID]
 	if f.CP != 0 || f.HP != 400 || f.MaxHP != 1000 || !f.SeenAt.Equal(t1) {
 		t.Errorf("after 400 damage %+v, want CP 0, HP 400/1000 seen at t1", *f)
@@ -275,14 +275,14 @@ func TestPvPSummon(t *testing.T) {
 		// wantRule, wantKind and wantObject are the decision; a zero
 		// wantObject checks none.
 		wantRule   string
-		wantKind   actionKind
+		wantKind   ActionKind
 		wantObject int32
 		check      func(t *testing.T, b *Brain)
 	}{
 		{
 			name:     "a flagged summon, its owner out of sight, is selected",
 			setup:    func(t *testing.T, b *Brain) { summon(t, b, "away") },
-			wantRule: "attacked", wantKind: actSelect, wantObject: pvpSummon,
+			wantRule: "attacked", wantKind: ActSelect, wantObject: pvpSummon,
 		},
 		{
 			name: "a selected flagged summon is attacked with a plain Action",
@@ -290,7 +290,7 @@ func TestPvPSummon(t *testing.T) {
 				summon(t, b, "away")
 				b.world.Target = pvpSummon
 			},
-			wantRule: "attacked", wantKind: actAttack, wantObject: pvpSummon,
+			wantRule: "attacked", wantKind: ActAttack, wantObject: pvpSummon,
 			check: func(t *testing.T, b *Brain) {
 				if b.forced(pvpSummon, now) {
 					t.Error("a summon's cast would be forced")
@@ -321,7 +321,7 @@ func TestPvPSummon(t *testing.T) {
 				summon(t, b, "away")
 				b.handleOne(t, RelationChanged{ObjectID: pvpSummon, Karma: 100}, t0)
 			},
-			wantRule: "attacked", wantKind: actSelect, wantObject: pvpSummon,
+			wantRule: "attacked", wantKind: ActSelect, wantObject: pvpSummon,
 		},
 		{
 			name: "the flagged owner in sight is fought, not the summon",
@@ -329,7 +329,7 @@ func TestPvPSummon(t *testing.T) {
 				summon(t, b, foeName)
 				b.handleOne(t, RelationChanged{ObjectID: pcID, PvPFlag: 1}, t0)
 			},
-			wantRule: "attacked", wantKind: actSelect, wantObject: pcID,
+			wantRule: "attacked", wantKind: ActSelect, wantObject: pcID,
 		},
 		{
 			name: "a party member's flagged summon is never fought",
@@ -346,7 +346,7 @@ func TestPvPSummon(t *testing.T) {
 				duelUntil(t, b, DuelFighting, t0.Add(-10*time.Second))
 				b.handleOne(t, hitSelf(pvpSummon, 20), t0)
 			},
-			wantRule: "duel", wantKind: actSelect, wantObject: pcID,
+			wantRule: "duel", wantKind: ActSelect, wantObject: pcID,
 		},
 		{
 			name: "a summon's Wind Strike enters the attackers table, a Heal does not",
@@ -359,7 +359,7 @@ func TestPvPSummon(t *testing.T) {
 				b.handleOne(t, castAt(pvpSummon, selfID, skillWindStrike), t0)
 				b.world.Self.InCombat = true
 			},
-			wantRule: "attacked", wantKind: actSelect, wantObject: pvpSummon,
+			wantRule: "attacked", wantKind: ActSelect, wantObject: pvpSummon,
 		},
 	}
 	for _, tc := range tests {
@@ -370,7 +370,7 @@ func TestPvPSummon(t *testing.T) {
 			if rule != tc.wantRule || a.kind != tc.wantKind || tc.wantObject != 0 && a.object != tc.wantObject {
 				t.Fatalf("decide = rule %q action %d on %#x, want rule %q action %d on %#x", rule, a.kind, a.object, tc.wantRule, tc.wantKind, tc.wantObject)
 			}
-			if a.kind == actAttack && a.payload[0] != opcode.GameClientAction {
+			if a.kind == ActAttack && a.payload[0] != opcode.GameClientAction {
 				t.Errorf("attack opcode %#02x, want a plain Action", a.payload[0])
 			}
 			if tc.check != nil {
@@ -392,7 +392,7 @@ func TestPvPDuelNoFlaggedSupport(t *testing.T) {
 		b.handleOne(t, CharInfo{ObjectID: pvpThird, Name: "mate", Pos: Point{X: 300}, PvPFlag: flag, Karma: karma}, t0)
 		b.world.Apply(PartySmallWindowAll{LeaderID: selfID, Members: []PartyMember{{ObjectID: pvpThird, Name: "mate", HP: hp, MaxHP: 100}}}, t0)
 		var known []KnownSkill
-		for _, id := range []int32{skillHeal, skillGroupHeal, chant} {
+		for _, id := range []int32{skillHeal, SkillGroupHeal, chant} {
 			known = append(known, KnownSkill{ID: id, Level: 1})
 		}
 		b.world.Apply(SkillList{Skills: known}, t0)
@@ -403,14 +403,14 @@ func TestPvPDuelNoFlaggedSupport(t *testing.T) {
 	}
 	// partyHealKit leaves the bot a party heal only, with the bot wounded.
 	partyHealKit := func(b *Brain) {
-		withKit(b, ClassKit{Heals: []Heal{{Skill: skillGroupHeal, HP: 60, Members: 1}}})
+		withKit(b, ClassKit{Heals: []Heal{{Skill: SkillGroupHeal, HP: 60, Members: 1}}})
 		b.world.Self.HP = 50
 	}
 	// heals reports whether the heal rule heals pvpThird (selects it or
 	// casts on it) or casts the party heal.
 	heals := func(b *Brain) bool {
 		a, ok := b.ruleHeal(now)
-		return ok && (a.object == pvpThird || a.skill == skillGroupHeal)
+		return ok && (a.object == pvpThird || a.skill == SkillGroupHeal)
 	}
 	chants := func(b *Brain) bool {
 		a, ok := b.ruleRebuff(now)
@@ -495,7 +495,7 @@ func TestPvPDuelNoFlaggedSupport(t *testing.T) {
 // duelWith plays the bot's duel with name (id) into the fight at t0.
 func duelWith(t *testing.T, b *Brain, id int32, name string) {
 	t.Helper()
-	b.handleOne(t, SystemMessage{ID: msgYouAcceptedS1Duel, Text: [2]string{name}}, t0)
+	b.handleOne(t, SystemMessage{ID: MsgYouAcceptedS1Duel, Text: [2]string{name}}, t0)
 	b.handleOne(t, ExDuelReady{}, t0)
 	b.handleOne(t, ExDuelStart{}, t0)
 	b.handleOne(t, ExDuelUpdateUserInfo{Name: name, ObjectID: id, HP: 100, MaxHP: 100}, t0)
@@ -518,7 +518,7 @@ func TestPvPDuelFight(t *testing.T) {
 		// wantRule and wantKind are the decision, wantObject the object it
 		// acts on when set.
 		wantRule   string
-		wantKind   actionKind
+		wantKind   ActionKind
 		wantObject int32
 		check      func(t *testing.T, b *Brain, a Action)
 	}{
@@ -570,7 +570,7 @@ func TestPvPDuelFight(t *testing.T) {
 			setup: func(t *testing.T, b *Brain) {
 				duelUntil(t, b, DuelCountdown, t0)
 				b.handleOne(t, hitSelf(pcID, 30), at(2*time.Second))
-				b.handleOne(t, SystemMessage{ID: msgDuelEndedInTie}, at(3*time.Second))
+				b.handleOne(t, SystemMessage{ID: MsgDuelEndedInTie}, at(3*time.Second))
 				b.handleOne(t, ExDuelEnd{}, at(3*time.Second))
 				b.world.Self.InCombat = true
 				b.world.Target = pcID
@@ -588,7 +588,7 @@ func TestPvPDuelFight(t *testing.T) {
 			setup: func(t *testing.T, b *Brain) {
 				duelUntil(t, b, DuelCountdown, t0)
 				b.handleOne(t, castAt(pcID, selfID, skillWindStrike), at(2*time.Second))
-				b.handleOne(t, SystemMessage{ID: msgDuelEndedInTie}, at(3*time.Second))
+				b.handleOne(t, SystemMessage{ID: MsgDuelEndedInTie}, at(3*time.Second))
 				b.handleOne(t, ExDuelEnd{}, at(3*time.Second))
 				b.world.Self.InCombat = true
 			},
@@ -614,13 +614,13 @@ func TestPvPDuelFight(t *testing.T) {
 			name:     "the duel window plus the delay selects the opponent",
 			setup:    func(t *testing.T, b *Brain) { duelUntil(t, b, DuelFighting, t0) },
 			now:      fight,
-			wantRule: "duel", wantKind: actSelect, wantObject: pcID,
+			wantRule: "duel", wantKind: ActSelect, wantObject: pcID,
 		},
 		{
 			name:     "the selected opponent gets a plain Action",
 			setup:    func(t *testing.T, b *Brain) { duelUntil(t, b, DuelFighting, t0); b.world.Target = pcID },
 			now:      fight,
-			wantRule: "duel", wantKind: actAttack, wantObject: pcID,
+			wantRule: "duel", wantKind: ActAttack, wantObject: pcID,
 			check: func(t *testing.T, b *Brain, a Action) {
 				if a.payload[0] != opcode.GameClientAction {
 					t.Errorf("opcode %#02x, want a plain Action", a.payload[0])
@@ -638,7 +638,7 @@ func TestPvPDuelFight(t *testing.T) {
 				b.world.Target = pcID
 			},
 			now:      fight,
-			wantRule: "duel", wantKind: actCast, wantObject: pcID,
+			wantRule: "duel", wantKind: ActCast, wantObject: pcID,
 			check: func(t *testing.T, _ *Brain, a Action) {
 				if !bytes.Equal(a.payload, plain) {
 					t.Errorf("cast % x, want % x (no ctrl)", a.payload, plain)
@@ -652,7 +652,7 @@ func TestPvPDuelFight(t *testing.T) {
 				b.handleOne(t, castAt(pcID, selfID, skillWindStrike), fight)
 			},
 			now:      fight,
-			wantRule: "duel", wantKind: actSelect, wantObject: pcID,
+			wantRule: "duel", wantKind: ActSelect, wantObject: pcID,
 			check: func(t *testing.T, b *Brain, _ Action) {
 				if !b.world.attacking(pcID, fight) {
 					t.Error("the opponent's Wind Strike is not in the attackers table")
@@ -668,7 +668,7 @@ func TestPvPDuelFight(t *testing.T) {
 				b.world.Target = pcID
 			},
 			now:      fight,
-			wantRule: "duel", wantKind: actAttack, wantObject: pcID,
+			wantRule: "duel", wantKind: ActAttack, wantObject: pcID,
 		},
 		{
 			name: "a party member opponent is fought",
@@ -678,14 +678,14 @@ func TestPvPDuelFight(t *testing.T) {
 				b.world.Target = pcID
 			},
 			now:      fight,
-			wantRule: "duel", wantKind: actAttack, wantObject: pcID,
+			wantRule: "duel", wantKind: ActAttack, wantObject: pcID,
 		},
 		{
 			name: "692 stops the fight",
 			setup: func(t *testing.T, b *Brain) {
 				duelUntil(t, b, DuelFighting, t0)
 				b.world.Target = pcID
-				b.handleOne(t, SystemMessage{ID: msgOtherPartyIsFrozen}, fight)
+				b.handleOne(t, SystemMessage{ID: MsgOtherPartyIsFrozen}, fight)
 			},
 			now:      fight,
 			wantRule: "duel",
@@ -726,15 +726,15 @@ func TestPvPDuelFight(t *testing.T) {
 			setup: func(t *testing.T, b *Brain) {
 				duelUntil(t, b, DuelCountdown, t0)
 				b.handleOne(t, hitSelf(npcID, 10), at(2*time.Second))
-				b.handleOne(t, SystemMessage{ID: msgDuelEndedInTie}, at(3*time.Second))
+				b.handleOne(t, SystemMessage{ID: MsgDuelEndedInTie}, at(3*time.Second))
 				b.world.Self.InCombat = true
-				if rule, a := b.decide(at(3 * time.Second)); rule != "duel" || a.kind != actHold {
+				if rule, a := b.decide(at(3 * time.Second)); rule != "duel" || a.kind != ActHold {
 					t.Fatalf("after 1952 alone: rule %q action %d, want the duel hold", rule, a.kind)
 				}
 				b.handleOne(t, ExDuelEnd{}, at(3*time.Second))
 			},
 			now:      at(3 * time.Second),
-			wantRule: "attacked", wantKind: actSelect, wantObject: npcID,
+			wantRule: "attacked", wantKind: ActSelect, wantObject: npcID,
 		},
 	}
 	for _, tc := range tests {
@@ -760,10 +760,10 @@ func TestPvPDuelFight(t *testing.T) {
 // 1950 with its own won, 1952 a tie; a challenge refused or unanswered for
 // 15 s ends.
 func TestPvPDuelResult(t *testing.T) {
-	won := SystemMessage{ID: msgS1WonTheDuel, Text: [2]string{"bot7"}}
-	lost := SystemMessage{ID: msgS1WonTheDuel, Text: [2]string{foeName}}
-	withdrew := SystemMessage{ID: msgS1WithdrewS2Won, Text: [2]string{foeName, "bot7"}}
-	tie := SystemMessage{ID: msgDuelEndedInTie}
+	won := SystemMessage{ID: MsgS1WonTheDuel, Text: [2]string{"bot7"}}
+	lost := SystemMessage{ID: MsgS1WonTheDuel, Text: [2]string{foeName}}
+	withdrew := SystemMessage{ID: MsgS1WithdrewS2Won, Text: [2]string{foeName, "bot7"}}
+	tie := SystemMessage{ID: MsgDuelEndedInTie}
 	for _, tc := range []struct {
 		name string
 		evs  []Event
@@ -800,7 +800,7 @@ func TestPvPDuelResult(t *testing.T) {
 		t.Errorf("a challenge unanswered past 15 s is %d, want idle", d.Phase)
 	}
 	b.handleOne(t, ExDuelAskStart{Requester: foeName}, at(time.Minute))
-	b.handleOne(t, SystemMessage{ID: msgS1IsBusyTryLater}, at(time.Minute))
+	b.handleOne(t, SystemMessage{ID: MsgS1IsBusyTryLater}, at(time.Minute))
 	if d := b.duel(at(time.Minute)); d.Phase != DuelIdle {
 		t.Errorf("a refused challenge is %d, want idle", d.Phase)
 	}

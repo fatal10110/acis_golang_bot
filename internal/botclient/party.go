@@ -6,22 +6,22 @@ import (
 	"github.com/fatal10110/acis_golang_bot/internal/botwire"
 )
 
-// partyInviteTimeout is how long the server keeps a party invitation
+// PartyInviteTimeout is how long the server keeps a party invitation
 // answerable (RequestTimeout, internal/gameserver/trade/book.go): an answer
 // sent later reaches no invitation and does nothing.
-const partyInviteTimeout = 15 * time.Second
+const PartyInviteTimeout = 15 * time.Second
 
-// maxPartyMembers is the largest party (party.MaxMembers on the server).
-const maxPartyMembers = 9
+// MaxPartyMembers is the largest party (party.MaxMembers on the server).
+const MaxPartyMembers = 9
 
-// answerPartyAction answers the open party invitation.
-func answerPartyAction(accept bool) Action {
-	return Action{kind: actAnswerParty, payload: botwire.EncodeRequestAnswerJoinParty(accept)}
+// AnswerPartyAction answers the open party invitation.
+func AnswerPartyAction(accept bool) Action {
+	return Action{kind: ActAnswerParty, payload: botwire.EncodeRequestAnswerJoinParty(accept)}
 }
 
-// leavePartyAction leaves the bot's party.
-func leavePartyAction() Action {
-	return Action{kind: actLeaveParty, payload: botwire.EncodeRequestWithdrawParty()}
+// LeavePartyAction leaves the bot's party.
+func LeavePartyAction() Action {
+	return Action{kind: ActLeaveParty, payload: botwire.EncodeRequestWithdrawParty()}
 }
 
 // acceptParty is the invitation policy that accepts every invitation.
@@ -39,7 +39,7 @@ type PartyInvite struct {
 // Pending reports whether the invitation is open and still answerable at
 // now.
 func (p PartyInvite) Pending(now time.Time) bool {
-	return p.Open && now.Sub(p.At) < partyInviteTimeout
+	return p.Open && now.Sub(p.At) < PartyInviteTimeout
 }
 
 // Party is the party the bot is in; the zero Party is none.
@@ -82,7 +82,7 @@ func (w *World) applyParty(ev Event, now time.Time) {
 	case PartySmallWindowAll:
 		w.Prompts.Party = PartyInvite{}
 		old := p.Members
-		*p = Party{LeaderID: e.LeaderID, Loot: e.Loot, Members: make(map[int32]*PartyMate, maxPartyMembers)}
+		*p = Party{LeaderID: e.LeaderID, Loot: e.Loot, Members: make(map[int32]*PartyMate, MaxPartyMembers)}
 		for _, m := range e.Members {
 			mate := &PartyMate{PartyMember: m}
 			if o := old[m.ObjectID]; o != nil {
@@ -93,7 +93,7 @@ func (w *World) applyParty(ev Event, now time.Time) {
 		}
 	case PartySmallWindowAdd:
 		if p.Members == nil {
-			p.Members = make(map[int32]*PartyMate, maxPartyMembers)
+			p.Members = make(map[int32]*PartyMate, MaxPartyMembers)
 		}
 		p.LeaderID, p.Loot = e.LeaderID, e.Loot
 		if m := p.Members[e.Member.ObjectID]; m != nil {

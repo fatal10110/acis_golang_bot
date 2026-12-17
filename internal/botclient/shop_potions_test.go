@@ -43,20 +43,20 @@ func TestShopVisitLeavesWantsElsewhere(t *testing.T) {
 		{
 			name: "armorer in sight: select", at: time.Second,
 			events:   []Event{NPCInfo{ObjectID: armorerObj, NPCID: armorer, Pos: Point{X: 300}}},
-			wantRule: "shop", wantKind: actSelect,
+			wantRule: "shop", wantKind: ActSelect,
 		},
-		{name: "talk", at: 2 * time.Second, events: []Event{MyTargetSelected{ObjectID: armorerObj}}, wantRule: "shop", wantKind: actTalk},
-		{name: "buy link", at: 3 * time.Second, events: []Event{page}, wantRule: "shop", wantKind: actBypass, wantPayload: botwire.EncodeRequestBypassToServer(buyCommand(armorerObj, 13))},
+		{name: "talk", at: 2 * time.Second, events: []Event{MyTargetSelected{ObjectID: armorerObj}}, wantRule: "shop", wantKind: ActTalk},
+		{name: "buy link", at: 3 * time.Second, events: []Event{page}, wantRule: "shop", wantKind: ActBypass, wantPayload: botwire.EncodeRequestBypassToServer(buyCommand(armorerObj, 13))},
 		{
 			name: "buy the arrows", at: 4 * time.Second,
 			events:   []Event{BuyList{Money: 39004, ListID: 13, Items: []ShopItem{{Category: 5, ObjectID: woodenArrow, TemplateID: woodenArrow, SubCategory: 5, Price: 2}}}},
-			wantRule: "shop", wantKind: actBuyItem, wantPayload: botwire.EncodeRequestBuyItem(13, []buyRow{{Item: woodenArrow, Count: 100}}),
+			wantRule: "shop", wantKind: ActBuyItem, wantPayload: botwire.EncodeRequestBuyItem(13, []buyRow{{Item: woodenArrow, Count: 100}}),
 		},
 		{
 			name: "bought: the visit ends", at: 5 * time.Second,
 			events: []Event{ItemList{Items: []Item{adenaStack(38804), potionsOf(993), {ObjectID: 107, TemplateID: woodenArrow, Count: 100, SubCategory: 5}}}},
 		},
-		{name: "the potions: leg to the grocer's spawn", at: 6 * time.Second, wantRule: "shop", wantKind: actMove},
+		{name: "the potions: leg to the grocer's spawn", at: 6 * time.Second, wantRule: "shop", wantKind: ActMove},
 	})
 	if b.shop.v.npcID != 30004 || !b.shop.shunned[armorer].Equal(at(5*time.Second+shopRetry)) {
 		t.Fatalf("visit to %d, armorer left alone until %v; want the grocer's, the armorer's shopRetry after its visit", b.shop.v.npcID, b.shop.shunned[armorer].Sub(t0))

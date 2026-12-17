@@ -177,7 +177,7 @@ func drawLine(ls []line, r uint64) (line, bool) {
 	return line{}, false
 }
 
-// chooseLine is the line of a bot of class in role (docs/strategy.md, Design
+// ChooseLine is the line of a bot of class in role (docs/strategy.md, Design
 // section 6, D22): a base class draws its first profession from its role's
 // table, each first weighted by the sum of its lines, unless c pins one the
 // tables name for it; a profession keeps its line. Either way the second
@@ -185,7 +185,7 @@ func drawLine(ls []line, r uint64) (line, bool) {
 // high half, so a base bot's draw and its later one at the first profession
 // agree while the role does not change. A second profession's line is its
 // own; ok is false for a class no table goes on from.
-func chooseLine(class int32, role Role, c BranchChoice) (line, bool) {
+func ChooseLine(class int32, role Role, c BranchChoice) (line, bool) {
 	h, tabs := c.hash(role), c.tables()
 	parent, ok := datapack.ParentClass(class)
 	switch {
@@ -248,23 +248,23 @@ func isChildOf(class, parent int32) bool {
 	return ok && p == parent
 }
 
-// branchWeapons are the weapon kinds of the lines whose base class and first
+// BranchWeapons are the weapon kinds of the lines whose base class and first
 // profession wield another weapon than the gear table's for them, by second
 // profession (docs/strategy.md, column 1 of rows HF EF DF OF RO ES AS): the
 // dagger and bow branches of the human, elven and dark elven fighters, and
 // the orc fighter's Monk branch. Their base row wears no shield.
-var branchWeapons = map[int32][]string{
+var BranchWeapons = map[int32][]string{
 	8: daggerBranch, 23: daggerBranch, 36: daggerBranch,
 	9: bowBranch, 24: bowBranch, 37: bowBranch,
 	48: fistWeapons,
 }
 
-// lineWeapons are the weapon kinds of the first professions whose row names
+// LineWeapons are the weapon kinds of the first professions whose row names
 // one per line, by second profession (docs/strategy.md, column 1 of row
 // WA): the Warrior's two-handed blunt on the Gladiator line (Stun Attack and
 // Power Smash take it) and its polearm on the Warlord line (Wild Sweep).
 // Their base row keeps its own (row HF: a sword or a blunt with a shield).
-var lineWeapons = map[int32][]string{
+var LineWeapons = map[int32][]string{
 	2: {"BIGBLUNT"},
 	3: {"POLE"},
 }

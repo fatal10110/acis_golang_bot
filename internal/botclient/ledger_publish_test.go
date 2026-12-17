@@ -18,7 +18,7 @@ func TestLedgerPublishStock(t *testing.T) {
 	self := w.world.Self.ObjectID
 	w.wh.private.Contents = []WarehouseItem{{TemplateID: wsGem, Count: 3}, {TemplateID: 7777, Count: 9}}
 	w.publishStock(t0, true)
-	want := []stockCount{{item: wsOre, count: 5}, {item: wsGem, count: 3}}
+	want := []StockCount{{item: wsOre, count: 5}, {item: wsGem, count: 3}}
 	if got := r.board.stock[self]; !reflect.DeepEqual(got, want) {
 		t.Fatalf("stock %+v, want %+v", got, want)
 	}
@@ -28,7 +28,7 @@ func TestLedgerPublishStock(t *testing.T) {
 		t.Fatalf("stock %+v republished before demandGap", got)
 	}
 	w.publishStock(t0.Add(demandGap), true)
-	want = []stockCount{{item: wsOre, count: 5}, {item: wsGem, count: 1}}
+	want = []StockCount{{item: wsOre, count: 5}, {item: wsGem, count: 1}}
 	if got := r.board.stock[self]; !reflect.DeepEqual(got, want) {
 		t.Fatalf("stock %+v after demandGap, want %+v", got, want)
 	}
@@ -53,7 +53,7 @@ func TestLedgerProjectPieces(t *testing.T) {
 	s.hunt = map[int32]bool{wsGem: true, wsStone: true}
 	left := max(20000-b.floor(tierProject), 0)
 	// 4 gems carried, 1 at the plan: 3 came, 2 left to find.
-	want := []wantPiece{{item: wsGem, units: 2, price: min(20, left)}, {item: wsStone, units: 2, price: min(50000, left)}}
+	want := []WantPiece{{item: wsGem, units: 2, price: min(20, left)}, {item: wsStone, units: 2, price: min(50000, left)}}
 	if got := b.projectPieces(); !reflect.DeepEqual(got, want) {
 		t.Fatalf("project pieces %+v, want %+v", got, want)
 	}

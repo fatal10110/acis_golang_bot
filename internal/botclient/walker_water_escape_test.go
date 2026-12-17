@@ -87,7 +87,7 @@ func TestWalkerPinnedEscape(t *testing.T) {
 					t.Fatalf("no /unstuck after 80 decisions, %d segments", moves)
 				}
 				a, st = walkStep(t, b, shore, now)
-				if a.kind == actUserCommand || st == walkArrived {
+				if a.kind == ActUserCommand || st == walkArrived {
 					break
 				}
 				switch {
@@ -97,7 +97,7 @@ func TestWalkerPinnedEscape(t *testing.T) {
 					}
 					now = now.Add(walkRetry)
 					continue
-				case a.kind != actMove:
+				case a.kind != ActMove:
 					t.Fatalf("decision %d: kind %v status %v, want a move", i, a.kind, st)
 				}
 				moves++
@@ -113,12 +113,12 @@ func TestWalkerPinnedEscape(t *testing.T) {
 				now = now.Add(time.Second)
 			}
 			if tc.moves < 0 {
-				if a.kind == actUserCommand {
+				if a.kind == ActUserCommand {
 					t.Fatalf("asked /unstuck after %d segments that moved the bot", moves)
 				}
 				return
 			}
-			if a.kind != actUserCommand || moves != tc.moves {
+			if a.kind != ActUserCommand || moves != tc.moves {
 				t.Fatalf("kind %v after %d segments, want /unstuck after %d", a.kind, moves, tc.moves)
 			}
 			if !strings.Contains(logged.String(), "walk asks /unstuck") || !strings.Contains(logged.String(), tc.why) {
@@ -128,7 +128,7 @@ func TestWalkerPinnedEscape(t *testing.T) {
 				t.Fatal(err)
 			}
 			if tc.moved {
-				if a, st := walkStep(t, b, shore, now.Add(2*time.Second)); a.kind != actMove {
+				if a, st := walkStep(t, b, shore, now.Add(2*time.Second)); a.kind != ActMove {
 					t.Fatalf("after %d events: kind %v status %v, want a move", len(tc.after), a.kind, st)
 				}
 			}
@@ -137,12 +137,12 @@ func TestWalkerPinnedEscape(t *testing.T) {
 			later := now.Add(escapeRetry + walkRetry)
 			for range 3 {
 				a, _ = walkStep(t, b, shore, later)
-				if a.kind == actUserCommand {
+				if a.kind == ActUserCommand {
 					break
 				}
 				later = later.Add(walkRetry)
 			}
-			if got := a.kind == actUserCommand; got != tc.again {
+			if got := a.kind == ActUserCommand; got != tc.again {
 				t.Errorf("after %d events: asked again %v, want %v", len(tc.after), got, tc.again)
 			}
 		})
@@ -165,7 +165,7 @@ func TestLeaveWater(t *testing.T) {
 	type step struct {
 		at     time.Duration
 		events []Event
-		kind   actionKind // actHold: nothing sent
+		kind   ActionKind // actHold: nothing sent
 	}
 	tests := []struct {
 		name   string
@@ -173,27 +173,27 @@ func TestLeaveWater(t *testing.T) {
 		steps  []step
 	}{
 		{"asks /unstuck under the breaker", false, []step{
-			{0, nil, actUserCommand},
-			{time.Second, nil, actHold},
-			{escapeRetry, nil, actUserCommand},
-			{2 * escapeRetry, nil, actUserCommand},
-			{3 * escapeRetry, nil, actHold},
+			{0, nil, ActUserCommand},
+			{time.Second, nil, ActHold},
+			{escapeRetry, nil, ActUserCommand},
+			{2 * escapeRetry, nil, ActUserCommand},
+			{3 * escapeRetry, nil, ActHold},
 		}},
 		{"refusal stops the asks", false, []step{
-			{0, nil, actUserCommand},
-			{time.Second, []Event{SystemMessage{ID: msgNoUnstuckPetition}}, actHold},
-			{escapeRetry + time.Second, nil, actHold},
+			{0, nil, ActUserCommand},
+			{time.Second, []Event{SystemMessage{ID: msgNoUnstuckPetition}}, ActHold},
+			{escapeRetry + time.Second, nil, ActHold},
 		}},
 		{"scroll first, /unstuck after a read that took it nowhere", true, []step{
-			{0, nil, actUseItem},
-			{time.Second, nil, actHold},
-			{escapeRetry, nil, actUserCommand},
-			{2 * escapeRetry, nil, actUserCommand},
+			{0, nil, ActUseItem},
+			{time.Second, nil, ActHold},
+			{escapeRetry, nil, ActUserCommand},
+			{2 * escapeRetry, nil, ActUserCommand},
 		}},
 		{"a landing ends it", false, []step{
-			{0, nil, actUserCommand},
-			{time.Second, []Event{teleport}, actHold},
-			{escapeRetry + time.Second, nil, actHold},
+			{0, nil, ActUserCommand},
+			{time.Second, []Event{teleport}, ActHold},
+			{escapeRetry + time.Second, nil, ActHold},
 		}},
 	}
 	newBrain := func(t *testing.T) *Brain {
@@ -231,7 +231,7 @@ func TestLeaveWater(t *testing.T) {
 				if a.kind != s.kind {
 					t.Fatalf("step %d at %v: kind %v, want %v", i, s.at, a.kind, s.kind)
 				}
-				if a.kind != actHold {
+				if a.kind != ActHold {
 					if ok, err := b.send(a, now); !ok || err != nil {
 						t.Fatalf("send %v: sent %v, %v", a.kind, ok, err)
 					}

@@ -22,7 +22,7 @@ var (
 	humanFighterTmpl = datapack.Class{ID: 0, Parent: -1, STR: 40, CON: 43, DEX: 30, INT: 21, WIT: 11, MEN: 25, PAtk: 4, PDef: 72, MAtk: 2, MDef: 47, RunSpeed: 115}
 	orcShamanTmpl    = datapack.Class{
 		ID: 50, Parent: 49, Race: 3, STR: 27, CON: 31, DEX: 24, INT: 31, WIT: 15, MEN: 42, PAtk: 4, PDef: 54, MAtk: 6, MDef: 41, RunSpeed: 121,
-		Skills: []datapack.SkillGrant{{ID: skillChantLife, Level: 1, MinLevel: 20}},
+		Skills: []datapack.SkillGrant{{ID: SkillChantLife, Level: 1, MinLevel: 20}},
 	}
 	healLevel4 = datapack.Skill{Type: "HEAL", Power: 83, MPInitialConsume: 4, MPConsume: 13, HitTime: 5 * time.Second, ReuseDelay: 10 * time.Second}
 	chantLife1 = datapack.Skill{
@@ -85,7 +85,7 @@ func TestPartyFitHealer(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			b := newSquireBrain(t, squire14, 3)
 			b.cfg.Travel.classes = map[int32]datapack.Class{0: humanFighterTmpl, 10: humanMysticTmpl, 50: orcShamanTmpl}
-			b.cfg.Travel.skills = map[datapack.SkillRef]datapack.Skill{{ID: skillHeal, Level: 4}: healLevel4, {ID: skillChantLife, Level: 1}: chantLife1}
+			b.cfg.Travel.skills = map[datapack.SkillRef]datapack.Skill{{ID: skillHeal, Level: 4}: healLevel4, {ID: SkillChantLife, Level: 1}: chantLife1}
 			b.cfg.link = newSlotLink(standing{})
 			b.setPartySlot(lead("Abel Beth Cole"))
 			if len(tt.ms) > 0 {

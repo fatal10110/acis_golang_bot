@@ -135,7 +135,7 @@ func TestRuleRecover(t *testing.T) {
 				}
 				return
 			}
-			if !ok || a.kind != actUseItem || !bytes.Equal(a.payload, botwire.EncodeUseItem(tt.want)) {
+			if !ok || a.kind != ActUseItem || !bytes.Equal(a.payload, botwire.EncodeUseItem(tt.want)) {
 				t.Fatalf("ruleRecover = %v, %v, want a UseItem of %#x", a, ok, tt.want)
 			}
 			if rule, _ := b.decide(now); rule != "recover" {

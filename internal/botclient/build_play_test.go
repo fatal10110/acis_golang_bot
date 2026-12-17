@@ -51,7 +51,7 @@ func TestFleeCastsKitFlee(t *testing.T) {
 				b.world.skillReady[skillSprint] = now.Add(time.Minute)
 			}
 			a := b.flee(npcID, now)
-			if cast := a.kind == actCast && a.skill == skillSprint; cast != tt.cast {
+			if cast := a.kind == ActCast && a.skill == skillSprint; cast != tt.cast {
 				t.Fatalf("flee = kind %d skill %d object %d, want a Sprint cast %v", a.kind, a.skill, a.object, tt.cast)
 			}
 			if tt.cast && a.object != selfID {
@@ -72,17 +72,17 @@ func TestFightMeleePolicy(t *testing.T) {
 		mp      int32
 		party   bool
 		noNukes bool
-		want    actionKind
+		want    ActionKind
 	}{
-		{"always above reserve", MeleeAlways, 80, false, false, actAttack},
+		{"always above reserve", MeleeAlways, 80, false, false, ActAttack},
 		{"under reserve above it", MeleeUnderReserve, 80, false, false, 0},
-		{"under reserve under it", MeleeUnderReserve, 20, false, false, actAttack},
-		{"under reserve in a party", MeleeUnderReserve, 20, true, false, actAttack},
-		{"alone above reserve", MeleeAlone, 80, false, false, actAttack},
-		{"alone under reserve", MeleeAlone, 20, false, false, actAttack},
+		{"under reserve under it", MeleeUnderReserve, 20, false, false, ActAttack},
+		{"under reserve in a party", MeleeUnderReserve, 20, true, false, ActAttack},
+		{"alone above reserve", MeleeAlone, 80, false, false, ActAttack},
+		{"alone under reserve", MeleeAlone, 20, false, false, ActAttack},
 		{"alone under reserve in a party", MeleeAlone, 20, true, false, 0},
-		{"under reserve above it knowing no nuke", MeleeUnderReserve, 80, false, true, actAttack},
-		{"alone under reserve in a party knowing no nuke", MeleeAlone, 20, true, true, actAttack},
+		{"under reserve above it knowing no nuke", MeleeUnderReserve, 80, false, true, ActAttack},
+		{"alone under reserve in a party knowing no nuke", MeleeAlone, 20, true, true, ActAttack},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			var known []int32
@@ -125,7 +125,7 @@ func TestFightSkipsGatedStep(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			b := kitBrain(t, ClassKit{Rotation: []Step{tt.gated, next}, Melee: MeleeUnderReserve}, 80, skillWindStrike, skillLifeDrain)
 			tt.setup(b)
-			if a := b.fight(npcID, at(time.Second)); a.kind != actCast || a.skill != tt.want || a.object != npcID {
+			if a := b.fight(npcID, at(time.Second)); a.kind != ActCast || a.skill != tt.want || a.object != npcID {
 				t.Errorf("fight = kind %d skill %d object %d, want a cast of %d on the target", a.kind, a.skill, a.object, tt.want)
 			}
 		})

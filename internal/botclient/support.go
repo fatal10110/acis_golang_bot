@@ -151,7 +151,7 @@ func (b *Brain) assistTarget(now time.Time) int32 {
 	if a.target == 0 || now.Before(a.at) {
 		return 0
 	}
-	if now.Sub(a.seen) > attackerWindow || b.assisted() == 0 || !b.mayFight(a.target, now) {
+	if now.Sub(a.seen) > AttackerWindow || b.assisted() == 0 || !b.mayFight(a.target, now) {
 		b.assist = assistPlan{}
 		return 0
 	}
@@ -305,7 +305,7 @@ func (b *Brain) ruleHeal(now time.Time) (Action, bool) {
 func (b *Brain) mpHeal(ids []int32, now time.Time) (Action, bool) {
 	for _, id := range ids {
 		m := b.world.Party.Members[id]
-		if id == b.world.Self.ObjectID || m == nil || m.HP <= 0 || slices.Contains(rechargeClasses, m.ClassID) {
+		if id == b.world.Self.ObjectID || m == nil || m.HP <= 0 || slices.Contains(RechargeClasses, m.ClassID) {
 			continue
 		}
 		for _, h := range b.build().Kit.Heals {
@@ -447,7 +447,7 @@ func (b *Brain) cubicDue(bf Buff) bool {
 // level of Cubic Mastery it knows (player/character_cubic.go
 // cubicMaxSlots, cubic.List.AddOrRefresh).
 func (b *Brain) cubicCap() int {
-	return 1 + int(b.world.Skills[skillCubicMastery].Level)
+	return 1 + int(b.world.Skills[SkillCubicMastery].Level)
 }
 
 // buffKey is a buff on one target.
@@ -473,7 +473,7 @@ func (b *Brain) castOn(id, skill int32, selectFirst bool, now time.Time) Action 
 	case selectFirst && b.world.Target != id:
 		return selectAction(id, s.Position(now))
 	}
-	return Action{kind: actCast, payload: botwire.EncodeRequestMagicSkillUse(skill, false), object: id, skill: skill}
+	return Action{kind: ActCast, payload: botwire.EncodeRequestMagicSkillUse(skill, false), object: id, skill: skill}
 }
 
 // buffSent records a buff cast going out at now, for buffRetry: a kit

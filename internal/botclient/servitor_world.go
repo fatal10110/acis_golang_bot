@@ -63,7 +63,7 @@ func (s *Servitor) placed(p Point, now time.Time) {
 		s.walk = nil
 		return
 	}
-	walk := stopAt(p).moveTo(now, p, s.walk.to, s.Speed)
+	walk := StopAt(p).moveTo(now, p, s.walk.to, s.Speed)
 	s.walk = &walk
 }
 
@@ -154,7 +154,7 @@ func (w *World) servitorWalks(e MoveToLocation, now time.Time) {
 		return
 	}
 	s.Pos = e.Origin
-	walk := stopAt(e.Origin).moveTo(now, e.Origin, e.Dest, s.Speed)
+	walk := StopAt(e.Origin).moveTo(now, e.Origin, e.Dest, s.Speed)
 	s.walk = &walk
 	near := summonFollowOffset + s.CollisionRadius + w.Self.CollisionRadius
 	toOwner := pointSeg(e.Dest, w.Self.Position(now), w.Self.move.to)

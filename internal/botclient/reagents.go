@@ -54,12 +54,12 @@ func (m *TravelMap) reagentOf(skill, level int32) reagent {
 		return reagent{}
 	}
 	levels := m.reagents[skill]
-	if r, ok := levels[level]; ok || level <= enchantLevels {
+	if r, ok := levels[level]; ok || level <= EnchantLevels {
 		return r
 	}
 	top := int32(0)
 	for l := range levels {
-		if l <= enchantLevels {
+		if l <= EnchantLevels {
 			top = max(top, l)
 		}
 	}

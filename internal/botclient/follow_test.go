@@ -31,7 +31,7 @@ func newFollowBrain(t *testing.T) *Brain {
 // followHold decides at now and wants rule "follow" holding the turn.
 func followHold(t *testing.T, b *Brain, now time.Time) {
 	t.Helper()
-	if name, a := b.decide(now); name != "follow" || a.kind != actHold {
+	if name, a := b.decide(now); name != "follow" || a.kind != ActHold {
 		t.Fatalf("decide(%v) = %q kind %d, want follow holding", now.Sub(t0), name, a.kind)
 	}
 }
@@ -63,7 +63,7 @@ func repath(t *testing.T, b *Brain, now time.Time) (Action, time.Time) {
 // away from direction back, on the leader's floor; it returns the slot.
 func checkSlot(t *testing.T, b *Brain, a Action, leader Point, back float64) Point {
 	t.Helper()
-	if a.kind != actMove || !a.walk {
+	if a.kind != ActMove || !a.walk {
 		t.Fatalf("kind %d walk %v, want a walker segment", a.kind, a.walk)
 	}
 	to := b.follow.dest
@@ -156,7 +156,7 @@ func TestFollowOutOfSight(t *testing.T) {
 	report := Point{X: 7000, Y: followY}
 	b.world.Apply(PartyMemberPosition{Members: []PartyMemberAt{{ObjectID: gmID, Pos: report}}}, at(6*time.Second))
 	a, _ := repath(t, b, at(7*time.Second))
-	if a.kind != actMove || !a.walk {
+	if a.kind != ActMove || !a.walk {
 		t.Fatalf("kind %d walk %v, want a walker segment", a.kind, a.walk)
 	}
 	slot, seg := b.follow.dest, moveTarget(a.payload)
@@ -188,7 +188,7 @@ func TestFollowStandsUp(t *testing.T) {
 	b := newFollowBrain(t)
 	b.world.Self.Sitting = true
 	a, _ := repath(t, b, at(time.Second))
-	if a.kind != actSitStand {
+	if a.kind != ActSitStand {
 		t.Fatalf("kind %d, want the stand toggle before moving", a.kind)
 	}
 }
@@ -215,7 +215,7 @@ func TestFollowMatchesWalkRun(t *testing.T) {
 			b.world.Self.Running = tt.selfRunning
 			now := at(time.Second)
 			name, a := b.decide(now)
-			if got := name == "follow" && a.kind == actWalkRun; got != tt.want {
+			if got := name == "follow" && a.kind == ActWalkRun; got != tt.want {
 				t.Fatalf("decide = %q kind %d, want toggle %v", name, a.kind, tt.want)
 			}
 			if !tt.want {
@@ -225,10 +225,10 @@ func TestFollowMatchesWalkRun(t *testing.T) {
 				t.Fatalf("send = %v, %v", sent, err)
 			}
 			// Unanswered, the toggle is not sent again before it settles.
-			if _, a := b.decide(now.Add(toggleSettle - time.Millisecond)); a.kind == actWalkRun {
+			if _, a := b.decide(now.Add(toggleSettle - time.Millisecond)); a.kind == ActWalkRun {
 				t.Error("toggled again before the first settled")
 			}
-			if _, a := b.decide(now.Add(toggleSettle)); a.kind != actWalkRun {
+			if _, a := b.decide(now.Add(toggleSettle)); a.kind != ActWalkRun {
 				t.Errorf("kind %d after toggleSettle with no answer, want the toggle again", a.kind)
 			}
 		})

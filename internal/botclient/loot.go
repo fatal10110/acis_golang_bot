@@ -138,12 +138,12 @@ func (w *World) applyGround(ev Event) {
 // pickupAction clicks ground item id from origin, which picks it up, the
 // server walking the character there first when it is out of reach.
 func pickupAction(id int32, from Point) Action {
-	return Action{kind: actPickup, payload: botwire.EncodeAction(id, from), object: id}
+	return Action{kind: ActPickup, payload: botwire.EncodeAction(id, from), object: id}
 }
 
 // dropAction drops the whole stack it at p.
 func dropAction(it Item, p Point) Action {
-	return Action{kind: actDrop, payload: botwire.EncodeRequestDropItem(it.ObjectID, it.Count, p), object: it.ObjectID}
+	return Action{kind: ActDrop, payload: botwire.EncodeRequestDropItem(it.ObjectID, it.Count, p), object: it.ObjectID}
 }
 
 // lootQueue is the bot's loot: the ground items it means to pick up and
@@ -233,14 +233,14 @@ func (l *lootQueue) skip() {
 func (l *lootQueue) sent(a Action, now time.Time) {
 	l.pending = false
 	switch a.kind {
-	case actPickup:
+	case ActPickup:
 		if len(l.items) > 0 && l.items[0] == a.object {
 			if l.started.IsZero() {
 				l.started = now
 			}
 			l.clicked, l.pending = now, true
 		}
-	case actDrop:
+	case ActDrop:
 		if l.dropped == nil {
 			l.dropped = make(map[int32]time.Time)
 		}

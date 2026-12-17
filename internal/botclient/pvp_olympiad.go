@@ -381,7 +381,7 @@ func (b *Brain) olympiadSent(a Action, now time.Time) {
 	if !o.v.active() {
 		return
 	}
-	if a.kind == actBypass && a.object != 0 && a.object == o.v.obj {
+	if a.kind == ActBypass && a.object != 0 && a.object == o.v.obj {
 		for _, cmd := range []string{olympiadRegister, olympiadUnregister} {
 			if bytes.Equal(a.payload, botwire.EncodeRequestBypassToServer(npcBypass(o.v.obj, cmd))) {
 				o.asked = cmd

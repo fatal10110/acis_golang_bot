@@ -87,8 +87,8 @@ func TestSpotValue(t *testing.T) {
 			b.world.Self.Level = 40
 			if tt.spoiler {
 				b.world.Self.ClassID = DwarvenFighter.ID
-				b.world.Skills[skillSpoil] = KnownSkill{ID: skillSpoil, Level: 1}
-				b.world.Skills[skillSweeper] = KnownSkill{ID: skillSweeper, Level: 1}
+				b.world.Skills[SkillSpoil] = KnownSkill{ID: SkillSpoil, Level: 1}
+				b.world.Skills[SkillSweeper] = KnownSkill{ID: SkillSweeper, Level: 1}
 			}
 			if tt.edit != nil {
 				tt.edit(b)
@@ -217,17 +217,17 @@ func TestSpotValueShipped(t *testing.T) {
 	s.PAtk, s.MAtk, s.PAtkSpd, s.CastSpd = int32(p.PAtk), int32(p.MAtk), int32(p.PAtkSpd), int32(p.MAtkSpd)
 	s.PDef, s.MDef, s.Accuracy, s.Evasion, s.Critical = int32(p.PDef), int32(p.MDef), int32(p.Accuracy), int32(p.Evasion), int32(p.Critical)
 	s.RunSpeed = int32(p.RunSpeed)
-	b.world.Skills = map[int32]KnownSkill{skillSweeper: {ID: skillSweeper, Level: 1}}
+	b.world.Skills = map[int32]KnownSkill{SkillSweeper: {ID: SkillSweeper, Level: 1}}
 	for _, st := range b.build().Kit.Rotation {
 		b.world.Skills[st.Skill] = KnownSkill{ID: st.Skill, Level: 1}
 	}
 	spoil := 1
 	for ref, sk := range dp.Skills {
-		if ref.ID == skillSpoil && sk.MagicLevel <= 36 && int(ref.Level) > spoil {
+		if ref.ID == SkillSpoil && sk.MagicLevel <= 36 && int(ref.Level) > spoil {
 			spoil = int(ref.Level)
 		}
 	}
-	b.world.Skills[skillSpoil] = KnownSkill{ID: skillSpoil, Level: int32(spoil)}
+	b.world.Skills[SkillSpoil] = KnownSkill{ID: SkillSpoil, Level: int32(spoil)}
 	cast, ok := b.spoilsKills()
 	if !ok {
 		t.Fatal("the Scavenger does not spoil")
@@ -271,7 +271,7 @@ func TestSpotValueShipped(t *testing.T) {
 	if order, _ := b.claimOrder(pair(), at(0)); order[0] != y {
 		t.Fatalf("a spoiler's claim order %v, want %d first", order, y)
 	}
-	delete(b.world.Skills, skillSweeper)
+	delete(b.world.Skills, SkillSweeper)
 	if order, _ := b.claimOrder(pair(), at(0)); order[0] != x {
 		t.Fatalf("without Sweeper the claim order %v, want %d first", order, x)
 	}

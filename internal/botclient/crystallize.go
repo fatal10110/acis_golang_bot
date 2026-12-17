@@ -132,7 +132,7 @@ func (m *TravelMap) crystallizeWant(contents []WarehouseItem, reserved map[int32
 // crystallizeAction crystallizes the whole of item object. It passes the
 // craft gate (gateCraft, craftGap).
 func crystallizeAction(object int32) Action {
-	return Action{kind: actCrystallize, payload: botwire.EncodeRequestCrystallizeItem(object, 1), object: object}
+	return Action{kind: ActCrystallize, payload: botwire.EncodeRequestCrystallizeItem(object, 1), object: object}
 }
 
 // crystalStep is the crystallizing of a crafter cycle: the gear it
@@ -355,7 +355,7 @@ func (b *Brain) crystallizeSent(a Action, now time.Time) {
 	}
 	cz.tried[a.object] = true
 	cz.pending, cz.sentAt = true, now
-	c.nextAt = now.Add(b.between(craftGap, craftGap+craftJitter))
+	c.nextAt = now.Add(b.between(CraftGap, CraftGap+craftJitter))
 }
 
 // crystallizeEvent moves the crystallizing under way on with its answer,

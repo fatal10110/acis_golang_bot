@@ -21,17 +21,17 @@ func TestStatusHeals(t *testing.T) {
 		{"Cleric with Battle Heal", classCleric, []int32{skillBattleHeal}, true},
 		{"Cleric with Heal only", classCleric, []int32{skillHeal}, true},
 		{"Cleric without a heal", classCleric, []int32{skillWindStrike}, false},
-		{"Elven Oracle with Group Heal", classElvenOracle, []int32{skillGroupHeal}, true},
+		{"Elven Oracle with Group Heal", classElvenOracle, []int32{SkillGroupHeal}, true},
 		{"Elven Oracle without a heal", classElvenOracle, nil, false},
-		{"Shillien Oracle with Group Heal", classShillienOracle, []int32{skillGroupHeal}, true},
+		{"Shillien Oracle with Group Heal", classShillienOracle, []int32{SkillGroupHeal}, true},
 		{"Shillien Oracle without a heal", classShillienOracle, []int32{skillWindStrike}, false},
 		{"Bishop keeps its heals", classBishop, []int32{skillBattleHeal}, true},
 		{"Prophet keeps its heals", classProphet, []int32{skillHeal}, true},
-		{"Orc Shaman with Chant of Life", classOrcShaman, []int32{skillChantLife}, true},
+		{"Orc Shaman with Chant of Life", classOrcShaman, []int32{SkillChantLife}, true},
 		{"Orc Shaman before Chant of Life", classOrcShaman, []int32{skillHeal}, false},
-		{"Warcryer keeps Chant of Life", classWarcryer, []int32{skillChantLife}, true},
+		{"Warcryer keeps Chant of Life", classWarcryer, []int32{SkillChantLife}, true},
 		{"orc mystic: Life Drain heals only itself", classOrcMystic, []int32{skillLifeDrain, skillHeal}, false},
-		{"a fighter row never heals", 0, []int32{skillHeal, skillChantLife}, false},
+		{"a fighter row never heals", 0, []int32{skillHeal, SkillChantLife}, false},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -55,7 +55,7 @@ func TestStatusHeals(t *testing.T) {
 func TestStatusHealsKeptOffline(t *testing.T) {
 	b, _ := newTestBrain(t, DefaultPersona())
 	bot := &Bot{cfg: SessionConfig{Clock: newFakeClock(t0)}}
-	bot.link.mail = make(chan mail, mailboxSize)
+	bot.link.mail = make(chan Mail, mailboxSize)
 	bot.link.board.store(Status{})
 	b.cfg.link, b.mail = &bot.link, bot.link.mail
 	b.world.Self.ClassID = classCleric

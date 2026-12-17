@@ -35,9 +35,9 @@ var (
 // Deflect Arrow (a target SELF buff).
 var partySkills = map[datapack.SkillRef]datapack.Skill{
 	{ID: skillBattleHeal, Level: 1}:   {Type: "HEAL", Target: "ONE", Magic: true, HitTime: time.Second, Power: 100},
-	{ID: skillMentalShield, Level: 1}: {Type: "BUFF", Target: "ONE", Magic: true, HitTime: 4 * time.Second},
+	{ID: SkillMentalShield, Level: 1}: {Type: "BUFF", Target: "ONE", Magic: true, HitTime: 4 * time.Second},
 	{ID: skillAggression, Level: 1}:   {Type: "AGGDAMAGE", Target: "ONE", Offensive: true, HitTime: time.Second, Effects: []datapack.Effect{{Name: "TargetMe"}}},
-	{ID: skillGroupHeal, Level: 1}:    {Type: "HEAL", Target: "PARTY", Magic: true, HitTime: time.Second, Power: 100},
+	{ID: SkillGroupHeal, Level: 1}:    {Type: "HEAL", Target: "PARTY", Magic: true, HitTime: time.Second, Power: 100},
 	{ID: skillDeflectArrow, Level: 1}: {Type: "BUFF", Target: "SELF", HitTime: time.Second},
 }
 
@@ -123,10 +123,10 @@ func pvpPolicy(p *Persona) {
 
 // wantDecision decides b at now and checks the rule, kind, object and skill
 // (a cast's) of the action.
-func wantDecision(t *testing.T, b *Brain, now time.Time, rule string, kind actionKind, object, skill int32) {
+func wantDecision(t *testing.T, b *Brain, now time.Time, rule string, kind ActionKind, object, skill int32) {
 	t.Helper()
 	got, a := b.decide(now)
-	if got != rule || a.kind != kind || a.object != object || kind == actCast && a.skill != skill {
+	if got != rule || a.kind != kind || a.object != object || kind == ActCast && a.skill != skill {
 		t.Fatalf("decision rule %q kind %v object %#x skill %d, want rule %q kind %v object %#x skill %d", got, a.kind, a.object, a.skill, rule, kind, object, skill)
 	}
 }
@@ -143,14 +143,14 @@ func TestPvPTargetHealer(t *testing.T) {
 			t.Error("a hit on a member did not wake the bot")
 		}
 		b.handleOne(t, ptyHit(pcID, ptyKN, ptyFoe1Pos), at(2*time.Second))
-		wantDecision(t, b, at(2500*time.Millisecond), "party fight", actSelect, pcID, 0)
+		wantDecision(t, b, at(2500*time.Millisecond), "party fight", ActSelect, pcID, 0)
 		b.handleOne(t, ptyHeal(ptyFoe2, pcID, ptyFoe2Pos), at(3*time.Second))
 		if r := b.pvp.opponents[ptyFoe2]; r == nil || !r.HealedAt.Equal(at(3*time.Second)) {
 			t.Fatal("Battle Heal on an enemy did not mark the enemy healer")
 		}
-		wantDecision(t, b, at(3500*time.Millisecond), "party fight", actSelect, ptyFoe2, 0)
+		wantDecision(t, b, at(3500*time.Millisecond), "party fight", ActSelect, ptyFoe2, 0)
 		b.world.Target = ptyFoe2
-		wantDecision(t, b, at(3600*time.Millisecond), "party fight", actCast, ptyFoe2, lyrNuke)
+		wantDecision(t, b, at(3600*time.Millisecond), "party fight", ActCast, ptyFoe2, lyrNuke)
 	})
 	knKit := ClassKit{PvP: []Step{{Skill: skillAggression, Peel: true}}}
 	for _, tc := range []struct {
@@ -165,7 +165,7 @@ func TestPvPTargetHealer(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			b := partyBrain(t, 4, nil, knKit, ptyParty(ptyKN))
 			b.handleOne(t, ptyHit(pcID, tc.victim, ptyFoe1Pos), at(time.Second))
-			wantDecision(t, b, at(1500*time.Millisecond), "party fight", actSelect, pcID, 0)
+			wantDecision(t, b, at(1500*time.Millisecond), "party fight", ActSelect, pcID, 0)
 			b.world.Target = pcID
 			if got := castOf(t, b, at(1600*time.Millisecond)); (got == skillAggression) != tc.peel {
 				t.Errorf("cast %d, want Aggression %v", got, tc.peel)
@@ -190,19 +190,19 @@ func TestPvPTargetHealer(t *testing.T) {
 			b.handleOne(t, ptyHit(gmID, ptyFoe2, ptyGMPos), at(2*time.Second))
 			b.world.Target = ptyFoe2
 			if !tc.want {
-				wantDecision(t, b, at(2500*time.Millisecond), "party fight", actCast, ptyFoe2, lyrNuke)
+				wantDecision(t, b, at(2500*time.Millisecond), "party fight", ActCast, ptyFoe2, lyrNuke)
 				return
 			}
-			wantDecision(t, b, at(2500*time.Millisecond), "party fight", actSelect, pcID, 0)
+			wantDecision(t, b, at(2500*time.Millisecond), "party fight", ActSelect, pcID, 0)
 			b.world.Target = pcID
-			wantDecision(t, b, at(2600*time.Millisecond), "party fight", actCast, pcID, lyrSleep)
+			wantDecision(t, b, at(2600*time.Millisecond), "party fight", ActCast, pcID, lyrSleep)
 		})
 	}
 	clKit := ClassKit{
 		Heals: []Heal{{Skill: skillHeal, HP: 60}},
-		PvP:   []Step{{Skill: skillMentalShield, Target: TargetSelf, Vs: mysticVsCB}},
+		PvP:   []Step{{Skill: SkillMentalShield, Target: TargetSelf, Vs: mysticVsCB}},
 	}
-	shielded := []Effect{{SkillID: skillMentalShield, Level: 1, Left: time.Hour}}
+	shielded := []Effect{{SkillID: SkillMentalShield, Level: 1, Left: time.Hour}}
 	for _, tc := range []struct {
 		name    string
 		rows    []PartyMember
@@ -210,15 +210,15 @@ func TestPvPTargetHealer(t *testing.T) {
 		support bool
 		shield  bool
 		rule    string
-		kind    actionKind
+		kind    ActionKind
 		object  int32
 	}{
-		{"the CL leaves the flagged damage bot unhealed with SupportFlagged off", ptyCLParty(ptyDmg), ptyDmg, false, false, "party buff", actSelect, gmID},
-		{"the CL heals the flagged damage bot with SupportFlagged on", ptyCLParty(ptyDmg), ptyDmg, true, false, "heal", actSelect, ptyDmg},
-		{"Mental Shield skips the flagged damage bot with SupportFlagged off", ptyCLParty(ptyDmg), ptyDmg, false, true, "party fight", actMove, 0},
-		{"Mental Shield on the flagged damage bot with SupportFlagged on", ptyParty(ptyCL), ptyDmg, true, true, "party buff", actSelect, ptyDmg},
-		{"the CL alone leaves the flagged leader unhealed with SupportFlagged off", []PartyMember{ptyRow(gmID, "GM", 88, 20)}, gmID, false, false, "party buff", actSelect, selfID},
-		{"the CL alone heals the flagged leader with SupportFlagged on", []PartyMember{ptyRow(gmID, "GM", 88, 20)}, gmID, true, false, "heal", actSelect, gmID},
+		{"the CL leaves the flagged damage bot unhealed with SupportFlagged off", ptyCLParty(ptyDmg), ptyDmg, false, false, "party buff", ActSelect, gmID},
+		{"the CL heals the flagged damage bot with SupportFlagged on", ptyCLParty(ptyDmg), ptyDmg, true, false, "heal", ActSelect, ptyDmg},
+		{"Mental Shield skips the flagged damage bot with SupportFlagged off", ptyCLParty(ptyDmg), ptyDmg, false, true, "party fight", ActMove, 0},
+		{"Mental Shield on the flagged damage bot with SupportFlagged on", ptyParty(ptyCL), ptyDmg, true, true, "party buff", ActSelect, ptyDmg},
+		{"the CL alone leaves the flagged leader unhealed with SupportFlagged off", []PartyMember{ptyRow(gmID, "GM", 88, 20)}, gmID, false, false, "party buff", ActSelect, selfID},
+		{"the CL alone heals the flagged leader with SupportFlagged on", []PartyMember{ptyRow(gmID, "GM", 88, 20)}, gmID, true, false, "heal", ActSelect, gmID},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			edit := func(p *Persona) { p.PvP.SupportFlagged = tc.support }
@@ -235,7 +235,7 @@ func TestPvPTargetHealer(t *testing.T) {
 			wantDecision(t, b, at(1500*time.Millisecond), tc.rule, tc.kind, tc.object, 0)
 			if tc.rule == "party buff" {
 				b.world.Target = tc.object
-				wantDecision(t, b, at(1600*time.Millisecond), tc.rule, actCast, tc.object, skillMentalShield)
+				wantDecision(t, b, at(1600*time.Millisecond), tc.rule, ActCast, tc.object, SkillMentalShield)
 			}
 		})
 	}
@@ -282,15 +282,15 @@ func TestPvPPartyFoe(t *testing.T) {
 			// The server names the caster as a target PARTY skill's target
 			// (handler/target/group.go partyHandler.FinalTarget) and its
 			// party in the launch.
-			b.handleOne(t, MagicSkillUse{CasterID: ptyFoe2, TargetID: ptyFoe2, SkillID: skillGroupHeal, Level: 1, HitTime: time.Second, CasterPos: ptyFoe2Pos}, at(2*time.Second))
+			b.handleOne(t, MagicSkillUse{CasterID: ptyFoe2, TargetID: ptyFoe2, SkillID: SkillGroupHeal, Level: 1, HitTime: time.Second, CasterPos: ptyFoe2Pos}, at(2*time.Second))
 			if r := b.pvp.opponents[ptyFoe2]; !r.HealedAt.IsZero() {
 				t.Fatal("a group heal's start marked the enemy healer")
 			}
-			b.handleOne(t, MagicSkillLaunched{CasterID: ptyFoe2, SkillID: skillGroupHeal, Level: 1, Targets: []int32{ptyFoe2, pcID}}, at(2500*time.Millisecond))
+			b.handleOne(t, MagicSkillLaunched{CasterID: ptyFoe2, SkillID: SkillGroupHeal, Level: 1, Targets: []int32{ptyFoe2, pcID}}, at(2500*time.Millisecond))
 		}, ptyFoe2},
 		{"a group heal on the healer alone marks no healer", ptyParty(ptyCL), func(b *Brain) {
 			b.handleOne(t, ptyHit(pcID, ptyKN, ptyFoe1Pos), at(time.Second))
-			b.handleOne(t, MagicSkillLaunched{CasterID: ptyFoe2, SkillID: skillGroupHeal, Level: 1, Targets: []int32{ptyFoe2}}, at(2500*time.Millisecond))
+			b.handleOne(t, MagicSkillLaunched{CasterID: ptyFoe2, SkillID: SkillGroupHeal, Level: 1, Targets: []int32{ptyFoe2}}, at(2500*time.Millisecond))
 		}, pcID},
 		{"no Healer prior out of reach", ptyParty(ptyCL), func(b *Brain) {
 			cleric(b, Point{X: -3000, Y: 300})
@@ -336,7 +336,7 @@ func TestPvPHealerStand(t *testing.T) {
 	b := partyBrain(t, 15, nil, kit, ptyParty(ptyCL))
 	b.handleOne(t, ptyHit(pcID, ptyKN, ptyFoe1Pos), at(time.Second))
 	got, a := b.decide(at(1500 * time.Millisecond))
-	if got != "party fight" || a.kind != actMove {
+	if got != "party fight" || a.kind != ActMove {
 		t.Fatalf("decision rule %q kind %v, want a party fight move", got, a.kind)
 	}
 	if to := moveTarget(a.payload); to.X != 0 || to.Y >= ptyGMPos.Y {
@@ -358,7 +358,7 @@ func TestPvPPartyBuffSelf(t *testing.T) {
 	b.handleOne(t, ptyHit(pcID, ptyCL, ptyFoe1Pos), at(time.Second))
 	now := at(1500 * time.Millisecond)
 	got, a := b.decide(now)
-	if got != "party buff" || a.kind != actCast || a.object != selfID || a.skill != skillDeflectArrow {
+	if got != "party buff" || a.kind != ActCast || a.object != selfID || a.skill != skillDeflectArrow {
 		t.Fatalf("decision rule %q kind %v object %#x skill %d, want Deflect Arrow on self", got, a.kind, a.object, a.skill)
 	}
 	if ok, err := b.send(a, now); !ok || err != nil {
@@ -404,7 +404,7 @@ func TestPvPOutnumberedParty(t *testing.T) {
 			if n := len(b.attackers(at(2 * time.Second))); n < 2 {
 				t.Fatalf("%d attackers, want 2", n)
 			}
-			wantDecision(t, b, at(2*time.Second), tc.rule, actSelect, tc.object, 0)
+			wantDecision(t, b, at(2*time.Second), tc.rule, ActSelect, tc.object, 0)
 		})
 	}
 }

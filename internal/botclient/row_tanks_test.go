@@ -95,7 +95,7 @@ func TestRowPL(t *testing.T) {
 	now := at(time.Second)
 	attacks := []int32{skillAggression, skillAuraOfHate, skillShieldStun, skillTribunal, skillPowerStrike}
 	withFortress := append(slices.Clone(attacks), skillShieldFortress)
-	sustain := append(slices.Clone(attacks), skillDrainHealth, skillDivineHeal)
+	sustain := append(slices.Clone(attacks), SkillDrainHealth, SkillDivineHeal)
 	checkTankFight(t, classPaladin, now, []tankCase{
 		{"aggression opens from 400", 40, "SWORD", true, true, attacks, func(b *Brain) {
 			b.world.Apply(NPCInfo{ObjectID: npcID, NPCID: 20001, Attackable: true, Pos: Point{X: 400}}, t0)
@@ -105,8 +105,8 @@ func TestRowPL(t *testing.T) {
 		{"no shield stun without a shield", 40, "SWORD", false, false, attacks, nil, skillPowerStrike, npcID},
 		{"tribunal at 55", 55, "SWORD", true, false, attacks, func(b *Brain) { hold(b, now, skillShieldStun) }, skillTribunal, npcID},
 		{"no tribunal at 54", 54, "SWORD", true, false, attacks, func(b *Brain) { hold(b, now, skillShieldStun) }, skillPowerStrike, npcID},
-		{"drain health under 60 %", 40, "SWORD", true, false, sustain, tankHP(55), skillDrainHealth, npcID},
-		{"divine heal under 40 %", 40, "SWORD", true, false, sustain, tankHP(35), skillDivineHeal, selfID},
+		{"drain health under 60 %", 40, "SWORD", true, false, sustain, tankHP(55), SkillDrainHealth, npcID},
+		{"divine heal under 40 %", 40, "SWORD", true, false, sustain, tankHP(35), SkillDivineHeal, selfID},
 		{"shield fortress on at engage from 64", 64, "SWORD", true, true, withFortress, nil, skillShieldFortress, selfID},
 		{"no shield fortress at 63", 63, "SWORD", true, true, withFortress, nil, skillAggression, npcID},
 		{"no shield fortress at engage under 30 % MP", 64, "SWORD", true, true, withFortress, tankMP(25), skillAggression, npcID},
@@ -159,10 +159,10 @@ func TestRowPL(t *testing.T) {
 	for _, tt := range []struct {
 		name string
 		mp   int32
-		want actionKind
+		want ActionKind
 	}{
-		{"relax below SitHP", 100, actCast},
-		{"no MP for relax sits", 10, actSitStand},
+		{"relax below SitHP", 100, ActCast},
+		{"no MP for relax sits", 10, ActSitStand},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			b := rowBrain(t, classPaladin, 40, "SWORD", skillRelax)
@@ -172,7 +172,7 @@ func TestRowPL(t *testing.T) {
 			if rule != "rest" || a.kind != tt.want {
 				t.Fatalf("decide = %q kind %d, want rest kind %d", rule, a.kind, tt.want)
 			}
-			if tt.want == actCast {
+			if tt.want == ActCast {
 				wantCast(t, a, skillRelax, selfID)
 			}
 		})
@@ -194,7 +194,7 @@ func TestRowTK(t *testing.T) {
 		{"aura of hate with two attackers", 40, "SWORD", true, false, attacks, hitByTwo, skillAuraOfHate, npcID},
 		{"power strike with one attacker", 40, "SWORD", true, false, attacks, nil, skillPowerStrike, npcID},
 		{"tribunal at 55", 55, "SWORD", true, false, attacks, nil, skillTribunal, npcID},
-		{"elemental heal under 50 %", 40, "SWORD", true, false, append(slices.Clone(attacks), skillElementalHeal), tankHP(45), skillElementalHeal, selfID},
+		{"elemental heal under 50 %", 40, "SWORD", true, false, append(slices.Clone(attacks), SkillElementalHeal), tankHP(45), SkillElementalHeal, selfID},
 		{"guard stance on at engage from 43", 43, "SWORD", true, true, withStance, nil, skillGuardStance, selfID},
 		{"no guard stance at 42", 42, "SWORD", true, true, withStance, nil, skillAggression, npcID},
 		{"no guard stance at engage under 30 % MP", 43, "SWORD", true, true, withStance, tankMP(25), skillAggression, npcID},
@@ -219,31 +219,31 @@ func TestRowTK(t *testing.T) {
 // sword and never with a blunt, Freezing Strike in its place.
 func TestRowSK(t *testing.T) {
 	now := at(10 * time.Second)
-	attacks := []int32{skillAggression, skillDrainHealth, skillAuraOfHate, skillLifeLeech, skillJudgment, skillLightningStrike, skillSting, skillFreezingStrike, skillPowerStrike}
+	attacks := []int32{skillAggression, SkillDrainHealth, skillAuraOfHate, SkillLifeLeech, skillJudgment, skillLightningStrike, skillSting, skillFreezingStrike, skillPowerStrike}
 	checkTankFight(t, classShillienKnight, now, []tankCase{
 		{"aggression opens", 40, "SWORD", true, true, attacks, nil, skillAggression, npcID},
-		{"drain health opens with aggression on reuse", 40, "SWORD", true, true, attacks, func(b *Brain) { hold(b, now, skillAggression) }, skillDrainHealth, npcID},
+		{"drain health opens with aggression on reuse", 40, "SWORD", true, true, attacks, func(b *Brain) { hold(b, now, skillAggression) }, SkillDrainHealth, npcID},
 		{"aura of hate with two attackers", 40, "SWORD", true, false, attacks, hitByTwo, skillAuraOfHate, npcID},
-		{"life leech leads the attacks", 40, "SWORD", true, false, attacks, nil, skillLifeLeech, npcID},
+		{"life leech leads the attacks", 40, "SWORD", true, false, attacks, nil, SkillLifeLeech, npcID},
 		{"life leech under 70 %", 40, "SWORD", true, false, attacks, func(b *Brain) {
 			b.world.Self.HP = 65
 			hitByTwo(b) // the sustain step goes before Aura of Hate
-		}, skillLifeLeech, npcID},
+		}, SkillLifeLeech, npcID},
 		{"life leech before drain health under 60 %", 40, "SWORD", true, false, attacks, func(b *Brain) {
 			b.world.Self.HP = 55
 			hitByTwo(b)
-		}, skillLifeLeech, npcID},
+		}, SkillLifeLeech, npcID},
 		{"drain health under 60 % with life leech on reuse", 40, "SWORD", true, false, attacks, func(b *Brain) {
 			b.world.Self.HP = 55
 			hitByTwo(b)
-			hold(b, now, skillLifeLeech)
-		}, skillDrainHealth, npcID},
-		{"judgment from 55 with a sword", 55, "SWORD", true, false, attacks, func(b *Brain) { hold(b, now, skillLifeLeech) }, skillJudgment, npcID},
-		{"no judgment at 54", 54, "SWORD", true, false, attacks, func(b *Brain) { hold(b, now, skillLifeLeech) }, skillSting, npcID},
-		{"lightning strike from 58", 58, "SWORD", true, false, attacks, func(b *Brain) { hold(b, now, skillLifeLeech, skillJudgment) }, skillLightningStrike, npcID},
-		{"no lightning strike at 57", 57, "SWORD", true, false, attacks, func(b *Brain) { hold(b, now, skillLifeLeech, skillJudgment) }, skillSting, npcID},
-		{"sting with a sword", 40, "SWORD", true, false, attacks, func(b *Brain) { hold(b, now, skillLifeLeech) }, skillSting, npcID},
-		{"no sting with a blunt", 40, "BLUNT", true, false, attacks, func(b *Brain) { hold(b, now, skillLifeLeech) }, skillFreezingStrike, npcID},
+			hold(b, now, SkillLifeLeech)
+		}, SkillDrainHealth, npcID},
+		{"judgment from 55 with a sword", 55, "SWORD", true, false, attacks, func(b *Brain) { hold(b, now, SkillLifeLeech) }, skillJudgment, npcID},
+		{"no judgment at 54", 54, "SWORD", true, false, attacks, func(b *Brain) { hold(b, now, SkillLifeLeech) }, skillSting, npcID},
+		{"lightning strike from 58", 58, "SWORD", true, false, attacks, func(b *Brain) { hold(b, now, SkillLifeLeech, skillJudgment) }, skillLightningStrike, npcID},
+		{"no lightning strike at 57", 57, "SWORD", true, false, attacks, func(b *Brain) { hold(b, now, SkillLifeLeech, skillJudgment) }, skillSting, npcID},
+		{"sting with a sword", 40, "SWORD", true, false, attacks, func(b *Brain) { hold(b, now, SkillLifeLeech) }, skillSting, npcID},
+		{"no sting with a blunt", 40, "BLUNT", true, false, attacks, func(b *Brain) { hold(b, now, SkillLifeLeech) }, skillFreezingStrike, npcID},
 	})
 
 	for _, tt := range []struct {
@@ -251,12 +251,12 @@ func TestRowSK(t *testing.T) {
 		cooling []int32
 		skill   int32 // 0: a potion
 	}{
-		{"critical life leech first", nil, skillLifeLeech},
-		{"critical drain health with life leech on reuse", []int32{skillLifeLeech}, skillDrainHealth},
-		{"critical potion with both on reuse", []int32{skillLifeLeech, skillDrainHealth}, 0},
+		{"critical life leech first", nil, SkillLifeLeech},
+		{"critical drain health with life leech on reuse", []int32{SkillLifeLeech}, SkillDrainHealth},
+		{"critical potion with both on reuse", []int32{SkillLifeLeech, SkillDrainHealth}, 0},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
-			b := rowBrain(t, classShillienKnight, 40, "SWORD", skillLifeLeech, skillDrainHealth, skillPowerStrike)
+			b := rowBrain(t, classShillienKnight, 40, "SWORD", SkillLifeLeech, SkillDrainHealth, skillPowerStrike)
 			b.world.Apply(ItemList{Items: []Item{potionsOf(20), {ObjectID: rowWeapon, TemplateID: rowWeaponID, Count: 1, Equipped: true, BodySlot: partRHand}}}, t0)
 			b.opened = npcID
 			b.world.Self.HP = 20
@@ -267,7 +267,7 @@ func TestRowSK(t *testing.T) {
 				t.Fatalf("decide = %q kind %d skill %d, want critical", rule, a.kind, a.skill)
 			}
 			if tt.skill == 0 {
-				if a.kind != actUseItem {
+				if a.kind != ActUseItem {
 					t.Fatalf("decide = kind %d skill %d, want a potion", a.kind, a.skill)
 				}
 				return

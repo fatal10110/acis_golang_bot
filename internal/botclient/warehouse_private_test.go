@@ -60,12 +60,12 @@ func privateOpenSteps(start time.Duration, deposit bool) []trainerStep {
 		cmd = "DepositP"
 	}
 	return []trainerStep{
-		{name: "select the keeper", at: start, wantRule: "warehouse", wantKind: actSelect},
-		{name: "talk", at: start + time.Second, events: []Event{MyTargetSelected{ObjectID: keeperObj}}, wantRule: "warehouse", wantKind: actTalk},
+		{name: "select the keeper", at: start, wantRule: "warehouse", wantKind: ActSelect},
+		{name: "talk", at: start + time.Second, events: []Event{MyTargetSelected{ObjectID: keeperObj}}, wantRule: "warehouse", wantKind: ActTalk},
 		{name: "wait for the page", at: start + 2*time.Second, wantRule: "warehouse"},
 		{
 			name: "open", at: start + 3*time.Second, events: []Event{keeperPage(keeperObj, "DepositP", "WithdrawP", "DepositC", "WithdrawC")},
-			wantRule: "warehouse", wantKind: actBypass, wantPayload: botwire.EncodeRequestBypassToServer("npc_" + itoa(keeperObj) + "_" + cmd),
+			wantRule: "warehouse", wantKind: ActBypass, wantPayload: botwire.EncodeRequestBypassToServer("npc_" + itoa(keeperObj) + "_" + cmd),
 		},
 		{name: "wait for the " + cmd + " list", at: start + 4*time.Second, wantRule: "warehouse"},
 	}
@@ -92,7 +92,7 @@ func testPrivateStart(t *testing.T) {
 	t.Run("no Want, no crafter, no clan", func(t *testing.T) {
 		b := newPrivateBrain(t)
 		b.world.Clan = Clan{}
-		runTrainerSteps(t, b, []trainerStep{{name: "start", setup: queue(privateLook), wantRule: "warehouse", wantKind: actSelect}})
+		runTrainerSteps(t, b, []trainerStep{{name: "start", setup: queue(privateLook), wantRule: "warehouse", wantKind: ActSelect}})
 		if !b.wh.running || !b.wh.req.Private || b.wh.queue.pending() {
 			t.Fatalf("errand running %v req %+v slot %+v, want the private look running and the slot clear", b.wh.running, b.wh.req, b.wh.queue)
 		}
@@ -100,7 +100,7 @@ func testPrivateStart(t *testing.T) {
 	t.Run("ahead of a due clan Want", func(t *testing.T) {
 		wants := &whWants{reqs: []WarehouseRequest{{Deposit: []WarehouseRow{{TemplateID: animalSkin}}}}}
 		b := newWarehouseBrain(t, wants, adenaStack(1000), whCarriedSkins)
-		runTrainerSteps(t, b, []trainerStep{{name: "start", setup: queue(privateLook), wantRule: "warehouse", wantKind: actSelect}})
+		runTrainerSteps(t, b, []trainerStep{{name: "start", setup: queue(privateLook), wantRule: "warehouse", wantKind: ActSelect}})
 		if !b.wh.req.Private || !b.wh.req.Look || len(wants.seen) != 0 {
 			t.Fatalf("req %+v, Want asked %d times, want the private look first", b.wh.req, len(wants.seen))
 		}
@@ -118,7 +118,7 @@ func testPrivateStart(t *testing.T) {
 		if !b.startWarehouse(t0) {
 			t.Fatal("startWarehouse: no request runs")
 		}
-		if a, ok := b.stepWarehouse(t0); !ok || a.kind != actSelect || a.object != keeperObj {
+		if a, ok := b.stepWarehouse(t0); !ok || a.kind != ActSelect || a.object != keeperObj {
 			t.Fatalf("stepWarehouse = %+v %v, want the keeper selected", a, ok)
 		}
 	})
@@ -135,7 +135,7 @@ func testPrivateLinks(t *testing.T) {
 			trainerStep{name: "clan list ignored", at: 5 * time.Second, events: []Event{WarehouseDepositList{Type: clanWarehouseType, Items: deposit}}, wantRule: "warehouse"},
 			trainerStep{
 				name: "private list", at: 6 * time.Second, events: []Event{WarehouseDepositList{Type: privateWarehouseType, Items: deposit}},
-				wantRule: "warehouse", wantKind: actWarehouseDeposit, wantPayload: depositReq(warehouseRow{Object: 102, Item: animalSkin, Count: 10}),
+				wantRule: "warehouse", wantKind: ActWarehouseDeposit, wantPayload: depositReq(warehouseRow{Object: 102, Item: animalSkin, Count: 10}),
 			},
 			trainerStep{name: "deposited", at: 7 * time.Second, events: []Event{InventoryUpdate{Changes: []ItemChange{{State: ItemRemoved, Item: whCarriedSkins}}}}},
 		)
@@ -150,23 +150,23 @@ func testPrivateLinks(t *testing.T) {
 	t.Run("WithdrawP prefix", func(t *testing.T) {
 		b := newPrivateBrain(t)
 		runTrainerSteps(t, b, []trainerStep{
-			{name: "select", setup: queue(privateLook), wantRule: "warehouse", wantKind: actSelect},
-			{name: "talk", at: time.Second, events: []Event{MyTargetSelected{ObjectID: keeperObj}}, wantRule: "warehouse", wantKind: actTalk},
+			{name: "select", setup: queue(privateLook), wantRule: "warehouse", wantKind: ActSelect},
+			{name: "talk", at: time.Second, events: []Event{MyTargetSelected{ObjectID: keeperObj}}, wantRule: "warehouse", wantKind: ActTalk},
 			{
 				name: "open", at: 2 * time.Second, events: []Event{keeperPage(keeperObj, "WithdrawC", "WithdrawP 1")},
-				wantRule: "warehouse", wantKind: actBypass, wantPayload: botwire.EncodeRequestBypassToServer("npc_" + itoa(keeperObj) + "_WithdrawP 1"),
+				wantRule: "warehouse", wantKind: ActBypass, wantPayload: botwire.EncodeRequestBypassToServer("npc_" + itoa(keeperObj) + "_WithdrawP 1"),
 			},
 		})
 	})
 	t.Run("Chat 1 page", func(t *testing.T) {
 		b := newPrivateBrain(t)
 		runTrainerSteps(t, b, []trainerStep{
-			{name: "select", setup: queue(privateLook), wantRule: "warehouse", wantKind: actSelect},
-			{name: "talk", at: time.Second, events: []Event{MyTargetSelected{ObjectID: keeperObj}}, wantRule: "warehouse", wantKind: actTalk},
-			{name: "chat link", at: 2 * time.Second, events: []Event{keeperPage(keeperObj, "Chat 1", "Quest")}, wantRule: "warehouse", wantKind: actBypass, wantPayload: chatBypass(keeperObj, "1")},
+			{name: "select", setup: queue(privateLook), wantRule: "warehouse", wantKind: ActSelect},
+			{name: "talk", at: time.Second, events: []Event{MyTargetSelected{ObjectID: keeperObj}}, wantRule: "warehouse", wantKind: ActTalk},
+			{name: "chat link", at: 2 * time.Second, events: []Event{keeperPage(keeperObj, "Chat 1", "Quest")}, wantRule: "warehouse", wantKind: ActBypass, wantPayload: chatBypass(keeperObj, "1")},
 			{
 				name: "open", at: 3 * time.Second, events: []Event{keeperPage(keeperObj, "DepositP", "WithdrawP", "Chat 0")},
-				wantRule: "warehouse", wantKind: actBypass, wantPayload: botwire.EncodeRequestBypassToServer("npc_" + itoa(keeperObj) + "_WithdrawP"),
+				wantRule: "warehouse", wantKind: ActBypass, wantPayload: botwire.EncodeRequestBypassToServer("npc_" + itoa(keeperObj) + "_WithdrawP"),
 			},
 		})
 	})
@@ -187,7 +187,7 @@ func testPrivateLinks(t *testing.T) {
 			if tt.deposit {
 				steps[0].setup = queue(privateSkins)
 				steps = append(steps, trainerStep{
-					name: "request", at: 5 * time.Second, wantRule: "warehouse", wantKind: actWarehouseDeposit,
+					name: "request", at: 5 * time.Second, wantRule: "warehouse", wantKind: ActWarehouseDeposit,
 					events: []Event{WarehouseDepositList{Type: privateWarehouseType, Items: []WarehouseItem{{ObjectID: 102, TemplateID: animalSkin, Count: 10}}}},
 				})
 			}
@@ -233,9 +233,9 @@ func testPrivateRefusedChat(t *testing.T) {
 			}
 			first := keeperPage(keeperObj, "Chat 1")
 			runTrainerSteps(t, b, []trainerStep{
-				{name: "select", setup: again, wantRule: "warehouse", wantKind: actSelect},
-				{name: "talk", at: time.Second, events: []Event{MyTargetSelected{ObjectID: keeperObj}}, wantRule: "warehouse", wantKind: actTalk},
-				{name: "chat link", at: 2 * time.Second, events: []Event{first}, wantRule: "warehouse", wantKind: actBypass, wantPayload: chatBypass(keeperObj, "1")},
+				{name: "select", setup: again, wantRule: "warehouse", wantKind: ActSelect},
+				{name: "talk", at: time.Second, events: []Event{MyTargetSelected{ObjectID: keeperObj}}, wantRule: "warehouse", wantKind: ActTalk},
+				{name: "chat link", at: 2 * time.Second, events: []Event{first}, wantRule: "warehouse", wantKind: ActBypass, wantPayload: chatBypass(keeperObj, "1")},
 				{name: "142 refused", at: 3 * time.Second, events: []Event{SystemMessage{ID: msgAlreadyTrading}}},
 			})
 			st := b.wh.statusOf(WarehouseRequest{Private: private})
@@ -250,8 +250,8 @@ func testPrivateRefusedChat(t *testing.T) {
 			}
 			runTrainerSteps(t, b, []trainerStep{
 				{name: "no request before retryAt", at: 3*time.Second + warehouseOpenGap - time.Millisecond, setup: again},
-				{name: "talk again", at: 3*time.Second + warehouseOpenGap, wantRule: "warehouse", wantKind: actTalk},
-				{name: "Chat 1 again", at: 4*time.Second + warehouseOpenGap, events: []Event{first}, wantRule: "warehouse", wantKind: actBypass, wantPayload: chatBypass(keeperObj, "1")},
+				{name: "talk again", at: 3*time.Second + warehouseOpenGap, wantRule: "warehouse", wantKind: ActTalk},
+				{name: "Chat 1 again", at: 4*time.Second + warehouseOpenGap, events: []Event{first}, wantRule: "warehouse", wantKind: ActBypass, wantPayload: chatBypass(keeperObj, "1")},
 			})
 		})
 	}
@@ -275,7 +275,7 @@ func testPrivateCancel(t *testing.T) {
 			steps: func(b *Brain) []trainerStep {
 				b.world.Apply(DeleteObject{ObjectID: keeperObj}, t0)
 				b.cfg.Travel.spawns[keeperNPC] = []Point{{X: 5000}}
-				return []trainerStep{{name: "walk", setup: queue(privateLook), wantRule: "warehouse", wantKind: actMove}}
+				return []trainerStep{{name: "walk", setup: queue(privateLook), wantRule: "warehouse", wantKind: ActMove}}
 			},
 		},
 		{
@@ -297,7 +297,7 @@ func testPrivateCancel(t *testing.T) {
 			steps: func(*Brain) []trainerStep {
 				return append(privateOpenSteps(0, false), trainerStep{
 					name: "withdraw", at: 5 * time.Second, events: []Event{WarehouseWithdrawList{Type: privateWarehouseType, Items: sword}},
-					wantRule: "warehouse", wantKind: actWarehouseWithdraw,
+					wantRule: "warehouse", wantKind: ActWarehouseWithdraw,
 				})
 			},
 		},
@@ -364,13 +364,13 @@ func testPrivateStatus(t *testing.T) {
 	start := 5*time.Second + warehouseOpenGap
 	depositSword := privateReq(WarehouseRequest{Deposit: []WarehouseRow{{TemplateID: swordTemplate, Object: whCarriedSword.ObjectID}}})
 	steps = []trainerStep{
-		{name: "select", at: start, setup: queue(depositSword), wantRule: "warehouse", wantKind: actTalk},
+		{name: "select", at: start, setup: queue(depositSword), wantRule: "warehouse", wantKind: ActTalk},
 		{
 			name: "open", at: start + time.Second, events: []Event{keeperPage(keeperObj, "DepositP", "WithdrawP")},
-			wantRule: "warehouse", wantKind: actBypass, wantPayload: botwire.EncodeRequestBypassToServer("npc_" + itoa(keeperObj) + "_DepositP"),
+			wantRule: "warehouse", wantKind: ActBypass, wantPayload: botwire.EncodeRequestBypassToServer("npc_" + itoa(keeperObj) + "_DepositP"),
 		},
 		{
-			name: "deposit", at: start + 2*time.Second, wantRule: "warehouse", wantKind: actWarehouseDeposit, wantPayload: depositReq(warehouseRow{Object: 106, Item: swordTemplate, Count: 1}),
+			name: "deposit", at: start + 2*time.Second, wantRule: "warehouse", wantKind: ActWarehouseDeposit, wantPayload: depositReq(warehouseRow{Object: 106, Item: swordTemplate, Count: 1}),
 			events: []Event{WarehouseDepositList{Type: privateWarehouseType, Items: []WarehouseItem{
 				{ObjectID: 102, TemplateID: animalSkin, Count: 10}, {ObjectID: 106, TemplateID: swordTemplate, Count: 1, Enchant: 5},
 			}}},
@@ -386,11 +386,11 @@ func testPrivateStatus(t *testing.T) {
 	start += 2 * warehouseOpenGap
 	withdraw := privateReq(WarehouseRequest{Withdraw: []WarehouseRow{{TemplateID: swordTemplate, Count: 1, Object: want[1].ObjectID}}})
 	runTrainerSteps(t, b, []trainerStep{
-		{name: "talk", at: start, setup: queue(withdraw), wantRule: "warehouse", wantKind: actTalk},
-		{name: "open", at: start + time.Second, events: []Event{keeperPage(keeperObj, "DepositP", "WithdrawP")}, wantRule: "warehouse", wantKind: actBypass},
+		{name: "talk", at: start, setup: queue(withdraw), wantRule: "warehouse", wantKind: ActTalk},
+		{name: "open", at: start + time.Second, events: []Event{keeperPage(keeperObj, "DepositP", "WithdrawP")}, wantRule: "warehouse", wantKind: ActBypass},
 		{
 			name: "withdraw", at: start + 2*time.Second, events: []Event{WarehouseWithdrawList{Type: privateWarehouseType, Items: want}},
-			wantRule: "warehouse", wantKind: actWarehouseWithdraw, wantPayload: withdrawReq(warehouseRow{Object: 106, Item: swordTemplate, Count: 1}),
+			wantRule: "warehouse", wantKind: ActWarehouseWithdraw, wantPayload: withdrawReq(warehouseRow{Object: 106, Item: swordTemplate, Count: 1}),
 		},
 		{name: "withdrawn", at: start + 3*time.Second, events: []Event{InventoryUpdate{Changes: []ItemChange{{State: ItemAdded, Item: whCarriedSword}}}}},
 	})
@@ -537,10 +537,10 @@ func testPrivateMarks(t *testing.T) {
 		b.wh.noPrivate = handed
 		first := keeperPage(rantObj, "Chat 1")
 		runTrainerSteps(t, b, []trainerStep{
-			{name: "select Rant", setup: queue(privateLook), wantRule: "warehouse", wantKind: actSelect},
-			{name: "talk", at: time.Second, events: []Event{MyTargetSelected{ObjectID: rantObj}}, wantRule: "warehouse", wantKind: actTalk},
-			{name: "chat link", at: 2 * time.Second, events: []Event{first}, wantRule: "warehouse", wantKind: actBypass, wantPayload: chatBypass(rantObj, "1")},
-			{name: "freight page: talk again", at: 3 * time.Second, events: []Event{keeperPage(rantObj, "DepositF", "WithdrawF", "Chat 0")}, wantRule: "warehouse", wantKind: actTalk},
+			{name: "select Rant", setup: queue(privateLook), wantRule: "warehouse", wantKind: ActSelect},
+			{name: "talk", at: time.Second, events: []Event{MyTargetSelected{ObjectID: rantObj}}, wantRule: "warehouse", wantKind: ActTalk},
+			{name: "chat link", at: 2 * time.Second, events: []Event{first}, wantRule: "warehouse", wantKind: ActBypass, wantPayload: chatBypass(rantObj, "1")},
+			{name: "freight page: talk again", at: 3 * time.Second, events: []Event{keeperPage(rantObj, "DepositF", "WithdrawF", "Chat 0")}, wantRule: "warehouse", wantKind: ActTalk},
 			{name: "first page again: marked", at: 4 * time.Second, events: []Event{first}},
 		})
 		if !handed[rantNPC] || b.wh.noClan != nil || b.wh.private.Withdraw.Outcome != WarehouseUnreachable {
@@ -549,7 +549,7 @@ func testPrivateMarks(t *testing.T) {
 		if !b.wh.retryAt.IsZero() || !b.wh.openedAt.IsZero() {
 			t.Fatalf("retryAt %v openedAt %v, want no retry time and no open", b.wh.retryAt, b.wh.openedAt)
 		}
-		runTrainerSteps(t, b, []trainerStep{{name: "the next request: Rolfe", at: 5 * time.Second, setup: queue(privateLook), wantRule: "warehouse", wantKind: actSelect}})
+		runTrainerSteps(t, b, []trainerStep{{name: "the next request: Rolfe", at: 5 * time.Second, setup: queue(privateLook), wantRule: "warehouse", wantKind: ActSelect}})
 		if b.wh.v.npcID != rolfeNPC {
 			t.Fatalf("keeper %d, want Rolfe", b.wh.v.npcID)
 		}
@@ -577,11 +577,11 @@ func testPrivateMarks(t *testing.T) {
 			b.world.Apply(ItemList{Items: []Item{adenaStack(1000), whCarriedSkins}}, t0)
 			last := trainerStep{name: "page: marked", at: 2 * time.Second, events: []Event{tt.page}}
 			if tt.open != "" {
-				last.wantRule, last.wantKind, last.wantPayload = "warehouse", actBypass, botwire.EncodeRequestBypassToServer(tt.open)
+				last.wantRule, last.wantKind, last.wantPayload = "warehouse", ActBypass, botwire.EncodeRequestBypassToServer(tt.open)
 			}
 			runTrainerSteps(t, b, []trainerStep{
-				{name: "select", setup: queue(tt.req), wantRule: "warehouse", wantKind: actSelect},
-				{name: "talk", at: time.Second, events: []Event{MyTargetSelected{ObjectID: hagosObj}}, wantRule: "warehouse", wantKind: actTalk},
+				{name: "select", setup: queue(tt.req), wantRule: "warehouse", wantKind: ActSelect},
+				{name: "talk", at: time.Second, events: []Event{MyTargetSelected{ObjectID: hagosObj}}, wantRule: "warehouse", wantKind: ActTalk},
 				last,
 			})
 			if marked := b.wh.noPrivate[hagosNPC]; marked != (tt.open == "") {

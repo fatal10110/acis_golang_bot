@@ -97,7 +97,7 @@ func (b *Bot) Inspect(wait time.Duration) (<-chan Inspection, error) {
 	case !b.inSession:
 		return nil, ErrOffline
 	}
-	m := mail{inspect: make(chan Inspection, 1), deadline: b.cfg.Clock.Now().Add(wait)}
+	m := Mail{inspect: make(chan Inspection, 1), deadline: b.cfg.Clock.Now().Add(wait)}
 	select {
 	case b.link.mail <- m:
 		return m.inspect, nil
@@ -106,10 +106,10 @@ func (b *Bot) Inspect(wait time.Duration) (<-chan Inspection, error) {
 	}
 }
 
-// inspectState are the inspects the brain has not answered yet. They
+// InspectState are the inspects the brain has not answered yet. They
 // share one RequestItemList: asked is set once it went out, wakeAt is when
 // the next try to send it is due, and deadline is the earliest of theirs.
-type inspectState struct {
+type InspectState struct {
 	replies          []chan<- Inspection
 	deadline, wakeAt time.Time
 	asked            bool
@@ -118,7 +118,7 @@ type inspectState struct {
 // due is when the loop must wake for the inspects: at wakeAt while the
 // request still has to go out (the frame bucket may hold it), else at the
 // deadline; ok is false while none waits.
-func (s *inspectState) due() (t time.Time, ok bool) {
+func (s *InspectState) due() (t time.Time, ok bool) {
 	if len(s.replies) == 0 {
 		return time.Time{}, false
 	}
@@ -132,7 +132,7 @@ func (s *inspectState) due() (t time.Time, ok bool) {
 // (it waited in the mailbox between sessions) is answered at once and
 // sends nothing; the others wait for the loop's next wake, which sends the
 // one RequestItemList they share.
-func (b *Brain) inspectAsked(m mail, now time.Time) {
+func (b *Brain) inspectAsked(m Mail, now time.Time) {
 	if !now.Before(m.deadline) {
 		m.inspect <- b.inspection(now, true)
 		return
@@ -164,15 +164,15 @@ func (b *Brain) inspectWake(now time.Time) error {
 		return nil
 	}
 	if b.inspectHeld() {
-		s.wakeAt = now.Add(time.Second / frameRate)
+		s.wakeAt = now.Add(time.Second / FrameRate)
 		return nil
 	}
-	sent, err := b.send(Action{kind: actItemList, payload: botwire.EncodeRequestItemList()}, now)
+	sent, err := b.send(Action{kind: ActItemList, payload: botwire.EncodeRequestItemList()}, now)
 	if err != nil {
 		return err
 	}
 	if s.asked = sent; !sent {
-		s.wakeAt = now.Add(time.Second / frameRate)
+		s.wakeAt = now.Add(time.Second / FrameRate)
 	}
 	return nil
 }
@@ -206,7 +206,7 @@ func (b *Brain) answerInspect(now time.Time, stale bool) {
 		}
 		r <- in
 	}
-	*s = inspectState{}
+	*s = InspectState{}
 }
 
 // inspection is the world model at now as an Inspection.

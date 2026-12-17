@@ -78,7 +78,7 @@ type beat struct {
 	at       time.Duration
 	ev       Event
 	noDecide bool
-	kind     actionKind
+	kind     ActionKind
 	skill    int32
 	rule     string
 	wake     time.Duration
@@ -100,10 +100,10 @@ func play(t *testing.T, b *Brain, beats []beat) {
 			continue
 		}
 		rule, a := b.decide(now)
-		if a.kind != bt.kind || bt.kind == actCast && a.skill != bt.skill || bt.rule != "" && rule != bt.rule {
+		if a.kind != bt.kind || bt.kind == ActCast && a.skill != bt.skill || bt.rule != "" && rule != bt.rule {
 			t.Fatalf("beat %d at %v: rule %q kind %v skill %d, want kind %v skill %d rule %q", i, bt.at, rule, a.kind, a.skill, bt.kind, bt.skill, bt.rule)
 		}
-		if a.kind != actHold {
+		if a.kind != ActHold {
 			if _, err := b.send(a, now); err != nil {
 				t.Fatal(err)
 			}
@@ -124,7 +124,7 @@ func flagTo(flag uint8) RelationChanged {
 // moveDest is where a move action goes.
 func moveDest(t *testing.T, a Action) Point {
 	t.Helper()
-	if a.kind != actMove || len(a.payload) < 13 {
+	if a.kind != ActMove || len(a.payload) < 13 {
 		t.Fatalf("action %v is no move", a.kind)
 	}
 	p := a.payload[1:]
@@ -137,7 +137,7 @@ func moveDest(t *testing.T, a Action) Point {
 // arena keep fighting; a late Esc re-selects once.
 func TestPvPNoKarmaFlagEnding(t *testing.T) {
 	ws, poison := Step{Skill: skillWindStrike}, Step{Skill: grdPoison}
-	frame := time.Second / frameRate
+	frame := time.Second / FrameRate
 	tests := []struct {
 		name  string
 		arena bool
@@ -151,89 +151,89 @@ func TestPvPNoKarmaFlagEnding(t *testing.T) {
 			name: "a blink Esc-cancels Wind Strike in its window, then a move, then the DOT; flag 1 resumes",
 			flag: 1, steps: []Step{ws, poison},
 			beats: []beat{
-				{at: 0, kind: actCast, skill: skillWindStrike},
+				{at: 0, kind: ActCast, skill: skillWindStrike},
 				{at: 100 * time.Millisecond, ev: selfCast(skillWindStrike, 4*time.Second), noDecide: true},
-				{at: time.Second, ev: flagTo(2), kind: actTargetCancel, rule: "guard", wake: time.Second + frame},
-				{at: time.Second + 50*time.Millisecond, kind: actHold, rule: "guard"},
-				{at: time.Second + 100*time.Millisecond, ev: MagicSkillCanceled{CasterID: selfID}, kind: actMove, rule: "guard", wake: time.Second + 100*time.Millisecond + frame},
-				{at: time.Second + 300*time.Millisecond, kind: actCast, skill: grdPoison},
+				{at: time.Second, ev: flagTo(2), kind: ActTargetCancel, rule: "guard", wake: time.Second + frame},
+				{at: time.Second + 50*time.Millisecond, kind: ActHold, rule: "guard"},
+				{at: time.Second + 100*time.Millisecond, ev: MagicSkillCanceled{CasterID: selfID}, kind: ActMove, rule: "guard", wake: time.Second + 100*time.Millisecond + frame},
+				{at: time.Second + 300*time.Millisecond, kind: ActCast, skill: grdPoison},
 				{at: time.Second + 400*time.Millisecond, ev: selfCast(grdPoison, time.Second), noDecide: true},
-				{at: 3 * time.Second, kind: actHold},
-				{at: 5 * time.Second, ev: flagTo(1), kind: actCast, skill: skillWindStrike},
+				{at: 3 * time.Second, kind: ActHold},
+				{at: 5 * time.Second, ev: flagTo(1), kind: ActCast, skill: skillWindStrike},
 			},
 		},
 		{
 			name: "the flag gone drops the swing with a move and attacks no more",
 			flag: 1,
 			beats: []beat{
-				{at: 0, kind: actAttack},
-				{at: time.Second, ev: flagTo(2), kind: actMove, rule: "guard"},
-				{at: 2 * time.Second, kind: actHold},
+				{at: 0, kind: ActAttack},
+				{at: time.Second, ev: flagTo(2), kind: ActMove, rule: "guard"},
+				{at: 2 * time.Second, kind: ActHold},
 				{at: 3 * time.Second, ev: flagTo(0), noDecide: true},
 			},
 		},
 		{
 			name: "a karma opponent's blink: the fight goes on",
 			flag: 2, karma: 100, steps: []Step{ws, poison},
-			beats: []beat{{at: 0, kind: actCast, skill: skillWindStrike}},
+			beats: []beat{{at: 0, kind: ActCast, skill: skillWindStrike}},
 		},
 		{
 			name: "a blink in an arena: the fight goes on",
 			flag: 2, arena: true, steps: []Step{ws, poison},
-			beats: []beat{{at: 0, kind: actCast, skill: skillWindStrike}},
+			beats: []beat{{at: 0, kind: ActCast, skill: skillWindStrike}},
 		},
 		{
 			name: "first seen blinking in its CharInfo: no damage step, the DOT",
 			flag: 2, steps: []Step{ws, poison},
-			beats: []beat{{at: 0, kind: actCast, skill: grdPoison}},
+			beats: []beat{{at: 0, kind: ActCast, skill: grdPoison}},
 		},
 		{
 			name: "no nextActionAttack step after the blink, Shield Stun and Bleed included",
 			flag: 2, steps: []Step{{Skill: grdSmash}, {Skill: grdStun}, {Skill: grdBleed}},
-			beats: []beat{{at: 0, kind: actHold}},
+			beats: []beat{{at: 0, kind: ActHold}},
 		},
 		{
 			name: "a nextActionAttack step in the window: cancel, then on MagicSkillCanceled a move",
 			flag: 1, steps: []Step{{Skill: grdStun}},
 			beats: []beat{
-				{at: 0, kind: actCast, skill: grdStun},
+				{at: 0, kind: ActCast, skill: grdStun},
 				{at: 100 * time.Millisecond, ev: selfCast(grdStun, 1500*time.Millisecond), noDecide: true},
-				{at: 500 * time.Millisecond, ev: flagTo(2), kind: actTargetCancel},
-				{at: 600 * time.Millisecond, ev: MagicSkillCanceled{CasterID: selfID}, kind: actMove},
+				{at: 500 * time.Millisecond, ev: flagTo(2), kind: ActTargetCancel},
+				{at: 600 * time.Millisecond, ev: MagicSkillCanceled{CasterID: selfID}, kind: ActMove},
 			},
 		},
 		{
 			name: "a nextActionAttack step past the window: no cancel, a move once its hit time passed",
 			flag: 1, steps: []Step{{Skill: grdStun}},
 			beats: []beat{
-				{at: 0, kind: actCast, skill: grdStun},
+				{at: 0, kind: ActCast, skill: grdStun},
 				{at: 100 * time.Millisecond, ev: selfCast(grdStun, 1500*time.Millisecond), noDecide: true},
-				{at: 1500 * time.Millisecond, ev: flagTo(2), kind: actHold, rule: "guard"},
-				{at: 1600 * time.Millisecond, kind: actMove, rule: "guard"},
+				{at: 1500 * time.Millisecond, ev: flagTo(2), kind: ActHold, rule: "guard"},
+				{at: 1600 * time.Millisecond, kind: ActMove, rule: "guard"},
 			},
 		},
 		{
 			name: "a pure DOT in flight: cast, no cancel and no move",
 			flag: 1, steps: []Step{poison},
 			beats: []beat{
-				{at: 0, kind: actCast, skill: grdPoison},
+				{at: 0, kind: ActCast, skill: grdPoison},
 				{at: 100 * time.Millisecond, ev: selfCast(grdPoison, time.Second), noDecide: true},
-				{at: 500 * time.Millisecond, ev: flagTo(2), kind: actHold, rule: "attacked"},
-				{at: 1200 * time.Millisecond, kind: actHold, rule: "attacked"},
+				{at: 500 * time.Millisecond, ev: flagTo(2), kind: ActHold, rule: "attacked"},
+				{at: 1200 * time.Millisecond, kind: ActHold, rule: "attacked"},
 			},
 		},
 		{
 			name: "a late Esc: the move, one selecting Action before the next DOT, never a second",
 			flag: 1, steps: []Step{ws, poison},
 			beats: []beat{
-				{at: 0, kind: actCast, skill: skillWindStrike},
+				{at: 0, kind: ActCast, skill: skillWindStrike},
 				{at: 100 * time.Millisecond, ev: selfCast(skillWindStrike, 4*time.Second), noDecide: true},
-				{at: 3700 * time.Millisecond, ev: flagTo(2), kind: actTargetCancel},
+				{at: 3700 * time.Millisecond, ev: flagTo(2), kind: ActTargetCancel},
 				{at: 3750 * time.Millisecond, ev: TargetUnselected{ObjectID: selfID}, noDecide: true},
-				{at: 4100 * time.Millisecond, kind: actMove, rule: "guard"},
-				{at: 4300 * time.Millisecond, kind: actSelect},
-				{at: 4500 * time.Millisecond, kind: actHold},
-				{at: 4600 * time.Millisecond, ev: MyTargetSelected{ObjectID: pcID}, kind: actCast, skill: grdPoison},
+				{at: 4100 * time.Millisecond, kind: ActMove, rule: "guard"},
+				{at: 4300 * time.Millisecond, kind: ActSelect},
+				{at: 4500 * time.Millisecond, kind: ActHold},
+				{at: 4600 * time.Millisecond, ev: MyTargetSelected{ObjectID: pcID}, kind: ActCast, skill: grdPoison},
 			},
 		},
 	}
@@ -255,7 +255,7 @@ func TestPvPFlagGoneNoAttack(t *testing.T) {
 	}
 	_, a := b.decide(at(time.Second))
 	switch a.kind {
-	case actCast, actAttack, actSelect:
+	case ActCast, ActAttack, ActSelect:
 		t.Fatalf("decision %v on an opponent whose flag ended", a.kind)
 	}
 }
@@ -326,8 +326,8 @@ func TestPvPArenaAttackable(t *testing.T) {
 				b.handleOne(t, RelationChanged{ObjectID: pcID}, t0)
 			},
 			beats: []beat{
-				{at: 0, kind: actAttack},
-				{at: time.Second, ev: foeAt(Point{Y: 2100}, 0, 0, 0), kind: actMove, rule: "guard"},
+				{at: 0, kind: ActAttack},
+				{at: time.Second, ev: foeAt(Point{Y: 2100}, 0, 0, 0), kind: ActMove, rule: "guard"},
 			},
 		},
 		{
@@ -338,13 +338,13 @@ func TestPvPArenaAttackable(t *testing.T) {
 				c.RunSpeed = 120
 				b.handleOne(t, c, t0)
 			},
-			beats: []beat{{at: 0, kind: actCast, skill: grdPoison}},
+			beats: []beat{{at: 0, kind: ActCast, skill: grdPoison}},
 		},
 		{
 			name:  "shot-less at 490, speed 124: no Wind Strike (558), the 2000 ms step",
 			steps: []Step{ws, nuke},
 			setup: func(t *testing.T, b *Brain) { b.handleOne(t, foeAt(edge(490), 0, 0, 0), t0) },
-			beats: []beat{{at: 0, kind: actCast, skill: grdNuke2s}},
+			beats: []beat{{at: 0, kind: ActCast, skill: grdNuke2s}},
 		},
 		{
 			name:  "blessed spiritshot at 490: Wind Strike (409)",
@@ -353,7 +353,7 @@ func TestPvPArenaAttackable(t *testing.T) {
 				carryBlessed(b)
 				b.handleOne(t, foeAt(edge(490), 0, 0, 0), t0)
 			},
-			beats: []beat{{at: 0, kind: actCast, skill: skillWindStrike}},
+			beats: []beat{{at: 0, kind: ActCast, skill: skillWindStrike}},
 		},
 		{
 			name:  "blessed spiritshot at 380: no Wind Strike",
@@ -362,7 +362,7 @@ func TestPvPArenaAttackable(t *testing.T) {
 				carryBlessed(b)
 				b.handleOne(t, foeAt(edge(380), 0, 0, 0), t0)
 			},
-			beats: []beat{{at: 0, kind: actCast, skill: grdNuke2s}},
+			beats: []beat{{at: 0, kind: ActCast, skill: grdNuke2s}},
 		},
 		{
 			name:  "its MagicSkillUse carries 4000 ms with the opponent at 450: cancel at once",
@@ -372,8 +372,8 @@ func TestPvPArenaAttackable(t *testing.T) {
 				b.handleOne(t, foeAt(edge(450), 0, 0, 0), t0)
 			},
 			beats: []beat{
-				{at: 0, kind: actCast, skill: skillWindStrike},
-				{at: 100 * time.Millisecond, ev: selfCast(skillWindStrike, 4*time.Second), kind: actTargetCancel, rule: "guard", wake: 300 * time.Millisecond},
+				{at: 0, kind: ActCast, skill: skillWindStrike},
+				{at: 100 * time.Millisecond, ev: selfCast(skillWindStrike, 4*time.Second), kind: ActTargetCancel, rule: "guard", wake: 300 * time.Millisecond},
 			},
 		},
 		{
@@ -389,10 +389,10 @@ func TestPvPArenaAttackable(t *testing.T) {
 				b.handleOne(t, foeAt(edge(490), 0, 0, rootAbnormal), at(10*time.Second))
 			},
 			beats: []beat{
-				{at: 11 * time.Second, kind: actCast, skill: skillWindStrike},
+				{at: 11 * time.Second, kind: ActCast, skill: skillWindStrike},
 				{at: 11 * time.Second, ev: selfCast(skillWindStrike, 4*time.Second), noDecide: true},
-				{at: 12 * time.Second, ev: StopMove{ObjectID: pcID, Pos: edge(300)}, kind: actHold, rule: "attacked"},
-				{at: 12500 * time.Millisecond, ev: foeAt(edge(300), 0, 0, 0), kind: actTargetCancel, rule: "guard"},
+				{at: 12 * time.Second, ev: StopMove{ObjectID: pcID, Pos: edge(300)}, kind: ActHold, rule: "attacked"},
+				{at: 12500 * time.Millisecond, ev: foeAt(edge(300), 0, 0, 0), kind: ActTargetCancel, rule: "guard"},
 			},
 		},
 		{
@@ -408,32 +408,32 @@ func TestPvPArenaAttackable(t *testing.T) {
 				b.handleOne(t, foeAt(edge(490), 0, 0, rootAbnormal), at(10*time.Second))
 			},
 			beats: []beat{
-				{at: 11 * time.Second, kind: actCast, skill: skillWindStrike},
+				{at: 11 * time.Second, kind: ActCast, skill: skillWindStrike},
 				{at: 11 * time.Second, ev: selfCast(skillWindStrike, 4*time.Second), noDecide: true},
 				{at: 12 * time.Second, ev: StopMove{ObjectID: pcID, Pos: edge(300)}, noDecide: true},
-				{at: 14600 * time.Millisecond, ev: foeAt(edge(300), 0, 0, 0), kind: actHold, rule: "attacked"},
+				{at: 14600 * time.Millisecond, ev: foeAt(edge(300), 0, 0, 0), kind: ActHold, rule: "attacked"},
 			},
 		},
 		{
 			name:  "the opponent nears the edge in the window: cancel, a move at least 150 inside; back by the margin: attacks",
 			steps: []Step{ws},
 			setup: func(t *testing.T, b *Brain) {
-				b.world.Self.move = stopAt(Point{X: 1840})
+				b.world.Self.move = StopAt(Point{X: 1840})
 				b.handleOne(t, foeAt(Point{X: 1000}, 0, 0, 0), t0)
 			},
 			beats: []beat{
-				{at: 0, kind: actCast, skill: skillWindStrike},
+				{at: 0, kind: ActCast, skill: skillWindStrike},
 				{at: 100 * time.Millisecond, ev: selfCast(skillWindStrike, 4*time.Second), noDecide: true},
-				{at: time.Second, ev: StopMove{ObjectID: pcID, Pos: Point{X: 1000, Y: 1700}}, kind: actTargetCancel, rule: "guard", wake: 1200 * time.Millisecond},
-				{at: 1100 * time.Millisecond, ev: MagicSkillCanceled{CasterID: selfID}, kind: actMove, rule: "guard"},
-				{at: 5 * time.Second, ev: StopMove{ObjectID: pcID, Pos: Point{X: 1000}}, kind: actCast, skill: skillWindStrike},
+				{at: time.Second, ev: StopMove{ObjectID: pcID, Pos: Point{X: 1000, Y: 1700}}, kind: ActTargetCancel, rule: "guard", wake: 1200 * time.Millisecond},
+				{at: 1100 * time.Millisecond, ev: MagicSkillCanceled{CasterID: selfID}, kind: ActMove, rule: "guard"},
+				{at: 5 * time.Second, ev: StopMove{ObjectID: pcID, Pos: Point{X: 1000}}, kind: ActCast, skill: skillWindStrike},
 			},
 		},
 		{
 			name: "a karma opponent at the edge: the fight goes on", karma: 50,
 			steps: []Step{ws},
 			setup: func(t *testing.T, b *Brain) { b.handleOne(t, foeAt(edge(50), 0, 50, 0), t0) },
-			beats: []beat{{at: 0, kind: actCast, skill: skillWindStrike}},
+			beats: []beat{{at: 0, kind: ActCast, skill: skillWindStrike}},
 		},
 	}
 	for _, tc := range tests {
@@ -453,7 +453,7 @@ func TestPvPArenaAttackable(t *testing.T) {
 func TestPvPArenaEdgeMove(t *testing.T) {
 	for seed := range 8 {
 		b := guardBrain(t, true, 0, 0)
-		b.world.Self.move = stopAt(Point{X: 1840})
+		b.world.Self.move = StopAt(Point{X: 1840})
 		b.handleOne(t, foeAt(Point{X: 1600, Y: 1950}, 0, 0, 0), t0)
 		b.pvp.guard.intent, b.engaged = pcID, pcID
 		b.rng = rand.New(rand.NewPCG(uint64(seed), 1))

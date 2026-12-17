@@ -60,7 +60,7 @@ func TestMarketOrderCounter(t *testing.T) {
 		want   string
 	}{
 		{"made", orderCrafted(chainLow, madeA, carriedX), botmetrics.OrderMade},
-		{"failed", []Event{SystemMessage{ID: msgS1FailedToCreateS2ForS3Adena}, info}, botmetrics.OrderFailed},
+		{"failed", []Event{SystemMessage{ID: MsgS1FailedToCreateS2ForS3Adena}, info}, botmetrics.OrderFailed},
 		{"missing", []Event{SystemMessage{ID: msgMissingS2S1ToCreate}, info}, botmetrics.OrderMissing},
 		{"no adena", []Event{SystemMessage{ID: msgNotEnoughAdena}, info}, botmetrics.OrderNoAdena},
 		{"no MP", []Event{SystemMessage{ID: msgNotEnoughMP}, info}, botmetrics.OrderNoMP},
@@ -71,7 +71,7 @@ func TestMarketOrderCounter(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			b := newChainBrain(t, allChainFee, carriedX, carriedY, carriedZ)
 			reg := metered(b)
-			runTrainerSteps(t, b, workshopSteps(300, trainerStep{wantRule: "market", wantKind: actOrder, wantPayload: orderOf(chainLow)}))
+			runTrainerSteps(t, b, workshopSteps(300, trainerStep{wantRule: "market", wantKind: ActOrder, wantPayload: orderOf(chainLow)}))
 			if err := b.handle(tc.events, at(3200*time.Millisecond)); err != nil {
 				t.Fatal(err)
 			}

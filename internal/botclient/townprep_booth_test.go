@@ -48,7 +48,7 @@ func walkBooth(t *testing.T, b *Brain, from Point) *Brain {
 	n := boothNav(t)
 	b.walk = newWalker(n)
 	b.world.SetGround(n.Engine)
-	b.world.Self.move = stopAt(from)
+	b.world.Self.move = StopAt(from)
 	return b
 }
 
@@ -85,7 +85,7 @@ func TestWalkerBoothTargets(t *testing.T) {
 				t.Fatal("no talk point")
 			}
 			if horizontal2(p, boothNPC) > talkReach*talkReach {
-				t.Errorf("talk point %+v, %.0f from the NPC, want within %d", p, dist2D(p, boothNPC), talkReach)
+				t.Errorf("talk point %+v, %.0f from the NPC, want within %d", p, Dist2D(p, boothNPC), talkReach)
 			}
 			if tt.talkAt != (Point{}) && (p.X != tt.talkAt.X || p.Y != tt.talkAt.Y) {
 				t.Errorf("talk point %+v, want the bot's own place %+v", p, tt.talkAt)
@@ -111,26 +111,26 @@ func TestTownPrepBoothShop(t *testing.T) {
 	rounds := b.shop.rounds
 	page := NpcHtmlMessage{ObjectID: merchantObj, HTML: merchantPage(merchantObj, 14)}
 	runTrainerSteps(t, b, []trainerStep{
-		{name: "arrived: walk toward the grocer's spawn", at: time.Second, wantRule: "shop", wantKind: actMove},
+		{name: "arrived: walk toward the grocer's spawn", at: time.Second, wantRule: "shop", wantKind: ActMove},
 		{
 			name: "grocer in sight from afar: walk to a talk point by the booth", at: 40 * time.Second,
-			setup:    func(b *Brain) { b.world.Self.move = stopAt(Point{X: 3800, Y: boothNPC.Y}) },
+			setup:    func(b *Brain) { b.world.Self.move = StopAt(Point{X: 3800, Y: boothNPC.Y}) },
 			events:   []Event{NPCInfo{ObjectID: merchantObj, NPCID: 30004, Pos: boothNPC}},
-			wantRule: "shop", wantKind: actMove, wantTo: boothNPC, wantWithin: talkReach,
+			wantRule: "shop", wantKind: ActMove, wantTo: boothNPC, wantWithin: talkReach,
 		},
 		{
 			name: "at the talk point: select", at: 80 * time.Second,
-			setup:    func(b *Brain) { b.world.Self.move = stopAt(b.shop.v.stand) },
-			wantRule: "shop", wantKind: actSelect,
+			setup:    func(b *Brain) { b.world.Self.move = StopAt(b.shop.v.stand) },
+			wantRule: "shop", wantKind: ActSelect,
 		},
-		{name: "talk", at: 81 * time.Second, events: []Event{MyTargetSelected{ObjectID: merchantObj}}, wantRule: "shop", wantKind: actTalk},
+		{name: "talk", at: 81 * time.Second, events: []Event{MyTargetSelected{ObjectID: merchantObj}}, wantRule: "shop", wantKind: ActTalk},
 		{name: "wait for the page", at: 82 * time.Second, wantRule: "shop"},
-		{name: "buy link", at: 83 * time.Second, events: []Event{page}, wantRule: "shop", wantKind: actBypass, wantPayload: botwire.EncodeRequestBypassToServer(buyCommand(merchantObj, 14))},
+		{name: "buy link", at: 83 * time.Second, events: []Event{page}, wantRule: "shop", wantKind: ActBypass, wantPayload: botwire.EncodeRequestBypassToServer(buyCommand(merchantObj, 14))},
 		{name: "wait for the window", at: 84 * time.Second, wantRule: "shop"},
 		{
 			name: "buy", at: 85 * time.Second,
 			events:   []Event{BuyList{Money: 10000, ListID: 14, Items: []ShopItem{potionOffer, {TemplateID: 1835, Price: 8}}}},
-			wantRule: "shop", wantKind: actBuyItem,
+			wantRule: "shop", wantKind: ActBuyItem,
 		},
 	})
 	if !b.preparing() || b.shop.rounds != rounds {
@@ -150,7 +150,7 @@ func TestTownPrepBoothWalkFails(t *testing.T) {
 		{
 			name: "grocer in sight from afar: walk to a talk point", at: time.Second,
 			events:   []Event{NPCInfo{ObjectID: merchantObj, NPCID: 30004, Pos: boothNPC}},
-			wantRule: "shop", wantKind: actMove, wantTo: boothNPC, wantWithin: talkReach,
+			wantRule: "shop", wantKind: ActMove, wantTo: boothNPC, wantWithin: talkReach,
 		},
 		{
 			name: "the walk ends unreachable: no click from afar", at: failed,
@@ -161,7 +161,7 @@ func TestTownPrepBoothWalkFails(t *testing.T) {
 			wantRule: "shop",
 		},
 		{name: "still unreachable: no click", at: failed + 30*time.Second, wantRule: "shop"},
-		{name: "walkRetry later: walk again", at: failed + walkRetry + time.Second, wantRule: "shop", wantKind: actMove, wantTo: boothNPC, wantWithin: talkReach},
+		{name: "walkRetry later: walk again", at: failed + walkRetry + time.Second, wantRule: "shop", wantKind: ActMove, wantTo: boothNPC, wantWithin: talkReach},
 	})
 	if v := &b.shop.v; v.clicks != 1 || !b.preparing() {
 		t.Errorf("clicks %d, gate armed %v, want one click spent and the gate held", v.clicks, b.prep.armed)
@@ -186,14 +186,14 @@ func TestTownPrepBoothWalksRunOut(t *testing.T) {
 	steps := []trainerStep{{
 		name: "grocer in sight from afar: walk to a talk point", at: time.Second,
 		events:   []Event{NPCInfo{ObjectID: merchantObj, NPCID: 30004, Pos: boothNPC}},
-		wantRule: "shop", wantKind: actMove, wantTo: boothNPC, wantWithin: talkReach,
+		wantRule: "shop", wantKind: ActMove, wantTo: boothNPC, wantWithin: talkReach,
 	}}
 	end := time.Second
 	for i := 1; i < visitClicks; i++ {
 		end += 40 * time.Second
 		steps = append(steps,
 			trainerStep{name: fmt.Sprintf("walk %d ends unreachable: no click", i), at: end, setup: failBoothWalk, wantRule: "shop"},
-			trainerStep{name: fmt.Sprintf("walk %d: walk again", i+1), at: end + walkRetry + time.Second, wantRule: "shop", wantKind: actMove, wantTo: boothNPC, wantWithin: talkReach},
+			trainerStep{name: fmt.Sprintf("walk %d: walk again", i+1), at: end + walkRetry + time.Second, wantRule: "shop", wantKind: ActMove, wantTo: boothNPC, wantWithin: talkReach},
 		)
 		end += walkRetry + time.Second
 	}
@@ -201,7 +201,7 @@ func TestTownPrepBoothWalksRunOut(t *testing.T) {
 
 	now := at(end + 40*time.Second)
 	failBoothWalk(b)
-	if rule, a := b.decide(now); rule == "shop" || a.kind == actSelect || a.kind == actTalk {
+	if rule, a := b.decide(now); rule == "shop" || a.kind == ActSelect || a.kind == ActTalk {
 		t.Fatalf("last walk ends unreachable: decide = rule %q action %d, want the visit over with no click", rule, a.kind)
 	}
 	if b.shop.v.active() || b.shop.rounds != rounds+1 || b.preparing() {
@@ -221,12 +221,12 @@ func TestTownPrepBoothRetryFailsAtOnce(t *testing.T) {
 		{
 			name: "grocer in sight from afar: walk to a talk point", at: time.Second,
 			events:   []Event{NPCInfo{ObjectID: merchantObj, NPCID: 30004, Pos: boothNPC}},
-			wantRule: "shop", wantKind: actMove, wantTo: boothNPC, wantWithin: talkReach,
+			wantRule: "shop", wantKind: ActMove, wantTo: boothNPC, wantWithin: talkReach,
 		},
 		{name: "the walk ends unreachable", at: failed, setup: failBoothWalk, wantRule: "shop"},
 		{
 			name: "walkRetry later: the retry fails at once", at: failed + walkRetry + time.Second,
-			setup:    func(b *Brain) { b.world.Self.move = stopAt(Point{X: 3800, Y: int32(geotest.CellWorldY(-40))}) },
+			setup:    func(b *Brain) { b.world.Self.move = StopAt(Point{X: 3800, Y: int32(geotest.CellWorldY(-40))}) },
 			wantRule: "shop",
 		},
 	})

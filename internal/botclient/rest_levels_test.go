@@ -29,7 +29,7 @@ func TestRestLevelsCraftKeepsRow(t *testing.T) {
 		now = now.Add(5 * time.Second)
 		self.MP, self.Sitting = mp, sitting
 		rule, a := b.decide(now)
-		if toggled := rule == "rest" && a.kind == actSitStand; toggled != want {
+		if toggled := rule == "rest" && a.kind == ActSitStand; toggled != want {
 			t.Fatalf("MP %d sitting %v: rule %q action %d, want a toggle %v", mp, sitting, rule, a.kind, want)
 		}
 	}

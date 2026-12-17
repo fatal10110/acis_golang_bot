@@ -45,9 +45,9 @@ func runPvPRowCases(t *testing.T, cases []pvpRowCase) {
 				a = castOnSelf(t, b, a, rowNow)
 			}
 			switch {
-			case tc.move && a.kind != actMove:
+			case tc.move && a.kind != ActMove:
 				t.Fatalf("action %v skill %d, want a move", a.kind, a.skill)
-			case !tc.move && (a.kind != actCast || a.skill != tc.skill):
+			case !tc.move && (a.kind != ActCast || a.skill != tc.skill):
 				t.Fatalf("action %v skill %d, want a cast of %d", a.kind, a.skill, tc.skill)
 			}
 		})
@@ -187,12 +187,12 @@ func TestPvPRowOM(t *testing.T) {
 // Dryad Root (hit 2500, under the break-cast gate's 4 s).
 func TestPvPRowCL(t *testing.T) {
 	shielded := func(t *testing.T, b *Brain) {
-		b.handleOne(t, AbnormalStatusUpdate{Effects: []Effect{{SkillID: skillMentalShield, Level: 1, Left: 1200 * time.Second}}}, at(time.Second))
+		b.handleOne(t, AbnormalStatusUpdate{Effects: []Effect{{SkillID: SkillMentalShield, Level: 1, Left: 1200 * time.Second}}}, at(time.Second))
 	}
 	runPvPRowCases(t, []pvpRowCase{
 		{name: "vs melee: Dryad Root", class: classCleric, level: 30, opp: lyrWarrior, skill: skillDryadRoot},
 		{name: "@22 vs melee: Ice Bolt", class: classCleric, level: 22, opp: lyrWarrior, skill: skillIceBolt},
-		{name: "vs a caster: Mental Shield", class: classCleric, level: 30, opp: lyrMystic, skill: skillMentalShield, onSelf: true},
+		{name: "vs a caster: Mental Shield", class: classCleric, level: 30, opp: lyrMystic, skill: SkillMentalShield, onSelf: true},
 		{name: "vs a caster, shielded: Wind Strike", class: classCleric, level: 30, opp: lyrMystic, setup: shielded, skill: skillWindStrike},
 		{name: "vs a healer: no Mental Shield, Wind Strike", class: classCleric, level: 30, opp: lyrCleric, skill: skillWindStrike},
 		{name: "breaking off: Dryad Root", class: classCleric, level: 30, opp: lyrWarrior, setup: breaking, skill: skillDryadRoot},
@@ -212,9 +212,9 @@ func TestPvPRowHW(t *testing.T) {
 		{name: "@35 vs an archer: Curse Chaos first", class: classHumanWizard, level: 35, opp: rowRogue, bow: true, skill: skillCurseChaos},
 		{name: "vs a Cleric's Heal, a strong hit: Energy Bolt", class: classHumanWizard, level: 25, opp: lyrCleric, setup: both(opened, matk(5000), healCast(5*time.Second)), skill: skillEnergyBolt},
 		{name: "vs a Cleric's Heal, a weak hit: no Int", class: classHumanWizard, level: 25, opp: lyrCleric, setup: both(opened, healCast(5*time.Second)), skill: skillBlaze},
-		{name: "breaking off: Ice Bolt", class: classHumanWizard, level: 25, opp: lyrWarrior, setup: both(breaking, reusing(skillVampiricTouch)), skill: skillIceBolt},
-		{name: "breaking off, still slowed: the flee", class: classHumanWizard, level: 25, opp: lyrWarrior, setup: both(breaking, reusing(skillVampiricTouch), landedOn(skillIceBolt)), move: true},
-		{name: "@35 breaking off, slowed by Slow: the flee", class: classHumanWizard, level: 35, opp: lyrWarrior, setup: both(breaking, reusing(skillVampiricTouch), landedOn(skillSlow)), move: true},
+		{name: "breaking off: Ice Bolt", class: classHumanWizard, level: 25, opp: lyrWarrior, setup: both(breaking, reusing(SkillVampiricTouch)), skill: skillIceBolt},
+		{name: "breaking off, still slowed: the flee", class: classHumanWizard, level: 25, opp: lyrWarrior, setup: both(breaking, reusing(SkillVampiricTouch), landedOn(skillIceBolt)), move: true},
+		{name: "@35 breaking off, slowed by Slow: the flee", class: classHumanWizard, level: 35, opp: lyrWarrior, setup: both(breaking, reusing(SkillVampiricTouch), landedOn(skillSlow)), move: true},
 	})
 }
 
@@ -224,7 +224,7 @@ func TestPvPRowEO(t *testing.T) {
 	runPvPRowCases(t, []pvpRowCase{
 		{name: "vs melee: Wind Shackle", class: classElvenOracle, level: 30, opp: lyrWarrior, skill: skillWindShackle},
 		{name: "vs melee, shackled: Dryad Root", class: classElvenOracle, level: 30, opp: lyrWarrior, setup: landedOn(skillWindShackle), skill: skillDryadRoot},
-		{name: "vs a battle caster: Mental Shield", class: classElvenOracle, level: 30, opp: rowOrcMy, skill: skillMentalShield, onSelf: true},
+		{name: "vs a battle caster: Mental Shield", class: classElvenOracle, level: 30, opp: rowOrcMy, skill: SkillMentalShield, onSelf: true},
 		{name: "breaking off: Dryad Root", class: classElvenOracle, level: 30, opp: lyrWarrior, setup: breaking, skill: skillDryadRoot},
 	})
 }
@@ -238,7 +238,7 @@ func TestPvPRowEW(t *testing.T) {
 		{name: "vs a caster: Solar Spark", class: classElvenWizard, level: 30, opp: lyrMystic, skill: skillSolarSpark},
 		{name: "@22 vs a caster: Aqua Swirl", class: classElvenWizard, level: 22, opp: lyrMystic, skill: skillAquaSwirl},
 		{name: "vs a Cleric's Heal, a strong hit: Energy Bolt", class: classElvenWizard, level: 30, opp: lyrCleric, setup: both(opened, matk(5000), healCast(5*time.Second)), skill: skillEnergyBolt},
-		{name: "breaking off: Ice Bolt", class: classElvenWizard, level: 30, opp: lyrWarrior, setup: both(breaking, reusing(skillSelfHeal)), skill: skillIceBolt},
+		{name: "breaking off: Ice Bolt", class: classElvenWizard, level: 30, opp: lyrWarrior, setup: both(breaking, reusing(SkillSelfHeal)), skill: skillIceBolt},
 	})
 }
 
@@ -247,9 +247,9 @@ func TestPvPRowEW(t *testing.T) {
 func TestPvPRowSO(t *testing.T) {
 	runPvPRowCases(t, []pvpRowCase{
 		{name: "vs melee: Wind Shackle", class: classShillienOracle, level: 30, opp: lyrWarrior, skill: skillWindShackle},
-		{name: "vs a caster, shielded: Curse: Poison", class: classShillienOracle, level: 30, opp: lyrMystic, setup: reusing(skillMentalShield), skill: skillCursePoison},
-		{name: "under 60 % HP: Vampiric Touch", class: classShillienOracle, level: 30, opp: lyrWarrior, setup: func(_ *testing.T, b *Brain) { b.world.Self.HP = 500 }, skill: skillVampiricTouch},
-		{name: "breaking off: Dryad Root", class: classShillienOracle, level: 30, opp: lyrWarrior, setup: both(breaking, reusing(skillVampiricTouch)), skill: skillDryadRoot},
+		{name: "vs a caster, shielded: Curse: Poison", class: classShillienOracle, level: 30, opp: lyrMystic, setup: reusing(SkillMentalShield), skill: skillCursePoison},
+		{name: "under 60 % HP: Vampiric Touch", class: classShillienOracle, level: 30, opp: lyrWarrior, setup: func(_ *testing.T, b *Brain) { b.world.Self.HP = 500 }, skill: SkillVampiricTouch},
+		{name: "breaking off: Dryad Root", class: classShillienOracle, level: 30, opp: lyrWarrior, setup: both(breaking, reusing(SkillVampiricTouch)), skill: skillDryadRoot},
 	})
 }
 
@@ -265,7 +265,7 @@ func TestPvPRowDW(t *testing.T) {
 		{name: "@36 vs melee, shackled: Slow", class: classDarkWizard, level: 36, opp: lyrWarrior, setup: landedOn(skillWindShackle), skill: skillSlow},
 		{name: "vs a Cleric's Heal within 150, a strong hit: Aura Burn", class: classDarkWizard, level: 30, opp: lyrCleric, setup: both(opened, foeSeen(lyrCleric, Point{Y: 50}, 0), matk(5000), healCast(5*time.Second)), skill: skillAuraBurn},
 		{name: "vs a Cleric's Heal at 300, a strong hit: no Aura Burn", class: classDarkWizard, level: 30, opp: lyrCleric, setup: both(opened, matk(5000), healCast(5*time.Second)), skill: skillShadowSpark},
-		{name: "breaking off: Ice Bolt", class: classDarkWizard, level: 30, opp: lyrWarrior, setup: both(breaking, reusing(skillVampiricTouch)), skill: skillIceBolt},
+		{name: "breaking off: Ice Bolt", class: classDarkWizard, level: 30, opp: lyrWarrior, setup: both(breaking, reusing(SkillVampiricTouch)), skill: skillIceBolt},
 	})
 }
 

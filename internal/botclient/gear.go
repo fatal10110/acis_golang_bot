@@ -585,7 +585,7 @@ func (b *Brain) warnLoop(it Item, gi *gearItem, w *worn) {
 
 // sent records a gear UseItem that went out at now.
 func (g *gearState) sent(a Action, now time.Time) {
-	if a.kind == actUseItem && a.object != 0 {
+	if a.kind == ActUseItem && a.object != 0 {
 		g.obj, g.until = a.object, now.Add(gearTimeout)
 	}
 }

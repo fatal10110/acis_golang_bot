@@ -33,7 +33,7 @@ func newSlotBrain(t *testing.T, l *botLink, p Persona) (*Brain, *recordSender) {
 
 // newSlotLink is a Bot's link holding order.
 func newSlotLink(order standing) *botLink {
-	l := &botLink{mail: make(chan mail, mailboxSize), order: order}
+	l := &botLink{mail: make(chan Mail, mailboxSize), order: order}
 	l.board.store(Status{})
 	return l
 }
@@ -41,7 +41,7 @@ func newSlotLink(order standing) *botLink {
 // panel hands c to b as the panel does to a running session and returns
 // its answer.
 func panel(b *Brain, c Command, now time.Time) error {
-	m := mail{cmd: c, answer: make(chan error, 1)}
+	m := Mail{cmd: c, answer: make(chan error, 1)}
 	b.command(m, now)
 	return <-m.answer
 }
@@ -355,7 +355,7 @@ func TestPartyWhispered(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			b, _ := newCommandBrain(t, Persona{})
 			l := linkBrain(b, standing{})
-			b.obey(verdict{tell: tell{sender: gmID, name: "GM", cmd: command{kind: kind, spot: "Wolves"}}, ok: true}, at(time.Second))
+			b.obey(Verdict{Tell: Tell{sender: gmID, name: "GM", cmd: command{kind: kind, spot: "Wolves"}}, ok: true}, at(time.Second))
 			b.publishStatus(at(time.Second), true)
 			if !l.board.load().Whispered {
 				t.Fatal("status not whispered")
@@ -379,7 +379,7 @@ func TestPartyWhispered(t *testing.T) {
 	t.Run("leave keeps no hold", func(t *testing.T) {
 		b, _ := newCommandBrain(t, Persona{})
 		linkBrain(b, standing{})
-		b.obey(verdict{tell: tell{sender: gmID, name: "GM", cmd: command{kind: cmdLeave}}, ok: true}, at(time.Second))
+		b.obey(Verdict{Tell: Tell{sender: gmID, name: "GM", cmd: command{kind: cmdLeave}}, ok: true}, at(time.Second))
 		mustPanel(t, b, Command{Kind: CommandJoin, Arg: "Leader"}, at(2*time.Second))
 	})
 }

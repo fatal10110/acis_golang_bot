@@ -46,7 +46,7 @@ func TestPvPRowTYKit(t *testing.T) {
 	if got := stepSkills(monkPvP); !slices.Equal(got, mo) {
 		t.Errorf("MO list %v, want %v unchanged", got, mo)
 	}
-	if got := stepSkills(professionKits[classMonk].PvP); !slices.Equal(got, mo) {
+	if got := stepSkills(ProfessionKits[classMonk].PvP); !slices.Equal(got, mo) {
 		t.Errorf("MO kit PvP %v, want monkPvP %v", got, mo)
 	}
 }
@@ -108,7 +108,7 @@ func TestPvPRowTY(t *testing.T) {
 		{name: "breaking off from a foe at 30: Cripple", level: 40, weapon: "DUALFIST", skills: all, opp: lyrWarrior, setup: both(opened, charges(1), warriorAt(30), breakingOff), want: skillCripple},
 		{
 			name: "breaking off from a foe at 300, beyond Cripple's 40: the flee, no Cripple", level: 40, weapon: "DUALFIST", skills: all, opp: lyrWarrior,
-			setup: both(opened, charges(1), breakingOff), kind: actMove, not: []int32{skillCripple},
+			setup: both(opened, charges(1), breakingOff), kind: ActMove, not: []int32{skillCripple},
 		},
 	})
 }

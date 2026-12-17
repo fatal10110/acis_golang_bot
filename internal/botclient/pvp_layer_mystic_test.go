@@ -72,7 +72,7 @@ func TestPvPKiteCL(t *testing.T) {
 			now := at(11*time.Second + 500*time.Millisecond)
 			_, a := b.decide(now)
 			if tc.want == (Point{}) {
-				if a.kind != actCast || a.skill != skillIceBolt {
+				if a.kind != ActCast || a.skill != skillIceBolt {
 					t.Fatalf("kind %v skill %d, want Ice Bolt in place", a.kind, a.skill)
 				}
 				return
@@ -83,7 +83,7 @@ func TestPvPKiteCL(t *testing.T) {
 			if _, err := b.send(a, now); err != nil {
 				t.Fatal(err)
 			}
-			b.world.Self.move = stopAt(tc.want)
+			b.world.Self.move = StopAt(tc.want)
 			if got := castOf(t, b, at(13*time.Second)); got != skillIceBolt {
 				t.Fatalf("cast %d at the stand point, want Ice Bolt %d", got, skillIceBolt)
 			}
@@ -98,10 +98,10 @@ func TestPvPKiteCL(t *testing.T) {
 			t.Fatal("the root does not count for the kite")
 		}
 		_, a := b.decide(at(12 * time.Second))
-		if a.kind == actMove {
+		if a.kind == ActMove {
 			t.Fatalf("kite move to %v, want the chase", moveDest(t, a))
 		}
-		if a.kind != actCast || a.skill != skillIceBolt {
+		if a.kind != ActCast || a.skill != skillIceBolt {
 			t.Fatalf("kind %v skill %d, want Ice Bolt, whose cast the server walks to", a.kind, a.skill)
 		}
 	})
@@ -114,10 +114,10 @@ func TestPvPControlLandRateCL(t *testing.T) {
 	b := mysticRowBrain(t, classCleric, 30, lyrWarrior, false)
 	resist := SystemMessage{ID: msgResisted}
 	play(t, b, []beat{
-		{at: 0, kind: actCast, skill: skillDryadRoot},
+		{at: 0, kind: ActCast, skill: skillDryadRoot},
 		{at: 100 * time.Millisecond, ev: selfCast(skillDryadRoot, 2500*time.Millisecond), noDecide: true},
 		{at: 2600 * time.Millisecond, ev: resist, noDecide: true},
-		{at: 5 * time.Second, kind: actCast, skill: skillDryadRoot},
+		{at: 5 * time.Second, kind: ActCast, skill: skillDryadRoot},
 		{at: 5100 * time.Millisecond, ev: selfCast(skillDryadRoot, 2500*time.Millisecond), noDecide: true},
 		{at: 7600 * time.Millisecond, ev: resist, noDecide: true},
 	})
@@ -162,9 +162,9 @@ func TestPvPBreakOffOM(t *testing.T) {
 			}
 			_, a := b.decide(rowNow)
 			switch {
-			case tc.skill == 0 && a.kind != actMove:
+			case tc.skill == 0 && a.kind != ActMove:
 				t.Fatalf("action %v skill %d, want the flee", a.kind, a.skill)
-			case tc.skill != 0 && (a.kind != actCast || a.skill != tc.skill):
+			case tc.skill != 0 && (a.kind != ActCast || a.skill != tc.skill):
 				t.Fatalf("action %v skill %d, want a cast of %d", a.kind, a.skill, tc.skill)
 			}
 		})
@@ -177,13 +177,13 @@ func TestPvPBreakOffOM(t *testing.T) {
 func TestPvPRotation(t *testing.T) {
 	pvp := []Step{{Skill: skillWindShackle, Vs: mysticVsM}, {Skill: skillDryadRoot, From: 25, Vs: mysticVsM}}
 	rot := []Step{
-		{Skill: skillSelfHeal, Target: TargetSelf, SelfHPBelow: 50},
+		{Skill: SkillSelfHeal, Target: TargetSelf, SelfHPBelow: 50},
 		{Skill: skillWindShackle, Opener: true, MPAbove: 50},
 		{Skill: skillDryadRoot, Target: TargetOtherAttacker, Attackers: 2},
 		{Skill: skillWindStrike, Target: TargetLeaderTarget},
 	}
 	got := pvpSteps(pvp, rot)
-	want := []int32{skillWindShackle, skillDryadRoot, skillSelfHeal, skillDryadRoot, skillWindStrike}
+	want := []int32{skillWindShackle, skillDryadRoot, SkillSelfHeal, skillDryadRoot, skillWindStrike}
 	if len(got) != len(want) {
 		t.Fatalf("%d steps %+v, want %v", len(got), got, want)
 	}

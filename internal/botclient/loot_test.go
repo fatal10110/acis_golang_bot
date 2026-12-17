@@ -286,7 +286,7 @@ func TestLootPickupSequence(t *testing.T) {
 		}
 		sent := len(out.frames)
 		rule, a := b.decide(now)
-		if a.kind != actHold {
+		if a.kind != ActHold {
 			if ok, err := b.send(a, now); !ok || err != nil {
 				t.Fatalf("at %v: send = %v, %v", s.at, ok, err)
 			}
@@ -328,7 +328,7 @@ func TestLootDropSequence(t *testing.T) {
 		now := at(s.at)
 		sent := len(out.frames)
 		rule, a := b.decide(now)
-		if a.kind != actHold {
+		if a.kind != ActHold {
 			if ok, err := b.send(a, now); ok == s.paced || err != nil {
 				t.Fatalf("at %v: send = %v, %v; paced %v", s.at, ok, err, s.paced)
 			}

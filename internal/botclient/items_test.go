@@ -80,46 +80,46 @@ func TestBrainPotion(t *testing.T) {
 		name    string
 		items   []Item
 		setup   func(b *Brain)
-		want    actionKind
+		want    ActionKind
 		wantObj int32
 	}{
-		{name: "best potion first", items: []Item{lesser, greater}, want: actUseItem, wantObj: greater.ObjectID},
+		{name: "best potion first", items: []Item{lesser, greater}, want: ActUseItem, wantObj: greater.ObjectID},
 		{
 			name: "no other potion while one heals", items: []Item{lesser, greater},
 			setup: func(b *Brain) { b.usedAt[1539] = at(time.Second) },
-			want:  actMove,
+			want:  ActMove,
 		},
 		{
 			name: "no potion while a lesser one heals", items: []Item{lesser, greater},
 			setup: func(b *Brain) { b.usedAt[1060] = at(10*time.Second - potionReuse + time.Millisecond) },
-			want:  actMove,
+			want:  ActMove,
 		},
 		{
 			name: "best potion again once the heal ran out", items: []Item{lesser, greater},
 			setup: func(b *Brain) { b.usedAt[1060] = at(10*time.Second - potionReuse) },
-			want:  actUseItem, wantObj: greater.ObjectID,
+			want:  ActUseItem, wantObj: greater.ObjectID,
 		},
 		{
 			name: "reuse over drinks again", items: []Item{greater},
 			setup: func(b *Brain) { b.usedAt[1539] = at(10*time.Second - potionReuse) },
-			want:  actUseItem, wantObj: greater.ObjectID,
+			want:  ActUseItem, wantObj: greater.ObjectID,
 		},
 		{
 			name: "flees while every potion cools", items: []Item{greater},
 			setup: func(b *Brain) { b.usedAt[1539] = at(time.Second) },
-			want:  actMove,
+			want:  ActMove,
 		},
-		{name: "flees with no potion", items: []Item{swordRow}, want: actMove},
-		{name: "flees with an empty stack", items: []Item{{ObjectID: 1, TemplateID: 1061}}, want: actMove},
+		{name: "flees with no potion", items: []Item{swordRow}, want: ActMove},
+		{name: "flees with an empty stack", items: []Item{{ObjectID: 1, TemplateID: 1061}}, want: ActMove},
 		{
 			name: "stands up before drinking", items: []Item{greater},
 			setup: func(b *Brain) { b.world.Self.Sitting = true },
-			want:  actSitStand,
+			want:  ActSitStand,
 		},
 		{
 			name: "drinks on the way while fleeing", items: []Item{greater},
 			setup: func(b *Brain) { b.world.Apply(MoveToLocation{ObjectID: selfID, Dest: Point{X: -5000}}, t0) },
-			want:  actUseItem, wantObj: greater.ObjectID,
+			want:  ActUseItem, wantObj: greater.ObjectID,
 		},
 	}
 	for _, tt := range tests {
@@ -131,7 +131,7 @@ func TestBrainPotion(t *testing.T) {
 				tt.setup(b)
 			}
 			// A flee walks: it needs ground under it.
-			if tt.want == actMove {
+			if tt.want == ActMove {
 				onGround(t, b)
 			}
 			now := at(10 * time.Second)
@@ -139,7 +139,7 @@ func TestBrainPotion(t *testing.T) {
 			if rule != "critical" || a.kind != tt.want {
 				t.Fatalf("decide = %q kind %d, want critical kind %d", rule, a.kind, tt.want)
 			}
-			if tt.want != actUseItem {
+			if tt.want != ActUseItem {
 				return
 			}
 			if want := botwire.EncodeUseItem(tt.wantObj); !bytes.Equal(a.payload, want) {
@@ -152,7 +152,7 @@ func TestBrainPotion(t *testing.T) {
 				t.Fatalf("sent %d frames, usedAt %v", len(out.frames), b.usedAt)
 			}
 			// No potion, the one just drunk or another, during its reuse.
-			if _, again := b.decide(now.Add(potionReuse - time.Millisecond)); again.kind == actUseItem {
+			if _, again := b.decide(now.Add(potionReuse - time.Millisecond)); again.kind == ActUseItem {
 				t.Fatalf("drank potion %d during the reuse of %d", again.item, a.item)
 			}
 		})
@@ -173,7 +173,7 @@ func TestBrainShots(t *testing.T) {
 	step := func(now time.Time) string {
 		t.Helper()
 		rule, a := b.decide(now)
-		if a.kind != actHold {
+		if a.kind != ActHold {
 			if _, err := b.send(a, now); err != nil {
 				t.Fatal(err)
 			}

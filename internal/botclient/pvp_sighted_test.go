@@ -23,7 +23,7 @@ func calmRowBrain(t *testing.T, class, level int32) *Brain {
 func sightedArcher(t *testing.T, b *Brain, p Point, flag int32) {
 	t.Helper()
 	b.handleOne(t, CharInfo{ObjectID: pcID, Name: foeName, ClassID: lyrWarrior, Pos: p, RunSpeed: 124, PvPFlag: flag, CollisionRadius: 9}, t0)
-	b.world.object(pcID).move = stopAt(p)
+	b.world.object(pcID).move = StopAt(p)
 	asArcher(b)
 }
 
@@ -56,7 +56,7 @@ func TestPvPSightedDeflectArrow(t *testing.T) {
 			b := calmRowBrain(t, tc.class, tc.level)
 			tc.setup(t, b)
 			rule, a := b.decide(at(time.Second))
-			got := a.kind == actCast && a.skill == skillDeflectArrow
+			got := a.kind == ActCast && a.skill == skillDeflectArrow
 			if got != tc.want || got && rule != "rebuff" {
 				t.Fatalf("rule %q action %v skill %d, want Deflect Arrow %v", rule, a.kind, a.skill, tc.want)
 			}
@@ -72,19 +72,19 @@ func TestPvPSightedDeflectArrowOnce(t *testing.T) {
 	sightedArcher(t, b, Point{Y: 800}, 1)
 	now := at(time.Second)
 	_, a := b.decide(now)
-	if a.kind != actCast || a.skill != skillDeflectArrow {
+	if a.kind != ActCast || a.skill != skillDeflectArrow {
 		t.Fatalf("action %v skill %d, want Deflect Arrow", a.kind, a.skill)
 	}
 	if _, err := b.send(a, now); err != nil {
 		t.Fatal(err)
 	}
 	for _, d := range []time.Duration{5 * time.Second, 30 * time.Second} {
-		if _, a := b.decide(now.Add(d)); a.kind == actCast && a.skill == skillDeflectArrow {
+		if _, a := b.decide(now.Add(d)); a.kind == ActCast && a.skill == skillDeflectArrow {
 			t.Fatalf("at +%v: Deflect Arrow again", d)
 		}
 	}
 	buffed(skillDeflectArrow)(t, b)
-	if _, a := b.decide(now.Add(2 * time.Minute)); a.kind == actCast && a.skill == skillDeflectArrow {
+	if _, a := b.decide(now.Add(2 * time.Minute)); a.kind == ActCast && a.skill == skillDeflectArrow {
 		t.Fatal("Deflect Arrow on: cast again")
 	}
 }

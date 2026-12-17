@@ -10,7 +10,7 @@ import (
 func registeredSteps() []trainerStep {
 	return []trainerStep{
 		{name: "registered: it waits", at: 10 * time.Second, events: []Event{SystemMessage{ID: msgRegisteredClassed}}, wantRule: "olympiad wait"},
-		{name: "30 minutes: back to the manager", at: 31 * time.Minute, setup: managerInSight, wantRule: "olympiad entry", wantKind: actTalk},
+		{name: "30 minutes: back to the manager", at: 31 * time.Minute, setup: managerInSight, wantRule: "olympiad entry", wantKind: ActTalk},
 	}
 }
 
@@ -61,7 +61,7 @@ func TestOlympiadManagerEdges(t *testing.T) {
 			runTrainerSteps(t, b, registerSteps(time.Second))
 			runTrainerSteps(t, b, registeredSteps())
 			runTrainerSteps(t, b, []trainerStep{
-				{name: "unregister", at: 31*time.Minute + time.Second, events: []Event{nobleMain}, wantRule: "olympiad entry", wantKind: actBypass, wantPayload: managerBypass(olympiadUnregister)},
+				{name: "unregister", at: 31*time.Minute + time.Second, events: []Event{nobleMain}, wantRule: "olympiad entry", wantKind: ActBypass, wantPayload: managerBypass(olympiadUnregister)},
 			})
 			answered := at(31*time.Minute + 2*time.Second)
 			b.handleOne(t, SystemMessage{ID: tc.id}, answered)

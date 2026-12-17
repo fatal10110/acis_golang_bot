@@ -134,7 +134,7 @@ func (w *knownWorkshop) lists(recipe int32) bool {
 // second click instead of opening its window (network/player_follow.go
 // actOnPlayer).
 func worksForBot(o *Object) bool {
-	return o != nil && o.Kind == KindPlayer && o.StoreType == storeTypeManufacture && !o.Dead && !flagged(o) && !o.Attackable
+	return o != nil && o.Kind == KindPlayer && o.StoreType == storeTypeManufacture && !o.Dead && !Flagged(o) && !o.Attackable
 }
 
 // ordersOn reports whether the bot orders at workshops: MarketPolicy.MaxOrders
@@ -242,7 +242,7 @@ func (b *Brain) knownWorkshops(now time.Time) []knownWorkshop {
 
 // boardWorkshop is board workshop listing l as a known workshop; the list
 // a click read since (seen) replaces its rows and max MP.
-func (b *Brain) boardWorkshop(l marketListing) knownWorkshop {
+func (b *Brain) boardWorkshop(l MarketListing) knownWorkshop {
 	w := knownWorkshop{owner: l.owner, level: l.createItem, maxMP: l.maxMP, fees: make(map[int32]int32, len(l.craft))}
 	for _, r := range l.craft {
 		w.fees[r.recipe] = r.fee
@@ -587,12 +587,12 @@ func (b *Brain) orderAction(now time.Time) (Action, bool) {
 			return Action{}, false
 		}
 		if !now.Before(m.nextInfo) {
-			return Action{kind: actMakeInfo, payload: botwire.EncodeRequestRecipeShopMakeInfo(m.v.obj, m.next.ID), object: m.v.obj}, true
+			return Action{kind: ActMakeInfo, payload: botwire.EncodeRequestRecipeShopMakeInfo(m.v.obj, m.next.ID), object: m.v.obj}, true
 		}
 		return Action{}, true
 	}
 	m.mpUntil = time.Time{}
-	return Action{kind: actOrder, payload: botwire.EncodeRequestRecipeShopMakeItem(m.v.obj, m.next.ID), object: m.v.obj}, true
+	return Action{kind: ActOrder, payload: botwire.EncodeRequestRecipeShopMakeItem(m.v.obj, m.next.ID), object: m.v.obj}, true
 }
 
 // endOrders ends the workshop visit, its owner left alone for Cooldown,
@@ -614,8 +614,8 @@ func (b *Brain) endOrders(now time.Time) {
 // orderSent spaces the orders of a workshop visit: the next goes craftGap
 // plus orderJitterMin to orderJitterMax after a.
 func (b *Brain) orderSent(a Action, now time.Time) {
-	if m := &b.market; a.kind == actOrder && m.workshop && a.object == m.v.obj {
-		m.nextOrder = now.Add(craftGap + b.between(orderJitterMin, orderJitterMax))
+	if m := &b.market; a.kind == ActOrder && m.workshop && a.object == m.v.obj {
+		m.nextOrder = now.Add(CraftGap + b.between(orderJitterMin, orderJitterMax))
 	}
 }
 
@@ -689,9 +689,9 @@ func (b *Brain) orderEvent(ev Event, now time.Time) {
 			return
 		}
 		switch e.ID {
-		case msgS1CreatedS2ForS3Adena, msgS1CreatedS2S3SForS4Adena:
+		case MsgS1CreatedS2ForS3Adena, MsgS1CreatedS2S3SForS4Adena:
 			m.outcome = orderMade
-		case msgS1FailedToCreateS2ForS3Adena:
+		case MsgS1FailedToCreateS2ForS3Adena:
 			m.outcome = orderFailed
 		case msgMissingS2S1ToCreate:
 			m.outcome = orderMissing

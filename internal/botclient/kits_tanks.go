@@ -20,7 +20,7 @@ const (
 	skillVampiricCubic int32 = 22
 	skillPhantomCubic  int32 = 33
 	skillLifeCubic     int32 = 67
-	skillCubicMastery  int32 = 143
+	SkillCubicMastery  int32 = 143
 )
 
 // The cubic ids the summons grant (their datapack npcId; userinfo.go
@@ -66,14 +66,14 @@ var (
 	// (gearRole: its melee policy is MeleeAlways).
 	paladinKit = ClassKit{
 		Skills: []int32{
-			skillAggression, skillAuraOfHate, skillDrainHealth, skillShieldStun, skillTribunal, skillPowerStrike,
-			skillHolyBlessing, skillDivineHeal, skillUltimateDefense, skillMajesty, skillIronWill,
+			skillAggression, skillAuraOfHate, SkillDrainHealth, skillShieldStun, skillTribunal, skillPowerStrike,
+			skillHolyBlessing, SkillDivineHeal, SkillUltimateDefense, skillMajesty, skillIronWill,
 			skillShieldFortress, skillRelax, skillDeflectArrow, skillShackle, skillHolyStrike,
 		},
 		Rotation: []Step{
-			{Skill: skillDivineHeal, Target: TargetSelf, SelfHPBelow: 40},
-			{Skill: skillUltimateDefense, Target: TargetSelf, SelfHPBelow: 20},
-			{Skill: skillDrainHealth, SelfHPBelow: 60},
+			{Skill: SkillDivineHeal, Target: TargetSelf, SelfHPBelow: 40},
+			{Skill: SkillUltimateDefense, Target: TargetSelf, SelfHPBelow: 20},
+			{Skill: SkillDrainHealth, SelfHPBelow: 60},
 			{Skill: skillAggression, Opener: true},
 			{Skill: skillAuraOfHate, Attackers: 2},
 			{Skill: skillShieldStun},
@@ -87,7 +87,7 @@ var (
 		Toggles: []Toggle{shieldFortress},
 		Relax:   skillRelax,
 		Base:    []int32{skillRelax},
-		Fixed:   []int32{skillDrainHealth, skillDivineHeal, skillPowerStrike},
+		Fixed:   []int32{SkillDrainHealth, SkillDivineHeal, skillPowerStrike},
 		Thresholds: Thresholds{
 			CriticalHP: 15, CrowdedHP: 60, OutmatchedHP: 30, MPReserve: 20,
 			SitHP: 35, SitMP: 20, StandHP: 90, StandMP: 80,
@@ -102,13 +102,13 @@ var (
 	// Stance from 43 and Shield Fortress from 64; sits plainly.
 	templeKnightKit = ClassKit{
 		Skills: []int32{
-			skillAggression, skillEntangle, skillAuraOfHate, skillTribunal, skillPowerStrike, skillElementalHeal,
-			skillUltimateDefense, skillDefenseAura, skillAttackAura, skillSpiritBarrier, skillStormCubic, skillLifeCubic,
-			skillCubicMastery, skillGuardStance, skillShieldFortress, skillDeflectArrow, skillArrest,
+			skillAggression, skillEntangle, skillAuraOfHate, skillTribunal, skillPowerStrike, SkillElementalHeal,
+			SkillUltimateDefense, skillDefenseAura, skillAttackAura, skillSpiritBarrier, skillStormCubic, skillLifeCubic,
+			SkillCubicMastery, skillGuardStance, skillShieldFortress, skillDeflectArrow, skillArrest,
 		},
 		Rotation: []Step{
-			{Skill: skillElementalHeal, Target: TargetSelf, SelfHPBelow: 50},
-			{Skill: skillUltimateDefense, Target: TargetSelf, SelfHPBelow: 20},
+			{Skill: SkillElementalHeal, Target: TargetSelf, SelfHPBelow: 50},
+			{Skill: SkillUltimateDefense, Target: TargetSelf, SelfHPBelow: 20},
 			{Skill: skillAggression, Opener: true},
 			{Skill: skillEntangle, Opener: true},
 			{Skill: skillAuraOfHate, Attackers: 2},
@@ -136,19 +136,19 @@ var (
 	// 64; sits plainly.
 	shillienKnightKit = ClassKit{
 		Skills: []int32{
-			skillAggression, skillDrainHealth, skillAuraOfHate, skillLifeLeech, skillJudgment, skillLightningStrike,
-			skillSting, skillFreezingStrike, skillPowerStrike, skillUltimateDefense, skillDefenseAura, skillAttackAura,
-			skillPhantomCubic, skillVampiricCubic, skillCubicMastery, skillGuardStance, skillShieldFortress,
+			skillAggression, SkillDrainHealth, skillAuraOfHate, SkillLifeLeech, skillJudgment, skillLightningStrike,
+			skillSting, skillFreezingStrike, skillPowerStrike, SkillUltimateDefense, skillDefenseAura, skillAttackAura,
+			skillPhantomCubic, skillVampiricCubic, SkillCubicMastery, skillGuardStance, skillShieldFortress,
 			skillDeflectArrow, skillPoison, skillPowerBreak, skillArrest,
 		},
 		Rotation: []Step{
-			{Skill: skillLifeLeech, SelfHPBelow: 70},
-			{Skill: skillDrainHealth, SelfHPBelow: 60},
-			{Skill: skillUltimateDefense, Target: TargetSelf, SelfHPBelow: 20},
+			{Skill: SkillLifeLeech, SelfHPBelow: 70},
+			{Skill: SkillDrainHealth, SelfHPBelow: 60},
+			{Skill: SkillUltimateDefense, Target: TargetSelf, SelfHPBelow: 20},
 			{Skill: skillAggression, Opener: true},
-			{Skill: skillDrainHealth, Opener: true},
+			{Skill: SkillDrainHealth, Opener: true},
 			{Skill: skillAuraOfHate, Attackers: 2},
-			{Skill: skillLifeLeech},
+			{Skill: SkillLifeLeech},
 			{Skill: skillJudgment},
 			{Skill: skillLightningStrike},
 			{Skill: skillSting},

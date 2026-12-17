@@ -29,7 +29,7 @@ func newShadowArcher(t *testing.T, items ...Item) *Brain {
 	m.shadows, m.shadowWeapons, m.arrows = indexShadows(all), indexShadowWeapons(all), indexArrows(all)
 	src := m.multisells[shadowSword][0]
 	src.list.rows = append(src.list.rows, shadowRow(shadowBow))
-	m.multisells[shadowBow] = []multisellSource{{list: src.list, entry: len(src.list.rows) - 1}}
+	m.multisells[shadowBow] = []MultisellSource{{list: src.list, entry: len(src.list.rows) - 1}}
 	return b
 }
 

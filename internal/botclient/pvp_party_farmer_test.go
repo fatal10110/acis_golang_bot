@@ -63,7 +63,7 @@ func TestPvPTargetHealerFarmer(t *testing.T) {
 		if got := b.partyEnemies(at(1500 * time.Millisecond)); !slices.Equal(got, []int32{pcID}) {
 			t.Fatalf("enemies %#x, want only the CL's hitter %#x", got, pcID)
 		}
-		wantDecision(t, b, at(1500*time.Millisecond), "party fight", actSelect, pcID, 0)
+		wantDecision(t, b, at(1500*time.Millisecond), "party fight", ActSelect, pcID, 0)
 		b.handleOne(t, ptyHeal(ptyFoe2, pcID, ptyFoe2Pos), at(2*time.Second))
 		want := []int32{pcID, ptyFoe2}
 		slices.Sort(want)
@@ -75,14 +75,14 @@ func TestPvPTargetHealerFarmer(t *testing.T) {
 		b := farmerBrain(t, 10, farmerPersona, dmgKit, selfID, farmerParty(selfID, 100))
 		b.handleOne(t, ptyHit(ptyFoe2, ptyCL, ptyFoe2Pos), at(time.Second))
 		b.handleOne(t, ptyHit(pcID, ptyKN, ptyFoe1Pos), at(2*time.Second))
-		wantDecision(t, b, at(2500*time.Millisecond), "party fight", actSelect, pcID, 0)
+		wantDecision(t, b, at(2500*time.Millisecond), "party fight", ActSelect, pcID, 0)
 		b.handleOne(t, ptyHeal(ptyFoe2, pcID, ptyFoe2Pos), at(3*time.Second))
 		if r := b.pvp.opponents[ptyFoe2]; r == nil || !r.HealedAt.Equal(at(3*time.Second)) {
 			t.Fatal("Battle Heal on an enemy did not mark the enemy healer")
 		}
-		wantDecision(t, b, at(3500*time.Millisecond), "party fight", actSelect, ptyFoe2, 0)
+		wantDecision(t, b, at(3500*time.Millisecond), "party fight", ActSelect, ptyFoe2, 0)
 		b.world.Target = ptyFoe2
-		wantDecision(t, b, at(3600*time.Millisecond), "party fight", actCast, ptyFoe2, lyrNuke)
+		wantDecision(t, b, at(3600*time.Millisecond), "party fight", ActCast, ptyFoe2, lyrNuke)
 	})
 	knKit := ClassKit{PvP: []Step{{Skill: skillAggression, Peel: true}}}
 	for _, tc := range []struct {
@@ -98,7 +98,7 @@ func TestPvPTargetHealerFarmer(t *testing.T) {
 				t.Fatalf("assisted %#x, want the farmer %#x", b.assisted(), ptyDmg)
 			}
 			b.handleOne(t, ptyHit(pcID, tc.victim, ptyFoe1Pos), at(time.Second))
-			wantDecision(t, b, at(1500*time.Millisecond), "party fight", actSelect, pcID, 0)
+			wantDecision(t, b, at(1500*time.Millisecond), "party fight", ActSelect, pcID, 0)
 			b.world.Target = pcID
 			if got := castOf(t, b, at(1600*time.Millisecond)); got != skillAggression {
 				t.Errorf("cast %d, want Aggression %d", got, skillAggression)
@@ -107,9 +107,9 @@ func TestPvPTargetHealerFarmer(t *testing.T) {
 	}
 	clKit := ClassKit{
 		Heals: []Heal{{Skill: skillHeal, HP: 60}},
-		PvP:   []Step{{Skill: skillMentalShield, Target: TargetSelf, Vs: mysticVsCB}},
+		PvP:   []Step{{Skill: SkillMentalShield, Target: TargetSelf, Vs: mysticVsCB}},
 	}
-	shielded := []Effect{{SkillID: skillMentalShield, Level: 1, Left: time.Hour}}
+	shielded := []Effect{{SkillID: SkillMentalShield, Level: 1, Left: time.Hour}}
 	// Behind the farmer (ptyDmg at 50,-50) by behindDist, away from the
 	// enemy hitting it (ptyFoe2 at 300,300).
 	behindFarmer := Point{X: -66, Y: -213}
@@ -118,13 +118,13 @@ func TestPvPTargetHealerFarmer(t *testing.T) {
 		support bool
 		shield  bool
 		rule    string
-		kind    actionKind
+		kind    ActionKind
 		object  int32
 	}{
-		{"the support CL leaves the flagged farmer unhealed with SupportFlagged off", false, false, "party buff", actSelect, selfID},
-		{"the support CL heals the flagged farmer with SupportFlagged on", true, false, "heal", actSelect, ptyDmg},
-		{"Mental Shield skips the flagged farmer with SupportFlagged off", false, true, "party fight", actMove, 0},
-		{"Mental Shield on the flagged farmer with SupportFlagged on", true, true, "party buff", actSelect, ptyDmg},
+		{"the support CL leaves the flagged farmer unhealed with SupportFlagged off", false, false, "party buff", ActSelect, selfID},
+		{"the support CL heals the flagged farmer with SupportFlagged on", true, false, "heal", ActSelect, ptyDmg},
+		{"Mental Shield skips the flagged farmer with SupportFlagged off", false, true, "party fight", ActMove, 0},
+		{"Mental Shield on the flagged farmer with SupportFlagged on", true, true, "party buff", ActSelect, ptyDmg},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			var edit func(*Persona)
@@ -152,7 +152,7 @@ func TestPvPTargetHealerFarmer(t *testing.T) {
 			switch tc.rule {
 			case "party buff":
 				b.world.Target = tc.object
-				wantDecision(t, b, at(1600*time.Millisecond), tc.rule, actCast, tc.object, skillMentalShield)
+				wantDecision(t, b, at(1600*time.Millisecond), tc.rule, ActCast, tc.object, SkillMentalShield)
 			case "party fight":
 				if want := moveAction(behindFarmer, Point{}); !bytes.Equal(a.payload, want.payload) {
 					t.Errorf("move %x, want to %+v behind the farmer", a.payload, behindFarmer)

@@ -23,7 +23,7 @@ func moveOrigin(p []byte) Point {
 func walkStep(t *testing.T, b *Brain, dest Point, now time.Time) (Action, walkStatus) {
 	t.Helper()
 	a, st := b.goTo(dest, 0, walkPlace, now)
-	if a.kind != actHold {
+	if a.kind != ActHold {
 		if ok, err := b.send(a, now); !ok || err != nil {
 			t.Fatalf("send %v at %v: sent %v, %v", a.kind, now.Sub(t0), ok, err)
 		}
@@ -52,7 +52,7 @@ func TestWalkerSegmentsFromStandstill(t *testing.T) {
 		if st == walkArrived {
 			break
 		}
-		if st != walkWalking || a.kind != actMove {
+		if st != walkWalking || a.kind != ActMove {
 			t.Fatalf("decision %d: status %v kind %v (%s), want a move", i, st, a.kind, b.walk.reason)
 		}
 		origin, to := moveOrigin(a.payload), moveTarget(a.payload)
@@ -65,7 +65,7 @@ func TestWalkerSegmentsFromStandstill(t *testing.T) {
 		segs++
 		b.handle([]Event{segAnswer(origin, to)}, now)
 		run := segRun(b, now)
-		if a, _ := b.goTo(dest, 0, walkPlace, now.Add(run-50*time.Millisecond)); a.kind != actHold {
+		if a, _ := b.goTo(dest, 0, walkPlace, now.Add(run-50*time.Millisecond)); a.kind != ActHold {
 			t.Fatalf("segment %d: %v sent before the arrival plus a tick: no fan holds at the U's wall-hugging corners (TestClickAheadUCorners)", segs, a.kind)
 		}
 		now, prev = now.Add(run+time.Millisecond), to
@@ -151,7 +151,7 @@ func TestWalkerServerAnswers(t *testing.T) {
 			}
 			now := t0.Add(time.Minute)
 			a, st := walkStep(t, b, dest, now)
-			if st != walkWalking || a.kind != actMove {
+			if st != walkWalking || a.kind != ActMove {
 				t.Fatalf("after the answer: status %v kind %v (%s), want a new move", st, a.kind, b.walk.reason)
 			}
 			want := tt.from(o, to)
@@ -207,7 +207,7 @@ func TestWalkerGivesUp(t *testing.T) {
 			now := t0
 			for range walkMaxBlocked {
 				a, st := walkStep(t, b, dest, now)
-				if st != walkWalking || a.kind != actMove {
+				if st != walkWalking || a.kind != ActMove {
 					t.Fatalf("status %v kind %v (%s), want a move", st, a.kind, b.walk.reason)
 				}
 				o, to := moveOrigin(a.payload), moveTarget(a.payload)
@@ -217,7 +217,7 @@ func TestWalkerGivesUp(t *testing.T) {
 				now = now.Add(time.Minute)
 				if len(evs) > 0 {
 					if m, ok := evs[0].(MoveToLocation); ok {
-						b.world.Self.move = stopAt(m.Dest)
+						b.world.Self.move = StopAt(m.Dest)
 					}
 				}
 			}
@@ -262,10 +262,10 @@ func TestWalkerHoldsDuringSwingAndCast(t *testing.T) {
 			} else {
 				b.world.Self.castEnd = t0.Add(time.Second)
 			}
-			if a, st := b.goTo(dest, 0, walkPlace, t0); a.kind != actHold || st != walkWalking {
+			if a, st := b.goTo(dest, 0, walkPlace, t0); a.kind != ActHold || st != walkWalking {
 				t.Fatalf("during the %s: kind %v status %v, want a hold", name, a.kind, st)
 			}
-			if a, _ := b.goTo(dest, 0, walkPlace, t0.Add(slowSwing)); a.kind != actMove {
+			if a, _ := b.goTo(dest, 0, walkPlace, t0.Add(slowSwing)); a.kind != ActMove {
 				t.Errorf("after the %s: kind %v, want a move", name, a.kind)
 			}
 		})
@@ -280,7 +280,7 @@ func TestWalkerRecovery(t *testing.T) {
 		from := scenePoint(geotest.BridgeWestDeck, 0, 0)
 		b, _, _ := newNavBrain(t, n, Persona{}, from)
 		a, st := walkStep(t, b, scenePoint(geotest.PitOutside, 0, 0), t0)
-		if st != walkWalking || a.kind != actMove {
+		if st != walkWalking || a.kind != ActMove {
 			t.Fatalf("status %v kind %v (%s), want the drop", st, a.kind, b.walk.reason)
 		}
 		// The deck's walking layer passes the corridor test up to its
@@ -304,10 +304,10 @@ func TestWalkerRecovery(t *testing.T) {
 		b, _, _ := newNavBrain(t, n, Persona{}, scenePoint(geotest.PitInside, 0, 0))
 		dest := scenePoint(geotest.PitOutside, 0, 0)
 		a, _ := walkStep(t, b, dest, t0)
-		if a.kind != actUserCommand {
+		if a.kind != ActUserCommand {
 			t.Fatalf("kind %v (%s), want /unstuck", a.kind, b.walk.reason)
 		}
-		if a, st := b.goTo(dest, 0, walkPlace, t0.Add(time.Second)); a.kind != actHold || st != walkWalking {
+		if a, st := b.goTo(dest, 0, walkPlace, t0.Add(time.Second)); a.kind != ActHold || st != walkWalking {
 			t.Fatalf("waiting for the recall: kind %v status %v", a.kind, st)
 		}
 		// A recall that leaves the bot where it stood: TestWalkerEscapeRetry.

@@ -15,7 +15,7 @@ func accountFor(t *testing.T, base int32, role Role, want line) string {
 	t.Helper()
 	for i := range 1000 {
 		a := fmt.Sprintf("bot%d", i)
-		if l, _ := chooseLine(base, role, BranchChoice{Account: a}); l.first == want.first && l.second == want.second {
+		if l, _ := ChooseLine(base, role, BranchChoice{Account: a}); l.first == want.first && l.second == want.second {
 			return a
 		}
 	}
@@ -62,11 +62,11 @@ func TestBranchStable(t *testing.T) {
 			drawn := map[line]bool{}
 			for i := range 400 {
 				c := BranchChoice{Account: fmt.Sprintf("acct%d", i)}
-				l, ok := chooseLine(base, role, c)
-				if again, _ := chooseLine(base, role, c); !ok || again != l {
+				l, ok := ChooseLine(base, role, c)
+				if again, _ := ChooseLine(base, role, c); !ok || again != l {
 					t.Fatalf("%v class %d %q: draws %+v then %+v", role, base, c.Account, l, again)
 				}
-				if kept, _ := chooseLine(l.first, role, c); kept != l {
+				if kept, _ := ChooseLine(l.first, role, c); kept != l {
 					t.Errorf("%v class %d %q: base draws %+v, its first profession %+v", role, base, c.Account, l, kept)
 				}
 				drawn[l] = true
@@ -226,8 +226,8 @@ func TestBranchWeapon(t *testing.T) {
 			if !slices.Equal(g.Weapons, tt.weapons) || g.Shield != tt.shield || g.Armor != "LIGHT" {
 				t.Errorf("base row gear %+v, want %v shield %v in light armor", g, tt.weapons, tt.shield)
 			}
-			w := branchWeapons[tt.line.second]
-			if lw := lineWeapons[tt.line.second]; lw != nil {
+			w := BranchWeapons[tt.line.second]
+			if lw := LineWeapons[tt.line.second]; lw != nil {
 				w = lw
 			}
 			if w != nil {
@@ -271,8 +271,8 @@ func TestBranchClassChange(t *testing.T) {
 	m.persona.Role, m.builtOK = RoleDamage, false
 	m.train.doneLevel = 20
 	runTrainerSteps(t, m, []trainerStep{
-		{name: "talk", at: time.Second, setup: masterInSight, wantRule: "classchange", wantKind: actTalk},
-		{name: "first transfer's menu", at: 3 * time.Second, events: []Event{masterPage(masterObj)}, wantRule: "classchange", wantKind: actBypass, wantPayload: masterBypass(masterObj, "1stClass")},
-		{name: "the line's profession", at: 5 * time.Second, events: []Event{menuPage(masterObj, classHumanWizard, classCleric)}, wantRule: "classchange", wantKind: actBypass, wantPayload: masterBypass(masterObj, "change_class 11")},
+		{name: "talk", at: time.Second, setup: masterInSight, wantRule: "classchange", wantKind: ActTalk},
+		{name: "first transfer's menu", at: 3 * time.Second, events: []Event{masterPage(masterObj)}, wantRule: "classchange", wantKind: ActBypass, wantPayload: masterBypass(masterObj, "1stClass")},
+		{name: "the line's profession", at: 5 * time.Second, events: []Event{menuPage(masterObj, classHumanWizard, classCleric)}, wantRule: "classchange", wantKind: ActBypass, wantPayload: masterBypass(masterObj, "change_class 11")},
 	})
 }

@@ -178,7 +178,7 @@ func TestValuablesLedger(t *testing.T) {
 		walkOn(t, b)
 		now := at(time.Second)
 		rule, a := b.decide(now)
-		if rule != "valuables" || a.kind != actMove {
+		if rule != "valuables" || a.kind != ActMove {
 			t.Fatalf("decide away from the anchor = %q, %d; want rule valuables walking", rule, a.kind)
 		}
 		if to := moveTarget(a.payload); to.X <= 0 || b.walk.arrive != anchorArrive || horizontal2(b.walk.dest, anchor) > 0 {
@@ -187,7 +187,7 @@ func TestValuablesLedger(t *testing.T) {
 		now = at(time.Minute)
 		b.handle([]Event{TeleportToLocation{ObjectID: selfID, Pos: Point{X: 2950}}}, now)
 		now = now.Add(time.Second)
-		if rule, a := b.decide(now); rule != "valuables" || a.kind != actHold {
+		if rule, a := b.decide(now); rule != "valuables" || a.kind != ActHold {
 			t.Errorf("decide at the anchor = %q, %d; want rule valuables holding the turn, no leg", rule, a.kind)
 		}
 		if v.round.anchor != anchor || !v.round.open || !v.round.start.Equal(t0) {

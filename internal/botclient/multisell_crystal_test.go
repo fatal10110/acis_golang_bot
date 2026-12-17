@@ -43,9 +43,9 @@ func newLuxuryBrain(t *testing.T, items ...Item) *Brain {
 	}
 	list := &multisellList{
 		name: luxuryLists[0], id: luxuryListID, rows: []datapack.MultisellRow{row},
-		reach: []multisellReach{{npc: luxuryMerchant, bypasses: []string{"multisell " + luxuryLists[0]}}},
+		reach: []MultisellReach{{npc: luxuryMerchant, bypasses: []string{"multisell " + luxuryLists[0]}}},
 	}
-	m.multisells[cSword] = []multisellSource{{list: list}}
+	m.multisells[cSword] = []MultisellSource{{list: list}}
 	m.luxuryGear = indexExchangeGear(m.multisells, m.gear, luxuryLists...)
 	m.spawns[luxuryMerchant] = []Point{{X: 3000}}
 	return b
@@ -135,7 +135,7 @@ func TestLuxuryPlan(t *testing.T) {
 		{name: "no crystals, none listed"},
 		{name: "buying off", listed: map[int32]int64{crystalC: 1000, crystalD: 300}, setup: func(b *Brain) { b.persona.Gear.Buy = false }},
 		{name: "the row refused", listed: map[int32]int64{crystalC: 1000, crystalD: 300}, setup: func(b *Brain) {
-			b.exchange.refused = map[multisellSource]bool{b.cfg.Travel.multisellSources(cSword)[0]: true}
+			b.exchange.refused = map[MultisellSource]bool{b.cfg.Travel.multisellSources(cSword)[0]: true}
 		}},
 		{name: "a store lists the sword for less", listed: map[int32]int64{crystalC: 1000, crystalD: 300, cSword: 10000}, setup: func(b *Brain) { b.listings.items = []int32{cSword} }, price: 10000, store: true},
 	}
@@ -298,11 +298,11 @@ func TestLuxuryExchange(t *testing.T) {
 				t.Fatalf("no visit to the merchant in sight: %+v", b.exchange.v)
 			}
 			b.handleOne(t, luxuryPage, t0)
-			dualStep(t, b, at(time.Second), actBypass, botwire.EncodeRequestBypassToServer(npcBypass(luxuryObj, "multisell 300974001")))
-			dualStep(t, b, at(1500*time.Millisecond), actHold, nil)
+			dualStep(t, b, at(time.Second), ActBypass, botwire.EncodeRequestBypassToServer(npcBypass(luxuryObj, "multisell 300974001")))
+			dualStep(t, b, at(1500*time.Millisecond), ActHold, nil)
 			b.handleOne(t, luxuryShown(tt.shownC), at(2*time.Second))
 			if tt.choose {
-				dualStep(t, b, at(2*time.Second), actMultiSellChoose, botwire.EncodeMultiSellChoose(luxuryListID, 1, 1))
+				dualStep(t, b, at(2*time.Second), ActMultiSellChoose, botwire.EncodeMultiSellChoose(luxuryListID, 1, 1))
 				return
 			}
 			end := at(2 * time.Second)
@@ -376,9 +376,9 @@ func TestLuxurySetSpend(t *testing.T) {
 			Ingredients: []datapack.MultisellItem{{ItemID: crystalC, Count: luxuryC}, {ItemID: crystalD, Count: luxuryD}},
 			Products:    []datapack.MultisellItem{{ItemID: setChest, Count: 1}},
 		}},
-		reach: []multisellReach{{npc: alexandria, bypasses: []string{"multisell " + luxuryLists[1]}}},
+		reach: []MultisellReach{{npc: alexandria, bypasses: []string{"multisell " + luxuryLists[1]}}},
 	}
-	m.multisells = map[int32][]multisellSource{setChest: {{list: list}}}
+	m.multisells = map[int32][]MultisellSource{setChest: {{list: list}}}
 	m.luxuryGear = indexExchangeGear(m.multisells, m.gear, luxuryLists...)
 	m.spawns[alexandria] = []Point{{X: 3000}}
 

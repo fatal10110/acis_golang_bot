@@ -94,7 +94,7 @@ func TestCheckedSteps(t *testing.T) {
 					b.world.Apply(NPCInfo{ObjectID: engageMob, NPCID: 20001, Attackable: true, Pos: tt.mob}, t0)
 				}
 				a := tt.step(b)
-				if a.kind != actMove {
+				if a.kind != ActMove {
 					if tt.dist != 0 {
 						t.Fatalf("seed %d: kind %v, want a move", seed, a.kind)
 					}
@@ -140,11 +140,11 @@ func TestDisengageWalledIn(t *testing.T) {
 	for seed := range uint64(8) {
 		b, _, _ := newNavBrain(t, n, Persona{}, self)
 		b.rng = rand.New(rand.NewPCG(seed, seed))
-		if a := b.turnAround(b.rng.Float64()*2*math.Pi, t0); a.kind != actHold {
+		if a := b.turnAround(b.rng.Float64()*2*math.Pi, t0); a.kind != ActHold {
 			t.Fatalf("seed %d: turn step kind %v, want none to hold in the closet", seed, a.kind)
 		}
 		a := b.disengage(t0)
-		if a.kind != actMove {
+		if a.kind != ActMove {
 			t.Fatalf("seed %d: kind %v, want a move", seed, a.kind)
 		}
 		if to := moveTarget(a.payload); to.X != self.X || to.Y != self.Y || to.Z != geotest.Ground {
@@ -171,15 +171,15 @@ func TestSideStepWalledInBlacklists(t *testing.T) {
 		}
 		a := b.fight(engageMob, now)
 		switch a.kind {
-		case actAttack:
+		case ActAttack:
 			attacks++
-		case actMove:
+		case ActMove:
 			moves++
-		case actHold:
+		case ActHold:
 		default:
 			t.Fatalf("fight sent kind %v, want an attack, a move or nothing", a.kind)
 		}
-		if a.kind != actHold {
+		if a.kind != ActHold {
 			if sent, err := b.send(a, now); err != nil || !sent {
 				t.Fatalf("send %v: sent %v, err %v", a.kind, sent, err)
 			}

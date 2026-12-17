@@ -5,15 +5,12 @@ package botclient
 
 // The bot's operational send limits (pacing.go).
 const (
-	FrameRate      = frameRate
-	FrameBurst     = frameBurst
-	EmoteGap       = emoteGap
-	ChatGap        = chatGap
-	BypassGap      = bypassGap
-	DropGap        = dropGap
-	CraftGap       = craftGap
-	MultiSellGap   = multiSellGap
-	KeepaliveAfter = keepaliveAfter
+	FrameBurst   = frameBurst
+	EmoteGap     = emoteGap
+	ChatGap      = chatGap
+	BypassGap    = bypassGap
+	DropGap      = dropGap
+	MultiSellGap = multiSellGap
 )
 
 // ClassHumanMystic is the class the trainer's prefix plays.

@@ -145,7 +145,7 @@ func TestEarnFarms(t *testing.T) {
 		t.Fatalf("spot held %v earning %v, want an earning spot", b.spot.held, b.spot.earning)
 	}
 	b.spot.arrived = true
-	b.world.Self.move = stopAt(b.spot.at)
+	b.world.Self.move = StopAt(b.spot.at)
 	b.world.Apply(NPCInfo{ObjectID: mob, NPCID: toadNPC, Attackable: true, Pos: Point{X: b.spot.at.X + 300, Y: b.spot.at.Y, Z: b.spot.at.Z}}, at(time.Second))
 	a, ok := b.ruleFarm(at(2 * time.Second))
 	if !ok || a.object != mob {

@@ -69,7 +69,7 @@ func TestBrainGearWearScenario(t *testing.T) {
 					if !ok {
 						break
 					}
-					if a.kind != actUseItem {
+					if a.kind != ActUseItem {
 						t.Fatalf("step %d: ruleGear = %+v, want a UseItem", i, a)
 					}
 					now = now.Add(time.Second)

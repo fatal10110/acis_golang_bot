@@ -482,7 +482,7 @@ type Build struct {
 // weaponsAllowed, its charge conditions, and Undead for a skill that goes at
 // undead targets only.
 func (s Step) fromTable() Step {
-	e := skillTable[s.Skill]
+	e := SkillTable[s.Skill]
 	if s.Weapons == nil {
 		s.Weapons = e.Weapons
 	}
@@ -516,7 +516,7 @@ func rowFrom(from, skill, row int32) int32 {
 	if from != 0 {
 		return from
 	}
-	if granted := skillTable[skill].Granted[row]; granted > firstLevel(row) {
+	if granted := SkillTable[skill].Granted[row]; granted > firstLevel(row) {
 		return granted
 	}
 	return 0
@@ -535,7 +535,7 @@ func firstLevel(class int32) int32 {
 
 // fromTable is bf marked Party when its skill targets the party.
 func (bf Buff) fromTable() Buff {
-	bf.Party = bf.Party || skillTable[bf.Skill].Target == "PARTY"
+	bf.Party = bf.Party || SkillTable[bf.Skill].Target == "PARTY"
 	return bf
 }
 
@@ -544,15 +544,15 @@ func (bf Buff) fromTable() Buff {
 // fighters play their base rows (fighterKits, S6), the mystics theirs
 // (kits_mystic.go, S7).
 var lineKits = map[int32]ClassKit{
-	classHumanMystic:  humanMysticKit,
-	classElvenMystic:  elvenMysticKit,
-	classDarkMystic:   darkMysticKit,
-	classOrcMystic:    orcMysticKit,
-	HumanFighter.ID:   humanFighterKit,
-	ElvenFighter.ID:   elvenFighterKit,
-	DarkFighter.ID:    darkFighterKit,
-	OrcFighter.ID:     orcFighterKit,
-	DwarvenFighter.ID: dwarvenFighterKit,
+	classHumanMystic:  HumanMysticKit,
+	classElvenMystic:  ElvenMysticKit,
+	classDarkMystic:   DarkMysticKit,
+	classOrcMystic:    OrcMysticKit,
+	HumanFighter.ID:   HumanFighterKit,
+	ElvenFighter.ID:   ElvenFighterKit,
+	DarkFighter.ID:    DarkFighterKit,
+	OrcFighter.ID:     OrcFighterKit,
+	DwarvenFighter.ID: DwarvenFighterKit,
 }
 
 // professionKit is the kit of class's nearest profession with one in
@@ -562,7 +562,7 @@ var lineKits = map[int32]ClassKit{
 // not hold).
 func professionKit(class int32) (ClassKit, int32, bool) {
 	for id := class; id >= 0; {
-		if k, ok := professionKits[id]; ok {
+		if k, ok := ProfessionKits[id]; ok {
 			return k, id, true
 		}
 		parent, ok := datapack.ParentClass(id)
@@ -600,7 +600,7 @@ func CompileBuild(race, class, level int32, role Role, choice BranchChoice) Buil
 	bd := Build{Role: role, Thresholds: defaultThresholds, Race: RaceProfile{Race: race, Professions: make(map[int32]int32)}}
 	k := &bd.Kit
 	k.Gear, k.Dyes, k.DyeStats = gearClassOf(defaultGearClasses(), class), defaultDyeTable()[class], dyeStats[class]
-	if l, ok := chooseLine(class, role, choice); ok {
+	if l, ok := ChooseLine(class, role, choice); ok {
 		bd.Branch = l.first
 		parent, _ := datapack.ParentClass(class)
 		if parent < 0 {
@@ -608,10 +608,10 @@ func CompileBuild(race, class, level int32, role Role, choice BranchChoice) Buil
 		}
 		if parent < 0 || class == l.first {
 			bd.Race.Professions[l.first] = l.second
-			if w := branchWeapons[l.second]; w != nil {
+			if w := BranchWeapons[l.second]; w != nil {
 				k.Gear.Weapons, k.Gear.Shield = w, false
 			}
-			if w := lineWeapons[l.second]; w != nil && class == l.first {
+			if w := LineWeapons[l.second]; w != nil && class == l.first {
 				k.Gear.Weapons, k.Gear.Shield = w, false
 			}
 		}

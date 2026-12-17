@@ -17,7 +17,7 @@ const saleTownWs int32 = 0x7a01 // the Giran workshop's owner
 // with a workshop listing l in each town of at (owner saleTownWs, then
 // the next ids), and the HP potions it carried at its spot gone: a supply
 // trip is due (causePotions).
-func newSaleTownBrain(t *testing.T, adena int32, l marketListing, at ...Point) (*Brain, *StoreRegistry) {
+func newSaleTownBrain(t *testing.T, adena int32, l MarketListing, at ...Point) (*Brain, *StoreRegistry) {
 	t.Helper()
 	b := withSale(newAnyTownBrain(t, adena, lootStack(saleScrollObj, artisanScroll, 1)))
 	b.persona.Gear.Buy = false
@@ -46,7 +46,7 @@ func TestSaleTown(t *testing.T) {
 	tests := []struct {
 		name    string
 		adena   int32
-		listing marketListing
+		listing MarketListing
 		at      []Point
 		setup   func(b *Brain)
 		want    Point
@@ -56,9 +56,9 @@ func TestSaleTown(t *testing.T) {
 		{name: "no workshop on the board", at: []Point{}},
 		{
 			name:    "the Giran workshop lists its recipe",
-			listing: marketListing{createItem: 3, craft: []marketCraftRow{{recipe: artisanRecipe, product: artisansSword, fee: 1000}}},
+			listing: MarketListing{createItem: 3, craft: []MarketCraftRow{{recipe: artisanRecipe, product: artisansSword, fee: 1000}}},
 		},
-		{name: "the Giran workshop two levels short", listing: marketListing{createItem: 2}},
+		{name: "the Giran workshop two levels short", listing: MarketListing{createItem: 2}},
 		{name: "a fare at or over the price", setup: func(b *Brain) { b.cfg.Travel.prices[artisanScroll] = giranFare }},
 		{name: "adena under the fare", adena: giranFare - 1},
 		{name: "no fare within MaxPrice", setup: func(b *Brain) { b.persona.Travel.MaxPrice = giranFare - 1 }},
@@ -134,7 +134,7 @@ func TestSaleTownTrip(t *testing.T) {
 			}
 			rule, a := b.decide(at0())
 			v := &b.supplyTrip
-			if rule != "supply" || a.kind != actMove || v.cause != tt.wantCause || v.town != tt.wantTown || v.gate != tt.wantGate {
+			if rule != "supply" || a.kind != ActMove || v.cause != tt.wantCause || v.town != tt.wantTown || v.gate != tt.wantGate {
 				t.Fatalf("decide = rule %q action %d, trip cause %d to %v gate %v: want a cause %d trip's move to %v, gate %v",
 					rule, a.kind, v.cause, v.town, v.gate, tt.wantCause, tt.wantTown, tt.wantGate)
 			}
@@ -150,10 +150,10 @@ func TestSaleTownTrip(t *testing.T) {
 // with no Giran workshop that may buy it (gone, or listing the recipe)
 // nothing is posted and nothing holds the bot in Giran.
 func TestSaleTownPost(t *testing.T) {
-	listed := marketListing{createItem: 3, craft: []marketCraftRow{{recipe: artisanRecipe, product: artisansSword, fee: 1000}}}
+	listed := MarketListing{createItem: 3, craft: []MarketCraftRow{{recipe: artisanRecipe, product: artisansSword, fee: 1000}}}
 	tests := []struct {
 		name    string
-		listing marketListing
+		listing MarketListing
 		at      []Point
 		want    bool
 	}{
@@ -164,7 +164,7 @@ func TestSaleTownPost(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			b, r := newSaleTownBrain(t, 100_000, tt.listing, tt.at...)
-			b.world.Self.move = stopAt(giranTown)
+			b.world.Self.move = StopAt(giranTown)
 			b.townArrival()
 			now := at0()
 			_, held := b.ruleHandover(now)

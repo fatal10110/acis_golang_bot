@@ -17,15 +17,15 @@ const gkTownObj = gkObj
 // the town of 30059 for 1000, index 3 its own town for nothing and index 4
 // a hunting ground with no gatekeeper for 100.
 func townTravelMap() *TravelMap {
-	return &TravelMap{gatekeepers: []gatekeeper{
-		{npcID: 30006, at: Point{X: 2000}, dests: []destination{
+	return &TravelMap{gatekeepers: []Gatekeeper{
+		{npcID: 30006, at: Point{X: 2000}, dests: []Destination{
 			{index: 0, at: Point{X: -50000}, price: 18000},
 			{index: 2, at: Point{X: 95000}, price: 1000},
 			{index: 3, at: Point{X: 2500}},
 			{index: 4, at: Point{X: 60000}, price: 100},
 		}},
-		{npcID: 30059, at: Point{X: 95500}, dests: []destination{{index: 0, at: Point{X: 2000}, price: 1000}}},
-		{npcID: 30080, at: Point{X: -50500}, dests: []destination{{index: 0, at: Point{X: 2000}, price: 18000}}},
+		{npcID: 30059, at: Point{X: 95500}, dests: []Destination{{index: 0, at: Point{X: 2000}, price: 1000}}},
+		{npcID: 30080, at: Point{X: -50500}, dests: []Destination{{index: 0, at: Point{X: 2000}, price: 18000}}},
 	}}
 }
 
@@ -76,23 +76,23 @@ func TestBrainTownHop(t *testing.T) {
 	runTrainerSteps(t, b, []trainerStep{
 		{name: "first decision starts the idle spell", at: time.Second},
 		{name: "idle", at: 60 * time.Second},
-		{name: "hop due: leg to the gatekeeper", at: 61 * time.Second, wantRule: "travel", wantKind: actMove},
+		{name: "hop due: leg to the gatekeeper", at: 61 * time.Second, wantRule: "travel", wantKind: ActMove},
 		{
 			name: "gatekeeper in sight: select", at: 62 * time.Second,
-			setup:    func(b *Brain) { b.world.Self.move = stopAt(Point{X: 1900}) },
+			setup:    func(b *Brain) { b.world.Self.move = StopAt(Point{X: 1900}) },
 			events:   []Event{NPCInfo{ObjectID: gkTownObj, NPCID: 30006, Pos: Point{X: 2000}}},
-			wantRule: "travel", wantKind: actSelect,
+			wantRule: "travel", wantKind: ActSelect,
 		},
-		{name: "talk", at: 63 * time.Second, events: []Event{MyTargetSelected{ObjectID: gkTownObj}}, wantRule: "travel", wantKind: actTalk},
-		{name: "list link", at: 64 * time.Second, events: []Event{NpcHtmlMessage{ObjectID: gkTownObj, HTML: gkPage(gkTownObj)}}, wantRule: "travel", wantKind: actBypass, wantPayload: botwire.EncodeRequestBypassToServer("npc_" + itoa(gkTownObj) + "_teleport_request")},
-		{name: "the other town's link", at: 65 * time.Second, events: []Event{NpcHtmlMessage{ObjectID: gkTownObj, HTML: gkList(gkTownObj, 0, 2, 3, 4)}}, wantRule: "travel", wantKind: actBypass, wantPayload: botwire.EncodeRequestBypassToServer("npc_" + itoa(gkTownObj) + "_teleport 2")},
+		{name: "talk", at: 63 * time.Second, events: []Event{MyTargetSelected{ObjectID: gkTownObj}}, wantRule: "travel", wantKind: ActTalk},
+		{name: "list link", at: 64 * time.Second, events: []Event{NpcHtmlMessage{ObjectID: gkTownObj, HTML: gkPage(gkTownObj)}}, wantRule: "travel", wantKind: ActBypass, wantPayload: botwire.EncodeRequestBypassToServer("npc_" + itoa(gkTownObj) + "_teleport_request")},
+		{name: "the other town's link", at: 65 * time.Second, events: []Event{NpcHtmlMessage{ObjectID: gkTownObj, HTML: gkList(gkTownObj, 0, 2, 3, 4)}}, wantRule: "travel", wantKind: ActBypass, wantPayload: botwire.EncodeRequestBypassToServer("npc_" + itoa(gkTownObj) + "_teleport 2")},
 		{name: "wait for the teleport", at: 66 * time.Second, wantRule: "travel"},
 	})
 	if err := b.handle([]Event{TeleportToLocation{ObjectID: selfID, Pos: Point{X: 95000}}}, at(67*time.Second)); err != nil {
 		t.Fatal(err)
 	}
 	b.appearing = false // the Appearing went out
-	if rule, a := b.decide(at(68 * time.Second)); rule != "" || a.kind != actHold {
+	if rule, a := b.decide(at(68 * time.Second)); rule != "" || a.kind != ActHold {
 		t.Fatalf("after arrival = %q %d, want idle", rule, a.kind)
 	}
 	if b.trip.v.active() || !b.trip.hopAt.Equal(at(128*time.Second)) {
@@ -124,7 +124,7 @@ func TestPlanHop(t *testing.T) {
 		{name: "gatekeeper shunned", adena: 5000, setup: func(b *Brain) { b.trip.shunned = map[int]time.Time{0: due.Add(time.Hour)} }, wantGK: -1},
 		{name: "nearest gatekeeper", adena: 50000, setup: func(b *Brain) {
 			b.persona.Town.Reach = 100000
-			b.world.Self.move = stopAt(Point{X: 95000})
+			b.world.Self.move = StopAt(Point{X: 95000})
 		}, wantGK: 1, wantDests: []int{0}},
 	}
 	for _, tt := range tests {
@@ -182,9 +182,9 @@ func TestPlanHopSpell(t *testing.T) {
 func TestIdleCenterTown(t *testing.T) {
 	town := Point{X: 3000, Y: 2000}
 	field := Point{X: 7000, Y: 2000}
-	travel := &TravelMap{gatekeepers: []gatekeeper{
-		{npcID: 30006, at: town, dests: []destination{{index: 0, at: Point{X: 95000}, price: 1000}}},
-		{npcID: 30059, at: Point{X: 95500}, dests: []destination{{index: 0, at: town, price: 1000}}},
+	travel := &TravelMap{gatekeepers: []Gatekeeper{
+		{npcID: 30006, at: town, dests: []Destination{{index: 0, at: Point{X: 95000}, price: 1000}}},
+		{npcID: 30059, at: Point{X: 95500}, dests: []Destination{{index: 0, at: town, price: 1000}}},
 	}}
 	tests := []struct {
 		name    string
@@ -217,7 +217,7 @@ func TestIdleCenterTown(t *testing.T) {
 			if tc.farm {
 				b.rota = townRota{farm: true, until: at(time.Hour)}
 			}
-			b.world.Self.move = stopAt(tc.from)
+			b.world.Self.move = StopAt(tc.from)
 			b.anchor = tc.from
 			for _, p := range []Point{tc.from, tc.want} {
 				if _, ok := b.walk.plan.Locate(toLoc(p)); !ok {
@@ -235,7 +235,7 @@ func TestIdleCenterTown(t *testing.T) {
 				if d2 := horizontal2(b.walk.dest, tc.want); d2 > int64(p.IdleRadius+1)*int64(p.IdleRadius+1) {
 					t.Fatalf("drift %d to %+v, want within %d of %+v", i, b.walk.dest, p.IdleRadius, tc.want)
 				}
-				if a.kind == actMove && !a.walk {
+				if a.kind == ActMove && !a.walk {
 					t.Fatalf("drift %d: a move outside the walker", i)
 				}
 			}

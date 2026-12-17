@@ -8,21 +8,21 @@ import (
 )
 
 const (
-	// handoverPostTTL bounds how long a recipe hand-over waits unclaimed
+	// HandoverPostTTL bounds how long a recipe hand-over waits unclaimed
 	// (docs/crafter-market.md 7.4, HandoverPost): the customer's supply trip
 	// holds its return leg that long at most, then the post goes.
-	handoverPostTTL = 5 * time.Minute
+	HandoverPostTTL = 5 * time.Minute
 	// handoverClaimTTL bounds a claimed hand-over from its claim to its
 	// end (7.4, the claim TTL): a claim, ready or done hand-over goes once
 	// it passed, and the customer falls back to waiting in the warehouse.
 	handoverClaimTTL = 10 * time.Minute
-	// saleRosterTTL bounds a sale hand-over that names a workshop with no
+	// SaleRosterTTL bounds a sale hand-over that names a workshop with no
 	// listing in the town, one the roster names (7.5, #1005): long enough
 	// for a workshop out hunting to cut its spell, walk or recall home
 	// (its supply trip, supplyTripGap after its last at most) and reach
 	// its town spell's sessions step. The customer holds in town that long
 	// at most.
-	saleRosterTTL = 20 * time.Minute
+	SaleRosterTTL = 20 * time.Minute
 )
 
 // marketBoard is the market board of a StoreRegistry (docs/crafter-market.md
@@ -32,15 +32,15 @@ type marketBoard struct {
 	// version moves on every change of what a read returns.
 	version uint64
 	// listings are the open stores' listings by registry claim.
-	listings map[int]marketListing
+	listings map[int]MarketListing
 	// demand is each customer's gear goal pieces, by its object id.
-	demand    map[int32][]demandPiece
-	handovers map[int]marketHandover
+	demand    map[int32][]DemandPiece
+	handovers map[int]MarketHandover
 	// roster is each workshop's roster entry, by its object id (#1005).
-	roster map[int32]rosterEntry
+	roster map[int32]RosterEntry
 	// wants are each workshop's wants (DH1, docs/demand-hunts.md), by its
 	// object id; claims are the bots' claims on them, by bot and item.
-	wants  map[int32][]wantPiece
+	wants  map[int32][]WantPiece
 	claims map[wantKey]wantClaim
 	// nextGrade are each customer's next-grade pieces, projects each bot's
 	// recipe project's drop-only ingredients and stock each workshop's
@@ -48,33 +48,33 @@ type marketBoard struct {
 	// customer's arrows, enchant scrolls and exchange crystals (DH8,
 	// sourcePieces). Only the ledger reads them (ledgerInput): no brain's
 	// view holds them, so a change of them moves no version.
-	nextGrade map[int32][]gradePiece
-	projects  map[int32][]wantPiece
-	sources   map[int32][]wantPiece
-	stock     map[int32][]stockCount
+	nextGrade map[int32][]GradePiece
+	projects  map[int32][]WantPiece
+	sources   map[int32][]WantPiece
+	stock     map[int32][]StockCount
 	nextID    int
 }
 
 func newMarketBoard() marketBoard {
 	return marketBoard{
-		listings: make(map[int]marketListing), demand: make(map[int32][]demandPiece), handovers: make(map[int]marketHandover), roster: make(map[int32]rosterEntry),
-		wants: make(map[int32][]wantPiece), claims: make(map[wantKey]wantClaim),
-		nextGrade: make(map[int32][]gradePiece), projects: make(map[int32][]wantPiece), sources: make(map[int32][]wantPiece), stock: make(map[int32][]stockCount),
+		listings: make(map[int]MarketListing), demand: make(map[int32][]DemandPiece), handovers: make(map[int]MarketHandover), roster: make(map[int32]RosterEntry),
+		wants: make(map[int32][]WantPiece), claims: make(map[wantKey]wantClaim),
+		nextGrade: make(map[int32][]GradePiece), projects: make(map[int32][]WantPiece), sources: make(map[int32][]WantPiece), stock: make(map[int32][]StockCount),
 	}
 }
 
-// marketListing is what one bot store lists: its kind, its owner, where it
+// MarketListing is what one bot store lists: its kind, its owner, where it
 // stands (the registry claim's town and place) and its rows, those of its
 // kind. updated is when it last changed.
-type marketListing struct {
+type MarketListing struct {
 	kind  storeKind
 	owner int32
 	name  string
 	town  int
 	at    Point
-	sell  []marketSellRow
-	buy   []marketBuyRow
-	craft []marketCraftRow
+	sell  []MarketSellRow
+	buy   []MarketBuyRow
+	craft []MarketCraftRow
 	// createItem and maxMP are a workshop's crafter's Create Item level
 	// and max MP, which bound what it can make for a customer; every
 	// listing of a workshop carries createItem (a scroll sale reads it),
@@ -83,13 +83,13 @@ type marketListing struct {
 	updated           time.Time
 }
 
-// rosterEntry is a workshop's roster entry (#1005, docs/crafter-market.md
+// RosterEntry is a workshop's roster entry (#1005, docs/crafter-market.md
 // 7.5), on the board apart from any store listing: the board town it is
 // in or returns to, its Create Item level, the recipes of its book and
 // the recipe scrolls, sorted, it buys on no sale (skip: one it carries or
 // had its registration refused, buysScroll). A scroll sale names it with
 // no store of it open.
-type rosterEntry struct {
+type RosterEntry struct {
 	owner      int32
 	town       int
 	createItem int32
@@ -98,56 +98,56 @@ type rosterEntry struct {
 }
 
 // same reports whether e and o name the same entry.
-func (e *rosterEntry) same(o *rosterEntry) bool {
+func (e *RosterEntry) same(o *RosterEntry) bool {
 	return e.sameHead(o) && slices.Equal(e.book, o.book)
 }
 
 // sameHead reports whether e and o match but for their books.
-func (e *rosterEntry) sameHead(o *rosterEntry) bool {
+func (e *RosterEntry) sameHead(o *RosterEntry) bool {
 	return e.owner == o.owner && e.town == o.town && e.createItem == o.createItem && slices.Equal(e.skip, o.skip)
 }
 
 // bookIs reports whether e's book is the pages dwarven then common, with
 // no copy of them.
-func (e *rosterEntry) bookIs(dwarven, common []int32) bool {
+func (e *RosterEntry) bookIs(dwarven, common []int32) bool {
 	n := len(dwarven)
 	return len(e.book) == n+len(common) && slices.Equal(e.book[:n], dwarven) && slices.Equal(e.book[n:], common)
 }
 
-// marketSellRow is a sell store's row: count units of item at price each.
-type marketSellRow struct {
+// MarketSellRow is a sell store's row: count units of item at price each.
+type MarketSellRow struct {
 	item    int32
 	enchant uint16
 	count   int32
 	price   int32
 }
 
-// marketBuyRow is a buy store's row: count units of item at price each,
+// MarketBuyRow is a buy store's row: count units of item at price each,
 // wanted of them still bought.
-type marketBuyRow struct {
+type MarketBuyRow struct {
 	item, count, price, wanted int32
 }
 
-// marketCraftRow is a workshop's row: recipe makes product for fee.
-type marketCraftRow struct {
+// MarketCraftRow is a workshop's row: recipe makes product for fee.
+type MarketCraftRow struct {
 	recipe, product, fee int32
 }
 
 // sameRows reports whether l and o list the same store: everything but the
 // update time.
-func (l *marketListing) sameRows(o *marketListing) bool {
+func (l *MarketListing) sameRows(o *MarketListing) bool {
 	return l.kind == o.kind && l.owner == o.owner && l.name == o.name && l.town == o.town && l.at == o.at &&
 		slices.Equal(l.sell, o.sell) && slices.Equal(l.buy, o.buy) && slices.Equal(l.craft, o.craft) &&
 		l.createItem == o.createItem && l.maxMP == o.maxMP
 }
 
 // clone is l with rows of its own.
-func (l marketListing) clone() marketListing {
+func (l MarketListing) clone() MarketListing {
 	l.sell, l.buy, l.craft = slices.Clone(l.sell), slices.Clone(l.buy), slices.Clone(l.craft)
 	return l
 }
 
-// demandPiece is a gear goal piece of a customer: the most it pays for
+// DemandPiece is a gear goal piece of a customer: the most it pays for
 // item, and the recipe that makes it (0 for none known), units of it (1 for
 // a piece, one craft's batch for shots, demandPieces). pays is most bounded
 // by the adena the customer holds past its gear tier's floor (DH6): what a
@@ -155,25 +155,25 @@ func (l marketListing) clone() marketListing {
 // floor, the piece kept on the board all the same. Today's readers of most
 // (workshopGear, crystalWorth, askedShot, the manufacture rows) never read
 // pays.
-type demandPiece struct {
+type DemandPiece struct {
 	item       int32
 	most, pays int64
 	recipe     int32
 	units      int32
 }
 
-// wantPiece is a workshop's want on the board (DH1,
+// WantPiece is a workshop's want on the board (DH1,
 // docs/demand-hunts.md): units of item at price adena a unit, a price its
 // adena past its workshop tier's floor pays (salePays).
-type wantPiece struct {
+type WantPiece struct {
 	item, units int32
 	price       int64
 }
 
-// gradePiece is a piece of a customer's next grade (DH3,
+// GradePiece is a piece of a customer's next grade (DH3,
 // Brain.gradePieces): most is its reference price, pays most bounded by the
 // adena the customer holds past its gear tier's floor.
-type gradePiece struct {
+type GradePiece struct {
 	item       int32
 	most, pays int64
 }
@@ -181,12 +181,12 @@ type gradePiece struct {
 // marketGrade is a next-grade piece of customer.
 type marketGrade struct {
 	customer int32
-	gradePiece
+	GradePiece
 }
 
-// stockCount is count units of a craft item a workshop holds, carried or
+// StockCount is count units of a craft item a workshop holds, carried or
 // in its private warehouse (Brain.stockCounts).
-type stockCount struct {
+type StockCount struct {
 	item  int32
 	count int64
 }
@@ -194,7 +194,7 @@ type stockCount struct {
 // marketWant is a want of workshop owner.
 type marketWant struct {
 	owner int32
-	wantPiece
+	WantPiece
 }
 
 // wantKey names a bot's claim on the want of an item.
@@ -210,27 +210,27 @@ type wantClaim struct {
 	expires   time.Time
 }
 
-// marketDemand is a demand piece of customer.
-type marketDemand struct {
+// MarketDemand is a demand piece of customer.
+type MarketDemand struct {
 	customer int32
-	demandPiece
+	DemandPiece
 }
 
 // handoverState is where a recipe hand-over stands (7.4).
 type handoverState uint8
 
 const (
-	// handoverPosted: the customer posted it, no workshop claimed it.
-	handoverPosted handoverState = iota
-	// handoverClaimed: a workshop of the customer's town claimed it.
-	handoverClaimed
-	// handoverReady: the claiming workshop stands ready for the trade.
-	handoverReady
-	// handoverDone: the scroll changed hands.
-	handoverDone
+	// HandoverPosted: the customer posted it, no workshop claimed it.
+	HandoverPosted handoverState = iota
+	// HandoverClaimed: a workshop of the customer's town claimed it.
+	HandoverClaimed
+	// HandoverReady: the claiming workshop stands ready for the trade.
+	HandoverReady
+	// HandoverDone: the scroll changed hands.
+	HandoverDone
 )
 
-// marketHandover is a recipe hand-over: customer hands recipe's scroll to
+// MarketHandover is a recipe hand-over: customer hands recipe's scroll to
 // crafter (0 until claimed) in the registry town the customer posted it
 // in. A customer sale (DH6, postItemSale) is one too, item set and recipe
 // 0: customer is the bot that holds item and posts it, crafters the buyers
@@ -244,7 +244,7 @@ const (
 // the trade; 0 for a project's. rows are a crafting hand-over's items
 // (#1020, postCraftHandover), recipe and price 0, never changed in place;
 // nil for a recipe's.
-type marketHandover struct {
+type MarketHandover struct {
 	id                int
 	customer, crafter int32
 	recipe, price     int32
@@ -261,15 +261,15 @@ type marketHandover struct {
 	at Point
 }
 
-// marketView is a copy of the board at version: the listings by claim
+// MarketView is a copy of the board at version: the listings by claim
 // order, the demand by customer, the hand-overs by post order and the
 // roster by owner.
-type marketView struct {
+type MarketView struct {
 	version   uint64
-	listings  []marketListing
-	demand    []marketDemand
-	handovers []marketHandover
-	roster    []rosterEntry
+	listings  []MarketListing
+	demand    []MarketDemand
+	handovers []MarketHandover
+	roster    []RosterEntry
 	// wants are the workshops' wants by owner, claims the claims on them
 	// by item then bot, their expiry left out.
 	wants  []marketWant
@@ -279,7 +279,7 @@ type marketView struct {
 // publish sets the listing of the store holding claim at now, its town and
 // place the claim's; it reports false when claim is not held. An unchanged
 // listing keeps its update time and the version.
-func (r *StoreRegistry) publish(claim int, l marketListing, now time.Time) bool {
+func (r *StoreRegistry) publish(claim int, l MarketListing, now time.Time) bool {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	place, ok := r.stores[claim]
@@ -298,7 +298,7 @@ func (r *StoreRegistry) publish(claim int, l marketListing, now time.Time) bool 
 }
 
 // setDemand sets customer's demand to pieces, none removing it.
-func (r *StoreRegistry) setDemand(customer int32, pieces []demandPiece) {
+func (r *StoreRegistry) setDemand(customer int32, pieces []DemandPiece) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	old, had := r.board.demand[customer]
@@ -315,7 +315,7 @@ func (r *StoreRegistry) setDemand(customer int32, pieces []demandPiece) {
 
 // setRoster sets owner's roster entry to e, nil removing it; an unchanged
 // entry keeps the version.
-func (r *StoreRegistry) setRoster(owner int32, e *rosterEntry) {
+func (r *StoreRegistry) setRoster(owner int32, e *RosterEntry) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	old, had := r.board.roster[owner]
@@ -338,7 +338,7 @@ func (r *StoreRegistry) setRoster(owner int32, e *rosterEntry) {
 
 // setWants sets workshop owner's wants to pieces, none removing them (DH1);
 // unchanged wants keep the version.
-func (r *StoreRegistry) setWants(owner int32, pieces []wantPiece) {
+func (r *StoreRegistry) setWants(owner int32, pieces []WantPiece) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	old, had := r.board.wants[owner]
@@ -463,7 +463,7 @@ func (b *marketBoard) wantTotal(item int32) wantTotal {
 }
 
 // wantTotals are the view's wantTotal by item, each item a workshop wants.
-func (v *marketView) wantTotals() map[int32]wantTotal {
+func (v *MarketView) wantTotals() map[int32]wantTotal {
 	return v.totals(false)
 }
 
@@ -471,12 +471,12 @@ func (v *marketView) wantTotals() map[int32]wantTotal {
 // the customers' demand pieces (DH6): a piece adds its units at its pays,
 // one at pays 0 nothing, so it draws no hunter. What a hunter hunts
 // (demandWants) and the bound of its claims (claimWant).
-func (v *marketView) huntTotals() map[int32]wantTotal {
+func (v *MarketView) huntTotals() map[int32]wantTotal {
 	return v.totals(true)
 }
 
 // totals are wantTotals, with the demand pieces with a pays for demand.
-func (v *marketView) totals(demand bool) map[int32]wantTotal {
+func (v *MarketView) totals(demand bool) map[int32]wantTotal {
 	out := make(map[int32]wantTotal)
 	add := func(item, units int32, price int64) {
 		t := out[item]
@@ -516,7 +516,7 @@ func (v *marketView) totals(demand bool) map[int32]wantTotal {
 // customer and recipe when there is one, its crafters set while it is
 // still unclaimed. The post waits handoverPostTTL.
 func (r *StoreRegistry) postHandover(customer, recipe int32, town int, crafters []int32, price int32, now time.Time) int {
-	return r.postHandoverFor(customer, recipe, town, crafters, price, handoverPostTTL, now)
+	return r.postHandoverFor(customer, recipe, town, crafters, price, HandoverPostTTL, now)
 }
 
 // postHandoverFor is postHandover with a post that waits ttl: a sale
@@ -527,7 +527,7 @@ func (r *StoreRegistry) postHandoverFor(customer, recipe int32, town int, crafte
 	r.expireLocked(now)
 	for id, h := range r.board.handovers {
 		if h.customer == customer && h.recipe == recipe {
-			if h.state == handoverPosted && !slices.Equal(h.crafters, crafters) {
+			if h.state == HandoverPosted && !slices.Equal(h.crafters, crafters) {
 				h.crafters = slices.Clone(crafters)
 				r.board.handovers[id] = h
 				r.board.version++
@@ -537,7 +537,7 @@ func (r *StoreRegistry) postHandoverFor(customer, recipe int32, town int, crafte
 	}
 	r.board.nextID++
 	id := r.board.nextID
-	r.board.handovers[id] = marketHandover{id: id, customer: customer, recipe: recipe, price: price, town: town, crafters: slices.Clone(crafters), state: handoverPosted, expires: now.Add(ttl)}
+	r.board.handovers[id] = MarketHandover{id: id, customer: customer, recipe: recipe, price: price, town: town, crafters: slices.Clone(crafters), state: HandoverPosted, expires: now.Add(ttl)}
 	r.board.version++
 	return id
 }
@@ -551,7 +551,7 @@ func (r *StoreRegistry) postCraftHandover(customer, crafter int32, town int, row
 	defer r.mu.Unlock()
 	r.expireLocked(now)
 	for id, h := range r.board.handovers {
-		if h.customer == customer && h.rows != nil && h.state == handoverPosted {
+		if h.customer == customer && h.rows != nil && h.state == HandoverPosted {
 			h.crafters, h.rows, h.town = []int32{crafter}, slices.Clone(rows), town
 			r.board.handovers[id] = h
 			r.board.version++
@@ -560,7 +560,7 @@ func (r *StoreRegistry) postCraftHandover(customer, crafter int32, town int, row
 	}
 	r.board.nextID++
 	id := r.board.nextID
-	r.board.handovers[id] = marketHandover{id: id, customer: customer, town: town, crafters: []int32{crafter}, rows: slices.Clone(rows), state: handoverPosted, expires: now.Add(handoverPostTTL)}
+	r.board.handovers[id] = MarketHandover{id: id, customer: customer, town: town, crafters: []int32{crafter}, rows: slices.Clone(rows), state: HandoverPosted, expires: now.Add(HandoverPostTTL)}
 	r.board.version++
 	return id
 }
@@ -575,7 +575,7 @@ func (r *StoreRegistry) postItemSale(holder, item int32, town int, buyers []int3
 	r.expireLocked(now)
 	for id, h := range r.board.handovers {
 		if h.customer == holder && h.item == item {
-			if h.state == handoverPosted && (h.price != price || !slices.Equal(h.crafters, buyers)) {
+			if h.state == HandoverPosted && (h.price != price || !slices.Equal(h.crafters, buyers)) {
 				h.crafters, h.price = slices.Clone(buyers), price
 				r.board.handovers[id] = h
 				r.board.version++
@@ -585,7 +585,7 @@ func (r *StoreRegistry) postItemSale(holder, item int32, town int, buyers []int3
 	}
 	r.board.nextID++
 	id := r.board.nextID
-	r.board.handovers[id] = marketHandover{id: id, customer: holder, item: item, price: price, town: town, crafters: slices.Clone(buyers), state: handoverPosted, expires: now.Add(ttl)}
+	r.board.handovers[id] = MarketHandover{id: id, customer: holder, item: item, price: price, town: town, crafters: slices.Clone(buyers), state: HandoverPosted, expires: now.Add(ttl)}
 	r.board.version++
 	return id
 }
@@ -595,11 +595,11 @@ func (r *StoreRegistry) postItemSale(holder, item int32, town int, buyers []int3
 // posted in another town (docs/crafter-market.md 7.4: only a workshop of
 // the customer's town claims) or crafter is not one the post names.
 func (r *StoreRegistry) claimHandover(id int, crafter int32, town int, now time.Time) bool {
-	return r.moveHandover(id, now, func(h *marketHandover) bool {
-		if h.state != handoverPosted || crafter == 0 || h.town != town || !slices.Contains(h.crafters, crafter) {
+	return r.moveHandover(id, now, func(h *MarketHandover) bool {
+		if h.state != HandoverPosted || crafter == 0 || h.town != town || !slices.Contains(h.crafters, crafter) {
 			return false
 		}
-		h.state, h.crafter, h.expires = handoverClaimed, crafter, now.Add(handoverClaimTTL)
+		h.state, h.crafter, h.expires = HandoverClaimed, crafter, now.Add(handoverClaimTTL)
 		return true
 	})
 }
@@ -607,11 +607,11 @@ func (r *StoreRegistry) claimHandover(id int, crafter int32, town int, now time.
 // readyHandover marks hand-over id, which crafter claimed, ready at now,
 // the crafter standing at at.
 func (r *StoreRegistry) readyHandover(id int, crafter int32, at Point, now time.Time) bool {
-	return r.moveHandover(id, now, func(h *marketHandover) bool {
-		if h.state != handoverClaimed || h.crafter != crafter {
+	return r.moveHandover(id, now, func(h *MarketHandover) bool {
+		if h.state != HandoverClaimed || h.crafter != crafter {
 			return false
 		}
-		h.state, h.at = handoverReady, at
+		h.state, h.at = HandoverReady, at
 		return true
 	})
 }
@@ -619,18 +619,18 @@ func (r *StoreRegistry) readyHandover(id int, crafter int32, at Point, now time.
 // doneHandover marks ready hand-over id done at now, by its customer or
 // its crafter. It stays until its claim's end.
 func (r *StoreRegistry) doneHandover(id int, by int32, now time.Time) bool {
-	return r.moveHandover(id, now, func(h *marketHandover) bool {
-		if h.state != handoverReady || by != h.customer && by != h.crafter {
+	return r.moveHandover(id, now, func(h *MarketHandover) bool {
+		if h.state != HandoverReady || by != h.customer && by != h.crafter {
 			return false
 		}
-		h.state = handoverDone
+		h.state = HandoverDone
 		return true
 	})
 }
 
 // moveHandover applies step to live hand-over id at now; a step that
 // applies moves the version.
-func (r *StoreRegistry) moveHandover(id int, now time.Time, step func(*marketHandover) bool) bool {
+func (r *StoreRegistry) moveHandover(id int, now time.Time, step func(*MarketHandover) bool) bool {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.expireLocked(now)
@@ -651,11 +651,11 @@ func (r *StoreRegistry) leave(bot int32) {
 	defer r.mu.Unlock()
 	b := &r.board
 	n := len(b.listings) + len(b.demand) + len(b.handovers) + len(b.roster) + len(b.wants) + len(b.claims)
-	maps.DeleteFunc(b.listings, func(_ int, l marketListing) bool { return l.owner == bot })
+	maps.DeleteFunc(b.listings, func(_ int, l MarketListing) bool { return l.owner == bot })
 	delete(b.demand, bot)
 	delete(b.roster, bot)
 	delete(b.wants, bot)
-	maps.DeleteFunc(b.handovers, func(_ int, h marketHandover) bool { return h.customer == bot || h.crafter == bot })
+	maps.DeleteFunc(b.handovers, func(_ int, h MarketHandover) bool { return h.customer == bot || h.crafter == bot })
 	maps.DeleteFunc(b.claims, func(k wantKey, _ wantClaim) bool { return k.bot == bot })
 	delete(b.nextGrade, bot)
 	delete(b.projects, bot)
@@ -677,29 +677,29 @@ func (r *StoreRegistry) boardVersion(now time.Time) uint64 {
 // snapshot copies the board at now when its version moved from since: a
 // brain keeps its view and passes its version, and copies only where a
 // market, trip, target or hand-over decision runs.
-func (r *StoreRegistry) snapshot(since uint64, now time.Time) (marketView, bool) {
+func (r *StoreRegistry) snapshot(since uint64, now time.Time) (MarketView, bool) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.expireLocked(now)
 	if r.board.version == since {
-		return marketView{}, false
+		return MarketView{}, false
 	}
 	return r.viewLocked(), true
 }
 
 // viewLocked is a copy of the board. r.mu must be held.
-func (r *StoreRegistry) viewLocked() marketView {
+func (r *StoreRegistry) viewLocked() MarketView {
 	b := &r.board
-	v := marketView{version: b.version}
+	v := MarketView{version: b.version}
 	for _, claim := range slices.Sorted(maps.Keys(b.listings)) {
 		v.listings = append(v.listings, b.listings[claim].clone())
 	}
 	for _, c := range slices.Sorted(maps.Keys(b.demand)) {
 		for _, p := range b.demand[c] {
-			v.demand = append(v.demand, marketDemand{customer: c, demandPiece: p})
+			v.demand = append(v.demand, MarketDemand{customer: c, DemandPiece: p})
 		}
 	}
-	v.handovers = slices.SortedFunc(maps.Values(b.handovers), func(a, b marketHandover) int { return cmp.Compare(a.id, b.id) })
+	v.handovers = slices.SortedFunc(maps.Values(b.handovers), func(a, b MarketHandover) int { return cmp.Compare(a.id, b.id) })
 	for _, o := range slices.Sorted(maps.Keys(b.roster)) {
 		// An entry's book and skip are never changed in place
 		// (setRoster), so the view shares them.
@@ -707,7 +707,7 @@ func (r *StoreRegistry) viewLocked() marketView {
 	}
 	for _, o := range slices.Sorted(maps.Keys(b.wants)) {
 		for _, p := range b.wants[o] {
-			v.wants = append(v.wants, marketWant{owner: o, wantPiece: p})
+			v.wants = append(v.wants, marketWant{owner: o, WantPiece: p})
 		}
 	}
 	for _, c := range b.claims {
@@ -726,20 +726,20 @@ func (r *StoreRegistry) ledgerInput(now time.Time) ledgerInput {
 	defer r.mu.Unlock()
 	r.expireLocked(now)
 	b := &r.board
-	in := ledgerInput{marketView: r.viewLocked(), stock: make(map[int32]int64)}
+	in := ledgerInput{MarketView: r.viewLocked(), stock: make(map[int32]int64)}
 	for _, c := range slices.Sorted(maps.Keys(b.nextGrade)) {
 		for _, p := range b.nextGrade[c] {
-			in.grade = append(in.grade, marketGrade{customer: c, gradePiece: p})
+			in.grade = append(in.grade, marketGrade{customer: c, GradePiece: p})
 		}
 	}
 	for _, o := range slices.Sorted(maps.Keys(b.projects)) {
 		for _, p := range b.projects[o] {
-			in.projects = append(in.projects, marketWant{owner: o, wantPiece: p})
+			in.projects = append(in.projects, marketWant{owner: o, WantPiece: p})
 		}
 	}
 	for _, c := range slices.Sorted(maps.Keys(b.sources)) {
 		for _, p := range b.sources[c] {
-			in.sources = append(in.sources, marketWant{owner: c, wantPiece: p})
+			in.sources = append(in.sources, marketWant{owner: c, WantPiece: p})
 		}
 	}
 	for _, st := range b.stock {
@@ -751,7 +751,7 @@ func (r *StoreRegistry) ledgerInput(now time.Time) ledgerInput {
 }
 
 // setNextGrade sets customer's next-grade pieces, none removing them (DH3).
-func (r *StoreRegistry) setNextGrade(customer int32, pieces []gradePiece) {
+func (r *StoreRegistry) setNextGrade(customer int32, pieces []GradePiece) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	putPieces(r.board.nextGrade, customer, pieces)
@@ -759,14 +759,14 @@ func (r *StoreRegistry) setNextGrade(customer int32, pieces []gradePiece) {
 
 // setProjects sets the drop-only ingredients of owner's recipe project,
 // none removing them (DH3).
-func (r *StoreRegistry) setProjects(owner int32, pieces []wantPiece) {
+func (r *StoreRegistry) setProjects(owner int32, pieces []WantPiece) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	putPieces(r.board.projects, owner, pieces)
 }
 
 // setStock sets workshop owner's craft stock, none removing it (DH3).
-func (r *StoreRegistry) setStock(owner int32, stock []stockCount) {
+func (r *StoreRegistry) setStock(owner int32, stock []StockCount) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	putPieces(r.board.stock, owner, stock)
@@ -787,7 +787,7 @@ func putPieces[T any](m map[int32][]T, owner int32, pieces []T) {
 func (r *StoreRegistry) expireLocked(now time.Time) {
 	b := &r.board
 	n := len(b.handovers) + len(b.claims)
-	maps.DeleteFunc(b.handovers, func(_ int, h marketHandover) bool { return !now.Before(h.expires) })
+	maps.DeleteFunc(b.handovers, func(_ int, h MarketHandover) bool { return !now.Before(h.expires) })
 	maps.DeleteFunc(b.claims, func(_ wantKey, c wantClaim) bool { return !now.Before(c.expires) })
 	if len(b.handovers)+len(b.claims) != n {
 		b.version++

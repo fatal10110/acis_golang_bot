@@ -92,7 +92,7 @@ func TestLootKeepsToSCC(t *testing.T) {
 			b.loot.items = []int32{engageItem}
 			a, ok := b.ruleLoot(t0.Add(time.Second))
 			switch {
-			case tt.same && (!ok || a.kind != actPickup):
+			case tt.same && (!ok || a.kind != ActPickup):
 				t.Errorf("ruleLoot = kind %v ok %v (%s), want the pick-up", a.kind, ok, b.walk.reason)
 			case !tt.same && (ok || len(b.loot.items) != 0):
 				t.Errorf("ruleLoot = kind %v ok %v, queue %v, want the item given up", a.kind, ok, b.loot.items)
@@ -109,13 +109,13 @@ func TestLootKeepsToSCC(t *testing.T) {
 func TestWalkerIsolatedRecallHolds(t *testing.T) {
 	n := testNav(t)
 	b, _, _ := newNavBrain(t, n, Persona{}, scenePoint(geotest.PitInside, 0, 0))
-	if a, _ := walkStep(t, b, scenePoint(geotest.PitOutside, 0, 0), t0); a.kind != actUserCommand {
+	if a, _ := walkStep(t, b, scenePoint(geotest.PitOutside, 0, 0), t0); a.kind != ActUserCommand {
 		t.Fatalf("kind %v (%s), want /unstuck", a.kind, b.walk.reason)
 	}
 	b.world.Self.castEnd = t0.Add(5 * time.Minute)
 	for _, at := range []time.Duration{time.Second, 2 * time.Minute, 4 * time.Minute} {
 		dest := scenePoint(geotest.PitOutside, 0, int(at/time.Minute)+1)
-		if a, st := b.goTo(dest, walkSlop, walkMelee, t0.Add(at)); a.kind != actHold || st != walkWalking {
+		if a, st := b.goTo(dest, walkSlop, walkMelee, t0.Add(at)); a.kind != ActHold || st != walkWalking {
 			t.Fatalf("at %v: kind %v status %v (%s), want a hold through the recall", at, a.kind, st, b.walk.reason)
 		}
 	}

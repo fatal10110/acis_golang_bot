@@ -215,7 +215,7 @@ func TestIndexPotionHeals(t *testing.T) {
 		735:                 {Kind: datapack.EtcPotion, Skills: []datapack.SkillRef{{ID: 2012, Level: 1}}},
 	}
 	skills := map[datapack.SkillRef]datapack.Skill{
-		{ID: 2031, Level: 1}: {Effects: []datapack.Effect{{Name: "HealOverTime", StackType: hpRecover, Time: 2, Count: 7, Value: 16}}},
+		{ID: 2031, Level: 1}: {Effects: []datapack.Effect{{Name: "HealOverTime", StackType: HpRecover, Time: 2, Count: 7, Value: 16}}},
 		{ID: 2012, Level: 1}: {Effects: []datapack.Effect{{Name: "Buff", StackType: "attack_time_down", Time: 1200, Count: 1}}},
 	}
 	got := indexPotionHeals(etc, skills)

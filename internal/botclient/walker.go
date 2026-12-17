@@ -1173,11 +1173,11 @@ func (w *walker) dropInBox(from location.Location, lands func(nav.Cell) bool) bo
 // talk click ends the wait for a talk click's answer: its answer can no
 // longer be told from the new action's.
 func (w *walker) sent(a Action, now time.Time) {
-	if a.kind != actTalk {
+	if a.kind != ActTalk {
 		w.talkAt = time.Time{}
 	}
 	switch {
-	case a.kind == actMove && a.walk:
+	case a.kind == ActMove && a.walk:
 		w.prev = segment{}
 		if w.next.ahead {
 			// The segment in flight runs on until the server takes the
@@ -1188,14 +1188,14 @@ func (w *walker) sent(a Action, now time.Time) {
 		w.seg = w.next
 		w.seg.sentAt = now
 		w.seg.door = w.nav.Doors != nil && w.nav.Doors.Crosses(w.seg.from, w.seg.to)
-	case a.kind == actMove, a.kind == actAttack, a.kind == actTalk:
+	case a.kind == ActMove, a.kind == ActAttack, a.kind == ActTalk:
 		// Another rule moved the bot (or clicked, which may walk it): the
 		// route no longer starts where the bot stands.
 		w.seg, w.route = segment{}, nil
 		w.meter = walkMeter{}
-	case a.kind == actUserCommand && a.walk:
+	case a.kind == ActUserCommand && a.walk:
 		w.escapeAt = now
-	case a.kind == actUseItem && a.walk:
+	case a.kind == ActUseItem && a.walk:
 		w.scrollAt = now
 	}
 }

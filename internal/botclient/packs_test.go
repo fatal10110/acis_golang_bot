@@ -155,36 +155,36 @@ func TestFleeOutrun(t *testing.T) {
 		hp       int32
 		setup    func(b *Brain)
 		wantRule string
-		wantKind actionKind
+		wantKind ActionKind
 	}{
-		{name: "outnumbered by slower ones: flees", speeds: [3]int32{80, 80}, hp: 40, wantRule: "outnumbered", wantKind: actMove},
-		{name: "outnumbered, one as fast: fights", speeds: [3]int32{80, 100}, hp: 40, wantRule: "outnumbered", wantKind: actSelect},
-		{name: "outnumbered, one faster: fights", speeds: [3]int32{200, 80}, hp: 40, wantRule: "outnumbered", wantKind: actSelect},
-		{name: "FleeOutrun off: flees faster ones", off: true, speeds: [3]int32{200, 200}, hp: 40, wantRule: "outnumbered", wantKind: actMove},
+		{name: "outnumbered by slower ones: flees", speeds: [3]int32{80, 80}, hp: 40, wantRule: "outnumbered", wantKind: ActMove},
+		{name: "outnumbered, one as fast: fights", speeds: [3]int32{80, 100}, hp: 40, wantRule: "outnumbered", wantKind: ActSelect},
+		{name: "outnumbered, one faster: fights", speeds: [3]int32{200, 80}, hp: 40, wantRule: "outnumbered", wantKind: ActSelect},
+		{name: "FleeOutrun off: flees faster ones", off: true, speeds: [3]int32{200, 200}, hp: 40, wantRule: "outnumbered", wantKind: ActMove},
 		{
 			name: "a dead faster one holds no one", speeds: [3]int32{80, 80, 200}, hp: 40,
 			setup:    func(b *Brain) { b.world.Apply(Die{ObjectID: npc3}, t0) },
-			wantRule: "outnumbered", wantKind: actMove,
+			wantRule: "outnumbered", wantKind: ActMove,
 		},
 		{
 			name: "a faster one done hitting holds no one", speeds: [3]int32{80, 80}, hp: 40,
 			setup: func(b *Brain) {
 				b.world.Apply(NPCInfo{ObjectID: npc3, NPCID: 20001, Attackable: true, Pos: Point{Y: 1000}, RunSpeed: 200, Running: true}, t0)
-				b.world.Apply(Attack{AttackerID: npc3, Pos: Point{Y: 1000}, Hits: []AttackHit{{TargetID: selfID, Damage: 5}}}, now.Add(-attackerWindow-time.Second))
+				b.world.Apply(Attack{AttackerID: npc3, Pos: Point{Y: 1000}, Hits: []AttackHit{{TargetID: selfID, Damage: 5}}}, now.Add(-AttackerWindow-time.Second))
 			},
-			wantRule: "outnumbered", wantKind: actMove,
+			wantRule: "outnumbered", wantKind: ActMove,
 		},
-		{name: "critical, slower: flees", speeds: [3]int32{80}, hp: 10, wantRule: "critical", wantKind: actMove},
-		{name: "critical, faster: fights", speeds: [3]int32{200}, hp: 10, wantRule: "attacked", wantKind: actAttack},
+		{name: "critical, slower: flees", speeds: [3]int32{80}, hp: 10, wantRule: "critical", wantKind: ActMove},
+		{name: "critical, faster: fights", speeds: [3]int32{200}, hp: 10, wantRule: "attacked", wantKind: ActAttack},
 		{
 			name: "critical, faster, potion ready: drinks", speeds: [3]int32{200}, hp: 10,
 			setup:    func(b *Brain) { b.world.Apply(ItemList{Items: []Item{potion}}, t0) },
-			wantRule: "critical", wantKind: actUseItem,
+			wantRule: "critical", wantKind: ActUseItem,
 		},
 		{
 			name: "critical, faster, sitting: stands to fight", speeds: [3]int32{200}, hp: 10,
 			setup:    func(b *Brain) { b.world.Self.Sitting = true },
-			wantRule: "attacked", wantKind: actSitStand,
+			wantRule: "attacked", wantKind: ActSitStand,
 		},
 	}
 	for _, tt := range tests {
@@ -201,13 +201,13 @@ func TestFleeOutrun(t *testing.T) {
 				b.world.Apply(Attack{AttackerID: id, Pos: pos, Hits: []AttackHit{{TargetID: selfID, Damage: 10 - int32(i)}}}, t0)
 			}
 			b.world.Target = npcID
-			if tt.wantKind == actSelect {
+			if tt.wantKind == ActSelect {
 				b.world.Target = 0
 			}
 			if tt.setup != nil {
 				tt.setup(b)
 			}
-			if tt.wantKind == actMove {
+			if tt.wantKind == ActMove {
 				onGround(t, b)
 			}
 			rule, a := b.decide(now)
@@ -243,9 +243,9 @@ func TestPotionsThroughAFight(t *testing.T) {
 		}
 		rule, a := b.decide(now)
 		switch a.kind {
-		case actMove:
+		case ActMove:
 			t.Fatalf("at %ds: rule %q runs away from a faster pack", s, rule)
-		case actUseItem:
+		case ActUseItem:
 			if _, err := b.send(a, now); err != nil {
 				t.Fatal(err)
 			}

@@ -7,7 +7,7 @@ import (
 
 // readyFor posts customer b's hand-over and has the first crafter it names
 // claim it and stand ready at at.
-func readyFor(t *testing.T, b *Brain, at_ Point) marketHandover {
+func readyFor(t *testing.T, b *Brain, at_ Point) MarketHandover {
 	t.Helper()
 	now := at(time.Second)
 	b.ruleHandover(now)
@@ -74,7 +74,7 @@ var pastWall = Point{X: travelDest}
 func walledOff(t *testing.T, b *Brain) {
 	t.Helper()
 	walkSplit(t, b)
-	b.world.Self.move = stopAt(gateFrom)
+	b.world.Self.move = StopAt(gateFrom)
 }
 
 // TestGiveUpHandover checks the market board hand-over's give-ups.
@@ -182,7 +182,7 @@ func TestGiveUpFare(t *testing.T) {
 	}
 	giver := func(t *testing.T) *Brain {
 		b := caller(5000)(t)
-		runTrainerSteps(t, b, []trainerStep{{name: "trade request", at: 3 * time.Second, wantRule: "fare", wantKind: actTradeRequest}})
+		runTrainerSteps(t, b, []trainerStep{{name: "trade request", at: 3 * time.Second, wantRule: "fare", wantKind: ActTradeRequest}})
 		return b
 	}
 	done := func(evs ...Event) func(b *Brain) {
@@ -199,7 +199,7 @@ func TestGiveUpFare(t *testing.T) {
 			b.cfg.PartyClaims.takeFare("Abel", "Lead", selfID)
 			b.give = fareGive{name: "Abel", to: abelID, amount: 800}
 			walledOff(t, b)
-			b.world.Objects[abelID].move = stopAt(pastWall)
+			b.world.Objects[abelID].move = StopAt(pastWall)
 			return b
 		}, drive: func(b *Brain) { b.ruleFare(at(3 * time.Second)) }, want: []string{"fare/walk/unreachable"}},
 		{name: "request refused", brain: giver, drive: done(SystemMessage{ID: msgTradeDeclined}), want: []string{"fare/request/refused"}},
@@ -316,7 +316,7 @@ func TestGiveUpSupply(t *testing.T) {
 		},
 		{name: "gatekeeper not talked to", brain: func(t *testing.T) *Brain {
 			b := gated(newGateTripBrain(t, 5000))
-			b.trip.v, b.trip.dest = spentVisit(b, townGK, giveUpObj), destination{index: 2}
+			b.trip.v, b.trip.dest = spentVisit(b, townGK, giveUpObj), Destination{index: 2}
 			return b
 		}, drive: rule(time.Minute), want: []string{"trip/talk/clicks", "supply/talk/no_route"}},
 		{name: "teleport unanswered", brain: func(t *testing.T) *Brain {

@@ -19,13 +19,13 @@ const boardStoreX = 2500
 // registry whose board lists owner's sell store at (boardStoreX, 0) with
 // rows; the travel map holds the Salamander Mail's reference price, which
 // caps a board row.
-func newBoardTripBrain(t *testing.T, owner int32, rows ...marketSellRow) *Brain {
+func newBoardTripBrain(t *testing.T, owner int32, rows ...MarketSellRow) *Brain {
 	t.Helper()
 	b := newPeekBrain(t, 1000000)
 	b.cfg.Travel.prices = map[int32]int32{salamanderMail: 429000}
 	r := NewStoreRegistry([]Point{{}, {X: 100000}}, nil, 5, 150)
 	claim, _ := r.claim(Point{X: boardStoreX}, false)
-	if !r.publish(claim, marketListing{kind: storeSell, owner: owner, name: "seller", sell: rows}, t0) {
+	if !r.publish(claim, MarketListing{kind: storeSell, owner: owner, name: "seller", sell: rows}, t0) {
 		t.Fatal("publish refused")
 	}
 	b.cfg.Market = r
@@ -38,9 +38,9 @@ func newBoardTripBrain(t *testing.T, owner int32, rows ...marketSellRow) *Brain 
 // peek; the bot walks to the listed place, clicks the owner once in sight
 // and buys the mail at the listed price.
 func TestMarketBoardTrip(t *testing.T) {
-	b := newBoardTripBrain(t, sellerObj, marketSellRow{item: salamanderMail, count: 1, price: mailPrice})
+	b := newBoardTripBrain(t, sellerObj, MarketSellRow{item: salamanderMail, count: 1, price: mailPrice})
 	runTrainerSteps(t, b, []trainerStep{
-		{name: "listed out of sight: walk there", at: time.Second, wantRule: "market", wantKind: actMove, wantTo: Point{X: boardStoreX}, wantWithin: visitArrive},
+		{name: "listed out of sight: walk there", at: time.Second, wantRule: "market", wantKind: ActMove, wantTo: Point{X: boardStoreX}, wantWithin: visitArrive},
 	})
 	if got := b.marketPrice(salamanderMail); got != mailPrice {
 		t.Fatalf("marketPrice = %d, want %d from the board", got, mailPrice)
@@ -54,14 +54,14 @@ func TestMarketBoardTrip(t *testing.T) {
 	runTrainerSteps(t, b, []trainerStep{
 		{
 			name: "owner in sight, bot in range: select", at: 20 * time.Second, events: []Event{sellStore(sellerObj, boardStoreX)},
-			setup:    func(b *Brain) { b.world.Self.move = stopAt(Point{X: boardStoreX - 80}) },
-			wantRule: "market", wantKind: actSelect,
+			setup:    func(b *Brain) { b.world.Self.move = StopAt(Point{X: boardStoreX - 80}) },
+			wantRule: "market", wantKind: ActSelect,
 		},
-		{name: "second click opens the list", at: 21 * time.Second, events: []Event{MyTargetSelected{ObjectID: sellerObj}}, wantRule: "market", wantKind: actTalk},
+		{name: "second click opens the list", at: 21 * time.Second, events: []Event{MyTargetSelected{ObjectID: sellerObj}}, wantRule: "market", wantKind: ActTalk},
 		{name: "wait for the list", at: 22 * time.Second, wantRule: "market"},
 		{
 			name: "list read: the mail bought at its listed price", at: 23 * time.Second, events: []Event{mailList(sellerObj, mailPrice)},
-			wantRule: "market", wantKind: actStoreBuy,
+			wantRule: "market", wantKind: ActStoreBuy,
 			wantPayload: botwire.EncodeRequestPrivateStoreBuy(sellerObj, []storeRow{{Object: 901, Count: 1, Price: mailPrice}}),
 		},
 	})
@@ -80,15 +80,15 @@ func TestMarketBoardTripEnds(t *testing.T) {
 	}{
 		{name: "listing gone", setup: func(b *Brain) { b.cfg.Market.leave(sellerObj) }},
 		{name: "at the place, nobody there", setup: func(b *Brain) {
-			b.world.Self.move = stopAt(Point{X: boardStoreX})
+			b.world.Self.move = StopAt(Point{X: boardStoreX})
 			b.appearedAt = t0
 		}},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			b := newBoardTripBrain(t, sellerObj, marketSellRow{item: salamanderMail, count: 1, price: mailPrice})
+			b := newBoardTripBrain(t, sellerObj, MarketSellRow{item: salamanderMail, count: 1, price: mailPrice})
 			runTrainerSteps(t, b, []trainerStep{
-				{name: "walk there", at: time.Second, wantRule: "market", wantKind: actMove},
+				{name: "walk there", at: time.Second, wantRule: "market", wantKind: ActMove},
 			})
 			tc.setup(b)
 			if a, ok := b.ruleMarket(at(time.Minute)); ok || b.market.active() {
@@ -107,32 +107,32 @@ func TestMarketBoardTripEnds(t *testing.T) {
 // adena past the floor; a store in sight the board lists is visited, and
 // peeked at, only when its listing has such a row.
 func TestMarketBoardStart(t *testing.T) {
-	mail := marketSellRow{item: salamanderMail, count: 1, price: mailPrice}
+	mail := MarketSellRow{item: salamanderMail, count: 1, price: mailPrice}
 	tests := []struct {
 		name   string
 		owner  int32
-		rows   []marketSellRow
+		rows   []MarketSellRow
 		setup  func(b *Brain)
 		want   bool
 		wantAt Point
 	}{
-		{name: "listed in town: walked to", owner: sellerObj, rows: []marketSellRow{mail}, want: true, wantAt: Point{X: boardStoreX}},
-		{name: "over the cap", owner: sellerObj, rows: []marketSellRow{{item: salamanderMail, count: 1, price: 429000*3/2 + 1}}},
-		{name: "another template", owner: sellerObj, rows: []marketSellRow{{item: lesserHealingPotion, count: 5, price: 10}}},
-		{name: "the bot's own store", owner: selfID, rows: []marketSellRow{mail}},
-		{name: "owner cooling down", owner: sellerObj, rows: []marketSellRow{mail}, setup: func(b *Brain) {
+		{name: "listed in town: walked to", owner: sellerObj, rows: []MarketSellRow{mail}, want: true, wantAt: Point{X: boardStoreX}},
+		{name: "over the cap", owner: sellerObj, rows: []MarketSellRow{{item: salamanderMail, count: 1, price: 429000*3/2 + 1}}},
+		{name: "another template", owner: sellerObj, rows: []MarketSellRow{{item: lesserHealingPotion, count: 5, price: 10}}},
+		{name: "the bot's own store", owner: selfID, rows: []MarketSellRow{mail}},
+		{name: "owner cooling down", owner: sellerObj, rows: []MarketSellRow{mail}, setup: func(b *Brain) {
 			b.market.cooled = map[int32]time.Time{sellerObj: at(time.Hour)}
 		}},
-		{name: "bot out of town", owner: sellerObj, rows: []marketSellRow{mail}, setup: func(b *Brain) {
-			b.world.Self.move = stopAt(Point{X: 50000})
+		{name: "bot out of town", owner: sellerObj, rows: []MarketSellRow{mail}, setup: func(b *Brain) {
+			b.world.Self.move = StopAt(Point{X: 50000})
 		}},
-		{name: "bot in another town", owner: sellerObj, rows: []marketSellRow{mail}, setup: func(b *Brain) {
-			b.world.Self.move = stopAt(Point{X: 100500})
+		{name: "bot in another town", owner: sellerObj, rows: []MarketSellRow{mail}, setup: func(b *Brain) {
+			b.world.Self.move = StopAt(Point{X: 100500})
 		}},
-		{name: "in sight, listing wanted: visited where it stands", owner: sellerObj, rows: []marketSellRow{mail}, setup: func(b *Brain) {
+		{name: "in sight, listing wanted: visited where it stands", owner: sellerObj, rows: []MarketSellRow{mail}, setup: func(b *Brain) {
 			b.world.Apply(sellStore(sellerObj, 600), t0)
 		}, want: true},
-		{name: "in sight, listing unwanted: neither visited nor peeked", owner: sellerObj, rows: []marketSellRow{{item: lesserHealingPotion, count: 5, price: 10}}, setup: func(b *Brain) {
+		{name: "in sight, listing unwanted: neither visited nor peeked", owner: sellerObj, rows: []MarketSellRow{{item: lesserHealingPotion, count: 5, price: 10}}, setup: func(b *Brain) {
 			b.world.Apply(sellStore(sellerObj, 600), t0)
 		}},
 	}
@@ -160,7 +160,7 @@ func TestMarketBoardStart(t *testing.T) {
 // cache on a version move, ends a listing the board drops with its price
 // held for ListingTTL, and never ends a board listing on the TTL alone.
 func TestBoardListingsCache(t *testing.T) {
-	b := newBoardTripBrain(t, sellerObj, marketSellRow{item: salamanderMail, count: 1, price: mailPrice})
+	b := newBoardTripBrain(t, sellerObj, MarketSellRow{item: salamanderMail, count: 1, price: mailPrice})
 	b.readBoard(t0)
 	if l, ok := b.listings.listings[sellerObj]; !ok || !l.board || b.marketPrice(salamanderMail) != mailPrice {
 		t.Fatalf("listings %+v, price %d: want the board's", b.listings.listings, b.marketPrice(salamanderMail))
@@ -262,11 +262,11 @@ func TestWorkshopWants(t *testing.T) {
 // demandGap and only on a change; a workshop sharing the board then ranks
 // the mail first among its targets; the customer's stop takes it off.
 func TestDemandReachesWorkshop(t *testing.T) {
-	c := newBoardTripBrain(t, sellerObj, marketSellRow{item: salamanderMail, count: 1, price: mailPrice})
+	c := newBoardTripBrain(t, sellerObj, MarketSellRow{item: salamanderMail, count: 1, price: mailPrice})
 	r := c.cfg.Market
 	c.readBoard(t0)
 	c.publishDemand(t0)
-	want := []marketDemand{{customer: selfID, demandPiece: demandPiece{item: salamanderMail, most: 429000 * 3 / 2, pays: 429000 * 3 / 2, units: 1}}}
+	want := []MarketDemand{{customer: selfID, DemandPiece: DemandPiece{item: salamanderMail, most: 429000 * 3 / 2, pays: 429000 * 3 / 2, units: 1}}}
 	if v := boardView(t, r, t0); !slices.Equal(v.demand, want) {
 		t.Fatalf("demand = %+v, want %+v", v.demand, want)
 	}

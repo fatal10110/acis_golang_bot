@@ -59,11 +59,11 @@ func TestOwnerWaterEscape(t *testing.T) {
 		pos   Point
 		level int32
 		spot  string // the only spot the bot may claim; any when empty
-		want  []actionKind
+		want  []ActionKind
 	}{
-		{"hz687", Point{X: -79196, Y: 248933, Z: -3751}, 2, "", []actionKind{actUserCommand}},
-		{"hz687-01m1", Point{X: -79196, Y: 248933, Z: -3751}, 2, "gludio32_1725_01m1", []actionKind{actUserCommand}},
-		{"hz950", Point{X: -108603, Y: 213168, Z: -4270}, 10, "", []actionKind{actMove, actUserCommand}},
+		{"hz687", Point{X: -79196, Y: 248933, Z: -3751}, 2, "", []ActionKind{ActUserCommand}},
+		{"hz687-01m1", Point{X: -79196, Y: 248933, Z: -3751}, 2, "gludio32_1725_01m1", []ActionKind{ActUserCommand}},
+		{"hz950", Point{X: -108603, Y: 213168, Z: -4270}, 10, "", []ActionKind{ActMove, ActUserCommand}},
 	} {
 		pick := spots
 		if tc.spot != "" {

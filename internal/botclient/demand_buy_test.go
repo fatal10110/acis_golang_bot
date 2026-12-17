@@ -34,7 +34,7 @@ func TestCustomerBuyTrip(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			holder, cust, _ := drPair(t)
-			holder.world.Self.move = stopAt(tt.at)
+			holder.world.Self.move = StopAt(tt.at)
 			if tt.edit != nil {
 				tt.edit(holder, cust)
 			}
@@ -62,7 +62,7 @@ func TestCustomerBuyTrip(t *testing.T) {
 			cust.cfg.Spots = NewSpotRegistry([]datapack.Spot{testSpot("s", 0, 0, 3, 6, 9)}, 1)
 			cust.spot.held, cust.spot.arrived = true, true
 			cust.world.Inventory.Items[0x2a03] = lootStack(0x2a03, scrollOfEscape, 1)
-			if a, ok := cust.ruleSupply(now); !ok || a.kind != actUseItem {
+			if a, ok := cust.ruleSupply(now); !ok || a.kind != ActUseItem {
 				t.Fatalf("ruleSupply = %+v %v, want the Scroll of Escape's use", a, ok)
 			}
 			if v := &cust.supplyTrip; v.cause != causeBuy || v.goal != tt.goal {
@@ -94,13 +94,13 @@ func TestSaleTownItems(t *testing.T) {
 			if !ok || !r.publish(claim, l, t0) {
 				t.Fatal("Oren workshop listing not published")
 			}
-			r.setWants(saleTownWs+1, []wantPiece{{item: drPiece, units: 1, price: wantPrice}})
+			r.setWants(saleTownWs+1, []WantPiece{{item: drPiece, units: 1, price: wantPrice}})
 		}},
 		{name: "a customer pays for it", setup: func(_ *Brain, r *StoreRegistry) {
-			r.setDemand(drCustomer, []demandPiece{{item: drPiece, most: drMost, pays: drPays, units: 1}})
+			r.setDemand(drCustomer, []DemandPiece{{item: drPiece, most: drMost, pays: drPays, units: 1}})
 		}},
 		{name: "a want at the fare", setup: func(_ *Brain, r *StoreRegistry) {
-			r.setWants(saleTownWs, []wantPiece{{item: drPiece, units: 1, price: giranFare}})
+			r.setWants(saleTownWs, []WantPiece{{item: drPiece, units: 1, price: giranFare}})
 		}},
 		{name: "a want at what a merchant pays", setup: func(b *Brain, _ *StoreRegistry) {
 			b.cfg.Travel.prices[drPiece] = int32(wantPrice) * 2
@@ -113,7 +113,7 @@ func TestSaleTownItems(t *testing.T) {
 			b.persona.Project.SellScrolls = false
 			b.world.Inventory.Items[drPieceObj] = lootStack(drPieceObj, drPiece, 1)
 			b.cfg.Travel.prices[drPiece] = drRef
-			r.setWants(saleTownWs, []wantPiece{{item: drPiece, units: 1, price: wantPrice}})
+			r.setWants(saleTownWs, []WantPiece{{item: drPiece, units: 1, price: wantPrice}})
 			if tt.setup != nil {
 				tt.setup(b, r)
 			}

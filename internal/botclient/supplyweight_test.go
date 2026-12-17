@@ -104,7 +104,7 @@ func TestLootStopAbove(t *testing.T) {
 				t.Fatalf("supplyCause = %d, want none", c)
 			}
 			var got int32
-			if a, ok := b.ruleLoot(now); ok && a.kind == actPickup {
+			if a, ok := b.ruleLoot(now); ok && a.kind == ActPickup {
 				got = a.object
 			}
 			if got != tt.want {

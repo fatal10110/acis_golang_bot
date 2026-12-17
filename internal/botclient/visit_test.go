@@ -25,14 +25,14 @@ func TestVisitClosesIn(t *testing.T) {
 		{
 			name: "far off: a walk to a stand point, then clicks once close",
 			steps: []trainerStep{
-				{name: "segment", at: time.Second, setup: inSight, wantRule: "newbie", wantKind: actMove},
+				{name: "segment", at: time.Second, setup: inSight, wantRule: "newbie", wantKind: ActMove},
 				{
-					name: "last segment", at: 40 * time.Second, setup: func(b *Brain) { b.world.Self.move = stopAt(Point{X: 4000}) },
-					wantRule: "newbie", wantKind: actMove, wantTo: npc, wantWithin: visitTalkRange,
+					name: "last segment", at: 40 * time.Second, setup: func(b *Brain) { b.world.Self.move = StopAt(Point{X: 4000}) },
+					wantRule: "newbie", wantKind: ActMove, wantTo: npc, wantWithin: visitTalkRange,
 				},
 				{
-					name: "close: select", at: 70 * time.Second, setup: func(b *Brain) { b.world.Self.move = stopAt(Point{X: 4880}) },
-					wantRule: "newbie", wantKind: actSelect,
+					name: "close: select", at: 70 * time.Second, setup: func(b *Brain) { b.world.Self.move = StopAt(Point{X: 4880}) },
+					wantRule: "newbie", wantKind: ActSelect,
 				},
 			},
 		},
@@ -44,23 +44,23 @@ func TestVisitClosesIn(t *testing.T) {
 				{name: "select", at: time.Second, setup: func(b *Brain) {
 					b.world.Apply(NPCInfo{ObjectID: guideObj, NPCID: 30598, Pos: scenePoint(geotest.PocketInside, 0, 0)}, t0)
 					b.cfg.Travel = &TravelMap{spawns: map[int32][]Point{30598: {scenePoint(geotest.PocketInside, 0, 0)}}}
-				}, wantRule: "newbie", wantKind: actSelect},
+				}, wantRule: "newbie", wantKind: ActSelect},
 			},
 		},
 		{
 			name: "out of sight on the way: a walk to the spawn",
 			steps: []trainerStep{
-				{name: "segment", at: time.Second, setup: inSight, wantRule: "newbie", wantKind: actMove},
+				{name: "segment", at: time.Second, setup: inSight, wantRule: "newbie", wantKind: ActMove},
 				{
 					name: "gone: a segment toward the spawn", at: 4 * time.Second, events: []Event{DeleteObject{ObjectID: guideObj}},
-					wantRule: "newbie", wantKind: actMove,
+					wantRule: "newbie", wantKind: ActMove,
 				},
 			},
 		},
 		{
 			name: "sitting: stands up first",
 			steps: []trainerStep{
-				{name: "stand", at: time.Second, setup: func(b *Brain) { inSight(b); b.world.Self.Sitting = true }, wantRule: "newbie", wantKind: actSitStand},
+				{name: "stand", at: time.Second, setup: func(b *Brain) { inSight(b); b.world.Self.Sitting = true }, wantRule: "newbie", wantKind: ActSitStand},
 			},
 		},
 	}
@@ -81,7 +81,7 @@ func TestVisitLooksAfterLanding(t *testing.T) {
 		if err := b.handle([]Event{TeleportToLocation{ObjectID: selfID, Pos: Point{X: 5000}}}, now); err != nil {
 			t.Fatal(err)
 		}
-		if sent, err := b.send(Action{kind: actAppear, payload: botwire.EncodeAppearing()}, now); err != nil || !sent {
+		if sent, err := b.send(Action{kind: ActAppear, payload: botwire.EncodeAppearing()}, now); err != nil || !sent {
 			t.Fatalf("appear: %v, %v", sent, err)
 		}
 	}
@@ -96,7 +96,7 @@ func TestVisitLooksAfterLanding(t *testing.T) {
 				{name: "still looking", at: 3 * time.Second, wantRule: "newbie"},
 				{
 					name: "in sight", at: 3 * time.Second, events: []Event{NPCInfo{ObjectID: guideObj, NPCID: 30598, Pos: Point{X: 5100}}},
-					wantRule: "newbie", wantKind: actSelect,
+					wantRule: "newbie", wantKind: ActSelect,
 				},
 			},
 		},

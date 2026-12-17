@@ -131,7 +131,7 @@ func (b *Brain) priestNext(now time.Time) string {
 // packet then moves on; a MultiSellChoose past its row.
 func (s *signsErrand) priestSent(a Action, now time.Time) {
 	link := func(cmd string) bool {
-		return a.kind == actBypass && bytes.Equal(a.payload, botwire.EncodeRequestBypassToServer(npcBypass(s.v.obj, cmd)))
+		return a.kind == ActBypass && bytes.Equal(a.payload, botwire.EncodeRequestBypassToServer(npcBypass(s.v.obj, cmd)))
 	}
 	start := func(step priestStep) {
 		if s.step == priestNone {
@@ -140,9 +140,9 @@ func (s *signsErrand) priestSent(a Action, now time.Time) {
 		s.step = step
 	}
 	switch {
-	case a.kind == actMultiSellChoose:
+	case a.kind == ActMultiSellChoose:
 		s.row++
-	case a.kind == actTalk:
+	case a.kind == ActTalk:
 		if s.step == priestExchanged {
 			s.step = priestGreet
 		}

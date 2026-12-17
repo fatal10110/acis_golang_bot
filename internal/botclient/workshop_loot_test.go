@@ -30,7 +30,7 @@ func TestWorkshopKeepsLootToCrystallize(t *testing.T) {
 			it := Item{ObjectID: obj, TemplateID: tt.template, Count: 1}
 			b := crystalBrain(t, tt.level, it)
 			if tt.demand {
-				b.board.demand = []marketDemand{{demandPiece: demandPiece{item: tt.template, most: 1}}}
+				b.board.demand = []MarketDemand{{DemandPiece: DemandPiece{item: tt.template, most: 1}}}
 			}
 			if tt.other {
 				b.persona.Workshop.TownMax = 0

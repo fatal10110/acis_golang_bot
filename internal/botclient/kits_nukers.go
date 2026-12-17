@@ -96,11 +96,11 @@ var (
 	sorcererKit = ClassKit{
 		Skills: []int32{
 			skillProminence, skillSurrenderToFire, skillRainOfFire, skillAuraBolt, skillAuraFlare, skillBlaze, skillIceBolt,
-			skillVampiricTouch, skillBodyToMind, skillConcentration, skillBlazingSkin,
+			SkillVampiricTouch, skillBodyToMind, skillConcentration, skillBlazingSkin,
 			skillEnergyBolt, skillAuraBurn, skillSlow, skillCurseChaos,
 		},
 		Rotation: slices.Concat([]Step{
-			{Skill: skillVampiricTouch, SelfHPBelow: 60},
+			{Skill: SkillVampiricTouch, SelfHPBelow: 60},
 			nukerBodyToMind,
 		}, sorcererAttacks, []Step{
 			{Skill: skillBlaze},
@@ -108,7 +108,7 @@ var (
 		}),
 		Buffs: []Buff{{Skill: skillConcentration, Self: true}, {Skill: skillBlazingSkin, Self: true}},
 		Melee: MeleeUnderReserve,
-		Fixed: []int32{skillBlaze, skillIceBolt, skillVampiricTouch},
+		Fixed: []int32{skillBlaze, skillIceBolt, SkillVampiricTouch},
 		Thresholds: Thresholds{
 			CriticalHP: 30, CrowdedHP: 85, OutmatchedHP: 60, MPReserve: 10,
 			SitHP: 50, SitMP: 20, StandHP: 90, StandMP: 90,
@@ -124,12 +124,12 @@ var (
 	spellsingerKit = ClassKit{
 		Skills: []int32{
 			skillHydroBlast, skillIceDagger, skillSolarFlare, skillAquaSplash, skillAuraBolt, skillAuraFlare,
-			skillWindShackle, skillSolarSpark, skillAquaSwirl, skillSelfHeal,
+			skillWindShackle, skillSolarSpark, skillAquaSwirl, SkillSelfHeal,
 			skillConcentration, skillManaRegeneration, skillFreezingSkin,
 			skillIceBolt, skillEnergyBolt, skillAuraBurn, skillFrostBolt, skillCurseWeakness,
 		},
 		Rotation: slices.Concat([]Step{
-			{Skill: skillSelfHeal, Target: TargetSelf, SelfHPBelow: 40},
+			{Skill: SkillSelfHeal, Target: TargetSelf, SelfHPBelow: 40},
 			{Skill: skillWindShackle, Opener: true, MPAbove: 50, Debuff: true},
 		}, spellsingerAttacks, []Step{
 			{Skill: skillSolarSpark},
@@ -141,7 +141,7 @@ var (
 			{Skill: skillFreezingSkin, Self: true},
 		},
 		Melee: MeleeUnderReserve,
-		Base:  []int32{skillSelfHeal},
+		Base:  []int32{SkillSelfHeal},
 		Fixed: []int32{skillWindShackle, skillSolarSpark, skillAquaSwirl},
 		Thresholds: Thresholds{
 			CriticalHP: 30, CrowdedHP: 85, OutmatchedHP: 60, MPReserve: 10,
@@ -158,18 +158,18 @@ var (
 	spellhowlerKit = ClassKit{
 		Skills: []int32{
 			skillHurricane, skillDeathSpike, skillShadowFlare, skillTempest, skillCursePoison,
-			skillShadowSpark, skillTwister, skillAuraBurn, skillVampiricClaw, skillVampiricTouch, skillBodyToMind,
+			skillShadowSpark, skillTwister, skillAuraBurn, SkillVampiricClaw, SkillVampiricTouch, skillBodyToMind,
 			skillConcentration, skillWindShackle, skillSlow, skillIceBolt, skillSilence,
 		},
 		Rotation: slices.Concat([]Step{
-			{Skill: skillVampiricClaw, SelfHPBelow: 70},
-			{Skill: skillVampiricTouch, SelfHPBelow: 60},
+			{Skill: SkillVampiricClaw, SelfHPBelow: 70},
+			{Skill: SkillVampiricTouch, SelfHPBelow: 60},
 			nukerBodyToMind,
 			{Skill: skillCursePoison, Opener: true, MPAbove: 60, Debuff: true},
 		}, spellhowlerAttacks),
 		Buffs: selfConcentration,
 		Melee: MeleeUnderReserve,
-		Fixed: []int32{skillShadowSpark, skillTwister, skillAuraBurn, skillVampiricTouch},
+		Fixed: []int32{skillShadowSpark, skillTwister, skillAuraBurn, SkillVampiricTouch},
 		Thresholds: Thresholds{
 			CriticalHP: 35, CrowdedHP: 90, OutmatchedHP: 65, MPReserve: 10,
 			SitHP: 55, SitMP: 20, StandHP: 95, StandMP: 90,
@@ -188,21 +188,21 @@ var (
 	warcryerKit = ClassKit{
 		Skills: []int32{
 			skillChantBattle, skillChantShielding, skillChantFire, skillFlameChant, skillChantVampire, skillChantFury,
-			skillWarChant, skillSoulShield, skillChantLife,
+			skillWarChant, skillSoulShield, SkillChantLife,
 			skillLightArmorMastery, skillHeavyArmorMastery, skillRobeMastery,
-			skillSoulCry, skillStealEssence, skillFrostFlame, skillHammerCrush, skillStunAttack, skillLifeDrain,
+			skillSoulCry, SkillStealEssence, skillFrostFlame, skillHammerCrush, skillStunAttack, skillLifeDrain,
 			skillAuraSink, skillSealBinding, skillDreamingSpirit, skillFear,
 		},
 		Rotation: []Step{
-			{Skill: skillStealEssence, SelfHPBelow: 70},
+			{Skill: SkillStealEssence, SelfHPBelow: 70},
 			{Skill: skillLifeDrain, SelfHPBelow: 70},
-			{Skill: skillStealEssence, Opener: true},
+			{Skill: SkillStealEssence, Opener: true},
 			{Skill: skillFrostFlame},
 			{Skill: skillHammerCrush},
 			{Skill: skillStunAttack},
 		},
 		Toggles: []Toggle{{Skill: skillSoulCry, MPAbove: 30}},
-		Heals:   []Heal{{Skill: skillChantLife, HP: 50, Members: 1}},
+		Heals:   []Heal{{Skill: SkillChantLife, HP: 50, Members: 1}},
 		Buffs: []Buff{
 			{Skill: skillChantBattle},
 			{Skill: skillChantShielding},

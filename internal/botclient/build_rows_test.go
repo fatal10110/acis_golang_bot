@@ -241,7 +241,7 @@ func rowSpan(class int32) (start, end int32, ok bool) {
 // (TestSecondProfessionFallback).
 func secondRows() []int32 {
 	var ids []int32
-	for id := range professionKits {
+	for id := range ProfessionKits {
 		if start, _, ok := rowSpan(id); ok && start == 40 {
 			ids = append(ids, id)
 		}

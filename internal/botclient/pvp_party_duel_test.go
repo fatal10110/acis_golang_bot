@@ -53,7 +53,7 @@ func window(id int32, name string, hp int32) ExDuelUpdateUserInfo {
 // both foes' windows. It returns when the bot may attack.
 func partyDuelUntilFight(t *testing.T, b *Brain, from time.Time) time.Time {
 	t.Helper()
-	b.handleOne(t, SystemMessage{ID: msgTransportedToDuelSite}, from)
+	b.handleOne(t, SystemMessage{ID: MsgTransportedToDuelSite}, from)
 	start := from.Add(35 * time.Second)
 	b.handleOne(t, ExDuelReady{Party: true}, start)
 	b.handleOne(t, ExDuelStart{Party: true}, start)
@@ -113,13 +113,13 @@ func TestPvPPartyDuelAnswer(t *testing.T) {
 			due := b.pvp.asked.due
 			rule, a := b.decide(at(time.Second))
 			if tc.yes {
-				if a.kind == actDuelAnswer {
+				if a.kind == ActDuelAnswer {
 					t.Fatal("answered before the PvP reaction")
 				}
 				rule, a = b.decide(due)
 			}
 			want := botwire.EncodeRequestDuelAnswerStart(true, tc.yes)
-			if rule != "duel" || a.kind != actDuelAnswer || !bytes.Equal(a.payload, want) {
+			if rule != "duel" || a.kind != ActDuelAnswer || !bytes.Equal(a.payload, want) {
 				t.Fatalf("decision rule %q kind %v payload % x, want % x", rule, a.kind, a.payload, want)
 			}
 		})
@@ -127,7 +127,7 @@ func TestPvPPartyDuelAnswer(t *testing.T) {
 	t.Run("a bot-marked challenger", func(t *testing.T) {
 		b := duelLeader(t, nil)
 		b.handleOne(t, ExDuelAskStart{Requester: markedName, Party: true}, at(time.Second))
-		if _, a := b.decide(at(time.Second)); a.kind != actDuelAnswer || !bytes.Equal(a.payload, botwire.EncodeRequestDuelAnswerStart(true, false)) {
+		if _, a := b.decide(at(time.Second)); a.kind != ActDuelAnswer || !bytes.Equal(a.payload, botwire.EncodeRequestDuelAnswerStart(true, false)) {
 			t.Fatalf("payload % x, want the decline at once (D38)", a.payload)
 		}
 	})
@@ -138,8 +138,8 @@ func TestPvPPartyDuelAnswer(t *testing.T) {
 		if _, err := b.send(a, b.pvp.asked.due); err != nil {
 			t.Fatal(err)
 		}
-		b.handleOne(t, SystemMessage{ID: msgYouAcceptedS1PartyDuel, Text: [2]string{foeName}}, at(3*time.Second))
-		b.handleOne(t, SystemMessage{ID: msgTransportedToDuelSite}, at(3*time.Second))
+		b.handleOne(t, SystemMessage{ID: MsgYouAcceptedS1PartyDuel, Text: [2]string{foeName}}, at(3*time.Second))
+		b.handleOne(t, SystemMessage{ID: MsgTransportedToDuelSite}, at(3*time.Second))
 		if d := b.duel(at(3 * time.Second)); d.Phase != DuelCountdown || !d.Party || d.Name != foeName {
 			t.Fatalf("duel %+v after 1933, want a party countdown against %s", *d, foeName)
 		}
@@ -159,7 +159,7 @@ func TestPvPPartyDuelChallenge(t *testing.T) {
 		b.handleOne(t, whisper(pcID, foeName, "duel"), at(time.Second))
 		now := b.pvp.find.whisper.due
 		rule, a := b.decide(now)
-		if a.kind == actDuelStart {
+		if a.kind == ActDuelStart {
 			if _, err := b.send(a, now); err != nil {
 				t.Fatal(err)
 			}
@@ -175,12 +175,12 @@ func TestPvPPartyDuelChallenge(t *testing.T) {
 		if d := b.pvp.duel; d.Phase != DuelAsked || !d.Party || !d.Challenged {
 			t.Fatalf("duel %+v, want its party duel challenge asked", d)
 		}
-		b.handleOne(t, SystemMessage{ID: msgS1AcceptedYourPartyDuel, Text: [2]string{"theirLeader"}}, at(5*time.Second))
+		b.handleOne(t, SystemMessage{ID: MsgS1AcceptedYourPartyDuel, Text: [2]string{"theirLeader"}}, at(5*time.Second))
 		if d := b.duel(at(5 * time.Second)); d.Phase != DuelCountdown || !d.Party || d.Name != "theirLeader" {
 			t.Fatalf("duel %+v after 1934, want a party countdown against the accepting leader", *d)
 		}
 	})
-	for _, id := range []int32{msgChallengedNotInParty, msgOpposingPartyDeclined, msgOpposingPartyUnableToDuel} {
+	for _, id := range []int32{MsgChallengedNotInParty, MsgOpposingPartyDeclined, MsgOpposingPartyUnableToDuel} {
 		t.Run("refused by "+strconv.Itoa(int(id)), func(t *testing.T) {
 			b := duelLeader(t, nil)
 			whispered(t, b)
@@ -196,7 +196,7 @@ func TestPvPPartyDuelChallenge(t *testing.T) {
 	t.Run("no challenge with a member out of sight", func(t *testing.T) {
 		b := duelLeader(t, nil)
 		b.world.Apply(DeleteObject{ObjectID: ptyKN}, t0)
-		if _, a := whispered(t, b); a.kind == actDuelStart {
+		if _, a := whispered(t, b); a.kind == ActDuelStart {
 			t.Fatalf("challenged % x with a member out of sight", a.payload)
 		}
 	})
@@ -225,13 +225,13 @@ func TestPvPPartyDuelChallenge(t *testing.T) {
 func TestPvPPartyDuelFight(t *testing.T) {
 	t.Run("1944 starts the countdown, the arena teleport included", func(t *testing.T) {
 		b := duelMember(t)
-		b.handleOne(t, SystemMessage{ID: msgTransportedToDuelSite}, at(time.Second))
+		b.handleOne(t, SystemMessage{ID: MsgTransportedToDuelSite}, at(time.Second))
 		if d := b.duel(at(time.Second)); d.Phase != DuelCountdown || !d.Party {
 			t.Fatalf("duel %+v after 1944, want a party countdown", *d)
 		}
 		arena := Point{X: -83760 + 40 - 180, Y: -238825 + 150, Z: -3331}
 		b.handleOne(t, TeleportToLocation{ObjectID: selfID, Pos: arena}, at(3*time.Second))
-		if _, err := b.send(Action{kind: actAppear, payload: botwire.EncodeAppearing()}, at(3*time.Second)); err != nil {
+		if _, err := b.send(Action{kind: ActAppear, payload: botwire.EncodeAppearing()}, at(3*time.Second)); err != nil {
 			t.Fatal(err)
 		}
 		b.handleOne(t, window(pcID, foeName, 100), at(10*time.Second))
@@ -252,17 +252,17 @@ func TestPvPPartyDuelFight(t *testing.T) {
 		b := duelMember(t)
 		from := partyDuelUntilFight(t, b, at(time.Second))
 		wantHold(t, b, from.Add(-time.Millisecond))
-		wantDecision(t, b, from, "duel", actSelect, pcID, 0)
+		wantDecision(t, b, from, "duel", ActSelect, pcID, 0)
 		if k := b.fightKind(ptyFoe2, b.world.object(ptyFoe2), from); k != FightDuel {
 			t.Errorf("the other foe's fight kind %v, want the duel's", k)
 		}
 		b.handleOne(t, window(pcID, foeName, 1), from.Add(time.Second))
-		wantDecision(t, b, from.Add(time.Second), "duel", actSelect, ptyFoe2, 0)
+		wantDecision(t, b, from.Add(time.Second), "duel", ActSelect, ptyFoe2, 0)
 		// The click on the last foe answered by a 692: frozen too.
-		if _, err := b.send(Action{kind: actSelect, payload: botwire.EncodeAction(ptyFoe2, Point{}), object: ptyFoe2}, from.Add(time.Second)); err != nil {
+		if _, err := b.send(Action{kind: ActSelect, payload: botwire.EncodeAction(ptyFoe2, Point{}), object: ptyFoe2}, from.Add(time.Second)); err != nil {
 			t.Fatal(err)
 		}
-		b.handleOne(t, SystemMessage{ID: msgOtherPartyIsFrozen}, from.Add(2*time.Second))
+		b.handleOne(t, SystemMessage{ID: MsgOtherPartyIsFrozen}, from.Add(2*time.Second))
 		if d := b.duel(from.Add(2 * time.Second)); d.Phase != DuelFighting {
 			t.Fatalf("duel %+v after 692, want its side still fighting", *d)
 		}
@@ -284,7 +284,7 @@ func TestPvPPartyDuelFight(t *testing.T) {
 		if _, err := b.send(a, from); err != nil {
 			t.Fatal(err)
 		}
-		b.handleOne(t, SystemMessage{ID: msgOtherPartyIsFrozen}, from.Add(time.Second))
+		b.handleOne(t, SystemMessage{ID: MsgOtherPartyIsFrozen}, from.Add(time.Second))
 		if d := b.duel(from.Add(time.Second)); !d.Foes[pcID] || d.Opponent != 0 {
 			t.Fatalf("duel %+v after a 692 on %d, want it defeated", *d, pcID)
 		}
@@ -297,10 +297,10 @@ func TestPvPPartyDuelFight(t *testing.T) {
 			t.Fatal(err)
 		}
 		b.pvp.duel.Opponent = pcID
-		if _, err := b.send(Action{kind: actSelect, payload: botwire.EncodeAction(ptyCL, Point{}), object: ptyCL}, from); err != nil {
+		if _, err := b.send(Action{kind: ActSelect, payload: botwire.EncodeAction(ptyCL, Point{}), object: ptyCL}, from); err != nil {
 			t.Fatal(err)
 		}
-		b.handleOne(t, SystemMessage{ID: msgOtherPartyIsFrozen}, from.Add(time.Second))
+		b.handleOne(t, SystemMessage{ID: MsgOtherPartyIsFrozen}, from.Add(time.Second))
 		if d := b.duel(from.Add(time.Second)); d.Foes[pcID] || d.Opponent != pcID {
 			t.Fatalf("duel %+v after a 692 on a mate, want %d live and fought", *d, pcID)
 		}
@@ -309,13 +309,13 @@ func TestPvPPartyDuelFight(t *testing.T) {
 		b := duelMember(t)
 		from := partyDuelUntilFight(t, b, at(time.Second))
 		b.handleOne(t, ptyHit(ptyDmg, ptyFoe2, Point{X: 50, Y: -50}), from)
-		wantDecision(t, b, from, "duel", actSelect, ptyFoe2, 0)
+		wantDecision(t, b, from, "duel", ActSelect, ptyFoe2, 0)
 	})
 	t.Run("never a bot-marked foe (D38)", func(t *testing.T) {
 		b := duelMember(t)
 		b.handleOne(t, CharInfo{ObjectID: pcID, Name: markedName, Pos: ptyFoe1Pos}, t0)
 		from := partyDuelUntilFight(t, b, at(time.Second))
-		wantDecision(t, b, from, "duel", actSelect, ptyFoe2, 0)
+		wantDecision(t, b, from, "duel", ActSelect, ptyFoe2, 0)
 	})
 	t.Run("defeated, it holds and does not flee", func(t *testing.T) {
 		b := duelMember(t)
@@ -360,7 +360,7 @@ func TestPvPPartyDuelFight(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			b := duelMember(t)
 			from := partyDuelUntilFight(t, b, at(time.Second))
-			b.handleOne(t, SystemMessage{ID: msgS1PartyWonTheDuel, Text: [2]string{tc.winner}}, from)
+			b.handleOne(t, SystemMessage{ID: MsgS1PartyWonTheDuel, Text: [2]string{tc.winner}}, from)
 			if d := b.duel(from); d.Phase != DuelOver || d.Result != tc.want {
 				t.Fatalf("duel %+v, want over with result %d", *d, tc.want)
 			}

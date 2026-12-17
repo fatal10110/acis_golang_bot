@@ -20,7 +20,7 @@ func karmaFight(t *testing.T, flag uint8, karma int32) *Brain {
 	s := &b.world.Self
 	s.Karma, s.RunSpeed = 240, 150
 	from := Point{X: 4000, Y: 2000}
-	s.move = stopAt(from)
+	s.move = StopAt(from)
 	place(t, b, pcID, Point{X: 4000, Y: 2300})
 	withKit(b, ClassKit{Flee: skillDash})
 	return b
@@ -29,12 +29,12 @@ func karmaFight(t *testing.T, flag uint8, karma int32) *Brain {
 // fled reports whether a is a run away (a move, or the Flee skill Dash on
 // the bot itself) and no Action, AttackRequest or cast on an opponent.
 func fled(a Action) bool {
-	return a.kind == actMove || a.kind == actCast && a.skill == skillDash && a.object == selfID
+	return a.kind == ActMove || a.kind == ActCast && a.skill == skillDash && a.object == selfID
 }
 
 // actsOn reports whether a acts on player id: a click, an attack or a cast.
 func actsOn(a Action, id int32) bool {
-	return a.object == id && (a.kind == actSelect || a.kind == actAttack || a.kind == actCast)
+	return a.object == id && (a.kind == ActSelect || a.kind == ActAttack || a.kind == ActCast)
 }
 
 // TestPvPKarma checks the karma state (docs/pvp/karma.md "With karma").
@@ -42,11 +42,11 @@ func TestPvPKarma(t *testing.T) {
 	t.Run("karma 240, PK mode off, hit by a clean player: flee, Dash if ready", func(t *testing.T) {
 		b := karmaFight(t, 0, 0)
 		rule, a := b.decide(at(time.Second))
-		if rule != "attacked" || a.kind != actMove {
+		if rule != "attacked" || a.kind != ActMove {
 			t.Fatalf("rule %q action %v, want the attacked rule's flee move", rule, a.kind)
 		}
 		b.world.Apply(SkillList{Skills: []KnownSkill{{ID: skillDash, Level: 1}}}, t0)
-		if _, a := b.decide(at(time.Second)); !fled(a) || a.kind != actCast {
+		if _, a := b.decide(at(time.Second)); !fled(a) || a.kind != ActCast {
 			t.Fatalf("action %v skill %d, want Dash", a.kind, a.skill)
 		}
 	})
@@ -92,7 +92,7 @@ func TestPvPKarma(t *testing.T) {
 		b.persona.PvP.ForceAttack = true
 		s := &b.world.Self
 		s.Karma, s.PKKills, s.RunSpeed = 240, kills, 150
-		s.move = stopAt(Point{X: 4000, Y: 2000})
+		s.move = StopAt(Point{X: 4000, Y: 2000})
 		cleanFoe(t, b, lyrWarrior, Point{X: 4000, Y: 2090})
 		b.handleOne(t, hitSelf(pcID, 10), t0)
 		b.karma.lastPK = at(time.Second).Add(-last)
@@ -102,14 +102,14 @@ func TestPvPKarma(t *testing.T) {
 		b := pkRow(t, 1, 2*time.Hour)
 		now := at(time.Second)
 		_, a := b.decide(now)
-		if a.kind != actCast || a.skill != skillPowerSmash || string(a.payload) != string(botwire.EncodeRequestMagicSkillUse(skillPowerSmash, true)) {
+		if a.kind != ActCast || a.skill != skillPowerSmash || string(a.payload) != string(botwire.EncodeRequestMagicSkillUse(skillPowerSmash, true)) {
 			t.Fatalf("action %v skill %d, want the ctrl-held Power Smash", a.kind, a.skill)
 		}
 		if b.karma.victim != pcID || !b.karma.lastPK.Equal(now) {
 			t.Fatalf("victim %d PK clock %v, want %d restarted at %v", b.karma.victim, b.karma.lastPK, pcID, now)
 		}
 		b.world.holdSkill(skillPowerSmash, at(time.Minute))
-		if _, a := b.decide(at(2 * time.Second)); a.kind != actAttack || a.object != pcID {
+		if _, a := b.decide(at(2 * time.Second)); a.kind != ActAttack || a.object != pcID {
 			t.Fatalf("action %v skill %d, want the AttackRequest, never Stun Attack", a.kind, a.skill)
 		}
 	})
@@ -163,7 +163,7 @@ func TestPvPKarma(t *testing.T) {
 		b.persona.Death = restartToVillage
 		b.spot.held = false
 		b.handleOne(t, Die{ObjectID: selfID, Restart: RestartPoints{Village: true}}, at(time.Second))
-		if rule, a := b.decide(at(2 * time.Second)); rule != "dead" || a.kind != actRestart {
+		if rule, a := b.decide(at(2 * time.Second)); rule != "dead" || a.kind != ActRestart {
 			t.Fatalf("rule %q action %v, want the village restart", rule, a.kind)
 		}
 		if !b.avoided(foeName, at(29*time.Minute)) {
@@ -177,7 +177,7 @@ func TestPvPKarma(t *testing.T) {
 			b.persona.Spots.DeathAvoid = 0 // its one spot stays its own
 			b.world.Self.Karma = karma
 			b.handleOne(t, Die{ObjectID: selfID, Restart: RestartPoints{Village: true}}, at(time.Second))
-			if rule, a := b.decide(at(2 * time.Second)); rule != "dead" || a.kind != actRestart {
+			if rule, a := b.decide(at(2 * time.Second)); rule != "dead" || a.kind != ActRestart {
 				t.Fatalf("karma %d: rule %q action %v, want the village restart", karma, rule, a.kind)
 			}
 			if err := b.handle([]Event{Revive{ObjectID: selfID}, TeleportToLocation{ObjectID: selfID, Pos: Point{X: 2000}}}, at(3*time.Second)); err != nil {
@@ -186,10 +186,10 @@ func TestPvPKarma(t *testing.T) {
 			b.appearing = false // the Appearing went out
 			b.supplyTrip.potions = true
 			rule, a := b.decide(at(4 * time.Second))
-			if rule != "spot" || a.kind != actMove {
+			if rule != "spot" || a.kind != ActMove {
 				t.Fatalf("karma %d: rule %q action %v, want the walk to its spot", karma, rule, a.kind)
 			}
-			b.world.Self.move = stopAt(Point{})
+			b.world.Self.move = StopAt(Point{})
 			b.handleOne(t, NPCInfo{ObjectID: mobObj, NPCID: mob, Attackable: true, Pos: Point{X: 100}}, at(5*time.Second))
 			var rules []string
 			for i := range 3 {
@@ -311,7 +311,7 @@ func TestPvPKarmaRoute(t *testing.T) {
 			planned := b.trip.v.active()
 			rule, a := b.decide(at(2 * time.Second))
 			if karma == 0 {
-				if !planned || rule != "travel" || a.kind != actMove {
+				if !planned || rule != "travel" || a.kind != ActMove {
 					t.Fatalf("karma 0: trip %v, rule %q action %v: want the leg to the gatekeeper", planned, rule, a.kind)
 				}
 				continue
@@ -320,11 +320,11 @@ func TestPvPKarmaRoute(t *testing.T) {
 				t.Fatalf("karma %d: trip %v, rule %q: want no gatekeeper trip", karma, planned, rule)
 			}
 			// The gatekeeper in sight: no Action, talk or bypass on it.
-			b.world.Self.move = stopAt(Point{X: 1900})
+			b.world.Self.move = StopAt(Point{X: 1900})
 			b.handleOne(t, NPCInfo{ObjectID: gkObj, NPCID: townGK, Pos: Point{X: 2000}}, at(3*time.Second))
 			for i := range 3 {
 				d := at(time.Duration(4+i) * time.Second)
-				if rule, a := b.decide(d); a.object == gkObj || a.kind == actTalk || a.kind == actBypass {
+				if rule, a := b.decide(d); a.object == gkObj || a.kind == ActTalk || a.kind == ActBypass {
 					t.Fatalf("karma %d: rule %q action %v on %d, want the gatekeeper untouched", karma, rule, a.kind, a.object)
 				}
 			}

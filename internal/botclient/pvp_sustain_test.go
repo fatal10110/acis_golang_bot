@@ -64,7 +64,7 @@ var allCures = []int32{itemAntidote, itemGreaterAntidote, itemBandage, itemEmerg
 func itemUsed(t *testing.T, b *Brain, now time.Time) int32 {
 	t.Helper()
 	_, a := b.decide(now)
-	if a.kind != actUseItem {
+	if a.kind != ActUseItem {
 		return 0
 	}
 	return a.item
@@ -262,7 +262,7 @@ func TestPvPCure(t *testing.T) {
 		poison := Effect{SkillID: grdPoison, Level: 1, Left: 28 * time.Second}
 		b.handleOne(t, AbnormalStatusUpdate{Effects: []Effect{poison}}, at(time.Second))
 		_, a := b.decide(at(time.Second))
-		if a.kind != actUseItem || a.item != itemAntidote {
+		if a.kind != ActUseItem || a.item != itemAntidote {
 			t.Fatalf("action %v item %d, want the Antidote", a.kind, a.item)
 		}
 		if _, err := b.send(a, at(time.Second)); err != nil {

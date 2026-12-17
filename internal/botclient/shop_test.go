@@ -99,23 +99,23 @@ func TestBrainShopVisit(t *testing.T) {
 	page := NpcHtmlMessage{ObjectID: merchantObj, HTML: merchantPage(merchantObj, 14)}
 	soldPage := NpcHtmlMessage{ObjectID: merchantObj, HTML: `<html><body>Thank you.</body></html>`}
 	runTrainerSteps(t, b, []trainerStep{
-		{name: "leg to the grocer's spawn", at: time.Second, wantRule: "shop", wantKind: actMove},
+		{name: "leg to the grocer's spawn", at: time.Second, wantRule: "shop", wantKind: ActMove},
 		{
 			name: "grocer in sight: select", at: 40 * time.Second,
-			setup:    func(b *Brain) { b.world.Self.move = stopAt(Point{X: 4800}) },
+			setup:    func(b *Brain) { b.world.Self.move = StopAt(Point{X: 4800}) },
 			events:   []Event{NPCInfo{ObjectID: merchantObj, NPCID: 30004, Pos: Point{X: 5000}}},
-			wantRule: "shop", wantKind: actSelect,
+			wantRule: "shop", wantKind: ActSelect,
 		},
-		{name: "talk", at: 41 * time.Second, events: []Event{MyTargetSelected{ObjectID: merchantObj}}, wantRule: "shop", wantKind: actTalk},
+		{name: "talk", at: 41 * time.Second, events: []Event{MyTargetSelected{ObjectID: merchantObj}}, wantRule: "shop", wantKind: ActTalk},
 		{name: "wait for the page", at: 42 * time.Second, wantRule: "shop"},
-		{name: "sell link", at: 43 * time.Second, events: []Event{page}, wantRule: "shop", wantKind: actBypass, wantPayload: botwire.EncodeRequestBypassToServer(sellCommand(merchantObj))},
+		{name: "sell link", at: 43 * time.Second, events: []Event{page}, wantRule: "shop", wantKind: ActBypass, wantPayload: botwire.EncodeRequestBypassToServer(sellCommand(merchantObj))},
 		{name: "wait for the window", at: 44 * time.Second, wantRule: "shop"},
 		{
 			// The quest item and the equipped sword are never offered; the
 			// window leaves out the shirt and lists the potions, kept.
 			name: "sell the junk listed", at: 45 * time.Second,
 			events:   []Event{SellList{Money: 5000, Items: []ShopItem{skinRow, {ObjectID: 101, TemplateID: lesserHealingPotion, Count: 2, Price: 50}}}},
-			wantRule: "shop", wantKind: actSellItem, wantPayload: botwire.EncodeRequestSellItem(0, []sellRow{{Object: 102, Item: animalSkin, Count: 10}}),
+			wantRule: "shop", wantKind: ActSellItem, wantPayload: botwire.EncodeRequestSellItem(0, []sellRow{{Object: 102, Item: animalSkin, Count: 10}}),
 		},
 		{name: "wait for the sale", at: 46 * time.Second, wantRule: "shop"},
 		{
@@ -124,15 +124,15 @@ func TestBrainShopVisit(t *testing.T) {
 				InventoryUpdate{Changes: []ItemChange{{State: ItemModified, Item: adenaStack(5050)}, {State: ItemRemoved, Item: skin}}},
 				soldPage,
 			},
-			wantRule: "shop", wantKind: actTalk,
+			wantRule: "shop", wantKind: ActTalk,
 		},
-		{name: "buy link", at: 48 * time.Second, events: []Event{page}, wantRule: "shop", wantKind: actBypass, wantPayload: botwire.EncodeRequestBypassToServer(buyCommand(merchantObj, 14))},
+		{name: "buy link", at: 48 * time.Second, events: []Event{page}, wantRule: "shop", wantKind: ActBypass, wantPayload: botwire.EncodeRequestBypassToServer(buyCommand(merchantObj, 14))},
 		{
 			// 4050 adena past the 1000 kept: 18 potions (1854), then 129
 			// spiritshots of the 200 wanted. No soulshots for a mystic.
 			name: "buy", at: 49 * time.Second,
 			events:   []Event{BuyList{Money: 5050, ListID: 14, Items: []ShopItem{{TemplateID: 1835, Price: 8}, shotOffer, potionOffer}}},
-			wantRule: "shop", wantKind: actBuyItem, wantPayload: botwire.EncodeRequestBuyItem(14, []buyRow{{Item: lesserHealingPotion, Count: 18}, {Item: spiritshotNoGrade, Count: 129}}),
+			wantRule: "shop", wantKind: ActBuyItem, wantPayload: botwire.EncodeRequestBuyItem(14, []buyRow{{Item: lesserHealingPotion, Count: 18}, {Item: spiritshotNoGrade, Count: 129}}),
 		},
 		{name: "wait for the purchase", at: 50 * time.Second, wantRule: "shop"},
 		{
@@ -172,22 +172,22 @@ func TestShopDue(t *testing.T) {
 		name     string
 		items    []Item
 		setup    func(b *Brain)
-		wantKind actionKind // actHold: no visit
+		wantKind ActionKind // actHold: no visit
 	}{
 		{name: "stocked", items: stocked},
-		{name: "potions low", items: []Item{adenaStack(5000), potionsOf(4), spiritsOf(100)}, wantKind: actMove},
+		{name: "potions low", items: []Item{adenaStack(5000), potionsOf(4), spiritsOf(100)}, wantKind: ActMove},
 		{name: "potions at the minimum", items: []Item{adenaStack(5000), potionsOf(5), spiritsOf(100)}},
-		{name: "spiritshots low", items: []Item{adenaStack(5000), potionsOf(20), spiritsOf(49)}, wantKind: actMove},
+		{name: "spiritshots low", items: []Item{adenaStack(5000), potionsOf(20), spiritsOf(49)}, wantKind: ActMove},
 		{
-			name: "a fighter wants soulshots", items: stocked, wantKind: actMove,
+			name: "a fighter wants soulshots", items: stocked, wantKind: ActMove,
 			setup: func(b *Brain) { b.world.Self.ClassID = 0 },
 		},
 		{name: "adena all kept", items: []Item{adenaStack(1000), potionsOf(0), spiritsOf(0)}},
-		{name: "adena all kept, junk to sell", items: append([]Item{adenaStack(1000), potionsOf(0), spiritsOf(100)}, junk(1)...), wantKind: actMove},
-		{name: "junk at SellAt", items: append(stocked, junk(5)...), wantKind: actMove},
+		{name: "adena all kept, junk to sell", items: append([]Item{adenaStack(1000), potionsOf(0), spiritsOf(100)}, junk(1)...), wantKind: ActMove},
+		{name: "junk at SellAt", items: append(stocked, junk(5)...), wantKind: ActMove},
 		{name: "junk under SellAt", items: append(stocked, junk(4)...)},
 		{
-			name: "junk under SellAt, the bag near its slot limit", items: append(stocked, junk(1)...), wantKind: actMove,
+			name: "junk under SellAt, the bag near its slot limit", items: append(stocked, junk(1)...), wantKind: ActMove,
 			setup: func(b *Brain) { b.world.Self.InvLimit = int32(len(b.world.Inventory.Items) + bagNear) },
 		},
 		{
@@ -195,11 +195,11 @@ func TestShopDue(t *testing.T) {
 			setup: func(b *Brain) { b.world.Self.InvLimit = int32(len(b.world.Inventory.Items) + bagNear + 1) },
 		},
 		{
-			name: "junk under SellAt, the load in the half-speed band", items: append(stocked, junk(1)...), wantKind: actMove,
+			name: "junk under SellAt, the load in the half-speed band", items: append(stocked, junk(1)...), wantKind: ActMove,
 			setup: func(b *Brain) { loaded(b, 67000, 10) },
 		},
 		{
-			name: "junk under SellAt, past ReturnLoad with ShedMin to shed", items: append(stocked, junk(1)...), wantKind: actMove,
+			name: "junk under SellAt, past ReturnLoad with ShedMin to shed", items: append(stocked, junk(1)...), wantKind: ActMove,
 			setup: func(b *Brain) { loaded(b, 62000, 10000) },
 		},
 		{
@@ -212,14 +212,14 @@ func TestShopDue(t *testing.T) {
 		},
 		{name: "no junk, the bag full", items: stocked, setup: func(b *Brain) { b.world.Self.InvLimit = int32(len(b.world.Inventory.Items)) }},
 		{
-			name: "junk at SellAt, wants no merchant sells", items: append([]Item{adenaStack(5000), potionsOf(20), spiritsOf(100)}, junk(5)...), wantKind: actMove,
+			name: "junk at SellAt, wants no merchant sells", items: append([]Item{adenaStack(5000), potionsOf(20), spiritsOf(100)}, junk(5)...), wantKind: ActMove,
 			setup: func(b *Brain) { b.shop.wantBook(9999) },
 		},
 		{name: "never sells", items: append(stocked, junk(5)...), setup: func(b *Brain) { b.persona.Shop.SellAt = 0 }},
 		{name: "spawn beyond reach", items: []Item{adenaStack(5000)}, setup: func(b *Brain) { b.persona.Shop.Reach = 4999 }},
 		{name: "no travel map", items: []Item{adenaStack(5000)}, setup: func(b *Brain) { b.cfg.Travel = nil }},
 		{
-			name: "a merchant in sight beyond reach", items: []Item{adenaStack(5000)}, wantKind: actSelect,
+			name: "a merchant in sight beyond reach", items: []Item{adenaStack(5000)}, wantKind: ActSelect,
 			setup: func(b *Brain) {
 				b.persona.Shop.Reach = 0
 				b.world.Apply(NPCInfo{ObjectID: merchantObj, NPCID: 30004, Pos: Point{X: 200}}, t0)
@@ -259,7 +259,7 @@ func TestShopDue(t *testing.T) {
 				tt.setup(b)
 			}
 			rule, a := b.decide(at(time.Second))
-			if a.kind != tt.wantKind || (tt.wantKind != actHold && rule != "shop") {
+			if a.kind != tt.wantKind || (tt.wantKind != ActHold && rule != "shop") {
 				t.Fatalf("decide = %q %d, want %d", rule, a.kind, tt.wantKind)
 			}
 		})
@@ -301,8 +301,8 @@ func TestShopGivesUp(t *testing.T) {
 		{
 			name: "sell window never opens", items: junk,
 			steps: []trainerStep{
-				{name: "talk", at: time.Second, setup: inSight, wantRule: "shop", wantKind: actTalk},
-				{name: "sell link", at: 2 * time.Second, events: []Event{page}, wantRule: "shop", wantKind: actBypass, wantPayload: botwire.EncodeRequestBypassToServer(sellCommand(merchantObj))},
+				{name: "talk", at: time.Second, setup: inSight, wantRule: "shop", wantKind: ActTalk},
+				{name: "sell link", at: 2 * time.Second, events: []Event{page}, wantRule: "shop", wantKind: ActBypass, wantPayload: botwire.EncodeRequestBypassToServer(sellCommand(merchantObj))},
 				{name: "waiting", at: 2*time.Second + shopReplyTimeout - 1, wantRule: "shop"},
 				{name: "no buy list: given up", at: 2*time.Second + shopReplyTimeout},
 			},
@@ -310,9 +310,9 @@ func TestShopGivesUp(t *testing.T) {
 		{
 			name: "sale unanswered", items: junk,
 			steps: []trainerStep{
-				{name: "talk", at: time.Second, setup: inSight, wantRule: "shop", wantKind: actTalk},
-				{name: "sell link", at: 2 * time.Second, events: []Event{page}, wantRule: "shop", wantKind: actBypass},
-				{name: "sell", at: 3 * time.Second, events: []Event{window}, wantRule: "shop", wantKind: actSellItem, wantPayload: botwire.EncodeRequestSellItem(0, sale)},
+				{name: "talk", at: time.Second, setup: inSight, wantRule: "shop", wantKind: ActTalk},
+				{name: "sell link", at: 2 * time.Second, events: []Event{page}, wantRule: "shop", wantKind: ActBypass},
+				{name: "sell", at: 3 * time.Second, events: []Event{window}, wantRule: "shop", wantKind: ActSellItem, wantPayload: botwire.EncodeRequestSellItem(0, sale)},
 				{name: "waiting", at: 3*time.Second + shopReplyTimeout - 1, wantRule: "shop"},
 				{name: "no buy list: given up", at: 3*time.Second + shopReplyTimeout},
 			},
@@ -320,21 +320,21 @@ func TestShopGivesUp(t *testing.T) {
 		{
 			name: "sale unanswered, then the buy list", items: append(slices.Clone(low), junk[3:]...),
 			steps: []trainerStep{
-				{name: "talk", at: time.Second, setup: inSight, wantRule: "shop", wantKind: actTalk},
-				{name: "sell link", at: 2 * time.Second, events: []Event{page}, wantRule: "shop", wantKind: actBypass},
-				{name: "sell", at: 3 * time.Second, events: []Event{window}, wantRule: "shop", wantKind: actSellItem},
+				{name: "talk", at: time.Second, setup: inSight, wantRule: "shop", wantKind: ActTalk},
+				{name: "sell link", at: 2 * time.Second, events: []Event{page}, wantRule: "shop", wantKind: ActBypass},
+				{name: "sell", at: 3 * time.Second, events: []Event{window}, wantRule: "shop", wantKind: ActSellItem},
 				{name: "waiting", at: 3*time.Second + shopReplyTimeout - 1, wantRule: "shop"},
-				{name: "talk again for the buy list", at: 3*time.Second + shopReplyTimeout, wantRule: "shop", wantKind: actTalk},
-				{name: "buy link", at: 4*time.Second + shopReplyTimeout, events: []Event{page}, wantRule: "shop", wantKind: actBypass, wantPayload: botwire.EncodeRequestBypassToServer(buyCommand(merchantObj, 14))},
+				{name: "talk again for the buy list", at: 3*time.Second + shopReplyTimeout, wantRule: "shop", wantKind: ActTalk},
+				{name: "buy link", at: 4*time.Second + shopReplyTimeout, events: []Event{page}, wantRule: "shop", wantKind: ActBypass, wantPayload: botwire.EncodeRequestBypassToServer(buyCommand(merchantObj, 14))},
 				{name: "given up", at: 4*time.Second + 2*shopReplyTimeout},
 			},
 		},
 		{
 			name: "purchase unanswered", items: low,
 			steps: []trainerStep{
-				{name: "talk", at: time.Second, setup: inSight, wantRule: "shop", wantKind: actTalk},
-				{name: "buy link", at: 2 * time.Second, events: []Event{page}, wantRule: "shop", wantKind: actBypass},
-				{name: "buy", at: 3 * time.Second, events: []Event{BuyList{Money: 5000, ListID: 14, Items: []ShopItem{potionOffer}}}, wantRule: "shop", wantKind: actBuyItem},
+				{name: "talk", at: time.Second, setup: inSight, wantRule: "shop", wantKind: ActTalk},
+				{name: "buy link", at: 2 * time.Second, events: []Event{page}, wantRule: "shop", wantKind: ActBypass},
+				{name: "buy", at: 3 * time.Second, events: []Event{BuyList{Money: 5000, ListID: 14, Items: []ShopItem{potionOffer}}}, wantRule: "shop", wantKind: ActBuyItem},
 				{name: "waiting", at: 3*time.Second + shopReplyTimeout - 1, wantRule: "shop"},
 				{name: "refused: given up", at: 3*time.Second + shopReplyTimeout},
 			},
@@ -342,8 +342,8 @@ func TestShopGivesUp(t *testing.T) {
 		{
 			name: "buy window never opens", items: low,
 			steps: []trainerStep{
-				{name: "talk", at: time.Second, setup: inSight, wantRule: "shop", wantKind: actTalk},
-				{name: "buy link", at: 2 * time.Second, events: []Event{page}, wantRule: "shop", wantKind: actBypass},
+				{name: "talk", at: time.Second, setup: inSight, wantRule: "shop", wantKind: ActTalk},
+				{name: "buy link", at: 2 * time.Second, events: []Event{page}, wantRule: "shop", wantKind: ActBypass},
 				{name: "a window of another list changes nothing", at: 3 * time.Second, events: []Event{BuyList{ListID: 15}}, wantRule: "shop"},
 				{name: "given up", at: 2*time.Second + shopReplyTimeout},
 			},
@@ -351,22 +351,22 @@ func TestShopGivesUp(t *testing.T) {
 		{
 			name: "nothing sellable", items: junk, wantUnsel: true,
 			steps: []trainerStep{
-				{name: "talk", at: time.Second, setup: inSight, wantRule: "shop", wantKind: actTalk},
-				{name: "sell link", at: 2 * time.Second, events: []Event{page}, wantRule: "shop", wantKind: actBypass},
+				{name: "talk", at: time.Second, setup: inSight, wantRule: "shop", wantKind: ActTalk},
+				{name: "sell link", at: 2 * time.Second, events: []Event{page}, wantRule: "shop", wantKind: ActBypass},
 				{name: "the -empty page ends it", at: 3 * time.Second, events: []Event{NpcHtmlMessage{ObjectID: merchantObj, HTML: "<html><body>Nothing to buy.</body></html>"}}},
 			},
 		},
 		{
 			name: "page without the links", items: low, wantShun: true,
 			steps: []trainerStep{
-				{name: "talk", at: time.Second, setup: inSight, wantRule: "shop", wantKind: actTalk},
+				{name: "talk", at: time.Second, setup: inSight, wantRule: "shop", wantKind: ActTalk},
 				{name: "no buy link", at: 2 * time.Second, events: []Event{NpcHtmlMessage{ObjectID: merchantObj, HTML: merchantPage(merchantObj, 15)}}},
 			},
 		},
 		{
 			name: "grocer not at its spawn", items: low, wantShun: true,
 			steps: []trainerStep{
-				{name: "nobody there", at: time.Second, setup: func(b *Brain) { b.world.Self.move = stopAt(Point{X: 4800}) }},
+				{name: "nobody there", at: time.Second, setup: func(b *Brain) { b.world.Self.move = StopAt(Point{X: 4800}) }},
 			},
 		},
 	}
@@ -386,7 +386,7 @@ func TestShopGivesUp(t *testing.T) {
 			}
 			// No request goes out again before shopRetry.
 			for d := end + time.Second; d < end+shopRetry; d += time.Minute {
-				if rule, a := b.decide(at(d)); a.kind != actHold {
+				if rule, a := b.decide(at(d)); a.kind != ActHold {
 					t.Fatalf("decide at %v = %q %d, want nothing", d, rule, a.kind)
 				}
 			}
@@ -407,18 +407,18 @@ func TestTrainerBuysSpellbook(t *testing.T) {
 	heal1 := AcquirableSkill{ID: skillHeal, Level: 1, Cost: 160}
 	book := AcquireSkillInfo{ID: skillHeal, Level: 1, Cost: 160, Requirements: []SkillRequirement{{Type: spellbookRequirement, ItemID: healBook, Count: 1}}}
 	runTrainerSteps(t, b, []trainerStep{
-		{name: "select", wantRule: "train", wantKind: actSelect},
-		{name: "talk", at: time.Second, events: []Event{MyTargetSelected{ObjectID: trainerObj}}, wantRule: "train", wantKind: actTalk},
-		{name: "skill list", at: 2 * time.Second, events: []Event{NpcHtmlMessage{ObjectID: trainerObj, HTML: trainerPage(trainerObj)}}, wantRule: "train", wantKind: actBypass},
-		{name: "cost", at: 3 * time.Second, events: []Event{AcquireSkillList{Skills: []AcquirableSkill{heal1}}}, wantRule: "train", wantKind: actSkillInfo},
-		{name: "book missing: no learn, to the seller", at: 4 * time.Second, events: []Event{book}, wantRule: "shop", wantKind: actSelect},
-		{name: "talk", at: 5 * time.Second, events: []Event{MyTargetSelected{ObjectID: bookSellerObj}}, wantRule: "shop", wantKind: actTalk},
-		{name: "buy link", at: 6 * time.Second, events: []Event{NpcHtmlMessage{ObjectID: bookSellerObj, HTML: merchantPage(bookSellerObj, 29)}}, wantRule: "shop", wantKind: actBypass, wantPayload: botwire.EncodeRequestBypassToServer(buyCommand(bookSellerObj, 29))},
-		{name: "buy one", at: 7 * time.Second, events: []Event{BuyList{Money: 2000, ListID: 29, Items: []ShopItem{bookOffer}}}, wantRule: "shop", wantKind: actBuyItem, wantPayload: botwire.EncodeRequestBuyItem(29, []buyRow{{Item: healBook, Count: 1}})},
+		{name: "select", wantRule: "train", wantKind: ActSelect},
+		{name: "talk", at: time.Second, events: []Event{MyTargetSelected{ObjectID: trainerObj}}, wantRule: "train", wantKind: ActTalk},
+		{name: "skill list", at: 2 * time.Second, events: []Event{NpcHtmlMessage{ObjectID: trainerObj, HTML: trainerPage(trainerObj)}}, wantRule: "train", wantKind: ActBypass},
+		{name: "cost", at: 3 * time.Second, events: []Event{AcquireSkillList{Skills: []AcquirableSkill{heal1}}}, wantRule: "train", wantKind: ActSkillInfo},
+		{name: "book missing: no learn, to the seller", at: 4 * time.Second, events: []Event{book}, wantRule: "shop", wantKind: ActSelect},
+		{name: "talk", at: 5 * time.Second, events: []Event{MyTargetSelected{ObjectID: bookSellerObj}}, wantRule: "shop", wantKind: ActTalk},
+		{name: "buy link", at: 6 * time.Second, events: []Event{NpcHtmlMessage{ObjectID: bookSellerObj, HTML: merchantPage(bookSellerObj, 29)}}, wantRule: "shop", wantKind: ActBypass, wantPayload: botwire.EncodeRequestBypassToServer(buyCommand(bookSellerObj, 29))},
+		{name: "buy one", at: 7 * time.Second, events: []Event{BuyList{Money: 2000, ListID: 29, Items: []ShopItem{bookOffer}}}, wantRule: "shop", wantKind: ActBuyItem, wantPayload: botwire.EncodeRequestBuyItem(29, []buyRow{{Item: healBook, Count: 1}})},
 		{
 			name: "bought: back to the trainer", at: 8 * time.Second,
 			events:   []Event{ItemList{Items: []Item{adenaStack(1890), potionsOf(20), spiritsOf(100), {ObjectID: 300, TemplateID: healBook, Count: 1}}}},
-			wantRule: "train", wantKind: actSelect, wantPayload: botwire.EncodeAction(trainerObj, Point{}),
+			wantRule: "train", wantKind: ActSelect, wantPayload: botwire.EncodeAction(trainerObj, Point{}),
 		},
 	})
 	if len(b.shop.books) != 0 {
@@ -436,7 +436,7 @@ func TestTrainerLearnsWithBook(t *testing.T) {
 	if err := b.handle([]Event{ev}, at(time.Second)); err != nil {
 		t.Fatal(err)
 	}
-	if rule, a := b.decide(at(time.Second)); rule != "train" || a.kind != actLearnSkill {
+	if rule, a := b.decide(at(time.Second)); rule != "train" || a.kind != ActLearnSkill {
 		t.Fatalf("decide = %q %d, want a learn", rule, a.kind)
 	}
 }
@@ -460,17 +460,17 @@ func TestShopKeepsBoughtBook(t *testing.T) {
 	b := newShopBrain(t)
 	b.shop.wantBook(healBook)
 	runTrainerSteps(t, b, []trainerStep{
-		{name: "book bought", events: []Event{ItemList{Items: carrying}}, wantRule: "shop", wantKind: actMove},
+		{name: "book bought", events: []Event{ItemList{Items: carrying}}, wantRule: "shop", wantKind: ActMove},
 		{
 			name: "talk", at: time.Second,
 			setup: func(b *Brain) {
 				b.world.Apply(NPCInfo{ObjectID: merchantObj, NPCID: 30004, Pos: Point{X: 200}}, t0)
 				b.world.Target = merchantObj
 			},
-			wantRule: "shop", wantKind: actTalk,
+			wantRule: "shop", wantKind: ActTalk,
 		},
-		{name: "sell link", at: 2 * time.Second, events: []Event{NpcHtmlMessage{ObjectID: merchantObj, HTML: merchantPage(merchantObj, 14)}}, wantRule: "shop", wantKind: actBypass},
-		{name: "the junk sold, the book kept", at: 3 * time.Second, events: []Event{window}, wantRule: "shop", wantKind: actSellItem, wantPayload: botwire.EncodeRequestSellItem(0, sale)},
+		{name: "sell link", at: 2 * time.Second, events: []Event{NpcHtmlMessage{ObjectID: merchantObj, HTML: merchantPage(merchantObj, 14)}}, wantRule: "shop", wantKind: ActBypass},
+		{name: "the junk sold, the book kept", at: 3 * time.Second, events: []Event{window}, wantRule: "shop", wantKind: ActSellItem, wantPayload: botwire.EncodeRequestSellItem(0, sale)},
 	})
 	if !b.shop.held[healBook] || len(b.shop.books) != 0 {
 		t.Fatalf("held %v, books %v: want the book held, none wanted", b.shop.held, b.shop.books)

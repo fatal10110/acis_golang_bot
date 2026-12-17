@@ -16,15 +16,15 @@ import (
 // its lacking drop) and none for a bought item, whatever its posted price.
 func TestLedgerHuntWorth(t *testing.T) {
 	in := ledgerInput{
-		marketView: marketView{
-			demand: []marketDemand{
-				{customer: 1, demandPiece: demandPiece{item: ldProduct, most: 1000, pays: 1000, recipe: ldRecipe, units: 1}},
-				{customer: 2, demandPiece: demandPiece{item: soulOre, most: 50, pays: 50, units: 1}},
+		MarketView: MarketView{
+			demand: []MarketDemand{
+				{customer: 1, DemandPiece: DemandPiece{item: ldProduct, most: 1000, pays: 1000, recipe: ldRecipe, units: 1}},
+				{customer: 2, DemandPiece: DemandPiece{item: soulOre, most: 50, pays: 50, units: 1}},
 			},
-			wants: []marketWant{{owner: 70, wantPiece: wantPiece{item: ldScroll1804, units: 1, price: 7000}}},
+			wants: []marketWant{{owner: 70, WantPiece: WantPiece{item: ldScroll1804, units: 1, price: 7000}}},
 		},
-		projects: []marketWant{{owner: 8, wantPiece: wantPiece{item: ldMatA, units: 3, price: 35}}},
-		grade:    []marketGrade{{customer: 3, gradePiece: gradePiece{item: ldSetLegs, most: 20000, pays: 8000}}},
+		projects: []marketWant{{owner: 8, WantPiece: WantPiece{item: ldMatA, units: 3, price: 35}}},
+		grade:    []marketGrade{{customer: 3, GradePiece: GradePiece{item: ldSetLegs, most: 20000, pays: 8000}}},
 	}
 	l := buildLedger(&in, newLedgerIndex(ledgerTravel()), t0)
 	for _, tt := range []struct {
@@ -84,11 +84,11 @@ func TestLedgerOrders(t *testing.T) {
 	spots[2].Event = "ssq_event"
 	board := func(units int32, listed int32) ledgerInput {
 		in := ledgerInput{
-			marketView: marketView{wants: []marketWant{{owner: 70, wantPiece: wantPiece{item: ldMatB, units: units, price: 90}}}},
-			grade:      []marketGrade{{customer: 3, gradePiece: gradePiece{item: ldSetLegs, most: 20000, pays: 8000}}},
+			MarketView: MarketView{wants: []marketWant{{owner: 70, WantPiece: WantPiece{item: ldMatB, units: units, price: 90}}}},
+			grade:      []marketGrade{{customer: 3, GradePiece: GradePiece{item: ldSetLegs, most: 20000, pays: 8000}}},
 		}
 		if listed > 0 {
-			in.listings = []marketListing{{owner: 50, sell: []marketSellRow{{item: ldMatB, count: listed, price: 80}}}}
+			in.listings = []MarketListing{{owner: 50, sell: []MarketSellRow{{item: ldMatB, count: listed, price: 80}}}}
 		}
 		return in
 	}
@@ -180,7 +180,7 @@ func TestOrdersSevenSigns(t *testing.T) {
 	m.drops[necro] = indexDrops(map[int32]datapack.NPC{necro: dropsOf(datapack.DropKindSpoil, 100, dhScroll, 10, 1, 1)})[necro]
 	r := NewStoreRegistry(nil, m, 5, 150)
 	b.cfg.Market = r
-	r.setWants(dhWorkshop, []wantPiece{{item: dhScroll, units: 1, price: dhPrice}})
+	r.setWants(dhWorkshop, []WantPiece{{item: dhScroll, units: 1, price: dhPrice}})
 	now := at(time.Second)
 	r.rebuildLedger(now)
 	l, spots := r.Ledger(), b.cfg.Spots.spots
@@ -213,7 +213,7 @@ func TestDemandHuntLedger(t *testing.T) {
 	b := newDemandBrain(t, 27)
 	r := NewStoreRegistry(nil, b.cfg.Travel, 5, 150)
 	b.cfg.Market = r
-	r.setWants(dhWorkshop, []wantPiece{{item: dhScroll, units: 1, price: dhPrice}})
+	r.setWants(dhWorkshop, []WantPiece{{item: dhScroll, units: 1, price: dhPrice}})
 	if w := b.huntWants()[dhScroll]; w != 0 {
 		t.Fatalf("scroll worth %v before the ledger's first build, want 0", w)
 	}
@@ -221,7 +221,7 @@ func TestDemandHuntLedger(t *testing.T) {
 	if w := b.huntWants()[dhScroll]; w != float64(dhPrice) {
 		t.Fatalf("scroll worth %v, want the posted %d", w, dhPrice)
 	}
-	r.setWants(dhWorkshop, []wantPiece{{item: dhScroll, units: 1, price: 2 * dhPrice}})
+	r.setWants(dhWorkshop, []WantPiece{{item: dhScroll, units: 1, price: 2 * dhPrice}})
 	if w := b.huntWants()[dhScroll]; w != float64(dhPrice) {
 		t.Fatalf("scroll worth %v before the next build, want the ledger's %d", w, dhPrice)
 	}
@@ -229,7 +229,7 @@ func TestDemandHuntLedger(t *testing.T) {
 	if w := b.huntWants()[dhScroll]; w != float64(2*dhPrice) {
 		t.Fatalf("scroll worth %v after the next build, want %d", w, 2*dhPrice)
 	}
-	r.setStock(dhWorkshop+1, []stockCount{{item: dhScroll, count: 1}})
+	r.setStock(dhWorkshop+1, []StockCount{{item: dhScroll, count: 1}})
 	r.rebuildLedger(at(2 * demandGap))
 	if w := b.huntWants()[dhScroll]; w != 0 {
 		t.Fatalf("scroll worth %v with the want's unit in a workshop's stock, want 0", w)

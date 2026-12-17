@@ -30,18 +30,18 @@ func TestPvPDuelDecline(t *testing.T) {
 			}
 			rule, a := b.decide(due)
 			if tc.duels {
-				if a.kind != actDuelAnswer || string(a.payload) != string(botwire.EncodeRequestDuelAnswerStart(false, true)) {
+				if a.kind != ActDuelAnswer || string(a.payload) != string(botwire.EncodeRequestDuelAnswerStart(false, true)) {
 					t.Fatalf("kind %v payload % x, want the acceptance (TestPvPDuelAccept)", a.kind, a.payload)
 				}
 				return
 			}
-			if rule != "duel" || a.kind != actDuelAnswer || string(a.payload) != string(botwire.EncodeRequestDuelAnswerStart(tc.party, false)) {
+			if rule != "duel" || a.kind != ActDuelAnswer || string(a.payload) != string(botwire.EncodeRequestDuelAnswerStart(tc.party, false)) {
 				t.Fatalf("rule %q kind %v payload % x, want the decline", rule, a.kind, a.payload)
 			}
 			if _, err := b.send(a, due); err != nil {
 				t.Fatal(err)
 			}
-			if _, a := b.decide(due.Add(time.Second)); a.kind == actDuelAnswer {
+			if _, a := b.decide(due.Add(time.Second)); a.kind == ActDuelAnswer {
 				t.Fatal("answered the challenge twice")
 			}
 			if d := b.duel(due); d.Phase != DuelIdle {
@@ -66,11 +66,11 @@ func TestPvPSummonGuard(t *testing.T) {
 		toTwo := RelationChanged{ObjectID: pvpSummon, PvPFlag: 2}
 		cast := MagicSkillUse{CasterID: selfID, TargetID: pvpSummon, SkillID: skillWindStrike, Level: 1, HitTime: 4 * time.Second}
 		play(t, b, []beat{
-			{at: 0, kind: actCast, skill: skillWindStrike},
+			{at: 0, kind: ActCast, skill: skillWindStrike},
 			{at: 100 * time.Millisecond, ev: cast, noDecide: true},
-			{at: time.Second, ev: toTwo, kind: actTargetCancel, rule: "guard"},
-			{at: 1100 * time.Millisecond, ev: MagicSkillCanceled{CasterID: selfID}, kind: actMove, rule: "guard"},
-			{at: 1300 * time.Millisecond, kind: actCast, skill: grdPoison},
+			{at: time.Second, ev: toTwo, kind: ActTargetCancel, rule: "guard"},
+			{at: 1100 * time.Millisecond, ev: MagicSkillCanceled{CasterID: selfID}, kind: ActMove, rule: "guard"},
+			{at: 1300 * time.Millisecond, kind: ActCast, skill: grdPoison},
 		})
 	})
 	for _, tc := range []struct {

@@ -42,8 +42,8 @@ func newDemandBrain(t *testing.T, level int32, spots ...datapack.Spot) *Brain {
 	b.persona.Potions = []int32{lesserHealingPotion}
 	setSquire(b, squire{level: level, pAtk: 300, pDef: 400, evasion: 60, accuracy: 60, atkSpd: 400, maxHP: 2000}, 0)
 	b.world.Self.ClassID = classScavenger
-	b.world.Skills[skillSpoil] = KnownSkill{ID: skillSpoil, Level: 1}
-	b.world.Skills[skillSweeper] = KnownSkill{ID: skillSweeper, Level: 1}
+	b.world.Skills[SkillSpoil] = KnownSkill{ID: SkillSpoil, Level: 1}
+	b.world.Skills[SkillSweeper] = KnownSkill{ID: SkillSweeper, Level: 1}
 	m := b.cfg.Travel
 	m.recipes = map[int32]datapack.Recipe{dhRecipe: {
 		ID: dhRecipe, ScrollID: dhScroll, Level: 1, SuccessRate: 100, Dwarven: true,
@@ -58,7 +58,7 @@ func newDemandBrain(t *testing.T, level int32, spots ...datapack.Spot) *Brain {
 	b.persona.Project.SellScrolls, b.persona.Project.SellGrade = true, 1
 	r := NewStoreRegistry(nil, m, 5, 150)
 	b.cfg.Market = r
-	r.setWants(dhWorkshop, []wantPiece{{item: dhScroll, units: 1, price: dhPrice}})
+	r.setWants(dhWorkshop, []WantPiece{{item: dhScroll, units: 1, price: dhPrice}})
 	r.rebuildLedger(t0)
 	return b
 }
@@ -313,7 +313,7 @@ func TestDemandTrippedFind(t *testing.T) {
 // bot's stop (leave) takes its claims and wants off.
 func TestWantClaims(t *testing.T) {
 	r := NewStoreRegistry(nil, nil, 5, 150)
-	r.setWants(dhWorkshop, []wantPiece{{item: dhScroll, units: 1, price: dhPrice}})
+	r.setWants(dhWorkshop, []WantPiece{{item: dhScroll, units: 1, price: dhPrice}})
 	const a, b, c int32 = 1, 2, 3
 	if !r.claimWant(a, dhScroll, false, wantClaimTTL, t0) || !r.claimWant(b, dhScroll, false, wantClaimTTL, t0) {
 		t.Fatal("two bots of one unit refused")
@@ -343,7 +343,7 @@ func TestWantClaims(t *testing.T) {
 
 	// The want withdrawn: a hunting claim's renewal is refused and ends it,
 	// a found claim keeps renewing until its sale ends.
-	r.setWants(dhWorkshop, []wantPiece{{item: dhScroll, units: 1, price: dhPrice}})
+	r.setWants(dhWorkshop, []WantPiece{{item: dhScroll, units: 1, price: dhPrice}})
 	if !r.claimWant(a, dhScroll, false, wantClaimTTL, at(5*time.Minute)) || !r.claimWant(c, dhScroll, true, wantClaimTTL, at(5*time.Minute)) {
 		t.Fatal("a hunt and a find refused")
 	}

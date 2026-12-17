@@ -50,10 +50,10 @@ func TestWorkshopCrystallizesAndListsCrystalD(t *testing.T) {
 	now := at(time.Minute)
 	b.ws.step, b.ws.deadline = wsCraft, now.Add(workshopStepTimeout)
 	a, held := craftStep(t, b, now)
-	if !held || a.kind != actCrystallize || a.object != spare.ObjectID {
+	if !held || a.kind != ActCrystallize || a.object != spare.ObjectID {
 		t.Fatalf("craft step: %d object %d held %v, want the D-grade weapon crystallized", a.kind, a.object, held)
 	}
-	if a, held := b.ruleWorkshop(now.Add(50 * time.Millisecond)); !held || a.kind != actHold {
+	if a, held := b.ruleWorkshop(now.Add(50 * time.Millisecond)); !held || a.kind != ActHold {
 		t.Fatalf("before the answer: %d held %v, want a hold: one RequestCrystallizeItem per answer", a.kind, held)
 	}
 	crystals := Item{ObjectID: 600, TemplateID: crystalD, Count: 1170}
@@ -63,7 +63,7 @@ func TestWorkshopCrystallizesAndListsCrystalD(t *testing.T) {
 	}, now.Add(100*time.Millisecond)); err != nil {
 		t.Fatal(err)
 	}
-	if a, held := b.ruleWorkshop(now.Add(craftGap + craftJitter)); held || a.kind != actHold || b.ws.step != wsSessions {
+	if a, held := b.ruleWorkshop(now.Add(CraftGap + craftJitter)); held || a.kind != ActHold || b.ws.step != wsSessions {
 		t.Fatalf("crystallized: %d held %v step %d, want the step's end", a.kind, held, b.ws.step)
 	}
 
@@ -139,10 +139,10 @@ func TestCrystalDListingOnBoard(t *testing.T) {
 	b.world.Skills[skillCreateItem] = KnownSkill{ID: skillCreateItem, Level: 3}
 	runTrainerSteps(t, b, []trainerStep{
 		{name: "the town spell picks the sell store", at: time.Second},
-		{name: "open", at: 2 * time.Second, wantRule: "store", wantKind: actStoreManage, wantPayload: botwire.EncodeRequestPrivateStoreManageSell()},
+		{name: "open", at: 2 * time.Second, wantRule: "store", wantKind: ActStoreManage, wantPayload: botwire.EncodeRequestPrivateStoreManageSell()},
 		{name: "wait for the manage list", at: 2*time.Second + 500*time.Millisecond, wantRule: "store"},
-		{name: "title", at: 3 * time.Second, events: []Event{manage}, wantRule: "store", wantKind: actStoreTitle, wantPayload: botwire.EncodeSetPrivateStoreMsgSell("Workshop")},
-		{name: "list", at: 4 * time.Second, wantRule: "store", wantKind: actStoreList, wantPayload: botwire.EncodeSetPrivateStoreListSell(false, rows)},
+		{name: "title", at: 3 * time.Second, events: []Event{manage}, wantRule: "store", wantKind: ActStoreTitle, wantPayload: botwire.EncodeSetPrivateStoreMsgSell("Workshop")},
+		{name: "list", at: 4 * time.Second, wantRule: "store", wantKind: ActStoreList, wantPayload: botwire.EncodeSetPrivateStoreListSell(false, rows)},
 		{name: "wait for the store", at: 5 * time.Second, wantRule: "store"},
 		{
 			name: "open for business", at: 6 * time.Second,
@@ -154,7 +154,7 @@ func TestCrystalDListingOnBoard(t *testing.T) {
 	buyer := newStoreBrain(t, 0, adenaStack(100000))
 	buyer.cfg.Market = b.cfg.Stores
 	v := buyer.readBoard(at(7 * time.Second))
-	want := []marketSellRow{{item: crystalC, count: 10, price: 3000}, {item: crystalD, count: 50, price: 650}}
+	want := []MarketSellRow{{item: crystalC, count: 10, price: 3000}, {item: crystalD, count: 50, price: 650}}
 	// Every workshop listing names its Create Item level (a scroll sale
 	// reads it, #903).
 	if len(v.listings) != 1 || v.listings[0].kind != storeSell || v.listings[0].owner != selfID || !reflect.DeepEqual(v.listings[0].sell, want) || v.listings[0].createItem != 3 {

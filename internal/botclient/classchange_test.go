@@ -50,7 +50,7 @@ func newClassBrain(t *testing.T, class, level int32) *Brain {
 	p.IdleChance = 0
 	b, _ := newTestBrain(t, p)
 	b.world.Self.ClassID, b.world.Self.Level = class, level
-	b.cfg.Travel = &TravelMap{spawns: map[int32][]Point{classMaster: {{X: 5000}}}, trainers: testTrainers}
+	b.cfg.Travel = &TravelMap{spawns: map[int32][]Point{ClassMaster: {{X: 5000}}}, trainers: testTrainers}
 	return walkOn(t, b)
 }
 
@@ -70,11 +70,11 @@ func TestBrainClassChange(t *testing.T) {
 	b := newClassBrain(t, classHumanMystic, 20)
 	b.train.doneLevel = 20
 	runTrainerSteps(t, b, []trainerStep{
-		{name: "talk", at: time.Second, setup: masterInSight, wantRule: "classchange", wantKind: actTalk},
+		{name: "talk", at: time.Second, setup: masterInSight, wantRule: "classchange", wantKind: ActTalk},
 		{name: "wait for the page", at: 2 * time.Second, wantRule: "classchange"},
-		{name: "first transfer's menu", at: 3 * time.Second, events: []Event{masterPage(masterObj)}, wantRule: "classchange", wantKind: actBypass, wantPayload: masterBypass(masterObj, "1stClass")},
+		{name: "first transfer's menu", at: 3 * time.Second, events: []Event{masterPage(masterObj)}, wantRule: "classchange", wantKind: ActBypass, wantPayload: masterBypass(masterObj, "1stClass")},
 		{name: "wait for the menu", at: 4 * time.Second, wantRule: "classchange"},
-		{name: "the build's profession", at: 5 * time.Second, events: []Event{menuPage(masterObj, 11, classCleric)}, wantRule: "classchange", wantKind: actBypass, wantPayload: masterBypass(masterObj, "change_class 15")},
+		{name: "the build's profession", at: 5 * time.Second, events: []Event{menuPage(masterObj, 11, classCleric)}, wantRule: "classchange", wantKind: ActBypass, wantPayload: masterBypass(masterObj, "change_class 15")},
 		{name: "wait for the transfer", at: 6 * time.Second, wantRule: "classchange"},
 		{
 			name: "changed: the visit ends", at: 7 * time.Second,
@@ -99,9 +99,9 @@ func TestBrainClassChangeTrains(t *testing.T) {
 	if rule, a := b.decide(at(time.Second)); rule == "train" {
 		t.Fatalf("decide = %q %d before the change, want no trainer visit", rule, a.kind)
 	}
-	b.class.v, b.class.from = npcVisit{npcID: classMaster, at: Point{X: 5000}}, classHumanMystic
+	b.class.v, b.class.from = npcVisit{npcID: ClassMaster, at: Point{X: 5000}}, classHumanMystic
 	b.world.Self.ClassID = classCleric
-	if rule, a := b.decide(at(2 * time.Second)); rule != "train" || a.kind != actSelect {
+	if rule, a := b.decide(at(2 * time.Second)); rule != "train" || a.kind != ActSelect {
 		t.Fatalf("decide = %q %d after the change, want the trainer selected", rule, a.kind)
 	}
 }
@@ -112,13 +112,13 @@ func TestClassChangeDue(t *testing.T) {
 		name         string
 		class, level int32
 		setup        func(b *Brain)
-		wantKind     actionKind // actHold: no visit
+		wantKind     ActionKind // actHold: no visit
 	}{
 		{name: "base class below 20", class: classHumanMystic, level: 19, setup: masterInSight},
-		{name: "base class at 20", class: classHumanMystic, level: 20, setup: masterInSight, wantKind: actTalk},
-		{name: "base class past 20", class: HumanFighter.ID, level: 27, setup: masterInSight, wantKind: actTalk},
+		{name: "base class at 20", class: classHumanMystic, level: 20, setup: masterInSight, wantKind: ActTalk},
+		{name: "base class past 20", class: HumanFighter.ID, level: 27, setup: masterInSight, wantKind: ActTalk},
 		{name: "first profession below 40", class: classCleric, level: 39, setup: masterInSight},
-		{name: "first profession at 40", class: classCleric, level: 40, setup: masterInSight, wantKind: actTalk},
+		{name: "first profession at 40", class: classCleric, level: 40, setup: masterInSight, wantKind: ActTalk},
 		{name: "class without a build entry", class: classBishop, level: 76, setup: masterInSight},
 		{name: "build entry removed", class: classHumanMystic, level: 20, setup: func(b *Brain) {
 			masterInSight(b)
@@ -131,7 +131,7 @@ func TestClassChangeDue(t *testing.T) {
 		{name: "backing off at another class", class: classHumanMystic, level: 20, setup: func(b *Brain) {
 			masterInSight(b)
 			b.class.retryAt, b.class.from = at(time.Hour), HumanFighter.ID
-		}, wantKind: actTalk},
+		}, wantKind: ActTalk},
 		{name: "in combat", class: classHumanMystic, level: 20, setup: func(b *Brain) {
 			masterInSight(b)
 			b.world.Self.InCombat = true
@@ -139,8 +139,8 @@ func TestClassChangeDue(t *testing.T) {
 		{name: "a master in sight beyond reach", class: classHumanMystic, level: 20, setup: func(b *Brain) {
 			masterInSight(b)
 			b.persona.ClassChange.Reach = 0
-		}, wantKind: actTalk},
-		{name: "spawn in reach", class: classHumanMystic, level: 20, wantKind: actMove},
+		}, wantKind: ActTalk},
+		{name: "spawn in reach", class: classHumanMystic, level: 20, wantKind: ActMove},
 		{name: "spawn beyond reach", class: classHumanMystic, level: 20, setup: func(b *Brain) { b.persona.ClassChange.Reach = 4999 }},
 		{name: "no travel map", class: classHumanMystic, level: 20, setup: func(b *Brain) { b.cfg.Travel = nil }},
 		{name: "a party member walks to no spawn", class: classHumanMystic, level: 20, setup: func(b *Brain) {
@@ -158,10 +158,10 @@ func TestClassChangeDue(t *testing.T) {
 				tt.setup(b)
 			}
 			rule, a := b.decide(at(time.Second))
-			if tt.wantKind == actHold && rule == "classchange" {
+			if tt.wantKind == ActHold && rule == "classchange" {
 				t.Fatalf("decide = %q %d, want no visit", rule, a.kind)
 			}
-			if tt.wantKind != actHold && (rule != "classchange" || a.kind != tt.wantKind) {
+			if tt.wantKind != ActHold && (rule != "classchange" || a.kind != tt.wantKind) {
 				t.Fatalf("decide = %q %d, want %d", rule, a.kind, tt.wantKind)
 			}
 		})
@@ -171,9 +171,9 @@ func TestClassChangeDue(t *testing.T) {
 // TestClassChangeBacksOff checks a visit that changes nothing ends and
 // leaves the masters alone for RetryAfter, the class kept.
 func TestClassChangeBacksOff(t *testing.T) {
-	talk := trainerStep{name: "talk", at: time.Second, setup: masterInSight, wantRule: "classchange", wantKind: actTalk}
-	menu := trainerStep{name: "menu", at: 2 * time.Second, events: []Event{masterPage(masterObj)}, wantRule: "classchange", wantKind: actBypass}
-	pick := trainerStep{name: "pick", at: 3 * time.Second, events: []Event{menuPage(masterObj, 11, classCleric)}, wantRule: "classchange", wantKind: actBypass}
+	talk := trainerStep{name: "talk", at: time.Second, setup: masterInSight, wantRule: "classchange", wantKind: ActTalk}
+	menu := trainerStep{name: "menu", at: 2 * time.Second, events: []Event{masterPage(masterObj)}, wantRule: "classchange", wantKind: ActBypass}
+	pick := trainerStep{name: "pick", at: 3 * time.Second, events: []Event{menuPage(masterObj, 11, classCleric)}, wantRule: "classchange", wantKind: ActBypass}
 	tests := []struct {
 		name  string
 		steps []trainerStep
@@ -215,7 +215,7 @@ func TestClassChangeBacksOff(t *testing.T) {
 		{
 			name: "master not at its spawn",
 			steps: []trainerStep{
-				{name: "nobody there", at: time.Second, setup: func(b *Brain) { b.world.Self.move = stopAt(Point{X: 4800}) }},
+				{name: "nobody there", at: time.Second, setup: func(b *Brain) { b.world.Self.move = StopAt(Point{X: 4800}) }},
 			},
 			end: time.Second,
 		},

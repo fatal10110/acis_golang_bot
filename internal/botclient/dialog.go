@@ -58,8 +58,8 @@ func dialogLinks(html string) []string {
 // rune up to and including the space.
 func isCtrlOrSpace(r rune) bool { return r <= ' ' }
 
-// bypassAction sends bypass command cmd, a link of the open dialog. The
+// BypassAction sends bypass command cmd, a link of the open dialog. The
 // bypass gate (gateBypass) spaces it.
-func bypassAction(cmd string) Action {
-	return Action{kind: actBypass, payload: botwire.EncodeRequestBypassToServer(cmd)}
+func BypassAction(cmd string) Action {
+	return Action{kind: ActBypass, payload: botwire.EncodeRequestBypassToServer(cmd)}
 }

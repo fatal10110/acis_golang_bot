@@ -62,7 +62,7 @@ func TestHealerMeleePolicy(t *testing.T) {
 				inParty(b, 100, 100)
 			}
 			a := b.fight(npcID, at(time.Second))
-			if got := a.kind == actAttack; got != tt.melee {
+			if got := a.kind == ActAttack; got != tt.melee {
 				t.Errorf("fight = kind %d, want melee %v", a.kind, tt.melee)
 			}
 		})
@@ -144,7 +144,7 @@ func TestOutnumberedRootsBeforeFlee(t *testing.T) {
 			b.world.Self.HP = 40
 			b.world.Self.MP, b.world.Self.MaxMP = mp, 100
 			a, ok := b.ruleOutnumbered(now)
-			if !ok || a.kind != actSelect || a.object != rowNPC2 {
+			if !ok || a.kind != ActSelect || a.object != rowNPC2 {
 				t.Fatalf("ruleOutnumbered = kind %d object %#x (%v), want a select of the second attacker", a.kind, a.object, ok)
 			}
 			b.world.Target = rowNPC2
@@ -154,7 +154,7 @@ func TestOutnumberedRootsBeforeFlee(t *testing.T) {
 			if a, ok := b.ruleOutnumbered(now.Add(time.Second)); !ok || a.kind != 0 {
 				t.Fatalf("mid-root: ruleOutnumbered = kind %d (%v), want a hold", a.kind, ok)
 			}
-			if a, ok := b.ruleOutnumbered(now.Add(3 * time.Second)); !ok || a.kind == actCast || a.kind == actSelect || b.fleeing.from == 0 {
+			if a, ok := b.ruleOutnumbered(now.Add(3 * time.Second)); !ok || a.kind == ActCast || a.kind == ActSelect || b.fleeing.from == 0 {
 				t.Fatalf("rooted: ruleOutnumbered = kind %d (%v) fleeing from %#x, want the flee", a.kind, ok, b.fleeing.from)
 			}
 		})
@@ -163,7 +163,7 @@ func TestOutnumberedRootsBeforeFlee(t *testing.T) {
 	b := soloHealer(t, classCleric, 25, false, skillWindStrike)
 	hitByTwo(b)
 	b.world.Self.HP = 40
-	if a, ok := b.ruleOutnumbered(now); !ok || a.kind == actCast || a.kind == actSelect || b.fleeing.from == 0 {
+	if a, ok := b.ruleOutnumbered(now); !ok || a.kind == ActCast || a.kind == ActSelect || b.fleeing.from == 0 {
 		t.Fatalf("no root: ruleOutnumbered = kind %d (%v) fleeing from %#x, want the flee", a.kind, ok, b.fleeing.from)
 	}
 }

@@ -48,7 +48,7 @@ func TestWalkerTalkAnswers(t *testing.T) {
 		},
 		{
 			name:   "another action ends the wait",
-			before: func(b *Brain) { b.walk.sent(Action{kind: actAttack, object: 9}, t0.Add(time.Second)) },
+			before: func(b *Brain) { b.walk.sent(Action{kind: ActAttack, object: 9}, t0.Add(time.Second)) },
 			at:     2 * time.Second,
 			answer: []Event{still(from)},
 		},
@@ -107,11 +107,11 @@ func TestWalkerRetriesUnreachable(t *testing.T) {
 				_, st = walkStep(t, b, dest, now)
 				now = now.Add(walkAnswerWait)
 			}
-			if a, st := b.goTo(dest, 0, walkPlace, now.Add(walkRetry/2)); st != walkUnreachable || a.kind != actHold {
+			if a, st := b.goTo(dest, 0, walkPlace, now.Add(walkRetry/2)); st != walkUnreachable || a.kind != ActHold {
 				t.Fatalf("within walkRetry: status %v kind %v, want still unreachable", st, a.kind)
 			}
 			next := tt.after(b, now)
-			if a, st := b.goTo(dest, 0, walkPlace, next); st != walkWalking || a.kind != actMove {
+			if a, st := b.goTo(dest, 0, walkPlace, next); st != walkWalking || a.kind != ActMove {
 				t.Fatalf("after: status %v kind %v (%s), want a fresh walk", st, a.kind, b.walk.failed())
 			}
 		})

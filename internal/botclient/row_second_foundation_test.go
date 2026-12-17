@@ -25,7 +25,7 @@ var neverRows = []int32{51, 57}
 func TestSecondProfessionFallback(t *testing.T) {
 	var fallback []int32
 	for id := range int32(lastClassID) {
-		if _, kit := professionKits[id]; kit {
+		if _, kit := ProfessionKits[id]; kit {
 			continue
 		}
 		if start, _, ok := rowSpan(id); ok && start == 40 {
@@ -88,10 +88,10 @@ func TestCritSustainSecond(t *testing.T) {
 		object   int32
 		sustains bool
 	}{
-		{"Life Leech", skillLifeLeech, TargetEnemy, npcID, true},
-		{"Steal Essence", skillStealEssence, TargetEnemy, npcID, true},
-		{"Vampiric Claw", skillVampiricClaw, TargetEnemy, npcID, true},
-		{"Revival", skillRevival, TargetSelf, selfID, true},
+		{"Life Leech", SkillLifeLeech, TargetEnemy, npcID, true},
+		{"Steal Essence", SkillStealEssence, TargetEnemy, npcID, true},
+		{"Vampiric Claw", SkillVampiricClaw, TargetEnemy, npcID, true},
+		{"Revival", SkillRevival, TargetSelf, selfID, true},
 		{"not a sustain skill", skillPowerStrike, TargetEnemy, npcID, false},
 	} {
 		for _, cooling := range []bool{false, true} {
@@ -109,7 +109,7 @@ func TestCritSustainSecond(t *testing.T) {
 				}
 				if tt.sustains && !cooling {
 					wantCast(t, a, tt.skill, tt.object)
-				} else if a.kind != actUseItem {
+				} else if a.kind != ActUseItem {
 					t.Fatalf("decide = kind %d skill %d, want a potion", a.kind, a.skill)
 				}
 			})

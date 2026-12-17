@@ -52,7 +52,7 @@ var learnRefusals = []int32{
 
 // recipeBookAction opens the dwarven or the common page of the book.
 func recipeBookAction(dwarven bool) Action {
-	return Action{kind: actRecipeBook, payload: botwire.EncodeRequestRecipeBookOpen(dwarven)}
+	return Action{kind: ActRecipeBook, payload: botwire.EncodeRequestRecipeBookOpen(dwarven)}
 }
 
 // learnBookAction is the recipe errand's own open of a page (ruleRecipe),
@@ -66,7 +66,7 @@ func learnBookAction(dwarven bool) Action {
 // craftAction crafts recipeID for the bot. It passes the craft gate
 // (gateCraft, craftGap).
 func craftAction(recipeID int32) Action {
-	return Action{kind: actCraft, payload: botwire.EncodeRequestRecipeItemMakeSelf(recipeID), item: recipeID}
+	return Action{kind: ActCraft, payload: botwire.EncodeRequestRecipeItemMakeSelf(recipeID), item: recipeID}
 }
 
 // CraftFailure is why a craft failed: the system message the server sends
@@ -208,9 +208,9 @@ func (e *recipeLearn) sent(a Action, book *RecipeBook, now time.Time) {
 		return
 	}
 	switch {
-	case a.kind == actRecipeBook && a.learn:
+	case a.kind == ActRecipeBook && a.learn:
 		e.opening, e.waitUntil = true, now.Add(recipeReplyTimeout)
-	case a.kind == actUseItem && a.item == e.scroll && !e.used:
+	case a.kind == ActUseItem && a.item == e.scroll && !e.used:
 		e.used, e.waitUntil = true, now.Add(recipeReplyTimeout)
 		e.before = RecipeBook{Dwarven: slices.Clone(book.Dwarven), Common: slices.Clone(book.Common)}
 	}

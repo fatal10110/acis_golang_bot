@@ -185,7 +185,7 @@ func runThroughDriver(t *testing.T, burst []Event, steps []runStep) runResult {
 		}
 		var err error
 		if len(s.events) > 0 {
-			if lost, ok := s.events[0].(connLost); ok {
+			if lost, ok := s.events[0].(ConnLost); ok {
 				err = d.Lost(at, lost.err)
 			} else {
 				err = d.Events(at, s.events...)
@@ -243,7 +243,7 @@ func TestDriverMatchesRun(t *testing.T) {
 			{at: 41 * time.Second, events: []Event{LeaveWorld{}}},
 		}, true, nil},
 		{"ServerClose", hunt, []runStep{hit, {at: 5 * time.Second, events: []Event{ServerClose{}}}}, true, ErrServerClose},
-		{"connection lost", hunt, []runStep{hit, {at: 5 * time.Second, events: []Event{connLost{err: io.ErrUnexpectedEOF}}}}, true, ErrConnLost},
+		{"connection lost", hunt, []runStep{hit, {at: 5 * time.Second, events: []Event{ConnLost{err: io.ErrUnexpectedEOF}}}}, true, ErrConnLost},
 		{"LeaveWorld unasked", hunt, []runStep{hit, {at: 5 * time.Second, events: []Event{LeaveWorld{}}}}, true, ErrLeftWorld},
 		{"logout left unanswered", hunt, []runStep{hit, {at: 5 * time.Second, logout: true}, {at: time.Minute}}, true, ErrLogoutTimeout},
 		{"idle past the keepalive, then done", []Event{driverHP}, []runStep{{at: 11 * time.Minute, done: true}}, true, nil},

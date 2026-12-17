@@ -422,9 +422,9 @@ func rowHeals(classID int32, skills map[int32]KnownSkill) bool {
 	case classHumanMystic, classElvenMystic, classDarkMystic,
 		classCleric, classBishop, classProphet, classElvenOracle, classElvenElder,
 		classShillienOracle, classShillienElder:
-		return hasSkill(skills, skillHeal) || hasSkill(skills, skillBattleHeal) || hasSkill(skills, skillGroupHeal)
+		return hasSkill(skills, skillHeal) || hasSkill(skills, skillBattleHeal) || hasSkill(skills, SkillGroupHeal)
 	case classOrcShaman, classWarcryer:
-		return hasSkill(skills, skillChantLife)
+		return hasSkill(skills, SkillChantLife)
 	}
 	return false
 }
@@ -450,7 +450,7 @@ func (b *Brain) nearestTown(at Point) *Point {
 	towns := b.travelTowns()
 	var best *Point
 	for i := range towns {
-		if best == nil || dist2D(at, towns[i]) < dist2D(at, *best) {
+		if best == nil || Dist2D(at, towns[i]) < Dist2D(at, *best) {
 			best = &towns[i]
 		}
 	}

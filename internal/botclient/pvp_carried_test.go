@@ -44,10 +44,10 @@ func TestPvPCarried(t *testing.T) {
 	siege := func(carried bool) bool {
 		b := siegeBrain(t, true, Point{X: 3000, Y: 2000})
 		b.partyStrand.carried = carried
-		b.handleOne(t, SystemMessage{ID: msgEnteredCombatZone}, t0)
+		b.handleOne(t, SystemMessage{ID: MsgEnteredCombatZone}, t0)
 		siegeSide(b, botwire.UserRelationSiegeDefender, t0)
 		rule, a := b.decide(at(time.Second))
-		return rule == "siege" && a.kind == actSiegeList
+		return rule == "siege" && a.kind == ActSiegeList
 	}
 	t.Run("hunt", func(t *testing.T) {
 		if !hunt(false) || hunt(true) {

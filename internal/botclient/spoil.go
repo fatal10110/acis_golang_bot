@@ -96,7 +96,7 @@ func (b *Brain) spoilEvent(ev Event, now time.Time) {
 			return
 		}
 		switch b.castSkill {
-		case skillSpoil:
+		case SkillSpoil:
 			cur, known := b.spoils[id]
 			switch e.ID {
 			case msgSpoilSuccess:
@@ -113,7 +113,7 @@ func (b *Brain) spoilEvent(ev Event, now time.Time) {
 				return
 			}
 			b.spoilTarget = 0
-		case skillSweeper:
+		case SkillSweeper:
 			switch e.ID {
 			case msgSweepNotSpoiled, msgSweepNotAllowed:
 				delete(b.spoils, id)
@@ -129,7 +129,7 @@ func (b *Brain) spoilEvent(ev Event, now time.Time) {
 	case MagicSkillUse:
 		// The server sweeps a corpse once and resets its spoil
 		// (handler/skill/spoil.go).
-		if e.CasterID == b.world.Self.ObjectID && e.SkillID == skillSweeper {
+		if e.CasterID == b.world.Self.ObjectID && e.SkillID == SkillSweeper {
 			delete(b.spoils, e.TargetID)
 		}
 	case Die:
@@ -205,7 +205,7 @@ func (b *Brain) ruleSweep(now time.Time) (Action, bool) {
 			return a, true
 		}
 	}
-	return Action{kind: actCast, payload: botwire.EncodeRequestMagicSkillUse(skill, false), object: id, skill: skill}, true
+	return Action{kind: ActCast, payload: botwire.EncodeRequestMagicSkillUse(skill, false), object: id, skill: skill}, true
 }
 
 // indexCorpseTimes are the corpse times of the NPC templates whose

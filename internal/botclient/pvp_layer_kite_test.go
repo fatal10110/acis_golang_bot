@@ -33,7 +33,7 @@ func kiteBrain(t *testing.T, duel bool, to Point, towns, arenas []datapack.Zone)
 func rootLands(t *testing.T, b *Brain, to Point) {
 	t.Helper()
 	play(t, b, []beat{
-		{at: 10 * time.Second, kind: actCast, skill: grdRoot},
+		{at: 10 * time.Second, kind: ActCast, skill: grdRoot},
 		{at: 10*time.Second + 100*time.Millisecond, ev: selfCast(grdRoot, time.Second), noDecide: true},
 		{at: 11*time.Second + 200*time.Millisecond, ev: CharInfo{ObjectID: pcID, Name: foeName, Pos: to, RunSpeed: 124, Running: true, PvPFlag: 1, Abnormal: rootAbnormal, CollisionRadius: 9}, noDecide: true},
 	})
@@ -73,7 +73,7 @@ func TestPvPKite(t *testing.T) {
 			now := at(11*time.Second + 500*time.Millisecond)
 			_, a := b.decide(now)
 			if tc.want == (Point{}) {
-				if a.kind != actCast || a.skill != skillWindStrike {
+				if a.kind != ActCast || a.skill != skillWindStrike {
 					t.Fatalf("kind %v skill %d, want Wind Strike in place", a.kind, a.skill)
 				}
 				return
@@ -84,7 +84,7 @@ func TestPvPKite(t *testing.T) {
 			if _, err := b.send(a, now); err != nil {
 				t.Fatal(err)
 			}
-			b.world.Self.move = stopAt(tc.want)
+			b.world.Self.move = StopAt(tc.want)
 			if got := castOf(t, b, at(13*time.Second)); got != skillWindStrike {
 				t.Fatalf("cast %d at the stand point, want Wind Strike %d", got, skillWindStrike)
 			}
@@ -99,10 +99,10 @@ func TestPvPKite(t *testing.T) {
 			t.Fatal("the root does not count for the kite")
 		}
 		_, a := b.decide(at(12 * time.Second))
-		if a.kind == actMove {
+		if a.kind == ActMove {
 			t.Fatalf("kite move to %v, want the chase", moveDest(t, a))
 		}
-		if a.kind != actCast || a.skill != skillWindStrike {
+		if a.kind != ActCast || a.skill != skillWindStrike {
 			t.Fatalf("kind %v skill %d, want Wind Strike, whose cast the server walks to", a.kind, a.skill)
 		}
 	})
@@ -111,7 +111,7 @@ func TestPvPKite(t *testing.T) {
 		b.world.Self.ClassID = 0
 		withKit(b, b.built.Kit)
 		rootLands(t, b, foe)
-		if _, a := b.decide(at(11*time.Second + 500*time.Millisecond)); a.kind == actMove {
+		if _, a := b.decide(at(11*time.Second + 500*time.Millisecond)); a.kind == ActMove {
 			t.Fatalf("a melee row kites to %v", moveDest(t, a))
 		}
 	})

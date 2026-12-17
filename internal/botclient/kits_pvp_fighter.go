@@ -39,10 +39,10 @@ var (
 	// (Hold: also its interrupt), at reuse otherwise; Aggression only as a
 	// Peel.
 	knightPvP = []Step{
-		{Skill: skillUltimateDefense, Target: TargetSelf, SelfHPBelow: 20, Vs: vsM},
+		{Skill: SkillUltimateDefense, Target: TargetSelf, SelfHPBelow: 20, Vs: vsM},
 		{Skill: skillDeflectArrow, Target: TargetSelf, Vs: vsA, Sighted: true},
-		{Skill: skillDrainHealth, SelfHPBelow: 60},
-		{Skill: skillDrainHealth, Opener: true, Vs: vsCA},
+		{Skill: SkillDrainHealth, SelfHPBelow: 60},
+		{Skill: SkillDrainHealth, Opener: true, Vs: vsCA},
 		{Skill: skillShieldStun, Hold: true},
 		{Skill: skillAggression, Peel: true},
 	}
@@ -65,7 +65,7 @@ var (
 	// Entangle vs C, A from 36 and to break off; Aggression only as a
 	// Peel.
 	elvenKnightPvP = []Step{
-		{Skill: skillUltimateDefense, Target: TargetSelf, SelfHPBelow: 20, Vs: vsM},
+		{Skill: SkillUltimateDefense, Target: TargetSelf, SelfHPBelow: 20, Vs: vsM},
 		{Skill: skillDeflectArrow, Target: TargetSelf, Vs: vsA, Sighted: true},
 		{Skill: skillEntangle, Vs: vsCA},
 		{Skill: skillEntangle, Break: true},
@@ -87,7 +87,7 @@ var (
 	// Poison vs C, H, Power Break vs M, A from 32, Freezing Strike only
 	// vs M from 36; Aggression only as a Peel.
 	palusKnightPvP = []Step{
-		{Skill: skillUltimateDefense, Target: TargetSelf, SelfHPBelow: 20, Vs: vsM},
+		{Skill: SkillUltimateDefense, Target: TargetSelf, SelfHPBelow: 20, Vs: vsM},
 		{Skill: skillDeflectArrow, Target: TargetSelf, Vs: vsA, Sighted: true},
 		{Skill: skillPoison, Vs: vsCH},
 		{Skill: skillPowerBreak, Vs: vsMA},

@@ -60,9 +60,9 @@ func seenWorkshopOf(fees map[int32]int32) func(b *Brain) {
 // intermediate: the hand-over registers the margin recipe (#831).
 func boardWorkshopAt(createItem int32) func(b *Brain) {
 	return func(b *Brain) {
-		l := marketListing{kind: storeManufacture, owner: crafterObj, createItem: createItem, maxMP: 500}
-		l.craft = []marketCraftRow{{recipe: projMidRecipe, product: projMid, fee: 100}}
-		b.board = marketView{version: 1, listings: []marketListing{l}}
+		l := MarketListing{kind: storeManufacture, owner: crafterObj, createItem: createItem, maxMP: 500}
+		l.craft = []MarketCraftRow{{recipe: projMidRecipe, product: projMid, fee: 100}}
+		b.board = MarketView{version: 1, listings: []MarketListing{l}}
 	}
 }
 

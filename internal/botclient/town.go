@@ -194,14 +194,14 @@ func (b *Brain) planHop(now time.Time) bool {
 	reach := int64(p.Reach) * int64(p.Reach)
 	from := b.world.Self.Position(now)
 	best, bestDist := -1, int64(math.MaxInt64)
-	var bestDests []destination
+	var bestDests []Destination
 	for gi := range m.gatekeepers {
 		g := &m.gatekeepers[gi]
 		d := dist2(from, g.at)
 		if d > reach || d >= bestDist || tr.shunned.held(gi, now) {
 			continue
 		}
-		dests := slices.DeleteFunc(m.hopDests(g, budget), func(d destination) bool { return !b.hopFarms(d.at) })
+		dests := slices.DeleteFunc(m.hopDests(g, budget), func(d Destination) bool { return !b.hopFarms(d.at) })
 		if len(dests) > 0 {
 			best, bestDist, bestDests = gi, d, dests
 		}
@@ -219,14 +219,14 @@ func (b *Brain) planHop(now time.Time) bool {
 // hopDests are the destinations of gatekeeper g priced within budget that
 // lie in another town: near a gatekeeper of the map (the towns of Towns)
 // and away from g's own.
-func (m *TravelMap) hopDests(g *gatekeeper, budget int32) []destination {
-	var out []destination
+func (m *TravelMap) hopDests(g *Gatekeeper, budget int32) []Destination {
+	var out []Destination
 	for _, d := range g.dests {
-		if d.price > budget || dist2D(d.at, g.at) <= storeTownRadius {
+		if d.price > budget || Dist2D(d.at, g.at) <= StoreTownRadius {
 			continue
 		}
 		for i := range m.gatekeepers {
-			if dist2D(d.at, m.gatekeepers[i].at) <= storeTownRadius {
+			if Dist2D(d.at, m.gatekeepers[i].at) <= StoreTownRadius {
 				out = append(out, d)
 				break
 			}

@@ -28,10 +28,10 @@ func TestRestUnderMPReserve(t *testing.T) {
 		sitting  bool
 		resting  bool
 		wantRule string
-		wantKind actionKind
+		wantKind ActionKind
 	}{
-		{name: "mystic at 40% MP sits", skills: []int32{skillWindStrike}, mp: 40, wantRule: "rest", wantKind: actSitStand},
-		{name: "orc mystic at 40% MP sits", skills: []int32{skillChillFlame}, mp: 40, wantRule: "rest", wantKind: actSitStand},
+		{name: "mystic at 40% MP sits", skills: []int32{skillWindStrike}, mp: 40, wantRule: "rest", wantKind: ActSitStand},
+		{name: "orc mystic at 40% MP sits", skills: []int32{skillChillFlame}, mp: 40, wantRule: "rest", wantKind: ActSitStand},
 		{name: "fighter at 40% MP does not sit", skills: []int32{3}, mp: 40, wantRule: ""},
 		{name: "mystic at the reserve does not sit", skills: []int32{skillWindStrike}, mp: 50, wantRule: ""},
 		{name: "mystic without a reserve keeps SitMP", persona: func(p *Persona) { p.MPReserve = -1 }, skills: []int32{skillWindStrike}, mp: 40, wantRule: ""},
@@ -45,7 +45,7 @@ func TestRestUnderMPReserve(t *testing.T) {
 		},
 		{
 			name: "recovered mystic stands", skills: []int32{skillWindStrike},
-			mp: 95, sitting: true, resting: true, wantRule: "rest", wantKind: actSitStand,
+			mp: 95, sitting: true, resting: true, wantRule: "rest", wantKind: ActSitStand,
 		},
 	}
 	for _, tc := range tests {

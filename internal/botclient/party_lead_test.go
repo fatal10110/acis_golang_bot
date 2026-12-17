@@ -160,7 +160,7 @@ func TestPartyLeadInviteTimeout(t *testing.T) {
 		wantInvited(t, out, "at 18 s", "Abel", "Abel")
 	})
 	for _, m := range []SystemMessage{
-		{ID: msgS1IsBusyTryLater, Text: [2]string{"Abel"}},
+		{ID: MsgS1IsBusyTryLater, Text: [2]string{"Abel"}},
 		{ID: msgNoSuchInvitee},
 	} {
 		t.Run(strconv.Itoa(int(m.ID)), func(t *testing.T) {
@@ -193,7 +193,7 @@ func TestPartyLeadInviteRefusals(t *testing.T) {
 		{"not the leader", SystemMessage{ID: msgOnlyLeaderInvites}, true},
 		{"full", SystemMessage{ID: msgPartyFull}, true},
 		{"another 1987", SystemMessage{ID: msgS1, Text: [2]string{"something else"}}, false},
-		{"someone else busy", SystemMessage{ID: msgS1IsBusyTryLater, Text: [2]string{"Zed"}}, false},
+		{"someone else busy", SystemMessage{ID: MsgS1IsBusyTryLater, Text: [2]string{"Zed"}}, false},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

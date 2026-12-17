@@ -60,12 +60,12 @@ func nextSession(t *testing.T, b *Brain, spawns map[int32][]Point, sight map[int
 // talk, open the private withdrawal, wait for the list.
 func lookSteps(start time.Duration) []trainerStep {
 	return []trainerStep{
-		{name: "select the keeper", at: start, wantRule: "valuables", wantKind: actSelect},
-		{name: "talk", at: start + time.Second, events: []Event{MyTargetSelected{ObjectID: keeperObj}}, wantRule: "valuables", wantKind: actTalk},
+		{name: "select the keeper", at: start, wantRule: "valuables", wantKind: ActSelect},
+		{name: "talk", at: start + time.Second, events: []Event{MyTargetSelected{ObjectID: keeperObj}}, wantRule: "valuables", wantKind: ActTalk},
 		{name: "wait for the page", at: start + 2*time.Second, wantRule: "valuables"},
 		{
 			name: "open", at: start + 3*time.Second, events: []Event{keeperPage(keeperObj, "DepositP", "WithdrawP", "DepositC", "WithdrawC")},
-			wantRule: "valuables", wantKind: actBypass, wantPayload: botwire.EncodeRequestBypassToServer("npc_" + itoa(keeperObj) + "_WithdrawP"),
+			wantRule: "valuables", wantKind: ActBypass, wantPayload: botwire.EncodeRequestBypassToServer("npc_" + itoa(keeperObj) + "_WithdrawP"),
 		},
 		{name: "wait for the list", at: start + 4*time.Second, wantRule: "valuables"},
 	}
@@ -108,7 +108,7 @@ func testLookLooks(t *testing.T) {
 			steps := append(lookSteps(0), trainerStep{
 				name: "answer: walk back", at: 5 * time.Second,
 				events:   []Event{TeleportToLocation{ObjectID: selfID, Pos: Point{X: 250}}, tt.answer},
-				wantRule: "valuables", wantKind: actMove, wantTo: Point{}, wantWithin: anchorArrive,
+				wantRule: "valuables", wantKind: ActMove, wantTo: Point{}, wantWithin: anchorArrive,
 			})
 			runTrainerSteps(t, b, steps)
 			if !b.wh.private.Known || b.wh.running || b.wh.queue.pending() {
@@ -149,7 +149,7 @@ func testLookOpenDue(t *testing.T) {
 			if rule, _ := b.decide(at(tt.due - time.Second)); rule == "valuables" || b.wh.running {
 				t.Fatalf("before the open is due: rule %q, errand running %v; want no look", rule, b.wh.running)
 			}
-			runTrainerSteps(t, b, []trainerStep{{name: "due", at: tt.due, wantRule: "valuables", wantKind: actSelect}})
+			runTrainerSteps(t, b, []trainerStep{{name: "due", at: tt.due, wantRule: "valuables", wantKind: ActSelect}})
 			if !b.wh.req.Look || !b.wh.req.Private || b.wh.req.Reach != b.persona.Valuables.RoundReach || b.wh.req.Anchor != (Point{}) {
 				t.Errorf("request %+v, want a private look anchored where the bot stands within RoundReach", b.wh.req)
 			}
@@ -259,17 +259,17 @@ func testLookMarks(t *testing.T) {
 		b := newLookBrain(t, spawns, sight)
 		first := keeperPage(rantObj, "Chat 1")
 		runTrainerSteps(t, b, []trainerStep{
-			{name: "select Rant", wantRule: "valuables", wantKind: actSelect},
-			{name: "talk", at: time.Second, events: []Event{MyTargetSelected{ObjectID: rantObj}}, wantRule: "valuables", wantKind: actTalk},
-			{name: "chat link", at: 2 * time.Second, events: []Event{first}, wantRule: "valuables", wantKind: actBypass, wantPayload: chatBypass(rantObj, "1")},
-			{name: "freight page: talk again", at: 3 * time.Second, events: []Event{keeperPage(rantObj, "DepositF", "WithdrawF", "Chat 0")}, wantRule: "valuables", wantKind: actTalk},
-			{name: "first page again: marked, Rolfe at once", at: 4 * time.Second, events: []Event{first}, wantRule: "valuables", wantKind: actSelect},
+			{name: "select Rant", wantRule: "valuables", wantKind: ActSelect},
+			{name: "talk", at: time.Second, events: []Event{MyTargetSelected{ObjectID: rantObj}}, wantRule: "valuables", wantKind: ActTalk},
+			{name: "chat link", at: 2 * time.Second, events: []Event{first}, wantRule: "valuables", wantKind: ActBypass, wantPayload: chatBypass(rantObj, "1")},
+			{name: "freight page: talk again", at: 3 * time.Second, events: []Event{keeperPage(rantObj, "DepositF", "WithdrawF", "Chat 0")}, wantRule: "valuables", wantKind: ActTalk},
+			{name: "first page again: marked, Rolfe at once", at: 4 * time.Second, events: []Event{first}, wantRule: "valuables", wantKind: ActSelect},
 		})
 		if !b.cfg.valuables.noPrivate[rantNPC] || b.wh.v.npcID != rolfeNPC || !b.wh.req.Look {
 			t.Fatalf("marks %v, look %+v at keeper %d; want Rant marked in the bot's set and the look at Rolfe", b.cfg.valuables.noPrivate, b.wh.req, b.wh.v.npcID)
 		}
 		c := nextSession(t, b, spawns, sight)
-		runTrainerSteps(t, c, []trainerStep{{name: "next session: Rolfe", wantRule: "valuables", wantKind: actSelect}})
+		runTrainerSteps(t, c, []trainerStep{{name: "next session: Rolfe", wantRule: "valuables", wantKind: ActSelect}})
 		if c.wh.v.npcID != rolfeNPC {
 			t.Errorf("next session's look at keeper %d, want Rolfe", c.wh.v.npcID)
 		}
@@ -279,8 +279,8 @@ func testLookMarks(t *testing.T) {
 		sight := map[int32]NPCInfo{hagosObj: {NPCID: hagosNPC, Pos: Point{X: 300}}}
 		b := newLookBrain(t, spawns, sight)
 		runTrainerSteps(t, b, []trainerStep{
-			{name: "select Hagos", wantRule: "valuables", wantKind: actSelect},
-			{name: "talk", at: time.Second, events: []Event{MyTargetSelected{ObjectID: hagosObj}}, wantRule: "valuables", wantKind: actTalk},
+			{name: "select Hagos", wantRule: "valuables", wantKind: ActSelect},
+			{name: "talk", at: time.Second, events: []Event{MyTargetSelected{ObjectID: hagosObj}}, wantRule: "valuables", wantKind: ActTalk},
 		})
 		if err := b.handle([]Event{hagosPage()}, at(2*time.Second)); err != nil {
 			t.Fatal(err)
@@ -301,7 +301,7 @@ func testLookMarks(t *testing.T) {
 // visit.
 func testLookFollow(t *testing.T) {
 	b := newLookBrain(t, map[int32][]Point{keeperNPC: {{X: 2000}}}, nil)
-	runTrainerSteps(t, b, []trainerStep{{name: "walk to the keeper", wantRule: "valuables", wantKind: actMove}})
+	runTrainerSteps(t, b, []trainerStep{{name: "walk to the keeper", wantRule: "valuables", wantKind: ActMove}})
 	runTrainerSteps(t, b, []trainerStep{{name: "follow", at: time.Second, setup: func(b *Brain) { b.orders.follow = pcID }, wantRule: "follow"}})
 	if b.wh.running || b.wh.queue.pending() || b.wh.private.Known || b.look.phase != lookIdle {
 		t.Fatalf("errand running %v queued %+v known %v phase %d; want the look ended, not done", b.wh.running, b.wh.queue, b.wh.private.Known, b.look.phase)
@@ -314,7 +314,7 @@ func testLookFollow(t *testing.T) {
 	if err := b.handle([]Event{TeleportToLocation{ObjectID: selfID, Pos: Point{}}}, now); err != nil {
 		t.Fatal(err)
 	}
-	if rule, a := b.decide(now.Add(time.Second)); rule != "valuables" || a.kind != actMove || !b.wh.req.Look {
+	if rule, a := b.decide(now.Add(time.Second)); rule != "valuables" || a.kind != ActMove || !b.wh.req.Look {
 		t.Errorf("next town visit: rule %q action %d request %+v, want the look walking to the keeper", rule, a.kind, b.wh.req)
 	}
 }
@@ -324,7 +324,7 @@ func testLookFollow(t *testing.T) {
 // same request again.
 func testLookCombat(t *testing.T) {
 	b := newLookBrain(t, map[int32][]Point{keeperNPC: {{X: 2000}}}, nil)
-	runTrainerSteps(t, b, []trainerStep{{name: "walk to the keeper", wantRule: "valuables", wantKind: actMove}})
+	runTrainerSteps(t, b, []trainerStep{{name: "walk to the keeper", wantRule: "valuables", wantKind: ActMove}})
 	req, keeper, anchor := b.wh.req, b.wh.v, b.look.anchor
 	b.world.Self.InCombat = true
 	if _, ok := b.ruleValuables(at(time.Second)); ok {

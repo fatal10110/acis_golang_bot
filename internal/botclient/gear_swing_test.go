@@ -44,7 +44,7 @@ func TestBrainGearWaitsSwingAndCast(t *testing.T) {
 					t.Fatalf("%v into the %s: ruleGear = %+v, want no match", d, tt.name, a)
 				}
 			}
-			if a, ok := b.ruleGear(start.Add(tt.end)); !ok || a.kind != actUseItem || a.object != newSword.ObjectID {
+			if a, ok := b.ruleGear(start.Add(tt.end)); !ok || a.kind != ActUseItem || a.object != newSword.ObjectID {
 				t.Fatalf("after the %s: ruleGear = %+v, %v, want the long sword", tt.name, a, ok)
 			}
 		})

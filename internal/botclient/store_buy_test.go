@@ -173,10 +173,10 @@ func buyOpenSteps() []trainerStep {
 	rows := []botwire.BuyListRow{{TemplateID: wsGem, Count: 1, Price: 280}, {TemplateID: wsOre, Count: 1, Price: 210}}
 	return []trainerStep{
 		{name: "the town spell picks the buy store", at: time.Second},
-		{name: "open", at: 2 * time.Second, wantRule: "store", wantKind: actStoreManage, wantPayload: botwire.EncodeRequestPrivateStoreManageBuy()},
+		{name: "open", at: 2 * time.Second, wantRule: "store", wantKind: ActStoreManage, wantPayload: botwire.EncodeRequestPrivateStoreManageBuy()},
 		{name: "wait for the manage list", at: 2*time.Second + 500*time.Millisecond, wantRule: "store"},
-		{name: "title", at: 3 * time.Second, events: []Event{buyManage}, wantRule: "store", wantKind: actStoreTitle, wantPayload: botwire.EncodeSetPrivateStoreMsgBuy("Workshop")},
-		{name: "list", at: 4 * time.Second, wantRule: "store", wantKind: actStoreList, wantPayload: botwire.EncodeSetPrivateStoreListBuy(rows)},
+		{name: "title", at: 3 * time.Second, events: []Event{buyManage}, wantRule: "store", wantKind: ActStoreTitle, wantPayload: botwire.EncodeSetPrivateStoreMsgBuy("Workshop")},
+		{name: "list", at: 4 * time.Second, wantRule: "store", wantKind: ActStoreList, wantPayload: botwire.EncodeSetPrivateStoreListBuy(rows)},
 		{name: "wait for the store", at: 5 * time.Second, wantRule: "store"},
 		{
 			name: "open for business", at: 6 * time.Second,
@@ -208,7 +208,7 @@ func TestBuySession(t *testing.T) {
 		tail  []trainerStep
 		endAt time.Duration
 		// wanted are the board's rows at the end of the tail's first step.
-		wanted []marketBuyRow
+		wanted []MarketBuyRow
 	}{
 		{
 			name: "the server empties the list",
@@ -227,24 +227,24 @@ func TestBuySession(t *testing.T) {
 					setup: func(b *Brain) {
 						b.wh.private = WarehouseStatus{Known: true, Contents: []WarehouseItem{{TemplateID: wsGem, Count: 1}}}
 					},
-					events: []Event{bought(2, 2)}, wantRule: "store", wantKind: actStoreQuit, wantPayload: quit,
+					events: []Event{bought(2, 2)}, wantRule: "store", wantKind: ActStoreQuit, wantPayload: quit,
 				},
-				{name: "stand up", at: 2*time.Minute + time.Second, setup: closed, wantRule: "store", wantKind: actSitStand},
+				{name: "stand up", at: 2*time.Minute + time.Second, setup: closed, wantRule: "store", wantKind: ActSitStand},
 				{name: "stood: session over", at: 2*time.Minute + 2*time.Second, events: stood},
 			},
 			endAt:  2*time.Minute + 2*time.Second,
-			wanted: []marketBuyRow{{item: wsGem, count: 1, price: 280, wanted: 0}, {item: wsOre, count: 1, price: 210, wanted: 1}},
+			wanted: []MarketBuyRow{{item: wsGem, count: 1, price: 280, wanted: 0}, {item: wsOre, count: 1, price: 210, wanted: 1}},
 		},
 		{
 			name: "deadline",
 			tail: []trainerStep{
 				{name: "hold before the deadline", at: deadline - time.Second, wantRule: "store"},
-				{name: "quit at the deadline", at: deadline, wantRule: "store", wantKind: actStoreQuit, wantPayload: quit},
-				{name: "stand up", at: deadline + time.Second, setup: closed, wantRule: "store", wantKind: actSitStand},
+				{name: "quit at the deadline", at: deadline, wantRule: "store", wantKind: ActStoreQuit, wantPayload: quit},
+				{name: "stand up", at: deadline + time.Second, setup: closed, wantRule: "store", wantKind: ActSitStand},
 				{name: "stood: session over", at: deadline + 2*time.Second, events: stood},
 			},
 			endAt:  deadline + 2*time.Second,
-			wanted: []marketBuyRow{{item: wsGem, count: 1, price: 280, wanted: 1}, {item: wsOre, count: 1, price: 210, wanted: 1}},
+			wanted: []MarketBuyRow{{item: wsGem, count: 1, price: 280, wanted: 1}, {item: wsOre, count: 1, price: 210, wanted: 1}},
 		},
 		{
 			name: "attack",
@@ -252,9 +252,9 @@ func TestBuySession(t *testing.T) {
 				{
 					name: "quit", at: time.Minute,
 					events:   []Event{Attack{AttackerID: kindsMob, Hits: []AttackHit{{TargetID: selfID, Damage: 12}}}},
-					wantRule: "store", wantKind: actStoreQuit, wantPayload: quit,
+					wantRule: "store", wantKind: ActStoreQuit, wantPayload: quit,
 				},
-				{name: "stand up", at: time.Minute + time.Second, setup: closed, wantRule: "store", wantKind: actSitStand},
+				{name: "stand up", at: time.Minute + time.Second, setup: closed, wantRule: "store", wantKind: ActSitStand},
 				{name: "stood: session over", at: time.Minute + 2*time.Second, events: stood},
 			},
 			endAt: time.Minute + 2*time.Second,
@@ -270,7 +270,7 @@ func TestBuySession(t *testing.T) {
 				t.Fatalf("open buy store %+v, want it claimed with its deadline at %v", *st, at(deadline))
 			}
 			v := boardView(t, b.cfg.Stores, at(6*time.Second))
-			want := []marketBuyRow{{item: wsGem, count: 1, price: 280, wanted: 1}, {item: wsOre, count: 1, price: 210, wanted: 1}}
+			want := []MarketBuyRow{{item: wsGem, count: 1, price: 280, wanted: 1}, {item: wsOre, count: 1, price: 210, wanted: 1}}
 			if len(v.listings) != 1 || v.listings[0].kind != storeBuy || !reflect.DeepEqual(v.listings[0].buy, want) {
 				t.Fatalf("board listings %+v, want the buy rows %+v", v.listings, want)
 			}
@@ -306,7 +306,7 @@ func TestBuyOpeningRefused(t *testing.T) {
 	t.Run("list refused", func(t *testing.T) {
 		b := newBuyBrain(t)
 		steps := append(buyOpenSteps()[:5],
-			trainerStep{name: "refused: quit", at: 5 * time.Second, events: []Event{buyManage}, wantRule: "store", wantKind: actStoreQuit, wantPayload: quit},
+			trainerStep{name: "refused: quit", at: 5 * time.Second, events: []Event{buyManage}, wantRule: "store", wantKind: ActStoreQuit, wantPayload: quit},
 		)
 		runTrainerSteps(t, b, steps)
 		if st := &b.store; st.active() || st.claimed || st.kind != storeSell || !st.nextAt.Equal(at(5*time.Second+5*time.Minute)) {
@@ -317,8 +317,8 @@ func TestBuyOpeningRefused(t *testing.T) {
 		b := newBuyBrain(t)
 		none := PrivateStoreManageListBuy{OwnerID: selfID, Adena: 1000, Candidates: []botwire.BuyStoreItem{{TemplateID: wsStone, Count: 7}}}
 		steps := append(buyOpenSteps()[:3],
-			trainerStep{name: "title", at: 3 * time.Second, events: []Event{none}, wantRule: "store", wantKind: actStoreTitle},
-			trainerStep{name: "quit", at: 4 * time.Second, wantRule: "store", wantKind: actStoreQuit, wantPayload: quit},
+			trainerStep{name: "title", at: 3 * time.Second, events: []Event{none}, wantRule: "store", wantKind: ActStoreTitle},
+			trainerStep{name: "quit", at: 4 * time.Second, wantRule: "store", wantKind: ActStoreQuit, wantPayload: quit},
 		)
 		runTrainerSteps(t, b, steps)
 		if st := &b.store; st.active() || st.claimed {

@@ -13,7 +13,7 @@ import "testing"
 // order"), not at 54 nor on a Warrior; Shackle to break off; never
 // Aggression.
 func TestPvPRowPL(t *testing.T) {
-	all := []int32{skillShackle, skillShieldStun, skillDrainHealth, skillPowerStrike, skillAggression, skillUltimateDefense, skillDeflectArrow}
+	all := []int32{skillShackle, skillShieldStun, SkillDrainHealth, skillPowerStrike, skillAggression, SkillUltimateDefense, skillDeflectArrow}
 	brk := []int32{skillShackle, skillShieldStun, skillPowerStrike, skillAggression}
 	playRow(t, classPaladin, []rowCase{
 		{name: "a Warrior: Shield Stun at reuse", level: 55, weapon: "SWORD", shield: true, skills: all, opp: lyrWarrior, want: skillShieldStun},
@@ -27,11 +27,11 @@ func TestPvPRowPL(t *testing.T) {
 			setup: func(t *testing.T, b *Brain) { foeOf(t, b, lyrCleric, Point{Y: 60}, 0) }, want: skillShieldStun,
 		},
 		{name: "a kiting Human Mystic: Shackle ahead of the opener", level: 55, weapon: "SWORD", shield: true, skills: all, opp: lyrMystic, want: skillShackle, not: []int32{skillAggression}},
-		{name: "a Human Mystic, Shackle cooling: Drain Health opens", level: 55, weapon: "SWORD", shield: true, skills: all, opp: lyrMystic, setup: cooling(skillShackle), want: skillDrainHealth},
-		{name: "at 54, a Human Mystic: Drain Health opens", level: 54, weapon: "SWORD", shield: true, skills: all, opp: lyrMystic, want: skillDrainHealth},
+		{name: "a Human Mystic, Shackle cooling: Drain Health opens", level: 55, weapon: "SWORD", shield: true, skills: all, opp: lyrMystic, setup: cooling(skillShackle), want: SkillDrainHealth},
+		{name: "at 54, a Human Mystic: Drain Health opens", level: 54, weapon: "SWORD", shield: true, skills: all, opp: lyrMystic, want: SkillDrainHealth},
 		{name: "at 54, a Human Mystic, opened: no Shackle", level: 54, weapon: "SWORD", shield: true, skills: all, opp: lyrMystic, setup: opened, want: skillPowerStrike},
 		{name: "breaking off: Shackle", level: 55, weapon: "SWORD", shield: true, skills: brk, opp: lyrWarrior, setup: breakingOff, want: skillShackle},
-		{name: "breaking off at 54: the flee", level: 54, weapon: "SWORD", shield: true, skills: brk, opp: lyrWarrior, setup: breakingOff, kind: actMove},
+		{name: "breaking off at 54: the flee", level: 54, weapon: "SWORD", shield: true, skills: brk, opp: lyrWarrior, setup: breakingOff, kind: ActMove},
 	})
 }
 
@@ -64,7 +64,7 @@ func TestPvPRowTK(t *testing.T) {
 // Arrest within its reach, then Freezing Strike, to break off.
 func TestPvPRowSK(t *testing.T) {
 	all := []int32{
-		skillPoison, skillPowerBreak, skillFreezingStrike, skillArrest, skillDrainHealth, skillLightningStrike,
+		skillPoison, skillPowerBreak, skillFreezingStrike, skillArrest, SkillDrainHealth, skillLightningStrike,
 		skillSting, skillPowerStrike, skillAggression,
 	}
 	brk := []int32{skillPoison, skillPowerBreak, skillFreezingStrike, skillArrest, skillSting, skillPowerStrike}

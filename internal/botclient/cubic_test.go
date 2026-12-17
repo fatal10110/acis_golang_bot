@@ -26,7 +26,7 @@ var cubicReagents = map[datapack.SkillRef]datapack.Skill{
 func cubicBrain(t *testing.T, class, level, crystals int32, cubics []int32, skills ...int32) (*Brain, *bytes.Buffer) {
 	t.Helper()
 	if level >= 43 {
-		skills = append(skills, skillCubicMastery)
+		skills = append(skills, SkillCubicMastery)
 	}
 	b := rowBrain(t, class, level, "SWORD", skills...)
 	b.cfg.Travel.reagents = indexReagents(cubicReagents)
@@ -78,7 +78,7 @@ func TestCubicRebuff(t *testing.T) {
 		{"TK storm at 40", classTempleKnight, 40, 100, nil, tk[:1], nil, skillStormCubic},
 		{"TK never life at 42", classTempleKnight, 42, 100, []int32{cubicStorm}, tk, nil, 0},
 		{"TK life past the cap without Cubic Mastery", classTempleKnight, 43, 100, []int32{cubicStorm}, tk, func(b *Brain) {
-			delete(b.world.Skills, skillCubicMastery)
+			delete(b.world.Skills, SkillCubicMastery)
 		}, 0},
 		{"TK no crystals", classTempleKnight, 43, 0, nil, tk, nil, 0},
 		{"TK too few crystals for life", classTempleKnight, 43, 5, []int32{cubicStorm}, tk, nil, 0},

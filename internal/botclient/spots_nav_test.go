@@ -144,7 +144,7 @@ func TestSpotPickReachable(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			b := newSpotBrain(t, 5, tt.spots...)
-			b.world.Self.move = stopAt(tt.self)
+			b.world.Self.move = StopAt(tt.self)
 			b.pickSpot(now)
 			got := -1
 			if b.spot.held {
@@ -160,7 +160,7 @@ func TestSpotPickReachable(t *testing.T) {
 	}
 	t.Run("walk distances", func(t *testing.T) {
 		b := newSpotBrain(t, 5, testSpot("behind", 12640, 0, 3, 6, 9), testSpot("open", 11840, 3000, 3, 6, 9))
-		b.world.Self.move = stopAt(Point{X: 11840})
+		b.world.Self.move = StopAt(Point{X: 11840})
 		here, ok := b.locate(Point{X: 11840})
 		if !ok {
 			t.Fatal("bot off the navigation")
@@ -209,7 +209,7 @@ func TestSpotSnapFiltered(t *testing.T) {
 			sp := testSpot("wall", tt.x, 2000, 3, 6, 9)
 			sp.Territory = tt.territory
 			b := newSpotBrain(t, 5, sp)
-			b.world.Self.move = stopAt(Point{X: 7900, Y: 2000})
+			b.world.Self.move = StopAt(Point{X: 7900, Y: 2000})
 			here, ok := b.locate(Point{X: 7900, Y: 2000})
 			if !ok {
 				t.Fatal("bot off the navigation")
@@ -238,14 +238,14 @@ func TestTravelOnward(t *testing.T) {
 	b := newTravelBrain(t, 50000)
 	b.persona.Spots.MaxTravel = 5000
 	b.cfg.Travel.gatekeepers[0].dests = b.cfg.Travel.gatekeepers[0].dests[:1]
-	b.cfg.Travel.gatekeepers = append(b.cfg.Travel.gatekeepers, gatekeeper{
-		npcID: 30059, at: Point{X: 6500, Y: 7000}, dests: []destination{{index: 5, at: Point{X: travelDest}, price: 1000}},
+	b.cfg.Travel.gatekeepers = append(b.cfg.Travel.gatekeepers, Gatekeeper{
+		npcID: 30059, at: Point{X: 6500, Y: 7000}, dests: []Destination{{index: 5, at: Point{X: travelDest}, price: 1000}},
 	})
 	b.decide(at(time.Second))
 	if tr := &b.trip; tr.v.npcID != 30006 || tr.dest.index != 0 || tr.onward != 1 {
 		t.Fatalf("trip %+v, want gatekeeper 30006 destination 0 with one teleport onward", b.trip)
 	}
-	b.world.Self.move = stopAt(Point{X: 6000, Y: 7000})
+	b.world.Self.move = StopAt(Point{X: 6000, Y: 7000})
 	b.tripTeleported(at(2 * time.Second))
 	b.decide(at(3 * time.Second))
 	if tr := &b.trip; tr.v.npcID != 30059 || tr.dest.index != 5 || tr.onward != 0 {

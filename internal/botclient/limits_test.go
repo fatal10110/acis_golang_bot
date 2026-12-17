@@ -12,28 +12,28 @@ import (
 // frameLimits.
 func TestLimitsGates(t *testing.T) {
 	// The frames of each gated kind, as the brain builds them.
-	frames := map[actionKind][][]byte{
-		actEmote:           {emoteAction(1).payload},
-		actSay:             {sayAction("x").payload},
-		actTell:            {botwire.EncodeSay2Tell("n", "x")},
-		actChatReply:       {botwire.EncodeSay2Tell("n", "x")},
-		actAnswer:          {botwire.EncodeSay2Tell("n", "x"), sayAction("x").payload},
-		actAnnounce:        {sayAction("x").payload},
-		actBypass:          {botwire.EncodeRequestBypassToServer("x")},
-		actSiegeList:       {botwire.EncodeRequestSiegeAttackerList(1), botwire.EncodeRequestSiegeDefenderList(1)},
-		actDrop:            {botwire.EncodeRequestDropItem(1, 1, Point{})},
-		actMultiSellChoose: {botwire.EncodeMultiSellChoose(1, 1, 1)},
-		actCraft:           {craftAction(1).payload},
-		actCrystallize:     {crystallizeAction(1).payload},
-		actOrder:           {botwire.EncodeRequestRecipeShopMakeItem(1, 1)},
+	frames := map[ActionKind][][]byte{
+		ActEmote:           {emoteAction(1).payload},
+		ActSay:             {sayAction("x").payload},
+		ActTell:            {botwire.EncodeSay2Tell("n", "x")},
+		ActChatReply:       {botwire.EncodeSay2Tell("n", "x")},
+		ActAnswer:          {botwire.EncodeSay2Tell("n", "x"), sayAction("x").payload},
+		ActAnnounce:        {sayAction("x").payload},
+		ActBypass:          {botwire.EncodeRequestBypassToServer("x")},
+		ActSiegeList:       {botwire.EncodeRequestSiegeAttackerList(1), botwire.EncodeRequestSiegeDefenderList(1)},
+		ActDrop:            {botwire.EncodeRequestDropItem(1, 1, Point{})},
+		ActMultiSellChoose: {botwire.EncodeMultiSellChoose(1, 1, 1)},
+		ActCraft:           {craftAction(1).payload},
+		ActCrystallize:     {crystallizeAction(1).payload},
+		ActOrder:           {botwire.EncodeRequestRecipeShopMakeItem(1, 1)},
 	}
 	limits := map[gate]frameLimit{
-		gateEmote: emoteLimit, gateChat: chatLimit, gateBypass: bypassLimit,
-		gateDrop: dropLimit, gateCraft: craftLimit, gateMultiSell: multiSellLimit,
+		gateEmote: emoteLimit, GateChat: chatLimit, gateBypass: bypassLimit,
+		GateDrop: dropLimit, gateCraft: craftLimit, gateMultiSell: multiSellLimit,
 	}
 	opcodes := map[byte]bool{}
 	for k := range 1 << 8 {
-		kind := actionKind(k)
+		kind := ActionKind(k)
 		g := Action{kind: kind}.gate()
 		if g == gateNone {
 			if frames[kind] != nil {

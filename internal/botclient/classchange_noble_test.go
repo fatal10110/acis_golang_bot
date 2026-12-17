@@ -17,7 +17,7 @@ func TestClassChangeNobleMidVisit(t *testing.T) {
 	master := liveMaster
 	master.ObjectID, master.Pos = masterObj, Point{X: 200}
 	cardinal := UserInfo{ObjectID: selfID, Name: "bot", ClassID: olyCardinal, BaseClass: olyCardinal, Level: 76}
-	talk := trainerStep{name: "talk", at: time.Second, setup: masterInSight, wantRule: "classchange", wantKind: actTalk}
+	talk := trainerStep{name: "talk", at: time.Second, setup: masterInSight, wantRule: "classchange", wantKind: ActTalk}
 	noble := masterBypass(masterObj, becomeNobleCommand)
 	tests := []struct {
 		name  string
@@ -27,8 +27,8 @@ func TestClassChangeNobleMidVisit(t *testing.T) {
 			name: "class changed before the page",
 			steps: []trainerStep{
 				talk,
-				{name: "new class: the visit starts again", at: 2 * time.Second, events: []Event{cardinal}, wantRule: "classchange", wantKind: actTalk},
-				{name: "noblesse", at: 3 * time.Second, events: []Event{masterPage(masterObj)}, wantRule: "classchange", wantKind: actBypass, wantPayload: noble},
+				{name: "new class: the visit starts again", at: 2 * time.Second, events: []Event{cardinal}, wantRule: "classchange", wantKind: ActTalk},
+				{name: "noblesse", at: 3 * time.Second, events: []Event{masterPage(masterObj)}, wantRule: "classchange", wantKind: ActBypass, wantPayload: noble},
 			},
 		},
 		{
@@ -41,9 +41,9 @@ func TestClassChangeNobleMidVisit(t *testing.T) {
 					wantRule: "",
 				},
 				{name: "still hidden", at: 5 * time.Second},
-				{name: "back with the new class", at: 6 * time.Second, events: []Event{master, cardinal}, wantRule: "classchange", wantKind: actSelect},
-				{name: "talk", at: 7 * time.Second, events: []Event{MyTargetSelected{ObjectID: masterObj}}, wantRule: "classchange", wantKind: actTalk},
-				{name: "noblesse", at: 8 * time.Second, events: []Event{masterPage(masterObj)}, wantRule: "classchange", wantKind: actBypass, wantPayload: noble},
+				{name: "back with the new class", at: 6 * time.Second, events: []Event{master, cardinal}, wantRule: "classchange", wantKind: ActSelect},
+				{name: "talk", at: 7 * time.Second, events: []Event{MyTargetSelected{ObjectID: masterObj}}, wantRule: "classchange", wantKind: ActTalk},
+				{name: "noblesse", at: 8 * time.Second, events: []Event{masterPage(masterObj)}, wantRule: "classchange", wantKind: ActBypass, wantPayload: noble},
 			},
 		},
 	}

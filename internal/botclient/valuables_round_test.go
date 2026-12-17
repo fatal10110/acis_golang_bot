@@ -77,7 +77,7 @@ func firstLine(t *testing.T, b *Brain) {
 	t.Helper()
 	line := roundLine(t, b)
 	rule, a := tradeTurn(t, b, t0)
-	wantTurn(t, "first line", rule, a, "valuables", actSay, line)
+	wantTurn(t, "first line", rule, a, "valuables", ActSay, line)
 }
 
 // depositSteps are the deposit's visit from start: the keeper's steps,
@@ -85,7 +85,7 @@ func firstLine(t *testing.T, b *Brain) {
 func depositSteps(start time.Duration, list []WarehouseItem, rows []warehouseRow) []trainerStep {
 	return append(keeperSteps(start, "DepositP"), trainerStep{
 		name: "deposit", at: start + 5*time.Second, events: []Event{WarehouseDepositList{Type: privateWarehouseType, Adena: 1000, Items: list}},
-		wantRule: "valuables", wantKind: actWarehouseDeposit, wantPayload: botwire.EncodeWarehouseRequest(opcode.GameClientSendWarehouseDeposit, rows),
+		wantRule: "valuables", wantKind: ActWarehouseDeposit, wantPayload: botwire.EncodeWarehouseRequest(opcode.GameClientSendWarehouseDeposit, rows),
 	})
 }
 
@@ -116,8 +116,8 @@ func TestValuablesRoundStart(t *testing.T) {
 	})
 	t.Run("a full town within storeTownRadius", func(t *testing.T) {
 		b := newRoundBrain(t, nearKeeper, nil, swordUnit(101, 0))
-		b.cfg.Stores = NewStoreRegistry([]Point{{X: storeTownRadius - 100}}, nil, 1, 150)
-		if _, ok := b.cfg.Stores.claim(Point{X: storeTownRadius}, false); !ok || b.cfg.Stores.hasRoom(Point{}, false) {
+		b.cfg.Stores = NewStoreRegistry([]Point{{X: StoreTownRadius - 100}}, nil, 1, 150)
+		if _, ok := b.cfg.Stores.claim(Point{X: StoreTownRadius}, false); !ok || b.cfg.Stores.hasRoom(Point{}, false) {
 			t.Fatal("fixture: the town is not full")
 		}
 		firstLine(t, b)
@@ -163,7 +163,7 @@ func testRoundNone(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			b := newRoundBrain(t, nearKeeper, nil, swordUnit(101, 0))
 			tt.setup(b)
-			if rule, a := b.decide(t0); a.kind == actSay || b.cfg.valuables.round.open {
+			if rule, a := b.decide(t0); a.kind == ActSay || b.cfg.valuables.round.open {
 				t.Fatalf("decide = rule %q action %d, round open %v; want no round", rule, a.kind, b.cfg.valuables.round.open)
 			}
 			if tt.due == 0 {
@@ -171,7 +171,7 @@ func testRoundNone(t *testing.T) {
 			}
 			line := roundLine(t, b)
 			rule, a := tradeTurn(t, b, at(tt.due))
-			wantTurn(t, "once due", rule, a, "valuables", actSay, line)
+			wantTurn(t, "once due", rule, a, "valuables", ActSay, line)
 		})
 	}
 }
@@ -181,12 +181,12 @@ func testRoundNone(t *testing.T) {
 func testRoundUnreachable(t *testing.T) {
 	b := newRoundBrain(t, nearKeeper, []WarehouseItem{storedStaff}, swordUnit(101, 0))
 	runTrainerSteps(t, b, append(keeperSteps(0, "WithdrawP"), trainerStep{
-		name: "withdraw", at: 5 * time.Second, events: []Event{privateList(storedStaff)}, wantRule: "valuables", wantKind: actWarehouseWithdraw,
+		name: "withdraw", at: 5 * time.Second, events: []Event{privateList(storedStaff)}, wantRule: "valuables", wantKind: ActWarehouseWithdraw,
 		wantPayload: botwire.EncodeWarehouseRequest(opcode.GameClientSendWarehouseWithdraw, []warehouseRow{{Object: 201, Item: ledgerStaff, Count: 1}}),
 	}))
 	b.walk.nav = nil
 	rule, a := tradeTurn(t, b, at(6*time.Second), InventoryUpdate{Changes: []ItemChange{{State: ItemAdded, Item: carriedOf(storedStaff)}}}, TeleportToLocation{ObjectID: selfID, Pos: Point{X: 1000}})
-	if rule == "valuables" || a.kind == actSay {
+	if rule == "valuables" || a.kind == ActSay {
 		t.Fatalf("no route back: rule %q action %d, want the round ended", rule, a.kind)
 	}
 	wantNoRound(t, "no route back", b)
@@ -204,7 +204,7 @@ func testRoundStale(t *testing.T) {
 	c := nextSession(t, b, map[int32][]Point{keeperNPC: {nearKeeper}}, nil)
 	c.world.Apply(ItemList{Items: []Item{adenaStack(1000), swordUnit(101, 0)}}, t0)
 	rule, a := c.decide(at(time.Minute))
-	if rule == "valuables" && a.kind == actSay || c.cfg.valuables.round.open {
+	if rule == "valuables" && a.kind == ActSay || c.cfg.valuables.round.open {
 		t.Fatalf("next session: rule %q action %d round open %v; want the round ended", rule, a.kind, c.cfg.valuables.round.open)
 	}
 	p := c.persona.Valuables
@@ -221,7 +221,7 @@ func TestValuablesReadvertise(t *testing.T) {
 	b := newRoundBrain(t, nearKeeper, []WarehouseItem{storedStaff, storedSword}, swordUnit(101, 0))
 	staffAsk, swordAsk := entryOf(t, b, ledgerStaff, 5).ask, entryOf(t, b, ledgerSword, 0).ask
 	runTrainerSteps(t, b, append(keeperSteps(0, "WithdrawP"), trainerStep{
-		name: "withdraw both", at: 5 * time.Second, events: []Event{privateList(storedStaff, storedSword)}, wantRule: "valuables", wantKind: actWarehouseWithdraw,
+		name: "withdraw both", at: 5 * time.Second, events: []Event{privateList(storedStaff, storedSword)}, wantRule: "valuables", wantKind: ActWarehouseWithdraw,
 		wantPayload: botwire.EncodeWarehouseRequest(opcode.GameClientSendWarehouseWithdraw, []warehouseRow{{Object: 201, Item: ledgerStaff, Count: 1}, {Object: 202, Item: ledgerSword, Count: 1}}),
 	}))
 	now := at(6 * time.Second)
@@ -233,11 +233,11 @@ func TestValuablesReadvertise(t *testing.T) {
 		t.Fatalf("entries %v, want the two swords and the staff carried", b.cfg.valuables.entries)
 	}
 	rule, a := tradeTurn(t, b, now)
-	wantTurn(t, "one line naming all three", rule, a, "valuables", actSay, line)
+	wantTurn(t, "one line naming all three", rule, a, "valuables", ActSay, line)
 
 	end := now.Add(b.persona.Valuables.RoundWait)
 	rule, a = tradeTurn(t, b, end)
-	wantTurn(t, "deposit after the round: the keeper still selected", rule, a, "valuables", actTalk, nil)
+	wantTurn(t, "deposit after the round: the keeper still selected", rule, a, "valuables", ActTalk, nil)
 	p := b.persona.Valuables
 	for _, c := range []struct {
 		k      valuableKey
@@ -260,7 +260,7 @@ func TestValuablesFirstLineWait(t *testing.T) {
 	b := newRoundBrain(t, nearKeeper, []WarehouseItem{storedStaff}, swordUnit(101, 0))
 	b.cfg.Ads = NewAdBoard(DefaultAdRegionGap, 1)
 	runTrainerSteps(t, b, append(keeperSteps(0, "WithdrawP"), trainerStep{
-		name: "withdraw", at: 5 * time.Second, events: []Event{privateList(storedStaff)}, wantRule: "valuables", wantKind: actWarehouseWithdraw,
+		name: "withdraw", at: 5 * time.Second, events: []Event{privateList(storedStaff)}, wantRule: "valuables", wantKind: ActWarehouseWithdraw,
 	}))
 	if !b.cfg.Ads.Claim(1, at(5*time.Second)) {
 		t.Fatal("another region's line not claimed")
@@ -271,7 +271,7 @@ func TestValuablesFirstLineWait(t *testing.T) {
 	runTrainerSteps(t, b, []trainerStep{
 		{name: "back at the anchor: board held", at: back, events: []Event{InventoryUpdate{Changes: []ItemChange{{State: ItemAdded, Item: carriedOf(storedStaff)}}}}, wantRule: "valuables"},
 		{name: "still held", at: back + wait - time.Second, wantRule: "valuables"},
-		{name: "FirstLineWait: the deposit, the keeper still selected", at: back + wait, wantRule: "valuables", wantKind: actTalk},
+		{name: "FirstLineWait: the deposit, the keeper still selected", at: back + wait, wantRule: "valuables", wantKind: ActTalk},
 	})
 	if b.cfg.valuables.round.open || len(b.wh.req.Deposit) != 2 {
 		t.Fatalf("round open %v deposit %+v; want the round ended and both units deposited", b.cfg.valuables.round.open, b.wh.req.Deposit)
@@ -338,7 +338,7 @@ func TestValuablesHoldsTurn(t *testing.T) {
 				firstLine(t, b)
 				end := at(b.persona.Valuables.RoundWait)
 				rule, a := tradeTurn(t, b, end)
-				wantTurn(t, "walk to the keeper", rule, a, "valuables", actMove, nil)
+				wantTurn(t, "walk to the keeper", rule, a, "valuables", ActMove, nil)
 				tt.call(b)
 				placePlayer(t, b, pcID, Point{X: -1500})
 				if rule, _ := b.decide(end.Add(time.Second)); rule != "follow" {
@@ -361,7 +361,7 @@ func TestValuablesHoldsTurn(t *testing.T) {
 			t.Fatal(err)
 		}
 		follow(b)
-		if rule, a := b.decide(now); rule == "valuables" || a.kind == actWarehouseDeposit {
+		if rule, a := b.decide(now); rule == "valuables" || a.kind == ActWarehouseDeposit {
 			t.Fatalf("follow at the list: rule %q action %d, want no deposit request", rule, a.kind)
 		}
 		wantNoRound(t, "follow", b)
@@ -413,7 +413,7 @@ func TestValuablesRoundDeposit(t *testing.T) {
 		runTrainerSteps(t, b, append(depositSteps(end, list, swordDepositRows), trainerStep{
 			name: "deposited: walk back", at: end + 6*time.Second,
 			events:   []Event{InventoryUpdate{Changes: []ItemChange{{State: ItemRemoved, Item: swordUnit(101, 0)}, {State: ItemModified, Item: adenaStack(970)}}}, TeleportToLocation{ObjectID: selfID, Pos: Point{X: 250}}},
-			wantRule: "valuables", wantKind: actMove, wantTo: Point{}, wantWithin: anchorArrive,
+			wantRule: "valuables", wantKind: ActMove, wantTo: Point{}, wantWithin: anchorArrive,
 		}))
 		if e := entryOf(t, b, ledgerSword, 0); e.stored != 1 || e.carried != 0 {
 			t.Fatalf("sword %+v, want counted stored", e)
@@ -424,7 +424,7 @@ func TestValuablesRoundDeposit(t *testing.T) {
 		}
 		runTrainerSteps(t, b, []trainerStep{{
 			name: "at the anchor: the store", at: end + 30*time.Second, events: []Event{TeleportToLocation{ObjectID: selfID, Pos: Point{X: 50}}},
-			wantRule: "store", wantKind: actStoreManage,
+			wantRule: "store", wantKind: ActStoreManage,
 		}})
 	})
 	t.Run("open timeout", func(t *testing.T) {
@@ -467,7 +467,7 @@ func TestValuablesGrace(t *testing.T) {
 				end := b.persona.Valuables.RoundWait
 				runTrainerSteps(t, b, []trainerStep{
 					{name: "put off", at: end, wantRule: "valuables"},
-					{name: "ends", at: end + tt.after, events: tt.events, wantRule: "valuables", wantKind: actSelect},
+					{name: "ends", at: end + tt.after, events: tt.events, wantRule: "valuables", wantKind: ActSelect},
 				})
 			})
 		}
@@ -485,14 +485,14 @@ func TestValuablesGrace(t *testing.T) {
 			t.Fatalf("trade open at RoundWait: round open %v errand running %v; want the end put off", b.cfg.valuables.round.open, b.wh.running)
 		}
 		rule, a := tradeTurn(t, b, end.Add(30*time.Second), SendTradeDone{})
-		wantTurn(t, "trade over: the deposit", rule, a, "valuables", actSelect, nil)
+		wantTurn(t, "trade over: the deposit", rule, a, "valuables", ActSelect, nil)
 	})
 	t.Run("budget reached", func(t *testing.T) {
 		b := newRoundBrain(t, nearKeeper, nil, swordUnit(101, 0))
 		firstLine(t, b)
 		b.valuablesSold = b.persona.Valuables.Budget
 		rule, a := tradeTurn(t, b, at(time.Minute))
-		wantTurn(t, "budget: the deposit at once", rule, a, "valuables", actSelect, nil)
+		wantTurn(t, "budget: the deposit at once", rule, a, "valuables", ActSelect, nil)
 		if e := entryOf(t, b, ledgerSword, 0); b.cfg.valuables.round.open || e.rounds != 1 {
 			t.Errorf("round open %v sword %+v; want the round ended and counted", b.cfg.valuables.round.open, e)
 		}
@@ -514,7 +514,7 @@ func TestValuablesGrace(t *testing.T) {
 				runTrainerSteps(t, b, []trainerStep{
 					{name: "ended: the request pending", at: end, wantRule: "valuables"},
 					{name: "still pending", at: end + tt.after - time.Millisecond, wantRule: "valuables"},
-					{name: "answered: the deposit", at: end + tt.after, events: tt.events, wantRule: "valuables", wantKind: actSelect},
+					{name: "answered: the deposit", at: end + tt.after, events: tt.events, wantRule: "valuables", wantKind: ActSelect},
 				})
 			})
 		}
@@ -529,7 +529,7 @@ func TestValuablesGrace(t *testing.T) {
 			t.Fatalf("request at the end: rule %q errand running %v; want rule prompt answering first", rule, b.wh.running)
 		}
 		rule, a := tradeTurn(t, b, at(end+time.Second))
-		wantTurn(t, "answered: the deposit", rule, a, "valuables", actSelect, nil)
+		wantTurn(t, "answered: the deposit", rule, a, "valuables", ActSelect, nil)
 	})
 	t.Run("a party invitation", func(t *testing.T) {
 		b := newRoundBrain(t, nearKeeper, nil, swordUnit(101, 0))
@@ -540,7 +540,7 @@ func TestValuablesGrace(t *testing.T) {
 			t.Fatalf("invitation at the end: rule %q errand running %v; want rule prompt answering first", rule, b.wh.running)
 		}
 		rule, a := tradeTurn(t, b, at(end+time.Second))
-		wantTurn(t, "answered: the deposit", rule, a, "valuables", actSelect, nil)
+		wantTurn(t, "answered: the deposit", rule, a, "valuables", ActSelect, nil)
 	})
 	t.Run("no request in the extension's last 15 s", func(t *testing.T) {
 		grace := DefaultValuablePolicy().Grace
@@ -558,7 +558,7 @@ func TestValuablesGrace(t *testing.T) {
 				agreed(b)
 				end := at(b.persona.Valuables.RoundWait)
 				rule, a := tradeTurn(t, b, end)
-				wantTurn(t, "put off", rule, a, "valuables", actHold, nil)
+				wantTurn(t, "put off", rule, a, "valuables", ActHold, nil)
 				if !b.cfg.valuables.round.extended {
 					t.Fatal("round not extended")
 				}
@@ -568,7 +568,7 @@ func TestValuablesGrace(t *testing.T) {
 					wantWalk(t, "legs to the whisperer", b, rule, a, Point{X: 600}, inviteArrive)
 					return
 				}
-				wantTurn(t, "no request", rule, a, "valuables", actHold, nil)
+				wantTurn(t, "no request", rule, a, "valuables", ActHold, nil)
 				if b.cfg.valuables.round.invite.partner != 0 {
 					t.Errorf("invite %+v, want none", b.cfg.valuables.round.invite)
 				}

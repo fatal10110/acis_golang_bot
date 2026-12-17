@@ -70,10 +70,10 @@ func TestBrainCrafterCycle(t *testing.T) {
 			events: []Event{WarehouseWithdrawList{Type: clanWarehouseType, Items: []WarehouseItem{whStoredOre}}}, wantRule: "craft",
 		},
 		trainerStep{name: "no open before MinOpenGap", at: 4*time.Second + warehouseOpenGap - time.Millisecond, wantRule: "craft"},
-		trainerStep{name: "reopen under the lease", at: 4*time.Second + warehouseOpenGap, wantRule: "warehouse", wantKind: actTalk},
+		trainerStep{name: "reopen under the lease", at: 4*time.Second + warehouseOpenGap, wantRule: "warehouse", wantKind: ActTalk},
 		trainerStep{
 			name: "withdraw link", at: 65 * time.Second, events: []Event{keeperPage(keeperObj, "WithdrawC")},
-			wantRule: "warehouse", wantKind: actBypass, wantPayload: botwire.EncodeRequestBypassToServer(clanWarehouseCommand(keeperObj, false)),
+			wantRule: "warehouse", wantKind: ActBypass, wantPayload: botwire.EncodeRequestBypassToServer(clanWarehouseCommand(keeperObj, false)),
 		},
 		trainerStep{
 			name: "withdraw the plan's ore", at: 66 * time.Second,
@@ -83,12 +83,12 @@ func TestBrainCrafterCycle(t *testing.T) {
 				}
 			},
 			events:   []Event{WarehouseWithdrawList{Type: clanWarehouseType, Items: []WarehouseItem{whStoredOre}}},
-			wantRule: "warehouse", wantKind: actWarehouseWithdraw, wantPayload: withdrawReq(warehouseRow{Object: whStoredOre.ObjectID, Item: ironOre, Count: 10}),
+			wantRule: "warehouse", wantKind: ActWarehouseWithdraw, wantPayload: withdrawReq(warehouseRow{Object: whStoredOre.ObjectID, Item: ironOre, Count: 10}),
 		},
 		trainerStep{
 			name: "withdrawn: release the lease, craft", at: 67 * time.Second,
 			events:   []Event{InventoryUpdate{Changes: []ItemChange{{State: ItemAdded, Item: carriedOre}}}},
-			wantRule: "craft", wantKind: actCraft, wantPayload: craftReq(),
+			wantRule: "craft", wantKind: ActCraft, wantPayload: craftReq(),
 		},
 	)
 	runTrainerSteps(t, b, steps)
@@ -106,18 +106,18 @@ func TestBrainCrafterCycle(t *testing.T) {
 		if err := b.handle(evs, answered); err != nil {
 			t.Fatal(err)
 		}
-		if rule, a := b.decide(sent.Add(craftGap - time.Millisecond)); rule != "craft" || a.kind != actHold {
+		if rule, a := b.decide(sent.Add(CraftGap - time.Millisecond)); rule != "craft" || a.kind != ActHold {
 			t.Fatalf("craft %d: decide inside craftGap = %q %d, want a hold", i, rule, a.kind)
 		}
-		next := sent.Add(craftGap + craftJitter)
+		next := sent.Add(CraftGap + craftJitter)
 		rule, a := b.decide(next)
 		if i == 5 {
-			if rule != "craft" || a.kind != actHold || b.craft.phase != craftDeposit {
+			if rule != "craft" || a.kind != ActHold || b.craft.phase != craftDeposit {
 				t.Fatalf("after the last craft: %q %d phase %d, want the deposit", rule, a.kind, b.craft.phase)
 			}
 			break
 		}
-		if rule != "craft" || a.kind != actCraft {
+		if rule != "craft" || a.kind != ActCraft {
 			t.Fatalf("craft %d: decide = %q %d, want the next craft", i+1, rule, a.kind)
 		}
 		if ok, err := b.send(a, next); err != nil || !ok {
@@ -129,15 +129,15 @@ func TestBrainCrafterCycle(t *testing.T) {
 		t.Fatalf("deposit = %+v, want %+v", got, want)
 	}
 	runTrainerSteps(t, b, []trainerStep{
-		{name: "deposit after MinOpenGap", at: 65*time.Second + warehouseOpenGap, wantRule: "warehouse", wantKind: actTalk},
+		{name: "deposit after MinOpenGap", at: 65*time.Second + warehouseOpenGap, wantRule: "warehouse", wantKind: ActTalk},
 		{
 			name: "deposit link", at: 126 * time.Second, events: []Event{keeperPage(keeperObj, "DepositC")},
-			wantRule: "warehouse", wantKind: actBypass, wantPayload: botwire.EncodeRequestBypassToServer(clanWarehouseCommand(keeperObj, true)),
+			wantRule: "warehouse", wantKind: ActBypass, wantPayload: botwire.EncodeRequestBypassToServer(clanWarehouseCommand(keeperObj, true)),
 		},
 		{
 			name: "deposit the steel", at: 127 * time.Second,
 			events:   []Event{WarehouseDepositList{Type: clanWarehouseType, Adena: 1000, Items: []WarehouseItem{{ObjectID: 300, TemplateID: steel, Count: 5}}}},
-			wantRule: "warehouse", wantKind: actWarehouseDeposit, wantPayload: depositReq(warehouseRow{Object: 300, Item: steel, Count: 5}),
+			wantRule: "warehouse", wantKind: ActWarehouseDeposit, wantPayload: depositReq(warehouseRow{Object: 300, Item: steel, Count: 5}),
 		},
 		{
 			name: "deposited: the cycle ends", at: 128 * time.Second,
@@ -164,7 +164,7 @@ func makingBrain(t *testing.T, items ...Item) *Brain {
 func sendCraft(t *testing.T, b *Brain, now time.Time) {
 	t.Helper()
 	rule, a := b.decide(now)
-	if rule != "craft" || a.kind != actCraft {
+	if rule != "craft" || a.kind != ActCraft {
 		t.Fatalf("decide at %v = %q %d, want a craft", now.Sub(t0), rule, a.kind)
 	}
 	if ok, err := b.send(a, now); err != nil || !ok {
@@ -265,10 +265,10 @@ func TestBrainCrafterRefusals(t *testing.T) {
 	}
 	b.world.Self.InCombat = false
 	b.world.Self.MP = steelMP - 1
-	if rule, a := b.decide(at(2 * time.Second)); rule != "craft" || a.kind != actHold || !b.resting {
+	if rule, a := b.decide(at(2 * time.Second)); rule != "craft" || a.kind != ActHold || !b.resting {
 		t.Fatalf("short MP: %q %d resting %v, want a hold into a rest", rule, a.kind, b.resting)
 	}
-	if rule, a := b.decide(at(3 * time.Second)); rule != "rest" || a.kind != actSitStand {
+	if rule, a := b.decide(at(3 * time.Second)); rule != "rest" || a.kind != ActSitStand {
 		t.Fatalf("short MP: %q %d, want to sit", rule, a.kind)
 	}
 }
@@ -307,7 +307,7 @@ func TestBrainCrafterIdleFarming(t *testing.T) {
 	steps = append(steps, openSteps(time.Second, false)...)
 	steps = append(steps,
 		trainerStep{name: "empty: nothing to craft", at: 6 * time.Second, events: []Event{SystemMessage{ID: msgNoItemDepositedInW}}, wantRule: "craft"},
-		trainerStep{name: "farm meanwhile", at: 7 * time.Second, wantRule: "spot", wantKind: actMove},
+		trainerStep{name: "farm meanwhile", at: 7 * time.Second, wantRule: "spot", wantKind: ActMove},
 	)
 	runTrainerSteps(t, b, steps)
 	if got, want := b.craft.nextCheck, at(6*time.Second+b.persona.Crafter.ReturnEvery); !got.Equal(want) {

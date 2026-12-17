@@ -78,9 +78,9 @@ var sevenSignsEvents = map[string]bool{"ssq_event": true, "ssq_seal1_none": true
 // linkedMakerParams name the makers of an instant random maker's linked set.
 var linkedMakerParams = []string{"maker_name1", "maker_name2", "maker_name3"}
 
-// normalScrolls are the plain enchant scrolls of enchantScrolls (not
+// NormalScrolls are the plain enchant scrolls of enchantScrolls (not
 // blessed, not crystal), by kind and grade: the price of one enchant level.
-var normalScrolls = map[enchantScroll]int32{
+var NormalScrolls = map[enchantScroll]int32{
 	{weapon: true, grade: scrollGradeD}: 955, {weapon: true, grade: scrollGradeC}: 951,
 	{weapon: true, grade: scrollGradeB}: 947, {weapon: true, grade: scrollGradeA}: 729,
 	{weapon: true, grade: scrollGradeS}: 959,
@@ -98,7 +98,7 @@ func indexSupply(dp *datapack.Datapack, spawns map[int32][]Point, cfg SupplyConf
 	for id := range dp.Prices {
 		s := itemSupply{safe: enchantSafeMax}
 		if it, ok := dp.Items[id]; ok && (it.Type == "Weapon" || it.Type == "Armor") {
-			s.scroll = normalScrolls[enchantScroll{weapon: it.Type == "Weapon", grade: int32(it.Grade)}]
+			s.scroll = NormalScrolls[enchantScroll{weapon: it.Type == "Weapon", grade: int32(it.Grade)}]
 			if it.BodyPart == "fullarmor" {
 				s.safe = enchantSafeMaxFull
 			}

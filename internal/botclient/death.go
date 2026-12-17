@@ -48,12 +48,12 @@ func (w *World) applyConfirmDlg(e ConfirmDlg) {
 
 // answerResurrectAction answers the open resurrection offer.
 func answerResurrectAction(o ResurrectOffer, accept bool) Action {
-	return Action{kind: actDlgAnswer, payload: botwire.EncodeDlgAnswer(o.MessageID, accept, o.RequesterID)}
+	return Action{kind: ActDlgAnswer, payload: botwire.EncodeDlgAnswer(o.MessageID, accept, o.RequesterID)}
 }
 
 // escapeAction asks for /unstuck.
 func escapeAction() Action {
-	return Action{kind: actUserCommand, payload: botwire.EncodeRequestUserCommand(userCommandEscape)}
+	return Action{kind: ActUserCommand, payload: botwire.EncodeRequestUserCommand(userCommandEscape)}
 }
 
 // RecoverPolicy is how a bot recovers from its death and from losing its

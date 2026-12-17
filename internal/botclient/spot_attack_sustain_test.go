@@ -13,9 +13,9 @@ import (
 // the drains the sorcerer, the spellhowler and the phantom ranger cast
 // under their own HP gate (SelfHPBelow), and the attacks they kill with.
 var fitSustainSkills = map[int32]datapack.Skill{
-	skillVampiricTouch: {Type: "DRAIN", OperateType: "ACTIVE", Power: 40, HitTime: 4 * time.Second, ReuseDelay: 12 * time.Second, MPConsume: 30},
-	skillVampiricClaw:  {Type: "DRAIN", OperateType: "ACTIVE", Power: 45, HitTime: 4 * time.Second, ReuseDelay: 10 * time.Second, MPConsume: 30},
-	skillDrainHealth:   {Type: "DRAIN", OperateType: "ACTIVE", Power: 50, HitTime: 2 * time.Second, ReuseDelay: 13 * time.Second, MPConsume: 29},
+	SkillVampiricTouch: {Type: "DRAIN", OperateType: "ACTIVE", Power: 40, HitTime: 4 * time.Second, ReuseDelay: 12 * time.Second, MPConsume: 30},
+	SkillVampiricClaw:  {Type: "DRAIN", OperateType: "ACTIVE", Power: 45, HitTime: 4 * time.Second, ReuseDelay: 10 * time.Second, MPConsume: 30},
+	SkillDrainHealth:   {Type: "DRAIN", OperateType: "ACTIVE", Power: 50, HitTime: 2 * time.Second, ReuseDelay: 13 * time.Second, MPConsume: 29},
 	skillProminence:    {Type: "MDAM", OperateType: "ACTIVE", Power: 52, HitTime: 4 * time.Second, ReuseDelay: 6 * time.Second, MPInitialConsume: 7, MPConsume: 28},
 	skillHurricane:     {Type: "MDAM", OperateType: "ACTIVE", Power: 52, HitTime: 4 * time.Second, ReuseDelay: 6 * time.Second, MPInitialConsume: 7, MPConsume: 28},
 	skillStunningShot:  {Type: "PDAM", OperateType: "ACTIVE", Power: 1200, HitTime: 2 * time.Second, ReuseDelay: 13 * time.Second, MPInitialConsume: 9, MPConsume: 35},
@@ -41,11 +41,11 @@ var fitSustainCases = []struct {
 	want  charmodel.Attack
 	skill bool
 }{
-	{"SN: Prominence, not Vampiric Touch", classSorcerer, []int32{skillVampiricTouch, skillProminence}, fitSustainNuke, true},
-	{"SH: Hurricane, not Vampiric Claw or Touch", classSpellhowler, []int32{skillVampiricClaw, skillVampiricTouch, skillHurricane}, fitSustainNuke, true},
-	{"PR: Stunning Shot, not Drain Health", classPhantomRanger, []int32{skillDrainHealth, skillStunningShot}, fitSustainShot, true},
-	{"SN knowing only Vampiric Touch: melee", classSorcerer, []int32{skillVampiricTouch}, charmodel.Attack{}, false},
-	{"PR knowing only Drain Health: melee", classPhantomRanger, []int32{skillDrainHealth}, charmodel.Attack{}, false},
+	{"SN: Prominence, not Vampiric Touch", classSorcerer, []int32{SkillVampiricTouch, skillProminence}, fitSustainNuke, true},
+	{"SH: Hurricane, not Vampiric Claw or Touch", classSpellhowler, []int32{SkillVampiricClaw, SkillVampiricTouch, skillHurricane}, fitSustainNuke, true},
+	{"PR: Stunning Shot, not Drain Health", classPhantomRanger, []int32{SkillDrainHealth, skillStunningShot}, fitSustainShot, true},
+	{"SN knowing only Vampiric Touch: melee", classSorcerer, []int32{SkillVampiricTouch}, charmodel.Attack{}, false},
+	{"PR knowing only Drain Health: melee", classPhantomRanger, []int32{SkillDrainHealth}, charmodel.Attack{}, false},
 }
 
 // fitSustainBrain is a level 40 Damage bot of class knowing known, its travel
@@ -96,8 +96,8 @@ func TestSpotAttackSustainUnpriced(t *testing.T) {
 		known  []int32
 		priced bool
 	}{
-		{"Vampiric Touch and Prominence: unpriced", []int32{skillVampiricTouch, skillProminence}, false},
-		{"only Vampiric Touch: melee, priced", []int32{skillVampiricTouch}, true},
+		{"Vampiric Touch and Prominence: unpriced", []int32{SkillVampiricTouch, skillProminence}, false},
+		{"only Vampiric Touch: melee, priced", []int32{SkillVampiricTouch}, true},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

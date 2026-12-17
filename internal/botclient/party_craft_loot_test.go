@@ -114,7 +114,7 @@ func TestCraftLootWorkshop(t *testing.T) {
 	ws.keeperTick(t0)
 	handleAll(t, ws, selfKill(scrollOnGround))
 	handleAll(t, mate, mateKill(scrollOnGround))
-	if a, ok := ws.ruleLoot(at(time.Second)); !ok || a.kind != actPickup || a.object != scrollOnGround.ObjectID {
+	if a, ok := ws.ruleLoot(at(time.Second)); !ok || a.kind != ActPickup || a.object != scrollOnGround.ObjectID {
 		t.Fatalf("workshop ruleLoot = %+v %v, want the scroll's pickup", a, ok)
 	}
 	if rule, _ := mate.decide(at(time.Second)); rule == "loot" {
@@ -130,7 +130,7 @@ func TestCraftLootWorkshop(t *testing.T) {
 	if rule, _ := mate.decide(at(time.Second)); rule == "loot" {
 		t.Fatal("the mate loots the scroll before the workshop gave it up")
 	}
-	if a, ok := ws.ruleLoot(at(2 * time.Second)); ok && a.kind == actPickup {
+	if a, ok := ws.ruleLoot(at(2 * time.Second)); ok && a.kind == ActPickup {
 		t.Fatalf("workshop at 70 %% after the pickup clicks %+v", a)
 	}
 	if !ws.cfg.Ground.left(scrollOnGround.ObjectID, at(2*time.Second)) {
@@ -179,13 +179,13 @@ func TestCraftLootHandover(t *testing.T) {
 	}
 	mate.tradeSent(a, at(3*time.Second))
 	handleAt(t, mate, at(4*time.Second), TradeOwnAdd{Item: rows[1]})
-	if a, _ := mate.ruleTrade(at(4 * time.Second)); a.kind != actTradeConfirm {
+	if a, _ := mate.ruleTrade(at(4 * time.Second)); a.kind != ActTradeConfirm {
 		t.Fatalf("mate after its add: %+v, want a confirm", a)
 	}
 
 	handleAt(t, ws, at(3*time.Second), TradeStart{PartnerID: selfID})
 	handleAt(t, ws, at(4*time.Second), TradeOtherAdd{Item: rows[1]}, TradePressOtherOk{})
-	if a, _ := ws.ruleTrade(at(4 * time.Second)); a.kind != actTradeConfirm {
+	if a, _ := ws.ruleTrade(at(4 * time.Second)); a.kind != ActTradeConfirm {
 		t.Fatalf("workshop after the mate's confirm: %+v, want a confirm", a)
 	}
 
@@ -199,7 +199,7 @@ func TestCraftLootHandover(t *testing.T) {
 	other.world.Objects[selfID] = &Object{Kind: KindPlayer}
 	handleAt(t, other, at(time.Second), TradeStart{PartnerID: selfID})
 	handleAt(t, other, at(2*time.Second), TradeOtherAdd{Item: TradeItem{ObjectID: 9, TemplateID: adenaID, Count: 10}}, TradePressOtherOk{})
-	if a, _ := other.ruleTrade(at(2 * time.Second)); a.kind != actTradeCancel {
+	if a, _ := other.ruleTrade(at(2 * time.Second)); a.kind != ActTradeCancel {
 		t.Fatalf("workshop offered adena: %+v, want a cancel", a)
 	}
 }

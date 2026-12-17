@@ -129,7 +129,7 @@ func TestPvPChallengeHoldShared(t *testing.T) {
 	}
 	declined := func(t *testing.T, b *Brain, d time.Duration) {
 		t.Helper()
-		b.handleOne(t, SystemMessage{ID: msgS1DeclinedYourDuel, Text: [2]string{foeName}}, at(d))
+		b.handleOne(t, SystemMessage{ID: MsgS1DeclinedYourDuel, Text: [2]string{foeName}}, at(d))
 	}
 	t.Run("one challenge per 30 minutes", func(t *testing.T) {
 		a, b := pair(t, NewChallengeHolds())

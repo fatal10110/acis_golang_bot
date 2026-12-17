@@ -178,7 +178,7 @@ const (
 var mysticPvPSkills = map[int32]datapack.Skill{
 	skillStunAttack:     {Type: "PDAM", Target: "ONE", Offensive: true, HitTime: 1080 * time.Millisecond, Power: 30, CastRange: 40, WeaponsAllowed: []string{"BLUNT", "BIGBLUNT"}, Effects: []datapack.Effect{{Name: "Stun", Time: 9, Count: 1, EffectType: "STUN", EffectPower: 50}}},
 	skillChantFire:      {Type: "BUFF", Target: "PARTY", Magic: true, HitTime: 2500 * time.Millisecond, Radius: 1000, Effects: []datapack.Effect{{Name: "Buff", StackType: "md_up", Time: 1200, Count: 1, EffectPower: -1}}},
-	skillMentalShield:   {Type: "BUFF", Target: "ONE", Magic: true, HitTime: 4 * time.Second, CastRange: 400, Effects: []datapack.Effect{{Name: "Buff", StackType: "resist_derangement", Time: 1200, Count: 1, EffectPower: -1}}},
+	SkillMentalShield:   {Type: "BUFF", Target: "ONE", Magic: true, HitTime: 4 * time.Second, CastRange: 400, Effects: []datapack.Effect{{Name: "Buff", StackType: "resist_derangement", Time: 1200, Count: 1, EffectPower: -1}}},
 	skillLifeDrain:      {Type: "DRAIN", Target: "ONE", Magic: true, Offensive: true, HitTime: 4 * time.Second, Power: 15, CastRange: 600},
 	skillFear:           {Type: "FEAR", Target: "ONE", Magic: true, Offensive: true, HitTime: 4 * time.Second, Power: 40, CastRange: 600, Effects: []datapack.Effect{{Name: "Fear", Time: 2, Count: 10, EffectPower: -1}}},
 	skillVenom:          {Type: "POISON", Target: "ONE", Magic: true, Offensive: true, HitTime: 4 * time.Second, Power: 70, CastRange: 600, Effects: []datapack.Effect{{Name: "DamOverTime", StackType: "poison", Time: 3, Count: 10, Value: 24, EffectPower: -1}}},
@@ -186,7 +186,7 @@ var mysticPvPSkills = map[int32]datapack.Skill{
 	skillChillFlame:     {Type: "DOT", Target: "ONE", Magic: true, Offensive: true, HitTime: 4 * time.Second, Power: 70, CastRange: 600, Effects: []datapack.Effect{{Name: "DamOverTime", StackType: "dot_attr", Time: 1, Count: 15, Value: 20, EffectPower: -1}}},
 	skillAuraSink:       {Type: "MANADAM", Target: "ONE", Magic: true, Offensive: true, HitTime: 4 * time.Second, Power: 16, CastRange: 600, Effects: []datapack.Effect{{Name: "ManaDamOverTime", StackType: "dot_mp", Time: 3, Count: 10, Value: 12, EffectType: "MDOT", EffectPower: 80}}},
 	skillFrostFlame:     {Type: "DOT", Target: "ONE", Magic: true, Offensive: true, HitTime: 4 * time.Second, Power: 70, CastRange: 750, Effects: []datapack.Effect{{Name: "DamOverTime", StackType: "dot_attr", Time: 1, Count: 15, Value: 44, EffectPower: -1}}},
-	skillVampiricTouch:  {Type: "DRAIN", Target: "ONE", Magic: true, Offensive: true, HitTime: 4 * time.Second, Power: 18, CastRange: 600},
+	SkillVampiricTouch:  {Type: "DRAIN", Target: "ONE", Magic: true, Offensive: true, HitTime: 4 * time.Second, Power: 18, CastRange: 600},
 	skillSlow:           {Type: "DEBUFF", Target: "ONE", Magic: true, Offensive: true, HitTime: 4 * time.Second, Power: 80, CastRange: 600, Effects: []datapack.Effect{{Name: "Debuff", StackType: "speed_down", Time: 60, Count: 1, EffectPower: -1, Funcs: []datapack.StatFunc{{Op: "mul", Stat: "runSpd", Value: 0.7}}}}},
 	skillCurseChaos:     {Type: "DEBUFF", Target: "ONE", Magic: true, Offensive: true, HitTime: 1500 * time.Millisecond, Power: 80, CastRange: 600, Effects: []datapack.Effect{{Name: "Debuff", StackType: "hit_down", Time: 15, Count: 1, EffectPower: -1, Funcs: []datapack.StatFunc{{Op: "sub", Stat: "accCombat", Value: 12}}}}},
 	skillCurseWeakness:  {Type: "DEBUFF", Target: "ONE", Magic: true, Offensive: true, HitTime: 1500 * time.Millisecond, Power: 80, CastRange: 600, Effects: []datapack.Effect{{Name: "Debuff", StackType: "pa_down", Time: 15, Count: 1, EffectPower: -1, Funcs: []datapack.StatFunc{{Op: "mul", Stat: "pAtk", Value: 0.83}}}}},
@@ -200,7 +200,7 @@ var mysticPvPSkills = map[int32]datapack.Skill{
 	skillTrance:         {Type: "SLEEP", Target: "ONE", Magic: true, Offensive: true, Debuff: true, HitTime: 3 * time.Second, Power: 80, CastRange: 600, Effects: []datapack.Effect{{Name: "Sleep", StackType: "sleep", Time: 15, Count: 1, EffectPower: -1}}},
 	skillWindShackle:    {Type: "DEBUFF", Target: "ONE", Magic: true, Offensive: true, HitTime: 1500 * time.Millisecond, Power: 80, CastRange: 600, Effects: []datapack.Effect{{Name: "Debuff", StackType: "attack_time_up", Time: 15, Count: 1, EffectPower: -1, Funcs: []datapack.StatFunc{{Op: "mul", Stat: "pAtkSpd", Value: 0.83}}}}},
 	skillSealBinding:    {Type: "ROOT", Target: "AURA", Magic: true, Offensive: true, HitTime: 4 * time.Second, Power: 40, Radius: 200, Effects: []datapack.Effect{{Name: "Root", StackType: "root_magically", Time: 30, Count: 1, EffectPower: -1}}},
-	skillSelfHeal:       {Type: "HEAL", Target: "SELF", Magic: true, HitTime: 5 * time.Second, Power: 42},
+	SkillSelfHeal:       {Type: "HEAL", Target: "SELF", Magic: true, HitTime: 5 * time.Second, Power: 42},
 	skillBlaze:          {Type: "MDAM", Target: "ONE", Magic: true, Offensive: true, HitTime: 4 * time.Second, Power: 23, CastRange: 750},
 	skillSolarSpark:     {Type: "MDAM", Target: "ONE", Magic: true, Offensive: true, HitTime: 5 * time.Second, Power: 39, CastRange: 750},
 	skillShadowSpark:    {Type: "MDAM", Target: "ONE", Magic: true, Offensive: true, HitTime: 5 * time.Second, Power: 39, CastRange: 750},
@@ -214,7 +214,7 @@ var mysticPvPSkills = map[int32]datapack.Skill{
 	skillAuraFlare:    {Type: "MDAM", Target: "ONE", Magic: true, Offensive: true, HitTime: 1500 * time.Millisecond, Power: 39, CastRange: 150},
 	skillFrostBolt:    {Type: "MDAM", Target: "ONE", Magic: true, Offensive: true, Debuff: true, HitTime: 3100 * time.Millisecond, Power: 30, CastRange: 900, Effects: []datapack.Effect{{Name: "Debuff", StackType: "speed_down", Time: 30, Count: 1, EffectType: "DEBUFF", EffectPower: 60, Funcs: []datapack.StatFunc{{Op: "mul", Stat: "runSpd", Value: 0.7}}}}},
 	skillSilence:      {Type: "MUTE", Target: "ONE", Magic: true, Offensive: true, Debuff: true, HitTime: 4 * time.Second, Power: 80, CastRange: 600, Effects: []datapack.Effect{{Name: "Mute", StackType: "silence", Time: 30, Count: 1, EffectPower: -1}}},
-	skillStealEssence: {Type: "DRAIN", Target: "ONE", Magic: true, Offensive: true, HitTime: 4 * time.Second, Power: 52, CastRange: 900},
+	SkillStealEssence: {Type: "DRAIN", Target: "ONE", Magic: true, Offensive: true, HitTime: 4 * time.Second, Power: 52, CastRange: 900},
 	skillHammerCrush:  {Type: "PDAM", Target: "ONE", Offensive: true, Debuff: true, HitTime: 1080 * time.Millisecond, Power: 406, CastRange: 40, WeaponsAllowed: []string{"BLUNT", "BIGBLUNT"}, Effects: []datapack.Effect{{Name: "Stun", Time: 9, Count: 1, EffectType: "STUN", EffectPower: 50}}},
 }
 

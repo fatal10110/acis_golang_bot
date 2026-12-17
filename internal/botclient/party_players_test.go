@@ -46,7 +46,7 @@ func tellsOf(out *recordSender) []string {
 	for _, f := range framesOf(out, opcode.GameClientSay2) {
 		r := wire.NewReader(f[1:])
 		text := r.ReadString()
-		if r.ReadInt32() != chatTell {
+		if r.ReadInt32() != ChatTell {
 			continue
 		}
 		got = append(got, r.ReadString()+": "+text)
@@ -121,7 +121,7 @@ func TestPartyJoinWhisper(t *testing.T) {
 	t.Run("no slot, chat", func(t *testing.T) {
 		b, _, out := queryingBrain(t, Command{}, nil, chatty)
 		handleAt(t, b, at(time.Second), joinFrom(0))
-		if b.chat.reply.kind == actHold {
+		if b.chat.reply.kind == ActHold {
 			t.Fatal("no chat reply waiting, want join taken as chat")
 		}
 		decideAt(t, b, 14*time.Second)

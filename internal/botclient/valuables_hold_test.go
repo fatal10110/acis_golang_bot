@@ -27,7 +27,7 @@ func boardHeld(b *Brain) {
 // with a wait: no store, no move.
 func wantHeld(t *testing.T, name string, b *Brain, now time.Time) {
 	t.Helper()
-	if rule, a := b.decide(now); rule != "valuables" || a.kind != actHold {
+	if rule, a := b.decide(now); rule != "valuables" || a.kind != ActHold {
 		t.Fatalf("%s: decide = rule %q action %d, want rule valuables holding", name, rule, a.kind)
 	}
 }
@@ -36,7 +36,7 @@ func wantHeld(t *testing.T, name string, b *Brain, now time.Time) {
 func wantOpening(t *testing.T, name string, b *Brain, now time.Time) {
 	t.Helper()
 	rule, a := b.decide(now)
-	wantTurn(t, name, rule, a, "store", actStoreManage, botwire.EncodeRequestPrivateStoreManageSell())
+	wantTurn(t, name, rule, a, "store", ActStoreManage, botwire.EncodeRequestPrivateStoreManageSell())
 }
 
 // TestValuablesStoreHold: a pending round keeps the store from opening
@@ -93,8 +93,8 @@ func testHoldFreed(t *testing.T) {
 	wantHeld(t, "board held", b, t0)
 	line := roundLine(t, b)
 	rule, a := tradeTurn(t, b, at(30*time.Second))
-	wantTurn(t, "freed: the first line", rule, a, "valuables", actSay, line)
-	if rule, a := b.decide(at(30*time.Second + b.persona.Valuables.RoundWait - time.Second)); rule != "valuables" || a.kind == actStoreManage {
+	wantTurn(t, "freed: the first line", rule, a, "valuables", ActSay, line)
+	if rule, a := b.decide(at(30*time.Second + b.persona.Valuables.RoundWait - time.Second)); rule != "valuables" || a.kind == ActStoreManage {
 		t.Fatalf("in the round: rule %q action %d, want the round holding the turn", rule, a.kind)
 	}
 }
@@ -111,7 +111,7 @@ func testHoldMarket(t *testing.T) {
 		t.Fatalf("visit running: rule %q, want market", rule)
 	}
 	b.world.Objects[pcID].StoreType = 0
-	if rule, a := b.decide(at(time.Second)); rule == "store" || a.kind == actStoreManage || b.market.active() {
+	if rule, a := b.decide(at(time.Second)); rule == "store" || a.kind == ActStoreManage || b.market.active() {
 		t.Fatalf("visit ending: rule %q action %d visit %v, want it ended with no store", rule, a.kind, b.market.active())
 	}
 	hold := b.persona.Valuables.StoreHold
@@ -130,7 +130,7 @@ func testHoldLeave(t *testing.T) {
 	if err := b.handle([]Event{TeleportToLocation{ObjectID: selfID, Pos: Point{X: 100000}}}, away); err != nil {
 		t.Fatal(err)
 	}
-	if rule, a := b.decide(away); rule == "valuables" || a.kind == actStoreManage || !b.held.since.IsZero() {
+	if rule, a := b.decide(away); rule == "valuables" || a.kind == ActStoreManage || !b.held.since.IsZero() {
 		t.Fatalf("out of town: rule %q action %d hold %+v, want no hold", rule, a.kind, b.held)
 	}
 	back := at(100 * time.Second)
@@ -182,7 +182,7 @@ func testHoldLook(t *testing.T) {
 	wantHeld(t, "open not due", b, at(open-time.Second))
 	line := roundLine(t, b)
 	rule, a := tradeTurn(t, b, at(open))
-	wantTurn(t, "open due: the first line", rule, a, "valuables", actSay, line)
+	wantTurn(t, "open due: the first line", rule, a, "valuables", ActSay, line)
 }
 
 // testHoldLookWait: the look not done and the board held: the look starts
@@ -212,10 +212,10 @@ func testHoldDion(t *testing.T) {
 	wantHeld(t, "open not due", b, t0)
 	steps := lookSteps(31 * time.Second)
 	steps[0].events = []Event{TeleportToLocation{ObjectID: selfID, Pos: Point{X: 5100}}, NPCInfo{ObjectID: keeperObj, NPCID: keeperNPC, Pos: keeper}}
-	steps = append([]trainerStep{{name: "walk to the keeper", at: 30 * time.Second, wantRule: "valuables", wantKind: actMove}}, steps...)
+	steps = append([]trainerStep{{name: "walk to the keeper", at: 30 * time.Second, wantRule: "valuables", wantKind: ActMove}}, steps...)
 	runTrainerSteps(t, b, append(steps, trainerStep{
 		name: "answered: walk back", at: 36 * time.Second, events: []Event{SystemMessage{ID: msgNoItemDepositedInW}},
-		wantRule: "valuables", wantKind: actMove, wantTo: Point{}, wantWithin: anchorArrive,
+		wantRule: "valuables", wantKind: ActMove, wantTo: Point{}, wantWithin: anchorArrive,
 	}))
 	if !b.held.since.Equal(t0) {
 		t.Fatalf("hold %+v, want counting since t0", b.held)
@@ -245,7 +245,7 @@ func testHoldTradeRequest(t *testing.T) {
 			b.wh.retryAt = end.Add(time.Minute)
 			sent := end.Add(-5 * time.Second)
 			b.cfg.valuables.round.invite = valuableInvite{partner: pcID, sent: sent}
-			if rule, a := b.decide(end); rule == "store" || a.kind == actStoreManage {
+			if rule, a := b.decide(end); rule == "store" || a.kind == ActStoreManage {
 				t.Fatalf("round end: rule %q action %d, want no store", rule, a.kind)
 			}
 			wantNoRound(t, "round end", b)
@@ -257,7 +257,7 @@ func testHoldTradeRequest(t *testing.T) {
 				wantOpening(t, "refused", b, now)
 				return
 			}
-			if rule, a := b.decide(sent.Add(tradeRequestTimeout - time.Second)); rule == "store" || a.kind == actStoreManage {
+			if rule, a := b.decide(sent.Add(tradeRequestTimeout - time.Second)); rule == "store" || a.kind == ActStoreManage {
 				t.Fatalf("request unanswered: rule %q action %d, want no store", rule, a.kind)
 			}
 			wantOpening(t, "request expired", b, sent.Add(tradeRequestTimeout))
@@ -275,7 +275,7 @@ func TestValuablesOffRound(t *testing.T) {
 		runTrainerSteps(t, b, append(depositSteps(0, swordDepositList, swordDepositRows), trainerStep{
 			name: "deposited: walk back", at: 6 * time.Second,
 			events:   []Event{InventoryUpdate{Changes: []ItemChange{{State: ItemRemoved, Item: swordUnit(101, 0)}, {State: ItemModified, Item: adenaStack(970)}}}, TeleportToLocation{ObjectID: selfID, Pos: Point{X: 250}}},
-			wantRule: "valuables", wantKind: actMove, wantTo: Point{}, wantWithin: anchorArrive,
+			wantRule: "valuables", wantKind: ActMove, wantTo: Point{}, wantWithin: anchorArrive,
 		}))
 		if e := entryOf(t, b, ledgerSword, 0); e.stored != 1 || e.carried != 0 {
 			t.Fatalf("sword %+v, want stored", e)
@@ -283,7 +283,7 @@ func TestValuablesOffRound(t *testing.T) {
 		if err := b.handle([]Event{TeleportToLocation{ObjectID: selfID, Pos: Point{X: 50}}}, at(7*time.Second)); err != nil {
 			t.Fatal(err)
 		}
-		if rule, a := b.decide(at(7 * time.Second)); rule == "valuables" || a.kind == actSay {
+		if rule, a := b.decide(at(7 * time.Second)); rule == "valuables" || a.kind == ActSay {
 			t.Fatalf("back: rule %q action %d, want the rule let go", rule, a.kind)
 		}
 		if v := b.cfg.valuables; v.round.ads != 0 || !v.lastStart.IsZero() {
@@ -305,7 +305,7 @@ func TestValuablesOffRound(t *testing.T) {
 		}
 		adena(1000, at(time.Second))
 		for _, d := range []time.Duration{warehouseOpenGap, warehouseBackoffMax + time.Minute} {
-			if rule, a := b.decide(at(d)); rule == "valuables" || a.kind == actSelect || b.wh.running {
+			if rule, a := b.decide(at(d)); rule == "valuables" || a.kind == ActSelect || b.wh.running {
 				t.Fatalf("at %v: rule %q action %d, want no retry", d, rule, a.kind)
 			}
 		}
@@ -313,7 +313,7 @@ func TestValuablesOffRound(t *testing.T) {
 		if err := b.handle([]Event{InventoryUpdate{Changes: []ItemChange{{State: ItemAdded, Item: swordUnit(102, 0)}}}}, now); err != nil {
 			t.Fatal(err)
 		}
-		if rule, a := b.decide(now); rule != "valuables" || a.kind != actSelect || b.wh.req.Deposit == nil {
+		if rule, a := b.decide(now); rule != "valuables" || a.kind != ActSelect || b.wh.req.Deposit == nil {
 			t.Fatalf("new find: rule %q action %d request %+v, want the deposit at the keeper", rule, a.kind, b.wh.req)
 		}
 	})

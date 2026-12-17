@@ -14,10 +14,10 @@ import (
 	"github.com/fatal10110/acis_golang_bot/internal/botwire"
 )
 
-// logoutRefusalGrace is how long Logout waits for LeaveWorld after an
+// LogoutRefusalGrace is how long Logout waits for LeaveWorld after an
 // ActionFailed: one already in flight before the Logout is followed by
 // LeaveWorld and the close, a refusal by nothing.
-const logoutRefusalGrace = time.Second
+const LogoutRefusalGrace = time.Second
 
 // GameConn is the client side of one game-server connection. One goroutine
 // may Send while another reads: the cipher keeps separate inbound and
@@ -76,7 +76,7 @@ func newGameConn(ctx context.Context, conn net.Conn, revision int32, timeout tim
 			conn.Close()
 		}
 	}()
-	g := &GameConn{conn: conn, frames: wire.NewResumableFrameReader(conn), timeout: timeout, logoutGrace: logoutRefusalGrace}
+	g := &GameConn{conn: conn, frames: wire.NewResumableFrameReader(conn), timeout: timeout, logoutGrace: LogoutRefusalGrace}
 	stop := context.AfterFunc(ctx, func() { _ = conn.SetDeadline(time.Unix(1, 0)) })
 	defer stop()
 	if err := g.handshake(ctx, revision); err != nil {

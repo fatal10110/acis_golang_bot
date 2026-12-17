@@ -57,7 +57,7 @@ func TestWalkerFollowsOneWayFar(t *testing.T) {
 			if st == walkArrived {
 				break
 			}
-			if st != walkWalking || a.kind != actMove {
+			if st != walkWalking || a.kind != ActMove {
 				t.Fatalf("decision %d: status %v kind %v (%s), want a move", i, st, a.kind, b.walk.reason)
 			}
 			if ok, err := b.send(a, now); !ok || err != nil {
@@ -83,7 +83,7 @@ func TestWalkerFollowsOneWayFar(t *testing.T) {
 	})
 	t.Run("no drops refuses", func(t *testing.T) {
 		b, _, _ := newNavBrain(t, n, Persona{}, from)
-		if a, st := b.goTo(dest, 0, walkPlace, t0); st != walkUnreachable || a.kind != actHold || b.walk.reason != reasonNoRoute {
+		if a, st := b.goTo(dest, 0, walkPlace, t0); st != walkUnreachable || a.kind != ActHold || b.walk.reason != reasonNoRoute {
 			t.Errorf("status %v kind %v reason %q, want unreachable, no route", st, a.kind, b.walk.reason)
 		}
 	})

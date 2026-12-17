@@ -243,5 +243,5 @@ func (b *Brain) wakeBy(t time.Time) {
 }
 
 func walkRunAction() Action {
-	return Action{kind: actWalkRun, payload: botwire.EncodeRequestActionUse(actionWalkRun)}
+	return Action{kind: ActWalkRun, payload: botwire.EncodeRequestActionUse(ActionWalkRun)}
 }

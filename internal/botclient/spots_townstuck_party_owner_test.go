@@ -103,7 +103,7 @@ func TestOwnerTownStranded(t *testing.T) {
 			if !b.mayVolunteer(late) {
 				t.Fatal("a stranded Damage bot does not volunteer for the rooms")
 			}
-			if a, ok := b.ruleRooms(late); !ok || a.kind != actRoomList {
+			if a, ok := b.ruleRooms(late); !ok || a.kind != ActRoomList {
 				t.Fatalf("ruleRooms = %v kind %d, want a list at once", ok, a.kind)
 			}
 			b.rooms = roomVolunteer{}

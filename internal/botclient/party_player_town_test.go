@@ -15,12 +15,12 @@ import (
 // playerMember is a member of Leader's party, a player's, holding no slot
 // and no spot, standing at self with Leader in sight at lead, carrying
 // items; the travel map's towns are those of gks.
-func playerMember(t *testing.T, self, lead Point, gks []gatekeeper, items ...Item) *Brain {
+func playerMember(t *testing.T, self, lead Point, gks []Gatekeeper, items ...Item) *Brain {
 	t.Helper()
 	b := newTripBrain(t, items...)
 	b.leaveSpot()
 	b.cfg.Travel.gatekeepers, b.towns = gks, nil
-	b.world.Self.move = stopAt(self)
+	b.world.Self.move = StopAt(self)
 	joinMember(t, b, Command{}, memberParty, lead)
 	if !b.playerLed() {
 		t.Fatal("want a member of a player's party")
@@ -29,7 +29,7 @@ func playerMember(t *testing.T, self, lead Point, gks []gatekeeper, items ...Ite
 }
 
 // twoTowns are a town by townGK at town (4000, 0) and one far east.
-var twoTowns = []gatekeeper{{npcID: townGK, at: town}, {npcID: 30059, at: Point{X: 40000}}}
+var twoTowns = []Gatekeeper{{npcID: townGK, at: town}, {npcID: 30059, at: Point{X: 40000}}}
 
 // TestPlayerPartyLeaderRecall checks a member of a player's party whose
 // leader teleported to a town (#941): out of town, leaderRecallDelay later, it
@@ -51,26 +51,26 @@ func TestPlayerPartyLeaderRecall(t *testing.T) {
 		// want is the action kind of the decision at lost+3s (anyKind: any),
 		// rule the rule deciding it.
 		rule    string
-		want    actionKind
+		want    ActionKind
 		item    int32
 		anyKind bool
 	}{
-		{name: "a scroll: reads it", self: field, items: []Item{soeStack(2)}, rule: "leader", want: actUseItem, item: scrollOfEscape},
-		{name: "no scroll: /unstuck", self: field, rule: "leader", want: actUserCommand},
-		{name: "teleport to no town: waits", self: field, land: Point{X: 90000}, items: []Item{soeStack(2)}, rule: "leader", want: actHold},
-		{name: "teleport to no town, no scroll: waits", self: field, land: Point{X: 90000}, rule: "leader", want: actHold},
+		{name: "a scroll: reads it", self: field, items: []Item{soeStack(2)}, rule: "leader", want: ActUseItem, item: scrollOfEscape},
+		{name: "no scroll: /unstuck", self: field, rule: "leader", want: ActUserCommand},
+		{name: "teleport to no town: waits", self: field, land: Point{X: 90000}, items: []Item{soeStack(2)}, rule: "leader", want: ActHold},
+		{name: "teleport to no town, no scroll: waits", self: field, land: Point{X: 90000}, rule: "leader", want: ActHold},
 		{
-			name: "attacked with a scroll: /unstuck", self: field, items: []Item{soeStack(2)}, rule: "leader", want: actUserCommand,
+			name: "attacked with a scroll: /unstuck", self: field, items: []Item{soeStack(2)}, rule: "leader", want: ActUserCommand,
 			edit: func(t *testing.T, b *Brain) {
 				b.world.Apply(NPCInfo{ObjectID: mobObj, NPCID: mob, Attackable: true, Pos: Point{X: -1900}}, lost)
 				b.world.Apply(Attack{AttackerID: mobObj, Hits: []AttackHit{{TargetID: selfID, Damage: 5}}}, lost.Add(2*time.Second))
 			},
 		},
 		{
-			name: "sitting: stands up first", self: field, items: []Item{soeStack(2)}, rule: "leader", want: actSitStand,
+			name: "sitting: stands up first", self: field, items: []Item{soeStack(2)}, rule: "leader", want: ActSitStand,
 			edit: func(t *testing.T, b *Brain) { b.world.Self.Sitting = true },
 		},
-		{name: "in town: waits the loss out", self: Point{X: 4100}, items: []Item{soeStack(2)}, rule: "leader", want: actHold},
+		{name: "in town: waits the loss out", self: Point{X: 4100}, items: []Item{soeStack(2)}, rule: "leader", want: ActHold},
 		{
 			name: "no recall left, reported since: follows", self: field, rule: "follow", anyKind: true,
 			edit: func(t *testing.T, b *Brain) {
@@ -79,11 +79,11 @@ func TestPlayerPartyLeaderRecall(t *testing.T) {
 			},
 		},
 		{
-			name: "no recall left, no report: waits", self: field, rule: "leader", want: actHold,
+			name: "no recall left, no report: waits", self: field, rule: "leader", want: ActHold,
 			edit: func(t *testing.T, b *Brain) { b.lead.refused = true },
 		},
 		{
-			name: "landed already: no second recall", self: field, items: []Item{soeStack(2)}, rule: "leader", want: actHold,
+			name: "landed already: no second recall", self: field, items: []Item{soeStack(2)}, rule: "leader", want: ActHold,
 			edit: func(t *testing.T, b *Brain) { b.lead.home = true },
 		},
 	}
@@ -101,7 +101,7 @@ func TestPlayerPartyLeaderRecall(t *testing.T) {
 			if tt.edit != nil {
 				tt.edit(t, b)
 			}
-			if rule, a := decideSend(t, b, lost.Add(time.Second)); a.kind == actUseItem || a.kind == actUserCommand || a.kind == actTell {
+			if rule, a := decideSend(t, b, lost.Add(time.Second)); a.kind == ActUseItem || a.kind == ActUserCommand || a.kind == ActTell {
 				t.Fatalf("within leaderRecallDelay: rule %q kind %d, want no recall yet", rule, a.kind)
 			}
 			rule, a := decideSend(t, b, lost.Add(3*time.Second))
@@ -123,24 +123,24 @@ func TestPlayerPartyLeaderRecallTwice(t *testing.T) {
 	b := playerMember(t, Point{X: -2000}, Point{X: -1700}, twoTowns, soeStack(2))
 	handleAt(t, b, lost, TeleportToLocation{ObjectID: slotLeaderID, Pos: Point{X: 40000}}, DeleteObject{ObjectID: slotLeaderID})
 	read := lost.Add(3 * time.Second)
-	if rule, a := decideSend(t, b, read); rule != "leader" || a.kind != actUseItem {
+	if rule, a := decideSend(t, b, read); rule != "leader" || a.kind != ActUseItem {
 		t.Fatalf("decide = rule %q kind %d, want the scroll", rule, a.kind)
 	}
 	handleAt(t, b, read.Add(100*time.Millisecond), MagicSkillUse{CasterID: selfID, TargetID: selfID, SkillID: 2013, HitTime: 20 * time.Second})
 	for d := time.Second; d < 20*time.Second+escapeRetry; d += 5 * time.Second {
-		if rule, a := decideSend(t, b, read.Add(d)); a.kind == actUseItem || a.kind == actUserCommand {
+		if rule, a := decideSend(t, b, read.Add(d)); a.kind == ActUseItem || a.kind == ActUserCommand {
 			t.Fatalf("at read+%v: rule %q kind %d, want the recall held", d, rule, a.kind)
 		}
 	}
 	again := read.Add(20*time.Second + escapeRetry + time.Second)
-	if rule, a := decideSend(t, b, again); rule != "leader" || a.kind != actUseItem {
+	if rule, a := decideSend(t, b, again); rule != "leader" || a.kind != ActUseItem {
 		t.Fatalf("no teleport came: rule %q kind %d, want the scroll again", rule, a.kind)
 	}
 	handleAt(t, b, again.Add(time.Second), TeleportToLocation{ObjectID: selfID, Pos: town})
 	if !b.lead.home {
 		t.Fatalf("watch = %+v, want the landing noted", b.lead)
 	}
-	if rule, a := decideSend(t, b, again.Add(2*time.Second)); a.kind == actUseItem || a.kind == actUserCommand {
+	if rule, a := decideSend(t, b, again.Add(2*time.Second)); a.kind == ActUseItem || a.kind == ActUserCommand {
 		t.Fatalf("landed: rule %q kind %d, want no recall", rule, a.kind)
 	}
 }
@@ -154,10 +154,10 @@ func TestPlayerPartyLeaderBody(t *testing.T) {
 	handleAt(t, b, died, Die{ObjectID: slotLeaderID})
 	for d := time.Second; d < 3*time.Minute; d += 10 * time.Second {
 		rule, a := decideSend(t, b, died.Add(d))
-		if a.kind == actUseItem || a.kind == actUserCommand {
+		if a.kind == ActUseItem || a.kind == ActUserCommand {
 			t.Fatalf("leader dead at died+%v: rule %q kind %d, want no recall", d, rule, a.kind)
 		}
-		if a.kind == actSitStand {
+		if a.kind == ActSitStand {
 			handleAt(t, b, died.Add(d+time.Second), ChangeWaitType{ObjectID: selfID, Type: WaitSitting})
 		}
 	}
@@ -168,12 +168,12 @@ func TestPlayerPartyLeaderBody(t *testing.T) {
 	handleAt(t, b, restart, TeleportToLocation{ObjectID: slotLeaderID, Pos: town}, DeleteObject{ObjectID: slotLeaderID})
 	now := restart.Add(3 * time.Second)
 	rule, a := decideSend(t, b, now)
-	if rule != "leader" || a.kind != actSitStand {
+	if rule != "leader" || a.kind != ActSitStand {
 		t.Fatalf("after the restart: rule %q kind %d, want leader standing up", rule, a.kind)
 	}
 	handleAt(t, b, now.Add(time.Second), ChangeWaitType{ObjectID: selfID, Type: WaitStanding})
 	now = now.Add(time.Second + storeStandSettle)
-	if rule, a := decideSend(t, b, now); rule != "leader" || a.kind != actUseItem {
+	if rule, a := decideSend(t, b, now); rule != "leader" || a.kind != ActUseItem {
 		t.Fatalf("stood: rule %q kind %d, want the scroll", rule, a.kind)
 	}
 }
@@ -217,21 +217,21 @@ func TestPlayerPartyGatekeeperTrip(t *testing.T) {
 			for d := time.Second; d <= wait+time.Minute; d += 5 * time.Second {
 				now := jump.Add(d)
 				rule, a := decideSend(t, b, now)
-				if a.kind == actLeaveParty || !b.world.Party.In() {
+				if a.kind == ActLeaveParty || !b.world.Party.In() {
 					t.Fatalf("at jump+%v: rule %q left the party, want it kept", d, rule)
 				}
 				switch a.kind {
-				case actTell:
+				case ActTell:
 					whispers++
 					if !bytes.Equal(a.payload, botwire.EncodeSay2Tell("Leader", b.persona.Recover.FeeWhisper)) {
 						t.Fatalf("at jump+%v: whisper % x, want FeeWhisper to Leader", d, a.payload)
 					}
-				case actUserCommand:
+				case ActUserCommand:
 					if d < wait {
 						t.Fatalf("at jump+%v: /unstuck within LeaderWait", d)
 					}
 					unstuck = true
-				case actUseItem:
+				case ActUseItem:
 					t.Fatalf("at jump+%v: rule %q read a scroll, want none", d, rule)
 				}
 			}
@@ -247,7 +247,7 @@ func TestPlayerPartyGatekeeperTrip(t *testing.T) {
 // walking reach, it takes the gatekeeper there as its leader's trip, its
 // town errands dropped.
 func TestPlayerPartyLeaderTown(t *testing.T) {
-	gks := append(testTravelMap().gatekeepers, gatekeeper{npcID: 30059, at: Point{X: travelDest}})
+	gks := append(testTravelMap().gatekeepers, Gatekeeper{npcID: 30059, at: Point{X: travelDest}})
 	b := playerMember(t, Point{}, Point{X: 2100}, gks, Item{ObjectID: 1, TemplateID: adenaID, Count: 5000})
 	b.shop.v = npcVisit{npcID: 31000, at: Point{X: 2500}}
 	now := at(time.Minute)
@@ -293,7 +293,7 @@ func TestPlayerPartyTownVisit(t *testing.T) {
 				b = newTripBrain(t)
 				b.leaveSpot()
 				b.cfg.Travel.gatekeepers, b.towns = twoTowns, nil
-				b.world.Self.move = stopAt(tt.self)
+				b.world.Self.move = StopAt(tt.self)
 			} else {
 				b = playerMember(t, tt.self, tt.lead, twoTowns)
 			}
@@ -336,7 +336,7 @@ func TestPlayerPartyTownErrand(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			b := playerMember(t, Point{X: 4200}, Point{X: 4300}, twoTowns)
 			b.shop.v = npcVisit{npcID: 31000, at: Point{X: 5500}}
-			if a, ok := b.ruleFollow(now); !ok || a.kind != actHold {
+			if a, ok := b.ruleFollow(now); !ok || a.kind != ActHold {
 				t.Fatalf("on an errand in the leader's town: follow = kind %d %v, want holding no slot", a.kind, ok)
 			}
 			if b.playerTownTick(now) {

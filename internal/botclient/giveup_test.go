@@ -86,7 +86,7 @@ const giveUpObj, giveUpNPC = int32(900_001), int32(900)
 // TestGiveUpTrip checks the gatekeeper trip's give-ups.
 func TestGiveUpTrip(t *testing.T) {
 	brain := func(t *testing.T) *Brain { return newTravelBrain(t, 100_000) }
-	page := func(dest destination) func(b *Brain) {
+	page := func(dest Destination) func(b *Brain) {
 		return func(b *Brain) {
 			b.trip.v, b.trip.dest = spentVisit(b, giveUpNPC, giveUpObj), dest
 			b.tripPage(NpcHtmlMessage{ObjectID: giveUpObj}, at(time.Second))
@@ -101,8 +101,8 @@ func TestGiveUpTrip(t *testing.T) {
 			b.trip.v = spentVisit(b, giveUpNPC, giveUpObj)
 			b.ruleTravel(at(time.Second))
 		}, want: []string{"trip/talk/clicks"}},
-		{name: "page without the list", brain: brain, drive: page(destination{}), want: []string{"trip/page/no_link"}},
-		{name: "dungeon page without the teleport", brain: brain, drive: page(destination{cmd: "gk_dungeon"}), want: []string{"trip/page/no_link"}},
+		{name: "page without the list", brain: brain, drive: page(Destination{}), want: []string{"trip/page/no_link"}},
+		{name: "dungeon page without the teleport", brain: brain, drive: page(Destination{cmd: "gk_dungeon"}), want: []string{"trip/page/no_link"}},
 	})
 }
 
@@ -124,11 +124,11 @@ func TestGiveUpDyes(t *testing.T) {
 	runGiveUps(t, []giveUpCase{
 		{name: "approach", brain: brain, drive: drive(func(b *Brain) { b.dyes.v = spentVisit(b, makerNPC, giveUpObj) }), want: []string{"dyes/talk/clicks"}},
 		{name: "page without the draw link", brain: brain, drive: drive(func(b *Brain) { b.world.Dialog = Dialog{ObjectID: makerObj} }), want: []string{"dyes/page/no_link"}},
-		{name: "no window", brain: brain, drive: drive(func(b *Brain) { b.dyes.asked, b.dyes.waitUntil = actBypass, t0 }), want: []string{"dyes/link/unanswered"}},
-		{name: "draw unanswered", brain: brain, drive: drive(func(b *Brain) { b.dyes.asked, b.dyes.waitUntil = actHennaEquip, t0 }), want: []string{"dyes/request/unanswered"}},
+		{name: "no window", brain: brain, drive: drive(func(b *Brain) { b.dyes.asked, b.dyes.waitUntil = ActBypass, t0 }), want: []string{"dyes/link/unanswered"}},
+		{name: "draw unanswered", brain: brain, drive: drive(func(b *Brain) { b.dyes.asked, b.dyes.waitUntil = ActHennaEquip, t0 }), want: []string{"dyes/request/unanswered"}},
 		{name: "symbol not offered", brain: brain, drive: drive(func(b *Brain) { b.dyes.listed, b.dyes.list = true, drawWindow(8).Symbols }), want: []string{"dyes/list/not_offered"}},
 		{name: "draw refused", brain: brain, drive: func(b *Brain) {
-			b.dyes.asked = actHennaEquip
+			b.dyes.asked = ActHennaEquip
 			b.dyeRefused(msgSymbolsFull, at(time.Second))
 		}, want: []string{"dyes/request/refused"}},
 	})

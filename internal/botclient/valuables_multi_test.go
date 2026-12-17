@@ -45,11 +45,11 @@ func TestValuablesTradeMulti(t *testing.T) {
 		first, second := rows[keys[0]], rows[keys[1]]
 		tradeOpen(t, b, t0, rows[staffKey], rows[swordKey])
 		rule, a := tradeTurn(t, b, at(time.Second))
-		wantTurn(t, "first add", rule, a, "prompt", actTradeAdd, botwire.EncodeAddTradeItem(first.ObjectID, 1))
+		wantTurn(t, "first add", rule, a, "prompt", ActTradeAdd, botwire.EncodeAddTradeItem(first.ObjectID, 1))
 		rule, a = tradeTurn(t, b, at(1500*time.Millisecond))
-		wantTurn(t, "first add unanswered", rule, a, "prompt", actHold, nil)
+		wantTurn(t, "first add unanswered", rule, a, "prompt", ActHold, nil)
 		rule, a = tradeTurn(t, b, at(2*time.Second), TradeOwnAdd{Item: first}, TradeOtherAdd{Item: adenaPaid(int32(paid))})
-		wantTurn(t, "second add", rule, a, "prompt", actTradeAdd, botwire.EncodeAddTradeItem(second.ObjectID, 1))
+		wantTurn(t, "second add", rule, a, "prompt", ActTradeAdd, botwire.EncodeAddTradeItem(second.ObjectID, 1))
 		if err := b.handle([]Event{TradeOwnAdd{Item: second}}, at(3*time.Second)); err != nil {
 			t.Fatal(err)
 		}
@@ -59,16 +59,16 @@ func TestValuablesTradeMulti(t *testing.T) {
 		b, keys, rows, price := multiBrain(t)
 		offerBoth(t, b, keys, rows, price[swordKey]+price[staffKey]-1)
 		rule, a := tradeTurn(t, b, at(4*time.Second))
-		wantTurn(t, "short", rule, a, "prompt", actHold, nil)
+		wantTurn(t, "short", rule, a, "prompt", ActHold, nil)
 		rule, a = tradeTurn(t, b, at(time.Minute))
-		wantTurn(t, "Timeout", rule, a, "prompt", actTradeCancel, nil)
+		wantTurn(t, "Timeout", rule, a, "prompt", ActTradeCancel, nil)
 	})
 
 	t.Run("confirm while short of the sum: cancel at once", func(t *testing.T) {
 		b, keys, rows, price := multiBrain(t)
 		offerBoth(t, b, keys, rows, price[swordKey]+price[staffKey]-1)
 		rule, a := tradeTurn(t, b, at(4*time.Second), TradePressOtherOk{})
-		wantTurn(t, "cancel", rule, a, "prompt", actTradeCancel, nil)
+		wantTurn(t, "cancel", rule, a, "prompt", ActTradeCancel, nil)
 	})
 
 	t.Run("partner confirms before the second add: cancel", func(t *testing.T) {
@@ -77,7 +77,7 @@ func TestValuablesTradeMulti(t *testing.T) {
 		tradeTurn(t, b, at(time.Second))
 		paid := adenaPaid(int32(price[swordKey] + price[staffKey]))
 		rule, a := tradeTurn(t, b, at(2*time.Second), TradeOwnAdd{Item: rows[keys[0]]}, TradeOtherAdd{Item: paid}, TradePressOtherOk{})
-		wantTurn(t, "cancel", rule, a, "prompt", actTradeCancel, nil)
+		wantTurn(t, "cancel", rule, a, "prompt", ActTradeCancel, nil)
 	})
 
 	t.Run("paid the sum: confirm, both counted, both entries gone", func(t *testing.T) {
@@ -85,7 +85,7 @@ func TestValuablesTradeMulti(t *testing.T) {
 		sum := price[swordKey] + price[staffKey]
 		offerBoth(t, b, keys, rows, sum)
 		rule, a := tradeTurn(t, b, at(4*time.Second))
-		wantTurn(t, "confirm", rule, a, "prompt", actTradeConfirm, botwire.EncodeTradeDone(true))
+		wantTurn(t, "confirm", rule, a, "prompt", ActTradeConfirm, botwire.EncodeTradeDone(true))
 		settle := []Event{
 			TradePressOwnOk{},
 			TradePressOtherOk{},
@@ -114,9 +114,9 @@ func TestValuablesTradeMulti(t *testing.T) {
 		b.valuablesSold = b.persona.Valuables.Budget - price[keys[0]]
 		tradeOpen(t, b, t0, rows[staffKey], rows[swordKey])
 		rule, a := tradeTurn(t, b, at(time.Second))
-		wantTurn(t, "add", rule, a, "prompt", actTradeAdd, botwire.EncodeAddTradeItem(rows[keys[0]].ObjectID, 1))
+		wantTurn(t, "add", rule, a, "prompt", ActTradeAdd, botwire.EncodeAddTradeItem(rows[keys[0]].ObjectID, 1))
 		rule, a = tradeTurn(t, b, at(2*time.Second), TradeOwnAdd{Item: rows[keys[0]]}, TradeOtherAdd{Item: adenaPaid(int32(price[keys[0]]))})
-		wantTurn(t, "confirm", rule, a, "prompt", actTradeConfirm, botwire.EncodeTradeDone(true))
+		wantTurn(t, "confirm", rule, a, "prompt", ActTradeConfirm, botwire.EncodeTradeDone(true))
 		if got := b.world.Trade.sale; got != price[keys[0]] {
 			t.Fatalf("sale %d, want %d", got, price[keys[0]])
 		}

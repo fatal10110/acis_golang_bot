@@ -291,7 +291,7 @@ func (ix *ledgerIndex) gradeGoal(grade int32, armor string, shield bool, weapon 
 // pieces only the ledger reads, by owner then item, and the workshops'
 // combined craft stock.
 type ledgerInput struct {
-	marketView
+	MarketView
 	grade             []marketGrade
 	projects, sources []marketWant
 	stock             map[int32]int64

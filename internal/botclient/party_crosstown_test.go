@@ -8,8 +8,8 @@ import (
 
 // crossTownGKs are testTravelMap's gatekeeper at (2000, 0), destination 2
 // (travelDest) for 1000 adena, and a gatekeeper of the town there.
-func crossTownGKs() []gatekeeper {
-	return append(testTravelMap().gatekeepers, gatekeeper{npcID: 30059, at: Point{X: travelDest}})
+func crossTownGKs() []Gatekeeper {
+	return append(testTravelMap().gatekeepers, Gatekeeper{npcID: 30059, at: Point{X: travelDest}})
 }
 
 // botMemberAway is a join member of Leader's bot party at the origin,
@@ -150,7 +150,7 @@ func TestPartyBotLeaderTownRefused(t *testing.T) {
 	if l := b.cfg.link; l.party.Kind != 0 || l.partyLeft != partyLeftLeft || b.trip.v.active() {
 		t.Fatalf("slot %+v left %q trip %v: want the slot cleared as left, no trip", l.party, l.partyLeft, b.trip.v.active())
 	}
-	if rule, a := decideSend(t, b, refused.Add(time.Second)); a.kind != actLeaveParty {
+	if rule, a := decideSend(t, b, refused.Add(time.Second)); a.kind != ActLeaveParty {
 		t.Fatalf("decide = rule %q kind %d, want the withdrawal", rule, a.kind)
 	}
 	handleAt(t, b, refused.Add(2*time.Second), PartySmallWindowDeleteAll{})

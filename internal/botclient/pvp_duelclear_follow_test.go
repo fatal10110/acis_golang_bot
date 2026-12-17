@@ -27,19 +27,19 @@ func TestPvPDuelClearFollow(t *testing.T) {
 	t.Run("the opponent out of reach across the disc: no swing; back clear of it: the swing", func(t *testing.T) {
 		b := duelGroundBrain(t, Point{Y: 300}, noZones)
 		aggroMob(t, b, mob, clearAggro)
-		if _, a := b.decide(fight); a.kind == actAttack {
+		if _, a := b.decide(fight); a.kind == ActAttack {
 			t.Fatal("attacked across the monster's clearance")
 		}
 		// At (0, 70) the segment ends 403 off the monster.
 		place(t, b, pcID, Point{Y: 70})
-		if _, a := b.decide(fight); a.kind != actAttack {
+		if _, a := b.decide(fight); a.kind != ActAttack {
 			t.Fatalf("decision %v clear of the disc, want the attack", a.kind)
 		}
 	})
 	t.Run("a passive monster there: the swing", func(t *testing.T) {
 		b := duelGroundBrain(t, Point{Y: 300}, noZones)
 		aggroMob(t, b, mob, 0)
-		if _, a := b.decide(fight); a.kind != actAttack {
+		if _, a := b.decide(fight); a.kind != ActAttack {
 			t.Fatalf("decision %v, want the attack", a.kind)
 		}
 	})
@@ -60,7 +60,7 @@ func TestPvPDuelClearFollow(t *testing.T) {
 		aggroMob(t, b, mob, clearAggro)
 		b.engaged, b.pvp.guard.intent = pcID, pcID
 		b.handleOne(t, MoveToLocation{ObjectID: pcID, Origin: Point{X: -300, Y: 300}, Dest: Point{Y: 300}}, fight)
-		if rule, a := b.decide(fight); rule != "guard" || a.kind != actMove {
+		if rule, a := b.decide(fight); rule != "guard" || a.kind != ActMove {
 			t.Fatalf("rule %q kind %v, want the guard's move", rule, a.kind)
 		}
 	})
@@ -110,7 +110,7 @@ func TestPvPDuelClearRoute(t *testing.T) {
 
 	// The route to the nearest stand point with no monster around.
 	b0 := brain(t, true)
-	if a, walk := b0.engageWalk(pcID, r, now); !walk || a.kind != actMove || !a.walk {
+	if a, walk := b0.engageWalk(pcID, r, now); !walk || a.kind != ActMove || !a.walk {
 		t.Fatalf("walk %v kind %v, want a walker segment", walk, a.kind)
 	}
 	nearest, route := b0.engage.stand, append([]Point(nil), b0.walk.planned...)
@@ -145,7 +145,7 @@ func TestPvPDuelClearRoute(t *testing.T) {
 		b := brain(t, false)
 		aggroMob(t, b, mob, clearAggro)
 		a, walk := b.engageWalk(pcID, r, now)
-		if !walk || a.kind != actMove || !a.walk || b.engage.stand != nearest {
+		if !walk || a.kind != ActMove || !a.walk || b.engage.stand != nearest {
 			t.Fatalf("walk %v kind %v stand %v, want a walk to %v", walk, a.kind, b.engage.stand, nearest)
 		}
 	})
@@ -159,7 +159,7 @@ func TestPvPDuelClearRoute(t *testing.T) {
 			t.Fatalf("scene: the straight segment must pass moveOK and the route fail it")
 		}
 		a, walk := b.engageWalk(pcID, r, now)
-		if !walk || a.kind != actHold {
+		if !walk || a.kind != ActHold {
 			t.Fatalf("walk %v kind %v, want no segment out", walk, a.kind)
 		}
 		if b.engage.stand != (Point{}) || len(b.engage.skipped) != 1 || b.engage.skipped[0] != nearest || !b.engage.held.IsZero() {
@@ -174,13 +174,13 @@ func TestPvPDuelClearRoute(t *testing.T) {
 		b := skipFirst(t)
 		// The next nearest stand point bends past the same arm: skipped.
 		a, walk := b.engageWalk(pcID, r, now.Add(100*time.Millisecond))
-		if !walk || a.kind != actHold || b.engage.stand != (Point{}) || len(b.engage.skipped) != 2 || !b.engage.held.IsZero() {
+		if !walk || a.kind != ActHold || b.engage.stand != (Point{}) || len(b.engage.skipped) != 2 || !b.engage.held.IsZero() {
 			t.Fatalf("second decision: walk %v kind %v stand %v skipped %v held %v, want a second skip, no hold",
 				walk, a.kind, b.engage.stand, b.engage.skipped, b.engage.held)
 		}
 		// The third is clear of both skipped points and its whole route clear.
 		a, walk = b.engageWalk(pcID, r, now.Add(200*time.Millisecond))
-		if !walk || a.kind != actMove || !a.walk {
+		if !walk || a.kind != ActMove || !a.walk {
 			t.Fatalf("third decision: walk %v kind %v, want a walker segment", walk, a.kind)
 		}
 		st := b.engage.stand
@@ -213,7 +213,7 @@ func TestPvPDuelClearRoute(t *testing.T) {
 				before = append([]Point(nil), b.engage.skipped...)
 			}
 			a, walk := b.engageWalk(pcID, r, s.at)
-			if !walk || a.kind != actHold || b.engage.stand != (Point{}) {
+			if !walk || a.kind != ActHold || b.engage.stand != (Point{}) {
 				t.Fatalf("%s: walk %v kind %v stand %v, want the hold", s.name, walk, a.kind, b.engage.stand)
 			}
 			if !b.engage.held.Equal(s.wantHeld) {
@@ -246,7 +246,7 @@ func TestPvPDuelClearRouteAhead(t *testing.T) {
 	b.handleOne(t, CharInfo{ObjectID: pcID, Name: foeName, Pos: behind, RunSpeed: 100, CollisionRadius: 9}, t0)
 	duelUntil(t, b, DuelFighting, t0)
 	a, walk := b.engageWalk(pcID, r, t0)
-	if !walk || a.kind != actMove || !a.walk {
+	if !walk || a.kind != ActMove || !a.walk {
 		t.Fatalf("first decision: walk %v kind %v, want a walker segment", walk, a.kind)
 	}
 	if ok, err := b.send(a, t0); !ok || err != nil {
@@ -272,7 +272,7 @@ func TestPvPDuelClearRouteAhead(t *testing.T) {
 	}
 
 	a, walk = b.engageWalk(pcID, r, at)
-	if !walk || a.kind != actMove || a.walk {
+	if !walk || a.kind != ActMove || a.walk {
 		t.Fatalf("walk %v kind %v walker %v, want the stop move", walk, a.kind, a.walk)
 	}
 	if n := w.next; !n.ahead || n.to != corner {

@@ -47,7 +47,7 @@ func drPair(t *testing.T) (holder, cust *Brain, r *StoreRegistry) {
 	cust.world.Self.ObjectID = hoCustomer
 	cust.cfg.Market = r
 	keepNoFloor(cust)
-	cust.demand.sent = []demandPiece{{item: drPiece, most: drMost, pays: drPays, units: 1}}
+	cust.demand.sent = []DemandPiece{{item: drPiece, most: drMost, pays: drPays, units: 1}}
 	r.setDemand(hoCustomer, cust.demand.sent)
 	hoDeliver(t, holder, t0, CharInfo{ObjectID: hoCustomer, Name: "customer", Pos: Point{X: 20}})
 	hoDeliver(t, cust, t0, CharInfo{ObjectID: selfID, Name: "holder", Pos: Point{}})
@@ -78,18 +78,18 @@ func TestCustomerSaleFlow(t *testing.T) {
 	if a, ok := cust.ruleHandover(now); !ok || a.kind != 0 || !cust.hand.buys || cust.hand.scroll != drPiece || int64(cust.hand.pays) != drPays {
 		t.Fatalf("customer %+v %+v %v, want the sale claimed and the turn held", cust.hand, a, ok)
 	}
-	if st, _ := (hoPair{r: r}).state(now); st != handoverReady {
+	if st, _ := (hoPair{r: r}).state(now); st != HandoverReady {
 		t.Fatalf("board %v, want ready", st)
 	}
 
 	now = at(3 * time.Second)
 	a, ok := holder.ruleHandover(now)
-	if !ok || a.kind != actTradeRequest || !reflect.DeepEqual(a.payload, botwire.EncodeTradeRequest(hoCustomer)) {
+	if !ok || a.kind != ActTradeRequest || !reflect.DeepEqual(a.payload, botwire.EncodeTradeRequest(hoCustomer)) {
 		t.Fatalf("holder action %+v %v, want a trade request to the customer", a, ok)
 	}
 	holder.tradeSent(a, now)
 	hoDeliver(t, cust, now, SendTradeRequest{SenderID: selfID})
-	if a, ok := cust.ruleTrade(now); !ok || a.kind != actAnswerTrade || !bytes.Equal(a.payload, answerTradeAction(true, selfID).payload) {
+	if a, ok := cust.ruleTrade(now); !ok || a.kind != ActAnswerTrade || !bytes.Equal(a.payload, answerTradeAction(true, selfID).payload) {
 		t.Fatalf("customer answer %+v, want an accept", a)
 	}
 	cust.tradeSent(answerTradeAction(true, selfID), now)
@@ -103,14 +103,14 @@ func TestCustomerSaleFlow(t *testing.T) {
 		t.Fatalf("holder step %+v before the price, want none", a)
 	}
 	a = cust.tradeStep(now)
-	if a.kind != actTradeAdd || !reflect.DeepEqual(a.payload, botwire.EncodeAddTradeItem(100, int32(drPays))) {
+	if a.kind != ActTradeAdd || !reflect.DeepEqual(a.payload, botwire.EncodeAddTradeItem(100, int32(drPays))) {
 		t.Fatalf("customer step %+v, want the price's add", a)
 	}
 	cust.tradeSent(a, now)
 	hoDeliver(t, cust, now, TradeOwnAdd{Item: adenaRow})
 	hoDeliver(t, holder, now, TradeOtherAdd{Item: adenaRow})
 	a = holder.tradeStep(now)
-	if a.kind != actTradeAdd || !reflect.DeepEqual(a.payload, botwire.EncodeAddTradeItem(drPieceObj, 1)) {
+	if a.kind != ActTradeAdd || !reflect.DeepEqual(a.payload, botwire.EncodeAddTradeItem(drPieceObj, 1)) {
 		t.Fatalf("holder step %+v, want the piece's add", a)
 	}
 	holder.tradeSent(a, now)
@@ -119,13 +119,13 @@ func TestCustomerSaleFlow(t *testing.T) {
 	if a := holder.tradeStep(now); a.kind != 0 {
 		t.Fatalf("holder step %+v before the customer's confirm, want none", a)
 	}
-	if a := cust.tradeStep(now); a.kind != actTradeConfirm {
+	if a := cust.tradeStep(now); a.kind != ActTradeConfirm {
 		t.Fatalf("customer step %+v, want its confirm", a)
 	}
 	cust.tradeSent(tradeConfirmAction(), now)
 	hoDeliver(t, cust, now, TradePressOwnOk{})
 	hoDeliver(t, holder, now, TradePressOtherOk{})
-	if a := holder.tradeStep(now); a.kind != actTradeConfirm {
+	if a := holder.tradeStep(now); a.kind != ActTradeConfirm {
 		t.Fatalf("holder step %+v, want its confirm", a)
 	}
 	holder.tradeSent(tradeConfirmAction(), now)
@@ -137,7 +137,7 @@ func TestCustomerSaleFlow(t *testing.T) {
 	hoDeliver(t, holder, now, TradePressOwnOk{}, SendTradeDone{Success: true}, InventoryUpdate{Changes: []ItemChange{
 		{State: ItemRemoved, Item: lootStack(drPieceObj, drPiece, 1)}, {State: ItemModified, Item: adenaStack(1000 + int32(drPays))},
 	}})
-	if st, _ := (hoPair{r: r}).state(now); st != handoverDone || holder.hand.id != 0 || holder.hand.sells || cust.hand.claim != 0 || cust.hand.buys {
+	if st, _ := (hoPair{r: r}).state(now); st != HandoverDone || holder.hand.id != 0 || holder.hand.sells || cust.hand.claim != 0 || cust.hand.buys {
 		t.Fatalf("board %v holder %+v customer %+v, want done and both sides over", st, holder.hand, cust.hand)
 	}
 	if _, held := cust.ruleHandover(now); held {
@@ -163,7 +163,7 @@ func TestCustomerSalePost(t *testing.T) {
 		{name: "no buyer", edit: func(_, _ *Brain, r *StoreRegistry) { r.setDemand(hoCustomer, nil) }},
 		{name: "the finder's own demand", edit: func(h, _ *Brain, r *StoreRegistry) {
 			r.setDemand(hoCustomer, nil)
-			r.setDemand(selfID, []demandPiece{{item: drPiece, most: drMost, pays: drPays, units: 1}})
+			r.setDemand(selfID, []DemandPiece{{item: drPiece, most: drMost, pays: drPays, units: 1}})
 		}},
 		{name: "a workshop finder", edit: func(h, _ *Brain, _ *StoreRegistry) { h.persona.Workshop.TownMax = 1 }},
 		{name: "the piece kept for the finder's use", edit: func(h, _ *Brain, _ *StoreRegistry) { h.persona.Shop.Keep = []int32{drPiece} }},
@@ -206,7 +206,7 @@ func drDemandBrain(t *testing.T, pays int64, spots ...datapack.Spot) *Brain {
 	m.prices[drPiece] = drRef
 	m.drops = indexDrops(map[int32]datapack.NPC{dhTurek: dropsOf(datapack.DropKindDrop, 100, drPiece, 2.48, 1, 1)})
 	r.setWants(dhWorkshop, nil)
-	r.setDemand(drCustomer, []demandPiece{{item: drPiece, most: 400_000, pays: pays, units: 1}})
+	r.setDemand(drCustomer, []DemandPiece{{item: drPiece, most: 400_000, pays: pays, units: 1}})
 	r.rebuildLedger(t0)
 	return b
 }
@@ -228,7 +228,7 @@ func TestDemandCustomerPieceRanks(t *testing.T) {
 		{name: "the piece", pays: 200_000, worth: 200_000},
 		{name: "pays 0 at the floor", pays: 0},
 		{name: "the bot's own demand", pays: 200_000, edit: func(b *Brain) {
-			b.demand.sent = []demandPiece{{item: drPiece, most: 400_000, pays: 200_000, units: 1}}
+			b.demand.sent = []DemandPiece{{item: drPiece, most: 400_000, pays: 200_000, units: 1}}
 		}},
 		{name: "a workshop", pays: 200_000, edit: func(b *Brain) { b.persona.Workshop.TownMax = 1 }},
 		{name: "claims full", pays: 200_000, edit: func(b *Brain) {
@@ -253,7 +253,7 @@ func TestDemandCustomerPieceRanks(t *testing.T) {
 				t.Fatalf("claim order %v, want %v", order, want)
 			}
 			v := boardView(t, b.cfg.Market, at(time.Second))
-			if !slices.ContainsFunc(v.demand, func(d marketDemand) bool { return d.item == drPiece && d.pays == tt.pays }) {
+			if !slices.ContainsFunc(v.demand, func(d MarketDemand) bool { return d.item == drPiece && d.pays == tt.pays }) {
 				t.Fatalf("board demand %+v, want the piece kept at pays %d", v.demand, tt.pays)
 			}
 		})
@@ -265,7 +265,7 @@ func TestDemandCustomerPieceRanks(t *testing.T) {
 // kept, and the ledger hunting the piece at the pays, not the most.
 func TestDemandPiecesPays(t *testing.T) {
 	for _, adena := range []int32{1000000, 300000, 0} {
-		c := newBoardTripBrain(t, sellerObj, marketSellRow{item: salamanderMail, count: 1, price: mailPrice})
+		c := newBoardTripBrain(t, sellerObj, MarketSellRow{item: salamanderMail, count: 1, price: mailPrice})
 		for id, it := range c.world.Inventory.Items {
 			if it.TemplateID == adenaID {
 				it.Count = adena
@@ -348,7 +348,7 @@ func TestDemandPartyRouting(t *testing.T) {
 		t.Fatalf("mate receiver %d, want %d", mate.ploot.recv, pcID)
 	}
 	handleAll(t, recv, selfKill(plateOnGround))
-	if a, ok := recv.ruleLoot(at(time.Second)); !ok || a.kind != actPickup || a.object != plateOnGround.ObjectID {
+	if a, ok := recv.ruleLoot(at(time.Second)); !ok || a.kind != ActPickup || a.object != plateOnGround.ObjectID {
 		t.Fatalf("receiver ruleLoot = %+v %v, want the plate's pickup", a, ok)
 	}
 
@@ -375,12 +375,12 @@ func TestDemandPartyRouting(t *testing.T) {
 	}
 	mate.tradeSent(a, at(3*time.Second))
 	handleAt(t, mate, at(4*time.Second), TradeOwnAdd{Item: row})
-	if a, _ := mate.ruleTrade(at(4 * time.Second)); a.kind != actTradeConfirm {
+	if a, _ := mate.ruleTrade(at(4 * time.Second)); a.kind != ActTradeConfirm {
 		t.Fatalf("mate after its add: %+v, want a confirm", a)
 	}
 	handleAt(t, recv, at(3*time.Second), TradeStart{PartnerID: selfID})
 	handleAt(t, recv, at(4*time.Second), TradeOtherAdd{Item: row}, TradePressOtherOk{})
-	if a, _ := recv.ruleTrade(at(4 * time.Second)); a.kind != actTradeConfirm {
+	if a, _ := recv.ruleTrade(at(4 * time.Second)); a.kind != ActTradeConfirm {
 		t.Fatalf("receiver after the mate's confirm: %+v, want a confirm", a)
 	}
 	handleAt(t, mate, at(5*time.Second), TradePressOwnOk{}, TradePressOtherOk{}, SendTradeDone{Success: true})
@@ -399,7 +399,7 @@ func TestDemandPartyLeader(t *testing.T) {
 	r := NewStoreRegistry(nil, b.cfg.Travel, 5, 150)
 	b.cfg.Market, b.cfg.Ground = r, NewGroundClaims()
 	b.world.Party.Loot = partyLootFindersKeepers
-	r.setDemand(drCustomer, []demandPiece{{item: drPiece, most: drMost, pays: drPays, units: 1}})
+	r.setDemand(drCustomer, []DemandPiece{{item: drPiece, most: drMost, pays: drPays, units: 1}})
 	name := leadNames[abelID]
 	b.setPartySlot(Command{Kind: CommandLead, Arg: "Abel Beth Cole", Hunt: &PartyHunt{NPC: 20001, Level: 24, Spot: "low", Items: []int32{drPiece}, Receiver: name}})
 	now := at(time.Second)

@@ -152,8 +152,8 @@ func BenchmarkStepSend(bm *testing.B) {
 		name   string
 		action Action
 	}{
-		{"keepalive", Action{kind: actKeepalive, payload: botwire.EncodeValidatePosition(Point{}, 0)}},
-		{"attack", Action{kind: actAttack, object: benchFirstMob, payload: botwire.EncodeAction(benchFirstMob, Point{})}},
+		{"keepalive", Action{kind: ActKeepalive, payload: botwire.EncodeValidatePosition(Point{}, 0)}},
+		{"attack", Action{kind: ActAttack, object: benchFirstMob, payload: botwire.EncodeAction(benchFirstMob, Point{})}},
 	} {
 		bm.Run(bc.name, func(bm *testing.B) {
 			d := benchDriver(bm, benchCrowd)
@@ -162,7 +162,7 @@ func BenchmarkStepSend(bm *testing.B) {
 			for bm.Loop() {
 				// One frame's refill of the bucket, so the pacer never
 				// holds the frame back.
-				now = now.Add(time.Second / frameRate)
+				now = now.Add(time.Second / FrameRate)
 				d.at(now)
 				ok, err := d.brain.send(bc.action, now)
 				if err != nil || !ok {

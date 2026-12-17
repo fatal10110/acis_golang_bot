@@ -77,7 +77,7 @@ func (b *Brain) partyStrike(attacker, target int32, now time.Time) bool {
 		if p.struck == nil {
 			p.struck = make(map[int32]time.Time)
 		}
-		maps.DeleteFunc(p.struck, func(_ int32, at time.Time) bool { return now.Sub(at) > attackerWindow })
+		maps.DeleteFunc(p.struck, func(_ int32, at time.Time) bool { return now.Sub(at) > AttackerWindow })
 		p.struck[target] = now
 		return false
 	}
@@ -88,7 +88,7 @@ func (b *Brain) partyStrike(attacker, target int32, now time.Time) bool {
 	if p.hits == nil {
 		p.hits = make(map[int32]partyHit)
 	}
-	maps.DeleteFunc(p.hits, func(_ int32, h partyHit) bool { return now.Sub(h.at) > attackerWindow })
+	maps.DeleteFunc(p.hits, func(_ int32, h partyHit) bool { return now.Sub(h.at) > AttackerWindow })
 	p.hits[attacker] = partyHit{victim: target, at: now}
 	return target != b.world.Self.ObjectID
 }
@@ -97,7 +97,7 @@ func (b *Brain) partyStrike(attacker, target int32, now time.Time) bool {
 // of now.
 func (b *Brain) struck(id int32, now time.Time) bool {
 	at, ok := b.pvp.struck[id]
-	return ok && now.Sub(at) <= attackerWindow
+	return ok && now.Sub(at) <= AttackerWindow
 }
 
 // healSeen marks caster, a player outside the party, as the enemy healer
@@ -142,7 +142,7 @@ func (b *Brain) launchSeen(e MagicSkillLaunched, now time.Time) time.Time {
 func (b *Brain) hitters(now time.Time) map[int32]partyHit {
 	out := make(map[int32]partyHit)
 	for id, h := range b.pvp.hits {
-		if now.Sub(h.at) > attackerWindow {
+		if now.Sub(h.at) > AttackerWindow {
 			continue
 		}
 		if o := b.world.object(id); o != nil && o.Summon {
@@ -390,7 +390,7 @@ func (b *Brain) rulePartyBuff(now time.Time) (Action, bool) {
 			continue
 		}
 		on := []int32{self}
-		if step.Skill == skillMentalShield && b.selfHealer() {
+		if step.Skill == SkillMentalShield && b.selfHealer() {
 			on = b.patients(now)
 		}
 		// A buff of target ONE lands on the selected creature: the bot

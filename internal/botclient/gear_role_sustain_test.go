@@ -21,8 +21,8 @@ func TestGearRoleSkipsSustainSteps(t *testing.T) {
 	}
 	nuke := datapack.Skill{Type: "MDAM", OperateType: "ACTIVE", Power: 52, HitTime: 4 * time.Second, ReuseDelay: 6 * time.Second, MPInitialConsume: 7, MPConsume: 28}
 	skills := map[int32]datapack.Skill{
-		skillVampiricTouch: drain(40, 12*time.Second),
-		skillVampiricClaw:  drain(45, 10*time.Second),
+		SkillVampiricTouch: drain(40, 12*time.Second),
+		SkillVampiricClaw:  drain(45, 10*time.Second),
 		skillProminence:    nuke,
 		skillHurricane:     nuke,
 	}
@@ -33,9 +33,9 @@ func TestGearRoleSkipsSustainSteps(t *testing.T) {
 		known []int32
 		want  charmodel.Attack
 	}{
-		{"SN: Prominence, not Vampiric Touch", classSorcerer, []int32{skillVampiricTouch, skillProminence}, nukeAttack},
-		{"SH: Hurricane, not Vampiric Claw or Touch", classSpellhowler, []int32{skillVampiricClaw, skillVampiricTouch, skillHurricane}, nukeAttack},
-		{"SN knowing only Vampiric Touch: melee", classSorcerer, []int32{skillVampiricTouch}, charmodel.Attack{}},
+		{"SN: Prominence, not Vampiric Touch", classSorcerer, []int32{SkillVampiricTouch, skillProminence}, nukeAttack},
+		{"SH: Hurricane, not Vampiric Claw or Touch", classSpellhowler, []int32{SkillVampiricClaw, SkillVampiricTouch, skillHurricane}, nukeAttack},
+		{"SN knowing only Vampiric Touch: melee", classSorcerer, []int32{SkillVampiricTouch}, charmodel.Attack{}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

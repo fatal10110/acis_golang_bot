@@ -93,7 +93,7 @@ func orderCrafted(recipe int32, made Item, gone ...Item) []Event {
 	for _, g := range gone {
 		ch = append(ch, ItemChange{State: ItemRemoved, Item: g})
 	}
-	return []Event{SystemMessage{ID: msgS1CreatedS2ForS3Adena}, InventoryUpdate{Changes: ch}, workshopInfo(recipe, 300)}
+	return []Event{SystemMessage{ID: MsgS1CreatedS2ForS3Adena}, InventoryUpdate{Changes: ch}, workshopInfo(recipe, 300)}
 }
 
 // orderOf is the order of recipe at crafterObj.
@@ -104,8 +104,8 @@ func orderOf(recipe int32) []byte { return botwire.EncodeRequestRecipeShopMakeIt
 func workshopSteps(mp int32, want trainerStep) []trainerStep {
 	want.name, want.at, want.events = "window read", 3*time.Second, []Event{workshopWindow(mp)}
 	return []trainerStep{
-		{name: "workshop in sight: select", at: time.Second, events: []Event{workshopChar()}, wantRule: "market", wantKind: actSelect},
-		{name: "second click opens the window", at: 2 * time.Second, events: []Event{MyTargetSelected{ObjectID: crafterObj}}, wantRule: "market", wantKind: actTalk},
+		{name: "workshop in sight: select", at: time.Second, events: []Event{workshopChar()}, wantRule: "market", wantKind: ActSelect},
+		{name: "second click opens the window", at: 2 * time.Second, events: []Event{MyTargetSelected{ObjectID: crafterObj}}, wantRule: "market", wantKind: ActTalk},
 		want,
 	}
 }
@@ -117,7 +117,7 @@ func workshopSteps(mp int32, want trainerStep) []trainerStep {
 // its answer or never, a failed roll, a reply that never comes and
 // MaxOrders.
 func TestWorkshopOrders(t *testing.T) {
-	firstOrder := trainerStep{wantRule: "market", wantKind: actOrder, wantPayload: orderOf(chainLow)}
+	firstOrder := trainerStep{wantRule: "market", wantKind: ActOrder, wantPayload: orderOf(chainLow)}
 	tests := []struct {
 		name      string
 		maxOrders int
@@ -135,10 +135,10 @@ func TestWorkshopOrders(t *testing.T) {
 			steps: []trainerStep{
 				{name: "answer in: craftGap plus jitter not over", at: 3200 * time.Millisecond, events: orderCrafted(chainLow, madeA, carriedX), wantRule: "market"},
 				{name: "still inside the gate", at: 3600 * time.Millisecond, wantRule: "market"},
-				{name: "second step", at: 4 * time.Second, wantRule: "market", wantKind: actOrder, wantPayload: orderOf(chainMid)},
+				{name: "second step", at: 4 * time.Second, wantRule: "market", wantKind: ActOrder, wantPayload: orderOf(chainMid)},
 				{name: "no order before the answer", at: 4900 * time.Millisecond, wantRule: "market"},
 				{name: "answer in: settle", at: 5 * time.Second, events: orderCrafted(chainMid, madeB, madeA, carriedY), wantRule: "market"},
-				{name: "top step", at: 6 * time.Second, wantRule: "market", wantKind: actOrder, wantPayload: orderOf(chainTop)},
+				{name: "top step", at: 6 * time.Second, wantRule: "market", wantKind: ActOrder, wantPayload: orderOf(chainTop)},
 			},
 			final: orderCrafted(chainTop, madeMail, madeB, carriedZ), finalAt: 7 * time.Second,
 			check: func(t *testing.T, b *Brain) {
@@ -153,12 +153,12 @@ func TestWorkshopOrders(t *testing.T) {
 		},
 		{
 			name: "MP wait then resume", mp: 5,
-			first: trainerStep{wantRule: "market", wantKind: actMakeInfo, wantPayload: botwire.EncodeRequestRecipeShopMakeInfo(crafterObj, chainLow)},
+			first: trainerStep{wantRule: "market", wantKind: ActMakeInfo, wantPayload: botwire.EncodeRequestRecipeShopMakeInfo(crafterObj, chainLow)},
 			steps: []trainerStep{
 				{name: "MP still short: wait", at: 4 * time.Second, events: []Event{workshopInfo(chainLow, 5)}, wantRule: "market"},
 				{name: "one 0xb5 per 10 s", at: 12 * time.Second, wantRule: "market"},
-				{name: "next 0xb5", at: 13 * time.Second, wantRule: "market", wantKind: actMakeInfo},
-				{name: "MP back: order", at: 14 * time.Second, events: []Event{workshopInfo(chainLow, 300)}, wantRule: "market", wantKind: actOrder, wantPayload: orderOf(chainLow)},
+				{name: "next 0xb5", at: 13 * time.Second, wantRule: "market", wantKind: ActMakeInfo},
+				{name: "MP back: order", at: 14 * time.Second, events: []Event{workshopInfo(chainLow, 300)}, wantRule: "market", wantKind: ActOrder, wantPayload: orderOf(chainLow)},
 			},
 			check: func(t *testing.T, b *Brain) {
 				if !b.market.active() || b.market.orders != 1 || !b.market.mpUntil.IsZero() {
@@ -168,7 +168,7 @@ func TestWorkshopOrders(t *testing.T) {
 		},
 		{
 			name: "MP wait times out: leave and cool down", mp: 5,
-			first:   trainerStep{wantRule: "market", wantKind: actMakeInfo},
+			first:   trainerStep{wantRule: "market", wantKind: ActMakeInfo},
 			finalAt: 3*time.Second + 3*time.Minute,
 			check: func(t *testing.T, b *Brain) {
 				want := at(3*time.Second + 3*time.Minute + b.persona.Market.Cooldown)
@@ -183,7 +183,7 @@ func TestWorkshopOrders(t *testing.T) {
 			name: "MissingS2S1 plans again, a second one ends the visit", mp: 300, first: firstOrder,
 			steps: []trainerStep{
 				{name: "refused, plan again", at: 3200 * time.Millisecond, events: []Event{SystemMessage{ID: msgMissingS2S1ToCreate}, workshopInfo(chainLow, 300)}, wantRule: "market"},
-				{name: "same step ordered again", at: 4 * time.Second, wantRule: "market", wantKind: actOrder, wantPayload: orderOf(chainLow)},
+				{name: "same step ordered again", at: 4 * time.Second, wantRule: "market", wantKind: ActOrder, wantPayload: orderOf(chainLow)},
 			},
 			final:   []Event{SystemMessage{ID: msgMissingS2S1ToCreate}, workshopInfo(chainLow, 300)},
 			finalAt: 4200 * time.Millisecond,
@@ -225,7 +225,7 @@ func TestWorkshopOrders(t *testing.T) {
 			name: "NotEnoughMP waits for MP", mp: 300, first: firstOrder,
 			steps: []trainerStep{
 				{name: "refused for MP", at: 3200 * time.Millisecond, events: []Event{SystemMessage{ID: msgNotEnoughMP}, workshopInfo(chainLow, 5)}, wantRule: "market"},
-				{name: "MP short: 0xb5", at: 4 * time.Second, wantRule: "market", wantKind: actMakeInfo, wantPayload: botwire.EncodeRequestRecipeShopMakeInfo(crafterObj, chainLow)},
+				{name: "MP short: 0xb5", at: 4 * time.Second, wantRule: "market", wantKind: ActMakeInfo, wantPayload: botwire.EncodeRequestRecipeShopMakeInfo(crafterObj, chainLow)},
 			},
 			check: func(t *testing.T, b *Brain) {
 				if !b.market.active() || !b.market.mpUntil.Equal(at(4*time.Second+b.persona.Market.MPWait)) {
@@ -236,9 +236,9 @@ func TestWorkshopOrders(t *testing.T) {
 		{
 			name: "inventory update after the 0xda: the next step waits for it", mp: 300, first: firstOrder,
 			steps: []trainerStep{
-				{name: "made, inventory not in", at: 3200 * time.Millisecond, events: []Event{SystemMessage{ID: msgS1CreatedS2ForS3Adena}, workshopInfo(chainLow, 300)}, wantRule: "market"},
+				{name: "made, inventory not in", at: 3200 * time.Millisecond, events: []Event{SystemMessage{ID: MsgS1CreatedS2ForS3Adena}, workshopInfo(chainLow, 300)}, wantRule: "market"},
 				{name: "gate over, still waiting", at: 4 * time.Second, wantRule: "market"},
-				{name: "inventory in: second step", at: 4100 * time.Millisecond, events: []Event{InventoryUpdate{Changes: []ItemChange{{State: ItemAdded, Item: madeA}, {State: ItemRemoved, Item: carriedX}}}}, wantRule: "market", wantKind: actOrder, wantPayload: orderOf(chainMid)},
+				{name: "inventory in: second step", at: 4100 * time.Millisecond, events: []Event{InventoryUpdate{Changes: []ItemChange{{State: ItemAdded, Item: madeA}, {State: ItemRemoved, Item: carriedX}}}}, wantRule: "market", wantKind: ActOrder, wantPayload: orderOf(chainMid)},
 			},
 			check: func(t *testing.T, b *Brain) {
 				if !b.market.active() || b.market.orders != 2 {
@@ -249,7 +249,7 @@ func TestWorkshopOrders(t *testing.T) {
 		{
 			name: "no inventory update after a roll ends the visit", mp: 300, first: firstOrder,
 			steps: []trainerStep{
-				{name: "made, inventory not in", at: 3200 * time.Millisecond, events: []Event{SystemMessage{ID: msgS1CreatedS2ForS3Adena}, workshopInfo(chainLow, 300)}, wantRule: "market"},
+				{name: "made, inventory not in", at: 3200 * time.Millisecond, events: []Event{SystemMessage{ID: MsgS1CreatedS2ForS3Adena}, workshopInfo(chainLow, 300)}, wantRule: "market"},
 				{name: "still waiting", at: 8100 * time.Millisecond, wantRule: "market"},
 			},
 			finalAt: 8200 * time.Millisecond,
@@ -257,7 +257,7 @@ func TestWorkshopOrders(t *testing.T) {
 		},
 		{
 			name: "failed roll counted and planned again", mp: 300, first: firstOrder,
-			final:   []Event{SystemMessage{ID: msgS1FailedToCreateS2ForS3Adena}, InventoryUpdate{Changes: []ItemChange{{State: ItemRemoved, Item: carriedX}}}, workshopInfo(chainLow, 290)},
+			final:   []Event{SystemMessage{ID: MsgS1FailedToCreateS2ForS3Adena}, InventoryUpdate{Changes: []ItemChange{{State: ItemRemoved, Item: carriedX}}}, workshopInfo(chainLow, 290)},
 			finalAt: 3200 * time.Millisecond,
 			check: func(t *testing.T, b *Brain) {
 				want := []datapack.Ingredient{{ItemID: chainX, Count: 2}}
@@ -282,7 +282,7 @@ func TestWorkshopOrders(t *testing.T) {
 			name: "MaxOrders stops a visit", maxOrders: 2, mp: 300, first: firstOrder,
 			steps: []trainerStep{
 				{name: "first answer", at: 3200 * time.Millisecond, events: orderCrafted(chainLow, madeA, carriedX), wantRule: "market"},
-				{name: "second step", at: 4 * time.Second, wantRule: "market", wantKind: actOrder, wantPayload: orderOf(chainMid)},
+				{name: "second step", at: 4 * time.Second, wantRule: "market", wantKind: ActOrder, wantPayload: orderOf(chainMid)},
 			},
 			final: orderCrafted(chainMid, madeB, madeA, carriedY), finalAt: 5 * time.Second,
 			check: func(t *testing.T, b *Brain) {
@@ -310,7 +310,7 @@ func TestWorkshopOrders(t *testing.T) {
 				if err := b.handle(tc.final, now); err != nil {
 					t.Fatal(err)
 				}
-				if rule, a := b.decide(now); rule == "market" && (a.kind == actOrder || a.kind == actMakeInfo) {
+				if rule, a := b.decide(now); rule == "market" && (a.kind == ActOrder || a.kind == ActMakeInfo) {
 					t.Fatalf("decide = %q %d, want no order", rule, a.kind)
 				}
 			}
@@ -344,17 +344,17 @@ func TestWorkshopCapable(t *testing.T) {
 		}
 		return fees
 	}
-	board := func(createItem int32) marketView {
-		l := marketListing{kind: storeManufacture, owner: crafterObj, createItem: createItem, maxMP: 500}
+	board := func(createItem int32) MarketView {
+		l := MarketListing{kind: storeManufacture, owner: crafterObj, createItem: createItem, maxMP: 500}
 		for _, r := range []int32{chainLow, chainMid, chainTop} {
-			l.craft = append(l.craft, marketCraftRow{recipe: r, product: chainRecipes()[r].Product.ItemID, fee: allChainFee[r]})
+			l.craft = append(l.craft, MarketCraftRow{recipe: r, product: chainRecipes()[r].Product.ItemID, fee: allChainFee[r]})
 		}
-		return marketView{version: 1, listings: []marketListing{l}}
+		return MarketView{version: 1, listings: []MarketListing{l}}
 	}
 	tests := []struct {
 		name  string
 		fees  map[int32]int32
-		board marketView
+		board MarketView
 		want  bool
 	}{
 		{name: "player workshop listing every step", fees: allChainFee, want: true},
@@ -372,7 +372,7 @@ func TestWorkshopCapable(t *testing.T) {
 			if got := b.chain.recipe == chainTop; got != tc.want {
 				t.Fatalf("chain recipe = %d, want capable %v", b.chain.recipe, tc.want)
 			}
-			if got := rule == "market" && a.kind == actSelect; got != tc.want {
+			if got := rule == "market" && a.kind == ActSelect; got != tc.want {
 				t.Fatalf("decide = %q %d, want a visit %v", rule, a.kind, tc.want)
 			}
 		})
@@ -429,7 +429,7 @@ func TestChainMaterials(t *testing.T) {
 // the visit orders its first step. The peek restarts the peek gap.
 func TestWorkshopPeek(t *testing.T) {
 	b := newChainBrain(t, nil, carriedX, carriedY, carriedZ)
-	runTrainerSteps(t, b, workshopSteps(300, trainerStep{wantRule: "market", wantKind: actOrder, wantPayload: orderOf(chainLow)}))
+	runTrainerSteps(t, b, workshopSteps(300, trainerStep{wantRule: "market", wantKind: ActOrder, wantPayload: orderOf(chainLow)}))
 	if b.chain.recipe != chainTop {
 		t.Fatalf("chain recipe = %d, want %d", b.chain.recipe, chainTop)
 	}

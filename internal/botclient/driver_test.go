@@ -158,7 +158,7 @@ func (d *Driver) Queued(evs ...Event) error {
 // Lost is the reader losing the connection to cause. It returns the error Run
 // would return.
 func (d *Driver) Lost(now time.Time, cause error) error {
-	return d.Events(now, connLost{err: cause})
+	return d.Events(now, ConnLost{err: cause})
 }
 
 // Skipped is the reader reading raw, a frame that fails to decode: the reader

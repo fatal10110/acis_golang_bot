@@ -73,13 +73,13 @@ func managerBypass(cmd string) []byte { return masterBypass(managerObj, cmd) }
 func registerSteps(d time.Duration) []trainerStep {
 	s := func(i int) time.Duration { return d + time.Duration(i)*time.Second }
 	return []trainerStep{
-		{name: "talk", at: s(0), setup: managerInSight, wantRule: "olympiad entry", wantKind: actTalk},
+		{name: "talk", at: s(0), setup: managerInSight, wantRule: "olympiad entry", wantKind: ActTalk},
 		{name: "wait for the page", at: s(1), wantRule: "olympiad entry"},
-		{name: "participate", at: s(2), events: []Event{nobleMain}, wantRule: "olympiad entry", wantKind: actBypass, wantPayload: managerBypass("Chat 10")},
+		{name: "participate", at: s(2), events: []Event{nobleMain}, wantRule: "olympiad entry", wantKind: ActBypass, wantPayload: managerBypass("Chat 10")},
 		{name: "wait for noble_10", at: s(3), wantRule: "olympiad entry"},
-		{name: "class-based games", at: s(4), events: []Event{noble10}, wantRule: "olympiad entry", wantKind: actBypass, wantPayload: managerBypass("Chat 12")},
+		{name: "class-based games", at: s(4), events: []Event{noble10}, wantRule: "olympiad entry", wantKind: ActBypass, wantPayload: managerBypass("Chat 12")},
 		{name: "wait for noble_12", at: s(5), wantRule: "olympiad entry"},
-		{name: "register", at: s(6), events: []Event{noble12}, wantRule: "olympiad entry", wantKind: actBypass, wantPayload: managerBypass(olympiadRegister)},
+		{name: "register", at: s(6), events: []Event{noble12}, wantRule: "olympiad entry", wantKind: ActBypass, wantPayload: managerBypass(olympiadRegister)},
 		{name: "wait for the answer", at: s(7), wantRule: "olympiad entry"},
 	}
 }
@@ -92,15 +92,15 @@ func TestOlympiadRegister(t *testing.T) {
 		b.persona.PvP.Olympiad = true
 		b.train.doneLevel = 20
 		runTrainerSteps(t, b, []trainerStep{
-			{name: "talk", at: time.Second, setup: masterInSight, wantRule: "classchange", wantKind: actTalk},
-			{name: "noblesse first", at: 2 * time.Second, events: []Event{masterPage(masterObj)}, wantRule: "classchange", wantKind: actBypass, wantPayload: masterBypass(masterObj, becomeNobleCommand)},
+			{name: "talk", at: time.Second, setup: masterInSight, wantRule: "classchange", wantKind: ActTalk},
+			{name: "noblesse first", at: 2 * time.Second, events: []Event{masterPage(masterObj)}, wantRule: "classchange", wantKind: ActBypass, wantPayload: masterBypass(masterObj, becomeNobleCommand)},
 			{name: "wait for the noble page", at: 3 * time.Second, wantRule: "classchange"},
 			{
 				name: "the noble page has no link: talk again", at: 4 * time.Second,
 				events:   []Event{UserInfo{ObjectID: selfID, Name: "bot", ClassID: classHumanMystic, BaseClass: classHumanMystic, Level: 20, Noble: true}, NpcHtmlMessage{ObjectID: masterObj, HTML: "<html><body>Congratulations on becoming a Noble !</body></html>"}},
-				wantRule: "classchange", wantKind: actTalk,
+				wantRule: "classchange", wantKind: ActTalk,
 			},
-			{name: "the transfer's menu", at: 5 * time.Second, events: []Event{masterPage(masterObj)}, wantRule: "classchange", wantKind: actBypass, wantPayload: masterBypass(masterObj, "1stClass")},
+			{name: "the transfer's menu", at: 5 * time.Second, events: []Event{masterPage(masterObj)}, wantRule: "classchange", wantKind: ActBypass, wantPayload: masterBypass(masterObj, "1stClass")},
 		})
 		if !b.world.Self.Noble || !b.class.nobleAsked {
 			t.Fatalf("noble %v asked %v, want both", b.world.Self.Noble, b.class.nobleAsked)
@@ -111,8 +111,8 @@ func TestOlympiadRegister(t *testing.T) {
 		b := newClassBrain(t, classCleric, 30)
 		b.persona.PvP.Olympiad = true
 		runTrainerSteps(t, b, []trainerStep{
-			{name: "talk", at: time.Second, setup: masterInSight, wantRule: "classchange", wantKind: actTalk},
-			{name: "noblesse", at: 2 * time.Second, events: []Event{masterPage(masterObj)}, wantRule: "classchange", wantKind: actBypass, wantPayload: masterBypass(masterObj, becomeNobleCommand)},
+			{name: "talk", at: time.Second, setup: masterInSight, wantRule: "classchange", wantKind: ActTalk},
+			{name: "noblesse", at: 2 * time.Second, events: []Event{masterPage(masterObj)}, wantRule: "classchange", wantKind: ActBypass, wantPayload: masterBypass(masterObj, becomeNobleCommand)},
 		})
 		b.handleOne(t, NpcHtmlMessage{ObjectID: masterObj, HTML: "<html><body>Congratulations</body></html>"}, at(3*time.Second))
 		if b.class.v.active() {
@@ -152,8 +152,8 @@ func TestOlympiadRegister(t *testing.T) {
 		runTrainerSteps(t, b, []trainerStep{
 			{name: "registered: it waits", at: 10 * time.Second, events: []Event{SystemMessage{ID: msgRegisteredClassed}}, wantRule: "olympiad wait"},
 			{name: "still waiting", at: 29 * time.Minute, wantRule: "olympiad wait"},
-			{name: "30 minutes: back to the manager", at: 31 * time.Minute, setup: managerInSight, wantRule: "olympiad entry", wantKind: actTalk},
-			{name: "unregister", at: 31*time.Minute + time.Second, events: []Event{nobleMain}, wantRule: "olympiad entry", wantKind: actBypass, wantPayload: managerBypass(olympiadUnregister)},
+			{name: "30 minutes: back to the manager", at: 31 * time.Minute, setup: managerInSight, wantRule: "olympiad entry", wantKind: ActTalk},
+			{name: "unregister", at: 31*time.Minute + time.Second, events: []Event{nobleMain}, wantRule: "olympiad entry", wantKind: ActBypass, wantPayload: managerBypass(olympiadUnregister)},
 		})
 		b.handleOne(t, SystemMessage{ID: msgUnregistered}, at(31*time.Minute+2*time.Second))
 		if rule, _ := b.decide(at(31*time.Minute + 3*time.Second)); rule == "olympiad wait" || rule == "olympiad entry" {
@@ -228,7 +228,7 @@ func TestOlympiadRegister(t *testing.T) {
 			// The next day it may register again.
 			b.persona.Olympiad.Start = 0
 			b.persona.Olympiad.Period = 24 * time.Hour
-			if rule, a := b.decide(at(13 * time.Hour)); rule != "olympiad entry" || a.kind != actTalk {
+			if rule, a := b.decide(at(13 * time.Hour)); rule != "olympiad entry" || a.kind != ActTalk {
 				t.Fatalf("decide = %q %d the next day, want a manager visit", rule, a.kind)
 			}
 		})
@@ -280,7 +280,7 @@ func olyStadium(t *testing.T, b *Brain, now time.Time) {
 		SystemMessage{ID: msgStadiumInS1Seconds, Number: 30},
 		TeleportToLocation{ObjectID: selfID, Pos: Point{X: 400}},
 		ExOlympiadMode{Mode: botwire.OlympiadModeSide1},
-		SystemMessage{ID: msgEnteredCombatZone},
+		SystemMessage{ID: MsgEnteredCombatZone},
 		olyFoe(Point{X: 400, Y: 300}),
 		ExAutoSoulShot{TemplateID: olyShot},
 	} {
@@ -321,7 +321,7 @@ func TestOlympiadMatch(t *testing.T) {
 		if !b.shotOff[olyShot] {
 			t.Fatal("the strip's shot not marked to turn on again")
 		}
-		if rule, a := b.decide(at(time.Second)); rule != "olympiad wait" && rule != "shots" && rule != "rebuff" && rule != "rest" || a.kind == actMove {
+		if rule, a := b.decide(at(time.Second)); rule != "olympiad wait" && rule != "shots" && rule != "rebuff" && rule != "rest" || a.kind == ActMove {
 			t.Fatalf("decide = %q %d in the wait, want the wait held (rest, buffs and shots allowed)", rule, a.kind)
 		}
 		olyStart(t, b, at(time.Minute))
@@ -344,7 +344,7 @@ func TestOlympiadMatch(t *testing.T) {
 			t.Fatal("not fighting the opponent by rule olympiad")
 		}
 		b.world.Self.HP, b.world.Self.CP = 5, 0
-		if rule, a := b.decide(at(time.Minute + 2*time.Second)); a.kind == actMove || rule != "olympiad" && rule != "critical" {
+		if rule, a := b.decide(at(time.Minute + 2*time.Second)); a.kind == ActMove || rule != "olympiad" && rule != "critical" {
 			t.Fatalf("decide = %q %d at 5 HP, want the fight on, no flee", rule, a.kind)
 		}
 		if b.breaksOff(pcID, nil, stepState{}, now) {
@@ -357,7 +357,7 @@ func TestOlympiadMatch(t *testing.T) {
 			t.Fatal("MayFight the opponent after the result, want none")
 		}
 		b.handleOne(t, TeleportToLocation{ObjectID: selfID}, at(6*time.Minute))
-		b.handleOne(t, SystemMessage{ID: msgLeftCombatZone}, at(6*time.Minute))
+		b.handleOne(t, SystemMessage{ID: MsgLeftCombatZone}, at(6*time.Minute))
 		b.handleOne(t, ExOlympiadMatchEnd{}, at(6*time.Minute))
 		if b.inOlympiad(at(6 * time.Minute)) {
 			t.Fatal("still in a match after ExOlympiadMatchEnd")
@@ -403,7 +403,7 @@ func TestOlympiadMatch(t *testing.T) {
 	t.Run("283 outside a match is a siege's", func(t *testing.T) {
 		b := huntBrain(t)
 		b.cfg.Travel.zones.Sieges = []datapack.Zone{box(-500, -500, 500, 500)}
-		b.handleOne(t, SystemMessage{ID: msgEnteredCombatZone}, t0)
+		b.handleOne(t, SystemMessage{ID: MsgEnteredCombatZone}, t0)
 		if _, ok := b.pvp.siege.fields[1]; !ok {
 			t.Fatalf("sieges %v, want combatZoneSeen to run", b.pvp.siege.fields)
 		}

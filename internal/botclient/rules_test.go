@@ -63,7 +63,7 @@ func TestRuleTable(t *testing.T) {
 		persona  func(*Persona)
 		setup    func(b *Brain)
 		wantRule string
-		wantKind actionKind
+		wantKind ActionKind
 		// anyAction accepts any action but the zero one.
 		anyAction bool
 		check     func(t *testing.T, b *Brain, a Action)
@@ -78,7 +78,7 @@ func TestRuleTable(t *testing.T) {
 			name:     "dead runs the death hook",
 			persona:  func(p *Persona) { p.Death = hook(emoteAction(2)) },
 			setup:    func(b *Brain) { b.world.Self.Dead = true },
-			wantRule: "dead", wantKind: actEmote,
+			wantRule: "dead", wantKind: ActEmote,
 		},
 		{
 			name:     "open prompt waits for an answer",
@@ -89,12 +89,12 @@ func TestRuleTable(t *testing.T) {
 			name:     "open prompt runs the answer hook",
 			persona:  func(p *Persona) { p.Answer = hook(sayAction("ok")) },
 			setup:    func(b *Brain) { b.world.Prompts.Restart.Open = true },
-			wantRule: "prompt", wantKind: actSay,
+			wantRule: "prompt", wantKind: ActSay,
 		},
 		{
 			name:     "critical HP in combat flees away from the target",
 			setup:    func(b *Brain) { b.world.Self.InCombat, b.world.Self.HP, b.world.Target = true, 10, npcID },
-			wantRule: "critical", wantKind: actMove,
+			wantRule: "critical", wantKind: ActMove,
 			check: func(t *testing.T, b *Brain, a Action) {
 				// The NPC stands 1000 east of the bot. The flight's segments
 				// are capped at movingSegment (#306).
@@ -109,7 +109,7 @@ func TestRuleTable(t *testing.T) {
 		{
 			name:     "critical HP stands up before fleeing",
 			setup:    func(b *Brain) { b.world.Self.InCombat, b.world.Self.HP, b.world.Self.Sitting = true, 10, true },
-			wantRule: "critical", wantKind: actSitStand,
+			wantRule: "critical", wantKind: ActSitStand,
 		},
 		{
 			name: "critical HP keeps fleeing while on the way",
@@ -128,7 +128,7 @@ func TestRuleTable(t *testing.T) {
 		{
 			name:     "attacked attacks the selected monster",
 			setup:    func(b *Brain) { b.world.Self.InCombat, b.world.Target = true, npcID },
-			wantRule: "attacked", wantKind: actAttack,
+			wantRule: "attacked", wantKind: ActAttack,
 			check: func(t *testing.T, _ *Brain, a Action) {
 				if a.object != npcID {
 					t.Errorf("attack on %#x, want %#x", a.object, npcID)
@@ -158,12 +158,12 @@ func TestRuleTable(t *testing.T) {
 		{
 			name:     "attacked never stays seated",
 			setup:    func(b *Brain) { b.world.Self.InCombat, b.world.Self.Sitting = true, true },
-			wantRule: "attacked", wantKind: actSitStand,
+			wantRule: "attacked", wantKind: ActSitStand,
 		},
 		{
 			name:     "low HP out of combat sits",
 			setup:    func(b *Brain) { b.world.Self.HP = 30 },
-			wantRule: "rest", wantKind: actSitStand,
+			wantRule: "rest", wantKind: ActSitStand,
 			check: func(t *testing.T, b *Brain, _ Action) {
 				if !b.resting {
 					t.Error("not resting after sitting down")
@@ -173,7 +173,7 @@ func TestRuleTable(t *testing.T) {
 		{
 			name:     "low MP out of combat sits",
 			setup:    func(b *Brain) { b.world.Self.MP = 20 },
-			wantRule: "rest", wantKind: actSitStand,
+			wantRule: "rest", wantKind: ActSitStand,
 		},
 		{
 			name:     "a toggle waits for the server's answer",
@@ -188,7 +188,7 @@ func TestRuleTable(t *testing.T) {
 		{
 			name:     "recovered stands up",
 			setup:    func(b *Brain) { b.world.Self.HP, b.world.Self.Sitting, b.resting = 95, true, true },
-			wantRule: "rest", wantKind: actSitStand,
+			wantRule: "rest", wantKind: ActSitStand,
 		},
 		{
 			name:     "recovered and standing stops resting",
@@ -205,7 +205,7 @@ func TestRuleTable(t *testing.T) {
 			persona: func(p *Persona) {
 				p.Goal = func(*World, time.Time) (Action, bool) { return moveAction(Point{X: 5}, Point{}), true }
 			},
-			wantRule: "goal", wantKind: actMove,
+			wantRule: "goal", wantKind: ActMove,
 		},
 		{
 			name: "idle goal leaves the turn to idle drift",
@@ -219,14 +219,14 @@ func TestRuleTable(t *testing.T) {
 			name:     "idle drift stands up a bot sitting idle",
 			persona:  func(p *Persona) { p.IdleChance = 1 },
 			setup:    func(b *Brain) { b.world.Self.Sitting = true },
-			wantRule: "idle", wantKind: actSitStand,
+			wantRule: "idle", wantKind: ActSitStand,
 		},
 		{
 			// An attacked store quits, then stands the bot for the play
 			// rules (#782).
 			name:     "store mode quits in combat",
 			setup:    func(b *Brain) { b.world.Self.StoreType, b.world.Self.InCombat, b.world.Self.HP = 1, true, 10 },
-			wantRule: "store", wantKind: actStoreQuit,
+			wantRule: "store", wantKind: ActStoreQuit,
 		},
 		{
 			name:     "store opening holds instead of idle drift",
@@ -238,7 +238,7 @@ func TestRuleTable(t *testing.T) {
 			name:     "store mode still follows the death policy",
 			persona:  func(p *Persona) { p.Death = hook(emoteAction(3)) },
 			setup:    func(b *Brain) { b.world.Self.Dead, b.world.Self.StoreType = true, storeTypeSell },
-			wantRule: "dead", wantKind: actEmote,
+			wantRule: "dead", wantKind: ActEmote,
 		},
 	}
 	for _, tc := range tests {
@@ -253,11 +253,11 @@ func TestRuleTable(t *testing.T) {
 				tc.setup(b)
 			}
 			// A flee walks: it needs ground under it.
-			if tc.wantKind == actMove {
+			if tc.wantKind == ActMove {
 				onGround(t, b)
 			}
 			rule, a := b.decide(now)
-			if tc.anyAction && a.kind != actHold {
+			if tc.anyAction && a.kind != ActHold {
 				tc.wantKind = a.kind
 			}
 			if rule != tc.wantRule || a.kind != tc.wantKind {
@@ -277,7 +277,7 @@ func TestRuleIdleDriftStaysNear(t *testing.T) {
 	p := DefaultPersona()
 	p.IdleChance = 1
 	b, _ := newTestBrain(t, p)
-	kinds := map[actionKind]int{}
+	kinds := map[ActionKind]int{}
 	for i := range 2000 {
 		b.world.Self.Sitting = false
 		b.toggledAt = time.Time{}
@@ -287,22 +287,22 @@ func TestRuleIdleDriftStaysNear(t *testing.T) {
 		}
 		kinds[a.kind]++
 		switch a.kind {
-		case actMove:
+		case ActMove:
 			to := moveTarget(a.payload)
 			if d2 := int64(to.X)*int64(to.X) + int64(to.Y)*int64(to.Y); d2 > int64(p.IdleRadius+1)*int64(p.IdleRadius+1) {
 				t.Fatalf("idle move to %+v, farther than %d from the arrival point", to, p.IdleRadius)
 			}
-		case actEmote:
+		case ActEmote:
 			id := int32(binary.LittleEndian.Uint32(a.payload[1:]))
 			if !slices.Contains(p.Emotes, id) {
 				t.Fatalf("emote %d not in the persona's list", id)
 			}
-		case actSitStand:
+		case ActSitStand:
 		default:
 			t.Fatalf("idle action kind %d", a.kind)
 		}
 	}
-	for _, k := range []actionKind{actMove, actEmote, actSitStand} {
+	for _, k := range []ActionKind{ActMove, ActEmote, ActSitStand} {
 		if kinds[k] == 0 {
 			t.Errorf("idle drift never chose action kind %d", k)
 		}

@@ -109,7 +109,7 @@ func TestTownPrepShop(t *testing.T) {
 	if got := b.supplyWants(); len(got) != 1 || got[0] != want[0] {
 		t.Fatalf("supplyWants preparing = %v, want %v", got, want)
 	}
-	if rule, a := b.decide(now); rule != "shop" || a.kind != actMove {
+	if rule, a := b.decide(now); rule != "shop" || a.kind != ActMove {
 		t.Fatalf("decide = rule %q action %d, want a shop walk", rule, a.kind)
 	}
 	b.shop.end(now.Add(time.Minute), false)
@@ -152,7 +152,7 @@ func TestTownArrival(t *testing.T) {
 			run: func(t *testing.T, b *Brain, now time.Time) {
 				b.supplyTrip.potions = true
 				b.decide(now)
-				b.world.Self.move = stopAt(Point{X: town.X - 500})
+				b.world.Self.move = StopAt(Point{X: town.X - 500})
 				b.decide(now.Add(time.Second))
 			},
 			want: 1,

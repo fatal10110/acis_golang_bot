@@ -82,7 +82,7 @@ func workshopOfferOf(m gameserver.ManufactureRecipe) WorkshopOffer {
 }
 
 // The workshop senders go out through the connection's writer and its
-// frame pacer (botclient.Pacer), one frame per decision, like the sell
+// frame pacer (botclient.ConnPacer), one frame per decision, like the sell
 // store's; an order (EncodeRequestRecipeShopMakeItem) has a gate of its
 // own.
 

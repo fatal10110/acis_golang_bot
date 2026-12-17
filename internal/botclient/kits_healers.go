@@ -39,12 +39,12 @@ var fighterClasses = []int32{
 	53, 54, 55, 56, 57, 117, 118, // dwarven
 }
 
-// rechargeClasses are the classes whose tree holds Recharge: the Elven and
+// RechargeClasses are the classes whose tree holds Recharge: the Elven and
 // Shillien Oracles, Elders and Saints. Recharge's condition (skills
 // 1000-1099.xml, 1013: <not><target active_skill_id="1013"/></not>) makes
 // the server refuse it on a target that knows it, so the bot never casts it
 // on them.
-var rechargeClasses = []int32{29, 30, 105, 42, 43, 112}
+var RechargeClasses = []int32{29, 30, 105, 42, 43, 112}
 
 // recharge is the Elders' MP heal: Recharge on a member other than the bot
 // under 40 % MP (rows EE SE, column 4).
@@ -74,8 +74,8 @@ var (
 		Skills: []int32{
 			skillRestoreLife, skillGreaterBattleHeal, skillMajorGroupHeal, skillGreaterGroupHeal, skillMajorHeal,
 			skillGreaterHeal, skillVitalize, skillMight, skillShield, skillWindWalk, skillAcumen, skillConcentration,
-			skillPrayer, skillMightOfHeaven, skillDisruptUndead, skillWindStrike, skillResurrection, skillDryadRoot,
-			skillHolyWeapon, skillBerserkerSpirit, skillIceBolt, skillMentalShield, skillTrance,
+			skillPrayer, skillMightOfHeaven, skillDisruptUndead, skillWindStrike, SkillResurrection, skillDryadRoot,
+			skillHolyWeapon, skillBerserkerSpirit, skillIceBolt, SkillMentalShield, skillTrance,
 		},
 		Rotation: []Step{
 			{Skill: skillDryadRoot, Target: TargetOtherAttacker, Attackers: 2},
@@ -118,10 +118,10 @@ var (
 	// never casts one over the other).
 	prophetKit = ClassKit{
 		Skills: []int32{
-			skillHeal, skillBattleHeal, skillGroupHeal, skillMight, skillShield, skillWindWalk, skillAcumen,
+			skillHeal, skillBattleHeal, SkillGroupHeal, skillMight, skillShield, skillWindWalk, skillAcumen,
 			skillConcentration, skillBlessShield, skillBlessedBody, skillMagicBarrier, skillHaste, skillGuidance,
 			skillDeathWhisper, skillGreaterMight, skillBlessedSoul, skillGreaterShield, skillDryadRoot, skillDisruptUndead,
-			skillWindStrike, skillResurrection, skillHolyWeapon, skillBerserkerSpirit, skillIceBolt, skillMentalShield,
+			skillWindStrike, SkillResurrection, skillHolyWeapon, skillBerserkerSpirit, skillIceBolt, SkillMentalShield,
 		},
 		Rotation: []Step{
 			{Skill: skillDryadRoot, Target: TargetOtherAttacker, Attackers: 2},
@@ -146,7 +146,7 @@ var (
 		}),
 		Melee:      MeleeAlone,
 		Base:       []int32{skillMight, skillShield},
-		Fixed:      []int32{skillBattleHeal, skillGroupHeal, skillHeal, skillWindStrike, skillDisruptUndead},
+		Fixed:      []int32{skillBattleHeal, SkillGroupHeal, skillHeal, skillWindStrike, skillDisruptUndead},
 		Thresholds: healerThresholds,
 		PvP:        clericPvP,
 		SpotMargin: marginGlassCannon,
@@ -162,10 +162,10 @@ var (
 	// and Wild Magic from 62.
 	elvenElderKit = ClassKit{
 		Skills: []int32{
-			skillHeal, skillBattleHeal, skillGroupHeal, skillMajorHeal, skillGreaterHeal, skillVitalize, skillRecharge,
+			skillHeal, skillBattleHeal, SkillGroupHeal, skillMajorHeal, skillGreaterHeal, skillVitalize, skillRecharge,
 			skillMight, skillShield, skillWindWalk, skillAgility, skillHolyWeapon, skillBlessShield, skillAdvancedBlock,
 			skillClarity, skillWildMagic, skillDryadRoot, skillMightOfHeaven, skillDisruptUndead, skillWindStrike,
-			skillResurrection, skillWindShackle, skillIceBolt, skillMentalShield, skillTrance,
+			SkillResurrection, skillWindShackle, skillIceBolt, SkillMentalShield, skillTrance,
 		},
 		Rotation: []Step{
 			{Skill: skillDryadRoot, Target: TargetOtherAttacker, Attackers: 2},
@@ -175,7 +175,7 @@ var (
 		},
 		Heals: []Heal{
 			{Skill: skillBattleHeal, HP: 35},
-			{Skill: skillGroupHeal, HP: 60, Members: 2},
+			{Skill: SkillGroupHeal, HP: 60, Members: 2},
 			{Skill: skillMajorHeal, From: 56, HP: 60},
 			{Skill: skillGreaterHeal, From: 48, HP: 60},
 			{Skill: skillVitalize, From: 48, HP: 60},
@@ -208,10 +208,10 @@ var (
 	// Magic from 62.
 	shillienElderKit = ClassKit{
 		Skills: []int32{
-			skillHeal, skillBattleHeal, skillGroupHeal, skillGreaterGroupHeal, skillGreaterHeal, skillRecharge,
+			skillHeal, skillBattleHeal, SkillGroupHeal, skillGreaterGroupHeal, skillGreaterHeal, skillRecharge,
 			skillMight, skillShield, skillWindWalk, skillGreaterEmpower, skillFocus, skillVampiricRage, skillGuidance,
-			skillDeathWhisper, skillWildMagic, skillWindShackle, skillDisruptUndead, skillWindStrike, skillResurrection,
-			skillDryadRoot, skillCursePoison, skillIceBolt, skillMentalShield, skillVampiricTouch,
+			skillDeathWhisper, skillWildMagic, skillWindShackle, skillDisruptUndead, skillWindStrike, SkillResurrection,
+			skillDryadRoot, skillCursePoison, skillIceBolt, SkillMentalShield, SkillVampiricTouch,
 		},
 		Rotation: []Step{
 			{Skill: skillDryadRoot, Target: TargetOtherAttacker, Attackers: 2},
@@ -222,7 +222,7 @@ var (
 		Heals: []Heal{
 			{Skill: skillBattleHeal, HP: 35},
 			{Skill: skillGreaterGroupHeal, From: 48, HP: 60, Members: 2},
-			{Skill: skillGroupHeal, HP: 60, Members: 2},
+			{Skill: SkillGroupHeal, HP: 60, Members: 2},
 			{Skill: skillGreaterHeal, From: 48, HP: 60},
 			{Skill: skillHeal, HP: 60},
 			recharge,

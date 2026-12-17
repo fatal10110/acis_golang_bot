@@ -26,11 +26,11 @@ type multisellList struct {
 	// rows are its exchange rows in file order.
 	rows []datapack.MultisellRow
 	// reach are the spawned NPCs whose dialog opens it, by NPC id.
-	reach []multisellReach
+	reach []MultisellReach
 }
 
-// multisellReach is how the dialog of one spawned NPC opens a list.
-type multisellReach struct {
+// MultisellReach is how the dialog of one spawned NPC opens a list.
+type MultisellReach struct {
 	npc int32
 	// bypasses are the dialog commands from the NPC's first chat page to
 	// the list, each sent as npc_<objectId>_<command>; the last opens it.
@@ -40,8 +40,8 @@ type multisellReach struct {
 	minLevel, maxLevel int
 }
 
-// multisellSource is one row of a multisell list that makes an item.
-type multisellSource struct {
+// MultisellSource is one row of a multisell list that makes an item.
+type MultisellSource struct {
 	list *multisellList
 	// entry is the row's index in the list's file order.
 	entry int
@@ -49,7 +49,7 @@ type multisellSource struct {
 
 // multisellSources are the multisell rows that make item, in list file
 // order then row order: nil when no list a spawned NPC opens makes it.
-func (m *TravelMap) multisellSources(item int32) []multisellSource {
+func (m *TravelMap) multisellSources(item int32) []MultisellSource {
 	return m.multisells[item]
 }
 
@@ -58,13 +58,13 @@ func (m *TravelMap) multisellSources(item int32) []multisellSource {
 // page and a Link or Multisell_Shadow page.
 const multisellHops = 3
 
-// chatDirs maps the NPC types whose first chat page the server reads
+// ChatDirs maps the NPC types whose first chat page the server reads
 // from their type's html folder (npc/folk_chat.go folkChats) to it, for
 // the types that open a gear multisell. A type absent here reads
 // data/html/default (Folk, the blacksmiths of list 1001). The types whose
 // first page comes from game state (a Seven Signs priest, a castle NPC)
 // are left out of the index (indexMultisells).
-var chatDirs = map[string]string{
+var ChatDirs = map[string]string{
 	"Merchant":   "merchant",
 	"Fisherman":  "fisherman",
 	"Trainer":    "trainer",
@@ -95,18 +95,18 @@ var shadowPages = []struct {
 // unspawned NPC, a page without the link, or a list naming no NPC (which
 // any NPC may open, but no page is read for it). nil without an html
 // directory.
-func indexMultisells(dp *datapack.Datapack, spawns map[int32][]Point) map[int32][]multisellSource {
+func indexMultisells(dp *datapack.Datapack, spawns map[int32][]Point) map[int32][]MultisellSource {
 	if dp.HTML == nil {
 		return nil
 	}
-	pages := multisellPages{html: dp.HTML, cache: make(map[string]multisellPage)}
-	opens := make(map[int32]map[string]multisellReach)
-	out := make(map[int32][]multisellSource)
+	pages := MultisellPages{html: dp.HTML, cache: make(map[string]MultisellPage)}
+	opens := make(map[int32]map[string]MultisellReach)
+	out := make(map[int32][]MultisellSource)
 	for _, ms := range dp.Multisells {
 		npcs := slices.Clone(ms.NPCs)
 		slices.Sort(npcs)
 		npcs = slices.Compact(npcs)
-		var reach []multisellReach
+		var reach []MultisellReach
 		for _, npc := range npcs {
 			if len(spawns[npc]) == 0 {
 				continue
@@ -126,7 +126,7 @@ func indexMultisells(dp *datapack.Datapack, spawns map[int32][]Point) map[int32]
 		list := &multisellList{name: ms.Name, id: botwire.MultiSellListID(ms.Name), applyTaxes: ms.ApplyTaxes, rows: ms.Rows, reach: reach}
 		for i, row := range ms.Rows {
 			for _, p := range row.Products {
-				src := multisellSource{list: list, entry: i}
+				src := MultisellSource{list: list, entry: i}
 				if !slices.Contains(out[p.ItemID], src) {
 					out[p.ItemID] = append(out[p.ItemID], src)
 				}
@@ -136,28 +136,28 @@ func indexMultisells(dp *datapack.Datapack, spawns map[int32][]Point) map[int32]
 	return out
 }
 
-// multisellPages reads the html pages the travel map walks (indexMultisells,
+// MultisellPages reads the html pages the travel map walks (indexMultisells,
 // servedShops, warehouseKeepers), each once.
-type multisellPages struct {
+type MultisellPages struct {
 	html  *sharedxml.HTML
-	cache map[string]multisellPage
+	cache map[string]MultisellPage
 }
 
-// multisellPage is one page read: its dialog commands, and whether it
+// MultisellPage is one page read: its dialog commands, and whether it
 // read at all.
-type multisellPage struct {
+type MultisellPage struct {
 	bypasses []string
 	found    bool
 }
 
 // read reads page; a page that does not read (missing, or climbing out
 // with "..") is not found and links nothing.
-func (p multisellPages) read(page string) multisellPage {
+func (p MultisellPages) read(page string) MultisellPage {
 	if pg, ok := p.cache[page]; ok {
 		return pg
 	}
 	text, found := p.html.Get(page)
-	pg := multisellPage{bypasses: datapack.PageBypasses(text), found: found}
+	pg := MultisellPage{bypasses: datapack.PageBypasses(text), found: found}
 	p.cache[page] = pg
 	return pg
 }
@@ -165,7 +165,7 @@ func (p multisellPages) read(page string) multisellPage {
 // chatPage is chat page val of an NPC of template npc whose pages are in
 // dir (npc/folk_chat.go chatPage): <npc>.htm for 0, else <npc>-<val>.htm;
 // a page missing from data/html/default reads npcdefault.htm.
-func (p multisellPages) chatPage(dir string, npc int32, val int) string {
+func (p MultisellPages) chatPage(dir string, npc int32, val int) string {
 	name := strconv.Itoa(int(npc))
 	if val != 0 {
 		name += "-" + strconv.Itoa(val)
@@ -181,8 +181,8 @@ func (p multisellPages) chatPage(dir string, npc int32, val int) string {
 // from its first chat page through at most multisellHops pages, and
 // returns, by list name, the shortest path to each multisell list it
 // opens.
-func (p multisellPages) opens(npc int32, typ string) map[string]multisellReach {
-	dir, ok := chatDirs[typ]
+func (p MultisellPages) opens(npc int32, typ string) map[string]MultisellReach {
+	dir, ok := ChatDirs[typ]
 	if !ok {
 		return nil
 	}
@@ -207,7 +207,7 @@ func (p multisellPages) opens(npc int32, typ string) map[string]multisellReach {
 		queue = append(queue, step{page: page, bypasses: path, minLevel: minLevel, maxLevel: maxLevel})
 	}
 	visit(p.chatPage(dir, npc, 0), nil, 0, 0)
-	out := make(map[string]multisellReach)
+	out := make(map[string]MultisellReach)
 	for len(queue) > 0 {
 		at := queue[0]
 		queue = queue[1:]
@@ -215,7 +215,7 @@ func (p multisellPages) opens(npc int32, typ string) map[string]multisellReach {
 			path := append(slices.Clip(at.bypasses), cmd)
 			if name, ok := multisellName(cmd, merchant); ok {
 				if _, done := out[name]; !done {
-					out[name] = multisellReach{npc: npc, bypasses: path, minLevel: at.minLevel, maxLevel: at.maxLevel}
+					out[name] = MultisellReach{npc: npc, bypasses: path, minLevel: at.minLevel, maxLevel: at.maxLevel}
 				}
 				continue
 			}

@@ -112,7 +112,7 @@ type dyeVisit struct {
 	// draw's or a removal's HennaInfo came: the visit then waits for the
 	// InventoryUpdate that follows it (task/inventoryupdates.go), so its
 	// dye and adena counts are current.
-	asked     actionKind
+	asked     ActionKind
 	waitUntil time.Time
 	answered  bool
 	// retryAt is when the next visit may start after one that could not
@@ -123,7 +123,7 @@ type dyeVisit struct {
 // end ends the visit.
 func (d *dyeVisit) end() {
 	d.v, d.listed, d.list = npcVisit{}, false, nil
-	d.asked, d.waitUntil, d.answered = actHold, time.Time{}, false
+	d.asked, d.waitUntil, d.answered = ActHold, time.Time{}, false
 }
 
 // backOff ends the visit and leaves the makers alone for dur.
@@ -139,9 +139,9 @@ func (d *dyeVisit) sent(a Action, now time.Time) {
 		return
 	}
 	switch {
-	case a.kind == actBypass && a.object != 0 && a.object == d.v.obj:
-		d.asked, d.waitUntil, d.listed, d.list = actBypass, now.Add(dyeReplyTimeout), false, nil
-	case a.kind == actHennaEquip || a.kind == actHennaUnequip:
+	case a.kind == ActBypass && a.object != 0 && a.object == d.v.obj:
+		d.asked, d.waitUntil, d.listed, d.list = ActBypass, now.Add(dyeReplyTimeout), false, nil
+	case a.kind == ActHennaEquip || a.kind == ActHennaUnequip:
 		d.asked, d.waitUntil, d.answered = a.kind, now.Add(dyeReplyTimeout), false
 	}
 	d.v.sent(a, now)
@@ -169,14 +169,14 @@ func (b *Brain) ruleDyes(now time.Time) (Action, bool) {
 	if b.world.Self.InCombat || (!d.v.active() && !b.startDyes(now)) {
 		return Action{}, false
 	}
-	if d.asked != actHold {
+	if d.asked != ActHold {
 		if now.Before(d.waitUntil) {
 			return Action{}, true
 		}
 		if !d.answered {
 			// Unanswered: the server dropped the request in silence.
 			step := stepRequest
-			if d.asked == actBypass {
+			if d.asked == ActBypass {
 				step = stepLink
 			}
 			b.giveUp(errandDyes, step, reasonUnanswered, now)
@@ -186,7 +186,7 @@ func (b *Brain) ruleDyes(now time.Time) (Action, bool) {
 		// HennaInfo came but no InventoryUpdate after it: the server
 		// flushes inventory updates from its own 333 ms ticker, so the
 		// update can come before HennaInfo (task/inventoryupdates.go).
-		d.asked, d.waitUntil, d.answered = actHold, time.Time{}, false
+		d.asked, d.waitUntil, d.answered = ActHold, time.Time{}, false
 	}
 	v := &d.v
 	if !v.opened && !d.listed {
@@ -483,15 +483,15 @@ func (b *Brain) dyePage(ev NpcHtmlMessage) {
 
 // dyeList takes the draw window the Draw link asked for.
 func (b *Brain) dyeList(ev HennaEquipList) {
-	if d := &b.dyes; d.v.active() && d.asked == actBypass {
-		d.listed, d.list, d.asked, d.waitUntil = true, ev.Symbols, actHold, time.Time{}
+	if d := &b.dyes; d.v.active() && d.asked == ActBypass {
+		d.listed, d.list, d.asked, d.waitUntil = true, ev.Symbols, ActHold, time.Time{}
 	}
 }
 
 // dyeAnswered takes the HennaInfo a draw or a removal answers: the visit
 // then waits for the InventoryUpdate behind it.
 func (b *Brain) dyeAnswered() {
-	if d := &b.dyes; d.v.active() && (d.asked == actHennaEquip || d.asked == actHennaUnequip) {
+	if d := &b.dyes; d.v.active() && (d.asked == ActHennaEquip || d.asked == ActHennaUnequip) {
 		d.answered = true
 	}
 }
@@ -500,7 +500,7 @@ func (b *Brain) dyeAnswered() {
 // inventory shows what it spent and gave.
 func (b *Brain) dyeSettled() {
 	if d := &b.dyes; d.answered {
-		d.asked, d.waitUntil, d.answered = actHold, time.Time{}, false
+		d.asked, d.waitUntil, d.answered = ActHold, time.Time{}, false
 	}
 }
 
@@ -508,7 +508,7 @@ func (b *Brain) dyeSettled() {
 // or removal: the server sends no HennaInfo after one.
 func (b *Brain) dyeRefused(id int32, now time.Time) {
 	d := &b.dyes
-	if !d.v.active() || d.asked != actHennaEquip && d.asked != actHennaUnequip || d.answered {
+	if !d.v.active() || d.asked != ActHennaEquip && d.asked != ActHennaUnequip || d.answered {
 		return
 	}
 	switch id {

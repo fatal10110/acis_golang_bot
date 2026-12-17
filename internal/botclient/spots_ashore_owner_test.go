@@ -101,7 +101,7 @@ func ownerSwimAshore(t *testing.T, n *Nav, spots []datapack.Spot, pos Point, lev
 			t.Logf("at the spot %s, at %+v, after %d segments", spots[b.spot.idx].Maker, held, i)
 			break
 		}
-		if !ok || a.kind != actMove {
+		if !ok || a.kind != ActMove {
 			t.Fatalf("decision %d: rule took %v, kind %v (walk %q), want a move", i, ok, a.kind, b.walk.failed())
 		}
 		if ok, err := b.send(a, now); !ok || err != nil {

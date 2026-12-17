@@ -24,7 +24,7 @@ func TestBrainGearWaitsPosture(t *testing.T) {
 				t.Fatalf("wait type %d, %v into the transition: ruleGear = %+v, want no match", typ, d, a)
 			}
 		}
-		if a, ok := b.ruleGear(start.Add(postureTransition)); !ok || a.kind != actUseItem || a.object != newSword.ObjectID {
+		if a, ok := b.ruleGear(start.Add(postureTransition)); !ok || a.kind != ActUseItem || a.object != newSword.ObjectID {
 			t.Fatalf("wait type %d, after the transition: ruleGear = %+v, %v, want the long sword", typ, a, ok)
 		}
 	}

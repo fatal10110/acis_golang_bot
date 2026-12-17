@@ -26,7 +26,7 @@ func restraintBrain(t *testing.T, class int32, mob int, slot Command, skills ...
 
 // offensive reports whether a selects, casts at or swings at a monster.
 func offensive(a Action) bool {
-	return a.kind == actSelect || a.kind == actAttack || a.kind == actCast && a.object != selfID
+	return a.kind == ActSelect || a.kind == ActAttack || a.kind == ActCast && a.object != selfID
 }
 
 // TestRestraintOutnumbered checks a Cleric healer member at level 37 of
@@ -169,21 +169,21 @@ func TestRestraintCritical(t *testing.T) {
 	for _, tt := range []struct {
 		mob   int
 		skill int32
-	}{{24, skillHeal}, {33, skillDrainHealth}} {
-		b := restraintBrain(t, classCleric, tt.mob, Command{Kind: CommandJoin, Arg: "Leader"}, skillHeal, skillDrainHealth)
+	}{{24, skillHeal}, {33, SkillDrainHealth}} {
+		b := restraintBrain(t, classCleric, tt.mob, Command{Kind: CommandJoin, Arg: "Leader"}, skillHeal, SkillDrainHealth)
 		bd := b.build()
-		bd.Kit.Rotation = append([]Step{{Skill: skillDrainHealth, SelfHPBelow: 60}}, slices.Clone(bd.Kit.Rotation)...)
+		bd.Kit.Rotation = append([]Step{{Skill: SkillDrainHealth, SelfHPBelow: 60}}, slices.Clone(bd.Kit.Rotation)...)
 		b.built = bd
 		b.world.Apply(Attack{AttackerID: npcID, Pos: b.world.Objects[npcID].Position(t0), Hits: []AttackHit{{TargetID: selfID, Damage: 10}}}, t0)
 		b.world.Self.HP = 10
 		a, ok := b.ruleCritical(now)
-		if tt.skill == skillHeal && ok && a.kind == actSelect && a.object == selfID {
+		if tt.skill == skillHeal && ok && a.kind == ActSelect && a.object == selfID {
 			// The heal selects the bot first.
 			b.world.Target = selfID
 			a, ok = b.ruleCritical(now)
 		}
-		want := map[int32]int32{skillHeal: selfID, skillDrainHealth: npcID}[tt.skill]
-		if !ok || a.kind != actCast || a.skill != tt.skill || a.object != want {
+		want := map[int32]int32{skillHeal: selfID, SkillDrainHealth: npcID}[tt.skill]
+		if !ok || a.kind != ActCast || a.skill != tt.skill || a.object != want {
 			t.Fatalf("mob %d: ruleCritical = kind %d skill %d object %#x (%v), want a cast of %d on %#x", tt.mob, a.kind, a.skill, a.object, ok, tt.skill, want)
 		}
 	}

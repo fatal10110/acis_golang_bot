@@ -120,8 +120,8 @@ func TestShotScrollClaimFirst(t *testing.T) {
 			if !ok {
 				t.Fatal("workshop in no board town")
 			}
-			p.r.postHandoverFor(hoCustomer, lowGearRecipe, town, []int32{selfID}, salePrice, handoverPostTTL, now)
-			p.r.postHandoverFor(hoStranger, 20, town, []int32{selfID}, salePrice, handoverPostTTL, now)
+			p.r.postHandoverFor(hoCustomer, lowGearRecipe, town, []int32{selfID}, salePrice, HandoverPostTTL, now)
+			p.r.postHandoverFor(hoStranger, 20, town, []int32{selfID}, salePrice, HandoverPostTTL, now)
 			if !ws.handoverClaim(at(2*time.Second)) || ws.hand.recipe != tt.recipe {
 				t.Fatalf("claim %+v, want recipe %d", ws.hand, tt.recipe)
 			}

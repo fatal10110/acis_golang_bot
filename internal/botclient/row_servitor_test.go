@@ -114,24 +114,24 @@ func TestServitorRowKits(t *testing.T) {
 // from 64, off before it sits; Reflect Damage out of combat.
 func TestRowDA(t *testing.T) {
 	now := at(time.Second)
-	attacks := []int32{skillAggression, skillDrainHealth, skillAuraOfHate, skillShieldStun, skillJudgment, skillPowerStrike}
-	sustain := append(slices.Clone(attacks), skillDivineHeal, skillUltimateDefense)
+	attacks := []int32{skillAggression, SkillDrainHealth, skillAuraOfHate, skillShieldStun, skillJudgment, skillPowerStrike}
+	sustain := append(slices.Clone(attacks), SkillDivineHeal, SkillUltimateDefense)
 	withFortress := append(slices.Clone(attacks), skillShieldFortress)
 	daHP := func(pct int32) func(b *Brain) { return func(b *Brain) { b.world.Self.HP = pct } }
 	checkTankFight(t, classDarkAvenger, now, []tankCase{
 		{"aggression opens from 400", 40, "SWORD", true, true, attacks, func(b *Brain) { moveNPC(b, 400) }, skillAggression, npcID},
-		{"drain health opens while aggression cools", 40, "SWORD", true, true, attacks, func(b *Brain) { hold(b, now, skillAggression) }, skillDrainHealth, npcID},
+		{"drain health opens while aggression cools", 40, "SWORD", true, true, attacks, func(b *Brain) { hold(b, now, skillAggression) }, SkillDrainHealth, npcID},
 		{"aura of hate with two attackers", 40, "SWORD", true, false, attacks, hitByTwo, skillAuraOfHate, npcID},
 		{"no aura of hate with one attacker", 40, "SWORD", true, false, attacks, nil, skillShieldStun, npcID},
 		{"no shield stun without a shield", 40, "SWORD", false, false, attacks, nil, skillPowerStrike, npcID},
 		{"judgment at 55", 55, "BLUNT", true, false, attacks, func(b *Brain) { hold(b, now, skillShieldStun) }, skillJudgment, npcID},
 		{"no judgment at 54", 54, "BLUNT", true, false, attacks, func(b *Brain) { hold(b, now, skillShieldStun) }, skillPowerStrike, npcID},
-		{"drain health under 60 %", 40, "SWORD", true, false, sustain, daHP(55), skillDrainHealth, npcID},
-		{"divine heal under 40 %", 40, "SWORD", true, false, sustain, daHP(35), skillDivineHeal, selfID},
+		{"drain health under 60 %", 40, "SWORD", true, false, sustain, daHP(55), SkillDrainHealth, npcID},
+		{"divine heal under 40 %", 40, "SWORD", true, false, sustain, daHP(35), SkillDivineHeal, selfID},
 		{"ultimate defense under 20 % while divine heal cools", 40, "SWORD", true, false, sustain, func(b *Brain) {
 			b.world.Self.HP = 15
-			hold(b, now, skillDivineHeal)
-		}, skillUltimateDefense, selfID},
+			hold(b, now, SkillDivineHeal)
+		}, SkillUltimateDefense, selfID},
 		{"shield fortress on at engage from 64", 64, "SWORD", true, true, withFortress, nil, skillShieldFortress, selfID},
 		{"no shield fortress at 63", 63, "SWORD", true, true, withFortress, nil, skillAggression, npcID},
 	})
@@ -164,7 +164,7 @@ func TestRowDA(t *testing.T) {
 // Bolt while it cools, Aura Burn within 150; Vampiric Touch under 60 %
 // HP, Body To Mind; melee under its 20 % MPReserve.
 func TestRowWK(t *testing.T) {
-	all := []int32{skillBlaze, skillIceBolt, skillAuraBurn, skillVampiricTouch, skillBodyToMind, skillTransferPain}
+	all := []int32{skillBlaze, skillIceBolt, skillAuraBurn, SkillVampiricTouch, skillBodyToMind, skillTransferPain}
 	wk := func(name string, setup func(b *Brain, now time.Time), skill, object int32) mysticCase {
 		return mysticCase{name: name, class: classWarlock, level: 40, role: RoleDamage, skills: all, setup: setup, skill: skill, object: object}
 	}
@@ -175,7 +175,7 @@ func TestRowWK(t *testing.T) {
 		}, skillBlaze, npcID),
 		wk("ice bolt while blaze cools", nukeHolding(skillBlaze), skillIceBolt, npcID),
 		wk("aura burn within 150", nukeSteps(nukeHolding(skillBlaze, skillIceBolt), func(b *Brain, _ time.Time) { moveNPC(b, 150) }), skillAuraBurn, npcID),
-		wk("vampiric touch under 60 % HP", hp(55), skillVampiricTouch, npcID),
+		wk("vampiric touch under 60 % HP", hp(55), SkillVampiricTouch, npcID),
 		wk("body to mind", func(b *Brain, _ time.Time) { b.world.Self.MP, b.world.Self.HP = 20, 80 }, skillBodyToMind, selfID),
 		wk("melee under 20 % MP", func(b *Brain, _ time.Time) { b.world.Self.MP, b.world.Self.HP = 15, 70 }, 0, 0),
 	})
@@ -188,8 +188,8 @@ func TestRowWK(t *testing.T) {
 // under 60 %; Blaze once the others cool; melee under its 10 % MPReserve.
 func TestRowNC(t *testing.T) {
 	all := []int32{
-		skillCursePoison, skillDeathSpike, skillVampiricClaw, skillBlaze, skillIceBolt, skillAuraBurn,
-		skillVampiricTouch, skillBodyToMind, skillSummonReanimatedMan, skillCorpseLifeDrain, skillCorpseBurst,
+		skillCursePoison, skillDeathSpike, SkillVampiricClaw, skillBlaze, skillIceBolt, skillAuraBurn,
+		SkillVampiricTouch, skillBodyToMind, skillSummonReanimatedMan, skillCorpseLifeDrain, skillCorpseBurst,
 	}
 	nc := func(name string, level int32, setup func(b *Brain, now time.Time), skill, object int32) mysticCase {
 		return mysticCase{name: name, class: classNecromancer, level: level, role: RoleDamage, skills: all, setup: setup, skill: skill, object: object}
@@ -200,11 +200,11 @@ func TestRowNC(t *testing.T) {
 			castRange(b, skillCursePoison, 600)
 		}, skillCursePoison, npcID),
 		nc("death spike at 60 % MP", 44, mp(60), skillDeathSpike, npcID),
-		nc("no death spike at 43", 43, mp(60), skillVampiricClaw, npcID),
-		nc("vampiric claw while death spike cools", 44, nukeSteps(nukeOpened, nukeHolding(skillDeathSpike)), skillVampiricClaw, npcID),
-		nc("vampiric claw under 70 % HP", 44, hp(65), skillVampiricClaw, npcID),
-		nc("vampiric touch under 60 % HP while the claw cools", 44, nukeSteps(hp(55), nukeHolding(skillVampiricClaw)), skillVampiricTouch, npcID),
-		nc("blaze while the others cool", 44, nukeSteps(nukeOpened, nukeHolding(skillDeathSpike, skillVampiricClaw)), skillBlaze, npcID),
+		nc("no death spike at 43", 43, mp(60), SkillVampiricClaw, npcID),
+		nc("vampiric claw while death spike cools", 44, nukeSteps(nukeOpened, nukeHolding(skillDeathSpike)), SkillVampiricClaw, npcID),
+		nc("vampiric claw under 70 % HP", 44, hp(65), SkillVampiricClaw, npcID),
+		nc("vampiric touch under 60 % HP while the claw cools", 44, nukeSteps(hp(55), nukeHolding(SkillVampiricClaw)), SkillVampiricTouch, npcID),
+		nc("blaze while the others cool", 44, nukeSteps(nukeOpened, nukeHolding(skillDeathSpike, SkillVampiricClaw)), skillBlaze, npcID),
 		nc("melee under 10 % MP", 44, func(b *Brain, _ time.Time) { b.world.Self.MP, b.world.Self.HP = 5, 70 }, 0, 0),
 	})
 	t.Run("no summon without a corpse rule", func(t *testing.T) {
@@ -221,7 +221,7 @@ func TestRowNC(t *testing.T) {
 // Shackle opens above 50 % MP, else Solar Spark from 750, Aqua Swirl, Ice
 // Bolt; Self Heal under 40 % HP; melee under its 20 % MPReserve.
 func TestRowEL(t *testing.T) {
-	all := []int32{skillWindShackle, skillSolarSpark, skillAquaSwirl, skillIceBolt, skillAuraBurn, skillSelfHeal, skillTransferPain}
+	all := []int32{skillWindShackle, skillSolarSpark, skillAquaSwirl, skillIceBolt, skillAuraBurn, SkillSelfHeal, skillTransferPain}
 	el := func(name string, setup func(b *Brain, now time.Time), skill, object int32) mysticCase {
 		return mysticCase{name: name, class: classElementalSummoner, level: 40, role: RoleDamage, skills: all, setup: setup, skill: skill, object: object}
 	}
@@ -233,7 +233,7 @@ func TestRowEL(t *testing.T) {
 		}), skillSolarSpark, npcID),
 		el("aqua swirl while solar spark cools", nukeSteps(nukeOpened, nukeHolding(skillSolarSpark)), skillAquaSwirl, npcID),
 		el("ice bolt while the fixed nukes cool", nukeSteps(nukeOpened, nukeHolding(skillSolarSpark, skillAquaSwirl)), skillIceBolt, npcID),
-		el("self heal under 40 % HP", hp(35), skillSelfHeal, selfID),
+		el("self heal under 40 % HP", hp(35), SkillSelfHeal, selfID),
 		el("melee under 20 % MP", nukeSteps(nukeOpened, mp(15)), 0, 0),
 	})
 	checkSummonerServitor(t, classElementalSummoner, skillSolarSpark)
@@ -244,7 +244,7 @@ func TestRowEL(t *testing.T) {
 // Touch under 70 % HP, Body To Mind; melee under its 20 % MPReserve.
 func TestRowPS(t *testing.T) {
 	all := []int32{
-		skillWindShackle, skillShadowSpark, skillTwister, skillIceBolt, skillAuraBurn, skillVampiricTouch, skillBodyToMind,
+		skillWindShackle, skillShadowSpark, skillTwister, skillIceBolt, skillAuraBurn, SkillVampiricTouch, skillBodyToMind,
 		skillTransferPain,
 	}
 	ps := func(name string, setup func(b *Brain, now time.Time), skill, object int32) mysticCase {
@@ -254,7 +254,7 @@ func TestRowPS(t *testing.T) {
 		ps("wind shackle opens", nil, skillWindShackle, npcID),
 		ps("shadow spark once opened", nukeOpened, skillShadowSpark, npcID),
 		ps("twister while shadow spark cools", nukeSteps(nukeOpened, nukeHolding(skillShadowSpark)), skillTwister, npcID),
-		ps("vampiric touch under 70 % HP", hp(65), skillVampiricTouch, npcID),
+		ps("vampiric touch under 70 % HP", hp(65), SkillVampiricTouch, npcID),
 		ps("body to mind", func(b *Brain, _ time.Time) { b.world.Self.MP, b.world.Self.HP = 20, 80 }, skillBodyToMind, selfID),
 		ps("melee under 20 % MP", nukeSteps(nukeOpened, func(b *Brain, _ time.Time) { b.world.Self.MP, b.world.Self.HP = 15, 70 }), 0, 0),
 	})
@@ -286,7 +286,7 @@ func checkSummonerServitor(t *testing.T, class, nuke int32) {
 		// The toggle is no attack: it goes on inside the lead.
 		wantFrame(t, fightCast(t, b, now, skillTransferPain, selfID), skillTransferPain)
 		togglesOn(b, skillTransferPain)
-		if a := b.fight(npcID, now.Add(time.Second)); a.kind == actCast {
+		if a := b.fight(npcID, now.Add(time.Second)); a.kind == ActCast {
 			t.Fatalf("cast %d inside ServitorLead, want a hold", a.skill)
 		}
 		lead := now.Add(b.persona.ServitorLead)
@@ -541,8 +541,8 @@ func TestBranchServitorLines(t *testing.T) {
 		acct := "acct" + string(rune('a'+i%26)) + string(rune('a'+i/26%26)) + string(rune('a'+i/676))
 		for _, role := range []Role{RoleSupport, RoleDamage} {
 			for _, base := range bases {
-				off, okOff := chooseLine(base, role, BranchChoice{Account: acct})
-				on, okOn := chooseLine(base, role, BranchChoice{Account: acct, ServitorLines: true})
+				off, okOff := ChooseLine(base, role, BranchChoice{Account: acct})
+				on, okOn := ChooseLine(base, role, BranchChoice{Account: acct, ServitorLines: true})
 				if !okOff || !okOn {
 					t.Fatalf("%v %d: no line (off %v, on %v)", role, base, okOff, okOn)
 				}
@@ -554,7 +554,7 @@ func TestBranchServitorLines(t *testing.T) {
 				}
 				reached[on.second] = true
 				// The first profession keeps its line's draw.
-				atFirst, _ := chooseLine(on.first, role, BranchChoice{Account: acct, ServitorLines: true})
+				atFirst, _ := ChooseLine(on.first, role, BranchChoice{Account: acct, ServitorLines: true})
 				if atFirst != on {
 					t.Fatalf("%v %d %s: base draw %+v, at its first profession %+v", role, base, acct, on, atFirst)
 				}
@@ -589,7 +589,7 @@ func TestBuildServitorLines(t *testing.T) {
 	var acct string
 	for i := range 1000 {
 		a := "wizard" + string(rune('a'+i%26)) + string(rune('a'+i/26%26))
-		if l, _ := chooseLine(11, RoleDamage, BranchChoice{Account: a, ServitorLines: true}); l.second == classNecromancer {
+		if l, _ := ChooseLine(11, RoleDamage, BranchChoice{Account: a, ServitorLines: true}); l.second == classNecromancer {
 			acct = a
 			break
 		}

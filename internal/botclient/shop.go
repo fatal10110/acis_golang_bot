@@ -229,14 +229,14 @@ var ownerShops = map[string]bool{
 // of a merchant is served.
 func servedShops(dp *datapack.Datapack) (lists []datapack.BuyList, noSell map[int32]bool) {
 	noSell = make(map[int32]bool)
-	pages := multisellPages{html: dp.HTML, cache: make(map[string]multisellPage)}
+	pages := MultisellPages{html: dp.HTML, cache: make(map[string]MultisellPage)}
 	for _, l := range dp.BuyLists {
 		typ := dp.NPCs[l.NPCID].Type
 		if ownerShops[typ] {
 			continue
 		}
 		if dp.HTML != nil && (typ == npcTypeMerchant || typ == npcTypeFisherman) {
-			links := pages.read(pages.chatPage(chatDirs[typ], l.NPCID, 0)).bypasses
+			links := pages.read(pages.chatPage(ChatDirs[typ], l.NPCID, 0)).bypasses
 			if !slices.ContainsFunc(links, func(c string) bool { return strings.EqualFold(c, "Sell") }) {
 				noSell[l.NPCID] = true
 			}
@@ -362,16 +362,16 @@ func (sh *shopVisit) sent(a Action, now time.Time) {
 	}
 	v.sent(a, now)
 	switch a.kind {
-	case actTalk:
+	case ActTalk:
 		sh.talked = true
-	case actBypass:
+	case ActBypass:
 		sh.step, sh.talked = sh.next, false
 		sh.asked++
 		v.waitUntil = now.Add(shopReplyTimeout)
-	case actSellItem:
+	case ActSellItem:
 		sh.step, sh.sellList = shopSelling, nil
 		v.opened, v.waitUntil = false, now.Add(shopReplyTimeout)
-	case actBuyItem:
+	case ActBuyItem:
 		sh.step, sh.buyList = shopBuying, nil
 		v.opened, v.waitUntil = false, now.Add(shopReplyTimeout)
 	}
@@ -434,14 +434,14 @@ func (b *Brain) ruleShop(now time.Time) (Action, bool) {
 	if l := sh.sellList; l != nil {
 		if rows := b.sellRows(*l); len(rows) > 0 {
 			sh.sale = rows
-			return Action{kind: actSellItem, payload: botwire.EncodeRequestSellItem(l.ListID, rows), object: v.obj}, true
+			return Action{kind: ActSellItem, payload: botwire.EncodeRequestSellItem(l.ListID, rows), object: v.obj}, true
 		}
 		sh.sellList, sh.sell = nil, false
 	}
 	if l := sh.buyList; l != nil {
 		if rows := b.buyRows(*l); len(rows) > 0 {
 			b.noteShopBuy(rows)
-			return Action{kind: actBuyItem, payload: botwire.EncodeRequestBuyItem(l.ListID, rows), object: v.obj}, true
+			return Action{kind: ActBuyItem, payload: botwire.EncodeRequestBuyItem(l.ListID, rows), object: v.obj}, true
 		}
 		sh.buyList = nil
 		sh.dropList()

@@ -63,7 +63,7 @@ func (b *Brain) servitorOrder(id int32, now time.Time) (Action, bool) {
 	case o.servitor == s.ObjectID && o.target == id && now.Sub(o.at) < servitorOrderRetry:
 		return Action{}, false
 	}
-	return Action{kind: actServitorAttack, payload: botwire.EncodeRequestActionUse(actionServitorAttack), object: id}, true
+	return Action{kind: ActServitorAttack, payload: botwire.EncodeRequestActionUse(ActionServitorAttack), object: id}, true
 }
 
 // servitorStop is the stop order (RequestActionUse 23) that recalls the
@@ -80,7 +80,7 @@ func (b *Brain) servitorStop(target int32, now time.Time) (Action, bool) {
 	case o.servitor == s.ObjectID && o.stopped == s.Target:
 		return Action{}, false
 	}
-	return Action{kind: actServitorStop, payload: botwire.EncodeRequestActionUse(actionServitorStop), object: s.Target}, true
+	return Action{kind: ActServitorStop, payload: botwire.EncodeRequestActionUse(ActionServitorStop), object: s.Target}, true
 }
 
 // servitorSent records an order a sent at now. A stop drops the servitor's
@@ -96,9 +96,9 @@ func (b *Brain) servitorSent(a Action, now time.Time) {
 		o.servitor = s.ObjectID
 	}
 	switch a.kind {
-	case actServitorAttack:
+	case ActServitorAttack:
 		o.target, o.at, o.stopped = a.object, now, 0
-	case actServitorStop:
+	case ActServitorStop:
 		o.target, o.stopped = 0, a.object
 		if s != nil {
 			s.Target, s.Struck = 0, 0
@@ -180,7 +180,7 @@ func (b *Brain) ruleServitor(now time.Time) (Action, bool) {
 // servitor as an attacker, at its own level (D59).
 func (b *Brain) servitorGuardTarget(s *Servitor, now time.Time) int32 {
 	hitsServitor := func(id int32) bool {
-		return id != 0 && id == s.AttackedBy && now.Sub(s.AttackedAt) <= attackerWindow
+		return id != 0 && id == s.AttackedBy && now.Sub(s.AttackedAt) <= AttackerWindow
 	}
 	if t := b.world.Target; t != 0 && b.mayFight(t, now) {
 		if b.engaged == t || b.opened == t {

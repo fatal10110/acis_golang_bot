@@ -20,7 +20,6 @@ func CountReconnect(b *Bot) { b.reconnects++ }
 
 // The values the histories name.
 const (
-	ChatTell        = chatTell
 	TravelFar       = travelFar
 	HuntScroll      = huntPlateScroll
 	HuntOre         = wsOre
@@ -108,5 +107,5 @@ func SquireSelf(u *UserInfo) {
 // DemandUnits publishes customer's demand of units of item at pays adena a
 // unit, as its session does.
 func DemandUnits(r *StoreRegistry, customer, item, units int32, pays int64) {
-	r.setDemand(customer, []demandPiece{{item: item, units: units, most: pays, pays: pays}})
+	r.setDemand(customer, []DemandPiece{{item: item, units: units, most: pays, pays: pays}})
 }

@@ -93,9 +93,9 @@ func TestBrainLogout(t *testing.T) {
 		{"no answer before the deadline waits", []step{{defaultLogoutTimeout - time.Millisecond, nil}}, nil, 1},
 		{"refusal waits out the grace, then retries", []step{
 			{100 * time.Millisecond, []Event{ActionFailed{}}},
-			{100*time.Millisecond + logoutRefusalGrace, nil},
-			{100*time.Millisecond + logoutRefusalGrace + logoutRetry - time.Millisecond, nil},
-			{100*time.Millisecond + logoutRefusalGrace + logoutRetry, nil},
+			{100*time.Millisecond + LogoutRefusalGrace, nil},
+			{100*time.Millisecond + LogoutRefusalGrace + logoutRetry - time.Millisecond, nil},
+			{100*time.Millisecond + LogoutRefusalGrace + logoutRetry, nil},
 		}, nil, 2},
 		{"LeaveWorld within the refusal grace still ends the loop", []step{
 			{100 * time.Millisecond, []Event{ActionFailed{}}},
@@ -270,7 +270,7 @@ func TestBrainSoak(t *testing.T) {
 		}
 		nextEvent = cur.Add(7 * time.Millisecond)
 	}
-	if len(frames) < frameRate*3000 {
+	if len(frames) < FrameRate*3000 {
 		t.Fatalf("only %d frames in an hour: the soak did not saturate the pacer", len(frames))
 	}
 	assertUnderServerLimits(t, frames)
@@ -308,7 +308,7 @@ func TestBrainKeepalive(t *testing.T) {
 	}
 	prev := t0
 	for _, s := range sends {
-		if gap := s.Sub(prev); gap > keepaliveAfter+defaultTick+defaultTickJitter || gap >= 15*time.Minute {
+		if gap := s.Sub(prev); gap > KeepaliveAfter+defaultTick+defaultTickJitter || gap >= 15*time.Minute {
 			t.Fatalf("silent for %v", gap)
 		}
 		prev = s

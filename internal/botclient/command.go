@@ -108,7 +108,7 @@ func parseCommand(text string) (command, bool) {
 // gate (chatGap): whispers have no server gate (chat.go chatTell), so the
 // bot keeps the pace of its all-channel chat.
 func tellAction(target, text string) Action {
-	return Action{kind: actTell, payload: botwire.EncodeSay2Tell(target, text)}
+	return Action{kind: ActTell, payload: botwire.EncodeSay2Tell(target, text)}
 }
 
 // orders are the commands in force, owned by the brain goroutine: the GM
@@ -151,7 +151,7 @@ func (b *Brain) heard(e CreatureSay, now time.Time) {
 		return
 	}
 	switch e.Type {
-	case chatTell:
+	case ChatTell:
 	case chatClan:
 		b.heardClan(e, now)
 		return
@@ -168,7 +168,7 @@ func (b *Brain) heard(e CreatureSay, now time.Time) {
 		}
 		return
 	}
-	t := tell{sender: e.ObjectID, name: e.Name, cmd: cmd}
+	t := Tell{sender: e.ObjectID, name: e.Name, cmd: cmd}
 	switch cmd.kind {
 	case cmdCraft:
 		b.heardCraft(t, now)
@@ -187,7 +187,7 @@ func (b *Brain) heard(e CreatureSay, now time.Time) {
 // gives at once; a database check's answer comes later (verdicts). With no
 // authority every command is refused, so an invite me takes the player
 // path (playerInviteMe).
-func (b *Brain) askAuthority(t tell, now time.Time) {
+func (b *Brain) askAuthority(t Tell, now time.Time) {
 	if b.cfg.Authority == nil {
 		if t.cmd.kind == cmdInviteMe {
 			b.playerInviteMe(t, now)
@@ -202,10 +202,10 @@ func (b *Brain) askAuthority(t tell, now time.Time) {
 // obey carries out an authorized command at now and reacts to it. A
 // refused one is dropped, but a refused invite me takes the player path
 // (playerInviteMe): a failed check counts as refused.
-func (b *Brain) obey(v verdict, now time.Time) {
+func (b *Brain) obey(v Verdict, now time.Time) {
 	if !v.ok {
 		if v.cmd.kind == cmdInviteMe {
-			b.playerInviteMe(v.tell, now)
+			b.playerInviteMe(v.Tell, now)
 		}
 		return
 	}
@@ -250,7 +250,7 @@ func (b *Brain) obey(v verdict, now time.Time) {
 			o.withdraw = true
 		}
 	case cmdCraft:
-		b.craftOrder(v.tell, OrderByGM, now)
+		b.craftOrder(v.Tell, OrderByGM, now)
 	case cmdAbandon:
 		b.abandonProject()
 	case cmdLogout:
@@ -316,7 +316,7 @@ func (b *Brain) ruleCommand(now time.Time) (Action, bool) {
 		} else {
 			// RequestWithdrawParty has no server gate but the frame bucket
 			// (server network/partymatch.go, withdrawParty).
-			a := leavePartyAction()
+			a := LeavePartyAction()
 			if !b.pace.allow(a.gate(), now) {
 				return Action{}, false
 			}
@@ -324,7 +324,7 @@ func (b *Brain) ruleCommand(now time.Time) (Action, bool) {
 		}
 	}
 	r := b.orders.reply
-	if r.kind == actHold || !b.pace.allow(r.gate(), now) {
+	if r.kind == ActHold || !b.pace.allow(r.gate(), now) {
 		return Action{}, false
 	}
 	return r, true

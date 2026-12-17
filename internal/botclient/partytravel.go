@@ -124,10 +124,10 @@ func (b *Brain) endJoinTrip(now time.Time) {
 // tripTaken finds the gatekeeper trip a jump from from to to took: the
 // nearest gatekeeper within partyTripGateRange of from with a destination
 // within partyTripLandRange of to, by index, and that destination.
-func (m *TravelMap) tripTaken(from, to Point) (int, destination, bool) {
+func (m *TravelMap) tripTaken(from, to Point) (int, Destination, bool) {
 	gate, land := int64(partyTripGateRange)*partyTripGateRange, int64(partyTripLandRange)*partyTripLandRange
 	best, bestDist := -1, gate+1
-	var dest destination
+	var dest Destination
 	for gi := range m.gatekeepers {
 		g := &m.gatekeepers[gi]
 		dg := horizontal2(from, g.at)
@@ -260,7 +260,7 @@ func (b *Brain) tripToBotLeader(now time.Time) {
 	if tr.onward == 0 && !tr.endedAt.IsZero() && now.Sub(tr.endedAt) < b.persona.Travel.Gap {
 		return
 	}
-	if !b.planPath(here, now, []Point{*t}, storeTownRadius) {
+	if !b.planPath(here, now, []Point{*t}, StoreTownRadius) {
 		b.leaveParty("no gatekeeper trip its adena pays to its leader's town", 0)
 		return
 	}

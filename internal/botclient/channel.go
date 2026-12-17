@@ -147,7 +147,7 @@ func (b *Brain) ruleChannel(now time.Time) (Action, bool) {
 	if !c.listed || arena && now.Sub(c.listedAt) >= channelRefresh {
 		switch {
 		case c.listAsked.IsZero() || now.Sub(c.listAsked) >= channelRetry:
-			a := Action{kind: actChannelAsk, payload: botwire.EncodeRequestUserCommand(userCommandChannelList)}
+			a := Action{kind: ActChannelAsk, payload: botwire.EncodeRequestUserCommand(userCommandChannelList)}
 			if !b.pace.allow(a.gate(), now) {
 				return Action{}, false
 			}
@@ -169,7 +169,7 @@ func (b *Brain) ruleChannel(now time.Time) (Action, bool) {
 	if due == 0 {
 		return Action{}, false
 	}
-	a := Action{kind: actChannelAsk, payload: botwire.EncodeRequestExMPCCShowPartyMembersInfo(due)}
+	a := Action{kind: ActChannelAsk, payload: botwire.EncodeRequestExMPCCShowPartyMembersInfo(due)}
 	if !b.pace.allow(a.gate(), now) {
 		return Action{}, false
 	}

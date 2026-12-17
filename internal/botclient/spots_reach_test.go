@@ -11,10 +11,10 @@ import (
 // spot and arrive there at at(2s), returned.
 func arriveAtSpot(t *testing.T, b *Brain, spot Point) time.Time {
 	t.Helper()
-	if rule, a := b.decide(at(time.Second)); rule != "spot" || a.kind != actMove {
+	if rule, a := b.decide(at(time.Second)); rule != "spot" || a.kind != ActMove {
 		t.Fatalf("first decide = %q %d, want a move to the spot", rule, a.kind)
 	}
-	b.world.Self.move = stopAt(spot)
+	b.world.Self.move = StopAt(spot)
 	arrive := at(2 * time.Second)
 	b.decide(arrive)
 	if !b.spot.arrived || !b.spot.held || b.spot.idx != 0 {
@@ -99,7 +99,7 @@ func TestSpotIdleMovesOn(t *testing.T) {
 					t.Fatalf("left spot still held %d", b.cfg.Spots.Held(0))
 				}
 				rule, a = b.decide(now.Add(time.Second))
-				if rule != "spot" || a.kind != actMove || b.spot.idx != 1 {
+				if rule != "spot" || a.kind != ActMove || b.spot.idx != 1 {
 					t.Fatalf("after moving on = %q %d spot %d, want a move to spot 1", rule, a.kind, b.spot.idx)
 				}
 			}
@@ -178,9 +178,9 @@ func TestSpotTerritoryWalkBack(t *testing.T) {
 			b := newSpotBrain(t, 3, wideSpot(true))
 			b.world.Objects = map[int32]*Object{}
 			now := arriveAtSpot(t, b, Point{X: 4000, Y: 4000}).Add(time.Second)
-			b.world.Self.move = stopAt(tt.standAt)
+			b.world.Self.move = StopAt(tt.standAt)
 			rule, a := b.decide(now)
-			if back := rule == "spot" && a.kind == actMove; back != tt.wantBack {
+			if back := rule == "spot" && a.kind == ActMove; back != tt.wantBack {
 				t.Fatalf("decide = %q %d, want walking back %v", rule, a.kind, tt.wantBack)
 			}
 		})

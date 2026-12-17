@@ -127,7 +127,7 @@ func (b *Brain) siegeListed(castle int32, clans []botwire.SiegeClan, side botwir
 
 // siegeSent records a list request that went out at now.
 func (b *Brain) siegeSent(a Action, now time.Time) {
-	if a.kind == actSiegeList {
+	if a.kind == ActSiegeList {
 		b.pvp.siege.asked++
 		b.pvp.siege.askedAt = now
 	}
@@ -290,7 +290,7 @@ func (b *Brain) siegeArea(from, dest Point, now time.Time) func(x, y int) bool {
 			if p.X < k.minX || p.X > k.maxX || p.Y < k.minY || p.Y > k.maxY {
 				continue
 			}
-			if d := zoneDist(k.z, p); d < siegeClear && (d <= 0 || (dist2D(p, from) > siegePocket && dist2D(p, dest) > siegePocket)) {
+			if d := zoneDist(k.z, p); d < siegeClear && (d <= 0 || (Dist2D(p, from) > siegePocket && Dist2D(p, dest) > siegePocket)) {
 				return true
 			}
 		}
@@ -524,7 +524,7 @@ func (b *Brain) siegeListAction(castle int32) Action {
 	if b.pvp.siege.side == botwire.SiegeDefender {
 		payload = botwire.EncodeRequestSiegeDefenderList(castle)
 	}
-	return Action{kind: actSiegeList, payload: payload}
+	return Action{kind: ActSiegeList, payload: payload}
 }
 
 // ruleSiegeFight attacks siege targets (docs/pvp/siege.md "Taking part"):

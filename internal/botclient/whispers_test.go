@@ -72,7 +72,7 @@ func tellText(t *testing.T, payload []byte) (string, string) {
 		return string(utf16.Decode(u)), p
 	}
 	text, p := read(payload[1:])
-	if len(p) < 4 || int32(binary.LittleEndian.Uint32(p)) != chatTell {
+	if len(p) < 4 || int32(binary.LittleEndian.Uint32(p)) != ChatTell {
 		t.Fatalf("payload % x is no Say2 Tell", payload)
 	}
 	to, _ := read(p[4:])
@@ -226,7 +226,7 @@ func TestValuablesWhisperHaggle(t *testing.T) {
 				t.Fatalf("replies %d, want 20", b.cfg.valuables.talk.replies)
 			}
 			talk(t, b, pcID+50, "Late", at(20*time.Minute), whisperLine{"sword?", ""})
-			if len(b.cfg.chat.sent) != 0 || len(b.cfg.chat.to) != 0 || b.chat.reply.kind != actHold {
+			if len(b.cfg.chat.sent) != 0 || len(b.cfg.chat.to) != 0 || b.chat.reply.kind != ActHold {
 				t.Fatalf("chat log %+v, canned %+v; want the responder outside both", b.cfg.chat, b.chat)
 			}
 		})
@@ -430,7 +430,7 @@ func TestValuablesWhisperHaggle(t *testing.T) {
 				replyTo(t, b, pcID, "Alden", "sword?", at(time.Duration(i)*20*time.Second))
 			}
 			b.cfg.valuables.endRound(at(2 * time.Minute))
-			if got := whisperIn(t, b, pcID, "Alden", "sword?", at(3*time.Minute)); len(got) > 0 || b.chat.reply.kind != actHold {
+			if got := whisperIn(t, b, pcID, "Alden", "sword?", at(3*time.Minute)); len(got) > 0 || b.chat.reply.kind != ActHold {
 				t.Fatalf("replies %+v, canned %+v; want silence", got, b.chat)
 			}
 		})
@@ -460,7 +460,7 @@ func TestValuablesWhisperHaggle(t *testing.T) {
 				if err := b.handle([]Event{whisper(pcID, "Alden", tt.say)}, tt.at); err != nil {
 					t.Fatal(err)
 				}
-				if b.chat.reply.kind != actChatReply || len(b.whispers.waits) > 0 {
+				if b.chat.reply.kind != ActChatReply || len(b.whispers.waits) > 0 {
 					t.Fatalf("canned %+v, queue %+v; want the canned reply", b.chat, b.whispers.waits)
 				}
 			})

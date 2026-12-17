@@ -104,7 +104,7 @@ func TestLedgerNextGrade(t *testing.T) {
 	novice.cfg.Travel = fighter.cfg.Travel
 
 	left := max(30000-fighter.floor(tierGear), 0)
-	wantC := []gradePiece{
+	wantC := []GradePiece{
 		{item: ngCChest, most: 40000, pays: min(40000, left)},
 		{item: ngCLegs, most: 25000, pays: min(25000, left)},
 		{item: ngCHelm, most: 9000, pays: min(9000, left)},
@@ -112,7 +112,7 @@ func TestLedgerNextGrade(t *testing.T) {
 		{item: ngCShield, most: 8000, pays: min(8000, left)},
 		{item: ngCSword, most: 60000, pays: min(60000, left)},
 	}
-	slices.SortFunc(wantC, func(x, y gradePiece) int { return int(x.item - y.item) })
+	slices.SortFunc(wantC, func(x, y GradePiece) int { return int(x.item - y.item) })
 	if got := fighter.gradePieces(); !reflect.DeepEqual(got, wantC) {
 		t.Fatalf("level 38 fighter's next-grade pieces %+v, want %+v", got, wantC)
 	}
@@ -150,7 +150,7 @@ func TestLedgerNextGrade(t *testing.T) {
 		t.Fatalf("demand with next-grade pieces %+v, without %+v", withGrade.demand, without.demand)
 	}
 	for _, d := range withGrade.demand {
-		if d.item == ngDChest || slices.ContainsFunc(wantC, func(p gradePiece) bool { return p.item == d.item }) {
+		if d.item == ngDChest || slices.ContainsFunc(wantC, func(p GradePiece) bool { return p.item == d.item }) {
 			t.Errorf("next-grade piece %d in the demand", d.item)
 		}
 	}
@@ -166,7 +166,7 @@ func TestLedgerNextGrade(t *testing.T) {
 		crystal bool
 		shot    bool
 	}
-	read := func(v marketView) reads {
+	read := func(v MarketView) reads {
 		w.board = v
 		return reads{gear: w.workshopGear(), crystal: w.crystalWorth(dChest), shot: w.askedShot(soulshotD)}
 	}
@@ -178,7 +178,7 @@ func TestLedgerNextGrade(t *testing.T) {
 		t.Errorf("D chest crystallized %v, weighted %d: want crystallized and unweighted", got.crystal, got.gear[ngDChest])
 	}
 	// The pin's own check: a customer's demand piece does stop it.
-	plain.setDemand(103, []demandPiece{{item: ngDChest, most: 7000, units: 1}})
+	plain.setDemand(103, []DemandPiece{{item: ngDChest, most: 7000, units: 1}})
 	asked, _ := plain.snapshot(0, t0)
 	if read(asked).crystal {
 		t.Error("D chest crystallized while a customer demands it")

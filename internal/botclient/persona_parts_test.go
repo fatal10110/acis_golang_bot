@@ -134,7 +134,7 @@ func TestDefaultPartsAreDisjoint(t *testing.T) {
 	named := map[Feature]string{}
 	names := map[string]Feature{}
 	set := map[string]string{}
-	for _, part := range defaultParts {
+	for _, part := range DefaultParts {
 		for _, f := range part.features {
 			if other, ok := named[f]; ok {
 				t.Errorf("feature %s is in parts %q and %q", f, other, part.name)
@@ -166,9 +166,9 @@ func TestDefaultPartsAreDisjoint(t *testing.T) {
 }
 
 func TestComposePersonaUnitesFeatures(t *testing.T) {
-	p := composePersona(huntingPart, suppliesPart)
+	p := ComposePersona(HuntingPart, suppliesPart)
 	for f := Feature(1); f < featureEnd; f++ {
-		want := slices.Contains(huntingPart.features, f) || slices.Contains(suppliesPart.features, f)
+		want := slices.Contains(HuntingPart.features, f) || slices.Contains(suppliesPart.features, f)
 		if got := p.Features.Has(f); got != want {
 			t.Errorf("Has(%s) = %t, want %t", f, got, want)
 		}
@@ -196,7 +196,7 @@ func TestRuleRowsByFeatureTable(t *testing.T) {
 	}
 	var table strings.Builder
 	table.WriteString("| Part | Feature | Rows | Rule rows |\n| --- | --- | --- | --- |\n")
-	for _, part := range defaultParts {
+	for _, part := range DefaultParts {
 		for _, f := range part.features {
 			list := "none"
 			if len(rows[f]) > 0 {

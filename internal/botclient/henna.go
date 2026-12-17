@@ -19,10 +19,10 @@ const hennaDrawDyes = henna.DrawAmount
 
 // hennaEquipAction draws symbolID.
 func hennaEquipAction(symbolID int32) Action {
-	return Action{kind: actHennaEquip, payload: botwire.EncodeRequestHennaEquip(symbolID), item: symbolID}
+	return Action{kind: ActHennaEquip, payload: botwire.EncodeRequestHennaEquip(symbolID), item: symbolID}
 }
 
 // hennaUnequipAction removes the worn symbolID.
 func hennaUnequipAction(symbolID int32) Action {
-	return Action{kind: actHennaUnequip, payload: botwire.EncodeRequestHennaUnequip(symbolID), item: symbolID}
+	return Action{kind: ActHennaUnequip, payload: botwire.EncodeRequestHennaUnequip(symbolID), item: symbolID}
 }

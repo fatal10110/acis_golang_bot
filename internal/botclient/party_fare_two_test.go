@@ -38,7 +38,7 @@ func TestPartyFareTwoCarried(t *testing.T) {
 		step := func(d time.Duration) time.Time { return at(start + d) }
 		rule, a := b.decide(step(0))
 		to := b.give.to
-		if rule != "fare" || a.kind != actTradeRequest || paid[to] || names[to] == "" {
+		if rule != "fare" || a.kind != ActTradeRequest || paid[to] || names[to] == "" {
 			t.Fatalf("at %v: rule %q action %d to %d: want a trade request to the unpaid member", start, rule, a.kind, to)
 		}
 		if sent, err := b.send(a, step(0)); err != nil || !sent {
@@ -49,11 +49,11 @@ func TestPartyFareTwoCarried(t *testing.T) {
 			{name: names[to] + ": waits for the answer", at: start + time.Second, wantRule: "fare"},
 			{
 				name: names[to] + ": adds the fare", at: start + 2*time.Second, events: []Event{TradeStart{PartnerID: to, Items: []TradeItem{row}}},
-				wantRule: "prompt", wantKind: actTradeAdd, wantPayload: botwire.EncodeAddTradeItem(1, 800),
+				wantRule: "prompt", wantKind: ActTradeAdd, wantPayload: botwire.EncodeAddTradeItem(1, 800),
 			},
 			{
 				name: names[to] + ": confirms its row", at: start + 3*time.Second, events: []Event{TradeOwnAdd{Item: TradeItem{ObjectID: 1, TemplateID: adenaID, Count: 800}}},
-				wantRule: "prompt", wantKind: actTradeConfirm, wantPayload: botwire.EncodeTradeDone(true),
+				wantRule: "prompt", wantKind: ActTradeConfirm, wantPayload: botwire.EncodeTradeDone(true),
 			},
 		})
 		handleAt(t, b, step(4*time.Second), TradePressOwnOk{}, TradePressOtherOk{}, SendTradeDone{Success: true})
@@ -68,7 +68,7 @@ func TestPartyFareTwoCarried(t *testing.T) {
 			t.Fatalf("trip ended after %s's fare", names[to])
 		}
 	}
-	runTrainerSteps(t, b, []trainerStep{{name: "fees held: to the gatekeeper", at: 3*time.Second + 2*fareClaimWait + 6*time.Second, wantRule: "travel", wantKind: actMove}})
+	runTrainerSteps(t, b, []trainerStep{{name: "fees held: to the gatekeeper", at: 3*time.Second + 2*fareClaimWait + 6*time.Second, wantRule: "travel", wantKind: ActMove}})
 	if !b.trip.v.active() || !b.trip.fareAt.IsZero() || !b.trip.unpaidUntil.IsZero() {
 		t.Fatalf("trip %v call %v unpaid until %v: want the trip on, the call closed", b.trip.v.active(), b.trip.fareAt, b.trip.unpaidUntil)
 	}
@@ -89,7 +89,7 @@ func TestPartyFareOtherGiver(t *testing.T) {
 		take, settle string
 		// want is the leader's rule and action at the step; fallback the
 		// trip ended there.
-		want     actionKind
+		want     ActionKind
 		fallback bool
 	}
 	tests := []struct {
@@ -103,7 +103,7 @@ func TestPartyFareOtherGiver(t *testing.T) {
 			{at: 35 * time.Second, settle: "Abel"},
 			{at: 36 * time.Second, take: "Beth"},
 			{at: 50 * time.Second},
-			{at: 70 * time.Second, settle: "Beth", want: actMove},
+			{at: 70 * time.Second, settle: "Beth", want: ActMove},
 		}},
 		{name: "the second untaken once the first settled", steps: []step{
 			{at: 3 * time.Second, take: "Abel"},
@@ -138,7 +138,7 @@ func TestPartyFareOtherGiver(t *testing.T) {
 					t.Fatalf("at %v: rule %q action %d trip %v: want fallback %v, rule travel action %d",
 						st.at, rule, a.kind, b.trip.v.active(), st.fallback, st.want)
 				}
-				if a.kind != actHold {
+				if a.kind != ActHold {
 					if sent, err := b.send(a, at(st.at)); err != nil || !sent {
 						t.Fatalf("send = %v, %v", sent, err)
 					}
@@ -159,19 +159,19 @@ func TestPartyFareGiverCloses(t *testing.T) {
 	away := Point{X: 315}
 	runTrainerSteps(t, b, []trainerStep{
 		{name: "the call holds the trip", at: 2 * time.Second, wantRule: "travel"},
-		{name: "trade request", at: 3 * time.Second, wantRule: "fare", wantKind: actTradeRequest},
+		{name: "trade request", at: 3 * time.Second, wantRule: "fare", wantKind: ActTradeRequest},
 		{
 			name: "adds the fare, the receiver walked on", at: 5 * time.Second,
 			events:   []Event{CharInfo{ObjectID: abelID, Name: "Abel", Pos: away, RunSpeed: 100, WalkSpeed: 50}, TradeStart{PartnerID: abelID, Items: []TradeItem{adenaRow}}},
-			wantRule: "prompt", wantKind: actTradeAdd, wantPayload: botwire.EncodeAddTradeItem(1, 800),
+			wantRule: "prompt", wantKind: ActTradeAdd, wantPayload: botwire.EncodeAddTradeItem(1, 800),
 		},
 		{
 			name: "out of range: walks to it", at: 6 * time.Second, events: []Event{TradeOwnAdd{Item: TradeItem{ObjectID: 1, TemplateID: adenaID, Count: 800}}},
-			wantRule: "prompt", wantKind: actMove, wantTo: away, wantWithin: inviteArrive,
+			wantRule: "prompt", wantKind: ActMove, wantTo: away, wantWithin: inviteArrive,
 		},
 		{
 			name: "in range: confirms", at: 8 * time.Second, events: []Event{StopMove{ObjectID: selfID, Pos: Point{X: 250}}},
-			wantRule: "prompt", wantKind: actTradeConfirm, wantPayload: botwire.EncodeTradeDone(true),
+			wantRule: "prompt", wantKind: ActTradeConfirm, wantPayload: botwire.EncodeTradeDone(true),
 		},
 	})
 }

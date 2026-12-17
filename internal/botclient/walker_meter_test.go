@@ -31,7 +31,7 @@ func TestWalkerIdleMetric(t *testing.T) {
 			from, dest := scenePoint(geotest.UInside, 0, 0), scenePoint(geotest.UBehind, 0, 0)
 			b, _, reg := newNavBrain(t, n, Persona{}, from)
 			a, st := walkStep(t, b, dest, t0)
-			if st != walkWalking || a.kind != actMove {
+			if st != walkWalking || a.kind != ActMove {
 				t.Fatalf("first decision: status %v kind %v (%s), want a move", st, a.kind, b.walk.reason)
 			}
 			if s := reg.Collect(t0); s.NavWalkIdleMillis.Count != 0 {
@@ -52,7 +52,7 @@ func TestWalkerIdleMetric(t *testing.T) {
 				}
 			}
 			now := arrival.Add(tt.delay)
-			if a, st := walkStep(t, b, dest, now); st != walkWalking || a.kind != actMove {
+			if a, st := walkStep(t, b, dest, now); st != walkWalking || a.kind != ActMove {
 				t.Fatalf("next decision: status %v kind %v (%s), want the next segment", st, a.kind, b.walk.reason)
 			}
 			s := reg.Collect(now)
@@ -86,7 +86,7 @@ func TestWalkerEfficiencyMetric(t *testing.T) {
 		if st == walkArrived {
 			break
 		}
-		if st != walkWalking || a.kind != actMove {
+		if st != walkWalking || a.kind != ActMove {
 			t.Fatalf("decision %d: status %v kind %v (%s), want a move", i, st, a.kind, b.walk.reason)
 		}
 		origin, to := moveOrigin(a.payload), moveTarget(a.payload)

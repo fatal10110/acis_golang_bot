@@ -7,10 +7,10 @@ import (
 )
 
 // hoRows are craft rows listing recipes, each at fee 100.
-func hoRows(recipes ...int32) []marketCraftRow {
-	rows := make([]marketCraftRow, 0, len(recipes))
+func hoRows(recipes ...int32) []MarketCraftRow {
+	rows := make([]MarketCraftRow, 0, len(recipes))
 	for _, r := range recipes {
-		rows = append(rows, marketCraftRow{recipe: r, product: projRecipes[r].Product.ItemID, fee: 100})
+		rows = append(rows, MarketCraftRow{recipe: r, product: projRecipes[r].Product.ItemID, fee: 100})
 	}
 	return rows
 }
@@ -112,8 +112,8 @@ func TestProjectWorkshopListsSteps(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			b := newPriorityBrain(t, 400000, false, func(b *Brain) {
-				l := marketListing{kind: storeManufacture, owner: crafterObj, createItem: 3, maxMP: 500, craft: hoRows(tt.craft...)}
-				b.board = marketView{version: 1, listings: []marketListing{l}}
+				l := MarketListing{kind: storeManufacture, owner: crafterObj, createItem: 3, maxMP: 500, craft: hoRows(tt.craft...)}
+				b.board = MarketView{version: 1, listings: []MarketListing{l}}
 			})
 			b.projectPlan(t0)
 			if b.proj.capable != tt.want {
@@ -144,7 +144,7 @@ func TestHandoverClaimNamedWorkshop(t *testing.T) {
 			p := newHandoverPairListing(t, hoRows(tt.craft...))
 			cust, ws := p.cust, p.ws
 			claim, ok := p.r.claim(Point{X: 400}, true)
-			if !ok || !p.r.publish(claim, marketListing{kind: storeManufacture, owner: other, createItem: 3, maxMP: 300, craft: hoRows(wsSwordRcp, projMidRecipe)}, t0) {
+			if !ok || !p.r.publish(claim, MarketListing{kind: storeManufacture, owner: other, createItem: 3, maxMP: 300, craft: hoRows(wsSwordRcp, projMidRecipe)}, t0) {
 				t.Fatal("second workshop listing not published")
 			}
 
@@ -160,7 +160,7 @@ func TestHandoverClaimNamedWorkshop(t *testing.T) {
 			now = at(2 * time.Second)
 			ws.decide(now)
 			st, _ := p.state(now)
-			if claimed := ws.hand.claim != 0; claimed != tt.wantClaim || (st == handoverClaimed) != tt.wantClaim {
+			if claimed := ws.hand.claim != 0; claimed != tt.wantClaim || (st == HandoverClaimed) != tt.wantClaim {
 				t.Fatalf("board %v claim %+v, want claimed %v", st, ws.hand, tt.wantClaim)
 			}
 			if tt.wantClaim {

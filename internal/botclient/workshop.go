@@ -177,11 +177,11 @@ type workshopCycle struct {
 	shopGear shopGearBuy
 	// roster is the roster entry last published (publishRoster), rostered
 	// set while the board holds it.
-	roster   rosterEntry
+	roster   RosterEntry
 	rostered bool
 	// stock is the craft stock last published (publishStock), next
 	// published at stockNext.
-	stock     []stockCount
+	stock     []StockCount
 	stockNext time.Time
 }
 
@@ -305,7 +305,7 @@ func (b *Brain) scrollInReach(now time.Time) bool {
 	}
 	self := b.world.Self.ObjectID
 	for _, e := range b.readBoard(now).handovers {
-		if e.state == handoverPosted && e.customer != self && slices.Contains(e.crafters, self) && b.takesHandover(e) {
+		if e.state == HandoverPosted && e.customer != self && slices.Contains(e.crafters, self) && b.takesHandover(e) {
 			return true
 		}
 	}
@@ -322,7 +322,7 @@ func (b *Brain) saleCalls(now time.Time) bool {
 		return false
 	}
 	for _, e := range b.readBoard(now).handovers {
-		if e.state == handoverPosted && e.price > 0 && e.town == c.roster.town && e.customer != self && slices.Contains(e.crafters, self) && b.takesHandover(e) {
+		if e.state == HandoverPosted && e.price > 0 && e.town == c.roster.town && e.customer != self && slices.Contains(e.crafters, self) && b.takesHandover(e) {
 			return true
 		}
 	}
@@ -342,7 +342,7 @@ func (b *Brain) publishRoster(now time.Time) {
 	if r == nil || self == 0 {
 		return
 	}
-	e := rosterEntry{owner: self, createItem: b.craftLevel(true)}
+	e := RosterEntry{owner: self, createItem: b.craftLevel(true)}
 	town, ok := b.boardTown(now)
 	if !ok {
 		if t := b.nearestTown(b.world.Self.Position(now)); t != nil {
@@ -393,17 +393,17 @@ func (b *Brain) publishStock(now time.Time, rostered bool) {
 // stockCounts is the workshop's craft stock by item: its crafting stock
 // (craftStock) and its private warehouse's craft items, as huntShortfall
 // plans with them.
-func (b *Brain) stockCounts() []stockCount {
+func (b *Brain) stockCounts() []StockCount {
 	stock := b.craftStock()
 	for _, r := range b.wh.private.Contents {
 		if b.cfg.Travel.craftItems[r.TemplateID] {
 			stock[r.TemplateID] += int64(r.Count)
 		}
 	}
-	var out []stockCount
+	var out []StockCount
 	for _, id := range slices.Sorted(maps.Keys(stock)) {
 		if n := stock[id]; n > 0 {
-			out = append(out, stockCount{item: id, count: n})
+			out = append(out, StockCount{item: id, count: n})
 		}
 	}
 	return out
@@ -895,7 +895,7 @@ func (b *Brain) crystalWorth(it Item) bool {
 	if _, ok := b.cfg.Travel.worthCrystallizing(it.TemplateID, b.world.Skills[skillCrystallize].Level); !ok {
 		return false
 	}
-	return !slices.ContainsFunc(b.board.demand, func(d marketDemand) bool { return d.item == it.TemplateID })
+	return !slices.ContainsFunc(b.board.demand, func(d MarketDemand) bool { return d.item == it.TemplateID })
 }
 
 // workshopHold is the workshop's keep hook (docs/crafter-market.md section

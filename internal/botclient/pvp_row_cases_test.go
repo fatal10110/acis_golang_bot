@@ -63,10 +63,10 @@ func TestPvPLongCastRuleEF(t *testing.T) {
 		{"the Warrior out of reach", Point{Y: 400}, 0, true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			b := pvpRowBrain(t, int32(ElvenFighter.ID), 20, "SWORD", lyrWarrior, skillElementalHeal, skillPowerStrike)
+			b := pvpRowBrain(t, int32(ElvenFighter.ID), 20, "SWORD", lyrWarrior, SkillElementalHeal, skillPowerStrike)
 			b.world.Self.HP = 400
 			foeOf(t, b, lyrWarrior, tc.pos, tc.abnormal)
-			if got := castOf(t, b, at(time.Second)) == skillElementalHeal; got != tc.want {
+			if got := castOf(t, b, at(time.Second)) == SkillElementalHeal; got != tc.want {
 				t.Errorf("Elemental Heal %v, want %v", got, tc.want)
 			}
 		})
@@ -115,13 +115,13 @@ func TestPvPControlLandRateStunAttack(t *testing.T) {
 // the move, no damage step; ArenaStay → the stop move and one interval,
 // the walk out once 110 drops.
 func TestPvPBreakOffUltimateDefenseKN(t *testing.T) {
-	udOn := AbnormalStatusUpdate{Effects: []Effect{{SkillID: skillUltimateDefense, Level: 1, Left: 30 * time.Second}}}
+	udOn := AbnormalStatusUpdate{Effects: []Effect{{SkillID: SkillUltimateDefense, Level: 1, Left: 30 * time.Second}}}
 	// udUp puts Ultimate Defense on the bot at when, its 30-minute reuse
 	// running.
 	udUp := func(t *testing.T, b *Brain, when time.Time) {
 		t.Helper()
 		b.handleOne(t, udOn, when)
-		b.world.holdSkill(skillUltimateDefense, when.Add(30*time.Minute))
+		b.world.holdSkill(SkillUltimateDefense, when.Add(30*time.Minute))
 	}
 	knight := func(t *testing.T, skills ...int32) *Brain {
 		b := pvpRowBrain(t, classKnight, 28, "SWORD", lyrWarrior, skills...)
@@ -133,55 +133,55 @@ func TestPvPBreakOffUltimateDefenseKN(t *testing.T) {
 	for _, tc := range []struct {
 		name  string
 		setup func(t *testing.T, b *Brain)
-		kind  actionKind
+		kind  ActionKind
 		skill int32
 	}{
-		{name: "able to outrun: flees, no Ultimate Defense", kind: actMove},
-		{name: "unable to outrun: Ultimate Defense", setup: func(_ *testing.T, b *Brain) { b.world.Self.RunSpeed = 100 }, kind: actCast, skill: skillUltimateDefense},
-		{name: "in a duel: Ultimate Defense", setup: func(t *testing.T, b *Brain) { duelUntil(t, b, DuelFighting, t0) }, kind: actCast, skill: skillUltimateDefense},
-		{name: "under it: no flee, no chase", setup: func(t *testing.T, b *Brain) { udUp(t, b, at(5*time.Second)) }, kind: actHold},
+		{name: "able to outrun: flees, no Ultimate Defense", kind: ActMove},
+		{name: "unable to outrun: Ultimate Defense", setup: func(_ *testing.T, b *Brain) { b.world.Self.RunSpeed = 100 }, kind: ActCast, skill: SkillUltimateDefense},
+		{name: "in a duel: Ultimate Defense", setup: func(t *testing.T, b *Brain) { duelUntil(t, b, DuelFighting, t0) }, kind: ActCast, skill: SkillUltimateDefense},
+		{name: "under it: no flee, no chase", setup: func(t *testing.T, b *Brain) { udUp(t, b, at(5*time.Second)) }, kind: ActHold},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			b := knight(t, skillUltimateDefense, skillShieldStun, skillPowerStrike)
+			b := knight(t, SkillUltimateDefense, skillShieldStun, skillPowerStrike)
 			if tc.setup != nil {
 				tc.setup(t, b)
 			}
 			_, a := b.decide(at(10 * time.Second))
-			if a.kind != tc.kind || tc.kind == actCast && a.skill != tc.skill {
+			if a.kind != tc.kind || tc.kind == ActCast && a.skill != tc.skill {
 				t.Fatalf("action %v skill %d, want %v skill %d", a.kind, a.skill, tc.kind, tc.skill)
 			}
 		})
 	}
 	t.Run("under it: flee sends nothing", func(t *testing.T) {
-		b := knight(t, skillUltimateDefense)
+		b := knight(t, SkillUltimateDefense)
 		udUp(t, b, at(5*time.Second))
-		if a := b.flee(pcID, at(10*time.Second)); a.kind != actHold {
+		if a := b.flee(pcID, at(10*time.Second)); a.kind != ActHold {
 			t.Fatalf("flee %v under Ultimate Defense, want nothing", a.kind)
 		}
 	})
 	t.Run("under it: a karma-free opponent's blink gets the Esc and the move, no damage step", func(t *testing.T) {
-		b := knight(t, skillUltimateDefense, skillDrainHealth, skillShieldStun, skillPowerStrike)
+		b := knight(t, SkillUltimateDefense, SkillDrainHealth, skillShieldStun, skillPowerStrike)
 		udUp(t, b, t0)
 		play(t, b, []beat{
-			{at: 0, kind: actCast, skill: skillDrainHealth},
-			{at: 100 * time.Millisecond, ev: selfCast(skillDrainHealth, 3*time.Second), noDecide: true},
-			{at: time.Second, ev: flagTo(2), kind: actTargetCancel, rule: "guard"},
-			{at: time.Second + 100*time.Millisecond, ev: MagicSkillCanceled{CasterID: selfID}, kind: actMove, rule: "guard"},
-			{at: time.Second + 200*time.Millisecond, ev: ActionFailed{}, kind: actHold},
-			{at: 3 * time.Second, kind: actHold},
+			{at: 0, kind: ActCast, skill: SkillDrainHealth},
+			{at: 100 * time.Millisecond, ev: selfCast(SkillDrainHealth, 3*time.Second), noDecide: true},
+			{at: time.Second, ev: flagTo(2), kind: ActTargetCancel, rule: "guard"},
+			{at: time.Second + 100*time.Millisecond, ev: MagicSkillCanceled{CasterID: selfID}, kind: ActMove, rule: "guard"},
+			{at: time.Second + 200*time.Millisecond, ev: ActionFailed{}, kind: ActHold},
+			{at: 3 * time.Second, kind: ActHold},
 		})
 	})
 	t.Run("under it: the opponent nearing the arena edge gets the Esc and the move", func(t *testing.T) {
-		b := knight(t, skillUltimateDefense, skillDrainHealth)
+		b := knight(t, SkillUltimateDefense, SkillDrainHealth)
 		b.cfg.Travel.zones.Arenas = []datapack.Zone{box(-2000, -2000, 2000, 2000)}
-		b.world.Self.move = stopAt(Point{X: 1840})
+		b.world.Self.move = StopAt(Point{X: 1840})
 		b.handleOne(t, CharInfo{ObjectID: pcID, Name: foeName, ClassID: lyrWarrior, Pos: Point{X: 1300}, RunSpeed: 124, CollisionRadius: 9}, t0)
 		udUp(t, b, t0)
 		play(t, b, []beat{
-			{at: 0, kind: actCast, skill: skillDrainHealth},
-			{at: 100 * time.Millisecond, ev: selfCast(skillDrainHealth, 3*time.Second), noDecide: true},
-			{at: time.Second, ev: StopMove{ObjectID: pcID, Pos: Point{X: 1300, Y: 1800}}, kind: actTargetCancel, rule: "guard"},
-			{at: time.Second + 100*time.Millisecond, ev: MagicSkillCanceled{CasterID: selfID}, kind: actMove, rule: "guard"},
+			{at: 0, kind: ActCast, skill: SkillDrainHealth},
+			{at: 100 * time.Millisecond, ev: selfCast(SkillDrainHealth, 3*time.Second), noDecide: true},
+			{at: time.Second, ev: StopMove{ObjectID: pcID, Pos: Point{X: 1300, Y: 1800}}, kind: ActTargetCancel, rule: "guard"},
+			{at: time.Second + 100*time.Millisecond, ev: MagicSkillCanceled{CasterID: selfID}, kind: ActMove, rule: "guard"},
 		})
 	})
 	t.Run("under it: ArenaStay sends the stop move, then walks out once it ends", func(t *testing.T) {
@@ -199,19 +199,19 @@ func TestPvPBreakOffUltimateDefenseKN(t *testing.T) {
 		stay := at(arenaStay + time.Second)
 		b.handleOne(t, udOn, stay)
 		rule, a := b.decide(stay)
-		if rule != "arena leave" || a.kind != actMove {
+		if rule != "arena leave" || a.kind != ActMove {
 			t.Fatalf("rule %q action %v, want the stop move", rule, a.kind)
 		}
 		if _, err := b.send(a, stay); err != nil {
 			t.Fatal(err)
 		}
 		interval := b.world.swingLength()
-		if rule, a := b.decide(stay.Add(interval + 100*time.Millisecond)); rule != "arena leave" || a.kind != actHold {
+		if rule, a := b.decide(stay.Add(interval + 100*time.Millisecond)); rule != "arena leave" || a.kind != ActHold {
 			t.Fatalf("rule %q action %v under Ultimate Defense after the interval, want the hold", rule, a.kind)
 		}
 		end := stay.Add(interval + 200*time.Millisecond)
 		b.handleOne(t, AbnormalStatusUpdate{}, end)
-		if rule, a := b.decide(end); rule != "arena leave" || a.kind != actMove || moveTarget(a.payload).X <= 0 {
+		if rule, a := b.decide(end); rule != "arena leave" || a.kind != ActMove || moveTarget(a.payload).X <= 0 {
 			t.Fatalf("rule %q action %v once it ended, want the walk out", rule, a.kind)
 		}
 	})
@@ -242,7 +242,7 @@ func TestPvPAreaBystanderWA(t *testing.T) {
 		if !b.stepHeld(pcID, skillPowerSmash, now) {
 			t.Error("a nextActionAttack step goes with a bystander in the pole's cone")
 		}
-		play(t, b, []beat{{at: time.Second, kind: actMove, rule: "guard"}})
+		play(t, b, []beat{{at: time.Second, kind: ActMove, rule: "guard"}})
 		rule, a := b.decide(at(1200 * time.Millisecond))
 		if rule != "attacked" {
 			t.Fatalf("rule %q, want attacked", rule)
@@ -251,8 +251,8 @@ func TestPvPAreaBystanderWA(t *testing.T) {
 		if b.coneHit(pcID, st, Point{X: 90}, now) {
 			t.Fatalf("stand point %v has the bystander in its cone", st)
 		}
-		b.world.Self.move = stopAt(st)
-		if _, a := b.decide(at(2 * time.Second)); a.kind != actAttack {
+		b.world.Self.move = StopAt(st)
+		if _, a := b.decide(at(2 * time.Second)); a.kind != ActAttack {
 			t.Fatalf("at the stand point: %v, want the attack", a.kind)
 		}
 	})
@@ -260,11 +260,11 @@ func TestPvPAreaBystanderWA(t *testing.T) {
 		b := warlord(t, "POLE", Point{X: 60})
 		player(t, b, pvpThird, "x", Point{X: 60, Y: 15}, 1, 0, 9)
 		play(t, b, []beat{
-			{at: time.Second, kind: actCast, skill: skillWarCry},
+			{at: time.Second, kind: ActCast, skill: skillWarCry},
 			{at: 1100 * time.Millisecond, ev: MagicSkillUse{CasterID: selfID, TargetID: selfID, SkillID: skillWarCry, Level: 1}, noDecide: true},
 			{at: 1100 * time.Millisecond, ev: AbnormalStatusUpdate{Effects: []Effect{{SkillID: skillWarCry, Level: 1, Left: time.Hour}}}, noDecide: true},
-			{at: 1200 * time.Millisecond, kind: actHold},
-			{at: 2 * time.Second, ev: DeleteObject{ObjectID: pvpThird}, kind: actAttack},
+			{at: 1200 * time.Millisecond, kind: ActHold},
+			{at: 2 * time.Second, ev: DeleteObject{ObjectID: pvpThird}, kind: ActAttack},
 		})
 	})
 	t.Run("two-handed blunt: Stun Attack, then Power Smash", func(t *testing.T) {

@@ -13,16 +13,16 @@ func TestShotFactorMarket(t *testing.T) {
 	const seller int32 = 7001
 	tests := []struct {
 		name string
-		rows []marketSellRow
+		rows []MarketSellRow
 		gone bool
 		want bool
 	}{
 		{name: "no listing"},
-		{name: "a store lists Soulshot D", rows: []marketSellRow{{item: dSoulshot, count: 156, price: 12}}, want: true},
-		{name: "a store lists Soulshot D over the cap", rows: []marketSellRow{{item: dSoulshot, count: 156, price: 16}}},
-		{name: "a store lists Spiritshot D only", rows: []marketSellRow{{item: dSpiritshot, count: 100, price: 21}}},
-		{name: "a store lists none left", rows: []marketSellRow{{item: dSoulshot, count: 0, price: 12}}},
-		{name: "the listing gone past ListingTTL", rows: []marketSellRow{{item: dSoulshot, count: 156, price: 12}}, gone: true},
+		{name: "a store lists Soulshot D", rows: []MarketSellRow{{item: dSoulshot, count: 156, price: 12}}, want: true},
+		{name: "a store lists Soulshot D over the cap", rows: []MarketSellRow{{item: dSoulshot, count: 156, price: 16}}},
+		{name: "a store lists Spiritshot D only", rows: []MarketSellRow{{item: dSpiritshot, count: 100, price: 21}}},
+		{name: "a store lists none left", rows: []MarketSellRow{{item: dSoulshot, count: 0, price: 12}}},
+		{name: "the listing gone past ListingTTL", rows: []MarketSellRow{{item: dSoulshot, count: 156, price: 12}}, gone: true},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -33,7 +33,7 @@ func TestShotFactorMarket(t *testing.T) {
 			b.cfg.Market = r
 			if tt.rows != nil {
 				claim, ok := r.claim(Point{}, false)
-				if !ok || !r.publish(claim, marketListing{kind: storeSell, owner: seller, name: "workshop", sell: tt.rows}, t0) {
+				if !ok || !r.publish(claim, MarketListing{kind: storeSell, owner: seller, name: "workshop", sell: tt.rows}, t0) {
 					t.Fatal("publish the sell listing")
 				}
 				b.readBoard(at(time.Second))

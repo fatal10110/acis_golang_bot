@@ -46,7 +46,7 @@ func TestSpotFromWater(t *testing.T) {
 				}
 				return
 			}
-			if !ok || a.kind != actMove || moveTarget(a.payload).X >= 5500 {
+			if !ok || a.kind != ActMove || moveTarget(a.payload).X >= 5500 {
 				t.Fatalf("rule took %v, kind %v, want a move west out of the lake", ok, a.kind)
 			}
 		})

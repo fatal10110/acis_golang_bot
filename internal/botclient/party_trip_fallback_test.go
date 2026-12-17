@@ -23,7 +23,7 @@ func TestPartyTripFallback(t *testing.T) {
 	// rule pick there a spotRetry later.
 	land := func(b *Brain) {
 		b.trip.v, b.trip.endedAt = npcVisit{}, at(time.Second)
-		b.world.Self.move = stopAt(Point{X: travelDest})
+		b.world.Self.move = StopAt(Point{X: travelDest})
 		b.ruleSpot(at(time.Second + spotRetry))
 	}
 	tests := []struct {
@@ -96,8 +96,8 @@ func TestPartyTripFallback(t *testing.T) {
 			setup: func(b *Brain) {
 				b.persona.Spots.MaxTravel = 5000
 				b.cfg.Spots.held[1] = 3
-				b.cfg.Travel.gatekeepers = append(b.cfg.Travel.gatekeepers, gatekeeper{
-					npcID: 30059, at: Point{X: 500}, dests: []destination{{index: 5, at: Point{X: 16000, Y: 8000}, price: 3000}},
+				b.cfg.Travel.gatekeepers = append(b.cfg.Travel.gatekeepers, Gatekeeper{
+					npcID: 30059, at: Point{X: 500}, dests: []Destination{{index: 5, at: Point{X: 16000, Y: 8000}, price: 3000}},
 				})
 			},
 			wantGK: 30059, wantIndex: 5,

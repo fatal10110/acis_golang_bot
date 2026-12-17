@@ -25,7 +25,7 @@ type manufactureSession struct {
 	book    []int32
 	// rows are the recipes the list carried, for the market board; cheapest
 	// is the MP the cheapest of them costs a craft.
-	rows     []marketCraftRow
+	rows     []MarketCraftRow
 	cheapest int32
 	// lastOrder is when the open workshop took its last order, the list's
 	// time before any.
@@ -178,7 +178,7 @@ func (b *Brain) workshopRows() []botwire.WorkshopOffer {
 	for i, id := range order {
 		r, fee := m.recipes[id], b.workshopFee(id)
 		rows = append(rows, botwire.WorkshopOffer{RecipeID: id, Cost: fee})
-		c.rows = append(c.rows, marketCraftRow{recipe: id, product: r.Product.ItemID, fee: fee})
+		c.rows = append(c.rows, MarketCraftRow{recipe: id, product: r.Product.ItemID, fee: fee})
 		if i == 0 || r.MPCost < c.cheapest {
 			c.cheapest = r.MPCost
 		}
@@ -213,7 +213,7 @@ func (b *Brain) workshopOrder(e SystemMessage, now time.Time) {
 		return
 	}
 	switch e.ID {
-	case msgS2CreatedForS1ForS3Adena, msgS2S3SCreatedForS1ForS4Adena, msgCreationOfS2ForS1AtS3AdenaFail:
+	case MsgS2CreatedForS1ForS3Adena, MsgS2S3SCreatedForS1ForS4Adena, MsgCreationOfS2ForS1AtS3AdenaFail:
 		st.craft.orders++
 		st.craft.lastOrder = now
 	}

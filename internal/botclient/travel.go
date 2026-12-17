@@ -30,11 +30,11 @@ const (
 // the NPCs with a fixed spawn stand, and what the merchants sell. It is read-only after NewTravelMap, so
 // every bot of a process shares one.
 type TravelMap struct {
-	gatekeepers []gatekeeper
+	gatekeepers []Gatekeeper
 	// dungeonGates are the Seven Signs dungeon gatekeepers (indexDungeonGates),
 	// the trip search's gatekeepers after gatekeepers (TravelMap.gate): only
 	// a member takes one (Brain.gateOpen).
-	dungeonGates []gatekeeper
+	dungeonGates []Gatekeeper
 	// spawns are the fixed spawn points of each NPC template.
 	spawns map[int32][]Point
 	// shops are the buylists of each merchant NPC template a bot can open
@@ -77,8 +77,8 @@ type TravelMap struct {
 	// stacks the stack effect of every skill level that shares a stack type
 	// with one of them, by skill id then level: what stackOf reads the
 	// bot's effects with.
-	buffPotions map[int32]buffPotion
-	stacks      map[int32]map[int32]stackEffect
+	buffPotions map[int32]BuffPotion
+	stacks      map[int32]map[int32]StackEffect
 	// castRanges are the cast ranges of every skill level
 	// (datapack.Skill.CastRange): what the fight sizes a cast's stand
 	// point with (Brain.castReach).
@@ -86,7 +86,7 @@ type TravelMap struct {
 	// skillStacks are the stack effect of every skill level with one
 	// (indexSkillStacks), by skill id then level: what the stack rule weighs
 	// a buff against the effects on its target with (Brain.stackAllows).
-	skillStacks map[int32]map[int32]stackEffect
+	skillStacks map[int32]map[int32]StackEffect
 	// maxCharges are the maxCharges of every charging skill level
 	// (indexMaxCharges): what a ChargeToMax step stops at
 	// (Brain.stepState).
@@ -212,27 +212,27 @@ type TravelMap struct {
 	// multisells are the rows of the multisell lists a spawned NPC's
 	// dialog opens, by product template (indexMultisells): the gear
 	// multisell sources (docs/multisell.md).
-	multisells map[int32][]multisellSource
+	multisells map[int32][]MultisellSource
 	// dualGear are the dual swords list 1001 makes, and luxuryGear the
 	// pieces the luxury lists make (indexExchangeGear).
 	dualGear, luxuryGear []int32
 }
 
-// gatekeeper is one spawned gatekeeper and its adena-priced standard
-// destinations, or a Seven Signs dungeon gatekeeper and its one
+// Gatekeeper is one spawned Gatekeeper and its adena-priced standard
+// destinations, or a Seven Signs dungeon Gatekeeper and its one
 // destination.
-type gatekeeper struct {
+type Gatekeeper struct {
 	npcID int32
 	at    Point
-	dests []destination
+	dests []Destination
 	// seal is the seal governing a dungeon gatekeeper's way in (Avarice a
 	// necropolis, Gnosis a catacomb); 0 for a way out and for a standard
 	// gatekeeper.
 	seal Seal
 }
 
-// destination is a standard destination of a gatekeeper's list.
-type destination struct {
+// Destination is a standard Destination of a gatekeeper's list.
+type Destination struct {
 	// index is its position in the NPC's whole list, other kinds counted:
 	// the list page links it as "teleport <index>" (gatekeeper.Window).
 	index int
@@ -355,18 +355,18 @@ func NewTravelMap(dp *datapack.Datapack, supply SupplyConfig) *TravelMap {
 		if dp.NPCs[id].Type != npcTypeGatekeeper {
 			continue
 		}
-		var dests []destination
+		var dests []Destination
 		for i, t := range dp.Teleports[int(id)] {
 			if t.Kind != travel.KindStandard || t.PriceID != int(adenaID) {
 				continue
 			}
-			dests = append(dests, destination{index: i, at: locationPoint(t.Location), price: int32(t.PriceCount)})
+			dests = append(dests, Destination{index: i, at: locationPoint(t.Location), price: int32(t.PriceCount)})
 		}
 		if len(dests) == 0 {
 			continue
 		}
 		for _, at := range m.spawns[id] {
-			m.gatekeepers = append(m.gatekeepers, gatekeeper{npcID: id, at: at, dests: dests})
+			m.gatekeepers = append(m.gatekeepers, Gatekeeper{npcID: id, at: at, dests: dests})
 		}
 	}
 	m.dungeonGates = indexDungeonGates(dp, m.spawns)
@@ -380,7 +380,7 @@ func NewTravelMap(dp *datapack.Datapack, supply SupplyConfig) *TravelMap {
 // past the Seal of Avarice (the necro link), enter_catacomb<n> past the
 // Seal of Gnosis (cata), exit_* out (exit); the boss rooms' gatekeepers are
 // left out.
-func indexDungeonGates(dp *datapack.Datapack, spawns map[int32][]Point) []gatekeeper {
+func indexDungeonGates(dp *datapack.Datapack, spawns map[int32][]Point) []Gatekeeper {
 	ids := make([]int32, 0)
 	for id, n := range dp.NPCs {
 		if n.Type == npcTypeDungeonGatekeeper {
@@ -388,7 +388,7 @@ func indexDungeonGates(dp *datapack.Datapack, spawns map[int32][]Point) []gateke
 		}
 	}
 	slices.Sort(ids)
-	var out []gatekeeper
+	var out []Gatekeeper
 	for _, id := range ids {
 		alias := dp.NPCs[id].Alias
 		var seal Seal
@@ -409,9 +409,9 @@ func indexDungeonGates(dp *datapack.Datapack, spawns map[int32][]Point) []gateke
 		if len(tps) == 0 {
 			continue
 		}
-		d := destination{at: locationPoint(tps[0]), cmd: cmd}
+		d := Destination{at: locationPoint(tps[0]), cmd: cmd}
 		for _, at := range spawns[id] {
-			out = append(out, gatekeeper{npcID: id, at: at, dests: []destination{d}, seal: seal})
+			out = append(out, Gatekeeper{npcID: id, at: at, dests: []Destination{d}, seal: seal})
 		}
 	}
 	return out
@@ -419,7 +419,7 @@ func indexDungeonGates(dp *datapack.Datapack, spawns map[int32][]Point) []gateke
 
 // gate is gatekeeper gi of the trip search: a standard one below
 // len(gatekeepers), a dungeon gatekeeper past them.
-func (m *TravelMap) gate(gi int) *gatekeeper {
+func (m *TravelMap) gate(gi int) *Gatekeeper {
 	if gi < len(m.gatekeepers) {
 		return &m.gatekeepers[gi]
 	}
@@ -499,7 +499,7 @@ type travelTrip struct {
 	// gk is the gatekeeper's index in the travel map and dest the
 	// destination the trip heads for.
 	gk   int
-	dest destination
+	dest Destination
 	// link is the dungeon gatekeeper's link read from its page
 	// (destination.cmd), empty for a standard gatekeeper's trip.
 	link string
@@ -547,7 +547,7 @@ func (tr *travelTrip) end(now time.Time, shunFor time.Duration) {
 	if shunFor > 0 {
 		tr.shunned.set(tr.gk, now.Add(shunFor))
 	}
-	tr.v, tr.step, tr.dest, tr.link, tr.endedAt, tr.onward = npcVisit{}, tripTalk, destination{}, "", now, 0
+	tr.v, tr.step, tr.dest, tr.link, tr.endedAt, tr.onward = npcVisit{}, tripTalk, Destination{}, "", now, 0
 	tr.follow, tr.gatherSince, tr.price, tr.goal = false, time.Time{}, 0, Point{}
 	tr.fareAt, tr.fareIdle, tr.fares, tr.farePaid = time.Time{}, time.Time{}, 0, 0
 }
@@ -558,7 +558,7 @@ func (tr *travelTrip) sent(a Action, now time.Time) {
 		return
 	}
 	tr.v.sent(a, now)
-	if a.kind == actBypass && a.object == tr.v.obj && tr.step == tripGo {
+	if a.kind == ActBypass && a.object == tr.v.obj && tr.step == tripGo {
 		tr.step, tr.v.waitUntil = tripGone, now.Add(tripDepartTimeout)
 	}
 }
@@ -746,7 +746,7 @@ type tripLabel struct {
 	hops int
 	// gk and dest are the path's first teleport, gk -1 before one.
 	gk   int
-	dest destination
+	dest Destination
 }
 
 // planTrip plans a trip when the spot rule found no spot to claim in
@@ -898,7 +898,7 @@ func (b *Brain) planPath(here navPoint, now time.Time, towns []Point, within flo
 					dl := tripLabel{key: tripKey{kind: tripDestination, at: d.at}, p: dp, cost: l.cost + float64(d.price), price: price, hops: l.hops + 1, gk: gk, dest: first}
 					push(dl)
 					for ti, t := range towns {
-						if dist2D(d.at, t) <= within {
+						if Dist2D(d.at, t) <= within {
 							dl.key = tripKey{kind: tripTown, i: ti}
 							push(dl)
 						}

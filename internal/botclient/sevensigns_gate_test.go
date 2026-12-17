@@ -49,10 +49,10 @@ func TestIndexDungeonGates(t *testing.T) {
 		31095: {{X: -41568, Y: 209344, Z: -5085}}, 31103: {{X: -41568, Y: 210128, Z: -5088}},
 		31111: {{X: 1}}, 31112: {{X: 2}}, 31114: {{X: -53000, Y: -250000, Z: -7900}}, 31115: {{X: 5}}, 30006: {{X: 6}},
 	}
-	want := []gatekeeper{
-		{npcID: 31095, at: Point{X: -41568, Y: 209344, Z: -5085}, seal: SealAvarice, dests: []destination{{at: Point{X: -41570, Y: 209785, Z: -5089}, cmd: "necro"}}},
-		{npcID: 31103, at: Point{X: -41568, Y: 210128, Z: -5088}, dests: []destination{{at: Point{X: -41567, Y: 209292, Z: -5091}, cmd: "exit"}}},
-		{npcID: 31114, at: Point{X: -53000, Y: -250000, Z: -7900}, seal: SealGnosis, dests: []destination{{at: Point{X: -53174, Y: -250275, Z: -7911}, cmd: "cata"}}},
+	want := []Gatekeeper{
+		{npcID: 31095, at: Point{X: -41568, Y: 209344, Z: -5085}, seal: SealAvarice, dests: []Destination{{at: Point{X: -41570, Y: 209785, Z: -5089}, cmd: "necro"}}},
+		{npcID: 31103, at: Point{X: -41568, Y: 210128, Z: -5088}, dests: []Destination{{at: Point{X: -41567, Y: 209292, Z: -5091}, cmd: "exit"}}},
+		{npcID: 31114, at: Point{X: -53000, Y: -250000, Z: -7900}, seal: SealGnosis, dests: []Destination{{at: Point{X: -53174, Y: -250275, Z: -7911}, cmd: "cata"}}},
 	}
 	if got := indexDungeonGates(dp, spawns); !reflect.DeepEqual(got, want) {
 		t.Fatalf("indexDungeonGates = %+v, want %+v", got, want)
@@ -69,7 +69,7 @@ func newGateBrain(t *testing.T, member bool) *Brain {
 	b := newTravelBrain(t, 0)
 	b.world.Inventory.Items = nil
 	b.cfg.Travel.gatekeepers = nil
-	b.cfg.Travel.dungeonGates = []gatekeeper{{npcID: 31114, at: Point{X: 2000}, seal: SealGnosis, dests: []destination{{at: Point{X: travelDest}, cmd: "cata"}}}}
+	b.cfg.Travel.dungeonGates = []Gatekeeper{{npcID: 31114, at: Point{X: 2000}, seal: SealGnosis, dests: []Destination{{at: Point{X: travelDest}, cmd: "cata"}}}}
 	b.cfg.Spots.spots[1].Event = "ssq_event"
 	b.world.Self.Name = signsBot
 	if member {
@@ -92,17 +92,17 @@ func TestSevenSignsGateLeg(t *testing.T) {
 	b := newGateBrain(t, true)
 	runTrainerSteps(t, b, []trainerStep{
 		{name: "no open spot in reach plans the dungeon trip", at: time.Second},
-		{name: "leg to the gatekeeper", at: 2 * time.Second, wantRule: "travel", wantKind: actMove},
+		{name: "leg to the gatekeeper", at: 2 * time.Second, wantRule: "travel", wantKind: ActMove},
 		{
 			name: "gatekeeper in sight: select", at: 3 * time.Second,
-			setup:    func(b *Brain) { b.world.Self.move = stopAt(Point{X: 1900}) },
+			setup:    func(b *Brain) { b.world.Self.move = StopAt(Point{X: 1900}) },
 			events:   []Event{NPCInfo{ObjectID: cataObj, NPCID: 31114, Pos: Point{X: 2000}}},
-			wantRule: "travel", wantKind: actSelect,
+			wantRule: "travel", wantKind: ActSelect,
 		},
-		{name: "talk", at: 4 * time.Second, events: []Event{MyTargetSelected{ObjectID: cataObj}}, wantRule: "travel", wantKind: actTalk},
+		{name: "talk", at: 4 * time.Second, events: []Event{MyTargetSelected{ObjectID: cataObj}}, wantRule: "travel", wantKind: ActTalk},
 		{
 			name: "the page's cata link", at: 5 * time.Second, events: []Event{NpcHtmlMessage{ObjectID: cataObj, HTML: cataPage(cataObj)}},
-			wantRule: "travel", wantKind: actBypass, wantPayload: botwire.EncodeRequestBypassToServer(npcBypass(cataObj, "cata")),
+			wantRule: "travel", wantKind: ActBypass, wantPayload: botwire.EncodeRequestBypassToServer(npcBypass(cataObj, "cata")),
 		},
 		{name: "wait for the teleport", at: 6 * time.Second, wantRule: "travel"},
 	})
@@ -113,7 +113,7 @@ func TestSevenSignsGateLeg(t *testing.T) {
 		t.Fatal(err)
 	}
 	b.appearing = false
-	if rule, a := b.decide(at(8 * time.Second)); rule != "spot" || a.kind != actMove || !b.spot.held || b.spot.idx != 1 {
+	if rule, a := b.decide(at(8 * time.Second)); rule != "spot" || a.kind != ActMove || !b.spot.held || b.spot.idx != 1 {
 		t.Fatalf("after landing = %q %d spot %+v, want a walk to the catacomb spot", rule, a.kind, b.spot)
 	}
 }
@@ -124,7 +124,7 @@ func TestSevenSignsGateLeg(t *testing.T) {
 // shuns the gatekeeper as a standard one's would.
 func TestSevenSignsGateRefused(t *testing.T) {
 	inSight := func(b *Brain) {
-		b.world.Self.move = stopAt(Point{X: 1900})
+		b.world.Self.move = StopAt(Point{X: 1900})
 		b.world.Apply(NPCInfo{ObjectID: cataObj, NPCID: 31114, Pos: Point{X: 2000}}, t0)
 		b.world.Target = cataObj
 	}
@@ -132,8 +132,8 @@ func TestSevenSignsGateRefused(t *testing.T) {
 	b := newGateBrain(t, true)
 	runTrainerSteps(t, b, []trainerStep{
 		{name: "plan", at: time.Second, setup: inSight},
-		{name: "talk", at: 2 * time.Second, wantRule: "travel", wantKind: actTalk},
-		{name: "cata", at: 3 * time.Second, events: []Event{NpcHtmlMessage{ObjectID: cataObj, HTML: cataPage(cataObj)}}, wantRule: "travel", wantKind: actBypass},
+		{name: "talk", at: 2 * time.Second, wantRule: "travel", wantKind: ActTalk},
+		{name: "cata", at: 3 * time.Second, events: []Event{NpcHtmlMessage{ObjectID: cataObj, HTML: cataPage(cataObj)}}, wantRule: "travel", wantKind: ActBypass},
 		{name: "the refusal page", at: 4 * time.Second, events: []Event{NpcHtmlMessage{ObjectID: cataObj, HTML: cataNo}}, wantRule: "travel"},
 		{name: "no teleport", at: 3*time.Second + tripDepartTimeout},
 	})
@@ -154,7 +154,7 @@ func TestSevenSignsGateRefused(t *testing.T) {
 	b = newGateBrain(t, true)
 	runTrainerSteps(t, b, []trainerStep{
 		{name: "plan", at: time.Second, setup: inSight},
-		{name: "talk", at: 2 * time.Second, wantRule: "travel", wantKind: actTalk},
+		{name: "talk", at: 2 * time.Second, wantRule: "travel", wantKind: ActTalk},
 		{name: "a page without the link", at: 3 * time.Second, events: []Event{NpcHtmlMessage{ObjectID: cataObj, HTML: gkPage(cataObj)}}},
 	})
 	if b.trip.v.active() || !b.trip.shunned.held(0, at(time.Hour)) {

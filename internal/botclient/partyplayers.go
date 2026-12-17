@@ -25,7 +25,7 @@ func (b *Brain) slotted() bool {
 // answer per InviteRetry from when it is heard: a join sooner, from a
 // queued player, the one invited or a member, gets nothing. No authority
 // is asked: the whisper costs no database query.
-func (b *Brain) heardJoin(t tell, now time.Time) {
+func (b *Brain) heardJoin(t Tell, now time.Time) {
 	v, slot := &b.partyLead, b.cfg.link.party
 	if v.heard.held(t.name, now) || slices.Contains(v.queue, t.name) ||
 		v.player && v.invitee == t.name || b.partyNamed(t.name) {
@@ -56,7 +56,7 @@ func (b *Brain) heardJoin(t tell, now time.Time) {
 // LeadPolicy.JoinReplies within the hour; the reply counts there and not in
 // ChatPolicy.Total.
 func (b *Brain) joinReply(name, text string, now time.Time) {
-	if b.cfg.markers.Marks(name) || b.orders.reply.kind != actHold ||
+	if b.cfg.markers.Marks(name) || b.orders.reply.kind != ActHold ||
 		!b.cfg.chat.joinAllows(now, b.persona.Lead.withDefaults().JoinReplies) {
 		return
 	}
@@ -71,7 +71,7 @@ func (b *Brain) joinReply(name, text string, now time.Time) {
 // (rule "command") and whispers "invite me" back, but not to a name with
 // the bot marker. Any other bot ignores it (D3), as does every bot of a
 // process without a claim table.
-func (b *Brain) playerInviteMe(t tell, now time.Time) {
+func (b *Brain) playerInviteMe(t Tell, now time.Time) {
 	c, l := b.cfg.PartyClaims, b.cfg.link
 	if c == nil || l == nil || l.party.Kind != CommandJoin || b.persona.Role != RoleSupport || !b.inSlotParty(l.party) {
 		return

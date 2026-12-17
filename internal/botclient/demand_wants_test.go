@@ -16,12 +16,12 @@ func TestWorkshopBoardWants(t *testing.T) {
 		name    string
 		over    int64
 		learned bool
-		want    []wantPiece
+		want    []WantPiece
 	}{
-		{name: "the scroll at its worth", over: 1_000_000, want: []wantPiece{{item: huntPlateScroll, units: 1, price: 200_000}}},
-		{name: "the scroll at the adena left", over: 5000, want: []wantPiece{{item: huntPlateScroll, units: 1, price: 5000}}},
+		{name: "the scroll at its worth", over: 1_000_000, want: []WantPiece{{item: huntPlateScroll, units: 1, price: 200_000}}},
+		{name: "the scroll at the adena left", over: 5000, want: []WantPiece{{item: huntPlateScroll, units: 1, price: 5000}}},
 		{name: "no adena past the floor", over: 0},
-		{name: "a learned target's material", over: 1_000_000, learned: true, want: []wantPiece{{item: wsOre, units: 1, price: 300}}},
+		{name: "a learned target's material", over: 1_000_000, learned: true, want: []WantPiece{{item: wsOre, units: 1, price: 300}}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -34,12 +34,12 @@ func TestWorkshopBoardWants(t *testing.T) {
 			b.world.Apply(ItemList{Items: []Item{adenaStack(int32(b.floor(tierWorkshop) + tt.over))}}, t0)
 			b.demandTick(t0)
 			v, _ := r.snapshot(0, t0)
-			var got []wantPiece
+			var got []WantPiece
 			for _, w := range v.wants {
 				if w.owner != b.world.Self.ObjectID {
 					t.Fatalf("want of owner %d", w.owner)
 				}
-				got = append(got, w.wantPiece)
+				got = append(got, w.WantPiece)
 			}
 			if !slices.Equal(got, tt.want) {
 				t.Fatalf("wants %+v, want %+v", got, tt.want)
@@ -70,18 +70,18 @@ func TestDemandSale(t *testing.T) {
 	ws1, ws2 := saleTownWs, saleTownWs+1
 	tests := []struct {
 		name   string
-		wants  map[int32][]wantPiece
+		wants  map[int32][]WantPiece
 		owners []int32
 		price  int32
 	}{
 		{name: "no want", owners: []int32{ws1, ws2}, price: salePrice},
-		{name: "one wants it higher", wants: map[int32][]wantPiece{
+		{name: "one wants it higher", wants: map[int32][]WantPiece{
 			ws1: {{item: artisanScroll, units: 1, price: 60_000}}, ws2: {{item: artisanScroll, units: 1, price: 50_000}},
 		}, owners: []int32{ws1}, price: 60_000},
-		{name: "both at one price", wants: map[int32][]wantPiece{
+		{name: "both at one price", wants: map[int32][]WantPiece{
 			ws1: {{item: artisanScroll, units: 1, price: 40_000}}, ws2: {{item: artisanScroll, units: 1, price: 40_000}},
 		}, owners: []int32{ws1, ws2}, price: 40_000},
-		{name: "a want of another scroll", wants: map[int32][]wantPiece{
+		{name: "a want of another scroll", wants: map[int32][]WantPiece{
 			ws1: {{item: falchScroll, units: 1, price: 60_000}},
 		}, owners: []int32{ws1, ws2}, price: salePrice},
 	}

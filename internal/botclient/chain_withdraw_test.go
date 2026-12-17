@@ -182,7 +182,7 @@ func TestChainWithdrawBeforeOrder(t *testing.T) {
 	b := newChainKeeperBrain(t, stored, carriedX)
 	b.world.Apply(workshopChar(), t0)
 	runTrainerSteps(t, b, []trainerStep{
-		{name: "the withdrawal first", wantRule: "warehouse", wantKind: actSelect},
+		{name: "the withdrawal first", wantRule: "warehouse", wantKind: ActSelect},
 	})
 	want := []WarehouseRow{{TemplateID: chainY, Count: 1, Object: 901}, {TemplateID: chainZ, Count: 1, Object: 902}}
 	if !b.wh.running || b.wh.from != sourceChain || !reflect.DeepEqual(b.wh.req.Withdraw, want) {
@@ -247,11 +247,11 @@ func TestChainNextKeeper(t *testing.T) {
 	m.spawns[rantNPC], m.keepers[rantNPC] = []Point{{X: 450}}, true
 	b.world.Apply(NPCInfo{ObjectID: rantObj, NPCID: rantNPC, Pos: Point{X: 450}}, t0)
 	runTrainerSteps(t, b, []trainerStep{
-		{name: "select Rant", wantRule: "warehouse", wantKind: actSelect},
-		{name: "talk", at: time.Second, events: []Event{MyTargetSelected{ObjectID: rantObj}}, wantRule: "warehouse", wantKind: actTalk},
-		{name: "chat link", at: 2 * time.Second, events: []Event{keeperPage(rantObj, "Chat 1")}, wantRule: "warehouse", wantKind: actBypass, wantPayload: chatBypass(rantObj, "1")},
-		{name: "freight page: talk again", at: 3 * time.Second, events: []Event{keeperPage(rantObj, "DepositF", "WithdrawF", "Chat 0")}, wantRule: "warehouse", wantKind: actTalk},
-		{name: "first page again: the next keeper", at: 4 * time.Second, events: []Event{keeperPage(rantObj, "Chat 1")}, wantRule: "warehouse", wantKind: actSelect},
+		{name: "select Rant", wantRule: "warehouse", wantKind: ActSelect},
+		{name: "talk", at: time.Second, events: []Event{MyTargetSelected{ObjectID: rantObj}}, wantRule: "warehouse", wantKind: ActTalk},
+		{name: "chat link", at: 2 * time.Second, events: []Event{keeperPage(rantObj, "Chat 1")}, wantRule: "warehouse", wantKind: ActBypass, wantPayload: chatBypass(rantObj, "1")},
+		{name: "freight page: talk again", at: 3 * time.Second, events: []Event{keeperPage(rantObj, "DepositF", "WithdrawF", "Chat 0")}, wantRule: "warehouse", wantKind: ActTalk},
+		{name: "first page again: the next keeper", at: 4 * time.Second, events: []Event{keeperPage(rantObj, "Chat 1")}, wantRule: "warehouse", wantKind: ActSelect},
 	})
 	want := []WarehouseRow{{TemplateID: chainX, Count: 2, Object: 900}, {TemplateID: chainY, Count: 1, Object: 901}}
 	if !b.wh.noPrivate[rantNPC] || b.wh.v.npcID != keeperNPC || b.wh.from != sourceChain || !reflect.DeepEqual(b.wh.req.Withdraw, want) {

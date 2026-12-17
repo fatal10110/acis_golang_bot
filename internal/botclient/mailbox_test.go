@@ -13,7 +13,7 @@ import (
 
 // linkBrain gives b a Bot's link, as a session does, holding order.
 func linkBrain(b *Brain, order standing) *botLink {
-	l := &botLink{mail: make(chan mail, mailboxSize), order: order}
+	l := &botLink{mail: make(chan Mail, mailboxSize), order: order}
 	l.board.store(Status{})
 	b.cfg.link, b.mail = l, l.mail
 	return l
@@ -128,7 +128,7 @@ func TestPanelGo(t *testing.T) {
 		if err := b.panelOrder(Command{Kind: CommandGo, Arg: tt.spot}, false, at(time.Second)); !errors.Is(err, tt.want) {
 			t.Fatalf("go %s = %v, want %v", tt.spot, err, tt.want)
 		}
-		if !b.orders.stay || b.orders.reply.kind != actHold || l.order.cmd.Kind != 0 {
+		if !b.orders.stay || b.orders.reply.kind != ActHold || l.order.cmd.Kind != 0 {
 			t.Fatalf("go %s: orders %+v, standing %+v; want unchanged", tt.spot, b.orders, l.order)
 		}
 	}
@@ -160,7 +160,7 @@ func TestPanelLeaveLogout(t *testing.T) {
 	if err := b.panelOrder(Command{Kind: CommandLeave}, false, at(time.Second)); err != nil {
 		t.Fatalf("leave = %v", err)
 	}
-	if name, a := b.decide(at(2 * time.Second)); name != "command" || a.payload[0] != leavePartyAction().payload[0] {
+	if name, a := b.decide(at(2 * time.Second)); name != "command" || a.payload[0] != LeavePartyAction().payload[0] {
 		t.Fatalf("decide = %q % x, want command withdrawing", name, a.payload)
 	}
 	if err := b.panelOrder(Command{Kind: CommandLogout}, false, at(3*time.Second)); err != nil {
@@ -178,7 +178,7 @@ func TestPanelStanding(t *testing.T) {
 	newBrain := func(t *testing.T, order standing) (*Brain, *botLink) {
 		w := newTestWorld(t)
 		w.Self.HP, w.Self.MaxHP, w.Self.MP, w.Self.MaxMP = 100, 100, 100, 100
-		l := &botLink{mail: make(chan mail, mailboxSize), order: order}
+		l := &botLink{mail: make(chan Mail, mailboxSize), order: order}
 		l.board.store(Status{})
 		cfg := BrainConfig{Persona: DefaultPersona(), Rand: rand.New(rand.NewPCG(1, 2)), link: l}
 		cfg.Spots = NewSpotRegistry([]datapack.Spot{testSpot("Wolves", 5000, 0, 1, 3, 3)}, 1)
@@ -223,7 +223,7 @@ func TestPanelStanding(t *testing.T) {
 	}
 	t.Run("whisper overrides", func(t *testing.T) {
 		b, l := newBrain(t, standing{cmd: Command{Kind: CommandFollow, Arg: "Friend"}})
-		b.obey(verdict{tell: tell{sender: gmID, name: "GM", cmd: command{kind: cmdStay}}, ok: true}, at(time.Second))
+		b.obey(Verdict{Tell: Tell{sender: gmID, name: "GM", cmd: command{kind: cmdStay}}, ok: true}, at(time.Second))
 		b.world.Apply(CharInfo{ObjectID: pcID, Name: "Friend"}, at(time.Second))
 		b.resolveOrder()
 		if b.followed() != 0 || !b.orders.stay || l.order.cmd.Kind != CommandFollow {
@@ -240,12 +240,12 @@ func TestBrainRunMailbox(t *testing.T) {
 	l := linkBrain(b, standing{})
 	done, errc := make(chan struct{}), make(chan error, 1)
 	go func() { errc <- b.Run(done, nil) }()
-	stay := mail{cmd: Command{Kind: CommandStay}, answer: make(chan error, 1)}
+	stay := Mail{cmd: Command{Kind: CommandStay}, answer: make(chan error, 1)}
 	l.mail <- stay
 	if err := <-stay.answer; err != nil {
 		t.Fatalf("stay answered %v", err)
 	}
-	logout := mail{cmd: Command{Kind: CommandLogout}, answer: make(chan error, 1)}
+	logout := Mail{cmd: Command{Kind: CommandLogout}, answer: make(chan error, 1)}
 	l.mail <- logout
 	if err := <-logout.answer; err != nil {
 		t.Fatalf("logout answered %v", err)

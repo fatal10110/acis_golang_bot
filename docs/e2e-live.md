@@ -171,7 +171,7 @@ Operational limits, not persona defaults; unit-tested with a fake target (`inter
   character of the minted namespace (`<prefix>mint<N>Bot`), never another level (a ban is one
   below 0) and nothing else. The GM targets only run
   objects, so a command that falls back on its target cannot reach anyone else.
-- **Pacing:** every frame a scenario sends passes the bot's pacer (`botclient.Pacer`); GM
+- **Pacing:** every frame a scenario sends passes the bot's pacer (`botclient.ConnPacer`); GM
   commands are also spaced like dialog clicks.
 
 ## What a run creates and leaves behind

@@ -38,8 +38,8 @@ func TestPvPRowSongKits(t *testing.T) {
 		got  []Step
 		want []int32
 	}{
-		{"EK", elvenKnightPvP, []int32{skillUltimateDefense, skillDeflectArrow, skillEntangle, skillEntangle, skillAggression}},
-		{"PK", palusKnightPvP, []int32{skillUltimateDefense, skillDeflectArrow, skillPoison, skillPowerBreak, skillFreezingStrike, skillAggression}},
+		{"EK", elvenKnightPvP, []int32{SkillUltimateDefense, skillDeflectArrow, skillEntangle, skillEntangle, skillAggression}},
+		{"PK", palusKnightPvP, []int32{SkillUltimateDefense, skillDeflectArrow, skillPoison, skillPowerBreak, skillFreezingStrike, skillAggression}},
 	} {
 		got := make([]int32, len(tc.got))
 		for i, st := range tc.got {
@@ -80,7 +80,7 @@ func TestPvPRowSS(t *testing.T) {
 // Freezing Strike, to break off (Drain Health, the sustain, cooling); Deflect Arrow against an
 // archer.
 func TestPvPRowBD(t *testing.T) {
-	all := []int32{skillPoison, skillPowerBreak, skillFreezingStrike, skillArrest, skillDrainHealth, skillSting, skillAggression, skillDeflectArrow}
+	all := []int32{skillPoison, skillPowerBreak, skillFreezingStrike, skillArrest, SkillDrainHealth, skillSting, skillAggression, skillDeflectArrow}
 	playRow(t, classBladedancer, []rowCase{
 		{name: "a Cleric, opened, at 55: Arrest (control before the DOT)", level: 55, weapon: "DUAL", skills: all, opp: lyrCleric, setup: opened, want: skillArrest},
 		{name: "a Cleric, opened, at 54: Poison", level: 54, weapon: "DUAL", skills: all, opp: lyrCleric, setup: opened, want: skillPoison},
@@ -93,15 +93,15 @@ func TestPvPRowBD(t *testing.T) {
 		},
 		{
 			name: "breaking off from a foe at 100: Arrest", level: 55, weapon: "DUAL", skills: all, opp: lyrWarrior,
-			setup: both(opened, warriorAt(100), breakingOff, cooling(skillDrainHealth)), want: skillArrest,
+			setup: both(opened, warriorAt(100), breakingOff, cooling(SkillDrainHealth)), want: skillArrest,
 		},
 		{
 			name: "breaking off from a foe at 450, beyond Arrest's 150: Freezing Strike, no Arrest", level: 55, weapon: "DUAL", skills: all, opp: lyrWarrior,
-			setup: both(opened, warriorAt(450), breakingOff, cooling(skillDrainHealth)), want: skillFreezingStrike, not: []int32{skillArrest},
+			setup: both(opened, warriorAt(450), breakingOff, cooling(SkillDrainHealth)), want: skillFreezingStrike, not: []int32{skillArrest},
 		},
 		{
 			name: "breaking off, Arrest cooling: Freezing Strike", level: 55, weapon: "DUAL", skills: all, opp: lyrWarrior,
-			setup: both(opened, breakingOff, cooling(skillDrainHealth, skillArrest)), want: skillFreezingStrike,
+			setup: both(opened, breakingOff, cooling(SkillDrainHealth, skillArrest)), want: skillFreezingStrike,
 		},
 		{name: "an archer: Deflect Arrow", level: 55, weapon: "DUAL", skills: all, opp: lyrWarrior, setup: func(_ *testing.T, b *Brain) { asArcher(b) }, want: skillDeflectArrow},
 	})
@@ -140,7 +140,7 @@ func TestPvPRowBDBladeDance(t *testing.T) {
 				}
 			}
 			_, a := b.decide(now)
-			if a.kind != actCast || a.skill != tc.want {
+			if a.kind != ActCast || a.skill != tc.want {
 				t.Fatalf("action %v skill %d, want the cast of %d", a.kind, a.skill, tc.want)
 			}
 		})

@@ -224,14 +224,14 @@ func TestDyesDue(t *testing.T) {
 func TestBrainDyes(t *testing.T) {
 	b := newDyeBrain(t, 1, 30, 2, nil, adenaStack(200000), dyeStack(200, dyeStr, 10), dyeStack(201, dyeDex, 10))
 	runTrainerSteps(t, b, []trainerStep{
-		{name: "talk", at: time.Second, setup: makerInSight, wantRule: "dyes", wantKind: actTalk},
+		{name: "talk", at: time.Second, setup: makerInSight, wantRule: "dyes", wantKind: ActTalk},
 		{name: "wait for the page", at: 2 * time.Second, wantRule: "dyes"},
-		{name: "the Draw link", at: 3 * time.Second, events: []Event{makerPage(makerObj)}, wantRule: "dyes", wantKind: actBypass, wantPayload: masterBypass(makerObj, "Draw")},
+		{name: "the Draw link", at: 3 * time.Second, events: []Event{makerPage(makerObj)}, wantRule: "dyes", wantKind: ActBypass, wantPayload: masterBypass(makerObj, "Draw")},
 		{name: "wait for the window", at: 4 * time.Second, wantRule: "dyes"},
-		{name: "draw symbol 1", at: 5 * time.Second, events: []Event{drawWindow(1, 6)}, wantRule: "dyes", wantKind: actHennaEquip, wantPayload: botwire.EncodeRequestHennaEquip(1)},
+		{name: "draw symbol 1", at: 5 * time.Second, events: []Event{drawWindow(1, 6)}, wantRule: "dyes", wantKind: ActHennaEquip, wantPayload: botwire.EncodeRequestHennaEquip(1)},
 		{name: "wait for HennaInfo", at: 6 * time.Second, wantRule: "dyes"},
 		{name: "wait for the inventory", at: 7 * time.Second, events: []Event{HennaInfo{MaxSlots: 2, Worn: []WornSymbol{{SymbolID: 1, Active: 1}}}, SystemMessage{ID: 877}}, wantRule: "dyes"},
-		{name: "draw symbol 6", at: 8 * time.Second, events: []Event{spent(200, dyeStr, 0)}, wantRule: "dyes", wantKind: actHennaEquip, wantPayload: botwire.EncodeRequestHennaEquip(6)},
+		{name: "draw symbol 6", at: 8 * time.Second, events: []Event{spent(200, dyeStr, 0)}, wantRule: "dyes", wantKind: ActHennaEquip, wantPayload: botwire.EncodeRequestHennaEquip(6)},
 		{name: "wait again", at: 9 * time.Second, wantRule: "dyes"},
 	})
 	if err := b.handle([]Event{HennaInfo{MaxSlots: 2, Worn: []WornSymbol{{SymbolID: 1, Active: 1}, {SymbolID: 6, Active: 6}}}, spent(201, dyeDex, 0)}, at(10*time.Second)); err != nil {
@@ -252,13 +252,13 @@ func TestBrainDyes(t *testing.T) {
 func TestBrainDyesInventoryFirst(t *testing.T) {
 	b := newDyeBrain(t, 1, 30, 2, nil, adenaStack(200000), dyeStack(200, dyeStr, 10), dyeStack(201, dyeDex, 10))
 	runTrainerSteps(t, b, []trainerStep{
-		{name: "talk", at: time.Second, setup: makerInSight, wantRule: "dyes", wantKind: actTalk},
-		{name: "the Draw link", at: 3 * time.Second, events: []Event{makerPage(makerObj)}, wantRule: "dyes", wantKind: actBypass, wantPayload: masterBypass(makerObj, "Draw")},
-		{name: "draw symbol 1", at: 5 * time.Second, events: []Event{drawWindow(1, 6)}, wantRule: "dyes", wantKind: actHennaEquip, wantPayload: botwire.EncodeRequestHennaEquip(1)},
+		{name: "talk", at: time.Second, setup: makerInSight, wantRule: "dyes", wantKind: ActTalk},
+		{name: "the Draw link", at: 3 * time.Second, events: []Event{makerPage(makerObj)}, wantRule: "dyes", wantKind: ActBypass, wantPayload: masterBypass(makerObj, "Draw")},
+		{name: "draw symbol 1", at: 5 * time.Second, events: []Event{drawWindow(1, 6)}, wantRule: "dyes", wantKind: ActHennaEquip, wantPayload: botwire.EncodeRequestHennaEquip(1)},
 		{name: "the inventory first", at: 6 * time.Second, events: []Event{spent(200, dyeStr, 0)}, wantRule: "dyes"},
 		{name: "HennaInfo after it", at: 7 * time.Second, events: []Event{HennaInfo{MaxSlots: 2, Worn: []WornSymbol{{SymbolID: 1, Active: 1}}}}, wantRule: "dyes"},
 		{name: "still waiting", at: 5*time.Second + dyeReplyTimeout - time.Millisecond, wantRule: "dyes"},
-		{name: "draw symbol 6", at: 5*time.Second + dyeReplyTimeout, wantRule: "dyes", wantKind: actHennaEquip, wantPayload: botwire.EncodeRequestHennaEquip(6)},
+		{name: "draw symbol 6", at: 5*time.Second + dyeReplyTimeout, wantRule: "dyes", wantKind: ActHennaEquip, wantPayload: botwire.EncodeRequestHennaEquip(6)},
 	})
 	if !b.dyes.retryAt.IsZero() {
 		t.Fatalf("visit %+v, want no back-off", b.dyes)
@@ -272,29 +272,29 @@ func TestBrainDyesSecondProfession(t *testing.T) {
 	b := newDyeBrain(t, 8, 40, 3, []WornSymbol{{SymbolID: 1, Active: 0}, {SymbolID: 6, Active: 0}},
 		adenaStack(1000000), dyeStack(200, dyeStr2, 10), dyeStack(201, dyeDex2, 20))
 	runTrainerSteps(t, b, []trainerStep{
-		{name: "talk", at: time.Second, setup: makerInSight, wantRule: "dyes", wantKind: actTalk},
-		{name: "remove symbol 1", at: 2 * time.Second, events: []Event{makerPage(makerObj)}, wantRule: "dyes", wantKind: actHennaUnequip, wantPayload: botwire.EncodeRequestHennaUnequip(1)},
+		{name: "talk", at: time.Second, setup: makerInSight, wantRule: "dyes", wantKind: ActTalk},
+		{name: "remove symbol 1", at: 2 * time.Second, events: []Event{makerPage(makerObj)}, wantRule: "dyes", wantKind: ActHennaUnequip, wantPayload: botwire.EncodeRequestHennaUnequip(1)},
 		{name: "wait for HennaInfo", at: 3 * time.Second, wantRule: "dyes"},
 		{
 			name: "remove symbol 6", at: 4 * time.Second,
 			events:   []Event{HennaInfo{MaxSlots: 3, Worn: []WornSymbol{{SymbolID: 6, Active: 0}}}, spent(202, dyeStr, 5)},
-			wantRule: "dyes", wantKind: actHennaUnequip, wantPayload: botwire.EncodeRequestHennaUnequip(6),
+			wantRule: "dyes", wantKind: ActHennaUnequip, wantPayload: botwire.EncodeRequestHennaUnequip(6),
 		},
 		{
 			name: "the Draw link", at: 5 * time.Second,
 			events:   []Event{HennaInfo{MaxSlots: 3}, spent(203, dyeDex, 5)},
-			wantRule: "dyes", wantKind: actBypass, wantPayload: masterBypass(makerObj, "Draw"),
+			wantRule: "dyes", wantKind: ActBypass, wantPayload: masterBypass(makerObj, "Draw"),
 		},
-		{name: "draw symbol 42", at: 6 * time.Second, events: []Event{drawWindow(37, 42)}, wantRule: "dyes", wantKind: actHennaEquip, wantPayload: botwire.EncodeRequestHennaEquip(42)},
+		{name: "draw symbol 42", at: 6 * time.Second, events: []Event{drawWindow(37, 42)}, wantRule: "dyes", wantKind: ActHennaEquip, wantPayload: botwire.EncodeRequestHennaEquip(42)},
 		{
 			name: "draw symbol 37", at: 7 * time.Second,
 			events:   []Event{HennaInfo{MaxSlots: 3, Worn: []WornSymbol{{SymbolID: 42, Active: 42}}}, spent(201, dyeDex2, 10)},
-			wantRule: "dyes", wantKind: actHennaEquip, wantPayload: botwire.EncodeRequestHennaEquip(37),
+			wantRule: "dyes", wantKind: ActHennaEquip, wantPayload: botwire.EncodeRequestHennaEquip(37),
 		},
 		{
 			name: "draw symbol 42 again", at: 8 * time.Second,
 			events:   []Event{HennaInfo{MaxSlots: 3, Worn: []WornSymbol{{SymbolID: 42, Active: 42}, {SymbolID: 37, Active: 37}}}, spent(200, dyeStr2, 0)},
-			wantRule: "dyes", wantKind: actHennaEquip, wantPayload: botwire.EncodeRequestHennaEquip(42),
+			wantRule: "dyes", wantKind: ActHennaEquip, wantPayload: botwire.EncodeRequestHennaEquip(42),
 		},
 	})
 	if err := b.handle([]Event{HennaInfo{MaxSlots: 3, Worn: []WornSymbol{{SymbolID: 42, Active: 42}, {SymbolID: 37, Active: 37}, {SymbolID: 42, Active: 42}}}, spent(201, dyeDex2, 0)}, at(9*time.Second)); err != nil {
@@ -321,14 +321,14 @@ func TestBrainDyesBacksOff(t *testing.T) {
 		// after is when the visit is checked, from the request.
 		after time.Duration
 		// wantKind is the first request, actHold for none.
-		wantKind actionKind
+		wantKind ActionKind
 	}{
-		{name: "CantDrawSymbol", listed: true, events: []Event{SystemMessage{ID: msgCantDrawSymbol}}, wantKind: actHennaEquip},
-		{name: "SymbolsFull", listed: true, events: []Event{SystemMessage{ID: msgSymbolsFull}}, wantKind: actHennaEquip},
-		{name: "YouNotEnoughAdena", listed: true, events: []Event{SystemMessage{ID: msgNotEnoughAdena}}, wantKind: actHennaEquip},
-		{name: "NotEnoughItems", listed: true, events: []Event{SystemMessage{ID: msgNotEnoughItems}}, wantKind: actHennaEquip},
-		{name: "silence", listed: true, after: dyeReplyTimeout, wantKind: actHennaEquip},
-		{name: "no window", after: dyeReplyTimeout, wantKind: actBypass},
+		{name: "CantDrawSymbol", listed: true, events: []Event{SystemMessage{ID: msgCantDrawSymbol}}, wantKind: ActHennaEquip},
+		{name: "SymbolsFull", listed: true, events: []Event{SystemMessage{ID: msgSymbolsFull}}, wantKind: ActHennaEquip},
+		{name: "YouNotEnoughAdena", listed: true, events: []Event{SystemMessage{ID: msgNotEnoughAdena}}, wantKind: ActHennaEquip},
+		{name: "NotEnoughItems", listed: true, events: []Event{SystemMessage{ID: msgNotEnoughItems}}, wantKind: ActHennaEquip},
+		{name: "silence", listed: true, after: dyeReplyTimeout, wantKind: ActHennaEquip},
+		{name: "no window", after: dyeReplyTimeout, wantKind: ActBypass},
 		{name: "symbol not offered", listed: true, window: drawWindow(8)},
 	}
 	for _, tt := range tests {
@@ -345,7 +345,7 @@ func TestBrainDyesBacksOff(t *testing.T) {
 			}
 			now := at(sentAt)
 			rule, a := b.decide(now)
-			if tt.wantKind == actHold {
+			if tt.wantKind == ActHold {
 				if rule == "dyes" || b.dyes.v.active() || !b.dyes.retryAt.Equal(now.Add(visitShunFor)) {
 					t.Fatalf("decide = %q, visit %+v: want it ended for visitShunFor", rule, b.dyes)
 				}

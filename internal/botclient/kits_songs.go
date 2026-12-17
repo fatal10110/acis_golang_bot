@@ -35,14 +35,14 @@ var (
 	// (swordSingerPvP).
 	swordSingerKit = ClassKit{
 		Skills: []int32{
-			skillAggression, skillEntangle, skillPowerStrike, skillElementalHeal, skillUltimateDefense,
+			skillAggression, skillEntangle, skillPowerStrike, SkillElementalHeal, SkillUltimateDefense,
 			skillDefenseAura, skillAttackAura, skillDeflectArrow, skillSpiritBarrier,
 			skillSongOfWarding, skillSongOfWind, skillSongOfHunter, skillSongOfEarth, skillSongOfVitality,
 			skillArrest,
 		},
 		Rotation: []Step{
-			{Skill: skillElementalHeal, Target: TargetSelf, SelfHPBelow: 50},
-			{Skill: skillUltimateDefense, Target: TargetSelf, SelfHPBelow: 20},
+			{Skill: SkillElementalHeal, Target: TargetSelf, SelfHPBelow: 50},
+			{Skill: SkillUltimateDefense, Target: TargetSelf, SelfHPBelow: 20},
 			{Skill: skillAggression, Opener: true},
 			{Skill: skillEntangle, Opener: true},
 			{Skill: skillPowerStrike},
@@ -71,16 +71,16 @@ var (
 	// (bladedancerPvP).
 	bladedancerKit = ClassKit{
 		Skills: []int32{
-			skillAggression, skillDrainHealth, skillPowerBreak, skillSting, skillFreezingStrike, skillPowerStrike,
-			skillUltimateDefense, skillDefenseAura, skillAttackAura, skillDeflectArrow, skillPoison,
+			skillAggression, SkillDrainHealth, skillPowerBreak, skillSting, skillFreezingStrike, skillPowerStrike,
+			SkillUltimateDefense, skillDefenseAura, skillAttackAura, skillDeflectArrow, skillPoison,
 			skillPoisonBladeDance, skillDemonicBladeDance,
 			skillDanceOfFire, skillDanceOfInspiration, skillDanceOfWarrior, skillDanceOfFury, skillDanceOfVampire,
 			skillArrest,
 		},
 		Rotation: []Step{
-			{Skill: skillDrainHealth, SelfHPBelow: 60},
-			{Skill: skillUltimateDefense, Target: TargetSelf, SelfHPBelow: 20},
-			{Skill: skillDrainHealth, Opener: true},
+			{Skill: SkillDrainHealth, SelfHPBelow: 60},
+			{Skill: SkillUltimateDefense, Target: TargetSelf, SelfHPBelow: 20},
+			{Skill: SkillDrainHealth, Opener: true},
 			{Skill: skillPowerBreak, Opener: true},
 			{Skill: skillPoisonBladeDance, Attackers: 2},
 			{Skill: skillDemonicBladeDance, Attackers: 2},

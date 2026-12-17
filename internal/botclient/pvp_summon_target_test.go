@@ -46,7 +46,7 @@ func TestPvPSummonFirst(t *testing.T) {
 		// action, a zero wantObject checking none; notObject an object the
 		// action must not be on.
 		wantRule   string
-		wantKind   actionKind
+		wantKind   ActionKind
 		wantObject int32
 		notObject  int32
 		check      func(t *testing.T, b *Brain)
@@ -54,12 +54,12 @@ func TestPvPSummonFirst(t *testing.T) {
 		{
 			name:     "an owner standing back is fought, not its summon",
 			setup:    func(t *testing.T, b *Brain) { pair(t, b, Point{Y: -300}, 100, 0) },
-			wantRule: "attacked", wantKind: actSelect, wantObject: pvpThird,
+			wantRule: "attacked", wantKind: ActSelect, wantObject: pvpThird,
 		},
 		{
 			name:     "a summon dealing over twice its owner's damage is selected first",
 			setup:    func(t *testing.T, b *Brain) { pair(t, b, Point{Y: -300}, 100, 20) },
-			wantRule: "attacked", wantKind: actSelect, wantObject: pvpSummon,
+			wantRule: "attacked", wantKind: ActSelect, wantObject: pvpSummon,
 			check: func(t *testing.T, b *Brain) {
 				if hits := b.attackers(now); len(hits) != 1 || hits[0] != pvpSummon || b.damageOf(pvpSummon, now) != 120 {
 					t.Errorf("attackers = %#x, summon damage %d, want the summon alone standing in for its owner, 120", hits, b.damageOf(pvpSummon, now))
@@ -69,7 +69,7 @@ func TestPvPSummonFirst(t *testing.T) {
 		{
 			name:     "a summon dealing under twice its owner's damage leaves the owner first",
 			setup:    func(t *testing.T, b *Brain) { pair(t, b, Point{Y: -300}, 30, 20) },
-			wantRule: "attacked", wantKind: actSelect, wantObject: pvpThird,
+			wantRule: "attacked", wantKind: ActSelect, wantObject: pvpThird,
 		},
 		{
 			name: "a selected summon still out-hitting its owner is attacked with a plain Action",
@@ -77,7 +77,7 @@ func TestPvPSummonFirst(t *testing.T) {
 				pair(t, b, Point{Y: -300}, 30, 20)
 				b.world.Target = pvpSummon
 			},
-			wantRule: "attacked", wantKind: actAttack, wantObject: pvpSummon,
+			wantRule: "attacked", wantKind: ActAttack, wantObject: pvpSummon,
 			check: func(t *testing.T, b *Brain) {
 				if b.forced(pvpSummon, now) {
 					t.Error("an attack on the summon would be forced")
@@ -90,7 +90,7 @@ func TestPvPSummonFirst(t *testing.T) {
 				pair(t, b, Point{Y: -300}, 15, 20)
 				b.world.Target = pvpSummon
 			},
-			wantRule: "attacked", wantKind: actSelect, wantObject: pvpThird,
+			wantRule: "attacked", wantKind: ActSelect, wantObject: pvpThird,
 		},
 		{
 			name: "a pet that healed its owner is selected first",
@@ -98,7 +98,7 @@ func TestPvPSummonFirst(t *testing.T) {
 				pair(t, b, Point{Y: -300}, 5, 40)
 				healed(t, b, t0)
 			},
-			wantRule: "attacked", wantKind: actSelect, wantObject: pvpSummon,
+			wantRule: "attacked", wantKind: ActSelect, wantObject: pvpSummon,
 		},
 		{
 			name: "a pet healing the bot's target takes the target's place",
@@ -107,7 +107,7 @@ func TestPvPSummonFirst(t *testing.T) {
 				b.world.Target = pvpThird
 				healed(t, b, t0)
 			},
-			wantRule: "attacked", wantKind: actSelect, wantObject: pvpSummon,
+			wantRule: "attacked", wantKind: ActSelect, wantObject: pvpSummon,
 		},
 		{
 			name: "a heal older than enemyHealerFor no longer counts",
@@ -115,7 +115,7 @@ func TestPvPSummonFirst(t *testing.T) {
 				pair(t, b, Point{Y: -300}, 5, 40)
 				healed(t, b, now.Add(-enemyHealerFor-time.Second))
 			},
-			wantRule: "attacked", wantKind: actSelect, wantObject: pvpThird,
+			wantRule: "attacked", wantKind: ActSelect, wantObject: pvpThird,
 		},
 		{
 			name: "a heal exactly enemyHealerFor ago still counts",
@@ -123,7 +123,7 @@ func TestPvPSummonFirst(t *testing.T) {
 				pair(t, b, Point{Y: -300}, 5, 40)
 				healed(t, b, now.Add(-enemyHealerFor))
 			},
-			wantRule: "attacked", wantKind: actSelect, wantObject: pvpSummon,
+			wantRule: "attacked", wantKind: ActSelect, wantObject: pvpSummon,
 		},
 		{
 			name: "a pet's heal on another player does not count",
@@ -131,7 +131,7 @@ func TestPvPSummonFirst(t *testing.T) {
 				pair(t, b, Point{Y: -300}, 5, 40)
 				b.handleOne(t, MagicSkillUse{CasterID: pvpSummon, TargetID: pcID, SkillID: skillHealTrick, Level: 1}, t0)
 			},
-			wantRule: "attacked", wantKind: actSelect, wantObject: pvpThird,
+			wantRule: "attacked", wantKind: ActSelect, wantObject: pvpThird,
 		},
 		{
 			name: "a clean summon is never fought first, whatever it dealt",
@@ -140,7 +140,7 @@ func TestPvPSummonFirst(t *testing.T) {
 				healed(t, b, t0)
 				b.handleOne(t, RelationChanged{ObjectID: pvpSummon}, t0)
 			},
-			wantRule: "attacked", wantKind: actSelect, wantObject: pvpThird,
+			wantRule: "attacked", wantKind: ActSelect, wantObject: pvpThird,
 		},
 		{
 			name: "a summon with karma paying off is fought first",
@@ -148,7 +148,7 @@ func TestPvPSummonFirst(t *testing.T) {
 				pair(t, b, Point{Y: -300}, 100, 20)
 				b.handleOne(t, RelationChanged{ObjectID: pvpSummon, Karma: 100}, t0)
 			},
-			wantRule: "attacked", wantKind: actSelect, wantObject: pvpSummon,
+			wantRule: "attacked", wantKind: ActSelect, wantObject: pvpSummon,
 		},
 		{
 			name: "a blinking summon fought first gets no damage step",
@@ -183,13 +183,13 @@ func TestPvPSummonFirst(t *testing.T) {
 				duelUntil(t, b, DuelFighting, t0.Add(-10*time.Second))
 				pair(t, b, Point{Y: -300}, 100, 20)
 			},
-			wantRule: "duel", wantKind: actSelect, wantObject: pcID,
+			wantRule: "duel", wantKind: ActSelect, wantObject: pcID,
 		},
 		{
 			name:     "in an arena, with its owner inside by more than arenaEdge",
 			arena:    true,
 			setup:    func(t *testing.T, b *Brain) { pair(t, b, Point{Y: -300}, 100, 20) },
-			wantRule: "attacked", wantKind: actSelect, wantObject: pvpSummon,
+			wantRule: "attacked", wantKind: ActSelect, wantObject: pvpSummon,
 		},
 		{
 			name:     "in an arena, with its owner 100 from the edge",

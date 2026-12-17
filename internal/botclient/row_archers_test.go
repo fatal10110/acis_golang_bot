@@ -146,7 +146,7 @@ func TestRowHK(t *testing.T) {
 func TestRowSR(t *testing.T) {
 	all := []int32{
 		skillEntangle, skillStunningShot, skillDoubleShot, skillBurstShot, skillPowerShot,
-		skillElementalHeal, skillUltimateEvasion, skillRapidShot, skillSpiritOfSagittarius, skillRapidFire, skillSprint,
+		SkillElementalHeal, skillUltimateEvasion, skillRapidShot, skillSpiritOfSagittarius, skillRapidFire, skillSprint,
 	}
 	cool := append([]int32{}, archerSelf...)
 	selfAll := append(append([]int32{}, archerSelf...), skillRapidFire)
@@ -159,7 +159,7 @@ func TestRowSR(t *testing.T) {
 		{name: "no Rapid Fire at 59", level: 59, opened: true, hold: cool, skill: skillDoubleShot},
 		{name: "no Rapid Fire nor shot with a dagger", level: 60, weapon: "DAGGER", opened: true, hold: cool},
 		{name: "Power Shot while the others cool", level: 60, opened: true, hold: plus(selfAll, skillDoubleShot, skillStunningShot), skill: skillPowerShot},
-		{name: "Elemental Heal under 50 % HP", level: 40, opened: true, hp: 45, skill: skillElementalHeal, object: selfID},
+		{name: "Elemental Heal under 50 % HP", level: 40, opened: true, hp: 45, skill: SkillElementalHeal, object: selfID},
 	})
 
 	now := at(time.Second)
@@ -183,7 +183,7 @@ func TestRowSR(t *testing.T) {
 	t.Run("sits plainly", func(t *testing.T) {
 		b := rowBrain(t, classSilverRanger, 40, "BOW", all...)
 		effectsOn(b, auras...)
-		if a := restDecision(t, b, 30, 100, now); a.kind != actSitStand {
+		if a := restDecision(t, b, 30, 100, now); a.kind != ActSitStand {
 			t.Fatalf("rest = kind %d skill %d, want a plain sit", a.kind, a.skill)
 		}
 	})
@@ -196,7 +196,7 @@ func TestRowSR(t *testing.T) {
 // plainly.
 func TestRowPR(t *testing.T) {
 	all := []int32{
-		skillStunningShot, skillFatalCounter, skillDoubleShot, skillPowerShot, skillDrainHealth,
+		skillStunningShot, skillFatalCounter, skillDoubleShot, skillPowerShot, SkillDrainHealth,
 		skillUltimateEvasion, skillRapidShot, skillSpiritOfSagittarius, skillDeadEye,
 	}
 	cool := append([]int32{}, archerSelf...)
@@ -204,10 +204,10 @@ func TestRowPR(t *testing.T) {
 	runBowFights(t, classPhantomRanger, all, []bowFight{
 		{name: "Stunning Shot opens from 900", level: 40, x: 900, hold: cool, skill: skillStunningShot, opens: true},
 		{name: "Double Shot after the opener", level: 40, opened: true, hold: cool, skill: skillDoubleShot},
-		{name: "Drain Health under 60 % HP before Fatal Counter", level: 60, opened: true, hp: 45, hold: selfAll, skill: skillDrainHealth},
-		{name: "Fatal Counter from 60 under 50 % HP", level: 60, opened: true, hp: 45, hold: plus(selfAll, skillDrainHealth), skill: skillFatalCounter},
-		{name: "no Fatal Counter at 59", level: 59, opened: true, hp: 45, hold: plus(selfAll, skillDrainHealth), skill: skillDoubleShot},
-		{name: "no Fatal Counter at 50 % HP", level: 60, opened: true, hp: 50, hold: plus(selfAll, skillDrainHealth), skill: skillDoubleShot},
+		{name: "Drain Health under 60 % HP before Fatal Counter", level: 60, opened: true, hp: 45, hold: selfAll, skill: SkillDrainHealth},
+		{name: "Fatal Counter from 60 under 50 % HP", level: 60, opened: true, hp: 45, hold: plus(selfAll, SkillDrainHealth), skill: skillFatalCounter},
+		{name: "no Fatal Counter at 59", level: 59, opened: true, hp: 45, hold: plus(selfAll, SkillDrainHealth), skill: skillDoubleShot},
+		{name: "no Fatal Counter at 50 % HP", level: 60, opened: true, hp: 50, hold: plus(selfAll, SkillDrainHealth), skill: skillDoubleShot},
 		{name: "Dead Eye from 60", level: 60, opened: true, hold: cool, skill: skillDeadEye, object: selfID},
 		{name: "no Dead Eye at 59", level: 59, opened: true, hold: cool, skill: skillDoubleShot},
 		{name: "Power Shot while the others cool", level: 60, opened: true, hold: plus(selfAll, skillDoubleShot, skillStunningShot), skill: skillPowerShot},
@@ -230,7 +230,7 @@ func TestRowPR(t *testing.T) {
 	t.Run("sits plainly", func(t *testing.T) {
 		b := rowBrain(t, classPhantomRanger, 40, "BOW", all...)
 		effectsOn(b, auras...)
-		if a := restDecision(t, b, 30, 100, now); a.kind != actSitStand {
+		if a := restDecision(t, b, 30, 100, now); a.kind != ActSitStand {
 			t.Fatalf("rest = kind %d skill %d, want a plain sit", a.kind, a.skill)
 		}
 	})

@@ -140,7 +140,7 @@ type chatReply struct {
 // chatReplyAction whispers text back to the player named target. It
 // passes the chat gate like every whisper.
 func chatReplyAction(target, text string) Action {
-	return Action{kind: actChatReply, payload: botwire.EncodeSay2Tell(target, text)}
+	return Action{kind: ActChatReply, payload: botwire.EncodeSay2Tell(target, text)}
 }
 
 // chatHeard schedules a reply at now to a whisper that is no command (heard
@@ -149,7 +149,7 @@ func chatReplyAction(target, text string) Action {
 // the caps.
 func (b *Brain) chatHeard(e CreatureSay, now time.Time) {
 	p := &b.persona.Chat
-	if len(p.Replies) == 0 || p.Total <= 0 || e.Name == "" || b.chat.reply.kind != actHold ||
+	if len(p.Replies) == 0 || p.Total <= 0 || e.Name == "" || b.chat.reply.kind != ActHold ||
 		b.cfg.markers.Marks(e.Name) || !b.cfg.chat.allows(e.ObjectID, now, p) {
 		return
 	}
@@ -176,12 +176,12 @@ func (b *Brain) chatDelay() time.Duration {
 // Whispers have no server gate.
 func (b *Brain) ruleChat(now time.Time) (Action, bool) {
 	b.whispers.out = whisperOut{}
-	if !b.pace.allow(gateChat, now) {
+	if !b.pace.allow(GateChat, now) {
 		return Action{}, false
 	}
 	c := &b.chat
 	var canned time.Time
-	if c.reply.kind != actHold && !now.Before(c.at) {
+	if c.reply.kind != ActHold && !now.Before(c.at) {
 		canned = c.at
 	}
 	if a, ok := b.ruleWhisper(now, canned); ok {

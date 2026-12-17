@@ -140,7 +140,7 @@ func TestBrainCraftOrders(t *testing.T) {
 		},
 		{
 			name: "a whisper on the all channel", setup: func(b *Brain) { knownWarehouse(b, 10) },
-			ev: CreatureSay{ObjectID: leaderID, Type: chatAll, Name: leaderName, Text: "craft steel"},
+			ev: CreatureSay{ObjectID: leaderID, Type: ChatAll, Name: leaderName, Text: "craft steel"},
 		},
 		{
 			name: "leader in a no clan bot", setup: func(b *Brain) { knownWarehouse(b, 10); b.world.Clan.ID = 0 },
@@ -243,7 +243,7 @@ func TestBrainCraftOrderLeaderOtherCommands(t *testing.T) {
 		if err := b.handle([]Event{ev}, t0); err != nil {
 			t.Fatal(err)
 		}
-		if o := b.orders; o.follow != 0 || o.stay || b.logout.commanded || o.reply.kind != actHold {
+		if o := b.orders; o.follow != 0 || o.stay || b.logout.commanded || o.reply.kind != ActHold {
 			t.Fatalf("%q in channel %d obeyed: %+v", ev.Text, ev.Type, o)
 		}
 	}
@@ -301,7 +301,7 @@ func TestBrainCraftOrderAnnounce(t *testing.T) {
 		for d := time.Duration(0); d <= 2*chatGap; d += 100 * time.Millisecond {
 			now := t0.Add(d)
 			if rule, a := b.decide(now); rule == "announce" {
-				if a.kind != actAnnounce || !bytes.Equal(a.payload, line) {
+				if a.kind != ActAnnounce || !bytes.Equal(a.payload, line) {
 					t.Fatalf("announce %d %q, want %q", a.kind, a.payload, line)
 				}
 				if ok, err := b.send(a, now); err != nil || !ok {
@@ -363,7 +363,7 @@ func TestBrainCraftOrderAnswersQueued(t *testing.T) {
 	for d := time.Duration(0); d <= 3*chatGap; d += 100 * time.Millisecond {
 		now := t0.Add(d)
 		if rule, a := b.decide(now); rule == "announce" {
-			if a.kind != actAnswer {
+			if a.kind != ActAnswer {
 				t.Fatalf("answer kind %d, want actAnswer", a.kind)
 			}
 			if ok, err := b.send(a, now); err != nil || !ok {
@@ -375,7 +375,7 @@ func TestBrainCraftOrderAnswersQueued(t *testing.T) {
 	if len(sent) != 2 || sent[1].Sub(sent[0]) < chatGap {
 		t.Fatalf("answered at %v, want twice chatGap apart", sent)
 	}
-	if !bytes.Contains(payloads[0], []byte{byte(chatTell), 0, 0, 0}) || !bytes.HasSuffix(payloads[1], []byte{byte(chatClan), 0, 0, 0}) {
+	if !bytes.Contains(payloads[0], []byte{byte(ChatTell), 0, 0, 0}) || !bytes.HasSuffix(payloads[1], []byte{byte(chatClan), 0, 0, 0}) {
 		t.Fatalf("answers %q, want a whisper then a clan line", payloads)
 	}
 }

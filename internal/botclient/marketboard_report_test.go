@@ -26,14 +26,14 @@ func TestMarketReport(t *testing.T) {
 		}
 		return c
 	}
-	r.publish(claim(10, false), marketListing{kind: storeSell, owner: 1, name: "A", sell: []marketSellRow{{item: 100, count: 10, price: 7}, {item: 200, count: 1, price: 900}}}, now)
-	r.publish(claim(200, false), marketListing{kind: storeSell, owner: 2, name: "B", sell: []marketSellRow{{item: 100, count: 3, price: 5}}}, now)
-	r.publish(claim(400, false), marketListing{kind: storeBuy, owner: 3, name: "C", buy: []marketBuyRow{{item: 100, count: 20, price: 4, wanted: 15}}}, now)
-	r.publish(claim(600, true), marketListing{kind: storeManufacture, owner: 4, name: "W", craft: []marketCraftRow{{recipe: 5, product: 200, fee: 100}}}, now)
-	r.setDemand(10, []demandPiece{{item: 200, most: 1000, recipe: 5, units: 1}, {item: 300, most: 50, units: 2}})
-	r.setDemand(11, []demandPiece{{item: 200, most: 1500, recipe: 5, units: 1}})
-	r.setWants(4, []wantPiece{{item: 500, units: 2, price: 3000}})
-	r.setWants(5, []wantPiece{{item: 500, units: 1, price: 3500}, {item: 501, units: 1, price: 10}})
+	r.publish(claim(10, false), MarketListing{kind: storeSell, owner: 1, name: "A", sell: []MarketSellRow{{item: 100, count: 10, price: 7}, {item: 200, count: 1, price: 900}}}, now)
+	r.publish(claim(200, false), MarketListing{kind: storeSell, owner: 2, name: "B", sell: []MarketSellRow{{item: 100, count: 3, price: 5}}}, now)
+	r.publish(claim(400, false), MarketListing{kind: storeBuy, owner: 3, name: "C", buy: []MarketBuyRow{{item: 100, count: 20, price: 4, wanted: 15}}}, now)
+	r.publish(claim(600, true), MarketListing{kind: storeManufacture, owner: 4, name: "W", craft: []MarketCraftRow{{recipe: 5, product: 200, fee: 100}}}, now)
+	r.setDemand(10, []DemandPiece{{item: 200, most: 1000, recipe: 5, units: 1}, {item: 300, most: 50, units: 2}})
+	r.setDemand(11, []DemandPiece{{item: 200, most: 1500, recipe: 5, units: 1}})
+	r.setWants(4, []WantPiece{{item: 500, units: 2, price: 3000}})
+	r.setWants(5, []WantPiece{{item: 500, units: 1, price: 3500}, {item: 501, units: 1, price: 10}})
 	for _, c := range []struct {
 		bot, item int32
 		found     bool

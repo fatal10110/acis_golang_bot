@@ -79,7 +79,7 @@ type HandoverReport struct {
 }
 
 // handoverStates name the states of a HandoverReport.
-var handoverStates = [...]string{handoverPosted: "posted", handoverClaimed: "claimed", handoverReady: "ready", handoverDone: "done"}
+var handoverStates = [...]string{HandoverPosted: "posted", HandoverClaimed: "claimed", HandoverReady: "ready", HandoverDone: "done"}
 
 // MarketReport reports the board at now from one snapshot. Like every read
 // of the board it drops the hand-overs and claims expired by now.
@@ -145,7 +145,7 @@ func (r *StoreRegistry) MarketReport(now time.Time) MarketReport {
 	}
 
 	for _, h := range v.handovers {
-		if h.state == handoverDone {
+		if h.state == HandoverDone {
 			continue
 		}
 		rep.Handovers = append(rep.Handovers, HandoverReport{

@@ -28,23 +28,23 @@ func TestRuleFarm(t *testing.T) {
 		name     string
 		setup    func(b *Brain)
 		wantRule string
-		wantKind actionKind
+		wantKind ActionKind
 		// wantObject is the creature selected or attacked.
 		wantObject int32
 	}{
-		{name: "nearest fresh monster", wantRule: "farm", wantKind: actSelect, wantObject: npcID},
-		{name: "another player's monster: the nearest all the same", setup: outsiderFights(npcID), wantRule: "farm", wantKind: actSelect, wantObject: npcID},
+		{name: "nearest fresh monster", wantRule: "farm", wantKind: ActSelect, wantObject: npcID},
+		{name: "another player's monster: the nearest all the same", setup: outsiderFights(npcID), wantRule: "farm", wantKind: ActSelect, wantObject: npcID},
 		{
 			name:     "every monster fought by another player: the nearest all the same",
 			setup:    func(b *Brain) { outsiderFights(npcID)(b); outsiderFights(mob2ID)(b) },
-			wantRule: "farm", wantKind: actSelect, wantObject: npcID,
+			wantRule: "farm", wantKind: ActSelect, wantObject: npcID,
 		},
 		{
 			name: "an attacker before fresh targets",
 			setup: func(b *Brain) {
 				b.world.Apply(Attack{AttackerID: mob2ID, Hits: []AttackHit{{TargetID: selfID, Damage: 5}}}, now)
 			},
-			wantRule: "farm", wantKind: actSelect, wantObject: mob2ID,
+			wantRule: "farm", wantKind: ActSelect, wantObject: mob2ID,
 		},
 		{
 			name: "in combat an attacker another player fights is fought back",
@@ -53,12 +53,12 @@ func TestRuleFarm(t *testing.T) {
 				b.world.Apply(Attack{AttackerID: npcID, Hits: []AttackHit{{TargetID: selfID, Damage: 5}}}, now)
 				b.world.Self.InCombat = true
 			},
-			wantRule: "attacked", wantKind: actSelect, wantObject: npcID,
+			wantRule: "attacked", wantKind: ActSelect, wantObject: npcID,
 		},
 		{
 			name:     "selected target attacked",
 			setup:    func(b *Brain) { b.world.Target = mob2ID },
-			wantRule: "farm", wantKind: actAttack, wantObject: mob2ID,
+			wantRule: "farm", wantKind: ActAttack, wantObject: mob2ID,
 		},
 		{
 			name: "selected target another player fights: attacked",
@@ -66,7 +66,7 @@ func TestRuleFarm(t *testing.T) {
 				b.world.Target = npcID
 				outsiderFights(npcID)(b)
 			},
-			wantRule: "farm", wantKind: actAttack, wantObject: npcID,
+			wantRule: "farm", wantKind: ActAttack, wantObject: npcID,
 		},
 		{
 			name: "own fight kept when another player joins it",
@@ -74,12 +74,12 @@ func TestRuleFarm(t *testing.T) {
 				b.world.Target, b.engaged, b.progressAt = mob2ID, mob2ID, now
 				outsiderFights(mob2ID)(b)
 			},
-			wantRule: "farm", wantKind: actHold,
+			wantRule: "farm", wantKind: ActHold,
 		},
 		{
 			name:     "blacklisted: the next one",
 			setup:    func(b *Brain) { b.blacklist[npcID] = now.Add(time.Minute) },
-			wantRule: "farm", wantKind: actSelect, wantObject: mob2ID,
+			wantRule: "farm", wantKind: ActSelect, wantObject: mob2ID,
 		},
 		{
 			name: "beyond the leash: none",
@@ -102,12 +102,12 @@ func TestRuleFarm(t *testing.T) {
 		{
 			name:     "sitting stands up first",
 			setup:    func(b *Brain) { b.world.Self.Sitting = true },
-			wantRule: "farm", wantKind: actSitStand,
+			wantRule: "farm", wantKind: ActSitStand,
 		},
 		{
 			name:     "not at the spot yet: walks there",
-			setup:    func(b *Brain) { b.spot.arrived = false; b.world.Self.move = stopAt(Point{X: 1000}) },
-			wantRule: "spot", wantKind: actMove,
+			setup:    func(b *Brain) { b.spot.arrived = false; b.world.Self.move = StopAt(Point{X: 1000}) },
+			wantRule: "spot", wantKind: ActMove,
 		},
 		{
 			name:     "no spot registry: no farming",

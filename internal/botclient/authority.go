@@ -95,24 +95,24 @@ type knownGM struct {
 	at   time.Time
 }
 
-// tell is a command whispered to a bot by sender, named name, or said in
+// Tell is a command whispered to a bot by sender, named name, or said in
 // its clan chat (clan; a craft order only).
-type tell struct {
+type Tell struct {
 	sender int32
 	name   string
 	cmd    command
 	clan   bool
 }
 
-// verdict is the authority's answer to a tell.
-type verdict struct {
-	tell
+// Verdict is the authority's answer to a tell.
+type Verdict struct {
+	Tell
 	ok bool
 }
 
 type authRequest struct {
-	tell
-	reply chan<- verdict
+	Tell
+	reply chan<- Verdict
 }
 
 // NewAuthority returns the authority cfg describes. With a Lookup, Run
@@ -212,13 +212,13 @@ func (a *Authority) Run(ctx context.Context) {
 // sender in the negative cache or out of tokens, and when there is no
 // database or its queue is full; otherwise it queues a database check whose
 // verdict goes to reply, dropped if reply is full.
-func (a *Authority) ask(t tell, now time.Time, reply chan<- verdict) (verdict, bool) {
-	refuse := verdict{tell: t}
+func (a *Authority) ask(t Tell, now time.Time, reply chan<- Verdict) (Verdict, bool) {
+	refuse := Verdict{Tell: t}
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	if a.commanders[t.sender] {
 		a.known[t.sender] = knownGM{name: t.name, at: now}
-		return verdict{tell: t, ok: true}, true
+		return Verdict{Tell: t, ok: true}, true
 	}
 	if a.lookup == nil || now.Before(a.denied[t.sender]) {
 		return refuse, true
@@ -233,8 +233,8 @@ func (a *Authority) ask(t tell, now time.Time, reply chan<- verdict) (verdict, b
 		return refuse, true
 	}
 	select {
-	case a.queue <- authRequest{tell: t, reply: reply}:
-		return verdict{}, false
+	case a.queue <- authRequest{Tell: t, reply: reply}:
+		return Verdict{}, false
 	default:
 		return refuse, true
 	}
@@ -262,7 +262,7 @@ func (a *Authority) check(ctx context.Context, r authRequest) {
 		a.log.Warn("gm check failed", "sender", r.sender, "err", err)
 	}
 	select {
-	case r.reply <- verdict{tell: r.tell, ok: ok}:
+	case r.reply <- Verdict{Tell: r.Tell, ok: ok}:
 	default:
 	}
 }

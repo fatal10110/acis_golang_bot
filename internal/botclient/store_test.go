@@ -62,15 +62,15 @@ func TestBrainStoreOpen(t *testing.T) {
 	b.world.Self.Sitting = true
 	manage := PrivateStoreManageListSell{OwnerID: selfID, Adena: 1000, Candidates: []StoreItem{skinCand, arrowsCand, swordCand, threadCand}}
 	runTrainerSteps(t, b, []trainerStep{
-		{name: "stand up", at: time.Second, wantRule: "store", wantKind: actSitStand},
+		{name: "stand up", at: time.Second, wantRule: "store", wantKind: ActSitStand},
 		{name: "wait for the stand to end", at: 2 * time.Second, events: []Event{ChangeWaitType{ObjectID: selfID, Type: WaitStanding}}, wantRule: "store"},
-		{name: "open", at: 5 * time.Second, wantRule: "store", wantKind: actStoreManage, wantPayload: botwire.EncodeRequestPrivateStoreManageSell()},
+		{name: "open", at: 5 * time.Second, wantRule: "store", wantKind: ActStoreManage, wantPayload: botwire.EncodeRequestPrivateStoreManageSell()},
 		{name: "wait for the manage list", at: 6 * time.Second, wantRule: "store"},
-		{name: "title", at: 7 * time.Second, events: []Event{manage}, wantRule: "store", wantKind: actStoreTitle, wantPayload: botwire.EncodeSetPrivateStoreMsgSell("Loot for sale")},
+		{name: "title", at: 7 * time.Second, events: []Event{manage}, wantRule: "store", wantKind: ActStoreTitle, wantPayload: botwire.EncodeSetPrivateStoreMsgSell("Loot for sale")},
 		{
 			// The skin at 7 (1.4 times 5) and the sword at 700; never the
 			// arrows an NPC sells, nor the thread, worth nothing to an NPC.
-			name: "list", at: 8 * time.Second, wantRule: "store", wantKind: actStoreList,
+			name: "list", at: 8 * time.Second, wantRule: "store", wantKind: ActStoreList,
 			wantPayload: botwire.EncodeSetPrivateStoreListSell(false, []storeRow{{Object: 102, Count: 10, Price: 7}, {Object: 107, Count: 1, Price: 700}}),
 		},
 		{name: "wait for the store", at: 9 * time.Second, wantRule: "store"},
@@ -196,7 +196,7 @@ func TestStoreStart(t *testing.T) {
 		{name: "moving", setup: func(b *Brain) { b.world.Self.move = motion{to: Point{X: 500}, start: now, speed: 100} }},
 		{name: "trade request", setup: func(b *Brain) { b.world.Prompts.Trade = TradeInvite{Open: true, PartnerID: pcID, At: now} }},
 		{name: "shop visit", setup: func(b *Brain) { b.shop.v.npcID = 30004 }},
-		{name: "out of town", setup: func(b *Brain) { b.world.Self.move = stopAt(Point{X: 5000}) }},
+		{name: "out of town", setup: func(b *Brain) { b.world.Self.move = StopAt(Point{X: 5000}) }},
 		{name: "next to another store", setup: func(b *Brain) { b.cfg.Stores.claim(Point{X: 100}, false) }},
 		{
 			name: "town full", setup: func(b *Brain) {
@@ -230,7 +230,7 @@ func TestStoreStart(t *testing.T) {
 				tt.setup(b)
 			}
 			rule, a := b.decide(now)
-			if got := a.kind == actStoreManage; got != tt.open {
+			if got := a.kind == ActStoreManage; got != tt.open {
 				t.Fatalf("decide = rule %q action %d, want open %v", rule, a.kind, tt.open)
 			}
 			if !tt.open && rule == "store" && tt.name != "standing up" {
@@ -275,7 +275,7 @@ func TestStoreEnds(t *testing.T) {
 				t.Fatal(err)
 			}
 			_, a := b.decide(now)
-			if got := a.kind == actStoreQuit; got != tt.quit {
+			if got := a.kind == ActStoreQuit; got != tt.quit {
 				t.Fatalf("decide = action %d, want quit %v", a.kind, tt.quit)
 			}
 			if tt.quit {
@@ -388,7 +388,7 @@ func TestStoreRegistryRace(t *testing.T) {
 }
 
 func TestTravelMapTowns(t *testing.T) {
-	m := &TravelMap{gatekeepers: []gatekeeper{{at: Point{}}, {at: Point{X: 1000}}, {at: Point{X: 50000}}, {at: Point{X: 52000}}}}
+	m := &TravelMap{gatekeepers: []Gatekeeper{{at: Point{}}, {at: Point{X: 1000}}, {at: Point{X: 50000}}, {at: Point{X: 52000}}}}
 	if got, want := m.Towns(), []Point{{}, {X: 50000}}; !reflect.DeepEqual(got, want) {
 		t.Errorf("Towns = %v, want %v", got, want)
 	}

@@ -45,8 +45,8 @@ func (s Step) rank() int {
 // and the second professions' Life Leech (SK), Steal Essence (WC),
 // Vampiric Claw (SH) and Revival (WL).
 var critSustain = []int32{
-	skillSelfHeal, skillElementalHeal, skillDivineHeal, skillBattleRoar, skillDrainHealth, skillVampiricTouch, skillLifeDrain,
-	skillLifeLeech, skillStealEssence, skillVampiricClaw, skillRevival,
+	SkillSelfHeal, SkillElementalHeal, SkillDivineHeal, SkillBattleRoar, SkillDrainHealth, SkillVampiricTouch, skillLifeDrain,
+	SkillLifeLeech, SkillStealEssence, SkillVampiricClaw, SkillRevival,
 }
 
 // rotationCast is the cast of the first step of rot, fighting id at now,
@@ -113,7 +113,7 @@ func (b *Brain) tryStep(id int32, step Step, st stepState, underReserve bool, no
 		// A skill without datapack data goes as it is.
 		sk, ok := b.skillData(step.Skill)
 		a := b.castOn(self, step.Skill, ok && !casterCentered(sk.Target), now)
-		if a.kind == actSelect {
+		if a.kind == ActSelect {
 			b.side = sideCast{target: self, skill: step.Skill}
 		}
 		return a, true
@@ -222,7 +222,7 @@ func (b *Brain) castStep(id, skill int32, opens bool, now time.Time) Action {
 			return a
 		}
 	}
-	return Action{kind: actCast, payload: botwire.EncodeRequestMagicSkillUse(skill, b.forced(id, now)), object: id, skill: skill, opens: opens}
+	return Action{kind: ActCast, payload: botwire.EncodeRequestMagicSkillUse(skill, b.forced(id, now)), object: id, skill: skill, opens: opens}
 }
 
 // onceRecord is what Step.Once reads (stepState.onced): the target the

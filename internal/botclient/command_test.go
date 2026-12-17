@@ -59,7 +59,7 @@ func newCommandBrain(t *testing.T, p Persona) (*Brain, *recordSender) {
 }
 
 func whisper(from int32, name, text string) CreatureSay {
-	return CreatureSay{ObjectID: from, Type: chatTell, Name: name, Text: text}
+	return CreatureSay{ObjectID: from, Type: ChatTell, Name: name, Text: text}
 }
 
 // TestBrainHeard checks which chat lines reach the authority: only
@@ -72,7 +72,7 @@ func TestBrainHeard(t *testing.T) {
 		checked bool // reached the database check
 	}{
 		{"commander whisper", whisper(gmID, "GM", "stay"), true, false},
-		{"commander on the all channel", CreatureSay{ObjectID: gmID, Type: chatAll, Name: "GM", Text: "stay"}, false, false},
+		{"commander on the all channel", CreatureSay{ObjectID: gmID, Type: ChatAll, Name: "GM", Text: "stay"}, false, false},
 		{"own echo by id", whisper(selfID, "->GM", "stay"), false, false},
 		{"echo by name", whisper(gmID, "->GM", "stay"), false, false},
 		{"no speaker", whisper(0, "GM", "stay"), false, false},
@@ -179,7 +179,7 @@ func TestBrainCommandLogout(t *testing.T) {
 func TestRuleCommandChatGate(t *testing.T) {
 	b, _ := newCommandBrain(t, Persona{CriticalHP: 20, FleeDistance: 600})
 	b.start(t0)
-	b.pace.sent(gateChat, t0)
+	b.pace.sent(GateChat, t0)
 	s := &b.world.Self
 	s.InCombat, s.HP, s.MaxHP = true, 10, 100
 	b.orders.reply = tellAction("GM", inviteMeText)
@@ -220,25 +220,25 @@ func TestBrainCommandStayFollow(t *testing.T) {
 	if name, _ := b.decide(at(time.Second)); name == "follow" {
 		t.Fatal("follows a commander outside a party unasked")
 	}
-	b.obey(verdict{tell: tell{sender: gmID, name: "GM", cmd: command{kind: cmdFollow}}, ok: true}, at(time.Second))
+	b.obey(Verdict{Tell: Tell{sender: gmID, name: "GM", cmd: command{kind: cmdFollow}}, ok: true}, at(time.Second))
 	a, due := repath(t, b, at(2*time.Second))
-	if a.kind != actMove {
+	if a.kind != ActMove {
 		t.Fatalf("follow sent kind %d, want a move", a.kind)
 	}
 	if _, err := b.send(a, due); err != nil {
 		t.Fatal(err)
 	}
 	b.world.Apply(MoveToLocation{ObjectID: selfID, Dest: moveTarget(a.payload), Origin: Point{}}, at(3*time.Second))
-	b.obey(verdict{tell: tell{sender: gmID, name: "GM", cmd: command{kind: cmdStay}}, ok: true}, at(3*time.Second))
+	b.obey(Verdict{Tell: Tell{sender: gmID, name: "GM", cmd: command{kind: cmdStay}}, ok: true}, at(3*time.Second))
 	name, a := b.decide(at(4 * time.Second))
 	here := b.world.Self.Position(at(4 * time.Second))
-	if name != "stay" || a.kind != actMove || moveTarget(a.payload) != here {
+	if name != "stay" || a.kind != ActMove || moveTarget(a.payload) != here {
 		t.Fatalf("decide = %q kind %d to %v, want stay stopping at %v", name, a.kind, moveTarget(a.payload), here)
 	}
 	b.world.Apply(StopMove{ObjectID: selfID, Pos: here}, at(4*time.Second))
 	b.world.Apply(PartySmallWindowAll{LeaderID: gmID, Members: []PartyMember{gmRow}}, at(4*time.Second))
 	for i := range 20 {
-		if name, a := b.decide(at(5*time.Second + time.Duration(i)*time.Second)); name != "stay" || a.kind != actHold {
+		if name, a := b.decide(at(5*time.Second + time.Duration(i)*time.Second)); name != "stay" || a.kind != ActHold {
 			t.Fatalf("decision %d = %q kind %d, want stay holding", i, name, a.kind)
 		}
 	}
@@ -273,7 +273,7 @@ func TestBrainCommandGo(t *testing.T) {
 	}
 	for _, tt := range tests {
 		b.orders.reply = Action{}
-		b.obey(verdict{tell: tell{sender: gmID, name: "GM", cmd: command{kind: cmdGo, spot: tt.spot}}, ok: true}, at(2*time.Second))
+		b.obey(Verdict{Tell: Tell{sender: gmID, name: "GM", cmd: command{kind: cmdGo, spot: tt.spot}}, ok: true}, at(2*time.Second))
 		var want Action
 		if tt.wantReply != "" {
 			want = tellAction("GM", tt.wantReply)
@@ -290,10 +290,10 @@ func TestBrainCommandGo(t *testing.T) {
 	}
 	b.orders.reply = Action{}
 	name, a := b.decide(at(3 * time.Second))
-	if name != "spot" || a.kind != actMove || !a.walk || b.walk.dest != (Point{X: 5000}) {
+	if name != "spot" || a.kind != ActMove || !a.walk || b.walk.dest != (Point{X: 5000}) {
 		t.Fatalf("decide = %q kind %d, want spot walking to the wolves", name, a.kind)
 	}
-	b.obey(verdict{tell: tell{sender: gmID, name: "GM", cmd: command{kind: cmdFollow}}, ok: true}, at(4*time.Second))
+	b.obey(Verdict{Tell: Tell{sender: gmID, name: "GM", cmd: command{kind: cmdFollow}}, ok: true}, at(4*time.Second))
 	if name, _ := b.decide(at(5 * time.Second)); name != "follow" {
 		t.Fatalf("decide = %q, want follow after the follow command", name)
 	}
@@ -311,7 +311,7 @@ func TestBrainCommandAssist(t *testing.T) {
 	if b.assist.target != 0 {
 		t.Fatal("assists a commander unasked")
 	}
-	b.obey(verdict{tell: tell{sender: gmID, name: "GM", cmd: command{kind: cmdAssist}}, ok: true}, at(time.Second))
+	b.obey(Verdict{Tell: Tell{sender: gmID, name: "GM", cmd: command{kind: cmdAssist}}, ok: true}, at(time.Second))
 	if err := b.handle([]Event{hit}, at(2*time.Second)); err != nil {
 		t.Fatal(err)
 	}
@@ -319,7 +319,7 @@ func TestBrainCommandAssist(t *testing.T) {
 	if name != "assist" || a.object != npcID {
 		t.Fatalf("decide = %q on %d, want assist on the npc", name, a.object)
 	}
-	b.obey(verdict{tell: tell{sender: gmID, name: "GM", cmd: command{kind: cmdStay}}, ok: true}, at(3*time.Second))
+	b.obey(Verdict{Tell: Tell{sender: gmID, name: "GM", cmd: command{kind: cmdStay}}, ok: true}, at(3*time.Second))
 	if name, _ := b.decide(at(4 * time.Second)); name != "stay" {
 		t.Fatalf("decide = %q, want stay after the stay command", name)
 	}
@@ -350,7 +350,7 @@ func TestBrainCommandDatabase(t *testing.T) {
 // obeys it.
 func TestBrainRunVerdict(t *testing.T) {
 	b, done, _, errc := runTestBrain(t, Persona{})
-	b.verdicts <- verdict{tell: tell{sender: gmID, name: "GM", cmd: command{kind: cmdLogout}}, ok: true}
+	b.verdicts <- Verdict{Tell: Tell{sender: gmID, name: "GM", cmd: command{kind: cmdLogout}}, ok: true}
 	got := <-b.out.(chanSender)
 	if got[0] != opcode.GameClientLogout {
 		t.Fatalf("sent % x, want Logout", got)
@@ -362,7 +362,7 @@ func TestBrainRunVerdict(t *testing.T) {
 }
 
 func TestTellGate(t *testing.T) {
-	if g := tellAction("GM", "hi").gate(); g != gateChat {
+	if g := tellAction("GM", "hi").gate(); g != GateChat {
 		t.Fatalf("tell gate %d, want gateChat", g)
 	}
 }

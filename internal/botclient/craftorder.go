@@ -55,13 +55,13 @@ func (b *Brain) heardClan(e CreatureSay, now time.Time) {
 	if !ok || cmd.kind != cmdCraft || !b.crafting() || !b.cfg.CraftBoard.Heard(b.world.Clan.ID, e.Name, e.Text, now) {
 		return
 	}
-	b.heardCraft(tell{sender: e.ObjectID, name: e.Name, cmd: cmd, clan: true}, now)
+	b.heardCraft(Tell{sender: e.ObjectID, name: e.Name, cmd: cmd, clan: true}, now)
 }
 
 // heardCraft routes a craft order at now: none unless the bot crafts in a
 // clan; the clan leader's is taken at once (D20), anyone else's goes to the
 // authority, which grants a GM's (D3). The leader reaches no other command.
-func (b *Brain) heardCraft(t tell, now time.Time) {
+func (b *Brain) heardCraft(t Tell, now time.Time) {
 	if !b.crafting() || b.world.Clan.ID == 0 {
 		return
 	}
@@ -74,7 +74,7 @@ func (b *Brain) heardCraft(t tell, now time.Time) {
 
 // craftOrder places the craft order t of the clan leader or a GM (by) on
 // the board and answers it once, at now.
-func (b *Brain) craftOrder(t tell, by OrderSource, now time.Time) {
+func (b *Brain) craftOrder(t Tell, by OrderSource, now time.Time) {
 	if !b.crafting() || b.world.Clan.ID == 0 {
 		return
 	}
@@ -192,7 +192,7 @@ func (b *Brain) orderCovers(product int32, count int64, now time.Time) (made int
 // a name with the bot marker, none with craftCommandCap lines queued, none
 // past the ChatPolicy's Total; the answer counts in it. It is no reply to a
 // whisper, so PerSender does not hold it back.
-func (b *Brain) answerOrder(t tell, text string, now time.Time) {
+func (b *Brain) answerOrder(t Tell, text string, now time.Time) {
 	p := &b.persona.Chat
 	if text == "" || b.cfg.markers.Marks(t.name) || len(b.announce) >= craftCommandCap || b.cfg.chat.full(now, p) {
 		return
@@ -203,7 +203,7 @@ func (b *Brain) answerOrder(t tell, text string, now time.Time) {
 	if !t.clan {
 		payload = botwire.EncodeSay2Tell(t.name, text)
 	}
-	b.announce = append(b.announce, Action{kind: actAnswer, payload: payload})
+	b.announce = append(b.announce, Action{kind: ActAnswer, payload: payload})
 }
 
 // announceOrder queues the one clan chat line that says GM order o was
@@ -221,7 +221,7 @@ func (b *Brain) announceOrder(o CraftOrder, now time.Time) {
 		label = fmt.Sprintf("item %d", o.Product)
 	}
 	text := clipChat(fmt.Sprintf("crafted %d %s for %s, in the clan warehouse", o.Count, label, o.Member))
-	b.announce = append(b.announce, Action{kind: actAnnounce, payload: botwire.EncodeSay2(text, chatClan)})
+	b.announce = append(b.announce, Action{kind: ActAnnounce, payload: botwire.EncodeSay2(text, chatClan)})
 }
 
 // ruleAnnounce says the first queued craft order line (an order's answer,
@@ -229,7 +229,7 @@ func (b *Brain) announceOrder(o CraftOrder, now time.Time) {
 // (clan chat and whispers have no server flood gate), and passes until
 // then.
 func (b *Brain) ruleAnnounce(now time.Time) (Action, bool) {
-	if len(b.announce) == 0 || !b.pace.allow(gateChat, now) {
+	if len(b.announce) == 0 || !b.pace.allow(GateChat, now) {
 		return Action{}, false
 	}
 	return b.announce[0], true

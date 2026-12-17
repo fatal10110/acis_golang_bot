@@ -48,7 +48,7 @@ func TestPvPDuelFightGround(t *testing.T) {
 		})
 		wieldPole(b)
 		player(t, b, pvpThird, "x", Point{X: 50, Y: 75}, 0, 0, 9)
-		if _, a := b.decide(fight); a.kind != actHold {
+		if _, a := b.decide(fight); a.kind != ActHold {
 			t.Fatalf("decision %v, want the hold", a.kind)
 		}
 	})
@@ -66,7 +66,7 @@ func TestPvPDuelFightGround(t *testing.T) {
 	t.Run("every heading beyond the leash: orStay", func(t *testing.T) {
 		b := duelGroundBrain(t, Point{X: -1830}, func(z *datapack.Zones) { z.Peace = []datapack.Zone{box(50, -500, 500, 500)} })
 		b.pvp.guard.intent = pcID
-		b.world.Self.move = stopAt(Point{X: 10})
+		b.world.Self.move = StopAt(Point{X: 10})
 		rule, a := b.decide(fight)
 		if d := moveDest(t, a); rule != "guard" || d.X != 10 || d.Y != 0 {
 			t.Fatalf("rule %q move to %v, want guard and the bot's own spot", rule, d)
@@ -74,11 +74,11 @@ func TestPvPDuelFightGround(t *testing.T) {
 	})
 	t.Run("the opponent 30 inside a peace zone: only in-range steps; back 200 out: Action", func(t *testing.T) {
 		b := duelGroundBrain(t, Point{Y: 300}, func(z *datapack.Zones) { z.Peace = []datapack.Zone{box(-500, 270, 500, 1000)} })
-		if _, a := b.decide(fight); a.kind == actAttack {
+		if _, a := b.decide(fight); a.kind == ActAttack {
 			t.Fatal("attacked across the peace zone's margin")
 		}
 		place(t, b, pcID, Point{Y: 70})
-		if _, a := b.decide(fight); a.kind != actAttack {
+		if _, a := b.decide(fight); a.kind != ActAttack {
 			t.Fatalf("decision %v back 200 out, want the attack", a.kind)
 		}
 	})
@@ -86,13 +86,13 @@ func TestPvPDuelFightGround(t *testing.T) {
 		b := duelGroundBrain(t, Point{X: -300, Y: 300}, func(z *datapack.Zones) { z.Towns = []datapack.Zone{box(60, 100, 500, 200)} })
 		b.engaged, b.pvp.guard.intent = pcID, pcID
 		b.handleOne(t, MoveToLocation{ObjectID: pcID, Origin: Point{X: -300, Y: 300}, Dest: Point{Y: 300}}, fight)
-		if b.reactAt.IsZero() || b.reactAt.After(fight.Add(time.Second/frameRate)) {
+		if b.reactAt.IsZero() || b.reactAt.After(fight.Add(time.Second/FrameRate)) {
 			t.Errorf("woke at %v, want the next frame", b.reactAt.Sub(t0))
 		}
 		place(t, b, pcID, Point{Y: 300})
 		play(t, b, []beat{
-			{at: 7 * time.Second, kind: actMove, rule: "guard"},
-			{at: 8 * time.Second, ev: StopMove{ObjectID: pcID, Pos: Point{X: -300, Y: 300}}, kind: actAttack},
+			{at: 7 * time.Second, kind: ActMove, rule: "guard"},
+			{at: 8 * time.Second, ev: StopMove{ObjectID: pcID, Pos: Point{X: -300, Y: 300}}, kind: ActAttack},
 		})
 	})
 	t.Run("its own leg ending 60 from an arena: the disengage move", func(t *testing.T) {
@@ -100,7 +100,7 @@ func TestPvPDuelFightGround(t *testing.T) {
 		b.pvp.guard.intent = pcID
 		b.world.Self.RunSpeed = 100
 		b.handleOne(t, MoveToLocation{ObjectID: selfID, Origin: Point{}, Dest: Point{X: 440}}, fight)
-		if rule, a := b.decide(fight); rule != "guard" || a.kind != actMove {
+		if rule, a := b.decide(fight); rule != "guard" || a.kind != ActMove {
 			t.Fatalf("rule %q kind %v, want the guard's move", rule, a.kind)
 		}
 	})

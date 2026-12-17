@@ -18,10 +18,10 @@ func newArenaWayBackBrain(t *testing.T, adena int32, arenas ...datapack.Zone) *B
 	b := newTripBrain(t, Item{ObjectID: 1, TemplateID: adenaID, Count: adena})
 	b.persona.PvP.Arenas = true
 	b.persona.Spots.MaxTravel, b.persona.Spots.Wander = 4000, 5000
-	b.world.Self.move = stopAt(Point{X: 3000})
-	b.cfg.Travel.gatekeepers = []gatekeeper{
-		{npcID: townGK, at: Point{X: 2000}, dests: []destination{{index: 2, at: Point{X: travelDest}, price: 1000}}},
-		{npcID: 30059, at: Point{X: travelDest}, dests: []destination{{index: 0, at: Point{X: 2050}, price: 700}}},
+	b.world.Self.move = StopAt(Point{X: 3000})
+	b.cfg.Travel.gatekeepers = []Gatekeeper{
+		{npcID: townGK, at: Point{X: 2000}, dests: []Destination{{index: 2, at: Point{X: travelDest}, price: 1000}}},
+		{npcID: 30059, at: Point{X: travelDest}, dests: []Destination{{index: 0, at: Point{X: 2050}, price: 700}}},
 	}
 	b.cfg.Travel.zones.Arenas = arenas
 	return b
@@ -75,7 +75,7 @@ func TestArenaWayBackHome(t *testing.T) {
 	}{{700, true}, {699, false}} {
 		b := newArenaWayBackBrain(t, tt.adena, deepGated)
 		b.leaveSpot()
-		b.world.Self.move = stopAt(Point{X: travelDest})
+		b.world.Self.move = StopAt(Point{X: travelDest})
 		if got := b.strandsAt(Point{X: travelDest}); got == tt.trip {
 			t.Fatalf("%d adena: strandsAt the arena's town = %v, want %v", tt.adena, got, !tt.trip)
 		}

@@ -13,7 +13,7 @@ import (
 // Guts pinch 1; Might pa_up 1 and 2 by level; Attack Aura pa_up 1; Soul
 // Shield and Chant of Shielding pd_up at their levels.
 func stackTravel() *TravelMap {
-	return &TravelMap{skillStacks: map[int32]map[int32]stackEffect{
+	return &TravelMap{skillStacks: map[int32]map[int32]StackEffect{
 		skillFrenzy:         {1: {"pinch", 1}},
 		skillGuts:           {1: {"pinch", 1}},
 		skillMight:          {1: {"pa_up", 1}, 2: {"pa_up", 2}},
@@ -82,7 +82,7 @@ func TestFightSelfStepStackRule(t *testing.T) {
 			}
 			a := b.fight(npcID, now)
 			if tt.want == 0 {
-				if a.kind != actAttack {
+				if a.kind != ActAttack {
 					t.Fatalf("fight = kind %d skill %d, want a melee click", a.kind, a.skill)
 				}
 				return
@@ -164,7 +164,7 @@ func TestCombatToggles(t *testing.T) {
 				b.skillToggledAt = map[int32]time.Time{skillAccuracy: now.Add(-time.Second)}
 			}
 			a := b.fight(npcID, now)
-			if got := a.kind == actCast && a.skill == skillAccuracy; got != tt.toggle {
+			if got := a.kind == ActCast && a.skill == skillAccuracy; got != tt.toggle {
 				t.Fatalf("fight = kind %d skill %d, want a toggle cast %v", a.kind, a.skill, tt.toggle)
 			}
 			if tt.toggle && a.object != selfID {
@@ -223,8 +223,8 @@ func TestFightOpener(t *testing.T) {
 		a      Action
 		opened bool
 	}{
-		{"attack step", Action{kind: actCast, payload: botwire.EncodeRequestMagicSkillUse(skillPowerStrike, false), object: npcID, skill: skillPowerStrike, opens: true}, true},
-		{"sustain step", Action{kind: actCast, payload: botwire.EncodeRequestMagicSkillUse(skillDrainHealth, false), object: npcID, skill: skillDrainHealth}, false},
+		{"attack step", Action{kind: ActCast, payload: botwire.EncodeRequestMagicSkillUse(skillPowerStrike, false), object: npcID, skill: skillPowerStrike, opens: true}, true},
+		{"sustain step", Action{kind: ActCast, payload: botwire.EncodeRequestMagicSkillUse(SkillDrainHealth, false), object: npcID, skill: SkillDrainHealth}, false},
 		{"melee click", attackAction(npcID, Point{}), true},
 	} {
 		t.Run(tt.name, func(t *testing.T) {

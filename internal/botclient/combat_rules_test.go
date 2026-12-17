@@ -30,7 +30,7 @@ func TestCombatRules(t *testing.T) {
 		persona  func(*Persona)
 		setup    func(b *Brain)
 		wantRule string
-		wantKind actionKind
+		wantKind ActionKind
 		// wantOp and wantObject check the packet's opcode and the object it
 		// acts on when set.
 		wantOp     byte
@@ -40,12 +40,12 @@ func TestCombatRules(t *testing.T) {
 		{
 			name:     "hit with nothing selected selects the attacker",
 			setup:    func(b *Brain) { fighting(b); hitBy(b, npcID, 10) },
-			wantRule: "attacked", wantKind: actSelect, wantOp: opcode.GameClientAction, wantObject: npcID,
+			wantRule: "attacked", wantKind: ActSelect, wantOp: opcode.GameClientAction, wantObject: npcID,
 		},
 		{
 			name:     "a selected attacker is attacked once",
 			setup:    func(b *Brain) { fighting(b); hitBy(b, npcID, 10); b.world.Target = npcID },
-			wantRule: "attacked", wantKind: actAttack, wantOp: opcode.GameClientAction, wantObject: npcID,
+			wantRule: "attacked", wantKind: ActAttack, wantOp: opcode.GameClientAction, wantObject: npcID,
 		},
 		{
 			name: "attackers go before a fresh target",
@@ -55,12 +55,12 @@ func TestCombatRules(t *testing.T) {
 				b.world.Target = 0x20000009
 				hitBy(b, npcID, 10)
 			},
-			wantRule: "attacked", wantKind: actSelect, wantObject: npcID,
+			wantRule: "attacked", wantKind: ActSelect, wantObject: npcID,
 		},
 		{
 			name:     "a flagged player is fought back without force",
 			setup:    func(b *Brain) { fighting(b); flag(b, pcID); hitBy(b, pcID, 10); b.world.Target = pcID },
-			wantRule: "attacked", wantKind: actAttack, wantOp: opcode.GameClientAction, wantObject: pcID,
+			wantRule: "attacked", wantKind: ActAttack, wantOp: opcode.GameClientAction, wantObject: pcID,
 		},
 		{
 			name: "a player with karma is fought back",
@@ -69,7 +69,7 @@ func TestCombatRules(t *testing.T) {
 				b.world.Apply(RelationChanged{ObjectID: pcID, Karma: 100}, t0)
 				hitBy(b, pcID, 10)
 			},
-			wantRule: "attacked", wantKind: actSelect, wantObject: pcID,
+			wantRule: "attacked", wantKind: ActSelect, wantObject: pcID,
 		},
 		{
 			name:     "an unflagged player is never force-attacked",
@@ -99,7 +99,7 @@ func TestCombatRules(t *testing.T) {
 				b.world.Target, b.engaged, b.progressAt = pcID, pcID, now
 				b.world.Apply(RelationChanged{ObjectID: pcID}, t0)
 			},
-			wantRule: "attacked", wantKind: actMove,
+			wantRule: "attacked", wantKind: ActMove,
 		},
 		{
 			name: "an attacker who unflagged is dropped before another is selected",
@@ -111,12 +111,12 @@ func TestCombatRules(t *testing.T) {
 				b.world.Target, b.engaged, b.progressAt = pcID, pcID, now
 				b.world.Apply(RelationChanged{ObjectID: pcID}, t0)
 			},
-			wantRule: "attacked", wantKind: actMove,
+			wantRule: "attacked", wantKind: ActMove,
 		},
 		{
 			name:     "two attackers: the hardest hitter is selected",
 			setup:    func(b *Brain) { fighting(b); flag(b, pcID); hitBy(b, npcID, 10); hitBy(b, pcID, 30) },
-			wantRule: "outnumbered", wantKind: actSelect, wantObject: pcID,
+			wantRule: "outnumbered", wantKind: ActSelect, wantObject: pcID,
 		},
 		{
 			name: "two attackers: a target in a close race is kept",
@@ -127,7 +127,7 @@ func TestCombatRules(t *testing.T) {
 				hitBy(b, pcID, 20)
 				b.world.Target = npcID
 			},
-			wantRule: "outnumbered", wantKind: actAttack, wantObject: npcID,
+			wantRule: "outnumbered", wantKind: ActAttack, wantObject: npcID,
 		},
 		{
 			name: "two attackers: a much harder hitter takes over",
@@ -138,7 +138,7 @@ func TestCombatRules(t *testing.T) {
 				hitBy(b, pcID, 21)
 				b.world.Target = npcID
 			},
-			wantRule: "outnumbered", wantKind: actSelect, wantObject: pcID,
+			wantRule: "outnumbered", wantKind: ActSelect, wantObject: pcID,
 		},
 		{
 			name: "two attackers and outmatched: flee from the hardest hitter",
@@ -152,7 +152,7 @@ func TestCombatRules(t *testing.T) {
 				hitBy(b, pcID, 30)
 				b.world.Self.HP = 40
 			},
-			wantRule: "outnumbered", wantKind: actMove,
+			wantRule: "outnumbered", wantKind: ActMove,
 			check: func(t *testing.T, b *Brain, a Action) {
 				// The player stands 1000 north of the bot. The flight's
 				// segments are capped at movingSegment (#306).
@@ -167,7 +167,7 @@ func TestCombatRules(t *testing.T) {
 		{
 			name:     "an unflagged player does not count toward two attackers",
 			setup:    func(b *Brain) { fighting(b); hitBy(b, npcID, 10); hitBy(b, pcID, 30); b.world.Self.HP = 40 },
-			wantRule: "attacked", wantKind: actSelect, wantObject: npcID,
+			wantRule: "attacked", wantKind: ActSelect, wantObject: npcID,
 		},
 		{
 			name:    "a ready attack skill goes before melee",
@@ -178,7 +178,7 @@ func TestCombatRules(t *testing.T) {
 				b.world.Target = npcID
 				b.world.Apply(SkillList{Skills: []KnownSkill{{ID: 1177, Level: 3}}}, t0)
 			},
-			wantRule: "attacked", wantKind: actCast, wantOp: opcode.GameClientRequestMagicSkillUse, wantObject: npcID,
+			wantRule: "attacked", wantKind: ActCast, wantOp: opcode.GameClientRequestMagicSkillUse, wantObject: npcID,
 			check: func(t *testing.T, _ *Brain, a Action) {
 				if a.skill != 1177 || !bytes.Equal(a.payload, botwire.EncodeRequestMagicSkillUse(1177, false)) {
 					t.Errorf("cast % x, want skill 1177 unforced", a.payload)
@@ -193,7 +193,7 @@ func TestCombatRules(t *testing.T) {
 				b.world.Target = npcID
 				b.world.Apply(SkillList{Skills: []KnownSkill{{ID: skillHeal, Level: 1}, {ID: skillWindStrike, Level: 1}}}, t0)
 			},
-			wantRule: "attacked", wantKind: actCast, wantOp: opcode.GameClientRequestMagicSkillUse, wantObject: npcID,
+			wantRule: "attacked", wantKind: ActCast, wantOp: opcode.GameClientRequestMagicSkillUse, wantObject: npcID,
 			check: func(t *testing.T, _ *Brain, a Action) {
 				if a.skill != skillWindStrike {
 					t.Errorf("cast skill %d, want Wind Strike %d", a.skill, skillWindStrike)
@@ -208,7 +208,7 @@ func TestCombatRules(t *testing.T) {
 				b.world.Target = npcID
 				b.world.Apply(SkillList{Skills: []KnownSkill{{ID: skillLifeDrain, Level: 1}, {ID: skillChillFlame, Level: 1}}}, t0)
 			},
-			wantRule: "attacked", wantKind: actCast, wantOp: opcode.GameClientRequestMagicSkillUse, wantObject: npcID,
+			wantRule: "attacked", wantKind: ActCast, wantOp: opcode.GameClientRequestMagicSkillUse, wantObject: npcID,
 			check: func(t *testing.T, _ *Brain, a Action) {
 				if a.skill != skillChillFlame {
 					t.Errorf("cast skill %d, want Chill Flame %d", a.skill, skillChillFlame)
@@ -224,7 +224,7 @@ func TestCombatRules(t *testing.T) {
 				b.world.Apply(SkillList{Skills: []KnownSkill{{ID: skillWindStrike, Level: 1}}}, t0)
 				b.world.Self.MP, b.world.Self.MaxMP = 40, 100
 			},
-			wantRule: "attacked", wantKind: actAttack, wantObject: npcID,
+			wantRule: "attacked", wantKind: ActAttack, wantObject: npcID,
 		},
 		{
 			name: "the default persona's fighter, with no attack spell known, melees",
@@ -234,7 +234,7 @@ func TestCombatRules(t *testing.T) {
 				b.world.Target = npcID
 				b.world.Apply(SkillList{Skills: []KnownSkill{{ID: 3, Level: 1}}}, t0)
 			},
-			wantRule: "attacked", wantKind: actAttack, wantObject: npcID,
+			wantRule: "attacked", wantKind: ActAttack, wantObject: npcID,
 		},
 		{
 			name:    "a skill the bot does not know falls back to melee",
@@ -244,7 +244,7 @@ func TestCombatRules(t *testing.T) {
 				hitBy(b, npcID, 10)
 				b.world.Target = npcID
 			},
-			wantRule: "attacked", wantKind: actAttack, wantObject: npcID,
+			wantRule: "attacked", wantKind: ActAttack, wantObject: npcID,
 		},
 		{
 			name:    "a skill in reuse falls back to melee",
@@ -256,7 +256,7 @@ func TestCombatRules(t *testing.T) {
 				b.world.Apply(SkillList{Skills: []KnownSkill{{ID: 1177}}}, t0)
 				b.world.Apply(SkillCoolTime{Timers: []SkillTimer{{SkillID: 1177, Remaining: 5 * time.Second}}}, t0)
 			},
-			wantRule: "attacked", wantKind: actAttack, wantObject: npcID,
+			wantRule: "attacked", wantKind: ActAttack, wantObject: npcID,
 		},
 		{
 			name: "nothing goes out while a cast waits for its answer",
@@ -274,7 +274,7 @@ func TestCombatRules(t *testing.T) {
 				hitBy(b, npcID, 10)
 				b.world.Target, b.castAt = npcID, now.Add(-castTimeout)
 			},
-			wantRule: "attacked", wantKind: actAttack, wantObject: npcID,
+			wantRule: "attacked", wantKind: ActAttack, wantObject: npcID,
 		},
 		{
 			name: "nothing goes out while the bot casts",
@@ -314,7 +314,7 @@ func TestCombatRules(t *testing.T) {
 				b.world.Target = npcID
 				b.blacklist[npcID] = now.Add(time.Minute)
 			},
-			wantRule: "attacked", wantKind: actSelect, wantObject: pcID,
+			wantRule: "attacked", wantKind: ActSelect, wantObject: pcID,
 		},
 		{
 			name: "hit only by a blacklisted attacker: flee from it",
@@ -324,7 +324,7 @@ func TestCombatRules(t *testing.T) {
 				b.world.Target = npcID
 				b.blacklist[npcID] = now.Add(time.Minute)
 			},
-			wantRule: "attacked", wantKind: actMove,
+			wantRule: "attacked", wantKind: ActMove,
 			check: func(t *testing.T, b *Brain, a Action) {
 				npc, self := b.world.Objects[npcID].Position(now), b.world.Self.Position(now)
 				if to := moveTarget(a.payload); (to.X-self.X)*(npc.X-self.X)+(to.Y-self.Y)*(npc.Y-self.Y) >= 0 {
@@ -344,7 +344,7 @@ func TestCombatRules(t *testing.T) {
 					t.Fatal(err)
 				}
 			},
-			wantRule: "attacked", wantKind: actSelect, wantObject: pcID,
+			wantRule: "attacked", wantKind: ActSelect, wantObject: pcID,
 		},
 		{
 			name: "the engaged target dies alone: the bot holds",
@@ -356,13 +356,13 @@ func TestCombatRules(t *testing.T) {
 					t.Fatal(err)
 				}
 			},
-			wantRule: "attacked", wantKind: actHold,
+			wantRule: "attacked", wantKind: ActHold,
 		},
 		{
 			name:     "blacklist 0 never gives up",
 			persona:  func(p *Persona) { p.BlacklistAfter = 0 },
 			setup:    func(b *Brain) { fighting(b); hitBy(b, npcID, 10); b.world.Target = npcID; b.tries[npcID] = 100 },
-			wantRule: "attacked", wantKind: actAttack, wantObject: npcID,
+			wantRule: "attacked", wantKind: ActAttack, wantObject: npcID,
 		},
 		{
 			name: "engaged and still past 2.5 s side steps",
@@ -371,7 +371,7 @@ func TestCombatRules(t *testing.T) {
 				hitBy(b, npcID, 10)
 				b.world.Target, b.engaged, b.progressAt = npcID, npcID, now.Add(-stuckAfter)
 			},
-			wantRule: "attacked", wantKind: actMove,
+			wantRule: "attacked", wantKind: ActMove,
 			check: func(t *testing.T, b *Brain, a Action) {
 				// The NPC stands on the bot's X axis: the step goes along Y.
 				self := b.world.Self.Position(now)
@@ -415,7 +415,7 @@ func TestCombatRules(t *testing.T) {
 			b, _ := newTestBrain(t, p)
 			tc.setup(b)
 			// A flee walks: it needs ground under it.
-			if tc.wantKind == actMove {
+			if tc.wantKind == ActMove {
 				onGround(t, b)
 			}
 			rule, a := b.decide(now)

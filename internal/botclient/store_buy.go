@@ -271,10 +271,10 @@ func (b *Brain) buyListRows() []botwire.BuyListRow {
 
 // buyMarketRows are the open buy store's rows for the market board, each
 // with the units it still buys.
-func (b *Brain) buyMarketRows() []marketBuyRow {
-	var out []marketBuyRow
+func (b *Brain) buyMarketRows() []MarketBuyRow {
+	var out []MarketBuyRow
 	for _, l := range b.store.buy.rows {
-		out = append(out, marketBuyRow{item: l.row.TemplateID, count: l.row.Count, price: l.row.Price, wanted: l.wanted(b.carriedLoose(l.row.TemplateID))})
+		out = append(out, MarketBuyRow{item: l.row.TemplateID, count: l.row.Count, price: l.row.Price, wanted: l.wanted(b.carriedLoose(l.row.TemplateID))})
 	}
 	return out
 }

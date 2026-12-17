@@ -14,7 +14,7 @@ func TestPvPDuelAcceptKeeps(t *testing.T) {
 		b := findBrain(t, nil)
 		due := ask(t, b, time.Second)
 		rule, a := b.decide(due)
-		if rule != "duel" || a.kind != actDuelAnswer || !a.yes {
+		if rule != "duel" || a.kind != ActDuelAnswer || !a.yes {
 			t.Fatalf("decide = %q kind %v yes %v, want the acceptance", rule, a.kind, a.yes)
 		}
 		if _, err := b.send(a, due); err != nil {
@@ -37,7 +37,7 @@ func TestPvPDuelAcceptKeeps(t *testing.T) {
 		b.world.Self.MP = 40
 		ask(t, b, time.Second)
 		rule, a := b.decide(at(time.Second))
-		if rule != "duel" || a.kind != actDuelAnswer || a.yes {
+		if rule != "duel" || a.kind != ActDuelAnswer || a.yes {
 			t.Fatalf("decide = %q kind %v yes %v, want the decline", rule, a.kind, a.yes)
 		}
 		if _, err := b.send(a, at(time.Second)); err != nil {
@@ -142,7 +142,7 @@ func TestPvPOwnChallengeRoams(t *testing.T) {
 func TestPvPAssistHoldsInDuel(t *testing.T) {
 	p := Persona{AssistMin: 100 * time.Millisecond, AssistMax: 100 * time.Millisecond}
 	b, _ := newCommandBrain(t, p)
-	b.obey(verdict{tell: tell{sender: gmID, name: "GM", cmd: command{kind: cmdAssist}}, ok: true}, at(time.Second))
+	b.obey(Verdict{Tell: Tell{sender: gmID, name: "GM", cmd: command{kind: cmdAssist}}, ok: true}, at(time.Second))
 	hit := Attack{AttackerID: gmID, Hits: []AttackHit{{TargetID: npcID}}}
 	if err := b.handle([]Event{hit}, at(2*time.Second)); err != nil {
 		t.Fatal(err)

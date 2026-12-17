@@ -85,7 +85,7 @@ type demandHunt struct {
 	// next is the next demandTick check; pubNext the next want publish
 	// (publishWants) and pubSent what it last sent.
 	next, pubNext time.Time
-	pubSent       []wantPiece
+	pubSent       []WantPiece
 	// renewAt is when the claims are renewed next.
 	renewAt time.Time
 	// claims are the want claims the bot holds, by item.
@@ -165,7 +165,7 @@ func (b *Brain) publishWants(now time.Time) {
 // drop-only shortfall material (huntShortfall, no merchant sells it) at its
 // reference price, each price at most the adena past its workshop tier's
 // floor (salePays): what it pays a seller. None when that leaves nothing.
-func (b *Brain) wantPieces() []wantPiece {
+func (b *Brain) wantPieces() []WantPiece {
 	m := b.cfg.Travel
 	left := int64(b.carried(adenaID)) - b.floor(tierWorkshop)
 	if left <= 0 {
@@ -185,9 +185,9 @@ func (b *Brain) wantPieces() []wantPiece {
 			add(id, int64(m.prices[id]))
 		}
 	}
-	var out []wantPiece
+	var out []WantPiece
 	for _, id := range slices.Sorted(maps.Keys(price)) {
-		out = append(out, wantPiece{item: id, units: 1, price: price[id]})
+		out = append(out, WantPiece{item: id, units: 1, price: price[id]})
 	}
 	return out
 }

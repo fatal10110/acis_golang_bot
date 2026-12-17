@@ -336,7 +336,7 @@ func (b *Brain) ruleStore(now time.Time) (Action, bool) {
 		}
 	case storeManage:
 		if p := kind.title(b); p != nil {
-			return Action{kind: actStoreTitle, payload: p}, true
+			return Action{kind: ActStoreTitle, payload: p}, true
 		}
 		st.step = storeTitled
 		return b.ruleStore(now)
@@ -346,7 +346,7 @@ func (b *Brain) ruleStore(now time.Time) (Action, bool) {
 			st.step = storeQuit
 			return b.ruleStore(now)
 		}
-		return Action{kind: actStoreList, payload: p}, true
+		return Action{kind: ActStoreList, payload: p}, true
 	case storeListed:
 		switch {
 		case slices.Contains(kind.open, s.StoreType):
@@ -367,7 +367,7 @@ func (b *Brain) ruleStore(now time.Time) (Action, bool) {
 		return b.standFromStore(now)
 	}
 	if st.step == storeQuit {
-		return Action{kind: actStoreQuit, payload: kind.quit()}, true
+		return Action{kind: ActStoreQuit, payload: kind.quit()}, true
 	}
 	return Action{}, true
 }
@@ -516,9 +516,9 @@ func (b *Brain) openStore(now time.Time, k storeKind) (Action, bool) {
 	}
 	b.store.kind = k
 	if k == storeManufacture {
-		return Action{kind: actStoreManage, payload: b.manufactureManage()}, true
+		return Action{kind: ActStoreManage, payload: b.manufactureManage()}, true
 	}
-	return Action{kind: actStoreManage, payload: storeKinds[k].manage()}, true
+	return Action{kind: ActStoreManage, payload: storeKinds[k].manage()}, true
 }
 
 // storeReady reports whether the bot may start an opening at now: no
@@ -723,14 +723,14 @@ func (b *Brain) publishListing(now time.Time) {
 	if !st.claimed {
 		return
 	}
-	l := marketListing{kind: st.kind, owner: s.ObjectID, name: s.Name}
+	l := MarketListing{kind: st.kind, owner: s.ObjectID, name: s.Name}
 	for _, r := range st.listed {
 		var kept int64
 		if it, ok := b.world.Inventory.Items[r.row.Object]; ok {
 			kept = int64(it.Count)
 		}
 		if left := int64(r.row.Count) - min(int64(r.row.Count), max(r.atList-kept, 0)); left > 0 {
-			l.sell = append(l.sell, marketSellRow{item: r.item, enchant: r.enchant, count: int32(left), price: r.row.Price})
+			l.sell = append(l.sell, MarketSellRow{item: r.item, enchant: r.enchant, count: int32(left), price: r.row.Price})
 		}
 	}
 	if b.workshops() {
@@ -859,21 +859,21 @@ func sellCandidates(e PrivateStoreManageListSell) []StoreItem {
 func (b *Brain) storeSent(a Action, now time.Time) {
 	st := &b.store
 	switch a.kind {
-	case actStoreManage:
+	case ActStoreManage:
 		st.step, st.waitUntil = storeAskManage, now.Add(storeReplyTimeout)
 		st.threat, st.deadline = false, b.storeDeadline(now)
 		if st.kind != storeSell || st.products {
 			st.deadline = b.workshopDeadline(st.deadline)
 		}
-	case actStoreTitle:
+	case ActStoreTitle:
 		st.step = storeTitled
-	case actStoreList:
+	case ActStoreList:
 		st.step, st.waitUntil = storeListed, now.Add(storeReplyTimeout)
 		st.craft.lastOrder, st.adenaAtOpen = now, 0
 		if it, ok := b.world.Inventory.ByTemplate(adenaID); ok {
 			st.adenaAtOpen = int64(it.Count)
 		}
-	case actStoreQuit:
+	case ActStoreQuit:
 		// A bot standing with no store shown, an opening's, has nothing to
 		// stand from: its session ends with the quit.
 		if s := &b.world.Self; st.stand && (s.Sitting || s.StoreType != 0) {

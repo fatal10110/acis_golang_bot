@@ -9,10 +9,10 @@ import (
 	"github.com/fatal10110/acis_golang_bot/internal/datapack"
 )
 
-// attackerWindow is how long a creature that hit the bot counts as its
+// AttackerWindow is how long a creature that hit the bot counts as its
 // attacker after its last hit, and the longest gap between two hits of one
 // streak whose damage adds up.
-const attackerWindow = 10 * time.Second
+const AttackerWindow = 10 * time.Second
 
 // Attacker is a creature that hit the bot recently.
 type Attacker struct {
@@ -52,13 +52,13 @@ func (w *World) holdSkill(id int32, until time.Time) {
 // attacking reports whether id hit the bot within attackerWindow of now.
 func (w *World) attacking(id int32, now time.Time) bool {
 	a := w.Attackers[id]
-	return a != nil && now.Sub(a.Last) <= attackerWindow
+	return a != nil && now.Sub(a.Last) <= AttackerWindow
 }
 
 // hitBy records a hit of damage on the bot by id at now.
 func (w *World) hitBy(id int32, damage int32, now time.Time) {
 	for k, a := range w.Attackers {
-		if now.Sub(a.Last) > attackerWindow {
+		if now.Sub(a.Last) > AttackerWindow {
 			delete(w.Attackers, k)
 		}
 	}
@@ -84,7 +84,7 @@ func (w *World) applyAttack(e Attack, now time.Time) {
 	// dead-reckoned end, which a pawn walk ending on its first step in range
 	// misses by up to a step. The walker's next segment goes out from it.
 	if m := w.motionOf(e.AttackerID); m != nil {
-		*m = stopAt(e.Pos)
+		*m = StopAt(e.Pos)
 	}
 	if e.AttackerID == w.Self.ObjectID {
 		w.Self.swingEnd = now.Add(w.swingLength())
@@ -125,7 +125,7 @@ func (w *World) applyMagicSkillUse(e MagicSkillUse, now time.Time) {
 	// casts (cast/ai_call_skill.go CallSkill, CastUnchecked) do not stop and
 	// the packet cannot tell them apart: the caster's next move corrects it.
 	if o := w.object(e.CasterID); o != nil && e.HitTime >= castStopsFrom {
-		o.move = stopAt(e.CasterPos)
+		o.move = StopAt(e.CasterPos)
 	}
 	if e.TargetID != w.Self.ObjectID {
 		return
@@ -135,9 +135,9 @@ func (w *World) applyMagicSkillUse(e MagicSkillUse, now time.Time) {
 	}
 }
 
-// flagged reports whether a player is PvP flagged or has karma: the players
+// Flagged reports whether a player is PvP Flagged or has karma: the players
 // anyone may attack without a forced attack.
-func flagged(o *Object) bool {
+func Flagged(o *Object) bool {
 	return o.Kind == KindPlayer && (o.PvPFlag != 0 || o.Karma > 0)
 }
 
@@ -149,27 +149,27 @@ func (w *World) applySkillList(e SkillList) {
 	}
 }
 
-// swingKind is how the held weapon swings, which sets how long a swing
+// SwingKind is how the held weapon swings, which sets how long a swing
 // lasts (attack/controller.go DoAttack).
-type swingKind uint8
+type SwingKind uint8
 
 const (
 	// swingSingle is every other weapon and none: its hits land together,
 	// halfway through (a pole's sweep too).
-	swingSingle swingKind = iota
-	// swingDual is dual swords and dual fists: two hits.
-	swingDual
-	// swingBow is one shot.
-	swingBow
+	swingSingle SwingKind = iota
+	// SwingDual is dual swords and dual fists: two hits.
+	SwingDual
+	// SwingBow is one shot.
+	SwingBow
 )
 
-// swingKindOf is how weapon template it swings.
-func swingKindOf(it datapack.Item) swingKind {
+// SwingKindOf is how weapon template it swings.
+func SwingKindOf(it datapack.Item) SwingKind {
 	switch {
 	case charmodel.DualSwing([]datapack.Item{it}):
-		return swingDual
+		return SwingDual
 	case it.Kind == "BOW":
-		return swingBow
+		return SwingBow
 	}
 	return swingSingle
 }
@@ -184,13 +184,13 @@ func swingKindOf(it datapack.Item) swingKind {
 // (finishBow), and only the next attack, which it re-runs itself, waits it
 // out. An attack speed not known yet (no UserInfo) takes slowSwing, longer
 // than any usual swing.
-func swingTime(pAtkSpd int32, kind swingKind) time.Duration {
+func swingTime(pAtkSpd int32, kind SwingKind) time.Duration {
 	if pAtkSpd <= 0 {
 		return slowSwing
 	}
 	millis := formulas.TimeBetweenAttacks(int(pAtkSpd))
-	if kind != swingBow {
-		_, millis = formulas.SwingTiming(millis, kind == swingDual)
+	if kind != SwingBow {
+		_, millis = formulas.SwingTiming(millis, kind == SwingDual)
 	}
 	return time.Duration(millis) * time.Millisecond
 }
@@ -207,7 +207,7 @@ func (w *World) swingLength() time.Duration {
 
 // heldSwing is how the weapon the bot holds swings: a single hit with no
 // weapon, no travel map or a template the map does not know.
-func (b *Brain) heldSwing() swingKind {
+func (b *Brain) heldSwing() SwingKind {
 	w, _ := b.wornWeapon()
 	return w.swing
 }

@@ -32,13 +32,13 @@ func TestSpotBeside(t *testing.T) {
 			run: func(t *testing.T, b *Brain) {
 				r := b.cfg.Spots
 				rule, a := b.decide(at(time.Second))
-				if rule != "spot" || a.kind != actMove || !b.spot.beside || b.spot.held || b.spot.idx != 0 {
+				if rule != "spot" || a.kind != ActMove || !b.spot.beside || b.spot.held || b.spot.idx != 0 {
 					t.Fatalf("rule %q action %d spot %+v: want a walk to spot 0, beside it", rule, a.kind, b.spot)
 				}
 				if r.Held(0) != 3 || r.Beside(0) != 1 {
 					t.Fatalf("held %d beside %d: want 3 and 1", r.Held(0), r.Beside(0))
 				}
-				b.world.Self.move = stopAt(Point{X: 2000})
+				b.world.Self.move = StopAt(Point{X: 2000})
 				b.world.Apply(NPCInfo{ObjectID: mob, NPCID: 20001, Attackable: true, Pos: Point{X: 2300}}, at(2*time.Second))
 				if rule, a := b.decide(at(2 * time.Second)); rule != "farm" || a.object != mob {
 					t.Fatalf("at the spot: rule %q action %d on %#x, want farm %#x", rule, a.kind, a.object, mob)

@@ -28,10 +28,10 @@ func TestClassChangeMasterFromWire(t *testing.T) {
 		inSight []NPCInfo
 		want    npcVisit
 	}{
-		{"the master in sight", []NPCInfo{place(liveMaster, master, 400)}, npcVisit{npcID: classMaster, obj: master, at: Point{X: 400}}},
-		{"Roy nearer than the master", []NPCInfo{place(liveRoy, roy, 200), place(liveMaster, master, 400)}, npcVisit{npcID: classMaster, obj: master, at: Point{X: 400}}},
-		{"Roy only: the master's spawn", []NPCInfo{place(liveRoy, roy, 200)}, npcVisit{npcID: classMaster, at: spawn}},
-		{"nothing in sight: the master's spawn", nil, npcVisit{npcID: classMaster, at: spawn}},
+		{"the master in sight", []NPCInfo{place(liveMaster, master, 400)}, npcVisit{npcID: ClassMaster, obj: master, at: Point{X: 400}}},
+		{"Roy nearer than the master", []NPCInfo{place(liveRoy, roy, 200), place(liveMaster, master, 400)}, npcVisit{npcID: ClassMaster, obj: master, at: Point{X: 400}}},
+		{"Roy only: the master's spawn", []NPCInfo{place(liveRoy, roy, 200)}, npcVisit{npcID: ClassMaster, at: spawn}},
+		{"nothing in sight: the master's spawn", nil, npcVisit{npcID: ClassMaster, at: spawn}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

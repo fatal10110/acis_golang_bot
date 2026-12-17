@@ -169,7 +169,7 @@ func (b *Brain) townSells(town Point, sellers [][]Point) bool {
 func (b *Brain) townIndex(at Point) int {
 	best := -1
 	for i, t := range b.towns {
-		if d := dist2D(at, t); d <= storeTownRadius && (best < 0 || d < dist2D(at, b.towns[best])) {
+		if d := Dist2D(at, t); d <= StoreTownRadius && (best < 0 || d < Dist2D(at, b.towns[best])) {
 			best = i
 		}
 	}
@@ -255,7 +255,7 @@ func (b *Brain) townFares() [][]int64 {
 func (b *Brain) towardGoal(now time.Time) bool {
 	v, tr := &b.supplyTrip, &b.trip
 	at := b.world.Self.Position(now)
-	if v.goal == (Point{}) || dist2D(at, v.goal) <= storeTownRadius {
+	if v.goal == (Point{}) || Dist2D(at, v.goal) <= StoreTownRadius {
 		return false
 	}
 	here, ok := b.locate(at)
@@ -263,7 +263,7 @@ func (b *Brain) towardGoal(now time.Time) bool {
 		return false
 	}
 	onward := tr.onward
-	if !b.planPath(here, now, []Point{v.goal}, storeTownRadius) {
+	if !b.planPath(here, now, []Point{v.goal}, StoreTownRadius) {
 		tr.onward = onward
 		return false
 	}
@@ -276,7 +276,7 @@ func (b *Brain) towardGoal(now time.Time) bool {
 // (walkHome, towardGoal) instead of arriving.
 func (b *Brain) supplyTeleported(now time.Time, gk bool) bool {
 	v := &b.supplyTrip
-	if v.active() && !v.gate && !v.escapeAt.IsZero() && v.goal != (Point{}) && dist2D(b.world.Self.Position(now), v.goal) > storeTownRadius {
+	if v.active() && !v.gate && !v.escapeAt.IsZero() && v.goal != (Point{}) && Dist2D(b.world.Self.Position(now), v.goal) > StoreTownRadius {
 		v.escapeAt, v.walk = time.Time{}, true
 		return false
 	}

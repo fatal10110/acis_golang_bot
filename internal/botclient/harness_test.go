@@ -52,7 +52,7 @@ func paceAsync(wait func(context.Context) error) <-chan error {
 
 func TestPacerFrameBucket(t *testing.T) {
 	clock := newFakeClock(time.Unix(1000, 0))
-	p := NewPacer(clock)
+	p := NewConnPacer(clock)
 	for i := range frameBurst {
 		if err := p.Frame(t.Context()); err != nil {
 			t.Fatalf("frame %d of the burst: %v", i+1, err)
@@ -65,7 +65,7 @@ func TestPacerFrameBucket(t *testing.T) {
 		t.Fatalf("frame past the burst went out at once (%v)", err)
 	default:
 	}
-	clock.Advance(time.Second / frameRate)
+	clock.Advance(time.Second / FrameRate)
 	if err := <-done; err != nil {
 		t.Fatal(err)
 	}
@@ -73,7 +73,7 @@ func TestPacerFrameBucket(t *testing.T) {
 
 func TestPacerCommandGap(t *testing.T) {
 	clock := newFakeClock(time.Unix(1000, 0))
-	p := NewPacer(clock)
+	p := NewConnPacer(clock)
 	if err := p.Command(t.Context()); err != nil {
 		t.Fatal(err)
 	}
@@ -96,7 +96,7 @@ func TestPacerCommandGap(t *testing.T) {
 
 func TestPacerEndsWithContext(t *testing.T) {
 	clock := newFakeClock(time.Unix(1000, 0))
-	p := NewPacer(clock)
+	p := NewConnPacer(clock)
 	_ = p.Command(t.Context())
 	ctx, cancel := context.WithCancel(t.Context())
 	done := make(chan error, 1)

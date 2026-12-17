@@ -94,11 +94,11 @@ feature rest rest_levels.go rest_party.go
 
 # The registries and configuration types declared beside brain methods.
 kept Sender BrainConfig
-kept Persona Hold Action actionKind
+kept Persona Hold Action ActionKind
 kept Role Thresholds StepTarget Step MeleePolicy Toggle ClassKit RolePart
 kept RaceProfile ArmorGrant Build
-kept PartyClaims partyClaim CraftBoard clanBoard AdBoard OutcomeQueue Outcome
-kept TravelMap gatekeeper destination Nav
+kept PartyClaims PartyClaim CraftBoard ClanBoard AdBoard OutcomeQueue Outcome
+kept TravelMap Gatekeeper Destination Nav
 # What Bot's methods hand in and out of the brain.
-kept Status statusBoard Command mail botLink Inspection inspectState
-kept decodeError decodeSkipped BurstSkips
+kept Status statusBoard Command Mail botLink Inspection InspectState
+kept decodeError DecodeSkipped BurstSkips

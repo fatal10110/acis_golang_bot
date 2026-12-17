@@ -32,7 +32,7 @@ func TestFightReach(t *testing.T) {
 		// the skill out of it.
 		castRange int32
 		unknown   bool
-		wantKind  actionKind
+		wantKind  ActionKind
 		wantWalk  bool
 		// wantReach bounds the stand point's 3D distance from the mob, and
 		// wantLine asks the straight line to it open (a melee stand point).
@@ -41,35 +41,35 @@ func TestFightReach(t *testing.T) {
 	}{
 		{
 			name: "bow within its range, in sight: shoot without walking", self: ledgeSelf, mob: ledgeMob, bow: true,
-			wantKind: actAttack,
+			wantKind: ActAttack,
 		},
 		{
 			name: "bow out of its range: walk to a stand point within it", self: ledgeFar, mob: ledgeMob, bow: true,
-			wantKind: actMove, wantWalk: true, wantReach: bowRange - standMargin,
+			wantKind: ActMove, wantWalk: true, wantReach: bowRange - standMargin,
 		},
 		{
 			name: "spell within its 3D range, in sight: cast without walking", self: ledgeSelf, mob: ledgeMob, cast: true, castRange: 600,
-			wantKind: actCast,
+			wantKind: ActCast,
 		},
 		{
 			name: "spell within its range horizontally only: walk", self: ledgeFar, mob: ledgeMob, cast: true, castRange: 620,
-			wantKind: actMove, wantWalk: true, wantReach: 620 - standMargin,
+			wantKind: ActMove, wantWalk: true, wantReach: 620 - standMargin,
 		},
 		{
 			name: "skill the travel map lacks: the default reach", self: uSelf, mob: uMob, cast: true, unknown: true,
-			wantKind: actMove, wantWalk: true, wantReach: rangedReach - standMargin,
+			wantKind: ActMove, wantWalk: true, wantReach: rangedReach - standMargin,
 		},
 		{
 			name: "short-range skill behind the U's base: a nearer stand point", self: uSelf, mob: uMob, cast: true, castRange: 150,
-			wantKind: actMove, wantWalk: true, wantReach: 150 - standMargin,
+			wantKind: ActMove, wantWalk: true, wantReach: 150 - standMargin,
 		},
 		{
 			name: "touch skill behind the U's base: a melee stand point", self: uSelf, mob: uMob, cast: true, castRange: 40,
-			wantKind: actMove, wantWalk: true, wantReach: meleeStand, wantLine: true,
+			wantKind: ActMove, wantWalk: true, wantReach: meleeStand, wantLine: true,
 		},
 		{
 			name: "no-approach skill behind the U's base: cast", self: uSelf, mob: uMob, cast: true, castRange: -1,
-			wantKind: actCast,
+			wantKind: ActCast,
 		},
 	}
 	for _, tt := range tests {

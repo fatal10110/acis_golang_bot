@@ -60,11 +60,11 @@ func TestClaimFar(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			b := newSpotBrain(t, 5, tt.spots...)
-			b.world.Self.move = stopAt(farFrom)
+			b.world.Self.move = StopAt(farFrom)
 			nearPolicy(b)
 			b.persona.Spots.FarWalk = tt.farWalk
 			b.ruleSpot(at(time.Second))
-			if b.spot.held != tt.claim || tt.claim && (b.spot.idx != 0 || dist2D(b.spot.at, Point{X: 6500, Y: 500}) > spotSnap) {
+			if b.spot.held != tt.claim || tt.claim && (b.spot.idx != 0 || Dist2D(b.spot.at, Point{X: 6500, Y: 500}) > spotSnap) {
 				t.Fatalf("held %v idx %d at %+v, want claim %v of the far spot", b.spot.held, b.spot.idx, b.spot.at, tt.claim)
 			}
 			if why := b.spotWhy(); why != tt.why {
@@ -80,7 +80,7 @@ func TestClaimFar(t *testing.T) {
 // plans the route again.
 func TestClaimFarOnce(t *testing.T) {
 	b := newSpotBrain(t, 5, testSpot("far", 6500, 500, 4, 7, 9), aggroSpot("wolves", across, 19, 300))
-	b.world.Self.move = stopAt(farFrom)
+	b.world.Self.move = StopAt(farFrom)
 	nearPolicy(b)
 	b.persona.Spots.FarWalk = 10000
 	b.ruleSpot(at(time.Second))

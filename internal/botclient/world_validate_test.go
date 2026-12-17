@@ -80,7 +80,7 @@ func TestWalkerSegmentFromCorrection(t *testing.T) {
 		b, _, _ := newNavBrain(t, testNav(t), Persona{}, Point{})
 		b.handleOne(t, ValidateLocation{ObjectID: selfID, Pos: Point{X: 150}}, at(100*time.Millisecond))
 		a, st := walkStep(t, b, dest, at(200*time.Millisecond))
-		if st != walkWalking || a.kind != actMove {
+		if st != walkWalking || a.kind != ActMove {
 			t.Fatalf("status %v kind %v (%s), want a move", st, a.kind, b.walk.reason)
 		}
 		if o := moveOrigin(a.payload); o.X != 150 || o.Y != 0 {
@@ -96,7 +96,7 @@ func TestWalkerSegmentFromCorrection(t *testing.T) {
 		corr.X -= 150
 		b.handleOne(t, ValidateLocation{ObjectID: selfID, Pos: corr}, due)
 		a, st := walkStep(t, b, dest, due.Add(100*time.Millisecond))
-		if st != walkWalking || a.kind != actMove {
+		if st != walkWalking || a.kind != ActMove {
 			t.Fatalf("status %v kind %v (%s), want a move", st, a.kind, b.walk.reason)
 		}
 		if o := moveOrigin(a.payload); o.X != corr.X || o.Y != corr.Y {

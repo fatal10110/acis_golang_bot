@@ -69,12 +69,12 @@ func (v *npcVisit) sent(a Action, now time.Time) {
 		return
 	}
 	switch a.kind {
-	case actSelect:
+	case ActSelect:
 		v.clicks++
-	case actTalk:
+	case ActTalk:
 		v.clicks++
 		v.opened, v.waitUntil = false, now.Add(trainerTalkTimeout)
-	case actBypass:
+	case ActBypass:
 		v.opened, v.waitUntil = false, now.Add(trainerReplyTimeout)
 	}
 }
@@ -136,7 +136,7 @@ func npcBypass(obj int32, cmd string) string {
 
 // bypassTo sends bypass command cmd, a link of the page npc obj opened.
 func bypassTo(obj int32, cmd string) Action {
-	a := bypassAction(cmd)
+	a := BypassAction(cmd)
 	a.object = obj
 	return a
 }

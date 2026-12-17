@@ -205,7 +205,7 @@ func TestStarterSpread(t *testing.T) {
 			more = true
 			b := newSpotBrain(t, 1)
 			b.cfg.Spots = r
-			b.world.Self.move = stopAt(st.at)
+			b.world.Self.move = StopAt(st.at)
 			pickStraight(b, now)
 			farmers = append(farmers, farmer{st.village, b})
 		}

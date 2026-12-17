@@ -17,13 +17,13 @@ func TestTrainerVisitOwnObjectOnly(t *testing.T) {
 		{name: "talk of another NPC", other: func(from Point) Action { return talkAction(npcID, from) }},
 		{name: "select of another NPC", other: func(from Point) Action { return selectAction(npcID, from) }},
 		{name: "bypass of another NPC", other: func(Point) Action { return bypassTo(npcID, "npc_1_Chat 0") }},
-		{name: "bypass of no NPC", other: func(Point) Action { return bypassAction("menu_select?ask=-1") }},
+		{name: "bypass of no NPC", other: func(Point) Action { return BypassAction("menu_select?ask=-1") }},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			b := newTrainerBrain(t, 500)
 			runTrainerSteps(t, b, []trainerStep{
-				{name: "select the trainer", wantRule: "train", wantKind: actSelect},
+				{name: "select the trainer", wantRule: "train", wantKind: ActSelect},
 			})
 			// More clicks than a visit spends, each a second apart to pass
 			// the frame pacer.
@@ -36,7 +36,7 @@ func TestTrainerVisitOwnObjectOnly(t *testing.T) {
 			runTrainerSteps(t, b, []trainerStep{
 				{
 					name: "talk to the trainer", at: time.Duration(visitClicks+1) * time.Second,
-					events: []Event{MyTargetSelected{ObjectID: trainerObj}}, wantRule: "train", wantKind: actTalk,
+					events: []Event{MyTargetSelected{ObjectID: trainerObj}}, wantRule: "train", wantKind: ActTalk,
 				},
 			})
 			if b.train.npc != trainerObj || b.train.shunned.held(trainerObj, at(time.Minute)) {

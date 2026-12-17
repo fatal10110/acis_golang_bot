@@ -89,7 +89,7 @@ func TestWorkshopPersona(t *testing.T) {
 		if err := b.handle(evs, at(100*time.Millisecond)); err != nil {
 			t.Fatal(err)
 		}
-		if _, a := b.decide(at(time.Second)); a.kind != actAnswerClan || !bytes.Equal(a.payload, botwire.EncodeRequestAnswerJoinPledge(false)) {
+		if _, a := b.decide(at(time.Second)); a.kind != ActAnswerClan || !bytes.Equal(a.payload, botwire.EncodeRequestAnswerJoinPledge(false)) {
 			t.Fatalf("in clan %v: answer %d % x, want a decline", inClan, a.kind, a.payload)
 		}
 	}
@@ -141,7 +141,7 @@ func TestWorkshopRotation(t *testing.T) {
 		t.Fatalf("hunting spell over at the spot: cause %d, want causeWorkshop", c)
 	}
 	b.supplyTrip.checkAt = time.Time{}
-	if rule, a := decideSend(t, b, over); rule != "supply" || a.kind != actUseItem || a.item != scrollOfEscape {
+	if rule, a := decideSend(t, b, over); rule != "supply" || a.kind != ActUseItem || a.item != scrollOfEscape {
 		t.Fatalf("decide = rule %q action %d, want supply reading the scroll", rule, a.kind)
 	}
 	if b.supplyTrip.cause != causeWorkshop || b.spot.held {
@@ -197,7 +197,7 @@ func TestWorkshopRotation(t *testing.T) {
 	if b.ws.town || b.ws.until != back.Add(hunt) || !b.spot.held {
 		t.Fatalf("town spell over: cycle %+v, spot held %v, want the hunting spell with a spot", b.ws, b.spot.held)
 	}
-	if !ok || a.kind != actMove || !a.walk || b.walk.dest != b.spot.at {
+	if !ok || a.kind != ActMove || !a.walk || b.walk.dest != b.spot.at {
 		t.Fatalf("return leg: ruleSpot %v action %d walk %v to %+v, want a walk to the spot %+v", ok, a.kind, a.walk, b.walk.dest, b.spot.at)
 	}
 }

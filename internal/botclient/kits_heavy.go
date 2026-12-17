@@ -61,11 +61,11 @@ var (
 	gladiatorKit = ClassKit{
 		Skills: []int32{
 			skillSonicFocus, skillSonicBlaster, skillTripleSonicSlash, skillDoubleSonicSlash, skillSonicBuster,
-			skillSonicStorm, skillTripleSlash, skillBattleRoar, skillWarCry, skillDuelistSpirit,
+			skillSonicStorm, skillTripleSlash, SkillBattleRoar, skillWarCry, skillDuelistSpirit,
 			skillAccuracy, skillViciousStance, skillWarFrenzy, skillRelax, skillLionheart,
 		},
 		Rotation: slices.Concat([]Step{
-			{Skill: skillBattleRoar, Target: TargetSelf, SelfHPBelow: 30},
+			{Skill: SkillBattleRoar, Target: TargetSelf, SelfHPBelow: 30},
 			{Skill: skillWarCry, Target: TargetSelf},
 			// Duelist Spirit has no weaponsAllowed: its stats apply only
 			// <using kind="DUAL"/>, so the DUAL gate is a branch gate.
@@ -92,13 +92,13 @@ var (
 	// decision 4 on #624).
 	warlordKit = ClassKit{
 		Skills: []int32{
-			skillThunderStorm, skillWhirlwind, skillWildSweep, skillBattleRoar, skillRevival, skillWarCry,
+			skillThunderStorm, skillWhirlwind, skillWildSweep, SkillBattleRoar, SkillRevival, skillWarCry,
 			skillFellSwoop, skillAccuracy, skillViciousStance, skillPolearmAccuracy, skillWarFrenzy,
 			skillRelax, skillLionheart, skillWrath,
 		},
 		Rotation: []Step{
-			{Skill: skillBattleRoar, Target: TargetSelf, SelfHPBelow: 30},
-			{Skill: skillRevival, Target: TargetSelf, SelfHPBelow: 15},
+			{Skill: SkillBattleRoar, Target: TargetSelf, SelfHPBelow: 30},
+			{Skill: SkillRevival, Target: TargetSelf, SelfHPBelow: 15},
 			{Skill: skillWarCry, Target: TargetSelf},
 			{Skill: skillFellSwoop, Target: TargetSelf},
 			{Skill: skillThunderStorm},
@@ -128,11 +128,11 @@ var (
 	destroyerKit = ClassKit{
 		Skills: []int32{
 			skillCrushOfDoom, skillHammerCrush, skillFatalStrike, skillStunAttack, skillPowerSmash,
-			skillBattleRoar, skillRage, skillFrenzy, skillGuts, skillZealot,
+			SkillBattleRoar, skillRage, skillFrenzy, skillGuts, skillZealot,
 			skillAccuracy, skillViciousStance, skillWarFrenzy, skillRelax, skillLionheart,
 		},
 		Rotation: []Step{
-			{Skill: skillBattleRoar, Target: TargetSelf, SelfHPBelow: 30},
+			{Skill: SkillBattleRoar, Target: TargetSelf, SelfHPBelow: 30},
 			{Skill: skillFrenzy, Target: TargetSelf, SelfHPBelow: 30},
 			{Skill: skillGuts, Target: TargetSelf, SelfHPBelow: 30},
 			{Skill: skillZealot, Target: TargetSelf, SelfHPBelow: 30},
@@ -159,14 +159,14 @@ var (
 	// Hammer Crush and Stun Attack (fixed) with a blunt; Sweeper on the
 	// spoiled corpse (ruleSweep); War Frenzy from 58; a plain sit.
 	bountyHunterKit = ClassKit{
-		Skills: []int32{skillSpoil, skillHammerCrush, skillStunAttack, skillSweeper, skillWarFrenzy},
+		Skills: []int32{SkillSpoil, skillHammerCrush, skillStunAttack, SkillSweeper, skillWarFrenzy},
 		Rotation: []Step{
-			{Skill: skillSpoil, Spoil: true},
+			{Skill: SkillSpoil, Spoil: true},
 			{Skill: skillHammerCrush},
 			{Skill: skillStunAttack},
 		},
 		PvP:     bountyHunterPvP,
-		Sweep:   skillSweeper,
+		Sweep:   SkillSweeper,
 		Toggles: []Toggle{warFrenzy},
 		Fixed:   []int32{skillStunAttack},
 		Thresholds: Thresholds{

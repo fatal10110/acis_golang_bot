@@ -120,9 +120,9 @@ func (b *Brain) postScrollSale(now time.Time) bool {
 		if len(owners) == 0 {
 			continue
 		}
-		ttl := handoverPostTTL
+		ttl := HandoverPostTTL
 		if away {
-			ttl = saleRosterTTL
+			ttl = SaleRosterTTL
 		}
 		recipe := b.recipeScrolls()[scroll][0]
 		id := b.cfg.Market.postHandoverFor(self, recipe, town, owners, price, ttl, now)
@@ -215,7 +215,7 @@ func (b *Brain) scrollSale(scroll int32, town int, now time.Time) (owners []int3
 	best := slices.Max(slices.Collect(maps.Values(wants)))
 	owners = slices.DeleteFunc(owners, func(o int32) bool { return wants[o] < best })
 	away = slices.ContainsFunc(owners, func(o int32) bool {
-		return !slices.ContainsFunc(board.listings, func(l marketListing) bool { return l.town == town && l.owner == o })
+		return !slices.ContainsFunc(board.listings, func(l MarketListing) bool { return l.town == town && l.owner == o })
 	})
 	return owners, away, int32(min(best, math.MaxInt32))
 }
@@ -246,7 +246,7 @@ func (b *Brain) saleOwners(scroll int32, town int, now time.Time) (owners []int3
 			continue
 		}
 		listed = append(listed, l.owner)
-		if slices.ContainsFunc(l.craft, func(r marketCraftRow) bool { return taught(r.recipe) }) {
+		if slices.ContainsFunc(l.craft, func(r MarketCraftRow) bool { return taught(r.recipe) }) {
 			holds = append(holds, l.owner)
 		}
 	}
@@ -290,14 +290,14 @@ func (b *Brain) buysScroll(t int32) bool {
 // hand-overs hs (handoverClaim): the board's, oldest first, but while its
 // book holds no shot recipe (makesShot) a sale of a shot recipe's scroll
 // goes before every other post, so it never takes a gear scroll first.
-func (b *Brain) handoverOrder(hs []marketHandover) []marketHandover {
+func (b *Brain) handoverOrder(hs []MarketHandover) []MarketHandover {
 	book := &b.world.Recipes
 	if slices.ContainsFunc(book.Dwarven, b.makesShot) || slices.ContainsFunc(book.Common, b.makesShot) {
 		return hs
 	}
-	shot := func(e marketHandover) bool { return e.price > 0 && e.item == 0 && b.makesShot(e.recipe) }
+	shot := func(e MarketHandover) bool { return e.price > 0 && e.item == 0 && b.makesShot(e.recipe) }
 	out := slices.Clone(hs)
-	slices.SortStableFunc(out, func(x, y marketHandover) int { return boolCmp(shot(y), shot(x)) })
+	slices.SortStableFunc(out, func(x, y MarketHandover) int { return boolCmp(shot(y), shot(x)) })
 	return out
 }
 

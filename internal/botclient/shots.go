@@ -49,7 +49,7 @@ type weapon struct {
 	grade                  int32
 	soulshots, spiritshots int
 	atkSpd                 int
-	swing                  swingKind
+	swing                  SwingKind
 	reuse                  time.Duration
 }
 
@@ -58,7 +58,7 @@ func indexWeapons(items map[int32]datapack.Item) map[int32]weapon {
 	out := make(map[int32]weapon)
 	for id, it := range items {
 		if it.Type == "Weapon" {
-			out[id] = weapon{grade: int32(it.Grade), soulshots: it.Soulshots, spiritshots: it.Spiritshots, atkSpd: int(it.Stats.PAtkSpd), swing: swingKindOf(it), reuse: it.Reuse}
+			out[id] = weapon{grade: int32(it.Grade), soulshots: it.Soulshots, spiritshots: it.Spiritshots, atkSpd: int(it.Stats.PAtkSpd), swing: SwingKindOf(it), reuse: it.Reuse}
 		}
 	}
 	return out

@@ -183,7 +183,7 @@ func TestServitorOrderAnswerWalks(t *testing.T) {
 			b.world.Apply(ev, at(time.Second))
 		}
 		a, ok := b.ruleServitor(at(time.Second))
-		if !ok || a.object != npcID || a.kind == actServitorStop {
+		if !ok || a.object != npcID || a.kind == ActServitorStop {
 			t.Fatalf("ruleServitor = %v %v on %d, want the selection of %d", a.kind, ok, a.object, npcID)
 		}
 	})

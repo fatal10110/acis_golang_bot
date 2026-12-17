@@ -80,7 +80,7 @@ func lureOnMonster(t *testing.T, class, level int32, skills ...int32) {
 	b := rowBrain(t, class, level, "DAGGER", skills...)
 	lure := datapack.SkillRef{ID: skillLure, Level: 1}
 	b.cfg.Travel.skills = map[datapack.SkillRef]datapack.Skill{lure: rowSkills[lure]}
-	if a := b.fight(npcID, at(time.Second)); a.kind != actCast || a.skill != skillLure {
+	if a := b.fight(npcID, at(time.Second)); a.kind != ActCast || a.skill != skillLure {
 		t.Fatalf("action %v skill %d on a monster, want the cast of Lure", a.kind, a.skill)
 	}
 }
@@ -126,9 +126,9 @@ func TestPvPRowPW(t *testing.T) {
 // then Poison on a Cleric and a caster, not on a Warrior; Power Break on a
 // Warrior, not on a caster; Freezing Strike only to break off.
 func TestPvPRowAW(t *testing.T) {
-	all := []int32{skillPoison, skillPowerBreak, skillFreezingStrike, skillDrainHealth, skillBleed, skillSting, skillMortalBlow}
+	all := []int32{skillPoison, skillPowerBreak, skillFreezingStrike, SkillDrainHealth, skillBleed, skillSting, skillMortalBlow}
 	playRow(t, classAbyssWalker, []rowCase{
-		{name: "a Cleric: Drain Health opens", level: 40, weapon: "DAGGER", skills: all, opp: lyrCleric, want: skillDrainHealth},
+		{name: "a Cleric: Drain Health opens", level: 40, weapon: "DAGGER", skills: all, opp: lyrCleric, want: SkillDrainHealth},
 		{name: "a Cleric, opened: Poison", level: 40, weapon: "DAGGER", skills: all, opp: lyrCleric, setup: opened, want: skillPoison},
 		{name: "a Human Mystic, opened: Poison, no Power Break", level: 40, weapon: "DAGGER", skills: all, opp: lyrMystic, setup: opened, want: skillPoison},
 		{
@@ -142,7 +142,7 @@ func TestPvPRowAW(t *testing.T) {
 		},
 		{
 			name: "breaking off: Freezing Strike", level: 40, weapon: "DAGGER", skills: all, opp: lyrWarrior,
-			setup: both(opened, breakingOff, cooling(skillDrainHealth)), want: skillFreezingStrike,
+			setup: both(opened, breakingOff, cooling(SkillDrainHealth)), want: skillFreezingStrike,
 		},
 	})
 }

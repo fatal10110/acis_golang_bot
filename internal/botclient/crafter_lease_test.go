@@ -30,7 +30,7 @@ func TestBrainCrafterLeaseRenewal(t *testing.T) {
 			b.craft.phase, b.wh.running = tc.phase, tc.running
 			// One send a minute, past craftLeaseTTL.
 			for d := time.Minute; d <= 3*time.Minute; d += time.Minute {
-				b.craftSent(Action{kind: actTalk}, t0.Add(d))
+				b.craftSent(Action{kind: ActTalk}, t0.Add(d))
 			}
 			if got := board.HoldsLease(clan, selfID, t0.Add(3*time.Minute+time.Second)); got != tc.want {
 				t.Fatalf("holds the lease = %v, want %v", got, tc.want)

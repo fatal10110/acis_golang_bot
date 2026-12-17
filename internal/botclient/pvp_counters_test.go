@@ -132,10 +132,10 @@ func TestPvPCounters(t *testing.T) {
 	})
 
 	t.Run("duels", func(t *testing.T) {
-		won := SystemMessage{ID: msgS1WonTheDuel, Text: [2]string{"bot7"}}
-		lost := SystemMessage{ID: msgS1WonTheDuel, Text: [2]string{foeName}}
-		withdrew := SystemMessage{ID: msgS1WithdrewS2Won, Text: [2]string{foeName, "bot7"}}
-		tie := SystemMessage{ID: msgDuelEndedInTie}
+		won := SystemMessage{ID: MsgS1WonTheDuel, Text: [2]string{"bot7"}}
+		lost := SystemMessage{ID: MsgS1WonTheDuel, Text: [2]string{foeName}}
+		withdrew := SystemMessage{ID: MsgS1WithdrewS2Won, Text: [2]string{foeName, "bot7"}}
+		tie := SystemMessage{ID: MsgDuelEndedInTie}
 		for _, tc := range []struct {
 			name string
 			evs  []Event
@@ -187,7 +187,7 @@ func TestPvPCounters(t *testing.T) {
 				reg := metered(b)
 				b.handleOne(t, heal, at(2*time.Second)) // lands at 7 s
 				_, a := b.decide(at(2600 * time.Millisecond))
-				if a.kind != actCast || a.skill != lyrStun || !a.interrupts {
+				if a.kind != ActCast || a.skill != lyrStun || !a.interrupts {
 					t.Fatalf("decision %+v, want the stun interrupt", a)
 				}
 				sendOK(t, b, a, at(2600*time.Millisecond))
@@ -207,10 +207,10 @@ func TestPvPStatus(t *testing.T) {
 	b.cfg.link = &botLink{}
 	b.handleOne(t, UserInfo{ObjectID: selfID, Name: "bot7", PKKills: 2, PvPKills: 5}, t0)
 	duelUntil(t, b, DuelFighting, t0)
-	b.handleOne(t, SystemMessage{ID: msgS1WonTheDuel, Text: [2]string{"bot7"}}, at(30*time.Second))
+	b.handleOne(t, SystemMessage{ID: MsgS1WonTheDuel, Text: [2]string{"bot7"}}, at(30*time.Second))
 	b.handleOne(t, ExDuelEnd{}, at(30*time.Second))
 	duelUntil(t, b, DuelFighting, at(time.Minute))
-	b.handleOne(t, SystemMessage{ID: msgDuelEndedInTie}, at(90*time.Second))
+	b.handleOne(t, SystemMessage{ID: MsgDuelEndedInTie}, at(90*time.Second))
 	got := b.pvpStatus()
 	want := PvPStatus{Modes: b.persona.PvP, PvPKills: 5, PKKills: 2, Duels: DuelTally{Won: 1, Tie: 1}, LastDuel: DuelTie}
 	if *got != want {

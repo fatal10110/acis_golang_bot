@@ -124,7 +124,7 @@ func TestStarterFarms(t *testing.T) {
 		t.Fatalf("spot held %v earning %v, want a starter spot", b.spot.held, b.spot.earning)
 	}
 	b.spot.arrived = true
-	b.world.Self.move = stopAt(b.spot.at)
+	b.world.Self.move = StopAt(b.spot.at)
 	b.world.Apply(NPCInfo{ObjectID: mob, NPCID: toadNPC + 1, Attackable: true, Pos: Point{X: b.spot.at.X + 300, Y: b.spot.at.Y, Z: b.spot.at.Z}}, at(time.Second))
 	a, ok := b.ruleFarm(at(2 * time.Second))
 	if !ok || a.object != mob {
@@ -163,7 +163,7 @@ func TestStarterShipped(t *testing.T) {
 		for _, st := range b.build().Kit.Rotation {
 			b.world.Skills[st.Skill] = KnownSkill{ID: st.Skill, Level: 1}
 		}
-		b.world.Self.move = stopAt(hz30At)
+		b.world.Self.move = StopAt(hz30At)
 		return b
 	}
 	// starterCands are the spots in Wander that fit b by its level alone
@@ -196,7 +196,7 @@ func TestStarterShipped(t *testing.T) {
 		sp := &b.cfg.Spots.spots[b.spot.idx]
 		t.Logf("level %d: starter spot %s (levels %d-%d)", level, sp.Maker, sp.MinLevel, sp.MaxLevel)
 		b.spot.arrived = true
-		b.world.Self.move = stopAt(b.spot.at)
+		b.world.Self.move = StopAt(b.spot.at)
 		b.world.Apply(NPCInfo{ObjectID: mob, NPCID: sp.Monsters[0].NPCID, Attackable: true, Pos: Point{X: b.spot.at.X + 300, Y: b.spot.at.Y, Z: b.spot.at.Z}}, now)
 		if a, ok := b.ruleFarm(now.Add(time.Second)); !ok || a.object != mob {
 			t.Fatalf("level %d: ruleFarm = %v (action %d on %#x), want the spot's monster", level, ok, a.kind, a.object)

@@ -150,7 +150,7 @@ func TestBrainClanChatUnanswered(t *testing.T) {
 	if err := b.handle([]Event{CreatureSay{ObjectID: pcID, Type: chatClan, Name: "Alden", Text: "hi"}}, t0); err != nil {
 		t.Fatal(err)
 	}
-	if b.chat.reply.kind != actHold {
+	if b.chat.reply.kind != ActHold {
 		t.Fatalf("reply %v scheduled to clan chat", b.chat.reply.kind)
 	}
 	for _, w := range []time.Time{at(time.Second), at(30 * time.Second)} {
