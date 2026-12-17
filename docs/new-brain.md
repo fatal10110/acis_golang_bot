@@ -161,7 +161,7 @@ whose revised tag (section 2) names it, so a spec of two features counts in both
 | 6 | `arena` | arena | `pvp_arena.go` | 436 | arena leave, arena fight, arena | 0 |
 | 6 | `siege` | siege | `pvp_siege.go` | 618 | siege leave, siege fight, siege | 0 |
 | 6 | `playerhunting` | player hunting | `pvp_finding.go` (the challenge is in it) | 436 | hunt, challenge | 0 |
-| 7 | `internal/brain` | — | kernel (`alarm.go`, `brain.go`, `build.go`, `holds.go`, `rules.go`), `hunter.go`, `decodeskip.go` | 3,835 | — | 33 |
+| 7 | `internal/brain` | — | kernel (`alarm.go`, `brain.go`, `build.go`, `holds.go`, `rules.go`), `hunter.go`, `decodeskip.go` | 3,835 | — | 34 |
 
 The play table has 75 rows; the store's table has 6 more, which repeat five of them and add
 `store`. The hunter's 19 features hold 27 of the 75 (`dead`, `prompt`, `command`, `critical`,
@@ -234,8 +234,8 @@ and the always-on 296, party 72, supplies 32, market and trade 10, town errands 
 The revision is applied: every `TestSpec` function of the 60 spec files (261 specs) has one
 `// Features:` line of package names of section 1 in its doc comment, and `kernel` stands for
 `internal/brain`. The counts in section 1's "Specs" column are recomputed from these tags at
-this revision, and include the specs added since `7e34b1b`. A spec is selected by its tag per brain and never skipped by it
-(`docs/agents/test-strategy.md`).
+this revision, and include the specs added since `7e34b1b`. A spec is selected by its tag per
+brain and never skipped by it (`docs/agents/test-strategy.md`).
 
 ## 3. The contracts and where each is kept (gate item 7, first point)
 
