@@ -866,131 +866,70 @@ one feature also shows in the crossings, field by field.
 
 ## Surface
 
-The 643 unexported names of kept code that brain code uses: what a brain in a package of its
+The 266 unexported names of kept code that brain code uses: what a brain in a package of its
 own needs exported (#1151).
 
 | kept type | names |
 | --- | ---: |
-| (package level, core files) | 108 |
-| `Action` | 11 |
+| (package level, core files) | 10 |
+| `Action` | 10 |
 | `AdBoard` | 3 |
-| `Authority` | 2 |
 | `BrainConfig` | 9 |
-| `Buff` | 2 |
-| `ChallengeHolds` | 3 |
+| `BuffPotion` | 2 |
 | `Channel` | 5 |
-| `ChannelParty` | 2 |
-| `ClassKind` | 1 |
-| `Command` | 1 |
-| `CorpseKit` | 2 |
+| `ChannelParty` | 1 |
+| `ConnLost` | 1 |
 | `CraftBoard` | 1 |
-| `GearClass` | 3 |
-| `GroundClaims` | 15 |
-| `LeadPolicy` | 1 |
-| `Ledger` | 1 |
-| `MeleePolicy` | 1 |
-| `Nav` | 2 |
+| `DecodeSkipped` | 3 |
+| `DemandPiece` | 5 |
+| `Destination` | 4 |
+| `Gatekeeper` | 4 |
+| `GradePiece` | 3 |
+| `InspectState` | 4 |
+| `Mail` | 5 |
+| `MarketBuyRow` | 4 |
+| `MarketCraftRow` | 3 |
+| `MarketDemand` | 1 |
+| `MarketHandover` | 11 |
+| `MarketListing` | 10 |
+| `MarketSellRow` | 4 |
+| `MarketView` | 6 |
+| `MultisellPage` | 1 |
+| `MultisellPages` | 2 |
+| `MultisellReach` | 2 |
+| `MultisellSource` | 2 |
 | `Object` | 1 |
-| `OlympiadPolicy` | 2 |
 | `OutcomeQueue` | 1 |
-| `PartyClaims` | 24 |
-| `Persona` | 3 |
-| `ProjectInspection` | 1 |
-| `RaiseClaims` | 2 |
-| `RoomPolicy` | 1 |
-| `SelfState` | 9 |
-| `SevenSignsPolicy` | 2 |
-| `SpotPolicy` | 4 |
-| `SpotRegistry` | 14 |
-| `StatWeights` | 1 |
-| `Step` | 3 |
-| `StoreRegistry` | 26 |
-| `Thresholds` | 1 |
+| `Pacer` | 1 |
+| `PartyClaims` | 5 |
+| `RosterEntry` | 5 |
+| `SelfState` | 5 |
+| `SpotRegistry` | 2 |
+| `SpotTable` | 4 |
+| `StackEffect` | 2 |
+| `StockCount` | 2 |
+| `StoreRegistry` | 1 |
+| `Tell` | 4 |
 | `Trade` | 6 |
-| `TradePolicy` | 1 |
-| `TravelMap` | 95 |
-| `ValuablePolicy` | 2 |
-| `WorkshopInspection` | 1 |
-| `World` | 14 |
-| `actionKind` | 73 |
+| `TravelMap` | 65 |
+| `Verdict` | 1 |
+| `WantPiece` | 3 |
+| `World` | 4 |
 | `botLink` | 10 |
-| `buffPotion` | 3 |
-| `clanBoard` | 1 |
-| `connLost` | 2 |
 | `decodeError` | 6 |
-| `decodeSkipped` | 4 |
-| `demandPiece` | 6 |
-| `destination` | 5 |
-| `gate` | 2 |
-| `gatekeeper` | 5 |
-| `gradePiece` | 4 |
-| `handoverState` | 4 |
-| `inspectState` | 6 |
-| `ledgerIndex` | 2 |
+| `gate` | 7 |
 | `line` | 2 |
-| `mail` | 6 |
-| `marketBuyRow` | 5 |
-| `marketCraftRow` | 4 |
-| `marketDemand` | 2 |
-| `marketHandover` | 12 |
-| `marketListing` | 11 |
-| `marketSellRow` | 5 |
-| `marketView` | 10 |
 | `marketWant` | 1 |
-| `motion` | 3 |
+| `motion` | 1 |
 | `multisellList` | 4 |
-| `multisellPage` | 2 |
-| `multisellPages` | 5 |
-| `multisellReach` | 4 |
-| `multisellSource` | 3 |
-| `pacer` | 4 |
-| `partyClaim` | 1 |
-| `rosterEntry` | 8 |
-| `stackEffect` | 3 |
-| `statusBoard` | 3 |
-| `stockCount` | 3 |
-| `swingKind` | 3 |
-| `tell` | 5 |
+| `statusBoard` | 1 |
 | `valueScore` | 4 |
-| `verdict` | 3 |
-| `wantPiece` | 4 |
-| `wantTotal` | 3 |
+| `wantTotal` | 2 |
 
 | kept type | name | kind | uses | features |
 | --- | --- | --- | --- | --- |
-| (package level, core files) | `actionServitorAttack` | const | r1 | servitor |
-| (package level, core files) | `actionServitorStop` | const | r1 | servitor |
-| (package level, core files) | `actionSitStand` | const | r1 | kernel |
-| (package level, core files) | `actionWalkRun` | const | r1 | party |
-| (package level, core files) | `answerClanAction` | func | r1 | kernel |
-| (package level, core files) | `answerPartyAction` | func | r2 | kernel |
-| (package level, core files) | `attackerWindow` | const | r11 | duels kernel party partybuffer partypvp servitor |
-| (package level, core files) | `branchWeapons` | var | r1 | kernel |
-| (package level, core files) | `bypassAction` | func | r1 | errand |
-| (package level, core files) | `chatAll` | const | r1 | kernel |
-| (package level, core files) | `chatDirs` | var | r1 | shop |
-| (package level, core files) | `chatTell` | const | r1 | orders |
-| (package level, core files) | `chooseLine` | func | r1 | kernel |
-| (package level, core files) | `classMaster` | const | r1 | classchange |
-| (package level, core files) | `composePersona` | func | r2 | kernel |
-| (package level, core files) | `craftGap` | const | r5 | crafting market |
-| (package level, core files) | `darkFighterKit` | var | r1 | kernel |
-| (package level, core files) | `darkMysticKit` | var | r1 | kernel |
-| (package level, core files) | `defaultParts` | var | r1 | kernel |
-| (package level, core files) | `dist2D` | func | r14 | gear party siege spots status trip view |
-| (package level, core files) | `dwarvenFighterKit` | var | r1 | kernel |
-| (package level, core files) | `elvenFighterKit` | var | r1 | kernel |
-| (package level, core files) | `elvenMysticKit` | var | r1 | kernel |
-| (package level, core files) | `enchantLevels` | const | r1 | servitor |
-| (package level, core files) | `errConnLost` | var | r1 | kernel |
-| (package level, core files) | `errServerClose` | var | r1 | kernel |
-| (package level, core files) | `flagged` | func | r5 | combat market pvp |
-| (package level, core files) | `frameRate` | const | r6 | inspect kernel pvp |
-| (package level, core files) | `handoverPostTTL` | const | r1 | project |
-| (package level, core files) | `hpRecover` | const | r1 | spots |
-| (package level, core files) | `humanFighterKit` | var | r1 | kernel |
-| (package level, core files) | `humanMysticKit` | var | r1 | kernel |
-| (package level, core files) | `huntingPart` | var | r1 | kernel |
+| (package level, core files) | `frameBurst` | const | r1 | guard |
+| (package level, core files) | `gateGaps` | var | r1 | guard |
 | (package level, core files) | `indexBuffPotions` | func | r1 | trip |
 | (package level, core files) | `indexMaxCharges` | func | r1 | trip |
 | (package level, core files) | `indexMultisells` | func | r1 | trip |
@@ -999,74 +938,6 @@ own needs exported (#1151).
 | (package level, core files) | `indexSkillStacks` | func | r1 | trip |
 | (package level, core files) | `indexSupply` | func | r1 | trip |
 | (package level, core files) | `indexWeights` | func | r1 | trip |
-| (package level, core files) | `keepaliveAfter` | const | r2 | kernel |
-| (package level, core files) | `leavePartyAction` | func | r1 | orders |
-| (package level, core files) | `lineWeapons` | var | r1 | kernel |
-| (package level, core files) | `logoutRefusalGrace` | const | r1 | kernel |
-| (package level, core files) | `maxPartyMembers` | const | r3 | orders party |
-| (package level, core files) | `msgChallengedNotInParty` | const | r1 | pvp |
-| (package level, core files) | `msgClanS1DecidedToStopWar` | const | r1 | pvp |
-| (package level, core files) | `msgCreationOfS2ForS1AtS3AdenaFail` | const | r1 | store |
-| (package level, core files) | `msgDuelEndedInTie` | const | r1 | pvp |
-| (package level, core files) | `msgEnteredCombatZone` | const | r2 | pvp |
-| (package level, core files) | `msgLeftCombatZone` | const | r1 | pvp |
-| (package level, core files) | `msgNoOpponentForDuel` | const | r1 | pvp |
-| (package level, core files) | `msgOpposingPartyDeclined` | const | r1 | pvp |
-| (package level, core files) | `msgOpposingPartyUnableToDuel` | const | r1 | pvp |
-| (package level, core files) | `msgOtherPartyIsFrozen` | const | r1 | pvp |
-| (package level, core files) | `msgS1AcceptedYourDuel` | const | r1 | pvp |
-| (package level, core files) | `msgS1AcceptedYourPartyDuel` | const | r1 | pvp |
-| (package level, core files) | `msgS1CannotDuelPrivateStore` | const | r1 | pvp |
-| (package level, core files) | `msgS1CannotReceiveDuelTooFar` | const | r1 | pvp |
-| (package level, core files) | `msgS1CreatedS2ForS3Adena` | const | r1 | market |
-| (package level, core files) | `msgS1CreatedS2S3SForS4Adena` | const | r1 | market |
-| (package level, core files) | `msgS1DeclinedYourDuel` | const | r1 | pvp |
-| (package level, core files) | `msgS1FailedToCreateS2ForS3Adena` | const | r1 | market |
-| (package level, core files) | `msgS1IsBusyTryLater` | const | r3 | party pvp valuables |
-| (package level, core files) | `msgS1PartyWithdrewS2Won` | const | r1 | pvp |
-| (package level, core files) | `msgS1PartyWonTheDuel` | const | r2 | pvp |
-| (package level, core files) | `msgS1WithdrewS2Won` | const | r1 | pvp |
-| (package level, core files) | `msgS1WonTheDuel` | const | r1 | pvp |
-| (package level, core files) | `msgS2CreatedForS1ForS3Adena` | const | r1 | store |
-| (package level, core files) | `msgS2S3SCreatedForS1ForS4Adena` | const | r1 | store |
-| (package level, core files) | `msgTransportedToDuelSite` | const | r1 | pvp |
-| (package level, core files) | `msgUnableToRequestDuel` | const | r1 | pvp |
-| (package level, core files) | `msgWarAgainstS1Stopped` | const | r1 | pvp |
-| (package level, core files) | `msgYouAcceptedS1Duel` | const | r1 | pvp |
-| (package level, core files) | `msgYouAcceptedS1PartyDuel` | const | r1 | pvp |
-| (package level, core files) | `msgYouDidS1Dmg` | const | r1 | pvp |
-| (package level, core files) | `newPacer` | func | r1 | kernel |
-| (package level, core files) | `normalScrolls` | var | r1 | gear |
-| (package level, core files) | `orcFighterKit` | var | r1 | kernel |
-| (package level, core files) | `orcMysticKit` | var | r1 | kernel |
-| (package level, core files) | `partyInviteTimeout` | const | r2 | party partyclaim |
-| (package level, core files) | `professionKits` | var | r2 | kernel pvp |
-| (package level, core files) | `rechargeClasses` | var | r1 | partybuffer |
-| (package level, core files) | `restartVillage` | const | r1 | kernel |
-| (package level, core files) | `saleRosterTTL` | const | r2 | market project |
-| (package level, core files) | `skillBattleRoar` | const | r1 | combat |
-| (package level, core files) | `skillChantLife` | const | r1 | status |
-| (package level, core files) | `skillCubicMastery` | const | r1 | partybuffer |
-| (package level, core files) | `skillDivineHeal` | const | r1 | combat |
-| (package level, core files) | `skillDrainHealth` | const | r1 | combat |
-| (package level, core files) | `skillElementalHeal` | const | r1 | combat |
-| (package level, core files) | `skillGroupHeal` | const | r1 | status |
-| (package level, core files) | `skillLifeLeech` | const | r1 | combat |
-| (package level, core files) | `skillMentalShield` | const | r1 | partypvp |
-| (package level, core files) | `skillResurrection` | const | r1 | party |
-| (package level, core files) | `skillRevival` | const | r1 | combat |
-| (package level, core files) | `skillSelfHeal` | const | r1 | combat |
-| (package level, core files) | `skillSpoil` | const | r2 | kernel spoil |
-| (package level, core files) | `skillStealEssence` | const | r1 | combat |
-| (package level, core files) | `skillSweeper` | const | r3 | kernel spoil |
-| (package level, core files) | `skillTable` | var | r1 | kernel |
-| (package level, core files) | `skillUltimateDefense` | const | r1 | pvp |
-| (package level, core files) | `skillVampiricClaw` | const | r1 | combat |
-| (package level, core files) | `skillVampiricTouch` | const | r1 | combat |
-| (package level, core files) | `stopAt` | func | r1 | combat |
-| (package level, core files) | `storeTownRadius` | const | r9 | gear party supplytrip |
-| (package level, core files) | `swingKindOf` | func | r1 | shots |
-| `Action` | `gate` | method | c9 | death kernel orders party |
 | `Action` | `interrupts` | field | r1 w1 | kernel pvp |
 | `Action` | `item` | field | r10 w8 | crafting dyes enchant kernel multisell party supplytrip view |
 | `Action` | `kind` | field | r69 w76 | arena chat classchange combat corpse crafting death dyes enchant errand gear inspect kernel loot market multisell newbie olympiad orders party partybuffer partyrooms playerhunting pvp servitor sevensigns shop siege spoil store supplytrip trade training trip valuables view walk warehouse |
@@ -1080,8 +951,6 @@ own needs exported (#1151).
 | `AdBoard` | `last` | field | w1 | valuables |
 | `AdBoard` | `perHour` | field | w1 | valuables |
 | `AdBoard` | `regionGap` | field | w1 | valuables |
-| `Authority` | `ask` | method | c1 | orders |
-| `Authority` | `knowsName` | method | c1 | partyrooms |
 | `BrainConfig` | `account` | field | r1 | kernel |
 | `BrainConfig` | `burstSkips` | field | r1 | kernel |
 | `BrainConfig` | `chat` | field | r8 w1 | chat crafting kernel party |
@@ -1091,168 +960,143 @@ own needs exported (#1151).
 | `BrainConfig` | `preset` | field | r2 | kernel spots |
 | `BrainConfig` | `projects` | field | r34 w1 | clan inspect kernel market project status trade |
 | `BrainConfig` | `valuables` | field | r46 w1 | inspect kernel status store valuables warehouse |
-| `Buff` | `fits` | method | c2 | partybuffer |
-| `Buff` | `fromTable` | method | c2 | kernel partybuffer |
-| `ChallengeHolds` | `claim` | method | c1 | playerhunting |
-| `ChallengeHolds` | `hold` | method | c1 | pvp |
-| `ChallengeHolds` | `sent` | method | c1 | playerhunting |
+| `BuffPotion` | `lasts` | field | r2 | buffs |
+| `BuffPotion` | `stack` | field | r1 | buffs |
 | `Channel` | `asked` | field | w1 | party |
 | `Channel` | `askedAt` | field | r2 w2 | party |
 | `Channel` | `listAsked` | field | r2 w1 | party |
 | `Channel` | `listed` | field | r2 | party |
 | `Channel` | `listedAt` | field | r1 | party |
 | `ChannelParty` | `askedAt` | field | w1 | party |
-| `ChannelParty` | `due` | method | c1 | party |
-| `ClassKind` | `fits` | method | c2 | shop usemeter |
-| `Command` | `loot` | method | c1 | party |
-| `CorpseKit` | `any` | method | c1 | corpse |
-| `CorpseKit` | `has` | method | c2 | corpse |
+| `ConnLost` | `err` | field | r1 | kernel |
 | `CraftBoard` | `clans` | field | w1 | crafting |
-| `GearClass` | `swaps` | method | c1 | gear |
-| `GearClass` | `weaponRank` | method | c6 | gear multisell |
-| `GearClass` | `weights` | method | c3 | gear |
-| `GroundClaims` | `claim` | method | c1 | loot |
-| `GroundClaims` | `drop` | method | c1 | loot |
-| `GroundClaims` | `endGive` | method | c1 | party |
-| `GroundClaims` | `give` | method | c3 | party |
-| `GroundClaims` | `giving` | method | c1 | party |
-| `GroundClaims` | `givingItems` | method | c1 | party |
-| `GroundClaims` | `heldByOther` | method | c1 | loot |
-| `GroundClaims` | `keep` | method | c1 | party |
-| `GroundClaims` | `keepOrder` | method | c1 | party |
-| `GroundClaims` | `keeper` | method | c1 | party |
-| `GroundClaims` | `leave` | method | c1 | party |
-| `GroundClaims` | `left` | method | c2 | party |
-| `GroundClaims` | `orderItems` | method | c2 | party |
-| `GroundClaims` | `release` | method | c1 | loot |
-| `GroundClaims` | `unkeep` | method | c1 | party |
-| `LeadPolicy` | `withDefaults` | method | c14 | party partybuffer supplytrip trip |
-| `Ledger` | `huntWorth` | method | c3 | market spots |
-| `MeleePolicy` | `allows` | method | c2 | combat rest |
-| `Nav` | `closed` | method | c3 | spots walk |
-| `Nav` | `doorChanges` | method | c2 | walk |
+| `DecodeSkipped` | `err` | field | r1 | kernel |
+| `DecodeSkipped` | `key` | field | r1 | kernel |
+| `DecodeSkipped` | `length` | field | r1 | kernel |
+| `DemandPiece` | `item` | field | r8 w1 | market store workshop |
+| `DemandPiece` | `most` | field | w1 | market |
+| `DemandPiece` | `pays` | field | r3 w1 | market |
+| `DemandPiece` | `recipe` | field | r3 w1 | market store |
+| `DemandPiece` | `units` | field | r1 w2 | market |
+| `Destination` | `at` | field | r7 w2 | gear party townhops trip |
+| `Destination` | `cmd` | field | r3 w1 | trip |
+| `Destination` | `index` | field | r2 w1 | trip |
+| `Destination` | `price` | field | r10 w1 | gear party trip |
+| `Gatekeeper` | `at` | field | r8 w2 | gear party supplytrip townhops trip |
+| `Gatekeeper` | `dests` | field | r2 w2 | gear trip |
+| `Gatekeeper` | `npcID` | field | r3 w2 | party townhops trip |
+| `Gatekeeper` | `seal` | field | r4 w1 | trip |
+| `GradePiece` | `item` | field | w1 | market |
+| `GradePiece` | `most` | field | w1 | market |
+| `GradePiece` | `pays` | field | w1 | market |
+| `InspectState` | `asked` | field | r1 w1 | inspect |
+| `InspectState` | `deadline` | field | r2 w1 | inspect |
+| `InspectState` | `replies` | field | r5 w1 | inspect |
+| `InspectState` | `wakeAt` | field | r1 w3 | inspect |
+| `Mail` | `answer` | field | r1 | orders |
+| `Mail` | `cmd` | field | r1 | orders |
+| `Mail` | `deadline` | field | r3 | inspect |
+| `Mail` | `inspect` | field | r3 | inspect orders |
+| `Mail` | `queued` | field | r1 | orders |
+| `MarketBuyRow` | `count` | field | w1 | store |
+| `MarketBuyRow` | `item` | field | r2 w1 | market store |
+| `MarketBuyRow` | `price` | field | r1 w1 | market store |
+| `MarketBuyRow` | `wanted` | field | r1 w1 | market store |
+| `MarketCraftRow` | `fee` | field | r1 w1 | market store |
+| `MarketCraftRow` | `product` | field | w1 | store |
+| `MarketCraftRow` | `recipe` | field | r2 w1 | market project store |
+| `MarketDemand` | `customer` | field | r3 | market |
+| `MarketHandover` | `at` | field | r1 | trade |
+| `MarketHandover` | `crafter` | field | r6 | store trade |
+| `MarketHandover` | `crafters` | field | r5 | market party trade workshop |
+| `MarketHandover` | `customer` | field | r7 | market trade workshop |
+| `MarketHandover` | `id` | field | r5 | market trade |
+| `MarketHandover` | `item` | field | r10 | market project trade |
+| `MarketHandover` | `price` | field | r8 | market project trade workshop |
+| `MarketHandover` | `recipe` | field | r8 | project store trade |
+| `MarketHandover` | `rows` | field | r4 | trade |
+| `MarketHandover` | `state` | field | r7 | market trade workshop |
+| `MarketHandover` | `town` | field | r5 | market trade workshop |
+| `MarketListing` | `at` | field | r7 | market |
+| `MarketListing` | `buy` | field | r2 w1 | market store |
+| `MarketListing` | `craft` | field | r3 w1 | market project store |
+| `MarketListing` | `createItem` | field | r2 w2 | market project store |
+| `MarketListing` | `kind` | field | r6 w1 | market project store trade |
+| `MarketListing` | `maxMP` | field | r1 w1 | market store |
+| `MarketListing` | `name` | field | w1 | store |
+| `MarketListing` | `owner` | field | r27 w1 | market party project store trade |
+| `MarketListing` | `sell` | field | r6 w1 | market store |
+| `MarketListing` | `town` | field | r7 | market party project trade |
+| `MarketSellRow` | `count` | field | r4 w1 | market store |
+| `MarketSellRow` | `enchant` | field | r1 w1 | market store |
+| `MarketSellRow` | `item` | field | r5 w1 | market store |
+| `MarketSellRow` | `price` | field | r7 w1 | market store |
+| `MarketView` | `demand` | field | r5 | market store workshop |
+| `MarketView` | `handovers` | field | r6 | market store trade workshop |
+| `MarketView` | `listings` | field | r11 | market party project trade |
+| `MarketView` | `roster` | field | r3 | market project |
+| `MarketView` | `version` | field | r1 | market |
+| `MarketView` | `wants` | field | r2 | market project |
+| `MultisellPage` | `bypasses` | field | r2 | shop warehouse |
+| `MultisellPages` | `cache` | field | w2 | shop warehouse |
+| `MultisellPages` | `html` | field | w2 | shop warehouse |
+| `MultisellReach` | `bypasses` | field | r2 | multisell |
+| `MultisellReach` | `npc` | field | r10 | multisell |
+| `MultisellSource` | `entry` | field | r4 | crafting multisell |
+| `MultisellSource` | `list` | field | r20 | crafting multisell |
 | `Object` | `move` | field | r4 | party pvp |
-| `OlympiadPolicy` | `day` | method | c1 | olympiad |
-| `OlympiadPolicy` | `open` | method | c1 | olympiad |
 | `OutcomeQueue` | `ch` | field | w1 | outcome |
+| `Pacer` | `lastSent` | field | r2 | kernel |
 | `PartyClaims` | `byBot` | field | w1 | partyclaim |
 | `PartyClaims` | `byLeader` | field | w1 | partyclaim |
-| `PartyClaims` | `callFare` | method | c1 | party |
 | `PartyClaims` | `carried` | field | w1 | partyclaim |
-| `PartyClaims` | `carries` | method | c1 | party |
-| `PartyClaims` | `carry` | method | c1 | party |
-| `PartyClaims` | `claim` | method | c1 | partyrooms |
-| `PartyClaims` | `claimPending` | method | c1 | party |
-| `PartyClaims` | `claimRoom` | method | c1 | partyrooms |
-| `PartyClaims` | `dropFares` | method | c2 | party |
-| `PartyClaims` | `fare` | method | c2 | party |
-| `PartyClaims` | `fareState` | method | c1 | party |
 | `PartyClaims` | `fares` | field | w1 | partyclaim |
-| `PartyClaims` | `held` | method | c4 | partyclaim partyrooms |
-| `PartyClaims` | `listTurn` | method | c2 | partyrooms |
-| `PartyClaims` | `openFares` | method | c1 | party |
-| `PartyClaims` | `purse` | method | c1 | party |
-| `PartyClaims` | `release` | method | c4 | partyclaim partyrooms |
-| `PartyClaims` | `releaseRoom` | method | c3 | partyclaim partyrooms |
 | `PartyClaims` | `roomJoins` | field | w1 | partyclaim |
-| `PartyClaims` | `setPurse` | method | c1 | party |
-| `PartyClaims` | `settle` | method | c1 | partyclaim |
-| `PartyClaims` | `settleFare` | method | c2 | party |
-| `PartyClaims` | `takeFare` | method | c1 | party |
-| `Persona` | `has` | method | c25 | clan crafting deathpenalty kernel loot multisell orders party partyrooms project pvp spoil status store supplytrip townhops trip workshop |
-| `Persona` | `openRestLevels` | method | c2 | rest |
-| `Persona` | `override` | method | c1 | kernel |
-| `ProjectInspection` | `clone` | method | c1 | inspect |
-| `RaiseClaims` | `claim` | method | c3 | party |
-| `RaiseClaims` | `release` | method | c1 | party |
-| `RoomPolicy` | `withDefaults` | method | c3 | partyrooms |
-| `SelfState` | `aheadLead` | method | c2 | walk |
+| `RosterEntry` | `book` | field | r1 w1 | project workshop |
+| `RosterEntry` | `createItem` | field | r2 w1 | project workshop |
+| `RosterEntry` | `owner` | field | r6 w1 | market project workshop |
+| `RosterEntry` | `skip` | field | r1 w1 | project workshop |
+| `RosterEntry` | `town` | field | r4 w1 | market project workshop |
 | `SelfState` | `answerLag` | field | w1 | walk |
-| `SelfState` | `arrival` | method | c4 | walk |
 | `SelfState` | `castEnd` | field | r13 | arena party pvp supplytrip walk |
 | `SelfState` | `coolEnd` | field | w1 | pvp |
 | `SelfState` | `deathPenaltyKnown` | field | r2 | death spots |
-| `SelfState` | `lag` | method | c1 | walk |
 | `SelfState` | `move` | field | r5 | pvp trip usemeter walk |
-| `SelfState` | `moved` | method | c1 | walk |
-| `SevenSignsPolicy` | `member` | method | c1 | sevensigns |
-| `SevenSignsPolicy` | `seal` | method | c1 | sevensigns |
-| `SpotPolicy` | `aggroAbove` | method | c1 | spots |
-| `SpotPolicy` | `fits` | method | c3 | spots trip |
-| `SpotPolicy` | `fitsBand` | method | c4 | party spots |
-| `SpotPolicy` | `wideBand` | method | c2 | party |
-| `SpotRegistry` | `claim` | method | c1 | orders |
-| `SpotRegistry` | `claimN` | method | c7 | market spots |
-| `SpotRegistry` | `claimOverN` | method | c5 | market spots |
-| `SpotRegistry` | `claimTiers` | method | c3 | spots |
-| `SpotRegistry` | `farmBesideN` | method | c1 | spots |
-| `SpotRegistry` | `hasRoomFor` | method | c3 | spots trip |
-| `SpotRegistry` | `index` | method | c1 | orders |
-| `SpotRegistry` | `leaveBesideN` | method | c1 | spots |
-| `SpotRegistry` | `overCap` | method | c1 | market |
 | `SpotRegistry` | `points` | field | r2 | spots |
-| `SpotRegistry` | `releaseN` | method | c1 | spots |
-| `SpotRegistry` | `reweigh` | method | c1 | party |
 | `SpotRegistry` | `spots` | field | r23 w35 | combat death farming gear market outcome party rest spots status trip |
-| `SpotRegistry` | `withinLimit` | method | c3 | market trip |
-| `StatWeights` | `score` | method | c3 | gear |
-| `Step` | `fromTable` | method | c3 | kernel |
-| `Step` | `passes` | method | c7 | combat partypvp pvp |
-| `Step` | `rank` | method | c9 | combat partypvp pvp |
-| `StoreRegistry` | `claim` | method | c1 | store |
-| `StoreRegistry` | `claimHandover` | method | c2 | market trade |
-| `StoreRegistry` | `claimWant` | method | c4 | market |
-| `StoreRegistry` | `doneHandover` | method | c5 | trade |
-| `StoreRegistry` | `hasRoom` | method | c1 | store |
+| `SpotTable` | `cells` | field | w1 | spotstay |
+| `SpotTable` | `factors` | method | c2 | spots spotstay |
+| `SpotTable` | `pools` | field | w1 | spotstay |
+| `SpotTable` | `price` | field | r1 w1 | spotstay |
+| `StackEffect` | `kind` | field | r4 | buffs combat |
+| `StackEffect` | `order` | field | r6 | buffs combat |
+| `StockCount` | `count` | field | w1 | workshop |
+| `StockCount` | `item` | field | w1 | workshop |
 | `StoreRegistry` | `index` | field | r2 | gear market |
-| `StoreRegistry` | `leave` | method | c1 | store |
-| `StoreRegistry` | `postCraftHandover` | method | c1 | party |
-| `StoreRegistry` | `postHandover` | method | c1 | trade |
-| `StoreRegistry` | `postHandoverFor` | method | c1 | project |
-| `StoreRegistry` | `postItemSale` | method | c1 | market |
-| `StoreRegistry` | `publish` | method | c1 | store |
-| `StoreRegistry` | `readyHandover` | method | c2 | market trade |
-| `StoreRegistry` | `release` | method | c1 | store |
-| `StoreRegistry` | `releaseHunt` | method | c1 | market |
-| `StoreRegistry` | `releaseWant` | method | c1 | market |
-| `StoreRegistry` | `setDemand` | method | c1 | market |
-| `StoreRegistry` | `setNextGrade` | method | c1 | market |
-| `StoreRegistry` | `setProjects` | method | c1 | market |
-| `StoreRegistry` | `setRoster` | method | c2 | workshop |
-| `StoreRegistry` | `setSources` | method | c1 | market |
-| `StoreRegistry` | `setStock` | method | c2 | workshop |
-| `StoreRegistry` | `setWants` | method | c1 | market |
-| `StoreRegistry` | `snapshot` | method | c1 | market |
-| `StoreRegistry` | `town` | method | c13 | market project store trade valuables workshop |
-| `StoreRegistry` | `townPoint` | method | c2 | market project |
-| `Thresholds` | `override` | method | c1 | kernel |
+| `Tell` | `clan` | field | r1 w1 | crafting |
+| `Tell` | `cmd` | field | r8 w2 | crafting orders |
+| `Tell` | `name` | field | r19 w2 | crafting orders party playerhunting |
+| `Tell` | `sender` | field | r3 w2 | crafting orders |
 | `Trade` | `added` | field | r6 w1 | party trade |
 | `Trade` | `cancelAt` | field | r2 w1 | trade |
 | `Trade` | `confirmed` | field | r9 w1 | party trade |
 | `Trade` | `offer` | field | r7 w2 | trade |
 | `Trade` | `sale` | field | r1 w1 | trade valuables |
 | `Trade` | `valuable` | field | r4 w1 | trade valuables |
-| `TradePolicy` | `exempt` | method | c2 | trade |
 | `TravelMap` | `aggro` | field | w1 | trip |
-| `TravelMap` | `aggroOf` | method | c2 | death pvp |
 | `TravelMap` | `arrows` | field | r7 w1 | combat shop trip |
-| `TravelMap` | `arrowsOf` | method | c2 | pvp |
 | `TravelMap` | `bosses` | field | r1 w2 | trip |
 | `TravelMap` | `buffPotions` | field | r1 w1 | buffs trip |
 | `TravelMap` | `castRanges` | field | r1 w1 | combat trip |
 | `TravelMap` | `cheapest` | field | r29 w1 | crafting deathpenalty dyes gear market multisell project shop spots store supplytrip trade trip valuables |
 | `TravelMap` | `classes` | field | r7 w1 | gear party pvp trip |
-| `TravelMap` | `corpseTime` | method | c2 | corpse spoil |
 | `TravelMap` | `corpseTimes` | field | w1 | trip |
 | `TravelMap` | `craftItems` | field | r6 w1 | crafting spots trip workshop |
-| `TravelMap` | `crystallizeWant` | method | c2 | crafting workshop |
 | `TravelMap` | `crystals` | field | r10 w1 | clan crafting gear shop trip |
 | `TravelMap` | `drops` | field | r3 w1 | market spots trip |
 | `TravelMap` | `dualGear` | field | r4 w1 | crafting market multisell trip |
 | `TravelMap` | `dungeonGates` | field | r1 w1 | trip |
 | `TravelMap` | `dyes` | field | r2 | dyes valuables |
-| `TravelMap` | `effectRates` | method | c2 | gear |
-| `TravelMap` | `gate` | method | c5 | trip |
 | `TravelMap` | `gatekeepers` | field | r7 w4 | gear party supplytrip townhops trip |
 | `TravelMap` | `gear` | field | r37 w1 | crafting gear market multisell shop trip workshop |
 | `TravelMap` | `grades` | field | r1 w1 | project trip |
@@ -1261,41 +1105,25 @@ own needs exported (#1151).
 | `TravelMap` | `heals` | field | r1 w1 | spots trip |
 | `TravelMap` | `hennas` | field | r4 | dyes gear |
 | `TravelMap` | `herbs` | field | r1 w1 | loot trip |
-| `TravelMap` | `hopDests` | method | c1 | townhops |
-| `TravelMap` | `isSet` | method | c2 | gear |
-| `TravelMap` | `itemLabel` | method | c6 | valuables |
-| `TravelMap` | `itemName` | method | c2 | valuables |
+| `TravelMap` | `isDance` | method | c1 | combat |
 | `TravelMap` | `itemNames` | field | r3 w2 | crafting trip |
 | `TravelMap` | `keepers` | field | r13 w1 | gear loot market project trip valuables warehouse workshop |
 | `TravelMap` | `killValues` | field | r2 w1 | spots trip |
-| `TravelMap` | `levelOf` | method | c2 | combat death |
 | `TravelMap` | `luxuryGear` | field | r2 w1 | market multisell trip |
 | `TravelMap` | `maxCharges` | field | w1 | trip |
-| `TravelMap` | `maxChargesOf` | method | c2 | combat kernel |
-| `TravelMap` | `monsterOf` | method | c1 | combat |
 | `TravelMap` | `monsters` | field | w1 | trip |
-| `TravelMap` | `multisellSources` | method | c3 | crafting multisell |
 | `TravelMap` | `multisells` | field | r2 w1 | trip |
 | `TravelMap` | `noSell` | field | r2 w1 | shop trip |
 | `TravelMap` | `npcLevels` | field | w1 | trip |
-| `TravelMap` | `npcSells` | method | c3 | gear usemeter |
-| `TravelMap` | `offensive` | method | c1 | pvp |
 | `TravelMap` | `potions` | field | w1 | trip |
 | `TravelMap` | `prices` | field | r38 w1 | crafting gear market multisell project spots store trade trip workshop |
 | `TravelMap` | `products` | field | r1 w1 | crafting trip |
-| `TravelMap` | `raidBoss` | method | c1 | loot |
-| `TravelMap` | `reagentOf` | method | c1 | shop |
 | `TravelMap` | `reagents` | field | w1 | trip |
 | `TravelMap` | `recipes` | field | r68 w1 | clan crafting market party project shots store trade trip workshop |
-| `TravelMap` | `refFighter` | method | c2 | pvp |
-| `TravelMap` | `refMob` | method | c1 | gear |
 | `TravelMap` | `refMobs` | field | w1 | trip |
-| `TravelMap` | `refStep` | method | c1 | pvp |
-| `TravelMap` | `restartRegion` | method | c3 | valuables |
 | `TravelMap` | `restarts` | field | r1 w1 | trip |
 | `TravelMap` | `scrollSources` | field | r1 w1 | inspect trip |
 | `TravelMap` | `servitors` | field | r2 w1 | servitor trip |
-| `TravelMap` | `setFuncs` | method | c2 | gear |
 | `TravelMap` | `setHennas` | method | c1 | trip |
 | `TravelMap` | `setPieces` | field | r4 w1 | gear trip |
 | `TravelMap` | `setSkills` | field | r2 w1 | gear trip |
@@ -1305,119 +1133,29 @@ own needs exported (#1151).
 | `TravelMap` | `shopGear` | field | r3 w2 | market trip |
 | `TravelMap` | `shops` | field | r6 w1 | gear shop trip usemeter |
 | `TravelMap` | `shots` | field | r3 w1 | crafting shots trip |
-| `TravelMap` | `skillStackOf` | method | c2 | combat |
 | `TravelMap` | `skillStacks` | field | w1 | trip |
 | `TravelMap` | `skills` | field | r15 w1 | corpse gear party pvp servitor spots trip |
 | `TravelMap` | `spawnedSold` | field | r22 w1 | buffs crafting market multisell party project shop store trip usemeter workshop |
 | `TravelMap` | `spawns` | field | r19 w2 | errand gear multisell newbie shop training trip usemeter valuables warehouse workshop |
 | `TravelMap` | `spoilValues` | field | r1 w1 | spots trip |
-| `TravelMap` | `stackOf` | method | c1 | buffs |
 | `TravelMap` | `stackable` | field | r4 w1 | shop store trip valuables |
 | `TravelMap` | `stacks` | field | w1 | trip |
 | `TravelMap` | `supply` | field | w1 | trip |
 | `TravelMap` | `trainers` | field | r1 w1 | kernel trip |
-| `TravelMap` | `tripTaken` | method | c1 | party |
 | `TravelMap` | `undead` | field | w1 | trip |
-| `TravelMap` | `undeadOf` | method | c1 | kernel |
-| `TravelMap` | `undeadSpot` | method | c2 | combat spots |
 | `TravelMap` | `unwielded` | field | w1 | trip |
 | `TravelMap` | `unworn` | field | w1 | trip |
-| `TravelMap` | `valueScore` | method | c5 | valuables |
 | `TravelMap` | `weapons` | field | r6 w1 | market shots trip |
 | `TravelMap` | `weights` | field | r27 w1 | buffs clan crafting gear loot project pvp sevensigns shots supplytrip trade trip usemeter |
-| `TravelMap` | `whisperNames` | method | c3 | valuables |
-| `TravelMap` | `worthCrystallizing` | method | c4 | crafting workshop |
 | `TravelMap` | `zones` | field | r15 w3 | arena party playerhunting pvp siege trade trip view |
-| `ValuablePolicy` | `lowered` | method | c1 | valuables |
-| `ValuablePolicy` | `valuable` | method | c1 | valuables |
-| `WorkshopInspection` | `clone` | method | c1 | inspect |
-| `World` | `attacking` | method | c17 | combat death kernel playerhunting pvp servitor store supplytrip |
+| `Verdict` | `ok` | field | r1 | orders |
+| `WantPiece` | `item` | field | r3 w3 | gear market project |
+| `WantPiece` | `price` | field | r4 w3 | gear market project |
+| `WantPiece` | `units` | field | w3 | gear market |
 | `World` | `gen` | field | r3 | gear |
-| `World` | `gradePenalty` | method | c3 | inspect loot status |
 | `World` | `heldSwing` | field | w1 | kernel |
-| `World` | `hitBy` | method | c1 | pvp |
-| `World` | `holdSkill` | method | c3 | combat kernel party |
 | `World` | `lastHit` | field | r1 | death |
-| `World` | `membersAlive` | method | c2 | death |
-| `World` | `monster` | method | c9 | combat farming loot party servitor |
-| `World` | `motionOf` | method | c1 | combat |
-| `World` | `object` | method | c88 | arena combat corpse death duels errand kernel loot market multisell party partybuffer partypvp playerhunting pvp sevensigns siege spoil spots training |
 | `World` | `skillReady` | field | r2 w1 | corpse party |
-| `World` | `speedOf` | method | c1 | corpse |
-| `World` | `swingLength` | method | c5 | arena pvp |
-| `actionKind` | `actAnnounce` | const | r2 | crafting kernel |
-| `actionKind` | `actAnswer` | const | r2 | crafting kernel |
-| `actionKind` | `actAnswerClan` | const | r1 | kernel |
-| `actionKind` | `actAnswerParty` | const | r1 | kernel |
-| `actionKind` | `actAnswerTrade` | const | r2 | trade |
-| `actionKind` | `actAppear` | const | r2 | kernel |
-| `actionKind` | `actAttack` | const | r6 | combat kernel pvp walk |
-| `actionKind` | `actAutoShot` | const | r2 | kernel view |
-| `actionKind` | `actAutoShotOff` | const | r2 | kernel view |
-| `actionKind` | `actBuyItem` | const | r2 | shop |
-| `actionKind` | `actBypass` | const | r16 | classchange dyes errand multisell newbie olympiad sevensigns shop training trip warehouse |
-| `actionKind` | `actCast` | const | r8 | combat corpse kernel party partybuffer pvp spoil |
-| `actionKind` | `actChangeLeader` | const | r1 | party |
-| `actionKind` | `actChannelAsk` | const | r2 | party |
-| `actionKind` | `actChatReply` | const | r2 | chat kernel |
-| `actionKind` | `actCraft` | const | r2 | crafting |
-| `actionKind` | `actCrystallize` | const | r2 | crafting |
-| `actionKind` | `actDlgAnswer` | const | r2 | death kernel |
-| `actionKind` | `actDrop` | const | r3 | loot |
-| `actionKind` | `actDuelAnswer` | const | r3 | kernel playerhunting pvp |
-| `actionKind` | `actDuelStart` | const | r2 | kernel playerhunting |
-| `actionKind` | `actEmote` | const | r1 | kernel |
-| `actionKind` | `actEnchant` | const | r2 | enchant |
-| `actionKind` | `actHennaEquip` | const | r4 | dyes |
-| `actionKind` | `actHennaUnequip` | const | r4 | dyes |
-| `actionKind` | `actHold` | const | r11 | chat death dyes kernel orders party |
-| `actionKind` | `actInviteParty` | const | r1 | party |
-| `actionKind` | `actItemList` | const | r1 | inspect |
-| `actionKind` | `actKeepalive` | const | r1 | kernel |
-| `actionKind` | `actLearnSkill` | const | r2 | training |
-| `actionKind` | `actLeaveParty` | const | r1 | kernel |
-| `actionKind` | `actLogout` | const | r1 | kernel |
-| `actionKind` | `actMakeInfo` | const | r2 | market |
-| `actionKind` | `actMove` | const | r9 | combat kernel pvp walk |
-| `actionKind` | `actMultiSellChoose` | const | r6 | multisell sevensigns |
-| `actionKind` | `actOrder` | const | r3 | market |
-| `actionKind` | `actOustParty` | const | r1 | party |
-| `actionKind` | `actPickup` | const | r2 | loot |
-| `actionKind` | `actRecipeBook` | const | r2 | crafting |
-| `actionKind` | `actRestart` | const | r3 | kernel |
-| `actionKind` | `actRoomAnswer` | const | r2 | partyrooms |
-| `actionKind` | `actRoomExit` | const | r2 | partyrooms |
-| `actionKind` | `actRoomJoin` | const | r2 | partyrooms |
-| `actionKind` | `actRoomList` | const | r2 | partyrooms |
-| `actionKind` | `actRoomRelist` | const | r2 | partyrooms |
-| `actionKind` | `actRoomWithdraw` | const | r2 | partyrooms |
-| `actionKind` | `actSay` | const | r2 | kernel valuables |
-| `actionKind` | `actSelect` | const | r6 | combat errand market pvp training |
-| `actionKind` | `actSellItem` | const | r2 | shop |
-| `actionKind` | `actServitorAttack` | const | r3 | kernel servitor |
-| `actionKind` | `actServitorStop` | const | r3 | kernel servitor |
-| `actionKind` | `actSiegeList` | const | r2 | siege |
-| `actionKind` | `actSitStand` | const | r3 | kernel pvp |
-| `actionKind` | `actSkillInfo` | const | r2 | training |
-| `actionKind` | `actStoreBuy` | const | r2 | market |
-| `actionKind` | `actStoreList` | const | r2 | store |
-| `actionKind` | `actStoreManage` | const | r3 | store |
-| `actionKind` | `actStoreQuit` | const | r2 | store |
-| `actionKind` | `actStoreSell` | const | r2 | market |
-| `actionKind` | `actStoreTitle` | const | r2 | store |
-| `actionKind` | `actTalk` | const | r12 | errand kernel market multisell sevensigns shop training walk warehouse |
-| `actionKind` | `actTargetCancel` | const | r3 | arena pvp |
-| `actionKind` | `actTell` | const | r1 | orders |
-| `actionKind` | `actTradeAdd` | const | r2 | trade |
-| `actionKind` | `actTradeCancel` | const | r2 | trade |
-| `actionKind` | `actTradeConfirm` | const | r2 | trade |
-| `actionKind` | `actTradeRequest` | const | r2 | trade valuables |
-| `actionKind` | `actUseItem` | const | r9 | crafting enchant gear kernel party supplytrip view walk |
-| `actionKind` | `actUserCommand` | const | r3 | death kernel walk |
-| `actionKind` | `actWalkRun` | const | r2 | kernel party |
-| `actionKind` | `actWarehouseDeposit` | const | r2 | warehouse |
-| `actionKind` | `actWarehouseWithdraw` | const | r2 | warehouse |
-| `actionKind` | `actionKind` | type | r2 | dyes kernel |
 | `botLink` | `board` | field | r3 w1 | status |
 | `botLink` | `crafter` | field | r1 w2 | crafting kernel |
 | `botLink` | `duels` | field | r1 w3 | pvp |
@@ -1428,179 +1166,34 @@ own needs exported (#1151).
 | `botLink` | `party` | field | r42 w5 | combat death market party partybuffer status supplytrip |
 | `botLink` | `partyLeft` | field | r1 w4 | death party status |
 | `botLink` | `workshopHold` | field | r1 w1 | kernel workshop |
-| `buffPotion` | `buffPotion` | type | r2 | buffs |
-| `buffPotion` | `lasts` | field | r2 | buffs |
-| `buffPotion` | `stack` | field | r1 | buffs |
-| `clanBoard` | `clanBoard` | type | r1 | crafting |
-| `connLost` | `connLost` | type | r1 | kernel |
-| `connLost` | `err` | field | r1 | kernel |
 | `decodeError` | `decodeError` | type | r2 | kernel |
 | `decodeError` | `err` | field | w2 | kernel |
 | `decodeError` | `key` | field | w2 | kernel |
 | `decodeError` | `length` | field | w2 | kernel |
 | `decodeError` | `login` | field | w1 | kernel |
 | `decodeError` | `packet` | field | w2 | kernel |
-| `decodeSkipped` | `decodeSkipped` | type | r1 | kernel |
-| `decodeSkipped` | `err` | field | r1 | kernel |
-| `decodeSkipped` | `key` | field | r1 | kernel |
-| `decodeSkipped` | `length` | field | r1 | kernel |
-| `demandPiece` | `demandPiece` | type | r5 | market |
-| `demandPiece` | `item` | field | r8 w1 | market store workshop |
-| `demandPiece` | `most` | field | w1 | market |
-| `demandPiece` | `pays` | field | r3 w1 | market |
-| `demandPiece` | `recipe` | field | r3 w1 | market store |
-| `demandPiece` | `units` | field | r1 w2 | market |
-| `destination` | `at` | field | r7 w2 | gear party townhops trip |
-| `destination` | `cmd` | field | r3 w1 | trip |
-| `destination` | `destination` | type | r9 | townhops trip |
-| `destination` | `index` | field | r2 w1 | trip |
-| `destination` | `price` | field | r10 w1 | gear party trip |
-| `gate` | `gateChat` | const | r3 | chat crafting valuables |
-| `gate` | `gateDrop` | const | r1 | loot |
-| `gatekeeper` | `at` | field | r8 w2 | gear party supplytrip townhops trip |
-| `gatekeeper` | `dests` | field | r2 w2 | gear trip |
-| `gatekeeper` | `gatekeeper` | type | r4 | trip |
-| `gatekeeper` | `npcID` | field | r3 w2 | party townhops trip |
-| `gatekeeper` | `seal` | field | r4 w1 | trip |
-| `gradePiece` | `gradePiece` | type | r4 | market |
-| `gradePiece` | `item` | field | w1 | market |
-| `gradePiece` | `most` | field | w1 | market |
-| `gradePiece` | `pays` | field | w1 | market |
-| `handoverState` | `handoverClaimed` | const | r1 | trade |
-| `handoverState` | `handoverDone` | const | r2 | trade |
-| `handoverState` | `handoverPosted` | const | r5 | market trade workshop |
-| `handoverState` | `handoverReady` | const | r1 | trade |
-| `inspectState` | `asked` | field | r1 w1 | inspect |
-| `inspectState` | `deadline` | field | r2 w1 | inspect |
-| `inspectState` | `due` | method | c1 | kernel |
-| `inspectState` | `inspectState` | type | r2 | inspect kernel |
-| `inspectState` | `replies` | field | r5 w1 | inspect |
-| `inspectState` | `wakeAt` | field | r1 w3 | inspect |
-| `ledgerIndex` | `gradeGoal` | method | c1 | market |
-| `ledgerIndex` | `sourced` | method | c1 | gear |
+| `gate` | `gate` | type | r2 | guard |
+| `gate` | `gateBypass` | const | r4 | guard |
+| `gate` | `gateCount` | const | r2 | guard |
+| `gate` | `gateCraft` | const | r4 | guard |
+| `gate` | `gateEmote` | const | r2 | guard |
+| `gate` | `gateMultiSell` | const | r2 | guard |
+| `gate` | `gateNone` | const | r1 | guard |
 | `line` | `first` | field | r5 | kernel |
 | `line` | `second` | field | r3 | kernel |
-| `mail` | `answer` | field | r1 | orders |
-| `mail` | `cmd` | field | r1 | orders |
-| `mail` | `deadline` | field | r3 | inspect |
-| `mail` | `inspect` | field | r3 | inspect orders |
-| `mail` | `mail` | type | r3 | inspect kernel orders |
-| `mail` | `queued` | field | r1 | orders |
-| `marketBuyRow` | `count` | field | w1 | store |
-| `marketBuyRow` | `item` | field | r2 w1 | market store |
-| `marketBuyRow` | `marketBuyRow` | type | r4 | market store |
-| `marketBuyRow` | `price` | field | r1 w1 | market store |
-| `marketBuyRow` | `wanted` | field | r1 w1 | market store |
-| `marketCraftRow` | `fee` | field | r1 w1 | market store |
-| `marketCraftRow` | `marketCraftRow` | type | r3 | project store |
-| `marketCraftRow` | `product` | field | w1 | store |
-| `marketCraftRow` | `recipe` | field | r2 w1 | market project store |
-| `marketDemand` | `customer` | field | r3 | market |
-| `marketDemand` | `marketDemand` | type | r2 | store workshop |
-| `marketHandover` | `at` | field | r1 | trade |
-| `marketHandover` | `crafter` | field | r6 | store trade |
-| `marketHandover` | `crafters` | field | r5 | market party trade workshop |
-| `marketHandover` | `customer` | field | r7 | market trade workshop |
-| `marketHandover` | `id` | field | r5 | market trade |
-| `marketHandover` | `item` | field | r10 | market project trade |
-| `marketHandover` | `marketHandover` | type | r13 | market party project trade |
-| `marketHandover` | `price` | field | r8 | market project trade workshop |
-| `marketHandover` | `recipe` | field | r8 | project store trade |
-| `marketHandover` | `rows` | field | r4 | trade |
-| `marketHandover` | `state` | field | r7 | market trade workshop |
-| `marketHandover` | `town` | field | r5 | market trade workshop |
-| `marketListing` | `at` | field | r7 | market |
-| `marketListing` | `buy` | field | r2 w1 | market store |
-| `marketListing` | `craft` | field | r3 w1 | market project store |
-| `marketListing` | `createItem` | field | r2 w2 | market project store |
-| `marketListing` | `kind` | field | r6 w1 | market project store trade |
-| `marketListing` | `marketListing` | type | r7 | market party project store |
-| `marketListing` | `maxMP` | field | r1 w1 | market store |
-| `marketListing` | `name` | field | w1 | store |
-| `marketListing` | `owner` | field | r27 w1 | market party project store trade |
-| `marketListing` | `sell` | field | r6 w1 | market store |
-| `marketListing` | `town` | field | r7 | market party project trade |
-| `marketSellRow` | `count` | field | r4 w1 | market store |
-| `marketSellRow` | `enchant` | field | r1 w1 | market store |
-| `marketSellRow` | `item` | field | r5 w1 | market store |
-| `marketSellRow` | `marketSellRow` | type | r3 | market store |
-| `marketSellRow` | `price` | field | r7 w1 | market store |
-| `marketView` | `buyRows` | method | c1 | market |
-| `marketView` | `demand` | field | r5 | market store workshop |
-| `marketView` | `handovers` | field | r6 | market store trade workshop |
-| `marketView` | `huntTotals` | method | c2 | market |
-| `marketView` | `listing` | method | c3 | market |
-| `marketView` | `listings` | field | r11 | market party project trade |
-| `marketView` | `marketView` | type | r2 | kernel market |
-| `marketView` | `roster` | field | r3 | market project |
-| `marketView` | `version` | field | r1 | market |
-| `marketView` | `wants` | field | r2 | market project |
 | `marketWant` | `owner` | field | r7 | market project |
-| `motion` | `end` | method | c2 | pvp walk |
 | `motion` | `to` | field | r7 | party pvp trip usemeter |
-| `motion` | `wet` | method | c1 | walk |
 | `multisellList` | `id` | field | r2 | multisell |
 | `multisellList` | `name` | field | r6 | crafting multisell |
 | `multisellList` | `reach` | field | r8 | multisell |
 | `multisellList` | `rows` | field | r4 | crafting multisell |
-| `multisellPage` | `bypasses` | field | r2 | shop warehouse |
-| `multisellPage` | `multisellPage` | type | r2 | shop warehouse |
-| `multisellPages` | `cache` | field | w2 | shop warehouse |
-| `multisellPages` | `chatPage` | method | c2 | shop warehouse |
-| `multisellPages` | `html` | field | w2 | shop warehouse |
-| `multisellPages` | `multisellPages` | type | r3 | shop warehouse |
-| `multisellPages` | `read` | method | c2 | shop warehouse |
-| `multisellReach` | `bypasses` | field | r2 | multisell |
-| `multisellReach` | `inBand` | method | c4 | multisell |
-| `multisellReach` | `multisellReach` | type | r4 | multisell |
-| `multisellReach` | `npc` | field | r10 | multisell |
-| `multisellSource` | `entry` | field | r4 | crafting multisell |
-| `multisellSource` | `list` | field | r20 | crafting multisell |
-| `multisellSource` | `multisellSource` | type | r8 | gear multisell |
-| `pacer` | `allow` | method | c13 | chat crafting death kernel loot orders party valuables |
-| `pacer` | `lastSent` | field | r2 | kernel |
-| `pacer` | `pacer` | type | r1 | kernel |
-| `pacer` | `sent` | method | c1 | kernel |
-| `partyClaim` | `partyClaim` | type | r1 | partyclaim |
-| `rosterEntry` | `book` | field | r1 w1 | project workshop |
-| `rosterEntry` | `bookIs` | method | c1 | workshop |
-| `rosterEntry` | `createItem` | field | r2 w1 | project workshop |
-| `rosterEntry` | `owner` | field | r6 w1 | market project workshop |
-| `rosterEntry` | `rosterEntry` | type | r3 | market workshop |
-| `rosterEntry` | `sameHead` | method | c1 | workshop |
-| `rosterEntry` | `skip` | field | r1 w1 | project workshop |
-| `rosterEntry` | `town` | field | r4 w1 | market project workshop |
-| `stackEffect` | `kind` | field | r4 | buffs combat |
-| `stackEffect` | `order` | field | r6 | buffs combat |
-| `stackEffect` | `stackEffect` | type | r1 | buffs |
 | `statusBoard` | `at` | field | r1 w1 | status |
-| `statusBoard` | `load` | method | c1 | status |
-| `statusBoard` | `store` | method | c1 | status |
-| `stockCount` | `count` | field | w1 | workshop |
-| `stockCount` | `item` | field | w1 | workshop |
-| `stockCount` | `stockCount` | type | r4 | workshop |
-| `swingKind` | `swingBow` | const | r1 | usemeter |
-| `swingKind` | `swingDual` | const | r1 | usemeter |
-| `swingKind` | `swingKind` | type | r2 | core shots |
-| `tell` | `clan` | field | r1 w1 | crafting |
-| `tell` | `cmd` | field | r8 w2 | crafting orders |
-| `tell` | `name` | field | r19 w2 | crafting orders party playerhunting |
-| `tell` | `sender` | field | r3 w2 | crafting orders |
-| `tell` | `tell` | type | r9 | crafting orders party playerhunting |
 | `valueScore` | `r` | field | r1 | valuables |
 | `valueScore` | `ref` | field | r4 | valuables |
 | `valueScore` | `v` | field | r1 | valuables |
 | `valueScore` | `w` | field | r2 | valuables |
-| `verdict` | `ok` | field | r1 | orders |
-| `verdict` | `tell` | field | r2 | orders |
-| `verdict` | `verdict` | type | r3 | kernel orders |
-| `wantPiece` | `item` | field | r3 w3 | gear market project |
-| `wantPiece` | `price` | field | r4 w3 | gear market project |
-| `wantPiece` | `units` | field | w3 | gear market |
-| `wantPiece` | `wantPiece` | type | r12 | gear market |
 | `wantTotal` | `found` | field | r1 | market |
 | `wantTotal` | `price` | field | r2 | market |
-| `wantTotal` | `room` | method | c1 | market |
 
 ## Files by feature
 
