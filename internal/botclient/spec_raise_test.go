@@ -102,6 +102,8 @@ func raiseFrames(t *testing.T, sent []botclient.Sent) []botwire.ClientPacket {
 	return out
 }
 
+// Features: party.
+//
 // An in-sight corpse is raised once the raiser's fight ends: the combat
 // stance (15 s past the last blow) holds the raise, and the stance ending
 // starts it: the corpse selected, then Resurrection on it.
@@ -123,6 +125,8 @@ func TestSpecRaiseAfterTheFightEnds(t *testing.T) {
 	}
 }
 
+// Features: party.
+//
 // A raiser that sees the corpse go out of sight walks back to where
 // PartyMemberPosition last put it, and raises it once it is in sight again.
 func TestSpecRaiseWalksBackToACorpseOutOfSight(t *testing.T) {
@@ -145,6 +149,8 @@ func TestSpecRaiseWalksBackToACorpseOutOfSight(t *testing.T) {
 	}
 }
 
+// Features: party.
+//
 // A raiser does not leave for a corpse out of sight while something hits it,
 // and says why.
 func TestSpecRaiseDoesNotWalkUnderAttack(t *testing.T) {
@@ -161,6 +167,8 @@ func TestSpecRaiseDoesNotWalkUnderAttack(t *testing.T) {
 	}
 }
 
+// Features: death, party.
+//
 // A dead party member with no member alive restarts at once, and its record
 // says why; one with a member alive waits ResurrectWait, then restarts with
 // that reason.
@@ -205,6 +213,8 @@ func TestSpecDeathRestartReason(t *testing.T) {
 	}
 }
 
+// Features: death.
+//
 // A resurrection the dead bot accepts is logged at its revival, with who
 // raised it; the restart that follows a lapsed offer logs a restart, not a
 // resurrection.
@@ -244,6 +254,8 @@ func TestSpecResurrectionReceivedIsLogged(t *testing.T) {
 	}
 }
 
+// Features: party.
+//
 // A walk to a corpse that leads nowhere is not walked again at every
 // decision: where it arrives with no corpse in sight, or no route leads on,
 // rule raise leaves the corpse alone until its report changes, and another
@@ -286,6 +298,8 @@ func TestSpecRaiseLeavesACorpseItFoundNothingAt(t *testing.T) {
 	}
 }
 
+// Features: party.
+//
 // With no way to the corpse the raiser plans no route at every decision: its
 // reason is no_route once and rule raise sends nothing.
 func TestSpecRaiseNoRouteToACorpse(t *testing.T) {
@@ -300,6 +314,8 @@ func TestSpecRaiseNoRouteToACorpse(t *testing.T) {
 	}
 }
 
+// Features: party.
+//
 // A corpse beyond the walk's reach is left where it lies, and the record says
 // so.
 func TestSpecRaiseCorpseTooFar(t *testing.T) {
@@ -313,6 +329,8 @@ func TestSpecRaiseCorpseTooFar(t *testing.T) {
 	}
 }
 
+// Features: death, party.
+//
 // A restart the server leaves unanswered is asked again after the retry, and
 // the death keeps one record.
 func TestSpecDeathRestartRetryLogsOnce(t *testing.T) {

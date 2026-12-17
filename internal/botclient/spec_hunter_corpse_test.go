@@ -59,7 +59,7 @@ func drainHunter(t *testing.T, hp int32) *spec {
 	return s
 }
 
-// Features: corpse casts.
+// Features: corpse.
 //
 // A hurt hunter whose kit drains corpses drains the one of its kill; a
 // healthy one leaves it.

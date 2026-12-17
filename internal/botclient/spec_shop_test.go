@@ -184,6 +184,8 @@ func (s *spec) walks(within time.Duration) botwire.ClientMoveBackwardToLocation 
 	return walk
 }
 
+// Features: shop.
+//
 // A visit from the grocer's spawn to its end: the walk, the two clicks, the
 // sale of the junk the window lists, the purchase the adena pays for.
 func TestSpecShopVisit(t *testing.T) {
@@ -234,6 +236,8 @@ func TestSpecShopVisit(t *testing.T) {
 	s.wantShop(5*time.Second, botwire.ClientRequestBypassToServer{Command: buyLink(grocerID, grocerList)})
 }
 
+// Features: shop.
+//
 // When a visit starts: what is low, what the adena pays, what is junk, how
 // full the bag is and where a merchant is.
 func TestSpecShopDue(t *testing.T) {
@@ -329,6 +333,8 @@ func TestSpecShopDue(t *testing.T) {
 	}
 }
 
+// Features: shop.
+//
 // A part of a visit the server leaves unanswered, or the merchant does not
 // offer, is not tried again before shopRetry; a merchant whose page has none
 // of the links needed is left alone for longer.
@@ -445,6 +451,8 @@ func TestSpecShopGivesUp(t *testing.T) {
 	})
 }
 
+// Features: shop.
+//
 // What the persona's keep hook keeps (Persona.Holds) is no junk: it is not
 // sold, and alone makes no visit.
 func TestSpecShopKeepsWhatItsHookKeeps(t *testing.T) {
@@ -468,6 +476,8 @@ func armorer(at int32) botclient.NPCInfo {
 	return botclient.NPCInfo{ObjectID: armorerID, NPCID: armorerNPC, Pos: botclient.Point{X: at}}
 }
 
+// Features: shop.
+//
 // A visit that leaves a want the bot affords and another merchant sells is
 // followed at once by a visit to that merchant, and the merchant just
 // visited is left alone for shopRetry (#441).
@@ -502,6 +512,8 @@ func TestSpecShopGoesOnForWantsSoldElsewhere(t *testing.T) {
 	s.walks(10 * time.Second)
 }
 
+// Features: shop.
+//
 // Which merchant a due visit goes to: the nearest that sells a want of the
 // first tier wanted, the grocer's potions before a nearer armorer's gear
 // (#441), else the nearest that sells any want.
@@ -557,6 +569,8 @@ func TestSpecShopPicksTheMerchantOfTheFirstWants(t *testing.T) {
 	}
 }
 
+// Features: shop.
+//
 // An archer carrying a bow it keeps off for want of arrows goes for the
 // arrows first: to the grocer selling them, past a nearer armorer selling
 // only gear (#370). With arrows carried, or the grocer out of reach, the
@@ -610,6 +624,8 @@ func TestSpecShopBowArrowsFirst(t *testing.T) {
 	}
 }
 
+// Features: shop.
+//
 // A loading-screen teleport drops the visit under way, through no fault of
 // its merchant: the next visit, to a merchant near the landing, is due at
 // once, and the merchant left behind is not left alone. A fast teleport

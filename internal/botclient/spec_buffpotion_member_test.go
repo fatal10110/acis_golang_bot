@@ -8,7 +8,7 @@ import (
 	"github.com/fatal10110/acis_golang_bot/internal/botwire"
 )
 
-// Features: buffs, party slot, bot party.
+// Features: buffs, party.
 //
 // Does a join member of a bot party drink its buff potion? It holds no spot
 // to drink at, so it drinks beside its leader (within the party's buff reach),

@@ -66,7 +66,7 @@ func shaman(t *testing.T, cfg botclient.BrainConfig, attacks ...int32) *spec {
 	return buffed(t, cfg, botclient.ClassOrcShaman, both, append(attacks, both...)...)
 }
 
-// Features: rest, party buffer.
+// Features: rest, partybuffer.
 //
 // #1068's buffer: fresh buffs and all, it stands at the MP of its next rebuff
 // over its reserve, not at the row's 90 %; a rebuff dearer than that holds the
@@ -98,7 +98,7 @@ func TestSpecRestRebuffLevel(t *testing.T) {
 	}
 }
 
-// Features: rest, party buffer.
+// Features: rest, partybuffer.
 //
 // The round is what the bot would cast: a buff that is not the party's goes
 // once on each member it can reach.
@@ -129,7 +129,7 @@ func TestSpecRestRebuffMembers(t *testing.T) {
 	}
 }
 
-// Features: rest, party buffer.
+// Features: rest, partybuffer.
 //
 // A Party buff is one cast for the whole party: with a member whose chants are
 // fresh too, the round is priced once, as alone.
@@ -145,7 +145,7 @@ func TestSpecRestRebuffPartyBuff(t *testing.T) {
 	s.restsFor(25, 75)
 }
 
-// Features: rest, party buffer.
+// Features: rest, partybuffer.
 //
 // A song costs more for each song up: the server adds its nextDanceCost for
 // each. Two songs of 10 MP with 5 more for each of the two are 40 MP, over the
@@ -160,7 +160,7 @@ func TestSpecRestRebuffSongs(t *testing.T) {
 	s.restsFor(25, 70)
 }
 
-// Features: rest, party buffer.
+// Features: rest, partybuffer.
 //
 // What keeps the row's level: the switch off, a damage dealer, a persona that
 // fights players or names a sit or stand MP of its own, a round that cannot be
@@ -195,7 +195,7 @@ func TestSpecRestRebuffKeepsRows(t *testing.T) {
 	}
 }
 
-// Features: rest, party buffer.
+// Features: rest, partybuffer.
 //
 // The switch moves the stand level alone: a buffer in a fight still renews its
 // buffs with MP at its sit MP (25 %), far under the 75 % a rest would stand at.
@@ -210,7 +210,7 @@ func TestSpecRestRebuffKeepsCombatRebuff(t *testing.T) {
 	s.want(10*time.Second, "combat rebuff", castOf(botclient.SkillChantBattle))
 }
 
-// Features: rest, party buffer.
+// Features: rest, partybuffer.
 //
 // The heal gate is the sit MP too: a buffer with the switch on heals its
 // leader from 30 % MP, under which it sits instead.

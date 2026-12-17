@@ -8,6 +8,8 @@ import (
 	"github.com/fatal10110/acis_golang_bot/internal/botwire"
 )
 
+// Features: party.
+//
 // TestSpecSoloHealerTrait: a healer in no party fits its spot by the wider
 // solo margin where its preset has the healer trait, whatever the preset is
 // named (#1127). A level 14 mystic knowing Heal then passes over the orcs of

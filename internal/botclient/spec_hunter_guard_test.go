@@ -38,7 +38,7 @@ func unflagged(karma int32) botclient.RelationChanged {
 	return botclient.RelationChanged{ObjectID: strangerID, Karma: karma, AutoAttackable: karma > 0}
 }
 
-// Features: PvP guards.
+// Features: pvp.
 //
 // The hunter's attack on a player whose flag ends is stopped by a move, which
 // drops the attack; a player with karma stays fair game.
@@ -76,7 +76,7 @@ func TestSpecHunterGuardStopsTheAttack(t *testing.T) {
 	}
 }
 
-// Features: PvP guards.
+// Features: pvp.
 //
 // A damage cast in flight on a player whose flag ends is stopped with an Esc,
 // while the server still takes one. The hunter is a mystic here: a fighter's

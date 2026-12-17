@@ -74,7 +74,7 @@ func farming(t *testing.T, cfg botclient.BrainConfig, build func(*testing.T, bot
 	return s
 }
 
-// Features: death record, spots.
+// Features: death, spots.
 //
 // The death record names the spot the bot died at, so it is written before
 // the death gives the spot up.
@@ -90,7 +90,7 @@ func TestSpecOrderDeathLogBeforeSpotLeave(t *testing.T) {
 	}
 }
 
-// Features: spot outcomes, spots.
+// Features: outcome, spots.
 //
 // A spot stay counts the death that ends it: the death is read into the stay
 // before the spot is given up.
@@ -110,7 +110,7 @@ func TestSpecOrderStayDeathBeforeSpotLeave(t *testing.T) {
 	}
 }
 
-// Features: death record, entered dead.
+// Features: death.
 //
 // A character that enters the world dead died in no session: that is read
 // from the state before its Die, and before the death's record is written.
@@ -123,7 +123,7 @@ func TestSpecOrderEnteredDeadBeforeDeathRecord(t *testing.T) {
 	}
 }
 
-// Features: death record, combat.
+// Features: death, combat.
 //
 // The record names who killed the bot, read from the attackers the Die
 // clears.
@@ -139,7 +139,7 @@ func TestSpecOrderDeathLogBeforeApply(t *testing.T) {
 	}
 }
 
-// Features: repeated-death breaker, farming.
+// Features: death, farming.
 //
 // The breaker keeps the bot off the spot it died at. It records the death
 // from the state before the Die: after it the bot is dead already and its
@@ -166,7 +166,7 @@ func TestSpecOrderDeathBreakerBeforeApply(t *testing.T) {
 	}
 }
 
-// Features: PvP deaths, combat.
+// Features: death, combat.
 //
 // A death to a player is counted by who hit the bot, which the Die forgets.
 func TestSpecOrderKarmaBeforeApply(t *testing.T) {
@@ -189,7 +189,7 @@ func TestSpecOrderKarmaBeforeApply(t *testing.T) {
 	}
 }
 
-// Features: death penalty record, death record.
+// Features: deathpenalty, death.
 //
 // A raised penalty is told by comparing the level the server's message wrote
 // with the one before it.
@@ -202,7 +202,7 @@ func TestSpecOrderPenaltyLogAfterApply(t *testing.T) {
 	}
 }
 
-// Features: death trail, death record.
+// Features: death.
 //
 // The trail holds the HP each event left, so it is sampled once the event is
 // applied: a death's record ends on the last HP the bot had.

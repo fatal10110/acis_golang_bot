@@ -110,7 +110,7 @@ func answered(skill, target int32) botclient.MagicSkillUse {
 	return botclient.MagicSkillUse{CasterID: selfID, TargetID: target, SkillID: skill, Level: 1, HitTime: time.Second, Reuse: 8 * time.Second}
 }
 
-// Features: spoil, cast refusal.
+// Features: spoil, combat.
 //
 // A Sweeper the server refused for its cost is held by the sweep rule too,
 // which then leaves the decision to the fight. That takes the cast still in
@@ -138,7 +138,7 @@ func corpseConfig() botclient.BrainConfig {
 	return cfg
 }
 
-// Features: corpse casts, cast refusal.
+// Features: corpse, combat.
 //
 // A corpse the server says is no corpse (109) is dropped while the cast on it
 // is in flight, which the refusal ends: the corpse reads the message first.
@@ -153,7 +153,7 @@ func TestSpecOrderCorpseBeforeCastRefused(t *testing.T) {
 	}
 }
 
-// Features: corpse casts, spoil.
+// Features: corpse, spoil.
 //
 // A monster the bot spoiled leaves its corpse to no corpse cast, also when it
 // died with nothing to sweep: the corpse reads the spoil mark before the
@@ -169,7 +169,7 @@ func TestSpecOrderCorpseBeforeSpoilOnDie(t *testing.T) {
 	}
 }
 
-// Features: once-per-target skills, cast end.
+// Features: combat.
 //
 // A skill a target takes once is recorded from the server's answer to the
 // cast in flight, so before that answer ends the cast.
@@ -182,7 +182,7 @@ func TestSpecOrderOnceCastBeforeCastEnd(t *testing.T) {
 	}
 }
 
-// Features: caster stop, cast end.
+// Features: combat.
 //
 // The server stops a walking caster where it casts from. The bot stands there
 // too, which takes the cast still in flight when its answer is read.
@@ -231,7 +231,7 @@ func errandConfig(town botclient.Point) botclient.BrainConfig {
 // wilds is a town no spec's bot stands in.
 var wilds = botclient.Point{X: 200000}
 
-// Features: karma, errands.
+// Features: pvp, kernel.
 //
 // A bot with karma starts no errand a town's guards would meet it on: the
 // karma is read before the first rule.
@@ -256,7 +256,7 @@ func member(id int32, name string) botclient.PartyMember {
 	return botclient.PartyMember{ObjectID: id, Name: name, HP: 100, MaxHP: 100, MP: 100, MaxMP: 100, Level: 15}
 }
 
-// Features: party buffer, errands.
+// Features: partybuffer, kernel.
 //
 // A buffer out of town with its bot party starts no errand that would take it
 // from them: that is read before the first rule.
@@ -282,7 +282,7 @@ func TestSpecOrderBufferStaysBeforeRules(t *testing.T) {
 	}
 }
 
-// Features: player's party, errands.
+// Features: party, kernel.
 //
 // A member of a player's party whose leader left the town starts no errand in
 // it: that is read before the first rule.
@@ -305,7 +305,7 @@ func TestSpecOrderPlayerTownBeforeRules(t *testing.T) {
 	}
 }
 
-// Features: send limits, cast marks.
+// Features: kernel, combat.
 //
 // A frame the limiter refuses leaves no record, so the cast is asked for
 // again as soon as a frame may go: every record is written after the send.
@@ -328,7 +328,7 @@ func TestSpecOrderSendBeforeRecord(t *testing.T) {
 	s.castWithin(time.Second, botclient.SkillSpoil)
 }
 
-// Features: PvP guards, PvP fight count.
+// Features: pvp.
 //
 // A first blow that is a cast counts the fight: the guards mark it a damage
 // cast before the counter reads the mark.

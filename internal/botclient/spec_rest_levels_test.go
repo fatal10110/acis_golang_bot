@@ -185,7 +185,7 @@ func TestSpecRestLevelsAtTheStart(t *testing.T) {
 	})
 }
 
-// Features: rest, farming, bot party.
+// Features: rest, farming, party.
 //
 // A member of a bot party has no spot to price, also one that held a spot when
 // it joined: it keeps the row's level.

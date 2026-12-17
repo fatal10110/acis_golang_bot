@@ -12,6 +12,8 @@ import (
 	"github.com/fatal10110/acis_golang_bot/internal/botwire"
 )
 
+// Features: kernel.
+//
 // TestSpecKeepalive: a bot with nothing to do is never silent for longer than
 // five minutes, from its entry on and keepalive after keepalive, so the
 // server's close of a connection silent for 15 never comes.
@@ -23,6 +25,8 @@ func TestSpecKeepalive(t *testing.T) {
 	}
 }
 
+// Features: kernel.
+//
 // TestSpecSiegeListsKeepTheBypassGate: a bot in a siege asks the castles'
 // lists one after the other through the bypass gate. Here it is prompted to
 // decide again 400 ms after each request, inside the gate, and the request
@@ -44,6 +48,8 @@ func TestSpecSiegeListsKeepTheBypassGate(t *testing.T) {
 	}
 }
 
+// Features: kernel.
+//
 // TestSpecLimitsCatch: a spec whose frames break a limit fails. The brain's
 // pacer lets no such frames out, so the spec writes them to the brain's sender
 // itself.

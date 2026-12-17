@@ -181,8 +181,7 @@ func volunteering(cfg *botclient.BrainConfig) {
 	botclient.NewPartyClaims().Apply(cfg)
 }
 
-// Features: errands, trainer, shop, supply trip, gatekeeper trip, private store, party
-// prompts, party match rooms.
+// Features: kernel, training, shop, supplytrip, trip, store, prompts, partyrooms.
 //
 // (a) Does a bot on the errand accept a party invitation? Neither kind: a
 // direct invitation, answered by the persona, and an invitation into a party
@@ -239,7 +238,7 @@ func TestSpecErrandPartyInvitation(t *testing.T) {
 	}
 }
 
-// Features: errands, trainer, shop, supply trip, gatekeeper trip, private store, trade.
+// Features: kernel, training, shop, supplytrip, trip, store, trade.
 //
 // (b) Does a bot on the errand answer a trade? It declines one on every errand,
 // a partner the persona exempts included (onErrand); the hand-over, the fare
@@ -288,7 +287,7 @@ func TestSpecErrandTradeRequest(t *testing.T) {
 	}
 }
 
-// Features: errands, trainer, shop, supply trip, gatekeeper trip, private store, status.
+// Features: kernel, training, shop, supplytrip, trip, store, status.
 //
 // (c) Does the status report the errand? The trainer visit, the shop visit, the
 // supply trip, the store opening and the gatekeeper trip to a spot are, the
@@ -332,7 +331,7 @@ func TestSpecErrandStatus(t *testing.T) {
 	}
 }
 
-// Features: errands, trainer, shop, supply trip, player's party.
+// Features: kernel, training, shop, supplytrip, party.
 //
 // The hunter joins no party, so this table and the next hold no row of its.
 //
@@ -374,7 +373,7 @@ func TestSpecErrandHoldsInTown(t *testing.T) {
 	}
 }
 
-// Features: errands, trainer, shop, supply trip, player's party.
+// Features: kernel, training, shop, supplytrip, party.
 //
 // (e) Does a bot on the errand drop it when the party calls? A member of a
 // player's party whose leader leaves the town drops its trainer visit, its
@@ -434,7 +433,7 @@ func TestSpecErrandPartyCall(t *testing.T) {
 	}
 }
 
-// Features: errands, supply trip, gatekeeper trip, player's party.
+// Features: kernel, supplytrip, trip, party.
 //
 // A member of a player's party whose leader left the town it stands in has
 // asked the gatekeeper of its supply trip for the teleport: the call waits for
@@ -946,9 +945,8 @@ func stateTable(t *testing.T, history func(s *spec, self botclient.UserInfo), in
 	}
 }
 
-// Features: duel, party prompts, trade, chat, critical, combat, rest, loot, trainer, shop, spots,
-// shots, buffs, servitor, death, gatekeeper trip, spoil, corpse casts, PvP guards, death penalty,
-// goal, idle.
+// Features: duels, prompts, trade, chat, combat, rest, loot, training, shop, spots, shots, buffs,
+// servitor, death, trip, spoil, corpse, pvp, deathpenalty, goal, idle.
 //
 // In a duel the bot still answers prompts, drinks its
 // potions, heals itself and its servitor and restarts after a death; it runs
@@ -1012,9 +1010,8 @@ func (s *spec) answersDuel() {
 	s.t.Fatal("the duel was not accepted")
 }
 
-// Features: private store, party prompts, chat, critical, combat, rest, loot, trainer, shop, spots,
-// shots, buffs, servitor, death, gatekeeper trip, spoil, corpse casts, PvP guards, death penalty,
-// goal, idle.
+// Features: store, prompts, chat, combat, rest, loot, training, shop, spots, shots, buffs,
+// servitor, death, trip, spoil, corpse, pvp, deathpenalty, goal, idle.
 //
 // While the server shows it in its store the bot still answers prompts and
 // whispers, and does nothing else. The store is an errand under way, so it
@@ -1081,9 +1078,8 @@ func TestSpecStateStore(t *testing.T) {
 	})
 }
 
-// Features: party slot, party prompts, trade, chat, critical, combat, rest, loot, trainer, shop, spots,
-// shots, buffs, servitor, death, gatekeeper trip, spoil, corpse casts, PvP guards, death penalty,
-// goal, idle.
+// Features: party, prompts, trade, chat, combat, rest, loot, training, shop, spots, shots, buffs,
+// servitor, death, trip, spoil, corpse, pvp, deathpenalty, goal, idle.
 //
 // A join member of its bot party beside its leader takes no room invitation
 // and no spot of its own, by walking or by gatekeeper, and waits for a
