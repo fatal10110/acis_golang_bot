@@ -479,3 +479,29 @@ func TestSpecDuelPartyMemberFightsTheOtherSide(t *testing.T) {
 		})
 	}
 }
+
+// Features: duels, party.
+//
+// A member of a party duel that is defeated (its HP down to 1: a duel never
+// kills, it freezes the loser) fights no more: it attacks no foe while its
+// side's duel lasts.
+func TestSpecDuelPartyMemberDefeated(t *testing.T) {
+	cfg := duelSpecConfig()
+	cfg.Nav = botclient.FixtureNav(t) // a member walks after its leader
+	s := newSpec(t, cfg)
+	s.skipsUndecoded = true
+	s.enter(me(0, 20, 0), leader,
+		duelSpecFoe(duelSpecFoeAID, "Near", duelSpecFoeAFar), duelSpecFoe(duelSpecFoeBID, "Far", duelSpecFoeBFar))
+	s.feed(botclient.AskJoinParty{Requester: leaderName})
+	s.until(10*time.Second, botwire.ClientRequestAnswerJoinParty{})
+	s.feed(botclient.PartySmallWindowAll{LeaderID: leaderID, Members: []botclient.PartyMember{leaderRow}})
+	s.feed(botclient.SystemMessage{ID: botclient.MsgTransportedToDuelSite})
+	s.feed(botclient.ExDuelReady{Party: true}, botclient.ExDuelStart{Party: true},
+		duelSpecWindow(duelSpecFoeAID, "Near", 100), duelSpecWindow(duelSpecFoeBID, "Far", 100))
+	s.want(3*time.Second, "duel", attack(duelSpecFoeAID))
+	s.feed(vitals(1, 100))
+	s.played(2 * time.Second)
+	if duelSpecAttacksOn(s.framesFor(20*time.Second), duelSpecFoeAID) || duelSpecAttacksOn(s.framesFor(time.Second), duelSpecFoeBID) {
+		t.Fatal("clicked a foe after the bot was defeated")
+	}
+}

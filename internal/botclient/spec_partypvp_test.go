@@ -304,3 +304,53 @@ func TestSpecPartyPvPHealerShieldsItsPatients(t *testing.T) {
 		}
 	})
 }
+
+// Features: partypvp.
+//
+// Only the players the bot may fight are the party's enemies: a flagged one
+// when the persona fights flagged players, and not one with no flag that hit a
+// member (the bot would be the one to start it).
+func TestSpecPartyPvPFightsOnlyWhomItMay(t *testing.T) {
+	for _, tt := range []struct {
+		name    string
+		flagged bool
+		edit    func(*botclient.BrainConfig)
+		fights  bool
+	}{
+		{"a flagged player", true, nil, true},
+		{"a player with no flag", false, nil, false},
+		{"a flagged player, the persona leaving flagged players alone", true, func(c *botclient.BrainConfig) { c.Persona.PvP.FightFlagged = false }, false},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			cfg := ppvpConfig()
+			if tt.edit != nil {
+				tt.edit(&cfg)
+			}
+			foe := ppvpFoes[0]
+			if !tt.flagged {
+				foe.PvPFlag = 0
+			}
+			s := ppvpParty(t, cfg, me(0, 20, 0), 100, foe)
+			s.feed(ppvpHit(ppvpFoeA, leaderID, foe.Pos))
+			if got := s.rulesFor(10 * time.Second); (got["party fight"] != 0) != tt.fights {
+				t.Fatalf("frames %v, want a party fight = %v", got, tt.fights)
+			}
+		})
+	}
+}
+
+// Features: partypvp.
+//
+// A hit on the party counts for the attacker window only: the bot stops
+// fighting the enemy that has not hit again within it.
+func TestSpecPartyPvPForgetsTheEnemyAfterTheWindow(t *testing.T) {
+	s := ppvpParty(t, ppvpConfig(), me(0, 20, 0), 100, ppvpFoes[0])
+	s.feed(ppvpHit(ppvpFoeA, leaderID, ppvpFoes[0].Pos))
+	if got := s.rulesFor(5 * time.Second); got["party fight"] == 0 {
+		t.Fatalf("frames %v within the window, want the party fight", got)
+	}
+	s.played(10 * time.Second)
+	if got := s.rulesFor(10 * time.Second); got["party fight"] != 0 {
+		t.Fatalf("frames %v after the window, want no party fight", got)
+	}
+}
