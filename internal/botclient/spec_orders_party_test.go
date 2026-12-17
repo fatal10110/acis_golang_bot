@@ -50,7 +50,7 @@ func actsOn(frames []botwire.ClientPacket, id int32) bool {
 	return false
 }
 
-// Features: party lead, party window.
+// Features: party.
 //
 // A disbanded party's members are not invited again at once: their names are
 // read from the window the disbanding clears.
@@ -70,7 +70,7 @@ func TestSpecOrderPartyLeadBeforeApply(t *testing.T) {
 	}
 }
 
-// Features: party travel, party window.
+// Features: party.
 //
 // A leader's gatekeeper jump is told by where the leader stood, which the
 // jump overwrites.
@@ -92,7 +92,7 @@ func TestSpecOrderPartyTripBeforeApply(t *testing.T) {
 	}
 }
 
-// Features: buffer, party window.
+// Features: partybuffer, party.
 //
 // A kit buff that lapsed on a member is told by the list the member's new one
 // replaces.
@@ -112,7 +112,7 @@ func TestSpecOrderBuffLapseBeforeApply(t *testing.T) {
 	}
 }
 
-// Features: spots, party window.
+// Features: spots, party.
 //
 // A bot that joins a party it does not lead gives its spot up: the party in
 // the applied window, against the membership of before it.
@@ -132,7 +132,7 @@ func TestSpecOrderSpotJoinAfterApply(t *testing.T) {
 	}
 }
 
-// Features: spots, party lead.
+// Features: spots, party.
 //
 // A leader's spot claim weighs its party, which the applied window holds.
 func TestSpecOrderSpotWeightAfterApply(t *testing.T) {
@@ -152,7 +152,7 @@ func TestSpecOrderSpotWeightAfterApply(t *testing.T) {
 	}
 }
 
-// Features: party slot, party window.
+// Features: party.
 //
 // A join order ends when a player the order does not name leads the bot's
 // party: the leader of the applied window.
@@ -168,7 +168,7 @@ func TestSpecOrderSlotPartyAfterApply(t *testing.T) {
 	}
 }
 
-// Features: leader watch, party window.
+// Features: party.
 //
 // The leader is watched from the window that names it, so a jump that follows
 // in the same read is one of a watched leader: the bot unstucks to follow it.
@@ -189,7 +189,7 @@ func TestSpecOrderLeaderWatchAfterApply(t *testing.T) {
 	t.Fatal("did not unstuck after its lost leader")
 }
 
-// Features: stranding, party window.
+// Features: party.
 //
 // A bot that found no spot of its level and then joins a party is carried by
 // it: the applied window says it is in one.
@@ -211,7 +211,7 @@ func TestSpecOrderPartyEndAfterApply(t *testing.T) {
 	}
 }
 
-// Features: party travel, gatekeeper trip.
+// Features: party, trip.
 //
 // A member's own gatekeeper trip, planned before it joined, ends before the
 // trip to its bot leader's town is weighed: with the own trip still on, no

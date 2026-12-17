@@ -198,7 +198,7 @@ func TestSpecLootTwoBotsTakeDifferentItems(t *testing.T) {
 	}
 }
 
-// Features: loot, session.
+// Features: loot, kernel.
 //
 // A bot keeps its claim for as long as it keeps after the item: the claim
 // runs from its last decision, not from its first.
@@ -260,7 +260,7 @@ func TestSpecLootLeavesItemTakenOver(t *testing.T) {
 	}
 }
 
-// Features: loot, session.
+// Features: loot, kernel.
 //
 // A bot that stops looting, logged out or dead, holds its item for 15 s from
 // its last click and no longer.

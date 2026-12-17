@@ -31,7 +31,7 @@ func (s *logged) tradesWith(partner int32) {
 	s.feed(botclient.SendTradeDone{Success: true})
 }
 
-// Features: party fare, trade.
+// Features: party, trade.
 //
 // The giver's fare is paid when the trade with its receiver settles: the
 // partner of the trade the settlement clears.
@@ -52,7 +52,7 @@ func TestSpecOrderFareBeforeApply(t *testing.T) {
 	l.record("party fare: handed")
 }
 
-// Features: crafting hand-over, trade.
+// Features: party, trade.
 //
 // The hand-over to a receiver is over when the trade with it settles: the
 // partner of the trade the settlement clears.
@@ -74,7 +74,7 @@ func TestSpecOrderCraftGiveBeforeApply(t *testing.T) {
 	}
 }
 
-// Features: valuables round, trade.
+// Features: valuables, trade.
 //
 // A sale of a valuable is counted from the trade, which the trade's end
 // clears.
@@ -114,7 +114,7 @@ func TestSpecOrderValuableSaleBeforeApply(t *testing.T) {
 	}
 }
 
-// Features: customer sale, trade.
+// Features: market, trade.
 //
 // A sale hands over in the trade with the buyer that claimed it, told by the
 // open trade's partner, which the trade's end clears.

@@ -360,6 +360,8 @@ func depositsForClan(t *testing.T, cfg botclient.BrainConfig) bool {
 	})
 }
 
+// Features: kernel.
+//
 // TestSpecSwitchFeatureOff: with a feature in the set the bot does the thing,
 // with the NPC in sight and the need present; with it out of the set it does
 // not.
@@ -416,7 +418,7 @@ func TestSpecSwitchFeatureOff(t *testing.T) {
 	}
 }
 
-// Features: party slot, panel orders, assist.
+// Features: party, orders.
 //
 // A bot whose profile leaves the party out refuses a lead, a join, a follow
 // and an assist with a named error, and says so in its status.
@@ -453,7 +455,7 @@ func TestSpecSwitchPartyOrders(t *testing.T) {
 	}
 }
 
-// Features: panel orders, assist.
+// Features: orders, party.
 //
 // A GM's whispered follow, assist or invite me to such a bot is answered with
 // the error's text and changes nothing.

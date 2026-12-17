@@ -105,49 +105,49 @@ whose revised tag (section 2) names it, so a spec of two features counts in both
 
 | Layer | Package | FM4 feature | Present code | Lines | Rows | Specs |
 | --- | --- | --- | --- | ---: | --- | ---: |
-| 0 | `walk` | — | walker, escape (`walker*.go`, `water_escape.go`, `escape.go`, `swim_budget.go`) | 2,237 | — | 0 |
+| 0 | `walk` | — | walker, escape (`walker*.go`, `water_escape.go`, `escape.go`, `swim_budget.go`) | 2,237 | — | 1 |
 | 0 | `errand` | — | visit, giveup | 487 | — | 1 |
 | 0 | `view` | — | items, townnames, and 125 functions moved from others (section 5) | 222 | — | 0 |
-| 1 | `death` | death | death (but `deathpenalty.go`); `ruleDead` is `rules.go`'s | 910 | dead | 14 |
-| 1 | `deathpenalty` | death penalty | `deathpenalty.go` | 143 | recover | 4 |
-| 1 | `prompts` | prompts | `rulePrompt` of `rules.go` (the prompt answers of the kernel's files are it) | in kernel | prompt | 6 |
+| 1 | `death` | death | death (but `deathpenalty.go`); `ruleDead` is `rules.go`'s | 910 | dead | 22 |
+| 1 | `deathpenalty` | death penalty | `deathpenalty.go` | 143 | recover | 7 |
+| 1 | `prompts` | prompts | `rulePrompt` of `rules.go` (the prompt answers of the kernel's files are it) | in kernel | prompt | 7 |
 | 1 | `orders` | panel orders | command | 797 | command, stay | 9 |
-| 1 | `combat` | combat | combat, engage, cast, rotation, finisher, restraint, undead | 1,670 | critical, heal, outnumbered, attacked | 33 |
-| 1 | `pvp` | PvP guards | pvp, but the files of the six modes: the fight against players and `pvp_guards.go`, `pvp_karma.go` | 4,439 | guard | 6 |
-| 1 | `spoil` | spoil | spoil | 270 | sweep | 3 |
-| 1 | `corpse` | corpse casts | corpse | 306 | corpse | 3 |
-| 1 | `servitor` | servitor | servitor | 899 | servitor, summon | 5 |
+| 1 | `combat` | combat | combat, engage, cast, rotation, finisher, restraint, undead | 1,670 | critical, heal, outnumbered, attacked | 36 |
+| 1 | `pvp` | PvP guards | pvp, but the files of the six modes: the fight against players and `pvp_guards.go`, `pvp_karma.go` | 4,439 | guard | 9 |
+| 1 | `spoil` | spoil | spoil | 270 | sweep | 6 |
+| 1 | `corpse` | corpse casts | corpse | 306 | corpse | 6 |
+| 1 | `servitor` | servitor | servitor | 899 | servitor, summon | 8 |
 | 1 | `chat` | chat | chat | 205 | chat | 6 |
-| 1 | `shots` | shots | shots | 622 | shots | 3 |
-| 1 | `loot` | loot | loot, lootslots, weight | 1,478 | overweight, overweight hold, loot | 22 |
+| 1 | `shots` | shots | shots | 622 | shots | 6 |
+| 1 | `loot` | loot | loot, lootslots, weight | 1,478 | overweight, overweight hold, loot | 32 |
 | 1 | `rest` | rest | rest | 259 | rest | 53 |
-| 1 | `buffs` | buffs | buffpotion | 96 | rebuff, buffpotion | 4 |
-| 1 | `trip` | gatekeeper trip | travel, escape (`escape_town.go`), strand | 1,170 | travel | 9 |
-| 1 | `spots` | spots | spots, starter, earn, hunt, danger | 2,933 | spot | 15 |
+| 1 | `buffs` | buffs | buffpotion | 96 | rebuff, buffpotion | 9 |
+| 1 | `trip` | gatekeeper trip | travel, escape (`escape_town.go`), strand | 1,170 | travel | 13 |
+| 1 | `spots` | spots | spots, starter, earn, hunt, danger | 2,933 | spot | 22 |
 | 1 | `farming` | farming | farm | 153 | farm | 12 |
-| 1 | `goal` | goal | `ruleGoal` of `rules.go` | in kernel | goal | 1 |
-| 1 | `idle` | idle | `ruleIdle` of `rules.go` | in kernel | idle | 3 |
+| 1 | `goal` | goal | `ruleGoal` of `rules.go` | in kernel | goal | 4 |
+| 1 | `idle` | idle | `ruleIdle` of `rules.go` | in kernel | idle | 6 |
 | 1 | `status` | always on | status | 473 | — | 4 |
 | 1 | `inspect` | always on | inspect | 545 | — | 1 |
-| 1 | `outcome` | always on | outcome | 331 | — | 6 |
+| 1 | `outcome` | always on | outcome | 331 | — | 14 |
 | 1 | `usemeter` | always on | usemeter | 444 | — | 4 |
 | 1 | `partyclaim` | always on | `partyclaim.go` | 257 | — | 0 |
-| 2 | `party` | party | party (but `partyclaim.go`, `partymatch.go`, `party_buffer.go`), follow, channel, raise | 5,041 | raise, party, channel, assist, fare, craftgive, leader, pull, follow | 43 |
-| 2 | `partyrooms` | party rooms | `partymatch.go` | 472 | rooms | 0 |
+| 2 | `party` | party | party (but `partyclaim.go`, `partymatch.go`, `party_buffer.go`), follow, channel, raise | 5,041 | raise, party, channel, assist, fare, craftgive, leader, pull, follow | 61 |
+| 2 | `partyrooms` | party rooms | `partymatch.go` | 472 | rooms | 1 |
 | 2 | `partybuffer` | party buffer | support, `party_buffer.go` | 863 | combat rebuff, buff reach | 10 |
-| 3 | `shop` | shop | shop, reagents, arrows | 1,645 | shop | 21 |
-| 3 | `supplytrip` | supply trip | supplytrip, townprep | 666 | escape, supply | 6 |
+| 3 | `shop` | shop | shop, reagents, arrows | 1,645 | shop | 24 |
+| 3 | `supplytrip` | supply trip | supplytrip, townprep | 666 | escape, supply | 8 |
 | 4 | `market` | market | market, chain, customersale, demand | 3,457 | market | 1 |
 | 4 | `trade` | trade | trade, handover | 1,138 | handover | 9 |
 | 5 | `classchange` | class change | classchange | 248 | classchange | 0 |
-| 5 | `training` | training | trainer | 583 | train | 10 |
-| 5 | `gear` | gear | gear, ledger (`ledger_sources.go`) | 3,524 | gear | 1 |
+| 5 | `training` | training | trainer | 583 | train | 12 |
+| 5 | `gear` | gear | gear, ledger (`ledger_sources.go`) | 3,524 | gear | 4 |
 | 5 | `multisell` | multisell | multisell, shadow, exchange | 1,663 | shadow, exchange | 0 |
 | 5 | `dyes` | dyes | dyes | 547 | dyes | 0 |
 | 5 | `warehouse` | warehouse | warehouse | 1,014 | warehouse | 0 |
 | 5 | `enchant` | enchant | enchant | 335 | enchant | 0 |
 | 5 | `newbie` | newbie guide | newbie | 145 | newbie | 0 |
-| 5 | `sevensigns` | Seven Signs | sevensigns | 762 | signs | 0 |
+| 5 | `sevensigns` | Seven Signs | sevensigns | 762 | signs | 2 |
 | 5 | `townhops` | town hops | town | 236 | — (planned by `travel`) | 0 |
 | 6 | `store` | store | store | 1,923 | store | 4 |
 | 6 | `valuables` | valuables | valuables, ads, whispers | 2,507 | valuables | 1 |
@@ -161,7 +161,7 @@ whose revised tag (section 2) names it, so a spec of two features counts in both
 | 6 | `arena` | arena | `pvp_arena.go` | 436 | arena leave, arena fight, arena | 0 |
 | 6 | `siege` | siege | `pvp_siege.go` | 618 | siege leave, siege fight, siege | 0 |
 | 6 | `playerhunting` | player hunting | `pvp_finding.go` (the challenge is in it) | 436 | hunt, challenge | 0 |
-| 7 | `internal/brain` | — | kernel (`alarm.go`, `brain.go`, `build.go`, `holds.go`, `rules.go`), `hunter.go`, `decodeskip.go` | 3,835 | — | 33 |
+| 7 | `internal/brain` | — | kernel (`alarm.go`, `brain.go`, `build.go`, `holds.go`, `rules.go`), `hunter.go`, `decodeskip.go` | 3,835 | — | 34 |
 
 The play table has 75 rows; the store's table has 6 more, which repeat five of them and add
 `store`. The hunter's 19 features hold 27 of the 75 (`dead`, `prompt`, `command`, `critical`,
@@ -219,14 +219,23 @@ untagged spec by what it asserts:
 | training | trainer, trainer give-up; untagged `TestSpecTrainerPageOpensSkillList` |
 | gear, trade, store, valuables, crafting, duels, market | gear; trade; private store; valuables round; crafting; duel; customer sale |
 
-The 37 `TestSpecOrder...` functions name two features each and run for a brain only when both are
-in its list (`brain-orders.md`). Counts by package are in section 1's table; by layer: kernel 33,
-base 1, the hunting core and the always-on 226 (deathpenalty 4, prompts 6, goal 1 and idle 3 included),
-party 53, supplies 27, market and trade 10, town errands 11, special 8.
+Tags the table does not name, and where they went: `spot table` (the spot table is fed by the
+stay record) to `outcome`; `danger` and `water` to `spots`; `walking` to `walk`; `travel` to `trip`;
+`rebuff` to `buffs`; `party match rooms` to `partyrooms`; `session end` and `process stalls` to
+`kernel`. The specs of `spec_signs_test.go` are tagged `sevensigns`; `TestSpecEscapeTownGearTrip`
+is `trip, supplytrip, gear`.
 
-Applying the revision to the `// Features:` comments is a test-only edit of the spec files (the 32 tagged today and those with untagged specs), done in the
-kernel's first PR (#1155) so that it lands with the registration of specs per brain (NB10); this
-document does not edit them, to stay out of the spec files the running lanes edit.
+The 37 `TestSpecOrder...` functions name the packages of their two features and run for a brain
+only when both are in its list (`brain-orders.md`); a pair whose two features are one package
+(`party lead` and `party window`) names it once, and the spec runs when that package is in the
+list. Counts by package are in section 1's table; by layer: kernel 34, base 2, the hunting core
+and the always-on 296, party 72, supplies 32, market and trade 10, town errands 18, special 8.
+
+The revision is applied: every `TestSpec` function of the 60 spec files (261 specs) has one
+`// Features:` line of package names of section 1 in its doc comment, and `kernel` stands for
+`internal/brain`. The counts in section 1's "Specs" column are recomputed from these tags at
+this revision, and include the specs added since `7e34b1b`. A spec is selected by its tag per
+brain and never skipped by it (`docs/agents/test-strategy.md`).
 
 ## 3. The contracts and where each is kept (gate item 7, first point)
 

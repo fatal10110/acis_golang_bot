@@ -9,7 +9,7 @@ import (
 	"github.com/fatal10110/acis_golang_bot/internal/botwire"
 )
 
-// Features: walking, party travel.
+// Features: walk, party.
 //
 // The bot's process stalls with a walk segment unanswered (#1274): the wake
 // that runs before the answer is read gives the segment up and clicks toward

@@ -59,6 +59,8 @@ func pageLink(cmd string) string {
 	return `<a action="bypass -h npc_%objectId%_` + cmd + `">` + cmd + `</a><br>`
 }
 
+// Features: shop.
+//
 // A visit goes past a seller the bot could get nothing from, though it is
 // nearer than the grocer: a castle's or a hall's NPC, a merchant whose page
 // does not link its list, and, with only junk to sell, one whose page does
@@ -95,6 +97,8 @@ func TestSpecShopSellerChoice(t *testing.T) {
 	}
 }
 
+// Features: shop.
+//
 // A sell link is sent as the page writes it: the server reads it in any case,
 // its whitelist only as written.
 func TestSpecShopSellLinkCase(t *testing.T) {
@@ -107,6 +111,8 @@ func TestSpecShopSellLinkCase(t *testing.T) {
 	s.wantShop(5*time.Second, botwire.ClientRequestBypassToServer{Command: cmd})
 }
 
+// Features: shop.
+//
 // A page that opens after the bot came to want nothing on it ends the visit
 // without a give-up, and the merchant is visited again as soon as a visit is
 // due. A page without the link the visit came for is given up and the

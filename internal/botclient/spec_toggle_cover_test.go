@@ -16,7 +16,7 @@ import (
 	"github.com/fatal10110/acis_golang_bot/internal/botwire"
 )
 
-// Features: toggles.
+// Features: combat.
 //
 // At engage the bot turns on the toggles its regeneration covers, and only
 // those; one already on stays on in the fight.

@@ -135,7 +135,7 @@ func TestSpecRestPlainHitHP(t *testing.T) {
 	}
 }
 
-// Features: rest, farming, player's party.
+// Features: rest, farming, party.
 //
 // The kit decides: a Cleric melees only out of a party. Leading one it keeps
 // its spot and sits for MP, where the rogue beside it in the same place does

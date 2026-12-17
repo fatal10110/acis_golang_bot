@@ -27,7 +27,7 @@ func wantKeys(t *testing.T, r map[string]any, want string, values map[string]any
 	}
 }
 
-// Features: trainer, trainer give-up.
+// Features: training.
 //
 // A walk to a trainer's spawn that no route reaches says which trainer,
 // from where, and why the walker stopped (#1051).
@@ -54,7 +54,7 @@ func TestSpecTrainerWalkStopRecord(t *testing.T) {
 	}
 }
 
-// Features: trainer, trainer give-up.
+// Features: training.
 //
 // A trainer whose page never opens is named with the clicks spent on it, and
 // the errand's bound running out while the bot talks to another one names

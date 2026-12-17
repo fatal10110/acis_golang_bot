@@ -14,9 +14,8 @@ import (
 	"github.com/fatal10110/acis_golang_bot/internal/datapack"
 )
 
-// Features: supply trip, gear, travel. #1077: a supply trip that starts with
-// a Scroll of Escape plans from the town the scroll lands in, which is the
-// restart point's and not always the nearest.
+// #1077: a supply trip that starts with a Scroll of Escape plans from the town
+// the scroll lands in, which is the restart point's and not always the nearest.
 
 // The places of #1077 (aCis_datapack spawnlist and restartPointAreas.xml):
 // the Turek spot of maker gludio15_1721_03m1 is nearest Gludin, and its
@@ -66,6 +65,8 @@ func turekMap(seller botclient.Point) *botclient.TravelMap {
 	}, botclient.SupplyConfig{})
 }
 
+// Features: trip, supplytrip, gear.
+//
 // TestSpecEscapeTownGearTrip: a bot farming the Turek spot goes to town for a
 // sword it can pay for. With a Scroll of Escape it lands in Gludio: it takes
 // the Gludio gatekeeper on to Gludin, the nearest town of the spot, when only

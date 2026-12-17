@@ -6,7 +6,7 @@ import (
 	"github.com/fatal10110/acis_golang_bot/internal/botclient"
 )
 
-// Features: session end, process stalls.
+// Features: kernel.
 //
 // The bot's process stalls with a Logout unanswered, and the server's answer
 // is read after the Logout's deadline passed: the timer's wake and the queue

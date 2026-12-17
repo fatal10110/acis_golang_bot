@@ -18,6 +18,8 @@ const (
 	firstSoon = 5 * time.Second
 )
 
+// Features: kernel.
+//
 // TestSpecFirstDecision: the burst makes the world and the first decision is
 // taken on it. A support bot with no leader leaves a monster in sight alone,
 // and one that enters hurt sits down to rest.
@@ -50,6 +52,8 @@ func TestSpecFirstDecision(t *testing.T) {
 	}
 }
 
+// Features: kernel, pvp.
+//
 // TestSpecFirstDecisionToFightBack: a later decision is taken on what the
 // server answered. Selecting and attacking are the same Action frame, so the
 // spec tells them apart by the history: the second follows the server's

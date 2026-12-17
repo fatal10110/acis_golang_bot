@@ -137,7 +137,7 @@ var processRules = []string{
 	"store", "summon", "supply", "sweep", "train", "travel", "valuables", "warehouse", "workshop",
 }
 
-// Features: rule attribution, metrics.
+// Features: kernel.
 //
 // The rule names are part of the surface: a renamed, added or dropped one
 // fails here.
@@ -149,7 +149,7 @@ func TestSpecRuleNames(t *testing.T) {
 	}
 }
 
-// Features: rule attribution, rest.
+// Features: kernel, rest.
 //
 // Every decision is counted by the rule that made it, a hold that sends
 // nothing included, and a frame carries the rule of its decision.
@@ -277,7 +277,7 @@ var inspectionRows = map[string]func(in botclient.Inspection, at time.Time) (got
 	},
 }
 
-// Features: inspect, panel.
+// Features: inspect, kernel.
 //
 // The panel's inspect asks the server for the item list outside any rule and
 // is answered with the model once the list is applied.
@@ -344,7 +344,7 @@ func processTags(t reflect.Type) []string {
 	return tags
 }
 
-// Features: spot outcomes.
+// Features: outcome.
 //
 // The outcome record's JSON names are the file format of the outcome log.
 func TestSpecOutcomeRecordNames(t *testing.T) {
@@ -356,7 +356,7 @@ func TestSpecOutcomeRecordNames(t *testing.T) {
 	}
 }
 
-// Features: spot outcomes, use meter.
+// Features: outcome, usemeter.
 //
 // One record is written when the bot gives its spot up, with what the stay
 // gained and lost.
@@ -428,7 +428,7 @@ var processLabels = map[string]string{
 	"send_limit_breaches_total":   "bypass chat craft drop emote frames multisell",
 }
 
-// Features: metrics.
+// Features: kernel.
 //
 // A renamed metric or label fails here.
 func TestSpecMetricNames(t *testing.T) {
@@ -478,7 +478,7 @@ func processMoved(t *testing.T, counts map[string]uint64) {
 	}
 }
 
-// Features: metrics.
+// Features: kernel.
 //
 // A brain counts what it does under those names: each history moves the
 // counters its row names.
@@ -589,7 +589,7 @@ func processKeys(r map[string]any) []string {
 	return slices.DeleteFunc(keys, func(k string) bool { return k == "time" || k == "msg" })
 }
 
-// Features: death record, death penalty record.
+// Features: death, deathpenalty.
 //
 // The death record is what the owner's measurements read of a death: the
 // killer's template and the spot's flags among it.
@@ -634,7 +634,7 @@ func TestSpecDeathRecord(t *testing.T) {
 	}
 }
 
-// Features: trainer, trainer give-up.
+// Features: training.
 //
 // The trainer's give-up line is what #1051 waits for: a bot whose trainer's
 // page never opens logs why once, five minutes into the errand.
@@ -657,7 +657,7 @@ func TestSpecTrainerGiveUpRecord(t *testing.T) {
 	}
 }
 
-// Features: errand give-up.
+// Features: errand.
 //
 // The errands' give-up line is what the owner's measurements read of an
 // errand that stopped: here the trainer's, its page never opening.
