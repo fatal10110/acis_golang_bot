@@ -233,11 +233,19 @@ func TestSpecArenaGoesToTheNearestArena(t *testing.T) {
 
 // Features: arena, spots.
 //
-// On the trip the bot gives its spot back: nothing walks it to the spot again
-// while the trip walks to the arena.
+// On the trip the bot gives its spot back: the spot is held while it farms
+// and free for another bot once the trip has begun, and nothing walks it to
+// the spot again while the trip walks to the arena.
 func TestSpecArenaTripReleasesTheSpot(t *testing.T) {
-	s := arenaSpecAtSpot(t, arenaSpecConfig(t), me(0, 20, 0))
+	cfg := arenaSpecConfig(t)
+	s := arenaSpecAtSpot(t, cfg, me(0, 20, 0))
+	if _, ok := cfg.Spots.Claim([]int{0}); ok {
+		t.Fatal("another bot claimed the spot while the bot farms it")
+	}
 	first, _ := arenaSpecTrip(s, arenaSpecFirst+10*time.Minute)
+	if _, ok := cfg.Spots.Claim([]int{0}); !ok {
+		t.Fatal("the spot is still held after the trip's first walk")
+	}
 	s.feed(botclient.MoveToLocation{ObjectID: selfID, Origin: botclient.Point(first.Origin), Dest: botclient.Point(first.To)})
 	for _, f := range s.played(10 * time.Second) {
 		if f.Rule == "spot" {

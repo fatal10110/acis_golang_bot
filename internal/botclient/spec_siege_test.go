@@ -436,9 +436,8 @@ func TestSpecSiegeLeavingBotFightsBack(t *testing.T) {
 // Features: siege, death.
 //
 // The first four deaths in a siege send the bot back in: it restarts and walks
-// into its battlefield again (rule "siege"). The fifth sends it back to its
-// spot: it takes no part in the siege any longer and writes no frame of its
-// rules.
+// into its battlefield again (rule "siege"). The fifth ends its part: it takes
+// no part in the siege any longer and writes no frame of its rules.
 func TestSpecSiegeDeathsKeepTheBotInUntilTheFifth(t *testing.T) {
 	s := siegeSpecTakingPart(t)
 	for i := 1; i <= 4; i++ {
