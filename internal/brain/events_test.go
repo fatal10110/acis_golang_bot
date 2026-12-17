@@ -52,6 +52,11 @@ func declarationFaults(kinds []kindLists, derived []derivedList, reg map[string]
 	}
 	for _, d := range derived {
 		setOf(reflect.TypeOf(d.of), d.names)
+		for _, n := range d.names {
+			if template[n] {
+				fault("%v lists %q, a name of the template, which runs on botclient events only", reflect.TypeOf(d.of), n)
+			}
+		}
 	}
 	names := make([]string, 0, len(reg))
 	for n := range reg {
@@ -110,7 +115,9 @@ func TestEventsDeclarationFaults(t *testing.T) {
 		name  string
 		reg   map[string]eventHandler
 		kinds []kindLists
-		want  string
+		// derived, when set, replaces the derived lists of the table.
+		derived []derivedList
+		want    string
 	}{
 		{name: "a handler no list holds", reg: map[string]eventHandler{"orphan": {}}, want: `"orphan" declares no kind`},
 		{name: "declarations equal the lists", reg: map[string]eventHandler{
@@ -123,6 +130,10 @@ func TestEventsDeclarationFaults(t *testing.T) {
 		{name: "a derived list holds a handler that reads another kind", reg: map[string]eventHandler{"c": reads(die)}, want: fmt.Sprintf(`"c" is missing from the list of %v`, reflect.TypeOf(die))},
 		{name: "every kind and no template name", reg: map[string]eventHandler{"x": every}, want: `"x" declares every kind and is no name`},
 		{name: "a template name with kinds", reg: map[string]eventHandler{"meter": reads(die)}, want: `"meter" is in the template`},
+		{
+			name: "a template name in a derived list", reg: map[string]eventHandler{}, want: `lists "meter", a name of the template`,
+			derived: []derivedList{{of: facts.CastRefused{}, names: []string{"meter"}}},
+		},
 		{
 			name: "a kind twice", reg: map[string]eventHandler{}, want: "has two entries",
 			kinds: []kindLists{{of: []botclient.Event{botclient.Die{}}}, {of: []botclient.Event{botclient.Die{}}}},
@@ -138,7 +149,11 @@ func TestEventsDeclarationFaults(t *testing.T) {
 			if tc.kinds != nil {
 				ks = tc.kinds
 			}
-			got := strings.Join(declarationFaults(ks, derived, tc.reg), "\n")
+			ds := derived
+			if tc.derived != nil {
+				ds = tc.derived
+			}
+			got := strings.Join(declarationFaults(ks, ds, tc.reg), "\n")
 			switch {
 			case tc.want == "" && got != "":
 				t.Errorf("faults %q, want none", got)
@@ -181,7 +196,7 @@ type stub struct {
 	log []string
 	// behave is the behaviors of names, run after the name is logged.
 	behave map[string]func(ev any, now time.Time)
-	// note, when set, is what a name logs after its own: the world's Dead flag
+	// deadAt, when set, is what a name logs after its own: the world's Dead flag
 	// at the handler, for the names that tell before Apply from after.
 	deadAt map[string]bool
 }
