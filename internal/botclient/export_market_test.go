@@ -9,7 +9,6 @@ func SetMarketPrices(m *TravelMap, prices map[int32]int32) { m.prices = prices }
 
 // The bounds of a store visit.
 const (
-	MarketArrive       = marketArrive
 	MarketReplyTimeout = marketReplyTimeout
 	VisitClicks        = visitClicks
 )

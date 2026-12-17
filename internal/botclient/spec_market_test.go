@@ -26,9 +26,9 @@ const (
 	marketGreater    int32 = 1539
 	marketGreaterRef int32 = 300
 	marketLesserRef  int32 = 100
-	// marketInteractRange is the server's interaction distance, from where a
-	// click on a store's owner needs no approach walk beyond the 100 it stops
-	// at (network/targeting.go interactionDistance).
+	// marketInteractRange is the server's interaction distance: the first
+	// click on a store's owner comes from within it, and the server walks the
+	// bot the rest (network/targeting.go thinkInteract).
 	marketInteractRange = 150
 )
 
@@ -276,8 +276,9 @@ func TestSpecMarketStoreLost(t *testing.T) {
 
 // Features: market.
 //
-// A store is clicked from within the arrive range only: the bot walks up to
-// it first, its legs under the market, and the first click comes from inside.
+// The first click on a store comes from within the server's interaction
+// distance: the bot walks up to it first, its legs under the market, and the
+// server walks it the rest.
 func TestSpecMarketWalksUp(t *testing.T) {
 	const x = 600
 	s := marketBot(t, marketConfig(t), marketStore(marketSeller, x))
