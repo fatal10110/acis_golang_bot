@@ -139,8 +139,7 @@ func duelSpecFighting(t *testing.T, cfg botclient.BrainConfig) *spec {
 	return s
 }
 
-// duelSpecAttacksOn is whether any of frames, written by rule, is a click on
-// the object id.
+// duelSpecAttacksOn is whether any of frames is a click on the object id.
 func duelSpecAttacksOn(frames []botwire.ClientPacket, id int32) bool {
 	for _, p := range frames {
 		if a, ok := p.(botwire.ClientAction); ok && a.ObjectID == id {
@@ -407,16 +406,34 @@ func TestSpecDuelPartyLeaderAnswers(t *testing.T) {
 		sight      []botclient.Event
 		challenger string
 		yes        bool
+		// ground prepares the travel map the bot reads the duel ground from.
+		ground func(*botclient.TravelMap)
 	}{
-		{"every member ready", duelSpecMateRow(100, 100), []botclient.Event{mateInSight}, strangerName, true},
-		{"a member out of sight", duelSpecMateRow(100, 100), nil, strangerName, false},
-		{"a member under half HP", duelSpecMateRow(40, 100), []botclient.Event{mateInSight}, strangerName, false},
-		{"a member under half MP", duelSpecMateRow(100, 40), []botclient.Event{mateInSight}, strangerName, false},
-		{"a member flagged", duelSpecMateRow(100, 100), []botclient.Event{flagged}, strangerName, false},
-		{"a challenger that is a bot", duelSpecMateRow(100, 100), []botclient.Event{mateInSight}, "RivalBot", false},
+		{"every member ready", duelSpecMateRow(100, 100), []botclient.Event{mateInSight}, strangerName, true, nil},
+		{"a member out of sight", duelSpecMateRow(100, 100), nil, strangerName, false, nil},
+		{"a member under half HP", duelSpecMateRow(40, 100), []botclient.Event{mateInSight}, strangerName, false, nil},
+		{"a member under half MP", duelSpecMateRow(100, 40), []botclient.Event{mateInSight}, strangerName, false, nil},
+		{"a member flagged", duelSpecMateRow(100, 100), []botclient.Event{flagged}, strangerName, false, nil},
+		{"a challenger that is a bot", duelSpecMateRow(100, 100), []botclient.Event{mateInSight}, "RivalBot", false, nil},
+		{
+			"a member in a combat stance", duelSpecMateRow(100, 100),
+			[]botclient.Event{mateInSight, botclient.AutoAttackStart{ObjectID: duelSpecMateID}},
+			strangerName, false, nil,
+		},
+		{
+			"a member on forbidden ground", duelSpecMateRow(100, 100),
+			[]botclient.Event{mateInSight},
+			strangerName, false,
+			func(m *botclient.TravelMap) { botclient.DuelSpecTown(m, 20, -100, 100, 100) },
+		},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
-			s := duelSpecLeader(t, duelSpecConfig(), tt.row, tt.sight...)
+			cfg := duelSpecConfig()
+			if tt.ground != nil {
+				cfg.Travel = botclient.FixtureTravelMap()
+				tt.ground(cfg.Travel)
+			}
+			s := duelSpecLeader(t, cfg, tt.row, tt.sight...)
 			s.feed(botclient.ExDuelAskStart{Requester: tt.challenger, Party: true})
 			s.duelSpecAnswers(duelSpecReply{party: true, yes: tt.yes})
 		})
@@ -501,7 +518,8 @@ func TestSpecDuelPartyMemberDefeated(t *testing.T) {
 	s.want(3*time.Second, "duel", attack(duelSpecFoeAID))
 	s.feed(vitals(1, 100))
 	s.played(2 * time.Second)
-	if duelSpecAttacksOn(s.framesFor(20*time.Second), duelSpecFoeAID) || duelSpecAttacksOn(s.framesFor(time.Second), duelSpecFoeBID) {
+	got := s.framesFor(20 * time.Second)
+	if duelSpecAttacksOn(got, duelSpecFoeAID) || duelSpecAttacksOn(got, duelSpecFoeBID) {
 		t.Fatal("clicked a foe after the bot was defeated")
 	}
 }

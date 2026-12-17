@@ -123,16 +123,18 @@ func ppvpCast(id int32) botwire.ClientRequestMagicSkillUse {
 // Features: partypvp.
 //
 // Of the enemies the party fights the bot takes the enemy healer first, the
-// player seen healing another enemy, even where another hit the party first;
-// with no heal seen it fights the one that hit.
+// player seen healing another enemy, even where another hit the party first,
+// whether the heal is seen by its cast (a heal on one target) or by its launch
+// (the targets a heal lands on); with no heal seen it fights the one that hit.
 func TestSpecPartyPvPEnemyHealerFirst(t *testing.T) {
 	for _, tt := range []struct {
 		name string
-		heal bool
+		heal string // "cast", "launch" or "" for no heal
 		want int32
 	}{
-		{"a heal on the one that hit", true, ppvpFoeB},
-		{"no heal seen", false, ppvpFoeA},
+		{"a heal cast on the one that hit", "cast", ppvpFoeB},
+		{"a heal launched on the one that hit", "launch", ppvpFoeB},
+		{"no heal seen", "", ppvpFoeA},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			foes := []botclient.CharInfo{
@@ -141,8 +143,11 @@ func TestSpecPartyPvPEnemyHealerFirst(t *testing.T) {
 			}
 			s := ppvpParty(t, ppvpConfig(), me(0, 20, 0), 100, foes...)
 			s.feed(ppvpHit(ppvpFoeA, leaderID, foes[0].Pos))
-			if tt.heal {
+			switch tt.heal {
+			case "cast":
 				s.feed(botclient.MagicSkillUse{CasterID: ppvpFoeB, TargetID: ppvpFoeA, SkillID: ppvpBattleHeal, Level: 1, HitTime: time.Second, CasterPos: foes[1].Pos})
+			case "launch":
+				s.feed(botclient.MagicSkillLaunched{CasterID: ppvpFoeB, SkillID: ppvpBattleHeal, Level: 1, Targets: []int32{ppvpFoeA}})
 			}
 			s.want(5*time.Second, "party fight", attack(tt.want))
 		})
