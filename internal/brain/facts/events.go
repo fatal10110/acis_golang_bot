@@ -1,0 +1,37 @@
+package facts
+
+import "github.com/fatal10110/acis_golang_bot/internal/botclient"
+
+// The derived events are emitted by one feature for others to handle. A
+// derived event takes no template: it runs only its own list, at the point it
+// is emitted (docs/new-brain.md section 4).
+
+// CastRefused is a SystemMessage that refuses the cast in flight, emitted in
+// the SystemMessage list at the place castRefused runs today.
+type CastRefused struct {
+	// ID is the SystemMessage id.
+	ID int32
+}
+
+// OwnCastAnswered is the server's answer to the bot's own cast: its
+// MagicSkillUse. Combat emits it.
+type OwnCastAnswered struct {
+	Use botclient.MagicSkillUse
+}
+
+// OwnWarp is the bot's own teleport. Walk emits it.
+type OwnWarp struct {
+	// Pos is where the server put the bot.
+	Pos botclient.Point
+	// Fast is a correction in place: no loading screen, no Appearing.
+	Fast bool
+	// Gatekeeper is whether the teleport ends a gatekeeper trip.
+	Gatekeeper bool
+}
+
+// LogoutOrdered is a logout the session or a GM command asked for. Orders
+// emits it.
+type LogoutOrdered struct {
+	// Commanded is whether a GM command asked.
+	Commanded bool
+}
