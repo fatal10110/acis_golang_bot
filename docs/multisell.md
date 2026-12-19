@@ -332,6 +332,20 @@ re-open at most once per trip: at most a handful of packets per visit.
   exchanges them at a 1001 blacksmith and wears the dual. Each step under test with a refusal
   check ([`e2e-live.md`](e2e-live.md), "Refusal checks").
 
+## Why the exchange does not start
+
+A bot of a class that wields duals (the exchange of list 1001) that is not ready for an exchange logs
+`exchange: not ready` with `blocker=<name>` at INFO when the name changes or every ten minutes, and the
+dashboard counts each such line in `exchange_blocked_total` (once per bot per window, never per tick).
+The names, first unmet condition first: `persona_gear_off` (GearPolicy.Buy or Equip off),
+`no_dual_index` (no 1001 dual indexed), `crystals_unpriced` (every row takes Crystal D or C the bot
+does not carry and no store lists: no price, no plan), `pieces_unpriced` (the same for a sword no
+merchant sells), `rows_refused`, `not_in_plan` (a row is priced, the gear plan takes none),
+`swords_to_buy` (the shop errand buys the swords first), `gear_at_stores` and `crystals_at_stores`
+(the market errand buys them first), `adena_short`, then the visit's own `resting`, `npcs_shunned`
+and `no_npc_in_reach`. A confirmed exchange logs `exchange: traded`, a confirmed rental
+`shadow: rented`.
+
 ## Risks
 
 - **Silent drop.** A choice too early or not matching kills the list without a word; the driver
@@ -348,8 +362,14 @@ re-open at most once per trip: at most a handful of packets per visit.
 - **Losing ingredients.** The keep set must hold the 1001 weapons from the first purchase to the
   exchange, across sessions (they are plain items in the inventory or warehouse).
 - **Castle tax** raises a taxed list's adena; the trip re-checks the shown price against the plan.
-- **Crystal D starvation.** Without an M15 Crystal D seller, 1001 stays rare; that is the economy,
-  not a defect.
+- **Crystal D starvation.** Without an M15 Crystal D seller, 1001 stays rare. The home run 091417a
+  showed it is not rare but never: no bot carried a crystal, no store listed one, so no 1001 row had
+  a price (D58: no price, no plan) and the exchange rule hit 0 times in 29 hours, while the 55 dual
+  bots wore rented shadow swords. The owner (2026-12-17) no longer accepts that as the economy: the
+  exchange errand names the condition that holds it (`exchange: not ready` at INFO, the dashboard's
+  `exchange_blocked_total`, `exchange_blocker.go`), and the Crystal D supply that feeds the price
+  is #1364 (M15): a dual bot publishes no crystal demand while unpriced and no supplier lists
+  Crystal D, which #901 (workshops that learn recipes) does not change.
 
 ## Owner questions
 

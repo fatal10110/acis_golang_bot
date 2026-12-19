@@ -507,7 +507,7 @@ func supplyConfig(events string) botclient.SupplyConfig {
 // metricNames are the labels the swarm's and the panel's metrics count by:
 // the brain's rules and errand give-ups, and the catalog's presets.
 func metricNames() botmetrics.Names {
-	n := botmetrics.Names{Rules: botclient.RuleNames(), GiveUps: botclient.GiveUpNames()}
+	n := botmetrics.Names{Rules: botclient.RuleNames(), GiveUps: botclient.GiveUpNames(), ExchangeBlockers: botclient.ExchangeBlockerNames()}
 	for _, p := range presets {
 		n.Presets = append(n.Presets, p.name)
 	}
