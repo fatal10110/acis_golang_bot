@@ -20,9 +20,20 @@ import (
 const restGap = 30 * time.Second
 
 // restsWithParty reports whether the party's rest rules are the persona's:
-// RestWithParty and restsByFight.
+// RestWithParty and restsByParty.
 func (b *Brain) restsWithParty() bool {
-	return b.persona.RestWithParty && b.restsByFight()
+	return b.persona.RestWithParty && b.restsByParty()
+}
+
+// restsByParty reports whether the party's rest rules may apply: a damage
+// dealer that names no rest level of its own. Unlike restsByFight it is open to
+// a persona that fights players (PvPPolicy): the party rules move no level.
+// They remove a hold, and a hunt, an arena or a siege still starts only above
+// the row's stand levels (aboveStand), so a leader that skips an MP rest takes
+// no player fight at the MP it skipped it for (#1068).
+func (b *Brain) restsByParty() bool {
+	p := &b.persona
+	return p.Role == RoleDamage && p.SitMP == 0 && p.StandMP == 0
 }
 
 // restsAsMember reports whether the bot rests as a member of its bot party.

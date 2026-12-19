@@ -667,8 +667,11 @@ so that it dies less, and #990 is measuring that. A persona keeps them too when 
 `Persona.PvP.Hunt`, `ForceAttack`, `Arenas` or `Siege` is set, because `aboveStand`
 (`pvp_finding.go`) lets a bot start a PvP hunt, a siege fight or a fight inside an arena only
 above its row's stand levels: a bot that stood at the MP of two monster kills would either pass
-that gate too early or, with the gate left on the row's level, never pass it. Both can follow
-once FE2 is measured.
+that gate too early or, with the gate left on the row's level, never pass it. The levels and the
+three switches that move them (on need, plain hit, rebuff) stay off for such a persona. The party
+rules (`rest-with-party`) do not move a level: they remove a hold, and the gate still reads the row's
+levels, so they apply to a pvp persona too (`restsByParty`, #1068, after the runs of `09dcc86` and
+`091417a` measured them).
 
 *The levels.* The rotation casts an attack only while MP is at `MPReserve` or over (`underReserve`
 in `fight`, `combat_rules.go`). So MP that covers a fight is `MPReserve` plus what the fight
