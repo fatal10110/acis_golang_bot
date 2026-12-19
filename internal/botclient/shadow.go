@@ -490,6 +490,7 @@ func (b *Brain) shadowTrade(now time.Time) (Action, bool) {
 		return talkAction(r.v.obj, b.world.Self.Position(now)), true
 	case msListed:
 		if t.chooses > 0 {
+			b.rentalDone()
 			r.end(now, shopRetry)
 			return Action{}, false
 		}
