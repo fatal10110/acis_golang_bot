@@ -2,6 +2,7 @@ import { useMemo } from "react";
 import { Chart, type Series } from "../components/Chart";
 import type { Confirm } from "../components/ConfirmDialog";
 import { LoginSpacing } from "../components/LoginSpacing";
+import { RuntimeCard } from "../components/RuntimeCard";
 import { Badge } from "../components/ui/Badge";
 import { Button } from "../components/ui/Button";
 import { Card } from "../components/ui/Card";
@@ -118,6 +119,7 @@ export function Dashboard({ dash, samples, ask }: { dash: DashboardData | undefi
           <Chart title="Traffic" times={times} series={traffic} />
         </Card>
       </div>
+      <RuntimeCard runtime={m?.runtime} />
       <Card title="Route plans">
         <p className="mb-2 text-sm text-slate-500">
           {planTime?.count ?? 0} plans, mean {planMean} ms, max {planMax} ms

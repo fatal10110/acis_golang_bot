@@ -139,7 +139,11 @@ keeps serving until every bot has logged out.
   the swarm; both are totals since the start, so read two samples apart to judge a window).
   `wake_stalls` lists the minutes in which a wakeup ran 1 s or more late, with how many and the
   worst (`late`, `max_us`), the last 360 of them: a quiet hour has no entry, so it tells the hours
-  of a run apart (`docs/home.md`, "Late wakeups (#1287)"). `nav_plans_total` counts the walker's route plans by outcome and `nav_plan_us` times
+  of a run apart (`docs/home.md`, "Late wakeups (#1287)"). `runtime` is the Go process at the
+  period's collection: heap in use and objects, GC count, last and total pause, the collector's
+  CPU share, goroutines and the working set (where the platform gives it; Linux and Windows). It
+  is sampled once per period, never per wakeup; a wake more than 5 s late also logs a `late
+  wakeup` WARN with these numbers, at most one a minute. `nav_plans_total` counts the walker's route plans by outcome and `nav_plan_us` times
   them (`docs/walking.md`, "Plan metrics (#497)"): the first place to look when route planning
   dominates a CPU profile. No account name or secret appears; `cmdline` is not served.
 - `market` is the market board's gauges, read from one board snapshot at each request: items
