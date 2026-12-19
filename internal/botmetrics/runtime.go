@@ -78,13 +78,13 @@ func (r *Registry) sampleRuntime() Runtime {
 	return Runtime{}
 }
 
-// WakeWarn reports whether the collection at at, which saw its latest late
+// wakeWarn reports whether the collection at at, which saw its latest late
 // wakeup lateMicros microseconds late, logs the WARN: the wakeup was more
 // than WakeWarnThreshold late and the last WARN (the zero time for none) was
 // WakeWarnEvery or more before. A late wakeup is only seen by the collection
 // after it, so the line comes up to one collection period after the wake,
 // with that collection's runtime.
-func WakeWarn(at, last time.Time, lateMicros int64) bool {
+func wakeWarn(at, last time.Time, lateMicros int64) bool {
 	if time.Duration(lateMicros)*time.Microsecond <= WakeWarnThreshold {
 		return false
 	}

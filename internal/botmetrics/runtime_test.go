@@ -2,7 +2,6 @@ package botmetrics
 
 import (
 	"bytes"
-	"context"
 	"encoding/json"
 	"log/slog"
 	"strings"
@@ -94,16 +93,16 @@ func TestMetricsWakeWarn(t *testing.T) {
 		{"under, a day after the last", 2000000, t0.Add(-24 * time.Hour), false},
 	}
 	for _, tt := range tests {
-		if got := WakeWarn(t0, tt.last, tt.late); got != tt.want {
-			t.Errorf("%s: WakeWarn = %v, want %v", tt.name, got, tt.want)
+		if got := wakeWarn(t0, tt.last, tt.late); got != tt.want {
+			t.Errorf("%s: wakeWarn = %v, want %v", tt.name, got, tt.want)
 		}
 	}
 }
 
-// TestMetricsRunWakeWarn: Run logs one WARN with the runtime for a wake over
-// 5 s late, none for a second within a minute or for a wake of 5 s, and one
-// again after a minute.
-func TestMetricsRunWakeWarn(t *testing.T) {
+// TestMetricsTickWakeWarn: a tick logs one WARN with the runtime for a wake
+// over 5 s late, none for a second within a minute or for a wake of 5 s, and
+// one again after a minute; the sampler runs once per tick.
+func TestMetricsTickWakeWarn(t *testing.T) {
 	r := NewRegistry()
 	f := &fakeRuntime{rt: sampled}
 	r.SetRuntime(f.sample)
@@ -111,37 +110,43 @@ func TestMetricsRunWakeWarn(t *testing.T) {
 	var buf bytes.Buffer
 	log := slog.New(slog.NewTextHandler(&buf, &slog.HandlerOptions{Level: slog.LevelWarn}))
 
-	ctx, cancel := context.WithCancel(context.Background())
-	tick := make(chan time.Time)
-	done := make(chan struct{})
-	go func() {
-		r.Run(ctx, tick, log)
-		close(done)
-	}()
 	steps := []struct {
-		at   time.Duration
+		name string
+		at   time.Duration // seconds after t0
 		late time.Duration
+		warn bool
 	}{
-		{0, 6 * time.Second},   // logs
-		{10, 7 * time.Second},  // within the minute
-		{20, 5 * time.Second},  // not over the threshold
-		{70, 5 * time.Second},  // a minute on, not over
-		{80, 12 * time.Second}, // logs again
-		{90, 30 * time.Second}, // within the minute of the second
-		{100, 0},               // quiet
+		{"over the threshold", 0, 6 * time.Second, true},
+		{"over, within the minute", 10, 7 * time.Second, false},
+		{"exactly the threshold", 20, 5 * time.Second, false},
+		{"59 s after the last WARN", 59, 9 * time.Second, false},
+		{"a minute after the last WARN", 60, 12 * time.Second, true},
+		{"quiet", 70, 0, false},
+		{"over, within the minute of the second", 80, 30 * time.Second, false},
+		{"under the threshold after a minute", 130, 4 * time.Second, false},
+		{"over, a minute on", 150, 8 * time.Second, true},
 	}
-	for _, s := range steps {
+	var warned time.Time
+	var lines []string
+	for i, s := range steps {
 		if s.late > 0 {
 			b.WakeLag(s.late)
 		}
-		tick <- t0.Add(s.at * time.Second)
+		buf.Reset()
+		warned = r.tick(t0.Add(s.at*time.Second), warned, log)
+		out := strings.TrimSpace(buf.String())
+		if (out != "") != s.warn {
+			t.Fatalf("%s: logged %q, want a WARN: %v", s.name, out, s.warn)
+		}
+		if out != "" {
+			lines = append(lines, out)
+		}
+		if f.calls != i+1 {
+			t.Fatalf("%s: sampler called %d times after %d ticks", s.name, f.calls, i+1)
+		}
 	}
-	cancel()
-	<-done
-
-	lines := strings.Split(strings.TrimSpace(buf.String()), "\n")
-	if len(lines) != 2 {
-		t.Fatalf("%d WARN lines, want 2:\n%s", len(lines), buf.String())
+	if len(lines) != 3 {
+		t.Fatalf("%d WARN lines, want 3", len(lines))
 	}
 	for _, want := range []string{
 		"level=WARN", "late=6s", "heap_inuse_bytes=123456789", "heap_objects=4242", "num_gc=77",
@@ -151,10 +156,12 @@ func TestMetricsRunWakeWarn(t *testing.T) {
 			t.Errorf("first line lacks %q: %s", want, lines[0])
 		}
 	}
-	if !strings.Contains(lines[1], "late=12s") {
-		t.Errorf("second line = %s, want the wake of 12s", lines[1])
+	if !strings.Contains(lines[1], "late=12s") || !strings.Contains(lines[2], "late=8s") {
+		t.Errorf("lines = %q, want the wakes of 12s and 8s", lines[1:])
 	}
-	if f.calls != len(steps) {
-		t.Errorf("sampler called %d times for %d ticks", f.calls, len(steps))
+
+	// No logger: the tick still collects.
+	if got := r.tick(t0.Add(time.Hour), time.Time{}, nil); !got.IsZero() {
+		t.Errorf("tick without a logger returned %v, want the zero time", got)
 	}
 }

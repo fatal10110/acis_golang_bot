@@ -464,7 +464,7 @@ func (r *Registry) Last() *Snapshot {
 }
 
 // Run collects on every tick until ctx ends, and logs the WARN of a wake
-// WakeWarnThreshold late to log (WakeWarn), none when log is nil. The caller
+// WakeWarnThreshold late to log (tick), none when log is nil. The caller
 // owns the ticker (time.NewTicker in the swarm, a channel in tests) and runs
 // Run on a goroutine it joins. The ticker's period is what bounds the runtime
 // sampling: nothing else collects.
@@ -475,13 +475,21 @@ func (r *Registry) Run(ctx context.Context, tick <-chan time.Time, log *slog.Log
 		case <-ctx.Done():
 			return
 		case t := <-tick:
-			s, lateMax := r.collect(t)
-			if log != nil && WakeWarn(t, warned, lateMax) {
-				warned = t
-				log.Warn("late wakeup", wakeWarnAttrs(s, lateMax)...)
-			}
+			warned = r.tick(t, warned, log)
 		}
 	}
+}
+
+// tick collects at at and logs the WARN of a wake WakeWarnThreshold late,
+// unless one was logged WakeWarnEvery before: warned is when the last WARN
+// was logged (the zero time for none), and tick returns when the latest was.
+func (r *Registry) tick(at, warned time.Time, log *slog.Logger) time.Time {
+	s, lateMax := r.collect(at)
+	if log != nil && wakeWarn(at, warned, lateMax) {
+		log.Warn("late wakeup", wakeWarnAttrs(s, lateMax)...)
+		return at
+	}
+	return warned
 }
 
 // Bot is one bot's counters. Its methods are safe on a nil *Bot, which
