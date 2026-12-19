@@ -91,11 +91,11 @@ func TestLiveClassChangeDyes(t *testing.T) {
 	}
 
 	// The second pass counts from before the class change, not from the
-	// recall to Gludin after it: the removals of the Warrior symbols the new
-	// class leaves inactive come as soon as the class is changed, before the
-	// bot stands at a Symbol Maker again (#1310 is the bot's part in that),
-	// and an index taken later misses their SymbolDeleted and the dyes they
-	// hand back (#1298). Nothing of the first pass lies past this index:
+	// recall to Gludin after it: since #1310 the removals of the Warrior
+	// symbols the new class leaves inactive wait for a visit to a Symbol
+	// Maker, but the index taken before the class change still covers their
+	// SymbolDeleted and the dyes they hand back wherever they happen (#1298),
+	// which an index taken later could miss. Nothing of the first pass lies past this index:
 	// draws returned on the InventoryUpdate of the last dye it drew, and
 	// nothing before the class change draws or removes a symbol.
 	from = f.seen()
