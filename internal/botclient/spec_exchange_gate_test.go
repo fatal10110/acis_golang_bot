@@ -41,37 +41,84 @@ func TestSpecExchangeBlocked(t *testing.T) {
 	tests := []struct {
 		name  string
 		class int32
-		want  map[string]uint64
-		lines int
+		items []botclient.Item
+		cfg   func(*botclient.BrainConfig)
+		smith bool // the blacksmith in sight
+		want  string
 	}{
-		{name: "a gladiator", class: 2, want: map[string]uint64{"crystals_unpriced": 2}, lines: 2},
-		{name: "a human fighter", class: 0, want: map[string]uint64{}},
+		{name: "no crystal anywhere", class: 2, items: []botclient.Item{msAdena(2000000)}, smith: true, want: "crystals_unpriced"},
+		{name: "a human fighter", class: 0, items: []botclient.Item{msAdena(2000000)}, smith: true},
+		{
+			name: "the persona buys no gear", class: 2, items: []botclient.Item{msAdena(2000000)}, smith: true, want: "persona_gear_off",
+			cfg: func(c *botclient.BrainConfig) { c.Persona.Gear.Buy = false },
+		},
+		{
+			name: "crystals carried, swords to buy", class: 2, smith: true, want: "swords_to_buy",
+			items: []botclient.Item{msAdena(2000000), botclient.DualCrystalStack(botclient.DualCrystals)},
+		},
+		{
+			name: "ready, no blacksmith in reach", class: 2, items: msDualReady(), want: "no_npc_in_reach",
+			cfg: func(c *botclient.BrainConfig) { c.Persona.Shop.Reach = 100 },
+		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			cfg, reg, log, build := msLogged(msConfig(t, botclient.DualTravel()))
+			if tt.cfg != nil {
+				tt.cfg(&cfg)
+			}
 			s := newSpecOf(t, cfg, build)
-			s.enter(me(tt.class, botclient.DualLevel, 0), msExpertise(1), botclient.ItemList{Items: []botclient.Item{msAdena(2000000)}},
-				botclient.NPCInfo{ObjectID: botclient.DualSmithObj, NPCID: botclient.DualSmithNPC, Pos: botclient.Point{X: 200}})
+			evs := []botclient.Event{me(tt.class, botclient.DualLevel, 0), msExpertise(1), botclient.ItemList{Items: tt.items}}
+			if tt.smith {
+				evs = append(evs, botclient.NPCInfo{ObjectID: botclient.DualSmithObj, NPCID: botclient.DualSmithNPC, Pos: botclient.Point{X: 200}})
+			}
+			s.enter(evs...)
 			if !s.msSilent("exchange", 5*time.Minute) {
-				t.Fatal("the exchange visited the blacksmith with no crystal anywhere")
+				t.Fatal("the exchange visited the blacksmith")
 			}
-			if tt.lines > 0 && msLines(log, "exchange: not ready") != 1 {
-				t.Fatalf("lines after five minutes = %q, want one", log.String())
+			want, lines := map[string]uint64{}, 0
+			if tt.want != "" {
+				want, lines = map[string]uint64{tt.want: 1}, 1
 			}
-			if !s.msSilent("exchange", 10*time.Minute) {
-				t.Fatal("the exchange visited the blacksmith with no crystal anywhere")
+			if got := msLines(log, "exchange: not ready"); got != lines || lines > 0 && !strings.Contains(log.String(), "blocker="+tt.want) {
+				t.Fatalf("after five minutes: %d lines in %q, want %d naming %q", got, log.String(), lines, tt.want)
 			}
-			if got := msLines(log, "exchange: not ready"); got != tt.lines {
-				t.Fatalf("lines = %d in %q, want %d", got, log.String(), tt.lines)
+			if got := reg.Collect(s.now).ExchangeBlocked; !maps.Equal(got, want) {
+				t.Fatalf("exchange blockers counted = %v, want %v", got, want)
 			}
-			if tt.lines > 0 && !strings.Contains(log.String(), "blocker=crystals_unpriced") {
-				t.Fatalf("log = %q, want the blocker named", log.String())
+			// The same blocker is said again only after ten minutes.
+			s.msSilent("exchange", 4*time.Minute)
+			if got := msLines(log, "exchange: not ready"); got != lines {
+				t.Fatalf("a repeat within the window: %d lines, want %d", got, lines)
 			}
-			if got := reg.Collect(s.now).ExchangeBlocked; !maps.Equal(got, tt.want) {
-				t.Fatalf("exchange blockers counted = %v, want %v", got, tt.want)
+			s.msSilent("exchange", 2*time.Minute)
+			if got, want := msLines(log, "exchange: not ready"), 2*lines; got != want || reg.Collect(s.now).ExchangeBlocked[tt.want] != uint64(want) {
+				t.Fatalf("after the window: %d lines in %q, want %d", got, log.String(), want)
 			}
 		})
+	}
+}
+
+// Features: multisell, gear.
+//
+// A visit that traded nothing leaves its rest: the next line names it
+// ("resting"), the blacksmith shunned and every ingredient still carried.
+func TestSpecExchangeBlockedResting(t *testing.T) {
+	cfg, reg, log, build := msLogged(msConfig(t, botclient.DualTravel()))
+	s := newSpecOf(t, cfg, build)
+	s.enter(me(2, botclient.DualLevel, 0), msExpertise(1), botclient.ItemList{Items: append(msDualReady(), botclient.DualCrystalStack(botclient.DualCrystals+1))},
+		botclient.NPCInfo{ObjectID: botclient.DualSmithObj, NPCID: botclient.DualSmithNPC, Pos: botclient.Point{X: 200}})
+	s.msWant("exchange", time.Minute, botwire.ClientAction{ObjectID: botclient.DualSmithObj})
+	s.feed(botclient.MyTargetSelected{ObjectID: botclient.DualSmithObj})
+	s.msWant("exchange", time.Minute, botwire.ClientAction{ObjectID: botclient.DualSmithObj})
+	s.msExchangesTo(botclient.DualShown(botclient.DualCrystals + 1))
+	if !s.msSilent("exchange", msRestNothing-time.Minute) {
+		t.Fatal("the blacksmith visited again within the rest")
+	}
+	// The rest is 30 minutes, the window ten: a line a window, each counted.
+	got := reg.Collect(s.now).ExchangeBlocked
+	if lines := msLines(log, "exchange: not ready"); lines != 3 || !maps.Equal(got, map[string]uint64{"resting": 3}) || !strings.Contains(log.String(), "blocker=resting") {
+		t.Fatalf("%d lines, blockers counted = %v, log %q, want three \"resting\"", lines, got, log.String())
 	}
 }
 
