@@ -36,7 +36,8 @@ func fixedBoard() botclient.MarketReport {
 			{Item: 17, SellUnits: 13, SellPrice: 5, BuyUnits: 15, BuyPrice: 4},
 			{Item: 70, SellUnits: 1, SellPrice: 160000, Crafts: 1, CraftFee: 9000},
 		},
-		Stores: 4,
+		Stores:      4,
+		ScrollHunts: []botclient.ScrollHuntCount{{Item: 500, Hunts: 3, Parties: 1, Found: 2}},
 		Handovers: []botclient.HandoverReport{
 			{ID: 1, Customer: 10, Recipe: 900, State: "posted"},
 			{ID: 3, Customer: 11, Crafter: 4, Price: 250, Recipe: 910, Town: 1, State: "claimed"},
@@ -102,7 +103,8 @@ func TestMarketRoute(t *testing.T) {
 		"handovers":[
 			{"id":1,"customer":10,"recipe":900,"town":0,"state":"posted"},
 			{"id":3,"customer":11,"crafter":4,"recipe":910,"price":250,"town":1,"state":"claimed"},
-			{"id":4,"customer":12,"crafter":4,"items":2,"town":0,"state":"ready"}]}`)
+			{"id":4,"customer":12,"crafter":4,"items":2,"town":0,"state":"ready"}],
+		"scroll_hunts":[{"id":500,"name":"Great Helmet","hunts":3,"parties":1,"found":2}]}`)
 	if want := []time.Time{marketAt}; !reflect.DeepEqual(read, want) {
 		t.Errorf("board read at %v, want once at %v", read, want)
 	}
