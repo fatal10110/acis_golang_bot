@@ -507,10 +507,16 @@ func dist2(a, b Point) int64 {
 }
 
 // nextSkill is the first wanted skill, in the persona's order, the list
-// offers and the bot has the SP for; skills it cannot afford are skipped.
+// offers and the bot has the SP for; skills it cannot afford are skipped. A
+// combat toggle no level of its class's row covers (toggleNeverCovered) is not
+// wanted: the bot never turns it on (#1325). It stays in Kit.Skills, which the
+// MP budget and the cover table's generator read.
 func (b *Brain) nextSkill() (AcquirableSkill, bool) {
-	t, sp := &b.train, b.world.Self.SP
+	t, sp, class := &b.train, b.world.Self.SP, b.world.Self.ClassID
 	for _, id := range b.build().Kit.Skills {
+		if toggleNeverCovered(class, id) {
+			continue
+		}
 		for _, s := range t.offer {
 			if s.ID != id || t.skipped[id] {
 				continue
