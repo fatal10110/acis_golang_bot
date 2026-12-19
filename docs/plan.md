@@ -365,14 +365,15 @@ sidesteps, detours, hops and the hour-long spot avoid are gone. The live scenari
 - leader out of sight: travel to the last `PartyMemberPosition`; leader dead: stay by the body and
   sit (base mystics have no resurrection); leader teleported, logged out or left the party: wait
   N minutes, whisper once, then fall back to town;
-- raises in any party, a player's included (#943, owner decision 2026-12-01): out of combat, a
+- raises in any party, a player's included (#943, owner decision 2026-12-01): out of combat, or in
+  the combat stance with nothing hitting it and HP at 50 % or over (#1277), a
   member raises a dead member in sight, the leader first, with Resurrection (1016) or, knowing no
   raise skill, a Scroll of Resurrection it carries (737, then a looted Blessed one, 3936); a corpse
   out of cast range is walked to (the server walks a cast asked without shift); one bot of the
   process raises a corpse. A member of level 20 or over with no raise skill keeps 2 x 737
   (`Supply.RaiseScrolls`), bought only while in a party, in a visit due anyway, from the adena its
   supplies leave; 3936 is never bought. A corpse out of sight is walked back to, from its last
-  `PartyMemberPosition`, when the raiser could raise now and it is safe (#1277); a dead member
+  `PartyMemberPosition`, when the raiser could raise now and it is safe, the corpse within 20000 (#1277); a dead member
   waits `ResurrectWait` (5 min) while a member of its party lives, and restarts at once with none,
   logging its reason;
 - loot follows the leader's party loot rule, finders keepers included (owner decision on #940,

@@ -104,14 +104,16 @@ func raiseFrames(t *testing.T, sent []botclient.Sent) []botwire.ClientPacket {
 
 // Features: party.
 //
-// An in-sight corpse is raised once the raiser's fight ends: the combat
-// stance (15 s past the last blow) holds the raise, and the stance ending
-// starts it: the corpse selected, then Resurrection on it.
+// An in-sight corpse is raised once the raiser's fight ends when a monster
+// keeps hitting it: the combat stance with an attacker holds the raise, and
+// the stance ending starts it: the corpse selected, then Resurrection on it.
 func TestSpecRaiseAfterTheFightEnds(t *testing.T) {
 	l := clericBehindLeader(t)
-	l.feed(botclient.AutoAttackStart{ObjectID: selfID}, botclient.Die{ObjectID: leaderID}, leaderDown)
-	if got := raiseFrames(t, l.played(10*time.Second)); len(got) != 0 {
-		t.Fatalf("raised in combat: %#v", got)
+	l.feed(botclient.AutoAttackStart{ObjectID: selfID}, monster(0x20000001, 20001, botclient.Point{X: 40}),
+		botclient.Attack{AttackerID: 0x20000001, Hits: []botclient.AttackHit{{TargetID: selfID, Damage: 5}}},
+		botclient.Die{ObjectID: leaderID}, leaderDown)
+	if got := raiseFrames(t, l.played(5*time.Second)); len(got) != 0 {
+		t.Fatalf("raised in combat under attack: %#v", got)
 	}
 	l.feed(botclient.AutoAttackStop{ObjectID: selfID})
 	rule, p := l.next(5 * time.Second)
@@ -320,9 +322,9 @@ func TestSpecRaiseNoRouteToACorpse(t *testing.T) {
 // so.
 func TestSpecRaiseCorpseTooFar(t *testing.T) {
 	l := clericBehindLeader(t)
-	l.feed(corpseOutOfSight(botclient.Point{X: 9000})...)
+	l.feed(corpseOutOfSight(botclient.Point{X: 25000})...)
 	if got := raiseFrames(t, l.played(30*time.Second)); len(got) != 0 {
-		t.Fatalf("raise frames for a corpse 9000 away: %#v", got)
+		t.Fatalf("raise frames for a corpse 25000 away: %#v", got)
 	}
 	if got := l.held(); len(got) != 1 || got[0] != "too_far" {
 		t.Fatalf("raise held reasons = %v, want [too_far]", got)

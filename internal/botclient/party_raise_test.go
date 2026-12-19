@@ -28,7 +28,8 @@ func raiseParty(b *Brain, slot Command, leader int32, dead ...int32) {
 // TestPartyRaise checks the raise rule (docs/parties/members.md, "Events"):
 // a level-20 Cleric member out of combat, the leader dead in sight, selects
 // it and casts Resurrection, the leader first, in any party, its own bot
-// party or a player's (#943); not in combat, not on reuse, not under
+// party or a player's (#943); in the combat stance only with nothing hitting
+// it and its HP at 50 % or over (#1277); not on reuse, not under
 // SitMP, not a flagged member
 // unless the PvP policy supports one; a cast in flight is waited
 // out; a level-19 Elven Mystic never.
@@ -58,7 +59,22 @@ func TestPartyRaise(t *testing.T) {
 		},
 		{name: "sitting: stands first", dead: []int32{pcID}, setup: func(b *Brain) { b.world.Self.Sitting = true }, want: ActSitStand},
 		{name: "none dead", setup: target(pcID)},
-		{name: "in combat", dead: []int32{pcID}, setup: func(b *Brain) { b.world.Self.InCombat = true }},
+		{name: "in combat, nothing hitting: breaks off, selects", dead: []int32{pcID}, setup: func(b *Brain) { b.world.Self.InCombat = true }, want: ActSelect, object: pcID},
+		{
+			name: "in combat, hit now", dead: []int32{pcID},
+			setup: func(b *Brain) { b.world.Self.InCombat = true; b.world.HitBy(npcID, 10, now) },
+		},
+		{
+			name: "in combat, hit a while ago: breaks off", dead: []int32{pcID}, want: ActSelect, object: pcID,
+			setup: func(b *Brain) {
+				b.world.Self.InCombat = true
+				b.world.HitBy(npcID, 10, now.Add(-AttackerWindow-time.Second))
+			},
+		},
+		{
+			name: "in combat, HP under raiseWalkHP", dead: []int32{pcID},
+			setup: func(b *Brain) { b.world.Self.InCombat = true; b.world.Self.HP = b.world.Self.MaxHP/2 - 1 },
+		},
 		{name: "out of sight", dead: []int32{pcID}, setup: func(b *Brain) { delete(b.world.Objects, pcID) }},
 		{name: "a flagged leader", dead: []int32{pcID}, setup: func(b *Brain) { b.world.Objects[pcID].PvPFlag = 1 }},
 		{

@@ -615,7 +615,8 @@ type rule struct {
 // "rest", so the bot summons rested, and ahead of "rebuff", whose servitor
 // buffs then go on it (servitor_upkeep.go);
 // "raise" raises a dead member of the bot's party (any party, #943) out of
-// combat, by a raise skill or, with no raise skill, a resurrection scroll
+// combat or, with nothing hitting the bot and its HP at 50 % or over, in the
+// stance of a fight it breaks off (#1277), by a raise skill or, with no raise skill, a resurrection scroll
 // (ruleRaise), right after "heal" so a living member's heal goes first;
 // "assist" (a monster hitting a party mate, then the leader's target),
 // "classchange" (the class master, ahead
