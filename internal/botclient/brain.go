@@ -914,6 +914,7 @@ func (b *Brain) handle(batch []Event, now time.Time) error {
 					b.shop.teleported(now)
 					b.shadowTeleported()
 					b.exchangeTeleported()
+					b.dyesTeleported()
 					if b.supplyTeleported(now, gk) {
 						b.townArrival()
 					}
