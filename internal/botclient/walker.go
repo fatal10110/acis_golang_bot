@@ -669,7 +669,10 @@ func (w *walker) segmentDone(now, end time.Time) bool {
 // server is past the given-up clicks: they are forgotten, and with them the
 // blocked correction one may have left (walker.stale). A late answer leaves
 // its segment as walker.stale: the server blocks a walk after its start
-// frame, before it takes the click after it (#1309).
+// frame, before it takes the click after it (#1309). The next leg of that
+// segment's route, if the server routes it, is a move toward elsewhere that
+// cannot be told from the segment in flight's own desync: it is read as that
+// (docs/navigation.md, "Answers of earlier clicks").
 func (w *walker) lateAnswer(dest Point) (givenUp segment, late bool) {
 	inFlight := !w.seg.sentAt.IsZero() && !w.seg.answered
 	if !inFlight || horizontal2(dest, w.seg.to) > walkSlop*walkSlop {
@@ -1264,9 +1267,9 @@ func (w *walker) sent(a Action, now time.Time) {
 // ahead of the one in flight, is that segment's late answer (walker.lateAnswer).
 // While the segment in flight is unanswered, a blocked correction away from
 // where it started is an earlier click's, the given-up segment's or another
-// rule's (Brain.earlierStop), and a move of another rule's click sent before
-// the segment, toward elsewhere, is that click's answer (#1309): neither is
-// the segment's answer.
+// rule's (Brain.earlierStop), and a move toward elsewhere after a click of
+// another rule sent before the segment is a leg of that click's route
+// (#1309): neither is the segment's answer.
 //
 // While a click-ahead is unanswered, a blocked correction or StopMove is the
 // previous segment's (Brain.staleStop), and the click's answer is checked
@@ -1295,13 +1298,23 @@ func (b *Brain) observeWalk(ev Event, now time.Time) {
 					"server_origin", logPoint(e.Origin), "server_dest", logPoint(e.Dest))
 				return
 			}
-			if w.foreignPending() && w.foreignMove && horizontal2(e.Dest, seg.to) > walkSlop*walkSlop {
-				// The start frame of another rule's move, sent before the
-				// segment in flight: no answer to it, no desync. The
-				// segment waits for its own answer (#1309).
-				w.foreignAt = time.Time{}
-				b.log.Info("nav foreign answer", "to", logPoint(seg.to),
+			if w.foreignPending() && horizontal2(e.Dest, seg.to) > walkSlop*walkSlop {
+				// A leg of the route of a click of another rule, sent before
+				// the segment in flight: no answer to it, no desync (#1309).
+				// The server sends every leg of a routed walk as a move, an
+				// attack or talk approach's too.
+				b.log.Info("nav foreign answer", "to", logPoint(seg.to), "move_click", w.foreignMove,
 					"server_origin", logPoint(e.Origin), "server_dest", logPoint(e.Dest))
+				if !w.foreignMove {
+					// Such a click answers with a move only when routed; a
+					// move that is the segment's own desync looks the same.
+					// Drop the segment and hold, as a desync does, with no
+					// counter.
+					w.seg, w.route, w.foreignAt, w.held = segment{}, nil, time.Time{}, true
+				}
+				// A move click keeps its place while the segment waits: the
+				// next legs of its route come the same way, and the
+				// segment's own answer ends it.
 				return
 			}
 		} else if b.earlierStop(e.Dest) {

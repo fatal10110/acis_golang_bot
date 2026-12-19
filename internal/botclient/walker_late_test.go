@@ -205,7 +205,7 @@ func TestWalkerForeignClickAnswer(t *testing.T) {
 		// blocked and desync are the counters after them; inFlight is whether
 		// the segment still waits for its own answer.
 		blocked, desync uint64
-		inFlight        bool
+		inFlight, held  bool
 	}{
 		{
 			name:     "a move's start frame toward elsewhere is not the segment's answer",
@@ -231,12 +231,34 @@ func TestWalkerForeignClickAnswer(t *testing.T) {
 			gap:    walkForeignWait,
 			moves:  func(second segment) []Event { return []Event{segAnswer(second.from, elsewhere)} },
 			desync: 1,
+			held:   true,
 		},
 		{
-			name:   "an attack's approach is a MoveToPawn: a move toward elsewhere is the segment's desync",
-			kind:   ActAttack,
-			moves:  func(second segment) []Event { return []Event{segAnswer(second.from, elsewhere)} },
-			desync: 1,
+			name: "a move click's second leg is no answer either",
+			kind: ActMove,
+			moves: func(second segment) []Event {
+				return []Event{segAnswer(second.from, elsewhere), segAnswer(elsewhere, Point{X: 300, Y: -500})}
+			},
+			inFlight: true,
+		},
+		{
+			name: "then the segment's own answer after a second leg is no desync",
+			kind: ActMove,
+			moves: func(second segment) []Event {
+				return []Event{segAnswer(second.from, elsewhere), segAnswer(elsewhere, Point{X: 300, Y: -500}), segAnswer(second.from, second.to)}
+			},
+		},
+		{
+			name:  "a routed attack approach's leg is no desync: the segment is dropped and the walker holds",
+			kind:  ActAttack,
+			moves: func(second segment) []Event { return []Event{segAnswer(second.from, elsewhere)} },
+			held:  true,
+		},
+		{
+			name:  "a routed talk approach's leg is no desync: the segment is dropped and the walker holds",
+			kind:  ActTalk,
+			moves: func(second segment) []Event { return []Event{segAnswer(second.from, elsewhere)} },
+			held:  true,
 		},
 		{
 			name:     "an attack's blocked approach is not the segment's blocked stop",
@@ -277,6 +299,9 @@ func TestWalkerForeignClickAnswer(t *testing.T) {
 			}
 			if got := !b.walk.seg.sentAt.IsZero() && !b.walk.seg.answered; got != tt.inFlight {
 				t.Errorf("segment waits for its answer %v, want %v", got, tt.inFlight)
+			}
+			if b.walk.held != tt.held {
+				t.Errorf("walker held %v, want %v", b.walk.held, tt.held)
 			}
 		})
 	}

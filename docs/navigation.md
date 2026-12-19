@@ -1568,20 +1568,30 @@ unreachable (with a reason).
       line on that segment's line). Otherwise, when a click of another rule went out before the
       segment (`walker.foreignAt`: an attack or talk approach blocked, a move), it charges
       nothing. The segment keeps waiting for its own answer either way.
-    - A move toward elsewhere than the segment's end, after another rule's move click sent
-      before it (`walker.foreignMove`; the server always answers a move click with a start
-      frame), is that click's start frame: no desync, no latency sample, `nav foreign answer`
-      logs it at info level, and the segment keeps waiting. A talk or attack approach's start
-      frame is a `MoveToPawn` (`controller.go` `MoveToPawn`), which the walker never reads, and
-      its in-range answers are `ActionFailed`, `StopMove` or nothing, so such a click leaves no
-      move to misread: a move after it stays the segment's own.
+    - A move toward elsewhere than the segment's end, after a click of another rule sent before
+      it, is a leg of that click's route: no desync, no latency sample, `nav foreign answer` logs
+      it at info level. The server sends every leg of a routed walk as a `MoveToLocation`, the
+      first included, an attack or talk approach's too (`move/controller.go` `segmentAdvanced`
+      clears the follow target, `move/creature.go` `startNextWaypointLocked` starts the next
+      leg); only a straight approach's start frame is a `MoveToPawn`, which the walker never
+      reads. After a move click (`walker.foreignMove`; the server always answers it with a start
+      frame) the segment keeps waiting, and the click keeps its place, so that every later leg of
+      its route is read the same way until the segment's own answer. After an attack or talk
+      click such a move cannot be told from the segment's own desync, so the harmless reading is
+      taken: the segment is dropped and the walker holds, as after a desync, with no counter.
+    - A late answer's segment the server routes is a limit: its first leg is read as its late
+      answer, and its next leg, a move toward elsewhere sent before the server takes the segment in
+      flight's click, cannot be told from that segment's own desync. It is read as the desync
+      (`nav_desync_total`, a hold, then a replan; the pinned #1274 spec), which costs one replan.
+      The walker's segments are straight lines the walker's check passed (`segmentOK`), so the
+      server routes one only where its own check differs.
     - What cannot be told is read as before: a correction within `walkSlop` of where the segment
       started may be its own closed first step or an earlier click's block there, and is charged
       to the segment, which is then dropped; the segment's real answer, if it comes, is read as
       another rule's move (a hold, no counter). The same holds for a given-up segment whose own
       start frame was a closed first step (Origin equal to Dest). A click of another rule the
       server rejected (`ActionFailed`) sends no start frame: the first move after it, if it is
-      the segment's desync, is read as that click's and counts none, once, and the segment then
+      the segment's desync, is read as that click's and counts none, and the segment then
       waits for an answer that does not come until the watchdog gives it up. A click older than
       `walkForeignWait` when the segment went out is taken as answered.
     - A correction after the segment's own answer is its own: the server cannot block an earlier
