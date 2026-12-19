@@ -153,10 +153,10 @@ func (b *Brain) noteScroll(item int32, kind scrollKind, worth int64, now time.Ti
 }
 
 // workshopFinds notes the tracked scrolls a workshop looted itself: its
-// carried and warehoused count of one rising with no hand-over of its own claimed, nor
-// one within demandGap (a hand-over's scroll is the seller's find, noted by
-// the seller's claim). A
-// non-workshop's finds are its found claims (wantChecks).
+// carried and warehoused count of one rising with no hand-over of its own
+// claimed, nor one within demandGap (a hand-over's scroll is the seller's
+// find, noted by the seller's claim). A non-workshop's finds are its found
+// claims (wantChecks).
 func (b *Brain) workshopFinds(now time.Time) {
 	r, d := b.cfg.Market, &b.dem
 	if !b.workshops() || r == nil {
@@ -169,11 +169,21 @@ func (b *Brain) workshopFinds(now time.Time) {
 			held[it.TemplateID] += it.Count
 		}
 	}
-	for _, it := range b.wh.private.Contents {
-		if it.Count > 0 && r.ScrollTracked(it.TemplateID) {
-			held[it.TemplateID] += int32(it.Count)
+	// The private warehouse counts only once its contents are known; the
+	// tick it becomes known is a new baseline, or a scroll stored from an
+	// earlier session would read as a rise.
+	known := b.wh.private.Known
+	if known {
+		for _, it := range b.wh.private.Contents {
+			if it.Count > 0 && r.ScrollTracked(it.TemplateID) {
+				held[it.TemplateID] += int32(it.Count)
+			}
 		}
 	}
+	if known != d.wsWhKnown {
+		d.wsSeen = false
+	}
+	d.wsWhKnown = known
 	if b.hand.claim != 0 {
 		d.wsHandUntil = now.Add(demandGap)
 	}

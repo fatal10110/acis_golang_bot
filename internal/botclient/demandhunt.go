@@ -109,6 +109,7 @@ type demandHunt struct {
 	// the time before which a hand-over of its own may have brought one.
 	wsHeld      map[int32]int32
 	wsSeen      bool
+	wsWhKnown   bool
 	wsHandUntil time.Time
 }
 

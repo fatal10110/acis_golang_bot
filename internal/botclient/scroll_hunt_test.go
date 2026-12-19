@@ -256,6 +256,7 @@ func TestWorkshopScrollWithdrawn(t *testing.T) {
 	var buf bytes.Buffer
 	b := newScrollBrain(t, 10, &buf)
 	b.persona.Workshop = wsPolicy(time.Hour, time.Hour)
+	b.wh.private.Known = true
 	b.wh.private.Contents = []WarehouseItem{{ObjectID: 800, TemplateID: cScroll, Count: 1}}
 	b.workshopFinds(at(time.Second))
 	b.wh.private.Contents = nil
@@ -264,5 +265,29 @@ func TestWorkshopScrollWithdrawn(t *testing.T) {
 	b.workshopFinds(at(5 * time.Minute))
 	if c := huntCounts(b.cfg.Market, cScroll); c.Found != 0 {
 		t.Fatalf("tally %+v after a withdrawal, want no find", c)
+	}
+}
+
+// TestWorkshopScrollStoredKnownLate checks that a scroll stored in the
+// private warehouse is no find when the look at the warehouse comes after
+// the first check (#901): a Brain is built per session, so the contents
+// become known a tick after the baseline, and the known tick is a new
+// baseline.
+func TestWorkshopScrollStoredKnownLate(t *testing.T) {
+	var buf bytes.Buffer
+	b := newScrollBrain(t, 10, &buf)
+	b.persona.Workshop = wsPolicy(time.Hour, time.Hour)
+	b.workshopFinds(at(time.Second))
+	b.wh.private.Known = true
+	b.wh.private.Contents = []WarehouseItem{{ObjectID: 800, TemplateID: cScroll, Count: 1}}
+	b.workshopFinds(at(2 * time.Second))
+	b.workshopFinds(at(5 * time.Minute))
+	if c := huntCounts(b.cfg.Market, cScroll); c.Found != 0 {
+		t.Fatalf("tally %+v for a stored scroll that became known, want no find", c)
+	}
+	b.world.Apply(ItemList{Items: []Item{{ObjectID: 900, TemplateID: cScroll, Count: 1}}}, at(6*time.Minute))
+	b.workshopFinds(at(7 * time.Minute))
+	if c := huntCounts(b.cfg.Market, cScroll); c.Found != 1 {
+		t.Fatalf("tally %+v after a looted scroll, want one find", c)
 	}
 }

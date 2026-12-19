@@ -180,7 +180,7 @@ home run, with no new source. What run 091417a showed (log and `market-final.jso
   `orderKillsTop` a bot reports its kill time against.
 
 None of that is a defect of the chain, so nothing in the worth, the margin or `orderKillsTop` is
-changed: they are persona and organizer settings that act on every want. What a hunt needs is more
+changed (the owner's choice among them is #1367): they are persona and organizer settings that act on every want. What a hunt needs is more
 kills at the sources by bots that keep their drops, which `RecipeValueMax` and the party margin
 move and the tally below measures.
 
@@ -188,7 +188,7 @@ The tally: the registry keeps, for each recipe scroll of a C-grade product (`new
 hunts started (a spot claim for it, `claimWantsAt`), the demand party leaders that reached their
 hunt's spot and claimed it for the receiver (`partyClaims`; the organizer's `party demand formed`
 line counts the parties formed) and the copies found (a hunter's found claim, `wantChecks`; a
-workshop's own scroll looted, `workshopFinds`, which counts a mate's hand-over to it too). The tally
+workshop's own scroll looted, `workshopFinds`: inventory plus the private warehouse once it is known, the tick it becomes known a new baseline). The tally
 is served as `scroll_hunts` of `GET /api/market` and of the `market` metrics. Each hunt or find logs
 `hunt: scroll` (`item`, `name`, `worth`, `party`, `found`, and the tally); a started hunt at most
 once in `scrollLogGap` (10 minutes) for the whole swarm and a party claim or a find every time. A
@@ -197,7 +197,7 @@ home run reads the finds as the sum of `found` over `scroll_hunts`.
 ### Tests
 
 - `TestScrollHuntClaim`, `TestScrollHuntFind`, `TestScrollHuntLogPaced`, `TestScrollPartyHunt`,
-  `TestWorkshopScrollFind`, `TestWorkshopScrollWithdrawn`: the tally and the `hunt: scroll` line of the C scroll's claim, find,
+  `TestWorkshopScrollFind`, `TestWorkshopScrollWithdrawn`, `TestWorkshopScrollStoredKnownLate`: the tally and the `hunt: scroll` line of the C scroll's claim, find,
   party and a workshop's own find; a D scroll is not tallied.
 - `TestWorkshopBoardWantsC`: a level 40 workshop with a C target and no scroll posts the want at
   200,000, or at the adena past its floor (a regression spec).
