@@ -368,7 +368,8 @@ and `no_npc_in_reach`. A confirmed exchange logs `exchange: traded`, a confirmed
   bots wore rented shadow swords. The owner (2026-12-17) no longer accepts that as the economy: the
   exchange errand names the condition that holds it (`exchange: not ready` at INFO, the dashboard's
   `exchange_blocked_total`, `exchange_blocker.go`), and the Crystal D supply that feeds the price
-  is an M15 issue.
+  is #1364 (M15): a dual bot publishes no crystal demand while unpriced and no supplier lists
+  Crystal D, which #901 (workshops that learn recipes) does not change.
 
 ## Owner questions
 
