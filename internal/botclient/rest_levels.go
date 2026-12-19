@@ -30,6 +30,19 @@ const (
 func (b *Brain) restLevels(bd *Build, now time.Time, priced bool) (sit, stand int) {
 	p := bd.Thresholds
 	sit = p.SitMP
+	if b.townLife() && !b.restKept() {
+		// The town spell has no fight to keep an MP reserve for, and the
+		// bot standing refills in minutes what a sit would in a few less:
+		// it sits only under its sit level and stands restBand over it. A
+		// rest another rule set (the crafter's) keeps the build's levels:
+		// it stands where the recipe's MP is. Nothing is kept in restStand
+		// (priced): a rest under way when the spell ends stands at the
+		// build's level, not at the reserve the spell's level was under.
+		if priced {
+			return sit, 0
+		}
+		return sit, min(sit+restBand, max(p.StandMP, sit))
+	}
 	if b.knowsAttackSkill() {
 		sit = max(sit, p.MPReserve)
 	}
@@ -43,6 +56,12 @@ func (b *Brain) restLevels(bd *Build, now time.Time, priced bool) (sit, stand in
 		return sit, max(b.restStand, sit)
 	}
 	return sit, max(p.StandMP, sit)
+}
+
+// restKept reports whether the rest under way is one another rule set
+// (restKept): the crafter's, which rule rest only keeps.
+func (b *Brain) restKept() bool {
+	return b.resting && (b.restFor == 0 || b.restFor&restKept != 0)
 }
 
 // neededStandMP is the MP percent a rest starting now stands at, sit its sit
