@@ -1158,11 +1158,16 @@ world units):
 - **Spots**: no farmer stays in water: it cannot stand there, and it drowns once its breath and
   then its HP run out. A spot whose centre snaps to a wet cell (`Planner.WetAt`) is farmed from its
   dry ground or not at all (#275, #1276). With the navigation loaded, the spot registry keeps such a
-  spot at start only as a shore spot (`Nav.DrySpots`, `shoreSpot`). Two conditions hold for one:
+  spot at start only as a shore spot (`Nav.DrySpots`, `measureShore`). Two conditions hold for one:
   - a dry walkable cell of its territory lies within `spotSnap` (400) of the centre, the cell the
     claim snaps to (`Brain.snapSpot`, in the bot's SCC);
   - at least the dry share of its territory, sampled on a 64-unit grid
-    (`Planner.GroundShare`), is dry walkable ground. The share is
+    (`Planner.GroundShare`), is dry walkable ground.
+
+  Both count only ground on the territory's height band (`MinZ` to `MaxZ`): the server takes a
+  spawn's Z from the geodata height nearest the middle of the band and draws again when it lies
+  outside it (`shared/model/spawn` `randomLocation`), so ground off the band holds no monster
+  (#1306, the ten spots below). The share is
     `botclient.DefaultSpotDryShare`, 0.36, or what `-spot-dry-share` says (#1306; it was half
     until then).
 
@@ -1197,8 +1202,17 @@ world units):
     groups, so 12 are kept and 108 dropped, and the 43 under 0.36 stay out. Measured on the
     owner's data with `TestOwnerWetSpots` at aeba9f5: `shore spots kept 12`, 55 spots with a dry
     cell within 400 of the centre, the six `t21_24_094xx` at 0.3605 and the four `t21_24_096xx`
-    at 0.4725. The `t21_24_094xx` clear the default by 0.0005, so a share set above 0.3605
-    drops them; the `shore_kept` of the `farming spots` start line is the check.
+    at 0.4725. **Corrected after the home run of 091417a (#1306):** none of the ten was ever
+    picked, in 29 h, and the cause is the measure: their dry cells lie at height 232 to 480
+    (`094xx`) and -240 to 136 (`096xx`), mountain tops about 4000 over their spawn band (-4300 to
+    -3700) and their sea floor (-4216), where no monster spawns, and in SCC 432294, from which a
+    bot drops to the isle's landing (SCC 429016) but cannot climb. On the band the ten have no
+    dry ground at all (0 dry of 204 and 96 wet points), so the registry drops them, and 2 of the
+    120 are kept as shore spots, `innadrill05_18` and `innadrill05_20` (dry share 1.0 on the band,
+    reached from the Innadril teleports). No wet-centred spot of 21_24 clears 0.36 on the band
+    (the best, `t21_24_01001`, is 0.138). The start line `shore spot` shows each of the 55 spots
+    with dry ground near its centre: kept or not, its in-band share, where its dry ground lies and
+    the reason it is dropped (`TestOwnerShorePick`, local only).
   - **Dropped, no dry cell within 400 of the centre (65):** in 17 of them, none within 3000.
     The sea floor stays out whatever the share.
 - **Walker**: `Planner.Swim` is the swim speed times `swimBreath`, 24 s: half the dwarf's 48 s,

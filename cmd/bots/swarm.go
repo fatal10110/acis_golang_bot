@@ -456,6 +456,7 @@ func loadSpots(dir string, multiplier float64, supply botclient.SupplyConfig, dr
 	}
 	spots, wet, shore := n.DrySpots(dp.Spots(), dryShare)
 	log.Info("farming spots", "spots", len(spots), "wet_dropped", wet, "shore_kept", shore, "dry_share", dryShare, "makers", len(dp.Spawnlist.Makers))
+	logShoreVerdicts(log, n.ShoreVerdicts(dp.Spots(), dryShare))
 	travel := botclient.NewTravelMap(dp, supply)
 	log.Info("travel map", "gatekeepers", travel.Gatekeepers())
 	// Zero rows means the shadow rental and the exchange errands have no
@@ -464,6 +465,18 @@ func loadSpots(dir string, multiplier float64, supply botclient.SupplyConfig, dr
 	ms := travel.MultisellCounts()
 	log.Info("multisell index", "rows", ms.Rows, "items", ms.Items, "gear_items", ms.GearItems, "dual_gear", ms.DualGear, "luxury_gear", ms.LuxuryGear)
 	return botclient.NewSpotRegistry(spots, multiplier), travel, dp, nil
+}
+
+// logShoreVerdicts logs one line, once, for each wet-centred spot with dry
+// ground near its centre: whether the registry keeps it as a shore spot, its
+// dry share and where its dry ground lies against its spawn band, and why it
+// is dropped (#1306: ten spots counted mountain tops 4000 over their band, in
+// no SCC a bot walks to from the isle's landing, and no bot ever chose them).
+func logShoreVerdicts(log *slog.Logger, vs []botclient.ShoreVerdict) {
+	for _, v := range vs {
+		log.Info("shore spot", "spot", v.Maker, "kept", v.Kept, "dry_share", fmt.Sprintf("%.3f", v.Share), "dry", v.Dry, "wet", v.Wet,
+			"dry_z_low", v.DryLow, "dry_z_high", v.DryHigh, "band_min_z", v.MinZ, "band_max_z", v.MaxZ, "reason", v.Reason)
+	}
 }
 
 // addServitorLinesFlag adds -servitor-lines, off by default (D51 answer 2).

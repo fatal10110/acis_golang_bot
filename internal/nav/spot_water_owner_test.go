@@ -94,7 +94,7 @@ func TestOwnerWetSpots(t *testing.T) {
 			for _, n := range t.Nodes {
 				x0, y0, x1, y1 = min(x0, n.X), min(y0, n.Y), max(x1, n.X), max(y1, n.Y)
 			}
-			r.dry, r.wet = p.GroundShare(int(x0), int(y0), int(x1), int(y1), int(sp.Z), step, inside)
+			r.dry, r.wet = p.GroundShare(int(x0), int(y0), int(x1), int(y1), int(sp.Territory.MinZ), int(sp.Territory.MaxZ), step, inside)
 		}
 		rows = append(rows, r)
 	}
