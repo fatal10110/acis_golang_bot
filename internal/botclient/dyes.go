@@ -126,6 +126,13 @@ func (d *dyeVisit) end() {
 	d.asked, d.waitUntil, d.answered = ActHold, time.Time{}, false
 }
 
+// dyesTeleported ends the visit a loading-screen teleport cut short, its maker
+// not shunned: the bot is far from it, and a removal or a draw goes out only
+// from a new visit to a maker near where it landed (#1310).
+func (b *Brain) dyesTeleported() {
+	b.dyes.end()
+}
+
 // backOff ends the visit and leaves the makers alone for dur.
 func (d *dyeVisit) backOff(now time.Time, dur time.Duration) {
 	d.end()

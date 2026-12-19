@@ -532,3 +532,42 @@ func TestSpecDyesRemovalRefused(t *testing.T) {
 	s.dyeWantGiveUps(reg, map[string]uint64{"dyes/request/refused": 1})
 	s.gearQuiet(dyeRule, 5*time.Minute)
 }
+
+// Features: dyes.
+//
+// TestSpecDyesTeleported has a bot wearing two symbols its class cannot use,
+// the first removed and the second's removal due, teleported: a loading-screen
+// teleport ends the visit, so no removal goes out from the town it lands in,
+// and the next one, to a maker in sight there, starts at once (the maker is
+// not shunned). A fast teleport corrects the position in place, and the visit
+// goes on (#1310).
+func TestSpecDyesTeleported(t *testing.T) {
+	inactive := []botclient.WornSymbol{{SymbolID: 1}, {SymbolID: 6}}
+	afterFirst := func(t *testing.T) *spec {
+		t.Helper()
+		s := dyeBot(t, dyeConfig(), 8, 40, 3, inactive, dyeAdena(1000000))
+		s.dyeWantTalk(dyeWithin)
+		s.feed(dyePage(true))
+		s.dyeWantRemoval(1)
+		s.feed(botclient.HennaInfo{MaxSlots: 3, Worn: []botclient.WornSymbol{{SymbolID: 6}}}, dyeSpent(dyeAdena(990000)))
+		return s
+	}
+	t.Run("loading screen", func(t *testing.T) {
+		s := afterFirst(t)
+		s.feed(botclient.TeleportToLocation{ObjectID: selfID, Pos: botclient.Point{X: 20000}})
+		landed := me(8, 40, 0)
+		landed.Pos = botclient.Point{X: 20000}
+		s.feed(landed)
+		s.gearQuiet(dyeRule, 5*time.Minute)
+		// A maker of the town it landed in.
+		s.feed(botclient.NPCInfo{ObjectID: dyeMaker, NPCID: botclient.DyeMakerNPC, Pos: botclient.Point{X: 20200}})
+		s.dyeWantTalk(dyeWithin)
+		s.feed(dyePage(true))
+		s.dyeWantRemoval(6)
+	})
+	t.Run("corrected in place", func(t *testing.T) {
+		s := afterFirst(t)
+		s.feed(botclient.TeleportToLocation{ObjectID: selfID, Pos: botclient.Point{X: 100}, Fast: true})
+		s.dyeWantRemoval(6)
+	})
+}
