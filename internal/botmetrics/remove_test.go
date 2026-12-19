@@ -58,7 +58,7 @@ func record(b *Bot, n int) {
 // unrecorded are the Snapshot fields no Bot records.
 var unrecorded = map[string]bool{
 	"At": true, "BreakerOpen": true, "AcceptClosed": true, "NavLocates": true,
-	"NavLRUBytes": true, "NavPlaces": true, "PartiesFormed": true, "PartiesBroken": true, "WakeStalls": true,
+	"NavLRUBytes": true, "NavPlaces": true, "PartiesFormed": true, "PartiesBroken": true, "WakeStalls": true, "Runtime": true,
 }
 
 // TestMetricsRecordCoversSnapshot keeps record complete: a counter Collect
