@@ -121,6 +121,21 @@ type MarketBoard struct {
 	DemandCustomers int `json:"demand_customers"`
 	WorkshopWants   int `json:"workshop_wants"`
 	WantClaims      int `json:"want_claims"`
+	// ScrollHunts are the demand hunt's tallies of the C-grade recipe
+	// scrolls since the process started (#901), those hunted, formed for or
+	// found at least once, by scroll; absent before the first.
+	ScrollHunts []ScrollHunt `json:"scroll_hunts,omitempty"`
+}
+
+// ScrollHunt is the demand hunt's tally of one recipe scroll: the hunts
+// started for it (spot claims), the demand parties formed and the copies
+// found.
+type ScrollHunt struct {
+	Item    int32  `json:"item"`
+	Name    string `json:"name"`
+	Hunts   uint64 `json:"hunts"`
+	Parties uint64 `json:"parties"`
+	Found   uint64 `json:"found"`
 }
 
 // SetMarketBoard makes Handler serve the market board's gauges read from

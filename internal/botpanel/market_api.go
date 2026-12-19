@@ -30,6 +30,19 @@ type boardView struct {
 	Wants      []wantView     `json:"wants"`
 	Listings   []listingView  `json:"listings"`
 	Handovers  []handoverView `json:"handovers"`
+	// ScrollHunts are the C-grade recipe scrolls' hunt tallies since the
+	// process started (#901), absent before the first.
+	ScrollHunts []scrollHuntView `json:"scroll_hunts,omitempty"`
+}
+
+// scrollHuntView is the demand hunt's tally of one recipe scroll: the hunts
+// started for it, the demand parties formed and the copies found.
+type scrollHuntView struct {
+	ID      int32  `json:"id"`
+	Name    string `json:"name"`
+	Hunts   uint64 `json:"hunts"`
+	Parties uint64 `json:"parties"`
+	Found   uint64 `json:"found"`
 }
 
 // demandView is the customers' demand of an item: how many want it, the
@@ -102,6 +115,9 @@ func boardViewOf(rep botclient.MarketReport, cat *Catalog) boardView {
 		Enabled: true, Version: rep.Version, Customers: rep.Customers, WantPieces: rep.WantPieces, Claims: rep.Claims, Stores: rep.Stores,
 		Demand: make([]demandView, 0, len(rep.Demand)), Wants: make([]wantView, 0, len(rep.Wants)),
 		Listings: make([]listingView, 0, len(rep.Listings)), Handovers: make([]handoverView, 0, len(rep.Handovers)),
+	}
+	for _, h := range rep.ScrollHunts {
+		v.ScrollHunts = append(v.ScrollHunts, scrollHuntView{ID: h.Item, Name: cat.itemName(h.Item), Hunts: h.Hunts, Parties: h.Parties, Found: h.Found})
 	}
 	for _, d := range rep.Demand {
 		v.Demand = append(v.Demand, demandView{ID: d.Item, Name: cat.itemName(d.Item), Customers: d.Customers, Units: d.Units, Most: d.Most})

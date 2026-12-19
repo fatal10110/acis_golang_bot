@@ -104,6 +104,13 @@ type demandHunt struct {
 	// next.
 	party   map[int32]int32
 	partyAt time.Time
+	// wsHeld is the count of each tracked scroll a workshop carried at the
+	// last check (workshopFinds), wsSeen set once it checked, wsHandUntil
+	// the time before which a hand-over of its own may have brought one.
+	wsHeld      map[int32]int32
+	wsSeen      bool
+	wsWhKnown   bool
+	wsHandUntil time.Time
 }
 
 // demandClaim is a want claim the bot holds: since when, whether it holds a
@@ -136,6 +143,7 @@ func (b *Brain) demandTick(now time.Time) {
 	}
 	d.next = now.Add(demandCheck)
 	b.publishWants(now)
+	b.workshopFinds(now)
 	if len(d.claims) > 0 || b.scrollSaleOn() || b.itemSaleOn() {
 		b.wantChecks(now)
 	}
@@ -280,6 +288,7 @@ func (b *Brain) claimWantsAt(i int, lower bool, now time.Time) bool {
 		d.claims[item] = demandClaim{since: now, lower: lower}
 		d.renewAt, took = now.Add(demandGap), true
 		b.cfg.log.Info("hunt: demand spot", "spot", sp.Maker, "item", item, "price", wants[item], "lower", lower)
+		b.noteScroll(item, scrollHunted, wants[item], now)
 	}
 	return took
 }
@@ -355,6 +364,7 @@ func (b *Brain) wantChecks(now time.Time) {
 			}
 			d.claims[item] = demandClaim{since: now, found: true}
 			b.cfg.log.Info("hunt: demand found", "item", item, "held", n)
+			b.noteScroll(item, scrollFound, r.ledgerWorth(item), now)
 		}
 	}
 	d.held = held
