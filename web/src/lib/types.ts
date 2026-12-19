@@ -127,6 +127,20 @@ export interface Histogram {
   buckets: { le: number; n: number }[];
 }
 
+/** The Go process at a collection (botmetrics.Runtime); every field 0 before the first sample. */
+export interface Runtime {
+  heap_inuse_bytes: number;
+  heap_objects: number;
+  num_gc: number;
+  last_gc_pause_ns: number;
+  gc_pause_total_ns: number;
+  /** The share of the process's CPU time the garbage collector used since the start (0 to 1). */
+  gc_cpu_fraction: number;
+  goroutines: number;
+  /** Resident memory as the operating system counts it; left out where the platform gives none. */
+  working_set_bytes?: number;
+}
+
 export interface Metrics {
   /** The zero time ("0001-01-01T00:00:00Z") until the first collection. */
   at: string;
@@ -142,6 +156,7 @@ export interface Metrics {
   wake_lag_us: Histogram;
   /** The minutes in which a timed wakeup ran 1 s or more late, oldest first (at most 360). */
   wake_stalls: { minute: string; late: number; max_us: number }[];
+  runtime: Runtime;
   /** The walker's route plans by outcome (ok, budget, door, blocked, no_route, isolated, no_nav). */
   nav_plans_total: Record<string, number> | null;
   /** How long each route plan took, in microseconds. */

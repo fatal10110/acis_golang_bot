@@ -134,6 +134,9 @@ func TestServeMetrics(t *testing.T) {
 	if b := vars.Bots; b == nil || b.Bots != 2 || b.Reconnects != 1 || b.Aborts != 1 || !b.BreakerOpen || !b.At.Equal(at) {
 		t.Errorf("bots = %+v, want 2 bots, 1 reconnect, 1 abort, breaker open at %v", b, at)
 	}
+	if rt := vars.Bots.Runtime; rt.Goroutines == 0 || rt.HeapInuseBytes == 0 {
+		t.Errorf("runtime = %+v, want the process sampled by the collection", rt)
+	}
 	if len(vars.Memstats) == 0 {
 		t.Error("no memstats")
 	}

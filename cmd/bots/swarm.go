@@ -416,7 +416,9 @@ func runSwarm(ctx context.Context, args []string, stderr io.Writer) int {
 // serveMetrics serves reg on ln, unless ln is nil, and collects it on every
 // tick, on goroutines that outlive ctx's cancellation (the endpoint keeps
 // serving while the bots log out). The returned stop ends them and joins
-// them; it closes ln.
+// them; it closes ln. Each collection samples the Go runtime for the
+// dashboard's runtime block, and a wake more than botmetrics.WakeWarnThreshold
+// late logs a WARN to log, both once per tick (metricsPeriod), never per wake.
 func serveMetrics(ctx context.Context, ln net.Listener, reg *botmetrics.Registry, tick <-chan time.Time, log *slog.Logger) (stop func()) {
 	ctx, cancel := context.WithCancel(context.WithoutCancel(ctx))
 	var wg sync.WaitGroup
@@ -427,7 +429,8 @@ func serveMetrics(ctx context.Context, ln net.Listener, reg *botmetrics.Registry
 			}
 		})
 	}
-	wg.Go(func() { reg.Run(ctx, tick) })
+	reg.SetRuntime(func() botmetrics.Runtime { return botmetrics.ReadRuntime(workingSet) })
+	wg.Go(func() { reg.Run(ctx, tick, log) })
 	return func() {
 		cancel()
 		wg.Wait()
