@@ -34,6 +34,14 @@ included. It is not a count of actions, nor of time: a rule that waits counts ag
 bot decides. A bot in store mode runs a shorter rule table with the same names, so its counts are
 in these rows too (`handover` takes in the handovers of a store session).
 
+Every decision of rule `rest` also has one cause (#1068), counted in `metrics.rest_causes` (by
+cause) and `metrics.rest_causes_by_preset` (keyed `preset/cause`, only those seen), so the causes
+of a preset add up to its `preset/rest`: `hp` and `mp` (a resource under its sit level, a rest
+started for it included), `hp_band` and `mp_band` (held between the sit level and the stand
+level, nothing low any more), `kept` (a rest another rule set, the crafter's), `leader` (a member
+of a bot party holding a rest above its sit levels until its leader engages or stands) and `stand`
+(the decision that stands the bot up).
+
 The rows stand under the features of FM4a (`composition.md` section 5, "The rule rows by
 feature").
 

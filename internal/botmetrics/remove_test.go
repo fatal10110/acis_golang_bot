@@ -50,6 +50,7 @@ func record(b *Bot, n int) {
 		b.MarketStoreSell()
 		b.MarketPeek()
 		b.ExchangeBlocked("resting")
+		b.RestCause("", "hp")
 	}
 	b.ValuablesHeld(int64(10 * n))
 }

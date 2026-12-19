@@ -31,11 +31,33 @@ func toggleCovered(class, skill, level int32) bool {
 // level (waiting for its transfer) does not turn it on either.
 const toggleNever int32 = 127
 
+// toggleNeverCovered reports whether no level of a class's row covers the
+// combat toggle skill (#1325): its entry, found as toggleCovered finds it, is
+// toggleNever. Such a toggle is never turned on, so the trainer does not teach
+// it; one covered from a later level (Accuracy of a first profession, from
+// 31) is learned from the start, and so is one with no entry at all.
+func toggleNeverCovered(class, skill int32) bool {
+	return neverIn(toggleCoverFrom, class, skill)
+}
+
 // coveredIn is toggleCovered by table.
 func coveredIn(table map[toggleKey]int32, class, skill, level int32) bool {
+	from, ok := entryIn(table, class, skill)
+	return !ok || level >= from
+}
+
+// neverIn is toggleNeverCovered by table.
+func neverIn(table map[toggleKey]int32, class, skill int32) bool {
+	from, ok := entryIn(table, class, skill)
+	return ok && from == toggleNever
+}
+
+// entryIn is the table's entry for the toggle at the first class, climbing
+// from class to its parents, that has one.
+func entryIn(table map[toggleKey]int32, class, skill int32) (int32, bool) {
 	for c := class; c >= 0; {
 		if from, ok := table[toggleKey{c, skill}]; ok {
-			return level >= from
+			return from, true
 		}
 		parent, ok := datapack.ParentClass(c)
 		if !ok {
@@ -43,5 +65,5 @@ func coveredIn(table map[toggleKey]int32, class, skill, level int32) bool {
 		}
 		c = parent
 	}
-	return true
+	return 0, false
 }

@@ -1180,12 +1180,14 @@ func (b *Brain) ruleRest(now time.Time) (Action, bool) {
 			b.restFor, b.stoodWithLeader, stay = restLeft, now, false
 		}
 		if stay {
+			b.restWhy = b.restHeldWhy(c, lowHP, lowMP)
 			if !s.Sitting && !s.Moving(now) {
 				return b.sitDown(now), true
 			}
 			return Action{}, true
 		}
 		if s.Sitting {
+			b.restWhy = whyStand
 			return b.toggle(now), true
 		}
 		b.resting, b.restFor, b.restStand = false, 0, 0
@@ -1202,6 +1204,10 @@ func (b *Brain) ruleRest(now time.Time) (Action, bool) {
 	}
 	if lowMP {
 		b.restFor |= restMP
+	}
+	b.restWhy = whyMP
+	if lowHP {
+		b.restWhy = whyHP
 	}
 	if s.Sitting || s.Moving(now) {
 		return Action{}, true

@@ -1061,7 +1061,9 @@ every 5 s, Vicious Stance by level, Relax 2 MP every 2 s (`skills/1000-1099.xml`
   row's bound, and off when MP falls under it, when the fight ends, and always before the bot sits.
   A draining one is turned on only where the class's regeneration covers its drain (#1240,
   `toggleCovered`; `docs/mp-budget.md` "How a row is priced"): where it does not, the toggle is not
-  turned on at engage, and one already on follows the rules above.
+  turned on at engage, and one already on follows the rules above. A toggle no level of the row
+  covers is not learned at the trainer either (#1325, `toggleNeverCovered`); one covered from a later
+  level (Accuracy from 31) is.
 - **Relax** replaces the plain sit for the rows that have it (human and orc fighter trees): out of
   combat, standing, below `SitHP` and with MP for it, the bot casts Relax, which sits it. It stands
   as today at `StandHP`, or the server ends Relax at full HP. A bot without the MP sits plainly.

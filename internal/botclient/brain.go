@@ -290,6 +290,9 @@ type Brain struct {
 	resting   bool
 	restFor   restCause
 	restStand int
+	// restWhy is the cause of the last decision of rule rest, which the
+	// brain counts beside the rule (restCause).
+	restWhy restWhy
 	// stoodWithLeader is when the bot last left a rest to stand with its
 	// leader (leaderStands): no MP rest for restGap from then.
 	stoodWithLeader time.Time
@@ -1202,6 +1205,9 @@ func (b *Brain) wake(now time.Time) error {
 		b.trail.ruled(name, now)
 		b.standDieCheck(name, a, now)
 		b.metrics.Rule(b.cfg.preset, name)
+		if name == "rest" {
+			b.metrics.RestCause(b.cfg.preset, b.restWhy.String())
+		}
 		b.publishStatus(now, false)
 		if a.kind != ActHold {
 			b.deciding = true
