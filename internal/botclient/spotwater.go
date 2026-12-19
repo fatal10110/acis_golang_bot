@@ -73,8 +73,9 @@ type shoreMeasure struct {
 	// grid, whose ground on the spawn band is dry walkable or in water.
 	dry, wet int
 	// dryLow and dryHigh bound the height of the territory's dry ground at
-	// any height, both zero when it has none.
+	// any height, valid when hasDry.
 	dryLow, dryHigh int
+	hasDry          bool
 }
 
 // share is the dry part of the territory's ground on the spawn band.
@@ -121,7 +122,7 @@ func measureShore(p *nav.Planner, sp *datapack.Spot) (m shoreMeasure) {
 		x0, y0, x1, y1 = min(x0, nd.X), min(y0, nd.Y), max(x1, nd.X), max(y1, nd.Y)
 	}
 	m.dry, m.wet = p.GroundShare(int(x0), int(y0), int(x1), int(y1), int(t.MinZ), int(t.MaxZ), spotShareStep, inside)
-	m.dryLow, m.dryHigh = p.DryRange(int(x0), int(y0), int(x1), int(y1), int(sp.Z), spotShareStep, inside)
+	m.dryLow, m.dryHigh, m.hasDry = p.DryRange(int(x0), int(y0), int(x1), int(y1), int(sp.Z), spotShareStep, inside)
 	return m
 }
 
@@ -138,6 +139,9 @@ type ShoreVerdict struct {
 	// DryLow and DryHigh bound the height of its dry ground at any height,
 	// MinZ and MaxZ are its spawn band.
 	DryLow, DryHigh, MinZ, MaxZ int
+	// HasDry is whether it has dry ground at all: DryLow and DryHigh of 0
+	// are a height only then.
+	HasDry bool
 	// Reason is why it is dropped, empty when kept.
 	Reason string
 }
@@ -163,7 +167,7 @@ func (n *Nav) ShoreVerdicts(spots []datapack.Spot, dryShare float64) []ShoreVerd
 		if !m.nearAny {
 			continue
 		}
-		v := ShoreVerdict{Maker: sp.Maker, Kept: m.kept(dryShare), Share: m.share(), Dry: m.dry, Wet: m.wet, DryLow: m.dryLow, DryHigh: m.dryHigh, MinZ: int(sp.Territory.MinZ), MaxZ: int(sp.Territory.MaxZ)}
+		v := ShoreVerdict{Maker: sp.Maker, Kept: m.kept(dryShare), Share: m.share(), Dry: m.dry, Wet: m.wet, DryLow: m.dryLow, DryHigh: m.dryHigh, HasDry: m.hasDry, MinZ: int(sp.Territory.MinZ), MaxZ: int(sp.Territory.MaxZ)}
 		switch {
 		case v.Kept:
 		case !m.near:

@@ -55,9 +55,9 @@ func TestDrySpotsShoreBand(t *testing.T) {
 				t.Fatalf("ShoreVerdicts = %+v, want one verdict", vs)
 			}
 			v := vs[0]
-			if v.Maker != tc.spot.Maker || v.Kept != tc.kept || v.Reason != tc.reason || v.DryLow != tc.dryLow || v.DryHigh != tc.high ||
+			if v.Maker != tc.spot.Maker || v.Kept != tc.kept || v.Reason != tc.reason || !v.HasDry || v.DryLow != tc.dryLow || v.DryHigh != tc.high ||
 				v.MinZ != int(tc.spot.Territory.MinZ) || v.MaxZ != int(tc.spot.Territory.MaxZ) {
-				t.Errorf("ShoreVerdicts = %+v; want kept %v, reason %q, dry ground %d..%d", v, tc.kept, tc.reason, tc.dryLow, tc.high)
+				t.Errorf("ShoreVerdicts = %+v; want kept %v, reason %q, dry ground %d..%d (HasDry true)", v, tc.kept, tc.reason, tc.dryLow, tc.high)
 			}
 			if tc.kept && v.Share < tc.share {
 				t.Errorf("verdict share %.3f under the share %.2f it was kept at", v.Share, tc.share)

@@ -474,8 +474,12 @@ func loadSpots(dir string, multiplier float64, supply botclient.SupplyConfig, dr
 // no SCC a bot walks to from the isle's landing, and no bot ever chose them).
 func logShoreVerdicts(log *slog.Logger, vs []botclient.ShoreVerdict) {
 	for _, v := range vs {
-		log.Info("shore spot", "spot", v.Maker, "kept", v.Kept, "dry_share", fmt.Sprintf("%.3f", v.Share), "dry", v.Dry, "wet", v.Wet,
-			"dry_z_low", v.DryLow, "dry_z_high", v.DryHigh, "band_min_z", v.MinZ, "band_max_z", v.MaxZ, "reason", v.Reason)
+		attrs := []any{"spot", v.Maker, "kept", v.Kept, "dry_share", fmt.Sprintf("%.3f", v.Share), "dry", v.Dry, "wet", v.Wet}
+		if v.HasDry {
+			attrs = append(attrs, "dry_z_low", v.DryLow, "dry_z_high", v.DryHigh)
+		}
+		attrs = append(attrs, "band_min_z", v.MinZ, "band_max_z", v.MaxZ, "reason", v.Reason)
+		log.Info("shore spot", attrs...)
 	}
 }
 

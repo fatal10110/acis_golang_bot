@@ -40,16 +40,15 @@ func (p *Planner) GroundShare(x0, y0, x1, y1, zlo, zhi, step int, inside func(x,
 
 // DryRange is the lowest and highest floor, over the points of the box
 // GroundShare samples, that Locate snaps at height z to a walkable cell out
-// of water, at any height; both zero when none is. The spot registry's
-// start line shows by it where a territory's dry ground lies against its
-// spawn band.
-func (p *Planner) DryRange(x0, y0, x1, y1, z, step int, inside func(x, y int) bool) (low, high int) {
+// of water, at any height, and whether there is any (a range of 0..0 is dry
+// ground at height 0 when it is). The spot registry's start line shows by it
+// where a territory's dry ground lies against its spawn band.
+func (p *Planner) DryRange(x0, y0, x1, y1, z, step int, inside func(x, y int) bool) (low, high int, found bool) {
 	if step <= 0 {
-		return 0, 0
+		return 0, 0, false
 	}
 	s := getScratch()
 	defer putScratch(s)
-	found := false
 	for x := x0; x <= x1; x += step {
 		for y := y0; y <= y1; y += step {
 			if inside != nil && !inside(x, y) {
@@ -65,5 +64,5 @@ func (p *Planner) DryRange(x0, y0, x1, y1, z, step int, inside func(x, y int) bo
 			low, high = min(low, int(c.Z)), max(high, int(c.Z))
 		}
 	}
-	return low, high
+	return low, high, found
 }

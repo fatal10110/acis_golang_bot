@@ -20,11 +20,13 @@ func TestLogShoreVerdicts(t *testing.T) {
 	}{
 		{"none", nil, nil},
 		{"kept and dropped", []botclient.ShoreVerdict{
-			{Maker: "kept01", Kept: true, Share: 1, Dry: 181, DryLow: -9336, DryHigh: -8816, MinZ: -9378, MaxZ: -9128},
-			{Maker: "high01", Share: 0, Wet: 204, DryLow: 232, DryHigh: 480, MinZ: -4300, MaxZ: -3700, Reason: "no dry ground on its height band within reach of its centre"},
+			{Maker: "kept01", Kept: true, Share: 1, Dry: 181, DryLow: -9336, DryHigh: -8816, HasDry: true, MinZ: -9378, MaxZ: -9128},
+			{Maker: "high01", Share: 0, Wet: 204, DryLow: 232, DryHigh: 480, HasDry: true, MinZ: -4300, MaxZ: -3700, Reason: "no dry ground on its height band within reach of its centre"},
+			{Maker: "nodry01", Share: 0, Wet: 90, MinZ: -50, MaxZ: 50, Reason: "no dry ground on its height band within reach of its centre"},
 		}, []string{
 			`spot=kept01 kept=true dry_share=1.000 dry=181 wet=0 dry_z_low=-9336 dry_z_high=-8816 band_min_z=-9378 band_max_z=-9128 reason=""`,
 			`spot=high01 kept=false dry_share=0.000 dry=0 wet=204 dry_z_low=232 dry_z_high=480 band_min_z=-4300 band_max_z=-3700 reason="no dry ground on its height band within reach of its centre"`,
+			`spot=nodry01 kept=false dry_share=0.000 dry=0 wet=90 band_min_z=-50 band_max_z=50 reason="no dry ground on its height band within reach of its centre"`,
 		}},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
