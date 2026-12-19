@@ -245,6 +245,27 @@ The C-grade scrolls drop from monsters of level 40-45 and the Silver Axe's is sp
 moves the choice whenever no spot in reach is worth more an hour. No level gate is added: below 40
 a D target's scroll that drops in the band keeps its weight (#788).
 
+<a id="c-grade-scrolls-901"></a>**Kills a C scroll takes (#901).** One over the chance a kill drops it
+(`TravelMap.scrollSources`, `RateDropItems` 1), before the level penalty (`dropShare`) and the
+source's share of its spot's spawns; a spoil source counts only for a bot that spoils, by the chance
+`spoilKill` says its Spoil lands. Sources with no spot in the registry are left out.
+
+| Scroll | Drop sources (kills a scroll) | Spoil sources |
+| --- | --- | --- |
+| Flamberge 2297 | Dire Wyrm L42 3,780 | Ricenseo L43 170 |
+| Stormbringer 2298 | Crokian Lad L41 2,170 | none |
+| Big Hammer 2299 | Mordeo L42 2,270, Zaken's Archer L44 3,440, Great White Shark L42 4,490 | none |
+| Scythe 2300 | Crokian Lad Warrior L43 1,830, Tamlin Orc Archer L42 3,380 | none |
+| Battle Axe 2301 | Catacomb Gargoyle L43 990 (Seven Signs catacomb spots only), Taik Orc Warrior L42 3,560 | none |
+| Silver Axe 2302 | none | Ogre L38 390 |
+| Skull Graver 2303 | Blade Stakato Worker L42 2,470, Rotting tree L43 4,200, Zaken's Seer L45 5,990 | none |
+| Heavy Doom Hammer 2304 | Blade Stakato Worker L42 2,460 | Tamlin Orc L41 290 |
+
+A want of 200,000 at these chances is 35 to 200 adena a kill, which the spot value
+(`huntValueBy`) adds to a spot's adena: it moves the choice where no spot in reach pays more.
+`RecipeValueMax` (a persona default) is the lever that moves it, and a Flamberge is worth 2.29
+million; the hunt's tally says what it yields ([demand hunts](demand-hunts.md#the-c-grade-recipe-scrolls-901)).
+
 **In a bot party (#1008).** A workshop takes part in bot parties by its weight during its hunt
 spell, only in a party formed finders keepers (D27). As the leader it values the spots that fit the
 party's band by the same hunt targets at the party's kill rate: the model's kill time with its bot

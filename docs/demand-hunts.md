@@ -159,8 +159,43 @@ bots that can sell them, and those bots hunt them where the scrolls drop, below 
 durations in whole minutes ([panel](parties/panel.md)). The bots read them at their next spot
 pick and demand check.
 
+### The C-grade recipe scrolls (#901)
+
+The owner decided on 2026-12-17 to run this hunt on the C-grade recipe scrolls the workshops target
+(Flamberge 2297 to Heavy Doom Hammer 2304, the Create Item 4 recipes) and to measure it in the next
+home run, with no new source. Nothing in the chain stops them: in run 091417a every one of the
+eight stood on the board as 30 workshops' want at 200,000 (`RecipeValueMax`, a Flamberge is worth
+2.29 million), and the log held 1,659 `hunt: demand spot` claims for them by hundreds of accounts. The
+stop is the drop: a C scroll takes 1,000 to 5,000 kills ([the table](crafter-market.md#c-grade-scrolls-901)),
+a kill of it is worth about 60 adena (0.03 % of 200,000, so it moves a spot choice only where no spot
+in reach pays more an hour), and a claim lasts about 7 minutes of kills (244,000 claims by 956 accounts in 29 hours). 0 finds of the eight, against about 65 finds of other recipe scrolls from 175,000
+claims (their D-grade sources drop 10 to 100 times as often), is what that predicts: about one find
+of a C scroll a day swarm-wide. No demand party ever formed for one: a
+bot reported its kill time only against its top `orderKillsTop` orders, and a C scroll's order
+is worth tens of adena a kill beside the thousands of a D scroll's or a material's, so the
+organizer never saw one. A bot now also reports the best `orderKillsScrolls` orders past the top
+that drop a tracked scroll. The organizer's margin is unchanged: such a party forms only from members
+whose farming earns less than the order's hunters kill, as for any order.
+
+The tally: the registry keeps, for each recipe scroll of a product graded C or better
+(`newScrollTally`), the hunts started (a spot claim for it, `claimWantsAt`), the demand parties
+formed for it (the leader's claim for the receiver, `partyClaims`) and the copies found (a hunter's
+found claim, `wantChecks`; a workshop's own scroll looted, `workshopFinds`). The tally is served
+as `scroll_hunts` of `GET /api/market` and of the `market` metrics. Each hunt or find logs `hunt: scroll`
+(`item`, `name`, `worth`, `party`, `found`, and the tally); a started hunt at most once in
+`scrollLogGap` (10 minutes) for the whole swarm and a party formed or a find every time. A
+home run reads the finds as the sum of `found` over `scroll_hunts`.
+
 ### Tests
 
+- `TestScrollHuntClaim`, `TestScrollHuntFind`, `TestScrollHuntLogPaced`, `TestScrollPartyHunt`,
+  `TestWorkshopScrollFind`: the tally and the `hunt: scroll` line of the C scroll's claim, find,
+  party and a workshop's own find; a D scroll is not tallied.
+- `TestWorkshopBoardWantsC`: a level 40 workshop with a C target and no scroll posts the want at
+  200,000, or at the adena past its floor.
+- `TestOrderKillsScrolls`: a bot reports kill times against the top five orders and the axe
+  scroll's order past them. `TestPlanDemandScroll` (`botparty`): the party for the axe scroll's order
+  forms for members earning little and not for members earning more.
 - `TestDemandHuntRanks`: a level 27 Scavenger ranks the Turek War Hound spot over its adena-best
   spot for a want of 1804. Weight 0, full claims, another bot's find, the scroll carried, a clan
   member or no sale route rank it by adena alone.

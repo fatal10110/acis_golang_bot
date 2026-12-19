@@ -28,6 +28,9 @@ type MarketReport struct {
 	Stores   int
 	// Handovers are the hand-overs not done yet, by post order (id).
 	Handovers []HandoverReport
+	// ScrollHunts are the hunt tallies of the C-grade recipe scrolls,
+	// since the registry was built, by scroll (ScrollHuntCount).
+	ScrollHunts []ScrollHuntCount
 }
 
 // DemandReport is the demand of an item: the customers whose gear goal
@@ -85,7 +88,7 @@ var handoverStates = [...]string{HandoverPosted: "posted", HandoverClaimed: "cla
 // of the board it drops the hand-overs and claims expired by now.
 func (r *StoreRegistry) MarketReport(now time.Time) MarketReport {
 	v, _ := r.Snapshot(0, now)
-	rep := MarketReport{Version: v.version, Stores: len(v.listings), WantPieces: len(v.wants), Claims: len(v.claims)}
+	rep := MarketReport{Version: v.version, Stores: len(v.listings), WantPieces: len(v.wants), Claims: len(v.claims), ScrollHunts: r.ScrollHunts()}
 
 	demand, customers := make(map[int32]*DemandReport), make(map[int32]bool)
 	for _, d := range v.demand {
