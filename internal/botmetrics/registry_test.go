@@ -67,7 +67,7 @@ func TestMetricsRun(t *testing.T) {
 	tick := make(chan time.Time)
 	done := make(chan struct{})
 	go func() {
-		r.Run(ctx, tick)
+		r.Run(ctx, tick, nil)
 		close(done)
 	}()
 	tick <- t0

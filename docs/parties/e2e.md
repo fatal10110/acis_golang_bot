@@ -14,7 +14,10 @@ a player invites a bot expecting 1 (`party_live_test.go:56`, `support_live_test.
 - `TestLiveBotPartyForms` (3 bots): a farmer and two supports of one town form a party; the members
   follow; after the leader's kills every member within party range gains exp (its `characters` exp
   row grows). Whether a member hit the monster is not asserted: the server pays exp in range,
-  attacker or not.
+  attacker or not. The leader runs with the travel map the home bots have (`bpTrio`): without it
+  the spot fit counts no healer of the crew (`partyCrew`) and takes no gatekeeper trip, and a
+  leader whose level has outgrown its members' (the characters keep their levels from run to run)
+  fits no spot of its band or its own level (#1313).
 - `TestLiveBotPartyLeaderDeath` (3 bots): after the GM's `//kill` of the leader the same party farms
   together again within a timeout.
 - `TestLiveBotPartyRaise` (3 bots; needs P2b and S8, #328): a human mystic support set to 20 by

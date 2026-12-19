@@ -16,6 +16,7 @@ package botmetrics
 
 import (
 	"context"
+	"log/slog"
 	"slices"
 	"sync"
 	"sync/atomic"
@@ -57,6 +58,9 @@ type Registry struct {
 	// marketBoard reads the market board's gauges (SetMarketBoard); nil:
 	// none.
 	marketBoard atomic.Pointer[func() MarketBoard]
+	// runtime samples the Go runtime for each collection (SetRuntime); nil:
+	// the zero Runtime.
+	runtime atomic.Pointer[func() Runtime]
 }
 
 // Names are the fixed labels a registry counts by; a name it was not given
@@ -241,6 +245,9 @@ type Snapshot struct {
 	// wakeups in one minute across the swarm is the process not running; a
 	// few is the brains' own busy time. No entry for a quiet minute.
 	WakeStalls []WakeStall `json:"wake_stalls"`
+	// Runtime is the Go process's memory, garbage collector and goroutines at
+	// the collection (SetRuntime), the zero Runtime without a sampler.
+	Runtime Runtime `json:"runtime"`
 	// NavWalkIdleMillis is how long each walker segment went out after the
 	// previous segment's modeled arrival, in milliseconds; NavWalkEfficiency
 	// is each arrived walk's route length over its elapsed time times the
@@ -338,7 +345,15 @@ func (o PlanOutcome) String() string {
 // Collect sums every Bot and the removed Bots' retained total as of at,
 // stores the sum as the latest and returns it.
 func (r *Registry) Collect(at time.Time) *Snapshot {
-	s := &Snapshot{At: at, BreakerOpen: r.breakerOpen.Load(), AcceptClosed: r.acceptClosed.Load()}
+	s, _ := r.collect(at)
+	return s
+}
+
+// collect is Collect, and returns the latest of the late wakeups it took, in
+// microseconds. It samples the runtime once, outside r.mu: the sample stops
+// the world, which a bot joining must not wait behind.
+func (r *Registry) collect(at time.Time) (*Snapshot, int64) {
+	s := &Snapshot{At: at, Runtime: r.sampleRuntime(), BreakerOpen: r.breakerOpen.Load(), AcceptClosed: r.acceptClosed.Load()}
 	// sum adds up the Bots through the fold Remove uses, so a counter is
 	// summed and retained alike.
 	sum := Bot{rules: r.rules.counters(), giveUps: r.giveUps.counters(), blocked: r.blockers.counters(), restCauses: r.restCauses.counters()}
@@ -408,7 +423,7 @@ func (r *Registry) Collect(at time.Time) *Snapshot {
 	s.Rules, s.RulesByPreset = r.rules.sums(sum.rules)
 	s.RestCauses, s.RestCausesByPreset = r.restCauses.sums(sum.restCauses)
 	r.last.Store(s)
-	return s
+	return s, lateMax
 }
 
 // noteStalls records the late wakeups a collection at at read: late of them,
@@ -448,18 +463,33 @@ func (r *Registry) Last() *Snapshot {
 	return s
 }
 
-// Run collects on every tick until ctx ends. The caller owns the ticker
-// (time.NewTicker in the swarm, a channel in tests) and runs Run on a
-// goroutine it joins.
-func (r *Registry) Run(ctx context.Context, tick <-chan time.Time) {
+// Run collects on every tick until ctx ends, and logs the WARN of a wake
+// WakeWarnThreshold late to log (tick), none when log is nil. The caller
+// owns the ticker (time.NewTicker in the swarm, a channel in tests) and runs
+// Run on a goroutine it joins. The ticker's period is what bounds the runtime
+// sampling: nothing else collects.
+func (r *Registry) Run(ctx context.Context, tick <-chan time.Time, log *slog.Logger) {
+	var warned time.Time
 	for {
 		select {
 		case <-ctx.Done():
 			return
 		case t := <-tick:
-			r.Collect(t)
+			warned = r.tick(t, warned, log)
 		}
 	}
+}
+
+// tick collects at at and logs the WARN of a wake WakeWarnThreshold late,
+// unless one was logged WakeWarnEvery before: warned is when the last WARN
+// was logged (the zero time for none), and tick returns when the latest was.
+func (r *Registry) tick(at, warned time.Time, log *slog.Logger) time.Time {
+	s, lateMax := r.collect(at)
+	if log != nil && wakeWarn(at, warned, lateMax) {
+		log.Warn("late wakeup", wakeWarnAttrs(s, lateMax)...)
+		return at
+	}
+	return warned
 }
 
 // Bot is one bot's counters. Its methods are safe on a nil *Bot, which

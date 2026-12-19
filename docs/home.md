@@ -217,13 +217,26 @@ GOMEMLIMIT=1GiB bots swarm \
     1,000 bots), none growing with the run; every timer is reset once per pass; the pacer's
     bucket caps at one burst after a stall, so a stall never makes a flood. A route plan
     averages 24 to 49 ms and a big drain batch takes longer, which makes one brain late for a
-    moment, not every brain for minutes. GC could not be judged: no saved dashboard has the
-    runtime's `memstats`.
-  - *Next run.* `wake_stalls` has one entry per late minute: an entry whose `late` is near the
-    bot count is the process not running, one with a handful is a brain's own time. Sample
-    `/debug/vars` once a minute: `memstats` (`NumGC`, `PauseTotalNs`, `GCCPUFraction`) next to
-    `wake_stalls` rules the garbage collector in or out, and the PC's own CPU and memory counters
-    for the same minutes (outside this repository) say what held the process.
+    moment, not every brain for minutes. GC could not be judged for those runs: no saved
+    dashboard had the runtime's numbers. The panel keeps them now (*Next run*).
+  - *Next run.* The dashboard's Runtime card and `runtime` in `/debug/vars` `bots` carry, every
+    10 s (the collection period; `ReadMemStats` stops the world, so a wake never samples): heap in
+    use, heap objects, GC count, last and total GC pause, the collector's CPU share
+    (`gc_cpu_fraction`), goroutines and the process's working set (Linux and Windows; absent
+    elsewhere). A wake more than 5 s late also logs one WARN `late wakeup` (at most one a minute,
+    up to 10 s after the wake) with `late` and those numbers; the panel's Logs page shows it.
+    How to read it, next to `wake_stalls`:
+    - an entry whose `late` is near the bot count is the process not running; if `gc_pause_total`
+      and `num_gc` did not move in that minute and `gc_cpu_fraction` is small, it was not the
+      collector, and the PC's own CPU and memory counters for the same minutes (outside this
+      repository) say what held the process;
+    - a `last_gc_pause` of seconds, or `num_gc` rising fast with `heap_inuse_bytes` near the
+      `GOMEMLIMIT` cap, is memory pressure: the cap (`-bots`, `GOMEMLIMIT`) is too tight for the
+      load;
+    - `working_set_bytes` far above `heap_inuse_bytes` plus the stacks (about 8 KiB per goroutine
+      at least) is memory the runtime holds but the heap does not use; a working set that keeps
+      growing across the run while the heap does not is the thing to profile (`-pprof`);
+    - the WARN lines with `goroutines` or `heap_objects` growing from one to the next are a leak.
 - Farmer and support bots form bot parties (`docs/parties/`): `-support N` makes the last N bots
   play `support`, the healers the farmers lead; `-no-parties` keeps the bots in player parties
   only.
@@ -339,7 +352,8 @@ bots ui -secret-file ~/.config/acis-bots/secret -prefix home -login <server>:210
   snapshot with HP, MP and CP, persona change, spawn, despawn, delete, commands `stay`,
   `go <spot>` from a spot picker, `follow <player>`, `assist <player>`, `leave`, `logout`, each
   answered in a toast, and its log), Dashboard (login gate and breaker with "resume logins",
-  login spacing, online count against `-max-online`, the metrics and their charts), Settings, Logs (filter, search,
+  login spacing, online count against `-max-online`, the metrics and their charts, the Go
+  runtime's heap, GC, goroutines and working set), Settings, Logs (filter, search,
   pause). Live state comes over server-sent events; the header shows when the stream reconnects.
   Light and dark themes follow the system until toggled.
 - Login spacing (Dashboard) is the least time between two login dials of the panel, and between two
