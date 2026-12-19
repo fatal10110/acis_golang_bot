@@ -1570,11 +1570,11 @@ unreachable (with a reason).
       nothing. The segment keeps waiting for its own answer either way.
     - A move toward elsewhere than the segment's end, after a click of another rule sent before
       it, is a leg of that click's route: no desync, no latency sample, `nav foreign answer` logs
-      it at info level. The server sends every leg of a routed walk as a `MoveToLocation`, the
-      first included, an attack or talk approach's too (`move/controller.go` `segmentAdvanced`
-      clears the follow target, `move/creature.go` `startNextWaypointLocked` starts the next
-      leg); only a straight approach's start frame is a `MoveToPawn`, which the walker never
-      reads. After a move click (`walker.foreignMove`; the server always answers it with a start
+      it at info level. A move click's legs are all `MoveToLocation`s. An attack or talk
+      approach's start frame is a `MoveToPawn` (`controller.go` `MoveToPawn` sets the follow
+      target on the start event, routed or not), which the walker never reads; the legs after it
+      of a routed approach are `MoveToLocation`s (`segmentAdvanced` clears the follow target,
+      `move/creature.go` `startNextWaypointLocked` starts the next leg). After a move click (`walker.foreignMove`; the server always answers it with a start
       frame) the segment keeps waiting, and the click keeps its place, so that every later leg of
       its route is read the same way until the segment's own answer. After an attack or talk
       click such a move cannot be told from the segment's own desync, so the harmless reading is
