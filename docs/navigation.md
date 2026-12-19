@@ -1278,7 +1278,7 @@ HP, against the 1,200 of one breath):
   floor, to the tunnel's middle, to the gatekeeper, each from where the one before ended and each
   within the walker's 400,000 cells), **all 14 gatekeepers route** on the owner's caches
   (`TestOwnerSignsGateRoutes`): longest swims 2,200 to 2,400 for the shaft, about 1,100 along the
-  tunnel and 500 to 570 more to the dry end, 3,840 to 4,020 units for the whole way (80 s at
+  tunnel and 500 to 570 more to the dry end, 2,840 to 4,020 units for the whole way (80 s at
   swim speed 50), under the elf mage's budget of 8,427. Each leg takes at most 0.2 s after the caches load. A
   single search from the destination is not what the test asserts: the issue's scratch run ended
   `ErrBudget` for 13 of the 14, so the way needs the waypoints.
