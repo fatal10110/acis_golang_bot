@@ -138,15 +138,16 @@ func bpExpAll(fs ...*farmer) map[*farmer]int64 {
 	return m
 }
 
-// bpTrio runs a farming leader (a human fighter on the datapack's spots)
+// bpTrio runs a farming leader (a human fighter on the datapack's spots and
+// travel map, as the home bots have them: the fit counts the crew's healers)
 // and two human mystic Supports of accounts group 1-3, all of Talking
 // Island, recalls them to the GM at recoverGround (open ground about 4000
 // out of the village, where the dead restart) and forms the party.
 func bpTrio(t *testing.T, ctx context.Context, tg *Target, gm *GMClient, group string, leaderPersona func() botclient.Persona) (leader, m1, m2 *farmer) {
 	t.Helper()
-	spots := spotRegistry(t, tg)
+	spots, travel := spotRegistry(t, tg), travelMap(t, tg)
 	acc := func(n int) string { a, _ := tg.Account(group, n); return a }
-	leader = bpRun(t, ctx, tg, acc(1), &botclient.HumanFighter, leaderPersona, func(cfg *botclient.BrainConfig) { cfg.Spots = spots })
+	leader = bpRun(t, ctx, tg, acc(1), &botclient.HumanFighter, leaderPersona, func(cfg *botclient.BrainConfig) { cfg.Spots, cfg.Travel = spots, travel })
 	m1 = bpRun(t, ctx, tg, acc(2), &botclient.HumanMystic, partyPersona, nil)
 	m2 = bpRun(t, ctx, tg, acc(3), &botclient.HumanMystic, partyPersona, nil)
 	bpGather(t, ctx, tg, gm, leader, m1, m2)
