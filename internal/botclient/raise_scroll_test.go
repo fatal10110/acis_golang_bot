@@ -20,7 +20,8 @@ const (
 // raise skill reads a Scroll of Resurrection it carries on a dead member
 // in sight, out of combat, the corpse selected first, in any party; the
 // Blessed one only without the plain one; a corpse out of cast range the
-// same (the server walks the reader in); not in combat, not with a read in
+// same (the server walks the reader in); in combat only with nothing hitting
+// the reader (#1277); not with a read in
 // flight, not a corpse the server answered as already offered, never
 // while it knows a raise skill.
 func TestRaiseScroll(t *testing.T) {
@@ -50,7 +51,11 @@ func TestRaiseScroll(t *testing.T) {
 		{name: "a player's party without a slot", items: []Item{raiseStack(1)}, setup: func(b *Brain) { b.cfg.link = nil; b.world.Target = pcID }, want: ActUseItem, item: scrollResurrection, object: pcID},
 		{name: "sitting: stands first", items: []Item{raiseStack(1)}, setup: func(b *Brain) { b.world.Self.Sitting = true }, want: ActSitStand},
 		{name: "no scroll", items: nil},
-		{name: "in combat", items: []Item{raiseStack(1)}, setup: func(b *Brain) { b.world.Self.InCombat = true }},
+		{name: "in combat, nothing hitting: breaks off", items: []Item{raiseStack(1)}, setup: func(b *Brain) { b.world.Self.InCombat = true }, want: ActSelect, object: pcID},
+		{
+			name: "in combat, hit now", items: []Item{raiseStack(1)},
+			setup: func(b *Brain) { b.world.Self.InCombat = true; b.world.HitBy(npcID, 10, now) },
+		},
 		{
 			name: "a read in flight", items: []Item{raiseStack(1)},
 			setup: func(b *Brain) { b.castAt, b.castSkill, b.castObject = now, skillScrollResurrection, pcID }, hold: true,

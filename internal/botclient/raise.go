@@ -64,8 +64,12 @@ const raiseProposedHold = time.Minute
 // (raiseWalk).
 const (
 	// raiseWalkMax is the farthest a raiser walks back to a corpse: a run of
-	// about a minute at a bot's speed, well within the dead bot's wait.
-	raiseWalkMax = 6000
+	// about 2.5 minutes at a bot's speed (about 125 units a second), inside
+	// the dead bot's wait (ResurrectWait, 5 min) with the 12 s the position
+	// reports are apart to spare. Farther corpses lay in another region or
+	// town (a 24 h home run: nearly all of the corpses over 50000 away), where
+	// the walk is no plan: they stay "too_far" (#1277).
+	raiseWalkMax = 20000
 	// raiseWalkArrive is how near the reported position the walk ends; the
 	// corpse is in sight long before (the server shows every player within
 	// its known radius), after which the raise is the one in sight.
@@ -75,7 +79,8 @@ const (
 	// puts it elsewhere, or this long, whichever is first.
 	raiseWalkHold = time.Minute
 	// raiseWalkHP is the HP percent under which a raiser does not leave for
-	// a corpse out of sight: rule "heal" and the rest come first.
+	// a corpse out of sight, nor break off a fight for a corpse: rule "heal"
+	// and the rest come first.
 	raiseWalkHP = 50
 )
 
@@ -114,7 +119,10 @@ type raiseAnswer struct {
 }
 
 // ruleRaise is the raise of a party (docs/parties/members.md, "Events"):
-// a bot out of combat, in any party, selects a dead member in sight, the
+// a bot in any party, out of combat or in the combat stance with nothing
+// hitting it and its HP at or over raiseWalkHP (it breaks the fight off
+// for the raise, #1277; with an attacker or less HP it is held,
+// "in_combat", and its own life comes first), selects a dead member in sight, the
 // leader first, and raises it with a raise skill it knows (raiseSkills;
 // Resurrection: CORPSE_PLAYER, castRange 400, hitTime 6 s, reuse 120 s;
 // data/xml/skills/1000-1099.xml) or, knowing none, with a resurrection
@@ -137,7 +145,11 @@ func (b *Brain) ruleRaise(now time.Time) (Action, bool) {
 	}
 	fallen := b.fallen()
 	b.raiseForget(fallen)
-	if s.InCombat {
+	if s.InCombat && (below(s.HP, s.MaxHP, raiseWalkHP) || !b.safeToEscape(now)) {
+		// In danger: the fight rules and the heal come first. Only a quiet
+		// stance (the 15 s past the last blow, or a gap between pulls)
+		// breaks off: a hit would break the cast (cast/controller.go
+		// InterruptOnDamage), and none breaks the raiser's escape either.
 		b.raiseWhy(fallen, "in_combat", now)
 		return Action{}, false
 	}
@@ -242,7 +254,7 @@ func (b *Brain) raiseForget(fallen []int32) {
 // the server walks to castRange. It walks only where it is safe and the
 // raise can follow: the bot has a raise now (raiseMeans), HP at or over
 // raiseWalkHP, nothing hitting it, no gatekeeper trip or town errand, and
-// the corpse within raiseWalkMax, claimed (RaiseClaims) so one bot of the
+// the corpse within raiseWalkMax (the stance of a fight over, ruleRaise), claimed (RaiseClaims) so one bot of the
 // process walks to it. It ends where it arrives with no corpse in sight
 // (the next report corrects the position) or where no way leads on: the
 // corpse is then left alone until its report changes or raiseWalkHold
