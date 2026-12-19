@@ -182,6 +182,21 @@ changes them.
 - 6,267 of the 6,373 spots with aggressive monsters have an aggressive neighbor maker: size the
   weight before refusing spots, as #1110 already asks.
 
+### What shipped (#1315)
+
+Nothing in the code: the case #1234 left open does not occur in the shipped pack. Sized on the
+shipped datapack (`TestShippedMinionPassiveSizing`, `BOT_DATAPACK_XML` set; from the datapack, not
+from the death logs):
+
+- No passive monster master has a monster minion: of the 205 templates with privates, six are
+  passive, one Folk and five raid bosses. Over every maker, spot or not, 0 spawn rows of a passive
+  master carry an aggressive minion; the 3,140 aggressive minion rows are all of the 1,121 spawn
+  rows of aggressive masters. So 0 of the 6,380 spots change, and neighbor makers have no such
+  blind spot either.
+- So every minion a shipped spot spawns is already in `Spot.Minions` and in the pack size, and the
+  93 minion deaths of `2f59cfe` are of aggressive masters' minions.
+- The test fails when a datapack has one, as the cue to count such a minion as a threat of its own.
+
 ### What shipped (#1110)
 
 `Spot.Neighbors` and `charmodel.FightInput.Neighbors`, as `docs/composition.md` (FE3a) describes
