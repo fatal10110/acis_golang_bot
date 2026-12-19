@@ -147,7 +147,7 @@ func (b *Bot) logSession(f SessionFigures) {
 // restSwitchesOn lists, comma-separated, the names of the FE2 rest switches p
 // has on, empty with none. It is what the bot was given: whether a rule then
 // applies depends on its role, levels and party (restsByFight,
-// restsForRebuff).
+// restsByParty, restsForRebuff).
 func restSwitchesOn(p *Persona) string {
 	var on []string
 	for _, s := range []struct {

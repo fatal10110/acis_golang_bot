@@ -47,3 +47,34 @@ func TestRestLevelsCraftKeepsRow(t *testing.T) {
 		t.Fatal("no spot held in the craft's rest: the case proves nothing")
 	}
 }
+
+// TestRestLevelsCraftKeepsRowInTownSpell is the case of the town spell's
+// levels (sit at SitMP, stand restBand over it): a rest another rule set, the
+// crafter's, keeps the row's StandMP there too, where the recipe's MP is. A spec
+// cannot reach it: the rest is set by a craft step.
+func TestRestLevelsCraftKeepsRowInTownSpell(t *testing.T) {
+	p := DefaultPersona()
+	p.IdleChance = 0
+	p.Town = TownPolicy{HopMin: time.Hour, HopMax: 2 * time.Hour}
+	b, _ := newTestBrain(t, p)
+	if !b.townLife() {
+		t.Fatal("not in the town spell: the case proves nothing")
+	}
+	self := &b.world.Self
+	self.ClassID, self.Level = ClassRogue, 20
+	self.HP, self.MaxHP, self.MaxMP = 100, 100, 100
+	now := at(time.Second)
+	rest := func(mp int32, sitting, want bool) {
+		t.Helper()
+		now = now.Add(5 * time.Second)
+		self.MP, self.Sitting = mp, sitting
+		rule, a := b.decide(now)
+		if toggled := rule == "rest" && a.kind == ActSitStand; toggled != want {
+			t.Fatalf("MP %d sitting %v: rule %q action %d, want a toggle %v", mp, sitting, rule, a.kind, want)
+		}
+	}
+	b.resting = true
+	rest(35, false, true)
+	rest(79, true, false)
+	rest(80, true, true)
+}
