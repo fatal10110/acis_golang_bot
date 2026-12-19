@@ -78,3 +78,44 @@ func TestRestLevelsCraftKeepsRowInTownSpell(t *testing.T) {
 	rest(79, true, false)
 	rest(80, true, true)
 }
+
+// TestRestLevelsTownSpellEndsSeated is the case of a rest that starts in the
+// town spell and outlasts it: the spell's stand level is not kept (restStand),
+// so a bot seated when the spell ends stands at the build's StandMP, not at its
+// reserve. A spec cannot reach it: the spell ends by the rotation's clock.
+func TestRestLevelsTownSpellEndsSeated(t *testing.T) {
+	p := DefaultPersona()
+	p.IdleChance, p.Role, p.RestOnNeed = 0, RoleDamage, true
+	p.SitHP, p.SitMP, p.MPReserve, p.StandHP, p.StandMP = 40, 30, 50, 90, 90
+	p.Town = TownPolicy{HopMin: time.Hour, HopMax: 2 * time.Hour}
+	b, _ := newTestBrain(t, p)
+	if !b.townLife() {
+		t.Fatal("not in the town spell: the case proves nothing")
+	}
+	self := &b.world.Self
+	self.ClassID, self.Level = ClassRogue, 20
+	self.HP, self.MaxHP, self.MaxMP = 100, 100, 100
+	b.world.Apply(SkillList{Skills: []KnownSkill{{ID: skillMortalBlow, Level: 1}}}, t0)
+
+	now := at(time.Second)
+	rest := func(mp int32, sitting, want bool) {
+		t.Helper()
+		now = now.Add(5 * time.Second)
+		self.MP, self.Sitting = mp, sitting
+		rule, a := b.decide(now)
+		if toggled := rule == "rest" && a.kind == ActSitStand; toggled != want {
+			t.Fatalf("MP %d sitting %v: rule %q action %d, want a toggle %v", mp, sitting, rule, a.kind, want)
+		}
+	}
+	rest(25, false, true) // sits under the sit level
+	if b.restStand != 0 {
+		t.Fatalf("restStand %d after a rest started in the town spell, want none", b.restStand)
+	}
+	b.persona.Town = TownPolicy{} // the spell ends while the bot is seated
+	if b.townLife() {
+		t.Fatal("still in the town spell: the case proves nothing")
+	}
+	rest(50, true, false) // the reserve is not where it stands
+	rest(89, true, false)
+	rest(90, true, true)
+}

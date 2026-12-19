@@ -35,7 +35,12 @@ func (b *Brain) restLevels(bd *Build, now time.Time, priced bool) (sit, stand in
 		// bot standing refills in minutes what a sit would in a few less:
 		// it sits only under its sit level and stands restBand over it. A
 		// rest another rule set (the crafter's) keeps the build's levels:
-		// it stands where the recipe's MP is.
+		// it stands where the recipe's MP is. Nothing is kept in restStand
+		// (priced): a rest under way when the spell ends stands at the
+		// build's level, not at the reserve the spell's level was under.
+		if priced {
+			return sit, 0
+		}
 		return sit, min(sit+restBand, max(p.StandMP, sit))
 	}
 	if b.knowsAttackSkill() {
