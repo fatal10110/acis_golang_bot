@@ -1554,6 +1554,38 @@ unreachable (with a reason).
     segment in flight, is the given-up segment's answer: it counts no desync and sets no hold, the
     segment in flight waits for its own answer, and `nav late answer` logs it at info level
     (`walker.lateAnswer`). Any other move forgets the given-up segments.
+  - **Answers of earlier clicks before a segment's own** (#1309). The same order holds for every
+    click the bot sent before the segment in flight, and the server sends a click's start frame
+    first and its blocked correction after it (`move/controller.go` `blocked` runs from a timer
+    step, never inside `MoveToLocation`), before it takes the next click (`startLiveMove` re-steers
+    a walk under way and sends no stop or correction for it). So while a segment is unanswered:
+    - A blocked correction farther than `walkSlop` from where the segment started is no answer of
+      the segment: the segment's own first step closed at once is a start frame at its origin, and
+      a block comes only after the start frame. `Brain.earlierStop` takes it. It is charged to the
+      given-up segment whose start frame was read (`walker.stale`: a late answer, or an answered
+      segment given up at its deadline), as a click-ahead's previous segment is (`staleStop`: at
+      its end it is its arrival, short of it a blocked stop, `nav_blocked_total` and an avoided
+      line on that segment's line). Otherwise, when a click of another rule went out before the
+      segment (`walker.foreignAt`: an attack or talk approach blocked, a move), it charges
+      nothing. The segment keeps waiting for its own answer either way.
+    - A move toward elsewhere than the segment's end, after another rule's move click sent
+      before it (`walker.foreignMove`; the server always answers a move click with a start
+      frame), is that click's start frame: no desync, no latency sample, `nav foreign answer`
+      logs it at info level, and the segment keeps waiting. A talk or attack approach's start
+      frame is a `MoveToPawn` (`controller.go` `MoveToPawn`), which the walker never reads, and
+      its in-range answers are `ActionFailed`, `StopMove` or nothing, so such a click leaves no
+      move to misread: a move after it stays the segment's own.
+    - What cannot be told is read as before: a correction within `walkSlop` of where the segment
+      started may be its own closed first step or an earlier click's block there, and is charged
+      to the segment, which is then dropped; the segment's real answer, if it comes, is read as
+      another rule's move (a hold, no counter). The same holds for a given-up segment whose own
+      start frame was a closed first step (Origin equal to Dest). A click of another rule the
+      server rejected (`ActionFailed`) sends no start frame: the first move after it, if it is
+      the segment's desync, is read as that click's and counts none, once, and the segment then
+      waits for an answer that does not come until the watchdog gives it up. A click older than
+      `walkForeignWait` when the segment went out is taken as answered.
+    - A correction after the segment's own answer is its own: the server cannot block an earlier
+      click's walk once it took the next click.
   - **More desyncs in the home runs of 2026-12-14** (#1274) were not the server. The release the
     server moved to (v0.2.14 to v0.2.15) changed no movement, geodata or pathfinding file, and the
     excess followed the bot process's late wakeups (`wake_lag_us`), not the server or the bot's
