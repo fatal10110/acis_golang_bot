@@ -125,5 +125,9 @@ func reportMarket(metrics *botmetrics.Registry, stores *botclient.StoreRegistry,
 
 // marketGauges are the market board gauges of rep.
 func marketGauges(rep botclient.MarketReport) botmetrics.MarketBoard {
-	return botmetrics.MarketBoard{DemandItems: len(rep.Demand), DemandCustomers: rep.Customers, WorkshopWants: rep.WantPieces, WantClaims: rep.Claims}
+	g := botmetrics.MarketBoard{DemandItems: len(rep.Demand), DemandCustomers: rep.Customers, WorkshopWants: rep.WantPieces, WantClaims: rep.Claims}
+	for _, h := range rep.ScrollHunts {
+		g.ScrollHunts = append(g.ScrollHunts, botmetrics.ScrollHunt{Item: h.Item, Name: h.Name, Hunts: h.Hunts, Parties: h.Parties, Found: h.Found})
+	}
+	return g
 }

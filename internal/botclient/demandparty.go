@@ -330,6 +330,7 @@ func (b *Brain) partyClaims(now time.Time) {
 		}
 		if _, had := d.party[item]; !had {
 			b.cfg.log.Info("party demand: want claimed for the receiver", "item", item, "receiver", recv)
+			b.noteScroll(item, scrollParty, r.ledgerWorth(item), now)
 		}
 		d.party[item] = recv
 	}

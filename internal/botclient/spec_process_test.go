@@ -407,7 +407,7 @@ func TestSpecOutcomeRecord(t *testing.T) {
 // processMetricNames are the names a metrics snapshot is read by.
 var processMetricNames = strings.Fields(`at bots events sent paced reconnects aborts panics_total
 	decode_errors_total nav_blocked_total nav_desync_total nav_door_replan_total nav_follow_water_total nav_segments_total
-	breaker_open login_accept_closed_total rules rules_by_preset errand_giveups_total queue_depth wake_lag_us wake_stalls nav_walk_idle_ms
+	breaker_open login_accept_closed_total rules rules_by_preset errand_giveups_total exchange_blocked_total queue_depth wake_lag_us wake_stalls nav_walk_idle_ms
 	nav_walk_efficiency_permille nav_plans_total nav_plan_us nav_locate_total nav_lru_bytes nav_places
 	valuables_ads_total valuables_replies_total valuables_sold_total valuables_deposits_total
 	valuables_released_total valuables_held parties_formed_total parties_broken_total

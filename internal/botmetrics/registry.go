@@ -28,8 +28,9 @@ const otherLabel = "other"
 // Registry holds the Bots of one swarm and their latest sum.
 type Registry struct {
 	// rules and giveUps are read-only after NewRegistry.
-	rules   ruleSlots
-	giveUps giveUpSlots
+	rules    ruleSlots
+	giveUps  giveUpSlots
+	blockers blockerSlots
 
 	breakerOpen atomic.Bool
 	// acceptClosed counts the login gate's dials closed at accept.
@@ -65,6 +66,9 @@ type Names struct {
 	Rules, Presets []string
 	// GiveUps name the errand give-ups (Bot.GiveUp).
 	GiveUps GiveUpNames
+	// ExchangeBlockers name the conditions that keep a gear exchange from
+	// starting (Bot.ExchangeBlocked).
+	ExchangeBlockers []string
 }
 
 // NewRegistry returns a registry that counts hits of the named decision
@@ -76,9 +80,10 @@ func NewRegistry(rules ...string) *Registry {
 
 // NewRegistryWithNames returns a registry counting by the labels of n.
 func NewRegistryWithNames(n Names) *Registry {
-	r := &Registry{rules: newRuleSlots(n.Presets, n.Rules), giveUps: newGiveUpSlots(n.GiveUps)}
+	r := &Registry{rules: newRuleSlots(n.Presets, n.Rules), giveUps: newGiveUpSlots(n.GiveUps), blockers: newBlockerSlots(n.ExchangeBlockers)}
 	r.retained.rules = r.rules.counters()
 	r.retained.giveUps = r.giveUps.counters()
+	r.retained.blocked = r.blockers.counters()
 	return r
 }
 
@@ -86,7 +91,7 @@ func NewRegistryWithNames(n Names) *Registry {
 // per session, and Remove it when the bot is deleted: the live bots, which
 // the swarm's fixed bot cap bounds, bound the registry.
 func (r *Registry) NewBot() *Bot {
-	b := &Bot{reg: r, rules: r.rules.counters(), giveUps: r.giveUps.counters()}
+	b := &Bot{reg: r, rules: r.rules.counters(), giveUps: r.giveUps.counters(), blocked: r.blockers.counters()}
 	r.mu.Lock()
 	r.bots = append(r.bots, b)
 	r.mu.Unlock()
@@ -213,8 +218,12 @@ type Snapshot struct {
 	// ErrandGiveUps counts the errands that gave up, keyed
 	// "errand/step/reason", only those seen (Bot.GiveUp).
 	ErrandGiveUps map[string]uint64 `json:"errand_giveups_total"`
-	QueueDepth    HistogramSnapshot `json:"queue_depth"`
-	WakeLagMicros HistogramSnapshot `json:"wake_lag_us"`
+	// ExchangeBlocked counts, by the condition's name, the bots of a class
+	// that could get a gear exchange and were not ready for one, once per
+	// window of the brain's log line, only those seen (Bot.ExchangeBlocked).
+	ExchangeBlocked map[string]uint64 `json:"exchange_blocked_total"`
+	QueueDepth      HistogramSnapshot `json:"queue_depth"`
+	WakeLagMicros   HistogramSnapshot `json:"wake_lag_us"`
 	// WakeStalls lists the minutes in which a timed wakeup ran StallThreshold
 	// or more late, oldest first, the last StallMinutes of them: where the
 	// totals above tell nothing of when, this tells the hours apart. Many
@@ -321,7 +330,7 @@ func (r *Registry) Collect(at time.Time) *Snapshot {
 	s := &Snapshot{At: at, BreakerOpen: r.breakerOpen.Load(), AcceptClosed: r.acceptClosed.Load()}
 	// sum adds up the Bots through the fold Remove uses, so a counter is
 	// summed and retained alike.
-	sum := Bot{rules: r.rules.counters(), giveUps: r.giveUps.counters()}
+	sum := Bot{rules: r.rules.counters(), giveUps: r.giveUps.counters(), blocked: r.blockers.counters()}
 	r.mu.Lock()
 	s.Bots = len(r.bots)
 	s.PartiesFormed = r.partiesFormed
@@ -384,6 +393,7 @@ func (r *Registry) Collect(at time.Time) *Snapshot {
 	market.fill(s)
 	r.collectNavCache(s)
 	s.ErrandGiveUps = r.giveUps.sums(sum.giveUps)
+	s.ExchangeBlocked = r.blockers.sums(sum.blocked)
 	s.Rules, s.RulesByPreset = r.rules.sums(sum.rules)
 	r.last.Store(s)
 	return s
@@ -460,6 +470,7 @@ type Bot struct {
 	market                                  marketCounters
 	rules                                   []atomic.Uint64 // indexed by reg.rules (Rule)
 	giveUps                                 []atomic.Uint64 // indexed by reg.giveUps (GiveUp)
+	blocked                                 []atomic.Uint64 // indexed by reg.blockers (ExchangeBlocked)
 	depth                                   Histogram
 	wakeLag                                 Histogram // microseconds
 	// lateWakes counts the wakeups StallThreshold or more late since the last
@@ -510,6 +521,9 @@ func (b *Bot) fold(src *Bot) {
 	}
 	for i := range src.giveUps {
 		b.giveUps[i].Add(src.giveUps[i].Load())
+	}
+	for i := range src.blocked {
+		b.blocked[i].Add(src.blocked[i].Load())
 	}
 	b.depth.fold(&src.depth)
 	b.wakeLag.fold(&src.wakeLag)

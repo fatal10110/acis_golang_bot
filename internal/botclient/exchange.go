@@ -196,11 +196,21 @@ func (b *Brain) exchangeOffer(id int32) (exchangeOffer, bool) {
 // when a missing piece or missing crystals have no price: no price, no
 // plan.
 func (b *Brain) priceExchange(id int32, src MultisellSource) (exchangeOffer, bool) {
+	o, why := b.priceExchangeWhy(id, src)
+	return o, why == ""
+}
+
+// priceExchangeWhy is priceExchange naming what keeps row src from being
+// priced: blockPiecesUnpriced for a gear ingredient no merchant sells and
+// no store lists, blockCrystalsUnpriced for Crystal D or C missing that no
+// store lists (the first in the row's order), blockNoRow for a row of no
+// exchange making id, "" when it is priced.
+func (b *Brain) priceExchangeWhy(id int32, src MultisellSource) (exchangeOffer, string) {
 	m := b.cfg.Travel
 	row := src.list.rows[src.entry]
 	pieces, crystals, adena, ok := exchangeRow(src.list.name, row, m.gear)
 	if !ok || row.Products[0].ItemID != id {
-		return exchangeOffer{}, false
+		return exchangeOffer{}, blockNoRow
 	}
 	o := exchangeOffer{item: id, src: src, gear: pieces, crystals: crystals, spend: adena}
 	held := make(map[int32]int64, 2)
@@ -219,7 +229,7 @@ func (b *Brain) priceExchange(id int32, src MultisellSource) (exchangeOffer, boo
 		}
 		p := b.marketPrice(g)
 		if p <= 0 {
-			return exchangeOffer{}, false
+			return exchangeOffer{}, blockPiecesUnpriced
 		}
 		o.store = append(o.store, g)
 		o.spend += p
@@ -232,14 +242,14 @@ func (b *Brain) priceExchange(id int32, src MultisellSource) (exchangeOffer, boo
 		if short := n - have; short > 0 {
 			p := b.marketPrice(t)
 			if p <= 0 {
-				return exchangeOffer{}, false
+				return exchangeOffer{}, blockCrystalsUnpriced
 			}
 			o.short[i] = short
 			o.spend += short * p
 		}
 	}
 	o.cost = o.spend + forgone
-	return o, true
+	return o, ""
 }
 
 // heldCrystalCost is the opportunity cost of one carried crystal t an
@@ -414,6 +424,8 @@ type exchangeErrand struct {
 	// refused are the rows the server refused, or dropped twice, or a
 	// received list lacked: never planned again (like gearState.refused).
 	refused map[MultisellSource]bool
+	// block is the last blocker logged (exchangeNote).
+	block exchangeBlock
 }
 
 // end ends the visit; the next is due no sooner than rest from now.
@@ -479,7 +491,11 @@ func (b *Brain) exchangeReady() (exchangeOffer, bool) {
 // the gear errand wears the piece.
 func (b *Brain) ruleExchange(now time.Time) (Action, bool) {
 	r := &b.exchange
-	if b.world.Self.InCombat || (!r.v.active() && !b.startExchange(now)) {
+	if b.world.Self.InCombat {
+		return Action{}, false
+	}
+	if !r.v.active() && !b.startExchange(now) {
+		b.exchangeNote(now)
 		return Action{}, false
 	}
 	v, t := &r.v, &r.trip
@@ -570,6 +586,7 @@ func (b *Brain) exchangeTrade(now time.Time) (Action, bool) {
 		return talkAction(r.v.obj, b.world.Self.Position(now)), true
 	case msListed:
 		if t.chooses > 0 {
+			b.exchangeDone()
 			r.end(now, shopRetry)
 			return Action{}, false
 		}

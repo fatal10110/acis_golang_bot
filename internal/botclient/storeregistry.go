@@ -35,6 +35,9 @@ type StoreRegistry struct {
 	stores map[int]storePlace
 	nextID int
 	board  marketBoard
+	// tally is the C-grade scrolls' hunt tally (scrollhunt.go): its names
+	// are read-only, the rest is mu's.
+	tally scrollTally
 }
 
 // storePlace is where a bot store stands, and in which town; workshop
@@ -51,7 +54,7 @@ type storePlace struct {
 // spawned merchants' wares, gear and sets); a nil travel follows none.
 func NewStoreRegistry(towns []Point, travel *TravelMap, perTown int, spacing int32) *StoreRegistry {
 	return &StoreRegistry{
-		towns: towns, index: newLedgerIndex(travel), perTown: perTown, spacing: spacing, stores: make(map[int]storePlace), board: newMarketBoard(),
+		towns: towns, index: newLedgerIndex(travel), perTown: perTown, spacing: spacing, stores: make(map[int]storePlace), board: newMarketBoard(), tally: newScrollTally(travel),
 	}
 }
 
