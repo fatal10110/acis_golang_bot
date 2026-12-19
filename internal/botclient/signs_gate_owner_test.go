@@ -1,7 +1,6 @@
 package botclient
 
 import (
-	"errors"
 	"fmt"
 	"log/slog"
 	"math"
@@ -69,29 +68,28 @@ func ownerPlan(n *Nav, swim float64, budget int) nav.Planner {
 	return plan
 }
 
-// TestOwnerSignsGateRoutes re-probes, on the owner's data, the way on foot
-// from each Seven Signs necropolis and catacomb entrance's surface
-// destination to its Dungeon Gatekeeper's fixed spawn (#1064). The surface
+// TestOwnerSignsGateRoutes probes, on the owner's data, the way on foot from
+// each Seven Signs necropolis and catacomb entrance's surface destination to
+// its Dungeon Gatekeeper's fixed spawn (#1064, #1318). The surface
 // destination is the nearest STANDARD teleport destination 1500 to 2000
 // above the gatekeeper, as every ziggurat's gatekeeper stands about 1728
-// under it. For each of the 14 gatekeepers it asserts what holds today and
-// logs the legs of the way a swimmer would take:
+// under it. For each of the 14 gatekeepers it asserts:
 //
-//   - the hierarchy has no route, doors open or as spawned;
-//   - the cell planner finds none either, with the swim of one breath
-//     (1200 units, walker.breath) and with the longest swim a follower's
-//     budget gives (swimBudget, #1301: 19326 units for a dwarf fighter at
-//     full HP), each with 4 million cells (the walker's own budget is 400000);
-//   - the member's trip search cannot take the gatekeeper as a leg from the
-//     destination (navDistance false), and no ssq_* spot within 3000 of it
-//     is in the destination's SCC either, so a member plans no trip that
-//     never completes;
-//   - the logged legs, planned one after the other over the ziggurat's two
-//     small water zones, show which part of the way the planner finds
-//     (docs/navigation.md, "Seven Signs dungeon gatekeepers").
-//
-// The first three lines flip when a route is found: update the test and the
-// docs with the change that finds it.
+//   - the hierarchy has no route, doors open or as spawned (it never swims);
+//   - the cell planner with one breath (1200 units, walker.breath) finds
+//     none either;
+//   - the swimming cell planner routes it in three legs, each within the
+//     walker's own budget of 400000 cells: the destination to the shaft's
+//     floor, to the tunnel's middle, to the gatekeeper over the ziggurat's two
+//     small water zones. The dive of the shaft is no fall for a swimmer
+//     (Planner.fall), so no leg floods the world. The whole way's longest
+//     swim stays within the budget of every race's fighter or mage at full
+//     HP (swimBudget, #1301: 8427 units for an elf mage, the tightest);
+//   - the member's trip search still cannot take the gatekeeper as a leg from
+//     the destination (navDistance false, the dry hierarchy's), and no ssq_*
+//     spot within 3000 of it is in the destination's SCC either, so a member
+//     plans no trip that never completes. That last line flips with the
+//     trip search's swim-aware distance (follow-up of #1318).
 func TestOwnerSignsGateRoutes(t *testing.T) {
 	n, d := ownerSigns(t)
 	m := NewTravelMap(d, DefaultSupplyConfig())
@@ -104,8 +102,12 @@ func TestOwnerSignsGateRoutes(t *testing.T) {
 		}
 	}
 	oneBreath, dwarfFighter := 50*swimBreath.Seconds(), ownerSwim(4, 0)
+	races := []struct {
+		name string
+		swim float64
+	}{{"elf mage", ownerSwim(1, 26)}, {"human fighter", ownerSwim(0, 0)}, {"dwarf fighter", dwarfFighter}}
 	t.Logf("swim budgets at full HP: one breath %.0f, elf mage %.0f, human fighter %.0f, dwarf fighter %.0f",
-		oneBreath, ownerSwim(1, 26), ownerSwim(0, 0), dwarfFighter)
+		oneBreath, races[0].swim, races[1].swim, dwarfFighter)
 	var gates int
 	for _, g := range m.dungeonGates {
 		if g.seal == 0 {
@@ -138,17 +140,23 @@ func TestOwnerSignsGateRoutes(t *testing.T) {
 					t.Errorf("hierarchy doors %s: a route of %d points, %.0f units", doors.name, len(r), routeLength(r))
 				}
 			}
-			for _, swim := range []float64{oneBreath, dwarfFighter} {
-				p := ownerPlan(n, swim, 4_000_000)
-				if r, err := p.Route(toLoc(from), to); err == nil {
-					t.Errorf("cell planner swim %.0f: a route of %d points, %.0f units, longest swim %.0f", swim, len(r), routeLength(r), p.LongestSwim(r))
-				} else if !errors.Is(err, nav.ErrBudget) && !errors.Is(err, nav.ErrUnreachable) {
-					t.Errorf("cell planner swim %.0f: %v, want a refusal for budget or no route", swim, err)
+			one := ownerPlan(n, oneBreath, 4_000_000)
+			if r, err := one.Route(toLoc(from), to); err == nil {
+				t.Errorf("cell planner swim %.0f: a route of %d points, %.0f units", oneBreath, len(r), routeLength(r))
+			}
+			t.Logf("legs over the ziggurat's water zones, %d cells, swim %.0f:", walkBudget, dwarfFighter)
+			route := ownerChain(t, n, d.WaterZones, from, g.at, dwarfFighter)
+			if len(route) > 0 {
+				swimmer := ownerPlan(n, dwarfFighter, walkBudget)
+				longest := swimmer.LongestSwim(route)
+				t.Logf("the way in: %d points, %.0f units, longest swim %.0f", len(route), routeLength(route), longest)
+				for _, r := range races {
+					if longest > r.swim {
+						t.Errorf("longest swim %.0f is over a %s's budget %.0f at full HP", longest, r.name, r.swim)
+					}
 				}
 			}
 			ownerSignsTrip(t, n, d, from, g)
-			t.Logf("legs over the ziggurat's water zones, %d cells, swim %.0f:", walkBudget, dwarfFighter)
-			ownerChain(t, n, d.WaterZones, from, g.at, dwarfFighter)
 		})
 	}
 	if gates != 14 {
@@ -194,7 +202,7 @@ func ownerSignsTrip(t *testing.T, n *Nav, d *datapack.Datapack, from Point, g Ga
 // the taller, and the tunnel): from to the shaft's floor, to the tunnel's
 // middle, to the gatekeeper, each leg planned from where the one before
 // ended, with a swim of swim and the walker's budget, and its longest swim.
-func ownerChain(t *testing.T, n *Nav, zones []datapack.WaterZone, from, gate Point, swim float64) {
+func ownerChain(t *testing.T, n *Nav, zones []datapack.WaterZone, from, gate Point, swim float64) []location.Location {
 	t.Helper()
 	near := func(z datapack.WaterZone, p Point) bool {
 		return p.X >= z.X1-1500 && p.X <= z.X2+1500 && p.Y >= z.Y1-1500 && p.Y <= z.Y2+1500
@@ -207,7 +215,7 @@ func ownerChain(t *testing.T, n *Nav, zones []datapack.WaterZone, from, gate Poi
 	}
 	if len(small) != 2 {
 		t.Errorf("%d small water zones near the gatekeeper, want its shaft and its tunnel", len(small))
-		return
+		return nil
 	}
 	if small[0].MaxZ-small[0].MinZ < small[1].MaxZ-small[1].MinZ {
 		small[0], small[1] = small[1], small[0]
@@ -217,6 +225,7 @@ func ownerChain(t *testing.T, n *Nav, zones []datapack.WaterZone, from, gate Poi
 		return location.Location{X: int(z.X1+z.X2) / 2, Y: int(z.Y1+z.Y2) / 2, Z: int(z.MinZ) + 50}
 	}
 	at := toLoc(from)
+	route := []location.Location{at}
 	for _, s := range []struct {
 		name string
 		to   location.Location
@@ -225,10 +234,13 @@ func ownerChain(t *testing.T, n *Nav, zones []datapack.WaterZone, from, gate Poi
 		r, err := plan.Route(at, s.to)
 		t.Logf("  to %-13s %s, longest swim %.0f (%.1fs)", s.name, ownerOutcome(r, err), plan.LongestSwim(r), time.Since(start).Seconds())
 		if err != nil {
-			return
+			t.Errorf("no route to the %s: %v", s.name, err)
+			return nil
 		}
+		route = append(route, r[1:]...)
 		at = r[len(r)-1]
 	}
+	return route
 }
 
 func ownerOutcome(r []location.Location, err error) string {
@@ -243,13 +255,13 @@ func ownerOutcome(r []location.Location, err error) string {
 // shaft's water zone (zone 82, top -3434), and the server's own move check
 // (the shared engine's CanMove, what a player's move runs,
 // move/creature.go resolvePathLocked) lets a swimmer in the ramp's last
-// water cell go on down to the shaft's floor 2200 units below. So the way
-// down is open to a real player and the planner only fails to find it
-// (docs/navigation.md, "Seven Signs dungeon gatekeepers"). It also logs
-// each leg of the way to the gatekeeper, from where the one before ended.
+// water cell go on down to the shaft's floor 2200 units below. The planner
+// takes that dive as a swim, not a fall (#1318), so each leg of the way to
+// the gatekeeper, planned from where the one before ended, routes within the
+// walker's budget of 400000 cells.
 func TestOwnerSignsShaft(t *testing.T) {
 	n, _ := ownerSigns(t)
-	plan := ownerPlan(n, ownerSwim(4, 0), 4_000_000)
+	plan := ownerPlan(n, ownerSwim(4, 0), walkBudget)
 	ramp := location.Location{X: -41568, Y: 206560, Z: -3448}
 	below := location.Location{X: -41568, Y: 206528, Z: -5656}
 	if !plan.WetAt(ramp) {
@@ -274,8 +286,10 @@ func TestOwnerSignsShaft(t *testing.T) {
 		start := time.Now()
 		r, err := plan.Route(at, s.to)
 		t.Logf("to %-13s %s, longest swim %.0f (%.1fs)", s.name, ownerOutcome(r, err), plan.LongestSwim(r), time.Since(start).Seconds())
-		if err == nil {
-			at = r[len(r)-1]
+		if err != nil {
+			t.Errorf("no route to the %s: %v", s.name, err)
+			continue
 		}
+		at = r[len(r)-1]
 	}
 }
