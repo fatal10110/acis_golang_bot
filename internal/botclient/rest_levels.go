@@ -30,6 +30,12 @@ const (
 func (b *Brain) restLevels(bd *Build, now time.Time, priced bool) (sit, stand int) {
 	p := bd.Thresholds
 	sit = p.SitMP
+	if b.townLife() {
+		// The town spell has no fight to keep an MP reserve for, and the
+		// bot standing refills in minutes what a sit would in a few less:
+		// it sits only under its sit level and stands restBand over it.
+		return sit, min(sit+restBand, max(p.StandMP, sit))
+	}
 	if b.knowsAttackSkill() {
 		sit = max(sit, p.MPReserve)
 	}
