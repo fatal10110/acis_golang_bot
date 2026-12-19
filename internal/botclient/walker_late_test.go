@@ -281,3 +281,16 @@ func TestWalkerForeignClickAnswer(t *testing.T) {
 		})
 	}
 }
+
+// TestWalkerTeleportForgetsEarlierClicks checks that the bot's own teleport
+// ends the answers of the clicks before it.
+func TestWalkerTeleportForgetsEarlierClicks(t *testing.T) {
+	b, _, first, second := lateWalk(t)
+	at := second.sentAt.Add(time.Second)
+	b.handleOne(t, segAnswer(first.from, first.to), at)
+	b.handleOne(t, TeleportToLocation{ObjectID: selfID, Pos: first.from}, at)
+	if b.walk.stale.sentAt.IsZero() && len(b.walk.late) == 0 && b.walk.foreignAt.IsZero() {
+		return
+	}
+	t.Errorf("after a teleport: stale %+v, late %d, foreign %v, want none", b.walk.stale, len(b.walk.late), b.walk.foreignAt)
+}

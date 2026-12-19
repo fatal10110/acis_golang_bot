@@ -1388,7 +1388,7 @@ func (b *Brain) observeWalk(ev Event, now time.Time) {
 				b.escape.landed(now)
 			}
 			w.seg, w.route, w.escaping, w.held = segment{}, nil, false, false
-			w.late = nil
+			w.late, w.stale, w.foreignAt = nil, segment{}, time.Time{}
 			w.escapeRefused, w.scrollAt, w.pinned.walks = false, time.Time{}, 0
 			w.dest = Point{}
 		}
