@@ -9,14 +9,15 @@ import (
 // of 2026-12-17: run the demand hunt on them and measure). A C scroll drops
 // at 0.02 to 0.1 % a kill, a thousand kills and more for one, so a run can
 // only say how the hunt did from counts: how many hunts were started for
-// each scroll, how many demand parties were formed for it and how many
-// copies were found. The brains note them (noteScroll) and the board's
+// each scroll, how many times a demand party's leader claimed it for its
+// receiver (the organizer's "party demand formed" counts the parties) and
+// how many copies were found. The brains note them (noteScroll) and the board's
 // registry holds them, served by StoreRegistry.MarketReport and the market
 // gauges. It adds no send: nothing here paces a packet.
 
 const (
-	// scrollTallyGrade is the lowest product grade (crystal_type: D 1, C 2)
-	// whose recipe scroll the registry keeps a tally of.
+	// scrollTallyGrade is the product grade (crystal_type: D 1, C 2) whose
+	// recipe scrolls the registry keeps a tally of: the C-grade ones.
 	scrollTallyGrade = 2
 	// scrollLogGap is how often the swarm logs a started hunt of one scroll
 	// (hunt: scroll): a hunt claim comes every few minutes from hundreds of
@@ -34,7 +35,8 @@ const (
 	// the scroll (claimWantsAt).
 	scrollHunted scrollKind = iota
 	// scrollParty is a demand party's leader claiming the scroll's want for
-	// its receiver, the party formed for the scroll (partyClaims).
+	// its receiver at the hunt's spot (partyClaims): a party formed for the
+	// scroll that reached its spot, not every one formed.
 	scrollParty
 	// scrollFound is a copy found: a hunter's found claim (wantChecks), or a
 	// workshop's own scroll looted (workshopFinds).
@@ -42,7 +44,8 @@ const (
 )
 
 // ScrollHuntCount is the demand hunt's tally of one recipe scroll: the hunts
-// started (spot claims for it), the demand parties formed and the copies
+// started (spot claims for it), the demand parties whose leader reached the
+// hunt's spot and claimed it for the receiver (Parties), and the copies
 // found, since the registry was built.
 type ScrollHuntCount struct {
 	Item                  int32
@@ -54,21 +57,21 @@ type ScrollHuntCount struct {
 // newScrollTally; counts and logNext are StoreRegistry.mu's.
 type scrollTally struct {
 	// names are the tracked scrolls: those of a recipe whose product is of
-	// scrollTallyGrade or better.
+	// scrollTallyGrade.
 	names   map[int32]string
 	counts  map[int32]*ScrollHuntCount
 	logNext map[int32]time.Time
 }
 
 // newScrollTally tracks the scrolls of m's recipes of a product graded
-// scrollTallyGrade or better.
+// scrollTallyGrade.
 func newScrollTally(m *TravelMap) scrollTally {
 	t := scrollTally{names: make(map[int32]string), counts: make(map[int32]*ScrollHuntCount), logNext: make(map[int32]time.Time)}
 	if m == nil {
 		return t
 	}
 	for _, r := range m.recipes {
-		if g, ok := m.grades[r.Product.ItemID]; ok && g >= scrollTallyGrade && r.ScrollID != 0 {
+		if g, ok := m.grades[r.Product.ItemID]; ok && g == scrollTallyGrade && r.ScrollID != 0 {
 			t.names[r.ScrollID] = m.itemNames[r.ScrollID]
 		}
 	}
@@ -150,7 +153,7 @@ func (b *Brain) noteScroll(item int32, kind scrollKind, worth int64, now time.Ti
 }
 
 // workshopFinds notes the tracked scrolls a workshop looted itself: its
-// carried count of one rising with no hand-over of its own claimed, nor
+// carried and warehoused count of one rising with no hand-over of its own claimed, nor
 // one within demandGap (a hand-over's scroll is the seller's find, noted by
 // the seller's claim). A
 // non-workshop's finds are its found claims (wantChecks).
@@ -159,10 +162,16 @@ func (b *Brain) workshopFinds(now time.Time) {
 	if !b.workshops() || r == nil {
 		return
 	}
+	// The private warehouse counts: a withdrawal is no find.
 	held := make(map[int32]int32)
 	for _, it := range b.world.Inventory.Items {
 		if it.Count > 0 && r.ScrollTracked(it.TemplateID) {
 			held[it.TemplateID] += it.Count
+		}
+	}
+	for _, it := range b.wh.private.Contents {
+		if it.Count > 0 && r.ScrollTracked(it.TemplateID) {
+			held[it.TemplateID] += int32(it.Count)
 		}
 	}
 	if b.hand.claim != 0 {

@@ -22,13 +22,6 @@ import (
 // its kill time against (Status.OrderKills).
 const orderKillsTop = 5
 
-// orderKillsScrolls is how many more orders a bot reports its kill time
-// against, the best of those past the top that drop a C-grade recipe scroll
-// the board tracks (scrollhunt.go): a C scroll's order is worth a few tens
-// of adena a kill, far under the orders of the D scrolls and the materials,
-// so without them no party could ever be formed for one (#901).
-const orderKillsScrolls = 3
-
 // signsEvents are the Seven Signs events a spot may be switched on by
 // (datapack.SevenSignsEvent; signsFarms).
 var signsEvents = []string{"ssq_event", "ssq_seal1_twilight", "ssq_seal2_twilight"}
@@ -112,10 +105,8 @@ func (b *Brain) earnHour() float64 {
 }
 
 // orderKills are the bot's solo kill times (killTime) against the templates
-// of the ledger's top orderKillsTop hunt orders at its level and spoil, and
-// of the best orderKillsScrolls others dropping a tracked scroll
-// (scrollOrders), on the spots it may farm (spotOpen); nil before the
-// ledger's first build.
+// of the ledger's top orderKillsTop hunt orders at its level and spoil, on
+// the spots it may farm (spotOpen); nil before the ledger's first build.
 func (b *Brain) orderKills(now time.Time) []OrderKill {
 	r := b.cfg.Spots
 	if r == nil || b.cfg.Market == nil {
@@ -125,8 +116,7 @@ func (b *Brain) orderKills(now time.Time) []OrderKill {
 	orders := b.cfg.Market.Ledger().Orders(r.spots, int(b.world.Self.Level), spoils, func(s *datapack.Spot) bool { return b.spotOpen(s, now) })
 	here, onNav := b.locate(b.standing(now))
 	var out []OrderKill
-	top := min(len(orders), orderKillsTop)
-	for _, o := range slices.Concat(orders[:top], b.scrollOrders(orders[top:])) {
+	for _, o := range orders[:min(len(orders), orderKillsTop)] {
 		s := &r.spots[o.Spots[0].Spot]
 		one := datapack.Spot{Monsters: slices.DeleteFunc(slices.Clone(s.Monsters), func(m datapack.Mob) bool { return m.NPCID != o.NPC })}
 		if t, ok := b.killTime(&one); ok {
@@ -135,26 +125,6 @@ func (b *Brain) orderKills(now time.Time) []OrderKill {
 				k.Spots = b.walkSpots(here, o.Spots)
 			}
 			out = append(out, k)
-		}
-	}
-	return out
-}
-
-// scrollOrders are the first orderKillsScrolls of orders, worth first,
-// whose template drops or spoils a scroll the market registry tracks that
-// the ledger hunts (Ledger.HuntWorth).
-func (b *Brain) scrollOrders(orders []HuntOrder) []HuntOrder {
-	r := b.cfg.Market
-	if b.cfg.Travel == nil {
-		return nil
-	}
-	var out []HuntOrder
-	for _, o := range orders {
-		if len(out) == orderKillsScrolls {
-			break
-		}
-		if slices.ContainsFunc(b.cfg.Travel.drops[o.NPC], func(d itemDrop) bool { return r.ScrollTracked(d.item) && r.ledgerWorth(d.item) > 0 }) {
-			out = append(out, o)
 		}
 	}
 	return out

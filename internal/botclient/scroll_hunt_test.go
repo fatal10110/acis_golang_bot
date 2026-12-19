@@ -185,48 +185,6 @@ func TestWorkshopScrollFind(t *testing.T) {
 	}
 }
 
-// TestOrderKillsScrolls checks the kill times a bot reports against the
-// ledger's orders (#901): the top orderKillsTop and the best
-// orderKillsScrolls past them that drop a tracked scroll, so a C scroll's
-// order, worth 60 adena a kill beside the D scrolls' thousands, is one a
-// demand party can be formed for.
-func TestOrderKillsScrolls(t *testing.T) {
-	var buf bytes.Buffer
-	b := newScrollBrain(t, 10, &buf)
-	m := b.cfg.Travel
-	// Five orders of 2,000 adena a kill: items 7001-7005, each a want of
-	// 200,000 dropped at 1 % by a monster of its own.
-	npcs := map[int32]datapack.NPC{cMob: dropsOf(datapack.DropKindDrop, 100, cScroll, 0.03, 1, 1)}
-	spots := []datapack.Spot{dhSpot("axe", 3000, cMob, 25)}
-	var wants []WantPiece
-	for i := range int32(orderKillsTop) {
-		item, npc := 7001+i, dhBandMob+10+i
-		npcs[npc] = dropsOf(datapack.DropKindDrop, 100, item, 1, 1, 1)
-		spots = append(spots, dhSpot("rich", 4000+1000*i, npc, 25))
-		wants = append(wants, WantPiece{item: item, units: 1, price: 200_000})
-		m.killValues[npc] = 1
-	}
-	m.drops = indexDrops(npcs)
-	b.cfg.Spots = NewSpotRegistry(spots, 1)
-	r := NewStoreRegistry(nil, m, 5, 150)
-	r.SetWants(dhWorkshop, append(wants, WantPiece{item: cScroll, units: 1, price: 200_000}))
-	r.rebuildLedger(t0)
-	b.cfg.Market = r
-	var got []int32
-	for _, k := range b.orderKills(at(time.Second)) {
-		got = append(got, k.NPC)
-	}
-	slices.Sort(got)
-	want := []int32{cMob}
-	for i := range int32(orderKillsTop) {
-		want = append(want, dhBandMob+10+i)
-	}
-	slices.Sort(want)
-	if !slices.Equal(got, want) {
-		t.Fatalf("kill times against %v, want the five richest orders and the axe's %v", got, want)
-	}
-}
-
 // TestScrollPartyHunt checks the party formed for a C scroll's order
 // (#901): its leader holds the hunt's spot, which drops the scroll, and
 // claims the want for the receiver; the registry tallies the party once and
@@ -288,5 +246,23 @@ func TestWorkshopBoardWantsC(t *testing.T) {
 				t.Fatalf("wants %+v, want %+v", got, want)
 			}
 		})
+	}
+}
+
+// TestWorkshopScrollWithdrawn checks that a scroll a workshop takes out of
+// its private warehouse is no find (#901): the warehouse counts with the
+// inventory.
+func TestWorkshopScrollWithdrawn(t *testing.T) {
+	var buf bytes.Buffer
+	b := newScrollBrain(t, 10, &buf)
+	b.persona.Workshop = wsPolicy(time.Hour, time.Hour)
+	b.wh.private.Contents = []WarehouseItem{{ObjectID: 800, TemplateID: cScroll, Count: 1}}
+	b.workshopFinds(at(time.Second))
+	b.wh.private.Contents = nil
+	b.world.Apply(ItemList{Items: []Item{{ObjectID: 900, TemplateID: cScroll, Count: 1}}}, at(2*time.Second))
+	b.workshopFinds(at(3 * time.Second))
+	b.workshopFinds(at(5 * time.Minute))
+	if c := huntCounts(b.cfg.Market, cScroll); c.Found != 0 {
+		t.Fatalf("tally %+v after a withdrawal, want no find", c)
 	}
 }

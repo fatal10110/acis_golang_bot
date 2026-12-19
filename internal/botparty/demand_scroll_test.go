@@ -6,13 +6,13 @@ import (
 )
 
 // The Battle Axe scroll's order (#901): Taik Orc Warrior, level 42, whose
-// kill drops the scroll at 0.028 %, a want of 200,000 adena a copy and the
-// drop share of a level 40 hitter, about 56 adena a kill, at a spot of only
-// its kind.
+// kill drops the scroll at 0.028 % and the other items the workshops want of
+// it: about 490 adena a kill at level 42 on the ledger of run 091417a's
+// wants, at a spot of only its kind.
 const (
 	npcTaik     int32 = 20632
 	scrollAxe   int32 = 2301
-	axeKillWage       = 56
+	axeKillWage       = 489
 )
 
 func orderAxe(units int64) HuntOrder {
@@ -24,7 +24,7 @@ func orderAxe(units int64) HuntOrder {
 
 // axeCands are two level 40 hitters, one selling the scroll, and a level 40
 // healer, each earning earn an hour where it farms, a hitter killing the Taik
-// in 36 s: 100 kills an hour, 5,600 adena an hour of the order at one hitter.
+// in 36 s: 100 kills an hour, 48,900 adena an hour of the order at one hitter.
 func axeCands(earn float64) []Candidate {
 	hit := func(c Candidate, sells bool) Candidate {
 		c = demander(c, true, false)
@@ -41,18 +41,18 @@ func axeCands(earn float64) []Candidate {
 }
 
 // TestPlanDemandScroll checks the party formed for a C-grade scroll's order
-// (#901): its two hitters kill 200 an hour at 56 adena, 11,200 adena an hour,
-// which beats three members earning 3,000 each by the 20 % margin (10,800)
-// and not three earning 4,000 (14,400), the claim the C scroll's hunt
-// rests on: a party forms for it only from bots farming little.
+// (#901), a regression spec of the planner: its two hitters kill 200 an hour
+// at 489 adena, 97,800 adena an hour, which beats three members earning
+// 20,000 each by the 20 % margin (72,000) and not three earning 30,000
+// (108,000).
 func TestPlanDemandScroll(t *testing.T) {
 	tests := []struct {
 		name string
 		earn float64
 		want map[string][]string
 	}{
-		{name: "members earning little", earn: 3000, want: map[string][]string{"Fighter40": {"Healer", "Fighter41"}}},
-		{name: "members earning more", earn: 4000, want: map[string][]string{}},
+		{name: "members earning little", earn: 20_000, want: map[string][]string{"Fighter40": {"Healer", "Fighter41"}}},
+		{name: "members earning more", earn: 30_000, want: map[string][]string{}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

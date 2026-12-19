@@ -262,7 +262,8 @@ source's share of its spot's spawns; a spoil source counts only for a bot that s
 | Heavy Doom Hammer 2304 | Blade Stakato Worker L42 2,460 | Tamlin Orc L41 290 |
 
 A want of 200,000 at these chances is 35 to 200 adena a kill, which the spot value
-(`huntValueBy`) adds to a spot's adena: it moves the choice where no spot in reach pays more.
+(`huntValueBy`) adds to a spot's adena: it moves the choice where no spot in reach pays more, and
+the level penalty cuts it for a bot far above the monster.
 `RecipeValueMax` (a persona default) is the lever that moves it, and a Flamberge is worth 2.29
 million; the hunt's tally says what it yields ([demand hunts](demand-hunts.md#the-c-grade-recipe-scrolls-901)).
 
