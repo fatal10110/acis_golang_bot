@@ -58,7 +58,7 @@
     "review": "@prompts/review.md",
     "merge": "A flake is a failing test with an open flaky-test issue (search \"Flaky <TestName>\" in {{repo}}) or one that fails the same way on the latest main CI run; rerun the failed jobs once, comment the test name on that issue, or file one titled \"Flaky <TestName>\" in the milestone of this lane's issue.",
     "implOverrides": "- Where a skill or docs/agents/verification.md runs the full suite or -race, CHECKS wins.\n- The lane worktree and branch already exist: skip the skill's worktree and branch steps. Open the PR ready for review, not as a draft.",
-    "reviewOverrides": "- Where a skill or docs/agents/verification.md runs the full suite or -race, CHECKS wins.\n- Only [blocker]/[must-fix]/[should-fix]/non-optional [nit] items count as action required.",
+    "reviewOverrides": "- Where a skill or docs/agents/verification.md runs the full suite or -race, CHECKS wins.\n- Only [blocker]/[must-fix]/[should-fix]/non-optional [nit] items count as action required.\n- A [nit] is optional unless it concerns server behavior, wire bytes or field order, send order, pacing or concurrency: mark every other nit optional, so it alone never turns the verdict into Approve after small fixes.",
     "stopTools": "{{tools}}/look.py prints \"### STOP\", and {{tools}}/heavy prints it and refuses to run.",
     "preflight": "The server reference checkout {{server}} exists and is current enough for the lanes' packets (git -C {{server}} log -1). E2E lanes: the shared server stack is up or can be started as docs/agents/test-strategy.md says; if not, say so (those lanes will report their scenarios as not run). node is on PATH for lane_tools.py's stop check."
   },
@@ -68,7 +68,7 @@
       "implEffort": "high",
       "reviewModel": "opus",
       "reviewEffort": "high",
-      "advisor": "Consult the advisor once before the first edit, on the design: protocol fidelity against the server, who owns each goroutine and shared value, which pacing limit bounds each sender. Consult once more before declaring the lane done. Skip it for docs-only and test-only lanes after the first call."
+      "advisor": "Consult the advisor once before the first edit, on the design: protocol fidelity against the server, who owns each goroutine and shared value, which pacing limit bounds each sender. Skip it for docs-only and test-only lanes after the first call."
     }
   ]
 }
