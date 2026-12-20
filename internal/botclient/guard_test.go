@@ -1,8 +1,10 @@
 package botclient
 
 import (
+	"context"
 	"log/slog"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -244,9 +246,34 @@ func TestGuardSendWritesEverything(t *testing.T) {
 	}
 }
 
+// runBotUnmoved is runBot with a lock the test holds to keep the clock still:
+// the runner takes it around deciding to advance the time and advancing it, so
+// while the test holds it no timer fires and the time does not move.
+func runBotUnmoved(ctx context.Context, b *Bot, clock *fakeClock, still *sync.Mutex) error {
+	errc := make(chan error, 1)
+	go func() { errc <- b.Run(ctx) }()
+	for {
+		select {
+		case err := <-errc:
+			return err
+		case <-clock.armed:
+			still.Lock()
+			clock.advanceToNext()
+			still.Unlock()
+		}
+	}
+}
+
 // TestGuardSessionWiring: a session's brain writes through the guard, which
 // started full when the session began to play, and a session that keeps to
 // the limits reads zero.
+//
+// The count is read inside newBrain, right after the test's frames and before
+// the brain runs: the ctx ends at entry (cancelAt), so the brain may write its
+// own Logout through the same guard at the same fake instant, on an empty
+// bucket, and a count read after Run would then be one more or less than the
+// test's frames by scheduling (#1358). The clock is held still across the
+// frames, so no refill can lower the count either.
 func TestGuardSessionWiring(t *testing.T) {
 	for _, tt := range []struct {
 		name   string
@@ -258,20 +285,34 @@ func TestGuardSessionWiring(t *testing.T) {
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			n := &fakeNet{games: []gameScript{serverCloseEnd}, cancelAt: 1}
-			b, reg, clock, run := startMetricsBot(t, n)
+			b, clock, ctx := startBot(t, true, n)
+			reg := botmetrics.NewRegistry(RuleNames()...)
+			b.brain.Metrics = reg.NewBot()
+			b.cfg.Gate.ReportBreaker(reg)
+			var still sync.Mutex
+			// Written on the bot's goroutine, read after Run returned.
+			var breached uint64
+			var built bool
 			b.newBrain = func(w *World, q *Events, out Sender, c Clock, cfg BrainConfig) *Brain {
+				still.Lock()
+				defer still.Unlock()
+				built = true
 				for range tt.frames {
 					if err := out.Send([]byte{opcode.GameClientRequestItemList}); err != nil {
 						t.Errorf("Send = %v", err)
 					}
 				}
+				breached = reg.Collect(c.Now()).SendLimitBreaches["frames"]
 				return NewBrain(w, q, out, c, cfg)
 			}
-			if err := run(); err != nil {
+			if err := runBotUnmoved(ctx, b, clock, &still); err != nil {
 				t.Fatalf("Run = %v, want nil", err)
 			}
-			if got := reg.Collect(clock.Now()).SendLimitBreaches["frames"]; got != tt.want {
-				t.Errorf("frames breached = %d, want %d", got, tt.want)
+			if !built {
+				t.Fatal("the session never built its brain")
+			}
+			if breached != tt.want {
+				t.Errorf("frames breached = %d, want %d", breached, tt.want)
 			}
 			sent := 0
 			for _, g := range n.played {
