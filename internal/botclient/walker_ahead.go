@@ -171,6 +171,13 @@ func (b *Brain) staleStop(stop Point) {
 	w := &b.walk
 	prev := w.prev
 	w.prev = segment{}
+	b.chargeStale(prev, stop)
+}
+
+// chargeStale charges the blocked correction at stop of prev, a segment the
+// server's next click replaced, unless prev is none or the stop is its
+// arrival (staleStop, earlierStop).
+func (b *Brain) chargeStale(prev segment, stop Point) {
 	if prev.sentAt.IsZero() || horizontal2(stop, prev.to) <= walkSlop*walkSlop {
 		return
 	}
