@@ -244,7 +244,8 @@ const (
 // costDrop/costCardinal cells longer per dropBound of the fall, and takes a
 // drop only where no such way exists, as a one-way drop toward
 // a leader below does (docs/navigation.md, "Drops"). A larger cost makes a
-// leg that must drop flood more cells before it does.
+// leg that must drop flood more cells before it does. A swimming planner's
+// step between two wet cells is no drop, however deep (Planner.fall).
 const (
 	dropBound = 2 * block.CellIgnoreHeight
 	costDrop  = 1000
@@ -261,6 +262,19 @@ func dropCost(z, to int16) int32 {
 		return costDrop * int32(fall/dropBound)
 	}
 	return 0
+}
+
+// fall is the drop cost of the step from c to to: dropCost, but none for a
+// swimming planner's step between two wet cells. That step is a swim however
+// deep it goes: the server skips its fall check for a swimmer (CheckFall with
+// !liveSwimming), so a dive of the Seven Signs shafts, 2,200 units down, costs
+// what a swim costs, not 22 cells of detour (#1318). A step out of the water's
+// floor onto dry ground below still falls.
+func (p *Planner) fall(c, to Cell) int32 {
+	if p.swims() && p.Water.wet(c.X, c.Y, c.Z) && p.Water.wet(to.X, to.Y, to.Z) {
+		return 0
+	}
+	return dropCost(c.Z, to.Z)
 }
 
 // neighbour is one directed edge out of a cell.
@@ -305,6 +319,7 @@ func (p *Planner) neighbours(dst []neighbour, c Cell) []neighbour {
 	if edge {
 		extra += costClearance
 	}
+	fall := func(to Cell) int32 { return p.fall(c, to) }
 	cost := func(c Cell, base int32) int32 {
 		if swims && p.Water.wet(c.X, c.Y, c.Z) {
 			return base * swimCost
@@ -313,7 +328,7 @@ func (p *Planner) neighbours(dst []neighbour, c Cell) []neighbour {
 	}
 	for i := range cardinals {
 		if open[i] {
-			dst = append(dst, neighbour{next[i], cost(next[i], costCardinal+extra) + dropCost(c.Z, next[i].Z)})
+			dst = append(dst, neighbour{next[i], cost(next[i], costCardinal+extra) + fall(next[i])})
 		}
 	}
 	// Diagonals: X index (East 0, West 1) then Y index (South 2, North 3).
@@ -331,7 +346,7 @@ func (p *Planner) neighbours(dst []neighbour, c Cell) []neighbour {
 			if !p.Engine.CanMove(from.X, from.Y, from.Z, to.X, to.Y, to.Z) {
 				continue
 			}
-			dst = append(dst, neighbour{viaX, cost(viaX, costDiagonal+extra) + dropCost(c.Z, viaX.Z)})
+			dst = append(dst, neighbour{viaX, cost(viaX, costDiagonal+extra) + fall(viaX)})
 		}
 	}
 	return dst

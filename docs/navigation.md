@@ -360,7 +360,12 @@ server's pathfinder.
   within about its cost/20 cells of it first, and at a bound of 48 every step of a slope steeper
   than about 72° cost the same, which on the owner's data made routes 1.6 times slower at the median
   and twice at p99 (`BenchmarkOwnerNav`, cold p50 87 to 142 ms, p99 451 to 1057 ms). A steep slope's
-  steps of 49 to 96 stay one-way, as before, and cost nothing extra.
+  steps of 49 to 96 stay one-way, as before, and cost nothing extra. A swimming planner's step
+  between two wet cells is no drop, however deep (`Planner.fall`, #1318): the server skips its fall
+  check for a swimmer (`CheckFall` with `!liveSwimming`). The step still costs `swimCost` and its
+  depth counts in the swim's 3D length (`breathOK`); a step out of the water's floor onto dry
+  ground below still falls. Only the cell search and its string pull change: the nav build's edge
+  costs call `dropCost` themselves and never swim, so the cache needs no new version.
   - **Measured on the owner's data** (`TestOwnerTownDrops`, local only): the place routes from
     every town point of the home run (`TravelMap.Towns`: the gatekeepers' fixed spawns merged
     within 3000, 22 points, the Orc village's being #504's) to every spot within 20,000 of each.
@@ -1244,17 +1249,18 @@ breath. `oren13_1920_052sm1` is over budget either way; water is not why. The wa
 planner's routes to the 9 spots whose centre is in water only to follow a leader there; the spot
 registry drops those spots (#275; the shore spots of #1276 aside, "Spots" above).
 
-**Seven Signs dungeon gatekeepers (#1064).** No bot has a route to any of the 14 Dungeon
-Gatekeepers (31095 to 31102 of the necropolises, 31114 to 31119 of the catacombs) from the
-standard destination above it. `TestOwnerSignsGateRoutes` and `TestOwnerSignsShaft`
-(`internal/botclient/signs_gate_owner_test.go`, local only) re-probe it on the owner's caches
-(nav.cache v9) with the follower's swim budget of #1276 (swim speed 50 times `swimBudget`: 8,427
-units for an elf mage, 16,001 for a human fighter, 19,326 for a dwarf fighter,
-all at full HP, against the 1,200 the issue probed with):
+**Seven Signs dungeon gatekeepers (#1064, #1318).** The hierarchy has no route to any of the 14
+Dungeon Gatekeepers (31095 to 31102 of the necropolises, 31114 to 31119 of the catacombs) from the
+standard destination above it; the swimming cell planner has one in three legs (below).
+`TestOwnerSignsGateRoutes` and `TestOwnerSignsShaft`
+(`internal/botclient/signs_gate_owner_test.go`, local only) probe it on the owner's caches
+(nav.cache v9) against the follower's swim budget of #1276 (swim speed 50 times `swimBudget`:
+8,427 units for an elf mage, 16,001 for a human fighter, 19,326 for a dwarf fighter, all at full
+HP, against the 1,200 of one breath):
 
-- The hierarchy has no route, doors open or as spawned, and the cell planner's search spends its
-  4,000,000 cells (`ErrBudget`) with every one of those swims, so the outcome of #1064 does not
-  change with the breath.
+- The hierarchy has no route, doors open or as spawned. Before #1318 the cell planner's search
+  spent its 4,000,000 cells (`ErrBudget`) with every one of those swims, so the outcome of #1064
+  did not change with the breath.
 - The issue's cause was wrong for the way down. Every ziggurat has a shaft (a 640 or 752 square
   water zone about 2,300 tall) under its surface destination, then a flooded tunnel (577 tall)
   to a dry pocket with the gatekeeper. The surface runs down a ramp whose last cells are under the
@@ -1263,27 +1269,29 @@ all at full HP, against the 1,200 the issue probed with):
   gets down, so this is not a server or geodata gap, and no nav build link is needed. Each leg
   plans on its own: destination to ramp 446 units, ramp to shaft floor, shaft to tunnel, tunnel to
   the dry end, dry end to gatekeeper 1,244 units (`TestOwnerSignsShaft` logs them).
-- The planner cannot find it in one search, because the step down into the shaft costs as a fall:
-  `dropCost` weighs 1,000 per 96 units of the 2,200 (fall damage; the server skips its fall check
-  for a swimmer, `CheckFall` with `!liveSwimming`), about 22,000 tenths of a cell, so the search
-  floods the world first. With that cost left out for a step out of a wet cell (a scratch change,
-  not shipped), the leg from the ramp takes 0.1 s instead of 4.4 s and, planned in three legs
-  (destination to the shaft's floor, to the tunnel's middle, to the gatekeeper, each within the
-  walker's 400,000 cells), all 14 gatekeepers route: longest swims 2,200 to 2,400 for the shaft,
-  about 1,100 along the tunnel and 500 to 570 more to the dry end, a swim of about 4,000 units
-  (80 s at speed 50) in all. One search from the destination still ends `ErrBudget` for 13 of the
-  14 (the 14th, 31119, finds one of 3,422 units), so a route needs waypoints or a planner that
-  weighs depth.
-- A member plans no trip that never completes: the gatekeeper is not in the destination's SCC, so
+- The planner used to fail on cost: the step down into the shaft cost as a fall. `dropCost`
+  weighed 1,000 per 96 units of the 2,200 (fall damage; the server skips its fall check for a
+  swimmer, `CheckFall` with `!liveSwimming`), about 22,000 tenths of a cell, so the search flooded
+  the world first (the leg from the ramp took 4.4 s). Since #1318 a swimming planner's step between
+  two wet cells costs no drop (`Planner.fall`; the step's depth is a swim's length, counted by
+  `LongestSwim`), and the same leg takes 0.0 s. Planned in three legs (destination to the shaft's
+  floor, to the tunnel's middle, to the gatekeeper, each from where the one before ended and each
+  within the walker's 400,000 cells), **all 14 gatekeepers route** on the owner's caches
+  (`TestOwnerSignsGateRoutes`): longest swims 2,200 to 2,400 for the shaft, about 1,100 along the
+  tunnel and 500 to 570 more to the dry end, 2,840 to 4,020 units for the whole way (80 s at
+  swim speed 50), under the elf mage's budget of 8,427. Each leg takes at most 0.2 s after the caches load. A
+  single search from the destination is not what the test asserts: the issue's scratch run ended
+  `ErrBudget` for 13 of the 14, so the way needs the waypoints.
+- A member still plans no trip over it: the gatekeeper is not in the destination's SCC, so
   `navDistance` is false and the trip search never takes the leg, nor any `ssq_*` spot near it
   (the test asserts both). The dungeon spots stay reachable from the inside landing of a
   gatekeeper only.
 
-What a route would need, all three (#1318): the cell planner weighs a step out of a wet cell as
-a swim, not a fall; a walk of the gatekeeper leg may swim about 4,000 units, which is one breath
-of 24 s only for 1,200 (`swimBudget` limits it by HP, as a follower's) and takes a drowning check
-of its own; and the trip search ranks the leg by a swim-aware distance, as `navDistance` is the
-dry hierarchy's.
+What a walk needs, still open (#1379): a walk of the gatekeeper leg may swim about 4,000 units,
+which is one breath of 24 s only for 1,200 (`swimBudget` limits it by HP, as a follower's) and
+takes a drowning check of its own and the three legs' waypoints; the trip search ranks the leg
+by a swim-aware distance, as `navDistance` is the dry hierarchy's; and an e2e scenario walks a
+member to the necropolis with no GM teleport.
 
 ### 3. `botclient`: door table and walker
 
@@ -1554,6 +1562,48 @@ unreachable (with a reason).
     segment in flight, is the given-up segment's answer: it counts no desync and sets no hold, the
     segment in flight waits for its own answer, and `nav late answer` logs it at info level
     (`walker.lateAnswer`). Any other move forgets the given-up segments.
+  - **Answers of earlier clicks before a segment's own** (#1309). The same order holds for every
+    click the bot sent before the segment in flight, and the server sends a click's start frame
+    first and its blocked correction after it (`move/controller.go` `blocked` runs from a timer
+    step, never inside `MoveToLocation`), before it takes the next click (`startLiveMove` re-steers
+    a walk under way and sends no stop or correction for it). So while a segment is unanswered:
+    - A blocked correction farther than `walkSlop` from where the segment started is no answer of
+      the segment: the segment's own first step closed at once is a start frame at its origin, and
+      a block comes only after the start frame. `Brain.earlierStop` takes it. It is charged to the
+      given-up segment whose start frame was read (`walker.stale`: a late answer, or an answered
+      segment given up at its deadline), as a click-ahead's previous segment is (`staleStop`: at
+      its end it is its arrival, short of it a blocked stop, `nav_blocked_total` and an avoided
+      line on that segment's line). Otherwise, when a click of another rule went out before the
+      segment (`walker.foreignAt`: an attack or talk approach blocked, a move), it charges
+      nothing. The segment keeps waiting for its own answer either way.
+    - A move toward elsewhere than the segment's end, after a click of another rule sent before
+      it, is a leg of that click's route: no desync, no latency sample, `nav foreign answer` logs
+      it at info level. A move click's legs are all `MoveToLocation`s. An attack or talk
+      approach's start frame is a `MoveToPawn` (`controller.go` `MoveToPawn` sets the follow
+      target on the start event, routed or not), which the walker never reads; the legs after it
+      of a routed approach are `MoveToLocation`s (`segmentAdvanced` clears the follow target,
+      `move/creature.go` `startNextWaypointLocked` starts the next leg). After a move click (`walker.foreignMove`; the server always answers it with a start
+      frame) the segment keeps waiting, and the click keeps its place, so that every later leg of
+      its route is read the same way until the segment's own answer. After an attack or talk
+      click such a move cannot be told from the segment's own desync, so the harmless reading is
+      taken: the segment is dropped and the walker holds, as after a desync, with no counter.
+    - A late answer's segment the server routes is a limit: its first leg is read as its late
+      answer, and its next leg, a move toward elsewhere sent before the server takes the segment in
+      flight's click, cannot be told from that segment's own desync. It is read as the desync
+      (`nav_desync_total`, a hold, then a replan; the pinned #1274 spec), which costs one replan.
+      The walker's segments are straight lines the walker's check passed (`segmentOK`), so the
+      server routes one only where its own check differs.
+    - What cannot be told is read as before: a correction within `walkSlop` of where the segment
+      started may be its own closed first step or an earlier click's block there, and is charged
+      to the segment, which is then dropped; the segment's real answer, if it comes, is read as
+      another rule's move (a hold, no counter). The same holds for a given-up segment whose own
+      start frame was a closed first step (Origin equal to Dest). A click of another rule the
+      server rejected (`ActionFailed`) sends no start frame: the first move after it, if it is
+      the segment's desync, is read as that click's and counts none, and the segment then
+      waits for an answer that does not come until the watchdog gives it up. A click older than
+      `walkForeignWait` when the segment went out is taken as answered.
+    - A correction after the segment's own answer is its own: the server cannot block an earlier
+      click's walk once it took the next click.
   - **More desyncs in the home runs of 2026-12-14** (#1274) were not the server. The release the
     server moved to (v0.2.14 to v0.2.15) changed no movement, geodata or pathfinding file, and the
     excess followed the bot process's late wakeups (`wake_lag_us`), not the server or the bot's
