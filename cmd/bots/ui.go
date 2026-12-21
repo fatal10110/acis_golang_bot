@@ -83,6 +83,9 @@ type uiOptions struct {
 	// party is the organizer's band and spread (-party-band,
 	// -party-max-spread), panel settings.
 	party partyOptions
+	// maxProcs is the CPU cap (-max-procs); 0 is half the logical CPUs.
+	// Applied at start, not a panel setting.
+	maxProcs int
 	// explicit are the flags given on the command line.
 	explicit map[string]bool
 }
@@ -121,6 +124,7 @@ func parseUIFlags(args []string, stderr io.Writer) (uiOptions, error) {
 	fs.StringVar(&o.metrics, "metrics", "", "loopback address (for example 127.0.0.1:6060) that serves live metrics at "+botmetrics.VarsPath+"; default: serve none (the panel's dashboard shows them)")
 	fs.StringVar(&o.pprof, "pprof", "", pprofUsage)
 	addOutcomeLogFlag(fs, &o.outcomeLog)
+	addMaxProcsFlag(fs, &o.maxProcs)
 	fs.StringVar(&o.listen, "listen", defaultListen, "loopback address the web panel serves on (open http://ADDR/ in a browser)")
 	if err := fs.Parse(args); err != nil {
 		return o, err
@@ -144,6 +148,8 @@ func parseUIFlags(args []string, stderr io.Writer) (uiOptions, error) {
 		return o, errors.New("-name-marker and -name-marker-at go with -prefix")
 	case o.maxOnline < 1:
 		return o, fmt.Errorf("-max-online %d: want 1 or more", o.maxOnline)
+	case o.maxProcs < 0:
+		return o, checkMaxProcsFlag(o.maxProcs)
 	case (o.importPrefix == "") != (o.importCount == 0):
 		return o, errors.New("-import-prefix and -import go together")
 	case o.importPrefix == "" && (flagSet(fs, "import-marker") || flagSet(fs, "import-marker-at")):
@@ -346,6 +352,7 @@ func playUI(ctx context.Context, o uiOptions, stderr io.Writer) error {
 	defer startCrashLog(filepath.Join(dir, crashFileName), "ui", stderr)()
 	ring := botpanel.NewRing(logLines)
 	log := slog.New(ring.Handler(slog.NewTextHandler(stderr, nil), nil))
+	procs := applyMaxProcs(o.maxProcs, log)
 	if err := prepareRegistry(reg, o, log); err != nil {
 		return err
 	}
@@ -479,7 +486,7 @@ func playUI(ctx context.Context, o uiOptions, stderr io.Writer) error {
 			cancel()
 		}
 	})
-	log.Info("panel starts", "url", "http://"+ln.Addr().String()+"/", "data_dir", dir, "max_online", o.maxOnline, "allowlisted", o.allowlisted)
+	log.Info("panel starts", append([]any{"url", "http://" + ln.Addr().String() + "/", "data_dir", dir, "max_online", o.maxOnline, "allowlisted", o.allowlisted}, procs.attrs()...)...)
 	err = sup.Run(ctx)
 	cancel()
 	wg.Wait()

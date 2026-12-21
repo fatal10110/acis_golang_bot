@@ -194,10 +194,11 @@ Used by `swarm` and `ui`. All endpoints accept loopback addresses only.
 | `-metrics ADDR` | Serves live counters as JSON at `/debug/vars` (for example `127.0.0.1:6060`). The panel's dashboard shows them without it. |
 | `-pprof ADDR` | Serves Go profiles at `/debug/pprof/`. Heap profiles can hold strings: an owner diagnostic. |
 | `-outcome-log FILE` | One JSON line per farming bot's spot stay (spot, class, level, minutes, experience, adena, deaths, kills, the model's estimate). No names, no chat. Rotated past 64 MiB, one older file kept. |
+| `-max-procs N` | The CPU cap: how many OS threads run Go code at once (about N cores). The `GOMAXPROCS` environment variable wins when it is a positive number. Default: half the logical CPUs rounded down, at least 1. The start line logs the value and its source. |
 | `-crash-file FILE` | `swarm` only: where the Go runtime's crash output is kept besides stderr. Default `crash.log` in `acis-bots` under the user's config directory; `ui` writes it to `-data-dir`. |
 
 To bound memory, cap the number of bots (`-bots`, `-max-online`) and set the `GOMEMLIMIT`
-environment variable, for example `GOMEMLIMIT=1GiB`.
+environment variable, for example `GOMEMLIMIT=1GiB`. CPU is bounded by `-max-procs`.
 
 ## `bots geopack`
 

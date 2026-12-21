@@ -96,6 +96,8 @@ type swarmOptions struct {
 	// crashFile keeps the runtime's crash output (-crash-file); empty is
 	// crash.log in the default data directory.
 	crashFile string
+	// maxProcs is the CPU cap (-max-procs); 0 is half the logical CPUs.
+	maxProcs int
 }
 
 func parseSwarmFlags(args []string, stderr io.Writer) (swarmOptions, error) {
@@ -133,11 +135,15 @@ func parseSwarmFlags(args []string, stderr io.Writer) (swarmOptions, error) {
 	fs.StringVar(&o.pprof, "pprof", "", pprofUsage)
 	addOutcomeLogFlag(fs, &o.outcomeLog)
 	fs.StringVar(&o.crashFile, "crash-file", "", crashFileUsage)
+	addMaxProcsFlag(fs, &o.maxProcs)
 	if err := fs.Parse(args); err != nil {
 		return o, err
 	}
 	if fs.NArg() > 0 {
 		return o, fmt.Errorf("unexpected arguments %q", fs.Args())
+	}
+	if err := checkMaxProcsFlag(o.maxProcs); err != nil {
+		return o, err
 	}
 	switch *placement {
 	case "suffix":
@@ -266,6 +272,7 @@ func runSwarm(ctx context.Context, args []string, stderr io.Writer) int {
 		}
 	}
 	log := slog.New(slog.NewTextHandler(stderr, nil))
+	procs := applyMaxProcs(o.maxProcs, log)
 	dialOpt, _ := botclient.ParseLocalAddr(o.localAddr) // validated by parseSwarmFlags
 	clock := botclient.SystemClock{}
 	p, _ := findPreset(o.persona) // validated by parseSwarmFlags
@@ -380,7 +387,7 @@ func runSwarm(ctx context.Context, args []string, stderr io.Writer) int {
 	// Deferred after the bots are joined below: the profiles stay available
 	// until every bot returned.
 	defer servePprof(ctx, pln, log)()
-	log.Info("swarm starts", "bots", len(bots), "support", o.support, "workshops", o.workshops, "parties", parties != nil, "prefix", o.accounts.Prefix, "persistent", o.accounts.Persistent, "allowlisted", o.allowlisted)
+	log.Info("swarm starts", append([]any{"bots", len(bots), "support", o.support, "workshops", o.workshops, "parties", parties != nil, "prefix", o.accounts.Prefix, "persistent", o.accounts.Persistent, "allowlisted", o.allowlisted}, procs.attrs()...)...)
 	// The organizer plans until every bot returned (a signal, or the
 	// credential breaker), then it is stopped and joined.
 	partyCtx, stopParties := context.WithCancel(ctx)
