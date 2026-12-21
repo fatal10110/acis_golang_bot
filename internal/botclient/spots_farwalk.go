@@ -66,11 +66,12 @@ func (b *Brain) claimFar(here navPoint, now time.Time) bool {
 	var fars []far
 	for i := range r.spots {
 		sp := &r.spots[i]
-		if v.avoid.held(i, now) || !r.HasRoomFor(i, w) || !(b.spotFitsBand(sp, lo, hi, now) || starter && b.starterFits(sp, now)) {
+		if v.avoid.held(i, now) || !r.HasRoomFor(i, w) {
 			continue
 		}
+		// The window first: the fit is the pack-fight model.
 		line := math.Sqrt(float64(horizontal2(here.at, Point{X: sp.Center.X, Y: sp.Center.Y})))
-		if line > near && line <= float64(p.FarWalk) {
+		if line > near && line <= float64(p.FarWalk) && (b.spotFitsBand(sp, lo, hi, now) || starter && b.starterFits(sp, now)) {
 			fars = append(fars, far{i: i, line: line})
 		}
 	}
