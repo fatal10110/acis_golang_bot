@@ -80,7 +80,29 @@ func (b *Brain) packFits(s *datapack.Spot, now time.Time) bool {
 // packOdds are packFits's terms: the bot's margin at s (fitMargin) and its
 // packFight with the crew present at now; not ok with no margin or nothing
 // to judge by.
+//
+// A pick asks a spot's odds again and again: the running pick's memo
+// (fightMemo) keeps them for it.
 func (b *Brain) packOdds(s *datapack.Spot, now time.Time) (margin, kill, die float64, ok bool) {
+	m := b.spot.memo(now)
+	if m != nil {
+		if o, hit := m.odds[s]; hit {
+			return o.margin, o.kill, o.die, o.ok
+		}
+		m.computed++
+	}
+	margin, kill, die, ok = b.fightOdds(s, now)
+	if m != nil {
+		if m.odds == nil {
+			m.odds = make(map[*datapack.Spot]spotOdds)
+		}
+		m.odds[s] = spotOdds{margin: margin, kill: kill, die: die, ok: ok}
+	}
+	return margin, kill, die, ok
+}
+
+// fightOdds is packOdds without the memo.
+func (b *Brain) fightOdds(s *datapack.Spot, now time.Time) (margin, kill, die float64, ok bool) {
 	bd := b.build()
 	margin = b.fitMargin(&bd, s)
 	if margin <= 0 {

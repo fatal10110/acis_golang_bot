@@ -194,7 +194,15 @@ GOMEMLIMIT=1GiB bots swarm \
   reset when a bot enters the world. Two accounts whose logins always fail keep it stepping, so a
   healthy bot that reconnects then may wait up to 2 min.
 - `-game <public host:port>` when `Hostname` is not public (section 2).
-- The bot cap (`-bots`) and `GOMEMLIMIT` bound the process on the owner's machine.
+- The bot cap (`-bots`), `GOMEMLIMIT` and the CPU cap (`-max-procs`) bound the process on the owner's
+  machine. `-max-procs N` (on `bots swarm` and `bots ui`) sets how many OS threads run Go code at
+  once, so the process uses about N cores; the GC's workers count inside it. The `GOMAXPROCS`
+  environment variable wins over the flag when it is a positive number. With neither, the default is
+  half the logical CPUs rounded down, at least 1 (8 of 16): one constant, `cpuShareDivisor` in
+  `cmd/bots/maxprocs.go`, the owner's to change. The start line (`swarm starts`, `panel starts`)
+  logs `max_procs`, `max_procs_source` (`flag`, `env` or `default`) and `cpus`. Setting the limit
+  from the flag or the default turns off Go's own cgroup-limit default. Home run 86b7ec3 held 14.9
+  of 16 cores for 23 h without the cap (#1385).
 - **Late wakeups (#1287).** `wake_lag_us` is how late a brain's timer ran after it was due, summed
   since the start. In the home runs of 2026-12-13 and 12-14 it showed seconds to minutes of
   lateness for hours in some runs and not in others (`docs/navigation.md`, "More desyncs in the
@@ -206,7 +214,7 @@ GOMEMLIMIT=1GiB bots swarm \
     for tens of seconds to about three minutes, and then they stopped with no change in the
     process. A bot's own code does not switch off at one hour in the same process, so the process
     was probably not scheduled (CPU or memory pressure, background throttling, power plan,
-    sleep). The bot cannot see or set that, and the bot's resource cap has no CPU term.
+    sleep). The bot cannot see what held the process; its own CPU term is the `-max-procs` cap, which leaves the PC the other cores.
   - *The bot's, found and fixed.* After a stall the brain's timer and its event queue are both
     ready, and Go's `select` picks one at random: half the time the wake ran before the events
     queued meanwhile were applied, so it decided on a world as old as the stall, and could give
@@ -232,7 +240,7 @@ GOMEMLIMIT=1GiB bots swarm \
       repository) say what held the process;
     - a `last_gc_pause` of seconds, or `num_gc` rising fast with `heap_inuse_bytes` near the
       `GOMEMLIMIT` cap, is memory pressure: the cap (`-bots`, `GOMEMLIMIT`) is too tight for the
-      load;
+      load (a process that sits at its `-max-procs` cores for long is CPU-bound: raise the cap or lower `-bots`);
     - `working_set_bytes` far above `heap_inuse_bytes` plus the stacks (about 8 KiB per goroutine
       at least) is memory the runtime holds but the heap does not use; a working set that keeps
       growing across the run while the heap does not is the thing to profile (`-pprof`);

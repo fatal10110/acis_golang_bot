@@ -320,6 +320,9 @@ type spotVisit struct {
 	idleSince, idleSeen time.Time
 	// retryAt is when the bot may look for a spot again after finding none.
 	retryAt time.Time
+	// fights is the running pick's memo of the spots' pack fights, nil
+	// between picks (fightMemo).
+	fights *fightMemo
 	// avoid are the spots the bot moved on from, until a time.
 	avoid holds[int]
 	// failed are the spots of the bot's current run of walks that ended
@@ -679,6 +682,7 @@ func (b *Brain) overRisk(now time.Time) bool {
 // trip falls back to its own level (claimOwn, #849) and to no other
 // fallback, and gives back a spot that fits neither (docs/parties/spots.md).
 func (b *Brain) pickSpot(now time.Time) {
+	defer b.spot.closeFights(b.spot.openFights(now))
 	here, ok := b.locate(b.standing(now))
 	b.spot.adrift = false
 	if ok {
@@ -709,27 +713,41 @@ type spotCand struct {
 // holds.
 func (b *Brain) spotCands(here navPoint, now time.Time) []spotCand {
 	lo, hi, _ := b.fitBand()
-	return b.candsWhere(here, now, func(s *datapack.Spot, now time.Time) bool { return b.spotFitsBand(s, lo, hi, now) })
+	return b.candsNear(here, now, func(s *datapack.Spot, now time.Time) bool { return b.spotFitsBand(s, lo, hi, now) })
 }
 
 // lowerCands are the spots under the bot's level window that pass the
 // model (lowerFits) the bot may claim standing at here, as spotCands.
 func (b *Brain) lowerCands(here navPoint, now time.Time) []spotCand {
-	return b.candsWhere(here, now, b.lowerFits)
+	return b.candsNear(here, now, b.lowerFits)
 }
 
-// candsWhere are the spots fit passes, as spotCands.
+// candsWhere are the spots fit passes, as spotCands, asking fit of every
+// spot the bot does not hold or avoid, whatever its distance: for a fit
+// that learns something of each spot it is asked of (claimHuntSpot's why).
 func (b *Brain) candsWhere(here navPoint, now time.Time, fit func(*datapack.Spot, time.Time) bool) []spotCand {
+	return b.scanCands(here, now, fit, true)
+}
+
+// candsNear is candsWhere for a fit that is only a verdict: it asks the
+// cheap checks first, so fit (the pack-fight model) runs only on the spots
+// within the pick's straight-line reach, and never on one beyond it.
+func (b *Brain) candsNear(here navPoint, now time.Time, fit func(*datapack.Spot, time.Time) bool) []spotCand {
+	return b.scanCands(here, now, fit, false)
+}
+
+// scanCands is the loop of candsWhere (fitFirst) and candsNear.
+func (b *Brain) scanCands(here navPoint, now time.Time, fit func(*datapack.Spot, time.Time) bool, fitFirst bool) []spotCand {
 	r, v, p := b.cfg.Spots, &b.spot, &b.persona.Spots
 	far := max(float64(p.MaxTravel), float64(p.Wander))
 	var cands []spotCand
 	for i := range r.spots {
 		sp := &r.spots[i]
-		if (v.held && i == v.idx) || v.avoid.held(i, now) || !fit(sp, now) {
+		if (v.held && i == v.idx) || v.avoid.held(i, now) || fitFirst && !fit(sp, now) {
 			continue
 		}
 		line := math.Sqrt(float64(horizontal2(here.at, Point{X: sp.Center.X, Y: sp.Center.Y})))
-		if line > far {
+		if line > far || !fitFirst && !fit(sp, now) {
 			continue
 		}
 		at, ok := b.spotPoint(i, here)
@@ -918,7 +936,7 @@ func (b *Brain) claimOwn(here navPoint, now time.Time) bool {
 	if v.held && (!b.misfit() || p.Fits(&r.spots[v.idx], own)) {
 		return true
 	}
-	cands := b.candsWhere(here, now, b.spotFits)
+	cands := b.candsNear(here, now, b.spotFits)
 	order, n := b.claimOrder(cands, now)
 	w := b.spotWeight()
 	i, ok := r.ClaimN(order[:n], w)

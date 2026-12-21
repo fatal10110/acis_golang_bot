@@ -52,7 +52,7 @@ func (b *Brain) starterFits(s *datapack.Spot, now time.Time) bool {
 // (pickSpot looks every spotRetry, overRisk) or it outlevels it. It reports
 // whether the bot claimed one.
 func (b *Brain) claimStarter(here navPoint, now time.Time) bool {
-	return b.starterMode() && b.takeStarter(b.candsWhere(here, now, b.starterFits))
+	return b.starterMode() && b.takeStarter(b.candsNear(here, now, b.starterFits))
 }
 
 // starterMode reports whether claimStarter looks for a starter spot: a
