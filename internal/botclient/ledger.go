@@ -48,9 +48,10 @@ func (s LedgerSource) String() string {
 // Ledger is the global demand ledger of a StoreRegistry (DH3,
 // docs/demand-hunts.md): what the market board's buyers want, each item
 // followed to its source, less the supply. RunLedger builds a new one every
-// demandGap; a Ledger is never changed once built, so its readers (the
-// brains, the organizers, the panel) share it and never mutate it, its
-// slices included. A nil *Ledger is the empty ledger.
+// demandGap; a Ledger is never changed once built but for its memo of
+// hunt order answers (OrdersOpen), filled under its own mutex, so its
+// readers (the brains, the organizers, the panel) share it and never mutate
+// it, its slices and the answers it hands out included. A nil *Ledger is the empty ledger.
 type Ledger struct {
 	// Built is when it was built.
 	Built time.Time
@@ -61,6 +62,8 @@ type Ledger struct {
 	// m is the travel map it was built from, read-only: its hunt orders
 	// read its drops and levels (Orders).
 	m *TravelMap
+	// memo is its answers to OrdersOpen.
+	memo ordersMemo
 }
 
 // LedgerItem is the demand of one item.
