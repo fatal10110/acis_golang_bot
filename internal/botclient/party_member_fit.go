@@ -27,8 +27,27 @@ func (b *Brain) bandPackFits(s *datapack.Spot, lo, hi int, now time.Time) bool {
 	if !b.persona.Spots.WideBand(lo, hi) {
 		return true
 	}
-	mdie, ok := b.lowestDie(s, lo)
+	mdie, ok := b.lowestDieAt(s, lo, now)
 	return !ok || mdie >= margin*kill
+}
+
+// lowestDieAt is lowestDie, kept by the running pick's memo (fightMemo).
+func (b *Brain) lowestDieAt(s *datapack.Spot, lo int, now time.Time) (float64, bool) {
+	m := b.spot.memo(now)
+	if m == nil {
+		return b.lowestDie(s, lo)
+	}
+	k := lowKey{s, lo}
+	if o, hit := m.die[k]; hit {
+		return o.die, o.ok
+	}
+	m.computed++
+	die, ok := b.lowestDie(s, lo)
+	if m.die == nil {
+		m.die = make(map[lowKey]lowOdds)
+	}
+	m.die[k] = lowOdds{die: die, ok: ok}
+	return die, ok
 }
 
 // lowestDie is how long, in seconds, the shortest lived of the bot members

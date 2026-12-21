@@ -773,6 +773,7 @@ type tripLabel struct {
 // last found nothing, so a spot with room under the cap comes first however
 // dearer its path.
 func (b *Brain) planTrip(here navPoint, now time.Time, full bool) {
+	defer b.spot.closeFights(b.spot.openFights(now))
 	r, p, w := b.cfg.Spots, &b.persona.Spots, b.spotWeight()
 	lo, hi, _ := b.fitBand()
 	band := func(i int) bool { return b.spotFitsBand(&r.spots[i], lo, hi, now) }
@@ -800,6 +801,7 @@ func (b *Brain) starterTrip(here navPoint, now time.Time, onward int) bool {
 	if !b.starterMode() {
 		return false
 	}
+	defer b.spot.closeFights(b.spot.openFights(now))
 	r := b.cfg.Spots
 	b.trip.onward = onward
 	starter := func(i int) bool { return b.starterFits(&r.spots[i], now) }
@@ -934,7 +936,9 @@ func (b *Brain) planPath(here navPoint, now time.Time, towns []Point, within flo
 }
 
 // tripSpots pushes the walks from destination l to the spots within reach
-// (squared, straight line) of it that are not avoided, pass fits (planTrip's
+// (squared, straight line) of it that are not avoided, pass fits (asked only
+// of the spots within reach: fits is the pack-fight model, so it comes after
+// the cheap checks) (planTrip's
 // tier: the bot's level, a leader its bot members' band, fitBand, with room
 // for its weight, spotWeight, under the cap first; starterTrip's: a starter
 // spot) and lie in its SCC.
@@ -942,8 +946,7 @@ func (b *Brain) tripSpots(l tripLabel, reach int64, walk func(float64) float64, 
 	r, v := b.cfg.Spots, &b.spot
 	for i := range r.spots {
 		sp := &r.spots[i]
-		if v.avoid.held(i, now) || !fits(i) ||
-			horizontal2(l.p.at, Point{X: sp.Center.X, Y: sp.Center.Y}) > reach {
+		if v.avoid.held(i, now) || horizontal2(l.p.at, Point{X: sp.Center.X, Y: sp.Center.Y}) > reach || !fits(i) {
 			continue
 		}
 		at, ok := b.spotPoint(i, l.p)

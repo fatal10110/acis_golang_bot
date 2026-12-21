@@ -259,7 +259,7 @@ func (b *Brain) demandCands(here navPoint, now time.Time) []spotCand {
 	if len(wants) == 0 {
 		return nil
 	}
-	return b.candsWhere(here, now, func(s *datapack.Spot, now time.Time) bool {
+	return b.candsNear(here, now, func(s *datapack.Spot, now time.Time) bool {
 		return b.lowerFits(s, now) && len(b.wantSources(s, wants)) > 0
 	})
 }
