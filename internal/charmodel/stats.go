@@ -260,9 +260,11 @@ func BowReuse(worn []datapack.Item) time.Duration {
 // monster carries nothing. BowReuse is the reuse of the bow in its right hand
 // (Combat.BowReuse), Dual whether that hand holds a dual weapon
 // (Combat.Dual). A template with a passive the pipeline cannot build, which
-// the server refuses to spawn, has the zero profile.
+// the server refuses to spawn, has the zero profile. The result is memoized
+// by what the pipeline reads of n (monster_memo.go), so it costs a lookup
+// after its first call.
 func Monster(n datapack.NPC) Profile {
-	return MonsterFighter(n).Profile
+	return memoProfile(n)
 }
 
 // MonsterFighter is n as a side of a fight: Monster's profile, its level,
