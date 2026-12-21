@@ -1574,10 +1574,12 @@ server, the session's sender gains a guard.
 - Its numbers are the pacer's with a stated margin, far inside the server's: gaps at 80 % of
   the pacer's (a bypass every 400 ms where the server asks 100, an emote every 2.4 s against 2,
   a drop every 1.6 s against 1, a craft every 400 ms against 300) and a bucket two frames
-  larger. The exact numbers cannot be used. The pacer is given the instant the brain read
-  before it decided; the guard sees a frame when it arrives, later by the time the decision
-  took, and the brain does send at the boundary. Two bypasses the pacer saw 500 ms apart can
-  reach the guard 499 ms apart. A guard at the server's numbers would be of no use either:
+  larger. The exact numbers cannot be used. The brain checks a gate just before the write
+  and stamps it just after (`WriteInstant`), and the guard's instant falls between the two, so
+  a gate the pacer spaced a gap apart is never closer than that gap at the guard, whatever a
+  stalled pass took. The margin covers what those instants do not: the frame bucket's refill
+  and the clock's resolution, and the brain does send at the boundary. A guard at the
+  server's numbers would be of no use either:
   the present brain stays under 15 frames in a second where the server allows 160.
 - It starts full when the session starts to play, as the pacer does, so it does not count the
   frames of entering the game.
