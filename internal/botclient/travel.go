@@ -936,12 +936,11 @@ func (b *Brain) planPath(here navPoint, now time.Time, towns []Point, within flo
 }
 
 // tripSpots pushes the walks from destination l to the spots within reach
-// (squared, straight line) of it that are not avoided, pass fits (asked only
-// of the spots within reach: fits is the pack-fight model, so it comes after
-// the cheap checks) (planTrip's
+// (squared, straight line) of it that are not avoided, pass fits (planTrip's
 // tier: the bot's level, a leader its bot members' band, fitBand, with room
 // for its weight, spotWeight, under the cap first; starterTrip's: a starter
-// spot) and lie in its SCC.
+// spot) and lie in its SCC. fits is the pack-fight model, so it is asked only
+// of the spots within reach, after the cheap checks.
 func (b *Brain) tripSpots(l tripLabel, reach int64, walk func(float64) float64, now time.Time, fits func(int) bool, push func(tripLabel)) {
 	r, v := b.cfg.Spots, &b.spot
 	for i := range r.spots {
