@@ -89,4 +89,3 @@ func TestSpecPickOrderClaims(t *testing.T) {
 		})
 	}
 }
-
