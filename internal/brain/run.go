@@ -493,20 +493,23 @@ func (b *Brain) due() time.Time {
 	return t
 }
 
-// send writes a's packet if the pacer lets it go out at now, reporting
-// whether it did. It is the one place a frame leaves, and the present pacer
+// send writes a's packet if the pacer lets it go out, reporting whether it
+// did. It is the one place a frame leaves, and the present pacer
 // (botclient.Pacer: FrameRate frames a second, the gates of the kinds the
-// server flood-protects, a keepalive after KeepaliveAfter) bounds it.
+// server flood-protects, a keepalive after KeepaliveAfter) bounds it. The
+// pacer reads and stamps the gate at the write (botclient.WriteInstant), not
+// at now, the instant the pass decided: a pass that stalled must not let a
+// frame leave inside its gate (#1383).
 func (b *Brain) send(a botclient.Action, now time.Time) (bool, error) {
 	g := a.Gate()
-	if !b.pace.Allow(g, now) {
+	if !b.pace.Allow(g, botclient.WriteInstant(b.clock, now)) {
 		b.metrics.Paced()
 		return false, nil
 	}
 	if err := b.out.Send(a.Payload()); err != nil {
 		return false, fmt.Errorf("send game packet: %w", err)
 	}
-	b.pace.Sent(g, now)
+	b.pace.Sent(g, botclient.WriteInstant(b.clock, now))
 	b.metrics.Sent()
 	if a.Kind() == botclient.ActAppear {
 		b.appearing, b.appearedAt = false, now

@@ -1291,18 +1291,20 @@ func (b *Brain) due() time.Time {
 	return t
 }
 
-// send writes a's packet if the pacer lets it go out at now, reporting
-// whether it did.
+// send writes a's packet if the pacer lets it go out, reporting whether it
+// did. The pacer reads and stamps the gate at the write (WriteInstant), not at
+// now, the instant the pass decided: a pass that stalled must not let a frame
+// leave inside its gate. The rest of the brain's state is stamped at now.
 func (b *Brain) send(a Action, now time.Time) (bool, error) {
 	g := a.Gate()
-	if !b.pace.Allow(g, now) {
+	if !b.pace.Allow(g, WriteInstant(b.clock, now)) {
 		b.metrics.Paced()
 		return false, nil
 	}
 	if err := b.out.Send(a.payload); err != nil {
 		return false, fmt.Errorf("send game packet: %w", err)
 	}
-	b.pace.Sent(g, now)
+	b.pace.Sent(g, WriteInstant(b.clock, now))
 	b.metrics.Sent()
 	b.guardSent(a, now)
 	b.fightSent(a, now)

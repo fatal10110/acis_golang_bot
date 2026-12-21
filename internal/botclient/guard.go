@@ -18,11 +18,13 @@ import (
 //
 // Its numbers are the pacer's (pacing.go) with a margin, far inside the
 // server's (160 frames a second, clientstats.go): every gap at 80 % of the
-// pacer's, and a bucket two frames larger. The pacer gets the instant the
-// brain read before it decided; the guard reads its own clock when the frame
-// arrives, later by the time the decision took, so two bypasses 500 ms apart
-// for the pacer can reach the guard 499 ms apart. The exact numbers would
-// trip on that, and the server's would see nothing.
+// pacer's, and a bucket two frames larger. The brain reads and stamps the
+// pacer's gates at the write (WriteInstant), the check just before it and the
+// stamp just after, with the guard's read between them, so two frames of a
+// gate the pacer spaced a gap apart reach the guard at least a gap apart,
+// whatever a stalled pass took (#1383). The margin covers what the pacer's
+// own instants do not: the frame bucket's refill and the clock's resolution.
+// The exact numbers would trip on that, and the server's would see nothing.
 const (
 	// guardFrame is the least time between two frames, 80 % of the pacer's
 	// (time.Second / frameRate); the bucket refills one frame in it.

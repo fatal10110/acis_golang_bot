@@ -99,6 +99,23 @@ func (p *Pacer) Allow(g gate, now time.Time) bool {
 	return gateGaps[g] == 0 || last.IsZero() || now.Sub(last) >= gateGaps[g]
 }
 
+// WriteInstant is the instant of a frame a brain decided at now: now, or the
+// clock's when the pass has run past it. The brain reads its clock once a
+// wake or an event batch and decides every frame of the pass at that instant,
+// however long the pass takes (a starved process stalls between the decision
+// and the write), while the send guard counts a frame when it is written
+// (#1383). A gate must be read and stamped at the write, not at the decision:
+// Allow at the instant before the write and Sent at the instant after it make
+// the guard's own instant fall between the two, so two frames of a gate reach
+// it at least the gap apart whatever the stall. A clock behind now, as a test
+// that decides at its own instant has, leaves now.
+func WriteInstant(c Clock, now time.Time) time.Time {
+	if at := c.Now(); at.After(now) {
+		return at
+	}
+	return now
+}
+
 // Sent records a frame passing g that went out at now.
 func (p *Pacer) Sent(g gate, now time.Time) {
 	p.refill(now)
