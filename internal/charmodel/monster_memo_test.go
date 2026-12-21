@@ -87,10 +87,17 @@ func TestMonsterMemoKey(t *testing.T) {
 	twice, thrice := base, base
 	twice.Combat.Passives = []*modelskill.Definition{statPassive(4408, modelskill.FuncMul, "maxHp", 2)}
 	thrice.Combat.Passives = []*modelskill.Definition{statPassive(4408, modelskill.FuncMul, "maxHp", 3)}
-	cases := []memoCase{{"base", base}, {"bow", bow}, {"dual", dual}, {"hp", hp}, {"run", run}, {"str", str}, {"twice", twice}, {"thrice", thrice}, {"base again", base}}
+	nilPassive := base
+	nilPassive.Combat.Passives = []*modelskill.Definition{twice.Combat.Passives[0], nil}
+	broken := nilPassive
+	broken.Combat.Weapon, broken.Combat.BowReuse = "BOW", 1500*time.Millisecond
+	cases := []memoCase{{"base", base}, {"bow", bow}, {"dual", dual}, {"hp", hp}, {"run", run}, {"str", str}, {"twice", twice}, {"thrice", thrice}, {"one passive and a nil", nilPassive}, {"unbuildable bow", broken}, {"base again", base}}
 	checkMemo(t, cases)
 	if a, b := Monster(twice), Monster(thrice); a.MaxHP == b.MaxHP || a.MaxHP != 2*Monster(base).MaxHP {
 		t.Errorf("same passive id, other value: HP %v and %v, bare %v", a.MaxHP, b.MaxHP, Monster(base).MaxHP)
+	}
+	if got := Monster(broken); got != (Profile{}) {
+		t.Errorf("unbuildable template with a bow = %+v, want the zero profile", got)
 	}
 	if b := Monster(bow); b.BowReuse != bow.Combat.BowReuse || b.Weapon != "BOW" || b.Dual {
 		t.Errorf("bow = %+v", b)
