@@ -4,6 +4,8 @@ import (
 	"cmp"
 	"maps"
 	"slices"
+	"sync"
+	"sync/atomic"
 
 	"github.com/fatal10110/acis_golang_bot/internal/datapack"
 )
@@ -54,6 +56,91 @@ func (o *HuntOrder) Worth(spoils bool) float64 {
 // first, then by template id. Nil for a nil ledger. Orders reads the
 // ledger and the spots, never changes either.
 func (l *Ledger) Orders(spots []datapack.Spot, level int, spoils bool, open func(*datapack.Spot) bool) []HuntOrder {
+	if open == nil {
+		return l.orders(spots, level, spoils, nil)
+	}
+	return l.orders(spots, level, spoils, func(i int) bool { return open(&spots[i]) })
+}
+
+// ordersMemoMax is the most answers a ledger keeps (OrdersOpen): a ledger
+// lives one demandGap, and its readers ask for one answer per level, spoil
+// and set of open spots, a few hundred at most; past it an answer is
+// computed and not kept.
+const ordersMemoMax = 1024
+
+// ordersKey is what an answer of OrdersOpen depends on besides the ledger:
+// the spots (the registry's slice, never changed), the attacker level, the
+// spoil and the open spots as a string of 0 and 1 per spot.
+type ordersKey struct {
+	spots  *datapack.Spot
+	n      int
+	level  int
+	spoils bool
+	open   string
+}
+
+// ordersMemo is a ledger's answers to OrdersOpen. The mutex guards m; the
+// answers are never changed once stored, and are shared by every reader.
+type ordersMemo struct {
+	mu sync.Mutex
+	m  map[ordersKey][]HuntOrder
+	// computes counts the answers computed: those that missed the memo.
+	computes atomic.Int64
+}
+
+// OrdersOpen is Orders over spots with the spots open admits, one flag per
+// spot (len(spots)), answered once per ledger for each level, spoil and set
+// of open spots: a brain asks every demandGap, and a ledger lives one, so
+// the bots of a registry share one computation instead of making their own.
+// The answer is shared: a reader never changes it or its slices. Nil for a
+// nil ledger.
+func (l *Ledger) OrdersOpen(spots []datapack.Spot, level int, spoils bool, open []bool) []HuntOrder {
+	if l == nil || l.m == nil || len(spots) == 0 || len(open) != len(spots) {
+		return nil
+	}
+	flags := make([]byte, len(open))
+	for i, ok := range open {
+		if ok {
+			flags[i] = '1'
+		} else {
+			flags[i] = '0'
+		}
+	}
+	k := ordersKey{spots: &spots[0], n: len(spots), level: level, spoils: spoils, open: string(flags)}
+	c := &l.memo
+	c.mu.Lock()
+	got, ok := c.m[k]
+	c.mu.Unlock()
+	if ok {
+		return got
+	}
+	got = l.orders(spots, level, spoils, func(i int) bool { return open[i] })
+	c.computes.Add(1)
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if prev, ok := c.m[k]; ok {
+		return prev
+	}
+	if len(c.m) < ordersMemoMax {
+		if c.m == nil {
+			c.m = make(map[ordersKey][]HuntOrder)
+		}
+		c.m[k] = got
+	}
+	return got
+}
+
+// hunting reports whether the ledger has a hunt item with units
+// outstanding: without one, Orders is empty whatever the spots.
+func (l *Ledger) hunting() bool {
+	if l == nil || l.m == nil {
+		return false
+	}
+	return slices.ContainsFunc(l.Items, func(it LedgerItem) bool { return it.Hunt > 0 && it.Outstanding > 0 })
+}
+
+// orders is Orders with open by spot index.
+func (l *Ledger) orders(spots []datapack.Spot, level int, spoils bool, open func(int) bool) []HuntOrder {
 	if l == nil || l.m == nil {
 		return nil
 	}
@@ -118,7 +205,7 @@ func (l *Ledger) killWorth(hunt map[int32]LedgerItem, npc int32, share float64) 
 
 // orderSpots are the spots holding npc that open admits (all for a nil
 // open), each with npc's share of its spawns.
-func orderSpots(spots []datapack.Spot, npc int32, open func(*datapack.Spot) bool) []OrderSpot {
+func orderSpots(spots []datapack.Spot, npc int32, open func(int) bool) []OrderSpot {
 	var out []OrderSpot
 	for i := range spots {
 		s := &spots[i]
@@ -129,7 +216,7 @@ func orderSpots(spots []datapack.Spot, npc int32, open func(*datapack.Spot) bool
 				c += float64(mob.Count)
 			}
 		}
-		if c == 0 || open != nil && !open(s) {
+		if c == 0 || open != nil && !open(i) {
 			continue
 		}
 		out = append(out, OrderSpot{Spot: i, Share: c / n, Event: s.Event})

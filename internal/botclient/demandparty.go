@@ -106,14 +106,23 @@ func (b *Brain) earnHour() float64 {
 
 // orderKills are the bot's solo kill times (killTime) against the templates
 // of the ledger's top orderKillsTop hunt orders at its level and spoil, on
-// the spots it may farm (spotOpen); nil before the ledger's first build.
+// the spots it may farm (spotOpen); nil before the ledger's first build. The
+// orders are the ledger's shared answer (OrdersOpen): read, never changed.
 func (b *Brain) orderKills(now time.Time) []OrderKill {
 	r := b.cfg.Spots
 	if r == nil || b.cfg.Market == nil {
 		return nil
 	}
+	led := b.cfg.Market.Ledger()
+	if !led.hunting() {
+		return nil
+	}
 	_, spoils := b.spoilsKills()
-	orders := b.cfg.Market.Ledger().Orders(r.spots, int(b.world.Self.Level), spoils, func(s *datapack.Spot) bool { return b.spotOpen(s, now) })
+	open := make([]bool, len(r.spots))
+	for i := range r.spots {
+		open[i] = b.spotOpen(&r.spots[i], now)
+	}
+	orders := led.OrdersOpen(r.spots, int(b.world.Self.Level), spoils, open)
 	here, onNav := b.locate(b.standing(now))
 	var out []OrderKill
 	for _, o := range orders[:min(len(orders), orderKillsTop)] {
