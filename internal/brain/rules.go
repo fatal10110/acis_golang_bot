@@ -354,10 +354,10 @@ type ruleTable struct {
 	// stopOnly are the stop calls supplied for a name of the play table
 	// without its row (supplyStop), by name.
 	stopOnly map[string]func()
-	// always is set while a feature's always part runs (wire): the rows and
-	// stops it supplies need no feature of the persona's set, and nothing
-	// else may be supplied.
-	always bool
+	// always is the feature whose always part runs (wire), zero for none: the
+	// rows, stops and store fact it supplies need no feature of the persona's
+	// set, only that one, and nothing else may be supplied.
+	always botclient.Feature
 
 	// decision is the fact of the last decision: the rule that holds and
 	// whether the buffer's filter skips it.
@@ -387,7 +387,9 @@ func (b *Brain) supply(which string, list []tableRow, f botclient.Feature, name 
 		panic(fmt.Sprintf("brain: %q is not a row of the %s table", name, which))
 	case list[i].feature != f:
 		panic(fmt.Sprintf("brain: the %s row %q belongs to %s, not %s", which, name, list[i].feature, f))
-	case !b.cfg.Persona.Has(f) && !b.rules.always:
+	case b.rules.always != 0 && f != b.rules.always:
+		panic(fmt.Sprintf("brain: the %s row %q is supplied for %s in the always part of %s", which, name, f, b.rules.always))
+	case !b.cfg.Persona.Has(f) && b.rules.always == 0:
 		panic(fmt.Sprintf("brain: the %s row %q is supplied for %s, which the persona does not name", which, name, f))
 	case r.run == nil:
 		panic(fmt.Sprintf("brain: the %s row %q has no run", which, name))
@@ -415,7 +417,9 @@ func (b *Brain) supplyStop(f botclient.Feature, name string, stop func()) {
 		panic(fmt.Sprintf("brain: %q is not a row of the play table", name))
 	case playTable[i].feature != f:
 		panic(fmt.Sprintf("brain: the play row %q belongs to %s, not %s", name, playTable[i].feature, f))
-	case !b.cfg.Persona.Has(f) && !b.rules.always:
+	case b.rules.always != 0 && f != b.rules.always:
+		panic(fmt.Sprintf("brain: the stop of the play row %q is supplied for %s in the always part of %s", name, f, b.rules.always))
+	case !b.cfg.Persona.Has(f) && b.rules.always == 0:
 		panic(fmt.Sprintf("brain: the stop of the play row %q is supplied for %s, which the persona does not name", name, f))
 	case stop == nil:
 		panic(fmt.Sprintf("brain: the stop of the play row %q is nil", name))
@@ -432,8 +436,8 @@ func (b *Brain) supplyStop(f botclient.Feature, name string, stop func()) {
 // gated panics when a feature's always part supplies what only a feature the
 // persona names may: the always part holds rows and stops.
 func (b *Brain) gated(what string) {
-	if b.rules.always {
-		panic(fmt.Sprintf("brain: %s is supplied in an always part, which holds rows and stops only", what))
+	if b.rules.always != 0 {
+		panic(fmt.Sprintf("brain: %s is supplied in an always part, which holds rows, stops and the store fact only", what))
 	}
 }
 
@@ -474,7 +478,9 @@ func (b *Brain) supplyAfter(name string, f func(rule string, a botclient.Action,
 // goroutine. A brain without the feature has none, and reads only the
 // world's store type.
 func (b *Brain) supplyStoreFact(s *facts.Store) {
-	b.gated("the store fact")
+	if a := b.rules.always; a != 0 && a != botclient.FeatureStore {
+		panic(fmt.Sprintf("brain: the store fact is supplied in the always part of %s", a))
+	}
 	if b.rules.storeFact != nil {
 		panic("brain: the store fact is supplied twice")
 	}

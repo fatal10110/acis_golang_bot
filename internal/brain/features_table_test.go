@@ -85,6 +85,9 @@ func TestFeatureTableWiringErrors(t *testing.T) {
 		{"no place", []featureEntry{{feature: botclient.FeatureSpots, wire: func(*Brain) {}}}, `place "" has no place`},
 		{"nothing to wire", []featureEntry{{place: "spots", feature: botclient.FeatureSpots}}, `wires nothing`},
 		{"an always part with no feature", []featureEntry{{place: "status", always: always}}, `no feature, so no always part`},
+		{"a gated place with no feature", []featureEntry{{place: "rest", wire: always}}, `wired for every set`},
+		{"an always-on place with a feature", []featureEntry{placed("status", botclient.FeatureDuels)}, `has no feature`},
+		{"a feature two entries carry", []featureEntry{placed("combat", botclient.FeatureCombat), placed("rest", botclient.FeatureCombat)}, `both carry combat`},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			defer func() {

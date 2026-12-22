@@ -97,15 +97,27 @@ run whatever the persona names, `command` and `stay` (panel orders), `duel`, `si
 feature table's, not the rule file's: the rule tables have no flag, and a row is supplied by
 the entry of its feature. An entry has a second call, `always`, that the kernel runs for every
 set, before the entry's `wire`, which still runs only when the set names the feature. The
-`always` call supplies rows (`supplyRule`, `supplyStoreRule`) and stops (`supplyStop`, for a
-stop whose row is absent) of the entry's own feature and nothing else: a handler, a call, a
-filter or a `send` hook supplied there panics, and so does a row of a feature the set does not
-name supplied anywhere else. The value of a feature that is off is not built, so the rows and
-stops of an `always` call build what they read themselves and are safe on a feature that is
-off. The stop column still runs in the rule table's order. The alternative, the profile's set
-naming these features, was not taken: it would make a persona that is silent on duels, sieges
-or the store a different bot on each brain. The hunter's table (`TestHunterRuleRows`) keeps
-exactly `duel`, `siege leave` and `store` as the rows it holds beside its features' own.
+`always` call supplies rows (`supplyRule`, `supplyStoreRule`), stops (`supplyStop`, for a stop
+whose row is absent) and the store's fact (`supplyStoreFact`, so the store table is chosen from
+the moment the store session starts, as `decide` does today) of the entry's own feature and
+nothing else: a row, stop or fact of another feature panics, named or not, and so does a
+handler, a call, a filter or a `send` hook supplied there. A row of a feature the set does not
+name supplied anywhere else panics too. The stop column still runs in the rule table's order.
+
+An entry's `always` and `wire` share one value. The value of a feature that is off is not built
+by `wire`, so the always part builds what it reads itself, and for a feature that is named
+`wire` must act on the same one: the brain holds one value for a place, and `valueOf(b, place,
+build)` returns it, building it on the first call (a package variable would be shared by every
+bot of the process). Only the entry of a place builds its value. A feature above reads the value
+of a lower one with `peek(b, place)`, which answers the zero value (nil) for a feature that is
+off, even when its always part built one. When the feature is on, the row of an entry that has
+an always part is supplied once: by the always part with its stop (or the stop through
+`supplyStop` and the row by `wire` without one), and the stop runs once; a row with a stop of
+its own and a stop supplied apart panics when the rules are linked. The alternative, the
+profile's set naming these features, was not taken: it would make a persona that is silent on
+duels, sieges or the store a different bot on each brain. The hunter's table
+(`TestHunterRuleRows`) keeps exactly `duel`, `siege leave` and `store` as the rows it holds
+beside its features' own.
 
 ### The feature table is open by file
 
@@ -116,9 +128,11 @@ package's name in the layer order; `feature`; `wire`, `always` and `tags`), and 
 specs, so two features never edit one file. The wiring order is the layer order above, kept in
 `layerOrder` and held to the line of this section by a test, whatever order Go loads the files
 in. The table is built at first use and panics for a place that is not in the list, a place
-with two entries, and an entry that wires nothing; the first test that builds a brain fails on
-it. A package of the five always-on ones has no `Feature`: its entry has the zero feature and
-its `wire` runs for every set. The kernel's own specs stay in `spec_brains_test.go`.
+with two entries, a feature two entries carry, and an entry that wires nothing; the first test
+that builds a brain fails on it. A package of the five always-on ones (`status`, `inspect`,
+`outcome`, `usemeter`, `partyclaim`) has no `Feature`: its entry has the zero feature, its
+`wire` runs for every set, and it has no always part. Every other entry has a feature, and the
+table panics for one that has none. The kernel's own specs stay in `spec_brains_test.go`.
 
 ### The features
 
@@ -270,13 +284,14 @@ brain and never skipped by it (`docs/agents/test-strategy.md`).
 ### Registration per brain (k-contracts, #1155)
 
 The suite runs every `TestSpec` on the present brain. For the new brain it runs the specs
-registered in `internal/botclient/spec_brains_test.go` (the kernel's) and the `spec_brains_<name>_test.go` of each feature (`TestNewBrainSpecs`): a spec whose tags are
-each `kernel` or a tag of `brain.Tags()`, the tags of the features in the brain's table. A spec
+registered in `internal/botclient/spec_brains_test.go` (the kernel's) and the
+`spec_brains_<name>_test.go` of each feature (`TestNewBrainSpecs`): a spec whose tags are each
+`kernel` or a tag of `brain.Tags()`, the tags of the features in the brain's table. A spec
 whose feature the brain lacks is not in the list, so it does not run and is not counted as
 skipped. `TestBrainRegistration` parses the `// Features:` line of every `TestSpec` (a line may
 run on to a second and ends at the period) and fails when the list and the tags disagree, so the
-first feature that lands makes it fail until its specs are listed, and so does a spec listed twice. The brain under a spec is found
-by the name of the test running it (`TestNewBrainSpecs/...`), and a spec reaches the other brain
+first feature that lands makes it fail until its specs are listed, and so does a spec listed
+twice. The brain under a spec is found by the name of the test running it (`TestNewBrainSpecs/...`), and a spec reaches the other brain
 only through the one builder of the suite (`newSpecBuilt`), which installs the limits check
 whichever brain it builds.
 

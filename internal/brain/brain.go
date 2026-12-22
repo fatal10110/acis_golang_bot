@@ -148,6 +148,8 @@ type Brain struct {
 	// decide, stops and sentHooks after the features wired.
 	rules ruleTable
 	sends sendTable
+	// parts are the values the feature entries built, by place (features.go).
+	parts featureValues
 
 	// The lists below are what the features wire (features.go) and the
 	// kernel runs; each is empty when no feature supplies an entry, and
