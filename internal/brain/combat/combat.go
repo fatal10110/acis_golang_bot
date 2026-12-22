@@ -2,6 +2,7 @@ package combat
 
 import (
 	"cmp"
+	"math/rand/v2"
 	"slices"
 	"time"
 
@@ -94,6 +95,83 @@ type Hooks struct {
 	// attacks the bot's healer or leader (pvp): unknown, false.
 	Archetype func(id int32) (charmodel.Archetype, bool)
 	Peels     func(id int32, now time.Time) bool
+
+	// What the rows of the second half read (critical, heal, outnumbered,
+	// attacked, the fight and the flee). Each is a fact of the feature that
+	// owns it, a nil one is that feature off, and the comment gives the answer.
+
+	// Escaping reports whether a Scroll of Escape's recall holds the bot, so
+	// no heal or drain and no run goes out meanwhile (supplytrip): false.
+	Escaping func(now time.Time) bool
+	// PvPFoe reports whether the bot's target is a player it fights, whose
+	// flee is the PvP layer's break-off (pvp): false.
+	PvPFoe func(now time.Time) bool
+	// InOlympiad reports whether an Olympiad match has been called for the
+	// bot (olympiad; not OlympiadFoe, the drawn opponent): false.
+	InOlympiad func(now time.Time) bool
+	// FirstSummon is the summon of player owner that is fought before it, 0
+	// for none (pvp): none.
+	FirstSummon func(owner int32, now time.Time) int32
+	// DefendTarget is the monster to defend a party mate against, 0 for none
+	// (party): none.
+	DefendTarget func(now time.Time) int32
+	// AssistTarget is the creature to assist the leader against, 0 for none
+	// (partybuffer): none.
+	AssistTarget func(now time.Time) int32
+	// LootQueued reports whether a queued item waits for the loot rule (loot):
+	// false, so a bot with nothing to fight holds the turn of rule "attacked"
+	// as the present row does.
+	LootQueued func(now time.Time) bool
+	// PartyFoes is the party fight's pick (D71 interface 2, partypvp): none.
+	PartyFoes PartyFoes
+	// SupportAllowed reports whether the bot may heal or buff member o
+	// (object id), the support gate of its duel, arena and PvP policy (pvp):
+	// the persona's PvPPolicy.MaySupport. A party skill waits while it refuses
+	// a member within partyBuffReach (partySkillHeld), which combat works out.
+	SupportAllowed func(id int32, o *botclient.Object, now time.Time) bool
+	// PkFightBack starts the PK of a clean attacker the bot fights back at id
+	// (pvp): nothing.
+	PkFightBack func(id int32, now time.Time)
+	// PvPCast is the PvP layer's cast over the rotation against a player
+	// (pvp): the rotation's (RotationCast).
+	PvPCast func(id int32, rot []botclient.Step, underReserve bool, now time.Time) (Action, bool)
+	// SelectPending reports whether a select on id is still unanswered while
+	// the guards hold a swing at it (pvp): false.
+	SelectPending func(id int32, now time.Time) bool
+	// PoleHeld, PoleReposition and SwingHeld are the guards of a swing (pvp):
+	// a pole swing that would reach a bystander is held and repositions the
+	// bot, and no swing the flag guard, the arena edge or the duel follow
+	// holds goes out: false, nothing, false.
+	PoleHeld       func(id int32, now time.Time) bool
+	PoleReposition func(id int32, now time.Time) Action
+	SwingHeld      func(id int32, now time.Time) bool
+	// MeleeInRange reports whether the bot's swing reaches id from where it
+	// stands (pvp): false. It is read only while Ultimate Defense holds the
+	// bot (a pvp cast), where false holds the swing, as the present rule's
+	// "a move would only idle the bot".
+	MeleeInRange func(id int32, now time.Time) bool
+	// ServitorOrder is the order that sends the servitor onto target id, and
+	// ServitorLeading whether the servitor takes the monster's hate first
+	// (servitor): no order, no wait. ServitorStop is the order that recalls
+	// the servitor from the target it holds (servitor): none. The servitor's
+	// state builds the frame, so each answers with the action (the fact
+	// ServitorStop of facts is a value no one fills).
+	ServitorOrder   func(id int32, now time.Time) (Action, bool)
+	ServitorLeading func(id int32, now time.Time) bool
+	ServitorStop    func(now time.Time) (Action, bool)
+	// RestWithheld reports whether the party's gap holds off an MP rest the
+	// bot would take (rest): false.
+	RestWithheld func(now time.Time) bool
+	// KarmaLine is the karma margin of a flee heading (pvp): enters none.
+	KarmaLine facts.KarmaLine
+}
+
+// PartyFoes is the one D71 interface combat declares (docs/new-brain.md "The
+// D71 interfaces", 2): partypvp implements it, the kernel wires it. A nil one
+// is partypvp off.
+type PartyFoes interface {
+	// PartyFoe is the enemy the party fight picks for the bot, 0 for none.
+	PartyFoe(now time.Time) int32
 }
 
 // Deps is what New takes.
@@ -112,6 +190,10 @@ type Deps struct {
 	// Stand is the brain's one sit/stand toggle, shared with every feature
 	// that stands the bot up.
 	Stand *kit.SitStand
+	// Rand is the brain's random source, owned by its goroutine: the side
+	// step, the disengage and the flee heading draw from it. Nil is a source
+	// of its own.
+	Rand  *rand.Rand
 	Hooks Hooks
 }
 
@@ -165,11 +247,22 @@ type Combat struct {
 	blacklist kit.Holds[int32]
 	// reported is the bot's modeled profile, for the finisher.
 	reported botclient.Reported
+	// rng is the random source (Deps.Rand).
+	rng *rand.Rand
+	// fleeing is the run away from an attacker under way (flee.go).
+	fleeing fleeRun
+	// usedAt is when the bot last sent a UseItem of each item template
+	// (ItemSent): the potions' reuse reads it.
+	usedAt map[int32]time.Time
 }
 
 // New is the combat of the bot in d.World.
 func New(d Deps) *Combat {
+	if d.Rand == nil {
+		d.Rand = rand.New(rand.NewPCG(rand.Uint64(), rand.Uint64()))
+	}
 	return &Combat{
+		rng: d.Rand, usedAt: make(map[int32]time.Time),
 		w: d.World, p: d.Persona, travel: d.Travel, markers: d.Markers, build: d.Build, walker: d.Walker,
 		stand: d.Stand, hooks: d.Hooks, tries: make(map[int32]int), blacklist: make(kit.Holds[int32]),
 	}

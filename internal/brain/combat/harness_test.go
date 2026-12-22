@@ -1,6 +1,7 @@
 package combat
 
 import (
+	"math/rand/v2"
 	"testing"
 	"time"
 
@@ -68,7 +69,7 @@ func newRig(t testing.TB, n *botclient.Nav, pos Point, p *botclient.Persona, tra
 	r.walker = walk.New(w, &fakeClock{now: t0}, nil, botmetrics.NewRegistry().NewBot(), n, walk.Hooks{Stand: r.stand.Action})
 	r.c = New(Deps{
 		World: w, Persona: p, Travel: travel, Build: func() facts.Build { return r.build },
-		Walker: r.walker, Stand: r.stand, Hooks: hooks,
+		Walker: r.walker, Stand: r.stand, Hooks: hooks, Rand: rand.New(rand.NewPCG(1, 2)),
 	})
 	return r
 }
@@ -104,6 +105,8 @@ func (r *rig) send(a Action, now time.Time) {
 		r.c.CastSent(a, now)
 	case botclient.ActMove, botclient.ActSitStand:
 		r.c.MoveSent(a, now)
+	case botclient.ActUseItem:
+		r.c.ItemSent(a, now)
 	}
 }
 
