@@ -285,6 +285,7 @@ var beforeFirstRule = []beforeSlot{
 	{name: "demandTick"},
 	{name: "summonGate"},
 	{name: "karmaTick"},
+	{name: "groundLogTick"},
 	{name: "endJoinTrip"},
 	{name: "partyStrandTick"},
 	{name: "carryTick"},

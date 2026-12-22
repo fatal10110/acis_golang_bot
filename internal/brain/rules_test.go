@@ -149,9 +149,10 @@ func TestRulesSlotsAreDistinct(t *testing.T) {
 		}
 		seen[n] = true
 	}
-	// The 17 calls of docs/new-brain.md: 14 ticks, the three filters, the trip.
-	if len(beforeFirstRule) != 18 {
-		t.Errorf("%d slots before the first rule, want the 14 calls, 3 filters and the trip", len(beforeFirstRule))
+	// The 18 calls of docs/new-brain.md: 15 ticks (the ground-pile line's
+	// among them), the three filters, the trip.
+	if len(beforeFirstRule) != 19 {
+		t.Errorf("%d slots before the first rule, want the 15 calls, 3 filters and the trip", len(beforeFirstRule))
 	}
 	for _, n := range kernelSlots {
 		if !seen[n] {
