@@ -60,9 +60,8 @@ func TestRouteReseatSearchesTheBox(t *testing.T) {
 	if q.seat.starts == nil || q.seat.goals == nil {
 		t.Errorf("seated starts %v goals %v, want both ends seated", q.seat.starts, q.seat.goals)
 	}
-	// main spends 11,193 cells here; the cluster boxes bound it at 2,839.
+	// before #1051 the route spent 11,193 cells here; the cluster boxes bound it at 2,839.
 	if used, limit := budget-b.cells, 5000; used > limit {
 		t.Errorf("route spent %d cells, want at most %d", used, limit)
 	}
-	s.path = s.path[:0]
 }
