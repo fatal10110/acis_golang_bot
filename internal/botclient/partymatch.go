@@ -63,7 +63,8 @@ type RoomPolicy struct {
 	Join bool
 	// ListEvery is the time between two room lists of the bot, plus a
 	// random part of up to half of it; the first list comes a random part
-	// of it after the bot may first volunteer.
+	// of it after the bot may first volunteer, at once for a stranded bot
+	// (#946).
 	ListEvery time.Duration
 	// Wait is how long the bot waits for the leader's party invitation
 	// after it asked to enter the room; then it leaves the room.
@@ -96,6 +97,9 @@ type roomVolunteer struct {
 	// next is when the next list is due; zero until the bot first may
 	// volunteer.
 	next time.Time
+	// first is set while next is a random first draw no list has used: the
+	// bot found out it is stranded after the draw lists at once (#1335).
+	first bool
 	// listedAt is when the list request in flight went out, zero for none;
 	// list is its answer, got set once it came.
 	listedAt time.Time
@@ -218,7 +222,13 @@ func (b *Brain) ruleRooms(now time.Time) (Action, bool) {
 		v.next = now
 		if !b.stranded() {
 			v.next = now.Add(b.between(0, pol.ListEvery))
+			v.first = true
 		}
+	}
+	// The spot rule runs after this one, so the bot found out it is stranded
+	// only after it drew its first list: that draw gives way, once.
+	if v.first && b.stranded() {
+		v.next, v.first = now, false
 	}
 	if now.Before(v.next) || !b.cfg.PartyClaims.ListTurn(now) {
 		return Action{}, false
@@ -389,7 +399,7 @@ func roomAnswerAction(accept bool) Action {
 // its next list waits a whole ListEvery from now.
 func (b *Brain) roomGiveUp(now time.Time, pol RoomPolicy) {
 	v := &b.rooms
-	v.next = b.nextRoomList(now, pol)
+	v.next, v.first = b.nextRoomList(now, pol), false
 	v.retry.prune(now)
 	v.retry.set(v.asked.leader, now.Add(pol.Retry))
 	if c := b.cfg.PartyClaims; c != nil {
@@ -449,7 +459,7 @@ func (b *Brain) roomSent(a Action, now time.Time) {
 	switch a.kind {
 	case ActRoomList:
 		v.listedAt, v.list, v.got, v.waiting = now, nil, false, true
-		v.next = b.nextRoomList(now, pol)
+		v.next, v.first = b.nextRoomList(now, pol), false
 	case ActRoomJoin:
 		v.asked = roomAsk{room: v.pick.ID, leader: v.pick.Leader, at: now}
 		v.pick, v.listedAt, v.list, v.got = PartyRoom{}, time.Time{}, nil, false
