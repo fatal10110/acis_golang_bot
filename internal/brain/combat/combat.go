@@ -411,6 +411,24 @@ func (c *Combat) MayFight(id int32, now time.Time) bool {
 	return o != nil && !o.Dead && c.mayFightKind(id, o, now) && !c.blacklist.Held(id, now)
 }
 
+// MayFightKind reports whether MayFight's rules let the bot fight o (object
+// id) at now, apart from its being alive and not blacklisted: pvp's fact when
+// pvp is on (which records the rule on the opponent), else the fallback. The
+// loot's record of a blow reads it. Off: no.
+func (c *Combat) MayFightKind(id int32, o *botclient.Object, now time.Time) bool {
+	return c != nil && o != nil && c.mayFightKind(id, o, now)
+}
+
+// Unfought is the hardest hitter among the live creatures attacking the bot at
+// now that it blacklisted, or 0 when there is none (unfought): the loot rule
+// waits while one is. Off: 0.
+func (c *Combat) Unfought(now time.Time) int32 {
+	if c == nil {
+		return 0
+	}
+	return c.unfought(now)
+}
+
 // mayFightKind is MayFight's rules for o (docs/pvp/targets.md): pvp's fact
 // when it is on, else a fallback that is only the subset of the present
 // fightRule a bot with FightFlagged alone needs: a monster that is

@@ -132,6 +132,7 @@ the first rule.
 | `demandTick` | free | rate limited by its own timer |
 | `summonReady = summonGate()` | free | `headBackTick` and the rules read the gate again at the next decision |
 | `karmaTick` | free | it acts when a karma bot's karma clears; the calls after it see the released spot one decision later |
+| `groundLogTick` | free | it only writes the ground-pile line (#1391) and changes nothing the bot does; its own spacing and the Bot's keep it from writing twice |
 | `endJoinTrip` before `tripToBotLeader` | matters | with the member's own gatekeeper trip still on, `tripToBotLeader` can plan no path and the member leaves the party. `TestSpecOrderJoinTripBeforeFollowTrip` |
 | `partyStrandTick` | free | if `tripToBotLeader` ran first it would find no way back itself and leave the party too; the others read the party it left at the next decision |
 | `carryTick`, `purseTick` | free | `carryTick` removes the claim a purse hangs on, whichever runs first |

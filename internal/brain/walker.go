@@ -53,6 +53,11 @@ type kernelParts struct {
 	// wired is whether the kernel registered the toggle's handler and the
 	// sent hook (kernelWire).
 	wired bool
+	// stoodAt is when the server last told the bot it stood up (the
+	// ChangeWaitType of the bot to standing): the server queues an item cast
+	// and a pickup behind the stand-up. The present brain keeps it for every
+	// stand-up, which the store's own record (walkLate.StoodAt) refines.
+	stoodAt time.Time
 }
 
 // kernelValues returns the brain's kernel parts, building the empty set on
@@ -81,9 +86,12 @@ func (b *Brain) kernelWire(k *kernelParts) {
 		return
 	}
 	k.wired = true
-	handleKind(b, "toggled", func(e botclient.ChangeWaitType, _ time.Time) {
+	handleKind(b, "toggled", func(e botclient.ChangeWaitType, now time.Time) {
 		if e.ObjectID == b.world.Self.ObjectID {
 			k.stand.Settled()
+			if e.Type == botclient.WaitStanding {
+				k.stoodAt = now
+			}
 		}
 	})
 	b.supplySentEvery("walkSent", func(a botclient.Action, now time.Time) {
@@ -104,6 +112,16 @@ func (b *Brain) sitStand() *kit.SitStand {
 	k := b.kernelValues()
 	b.kernelWire(k)
 	return &k.stand
+}
+
+// stoodAt is when the bot last stood up: the store's record when the store set
+// one (walkLate.StoodAt), else the kernel's own.
+func (b *Brain) stoodAt() time.Time {
+	k := b.kernelValues()
+	if k.late.StoodAt != nil {
+		return k.late.StoodAt()
+	}
+	return k.stoodAt
 }
 
 // walkHooks are the late-bound hooks a feature above sets (walkLate) for its
@@ -134,12 +152,7 @@ func (b *Brain) walker() *walk.Walker {
 			}
 			return late.SiegeArea(pos, dest, now)
 		},
-		StoodAt: func() time.Time {
-			if late.StoodAt == nil {
-				return time.Time{}
-			}
-			return late.StoodAt()
-		},
+		StoodAt: b.stoodAt,
 		Dry: func() {
 			if late.Dry != nil {
 				late.Dry()

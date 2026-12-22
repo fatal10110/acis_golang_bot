@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/fatal10110/acis_golang_bot/internal/botclient"
+	"github.com/fatal10110/acis_golang_bot/internal/brain"
 )
 
 // The specs of the ground-pile line (#1391): a bot with more than a set number
@@ -28,7 +29,18 @@ func pileSpec(t *testing.T, buf *bytes.Buffer, n, adena, gear int) *spec {
 	cfg := specConfig()
 	cfg.Travel = botclient.GroundLogTravel()
 	cfg.Persona.Loot.Ground = botclient.GroundNone
-	s := newSpecOf(t, cfg, botclient.LoggingBrain(slog.New(slog.NewTextHandler(buf, nil))))
+	log := slog.New(slog.NewTextHandler(buf, nil))
+	var s *spec
+	if onNewBrain(t) {
+		// The new brain takes its logger from the configuration it is built
+		// with, which the driver gives the builder.
+		s = newSpecBuilt(t, cfg, func(w *botclient.World, q *botclient.Events, out botclient.Sender, clock botclient.Clock, cfg botclient.BrainConfig, _ func(botclient.Sender) botclient.Stepped) botclient.Stepped {
+			cfg.SetLog(log)
+			return brain.NewPartial(w, q, out, clock, cfg)
+		})
+	} else {
+		s = newSpecOf(t, cfg, botclient.LoggingBrain(log))
+	}
 	s.pile(n, adena, gear)
 	return s
 }

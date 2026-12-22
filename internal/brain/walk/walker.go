@@ -1599,7 +1599,7 @@ func (w *Walker) SightOpen(from, to botclient.Point, height float64) bool {
 // dry stand point within pickupStand or gives it up. Without geodata it is
 // true.
 func (w *Walker) PickUpOpen(from, item botclient.Point) bool {
-	if w.nav == nil {
+	if w.size().nav == nil {
 		return true
 	}
 	a := toLoc(from)
@@ -1642,7 +1642,7 @@ func (w *Walker) StandPoint(from, at botclient.Point, rng float64, mode nav.Stan
 // StandPointWhere is standPoint skipping, like a blocked one, every point
 // accept (when set) rejects.
 func (w *Walker) StandPointWhere(from, at botclient.Point, rng float64, mode nav.StandMode, height float64, accept func(botclient.Point) bool) (botclient.Point, bool) {
-	if w.nav == nil {
+	if w.size().nav == nil {
 		return botclient.Point{}, false
 	}
 	t := nav.Target{At: toLoc(at), Range: rng, Mode: mode, CollisionHeight: height}

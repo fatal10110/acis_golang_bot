@@ -351,7 +351,7 @@ model alone.
 | The switch's orders (spoil and corpse around `castRefused`, `castAt`'s clear, the gatekeeper flag, the reverse on `Die`) | The per-kind lists; `castRefused` a derived event emitted in the `SystemMessage` list at today's place | `TestSpecOrderSpoilBeforeCastRefused`, `...CorpseBeforeCastRefused`, `...StandCasterBeforeCastEnd`, `...OnceCastBeforeCastEnd`, `...GatekeeperFlagBeforeTripEnd`, `...CorpseBeforeSpoilOnDie`, `...DeathLogBeforeSpotLeave` |
 | Values from hook to hook (`pvpAt`, the penalty mark, the gatekeeper flag, `enteredDie`, the captured membership) | Fields of the per-event record (`facts.Record`), owned by the kernel, reset for each event | the same specs |
 | The tail (`reactAt`) | The record carries `pvpAt`; the kernel arms `reactAt` after the lists | `TestSpecOrderPvPAfterApply` |
-| `decide`: the table chosen first, then 17 calls before the first rule, 3 that matter | The kernel's rule file: the store fact chooses the table; a `before` list in that file, in today's order, of entries features supply; the two filters (karma, stays) are entries that return a skip set, computed before the rows | `TestSpecOrderJoinTripBeforeFollowTrip`, `...KarmaFilterBeforeRules`, `...BufferStaysBeforeRules`, `...PlayerTownBeforeRules` |
+| `decide`: the table chosen first, then 18 calls before the first rule (17 counted, and the ground-pile line's `groundLogTick`, #1391), 3 that matter | The kernel's rule file: the store fact chooses the table; a `before` list in that file, in today's order, of entries features supply; the two filters (karma, stays) are entries that return a skip set, computed before the rows | `TestSpecOrderJoinTripBeforeFollowTrip`, `...KarmaFilterBeforeRules`, `...BufferStaysBeforeRules`, `...PlayerTownBeforeRules` |
 | The rule table: order, names, attribution, first match wins, the stop column | The kernel's rule file, one list of names under the comment of its order; rows supplied by features; a row's `stop` is the feature's stop call | the rule names the specs assert (every `want`), `TestSpecSessionReleasesAtEachEnd` (not run on the new brain until its features land); the kernel alone: `internal/brain/contracts_test.go` (`contractProofs`) |
 | `send`: the pacer and `out.Send` before any record; `guardSent` before `fightSent`; the rest free | The kernel's `sent` list in one file, after the pacer and the writer (section 4) | `TestSpecOrderSendBeforeRecord`, `TestSpecOrderGuardBeforeFightCount` |
 | `wake`'s calls around the three (`tidyPartyClaim`, `resolveOrder` before; `standDieCheck`, `publishStatus`, `send`, `edgeCross` after) | The kernel's wake, in that order; `tidyPartyClaim` from `partyclaim`, `resolveOrder` from `orders`, `publishStatus` from `status`, `edgeCross` from `walk` | the order and session specs; `brain-orders.md` names them outside its lists, and the kernel's PR adds their rows |
@@ -562,7 +562,7 @@ importing `facts`, `kit` and `view`:
 | partyclaim | — | — |
 | deathpenalty | combat, usemeter, view | — |
 | corpse | combat, pvp, view | spoil |
-| loot | walk, errand, combat, spots, usemeter, shots, pvp, view | — |
+| loot | walk, combat, usemeter, shots, pvp, view | — |
 | farming | combat, spots, servitor, pvp, death | — |
 | death | walk, spots, servitor, orders, pvp, view | — |
 | pvp | walk, combat, spots, usemeter, view | shots |
@@ -953,6 +953,41 @@ them there:
   owns the trip's off state, must set its own walk flag when the trip is nil and fall back to
   `Status.NearestTown` for its start town (hand-off to supplytrip). `OwnWarp` carries no `Gatekeeper`
   field: whether the teleport ends a gatekeeper trip is `Record.Gatekeeper`, set by `gatekeeperFlag`.
+- `loot` (`internal/brain/loot`, `feature_loot.go`) is the rows "overweight" (`Overweight`), "overweight
+  hold" (`OverweightHold`) and "loot" (`Rule`), one handler `loot` on the seven kinds it reads (`Event`:
+  Attack, MagicSkillUse, SpawnItem, DropItem, GetItem, DeleteObject and the bot's own TeleportToLocation),
+  the handlers `lootFailed` (`Failed`) and `lootRefused` (`Refused`), the send hook `lootSent` (`Sent`, every
+  kind: any frame that is no pickup ends the answer a click waits for) and the call `groundLogTick`, a new
+  slot of `beforeFirstRule` after `karmaTick` (the ground-pile line of #1391: the present brain writes it
+  for every set, the new one only for a set that names loot). The entry sets combat's `Hooks.LootQueued`
+  (`Queued`) and orders' `Hooks.StayLeavesMateDrops`. The per-object forgetting is the handler's own, on
+  DeleteObject, GetItem and the warp: pvp's `Forget`, `ForgetPet` and `ForgetAll` are not used (and with
+  pvp off they would never fire). Rule names, `GroundLoot`, `LootPolicy`, the claims (`GroundClaims`) and
+  the grace times (`lootRetry` 3 s, `lootFoughtFor` 1 min, `dropRetry` 30 s, `lootGrace` 15 s,
+  `lootRaidGrace` 300 s, `lootMisses` 3, `lootPause` 2 min) are the present ones. Hooks of loot, each with
+  its off answer on it: `Keeps` (shop's `keepsItem`, D71 row; off, the keep that needs no shop: adena, the
+  Scroll of Escape, `Shop.Keep`, `Potions`, `Shots`, the Restock items, the use meter's supplies, shots'
+  `Keeps`, shadow items, the PvP cures and Recovery scroll, `Persona.Holds`, and the consumables of the
+  build: the arrows of the wielded bow, the reagents of the kit's known skills (a summon's life through
+  servitor's `Life`) and the build's buff potion; left out for the shop's own state: enchant scrolls,
+  spellbooks, dyes, the exchange's and the projects' materials, the next bow of the gear errand; the shop
+  sets its own superset), `BeatsWorn` (gear's `beats` and not `bagFills`, folded into one fact because `bagFills` reads
+  only gear's tables: off, no ground gear is taken), `WearsNext`, `Valuable` and `KeepsForSet` (gear's and
+  valuables': off false, so the overweight recovery drops by weight alone) and the party's keeper:
+  `KeeperTakes` (false), `KeptForKeeper` (false), `KeepForKeeper(id, own)` (nothing; loot takes the head
+  out of its queue itself), `KeeperFits` (true) and `RequeueKept` (nothing; the party puts an item back with
+  `Requeue`). What the features above call down, all nil-safe: `Fits(item)` (the present `lootFits`, the
+  party's `keeperFits` reads it), `Own(id)`, `Requeue(id, own)` and `Queued`. Not loot's, left to the
+  lane that owns it: all of `weightstash.go` (the half-speed stash is the warehouse's), `weightpenalty.go`
+  but the band (`view.WeightBand`, new exports `ImmobileBand` and `SlowBand`), `bagFull` and `spareJewelry`
+  of `lootslots.go` (shop's `junk` and `startShop`), `craftAside`, `saleScroll`, `preparing` and
+  `shopVisit.v` (reads of the shop's keep). Differences from the present brain: with combat off no blow is
+  a fight, so nothing is queued as a kill's (the present brain always applies the fight rule; with pvp off
+  it is combat's fallback `MayFightKind`); `Walker.PickUpOpen` and `StandPointWhere` size the walker's
+  plan first, as every call of the present `b.walker()` did; the kernel records every stand-up of the
+  bot (`stoodAt`), which the present brain keeps in the store's state for every stand-up, and the store's own
+  record (`walkLate.StoodAt`) replaces it; combat gained `Unfought` and `MayFightKind`, `surface_loot.go`
+  the link's `GroundLogged`.
 - `farming` (`internal/brain/farming`, `feature_farming.go`) is the row "farm" and `farmTarget` (`Target`).
   It owns `idleSince` and `idleSeen`: the entry sets spots' `Hooks.FarmTarget`, `Hooks.Left` (both fields
   are cleared, `leaveSpot`) and `Hooks.Arrived` (`idleSince` only), and chains the value it finds there,

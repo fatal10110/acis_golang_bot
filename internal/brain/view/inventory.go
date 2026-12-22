@@ -179,6 +179,17 @@ func weightBand(load, maxLoad int32) int32 {
 	return 4
 }
 
+// ImmobileBand is the first weight band the bot cannot walk in (from 100 % of
+// the weight limit), as botclient's immobileBand; SlowBand is slowBand.
+const (
+	ImmobileBand = 4
+	SlowBand     = slowBand
+)
+
+// WeightBand is weightBand: the server's weight band for load against maxLoad.
+// The overweight recovery of the loot reads the bands it starts and ends in.
+func WeightBand(load, maxLoad int32) int32 { return weightBand(load, maxLoad) }
+
 // Slowed reports whether the bot's load is in a band that halves its speed.
 // It replaces Brain.slowed.
 func Slowed(w *botclient.World) bool {
