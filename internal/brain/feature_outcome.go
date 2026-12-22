@@ -26,7 +26,7 @@ func init() {
 // open stay once the world applied each event, the Die arm "stayDeath" that
 // notes before the world applies it whether the bot's own death is a monster's,
 // and the pause a teleport of the bot's own causes ("stayPause", on the derived
-// OwnWarp, which nothing emits until walk's ownWarp lands). A brain whose set
+// OwnWarp, which the kernel's ownWarp emits). A brain whose set
 // lacks spots has no hooks to set and so no stay: nothing opens one.
 //
 // The use meter's fighting minutes, the pvp's summon owners and the party's

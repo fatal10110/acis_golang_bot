@@ -237,3 +237,9 @@ func horizontal2(a, b botclient.Point) int64 {
 	dx, dy := int64(a.X-b.X), int64(a.Y-b.Y)
 	return dx*dx + dy*dy
 }
+
+// Awaiting reports whether the visit holds a deadline for an answer, however
+// long past: the zero time is no wait at all, which an expired one is not
+// (the gatekeeper trip talks again after an unanswered link, and sends the
+// next one only when none was asked).
+func (v *Visit) Awaiting() bool { return v != nil && !v.waitUntil.IsZero() }

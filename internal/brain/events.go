@@ -191,6 +191,9 @@ var derivedKinds = []derivedList{
 		"anchor", "stayPause", "spotArrived", "gatekeeperFlag", "arenaWarp", "siegeWarp", "tripWarp",
 		"shopWarp", "shadowWarp", "exchangeWarp", "supplyWarp",
 	}},
+	// spots emits it when a spot is claimed after a landing: the trip's onward
+	// count ends.
+	{of: facts.SpotClaimed{}, names: []string{"onwardEnd"}},
 	// orders emits it; the kernel's own handler takes it.
 	{of: facts.LogoutOrdered{}, names: []string{"logoutOrdered"}},
 }
