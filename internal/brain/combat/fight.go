@@ -202,7 +202,7 @@ func (c *Combat) fight(id int32, now time.Time) Action {
 		// The server chases the target as it moves; one that stepped into water
 		// would pull the bot in past its breath (#884): walk to a dry stand
 		// point instead, or give the target up and stop where the bot stands.
-		if o := c.w.Object(id); o != nil && c.walker != nil && c.walker.ChaseWet(s.Position(now), o.Position(now)) {
+		if o := c.w.Object(id); o != nil && c.walker != nil && c.walker.Size().ChaseWet(s.Position(now), o.Position(now)) {
 			if a, walk := c.EngageWalk(id, r, now); walk {
 				return c.orStay(a, now)
 			}

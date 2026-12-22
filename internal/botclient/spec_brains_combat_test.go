@@ -7,6 +7,7 @@ package botclient_test
 func init() {
 	registerSpecs(
 		TestSpecDrinksPotionGained,
+		TestSpecHunterGoal,
 		TestSpecHunterCombatDrinksAPotion,
 		TestSpecHunterCombatDrinksWhenCrowded,
 		TestSpecHunterCombatFightsBack,

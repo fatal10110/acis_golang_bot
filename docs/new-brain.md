@@ -610,9 +610,9 @@ them there:
 - `Brain.flee` and `fleePoint` (`rules.go`), with the `fleeing` run of `brain.go`, are `combat`'s:
   flee orders the servitor out (`servitorStop`), casts the kit's Flee skill (`castOn`), and walks
   (`goTo`), so it is no `kit` function. `combat` calls it from its own rows (critical, outnumbered,
-  attacked), and `pvp`'s break-off calls it down. What it reads above `combat` is a fact:
-  `servitorStop` (the servitor's stop order, which changes nothing until the kernel sends it) and
-  `karmaLine` (`pvp`'s karma margin).
+  attacked), and `pvp`'s break-off calls it down. What it reads above `combat` is a
+  `combat.Hooks` field of the feature that owns it: `ServitorStop` (the servitor's stop order,
+  answered with the frame; none while servitor is off) and `KarmaLine` (`pvp`'s karma margin).
 - `Brain.castOn` (`support.go`) is the cast action every caster uses (stand, wait out a cast,
   `sightWalk`, select, cast), not a party buffer's service: it moves down into `combat`, its lowest
   user, where `castPending` and `sightWalk` already are. `servitor`, `pvp`, `party` and
@@ -642,8 +642,8 @@ them there:
   different moment), `DefendTarget` (party: none), `AssistTarget` (partybuffer: none),
   `LootQueued` (loot: false, so a stance with nothing to fight holds the turn as the present row
   does), `ServitorOrder`, `ServitorLeading` and `ServitorStop` (servitor: none; the servitor's
-  state builds the frame, so they answer with the action, and the `facts.ServitorStop` value of
-  the first measurement is no one's), `RestWithheld` (rest: false). `partyFoe` is the one D71
+  state builds the frame, so they answer with the action, and the first measurement's fact
+  `servitorStop` has no type), `RestWithheld` (rest: false). `partyFoe` is the one D71
   interface (`Hooks.PartyFoes`, none while partypvp is off). `partySkillHeld` is no hook: combat
   works it out from `SupportAllowed` over the members within `partyBuffReach`, so a party heal near
   a flagged mate waits with pvp off as well (the off answer of `SupportAllowed` is the persona's

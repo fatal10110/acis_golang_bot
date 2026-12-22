@@ -154,8 +154,7 @@ type Hooks struct {
 	// ServitorLeading whether the servitor takes the monster's hate first
 	// (servitor): no order, no wait. ServitorStop is the order that recalls
 	// the servitor from the target it holds (servitor): none. The servitor's
-	// state builds the frame, so each answers with the action (the fact
-	// ServitorStop of facts is a value no one fills).
+	// state builds the frame, so each answers with the action.
 	ServitorOrder   func(id int32, now time.Time) (Action, bool)
 	ServitorLeading func(id int32, now time.Time) bool
 	ServitorStop    func(now time.Time) (Action, bool)

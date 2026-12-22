@@ -59,17 +59,33 @@ func TestCastRefusal(t *testing.T) {
 }
 
 // TestChargesRefused: a cast refused with 113 corrects the charges its step
-// gates on.
+// gates on: a Charges step to under its count, a ChargeToMax step to the
+// skill's maximum, which the travel map knows by the skill and its level.
 func TestChargesRefused(t *testing.T) {
-	const charged = int32(1005)
-	r := fought(t, Hooks{}, charged)
-	r.build = kitWith(botclient.ClassKit{Rotation: []botclient.Step{{Skill: charged, Target: botclient.TargetEnemy, Charges: 3}}})
-	r.w.Self.Charges = 5
-	now := at(time.Second)
-	r.send(castAction(charged, mobID, false, false), now)
-	r.c.CastRefused(msgCannotBeUsed, now)
-	if r.w.Self.Charges != 2 {
-		t.Errorf("charges = %d, want 2 (under the step's 3)", r.w.Self.Charges)
+	const unmapped = int32(1099)
+	for _, tt := range []struct {
+		name    string
+		skill   int32
+		step    botclient.Step
+		charges int32
+		want    int32
+	}{
+		{"a Charges step: under its count", chargedSkill, botclient.Step{Target: botclient.TargetEnemy, Charges: 3}, 5, 2},
+		{"a ChargeToMax step: the skill's maximum", chargedSkill, botclient.Step{Target: botclient.TargetEnemy, ChargeToMax: true}, 2, 7},
+		{"a ChargeToMax step of a skill the map lacks: left as is", unmapped, botclient.Step{Target: botclient.TargetEnemy, ChargeToMax: true}, 2, 2},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			r := fought(t, Hooks{}, tt.skill)
+			tt.step.Skill = tt.skill
+			r.build = kitWith(botclient.ClassKit{Rotation: []botclient.Step{tt.step}})
+			r.w.Self.Charges = tt.charges
+			now := at(time.Second)
+			r.send(castAction(tt.skill, mobID, false, false), now)
+			r.c.CastRefused(msgCannotBeUsed, now)
+			if r.w.Self.Charges != tt.want {
+				t.Errorf("charges = %d, want %d", r.w.Self.Charges, tt.want)
+			}
+		})
 	}
 }
 

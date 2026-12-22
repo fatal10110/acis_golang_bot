@@ -57,19 +57,44 @@ func TestFlee(t *testing.T) {
 	t.Run("a point is kept for fleeKeep, then picked afresh", func(t *testing.T) {
 		r := fighting(t, 10, botclient.ClassKit{}, Hooks{})
 		r.c.Flee(mobID, now)
-		first := r.c.fleeing.to
-		if first == (Point{}) {
+		picked := r.c.fleeing.to
+		if picked == (Point{}) {
 			t.Fatal("no flee point kept")
 		}
-		r.c.fleeing.at = now
-		r.c.Flee(mobID, now.Add(fleeKeep))
-		if r.c.fleeing.to != first {
-			t.Errorf("point %v after fleeKeep, want %v kept", r.c.fleeing.to, first)
+		// A point a fresh pick would not give: kept shows as this very point.
+		kept := scenePoint(openGround, 0, 8)
+		if kept == picked {
+			t.Fatal("the test's point is the picked one")
 		}
-		r.c.fleeing.at = now
+		r.c.fleeing.to, r.c.fleeing.at = kept, now
+		r.c.Flee(mobID, now.Add(fleeKeep))
+		if r.c.fleeing.to != kept {
+			t.Errorf("point %v at fleeKeep, want %v kept", r.c.fleeing.to, kept)
+		}
+		if !r.c.fleeing.at.Equal(now.Add(fleeKeep)) {
+			t.Errorf("the run's decision time is %v, want it noted", r.c.fleeing.at)
+		}
+		r.c.fleeing.to, r.c.fleeing.at = kept, now
 		r.c.Flee(mobID, now.Add(fleeKeep+time.Millisecond))
-		if r.c.fleeing.at == now {
-			t.Error("the run's decision time was not kept")
+		if r.c.fleeing.to == kept {
+			t.Error("the point is kept past fleeKeep")
+		}
+		// Another attacker: a fresh point at once.
+		r.c.fleeing.to, r.c.fleeing.at = kept, now
+		r.mob(mob2ID, scenePoint(openGround, -6, 0))
+		r.c.Flee(mob2ID, now)
+		if r.c.fleeing.to == kept || r.c.fleeing.from != mob2ID {
+			t.Errorf("run %+v after another attacker, want a fresh point away from it", r.c.fleeing)
+		}
+	})
+	t.Run("a run that arrived picks a fresh point at once", func(t *testing.T) {
+		r := fighting(t, 10, botclient.ClassKit{}, Hooks{})
+		here := r.w.Self.Position(now)
+		r.c.fleeing = fleeRun{from: mobID, to: here, at: now}
+		a := r.c.Flee(mobID, now.Add(time.Second))
+		fleesFrom(t, a)
+		if r.c.fleeing.to == here {
+			t.Error("the point the bot stands on is kept")
 		}
 	})
 	t.Run("a karma line skips a heading, unless all do", func(t *testing.T) {
