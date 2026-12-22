@@ -244,8 +244,13 @@ func TestEarnPause(t *testing.T) {
 	for _, tt := range []struct {
 		prev, retry, limit, want time.Duration
 	}{
-		{0, 2 * h, 8 * h, 2 * h}, {2 * h, 2 * h, 8 * h, 4 * h}, {4 * h, 2 * h, 8 * h, 8 * h}, {8 * h, 2 * h, 8 * h, 8 * h},
-		{2 * h, 3 * h, h, 3 * h}, {h, 0, 8 * h, 0}, {0, 0, 0, 0},
+		{0, 2 * h, 8 * h, 2 * h},
+		{2 * h, 2 * h, 8 * h, 4 * h},
+		{4 * h, 2 * h, 8 * h, 8 * h},
+		{8 * h, 2 * h, 8 * h, 8 * h},
+		{2 * h, 3 * h, h, 3 * h},
+		{h, 0, 8 * h, 0},
+		{0, 0, 0, 0},
 	} {
 		if got := earnPause(tt.prev, tt.retry, tt.limit); got != tt.want {
 			t.Errorf("earnPause(%v, %v, %v) = %v, want %v", tt.prev, tt.retry, tt.limit, got, tt.want)
@@ -404,7 +409,7 @@ func TestLogNoSpotReasons(t *testing.T) {
 			s := claimer(t, splitNav(t), botclient.NewSpotRegistry(tt.spots, 1), tt.level)
 			here, _ := s.walker.Locate(Point{X: 1000, Y: 2000})
 			s.visit.farUnsafe, s.visit.adrift = tt.unsafe, tt.adrift
-			var h *walk.NavPoint = &here
+			h := &here
 			if tt.nowhere {
 				h = nil
 			}
