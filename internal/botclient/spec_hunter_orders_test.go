@@ -36,7 +36,7 @@ func TestSpecHunterDeclinesPrompts(t *testing.T) {
 	}
 }
 
-// Features: prompts.
+// Features: prompts, duels, pvp.
 //
 // A duel challenge is declined too: the hunter takes no duels.
 func TestSpecHunterDeclinesADuel(t *testing.T) {

@@ -534,7 +534,7 @@ func TestSpecSessionDeathInPartyWaits(t *testing.T) {
 	}
 }
 
-// Features: prompts.
+// Features: prompts, trade, death.
 //
 // TestSpecSessionPrompts: a bot answers each prompt of the server as its
 // persona says.

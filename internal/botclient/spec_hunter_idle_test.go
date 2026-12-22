@@ -14,7 +14,7 @@ import (
 // waveEmote is the emote id the specs let the hunter play.
 const waveEmote int32 = 2
 
-// Features: goal.
+// Features: goal, combat.
 //
 // A goal set on the hunter's persona, which has none of its own, acts when no
 // other rule wants to, and not in a fight.
