@@ -3,10 +3,13 @@ package brain
 import (
 	"slices"
 	"testing"
+	"time"
 
 	"github.com/fatal10110/acis_golang_bot/internal/botclient"
+	"github.com/fatal10110/acis_golang_bot/internal/brain/combat"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/farming"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/spots"
+	"github.com/fatal10110/acis_golang_bot/internal/datapack"
 )
 
 // entryRig is a brain with the entries of the places named, a persona naming
@@ -81,4 +84,62 @@ func TestFarmingEntry(t *testing.T) {
 	if peek[*farming.Farming](noSpots.b, "farming") == nil {
 		t.Error("farming is not held with spots off")
 	}
+}
+
+// stubPlace holds the bot at a spot it arrived at, and counts the times the
+// farming gave the spot up.
+type stubPlace struct{ moved int }
+
+func (*stubPlace) Farm() spots.Farm        { return spots.Farm{Held: true, Arrived: true} }
+func (*stubPlace) Spot(int) *datapack.Spot { return &datapack.Spot{} }
+func (p *stubPlace) MoveOn(time.Time, time.Duration) {
+	p.moved++
+}
+
+// TestFarmingHooksEndTheIdleStretch holds what spots' Left and Arrived do to the
+// farming's idle stretch, over a spot with no monster: after either the stretch
+// begins again at the next decision, so a decision past Idle moves the bot on
+// only without it; and the value a hook held before still runs, once.
+func TestFarmingHooksEndTheIdleStretch(t *testing.T) {
+	const idle = time.Minute
+	for _, tt := range []struct {
+		name  string
+		hook  func(h *spots.Hooks)
+		moved int
+	}{
+		{name: "no signal: the stretch runs on", hook: func(*spots.Hooks) {}, moved: 1},
+		{name: "left", hook: func(h *spots.Hooks) { h.Left() }},
+		{name: "arrived", hook: func(h *spots.Hooks) { h.Arrived() }},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			w, _ := botclient.NewWorld(botclient.Self{ObjectID: self, Name: "Bot"}, t0)
+			persona := &botclient.Persona{}
+			persona.Spots.Idle = idle
+			place := &stubPlace{}
+			f := farming.New(farming.Deps{World: w, Persona: persona, Place: place, Combat: combat.New(combat.Deps{World: w, Persona: persona})})
+			var h spots.Hooks
+			var leftN, arrivedN int
+			h.Left, h.Arrived = func() { leftN++ }, func() { arrivedN++ }
+			hookSpots(&h, f)
+
+			f.Rule(t0)
+			f.Rule(t0.Add(25 * time.Second))
+			f.Rule(t0.Add(50 * time.Second))
+			tt.hook(&h)
+			f.Rule(t0.Add(idle + time.Second))
+			if place.moved != tt.moved {
+				t.Fatalf("the spot was given up %d times, want %d", place.moved, tt.moved)
+			}
+			if wantL, wantA := b2i(tt.name == "left"), b2i(tt.name == "arrived"); leftN != wantL || arrivedN != wantA {
+				t.Fatalf("the hooks held before ran %d and %d times, want %d and %d", leftN, arrivedN, wantL, wantA)
+			}
+		})
+	}
+}
+
+func b2i(b bool) int {
+	if b {
+		return 1
+	}
+	return 0
 }

@@ -80,7 +80,7 @@ func TestRuleCasting(t *testing.T) {
 	r.carry(scroll(0x30000011, recoveryNoGrade, 1))
 	r.w.Apply(botclient.MagicSkillUse{CasterID: selfID, TargetID: selfID, SkillID: 1204, Level: 1, HitTime: 2 * time.Second}, at(time.Minute))
 	if !r.w.Self.Casting(at(time.Minute + time.Second)) {
-		t.Skip("the cast does not run in this world")
+		t.Fatal("the cast does not run in this world")
 	}
 	if _, ok := r.d.Rule(at(time.Minute + time.Second)); ok {
 		t.Error("a scroll is read in the bot's own cast")

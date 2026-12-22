@@ -232,7 +232,7 @@ func TestDuelHoldsTheTurn(t *testing.T) {
 	r := newRig(t)
 	r.p.Keep(botclient.ExDuelAskStart{Requester: "other"}, at(time.Second))
 	if r.p.Duel(at(time.Second)).Phase == 0 {
-		t.Skip("the challenge opens no duel in this pvp")
+		t.Fatal("the challenge opens no duel in this pvp")
 	}
 	if a, ok := r.f.Rule(at(2 * time.Second)); !ok || a.Kind() != botclient.ActHold {
 		t.Fatalf("Rule in a duel = %v %v, want the turn held", a.Kind(), ok)

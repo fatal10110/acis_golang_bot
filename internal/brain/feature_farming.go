@@ -33,20 +33,27 @@ func wireFarming(b *Brain) {
 		})
 	})
 	if h := peek[*spots.Spots](b, "spots").Hooks(); h != nil {
-		h.FarmTarget = f.Target
-		left, arrived := h.Left, h.Arrived
-		h.Left = func() {
-			f.Left()
-			if left != nil {
-				left()
-			}
-		}
-		h.Arrived = func() {
-			f.Arrived()
-			if arrived != nil {
-				arrived()
-			}
-		}
+		hookSpots(h, f)
 	}
 	b.supplyRule(botclient.FeatureFarming, "farm", rule{run: f.Rule})
+}
+
+// hookSpots sets farming's hooks on spots'. Left and Arrived are single
+// functions, so each chains what an entry wired before it, which the party's
+// own, wired after, chains in turn.
+func hookSpots(h *spots.Hooks, f *farming.Farming) {
+	h.FarmTarget = f.Target
+	left, arrived := h.Left, h.Arrived
+	h.Left = func() {
+		f.Left()
+		if left != nil {
+			left()
+		}
+	}
+	h.Arrived = func() {
+		f.Arrived()
+		if arrived != nil {
+			arrived()
+		}
+	}
 }
