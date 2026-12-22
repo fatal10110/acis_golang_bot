@@ -714,7 +714,7 @@ them there:
   `LogoutOrdered{Commanded: true}`, emitted from the mail and the verdict arms (outside an event list:
   its list is the kernel's one handler). Each upward call is a field of `orders.Hooks`, nil the
   feature off, set by its owner with `peek[*orders.Orders](b, "orders").Hooks()`: party
-  (`ClearSlot`, `SetSlot`, `Unparty`, `HeardJoin`, `InviteMe`, `DropWatch`, `DropPlans`), partybuffer
+  (`ClearSlot`, `SetSlot`, `Unparty`, `HeardJoin`, `InviteMe`, `DropPlans`; `DropWatch` is death's `ResetWatch`), partybuffer
   (`AssistTarget`, read by `Orders.Assist`, which is combat's `Hooks.Assist`), loot
   (`StayLeavesMateDrops`), supplytrip and townhops (`ToSpot`: the town preparation gate and the town
   spell the present `goToSpot` ended; the present `start` arms the preparation before the standing
@@ -873,9 +873,11 @@ them there:
   **The row "leader" is the party's** (`playTable`): the party's entry supplies it with `Death.Leader`
   and sets death's hooks from its own wire (`peek[*death.Death](b, "death").Hooks()`). The watch is
   death's: `Death.Watch()` is a copy (`ID`, `Name`, `Lost`, `Teleported`, `Seen`, `Told`, `EscapeAt`,
-  `Refused`, `Home`, `Broke`, `ScrollAt`, `Landing`, `Sat`, `Partyless`) for party, supplytrip and trip to
-  read down, `ResetWatch()` is what `b.lead = leaderWatch{}` becomes (party's `leavePartySent`, the
-  withdrawal answered, a stay, `leaveSlot`) and `MarkBroke()` is `partyTripEvent`'s write of `broke`.
+  `Refused`, `Home`, `Broke`, `ScrollAt`, `Landing`, `Sat`, `Partyless`) for party and supplytrip to
+  read down (trip is before death in `layerOrder` and cannot `peek` it: death sets `trip.Hooks.LeaderTeleported`
+  from `Watch().Teleported`, in `wireDeath` once the trip entry is on main, else in trip's, whichever lands
+  second), `ResetWatch()` is what `b.lead = leaderWatch{}` becomes (party's `leavePartySent`, a stay,
+  `leaveSlot`; orders' `Hooks.DropWatch`, which `wireDeath` sets, covers the withdrawal answered) and `MarkBroke()` is `partyTripEvent`'s write of `broke`.
   The handler `leader` is death's and runs for every set that names death; the `escapeScrollSent` hook
   is death's too (it writes `ScrollAt`; supplytrip sets `Hooks.TripActive`). The orders' `Followed()` is
   read through the orders value; with the panel orders off the bot follows its party's leader, as the

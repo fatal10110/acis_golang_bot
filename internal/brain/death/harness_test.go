@@ -11,6 +11,8 @@ import (
 	"github.com/fatal10110/acis_golang_bot/internal/botclient"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/facts"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/kit"
+	"github.com/fatal10110/acis_golang_bot/internal/brain/pvp"
+	"github.com/fatal10110/acis_golang_bot/internal/brain/spots"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/walk"
 )
 
@@ -43,6 +45,11 @@ type rig struct {
 	stand   *kit.SitStand
 	hooks   *Hooks
 	d       *Death
+	// build, spots and pvp are what a test that needs them sets before it calls
+	// rebuild; the defaults are the feature off.
+	build func() facts.Build
+	spots *spots.Spots
+	pvp   *pvp.Pvp
 	// told are the whispers the gate was asked about; gate is its answer.
 	told []Action
 	gate bool
@@ -63,14 +70,21 @@ func newRig(t testing.TB) *rig {
 		Whisper: "where did you go?", FeeWhisper: "can't pay that teleport", JoinWait: 6 * time.Minute,
 	}
 	r.persona.Spots.DeathWindow = time.Hour
+	r.build = func() facts.Build { return facts.Build{} }
+	r.rebuild()
+	return r
+}
+
+// rebuild makes the Death again from the rig's fields, before the test's first
+// event: a test sets persona, config, build, spots and pvp first.
+func (r *rig) rebuild() {
 	r.d = New(Deps{
-		World: w, Persona: r.persona, Cfg: r.cfg, Log: slog.New(slog.NewJSONHandler(r.log, nil)),
-		Build: func() facts.Build { return facts.Build{} }, Decision: func() string { return "farm" },
+		World: r.w, Persona: r.persona, Cfg: r.cfg, Log: slog.New(slog.NewJSONHandler(r.log, nil)),
+		Build: func() facts.Build { return r.build() }, Decision: func() string { return "farm" },
 		Allow: func(a Action, _ time.Time) bool { r.told = append(r.told, a); return r.gate },
-		Stand: r.stand, Escape: r.escape,
+		Stand: r.stand, Escape: r.escape, Spots: r.spots, Pvp: r.pvp,
 	})
 	r.hooks = r.d.Hooks()
-	return r
 }
 
 // restart is the persona's death policy: a restart request.

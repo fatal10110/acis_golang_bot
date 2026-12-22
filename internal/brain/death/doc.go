@@ -23,8 +23,12 @@
 // What it needs from the party it takes as Hooks: each is a fact of the feature
 // that owns it, and a nil one is that feature off, with its answer in Hooks.
 // What the features above read of it is Shuns (farming), Watch and its
-// writers (party, supplytrip, trip), Bars and Broke (spots, which the entry
-// hands them as Hooks.DeathBars and Hooks.DeathsBroke).
+// writers (party, supplytrip), Bars and Broke (spots, which the entry hands
+// them as Hooks.DeathBars and Hooks.DeathsBroke) and ResetWatch (orders'
+// Hooks.DropWatch, which the entry sets). Trip comes before death in the layer
+// order and cannot read it: death sets trip's Hooks.LeaderTeleported from
+// Watch().Teleported (in the entry once the trip feature is on main, else in
+// trip's, whichever lands second).
 //
 // Every exported method is safe on a nil receiver and answers as a feature
 // that is off.

@@ -7,6 +7,7 @@ import (
 
 	"github.com/fatal10110/acis_golang_bot/internal/botclient"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/death"
+	"github.com/fatal10110/acis_golang_bot/internal/brain/orders"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/spots"
 	"github.com/fatal10110/acis_golang_bot/internal/datapack"
 )
@@ -40,9 +41,11 @@ func TestDeathEntry(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			var got *death.Death
 			var hooks *spots.Hooks
+			var ohooks *orders.Hooks
 			table := append(slices.Clone(entries), featureEntry{place: "goal", feature: botclient.FeatureGoal, wire: func(b *Brain) {
 				got = peek[*death.Death](b, "death")
 				hooks = peek[*spots.Spots](b, "spots").Hooks()
+				ohooks = peek[*orders.Orders](b, "orders").Hooks()
 			}})
 			b := newTableBrain(t, personaOf(tt.set...), table...)
 			if (got != nil) != tt.on {
@@ -55,6 +58,9 @@ func TestDeathEntry(t *testing.T) {
 			}
 			if barred := hooks.DeathBars != nil; barred != tt.on || (hooks.DeathsBroke != nil) != tt.on {
 				t.Errorf("spots' breaker facts set %v, want %v", barred, tt.on)
+			}
+			if dropped := ohooks.DropWatch != nil; dropped != tt.on {
+				t.Errorf("orders' DropWatch set %v, want %v", dropped, tt.on)
 			}
 			if tt.on {
 				if hooks.DeathsBroke(time.Time{}) || hooks.DeathBars(&datapack.Spot{}, time.Time{}) {

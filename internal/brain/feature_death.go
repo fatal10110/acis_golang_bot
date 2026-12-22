@@ -17,13 +17,19 @@ import (
 // deathMark, deathLog, recordDeath, trail, penaltyLog, revived, and the
 // leader watch "leader"), the calls after a decision (entrySettled,
 // trailRuled, standDieCheck), the hooks of a sent restart, resurrection
-// answer, /unstuck and use of an item, and the breaker's two facts it hands
-// spots (Hooks.DeathBars, Hooks.DeathsBroke).
+// answer, /unstuck and use of an item, the breaker's two facts it hands spots
+// (Hooks.DeathBars, Hooks.DeathsBroke) and the watch's reset it hands orders
+// (Hooks.DropWatch).
 //
 // The row "leader" is the party's (docs/new-brain.md section 1, the rows of
 // party): the party entry supplies it with Death.Leader, sets death's Hooks
 // from its own wire (peek[*death.Death](b, "death").Hooks()) and writes the
 // leader watch through ResetWatch and MarkBroke. Farming reads Shuns.
+//
+// Trip comes before death in layerOrder and cannot read it down: death sets
+// trip's Hooks.LeaderTeleported from Watch().Teleported, in this entry once the
+// trip entry is on main (docs/new-brain.md section 5); until then the trip
+// entry, whichever of the two lands second, sets it.
 
 func init() {
 	register(featureEntry{place: "death", feature: botclient.FeatureDeath, tags: []string{"death"}, wire: wireDeath})
@@ -48,6 +54,11 @@ func wireDeath(b *Brain) {
 	// The repeated-death breaker is spots' fact, and farming reads Shuns.
 	if h := peek[*spots.Spots](b, "spots").Hooks(); h != nil {
 		h.DeathBars, h.DeathsBroke = d.Bars, d.Broke
+	}
+	// The leader watch is death's: orders resets it when a withdrawal is found
+	// in no party and when an invitation is answered with one waiting.
+	if h := peek[*orders.Orders](b, "orders").Hooks(); h != nil {
+		h.DropWatch = d.ResetWatch
 	}
 
 	// Before the world applies an event: the Die as the bot entered the world
