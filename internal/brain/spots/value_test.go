@@ -233,7 +233,7 @@ func (stillTimer) Reset(time.Duration) {}
 
 // TestHuntWantsDemandWorth holds a demand want's worth: the ledger's hunt worth
 // of the item, the price a buyer posted while units are outstanding, by
-// DemandSettings.Weight, and the higher of it and any other want of the item.
+// DemandSettings.Weight; an item with nothing outstanding is not wanted.
 func TestHuntWantsDemandWorth(t *testing.T) {
 	r := valueRig(t)
 	reg := botclient.NewStoreRegistry(nil, r.cfg.Travel, 1, 0)
@@ -245,16 +245,16 @@ func TestHuntWantsDemandWorth(t *testing.T) {
 	runLedgerOnce(t, reg)
 	r.cfg.Market = reg
 	r.hooks.DemandWants = func(time.Time) map[int32]int64 { return map[int32]int64{valueOre: 1} }
-	weight := view.DemandSettings(r.cfg).Weight
-	if weight <= 0 {
-		t.Fatalf("demand weight %v, want some", weight)
-	}
-	if got, want := r.spots().HuntWants(at(0))[valueOre], 7000*weight; got != want {
-		t.Fatalf("wanted ore worth %v, want the posted 7000 by the weight %v = %v", got, weight, want)
+	demand := view.DemandSettings(r.cfg)
+	demand.Weight = 2
+	r.cfg.Spots.SetDemand(demand)
+	s := r.spots()
+	if got := s.HuntWants(at(0))[valueOre]; got != 14000 {
+		t.Fatalf("wanted ore worth %v, want the posted 7000 by the weight 2 = 14000", got)
 	}
 	// An item the ledger holds no want of is worth nothing and not wanted.
-	r.hooks.DemandWants = func(time.Time) map[int32]int64 { return map[int32]int64{valueGem: 1} }
-	if _, ok := r.spots().HuntWants(at(0))[valueGem]; ok {
+	s.Hooks().DemandWants = func(time.Time) map[int32]int64 { return map[int32]int64{valueGem: 1} }
+	if _, ok := s.HuntWants(at(0))[valueGem]; ok {
 		t.Error("an item with no outstanding demand is wanted")
 	}
 }

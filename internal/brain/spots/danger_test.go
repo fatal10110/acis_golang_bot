@@ -3,6 +3,7 @@ package spots
 import (
 	"math"
 	"testing"
+	"time"
 
 	"github.com/fatal10110/acis_golang_bot/internal/charmodel"
 	"github.com/fatal10110/acis_golang_bot/internal/datapack"
@@ -100,5 +101,26 @@ func TestPackFitHooks(t *testing.T) {
 	crew := Crew{Attackers: []charmodel.CrewAttacker{{Profile: on.spotsProfile()}}}
 	if with, _, _ := s.PackFight(&tiWolves, &bd, 2, crew); with >= alone {
 		t.Errorf("kill = %v with an attacker in the crew, want under the bot's alone %v", with, alone)
+	}
+}
+
+// TestPackOddsCrew holds the crew's attacks in the odds a leader asks of a spot
+// (Hooks.Crew, set through Hooks after the value is built): the kill takes less
+// than the bot's alone, and the odds are the same without the hook.
+func TestPackOddsCrew(t *testing.T) {
+	r := newRig(t, squire14, 13, nil)
+	s := r.spots()
+	_, alone, _, ok := s.PackOdds(&tiWolves, at(0))
+	if !ok {
+		t.Fatal("no odds for the squire at the werewolves")
+	}
+	crew := Crew{Attackers: []charmodel.CrewAttacker{{Profile: r.spotsProfile()}}}
+	s.Hooks().Crew = func(time.Time) Crew { return crew }
+	if _, with, _, ok := s.PackOdds(&tiWolves, at(time.Second)); !ok || with >= alone {
+		t.Errorf("kill = %v, %v with an attacker in the crew, want under the bot's alone %v", with, ok, alone)
+	}
+	s.Hooks().Crew = nil
+	if _, again, _, _ := s.PackOdds(&tiWolves, at(2*time.Second)); again != alone {
+		t.Errorf("kill = %v with the crew gone, want the bot's alone %v", again, alone)
 	}
 }
