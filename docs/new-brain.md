@@ -770,7 +770,7 @@ them there:
   kept state whatever the persona names (stranded, carried, the ledger, the project).
 - `outcome` (`internal/brain/outcome`, `feature_outcome.go`) is the spot stay record, always on: the stay
   opens at the bot's first arrival at its spot (`Arrive`), pauses on its own teleport (`Pause`, the handler
-  `stayPause` of `OwnWarp`, dormant until walk's `ownWarp` emits it) and ends when it gives the spot up
+  `stayPause` of `OwnWarp`, which the kernel's `ownWarp` emits) and ends when it gives the spot up
   (`End`), which hands the `botclient.Outcome` to the queue and feeds the spot table. The entry sets
   spots' `StayArrive` and `StayEnd`; the template handler `stay` (`Event`) feeds the open stay once the
   world applied each event, and the Die arm `stayDeath` (`Dying`) notes before it whether the bot's own
@@ -883,6 +883,39 @@ them there:
   retry read; `PotionRow()` is the shop's comfort-tier purchase (a `usemeter.Row`). Combat gained
   `PartySkillHeld`, `Affords` and `CasterCentered`, exported for it; `partyBuffReach` is a second copy
   of combat's, which the party buffer's lane takes over with its file.
+
+- `trip` (`internal/brain/trip`, `feature_trip.go`) is rule "travel", the planners and the strand and
+  escape-town code: `travel.go` but `NewTravelMap`, `strand.go` and `escape_town.go`. The entry
+  supplies the row, the handler `tripPage`, the sent hook `tripSent` (select, talk and bypass), and the
+  handlers of the bot's own warp: `gatekeeperFlag` (sets `Record.Gatekeeper` from `Trip.Gone()`, read by
+  the handlers of the arena, the supply trip and the trainer's hop, which run after it) then `tripWarp`.
+  `ownWarp`, which nothing emitted, is the kernel's now (`walker()` registers it: the derived
+  `OwnWarp` for the bot's own `TeleportToLocation`, so idle's anchor and the spot's arrival run too).
+  A spot claimed after a landing is the derived event `facts.SpotClaimed`, emitted through spots'
+  `Hooks.Claimed` and handled by `onwardEnd`. The entry sets spots' `PlanTrip`, `StarterTrip` (D71 row
+  23), `TripActive`, `Onward` and `UnpaidUntil` and status's `TripActive`. The trainer hop's
+  `teleported(gatekeeper)` is no hook: training reads `Record.Gatekeeper` in its own handler of
+  `OwnWarp`. Hand-off, set through `peek[*trip.Trip](b, "trip").Hooks()`, nil the feature off with the
+  off answer on each field: party (`Regrouping`, `GatherHold`, `FareHold` (D71 row 29), `CannotFollow`,
+  `LeaderTeleported`), townhops (`PlanHop`: it starts its trip with `Trip.Begin`; `hopAt` is its own),
+  sevensigns (`SignsEnters`, `SignsRefused`), and, for the supply trip's goal town, supplytrip
+  (`SupplyCause`, `SupplyWalk`, `SetGoal`, `SetWalk`), gear (`GearTown`), project (`SaleTown`, D71 row 30)
+  and market (`BuyTown`). What the features above call down: `Active`, `Gone`, `Follow`, `Gatekeeper`,
+  `Dest`, `Price`, `Goal`, `EndedAt`, `Onward`/`SetOnward` (the planners reset it; a caller whose plan
+  failed gives it back), `Begin` and `BeginFollow` (the party's join trip and the trip to a player
+  leader's town; `leaderTownAt` is the party's), `End`, `Shun`/`Shunned`, `Fare()` (the leader's call
+  record, reset with the trip), `Unpaid`/`UnpaidUntil` (a failed fare call; the party also calls
+  `Spots.RetryAt`), `RegroupUntil`/`EndRegroup`, `PlanTrip`, `StarterTrip`, `PlanPath`, `PlanQuery`
+  (the trainer hop's `Query{Landing, GateWalk, MaxHops, NoGap}`), `SearchPath`, `FarmsNear`, `WayBack`,
+  `TownFare` (a copy of gear's, over the trip's own town table), `EscapeTown`, `TripStart`, `PlanGoal`
+  and `WalkInstead`. Differences from the present brain: the visit's give-up on a refused follow trip
+  passes the destination's fare to `CannotFollow` (the present brain read it after `end` had cleared it,
+  and logged 0); a bot with the trip off keeps no way back in `WayBack`, and answers nil from `EscapeTown` and
+  `TripStart` and does not turn `WalkInstead` into a walk (the hooks and the status are the trip's own
+  value: the present brain computes all three with `FeatureGatekeeperTrip` off). The supply trip, which
+  owns the trip's off state, must set its own walk flag when the trip is nil and fall back to
+  `Status.NearestTown` for its start town (hand-off to supplytrip). `OwnWarp` carries no `Gatekeeper`
+  field: whether the teleport ends a gatekeeper trip is `Record.Gatekeeper`, set by `gatekeeperFlag`.
 - The toggle's settle window belongs to the kernel with the toggle: the handler `toggled` (the
   server's `ChangeWaitType` of the bot ends it) and the sent hook `walkSent` (a sent `ActSitStand`
   opens it, and the walker's own `Sent` runs there) are registered on the first call of `walker`
