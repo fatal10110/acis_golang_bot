@@ -401,6 +401,54 @@ server's pathfinder.
     back): route cold p50 92.6 to 84.2 ms, p99 453 to 468 ms; warm p50 69.1 to 64.5 ms, p99 437
     to 470 ms; the short routes' failures 2 to 0 of 300, the same-cluster routes' 11 to 7 of
     1000.
+- **Roofed drops** (#1397): the step chain floors the next point of a step on the layer of its
+  column nearest the walker's Z + 16 (`walk.Step`: `Height(x, y, Z + 2*CellHeight)`), and `CanMove`
+  takes the step only where that layer is the one it lands on, the nearest at or below Z + 48
+  (its last check, landing == `Height(target)`). The cell search and the nav build landed on the
+  second alone, so a column with a layer over a ledge nearer to Z + 16 than the landing (a roof,
+  an upper floor: the Rune guild halls' ledge near (35500,-51000) drops 400 from z 368 to -32 under
+  a layer at 712) joined cells across a drop the chain refuses at every cell of its run. Every
+  walk over it ended in `unreachable: route budget`: `Planner.pull` refused each edge of the cell
+  path, the replan avoided one edge and took its neighbour, and each replan re-ran every leg.
+  `Planner.crossDry`, the one edge relation of the cell search, the build's SCCs, crossing edges and
+  edge costs, now takes a drop only where `chainLands`: `HeightNearest(x, y, Z + 2*CellHeight)`
+  is the landing. A landing at or above the floor cannot differ (a layer over the step is more
+  than 32 above Z + 16, the landing at most 32 from it), so only drops pay the extra lookup. A
+  swimmer's step out of water is exempt: the server moves it straight toward its target
+  (`swimStates`). The halls are no longer in the town's SCC, so `walker.target` finds no cell of
+  its SCC and the walk is `ErrUnreachable` at once, with no search: the errand shuns the trainer
+  and the way in is the gatekeeper (`trainer_hop.go`, #1408). The restriction is the build's and
+  the query-time search's together: restricting only the query-time search leaves the old cache's
+  SCCs joining the halls to the town and each walk flooding to its budget, so nav cache format 10
+  refuses the caches built before (rebuild with `bots navbuild`, docs/home.md). Tests:
+  `TestCrossDryFollowsTheChain` (`crossDry` against `CanMove` onto the chain's floor, over roofed
+  and plain ledges and stairs), `TestRoofedLedgeHasNoRoute`, `TestRoofedStairsSplitTheSCC`, and
+  `TestOwnerReachTable`, which writes which spots, gatekeepers, shops, trainers and warehouse
+  keepers each town point reaches, to compare two caches.
+  - **Measured on the owner's data** (`TestOwnerReachTable`, local only; the unchanged tree on the
+    format 9 cache of Dec 1 against this change on its format 10 rebuild, the 22 town points of
+    `TravelMap.Towns` against every place; routes only within 20,000 of the town, with the
+    walker's planner and budget):
+
+    | Place | Places | Pairs in one SCC before / after | Routes ok before / after | Lost | Gained |
+    | --- | --- | --- | --- | --- | --- |
+    | spots | 6380 | 72,256 / 72,214 | 722 / 722 | 2 | 0 |
+    | gatekeepers | 23 | 463 / 463 | 26 / 26 | 0 | 0 |
+    | shops | 189 | 2,754 / 2,754 | 139 / 139 | 0 | 0 |
+    | trainers | 215 | 3,829 / 3,703 | 192 / 192 | 6 | 0 |
+    | warehouse keepers | 30 | 359 / 359 | 21 / 21 | 0 | 0 |
+
+    Every route that was ok is ok, and nothing joins that did not. The 8 places that left every
+    town point's SCC (21 of the 22; the 16 pairs with the two Rune town points ended
+    `node budget exhausted` before) are the halls' trainers 31329, 31330, 31332, 31333, 31335 and 31337 and the
+    two spots `rune14_2116_01m1` and `rune14_2116_01m2` (around (35000..35600,-49750,-700)): their
+    cells were joined to the town only through the drops the step chain refuses, no walk reached
+    them (the a0f1252 log's 87 failed walks). The halls' shops 31338 and 31339 and the other
+    trainers keep their routes. Nodes 804,748 (804,918 before), crossings 396,567 (396,607).
+    `TestOwnerTrainerRoutes`, `TestOwnerTrainerHop` (the gatekeeper's hop to the halls still plans),
+    `TestOwnerSignsGateRoutes`, `TestOwnerTownStuck` and `TestOwnerTownStranded` pass on the new cache. `TestOwnerTownDrops` fails
+    as it does on main's format 9 cache: the route from Teranu Mardui's town point to the spot
+    `rune15_2216_39m1` drops 376 at (88856,-46488,-4640).
 - **Covered ground** (#640): a cell with a layer of its column more than 64 over its floor
   (`coverClear`, the walker's open test of #617) lies under a roof, an upper floor or a deck. A
   step out of it costs `DefaultCoveredCost` (100, ten cells; 10 before format 9) more, in the cell
@@ -678,8 +726,8 @@ server's pathfinder.
     are the Rune town's walks to the halls at z -1104, whose cell path
     drops 400 units off a ledge near (35500,-51000) where the step chain, taking the nearest layer
     of the column below, lands on the roof above and is blocked along the whole ledge: the nav
-    build joins cells the way the cell search does, not the way the chain does, a gap only a
-    rebuilt cache closes);
+    build joined cells the way the cell search did, not the way the chain does; nav cache format
+    10 closes it, #1397, "Roofed drops");
   - **two ends of one cluster** (#648): the abstract search answers no node for them, so the free
     cell search runs between them first, as before, but with at most the cluster's columns
     (`ClusterCells` squared, 65,536 cells) of the route's budget. A route it finds is the route it
@@ -718,7 +766,7 @@ server's pathfinder.
   largest SCC (`navLandmarks`; the first is the node farthest from the SCC's first node, each next
   one the node whose nearest landmark, there and back, is farthest) and stores every node's
   distance from each and to each over the all-open edge costs, node-major so one node's 16
-  distances share a cache line (nav cache format 6, 7 since #640's covered cost, 8 since #575's crossing costs and 9 since #640's default cost of 100; 6.4 MB per
+  distances share a cache line (nav cache format 6, 7 since #640's covered cost, 8 since #575's crossing costs, 9 since #640's default cost of 100 and 10 since #1397's chain floor; 6.4 MB per
   landmark on the owner's 804,918 nodes). The goal is reached from its cluster's goal nodes `m` at the straight-line cost `s(m)`,
   so for landmark `L` the cost from node `v` is at least `min_m(d(L,m) + s(m)) − d(L,v)` and at
   least `d(v,L) − max_m(d(m,L) − s(m))`; the second needs every goal node to reach `L`, and then a

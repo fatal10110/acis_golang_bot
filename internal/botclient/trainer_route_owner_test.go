@@ -1,10 +1,12 @@
 package botclient
 
 import (
+	"errors"
 	"fmt"
 	"testing"
 
 	"github.com/fatal10110/acis_golang/shared/model/location"
+	"github.com/fatal10110/acis_golang_bot/internal/nav"
 )
 
 // TestOwnerTrainerRoutes replays, on the owner's geodata and nav cache, the
@@ -18,11 +20,13 @@ import (
 // The pairs that ran out of cells there because a seated end's later legs
 // searched outside its cluster's box (Hierarchy.search: the weighted search
 // floods every cell cheaper than the covered way in) route now, inside the
-// budget. The Rune town pairs of the second table do not: their cell path
+// budget. The Rune town pairs of the second table never could: their cell path
 // takes a 400-unit ledge at (35500,-51000) that the step chain refuses along
 // its whole run, the nearest layer of the column below it being the roof
-// above, so they stay unreachable at any budget until the nav build joins
-// the cells the way the step chain does (a follow-up of #1051).
+// above. Since nav cache format 10 (#1397) the nav build joins cells the way
+// the step chain does, so the halls are in no SCC of the town and the walk is
+// ErrUnreachable at once (a budget of 1,000 cells ends in it too); the way in
+// is the gatekeeper (TestOwnerTrainerHop).
 func TestOwnerTrainerRoutes(t *testing.T) {
 	n, _ := ownerSigns(t)
 	pt := func(x, y, z int32) Point { return Point{X: x, Y: y, Z: z} }
@@ -43,6 +47,7 @@ func TestOwnerTrainerRoutes(t *testing.T) {
 		{"goddard-side 30683", pt(85176, 52344, -3504), pt(83676, 56144, -1520)},
 		{"oren 30186", pt(81496, 63896, -3601), pt(79448, 57053, -1510)},
 	}
+	// gaps are the walks no step chain walks: the town to the halls.
 	gaps := []pair{
 		{"rune 31329 from the town", pt(44184, -47048, -762), pt(36528, -49024, -1104)},
 		{"rune 31330 from the town", pt(44184, -47048, -760), pt(36448, -49072, -1104)},
@@ -52,19 +57,21 @@ func TestOwnerTrainerRoutes(t *testing.T) {
 	for _, speed := range []float64{ownerRunSpeed, 190} {
 		plan := ownerPlan(n, 0, walkBudget)
 		plan.Lmax = speed * navEmax.Seconds()
-		route := func(p pair) ([]location.Location, error) {
+		route := func(p pair, budget int) ([]location.Location, error) {
 			from, aim := toLoc(p.from), toLoc(p.aim)
 			c, ok := plan.Locate(aim)
 			if !ok {
 				return nil, fmt.Errorf("aim %v is not walkable", p.aim)
 			}
 			aim.Z = int(c.Z)
+			plan := plan
+			plan.Budget = budget
 			return n.Hier.Route(&plan, from, aim, n.Closed())
 		}
 		t.Run(fmt.Sprintf("run speed %.0f", speed), func(t *testing.T) {
 			for _, p := range routes {
 				t.Run(p.name, func(t *testing.T) {
-					r, err := route(p)
+					r, err := route(p, walkBudget)
 					if err != nil {
 						t.Fatalf("%v to %v: %v within %d cells", p.from, p.aim, err, walkBudget)
 					}
@@ -74,10 +81,8 @@ func TestOwnerTrainerRoutes(t *testing.T) {
 			}
 			for _, p := range gaps {
 				t.Run(p.name, func(t *testing.T) {
-					if r, err := route(p); err == nil {
-						t.Logf("routes now: %d points, %.0f units; drop this pair's gap", len(r), routeLength(r))
-					} else {
-						t.Logf("%v: no route, as the follow-up of #1051 records", err)
+					if r, err := route(p, 1000); !errors.Is(err, nav.ErrUnreachable) {
+						t.Fatalf("%v to %v: %v (%d points), want ErrUnreachable at once", p.from, p.aim, err, len(r))
 					}
 				})
 			}
