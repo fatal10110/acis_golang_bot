@@ -26,9 +26,9 @@ func wirePrompts(b *Brain) {
 	b.supplyRule(botclient.FeaturePrompts, "prompt", r)
 	b.supplyStoreRule(botclient.FeaturePrompts, "prompt", r)
 	sent := func(a botclient.Action, _ time.Time) { p.Sent(a) }
-	// The room invitation's and the trade request's closing (when their
-	// features are off) shares the party answer's hook: it runs before the
-	// features' own sent hooks, which read the prompt, only when they are off.
+	// The hook always runs for the three answers, ahead of the features' own
+	// sent hooks (which read the prompt); Prompts.Sent closes the room
+	// invitation and the trade request only while partyrooms or trade is off.
 	b.supplySent("answerPartySent", []botclient.ActionKind{botclient.ActAnswerParty, botclient.ActRoomAnswer, botclient.ActAnswerTrade}, sent)
 	b.supplySent("answerClanSent", []botclient.ActionKind{botclient.ActAnswerClan}, sent)
 }

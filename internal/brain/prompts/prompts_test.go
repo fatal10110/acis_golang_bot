@@ -26,6 +26,7 @@ type rig struct {
 	p *Prompts
 	// persona is the persona the prompts read.
 	persona botclient.Persona
+	cfg     botclient.BrainConfig
 }
 
 func newRig(t *testing.T, mod func(*botclient.Persona)) *rig {
@@ -35,7 +36,7 @@ func newRig(t *testing.T, mod func(*botclient.Persona)) *rig {
 	if mod != nil {
 		mod(&r.persona)
 	}
-	r.p = New(w, &r.persona, &botclient.BrainConfig{}, slog.New(slog.DiscardHandler))
+	r.p = New(w, &r.persona, &r.cfg, slog.New(slog.DiscardHandler))
 	return r
 }
 
@@ -79,6 +80,47 @@ func TestPartyInvitation(t *testing.T) {
 			a, ok := r.p.Rule(t0.Add(time.Second))
 			if !ok || !is(a, botclient.ActAnswerParty, botwire.EncodeRequestAnswerJoinParty(tt.wantAccept), 0) {
 				t.Errorf("answer = %v %q %t, want accept %t", a.Kind(), a.Payload(), ok, tt.wantAccept)
+			}
+		})
+	}
+}
+
+// TestPartySlotAnswer is the party answer of a slot that names a leader: the
+// named leader is accepted ahead of the persona, another leader of this run
+// is declined ahead of it, and a workshop joins only a party of finders
+// keepers loot.
+func TestPartySlotAnswer(t *testing.T) {
+	const other = int32(1) // a loot rule other than finders keepers
+	slot := botclient.Command{Kind: botclient.CommandJoin, Arg: "Leader"}
+	leaders := map[string]bool{"Rival": true}
+	workshop := func(p *botclient.Persona) {
+		p.Features |= 1 << botclient.FeatureWorkshop
+		p.Workshop.TownMax = 1
+	}
+	tests := []struct {
+		name      string
+		persona   func(*botclient.Persona)
+		travel    *botclient.TravelMap
+		requester string
+		loot      int32
+		want      bool
+	}{
+		{"the named leader, a persona that refuses", joins(false), nil, "Leader", findersKeeper, true},
+		{"another leader of this run, a persona that accepts", joins(true), nil, "Rival", findersKeeper, false},
+		{"a stranger is the persona's", joins(true), nil, "Stranger", findersKeeper, true},
+		{"a workshop, finders keepers", workshop, &botclient.TravelMap{}, "Leader", findersKeeper, true},
+		{"a workshop, another loot", workshop, &botclient.TravelMap{}, "Leader", other, false},
+		{"another loot without the workshop", joins(false), nil, "Leader", other, true},
+		{"a workshop's persona with no travel map", workshop, nil, "Leader", other, true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			r := newRig(t, tt.persona)
+			r.cfg.Travel = tt.travel
+			inv := botclient.PartyInvite{Open: true, Requester: tt.requester, Loot: tt.loot, At: t0}
+			a := r.p.answerParty(slot, leaders, inv, t0)
+			if !is(a, botclient.ActAnswerParty, botwire.EncodeRequestAnswerJoinParty(tt.want), 0) {
+				t.Errorf("answer = %v %q, want accept %t", a.Kind(), a.Payload(), tt.want)
 			}
 		})
 	}

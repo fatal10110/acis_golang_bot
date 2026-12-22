@@ -46,6 +46,10 @@ type Chat struct {
 	whisper     func(now, canned time.Time) (botclient.Action, bool)
 	whisperSent func(now time.Time) bool
 
+	// The responder owns its own queue: whisper forgets its last offer at each
+	// call (the present ruleChat cleared whispers.out first at every
+	// decision), so a reply held at the write leaves no mark for whisperSent.
+
 	// reply is the Say2 Tell waiting for its time, to is the sender's
 	// object id. One waits at a time: a whisper heard meanwhile gets none.
 	reply botclient.Action

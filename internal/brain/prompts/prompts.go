@@ -18,14 +18,15 @@ import (
 	"log/slog"
 	"time"
 
+	"github.com/fatal10110/acis_golang/shared/network/wireconst"
 	"github.com/fatal10110/acis_golang_bot/internal/botclient"
 	"github.com/fatal10110/acis_golang_bot/internal/botwire"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/view"
 )
 
-// lootFindersKeepers is the party loot rule a workshop joins
-// (botclient's partyLootFindersKeepers, loot.go).
-const lootFindersKeepers = 0
+// lootFindersKeepers is the party loot rule a workshop joins (partylead.go's
+// constant of the same name).
+const lootFindersKeepers = int32(wireconst.LootFindersKeepers)
 
 // Prompts is one session's rule "prompt".
 type Prompts struct {
@@ -94,17 +95,7 @@ func (p *Prompts) Rule(now time.Time) (botclient.Action, bool) {
 	}
 	w := p.world
 	if inv := w.Prompts.Party; inv.Pending(now) {
-		if accept, ok := view.SlotAnswer(view.Slot(p.cfg), view.Leaders(p.cfg), inv.Requester); ok {
-			if accept && view.Workshops(p.persona, p.cfg.Travel) && inv.Loot != lootFindersKeepers {
-				// A workshop joins a party formed finders keepers only (#1008).
-				p.log.Info("party invitation declined: a workshop joins finders keepers only", "leader", inv.Requester, "loot", inv.Loot)
-				accept = false
-			}
-			return botclient.AnswerPartyAction(accept), true
-		}
-		join := p.persona.JoinParty
-		return botclient.AnswerPartyAction(join != nil && p.persona.Has(botclient.FeatureParty) && !p.errand() &&
-			!p.stranded(inv.Requester, now) && join(w, inv.Requester, now)), true
+		return p.answerParty(view.Slot(p.cfg), view.Leaders(p.cfg), inv, now), true
 	}
 	if a, ok := p.answerRoom(now); ok {
 		return a, true
@@ -123,6 +114,24 @@ func (p *Prompts) Rule(now time.Time) (botclient.Action, bool) {
 		return p.persona.Answer(w, now), true
 	}
 	return botclient.Action{}, true
+}
+
+// answerParty answers a party invitation still answerable: the named leader
+// of the party slot is accepted, another leader of this run is declined (a
+// workshop that would join a party of another loot rule declines it too,
+// #1008), and any other requester is the persona's.
+func (p *Prompts) answerParty(slot botclient.Command, leaders map[string]bool, inv botclient.PartyInvite, now time.Time) botclient.Action {
+	if accept, ok := view.SlotAnswer(slot, leaders, inv.Requester); ok {
+		if accept && view.Workshops(p.persona, p.cfg.Travel) && inv.Loot != lootFindersKeepers {
+			// A workshop joins a party formed finders keepers only (#1008).
+			p.log.Info("party invitation declined: a workshop joins finders keepers only", "leader", inv.Requester, "loot", inv.Loot)
+			accept = false
+		}
+		return botclient.AnswerPartyAction(accept)
+	}
+	join := p.persona.JoinParty
+	return botclient.AnswerPartyAction(join != nil && p.persona.Has(botclient.FeatureParty) && !p.errand() &&
+		!p.stranded(inv.Requester, now) && join(p.world, inv.Requester, now))
 }
 
 func (p *Prompts) errand() bool { return p.onErrand != nil && p.onErrand() }
@@ -148,7 +157,11 @@ func (p *Prompts) answerRoom(now time.Time) (botclient.Action, bool) {
 }
 
 // answerTrade is trade's answer to a request and its hold of an open trade,
-// or with it off the decline of a request pending: no goods, no trade.
+// or with it off the decline of a request pending: no goods, no trade. That
+// differs from the present brain for an exempt partner (every known GM,
+// Authority.Hooks): its acceptTrade has no check of the trade feature and
+// accepts them, so a hunter takes a GM's trade there and declines it here
+// until trade's own PR answers (#1157, #1158).
 func (p *Prompts) answerTrade(now time.Time) (botclient.Action, bool) {
 	if p.trade != nil {
 		return p.trade(now)
