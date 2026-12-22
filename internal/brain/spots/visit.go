@@ -4,6 +4,7 @@ import (
 	"math"
 	"time"
 
+	"github.com/fatal10110/acis_golang_bot/internal/brain/kit"
 	"github.com/fatal10110/acis_golang_bot/internal/datapack"
 )
 
@@ -42,7 +43,36 @@ type visit struct {
 	fights *fightMemo
 	// pack is the pack its deaths taught it to pass over.
 	pack packBound
+
+	// retryAt is when the bot may look for a spot again after finding none.
+	retryAt time.Time
+	// avoid are the spots the bot moved on from, until a time.
+	avoid kit.Holds[int]
+	// failed are the spots of the bot's current run of walks that ended
+	// unreachable (failedWalk), oldest first, each once: avoided while the run
+	// lasts, until a walk arrives or no candidate is left.
+	failed []int
+	// earn is the earning mode's measure of its own kills and its give-up
+	// (earnGaveUp, #772).
+	earn earnWindow
+	// why is why the bot's latest pick left it no spot (logNoSpot, #905), ""
+	// after a pick that claimed one; logged and loggedAt are the reason the last
+	// INFO line gave and when.
+	why, logged string
+	loggedAt    time.Time
+	// far are the far walk's route verdicts by spot (claimFar, #915); farUnsafe
+	// is set when the latest pick routed far spots and found no walk to one
+	// safe.
+	far       map[int]farRoute
+	farUnsafe bool
+	// adrift is set when the latest pick found the bot in water with no landing
+	// in reach (ashore, #971): the rule gets it out another way (LeaveWater).
+	adrift bool
 }
+
+// farming reports whether the bot has a spot to farm: one it holds or one it
+// farms beside.
+func (v *visit) farming() bool { return v.held || v.beside }
 
 // claimWeight is how many places the spot farmed takes in the registry.
 func (v *visit) claimWeight() int { return max(v.weight, 1) }
