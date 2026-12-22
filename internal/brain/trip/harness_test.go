@@ -10,6 +10,9 @@ import (
 	"github.com/fatal10110/acis_golang_bot/internal/botclient"
 	"github.com/fatal10110/acis_golang_bot/internal/botmetrics"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/errand"
+	"github.com/fatal10110/acis_golang_bot/internal/brain/facts"
+	"github.com/fatal10110/acis_golang_bot/internal/brain/kit"
+	"github.com/fatal10110/acis_golang_bot/internal/brain/spots"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/status"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/walk"
 	"github.com/fatal10110/acis_golang_bot/internal/datapack"
@@ -46,6 +49,13 @@ type rig struct {
 	cfg *botclient.BrainConfig
 	st  *status.Status
 	tr  *Trip
+	// nav is the navigation the walker walks on (nil: none), wk the walker and
+	// sp the spots below the trip, which take builds when the rig holds a spot
+	// registry (plan_rig_test.go).
+	nav   *botclient.Nav
+	wk    *walk.Walker
+	sp    *spots.Spots
+	build kit.BuildCache
 }
 
 // townsMap has a gatekeeper at x 2000 whose list holds a destination index
@@ -102,9 +112,16 @@ func (r *rig) take() *Trip {
 		a.SetKind(botclient.ActSitStand)
 		return a
 	}
-	wk := walk.New(r.w, &fakeClock{now: t0}, nil, botmetrics.NewRegistry().NewBot(), nil, walk.Hooks{Stand: stand})
+	wk := walk.New(r.w, &fakeClock{now: t0}, nil, botmetrics.NewRegistry().NewBot(), r.nav, walk.Hooks{Stand: stand})
+	r.wk = wk
+	if r.cfg.Spots != nil {
+		r.sp = spots.New(spots.Deps{
+			World: r.w, Persona: r.p, Cfg: r.cfg, Walker: wk, Clock: &fakeClock{now: t0},
+			Build: func() facts.Build { return r.build.Get(r.w.Self.ClassID, r.w.Self.Level, r.p, r.cfg) },
+		})
+	}
 	r.tr = New(Deps{
-		World: r.w, Persona: r.p, Cfg: r.cfg, Walker: wk, Status: r.st,
+		World: r.w, Persona: r.p, Cfg: r.cfg, Walker: wk, Status: r.st, Spots: r.sp,
 		Visitor: errand.NewVisitor(errand.Config{
 			World: r.w, Walker: wk, Cfg: r.cfg, Stand: stand, AppearedAt: func() time.Time { return t0 },
 		}),

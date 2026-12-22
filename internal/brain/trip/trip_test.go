@@ -238,33 +238,73 @@ func TestTripBeginRefusesAnUnknownGatekeeper(t *testing.T) {
 	}
 }
 
-func TestTripPlansNothingWhenItMustNot(t *testing.T) {
-	tests := []struct {
-		name  string
-		setup func(r *rig)
-	}{
-		{name: "no travel map", setup: func(r *rig) { r.cfg.Travel = nil }},
-		{name: "travel off", setup: func(r *rig) { r.p.Travel.MaxPrice = 0 }},
-		{name: "karma", setup: func(r *rig) { r.w.Self.Karma = 5 }},
-		{name: "no navigation", setup: func(*rig) {}},
-	}
-	for _, tc := range tests {
-		t.Run(tc.name, func(t *testing.T) {
-			r := newRig(t, 5000)
-			tc.setup(r)
-			tr := r.take()
-			if tr.PlanPath(zeroNav(), at(time.Hour), nil, 0, func(int) bool { return true }) || tr.Active() {
-				t.Error("a trip was planned")
-			}
-		})
-	}
-	t.Run("within the gap of the last trip", func(t *testing.T) {
+// leadsBotMember makes the rig's bot the leader of a bot party of one member,
+// Mate (the lead slot lists it), as the party feature's lead slot does.
+func leadsBotMember(r *rig) {
+	r.cfg.AttachLink()
+	r.cfg.Link().SetParty(botclient.Command{Kind: botclient.CommandLead, Arg: "Mate"})
+	r.w.Apply(botclient.PartySmallWindowAll{LeaderID: selfID, Loot: 1, Members: []botclient.PartyMember{{ObjectID: selfID + 1, Name: "Mate", Level: 20, HP: 100, MaxHP: 100}}}, t0)
+}
+
+// TestTripWarpedRegroupsALeader holds the landing of a leader of bot members:
+// it holds there for them, GatherWait long, before it hunts; a bot that leads
+// none does not.
+func TestTripWarpedRegroupsALeader(t *testing.T) {
+	for _, leads := range []bool{true, false} {
 		r := newRig(t, 5000)
-		tr := r.take()
-		tr.End(at(time.Hour), 0)
-		q := Query{NoGap: false}
-		if tr.PlanQuery(zeroNav(), at(time.Hour+time.Minute), q) {
-			t.Error("planned within the gap")
+		if leads {
+			leadsBotMember(r)
 		}
-	})
+		tr := r.take()
+		tr.Begin(0, tr.d.Cfg.Travel.Gate(0).Dests()[listIndex])
+		tr.Warped(at(time.Minute))
+		want := time.Time{}
+		if leads {
+			want = at(time.Minute).Add(r.p.Lead.WithDefaults().GatherWait)
+		}
+		if got := tr.RegroupUntil(); !got.Equal(want) || leads && !got.After(at(time.Minute)) {
+			t.Errorf("leads %v: RegroupUntil = %v, want %v", leads, got, want)
+		}
+		tr.EndRegroup()
+		if !tr.RegroupUntil().IsZero() {
+			t.Error("EndRegroup left the hold")
+		}
+	}
+}
+
+// TestTripGatherHoldsTheLink holds a leader of bot members at the destination's
+// link while a member is behind (Hooks.GatherHold, which writes the time the
+// hold began); a bot that leads none does not ask.
+func TestTripGatherHoldsTheLink(t *testing.T) {
+	link := "npc_" + itoa(keeper) + "_teleport " + itoa(listIndex)
+	for _, leads := range []bool{true, false} {
+		r := newRig(t, 5000)
+		if leads {
+			leadsBotMember(r)
+		}
+		tr := r.take()
+		var asked int
+		var since *time.Time
+		held := true
+		tr.Hooks().GatherHold = func(s *time.Time, _ time.Time) bool {
+			asked++
+			since = s
+			return held
+		}
+		walkToLink(t, r, tr)
+		a, ok := tr.Rule(at(6 * time.Second))
+		if !leads {
+			if !ok || !isBypass(a, link) || asked != 0 {
+				t.Errorf("a bot that leads none: frame %v %v, asked %d, want the link with no hold asked", a.Kind(), ok, asked)
+			}
+			continue
+		}
+		if !ok || a.Kind() != 0 || asked != 1 || since != &tr.gatherSince {
+			t.Fatalf("a leader of bot members: frame %v %v, asked %d, want a hold on the trip's gather time", a.Kind(), ok, asked)
+		}
+		held = false
+		if a, ok := tr.Rule(at(7 * time.Second)); !ok || !isBypass(a, link) {
+			t.Errorf("after the gather: frame %v %v, want the destination's link", a.Kind(), ok)
+		}
+	}
 }

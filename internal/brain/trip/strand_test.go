@@ -130,11 +130,4 @@ func TestEscapeTownAndGoal(t *testing.T) {
 	if walks != 1 {
 		t.Errorf("WalkInstead turned the trip into a walk %d times", walks)
 	}
-
-	// With a scroll in the bag and no walk, the trip starts at the escape town.
-	r.w.Apply(botclient.ItemList{Items: []botclient.Item{{ObjectID: 5, TemplateID: scrollOfEscape, Count: 1}}}, t0)
-	h.SupplyWalk = func() bool { return true }
-	if tr.TripStart() == nil {
-		t.Error("TripStart with a walking trip found no town")
-	}
 }

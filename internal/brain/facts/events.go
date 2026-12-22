@@ -25,8 +25,8 @@ type OwnWarp struct {
 	Pos botclient.Point
 	// Fast is a correction in place: no loading screen, no Appearing.
 	Fast bool
-	// Gatekeeper is whether the teleport ends a gatekeeper trip.
-	Gatekeeper bool
+	// Whether the teleport ends a gatekeeper trip is Record.Gatekeeper, which
+	// the trip's handler gatekeeperFlag sets before the handlers that read it.
 }
 
 // LogoutOrdered is a logout the session or a GM command asked for. Orders
