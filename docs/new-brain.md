@@ -320,6 +320,14 @@ decline is the `duels` row after `pvp`'s reaction to the challenge: `prompts, du
 `combat`'s `attacked` row: `goal, combat`). Their bodies are unchanged; they register with the last
 of their features.
 
+Five specs were retagged when the first third of `pvp` landed (#1157), comment only, so that each
+registers with the feature whose rule it plays: `TestSpecHunterGuardStopsTheAttack`,
+`TestSpecHunterGuardEscapesTheCast` and `TestSpecOrderGuardBeforeFightCount` (`pvp, guard`),
+`TestSpecOrderKarmaFilterBeforeRules` (`pvp, kernel, guard, training`: at karma 0 it clicks the
+trainer, the row `train`, so `guard` alone would make it due on pvp-b) and
+`TestSpecOrderPvPAfterApply` (`pvp, combat, playerhunting`: the war-enemy hunt). Their bodies are
+unchanged.
+
 `TestSpecInspection` was retagged when `inspect` landed (#1157), because its body asks for the
 parts of three features above the inspect, the valuables ledger, a workshop's market state and the
 open recipe project (`inspect, kernel, valuables, workshop, project`). Its body is unchanged; it
@@ -655,7 +663,8 @@ them there:
   interface (`Hooks.PartyFoes`, none while partypvp is off). `partySkillHeld` is no hook: combat
   works it out from `SupportAllowed` over the members within `partyBuffReach`, so a party heal near
   a flagged mate waits with pvp off as well (the off answer of `SupportAllowed` is the persona's
-  `PvPPolicy.MaySupport`). `unfought` asks `mayFightKind`, the fallback of `Fight` below, for what
+  `PvPPolicy.MaySupport`; a nil `*pvp.Pvp` has no persona and fails closed, a clean player only, so
+  a caller with pvp off asks the policy itself). `unfought` asks `mayFightKind`, the fallback of `Fight` below, for what
   the present code asks `fightRule`. The record of the items the bot used (`usedAt`, which the
   potions' reuse reads) is `combat`'s, written by the sent hook `usedAtSent` and read with
   `Combat.UsedAt`; the other readers of it (buff potion, death penalty, pvp's items) call it down.
@@ -753,6 +762,42 @@ them there:
   `Short`, `WeightCap`, `TripTarget`, `Wants`, `RefillRow` and `Refills` (rows are `usemeter.Row`, which the
   shop turns into its `buyRow`; `tripCount`, `restockOf`, `soldNear`, `supplyPotion`, `supplyCures` and
   `shotStock` are view's).
+- `pvp` (`internal/brain/pvp`, `feature_pvp.go`) is landing in thirds (#1157). The first is the world
+  model and the fight rule: `pvp_world.go`, `pvp_area.go`, `pvp_sighted.go` and the layer's record
+  of `pvp_layer.go`. The template's slot "pvp" is its handler `Keep` (the opponent records, the
+  owners and radii of the summons, the war marks, the duel's packets and messages; it returns the
+  reaction time, which the entry writes to the record's `PvPAt`); the other features' wake times are
+  added with `AddWake` (olympiad, siege and the guards, which `pvpEvent` took the earliest of). It
+  sets combat's `Duel` (read at the clock's now, so a stale duel is dropped at the decision, not at
+  the next event; `Foe` is `DuelFoe`, which `forced` compared), `Fight`, `StandIn`, `MoveOK`,
+  `SameArena`, `CastInRange`, `StepHeld`, `LongCastHeld`, `Archetype`, `SupportAllowed`, `PoleHeld`
+  and `PoleReposition`. With pvp on, combat no longer answers by its fallback: the clan mate and ally
+  refusal, the arena rule and the flagged owner's summon are the present `fightRule`'s, each branch
+  held by a test. What it reads from the features above and from the next thirds is `pvp.Hooks`, each
+  field with its off answer on it, called where the present code calls the function it replaces:
+  `InOlympiad`, `OlympiadFoe` (olympiad), `PartyDuelLive` (duels), `SameField`, `SiegeAlly`,
+  `SiegeFoe`, `CombatZone` (siege), `DuelRefused`, `UnableToDuel`, `WhisperDropped` (playerhunting),
+  `PartyStrike`, `HealSeen` (partypvp), `BuffedAt` (partybuffer), `PkVictim`, `PkAllowed`,
+  `SummonPays`, `FirstSummon`, `PetHealSeen`, `RootCast`, `RootSeen`, `RootResisted`, `GuardClicked`,
+  `InterruptEnded`, `DuelDecided`, `DamageHeld` (the second third: guards, break-off, karma),
+  `DuelGround`, `DuelHeld`, `GearSeen`, `Event` (the last third: gear and duel ground) and `Forget`,
+  `ForgetPet`, `ForgetAll` (what the later thirds keep per object in sight). What the features above
+  read is exported and nil-safe: `Fight`/`Kind` (`FightKind`, the rule that matched, recorded on the
+  opponent), `Duel(now)` (a copy with the phase, name, opponent, result) and `DuelRef(now)` (the live
+  record the duels feature writes: foes, down, the foe it picked), `InDuel`, `DuelFoe`, `DuelFoeOf`,
+  `DuelOpponent`, `Asked`, `SameArena`, `InArena`, `RadiusOf`, `Bystander`, `SummonOwner`,
+  `OwnerName`, `Owners`, `Opponent(s)`, `AtWar`, `SupportAllowed`, `SightedFoe` and `SightedBuff` (the
+  out-of-combat cast of the Sighted step, through combat's `CastOn`: the buffs row calls it after
+  `idleStep`, before `kitRebuff`, and the servitor's `Buff` after it). `skillData`, `skillAt` and
+  `partyMate` are `view.SkillData`, `view.SkillAt` and `view.PartyMate`; `killer` is no Brain method
+  (a local of `pvp_counters.go`), the second third brings it. Left to the lanes that own the bodies
+  and said where they stand: the cast order (`pvpCast` and what only it calls: `interruptCast`,
+  `controlDue`, `kiteWalk`, `kitePoint`, `pvpSteps`, `pvpRows`) goes with the hook `PvPCast` it is,
+  because it needs combat's `tryStep`; `Peels` is partypvp's whole body; `StandIn`'s first summon,
+  `MoveOK`'s duel ground and `StepHeld`'s flag guard and duel follow are the hooks above, answering
+  as none until their thirds set them. `Combat.StepState` is exported for the step gates pvp's own
+  steps read. The present brain's `ruleDuel`, `declineDuel` and `takesDuels` are the duels feature's;
+  the challenge it answers is `Asked`, and the duel it writes is `DuelRef`.
 - The toggle's settle window belongs to the kernel with the toggle: the handler `toggled` (the
   server's `ChangeWaitType` of the bot ends it) and the sent hook `walkSent` (a sent `ActSitStand`
   opens it, and the walker's own `Sent` runs there) are registered on the first call of `walker`

@@ -1,0 +1,133 @@
+package brain
+
+import (
+	"slices"
+	"testing"
+	"time"
+
+	"github.com/fatal10110/acis_golang_bot/internal/botclient"
+	"github.com/fatal10110/acis_golang_bot/internal/brain/combat"
+	"github.com/fatal10110/acis_golang_bot/internal/brain/pvp"
+)
+
+// pvpRig is a brain of the combat and pvp features, a bot of the PvP policy
+// policy at the origin, with the arms the spec driver steps.
+func pvpRig(t *testing.T, policy botclient.PvPPolicy, fs ...botclient.Feature) *arms {
+	t.Helper()
+	var cfg botclient.BrainConfig
+	cfg.Persona.BlacklistFor = time.Minute
+	cfg.Persona.PvP = policy
+	for _, f := range fs {
+		cfg.Persona.Features |= 1 << f
+	}
+	w, _ := botclient.NewWorld(botclient.Self{ObjectID: self, Name: "Bot"}, t0)
+	r := &rig{clock: newFakeClock(t0), out: newRecorder()}
+	var table []featureEntry
+	for _, e := range features() {
+		if e.place == "combat" || e.place == "pvp" {
+			table = append(table, e)
+		}
+	}
+	r.b = newBrain(w, botclient.NewEvents(8), r.out, r.clock, cfg, layered(table))
+	r.b.Start(t0)
+	return &arms{r: r, now: t0}
+}
+
+// feed plays events through the kernel's lists as one batch received at now.
+func (a *arms) feed(t *testing.T, now time.Time, evs ...botclient.Event) {
+	t.Helper()
+	if err := a.r.b.queueArm(evs, now); err != nil {
+		t.Fatalf("the brain ended: %v", err)
+	}
+}
+
+// TestPvPEntry holds the entry to its form: the feature PvPGuards at the place
+// pvp with the tag pvp; on, the world model is read by the layers above through
+// peek and combat's facts are set; off, none of them is.
+func TestPvPEntry(t *testing.T) {
+	var entry *featureEntry
+	for _, e := range features() {
+		if e.place == "pvp" {
+			entry = &e
+		}
+	}
+	if entry == nil || entry.feature != botclient.FeaturePvPGuards || entry.wire == nil || !slices.Equal(entry.tags, []string{"pvp"}) {
+		t.Fatalf("the table holds %+v for pvp, want the PvPGuards feature with a wire and the tag pvp", entry)
+	}
+	on := pvpRig(t, botclient.PvPPolicy{}, botclient.FeatureCombat, botclient.FeaturePvPGuards).r.b
+	if peek[*pvp.Pvp](on, "pvp") == nil {
+		t.Fatal("the persona names pvp and the brain holds none")
+	}
+	h := peek[*combat.Combat](on, "combat").Hooks()
+	for name, set := range map[string]bool{
+		"Duel": h.Duel != nil, "Fight": h.Fight != nil, "StandIn": h.StandIn != nil, "MoveOK": h.MoveOK != nil,
+		"SameArena": h.SameArena != nil, "CastInRange": h.CastInRange != nil, "StepHeld": h.StepHeld != nil,
+		"LongCastHeld": h.LongCastHeld != nil, "Archetype": h.Archetype != nil, "SupportAllowed": h.SupportAllowed != nil,
+		"PoleHeld": h.PoleHeld != nil, "PoleReposition": h.PoleReposition != nil,
+	} {
+		if !set {
+			t.Errorf("combat's %s is not set by pvp", name)
+		}
+	}
+	// What the later thirds and the modes own is not set here.
+	if h.Peels != nil || h.PvPCast != nil || h.PvPFoe != nil || h.FirstSummon != nil || h.SiegeAlly != nil || h.SameField != nil {
+		t.Error("pvp's first third sets a hook of the next ones")
+	}
+
+	off := pvpRig(t, botclient.PvPPolicy{}, botclient.FeatureCombat).r.b
+	if peek[*pvp.Pvp](off, "pvp") != nil {
+		t.Error("a brain whose set lacks pvp holds one")
+	}
+	if h := peek[*combat.Combat](off, "combat").Hooks(); h.Fight != nil || h.Duel != nil || h.StandIn != nil {
+		t.Error("combat's facts are set with pvp off")
+	}
+}
+
+// TestPvPFightRule: combat's MayFight asks pvp's rule: a flagged clan mate is
+// refused, which combat's fallback does not know, and the duel's facts are the
+// duel's.
+func TestPvPFightRule(t *testing.T) {
+	const foe = int32(0x10000002)
+	a := pvpRig(t, botclient.PvPPolicy{FightFlagged: true}, botclient.FeatureCombat, botclient.FeaturePvPGuards)
+	b := a.r.b
+	c := peek[*combat.Combat](b, "combat")
+	b.world.Clan.ID = 7
+	a.feed(t, t0, botclient.CharInfo{ObjectID: foe, Name: "Foe", ClanID: 8, PvPFlag: 1, Pos: botclient.Point{X: 30}})
+	if !c.MayFight(foe, t0) {
+		t.Fatal("a flagged player of another clan is not fought")
+	}
+	a.feed(t, t0, botclient.CharInfo{ObjectID: foe, Name: "Foe", ClanID: 7, PvPFlag: 1, Pos: botclient.Point{X: 30}})
+	if c.MayFight(foe, t0) {
+		t.Error("a flagged clan mate is fought: combat answered by its fallback")
+	}
+	if d := c.Hooks().Duel(); d.Active {
+		t.Errorf("the duel is %+v before one", d)
+	}
+}
+
+// TestPvPReactionAndDuel: a duel's challenge is a PvP event: the record's PvPAt
+// moves the reaction up within the reaction delay, and the duel's state is the
+// one combat reads, at the clock's now.
+func TestPvPReactionAndDuel(t *testing.T) {
+	a := pvpRig(t, botclient.PvPPolicy{}, botclient.FeatureCombat, botclient.FeaturePvPGuards)
+	b := a.r.b
+	p := peek[*pvp.Pvp](b, "pvp")
+	c := peek[*combat.Combat](b, "combat")
+	b.reactAt = time.Time{}
+	a.feed(t, t0, botclient.ExDuelAskStart{Requester: "Foe"})
+	if b.reactAt.IsZero() || b.reactAt.Before(t0.Add(200*time.Millisecond)) || b.reactAt.After(t0.Add(600*time.Millisecond)) {
+		t.Errorf("the reaction to a challenge is armed at %v, want %v to %v", b.reactAt, t0.Add(200*time.Millisecond), t0.Add(600*time.Millisecond))
+	}
+	if p.Duel(t0).Phase != pvp.DuelAsked {
+		t.Errorf("duel %+v after a challenge, want asked", p.Duel(t0))
+	}
+	a.feed(t, t0, botclient.SystemMessage{ID: botclient.MsgYouAcceptedS1Duel, Text: [2]string{"Foe"}})
+	if d := c.Hooks().Duel(); !d.Active || d.Foe != 0 {
+		t.Errorf("combat sees the duel as %+v in the countdown, want active with no foe", d)
+	}
+	// A stale duel is gone at the clock's now, not only at the next event.
+	a.r.clock.Advance(10 * time.Minute)
+	if d := c.Hooks().Duel(); d.Active {
+		t.Errorf("combat sees the stale duel as %+v", d)
+	}
+}

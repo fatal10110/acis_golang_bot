@@ -231,7 +231,7 @@ func errandConfig(town botclient.Point) botclient.BrainConfig {
 // wilds is a town no spec's bot stands in.
 var wilds = botclient.Point{X: 200000}
 
-// Features: pvp, kernel.
+// Features: pvp, kernel, guard, training.
 //
 // A bot with karma starts no errand a town's guards would meet it on: the
 // karma is read before the first rule.
@@ -328,7 +328,7 @@ func TestSpecOrderSendBeforeRecord(t *testing.T) {
 	s.castWithin(time.Second, botclient.SkillSpoil)
 }
 
-// Features: pvp.
+// Features: pvp, guard.
 //
 // A first blow that is a cast counts the fight: the guards mark it a damage
 // cast before the counter reads the mark.
