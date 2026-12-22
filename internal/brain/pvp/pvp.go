@@ -10,6 +10,7 @@ import (
 	"github.com/fatal10110/acis_golang_bot/internal/brain/combat"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/facts"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/kit"
+	"github.com/fatal10110/acis_golang_bot/internal/brain/usemeter"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/view"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/walk"
 	"github.com/fatal10110/acis_golang_bot/internal/charmodel"
@@ -22,8 +23,8 @@ type (
 	Action = botclient.Action
 )
 
-// Hooks are what pvp reads from the features above it, from the modes and
-// from the two thirds of the PvP guards that land after this one. Each is a
+// Hooks are what pvp reads from the features above it and from the modes, and
+// what its own thirds set for each other. Each is a
 // fact or a call of the feature that owns it, set by that feature's entry when
 // the kernel wires it (the layer order has pvp built before them); a nil one
 // is that feature off, and its comment gives the answer then. The fight rule
@@ -115,7 +116,7 @@ type Hooks struct {
 	// back to 0: the spots the walk failed under karma are avoided no longer
 	// (spots). DuelGroundStop reports whether the bot must drop its intention
 	// on duel opponent id, whose intention the guards keep, for the duel's
-	// ground (the last third): false.
+	// ground (the last third, ground.go): false.
 	FieldHolds     func(pos Point, now time.Time) bool
 	SiegeDied      func()
 	ArenaActive    func() bool
@@ -127,21 +128,21 @@ type Hooks struct {
 	KarmaLifted    func(spots []int)
 	DuelGroundStop func(id int32, intent bool, now time.Time) bool
 
-	// The gear and the duel ground (the last third of pvp). DuelGround
-	// reports whether a step from from to to keeps off a duel's forbidden
-	// ground and clear of aggressive monsters (outside a duel always): true.
-	// DuelHeld reports whether the server's follow toward duel opponent id
-	// would walk the bot onto forbidden ground: false. GearSeen keeps the
-	// opponent's class row for the gear scores, and Event runs first on every
-	// event the world model keeps (gear): none.
+	// The gear and the duel ground (the last third of pvp, which Wire sets from
+	// the package's own methods). DuelGround reports whether a step from from to
+	// to keeps off a duel's forbidden ground and clear of aggressive monsters
+	// (outside a duel always): true. DuelHeld reports whether the server's follow
+	// toward duel opponent id would walk the bot onto forbidden ground: false.
+	// GearSeen keeps the opponent's class row for the gear scores, and Event runs
+	// first on every event the world model keeps (gear): none.
 	DuelGround func(from, to Point, now time.Time) bool
 	DuelHeld   func(id int32, now time.Time) bool
 	GearSeen   func(e botclient.CharInfo, row charmodel.Row, now time.Time)
 	Event      func(ev botclient.Event, now time.Time)
 
-	// What the later thirds and partypvp keep per object in sight: Forget
-	// drops what they hold of object id (it left sight), ForgetPet what they
-	// hold of summon id (it is a non-summon now), ForgetAll everything (the bot's own warp behind a loading
+	// What partypvp keeps per object in sight: Forget drops what it holds of
+	// object id (it left sight), ForgetPet what it holds of summon id (it is a
+	// non-summon now), ForgetAll everything (the bot's own warp behind a loading
 	// screen): none.
 	Forget    func(id int32)
 	ForgetPet func(id int32)
@@ -178,7 +179,11 @@ type Deps struct {
 	// is the bot's own as it entered the world dead. Nil: no wake, never.
 	WakeBy     func(t time.Time)
 	EnteredDie func() bool
-	Hooks      Hooks
+	// Meter is the supply meter, which the CP stock reads the refill threshold
+	// and the weight left of; nil is the supply feature off, and the stock asks
+	// for nothing.
+	Meter *usemeter.Meter
+	Hooks Hooks
 }
 
 // Pvp is the PvP world model of one bot: the players in sight, their owners'
@@ -235,6 +240,14 @@ type Pvp struct {
 	karma      karmaState
 	refs       map[refKey]charmodel.Fighter
 	refsLevel  int
+
+	// The last third (docs/pvp/model.md, cp-potions.md): the supply meter the CP
+	// stock reads, the mix table the gear model weighs PvP value by, and the PvP
+	// row table at level rowsLevel.
+	meter     *usemeter.Meter
+	mix       mixTable
+	rows      charmodel.RowTable
+	rowsLevel int
 }
 
 // New is the PvP world model of the bot in d.World.
@@ -244,15 +257,15 @@ func New(d Deps) *Pvp {
 	}
 	return &Pvp{
 		w: d.World, p: d.Persona, cfg: d.Cfg, markers: d.Cfg.Markers(), combat: d.Combat, walker: d.Walker,
-		rng: d.Rand, hooks: d.Hooks, build: d.Build, metrics: d.Metrics, duels: d.Duels, setDuels: d.SetDuels, wakeBy: d.WakeBy, enteredDie: d.EnteredDie,
+		rng: d.Rand, hooks: d.Hooks, build: d.Build, metrics: d.Metrics, duels: d.Duels, setDuels: d.SetDuels, wakeBy: d.WakeBy, enteredDie: d.EnteredDie, meter: d.Meter,
 		karma:     karmaState{avoid: make(kit.Holds[string])},
 		opponents: make(map[int32]*Opponent), owners: make(map[int32]string), radii: make(map[int32]float64),
 	}
 }
 
-// Hooks are the facts of the features above and of the later thirds of pvp,
-// which each of them sets for its own fields when the kernel wires it. Off:
-// nil.
+// Hooks are the facts of the features above and of the modes, which each of
+// them sets for its own fields when the kernel wires it, and of pvp's own
+// thirds, which Wire sets. Off: nil.
 func (p *Pvp) Hooks() *Hooks {
 	if p == nil {
 		return nil
@@ -327,8 +340,8 @@ func (p *Pvp) duelGround(from, to Point, now time.Time) bool {
 	return p.hooks.DuelGround == nil || p.hooks.DuelGround(from, to, now)
 }
 
-// Wire sets the hooks the guards, the break-off and the karma own from the
-// package's own methods, as the feature's entry does when the kernel wires it:
+// Wire sets the hooks the guards, the break-off, the karma, the duel ground and
+// the gear's mix table own from the package's own methods, as the feature's entry does when the kernel wires it:
 // each is the answer pvp's world model, fight rule and duel read at the point
 // the present brain calls the function the field replaces. Hooks of another
 // feature are left alone. Off: nothing.
@@ -349,4 +362,9 @@ func (p *Pvp) Wire() {
 	h.InterruptEnded = p.interruptEnded
 	h.DuelDecided = p.duelCounted
 	h.DamageHeld = p.stepDamageHeld
+	h.DuelGround = p.DuelGround
+	h.DuelHeld = p.DuelHeld
+	h.DuelGroundStop = p.DuelGroundStop
+	h.GearSeen = p.mixSee
+	h.Event = p.mixClock
 }

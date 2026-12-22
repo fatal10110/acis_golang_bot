@@ -46,8 +46,8 @@ func TestNilGuards(t *testing.T) {
 	p.InterruptsDue(t0)
 }
 
-// TestWire: Wire sets the hooks the second third owns and none of the others, and
-// a hook a test set before it is replaced by the package's own.
+// TestWire: Wire sets the hooks the second and the last third own and none of the
+// others, and a hook a test set before it is replaced by the package's own.
 func TestWire(t *testing.T) {
 	r := newRig(t, botclient.PvPPolicy{}, zones{}, Hooks{DuelGround: func(Point, Point, time.Time) bool { return true }})
 	r.p.Wire()
@@ -56,13 +56,25 @@ func TestWire(t *testing.T) {
 		"PkVictim": h.PkVictim != nil, "PkAllowed": h.PkAllowed != nil, "SummonPays": h.SummonPays != nil, "FirstSummon": h.FirstSummon != nil,
 		"PetHealSeen": h.PetHealSeen != nil, "RootCast": h.RootCast != nil, "RootSeen": h.RootSeen != nil, "RootResisted": h.RootResisted != nil,
 		"GuardClicked": h.GuardClicked != nil, "InterruptEnded": h.InterruptEnded != nil, "DuelDecided": h.DuelDecided != nil,
-		"DamageHeld": h.DamageHeld != nil,
+		"DamageHeld": h.DamageHeld != nil, "DuelGround": h.DuelGround != nil, "DuelHeld": h.DuelHeld != nil,
+		"DuelGroundStop": h.DuelGroundStop != nil, "GearSeen": h.GearSeen != nil, "Event": h.Event != nil,
 	} {
 		if !set {
 			t.Errorf("Wire left %s unset", name)
 		}
 	}
-	if h.DuelGround == nil || h.GearSeen != nil || h.DuelHeld != nil || h.Event != nil {
-		t.Error("Wire touched a hook of another feature")
+	// Hooks of another feature (the modes, partypvp, spots) are left alone.
+	for name, set := range map[string]bool{
+		"InOlympiad": h.InOlympiad != nil, "OlympiadFoe": h.OlympiadFoe != nil, "PartyDuelLive": h.PartyDuelLive != nil,
+		"SameField": h.SameField != nil, "SiegeAlly": h.SiegeAlly != nil, "SiegeFoe": h.SiegeFoe != nil, "CombatZone": h.CombatZone != nil,
+		"DuelRefused": h.DuelRefused != nil, "UnableToDuel": h.UnableToDuel != nil, "WhisperDropped": h.WhisperDropped != nil,
+		"PartyStrike": h.PartyStrike != nil, "HealSeen": h.HealSeen != nil, "BuffedAt": h.BuffedAt != nil,
+		"FieldHolds": h.FieldHolds != nil, "SiegeDied": h.SiegeDied != nil, "ArenaActive": h.ArenaActive != nil, "ArenaEnd": h.ArenaEnd != nil,
+		"ArenaDied": h.ArenaDied != nil, "PartyFight": h.PartyFight != nil, "PartySleep": h.PartySleep != nil, "Sleeps": h.Sleeps != nil,
+		"KarmaLifted": h.KarmaLifted != nil, "Forget": h.Forget != nil, "ForgetPet": h.ForgetPet != nil, "ForgetAll": h.ForgetAll != nil,
+	} {
+		if set {
+			t.Errorf("Wire set %s, a hook of another feature", name)
+		}
 	}
 }

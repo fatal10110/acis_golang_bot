@@ -40,6 +40,13 @@ func TestNilReceivers(t *testing.T) {
 		p.StepHeld(foeID, windStrike, t0) || p.PoleHeld(foeID, t0) || p.Bystander(foeID, Point{}, 1000, nil, t0) {
 		t.Error("a nil Pvp answers as a pvp that is on")
 	}
+	if p.CPHeld() != 0 || p.CPShort() != 0 || p.CPLack() != 0 || p.MixVersion() != 0 || p.MixRows() != nil || p.MixShares(nil, 20) != nil ||
+		len(p.PvPRows()) != 0 || p.AggroDiscs(t0) != nil || p.DuelHeld(foeID, t0) || p.DuelGroundStop(foeID, true, t0) {
+		t.Error("a nil Pvp answers the last third as a pvp that is on")
+	}
+	if !p.DuelGround(Point{}, Point{X: 1}, t0) {
+		t.Error("a nil Pvp holds a step on the duel's ground")
+	}
 	if p.StandIn(foeID, t0) != foeID {
 		t.Error("a nil Pvp stands in for an attacker")
 	}

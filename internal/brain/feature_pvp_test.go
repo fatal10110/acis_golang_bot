@@ -11,6 +11,7 @@ import (
 	"github.com/fatal10110/acis_golang_bot/internal/brain/pvp"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/spots"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/status"
+	"github.com/fatal10110/acis_golang_bot/internal/charmodel"
 )
 
 // pvpRig is a brain of the combat and pvp features, a bot of the PvP policy
@@ -75,7 +76,7 @@ func TestPvPEntry(t *testing.T) {
 			t.Errorf("combat's %s is not set by pvp", name)
 		}
 	}
-	// What the last third and the modes own is not set here.
+	// What the modes own is not set here.
 	if h.Peels != nil || h.SiegeAlly != nil || h.SameField != nil {
 		t.Error("pvp sets a hook of the modes")
 	}
@@ -85,13 +86,15 @@ func TestPvPEntry(t *testing.T) {
 		"FirstSummon": own.FirstSummon != nil, "PetHealSeen": own.PetHealSeen != nil, "RootCast": own.RootCast != nil,
 		"RootSeen": own.RootSeen != nil, "RootResisted": own.RootResisted != nil, "GuardClicked": own.GuardClicked != nil,
 		"InterruptEnded": own.InterruptEnded != nil, "DuelDecided": own.DuelDecided != nil, "DamageHeld": own.DamageHeld != nil,
+		"DuelGround": own.DuelGround != nil, "DuelHeld": own.DuelHeld != nil, "DuelGroundStop": own.DuelGroundStop != nil,
+		"GearSeen": own.GearSeen != nil, "Event": own.Event != nil,
 	} {
 		if !set {
 			t.Errorf("pvp's own hook %s is not set by its wire", name)
 		}
 	}
-	if own.DuelGround != nil || own.GearSeen != nil || own.Event != nil {
-		t.Error("pvp's second third sets a hook of the last one")
+	if own.InOlympiad != nil || own.SameField != nil || own.PartyStrike != nil || own.FieldHolds != nil || own.DuelRefused != nil || own.BuffedAt != nil {
+		t.Error("pvp's wire sets a hook of a mode")
 	}
 
 	off := pvpRig(t, botclient.PvPPolicy{}, botclient.FeatureCombat).r.b
@@ -180,5 +183,52 @@ func TestPvPGuardsWiring(t *testing.T) {
 	sp, p := peek[*spots.Spots](b, "spots"), peek[*pvp.Pvp](b, "pvp")
 	if sp.Hooks().KarmaWalkFailed == nil || p.Hooks().KarmaLifted == nil {
 		t.Error("the spots' failed walk and the karma lift are not wired")
+	}
+}
+
+// TestPvPGroundWiring: the entry's last third sets the hooks of the duel ground
+// and of the mix table, keeps the mix table only while PvPPolicy.GearWeight is
+// above 0, and hands pvp the supply meter the CP stock reads: with it the stock
+// asks for what it lacks, without it (usemeter not built) for nothing.
+func TestPvPGroundWiring(t *testing.T) {
+	build := func(weight float64, places ...string) *pvp.Pvp {
+		var cfg botclient.BrainConfig
+		cfg.Persona.Features = 1<<botclient.FeatureCombat | 1<<botclient.FeaturePvPGuards
+		cfg.Persona.PvP = botclient.PvPPolicy{GearWeight: weight, CPStock: 10}
+		cfg.Persona.Supply = botclient.SupplyPolicy{BuyLoad: 45, Refill: 25}
+		w, _ := botclient.NewWorld(botclient.Self{ObjectID: self, Name: "Bot"}, t0)
+		var table []featureEntry
+		for _, e := range features() {
+			if e.place == "combat" || e.place == "pvp" || slices.Contains(places, e.place) {
+				table = append(table, e)
+			}
+		}
+		b := newBrain(w, botclient.NewEvents(8), newRecorder(), newFakeClock(t0), cfg, layered(table))
+		b.Start(t0)
+		return peek[*pvp.Pvp](b, "pvp")
+	}
+	p := build(0.5, "usemeter", "outcome")
+	h := p.Hooks()
+	if h.DuelGround == nil || h.DuelHeld == nil || h.DuelGroundStop == nil || h.GearSeen == nil || h.Event == nil {
+		t.Error("the duel ground's or the mix table's hook is not set")
+	}
+	if got := p.CPShort(); got != 10 {
+		t.Errorf("CPShort with the supply meter = %d, want the stock, 10", got)
+	}
+	if got := build(0.5).CPShort(); got != 0 {
+		t.Errorf("CPShort without the supply meter = %d, want none", got)
+	}
+
+	// The event hook keeps the table's clock only while PvP value has a weight:
+	// a player seen at t0 ages out at an event two hours on only then.
+	foe := botclient.CharInfo{ObjectID: 0x1001, Name: "Wolf", ClassID: 1}
+	for weight, ages := range map[float64]bool{0.5: true, 0: false} {
+		q := build(weight, "usemeter", "outcome")
+		q.Hooks().GearSeen(foe, charmodel.Row{ID: "WA"}, t0)
+		before := q.MixVersion()
+		q.Hooks().Event(botclient.DeleteObject{}, t0.Add(2*time.Hour))
+		if aged := q.MixVersion() != before; aged != ages {
+			t.Errorf("GearWeight %v: the player aged out = %v, want %v", weight, aged, ages)
+		}
 	}
 }

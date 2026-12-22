@@ -801,7 +801,7 @@ them there:
   `Short`, `WeightCap`, `TripTarget`, `Wants`, `RefillRow` and `Refills` (rows are `usemeter.Row`, which the
   shop turns into its `buyRow`; `tripCount`, `restockOf`, `soldNear`, `supplyPotion`, `supplyCures` and
   `shotStock` are view's).
-- `pvp` (`internal/brain/pvp`, `feature_pvp.go`) is landing in thirds (#1157). The first two are done: the first is the world
+- `pvp` (`internal/brain/pvp`, `feature_pvp.go`) landed in thirds (#1157): the first is the world
   model and the fight rule: `pvp_world.go`, `pvp_area.go`, `pvp_sighted.go` and the layer's record
   of `pvp_layer.go`. The template's slot "pvp" is its handler `Keep` (the opponent records, the
   owners and radii of the summons, the war marks, the duel's packets and messages; it returns the
@@ -812,7 +812,7 @@ them there:
   `SameArena`, `CastInRange`, `StepHeld`, `LongCastHeld`, `Archetype`, `SupportAllowed`, `PoleHeld`
   and `PoleReposition`. With pvp on, combat no longer answers by its fallback: the clan mate and ally
   refusal, the arena rule and the flagged owner's summon are the present `fightRule`'s, each branch
-  held by a test. What it reads from the features above and from the next thirds is `pvp.Hooks`, each
+  held by a test. What it reads from the features above, from the modes and from its own thirds is `pvp.Hooks`, each
   field with its off answer on it, called where the present code calls the function it replaces:
   `InOlympiad`, `OlympiadFoe` (olympiad), `PartyDuelLive` (duels), `SameField`, `SiegeAlly`,
   `SiegeFoe`, `CombatZone` (siege), `DuelRefused`, `UnableToDuel`, `WhisperDropped` (playerhunting),
@@ -820,8 +820,9 @@ them there:
   `SummonPays`, `FirstSummon`, `PetHealSeen`, `RootCast`, `RootSeen`, `RootResisted`, `GuardClicked`,
   `InterruptEnded`, `DuelDecided`, `DamageHeld` (the second third: guards, break-off, karma; set by
   `Pvp.Wire`, which the entry calls),
-  `DuelGround`, `DuelHeld`, `GearSeen`, `Event` (the last third: gear and duel ground) and `Forget`,
-  `ForgetPet`, `ForgetAll` (what the later thirds and partypvp keep per object in sight). What the features above
+  `DuelGround`, `DuelHeld`, `DuelGroundStop`, `GearSeen`, `Event` (the last third: the duel ground and the
+  gear's mix table, also set by `Pvp.Wire`) and `Forget`, `ForgetPet`, `ForgetAll` (what partypvp keeps per
+  object in sight). What the features above
   read is exported and nil-safe: `Fight`/`Kind` (`FightKind`, the rule that matched, recorded on the
   opponent), `Duel(now)` (a copy with the phase, name, opponent, result) and `DuelRef(now)` (the live
   record the duels feature writes: foes, down, the foe it picked), `InDuel`, `DuelFoe`, `DuelFoeOf`,
@@ -832,10 +833,9 @@ them there:
   `partyMate` are `view.SkillData`, `view.SkillAt` and `view.PartyMate`; `killer` is a
   `Pvp` method (the second third, `karma.go`). The cast order (`pvpCast` and what only it calls:
   `interruptCast`, `controlDue`, `kiteWalk`, `kitePoint`, `pvpSteps`) is the second third's
-  `PvPCast`, which goes through combat's `TryStep`; `pvpRows` is the last third's, and `Peels` is
+  `PvPCast`, which goes through combat's `TryStep`; `pvpRows` is the last third's `PvPRows`, and `Peels` is
   partypvp's whole body. `StandIn`'s first summon, `StepHeld`'s flag guard and `SwingHeld` are set by
-  the second third; `MoveOK`'s duel ground and the duel follow are the hooks above, answering as none
-  until the last third sets them. `Combat.StepState` is exported for the step gates pvp's own
+  the second third; `MoveOK`'s duel ground and the duel follow are the hooks above, which the last third sets. `Combat.StepState` is exported for the step gates pvp's own
   steps read. The present brain's `ruleDuel`, `declineDuel` and `takesDuels` are the duels feature's;
   the challenge it answers is `Asked`, and the duel it writes is `DuelRef`.
   The second third (the guards, the break-off and the karma: `guards.go`, `breakoff.go`, `karma.go`,
@@ -863,8 +863,22 @@ them there:
   hooks stay free: the second third's per-object state (`petHeals`) is dropped in `Keep` itself.
   Pacing: the guard sends one Esc per cast and one disengage move; the kite is one walker segment a
   decision; an interrupt, control or DOT cast waits for the cast timeout, the skill's reuse and the
-  frame pacer; a CP potion or cure is bound by the items' 500 ms reuse and the pacer. The last third
-  (pvp-c) keeps `DuelGround`, `DuelHeld`, `GearSeen`, `Event`, `DuelGroundStop` and `pvpRows`.
+  frame pacer; a CP potion or cure is bound by the items' 500 ms reuse and the pacer.
+  The last third (`ground.go`, `cpstock.go`, `mix.go`, `rows.go`: `pvp_ground.go`, `pvp_cpstock.go`, the mix
+  table of `pvp_gear.go` and `pvpRows`) sends nothing and starts no goroutine. `Pvp.Wire` sets
+  `DuelGround` (the step keeps off forbidden ground and clear of aggressive monsters: both of the
+  present `duelGroundOK` and `duelClearOK`, which `MoveOK` and the kite read), `DuelHeld`,
+  `DuelGroundStop` (its `intent` argument is the guards' intention on the foe), `GearSeen` and `Event`
+  (the mix table's clock, kept only at a `GearWeight` above 0). `Deps.Meter` is the supply meter the
+  CP stock reads (the entry takes it with `peek`; off, the stock asks for nothing). What the features
+  above read is exported and nil-safe: `CPUnits`, `CPHeld`, `CPShort`, `CPLack` (the market errand and
+  the priest stop), `AggroDiscs` (playerhunting's clear-of-monsters check, with `AggroDisc.At`/`R`),
+  `PvPRows` (the engage estimate and the gear model), and `MixVersion`, `MixRows`, `MixShares` with
+  `MixRow` (the gear model's PvP side). `gearPvP`, `gearModel.pvpValue`, `fighter` and `delta` touch the
+  gear model's own types and are the gear feature's; they read the mix through those exports.
+  `pvp_refgear.go` ports nothing: it is the travel map's data code (`TravelMap.RefFighter`, which
+  `Pvp.ref` and `MixShares` call), and `keepsPvPItem` and `supplyCures` are `view.KeepsPvPItem` and
+  `view.SupplyCures`.
 - `corpse` (`internal/brain/corpse`, `feature_corpse.go`) is the row "corpse" and one handler on four
   lists (`SystemMessage` before `castOutcome`, `Die` before `spoil`, `DeleteObject`, and the own cast
   answered after `castAt`). It has no `Hooks` and the entry sets none: every call the present code
