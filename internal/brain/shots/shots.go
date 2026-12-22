@@ -118,7 +118,7 @@ func (s *Shots) active() bool { return s != nil && s.w != nil && s.p != nil }
 // ActAutoShotOff: it records the request for shotRetry, and a request off
 // remembers the template as one the bot turned off. Off: nothing.
 func (s *Shots) Sent(a Action, now time.Time) {
-	if s == nil {
+	if !s.active() {
 		return
 	}
 	switch a.Kind() {
