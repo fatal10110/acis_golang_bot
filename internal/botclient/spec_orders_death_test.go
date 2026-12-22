@@ -12,6 +12,7 @@ import (
 
 	"github.com/fatal10110/acis_golang_bot/internal/botclient"
 	"github.com/fatal10110/acis_golang_bot/internal/botmetrics"
+	"github.com/fatal10110/acis_golang_bot/internal/brain"
 	"github.com/fatal10110/acis_golang_bot/internal/datapack"
 )
 
@@ -25,6 +26,14 @@ func newLogged(t *testing.T, cfg botclient.BrainConfig) *logged {
 	t.Helper()
 	buf := &bytes.Buffer{}
 	log := slog.New(slog.NewJSONHandler(buf, nil))
+	if onNewBrain(t) {
+		// The new brain takes its logger from the configuration it is built
+		// with, which the driver gives the builder.
+		return &logged{spec: newSpecBuilt(t, cfg, func(w *botclient.World, q *botclient.Events, out botclient.Sender, clock botclient.Clock, cfg botclient.BrainConfig, _ func(botclient.Sender) botclient.Stepped) botclient.Stepped {
+			cfg.SetLog(log)
+			return brain.NewPartial(w, q, out, clock, cfg)
+		}), log: buf}
+	}
 	return &logged{spec: newSpecOf(t, cfg, botclient.LoggingBrain(log)), log: buf}
 }
 
@@ -166,7 +175,7 @@ func TestSpecOrderDeathBreakerBeforeApply(t *testing.T) {
 	}
 }
 
-// Features: death, combat.
+// Features: death, combat, pvp, guard.
 //
 // A death to a player is counted by who hit the bot, which the Die forgets.
 func TestSpecOrderKarmaBeforeApply(t *testing.T) {
