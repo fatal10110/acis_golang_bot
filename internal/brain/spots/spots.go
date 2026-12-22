@@ -109,9 +109,9 @@ type Hooks struct {
 	// Claimed ends the path a trip was on when a spot is claimed after a landing
 	// (travelTrip.onward, a derived event of trip, which converts it): nothing.
 	Claimed func()
-	// KarmaWalkFailed is pvp's note of a walk to a spot that ended unreachable:
+	// KarmaWalkFailed is pvp's note of the walk to spot i that ended unreachable:
 	// nothing.
-	KarmaWalkFailed func()
+	KarmaWalkFailed func(spot int)
 	// FarmTarget is the monster the bot farms (farming's farmTarget): none.
 	FarmTarget func(now time.Time) int32
 	// ClaimHunt values the candidates of a workshop leading its bot party by its

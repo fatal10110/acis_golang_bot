@@ -3,6 +3,7 @@ package combat
 import (
 	"time"
 
+	"github.com/fatal10110/acis_golang_bot/internal/botclient"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/view"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/walk"
 	"github.com/fatal10110/acis_golang_bot/internal/datapack"
@@ -79,6 +80,9 @@ type engageState struct {
 	rng             float64
 	stand, standFor Point
 	held            time.Time
+	// skipped are the duel's stand points whose walked route failed moveOK,
+	// since the search last started afresh (routeClear).
+	skipped []Point
 }
 
 const (
@@ -86,7 +90,23 @@ const (
 	// before the search runs again (the monsters around move; the opponent
 	// moving walk.SameDest searches at once).
 	duelStandRetry = 2 * time.Second
+	// duelStandSkips is how many stand points whose walked route fails moveOK a
+	// duel's chase skips before it holds for duelStandRetry.
+	duelStandSkips = 3
+	// duelSkipNear is how near a skipped stand point another one is skipped too:
+	// its route would bend the same way.
+	duelSkipNear = 100
 )
+
+// nearAny reports whether p lies within d of any of ps, in the plane.
+func nearAny(p Point, ps []Point, d int64) bool {
+	for _, q := range ps {
+		if horizontal2(p, q) <= d*d {
+			return true
+		}
+	}
+	return false
+}
 
 // horizontal2 is the squared horizontal distance between a and b.
 func horizontal2(a, b Point) int64 {
@@ -157,8 +177,12 @@ func (c *Combat) EngageWalk(id int32, r Reach, now time.Time) (Action, bool) {
 		e.stand == (Point{}) && (!duel || e.held.IsZero() || now.Sub(e.held) >= duelStandRetry) ||
 		duel && e.stand != (Point{}) && !c.moveOK(from, e.stand, now) {
 		var accept func(Point) bool
+		skipped := e.skipped
+		if fresh || !e.held.IsZero() {
+			skipped = nil
+		}
 		if duel {
-			accept = func(p Point) bool { return c.moveOK(from, p, now) }
+			accept = func(p Point) bool { return c.moveOK(from, p, now) && !nearAny(p, skipped, duelSkipNear) }
 		}
 		st, ok := w.StandPointWhere(from, to, rng, mode, defaultTargetHeight, accept)
 		switch {
@@ -171,7 +195,7 @@ func (c *Combat) EngageWalk(id int32, r Reach, now time.Time) (Action, bool) {
 			c.unreachableTarget(id, now)
 			return Action{}, true
 		default:
-			*e = engageState{id: id, mode: mode, rng: rng, stand: st, standFor: to}
+			*e = engageState{id: id, mode: mode, rng: rng, stand: st, standFor: to, skipped: skipped}
 		}
 	}
 	if e.stand == (Point{}) {
@@ -182,6 +206,17 @@ func (c *Combat) EngageWalk(id int32, r Reach, now time.Time) (Action, bool) {
 		purpose = walk.Ranged
 	}
 	a, st := w.GoTo(e.stand, walk.Slop, purpose, now)
+	if duel && a.Kind() == botclient.ActMove && a.Walk() && !w.RouteClear(func(from, to Point) bool { return c.moveOK(from, to, now) }) {
+		e.skipped = append(e.skipped, e.stand)
+		e.stand = Point{}
+		if len(e.skipped) >= duelStandSkips {
+			e.held = now
+		}
+		if c.w.Self.Moving(now) {
+			return c.orStay(Action{}, now), true
+		}
+		return Action{}, true
+	}
 	switch st {
 	case walk.Arrived:
 		return Action{}, false

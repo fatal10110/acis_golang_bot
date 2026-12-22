@@ -507,7 +507,7 @@ func (s *Spots) moveOn(now time.Time, d time.Duration) {
 func (s *Spots) failedWalk(now time.Time) {
 	v := &s.visit
 	if s.hooks.KarmaWalkFailed != nil {
-		s.hooks.KarmaWalkFailed()
+		s.hooks.KarmaWalkFailed(v.idx)
 	}
 	repeat := slices.Contains(v.failed, v.idx)
 	if !repeat {

@@ -53,6 +53,7 @@ func (p *Pvp) keep(ev botclient.Event, now time.Time) time.Time {
 			p.owners[e.ObjectID] = e.Title
 		} else {
 			delete(p.owners, e.ObjectID)
+			delete(p.petHeals, e.ObjectID)
 			if p.hooks.ForgetPet != nil {
 				p.hooks.ForgetPet(e.ObjectID)
 			}
@@ -80,6 +81,7 @@ func (p *Pvp) keep(ev botclient.Event, now time.Time) time.Time {
 	case botclient.DeleteObject:
 		delete(p.opponents, e.ObjectID)
 		delete(p.owners, e.ObjectID)
+		delete(p.petHeals, e.ObjectID)
 		delete(p.radii, e.ObjectID)
 		if p.hooks.Forget != nil {
 			p.hooks.Forget(e.ObjectID)
@@ -88,6 +90,7 @@ func (p *Pvp) keep(ev botclient.Event, now time.Time) time.Time {
 		if e.ObjectID == self && !e.Fast {
 			clear(p.opponents)
 			clear(p.owners)
+			clear(p.petHeals)
 			clear(p.radii)
 			if p.hooks.ForgetAll != nil {
 				p.hooks.ForgetAll()

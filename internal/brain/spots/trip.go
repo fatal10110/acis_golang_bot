@@ -26,6 +26,22 @@ func (s *Spots) Avoided(i int, now time.Time) bool {
 	return s.active() && s.visit.avoid.Held(i, now)
 }
 
+// Forgive is pvp's side of a karma back to 0: the spots in the list are avoided
+// no longer, the run of walks that ended unreachable is over (its other spots
+// too), the wait before the next pick is lifted, and the spot the bot fell back
+// to is left, so it picks its own again. Nothing for a feature that is off.
+func (s *Spots) Forgive(spots []int) {
+	if !s.active() {
+		return
+	}
+	v := &s.visit
+	for _, i := range spots {
+		delete(v.avoid, i)
+	}
+	v.failed, v.retryAt = v.failed[:0], time.Time{}
+	s.leaveSpot()
+}
+
 // OpenFights starts the memo of one pick's pack fights at now when none is
 // running and reports whether it did: only that caller closes it
 // (CloseFights). A trip search inside a pick shares the pick's. False for a

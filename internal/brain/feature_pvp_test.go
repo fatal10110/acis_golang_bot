@@ -42,7 +42,7 @@ func (a *arms) feed(t *testing.T, now time.Time, evs ...botclient.Event) {
 }
 
 // TestPvPEntry holds the entry to its form: the feature PvPGuards at the place
-// pvp with the tag pvp; on, the world model is read by the layers above through
+// pvp with the tags pvp and guard; on, the world model is read by the layers above through
 // peek and combat's facts are set; off, none of them is.
 func TestPvPEntry(t *testing.T) {
 	var entry *featureEntry
@@ -51,8 +51,8 @@ func TestPvPEntry(t *testing.T) {
 			entry = &e
 		}
 	}
-	if entry == nil || entry.feature != botclient.FeaturePvPGuards || entry.wire == nil || !slices.Equal(entry.tags, []string{"pvp"}) {
-		t.Fatalf("the table holds %+v for pvp, want the PvPGuards feature with a wire and the tag pvp", entry)
+	if entry == nil || entry.feature != botclient.FeaturePvPGuards || entry.wire == nil || !slices.Equal(entry.tags, []string{"pvp", "guard"}) {
+		t.Fatalf("the table holds %+v for pvp, want the PvPGuards feature with a wire and the tags pvp, guard", entry)
 	}
 	on := pvpRig(t, botclient.PvPPolicy{}, botclient.FeatureCombat, botclient.FeaturePvPGuards).r.b
 	if peek[*pvp.Pvp](on, "pvp") == nil {
@@ -64,14 +64,31 @@ func TestPvPEntry(t *testing.T) {
 		"SameArena": h.SameArena != nil, "CastInRange": h.CastInRange != nil, "StepHeld": h.StepHeld != nil,
 		"LongCastHeld": h.LongCastHeld != nil, "Archetype": h.Archetype != nil, "SupportAllowed": h.SupportAllowed != nil,
 		"PoleHeld": h.PoleHeld != nil, "PoleReposition": h.PoleReposition != nil,
+		"PvPFoe": h.PvPFoe != nil, "FirstSummon": h.FirstSummon != nil, "PkFightBack": h.PkFightBack != nil,
+		"PvPCast": h.PvPCast != nil, "SelectPending": h.SelectPending != nil, "SwingHeld": h.SwingHeld != nil,
+		"MeleeInRange": h.MeleeInRange != nil, "KarmaLine": h.KarmaLine != nil,
 	} {
 		if !set {
 			t.Errorf("combat's %s is not set by pvp", name)
 		}
 	}
-	// What the later thirds and the modes own is not set here.
-	if h.Peels != nil || h.PvPCast != nil || h.PvPFoe != nil || h.FirstSummon != nil || h.SiegeAlly != nil || h.SameField != nil {
-		t.Error("pvp's first third sets a hook of the next ones")
+	// What the last third and the modes own is not set here.
+	if h.Peels != nil || h.SiegeAlly != nil || h.SameField != nil {
+		t.Error("pvp sets a hook of the modes")
+	}
+	own := peek[*pvp.Pvp](on, "pvp").Hooks()
+	for name, set := range map[string]bool{
+		"PkVictim": own.PkVictim != nil, "PkAllowed": own.PkAllowed != nil, "SummonPays": own.SummonPays != nil,
+		"FirstSummon": own.FirstSummon != nil, "PetHealSeen": own.PetHealSeen != nil, "RootCast": own.RootCast != nil,
+		"RootSeen": own.RootSeen != nil, "RootResisted": own.RootResisted != nil, "GuardClicked": own.GuardClicked != nil,
+		"InterruptEnded": own.InterruptEnded != nil, "DuelDecided": own.DuelDecided != nil, "DamageHeld": own.DamageHeld != nil,
+	} {
+		if !set {
+			t.Errorf("pvp's own hook %s is not set by its wire", name)
+		}
+	}
+	if own.DuelGround != nil || own.GearSeen != nil || own.Event != nil {
+		t.Error("pvp's second third sets a hook of the last one")
 	}
 
 	off := pvpRig(t, botclient.PvPPolicy{}, botclient.FeatureCombat).r.b
