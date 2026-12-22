@@ -312,6 +312,14 @@ prompts, party, partybuffer, valuables, pvp), `TestSpecSessionEndsWith` (orders:
 `TestSpecSessionReleasesAtEachEnd` (prompts, inspect, orders, partyclaim, spots, store, market,
 crafting) and `TestSpecSessionRunReleasesBeforeItReturns` (the same without orders). The kernel's own proof of each row they share is in `internal/brain/contracts_test.go`.
 
+Three more specs were retagged when `chat`, `prompts` and `goal` landed (#1157), because their
+bodies need a feature beyond the one their tag named: `TestSpecHunterDeclinesADuel` (the duel
+decline is the `duels` row after `pvp`'s reaction to the challenge: `prompts, duels, pvp`),
+`TestSpecSessionPrompts` (an exempt partner's trade is `trade`'s and a resurrection is `death`'s:
+`prompts, trade, death`) and `TestSpecHunterGoal` (the goal gives way in a fight, which is
+`combat`'s `attacked` row: `goal, combat`). Their bodies are unchanged; they register with the last
+of their features.
+
 ## 3. The contracts and where each is kept (gate item 7, first point)
 
 | Contract (BT4, `brain-orders.md`) | Where the new brain keeps it | What proves it |
