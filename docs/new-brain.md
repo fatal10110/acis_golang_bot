@@ -883,7 +883,6 @@ them there:
   retry read; `PotionRow()` is the shop's comfort-tier purchase (a `usemeter.Row`). Combat gained
   `PartySkillHeld`, `Affords` and `CasterCentered`, exported for it; `partyBuffReach` is a second copy
   of combat's, which the party buffer's lane takes over with its file.
-
 - `trip` (`internal/brain/trip`, `feature_trip.go`) is rule "travel", the planners and the strand and
   escape-town code: `travel.go` but `NewTravelMap`, `strand.go` and `escape_town.go`. The entry
   supplies the row, the handler `tripPage`, the sent hook `tripSent` (select, talk and bypass), and the
