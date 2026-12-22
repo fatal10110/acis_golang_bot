@@ -831,8 +831,13 @@ type pathQuery struct {
 	tiers  []func(int) bool
 	// landing, when set, is the goal instead: a destination the label
 	// passes, the label carrying the landing's place (p), the path's fares
-	// (price) and its teleports (hops). The trainer errand's (hopPlan).
+	// (price) and its teleports (hops). It is asked of a destination when
+	// the search pops it, the cheapest first, and may be costly (the
+	// trainer errand's hop runs planner searches in it, trainer_hop.go).
 	landing func(tripLabel) bool
+	// gateWalk, when set, is asked besides the abstract graph of each walk
+	// to a gatekeeper the search takes.
+	gateWalk func(from, to navPoint) bool
 	// maxHops, when positive, bounds the path's teleports; noGap lets the
 	// search run within TravelPolicy.Gap of the last trip.
 	maxHops int
@@ -930,6 +935,15 @@ func (b *Brain) searchPath(here navPoint, now time.Time, q pathQuery) (tripLabel
 			switch l.key.kind {
 			case tripSpot, tripTown:
 				return l, true
+			case tripDestination:
+				if q.landing != nil {
+					if q.landing(l) {
+						return l, true
+					}
+					if l.hops >= maxHops {
+						continue
+					}
+				}
 			case tripGatekeeper:
 				if l.hops >= maxHops {
 					continue
@@ -955,10 +969,6 @@ func (b *Brain) searchPath(here navPoint, now time.Time, q pathQuery) (tripLabel
 							push(dl)
 						}
 					}
-					if q.landing != nil && q.landing(dl) {
-						dl.key = tripKey{kind: tripTown, i: -1, at: d.at}
-						push(dl)
-					}
 				}
 				continue
 			}
@@ -977,7 +987,7 @@ func (b *Brain) searchPath(here navPoint, now time.Time, q pathQuery) (tripLabel
 				if !at.ok {
 					continue
 				}
-				if d, ok := b.navDistance(l.p, at.p); ok {
+				if d, ok := b.navDistance(l.p, at.p); ok && (q.gateWalk == nil || q.gateWalk(l.p, at.p)) {
 					push(tripLabel{key: tripKey{kind: tripGatekeeper, i: gi}, p: at.p, cost: l.cost + walk(d), price: l.price, hops: l.hops, gk: l.gk, dest: l.dest})
 				}
 			}

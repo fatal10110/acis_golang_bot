@@ -353,10 +353,21 @@ func (b *Brain) ruleTrain(now time.Time) (Action, bool) {
 		}
 	}
 	a, ok := b.trainErrand(now)
-	if !ok && t.hop.phase == hopAway && t.npc == 0 && !t.walk.active() {
-		// The errand is over, or between tries with none left to make: the
-		// bot goes back where it came from.
+	switch {
+	case ok:
+	case t.hop.phase == hopAway && t.npc == 0 && !t.walk.active() && (t.since.IsZero() || !b.trainersLeft(now)):
+		// The errand is over, or has no trainer left to try: the bot goes
+		// back where it came from. Between tries with one left it stays.
 		return b.hopReturn(now)
+	case t.hop.phase == hopNone && t.hop.pending && !t.hop.tried.Equal(now):
+		// A plan the last decision's searches did not finish (hopSearches).
+		if t.since.IsZero() {
+			t.hop.pending = false
+		} else if b.hopWanted(now) {
+			if a, ok, done := b.hopTravel(now); done {
+				return a, ok
+			}
+		}
 	}
 	return a, ok
 }
@@ -427,6 +438,7 @@ func (b *Brain) trainErrand(now time.Time) (Action, bool) {
 	}
 	// The way to the page, as every NPC visit's: a stand point with an open
 	// line first, then the clicks, bounded by visitClicks.
+	b.hopStand(&t.v, now)
 	a, ok := b.approach(&t.v, now)
 	if !ok {
 		b.giveUpTry(stepTalk, t.v.why, now)
@@ -488,11 +500,12 @@ func (b *Brain) startTrainerWalk(from Point, now time.Time) bool {
 		t.walk = npcVisit{}
 		return false
 	}
-	walk := b.spawnWalk(now)
 	if t.walk.active() && dist2(from, t.walk.at) <= reach {
 		return true
 	}
-	t.walk = b.trainerSpawn(from, now, reach, walk)
+	t.hop.left, t.hop.capped = t.hop.searches(), false
+	t.walk = b.trainerSpawn(from, now, reach, b.trainerWalk(now))
+	b.hopWalkAt(&t.walk)
 	return t.walk.active()
 }
 
