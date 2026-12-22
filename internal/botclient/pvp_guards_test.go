@@ -52,7 +52,7 @@ func guardBrain(t *testing.T, arena bool, flag uint8, karma int32, steps ...Step
 	for ref, s := range guardSkills {
 		b.cfg.Travel.skills[ref] = s
 	}
-	b.cfg.Travel.shots = builtinShots
+	b.cfg.Travel.shots = BuiltinShots
 	s := &b.world.Self
 	s.CastSpd, s.PAtkSpd, s.CollisionRadius = 333, 333, 9
 	known := []KnownSkill{{ID: grdRoot, Level: 1}}

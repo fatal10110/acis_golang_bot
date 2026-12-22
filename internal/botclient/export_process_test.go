@@ -63,7 +63,7 @@ func HuntTravel() *TravelMap {
 	m.gear = map[int32]gearItem{huntPlate: {}}
 	m.prices = map[int32]int32{huntPlate: 1_000_000, wsOre: 300, wsGem: 400}
 	m.drops = indexDrops(map[int32]datapack.NPC{huntToad: toad})
-	m.heals = map[int32]potionHeal{lesserHealingPotion: {total: 112, rate: 8}}
+	m.heals = map[int32]PotionHeal{lesserHealingPotion: {total: 112, rate: 8}}
 	m.classes = map[int32]datapack.Class{0: humanFighterTmpl}
 	m.killValues = map[int32]float64{huntToad: 20}
 	return m
@@ -84,7 +84,7 @@ func EarnSelf(u *UserInfo) {
 // EarnTravel is the travel map of the earning history.
 func EarnTravel() *TravelMap {
 	return &TravelMap{
-		heals:      map[int32]potionHeal{lesserHealingPotion: {total: 112, rate: 8}},
+		heals:      map[int32]PotionHeal{lesserHealingPotion: {total: 112, rate: 8}},
 		killValues: map[int32]float64{toadNPC: 20},
 	}
 }

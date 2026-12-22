@@ -94,20 +94,20 @@ func TestSpotTableFactors(t *testing.T) {
 		return len(got) == len(want)
 	}
 	var nilTable *SpotTable
-	if got := nilTable.factors(spots, 20, RoleDamage, tableStart); !same(got, ones) {
+	if got := nilTable.Factors(spots, 20, RoleDamage, tableStart); !same(got, ones) {
 		t.Errorf("nil table: %v", got)
 	}
 	free := NewSpotTable(0)
 	free.Feed(0, 20, RoleDamage, 1, 1, tableStart)
-	if got := free.factors(spots, 20, RoleDamage, tableStart); !same(got, ones) {
+	if got := free.Factors(spots, 20, RoleDamage, tableStart); !same(got, ones) {
 		t.Errorf("price 0: %v", got)
 	}
 	tb := NewSpotTable(0.5)
-	if got := tb.factors(spots, 20, RoleDamage, tableStart); !same(got, ones) {
+	if got := tb.Factors(spots, 20, RoleDamage, tableStart); !same(got, ones) {
 		t.Errorf("nothing known: %v", got)
 	}
 	tb.Feed(0, 20, RoleDamage, 10, 10, tableStart) // pool 1/h
-	got := tb.factors(spots, 20, RoleDamage, tableStart)
+	got := tb.Factors(spots, 20, RoleDamage, tableStart)
 	r0 := (10 + tablePrior*1) / (10 + tablePrior)
 	r1 := tablePrior * 1 / tablePrior
 	if want := []float64{1 / (1 + r0*0.5), 1 / (1 + r1*0.5), 1 / (1 + r1*0.5)}; !same(got, want) {
@@ -143,7 +143,7 @@ func TestSpotTableBounded(t *testing.T) {
 			for i := range rounds {
 				tb.Feed(i%3, int32(20+w%2*10), RoleDamage, 0.01, 0.001, tableStart)
 				tb.Rate(i%3, 20, RoleDamage, tableStart)
-				tb.factors([]int{0, 1, 2}, 30, RoleDamage, tableStart)
+				tb.Factors([]int{0, 1, 2}, 30, RoleDamage, tableStart)
 			}
 		}()
 	}

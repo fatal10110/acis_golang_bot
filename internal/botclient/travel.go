@@ -72,7 +72,7 @@ type TravelMap struct {
 	potions []int32
 	// heals are what each of them restores (indexPotionHeals): what the
 	// bot weighs a pack with (Brain.packFight).
-	heals map[int32]potionHeal
+	heals map[int32]PotionHeal
 	// buffPotions are the datapack's buff potions (indexBuffPotions), and
 	// stacks the stack effect of every skill level that shares a stack type
 	// with one of them, by skill id then level: what stackOf reads the
@@ -94,14 +94,14 @@ type TravelMap struct {
 	// reagents are the item every level of a skill consuming one costs a
 	// cast (indexReagents), by skill id then level: what the reagent gate
 	// and restock read (Brain.affords, Brain.reagentWants).
-	reagents map[int32]map[int32]reagent
+	reagents map[int32]map[int32]Reagent
 	// trainers are the trainers of each class (indexTrainers): what the
 	// build learns at (Brain.build).
 	trainers map[int32][]int32
 	// shots are the datapack's player shots (indexShots), weapons what
 	// each weapon template charges (indexWeapons), and spawnedSold the
 	// items spawned merchants sell (spawnedSold).
-	shots       map[int32]shotItem
+	shots       map[int32]ShotItem
 	weapons     map[int32]weapon
 	spawnedSold map[int32]bool
 	// unwielded are the weapons a player cannot get, which the reference
@@ -191,7 +191,7 @@ type TravelMap struct {
 	// drops are the items of each NPC template's DROP categories with their
 	// expected count a kill (indexDrops): what the hunt values a spot's
 	// wanted drops by (huntValues, #788).
-	drops map[int32][]itemDrop
+	drops map[int32][]ItemDrop
 	// scrollSources are the monsters each recipe scroll drops or is spoiled
 	// from (indexScrollSources): the workshop inspect's (#901).
 	scrollSources map[int32][]ScrollSource

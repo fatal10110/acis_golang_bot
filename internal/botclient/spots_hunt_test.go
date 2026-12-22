@@ -180,7 +180,7 @@ func TestIndexDrops(t *testing.T) {
 	if _, ok := got[3]; ok || len(got) != 2 {
 		t.Fatalf("index %v, want templates 1 and 2", got)
 	}
-	want := map[int32][]itemDrop{
+	want := map[int32][]ItemDrop{
 		1: {{item: huntPlateScroll, each: 0.5*0.1*2 + 1}, {item: wsOre, each: 0.5 * 0.9 * 2}, {item: wsGem, each: 1, spoil: true}, {item: wsOre, each: 0.4, spoil: true}},
 		2: {{item: huntPlateScroll, each: 1, spoil: true}},
 	}

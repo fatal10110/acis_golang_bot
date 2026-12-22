@@ -78,11 +78,11 @@ func (b *Brain) summonGate() datapack.SkillRef {
 // level sk costs; the zero value for a summon that pays none: no item or
 // no checkpoint (summon/lifetime.go InitialNextConsumeTime), or a count of
 // 0 (live_lifecycle.go TickServitor pays only above 0).
-func upkeepCost(sk datapack.Skill) reagent {
+func upkeepCost(sk datapack.Skill) Reagent {
 	if sk.ItemConsumeIDOT <= 0 || sk.ItemConsumeCountOT <= 0 || sk.ItemConsumeSteps <= 0 {
-		return reagent{}
+		return Reagent{}
 	}
-	return reagent{item: sk.ItemConsumeIDOT, count: sk.ItemConsumeCountOT}
+	return Reagent{item: sk.ItemConsumeIDOT, count: sk.ItemConsumeCountOT}
 }
 
 // summonAffords reports whether the bot carries the crystals of a cast of
@@ -109,18 +109,18 @@ func (b *Brain) summonAffords(sk datapack.Skill) bool {
 // the level the bot knows it: the cast plus steps+1 checkpoints, the last
 // at remaining 0 (upkeepNext). The restock (reagentNeeds) counts it as one
 // cast (docs/servitors.md section 4).
-func (b *Brain) summonLife(id int32) []reagent {
+func (b *Brain) summonLife(id int32) []Reagent {
 	k, ok := b.world.Skills[id]
 	if !ok || b.cfg.Travel == nil {
 		return nil
 	}
 	sk := b.cfg.Travel.skills[datapack.SkillRef{ID: id, Level: k.Level}]
-	var out []reagent
+	var out []Reagent
 	if sk.ItemConsumeID > 0 && sk.ItemConsumeCount > 0 {
-		out = append(out, reagent{item: sk.ItemConsumeID, count: sk.ItemConsumeCount})
+		out = append(out, Reagent{item: sk.ItemConsumeID, count: sk.ItemConsumeCount})
 	}
 	if u := upkeepCost(sk); u.count > 0 {
-		out = append(out, reagent{item: u.item, count: u.count * (sk.ItemConsumeSteps + 1)})
+		out = append(out, Reagent{item: u.item, count: u.count * (sk.ItemConsumeSteps + 1)})
 	}
 	return out
 }

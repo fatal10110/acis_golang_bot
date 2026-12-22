@@ -896,6 +896,50 @@ ME1's Surface table (`brain-crossings.md`, "Surface", at `7e34b1b`) is the list,
   does not list yet (they are brain code today, so their names are in the table already; a
   function that moves into kept code instead adds its own exported name).
 
+**What the hunter's first features need (#1332; the exports lane of the hunter wave).** Read from
+the present files of chat, prompts, goal, idle, `partyclaim`, combat, spots, spoil, rest and
+inspect against `botclient`'s exported surface. A value type that kept code hands out (a method of
+`TravelMap`, a field of `BrainConfig`) is exported under its own name with an accessor for each
+field, like `StackEffect` (the fields stay unexported, so the present code that builds the values
+does not change).
+
+- **Exported.** `TravelMap.IsDance` (combat's rotation, #1324). `SpotTable.Factors` (spots: the
+  value a spot earns a bot; the table's `price` stays behind it, `Factors` returns 1s while it is
+  0). `Reagent` (`Item`, `Count`; the result of `TravelMap.ReagentOf`: combat's `affords`,
+  `castReady`, `reagentOf`). `ShotItem` (`Kind`, `Grade`, `Beginner`) and `BuiltinShots` (the shot
+  table of `TravelMap.Shots()`; combat's `spiritshotCharged`). `ItemDrop` (`Item`, `Each`, `Spoil`;
+  `TravelMap.Drops()`: spots' `spotItems`). `PotionHeal` (`Total`, `Rate`; `TravelMap.Heals()`:
+  spots' pack danger). `ChatLog` with `NewChatLog`, `Allows` and `Record` (chat: the whisper caps;
+  the type stays in `botclient` because `session.go` creates it for each bot and hands it to the
+  brain of each session).
+- **No gap.** `SpotRegistry.spots` (`Spots()` and `Len()` exist; the Surface row is a leftover of
+  reading the field). The `PartyClaims` fields (`partyclaim` goes through the registry's
+  methods, which are exported). `stepState` (`kit.StepState` exists). Prompts, goal and idle (their
+  rule bodies touch only `World`, the persona, the rng and `Brain` methods that section 5
+  resolves). `reach`, `leaderView`, `arenaPos` and `zoneEdge` are brain code, not kept code: they
+  move with `castReach`, `leader`, `sameArena` into the feature that owns them (combat's lane
+  for the first, the rest's for `leader`), and `castReach` reads `TravelMap.CastRanges()`, which
+  exists.
+- **Stays with its feature.** The `spotstay` file group (`tableScale`, `stayFeed`,
+  `stayDeathEvent`) is not a package of section 1: it stays in `botclient` with the stay record
+  of the outcome wave, and reads `SpotTable`'s `price` there. `giveUp`, `penaltyLog`,
+  `releaseCraftBoard`, `releasePartyClaim`, `partyClaimEvent`, `inviteSent` and `gatherHold` are
+  impure and stay with their features (see the view comment on #1332).
+- **Left on #1332, by name, for the feature that needs it.** `ChatLog.JoinAllows` (party),
+  `ChatLog.Full` and `ChatLog.Count` (crafting); `spotPoints`, `spotPointKey`, `spotPointHit`
+  (their hit carries `navPoint`, a spots type: the cache moves or becomes generic in spots' lane);
+  `weapon`, `shotsFor`, `firstShotRate`, `attackPeriod` (usemeter and supply); `gearItem`, `worn`,
+  `slotOf`, `reported`, `rawWorn`, `withRates` (gear, layer 5: combat's finisher and spots'
+  danger call upward, so the call waits for gear); `workshopInput`, `shotWithoutCrystal`,
+  `workshopShot` (workshop, market); `projectBook.open`, `projectScroll` (project); the
+  `valuables` ledger's entries, `agreedDeal`, `valuableUnit`, `valuablesByScore` (valuables);
+  `professionKit`, `lineKits`, `classBuffs` (`shareLevel`, `mateRestrained`: buffs); `buyRow`,
+  `supply`, `stepShare` (supply, project); `botLink`'s setter and constructors (the kernel's);
+  guard's `frameBurst`, `gateGaps`, `gate*` and the `gate` type (pvp).
+- **Left on #1360, by name (the kernel and the driver, not a hunter feature).** `ConnLost` with
+  its cause and `Mail` with its reply channel built outside the package, `opcodeKey`'s Op and
+  Sub, a reader for `BurstSkips`, `BotConfig.NewBrain`.
+
 The 60 names whose only user is the kernel are in the export list too: the new kernel needs them.
 
 ## 7. `TravelMap` (gate item 7, the fifth question)

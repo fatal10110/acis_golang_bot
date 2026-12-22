@@ -179,7 +179,7 @@ func TestBrainChatApartFromCommands(t *testing.T) {
 // replies, the window sliding and the senders swept.
 func TestChatLogCaps(t *testing.T) {
 	p := chatPersona().Chat
-	l := newChatLog()
+	l := NewChatLog()
 	steps := []struct {
 		name   string
 		sender int32
@@ -201,10 +201,10 @@ func TestChatLogCaps(t *testing.T) {
 	for _, s := range steps {
 		now := at(s.at)
 		if s.send {
-			l.record(s.sender, now, &p)
+			l.Record(s.sender, now, &p)
 			continue
 		}
-		if got := l.allows(s.sender, now, &p); got != s.want {
+		if got := l.Allows(s.sender, now, &p); got != s.want {
 			t.Fatalf("%s: allows = %v, want %v", s.name, got, s.want)
 		}
 	}
@@ -218,7 +218,7 @@ func TestChatLogCaps(t *testing.T) {
 func TestChatLogLifetime(t *testing.T) {
 	p := chatPersona()
 	p.Chat.Total, p.Chat.Window = 1, 0
-	log := newChatLog()
+	log := NewChatLog()
 	first, _ := newTestBrain(t, p)
 	first.cfg.chat = log
 	if err := first.handle([]Event{whisper(pcID, "Alden", "hi")}, t0); err != nil {

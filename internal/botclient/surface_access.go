@@ -118,7 +118,7 @@ func (b BrainConfig) BurstSkips() BurstSkips { return b.burstSkips }
 //
 // chat is the bot's whisper replies for the caps, carried from session
 // to session by its Bot; nil starts an empty one.
-func (b BrainConfig) Chat() *chatLog { return b.chat }
+func (b BrainConfig) Chat() *ChatLog { return b.chat }
 
 // Link returns the link of a BrainConfig.
 //
@@ -159,7 +159,7 @@ func (b BrainConfig) Projects() *projectBook { return b.projects }
 func (b BrainConfig) Valuables() *valuables { return b.valuables }
 
 // SetChat sets the chat of a BrainConfig.
-func (b *BrainConfig) SetChat(val *chatLog) { b.chat = val }
+func (b *BrainConfig) SetChat(val *ChatLog) { b.chat = val }
 
 // SetLog sets the log of a BrainConfig.
 func (b *BrainConfig) SetLog(val *slog.Logger) { b.log = val }
@@ -359,6 +359,17 @@ func (i *InspectState) SetReplies(val []chan<- Inspection) { i.replies = val }
 
 // SetWakeAt sets the wakeAt of an InspectState.
 func (i *InspectState) SetWakeAt(val time.Time) { i.wakeAt = val }
+
+// ItemDrop
+
+// Item returns the item of a ItemDrop.
+func (d ItemDrop) Item() int32 { return d.item }
+
+// Each returns the each of a ItemDrop.
+func (d ItemDrop) Each() float64 { return d.each }
+
+// Spoil returns the spoil of a ItemDrop.
+func (d ItemDrop) Spoil() bool { return d.spoil }
 
 // Mail
 
@@ -620,6 +631,22 @@ func (o *Object) Move() motion { return o.move }
 // lastSent is the last send of any frame; the brain started at it.
 func (p *Pacer) LastSent() time.Time { return p.lastSent }
 
+// PotionHeal
+
+// Total returns the total of a PotionHeal.
+func (h PotionHeal) Total() float64 { return h.total }
+
+// Rate returns the rate of a PotionHeal.
+func (h PotionHeal) Rate() float64 { return h.rate }
+
+// Reagent
+
+// Item returns the item of a Reagent.
+func (r Reagent) Item() int32 { return r.item }
+
+// Count returns the count of a Reagent.
+func (r Reagent) Count() int32 { return r.count }
+
 // RosterEntry
 
 // Book returns the book of a RosterEntry.
@@ -673,6 +700,17 @@ func (s *SelfState) SetAnswerLag(val time.Duration) { s.answerLag = val }
 
 // SetCoolEnd sets the coolEnd of a SelfState.
 func (s *SelfState) SetCoolEnd(val time.Time) { s.coolEnd = val }
+
+// ShotItem
+
+// Kind returns the kind of a ShotItem.
+func (i ShotItem) Kind() datapack.EtcKind { return i.kind }
+
+// Grade returns the grade of a ShotItem.
+func (i ShotItem) Grade() int32 { return i.grade }
+
+// Beginner returns the beginner of a ShotItem.
+func (i ShotItem) Beginner() bool { return i.beginner }
 
 // SpotRegistry
 
@@ -826,7 +864,7 @@ func (t *TravelMap) Crystals() map[int32]crystalYield { return t.crystals }
 // drops are the items of each NPC template's DROP categories with their
 // expected count a kill (indexDrops): what the hunt values a spot's
 // wanted drops by (huntValues, #788).
-func (t *TravelMap) Drops() map[int32][]itemDrop { return t.drops }
+func (t *TravelMap) Drops() map[int32][]ItemDrop { return t.drops }
 
 // DualGear returns the dualGear of a TravelMap.
 //
@@ -872,7 +910,7 @@ func (t *TravelMap) HealSps() *modelskill.HealSpsTable { return t.healSps }
 //
 // heals are what each of them restores (indexPotionHeals): what the
 // bot weighs a pack with (Brain.packFight).
-func (t *TravelMap) Heals() map[int32]potionHeal { return t.heals }
+func (t *TravelMap) Heals() map[int32]PotionHeal { return t.heals }
 
 // Hennas returns the hennas of a TravelMap.
 //
@@ -983,7 +1021,7 @@ func (t *TravelMap) Shops() map[int32][]shopList { return t.shops }
 // shots are the datapack's player shots (indexShots), weapons what
 // each weapon template charges (indexWeapons), and spawnedSold the
 // items spawned merchants sell (spawnedSold).
-func (t *TravelMap) Shots() map[int32]shotItem { return t.shots }
+func (t *TravelMap) Shots() map[int32]ShotItem { return t.shots }
 
 // Skills returns the skills of a TravelMap.
 func (t *TravelMap) Skills() map[datapack.SkillRef]datapack.Skill { return t.skills }

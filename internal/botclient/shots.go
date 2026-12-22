@@ -10,18 +10,18 @@ import (
 	"github.com/fatal10110/acis_golang_bot/internal/datapack"
 )
 
-// shotItem is a player's shot template: its kind, crystal grade, and
+// ShotItem is a player's shot template: its kind, crystal grade, and
 // whether it is a beginner's shot, which no merchant buys back.
-type shotItem struct {
+type ShotItem struct {
 	kind     datapack.EtcKind
 	grade    int32
 	beginner bool
 }
 
-// builtinShots are the soulshots, spiritshots and blessed spiritshots of
+// BuiltinShots are the soulshots, spiritshots and blessed spiritshots of
 // every grade, the beginners' ones included (aCis_datapack/data/xml/items):
 // the shot table of a bot without a datapack.
-var builtinShots = map[int32]shotItem{
+var BuiltinShots = map[int32]ShotItem{
 	5789: {datapack.EtcSoulshot, 0, true}, soulshotNoGrade: {datapack.EtcSoulshot, 0, false},
 	1463: {datapack.EtcSoulshot, 1, false}, 1464: {datapack.EtcSoulshot, 2, false},
 	1465: {datapack.EtcSoulshot, 3, false}, 1466: {datapack.EtcSoulshot, 4, false},
@@ -102,7 +102,7 @@ func (m *TravelMap) sellsShot(id int32) bool { return m.spawnedSold[id] }
 // workshops' crafts are their source (docs/crafter-market.md section 4).
 type marketShots struct {
 	prices map[int32]int64
-	table  map[int32]shotItem
+	table  map[int32]ShotItem
 }
 
 func (m marketShots) sellsShot(id int32) bool {
@@ -133,11 +133,11 @@ func (b *Brain) sourced(id int32) bool {
 }
 
 // shotTable is the travel map's shot templates; builtinShots without one.
-func (b *Brain) shotTable() map[int32]shotItem {
+func (b *Brain) shotTable() map[int32]ShotItem {
 	if b.cfg.Travel != nil && len(b.cfg.Travel.shots) > 0 {
 		return b.cfg.Travel.shots
 	}
-	return builtinShots
+	return BuiltinShots
 }
 
 // weaponOf is what weapon template id charges. Without a weapon index (no

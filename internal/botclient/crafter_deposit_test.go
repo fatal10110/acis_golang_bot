@@ -10,7 +10,7 @@ import (
 // it out (craftStock), so only a crafted order or a chain for the clan
 // deposits it.
 func asShot(b *Brain) {
-	b.cfg.Travel.shots = map[int32]shotItem{steel: {}}
+	b.cfg.Travel.shots = map[int32]ShotItem{steel: {}}
 }
 
 // TestBrainCrafterCarriedOrderFlow replays #577 (TestLiveClanMember,

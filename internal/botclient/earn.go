@@ -164,7 +164,7 @@ func (b *Brain) earnOrder(cands []spotCand, now time.Time) (rich, low []int) {
 		for k, e := range ranked {
 			spots[k] = e.c.i
 		}
-		for k, f := range t.factors(spots, b.world.Self.Level, b.persona.Role, now) {
+		for k, f := range t.Factors(spots, b.world.Self.Level, b.persona.Role, now) {
 			ranked[k].rate *= f
 		}
 	}

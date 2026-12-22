@@ -216,7 +216,7 @@ func (b *Brain) memberShotGrades() []int {
 // section 7): a shot of a grade some crafter of the clan can make now.
 type clanShots struct {
 	grades []int
-	table  map[int32]shotItem
+	table  map[int32]ShotItem
 }
 
 func (c clanShots) sellsShot(id int32) bool {

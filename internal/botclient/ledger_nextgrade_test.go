@@ -52,7 +52,7 @@ func nextGradeTravel(m *TravelMap) {
 		ngCHeavy: 50000, ngCHeavyLg: 30000, ngCSword: 60000, ngCSword2: 95000, ngDChest: 7000, ngDLegs: 4000, crystalD: 600,
 	}
 	// The boots have no reference price: they are left out.
-	m.drops = map[int32][]itemDrop{ngNPC: {
+	m.drops = map[int32][]ItemDrop{ngNPC: {
 		{item: ngCChest, each: 0.01},
 		{item: ngCLegs, each: 0.01},
 		{item: ngCHelm, each: 0.01},

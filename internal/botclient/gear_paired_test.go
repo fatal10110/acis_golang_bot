@@ -39,7 +39,7 @@ func newPairBrain(t *testing.T, items ...Item) *Brain {
 	for id, g := range indexGearOnly(pairTemplates) {
 		m.gear[id] = g
 	}
-	m.shots, m.weapons = builtinShots, indexWeapons(pairTemplates)
+	m.shots, m.weapons = BuiltinShots, indexWeapons(pairTemplates)
 	b.world.Apply(ItemList{Items: items}, t0)
 	return b
 }

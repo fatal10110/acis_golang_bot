@@ -162,10 +162,10 @@ func (t *SpotTable) rateLocked(spot int, g tableGroup, now time.Time) float64 {
 	return (deaths + tablePrior*p.deaths/p.hours) / (hours + tablePrior)
 }
 
-// factors are the multipliers 1 / (1 + rate * price) of spots for a bot of
+// Factors are the multipliers 1 / (1 + rate * price) of spots for a bot of
 // level and role at now, one lock for all: 1 for every spot while nothing
 // is known or the price is 0.
-func (t *SpotTable) factors(spots []int, level int32, role Role, now time.Time) []float64 {
+func (t *SpotTable) Factors(spots []int, level int32, role Role, now time.Time) []float64 {
 	out := make([]float64, len(spots))
 	for i := range out {
 		out[i] = 1
@@ -196,7 +196,7 @@ func (b *Brain) tableScale(values map[int]float64, now time.Time) {
 		spots = append(spots, i)
 	}
 	s := &b.world.Self
-	for k, f := range t.factors(spots, s.Level, b.persona.Role, now) {
+	for k, f := range t.Factors(spots, s.Level, b.persona.Role, now) {
 		values[spots[k]] *= f
 	}
 }

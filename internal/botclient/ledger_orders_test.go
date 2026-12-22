@@ -73,7 +73,7 @@ func ordersSpot(name string, npc int32, level, count int) datapack.Spot {
 // share and the spot's event, and an item of no hunt worth makes none.
 func TestLedgerOrders(t *testing.T) {
 	m := ledgerTravel()
-	m.drops[ldDropNPC] = []itemDrop{{item: ldMatB, each: 2}}
+	m.drops[ldDropNPC] = []ItemDrop{{item: ldMatB, each: 2}}
 	ix := newLedgerIndex(m)
 	spots := []datapack.Spot{
 		ordersSpot("drops", ldDropNPC, 20, 3),

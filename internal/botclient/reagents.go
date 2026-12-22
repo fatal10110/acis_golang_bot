@@ -7,10 +7,10 @@ import (
 	"github.com/fatal10110/acis_golang_bot/internal/datapack"
 )
 
-// reagent is the item one cast of a skill level consumes and how many of
+// Reagent is the item one cast of a skill level consumes and how many of
 // it (datapack.Skill.ItemConsumeID, ItemConsumeCount); the zero value for
 // a cast that consumes none.
-type reagent struct {
+type Reagent struct {
 	item, count int32
 }
 
@@ -20,26 +20,26 @@ type reagent struct {
 // charges an item only when both its id and count are above 0
 // (cast/controller.go CanCast): a level with an id and count 0 (2234, 2276)
 // costs nothing.
-func indexReagents(skills map[datapack.SkillRef]datapack.Skill) map[int32]map[int32]reagent {
+func indexReagents(skills map[datapack.SkillRef]datapack.Skill) map[int32]map[int32]Reagent {
 	costly := make(map[int32]bool)
 	for ref, sk := range skills {
 		if sk.ItemConsumeID > 0 && sk.ItemConsumeCount > 0 {
 			costly[ref.ID] = true
 		}
 	}
-	out := make(map[int32]map[int32]reagent, len(costly))
+	out := make(map[int32]map[int32]Reagent, len(costly))
 	for ref, sk := range skills {
 		if !costly[ref.ID] {
 			continue
 		}
 		levels := out[ref.ID]
 		if levels == nil {
-			levels = make(map[int32]reagent)
+			levels = make(map[int32]Reagent)
 			out[ref.ID] = levels
 		}
-		var r reagent
+		var r Reagent
 		if sk.ItemConsumeID > 0 && sk.ItemConsumeCount > 0 {
-			r = reagent{item: sk.ItemConsumeID, count: sk.ItemConsumeCount}
+			r = Reagent{item: sk.ItemConsumeID, count: sk.ItemConsumeCount}
 		}
 		levels[ref.Level] = r
 	}
@@ -49,9 +49,9 @@ func indexReagents(skills map[datapack.SkillRef]datapack.Skill) map[int32]map[in
 // ReagentOf is the reagent of skill at level (indexReagents), an
 // enchanted level's that of the top plain level (the reader skips the
 // enchanted levels); the zero value for none or with no travel map.
-func (m *TravelMap) ReagentOf(skill, level int32) reagent {
+func (m *TravelMap) ReagentOf(skill, level int32) Reagent {
 	if m == nil {
-		return reagent{}
+		return Reagent{}
 	}
 	levels := m.reagents[skill]
 	if r, ok := levels[level]; ok || level <= EnchantLevels {
@@ -68,10 +68,10 @@ func (m *TravelMap) ReagentOf(skill, level int32) reagent {
 
 // reagentOf is the reagent of a cast of skill at the level the bot knows
 // it at; the zero value for a skill it does not know.
-func (b *Brain) reagentOf(skill int32) reagent {
+func (b *Brain) reagentOf(skill int32) Reagent {
 	s, ok := b.world.Skills[skill]
 	if !ok {
-		return reagent{}
+		return Reagent{}
 	}
 	return b.cfg.Travel.ReagentOf(skill, s.Level)
 }
@@ -133,7 +133,7 @@ func (b *Brain) reagentNeeds() []reagentNeed {
 	p := &b.persona.Shop
 	seen := make(map[int32]bool, len(skills))
 	var out []reagentNeed
-	add := func(r reagent) {
+	add := func(r Reagent) {
 		i := -1
 		for j := range out {
 			if out[j].item == r.item {
