@@ -7,7 +7,6 @@ package botclient_test
 // the use meter, registers in spec_brains_usemeter_test.go.
 //
 // Not registered, by the tag the new brain lacks:
-//   - death: TestSpecSpotTableMonsterDeath.
 //   - party: TestSpecSpotTablePartyStay.
 func init() {
 	registerSpecs(
