@@ -38,7 +38,7 @@ func craftBrain(t *testing.T, now time.Time, items ...Item) *Brain {
 	}
 	m := b.cfg.Travel
 	m.recipes, m.craftItems = recipes, indexCraftItems(recipes)
-	m.gear[wcBlade] = gearItem{}
+	m.gear[wcBlade] = GearItem{}
 	m.prices[wcBlade], m.prices[wcIngot] = 50000, 100
 	m.weights[wcIngot], m.weights[wcBlade], m.weights[wsOre], m.weights[wsGem] = 10, 100, 5, 5
 	b.world.Recipes.Dwarven = []int32{wcIngotRcp, wcBladeRcp}
@@ -238,7 +238,7 @@ func TestWorkshopUnwantedGear(t *testing.T) {
 				ID: wcCzRcp, Level: 1, SuccessRate: 100, Dwarven: true,
 				Materials: []datapack.Ingredient{{ItemID: wsOre, Count: 2}}, Product: datapack.Ingredient{ItemID: czWeapon, Count: 1},
 			}
-			m.gear[czWeapon] = gearItem{}
+			m.gear[czWeapon] = GearItem{}
 			b.world.Recipes.Dwarven = append(b.world.Recipes.Dwarven, wcCzRcp)
 		}, false},
 		{"the market board's demand", Item{TemplateID: czWeapon}, 1, func(b *Brain) {

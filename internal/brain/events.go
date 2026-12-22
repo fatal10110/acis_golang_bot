@@ -241,6 +241,7 @@ func (l *eventLists) add(name string, h eventHandler) {
 // and of no other (a test holds the lists to it). It panics at construction
 // for a name used twice.
 func (b *Brain) handle(name string, fn anyHandler, reads ...any) {
+	b.gated("the handler " + name)
 	set := make(map[reflect.Type]struct{}, len(reads))
 	for _, r := range reads {
 		set[reflect.TypeOf(r)] = struct{}{}
@@ -250,6 +251,7 @@ func (b *Brain) handle(name string, fn anyHandler, reads ...any) {
 
 // handleEvery registers a handler of the template, which runs on every kind.
 func (b *Brain) handleEvery(name string, fn handler) {
+	b.gated("the handler " + name)
 	b.lists.add(name, eventHandler{fn: func(ev any, now time.Time) { fn(ev.(botclient.Event), now) }, every: true})
 }
 

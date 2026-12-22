@@ -22,7 +22,7 @@ import (
 // docs/composition.md: #1088 orders, #1089 limits, #1090 sessions, #1091 what
 // the process reads) as far as the kernel alone decides them. The spec suite
 // runs the specs a brain's features allow (internal/botclient,
-// spec_brains_test.go): with no feature written, the specs whose frames come
+// spec_brains*_test.go): with no feature written, the specs whose frames come
 // from a rule do not run on this brain. What the kernel alone owes is proven
 // here and in the files named in contractProofs, which the suite holds to.
 
@@ -81,12 +81,12 @@ func TestContractsProofsExist(t *testing.T) {
 // specs carry, which the suite reads (Tags) to register them: a feature with
 // none would have its specs left out of the new brain.
 func TestContractsFeatureTags(t *testing.T) {
-	for _, e := range features {
+	for _, e := range features() {
 		if len(e.tags) == 0 {
 			t.Errorf("feature %s has no spec tag", e.feature)
 		}
 	}
-	if len(features) == 0 && len(Tags()) != 0 {
+	if len(features()) == 0 && len(Tags()) != 0 {
 		t.Errorf("Tags = %q with no feature", Tags())
 	}
 }

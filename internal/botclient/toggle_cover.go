@@ -19,7 +19,7 @@ type toggleKey struct{ class, skill int32 }
 // row's toggles taken in kit order, each one kept while the drains of those
 // kept and its own stay within the regeneration; toggleNever when the row's
 // last level does not. A class with no row of its own plays its parent's, as
-// its build does (professionKit), so the lookup climbs to the first class with
+// its build does (ProfessionKit), so the lookup climbs to the first class with
 // an entry; a toggle with no entry at all (not draining, a servitor's) is
 // covered.
 func toggleCovered(class, skill, level int32) bool {

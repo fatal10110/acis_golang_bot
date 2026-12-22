@@ -26,8 +26,8 @@ func TestReportedBowReuse(t *testing.T) {
 	for _, tt := range tests {
 		b := newGearBrain(t, 0)
 		m := b.cfg.Travel
-		m.gear[bowID] = gearItem{part: partLRHand, kind: "BOW", tmpl: datapack.Item{ID: bowID, Type: "Weapon", BodyPart: "lrhand", Kind: "BOW", Reuse: 1500 * time.Millisecond}}
-		m.gear[swordID] = gearItem{part: partRHand, kind: "SWORD", tmpl: datapack.Item{ID: swordID, Type: "Weapon", BodyPart: "rhand", Kind: "SWORD"}}
+		m.gear[bowID] = GearItem{part: partLRHand, kind: "BOW", tmpl: datapack.Item{ID: bowID, Type: "Weapon", BodyPart: "lrhand", Kind: "BOW", Reuse: 1500 * time.Millisecond}}
+		m.gear[swordID] = GearItem{part: partRHand, kind: "SWORD", tmpl: datapack.Item{ID: swordID, Type: "Weapon", BodyPart: "rhand", Kind: "SWORD"}}
 		if tt.weapon != 0 {
 			b.world.Inventory.Items[77] = Item{ObjectID: 77, TemplateID: tt.weapon, Count: 1, Equipped: true, BodySlot: m.gear[tt.weapon].part}
 		}
@@ -99,7 +99,7 @@ func TestArcherBowKinds(t *testing.T) {
 				t.Fatalf("class %d: no gear model", class)
 			}
 			value := func(bow int32) float64 {
-				var w worn
+				var w Worn
 				w[slotWeapon] = Item{ObjectID: 399, TemplateID: bow, Count: 1, Equipped: true}
 				return v.value(m, v.dressed(&w, false, charmodel.NoShot))
 			}

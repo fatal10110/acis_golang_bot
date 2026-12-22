@@ -52,7 +52,7 @@ func newWorkshopBrain(t *testing.T, hunt, town time.Duration, items ...Item) *Br
 	b.persona.Workshop = wsPolicy(hunt, town)
 	m := b.cfg.Travel
 	m.recipes, m.craftItems = wsRecipes, indexCraftItems(wsRecipes)
-	m.gear = map[int32]gearItem{wsSword: {}, wsHelm: {}, wsShield: {}}
+	m.gear = map[int32]GearItem{wsSword: {}, wsHelm: {}, wsShield: {}}
 	m.prices = map[int32]int32{wsSword: 5000, wsHelm: 3000, wsShield: 9000, wsOre: 10, wsGem: 20, wsStone: 5}
 	// A private keeper in town (the trip fixture's, at X 4000) serves the
 	// town spell's requests.
@@ -344,7 +344,7 @@ func TestWorkshopStockShared(t *testing.T) {
 	b := newWorkshopBrain(t, time.Hour, time.Hour)
 	m := b.cfg.Travel
 	m.recipes, m.craftItems = recipes, indexCraftItems(recipes)
-	m.gear[axe], m.gear[bow] = gearItem{}, gearItem{}
+	m.gear[axe], m.gear[bow] = GearItem{}, GearItem{}
 	m.prices[axe], m.prices[bow] = 4500, 4000
 	b.world.Recipes.Dwarven = []int32{wsSwordRcp, wsHelmRcp, axeRcp, bowRcp}
 	b.wh.private = WarehouseStatus{Known: true, Contents: []WarehouseItem{{ObjectID: 700, TemplateID: wsOre, Count: 2}, {ObjectID: 701, TemplateID: wsGem, Count: 3}}}

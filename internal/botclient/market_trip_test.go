@@ -287,7 +287,7 @@ func TestDemandReachesWorkshop(t *testing.T) {
 		ID: wsMailRcp, ScrollID: wsMailRcp + 10, Level: 1, SuccessRate: 100, Dwarven: true,
 		Materials: []datapack.Ingredient{{ItemID: wsOre, Count: 1}}, Product: datapack.Ingredient{ItemID: salamanderMail, Count: 1},
 	}
-	m.gear[salamanderMail] = gearItem{}
+	m.gear[salamanderMail] = GearItem{}
 	m.prices[salamanderMail] = 4000
 	w.world.Recipes.Dwarven = append(w.world.Recipes.Dwarven, wsMailRcp)
 	w.cfg.Market = r

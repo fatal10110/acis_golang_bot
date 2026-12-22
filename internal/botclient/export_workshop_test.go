@@ -26,7 +26,7 @@ const (
 func WorkshopTravel(keeper *Point) *TravelMap {
 	m := &TravelMap{
 		recipes: wsRecipes, craftItems: indexCraftItems(wsRecipes),
-		gear:   map[int32]gearItem{wsSword: {}, wsHelm: {}, wsShield: {}},
+		gear:   map[int32]GearItem{wsSword: {}, wsHelm: {}, wsShield: {}},
 		prices: map[int32]int32{wsSword: 5000, wsHelm: 3000, wsShield: 9000, wsOre: 10, wsGem: 20, wsStone: 5},
 	}
 	if keeper != nil {

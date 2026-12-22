@@ -181,7 +181,7 @@ type BrainConfig struct {
 	markers botnames.Markers
 	// chat is the bot's whisper replies for the caps, carried from session
 	// to session by its Bot; nil starts an empty one.
-	chat *chatLog
+	chat *ChatLog
 	// valuables is the bot's valuables ledger and round, carried from
 	// session to session by its Bot; nil starts an empty one.
 	valuables *valuables
@@ -394,6 +394,8 @@ type Brain struct {
 	stashDue bool
 	// loot is the loot queue (rule 8).
 	loot lootQueue
+	// groundLog is the state of the ground-pile line (ground_log.go).
+	groundLog groundLog
 	// shedding is set while rule "overweight" drops what the bot carries:
 	// from the immobile band until the load is under the half-speed band.
 	shedding bool
@@ -593,7 +595,7 @@ func NewBrain(w *World, q *Events, out Sender, clock Clock, cfg BrainConfig) *Br
 		cfg.markers = botnames.Markers{botnames.DefaultMarker}
 	}
 	if cfg.chat == nil {
-		cfg.chat = newChatLog()
+		cfg.chat = NewChatLog()
 	}
 	if cfg.valuables == nil {
 		cfg.valuables = newValuables()
@@ -629,6 +631,7 @@ func NewBrain(w *World, q *Events, out Sender, clock Clock, cfg BrainConfig) *Br
 		b.mail = cfg.link.mail
 		b.craft.resumeFrom(cfg.link.crafter)
 		b.ws.craftHold = cfg.link.workshopHold
+		b.groundLog.last = cfg.link.groundLogged
 	}
 	if cfg.Persona.ClanMember {
 		b.wireMember()

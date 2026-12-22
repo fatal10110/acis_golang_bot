@@ -53,7 +53,7 @@ func newHuntBrain(t *testing.T, npcs map[int32]datapack.NPC, spots ...datapack.S
 	b.persona.Workshop = wsPolicy(time.Hour, time.Hour)
 	m := b.cfg.Travel
 	m.recipes, m.craftItems = huntRecipes, indexCraftItems(huntRecipes)
-	m.gear = map[int32]gearItem{huntPlate: {}}
+	m.gear = map[int32]GearItem{huntPlate: {}}
 	m.prices = map[int32]int32{huntPlate: 1_000_000, wsOre: 300, wsGem: 400}
 	m.drops = indexDrops(npcs)
 	b.world.Recipes = RecipeBook{DwarvenKnown: true, CommonKnown: true}
@@ -180,7 +180,7 @@ func TestIndexDrops(t *testing.T) {
 	if _, ok := got[3]; ok || len(got) != 2 {
 		t.Fatalf("index %v, want templates 1 and 2", got)
 	}
-	want := map[int32][]itemDrop{
+	want := map[int32][]ItemDrop{
 		1: {{item: huntPlateScroll, each: 0.5*0.1*2 + 1}, {item: wsOre, each: 0.5 * 0.9 * 2}, {item: wsGem, each: 1, spoil: true}, {item: wsOre, each: 0.4, spoil: true}},
 		2: {{item: huntPlateScroll, each: 1, spoil: true}},
 	}

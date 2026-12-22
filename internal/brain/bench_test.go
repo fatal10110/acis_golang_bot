@@ -52,7 +52,7 @@ func benchBrain(bm *testing.B, mobs int) (*Brain, *benchOut) {
 			Pos: benchMobPos(i), RunSpeed: 120, WalkSpeed: 50, Running: true,
 		}, t0)
 	}
-	b := newBrain(w, botclient.NewEvents(64), out, newFakeClock(t0), cfg, features)
+	b := newBrain(w, botclient.NewEvents(64), out, newFakeClock(t0), cfg, features())
 	b.start(t0)
 	return b, out
 }

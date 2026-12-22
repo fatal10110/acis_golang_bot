@@ -45,11 +45,11 @@ var shotKinds = []datapack.EtcKind{datapack.EtcSoulshot, datapack.EtcSpiritshot,
 // indexShots indexes the soulshots, spiritshots and blessed spiritshots of
 // a datapack by kind, grade and whether they are a beginner's: the
 // beginners' shots are not sellable.
-func indexShots(etc map[int32]datapack.EtcItem) map[int32]shotItem {
-	out := make(map[int32]shotItem)
+func indexShots(etc map[int32]datapack.EtcItem) map[int32]ShotItem {
+	out := make(map[int32]ShotItem)
 	for id, it := range etc {
 		if slices.Contains(shotKinds, it.Kind) {
-			out[id] = shotItem{kind: it.Kind, grade: int32(it.Grade), beginner: !it.Sellable}
+			out[id] = ShotItem{kind: it.Kind, grade: int32(it.Grade), beginner: !it.Sellable}
 		}
 	}
 	return out
@@ -175,9 +175,9 @@ func (m *TravelMap) SkillStackOf(skill, level int32) (StackEffect, bool) {
 	return stackAt(m.skillStacks[skill], level)
 }
 
-// isDance reports whether skill at level is a song or dance
+// IsDance reports whether skill at level is a song or dance
 // (datapack.Skill.Dance); never without a skill table.
-func (m *TravelMap) isDance(skill, level int32) bool {
+func (m *TravelMap) IsDance(skill, level int32) bool {
 	return m != nil && m.skills[datapack.SkillRef{ID: skill, Level: level}].Dance
 }
 

@@ -50,7 +50,7 @@ func (b *Brain) safeValuer() *gearModel {
 // what the bot wears, carries or stores (setPool) and what merchants sell,
 // so neither turns on what the bot wears now (bestSet's band) nor on its
 // spot. A piece the plan neither holds nor stores is missing (to buy).
-func (b *Brain) rowSets(w *worn) (sets [2]setPlan, n int) {
+func (b *Brain) rowSets(w *Worn) (sets [2]setPlan, n int) {
 	m := b.cfg.Travel
 	pool := b.setPool(w)
 	if m == nil || pool == nil {
@@ -90,7 +90,7 @@ func (m *TravelMap) IsSet(p *setPlan) bool {
 
 // setPool is shopPool with the armor the bot wears (shield to feet), so a
 // plan over bare armor (rowSets) counts the worn pieces as owned.
-func (b *Brain) setPool(w *worn) map[int32]Item {
+func (b *Brain) setPool(w *Worn) map[int32]Item {
 	pool := b.shopPool()
 	if pool == nil {
 		return nil
@@ -131,7 +131,7 @@ func (b *Brain) storedPieces() map[int32]Item {
 }
 
 // holdsSet reports whether the bot wears or carries every piece of plan p.
-func (b *Brain) holdsSet(p *setPlan, w *worn) bool {
+func (b *Brain) holdsSet(p *setPlan, w *Worn) bool {
 	for s, id := range p.pieces {
 		if id != 0 && w[s].TemplateID != id && !b.carriesUnworn(id) {
 			return false
@@ -156,7 +156,7 @@ func (b *Brain) carriesUnworn(id int32) bool {
 // yet) while the bot holds one set whole (holdsSet) and not the other. The
 // gear plan then buys neither set (freshPlan), and a town visit looks
 // first (queueSetFetch), so a stored set is never bought twice.
-func (b *Brain) setsUnknown(w *worn, sets *[2]setPlan, n int) bool {
+func (b *Brain) setsUnknown(w *Worn, sets *[2]setPlan, n int) bool {
 	return !b.wh.private.Known && n == 2 && b.holdsSet(&sets[0], w) != b.holdsSet(&sets[1], w)
 }
 
@@ -178,7 +178,7 @@ func missingOf(p *setPlan) []int32 {
 // second set is never bought again), and budget pays for them (spend; the
 // bot does not save for a second set, reaches), each worth its price in the
 // grade jump's window (worthBefore). Else none.
-func (b *Brain) secondBuy(w *worn, sets *[2]setPlan, n int, budget, jump int64) []int32 {
+func (b *Brain) secondBuy(w *Worn, sets *[2]setPlan, n int, budget, jump int64) []int32 {
 	if n < 2 || !b.wh.private.Known || len(missingOf(&sets[0])) > 0 {
 		return nil
 	}
@@ -194,7 +194,7 @@ func (b *Brain) secondBuy(w *worn, sets *[2]setPlan, n int, budget, jump int64) 
 // (holdsSet) and wears no piece of. The half-speed stash deposits it
 // (stashes), so the set is carried while the load stays under the
 // half-speed band and stored once it does not.
-func (b *Brain) spareSetPiece(it Item, w *worn) bool {
+func (b *Brain) spareSetPiece(it Item, w *Worn) bool {
 	g, ok := b.gearItem(it.TemplateID)
 	if !ok || it.Equipped || it.Augmentation != 0 || b.cfg.Travel == nil || !b.cfg.Travel.setPieces[it.TemplateID] {
 		return false

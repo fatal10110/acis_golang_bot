@@ -166,9 +166,9 @@ func (b *Brain) mateRestrained(m *PartyMate) bool {
 	if l := b.cfg.link; l != nil && l.party.Hunt != nil && slices.Contains(l.party.Hunt.NonHitters, m.Name) {
 		return true
 	}
-	kit, _, ok := professionKit(m.ClassID)
+	kit, _, ok := ProfessionKit(m.ClassID)
 	if base, isBase := datapack.BaseClass(m.ClassID); !ok && isBase {
-		kit = lineKits[base]
+		kit = LineKits[base]
 	}
 	if slices.ContainsFunc(kit.Rotation, func(st Step) bool { return st.Spoil }) {
 		return false

@@ -83,17 +83,17 @@ func (r *shadowErrand) sent(a Action, now time.Time) {
 }
 
 // indexShadowWeapons are the shadow weapon templates (a mana Duration) of
-// a type a class wields, as the gear errand weighs them (gearItem): they
+// a type a class wields, as the gear errand weighs them (GearItem): they
 // are left out of the gear index, which ranks permanent pieces only.
-func indexShadowWeapons(items map[int32]datapack.Item) map[int32]gearItem {
-	out := make(map[int32]gearItem)
+func indexShadowWeapons(items map[int32]datapack.Item) map[int32]GearItem {
+	out := make(map[int32]GearItem)
 	for id, it := range items {
 		part, ok := bodyParts[it.BodyPart]
 		if !ok || it.Duration <= 0 || it.Conditional || slotOf(part) != slotWeapon {
 			continue
 		}
 		if kind, ok := weaponKind(it); ok {
-			out[id] = gearItem{part: part, kind: kind, grade: int32(it.Grade), tmpl: it}
+			out[id] = GearItem{part: part, kind: kind, grade: int32(it.Grade), tmpl: it}
 		}
 	}
 	return out
@@ -105,9 +105,9 @@ func (b *Brain) isShadow(id int32) bool {
 }
 
 // shadowGear is shadow weapon template id as the gear errand weighs it.
-func (b *Brain) shadowGear(id int32) (gearItem, bool) {
+func (b *Brain) shadowGear(id int32) (GearItem, bool) {
 	if b.cfg.Travel == nil {
-		return gearItem{}, false
+		return GearItem{}, false
 	}
 	g, ok := b.cfg.Travel.shadowWeapons[id]
 	return g, ok
@@ -117,12 +117,12 @@ func (b *Brain) shadowGear(id int32) (gearItem, bool) {
 // one the gear errand wears again at its expiry: the best carried weapon
 // it would wear in an empty weapon slot (ruleGear's order), the zero Item
 // for none. It is never junk, sold, listed or offered (fallsBack).
-func (b *Brain) keptWeapon(w *worn) Item {
+func (b *Brain) keptWeapon(w *Worn) Item {
 	bare := *w
 	bare[slotWeapon] = Item{}
 	class := b.gearClass()
 	var best Item
-	var bestG gearItem
+	var bestG GearItem
 	for _, it := range b.world.Inventory.Items {
 		g, ok := b.gearItem(it.TemplateID)
 		if !ok || slotOf(g.part) != slotWeapon || !b.upgrade(it, &bare) {
@@ -137,7 +137,7 @@ func (b *Brain) keptWeapon(w *worn) Item {
 
 // permanentWorn is w with a worn shadow weapon replaced by the permanent
 // weapon it replaced (keptWeapon), unworn as it is.
-func (b *Brain) permanentWorn(w *worn) worn {
+func (b *Brain) permanentWorn(w *Worn) Worn {
 	out := *w
 	if b.isShadow(w[slotWeapon].TemplateID) {
 		out[slotWeapon] = b.keptWeapon(w)
@@ -149,7 +149,7 @@ func (b *Brain) permanentWorn(w *worn) worn {
 // it over the permanent weapons in w (permanentWorn): not worn, of a type
 // the class wields, of a grade it wears, never refused, and beating the
 // permanent weapon by the gear errand's weighing (beatsAs).
-func (b *Brain) shadowWears(it Item, w *worn) bool {
+func (b *Brain) shadowWears(it Item, w *Worn) bool {
 	g, ok := b.shadowGear(it.TemplateID)
 	if !ok || it.Equipped || !b.persona.Gear.Equip || !slices.Contains(b.gearClass().Weapons, g.kind) {
 		return false
@@ -161,7 +161,7 @@ func (b *Brain) shadowWears(it Item, w *worn) bool {
 // (shadowNext), the zero Item for none or for a bow the bot carries no
 // arrows of (bowWaits): it stays carried until the shop errand has bought
 // them (arrowWants, nextBowArrows).
-func (b *Brain) shadowToWear(w *worn) Item {
+func (b *Brain) shadowToWear(w *Worn) Item {
 	if it := b.shadowNext(w); it.ObjectID != 0 && !b.bowWaits(it) {
 		return it
 	}
@@ -173,7 +173,7 @@ func (b *Brain) shadowToWear(w *worn) Item {
 // renewal waits for its expiry, and each equip after the first costs a
 // minute of mana), else the best one that beats the worn permanent weapon
 // (shadowWears).
-func (b *Brain) shadowNext(w *worn) Item {
+func (b *Brain) shadowNext(w *Worn) Item {
 	if b.isShadow(w[slotWeapon].TemplateID) {
 		return Item{}
 	}
@@ -198,7 +198,7 @@ func (b *Brain) shadowNext(w *worn) Item {
 // zero Item otherwise:
 // a permanent upgrade puts the rental away. One beating only the weapon it
 // replaces is kept, worn at the expiry.
-func (b *Brain) keptOverShadow(w *worn) Item {
+func (b *Brain) keptOverShadow(w *Worn) Item {
 	cur := w[slotWeapon]
 	sg, ok := b.shadowGear(cur.TemplateID)
 	if !ok {
@@ -220,7 +220,7 @@ func (b *Brain) keptOverShadow(w *worn) Item {
 // and the carried ones the gear errand would wear over the permanent
 // weapon (shadowWears). One a permanent upgrade put away stays carried,
 // unsellable, and counts no more.
-func (b *Brain) shadowsHeld(w *worn) int {
+func (b *Brain) shadowsHeld(w *Worn) int {
 	perm := b.permanentWorn(w)
 	n := 0
 	for _, it := range b.world.Inventory.Items {
@@ -274,7 +274,7 @@ func (b *Brain) shadowSeen(ev Event, now time.Time) {
 // renews reports whether a worn shadow weapon is due for renewal at now:
 // its mana left (manaLeft) is under GearPolicy.ShadowRenew, the expected
 // time until the bot's next visit.
-func (b *Brain) renews(w *worn, now time.Time) bool {
+func (b *Brain) renews(w *Worn, now time.Time) bool {
 	cur := w[slotWeapon]
 	return b.isShadow(cur.TemplateID) && b.manaLeft(cur, now) < b.persona.Gear.ShadowRenew
 }
@@ -284,7 +284,7 @@ func (b *Brain) renews(w *worn, now time.Time) bool {
 // tier's floor: a weapon of the gear plan (gearPlan) or of the grade
 // jump's goal (jumpGoal), both weighed against the permanent weapon (a
 // worn shadow weapon weighs as the one it replaced, beatsAs).
-func (b *Brain) weaponNear(w *worn) bool {
+func (b *Brain) weaponNear(w *Worn) bool {
 	for _, it := range b.world.Inventory.Items {
 		if g, ok := b.gearItem(it.TemplateID); ok && slotOf(g.part) == slotWeapon && b.upgrade(it, w) {
 			return true

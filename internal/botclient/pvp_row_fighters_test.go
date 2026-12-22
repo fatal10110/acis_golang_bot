@@ -44,10 +44,10 @@ func pvpRowBrain(t *testing.T, class, level int32, weapon string, opp int32, ski
 	b.builtOK = false
 	b.world.Inventory.Items = map[int32]Item{}
 	if weapon != "" {
-		b.cfg.Travel.gear = map[int32]gearItem{rowWeaponID: {part: partRHand, kind: weapon, tmpl: datapack.Item{Kind: weapon}}}
+		b.cfg.Travel.gear = map[int32]GearItem{rowWeaponID: {part: partRHand, kind: weapon, tmpl: datapack.Item{Kind: weapon}}}
 		b.world.Apply(ItemList{Items: []Item{{ObjectID: rowWeapon, TemplateID: rowWeaponID, Count: 1, Equipped: true, BodySlot: partRHand}}}, t0)
 	} else {
-		b.cfg.Travel.gear = map[int32]gearItem{}
+		b.cfg.Travel.gear = map[int32]GearItem{}
 	}
 	known := make([]KnownSkill, len(skills))
 	for i, id := range skills {

@@ -218,9 +218,9 @@ func (b *Brain) spotAttack(bd *Build) (a charmodel.Attack, ok, priced bool) {
 	return charmodel.Attack{}, false, true
 }
 
-// potionHeal is what one healing potion restores: its HealOverTime's val
+// PotionHeal is what one healing potion restores: its HealOverTime's val
 // a tick, Count ticks Time seconds apart.
-type potionHeal struct {
+type PotionHeal struct {
 	// total is the HP the potion restores in all, rate the HP a second it
 	// restores while it lasts: a potion drunk while the last one ticks
 	// replaces it (one stack type), so the bot heals no faster.
@@ -229,15 +229,15 @@ type potionHeal struct {
 
 // indexPotionHeals indexes what each healing potion of a datapack restores
 // (the potions indexPotions lists).
-func indexPotionHeals(etc map[int32]datapack.EtcItem, skills map[datapack.SkillRef]datapack.Skill) map[int32]potionHeal {
-	out := make(map[int32]potionHeal)
+func indexPotionHeals(etc map[int32]datapack.EtcItem, skills map[datapack.SkillRef]datapack.Skill) map[int32]PotionHeal {
+	out := make(map[int32]PotionHeal)
 	for id, it := range etc {
 		if it.Kind != datapack.EtcPotion || len(it.Skills) == 0 {
 			continue
 		}
 		for _, e := range skills[it.Skills[0]].Effects {
 			if e.Name == "HealOverTime" && e.StackType == HpRecover && e.Time > 0 {
-				out[id] = potionHeal{total: e.Value * float64(e.Count), rate: e.Value / float64(e.Time)}
+				out[id] = PotionHeal{total: e.Value * float64(e.Count), rate: e.Value / float64(e.Time)}
 				break
 			}
 		}

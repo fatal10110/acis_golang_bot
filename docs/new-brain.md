@@ -90,6 +90,51 @@ feature that is off is its zero value; a derived event with no handler is droppe
 interface whose implementation is off is nil and its caller checks. The constructor still
 refuses a set that names a feature the brain lacks (NB2).
 
+The exception is the always-on part of a feature (#1355). The present table has five rows that
+run whatever the persona names, `command` and `stay` (panel orders), `duel`, `siege leave` and
+`store` (`always: true`), and `Run` releases the stop of every row (`rooms`, `store`, `craft`,
+`spot`) whatever the persona holds. The new brain keeps that behavior, and the choice is the
+feature table's, not the rule file's: the rule tables have no flag, and a row is supplied by
+the entry of its feature. An entry has a second call, `always`, that the kernel runs for every
+set, before the entry's `wire`, which still runs only when the set names the feature. The
+`always` call supplies rows (`supplyRule`, `supplyStoreRule`), stops (`supplyStop`, for a stop
+whose row is absent) and the store's fact (`supplyStoreFact`, so the store table is chosen from
+the moment the store session starts, as `decide` does today) of the entry's own feature and
+nothing else: a row, stop or fact of another feature panics, named or not, and so does a
+handler, a call, a filter or a `send` hook supplied there. A row of a feature the set does not
+name supplied anywhere else panics too. The stop column still runs in the rule table's order.
+
+An entry's `always` and `wire` share one value. The value of a feature that is off is not built
+by `wire`, so the always part builds what it reads itself, and for a feature that is named
+`wire` must act on the same one: the brain holds one value for a place, and `valueOf(b, place,
+build)` returns it, building it on the first call (a package variable would be shared by every
+bot of the process). Only the entry of a place builds its value. A feature above reads the value
+of a lower one with `peek(b, place)`, which answers the zero value (nil) for a feature that is
+off, even when its always part built one, and panics for a place not in the layer order or not
+below the entry that reads it. When the feature is on, the row of an entry that has
+an always part is supplied once: by the always part with its stop (or the stop through
+`supplyStop` and the row by `wire` without one), and the stop runs once; a row with a stop of
+its own and a stop supplied apart panics when the rules are linked. The alternative, the
+profile's set naming these features, was not taken: it would make a persona that is silent on
+duels, sieges or the store a different bot on each brain. The hunter's table
+(`TestHunterRuleRows`) keeps exactly `duel`, `siege leave` and `store` as the rows it holds
+beside its features' own.
+
+### The feature table is open by file
+
+`internal/brain/features.go` holds no list of features. A feature lands as
+`internal/brain/feature_<name>.go`, whose `init` calls `register` with its entry (`place`, the
+package's name in the layer order; `feature`; `wire`, `always` and `tags`), and as
+`internal/botclient/spec_brains_<name>_test.go`, whose `init` calls `registerSpecs` with its
+specs, so two features never edit one file. The wiring order is the layer order above, kept in
+`layerOrder` and held to the line of this section by a test, whatever order Go loads the files
+in. The table is built at first use and panics for a place that is not in the list, a place
+with two entries, a feature two entries carry, and an entry that wires nothing; the first test
+that builds a brain fails on it. A package of the five always-on ones (`status`, `inspect`,
+`outcome`, `usemeter`, `partyclaim`) has no `Feature`: its entry has the zero feature, its
+`wire` runs for every set, and it has no always part. Every other entry has a feature, and the
+table panics for one that has none. The kernel's own specs stay in `spec_brains_test.go`.
+
 ### The features
 
 One package for each of FM4's 48 features (`persona_parts.go`), and five that every brain holds
@@ -240,14 +285,15 @@ brain and never skipped by it (`docs/agents/test-strategy.md`).
 ### Registration per brain (k-contracts, #1155)
 
 The suite runs every `TestSpec` on the present brain. For the new brain it runs the specs
-registered in `internal/botclient/spec_brains_test.go` (`TestNewBrainSpecs`): a spec whose tags are
-each `kernel` or a tag of `brain.Tags()`, the tags of the features in the brain's table. A spec
+registered in `internal/botclient/spec_brains_test.go` (the kernel's) and the
+`spec_brains_<name>_test.go` of each feature (`TestNewBrainSpecs`): a spec whose tags are each
+`kernel` or a tag of `brain.Tags()`, the tags of the features in the brain's table. A spec
 whose feature the brain lacks is not in the list, so it does not run and is not counted as
 skipped. `TestBrainRegistration` parses the `// Features:` line of every `TestSpec` (a line may
 run on to a second and ends at the period) and fails when the list and the tags disagree, so the
-first feature that lands makes it fail until its specs are listed. The brain under a spec is found
-by the name of the test running it (`TestNewBrainSpecs/...`), and a spec reaches the other brain
-only through the one builder of the suite (`newSpecBuilt`), which installs the limits check
+first feature that lands makes it fail until its specs are listed, and so does a spec listed
+twice. The brain under a spec is found by the name of the test running it
+(`TestNewBrainSpecs/...`), and a spec reaches the other brain only through the one builder of the suite (`newSpecBuilt`), which installs the limits check
 whichever brain it builds.
 
 The driver (`driver_test.go`) steps a brain through `botclient.Stepped`, the arms of `Run` as
@@ -849,6 +895,66 @@ ME1's Surface table (`brain-crossings.md`, "Surface", at `7e34b1b`) is the list,
   pacer's methods (`pacer` is in the table), and what `view`'s 125 functions read that the table
   does not list yet (they are brain code today, so their names are in the table already; a
   function that moves into kept code instead adds its own exported name).
+
+**What the hunter's first features need (#1332; the exports lane of the hunter wave).** Read from
+the present files of chat, prompts, goal, idle, `partyclaim`, combat, spots, spoil, rest and
+inspect against `botclient`'s exported surface. A value type that kept code hands out (a method of
+`TravelMap`, a field of `BrainConfig`) is exported under its own name with an accessor for each
+field, like `StackEffect` (the fields stay unexported, so the present code that builds the values
+does not change).
+
+- **Exported.** `TravelMap.IsDance` (combat's rotation, #1324). `SpotTable.Factors` (spots: the
+  value a spot earns a bot; the table's `price` stays behind it, `Factors` returns 1s while it is
+  0). `Reagent` (`Item`, `Count`; the result of `TravelMap.ReagentOf`: combat's `affords`,
+  `castReady`, `reagentOf`). `ShotItem` (`Kind`, `Grade`, `Beginner`) and `BuiltinShots` (the shot
+  table of `TravelMap.Shots()`; combat's `spiritshotCharged`). `ItemDrop` (`Item`, `Each`, `Spoil`;
+  `TravelMap.Drops()`: spots' `spotItems`). `PotionHeal` (`Total`, `Rate`; `TravelMap.Heals()`:
+  spots' pack danger). `ChatLog` with `NewChatLog`, `Allows` and `Record` (chat: the whisper caps;
+  the type stays in `botclient` because `session.go` creates it for each bot and hands it to the
+  brain of each session).
+  `GearItem` (`Part`, `Kind`, `Grade`, `Tmpl`; the value of `TravelMap.Gear()`: `reported`'s weapon
+  template), `Worn` (the arrangement `TravelMap.SetFuncs` takes: `PutEquipped` fills it as
+  `rawWorn` does, `Weapon`, `Body`, `Shield` read it; the slot constants stay unexported, so no
+  index is open to a caller), `ProfessionKit` and `LineKits` (the kit of a class and the kits of
+  a line: `shareLevel`, `mateRestrained`, `classBuffs`), `SpotPoints` with `Get`, `Put`,
+  `SpotPointKey` (`Spot`, `SCC`) and `SpotPointHit` (`NewSpotPointHit`, `Point`, `Member`, `OK`:
+  the process-shared cache of `SpotRegistry.Points()`; the hit carries a `Point` and a
+  `nav.Member`, which the new brain's `walk.NavPoint` holds, so spots' `spotpoints.go` keeps the
+  once-per-spot-and-SCC property of #496).
+- **No gap.** `SpotRegistry.spots` (`Spots()` and `Len()` exist; the Surface row is a leftover of
+  reading the field). The `PartyClaims` fields (`partyclaim` goes through the registry's
+  methods, which are exported). `stepState` (`kit.StepState` exists). Prompts, goal and idle (their
+  rule bodies touch only `World`, the persona, the rng and `Brain` methods that section 5
+  resolves). `reach`, `leaderView`, `arenaPos` and `zoneEdge` are brain code, not kept code: they
+  move with `castReach`, `leader`, `sameArena` into the feature that owns them (combat's lane
+  for the first, the rest's for `leader`), and `castReach` reads `TravelMap.CastRanges()`, which
+  exists.
+- **Stays with its feature.** The `spotstay` file group is not a package of section 1: `stayFeed`
+  and `stayDeathEvent` stay in `botclient` with the stay record of the outcome wave, and read
+  `SpotTable`'s `price` there. `tableScale` does not wait for them: its only callers are spots',
+  and it moves with spots, written over the exported `Factors` (which returns 1s at price 0, so
+  no `Price()` is needed). `giveUp`, `penaltyLog`,
+  `releaseCraftBoard`, `releasePartyClaim`, `partyClaimEvent`, `inviteSent` and `gatherHold` are
+  impure and stay with their features (see the view comment on #1332).
+- **Unblocked by this section, no kept-code name left.** `reported`, `rawWorn`, `withRates`,
+  `slotOf`, `unreported` and `compareSkillRefs` are brain code of `view` (section 5): they read
+  `GearItem.Tmpl`, `Worn`, `TravelMap.SetFuncs`, `Skills`, `ArmorSetSkills`, `Classes` and
+  `EffectRates`, all callable now, so combat's finisher and spots' danger call them down, not up.
+  `shareLevel`, `mateRestrained` and `classBuffs` read `ProfessionKit` and `LineKits`: first
+  needed by spots (`earn.go`, `hunt.go`, `spot_value.go`). `workshopInput`, `shotWithoutCrystal`
+  and `workshopShot` read `ShotItem.Beginner`, `TravelMap.Recipes()`, `Prices()` and
+  `SpawnedSold()` and the world: first needed by spots (`hunt.go`) and inspect
+  (`inspect_market.go`), then workshop and market. `spotPoint` (the cache's reader) goes with
+  spots' `spotpoints.go`.
+- **Left on #1332, by name, for the feature that needs it.** `ChatLog.JoinAllows` (party),
+  `ChatLog.Full` and `ChatLog.Count` (crafting); `weapon`, `shotsFor`, `firstShotRate`,
+  `attackPeriod` (usemeter and supply); `projectBook.open`, `projectScroll` (project); the
+  `valuables` ledger's entries, `agreedDeal`, `valuableUnit`, `valuablesByScore` (valuables);
+  `buyRow`, `supply`, `stepShare` (supply, project); `botLink`'s setter and constructors (the
+  kernel's); guard's `frameBurst`, `gateGaps`, `gate*` and the `gate` type (pvp).
+- **Left on #1360, by name (the kernel and the driver, not a hunter feature).** `ConnLost` with
+  its cause and `Mail` with its reply channel built outside the package, `opcodeKey`'s Op and
+  Sub, a reader for `BurstSkips`, `BotConfig.NewBrain`.
 
 The 60 names whose only user is the kernel are in the export list too: the new kernel needs them.
 

@@ -26,10 +26,10 @@ const (
 // nextGradeTravel is newGearBrain's travel map with the fixture's gear,
 // sets, prices, drops and a recipe making the C gloves.
 func nextGradeTravel(m *TravelMap) {
-	piece := func(part int32, kind string, grade int32) gearItem {
-		return gearItem{part: part, kind: kind, grade: grade}
+	piece := func(part int32, kind string, grade int32) GearItem {
+		return GearItem{part: part, kind: kind, grade: grade}
 	}
-	maps.Copy(m.gear, map[int32]gearItem{
+	maps.Copy(m.gear, map[int32]GearItem{
 		ngCChest: piece(partChest, "LIGHT", 2), ngCLegs: piece(partLegs, "LIGHT", 2), ngCHelm: piece(partHead, "", 2),
 		ngCGloves: piece(partGloves, "", 2), ngCBoots: piece(partFeet, "", 2), ngCShield: piece(partLHand, "", 2),
 		ngCChest2: piece(partChest, "LIGHT", 2), ngCHeavy: piece(partChest, "HEAVY", 2), ngCHeavyLg: piece(partLegs, "HEAVY", 2),
@@ -52,7 +52,7 @@ func nextGradeTravel(m *TravelMap) {
 		ngCHeavy: 50000, ngCHeavyLg: 30000, ngCSword: 60000, ngCSword2: 95000, ngDChest: 7000, ngDLegs: 4000, crystalD: 600,
 	}
 	// The boots have no reference price: they are left out.
-	m.drops = map[int32][]itemDrop{ngNPC: {
+	m.drops = map[int32][]ItemDrop{ngNPC: {
 		{item: ngCChest, each: 0.01},
 		{item: ngCLegs, each: 0.01},
 		{item: ngCHelm, each: 0.01},
@@ -156,7 +156,7 @@ func TestLedgerNextGrade(t *testing.T) {
 	}
 
 	w := newWorkshopBrain(t, time.Hour, time.Hour)
-	w.cfg.Travel.gear[ngDChest] = gearItem{part: partChest, kind: "LIGHT", grade: 1}
+	w.cfg.Travel.gear[ngDChest] = GearItem{part: partChest, kind: "LIGHT", grade: 1}
 	w.cfg.Travel.prices[ngDChest], w.cfg.Travel.prices[crystalD] = 7000, 600
 	w.cfg.Travel.crystals = map[int32]crystalYield{ngDChest: {grade: 1, crystal: crystalD, count: 20}}
 	w.world.Skills[skillCrystallize] = KnownSkill{ID: skillCrystallize, Level: 1}

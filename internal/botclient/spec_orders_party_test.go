@@ -200,6 +200,9 @@ func TestSpecOrderPartyEndAfterApply(t *testing.T) {
 	cfg.Spots = botclient.NewSpotRegistry([]datapack.Spot{{Maker: "high", MinLevel: 70, MaxLevel: 75, MaximumNPCs: 3}}, 1)
 	cfg.Nav = botclient.FixtureNav(t)
 	s := newSpec(t, cfg)
+	// A stranded bot lists the party rooms at once (#1335): a frame the suite
+	// has no decoder for.
+	s.skipsUndecoded = true
 	s.enter(me(0, 20, 0), leader)
 	s.framesFor(10 * time.Second)
 	s.feed(botclient.AskJoinParty{Requester: leaderName})

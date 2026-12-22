@@ -50,7 +50,7 @@ func newHuntCBrain(t *testing.T, spoiler bool) *Brain {
 	}}
 	m := b.cfg.Travel
 	m.recipes, m.craftItems = recipes, indexCraftItems(recipes)
-	m.gear = map[int32]gearItem{huntCProduct: {}}
+	m.gear = map[int32]GearItem{huntCProduct: {}}
 	m.prices[huntCProduct] = 1_000_000
 	b.world.Self.Level = 40
 	b.world.Skills[skillCreateItem] = KnownSkill{ID: skillCreateItem, Level: 4}

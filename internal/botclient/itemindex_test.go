@@ -50,7 +50,7 @@ func TestIndexShots(t *testing.T) {
 		3948: {Kind: datapack.EtcBlessedSpiritshot, Grade: 1, Sellable: true},
 		1061: {Kind: datapack.EtcPotion},
 	}
-	want := map[int32]shotItem{
+	want := map[int32]ShotItem{
 		1463: {datapack.EtcSoulshot, 1, false},
 		1835: {datapack.EtcSoulshot, 0, false},
 		5789: {datapack.EtcSoulshot, 0, true},
@@ -101,8 +101,8 @@ func TestItemIndexShipped(t *testing.T) {
 		t.Fatalf("Load(%s): %v", dir, err)
 	}
 	m := NewTravelMap(dp, DefaultSupplyConfig())
-	if !maps.Equal(m.shots, builtinShots) {
-		t.Errorf("shots = %v, want %v", m.shots, builtinShots)
+	if !maps.Equal(m.shots, BuiltinShots) {
+		t.Errorf("shots = %v, want %v", m.shots, BuiltinShots)
 	}
 	for id, sold := range map[int32]bool{1835: true, 2509: true, 1463: false, 2510: false, 3948: false} {
 		if m.sellsShot(id) != sold {

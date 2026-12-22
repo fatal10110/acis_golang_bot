@@ -42,10 +42,10 @@ func defaultChatPolicy() ChatPolicy {
 	}
 }
 
-// chatLog is when the bot replied to whispers, for the caps. It outlives a
+// ChatLog is when the bot replied to whispers, for the caps. It outlives a
 // session: a Bot hands its log to the brain of each session it runs, one at
 // a time, so its only owner is the current session's brain goroutine.
-type chatLog struct {
+type ChatLog struct {
 	// to is when the bot last replied to each sender, by object id, for
 	// PerSender; entries past PerSender are swept on each reply.
 	to map[int32]time.Time
@@ -62,7 +62,7 @@ const joinReplyWindow = time.Hour
 
 // joinAllows reports whether a join reply at now stays within limit, and
 // counts it when it does.
-func (l *chatLog) joinAllows(now time.Time, limit int) bool {
+func (l *ChatLog) joinAllows(now time.Time, limit int) bool {
 	i := 0
 	for i < len(l.joins) && now.Sub(l.joins[i]) >= joinReplyWindow {
 		i++
@@ -75,12 +75,13 @@ func (l *chatLog) joinAllows(now time.Time, limit int) bool {
 	return true
 }
 
-func newChatLog() *chatLog {
-	return &chatLog{to: make(map[int32]time.Time)}
+// NewChatLog is an empty ChatLog, no reply recorded.
+func NewChatLog() *ChatLog {
+	return &ChatLog{to: make(map[int32]time.Time)}
 }
 
-// allows reports whether a reply to sender at now stays within p's caps.
-func (l *chatLog) allows(sender int32, now time.Time, p *ChatPolicy) bool {
+// Allows reports whether a reply to sender at now stays within p's caps.
+func (l *ChatLog) Allows(sender int32, now time.Time, p *ChatPolicy) bool {
 	if l.full(now, p) {
 		return false
 	}
@@ -89,13 +90,13 @@ func (l *chatLog) allows(sender int32, now time.Time, p *ChatPolicy) bool {
 }
 
 // full reports whether p's Total is reached at now.
-func (l *chatLog) full(now time.Time, p *ChatPolicy) bool {
+func (l *ChatLog) full(now time.Time, p *ChatPolicy) bool {
 	l.expire(now, p)
 	return len(l.sent) >= p.Total
 }
 
-// record counts a reply to sender sent at now.
-func (l *chatLog) record(sender int32, now time.Time, p *ChatPolicy) {
+// Record counts a reply to sender sent at now.
+func (l *ChatLog) Record(sender int32, now time.Time, p *ChatPolicy) {
 	for id, at := range l.to {
 		if now.Sub(at) >= p.PerSender {
 			delete(l.to, id)
@@ -107,13 +108,13 @@ func (l *chatLog) record(sender int32, now time.Time, p *ChatPolicy) {
 
 // count counts a line the bot said at now in p's Total: a reply, a craft
 // order's answer or announcement.
-func (l *chatLog) count(now time.Time, p *ChatPolicy) {
+func (l *ChatLog) count(now time.Time, p *ChatPolicy) {
 	l.expire(now, p)
 	l.sent = append(l.sent, now)
 }
 
 // expire drops the replies older than Window.
-func (l *chatLog) expire(now time.Time, p *ChatPolicy) {
+func (l *ChatLog) expire(now time.Time, p *ChatPolicy) {
 	if p.Window <= 0 {
 		return
 	}
@@ -150,7 +151,7 @@ func chatReplyAction(target, text string) Action {
 func (b *Brain) chatHeard(e CreatureSay, now time.Time) {
 	p := &b.persona.Chat
 	if len(p.Replies) == 0 || p.Total <= 0 || e.Name == "" || b.chat.reply.kind != ActHold ||
-		b.cfg.markers.Marks(e.Name) || !b.cfg.chat.allows(e.ObjectID, now, p) {
+		b.cfg.markers.Marks(e.Name) || !b.cfg.chat.Allows(e.ObjectID, now, p) {
 		return
 	}
 	b.chat = chatReply{
@@ -171,7 +172,7 @@ func (b *Brain) chatDelay() time.Duration {
 // responder's (ruleWhisper), the earliest due first.
 //
 // Pacing: one Say2 Tell per chatGap through the frame bucket; the canned
-// replies within ChatPolicy's caps (chatLog), the responder's within
+// replies within ChatPolicy's caps (ChatLog), the responder's within
 // ValuablePolicy's Replies and RepliesPerPartner a round (whisperTalk).
 // Whispers have no server gate.
 func (b *Brain) ruleChat(now time.Time) (Action, bool) {
@@ -194,12 +195,12 @@ func (b *Brain) ruleChat(now time.Time) (Action, bool) {
 }
 
 // chatSent counts the reply sent at now and frees its slot: the
-// responder's in its round's caps, the canned one in chatLog.
+// responder's in its round's caps, the canned one in ChatLog.
 func (b *Brain) chatSent(now time.Time) {
 	if o := b.whispers.out; o.to != 0 {
 		b.whisperSent(o)
 		return
 	}
-	b.cfg.chat.record(b.chat.to, now, &b.persona.Chat)
+	b.cfg.chat.Record(b.chat.to, now, &b.persona.Chat)
 	b.chat = chatReply{}
 }

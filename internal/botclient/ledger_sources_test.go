@@ -45,7 +45,7 @@ func arrowSource(m *TravelMap, sold, crafted, dropped bool) {
 		}}
 	}
 	if dropped {
-		m.drops = map[int32][]itemDrop{srcNPC: {{item: boneArrow, each: 0.3}}}
+		m.drops = map[int32][]ItemDrop{srcNPC: {{item: boneArrow, each: 0.3}}}
 	}
 }
 
@@ -139,9 +139,9 @@ func TestLedgerSourceEnchant(t *testing.T) {
 			m := b.cfg.Travel
 			m.prices = map[int32]int32{scrollWD: 50000, scrollAD: 6000}
 			m.spawnedSold = map[int32]bool{scrollAD: tt.armorSource == ""}
-			m.drops = map[int32][]itemDrop{srcNPC: {{item: scrollWD, each: 0.001}}}
+			m.drops = map[int32][]ItemDrop{srcNPC: {{item: scrollWD, each: 0.001}}}
 			if tt.armorSource != "none" {
-				m.drops[srcNPC] = append(m.drops[srcNPC], itemDrop{item: scrollAD, each: 0.001})
+				m.drops[srcNPC] = append(m.drops[srcNPC], ItemDrop{item: scrollAD, each: 0.001})
 			}
 			r := sourceMarket(b)
 			var want []WantPiece

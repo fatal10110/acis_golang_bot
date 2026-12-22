@@ -105,7 +105,7 @@ func (o *exchangeOffer) ingredients() []int32 {
 // Crystal D and C, and adena, the adena counted when it is no tax
 // ingredient. ok is false for any other row, and for a list neither 1001
 // nor a luxury list.
-func exchangeRow(name string, row datapack.MultisellRow, gear map[int32]gearItem) (pieces []int32, crystals [2]int64, adena int64, ok bool) {
+func exchangeRow(name string, row datapack.MultisellRow, gear map[int32]GearItem) (pieces []int32, crystals [2]int64, adena int64, ok bool) {
 	if name != dualList && !slices.Contains(luxuryLists, name) || len(row.Products) != 1 || row.Products[0].Count != 1 {
 		return nil, crystals, 0, false
 	}
@@ -135,7 +135,7 @@ func exchangeRow(name string, row datapack.MultisellRow, gear map[int32]gearItem
 // indexExchangeGear are the gear templates the rows of lists names make
 // (exchangeRow), ascending: the pieces the gear plan ranks beside the
 // merchants' and the stores' (planPieces).
-func indexExchangeGear(multisells map[int32][]MultisellSource, gear map[int32]gearItem, names ...string) []int32 {
+func indexExchangeGear(multisells map[int32][]MultisellSource, gear map[int32]GearItem, names ...string) []int32 {
 	var out []int32
 	for id, srcs := range multisells {
 		if slices.ContainsFunc(srcs, func(s MultisellSource) bool {

@@ -70,7 +70,7 @@ func TestWorkshopWideBandHunt(t *testing.T) {
 	b.persona.Workshop = wsPolicy(time.Hour, time.Hour)
 	m := b.cfg.Travel
 	m.recipes = huntRecipes
-	m.gear = map[int32]gearItem{huntPlate: {}}
+	m.gear = map[int32]GearItem{huntPlate: {}}
 	m.prices = map[int32]int32{huntPlate: 1_000_000, wsOre: 300}
 	m.drops = indexDrops(map[int32]datapack.NPC{huntToad: dropsOf(datapack.DropKindDrop, 70, huntPlateScroll, 2, 1, 1)})
 	b.world.Recipes = RecipeBook{DwarvenKnown: true, CommonKnown: true}

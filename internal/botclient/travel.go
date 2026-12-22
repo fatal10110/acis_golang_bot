@@ -46,7 +46,7 @@ type TravelMap struct {
 	// gear are the weapon and armor templates bots may wear, and shopGear
 	// the ones spawned merchants sell, in any town, by slot then price
 	// (gearCandidates ranks them by score).
-	gear     map[int32]gearItem
+	gear     map[int32]GearItem
 	shopGear []int32
 	// sets are the armor sets of gear pieces, by chest (indexSets), and
 	// setPieces every template one of them names.
@@ -72,7 +72,7 @@ type TravelMap struct {
 	potions []int32
 	// heals are what each of them restores (indexPotionHeals): what the
 	// bot weighs a pack with (Brain.packFight).
-	heals map[int32]potionHeal
+	heals map[int32]PotionHeal
 	// buffPotions are the datapack's buff potions (indexBuffPotions), and
 	// stacks the stack effect of every skill level that shares a stack type
 	// with one of them, by skill id then level: what stackOf reads the
@@ -94,14 +94,14 @@ type TravelMap struct {
 	// reagents are the item every level of a skill consuming one costs a
 	// cast (indexReagents), by skill id then level: what the reagent gate
 	// and restock read (Brain.affords, Brain.reagentWants).
-	reagents map[int32]map[int32]reagent
+	reagents map[int32]map[int32]Reagent
 	// trainers are the trainers of each class (indexTrainers): what the
 	// build learns at (Brain.build).
 	trainers map[int32][]int32
 	// shots are the datapack's player shots (indexShots), weapons what
 	// each weapon template charges (indexWeapons), and spawnedSold the
 	// items spawned merchants sell (spawnedSold).
-	shots       map[int32]shotItem
+	shots       map[int32]ShotItem
 	weapons     map[int32]weapon
 	spawnedSold map[int32]bool
 	// unwielded are the weapons a player cannot get, which the reference
@@ -191,7 +191,7 @@ type TravelMap struct {
 	// drops are the items of each NPC template's DROP categories with their
 	// expected count a kill (indexDrops): what the hunt values a spot's
 	// wanted drops by (huntValues, #788).
-	drops map[int32][]itemDrop
+	drops map[int32][]ItemDrop
 	// scrollSources are the monsters each recipe scroll drops or is spoiled
 	// from (indexScrollSources): the workshop inspect's (#901).
 	scrollSources map[int32][]ScrollSource
@@ -208,7 +208,7 @@ type TravelMap struct {
 	// valuable, sold, crystallized or saved for; shadowWeapons are the
 	// weapons among them a class wields, the rental's (shadow.go).
 	shadows       map[int32]bool
-	shadowWeapons map[int32]gearItem
+	shadowWeapons map[int32]GearItem
 	// multisells are the rows of the multisell lists a spawned NPC's
 	// dialog opens, by product template (indexMultisells): the gear
 	// multisell sources (docs/multisell.md).

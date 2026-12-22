@@ -108,7 +108,7 @@ func reusing(skills ...int32) func(t *testing.T, b *Brain) {
 // wield puts a weapon of datapack kind in the bot's right hand.
 func wield(kind string) func(t *testing.T, b *Brain) {
 	return func(_ *testing.T, b *Brain) {
-		b.cfg.Travel.gear = map[int32]gearItem{rowWeaponID: {part: partRHand, kind: kind, tmpl: datapack.Item{Kind: kind}}}
+		b.cfg.Travel.gear = map[int32]GearItem{rowWeaponID: {part: partRHand, kind: kind, tmpl: datapack.Item{Kind: kind}}}
 		b.world.Apply(ItemList{Items: []Item{{ObjectID: rowWeapon, TemplateID: rowWeaponID, Count: 1, Equipped: true, BodySlot: partRHand}}}, t0)
 	}
 }
