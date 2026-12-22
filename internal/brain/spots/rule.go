@@ -202,11 +202,3 @@ func (s *Spots) Dry() {
 		s.visit.adrift = false
 	}
 }
-
-// ForgetRetry lets the next decision pick a spot again (retryAt): a bot a trip
-// or a fare gave back its turn to. Nothing for a feature that is off.
-func (s *Spots) ForgetRetry() {
-	if s != nil {
-		s.visit.retryAt = time.Time{}
-	}
-}

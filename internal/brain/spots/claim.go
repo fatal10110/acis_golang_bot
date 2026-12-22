@@ -553,13 +553,16 @@ func (s *Spots) leaveSpot() {
 			r.LeaveBesideN(v.idx, v.claimWeight())
 		}
 	}
+	// The want claims go back with the spot (market's ReleaseWants), and the
+	// flag that a lower spot is held for one goes whether or not market is on:
+	// it is the spots' own (demandHolds starts from it).
 	if s.hooks.ReleaseWants != nil {
 		s.hooks.ReleaseWants()
 	}
 	if s.hooks.Left != nil {
 		s.hooks.Left()
 	}
-	v.idx, v.held, v.beside, v.lower, v.earning, v.at, v.arrived, v.weight = 0, false, false, false, false, Point{}, false, 0
+	v.idx, v.held, v.beside, v.lower, v.demand, v.earning, v.at, v.arrived, v.weight = 0, false, false, false, false, false, Point{}, false, 0
 }
 
 // now is the clock's time, the zero time without one.

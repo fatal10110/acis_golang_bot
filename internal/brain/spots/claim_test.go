@@ -23,13 +23,21 @@ func farmSpot(name string, x int32, min, max int) datapack.Spot {
 // one.
 func claimer(t *testing.T, n *botclient.Nav, reg *botclient.SpotRegistry, level int32) *Spots {
 	t.Helper()
+	return claimerAt(t, n, reg, level, Point{X: 1000, Y: 2000})
+}
+
+// claimerAt is claimer standing at pos, its walker's dry call the value's.
+func claimerAt(t *testing.T, n *botclient.Nav, reg *botclient.SpotRegistry, level int32, pos Point) *Spots {
+	t.Helper()
 	w, _ := botclient.NewWorld(botclient.Self{ObjectID: selfID}, t0)
 	w.SetGround(n.Engine)
 	w.Self.Level, w.Self.RunSpeed = level, 120
-	w.Apply(botclient.StopMove{ObjectID: selfID, Pos: Point{X: 1000, Y: 2000}}, t0)
+	w.Apply(botclient.StopMove{ObjectID: selfID, Pos: pos}, t0)
 	cfg := &botclient.BrainConfig{Persona: botclient.DefaultPersona(), Spots: reg}
-	wk := walk.New(w, fakeClock{}, slog.New(slog.DiscardHandler), botmetrics.NewRegistry().NewBot(), n, walk.Hooks{})
-	return New(Deps{World: w, Persona: &cfg.Persona, Cfg: cfg, Walker: wk, Clock: fakeClock{}})
+	var s *Spots
+	wk := walk.New(w, fakeClock{}, slog.New(slog.DiscardHandler), botmetrics.NewRegistry().NewBot(), n, walk.Hooks{Dry: func() { s.Dry() }})
+	s = New(Deps{World: w, Persona: &cfg.Persona, Cfg: cfg, Walker: wk, Clock: fakeClock{}})
+	return s
 }
 
 func TestPickClaimsTheNearAndSharesNothing(t *testing.T) {

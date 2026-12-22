@@ -176,6 +176,10 @@ type Spots struct {
 	log    *slog.Logger
 	clock  botclient.Clock
 	hooks  Hooks
+	// slotOf stands in for the party slot of the brain's link when set: a
+	// BrainConfig's link is built only inside botclient, so the tests of a leader
+	// set it. Nil in a brain.
+	slotOf func() botclient.Command
 
 	visit visit
 	// worth are the spots' worth a kill at the bot's level (spotWorth).

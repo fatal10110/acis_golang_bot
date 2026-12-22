@@ -102,7 +102,6 @@ func TestNilSpotsAnswers(t *testing.T) {
 	s.Reweigh()
 	s.Warped()
 	s.Dry()
-	s.ForgetRetry()
 	s.Earn(botclient.Die{}, t0)
 	s.SetWalker(nil)
 	s.SetCombat(nil)

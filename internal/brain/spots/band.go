@@ -16,7 +16,12 @@ import (
 // and the slot of the party through view, so none is a hook.
 
 // slot is the party slot of the brain's configuration.
-func (s *Spots) slot() botclient.Command { return view.Slot(s.cfg) }
+func (s *Spots) slot() botclient.Command {
+	if s.slotOf != nil {
+		return s.slotOf()
+	}
+	return view.Slot(s.cfg)
+}
 
 // spotWeight is how many places of a spot the bot takes (view.SpotWeight).
 func (s *Spots) spotWeight() int { return view.SpotWeight(s.w, s.slot()) }

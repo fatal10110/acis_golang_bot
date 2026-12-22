@@ -13,5 +13,6 @@ func init() {
 		TestSpecHunterSpotsAreNotShared,
 		TestSpecHunterSpotWalksBack,
 		TestSpecPassesOverClaimedSpot,
+		TestSpecHunterSpotWaitsForTheFight,
 	)
 }
