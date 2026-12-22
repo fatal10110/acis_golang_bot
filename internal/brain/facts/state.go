@@ -51,16 +51,6 @@ type BotParty struct {
 	In bool
 }
 
-// ServitorStop is the servitor's stop order: it changes nothing until the
-// kernel sends it.
-type ServitorStop struct {
-	// Wanted is whether the order is due.
-	Wanted bool
-	// Target is the target the servitor is recalled from, 0 for whatever it
-	// holds.
-	Target int32
-}
-
 // KarmaLine is pvp's karma margin: whether the straight line between two
 // points enters it. The zero KarmaLine, a bot with no karma ground, enters
 // none.

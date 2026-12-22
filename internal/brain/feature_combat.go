@@ -10,16 +10,14 @@ import (
 )
 
 // The combat feature's entry (docs/new-brain.md section 1): the engagement
-// and casting half, which this file wires (the handlers of the arm's inline
-// writes, the own-cast derived event, the three send hooks, the walker and
-// the sit/stand toggle it takes from the kernel); the rows critical, heal,
-// outnumbered and attacked, the fight and the flee are the other half's and
-// are supplied here when it lands.
+// and casting half (the handlers of the arm's inline writes, the own-cast
+// derived event, the send hooks, the walker and the sit/stand toggle it takes
+// from the kernel) and the rows critical, heal, outnumbered and attacked, with
+// the fight and the flee they run, the cast refusal and the record of the
+// items used.
 
 func init() {
-	// The tag of the interim: the specs that carry "combat" play through the
-	// rows of the other half, so none is registered for this half (docs, the PR).
-	register(featureEntry{place: "combat", feature: botclient.FeatureCombat, tags: []string{"combatcast"}, wire: wireCombat})
+	register(featureEntry{place: "combat", feature: botclient.FeatureCombat, tags: []string{"combat"}, wire: wireCombat})
 }
 
 func wireCombat(b *Brain) {
@@ -27,7 +25,7 @@ func wireCombat(b *Brain) {
 		return combat.New(combat.Deps{
 			World: b.world, Persona: &b.cfg.Persona, Travel: b.cfg.Travel, Markers: b.cfg.Markers(),
 			Build:  func() facts.Build { return b.built },
-			Walker: b.walker(), Stand: b.sitStand(),
+			Walker: b.walker(), Stand: b.sitStand(), Rand: b.rng,
 			Hooks: combat.Hooks{Slot: func() botclient.Command { return view.Slot(&b.cfg) }},
 		})
 	})
@@ -64,7 +62,22 @@ func wireCombat(b *Brain) {
 	handleKind(b, "castAt", func(facts.OwnCastAnswered, time.Time) { c.CastAnswered() })
 	handleKind(b, "unseen", func(e facts.OwnCastAnswered, _ time.Time) { c.Seen(e.Use) })
 	handleKind(b, "castLanded", func(e facts.OwnCastAnswered, now time.Time) { c.CastLanded(e.Use, now) })
+	// The cast in flight a system message refuses ends at once, and its skill
+	// is held for castRefusedHold: the handler works the refusal out, and the
+	// derived event runs the list of those that end the cast.
+	handleKind(b, "castOutcome", func(e botclient.SystemMessage, now time.Time) {
+		if c.RefusesCast(e.ID, now) {
+			b.emit(facts.CastRefused{ID: e.ID}, now)
+		}
+	})
+	handleKind(b, "castRefused", func(e facts.CastRefused, now time.Time) { c.CastRefused(e.ID, now) })
+	// The rows, in the play table's order (rules.go names it).
+	b.supplyRule(botclient.FeatureCombat, "critical", rule{run: c.RuleCritical})
+	b.supplyRule(botclient.FeatureCombat, "heal", rule{run: c.RuleHeal})
+	b.supplyRule(botclient.FeatureCombat, "outnumbered", rule{run: c.RuleOutnumbered})
+	b.supplyRule(botclient.FeatureCombat, "attacked", rule{run: c.RuleAttacked})
 	b.supplySent("attackSent", []botclient.ActionKind{botclient.ActAttack}, c.AttackSent)
 	b.supplySent("castSent", []botclient.ActionKind{botclient.ActCast}, c.CastSent)
+	b.supplySent("usedAtSent", []botclient.ActionKind{botclient.ActUseItem}, c.ItemSent)
 	b.supplySent("moveSent", []botclient.ActionKind{botclient.ActMove, botclient.ActSitStand}, c.MoveSent)
 }
