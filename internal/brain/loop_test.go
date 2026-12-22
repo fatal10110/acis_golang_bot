@@ -1086,8 +1086,25 @@ func TestFeaturesBuiltOnlyWhenNamed(t *testing.T) {
 }
 
 func TestNewRefusesWhileNoFeatureExists(t *testing.T) {
+	// A feature the table lacks: the first that has a name and no entry. Each
+	// feature that lands takes the name before it away, so the test reads it
+	// from the table.
+	have := map[botclient.Feature]bool{}
+	for _, e := range features() {
+		have[e.feature] = true
+	}
+	var missing botclient.Feature
+	for _, f := range namedFeatures(0) {
+		if !have[f] {
+			missing = f
+			break
+		}
+	}
+	if missing == 0 {
+		t.Skip("the table has every feature: the constructor refuses nothing")
+	}
 	w, _ := botclient.NewWorld(botclient.Self{ObjectID: self}, t0)
-	for _, p := range []botclient.Persona{{}, personaOf(botclient.FeatureDeath)} {
+	for _, p := range []botclient.Persona{{}, personaOf(missing)} {
 		var cfg botclient.BrainConfig
 		cfg.Persona = p
 		b, err := New(w, botclient.NewEvents(1), newRecorder(), newFakeClock(t0), cfg)
