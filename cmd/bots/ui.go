@@ -372,6 +372,9 @@ func playUI(ctx context.Context, o uiOptions, stderr io.Writer) error {
 	if err := prepareRegistry(reg, o, log); err != nil {
 		return err
 	}
+	if err := checkRestoredBrains(reg.Bots(), o.brain); err != nil {
+		return err
+	}
 	// The panel's saved settings win over their flags (#855).
 	flags := o.flagSettings()
 	effective := reg.StartSettings(flags, func(f string) bool { return o.explicit[f] }, log)
@@ -441,19 +444,13 @@ func playUI(ctx context.Context, o uiOptions, stderr io.Writer) error {
 	// with; the supervisor owns its copy of the policy (SetSettings).
 	party := o.party.policy()
 	sup, err := botregistry.New(botregistry.Config{
-		Registry:  reg,
-		Run:       runner.run,
-		Gate:      gate,
-		Clock:     clock,
-		MaxOnline: o.maxOnline,
-		Metrics:   metrics,
-		CheckPreset: func(name string) error {
-			if err := validatePersona(name, o.datapack); err != nil {
-				return err
-			}
-			p, _ := findPreset(name)
-			return checkBrain(p.withBrain(o.brain))
-		},
+		Registry:      reg,
+		Run:           runner.run,
+		Gate:          gate,
+		Clock:         clock,
+		MaxOnline:     o.maxOnline,
+		Metrics:       metrics,
+		CheckPreset:   func(name string) error { return checkPanelPreset(name, o.datapack, o.brain) },
 		PresetClasses: presetClasses,
 		PresetTraits:  traitsOf(presets),
 		Log:           log,

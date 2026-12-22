@@ -14,8 +14,8 @@ import (
 
 // TestBrainFlag checks -brain on swarm and ui: empty by default (each
 // preset's own), present and new accepted, anything else refused, and the new
-// brain refused at start for a preset it cannot play (#1157: a session that
-// is refused after a login is a retry loop of logins).
+// brain refused at start for a preset it cannot play (#1157: a bot is not to
+// log in only to be refused).
 func TestBrainFlag(t *testing.T) {
 	swarm := []string{"-secret-file", "s", "-prefix", "hz", "-bots", "3"}
 	ui := []string{"-secret-file", "s"}

@@ -577,8 +577,9 @@ type logoutState struct {
 // BrainFunc builds one session's brain, as NewBrain does: the constructor a
 // bot's session calls (BotConfig.NewBrain) and the driver takes its brain as.
 // The session calls Run on the brain it returns; the driver's arms are calls
-// into it. It returns *Brain: no interface stands in for it before a second
-// implementation exists (docs/new-brain.md section 6).
+// into it. It returns *Brain: a session of the new brain is built by
+// SessionBrainFunc (BotConfig.NewSession), the seam of docs/new-brain.md
+// section 2; the driver and the spec suite keep *Brain.
 type BrainFunc func(w *World, q *Events, out Sender, clock Clock, cfg BrainConfig) *Brain
 
 // SessionBrain is what a session plays: it calls Run once, on the session's
