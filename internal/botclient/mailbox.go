@@ -211,6 +211,9 @@ type botLink struct {
 	// workshopHold is until when the workshop's craft breaker holds its
 	// craft step (tripWorkshopCraft): the next session's brain resumes it.
 	workshopHold time.Time
+	// groundLogged is when the bot last wrote its ground-pile line
+	// (groundLogTick): the next session's brain spaces its line from it.
+	groundLogged time.Time
 	// duels is the run's duel tally (Status.PvP), kept by each session's
 	// brain on Run's goroutine.
 	duels DuelTally

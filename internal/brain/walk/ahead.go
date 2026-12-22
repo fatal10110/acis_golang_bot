@@ -170,6 +170,13 @@ func (w *Walker) aheadAnswered(origin botclient.Point) {
 func (w *Walker) staleStop(stop botclient.Point) {
 	prev := w.prev
 	w.prev = segment{}
+	w.chargeStale(prev, stop)
+}
+
+// chargeStale charges the blocked correction at stop of prev, a segment the
+// server's next click replaced, unless prev is none or the stop is its
+// arrival (staleStop, earlierStop).
+func (w *Walker) chargeStale(prev segment, stop botclient.Point) {
 	if prev.sentAt.IsZero() || horizontal2(stop, prev.to) <= walkSlop*walkSlop {
 		return
 	}

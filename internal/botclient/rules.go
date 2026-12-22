@@ -818,6 +818,7 @@ func (b *Brain) decide(now time.Time) (string, Action) {
 	b.demandTick(now)
 	b.summonReady = b.summonGate()
 	b.karmaTick(now)
+	b.groundLogTick(now)
 	b.endJoinTrip(now)
 	b.partyStrandTick(now)
 	b.carryTick(now)
