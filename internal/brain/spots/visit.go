@@ -1,0 +1,93 @@
+package spots
+
+import (
+	"math"
+	"time"
+
+	"github.com/fatal10110/acis_golang_bot/internal/datapack"
+)
+
+// visit is the bot's farming spot (rule "spot", the other half's): the type
+// of botclient's spotVisit, with the fields the fit and value half reads and
+// the claims write. The claim it holds is counted in the SpotRegistry. The
+// brain goroutine owns it.
+type visit struct {
+	// idx is the spot held, when held, and at its centre on walkable ground
+	// inside its territory, in the bot's SCC when it was claimed (spotPoint):
+	// where the bot walks and stays.
+	idx  int
+	held bool
+	// weight is how many places of the spot the bot took (spotWeight): 1 solo,
+	// its party for a leader; the zero value is 1 (claimWeight).
+	weight int
+	// beside is set while the bot farms spot idx with no claim
+	// (SpotPolicy.Beside); it is counted in the registry's beside counts, not
+	// its held ones. held and beside are never both set.
+	beside bool
+	at     Point
+	// lower is set while the spot held is a fallback under the bot's level
+	// window (claimLower): the bot looks again every spotRetry for one of its
+	// level.
+	lower bool
+	// demand is set while the spot held is a lower spot claimed for a want
+	// (demandCands, DH1): a live want claim holds it (demandHolds).
+	demand bool
+	// earning is set while the spot held is an earning spot (claimEarn, #527):
+	// the bot looks again every spotRetry for one that fits.
+	earning bool
+	// arrived is set once the bot reached the spot's centre.
+	arrived bool
+	// fights is the running pick's memo of the spots' pack fights, nil between
+	// picks (fightMemo).
+	fights *fightMemo
+	// pack is the pack its deaths taught it to pass over.
+	pack packBound
+}
+
+// claimWeight is how many places the spot farmed takes in the registry.
+func (v *visit) claimWeight() int { return max(v.weight, 1) }
+
+// Cand is a spot the bot may claim: its index, the walk there by the abstract
+// graph (navDistance), the straight line there, and its centre on walkable
+// ground (SpotPoint).
+type Cand struct {
+	I       int
+	D, Line float64
+	At      Point
+}
+
+// packBound is the pack a death at one taught the bot to pass over
+// (SpotPolicy.PackShare), until a time.
+type packBound struct {
+	// pack is the smallest spotPack covered, above how many levels over the
+	// bot its aggressive monsters stand at least.
+	pack  float64
+	above int
+	// fast covers only the packs the bot cannot outrun: it died at one, so
+	// that a flee might yet save it from a slower one. A death at a pack it
+	// outran covers them all.
+	fast  bool
+	until time.Time
+}
+
+// covers reports whether s is a pack the bound has a bot of level that runs at
+// run pass over at now.
+func (k *packBound) covers(s *datapack.Spot, level int, run int32, now time.Time) bool {
+	return now.Before(k.until) && s.Aggressive > 0 && spotPack(s) >= k.pack && s.AggroLevel-level >= k.above &&
+		(!k.fast || s.RunSpeed >= float64(run))
+}
+
+// spotPack is how many of s's aggressive monsters a fight there likely draws:
+// those of them, spread evenly over its territory, within its aggro range plus
+// its clan call range of the bot, as a monster that sees the bot attacks it
+// (npc hostile_target.go) and calls the members of its clan within ClanRange
+// around it (npc/clan.go), and the neighbors the bot has about it there
+// (Spot.NeighborCount, which is already the monsters within reach). A spot
+// with no aggressive monster of its own has no pack.
+func spotPack(s *datapack.Spot) float64 {
+	if s.Aggressive == 0 || s.Area <= 0 {
+		return 0
+	}
+	r := float64(s.AggroRange + s.ClanRange)
+	return float64(s.Aggressive)*min(1, math.Pi*r*r/s.Area) + s.NeighborCount()
+}
