@@ -38,6 +38,13 @@ const (
 	healSkill  = int32(1011)
 	longHeal   = int32(1217)
 	deflect    = int32(112)
+	// stunSkill lands a stun for 9 s, rootSkill a root for 10 s that kites,
+	// dotSkill a poison ticking five times, 3 s apart, and sealSkill is an
+	// offensive aura skill.
+	stunSkill = int32(100)
+	rootSkill = int32(1100)
+	dotSkill  = int32(1200)
+	sealSkill = int32(1300)
 
 	bowItem  = int32(14)
 	arrow    = int32(17)
@@ -98,6 +105,10 @@ func travelMap(z zones) *botclient.TravelMap {
 			{ID: healSkill, Level: 1}:  {ID: healSkill, CastRange: 600, Target: "ONE", Type: "HEAL", HitTime: 1500 * time.Millisecond},
 			{ID: longHeal, Level: 1}:   {ID: longHeal, CastRange: 600, Target: "ONE", Type: "HEAL", HitTime: 5 * time.Second},
 			{ID: deflect, Level: 1}:    {ID: deflect, CastRange: -1, Target: "SELF", Type: "BUFF"},
+			{ID: stunSkill, Level: 1}:  {ID: stunSkill, CastRange: 40, Target: "ONE", Type: "STUN", Effects: []datapack.Effect{{Name: "Stun", Time: 9, Count: 1}}},
+			{ID: rootSkill, Level: 1}:  {ID: rootSkill, CastRange: 600, Target: "ONE", Type: "ROOT", Effects: []datapack.Effect{{Name: "Root", Time: 10, Count: 1}}},
+			{ID: dotSkill, Level: 1}:   {ID: dotSkill, CastRange: 600, Target: "ONE", Type: "DOT", Effects: []datapack.Effect{{Name: "DamOverTime", Time: 3, Count: 5}}},
+			{ID: sealSkill, Level: 1}:  {ID: sealSkill, CastRange: 0, Target: "AURA", Type: "DEBUFF", Offensive: true},
 		},
 	}, botclient.SupplyConfig{})
 }
@@ -109,6 +120,9 @@ func newRig(t testing.TB, policy botclient.PvPPolicy, z zones, hooks Hooks) *rig
 	w, _ := botclient.NewWorld(botclient.Self{ObjectID: selfID, Name: "bot7"}, t0)
 	w.Apply(botclient.UserInfo{ObjectID: selfID, Name: "bot7", RunSpeed: 100, WalkSpeed: 50, Running: true, HP: 100, MaxHP: 100}, t0)
 	w.Self.HP, w.Self.MaxHP, w.Self.MP, w.Self.MaxMP, w.Self.Level, w.Self.ClassID = 100, 100, 100, 100, 40, 10
+	w.Apply(botclient.SkillList{Skills: []botclient.KnownSkill{
+		{ID: windStrike, Level: 1}, {ID: wildSweep, Level: 1}, {ID: healSkill, Level: 1}, {ID: longHeal, Level: 1}, {ID: deflect, Level: 1},
+	}}, t0)
 	persona := &botclient.Persona{BlacklistFor: time.Minute, PvP: policy}
 	cfg := &botclient.BrainConfig{Travel: travelMap(z), PvPReactMin: 200 * time.Millisecond, PvPReactMax: 600 * time.Millisecond}
 	cfg.SetMarkers(botnames.Markers{botnames.DefaultMarker})
@@ -122,6 +136,7 @@ func newRig(t testing.TB, policy botclient.PvPPolicy, z zones, hooks Hooks) *rig
 	p := New(Deps{World: w, Persona: persona, Cfg: cfg, Combat: c, Walker: walker, Rand: rand.New(rand.NewPCG(3, 4)), Hooks: hooks})
 	c.Hooks().Fight = p.Fight
 	c.Hooks().StandIn = p.StandIn
+	c.Hooks().Archetype = p.Archetype
 	return &rig{t: t, w: w, c: c, p: p, cfg: cfg, persona: persona}
 }
 
