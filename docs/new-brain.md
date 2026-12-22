@@ -609,6 +609,16 @@ them there:
   `sightWalk`, select, cast), not a party buffer's service: it moves down into `combat`, its lowest
   user, where `castPending` and `sightWalk` already are. `servitor`, `pvp`, `party` and
   `partybuffer` call it down, and a brain without `partybuffer` still casts.
+- The walker and the sit/stand toggle are no entry of the table (`walk` has no feature), so the
+  kernel builds one of each per brain (`internal/brain/walker.go`) on the first call of `walker`
+  and `sitStand`, from the `wire` of the first feature that takes them (`combat`), and registers
+  what the kernel calls on the walker once (the template's `walk`, the call `walkAsked`, the hook
+  `walkSent`, the wake source). The walker's hooks to features above it (`Karma`, `Siege`,
+  `StoodAt`, `Dry`) are late bound: the feature that owns the fact sets its field of `walkHooks`
+  in its own `wire`. `combat`'s own upward facts are `combat.Hooks`, which each feature above sets
+  for its fields through `Combat.Hooks()` in its `wire`; a nil field is that feature off, and the
+  comment on the field gives the answer. Until `pvp` lands, `combat` answers `mayFight` for a
+  player by the party, channel and bot-marker rules and the flagged-player rule of its persona.
 
 ### The D71 interfaces
 
@@ -940,6 +950,8 @@ does not change).
   `slotOf`, `unreported` and `compareSkillRefs` are brain code of `view` (section 5): they read
   `GearItem.Tmpl`, `Worn`, `TravelMap.SetFuncs`, `Skills`, `ArmorSetSkills`, `Classes` and
   `EffectRates`, all callable now, so combat's finisher and spots' danger call them down, not up.
+  Until `view` takes the port, combat's finisher reads `botclient.Reported` (`surface_combat.go`),
+  a wrapper over the present `Brain.reported` that keeps its rate cache.
   `shareLevel`, `mateRestrained` and `classBuffs` read `ProfessionKit` and `LineKits`: first
   needed by spots (`earn.go`, `hunt.go`, `spot_value.go`). `workshopInput`, `shotWithoutCrystal`
   and `workshopShot` read `ShotItem.Beginner`, `TravelMap.Recipes()`, `Prices()` and
