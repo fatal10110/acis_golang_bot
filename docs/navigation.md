@@ -663,7 +663,21 @@ server's pathfinder.
     flooded the world until the cell budget ran out. Both ends look for a leg without a drop
     first (#504): the straight line joining the start to a node of its cluster does not see a
     drop off the walkway the start stands on, so the start seats on the nodes it reaches
-    without one, and only an end that reaches none that way seats with drops;
+    without one, and only an end that reaches none that way seats with drops. Once an end is
+    checked, its leg searches the cluster's box like a middle leg (anywhere only when the box
+    does not join them), and when the other end is seated the abstract search may take a node of
+    this end that was never checked, so the end is checked again on that node (#1051). Before,
+    those legs searched anywhere: the weighted search, whose estimate does not see the covered
+    weight, flooded every cell cheaper than the way into a building, 264,000 to 1,050,000 cells
+    for the Rune trainers' halls 2,000 below the street. Home run a0f1252's replay: of 215
+    distinct failed trainer walks (`TestOwnerTrainerRoutes`, local only), 125 route inside
+    `walkBudget`, up to a third longer than the unbudgeted search's way for four of them (the
+    box-bound legs are not the cheapest way over the whole map); the other 90 have no
+    route at any budget (87 are the Rune town's walks to the halls at z -1104, whose cell path
+    drops 400 units off a ledge near (35500,-51000) where the step chain, taking the nearest layer
+    of the column below, lands on the roof above and is blocked along the whole ledge: the nav
+    build joins cells the way the cell search does, not the way the chain does, a gap only a
+    rebuilt cache closes);
   - **two ends of one cluster** (#648): the abstract search answers no node for them, so the free
     cell search runs between them first, as before, but with at most the cluster's columns
     (`ClusterCells` squared, 65,536 cells) of the route's budget. A route it finds is the route it
