@@ -479,6 +479,16 @@ func (s *Spots) farmBeside(cands []Cand, order []int, w int) {
 	}
 }
 
+// MoveOn gives the spot the bot farms up and avoids it for d: farming's move
+// after an idle stretch (Persona.Spots.Idle) with nothing to fight. Nothing
+// for a feature that is off.
+func (s *Spots) MoveOn(now time.Time, d time.Duration) {
+	if !s.active() {
+		return
+	}
+	s.moveOn(now, d)
+}
+
 // moveOn gives the spot up and avoids it for d.
 func (s *Spots) moveOn(now time.Time, d time.Duration) {
 	v := &s.visit
