@@ -394,6 +394,8 @@ type Brain struct {
 	stashDue bool
 	// loot is the loot queue (rule 8).
 	loot lootQueue
+	// groundLog is the state of the ground-pile line (ground_log.go).
+	groundLog groundLog
 	// shedding is set while rule "overweight" drops what the bot carries:
 	// from the immobile band until the load is under the half-speed band.
 	shedding bool
