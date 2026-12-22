@@ -737,6 +737,37 @@ them there:
   `ServitorDeathWindow` at the farmed spot calls `Spots.Died`; the bot's own death is spots'
   `spotDied`, and one Die is one or the other), `servitorBuffStarted` (on `OwnCastAnswered`) and
   `pet` (the log-once of a pet's window).
+- `status` (`internal/brain/status`, `feature_status.go`) is the snapshot of `botclient.Status` while
+  online: one of the five packages every brain holds, so no feature and no always part. The entry
+  supplies the start (a forced publish, after the starts of the layers below, the orders' standing
+  order among them) and the after call `publishStatus` (the last of the calls after the rules: it
+  takes the rule that held and publishes at most once a second, as `publishStatus(now, false)` does
+  before the send). The snapshot is one keyed literal that keeps only the preset, the reconnect count
+  and the error of the board's last one, so no field of an earlier snapshot survives (and the fields
+  nothing outside the brain reads are never selected on a `botclient.Status`, which
+  `TestSpecStatusReaders` would count as a read). The offline `Bot.publish` stays in botclient. Without
+  a panel link nothing is published. Spots read `NearestTown` (`Hooks.NearestTown`, set by the entry;
+  the trip calls it, too: nil without a travel map, a copy). `NoSpot` is composed here: the gates (a
+  member of a bot party that does not lead it, `Hooks.TownSpell`, `Hooks.Preparing`) then spots' `Why`;
+  `Stuck` is spots' `Stuck`; `Walk` is the walker's `Failed`, read from the kernel's walker if a
+  feature below built one (status builds none). The orders' `Whispered` is read through `peek`; the
+  standing order is the link's, which the present brain publishes for every persona. The strings of the
+  gates, the stuck text and the five reasons of `noWayOut` are copies, byte for byte, pinned by a
+  test. Each upward call is a field of `status.Hooks`, nil the feature off, set by its owner with
+  `peek[*status.Status](b, "status").Hooks()`, with the field's value off in its comment: pvp (`PvP`),
+  partybuffer (`BuffsMissing`, `BuffsLapsed`), party (`Stranded`, `Carried`, `CarryTrip`,
+  `PartyCall`), market (`Demand`, which writes the seven demand fields of the `Status` it is given),
+  warehouse (`Stash`), gear (`PaidTowns`), crafting (`Crafter`), valuables (`Ledger`) and project
+  (`Project`); and, for the gates and the errand, townhops (`TownSpell`: `rotates() && !rota.farm`,
+  which has no side effect, unlike `rotate`, so `spots.Hooks.Rotate` is not reused), supplytrip
+  (`Preparing`), trip (`TripActive`; a bot with spots off has no trip to report either) and the errands
+  (`Errand`: the first of "train", "classchange", "shop", "dyes", "supply" and "store" (`store.active`)
+  that holds, which waits for the kernel's errand fact; the rule's own errands, a private store of the
+  world, the trip and the preparation are status's). Two differences from the present brain follow from
+  the layer order: the town preparation is armed by supplytrip's start, which runs after the status's
+  forced publish, so the first snapshot of a session shows no "preparing" until the first decision; and
+  a feature that is off answers its hook's off value where the present brain computes some of them from
+  kept state whatever the persona names (stranded, carried, the ledger, the project).
 - `outcome` (`internal/brain/outcome`, `feature_outcome.go`) is the spot stay record, always on: the stay
   opens at the bot's first arrival at its spot (`Arrive`), pauses on its own teleport (`Pause`, the handler
   `stayPause` of `OwnWarp`, dormant until walk's `ownWarp` emits it) and ends when it gives the spot up
@@ -799,6 +830,24 @@ them there:
   as none until their thirds set them. `Combat.StepState` is exported for the step gates pvp's own
   steps read. The present brain's `ruleDuel`, `declineDuel` and `takesDuels` are the duels feature's;
   the challenge it answers is `Asked`, and the duel it writes is `DuelRef`.
+- `corpse` (`internal/brain/corpse`, `feature_corpse.go`) is the row "corpse" and one handler on four
+  lists (`SystemMessage` before `castOutcome`, `Die` before `spoil`, `DeleteObject`, and the own cast
+  answered after `castAt`). It has no `Hooks` and the entry sets none: every call the present code
+  makes goes down, to combat (`Attackers`, `CastReady`, `CastPending`, `LastCast`, `CastReach`,
+  `CastAnswered`), spoil (`Spoiled`: the bot's mark or another player's leaves the corpse to the sweep),
+  pvp (`Bystander`, `RadiusOf`) and view (`SkillData`, `SummonFrom`). The lane note that corpse "sets
+  servitor's `summonFrom`" is read as the servitor hand-off has it: nothing to set, `view.SummonFrom`
+  is the one function. Nothing of corpse is read by the features above it. Two things are second
+  copies, as spoil's message numbers are: combat's `castTimeout`, which the 1247 handler needs to lift
+  exactly the hold `CastSent` put on the skill (it reads `LastCast` first and calls `CastAnswered`
+  after: that call zeroes the time the hold is computed from), and combat's `critSustain`, which the
+  drain bound reads. With combat off the row never matches (combat's `CastReach` would answer "no
+  approach", i.e. in reach, for every corpse). With pvp off Corpse Burst is never cast: the present
+  brain always has the world's `Bystander` and `RadiusOf`, and a burst with no answer for players
+  could hit one; a persona that names corpse without the pvp guards loses the burst, keeps the summon
+  and the drain, and reads every collision radius as 0 (the reach test is then stricter: the gap it must cross grows by both radii).
+  With spoil off no corpse is spoiled. The pvp's per-object `Forget` hooks are not corpse's: it drops
+  its own corpse on `DeleteObject`.
 - The toggle's settle window belongs to the kernel with the toggle: the handler `toggled` (the
   server's `ChangeWaitType` of the bot ends it) and the sent hook `walkSent` (a sent `ActSitStand`
   opens it, and the walker's own `Sent` runs there) are registered on the first call of `walker`
