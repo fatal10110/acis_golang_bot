@@ -320,6 +320,14 @@ decline is the `duels` row after `pvp`'s reaction to the challenge: `prompts, du
 `combat`'s `attacked` row: `goal, combat`). Their bodies are unchanged; they register with the last
 of their features.
 
+`TestSpecInspection` was retagged when `inspect` landed (#1157), because its body asks for the
+parts of three features above the inspect, the valuables ledger, a workshop's market state and the
+open recipe project (`inspect, kernel, valuables, workshop, project`). Its body is unchanged; it
+registers with the last of them, `project`, whose lane also moves its builder from `newSpecOf` to
+`newSpecBuilt`. Until then `TestSpecInspectionAnswers` is the inspect's own spec on the new brain:
+the request of no rule, the fresh and the stale answers and the answer at the session's end, on the
+model alone.
+
 ## 3. The contracts and where each is kept (gate item 7, first point)
 
 | Contract (BT4, `brain-orders.md`) | Where the new brain keeps it | What proves it |
