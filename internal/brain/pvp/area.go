@@ -285,8 +285,7 @@ func (p *Pvp) CastInRange(id, skill int32, now time.Time) bool {
 // now: a step out of range while the duel follow holds the bot where it
 // stands, an area step with a bystander in reach, a step the pole's bystander
 // rule holds, or a damage step the flag guard or the arena edge holds (the
-// guards' DamageHeld, which is not on until that third lands): combat's
-// Hooks.StepHeld. Off: no.
+// guards' DamageHeld): combat's Hooks.StepHeld. Off: no.
 func (p *Pvp) StepHeld(id, skill int32, now time.Time) bool {
 	if p == nil {
 		return false

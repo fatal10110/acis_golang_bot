@@ -28,6 +28,7 @@ func groundRig(t *testing.T, z zones, foe Point) (*rig, time.Time) {
 // nothing is held.
 func TestDuelGround(t *testing.T) {
 	town := zones{towns: []datapack.Zone{box(-500, 500, -500, -120)}}
+	derby := zones{derby: []datapack.Zone{box(-500, 500, -500, -120)}}
 	tests := []struct {
 		name     string
 		zones    zones
@@ -45,6 +46,8 @@ func TestDuelGround(t *testing.T) {
 		{name: "no travel map forbids nothing", zones: town, foe: Point{X: 60}, noTravel: true, to: Point{Y: -300}, want: true},
 		{name: "within 100 of a peace zone, a step that leads out", zones: zones{peace: []datapack.Zone{box(50, 500, -500, 500)}}, foe: Point{Y: 300}, from: Point{X: -20}, to: Point{X: -60}, want: true},
 		{name: "within 100 of a peace zone, a step that leads in", zones: zones{peace: []datapack.Zone{box(50, 500, -500, 500)}}, foe: Point{Y: 300}, from: Point{X: -20}, to: Point{X: 10}},
+		{name: "a step toward a Derby track that ends 90 off it", zones: derby, foe: Point{X: 60}, to: Point{Y: -30}},
+		{name: "a step that ends 110 off a Derby track", zones: derby, foe: Point{X: 60}, to: Point{Y: -10}, want: true},
 		{name: "a step toward an arena", zones: zones{arenas: []datapack.Zone{box(500, 1000, -1000, 1000)}}, foe: Point{Y: 300}, to: Point{X: 440}},
 		{name: "a foreign siege zone", zones: zones{sieges: []datapack.Zone{box(100, 500, -100, 100)}}, foe: Point{Y: 300}, to: Point{X: 40}},
 		{name: "the siege the bot stands in is its ground", zones: zones{sieges: []datapack.Zone{box(-100, 500, -100, 100)}}, foe: Point{Y: 300}, to: Point{X: 40}, want: true},
@@ -170,6 +173,7 @@ func TestDuelGroundStop(t *testing.T) {
 	peace := zones{peace: []datapack.Zone{box(50, 500, -500, 500)}}
 	arena := zones{arenas: []datapack.Zone{box(500, 1000, -1000, 1000)}}
 	town := zones{towns: []datapack.Zone{box(60, 500, 100, 200)}}
+	across := zones{peace: []datapack.Zone{box(-500, 500, 270, 1000)}}
 	tests := []struct {
 		name   string
 		zones  zones
@@ -199,6 +203,8 @@ func TestDuelGroundStop(t *testing.T) {
 			move: &botclient.MoveToLocation{ObjectID: foeID, Origin: Point{X: -300, Y: 300}, Dest: Point{X: -200, Y: 300}},
 		},
 		{name: "no ground at all", foe: Point{Y: 300}, intent: true},
+		{name: "the bot clear and still, the opponent out of reach 30 inside a peace zone's margin", zones: across, foe: Point{Y: 300}, intent: true, want: true},
+		{name: "the same, the opponent back 200 out of it", zones: across, foe: Point{Y: 70}, intent: true},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -241,4 +247,99 @@ func TestDuelGroundDisengage(t *testing.T) {
 	if _, ok := r.p.GuardRule(fight); ok {
 		t.Error("the guard stops again after its move dropped the intention")
 	}
+}
+
+// TestDuelClearFollow: the server's follow toward the opponent is held, and the
+// intention on it dropped, while the straight segment to it, or to the end of its
+// walk, crosses an aggressive monster's clearance (docs/pvp/finding.md "The
+// server's follow", present TestPvPDuelClearFollow #606); a passive monster holds
+// nothing.
+func TestDuelClearFollow(t *testing.T) {
+	// The monster 395 east of the segment from the bot at (0, 0) to a foe at
+	// (0, 300): its disc (400) crosses the segment, not either end (422 off).
+	z := zones{npcs: map[int32]datapack.NPC{20001: {AggroRange: 100}, 20002: {}}}
+	mob := Point{X: 395, Y: 150}
+	tests := []struct {
+		name    string
+		foe     Point
+		passive bool
+		move    *botclient.MoveToLocation
+		want    bool
+	}{
+		{name: "the opponent out of reach across the disc", foe: Point{Y: 300}, want: true},
+		{name: "back clear of it: the segment ends 403 off", foe: Point{Y: 70}},
+		{name: "a passive monster there", foe: Point{Y: 300}, passive: true},
+		{
+			name: "a walking opponent whose walk ends across the disc", foe: Point{X: -300, Y: 300}, want: true,
+			move: &botclient.MoveToLocation{ObjectID: foeID, Origin: Point{X: -300, Y: 300}, Dest: Point{Y: 300}},
+		},
+		{
+			name: "a walking opponent whose walk stays clear of it", foe: Point{X: -300, Y: 300},
+			move: &botclient.MoveToLocation{ObjectID: foeID, Origin: Point{X: -300, Y: 300}, Dest: Point{X: -300, Y: 100}},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			r, fight := groundRig(t, z, tt.foe)
+			if tt.passive {
+				r.feed(botclient.NPCInfo{ObjectID: mobID, NPCID: 20002, Attackable: true, Pos: mob, CollisionRadius: 9}, t0)
+			} else {
+				r.mob(mobID, mob)
+			}
+			if tt.move != nil {
+				r.feed(*tt.move, fight)
+			}
+			if got := r.p.DuelGroundStop(foeID, true, fight); got != tt.want {
+				t.Errorf("DuelGroundStop = %v, want %v", got, tt.want)
+			}
+			// A standing opponent is the follow's own segment: DuelHeld reads it.
+			if tt.move == nil {
+				if got := r.p.DuelHeld(foeID, fight); got != tt.want {
+					t.Errorf("DuelHeld = %v, want %v", got, tt.want)
+				}
+			}
+		})
+	}
+}
+
+// TestDuelGroundStands: the stand points of the pole and the kite keep to the
+// duel's ground (present TestPvPDuelFightGround and TestPvPKite): the pole's
+// first point 100 off a town is skipped, the first one clear of it taken, and
+// none is left when forbidden ground (a town, an arena, a siege zone) closes
+// every heading; the kite's first point clear of a town is taken.
+func TestDuelGroundStands(t *testing.T) {
+	t.Run("a pole stand point near a town is skipped, the first clear taken", func(t *testing.T) {
+		r, fight := groundRig(t, zones{towns: []datapack.Zone{box(-500, 500, -500, -120)}}, Point{X: 60})
+		r.wield(1, poleItem, rhand)
+		r.player(thirdID, "x", Point{X: 50, Y: 75}, 0, 0)
+		a := r.p.PoleReposition(foeID, fight)
+		if a.Kind() != botclient.ActMove {
+			t.Fatalf("reposition = %v, want a move", a.Kind())
+		}
+		if d := r.p.stand.at; r.p.groundDist(d, Point{}) < duelEdge {
+			t.Errorf("stand point %v within %d of the town", d, duelEdge)
+		}
+	})
+	t.Run("no stand point on duel ground: the hold", func(t *testing.T) {
+		r, fight := groundRig(t, zones{
+			towns:  []datapack.Zone{box(-500, 500, -500, -120)},
+			arenas: []datapack.Zone{box(-500, 500, 120, 500)},
+			sieges: []datapack.Zone{box(100, 500, -100, 100)},
+		}, Point{X: 60})
+		r.wield(1, poleItem, rhand)
+		r.player(thirdID, "x", Point{X: 50, Y: 75}, 0, 0)
+		if a := r.p.PoleReposition(foeID, fight); a.Kind() == botclient.ActMove {
+			t.Errorf("reposition to a stand point on forbidden ground: %v", r.p.stand.at)
+		}
+	})
+	t.Run("the kite's first point clear of a town", func(t *testing.T) {
+		r, fight := groundRig(t, zones{towns: []datapack.Zone{box(-300, 300, -1000, -250)}}, Point{Y: 300})
+		pt, ok := r.p.kitePoint(Point{}, Point{Y: 300}, 584, fight)
+		if !ok || pt.Y < -150 {
+			t.Errorf("kitePoint = %v %v, want a point 100 or more off the town (Y of -150 and over)", pt, ok)
+		}
+		if pt == (Point{Y: 300 - 584}) {
+			t.Errorf("kitePoint took the straight-away point %v in the town", pt)
+		}
+	})
 }

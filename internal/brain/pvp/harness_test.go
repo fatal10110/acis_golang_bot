@@ -79,9 +79,9 @@ type zones struct {
 	arenas  []datapack.Zone
 	skills  map[datapack.SkillRef]datapack.Skill
 	classes map[int32]datapack.Class
-	// peace, towns and sieges are the duel ground's forbidden zones (ground_test.go),
+	// peace, towns, derby (Derby tracks) and sieges are the duel ground's forbidden zones (ground_test.go),
 	// npcs the NPC templates (an aggro range) and etc the weights of etc items.
-	peace, towns, sieges []datapack.Zone
+	peace, towns, derby, sieges []datapack.Zone
 	npcs                 map[int32]datapack.NPC
 	etc                  map[int32]datapack.EtcItem
 }
@@ -120,7 +120,7 @@ func travelMap(z zones) *botclient.TravelMap {
 	}
 	return botclient.NewTravelMap(&datapack.Datapack{
 		Restarts: &restart.Table{}, Spawnlist: &datapack.Spawnlist{},
-		Zones:   datapack.Zones{Arenas: z.arenas, Peace: z.peace, Towns: z.towns, Sieges: z.sieges},
+		Zones:   datapack.Zones{Arenas: z.arenas, Peace: z.peace, Towns: z.towns, DerbyTracks: z.derby, Sieges: z.sieges},
 		Classes: z.classes, NPCs: z.npcs, EtcItems: z.etc,
 		Items: map[int32]datapack.Item{
 			bowItem:  {Type: "Weapon", Kind: "BOW", BodyPart: "lrhand", Price: 100},
