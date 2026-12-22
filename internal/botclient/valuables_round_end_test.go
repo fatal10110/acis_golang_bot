@@ -176,7 +176,7 @@ func TestValuablesRoundSessions(t *testing.T) {
 		if len(class.Weapons) == 0 {
 			t.Fatal("fixture: the class wields nothing")
 		}
-		b.cfg.Travel.gear = map[int32]gearItem{ledgerStaff: {part: partRHand, kind: class.Weapons[0]}}
+		b.cfg.Travel.gear = map[int32]GearItem{ledgerStaff: {part: partRHand, kind: class.Weapons[0]}}
 		if !b.wearsNext(carriedOf(storedStaff)) {
 			t.Fatal("fixture: the gear errand does not wear the staff next")
 		}

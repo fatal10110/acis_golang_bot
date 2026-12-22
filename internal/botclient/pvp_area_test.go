@@ -16,7 +16,7 @@ const (
 
 // wieldPole puts a pole in the bot's hands.
 func wieldPole(b *Brain) {
-	b.cfg.Travel.gear = map[int32]gearItem{grdPoleID: {part: partRHand, kind: "POLE", tmpl: datapack.Item{Kind: "POLE"}}}
+	b.cfg.Travel.gear = map[int32]GearItem{grdPoleID: {part: partRHand, kind: "POLE", tmpl: datapack.Item{Kind: "POLE"}}}
 	b.world.Apply(ItemList{Items: []Item{{ObjectID: grdPoleObj, TemplateID: grdPoleID, Count: 1, Equipped: true, BodySlot: partRHand}}}, t0)
 }
 

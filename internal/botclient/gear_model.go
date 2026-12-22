@@ -72,7 +72,7 @@ type gearValueKey struct {
 // complete set's skills counted when sets is set, its dyes, and the shot
 // its weapon is charged with (Brain.shotIn), NoShot for none.
 type outfit struct {
-	w    *worn
+	w    *Worn
 	sets bool
 	dyes charmodel.Attrs
 	shot charmodel.Shot
@@ -85,7 +85,7 @@ func (o outfit) key() gearValueKey {
 
 // dressed is arrangement w with the bot's dyes, a complete set's skills
 // counted when sets is set, its weapon charged with shot.
-func (v *gearModel) dressed(w *worn, sets bool, shot charmodel.Shot) outfit {
+func (v *gearModel) dressed(w *Worn, sets bool, shot charmodel.Shot) outfit {
 	return outfit{w: w, sets: sets, dyes: v.build.Dyes, shot: shot}
 }
 
@@ -94,7 +94,7 @@ func (v *gearModel) dressed(w *worn, sets bool, shot charmodel.Shot) outfit {
 type wornKey [slotCount]struct{ id, enchant int32 }
 
 // keyOf is the wornKey of arrangement w.
-func keyOf(w *worn) wornKey {
+func keyOf(w *Worn) wornKey {
 	var k wornKey
 	for s, it := range w {
 		if it.TemplateID != 0 {
@@ -199,14 +199,14 @@ func (b *Brain) presentValuer() *gearModel {
 
 // profile is the calibrated profile of arrangement w with dyes, a
 // complete set's skills counted when sets is set.
-func (v *gearModel) profile(m *TravelMap, w *worn, sets bool, dyes charmodel.Attrs) charmodel.Profile {
+func (v *gearModel) profile(m *TravelMap, w *Worn, sets bool, dyes charmodel.Attrs) charmodel.Profile {
 	return v.calib.Apply(charmodel.Model(v.buildOf(m, w, sets, dyes)))
 }
 
 // buildOf is the model's build wearing arrangement w with dyes, a complete
 // set's skills counted when sets is set; its gear and stat functions are
 // v's buffers, valid until the next call.
-func (v *gearModel) buildOf(m *TravelMap, w *worn, sets bool, dyes charmodel.Attrs) charmodel.Build {
+func (v *gearModel) buildOf(m *TravelMap, w *Worn, sets bool, dyes charmodel.Attrs) charmodel.Build {
 	bd := v.build
 	bd.Dyes = dyes
 	v.worn, v.enchant = v.worn[:0], v.enchant[:0]
@@ -385,13 +385,13 @@ func (v *gearModel) gain(m *TravelMap, o2, o1 outfit) float64 {
 // weapon is charged with the shot the bot can keep it charged with
 // (shotIn, the shots it carries counting), so a weapon is valued with its
 // shot and an armor piece with the wielded weapon's.
-func (b *Brain) pieceScore(w *worn, g *gearItem, it Item) float64 {
+func (b *Brain) pieceScore(w *Worn, g *GearItem, it Item) float64 {
 	return b.pieceScoreBy(w, g, it, true)
 }
 
 // pieceScoreBy is pieceScore counting the shots the bot carries towards
 // keeping a weapon charged only when carried is set (shotsBacked).
-func (b *Brain) pieceScoreBy(w *worn, g *gearItem, it Item, carried bool) float64 {
+func (b *Brain) pieceScoreBy(w *Worn, g *GearItem, it Item, carried bool) float64 {
 	c := b.gearClass()
 	stat := c.EffectiveWeights().Score(&g.tmpl, int(it.Enchant))
 	v := b.valuer()
@@ -430,7 +430,7 @@ func (b *Brain) statFactor() float64 {
 // SetFuncs are the stat functions of the skills of the armor set w
 // completes: the set skill, and the shield skill with the set's shield
 // worn too (skill/persistence.go armorSetGrants); none without one.
-func (m *TravelMap) SetFuncs(w *worn) []datapack.StatFunc {
+func (m *TravelMap) SetFuncs(w *Worn) []datapack.StatFunc {
 	s, ok := m.sets[w[slotBody].TemplateID]
 	if !ok || !s.complete(w) {
 		return nil
@@ -445,15 +445,10 @@ func (m *TravelMap) SetFuncs(w *worn) []datapack.StatFunc {
 // rawWorn is what the bot wears now as the model sees it, without the
 // scores worn uses to pick the earring and ring a new one replaces: the
 // first equipped piece of each slot by object id.
-func (b *Brain) rawWorn() worn {
-	var w worn
+func (b *Brain) rawWorn() Worn {
+	var w Worn
 	for _, it := range b.world.Inventory.Items {
-		if !it.Equipped {
-			continue
-		}
-		if s := slotOf(it.BodySlot); s != slotNone && (w[s].ObjectID == 0 || it.ObjectID < w[s].ObjectID) {
-			w[s] = it
-		}
+		w.PutEquipped(it)
 	}
 	return w
 }
@@ -505,7 +500,7 @@ type rateCache struct {
 // withRates is p with the reuse and blow rates and weapon vulnerabilities of
 // the bot's passive skills, worn armor set and effects (charmodel.WithUnreported), modeled again only
 // when those change; p as it is where none has one.
-func (b *Brain) withRates(m *TravelMap, w *worn, p charmodel.Profile) charmodel.Profile {
+func (b *Brain) withRates(m *TravelMap, w *Worn, p charmodel.Profile) charmodel.Profile {
 	s := &b.world.Self
 	from := rateSources{
 		class: s.ClassID, level: int32(s.Level), weapon: w[slotWeapon].TemplateID,
@@ -718,7 +713,7 @@ func (b *Brain) armorKinds() []string {
 // pairKind is the armor kind of what w wears in the body and legs slots:
 // a full armor's, or the chest's and legs' when they match; "" for a mix,
 // a single piece or none.
-func (b *Brain) pairKind(w *worn) string {
+func (b *Brain) pairKind(w *Worn) string {
 	body, ok := b.gearItem(w[slotBody].TemplateID)
 	if !ok {
 		return ""
@@ -740,7 +735,7 @@ func (b *Brain) pairKind(w *worn) string {
 // The server counts a chest's or legs' kind only with the other of the
 // same kind (itemcontainer/inventory.go setPaperdollItemLocked), so the
 // bot changes kinds only by the pair.
-func (b *Brain) pairPlans(w *worn, pool map[int32]Item, v *gearModel) []setPlan {
+func (b *Brain) pairPlans(w *Worn, pool map[int32]Item, v *gearModel) []setPlan {
 	kinds := b.armorKinds()
 	cur := b.pairKind(w)
 	if len(kinds) == 1 && kinds[0] == cur {

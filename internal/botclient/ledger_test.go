@@ -49,7 +49,7 @@ func ledgerTravel() *TravelMap {
 			ldCycleX: 100, ldCycleY: 200,
 		},
 		spawnedSold: map[int32]bool{soulOre: true},
-		drops: map[int32][]itemDrop{
+		drops: map[int32][]ItemDrop{
 			ldTurek:   {{item: ldScroll1804, each: 0.02, spoil: true}},
 			ldOrcNPC:  {{item: ldSetLegs, each: 0.001}},
 			ldBugNPC:  {{item: ldSetLegs, each: 0.01, spoil: true}},

@@ -144,7 +144,7 @@ func TestShopGearCrystallized(t *testing.T) {
 		Materials: []datapack.Ingredient{{ItemID: soulOre, Count: 50}}, Product: datapack.Ingredient{ItemID: csBoots, Count: 1},
 	}
 	m.craftItems = indexCraftItems(m.recipes)
-	m.gear[csBoots] = gearItem{part: partFeet, grade: 1}
+	m.gear[csBoots] = GearItem{part: partFeet, grade: 1}
 	b.world.Recipes.Dwarven = append(b.world.Recipes.Dwarven, csBootRcp)
 	b.ws.planned = false
 	if b.unwantedGear(own) {
@@ -235,11 +235,11 @@ func crystalCBrain(t *testing.T, level int32, items ...Item) *Brain {
 	m.craftItems = indexCraftItems(m.recipes)
 	b.world.Recipes.Dwarven = append(b.world.Recipes.Dwarven, csCRcp)
 	m.prices[csCItem], m.prices[crystalC] = 5000, 3000
-	m.gear[csCItem] = gearItem{part: partHead, grade: 2}
-	m.gear[csCrimson] = gearItem{part: partRHand, kind: "SWORD", grade: 1}
-	m.gear[csSword2] = gearItem{part: partRHand, kind: "SWORD", grade: 1}
-	m.gear[csCrimsonDue] = gearItem{part: partLRHand, kind: kindDual, grade: 2}
-	m.gear[csDual2] = gearItem{part: partLRHand, kind: kindDual, grade: 2}
+	m.gear[csCItem] = GearItem{part: partHead, grade: 2}
+	m.gear[csCrimson] = GearItem{part: partRHand, kind: "SWORD", grade: 1}
+	m.gear[csSword2] = GearItem{part: partRHand, kind: "SWORD", grade: 1}
+	m.gear[csCrimsonDue] = GearItem{part: partLRHand, kind: kindDual, grade: 2}
+	m.gear[csDual2] = GearItem{part: partLRHand, kind: kindDual, grade: 2}
 	m.crystals[csCrimson] = crystalYield{grade: 1, crystal: crystalD, count: 1758}
 	m.crystals[csSword2] = crystalYield{grade: 1, crystal: crystalD, count: 2000}
 	m.crystals[csCrimsonDue] = crystalYield{grade: 2, crystal: crystalC, count: 784}

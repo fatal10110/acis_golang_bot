@@ -92,7 +92,7 @@ func carried(obj, id, part int32) Item {
 
 func TestIndexGearSlots(t *testing.T) {
 	gear, _ := indexGear(slotTemplates, nil)
-	for id, want := range map[int32]gearItem{
+	for id, want := range map[int32]GearItem{
 		buckler:         {part: partLHand, tmpl: datapack.Item{Price: 2780}},
 		necklaceOfKnow:  {part: partNeck, tmpl: datapack.Item{Price: 1080}},
 		mysticsEar:      {part: partLREar, tmpl: datapack.Item{Price: 811}},

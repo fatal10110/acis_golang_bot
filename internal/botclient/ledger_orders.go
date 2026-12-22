@@ -19,7 +19,7 @@ type HuntOrder struct {
 	Level int
 	// Drop is a kill's worth by its DROP categories, Spoiled a spoiled
 	// kill's, its SPOIL categories added: per hunt item, its count a kill
-	// (itemDrop.each) times dropShare at the attacker level, capped by the
+	// (ItemDrop.each) times dropShare at the attacker level, capped by the
 	// item's outstanding units, times its hunt worth (LedgerItem.Hunt).
 	Drop, Spoiled float64
 	// Spots are the spots holding it, by index into the spots Orders read.

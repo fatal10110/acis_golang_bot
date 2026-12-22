@@ -25,9 +25,9 @@ func TestReportedDualSwing(t *testing.T) {
 	for _, tt := range tests {
 		b := newGearBrain(t, 0)
 		m := b.cfg.Travel
-		m.gear[dualID] = gearItem{part: partLRHand, kind: "DUAL", tmpl: datapack.Item{ID: dualID, Type: "Weapon", BodyPart: "lrhand", Kind: "DUAL"}}
-		m.gear[fistID] = gearItem{part: partLRHand, kind: "DUALFIST", tmpl: datapack.Item{ID: fistID, Type: "Weapon", BodyPart: "lrhand", Kind: "DUALFIST"}}
-		m.gear[swordID] = gearItem{part: partRHand, kind: "SWORD", tmpl: datapack.Item{ID: swordID, Type: "Weapon", BodyPart: "rhand", Kind: "SWORD"}}
+		m.gear[dualID] = GearItem{part: partLRHand, kind: "DUAL", tmpl: datapack.Item{ID: dualID, Type: "Weapon", BodyPart: "lrhand", Kind: "DUAL"}}
+		m.gear[fistID] = GearItem{part: partLRHand, kind: "DUALFIST", tmpl: datapack.Item{ID: fistID, Type: "Weapon", BodyPart: "lrhand", Kind: "DUALFIST"}}
+		m.gear[swordID] = GearItem{part: partRHand, kind: "SWORD", tmpl: datapack.Item{ID: swordID, Type: "Weapon", BodyPart: "rhand", Kind: "SWORD"}}
 		if tt.weapon != 0 {
 			b.world.Inventory.Items[77] = Item{ObjectID: 77, TemplateID: tt.weapon, Count: 1, Equipped: true, BodySlot: m.gear[tt.weapon].part}
 		}

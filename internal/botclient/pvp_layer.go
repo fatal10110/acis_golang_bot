@@ -633,7 +633,7 @@ func (b *Brain) pvpRows() charmodel.RowTable {
 }
 
 // shippedKits are the kit tables whose PvP rows the row table reads.
-var shippedKits = []map[int32]ClassKit{lineKits, ProfessionKits}
+var shippedKits = []map[int32]ClassKit{LineKits, ProfessionKits}
 
 // pvpRowTable is the PvP row table of kits at character level
 // (docs/pvp/model.md "Row table"): per class with a row of its own

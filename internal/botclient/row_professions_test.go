@@ -30,7 +30,7 @@ const (
 
 // wearShield puts a shield on the bot's left hand beside its weapon.
 func wearShield(b *Brain) {
-	b.cfg.Travel.gear[rowShieldID] = gearItem{part: partLHand}
+	b.cfg.Travel.gear[rowShieldID] = GearItem{part: partLHand}
 	items := []Item{{ObjectID: rowShield, TemplateID: rowShieldID, Count: 1, Equipped: true, BodySlot: partLHand}}
 	for _, it := range b.world.Inventory.Items {
 		items = append(items, it)

@@ -31,7 +31,7 @@ func rowBrain(t *testing.T, class, level int32, weapon string, skills ...int32) 
 	b.builtOK = false
 	b.cfg.Travel = &TravelMap{}
 	if weapon != "" {
-		b.cfg.Travel.gear = map[int32]gearItem{rowWeaponID: {part: partRHand, kind: weapon, tmpl: datapack.Item{Kind: weapon}}}
+		b.cfg.Travel.gear = map[int32]GearItem{rowWeaponID: {part: partRHand, kind: weapon, tmpl: datapack.Item{Kind: weapon}}}
 		b.world.Apply(ItemList{Items: []Item{{ObjectID: rowWeapon, TemplateID: rowWeaponID, Count: 1, Equipped: true, BodySlot: partRHand}}}, t0)
 	}
 	b.world.Apply(NPCInfo{ObjectID: npcID, NPCID: 20001, Attackable: true, Pos: Point{X: 30}}, t0)

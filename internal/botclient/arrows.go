@@ -77,7 +77,7 @@ func (b *Brain) nextBowArrows() int32 {
 func (b *Brain) nextWeapon() Item {
 	w := b.worn()
 	var best Item
-	var bestG gearItem
+	var bestG GearItem
 	for _, it := range b.world.Inventory.Items {
 		g, ok := b.gearItem(it.TemplateID)
 		if !ok || slotOf(g.part) != slotWeapon || !b.upgrade(it, &w) {

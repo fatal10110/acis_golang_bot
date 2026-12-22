@@ -427,7 +427,7 @@ func (b *Brain) buffDue(id, skill int32, now time.Time) bool {
 // the level the bot knows), RebuffBefore for any other. Without a travel map
 // every skill is the latter.
 func (b *Brain) rebuffBefore(skill int32) time.Duration {
-	if b.cfg.Travel.isDance(skill, b.world.Skills[skill].Level) {
+	if b.cfg.Travel.IsDance(skill, b.world.Skills[skill].Level) {
 		return b.persona.SongRebuffBefore
 	}
 	return b.persona.RebuffBefore

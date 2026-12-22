@@ -13,7 +13,7 @@ import (
 // sharing it, is TestSpecStatusOrders.
 func TestLedgerOrdersOpen(t *testing.T) {
 	m := ledgerTravel()
-	m.drops[ldDropNPC] = []itemDrop{{item: ldMatB, each: 2}}
+	m.drops[ldDropNPC] = []ItemDrop{{item: ldMatB, each: 2}}
 	ix := newLedgerIndex(m)
 	spots := []datapack.Spot{
 		ordersSpot("drops", ldDropNPC, 20, 3),

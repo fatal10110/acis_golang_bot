@@ -242,8 +242,8 @@ func TestGearNoKindDroppingMix(t *testing.T) {
 // (GearPolicy.SetBonus) values them alike.
 func TestRowDMSetSkill(t *testing.T) {
 	skills := []KnownSkill{{ID: skillSpellcraft, Level: 1, Passive: true}, {ID: skillWindStrike, Level: 1}}
-	wearing := func(chest, legs int32) worn {
-		var w worn
+	wearing := func(chest, legs int32) Worn {
+		var w Worn
 		w[slotBody], w[slotLegs] = wornItem(311, chest), wornItem(312, legs)
 		return w
 	}

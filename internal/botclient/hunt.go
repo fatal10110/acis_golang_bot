@@ -11,10 +11,10 @@ import (
 	"github.com/fatal10110/acis_golang_bot/internal/datapack"
 )
 
-// itemDrop is an item an NPC template's DROP categories, or its SPOIL ones
+// ItemDrop is an item an NPC template's DROP categories, or its SPOIL ones
 // when spoil is set, give and its expected count a kill (a spoiled kill
 // for a spoil).
-type itemDrop struct {
+type ItemDrop struct {
 	item  int32
 	each  float64
 	spoil bool
@@ -29,10 +29,10 @@ type itemDrop struct {
 // (spoilsKills), by the chance the fight's Spoil casts land (spoilKill,
 // applied by huntValue); the rate is RateDropItems' 1 for both kinds. HERB and CURRENCY categories are left out: herbs
 // and adena are no wanted item. Templates dropping nothing are left out.
-func indexDrops(npcs map[int32]datapack.NPC) map[int32][]itemDrop {
-	out := make(map[int32][]itemDrop)
+func indexDrops(npcs map[int32]datapack.NPC) map[int32][]ItemDrop {
+	out := make(map[int32][]ItemDrop)
 	for id, n := range npcs {
-		var ds []itemDrop
+		var ds []ItemDrop
 		for _, cat := range n.Drops {
 			spoil := cat.Kind == datapack.DropKindSpoil
 			if cat.Kind != datapack.DropKindDrop && !spoil {
@@ -43,10 +43,10 @@ func indexDrops(npcs map[int32]datapack.NPC) map[int32][]itemDrop {
 				if each <= 0 {
 					continue
 				}
-				if i := slices.IndexFunc(ds, func(x itemDrop) bool { return x.item == d.ItemID && x.spoil == spoil }); i >= 0 {
+				if i := slices.IndexFunc(ds, func(x ItemDrop) bool { return x.item == d.ItemID && x.spoil == spoil }); i >= 0 {
 					ds[i].each += each
 				} else {
-					ds = append(ds, itemDrop{item: d.ItemID, each: each, spoil: spoil})
+					ds = append(ds, ItemDrop{item: d.ItemID, each: each, spoil: spoil})
 				}
 			}
 		}

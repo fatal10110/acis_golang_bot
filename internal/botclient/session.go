@@ -217,7 +217,7 @@ type Bot struct {
 	kicked bool
 	// chat is the whisper replies of every session, for the chat caps;
 	// each session's brain owns it while it runs.
-	chat *chatLog
+	chat *ChatLog
 	// valuables is the valuables ledger and round of every session; each
 	// session's brain owns it while it runs.
 	valuables *valuables
@@ -259,7 +259,7 @@ func NewBot(cfg SessionConfig, account, password string, bot BotConfig, rng *ran
 		rng:       rand.New(rand.NewPCG(rng.Uint64(), rng.Uint64())),
 		log:       log.With("account", account),
 		retry:     backoff{base: retryBase, max: retryMax},
-		chat:      newChatLog(),
+		chat:      NewChatLog(),
 		valuables: restoreValuables(bot.Ledger),
 		projects:  restoreProject(bot.Project),
 	}

@@ -270,7 +270,7 @@ func sendCz(t *testing.T, b *Brain, now time.Time, object int32) {
 // supplies, are deposited as many as the order asks, which delivers it.
 func TestBrainCrafterDepositsOrderedShots(t *testing.T) {
 	b := newCzBrain(t, adenaStack(1000), Item{ObjectID: 700, TemplateID: soulshotD, Count: 200})
-	b.cfg.Travel.shots = map[int32]shotItem{soulshotD: {}}
+	b.cfg.Travel.shots = map[int32]ShotItem{soulshotD: {}}
 	board, clan := b.cfg.CraftBoard, b.world.Clan.ID
 	id, ok := board.PostCommand(clan, OrderByGM, "gm", soulshotD, 156)
 	board.MaterialsIn(clan, id)

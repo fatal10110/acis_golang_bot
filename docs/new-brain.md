@@ -896,6 +896,66 @@ ME1's Surface table (`brain-crossings.md`, "Surface", at `7e34b1b`) is the list,
   does not list yet (they are brain code today, so their names are in the table already; a
   function that moves into kept code instead adds its own exported name).
 
+**What the hunter's first features need (#1332; the exports lane of the hunter wave).** Read from
+the present files of chat, prompts, goal, idle, `partyclaim`, combat, spots, spoil, rest and
+inspect against `botclient`'s exported surface. A value type that kept code hands out (a method of
+`TravelMap`, a field of `BrainConfig`) is exported under its own name with an accessor for each
+field, like `StackEffect` (the fields stay unexported, so the present code that builds the values
+does not change).
+
+- **Exported.** `TravelMap.IsDance` (combat's rotation, #1324). `SpotTable.Factors` (spots: the
+  value a spot earns a bot; the table's `price` stays behind it, `Factors` returns 1s while it is
+  0). `Reagent` (`Item`, `Count`; the result of `TravelMap.ReagentOf`: combat's `affords`,
+  `castReady`, `reagentOf`). `ShotItem` (`Kind`, `Grade`, `Beginner`) and `BuiltinShots` (the shot
+  table of `TravelMap.Shots()`; combat's `spiritshotCharged`). `ItemDrop` (`Item`, `Each`, `Spoil`;
+  `TravelMap.Drops()`: spots' `spotItems`). `PotionHeal` (`Total`, `Rate`; `TravelMap.Heals()`:
+  spots' pack danger). `ChatLog` with `NewChatLog`, `Allows` and `Record` (chat: the whisper caps;
+  the type stays in `botclient` because `session.go` creates it for each bot and hands it to the
+  brain of each session).
+  `GearItem` (`Part`, `Kind`, `Grade`, `Tmpl`; the value of `TravelMap.Gear()`: `reported`'s weapon
+  template), `Worn` (the arrangement `TravelMap.SetFuncs` takes: `PutEquipped` fills it as
+  `rawWorn` does, `Weapon`, `Body`, `Shield` read it; the slot constants stay unexported, so no
+  index is open to a caller), `ProfessionKit` and `LineKits` (the kit of a class and the kits of
+  a line: `shareLevel`, `mateRestrained`, `classBuffs`), `SpotPoints` with `Get`, `Put`,
+  `SpotPointKey` (`Spot`, `SCC`) and `SpotPointHit` (`NewSpotPointHit`, `Point`, `Member`, `OK`:
+  the process-shared cache of `SpotRegistry.Points()`; the hit carries a `Point` and a
+  `nav.Member`, which the new brain's `walk.NavPoint` holds, so spots' `spotpoints.go` keeps the
+  once-per-spot-and-SCC property of #496).
+- **No gap.** `SpotRegistry.spots` (`Spots()` and `Len()` exist; the Surface row is a leftover of
+  reading the field). The `PartyClaims` fields (`partyclaim` goes through the registry's
+  methods, which are exported). `stepState` (`kit.StepState` exists). Prompts, goal and idle (their
+  rule bodies touch only `World`, the persona, the rng and `Brain` methods that section 5
+  resolves). `reach`, `leaderView`, `arenaPos` and `zoneEdge` are brain code, not kept code: they
+  move with `castReach`, `leader`, `sameArena` into the feature that owns them (combat's lane
+  for the first, the rest's for `leader`), and `castReach` reads `TravelMap.CastRanges()`, which
+  exists.
+- **Stays with its feature.** The `spotstay` file group is not a package of section 1: `stayFeed`
+  and `stayDeathEvent` stay in `botclient` with the stay record of the outcome wave, and read
+  `SpotTable`'s `price` there. `tableScale` does not wait for them: its only callers are spots',
+  and it moves with spots, written over the exported `Factors` (which returns 1s at price 0, so
+  no `Price()` is needed). `giveUp`, `penaltyLog`,
+  `releaseCraftBoard`, `releasePartyClaim`, `partyClaimEvent`, `inviteSent` and `gatherHold` are
+  impure and stay with their features (see the view comment on #1332).
+- **Unblocked by this section, no kept-code name left.** `reported`, `rawWorn`, `withRates`,
+  `slotOf`, `unreported` and `compareSkillRefs` are brain code of `view` (section 5): they read
+  `GearItem.Tmpl`, `Worn`, `TravelMap.SetFuncs`, `Skills`, `ArmorSetSkills`, `Classes` and
+  `EffectRates`, all callable now, so combat's finisher and spots' danger call them down, not up.
+  `shareLevel`, `mateRestrained` and `classBuffs` read `ProfessionKit` and `LineKits`: first
+  needed by spots (`earn.go`, `hunt.go`, `spot_value.go`). `workshopInput`, `shotWithoutCrystal`
+  and `workshopShot` read `ShotItem.Beginner`, `TravelMap.Recipes()`, `Prices()` and
+  `SpawnedSold()` and the world: first needed by spots (`hunt.go`) and inspect
+  (`inspect_market.go`), then workshop and market. `spotPoint` (the cache's reader) goes with
+  spots' `spotpoints.go`.
+- **Left on #1332, by name, for the feature that needs it.** `ChatLog.JoinAllows` (party),
+  `ChatLog.Full` and `ChatLog.Count` (crafting); `weapon`, `shotsFor`, `firstShotRate`,
+  `attackPeriod` (usemeter and supply); `projectBook.open`, `projectScroll` (project); the
+  `valuables` ledger's entries, `agreedDeal`, `valuableUnit`, `valuablesByScore` (valuables);
+  `buyRow`, `supply`, `stepShare` (supply, project); `botLink`'s setter and constructors (the
+  kernel's); guard's `frameBurst`, `gateGaps`, `gate*` and the `gate` type (pvp).
+- **Left on #1360, by name (the kernel and the driver, not a hunter feature).** `ConnLost` with
+  its cause and `Mail` with its reply channel built outside the package, `opcodeKey`'s Op and
+  Sub, a reader for `BurstSkips`, `BotConfig.NewBrain`.
+
 The 60 names whose only user is the kernel are in the export list too: the new kernel needs them.
 
 ## 7. `TravelMap` (gate item 7, the fifth question)

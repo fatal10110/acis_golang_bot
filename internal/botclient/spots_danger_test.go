@@ -89,7 +89,7 @@ func setSquire(b *Brain, s squire, potions int32) {
 	self := &b.world.Self
 	self.Level, self.PAtk, self.PDef, self.Evasion, self.Accuracy, self.PAtkSpd = s.level, s.pAtk, s.pDef, s.evasion, s.accuracy, s.atkSpd
 	self.HP, self.MaxHP = s.maxHP, s.maxHP
-	b.cfg.Travel = &TravelMap{heals: map[int32]potionHeal{lesserHealingPotion: {total: 112, rate: 8}}}
+	b.cfg.Travel = &TravelMap{heals: map[int32]PotionHeal{lesserHealingPotion: {total: 112, rate: 8}}}
 	b.world.Apply(ItemList{Items: []Item{{ObjectID: 0x30000011, TemplateID: lesserHealingPotion, Count: potions}}}, t0)
 }
 
@@ -219,7 +219,7 @@ func TestIndexPotionHeals(t *testing.T) {
 		{ID: 2012, Level: 1}: {Effects: []datapack.Effect{{Name: "Buff", StackType: "attack_time_down", Time: 1200, Count: 1}}},
 	}
 	got := indexPotionHeals(etc, skills)
-	if len(got) != 1 || got[lesserHealingPotion] != (potionHeal{total: 112, rate: 8}) {
+	if len(got) != 1 || got[lesserHealingPotion] != (PotionHeal{total: 112, rate: 8}) {
 		t.Fatalf("indexPotionHeals = %+v, want only %d at 112 HP, 8 a second", got, lesserHealingPotion)
 	}
 }

@@ -54,9 +54,9 @@ const swimOutBudget = 5 * walkBudget
 // swarm's GOMEMLIMIT of 1 GiB (docs/home.md), and one core. A bot waiting
 // on it holds its brain for each search ahead of it, about two seconds
 // each at most. It is held while the search calls its land predicate, which
-// takes the spot-point cache's lock (spotPoints.mu, through spotsFrom): that
+// takes the spot-point cache's lock (SpotPoints.mu, through spotsFrom): that
 // lock is a leaf and nothing takes swimOutGate under another lock, so the
-// order is swimOutGate, then spotPoints.mu.
+// order is swimOutGate, then SpotPoints.mu.
 var swimOutGate sync.Mutex
 
 // swimFor names what a swimOut search looked for, as its land predicate

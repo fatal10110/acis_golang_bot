@@ -34,7 +34,7 @@ func newManufactureBrain(t *testing.T) *Brain {
 	m := b.cfg.Travel
 	m.recipes = mfRecipes()
 	m.craftItems = indexCraftItems(m.recipes)
-	m.gear = map[int32]gearItem{wsSword: {}, wsHelm: {}, wsShield: {}}
+	m.gear = map[int32]GearItem{wsSword: {}, wsHelm: {}, wsShield: {}}
 	m.prices = map[int32]int32{wsSword: 50000, wsHelm: 3000, wsShield: 9000, wsOre: 10, wsGem: 20}
 	b.world.Recipes = RecipeBook{Dwarven: []int32{wsSwordRcp, wsHelmRcp}, DwarvenKnown: true, CommonKnown: true}
 	b.world.Skills[skillCreateItem] = KnownSkill{ID: skillCreateItem, Level: 1}

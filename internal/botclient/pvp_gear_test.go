@@ -108,7 +108,7 @@ func TestPvPGearMithrilHeavy(t *testing.T) {
 	)
 	poisoners := []int32{10, 38, 42, 39, 32, 35, 49} // HM, DM, SO, DW, PK, AS, OM
 	others := []int32{0, 1, 4, 11, 15}               // HF, WA, KN, HW, CL
-	var w worn
+	var w Worn
 	w[slotBody] = Item{TemplateID: 58, BodySlot: partChest}
 	w[slotLegs] = Item{TemplateID: 59, BodySlot: partLegs}
 	w[slotHead] = Item{TemplateID: 47, BodySlot: partHead}

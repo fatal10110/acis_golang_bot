@@ -91,8 +91,8 @@ func setItems(base, chest, legs int32, worn bool) []Item {
 }
 
 // setOn is the worn arrangement of b's chest and legs.
-func setOn(b *Brain, chest, legs int32) worn {
-	var w worn
+func setOn(b *Brain, chest, legs int32) Worn {
+	var w Worn
 	m := b.cfg.Travel
 	for i, id := range []int32{chest, legs} {
 		part := m.gear[id].part
@@ -130,7 +130,7 @@ func TestSpotSetPick(t *testing.T) {
 			if tt.leave {
 				b.spot = spotVisit{}
 			}
-			var naked worn
+			var naked Worn
 			plan, ok := b.wearSet(&naked)
 			if !ok || plan.pieces[slotBody] != tt.want || plan.missing[slotBody] {
 				t.Fatalf("wears chest %d (ok %v, missing %v), want %d", plan.pieces[slotBody], ok, plan.missing[slotBody], tt.want)

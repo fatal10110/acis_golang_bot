@@ -60,15 +60,15 @@ func TestTravelReagentOf(t *testing.T) {
 	m := reagentTravel()
 	for _, tt := range []struct {
 		skill, level int32
-		want         reagent
+		want         Reagent
 	}{
-		{skillGreaterMight, 1, reagent{spiritOre, 1}},
-		{skillGreaterMight, 3, reagent{spiritOre, 3}},
-		{skillGreaterMight, 4, reagent{}},
-		{skillGreaterMight, 115, reagent{spiritOre, 3}},
-		{skillHaste, 1, reagent{}},
-		{2234, 1, reagent{}},
-		{skillWindStrike, 1, reagent{}},
+		{skillGreaterMight, 1, Reagent{spiritOre, 1}},
+		{skillGreaterMight, 3, Reagent{spiritOre, 3}},
+		{skillGreaterMight, 4, Reagent{}},
+		{skillGreaterMight, 115, Reagent{spiritOre, 3}},
+		{skillHaste, 1, Reagent{}},
+		{2234, 1, Reagent{}},
+		{skillWindStrike, 1, Reagent{}},
 	} {
 		if got := m.ReagentOf(tt.skill, tt.level); got != tt.want {
 			t.Errorf("reagentOf(%d, %d) = %v, want %v", tt.skill, tt.level, got, tt.want)
@@ -78,7 +78,7 @@ func TestTravelReagentOf(t *testing.T) {
 		t.Error("Haste, with no reagent at any level, is indexed")
 	}
 	var none *TravelMap
-	if got := none.ReagentOf(skillSonicBuster, 1); got != (reagent{}) {
+	if got := none.ReagentOf(skillSonicBuster, 1); got != (Reagent{}) {
 		t.Errorf("nil map reagentOf = %v, want none", got)
 	}
 }

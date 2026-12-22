@@ -183,7 +183,7 @@ func jewelryCap(s gearSlot) int {
 // bagFills reports whether the bot carries, unworn, as many pieces of the
 // jewelry slot of template id that the gear errand would wear (upgrade) as
 // the slot takes (jewelryCap): one more from the ground is surplus.
-func (b *Brain) bagFills(id int32, w *worn) bool {
+func (b *Brain) bagFills(id int32, w *Worn) bool {
 	g, ok := b.gearItem(id)
 	if !ok {
 		return false
@@ -206,7 +206,7 @@ func (b *Brain) bagFills(id int32, w *worn) bool {
 // their slot takes: of the unworn pieces of a slot the gear errand would
 // wear (upgrade), the best scoring jewelryCap are worn next and the rest
 // are surplus, junk to sell.
-func (b *Brain) spareJewelry(w *worn) map[int32]bool {
+func (b *Brain) spareJewelry(w *Worn) map[int32]bool {
 	type piece struct {
 		id    int32
 		score float64

@@ -67,7 +67,7 @@ func newShotBrain(t *testing.T, class int32, catSpawned bool, items ...Item) *Br
 	gear, shopGear := indexGear(shotWeaponTemplates, cheapest)
 	b.cfg.Travel = &TravelMap{
 		spawns: spawns, shops: shops, cheapest: cheapest, gear: gear, shopGear: shopGear,
-		shots: builtinShots, weapons: indexWeapons(shotWeaponTemplates), spawnedSold: spawnedSold(shops, spawns),
+		shots: BuiltinShots, weapons: indexWeapons(shotWeaponTemplates), spawnedSold: spawnedSold(shops, spawns),
 	}
 	b.world.Apply(ItemList{Items: items}, t0)
 	return b
@@ -293,7 +293,7 @@ func TestShotJunk(t *testing.T) {
 			b.persona.Shots = tt.shots
 			var got []int32
 			for _, it := range b.junk() {
-				if _, shot := builtinShots[it.TemplateID]; shot {
+				if _, shot := BuiltinShots[it.TemplateID]; shot {
 					got = append(got, it.TemplateID)
 				}
 			}

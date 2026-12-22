@@ -160,15 +160,15 @@ func TestRowGLOtherArmor(t *testing.T) {
 		b := shippedBrain(t, classGladiator, 52, RoleDamage, false, 0, items...)
 		b.persona.Gear.OtherArmor = other
 		m := b.cfg.Travel
-		wearing := func(ids []int32) worn {
-			var w worn
+		wearing := func(ids []int32) Worn {
+			var w Worn
 			for _, id := range ids {
 				part := m.gear[id].part
 				w[slotOf(part)] = Item{ObjectID: id, TemplateID: id, Count: 1, BodySlot: part, Equipped: true}
 			}
 			return w
 		}
-		var naked worn
+		var naked Worn
 		plate, doom := wearing(fullPlate), wearing(doomLight)
 		plateGain, doomGain := b.armorGain(&plate, &naked), b.armorGain(&doom, &naked)
 		// The shipped verdict: Doom Light 7.45 against Full Plate 6.96, so

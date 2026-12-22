@@ -181,7 +181,7 @@ type BrainConfig struct {
 	markers botnames.Markers
 	// chat is the bot's whisper replies for the caps, carried from session
 	// to session by its Bot; nil starts an empty one.
-	chat *chatLog
+	chat *ChatLog
 	// valuables is the bot's valuables ledger and round, carried from
 	// session to session by its Bot; nil starts an empty one.
 	valuables *valuables
@@ -595,7 +595,7 @@ func NewBrain(w *World, q *Events, out Sender, clock Clock, cfg BrainConfig) *Br
 		cfg.markers = botnames.Markers{botnames.DefaultMarker}
 	}
 	if cfg.chat == nil {
-		cfg.chat = newChatLog()
+		cfg.chat = NewChatLog()
 	}
 	if cfg.valuables == nil {
 		cfg.valuables = newValuables()
