@@ -181,6 +181,9 @@ type trainerVisit struct {
 	// a new level starts the bound again.
 	since      time.Time
 	sinceLevel int32
+	// hop is the errand's gatekeeper trip to a trainer no walk reaches, and
+	// its way back (trainer_hop.go).
+	hop trainerHop
 }
 
 // reset ends the visit in progress.
@@ -342,6 +345,37 @@ func skillListBypass(id int32) string {
 func (b *Brain) ruleTrain(now time.Time) (Action, bool) {
 	t := &b.train
 	if b.trainHeld() {
+		t.hop.phase = hopNone
+	}
+	if t.hop.driving() {
+		if a, ok, done := b.hopTravel(now); done {
+			return a, ok
+		}
+	}
+	a, ok := b.trainErrand(now)
+	switch {
+	case ok:
+	case t.hop.phase == hopAway && t.npc == 0 && !t.walk.active() && (t.since.IsZero() || !b.trainersLeft(now)):
+		// The errand is over, or has no trainer left to try: the bot goes
+		// back where it came from. Between tries with one left it stays.
+		return b.hopReturn(now)
+	case t.hop.phase == hopNone && t.hop.pending && !t.hop.tried.Equal(now):
+		// A plan the last decision's searches did not finish (hopSearches).
+		if t.since.IsZero() {
+			t.hop.pending = false
+		} else if b.hopWanted(now) {
+			if a, ok, done := b.hopTravel(now); done {
+				return a, ok
+			}
+		}
+	}
+	return a, ok
+}
+
+// trainErrand is ruleTrain's errand at the trainer, the hop apart.
+func (b *Brain) trainErrand(now time.Time) (Action, bool) {
+	t := &b.train
+	if b.trainHeld() {
 		t.reset()
 		t.since = time.Time{}
 		return Action{}, false
@@ -404,6 +438,7 @@ func (b *Brain) ruleTrain(now time.Time) (Action, bool) {
 	}
 	// The way to the page, as every NPC visit's: a stand point with an open
 	// line first, then the clicks, bounded by visitClicks.
+	b.hopStand(&t.v, now)
 	a, ok := b.approach(&t.v, now)
 	if !ok {
 		b.giveUpTry(stepTalk, t.v.why, now)
@@ -465,10 +500,20 @@ func (b *Brain) startTrainerWalk(from Point, now time.Time) bool {
 		t.walk = npcVisit{}
 		return false
 	}
-	walk := b.spawnWalk(now)
 	if t.walk.active() && dist2(from, t.walk.at) <= reach {
 		return true
 	}
+	t.hop.left, t.hop.capped = t.hop.searches(), false
+	t.walk = b.trainerSpawn(from, now, reach, b.trainerWalk(now))
+	b.hopWalkAt(&t.walk)
+	return t.walk.active()
+}
+
+// trainerSpawn is the nearest spawn of a trainer of the bot's class within
+// reach (squared) of from that walk allows, its template not shunned
+// (walkShunned); the zero visit for none.
+func (b *Brain) trainerSpawn(from Point, now time.Time, reach int64, walk func(Point) bool) npcVisit {
+	t, m := &b.train, b.cfg.Travel
 	var best npcVisit
 	bestDist := int64(math.MaxInt64)
 	for _, npcID := range b.build().Kit.Trainers {
@@ -481,8 +526,7 @@ func (b *Brain) startTrainerWalk(from Point, now time.Time) bool {
 			}
 		}
 	}
-	t.walk = best
-	return best.active()
+	return best
 }
 
 // trainerLeg is the next leg of the walk to a trainer's spawn. Arrived
@@ -494,9 +538,15 @@ func (b *Brain) trainerLeg(now time.Time) (Action, bool) {
 	if a, ok := b.walkTo(&t.walk, now); ok {
 		return a, true
 	}
-	b.giveUpTry(stepWalk, t.walk.why, now)
+	why := t.walk.why
+	b.giveUpTry(stepWalk, why, now)
 	t.walkShunned.set(t.walk.npcID, now.Add(visitShunFor))
 	t.walk = npcVisit{}
+	if why == reasonUnreachable && b.hopWanted(now) {
+		if a, ok, done := b.hopTravel(now); done {
+			return a, ok
+		}
+	}
 	return Action{}, false
 }
 

@@ -11,7 +11,7 @@ import (
 	"github.com/fatal10110/acis_golang_bot/internal/botwire"
 )
 
-// Features: pvp, combat.
+// Features: pvp, combat, playerhunting.
 //
 // A war mark ends with the bot's own clan, which is read from the applied
 // world: the event that changes the clan is the one that drops the mark.
