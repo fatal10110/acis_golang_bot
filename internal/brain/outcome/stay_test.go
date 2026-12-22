@@ -96,12 +96,12 @@ func TestArriveReadsTheModel(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			r, sp := arrivalRig(t)
+			r, _ := arrivalRig(t)
 			r.o.cfg.Spots = botclient.NewSpotRegistry([]datapack.Spot{{
 				Maker: "wolves", Center: datapack.Point{X: 100, Y: 200}, MinLevel: 10, MaxLevel: 12, AggroLevel: 12, Aggressive: 10,
 				AggroRange: 1000, ClanRange: 300, RunSpeed: 118.8, Area: 1.08e7, Mobs: []datapack.Mob{mob},
 			}}, 1)
-			sp = spots.New(spots.Deps{World: r.w, Persona: r.o.p, Cfg: r.o.cfg, Hooks: spots.Hooks{
+			sp := spots.New(spots.Deps{World: r.w, Persona: r.o.p, Cfg: r.o.cfg, Hooks: spots.Hooks{
 				Profile: func() charmodel.Profile {
 					return charmodel.Profile{MaxHP: 500, PAtk: 30, PDef: 100, PAtkSpd: 400, Accuracy: 50, Evasion: 40, RunSpeed: 120}
 				},
