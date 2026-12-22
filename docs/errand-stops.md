@@ -26,7 +26,10 @@ One count is one call of `giveUp`
 - **No rate can be read.** Nothing counts the visits that started or succeeded, so a row has a
   count and the number of accounts that wrote it, and no share of attempts.
 - **A give-up is not always the end of an errand.** The trainer errand, for one, drops the
-  trainer or the spawn it failed at and goes on to another.
+  trainer or the spawn it failed at and goes on to another. When none is left to walk to, a walk
+  that ended `unreachable` may be followed by a gatekeeper hop to a landing from which a walk
+  reaches one (#1408): the try still counts as `trainer` / `walk` / `unreachable`, and the hop's
+  own failures are `trip` rows. Both the table below and its counts predate the hop.
 - **One failure can stand in two rows.** A supply trip that its gatekeeper trip fails records
   the `trip` row and a `supply` row.
 - **`talk` is the whole approach to an NPC:** the walk to its spawn while it is out of sight,

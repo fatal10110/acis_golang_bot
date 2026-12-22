@@ -206,10 +206,10 @@ func (b *Brain) endOwnVisits(now time.Time) {
 
 // ownTrip reports whether a gatekeeper trip of the bot's own is on: neither
 // its leader's (travelTrip.follow) nor one a rule above "follow" owns (a
-// supply or arena trip).
+// supply or arena trip, or the trainer errand's hop).
 func (b *Brain) ownTrip() bool {
 	tr := &b.trip
-	return tr.v.active() && !tr.follow && !b.supplyTrip.active() && !b.pvp.arena.active()
+	return tr.v.active() && !tr.follow && !b.supplyTrip.active() && !b.pvp.arena.active() && !b.train.hop.driving()
 }
 
 // townVisits are the NPC visits of the errands a member of a player's

@@ -698,6 +698,7 @@ func (b *Brain) tripTeleported(now time.Time) {
 		return
 	}
 	onward := tr.onward
+	b.train.hop.teleported(tr.step == tripGone)
 	tr.end(now, 0)
 	tr.onward = onward
 	b.spot.retryAt = time.Time{}
@@ -818,6 +819,31 @@ func (b *Brain) starterTrip(here navPoint, now time.Time, onward int) bool {
 // (storeTownRadius for planTown, arenaLanding for planArena). It reports
 // whether it planned a trip.
 func (b *Brain) planPath(here navPoint, now time.Time, towns []Point, within float64, tiers ...func(int) bool) bool {
+	return b.planQuery(here, now, pathQuery{towns: towns, within: within, tiers: tiers})
+}
+
+// pathQuery is what a trip search looks for (planQuery, searchPath).
+type pathQuery struct {
+	// towns and within are the goal of planPath's town search; tiers the
+	// spots it looks for, in order, when towns is nil.
+	towns  []Point
+	within float64
+	tiers  []func(int) bool
+	// landing, when set, is the goal instead: a destination the label
+	// passes, the label carrying the landing's place (p), the path's fares
+	// (price) and its teleports (hops). The trainer errand's (hopPlan).
+	landing func(tripLabel) bool
+	// maxHops, when positive, bounds the path's teleports; noGap lets the
+	// search run within TravelPolicy.Gap of the last trip.
+	maxHops int
+	noGap   bool
+	// budget is the most the path's fares may sum to, set by planQuery.
+	budget int32
+}
+
+// planQuery is planPath for any pathQuery: it plans the cheapest path that
+// reaches the query's goal and takes its first teleport as the bot's trip.
+func (b *Brain) planQuery(here navPoint, now time.Time, q pathQuery) bool {
 	if !b.persona.Has(FeatureGatekeeperTrip) {
 		return false
 	}
@@ -825,18 +851,44 @@ func (b *Brain) planPath(here navPoint, now time.Time, towns []Point, within flo
 	onward := tr.onward
 	// A karma bot takes no gatekeeper (players.properties KarmaPlayerCanUseGK,
 	// folk_bypass.go): it walks its karma route (docs/pvp/karma.md).
-	if m == nil || tr.v.active() || p.MaxPrice <= 0 || s.Karma > 0 || (onward == 0 && !tr.endedAt.IsZero() && now.Sub(tr.endedAt) < p.Gap) {
+	if m == nil || tr.v.active() || p.MaxPrice <= 0 || s.Karma > 0 || (onward == 0 && !q.noGap && !tr.endedAt.IsZero() && now.Sub(tr.endedAt) < p.Gap) {
 		return false
 	}
 	tr.onward = 0
-	maxHops := math.MaxInt
-	if onward > 0 {
-		maxHops = onward
+	if onward > 0 && (q.maxHops == 0 || onward < q.maxHops) {
+		q.maxHops = onward
 	}
-	var budget int32
+	q.budget = b.tripBudget()
+	l, ok := b.searchPath(here, now, q)
+	if !ok {
+		return false
+	}
+	g := m.Gate(l.gk)
+	tr.v = npcVisit{npcID: g.npcID, at: g.at}
+	tr.step, tr.gk, tr.dest, tr.onward, tr.price, tr.goal = tripTalk, l.gk, l.dest, l.hops-1, int64(l.price), l.p.at
+	return true
+}
+
+// tripBudget is the most one trip may cost the bot: Travel.MaxPrice, and no
+// more than the adena it carries.
+func (b *Brain) tripBudget() int32 {
 	if it, ok := b.world.Inventory.ByTemplate(adenaID); ok {
-		budget = min(p.MaxPrice, it.Count)
+		return min(b.persona.Travel.MaxPrice, it.Count)
 	}
+	return 0
+}
+
+// searchPath is planPath's Dijkstra from here, which plans nothing: the
+// label of the cheapest path to the query's goal, within its budget and its
+// hops. It reads the bot's shuns and the gatekeepers' seals but changes
+// nothing of the trip.
+func (b *Brain) searchPath(here navPoint, now time.Time, q pathQuery) (tripLabel, bool) {
+	m, tr, p, s := b.cfg.Travel, &b.trip, &b.persona.Travel, &b.world.Self
+	maxHops := math.MaxInt
+	if q.maxHops > 0 {
+		maxHops = q.maxHops
+	}
+	budget := q.budget
 	speed := float64(max(s.RunSpeed, s.WalkSpeed))
 	if speed <= 0 {
 		speed = tripSpeed
@@ -848,7 +900,8 @@ func (b *Brain) planPath(here navPoint, now time.Time, towns []Point, within flo
 		ok bool
 	}
 	gks := make(map[int]located)
-	if towns != nil {
+	tiers := q.tiers
+	if q.towns != nil || q.landing != nil {
 		tiers = []func(int) bool{nil}
 	}
 	for _, fits := range tiers {
@@ -876,10 +929,7 @@ func (b *Brain) planPath(here navPoint, now time.Time, towns []Point, within flo
 			expanded++
 			switch l.key.kind {
 			case tripSpot, tripTown:
-				g := m.Gate(l.gk)
-				tr.v = npcVisit{npcID: g.npcID, at: g.at}
-				tr.step, tr.gk, tr.dest, tr.onward, tr.price, tr.goal = tripTalk, l.gk, l.dest, l.hops-1, int64(l.price), l.p.at
-				return true
+				return l, true
 			case tripGatekeeper:
 				if l.hops >= maxHops {
 					continue
@@ -899,11 +949,15 @@ func (b *Brain) planPath(here navPoint, now time.Time, towns []Point, within flo
 					}
 					dl := tripLabel{key: tripKey{kind: tripDestination, at: d.at}, p: dp, cost: l.cost + float64(d.price), price: price, hops: l.hops + 1, gk: gk, dest: first}
 					push(dl)
-					for ti, t := range towns {
-						if Dist2D(d.at, t) <= within {
+					for ti, t := range q.towns {
+						if Dist2D(d.at, t) <= q.within {
 							dl.key = tripKey{kind: tripTown, i: ti}
 							push(dl)
 						}
+					}
+					if q.landing != nil && q.landing(dl) {
+						dl.key = tripKey{kind: tripTown, i: -1, at: d.at}
+						push(dl)
 					}
 				}
 				continue
@@ -927,12 +981,12 @@ func (b *Brain) planPath(here navPoint, now time.Time, towns []Point, within flo
 					push(tripLabel{key: tripKey{kind: tripGatekeeper, i: gi}, p: at.p, cost: l.cost + walk(d), price: l.price, hops: l.hops, gk: l.gk, dest: l.dest})
 				}
 			}
-			if l.key.kind == tripDestination && towns == nil {
+			if l.key.kind == tripDestination && q.towns == nil && q.landing == nil {
 				b.tripSpots(l, reach, walk, now, fits, push)
 			}
 		}
 	}
-	return false
+	return tripLabel{}, false
 }
 
 // tripSpots pushes the walks from destination l to the spots within reach
