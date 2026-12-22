@@ -15,16 +15,17 @@ const (
 	// what they are: well over what a bot sees in a busy town, far under the
 	// piles a region holds after a long run (16000 items, #1391).
 	groundLogOver = 500
-	// groundLogEvery is the least time between two lines of one session, so a
-	// bot that stays by a pile writes six lines an hour at most.
+	// groundLogEvery is the least time between two lines of one bot, across its
+	// sessions, so a bot that stays by a pile writes six lines an hour at most.
 	groundLogEvery = 10 * time.Minute
 	// groundLogTop is how many templates the line names.
 	groundLogTop = 5
 )
 
-// groundLog is the session's state of the ground-pile line.
+// groundLog is the brain's state of the ground-pile line.
 type groundLog struct {
-	// last is when the line was last written; zero before the first.
+	// last is when the bot last wrote the line, in this session or an earlier
+	// one (botLink.groundLogged); zero before the first.
 	last time.Time
 }
 
@@ -33,14 +34,18 @@ type groundLog struct {
 // the last one. It runs on the brain's goroutine once a decision, never per
 // item event; under the threshold or inside the spacing it costs two
 // comparisons, and above it one pass over the pile once the spacing is up.
-// A new session starts over (the brain is built per session), so a bot that
-// reconnects into a pile logs again; the login pacing bounds those.
+// The Bot keeps the time (botLink.groundLogged) like the workshop's hold, so
+// a bot that reconnects into the pile does not log it again inside the
+// spacing; without a link the spacing is the brain's own.
 func (b *Brain) groundLogTick(now time.Time) {
 	g := &b.groundLog
 	if len(b.world.Ground) <= groundLogOver || !g.last.IsZero() && now.Sub(g.last) < groundLogEvery {
 		return
 	}
 	g.last = now
+	if l := b.cfg.link; l != nil {
+		l.groundLogged = now
+	}
 	p := tallyGround(b.world.Ground, func(id int32) bool { _, ok := b.gearItem(id); return ok })
 	b.cfg.log.Info("ground pile in sight", "items", p.items, "adena", p.adena, "equippable", p.equippable,
 		"other", p.other, "top", p.topList(groundLogTop), "at", logPoint(b.world.Self.Position(now)))

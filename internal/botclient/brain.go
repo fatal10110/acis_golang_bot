@@ -631,6 +631,7 @@ func NewBrain(w *World, q *Events, out Sender, clock Clock, cfg BrainConfig) *Br
 		b.mail = cfg.link.mail
 		b.craft.resumeFrom(cfg.link.crafter)
 		b.ws.craftHold = cfg.link.workshopHold
+		b.groundLog.last = cfg.link.groundLogged
 	}
 	if cfg.Persona.ClanMember {
 		b.wireMember()

@@ -264,7 +264,7 @@ GOMEMLIMIT=1GiB bots swarm \
   (`internal/botclient/meter.go`, which states adena's known error). A session still running, or a
   process that was killed, has no line: stop the bots before reading a run's numbers.
 - A bot with more than 500 items on the ground in sight logs one `ground pile in sight` line
-  (stderr, with the `account`), at most one every 10 minutes per session, from the bot's first
+  (stderr, with the `account`), at most one every 10 minutes per bot (across its sessions), from the bot's first
   decision that sees the pile (`internal/botclient/ground_log.go`; a bot cut off before its first
   decision logs nothing). `items` counts ground items, not stack sizes: a pile of 100000 adena is
   one. `adena` is template 57; `equippable` the templates in the bot's gear table (weapons and
@@ -273,7 +273,7 @@ GOMEMLIMIT=1GiB bots swarm \
   what a pile is made of (#1391): the server destroys no adena 57, Ancient Adena 5575, Festival
   Adena 6673 or equipment on the ground (`AutoDestroy...Time` 0), so a `top` made of those is the
   pile that does not expire. The line changes nothing the bot picks up. A bot that reconnects
-  into the pile logs again, once a session.
+  into the pile keeps the 10 minutes of its last line.
 - The FE2 rest rule `rest-with-party` is on for every bot by default (`-rest-with-party-share 0`
   turns it off). To try another on part of the fleet, give it a share of the bots, for example
   `-rest-plain-hit-share 0.5` ([`cli.md`](cli.md), Rest switches; `bots ui` takes these flags
