@@ -4,14 +4,15 @@
 // model of the players in sight (the opponent records, the owners of the
 // summons, the collision radii, the war marks, the duel), MayFight's fight
 // rule with the rule that matched (docs/pvp/targets.md), the arenas, the
-// area and pole bystander rule, the PvP layer's record of the bot's casts and
-// its kite, and the sighted buff. It is layer 1 of the feature tree after
+// area and pole bystander rule, the PvP layer's record of the bot's casts,
+// and the sighted buff. It is layer 1 of the feature tree after
 // combat, spots and usemeter, and imports botclient only through its exported
 // surface (#1152).
 //
 // A Pvp is owned by the brain's goroutine, like the world it reads. It starts
-// no goroutine. The only frames it asks for are the kite walk (KiteWalk, one
-// MoveBackwardToLocation through the walker's pacing) and the sighted buff
+// no goroutine. The only frames it asks for are the pole wielder's walk (PoleReposition, one
+// MoveBackwardToLocation, held until the bot reached the last stand point or a
+// swing time passed, through the kernel's frame pacer) and the sighted buff
 // (SightedBuff, one cast through combat's CastOn, bound by the cast timeout,
 // the skill's reuse and the frame pacer); the kernel's one send sends them.
 //

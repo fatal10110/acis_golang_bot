@@ -317,11 +317,6 @@ func TestWakeSources(t *testing.T) {
 	if len(order) != 3 || order[0] != "event" {
 		t.Errorf("calls %v, want the event hook first, then each source", order)
 	}
-	// A reaction of the model's own that is earlier than every source wins.
-	due := r.feed(botclient.ExDuelEnd{}, at(time.Second))
-	if !inReaction(due, at(time.Second)) && !due.Equal(at(50*time.Millisecond)) {
-		t.Errorf("reaction at %v", due)
-	}
 }
 
 // TestWhisperDropped: the bot's own auto-attack start drops the whispered

@@ -234,10 +234,12 @@ func (p *Pvp) StandIn(id int32, now time.Time) int32 {
 // defeated at 1 HP by the party window (the server refuses a click on a frozen
 // duellist, network/duel.go refuseFrozenDuellist); in a PvP zone everyone, as
 // nothing flags it there (character_pvpflag.go skillTargetFlagsPvP); else the
-// policy's MaySupport: combat's Hooks.SupportAllowed. Off: the policy's.
+// policy's MaySupport: combat's Hooks.SupportAllowed. Off: only a player with no
+// flag and no karma, for a nil Pvp has no persona to ask (it fails closed: a
+// caller with pvp off asks the persona's PvPPolicy.MaySupport itself).
 func (p *Pvp) SupportAllowed(id int32, o *botclient.Object, now time.Time) bool {
 	if p == nil {
-		return true
+		return o != nil && clean(o)
 	}
 	if p.InDuel(now) {
 		if d := p.live(now); d.Party && d.Phase == DuelFighting {

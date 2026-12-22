@@ -76,6 +76,44 @@ func TestAreaBystander(t *testing.T) {
 	}
 }
 
+// TestAreaBystanderArena: in an arena a karma-free player in reach of the area
+// hit is held unless the bot's arena has him at least arenaEdge inside, or he
+// is a party member. The target stands at x 1900 (100 from the edge at 2000),
+// the bystanders within Wild Sweep's reach of it (159 and their own radius).
+func TestAreaBystanderArena(t *testing.T) {
+	tests := []struct {
+		name  string
+		setup func(r *rig)
+		held  bool
+	}{
+		{"a clean player well inside", func(r *rig) { r.player(thirdID, "x", Point{X: 1750}, 0, 0) }, false},
+		{"a clean player 151 from the edge", func(r *rig) { r.player(thirdID, "x", Point{X: 1849}, 0, 0) }, false},
+		{"a clean player in the edge band", func(r *rig) { r.player(thirdID, "x", Point{X: 1950}, 0, 0) }, true},
+		{"a clean player 149 from the edge", func(r *rig) { r.player(thirdID, "x", Point{X: 1851}, 0, 0) }, true},
+		{"a clean player on the edge band's border", func(r *rig) { r.player(thirdID, "x", Point{X: 1850}, 0, 0) }, false},
+		{"a clean player outside the arena", func(r *rig) { r.player(thirdID, "x", Point{X: 2050}, 0, 0) }, true},
+		{"a party member in the edge band", func(r *rig) {
+			r.player(thirdID, "x", Point{X: 1950}, 0, 0)
+			r.w.Party = botclient.Party{LeaderID: thirdID, Members: map[int32]*botclient.PartyMate{thirdID: {}}}
+		}, false},
+		{"a party member outside the arena", func(r *rig) {
+			r.player(thirdID, "x", Point{X: 2050}, 0, 0)
+			r.w.Party = botclient.Party{LeaderID: thirdID, Members: map[int32]*botclient.PartyMate{thirdID: {}}}
+		}, false},
+		{"a player with karma in the edge band", func(r *rig) { r.player(thirdID, "x", Point{X: 1950}, 0, 20) }, false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			r := newRig(t, botclient.PvPPolicy{FightFlagged: true}, arena, Hooks{})
+			r.player(foeID, foeName, Point{X: 1900}, 1, 0)
+			tt.setup(r)
+			if got := r.p.areaHeld(foeID, wildSweep, t0); got != tt.held {
+				t.Errorf("areaHeld = %v, want %v", got, tt.held)
+			}
+		})
+	}
+}
+
 // TestAreaInADuel: in a duel any player but the opponent, any summon and any
 // attackable NPC in reach holds an area step, offensive or not.
 func TestAreaInADuel(t *testing.T) {
@@ -205,6 +243,67 @@ func TestStepHeld(t *testing.T) {
 	}
 	if !r.p.CastInRange(foeID, deflect, t0) {
 		t.Error("a cast with no approach needs a range")
+	}
+}
+
+// TestStepHeldPole: a step the server follows with a swing is held by the
+// pole's bystander rule, a damage step with no swing is not.
+func TestStepHeldPole(t *testing.T) {
+	tests := []struct {
+		name      string
+		pole      bool
+		bystander bool
+		skill     int32
+		held      bool
+	}{
+		{"a swung step, a pole and a flagged bystander in the cone", true, true, slamSkill, true},
+		{"a swung step with no pole", false, true, slamSkill, false},
+		{"a swung step, no bystander", true, false, slamSkill, false},
+		{"a skill with no swing, a pole and a bystander", true, true, windStrike, false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			r := bystanderRig(t, zones{}, Hooks{})
+			if tt.pole {
+				r.wield(1, poleItem, rhand)
+			}
+			if tt.bystander {
+				r.player(thirdID, "x", Point{X: 70, Y: 5}, 1, 0)
+			}
+			if got := r.p.StepHeld(foeID, tt.skill, t0); got != tt.held {
+				t.Errorf("StepHeld = %v, want %v", got, tt.held)
+			}
+		})
+	}
+}
+
+// TestPoleRepositionPaced: a stand point goes out only once the bot reached
+// the last or a swing time passed; one that was reached, or a bot that never
+// moved, gets a new one at once.
+func TestPoleRepositionPaced(t *testing.T) {
+	setup := func() *rig {
+		r := bystanderRig(t, zones{}, Hooks{})
+		r.wield(1, poleItem, rhand)
+		r.player(thirdID, "x", Point{X: 60, Y: 60}, 1, 0)
+		if a := r.p.PoleReposition(foeID, t0); a.Kind() != botclient.ActMove {
+			t.Fatalf("first reposition = %v, want a move", a.Kind())
+		}
+		return r
+	}
+	r := setup()
+	sw := r.w.SwingLength()
+	// The bot walks away along -x for longer than a swing.
+	r.w.Apply(botclient.MoveToLocation{ObjectID: selfID, Origin: Point{}, Dest: Point{X: -30000}}, t0)
+	if a := r.p.PoleReposition(foeID, at(sw-time.Millisecond)); a.Kind() == botclient.ActMove {
+		t.Error("a second walk within a swing of the first, while the bot still walks")
+	}
+	if a := r.p.PoleReposition(foeID, at(sw)); a.Kind() != botclient.ActMove {
+		t.Errorf("reposition after a swing time = %v, want a move", a.Kind())
+	}
+	// A bot that stopped (never moved) gets the next point at once.
+	r = setup()
+	if a := r.p.PoleReposition(foeID, at(time.Millisecond)); a.Kind() != botclient.ActMove {
+		t.Errorf("reposition of a stopped bot = %v, want a move", a.Kind())
 	}
 }
 

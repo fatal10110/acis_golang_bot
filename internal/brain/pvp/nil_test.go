@@ -73,7 +73,12 @@ func TestNilReceivers(t *testing.T) {
 	}
 	p.AddWake(func(botclient.Event, time.Time) time.Time { return t0 })
 	if !p.SupportAllowed(foeID, o, t0) {
-		t.Error("a nil Pvp refuses support")
+		t.Error("a nil Pvp refuses a clean player support")
+	}
+	flagged := &botclient.Object{PvPFlag: 1}
+	karma := &botclient.Object{Karma: 5}
+	if p.SupportAllowed(foeID, flagged, t0) || p.SupportAllowed(foeID, karma, t0) || p.SupportAllowed(foeID, nil, t0) {
+		t.Error("a nil Pvp supports a flagged or karma player, or nobody")
 	}
 }
 

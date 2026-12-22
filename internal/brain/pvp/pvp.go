@@ -114,8 +114,7 @@ type Hooks struct {
 
 	// What the later thirds and partypvp keep per object in sight: Forget
 	// drops what they hold of object id (it left sight), ForgetPet what they
-	// hold of summon id (it is a non-summon now, or a summon's NPCInfo
-	// replaced it), ForgetAll everything (the bot's own warp behind a loading
+	// hold of summon id (it is a non-summon now), ForgetAll everything (the bot's own warp behind a loading
 	// screen): none.
 	Forget    func(id int32)
 	ForgetPet func(id int32)
@@ -133,7 +132,7 @@ type Deps struct {
 	// Combat is the combat of the brain, which pvp's fight rule is the
 	// fact of.
 	Combat *combat.Combat
-	// Walker is the walker of the brain, which the kite walks through.
+	// Walker is the walker of the brain, which PoleReposition reads.
 	Walker *walk.Walker
 	// Rand is the brain's random source, owned by its goroutine: the
 	// reaction delay draws from it. Nil is a source of its own.

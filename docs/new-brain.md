@@ -320,6 +320,14 @@ decline is the `duels` row after `pvp`'s reaction to the challenge: `prompts, du
 `combat`'s `attacked` row: `goal, combat`). Their bodies are unchanged; they register with the last
 of their features.
 
+Five specs were retagged when the first third of `pvp` landed (#1157), comment only, so that each
+registers with the feature whose rule it plays: `TestSpecHunterGuardStopsTheAttack`,
+`TestSpecHunterGuardEscapesTheCast` and `TestSpecOrderGuardBeforeFightCount` (`pvp, guard`),
+`TestSpecOrderKarmaFilterBeforeRules` (`pvp, kernel, guard, training`: at karma 0 it clicks the
+trainer, the row `train`, so `guard` alone would make it due on pvp-b) and
+`TestSpecOrderPvPAfterApply` (`pvp, combat, playerhunting`: the war-enemy hunt). Their bodies are
+unchanged.
+
 `TestSpecInspection` was retagged when `inspect` landed (#1157), because its body asks for the
 parts of three features above the inspect, the valuables ledger, a workshop's market state and the
 open recipe project (`inspect, kernel, valuables, workshop, project`). Its body is unchanged; it
@@ -655,7 +663,8 @@ them there:
   interface (`Hooks.PartyFoes`, none while partypvp is off). `partySkillHeld` is no hook: combat
   works it out from `SupportAllowed` over the members within `partyBuffReach`, so a party heal near
   a flagged mate waits with pvp off as well (the off answer of `SupportAllowed` is the persona's
-  `PvPPolicy.MaySupport`). `unfought` asks `mayFightKind`, the fallback of `Fight` below, for what
+  `PvPPolicy.MaySupport`; a nil `*pvp.Pvp` has no persona and fails closed, a clean player only, so
+  a caller with pvp off asks the policy itself). `unfought` asks `mayFightKind`, the fallback of `Fight` below, for what
   the present code asks `fightRule`. The record of the items the bot used (`usedAt`, which the
   potions' reuse reads) is `combat`'s, written by the sent hook `usedAtSent` and read with
   `Combat.UsedAt`; the other readers of it (buff potion, death penalty, pvp's items) call it down.

@@ -47,6 +47,26 @@ func TestMaySummon(t *testing.T) {
 			}, FightNone,
 		},
 		{
+			"a clan ally's summon", flagged,
+			zones{},
+			Hooks{},
+			func(r *rig) {
+				r.w.Self.AllyID = 5
+				r.feed(botclient.CharInfo{ObjectID: foeID, Name: "owner", AllyID: 5, Pos: Point{X: 30}}, t0)
+				r.summon(summonID, "owner", Point{X: 30}, 1, 0)
+			}, FightNone,
+		},
+		{
+			"a command channel mate's summon", flagged,
+			zones{},
+			Hooks{},
+			func(r *rig) {
+				r.w.Channel = botclient.Channel{Open: true, Parties: map[int32]*botclient.ChannelParty{thirdID: {Members: map[int32]bool{foeID: true}}}}
+				r.feed(botclient.CharInfo{ObjectID: foeID, Name: "owner", Pos: Point{X: 30}}, t0)
+				r.summon(summonID, "owner", Point{X: 30}, 1, 0)
+			}, FightNone,
+		},
+		{
 			"a flagged owner in sight is fought first", flagged,
 			zones{},
 			Hooks{},

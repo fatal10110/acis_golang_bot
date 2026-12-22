@@ -45,6 +45,8 @@ const (
 	rootSkill = int32(1100)
 	dotSkill  = int32(1200)
 	sealSkill = int32(1300)
+	// slamSkill is a stun the server follows with a swing (NextActionAttack).
+	slamSkill = int32(1400)
 
 	bowItem  = int32(14)
 	arrow    = int32(17)
@@ -109,6 +111,7 @@ func travelMap(z zones) *botclient.TravelMap {
 			{ID: rootSkill, Level: 1}:  {ID: rootSkill, CastRange: 600, Target: "ONE", Type: "ROOT", Effects: []datapack.Effect{{Name: "Root", Time: 10, Count: 1}}},
 			{ID: dotSkill, Level: 1}:   {ID: dotSkill, CastRange: 600, Target: "ONE", Type: "DOT", Effects: []datapack.Effect{{Name: "DamOverTime", Time: 3, Count: 5}}},
 			{ID: sealSkill, Level: 1}:  {ID: sealSkill, CastRange: 0, Target: "AURA", Type: "DEBUFF", Offensive: true},
+			{ID: slamSkill, Level: 1}:  {ID: slamSkill, CastRange: 40, Target: "ONE", Type: "STUN", Offensive: true, NextActionAttack: true},
 		},
 	}, botclient.SupplyConfig{})
 }
@@ -121,7 +124,7 @@ func newRig(t testing.TB, policy botclient.PvPPolicy, z zones, hooks Hooks) *rig
 	w.Apply(botclient.UserInfo{ObjectID: selfID, Name: "bot7", RunSpeed: 100, WalkSpeed: 50, Running: true, HP: 100, MaxHP: 100}, t0)
 	w.Self.HP, w.Self.MaxHP, w.Self.MP, w.Self.MaxMP, w.Self.Level, w.Self.ClassID = 100, 100, 100, 100, 40, 10
 	w.Apply(botclient.SkillList{Skills: []botclient.KnownSkill{
-		{ID: windStrike, Level: 1}, {ID: wildSweep, Level: 1}, {ID: healSkill, Level: 1}, {ID: longHeal, Level: 1}, {ID: deflect, Level: 1},
+		{ID: windStrike, Level: 1}, {ID: wildSweep, Level: 1}, {ID: healSkill, Level: 1}, {ID: longHeal, Level: 1}, {ID: deflect, Level: 1}, {ID: slamSkill, Level: 1},
 	}}, t0)
 	persona := &botclient.Persona{BlacklistFor: time.Minute, PvP: policy}
 	cfg := &botclient.BrainConfig{Travel: travelMap(z), PvPReactMin: 200 * time.Millisecond, PvPReactMax: 600 * time.Millisecond}
