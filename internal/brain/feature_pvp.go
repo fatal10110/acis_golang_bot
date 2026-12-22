@@ -56,4 +56,5 @@ func wirePvP(b *Brain) {
 		h.PoleHeld = p.PoleHeld
 		h.PoleReposition = p.PoleReposition
 	}
+	wirePvPBuffs(b, p)
 }
