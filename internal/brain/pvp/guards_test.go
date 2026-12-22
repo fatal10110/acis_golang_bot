@@ -151,8 +151,8 @@ func TestGuardArenaEdge(t *testing.T) {
 }
 
 // TestGuardWake: an event the stop reads wakes the brain at the next frame while
-// a stop is due, and not otherwise; a walk of the watched opponent toward the
-// edge wakes it at the frame it crosses the margin.
+// a stop is due, and not otherwise (the walk toward the edge is
+// TestGuardEdgeWalk's).
 func TestGuardWake(t *testing.T) {
 	r := guardRig(t, zones{})
 	ev := botclient.CharInfo{ObjectID: foeID}

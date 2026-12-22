@@ -73,8 +73,13 @@ type rig struct {
 	persona *botclient.Persona
 }
 
-// zones are the zones of the tests' travel map.
-type zones struct{ arenas []datapack.Zone }
+// zones are the zones of the tests' travel map, and the skills and class
+// templates a test adds to its datapack.
+type zones struct {
+	arenas  []datapack.Zone
+	skills  map[datapack.SkillRef]datapack.Skill
+	classes map[int32]datapack.Class
+}
 
 // box is a cuboid arena from (x0, y0) to (x1, y1) between heights -1000 and
 // 1000.
@@ -93,26 +98,31 @@ func box(x0, x1, y0, y1 int) datapack.Zone {
 // travelMap is a travel map of the skills the tests cast, a bow with its
 // arrows, a pole and the arenas in z.
 func travelMap(z zones) *botclient.TravelMap {
+	skills := map[datapack.SkillRef]datapack.Skill{
+		{ID: windStrike, Level: 1}: {ID: windStrike, CastRange: 600, Magic: true, Target: "ONE", Offensive: true, Type: "MDAM"},
+		{ID: wildSweep, Level: 1}:  {ID: wildSweep, CastRange: 40, Target: "AREA", Type: "PDAM", Offensive: true, Radius: 150},
+		{ID: healSkill, Level: 1}:  {ID: healSkill, CastRange: 600, Target: "ONE", Type: "HEAL", HitTime: 1500 * time.Millisecond},
+		{ID: longHeal, Level: 1}:   {ID: longHeal, CastRange: 600, Target: "ONE", Type: "HEAL", HitTime: 5 * time.Second},
+		{ID: deflect, Level: 1}:    {ID: deflect, CastRange: -1, Target: "SELF", Type: "BUFF"},
+		{ID: stunSkill, Level: 1}:  {ID: stunSkill, CastRange: 40, Target: "ONE", Type: "STUN", Effects: []datapack.Effect{{Name: "Stun", Time: 9, Count: 1}}},
+		{ID: rootSkill, Level: 1}:  {ID: rootSkill, CastRange: 600, Target: "ONE", Type: "ROOT", Effects: []datapack.Effect{{Name: "Root", Time: 10, Count: 1}}},
+		{ID: dotSkill, Level: 1}:   {ID: dotSkill, CastRange: 600, Target: "ONE", Type: "DOT", Effects: []datapack.Effect{{Name: "DamOverTime", Time: 3, Count: 5}}},
+		{ID: sealSkill, Level: 1}:  {ID: sealSkill, CastRange: 0, Target: "AURA", Type: "DEBUFF", Offensive: true},
+		{ID: slamSkill, Level: 1}:  {ID: slamSkill, CastRange: 40, Target: "ONE", Type: "STUN", Offensive: true, NextActionAttack: true},
+	}
+	for ref, sk := range z.skills {
+		skills[ref] = sk
+	}
 	return botclient.NewTravelMap(&datapack.Datapack{
 		Restarts: &restart.Table{}, Spawnlist: &datapack.Spawnlist{},
-		Zones: datapack.Zones{Arenas: z.arenas},
+		Zones:   datapack.Zones{Arenas: z.arenas},
+		Classes: z.classes,
 		Items: map[int32]datapack.Item{
 			bowItem:  {Type: "Weapon", Kind: "BOW", BodyPart: "lrhand", Price: 100},
 			arrow:    {Type: "EtcItem", Kind: "ARROW"},
 			poleItem: {Type: "Weapon", Kind: "POLE", BodyPart: "rhand", Price: 100},
 		},
-		Skills: map[datapack.SkillRef]datapack.Skill{
-			{ID: windStrike, Level: 1}: {ID: windStrike, CastRange: 600, Magic: true, Target: "ONE", Offensive: true, Type: "MDAM"},
-			{ID: wildSweep, Level: 1}:  {ID: wildSweep, CastRange: 40, Target: "AREA", Type: "PDAM", Offensive: true, Radius: 150},
-			{ID: healSkill, Level: 1}:  {ID: healSkill, CastRange: 600, Target: "ONE", Type: "HEAL", HitTime: 1500 * time.Millisecond},
-			{ID: longHeal, Level: 1}:   {ID: longHeal, CastRange: 600, Target: "ONE", Type: "HEAL", HitTime: 5 * time.Second},
-			{ID: deflect, Level: 1}:    {ID: deflect, CastRange: -1, Target: "SELF", Type: "BUFF"},
-			{ID: stunSkill, Level: 1}:  {ID: stunSkill, CastRange: 40, Target: "ONE", Type: "STUN", Effects: []datapack.Effect{{Name: "Stun", Time: 9, Count: 1}}},
-			{ID: rootSkill, Level: 1}:  {ID: rootSkill, CastRange: 600, Target: "ONE", Type: "ROOT", Effects: []datapack.Effect{{Name: "Root", Time: 10, Count: 1}}},
-			{ID: dotSkill, Level: 1}:   {ID: dotSkill, CastRange: 600, Target: "ONE", Type: "DOT", Effects: []datapack.Effect{{Name: "DamOverTime", Time: 3, Count: 5}}},
-			{ID: sealSkill, Level: 1}:  {ID: sealSkill, CastRange: 0, Target: "AURA", Type: "DEBUFF", Offensive: true},
-			{ID: slamSkill, Level: 1}:  {ID: slamSkill, CastRange: 40, Target: "ONE", Type: "STUN", Offensive: true, NextActionAttack: true},
-		},
+		Skills: skills,
 	}, botclient.SupplyConfig{})
 }
 

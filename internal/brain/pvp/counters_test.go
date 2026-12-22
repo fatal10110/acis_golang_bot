@@ -142,13 +142,24 @@ func TestSummonPays(t *testing.T) {
 	if r.p.summonPaysOff(summonID, foeID, t0) {
 		t.Error("a summon under twice its owner's damage pays")
 	}
+	// Once it is the bot's target the owner's damage alone is the bar: 15 against
+	// 10 is no flip untargeted and a pay targeted.
+	r.w.Target = summonID
+	if !r.p.summonPaysOff(summonID, foeID, t0) {
+		t.Error("the targeted summon over its owner's damage does not pay")
+	}
+	r.w.Target = 0
 	hit(summonID, 10)
 	if !r.p.summonPaysOff(summonID, foeID, t0) {
 		t.Error("a summon over twice its owner's damage does not pay")
 	}
 	r.w.Target = summonID
-	if r.p.summonPaysOff(summonID, foeID, t0) != (r.w.Attackers[summonID].Damage > r.w.Attackers[foeID].Damage) {
-		t.Error("the target's summon is not held to the owner's alone")
+	if !r.p.summonPaysOff(summonID, foeID, t0) {
+		t.Error("the targeted summon over twice its owner's damage does not pay")
+	}
+	hit(foeID, 20) // the owner at 30 against the summon's 25
+	if r.p.summonPaysOff(summonID, foeID, t0) {
+		t.Error("the targeted summon under its owner's damage pays")
 	}
 
 	// A pet's heal on its owner pays for a minute.

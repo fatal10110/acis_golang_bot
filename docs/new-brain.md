@@ -829,13 +829,13 @@ them there:
   `OwnerName`, `Owners`, `Opponent(s)`, `AtWar`, `SupportAllowed`, `SightedFoe` and `SightedBuff` (the
   out-of-combat cast of the Sighted step, through combat's `CastOn`: the buffs row calls it after
   `idleStep`, before `kitRebuff`, and the servitor's `Buff` after it). `skillData`, `skillAt` and
-  `partyMate` are `view.SkillData`, `view.SkillAt` and `view.PartyMate`; `killer` is no Brain method
-  (a local of `pvp_counters.go`), the second third brings it. Left to the lanes that own the bodies
-  and said where they stand: the cast order (`pvpCast` and what only it calls: `interruptCast`,
-  `controlDue`, `kiteWalk`, `kitePoint`, `pvpSteps`, `pvpRows`) goes with the hook `PvPCast` it is,
-  because it needs combat's `tryStep`; `Peels` is partypvp's whole body; `StandIn`'s first summon,
-  `MoveOK`'s duel ground and `StepHeld`'s flag guard and duel follow are the hooks above, answering
-  as none until their thirds set them. `Combat.StepState` is exported for the step gates pvp's own
+  `partyMate` are `view.SkillData`, `view.SkillAt` and `view.PartyMate`; `killer` is a
+  `Pvp` method (the second third, `karma.go`). The cast order (`pvpCast` and what only it calls:
+  `interruptCast`, `controlDue`, `kiteWalk`, `kitePoint`, `pvpSteps`) is the second third's
+  `PvPCast`, which goes through combat's `TryStep`; `pvpRows` is the last third's, and `Peels` is
+  partypvp's whole body. `StandIn`'s first summon, `StepHeld`'s flag guard and `SwingHeld` are set by
+  the second third; `MoveOK`'s duel ground and the duel follow are the hooks above, answering as none
+  until the last third sets them. `Combat.StepState` is exported for the step gates pvp's own
   steps read. The present brain's `ruleDuel`, `declineDuel` and `takesDuels` are the duels feature's;
   the challenge it answers is `Asked`, and the duel it writes is `DuelRef`.
   The second third (the guards, the break-off and the karma: `guards.go`, `breakoff.go`, `karma.go`,

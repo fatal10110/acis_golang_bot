@@ -144,11 +144,11 @@ func (c *Combat) EngageStand() Point {
 // where it stands (no walk, and no attack the server would walk for) until id
 // moves or duelStandRetry passed. A hold that starts while the bot still
 // walks a segment toward a point it dropped sends one move to where it
-// stands first, since the server walks a sent segment to its end. The walked
-// route's own check against moveOK (the present brain's routeClear) is the
-// duel's, written with pvp: the walker offers no route to read yet, and
-// with it the skipped stand points (duelStandSkips) that make a failed route
-// bend the search away from its points. It
+// stands first, since the server walks a sent segment to its end. In a duel
+// the walked route is checked too: the walker's segment about to go out and
+// the rest of its route (walk.Walker.RouteClear) must pass moveOK, else the
+// stand point is skipped, the points within duelSkipNear of it with it, and
+// after duelStandSkips of them the bot holds for duelStandRetry. It
 // reports false when the bot may attack or cast now, and always without
 // geodata (the bot acts as it would) or while Ultimate Defense holds the bot
 // (immobile: no walk starts). Pacing: one walker segment per decision through
