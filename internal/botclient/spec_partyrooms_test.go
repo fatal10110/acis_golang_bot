@@ -293,8 +293,8 @@ func TestSpecPartyRoomStrandedListsAtOnce(t *testing.T) {
 	cfg.Nav = botclient.FixtureNav(t)
 	// Held by a claim for its first 15 s, the bot may first volunteer once it
 	// found out it is stranded, and lists then, not up to ListEvery later.
-	// Without the claim, a bot stranded from its first wake draws a random
-	// first list as any other (#1335): the spec does not assert that.
+	// A bot stranded from its first wake with no claim is
+	// TestSpecPartyRoomStrandedFromFirstWakeListsAtOnce's.
 	if !claims.Claim(strangerName, selfID, specStart) {
 		t.Fatal("claim refused")
 	}
