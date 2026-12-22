@@ -548,6 +548,10 @@ func (c *Combat) affords(skill int32) bool {
 	return r.Count() == 0 || view.Carried(c.w, r.Item()) >= r.Count()
 }
 
+// Affords is affords for the features above (the cubic summon's reagent). Off:
+// false, as CastReady: no cast goes.
+func (c *Combat) Affords(skill int32) bool { return c != nil && c.affords(skill) }
+
 // CastReady is castReady for the features above. Off: no cast goes.
 func (c *Combat) CastReady(skill int32, now time.Time) bool {
 	return c != nil && c.castReady(skill, now)

@@ -132,6 +132,10 @@ func casterCentered(t string) bool {
 	return false
 }
 
+// CasterCentered is casterCentered for the features above (the rebuff row's kit
+// buffs).
+func CasterCentered(t string) bool { return casterCentered(t) }
+
 // leaderTarget reports whether id is the target of a TargetLeaderTarget step:
 // the creature the leader last attacked while the bot assists one, any target
 // while it assists no one.

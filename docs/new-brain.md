@@ -567,7 +567,7 @@ importing `facts`, `kit` and `view`:
 | death | walk, spots, servitor, orders, pvp, view | — |
 | pvp | walk, combat, spots, usemeter, view | shots |
 | shots | usemeter, view | — |
-| buffs | combat, spots, usemeter, view | — |
+| buffs | combat, spots, rest, servitor, usemeter, view | — |
 | usemeter | outcome, view | — |
 | trip | errand, spots, status, view | — |
 | status | walk, spots, view | orders |
@@ -854,6 +854,41 @@ them there:
   and the drain, and reads every collision radius as 0 (the reach test is then stricter: the gap it must cross grows by both radii).
   With spoil off no corpse is spoiled. The pvp's per-object `Forget` hooks are not corpse's: it drops
   its own corpse on `DeleteObject`.
+- `shots` (`internal/brain/shots`, `feature_shots.go`) is the row "shots", the send hook `shotSent`
+  (`Sent`: the request for the retry, and a request off marks the template as the bot's own off) and the
+  handler `shotEnabled` (`Enabled`: the server's enable clears that mark). The retry is exactly
+  `view.ShotRetry`. The entry sets `usemeter.Hooks.Shots` to `Shots.Meter`: one `usemeter.Weapon` for
+  the wielded weapon plus `Hooks.NextWeapon`'s, each with its `Shots` and `Buy`; the hook is read at call
+  time. The package keeps its own `Weapon` (grade, soulshots, spiritshots, attack speed, swing, reuse),
+  copied from `TravelMap.Weapons()` through the accessors of `surface_shots.go`, so botclient's
+  `weapon` stays unexported. Its hooks, each with its off answer on it: `NextWeapon` (the gear errand's
+  `nextWeapon`, D71 row 20, set by the shop: off, the wielded weapon only), `MarketPrices` (the market's
+  listing prices: off, no market source) and `FallsBack` (gear's `fallsBack`: off, no weapon is kept to
+  fall back to). The clan crafters' grades are `view.MemberShotGrades`, read directly. The features above
+  call down, all nil-safe: `Table`, `WeaponOf`, `Worn`, `Kinds`, `ShotsFor`, `Weapons`, `Sourced`,
+  `Carried`, `Target`, `Backed(w, carried)`, `CarriedOnly(weaponTemplate)`, `Use`, `BuyShot`, `Wants`
+  (as `usemeter.Row`, which the shop turns into its `buyRow`), `Usable`, `Keeps`, and `Disabled(id)`,
+  which olympiad calls where the stadium strips the shots (the present `shotOff` write). What is left to
+  the lanes that own it, because each needs the gear model: `shotIn`, `shotValues` and `fallsBack`
+  (gear, multisell) call `Backed`, `ShotsFor`, `CarriedOnly`, `Table`, `Kinds` and `Sourced`; the
+  clan-member ore supply (`shotore.go`, 102 lines, counted under shots by the measurement) is the
+  clan's and the workshop's, and is not part of this package. With `Persona.AutoShots` unset the row
+  never matches.
+- `buffs` (`internal/brain/buffs`, `feature_buffs.go`) is the rows "rebuff" (`Rule`) and "buffpotion"
+  (`PotionRule`) and the send hook `buffSent` (`Sent`). It owns the record of the buffs cast
+  (`BuffedAt(target, skill)`, with the present filter: the kit's buffs and a PvP self step) and the
+  cubic summons skipped for want of a reagent. The rebuff row is the present order: combat's `ToggleCast`
+  with the toggles off, `Rest.Withheld`, combat's `IdleStep`, `Hooks.Sighted`, `Servitor.Buff`, then
+  `KitRebuff`. Pvp sits above buffs, so `wirePvPBuffs` (`feature_pvp_buffs.go`, called at the end of
+  pvp's wire) sets `buffs.Hooks.Sighted` to `Pvp.SightedBuff` and `pvp.Hooks.BuffedAt` to
+  `Buffs.BuffedAt`; with buffs off pvp's record is none (never cast), with pvp off the sighted step is
+  skipped. Hooks of buffs, each with its off answer: `Sighted`, `PartyTrip` (the party's `partyTrip`:
+  false) and `MateAt` (the party's `mateAt`: none, so a member never drinks beside a leader). The buff
+  potion reads combat's `UsedAt` for its 5 s wait, so with combat off neither row matches (nothing would
+  bound them). `KitRebuff(buffs, now)` is the party buffer's `ruleCombatRebuff` step, and `BuffedAt` its
+  retry read; `PotionRow()` is the shop's comfort-tier purchase (a `usemeter.Row`). Combat gained
+  `PartySkillHeld`, `Affords` and `CasterCentered`, exported for it; `partyBuffReach` is a second copy
+  of combat's, which the party buffer's lane takes over with its file.
 - `death` (`internal/brain/death`, `feature_death.go`) is the row "dead" (both tables), the handlers
   `enteredDead` and `deathMark` (every kind, before `Apply`; the first writes `Record.EnteredDie`, the
   second `Record.Penalty`), `deathLog` and `recordDeath` (`Die`, before `Apply`), `trail` and
