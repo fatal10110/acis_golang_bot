@@ -12,9 +12,11 @@ package botclient_test
 //     (RestAndSupport, LeaderEngages, StaleEngage, CommanderHit).
 //   - farming: TestSpecRestWaitsForTheFight and the rest levels and plain hit
 //     specs, which hold a spot.
-//   - crafting, loot, idle, partybuffer, servitor: TestSpecRestCrafter,
-//     TestSpecRestWaitsForTheStance, TestSpecRestHoldsAgainstIdle and the
-//     rebuff specs.
+//   - crafting, loot, partybuffer, servitor: TestSpecRestCrafter,
+//     TestSpecRestWaitsForTheStance and the rebuff specs.
+//
+// TestSpecRestHoldsAgainstIdle is tagged rest and idle: the idle feature landed
+// first, so it registers here.
 func init() {
 	registerSpecs(
 		TestSpecFirstDecision,
@@ -34,5 +36,6 @@ func init() {
 		TestSpecRestTogglesOffFirst,
 		TestSpecRestCausesByPreset,
 		TestSpecRestTownSpell,
+		TestSpecRestHoldsAgainstIdle,
 	)
 }
