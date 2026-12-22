@@ -148,6 +148,8 @@ type Brain struct {
 	// decide, stops and sentHooks after the features wired.
 	rules ruleTable
 	sends sendTable
+	// parts are the values the feature entries built, by place (features.go).
+	parts featureValues
 
 	// The lists below are what the features wire (features.go) and the
 	// kernel runs; each is empty when no feature supplies an entry, and
@@ -212,10 +214,10 @@ type Brain struct {
 // session calls Run on, and a second implementation of it is declared when
 // the session takes one (docs/composition.md, "A second brain").
 func New(w *botclient.World, q *botclient.Events, out botclient.Sender, clock botclient.Clock, cfg botclient.BrainConfig) (*Brain, error) {
-	if err := lacking(&cfg.Persona, features); err != nil {
+	if err := lacking(&cfg.Persona, features()); err != nil {
 		return nil, err
 	}
-	return newBrain(w, q, out, clock, cfg, features), nil
+	return newBrain(w, q, out, clock, cfg, features()), nil
 }
 
 // newBrain returns the brain of a bot in world w, fed by q and writing to

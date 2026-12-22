@@ -48,7 +48,7 @@ func specConfig() botclient.BrainConfig {
 }
 
 // newBrainRun is the top-level test that runs the specs registered for the
-// new brain (spec_brains_test.go): a spec's brain is the new one when its name
+// new brain (spec_brains*_test.go): a spec's brain is the new one when its name
 // is under it, and the present one otherwise.
 const newBrainRun = "TestNewBrainSpecs"
 

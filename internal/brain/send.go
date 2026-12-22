@@ -81,6 +81,7 @@ type sendTable struct {
 // kinds: at least one, each once. It panics for a name not in the list, a
 // second hook for a name, or kinds that are empty or repeat.
 func (b *Brain) supplySent(name string, kinds []botclient.ActionKind, run func(a botclient.Action, now time.Time)) {
+	b.gated("the hook " + name)
 	if len(kinds) == 0 {
 		panic(fmt.Sprintf("brain: the hook %q declares no kind", name))
 	}
@@ -95,6 +96,7 @@ func (b *Brain) supplySent(name string, kinds []botclient.ActionKind, run func(a
 // supplySentEvery supplies the hook named name of sentNames, which reads a
 // frame of every kind.
 func (b *Brain) supplySentEvery(name string, run func(a botclient.Action, now time.Time)) {
+	b.gated("the hook " + name)
 	b.sends.put(name, sentHook{every: true, run: run})
 }
 
