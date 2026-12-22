@@ -47,6 +47,10 @@ func (c *Combat) partySkillHeld(now time.Time) bool {
 	return false
 }
 
+// PartySkillHeld is partySkillHeld for the features above (the rebuff row's Party
+// buffs). Off: false.
+func (c *Combat) PartySkillHeld(now time.Time) bool { return c != nil && c.partySkillHeld(now) }
+
 // patients are the party members the bot supports at now, in order: the
 // leader, the bot, then the others by object id. A member out of sight, dead,
 // or refused by the support gate (supportAllowed) is left out.
