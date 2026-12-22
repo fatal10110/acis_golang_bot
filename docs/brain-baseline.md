@@ -73,8 +73,8 @@ with no driver).
 Read: with the hunting core in, the new brain's decision costs about 1.3 times the present brain's
 CPU through the same driver (the rule table and the layered event lists are read where the present
 brain read one list), and its batch about the same; it allocates 2.1 times the bytes in a decision
-and fewer, larger objects (12 against 16 allocs); its own arms show 765 B in one allocation, so
-the rest is the driver's copy of what it hands back. Neither is a cost the owner's cap feels: a decision a second
+and fewer, larger objects (12 against 16 allocs); its own arms show 765 B in one allocation,
+and this table does not break down where the rest goes through the driver. Neither is a cost the owner's cap feels: a decision a second
 is about 6 microseconds of one core. Nothing fails on these numbers; CI prints them. The send has no
 common arm, so it is compared by each package's own benchmark, the present one through the driver's
 frame copy (88 B, 2 allocs) and the new one through a writer that counts.
