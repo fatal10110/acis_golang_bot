@@ -32,11 +32,8 @@ const ChatClan = chatClan
 const (
 	// InviteMeText answers an invite me the bot cannot take (inviteMeText).
 	InviteMeText = inviteMeText
-	// ReplyNoSpots, ReplyUnknownSpot and ReplySpotFull answer a go it cannot
-	// carry out.
-	ReplyNoSpots     = replyNoSpots
-	ReplyUnknownSpot = replyUnknownSpot
-	ReplySpotFull    = replySpotFull
+	// ReplyNoSpots answers a go with no spots to go to.
+	ReplyNoSpots = replyNoSpots
 )
 
 // Kind returns the kind of a whispered command.

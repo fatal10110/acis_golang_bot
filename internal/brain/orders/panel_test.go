@@ -20,10 +20,12 @@ func TestPanelOrders(t *testing.T) {
 		features botclient.FeatureSet
 		inParty  bool
 		slotHeld bool
-		c        botclient.Command
-		queued   bool
-		want     error
-		check    func(t *testing.T, r *rig, o *Orders)
+		// full fills the spot "far" and puts the bot under a stay first.
+		full   bool
+		c      botclient.Command
+		queued bool
+		want   error
+		check  func(t *testing.T, r *rig, o *Orders)
 	}{
 		{name: "stay", features: orderFeatures, c: cmd(botclient.CommandStay, ""), check: func(t *testing.T, r *rig, o *Orders) {
 			if !o.Staying() || o.Standing().Kind != botclient.CommandStay || r.c.slotCleared != 1 || r.c.plans != 1 {
@@ -33,6 +35,11 @@ func TestPanelOrders(t *testing.T) {
 		{name: "go to a spot", features: orderFeatures, c: cmd(botclient.CommandGo, "far"), check: func(t *testing.T, r *rig, o *Orders) {
 			if r.reg.Held(1) != 1 || o.Followed() != 0 || o.Standing().Arg != "far" || r.c.spotMoves != 1 {
 				t.Errorf("far held %d, standing %+v", r.reg.Held(1), o.Standing())
+			}
+		}},
+		{name: "go to a full spot", features: orderFeatures, c: cmd(botclient.CommandGo, "far"), full: true, want: botclient.ErrSpotFull, check: func(t *testing.T, r *rig, o *Orders) {
+			if r.c.slotCleared != 0 || r.c.spotMoves != 0 || o.Standing().Kind != botclient.CommandStay || !o.Staying() {
+				t.Errorf("slot cleared %d, spot moves %d, standing %v: the refused go changed the orders", r.c.slotCleared, r.c.spotMoves, o.Standing().Kind)
 			}
 		}},
 		{name: "go to an unknown spot", features: orderFeatures, c: cmd(botclient.CommandGo, "nowhere"), want: botclient.ErrUnknownSpot, check: func(t *testing.T, r *rig, o *Orders) {
@@ -93,6 +100,17 @@ func TestPanelOrders(t *testing.T) {
 			r.c.slotHeld = tt.slotHeld
 			if tt.inParty {
 				r.inParty(gmID)
+			}
+			if tt.full {
+				for {
+					if _, ok := r.reg.Claim([]int{1}); !ok {
+						break
+					}
+				}
+				if err := r.panel(cmd(botclient.CommandStay, ""), false, t0); err != nil {
+					t.Fatal(err)
+				}
+				r.c.slotCleared, r.c.reacts = 0, 0
 			}
 			err := r.panel(tt.c, tt.queued, t0)
 			if !errors.Is(err, tt.want) {
@@ -182,9 +200,9 @@ func TestStartAppliesTheStandingOrder(t *testing.T) {
 				t.Errorf("far held %d", r.reg.Held(1))
 			}
 		}},
-		{"a go to a full spot leaves the bot to pick", botclient.Command{Kind: botclient.CommandGo, Arg: "gone"}, 0, func(t *testing.T, r *rig, o *Orders) {
-			if r.reg.Held(0)+r.reg.Held(1) != 0 {
-				t.Error("claimed a spot that is not there")
+		{"a go to a full spot leaves the bot to pick", botclient.Command{Kind: botclient.CommandGo, Arg: "far"}, 0, func(t *testing.T, r *rig, o *Orders) {
+			if r.reg.Held(1) != 1 {
+				t.Errorf("far held %d, want the one claim that filled it", r.reg.Held(1))
 			}
 		}},
 		{"follow", botclient.Command{Kind: botclient.CommandFollow, Arg: pcName}, pcID, func(t *testing.T, r *rig, o *Orders) {
@@ -200,6 +218,13 @@ func TestStartAppliesTheStandingOrder(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			r := newRig(t, orderFeatures)
+			if tt.name == "a go to a full spot leaves the bot to pick" {
+				for {
+					if _, ok := r.reg.Claim([]int{1}); !ok {
+						break
+					}
+				}
+			}
 			r.cfg.Link().Stand(tt.stand, tt.id)
 			o := r.orders()
 			o.Start(t0)
@@ -210,4 +235,49 @@ func TestStartAppliesTheStandingOrder(t *testing.T) {
 	r := newRig(t, orderFeatures)
 	r.cfg.AttachLink()
 	New(Deps{World: r.w, Persona: &r.cfg.Persona, Cfg: &botclient.BrainConfig{}}).Start(t0)
+}
+
+// TestPanelSlotReplacesTheStandingOrder holds a panel lead or join to drop the
+// orders in force as the present setPartySlot does, keeping the reply and the
+// withdrawal waiting, and a queued follow to wait for no one after it.
+func TestPanelSlotReplacesTheStandingOrder(t *testing.T) {
+	for _, kind := range []botclient.CommandKind{botclient.CommandLead, botclient.CommandJoin} {
+		t.Run("stay then "+kind.String(), func(t *testing.T) {
+			r := newRig(t, orderFeatures)
+			o := r.orders()
+			o.Reply(botclient.TellAction(gmName, "x"))
+			o.Withdraw()
+			if err := r.panel(botclient.Command{Kind: botclient.CommandStay}, false, t0); err != nil {
+				t.Fatal(err)
+			}
+			if !o.Staying() {
+				t.Fatal("not staying after a stay")
+			}
+			if err := r.panel(botclient.Command{Kind: kind, Arg: pcName}, false, t0); err != nil {
+				t.Fatal(err)
+			}
+			if o.Staying() || o.Standing().Kind != 0 || !o.Replying() || !o.Withdrawing() {
+				t.Errorf("staying %t, standing %v, replying %t, withdrawing %t", o.Staying(), o.Standing().Kind, o.Replying(), o.Withdrawing())
+			}
+			if len(r.c.slotSet) != 1 || r.c.slotSet[0].Kind != kind {
+				t.Errorf("slots set %v", r.c.slotSet)
+			}
+		})
+		t.Run("queued follow then "+kind.String(), func(t *testing.T) {
+			const lateID = int32(0x10000009)
+			r := newRig(t, orderFeatures)
+			o := r.orders()
+			if err := r.panel(botclient.Command{Kind: botclient.CommandFollow, Arg: "Late"}, true, t0); err != nil {
+				t.Fatal(err)
+			}
+			if err := r.panel(botclient.Command{Kind: kind, Arg: pcName}, false, t0); err != nil {
+				t.Fatal(err)
+			}
+			r.w.Apply(botclient.CharInfo{ObjectID: lateID, Name: "Late", Pos: botclient.Point{X: 900}, RunSpeed: 100, WalkSpeed: 50, Running: true}, at(time.Second))
+			o.Resolve(at(2 * time.Second))
+			if o.Following() != 0 || r.cfg.Link().Order().ID() != 0 {
+				t.Errorf("following %d, standing id %d: the old follow came back", o.Following(), r.cfg.Link().Order().ID())
+			}
+		})
+	}
 }

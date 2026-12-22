@@ -13,9 +13,12 @@ import (
 
 // The orders feature's entry (docs/new-brain.md section 1): the panel's
 // commands and the GM's whispered ones. Its two rows, "command" (both tables)
-// and "stay", are always on, as the present brain's are: a party feature that
-// is on without panel orders still sends the replies it sets. Everything else
-// runs only for a persona that names panel orders: the mail arm's command, the
+// and "stay", are present for every set, as the present brain's are, and idle
+// without panel orders: the value is built by the always part, but nothing
+// reaches it, so a party feature that is on without panel orders sends no
+// withdrawal or reply on the new brain (the present brain does: its rows run
+// for every persona), as peek answers nil to the party's Reply and Withdraw.
+// Everything else runs only for a persona that names panel orders: the mail arm's command, the
 // verdict arm, the "heard" handler of CreatureSay (which calls chat's Heard for
 // a whisper that is no command), the standing order applied at the session's
 // start, the wake's "resolveOrder", the send hook of the reply and combat's

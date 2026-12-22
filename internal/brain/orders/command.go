@@ -256,6 +256,18 @@ func (o *Orders) panelOrder(c botclient.Command, queued bool, now time.Time) err
 		if o.st.whispered {
 			return botclient.ErrWhispered
 		}
+		// The slot replaces the panel's standing order as a new panel order
+		// does (the present setPartySlot): the stay, roam, follow and assist
+		// and the standing order of the link are dropped, the reply and the
+		// withdrawal waiting are kept. The party's SetSlot cannot do the
+		// first half (state and pending are private here), so the split is
+		// fixed: the orders drop their own, the party sets the slot and
+		// whatever follows from it.
+		o.st = state{}
+		o.pending = false
+		if l != nil {
+			l.Stand(botclient.Command{}, 0)
+		}
 		if o.hooks.SetSlot != nil {
 			o.hooks.SetSlot(c)
 		}

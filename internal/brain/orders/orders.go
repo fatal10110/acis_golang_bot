@@ -32,7 +32,11 @@ type Hooks struct {
 	ClearSlot func() bool
 	// SetSlot sets the party slot to the lead or join c, Unparty clears it and
 	// the party the bot is in (party): nothing; the panel's lead and join are
-	// refused before that, as the persona has no party.
+	// refused before that, as the persona has no party. The orders have
+	// already dropped their own standing order, its stay, roam, follow and
+	// assist, as the present setPartySlot does, keeping the reply and the
+	// withdrawal: SetSlot sets the slot, the known leader or listed members
+	// and the spot's reweigh, and clears none of that.
 	SetSlot func(c botclient.Command)
 	Unparty func()
 	// HeardJoin takes a player's whispered join, InviteMe a player's whispered

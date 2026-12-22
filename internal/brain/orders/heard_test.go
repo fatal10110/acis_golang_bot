@@ -1,9 +1,13 @@
 package orders
 
 import (
+	"math/rand/v2"
 	"testing"
+	"time"
 
 	"github.com/fatal10110/acis_golang_bot/internal/botclient"
+	"github.com/fatal10110/acis_golang_bot/internal/botnames"
+	"github.com/fatal10110/acis_golang_bot/internal/brain/chat"
 )
 
 // TestHeardRoutes holds the line's filters and routes to the present
@@ -74,13 +78,23 @@ func TestHeardRoutes(t *testing.T) {
 }
 
 // TestHeardWhisperTaken holds the responder's reply to end a plain whisper's
-// route: the chat gets it only when the responder did not take it.
+// route: the chat gets it only when the responder did not take it. The chat is
+// a real one with a reply to give, so a reply due is a whisper that reached it.
 func TestHeardWhisperTaken(t *testing.T) {
-	r := newRig(t, 1<<botclient.FeaturePanelOrders)
-	r.c.whisperTaken = true
-	r.orders().Heard(whisper(pcID, pcName, "hi"), t0)
-	if len(r.c.whispers) != 1 {
-		t.Fatalf("responder asked %d times, want 1", len(r.c.whispers))
+	for _, taken := range []bool{true, false} {
+		r := newRig(t, 1<<botclient.FeaturePanelOrders)
+		r.cfg.Persona.Chat = botclient.ChatPolicy{Replies: []string{"hi"}, DelayMin: time.Second, DelayMax: time.Second, Total: 5}
+		c := chat.New(&r.cfg.Persona.Chat, botclient.NewChatLog(), botnames.Markers{botnames.DefaultMarker}, rand.New(rand.NewPCG(1, 2)), nil)
+		r.c.whisperTaken = taken
+		r.chat = c
+		o := r.orders()
+		o.Heard(whisper(pcID, pcName, "hi"), t0)
+		if len(r.c.whispers) != 1 {
+			t.Fatalf("taken %t: responder asked %d times, want 1", taken, len(r.c.whispers))
+		}
+		if _, due := c.Due(); due == taken {
+			t.Errorf("taken %t: chat reply due %t, want %t", taken, due, !taken)
+		}
 	}
 }
 

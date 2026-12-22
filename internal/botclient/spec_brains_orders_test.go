@@ -6,9 +6,9 @@ package botclient_test
 //
 // Not registered, by the tag the new brain lacks:
 //   - outcome: TestSpecOrderStayAfterApply and TestSpecOrderMeterBeforeStayEnd.
-//   - store, market, crafting: the TestSpecSessionStore spec of spec_session_test.go
-//     that names orders.
-//   - party: TestSpecRestPartyOrders of spec_rest_test.go, the party's
+//   - store, market, crafting: the session spec of spec_session_test.go that names
+//     orders (TestSpecSessionReleasesAtEachEnd).
+//   - party: TestSpecRestCommanderHit of spec_rest_test.go, the party's
 //     orders specs of spec_feature_switches_test.go.
 //   - townhops: the town hop spec of spec_townhops_test.go that names orders.
 func init() {

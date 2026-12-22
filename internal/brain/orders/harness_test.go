@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/fatal10110/acis_golang_bot/internal/botclient"
+	"github.com/fatal10110/acis_golang_bot/internal/brain/chat"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/spots"
 	"github.com/fatal10110/acis_golang_bot/internal/datapack"
 )
@@ -48,9 +49,11 @@ type rig struct {
 	w     *botclient.World
 	cfg   *botclient.BrainConfig
 	spots *spots.Spots
-	reg   *botclient.SpotRegistry
-	c     *calls
-	o     *Orders
+	// chat is the whisper reply of the persona's chat, nil for none.
+	chat *chat.Chat
+	reg  *botclient.SpotRegistry
+	c    *calls
+	o    *Orders
 	// verdicts is the channel of the authority's late answers.
 	verdicts chan botclient.Verdict
 }
@@ -108,7 +111,7 @@ func (r *rig) orders(hooks ...func(*Hooks)) *Orders {
 		f(&h)
 	}
 	r.o = New(Deps{
-		World: r.w, Persona: &r.cfg.Persona, Cfg: r.cfg, Spots: r.spots, Verdicts: r.verdicts,
+		World: r.w, Persona: &r.cfg.Persona, Cfg: r.cfg, Spots: r.spots, Chat: r.chat, Verdicts: r.verdicts,
 		React:  func(time.Time) { c.reacts++ },
 		Logout: func(time.Time) { c.logouts++ },
 		Allow:  func(botclient.Action, time.Time) bool { return c.allow },

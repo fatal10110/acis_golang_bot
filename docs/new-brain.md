@@ -687,9 +687,14 @@ them there:
   withdrawal or an answer to an invitation ends the withdrawal waiting, a frame of the reply's kind
   clears the reply; the party's `leavePartySent` stays the party's) and the rows `command` (both
   tables) and `stay`, which the always part supplies for every set. A persona that names no panel
-  orders has the rows and nothing else: the mail is refused (`ErrNoCommands`) and `heard` is not
+  orders has the rows, idle, and nothing else: the mail is refused (`ErrNoCommands`) and `heard` is not
   registered, so a persona with chat and no panel orders gets no whisper reply on the new brain
-  (the present brain runs `heard` for every persona). `go` is `spots.GoTo`, the claim and the visit
+  (the present brain runs `heard` for every persona), and a party without panel orders sends no
+  withdrawal or reply either (`peek` answers nil to the party's `Reply` and `Withdraw`; the present
+  rows run for every persona): the party lane decides whether that stays. The panel's lead and join
+  drop the standing order in the orders (stay, roam, follow, assist, the pending follow, the link's
+  order; the reply and the withdrawal are kept) before `SetSlot`, which sets the slot, the leader or
+  members it names and the spot's reweigh and clears none of that. `go` is `spots.GoTo`, the claim and the visit
   write that were `goToSpot`; with spots off it is `ErrNoSpots`. The logout is the derived event
   `LogoutOrdered{Commanded: true}`, emitted from the mail and the verdict arms (outside an event list:
   its list is the kernel's one handler). Each upward call is a field of `orders.Hooks`, nil the
