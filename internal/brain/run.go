@@ -132,6 +132,10 @@ func (b *Brain) takeQueued(dst []botclient.Event) []botclient.Event {
 func (b *Brain) start(now time.Time) {
 	b.pace = botclient.NewPacer(now)
 	b.nextTick = now.Add(b.tickDelay())
+	// The build fact is the starts' to read (the status's forced snapshot
+	// shows the role the bot plays): published before them, as before a
+	// decision.
+	b.publishBuild()
 	for _, start := range b.starts {
 		start(now)
 	}

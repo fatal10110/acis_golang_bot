@@ -737,6 +737,37 @@ them there:
   `ServitorDeathWindow` at the farmed spot calls `Spots.Died`; the bot's own death is spots'
   `spotDied`, and one Die is one or the other), `servitorBuffStarted` (on `OwnCastAnswered`) and
   `pet` (the log-once of a pet's window).
+- `status` (`internal/brain/status`, `feature_status.go`) is the snapshot of `botclient.Status` while
+  online: one of the five packages every brain holds, so no feature and no always part. The entry
+  supplies the start (a forced publish, after the starts of the layers below, the orders' standing
+  order among them) and the after call `publishStatus` (the last of the calls after the rules: it
+  takes the rule that held and publishes at most once a second, as `publishStatus(now, false)` does
+  before the send). The snapshot is one keyed literal that keeps only the preset, the reconnect count
+  and the error of the board's last one, so no field of an earlier snapshot survives (and the fields
+  nothing outside the brain reads are never selected on a `botclient.Status`, which
+  `TestSpecStatusReaders` would count as a read). The offline `Bot.publish` stays in botclient. Without
+  a panel link nothing is published. Spots read `NearestTown` (`Hooks.NearestTown`, set by the entry;
+  the trip calls it, too: nil without a travel map, a copy). `NoSpot` is composed here: the gates (a
+  member of a bot party that does not lead it, `Hooks.TownSpell`, `Hooks.Preparing`) then spots' `Why`;
+  `Stuck` is spots' `Stuck`; `Walk` is the walker's `Failed`, read from the kernel's walker if a
+  feature below built one (status builds none). The orders' `Whispered` is read through `peek`; the
+  standing order is the link's, which the present brain publishes for every persona. The strings of the
+  gates, the stuck text and the five reasons of `noWayOut` are copies, byte for byte, pinned by a
+  test. Each upward call is a field of `status.Hooks`, nil the feature off, set by its owner with
+  `peek[*status.Status](b, "status").Hooks()`, with the field's value off in its comment: pvp (`PvP`),
+  partybuffer (`BuffsMissing`, `BuffsLapsed`), party (`Stranded`, `Carried`, `CarryTrip`,
+  `PartyCall`), market (`Demand`, which writes the seven demand fields of the `Status` it is given),
+  warehouse (`Stash`), gear (`PaidTowns`), crafting (`Crafter`), valuables (`Ledger`) and project
+  (`Project`); and, for the gates and the errand, townhops (`TownSpell`: `rotates() && !rota.farm`,
+  which has no side effect, unlike `rotate`, so `spots.Hooks.Rotate` is not reused), supplytrip
+  (`Preparing`), trip (`TripActive`; a bot with spots off has no trip to report either) and the errands
+  (`Errand`: the first of "train", "classchange", "shop", "dyes", "supply" and "store" (`store.active`)
+  that holds, which waits for the kernel's errand fact; the rule's own errands, a private store of the
+  world, the trip and the preparation are status's). Two differences from the present brain follow from
+  the layer order: the town preparation is armed by supplytrip's start, which runs after the status's
+  forced publish, so the first snapshot of a session shows no "preparing" until the first decision; and
+  a feature that is off answers its hook's off value where the present brain computes some of them from
+  kept state whatever the persona names (stranded, carried, the ledger, the project).
 - `pvp` (`internal/brain/pvp`, `feature_pvp.go`) is landing in thirds (#1157). The first is the world
   model and the fight rule: `pvp_world.go`, `pvp_area.go`, `pvp_sighted.go` and the layer's record
   of `pvp_layer.go`. The template's slot "pvp" is its handler `Keep` (the opponent records, the
