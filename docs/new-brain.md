@@ -165,7 +165,7 @@ whose revised tag (section 2) names it, so a spec of two features counts in both
 | 1 | `chat` | chat | chat | 205 | chat | 6 |
 | 1 | `shots` | shots | shots | 622 | shots | 6 |
 | 1 | `loot` | loot | loot, lootslots, weight | 1,478 | overweight, overweight hold, loot | 32 |
-| 1 | `rest` | rest | rest | 259 | rest | 53 |
+| 1 | `rest` | rest | rest (`rules.go`'s `ruleRest`, `rest_levels.go`, `rest_party.go`, `rest_causes.go`) | 494 | rest | 53 |
 | 1 | `buffs` | buffs | buffpotion | 96 | rebuff, buffpotion | 9 |
 | 1 | `trip` | gatekeeper trip | travel, escape (`escape_town.go`), strand | 1,170 | travel | 13 |
 | 1 | `spots` | spots | spots, starter, earn, hunt, danger | 2,933 | spot | 22 |
@@ -253,7 +253,7 @@ untagged spec by what it asserts:
 | orders | panel orders |
 | combat | combat, critical, cast refusal, cast end, once-per-target skills, caster stop, cast marks, toggles; untagged `TestSpecDrinksPotionGained` |
 | pvp | PvP guards, war targets, karma, PvP fight count |
-| spoil, corpse, servitor, chat, shots, loot, rest, buffs, spots, farming, goal, idle | the tag of the same name (servitor also "servitors"); untagged `TestSpecSeatedStandsUpRecovered` (rest), `TestSpecPassesOverClaimedSpot` (spots) |
+| spoil, corpse, servitor, chat, shots, loot, rest, buffs, spots, farming, goal, idle | the tag of the same name (servitor also "servitors"); untagged `TestSpecSeatedStandsUpRecovered` (rest), `TestSpecPassesOverClaimedSpot` (spots); `TestSpecRuleAttribution` is tagged status too (its last assertion reads the status's latest rule) |
 | trip | gatekeeper trip; untagged `TestSpecEscapeTownGearTrip` |
 | status, inspect, usemeter | status; inspect; use meter |
 | outcome | spot outcomes |
@@ -653,6 +653,25 @@ them there:
   `Combat.UsedAt`; the other readers of it (buff potion, death penalty, pvp's items) call it down.
   `rng` for the side step, the disengage and the flee heading is the kernel's, passed in
   `Deps.Rand`.
+- `rest` (`internal/brain/rest`, `feature_rest.go`) is the rule "rest", its levels, the party's rest
+  rules and the causes. It takes the sit/stand toggle from the kernel (`sitStand`, the one window)
+  and combat's `SitDown` for the sit with the toggles off and Relax first; a persona that names rest
+  and not combat sits with the plain toggle, and `knowsAttackSkill` is read from the build and the
+  world, not from combat, so such a persona still sits under its reserve. The held spot, `fitMargin`
+  and `spotInput` are `spots.Farm`, `Spot`, `FitMargin` and `SpotInput`; the crew is spots'
+  `Hooks.Crew` (party), read when it is called. What it takes from features above it is
+  `rest.Hooks`, each nil field the feature off: `BuffsMembers` and `RebuffCost` (partybuffer: no
+  rebuff stand level), `LeaderEngaged` (the owner of the assist plan, party or partybuffer: false;
+  the present `leaderEngaged` reads the plan `leaderHit` keeps, so that owner implements it with the
+  same rule: a hit or cast of the leader on a creature the bot may fight within `AttackerWindow`,
+  the bot in a bot party whose leader is the one it assists) and `FarmSpell` (townhops'
+  `townRota.farm`: false, so a rotating bot with spots stays in its town spell until townhops is
+  wired; a persona with no spot registry is in its town spell as the present brain has it). `Slot`
+  is the party slot, the kernel's `view.Slot`. What it gives is `Withheld` (combat's
+  `Hooks.RestWithheld`, set by the entry), `Resting`, and `Keep`, the way crafting starts the rest
+  it keeps (`resting` set with no hold of the rule's own). The rule is counted by its cause where the
+  rule is: the entry wraps the row, so the causes of a preset add up to its "preset/rest" with no
+  kernel slot (the first row to match is the decision).
 - The toggle's settle window belongs to the kernel with the toggle: the handler `toggled` (the
   server's `ChangeWaitType` of the bot ends it) and the sent hook `walkSent` (a sent `ActSitStand`
   opens it, and the walker's own `Sent` runs there) are registered on the first call of `walker`

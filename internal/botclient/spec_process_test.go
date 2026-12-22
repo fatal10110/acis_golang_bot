@@ -149,10 +149,11 @@ func TestSpecRuleNames(t *testing.T) {
 	}
 }
 
-// Features: kernel, rest.
+// Features: kernel, rest, status.
 //
 // Every decision is counted by the rule that made it, a hold that sends
-// nothing included, and a frame carries the rule of its decision.
+// nothing included, and a frame carries the rule of its decision. The bot's
+// status holds the latest one: the status feature publishes it.
 func TestSpecRuleAttribution(t *testing.T) {
 	reg := botmetrics.NewRegistry(botclient.RuleNames()...)
 	cfg := specConfig()
