@@ -33,7 +33,11 @@ func splitNav(tb testing.TB) *botclient.Nav {
 // buildTestNav is the navigation over terrain t, its hierarchy built over
 // the clusters keys, with no water and no covered-ground cost.
 func buildTestNav(t *geotest.Terrain, keys []nav.ClusterKey) (*botclient.Nav, error) {
-	var water *nav.Water
+	return buildTestNavWater(t, keys, nil)
+}
+
+// buildTestNavWater is buildTestNav with the water zones water.
+func buildTestNavWater(t *geotest.Terrain, keys []nav.ClusterKey, water *nav.Water) (*botclient.Nav, error) {
 	dir, err := os.MkdirTemp("", "botnav")
 	if err != nil {
 		return nil, err
