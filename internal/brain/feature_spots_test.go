@@ -19,8 +19,8 @@ func TestSpotsEntry(t *testing.T) {
 			entry = &e
 		}
 	}
-	if entry == nil || entry.feature != botclient.FeatureSpots || entry.wire == nil || !slices.Equal(entry.tags, []string{"spotsfit"}) {
-		t.Fatalf("the table holds %+v for spots, want the Spots feature with a wire and the tag spotsfit", entry)
+	if entry == nil || entry.feature != botclient.FeatureSpots || entry.wire == nil || !slices.Equal(entry.tags, []string{"spots"}) {
+		t.Fatalf("the table holds %+v for spots, want the Spots feature with a wire and the tag spots", entry)
 	}
 	for _, tt := range []struct {
 		name string

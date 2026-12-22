@@ -1,0 +1,579 @@
+package spots
+
+import (
+	"cmp"
+	"context"
+	"log/slog"
+	"slices"
+	"time"
+
+	"github.com/fatal10110/acis_golang_bot/internal/brain/view"
+	"github.com/fatal10110/acis_golang_bot/internal/brain/walk"
+	"github.com/fatal10110/acis_golang_bot/internal/datapack"
+)
+
+// The claim (claimSpot, claimOrder, claimOwn, logNoBandSpot, claimLower,
+// farmBeside, moveOn, failedWalk, diedAtSpot and leaveSpot of spots.go,
+// claimEarn of earn.go, claimStarter and takeStarter of starter.go). Every
+// claim is counted in the SpotRegistry the bots of the process share, and
+// every call a feature above answers is a hook (Hooks), whose off answer is
+// the present brain with that feature off.
+
+// claimSpot claims one of cands as pickSpot says; here is where the bot stands
+// for a trip, nil for none.
+func (s *Spots) claimSpot(cands []Cand, now time.Time, here *walk.NavPoint) {
+	r, v, p := s.registry(), &s.visit, &s.p.Spots
+	v.why, v.farUnsafe = "", false
+	w, party := s.spotWeight(), s.leadsBotMembers()
+	// A demand party's leader claims its hunt's spot first (DH5); with that not
+	// to be had, a re-pick for it alone keeps the spot the bot holds.
+	if party && s.partyHunt() != nil && (s.claimHuntSpot(here, now) || !s.bandRepicks(now)) {
+		return
+	}
+	// A solo bot ranks the lower spots holding a want's source with those of its
+	// level (demandCands, DH1); the fallbacks below see its level's.
+	var low []Cand
+	if here != nil && !party && s.hooks.DemandCands != nil {
+		low = s.hooks.DemandCands(*here, now)
+	}
+	all := cands
+	if len(low) > 0 {
+		all = slices.Concat(cands, low)
+	}
+	isLow := func(i int) bool { return slices.ContainsFunc(low, func(c Cand) bool { return c.I == i }) }
+	order, n := s.claimOrder(all, now)
+	i, ok := r.ClaimN(order[:n], w)
+	if !ok {
+		i, ok = r.ClaimN(order[n:], w)
+	}
+	if !ok {
+		order = slices.DeleteFunc(order, isLow)
+		onward := 0
+		// No candidate left: the run of unreachable walks ends, its spots avoided
+		// only as long as moveOn said.
+		v.retryAt, v.failed = now.Add(spotRetry), v.failed[:0]
+		if here != nil {
+			// A leader's members take the same teleport. With no spot of the band
+			// in reach, and none of the band held or farmed beside, it may travel
+			// to one at its cap or limit (#860): a band spot in reach it
+			// overflows or farms beside here, and one it holds or farms beside it
+			// keeps, rather than teleport from one full spot to another. A
+			// pre-nuke mystic's starter trip takes the onward count it had. A
+			// leader carrying a stranded member (carrying, #946) takes one too:
+			// the bots of its party hand the member the fee it lacks before the
+			// jump (#970). After a call none paid it takes none for fareRetry, and
+			// walks (claimFar).
+			if s.hooks.Onward != nil {
+				onward = s.hooks.Onward()
+			}
+			if !party || !s.carrying() || !now.Before(s.unpaidUntil()) {
+				if s.hooks.PlanTrip != nil {
+					s.hooks.PlanTrip(*here, now, party && len(cands) == 0 && !s.farmsBand())
+				}
+			}
+		}
+		if s.hooks.TripActive != nil && s.hooks.TripActive() {
+			// A bot on a trip farms near its destination: it gives back the spot it
+			// holds (outlevelled, or shared past its cap) rather than block a place
+			// there for the trip and walk back to it.
+			s.leaveSpot()
+			return
+		}
+		unfit := s.outleveled() || s.misfit()
+		if len(cands) == 0 && here != nil {
+			if party {
+				// A leader carrying a stranded member with no trip takes the far
+				// walk to a spot of the band on a route safe for its lowest member
+				// (#970).
+				if s.carrying() {
+					if s.claimFar(*here, now) {
+						return
+					}
+					if s.hooks.LogNoCarryTrip != nil {
+						s.hooks.LogNoCarryTrip(now)
+					}
+				}
+				// Its members' band fits no spot in reach (#849): it falls back to a
+				// spot of its own level, kept or claimed, else gives back a spot that
+				// fits neither rather than keep it for good; the spot fails the fit,
+				// so it is not claimed again.
+				own := s.claimOwn(*here, now)
+				if !own && unfit {
+					s.leaveSpot()
+				}
+				s.logNoBandSpot(now)
+				if own || unfit {
+					return
+				}
+			} else if s.claimLower(*here, now) || s.claimStarter(*here, now) || s.starterTrip(*here, now, onward) {
+				return
+			} else if (!v.held || v.earning) && s.claimEarn(*here, now) {
+				return
+			} else if s.claimFar(*here, now) {
+				return
+			}
+		}
+		if v.held && !unfit {
+			return
+		}
+		if p.Overflow {
+			i, ok = r.ClaimOverN(order, w)
+		}
+		if !ok {
+			if !v.held {
+				s.farmBeside(cands, order, w)
+			}
+			if !v.farming() && !party {
+				s.logNoSpot(now, len(cands), here)
+			}
+			return
+		}
+	}
+	// A spot claimed after a landing ends the path the trip was on.
+	s.endOnward()
+	s.leaveSpot()
+	lower := isLow(i)
+	v.idx, v.held, v.at, v.weight = i, true, candAt(all, i), w
+	if s.hooks.ClaimWantsAt == nil {
+		return
+	}
+	// The want claims go with the spot; a lower spot is held only for one, so
+	// with none taken (others filled it first) it goes back at once.
+	switch took := s.hooks.ClaimWantsAt(i, lower, now); {
+	case lower && took:
+		v.lower, v.demand = true, true
+	case lower:
+		s.leaveSpot()
+	}
+}
+
+func (s *Spots) claimHuntSpot(here *walk.NavPoint, now time.Time) bool {
+	return s.hooks.ClaimHuntSpot != nil && s.hooks.ClaimHuntSpot(here, now)
+}
+
+func (s *Spots) starterTrip(here walk.NavPoint, now time.Time, onward int) bool {
+	return s.hooks.StarterTrip != nil && s.hooks.StarterTrip(here, now, onward)
+}
+
+func (s *Spots) unpaidUntil() time.Time {
+	if s.hooks.UnpaidUntil == nil {
+		return time.Time{}
+	}
+	return s.hooks.UnpaidUntil()
+}
+
+// endOnward ends the path a trip was on: a spot is claimed after a landing.
+func (s *Spots) endOnward() {
+	if s.hooks.Claimed != nil {
+		s.hooks.Claimed()
+	}
+}
+
+// carrying reports whether the bot leads a party a member of which joined it
+// stranded (view.Carrying).
+func (s *Spots) carrying() bool { return view.Carrying(s.w, s.cfg) }
+
+// claimOrder is the order claimSpot claims cands in at now, their indexes: an
+// undead hunter's undead spots first, then for a leader of a wide band
+// (leadsWide) the exp an hour the party earns there (Hooks.PartyExpRates, #1007)
+// unless a workshop leader's hunt ranks them (huntLeads, #1008), then the spot
+// value (claimHunt: the adena an hour and the hunt, #980), then the walk (with
+// none of them the walk's alone), the n within MaxTravel in straight line before
+// those beyond.
+func (s *Spots) claimOrder(cands []Cand, now time.Time) (order []int, n int) {
+	hunt, undead := s.claimHunt(cands, now), s.undeadSpots(cands)
+	var exp map[int]float64
+	if s.leadsWide() && !s.huntLeads(hunt) && s.hooks.PartyExpRates != nil {
+		exp = s.hooks.PartyExpRates(cands, now)
+	}
+	s.tableScale(hunt, now)
+	s.tableScale(exp, now)
+	slices.SortStableFunc(cands, func(x, y Cand) int {
+		return cmp.Or(boolCmp(undead[y.I], undead[x.I]), cmp.Compare(exp[y.I], exp[x.I]), cmp.Compare(hunt[y.I], hunt[x.I]), cmp.Compare(x.D, y.D))
+	})
+	order = make([]int, 0, len(cands))
+	var beyond []int
+	for _, c := range cands {
+		if c.Line <= float64(s.p.Spots.MaxTravel) {
+			order = append(order, c.I)
+		} else {
+			beyond = append(beyond, c.I)
+		}
+	}
+	return append(order, beyond...), len(order)
+}
+
+// claimHunt is claimOrder's spot value: a workshop leading its bot party values
+// the spots by its hunt at the party's kill rate (Hooks.ClaimHunt, #1008); a
+// solo bot, or a leader of another preset, values them by its own kill time.
+func (s *Spots) claimHunt(cands []Cand, now time.Time) map[int]float64 {
+	if s.hooks.ClaimHunt != nil && s.workshops() && view.LeadsBotParty(s.w, s.slot()) {
+		return s.hooks.ClaimHunt(cands, now)
+	}
+	return s.huntValuesBy(cands, s.killTime, now)
+}
+
+// huntLeads reports whether hunt, claimHunt's values, ranks a leader's spots
+// ahead of the party's exp an hour: a workshop's party farms its crafting loot
+// (#1008), so a workshop leader of a wide band ranks by its hunt targets
+// wherever one of its spots has a value.
+func (s *Spots) huntLeads(hunt map[int]float64) bool { return s.workshops() && len(hunt) > 0 }
+
+// undeadSpots are the cands that are undead spots for a bot that hunts undead
+// (combat's UndeadSpots).
+func (s *Spots) undeadSpots(cands []Cand) map[int]bool {
+	if s.combat == nil {
+		return nil
+	}
+	ids := make([]int, len(cands))
+	for k, c := range cands {
+		ids[k] = c.I
+	}
+	return s.combat.UndeadSpots(s.registry().Spots(), ids)
+}
+
+// tableScale scales values, a value an hour by spot index, by the table's
+// multiplier of each spot for this bot at now. Its keys stay, so a bot ranked by
+// the walk alone (no value) is not touched, and the order the orders compare
+// their keys in does not change. The table's Factors are 1s while its price is
+// 0.
+func (s *Spots) tableScale(values map[int]float64, now time.Time) {
+	t := s.cfg.SpotTable
+	if t == nil || len(values) == 0 {
+		return
+	}
+	spots := make([]int, 0, len(values))
+	for i := range values {
+		spots = append(spots, i)
+	}
+	for k, f := range t.Factors(spots, s.w.Self.Level, s.p.Role, now) {
+		values[spots[k]] *= f
+	}
+}
+
+// boolCmp orders false before true.
+func boolCmp(x, y bool) int {
+	switch {
+	case x == y:
+		return 0
+	case x:
+		return 1
+	}
+	return -1
+}
+
+// claimOwn is claimSpot's fallback for a leader whose bot members' band (fitBand)
+// fits spots of the map but none it can claim from here, with no trip either
+// (#849): it fits spots by its own level, as a solo bot does, for its whole
+// party (spotWeight). It keeps a held spot the band or its own level fits (by
+// level, as misfit reads it): one of the band left on a re-pick (overCap,
+// overRisk) with no other in reach, and one of its level so it does not hop
+// between spots of its level while it looks for one of the band every
+// spotRetry. Else it claims one of its level (spotCands' test), past its cap
+// with every one full (SpotPolicy.Overflow), or farms beside one (farmBeside),
+// giving back a held spot that fits neither in the same pick. It reports whether
+// the bot holds or farms beside such a spot.
+func (s *Spots) claimOwn(here walk.NavPoint, now time.Time) bool {
+	r, v, p := s.registry(), &s.visit, &s.p.Spots
+	own := int(s.w.Self.Level)
+	if _, _, band := s.fitBand(); !band {
+		// The candidates were already its own level's.
+		return false
+	}
+	if v.held && (!s.misfit() || p.Fits(s.spotAt(v.idx), own)) {
+		return true
+	}
+	cands := s.candsNear(here, now, s.spotFits)
+	order, n := s.claimOrder(cands, now)
+	w := s.spotWeight()
+	i, ok := r.ClaimN(order[:n], w)
+	if !ok {
+		i, ok = r.ClaimN(order[n:], w)
+	}
+	if !ok && p.Overflow {
+		i, ok = r.ClaimOverN(order, w)
+	}
+	if !ok {
+		if len(order) > 0 {
+			// A spot still held here fits neither: farmBeside gives it back.
+			s.farmBeside(cands, order, w)
+			return v.beside
+		}
+		return false
+	}
+	s.endOnward()
+	s.leaveSpot()
+	v.idx, v.held, v.at, v.weight = i, true, candAt(cands, i), w
+	return true
+}
+
+// logNoBandSpot logs that the leader found no spot of its members' band to claim
+// from where it stands and no trip (#849): its band and the spot it farms
+// instead, at INFO while it farms none, else at DEBUG. claimSpot runs it once
+// per spotRetry at most (retryAt).
+func (s *Spots) logNoBandSpot(now time.Time) {
+	lo, hi, band := s.fitBand()
+	v, level := &s.visit, slog.LevelDebug
+	spot := ""
+	if v.farming() {
+		spot = s.spotAt(v.idx).Maker
+	} else {
+		level = slog.LevelInfo
+	}
+	s.logger().Log(context.Background(), level, "party leader: no spot of its band in reach, no trip",
+		"lo", lo, "hi", hi, "band", band, "spot", spot, "beside", v.beside, "retry", v.retryAt.Sub(now))
+}
+
+// claimLower is pickSpot's fallback for a bot with no spot of its level to claim
+// and no trip (#446): every spot of its level fails the model (packFits) or the
+// bot outlevelled them. It claims the spot under its level window that passes
+// the model (lowerCands) with the highest monsters, the nearest among those: a
+// monster more than 5 levels under its killer cuts its drop and spoil chances by
+// 18 % a level (server item/drop.go LevelPenaltyMultiplier), so the highest that
+// fits gives up least: it claims level by level (SpotRegistry.ClaimTiers), so an
+// empty spot is taken before a shared one only among spots of one level. With
+// every such spot full it shares, past its cap, the one its bots fill least
+// (SpotPolicy.Overflow). A bot holding a spot of its level that fits keeps it,
+// and one holding a spot under its level window that fits (a fallback, or the
+// spot it outlevelled) keeps it until a higher one that fits has room under its
+// cap. It reports whether the bot holds a fallback.
+func (s *Spots) claimLower(here walk.NavPoint, now time.Time) bool {
+	r, v, p := s.registry(), &s.visit, &s.p.Spots
+	if v.held && s.spotFits(s.spotAt(v.idx), now) {
+		return false
+	}
+	cands := s.lowerCands(here, now)
+	if len(cands) == 0 {
+		return false
+	}
+	beyond := func(c Cand) bool { return c.Line > float64(p.MaxTravel) }
+	slices.SortStableFunc(cands, func(x, y Cand) int {
+		if c := cmp.Compare(s.spotAt(y.I).MaxLevel, s.spotAt(x.I).MaxLevel); c != 0 {
+			return c
+		}
+		if bx, by := beyond(x), beyond(y); bx != by {
+			if bx {
+				return 1
+			}
+			return -1
+		}
+		return cmp.Compare(x.D, y.D)
+	})
+	// A held fallback that fits is left only for a higher one with room: never
+	// for one as high or lower, nor past a cap, so the bot does not hop between
+	// fallbacks.
+	keep := v.held && s.lowerFits(s.spotAt(v.idx), now)
+	order := make([]int, 0, len(cands))
+	for _, c := range cands {
+		if !keep || s.spotAt(c.I).MaxLevel > s.spotAt(v.idx).MaxLevel {
+			order = append(order, c.I)
+		}
+	}
+	i, ok := r.ClaimTiers(order, 1)
+	if !ok && keep {
+		v.lower = true
+		return true
+	}
+	if !ok && p.Overflow {
+		i, ok = r.ClaimOverN(order, 1)
+	}
+	if !ok {
+		return false
+	}
+	s.endOnward()
+	s.leaveSpot()
+	v.idx, v.held, v.lower, v.at = i, true, true, candAt(cands, i)
+	return true
+}
+
+// claimStarter is pickSpot's fallback for a mystic its row gives no nuke at its
+// level (PreNuke, #777), with no death penalty, holding no spot, with no spot of
+// its level that fits, no trip and no fallback under its level window
+// (claimLower): its melee is priced, fails every starter spot by its row's margin
+// and the bot would stand in town until its first nuke. It claims a spot of its
+// level by the level alone (StarterFits), the lowest monsters first as the
+// earning mode's step 2 (LowestFirst), under its cap (ClaimTiers), with every
+// one full past it as claimLower (SpotPolicy.Overflow), never one it avoids. The
+// repeated-death breaker is the safety net (#773): its deaths there bar the spots
+// its stats do not clear. A death penalty hands the bot to the earning mode
+// (claimEarn) instead. It keeps the spot as any other until one fits by the
+// model (the pick looks every spotRetry, overRisk) or it outlevels it. It
+// reports whether the bot claimed one.
+func (s *Spots) claimStarter(here walk.NavPoint, now time.Time) bool {
+	return s.StarterMode() && s.takeStarter(s.candsNear(here, now, s.StarterFits))
+}
+
+// takeStarter claims the starter spot of cands (StarterFits passed) as
+// claimStarter says and reports whether it claimed one.
+func (s *Spots) takeStarter(cands []Cand) bool {
+	r, v := s.registry(), &s.visit
+	order := s.LowestFirst(cands)
+	i, ok := r.ClaimTiers(order, 1)
+	if !ok && s.p.Spots.Overflow {
+		i, ok = r.ClaimOverN(order, 1)
+	}
+	if !ok {
+		return false
+	}
+	s.endOnward()
+	s.leaveSpot()
+	v.idx, v.held, v.at, v.weight = i, true, candAt(cands, i), 1
+	return true
+}
+
+// claimEarn is pickSpot's last fallback, the earning mode (#527): a bot with a
+// death penalty, no spot of its level that fits, no trip and no fallback under
+// its level window (claimLower) would stand forever, too weak for every spot and
+// too poor for a Scroll: Recovery. It claims (1) the spot in reach that earns it
+// the most adena an hour by a looser survival bound (EarnOrder rich, EarnRate),
+// else (2) the one with the lowest monsters (EarnOrder low), whatever its pack.
+// Both honour the spots it avoids and claim under their caps, so penalized bots
+// do not stack on a newbie spot past its cap; with every one full it claims none
+// and looks again after spotRetry. A bot holding an earning spot keeps it while
+// its penalty lasts; the pick looks every spotRetry for a spot that fits, which
+// ends the mode, as does the penalty lifted: the spot it holds is then an
+// ordinary one. The first claim opens the mode's window of kills (earnWindow):
+// with none in SpotPolicy.EarnGiveUp the mode gives up (earnGaveUp, #772). It
+// reports whether the bot holds an earning spot.
+func (s *Spots) claimEarn(here walk.NavPoint, now time.Time) bool {
+	r, v := s.registry(), &s.visit
+	if s.w.Self.DeathPenalty <= 0 {
+		v.earning = false
+		return false
+	}
+	if v.held && v.earning {
+		return true
+	}
+	all := s.candsWhere(here, now, func(*datapack.Spot, time.Time) bool { return true })
+	rich, low := s.EarnOrder(all, now)
+	i, ok := r.ClaimN(rich, 1)
+	if !ok {
+		i, ok = r.ClaimTiers(low, 1)
+	}
+	if !ok {
+		return false
+	}
+	s.endOnward()
+	s.leaveSpot()
+	v.idx, v.held, v.earning, v.at = i, true, true, candAt(all, i)
+	v.earn.open(now)
+	return true
+}
+
+// farmBeside makes a bot holding no spot, with every spot of order (the
+// candidates, best first) full, farm beside one of them with no claim
+// (SpotPolicy.Beside), counting w (spotWeight): the one it farms beside while
+// that one is still a candidate, else the one the bots beside fill least per
+// monster. With none, or Beside off, it farms beside none.
+func (s *Spots) farmBeside(cands []Cand, order []int, w int) {
+	r, v := s.registry(), &s.visit
+	if v.beside && slices.Contains(order, v.idx) {
+		return
+	}
+	s.leaveSpot()
+	if !s.p.Spots.Beside {
+		return
+	}
+	if i, ok := r.FarmBesideN(order, w); ok {
+		v.idx, v.beside, v.at, v.weight = i, true, candAt(cands, i), w
+	}
+}
+
+// moveOn gives the spot up and avoids it for d.
+func (s *Spots) moveOn(now time.Time, d time.Duration) {
+	v := &s.visit
+	v.avoid.Prune(now)
+	v.avoid.Set(v.idx, now.Add(d))
+	s.leaveSpot()
+}
+
+// failedWalk gives the spot up after its walk ended unreachable, avoiding it for
+// walkRetry. Every spotFailMax walks in a row that so end, the bot looks for no
+// spot for spotRetry, the whole run's spots avoided past that, so each window
+// tries the next spotFailMax candidates: at most spotFailMax route plans to spots
+// per spotRetry (#497). A spot that fails again within the run (its avoid ran
+// out during a long walk) is not added twice, so the run holds each spot once;
+// the candidates are cycling, so it waits too.
+func (s *Spots) failedWalk(now time.Time) {
+	v := &s.visit
+	if s.hooks.KarmaWalkFailed != nil {
+		s.hooks.KarmaWalkFailed()
+	}
+	repeat := slices.Contains(v.failed, v.idx)
+	if !repeat {
+		v.failed = append(v.failed, v.idx)
+	}
+	s.moveOn(now, walkRetry)
+	if !repeat && len(v.failed)%spotFailMax != 0 {
+		return
+	}
+	v.retryAt = now.Add(spotRetry)
+	until := v.retryAt.Add(walkRetry)
+	for _, i := range v.failed {
+		v.avoid.Extend(i, until)
+	}
+}
+
+// Died gives back the spot the bot holds or farms beside, if any, on its death,
+// avoiding it, and the packs like it (learnPack), for SpotPolicy.DeathAvoid
+// (diedAtSpot). Nothing for a feature that is off.
+func (s *Spots) Died(now time.Time) {
+	if !s.active() || s.registry() == nil {
+		return
+	}
+	if d := s.p.Spots.DeathAvoid; s.visit.farming() && d > 0 {
+		s.learnPack(s.spotAt(s.visit.idx), now)
+		s.moveOn(now, d)
+		return
+	}
+	s.leaveSpot()
+}
+
+// Leave gives back the spot the bot holds or farms beside, if any, its whole
+// weight (a leader's party): on a move, on death, when the party's join takes it
+// from its spot and when the brain stops (the stop of rule "spot"). It ends the
+// spot stay the outcome log records. Nothing for a feature that is off.
+func (s *Spots) Leave() {
+	if !s.active() {
+		return
+	}
+	s.leaveSpot()
+}
+
+func (s *Spots) leaveSpot() {
+	v := &s.visit
+	if s.hooks.StayEnd != nil {
+		s.hooks.StayEnd(s.now())
+	}
+	if r := s.registry(); r != nil {
+		switch {
+		case v.held:
+			r.ReleaseN(v.idx, v.claimWeight())
+		case v.beside:
+			r.LeaveBesideN(v.idx, v.claimWeight())
+		}
+	}
+	if s.hooks.ReleaseWants != nil {
+		s.hooks.ReleaseWants()
+	}
+	if s.hooks.Left != nil {
+		s.hooks.Left()
+	}
+	v.idx, v.held, v.beside, v.lower, v.earning, v.at, v.arrived, v.weight = 0, false, false, false, false, Point{}, false, 0
+}
+
+// now is the clock's time, the zero time without one.
+func (s *Spots) now() time.Time {
+	if s.clock == nil {
+		return time.Time{}
+	}
+	return s.clock.Now()
+}
+
+// logger is the logger of the spot lines.
+func (s *Spots) logger() *slog.Logger {
+	if s.log == nil {
+		return slog.New(slog.DiscardHandler)
+	}
+	return s.log
+}

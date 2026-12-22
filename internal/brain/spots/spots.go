@@ -1,10 +1,13 @@
 package spots
 
 import (
+	"log/slog"
 	"time"
 
 	"github.com/fatal10110/acis_golang_bot/internal/botclient"
+	"github.com/fatal10110/acis_golang_bot/internal/brain/combat"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/facts"
+	"github.com/fatal10110/acis_golang_bot/internal/brain/kit"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/walk"
 	"github.com/fatal10110/acis_golang_bot/internal/charmodel"
 	"github.com/fatal10110/acis_golang_bot/internal/datapack"
@@ -63,6 +66,79 @@ type Hooks struct {
 	// DemandWants is the scrolls the workshops want that the bot may hunt
 	// (market's demandWants, an entry of the needs list): none.
 	DemandWants func(now time.Time) map[int32]int64
+
+	// The claim and the rule (the other half, docs/new-brain.md section 5):
+	// each is a fact, an event or a D71 interface of the feature that owns it,
+	// set by that feature's wire; the answer of a nil one is its comment's.
+
+	// Anchor moves idle's anchor to p, where the bot arrived at its spot or was
+	// held in town (idle): nothing moves.
+	Anchor func(p Point)
+	// NearestTown is the town nearest at (status's nearestTown): none, and a
+	// bot given up on the earning mode holds where it stands.
+	NearestTown func(at Point) *Point
+	// StayArrive opens the spot stay the outcome log records at arrival, and
+	// StayEnd ends it if it is open, when the spot is given up (outcome's
+	// stayArrive and stayEnd): no stay is recorded.
+	StayArrive func(now time.Time)
+	StayEnd    func(now time.Time)
+	// Left is called when the bot gives its spot up and Arrived when it arrived
+	// at one: farming ends its idle stretch and the party its gathering holds
+	// (spotVisit.idleSince, gatherSince and buffSince of the present brain,
+	// which belong to those features): nothing.
+	Left, Arrived func()
+	// Preparing reports whether the town preparation gate holds the bot
+	// (supplytrip's preparing): false.
+	Preparing func() bool
+	// Rotate and WorkshopRotate report whether the bot spends a town spell
+	// (townhops, D71 row 22) or a workshop's cycle (workshop, row 24), which
+	// leave no spot to claim: false.
+	Rotate, WorkshopRotate func(now time.Time) bool
+	// StarterTrip is the pre-nuke mystic's trip to a starter spot (trip, D71
+	// row 23), taking the onward count the bot had: false.
+	StarterTrip func(here walk.NavPoint, now time.Time, onward int) bool
+	// PlanTrip plans the gatekeeper trip when the pick found no spot (trip's
+	// planTrip); full is set for a leader that holds none of its band's. Nothing
+	// is planned. TripActive reports whether a trip is under way, Onward is the
+	// onward count and UnpaidUntil when a failed fare call may be tried again:
+	// false, 0 and the zero time.
+	PlanTrip    func(here walk.NavPoint, now time.Time, full bool)
+	TripActive  func() bool
+	Onward      func() int
+	UnpaidUntil func() time.Time
+	// Claimed ends the path a trip was on when a spot is claimed after a landing
+	// (travelTrip.onward, a derived event of trip, which converts it): nothing.
+	Claimed func()
+	// KarmaWalkFailed is pvp's note of a walk to a spot that ended unreachable:
+	// nothing.
+	KarmaWalkFailed func()
+	// FarmTarget is the monster the bot farms (farming's farmTarget): none.
+	FarmTarget func(now time.Time) int32
+	// ClaimHunt values the candidates of a workshop leading its bot party by its
+	// hunt at the party's kill rate (party's claimHunt); PartyExpRates is the exp
+	// an hour each pays the party the bot leads (party's partyExpRates); MemberDie
+	// is the lowest-lived member's die time at a spot for members of level lo
+	// (party's lowestDie); LogNoCarryTrip logs why a leader carrying a stranded
+	// member took no trip: the bot's own hunt values (HuntValues), none, a band
+	// that fits every spot its leader does, nothing.
+	ClaimHunt      func(cands []Cand, now time.Time) map[int]float64
+	PartyExpRates  func(cands []Cand, now time.Time) map[int]float64
+	MemberDie      func(sp *datapack.Spot, lo int) (float64, bool)
+	LogNoCarryTrip func(now time.Time)
+	// DemandCands are the lower spots holding the source of a want a solo bot
+	// ranks with those of its level (market's demandCands), DemandHolds whether a
+	// live want claim holds the spot (demandHolds), HuntMoves whether the leader
+	// of a demand party looks for its hunt spot (huntMoves), ClaimWantsAt claims
+	// the wants of spot i and reports whether one was taken (claimWantsAt),
+	// ReleaseWants gives the want claims back (releaseWants) and ClaimHuntSpot
+	// claims the demand party's hunt spot (D71 row 21, claimHuntSpot): none,
+	// false, false, nothing, nothing, false.
+	DemandCands   func(here walk.NavPoint, now time.Time) []Cand
+	DemandHolds   func() bool
+	HuntMoves     func(now time.Time) bool
+	ClaimWantsAt  func(i int, lower bool, now time.Time) bool
+	ReleaseWants  func()
+	ClaimHuntSpot func(here *walk.NavPoint, now time.Time) bool
 }
 
 // Deps is what New takes.
@@ -77,7 +153,14 @@ type Deps struct {
 	// Walker is the brain's walker, which answers where a spot's centre lies on
 	// walkable ground; nil is none, and no spot has a point.
 	Walker *walk.Walker
-	Hooks  Hooks
+	// Combat is the combat value the rule reads the stand point of the fight
+	// from and the undead spots; nil with combat off.
+	Combat *combat.Combat
+	// Log is the logger of the spot lines; nil logs nothing. Clock stamps the
+	// stay's end when the bot gives a spot up; nil is the zero time.
+	Log   *slog.Logger
+	Clock botclient.Clock
+	Hooks Hooks
 }
 
 // Spots is the fit and value state of one bot: its farming spot (the visit),
@@ -89,6 +172,9 @@ type Spots struct {
 	cfg    *botclient.BrainConfig
 	build  func() facts.Build
 	walker *walk.Walker
+	combat *combat.Combat
+	log    *slog.Logger
+	clock  botclient.Clock
 	hooks  Hooks
 
 	visit visit
@@ -101,7 +187,27 @@ type Spots struct {
 
 // New returns the spots of the bot of world w.
 func New(d Deps) *Spots {
-	return &Spots{w: d.World, p: d.Persona, cfg: d.Cfg, build: d.Build, walker: d.Walker, hooks: d.Hooks}
+	return &Spots{
+		w: d.World, p: d.Persona, cfg: d.Cfg, build: d.Build, walker: d.Walker, combat: d.Combat, log: d.Log, clock: d.Clock, hooks: d.Hooks,
+		visit: visit{avoid: make(kit.Holds[int])},
+	}
+}
+
+// SetWalker gives the value the brain's walker, which the kernel builds in a
+// wire call and the always part cannot: until then no spot has a point and the
+// rule sends nothing. Nothing on a nil receiver.
+func (s *Spots) SetWalker(w *walk.Walker) {
+	if s != nil {
+		s.walker = w
+	}
+}
+
+// SetCombat gives the value combat's, set in the wire call for the same reason
+// as SetWalker. Nothing on a nil receiver.
+func (s *Spots) SetCombat(c *combat.Combat) {
+	if s != nil {
+		s.combat = c
+	}
 }
 
 // Hooks are the hooks of the value, which the features above set in their own
