@@ -3,6 +3,7 @@ package combat
 import (
 	"reflect"
 	"testing"
+	"time"
 
 	"github.com/fatal10110/acis_golang_bot/internal/botclient"
 )
@@ -25,6 +26,10 @@ func TestNilReceivers(t *testing.T) {
 					t.Errorf("%s on a nil Combat panicked: %v", name, r)
 				}
 			}()
+			if m.Type().IsVariadic() {
+				m.CallSlice(args)
+				return
+			}
 			m.Call(args)
 		}()
 	}
@@ -57,6 +62,26 @@ func TestNilReceivers(t *testing.T) {
 	}
 	if s, o, at := c.LastCast(); s != 0 || o != 0 || !at.IsZero() {
 		t.Error("a nil Combat has a cast")
+	}
+	for name, rule := range map[string]func(time.Time) (Action, bool){
+		"critical": c.RuleCritical, "heal": c.RuleHeal, "outnumbered": c.RuleOutnumbered, "attacked": c.RuleAttacked,
+	} {
+		if a, ok := rule(t0); ok || a.Kind() != botclient.ActHold {
+			t.Errorf("the row %s of a nil Combat matched: %v %v", name, a.Kind(), ok)
+		}
+	}
+	if a, ok := c.Heal(selfID, t0); ok || a.Kind() != botclient.ActHold {
+		t.Error("a nil Combat heals")
+	}
+	if c.Fight(mobID, t0).Kind() != botclient.ActHold || c.Flee(mobID, t0).Kind() != botclient.ActHold ||
+		c.TurnAround(0, t0).Kind() != botclient.ActHold || c.CheckedStep(40, t0, 0).Kind() != botclient.ActHold {
+		t.Error("a nil Combat acts")
+	}
+	if c.Patients(t0) != nil || c.RefusesCast(msgNotEnoughMP, t0) {
+		t.Error("a nil Combat has patients or a cast to refuse")
+	}
+	if at, ok := c.UsedAt(1061); ok || !at.IsZero() {
+		t.Error("a nil Combat remembers an item used")
 	}
 }
 

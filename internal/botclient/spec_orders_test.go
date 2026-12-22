@@ -182,7 +182,7 @@ func TestSpecOrderOnceCastBeforeCastEnd(t *testing.T) {
 	}
 }
 
-// Features: combat.
+// Features: spoil, combat.
 //
 // The server stops a walking caster where it casts from. The bot stands there
 // too, which takes the cast still in flight when its answer is read.
@@ -305,7 +305,7 @@ func TestSpecOrderPlayerTownBeforeRules(t *testing.T) {
 	}
 }
 
-// Features: kernel, combat.
+// Features: kernel, combat, prompts, spoil.
 //
 // A frame the limiter refuses leaves no record, so the cast is asked for
 // again as soon as a frame may go: every record is written after the send.

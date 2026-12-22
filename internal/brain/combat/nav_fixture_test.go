@@ -47,7 +47,11 @@ func testNav(tb testing.TB) *botclient.Nav {
 // buildTestNav is the navigation over terrain t, its hierarchy built over
 // the clusters keys, with no water and no covered-ground cost.
 func buildTestNav(t *geotest.Terrain, keys []nav.ClusterKey) (*botclient.Nav, error) {
-	var water *nav.Water
+	return buildTestNavWater(t, keys, nil)
+}
+
+// buildTestNavWater is buildTestNav over the water zones water (nil for none).
+func buildTestNavWater(t *geotest.Terrain, keys []nav.ClusterKey, water *nav.Water) (*botclient.Nav, error) {
 	dir, err := os.MkdirTemp("", "botnav")
 	if err != nil {
 		return nil, err
@@ -110,4 +114,27 @@ func navWindow(cx0, cy0, cx1, cy1 int) []nav.ClusterKey {
 func scenePoint(p geotest.Point, dx, dy int) botclient.Point {
 	x, y, z := p.World()
 	return botclient.Point{X: int32(x + dx*16), Y: int32(y + dy*16), Z: int32(z)}
+}
+
+// lake is the water east of the open ground along the X axis, where the wet
+// chase and the step into water are tried.
+var lake = nav.WaterBox{X1: 5000, Y1: -100, X2: 6000, Y2: 5000, MinZ: -50, MaxZ: 50}
+
+var (
+	lakeOnce sync.Once
+	lakeNav  *botclient.Nav
+	lakeErr  error
+)
+
+// testNavLake is the synthetic navigation with the lake, built once per test
+// binary.
+func testNavLake(tb testing.TB) *botclient.Nav {
+	tb.Helper()
+	lakeOnce.Do(func() {
+		lakeNav, lakeErr = buildTestNavWater(geotest.Scenes(), navWindow(0, 0, 1, 0), nav.NewWater([]nav.WaterBox{lake}))
+	})
+	if lakeErr != nil {
+		tb.Fatal(lakeErr)
+	}
+	return lakeNav
 }

@@ -1,6 +1,7 @@
 package combat
 
 import (
+	"math/rand/v2"
 	"testing"
 	"time"
 
@@ -68,7 +69,7 @@ func newRig(t testing.TB, n *botclient.Nav, pos Point, p *botclient.Persona, tra
 	r.walker = walk.New(w, &fakeClock{now: t0}, nil, botmetrics.NewRegistry().NewBot(), n, walk.Hooks{Stand: r.stand.Action})
 	r.c = New(Deps{
 		World: w, Persona: p, Travel: travel, Build: func() facts.Build { return r.build },
-		Walker: r.walker, Stand: r.stand, Hooks: hooks,
+		Walker: r.walker, Stand: r.stand, Hooks: hooks, Rand: rand.New(rand.NewPCG(1, 2)),
 	})
 	return r
 }
@@ -104,6 +105,8 @@ func (r *rig) send(a Action, now time.Time) {
 		r.c.CastSent(a, now)
 	case botclient.ActMove, botclient.ActSitStand:
 		r.c.MoveSent(a, now)
+	case botclient.ActUseItem:
+		r.c.ItemSent(a, now)
 	}
 }
 
@@ -122,6 +125,8 @@ const (
 	plainSkill  = int32(1002)
 	costlySkill = int32(1003)
 	crystal     = int32(1458)
+	// chargedSkill is a skill that charges up to 7 force charges.
+	chargedSkill = int32(1005)
 )
 
 func testDatapack() *datapack.Datapack {
@@ -130,10 +135,11 @@ func testDatapack() *datapack.Datapack {
 		Spawnlist: &datapack.Spawnlist{},
 		NPCs:      map[int32]datapack.NPC{20001: {Type: "Monster", Level: 10}, 20002: {Type: "Monster", Level: 10, Undead: true}},
 		Skills: map[datapack.SkillRef]datapack.Skill{
-			{ID: windStrike, Level: 1}: {ID: windStrike, CastRange: 600, Magic: true, Target: "ONE", MPConsume: 10},
-			{ID: shortNuke, Level: 1}:  {ID: shortNuke, CastRange: 400, Magic: true, Target: "ONE"},
-			{ID: touchSkill, Level: 1}: {ID: touchSkill, CastRange: 0, Target: "ONE"},
-			{ID: plainSkill, Level: 1}: {ID: plainSkill, CastRange: -1, Target: "SELF"},
+			{ID: windStrike, Level: 1}:   {ID: windStrike, CastRange: 600, Magic: true, Target: "ONE", MPConsume: 10},
+			{ID: shortNuke, Level: 1}:    {ID: shortNuke, CastRange: 400, Magic: true, Target: "ONE"},
+			{ID: touchSkill, Level: 1}:   {ID: touchSkill, CastRange: 0, Target: "ONE"},
+			{ID: chargedSkill, Level: 1}: {ID: chargedSkill, CastRange: 400, Target: "ONE", MaxCharges: 7},
+			{ID: plainSkill, Level: 1}:   {ID: plainSkill, CastRange: -1, Target: "SELF"},
 			{ID: costlySkill, Level: 1}: {
 				ID: costlySkill, CastRange: 400, Target: "ONE",
 				ItemConsumeID: crystal, ItemConsumeCount: 2,

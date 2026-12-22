@@ -610,9 +610,9 @@ them there:
 - `Brain.flee` and `fleePoint` (`rules.go`), with the `fleeing` run of `brain.go`, are `combat`'s:
   flee orders the servitor out (`servitorStop`), casts the kit's Flee skill (`castOn`), and walks
   (`goTo`), so it is no `kit` function. `combat` calls it from its own rows (critical, outnumbered,
-  attacked), and `pvp`'s break-off calls it down. What it reads above `combat` is a fact:
-  `servitorStop` (the servitor's stop order, which changes nothing until the kernel sends it) and
-  `karmaLine` (`pvp`'s karma margin).
+  attacked), and `pvp`'s break-off calls it down. What it reads above `combat` is a
+  `combat.Hooks` field of the feature that owns it: `ServitorStop` (the servitor's stop order,
+  answered with the frame; none while servitor is off) and `KarmaLine` (`pvp`'s karma margin).
 - `Brain.castOn` (`support.go`) is the cast action every caster uses (stand, wait out a cast,
   `sightWalk`, select, cast), not a party buffer's service: it moves down into `combat`, its lowest
   user, where `castPending` and `sightWalk` already are. `servitor`, `pvp`, `party` and
@@ -631,6 +631,28 @@ them there:
   refuse a clan mate or ally (`Object` carries no clan ids), does not fight a player of the bot's
   arena for being in it, and never fights a flagged owner's summon. Combat's rows must not run
   against players in a set without `pvp`'s `Fight`.
+- The rows of combat's second half (critical, heal, outnumbered, attacked, with the fight and the
+  flee they run) were counted to the kernel's rule files in the measurement, so the pairs they call
+  upward were in no row of the table below. They are `combat`'s (`rules.go`, `fight.go`, `flee.go`,
+  `support.go` of the package), and each upward name is a `combat.Hooks` field, set by the feature
+  that owns it, with its off answer on the field: `Escaping` (supplytrip: false), `PvPFoe`,
+  `FirstSummon`, `KarmaLine`, `SupportAllowed`, `PoleHeld`, `PoleReposition`, `SwingHeld`,
+  `SelectPending`, `MeleeInRange` and the pvp layer's `PkFightBack`, `PvPCast` (pvp: false, none,
+  or the plain rotation), `InOlympiad` (olympiad: false; `OlympiadFoe` is the drawn opponent, a
+  different moment), `DefendTarget` (party: none), `AssistTarget` (partybuffer: none),
+  `LootQueued` (loot: false, so a stance with nothing to fight holds the turn as the present row
+  does), `ServitorOrder`, `ServitorLeading` and `ServitorStop` (servitor: none; the servitor's
+  state builds the frame, so they answer with the action, and the first measurement's fact
+  `servitorStop` has no type), `RestWithheld` (rest: false). `partyFoe` is the one D71
+  interface (`Hooks.PartyFoes`, none while partypvp is off). `partySkillHeld` is no hook: combat
+  works it out from `SupportAllowed` over the members within `partyBuffReach`, so a party heal near
+  a flagged mate waits with pvp off as well (the off answer of `SupportAllowed` is the persona's
+  `PvPPolicy.MaySupport`). `unfought` asks `mayFightKind`, the fallback of `Fight` below, for what
+  the present code asks `fightRule`. The record of the items the bot used (`usedAt`, which the
+  potions' reuse reads) is `combat`'s, written by the sent hook `usedAtSent` and read with
+  `Combat.UsedAt`; the other readers of it (buff potion, death penalty, pvp's items) call it down.
+  `rng` for the side step, the disengage and the flee heading is the kernel's, passed in
+  `Deps.Rand`.
 - The toggle's settle window belongs to the kernel with the toggle: the handler `toggled` (the
   server's `ChangeWaitType` of the bot ends it) and the sent hook `walkSent` (a sent `ActSitStand`
   opens it, and the walker's own `Sent` runs there) are registered on the first call of `walker`
@@ -702,11 +724,14 @@ goal and idle" are not in it.
 | errand | party | 2 |  |  |  | `Brain.spawnWalk`, `Brain.townLeash` |
 | combat | spots | 2 | `spotCand.i` |  |  |  |
 | combat | rest | 1 | `Brain.restWithheld` |  |  |  |
-| combat | servitor | 2 | `Brain.servitorLeading`, `Brain.servitorOrder` |  |  |  |
+| combat | servitor | 3 | `Brain.servitorLeading`, `Brain.servitorOrder`, `Brain.servitorStop` |  |  |  |
 | combat | orders | 1 | `Brain.assisted` |  |  |  |
-| combat | pvp | 24 | `Brain.castInRange`, `Brain.duelFoe`, `Brain.fightKind`, `Brain.fightRule`, `Brain.inDuel`, `Brain.longCastHeld`, `Brain.meleeInRange`, `Brain.moveOK`, `Brain.poleHeld`, `Brain.poleReposition`, `Brain.selectPending`, `Brain.standIn`, `Brain.stepHeld`, `Brain.swingHeld` |  | `Brain.pkFightBack`, `Brain.pvpCast` |  |
+| combat | pvp | 28 | `Brain.castInRange`, `Brain.duelFoe`, `Brain.fightKind`, `Brain.fightRule`, `Brain.firstSummon`, `Brain.inDuel`, `Brain.karmaLine`, `Brain.longCastHeld`, `Brain.meleeInRange`, `Brain.moveOK`, `Brain.poleHeld`, `Brain.poleReposition`, `Brain.pvpFoe`, `Brain.selectPending`, `Brain.standIn`, `Brain.stepHeld`, `Brain.supportAllowed`, `Brain.swingHeld` |  | `Brain.pkFightBack`, `Brain.pvpCast` |  |
 | combat | partybuffer | 2 | `Brain.buffsMembers`, `assistPlan.target` |  |  |  |
-| combat | olympiad | 1 | `Brain.olympiadFoe` |  |  |  |
+| combat | olympiad | 2 | `Brain.olympiadFoe`, `Brain.inOlympiad` |  |  |  |
+| combat | supplytrip | 1 | `Brain.escaping` |  |  |  |
+| combat | party | 1 | `Brain.defendTarget` |  |  |  |
+| combat | loot | 1 | `Brain.lootQueued` |  |  |  |
 | combat | partypvp | 3 | `Brain.selfHealer` |  |  | `Brain.partyFoe` |
 | combat | siege | 2 | `Brain.sameField`, `Brain.siegeAlly` |  |  |  |
 | spots | servitor | 2 | `Brain.servitorModel`, `Brain.spotMargin` |  |  |  |
