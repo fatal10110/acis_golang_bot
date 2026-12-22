@@ -680,6 +680,35 @@ them there:
   it keeps (`resting` set with no hold of the rule's own). The rule is counted by its cause where the
   rule is: the entry wraps the row, so the causes of a preset add up to its "preset/rest" with no
   kernel slot (the first row to match is the decision).
+- `orders` (`internal/brain/orders`, `feature_orders.go`) is the panel's commands and the GM's
+  whispered ones: the handler `heard` of `CreatureSay` (which the chat's shim held until it landed:
+  chat's `Heard` takes the whisper that is no command), the mail arm, the verdict arm, the standing
+  order at the session's start, the wake's `resolveOrder`, the sent hook `orderReplySent` (a
+  withdrawal or an answer to an invitation ends the withdrawal waiting, a frame of the reply's kind
+  clears the reply; the party's `leavePartySent` stays the party's) and the rows `command` (both
+  tables) and `stay`, which the always part supplies for every set. A persona that names no panel
+  orders has the rows, idle, and nothing else: the mail is refused (`ErrNoCommands`) and `heard` is not
+  registered, so a persona with chat and no panel orders gets no whisper reply on the new brain
+  (the present brain runs `heard` for every persona), and a party without panel orders sends no
+  withdrawal or reply either (`peek` answers nil to the party's `Reply` and `Withdraw`; the present
+  rows run for every persona): the party lane decides whether that stays. The panel's lead and join
+  drop the standing order in the orders (stay, roam, follow, assist, the pending follow, the link's
+  order; the reply and the withdrawal are kept) before `SetSlot`, which sets the slot, the leader or
+  members it names and the spot's reweigh and clears none of that. `go` is `spots.GoTo`, the claim and the visit
+  write that were `goToSpot`; with spots off it is `ErrNoSpots`. The logout is the derived event
+  `LogoutOrdered{Commanded: true}`, emitted from the mail and the verdict arms (outside an event list:
+  its list is the kernel's one handler). Each upward call is a field of `orders.Hooks`, nil the
+  feature off, set by its owner with `peek[*orders.Orders](b, "orders").Hooks()`: party
+  (`ClearSlot`, `SetSlot`, `Unparty`, `HeardJoin`, `InviteMe`, `DropWatch`, `DropPlans`), partybuffer
+  (`AssistTarget`, read by `Orders.Assist`, which is combat's `Hooks.Assist`), loot
+  (`StayLeavesMateDrops`), supplytrip and townhops (`ToSpot`: the town preparation gate and the town
+  spell the present `goToSpot` ended; the present `start` arms the preparation before the standing
+  order, the new `starts` run in layer order, so the owner arms it unless a spot is held),
+  crafting (`HeardCraft`, `HeardClan`, `CraftOrder`; a craft order of a player who is not the clan
+  leader asks the authority through `Orders.Ask`), project (`AbandonProject`), playerhunting
+  (`HeardDuel`) and valuables (`WhisperHeard`). What the features above read is `Followed`,
+  `Following`, `Assisted`, `Assisting`, `Staying`, `Whispered`, `Standing`, `Withdrawing` and
+  `Replying`, and what the party writes is `Reply` and `Withdraw`.
 - `servitor` (`internal/brain/servitor`, `feature_servitor.go`) is the rows "servitor" and "summon",
   the orders, the upkeep and the model. It has no `Hooks`: every call the present code makes goes
   down, to combat (`MayFight`, `Attackers`, `Restrained`, `CastPending`, `CastReady`, `CastOn`,
