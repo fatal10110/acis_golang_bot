@@ -312,6 +312,14 @@ prompts, party, partybuffer, valuables, pvp), `TestSpecSessionEndsWith` (orders:
 `TestSpecSessionReleasesAtEachEnd` (prompts, inspect, orders, partyclaim, spots, store, market,
 crafting) and `TestSpecSessionRunReleasesBeforeItReturns` (the same without orders). The kernel's own proof of each row they share is in `internal/brain/contracts_test.go`.
 
+Three more specs were retagged when `chat`, `prompts` and `goal` landed (#1157), because their
+bodies need a feature beyond the one their tag named: `TestSpecHunterDeclinesADuel` (the duel
+decline is the `duels` row after `pvp`'s reaction to the challenge: `prompts, duels, pvp`),
+`TestSpecSessionPrompts` (an exempt partner's trade is `trade`'s and a resurrection is `death`'s:
+`prompts, trade, death`) and `TestSpecHunterGoal` (the goal gives way in a fight, which is
+`combat`'s `attacked` row: `goal, combat`). Their bodies are unchanged; they register with the last
+of their features.
+
 ## 3. The contracts and where each is kept (gate item 7, first point)
 
 | Contract (BT4, `brain-orders.md`) | Where the new brain keeps it | What proves it |
@@ -412,14 +420,14 @@ script from the regenerated tables and the lists below:
 4. **Down:** a package uses a lower one by its exported methods; a field read becomes an accessor
    and a field write a method of the owner (2,447 places).
 5. **Up**, from a lower package to a higher one, by what the place does:
-   - a read, or a call that changes nothing but a cache: a **fact** the higher one publishes (494);
+   - a read, or a call that changes nothing but a cache: a **fact** the higher one publishes (492);
    - a question about what the bot keeps or wants (keeps, wants, valuables, junk, upgrades): an
      entry of NB7's **needs list**, each with the feature that asked (68);
    - a call that changes the higher one's state and returns nothing the caller uses: a **derived
-     event** the higher one handles (187);
+     event** the higher one handles (184);
    - a call that changes its state and returns an answer the caller uses in the same step: a
-     **small interface** declared by the caller and wired by the kernel (D71) (46 places, 38
-     methods, 33 interfaces, listed below).
+     **small interface** declared by the caller and wired by the kernel (D71) (51 places, 40
+     methods, 34 interfaces, listed below).
 
 The class of a name is the first resolution's where it had one (by pair, else by name). The
 names that are new (the PvP modes') are classed by the same rule: a call that returns nothing is an
@@ -454,8 +462,8 @@ totals above:
 | goal | — | 0 | nothing: `ruleGoal` selects nothing of another package |
 
 `prompts` is in layer 1 and the three it calls are higher (`party`, `partyrooms`, `trade`), so its
-two interfaces and its fact are upward places of its own; with them the D71 list has 35
-interfaces and 40 methods. Each of the three features' own prompts (the party invitation by
+two interfaces and its fact are upward places of its own; with them the D71 list has 36
+interfaces and 42 methods. Each of the three features' own prompts (the party invitation by
 `party`, a room's by `partyrooms`, a trade's by `trade`) would remove both interfaces if the
 feature answered its prompt itself; this design keeps `prompts` one rule, as the play table has
 it, and leaves the choice to the M18 PR of `prompts`.
@@ -690,9 +698,14 @@ implementation; a PR that finds a fact or an event fits removes it here.
 | 31 | usemeter | shots | `Brain.shotWeapons` |
 | 32 | valuables | store | `Brain.tradeReady` |
 | 33 | workshop | store | `Brain.buyWork`, `Brain.productWork` |
+| 34 | chat | valuables | `Brain.ruleWhisper`, `Brain.whisperSent` |
 
 The errand interface of NB6 (is it under way, the NPC visits it holds, is it a town errand, drop
 it) is not a D71 use: every errand implements it.
+
+Row 34 was a fact and an event in the first count (#1157): `ruleWhisper` returns the action `chat` sends, so
+it is the class of rule 5 for a call whose answer the caller uses in the same step, and the PR that
+wrote `chat` moved it here; `valuables` implements it, and its `whisperSent` counts the reply once sent.
 
 ### Every upward pair
 
@@ -741,7 +754,7 @@ goal and idle" are not in it.
 | rest | party | 1 | `Brain.partyCrew` |  |  |  |
 | servitor | partybuffer | 7 | `buffKey.target` |  | `buffKey.skill`, `buffKey.target` |  |
 | servitor | shop | 15 | `reagent.count`, `reagent.item` |  | `reagent.count`, `reagent.item` |  |
-| chat | valuables | 5 | `whisperOut.to`, `whisperQueue.out` |  | `Brain.ruleWhisper`, `Brain.whisperSent`, `whisperQueue.out` |  |
+| chat | valuables | 5 |  |  |  | `Brain.ruleWhisper`, `Brain.whisperSent` |
 | inspect | shop | 1 | `shopVisit.v` |  |  |  |
 | inspect | market | 1 | `marketVisit.active` |  |  |  |
 | inspect | warehouse | 2 | `WarehouseStatus.Contents`, `warehouseErrand.private` |  |  |  |
@@ -1084,7 +1097,7 @@ No item is broken.
 - **NB3:** the template is seven slots of thirteen handlers, entries doing one kind's work are
   split, derived events take no template, handlers declare their kinds, and the conditions around
   groups of calls are derived events (section 4). `composition.md` points here.
-- **NB5:** the D71 uses are the 33 of section 5 (35 with the two of `prompts`), and NB7's needs list is also the way features ask
+- **NB5:** the D71 uses are the 34 of section 5 (36 with the two of `prompts`), and NB7's needs list is also the way features ask
   each other what the bot keeps.
 - **NB8:** `TravelMap` has 63 fields at `7e34b1b` (60 at `1390095`, not 59), and is not split.
 - **NB10:** the order of the groups is ME2's, with its cost stated (section 5).
@@ -1102,5 +1115,5 @@ No item is broken.
   them by hand, and an M18 PR that moves their code checks those rows.
 - **`decide`'s and `send`'s forms are untried;** the kernel's PR is their first test.
 - **The rewrite rate is assumed,** not measured; the hunter measures it.
-- **33 D71 interfaces** (35 with `prompts`') is more than an exception sounds like. The owner allowed them for this case
+- **34 D71 interfaces** (36 with `prompts`') is more than an exception sounds like. The owner allowed them for this case
   (PQ14); the list says where facts or events did not fit by the estimate's rules.
