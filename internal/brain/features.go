@@ -175,7 +175,8 @@ type featureValues struct {
 	placing string
 	// values holds the value of each place built.
 	values map[string]any
-	// wired is the places whose wire has begun: the features that are on.
+	// wired is the places whose feature is on (the zero feature or one the
+	// persona names), whether or not the entry has a wire.
 	wired map[string]bool
 }
 
@@ -205,12 +206,21 @@ func valueOf[T any](b *Brain, place string, build func() T) T {
 }
 
 // peek returns the value of a place a lower layer built, for the entry that
-// calls it, and the zero T (nil for a pointer) when that place is not wired:
-// its feature is off, or the place is above the calling one. A feature that is
-// off has no value to the others, even when its always part built one. It
-// panics when the value held is not a T.
+// calls it: the zero T (nil for a pointer) when the place's feature is off
+// (the set does not name it) or the place has no entry in the table yet. A
+// feature that is off has no value to the others, even when its always part
+// built one. It panics for a place that is not in layerOrder, and, while an
+// entry is wired, for a place that is not below it (a layer-order mistake is
+// not a feature that is off), and when the value held is not a T.
 func peek[T any](b *Brain, place string) (t T) {
 	p := &b.parts
+	at := slices.Index(layerOrder, place)
+	if at < 0 {
+		panic(fmt.Sprintf("brain: peek of place %q, which has no place in the layer order", place))
+	}
+	if p.placing != "" && at >= slices.Index(layerOrder, p.placing) {
+		panic(fmt.Sprintf("brain: the entry of %q reads the value of place %q, which is not below it in the layer order", p.placing, place))
+	}
 	v, ok := p.values[place]
 	if !ok || !p.wired[place] {
 		return t
@@ -232,13 +242,15 @@ func (b *Brain) wire(table []featureEntry) {
 	p.wired = make(map[string]bool, len(table))
 	for _, e := range table {
 		p.placing = e.place
+		if e.feature == 0 || b.cfg.Persona.Has(e.feature) {
+			p.wired[e.place] = true
+		}
 		if e.always != nil {
 			b.rules.always = e.feature
 			e.always(b)
 			b.rules.always = 0
 		}
 		if e.wire != nil && (e.feature == 0 || b.cfg.Persona.Has(e.feature)) {
-			p.wired[e.place] = true
 			e.wire(b)
 		}
 	}

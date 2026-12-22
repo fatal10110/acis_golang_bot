@@ -110,7 +110,8 @@ by `wire`, so the always part builds what it reads itself, and for a feature tha
 build)` returns it, building it on the first call (a package variable would be shared by every
 bot of the process). Only the entry of a place builds its value. A feature above reads the value
 of a lower one with `peek(b, place)`, which answers the zero value (nil) for a feature that is
-off, even when its always part built one. When the feature is on, the row of an entry that has
+off, even when its always part built one, and panics for a place not in the layer order or not
+below the entry that reads it. When the feature is on, the row of an entry that has
 an always part is supplied once: by the always part with its stop (or the stop through
 `supplyStop` and the row by `wire` without one), and the stop runs once; a row with a stop of
 its own and a stop supplied apart panics when the rules are linked. The alternative, the
@@ -291,8 +292,8 @@ whose feature the brain lacks is not in the list, so it does not run and is not 
 skipped. `TestBrainRegistration` parses the `// Features:` line of every `TestSpec` (a line may
 run on to a second and ends at the period) and fails when the list and the tags disagree, so the
 first feature that lands makes it fail until its specs are listed, and so does a spec listed
-twice. The brain under a spec is found by the name of the test running it (`TestNewBrainSpecs/...`), and a spec reaches the other brain
-only through the one builder of the suite (`newSpecBuilt`), which installs the limits check
+twice. The brain under a spec is found by the name of the test running it
+(`TestNewBrainSpecs/...`), and a spec reaches the other brain only through the one builder of the suite (`newSpecBuilt`), which installs the limits check
 whichever brain it builds.
 
 The driver (`driver_test.go`) steps a brain through `botclient.Stepped`, the arms of `Run` as

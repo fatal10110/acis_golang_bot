@@ -93,6 +93,42 @@ func TestFeatureTableNamedFeatureWithBothParts(t *testing.T) {
 	off.finish()
 }
 
+// TestFeatureTablePeek: a feature that is on has its value read whether or
+// not its entry has a wire, and a place that cannot be read panics rather
+// than read as a feature that is off.
+func TestFeatureTablePeek(t *testing.T) {
+	var saw *spotsValue
+	newTableBrain(t, personaOf(botclient.FeaturePanelOrders, botclient.FeatureGoal),
+		featureEntry{place: "orders", feature: botclient.FeaturePanelOrders, always: func(b *Brain) {
+			valueOf(b, "orders", func() *spotsValue { return &spotsValue{} })
+		}},
+		featureEntry{place: "goal", feature: botclient.FeatureGoal, wire: func(b *Brain) { saw = peek[*spotsValue](b, "orders") }})
+	if saw == nil {
+		t.Error("the value of a named feature with an always part only reads as off")
+	}
+	for _, tc := range []struct {
+		name  string
+		place string
+		want  string
+	}{
+		{"a misspelt place", "spotz", "no place in the layer order"},
+		{"a place above the entry", "goal", "not below it"},
+		{"its own place", "combat", "not below it"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			defer func() {
+				if s, _ := recover().(string); !strings.Contains(s, tc.want) {
+					t.Errorf("panic = %q, want one with %q", s, tc.want)
+				}
+			}()
+			newTableBrain(t, personaOf(botclient.FeatureCombat), featureEntry{
+				place: "combat", feature: botclient.FeatureCombat,
+				wire: func(b *Brain) { peek[*spotsValue](b, tc.place) },
+			})
+		})
+	}
+}
+
 func TestFeatureTableValueOfPanics(t *testing.T) {
 	for _, tc := range []struct {
 		name string
