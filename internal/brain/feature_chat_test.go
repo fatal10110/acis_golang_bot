@@ -10,13 +10,14 @@ import (
 	"github.com/fatal10110/acis_golang_bot/internal/botwire"
 )
 
-// chatRig is a brain with the chat feature alone, a persona with one reply
-// line, and the arms the spec driver steps.
+// chatRig is a brain with the chat feature and the orders, whose heard hands the
+// chat its whispers, a persona with one reply line, and the arms the spec
+// driver steps.
 func chatRig(t *testing.T) *arms {
 	t.Helper()
 	var cfg botclient.BrainConfig
 	cfg.Rand = rand.New(rand.NewPCG(1, 2))
-	cfg.Persona.Features = 1 << botclient.FeatureChat
+	cfg.Persona.Features = 1<<botclient.FeatureChat | 1<<botclient.FeaturePanelOrders
 	cfg.Persona.Chat = botclient.ChatPolicy{
 		Replies: []string{"hey"}, DelayMin: 3 * time.Second, DelayMax: 5 * time.Second,
 		PerSender: 10 * time.Minute, Total: 5, Window: time.Hour,
@@ -25,7 +26,7 @@ func chatRig(t *testing.T) *arms {
 	r := &rig{clock: newFakeClock(t0), out: newRecorder()}
 	var table []featureEntry
 	for _, e := range features() {
-		if e.place == "chat" {
+		if e.place == "chat" || e.place == "orders" {
 			table = append(table, e)
 		}
 	}
@@ -55,9 +56,9 @@ func (a *arms) replies(t *testing.T, name string, play time.Duration) int {
 	return n
 }
 
-// TestChatHeardFiltersTheLine holds the shim that stands for the orders'
-// heard to the filters of the present Brain.heard: only another player's
-// whisper that is no command gets the reply.
+// TestChatHeardFiltersTheLine holds the orders' heard to the filters of the
+// present Brain.heard: only another player's whisper that is no command gets the
+// chat's reply. (It held the chat's own shim of them until the orders landed.)
 func TestChatHeardFiltersTheLine(t *testing.T) {
 	const other = int32(0x20000001)
 	tests := []struct {
