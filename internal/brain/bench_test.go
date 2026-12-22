@@ -15,10 +15,13 @@ import (
 // them; nothing fails on a time. Each loop fails when its step stops doing the
 // work it is there to measure.
 //
-// The kernel has no feature yet, so no event list holds a handler and no rule
-// table a row: these are the cost of the loop alone, a lower bound of the
-// brain that plays (docs/brain-baseline.md). They step the brain through the
-// arms Run calls, as the present brain's do through the driver.
+// The brain is the hunting core: a zero persona names every feature of the
+// table, so the event lists hold every handler and the rule table every row
+// of it (the hunter's set is complete, #1157); no spot registry, travel map or
+// navigation is configured, so a decision finds nothing to do but its own
+// bookkeeping. They step the brain through the arms Run calls, as the present
+// brain's do through the driver; internal/botclient's BenchmarkBrains* put the
+// two on one input (docs/brain-baseline.md).
 
 const (
 	benchSelfID int32 = 0x10000001
