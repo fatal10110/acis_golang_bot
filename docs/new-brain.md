@@ -680,6 +680,25 @@ them there:
   it keeps (`resting` set with no hold of the rule's own). The rule is counted by its cause where the
   rule is: the entry wraps the row, so the causes of a preset add up to its "preset/rest" with no
   kernel slot (the first row to match is the decision).
+- `servitor` (`internal/brain/servitor`, `feature_servitor.go`) is the rows "servitor" and "summon",
+  the orders, the upkeep and the model. It has no `Hooks`: every call the present code makes goes
+  down, to combat (`MayFight`, `Attackers`, `Restrained`, `CastPending`, `CastReady`, `CastOn`,
+  `EngagedOn`, `OpenedOn`), spots (`Farm`, `Died`), rest (`Withheld`) and view (`SummonFrom`,
+  `SkillData`, `Carried`). Corpse's `summonFrom` is no hook either: `view.SummonFrom` is the one
+  function, and the corpse feature calls it for `CorpseKit.Summons`. The entry sets combat's
+  `ServitorOrder`, `ServitorLeading` and `ServitorStop` (`Stop` is the flee's, a stop with no target
+  named) and spots' `Servitor` (`Model`; spots' `SpotMargin` reads it, so outcome and death read the
+  margin from spots and nothing is exported for them). The gate is the before-first-rule call
+  `summonGate` (`Servitor.Gate`, which writes `Ready`). What the features above read: `UpkeepBlocks`
+  and `FreshPull` (farming's pull gate), `Buff` (the rebuff row of buffs and partybuffer, after
+  `idleStep` and `sightedBuff`, before `kitRebuff`; its `buffRetry` is a copy of support.go's, and the
+  buff records are its own, keyed by servitor and skill), `Life` (the shop's reagent count; a
+  `servitor.Reagent{Item, Count}`, so no constructor was added to the surface) and `Ready`. The sent
+  hooks are `upkeepSent` (casts) and `servitorSent` (the two orders); the handlers `servitorRefused`
+  (1864 holds the orders), `servitorBuffCanceled`, `servitorDied` (the second death within
+  `ServitorDeathWindow` at the farmed spot calls `Spots.Died`; the bot's own death is spots'
+  `spotDied`, and one Die is one or the other), `servitorBuffStarted` (on `OwnCastAnswered`) and
+  `pet` (the log-once of a pet's window).
 - The toggle's settle window belongs to the kernel with the toggle: the handler `toggled` (the
   server's `ChangeWaitType` of the bot ends it) and the sent hook `walkSent` (a sent `ActSitStand`
   opens it, and the walker's own `Sent` runs there) are registered on the first call of `walker`
