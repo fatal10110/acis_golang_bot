@@ -773,6 +773,24 @@ them there:
   as none until their thirds set them. `Combat.StepState` is exported for the step gates pvp's own
   steps read. The present brain's `ruleDuel`, `declineDuel` and `takesDuels` are the duels feature's;
   the challenge it answers is `Asked`, and the duel it writes is `DuelRef`.
+- `corpse` (`internal/brain/corpse`, `feature_corpse.go`) is the row "corpse" and one handler on four
+  lists (`SystemMessage` before `castOutcome`, `Die` before `spoil`, `DeleteObject`, and the own cast
+  answered after `castAt`). It has no `Hooks` and the entry sets none: every call the present code
+  makes goes down, to combat (`Attackers`, `CastReady`, `CastPending`, `LastCast`, `CastReach`,
+  `CastAnswered`), spoil (`Spoiled`: the bot's mark or another player's leaves the corpse to the sweep),
+  pvp (`Bystander`, `RadiusOf`) and view (`SkillData`, `SummonFrom`). The lane note that corpse "sets
+  servitor's `summonFrom`" is read as the servitor hand-off has it: nothing to set, `view.SummonFrom`
+  is the one function. Nothing of corpse is read by the features above it. Two things are second
+  copies, as spoil's message numbers are: combat's `castTimeout`, which the 1247 handler needs to lift
+  exactly the hold `CastSent` put on the skill (it reads `LastCast` first and calls `CastAnswered`
+  after: that call zeroes the time the hold is computed from), and combat's `critSustain`, which the
+  drain bound reads. With combat off the row never matches (combat's `CastReach` would answer "no
+  approach", i.e. in reach, for every corpse). With pvp off Corpse Burst is never cast: the present
+  brain always has the world's `Bystander` and `RadiusOf`, and a burst with no answer for players
+  could hit one; a persona that names corpse without the pvp guards loses the burst, keeps the summon
+  and the drain, and reads every collision radius as 0 (the reach test is then a little optimistic).
+  With spoil off no corpse is spoiled. The pvp's per-object `Forget` hooks are not corpse's: it drops
+  its own corpse on `DeleteObject`.
 - The toggle's settle window belongs to the kernel with the toggle: the handler `toggled` (the
   server's `ChangeWaitType` of the bot ends it) and the sent hook `walkSent` (a sent `ActSitStand`
   opens it, and the walker's own `Sent` runs there) are registered on the first call of `walker`
