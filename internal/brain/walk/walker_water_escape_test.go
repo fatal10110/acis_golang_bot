@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/fatal10110/acis_golang_bot/internal/botclient"
 	"github.com/fatal10110/acis_golang_bot/internal/geo/geotest"
 	"github.com/fatal10110/acis_golang_bot/internal/nav"
 )
@@ -272,7 +273,7 @@ func TestSwimOutKeptFailure(t *testing.T) {
 }
 
 // TestSwimOutGate: swimOut searches of two bots at once run one at a time
-// (swimOutGate): no land predicate of one runs while the other's search
+// (botclient.SwimOutGate, the process's one gate): no land predicate of one runs while the other's search
 // does, and the gate is held while it runs, the predicate taking a
 // leaf lock of the caller's under it.
 func TestSwimOutGate(t *testing.T) {
@@ -298,8 +299,8 @@ func TestSwimOutGate(t *testing.T) {
 					overlapped.Add(1)
 				}
 				defer inside.Add(-1)
-				if swimOutGate.TryLock() {
-					swimOutGate.Unlock()
+				if botclient.SwimOutGate().TryLock() {
+					botclient.SwimOutGate().Unlock()
 					ungated.Add(1)
 				}
 				leaf.Lock()
@@ -318,7 +319,7 @@ func TestSwimOutGate(t *testing.T) {
 }
 
 // TestSwimOutGatePanic: a search whose land predicate panics releases
-// swimOutGate: the bot's panic is recovered (Bot.attempt) and the other
+// the swim-out gate: the bot's panic is recovered (Bot.attempt) and the other
 // bots' searches still run.
 func TestSwimOutGatePanic(t *testing.T) {
 	n, err := buildTestNavWater(geotest.Scenes(), navWindow(0, 0, 1, 0), nav.NewWater([]nav.WaterBox{swimLake}))
@@ -338,10 +339,10 @@ func TestSwimOutGatePanic(t *testing.T) {
 		}()
 		b.walk.SwimOut(from, SwimFor{}, func(NavPoint) bool { panic("land") })
 	}()
-	if !swimOutGate.TryLock() {
-		t.Fatal("swimOutGate held after a search's panic")
+	if !botclient.SwimOutGate().TryLock() {
+		t.Fatal("the swim-out gate held after a search's panic")
 	}
-	swimOutGate.Unlock()
+	botclient.SwimOutGate().Unlock()
 }
 
 // mustLocate is p with its place in the hierarchy, as the walker's Locate

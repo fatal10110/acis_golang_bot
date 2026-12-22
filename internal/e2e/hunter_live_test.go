@@ -9,6 +9,7 @@ import (
 
 	"github.com/fatal10110/acis_golang_bot/internal/botclient"
 	"github.com/fatal10110/acis_golang_bot/internal/botwire"
+	"github.com/fatal10110/acis_golang_bot/internal/brain"
 )
 
 const (
@@ -48,6 +49,20 @@ var (
 // its status, no buy, sell or learn request, and no click or bypass on one.
 func TestLiveHunter(t *testing.T) {
 	t.Parallel()
+	liveHunter(t, "h", nil)
+}
+
+// TestLiveHunterNewBrain is TestLiveHunter on the new brain (internal/brain,
+// #1157): the same persona, character, steps and assertions, a bot of its own
+// account, one run after the other on the newbie spots (alone).
+func TestLiveHunterNewBrain(t *testing.T) {
+	t.Parallel()
+	liveHunter(t, "hnew", brain.Session)
+}
+
+// liveHunter is the scenario of TestLiveHunter on the brain session builds
+// (nil: the present brain), with the account of group.
+func liveHunter(t *testing.T, group string, session botclient.SessionBrainFunc) {
 	tg := Live(t, NeedGM, NeedDatapack)
 	alone(t, &newbieSpots)
 	ctx := scenarioCtx(t, 30*time.Minute)
@@ -56,7 +71,7 @@ func TestLiveHunter(t *testing.T) {
 	gm := enterGM(t, ctx, tg)
 	var f *farmer
 	t.Cleanup(func() { forgetKilled(gm, f) })
-	account, _ := tg.Account("h", 1)
+	account, _ := tg.Account(group, 1)
 	f = runWatched(t, ctx, tg, account, botSetup{
 		class: &botclient.HumanFighter,
 		persona: func() botclient.Persona {
@@ -66,7 +81,8 @@ func TestLiveHunter(t *testing.T) {
 			p.SitHP, p.StandHP = 80, 90
 			return p
 		},
-		brain: func(cfg *botclient.BrainConfig) { cfg.Spots, cfg.Travel = spots, travel },
+		brain:   func(cfg *botclient.BrainConfig) { cfg.Spots, cfg.Travel = spots, travel },
+		session: session,
 	})
 	t.Cleanup(func() {
 		if t.Failed() {

@@ -71,6 +71,9 @@ type uiOptions struct {
 	spotDryShare float64
 	// spotTable is -spot-table and -spot-table-death-hours.
 	spotTable spotTableFlags
+	// brain is -brain, the one-run brain of every bot, empty for each
+	// preset's own.
+	brain string
 	// servitorLines turns the persona switch ServitorLines on
 	// (-servitor-lines).
 	servitorLines bool
@@ -119,6 +122,7 @@ func parseUIFlags(args []string, stderr io.Writer) (uiOptions, error) {
 	addSpotDryShareFlag(fs, &o.spotDryShare)
 	addSpotTableFlags(fs, &o.spotTable)
 	addServitorLinesFlag(fs, &o.servitorLines)
+	addBrainFlag(fs, &o.brain)
 	addRestShareFlags(fs, &o.rest)
 	addPartyFlags(fs, &o.party)
 	fs.StringVar(&o.metrics, "metrics", "", "loopback address (for example 127.0.0.1:6060) that serves live metrics at "+botmetrics.VarsPath+"; default: serve none (the panel's dashboard shows them)")
@@ -160,6 +164,9 @@ func parseUIFlags(args []string, stderr io.Writer) (uiOptions, error) {
 		return o, fmt.Errorf("-timeout %s: want a positive duration", o.timeout)
 	case o.spawnMultiplier <= 0 || math.IsNaN(o.spawnMultiplier) || math.IsInf(o.spawnMultiplier, 1):
 		return o, fmt.Errorf("-spawn-multiplier %g: want a positive number", o.spawnMultiplier)
+	}
+	if err := validateBrain(o.brain); err != nil {
+		return o, err
 	}
 	if err := validateSpotDryShare(o.spotDryShare); err != nil {
 		return o, err
@@ -252,6 +259,9 @@ type uiRunner struct {
 	live *liveSettings
 	// rest are the shares of the bots with each FE2 rest switch on.
 	rest restShares
+	// brainFlag is -brain, the one-run brain of every bot, empty for each
+	// preset's own.
+	brainFlag string
 }
 
 // run is a botregistry.RunFunc. The password derives from the secret here
@@ -261,6 +271,10 @@ func (u uiRunner) run(ctx context.Context, r botregistry.Run) error {
 		return fmt.Errorf("preset: %w", err)
 	}
 	p, _ := findPreset(r.Preset)
+	p = p.withBrain(u.brainFlag)
+	if err := checkBrain(p); err != nil {
+		return fmt.Errorf("preset: %w", err)
+	}
 	if err := walkReady(p, u.shared.nav); err != nil {
 		return fmt.Errorf("preset: %w", err)
 	}
@@ -273,7 +287,9 @@ func (u uiRunner) run(ctx context.Context, r botregistry.Run) error {
 		// Used only when the bot creates its character.
 		ch.Class = *p.class
 	}
-	b, err := botclient.NewBot(cfg, r.Account, u.secret.Password(r.Account), botclient.BotConfig{Character: ch, Brain: brain, NewBrain: botclient.NewBrain, Learned: r.Learned, Preset: r.Preset, Ledger: r.Ledger, Project: r.Project}, rng)
+	bot := botclient.BotConfig{Character: ch, Brain: brain, Learned: r.Learned, Preset: r.Preset, Ledger: r.Ledger, Project: r.Project}
+	p.forBrain(&bot)
+	b, err := botclient.NewBot(cfg, r.Account, u.secret.Password(r.Account), bot, rng)
 	if err != nil {
 		return err
 	}
@@ -356,6 +372,9 @@ func playUI(ctx context.Context, o uiOptions, stderr io.Writer) error {
 	if err := prepareRegistry(reg, o, log); err != nil {
 		return err
 	}
+	if err := checkRestoredBrains(reg.Bots(), o.brain); err != nil {
+		return err
+	}
 	// The panel's saved settings win over their flags (#855).
 	flags := o.flagSettings()
 	effective := reg.StartSettings(flags, func(f string) bool { return o.explicit[f] }, log)
@@ -388,10 +407,11 @@ func playUI(ctx context.Context, o uiOptions, stderr io.Writer) error {
 			Gate:       gate,
 			Log:        log,
 		},
-		shared:   w.shared,
-		rest:     o.rest,
-		secret:   secret,
-		datapack: o.datapack,
+		shared:    w.shared,
+		rest:      o.rest,
+		secret:    secret,
+		datapack:  o.datapack,
+		brainFlag: o.brain,
 	}
 	// catalog names the items and effects of the panel's inspects.
 	var catalog *botpanel.Catalog
@@ -430,7 +450,7 @@ func playUI(ctx context.Context, o uiOptions, stderr io.Writer) error {
 		Clock:         clock,
 		MaxOnline:     o.maxOnline,
 		Metrics:       metrics,
-		CheckPreset:   func(name string) error { return validatePersona(name, o.datapack) },
+		CheckPreset:   func(name string) error { return checkPanelPreset(name, o.datapack, o.brain) },
 		PresetClasses: presetClasses,
 		PresetTraits:  traitsOf(presets),
 		Log:           log,

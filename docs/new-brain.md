@@ -343,6 +343,62 @@ registers with the last of them, `project`, whose lane also moves its builder fr
 the request of no rule, the fresh and the stale answers and the answer at the session's end, on the
 model alone.
 
+### The hunter's set on the new brain (hunter-live, #1157)
+
+`brain.New` accepts `botclient.HunterPersona()`, and the persona the hunter preset builds in `cmd/bots`
+(the parts, the travel map's item index, the party and authority hooks): `TestNewAcceptsTheHunterSet` and
+`TestNewBrainPlaysTheHunter`. Every spec whose tags the table covers runs on the new brain
+(`TestNewBrainSpecs`, registered by `TestBrainRegistration`, the limits check on each as on the present
+brain). 116 more carry a tag of a hunter feature together with one of a feature the new brain does not
+have, and are not registered; each waits for the lane of the features it lacks, and none changed for the new brain.
+Each by the features it lacks (names without `TestSpec`):
+
+- `arena`: `ArenaAttackedFightsBackByItsOwnRule`, `ArenaDeathsKeepTheTripUntilTheFifth`, `ArenaDoesNotFightBelowItsStandLevels`, `ArenaFightsPlayersOfItsTierInside`, `ArenaFightsTheNearestPlayer`, `ArenaTripReleasesTheSpot`.
+- `crafting`: `RestCrafter`.
+- `demand`: `StatusOrders`.
+- `duels`: `HunterDeclinesADuel`.
+- `gear`: `CastCoolHoldsTheBot`, `GroundLootTakesBetterGear`, `SwingLastsByHeldWeapon`.
+- `olympiad`: `OlympiadControlFlaggedAttackerOutsideAMatch`, `OlympiadFightsTheDrawnOpponent`.
+- `party`: `BuffPotionMember`, `DeathRestartReason`, `DeathRestartRetryLogsOnce`, `LootTwoBotsTakeDifferentItems`, `OrderJoinTripBeforeFollowTrip`, `OrderSpotJoinAfterApply`, `OrderSpotWeightAfterApply`, `PartyClaimInviteMe`, `PartyClaimInviteMeInvitation`, `PartyClaimKeptInParty`, `PartyClaimLeaderChange`, `PartyClaimOneLeaderPerBot`, `PartyClaimReleasedWhenPartyEnds`, `PartyDropJunkIsNotTraded`, `PartyDropLeftSaysWhy`, `PartyDropOnlyTheDeliberateOne`, `PartyDropOwnShedStaysDropped`, `PartyDropQueuedThenStay`, `PartyDropShedIsNotTradedBack`, `PartyDropTakenWhateverPolicy`, `PickOrderClaims`, `RestAndSupport`, `RestCauses`, `RestCommanderHit`, `RestLeaderEngages`, `RestLevelsMemberKeepsRow`, `RestPartyGap`, `RestPartyGapAssistsUncast`, `RestPartyGapCastsNothing`, `RestPartyGapPullsNothing`, `RestPartyGapSummonsNothing`, `RestPartyLeader`, `RestPartyLeaderHealerRunsDry`, `RestPartyMember`, `RestPartyPvP`, `RestPartyToggles`, `RestPlainHitMeleePolicy`, `RestStaleEngage`, `SessionDeathInPartyWaits`, `SpotTablePartyStay`, `Status`, `SwitchPartyOrders`, `SwitchPartyWhisper`.
+- `partybuffer`: `RestRebuffKeepsCombatRebuff`, `RestRebuffKeepsHeal`, `RestRebuffKeepsRows`, `RestRebuffLevel`, `RestRebuffMembers`, `RestRebuffPartyBuff`, `RestRebuffSongs`.
+- `partyrooms`: `PartyRoomFill`, `PartyRoomGivesUpAndRetries`, `PartyRoomIgnoresOtherMessages`, `PartyRoomInviteAccepted`, `PartyRoomInviteAnsweredOnWaitingList`, `PartyRoomInviteDeclined`, `PartyRoomInviteNoListTurn`, `PartyRoomInviteNoPartyInvitation`, `PartyRoomInviteWhileAsked`, `PartyRoomRefusedJoin`.
+- `playerhunting`: `HuntAttacksFlaggedAndKarmaPlayersOfItsTier`, `HuntAvoidsItsKillerForHalfAnHour`, `HuntHoldsBack`, `HuntNeedsItsModes`, `HuntPKModeTakesOneVictimAnHour`, `HuntPicksTheNearestPlayer`, `HuntTakesAWarEnemy`, `HuntWaitsForTheFightAndTheStandLevels`, `OrderPvPAfterApply`.
+- `siege`: `SiegeDeathsKeepTheBotInUntilTheFifth`, `SiegeDefenderFightsAttackers`, `SiegeFightsTheOtherSide`, `SiegeKeepsSpotsOutOfARunningBattlefield`, `SiegeLeavingBotFightsBack`, `SiegeNeverFightsItsOwnSideBack`.
+- `supplytrip`: `OrderGatekeeperFlagBeforeTripEnd`.
+- `townhops`: `TownHop`, `TownHopIdleDrift`, `TownHopRefused`, `TownRotation`, `TownRotationHop`, `TownRotationOrder`.
+- `trade`: `SessionPrompts`.
+- `training`: `OrderKarmaFilterBeforeRules`, `TrainerHop`, `TrainerHopNotTaken`.
+- `party`, `crafting`: `RestPartyCraftRest`.
+- `party`, `partybuffer`: `RestPartyGapReachesNobody`.
+- `supplytrip`, `gear`: `EscapeTownGearTrip`.
+- `supplytrip`, `party`: `ErrandPartyCallLanding`.
+- `walk`, `party`: `ForeignBlockedCorrectionBeforeASegmentsAnswer`.
+- `store`, `market`, `crafting`: `SessionReleasesAtEachEnd`, `SessionRunReleasesBeforeItReturns`.
+- `store`, `training`, `shop`: `StateStore`.
+- `valuables`, `workshop`, `project`: `Inspection`.
+- `duels`, `trade`, `training`, `shop`: `StateDuel`.
+- `party`, `trade`, `training`, `shop`: `StateBotParty`.
+- `training`, `shop`, `supplytrip`, `store`: `ErrandStatus`.
+- `walk`, `party`, `partybuffer`, `valuables`: `BrainMetrics`.
+- `training`, `shop`, `supplytrip`, `store`, `partyrooms`: `ErrandPartyInvitation`.
+- `training`, `shop`, `supplytrip`, `store`, `trade`: `ErrandTradeRequest`.
+- `training`, `shop`, `sevensigns`, `supplytrip`, `warehouse`, `townhops`, `gear`, `workshop`, `project`, `party`, `partyrooms`, `duels`, `store`, `crafting`, `clan`: `SwitchFeatureOff`.
+
+The `walk` tag of `BrainMetrics` and `ForeignBlockedCorrectionBeforeASegmentsAnswer` names a package,
+not a feature (the walker is the kernel's): it is not a reason either spec is unregistered, `party`
+is, and the tag stays as written. The list is regenerated by reading the `Features:` lines against
+`brain.Tags()`, as `TestBrainRegistration` does; its numbers (165 registered by tags in a count of 574
+`TestSpec` functions, 116 unregistered with a hunter tag) are the figures at the PR that wrote this.
+
+The seam of a session on the new brain is `botclient.SessionBrain` (the one method, `Run`) and
+`SessionBrainFunc`, the constructor that may refuse, set as `BotConfig.NewSession`; it wins over
+`BotConfig.NewBrain`, which stays `BrainFunc` returning `*Brain` for the driver and the spec suite. A
+refusal ends the bot with `ErrBrainRefused` and no second login: the check is made at start,
+`brain.Supports(persona)`, by `bots swarm` (the persona and `-workshops`' preset) and by `bots ui` (each
+run and the panel's preset check). `-brain present|new` overrides the preset's own brain for one run
+(`preset.brainName` is the profile's choice, empty for every preset until #1165). There is one swim-out
+gate for the process: the new walker takes `botclient.SwimOutGate()` (#1353).
+
 ## 3. The contracts and where each is kept (gate item 7, first point)
 
 | Contract (BT4, `brain-orders.md`) | Where the new brain keeps it | What proves it |
@@ -1415,7 +1471,8 @@ does not change).
   kernel's); guard's `frameBurst`, `gateGaps`, `gate*` and the `gate` type (pvp).
 - **Left on #1360, by name (the kernel and the driver, not a hunter feature).** `ConnLost` with
   its cause and `Mail` with its reply channel built outside the package, `opcodeKey`'s Op and
-  Sub, a reader for `BurstSkips`, `BotConfig.NewBrain`.
+  Sub, a reader for `BurstSkips`. `BotConfig.NewBrain` is no longer on this list: the first session on
+  the new brain (hunter-live, #1157) declared the smallest seam it needs, above (section 2).
 
 The 60 names whose only user is the kernel are in the export list too: the new kernel needs them.
 

@@ -57,7 +57,17 @@ const swimOutBudget = 5 * walkBudget
 // takes the spot-point cache's lock (SpotPoints.mu, through spotsFrom): that
 // lock is a leaf and nothing takes swimOutGate under another lock, so the
 // order is swimOutGate, then SpotPoints.mu.
+//
+// It is the one gate of the process, whichever brain a bot runs: the new
+// brain's walker takes it through SwimOutGate (#1353).
 var swimOutGate sync.Mutex
+
+// SwimOutGate returns the process's swim-out gate (swimOutGate), the one both
+// brains' searches run under, so a process that plays bots on both holds at
+// most one search's scratch, not one per brain. The caller locks it around a
+// search and releases it on every path, a panic too, and takes a leaf lock
+// of its own only under it, never the gate under another lock.
+func SwimOutGate() *sync.Mutex { return &swimOutGate }
 
 // swimFor names what a swimOut search looked for, as its land predicate
 // depends on it: the pick's landing in an SCC that holds a spot within

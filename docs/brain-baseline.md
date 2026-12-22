@@ -46,13 +46,38 @@ Three runs of each, the middle one shown: `go test -run '^$' -bench '^BenchmarkS
 | Send, keepalive | 160 ns, 88 B, 2 allocs | 27 ns, 0 B, 0 allocs |
 | Send, attack | 192 ns, 88 B, 2 allocs | 27 ns, 0 B, 0 allocs |
 
-The new column is a **lower bound**, not a comparison: the kernel has no feature, so no rule table
-row is read, no handler is on an event list and no sent hook runs; what it measures is the loop,
-the world's `Apply` and the pacer. Each feature that lands adds its work to these steps, and the
-numbers are to be read again when the hunting core is in. The present brain's steps run through
-the driver, which clones each frame it records (about 88 B and 2 allocs of a send, and part of a
-decision's 15), and the new kernel's run through its arms with a writer that counts, so the
-allocation columns are not equal footing either.
+That column is the kernel alone and stays as the first measurement. The hunting core is in now (#1157),
+and the table of its steps is below.
+
+### One step, the hunter's set on both brains (#1157)
+
+Three runs of each, the middle one shown (`-count=3`, `^Benchmark(Step|Brains)`), go1.27.1
+linux/amd64, AMD Ryzen 7 5800X (WSL, four cores), 2026-12-22. The box was shared with the owner's
+home run (load average 5 to 7 on four cores), so each number is good to about 20 %, and the second
+and third columns are from one run, side by side. `BenchmarkBrains*` (`internal/botclient`, new in
+#1157) steps both brains on one input through the driver, the hunter's persona, 30 monsters in sight
+or none, with no spot registry and no navigation (so a decision finds nothing to do but its own
+bookkeeping): the same driver copy of each frame, and the same frames a decision writes (0.098 a
+decision, the keepalive's). The last column is the new brain's own `BenchmarkStep*`
+(`internal/brain`, a zero persona, so every feature of the table, written through a counting writer
+with no driver).
+
+| Step | Present brain (driver) | New brain (driver) | New brain (own arms) |
+| --- | --- | --- | --- |
+| Decision, alone | 4,197 ns, 1,374 B, 16 allocs | 5,620 ns, 2,909 B, 12 allocs | 2,363 ns, 765 B, 1 alloc |
+| Decision, crowd of 30 | 4,757 ns, 1,374 B, 16 allocs | 5,929 ns, 2,909 B, 12 allocs | 2,365 ns, 765 B, 1 alloc |
+| Batch of 21 events, crowd of 30 | 5,098 ns, 352 B, 1 alloc | 5,432 ns, 352 B, 1 alloc | 3,955 ns, 0 B, 0 allocs |
+| Send, keepalive | 210 ns, 88 B, 2 allocs (own `BenchmarkStepSend`) |  | 134 ns, 0 B, 0 allocs |
+| Send, attack | 205 ns, 88 B, 2 allocs (own `BenchmarkStepSend`) |  | 172 ns, 0 B, 0 allocs |
+
+Read: with the hunting core in, the new brain's decision costs about 1.3 times the present brain's
+CPU through the same driver (the rule table and the layered event lists are read where the present
+brain read one list), and its batch about the same; it allocates 2.1 times the bytes in a decision
+and fewer, larger objects (12 against 16 allocs); its own arms show 765 B in one allocation,
+and this table does not break down where the rest goes through the driver. Neither is a cost the owner's cap feels: a decision a second
+is about 6 microseconds of one core. Nothing fails on these numbers; CI prints them. The send has no
+common arm, so it is compared by each package's own benchmark, the present one through the driver's
+frame copy (88 B, 2 allocs) and the new one through a writer that counts.
 
 ## The meter beside the brain (ME5)
 

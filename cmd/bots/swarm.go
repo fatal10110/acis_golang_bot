@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"flag"
@@ -63,6 +64,9 @@ type swarmOptions struct {
 	spotDryShare float64
 	// spotTable is -spot-table and -spot-table-death-hours.
 	spotTable spotTableFlags
+	// brain is -brain, the one-run brain of every bot, empty for each
+	// preset's own.
+	brain string
 	// servitorLines turns the persona switch ServitorLines on
 	// (-servitor-lines).
 	servitorLines bool
@@ -130,6 +134,7 @@ func parseSwarmFlags(args []string, stderr io.Writer) (swarmOptions, error) {
 	addSpotDryShareFlag(fs, &o.spotDryShare)
 	addSpotTableFlags(fs, &o.spotTable)
 	addServitorLinesFlag(fs, &o.servitorLines)
+	addBrainFlag(fs, &o.brain)
 	addRestShareFlags(fs, &o.rest)
 	fs.StringVar(&o.metrics, "metrics", "", "loopback address (for example 127.0.0.1:6060) that serves live metrics at "+botmetrics.VarsPath+"; default: serve none")
 	fs.StringVar(&o.pprof, "pprof", "", pprofUsage)
@@ -192,7 +197,13 @@ func parseSwarmFlags(args []string, stderr io.Writer) (swarmOptions, error) {
 	if err := o.geo.validate(o.datapack); err != nil {
 		return o, err
 	}
+	if err := validateBrain(o.brain); err != nil {
+		return o, err
+	}
 	p, _ := findPreset(o.persona)
+	if err := checkBrain(p.withBrain(o.brain)); err != nil {
+		return o, err
+	}
 	if !p.has(store) && flagSet(fs, "store-budget") {
 		return o, fmt.Errorf("-store-budget applies to -persona merchant, not %s", o.persona)
 	}
@@ -217,6 +228,10 @@ func parseSwarmFlags(args []string, stderr io.Writer) (swarmOptions, error) {
 	}
 	if o.workshops > 0 {
 		if err := validatePersona(presetWorkshop, o.datapack); err != nil {
+			return o, fmt.Errorf("-workshops: %w", err)
+		}
+		wp, _ := findPreset(presetWorkshop)
+		if err := checkBrain(wp.withBrain(o.brain)); err != nil {
 			return o, fmt.Errorf("-workshops: %w", err)
 		}
 	}
@@ -276,6 +291,7 @@ func runSwarm(ctx context.Context, args []string, stderr io.Writer) int {
 	dialOpt, _ := botclient.ParseLocalAddr(o.localAddr) // validated by parseSwarmFlags
 	clock := botclient.SystemClock{}
 	p, _ := findPreset(o.persona) // validated by parseSwarmFlags
+	p = p.withBrain(o.brain)
 	w, cleanup, err := buildShared(wiringOptions{
 		allowlisted: o.allowlisted, outcomeLog: o.outcomeLog, datapack: o.datapack, spawnMultiplier: o.spawnMultiplier,
 		spawnEvents: o.spawnEvents, spotDryShare: o.spotDryShare, spotTable: o.spotTable, store: o.store, geo: o.geo, stores: p.has(store) || o.workshops > 0, servitorLines: o.servitorLines,
@@ -342,6 +358,7 @@ func runSwarm(ctx context.Context, args []string, stderr io.Writer) int {
 	members := organized(bots, p.name)
 	if o.support > 0 {
 		sp, _ := findPreset(botparty.PresetSupport)
+		sp = sp.withBrain(o.brain)
 		sb, err := newBots(cfg, sp, sp.brain(sh), o.rest, o.marker, accounts[split:wsSplit], reg)
 		if err != nil {
 			fmt.Fprintf(stderr, "bots swarm: %v\n", err)
@@ -353,6 +370,7 @@ func runSwarm(ctx context.Context, args []string, stderr io.Writer) int {
 	if o.workshops > 0 {
 		// Workshops take no part in a bot party (D52): not organized.
 		wp, _ := findPreset(presetWorkshop)
+		wp = wp.withBrain(o.brain)
 		wb, err := newBots(cfg, wp, wp.brain(sh), o.rest, o.marker, accounts[wsSplit:], reg)
 		if err != nil {
 			fmt.Fprintf(stderr, "bots swarm: %v\n", err)
@@ -387,7 +405,7 @@ func runSwarm(ctx context.Context, args []string, stderr io.Writer) int {
 	// Deferred after the bots are joined below: the profiles stay available
 	// until every bot returned.
 	defer servePprof(ctx, pln, log)()
-	log.Info("swarm starts", append([]any{"bots", len(bots), "support", o.support, "workshops", o.workshops, "parties", parties != nil, "prefix", o.accounts.Prefix, "persistent", o.accounts.Persistent, "allowlisted", o.allowlisted}, procs.attrs()...)...)
+	log.Info("swarm starts", append([]any{"bots", len(bots), "support", o.support, "workshops", o.workshops, "parties", parties != nil, "prefix", o.accounts.Prefix, "persistent", o.accounts.Persistent, "allowlisted", o.allowlisted, "brain", cmp.Or(o.brain, "preset's own")}, procs.attrs()...)...)
 	// The organizer plans until every bot returned (a signal, or the
 	// credential breaker), then it is stopped and joined.
 	partyCtx, stopParties := context.WithCancel(ctx)
@@ -551,7 +569,8 @@ func newBots(cfg botclient.SessionConfig, p preset, brain botclient.BrainConfig,
 	rng := rand.New(rand.NewPCG(rand.Uint64(), rand.Uint64()))
 	bots := make([]*botclient.Bot, 0, len(accounts))
 	for _, a := range accounts {
-		bot := botclient.BotConfig{Brain: brain, NewBrain: botclient.NewBrain, Preset: p.name}
+		bot := botclient.BotConfig{Brain: brain, Preset: p.name}
+		p.forBrain(&bot)
 		rest.apply(&bot.Brain.Persona, a.Name)
 		if reg != nil {
 			bot.Brain.Metrics = reg.NewBot()

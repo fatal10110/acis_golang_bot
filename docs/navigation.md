@@ -1147,7 +1147,8 @@ world units):
     `swimOutBudget` is 2,000,000. Such a search takes about two seconds of one core on the
     owner's box and allocates about 0.2-0.25 GB of scratch (pprof `alloc_space` on
     `TestOwnerWaterEscape`), which the planner does not keep past 32 MB: `swimOutGate` runs one
-    search at a time in the process, so bots in water at once (a swarm restarted in open sea)
+    search at a time in the process (the new brain's walker takes the same gate
+    through `botclient.SwimOutGate`, #1353), so bots in water at once (a swarm restarted in open sea)
     hold one search's scratch inside the swarm's `GOMEMLIMIT` of 1 GiB (docs/home.md), each
     waiting about two seconds per search ahead of it. The last search run with no avoided columns
     is kept with its standing point and what it looked for (`walker.out`, `swimFor`): the walk to

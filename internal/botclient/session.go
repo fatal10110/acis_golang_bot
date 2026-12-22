@@ -84,6 +84,9 @@ var (
 	// ErrPanic stops a bot whose attempts panicked maxAborts times since
 	// its last stable session: a bug in the bot, which a restart repeats.
 	ErrPanic = errors.New("bot panicked repeatedly")
+	// ErrBrainRefused stops a bot whose brain constructor refused its
+	// configuration (BotConfig.NewSession).
+	ErrBrainRefused = errors.New("brain refused the bot's configuration")
 	// ErrCommandedLogout stops a bot a GM's whispered "logout" logged out:
 	// it stays out until the swarm restarts, and the session is no abort.
 	ErrCommandedLogout = errors.New("logged out on a GM command")
@@ -164,6 +167,10 @@ type BotConfig struct {
 	// the profile, and the session calls it instead of building a brain
 	// itself. Nil is NewBrain, the present brain.
 	NewBrain BrainFunc
+	// NewSession, when set, builds each session's brain instead of NewBrain:
+	// the constructor of a brain that is not *Brain, which can refuse a
+	// configuration (SessionBrainFunc). A refusal stops the bot (ErrBrainRefused).
+	NewSession SessionBrainFunc
 	// Learned, when set, is called once per Bot, on Run's goroutine, with
 	// the name and class id of the character it learned: one chosen or
 	// created by a session of a bot whose Character had no known name. It
@@ -193,12 +200,14 @@ type Bot struct {
 	cfg      SessionConfig
 	brain    BrainConfig
 	newBrain BrainFunc
-	learned  func(name string, classID int32)
-	account  string
-	password string
-	net      sessionNet
-	rng      *rand.Rand
-	log      *slog.Logger
+	// newSession, when set, is used in place of newBrain.
+	newSession SessionBrainFunc
+	learned    func(name string, classID int32)
+	account    string
+	password   string
+	net        sessionNet
+	rng        *rand.Rand
+	log        *slog.Logger
 
 	// Owned by Run.
 	//
@@ -264,7 +273,7 @@ func NewBot(cfg SessionConfig, account, password string, bot BotConfig, rng *ran
 		projects:  restoreProject(bot.Project),
 	}
 	b.brain.preset = bot.Preset
-	b.newBrain = bot.NewBrain
+	b.newBrain, b.newSession = bot.NewBrain, bot.NewSession
 	if b.newBrain == nil {
 		b.newBrain = NewBrain
 	}
@@ -466,12 +475,30 @@ func (b *Bot) play(ctx context.Context, g gameSession, self Self) error {
 	// It starts full now, so the frames of entering the game, written
 	// before, are not counted.
 	out := newSendGuard(g, b.cfg.Clock, entered, b.brain.Metrics, b.log)
-	brain := b.newBrain(w, q, out, b.cfg.Clock, b.sessionBrain(skips))
+	brain, err := b.buildBrain(w, q, out, b.sessionBrain(skips))
+	if err != nil {
+		return err
+	}
 	stop := context.AfterFunc(ctx, func() { close(logout) })
 	defer stop()
 	b.setInSession(true)
 	defer b.setInSession(false)
 	return brain.Run(done, logout)
+}
+
+// buildBrain builds the session's brain: the bot's NewSession when it has one,
+// else NewBrain's. A constructor that refuses the configuration ends the
+// attempt with ErrBrainRefused, which stops the bot (after).
+func (b *Bot) buildBrain(w *World, q *Events, out Sender, cfg BrainConfig) (SessionBrain, error) {
+	if b.newSession == nil {
+		return b.newBrain(w, q, out, b.cfg.Clock, cfg), nil
+	}
+	br, err := b.newSession(w, q, out, b.cfg.Clock, cfg)
+	if err != nil {
+		b.log.Error("brain refused the bot's configuration", "err", err)
+		return nil, fmt.Errorf("%w: %w", ErrBrainRefused, err)
+	}
+	return br, nil
 }
 
 // sessionBrain is the config of one session's brain: the bot's own, with what
@@ -502,6 +529,12 @@ func (b *Bot) read(g gameSession, q *Events, done <-chan struct{}) (err error) {
 // after decides what follows an attempt that ended with err: the delay
 // before the next one, or why the bot stops.
 func (b *Bot) after(entered bool, played time.Duration, err error) (time.Duration, error) {
+	if errors.Is(err, ErrBrainRefused) {
+		// A refusal repeats at every session, and each retry is a login: the
+		// bot stops at once, and the owner's start-up check (cmd/bots) is what
+		// keeps it from happening.
+		return 0, err
+	}
 	if _, ok := errors.AsType[*panicError](err); ok {
 		return b.afterPanic(entered, played, err)
 	}

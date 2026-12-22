@@ -3,7 +3,6 @@ package walk
 import (
 	"math"
 	"slices"
-	"sync"
 
 	"github.com/fatal10110/acis_golang/shared/model/location"
 	"github.com/fatal10110/acis_golang_bot/internal/botclient"
@@ -13,15 +12,6 @@ import (
 // swimOutBudget is the cells a swim-out search expands: five walks' worth
 // (botclient spots_ashore.go swimOutBudget).
 const swimOutBudget = 5 * walkBudget
-
-// swimOutGate serializes the swim-out searches of the process: a search
-// spends up to about two seconds of one core on the owner's box (hz950's,
-// #971), so the bots that need one wait their turn, about two seconds each at
-// most. It is held while the search calls its land predicate, which may take
-// a lock of the caller's: that lock must be a leaf, and nothing may take
-// swimOutGate under another lock. botclient's brain keeps a gate of its own
-// for as long as two brains exist (D72); a bot runs one of them.
-var swimOutGate sync.Mutex
 
 // SwimFor names what a SwimOut search looked for, as its land predicate
 // depends on it: the pick's landing in an SCC that holds a spot within
@@ -69,7 +59,7 @@ func (w *Walker) Locate(p botclient.Point) (NavPoint, bool) {
 // point (swamFrom), at INFO. False without a swim speed or with no landing
 // within the budget.
 //
-// A search runs under swimOutGate, so from the standing point of the last
+// A search runs under the swim-out gate, so from the standing point of the last
 // one run with no avoided columns none runs again (out): its route is taken
 // again when land takes its landing, as the walk to the spot the pick swam
 // out to does (ashore, then planRoute), and its failure stands only for what
@@ -110,14 +100,16 @@ func (w *Walker) SwimOut(from location.Location, want SwimFor, land func(NavPoin
 	return route, true
 }
 
-// swimOutSearch runs SwimOut's search under swimOutGate, released on a panic
-// too: a panic that one bot's supervisor recovers must not leave the gate
+// swimOutSearch runs SwimOut's search under the process's swim-out gate
+// (botclient.SwimOutGate, the one gate of both brains: #1353), released on a
+// panic too: a panic that one bot's supervisor recovers must not leave the gate
 // locked for every other bot's next search.
 func (w *Walker) swimOutSearch(from location.Location, land func(NavPoint) bool) ([]location.Location, error) {
 	h, far := w.nav.Hier, w.plan
 	far.Swim, far.Budget = math.Inf(1), swimOutBudget
-	swimOutGate.Lock()
-	defer swimOutGate.Unlock()
+	gate := botclient.SwimOutGate()
+	gate.Lock()
+	defer gate.Unlock()
 	return far.RouteToNearest(from, func(c nav.Cell) bool {
 		m, err := h.Locate(c, nil)
 		return err == nil && m.Kind() == nav.InSCC && land(NavPoint{At: fromLoc(c.World()), M: m})

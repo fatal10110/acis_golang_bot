@@ -210,14 +210,32 @@ type Brain struct {
 // which the persona reads as every feature, is refused unless the brain has
 // them all.
 //
-// It is not botclient.BrainFunc: that returns the present brain, which the
-// session calls Run on, and a second implementation of it is declared when
-// the session takes one (docs/composition.md, "A second brain").
+// It is not botclient.BrainFunc, which returns the present brain for the
+// driver and the spec suite: a session takes this one through Session.
 func New(w *botclient.World, q *botclient.Events, out botclient.Sender, clock botclient.Clock, cfg botclient.BrainConfig) (*Brain, error) {
 	if err := lacking(&cfg.Persona, features()); err != nil {
 		return nil, err
 	}
 	return newBrain(w, q, out, clock, cfg, features()), nil
+}
+
+// Supports reports whether New accepts a bot whose persona is p: nil, or
+// ErrMissingFeature naming a feature the brain lacks. A caller that puts bots
+// on this brain checks every preset it will play before it starts one, because
+// a session whose brain is refused ends the bot (botclient.ErrBrainRefused)
+// after it logged in.
+func Supports(p botclient.Persona) error {
+	return lacking(&p, features())
+}
+
+// Session is New as the session's constructor
+// (botclient.BotConfig.NewSession, botclient.SessionBrainFunc).
+func Session(w *botclient.World, q *botclient.Events, out botclient.Sender, clock botclient.Clock, cfg botclient.BrainConfig) (botclient.SessionBrain, error) {
+	b, err := New(w, q, out, clock, cfg)
+	if err != nil {
+		return nil, err
+	}
+	return b, nil
 }
 
 // newBrain returns the brain of a bot in world w, fed by q and writing to

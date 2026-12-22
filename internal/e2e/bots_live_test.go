@@ -31,6 +31,9 @@ type botSetup struct {
 	persona func() botclient.Persona
 	// brain, when set, adjusts the brain config last: authority, claims.
 	brain func(*botclient.BrainConfig)
+	// session, when set, builds each session's brain in place of the present
+	// brain (botclient.BotConfig.NewSession): the new brain's constructor.
+	session botclient.SessionBrainFunc
 	// tap, when set, sees every frame the bot reads and writes (a Watch).
 	tap botclient.FrameTap
 	// log, when set, is the bot's logger; nil logs text to stderr.
@@ -71,7 +74,7 @@ func startBot(t *testing.T, ctx context.Context, tg *Target, account string, set
 	if setup.brain != nil {
 		setup.brain(&brain)
 	}
-	b, err := botclient.NewBot(cfg, account, tg.Password(account), botclient.BotConfig{Character: character(t, account, setup.class), Brain: brain}, rand.New(rand.NewPCG(rand.Uint64(), rand.Uint64())))
+	b, err := botclient.NewBot(cfg, account, tg.Password(account), botclient.BotConfig{Character: character(t, account, setup.class), Brain: brain, NewSession: setup.session}, rand.New(rand.NewPCG(rand.Uint64(), rand.Uint64())))
 	if err != nil {
 		release()
 		t.Fatal(err)

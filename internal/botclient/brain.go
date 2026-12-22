@@ -577,9 +577,25 @@ type logoutState struct {
 // BrainFunc builds one session's brain, as NewBrain does: the constructor a
 // bot's session calls (BotConfig.NewBrain) and the driver takes its brain as.
 // The session calls Run on the brain it returns; the driver's arms are calls
-// into it. It returns *Brain: no interface stands in for it before a second
-// implementation exists (docs/new-brain.md section 6).
+// into it. It returns *Brain: a session of the new brain is built by
+// SessionBrainFunc (BotConfig.NewSession), the seam of docs/new-brain.md
+// section 2; the driver and the spec suite keep *Brain.
 type BrainFunc func(w *World, q *Events, out Sender, clock Clock, cfg BrainConfig) *Brain
+
+// SessionBrain is what a session plays: it calls Run once, on the session's
+// brain goroutine, with the channels that end it (the present brain's Run:
+// nil after done closes or a Logout it asked for, an error for every other
+// end). *Brain is one; the new brain (internal/brain) is the other.
+type SessionBrain interface {
+	Run(done, logout <-chan struct{}) error
+}
+
+// SessionBrainFunc builds one session's brain as BrainFunc does, for a brain
+// that is not *Brain: it may refuse a configuration it cannot play, which
+// stops the bot (ErrBrainRefused), so a caller checks the configuration
+// before it starts a bot, not in a session. BrainFunc stays *Brain for the
+// driver and the spec suite, which need the concrete type.
+type SessionBrainFunc func(w *World, q *Events, out Sender, clock Clock, cfg BrainConfig) (SessionBrain, error)
 
 // NewBrain returns the brain of a bot in world w, fed by q and writing to
 // out. Run starts it.
