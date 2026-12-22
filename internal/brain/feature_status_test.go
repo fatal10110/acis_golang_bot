@@ -8,6 +8,7 @@ import (
 	"github.com/fatal10110/acis_golang_bot/internal/botclient"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/spots"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/status"
+	"github.com/fatal10110/acis_golang_bot/internal/brain/walk"
 )
 
 // statusRig is a brain with the entries of the places, a panel link and the
@@ -99,5 +100,44 @@ func TestStatusStaysIsTheKernels(t *testing.T) {
 		if got := r.b.cfg.Link().Board().Load().Errand; got != tt.errand {
 			t.Errorf("after %q the errand is %q, want %q", tt.rule, got, tt.errand)
 		}
+	}
+}
+
+// TestStatusStartPublishesTheBuild holds the build fact at the session's start:
+// the forced snapshot shows the role the persona plays, not the fact's zero
+// value, as the brain published it before the starts ran.
+func TestStatusStartPublishesTheBuild(t *testing.T) {
+	r := statusRig(t, []string{"status"})
+	r.b.cfg.Persona.Role = botclient.RoleSupport
+	r.b.Start(t0)
+	if bd := r.b.cfg.Link().Board().Load().Build; bd == nil || bd.Role != botclient.RoleSupport {
+		t.Errorf("the start published build %+v, want the support role's", bd)
+	}
+}
+
+// TestStatusWalkIsTheKernelsWalker holds the walker's failure the snapshot
+// shows: the kernel's own walker, which a feature below built, and none when no
+// feature built one (status builds none).
+func TestStatusWalkIsTheKernelsWalker(t *testing.T) {
+	r := statusRig(t, []string{"spots", "status"}, botclient.FeatureSpots)
+	r.b.Start(t0)
+	wk := r.b.kernelValues().walker
+	if wk == nil {
+		t.Fatal("spots built no walker")
+	}
+	// A brain with no navigation: every walk ends unreachable.
+	if _, st := wk.GoTo(botclient.Point{X: 5000}, 100, walk.Place, t0); st != walk.Unreachable {
+		t.Fatalf("the walk is %v, want unreachable", st)
+	}
+	r.b.rules.afters["publishStatus"]("farm", botclient.Action{}, t0.Add(time.Second))
+	if got := r.b.cfg.Link().Board().Load().Walk; got == "" || got != wk.Failed() {
+		t.Errorf("the snapshot's walk %q, want the walker's %q", got, wk.Failed())
+	}
+
+	none := statusRig(t, []string{"status"})
+	none.b.Start(t0)
+	none.b.rules.afters["publishStatus"]("farm", botclient.Action{}, t0.Add(time.Second))
+	if got := none.b.cfg.Link().Board().Load().Walk; got != "" {
+		t.Errorf("walk %q with no walker, want none", got)
 	}
 }

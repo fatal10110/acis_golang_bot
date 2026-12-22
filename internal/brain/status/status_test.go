@@ -105,7 +105,6 @@ func TestSnapshotIsBuiltWhole(t *testing.T) {
 		Character: "Bot", ClassID: 10, Level: 20, HP: 80, MaxHP: 100, MP: 50, MaxMP: 60,
 		Position: got.Position, Build: got.Build, PartyOff: false,
 	}
-	got.Heals = false
 	if !statusEqual(got, want) {
 		t.Errorf("snapshot %+v, want only the live fields over the kept three", got)
 	}
