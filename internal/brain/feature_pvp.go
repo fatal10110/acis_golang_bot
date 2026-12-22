@@ -10,17 +10,17 @@ import (
 	"github.com/fatal10110/acis_golang_bot/internal/brain/pvp"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/spots"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/status"
+	"github.com/fatal10110/acis_golang_bot/internal/brain/usemeter"
 )
 
-// The pvp feature's entry (docs/new-brain.md section 1), its first two thirds:
-// the world model of the players in sight (the template's slot "pvp"),
+// The pvp feature's entry (docs/new-brain.md section 1): the world model of the players in sight (the template's slot "pvp"),
 // MayFight's fight rule, the duel, the arenas, the bystander rule and the facts
 // combat reads of them (Combat.Hooks), and the guards, the break-off and the
 // karma (the rule "guard", the call "karmaTick", the handlers "karma" and
 // "castCool", the sent hooks of the guards, the counters, the interrupts and the
-// cures, the PvP cast order combat runs against a player). The gear and the duel
-// ground are the last third, which sets the hooks of pvp.Hooks through
-// peek[*pvp.Pvp](b, "pvp").Hooks().
+// cures, the PvP cast order combat runs against a player), and the duel ground,
+// the CP stock and the gear's mix table (the last third: pvp.Wire sets their
+// hooks, and the market, the priest and the gear model call the readers).
 
 func init() {
 	register(featureEntry{place: "pvp", feature: botclient.FeaturePvPGuards, tags: []string{"pvp", "guard"}, wire: wirePvP})
@@ -41,6 +41,7 @@ func wirePvP(b *Brain) {
 			Build: func() facts.Build { return b.built }, Metrics: b.metrics,
 			Duels: duels, SetDuels: setDuels,
 			WakeBy: b.wakeBy, EnteredDie: func() bool { return b.rec.EnteredDie },
+			Meter: peek[*usemeter.Meter](b, "usemeter"),
 		})
 	})
 	// The world model keeps every event after the world applied it; the
@@ -83,8 +84,8 @@ func wirePvP(b *Brain) {
 	wirePvPBuffs(b, p)
 }
 
-// wirePvPGuards is the guards', the break-off's and the karma's part of the entry
-// (the second third of pvp): the rule "guard" between "escape" and "heal", the
+// wirePvPGuards is the guards', the break-off's, the karma's, the duel ground's
+// and the mix table's part of the entry (the second and last thirds of pvp): the rule "guard" between "escape" and "heal", the
 // call "karmaTick", the handlers "karma" (the bot's death before the world clears
 // its attackers, and the victim's) and "castCool", the interrupts due at the top
 // of a wake, the guards' wake and the edge wake after a decision's frame, the sent

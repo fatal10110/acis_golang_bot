@@ -7,7 +7,9 @@ package botclient_test
 // the rule "guard", TestSpecOrderGuardBeforeFightCount reads the sent hooks
 // guardSent and fightSent, TestSpecOrderKarmaBeforeApply the handler "karma",
 // which counts a death to a player by who hit the bot before the Die clears the
-// attackers).
+// attackers). The duel ground, the CP stock and the mix table have no spec of
+// their own: the specs that play the duel ground are tagged duels, which is not
+// due until that feature lands.
 //
 // Retagged, comment only, so that they register with the feature they need:
 //   - playerhunting: TestSpecOrderPvPAfterApply asks whether the hunter goes
