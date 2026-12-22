@@ -10,6 +10,7 @@ import (
 	"github.com/fatal10110/acis_golang_bot/internal/brain/orders"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/pvp"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/spots"
+	"github.com/fatal10110/acis_golang_bot/internal/brain/trip"
 )
 
 // The death feature's entry (docs/new-brain.md section 1 and section 5): rule
@@ -26,10 +27,8 @@ import (
 // from its own wire (peek[*death.Death](b, "death").Hooks()) and writes the
 // leader watch through ResetWatch and MarkBroke. Farming reads Shuns.
 //
-// Trip comes before death in layerOrder and cannot read it down: death sets
-// trip's Hooks.LeaderTeleported from Watch().Teleported, in this entry once the
-// trip entry is on main (docs/new-brain.md section 5); until then the trip
-// entry, whichever of the two lands second, sets it.
+// Trip comes before death in layerOrder and cannot read it down: this entry
+// sets trip's Hooks.LeaderTeleported from Watch().Teleported.
 
 func init() {
 	register(featureEntry{place: "death", feature: botclient.FeatureDeath, tags: []string{"death"}, wire: wireDeath})
@@ -59,6 +58,11 @@ func wireDeath(b *Brain) {
 	// in no party and when an invitation is answered with one waiting.
 	if h := peek[*orders.Orders](b, "orders").Hooks(); h != nil {
 		h.DropWatch = d.ResetWatch
+	}
+	// Trip is below death and cannot read the watch down, so death hands it the
+	// fact: the leader was seen teleporting.
+	if h := peek[*trip.Trip](b, "trip").Hooks(); h != nil {
+		h.LeaderTeleported = func() bool { return d.Watch().Teleported }
 	}
 
 	// Before the world applies an event: the Die as the bot entered the world

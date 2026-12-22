@@ -9,6 +9,7 @@ import (
 	"github.com/fatal10110/acis_golang_bot/internal/brain/death"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/orders"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/spots"
+	"github.com/fatal10110/acis_golang_bot/internal/brain/trip"
 	"github.com/fatal10110/acis_golang_bot/internal/datapack"
 )
 
@@ -19,7 +20,7 @@ import (
 func TestDeathEntry(t *testing.T) {
 	var entries []featureEntry
 	for _, e := range features() {
-		if slices.Contains([]string{"combat", "spots", "pvp", "orders", "death"}, e.place) {
+		if slices.Contains([]string{"combat", "spots", "pvp", "orders", "trip", "death"}, e.place) {
 			entries = append(entries, e)
 		}
 	}
@@ -32,7 +33,7 @@ func TestDeathEntry(t *testing.T) {
 	if entry == nil || entry.feature != botclient.FeatureDeath || entry.wire == nil || !slices.Equal(entry.tags, []string{"death"}) {
 		t.Fatalf("the table holds %+v for death, want the Death feature with a wire and the tag death", entry)
 	}
-	set := []botclient.Feature{botclient.FeatureCombat, botclient.FeatureSpots, botclient.FeaturePvPGuards, botclient.FeaturePanelOrders, botclient.FeatureGoal}
+	set := []botclient.Feature{botclient.FeatureCombat, botclient.FeatureSpots, botclient.FeaturePvPGuards, botclient.FeaturePanelOrders, botclient.FeatureGatekeeperTrip, botclient.FeatureGoal}
 	for _, tt := range []struct {
 		name string
 		set  []botclient.Feature
@@ -42,10 +43,12 @@ func TestDeathEntry(t *testing.T) {
 			var got *death.Death
 			var hooks *spots.Hooks
 			var ohooks *orders.Hooks
+			var thooks *trip.Hooks
 			table := append(slices.Clone(entries), featureEntry{place: "goal", feature: botclient.FeatureGoal, wire: func(b *Brain) {
 				got = peek[*death.Death](b, "death")
 				hooks = peek[*spots.Spots](b, "spots").Hooks()
 				ohooks = peek[*orders.Orders](b, "orders").Hooks()
+				thooks = peek[*trip.Trip](b, "trip").Hooks()
 			}})
 			b := newTableBrain(t, personaOf(tt.set...), table...)
 			if (got != nil) != tt.on {
@@ -62,7 +65,13 @@ func TestDeathEntry(t *testing.T) {
 			if dropped := ohooks.DropWatch != nil; dropped != tt.on {
 				t.Errorf("orders' DropWatch set %v, want %v", dropped, tt.on)
 			}
+			if told := thooks.LeaderTeleported != nil; told != tt.on {
+				t.Errorf("trip's LeaderTeleported set %v, want %v", told, tt.on)
+			}
 			if tt.on {
+				if thooks.LeaderTeleported() {
+					t.Error("the leader is told teleported with no leader")
+				}
 				if hooks.DeathsBroke(time.Time{}) || hooks.DeathBars(&datapack.Spot{}, time.Time{}) {
 					t.Error("the breaker holds with no death")
 				}

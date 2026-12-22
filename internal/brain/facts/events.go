@@ -25,8 +25,8 @@ type OwnWarp struct {
 	Pos botclient.Point
 	// Fast is a correction in place: no loading screen, no Appearing.
 	Fast bool
-	// Gatekeeper is whether the teleport ends a gatekeeper trip.
-	Gatekeeper bool
+	// Whether the teleport ends a gatekeeper trip is Record.Gatekeeper, which
+	// the trip's handler gatekeeperFlag sets before the handlers that read it.
 }
 
 // LogoutOrdered is a logout the session or a GM command asked for. Orders
@@ -35,3 +35,8 @@ type LogoutOrdered struct {
 	// Commanded is whether a GM command asked.
 	Commanded bool
 }
+
+// SpotClaimed is a spot claimed (or farmed beside, or walked to far) after a
+// landing: the path a gatekeeper trip was on ends. Spots emit it, the trip
+// handles it (travelTrip.onward, which five files outside travel.go wrote).
+type SpotClaimed struct{}

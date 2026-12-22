@@ -4,6 +4,7 @@ import (
 	"time"
 
 	"github.com/fatal10110/acis_golang_bot/internal/botclient"
+	"github.com/fatal10110/acis_golang_bot/internal/brain/facts"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/kit"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/walk"
 )
@@ -148,6 +149,14 @@ func (b *Brain) walker() *walk.Walker {
 	w := walk.New(b.world, b.clock, b.log, b.metrics, b.cfg.Nav, hooks)
 	k.walker = w
 	b.handleEvery("walk", w.Observe)
+	// The bot's own teleport, for the features that answer it (the trip's end,
+	// the idle anchor, the spot's arrival): the derived event runs inside the
+	// TeleportToLocation's list, after the loot.
+	handleKind(b, "ownWarp", func(e botclient.TeleportToLocation, now time.Time) {
+		if e.ObjectID == b.world.Self.ObjectID {
+			b.emit(facts.OwnWarp{Pos: e.Pos, Fast: e.Fast}, now)
+		}
+	})
 	b.supplyCall("walkAsked", func(time.Time) { w.BeginDecision() })
 	b.wakes = append(b.wakes, wakeSource{due: w.WakeAt, spend: w.SpendWake})
 	return w
