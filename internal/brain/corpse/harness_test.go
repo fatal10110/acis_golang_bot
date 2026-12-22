@@ -26,9 +26,11 @@ const (
 	// npcID is the template of the monsters of the tests; mobA, mobB and mobC
 	// are their objects.
 	npcID = int32(20001)
-	mobA  = int32(0x20000001)
-	mobB  = int32(0x20000071)
-	mobC  = int32(0x20000072)
+	// npcNoCorpseTime is a template whose corpse is never removed (CorpseTime 0).
+	npcNoCorpseTime = int32(20002)
+	mobA            = int32(0x20000001)
+	mobB            = int32(0x20000071)
+	mobC            = int32(0x20000072)
 
 	crystalC = int32(1459)
 
@@ -108,7 +110,10 @@ func newRig(t testing.TB, k botclient.ClassKit, corpseTime time.Duration, known 
 	}
 	tm := botclient.NewTravelMap(&datapack.Datapack{
 		Spawnlist: &datapack.Spawnlist{}, Skills: skills,
-		NPCs: map[int32]datapack.NPC{npcID: {Type: "Monster", Level: 20, CorpseTime: corpseTime}},
+		NPCs: map[int32]datapack.NPC{
+			npcID:           {Type: "Monster", Level: 20, CorpseTime: corpseTime},
+			npcNoCorpseTime: {Type: "Monster", Level: 20},
+		},
 	}, botclient.SupplyConfig{})
 	build := func() facts.Build { return facts.Build{Build: botclient.Build{Kit: r.kit}} }
 	persona := &botclient.Persona{BlacklistFor: time.Minute}

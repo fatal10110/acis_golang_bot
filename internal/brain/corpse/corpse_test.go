@@ -233,6 +233,14 @@ func TestUntracked(t *testing.T) {
 	now := at(time.Second)
 	t.Run("no corpse time", func(t *testing.T) {
 		r := newRig(t, necromancer, 0, allCorpse...)
+		r.feed(botclient.NPCInfo{ObjectID: mobA, NPCID: npcNoCorpseTime, Attackable: true, Pos: Pt{X: 30}}, t0)
+		r.die(botclient.Die{ObjectID: mobA}, now)
+		if len(r.k.corpses) != 0 {
+			t.Fatalf("corpses %v, want none", r.k.corpses)
+		}
+	})
+	t.Run("unknown template: the default window", func(t *testing.T) {
+		r := newRig(t, necromancer, 0, allCorpse...)
 		r.feed(botclient.NPCInfo{ObjectID: mobA, NPCID: 99, Attackable: true, Pos: Pt{X: 30}}, t0)
 		// Template 99 is unknown to the travel map: the 7 s default, tracked.
 		r.die(botclient.Die{ObjectID: mobA}, now)
@@ -346,8 +354,8 @@ func TestRefusedKeepsTheSkillsReuse(t *testing.T) {
 }
 
 // TestDropped checks a corpse is forgotten on its DeleteObject and on the bot's
-// own corpse cast at it (the skill consumes it), and that another's cast at it
-// and the bot's other casts keep it.
+// own corpse cast at it (the skill consumes it), and that a corpse cast at another
+// object and the bot's other casts keep it.
 func TestDropped(t *testing.T) {
 	for _, tt := range []struct {
 		name string
@@ -358,7 +366,7 @@ func TestDropped(t *testing.T) {
 		{"own corpse cast", func(r *rig) { r.answer(skillCorpseLifeDrain, mobA) }, true},
 		{"own cast of the kit's corpse summon", func(r *rig) { r.answer(skillSummonReanimatedMan, mobA) }, true},
 		{"own other cast", func(r *rig) { r.answer(skillBlaze, mobA) }, false},
-		{"another's corpse", func(r *rig) { r.answer(skillCorpseLifeDrain, mobB) }, false},
+		{"corpse cast at another object", func(r *rig) { r.answer(skillCorpseLifeDrain, mobB) }, false},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			r := newRig(t, necromancer, 0, allCorpse...)

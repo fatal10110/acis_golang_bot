@@ -788,7 +788,7 @@ them there:
   approach", i.e. in reach, for every corpse). With pvp off Corpse Burst is never cast: the present
   brain always has the world's `Bystander` and `RadiusOf`, and a burst with no answer for players
   could hit one; a persona that names corpse without the pvp guards loses the burst, keeps the summon
-  and the drain, and reads every collision radius as 0 (the reach test is then a little optimistic).
+  and the drain, and reads every collision radius as 0 (the reach test is then stricter: the gap it must cross grows by both radii).
   With spoil off no corpse is spoiled. The pvp's per-object `Forget` hooks are not corpse's: it drops
   its own corpse on `DeleteObject`.
 - The toggle's settle window belongs to the kernel with the toggle: the handler `toggled` (the
