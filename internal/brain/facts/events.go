@@ -35,3 +35,8 @@ type LogoutOrdered struct {
 	// Commanded is whether a GM command asked.
 	Commanded bool
 }
+
+// SpotClaimed is a spot claimed (or farmed beside, or walked to far) after a
+// landing: the path a gatekeeper trip was on ends. Spots emit it, the trip
+// handles it (travelTrip.onward, which five files outside travel.go wrote).
+type SpotClaimed struct{}
