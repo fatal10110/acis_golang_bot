@@ -193,12 +193,11 @@ func (s *Spoil) Message(e botclient.SystemMessage, now time.Time) {
 
 // OwnCast is the handler "spoil" of the bot's own cast answered: a Spoil cast
 // waits for its verdict, which is about its target, and the server sweeps a
-// corpse once and resets its spoil (handler/skill/spoil.go). Off: nothing.
+// corpse once and resets its spoil (handler/skill/spoil.go). A cast of another skill leaves the wait alone: the server shows a potion, a herb and a shot charge as the bot's own cast too, and the verdict still comes. Off: nothing.
 func (s *Spoil) OwnCast(e facts.OwnCastAnswered) {
 	if s == nil {
 		return
 	}
-	s.awaiting = 0
 	switch e.Use.SkillID {
 	case botclient.SkillSpoil:
 		s.awaiting = e.Use.TargetID

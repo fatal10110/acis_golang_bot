@@ -10,6 +10,7 @@ import (
 	"github.com/fatal10110/acis_golang_bot/internal/brain/facts"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/kit"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/walk"
+	"github.com/fatal10110/acis_golang_bot/internal/geo/geotest"
 )
 
 var t0 = time.Date(2026, 12, 22, 12, 0, 0, 0, time.UTC)
@@ -41,13 +42,22 @@ type rig struct {
 	s     *Spoil
 }
 
-func newRig(t testing.TB, combatOn bool) *rig {
+func newRig(t testing.TB, combatOn bool) *rig { return newNavRig(t, combatOn, nil, botclient.Point{}) }
+
+// newNavRig is newRig with the bot standing at pos on the navigation n (nil
+// for none: the walker then plans no route and the bot acts as it would).
+func newNavRig(t testing.TB, combatOn bool, n *botclient.Nav, pos botclient.Point) *rig {
 	t.Helper()
 	w, _ := botclient.NewWorld(botclient.Self{ObjectID: selfID, Name: "bot7"}, t0)
 	w.Apply(botclient.UserInfo{ObjectID: selfID, Name: "bot7", RunSpeed: 100, WalkSpeed: 50, Running: true, HP: 100, MaxHP: 100}, t0)
 	w.Apply(botclient.SkillList{Skills: []botclient.KnownSkill{
 		{ID: botclient.SkillSpoil, Level: 1}, {ID: botclient.SkillSweeper, Level: 1}, {ID: nuke, Level: 1},
 	}}, t0)
+	w.Apply(botclient.TeleportToLocation{ObjectID: selfID, Pos: pos, Fast: true}, t0)
+	if n != nil {
+		w.SetGround(n.Engine)
+		w.SetWater(n.Water)
+	}
 	for _, id := range []int32{mobID, mob2ID} {
 		w.Apply(botclient.NPCInfo{ObjectID: id, NPCID: npcID, Attackable: true, Pos: botclient.Point{X: 40}}, t0)
 	}
@@ -58,7 +68,7 @@ func newRig(t testing.TB, combatOn bool) *rig {
 	var c *combat.Combat
 	if combatOn {
 		p := &botclient.Persona{}
-		wk := walk.New(w, &fakeClock{now: t0}, nil, botmetrics.NewRegistry().NewBot(), nil, walk.Hooks{Stand: r.stand.Action})
+		wk := walk.New(w, &fakeClock{now: t0}, nil, botmetrics.NewRegistry().NewBot(), n, walk.Hooks{Stand: r.stand.Action})
 		c = combat.New(combat.Deps{World: w, Persona: p, Build: build, Walker: wk, Stand: r.stand})
 	}
 	r.c = c
@@ -127,6 +137,10 @@ func TestVerdicts(t *testing.T) {
 		before state
 		// then sends another cast before the verdict.
 		then bool
+		// other is an own MagicSkillUse of another skill (a potion, a herb, a
+		// shot charge: the server shows it as a self-cast) answered between
+		// the Spoil cast and its verdict, which does not drop the verdict.
+		other bool
 		// unanswered leaves the Spoil cast without its MagicSkillUse.
 		unanswered bool
 		msgs       []int32
@@ -139,6 +153,7 @@ func TestVerdicts(t *testing.T) {
 		{name: "139 keeps mine", before: mine, msgs: []int32{msgResisted}, want: mine},
 		{name: "139 keeps another's", before: other, msgs: []int32{msgResisted}, want: other},
 		{name: "a message of no verdict", msgs: []int32{msgNotEnoughMP}},
+		{name: "a potion drunk before the verdict", other: true, msgs: []int32{msgSpoilSuccess}, want: mine},
 		{name: "another cast before the verdict", then: true, msgs: []int32{msgSpoilSuccess}},
 		{name: "no answer to the cast", unanswered: true, msgs: []int32{msgSpoilSuccess}},
 		{name: "the verdict is taken once", msgs: []int32{msgResisted, msgSpoilSuccess}, want: resisted},
@@ -151,6 +166,9 @@ func TestVerdicts(t *testing.T) {
 			r.send(botclient.SkillSpoil, mobID, at(time.Second))
 			if !tt.unanswered {
 				r.answer(botclient.SkillSpoil, mobID)
+			}
+			if tt.other {
+				r.s.OwnCast(facts.OwnCastAnswered{Use: botclient.MagicSkillUse{CasterID: selfID, TargetID: selfID, SkillID: 2150, Level: 1}})
 			}
 			if tt.then {
 				r.send(nuke, mobID, at(2*time.Second))
@@ -428,4 +446,20 @@ func TestNilReceivers(t *testing.T) {
 	s.OwnCast(facts.OwnCastAnswered{})
 	s.Died(botclient.Die{ObjectID: mobID}, t0)
 	s.Forget(mobID)
+}
+
+// TestSweepWalksIn checks Sweeper's reach on the synthetic nav (the present
+// TestSweepWalksIn): a corpse behind the U's base, its straight line closed, is
+// walked to and no cast goes out.
+func TestSweepWalksIn(t *testing.T) {
+	self, corpse := scenePoint(geotest.UInside, 0, 0), scenePoint(geotest.UBehind, 0, 0)
+	r := newNavRig(t, true, testNav(t), self)
+	r.w.Apply(botclient.NPCInfo{ObjectID: mobID, NPCID: npcID, Attackable: true, Pos: corpse}, t0)
+	r.w.Target = mobID
+	now := at(time.Minute)
+	r.s.marks[mobID] = mark{state: mine, sweepUntil: now.Add(time.Minute)}
+	a, ok := r.s.Rule(now)
+	if !ok || a.Kind() != botclient.ActMove || !a.Walk() {
+		t.Fatalf("Rule = kind %d walk %v ok %v, want a walk", a.Kind(), a.Walk(), ok)
+	}
 }

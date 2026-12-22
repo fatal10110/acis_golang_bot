@@ -301,13 +301,12 @@ func TestRule(t *testing.T) {
 	t.Run("the drift under way goes on", func(t *testing.T) {
 		r := newRig(t, n, botclient.Persona{IdleChance: 1, IdleRadius: 250}, open, Hooks{}, false)
 		var started bool
-		for k := range 50 {
+		for range 50 {
 			r.i.walker = r.walker()
 			if a, ok := r.i.Rule(t0); ok && a.Kind() == botclient.ActMove {
 				started = true
 				break
 			}
-			_ = k
 		}
 		if !started {
 			t.Fatal("no drift started in 50 draws")
