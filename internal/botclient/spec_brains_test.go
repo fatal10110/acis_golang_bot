@@ -6,6 +6,11 @@ package botclient_test
 // are kernel and the features the brain has (brain.Tags). A spec of a feature
 // the brain lacks is not registered, which is not the same as skipped: it does
 // not run for that brain, and the count of skipped tests stays a signal.
+//
+// The list is open by file: this file lists the kernel's specs, and a feature
+// lists its own in spec_brains_<name>_test.go, whose init calls registerSpecs
+// (the feature's entry is internal/brain/feature_<name>.go), so no feature
+// edits a list another feature edits.
 
 import (
 	"go/ast"
@@ -22,8 +27,10 @@ import (
 )
 
 // newBrainSpecs are the specs registered for the new brain, by the function
-// itself: TestBrainRegistration holds the list to the tags. Adding a feature
-// to the brain makes it fail until the specs of that feature are listed.
+// itself: the kernel's here, and each feature's by its own file through
+// registerSpecs. TestBrainRegistration holds the whole list to the tags.
+// Adding a feature to the brain makes it fail until the specs of that feature
+// are listed, and a spec listed twice fails it too.
 var newBrainSpecs = []func(*testing.T){
 	TestSpecKeepalive,
 	TestSpecLimitsCatch,
@@ -35,10 +42,29 @@ var newBrainSpecs = []func(*testing.T){
 	TestSpecSessionLostCarriesCause,
 }
 
-// TestNewBrainSpecs runs the registered specs on the new brain. A spec finds
-// its brain by this test's name (newSpec).
+// registerSpecs adds specs to the list of the new brain: the init of a
+// spec_brains_<name>_test.go calls it with the specs of its feature.
+func registerSpecs(specs ...func(*testing.T)) {
+	newBrainSpecs = append(newBrainSpecs, specs...)
+}
+
+// TestRegisterSpecs holds registerSpecs to appending to the list.
+func TestRegisterSpecs(t *testing.T) {
+	defer func(saved []func(*testing.T)) { newBrainSpecs = saved }(newBrainSpecs)
+	n := len(newBrainSpecs)
+	registerSpecs(TestSpecKeepalive, TestSpecRuleNames)
+	if got := newBrainSpecs[n:]; len(got) != 2 || specName(got[0]) != "TestSpecKeepalive" || specName(got[1]) != "TestSpecRuleNames" {
+		t.Errorf("registered %d specs after the kernel's, want the two given in order", len(got))
+	}
+}
+
+// TestNewBrainSpecs runs the registered specs on the new brain, in the order
+// of their names whichever file listed them. A spec finds its brain by this
+// test's name (newSpec).
 func TestNewBrainSpecs(t *testing.T) {
-	for _, spec := range newBrainSpecs {
+	specs := slices.Clone(newBrainSpecs)
+	slices.SortFunc(specs, func(a, b func(*testing.T)) int { return strings.Compare(specName(a), specName(b)) })
+	for _, spec := range specs {
 		t.Run(specName(spec), spec)
 	}
 }
@@ -118,6 +144,9 @@ func TestBrainRegistration(t *testing.T) {
 	}
 	slices.Sort(want)
 	slices.Sort(got)
+	if dup := slices.Compact(slices.Clone(got)); len(dup) != len(got) {
+		t.Errorf("a spec is registered twice for the new brain: %q", got)
+	}
 	if !slices.Equal(got, want) {
 		t.Errorf("registered for the new brain %q, the tags of its features (%q) give %q", got, has, want)
 	}
