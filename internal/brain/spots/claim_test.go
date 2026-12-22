@@ -127,7 +127,7 @@ func TestFailedWalksAvoidAndWait(t *testing.T) {
 	}, 1)
 	s := claimer(t, splitNav(t), reg, 20)
 	var karma int
-	s.Hooks().KarmaWalkFailed = func() { karma++ }
+	s.Hooks().KarmaWalkFailed = func(int) { karma++ }
 	now := at(0)
 	// spotFailMax walks in a row that end unreachable end the run: the spots are
 	// avoided and the bot waits spotRetry before it picks again.

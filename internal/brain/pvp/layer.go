@@ -10,6 +10,12 @@ import (
 	"github.com/fatal10110/acis_golang_bot/internal/datapack"
 )
 
+// skillData is skill's datapack entry at the level the bot knows it; ok is false
+// with no travel map or a skill it does not hold.
+func (p *Pvp) skillData(skill int32) (datapack.Skill, bool) {
+	return view.SkillData(p.w, p.travel(), skill)
+}
+
 // The PvP layer's record (docs/pvp/layer.md, X6): what the bot knows of its
 // own casts on the players it fights, which the world model keeps from the
 // MagicSkillUse, the MagicSkillCanceled and the "resisted" message of its own
@@ -62,12 +68,17 @@ const rootLandSlack = 2 * time.Second
 // layerFight is the layer's record of the bot's casts on one opponent: its
 // skills' landings and the resists (139) per skill. It is owned by the brain
 // goroutine, kept in the opponent record while the player is in sight and
-// started anew when a duel with the player starts. The cast order's fields (the
-// landing of the opponent's cast it last answered with an interrupt, the fight's
-// kind at the bot's first attack the counters read) come with the guards' third.
+// started anew when a duel with the player starts. answered is the landing of
+// the opponent's cast it last answered with an interrupt; kind is the fight's
+// kind at the bot's first attack, counted in bot_pvp_fights_total (fightSent),
+// FightNone before it; interrupting is the landing time of the cast an
+// interrupt sent answers, until its outcome counts, zero for none.
 type layerFight struct {
-	landed  map[int32]landing
-	resists map[int32]int
+	landed       map[int32]landing
+	resists      map[int32]int
+	answered     time.Time
+	kind         FightKind
+	interrupting time.Time
 }
 
 // ownLast is the bot's own last cast at a player: a 139 is about it, and a

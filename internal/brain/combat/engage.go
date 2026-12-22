@@ -3,6 +3,7 @@ package combat
 import (
 	"time"
 
+	"github.com/fatal10110/acis_golang_bot/internal/botclient"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/view"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/walk"
 	"github.com/fatal10110/acis_golang_bot/internal/datapack"
@@ -79,6 +80,9 @@ type engageState struct {
 	rng             float64
 	stand, standFor Point
 	held            time.Time
+	// skipped are the duel's stand points whose walked route failed moveOK,
+	// since the search last started afresh (routeClear).
+	skipped []Point
 }
 
 const (
@@ -86,7 +90,23 @@ const (
 	// before the search runs again (the monsters around move; the opponent
 	// moving walk.SameDest searches at once).
 	duelStandRetry = 2 * time.Second
+	// duelStandSkips is how many stand points whose walked route fails moveOK a
+	// duel's chase skips before it holds for duelStandRetry.
+	duelStandSkips = 3
+	// duelSkipNear is how near a skipped stand point another one is skipped too:
+	// its route would bend the same way.
+	duelSkipNear = 100
 )
+
+// nearAny reports whether p lies within d of any of ps, in the plane.
+func nearAny(p Point, ps []Point, d int64) bool {
+	for _, q := range ps {
+		if horizontal2(p, q) <= d*d {
+			return true
+		}
+	}
+	return false
+}
 
 // horizontal2 is the squared horizontal distance between a and b.
 func horizontal2(a, b Point) int64 {
@@ -124,11 +144,11 @@ func (c *Combat) EngageStand() Point {
 // where it stands (no walk, and no attack the server would walk for) until id
 // moves or duelStandRetry passed. A hold that starts while the bot still
 // walks a segment toward a point it dropped sends one move to where it
-// stands first, since the server walks a sent segment to its end. The walked
-// route's own check against moveOK (the present brain's routeClear) is the
-// duel's, written with pvp: the walker offers no route to read yet, and
-// with it the skipped stand points (duelStandSkips) that make a failed route
-// bend the search away from its points. It
+// stands first, since the server walks a sent segment to its end. In a duel
+// the walked route is checked too: the walker's segment about to go out and
+// the rest of its route (walk.Walker.RouteClear) must pass moveOK, else the
+// stand point is skipped, the points within duelSkipNear of it with it, and
+// after duelStandSkips of them the bot holds for duelStandRetry. It
 // reports false when the bot may attack or cast now, and always without
 // geodata (the bot acts as it would) or while Ultimate Defense holds the bot
 // (immobile: no walk starts). Pacing: one walker segment per decision through
@@ -157,8 +177,12 @@ func (c *Combat) EngageWalk(id int32, r Reach, now time.Time) (Action, bool) {
 		e.stand == (Point{}) && (!duel || e.held.IsZero() || now.Sub(e.held) >= duelStandRetry) ||
 		duel && e.stand != (Point{}) && !c.moveOK(from, e.stand, now) {
 		var accept func(Point) bool
+		skipped := e.skipped
+		if fresh || !e.held.IsZero() {
+			skipped = nil
+		}
 		if duel {
-			accept = func(p Point) bool { return c.moveOK(from, p, now) }
+			accept = func(p Point) bool { return c.moveOK(from, p, now) && !nearAny(p, skipped, duelSkipNear) }
 		}
 		st, ok := w.StandPointWhere(from, to, rng, mode, defaultTargetHeight, accept)
 		switch {
@@ -171,7 +195,7 @@ func (c *Combat) EngageWalk(id int32, r Reach, now time.Time) (Action, bool) {
 			c.unreachableTarget(id, now)
 			return Action{}, true
 		default:
-			*e = engageState{id: id, mode: mode, rng: rng, stand: st, standFor: to}
+			*e = engageState{id: id, mode: mode, rng: rng, stand: st, standFor: to, skipped: skipped}
 		}
 	}
 	if e.stand == (Point{}) {
@@ -182,6 +206,17 @@ func (c *Combat) EngageWalk(id int32, r Reach, now time.Time) (Action, bool) {
 		purpose = walk.Ranged
 	}
 	a, st := w.GoTo(e.stand, walk.Slop, purpose, now)
+	if duel && a.Kind() == botclient.ActMove && a.Walk() && !w.RouteClear(func(from, to Point) bool { return c.moveOK(from, to, now) }) {
+		e.skipped = append(e.skipped, e.stand)
+		e.stand = Point{}
+		if len(e.skipped) >= duelStandSkips {
+			e.held = now
+		}
+		if c.w.Self.Moving(now) {
+			return c.orStay(Action{}, now), true
+		}
+		return Action{}, true
+	}
 	switch st {
 	case walk.Arrived:
 		return Action{}, false

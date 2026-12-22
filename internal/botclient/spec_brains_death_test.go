@@ -8,8 +8,9 @@ package botclient_test
 // trail after the HP it samples), and the session's restart and entry as a
 // dead character, and the stay record's death to a monster (the Die clears the
 // attackers its killer is read from, and the entered-dead mark skips a death
-// of an earlier session). TestSpecOrderKarmaBeforeApply is not registered: it
-// counts a death to a player, which pvp's karma part writes (retagged pvp, guard).
+// of an earlier session). TestSpecOrderKarmaBeforeApply (tagged death, combat, pvp, guard) is
+// registered with the pvp specs: it counts a death to a player, which pvp's karma
+// part writes.
 func init() {
 	registerSpecs(
 		TestSpecHunterDeathRestartsInTheVillage, TestSpecHunterDeathAsksAgain, TestSpecHunterDeathAcceptsResurrection,

@@ -324,9 +324,10 @@ Five specs were retagged when the first third of `pvp` landed (#1157), comment o
 registers with the feature whose rule it plays: `TestSpecHunterGuardStopsTheAttack`,
 `TestSpecHunterGuardEscapesTheCast` and `TestSpecOrderGuardBeforeFightCount` (`pvp, guard`),
 `TestSpecOrderKarmaFilterBeforeRules` (`pvp, kernel, guard, training`: at karma 0 it clicks the
-trainer, the row `train`, so `guard` alone would make it due on pvp-b) and
+trainer, the row `train`, so `guard` alone makes it due only once `training` lands) and
 `TestSpecOrderPvPAfterApply` (`pvp, combat, playerhunting`: the war-enemy hunt). Their bodies are
-unchanged.
+unchanged. The second third (the guards, #1157) registered the three `pvp, guard` specs and
+`TestSpecOrderKarmaBeforeApply` (below), none changed.
 
 `TestSpecOrderKarmaBeforeApply` was retagged when `death` landed (#1157), comment only, `death, combat,
 pvp, guard`: it counts the death to a player (`karmaEvent`, pvp's third), which `death` alone does not
@@ -800,7 +801,7 @@ them there:
   `Short`, `WeightCap`, `TripTarget`, `Wants`, `RefillRow` and `Refills` (rows are `usemeter.Row`, which the
   shop turns into its `buyRow`; `tripCount`, `restockOf`, `soldNear`, `supplyPotion`, `supplyCures` and
   `shotStock` are view's).
-- `pvp` (`internal/brain/pvp`, `feature_pvp.go`) is landing in thirds (#1157). The first is the world
+- `pvp` (`internal/brain/pvp`, `feature_pvp.go`) is landing in thirds (#1157). The first two are done: the first is the world
   model and the fight rule: `pvp_world.go`, `pvp_area.go`, `pvp_sighted.go` and the layer's record
   of `pvp_layer.go`. The template's slot "pvp" is its handler `Keep` (the opponent records, the
   owners and radii of the summons, the war marks, the duel's packets and messages; it returns the
@@ -817,9 +818,10 @@ them there:
   `SiegeFoe`, `CombatZone` (siege), `DuelRefused`, `UnableToDuel`, `WhisperDropped` (playerhunting),
   `PartyStrike`, `HealSeen` (partypvp), `BuffedAt` (partybuffer), `PkVictim`, `PkAllowed`,
   `SummonPays`, `FirstSummon`, `PetHealSeen`, `RootCast`, `RootSeen`, `RootResisted`, `GuardClicked`,
-  `InterruptEnded`, `DuelDecided`, `DamageHeld` (the second third: guards, break-off, karma),
+  `InterruptEnded`, `DuelDecided`, `DamageHeld` (the second third: guards, break-off, karma; set by
+  `Pvp.Wire`, which the entry calls),
   `DuelGround`, `DuelHeld`, `GearSeen`, `Event` (the last third: gear and duel ground) and `Forget`,
-  `ForgetPet`, `ForgetAll` (what the later thirds keep per object in sight). What the features above
+  `ForgetPet`, `ForgetAll` (what the later thirds and partypvp keep per object in sight). What the features above
   read is exported and nil-safe: `Fight`/`Kind` (`FightKind`, the rule that matched, recorded on the
   opponent), `Duel(now)` (a copy with the phase, name, opponent, result) and `DuelRef(now)` (the live
   record the duels feature writes: foes, down, the foe it picked), `InDuel`, `DuelFoe`, `DuelFoeOf`,
@@ -827,15 +829,42 @@ them there:
   `OwnerName`, `Owners`, `Opponent(s)`, `AtWar`, `SupportAllowed`, `SightedFoe` and `SightedBuff` (the
   out-of-combat cast of the Sighted step, through combat's `CastOn`: the buffs row calls it after
   `idleStep`, before `kitRebuff`, and the servitor's `Buff` after it). `skillData`, `skillAt` and
-  `partyMate` are `view.SkillData`, `view.SkillAt` and `view.PartyMate`; `killer` is no Brain method
-  (a local of `pvp_counters.go`), the second third brings it. Left to the lanes that own the bodies
-  and said where they stand: the cast order (`pvpCast` and what only it calls: `interruptCast`,
-  `controlDue`, `kiteWalk`, `kitePoint`, `pvpSteps`, `pvpRows`) goes with the hook `PvPCast` it is,
-  because it needs combat's `tryStep`; `Peels` is partypvp's whole body; `StandIn`'s first summon,
-  `MoveOK`'s duel ground and `StepHeld`'s flag guard and duel follow are the hooks above, answering
-  as none until their thirds set them. `Combat.StepState` is exported for the step gates pvp's own
+  `partyMate` are `view.SkillData`, `view.SkillAt` and `view.PartyMate`; `killer` is a
+  `Pvp` method (the second third, `karma.go`). The cast order (`pvpCast` and what only it calls:
+  `interruptCast`, `controlDue`, `kiteWalk`, `kitePoint`, `pvpSteps`) is the second third's
+  `PvPCast`, which goes through combat's `TryStep`; `pvpRows` is the last third's, and `Peels` is
+  partypvp's whole body. `StandIn`'s first summon, `StepHeld`'s flag guard and `SwingHeld` are set by
+  the second third; `MoveOK`'s duel ground and the duel follow are the hooks above, answering as none
+  until the last third sets them. `Combat.StepState` is exported for the step gates pvp's own
   steps read. The present brain's `ruleDuel`, `declineDuel` and `takesDuels` are the duels feature's;
   the challenge it answers is `Asked`, and the duel it writes is `DuelRef`.
+  The second third (the guards, the break-off and the karma: `guards.go`, `breakoff.go`, `karma.go`,
+  `summon.go`, `counters.go`, `cast.go` and the cast order of `pvp_layer.go`) adds the tag `guard`.
+  The entry supplies the row `guard` (`GuardRule`, between `escape` and `heal`), the call `karmaTick`,
+  the handlers `karma` (`KarmaEvent`, in the `dying` slot of a Die and a DeleteObject, so the bot's
+  death reads the attackers before the world clears them) and `castCool` (`CastCool`, the cool time
+  of the own cast answered), the sent hooks `guardSent`, `fightSent`, `interruptSent` and `cureSent`,
+  `b.edge` (`EdgeCross`, the arena opponent's walk into the swing margin), a `wakeFirst` call
+  (`InterruptsDue`) and the guards' wake (`AddWake(GuardWake)`). It sets combat's `PvPFoe`,
+  `FirstSummon`, `PkFightBack`, `PvPCast` (the PvP order: item, break-off, kite, then the steps in
+  groups through `Combat.TryStep`, the one cast path), `SelectPending`, `SwingHeld`, `MeleeInRange`
+  and `KarmaLine`; the walker's `KarmaArea`; outcome's `SummonOwner` (`OwnerName`); status' `PvP`
+  (`Status`); and spots' `KarmaWalkFailed` (now `func(spot int)`), whose karma lift is the one spots
+  method `Forgive(spots)` (the avoid of those spots, the run of failed walks, the retry wait and the
+  spot held). Combat exports what the order reads (`TryStep`, `Forced`, `Disengage`,
+  `SpiritshotCharged`, `HealReady`, `PotionReady`, `Sustains`, `Profile`, `Rank*`, `CastTimeout`) and the
+  duel's skipped stand points with `walk.Walker.RouteClear` (the walked route against `moveOK`, which
+  the present `routeClear` was). New `pvp.Hooks` with their off answers: `FieldHolds` (siege: a point in
+  the running battlefield), `SiegeDied`, `ArenaActive`, `ArenaEnd`, `ArenaDied` (the arena trip: pvp
+  keeps the five-in-an-hour window), `PartyFight`, `PartySleep`, `Sleeps` (partypvp), `KarmaLifted`
+  (set by the entry to `Spots.Forgive`) and `DuelGroundStop` (the last third; it gets whether the
+  guards' intention is on the foe). `Pvp.Fighters(id)` is the present `pvpFighters` (the reference
+  opponent with the reported profile), which playerhunting reads too. The pvp's per-object `Forget*`
+  hooks stay free: the second third's per-object state (`petHeals`) is dropped in `Keep` itself.
+  Pacing: the guard sends one Esc per cast and one disengage move; the kite is one walker segment a
+  decision; an interrupt, control or DOT cast waits for the cast timeout, the skill's reuse and the
+  frame pacer; a CP potion or cure is bound by the items' 500 ms reuse and the pacer. The last third
+  (pvp-c) keeps `DuelGround`, `DuelHeld`, `GearSeen`, `Event`, `DuelGroundStop` and `pvpRows`.
 - `corpse` (`internal/brain/corpse`, `feature_corpse.go`) is the row "corpse" and one handler on four
   lists (`SystemMessage` before `castOutcome`, `Die` before `spoil`, `DeleteObject`, and the own cast
   answered after `castAt`). It has no `Hooks` and the entry sets none: every call the present code

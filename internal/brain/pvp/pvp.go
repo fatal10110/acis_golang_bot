@@ -5,8 +5,11 @@ import (
 	"time"
 
 	"github.com/fatal10110/acis_golang_bot/internal/botclient"
+	"github.com/fatal10110/acis_golang_bot/internal/botmetrics"
 	"github.com/fatal10110/acis_golang_bot/internal/botnames"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/combat"
+	"github.com/fatal10110/acis_golang_bot/internal/brain/facts"
+	"github.com/fatal10110/acis_golang_bot/internal/brain/kit"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/view"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/walk"
 	"github.com/fatal10110/acis_golang_bot/internal/charmodel"
@@ -70,8 +73,8 @@ type Hooks struct {
 	// sighted buff.
 	BuffedAt func(target, skill int32) time.Time
 
-	// The guards, the break-off and the karma (the second third of pvp).
-	// PkVictim and PkAllowed are PK mode's victim and its limits (rule 7):
+	// The guards, the break-off and the karma (the second third of pvp), which
+	// Wire sets from the package's own methods. PkVictim and PkAllowed are PK mode's victim and its limits (rule 7):
 	// false. SummonPays reports whether killing summon id before its owner
 	// pays off, FirstSummon is the summon of player owner fought before it, 0
 	// for none: false, none. PetHealSeen records a summon healing its owner:
@@ -99,6 +102,30 @@ type Hooks struct {
 	// DamageHeld reports whether the flag guard or the arena edge holds the
 	// bot's damage step of skill on id at now (guards): false.
 	DamageHeld func(id, skill int32, now time.Time) bool
+
+	// The siege, the arena trip, the party fight, the spots and the duel ground
+	// the second third reads. FieldHolds reports whether pos lies in the
+	// running battlefield the bot stands in (siege): false. SiegeDied keeps the
+	// bot's death for the siege and ArenaDied for its arena trip, which
+	// ArenaActive says is under way and ArenaEnd ends (the arena trip): nothing,
+	// no trip. PartyFight reports whether the bot is in a party and not in a
+	// duel, PartySleep is the side sleep of a party fight (the sleep a party
+	// never casts on the bot's own target) and Sleeps whether skill is a sleep
+	// (partypvp): false, none, false. KarmaLifted is the spots' side of a karma
+	// back to 0: the spots the walk failed under karma are avoided no longer
+	// (spots). DuelGroundStop reports whether the bot must drop its intention
+	// on duel opponent id, whose intention the guards keep, for the duel's
+	// ground (the last third): false.
+	FieldHolds     func(pos Point, now time.Time) bool
+	SiegeDied      func()
+	ArenaActive    func() bool
+	ArenaEnd       func(now time.Time)
+	ArenaDied      func()
+	PartyFight     func(now time.Time) bool
+	PartySleep     func(id int32, rot []botclient.Step, underReserve bool, now time.Time) (Action, bool)
+	Sleeps         func(skill int32) bool
+	KarmaLifted    func(spots []int)
+	DuelGroundStop func(id int32, intent bool, now time.Time) bool
 
 	// The gear and the duel ground (the last third of pvp). DuelGround
 	// reports whether a step from from to to keeps off a duel's forbidden
@@ -136,8 +163,22 @@ type Deps struct {
 	Walker *walk.Walker
 	// Rand is the brain's random source, owned by its goroutine: the
 	// reaction delay draws from it. Nil is a source of its own.
-	Rand  *rand.Rand
-	Hooks Hooks
+	Rand *rand.Rand
+	// Build is the kernel's build fact, which the cast order reads the PvP row
+	// and the spot margin of; nil is the empty build.
+	Build func() facts.Build
+	// Metrics counts the fights, the deaths, the duels and the interrupts; nil
+	// counts none. Duels and SetDuels read and write the run's duel tally the
+	// bot's panel link keeps; nil keeps none.
+	Metrics  *botmetrics.Bot
+	Duels    func() botclient.DuelTally
+	SetDuels func(botclient.DuelTally)
+	// WakeBy brings the next decision forward to a time (the guard's stop waits
+	// for the cast that lands); EnteredDie reports whether the Die being handled
+	// is the bot's own as it entered the world dead. Nil: no wake, never.
+	WakeBy     func(t time.Time)
+	EnteredDie func() bool
+	Hooks      Hooks
 }
 
 // Pvp is the PvP world model of one bot: the players in sight, their owners'
@@ -174,6 +215,26 @@ type Pvp struct {
 	// last is the bot's own last cast at a player, the PvP layer's
 	// (layer.go).
 	last ownLast
+
+	// The second third (docs/pvp/guards.md, karma.md, layer.md): the guards'
+	// memory, the bot's last root, the effects a cure went for, the summons'
+	// heals, the kite's stand point, the death and karma memory and the
+	// reference opponents of the cast order. All are owned by the brain
+	// goroutine.
+	build      func() facts.Build
+	metrics    *botmetrics.Bot
+	duels      func() botclient.DuelTally
+	setDuels   func(botclient.DuelTally)
+	wakeBy     func(t time.Time)
+	enteredDie func() bool
+	guard      guardState
+	root       rootCast
+	cured      map[int32]time.Time
+	petHeals   map[int32]time.Time
+	kite       Point
+	karma      karmaState
+	refs       map[refKey]charmodel.Fighter
+	refsLevel  int
 }
 
 // New is the PvP world model of the bot in d.World.
@@ -183,7 +244,8 @@ func New(d Deps) *Pvp {
 	}
 	return &Pvp{
 		w: d.World, p: d.Persona, cfg: d.Cfg, markers: d.Cfg.Markers(), combat: d.Combat, walker: d.Walker,
-		rng: d.Rand, hooks: d.Hooks,
+		rng: d.Rand, hooks: d.Hooks, build: d.Build, metrics: d.Metrics, duels: d.Duels, setDuels: d.SetDuels, wakeBy: d.WakeBy, enteredDie: d.EnteredDie,
+		karma:     karmaState{avoid: make(kit.Holds[string])},
 		opponents: make(map[int32]*Opponent), owners: make(map[int32]string), radii: make(map[int32]float64),
 	}
 }
@@ -263,4 +325,28 @@ func (p *Pvp) firstSummon(owner int32, now time.Time) int32 {
 
 func (p *Pvp) duelGround(from, to Point, now time.Time) bool {
 	return p.hooks.DuelGround == nil || p.hooks.DuelGround(from, to, now)
+}
+
+// Wire sets the hooks the guards, the break-off and the karma own from the
+// package's own methods, as the feature's entry does when the kernel wires it:
+// each is the answer pvp's world model, fight rule and duel read at the point
+// the present brain calls the function the field replaces. Hooks of another
+// feature are left alone. Off: nothing.
+func (p *Pvp) Wire() {
+	if p == nil {
+		return
+	}
+	h := &p.hooks
+	h.PkVictim = p.pkVictimNow
+	h.PkAllowed = p.pkAllowedNow
+	h.SummonPays = p.summonPaysOff
+	h.FirstSummon = p.FirstSummon
+	h.PetHealSeen = p.petHealSeen
+	h.RootCast = p.rootCasted
+	h.RootSeen = p.rootSeen
+	h.RootResisted = func() { p.root.resisted = true }
+	h.GuardClicked = p.guardClickedOn
+	h.InterruptEnded = p.interruptEnded
+	h.DuelDecided = p.duelCounted
+	h.DamageHeld = p.stepDamageHeld
 }
