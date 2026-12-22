@@ -728,6 +728,31 @@ them there:
   `ServitorDeathWindow` at the farmed spot calls `Spots.Died`; the bot's own death is spots'
   `spotDied`, and one Die is one or the other), `servitorBuffStarted` (on `OwnCastAnswered`) and
   `pet` (the log-once of a pet's window).
+- `outcome` (`internal/brain/outcome`, `feature_outcome.go`) is the spot stay record, always on: the stay
+  opens at the bot's first arrival at its spot (`Arrive`), pauses on its own teleport (`Pause`, the handler
+  `stayPause` of `OwnWarp`, dormant until walk's `ownWarp` emits it) and ends when it gives the spot up
+  (`End`), which hands the `botclient.Outcome` to the queue and feeds the spot table. The entry sets
+  spots' `StayArrive` and `StayEnd`; the template handler `stay` (`Event`) feeds the open stay once the
+  world applied each event, and the Die arm `stayDeath` (`Dying`) notes before it whether the bot's own
+  death is a monster's. The rule bodies are botclient's `outcome.go` and `spotstay_table.go`, whose kept
+  half is the `Outcome` record, its queue and the `SpotTable`. Its `Hooks`: `Fought` (usemeter sets it to
+  `Meter.Fought`) and `SummonOwner` (pvp sets it from the table of summon owners it fills from
+  `NPCInfo` titles; off, a summon is no player's, so a death a summon alone caused is not a monster's).
+  The party's crew is no hook of the outcome's own: the model of a margin above 0 reads
+  `spots.Hooks().Crew` when the stay opens, which the party sets once. `killer` is a copy over the world
+  and `attackerNPC` a copy of the death log's: both read only the world, and the death feature may call
+  its own. `Drank(id, n)` is usemeter's call, down. Nothing is exported for the features above.
+- `usemeter` (`internal/brain/usemeter`, `feature_usemeter.go`) is the use meter and the supply list,
+  always on: the template handlers `meter` (`Accrue`) and `fightMeter` (`Fight`) and the early
+  InventoryUpdate handler `meterInventory` (`Spent`). Its `Hooks` replace the D71 row 31 and the shots
+  pairs: `Shots` returns the `usemeter.Weapon` of each weapon the shots are bought for (the shots
+  feature fills the shot items that charge it, `Shots`, and the one it buys, `Buy`, so `buyShot`,
+  `shotsFor` and `shotWeapons` are one fact and botclient's unexported `weapon` is not exported) and
+  `PrepArmed` is supplytrip's `townPrep.armed`; off, no shots and a gate that does not hold. What the
+  features above read: `Fought`, `Minutes`, `Rate`, `FirstShotRate`, `ShotNeed`, `Targets`, `Supplies`,
+  `Short`, `WeightCap`, `TripTarget`, `Wants`, `RefillRow` and `Refills` (rows are `usemeter.Row`, which the
+  shop turns into its `buyRow`; `tripCount`, `restockOf`, `soldNear`, `supplyPotion`, `supplyCures` and
+  `shotStock` are view's).
 - The toggle's settle window belongs to the kernel with the toggle: the handler `toggled` (the
   server's `ChangeWaitType` of the bot ends it) and the sent hook `walkSent` (a sent `ActSitStand`
   opens it, and the walker's own `Sent` runs there) are registered on the first call of `walker`
