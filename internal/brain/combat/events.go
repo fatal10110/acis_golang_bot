@@ -171,14 +171,6 @@ func (c *Combat) CastLanded(e botclient.MagicSkillUse, now time.Time) {
 	}
 }
 
-// Settled is the handler "toggled" of ChangeWaitType: the server answered the
-// sit/stand toggle of the bot, so another may go out.
-func (c *Combat) Settled(e botclient.ChangeWaitType) {
-	if c != nil && c.stand != nil && e.ObjectID == c.w.Self.ObjectID {
-		c.stand.Settled()
-	}
-}
-
 // AttackSent is the hook "attackSent" of the sent list, for an ActAttack: the
 // target is engaged and opened, and the attempt counts.
 func (c *Combat) AttackSent(a botclient.Action, now time.Time) {
@@ -210,13 +202,11 @@ func (c *Combat) CastSent(a botclient.Action, now time.Time) {
 
 // MoveSent is the hook "moveSent" of the sent list, for an ActMove or an
 // ActSitStand: a move replaces the attack intention on the server, and
-// sitting down drops it as well; the toggle waits for the server's answer.
-func (c *Combat) MoveSent(a botclient.Action, now time.Time) {
+// sitting down drops it as well. The toggle's settle window is the kernel's
+// (internal/brain/walker.go), not combat's.
+func (c *Combat) MoveSent(_ botclient.Action, _ time.Time) {
 	if c == nil {
 		return
 	}
 	c.engaged = 0
-	if a.Kind() == botclient.ActSitStand && c.stand != nil {
-		c.stand.Sent(now)
-	}
 }

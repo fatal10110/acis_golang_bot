@@ -53,7 +53,10 @@ type Hooks struct {
 	OlympiadFoe func(now time.Time) int32
 	// Fight reports whether the bot may fight o at now, MayFight's rules
 	// (pvp's fightKind): the monster rules of mayFight, and for a player the
-	// party, channel and bot-marker rules and the flagged-player rule.
+	// party, channel and bot-marker rules and the flagged-player rule. Nil
+	// answers by the fallback of mayFightKind, which leaves out the clan mate
+	// and ally refusal, the arena rule and a flagged owner's summon: a set
+	// without pvp must not run combat's rows against players.
 	Fight func(id int32, o *botclient.Object, now time.Time) bool
 	// StandIn is whom attacker id is fought as (pvp's standIn: a summon for
 	// its owner): id itself.
@@ -317,10 +320,16 @@ func (c *Combat) MayFight(id int32, now time.Time) bool {
 }
 
 // mayFightKind is MayFight's rules for o (docs/pvp/targets.md): pvp's fact
-// when it is on, else the rules a bot with every PvP mode off plays by: a
-// monster that is attackable, and a player only when neither a party member
-// nor a channel mate, not marked as a bot unless it hit the bot, and flagged
-// (the persona's FightFlagged).
+// when it is on, else a fallback that is only the subset of the present
+// fightRule a bot with FightFlagged alone needs: a monster that is
+// attackable, and a player only when neither a party member nor a channel
+// mate, not marked as a bot unless it hit the bot, and flagged (the persona's
+// FightFlagged). It leaves out what the present rule adds with pvp's modes
+// on: a clan mate or ally is not refused (rule 4: Object carries no clan
+// ids), a player of the bot's arena is not fought for being in it (rule 3,
+// Hooks.SameArena), and a flagged owner's summon is never fought (maySummon).
+// A set that names combat must name pvp for any hunter that meets players;
+// combat's rows must not run against players without pvp's Fight.
 func (c *Combat) mayFightKind(id int32, o *botclient.Object, now time.Time) bool {
 	if c.hooks.Fight != nil {
 		return c.hooks.Fight(id, o, now)

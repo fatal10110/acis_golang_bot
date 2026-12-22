@@ -66,6 +66,14 @@ func TestFinisher(t *testing.T) {
 		{"no M.Atk reported", ws / 2, func(r *rig) { r.w.Self.MAtk = 0 }, blaze},
 		{"margin off", ws / 2, func(r *rig) { r.p.FinisherMargin = 0 }, blaze},
 		{"wider margin", ws, func(r *rig) { r.p.FinisherMargin = 1.2 }, blaze},
+		{"a charged spiritshot doubles the bot's M.Atk", ws + ws/4, func(r *rig) {
+			r.w.Inventory.Items = map[int32]botclient.Item{1: {ObjectID: 1, TemplateID: 5790, Count: 10}}
+			r.w.Inventory.AutoShots = map[int32]bool{5790: true}
+		}, windStrike},
+		{"a spiritshot off", ws + ws/4, func(r *rig) {
+			r.w.Inventory.Items = map[int32]botclient.Item{1: {ObjectID: 1, TemplateID: 5790, Count: 10}}
+			r.w.Inventory.AutoShots = map[int32]bool{5790: false}
+		}, blaze},
 		{"a player", ws / 2, func(r *rig) { r.w.Objects[mobID].Kind = botclient.KindPlayer }, blaze},
 	} {
 		t.Run(tt.name, func(t *testing.T) {

@@ -21,6 +21,13 @@ import (
 //   - Sent in the sent list ("walkSent"), for every kind;
 //   - WakeAt and SpendWake as a wake source.
 //
+// The toggle's settle window is the kernel's too, registered on the first
+// call of either (kernelWire), whichever features the brain names: the
+// handler "toggled" ends it on the server's ChangeWaitType of the bot, and
+// the sent hook "walkSent" opens it when an ActSitStand goes out (the walker's
+// own Sent runs there once it is built). A second toggle at the next decision
+// would undo the first, so no feature may leave the window unopened.
+//
 // The walker's hooks to features above it are late bound: the hook the
 // walker holds forwards to a field of walkLate, which the feature that owns
 // the fact sets in its own wire call, and a nil field is that feature off
@@ -42,6 +49,9 @@ type kernelParts struct {
 	walker *walk.Walker
 	stand  kit.SitStand
 	late   walkLate
+	// wired is whether the kernel registered the toggle's handler and the
+	// sent hook (kernelWire).
+	wired bool
 }
 
 // kernelValues returns the brain's kernel parts, building the empty set on
@@ -60,10 +70,40 @@ func (b *Brain) kernelValues() *kernelParts {
 	return k
 }
 
+// kernelWire registers what the kernel calls on the toggle and the walker,
+// once, from the first wire call of walker or sitStand: the handler
+// "toggled" (the server's answer ends the settle window) and the sent hook
+// "walkSent" (a sent ActSitStand opens it, a sent frame of any kind goes to
+// the walker once it is built).
+func (b *Brain) kernelWire(k *kernelParts) {
+	if k.wired {
+		return
+	}
+	k.wired = true
+	handleKind(b, "toggled", func(e botclient.ChangeWaitType, _ time.Time) {
+		if e.ObjectID == b.world.Self.ObjectID {
+			k.stand.Settled()
+		}
+	})
+	b.supplySentEvery("walkSent", func(a botclient.Action, now time.Time) {
+		if k.walker != nil {
+			k.walker.Sent(a, now)
+		}
+		if a.Kind() == botclient.ActSitStand {
+			k.stand.Sent(now)
+		}
+	})
+}
+
 // sitStand is the brain's one sit/stand toggle: the walker stands the bot up
 // with it, and every feature that sits or stands it shares its settle window,
-// so no two toggles go out within one.
-func (b *Brain) sitStand() *kit.SitStand { return &b.kernelValues().stand }
+// so no two toggles go out within one. Like walker, the first call must come
+// from an entry's wire.
+func (b *Brain) sitStand() *kit.SitStand {
+	k := b.kernelValues()
+	b.kernelWire(k)
+	return &k.stand
+}
 
 // walkHooks are the late-bound hooks a feature above sets (walkLate) for its
 // own fields, in its wire call.
@@ -74,6 +114,7 @@ func (b *Brain) walkHooks() *walkLate { return &b.kernelValues().late }
 // which an always part may not).
 func (b *Brain) walker() *walk.Walker {
 	k := b.kernelValues()
+	b.kernelWire(k)
 	if k.walker != nil {
 		return k.walker
 	}
@@ -108,7 +149,6 @@ func (b *Brain) walker() *walk.Walker {
 	k.walker = w
 	b.handleEvery("walk", w.Observe)
 	b.supplyCall("walkAsked", func(time.Time) { w.BeginDecision() })
-	b.supplySentEvery("walkSent", w.Sent)
 	b.wakes = append(b.wakes, wakeSource{due: w.WakeAt, spend: w.SpendWake})
 	return w
 }

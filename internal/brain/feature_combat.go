@@ -52,7 +52,6 @@ func wireCombat(b *Brain) {
 	b.handle("forgetSide", gone(c.ForgetSide), botclient.Die{}, botclient.DeleteObject{})
 	handleKind(b, "tries", func(e botclient.DeleteObject, _ time.Time) { c.ForgetTries(e.ObjectID) })
 	handleKind(b, "swingLanded", c.SwingLanded)
-	handleKind(b, "toggled", func(e botclient.ChangeWaitType, _ time.Time) { c.Settled(e) })
 	// The bot's own cast answered: the derived event runs the list of its
 	// handlers, combat's and the other features' that name it.
 	handleKind(b, "ownCast", func(e botclient.MagicSkillUse, now time.Time) {

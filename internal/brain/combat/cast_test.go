@@ -42,7 +42,7 @@ func TestCastOn(t *testing.T) {
 	if got := r.c.CastOn(mobID, windStrike, true, now.Add(time.Second)); got.Kind() != botclient.ActHold {
 		t.Errorf("a second toggle within the settle window: %v, want nothing", got.Kind())
 	}
-	r.c.Settled(botclient.ChangeWaitType{ObjectID: selfID})
+	r.stand.Settled() // the kernel's handler of the server's answer
 	if got := r.c.CastOn(mobID, windStrike, true, now.Add(time.Second)); got.Kind() != botclient.ActSitStand {
 		t.Errorf("after the server's answer: %v, want the toggle again", got.Kind())
 	}
@@ -96,7 +96,14 @@ func TestOwnCastAnswered(t *testing.T) {
 		t.Fatal("Own tells the bot's cast from another's")
 	}
 	later := now.Add(300 * time.Millisecond)
+	r.w.Apply(botclient.MoveToLocation{ObjectID: selfID, Origin: Point{}, Dest: Point{X: 900}}, now)
+	if !r.w.Self.Moving(later) {
+		t.Fatal("the bot does not walk before its cast is answered")
+	}
 	r.c.StandCaster(e)
+	if r.w.Self.Moving(later) || r.w.Self.Position(later) != e.CasterPos {
+		t.Errorf("after a cast long enough to stop it the bot is at %+v (moving %v), want it standing at %+v", r.w.Self.Position(later), r.w.Self.Moving(later), e.CasterPos)
+	}
 	r.c.OnceCast(e, later)
 	r.c.CastAnswered()
 	r.c.Seen(e)
@@ -109,6 +116,30 @@ func TestOwnCastAnswered(t *testing.T) {
 	}
 	if r.c.tries[mobID] != 0 {
 		t.Errorf("tries = %d, want 0: the cast landed", r.c.tries[mobID])
+	}
+	// A cast too short to stop the bot, another skill's, and one the bot did not
+	// ask for leave its walk alone.
+	walking := func(rr *rig) {
+		rr.w.Apply(botclient.MoveToLocation{ObjectID: selfID, Origin: Point{}, Dest: Point{X: 900}}, now)
+	}
+	for _, tt := range []struct {
+		name string
+		ask  bool
+		e    botclient.MagicSkillUse
+	}{
+		{"short", true, botclient.MagicSkillUse{CasterID: selfID, TargetID: mobID, SkillID: windStrike, HitTime: castStopsFrom - time.Millisecond, CasterPos: Point{X: 40}}},
+		{"another skill", true, botclient.MagicSkillUse{CasterID: selfID, TargetID: mobID, SkillID: shortNuke, HitTime: time.Second, CasterPos: Point{X: 40}}},
+		{"not asked for", false, botclient.MagicSkillUse{CasterID: selfID, TargetID: mobID, SkillID: windStrike, HitTime: time.Second, CasterPos: Point{X: 40}}},
+	} {
+		rr := fought(t, Hooks{}, windStrike)
+		walking(rr)
+		if tt.ask {
+			rr.send(cast, now)
+		}
+		rr.c.StandCaster(tt.e)
+		if !rr.w.Self.Moving(later) {
+			t.Errorf("%s: the bot was stopped", tt.name)
+		}
 	}
 	// A cast answered after castTimeout is no record: the server may have refused it.
 	r2 := fought(t, Hooks{}, windStrike)

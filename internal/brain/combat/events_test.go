@@ -111,28 +111,22 @@ func TestSwingLanded(t *testing.T) {
 	}
 }
 
-// TestMoveSent: a move or a sit/stand toggle drops the attack in flight, and a
-// toggle starts the settle window the server's answer ends.
+// TestMoveSent: a move or a sit/stand toggle drops the attack in flight (the
+// toggle's settle window is the kernel's, tested in internal/brain).
 func TestMoveSent(t *testing.T) {
-	r := fought(t, Hooks{})
-	var atk, sit Action
-	atk.SetKind(botclient.ActAttack)
-	atk.SetObject(mobID)
-	sit.SetKind(botclient.ActSitStand)
-	r.send(atk, t0)
-	r.send(sit, t0)
-	if r.c.EngagedOn() != 0 {
-		t.Error("a toggle leaves the attack in flight")
-	}
-	if got := r.stand.Action(t0.Add(time.Second)); got.Kind() != botclient.ActHold {
-		t.Error("the toggle opens no settle window")
-	}
-	r.c.Settled(botclient.ChangeWaitType{ObjectID: mob2ID})
-	if got := r.stand.Action(t0.Add(time.Second)); got.Kind() != botclient.ActHold {
-		t.Error("another's answer ended the window")
-	}
-	r.c.Settled(botclient.ChangeWaitType{ObjectID: selfID})
-	if got := r.stand.Action(t0.Add(time.Second)); got.Kind() != botclient.ActSitStand {
-		t.Error("the bot's answer did not end the window")
+	for _, kind := range []botclient.ActionKind{botclient.ActMove, botclient.ActSitStand} {
+		r := fought(t, Hooks{})
+		var atk, other Action
+		atk.SetKind(botclient.ActAttack)
+		atk.SetObject(mobID)
+		other.SetKind(kind)
+		r.send(atk, t0)
+		if r.c.EngagedOn() != mobID {
+			t.Fatalf("%v: the attack did not engage", kind)
+		}
+		r.send(other, t0)
+		if r.c.EngagedOn() != 0 {
+			t.Errorf("%v leaves the attack in flight", kind)
+		}
 	}
 }

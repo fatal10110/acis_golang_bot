@@ -79,9 +79,6 @@ type engageState struct {
 	rng             float64
 	stand, standFor Point
 	held            time.Time
-	// skipped are the duel's stand points whose walked route failed moveOK,
-	// since the search last started afresh.
-	skipped []Point
 }
 
 const (
@@ -89,9 +86,6 @@ const (
 	// before the search runs again (the monsters around move; the opponent
 	// moving walk.SameDest searches at once).
 	duelStandRetry = 2 * time.Second
-	// duelSkipNear is how near a skipped stand point another one is skipped
-	// too: its route would bend the same way.
-	duelSkipNear = 100
 )
 
 // horizontal2 is the squared horizontal distance between a and b.
@@ -132,7 +126,9 @@ func (c *Combat) EngageStand() Point {
 // walks a segment toward a point it dropped sends one move to where it
 // stands first, since the server walks a sent segment to its end. The walked
 // route's own check against moveOK (the present brain's routeClear) is the
-// duel's, written with pvp: the walker offers no route to read yet. It
+// duel's, written with pvp: the walker offers no route to read yet, and
+// with it the skipped stand points (duelStandSkips) that make a failed route
+// bend the search away from its points. It
 // reports false when the bot may attack or cast now, and always without
 // geodata (the bot acts as it would) or while Ultimate Defense holds the bot
 // (immobile: no walk starts). Pacing: one walker segment per decision through
@@ -161,12 +157,8 @@ func (c *Combat) EngageWalk(id int32, r Reach, now time.Time) (Action, bool) {
 		e.stand == (Point{}) && (!duel || e.held.IsZero() || now.Sub(e.held) >= duelStandRetry) ||
 		duel && e.stand != (Point{}) && !c.moveOK(from, e.stand, now) {
 		var accept func(Point) bool
-		skipped := e.skipped
-		if fresh || !e.held.IsZero() {
-			skipped = nil
-		}
 		if duel {
-			accept = func(p Point) bool { return c.moveOK(from, p, now) && !nearAny(p, skipped, duelSkipNear) }
+			accept = func(p Point) bool { return c.moveOK(from, p, now) }
 		}
 		st, ok := w.StandPointWhere(from, to, rng, mode, defaultTargetHeight, accept)
 		switch {
@@ -179,7 +171,7 @@ func (c *Combat) EngageWalk(id int32, r Reach, now time.Time) (Action, bool) {
 			c.unreachableTarget(id, now)
 			return Action{}, true
 		default:
-			*e = engageState{id: id, mode: mode, rng: rng, stand: st, standFor: to, skipped: skipped}
+			*e = engageState{id: id, mode: mode, rng: rng, stand: st, standFor: to}
 		}
 	}
 	if e.stand == (Point{}) {
@@ -198,16 +190,6 @@ func (c *Combat) EngageWalk(id int32, r Reach, now time.Time) (Action, bool) {
 		return Action{}, true
 	}
 	return a, true
-}
-
-// nearAny reports whether p lies within d of any of ps, in the plane.
-func nearAny(p Point, ps []Point, d int64) bool {
-	for _, q := range ps {
-		if horizontal2(p, q) <= d*d {
-			return true
-		}
-	}
-	return false
 }
 
 // CastReach is the reach of a cast of skill at the level the bot knows it:

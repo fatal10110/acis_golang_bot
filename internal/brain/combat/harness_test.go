@@ -89,10 +89,14 @@ func (r *rig) know(skills ...int32) {
 }
 
 // send is a frame going out at now: the walker is told first as the kernel's
-// sent list orders it, then the hooks combat supplies.
+// sent list orders it (and the toggle's window opens there), then the hooks
+// combat supplies.
 func (r *rig) send(a Action, now time.Time) {
 	r.t.Helper()
 	r.walker.Sent(a, now)
+	if a.Kind() == botclient.ActSitStand {
+		r.stand.Sent(now)
+	}
 	switch a.Kind() {
 	case botclient.ActAttack:
 		r.c.AttackSent(a, now)

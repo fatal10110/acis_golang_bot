@@ -619,6 +619,14 @@ them there:
   for its fields through `Combat.Hooks()` in its `wire`; a nil field is that feature off, and the
   comment on the field gives the answer. Until `pvp` lands, `combat` answers `mayFight` for a
   player by the party, channel and bot-marker rules and the flagged-player rule of its persona.
+  That fallback leaves out what the present `fightRule` adds with the PvP modes on: it does not
+  refuse a clan mate or ally (`Object` carries no clan ids), does not fight a player of the bot's
+  arena for being in it, and never fights a flagged owner's summon. Combat's rows must not run
+  against players in a set without `pvp`'s `Fight`.
+- The toggle's settle window belongs to the kernel with the toggle: the handler `toggled` (the
+  server's `ChangeWaitType` of the bot ends it) and the sent hook `walkSent` (a sent `ActSitStand`
+  opens it, and the walker's own `Sent` runs there) are registered on the first call of `walker`
+  or `sitStand`, so a brain whose set lacks `combat` still gets a window.
 
 ### The D71 interfaces
 
