@@ -7,7 +7,10 @@ import (
 
 	"github.com/fatal10110/acis_golang_bot/internal/botclient"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/combat"
+	"github.com/fatal10110/acis_golang_bot/internal/brain/outcome"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/pvp"
+	"github.com/fatal10110/acis_golang_bot/internal/brain/spots"
+	"github.com/fatal10110/acis_golang_bot/internal/brain/status"
 )
 
 // pvpRig is a brain of the combat and pvp features, a bot of the PvP policy
@@ -146,5 +149,36 @@ func TestPvPReactionAndDuel(t *testing.T) {
 	a.r.clock.Advance(10 * time.Minute)
 	if d := c.Hooks().Duel(); d.Active {
 		t.Errorf("combat sees the stale duel as %+v", d)
+	}
+}
+
+// TestPvPGuardsWiring: the entry's second third sets the kernel's slots (the edge
+// wake, the interrupts due at the top of a wake), the walker's karma area, and the
+// hooks of the features below it that read pvp (outcome's summon owner, status'
+// PvP view, spots' failed walk with its karma lift); a pvp that is off sets none.
+func TestPvPGuardsWiring(t *testing.T) {
+	var cfg botclient.BrainConfig
+	cfg.Persona.Features = 1<<botclient.FeatureCombat | 1<<botclient.FeaturePvPGuards | 1<<botclient.FeatureSpots
+	w, _ := botclient.NewWorld(botclient.Self{ObjectID: self, Name: "Bot"}, t0)
+	var table []featureEntry
+	for _, e := range features() {
+		switch e.place {
+		case "combat", "pvp", "spots", "outcome", "status":
+			table = append(table, e)
+		}
+	}
+	b := newBrain(w, botclient.NewEvents(8), newRecorder(), newFakeClock(t0), cfg, layered(table))
+	if b.edge == nil || len(b.wakeFirst) != 1 {
+		t.Errorf("edge set %v, %d wake-first calls, want the edge wake and the interrupts due", b.edge != nil, len(b.wakeFirst))
+	}
+	if b.walkHooks().KarmaArea == nil {
+		t.Error("the walker's karma area is not set")
+	}
+	if peek[*outcome.Outcome](b, "outcome").Hooks().SummonOwner == nil || peek[*status.Status](b, "status").Hooks().PvP == nil {
+		t.Error("outcome's summon owner or status' PvP view is not set")
+	}
+	sp, p := peek[*spots.Spots](b, "spots"), peek[*pvp.Pvp](b, "pvp")
+	if sp.Hooks().KarmaWalkFailed == nil || p.Hooks().KarmaLifted == nil {
+		t.Error("the spots' failed walk and the karma lift are not wired")
 	}
 }

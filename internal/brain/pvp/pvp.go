@@ -235,7 +235,6 @@ type Pvp struct {
 	karma      karmaState
 	refs       map[refKey]charmodel.Fighter
 	refsLevel  int
-	reported   botclient.Reported
 }
 
 // New is the PvP world model of the bot in d.World.

@@ -1,11 +1,16 @@
 // Package pvp is the PvP guards feature of the new brain (docs/new-brain.md
-// sections 1, 4 and 5; #1157), its first third: the port of botclient's
-// pvp_world.go, pvp_layer.go, pvp_area.go and pvp_sighted.go. It is the world
+// sections 1, 4 and 5; #1157), its first two thirds: the port of botclient's
+// pvp_world.go, pvp_layer.go, pvp_area.go and pvp_sighted.go, then of
+// pvp_guards.go, pvp_breakoff.go, pvp_karma.go, pvp_summon.go, pvp_counters.go
+// and the cast order of pvp_layer.go. It is the world
 // model of the players in sight (the opponent records, the owners of the
 // summons, the collision radii, the war marks, the duel), MayFight's fight
 // rule with the rule that matched (docs/pvp/targets.md), the arenas, the
 // area and pole bystander rule, the PvP layer's record of the bot's casts,
-// and the sighted buff. It is layer 1 of the feature tree after
+// and the sighted buff, then the guards against accidental karma, the CP potions,
+// the cures and the break-off, PK mode, the avoid list and the karma ground, the
+// summons' stand-in, the counters and the PvP cast order combat runs against a
+// player (PvPCast). It is layer 1 of the feature tree after
 // combat, spots and usemeter, and imports botclient only through its exported
 // surface (#1152).
 //
@@ -16,9 +21,9 @@
 // (SightedBuff, one cast through combat's CastOn, bound by the cast timeout,
 // the skill's reuse and the frame pacer); the kernel's one send sends them.
 //
-// What it needs from features above it and from the other thirds of the PvP
-// guards (the guards, the break-off and the karma, then the gear and the duel
-// ground), it takes as Hooks: a nil one is that feature off, with the answer
+// What it needs from features above it and from the last third of the PvP
+// guards (the gear and the duel ground) and from partypvp, the siege and the
+// arena trip, it takes as Hooks: a nil one is that feature off, with the answer
 // the comment on the field gives. What the features above read of it is
 // exported: the fight rule (Fight, FightKind), the duel (Duel, InDuel,
 // DuelFoe, DuelFoeOf), the arenas (SameArena, InArena), the bystander rule
