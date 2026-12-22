@@ -20,7 +20,7 @@ const (
 	whyHPBand
 	// whyMPBand is the same for MP, between its sit level and its stand level.
 	whyMPBand
-	// whyKept is a rest another rule set (restKept: the crafter's) that rule
+	// whyKept is a rest another rule set (holdKept: the crafter's) that rule
 	// rest only keeps.
 	whyKept
 	// whyLeader is a member of a bot party holding a rest above its sit

@@ -223,11 +223,16 @@ func TestRebuffStand(t *testing.T) {
 func TestSitDownWithoutCombat(t *testing.T) {
 	r := newRig(t, nil)
 	r.w.Self.MP = 10
-	if a, ok := r.decide(at(time.Second)); !toggled(a, ok) {
-		t.Fatalf("Rule = %v %v, want the plain sit", a.Kind(), ok)
+	// A cast in flight: the rest starts, the sit waits for its end.
+	r.w.Apply(botclient.MagicSkillUse{CasterID: selfID, SkillID: windStrike, HitTime: 3 * time.Second}, t0)
+	if a, ok := r.decide(at(time.Second)); !ok || a.Kind() != 0 {
+		t.Fatalf("Rule = %v %v, want a rest that sits nothing while the bot casts", a.Kind(), ok)
+	}
+	if a, ok := r.decide(at(5 * time.Second)); !toggled(a, ok) {
+		t.Fatalf("Rule = %v %v, want the plain sit once the cast ended", a.Kind(), ok)
 	}
 	// The toggle's window is open: the rest holds, sending nothing.
-	if a, ok := r.rest(nil).Rule(at(2 * time.Second)); !ok || a.Kind() != 0 {
+	if a, ok := r.rest(nil).Rule(at(6 * time.Second)); !ok || a.Kind() != 0 {
 		t.Errorf("Rule = %v %v, want the hold of a rest with the toggle in flight", a.Kind(), ok)
 	}
 }

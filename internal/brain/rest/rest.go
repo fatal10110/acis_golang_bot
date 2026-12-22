@@ -9,6 +9,7 @@ import (
 	"github.com/fatal10110/acis_golang_bot/internal/brain/kit"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/spots"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/view"
+	"github.com/fatal10110/acis_golang_bot/internal/charmodel"
 )
 
 // Action is botclient's, named here for the signatures.
@@ -89,6 +90,11 @@ type Rest struct {
 	spots  *spots.Spots
 	hooks  Hooks
 
+	// held finds the fight a rest is judged by (heldFight) and pack judges it
+	// (charmodel.PackFight): fields so a test judges a fixed input.
+	held func(bd *facts.Build, now time.Time) (charmodel.FightInput, bool)
+	pack func(charmodel.FightInput) (charmodel.Fight, bool)
+
 	// resting is set while a rest is under way; holds what it is held for.
 	resting bool
 	holds   hold
@@ -104,10 +110,12 @@ type Rest struct {
 
 // New is the rest of the bot in d.World.
 func New(d Deps) *Rest {
-	return &Rest{
+	r := &Rest{
 		w: d.World, p: d.Persona, cfg: d.Cfg, build: d.Build, stand: d.Stand, combat: d.Combat, spots: d.Spots,
-		hooks: d.Hooks,
+		hooks: d.Hooks, pack: charmodel.PackFight,
 	}
+	r.held = r.heldFight
+	return r
 }
 
 // Hooks are the facts of the features above, which each of them sets for its

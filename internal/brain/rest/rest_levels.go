@@ -113,11 +113,11 @@ func (r *Rest) neededStandMP(bd *facts.Build, sit int, now time.Time) int {
 	if !r.restsOnNeed() || r.w.Self.MaxMP <= 0 {
 		return 0
 	}
-	in, ok := r.heldFight(bd, now)
+	in, ok := r.held(bd, now)
 	if !ok {
 		return 0
 	}
-	f, ok := charmodel.PackFight(in)
+	f, ok := r.pack(in)
 	if !ok {
 		return 0
 	}
@@ -175,12 +175,12 @@ func (r *Rest) plainHitFight(bd *facts.Build, now time.Time) (charmodel.Fight, c
 	if !bd.Kit.Melee.Allows(true, !r.w.Party.In()) {
 		return charmodel.Fight{}, charmodel.FightInput{}, false
 	}
-	in, ok := r.heldFight(bd, now)
+	in, ok := r.held(bd, now)
 	if !ok {
 		return charmodel.Fight{}, in, false
 	}
 	in.Step = charmodel.Attack{}
-	f, ok := charmodel.PackFight(in)
+	f, ok := r.pack(in)
 	return f, in, ok && f.Kill > 0 && f.Die >= in.Margin*f.Kill
 }
 

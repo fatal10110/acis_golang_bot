@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/fatal10110/acis_golang_bot/internal/botclient"
+	"github.com/fatal10110/acis_golang_bot/internal/charmodel"
 )
 
 const leaderID = int32(2)
@@ -113,9 +114,63 @@ func TestMemberWaitsForItsLeader(t *testing.T) {
 }
 
 // TestLeaderTakesNoMPRest: a leader of a healthy party takes no MP rest while
-// its plain hit wins at its spot; with the party rules off, or with no spot
-// held, it sits (the fight is judged by the spots, which hold none here).
+// its plain hit wins at its spot and every healer of its crew pays for the
+// heals of the fight (#1370 item 1); with the party rules off, with a level of
+// its own, with no healer, with one dry or with no spot held, it sits.
 func TestLeaderTakesNoMPRest(t *testing.T) {
+	paying := charmodel.CrewHealer{MP: 50, Heals: []charmodel.Heal{{Power: 100, MPCost: 10}}}
+	dry := charmodel.CrewHealer{MP: 5, Heals: []charmodel.Heal{{Power: 100, MPCost: 10}}}
+	exact := charmodel.CrewHealer{MP: 10, Heals: []charmodel.Heal{{Power: 100, MPCost: 10}}}
+	for _, tc := range []struct {
+		name    string
+		mod     func(*botclient.Persona)
+		healers []charmodel.CrewHealer
+		edit    func(*judged)
+		carries bool
+	}{
+		{"a paying healer", pvp, []charmodel.CrewHealer{paying}, nil, true},
+		{"a healer that pays exactly the HP lost", pvp, []charmodel.CrewHealer{exact}, nil, true},
+		{"two paying healers", pvp, []charmodel.CrewHealer{paying, paying}, nil, true},
+		{"a damage dealer's party", nil, []charmodel.CrewHealer{paying}, nil, true},
+		{"a dry healer", pvp, []charmodel.CrewHealer{dry}, nil, false},
+		{"one healer dry", pvp, []charmodel.CrewHealer{paying, dry}, nil, false},
+		{"no healer", pvp, nil, nil, false},
+		{"a level of its own", func(p *botclient.Persona) { pvp(p); p.SitMP = 80 }, []charmodel.CrewHealer{paying}, nil, false},
+		{"the party rules off", func(p *botclient.Persona) { pvp(p); p.RestWithParty = false }, []charmodel.CrewHealer{paying}, nil, false},
+		{"a plain hit that loses", pvp, []charmodel.CrewHealer{paying}, func(j *judged) { j.f.Die = 1 }, false},
+		{"no spot held", pvp, []charmodel.CrewHealer{paying}, func(j *judged) { j.held = false }, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			r := member(t, false, tc.mod)
+			r.w.Party.LeaderID = selfID
+			r.hooks.Slot = func() botclient.Command { return botclient.Command{Kind: botclient.CommandLead, Arg: "alpha"} }
+			r.w.Self.MP = 20
+			j := &judged{
+				held: true, packed: true,
+				in: charmodel.FightInput{Margin: 2, Healers: tc.healers},
+				f:  charmodel.Fight{Kill: 10, Die: 30, HPLost: 100},
+			}
+			if tc.edit != nil {
+				tc.edit(j)
+			}
+			r.judge(j)
+			bd := r.built()
+			if got := r.r.partyCarries(&bd, t0); got != tc.carries {
+				t.Errorf("partyCarries = %v, want %v", got, tc.carries)
+			}
+			a, ok := r.decide(at(time.Second))
+			if tc.carries && ok {
+				t.Errorf("Rule = %v %v, want no rest for a leader whose party carries", a.Kind(), ok)
+			}
+			if !tc.carries && !toggled(a, ok) {
+				t.Errorf("Rule = %v %v, want the sit", a.Kind(), ok)
+			}
+		})
+	}
+}
+
+// TestLeaderWithNoSpot is a leader whose spots hold none: nothing carries it.
+func TestLeaderWithNoSpot(t *testing.T) {
 	r := member(t, false, pvp)
 	r.w.Party.LeaderID = selfID
 	r.hooks.Slot = func() botclient.Command { return botclient.Command{Kind: botclient.CommandLead, Arg: "alpha"} }
