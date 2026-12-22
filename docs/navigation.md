@@ -671,9 +671,11 @@ server's pathfinder.
     weight, flooded every cell cheaper than the way into a building, 264,000 to 1,050,000 cells
     for the Rune trainers' halls 2,000 below the street. Home run a0f1252's replay: of 215
     distinct failed trainer walks (`TestOwnerTrainerRoutes`, local only), 125 route inside
-    `walkBudget`, up to a third longer than the unbudgeted search's way for four of them (the
-    box-bound legs are not the cheapest way over the whole map); the other 90 have no
-    route at any budget (87 are the Rune town's walks to the halls at z -1104, whose cell path
+    `walkBudget` (one of them, npc 31969, already did on the old code, so the fix gains 124), up
+    to a third longer than the unbudgeted search's way for four of them (the box-bound legs are
+    not the cheapest way over the whole map); of the other 90, 88 end `no route` at 8,000,000
+    cells and 2 (npc 31335 and 31337 from the castle level) still end on that budget (87 of the 88
+    are the Rune town's walks to the halls at z -1104, whose cell path
     drops 400 units off a ledge near (35500,-51000) where the step chain, taking the nearest layer
     of the column below, lands on the roof above and is blocked along the whole ledge: the nav
     build joins cells the way the cell search does, not the way the chain does, a gap only a

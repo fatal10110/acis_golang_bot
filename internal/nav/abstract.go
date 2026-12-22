@@ -344,7 +344,9 @@ func (h *Hierarchy) searchSeated(s *scratch, p *Planner, q *routeQuery, closed f
 			case i > 0 && i < legs-1, i == 0 && legs > 1 && h.clusterBox(a).has(c), i == legs-1 && legs > 1 && h.clusterBox(c).has(a):
 				// An end already checked inside its cluster searches the box
 				// as a middle leg does: the first or last leg found a way
-				// to its node there, or the node is one it seated on.
+				// to its node there, or the node is one it seated on. An end
+				// that reaches no node is not covered by this case: it
+				// falls back to the free search below.
 				cells, used, err = h.middleLeg(s, p, a, c, b.cells, avoid)
 			case legs == 1 && avoid == nil && !q.seat.startDone && q.a.res.cluster == q.b.res.cluster:
 				cells, used, err = h.sameCluster(s, p, q, a, c, b.cells)
