@@ -26,7 +26,7 @@ import (
 // refuses such a set (ErrMissingFeature, NB2) cannot build it. A profile
 // builds with New.
 func NewPartial(w *botclient.World, q *botclient.Events, out botclient.Sender, clock botclient.Clock, cfg botclient.BrainConfig) *Brain {
-	return newBrain(w, q, out, clock, cfg, features)
+	return newBrain(w, q, out, clock, cfg, features())
 }
 
 // Tags are the names the specs of the brain's features carry in their
@@ -35,7 +35,7 @@ func NewPartial(w *botclient.World, q *botclient.Events, out botclient.Sender, c
 // one of these or kernel.
 func Tags() []string {
 	var tags []string
-	for _, e := range features {
+	for _, e := range features() {
 		tags = append(tags, e.tags...)
 	}
 	return tags

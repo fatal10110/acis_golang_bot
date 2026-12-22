@@ -628,7 +628,7 @@ func TestEventsOrderProofs(t *testing.T) {
 // wired. With every name registered as the lists declare it, the check passes.
 func TestEventsDeclarationsHold(t *testing.T) {
 	t.Run("the features the brain has", func(t *testing.T) {
-		r := newStubRig(t, features)
+		r := newStubRig(t, features())
 		if f := declarationFaults(eventKinds, derivedKinds, r.b.lists.handlers); len(f) != 0 {
 			t.Errorf("%s", strings.Join(f, "\n"))
 		}
