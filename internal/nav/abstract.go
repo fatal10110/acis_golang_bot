@@ -294,6 +294,15 @@ func (h *Hierarchy) search(s *scratch, p *Planner, q *routeQuery, closed func(do
 		if !errors.Is(err, errReseat) {
 			return route, err
 		}
+		// An end not seated was checked on one node only, and the abstract
+		// search may now take another: its first or last leg checks that
+		// one inside the cluster too, and seats the end when it fails.
+		if q.seat.starts == nil {
+			q.seat.startDone = false
+		}
+		if q.seat.goals == nil {
+			q.seat.goalDone = false
+		}
 	}
 }
 
@@ -332,7 +341,12 @@ func (h *Hierarchy) searchSeated(s *scratch, p *Planner, q *routeQuery, closed f
 				cells, used, err = h.firstLeg(s, p, q, a, c, b.cells, avoid)
 			case i == legs-1 && legs > 1 && !q.seat.goalDone && h.clusterBox(c).has(a):
 				cells, used, err = h.lastLeg(s, p, q, a, c, b.cells, avoid)
-			case i > 0 && i < legs-1:
+			case i > 0 && i < legs-1, i == 0 && legs > 1 && h.clusterBox(a).has(c), i == legs-1 && legs > 1 && h.clusterBox(c).has(a):
+				// An end already checked inside its cluster searches the box
+				// as a middle leg does: the first or last leg found a way
+				// to its node there, or the node is one it seated on. An end
+				// that reached no node is checked too: middleLeg finds no
+				// way in the box and searches anywhere.
 				cells, used, err = h.middleLeg(s, p, a, c, b.cells, avoid)
 			case legs == 1 && avoid == nil && !q.seat.startDone && q.a.res.cluster == q.b.res.cluster:
 				cells, used, err = h.sameCluster(s, p, q, a, c, b.cells)
