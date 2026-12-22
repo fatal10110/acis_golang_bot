@@ -277,7 +277,7 @@ var inspectionRows = map[string]func(in botclient.Inspection, at time.Time) (got
 	},
 }
 
-// Features: inspect, kernel.
+// Features: inspect, kernel, valuables, workshop, project.
 //
 // The panel's inspect asks the server for the item list outside any rule and
 // is answered with the model once the list is applied.
