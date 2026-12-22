@@ -328,6 +328,12 @@ trainer, the row `train`, so `guard` alone would make it due on pvp-b) and
 `TestSpecOrderPvPAfterApply` (`pvp, combat, playerhunting`: the war-enemy hunt). Their bodies are
 unchanged.
 
+`TestSpecOrderKarmaBeforeApply` was retagged when `death` landed (#1157), comment only, `death, combat,
+pvp, guard`: it counts the death to a player (`karmaEvent`, pvp's third), which `death` alone does not
+write. Its body is unchanged; it registers with pvp's guard part. The helper `newLogged` of
+`spec_orders_death_test.go` builds the new brain too under `TestNewBrainSpecs` (the logger goes in the
+configuration the driver hands the builder), as `newSpec` does; the present brain's path is as it was.
+
 `TestSpecInspection` was retagged when `inspect` landed (#1157), because its body asks for the
 parts of three features above the inspect, the valuables ledger, a workshop's market state and the
 open recipe project (`inspect, kernel, valuables, workshop, project`). Its body is unchanged; it
@@ -708,7 +714,7 @@ them there:
   `LogoutOrdered{Commanded: true}`, emitted from the mail and the verdict arms (outside an event list:
   its list is the kernel's one handler). Each upward call is a field of `orders.Hooks`, nil the
   feature off, set by its owner with `peek[*orders.Orders](b, "orders").Hooks()`: party
-  (`ClearSlot`, `SetSlot`, `Unparty`, `HeardJoin`, `InviteMe`, `DropWatch`, `DropPlans`), partybuffer
+  (`ClearSlot`, `SetSlot`, `Unparty`, `HeardJoin`, `InviteMe`, `DropPlans`; `DropWatch` is death's `ResetWatch`), partybuffer
   (`AssistTarget`, read by `Orders.Assist`, which is combat's `Hooks.Assist`), loot
   (`StayLeavesMateDrops`), supplytrip and townhops (`ToSpot`: the town preparation gate and the town
   spell the present `goToSpot` ended; the present `start` arms the preparation before the standing
@@ -848,6 +854,38 @@ them there:
   and the drain, and reads every collision radius as 0 (the reach test is then stricter: the gap it must cross grows by both radii).
   With spoil off no corpse is spoiled. The pvp's per-object `Forget` hooks are not corpse's: it drops
   its own corpse on `DeleteObject`.
+- `death` (`internal/brain/death`, `feature_death.go`) is the row "dead" (both tables), the handlers
+  `enteredDead` and `deathMark` (every kind, before `Apply`; the first writes `Record.EnteredDie`, the
+  second `Record.Penalty`), `deathLog` and `recordDeath` (`Die`, before `Apply`), `trail` and
+  `penaltyLog` (every kind, after it), `revived` (`Revive`), `leader` (the seven kinds of its list),
+  the calls after a decision (`entrySettled`, `trailRuled`, `standDieCheck`) and the sent hooks
+  `restartSent`, `dlgAnswerSent`, `escapeSent` and `escapeScrollSent`. The restart and resurrection
+  records (`restartLog`, `offerAnswered`, `resurrectedLog`, with `raiseState.answered` and `restarted`)
+  are death's whole: nothing of them is party's, so the "raise" hook has no field. `partyDetail` is a
+  copy that reads the world. The present `restartedAt`, the offer's close and `lead.escapeAt` are written
+  by the sent hooks, so a frame the pacer refused loses none of them. Hooks (nil is the party off, the
+  answer is on each field): `Crew` (spots' `Hooks.Crew`, which the party sets once), `PartyTrip`,
+  `ChaseRecall`, `RecallAfterLeader`, `LeaderReported`, `ClearJoin` (the join hold's end: the link's slot
+  and its "timeout" `PartyLeft`, `leaveSlot`, and `ResetWatch`), `TripActive` (supplytrip's `active`,
+  which `escapeScrollSent` reads) and `Revived` (supplytrip's `armPrep`). Death sets spots'
+  `Hooks.DeathBars` and `Hooks.DeathsBroke` and answers farming's `deathShuns` as `Death.Shuns(npc,
+  now)`, which farming reads down.
+  **The row "leader" is the party's** (`playTable`): the party's entry supplies it with `Death.Leader`
+  and sets death's hooks from its own wire (`peek[*death.Death](b, "death").Hooks()`). The watch is
+  death's: `Death.Watch()` is a copy (`ID`, `Name`, `Lost`, `Teleported`, `Seen`, `Told`, `EscapeAt`,
+  `Refused`, `Home`, `Broke`, `ScrollAt`, `Landing`, `Sat`, `Partyless`) for party and supplytrip to
+  read down (trip is before death in `layerOrder` and cannot `peek` it, so `wireDeath` sets
+  `trip.Hooks.LeaderTeleported` from `Watch().Teleported`: the party does not), `ResetWatch()` is what `b.lead = leaderWatch{}` becomes (party's `leavePartySent`, a stay,
+  `leaveSlot`; orders' `Hooks.DropWatch`, which `wireDeath` sets, covers the withdrawal answered) and `MarkBroke()` is `partyTripEvent`'s write of `broke`.
+  The handler `leader` is death's and runs for every set that names death; the `escapeScrollSent` hook
+  is death's too (it writes `ScrollAt`; supplytrip sets `Hooks.TripActive`). The orders' `Followed()` is
+  read through the orders value; with the panel orders off the bot follows its party's leader, as the
+  present brain with no commands does. The breaker's walker is the kernel's: `walk.Walker.Escape()` is
+  the one breaker, and its own `Sent` counts every /unstuck, so `escapeSent` writes only the rule's
+  `EscapeAt`. Kept code the package reads is in `surface_death.go` (`World.LastHit`'s readers and
+  `DotKind`). Second copies: `restartRetry`, `escapeRetry`, `earnMargin`, the message numbers 202 and
+  1043, the /unstuck command (as walk has them), and `attackerNPC` and `killer` (outcome's copy of the
+  first, pvp's `OwnerName` for the second).
 - `trip` (`internal/brain/trip`, `feature_trip.go`) is rule "travel", the planners and the strand and
   escape-town code: `travel.go` but `NewTravelMap`, `strand.go` and `escape_town.go`. The entry
   supplies the row, the handler `tripPage`, the sent hook `tripSent` (select, talk and bypass), and the
@@ -860,8 +898,8 @@ them there:
   23), `TripActive`, `Onward` and `UnpaidUntil` and status's `TripActive`. The trainer hop's
   `teleported(gatekeeper)` is no hook: training reads `Record.Gatekeeper` in its own handler of
   `OwnWarp`. Hand-off, set through `peek[*trip.Trip](b, "trip").Hooks()`, nil the feature off with the
-  off answer on each field: party (`Regrouping`, `GatherHold`, `FareHold` (D71 row 29), `CannotFollow`,
-  `LeaderTeleported`), townhops (`PlanHop`: it starts its trip with `Trip.Begin`; `hopAt` is its own),
+  off answer on each field: party (`Regrouping`, `GatherHold`, `FareHold` (D71 row 29), `CannotFollow`;
+  `LeaderTeleported` is death's: `wireDeath` sets it from the leader watch it owns), townhops (`PlanHop`: it starts its trip with `Trip.Begin`; `hopAt` is its own),
   sevensigns (`SignsEnters`, `SignsRefused`), and, for the supply trip's goal town, supplytrip
   (`SupplyCause`, `SupplyWalk`, `SetGoal`, `SetWalk`), gear (`GearTown`), project (`SaleTown`, D71 row 30)
   and market (`BuyTown`). What the features above call down: `Active`, `Gone`, `Follow`, `Gatekeeper`,
