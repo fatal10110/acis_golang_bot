@@ -138,9 +138,32 @@ func TestHuntShortfallCache(t *testing.T) {
 }
 
 // TestHuntScrollWorth holds the recipe scroll of a target the bot has not
-// learned as a want at the target's worth, and nothing once it carries or
-// stores the scroll.
+// learned as a want at the target's worth (#826): its value (product price x
+// demand weight, 1 with no board demand) capped by RecipeValueMax, by
+// HuntWeight, whatever the chain's margin (a product priced under its
+// materials' cost, 100 against 2 x 300 ore, is still wanted at its price); and
+// nothing once it carries or stores the scroll.
 func TestHuntScrollWorth(t *testing.T) {
+	for _, tt := range []struct {
+		name  string
+		price int32
+		want  float64
+	}{
+		{name: "value above the cap: RecipeValueMax", price: 1_000_000, want: 200_000},
+		{name: "value below the cap: the value", price: 50_000, want: 50_000},
+		{name: "margin not positive: the value", price: 100, want: 100},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			r := huntRig(t, true)
+			r.cfg.Travel.Prices()[huntPlate] = tt.price
+			if r.p.Spots.RecipeValueMax != 200_000 || r.p.Spots.HuntWeight != 1 {
+				t.Fatalf("fixture cap %d weight %v, want 200000 and 1", r.p.Spots.RecipeValueMax, r.p.Spots.HuntWeight)
+			}
+			if got := r.spots().HuntWants(at(0))[huntPlateScroll]; got != tt.want {
+				t.Fatalf("scroll worth %v, want %v", got, tt.want)
+			}
+		})
+	}
 	r := huntRig(t, true)
 	s := r.spots()
 	if _, ok := s.HuntWants(at(0))[huntPlateScroll]; !ok {

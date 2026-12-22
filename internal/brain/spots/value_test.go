@@ -1,10 +1,14 @@
 package spots
 
 import (
+	"context"
 	"math"
+	"runtime"
 	"testing"
 	"time"
 
+	"github.com/fatal10110/acis_golang_bot/internal/botclient"
+	"github.com/fatal10110/acis_golang_bot/internal/brain/view"
 	"github.com/fatal10110/acis_golang_bot/internal/datapack"
 )
 
@@ -95,11 +99,10 @@ func TestHuntValue(t *testing.T) {
 		// want is the value of spot 0 (ore), 1 (spoil), 2 (gem) as a multiple
 		// of the gem spot's worth: ordered, absent ones 0.
 		gemOverOre float64
-		spoil      bool
 	}{
-		{"weight 1", 1, 6, 1000.0 / 37.5, false},
-		{"weight 0 hunts nothing", 0, 6, 0, false},
-		{"a level 40 bot takes a tenth", 1, 40, 1000.0 / 37.5, false},
+		{"weight 1", 1, 6, 1000.0 / 37.5},
+		{"weight 0 hunts nothing", 0, 6, 0},
+		{"a level 40 bot takes a tenth", 1, 40, 1000.0 / 37.5},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			r := valueRig(t)
@@ -145,7 +148,8 @@ func TestHuntWantsProject(t *testing.T) {
 }
 
 // TestHuntWantsDemand holds the scroll wants the market gives (Hooks.DemandWants)
-// at their ledger worth by the demand weight; no ledger, no want.
+// as none while the ledger holds no worth for them (the worth of a posted want is
+// TestHuntWantsDemandWorth's).
 func TestHuntWantsDemand(t *testing.T) {
 	r := valueRig(t)
 	r.hooks.DemandWants = func(time.Time) map[int32]int64 { return map[int32]int64{valueOre: 1} }
@@ -193,5 +197,64 @@ func TestHuntTargetsNoWorkshop(t *testing.T) {
 	ids, spoils := valueRig(t).spots().HuntTargets(at(0))
 	if ids != nil || spoils {
 		t.Fatalf("targets %v %v for a bot that plays no workshop", ids, spoils)
+	}
+}
+
+// runLedgerOnce builds reg's ledger once, as RunLedger's first tick does, on a
+// clock whose timer never fires, and ends the goroutine.
+func runLedgerOnce(t *testing.T, reg *botclient.StoreRegistry) {
+	t.Helper()
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		reg.RunLedger(ctx, stillClock{})
+	}()
+	// The first build is before the first wait, so the ledger is there once
+	// the goroutine is waiting; the cancel ends it, and done joins it.
+	for reg.Ledger() == nil {
+		runtime.Gosched()
+	}
+	cancel()
+	<-done
+}
+
+// stillClock is a clock at t0 whose timers never fire.
+type stillClock struct{}
+
+func (stillClock) Now() time.Time                         { return t0 }
+func (stillClock) NewTimer(time.Duration) botclient.Timer { return stillTimer{} }
+
+type stillTimer struct{}
+
+func (stillTimer) C() <-chan time.Time { return nil }
+func (stillTimer) Stop()               {}
+func (stillTimer) Reset(time.Duration) {}
+
+// TestHuntWantsDemandWorth holds a demand want's worth: the ledger's hunt worth
+// of the item, the price a buyer posted while units are outstanding, by
+// DemandSettings.Weight, and the higher of it and any other want of the item.
+func TestHuntWantsDemandWorth(t *testing.T) {
+	r := valueRig(t)
+	reg := botclient.NewStoreRegistry(nil, r.cfg.Travel, 1, 0)
+	var piece botclient.WantPiece
+	piece.SetItem(valueOre)
+	piece.SetUnits(1)
+	piece.SetPrice(7000)
+	reg.SetWants(70, []botclient.WantPiece{piece})
+	runLedgerOnce(t, reg)
+	r.cfg.Market = reg
+	r.hooks.DemandWants = func(time.Time) map[int32]int64 { return map[int32]int64{valueOre: 1} }
+	weight := view.DemandSettings(r.cfg).Weight
+	if weight <= 0 {
+		t.Fatalf("demand weight %v, want some", weight)
+	}
+	if got, want := r.spots().HuntWants(at(0))[valueOre], 7000*weight; got != want {
+		t.Fatalf("wanted ore worth %v, want the posted 7000 by the weight %v = %v", got, weight, want)
+	}
+	// An item the ledger holds no want of is worth nothing and not wanted.
+	r.hooks.DemandWants = func(time.Time) map[int32]int64 { return map[int32]int64{valueGem: 1} }
+	if _, ok := r.spots().HuntWants(at(0))[valueGem]; ok {
+		t.Error("an item with no outstanding demand is wanted")
 	}
 }

@@ -78,6 +78,9 @@ func TestNilSpotsAnswers(t *testing.T) {
 	if s.Spot(0) != nil {
 		t.Error("a spot of a feature that is off")
 	}
+	if s.Hooks() != nil {
+		t.Error("hooks to set on a feature that is off")
+	}
 }
 
 // TestInactiveSpots holds a value built without what it judges by to the same

@@ -70,7 +70,7 @@ type Deps struct {
 	World   *botclient.World
 	Persona *botclient.Persona
 	// Cfg holds the spot registry (Cfg.Spots), the travel map, the spot table
-	// and the party slot's link; without a registry nothing fits.
+	// and the party slot's link; without a registry no spot is registered.
 	Cfg *botclient.BrainConfig
 	// Build is the kernel's build fact.
 	Build func() facts.Build
@@ -102,6 +102,16 @@ type Spots struct {
 // New returns the spots of the bot of world w.
 func New(d Deps) *Spots {
 	return &Spots{w: d.World, p: d.Persona, cfg: d.Cfg, build: d.Build, walker: d.Walker, hooks: d.Hooks}
+}
+
+// Hooks are the hooks of the value, which the features above set in their own
+// wire calls (docs/new-brain.md section 5); nil on a nil receiver, the feature
+// off, where there is nothing to set.
+func (s *Spots) Hooks() *Hooks {
+	if s == nil {
+		return nil
+	}
+	return &s.hooks
 }
 
 // active reports whether s has a world, a persona and a configuration to

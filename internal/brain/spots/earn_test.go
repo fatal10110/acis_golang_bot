@@ -53,6 +53,39 @@ func TestEarnOrder(t *testing.T) {
 	}
 }
 
+// TestEarnOrderSpotTable holds the spot table's death rates in the earning
+// order (#527, SpotTable.Factors): a spot that killed bots of the bot's level
+// and role earns less by 1 / (1 + rate x price), so the gem toads' lead is gone
+// where they killed and the ore toads rank first; a table with nothing fed, or
+// none, leaves the order.
+func TestEarnOrderSpotTable(t *testing.T) {
+	for _, tt := range []struct {
+		name string
+		feed func(t *botclient.SpotTable, r *rig)
+		rich []int
+	}{
+		{"no table", nil, []int{2, 0}},
+		{"nothing fed", func(*botclient.SpotTable, *rig) {}, []int{2, 0}},
+		{"the gem toads killed", func(t *botclient.SpotTable, r *rig) {
+			t.Feed(0, r.w.Self.Level, r.p.Role, 100, 0, at(0))
+			t.Feed(2, r.w.Self.Level, r.p.Role, 1, 10, at(0))
+		}, []int{0, 2}},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			r := valueRig(t)
+			r.p.Spots.Above = max(r.p.Spots.Above, 0)
+			if tt.feed != nil {
+				r.cfg.SpotTable = botclient.NewSpotTable(1000)
+				tt.feed(r.cfg.SpotTable, r)
+			}
+			rich, _ := r.spots().EarnOrder(toadCands(), at(0))
+			if !slices.Equal(rich, tt.rich) {
+				t.Errorf("EarnOrder rich = %v, want %v", rich, tt.rich)
+			}
+		})
+	}
+}
+
 // TestEarnOrderLowestFirst holds the order of the low spots: the lowest
 // monsters first, within MaxTravel before beyond it, then the nearest.
 func TestEarnOrderLowestFirst(t *testing.T) {

@@ -23,5 +23,7 @@
 // repeated-death breaker, the Seven Signs and siege gates, and what the
 // workshop, the project, the warehouse and the market want. Everything is
 // owned by the brain's goroutine. Every exported method is safe on a nil
-// receiver and answers as a brain with no spot registry does: nothing fits.
+// receiver and answers as a brain with nothing to judge by: PackFits is true
+// and a spot's margin is its row's, and nothing else fits, is worth or is
+// farmed.
 package spots

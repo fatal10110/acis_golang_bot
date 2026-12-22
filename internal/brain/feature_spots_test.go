@@ -3,6 +3,7 @@ package brain
 import (
 	"slices"
 	"testing"
+	"time"
 
 	"github.com/fatal10110/acis_golang_bot/internal/botclient"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/spots"
@@ -35,6 +36,14 @@ func TestSpotsEntry(t *testing.T) {
 			}
 			if got != nil && got.Spot(0) != nil {
 				t.Error("the value answers a spot before any registry")
+			}
+			if got != nil {
+				// A feature above sets its hook through the value it peeks; the
+				// value reads it from then on.
+				got.Hooks().DeathsBroke = func(time.Time) bool { return true }
+				if got.Hooks().DeathsBroke == nil {
+					t.Error("a hook set through Hooks is not held")
+				}
 			}
 		})
 	}
