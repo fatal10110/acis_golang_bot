@@ -539,11 +539,11 @@ func (bf Buff) FromTable() Buff {
 	return bf
 }
 
-// lineKits are the combat parts of the kits by base class, the same for a
+// LineKits are the combat parts of the kits by base class, the same for a
 // line's every profession without its own row (professionKits): the
 // fighters play their base rows (fighterKits, S6), the mystics theirs
 // (kits_mystic.go, S7).
-var lineKits = map[int32]ClassKit{
+var LineKits = map[int32]ClassKit{
 	classHumanMystic:  HumanMysticKit,
 	classElvenMystic:  ElvenMysticKit,
 	classDarkMystic:   DarkMysticKit,
@@ -555,12 +555,12 @@ var lineKits = map[int32]ClassKit{
 	DwarvenFighter.ID: DwarvenFighterKit,
 }
 
-// professionKit is the kit of class's nearest profession with one in
+// ProfessionKit is the kit of class's nearest profession with one in
 // professionKits, and that profession, the kit's row: class itself, else its
 // parents up to the base class. ok is false when none has one (the base
 // class, a line without profession kits, or an id the profession table does
 // not hold).
-func professionKit(class int32) (ClassKit, int32, bool) {
+func ProfessionKit(class int32) (ClassKit, int32, bool) {
 	for id := class; id >= 0; {
 		if k, ok := ProfessionKits[id]; ok {
 			return k, id, true
@@ -578,7 +578,7 @@ func professionKit(class int32) (ClassKit, int32, bool) {
 // (docs/strategy.md, Design section 4): its profession's kit
 // (professionKits; a second profession plays its first profession's until
 // it has its own, docs/strategy.md "Second professions"), else its line's
-// (lineKits), with the steps, toggles, heals and buffs the role plays from
+// (LineKits), with the steps, toggles, heals and buffs the role plays from
 // the level reached (a buff another one of the level Replaces left out),
 // the role's part of the row (ClassKit.Roles) over the row's learn table,
 // melee policy and thresholds (defaultThresholds for a row without its
@@ -616,10 +616,10 @@ func CompileBuild(race, class, level int32, role Role, choice BranchChoice) Buil
 			}
 		}
 	}
-	line, row, ok := professionKit(class)
+	line, row, ok := ProfessionKit(class)
 	base, isBase := datapack.BaseClass(class)
 	if !ok && isBase {
-		line, row = lineKits[base], base
+		line, row = LineKits[base], base
 	}
 	if isBase && slices.Contains(mysticClasses, base) {
 		for _, g := range raceMysticArmor[race] {

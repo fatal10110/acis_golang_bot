@@ -78,7 +78,7 @@ func (w *World) GradePenalty() bool { return w.Skills[gradePenaltySkill].Level >
 // replaces it (an over-grade weapon only costs accuracy, so the bot never
 // fights barehanded for it). A piece the server would not take off within
 // gearTimeout is left alone.
-func (b *Brain) overGrade(w *worn) Item {
+func (b *Brain) overGrade(w *Worn) Item {
 	if !b.world.GradePenalty() {
 		return Item{}
 	}
@@ -101,7 +101,7 @@ func (b *Brain) overGrade(w *worn) Item {
 
 // weaponInGrade reports whether the bot carries a weapon it would wear in
 // an empty weapon slot (upgrade), which beatsPiece limits to its grade.
-func (b *Brain) weaponInGrade(w *worn) bool {
+func (b *Brain) weaponInGrade(w *Worn) bool {
 	bare := *w
 	bare[slotWeapon] = Item{}
 	for _, it := range b.world.Inventory.Items {

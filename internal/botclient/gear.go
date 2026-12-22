@@ -367,8 +367,8 @@ func slotOf(part int32) gearSlot {
 	return slotNone
 }
 
-// gearItem is a weapon or armor template the bot may wear.
-type gearItem struct {
+// GearItem is a weapon or armor template the bot may wear.
+type GearItem struct {
 	part int32
 	// kind is a weapon's type, with "/MAGIC" for a magical one (a
 	// mystic's weapon never replaces a fighter's, nor the other way), and a
@@ -386,14 +386,14 @@ type gearItem struct {
 // reference price, no use or equip condition and no mana to run out.
 // shopGear are the ones in cheapest, the items merchants sell, by slot
 // then price; gearCandidates ranks them by the bot's scores.
-func indexGear(items map[int32]datapack.Item, cheapest map[int32]int32) (map[int32]gearItem, []int32) {
-	gear := make(map[int32]gearItem)
+func indexGear(items map[int32]datapack.Item, cheapest map[int32]int32) (map[int32]GearItem, []int32) {
+	gear := make(map[int32]GearItem)
 	for id, it := range items {
 		part, ok := bodyParts[it.BodyPart]
 		if !ok || it.Price <= 0 || it.Conditional || it.Duration > 0 {
 			continue
 		}
-		g := gearItem{part: part, grade: int32(it.Grade), tmpl: it}
+		g := GearItem{part: part, grade: int32(it.Grade), tmpl: it}
 		switch slotOf(part) {
 		case slotWeapon:
 			kind, ok := weaponKind(it)
@@ -426,7 +426,7 @@ func indexGear(items map[int32]datapack.Item, cheapest map[int32]int32) (map[int
 	return gear, sold
 }
 
-// weaponKind is weapon template it's type as gearItem.kind holds it,
+// weaponKind is weapon template it's type as GearItem.kind holds it,
 // "/MAGIC" added for a magical one, false for no weapon a class wields
 // (none, an etc, a pet's or a fishing rod).
 func weaponKind(it datapack.Item) (string, bool) {
@@ -529,7 +529,7 @@ func (b *Brain) gearStamp() gearStamp {
 // tookOff records the worn pieces ruleGear takes off wearing gear gi over
 // w (gearState.off): the one in its slot, the legs under full armor, the
 // shield under a two-handed weapon.
-func (b *Brain) tookOff(gi *gearItem, w *worn) {
+func (b *Brain) tookOff(gi *GearItem, w *Worn) {
 	s := slotOf(gi.part)
 	off := []Item{w[s]}
 	switch gi.part {
@@ -569,7 +569,7 @@ func (g *gearState) heldBack(id int32, st gearStamp) bool {
 // warnLoop warns, once per pair, of carried item it, gear gi, that ruleGear
 // would have put back over w but for the take-off guard (heldBack): a
 // comparison that flipped with nothing changed (#944).
-func (b *Brain) warnLoop(it Item, gi *gearItem, w *worn) {
+func (b *Brain) warnLoop(it Item, gi *GearItem, w *Worn) {
 	g := &b.gear
 	over := w[slotOf(gi.part)].TemplateID
 	pair := [2]int32{it.TemplateID, over}
@@ -590,24 +590,24 @@ func (g *gearState) sent(a Action, now time.Time) {
 	}
 }
 
-// worn is what the bot wears in each gear slot; a zero Item is an empty
+// Worn is what the bot wears in each gear slot; a zero Item is an empty
 // slot. Of the earrings and rings it is the piece of a full pair a new one
 // replaces (paired), and zero while a side is free.
-type worn [slotCount]Item
+type Worn [slotCount]Item
 
 // gearItem is the wearable template id, if the travel map knows it.
-func (b *Brain) gearItem(id int32) (gearItem, bool) {
+func (b *Brain) gearItem(id int32) (GearItem, bool) {
 	if b.cfg.Travel == nil {
-		return gearItem{}, false
+		return GearItem{}, false
 	}
 	g, ok := b.cfg.Travel.gear[id]
 	return g, ok
 }
 
 // worn is what the bot wears now.
-func (b *Brain) worn() worn {
-	var w, first worn
-	var raw worn
+func (b *Brain) worn() Worn {
+	var w, first Worn
+	var raw Worn
 	rawOK := false
 	for _, it := range b.world.Inventory.Items {
 		if !it.Equipped {
@@ -634,7 +634,7 @@ func (b *Brain) worn() worn {
 // paired is the piece of the worn pair x, y a new one replaces: the
 // lower scoring of the ones the gear errand may replace (known), enchant
 // counted, each scored worn in ctx.
-func (b *Brain) paired(x, y Item, ctx *worn) Item {
+func (b *Brain) paired(x, y Item, ctx *Worn) Item {
 	gx, okx := b.gearItem(x.TemplateID)
 	gy, oky := b.gearItem(y.TemplateID)
 	var sx, sy float64
@@ -675,7 +675,7 @@ func (b *Brain) gearGrade() int32 {
 // value gain, a weapon charged with the shot the bot can keep it charged
 // with, else StatWeights and the shot factor, shotValues), the worn ones'
 // enchant counted.
-func (b *Brain) beats(id int32, w *worn) bool {
+func (b *Brain) beats(id int32, w *Worn) bool {
 	return b.beatsBy(Item{TemplateID: id}, w, true)
 }
 
@@ -685,7 +685,7 @@ func (b *Brain) beats(id int32, w *worn) bool {
 // In a slot the armor set the bot wears next decides (wearSet), only that
 // set's piece beats what the bot wears; elsewhere pieces compare one by
 // one (beatsPiece).
-func (b *Brain) beatsBy(it Item, w *worn, carried bool) bool {
+func (b *Brain) beatsBy(it Item, w *Worn, carried bool) bool {
 	if g, ok := b.gearItem(it.TemplateID); ok && b.cfg.Travel.setPieces != nil {
 		if s := slotOf(g.part); s >= slotShield && s <= slotFeet {
 			if p, ok := b.wearSet(w); ok && p.decides(s) {
@@ -700,13 +700,13 @@ func (b *Brain) beatsBy(it Item, w *worn, carried bool) bool {
 // and for armor the arrangement the bot wears with it against w
 // (armorGain), a set's bonus gained and one lost counted, so a piece that
 // breaks a set must beat its bonus too.
-func (b *Brain) beatsPiece(it Item, w *worn, carried bool) bool {
+func (b *Brain) beatsPiece(it Item, w *Worn, carried bool) bool {
 	return b.beatsPieceBy(b.setValuer(), it, w, carried)
 }
 
 // beatsPieceBy is beatsPiece with armor valued by model v (armorGainBy):
 // bestSet filters its mix by the model it ranks with (#1040).
-func (b *Brain) beatsPieceBy(v *gearModel, it Item, w *worn, carried bool) bool {
+func (b *Brain) beatsPieceBy(v *gearModel, it Item, w *Worn, carried bool) bool {
 	g, ok := b.gearItem(it.TemplateID)
 	return ok && b.beatsAsBy(v, it, g, w, carried)
 }
@@ -715,13 +715,13 @@ func (b *Brain) beatsPieceBy(v *gearModel, it Item, w *worn, carried bool) bool 
 // (shadowWears). A worn shadow weapon is a rental: in the weapon slot it
 // weighs as the permanent weapon it replaced (keptWeapon), so the gear
 // plan ranks and keeps permanent weapons against that one.
-func (b *Brain) beatsAs(it Item, g gearItem, w *worn, carried bool) bool {
+func (b *Brain) beatsAs(it Item, g GearItem, w *Worn, carried bool) bool {
 	return b.beatsAsBy(b.setValuer(), it, g, w, carried)
 }
 
 // beatsAsBy is beatsAs with armor valued by model v (armorGainBy, nil for
 // none): the model the bot wears its armor with is setValuer's.
-func (b *Brain) beatsAsBy(v *gearModel, it Item, g gearItem, w *worn, carried bool) bool {
+func (b *Brain) beatsAsBy(v *gearModel, it Item, g GearItem, w *Worn, carried bool) bool {
 	id := it.TemplateID
 	if b.gear.refused[id] || g.grade > b.gearGrade() {
 		return false
@@ -825,7 +825,7 @@ func (b *Brain) beatsAsBy(v *gearModel, it Item, g gearItem, w *worn, carried bo
 // leavesUnlisted reports whether weapon g replaces a worn weapon of a type
 // class does not wield (GearClass.Weapons): g is of a type it does, and
 // takes no unknown shield off.
-func (b *Brain) leavesUnlisted(g gearItem, w *worn, class *GearClass) bool {
+func (b *Brain) leavesUnlisted(g GearItem, w *Worn, class *GearClass) bool {
 	if !slices.Contains(class.Weapons, g.kind) {
 		return false
 	}
@@ -856,7 +856,7 @@ func (c *GearClass) WeaponRank(kind string) int {
 
 // carriedShield is the score worn in w of the best shield the bot carries
 // and would wear with a one-handed weapon; 0 for none.
-func (b *Brain) carriedShield(w *worn) float64 {
+func (b *Brain) carriedShield(w *Worn) float64 {
 	var best float64
 	for _, it := range b.world.Inventory.Items {
 		g, ok := b.gearItem(it.TemplateID)
@@ -869,7 +869,7 @@ func (b *Brain) carriedShield(w *worn) float64 {
 
 // upgrade reports whether carried item it is one the gear errand wears
 // over w: it is never junk.
-func (b *Brain) upgrade(it Item, w *worn) bool {
+func (b *Brain) upgrade(it Item, w *Worn) bool {
 	p := &b.persona.Gear
 	return p.Equip && !it.Equipped && it.Augmentation == 0 && !b.hold(it).NoWear && b.beatsBy(it, w, true)
 }
@@ -965,13 +965,13 @@ func (b *Brain) ruleGear(now time.Time) (Action, bool) {
 	// best is the piece worn next, held the best of those the take-off
 	// guard holds back (heldBack).
 	var best, held Item
-	var bestG, heldG gearItem
+	var bestG, heldG GearItem
 	var st gearStamp
 	if len(g.off) > 0 {
 		st = b.gearStamp()
 	}
 	class := b.gearClass()
-	before := func(it Item, gi *gearItem, other Item, og *gearItem) bool {
+	before := func(it Item, gi *GearItem, other Item, og *GearItem) bool {
 		return other.ObjectID == 0 || cmp.Or(cmp.Compare(slotOf(gi.part), slotOf(og.part)), cmp.Compare(b.pieceScore(&w, og, other), b.pieceScore(&w, gi, it)), cmp.Compare(class.WeaponRank(gi.kind), class.WeaponRank(og.kind)), cmp.Compare(it.ObjectID, other.ObjectID)) < 0
 	}
 	for _, it := range b.world.Inventory.Items {
@@ -1221,13 +1221,13 @@ func (b *Brain) jumpGoal() []int32 {
 	b.gear.ahead = true
 	ids, set := b.planGear(0)
 	b.gear.ahead = false
-	best := func(s gearSlot) (gearItem, int32, bool) {
+	best := func(s gearSlot) (GearItem, int32, bool) {
 		for _, id := range ids {
 			if g := b.cfg.Travel.gear[id]; slotOf(g.part) == s && g.grade == next {
 				return g, id, true
 			}
 		}
-		return gearItem{}, 0, false
+		return GearItem{}, 0, false
 	}
 	if _, id, ok := best(slotWeapon); ok {
 		return []int32{id}
@@ -1256,7 +1256,7 @@ func (b *Brain) jumpGoal() []int32 {
 // with the model, charged with the shot the bot can keep it charged with)
 // and the set bonus left out. True with no goal (jump 0), and for pieces
 // that fill empty slots.
-func (b *Brain) worthBefore(ids []int32, w *worn, jump int64) bool {
+func (b *Brain) worthBefore(ids []int32, w *Worn, jump int64) bool {
 	f := b.persona.Gear.SaveWorth
 	if jump <= 0 || f <= 0 || len(ids) == 0 {
 		return true

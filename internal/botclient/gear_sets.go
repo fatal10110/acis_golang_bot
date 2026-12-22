@@ -26,7 +26,7 @@ var setSlots = [...]gearSlot{slotBody, slotLegs, slotHead, slotGloves, slotFeet}
 // never complete either (the server takes the legs off). A shield that is
 // not gear is dropped from its set, which still completes without it.
 // pieces holds every template the indexed sets name.
-func indexSets(sets map[int32]datapack.ArmorSet, gear map[int32]gearItem) (map[int32]armorSet, map[int32]bool) {
+func indexSets(sets map[int32]datapack.ArmorSet, gear map[int32]GearItem) (map[int32]armorSet, map[int32]bool) {
 	out := make(map[int32]armorSet)
 	pieces := make(map[int32]bool)
 next:
@@ -60,7 +60,7 @@ next:
 
 // complete reports whether w wears every piece of s but the shield: a
 // piece s does not name accepts anything (model/armorset ContainsAll).
-func (s *armorSet) complete(w *worn) bool {
+func (s *armorSet) complete(w *Worn) bool {
 	for _, slot := range setSlots {
 		if id := s.pieces[slot]; id != 0 && w[slot].TemplateID != id {
 			return false
@@ -76,7 +76,7 @@ func (s *armorSet) complete(w *worn) bool {
 // of what the bot wears now, plus its share of the StatWeights score
 // (setStat) as a tie-break (statTieBreak); without, that share alone. 0
 // without a complete set.
-func (b *Brain) setBonus(w *worn) float64 {
+func (b *Brain) setBonus(w *Worn) float64 {
 	m := b.cfg.Travel
 	if m == nil {
 		return 0
@@ -94,7 +94,7 @@ func (b *Brain) setBonus(w *worn) float64 {
 
 // setStat is GearPolicy.SetBonus of the StatWeights score of the pieces
 // of the armor set w completes, its enchant counted; 0 without one.
-func (b *Brain) setStat(w *worn) float64 {
+func (b *Brain) setStat(w *Worn) float64 {
 	m := b.cfg.Travel
 	f := max(b.persona.Gear.SetBonus, 0)
 	if m == nil || f == 0 {
@@ -128,7 +128,7 @@ func (b *Brain) setStat(w *worn) float64 {
 // in.
 // The model is the one the bot picks its armor with (setValuer): valued
 // against the monsters of its spot once it has one (#1040).
-func (b *Brain) armorGain(to, from *worn) float64 {
+func (b *Brain) armorGain(to, from *Worn) float64 {
 	return b.armorGainBy(b.setValuer(), to, from, true)
 }
 
@@ -136,7 +136,7 @@ func (b *Brain) armorGain(to, from *worn) float64 {
 // StatWeights difference alone), with the bonus of a set to completes
 // counted only when sets is set: what piece by piece upgrades gain without
 // a set (bestSet's mix).
-func (b *Brain) armorGainBy(v *gearModel, to, from *worn, sets bool) float64 {
+func (b *Brain) armorGainBy(v *gearModel, to, from *Worn, sets bool) float64 {
 	stat := b.armorStat(to, sets) - b.armorStat(from, true)
 	if v == nil {
 		return stat
@@ -146,7 +146,7 @@ func (b *Brain) armorGainBy(v *gearModel, to, from *worn, sets bool) float64 {
 
 // armorStat is the StatWeights score of the armor w wears (shield to
 // feet), enchant counted, and with sets its set's share (setStat).
-func (b *Brain) armorStat(w *worn, sets bool) float64 {
+func (b *Brain) armorStat(w *Worn, sets bool) float64 {
 	m := b.cfg.Travel
 	if m == nil {
 		return 0
@@ -169,7 +169,7 @@ func (b *Brain) armorStat(w *worn, sets bool) float64 {
 
 // wearing is w with gear template g worn as item it: full armor takes the
 // legs off.
-func wearing(w *worn, it Item, g *gearItem) worn {
+func wearing(w *Worn, it Item, g *GearItem) Worn {
 	out := *w
 	it.BodySlot = g.part
 	out[slotOf(g.part)] = it
@@ -213,7 +213,7 @@ func (p *setPlan) decides(s gearSlot) bool { return s < slotCount && p.covers[s]
 // by its spot (wearSet, setValuer), the one it buys by the reference
 // monster (valuer). Over a complete set the bot wears, another set must
 // gain more than setSwapBand (#1040).
-func (b *Brain) bestSet(w *worn, pool map[int32]Item, v *gearModel) (setPlan, bool) {
+func (b *Brain) bestSet(w *Worn, pool map[int32]Item, v *gearModel) (setPlan, bool) {
 	m := b.cfg.Travel
 	if m == nil || b.persona.Gear.SetBonus <= 0 && v == nil {
 		return setPlan{}, false
@@ -361,7 +361,7 @@ func (b *Brain) bestSet(w *worn, pool map[int32]Item, v *gearModel) (setPlan, bo
 // w: of the type of the body piece the bot wears, else of its legs piece,
 // else of the class's (GearClass.Armor), as beatsPiece matches them. An
 // unknown worn piece fits nothing.
-func (b *Brain) fitsArmor(kind string, w *worn, class *GearClass) bool {
+func (b *Brain) fitsArmor(kind string, w *Worn, class *GearClass) bool {
 	for _, s := range [...]gearSlot{slotBody, slotLegs} {
 		if it := w[s]; it.ObjectID != 0 {
 			g, ok := b.gearItem(it.TemplateID)
@@ -425,7 +425,7 @@ func (b *Brain) shopPool() map[int32]Item {
 // wearSet is the set the gear errand wears over w from what the bot
 // carries (bestSet on wearPool), valued against the monsters of its spot
 // (setValuer, #1040).
-func (b *Brain) wearSet(w *worn) (setPlan, bool) {
+func (b *Brain) wearSet(w *Worn) (setPlan, bool) {
 	return b.bestSet(w, b.wearPool(), b.setValuer())
 }
 
@@ -436,7 +436,7 @@ func (b *Brain) wearSet(w *worn) (setPlan, bool) {
 // worn at once, so it is never junk where it was bought, and never bought
 // back at one spot over a piece bought at another: the reference gain is
 // antisymmetric (armorGain).
-func (b *Brain) buysPiece(id int32, w *worn) bool {
+func (b *Brain) buysPiece(id int32, w *Worn) bool {
 	return b.beats(id, w) && b.beatsPieceBy(b.valuer(), Item{TemplateID: id}, w, true)
 }
 
@@ -446,7 +446,7 @@ func (b *Brain) buysPiece(id int32, w *worn) bool {
 // (gearPlan saves for the set only within reach): it is not junk while the
 // rest is bought, though it beats nothing alone. A piece of either of the
 // bot's two sets (rowSets) is kept too, worn or not, at any spot (#1040).
-func (b *Brain) keepsForSet(it Item, w *worn) bool {
+func (b *Brain) keepsForSet(it Item, w *Worn) bool {
 	if b.cfg.Travel == nil || it.Equipped || !b.persona.Gear.Buy || !b.cfg.Travel.setPieces[it.TemplateID] && len(b.armorKinds()) == 1 {
 		return false
 	}

@@ -88,9 +88,9 @@ func TestCompileBuild(t *testing.T) {
 // TestCompileBuildStepRole checks a step marked for a role is compiled into
 // that role's rotation only.
 func TestCompileBuildStepRole(t *testing.T) {
-	saved := lineKits[classHumanMystic]
-	t.Cleanup(func() { lineKits[classHumanMystic] = saved })
-	lineKits[classHumanMystic] = ClassKit{Rotation: []Step{{Skill: 1, Role: RoleDamage}, {Skill: 2}, {Skill: 3, Role: RoleSupport}, {Skill: 4, From: 14}}}
+	saved := LineKits[classHumanMystic]
+	t.Cleanup(func() { LineKits[classHumanMystic] = saved })
+	LineKits[classHumanMystic] = ClassKit{Rotation: []Step{{Skill: 1, Role: RoleDamage}, {Skill: 2}, {Skill: 3, Role: RoleSupport}, {Skill: 4, From: 14}}}
 	for _, tt := range []struct {
 		role  Role
 		level int32

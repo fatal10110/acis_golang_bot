@@ -19,7 +19,7 @@ func learnCzWeapon(b *Brain) {
 		Materials: []datapack.Ingredient{{ItemID: wsOre, Count: 2}}, Product: datapack.Ingredient{ItemID: czWeapon, Count: 1},
 	}
 	m.craftItems = indexCraftItems(m.recipes)
-	m.gear[czWeapon] = gearItem{}
+	m.gear[czWeapon] = GearItem{}
 	b.world.Recipes.Dwarven = append(b.world.Recipes.Dwarven, wcCzRcp)
 	b.ws.planned = false
 }

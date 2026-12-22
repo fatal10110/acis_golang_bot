@@ -66,7 +66,7 @@ func shippedSetBonusArmed(t *testing.T, class, level int32, role Role, chest int
 	if !ok {
 		t.Fatalf("set of chest %d not indexed", chest)
 	}
-	var w worn
+	var w Worn
 	for _, slot := range setSlots {
 		if id := set.pieces[slot]; id != 0 {
 			w[slot] = Item{ObjectID: 400 + int32(slot), TemplateID: id, Count: 1, Equipped: true}

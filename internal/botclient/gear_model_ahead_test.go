@@ -17,7 +17,7 @@ func TestGearModelGradeAhead(t *testing.T) {
 	if weapon == 0 {
 		t.Fatal("no D one-handed weapon")
 	}
-	var w worn
+	var w Worn
 	w[slotWeapon] = Item{ObjectID: 220, TemplateID: weapon, Count: 1, Equipped: true, BodySlot: partRHand}
 	accuracy := func() float64 {
 		t.Helper()

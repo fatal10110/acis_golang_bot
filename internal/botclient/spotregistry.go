@@ -34,7 +34,7 @@ type SpotRegistry struct {
 	demand DemandSettings
 
 	// points keeps spotPoint's answers; it has its own lock.
-	points spotPoints
+	points SpotPoints
 }
 
 // NewSpotRegistry returns a registry over spots (datapack.Datapack.Spots).

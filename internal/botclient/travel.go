@@ -46,7 +46,7 @@ type TravelMap struct {
 	// gear are the weapon and armor templates bots may wear, and shopGear
 	// the ones spawned merchants sell, in any town, by slot then price
 	// (gearCandidates ranks them by score).
-	gear     map[int32]gearItem
+	gear     map[int32]GearItem
 	shopGear []int32
 	// sets are the armor sets of gear pieces, by chest (indexSets), and
 	// setPieces every template one of them names.
@@ -208,7 +208,7 @@ type TravelMap struct {
 	// valuable, sold, crystallized or saved for; shadowWeapons are the
 	// weapons among them a class wields, the rental's (shadow.go).
 	shadows       map[int32]bool
-	shadowWeapons map[int32]gearItem
+	shadowWeapons map[int32]GearItem
 	// multisells are the rows of the multisell lists a spawned NPC's
 	// dialog opens, by product template (indexMultisells): the gear
 	// multisell sources (docs/multisell.md).

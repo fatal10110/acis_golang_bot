@@ -75,6 +75,7 @@ func (l *ChatLog) joinAllows(now time.Time, limit int) bool {
 	return true
 }
 
+// NewChatLog is an empty ChatLog, no reply recorded.
 func NewChatLog() *ChatLog {
 	return &ChatLog{to: make(map[int32]time.Time)}
 }
@@ -171,7 +172,7 @@ func (b *Brain) chatDelay() time.Duration {
 // responder's (ruleWhisper), the earliest due first.
 //
 // Pacing: one Say2 Tell per chatGap through the frame bucket; the canned
-// replies within ChatPolicy's caps (chatLog), the responder's within
+// replies within ChatPolicy's caps (ChatLog), the responder's within
 // ValuablePolicy's Replies and RepliesPerPartner a round (whisperTalk).
 // Whispers have no server gate.
 func (b *Brain) ruleChat(now time.Time) (Action, bool) {
@@ -194,7 +195,7 @@ func (b *Brain) ruleChat(now time.Time) (Action, bool) {
 }
 
 // chatSent counts the reply sent at now and frees its slot: the
-// responder's in its round's caps, the canned one in chatLog.
+// responder's in its round's caps, the canned one in ChatLog.
 func (b *Brain) chatSent(now time.Time) {
 	if o := b.whispers.out; o.to != 0 {
 		b.whisperSent(o)

@@ -112,7 +112,7 @@ Each name has its count: r read, w write, c call.
 | dyes | shop | 0 | 0 | 10 | `Brain.carried` c7, `Brain.floor` c2, `Brain.reserve` c1 |
 | dyes | shots | 0 | 0 | 1 | `Brain.shotIn` c1 |
 | enchant | combat | 0 | 0 | 1 | `Brain.attackers` c1 |
-| enchant | gear | 4 | 0 | 5 | `Brain.gearItem` c2, `Brain.pieceScore` c2, `Brain.worn` c1, `gearItem.grade` r3, `gearState.until` r1 |
+| enchant | gear | 4 | 0 | 5 | `Brain.gearItem` c2, `Brain.pieceScore` c2, `Brain.worn` c1, `GearItem.grade` r3, `gearState.until` r1 |
 | enchant | party | 0 | 0 | 1 | `Brain.townOf` c1 |
 | enchant | store | 0 | 0 | 1 | `storeState.active` c1 |
 | errand | kernel | 0 | 0 | 1 | `Brain.toggle` c1 |
@@ -177,7 +177,7 @@ Each name has its count: r read, w write, c call.
 | kernel | enchant | 0 | 0 | 4 | `Brain.enchantChosen` c1, `Brain.enchantResult` c1, `Brain.ruleEnchant` c1, `enchantState.sent` c1 |
 | kernel | errand | 0 | 0 | 1 | `npcVisit.active` c1 |
 | kernel | farming | 0 | 0 | 1 | `Brain.ruleFarm` c1 |
-| kernel | gear | 1 | 0 | 5 | `Brain.gearItem` c1, `Brain.ruleGear` c1, `Brain.supplyTeleported` c1, `Brain.worn` c1, `gearItem.tmpl` r1, `gearState.sent` c1 |
+| kernel | gear | 1 | 0 | 5 | `Brain.gearItem` c1, `Brain.ruleGear` c1, `Brain.supplyTeleported` c1, `Brain.worn` c1, `GearItem.tmpl` r1, `gearState.sent` c1 |
 | kernel | ground | 0 | 1 | 1 | `Brain.groundLogTick` c1, `groundLog.last` w1 |
 | kernel | inspect | 0 | 0 | 3 | `Brain.answerInspect` c2, `Brain.inspectWake` c1 |
 | kernel | loot | 0 | 0 | 12 | `Brain.lootEvent` c5, `Brain.lootFailed` c1, `Brain.lootQueued` c1, `Brain.lootRefused` c1, `Brain.ruleLoot` c1, `Brain.ruleOverweight` c1, `Brain.ruleOverweightHold` c1, `lootQueue.sent` c1 |
@@ -220,7 +220,7 @@ Each name has its count: r read, w write, c call.
 | loot | combat | 0 | 0 | 2 | `Brain.attackers` c1, `Brain.unfought` c1 |
 | loot | duels | 0 | 0 | 1 | `Brain.partyMateNamed` c1 |
 | loot | errand | 0 | 0 | 1 | `npcVisit.active` c1 |
-| loot | gear | 8 | 0 | 20 | `Brain.beats` c1, `Brain.gearItem` c5, `Brain.keepsForSet` c2, `Brain.pieceScore` c1, `Brain.spareSetPiece` c2, `Brain.upgrade` c4, `Brain.wearsNext` c1, `Brain.worn` c4, `gearItem.grade` r1, `gearItem.part` r6, `gearState.refused` r1 |
+| loot | gear | 8 | 0 | 20 | `Brain.beats` c1, `Brain.gearItem` c5, `Brain.keepsForSet` c2, `Brain.pieceScore` c1, `Brain.spareSetPiece` c2, `Brain.upgrade` c4, `Brain.wearsNext` c1, `Brain.worn` c4, `GearItem.grade` r1, `GearItem.part` r6, `gearState.refused` r1 |
 | loot | kernel | 0 | 0 | 2 | `Brain.reactDelay` c1, `Brain.toggle` c1 |
 | loot | party | 0 | 0 | 6 | `Brain.craftAside` c1, `Brain.keepForKeeper` c1, `Brain.keeperFits` c1, `Brain.keeperTakes` c1, `Brain.keptForKeeper` c1, `Brain.requeueKept` c1 |
 | loot | project | 0 | 0 | 1 | `Brain.saleScroll` c1 |
@@ -238,7 +238,7 @@ Each name has its count: r read, w write, c call.
 | market | crafting | 0 | 0 | 1 | `Brain.craftStock` c1 |
 | market | death | 0 | 0 | 1 | `Brain.deathBars` c1 |
 | market | errand | 25 | 9 | 19 | `Brain.closeIn` c1, `Brain.giveUp` c11, `Brain.walkTo` c1, `npcVisit.active` c6, `npcVisit.at` r2 w3, `npcVisit.obj` r22 w5, `npcVisit.why` r1 w1 |
-| market | gear | 2 | 0 | 13 | `Brain.gearClass` c1, `Brain.gearGoal` c5, `Brain.gearGrade` c1, `Brain.gearItem` c3, `Brain.gearPlan` c1, `Brain.sourcePieces` c1, `Brain.worn` c1, `gearItem.kind` r1, `gearItem.part` r1 |
+| market | gear | 2 | 0 | 13 | `Brain.gearClass` c1, `Brain.gearGoal` c5, `Brain.gearGrade` c1, `Brain.gearItem` c3, `Brain.gearPlan` c1, `Brain.sourcePieces` c1, `Brain.worn` c1, `GearItem.kind` r1, `GearItem.part` r1 |
 | market | kernel | 0 | 0 | 12 | `Brain.between` c1, `Brain.toggle` c1, `holds.held` c8, `holds.prune` c1, `holds.set` c1 |
 | market | loot | 0 | 0 | 2 | `Brain.loadFits` c1, `Brain.slowed` c1 |
 | market | multisell | 4 | 0 | 8 | `Brain.dualsOn` c1, `Brain.exchangeOffer` c3, `Brain.viaExchange` c3, `exchangeOffer.cost` r2, `exchangeOffer.fromStores` c1, `exchangeOffer.spend` r2 |
@@ -260,7 +260,7 @@ Each name has its count: r read, w write, c call.
 | multisell | crafting | 0 | 0 | 5 | `Brain.carriedLoose` c4, `Brain.crystalExchange` c1 |
 | multisell | errand | 26 | 0 | 38 | `Brain.approach` c2, `Brain.giveUp` c15, `Brain.pickVisit` c3, `npcVisit.active` c14, `npcVisit.npcID` r4, `npcVisit.obj` r16, `npcVisit.opened` r2, `npcVisit.page` c2, `npcVisit.sent` c2, `npcVisit.waitUntil` r2, `npcVisit.why` r2 |
 | multisell | exchange | 0 | 0 | 3 | `Brain.exchangeDone` c1, `Brain.exchangeNote` c1, `Brain.rentalDone` c1 |
-| multisell | gear | 10 | 5 | 24 | `Brain.beatsAs` c1, `Brain.gearClass` c3, `Brain.gearItem` c5, `Brain.gearPlan` c2, `Brain.jumpGoal` c1, `Brain.pieceScore` c6, `Brain.tripTown` c1, `Brain.upgrade` c2, `Brain.worn` c3, `gearItem.grade` w1, `gearItem.kind` r4 w1, `gearItem.part` r3 w1, `gearItem.tmpl` w1, `gearState.plan` w1, `gearState.planning` r1, `planCache.ids` r1, `planCache.ok` r1 |
+| multisell | gear | 10 | 5 | 24 | `Brain.beatsAs` c1, `Brain.gearClass` c3, `Brain.gearItem` c5, `Brain.gearPlan` c2, `Brain.jumpGoal` c1, `Brain.pieceScore` c6, `Brain.tripTown` c1, `Brain.upgrade` c2, `Brain.worn` c3, `GearItem.grade` w1, `GearItem.kind` r4 w1, `GearItem.part` r3 w1, `GearItem.tmpl` w1, `gearState.plan` w1, `gearState.planning` r1, `planCache.ids` r1, `planCache.ok` r1 |
 | multisell | kernel | 0 | 0 | 6 | `holds.held` c4, `holds.set` c2 |
 | multisell | loot | 0 | 0 | 2 | `Brain.loadFits` c2 |
 | multisell | market | 0 | 0 | 6 | `Brain.marketPrice` c5, `Brain.pieceSpend` c1 |
@@ -379,7 +379,7 @@ Each name has its count: r read, w write, c call.
 | playerhunting | spots | 0 | 0 | 1 | `spotVisit.farming` c1 |
 | project | clan | 4 | 1 | 11 | `Brain.memberActive` c5, `Brain.recipeScrolls` c6, `memberState.due` w1, `memberState.project` r4 |
 | project | errand | 0 | 0 | 1 | `npcVisit.active` c1 |
-| project | gear | 2 | 2 | 8 | `Brain.beats` c2, `Brain.gearItem` c3, `Brain.nextGrade` c1, `Brain.townFare` c1, `Brain.worn` c1, `gearItem.part` r2, `gearState.ahead` w2 |
+| project | gear | 2 | 2 | 8 | `Brain.beats` c2, `Brain.gearItem` c3, `Brain.nextGrade` c1, `Brain.townFare` c1, `Brain.worn` c1, `GearItem.part` r2, `gearState.ahead` w2 |
 | project | market | 1 | 0 | 15 | `Brain.boardWorkshop` c1, `Brain.chainNeed` c2, `Brain.chainStock` c2, `Brain.itemBuyers` c1, `Brain.itemSaleOn` c1, `Brain.knownWorkshops` c2, `Brain.merchantPays` c1, `Brain.readBoard` c3, `Brain.saleItems` c1, `Brain.workshopNeed` c1, `knownWorkshop.owner` r1 |
 | project | party | 0 | 0 | 1 | `Brain.craftAside` c1 |
 | project | shop | 1 | 0 | 8 | `Brain.carried` c6, `Brain.floor` c1, `Brain.uses` c1, `shopVisit.v` r1 |
@@ -394,7 +394,7 @@ Each name has its count: r read, w write, c call.
 | pvp | arena | 0 | 1 | 4 | `Brain.arenaEnd` c2, `arenaTrip.active` c2, `arenaTrip.died` w1 |
 | pvp | combat | 5 | 0 | 21 | `Brain.bowEquipped` c2, `Brain.buffDue` c1, `Brain.castPending` c1, `Brain.castReach` c3, `Brain.disengage` c1, `Brain.fight` c1, `Brain.forced` c1, `Brain.mayFight` c7, `Brain.mayFlee` c1, `Brain.tryStep` c3, `reach.rng` r5 |
 | pvp | duels | 0 | 0 | 4 | `Brain.partyDuelFoe` c1, `Brain.partyDuelLive` c2, `Brain.partyMateNamed` c1 |
-| pvp | gear | 16 | 2 | 6 | `Brain.rawWorn` c1, `gearInputs.key` r1, `gearItem.part` r2, `gearModel.build` r1, `gearModel.buildOf` c1, `gearModel.calib` r1, `gearModel.dressed` c1, `gearModel.in` r1, `gearModel.norm` r1, `gearModel.pvp` r4 w2, `gearModel.value` c2, `outfit.dyes` r1, `outfit.key` c1, `outfit.sets` r1, `outfit.shot` r1, `outfit.w` r2 |
+| pvp | gear | 16 | 2 | 6 | `Brain.rawWorn` c1, `GearItem.part` r2, `gearInputs.key` r1, `gearModel.build` r1, `gearModel.buildOf` c1, `gearModel.calib` r1, `gearModel.dressed` c1, `gearModel.in` r1, `gearModel.norm` r1, `gearModel.pvp` r4 w2, `gearModel.value` c2, `outfit.dyes` r1, `outfit.key` c1, `outfit.sets` r1, `outfit.shot` r1, `outfit.w` r2 |
 | pvp | kernel | 2 | 2 | 12 | `Brain.between` c1, `Brain.build` c2, `Brain.flee` c1, `Brain.stepState` c2, `Brain.toggle` c1, `Brain.wornKind` c1, `buildKey.class` r1, `holds.held` c2, `holds.prune` c1, `holds.set` c1, `stepState.breaking` w1, `stepState.interrupt` w1, `stepState.peel` r1 |
 | pvp | olympiad | 0 | 0 | 6 | `Brain.inOlympiad` c4, `Brain.olympiadEvent` c1, `Brain.olympiadFoe` c1 |
 | pvp | party | 0 | 0 | 2 | `Brain.channelMate` c2 |
@@ -440,7 +440,7 @@ Each name has its count: r read, w write, c call.
 | shop | dyes | 0 | 0 | 2 | `Brain.dyeWants` c1, `Brain.plannedDye` c1 |
 | shop | enchant | 0 | 0 | 1 | `Brain.keepsScroll` c1 |
 | shop | errand | 17 | 17 | 15 | `Brain.approach` c1, `Brain.giveUp` c3, `npcVisit.active` c9, `npcVisit.at` w2, `npcVisit.npcID` r4 w2, `npcVisit.obj` r10 w1, `npcVisit.opened` r1 w3, `npcVisit.page` c1, `npcVisit.sent` c1, `npcVisit.waitUntil` r1 w9, `npcVisit.why` r1 |
-| shop | gear | 2 | 0 | 15 | `Brain.gearClass` c1, `Brain.gearGoal` c1, `Brain.gearItem` c2, `Brain.gearWants` c1, `Brain.jumpGoal` c1, `Brain.keepsForSet` c1, `Brain.pieceScore` c2, `Brain.spend` c1, `Brain.upgrade` c2, `Brain.worn` c3, `gearItem.part` r2 |
+| shop | gear | 2 | 0 | 15 | `Brain.gearClass` c1, `Brain.gearGoal` c1, `Brain.gearItem` c2, `Brain.gearWants` c1, `Brain.jumpGoal` c1, `Brain.keepsForSet` c1, `Brain.pieceScore` c2, `Brain.spend` c1, `Brain.upgrade` c2, `Brain.worn` c3, `GearItem.part` r2 |
 | shop | kernel | 0 | 0 | 5 | `Brain.build` c2, `holds.held` c1, `holds.set` c2 |
 | shop | loot | 0 | 0 | 2 | `Brain.bagFull` c1, `Brain.spareJewelry` c1 |
 | shop | market | 0 | 0 | 5 | `Brain.chainKeeps` c1, `Brain.chainLacks` c1, `Brain.demandKept` c1, `Brain.shopGoal` c1, `Brain.workshopOre` c1 |
@@ -455,7 +455,7 @@ Each name has its count: r read, w write, c call.
 | shop | usemeter | 10 | 0 | 6 | `Brain.refillRow` c1, `Brain.restockOf` c1, `Brain.supplies` c3, `Brain.supplyWants` c1, `supply.count` r2, `supply.extra` r2, `supply.item` r6 |
 | shop | valuables | 0 | 0 | 2 | `Brain.valuable` c1, `Brain.valuableFees` c1 |
 | shots | clan | 0 | 2 | 1 | `Brain.memberShotGrades` c1, `clanShots.grades` w1, `clanShots.table` w1 |
-| shots | gear | 5 | 0 | 5 | `Brain.beatsBy` c1, `Brain.gearItem` c1, `Brain.rawWorn` c1, `Brain.valuer` c1, `Brain.worn` c1, `gearItem.part` r1, `gearModel.role` r2, `gearModel.tank` r2 |
+| shots | gear | 5 | 0 | 5 | `Brain.beatsBy` c1, `Brain.gearItem` c1, `Brain.rawWorn` c1, `Brain.valuer` c1, `Brain.worn` c1, `GearItem.part` r1, `gearModel.role` r2, `gearModel.tank` r2 |
 | shots | market | 1 | 0 | 0 | `marketBook.prices` r1 |
 | shots | multisell | 0 | 0 | 2 | `Brain.isShadow` c1, `Brain.keptWeapon` c1 |
 | shots | shop | 1 | 0 | 5 | `Brain.carried` c3, `Brain.hold` c1, `Brain.nextWeapon` c1, `shopList.products` r1 |

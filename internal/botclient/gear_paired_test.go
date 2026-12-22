@@ -45,7 +45,7 @@ func newPairBrain(t *testing.T, items ...Item) *Brain {
 }
 
 // indexGearOnly is indexGear's gear of templates, none of them sold.
-func indexGearOnly(templates map[int32]datapack.Item) map[int32]gearItem {
+func indexGearOnly(templates map[int32]datapack.Item) map[int32]GearItem {
 	gear, _ := indexGear(templates, nil)
 	return gear
 }
@@ -83,7 +83,7 @@ func TestWornPairsNoRecursion(t *testing.T) {
 
 	defer debug.SetMaxStack(debug.SetMaxStack(16 << 20))
 	type result struct {
-		w   worn
+		w   Worn
 		use int32
 	}
 	done := make(chan result)

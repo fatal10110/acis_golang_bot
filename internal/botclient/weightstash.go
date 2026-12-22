@@ -31,7 +31,7 @@ const stashRetry = time.Hour
 // gear the bot wears next, falls back to or keeps for a set, but a piece of
 // its spare set (spareSetPiece, #1040): the set it carries whole and does
 // not wear goes to the warehouse once the bag is in the half-speed band.
-func (b *Brain) stashes(it Item, w *worn) bool {
+func (b *Brain) stashes(it Item, w *Worn) bool {
 	t := b.cfg.Travel
 	if t == nil || it.Equipped || it.TemplateID == adenaID || it.SubCategory == subCategoryQuest || t.weights[it.TemplateID] <= 0 {
 		return false

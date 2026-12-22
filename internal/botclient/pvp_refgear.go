@@ -72,7 +72,7 @@ func (m *TravelMap) refGear(gc GearClass, grade int32) (items []datapack.Item, f
 			sets = append(sets, chest)
 		}
 	}
-	var w worn
+	var w Worn
 	set := m.sets[median(sets, m.setPrice)]
 	for _, s := range setSlots {
 		w[s].TemplateID = set.pieces[s]
@@ -103,7 +103,7 @@ func (m *TravelMap) refGear(gc GearClass, grade int32) (items []datapack.Item, f
 // few others without a source (#1209). Every multisell list counts, also
 // one the bot cannot open (TravelMap.multisells leaves out the
 // inventory-only and Mammon ones): a player can.
-func indexUnwielded(gear map[int32]gearItem, sold map[int32]bool, multisells []datapack.Multisell, crafted map[int32]bool) map[int32]bool {
+func indexUnwielded(gear map[int32]GearItem, sold map[int32]bool, multisells []datapack.Multisell, crafted map[int32]bool) map[int32]bool {
 	given := make(map[int32]bool)
 	for _, ms := range multisells {
 		for _, row := range ms.Rows {
@@ -131,7 +131,7 @@ func indexUnwielded(gear map[int32]gearItem, sold map[int32]bool, multisells []d
 // grade typically wears (#1292). Every multisell list counts, as for
 // weapons; a quest reward is not read, so a piece only a quest gives counts
 // as none a player can get.
-func indexUnworn(gear map[int32]gearItem, sold map[int32]bool, multisells []datapack.Multisell, crafted map[int32]bool, npcs map[int32]datapack.NPC, bosses map[int32]bool) map[int32]bool {
+func indexUnworn(gear map[int32]GearItem, sold map[int32]bool, multisells []datapack.Multisell, crafted map[int32]bool, npcs map[int32]datapack.NPC, bosses map[int32]bool) map[int32]bool {
 	got := make(map[int32]bool)
 	for _, ms := range multisells {
 		for _, row := range ms.Rows {

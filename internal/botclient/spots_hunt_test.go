@@ -53,7 +53,7 @@ func newHuntBrain(t *testing.T, npcs map[int32]datapack.NPC, spots ...datapack.S
 	b.persona.Workshop = wsPolicy(time.Hour, time.Hour)
 	m := b.cfg.Travel
 	m.recipes, m.craftItems = huntRecipes, indexCraftItems(huntRecipes)
-	m.gear = map[int32]gearItem{huntPlate: {}}
+	m.gear = map[int32]GearItem{huntPlate: {}}
 	m.prices = map[int32]int32{huntPlate: 1_000_000, wsOre: 300, wsGem: 400}
 	m.drops = indexDrops(npcs)
 	b.world.Recipes = RecipeBook{DwarvenKnown: true, CommonKnown: true}

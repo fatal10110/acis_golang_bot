@@ -37,7 +37,7 @@ var enchantScrolls = map[int32]enchantScroll{
 	732: {grade: scrollGradeA}, 950: {grade: scrollGradeB}, 954: {grade: scrollGradeC}, 958: {grade: scrollGradeD}, 962: {grade: scrollGradeS},
 }
 
-// Crystal grades as datapack.Item.Grade and gearItem.grade hold them.
+// Crystal grades as datapack.Item.Grade and GearItem.grade hold them.
 const (
 	scrollGradeD int32 = 1 + iota
 	scrollGradeC

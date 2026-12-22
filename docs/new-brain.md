@@ -912,6 +912,15 @@ does not change).
   spots' pack danger). `ChatLog` with `NewChatLog`, `Allows` and `Record` (chat: the whisper caps;
   the type stays in `botclient` because `session.go` creates it for each bot and hands it to the
   brain of each session).
+  `GearItem` (`Part`, `Kind`, `Grade`, `Tmpl`; the value of `TravelMap.Gear()`: `reported`'s weapon
+  template), `Worn` (the arrangement `TravelMap.SetFuncs` takes: `PutEquipped` fills it as
+  `rawWorn` does, `Weapon`, `Body`, `Shield` read it; the slot constants stay unexported, so no
+  index is open to a caller), `ProfessionKit` and `LineKits` (the kit of a class and the kits of
+  a line: `shareLevel`, `mateRestrained`, `classBuffs`), `SpotPoints` with `Get`, `Put`,
+  `SpotPointKey` (`Spot`, `SCC`) and `SpotPointHit` (`NewSpotPointHit`, `Point`, `Member`, `OK`:
+  the process-shared cache of `SpotRegistry.Points()`; the hit carries a `Point` and a
+  `nav.Member`, which the new brain's `walk.NavPoint` holds, so spots' `spotpoints.go` keeps the
+  once-per-spot-and-SCC property of #496).
 - **No gap.** `SpotRegistry.spots` (`Spots()` and `Len()` exist; the Surface row is a leftover of
   reading the field). The `PartyClaims` fields (`partyclaim` goes through the registry's
   methods, which are exported). `stepState` (`kit.StepState` exists). Prompts, goal and idle (their
@@ -920,22 +929,29 @@ does not change).
   move with `castReach`, `leader`, `sameArena` into the feature that owns them (combat's lane
   for the first, the rest's for `leader`), and `castReach` reads `TravelMap.CastRanges()`, which
   exists.
-- **Stays with its feature.** The `spotstay` file group (`tableScale`, `stayFeed`,
-  `stayDeathEvent`) is not a package of section 1: it stays in `botclient` with the stay record
-  of the outcome wave, and reads `SpotTable`'s `price` there. `giveUp`, `penaltyLog`,
+- **Stays with its feature.** The `spotstay` file group is not a package of section 1: `stayFeed`
+  and `stayDeathEvent` stay in `botclient` with the stay record of the outcome wave, and read
+  `SpotTable`'s `price` there. `tableScale` does not wait for them: its only callers are spots',
+  and it moves with spots, written over the exported `Factors` (which returns 1s at price 0, so
+  no `Price()` is needed). `giveUp`, `penaltyLog`,
   `releaseCraftBoard`, `releasePartyClaim`, `partyClaimEvent`, `inviteSent` and `gatherHold` are
   impure and stay with their features (see the view comment on #1332).
+- **Unblocked by this section, no kept-code name left.** `reported`, `rawWorn`, `withRates`,
+  `slotOf`, `unreported` and `compareSkillRefs` are brain code of `view` (section 5): they read
+  `GearItem.Tmpl`, `Worn`, `TravelMap.SetFuncs`, `Skills`, `ArmorSetSkills`, `Classes` and
+  `EffectRates`, all callable now, so combat's finisher and spots' danger call them down, not up.
+  `shareLevel`, `mateRestrained` and `classBuffs` read `ProfessionKit` and `LineKits`: first
+  needed by spots (`earn.go`, `hunt.go`, `spot_value.go`). `workshopInput`, `shotWithoutCrystal`
+  and `workshopShot` read `ShotItem.Beginner`, `TravelMap.Recipes()`, `Prices()` and
+  `SpawnedSold()` and the world: first needed by spots (`hunt.go`) and inspect
+  (`inspect_market.go`), then workshop and market. `spotPoint` (the cache's reader) goes with
+  spots' `spotpoints.go`.
 - **Left on #1332, by name, for the feature that needs it.** `ChatLog.JoinAllows` (party),
-  `ChatLog.Full` and `ChatLog.Count` (crafting); `spotPoints`, `spotPointKey`, `spotPointHit`
-  (their hit carries `navPoint`, a spots type: the cache moves or becomes generic in spots' lane);
-  `weapon`, `shotsFor`, `firstShotRate`, `attackPeriod` (usemeter and supply); `gearItem`, `worn`,
-  `slotOf`, `reported`, `rawWorn`, `withRates` (gear, layer 5: combat's finisher and spots'
-  danger call upward, so the call waits for gear); `workshopInput`, `shotWithoutCrystal`,
-  `workshopShot` (workshop, market); `projectBook.open`, `projectScroll` (project); the
+  `ChatLog.Full` and `ChatLog.Count` (crafting); `weapon`, `shotsFor`, `firstShotRate`,
+  `attackPeriod` (usemeter and supply); `projectBook.open`, `projectScroll` (project); the
   `valuables` ledger's entries, `agreedDeal`, `valuableUnit`, `valuablesByScore` (valuables);
-  `professionKit`, `lineKits`, `classBuffs` (`shareLevel`, `mateRestrained`: buffs); `buyRow`,
-  `supply`, `stepShare` (supply, project); `botLink`'s setter and constructors (the kernel's);
-  guard's `frameBurst`, `gateGaps`, `gate*` and the `gate` type (pvp).
+  `buyRow`, `supply`, `stepShare` (supply, project); `botLink`'s setter and constructors (the
+  kernel's); guard's `frameBurst`, `gateGaps`, `gate*` and the `gate` type (pvp).
 - **Left on #1360, by name (the kernel and the driver, not a hunter feature).** `ConnLost` with
   its cause and `Mail` with its reply channel built outside the package, `opcodeKey`'s Op and
   Sub, a reader for `BurstSkips`, `BotConfig.NewBrain`.

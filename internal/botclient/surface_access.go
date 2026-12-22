@@ -323,6 +323,27 @@ func (g *Gatekeeper) SetNPCID(val int32) { g.npcID = val }
 // SetSeal sets the seal of a Gatekeeper.
 func (g *Gatekeeper) SetSeal(val Seal) { g.seal = val }
 
+// GearItem
+
+// Grade returns the grade of a GearItem.
+func (g GearItem) Grade() int32 { return g.grade }
+
+// Kind returns the kind of a GearItem.
+//
+// kind is a weapon's type, with "/MAGIC" for a magical one, and a body or
+// legs piece's armor type; "" for any other piece.
+func (g GearItem) Kind() string { return g.kind }
+
+// Part returns the part of a GearItem.
+//
+// part is the body part mask of the template.
+func (g GearItem) Part() int32 { return g.part }
+
+// Tmpl returns the tmpl of a GearItem.
+//
+// tmpl is the template, whose stats and enchant gain score it.
+func (g GearItem) Tmpl() datapack.Item { return g.tmpl }
+
 // GradePiece
 
 // SetItem sets the item of a GradePiece.
@@ -717,7 +738,7 @@ func (i ShotItem) Beginner() bool { return i.beginner }
 // Points returns the points of a SpotRegistry.
 //
 // points keeps spotPoint's answers; it has its own lock.
-func (s *SpotRegistry) Points() *spotPoints { return &s.points }
+func (s *SpotRegistry) Points() *SpotPoints { return &s.points }
 
 // StackEffect
 
@@ -883,7 +904,7 @@ func (t *TravelMap) GatekeeperList() []Gatekeeper { return t.gatekeepers }
 // gear are the weapon and armor templates bots may wear, and shopGear
 // the ones spawned merchants sell, in any town, by slot then price
 // (gearCandidates ranks them by score).
-func (t *TravelMap) Gear() map[int32]gearItem { return t.gear }
+func (t *TravelMap) Gear() map[int32]GearItem { return t.gear }
 
 // Grades returns the grades of a TravelMap.
 //
@@ -997,7 +1018,7 @@ func (t *TravelMap) ArmorSetSkills() map[int32]bool { return t.setSkills }
 func (t *TravelMap) Sets() map[int32]armorSet { return t.sets }
 
 // ShadowWeapons returns the shadowWeapons of a TravelMap.
-func (t *TravelMap) ShadowWeapons() map[int32]gearItem { return t.shadowWeapons }
+func (t *TravelMap) ShadowWeapons() map[int32]GearItem { return t.shadowWeapons }
 
 // Shadows returns the shadows of a TravelMap.
 //
@@ -1261,3 +1282,28 @@ func (w *wantTotal) Found() []int32 { return w.found }
 
 // Price returns the price of a wantTotal.
 func (w *wantTotal) Price() int64 { return w.price }
+
+// Worn
+
+// Body returns the piece a Worn holds in the body slot, the zero Item for none.
+func (w *Worn) Body() Item { return w[slotBody] }
+
+// PutEquipped sets the slot of it to it when it is equipped, fits a gear
+// slot, and no equipped piece of a lower object id holds that slot: a Worn
+// filled with a bag's items in any order holds the first equipped piece of
+// each slot by object id, as the model sees it (no score picks the earring
+// or ring).
+func (w *Worn) PutEquipped(it Item) {
+	if !it.Equipped {
+		return
+	}
+	if s := slotOf(it.BodySlot); s != slotNone && (w[s].ObjectID == 0 || it.ObjectID < w[s].ObjectID) {
+		w[s] = it
+	}
+}
+
+// Shield returns the piece a Worn holds in the shield slot, the zero Item for none.
+func (w *Worn) Shield() Item { return w[slotShield] }
+
+// Weapon returns the piece a Worn holds in the weapon slot, the zero Item for none.
+func (w *Worn) Weapon() Item { return w[slotWeapon] }
