@@ -173,7 +173,7 @@ func TestSpecPartyClaimKeptInParty(t *testing.T) {
 	b.wantsAnswer(leaderName, false)
 }
 
-// Features: partyclaim.
+// Features: partyclaim, prompts.
 //
 // An accepted invitation the server never answers with a party window gives
 // its claim back once 15 s have passed (the brain checks about every 1.5 s at
@@ -194,7 +194,7 @@ func TestSpecPartyClaimLapsesWithoutParty(t *testing.T) {
 	b.wantsAnswer(leaderName, true)
 }
 
-// Features: partyclaim.
+// Features: partyclaim, prompts.
 //
 // The leader that invites a bot again renews its claim: the 15 s count from
 // the last invitation it accepted.
@@ -283,7 +283,7 @@ func TestSpecPartyClaimDeclinedTakesNone(t *testing.T) {
 	}
 }
 
-// Features: partyclaim, kernel.
+// Features: partyclaim, prompts, kernel.
 //
 // A GM the bots know takes no claim: every bot of the process takes its
 // invitation, and the table holds none.
@@ -302,7 +302,7 @@ func TestSpecPartyClaimGMTakesNone(t *testing.T) {
 	}
 }
 
-// Features: partyclaim.
+// Features: partyclaim, prompts.
 //
 // A bot that stops gives its claim back, whether its session ends or the
 // connection is lost, so the leader waits for no bot that is gone.
@@ -409,5 +409,147 @@ func TestSpecPartyClaimInviteMeInvitation(t *testing.T) {
 	a.feed(botclient.PartySmallWindowDeleteAll{})
 	if got := claims.Held(); got != 0 {
 		t.Errorf("%d leaders held after the party ended, want 0", got)
+	}
+}
+
+// The specs below hold the claim table itself, with no invitation: the claim a
+// bot took is seeded through the table's exported Claim, as the answer to an
+// invitation does (Persona.JoinParty, wrapped by Apply), so the rules of the
+// claim (its lapse, its end with the party, its release when the bot stops)
+// stand apart from the rule that answers the invitation (prompts).
+
+// pcSeed is the bot a, one of the bots of claims, holding leader as if it had
+// accepted that leader's invitation at the bot's clock.
+func pcSeed(t *testing.T, claims *botclient.PartyClaims, a *spec, leader string) {
+	t.Helper()
+	if !claims.Claim(leader, selfID, a.now) {
+		t.Fatalf("the table refused %s's claim for the bot", leader)
+	}
+}
+
+// pcTaken reports whether a bot of object id pcOtherID may claim leader now:
+// whether the table holds it for no bot.
+func pcTaken(claims *botclient.PartyClaims, a *spec, leader string) bool {
+	return !claims.Claim(leader, pcOtherID, a.now)
+}
+
+// Features: partyclaim.
+//
+// A claim the server never answers with a party window is given back once 15 s
+// have passed since it was taken (the brain checks about every 1.5 s at most,
+// so the spec looks at 14 s and 17 s).
+func TestSpecPartyClaimTakenLapses(t *testing.T) {
+	claims := botclient.NewPartyClaims()
+	a := pcBot(t, claims, selfID, "bot1")
+	pcSeed(t, claims, a, leaderName)
+	pcPlay(14*time.Second, a)
+	if got := pcHolds(claims, selfID); got != leaderName {
+		t.Errorf("14 s on, the bot holds %q, want %q", got, leaderName)
+	}
+	pcPlay(3*time.Second, a)
+	if got := claims.Held(); got != 0 {
+		t.Errorf("17 s on, %d leaders held, want 0", got)
+	}
+	if pcTaken(claims, a, leaderName) {
+		t.Error("the leader stays held after its claim lapsed")
+	}
+}
+
+// Features: partyclaim.
+//
+// A claim the bot joined a party with is kept for as long as the party lasts,
+// however long that is.
+func TestSpecPartyClaimTakenKeptInParty(t *testing.T) {
+	claims := botclient.NewPartyClaims()
+	a := pcBot(t, claims, selfID, "bot1")
+	pcSeed(t, claims, a, leaderName)
+	a.joined(botclient.Point{X: 50})
+	pcPlay(2*time.Minute, a)
+	if got := pcHolds(claims, selfID); got != leaderName {
+		t.Errorf("the member holds %q two minutes on, want %q", got, leaderName)
+	}
+}
+
+// Features: partyclaim.
+//
+// The party's end (the server's PartySmallWindowDeleteAll) gives the leader
+// back at once, and a leader change reaches the member as the window deleted
+// and drawn again: the claim does not follow the new leader.
+func TestSpecPartyClaimTakenEndsWithParty(t *testing.T) {
+	for _, tc := range []struct {
+		name  string
+		after []botclient.Event
+	}{
+		{"party ended", nil},
+		{"leader changed", []botclient.Event{botclient.PartySmallWindowAll{LeaderID: leaderID, Members: []botclient.PartyMember{leaderRow}}}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			claims := botclient.NewPartyClaims()
+			a := pcBot(t, claims, selfID, "bot1")
+			pcSeed(t, claims, a, leaderName)
+			a.joined(botclient.Point{X: 50})
+			a.feed(botclient.PartySmallWindowDeleteAll{})
+			a.feed(tc.after...)
+			if got := claims.Held(); got != 0 {
+				t.Errorf("%d leaders held after the party's window was deleted, want 0", got)
+			}
+			if pcTaken(claims, a, leaderName) {
+				t.Error("the leader stays held after its party's window was deleted")
+			}
+		})
+	}
+}
+
+// Features: partyclaim.
+//
+// A claim pending the bot's own withdrawal (an invite me) survives the window
+// that answers the withdrawal, and then lapses like any claim unless the
+// player's invitation comes.
+func TestSpecPartyClaimPendingSurvivesTheWindow(t *testing.T) {
+	claims := botclient.NewPartyClaims()
+	a := pcBot(t, claims, selfID, "bot1")
+	if !claims.ClaimPending(strangerName, selfID, a.now) {
+		t.Fatal("the table refused the pending claim")
+	}
+	a.joined(botclient.Point{X: 50})
+	a.feed(botclient.PartySmallWindowDeleteAll{})
+	if got := pcHolds(claims, selfID); got != strangerName {
+		t.Errorf("after the window the bot holds %q, want %q", got, strangerName)
+	}
+	pcPlay(17*time.Second, a)
+	if got := claims.Held(); got != 0 {
+		t.Errorf("17 s with no invitation, %d leaders held, want 0", got)
+	}
+}
+
+// Features: partyclaim.
+//
+// A bot that stops gives its claim back, whether its session ends or the
+// connection is lost, so the leader waits for no bot that is gone.
+func TestSpecPartyClaimTakenReleasedOnStop(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		stop func(s *spec)
+	}{
+		{"session ends", func(s *spec) { s.d.End(s.now) }},
+		{"connection lost", func(s *spec) {
+			if err := s.d.Lost(s.now, errPartyClaimLost); err == nil {
+				s.t.Fatal("a lost connection ended the session with no error")
+			}
+		}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			claims := botclient.NewPartyClaims()
+			a := pcBot(t, claims, selfID, "bot1")
+			pcSeed(t, claims, a, leaderName)
+			a.joined(botclient.Point{X: 50})
+			tc.stop(a)
+			if got := claims.Held(); got != 0 {
+				t.Errorf("%d leaders held after the bot stopped, want 0", got)
+			}
+			if pcTaken(claims, a, leaderName) {
+				t.Error("the leader stays held after its bot stopped")
+			}
+		})
 	}
 }
