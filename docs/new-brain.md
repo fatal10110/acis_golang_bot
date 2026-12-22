@@ -745,8 +745,9 @@ them there:
   world applied each event, and the Die arm `stayDeath` (`Dying`) notes before it whether the bot's own
   death is a monster's. The rule bodies are botclient's `outcome.go` and `spotstay_table.go`, whose kept
   half is the `Outcome` record, its queue and the `SpotTable`. Its `Hooks`: `Fought` (usemeter sets it to
-  `Meter.Fought`) and `SummonOwner` (pvp sets it to `Pvp.OwnerName`, its table of summon owners
-  from `NPCInfo` titles, which pvp's last third wires; off, a summon is no player's, so a death a summon alone caused is not a monster's).
+  `Meter.Fought`) and `SummonOwner` (pvp sets it to `Pvp.OwnerName`, its table of summon owners from
+  `NPCInfo` titles, which pvp's second third wires with the killer; off, a summon is no player's, so a
+  death a summon alone caused is not a monster's).
   The party's crew is no hook of the outcome's own: the model of a margin above 0 reads
   `spots.Hooks().Crew` when the stay opens, which the party sets once. `killer` is a copy over the world
   and `attackerNPC` a copy of the death log's: both read only the world, and the death feature may call
