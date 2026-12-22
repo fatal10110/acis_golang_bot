@@ -23,12 +23,12 @@ func init() {
 	register(featureEntry{place: "spots", feature: botclient.FeatureSpots, tags: []string{"spots"}, always: alwaysSpots, wire: wireSpots})
 }
 
-// spotsValue is the value of the place: built by the always part for every
+// spotsOf is the value of the place: built by the always part for every
 // set (the stop of rule "spot" gives a claim back whatever the persona holds,
 // as the present brain's Run does), and found by wire, which sets the walker,
 // combat and the hooks of the features below it, none of which the always part
 // may build.
-func spotsValue(b *Brain) *spots.Spots {
+func spotsOf(b *Brain) *spots.Spots {
 	return valueOf(b, "spots", func() *spots.Spots {
 		return spots.New(spots.Deps{
 			World: b.world, Persona: &b.cfg.Persona, Cfg: &b.cfg, Log: b.log, Clock: b.clock,
@@ -40,11 +40,11 @@ func spotsValue(b *Brain) *spots.Spots {
 // alwaysSpots supplies the stop of rule "spot": the claim the bot holds is
 // given back when Run ends, for a persona that does not name spots too.
 func alwaysSpots(b *Brain) {
-	b.supplyStop(botclient.FeatureSpots, "spot", spotsValue(b).Leave)
+	b.supplyStop(botclient.FeatureSpots, "spot", spotsOf(b).Leave)
 }
 
 func wireSpots(b *Brain) {
-	s := spotsValue(b)
+	s := spotsOf(b)
 	s.SetWalker(b.walker())
 	s.SetCombat(peek[*combat.Combat](b, "combat"))
 	var reported botclient.Reported

@@ -6,6 +6,7 @@ import (
 
 	"github.com/fatal10110/acis_golang_bot/internal/botclient"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/walk"
+	"github.com/fatal10110/acis_golang_bot/internal/datapack"
 )
 
 // TestNilSpots calls every exported method of a nil *Spots, which is the
@@ -81,6 +82,30 @@ func TestNilSpotsAnswers(t *testing.T) {
 	if s.Hooks() != nil {
 		t.Error("hooks to set on a feature that is off")
 	}
+	// The claim and the rule: no frame, nothing held, no reason, no point.
+	if a, ok := s.Rule(t0); ok || a.Kind() != botclient.ActHold {
+		t.Errorf("Rule = %v %v, want no match", a.Kind(), ok)
+	}
+	if s.Why() != "" || s.Stuck() || s.Fits(&datapack.Spot{}, t0) || s.FitsBand(&datapack.Spot{}, 1, 1, t0) {
+		t.Error("a feature that is off has a reason, is stuck or fits")
+	}
+	if lo, hi, band := s.FitBand(); lo != 0 || hi != 0 || band {
+		t.Errorf("FitBand = %d %d %v", lo, hi, band)
+	}
+	if s.SpotDest(0, t0) != (Point{}) {
+		t.Error("a destination for a feature that is off")
+	}
+	// None of these may panic: the handlers of a feature that is off are absent
+	// from the lists, but a feature above may still call them.
+	s.Leave()
+	s.Died(t0)
+	s.Reweigh()
+	s.Warped()
+	s.Dry()
+	s.ForgetRetry()
+	s.Earn(botclient.Die{}, t0)
+	s.SetWalker(nil)
+	s.SetCombat(nil)
 }
 
 // TestInactiveSpots holds a value built without what it judges by to the same

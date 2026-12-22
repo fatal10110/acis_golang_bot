@@ -175,10 +175,10 @@ func inTerritory(sp *datapack.Spot, p Point) bool {
 // end) and slot change (the handler reweighSpot). A held count weighed up may
 // pass the spot's cap; the rule then looks for room for the party (overClaimed).
 func (s *Spots) Reweigh() {
-	v := &s.visit
-	if !s.active() || s.registry() == nil || !v.farming() {
+	if !s.active() || s.registry() == nil || !s.visit.farming() {
 		return
 	}
+	v := &s.visit
 	old, n := v.claimWeight(), s.spotWeight()
 	if n == old {
 		return
