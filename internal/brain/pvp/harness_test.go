@@ -82,8 +82,8 @@ type zones struct {
 	// peace, towns, derby (Derby tracks) and sieges are the duel ground's forbidden zones (ground_test.go),
 	// npcs the NPC templates (an aggro range) and etc the weights of etc items.
 	peace, towns, derby, sieges []datapack.Zone
-	npcs                 map[int32]datapack.NPC
-	etc                  map[int32]datapack.EtcItem
+	npcs                        map[int32]datapack.NPC
+	etc                         map[int32]datapack.EtcItem
 }
 
 // box is a cuboid arena from (x0, y0) to (x1, y1) between heights -1000 and
