@@ -67,8 +67,8 @@ func TestRule(t *testing.T) {
 
 // TestRuleRetry holds the request to one per change: none while a request is
 // unanswered for ShotRetry, the same again after it, and a template the bot
-// turned off is asked on again only once it is wanted and the server enabled
-// none.
+// turned off is asked on again when it is wanted, the mark lasting until the
+// server reports it enabled.
 func TestRuleRetry(t *testing.T) {
 	r := newRig(t, fighterClass, nil)
 	r.bag(wielding(sword), carrying(soulshot, 500))

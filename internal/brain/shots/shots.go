@@ -86,8 +86,9 @@ type Shots struct {
 	hooks  Hooks
 
 	// asked is the last auto-use request of each shot template. off are the
-	// templates the bot itself turned auto use off (or the stadium stripped):
-	// they stay off until the server enables one again (Enabled).
+	// templates the bot itself turned auto use off (or the stadium stripped): a
+	// marked template is asked on again when it is wanted, and the mark lasts
+	// until the server reports it enabled (Enabled; the present brain's shotOff).
 	asked map[int32]ask
 	off   map[int32]bool
 }
@@ -139,8 +140,9 @@ func (s *Shots) Enabled(e botclient.ExAutoSoulShot) {
 }
 
 // Disabled marks shot template id as one the bot has off, which the stadium's
-// strip of the shots does (olympiad): the rule turns it on again only once the
-// server has it enabled and the bot wants it. Off: nothing.
+// strip of the shots does (olympiad): the rule asks a marked template on again
+// when the bot wants it, and the mark lasts until the server reports it enabled
+// (Enabled). Off: nothing.
 func (s *Shots) Disabled(id int32) {
 	if s != nil {
 		s.off[id] = true

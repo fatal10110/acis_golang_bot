@@ -49,6 +49,8 @@ func datapackOf() *datapack.Datapack {
 		BuyLists: []datapack.BuyList{{ID: 1, NPCID: merchant, Products: []datapack.Product{
 			{ItemID: soulshot, Price: 2, Count: -1}, {ItemID: blessedSpirit, Price: 20, Count: -1},
 		}}},
+		// A recipe book: the clan crafters' source needs the travel map to have one.
+		Recipes: map[int32]datapack.Recipe{1: {ID: 1, ScrollID: 1900, Level: 3, Dwarven: true}},
 		Items: map[int32]datapack.Item{
 			sword:  {Type: "Weapon", Soulshots: 1, Spiritshots: 1},
 			swordD: {Type: "Weapon", Grade: 1, Soulshots: 1, Spiritshots: 1},

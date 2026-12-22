@@ -35,6 +35,8 @@ const (
 	skillCubic   = int32(10)
 	skillHaste   = int32(1086)
 	skillAlacrit = int32(2012)
+	// skillServ is a buff of the servitor (target SUMMON, in reach at 400).
+	skillServ = int32(1140)
 
 	// alacrityPotion is the buff potion of the build.
 	alacrityPotion = int32(5000)
@@ -62,6 +64,7 @@ func data() *datapack.Datapack {
 			{ID: skillHaste, Level: 1}:   buff("SELF", "attack_time_down", 1),
 			{ID: skillHaste, Level: 2}:   buff("SELF", "attack_time_down", 2),
 			{ID: skillAlacrit, Level: 1}: buff("SELF", "attack_time_down", 1),
+			{ID: skillServ, Level: 1}:    {Type: "BUFF", Target: "SUMMON", CastRange: 400, MPConsume: 10, Effects: []datapack.Effect{{Name: "Buff", Time: 1200}}},
 		},
 		EtcItems: map[int32]datapack.EtcItem{
 			alacrityPotion: {Kind: datapack.EtcPotion, Weight: 4, Skills: []datapack.SkillRef{{ID: skillAlacrit, Level: 1}}},
@@ -86,7 +89,11 @@ type rig struct {
 	kit botclient.ClassKit
 	c   *combat.Combat
 	f   *Buffs
-	log *bytes.Buffer
+	// stand is the brain's one sit/stand toggle and build the build fact, which
+	// the rest and servitor of wire share with the rig's combat.
+	stand *kit.SitStand
+	build func() facts.Build
+	log   *bytes.Buffer
 }
 
 // newRig is a rig with kit, a persona changed by mod, and the skills known.
@@ -109,6 +116,7 @@ func newRig(t testing.TB, k botclient.ClassKit, mod func(*botclient.Persona), kn
 	stand := &kit.SitStand{}
 	build := func() facts.Build { return facts.Build{Build: botclient.Build{Kit: r.kit}} }
 	wk := walk.New(w, &fakeClock{now: t0}, nil, botmetrics.NewRegistry().NewBot(), nil, walk.Hooks{Stand: stand.Action})
+	r.stand, r.build = stand, build
 	r.c = combat.New(combat.Deps{World: w, Persona: &r.cfg.Persona, Travel: tm, Build: build, Walker: wk, Stand: stand})
 	m := usemeter.New(usemeter.Deps{World: w, Persona: &r.cfg.Persona, Travel: tm})
 	r.f = New(Deps{
