@@ -560,7 +560,7 @@ importing `facts`, `kit` and `view`:
 | goal | — | — |
 | prompts | view | — |
 | partyclaim | — | — |
-| deathpenalty | combat, trip, view | — |
+| deathpenalty | combat, usemeter, view | — |
 | corpse | combat, pvp, view | spoil |
 | loot | walk, combat, usemeter, shots, pvp, view | — |
 | farming | combat, spots, servitor, pvp, death | — |
@@ -988,6 +988,31 @@ them there:
   bot (`stoodAt`), which the present brain keeps in the store's state for every stand-up, and the store's own
   record (`walkLate.StoodAt`) replaces it; combat gained `Unfought` and `MayFightKind`, `surface_loot.go`
   the link's `GroundLogged`.
+- `farming` (`internal/brain/farming`, `feature_farming.go`) is the row "farm" and `farmTarget` (`Target`).
+  It owns `idleSince` and `idleSeen`: the entry sets spots' `Hooks.FarmTarget`, `Hooks.Left` (both fields
+  are cleared, `leaveSpot`) and `Hooks.Arrived` (`idleSince` only), and chains the value it finds there,
+  so the party's entry, which comes after it in `layerOrder` and clears its `gatherSince` and `buffSince`
+  on the same two signals, must do the same: save the previous `Left` and `Arrived` and call them. The
+  spot is read through `farming.Place` (`Farm()`, `Spot(i)` and the new nil-safe `Spots.MoveOn(now, d)`),
+  an interface of the three methods of `*spots.Spots` so that a test holds the bot at a spot without a
+  claim (the one test seam; `inTerritory` is a second copy of spots' own). Hooks (nil is the party off,
+  the answer is on each field): `Gathering` (party's `gathering`: false, no leader waits for a member).
+  The party sets it through `peek[*farming.Farming](b, "farming").Hooks()`; `Brain.gathering` also writes
+  party's own `gatherSince` and `buffSince`, which stay the party's. Reads down: combat (`Attackers`,
+  `Restrained`, `MayFight`, `Fight`), servitor (`UpkeepBlocks`, `FreshPull`), pvp (`Duel`, with the zero
+  duel when pvp is off: the phase is idle) and death (`Shuns`), each nil-safe. With combat or spots off
+  the row never matches. `World.Monster` stays in botclient. There is no per-object map, so none of pvp's
+  `Forget` hooks is farming's.
+- `deathpenalty` (`internal/brain/deathpenalty`, `feature_deathpenalty.go`) is the row "recover", before
+  "rest" in the play table. `applyDeathPenalty` stays in the world (`World.Apply`); `penaltyLog` and
+  `deathMark` are death's. The scroll's reuse is read as `Combat.UsedAt`, combat's `usedAtSent` record
+  (a persona without combat reads none and the row never matches: no record would pace the scroll).
+  `Deps.TripStart` is `Trip.TripStart`, passed by the entry (the package imports no trip). Hooks
+  (nil is the shop off): `Floor` (shop's floor of the supplies tier, `Brain.floor`; unset, `Trip` is
+  false: no shop buys the scroll). For the later lanes, nil-safe: supplytrip calls `Trip()`
+  (`penaltyTrip`, cause `causePenalty`), the shop's budget calls `Wants()` (`[]usemeter.Row`, which it
+  turns into its `buyRow`s, first of the supplies tier) and `Keeps(id)` (the keep set). The present
+  callers stay on the present brain's own bodies.
 - The toggle's settle window belongs to the kernel with the toggle: the handler `toggled` (the
   server's `ChangeWaitType` of the bot ends it) and the sent hook `walkSent` (a sent `ActSitStand`
   opens it, and the walker's own `Sent` runs there) are registered on the first call of `walker`
