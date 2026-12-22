@@ -14,7 +14,7 @@
 // one frame it asks for and the kernel's one send (the frame pacer and the
 // writer) sends it, then tells the Servitor through OrderSent and UpkeepSent.
 // What bounds each sender: the orders (RequestActionUse 22 and 23) have no
-// server gate, so the connection's frame bucket and servitorOrderRetry bound
+// server gate, so the connection's frame bucket and orderRetry bound
 // them (one attack order per target per retry, one stop per give-up, a hold
 // after the server's refusal); the summon cast is bound by summonRetry on top
 // of the skill's own reuse; the heal and the buffs by the one cast in flight,

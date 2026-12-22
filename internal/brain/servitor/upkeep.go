@@ -167,7 +167,7 @@ func (s *Servitor) UpkeepBlocks() bool {
 	if s == nil {
 		return false
 	}
-	v := s.live()
+	v := view.LiveServitor(s.w)
 	if v == nil || v.Lifetime <= 0 {
 		return false
 	}
@@ -195,7 +195,7 @@ func (s *Servitor) FreshPull(id int32, now time.Time) bool {
 	if id == s.combat.EngagedOn() || id == s.combat.OpenedOn() || slices.Contains(s.combat.Attackers(now), id) {
 		return false
 	}
-	v := s.live()
+	v := view.LiveServitor(s.w)
 	return v == nil || (id != v.Target && id != v.Struck &&
 		(id != v.AttackedBy || now.Sub(v.AttackedAt) > botclient.AttackerWindow))
 }
@@ -264,7 +264,7 @@ func (s *Servitor) Buff(now time.Time) (Action, bool) {
 	if s == nil {
 		return Action{}, false
 	}
-	v := s.live()
+	v := view.LiveServitor(s.w)
 	if v == nil {
 		return Action{}, false
 	}

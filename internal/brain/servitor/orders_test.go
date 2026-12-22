@@ -334,4 +334,15 @@ func TestRuleServitorCombatOff(t *testing.T) {
 	if a, ok := r.s.RuleServitor(at(time.Second)); ok {
 		t.Fatalf("the guard %v with combat off", a.Kind())
 	}
+	// A servitor holding a monster is recalled, once.
+	r.w.Servitor.Target = npcID
+	a, ok := r.s.RuleServitor(at(2 * time.Second))
+	if !is(a, ok, stopFrame) {
+		t.Fatalf("RuleServitor %v, want the stop order for a servitor on a monster with combat off", a.Kind())
+	}
+	r.send(a, at(2*time.Second))
+	r.w.Servitor.Target = npcID
+	if a, ok := r.s.RuleServitor(at(3 * time.Second)); ok {
+		t.Errorf("a second %v for the same give-up", a.Kind())
+	}
 }

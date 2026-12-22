@@ -1,6 +1,7 @@
 package servitor
 
 import (
+	"github.com/fatal10110/acis_golang_bot/internal/brain/view"
 	"github.com/fatal10110/acis_golang_bot/internal/charmodel"
 	"github.com/fatal10110/acis_golang_bot/internal/datapack"
 )
@@ -22,7 +23,7 @@ func (s *Servitor) Model() (charmodel.Profile, bool) {
 		return charmodel.Profile{}, false
 	}
 	servitors := s.travel.Servitors()
-	if v := s.live(); v != nil {
+	if v := view.LiveServitor(s.w); v != nil {
 		if n, ok := servitors[v.TemplateID]; ok {
 			return charmodel.Servitor(n, charmodel.ServitorLive{
 				MaxHP: float64(v.MaxHP), PAtk: float64(v.PAtk), PDef: float64(v.PDef), PAtkSpd: float64(v.PAtkSpd),

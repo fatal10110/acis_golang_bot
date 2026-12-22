@@ -108,15 +108,6 @@ func (s *Servitor) Pet(e botclient.PetInfo) {
 	}
 }
 
-// live is the bot's servitor while it is out and alive, else nil: no order goes
-// to a dead or absent servitor, so a bot without one sends none (D24).
-func (s *Servitor) live() *botclient.Servitor {
-	if v := s.w.Servitor; v != nil && !v.Dead {
-		return v
-	}
-	return nil
-}
-
 // below reports whether cur is under pct percent of maxV; never for an unknown
 // maximum.
 func below(cur, maxV int32, pct int) bool {

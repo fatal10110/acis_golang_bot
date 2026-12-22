@@ -5,6 +5,7 @@ import (
 
 	"github.com/fatal10110/acis_golang_bot/internal/botclient"
 	"github.com/fatal10110/acis_golang_bot/internal/botwire"
+	"github.com/fatal10110/acis_golang_bot/internal/brain/view"
 )
 
 // orderRetry spaces the servitor orders (docs/servitors.md section 2,
@@ -48,7 +49,7 @@ func (s *Servitor) Order(id int32, now time.Time) (Action, bool) {
 	if s == nil {
 		return Action{}, false
 	}
-	v, o := s.live(), &s.orders
+	v, o := view.LiveServitor(s.w), &s.orders
 	switch {
 	case v == nil, v.Target == id && o.stopped != id, s.w.Target != id, !s.w.Monster(id), now.Before(o.held):
 		return Action{}, false
@@ -74,7 +75,7 @@ func (s *Servitor) Stop(now time.Time) (Action, bool) {
 // refusal holds the orders, or once one went out for this give-up. Its bound:
 // the frame bucket and one per give-up.
 func (s *Servitor) stop(target int32, now time.Time) (Action, bool) {
-	v, o := s.live(), &s.orders
+	v, o := view.LiveServitor(s.w), &s.orders
 	switch {
 	case v == nil, v.Target == 0, target != 0 && v.Target != target, now.Before(o.held):
 		return Action{}, false
@@ -141,7 +142,7 @@ func (s *Servitor) Leading(id int32, now time.Time) bool {
 	if s == nil {
 		return false
 	}
-	v, o := s.live(), &s.orders
+	v, o := view.LiveServitor(s.w), &s.orders
 	return v != nil && o.servitor == v.ObjectID && o.target == id && v.Struck != id &&
 		now.Sub(o.at) < s.p.ServitorLead
 }
@@ -160,7 +161,7 @@ func (s *Servitor) RuleServitor(now time.Time) (Action, bool) {
 	if s == nil {
 		return Action{}, false
 	}
-	v, o := s.live(), &s.orders
+	v, o := view.LiveServitor(s.w), &s.orders
 	if v == nil {
 		return Action{}, false
 	}
