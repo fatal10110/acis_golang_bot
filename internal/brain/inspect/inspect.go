@@ -37,7 +37,10 @@ import (
 
 // Hooks are the facts of the features above, which each of them sets for its
 // own field when the kernel wires it. nil is that feature off, and each
-// field says what the Inspection holds then.
+// field says what the Inspection holds then. The slices and values a hook
+// returns (Valuables, Workshop, Project) are handed to the panel's goroutine,
+// so a hook returns new ones it does not keep: answer clones only from the
+// second reply on.
 type Hooks struct {
 	// Shop and Market say a shop or market visit is under way (shop, market).
 	// The server answers a purchase with an ItemList too, and the visit takes
