@@ -202,12 +202,12 @@ type Bot struct {
 	newBrain BrainFunc
 	// newSession, when set, is used in place of newBrain.
 	newSession SessionBrainFunc
-	learned  func(name string, classID int32)
-	account  string
-	password string
-	net      sessionNet
-	rng      *rand.Rand
-	log      *slog.Logger
+	learned    func(name string, classID int32)
+	account    string
+	password   string
+	net        sessionNet
+	rng        *rand.Rand
+	log        *slog.Logger
 
 	// Owned by Run.
 	//
