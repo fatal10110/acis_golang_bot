@@ -11,6 +11,9 @@ import (
 	"github.com/fatal10110/acis_golang_bot/internal/brain/combat"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/facts"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/kit"
+	"github.com/fatal10110/acis_golang_bot/internal/brain/pvp"
+	"github.com/fatal10110/acis_golang_bot/internal/brain/servitor"
+	"github.com/fatal10110/acis_golang_bot/internal/brain/usemeter"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/walk"
 	"github.com/fatal10110/acis_golang_bot/internal/datapack"
 )
@@ -39,8 +42,17 @@ const (
 	lightTpl = int32(1870)
 	ringTpl  = int32(900)
 	herbTpl  = int32(8600)
-	bossNPC  = int32(25001)
-	wolfNPC  = int32(20001)
+	// The kit's: a bow and its arrows, a skill that burns an ore, a summon that
+	// burns a crystal, and a potion of the build.
+	bowTpl      = int32(280)
+	arrowTpl    = int32(1341)
+	oreTpl      = int32(3031)
+	crystalTpl  = int32(1459)
+	buffPotion  = int32(8627)
+	castSkill   = int32(1388)
+	summonSkill = int32(1276)
+	bossNPC     = int32(25001)
+	wolfNPC     = int32(20001)
 )
 
 type fakeClock struct{ now time.Time }
@@ -56,10 +68,19 @@ func travelMap() *botclient.TravelMap {
 	return botclient.NewTravelMap(&datapack.Datapack{
 		Spawnlist: &datapack.Spawnlist{},
 		Items: map[int32]datapack.Item{
-			ringTpl: {ID: ringTpl, Type: "Weapon", BodyPart: "rhand", Kind: "SWORD", Price: 100, Weight: 10},
+			ringTpl:  {ID: ringTpl, Type: "Weapon", BodyPart: "rhand", Kind: "SWORD", Price: 100, Weight: 10},
+			bowTpl:   {ID: bowTpl, Type: "Weapon", BodyPart: "lrhand", Kind: "BOW", Price: 100, Weight: 10},
+			arrowTpl: {ID: arrowTpl, Type: "EtcItem", Kind: "ARROW", Weight: 1},
 		},
 		EtcItems: map[int32]datapack.EtcItem{
-			potion: {Weight: 5}, stem: {Weight: 20}, heavyTpl: {Weight: 100}, lightTpl: {Weight: 1}, herbTpl: {Weight: 1},
+			potion: {Weight: 5}, scrollOfEscape: {Weight: 120}, keptTpl: {Weight: 20}, stem: {Weight: 20}, oreTpl: {Weight: 2}, crystalTpl: {Weight: 1}, buffPotion: {Weight: 1}, heavyTpl: {Weight: 100}, lightTpl: {Weight: 1}, herbTpl: {Weight: 1},
+		},
+		Skills: map[datapack.SkillRef]datapack.Skill{
+			{ID: castSkill, Level: 1}: {Type: "BUFF", Target: "SELF", ItemConsumeID: oreTpl, ItemConsumeCount: 3},
+			{ID: summonSkill, Level: 1}: {
+				Type: "SUMMON", Target: "SELF", ItemConsumeID: crystalTpl, ItemConsumeCount: 1,
+				ItemConsumeIDOT: crystalTpl, ItemConsumeCountOT: 1, ItemConsumeSteps: 14,
+			},
 		},
 		Herbs: map[int32]bool{herbTpl: true},
 		NPCs:  map[int32]datapack.NPC{bossNPC: {Type: "RaidBoss"}, wolfNPC: {Type: "Monster"}},
@@ -79,7 +100,14 @@ type rig struct {
 	walker *walk.Walker
 	combat *combat.Combat
 	hooks  Hooks
-	log    bytes.Buffer
+	// pvp is pvp, nil unless a test sets one (withPvp).
+	pvp *pvp.Pvp
+	// meter is the use meter, nil unless a test sets one (withMeter).
+	meter *usemeter.Meter
+	// build and servitor are Deps.Build and Deps.Servitor.
+	build    facts.Build
+	servitor *servitor.Servitor
+	log      bytes.Buffer
 	// stoodAt is what Deps.StoodAt answers; reacts counts Deps.React.
 	stoodAt time.Time
 	reacts  int
@@ -121,7 +149,8 @@ func (r *rig) loot() *Loot {
 	if r.l == nil {
 		r.l = New(Deps{
 			World: r.w, Persona: r.p, Cfg: r.cfg, Log: slog.New(slog.NewTextHandler(&r.log, nil)),
-			Walker: r.walker, Stand: r.stand, Combat: r.combat, Hooks: r.hooks,
+			Walker: r.walker, Stand: r.stand, Combat: r.combat, Pvp: r.pvp, Hooks: r.hooks,
+			Meter: r.meter, Servitor: r.servitor, Build: func() facts.Build { return r.build },
 			Allow:   func(botclient.Action, time.Time) bool { return !r.denied },
 			StoodAt: func() time.Time { return r.stoodAt },
 			React:   func(time.Time) { r.reacts++ },
@@ -134,6 +163,9 @@ func (r *rig) loot() *Loot {
 func (r *rig) feed(ev botclient.Event, now time.Time) {
 	r.t.Helper()
 	r.w.Apply(ev, now)
+	if r.pvp != nil {
+		r.pvp.Keep(ev, now)
+	}
 	r.loot().Event(ev, now)
 }
 
@@ -184,4 +216,23 @@ func (r *rig) give(obj, tpl, n int32) {
 	r.w.Apply(botclient.InventoryUpdate{Changes: []botclient.ItemChange{{
 		State: botclient.ItemAdded, Item: botclient.Item{ObjectID: obj, TemplateID: tpl, Count: n},
 	}}}, t0)
+}
+
+// withMeter gives the rig the real use meter, which sizes the supplies the
+// ground items leave room for.
+func (r *rig) withMeter() {
+	r.meter = usemeter.New(usemeter.Deps{World: r.w, Persona: r.p, Travel: r.cfg.Travel})
+}
+
+// withPvp gives the rig the real pvp, which knows the owners of the summons in
+// sight.
+func (r *rig) withPvp() {
+	r.pvp = pvp.New(pvp.Deps{World: r.w, Persona: r.p, Cfg: r.cfg, Combat: r.combat, Walker: r.walker})
+}
+
+// onNav puts the bot at from on navigation n: the walker plans over its
+// geodata from there on.
+func (r *rig) onNav(n *botclient.Nav, from botclient.Point) {
+	r.walker = walk.New(r.w, &fakeClock{now: t0}, nil, botmetrics.NewRegistry().NewBot(), n, walk.Hooks{Stand: r.stand.Action})
+	r.w.Apply(botclient.TeleportToLocation{ObjectID: selfID, Pos: from, Fast: true}, t0)
 }

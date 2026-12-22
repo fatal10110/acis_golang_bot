@@ -7,6 +7,8 @@ import (
 	"time"
 
 	"github.com/fatal10110/acis_golang_bot/internal/botclient"
+	"github.com/fatal10110/acis_golang_bot/internal/brain/facts"
+	"github.com/fatal10110/acis_golang_bot/internal/brain/servitor"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/usemeter"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/view"
 )
@@ -318,8 +320,67 @@ func (l *Loot) keeps(it Item) bool {
 		return true
 	case slices.ContainsFunc(l.meter.Supplies(), func(s usemeter.Supply) bool { return s.Item == id }):
 		return true
+	case l.keepsForKit(id):
+		return true
 	}
 	return view.Hold(l.w, p, it).Keep
+}
+
+// keepsForKit reports whether template id is a consumable the bot's build lives
+// on, which the shop would keep (shop's uses and inKeepSet): the arrows of the
+// bow it wields, the reagent of a skill of its kit it knows (the life of a
+// summon included) and the build's buff potion. Enchant scrolls, books, dyes and
+// the other keeps of the shop's tables stay out: they need its state.
+func (l *Loot) keepsForKit(id int32) bool {
+	if id == 0 {
+		return false
+	}
+	build := l.build()
+	if id == view.GearClass(build).BuffPotion {
+		return true
+	}
+	if t := l.cfg.Travel; t != nil {
+		for _, it := range l.w.Inventory.Items {
+			if arrow, ok := t.ArrowsOf(it.TemplateID); it.Equipped && ok && arrow == id {
+				return true
+			}
+		}
+		k := build.Kit
+		skills := []int32{k.Relax, k.Flee}
+		for _, st := range k.Rotation {
+			skills = append(skills, st.Skill)
+		}
+		for _, bf := range k.Buffs {
+			skills = append(skills, bf.Skill)
+		}
+		for _, h := range k.Heals {
+			skills = append(skills, h.Skill)
+		}
+		for _, tg := range k.Toggles {
+			skills = append(skills, tg.Skill)
+		}
+		for _, sk := range skills {
+			if s, ok := l.w.Skills[sk]; ok {
+				if r := t.ReagentOf(sk, s.Level); r.Count() > 0 && r.Item() == id {
+					return true
+				}
+			}
+		}
+		for _, sk := range slices.Concat(k.Summons, k.Corpse.Summons) {
+			if slices.ContainsFunc(l.servitor.Life(sk), func(r servitor.Reagent) bool { return r.Item == id }) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// build is the kernel's build fact, the zero build without one.
+func (l *Loot) build() facts.Build {
+	if l.buildFn == nil {
+		return facts.Build{}
+	}
+	return l.buildFn()
 }
 
 // keeperTakes reports whether the party's keeper takes ground item it

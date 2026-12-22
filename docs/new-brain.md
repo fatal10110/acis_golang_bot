@@ -967,8 +967,11 @@ them there:
   `lootRaidGrace` 300 s, `lootMisses` 3, `lootPause` 2 min) are the present ones. Hooks of loot, each with
   its off answer on it: `Keeps` (shop's `keepsItem`, D71 row; off, the keep that needs no shop: adena, the
   Scroll of Escape, `Shop.Keep`, `Potions`, `Shots`, the Restock items, the use meter's supplies, shots'
-  `Keeps`, shadow items, the PvP cures and Recovery scroll, `Persona.Holds`; the shop sets its own
-  superset), `BeatsWorn` (gear's `beats` and not `bagFills`, folded into one fact because `bagFills` reads
+  `Keeps`, shadow items, the PvP cures and Recovery scroll, `Persona.Holds`, and the consumables of the
+  build: the arrows of the wielded bow, the reagents of the kit's known skills (a summon's life through
+  servitor's `Life`) and the build's buff potion; left out for the shop's own state: enchant scrolls,
+  spellbooks, dyes, the exchange's and the projects' materials, the next bow of the gear errand; the shop
+  sets its own superset), `BeatsWorn` (gear's `beats` and not `bagFills`, folded into one fact because `bagFills` reads
   only gear's tables: off, no ground gear is taken), `WearsNext`, `Valuable` and `KeepsForSet` (gear's and
   valuables': off false, so the overweight recovery drops by weight alone) and the party's keeper:
   `KeeperTakes` (false), `KeptForKeeper` (false), `KeepForKeeper(id, own)` (nothing; loot takes the head

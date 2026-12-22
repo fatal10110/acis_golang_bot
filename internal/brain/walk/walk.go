@@ -23,8 +23,8 @@ type Hooks struct {
 	// fight in (docs/pvp/siege.md "Not taking part"); a walk with no way
 	// around them crosses them.
 	SiegeArea func(pos, dest botclient.Point, now time.Time) func(x, y int) bool
-	// StoodAt is when the bot's last stand-up from a private store went out
-	// (storeState.stoodAt): the server queues an item cast behind it.
+	// StoodAt is when the bot's last stand-up from a sit went out (the
+	// kernel's stoodAt record): the server queues an item cast behind it.
 	StoodAt func() time.Time
 	// Dry is called when LeaveWater finds the bot out of water: a pick that
 	// found no landing in reach (spotState.adrift) is over.

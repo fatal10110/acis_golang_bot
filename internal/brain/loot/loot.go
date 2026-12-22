@@ -8,8 +8,10 @@ import (
 
 	"github.com/fatal10110/acis_golang_bot/internal/botclient"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/combat"
+	"github.com/fatal10110/acis_golang_bot/internal/brain/facts"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/kit"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/pvp"
+	"github.com/fatal10110/acis_golang_bot/internal/brain/servitor"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/shots"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/usemeter"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/walk"
@@ -104,8 +106,12 @@ type Hooks struct {
 	// materials). nil: the keep that needs no shop, which is adena,
 	// Shop.Keep, Potions, Shots, the Restock items, the Scroll of Escape and
 	// the supplies of the use meter, the shots shots keeps, shadow items,
-	// the PvP cures and the Recovery scroll of the band, and what
-	// Persona.Holds keeps. The shop's answer is a superset of it.
+	// the PvP cures and the Recovery scroll of the band, the consumables of
+	// the build (the arrows of the wielded bow, the reagents of the kit's
+	// known skills, a summon's life among them, and the build's buff potion),
+	// and what Persona.Holds keeps. Out of it, for the shop's tables: enchant
+	// scrolls, spellbooks, dyes, the projects' and the party's materials. The
+	// shop's answer is a superset of it.
 	Keeps func(it Item) bool
 	// BeatsWorn reports whether ground template id is a piece that beats what
 	// the bot wears and whose jewelry slot its bag does not fill already
@@ -162,6 +168,11 @@ type Deps struct {
 	Combat *combat.Combat
 	// Pvp names the owner of a summon; nil is pvp off, no summon is owned.
 	Pvp *pvp.Pvp
+	// Build is the kernel's build fact; nil is the zero build, no kit.
+	Build func() facts.Build
+	// Servitor prices the life of a summon the kit casts (Servitor.Life); nil
+	// is servitor off: a summon's reagents are not kept.
+	Servitor *servitor.Servitor
 	// Meter is the use meter, whose supplies the ground items leave room
 	// for; Shots keeps the shots. nil is that feature off.
 	Meter *usemeter.Meter
@@ -183,20 +194,22 @@ type Deps struct {
 // the records of the creatures it fought and the items it saw, the weight
 // recovery's state and the pile line's.
 type Loot struct {
-	w      *botclient.World
-	p      *botclient.Persona
-	cfg    *botclient.BrainConfig
-	log    *slog.Logger
-	walker *walk.Walker
-	stand  *kit.SitStand
-	combat *combat.Combat
-	pvp    *pvp.Pvp
-	meter  *usemeter.Meter
-	shots  *shots.Shots
-	allow  func(a botclient.Action, now time.Time) bool
-	stood  func() time.Time
-	react  func(now time.Time)
-	hooks  Hooks
+	w        *botclient.World
+	p        *botclient.Persona
+	cfg      *botclient.BrainConfig
+	log      *slog.Logger
+	walker   *walk.Walker
+	stand    *kit.SitStand
+	combat   *combat.Combat
+	pvp      *pvp.Pvp
+	meter    *usemeter.Meter
+	shots    *shots.Shots
+	buildFn  func() facts.Build
+	servitor *servitor.Servitor
+	allow    func(a botclient.Action, now time.Time) bool
+	stood    func() time.Time
+	react    func(now time.Time)
+	hooks    Hooks
 
 	q queue
 	// shedding is set from the immobile weight band until the load is under
@@ -211,7 +224,7 @@ type Loot struct {
 func New(d Deps) *Loot {
 	l := &Loot{
 		w: d.World, p: d.Persona, cfg: d.Cfg, log: d.Log, walker: d.Walker, stand: d.Stand, combat: d.Combat,
-		pvp: d.Pvp, meter: d.Meter, shots: d.Shots, allow: d.Allow, stood: d.StoodAt, react: d.React, hooks: d.Hooks,
+		pvp: d.Pvp, meter: d.Meter, shots: d.Shots, buildFn: d.Build, servitor: d.Servitor, allow: d.Allow, stood: d.StoodAt, react: d.React, hooks: d.Hooks,
 	}
 	if lk := d.Cfg.Link(); lk != nil {
 		l.piled = lk.GroundLogged()

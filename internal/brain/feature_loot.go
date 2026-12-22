@@ -5,9 +5,11 @@ import (
 
 	"github.com/fatal10110/acis_golang_bot/internal/botclient"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/combat"
+	"github.com/fatal10110/acis_golang_bot/internal/brain/facts"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/loot"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/orders"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/pvp"
+	"github.com/fatal10110/acis_golang_bot/internal/brain/servitor"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/shots"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/usemeter"
 )
@@ -40,7 +42,8 @@ func wireLoot(b *Brain) {
 		return loot.New(loot.Deps{
 			World: b.world, Persona: &b.cfg.Persona, Cfg: &b.cfg, Log: b.log,
 			Walker: b.walker(), Stand: b.sitStand(),
-			Combat: c, Pvp: peek[*pvp.Pvp](b, "pvp"),
+			Combat: c, Pvp: peek[*pvp.Pvp](b, "pvp"), Servitor: peek[*servitor.Servitor](b, "servitor"),
+			Build: func() facts.Build { return b.built },
 			Meter: peek[*usemeter.Meter](b, "usemeter"), Shots: peek[*shots.Shots](b, "shots"),
 			Allow:   func(a botclient.Action, now time.Time) bool { return b.pace.Allow(a.Gate(), now) },
 			StoodAt: b.stoodAt,
