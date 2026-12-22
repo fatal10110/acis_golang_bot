@@ -121,7 +121,9 @@ func TestSpecRestCausesByPreset(t *testing.T) {
 	reg := causeRegistry("farmer", "pvp")
 	cfg := restConfig()
 	cfg.Metrics = reg.NewBot()
-	s := newSpecOf(t, cfg, botclient.NewBrain, func(c *botclient.BotConfig) { c.Preset = "pvp" })
+	s := newSpecBuilt(t, cfg, func(w *botclient.World, q *botclient.Events, out botclient.Sender, clock botclient.Clock, cfg botclient.BrainConfig, brain func(botclient.Sender) botclient.Stepped) botclient.Stepped {
+		return brain(out)
+	}, func(c *botclient.BotConfig) { c.Preset = "pvp" })
 	s.enter(me(0, 20, 0), knows(botclient.SkillWindStrike))
 	s.feed(vitals(100, 20))
 	s.sits()

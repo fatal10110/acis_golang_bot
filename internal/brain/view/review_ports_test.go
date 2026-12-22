@@ -155,7 +155,13 @@ func TestLeaderStands(t *testing.T) {
 		{"no party slot", sit(partyWorld(t, 2, mateA), true, false), rest, botclient.Command{}, false},
 		{"not resting with the party", sit(partyWorld(t, 2, mateA), true, false), &botclient.Persona{Role: botclient.RoleDamage}, join, false},
 		{"a support role", sit(partyWorld(t, 2, mateA), true, false), &botclient.Persona{RestWithParty: true}, join, false},
+		{"a persona that fights players", sit(partyWorld(t, 2, mateA), true, false), &botclient.Persona{
+			RestWithParty: true, Role: botclient.RoleDamage, PvP: botclient.PvPPolicy{Hunt: true, Arenas: true, Siege: true},
+		}, join, true},
 		{"rest levels of its own", sit(partyWorld(t, 2, mateA), true, false), &botclient.Persona{RestWithParty: true, Role: botclient.RoleDamage, SitMP: 30}, join, false},
+		{"a pvp persona with a level of its own", sit(partyWorld(t, 2, mateA), true, false), &botclient.Persona{
+			RestWithParty: true, Role: botclient.RoleDamage, StandMP: 80, PvP: botclient.PvPPolicy{Hunt: true},
+		}, join, false},
 		{"no party", sit(newWorld(t), true, false), rest, join, false},
 	} {
 		if got := LeaderStands(tt.w, tt.p, tt.slot); got != tt.want {

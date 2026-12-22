@@ -111,13 +111,15 @@ func InBotParty(w *botclient.World, slot botclient.Command) bool {
 	return inSlotParty(w, slot)
 }
 
-// restsAsMember reports whether the bot rests as a member of its bot party:
-// the persona's party rest rules (RestWithParty, and the rests by fight of a
-// damage role with open rest levels) while it is in the party its slot names
-// and does not lead it. It is Brain.restsAsMember with restsWithParty and
-// restsByFight read in place.
-func restsAsMember(w *botclient.World, p *botclient.Persona, slot botclient.Command) bool {
-	return p.RestWithParty && p.Role == botclient.RoleDamage && p.OpenRestLevels() &&
+// RestsAsMember reports whether the bot rests as a member of its bot party:
+// the persona's party rest rules (RestWithParty, for a damage role that names
+// no rest level of its own: Brain.restsByParty) while it is in the party its
+// slot names and does not lead it. Unlike the rests by fight it is open to a
+// persona that fights players (PvPPolicy): the party rules move no level, and
+// a hunt, an arena or a siege still starts only above the row's stand levels
+// (#1068, #1370). It replaces Brain.restsAsMember.
+func RestsAsMember(w *botclient.World, p *botclient.Persona, slot botclient.Command) bool {
+	return p.RestWithParty && p.Role == botclient.RoleDamage && p.SitMP == 0 && p.StandMP == 0 &&
 		InBotParty(w, slot) && !Leading(w)
 }
 
@@ -126,7 +128,7 @@ func restsAsMember(w *botclient.World, p *botclient.Persona, slot botclient.Comm
 // Brain.leaderStands; slot is the bot's party slot (the zero Command for a
 // brain with no link).
 func LeaderStands(w *botclient.World, p *botclient.Persona, slot botclient.Command) bool {
-	if !w.Self.Sitting || !restsAsMember(w, p, slot) {
+	if !w.Self.Sitting || !RestsAsMember(w, p, slot) {
 		return false
 	}
 	o := w.Objects[w.Party.LeaderID]
