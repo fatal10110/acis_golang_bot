@@ -60,20 +60,14 @@ func (l landing) holds(abnormal int32, now time.Time) bool {
 const rootLandSlack = 2 * time.Second
 
 // layerFight is the layer's record of the bot's casts on one opponent: its
-// skills' landings, the resists (139) per skill, and the landing of the
-// opponent's cast it last answered with an interrupt. It is owned by the
-// brain goroutine, kept in the opponent record while the player is in sight
-// and started anew when a duel with the player starts.
+// skills' landings and the resists (139) per skill. It is owned by the brain
+// goroutine, kept in the opponent record while the player is in sight and
+// started anew when a duel with the player starts. The cast order's fields (the
+// landing of the opponent's cast it last answered with an interrupt, the fight's
+// kind at the bot's first attack the counters read) come with the guards' third.
 type layerFight struct {
-	landed   map[int32]landing
-	resists  map[int32]int
-	answered time.Time
-	// kind is the fight's kind at the bot's first attack, counted in
-	// bot_pvp_fights_total, FightNone before it; interrupting is the landing
-	// time of the cast an interrupt sent answers, until its outcome counts,
-	// zero for none.
-	kind         FightKind
-	interrupting time.Time
+	landed  map[int32]landing
+	resists map[int32]int
 }
 
 // ownLast is the bot's own last cast at a player: a 139 is about it, and a

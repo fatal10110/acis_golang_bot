@@ -28,14 +28,18 @@ func TestMaySummon(t *testing.T) {
 		{"a clean summon", flagged, zones{}, Hooks{}, func(r *rig) { r.summon(summonID, "owner", Point{X: 30}, 0, 0) }, FightNone},
 		{"a flagged summon with the policy off", botclient.PvPPolicy{}, zones{}, Hooks{}, func(r *rig) { r.summon(summonID, "owner", Point{X: 30}, 1, 0) }, FightNone},
 		{
-			"a party member's summon", flagged, zones{}, Hooks{},
+			"a party member's summon", flagged,
+			zones{},
+			Hooks{},
 			func(r *rig) {
 				r.w.Party = botclient.Party{LeaderID: thirdID, Members: map[int32]*botclient.PartyMate{thirdID: {PartyMember: botclient.PartyMember{Name: "owner"}}}}
 				r.summon(summonID, "owner", Point{X: 30}, 1, 0)
 			}, FightNone,
 		},
 		{
-			"a clan mate's summon", flagged, zones{}, Hooks{},
+			"a clan mate's summon", flagged,
+			zones{},
+			Hooks{},
 			func(r *rig) {
 				r.w.Clan.ID = 7
 				r.feed(botclient.CharInfo{ObjectID: foeID, Name: "owner", ClanID: 7, Pos: Point{X: 30}}, t0)
@@ -43,28 +47,36 @@ func TestMaySummon(t *testing.T) {
 			}, FightNone,
 		},
 		{
-			"a flagged owner in sight is fought first", flagged, zones{}, Hooks{},
+			"a flagged owner in sight is fought first", flagged,
+			zones{},
+			Hooks{},
 			func(r *rig) {
 				r.player(foeID, "owner", Point{X: 30}, 1, 0)
 				r.summon(summonID, "owner", Point{X: 30}, 1, 0)
 			}, FightNone,
 		},
 		{
-			"a flagged owner in sight, the summon pays", flagged, zones{}, pays,
+			"a flagged owner in sight, the summon pays", flagged,
+			zones{},
+			pays,
 			func(r *rig) {
 				r.player(foeID, "owner", Point{X: 30}, 1, 0)
 				r.summon(summonID, "owner", Point{X: 30}, 1, 0)
 			}, FightNPC,
 		},
 		{
-			"a clean owner in sight: the summon is fought by its own flag", flagged, zones{}, Hooks{},
+			"a clean owner in sight: the summon is fought by its own flag", flagged,
+			zones{},
+			Hooks{},
 			func(r *rig) {
 				r.player(foeID, "owner", Point{X: 30}, 0, 0)
 				r.summon(summonID, "owner", Point{X: 30}, 1, 0)
 			}, FightNPC,
 		},
 		{
-			"a dead flagged owner is no reason to wait", flagged, zones{}, Hooks{},
+			"a dead flagged owner is no reason to wait", flagged,
+			zones{},
+			Hooks{},
 			func(r *rig) {
 				r.player(foeID, "owner", Point{X: 30}, 1, 0)
 				r.w.Object(foeID).Dead = true
@@ -73,7 +85,8 @@ func TestMaySummon(t *testing.T) {
 		},
 		{"in an arena, the owner out of sight", flagged, arena, Hooks{}, func(r *rig) { r.summon(summonID, "owner", Point{X: 30}, 1, 0) }, FightNone},
 		{
-			"in an arena the owner is fought first, inside it", flagged, arena, Hooks{},
+			"in an arena the owner is fought first, inside it", flagged, arena,
+			Hooks{},
 			func(r *rig) {
 				r.player(foeID, "owner", Point{X: 30}, 0, 0)
 				r.summon(summonID, "owner", Point{X: 30}, 0, 0)

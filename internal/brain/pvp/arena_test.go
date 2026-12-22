@@ -1,9 +1,8 @@
 package pvp
 
 import (
-	"time"
-
 	"testing"
+	"time"
 
 	"github.com/fatal10110/acis_golang_bot/internal/botclient"
 	"github.com/fatal10110/acis_golang_bot/internal/datapack"
