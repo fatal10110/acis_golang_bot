@@ -414,7 +414,7 @@ func (b *Brain) hopWalkAt(v *npcVisit) {
 // hopStand gives visit v, a trainer in sight away on a hop, the stand point
 // closeIn would not find: the ground the planner routes to within talkReach
 // of the trainer (hopGround), when no stand point with an open line to it
-// exists and the bot is not within reach already. closeIn (visit.go) takes a
+// that the walker routes to exists and the bot is not within reach already. closeIn (visit.go) takes a
 // stand point given and walks to it.
 func (b *Brain) hopStand(v *npcVisit, now time.Time) {
 	h := &b.train.hop
@@ -426,10 +426,17 @@ func (b *Brain) hopStand(v *npcVisit, now time.Time) {
 	if within3(from, to, talkReach) {
 		return
 	}
-	if _, ok := b.walker().standPoint(from, to, visitTalkRange, nav.StandLine, 0); ok {
-		return
-	}
 	h.left, h.capped = h.searches(), false
+	if sp, ok := b.walker().standPoint(from, to, visitTalkRange, nav.StandLine, 0); ok {
+		// The graph puts platforms no walk reaches in the bot's SCC
+		// (#1411): a line stand point is taken only when the walker
+		// routes to it.
+		if _, routed := b.hopRoute(hopPair{from: from, to: sp}, func(w *walker) (Point, bool) {
+			return sp, w.routes(from, sp)
+		}); routed {
+			return
+		}
+	}
 	if g, ok := b.hopGround(h.place.at, to); ok {
 		v.stand, v.standFor, v.noLine = g, to, true
 	}

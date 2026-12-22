@@ -90,6 +90,19 @@ func TestOwnerTrainerHop(t *testing.T) {
 				if w.walkAt == (Point{}) || !within3(w.walkAt, w.at, talkReach) || !b.walker().routes(landing, w.walkAt) {
 					t.Fatalf("walk to trainer %d at %v goes to %v, want ground within %d of it that the walker routes to", w.npcID, w.at, w.walkAt, talkReach)
 				}
+				// The trainer comes into sight on the way: the visit's stand point
+				// is ground the walker routes to within the interaction distance
+				// (hopStand), not a platform cell the graph puts in the SCC.
+				b.world.Apply(NPCInfo{ObjectID: trainerObj, NPCID: w.npcID, Pos: w.at}, now)
+				v := &b.train.v
+				v.obj = trainerObj
+				b.hopStand(v, now)
+				if _, ok := b.closeIn(v, visitArrive, now); v.stand == (Point{}) && !ok {
+					t.Fatalf("trainer %d in sight from the landing: no stand point given", w.npcID)
+				}
+				if v.stand != (Point{}) && (!within3(v.stand, w.at, visitTalkRange) || !b.walker().routes(landing, v.stand)) {
+					t.Fatalf("trainer %d in sight: stand point %v, want ground within %d of it that the walker routes to", w.npcID, v.stand, visitTalkRange)
+				}
 			})
 		}
 	}
