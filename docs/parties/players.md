@@ -121,7 +121,10 @@ crossing alone flips neither. Its leader leaving that town still drops it (`leas
   `TeleportToLocation`, shown to every player in sight of the jumper, carries the destination,
   `leaderWatch.landing`): a bot out of town recalls
   `leaderRecallDelay` (2 s) later under rule `leader`, not after `LeaderWait`: a Scroll of Escape
-  when it carries one and nothing attacks it (`safeToEscape`), else `/unstuck` (`chaseRecall`).
+  when it carries one and nothing attacks it (`safeToEscape`) and its own escape town (where the
+  scroll lands it: the restart point of its region, `escapeTown`) is the town the leader landed in,
+  else `/unstuck` (`chaseRecall`; it lands in the member's own town too, whence the gatekeeper trip
+  to the leader's town follows, #1225).
   One `UseItem`, again only `escapeRetry` after the recall cast ended with no teleport; `/unstuck`
   goes through the escape breaker and stops at the server's refusal as before. A leader lying dead
   in sight is sat by (`byLeaderBody`) for its resurrection; its restart is the teleport. In town
