@@ -93,10 +93,12 @@ entry as the hook of the package that reads it:
    the gather and its buffer half (`TestGathering*`, `TestBufferGatherHold`) and the head back
    (`TestHeadBackTick*`, `TestHeadBackLeaderChange`, `TestHeadBackLowerTrip`,
    `TestHeadBackStarterTrip`).
-9. **Defensive guards.** `stranded()` also reads `Spots.Stuck()` and `Farm().Held/Beside`; the pick
-   clears its reason at its start (`spots/claim.go`), so no state reached through the exported
-   surface has a stale reason with either set. `TestStrandedHolds` pins the answer; the checks only
-   keep the answer right should a later pick leave a reason behind.
+9. **The guards of `stranded()`.** `Held` is live: a go order claims through `Spots.GoTo`
+   (`spots/goto.go`), which sets the held spot without a pick and leaves the pick's old reason, so
+   without the check a bot sent to a spot would still be stranded (`TestStrandedHolds`). `Stuck` and
+   `Beside` are defensive: the pick clears its reason at its start (`spots/claim.go`), the earning
+   claim returns before a reason is set, and a stuck bot never picks, so no state of the exported
+   surface has a reason with either.
 
 ## Exports added outside the package
 

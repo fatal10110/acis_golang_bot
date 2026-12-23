@@ -161,10 +161,11 @@ func TestStranded(t *testing.T) {
 }
 
 // TestStrandedHolds checks the states the stranding leaves alone: the bot holds a spot, or
-// the earning mode gave up on it and holds it in town (Spots.Stuck). Each is the pick's
-// own state after the reason "no spot" was the latest: the pick clears its reason at its
-// start (claim.go), so the checks of Held, Beside and Stuck in stranded() are defensive
-// and a row can only pin the answer.
+// the earning mode gave up on it and holds it in town (Spots.Stuck). The pick clears its
+// reason at its start (claim.go), so a spot a pick claims leaves none behind; a go order
+// claims through Spots.GoTo, which sets the held spot and leaves the old reason, so the
+// check of Held in stranded() is the one that answers "not stranded" for a bot sent to a spot.
+// Stuck and Beside are defensive: no state of the exported surface leaves a reason with them.
 func TestStrandedHolds(t *testing.T) {
 	t.Run("a spot held", func(t *testing.T) {
 		r := carryMember(t, false, false)
@@ -175,6 +176,19 @@ func TestStrandedHolds(t *testing.T) {
 		r.end(at(3*time.Second), true)
 		if r.p.Stranded() {
 			t.Fatal("stranded holding a spot")
+		}
+	})
+	t.Run("sent to a spot by a go order, the old reason standing", func(t *testing.T) {
+		r := carryMember(t, true, false)
+		r.end(at(3*time.Second), true)
+		if _, err := r.sp.GoTo("home", at(4*time.Second)); err != nil {
+			t.Fatal(err)
+		}
+		if !r.sp.Farm().Held || !r.sp.Stranding() {
+			t.Fatalf("farm %+v, stranding %v: want a held spot and the pick's reason standing", r.sp.Farm(), r.sp.Stranding())
+		}
+		if r.p.Stranded() {
+			t.Fatal("stranded holding the spot a go order sent it to")
 		}
 	})
 	t.Run("given up on by the earning mode", func(t *testing.T) {
