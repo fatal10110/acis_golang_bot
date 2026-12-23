@@ -286,8 +286,11 @@ type shopVisit struct {
 	sale []sellRow
 	// asked counts the windows the visit asked for.
 	asked int
-	// nextAt is when the bot may start the next visit.
-	nextAt time.Time
+	// nextAt is when the bot may start the next visit. missAt is the nextAt a
+	// search that found no merchant set: a teleport ends that wait
+	// (teleported), unless another write has moved nextAt since, as an ended
+	// visit's does.
+	nextAt, missAt time.Time
 	// armed is set when the gear errand wore a bow during the visit and
 	// the bot carries too few of its arrows (armedBow): the visit ends
 	// with the next one due at once instead of after shopRetry.
@@ -328,9 +331,17 @@ func (sh *shopVisit) end(now time.Time, shun bool) {
 // through no fault of its own, so it is not shunned, and the next visit,
 // to a merchant near the landing, is due at once instead of shopRetry
 // later (#732). The drop ends no round, the visit near the landing does:
-// the town preparation gate (preparing) stays as it was.
-func (sh *shopVisit) teleported(now time.Time) {
+// the town preparation gate (preparing) stays as it was. A search that found no
+// merchant waits shopRetry too, and the landing is a new place, a new search:
+// the teleport ends that wait, and only that one, not the wait of a visit that
+// ended or gave up (#1451), and not at the landing of a supply trip that goes
+// on (tripOn): the bot is only passing through, to the gatekeeper that takes it
+// to the town of its goal, and a visit on the way would come before the hop.
+func (sh *shopVisit) teleported(now time.Time, tripOn bool) {
 	if !sh.v.active() {
+		if !tripOn && !sh.missAt.IsZero() && sh.nextAt.Equal(sh.missAt) {
+			sh.nextAt = now
+		}
 		return
 	}
 	*sh = shopVisit{
@@ -634,6 +645,7 @@ func (b *Brain) startShop(now time.Time) bool {
 	}
 	if !best.v.active() {
 		sh.nextAt = now.Add(shopRetry)
+		sh.missAt = sh.nextAt
 		sh.rounds++
 		return false
 	}
