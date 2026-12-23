@@ -54,6 +54,7 @@ type BookBought struct{}
 // visit, the customer chain's withdrawal, the second armor set's fetch and the
 // hand-over's post (the present townArrival's writes).
 type TownArrived struct{}
+
 // ClassChanged is the bot's class changed at a class master: the visit saw the
 // new class in UserInfo. Classchange emits it from its rule, and the trainer
 // takes it as its handler trainClassChanged (a trainer visit is due at once:
