@@ -18,7 +18,7 @@ package botclient_test
 //     TestWarMarkEndsWithTheClan holds it).
 //   - TestSpecOrderKarmaFilterBeforeRules is tagged training as well: at karma
 //     0 it wants the bot to click the trainer, the row "train" of the training
-//     feature, so it is not due until that lands.
+//     feature, so it registers with that feature (spec_brains_training_test.go).
 func init() {
 	registerSpecs(
 		TestSpecFirstDecisionToFightBack,

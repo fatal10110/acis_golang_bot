@@ -188,19 +188,18 @@ var derivedKinds = []derivedList{
 	// only behind a loading screen (OwnWarp.Fast), each handler reading it.
 	// The gatekeeper flag is read before tripWarp ends the trip.
 	{of: facts.OwnWarp{}, names: []string{
-		"anchor", "stayPause", "spotArrived", "gatekeeperFlag", "arenaWarp", "siegeWarp", "tripWarp",
+		"anchor", "stayPause", "spotArrived", "gatekeeperFlag", "trainWarp", "arenaWarp", "siegeWarp", "tripWarp",
 		"shopWarp", "shadowWarp", "exchangeWarp", "supplyWarp",
 	}},
 	// spots emits it when a spot is claimed after a landing: the trip's onward
 	// count ends.
 	{of: facts.SpotClaimed{}, names: []string{"onwardEnd"}},
 	// the shop emits it from its inventory handler when a spellbook a trainer asked
-	// for arrived; training's handler takes it (it is not written yet: the name is
-	// absent until then).
+	// for arrived; training's handler takes it.
 	{of: facts.BookBought{}, names: []string{"booksBought"}},
 	// classchange emits it when the bot's class changed under its visit: the
-	// trainer's visit is due at once (training's trainClassChanged, which lands
-	// with training; a name no feature registered is dropped).
+	// trainer's visit is due at once (training's trainClassChanged; a name no
+	// feature registered is dropped).
 	{of: facts.ClassChanged{}, names: []string{"trainClassChanged"}},
 	// orders emits it; the kernel's own handler takes it.
 	{of: facts.LogoutOrdered{}, names: []string{"logoutOrdered"}},

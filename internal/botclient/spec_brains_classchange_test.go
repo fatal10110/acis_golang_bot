@@ -7,7 +7,7 @@ package botclient_test
 // (TestSpecClassChangeNoble, ...NobleBeforeProfession, ...NobleDue and
 // ...GMSetClass, which ends at the noble link) are tagged classchange and
 // olympiad, and register with olympiad; TestSpecClassChangeTransfer is tagged
-// training and registers with it.
+// training and registers with it (spec_brains_training_test.go).
 func init() {
 	registerSpecs(
 		TestSpecClassChangeDue,
