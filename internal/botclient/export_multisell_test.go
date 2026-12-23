@@ -147,3 +147,46 @@ func msGearTravel(extra map[int32]datapack.Item) *TravelMap {
 	gear, shopGear := indexGear(msTemplatesWith(extra), cheapest)
 	return &TravelMap{spawns: spawns, shops: shops, cheapest: cheapest, spawnedSold: spawnedSold(shops, spawns), gear: gear, shopGear: shopGear}
 }
+
+// The luxury exchange's cast: Galladucci (merchant 30097), whose list
+// 300974001 makes the C sword from 5 Crystal C and 25 Crystal D, for a bot
+// carrying the crystals.
+const (
+	LuxuryMerchantNPC = luxuryMerchant
+	LuxuryMerchantObj = luxuryObj
+	LuxuryCrystalsC   = luxuryC
+	LuxuryCrystalsD   = luxuryD
+)
+
+// LuxuryPage is the merchant's first page, linking the list, LuxuryShown the
+// list as shown with c Crystal C in the row, and LuxuryMade the sword it
+// makes.
+var (
+	LuxuryPage = luxuryPage
+	LuxuryMade = Item{ObjectID: 631, TemplateID: cSword, Count: 1, BodySlot: partRHand}
+)
+
+func LuxuryShown(c int32) MultiSellList { return luxuryShown(c) }
+
+// LuxuryCrystalC is n Crystal C carried.
+func LuxuryCrystalC(n int32) Item { return crystalCStack(n) }
+
+// LuxuryTravel is game data of the luxury exchange: DualTravel's, the
+// crystals' reference prices (a carried crystal costs half of one), and
+// Galladucci at (3000, 0) with list 300974001.
+func LuxuryTravel() *TravelMap {
+	m := DualTravel()
+	m.prices = crystalRefs
+	row := datapack.MultisellRow{
+		Ingredients: []datapack.MultisellItem{{ItemID: crystalC, Count: luxuryC}, {ItemID: crystalD, Count: luxuryD}},
+		Products:    []datapack.MultisellItem{{ItemID: cSword, Count: 1}},
+	}
+	list := &multisellList{
+		name: luxuryLists[0], id: luxuryListID, rows: []datapack.MultisellRow{row},
+		reach: []MultisellReach{{npc: luxuryMerchant, bypasses: []string{"multisell " + luxuryLists[0]}}},
+	}
+	m.multisells[cSword] = []MultisellSource{{list: list}}
+	m.luxuryGear = indexExchangeGear(m.multisells, m.gear, luxuryLists...)
+	m.spawns[luxuryMerchant] = []Point{{X: 3000}}
+	return m
+}
