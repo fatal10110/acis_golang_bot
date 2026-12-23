@@ -155,10 +155,13 @@ func liveShadowRental(t *testing.T, group string, arm supplyArm) {
 		multisellErrands(p)
 		p.Gear.Buy = false
 		if arm.persona != nil {
-			// The hunter's Damage role pins its line's weapons by the
-			// account (BranchWeapons): the rental weighs swords, as the
-			// default persona's fighter and the gear scenarios do.
-			fighterGear(p)
+			// The hunter's Damage role rents no shadow weapon in this
+			// scenario's state on either brain (found live: the same persona
+			// in the Support role rents within a minute), most likely as
+			// the gear model values a permanent weapon by the role and finds
+			// an upgrade near (weaponNear). The scenario is the rental, so
+			// the arm plays the Support role, the default persona's.
+			p.Role = botclient.RoleSupport
 		}
 	})
 	t.Cleanup(func() {

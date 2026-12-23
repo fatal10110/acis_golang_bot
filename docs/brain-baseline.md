@@ -103,6 +103,31 @@ hunter, and its batch costs about 1.1 times. This does not measure a visit or a 
 merchant and no scroll): the cost of those is the live scenarios' wall time, not a decision's. Nothing fails on
 these numbers; CI prints them.
 
+### One step, the hunter with the town errands on both brains (#1161)
+
+The same benchmarks with the hunter with the town errands (`botclient.HunterTownPersona`: the supplies and the
+trainer, gear, class change, dyes, enchanting, rental and exchange, Newbie Guide, warehouse, Seven Signs and town
+hops) beside the hunter and the supplies, `-bench BenchmarkBrains -benchmem -count=3`, the middle of the three,
+go1.27.1 linux/amd64, AMD Ryzen 7 5800X (WSL), 2026-12-23. The box was busy with other lanes and one live e2e run (load average
+8 to 12; a second run at 8 to 24 gave the same bytes and allocations and times two to four times these), so a time
+is good to about 30 %, a column pair is from one run, and only the bytes and the allocations are exact. The
+sub-benchmark `town/<crowd>/<brain>` is the persona's; the bot has no travel map, so no errand finds an NPC to
+visit and a decision pays the rules' own bookkeeping, as in the tables above.
+
+| Step | Hunter, present | Hunter, new | Supplies, present | Supplies, new | Town, present | Town, new |
+| --- | --- | --- | --- | --- | --- | --- |
+| Decision, alone | 4,209 ns, 1,374 B, 16 allocs | 5,158 ns, 2,909 B, 12 allocs | 4,347 ns, 1,374 B, 16 allocs | 6,911 ns, 2,909 B, 12 allocs | 6,927 ns, 1,374 B, 16 allocs | 8,853 ns, 2,909 B, 12 allocs |
+| Decision, crowd of 30 | 3,686 ns, 1,374 B, 16 allocs | 4,458 ns, 2,909 B, 12 allocs | 6,161 ns, 1,374 B, 16 allocs | 7,589 ns, 2,909 B, 12 allocs | 11,928 ns, 1,374 B, 16 allocs | 14,507 ns, 2,909 B, 12 allocs |
+| Batch of 21 events, crowd of 30 | 5,380 ns, 352 B, 1 alloc | 5,705 ns, 352 B, 1 alloc | 5,564 ns, 352 B, 1 alloc | 5,800 ns, 352 B, 1 alloc | 5,576 ns, 352 B, 1 alloc | 6,167 ns, 352 B, 1 alloc |
+
+Read: the errands add no byte and no allocation to a decision or a batch on either brain (the same 1,374 B and
+2,909 B as the hunter's), and the batch costs what the supplies' did. A decision in a crowd of 30 costs about
+twice the supplies' on both brains in each of the three runs (the errands' rows read the crowd for the NPCs they
+visit, each of them before it finds there is nothing to do), and the new brain's stays between 1.2 and 1.3 times
+the present brain's, as for the other personas. A decision a second is still under 15 microseconds of one core. This does not
+measure a visit (no travel map, so no merchant, trainer or keeper): that cost is the live scenarios' wall time,
+not a decision's. Nothing fails on these numbers; CI prints them.
+
 ## The meter beside the brain (ME5)
 
 The meter is one `session meter` line per session. The brain's own figures are its `bot: died`

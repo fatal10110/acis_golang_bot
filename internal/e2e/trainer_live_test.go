@@ -90,6 +90,11 @@ func liveTrainer(t *testing.T, group string, arm supplyArm) {
 			return fmt.Sprintf("no AcquireSkillList (rule %q)", rule)
 		case rule == "train":
 			return "the visit goes on"
+		case asked && skillLevel(f, skillHeal) < healAt1:
+			// The trainer asked for its book and the GM gave it: the bot's
+			// next visit learns the skill (a character that has never learned
+			// Heal, a fresh account, takes this way).
+			return fmt.Sprintf("waits to learn Heal after its book (level %d)", skillLevel(f, skillHeal))
 		}
 		return ""
 	})
