@@ -11,6 +11,7 @@ package botclient_test
 import (
 	"bytes"
 	"reflect"
+	"slices"
 	"strconv"
 	"testing"
 	"time"
@@ -414,18 +415,19 @@ const (
 	craftWeaponB int32 = 0x10000501
 )
 
-// Features: crafting.
-//
-// A crafter with Crystallize withdraws the warehouse's gear whose crystals are
-// worth more than it, along with the plan's materials, and crystallizes each
-// piece (RequestCrystallizeItem, one per answer, at least CraftGap apart)
-// before it crafts; the crystals are then deposited with what the cycle made.
-// Its own spare of the same template is never crystallized.
-func TestSpecCrafterCrystallizes(t *testing.T) {
+// craftCrystalStart plays a crafter with Crystallize 1 that looked at a clan
+// warehouse holding two D weapons, withdrew them and sent the first
+// RequestCrystallizeItem: the spec, the two weapons as the bot carries them
+// and the frame of the first crystallize. It carries a spare weapon of its own.
+func craftCrystalStart(t *testing.T, tweak ...func(*botclient.BrainConfig)) (s *spec, gotA, gotB botclient.Item, first botclient.Sent) {
+	t.Helper()
 	cfg := craftConfig()
 	cfg.Travel = botclient.CraftCrystalTravel()
+	for _, f := range tweak {
+		f(&cfg)
+	}
 	own := botclient.Item{ObjectID: 400, TemplateID: botclient.CraftWeapon, Count: 1}
-	s := craftEnter(t, cfg, []botclient.Item{stack(100, adenaItem, 1000), own}, botclient.SkillList{Skills: []botclient.KnownSkill{
+	s = craftEnter(t, cfg, []botclient.Item{stack(100, adenaItem, 1000), own}, botclient.SkillList{Skills: []botclient.KnownSkill{
 		{ID: botclient.CreateItemSkill, Level: 1}, {ID: botclient.CraftCrystallizeSkill, Level: 1},
 	}})
 	list := botclient.WarehouseWithdrawList{Type: botclient.ClanWarehouse, Items: []botclient.WarehouseItem{
@@ -436,10 +438,22 @@ func TestSpecCrafterCrystallizes(t *testing.T) {
 	s.craftRaw(craftWarehouseRule, craftWithin, botwire.EncodeWarehouseRequest(opcode.GameClientSendWarehouseWithdraw, []botwire.WarehouseRow{
 		{Object: craftWeaponA, Item: botclient.CraftWeapon, Count: 1}, {Object: craftWeaponB, Item: botclient.CraftWeapon, Count: 1},
 	}))
-	gotA := botclient.Item{ObjectID: 500, TemplateID: botclient.CraftWeapon, Count: 1}
-	gotB := botclient.Item{ObjectID: 501, TemplateID: botclient.CraftWeapon, Count: 1}
+	gotA = botclient.Item{ObjectID: 500, TemplateID: botclient.CraftWeapon, Count: 1}
+	gotB = botclient.Item{ObjectID: 501, TemplateID: botclient.CraftWeapon, Count: 1}
 	s.feed(botclient.InventoryUpdate{Changes: []botclient.ItemChange{{State: botclient.ItemAdded, Item: gotA}, {State: botclient.ItemAdded, Item: gotB}}})
-	first := s.craftRaw(craftRule, craftWithin, botwire.EncodeRequestCrystallizeItem(gotA.ObjectID, 1))
+	first = s.craftRaw(craftRule, craftWithin, botwire.EncodeRequestCrystallizeItem(gotA.ObjectID, 1))
+	return s, gotA, gotB, first
+}
+
+// Features: crafting.
+//
+// A crafter with Crystallize withdraws the warehouse's gear whose crystals are
+// worth more than it, along with the plan's materials, and crystallizes each
+// piece (RequestCrystallizeItem, one per answer, at least CraftGap apart)
+// before it crafts; the crystals are then deposited with what the cycle made.
+// Its own spare of the same template is never crystallized.
+func TestSpecCrafterCrystallizes(t *testing.T) {
+	s, gotA, gotB, first := craftCrystalStart(t)
 	crystals := botclient.Item{ObjectID: 600, TemplateID: botclient.CraftCrystals, Count: botclient.CraftCrystalCount}
 	s.feed(botclient.SystemMessage{ID: botclient.CraftMsgCrystallized}, botclient.InventoryUpdate{Changes: []botclient.ItemChange{
 		{State: botclient.ItemRemoved, Item: gotA}, {State: botclient.ItemAdded, Item: crystals},
@@ -458,4 +472,123 @@ func TestSpecCrafterCrystallizes(t *testing.T) {
 	s.craftRaw(craftWarehouseRule, craftWithin, botwire.EncodeWarehouseRequest(opcode.GameClientSendWarehouseDeposit, []botwire.WarehouseRow{
 		{Object: crystals.ObjectID, Item: crystals.TemplateID, Count: crystals.Count},
 	}))
+}
+
+// Features: crafting.
+//
+// A crafter whose Crystallize is too low for a piece (the server answers
+// CrystallizeLevelTooLow, alone for a missing skill and with ActionFailed for
+// a grade too high: the same message to the bot) stops crystallizing: no
+// second RequestCrystallizeItem follows, the two weapons are deposited whole,
+// the bot's own spare kept, and the refusal counts toward the failure breaker.
+func TestSpecCrafterCrystallizeTooLow(t *testing.T) {
+	for _, tt := range []struct {
+		name   string
+		streak int
+		want   botclient.CraftOutcome
+	}{
+		{"counts one failure", 0, botclient.CraftCycleNothing},
+		{"trips a breaker of one", 1, botclient.CraftCycleTripped},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			s, gotA, gotB, _ := craftCrystalStart(t, func(cfg *botclient.BrainConfig) {
+				if tt.streak > 0 {
+					cfg.Persona.Crafter.FailStreak = tt.streak
+				}
+			})
+			s.feed(botclient.SystemMessage{ID: botclient.CraftMsgCrystallizeLevelTooLow})
+			s.gearQuiet(craftRule, 30*time.Second)
+			whole := func(it botclient.Item) botwire.WarehouseRow {
+				return botwire.WarehouseRow{Object: it.ObjectID, Item: it.TemplateID, Count: it.Count}
+			}
+			s.craftVisit(craftDepositLink, botclient.WarehouseDepositList{Type: botclient.ClanWarehouse, Adena: 1000, Items: []botclient.WarehouseItem{
+				{ObjectID: gotA.ObjectID, TemplateID: gotA.TemplateID, Count: 1}, {ObjectID: gotB.ObjectID, TemplateID: gotB.TemplateID, Count: 1},
+			}})
+			s.craftRaw(craftWarehouseRule, craftWithin, botwire.EncodeWarehouseRequest(opcode.GameClientSendWarehouseDeposit, []botwire.WarehouseRow{whole(gotA), whole(gotB)}))
+			s.feed(botclient.InventoryUpdate{Changes: []botclient.ItemChange{{State: botclient.ItemRemoved, Item: gotA}, {State: botclient.ItemRemoved, Item: gotB}}})
+			s.framesFor(5 * time.Second)
+			if st := s.d.Bot().Status().Crafter; st.Last.Outcome != tt.want {
+				t.Fatalf("crafter status = %+v, want the cycle to end %v", st, tt.want)
+			}
+		})
+	}
+}
+
+// Features: crafting.
+//
+// A crafter publishes its entry on the clan's board with the grades of the
+// shots it can make now (what the members read before they order shots): a
+// shot recipe in its book within its Create Item level, with the crystals of
+// a craft in its pool (carried, or in the clan warehouse, less what the board
+// credits to members), or shots already in the warehouse. With none of these
+// the entry has no grade.
+func TestSpecCrafterPublishesShotGrades(t *testing.T) {
+	crystals := botclient.Item{ObjectID: 600, TemplateID: botclient.CraftCrystals, Count: 1}
+	shots := botclient.WarehouseItem{ObjectID: 0x10000403, TemplateID: botclient.ClanSoulshot, Count: 100}
+	for _, tt := range []struct {
+		name     string
+		carried  []botclient.Item
+		stored   []botclient.WarehouseItem
+		credited bool
+		level    int32
+		want     []int
+	}{
+		{name: "crystals carried", carried: []botclient.Item{crystals}, level: 2, want: []int{1}},
+		{name: "crystals in the warehouse", stored: []botclient.WarehouseItem{{ObjectID: 0x10000404, TemplateID: botclient.CraftCrystals, Count: 1}}, level: 2, want: []int{1}},
+		{name: "shots in the warehouse", stored: []botclient.WarehouseItem{shots}, level: 2, want: []int{1}},
+		{name: "no crystals", level: 2},
+		{name: "crystals in the warehouse are a member's", stored: []botclient.WarehouseItem{{ObjectID: 0x10000404, TemplateID: botclient.CraftCrystals, Count: 1}}, credited: true, level: 2},
+		{name: "Create Item too low", carried: []botclient.Item{crystals}, level: 1},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			cfg := craftConfig()
+			cfg.Travel = botclient.CraftCrystalTravel()
+			board := cfg.CraftBoard
+			if tt.credited {
+				craftCredit(t, board, "Member", botclient.CraftCrystals, 1)
+			}
+			s := craftEnterOf(t, cfg, craftSelf(), []botclient.Event{
+				botclient.RecipeBookItemList{Dwarven: true, MaxMP: 100, Recipes: []int32{craftRecipe, botclient.ClanShotRecipe}},
+				botclient.RecipeBookItemList{MaxMP: 100},
+			}, append([]botclient.Item{stack(100, adenaItem, 1000)}, tt.carried...),
+				botclient.SkillList{Skills: []botclient.KnownSkill{{ID: botclient.CreateItemSkill, Level: tt.level}}})
+			s.craftVisit(craftWithdrawLink, botclient.WarehouseWithdrawList{Type: botclient.ClanWarehouse, Items: tt.stored})
+			s.framesFor(10 * time.Second)
+			es := board.Crafters(craftClan)
+			if len(es) != 1 || !slices.Equal(es[0].ShotGrades, tt.want) {
+				t.Fatalf("board crafters = %+v, want one entry with shot grades %v", es, tt.want)
+			}
+		})
+	}
+}
+
+// Features: crafting, warehouse.
+//
+// A crafter whose clan warehouse keeper is out of sight walks to the keeper's
+// spawn for its look (the warehouse errand's walk, which the cycle's request
+// starts): the first frame is a walk toward the spawn, and once the bot stands
+// near it and the keeper is in sight the visit goes on from there, to the link
+// of the clan warehouse.
+func TestSpecCrafterWalksToKeeper(t *testing.T) {
+	const spawnX, nearX = 3000, 2800
+	cfg := craftConfig()
+	cfg.Travel, cfg.Nav = botclient.CraftFarKeeperTravel(spawnX), botclient.FixtureNav(t)
+	s := newSpec(t, cfg)
+	s.enter(craftSelf(), knows(botclient.CreateItemSkill), craftBook()[0], craftBook()[1],
+		botclient.PledgeShowMemberListAll{ClanID: craftClan, Name: "Crafters", Leader: craftLeaderName},
+		botclient.ItemList{Items: []botclient.Item{stack(100, adenaItem, 1000)}})
+	rule, p := s.next(craftWithin)
+	walk, ok := p.(botwire.ClientMoveBackwardToLocation)
+	if !ok || rule != craftWarehouseRule || walk.To.X <= 0 || walk.To.X > spawnX {
+		t.Fatalf("first frame = rule %q %#v, want a walk of the warehouse rule toward the keeper's spawn", rule, p)
+	}
+	near := botclient.Point{X: nearX}
+	s.feed(botclient.MoveToLocation{ObjectID: selfID, Origin: near, Dest: near},
+		botclient.NPCInfo{ObjectID: craftKeeper, NPCID: botclient.KeeperNPC, Pos: botclient.Point{X: spawnX}})
+	click := botwire.ClientAction{ObjectID: craftKeeper, Origin: botwire.Point(near)}
+	s.craftWant(craftWarehouseRule, craftWithin, click)
+	s.feed(botclient.MyTargetSelected{ObjectID: craftKeeper})
+	s.craftWant(craftWarehouseRule, craftWithin, click)
+	s.feed(botclient.KeeperPage(craftKeeper))
+	s.craftWant(craftWarehouseRule, craftWithin, botwire.ClientRequestBypassToServer{Command: "npc_" + strconv.Itoa(int(craftKeeper)) + "_" + craftWithdrawLink})
 }

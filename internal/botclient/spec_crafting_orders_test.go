@@ -252,3 +252,189 @@ func TestSpecCraftOrderDelivered(t *testing.T) {
 		t.Fatalf("board orders %+v, want the order delivered and gone", os)
 	}
 }
+
+// craftWarehouseSteelObj is the Steel in the clan warehouse of the fill specs.
+const craftWarehouseSteelObj int32 = 0x10000401
+
+// craftSteelList is the clan warehouse's window holding n Steel.
+func craftSteelList(n int32) botclient.WarehouseWithdrawList {
+	return botclient.WarehouseWithdrawList{Type: botclient.ClanWarehouse, Items: []botclient.WarehouseItem{{ObjectID: craftWarehouseSteelObj, TemplateID: craftSteelTmpl, Count: n}}}
+}
+
+// craftBoardOrder posts an order of n Steel by member with its materials in and
+// returns its id.
+func craftBoardOrder(t *testing.T, board *botclient.CraftBoard, member string, n int64) botclient.OrderID {
+	t.Helper()
+	id, ok := board.Post(craftClan, member, craftOrderedProduct, n)
+	if !ok || !board.MaterialsIn(craftClan, id) {
+		t.Fatal("the member's order was refused by the board")
+	}
+	return id
+}
+
+// craftCredit credits member with n of product in the clan warehouse, as an
+// order another crafter made and delivered does.
+func craftCredit(t *testing.T, board *botclient.CraftBoard, member string, product int32, n int64) {
+	t.Helper()
+	id, ok := board.Post(craftClan, member, product, n)
+	if !ok || !board.MaterialsIn(craftClan, id) || !board.Claim(craftClan, id, craftOther, specStart) || !board.Crafted(craftClan, id, craftOther, specStart) {
+		t.Fatal("the credited order was refused by the board")
+	}
+	if _, ok := board.Deliver(craftClan, id, craftOther, n); !ok {
+		t.Fatal("the credited order was not delivered")
+	}
+}
+
+// Features: crafting.
+//
+// An order the clan crafter claims but holds no chain for (no ore left in the
+// pool) is filled from the steel the clan warehouse holds, whole count, free
+// of reservations: the order closes at once (delivered to its member's
+// credit), no craft goes out, and a GM's order is said in clan chat as for a
+// delivery. A count the warehouse does not hold stays on the board (#688).
+func TestSpecCrafterFillsFromWarehouse(t *testing.T) {
+	t.Run("a member's order", func(t *testing.T) {
+		cfg := craftConfig()
+		board := cfg.CraftBoard
+		craftBoardOrder(t, board, "Member", 3)
+		s := craftEnter(t, cfg, []botclient.Item{stack(100, adenaItem, 1000)})
+		s.craftVisit(craftWithdrawLink, craftSteelList(3))
+		s.gearQuiet(craftRule, 30*time.Second)
+		if os := board.Orders(craftClan, s.now); len(os) != 0 || board.Owned(craftClan, "Member")[craftSteelTmpl] != 3 {
+			t.Fatalf("orders %+v owned %v, want the order delivered from the warehouse", os, board.Owned(craftClan, "Member"))
+		}
+	})
+	t.Run("a GM's order", func(t *testing.T) {
+		cfg := craftConfig()
+		board := cfg.CraftBoard
+		if _, ok := board.PostCommand(craftClan, botclient.OrderByGM, "GM", craftOrderedProduct, 2); !ok {
+			t.Fatal("the GM's order was refused by the board")
+		}
+		s := craftEnter(t, cfg, []botclient.Item{stack(100, adenaItem, 1000)})
+		s.craftVisit(craftWithdrawLink, craftSteelList(2))
+		s.craftWant("announce", craftAnswerWithin, craftSaid(t, botwire.EncodeSay2("crafted 2 Steel for GM, in the clan warehouse", craftClanChat)))
+		if os := board.Orders(craftClan, s.now); len(os) != 0 {
+			t.Fatalf("orders %+v, want the order delivered", os)
+		}
+	})
+	t.Run("the warehouse holds part of the count", func(t *testing.T) {
+		cfg := craftConfig()
+		board := cfg.CraftBoard
+		craftBoardOrder(t, board, "Member", 3)
+		s := craftEnter(t, cfg, []botclient.Item{stack(100, adenaItem, 1000)})
+		s.craftVisit(craftWithdrawLink, craftSteelList(2))
+		s.gearQuiet(craftRule, 30*time.Second)
+		if os := board.Orders(craftClan, s.now); len(os) != 1 || os[0].State != botclient.OrderClaimed || board.Owned(craftClan, "Member")[craftSteelTmpl] != 0 {
+			t.Fatalf("orders %+v, want the order still claimed and nothing credited", os)
+		}
+	})
+	t.Run("the warehouse's steel is a member's", func(t *testing.T) {
+		cfg := craftConfig()
+		board := cfg.CraftBoard
+		craftCredit(t, board, "Other", craftSteelTmpl, 2)
+		craftBoardOrder(t, board, "Member", 3)
+		s := craftEnter(t, cfg, []botclient.Item{stack(100, adenaItem, 1000)})
+		s.craftVisit(craftWithdrawLink, craftSteelList(3))
+		s.gearQuiet(craftRule, 30*time.Second)
+		if os := board.Orders(craftClan, s.now); len(os) != 1 || os[0].State != botclient.OrderClaimed || board.Owned(craftClan, "Member")[craftSteelTmpl] != 0 {
+			t.Fatalf("orders %+v, want the order claimed, unfilled: only one steel is free of the 2 credited to another member", os)
+		}
+	})
+}
+
+// Features: crafting.
+//
+// An order whose steel the bot already carries (made before the order could
+// be claimed, #577) is crafted on the board at the look without a craft: the
+// cycle deposits the steel and the order is delivered once the server took it.
+// Only the whole count counts, and a shot the persona keeps as its own
+// supply is left in its bag.
+func TestSpecCrafterFillsFromBag(t *testing.T) {
+	t.Run("the whole count carried", func(t *testing.T) {
+		cfg := craftConfig()
+		board := cfg.CraftBoard
+		craftBoardOrder(t, board, "Member", 3)
+		s := craftEnter(t, cfg, []botclient.Item{stack(100, adenaItem, 1000), craftSteel(3)})
+		s.craftLook(0)
+		s.craftVisit(craftDepositLink, botclient.WarehouseDepositList{Type: botclient.ClanWarehouse, Adena: 1000, Items: []botclient.WarehouseItem{{ObjectID: craftSteelObj, TemplateID: craftSteelTmpl, Count: 3}}})
+		s.craftRaw(craftWarehouseRule, craftWithin, craftDepositFrame(3))
+		s.feed(botclient.InventoryUpdate{Changes: []botclient.ItemChange{{State: botclient.ItemRemoved, Item: craftSteel(3)}}})
+		s.framesFor(5 * time.Second)
+		if os := board.Orders(craftClan, s.now); len(os) != 0 || board.Owned(craftClan, "Member")[craftSteelTmpl] != 3 {
+			t.Fatalf("orders %+v owned %v, want the order delivered with the deposit", os, board.Owned(craftClan, "Member"))
+		}
+	})
+	t.Run("part of the count carried", func(t *testing.T) {
+		cfg := craftConfig()
+		board := cfg.CraftBoard
+		craftBoardOrder(t, board, "Member", 3)
+		s := craftEnter(t, cfg, []botclient.Item{stack(100, adenaItem, 1000), craftSteel(2)})
+		s.craftLook(0)
+		s.gearQuiet(craftWarehouseRule, 30*time.Second)
+		if os := board.Orders(craftClan, s.now); len(os) != 1 || os[0].State != botclient.OrderClaimed {
+			t.Fatalf("orders %+v, want the order still claimed", os)
+		}
+	})
+	t.Run("an own supply is kept", func(t *testing.T) {
+		cfg := craftConfig()
+		cfg.Persona.Shots = []int32{craftSteelTmpl}
+		board := cfg.CraftBoard
+		craftBoardOrder(t, board, "Member", 3)
+		s := craftEnter(t, cfg, []botclient.Item{stack(100, adenaItem, 1000), craftSteel(3)})
+		s.craftLook(0)
+		s.gearQuiet(craftWarehouseRule, 30*time.Second)
+		if os := board.Orders(craftClan, s.now); len(os) != 1 || os[0].State != botclient.OrderClaimed {
+			t.Fatalf("orders %+v, want the order still claimed: the steel is the bot's own", os)
+		}
+	})
+}
+
+// Features: crafting.
+//
+// What the board credits to the clan's members is theirs, not the crafter's:
+// with ten ore in the warehouse and three credited to a member, the crafter
+// plans and withdraws with seven, which is three crafts of two ore.
+func TestSpecCrafterLeavesMembersCredit(t *testing.T) {
+	cfg := craftConfig()
+	craftCredit(t, cfg.CraftBoard, "Member", craftOreTmpl, 3)
+	s := craftEnter(t, cfg, []botclient.Item{stack(100, adenaItem, 1000)})
+	s.craftLook(10)
+	s.craftVisit(craftWithdrawLink, craftWarehouseList(10))
+	s.craftRaw(craftWarehouseRule, craftWithin, craftWithdrawFrame(6))
+}
+
+// Features: crafting.
+//
+// A claim holds for ten minutes: an order a crafter claimed and could not
+// finish (its crafts unanswered, the breaker tripped) is refused to every other
+// crafter while the claim lives, and goes back to its materials deposited
+// when it has lapsed, for any crafter to claim.
+func TestSpecCrafterClaimLapses(t *testing.T) {
+	cfg := craftConfig()
+	board := cfg.CraftBoard
+	id := craftBoardOrder(t, board, "Member", 2)
+	s, _ := craftStarted(t, cfg, craftSelf())
+	if os := board.Orders(craftClan, s.now); len(os) != 1 || os[0].State != botclient.OrderClaimed {
+		t.Fatalf("orders %+v, want the order claimed by the crafter", os)
+	}
+	if board.Claim(craftClan, id, craftOther, s.now) {
+		t.Fatal("another crafter took the order under a live claim")
+	}
+	for range 2 {
+		s.craftWant(craftRule, craftWithin, botwire.ClientRequestRecipeItemMakeSelf{RecipeID: craftRecipe})
+	}
+	s.gearQuiet(craftRule, 2*time.Minute)
+	if st := s.d.Bot().Status().Crafter; st.Last.Outcome != botclient.CraftCycleTripped {
+		t.Fatalf("crafter status = %+v, want a tripped cycle", st)
+	}
+	if board.Claim(craftClan, id, craftOther, s.now) {
+		t.Fatal("another crafter took the order when the cycle tripped, before the claim lapsed")
+	}
+	s.gearQuiet(craftRule, 9*time.Minute)
+	if os := board.Orders(craftClan, s.now); len(os) != 1 || os[0].State != botclient.OrderMaterialsIn || os[0].Crafter != 0 {
+		t.Fatalf("orders %+v, want the lapsed claim given back to its materials deposited", os)
+	}
+	if !board.Claim(craftClan, id, craftOther, s.now) {
+		t.Fatal("another crafter could not take the order after the claim lapsed")
+	}
+}
