@@ -67,9 +67,10 @@ func (w *Warehouse) stashes(it Item) bool {
 // StashRows are the rows of the items the stash deposits (stashes), the heaviest stack
 // first, then by object id. With selling on (Shop.SellAt) it leaves what the shop
 // visit sells (junk): the stash never deposits for 30 adena a row what a merchant
-// would pay for. Off: none.
+// would pay for. Off: none; with the shop feature off too, because the shop decides
+// what the bot uses (supplies, shots, potions, the keep set) and the stash would bank them.
 func (w *Warehouse) StashRows() []Row {
-	if !w.on() || w.d.Cfg == nil || w.d.Cfg.Travel == nil {
+	if !w.on() || w.d.Shop == nil || w.d.Cfg == nil || w.d.Cfg.Travel == nil {
 		return nil
 	}
 	weights := w.d.Cfg.Travel.Weights()

@@ -16,6 +16,7 @@ func stashRig(t *testing.T, items ...botclient.Item) *rig {
 	t.Helper()
 	r := newRig(t, items...)
 	r.persona.Shop.Keep = []int32{skins, ore}
+	r.w.d.Shop = r.shop()
 	r.keeperAt(objA, keeperA, 100)
 	r.w.StashArrival()
 	return r
@@ -100,6 +101,15 @@ func TestStashRows(t *testing.T) {
 			t.Fatalf("rows %v, want the kept skins alone", got)
 		}
 	})
+	t.Run("no shop", func(t *testing.T) {
+		// The shop decides what the bot uses: without it the stash would bank the
+		// bot's own supplies, so it stashes nothing.
+		r := stashRig(t, bag...)
+		r.w.d.Shop = nil
+		if r.w.StashRows() != nil || r.w.HasStash() {
+			t.Fatal("a bot with the shop off has a stash")
+		}
+	})
 	t.Run("no travel map", func(t *testing.T) {
 		r := stashRig(t, bag...)
 		r.cfg.Travel = nil
@@ -129,6 +139,7 @@ func TestQueueStash(t *testing.T) {
 			name: "junk left to the shop", adena: 1000, wantStash: botclient.WarehouseNone,
 			edit: func(r *rig) { r.persona.Shop.Keep, r.persona.Shop.SellAt = nil, 5; r.w.d.Shop = r.shop() },
 		},
+		{name: "the shop is off", adena: 1000, edit: func(r *rig) { r.w.d.Shop = nil }, due: false},
 		{name: "not due", adena: 1000, edit: func(r *rig) { r.w.stashDue = false }},
 		{
 			name: "held", adena: 1000, wantStash: botclient.WarehouseFull,
@@ -160,6 +171,7 @@ func TestQueueStash(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			r := newRig(t, item(100, adena, tc.adena), item(102, skins, 10))
 			r.persona.Shop.Keep = []int32{skins}
+			r.w.d.Shop = r.shop()
 			r.persona.Warehouse.Reach = 1000
 			r.keeperAt(objA, keeperA, 100)
 			r.w.StashArrival()

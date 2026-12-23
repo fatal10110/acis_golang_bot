@@ -91,8 +91,12 @@ The present `stashes` read `uses` and `junk` of the shop; they are `Shop.Uses` a
 `preparing()` is `SupplyTrip.Preparing()`, not `PrepArmed`: it disarms the gate lazily, and
 `queueStash` calls it in the same place of its condition (after `Shop.Active()`, before the open
 is due). `spot.atSpot()` is `(Held || Beside) && Arrived` of `Spots.Farm()`, which is the present
-`farming() && arrived`. With the shop off `Shop.Uses` answers false, where the present `uses` is
-computed from the persona alone; a persona with the warehouse and without the shop is no preset.
+`farming() && arrived`. With the shop off `Shop.Uses` would answer false, where the present `uses` is
+computed from the persona alone, so the stash would bank the bot's potions, shots and keep set.
+The safe direction: `StashRows` answers none with no shop (`Deps.Shop` nil), so the bot stays
+slowed instead of banking its supplies. The remaining difference: with the shop off the present
+brain still stashes its kept, unused items; the new brain never stashes. Tested in
+`TestStashRows` ("no shop") and `TestQueueStash` ("the shop is off").
 
 ## The stash flag
 
