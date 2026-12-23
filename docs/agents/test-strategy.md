@@ -26,7 +26,8 @@ no network, no wall clock, no build tags.
   PR CI sets it to the datapack of the pinned release (`internal/serverpin`), so these tests and
   the generated files they check gate every PR. Locally, set it when the change touches what they
   read, and rewrite a stale generated file with the test's `-update-*` flag.
-  Such a test reads its binary's shared load (`shippedDatapack`, or another value made by
+  Such a test reads its binary's shared load (`shippedDatapack`, `shippedSpots` for the spots,
+  whose neighbours `Datapack.Spots()` works out on every call, or another value made by
   `datapacktest.Once`) and never writes it; `datapack.Load` of its own costs tens of seconds under
   `-race`, so it takes a private copy only when it must write. The package's `TestMain`
   (`datapacktest.Main`) fails the binary on a write to a shared value.
