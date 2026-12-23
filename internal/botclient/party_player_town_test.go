@@ -44,7 +44,8 @@ func TestPlayerPartyLeaderRecall(t *testing.T) {
 	tests := []struct {
 		name string
 		self Point
-		// land is where the leader teleported, the east town if zero.
+		// land is where the leader teleported, the town the bot's recall lands in
+		// (the nearest) if zero.
 		land  Point
 		items []Item
 		edit  func(t *testing.T, b *Brain)
@@ -57,6 +58,9 @@ func TestPlayerPartyLeaderRecall(t *testing.T) {
 	}{
 		{name: "a scroll: reads it", self: field, items: []Item{soeStack(2)}, rule: "leader", want: ActUseItem, item: scrollOfEscape},
 		{name: "no scroll: /unstuck", self: field, rule: "leader", want: ActUserCommand},
+		// #1225: the scroll and /unstuck land the member in its own escape town.
+		{name: "a scroll, the leader in another town: waits", self: field, land: east, items: []Item{soeStack(2)}, rule: "leader", want: ActHold},
+		{name: "no scroll, the leader in another town: waits", self: field, land: east, rule: "leader", want: ActHold},
 		{name: "teleport to no town: waits", self: field, land: Point{X: 90000}, items: []Item{soeStack(2)}, rule: "leader", want: ActHold},
 		{name: "teleport to no town, no scroll: waits", self: field, land: Point{X: 90000}, rule: "leader", want: ActHold},
 		{
@@ -92,7 +96,7 @@ func TestPlayerPartyLeaderRecall(t *testing.T) {
 			b := playerMember(t, tt.self, Point{X: tt.self.X + 300}, twoTowns, tt.items...)
 			land := tt.land
 			if land == (Point{}) {
-				land = east
+				land = town
 			}
 			handleAt(t, b, lost, TeleportToLocation{ObjectID: slotLeaderID, Pos: land}, DeleteObject{ObjectID: slotLeaderID})
 			if !b.lead.teleported {
@@ -121,7 +125,7 @@ func TestPlayerPartyLeaderRecall(t *testing.T) {
 func TestPlayerPartyLeaderRecallTwice(t *testing.T) {
 	lost := at(time.Minute)
 	b := playerMember(t, Point{X: -2000}, Point{X: -1700}, twoTowns, soeStack(2))
-	handleAt(t, b, lost, TeleportToLocation{ObjectID: slotLeaderID, Pos: Point{X: 40000}}, DeleteObject{ObjectID: slotLeaderID})
+	handleAt(t, b, lost, TeleportToLocation{ObjectID: slotLeaderID, Pos: town}, DeleteObject{ObjectID: slotLeaderID})
 	read := lost.Add(3 * time.Second)
 	if rule, a := decideSend(t, b, read); rule != "leader" || a.kind != ActUseItem {
 		t.Fatalf("decide = rule %q kind %d, want the scroll", rule, a.kind)
