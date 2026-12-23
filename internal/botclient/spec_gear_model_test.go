@@ -256,7 +256,7 @@ func TestSpecGearLedgerPublishesTheScrollsItLacks(t *testing.T) {
 // TestSpecGearLedgerPublishesTheArrowsItLacks has a bot wearing a D bow
 // publish the arrows it would buy as demand the ledger counts, when a craft
 // or a drop makes them, hunted at the arrow's reference price but for the
-// adena past the gear floor, shared by the units; the ledger lists no arrow
+// adena past the reserve (the supplies tier's floor), shared by the units; the ledger lists no arrow
 // a spawned NPC sells, whatever else makes it, and none the bot carries
 // enough of.
 func TestSpecGearLedgerPublishesTheArrowsItLacks(t *testing.T) {

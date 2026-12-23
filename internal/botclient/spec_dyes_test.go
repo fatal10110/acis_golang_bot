@@ -867,3 +867,32 @@ func TestSpecDyesBoughtForTheSymbolsItPays(t *testing.T) {
 		})
 	}
 }
+
+// Features: dyes, shop.
+//
+// TestSpecDyesMakeTheShopVisitDue has a bot that wants nothing else of the
+// shop (potions and shots in the bag, no junk) go to the grocer for the dyes
+// of the symbol it draws next only when the adena past the gear floor pays
+// that symbol's ten dyes and its draw: an adena less and the shop stays quiet.
+func TestSpecDyesMakeTheShopVisitDue(t *testing.T) {
+	const symbol = 10*botclient.DyePrice + 37000
+	for _, tt := range []struct {
+		name  string
+		adena int32
+		due   bool
+	}{
+		{"the floor and the first symbol", symbol + dyeGearFloor, true},
+		{"an adena short of it", symbol + dyeGearFloor - 1, false},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			s := newSpec(t, gmShopConfig(t))
+			// The 500 soulshots leave the supplies tier nothing to buy.
+			s.enter(me(1, 30, 0), carrying(adena(tt.adena), potions(20), spirits(100), stack(120, 1835, 500)), dyeInfo(2), grocerInSight)
+			if tt.due {
+				s.selectsMerchant()
+				return
+			}
+			s.gearQuiet("shop", 2*time.Minute)
+		})
+	}
+}
