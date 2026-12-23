@@ -124,10 +124,18 @@ func liveTownPrep(t *testing.T, group string, arm supplyArm) {
 	}
 	t.Logf("%s farms with %d shots, %d potions, %d scrolls (%d buys)", f.name,
 		f.carries(soulshotNG), f.carries(lesserHealingPotion), f.carries(scrollOfEscape), len(buys))
-	// Farming a while does not sell or read a scroll.
-	waitFor(t, ctx, "a minute of farming", func() bool { return time.Since(farmAt) > time.Minute })
-	if soldTemplate(f.watch.Seen(0), f.watch.Sent(), scrollOfEscape) || f.carries(scrollOfEscape) < escapes {
-		t.Errorf("%s kept %d Scrolls of Escape", f.name, f.carries(scrollOfEscape))
+	// Farming a while does not sell a scroll, and reads none outside a supply
+	// trip: the loot of a minute of kills can carry the bot into the weight
+	// limit's half-speed band, which sends it home by a scroll (a trip's rule
+	// is "supply", then "escape").
+	var tripSeen bool
+	waitFor(t, ctx, "a minute of farming", func() bool {
+		rule := f.bot.Status().Rule
+		tripSeen = tripSeen || rule == "supply" || rule == "escape"
+		return time.Since(farmAt) > time.Minute
+	})
+	if soldTemplate(f.watch.Seen(0), f.watch.Sent(), scrollOfEscape) || (f.carries(scrollOfEscape) < escapes && !tripSeen) {
+		t.Errorf("%s kept %d Scrolls of Escape (supply trip seen %v)", f.name, f.carries(scrollOfEscape), tripSeen)
 	}
 }
 
