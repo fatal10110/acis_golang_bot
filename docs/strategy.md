@@ -1262,9 +1262,9 @@ A stranded bot gets three ways out, and the trips that stranded it keep its way 
   11 to 20 levels under it first (the outcome log of runs 091417a and a0f1252: the best exp an
   hour, about 3 deaths an hour), then those further under, then the nearer ones (8 to 9 deaths an
   hour), each with room under the cap before one at its limit; within `TravelPolicy.MaxPrice`
-  and the adena it carries, and the trip gap. The tiers choose the goal of the trip only: after the
-  landing `claimLower` takes the highest spot of its window in reach, which is not always the goal's
-  tier (#1457). `logNoSpot` prints how many spots each term of
+  and the adena it carries, and the trip gap. A bot that took a lower trip claims by the same tiers (`LowerTier`) where it lands and in
+  its later picks, until it claims a spot of its level (#1457): it neither takes a spot 4 to 10
+  levels under it nor climbs back to one from a tier further under. `logNoSpot` prints how many spots each term of
   the fit refused and the best own-level spot's kill, die and margin.
 - **Route-aware far walk.** A solo bot with no spot within Wander, no trip and no fallback walks
   to a fitting spot up to `SpotPolicy.FarWalk` (120,000) away, nearest first (`claimFar`). It

@@ -300,6 +300,10 @@ type spotVisit struct {
 	// window (claimLower): the bot looks again every spotRetry for one of
 	// its level.
 	lower bool
+	// tiered is set by a lower trip (lowerTrip) and cleared when the bot claims a
+	// spot of its level: claimLower ranks the lower spots by LowerTier, the tiers
+	// the trip chose its goal by, instead of the highest monsters first (#1457).
+	tiered bool
 	// demand is set while the spot held is a lower spot claimed for a want
 	// (demandCands, DH1): a live want claim holds it (demandHolds).
 	demand bool
@@ -877,6 +881,9 @@ func (b *Brain) claimSpot(cands []spotCand, now time.Time, here *navPoint) {
 	b.trip.onward = 0
 	b.leaveSpot()
 	lower := isLow(i)
+	if !lower {
+		v.tiered = false
+	}
 	v.idx, v.held, v.at, v.weight = i, true, candAt(all, i), w
 	if b.cfg.Market == nil {
 		return
@@ -990,13 +997,19 @@ func (b *Brain) logNoBandSpot(now time.Time) {
 // nearest among those: a monster more than 5 levels under its killer cuts
 // its drop and spoil chances by 18 % a level (server item/drop.go
 // LevelPenaltyMultiplier), so the highest that fits gives up least: it
-// claims level by level (SpotRegistry.claimTiers), so an empty spot is
+// claims level by level (SpotRegistry.ClaimTiers), so an empty spot is
 // taken before a shared one only among spots of one level. With every such
 // spot full it shares, past its cap, the one its bots fill least
 // (SpotPolicy.Overflow). A bot holding a spot of its level that fits keeps
 // it, and one holding a spot under its level window that fits (a fallback,
 // or the spot it outlevelled) keeps it until a higher one that fits has
-// room under its cap. It reports whether the bot holds a fallback.
+// room under its cap. A bot that took a lower trip (lowerTrip, #1457) ranks
+// the spots by the trip's tiers (LowerTier) first, the highest monsters within
+// a tier, and shares past a cap in the first tier with one within its limit
+// (ClaimOverLower): it claims the tier it went for where it lands, and leaves a
+// held spot only for a better tier or a higher one of its own, never for a spot
+// 4 to 10 levels under it from one further under. That order lasts until it
+// claims a spot of its level. It reports whether the bot holds a fallback.
 func (b *Brain) claimLower(here navPoint, now time.Time) bool {
 	r, v, p := b.cfg.Spots, &b.spot, &b.persona.Spots
 	if v.held && b.spotFits(&r.spots[v.idx], now) {
@@ -1006,8 +1019,20 @@ func (b *Brain) claimLower(here navPoint, now time.Time) bool {
 	if len(cands) == 0 {
 		return false
 	}
+	// A bot that took a lower trip ranks by its tiers (LowerTier) first; another
+	// by the highest monsters.
+	level, tiered := int(b.world.Self.Level), v.tiered
+	tier := func(i int) int {
+		if !tiered {
+			return 0
+		}
+		return LowerTier(level, r.spots[i].MaxLevel)
+	}
 	beyond := func(c spotCand) bool { return c.line > float64(p.MaxTravel) }
 	slices.SortStableFunc(cands, func(x, y spotCand) int {
+		if c := cmp.Compare(tier(x.i), tier(y.i)); c != 0 {
+			return c
+		}
 		if c := cmp.Compare(r.spots[y.i].MaxLevel, r.spots[x.i].MaxLevel); c != 0 {
 			return c
 		}
@@ -1019,14 +1044,15 @@ func (b *Brain) claimLower(here navPoint, now time.Time) bool {
 		}
 		return cmp.Compare(x.d, y.d)
 	})
-	// A held fallback that fits is left only for a higher one with room:
-	// never for one as high or lower, nor past a cap, so the bot does not
-	// hop between fallbacks.
+	// A held fallback that fits is left only for a better one with room: one of
+	// a better tier, or of its tier with higher monsters, never for one as good or
+	// worse, nor past a cap, so the bot does not hop between fallbacks, or climb
+	// back to the spots 4 to 10 levels under it from the tier a trip took it to.
 	held := &r.spots[v.idx]
 	keep := v.held && b.lowerFits(held, now)
 	order := make([]int, 0, len(cands))
 	for _, c := range cands {
-		if !keep || r.spots[c.i].MaxLevel > held.MaxLevel {
+		if !keep || tier(c.i) < tier(v.idx) || tier(c.i) == tier(v.idx) && r.spots[c.i].MaxLevel > held.MaxLevel {
 			order = append(order, c.i)
 		}
 	}
@@ -1036,7 +1062,7 @@ func (b *Brain) claimLower(here navPoint, now time.Time) bool {
 		return true
 	}
 	if !ok && p.Overflow {
-		i, ok = r.ClaimOverN(order, 1)
+		i, ok = b.overflowLower(order, level, tiered)
 	}
 	if !ok {
 		return false
@@ -1045,6 +1071,16 @@ func (b *Brain) claimLower(here navPoint, now time.Time) bool {
 	b.leaveSpot()
 	v.idx, v.held, v.lower, v.at = i, true, true, candAt(cands, i)
 	return true
+}
+
+// overflowLower shares a lower spot past its cap (ClaimOverN) among order: the
+// spot the bots fill least of the first tier with one within its limit for a bot
+// that took a lower trip (tiered, ClaimOverLower), else of the whole order.
+func (b *Brain) overflowLower(order []int, level int, tiered bool) (int, bool) {
+	if tiered {
+		return b.cfg.Spots.ClaimOverLower(order, level)
+	}
+	return b.cfg.Spots.ClaimOverN(order, 1)
 }
 
 // farmBeside makes a bot holding no spot, with every spot of order (the

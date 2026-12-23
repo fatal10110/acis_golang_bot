@@ -167,3 +167,28 @@ func TestSpecIdleTripGivesBackTheHeldSpot(t *testing.T) {
 		}
 	}
 }
+
+// Features: trip, spots.
+//
+// A hunter that took the gatekeeper to a spot 11 to 20 levels under it claims it
+// where it lands, with a spot 4 to 10 levels under it, of higher monsters, in
+// reach too, and its later picks stay: it does not climb back to the nearer
+// spot, the 8 to 9 deaths an hour the tiers keep out (#1457).
+func TestSpecIdleTripClaimsTheTierItWentFor(t *testing.T) {
+	cfg := idleConfig(t, idleOwnSpot(), spotAt("best", farSpotX, 5, 8), spotAt("nearer", landingX+100, 12, 15))
+	s := idle(t, cfg, 5000)
+	s.reachesGatekeeper()
+	s.feed(botclient.TeleportToLocation{ObjectID: selfID, Pos: botclient.Point{X: landingX}})
+	s.want(5*time.Second, "", botwire.ClientAppearing{})
+	s.walksToSpot(farSpotX)
+	s.feed(botclient.StopMove{ObjectID: selfID, Pos: botclient.Point{X: farSpotX}})
+	for _, f := range s.played(5 * time.Minute) {
+		if f.Rule == "spot" || f.Rule == "travel" {
+			p, err := botwire.DecodeClientPacket(f.Frame)
+			t.Fatalf("frame of rule %q (%#v, %v) after the claim, want the bot to stay at the spot it went for", f.Rule, p, err)
+		}
+	}
+	if cfg.Spots.HasRoomFor(1, 1) || !cfg.Spots.HasRoomFor(2, 1) {
+		t.Fatal("the registry does not count the bot at the best tier's spot alone")
+	}
+}

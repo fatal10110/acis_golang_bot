@@ -81,6 +81,11 @@ func TestLowerTrip(t *testing.T) {
 			withNear(b)
 			fillSpot(b, "near")
 		}},
+		{name: "the lower spot in reach at its limit, Overflow on: a trip", goal: "best", edit: func(b *Brain) {
+			withNear(b)
+			r := b.cfg.Spots
+			r.held[spotIndex(t, b, "near")] = r.limits[spotIndex(t, b, "near")]
+		}},
 		{name: "a gatekeeper trip off", edit: func(b *Brain) { b.persona.Travel.MaxPrice = 0 }},
 	}
 	for _, tt := range tests {
@@ -231,5 +236,58 @@ func TestLowerTripGivesBackTheHeldSpot(t *testing.T) {
 	b.ruleSpot(at(3 * time.Minute))
 	if !b.trip.v.active() || b.spot.held || b.cfg.Spots.held[own] != 0 {
 		t.Fatalf("trip %v, held %v, count on own %d: want a trip and the spot given back", b.trip.v.active(), b.spot.held, b.cfg.Spots.held[own])
+	}
+}
+
+// TestClaimLowerTiered checks the order a bot that took a lower trip claims by
+// (#1457): the trip's tiers first (11 to 20 levels under it, then further, then
+// nearer), where a bot that took none claims the highest monsters; a tiered bot
+// keeps its spot against one of a worse tier with higher monsters, and the
+// overflow past a cap goes by tier too.
+func TestClaimLowerTiered(t *testing.T) {
+	const level = 20
+	// "nearer" is 5 levels under the bot (tier 2), "best" 12 (tier 0).
+	newBrain := func(tiered bool) *Brain {
+		b := newSpotBrain(t, level, testSpot("nearer", 2000, 0, 12, 15, 9), testSpot("best", 3000, 0, 5, 8, 9))
+		b.spot.tiered = tiered
+		return b
+	}
+	claimed := func(b *Brain, now time.Time) string {
+		t.Helper()
+		if !b.claimLower(pickHere(t, b, now), now) || !b.spot.held {
+			return ""
+		}
+		return b.cfg.Spots.spots[b.spot.idx].Maker
+	}
+	if got := claimed(newBrain(false), at(0)); got != "nearer" {
+		t.Errorf("an untiered bot claimed %q, want the highest monsters, nearer", got)
+	}
+	b := newBrain(true)
+	if got := claimed(b, at(0)); got != "best" {
+		t.Fatalf("a tiered bot claimed %q, want the best tier", got)
+	}
+	if got := claimed(b, at(time.Hour)); got != "best" || b.cfg.Spots.held[spotIndex(t, b, "nearer")] != 0 {
+		t.Errorf("a tiered bot holding the best tier re-picked %q, want it kept", got)
+	}
+}
+
+// TestClaimOverLower checks the overflow of a tiered bot (#1457): past the caps
+// it shares a spot of the first tier with one within its limit, not the least
+// filled of any.
+func TestClaimOverLower(t *testing.T) {
+	b := newSpotBrain(t, 20, testSpot("nearer", 2000, 0, 12, 15, 9), testSpot("best", 3000, 0, 5, 8, 9))
+	r := b.cfg.Spots
+	best, nearer := spotIndex(t, b, "best"), spotIndex(t, b, "nearer")
+	fillSpot(b, "best")
+	if !r.WithinLimit(best, 1) || r.HasRoomFor(best, 1) {
+		t.Fatalf("best at its cap %v, within its limit %v: want full under the cap, over within the limit", !r.HasRoomFor(best, 1), r.WithinLimit(best, 1))
+	}
+	order := []int{best, nearer}
+	if i, ok := r.ClaimOverN(order, 1); !ok || i != nearer {
+		t.Fatalf("ClaimOverN chose %d, want the emptier nearer", i)
+	}
+	r.ReleaseN(nearer, 1)
+	if i, ok := r.ClaimOverLower(order, 20); !ok || i != best {
+		t.Errorf("ClaimOverLower chose %d (%v), want the best tier's spot", i, ok)
 	}
 }

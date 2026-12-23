@@ -20,5 +20,6 @@ func init() {
 		TestSpecIdleTripDoesNotLoop,
 		TestSpecIdleTripStaysInThePolicy,
 		TestSpecIdleTripGivesBackTheHeldSpot,
+		TestSpecIdleTripClaimsTheTierItWentFor,
 	)
 }

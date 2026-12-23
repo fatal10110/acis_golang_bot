@@ -30,6 +30,11 @@ type visit struct {
 	// window (claimLower): the bot looks again every spotRetry for one of its
 	// level.
 	lower bool
+	// tiered is set by a lower trip (lowerTrip) and cleared when the bot claims a
+	// spot of its level: claimLower ranks the lower spots by the tiers the trip
+	// chose its goal by (botclient.LowerTier), instead of the highest monsters
+	// first (#1457).
+	tiered bool
 	// demand is set while the spot held is a lower spot claimed for a want
 	// (demandCands, DH1): a live want claim holds it (demandHolds).
 	demand bool

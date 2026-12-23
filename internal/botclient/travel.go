@@ -814,19 +814,54 @@ func (b *Brain) starterTrip(here navPoint, now time.Time, onward int) bool {
 }
 
 // How far under the bot's level a spot lies, level less its highest monster's,
-// decides which a lowerTrip takes first. The numbers are the outcome log of the
-// solo stays at levels 56 to 68 in the home runs 091417a and a0f1252 (#1425),
-// which grouped them by levels under the bot (a stay's own level is the bot's
-// at its start, not the spot's MaxLevel, so the buckets are near, not exact):
-// 11 to 20 levels under gave the best exp an hour at about 3 deaths an hour
-// (5.0M and 3.9M); 21 to 30 and beyond are safe (0.01 to 0.7 deaths an hour)
-// and pay 1.2M to 2.6M; 4 to 10 pay 1.4M to 2.3M at 8 to 9 deaths an hour. So
-// the first tier is lowerTripBest to lowerTripBestEnd levels under, then every
-// spot further under, then the nearer ones lowerFits still passes.
+// ranks the spots a bot with none of its level takes (LowerTier): by the
+// outcome log of the solo stays at levels 56 to 68 in the home runs 091417a and
+// a0f1252 (#1425), which grouped them by levels under the bot (a stay's own
+// level is the bot's at its start, not the spot's MaxLevel, so the buckets are
+// near, not exact): 11 to 20 levels under gave the best exp an hour at about 3
+// deaths an hour (5.0M and 3.9M); 21 to 30 and beyond are safe (0.01 to 0.7
+// deaths an hour) and pay 1.2M to 2.6M; 4 to 10 pay 1.4M to 2.3M at 8 to 9
+// deaths an hour. So the first tier is lowerTierBest to lowerTierBestEnd levels
+// under, then every spot further under, then the nearer ones lowerFits still
+// passes.
 const (
-	lowerTripBest    = 11
-	lowerTripBestEnd = 20
+	lowerTierBest    = 11
+	lowerTierBestEnd = 20
+	// LowerTiers is how many tiers there are.
+	LowerTiers = 3
 )
+
+// LowerTier is the tier of a spot whose highest monster is maxLevel for a bot of
+// level, 0 the best: 11 to 20 levels under, then further under, then the
+// nearer ones. claimLower (both brains) and the lower trip rank by it, so the
+// bot that took the gatekeeper to a tier claims that tier where it lands and
+// keeps to it (#1457).
+func LowerTier(level, maxLevel int) int {
+	switch under := level - maxLevel; {
+	case under >= lowerTierBest && under <= lowerTierBestEnd:
+		return 0
+	case under > lowerTierBestEnd:
+		return 1
+	}
+	return 2
+}
+
+// ClaimOverLower is ClaimOverN tier by tier (LowerTier) for a bot of level: the
+// spot of order that the first tier with one within its limit holds, the order
+// sorted by tier, as claimLower sorts it.
+func (r *SpotRegistry) ClaimOverLower(order []int, level int) (int, bool) {
+	for lo := 0; lo < len(order); {
+		tier, hi := LowerTier(level, r.spots[order[lo]].MaxLevel), lo+1
+		for hi < len(order) && LowerTier(level, r.spots[order[hi]].MaxLevel) == tier {
+			hi++
+		}
+		if i, ok := r.ClaimOverN(order[lo:hi], 1); ok {
+			return i, true
+		}
+		lo = hi
+	}
+	return 0, false
+}
 
 // lowerTrip is starterTrip for a solo bot that fits no spot of its level by
 // the model, holds none that fits and has no spot under its level window
@@ -835,17 +870,17 @@ const (
 // the model does not stand idle till a party order. Its goal is a spot that
 // passes lowerFits with room for it under the cap, else, with
 // SpotPolicy.Overflow, within the spot's limit, as claimLower takes it: the
-// spots lowerTripBest to lowerTripBestEnd levels under the bot first, then
-// those further under, then the nearer ones, each a search of its own, so the
+// spots 11 to 20 levels under the bot first (LowerTier), then those further
+// under, then the nearer ones, each a search of its own, so the
 // best tier comes first however dearer its path (planQuery, planPath: the fare
 // within TravelPolicy.MaxPrice and the adena it carries, the gap since its last
 // trip). It reports whether it planned a trip.
 //
 // onward is the trip's onward count before planTrip took it: a landing on the
-// way plans the next teleport at once (travelTrip.onward). The tier is the
-// trip's goal only: claimLower after the landing takes the highest spot of its
-// window in reach, not necessarily the goal's tier (#1457). No trip leads back:
-// the way back to the own level (planTrip) asks for a spot that fits.
+// way plans the next teleport at once (travelTrip.onward). The landing is
+// within reach of the spot, and claimLower ranks by the same tiers, so it claims
+// the goal's tier there and keeps to it (#1457). No trip leads back: the way back
+// to the own level (planTrip) asks for a spot that fits.
 func (b *Brain) lowerTrip(here navPoint, now time.Time, onward int) bool {
 	r, v := b.cfg.Spots, &b.spot
 	defer v.closeFights(v.openFights(now))
@@ -858,23 +893,26 @@ func (b *Brain) lowerTrip(here navPoint, now time.Time, onward int) bool {
 	b.trip.onward = onward
 	level := int(b.world.Self.Level)
 	// The cheap checks go first: the model runs on a spot only of its tier.
-	tier := func(from, to int, room func(int) bool) func(int) bool {
+	tier := func(want int, room func(int) bool) func(int) bool {
 		return func(i int) bool {
-			under := level - r.spots[i].MaxLevel
-			return under >= from && under <= to && room(i) && b.lowerFits(&r.spots[i], now)
+			return LowerTier(level, r.spots[i].MaxLevel) == want && room(i) && b.lowerFits(&r.spots[i], now)
 		}
 	}
-	bands := [][2]int{{lowerTripBest, lowerTripBestEnd}, {lowerTripBestEnd + 1, math.MaxInt}, {0, lowerTripBest - 1}}
 	var tiers []func(int) bool
-	for _, band := range bands {
-		tiers = append(tiers, tier(band[0], band[1], func(i int) bool { return r.HasRoomFor(i, 1) }))
+	for want := range LowerTiers {
+		tiers = append(tiers, tier(want, func(i int) bool { return r.HasRoomFor(i, 1) }))
 	}
 	if b.persona.Spots.Overflow {
-		for _, band := range bands {
-			tiers = append(tiers, tier(band[0], band[1], func(i int) bool { return r.WithinLimit(i, 1) }))
+		for want := range LowerTiers {
+			tiers = append(tiers, tier(want, func(i int) bool { return r.WithinLimit(i, 1) }))
 		}
 	}
-	return b.planPath(here, now, nil, 0, tiers...)
+	if !b.planPath(here, now, nil, 0, tiers...) {
+		return false
+	}
+	// The claim where it lands, and its later picks, keep to the tiers (#1457).
+	v.tiered = true
+	return true
 }
 
 // claimableLower reports whether a spot under the bot's level window that passes

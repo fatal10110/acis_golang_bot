@@ -101,3 +101,36 @@ func TestLogNoSpotTerms(t *testing.T) {
 		t.Errorf("a repeated reason logged %q, want DEBUG with no terms", logs.String())
 	}
 }
+
+// TestClaimLowerTiered holds the order a bot that took a lower trip claims by
+// (#1457): the tiers 11 to 20 levels under it first, then further, then the
+// nearer ones, where a bot that took none claims the highest monsters; a tiered
+// bot keeps its spot against one of a worse tier with higher monsters.
+func TestClaimLowerTiered(t *testing.T) {
+	// A bot of level 20: "nearer" is 5 levels under it (tier 2), "best" 14 (tier 0).
+	newSpots := func(tiered bool) *Spots {
+		reg := botclient.NewSpotRegistry([]datapack.Spot{farmSpot("nearer", 2000, 12, 15), farmSpot("best", 3000, 3, 6)}, 1)
+		s := claimer(t, splitNav(t), reg, 20)
+		s.visit.tiered = tiered
+		return s
+	}
+	if s := newSpots(false); !s.claimLower(here(t, s), at(0)) || s.Farm().Spot != 0 {
+		t.Errorf("an untiered bot farms %+v, want the highest monsters, nearer", s.Farm())
+	}
+	s := newSpots(true)
+	if !s.claimLower(here(t, s), at(0)) || s.Farm().Spot != 1 {
+		t.Fatalf("a tiered bot farms %+v, want the best tier", s.Farm())
+	}
+	if !s.claimLower(here(t, s), at(time.Hour)) || s.Farm().Spot != 1 {
+		t.Errorf("a tiered bot holding the best tier farms %+v after a re-pick, want it kept", s.Farm())
+	}
+}
+
+func here(t *testing.T, s *Spots) walk.NavPoint {
+	t.Helper()
+	h, ok := s.walker.Locate(Point{X: 1000, Y: 2000})
+	if !ok {
+		t.Fatal("the bot is not on the navigation")
+	}
+	return h
+}
