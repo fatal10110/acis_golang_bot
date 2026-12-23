@@ -117,7 +117,7 @@ func newHopRig(t testing.TB, adena int32, wayBack bool) *rig {
 		st := status.New(status.Deps{World: r.world, Persona: r.persona, Cfg: r.cfg})
 		tp := trip.New(trip.Deps{
 			World: r.world, Persona: r.persona, Cfg: r.cfg, Walker: wk, Status: st, Spots: sp,
-			Visitor: errand.NewVisitor(errand.Config{World: r.world, Walker: wk, Cfg: r.cfg, AppearedAt: func() time.Time { return t0 }}),
+			Visitor:  errand.NewVisitor(errand.Config{World: r.world, Walker: wk, Cfg: r.cfg, AppearedAt: func() time.Time { return t0 }}),
 			Recorder: errand.NewRecorder(r.world, nil, nil),
 		})
 		return tp, sp
