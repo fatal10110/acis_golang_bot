@@ -32,6 +32,26 @@ const (
 // every page from recorded frames instead).
 func TestLiveSevenSignsJoin(t *testing.T) {
 	t.Parallel()
+	liveSevenSignsJoin(t, "ssj", armPresent)
+}
+
+// TestLiveSevenSignsJoinHunterTown is TestLiveSevenSignsJoin for the hunter with the town errands on the
+// present brain (#1161): its Seven Signs pass.
+func TestLiveSevenSignsJoinHunterTown(t *testing.T) {
+	t.Parallel()
+	liveSevenSignsJoin(t, "ssj", armTownPresent)
+}
+
+// TestLiveSevenSignsJoinNewBrain is TestLiveSevenSignsJoinHunterTown on the new brain (internal/brain):
+// the same persona, character, steps and assertions, a bot of its own account.
+func TestLiveSevenSignsJoinNewBrain(t *testing.T) {
+	t.Parallel()
+	liveSevenSignsJoin(t, "ssj", armTownNewBrain)
+}
+
+// liveSevenSignsJoin is the scenario of TestLiveSevenSignsJoin for a bot of arm, an account of the group
+// beside the arm's suffix.
+func liveSevenSignsJoin(t *testing.T, group string, arm supplyArm) {
 	tg := Live(t, NeedGM, NeedDatapack)
 	ctx := scenarioCtx(t, 12*time.Minute)
 	dp, err := datapack.Load(tg.Config().Datapack)
@@ -48,7 +68,7 @@ func TestLiveSevenSignsJoin(t *testing.T) {
 		t.Fatalf("no fixed spawn or instant teleport of the Dungeon Gatekeeper %d", cataGate)
 	}
 	gm := enterGM(t, ctx, tg)
-	otherAcc, _ := tg.Account("ssj", 2)
+	otherAcc, _ := tg.Account(group+arm.suffix, 2)
 
 	// The period, from the priestess's greeting to a non-member.
 	gmTeleport(t, ctx, gm, priestAt)
@@ -65,22 +85,23 @@ func TestLiveSevenSignsJoin(t *testing.T) {
 	// priestess.
 	alone(t, &townNPCs)
 	masterAt(t, ctx, gm)
-	memberAcc := freshAccount(tg, "ssj")
+	memberAcc := freshAccount(tg, group+arm.suffix)
 	// The bot's character takes one of its account's candidate names
 	// (botclient.NewCharacter): the list names one character all the same.
 	names := character(t, memberAcc, &botclient.HumanFighter).Names
 	member := runWatched(t, ctx, tg, memberAcc, botSetup{
 		class: &botclient.HumanFighter,
 		persona: func() botclient.Persona {
-			p := botclient.DefaultPersona()
+			p := arm.base()
 			p.IdleChance = 0
 			errandsOff(&p)
-			p.ClassChange = botclient.DefaultPersona().ClassChange
+			p.ClassChange = arm.base().ClassChange
 			p.ClassChange.Builds = map[int32]int32{botclient.HumanFighter.ID: classWarrior}
 			p.SevenSigns = botclient.SevenSignsPolicy{Members: names, MaxMembers: len(names)}
 			return p
 		},
-		brain: withTravel(travel),
+		brain:   withTravel(travel),
+		session: arm.session,
 	})
 	t.Cleanup(func() {
 		if t.Failed() {

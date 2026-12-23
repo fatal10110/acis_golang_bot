@@ -24,14 +24,34 @@ const gradePenaltySkill int32 = 4267
 // penalty gone and its load.
 func TestLiveGradePenalty(t *testing.T) {
 	t.Parallel()
+	liveGradePenalty(t, "gp", armPresent)
+}
+
+// TestLiveGradePenaltyHunterTown is TestLiveGradePenalty for the hunter with the town errands
+// on the present brain (#1161): its gear errand takes the boots off.
+func TestLiveGradePenaltyHunterTown(t *testing.T) {
+	t.Parallel()
+	liveGradePenalty(t, "gp", armTownPresent)
+}
+
+// TestLiveGradePenaltyNewBrain is TestLiveGradePenaltyHunterTown on the new brain
+// (internal/brain): the same persona, steps and assertions, a bot of its own account.
+func TestLiveGradePenaltyNewBrain(t *testing.T) {
+	t.Parallel()
+	liveGradePenalty(t, "gp", armTownNewBrain)
+}
+
+// liveGradePenalty is the scenario of TestLiveGradePenalty for a bot of arm, an account of the
+// group beside the arm's suffix.
+func liveGradePenalty(t *testing.T, group string, arm supplyArm) {
 	tg := Live(t, NeedGM, NeedDatapack)
 	alone(t, &townNPCs)
 	ctx := scenarioCtx(t, 15*time.Minute)
 	travel, items := townData(t, tg)
 	gm := enterGM(t, ctx, tg)
-	account, _ := tg.Account("gp", 1)
+	account, _ := tg.Account(group+arm.suffix, 1)
 	strip(t, ctx, tg, gm, items, account, &botclient.HumanFighter, stripEnd{level: 1}, squiresSword, squiresShirt, squiresPants, leatherBoots)
-	f := runTownBot(t, ctx, tg, account, &botclient.HumanFighter, travel, func(p *botclient.Persona) {
+	f := runTownBotOn(t, ctx, tg, account, arm, &botclient.HumanFighter, travel, func(p *botclient.Persona) {
 		fighterGear(p)
 		// Wearing only: what it carries, never what it could buy or what
 		// other players leave on the town's ground (their gear would

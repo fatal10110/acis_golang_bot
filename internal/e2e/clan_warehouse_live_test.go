@@ -122,6 +122,26 @@ func clanLevelSet(clan string, level int) func(botclient.Event) bool {
 // recorded fixtures of the warehouse list decoders.
 func TestLiveClanWarehouse(t *testing.T) {
 	t.Parallel()
+	liveClanWarehouse(t, "wh", armPresent)
+}
+
+// TestLiveClanWarehouseHunterTown is TestLiveClanWarehouse for the hunter with the town errands on the
+// present brain (#1161): its warehouse errand.
+func TestLiveClanWarehouseHunterTown(t *testing.T) {
+	t.Parallel()
+	liveClanWarehouse(t, "wh", armTownPresent)
+}
+
+// TestLiveClanWarehouseNewBrain is TestLiveClanWarehouseHunterTown on the new brain (internal/brain):
+// the same persona, character, steps and assertions, a bot of its own account.
+func TestLiveClanWarehouseNewBrain(t *testing.T) {
+	t.Parallel()
+	liveClanWarehouse(t, "wh", armTownNewBrain)
+}
+
+// liveClanWarehouse is the scenario of TestLiveClanWarehouse for a bot of arm, an account of the group
+// beside the arm's suffix.
+func liveClanWarehouse(t *testing.T, group string, arm supplyArm) {
 	tg := Live(t, NeedGM)
 	ctx := scenarioCtx(t, 7*time.Minute)
 	gm := enterGM(t, ctx, tg)
@@ -132,10 +152,10 @@ func TestLiveClanWarehouse(t *testing.T) {
 	}
 	script := newWHScript()
 	travel := travelMap(t, tg)
-	botAcc, _ := tg.Account("wh", 1)
+	botAcc, _ := tg.Account(group+arm.suffix, 1)
 	said := withClanSaid(rec)
-	b := runBotWith(t, ctx, tg, botAcc, botSetup{tap: said, brain: withTravel(travel), persona: func() botclient.Persona {
-		p := partyPersona()
+	b := runBotWith(t, ctx, tg, botAcc, botSetup{tap: said, brain: withTravel(travel), session: arm.session, persona: func() botclient.Persona {
+		p := arm.party()
 		p.Warehouse.Want = script.want
 		return p
 	}})

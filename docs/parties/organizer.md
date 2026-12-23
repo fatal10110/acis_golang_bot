@@ -62,7 +62,7 @@ on `DefaultPolicy`. Every bot is a `NewRun` on the first pass only: a swarm bot 
 `Unpin` is ignored and no panel call exists. A swarm runs one preset (`-persona`), and grouping
 needs a Damage bot and a `support` healer, so `-support N` makes the last N bots of a `farmer` swarm
 play `support`; a swarm of one preset forms nothing. `-no-parties` runs no organizer; a swarm whose
-preset the weights put at 0 (`town`, `crafter`, `hunter`, `hunter-supplies` by default) starts none.
+preset the weights put at 0 (`town`, `crafter`, `hunter`, `hunter-supplies`, `hunter-town` by default) starts none.
 
 ## Which orders arrived
 
@@ -98,7 +98,7 @@ every remaining member its `join`; a fill sends the new and longer `join`s befor
 ## Eligible bots
 
 Online in the world, a weight above 0 (`Policy.Weights`, #1008: the `-party-weights` flag and
-the `party_weights` panel setting; by default every preset but `town`, `crafter`, `hunter` and `hunter-supplies` (whose persona has no party,
+the `party_weights` panel setting; by default every preset but `town`, `crafter`, `hunter`, `hunter-supplies` and `hunter-town` (whose persona has no party,
 #1124, so no weight groups it),
 [composition](composition.md#grouping)) or stranded (`Status.Stranded` or `Status.Carried`: a
 stranded bot is carried whatever it weighs, #1045), its preset in a farming phase (`Status.PartyCall`

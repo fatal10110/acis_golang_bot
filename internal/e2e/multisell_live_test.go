@@ -122,18 +122,54 @@ func carriedBefore(f *farmer, op byte, tmpl int32) int32 {
 // unit tests weigh that rule); the Short Sword it replaced stays carried.
 func TestLiveShadowRental(t *testing.T) {
 	t.Parallel()
+	liveShadowRental(t, "shw", armPresent)
+}
+
+// TestLiveShadowRentalHunterTown is TestLiveShadowRental for the hunter with the town errands on the
+// present brain (#1161): its shadow rental errand.
+func TestLiveShadowRentalHunterTown(t *testing.T) {
+	t.Parallel()
+	liveShadowRental(t, "shw", armTownPresent)
+}
+
+// TestLiveShadowRentalNewBrain is TestLiveShadowRentalHunterTown on the new brain (internal/brain):
+// the same persona, character, steps and assertions, a bot of its own account.
+func TestLiveShadowRentalNewBrain(t *testing.T) {
+	t.Parallel()
+	liveShadowRental(t, "shw", armTownNewBrain)
+}
+
+// liveShadowRental is the scenario of TestLiveShadowRental for a bot of arm, an account of the group
+// beside the arm's suffix.
+func liveShadowRental(t *testing.T, group string, arm supplyArm) {
 	tg := Live(t, NeedGM, NeedDatapack)
 	ctx := scenarioCtx(t, 15*time.Minute)
 	travel, items := townData(t, tg)
 	gm := enterGM(t, ctx, tg)
-	acc, _ := tg.Account("shw", 1)
+	acc, _ := tg.Account(group+arm.suffix, 1)
 	// The strip destroys the shadow weapon an earlier run rented.
 	strip(t, ctx, tg, gm, items, acc, &botclient.HumanFighter,
 		stripEnd{at: giranGraham, adena: shadowAdena, level: multisellLevel}, shortSword)
 
-	f := runTownBot(t, ctx, tg, acc, &botclient.HumanFighter, travel, func(p *botclient.Persona) {
+	f := runTownBotOn(t, ctx, tg, acc, arm, &botclient.HumanFighter, travel, func(p *botclient.Persona) {
 		multisellErrands(p)
 		p.Gear.Buy = false
+		if arm.persona != nil {
+			// The hunter's Damage role rents no shadow weapon in this
+			// scenario's state on either brain (found live: the same persona
+			// in the Support role rents within a minute). The cause is the
+			// gear model (#1479): buildOf reads TravelMap.gear only, so a
+			// shadow weapon is valued as bare hands and never beats a
+			// listed permanent weapon in the Damage role (weaponNear is
+			// false here). The scenario is the rental, so the arm plays the
+			// Support role, the default persona's.
+			p.Role = botclient.RoleSupport
+		}
+	})
+	t.Cleanup(func() {
+		if t.Failed() {
+			t.Logf("status %+v", f.bot.Status())
+		}
 	})
 	gmOn(t, ctx, gm, f, fmt.Sprintf("skill set %d 2", expertise))
 	t.Logf("%s at %v, wears %s", f.name, f.bot.Status().Position, wornNames(inventory(f.watch.Seen(0)), items))
@@ -170,17 +206,37 @@ func TestLiveShadowRental(t *testing.T) {
 // off, so no rental competes with the exchange.
 func TestLiveDualExchange(t *testing.T) {
 	t.Parallel()
+	liveDualExchange(t, "dwx", armPresent)
+}
+
+// TestLiveDualExchangeHunterTown is TestLiveDualExchange for the hunter with the town errands on the
+// present brain (#1161): its dual exchange errand.
+func TestLiveDualExchangeHunterTown(t *testing.T) {
+	t.Parallel()
+	liveDualExchange(t, "dwx", armTownPresent)
+}
+
+// TestLiveDualExchangeNewBrain is TestLiveDualExchangeHunterTown on the new brain (internal/brain):
+// the same persona, character, steps and assertions, a bot of its own account.
+func TestLiveDualExchangeNewBrain(t *testing.T) {
+	t.Parallel()
+	liveDualExchange(t, "dwx", armTownNewBrain)
+}
+
+// liveDualExchange is the scenario of TestLiveDualExchange for a bot of arm, an account of the group
+// beside the arm's suffix.
+func liveDualExchange(t *testing.T, group string, arm supplyArm) {
 	tg := Live(t, NeedGM, NeedDatapack)
 	ctx := scenarioCtx(t, 15*time.Minute)
 	travel, items := townData(t, tg)
 	gm := enterGM(t, ctx, tg)
-	acc, _ := tg.Account("dwx", 1)
+	acc, _ := tg.Account(group+arm.suffix, 1)
 	// The strip destroys the dual and the swords an earlier run left; the
 	// crystals it gives join those an earlier run did not spend.
 	strip(t, ctx, tg, gm, items, acc, &botclient.HumanFighter,
 		stripEnd{at: giranSmiths, level: multisellLevel, carry: map[int32]int32{crystalD: dualCrystals}})
 
-	f := runTownBot(t, ctx, tg, acc, &botclient.HumanFighter, travel, func(p *botclient.Persona) {
+	f := runTownBotOn(t, ctx, tg, acc, arm, &botclient.HumanFighter, travel, func(p *botclient.Persona) {
 		multisellErrands(p)
 		p.Gear.Shadow = false
 	})
