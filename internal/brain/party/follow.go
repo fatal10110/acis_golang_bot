@@ -26,8 +26,7 @@ import (
 // recalls after it (town.go). It is the port of the present brain's follow.go,
 // party_pull.go, party_town.go and raise.go (party-follow, part of #1162, #1225);
 // docs/new-brain/party-follow.md has the hooks, the wiring and the choices. The
-// strand and the carried state stay the spot side's (spots.go): Stranded and
-// Carried answer false until party-spots lands.
+// strand and the carried state are the spot side's (strand.go): Stranded and Carried.
 
 // FollowDeps are the dependencies of the follow side (embedded in Deps). Each nil
 // is that feature off, and the answer is in its comment.
@@ -107,16 +106,6 @@ type follow struct {
 
 // newFollow is the follow side of p.
 func newFollow(_ *Party, d FollowDeps) follow { return follow{d: d} }
-
-// Stranded reports a bot stranded where it stands (the present stranded; status'
-// Hooks.Stranded, which publishes it for a bot in no party), Carried one carried
-// by the party it joined stranded (the present partyStrand.carried; status'
-// Hooks.Carried, published for a bot in a party). Off: false, as is the value
-// until party-spots lands (the strand is the spot side's).
-func (p *Party) Stranded() bool { return false }
-
-// Carried is Stranded's other half: see there.
-func (p *Party) Carried() bool { return false }
 
 const (
 	// followArc is the widest angle off straight behind the leader a slot is

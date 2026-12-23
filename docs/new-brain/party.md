@@ -49,8 +49,8 @@ lanes of the two sides add their dependencies in their files.
 | orders | `ClearSlot`, `SetSlot`, `Unparty`, `HeardJoin`, `InviteMe` | the methods of the same names |
 | death | `ClearJoin(slot)` | `ClearJoin` (the slot, `PartyLeft` "timeout", the leave, the watch's reset) |
 | status | `CarryTrip`, `PartyCall(now)` | `CarryTrip`, `Call` |
-| status | `Stranded`, `Carried` | follow's (`Stranded`, `Carried` here answer false until `party-follow`) |
-| spots | `LogNoCarryTrip(now)` | spots': `LogNoCarryTrip` here is a no-op until `party-spots` |
+| status | `Stranded`, `Carried` | the spot side's (`strand.go`, party-spots) |
+| spots | `LogNoCarryTrip(now)` | the spot side's (`crew.go`, party-spots) |
 | orders | `DropPlans` | follow's (the defend plan; chained after partybuffer's) |
 | partybuffer | `PartyTrip`, `TownOf` | follow's |
 | orders | `DropWatch` | not the party's: it is a field of `orders.Hooks`, set by `wireDeath` to death's `ResetWatch` |
@@ -80,7 +80,7 @@ before the hook (the decision of #1410 round 1; `orders.go` `Command`). The maps
    `switch`. (Orders' `Sent` clears the withdrawal on the answer and calls `DropWatch`: that part is
    orders'.)
 2. **`logNoCarryTrip` and its two fields** (`noTrip`, `noTripAt`) are `party-spots`': the spec lane calls
-   those lines "spots lane" and `spots.Hooks.LogNoCarryTrip` is its hook. `spots.go` has the no-op method
+   those lines "spots lane" and `spots.Hooks.LogNoCarryTrip` is its hook. `crew.go` has the method
    so the shape is fixed; `carryTrip` is ported here (`CarryTrip`) because status reads it.
 3. **Panel orders off**. The present rows `command` and `reply` run for every persona, so a persona with
    the party and no panel orders still withdraws and answers a join. Here the withdrawal and the reply
