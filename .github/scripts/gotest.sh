@@ -34,15 +34,17 @@ jq -nrj --raw-input '
   | .Output
 ' "$events"
 
-# The count of skipped tests, so a run where tests stopped running shows up as
-# a jump.
+# The counts of skipped and run tests, so a run where tests stopped running
+# shows up as a jump.
 echo
 echo "Skipped tests: $(jq -n --raw-input '[inputs | fromjson? | select(.Action == "skip" and .Test != null)] | length' "$events")"
+# Subtests count as tests here, like the skipped ones above.
+echo "Tests run: $(jq -n --raw-input '[inputs | fromjson? | select((.Action == "pass" or .Action == "fail") and .Test != null)] | length' "$events")"
 
 # Subtests are left out, so a parent's time is not counted twice.
 echo
 echo "Slowest packages and tests:"
-jq -nr --raw-input --argjson n 15 '
+jq -nr --raw-input --argjson n 40 '
   [inputs | fromjson? | select(.Action == "pass" and (.Elapsed // 0) > 0)] as $passed
   | ([$passed[] | select(.Test == null)]
       | sort_by(-.Elapsed) | .[:$n][] | "package \(.Package) \(.Elapsed)s"),
