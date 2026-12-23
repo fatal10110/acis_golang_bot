@@ -166,7 +166,7 @@ func (s *Shop) Teleported(now time.Time) {
 // missed reports whether the wait in force is the one a search that found no
 // merchant set, still unchanged.
 func (s *Shop) missed() bool {
-	return !s.missAt.IsZero() && s.nextAt.Equal(s.missAt)
+	return s != nil && !s.missAt.IsZero() && s.nextAt.Equal(s.missAt)
 }
 
 // Sent records a packet of the visit that went out at now (the sent hook
