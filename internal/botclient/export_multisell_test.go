@@ -46,7 +46,25 @@ func ShadowSpare() Item          { return spareShadow() }
 // 30001 (its gearShop, the Artisan's Sword the best weapon it sells) at
 // (5000, 0), and merchant 30084 at (3000, 0) with its list.
 func ShadowTravel() *TravelMap {
-	m := msGearTravel(shadowTemplates)
+	return withShadowList(msGearTravel(shadowTemplates), Point{X: 3000})
+}
+
+// ShadowTown is the rental's game data on the towns of m, a map built from a
+// datapack: merchant 30084 and its list spawned at npc. The gear templates
+// are the rental's, and m's own merchants sell none of them, so no gear goal
+// comes before the rental.
+func ShadowTown(m *TravelMap, npc Point) *TravelMap {
+	m.gear, m.shopGear = indexGear(msTemplatesWith(shadowTemplates), m.cheapest)
+	return withShadowList(m, npc)
+}
+
+// WithoutMultisell takes the multisell feature out of the bot's persona.
+func WithoutMultisell(cfg *BrainConfig) {
+	cfg.Persona.Features = DefaultPersona().Features &^ featureSet(FeatureMultisell)
+}
+
+// withShadowList is m with merchant 30084 at npc and its list of the shadow weapons.
+func withShadowList(m *TravelMap, npc Point) *TravelMap {
 	list := &multisellList{
 		name: "319463001", id: shadowListID, applyTaxes: true,
 		rows:  []datapack.MultisellRow{shadowRow(shadowDual), shadowRow(shadowSword)},
@@ -54,7 +72,7 @@ func ShadowTravel() *TravelMap {
 	}
 	m.multisells = map[int32][]MultisellSource{shadowDual: {{list: list, entry: 0}}, shadowSword: {{list: list, entry: 1}}}
 	m.shadows, m.shadowWeapons = indexShadows(msTemplatesWith(shadowTemplates)), indexShadowWeapons(shadowTemplates)
-	m.spawns[shadowNPC] = []Point{{X: 3000}}
+	m.spawns[shadowNPC] = []Point{npc}
 	return m
 }
 
@@ -88,14 +106,25 @@ var DualMade = Item{ObjectID: 630, TemplateID: dualSword, Count: 1, BodySlot: pa
 // DualTravel is game data of the exchange: the gear templates and merchant
 // 30001 at (5000, 0), and blacksmith 30526 at (3000, 0) with list 1001.
 func DualTravel() *TravelMap {
-	m := msGearTravel(dualTemplates)
+	return withDualList(msGearTravel(dualTemplates), Point{X: 3000})
+}
+
+// DualTown is the exchange's game data on the towns of m, as ShadowTown is
+// the rental's: blacksmith 30526 and list 1001 spawned at npc.
+func DualTown(m *TravelMap, npc Point) *TravelMap {
+	m.gear, m.shopGear = indexGear(msTemplatesWith(dualTemplates), m.cheapest)
+	return withDualList(m, npc)
+}
+
+// withDualList is m with blacksmith 30526 at npc and its list 1001.
+func withDualList(m *TravelMap, npc Point) *TravelMap {
 	list := &multisellList{
 		name: dualList, id: dualListID, rows: dualRows(),
 		reach: []MultisellReach{{npc: dualSmith, bypasses: []string{"Link common/duals_01.htm", "multisell 1001"}}},
 	}
 	m.multisells = map[int32][]MultisellSource{dualSword: {{list: list, entry: 0}}, dualSwordC: {{list: list, entry: 1}}}
 	m.dualGear = indexExchangeGear(m.multisells, m.gear, dualList)
-	m.spawns[dualSmith] = []Point{{X: 3000}}
+	m.spawns[dualSmith] = []Point{npc}
 	return m
 }
 
