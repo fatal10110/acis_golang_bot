@@ -4,8 +4,12 @@ package botclient_test
 // all the new brain's, status alone or with the kernel, rest and prompts.
 //
 // Not registered, by the tag the new brain lacks:
-//   - party: TestSpecStatus (the party, stranded and carried fields, the
-//     errand and the party call).
+//   - trade, market, workshop, crafting, valuables: TestSpecStatusLater (the
+//     carry trip's fare hold, the earn hour, the workshop's fields, the
+//     priest's sign-ups, the demand's fields, the crafter, the ledger).
+//     TestSpecStatus, the rest of the rows (the party, stranded and carried
+//     fields among them), registers with the party
+//     (spec_brains_party_test.go).
 //   - demand: TestSpecStatusOrders (the demand fields the market plans a
 //     party by).
 //   - training, shop, supplytrip, store: TestSpecErrandStatusTrainer, ...Shop,
