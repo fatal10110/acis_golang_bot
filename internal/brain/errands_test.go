@@ -205,3 +205,36 @@ func TestErrandHooksOffAreNil(t *testing.T) {
 		t.Errorf("a brain with no errand: fact %+v", f)
 	}
 }
+
+// TestErrandCountedTownErrands holds the five names the lanes after the warehouse
+// use (warehouse, gear, enchant, shadow, exchange): each has a place in the list
+// after the arena and before the trip, counts in the fact (a town errand under way
+// holds the bot) and the status does not name it (docs/new-brain/errand.md).
+func TestErrandCountedTownErrands(t *testing.T) {
+	for _, name := range []string{"warehouse", "gear", "enchant", "shadow", "exchange"} {
+		t.Run(name, func(t *testing.T) {
+			r := errandRig(t)
+			e := &fakeErrand{name: name, town: true, npc: 11}
+			r.b.addErrand(e)
+			rank := errandRank(name)
+			if rank < errandRank("arena") || rank > errandRank(trip.ErrandName) {
+				t.Fatalf("%s has rank %d, want it after the arena and before the trip", name, rank)
+			}
+			if kind := errandOrder[rank].kind; kind != errandCounted {
+				t.Errorf("%s is kind %d, want counted", name, kind)
+			}
+			e.active = true
+			if f := r.b.errandFact(); !f.Active || f.Name != name || !f.Town || !slices.Contains(f.Visits, e.npc) {
+				t.Errorf("fact %+v, want active, %s, a town errand, its visit", f, name)
+			}
+			if got := r.b.statusErrandName(); got != "" {
+				t.Errorf("status errand %q, want none (counted, not named)", got)
+			}
+			tr := peek[*trip.Trip](r.b, "trip")
+			tr.Begin(0, botclient.Destination{})
+			if f := r.b.errandFact(); !f.Active || f.Town {
+				t.Errorf("under a gatekeeper trip: fact %+v, want active and no town errand", f)
+			}
+		})
+	}
+}

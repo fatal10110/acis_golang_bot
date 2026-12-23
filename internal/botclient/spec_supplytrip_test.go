@@ -274,59 +274,83 @@ func TestSpecSupplyCauseReagents(t *testing.T) {
 	}
 }
 
-// Features: supplytrip, townhops, workshop, spots.
+// Features: supplytrip, townhops, spots.
 //
-// TestSpecSupplyCauseSpell: the end of a spell sends a bot home on a supply
-// trip with nothing else due: a rotating town bot's farming spell, a
-// workshop's hunting spell, each at the check that follows it and not
-// before. The town bot's spell is a minute in town and five farming, the
-// workshop's five hunting.
-func TestSpecSupplyCauseSpell(t *testing.T) {
+// TestSpecSupplyCauseTownSpell: the end of a rotating town bot's farming spell
+// sends it home on a supply trip with nothing else due, at the check that
+// follows it and not before. The town bot's spell is a minute in town and then
+// the farming spell (five minutes, or an hour).
+func TestSpecSupplyCauseTownSpell(t *testing.T) {
 	const farm = 5 * time.Minute
 	rotating := func(cfg *botclient.BrainConfig, spell time.Duration) {
 		cfg.Persona.Town, cfg.Persona.Newbie.MaxLevel = botclient.TownPersona().Town, 0
 		cfg.Persona.Town.StayMin, cfg.Persona.Town.StayMax = time.Minute, time.Minute
 		cfg.Persona.Town.FarmMin, cfg.Persona.Town.FarmMax = spell, spell
 	}
+	tests := []struct {
+		name  string
+		spell time.Duration
+		trips bool
+	}{
+		{name: "a farming spell over", spell: farm, trips: true},
+		{name: "a farming spell not over", spell: time.Hour},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			supplyCauseSpell(t, rotating, time.Minute, tc.spell, farm+3*time.Minute, tc.trips)
+		})
+	}
+}
+
+// Features: supplytrip, workshop, spots.
+//
+// TestSpecSupplyCauseSpell: the end of a workshop's hunting spell sends a bot
+// home on a supply trip with nothing else due, at the check that follows it and
+// not before. The workshop's spell is five minutes of hunting.
+func TestSpecSupplyCauseSpell(t *testing.T) {
+	const farm = 5 * time.Minute
 	workshop := func(cfg *botclient.BrainConfig, spell time.Duration) {
 		cfg.Persona.Workshop = botclient.WorkshopPersona().Workshop
 		cfg.Persona.Workshop.HuntMin, cfg.Persona.Workshop.HuntMax = spell, spell
 		cfg.Persona.Workshop.TownMin, cfg.Persona.Workshop.TownMax = time.Hour, time.Hour
 	}
 	tests := []struct {
-		name string
-		edit func(*botclient.BrainConfig, time.Duration)
-		// from is where the spell starts.
-		from  time.Duration
+		name  string
 		spell time.Duration
 		trips bool
 	}{
-		{name: "a farming spell over", edit: rotating, from: time.Minute, spell: farm, trips: true},
-		{name: "a farming spell not over", edit: rotating, from: time.Minute, spell: time.Hour},
-		{name: "a hunting spell over", edit: workshop, spell: farm, trips: true},
-		{name: "a hunting spell not over", edit: workshop, spell: time.Hour},
+		{name: "a hunting spell over", spell: farm, trips: true},
+		{name: "a hunting spell not over", spell: time.Hour},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			cfg := supplyConfig(t)
-			// The spot has no monster to kill: the bot holds it all the same.
-			cfg.Persona.Spots.Idle = 4 * time.Hour
-			tc.edit(&cfg, tc.spell)
-			s := newSpec(t, cfg)
-			self := me(0, 5, 0)
-			self.Pos, self.MaxLoad = botclient.GateFrom, 100000
-			s.enter(self, supplyBag())
-			frames := byRule(s.timed(farm+3*time.Minute), "supply")
-			if got := len(frames) > 0; got != tc.trips {
-				t.Fatalf("supply trip = %v, want %v: %v", got, tc.trips, frames)
-			}
-			if tc.trips {
-				over := tc.from + tc.spell
-				if at := frames[0].at; at < over || at > over+botclient.SupplyCheck+10*time.Second {
-					t.Errorf("the trip began %s in, want at the first check after the spell's end at %s", at, over)
-				}
-			}
+			supplyCauseSpell(t, workshop, 0, tc.spell, farm+3*time.Minute, tc.trips)
 		})
+	}
+}
+
+// supplyCauseSpell plays a supplyConfig bot at its spot, its spell set by edit to
+// spell and started at from, for within, and fails the spec unless it takes a
+// supply trip exactly when trips, and then at the first check after the spell's end.
+func supplyCauseSpell(t *testing.T, edit func(*botclient.BrainConfig, time.Duration), from, spell, within time.Duration, trips bool) {
+	t.Helper()
+	cfg := supplyConfig(t)
+	// The spot has no monster to kill: the bot holds it all the same.
+	cfg.Persona.Spots.Idle = 4 * time.Hour
+	edit(&cfg, spell)
+	s := newSpec(t, cfg)
+	self := me(0, 5, 0)
+	self.Pos, self.MaxLoad = botclient.GateFrom, 100000
+	s.enter(self, supplyBag())
+	frames := byRule(s.timed(within), "supply")
+	if got := len(frames) > 0; got != trips {
+		t.Fatalf("supply trip = %v, want %v: %v", got, trips, frames)
+	}
+	if trips {
+		over := from + spell
+		if at := frames[0].at; at < over || at > over+botclient.SupplyCheck+10*time.Second {
+			t.Errorf("the trip began %s in, want at the first check after the spell's end at %s", at, over)
+		}
 	}
 }
 
