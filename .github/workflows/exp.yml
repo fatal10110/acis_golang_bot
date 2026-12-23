@@ -1,0 +1,89 @@
+name: Exp
+on:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  botclient:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        n: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Pinned server commit
+        id: server
+        run: |
+          commit="$(sed -nE 's/^[[:space:]]*Commit *= *"([0-9a-f]{40})"$/\1/p' internal/serverpin/serverpin.go)"
+          echo "commit=$commit" >>"$GITHUB_OUTPUT"
+      - uses: actions/checkout@v4
+        with:
+          repository: fatal10110/acis_golang
+          ref: ${{ steps.server.outputs.commit }}
+          path: .acis-server
+          persist-credentials: false
+          sparse-checkout: |
+            /aCis_datapack/data/xml/
+            /aCis_datapack/data/html/
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: false
+      - uses: actions/cache/restore@v4
+        with:
+          path: |
+            ~/.cache/go-build
+            ~/go/pkg/mod
+          key: go-${{ runner.os }}-exp-${{ github.sha }}
+          restore-keys: go-${{ runner.os }}-test-
+      - run: go test -race -run '^$' ./internal/botclient
+      - name: Test
+        run: .github/scripts/gotest.sh -race -count=1 -timeout 30m -- ./internal/botclient
+        env:
+          BOT_DATAPACK_XML: ${{ github.workspace }}/.acis-server/aCis_datapack/data/xml
+          GOTEST_SHARD: ./internal/botclient=${{ matrix.n }}
+          GOTEST_TIME: "1"
+  rest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Pinned server commit
+        id: server
+        run: |
+          commit="$(sed -nE 's/^[[:space:]]*Commit *= *"([0-9a-f]{40})"$/\1/p' internal/serverpin/serverpin.go)"
+          echo "commit=$commit" >>"$GITHUB_OUTPUT"
+      - uses: actions/checkout@v4
+        with:
+          repository: fatal10110/acis_golang
+          ref: ${{ steps.server.outputs.commit }}
+          path: .acis-server
+          persist-credentials: false
+          sparse-checkout: |
+            /aCis_datapack/data/xml/
+            /aCis_datapack/data/html/
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: false
+      - uses: actions/cache/restore@v4
+        with:
+          path: |
+            ~/.cache/go-build
+            ~/go/pkg/mod
+          key: go-${{ runner.os }}-exp-${{ github.sha }}
+          restore-keys: go-${{ runner.os }}-test-
+      - name: Test
+        run: |
+          pkgs="$(go list ./... | grep -v '/internal/botclient$')"
+          /usr/bin/time -f "[time] %e s wall, %U s user, %S s sys" .github/scripts/gotest.sh -race -count=1 -timeout 30m $pkgs
+        env:
+          BOT_DATAPACK_XML: ${{ github.workspace }}/.acis-server/aCis_datapack/data/xml
