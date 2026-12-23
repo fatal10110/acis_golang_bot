@@ -30,8 +30,8 @@ no network, no wall clock, no build tags.
   `datapacktest.Once`) and never writes it; `datapack.Load` of its own costs tens of seconds under
   `-race`, so it takes a private copy only when it must write. The package's `TestMain`
   (`datapacktest.Main`) fails the binary on a write to a shared value.
-- **Navigation fixtures.** A `nav.Build` takes time in the number of clusters it builds, about 12
-  ms each and 11 times that under `-race`: a fixture builds the few clusters its specs walk on, once
+- **Navigation fixtures.** A `nav.Build` takes time in the number of clusters it builds, tens of
+  milliseconds each and about 11 times that under `-race`: a fixture builds the few clusters its specs walk on, once
   per test binary where its tests run one after another (`flatNav`, `splitNav`). CI deals
   `internal/botclient`'s tests out over two processes (`GOTEST_SHARD`, `.github/workflows/go.yml`),
   and a process that passes about 450 s there wants a cheaper fixture before another shard, as every
