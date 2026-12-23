@@ -14,13 +14,11 @@ import (
 // swords a spawned merchant sells and CraftCDualCrystalD Crystal D, the
 // crystals it gives when crystallized, and the recipe that wants them.
 const (
-	CraftCSword         = csCrimson
-	CraftCDual          = csCrimsonDue
-	CraftCDualCrystalD  = 54
-	CraftCDualCrystalsC = 784
-	CraftCRecipe        = csCRcp
-	CraftCCrystals      = crystalC
-	CraftCOre           = wsOre
+	CraftCSword        = csCrimson
+	CraftCDual         = csCrimsonDue
+	CraftCDualCrystalD = 54
+	CraftCRecipe       = csCRcp
+	CraftCCrystals     = crystalC
 	// CraftCMerchant sells the swords at CraftCShopList's price, spawned at
 	// (5000, 0).
 	CraftCMerchant   = gearMerchant
@@ -80,4 +78,31 @@ func CraftCShown() MultiSellList {
 		{ID: 1, Products: []MultiSellItem{{ItemID: csCrimsonDue, Count: 1}}, Ingredients: []MultiSellItem{msIn(csCrimson, 1), msIn(csCrimson, 1), msIn(crystalD, CraftCDualCrystalD)}},
 		{ID: 2, Products: []MultiSellItem{{ItemID: csDual2, Count: 1}}, Ingredients: []MultiSellItem{msIn(csSword2, 1), msIn(csSword2, 1), msIn(crystalD, 178)}},
 	}}
+}
+
+// The Crystal D supply's cast (crystal_supply.go): the D-grade boots a
+// spawned merchant sells, 38 Crystal D for 22,990, and Soulshot D, the target
+// whose chain takes a Crystal D a craft.
+const (
+	CraftDBoots      = csBoots
+	CraftDBootsPrice = 22990
+	CraftDRecipe     = 20
+)
+
+// CraftDGearTravel is CraftCrystalCTravel with Soulshot D's recipe (Create Item
+// 2, a Crystal D a craft) and the merchant selling D-grade boots, whose 38
+// Crystal D are worth more than their 15,000: the workshop short of Crystal D
+// buys them to crystallize.
+func CraftDGearTravel() *TravelMap {
+	m := CraftCrystalCTravel()
+	m.recipes[20] = shotRecipes[20]
+	m.craftItems = indexCraftItems(m.recipes)
+	m.crystals[csBoots] = crystalYield{grade: 1, crystal: crystalD, count: 38}
+	m.prices[csBoots], m.prices[soulshotD], m.prices[soulOre] = 15000, 10, 250
+	m.gear[csBoots] = GearItem{part: partFeet, grade: 1}
+	m.shops, m.cheapest = indexShops([]datapack.BuyList{{ID: CraftCShopList, NPCID: gearMerchant, Products: []datapack.Product{
+		{ItemID: csBoots, Price: CraftDBootsPrice},
+	}}})
+	m.spawnedSold = spawnedSold(m.shops, m.spawns)
+	return m
 }

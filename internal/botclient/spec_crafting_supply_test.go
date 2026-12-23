@@ -36,20 +36,45 @@ func supplySword(obj int32) botclient.Item {
 // target recipe in its book. It trains and changes class no more.
 func supplyWorkshop(t *testing.T, level, adena int32, items ...botclient.Item) *spec {
 	t.Helper()
+	return supplyWorkshopOf(t, botclient.CraftCrystalCTravel(), []int32{botclient.CraftCRecipe}, 1, level, adena, items...)
+}
+
+// supplyWorkshopOf is supplyWorkshop on the game data travel, its book the
+// recipes given and its Create Item at createItem.
+func supplyWorkshopOf(t *testing.T, travel *botclient.TravelMap, book []int32, createItem, level, adena int32, items ...botclient.Item) *spec {
+	t.Helper()
 	cfg := workshopConfig(nil)
-	cfg.Travel, cfg.Nav = botclient.CraftCrystalCTravel(), botclient.FixtureNav(t)
+	cfg.Travel, cfg.Nav = travel, botclient.FixtureNav(t)
 	cfg.Persona.TrainerReach, cfg.Persona.LearnSkills = 0, nil
 	cfg.Persona.ClassChange.Builds = map[int32]int32{}
 	s := newSpec(t, cfg)
 	s.enter(me(botclient.CrafterLine()[2], 40, 0), botclient.SkillList{Skills: []botclient.KnownSkill{
-		{ID: botclient.CreateItemSkill, Level: 1}, {ID: botclient.CraftCrystallizeSkill, Level: level},
-	}}, botclient.RecipeBookItemList{Dwarven: true, MaxMP: 100, Recipes: []int32{botclient.CraftCRecipe}}, botclient.RecipeBookItemList{MaxMP: 100},
+		{ID: botclient.CreateItemSkill, Level: createItem}, {ID: botclient.CraftCrystallizeSkill, Level: level},
+	}}, botclient.RecipeBookItemList{Dwarven: true, MaxMP: 100, Recipes: book}, botclient.RecipeBookItemList{MaxMP: 100},
 		botclient.ItemList{Items: append([]botclient.Item{stack(100, adenaItem, adena)}, items...)})
 	return s
 }
 
 // supplyCrystalD is the Crystal D of the row, and two more.
 var supplyCrystalD = botclient.Item{ObjectID: 964, TemplateID: botclient.CraftCrystals, Count: supplyRowCrystalD}
+
+// supplyBuyWindow plays the shop errand's walk to the merchant spawned out of
+// sight, its two clicks, the page and the buy link, and hands it the window of
+// the merchant's list with money adena and products.
+func (s *spec) supplyBuyWindow(money int64, products ...datapack.Product) {
+	s.t.Helper()
+	s.walks(10 * time.Second)
+	near := botclient.Point{X: 4800}
+	s.feed(botclient.MoveToLocation{ObjectID: selfID, Origin: near, Dest: near},
+		botclient.NPCInfo{ObjectID: supplyMerchant, NPCID: botclient.CraftCMerchant, Pos: botclient.Point{X: 5000}})
+	click := botwire.ClientAction{ObjectID: supplyMerchant, Origin: botwire.Point(near)}
+	s.wantShop(10*time.Second, click)
+	s.feed(botclient.MyTargetSelected{ObjectID: supplyMerchant})
+	s.wantShop(10*time.Second, click)
+	s.feed(merchantPage(supplyMerchant, botclient.CraftCShopList))
+	s.wantShop(10*time.Second, botwire.ClientRequestBypassToServer{Command: buyLink(supplyMerchant, botclient.CraftCShopList)})
+	s.feed(buyWindow(money, botclient.CraftCShopList, products...))
+}
 
 // Features: crafting, multisell, workshop.
 //
@@ -90,7 +115,8 @@ func TestSpecCrafterCrystalCExchange(t *testing.T) {
 	s.msWant("exchange", 10*time.Second, botwire.ClientMultiSellChoose{ListID: botwire.MultiSellListID("1001"), EntryID: 1, Amount: 1})
 	dual := botclient.Item{ObjectID: supplyDual, TemplateID: botclient.CraftCDual, Count: 1, BodySlot: 0x4000}
 	s.feed(botclient.InventoryUpdate{Changes: []botclient.ItemChange{
-		{State: botclient.ItemRemoved, Item: supplySword(supplySwordA)}, {State: botclient.ItemRemoved, Item: supplySword(supplySwordB)},
+		{State: botclient.ItemRemoved, Item: supplySword(supplySwordA)},
+		{State: botclient.ItemRemoved, Item: supplySword(supplySwordB)},
 		{State: botclient.ItemAdded, Item: dual},
 	}}, botclient.SystemMessage{ID: msTraded})
 	s.craftRaw(workshopRule, time.Minute, botwire.EncodeRequestCrystallizeItem(supplyDual, 1))
@@ -104,17 +130,7 @@ func TestSpecCrafterCrystalCExchange(t *testing.T) {
 // not stackable).
 func TestSpecCrafterCrystalCBuysSwords(t *testing.T) {
 	s := supplyWorkshop(t, 2, supplyAdena, supplyCrystalD)
-	s.walks(10 * time.Second)
-	near := botclient.Point{X: 4800}
-	s.feed(botclient.MoveToLocation{ObjectID: selfID, Origin: near, Dest: near},
-		botclient.NPCInfo{ObjectID: supplyMerchant, NPCID: botclient.CraftCMerchant, Pos: botclient.Point{X: 5000}})
-	click := botwire.ClientAction{ObjectID: supplyMerchant, Origin: botwire.Point(near)}
-	s.wantShop(10*time.Second, click)
-	s.feed(botclient.MyTargetSelected{ObjectID: supplyMerchant})
-	s.wantShop(10*time.Second, click)
-	s.feed(merchantPage(supplyMerchant, botclient.CraftCShopList))
-	s.wantShop(10*time.Second, botwire.ClientRequestBypassToServer{Command: buyLink(supplyMerchant, botclient.CraftCShopList)})
-	s.feed(buyWindow(int64(supplyAdena), botclient.CraftCShopList, datapack.Product{ItemID: botclient.CraftCSword, Price: botclient.CraftCSwordPrice}))
+	s.supplyBuyWindow(int64(supplyAdena), datapack.Product{ItemID: botclient.CraftCSword, Price: botclient.CraftCSwordPrice})
 	sword := botwire.BuyRow{Item: botclient.CraftCSword, Count: 1}
 	s.wantShop(10*time.Second, buy(botclient.CraftCShopList, sword, sword))
 }
@@ -145,4 +161,19 @@ func TestSpecCrafterCrystalCNone(t *testing.T) {
 			}
 		})
 	}
+}
+
+// Features: crafting, shop, workshop.
+//
+// A workshop whose target (Soulshot D) takes a Crystal D a craft and that holds
+// none, with Crystallize 1, buys the D-grade boots a spawned merchant sells,
+// as many as the lack takes (one piece gives 38 crystals), and crystallizes
+// them with its next craft step, the boots it got and nothing it carried.
+func TestSpecCrafterCrystalDBoots(t *testing.T) {
+	s := supplyWorkshopOf(t, botclient.CraftDGearTravel(), []int32{botclient.CraftDRecipe}, 2, 1, supplyAdena)
+	s.supplyBuyWindow(int64(supplyAdena), datapack.Product{ItemID: botclient.CraftDBoots, Price: botclient.CraftDBootsPrice})
+	s.wantShop(10*time.Second, buy(botclient.CraftCShopList, botwire.BuyRow{Item: botclient.CraftDBoots, Count: 1}))
+	boots := botclient.Item{ObjectID: 970, TemplateID: botclient.CraftDBoots, Count: 1}
+	s.feed(botclient.InventoryUpdate{Changes: []botclient.ItemChange{{State: botclient.ItemAdded, Item: boots}}})
+	s.craftRaw(workshopRule, 5*time.Minute, botwire.EncodeRequestCrystallizeItem(boots.ObjectID, 1))
 }
