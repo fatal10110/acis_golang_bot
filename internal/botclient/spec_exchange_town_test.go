@@ -33,6 +33,9 @@ type msTownBot struct {
 	// set changes the persona, after changes the history after the entry.
 	set   func(*botclient.BrainConfig)
 	after func(*spec)
+	// visit, when set, receives the first frame of the shadow rule, the
+	// rental's visit from where the bot stands.
+	visit *botwire.ClientPacket
 }
 
 // msTownTrip enters bot at the Turek spot with adena and a Scroll of Escape on
@@ -70,12 +73,18 @@ func msTownTrip(t *testing.T, nv *botclient.Nav, travel *botclient.TravelMap, bo
 	// A second at a time: the trip waits for the scroll to land the bot.
 	for range 120 {
 		for _, f := range s.played(time.Second) {
-			if f.Rule != "supply" {
+			if f.Rule != "supply" && f.Rule != "shadow" {
 				continue
 			}
 			p, err := botwire.DecodeClientPacket(f.Frame)
 			if err != nil {
 				t.Fatal(err)
+			}
+			if f.Rule == "shadow" {
+				if bot.visit != nil && *bot.visit == nil {
+					*bot.visit = p
+				}
+				continue
 			}
 			if use, ok := p.(botwire.ClientUseItem); !ok || use.ObjectID != scrollEscapeObj {
 				t.Fatalf("the first supply frame is %#v, want the Scroll of Escape read", p)
@@ -128,18 +137,23 @@ func msTownFlatNav(t *testing.T) *botclient.Nav {
 // start the trip one adena short of the price and the fare, or when the fare
 // is over what the persona pays a trip (Travel.MaxPrice). A merchant in the
 // town the scroll lands in asks no fare; one in reach of the spot is visited
-// from where the bot stands, with no trip.
+// from where the bot stands: the shadow rule walks to its spawn, with no trip.
+// A bot that itself leads a party of a player farms its spot and takes no trip
+// either (the party guard of multisellTown, which a bot of a party of its own
+// kind would pass).
 func TestSpecShadowTownTrip(t *testing.T) {
 	nv := msTownFlatNav(t)
 	price := int32(msTownFloor + botclient.ShadowPrice)
 	worn := []botclient.Item{msWeapon(220, botclient.MultisellArtisansSword, true)}
 	kept := msWeapon(220, botclient.MultisellArtisansSword, false)
+	reach := botclient.Point{X: turek.X + 500, Y: turek.Y}
 	tests := []struct {
 		name   string
 		adena  int32
 		seller botclient.Point
 		bot    msTownBot
 		want   bool
+		visit  bool
 	}{
 		{name: "the price and the fare", adena: price + msTownFare, seller: gludinGK, want: true},
 		{name: "one adena short of the fare", adena: price + msTownFare - 1, seller: gludinGK},
@@ -152,7 +166,13 @@ func TestSpecShadowTownTrip(t *testing.T) {
 			bot: msTownBot{set: func(c *botclient.BrainConfig) { c.Persona.Travel.MaxPrice = msTownFare - 1 }},
 		},
 		{name: "rented where the scroll lands: no fare", adena: price, seller: gludioGK, want: true},
-		{name: "a merchant in reach of the spot", adena: 1000000, seller: botclient.Point{X: turek.X + 500, Y: turek.Y}},
+		{name: "a merchant in reach of the spot: visited, no trip", adena: 1000000, seller: reach, visit: true},
+		{
+			name: "leading a party of a player", adena: 1000000, seller: gludinGK,
+			bot: msTownBot{after: func(s *spec) {
+				s.feed(botclient.PartySmallWindowAll{LeaderID: selfID, Members: []botclient.PartyMember{leaderRow}})
+			}},
+		},
 		{name: "multisell out of the feature set", adena: 1000000, seller: gludinGK, bot: msTownBot{set: botclient.WithoutMultisell}},
 		{name: "a live shadow weapon worn", adena: 1000000, seller: gludinGK, bot: msTownBot{items: []botclient.Item{kept, botclient.ShadowWorn(200)}}},
 		{name: "a shadow weapon due for renewal: decided at a visit", adena: 1000000, seller: gludinGK, bot: msTownBot{items: []botclient.Item{kept, botclient.ShadowWorn(100)}}},
@@ -165,9 +185,17 @@ func TestSpecShadowTownTrip(t *testing.T) {
 			if bot.items == nil {
 				bot.items = worn
 			}
+			var first botwire.ClientPacket
+			bot.visit = &first
 			_, got := msTownTrip(t, nv, botclient.ShadowTown(turekMap(gludioGK), tt.seller), bot, tt.adena)
 			if got != tt.want {
 				t.Fatalf("a supply trip within two minutes = %v, want %v", got, tt.want)
+			}
+			if tt.visit {
+				walk, ok := first.(botwire.ClientMoveBackwardToLocation)
+				if !ok || botclient.Dist2D(botclient.Point(walk.To), tt.seller) >= botclient.Dist2D(turek, tt.seller) {
+					t.Fatalf("first frame of the shadow rule = %#v, want a step toward the merchant's spawn %v", first, tt.seller)
+				}
 			}
 		})
 	}
