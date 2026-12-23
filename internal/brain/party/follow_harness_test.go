@@ -1,7 +1,6 @@
 package party
 
 import (
-	"math/rand/v2"
 	"testing"
 	"time"
 
@@ -15,6 +14,7 @@ import (
 	"github.com/fatal10110/acis_golang_bot/internal/brain/orders"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/partybuffer"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/spots"
+	"github.com/fatal10110/acis_golang_bot/internal/brain/status"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/trip"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/walk"
 )
@@ -70,9 +70,7 @@ type frig struct {
 	trip    *trip.Trip
 	p       *Party
 	errands []errand.Errand
-	town    bool
 	arena   bool
-	pvpOff  bool
 }
 
 // frigOpts are what a test changes of the frig.
@@ -112,12 +110,13 @@ func newFrig(t testing.TB, opt frigOpts) *frig {
 	f.pb = partybuffer.New(partybuffer.Deps{World: w, Persona: &cfg.Persona, Cfg: cfg, Build: build, Combat: f.c, Orders: f.o, Walker: f.wk, Stand: f.stand})
 	sp := spots.New(spots.Deps{World: w, Persona: &cfg.Persona, Cfg: cfg})
 	if opt.trip {
-		f.trip = trip.New(trip.Deps{World: w, Persona: &cfg.Persona, Cfg: cfg, Walker: f.wk, Spots: sp})
+		st := status.New(status.Deps{World: w, Persona: &cfg.Persona, Cfg: cfg})
+		f.trip = trip.New(trip.Deps{World: w, Persona: &cfg.Persona, Cfg: cfg, Walker: f.wk, Spots: sp, Status: st})
 	}
 	f.p = New(Deps{
 		World: w, Persona: &cfg.Persona, Cfg: cfg, Orders: f.o, Spots: sp, Death: f.death, Trip: f.trip,
 		FollowDeps: FollowDeps{
-			Walker: f.wk, Combat: f.c, PartyBuffer: f.pb, Stand: f.stand, Rand: rand.New(rand.NewPCG(1, 2)),
+			Walker: f.wk, Combat: f.c, PartyBuffer: f.pb, Stand: f.stand,
 			Build:   build,
 			Errand:  func() facts.Errand { return errand.Fact(f.errands) },
 			Errands: func() []errand.Errand { return f.errands },
