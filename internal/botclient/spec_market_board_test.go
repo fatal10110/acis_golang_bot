@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/fatal10110/acis_golang_bot/internal/botclient"
+	"github.com/fatal10110/acis_golang_bot/internal/botmetrics"
 	"github.com/fatal10110/acis_golang_bot/internal/botwire"
 )
 
@@ -197,9 +198,9 @@ func TestSpecMarketBoardTripStart(t *testing.T) {
 
 // Features: market.
 //
-// A walk to a listed store ends when the listing is gone from the board, and
-// when the bot stands at the listed place with the owner still out of sight;
-// either way it is given up on as lost and the owner is left alone.
+// A walk to a listed sell store ends when the listing is gone from the board
+// (lost), and when the bot stands at the listed place with the owner still out
+// of sight (not at the spawn); either way the owner is left alone.
 func TestSpecMarketBoardTripEnds(t *testing.T) {
 	tests := []struct {
 		name   string
@@ -280,6 +281,47 @@ func TestSpecMarketBoardOrderStart(t *testing.T) {
 			default:
 				s.marketSilent(2 * time.Minute)
 			}
+		})
+	}
+}
+
+// Features: market.
+//
+// A walk to a listed buy store or workshop ends, as a sell store's does, when
+// its listing is gone from the board: given up on as lost, its owner left
+// alone.
+func TestSpecMarketBoardEndsKinds(t *testing.T) {
+	tests := []struct {
+		name  string
+		owner int32
+	}{
+		{name: "buy store", owner: marketBuyer},
+		{name: "workshop", owner: chainCrafter},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			var cfg botclient.BrainConfig
+			var reg *botmetrics.Registry
+			var s *spec
+			var board *botclient.StoreRegistry
+			gaveUp := map[string]uint64{"market/walk/lost": 1}
+			if tc.owner == marketBuyer {
+				cfg, reg = marketMetered(marketSaleConfig(t))
+				cfg.Persona.Shop.SellAt = 5
+				board = boardRegistry(t, botclient.BoardBuyStore(marketBuyer, boardSkins(7, 20)))
+				cfg.Market = board
+				s = marketBotWith(t, cfg, me(botclient.ClassHumanMystic, 15, 0), marketItems(adena(10000), skins))
+			} else {
+				cfg, reg = marketMetered(chainConfig(t))
+				board = boardRegistry(t, botclient.BoardWorkshop(chainCrafter, botclient.ChainLow, botclient.ChainMid, botclient.ChainTop))
+				cfg.Market = board
+				s = chainHistory(t, cfg, 300000)
+				gaveUp = chainGiveUps(gaveUp)
+			}
+			s.marketFrame(40 * time.Second)
+			board.Leave(tc.owner)
+			s.marketSilent(time.Minute)
+			s.marketWantGiveUps(reg, gaveUp)
 		})
 	}
 }
