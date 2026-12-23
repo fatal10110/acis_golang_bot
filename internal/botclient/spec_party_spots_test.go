@@ -20,11 +20,11 @@ import (
 	"github.com/fatal10110/acis_golang_bot/internal/datapack"
 )
 
-// psAbelID is the bot member of the leaders of these specs; psTalbotID a
-// player their slot does not name.
 // psRetryBound is spotRetry: how long a leader may sit on a spot it misfits.
 const psRetryBound = time.Minute
 
+// psAbelID is the bot member of the leaders of these specs; psTalbotID a
+// player their slot does not name.
 const (
 	psAbelID   int32 = 0x100000c1
 	psTalbotID int32 = 0x100000c2
@@ -61,7 +61,15 @@ func psConfig(t *testing.T, spots ...datapack.Spot) botclient.BrainConfig {
 // lead order naming Abel, at its spot around x 700, having walked there.
 func psLeaderAtSpot(t *testing.T, members ...botclient.PartyMember) *spec {
 	t.Helper()
-	s := newSpec(t, psConfig(t, spotAt("near", 700, 18, 22)))
+	return psLeaderAtSpotOf(t, func(*botclient.BrainConfig) {}, members...)
+}
+
+// psLeaderAtSpotOf is psLeaderAtSpot under a configuration tweak.
+func psLeaderAtSpotOf(t *testing.T, tweak func(*botclient.BrainConfig), members ...botclient.PartyMember) *spec {
+	t.Helper()
+	cfg := psConfig(t, spotAt("near", 700, 18, 22))
+	tweak(&cfg)
+	s := newSpec(t, cfg)
 	s.enter(me(0, 20, 0))
 	s.slot(botclient.CommandLead, "Abel")
 	s.feed(plOwn(members...))
@@ -128,6 +136,27 @@ func TestSpecPartyGatherGate(t *testing.T) {
 				t.Fatal("no farm frame once the gather wait is out")
 			}
 		})
+	}
+}
+
+// Features: spots, party.
+//
+// The gather wait is no idle stretch: a leader that waits for a member at its
+// spot for longer than the persona's Spots.Idle keeps the spot and the places
+// of its party (it does not give the spot back to look for another).
+func TestSpecPartyGatherWaitIsNoIdle(t *testing.T) {
+	var spots *botclient.SpotRegistry
+	s := psLeaderAtSpotOf(t, func(c *botclient.BrainConfig) {
+		c.Persona.Spots.Idle = 30 * time.Second
+		spots = c.Spots
+	}, psAbel(20))
+	s.feed(wolf(wolfID, 800), psReport(psAbelID, 2700))
+	fs := s.plPlay(55 * time.Second)
+	if h := spots.Held(0); h != 2 {
+		t.Fatalf("%d places held after 55 s of waiting, want the 2 of its party", h)
+	}
+	if fs.psFarms() != 0 || fs.byRule("spot") != 0 {
+		t.Fatalf("%d farm and %d spot frames within the gather wait, want none", fs.psFarms(), fs.byRule("spot"))
 	}
 }
 
@@ -202,7 +231,8 @@ func (fs plFrames) psWithdrawals() plFrames {
 // (the town nearest the leader has no spot of its level, and its adena does
 // not pay the fare back from there), withdraws once. Where the leader stands
 // by a town that farms, with the fare in hand, with no level above the bot's,
-// with no report yet, or where the bot stands by the same town, it stays.
+// with no report yet, where the bot stands by the same town or while it is
+// dead, it stays.
 func TestSpecPartyStrandWithdraws(t *testing.T) {
 	far := psStrandX(-1000)
 	near, stand := int32(3000), psStrandX(-500)
@@ -214,6 +244,7 @@ func TestSpecPartyStrandWithdraws(t *testing.T) {
 		reported *int32
 		stand    *int32
 		leaves   bool
+		dead     bool
 	}{
 		{name: "leader by a town of its level", back: botclient.StrandFare, level: psHigh, reported: &near},
 		{name: "fare back carried", adena: botclient.StrandFare, back: botclient.StrandFare, level: psHigh, reported: &far},
@@ -222,11 +253,15 @@ func TestSpecPartyStrandWithdraws(t *testing.T) {
 		{name: "leader not above its level", back: botclient.StrandFare, level: psLow, reported: &far},
 		{name: "leader not reported", back: botclient.StrandFare, level: psHigh},
 		{name: "the bot by the leader's town", back: -1, level: psHigh, reported: &far, stand: &stand},
+		{name: "dead", back: botclient.StrandFare, level: psHigh, reported: &far, dead: true},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			s := psMemberOf(t, psMemberConfig(t, tt.back), tt.adena, false, tt.level, tt.reported)
 			if tt.stand != nil {
 				s.feed(botclient.StopMove{ObjectID: selfID, Pos: botclient.Point{X: *tt.stand}})
+			}
+			if tt.dead {
+				s.feed(botclient.Die{ObjectID: selfID})
 			}
 			if !tt.leaves {
 				if fs := s.plPlay(10 * time.Second); len(fs.psWithdrawals()) != 0 {
@@ -378,10 +413,12 @@ func TestSpecPartyCarriedEndsWithTheParty(t *testing.T) {
 	claims := botclient.NewPartyClaims()
 	s := psStranded(t, claims, false)
 	s.played(5 * time.Second)
-	s.feed(botclient.PartySmallWindowDeleteAll{})
-	s.played(time.Second)
+	// A reaction falls inside the settle: the carry is held by the settle, not
+	// by there being no decision.
+	s.feed(vitals(99, 100), botclient.PartySmallWindowDeleteAll{})
+	s.played(1900 * time.Millisecond)
 	if !claims.Carries([]string{"bot1"}) {
-		t.Fatal("the carry ended a second after the party's windows were gone")
+		t.Fatal("the carry ended within the settle after the party's windows were gone")
 	}
 	s.played(2 * time.Second)
 	if claims.Carries([]string{"bot1"}) {
@@ -389,21 +426,54 @@ func TestSpecPartyCarriedEndsWithTheParty(t *testing.T) {
 	}
 }
 
-// Features: party, spots.
+// Features: party, trip, spots.
 //
-// A leader change (the server resets the party's windows: the DeleteAll, then
-// the new window) keeps a carried bot carried.
-func TestSpecPartyCarriedLeaderChange(t *testing.T) {
-	claims := botclient.NewPartyClaims()
-	s := psStranded(t, claims, false)
-	s.played(5 * time.Second)
-	mate := psTalbot(psHigh)
-	s.feed(botclient.PartySmallWindowDeleteAll{})
-	s.played(500 * time.Millisecond)
-	s.feed(botclient.PartySmallWindowAll{LeaderID: psTalbotID, Members: []botclient.PartyMember{psLeaderRow(psHigh), mate}})
-	s.played(5 * time.Second)
-	if st := s.d.Bot().Status(); !st.Carried || !claims.Carries([]string{"bot1"}) {
-		t.Fatalf("carried %v (claims %v) after the leader changed, want carried", st.Carried, claims.Carries([]string{"bot1"}))
+// A carried bot follows its leader's gatekeeper trip with the fee alone (no
+// spot of its level in reach, so the party is its way out): it does not leave
+// the party for the trip it cannot afford the way back of, and stays carried
+// through a leader change (the server resets the party's windows: the
+// DeleteAll, then the new window), which it keeps by the trip it is on. One
+// short of the fee, it leaves the party.
+func TestSpecPartyCarriedTrip(t *testing.T) {
+	for _, tt := range []struct {
+		name    string
+		adena   int32
+		follows bool
+	}{
+		{name: "the fee in hand", adena: 900, follows: true},
+		{name: "one short of the fee", adena: 899},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			claims := botclient.NewPartyClaims()
+			cfg := psConfig(t, datapack.Spot{Maker: "high", MinLevel: 70, MaxLevel: 75, MaximumNPCs: 3})
+			cfg.Travel = botclient.StrandTravel(-1)
+			claims.Apply(&cfg)
+			s := newSpec(t, cfg)
+			s.enter(me(0, psLow, 0), itemGained(adenaObj, adenaID, tt.adena))
+			s.played(10 * time.Second)
+			s.slot(botclient.CommandJoin, leaderName)
+			l := leader
+			l.Pos = botclient.Point{X: 4000}
+			s.feed(botclient.PartySmallWindowAll{LeaderID: leaderID, Members: []botclient.PartyMember{psLeaderRow(psHigh)}}, l)
+			// The leader's trip takes it to the far town.
+			s.feed(botclient.TeleportToLocation{ObjectID: leaderID, Pos: botclient.Point{X: botclient.StrandTownX + 50}})
+			fs := s.plPlay(2 * time.Second)
+			st := s.d.Bot().Status()
+			if !tt.follows {
+				if st.PartyLeft != "left" || st.Errand == "travel" {
+					t.Fatalf("left %q, errand %q, want the bot left, on no trip", st.PartyLeft, st.Errand)
+				}
+				return
+			}
+			if st.Errand != "travel" || len(fs.psWithdrawals()) != 0 || st.PartyLeft != "" || !claims.Carries([]string{"bot1"}) {
+				t.Fatalf("errand %q, %d withdrawals, left %q, carried %v: want the trip, no withdrawal and carried", st.Errand, len(fs.psWithdrawals()), st.PartyLeft, claims.Carries([]string{"bot1"}))
+			}
+			s.feed(botclient.PartySmallWindowDeleteAll{}, botclient.PartySmallWindowAll{LeaderID: psTalbotID, Members: []botclient.PartyMember{psLeaderRow(psHigh), psTalbot(psHigh)}})
+			s.played(5 * time.Second)
+			if !claims.Carries([]string{"bot1"}) {
+				t.Fatal("the carry ended with the leader change on the trip")
+			}
+		})
 	}
 }
 
@@ -691,37 +761,102 @@ func TestSpecPartySpotMisfitMoves(t *testing.T) {
 	}
 }
 
+// psOthersClaim makes n claims by other bots at spot i of reg, the way
+// their own leaders do: within its cap, then over it.
+func psOthersClaim(t *testing.T, reg *botclient.SpotRegistry, i, n int) {
+	t.Helper()
+	for range n {
+		if _, ok := reg.ClaimN([]int{i}, 1); ok {
+			continue
+		}
+		if _, ok := reg.ClaimOverN([]int{i}, 1); !ok {
+			t.Fatal("a claim of another bot refused")
+		}
+	}
+}
+
 // Features: spots, party.
 //
 // A leader whose band fits a spot only beyond its reach (across a wall) falls
 // back to a spot of its own level for its whole party, and says at DEBUG that
-// no spot of its band was in reach.
+// no spot of its band was in reach. The spot of its own level that others hold
+// is shared past its cap, and farmed beside once the limit is reached.
 func TestSpecPartySpotOwnLevelFallback(t *testing.T) {
-	var log bytes.Buffer
-	cfg := psConfig(t, spotAt("band", farSpotX, 11, 13), spotAt("own", 800, 14, 16))
-	cfg.Nav = botclient.SplitNav(t)
-	s := newSpecOf(t, cfg, botclient.LoggingBrain(slog.New(slog.NewTextHandler(&log, &slog.HandlerOptions{Level: slog.LevelDebug}))))
-	s.enter(me(0, 15, 0))
-	s.slot(botclient.CommandLead, "Abel")
-	s.feed(plOwn(psAbel(12)))
-	s.walksToSpot(800)
-	if h0, h1 := cfg.Spots.Held(0), cfg.Spots.Held(1); h0 != 0 || h1 != 2 {
-		t.Fatalf("places held %d and %d, want the party of two at the spot of its own level", h0, h1)
-	}
-	if !strings.Contains(log.String(), "party leader: no spot of its band in reach") {
-		t.Fatalf("no no-band line logged: %s", log.String())
+	for _, tt := range []struct {
+		name         string
+		others       int
+		held, beside int
+	}{
+		{name: "free", held: 2},
+		{name: "six others at it: it shares the spot", others: 6, held: 8},
+		{name: "nine others at it: it farms beside it", others: 9, held: 9, beside: 2},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			var log bytes.Buffer
+			own := spotAt("own", 800, 14, 16)
+			own.MaximumNPCs = 9
+			cfg := psConfig(t, spotAt("band", farSpotX, 11, 13), own)
+			cfg.Nav = botclient.SplitNav(t)
+			psOthersClaim(t, cfg.Spots, 1, tt.others)
+			s := newSpecOf(t, cfg, botclient.LoggingBrain(slog.New(slog.NewTextHandler(&log, &slog.HandlerOptions{Level: slog.LevelDebug}))))
+			s.enter(me(0, 15, 0))
+			s.slot(botclient.CommandLead, "Abel")
+			s.feed(plOwn(psAbel(12)))
+			s.walksToSpot(800)
+			if h0, h1, b := cfg.Spots.Held(0), cfg.Spots.Held(1), cfg.Spots.Beside(1); h0 != 0 || h1 != tt.held || b != tt.beside {
+				t.Fatalf("places held %d and %d, beside %d, want 0 and %d, beside %d", h0, h1, b, tt.held, tt.beside)
+			}
+			if !strings.Contains(log.String(), "party leader: no spot of its band in reach") {
+				t.Fatalf("no no-band line logged: %s", log.String())
+			}
+		})
 	}
 }
 
-// psInParty is a level 20 bot with adena and no spot in walking reach, the
-// gatekeeper one trip from its spot (psTripLeader's ground), five seconds into
+// psExpSpot is a spot of mobs of level lvl worth exp each, at x.
+func psExpSpot(name string, x int32, lvl int, exp float64) datapack.Spot {
+	mob := datapack.Mob{NPCID: 20432, Level: lvl, Count: 5, Exp: exp, Combat: datapack.Combat{HP: 80, PAtk: 10.92, PDef: 48, AtkSpd: 247.42, Crit: 8, STR: 40, CON: 43, DEX: 30}}
+	return datapack.Spot{Maker: name, Center: datapack.Point{X: x}, MaximumNPCs: 6, MinLevel: lvl, MaxLevel: lvl, AggroRange: 1000, ClanRange: 300, RunSpeed: 99, Area: 3.15e6, Mobs: []datapack.Mob{mob}, Monsters: []datapack.Mob{mob}}
+}
+
+// Features: spots, party.
+//
+// A leader whose bot party is wide (a level 30 with a level 5) ranks the
+// spots its band fits by the experience an hour its party earns there (each
+// kill's exp cut by the falloff at the party's top level), not by the walk:
+// it claims the spot of level 7 (100 exp a kill, farther) rather than the
+// nearer spot of level 2 (200 exp a kill), with the spots of levels 9 and 28
+// on the map.
+func TestSpecPartySpotRanksAWideBandByExp(t *testing.T) {
+	cfg := psConfig(t, psExpSpot("lv2", 1000, 2, 200), psExpSpot("lv7", 3000, 7, 100), psExpSpot("lv9", 500, 9, 1000), psExpSpot("lv28", 800, 28, 5000))
+	cfg.Travel = botclient.HuntTravel()
+	self := me(0, 30, 0)
+	botclient.SquireSelf(&self)
+	self.Level = 30
+	s := newSpec(t, cfg)
+	s.enter(self)
+	s.slot(botclient.CommandLead, "Abel")
+	s.feed(plOwn(psAbel(5)))
+	s.next(20 * time.Second)
+	for i, want := range []int{0, 2, 0, 0} {
+		if got := cfg.Spots.Held(i); got != want {
+			t.Fatalf("spot %d held %d, want %d (only the level 7 spot, by the party of two)", i, got, want)
+		}
+	}
+}
+
+// psInParty is a level 20 bot with adena and no spot in walking reach (its
+// spot lies past a wall, the gatekeeper one trip from it), five seconds into
 // the party of Leader, or into the one it leads when leads is set.
-func psInParty(t *testing.T, adena int32, leads bool) *spec {
+func psInParty(t *testing.T, adena int32, leads bool, tweak ...func(*botclient.BrainConfig)) *spec {
 	t.Helper()
 	cfg := specConfig()
-	cfg.Spots = botclient.NewSpotRegistry([]datapack.Spot{spotAt("low", 1000, 3, 6), spotAt("far", farSpotX, 18, 22)}, 1)
+	cfg.Spots = botclient.NewSpotRegistry([]datapack.Spot{spotAt("far", farSpotX, 18, 22)}, 1)
 	cfg.Nav, cfg.Travel = botclient.SplitNav(t), botclient.FixtureTravelMap()
 	cfg.Persona.Spots.MaxTravel, cfg.Persona.Spots.Wander = 2000, 3000
+	for _, f := range tweak {
+		f(&cfg)
+	}
 	s := newSpec(t, cfg)
 	s.enter(me(0, hunterLevel, 0), itemGained(adenaObj, adenaID, adena))
 	if leads {
@@ -738,27 +873,75 @@ func psInParty(t *testing.T, adena int32, leads bool) *spec {
 // A bot whose party ended with it a member, far from a spot that fits it,
 // plans its gatekeeper trip home at once (Status.Errand "travel"), while it
 // carries the fare, ahead of the town preparation that would spend it. Short of
-// the fare it plans none, one that led the party does not count the party's
-// end, and none is planned within partyEndSettle of it.
+// the fare it plans none, nor with a spot of its level near, one that led the
+// party does not count the party's end, and none is planned within
+// partyEndSettle of it.
 func TestSpecPartyHeadBackWhenItEnds(t *testing.T) {
 	for _, tt := range []struct {
 		name  string
 		adena int32
+		// gain is the adena that comes with the party's end.
+		gain  int32
 		leads bool
+		// react feeds a reaction before the end, which a decision answers.
+		react bool
+		tweak func(*botclient.BrainConfig)
 		after time.Duration
 		trip  bool
 	}{
 		{name: "the fare in hand", adena: 1000, after: 5 * time.Second, trip: true},
 		{name: "one short of the fare", adena: 999, after: 5 * time.Second},
-		{name: "it led the party", adena: 1000, leads: true, after: 5 * time.Second},
-		{name: "within the settle", adena: 1000, after: 1900 * time.Millisecond},
+		{name: "the fare gained as it ends", adena: 999, gain: 1000, after: 5 * time.Second, trip: true},
+		{name: "it led the party", adena: 999, gain: 1000, leads: true, after: 5 * time.Second},
+		{name: "a spot of its level near", adena: 1000, after: 5 * time.Second, tweak: func(c *botclient.BrainConfig) { c.Persona.Spots.Wander = 40000 }},
+		{name: "within the settle", adena: 1000, react: true, after: 1900 * time.Millisecond},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
-			s := psInParty(t, tt.adena, tt.leads)
-			s.feed(botclient.PartySmallWindowDeleteAll{})
+			var tweaks []func(*botclient.BrainConfig)
+			if tt.tweak != nil {
+				tweaks = append(tweaks, tt.tweak)
+			}
+			s := psInParty(t, tt.adena, tt.leads, tweaks...)
+			var ev []botclient.Event
+			if tt.react {
+				ev = append(ev, vitals(99, 100))
+			}
+			if tt.gain > 0 {
+				ev = append(ev, itemGained(adenaObj, adenaID, tt.gain))
+			}
+			s.feed(append(ev, botclient.PartySmallWindowDeleteAll{})...)
 			s.played(tt.after)
 			if got := s.d.Bot().Status().Errand == "travel"; got != tt.trip {
 				t.Fatalf("errand %q, want a gatekeeper trip %v", s.d.Bot().Status().Errand, tt.trip)
+			}
+		})
+	}
+}
+
+// Features: party, trip, spots.
+//
+// A bot whose party ended plans its way home only once it is up and out of
+// combat: dead or fighting at the party's end, it plans none, and plans it
+// when it gets up or the fight is over.
+func TestSpecPartyHeadBackWaitsForTheBot(t *testing.T) {
+	for _, tt := range []struct {
+		name          string
+		hold, release botclient.Event
+	}{
+		{name: "dead, then up", hold: botclient.Die{ObjectID: selfID}, release: botclient.Revive{ObjectID: selfID}},
+		{name: "in combat, then out", hold: botclient.AutoAttackStart{ObjectID: selfID}, release: botclient.AutoAttackStop{ObjectID: selfID}},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			s := psInParty(t, 1000, false)
+			s.feed(tt.hold, botclient.PartySmallWindowDeleteAll{})
+			s.played(5 * time.Second)
+			if e := s.d.Bot().Status().Errand; e == "travel" {
+				t.Fatalf("errand %q while held back, want no trip home", e)
+			}
+			s.feed(tt.release)
+			s.played(5 * time.Second)
+			if e := s.d.Bot().Status().Errand; e != "travel" {
+				t.Fatalf("errand %q once released, want the trip home", e)
 			}
 		})
 	}
