@@ -848,8 +848,20 @@ func TestLoopRunLogoutNeverAnswered(t *testing.T) {
 	if f := <-r.out.wrote; !bytes.Equal(f, botwire.EncodeLogout()) {
 		t.Fatalf("frame = %x, want Logout", f)
 	}
-	r.clock.Advance(15 * time.Second)
-	if err := <-res; !errors.Is(err, botclient.ErrLogoutTimeout) {
+	// The loop writes the frame, reads the time and resets its timer to the
+	// deadline by the difference: an advance between the two would push the
+	// timer a whole timeout out, and nothing would advance again. So the test
+	// advances on every signal of a timer set until Run returns.
+	var err error
+	for done := false; !done; {
+		select {
+		case err = <-res:
+			done = true
+		case <-r.clock.armed:
+			r.clock.Advance(15 * time.Second)
+		}
+	}
+	if !errors.Is(err, botclient.ErrLogoutTimeout) {
 		t.Fatalf("Run = %v, want ErrLogoutTimeout", err)
 	}
 	if got := *log; len(got) != 3 {
