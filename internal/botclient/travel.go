@@ -842,16 +842,17 @@ const (
 // trip). It reports whether it planned a trip.
 //
 // onward is the trip's onward count before planTrip took it: a landing on the
-// way plans the next teleport at once (travelTrip.onward). The landing is
-// within reach of the spot, so claimLower claims it there and no trip leads
-// back: the way back to the own level (planTrip) asks for a spot that fits.
+// way plans the next teleport at once (travelTrip.onward). The tier is the
+// trip's goal only: claimLower after the landing takes the highest spot of its
+// window in reach, not necessarily the goal's tier (#1457). No trip leads back:
+// the way back to the own level (planTrip) asks for a spot that fits.
 func (b *Brain) lowerTrip(here navPoint, now time.Time, onward int) bool {
 	r, v := b.cfg.Spots, &b.spot
 	defer v.closeFights(v.openFights(now))
 	// A bot holding a spot that fits it, of its level or under its level window
 	// (a fallback claimLower keeps), has one: lowerCands leaves out the spot it
 	// holds.
-	if v.held && (b.spotFits(&r.spots[v.idx], now) || b.lowerFits(&r.spots[v.idx], now)) || len(b.lowerCands(here, now)) > 0 {
+	if v.held && (b.spotFits(&r.spots[v.idx], now) || b.lowerFits(&r.spots[v.idx], now)) || b.claimableLower(here, now) {
 		return false
 	}
 	b.trip.onward = onward
@@ -874,6 +875,18 @@ func (b *Brain) lowerTrip(here navPoint, now time.Time, onward int) bool {
 		}
 	}
 	return b.planPath(here, now, nil, 0, tiers...)
+}
+
+// claimableLower reports whether a spot under the bot's level window that passes
+// the model (lowerCands) lies in walking reach with room for it as claimLower
+// takes one: under its cap, else with SpotPolicy.Overflow within its limit. A
+// reach whose lower spots are all full (Rune, many bots at one landing) leaves
+// the bot idle beside them, so it takes the trip to one with room.
+func (b *Brain) claimableLower(here navPoint, now time.Time) bool {
+	r, over := b.cfg.Spots, b.persona.Spots.Overflow
+	return slices.ContainsFunc(b.lowerCands(here, now), func(c spotCand) bool {
+		return r.HasRoomFor(c.i, 1) || over && r.WithinLimit(c.i, 1)
+	})
 }
 
 // planPath is planTrip's search, its goal a fitting spot that one of

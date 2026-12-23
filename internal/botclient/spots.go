@@ -653,8 +653,8 @@ func (b *Brain) outleveled() bool {
 // overRisk reports whether the pack of the spot the bot holds no longer
 // fits its stats (packFits), as when it took the spot before its stats came
 // in or its potions ran out: it looks for one that fits, of its level, else
-// a trip, else the highest under its level window (claimLower), and keeps
-// the one it holds with none.
+// a trip, else the highest under its level window (claimLower), else a trip
+// to one (lowerTrip), and keeps the one it holds with none.
 func (b *Brain) overRisk(now time.Time) bool {
 	v := &b.spot
 	return v.held && !b.packFits(&b.cfg.Spots.spots[v.idx], now)
@@ -668,6 +668,7 @@ func (b *Brain) overRisk(now time.Time) bool {
 // "travel", planTrip), giving up the spot it holds for the trip; with no
 // trip either and no spot of its level that passes the model, it falls back
 // to the highest spot under its level window that does (claimLower, #446),
+// else the trip to one (lowerTrip, #1425),
 // and a bot with a death penalty and no such fallback that holds no spot
 // (or an earning one) farms for adena (claimEarn, #527), and a mystic its
 // row gives no nuke yet with no penalty that holds no spot claims a starter
@@ -843,7 +844,12 @@ func (b *Brain) claimSpot(cands []spotCand, now time.Time, here *navPoint) {
 				if own || unfit {
 					return
 				}
-			} else if b.claimLower(*here, now) || b.claimStarter(*here, now) || b.starterTrip(*here, now, onward) || b.lowerTrip(*here, now, onward) {
+			} else if b.claimLower(*here, now) || b.claimStarter(*here, now) {
+				return
+			} else if b.starterTrip(*here, now, onward) || b.lowerTrip(*here, now, onward) {
+				// A trip's bot gives back the spot it holds, as the planTrip
+				// branch above does: it neither blocks a place nor walks back.
+				b.leaveSpot()
 				return
 			} else if (!v.held || v.earning) && b.claimEarn(*here, now) {
 				return

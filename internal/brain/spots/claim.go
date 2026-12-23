@@ -105,7 +105,12 @@ func (s *Spots) claimSpot(cands []Cand, now time.Time, here *walk.NavPoint) {
 				if own || unfit {
 					return
 				}
-			} else if s.claimLower(*here, now) || s.claimStarter(*here, now) || s.starterTrip(*here, now, onward) || s.lowerTrip(*here, now, onward) {
+			} else if s.claimLower(*here, now) || s.claimStarter(*here, now) {
+				return
+			} else if s.starterTrip(*here, now, onward) || s.lowerTrip(*here, now, onward) {
+				// A trip's bot gives back the spot it holds, as the planTrip branch
+				// above does: it neither blocks a place nor walks back.
+				s.leaveSpot()
 				return
 			} else if (!v.held || v.earning) && s.claimEarn(*here, now) {
 				return
@@ -168,10 +173,22 @@ func (s *Spots) lowerTrip(here walk.NavPoint, now time.Time, onward int) bool {
 	v := &s.visit
 	// A bot holding a spot that fits it, of its level or under its level window (a
 	// fallback claimLower keeps), has one: lowerCands leaves out the spot it holds.
-	if v.held && (s.spotFits(s.spotAt(v.idx), now) || s.lowerFits(s.spotAt(v.idx), now)) || len(s.lowerCands(here, now)) > 0 {
+	if v.held && (s.spotFits(s.spotAt(v.idx), now) || s.lowerFits(s.spotAt(v.idx), now)) || s.claimableLower(here, now) {
 		return false
 	}
 	return s.hooks.LowerTrip(here, now, onward)
+}
+
+// claimableLower reports whether a spot under the bot's level window that passes
+// the model (lowerCands) lies in walking reach with room for it as claimLower
+// takes one: under its cap, else with SpotPolicy.Overflow within its limit. A
+// reach whose lower spots are all full (Rune, many bots at one landing) leaves
+// the bot idle beside them, so it takes the trip to one with room.
+func (s *Spots) claimableLower(here walk.NavPoint, now time.Time) bool {
+	r, over := s.registry(), s.p.Spots.Overflow
+	return slices.ContainsFunc(s.lowerCands(here, now), func(c Cand) bool {
+		return r.HasRoomFor(c.I, 1) || over && r.WithinLimit(c.I, 1)
+	})
 }
 
 func (s *Spots) unpaidUntil() time.Time {

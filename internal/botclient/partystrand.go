@@ -241,12 +241,14 @@ func (b *Brain) carrying() bool {
 // headBackTick plans, once its party ended with it a member
 // (partyStrand.home), the bot's way back to a spot that fits it while it
 // still carries the fare: where it stands has no spot near it that the pick
-// would claim (fitsNear: of its level, or under its level window, by the
-// model), so it takes the trip its pick would (planTrip, else a pre-nuke
-// mystic's starterTrip, else lowerTrip, #1425) at once, before an errand of
-// the rules ahead of rule "spot" spends the fare. A bot in Rune whose spots
-// of its level all fail the model is such a bot: spotNear, which looks at the
-// level alone, finds a spot there. It waits partyEndSettle from the party's
+// would claim of its level (fitsNear: a spot of its level that fits by the
+// model, or a starter spot), so it takes the trip its pick would (planTrip,
+// else a pre-nuke mystic's starterTrip, else lowerTrip, #1425) at once, before
+// an errand of the rules ahead of rule "spot" spends the fare. A bot in Rune
+// whose spots of its level all fail the model is such a bot: spotNear, which
+// looks at the level alone, finds a spot there. A lower spot that fits, in
+// walking reach with room, is no trip's goal: the pick claims it
+// (claimLower), and lowerTrip plans none. It waits partyEndSettle from the party's
 // end, and while the bot is dead or
 // fighting, holds a party slot (a bot party's join hold may take it back),
 // or the trip gap since its last trip runs (TravelPolicy.Gap); in a party
@@ -283,9 +285,14 @@ func (b *Brain) headBackTick(now time.Time) {
 		b.lowerTrip(here, now, 0)
 	}
 	if !tr.v.active() {
+		// The fare is named only where it is what refuses: no spot fits the
+		// bot by the model, or a lower one in reach is left to the pick.
 		reason := "party ended far from a spot that fits it: no way back its adena pays"
-		if !b.fitsAnywhere(now) {
+		switch {
+		case !b.fitsAnywhere(now):
 			reason = "party ended far from a spot that fits it: none on the map fits it by the model"
+		case b.claimableLower(here, now):
+			reason = "party ended far from a spot of its level: a lower spot that fits is in reach, the pick claims it"
 		}
 		b.log.Info(reason,
 			"char_level", w.Self.Level, "adena", b.adena(), "trip_max", b.persona.Travel.MaxPrice)

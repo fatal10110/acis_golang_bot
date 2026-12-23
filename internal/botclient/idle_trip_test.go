@@ -71,8 +71,15 @@ func TestLowerTrip(t *testing.T) {
 		{name: "the fare short", edit: func(b *Brain) { b.world.Apply(ItemList{Items: []Item{adenaStack(999)}}, t0) }},
 		{name: "the fare over the persona's cap", edit: func(b *Brain) { b.persona.Travel.MaxPrice = 999 }},
 		{name: "within the gap of the last trip", edit: func(b *Brain) { b.trip.endedAt = at(time.Second - time.Minute) }},
-		{name: "a lower spot in walking reach", held: "near", edit: func(b *Brain) {
-			b.cfg.Spots = NewSpotRegistry(append(b.cfg.Spots.Spots(), testSpot("near", 1000, 0, 3, 6, 9)), 1)
+		{name: "a lower spot in walking reach", held: "near", edit: withNear},
+		{name: "the lower spot in reach full: a trip to one with room", goal: "best", edit: func(b *Brain) {
+			b.persona.Spots.Overflow = false
+			withNear(b)
+			fillSpot(b, "near")
+		}},
+		{name: "the lower spot in reach full, Overflow on: shared past its cap", held: "near", edit: func(b *Brain) {
+			withNear(b)
+			fillSpot(b, "near")
 		}},
 		{name: "a gatekeeper trip off", edit: func(b *Brain) { b.persona.Travel.MaxPrice = 0 }},
 	}
@@ -101,6 +108,11 @@ func TestLowerTrip(t *testing.T) {
 			}
 		})
 	}
+}
+
+// withNear adds "near", a spot under the bot's level window in walking reach.
+func withNear(b *Brain) {
+	b.cfg.Spots = NewSpotRegistry(append(b.cfg.Spots.Spots(), testSpot("near", 1000, 0, 3, 6, 9)), 1)
 }
 
 // fillSpot gives the spot named name no room under its cap: another bot holds it.
@@ -176,6 +188,10 @@ func TestHeadBackLowerTrip(t *testing.T) {
 		{name: "the fare carried", trip: true, log: "heading back"},
 		{name: "the fare short", edit: func(b *Brain) { b.world.Apply(ItemList{Items: []Item{adenaStack(999)}}, t0) }, log: "no way back its adena pays"},
 		{name: "no spot fits it by the model", edit: func(b *Brain) { b.cfg.Spots = NewSpotRegistry(b.cfg.Spots.Spots()[:1], 1) }, log: "none on the map fits it by the model"},
+		{name: "a lower spot in reach: no trip, and not the fare named", edit: func(b *Brain) {
+			withNear(b)
+			b.world.Apply(ItemList{Items: []Item{adenaStack(999)}}, t0)
+		}, log: "a lower spot that fits is in reach"},
 		{name: "a spot of its level that fits near", edit: func(b *Brain) { b.persona.Spots.Margin = -1 }},
 	}
 	for _, tt := range tests {
@@ -197,5 +213,23 @@ func TestHeadBackLowerTrip(t *testing.T) {
 				t.Fatalf("log %q, want %q", logs.String(), tt.log)
 			}
 		})
+	}
+}
+
+// TestLowerTripGivesBackTheHeldSpot checks a bot that holds its own level's spot
+// until the model refuses it (#1425): the trip it plans takes the spot back to
+// the registry and no walk leads to it.
+func TestLowerTripGivesBackTheHeldSpot(t *testing.T) {
+	b := idleBrain(t)
+	b.persona.Spots.Margin = -1
+	b.ruleSpot(at(time.Second))
+	own := spotIndex(t, b, "own")
+	if !b.spot.held || b.spot.idx != own || b.cfg.Spots.held[own] != 1 {
+		t.Fatalf("held %v at %d, want the own spot claimed", b.spot.held, b.spot.idx)
+	}
+	b.persona.Spots.Margin = 5
+	b.ruleSpot(at(3 * time.Minute))
+	if !b.trip.v.active() || b.spot.held || b.cfg.Spots.held[own] != 0 {
+		t.Fatalf("trip %v, held %v, count on own %d: want a trip and the spot given back", b.trip.v.active(), b.spot.held, b.cfg.Spots.held[own])
 	}
 }

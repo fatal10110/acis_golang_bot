@@ -41,9 +41,21 @@ func idleConfig(t *testing.T, spots ...datapack.Spot) botclient.BrainConfig {
 // under cfg.
 func idle(t *testing.T, cfg botclient.BrainConfig, adena int32) *spec {
 	t.Helper()
+	return idleAs(t, cfg, idleInfo(1000, 200), adena)
+}
+
+// idleInfo is the hunter's character with maxHP and pDef, the stats the model
+// judges a fight by.
+func idleInfo(maxHP, pDef int32) botclient.UserInfo {
 	info := hunter()
-	info.MaxHP, info.HP, info.PAtk, info.PAtkSpd, info.PDef, info.MDef = 1000, 1000, 300, 300, 200, 100
+	info.MaxHP, info.HP, info.PAtk, info.PAtkSpd, info.PDef, info.MDef = maxHP, maxHP, 300, 300, pDef, 100
 	info.Accuracy, info.Evasion, info.Critical, info.STR, info.DEX = 100, 30, 40, 40, 30
+	return info
+}
+
+// idleAs is idle for the character info.
+func idleAs(t *testing.T, cfg botclient.BrainConfig, info botclient.UserInfo, adena int32) *spec {
+	t.Helper()
 	s := newSpec(t, cfg)
 	s.enter(info, itemGained(adenaObj, adenaID, adena))
 	return s
@@ -129,5 +141,29 @@ func TestSpecIdleTripStaysInThePolicy(t *testing.T) {
 				t.Fatal("travel frame with the fare out of reach")
 			}
 		})
+	}
+}
+
+// Features: trip, spots.
+//
+// A hunter holding the spot of its level whose pack stops fitting (its stats
+// fell) takes the lower trip as any bot with none to claim, and gives the spot
+// back: the registry counts none on it and no walk leads to it.
+func TestSpecIdleTripGivesBackTheHeldSpot(t *testing.T) {
+	cfg := idleConfig(t, idleOwnSpot(), spotAt("lower", farSpotX, 5, 8))
+	s := idleAs(t, cfg, idleInfo(100000, 20000), 5000)
+	s.walksToSpot(idleOwnX)
+	if cfg.Spots.HasRoomFor(0, 1) {
+		t.Fatal("the own spot is not claimed with strong stats")
+	}
+	s.feed(botclient.StopMove{ObjectID: selfID, Pos: botclient.Point{X: idleOwnX}}, idleInfo(1000, 200))
+	s.reachesGatekeeper()
+	if !cfg.Spots.HasRoomFor(0, 1) {
+		t.Fatal("the own spot is still held on the trip")
+	}
+	for _, f := range s.played(30 * time.Second) {
+		if f.Rule == "spot" {
+			t.Fatalf("frame of rule spot %q on the trip, want none", f.Rule)
+		}
 	}
 }

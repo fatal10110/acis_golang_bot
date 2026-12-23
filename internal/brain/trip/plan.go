@@ -174,8 +174,10 @@ const (
 // it carries, the gap since its last trip). It reports whether it planned a trip.
 //
 // onward is the trip's onward count before PlanTrip took it: a landing on the way
-// plans the next teleport at once. It is Hooks.LowerTrip of the spots (D71 row
-// 23).
+// plans the next teleport at once. The tier is the trip's goal only: the lower
+// claim after the landing takes the highest spot of its window in reach, not
+// necessarily the goal's tier (#1457). It is Hooks.LowerTrip of the spots (D71
+// row 23).
 func (t *Trip) LowerTrip(here walk.NavPoint, now time.Time, onward int) bool {
 	if !t.on() || t.d.Spots == nil || t.d.Cfg.Spots == nil {
 		return false

@@ -47,6 +47,24 @@ func TestLowerTripHook(t *testing.T) {
 			}
 		})
 	}
+	t.Run("every lower spot in reach full: the hook runs, with Overflow it does not", func(t *testing.T) {
+		for _, over := range []bool{false, true} {
+			reg := botclient.NewSpotRegistry([]datapack.Spot{farmSpot("far lower", 9000, 3, 6), farmSpot("near lower", 2000, 3, 6)}, 1)
+			for {
+				if _, ok := reg.ClaimN([]int{1}, 1); !ok {
+					break
+				}
+			}
+			s := claimer(t, splitNav(t), reg, 20)
+			s.p.Spots.Overflow = over
+			called := 0
+			s.Hooks().LowerTrip = func(walk.NavPoint, time.Time, int) bool { called++; return false }
+			s.pickSpot(at(0))
+			if want := map[bool]int{false: 1, true: 0}[over]; called != want {
+				t.Fatalf("Overflow %v: LowerTrip ran %d times, want %d", over, called, want)
+			}
+		}
+	})
 	t.Run("a hook that plans a trip ends the pick", func(t *testing.T) {
 		s := claimer(t, splitNav(t), botclient.NewSpotRegistry([]datapack.Spot{farmSpot("far lower", 9000, 3, 6)}, 1), 20)
 		s.Hooks().LowerTrip = func(walk.NavPoint, time.Time, int) bool { return true }

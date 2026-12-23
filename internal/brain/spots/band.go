@@ -234,8 +234,8 @@ func (s *Spots) outleveled() bool {
 // overRisk reports whether the pack of the spot the bot holds no longer fits
 // its stats (packFits), as when it took the spot before its stats came in or
 // its potions ran out: it looks for one that fits, of its level, else a trip,
-// else the highest under its level window (claimLower), and keeps the one it
-// holds with none.
+// else the highest under its level window (claimLower), else a trip to one
+// (lowerTrip), and keeps the one it holds with none.
 func (s *Spots) overRisk(now time.Time) bool {
 	v := &s.visit
 	return v.held && !s.packFits(s.spotAt(v.idx), now)

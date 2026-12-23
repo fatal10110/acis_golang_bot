@@ -19,5 +19,6 @@ func init() {
 		TestSpecIdleTripNoTripWithALowerSpotInReach,
 		TestSpecIdleTripDoesNotLoop,
 		TestSpecIdleTripStaysInThePolicy,
+		TestSpecIdleTripGivesBackTheHeldSpot,
 	)
 }
