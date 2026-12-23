@@ -350,7 +350,7 @@ func liveBotPartyRaise(t *testing.T, arm supplyArm) {
 		return p
 	}, nil)
 	mate := bpRunOn(t, ctx, tg, arm, acc(2), &botclient.HumanMystic, arm.member(), nil)
-	cleric := bpRunOn(t, ctx, tg, arm, freshAccount(tg, "bprc"+arm.suffix), &botclient.HumanMystic, func() botclient.Persona {
+	cleric := bpRunOn(t, ctx, tg, arm, freshAccount(tg, clericGroup(arm)), &botclient.HumanMystic, func() botclient.Persona {
 		p := arm.member()()
 		errandsOff(&p)
 		p.ClassChange = botclient.DefaultPersona().ClassChange
@@ -485,4 +485,14 @@ func liveBotPartyPlayers(t *testing.T, arm supplyArm) {
 		s := member.bot.Status()
 		return s.Leader == "" && s.Party == ""
 	}, nil)
+}
+
+// clericGroup is the account group of the Cleric of TestLiveBotPartyRaise: "bprc" for the zero arm, as it
+// was; an account name is at most 14 characters, the harness's prefix "e2e" and the seven digits of a
+// fresh account take ten of them, so the arms' is a shorter one beside the suffix.
+func clericGroup(arm supplyArm) string {
+	if arm.suffix == "" {
+		return "bprc"
+	}
+	return "bc" + arm.suffix
 }
