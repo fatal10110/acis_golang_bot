@@ -430,7 +430,11 @@ func TestSpecCrafterClaimLapses(t *testing.T) {
 	if board.Claim(craftClan, id, craftOther, s.now) {
 		t.Fatal("another crafter took the order when the cycle tripped, before the claim lapsed")
 	}
-	s.gearQuiet(craftRule, 9*time.Minute)
+	s.gearQuiet(craftRule, 7*time.Minute)
+	if board.Claim(craftClan, id, craftOther, s.now) {
+		t.Fatal("another crafter took the order before the claim's ten minutes lapsed")
+	}
+	s.gearQuiet(craftRule, 2*time.Minute)
 	if os := board.Orders(craftClan, s.now); len(os) != 1 || os[0].State != botclient.OrderMaterialsIn || os[0].Crafter != 0 {
 		t.Fatalf("orders %+v, want the lapsed claim given back to its materials deposited", os)
 	}
