@@ -173,7 +173,7 @@ weapon swings, and the present brain sets that in its constructor (`World.heldSw
 brain set nothing, so a dual weapon's swing was a single hit's (`TestSpecSwingLastsByHeldWeapon` is the first spec
 to say so, being tagged gear). `Gear.HeldSwing` reads the raw worn weapon in the travel map's weapons and the entry gives
 it to the world, so a persona with no gear has the single swing as before; the combat and PvP lanes that make
-the swing a fact of their own move it. (A follow-up is on #1332: the weapon table and `attackPeriod`.)
+the swing a fact of their own move it. (#1463 is the follow-up: a source that does not depend on the persona naming gear, with the weapon table and `attackPeriod` of #1332.)
 
 ## The any-town trip
 
