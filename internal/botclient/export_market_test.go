@@ -116,3 +116,23 @@ func BoardPublish(tb testing.TB, r *StoreRegistry, at Point, l MarketListing, no
 		tb.Fatalf("claim or publish of %#x at %v refused", l.owner, at)
 	}
 }
+
+// MarketChainTownTravel is MarketChainTravel with a gatekeeper at (400, 0),
+// the town a supply trip on foot ends within reach of, and the warehouse
+// keeper FixtureRound spawns 300 east.
+func MarketChainTownTravel() *TravelMap {
+	m := MarketChainTravel()
+	m.spawns[keeperNPC], m.keepers = []Point{{X: 300}}, map[int32]bool{keeperNPC: true}
+	m.gatekeepers = []Gatekeeper{{npcID: townGK, at: Point{X: 400}}}
+	m.restarts = regionMap(0)
+	// A merchant spawned elsewhere sells the potion: a supply trip is for it,
+	// and none in reach of the town keeps the shop errand from it (prepShort).
+	m.spawnedSold = map[int32]bool{lesserHealingPotion: true}
+	return m
+}
+
+// MarketChainSpots is a spot at (1500, 0) of level 13 to 17, the farm a bot
+// of MarketChainTownTravel leaves on a supply trip to the town at (400, 0).
+func MarketChainSpots() *SpotRegistry {
+	return NewSpotRegistry([]datapack.Spot{testSpot("chain", 1500, 0, 13, 17, 9)}, 1)
+}
