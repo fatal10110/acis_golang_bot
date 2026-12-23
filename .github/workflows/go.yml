@@ -15,7 +15,7 @@ jobs:
   # database and no server stack. The e2e scenarios are not gated here.
   test:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
         with:
@@ -85,18 +85,28 @@ jobs:
       # and ends it with the slowest packages and tests. Fuzz targets run
       # their seed corpus here; fuzzing itself is a local check
       # (docs/agents/verification.md).
-      # A package's tests stop at -timeout. internal/botclient holds the
+      # A test process stops at -timeout. internal/botclient holds the
       # white-box tests, the specs and most datapack tests in one test binary,
-      # which loads the datapack once (internal/datapack/datapacktest): 40 to
-      # 50 s of its 370 to 442 s here, and internal/datapack's binary takes 47
-      # to 58 s. With every test loading its own they took 1321 s and 306 s.
-      # Runners differ by up to about 1.7 times. Past 12 minutes, look for a
-      # test that loads the datapack itself before raising -timeout and the
-      # job's timeout-minutes with it.
+      # which loads the datapack once (internal/datapack/datapacktest): it took
+      # 717 s alone on a runner, 551 s after its navigation fixtures were cut
+      # (a build takes time in the number of clusters), against at most about
+      # 205 s for each of the packages beside it. GOTEST_SHARD deals its tests
+      # out over 2 processes, each at GOMAXPROCS 2 beside the others at -p 2:
+      # the slowest process took 399 to 536 s over three runs and the step
+      # about 9 minutes, 4 vCPUs. 3 shards at GOMAXPROCS 2 took 392 to 461 s
+      # each but the step as long; 3 or 4 at the default GOMAXPROCS took 500 to
+      # 580 s each, and shards at GOMAXPROCS 1 took 746 to 784 s: the runner
+      # has no cores to spare, so a shard costs its own fixtures again and a
+      # slow shard wants a cheaper test, not another shard. Runners differ by
+      # about 1.5 times: past 600 s for a process, look for a test or a
+      # fixture that does heavy work (a navigation build, a datapack load)
+      # before raising -timeout and the job's timeout-minutes.
       - name: Test
-        run: .github/scripts/gotest.sh -race -timeout 20m ./...
+        run: .github/scripts/gotest.sh -race -timeout 15m -p 2 -- ./...
         env:
           BOT_DATAPACK_XML: ${{ github.workspace }}/.acis-server/aCis_datapack/data/xml
+          GOTEST_SHARD: ./internal/botclient=2
+          GOTEST_SHARD_PROCS: "2"
           # It skips without the datapack and it checks the generated skill
           # table against it: the step fails when it did not run and pass.
           GOTEST_MUST_PASS: TestBehaviorRowsShipped
