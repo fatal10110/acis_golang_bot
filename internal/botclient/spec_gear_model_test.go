@@ -62,13 +62,16 @@ func gmBot(t *testing.T, tm *botclient.TravelMap, class, level int32, role botcl
 
 // Features: gear.
 //
-// TestSpecGearModelWearsThePairTheModelPrefers has an orc mystic in its
+// TestSpecGearWearsTheLightPairItsBuildMayWear has an orc mystic in its
 // Support role put on a carried light pair over its robes, both pieces, when
 // the armor kinds its build may wear (gearRole, armorKinds, pairPlans) allow
 // it: the mastery of light armor, and from level 7. It keeps its robes
 // without the mastery, below level 7 and in its Damage role; a human mystic
-// never leaves them.
-func TestSpecGearModelWearsThePairTheModelPrefers(t *testing.T) {
+// never leaves them. The pair is changed only as a pair. What the rows prove
+// is that rule, not the model's scoring: they pass with the class templates
+// off too (the sets' spec, TestSpecGearModelWearsTheSetThatPaysAMystic, is
+// the one the model decides).
+func TestSpecGearWearsTheLightPairItsBuildMayWear(t *testing.T) {
 	robes := gmRobes()
 	pair := []botclient.Item{
 		gmPiece(311, botclient.GearModelLightTop, gmChest, false),
@@ -148,6 +151,15 @@ func TestSpecGearModelWearsTheSetThatPaysAMystic(t *testing.T) {
 	}
 }
 
+// The adena a source's price is bounded by the adena past: the gear tier's
+// floor (GearPolicy.KeepAdena of the default persona) for the enchant scrolls,
+// the supplies tier's, the reserve (ShopPolicy.KeepAdena; no Scroll of Escape
+// is on sale), for the arrows.
+const (
+	gmLedgerFloor   int64 = 10000
+	gmLedgerReserve int64 = 1000
+)
+
 // gmLedger is the ledger item id of the board cfg.Market holds, after the
 // ledger is built at the spec's now.
 func (s *spec) gmLedger(reg *botclient.StoreRegistry, id int32) (botclient.LedgerItem, bool) {
@@ -158,52 +170,83 @@ func (s *spec) gmLedger(reg *botclient.StoreRegistry, id int32) (botclient.Ledge
 
 // gmSource is a bot of class and level 10 with Expertise 1 wearing and
 // carrying items that lets the ledger count what it lacks: a market board
-// over game data tm, built after its sources are set, and the adena to pay.
-func gmSource(t *testing.T, tm *botclient.TravelMap, class int32, items ...botclient.Item) (*spec, *botclient.StoreRegistry) {
+// over game data tm, built after its sources are set, and adena to pay.
+func gmSource(t *testing.T, tm *botclient.TravelMap, class int32, adena int64, items ...botclient.Item) (*spec, *botclient.StoreRegistry) {
 	t.Helper()
 	cfg := gearConfig()
+	if int64(cfg.Persona.Gear.KeepAdena) != gmLedgerFloor || int64(cfg.Persona.Shop.KeepAdena) != gmLedgerReserve {
+		t.Fatalf("the default persona's gear floor and reserve are %d and %d, the specs' bounds are made of %d and %d",
+			cfg.Persona.Gear.KeepAdena, cfg.Persona.Shop.KeepAdena, gmLedgerFloor, gmLedgerReserve)
+	}
 	cfg.Travel = tm
 	cfg.Market = botclient.NewStoreRegistry([]botclient.Point{{}}, tm, 5, 150)
-	items = append(items, botclient.Item{ObjectID: 0x30000001, TemplateID: 57, Count: 1_000_000})
+	items = append(items, botclient.Item{ObjectID: 0x30000001, TemplateID: 57, Count: int32(adena)})
 	return gearBot(t, cfg, class, 1, items...), cfg.Market
+}
+
+// gmWantLedger fails the spec unless the ledger lists item id as units of
+// demand from source (units 0: not listed), outstanding and hunted at price
+// a unit: the price the bot's source piece publishes.
+func (s *spec) gmWantLedger(reg *botclient.StoreRegistry, id int32, units int64, source botclient.LedgerSource, price int64) {
+	s.t.Helper()
+	it, ok := s.gmLedger(reg, id)
+	if ok != (units > 0) || ok && (it.Units != units || it.Outstanding != units || it.Source != source || it.Hunt != price) {
+		s.t.Fatalf("ledger item %d = %+v, %v; want %d units from source %v hunted at %d", id, it, ok, units, source, price)
+	}
 }
 
 // Features: gear, demand.
 //
 // TestSpecGearLedgerPublishesTheScrollsItLacks has a bot wearing a D weapon
-// publish the plain enchant scrolls it lacks to the safe level +3, less the
-// ones it carries (plain or blessed), as demand the ledger counts, when the
-// scroll comes from a drop; the ledger lists no scroll a spawned NPC sells,
-// and none the weapon needs no more of.
+// or D full armor publish the plain enchant scrolls it lacks to the safe
+// level, +3 (+4 for the full armor), less the ones it carries (plain or
+// blessed), as demand the ledger counts, hunted at the scroll's reference
+// price but for the adena past the gear floor, shared by the units; the
+// ledger lists no scroll a spawned NPC sells, and none the piece needs no
+// more of.
 func TestSpecGearLedgerPublishesTheScrollsItLacks(t *testing.T) {
-	sword := func(enchant uint16) botclient.Item {
-		it := gearItem(201, botclient.GearLedgerSwordD, gearRHand, true)
+	worn := func(obj, tmpl, part int32, enchant uint16) botclient.Item {
+		it := gearItem(obj, tmpl, part, true)
 		it.Enchant = enchant
 		return it
+	}
+	sword := func(enchant uint16) botclient.Item { return worn(201, botclient.GearLedgerSwordD, gearRHand, enchant) }
+	mail := func(enchant uint16) botclient.Item {
+		return worn(203, botclient.GearLedgerMailD, gearFullArmor, enchant)
 	}
 	scrolls := func(obj, tmpl, n int32) botclient.Item {
 		return botclient.Item{ObjectID: obj, TemplateID: tmpl, Count: n, SubCategory: 5}
 	}
+	const rich = 1_000_000
 	for _, tt := range []struct {
-		name  string
-		items []botclient.Item
-		sold  bool
-		units int64 // 0: not listed
+		name   string
+		items  []botclient.Item
+		src    botclient.GearLedgerSources
+		adena  int64
+		scroll int32
+		units  int64 // 0: not listed
+		price  int64 // what the scroll is hunted at
 	}{
-		{"+0, no scroll", []botclient.Item{sword(0)}, false, 3},
-		{"+1, a plain scroll carried", []botclient.Item{sword(1), scrolls(210, botclient.GearLedgerScrollW, 1)}, false, 1},
-		{"+2, a blessed scroll carried", []botclient.Item{sword(2), scrolls(210, botclient.GearLedgerBlessedW, 1)}, false, 0},
-		{"+3, the safe level", []botclient.Item{sword(3)}, false, 0},
-		{"+0, the scroll NPC-sold", []botclient.Item{sword(0)}, true, 0},
+		{"+0, no scroll", []botclient.Item{sword(0)}, botclient.GearLedgerSources{}, rich, botclient.GearLedgerScrollW, 3, 50000},
+		{"+1, a plain scroll carried", []botclient.Item{sword(1), scrolls(210, botclient.GearLedgerScrollW, 1)}, botclient.GearLedgerSources{}, rich, botclient.GearLedgerScrollW, 1, 50000},
+		{"+2, a blessed scroll carried", []botclient.Item{sword(2), scrolls(210, botclient.GearLedgerBlessedW, 1)}, botclient.GearLedgerSources{}, rich, botclient.GearLedgerScrollW, 0, 0},
+		{"+3, the safe level", []botclient.Item{sword(3)}, botclient.GearLedgerSources{}, rich, botclient.GearLedgerScrollW, 0, 0},
+		{"+0, the scroll NPC-sold", []botclient.Item{sword(0)}, botclient.GearLedgerSources{WeaponScrollSold: true}, rich, botclient.GearLedgerScrollW, 0, 0},
+		// The price is what the adena past the floor pays a unit of the 3.
+		{"+0, adena for 7000 a scroll", []botclient.Item{sword(0)}, botclient.GearLedgerSources{}, gmLedgerFloor + 3*7000, botclient.GearLedgerScrollW, 3, 7000},
+		{"+0, adena past 7000 a scroll", []botclient.Item{sword(0)}, botclient.GearLedgerSources{}, gmLedgerFloor + 3*7000 + 2, botclient.GearLedgerScrollW, 3, 7000},
+		{"+0, no adena past the floor", []botclient.Item{sword(0)}, botclient.GearLedgerSources{}, gmLedgerFloor, botclient.GearLedgerScrollW, 3, 0},
+		// A full armor's safe level is one higher: +0 lacks 4, +4 none.
+		{"a full armor +0, the armor scroll dropped", []botclient.Item{mail(0)}, botclient.GearLedgerSources{ArmorScrollDropped: true}, rich, botclient.GearLedgerScrollA, 4, 6000},
+		{"a full armor +1, a scroll carried", []botclient.Item{mail(1), scrolls(211, botclient.GearLedgerScrollA, 1)}, botclient.GearLedgerSources{ArmorScrollDropped: true}, rich, botclient.GearLedgerScrollA, 2, 6000},
+		{"a full armor +3", []botclient.Item{mail(3)}, botclient.GearLedgerSources{ArmorScrollDropped: true}, rich, botclient.GearLedgerScrollA, 1, 6000},
+		{"a full armor +4, the safe level", []botclient.Item{mail(4)}, botclient.GearLedgerSources{ArmorScrollDropped: true}, rich, botclient.GearLedgerScrollA, 0, 0},
+		{"a full armor +0, the armor scroll NPC-sold", []botclient.Item{mail(0)}, botclient.GearLedgerSources{}, rich, botclient.GearLedgerScrollA, 0, 0},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
-			tm := botclient.GearLedgerTravel(botclient.GearLedgerSources{WeaponScrollSold: tt.sold})
-			s, reg := gmSource(t, tm, gearClassFighter, tt.items...)
+			s, reg := gmSource(t, botclient.GearLedgerTravel(tt.src), gearClassFighter, tt.adena, tt.items...)
 			s.played(5 * time.Minute)
-			it, ok := s.gmLedger(reg, botclient.GearLedgerScrollW)
-			if ok != (tt.units > 0) || ok && (it.Units != tt.units || it.Outstanding != tt.units || it.Source != botclient.SourceDropped) {
-				t.Fatalf("ledger scroll %+v, %v; want %d units dropped", it, ok, tt.units)
-			}
+			s.gmWantLedger(reg, tt.scroll, tt.units, botclient.SourceDropped, tt.price)
 		})
 	}
 }
@@ -212,33 +255,37 @@ func TestSpecGearLedgerPublishesTheScrollsItLacks(t *testing.T) {
 //
 // TestSpecGearLedgerPublishesTheArrowsItLacks has a bot wearing a D bow
 // publish the arrows it would buy as demand the ledger counts, when a craft
-// or a drop makes them; the ledger lists no arrow a spawned NPC sells,
-// whatever else makes it, and none the bot carries enough of.
+// or a drop makes them, hunted at the arrow's reference price but for the
+// adena past the gear floor, shared by the units; the ledger lists no arrow
+// a spawned NPC sells, whatever else makes it, and none the bot carries
+// enough of.
 func TestSpecGearLedgerPublishesTheArrowsItLacks(t *testing.T) {
 	bow := gearItem(202, botclient.GearLedgerBow, gearBothHands, true)
 	arrows := func(n int32) botclient.Item {
 		return botclient.Item{ObjectID: 220, TemplateID: botclient.GearLedgerBoneArrow, Count: n, SubCategory: 5}
 	}
+	const rich = 1_000_000
 	for _, tt := range []struct {
 		name   string
 		items  []botclient.Item
 		src    botclient.GearLedgerSources
+		adena  int64
 		units  int64 // 0: not listed
 		source botclient.LedgerSource
+		price  int64
 	}{
-		{"crafted", []botclient.Item{bow}, botclient.GearLedgerSources{ArrowsCrafted: true}, 1000, botclient.SourceCrafted},
-		{"dropped, a few carried", []botclient.Item{bow, arrows(150)}, botclient.GearLedgerSources{ArrowsDropped: true}, 850, botclient.SourceDropped},
-		{"dropped, enough carried", []botclient.Item{bow, arrows(200)}, botclient.GearLedgerSources{ArrowsDropped: true}, 0, 0},
-		{"NPC-sold, also crafted and dropped", []botclient.Item{bow}, botclient.GearLedgerSources{ArrowsSold: true, ArrowsCrafted: true, ArrowsDropped: true}, 0, 0},
-		{"no source", []botclient.Item{bow}, botclient.GearLedgerSources{}, 0, 0},
+		{"crafted", []botclient.Item{bow}, botclient.GearLedgerSources{ArrowsCrafted: true}, rich, 1000, botclient.SourceCrafted, 3},
+		{"dropped, a few carried", []botclient.Item{bow, arrows(150)}, botclient.GearLedgerSources{ArrowsDropped: true}, rich, 850, botclient.SourceDropped, 3},
+		{"dropped, adena for 2 an arrow", []botclient.Item{bow, arrows(150)}, botclient.GearLedgerSources{ArrowsDropped: true}, gmLedgerReserve + 850*2, 850, botclient.SourceDropped, 2},
+		{"dropped, an adena short of 2 an arrow", []botclient.Item{bow, arrows(150)}, botclient.GearLedgerSources{ArrowsDropped: true}, gmLedgerReserve + 850*2 - 1, 850, botclient.SourceDropped, 1},
+		{"dropped, enough carried", []botclient.Item{bow, arrows(200)}, botclient.GearLedgerSources{ArrowsDropped: true}, rich, 0, 0, 0},
+		{"NPC-sold, also crafted and dropped", []botclient.Item{bow}, botclient.GearLedgerSources{ArrowsSold: true, ArrowsCrafted: true, ArrowsDropped: true}, rich, 0, 0, 0},
+		{"no source", []botclient.Item{bow}, botclient.GearLedgerSources{}, rich, 0, 0, 0},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
-			s, reg := gmSource(t, botclient.GearLedgerTravel(tt.src), gearClassHawkeye, tt.items...)
+			s, reg := gmSource(t, botclient.GearLedgerTravel(tt.src), gearClassHawkeye, tt.adena, tt.items...)
 			s.played(5 * time.Minute)
-			it, ok := s.gmLedger(reg, botclient.GearLedgerBoneArrow)
-			if ok != (tt.units > 0) || ok && (it.Units != tt.units || it.Outstanding != tt.units || it.Source != tt.source) {
-				t.Fatalf("ledger bone arrows %+v, %v; want %d units from source %v", it, ok, tt.units, tt.source)
-			}
+			s.gmWantLedger(reg, botclient.GearLedgerBoneArrow, tt.units, tt.source, tt.price)
 			if _, ok := s.gmLedger(reg, gearWoodenArrow); ok {
 				t.Fatal("ledger lists the NPC-sold wooden arrows")
 			}

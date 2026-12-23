@@ -47,8 +47,8 @@ const (
 // Demon and Doom Robe armor and the two sets, the specs' own STR and INT
 // robe sets, the classes of the model tests
 // (the human, dark and orc mystics, the human fighter and knight), their
-// skills, and the monster of level 20 every level is valued against. The
-// It has no merchant: the gear errand wears what the bot carries.
+// skills, and the monster of level 20 every level is valued against. It
+// has no merchant: the gear errand wears what the bot carries.
 func GearModelTravel() *TravelMap {
 	tmpl := maps.Clone(modelItems)
 	for _, p := range []struct {
@@ -95,27 +95,31 @@ const (
 	GearLedgerBoneArrow = boneArrow
 	GearLedgerScrollW   = scrollWD
 	GearLedgerBlessedW  = blessedScrollWD
+	GearLedgerScrollA   = scrollAD
 	GearLedgerSwordD    = artisansSword
+	GearLedgerMailD     = salamanderMail
 )
 
 // GearLedgerSources is how the items of the ledger specs come: sold by a
 // spawned NPC, and, as the game data has them, crafted (the arrows) or
-// dropped (the arrows and the D weapon scroll).
+// dropped (the arrows and the D scrolls). The D armor scroll is sold by an
+// NPC unless ArmorScrollDropped makes it a drop.
 type GearLedgerSources struct {
 	ArrowsSold, ArrowsCrafted, ArrowsDropped bool
 	WeaponScrollSold                         bool
+	ArmorScrollDropped                       bool
 }
 
-// GearLedgerTravel is game data with the D weapons, the bows and the arrows
-// of the gear tests, the prices of the arrows and the D scrolls, and the
-// sources src names: the D armor scroll is always sold by an NPC. It has no
-// merchant: the bot only publishes what it lacks.
+// GearLedgerTravel is game data with the D weapons, the armor, the bows and
+// the arrows of the gear tests, the prices of the arrows and the D scrolls,
+// and the sources src names. It has no merchant: the bot only publishes what
+// it lacks.
 func GearLedgerTravel(src GearLedgerSources) *TravelMap {
 	gear, shopGear := indexGear(arrowTemplates, nil)
 	m := &TravelMap{
 		gear: gear, shopGear: shopGear, arrows: indexArrows(arrowTemplates),
 		prices:      map[int32]int32{boneArrow: 3, woodenArrow: 2, scrollWD: 50000, scrollAD: 6000},
-		spawnedSold: map[int32]bool{boneArrow: src.ArrowsSold, woodenArrow: true, scrollWD: src.WeaponScrollSold, scrollAD: true},
+		spawnedSold: map[int32]bool{boneArrow: src.ArrowsSold, woodenArrow: true, scrollWD: src.WeaponScrollSold, scrollAD: !src.ArmorScrollDropped},
 		drops:       map[int32][]ItemDrop{},
 	}
 	if src.ArrowsCrafted {
@@ -128,6 +132,9 @@ func GearLedgerTravel(src GearLedgerSources) *TravelMap {
 		m.drops[srcNPC] = append(m.drops[srcNPC], ItemDrop{item: boneArrow, each: 0.3})
 	}
 	m.drops[srcNPC] = append(m.drops[srcNPC], ItemDrop{item: scrollWD, each: 0.001})
+	if src.ArmorScrollDropped {
+		m.drops[srcNPC] = append(m.drops[srcNPC], ItemDrop{item: scrollAD, each: 0.001})
+	}
 	return m
 }
 

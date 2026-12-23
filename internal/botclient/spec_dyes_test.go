@@ -574,6 +574,16 @@ func TestSpecDyesTeleported(t *testing.T) {
 	})
 }
 
+const (
+	// dyeGearFloor is the adena the gear tier never spends, GearPolicy.KeepAdena
+	// of the default persona (the Shop's reserve is below it): a draw, or a
+	// purchase for one, only pays from the adena past it.
+	dyeGearFloor int32 = 10000
+	// dyeShotsBought is what the shop's visit spends on the 500 soulshots a
+	// bot of the dye tests is short of, at 8 each, before the gear tier.
+	dyeShotsBought int32 = 500 * 8
+)
+
 // dmItems are 20 of each dye of the model's symbols, as stacks of object
 // 400 plus the symbol: a symbol may be drawn into both slots.
 func dmItems(adena int32) []botclient.Item {
@@ -609,6 +619,9 @@ func TestSpecDyesDrawsWhatTheModelValues(t *testing.T) {
 		{ID: botclient.GearModelSpellcraft, Level: 1, Passive: true},
 		{ID: botclient.GearModelWindStrike, Level: 1},
 	}
+	// The dyes are carried (dmItems), so a draw costs its price and the gear
+	// floor stays: the adena the bound is made of.
+	_, draw7 := botclient.DyeModelSymbol(7)
 	for _, tt := range []struct {
 		name   string
 		class  int32
@@ -621,8 +634,13 @@ func TestSpecDyesDrawsWhatTheModelValues(t *testing.T) {
 	}{
 		{name: "a wizard", class: 11, role: botclient.RoleDamage, skills: nuke, adena: 1000000, draws: []int32{7, 7}},
 		{name: "a wizard with a symbol worn", class: 11, role: botclient.RoleDamage, skills: nuke, adena: 1000000, worn: []int32{7}, draws: []int32{7}},
-		{name: "a wizard, adena for one draw", class: 11, role: botclient.RoleDamage, skills: nuke, adena: 60000, draws: []int32{7}},
-		{name: "a wizard, adena for none", class: 11, role: botclient.RoleDamage, skills: nuke, adena: 20000},
+		{name: "a wizard, adena for two draws", class: 11, role: botclient.RoleDamage, skills: nuke, adena: 2*draw7 + dyeGearFloor, draws: []int32{7, 7}},
+		{name: "a wizard, an adena short of two draws", class: 11, role: botclient.RoleDamage, skills: nuke, adena: 2*draw7 + dyeGearFloor - 1, draws: []int32{7}},
+		{name: "a wizard, adena for one draw", class: 11, role: botclient.RoleDamage, skills: nuke, adena: draw7 + dyeGearFloor, draws: []int32{7}},
+		{name: "a wizard, an adena short of one draw", class: 11, role: botclient.RoleDamage, skills: nuke, adena: draw7 + dyeGearFloor - 1},
+		// The knight's CON symbols: the gain of the model, not the cheapest or
+		// the lowest id, picks 16 for a damage dealer (3 for the support).
+		{name: "a knight in the damage role", class: 4, role: botclient.RoleDamage, adena: 1000000, draws: []int32{16, 16}},
 		{name: "a knight", class: 4, role: botclient.RoleSupport, adena: 1000000, draws: []int32{3, 3}},
 		{name: "a knight with the persona's table", class: 4, role: botclient.RoleSupport, adena: 1000000, table: map[int32][]int32{4: {1, 2}}, draws: []int32{1, 2}},
 	} {
@@ -631,6 +649,9 @@ func TestSpecDyesDrawsWhatTheModelValues(t *testing.T) {
 			cfg.Persona.Gear.Classes = nil
 			cfg.Persona.Role = tt.role
 			cfg.Persona.Dyes.Symbols = tt.table
+			if cfg.Persona.Gear.KeepAdena != dyeGearFloor {
+				t.Fatalf("the default persona's gear floor is %d, the specs' bounds are made of %d", cfg.Persona.Gear.KeepAdena, dyeGearFloor)
+			}
 			cfg.Travel = botclient.DyeModelTravel(botclient.Point{X: 5000})
 			s := newSpec(t, cfg)
 			self := me(tt.class, 20, 0)
@@ -807,9 +828,14 @@ func dyeBuys(t *testing.T, adenaCount int32, carried []botclient.Item, sells []d
 // dyes it has in hand counted, and no dye is bought of a merchant that does
 // not sell it.
 func TestSpecDyesBoughtForTheSymbolsItPays(t *testing.T) {
-	const symbol = 10*botclient.DyePrice + 37000 // ten dyes and the draw
+	// The adena a bot needs before the visit buys the dyes of n symbols: the
+	// soulshots the supplies tier buys first, the gear floor, and each
+	// symbol's ten dyes and draw.
+	const symbol = 10*botclient.DyePrice + 37000
+	const before = dyeShotsBought + dyeGearFloor
 	sells := append(slices.Clone(grocerBuyList.Products),
 		datapack.Product{ItemID: botclient.DyeStr, Price: botclient.DyePrice}, datapack.Product{ItemID: botclient.DyeDex, Price: botclient.DyePrice})
+	str, dex := []botwire.BuyRow{row(botclient.DyeStr, 10)}, []botwire.BuyRow{row(botclient.DyeDex, 10)}
 	for _, tt := range []struct {
 		name    string
 		adena   int32
@@ -817,20 +843,21 @@ func TestSpecDyesBoughtForTheSymbolsItPays(t *testing.T) {
 		sells   []datapack.Product
 		want    []botwire.BuyRow
 	}{
+		{name: "both symbols paid", adena: 2*symbol + before, sells: sells, want: append(slices.Clone(str), dex...)},
+		{name: "an adena short of the second", adena: 2*symbol + before - 1, sells: sells, want: str},
+		{name: "the first symbol alone", adena: symbol + before, sells: sells, want: str},
+		{name: "the second's dyes paid, not its draw", adena: 2*10*botclient.DyePrice + dyeGearFloor, sells: sells, want: str},
+		{name: "an adena short of the first", adena: symbol + before - 1, sells: sells},
+		{name: "the floor and the draw, the soulshots' adena short", adena: symbol + dyeGearFloor, sells: sells},
 		{
-			name: "both symbols paid", adena: 2*symbol + 20000, sells: sells,
-			want: []botwire.BuyRow{row(botclient.DyeStr, 10), row(botclient.DyeDex, 10)},
-		},
-		{name: "the first symbol alone", adena: symbol + 20000, sells: sells, want: []botwire.BuyRow{row(botclient.DyeStr, 10)}},
-		{name: "no symbol paid in full", adena: symbol - 1, sells: sells},
-		{
-			name: "the dyes of the first in hand", adena: symbol + 37000 + 20000, sells: sells,
-			carried: []botclient.Item{dyeStack(300, botclient.DyeStr, 10)}, want: []botwire.BuyRow{row(botclient.DyeDex, 10)},
+			name: "the dyes of the first in hand", adena: symbol + 37000 + before, sells: sells,
+			carried: []botclient.Item{dyeStack(300, botclient.DyeStr, 10)}, want: dex,
 		},
 		{
-			name: "a dye the merchant does not sell", adena: 2*symbol + 20000, sells: grocerBuyList.Products,
-			want: nil,
+			name: "an adena short of the second, the first in hand", adena: symbol + 37000 + before - 1, sells: sells,
+			carried: []botclient.Item{dyeStack(300, botclient.DyeStr, 10)},
 		},
+		{name: "a dye the merchant does not sell", adena: 2*symbol + before, sells: grocerBuyList.Products},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			got := dyeBuys(t, tt.adena, tt.carried, tt.sells)
