@@ -27,7 +27,7 @@ func wireClassChange(b *Brain) {
 	c := valueOf(b, "classchange", func() *classchange.ClassChange {
 		return classchange.New(classchange.Deps{
 			World: b.world, Persona: &b.cfg.Persona, Build: func() facts.Build { return b.built },
-			Visitor: errand.NewVisitor(errand.Config{
+			Visitor: b.visitor(errand.Config{
 				World: b.world, Walker: b.walker(), Cfg: &b.cfg, Stand: b.sitStand().Action,
 				AppearedAt: func() time.Time { return b.appearedAt },
 				Following:  func() bool { return or.Following() != 0 },

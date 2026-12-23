@@ -87,9 +87,8 @@ before the hook (the decision of #1410 round 1; `orders.go` `Command`). The maps
    are the orders' (`Orders.Withdraw`, `Orders.Reply`, read by the orders' rule `command`): with no `Orders`
    they are no-ops, and the handover of a join bot made leader sets `left` and sends nothing. The party
    does not work around that. The decision, which `party-entry` owns the wiring of: the party **needs** the
-   orders; the entry either wires `orders` for `FeatureParty` or refuses a set with the party and no
-   orders. A persona with panel orders off and the party on is the present brain's only case that
-   differs, and it has no spec.
+   orders; the entry decided otherwise: see "Panel orders off (choice 3)" below. A persona with panel orders
+   off and the party on is the present brain's only case that differs, and it has no spec.
 4. **`hunting()`**: its ids (`hunted`, `engaged`) have no owner on the new brain (playerhunting), so
    `Hooks.Hunted` gives them and the package keeps the rule on them (target or engaged, in sight, alive).
 5. **The arena trip and the store** are hooks (`ArenaTrip`, `StoreOpen`): the present `pvp.arena.active()`
@@ -152,3 +151,82 @@ Present: `partylead.go` 546 (of which `LeadPolicy`, 66 lines, and `statusErrand`
 errand fact), `partyslot.go` 207, `partyplayers.go` 105, `partycall.go` 40, `channel.go` 188 (the model and
 `Due` stay). New: `party.go` 182, `lead.go` 338, `slot.go` 205, `players.go` 109, `call.go` 69, `channel.go`
 68, `follow.go` 31, `spots.go` 29, `doc.go` 37 (1,068 lines), and tests of about 1,300 lines.
+
+## The entry (`party-entry`)
+
+`internal/brain/feature_party.go` is the entry of the package: the place `party`, the feature
+`FeatureParty`, the tag `party`. The notes of `party-follow.md` and `party-spots.md` give what each side
+sets and calls; this section is what the entry decided.
+
+**Rows.** `raise`, `party`, `channel`, `assist`, `leader` (death's body, `Death.Leader`; the row is the
+party's), `pull`, `follow`. `fare` and `craftgive` run inside the trade (group 4) and stay absent: no set
+supplies them, `TestPartyEntry` names both as absent on purpose, and so is `FareHold` of trip (unset).
+The keeper and receiver hooks of loot (`partyloot.go`, the workshop's crafting loot) and the workshop,
+arena, store and hunt hooks of `party.Hooks` stay off for the same reason: the feature that owns each sets
+it when it lands.
+
+**Both sides of `World.Apply`.** Before: `holdParty` (a template name: it writes `Record.InParty` and
+`Record.Member`, the membership as it stood), `partyLead` (SystemMessage, JoinParty, the two deletions),
+`partyTrip` (TeleportToLocation, in the dying slot). After: `slotParty`, `spotJoin` (reads `Record.InParty`),
+`partyEnd` (a template name: reads both fields of the record), `raiseProposed`, `mateHit` (every hit of an
+Attack, one for a MagicSkillUse). `TestPartyHoldsTheMembershipBeforeApply` feeds a deletion and asserts the
+head back is armed from the record, not from the applied world.
+
+**Before the first rule.** `endJoinTrip`, `partyStrandTick`, `carryTick`, `headBackTick`, the filter
+`playerTown` (`TownTick`: the errands marked stays wait) and `tripToBotLeader`, in the slots of
+`beforeFirstRule`. The wake sources are the follow's re-path, the defend plan and the strand's settle.
+
+**Send hooks.** `leavePartySent` reads two kinds, `ActLeaveParty` (`LeavePartySent`) and `ActAnswerParty`
+(`AnswerSent`): the name `answerPartySent` is prompts' and a hook name has one supplier, so the answer's
+record sits in the party's own name rather than a new name in `send.go`. `runToggleSent` is `FollowSent`;
+`raiseSent` is `RaiseSent`, which runs before combat's `usedAtSent` records the item: `HoldCast` and
+`ItemSent` write different fields, so the order does not matter (`spec_raise_test.go` holds it).
+
+**Chains.** Spots' `Left` and orders' `DropPlans` are single functions: the party chains the one wired before
+it (farming's, the party buffer's) and runs it first (`TestPartyChainsWhatWasWired`).
+
+**The raise scrolls are the party's want.** `Party.Wants` (new, `wants.go`) is the party's provider on the
+needs list: the Scrolls of Resurrection up to `Supply.RaiseScrolls`, a rider of the supplies tier, as the
+present `raiseScrollWants`. A persona that does not name the party has no raise rule and now buys none
+(the present brain buys them for a bot in a party whatever it names); `TestSpecShopWantsRaiseScrolls`
+names `FeatureParty` in its rows' persona, its assertions as they were.
+
+**The visitors.** Every errand visitor takes the party's answers (`Visitor.SetParty`), so the kernel keeps
+each one a feature builds: `Brain.visitor(cfg)` replaces `errand.NewVisitor` in the feature files of
+classchange, dyes, multisell, sevensigns, shop, training, trip and warehouse (one token each), and
+`TestNoFeatureBuildsAVisitorApart` fails a feature file that builds one itself. The Newbie Guide's visitor
+stays direct: it is picked by its own loop and has no party.
+
+**The training hold.** `Hooks.Held` is the present `trainHeld` (a leader carrying a stranded member and
+farming no spot, a member its party carries), written in the entry over `view.Carrying`, `Spots.Farm` and
+`Party.Carried`.
+
+**Panel orders off (choice 3).** The entry does not refuse a set with the party and no panel orders. The
+orders' hooks are then nil, so a join, an invitation to the bot and a withdrawal are not heard and the bot
+sends no reply, and a stranded member's withdrawal and a handover are not sent either; the party's own
+rows still run. Every party persona composes the hunting core, which names the panel orders. No spec
+covers a set like that.
+
+**The specs.** The specs due with the party are registered (`spec_brains_party_test.go`,
+`spec_brains_partyrooms_test.go`), the limits check on each. Retags and splits, the assertions unchanged:
+
+- `TestSpecPartyCarryTrip` split: its member-carried row holds the leader's trip for the fare, which is the
+  trade's, so it stays unregistered, tagged `trade`; the other two rows are `TestSpecPartyNoCarryTrip`
+  (registered), both over the helper `psCarryTrip`.
+- `TestSpecStatus` split: the 61 rows the brain covers stay in it (registered); the 14 whose histories need
+  an absent feature (the fare's hold: `CarryTrip`; `EarnHour`; the workshop's `PartyCall`, `HuntTargets`,
+  `Spoils`, `Attacks`; `SignsEvents`; the market's `Sells`, `Found`, `OrderKills`; `Crafter` twice;
+  `Ledger` twice) are `TestSpecStatusLater`, tagged `trade, market, workshop, crafting, valuables`. A
+  row is the later one's by its `later` field, and each spec plays the histories its rows name; the two
+  builders of `statusLife` and `statusKept` are `newSpecBuilt` (the builder, not an assertion).
+  `TestSpecStatusFields` reads the rows of both.
+- `TestSpecLateAnswerOfAGivenUpSegment`, `TestSpecLateBlockedCorrectionOfAGivenUpSegment` and
+  `TestSpecForeignBlockedCorrectionBeforeASegmentsAnswer` were tagged `walk`, which names a package, not a
+  feature, so no entry could make them due. Retagged `kernel` (comment only), registered here: `party` was
+  the tag they waited for.
+- Six specs built the present brain with `newSpecOf(..., botclient.NewBrain|LoggingBrain)`; they build
+  through `newSpecBuilt` and `newSpecLogged`.
+
+**The visitors of later entries.** `Brain.visitor` sets the party's answers itself when the party is wired
+already (an entry placed after `party` in the layer order), so the party's own loop is for the visitors of the
+entries below it. `TestPartyReachesAVisitorOfALaterEntry` wires one after the party.

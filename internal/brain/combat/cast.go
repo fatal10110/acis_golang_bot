@@ -147,8 +147,8 @@ func (c *Combat) wornKind() (kind string, shield bool) {
 	if it := w.Weapon(); it.ObjectID != 0 {
 		kind = ""
 		if c.travel != nil {
-			if g, ok := c.travel.Gear()[it.TemplateID]; ok {
-				kind = g.Tmpl().Kind
+			if tmpl, ok := c.travel.WornTemplate(it.TemplateID); ok {
+				kind = tmpl.Kind
 			}
 		}
 	}

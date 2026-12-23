@@ -101,8 +101,8 @@ func (p *Pvp) poleWielded() bool {
 	if weapon.ObjectID == 0 || p.travel() == nil {
 		return false
 	}
-	g, ok := p.travel().Gear()[weapon.TemplateID]
-	return ok && g.Tmpl().Kind == "POLE"
+	tmpl, ok := p.travel().WornTemplate(weapon.TemplateID)
+	return ok && tmpl.Kind == "POLE"
 }
 
 // PoleHeld reports whether a pole swing at id from where the bot stands would

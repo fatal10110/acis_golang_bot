@@ -248,8 +248,8 @@ func (f *Buffs) wornKind() string {
 	if it := w.Weapon(); it.ObjectID != 0 {
 		kind = ""
 		if f.travel != nil {
-			if g, ok := f.travel.Gear()[it.TemplateID]; ok {
-				kind = g.Tmpl().Kind
+			if tmpl, ok := f.travel.WornTemplate(it.TemplateID); ok {
+				kind = tmpl.Kind
 			}
 		}
 	}

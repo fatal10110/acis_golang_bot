@@ -580,22 +580,26 @@ var partied = botclient.PartySmallWindowAll{LeaderID: abelID, Members: []botclie
 func TestSpecShopWantsRaiseScrolls(t *testing.T) {
 	sells := append(append([]datapack.Product(nil), wantsStock...), datapack.Product{ItemID: wantsRes, Price: 50})
 	inParty := []botclient.Event{partied}
+	// The scrolls are the party's want on the new brain (the party's package provides it on the
+	// list of needs), so the hunter plus supplies names the party's feature, as a bot that raises
+	// does: the rows' assertions are as they were.
+	playsParty := func(c *botclient.BrainConfig) { c.Persona.Features |= 1 << botclient.FeatureParty }
 	wantsBuys(t, []wantsRow{
 		{
-			name: "in a party, with a purchase due", events: inParty, items: []botclient.Item{adena(5000), escapes(2)}, sells: sells,
+			name: "in a party, with a purchase due", events: inParty, items: []botclient.Item{adena(5000), escapes(2)}, sells: sells, cfg: playsParty,
 			buys: []botwire.BuyRow{row(botclient.LesserPotion, 20), row(wantsRes, 2)},
 		},
 		{
-			name: "in a party, less what it carries", events: inParty, items: []botclient.Item{adena(5000), escapes(2), stack(131, wantsRes, 1)}, sells: sells,
+			name: "in a party, less what it carries", events: inParty, items: []botclient.Item{adena(5000), escapes(2), stack(131, wantsRes, 1)}, sells: sells, cfg: playsParty,
 			buys: []botwire.BuyRow{row(botclient.LesserPotion, 20), row(wantsRes, 1)},
 		},
 		{
-			name: "not in a party", items: []botclient.Item{adena(5000), escapes(2)}, sells: sells,
+			name: "not in a party", items: []botclient.Item{adena(5000), escapes(2)}, sells: sells, cfg: playsParty,
 			buys: []botwire.BuyRow{row(botclient.LesserPotion, 20)},
 		},
 	})
 	wantsDue(t, []wantsRow{
-		{name: "in a party, stocked: no visit for the scrolls alone", events: inParty, items: []botclient.Item{adena(5000), potions(20), escapes(2)}, sells: sells},
-		{name: "in a party, potions low", events: inParty, items: []botclient.Item{adena(5000), escapes(2)}, sells: sells, due: true},
+		{name: "in a party, stocked: no visit for the scrolls alone", events: inParty, items: []botclient.Item{adena(5000), potions(20), escapes(2)}, sells: sells, cfg: playsParty},
+		{name: "in a party, potions low", events: inParty, items: []botclient.Item{adena(5000), escapes(2)}, sells: sells, cfg: playsParty, due: true},
 	})
 }

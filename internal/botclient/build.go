@@ -826,8 +826,10 @@ func (b *Brain) wornKind() (kind string, shield bool) {
 	kind = "FIST"
 	if it := w[slotWeapon]; it.ObjectID != 0 {
 		kind = ""
-		if g, ok := b.gearItem(it.TemplateID); ok {
-			kind = g.tmpl.Kind
+		if b.cfg.Travel != nil {
+			if tmpl, ok := b.cfg.Travel.WornTemplate(it.TemplateID); ok {
+				kind = tmpl.Kind
+			}
 		}
 	}
 	return kind, w[slotShield].ObjectID != 0

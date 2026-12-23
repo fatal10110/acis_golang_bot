@@ -32,7 +32,7 @@ func TestSpecSoloHealerTrait(t *testing.T) {
 			cfg.SeatsHealer = tt.trait
 			cfg.Spots = botclient.NewSpotRegistry(botclient.FallbackSpots(), 1)
 			cfg.Travel, cfg.Nav = botclient.EarnTravel(), botclient.SplitNav(t)
-			s := newSpecOf(t, cfg, botclient.NewBrain, func(b *botclient.BotConfig) { b.Preset = tt.preset })
+			s := newSpecBuilt(t, cfg, specPlain, func(b *botclient.BotConfig) { b.Preset = tt.preset })
 			self := me(botclient.ClassHumanMystic, 14, 0)
 			self.PAtk, self.PDef, self.Evasion, self.Accuracy, self.PAtkSpd = 7, 160, 46, 46, 416
 			self.HP, self.MaxHP = 520, 520
