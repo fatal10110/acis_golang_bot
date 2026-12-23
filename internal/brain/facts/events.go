@@ -40,3 +40,24 @@ type LogoutOrdered struct {
 // landing: the path a gatekeeper trip was on ends. Spots emit it, the trip
 // handles it (travelTrip.onward, which five files outside travel.go wrote).
 type SpotClaimed struct{}
+
+// BookBought is a spellbook the trainer asked for arrived in the bag: the
+// trainer's visit is due again for it, and one under way ends due again. The shop
+// emits it, training handles it (the present booksArrived's writes of the
+// trainer's doneLevel and again).
+type BookBought struct{}
+
+// TownArrived is a supply trip's arrival in town (a Scroll of Escape's landing, the
+// gatekeeper trip's last teleport, or the walk's end), once per arrival; a restart
+// arms the town preparation only. Supplytrip emits it; the features that start
+// their town work handle it: the warehouse's half-speed stash, the recipe project's
+// visit, the customer chain's withdrawal, the second armor set's fetch and the
+// hand-over's post (the present townArrival's writes).
+type TownArrived struct{}
+
+// ClassChanged is the bot's class changed at a class master: the visit saw the
+// new class in UserInfo. Classchange emits it from its rule, and the trainer
+// takes it as its handler trainClassChanged (a trainer visit is due at once:
+// the new class learns its own skills there, even at the level the last visit
+// was at), which the present brain does by writing the trainer's fields.
+type ClassChanged struct{}
