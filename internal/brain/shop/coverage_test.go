@@ -128,17 +128,26 @@ func TestSlotOf(t *testing.T) {
 		part int32
 		want gearSlot
 	}{
-		{0x0080, slotWeapon}, {0x4000, slotWeapon},
+		{0x0080, slotWeapon},
+		{0x4000, slotWeapon},
 		{0x0100, slotShield},
-		{0x0400, slotBody}, {0x8000, slotBody},
+		{0x0400, slotBody},
+		{0x8000, slotBody},
 		{0x0800, slotLegs},
 		{0x0040, slotHead},
 		{0x0200, slotGloves},
 		{0x1000, slotFeet},
 		{0x0008, slotNeck},
-		{0x0002, slotEar}, {0x0004, slotEar}, {0x0006, slotEar},
-		{0x0010, slotFinger}, {0x0020, slotFinger}, {0x0030, slotFinger},
-		{0, slotNone}, {0x0001, slotNone}, {0x2000, slotNone}, {0x0300, slotNone},
+		{0x0002, slotEar},
+		{0x0004, slotEar},
+		{0x0006, slotEar},
+		{0x0010, slotFinger},
+		{0x0020, slotFinger},
+		{0x0030, slotFinger},
+		{0, slotNone},
+		{0x0001, slotNone},
+		{0x2000, slotNone},
+		{0x0300, slotNone},
 	}
 	for _, tt := range tests {
 		if got := slotOf(tt.part); got != tt.want {
