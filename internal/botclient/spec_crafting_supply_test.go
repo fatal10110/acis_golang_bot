@@ -49,7 +49,8 @@ func supplyWorkshopOf(t *testing.T, travel *botclient.TravelMap, book []int32, c
 	cfg.Persona.ClassChange.Builds = map[int32]int32{}
 	s := newSpec(t, cfg)
 	s.enter(me(botclient.CrafterLine()[2], 40, 0), botclient.SkillList{Skills: []botclient.KnownSkill{
-		{ID: botclient.CreateItemSkill, Level: createItem}, {ID: botclient.CraftCrystallizeSkill, Level: level},
+		{ID: botclient.CreateItemSkill, Level: createItem},
+		{ID: botclient.CraftCrystallizeSkill, Level: level},
 		{ID: botclient.MultisellExpertise, Level: 1, Passive: true},
 	}}, botclient.RecipeBookItemList{Dwarven: true, MaxMP: 100, Recipes: book}, botclient.RecipeBookItemList{MaxMP: 100},
 		botclient.ItemList{Items: append([]botclient.Item{stack(100, adenaItem, adena)}, items...)})
