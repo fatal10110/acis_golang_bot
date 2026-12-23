@@ -50,7 +50,8 @@ else
     exit 2
   fi
   shard_pkg="$(go list "$shard_pkg")" || exit 2
-  mapfile -t rest < <(go list "${patterns[@]}" | grep -vxF "$shard_pkg")
+  all="$(go list "${patterns[@]}")" || exit 2
+  mapfile -t rest < <(grep -vxF "$shard_pkg" <<<"$all")
 
   pids=() gomax=()
   if [ -n "${GOTEST_SHARD_PROCS:-}" ]; then gomax=(env "GOMAXPROCS=$GOTEST_SHARD_PROCS"); fi
@@ -94,7 +95,7 @@ else
     | ($runs | map(select(length > 1) | .[0])) as $twice
     | (if ($missing | length) > 0 then "\($missing | length) listed tests did not start: \($missing[:5] | join(" "))" else empty end),
       (if ($twice | length) > 0 then "\($twice | length) tests started twice: \($twice[:5] | join(" "))" else empty end)
-  ' "$events")"
+  ' "$events")" || problem="the check of the shards' tests failed"
   if [ -n "$problem" ]; then
     echo "$problem"
     echo "gotest.sh: the shards of $shard_pkg did not run its tests exactly once"

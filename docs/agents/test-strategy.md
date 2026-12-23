@@ -31,11 +31,12 @@ no network, no wall clock, no build tags.
   `-race`, so it takes a private copy only when it must write. The package's `TestMain`
   (`datapacktest.Main`) fails the binary on a write to a shared value.
 - **Navigation fixtures.** A `nav.Build` takes time in the number of clusters it builds, tens of
-  milliseconds each and about 11 times that under `-race`: a fixture builds the few clusters its specs walk on, once
-  per test binary where its tests run one after another (`flatNav`, `splitNav`). CI deals
-  `internal/botclient`'s tests out over two processes (`GOTEST_SHARD`, `.github/workflows/go.yml`),
-  and a process that passes about 450 s there wants a cheaper fixture before another shard, as every
-  shard builds its own fixtures again.
+  milliseconds each and about 11 times that under `-race`: a fixture builds the few clusters its
+  specs walk on, once per test binary where its tests run one after another (`flatNav`,
+  `splitNav`). CI deals `internal/botclient`'s tests out over two processes (`GOTEST_SHARD`,
+  `.github/workflows/go.yml`; the slowest took 399 to 536 s), and a process that passes 600 s
+  there wants a cheaper fixture before another shard, as every shard builds its own fixtures
+  again.
 - **Fuzz targets** for decoders of server frames: a decoder consumes exactly `len(payload)` and
   a malformed frame is a decode error, never a panic or an allocation without bound. The bot logs
   and skips such a frame in the world, and ends the attempt with `errDecode` before it (D45).

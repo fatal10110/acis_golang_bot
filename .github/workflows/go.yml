@@ -89,16 +89,18 @@ jobs:
       # white-box tests, the specs and most datapack tests in one test binary,
       # which loads the datapack once (internal/datapack/datapacktest): it took
       # 717 s alone on a runner, 551 s after its navigation fixtures were cut
-      # (a build takes time in the number of clusters), against 100 to 400 s
-      # for each of the packages beside it. GOTEST_SHARD deals its tests out
-      # over 2 processes of 400 to 420 s, each at GOMAXPROCS 2 beside the
-      # others at -p 2: the step took 470 s cold, 4 vCPUs. 3 or 4 shards at
-      # the default GOMAXPROCS took as long or longer (500 to 800 s each): the
-      # runner has no cores to spare, so a shard costs its own fixtures again
-      # and a slow shard wants a cheaper test, not another shard. Runners
-      # differ by about 1.5 times: past 450 s for a process, look for a test
-      # or a fixture that does heavy work (a navigation build, a datapack
-      # load) before raising -timeout and the job's timeout-minutes.
+      # (a build takes time in the number of clusters), against at most about
+      # 205 s for each of the packages beside it. GOTEST_SHARD deals its tests
+      # out over 2 processes, each at GOMAXPROCS 2 beside the others at -p 2:
+      # the slowest process took 399 to 536 s over three runs and the step
+      # about 9 minutes, 4 vCPUs. 3 shards at GOMAXPROCS 2 took 392 to 461 s
+      # each but the step as long; 3 or 4 at the default GOMAXPROCS took 500 to
+      # 580 s each, and shards at GOMAXPROCS 1 took 746 to 784 s: the runner
+      # has no cores to spare, so a shard costs its own fixtures again and a
+      # slow shard wants a cheaper test, not another shard. Runners differ by
+      # about 1.5 times: past 600 s for a process, look for a test or a
+      # fixture that does heavy work (a navigation build, a datapack load)
+      # before raising -timeout and the job's timeout-minutes.
       - name: Test
         run: .github/scripts/gotest.sh -race -timeout 15m -p 2 -- ./...
         env:
