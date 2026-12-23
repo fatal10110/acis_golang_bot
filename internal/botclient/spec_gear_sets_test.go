@@ -135,17 +135,6 @@ func gearSetsWear(s *spec, items []botclient.Item, limit int) []int32 {
 	return srv.wear(limit)
 }
 
-// worn is the templates the bot wears, in the order of its items.
-func (g *gearSetsServer) worn() []int32 {
-	var out []int32
-	for _, it := range g.inv {
-		if it.Equipped {
-			out = append(out, it.TemplateID)
-		}
-	}
-	return out
-}
-
 // wear plays the spec on until the gear rule has been quiet for a minute and
 // returns the templates it used, in order.
 func (g *gearSetsServer) wear(limit int) []int32 {
@@ -277,12 +266,9 @@ func (l *gearLogged) warned() bool {
 // ends in the same chest whichever it started in, writes nothing more, and
 // never holds a put-back (the gear rule logs no warning).
 func TestSpecGearLoopRecorded(t *testing.T) {
-	const (
-		legs, head, shield = int32(2), int32(3), int32(4)
-		partShield         = int32(0x0100)
-	)
+	const legs, head, shield = int32(2), int32(3), int32(4)
 	hz19 := []botclient.Item{
-		gearItem(legs, gearSetsMithrilGaiters, gearLegs, true), gearItem(head, gearSetsBronzeHelmet, gearHead, true), gearItem(shield, gearSetsKiteShield, partShield, true),
+		gearItem(legs, gearSetsMithrilGaiters, gearLegs, true), gearItem(head, gearSetsBronzeHelmet, gearHead, true), gearItem(shield, gearSetsKiteShield, gearLHand, true),
 	}
 	hz23 := []botclient.Item{gearItem(legs, gearSetsDevotionSocks, gearLegs, true), gearItem(head, gearSetsLeatherHelmetLow, gearHead, true)}
 	tests := []struct {
@@ -302,8 +288,7 @@ func TestSpecGearLoopRecorded(t *testing.T) {
 				cfg := specConfig()
 				cfg.Travel = botclient.GearLoopTravel()
 				var logs gearLogged
-				botclient.GearLog(&cfg, &logs)
-				s := newSpec(t, cfg)
+				s := newSpecOf(t, cfg, botclient.LoggingBrain(slog.New(&logs)))
 				s.enter(me(tt.class, 20, 0), botclient.ItemList{Items: items},
 					botclient.SkillList{Skills: []botclient.KnownSkill{{ID: gearExpertise, Level: 1, Passive: true}}})
 				used := gearSetsWear(s, items, 2)
@@ -448,14 +433,16 @@ func gearSpotMob(npc int32, pAtk float64) datapack.Mob {
 //
 // TestSpecGearSetsBySpot: a bot carrying two armor sets, the STR set and the
 // evasion set, wears the one its spot's monsters value higher (#1040): the STR
-// set where they hit with no P. Atk, the evasion set where they hit hard.
+// set where they hit with no P. Atk, the evasion set where they hit hard. The
+// pieces it uses show it: the evasion set first, then the STR set over it at
+// the harmless spot.
 func TestSpecGearSetsBySpot(t *testing.T) {
 	tests := []struct {
 		name string
 		pAtk float64
 		want []int32
 	}{
-		{"a harmless spot", 0, []int32{gearSetsStrChest, gearSetsStrLegs}},
+		{"a harmless spot", 0, []int32{gearSetsEvaChest, gearSetsEvaLegs, gearSetsStrChest, gearSetsStrLegs}},
 		{"a deadly spot", 400, []int32{gearSetsEvaChest, gearSetsEvaLegs}},
 	}
 	for _, tt := range tests {
@@ -472,15 +459,12 @@ func TestSpecGearSetsBySpot(t *testing.T) {
 			}
 			s := newSpec(t, cfg)
 			s.enter(hunter(), botclient.ItemList{Items: items})
-			// Before it has a spot the bot wears the set the reference monster
-			// favours, the evasion set; at the spot it swaps to the other when
-			// its monsters value that higher.
-			srv := &gearSetsServer{s: s, inv: items}
-			srv.wear(4)
-			s.feed(botclient.StopMove{ObjectID: selfID, Pos: botclient.Point{X: 700}})
-			srv.wear(4)
-			if got := srv.worn(); !slices.Equal(got, tt.want) {
-				t.Fatalf("wears %v at the spot, want %v", got, tt.want)
+			// The bot starts with the spot chosen, so its first pieces already
+			// answer to the spot's monsters: the evasion set (the set the
+			// reference monster favours) goes on first in both rows, and the
+			// STR set over it where the spot's monsters hit with no P. Atk.
+			if got := gearSetsWear(s, items, 4); !slices.Equal(got, tt.want) {
+				t.Fatalf("used %v, want %v", got, tt.want)
 			}
 		})
 	}

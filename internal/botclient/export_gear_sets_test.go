@@ -1,7 +1,6 @@
 package botclient
 
 import (
-	"log/slog"
 	"maps"
 
 	"github.com/fatal10110/acis_golang_bot/internal/charmodel"
@@ -31,10 +30,6 @@ func GearLoopTravel() *TravelMap {
 	sets, pieces := indexSets(loopSets, gear)
 	return &TravelMap{gear: gear, shopGear: shopGear, sets: sets, setPieces: pieces, setSkills: indexSetSkills(loopSets)}
 }
-
-// GearLog has the brain of cfg log to h: the gear specs read the records of
-// the gear errand (a take-off held, #944) from it.
-func GearLog(cfg *BrainConfig, h slog.Handler) { cfg.log = slog.New(h) }
 
 // The model seams read the character model (charmodel) over class templates,
 // skills and the reference monster of the model tests (modelItems, modelClasses,

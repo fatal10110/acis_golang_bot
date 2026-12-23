@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/fatal10110/acis_golang_bot/internal/botclient"
+	"github.com/fatal10110/acis_golang_bot/internal/botwire"
 	"github.com/fatal10110/acis_golang_bot/internal/datapack"
 )
 
@@ -51,9 +52,17 @@ func gearTownTrip(t *testing.T, nv *botclient.Nav, seller botclient.Point, adena
 	s := newSpec(t, cfg)
 	s.enter(self, itemGained(0x30000002, 57, adena), itemGained(scrollEscapeObj, scrollEscape, 1))
 	for _, f := range s.played(2 * time.Minute) {
-		if f.Rule == "supply" {
-			return true
+		if f.Rule != "supply" {
+			continue
 		}
+		p, err := botwire.DecodeClientPacket(f.Frame)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if use, ok := p.(botwire.ClientUseItem); !ok || use.ObjectID != scrollEscapeObj {
+			t.Fatalf("the first supply frame is %#v, want the Scroll of Escape read", p)
+		}
+		return true
 	}
 	return false
 }
@@ -64,9 +73,11 @@ func gearTownTrip(t *testing.T, nv *botclient.Nav, seller botclient.Point, adena
 // only Gludin sells, by a Scroll of Escape that lands it in Gludio and the
 // Gludio gatekeeper's teleport on to Gludin, when its adena over the gear
 // floor pay the sword and the fare, and does not go when they fall one adena
-// short of the two, when the fare is over what the persona pays a trip
-// (Travel.MaxPrice), or when the bot has karma, which takes no gatekeeper. A
-// sword sold where the scroll lands asks no fare.
+// short of the two or when the fare is over what the persona pays a trip
+// (Travel.MaxPrice). A sword sold where the scroll lands asks no fare. A bot
+// with karma starts no supply trip at all (the rule table skips rule supply,
+// rules.go), the fare's gatekeeper check is not reached: that row stays
+// white-box in TestGearTown.
 func TestSpecGearTownFare(t *testing.T) {
 	places := []botclient.Point{gludioSpawn, gludioGK}
 	for i := range int32(6) {
@@ -84,7 +95,7 @@ func TestSpecGearTownFare(t *testing.T) {
 		{name: "one adena short of the fare", seller: gludinGK, adena: gearTownFloor + gearTownPrice + gearTownFare - 1},
 		{name: "the fare at the persona's price", seller: gludinGK, adena: gearTownFloor + gearTownPrice + gearTownFare, want: true, set: func(c *botclient.BrainConfig, _ *botclient.UserInfo) { c.Persona.Travel.MaxPrice = gearTownFare }},
 		{name: "the fare over the persona's price", seller: gludinGK, adena: 1000000, set: func(c *botclient.BrainConfig, _ *botclient.UserInfo) { c.Persona.Travel.MaxPrice = gearTownFare - 1 }},
-		{name: "karma", seller: gludinGK, adena: 1000000, set: func(_ *botclient.BrainConfig, u *botclient.UserInfo) { u.Karma = 1 }},
+		{name: "karma: no supply trip at all", seller: gludioGK, adena: 1000000, set: func(_ *botclient.BrainConfig, u *botclient.UserInfo) { u.Karma = 1 }},
 		{name: "sold where the scroll lands: no fare", seller: gludioGK, adena: gearTownFloor + gearTownPrice, want: true},
 	}
 	for _, tt := range tests {
