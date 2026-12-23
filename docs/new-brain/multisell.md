@@ -8,8 +8,8 @@ TravelMap data, read through the accessors of `surface_multisell.go`.
 
 The merged errand of ER4 (`docs/composition.md`, one errand with two offers) is not written: the
 rental and the exchange are the two rules they are, rows `shadow` and `exchange` (both `karma: true,
-stays: true`), errands `shadow` and `exchange`. Merging this PR waits for #776 (the cause of the exchange that
-never fires, `crystals_unpriced`); the PR is `Part of #1161`.
+stays: true`), errands `shadow` and `exchange`. This PR does not wait for #776: only the merged errand (ER4, `docs/composition.md`, "The merged multisell errand waits for #776's cause") does, and porting the two as the two rules they are is the way not to wait. #776 (the cause of the exchange that
+never fires, `crystals_unpriced`) stays open; the PR is `Part of #1161`.
 
 ## What is the same
 
@@ -33,12 +33,16 @@ hook stays off in the registered specs and none waits for group 4.
 
 ## Declared differences from the present brain
 
-- **The two visits count.** The present `onErrand`, `townErrandUp` and `townVisits` miss both; the errands
-  are `errandCounted` in `internal/brain/errands.go` (names already in `errandOrder`): `Town()` is true (an
-  NPC in town, as the gear errand), `Visits()` is the NPC visit while it is active, and `Drop()` ends the visit as
-  a loading-screen teleport does (no shun, no rest). The status does not name them (`Status.Errand` stays "").
-  A party member with a rental or an exchange under way is therefore held in the leader's town, as it is for the
-  shop.
+- **The two visits count.** The present `onErrand` (`partymatch.go`) and `townErrandUp` (`party_town.go`) miss both;
+  `townVisits` (`party_town.go:218`) already lists `shadow.v` and `exchange.v`, so `townStep` lets an open
+  rental or exchange step finish, and `Visits()` here matches it. The errands are `errandCounted` in
+  `internal/brain/errands.go` (names already in `errandOrder`): `Town()` is true (an NPC in town, as the gear
+  errand), `Visits()` is the NPC visit while it is active, and `Drop()` ends the visit as a loading-screen
+  teleport does (no shun, no rest). The status does not name them (`Status.Errand` stays ""). Two effects of
+  the counting: a party member with a rental or an exchange under way is held in the leader's town, as it is
+  for the shop; and, with the prompts feature on, `Active` feeds `prompts.SetOnErrand`
+  (`internal/brain/errands.go:123`), so an invitation that arrives during a rental or an exchange is met as
+  one met on an errand, which the present brain does not.
 - **A set naming multisell without gear rents and exchanges nothing.** The weighing of a shadow weapon and every
   price of a row come from gear (`BeatsAs`, `PieceScore`, `Plan`, `PieceSpend`); off, they answer off, where the
   present brain read them whatever features the persona named. A named persona has both.

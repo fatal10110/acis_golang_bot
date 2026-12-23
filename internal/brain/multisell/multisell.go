@@ -196,8 +196,10 @@ func (m *Multisell) talk(v *errand.Visit, now time.Time) (Action, bool) {
 }
 
 // errandOf is a visit as an errand of the kernel's list (errand.Errand): it holds the
-// bot in a town and in its leader's, as the present brain's lists never did for
-// either of these two (a declared difference, docs/new-brain/multisell.md).
+// bot in a town and in its leader's, and an invitation met during it is met on an
+// errand. The present brain's onErrand and townErrandUp miss both visits (its
+// townVisits lists them, as Visits does): a declared difference,
+// docs/new-brain/multisell.md.
 type errandOf struct {
 	name string
 	v    *errand.Visit

@@ -19,7 +19,8 @@ import (
 // docs/new-brain/multisell.md): the shadow weapon rental and the gear exchange, two rules
 // ("shadow" and "exchange", rows of the play table the karma filter skips and the stays
 // filter keeps) and two errands of the kernel's list (counted ones the status does not
-// name: the present brain counts neither visit, a declared difference), each with its
+// name: the present onErrand and townErrandUp miss both visits, which also bears on the
+// invitations the prompts feature meets, a declared difference), each with its
 // handlers of the NPC's page, of the multisell list pages, of the inventory changes, of
 // the system messages that answer the choices and of the bot's own teleport, and its sent
 // hook of the visit's clicks, links and choices.
