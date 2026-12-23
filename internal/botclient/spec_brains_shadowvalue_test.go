@@ -7,5 +7,6 @@ func init() {
 	registerSpecs(
 		TestSpecShadowValueNoLoop,
 		TestSpecShadowValueRental,
+		TestSpecShadowValueWeaponGatedStep,
 	)
 }

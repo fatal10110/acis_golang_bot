@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/fatal10110/acis_golang_bot/internal/botclient"
+	"github.com/fatal10110/acis_golang_bot/internal/botwire"
 )
 
 // svConfig is msConfig on the shadow game data with the character model's data
@@ -85,6 +86,37 @@ func TestSpecShadowValueNoLoop(t *testing.T) {
 			}
 			if !s.msSilent("shadow", time.Hour) {
 				t.Fatal("a rental with a shadow weapon carried or a better permanent one")
+			}
+		})
+	}
+}
+
+// Features: combat, gear.
+//
+// A fighter wielding a sword casts Power Strike at the monster that hits it,
+// the step a sword gates, with the permanent sword and with the shadow sword
+// worn: the weapon's kind is the weapon's, not "" for a template the gear
+// index does not list.
+func TestSpecShadowValueWeaponGatedStep(t *testing.T) {
+	const strike, wolf int32 = 3, 0x20000001
+	tests := []struct {
+		name string
+		item botclient.Item
+	}{
+		{name: "a permanent sword", item: msWeapon(220, botclient.MultisellArtisansSword, true)},
+		{name: "a shadow sword", item: botclient.ShadowWorn(200)},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			s := newSpec(t, svConfig(t))
+			s.enter(me(0, botclient.ShadowBand, 0), botclient.ItemList{Items: []botclient.Item{msAdena(200000), tt.item}}, knows(strike),
+				monster(wolf, 20001, botclient.Point{X: 30}))
+			s.feed(hitBy(wolf)...)
+			s.want(5*time.Second, "attacked", attack(wolf))
+			s.feed(botclient.MyTargetSelected{ObjectID: wolf})
+			rule, p := s.next(5 * time.Second)
+			if cast, ok := p.(botwire.ClientRequestMagicSkillUse); !ok || cast.SkillID != strike {
+				t.Fatalf("frame = rule %q %#v, want Power Strike", rule, p)
 			}
 		})
 	}
