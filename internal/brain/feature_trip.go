@@ -41,6 +41,7 @@ func wireTrip(b *Brain) {
 			Recorder: errand.NewRecorder(b.world, b.log, b.metrics), Log: b.log,
 		})
 	})
+	b.addErrand(tr.Errand(b.clock.Now))
 	b.supplyRule(botclient.FeatureGatekeeperTrip, "travel", rule{run: tr.Rule})
 	handleKind(b, "tripPage", func(e botclient.NpcHtmlMessage, now time.Time) { tr.Page(e, now) })
 	b.supplySent("tripSent", []botclient.ActionKind{botclient.ActSelect, botclient.ActTalk, botclient.ActBypass}, tr.Sent)

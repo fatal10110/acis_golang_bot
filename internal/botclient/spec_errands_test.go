@@ -181,41 +181,31 @@ func volunteering(cfg *botclient.BrainConfig) {
 	botclient.NewPartyClaims().Apply(cfg)
 }
 
-// Features: kernel, training, shop, supplytrip, trip, store, prompts, partyrooms.
-//
+// The three tables below (a, b and c) are one test for each errand, with the
+// same rows and expectations: a spec registers on the new brain once each
+// feature its tags name exists, so an errand's rows run as soon as its own
+// feature does, and not when the last errand's does. Each runs one shared
+// function, the table's loop. The tags are what a row proves: the invitation
+// rows need prompts, the party and its rooms (the hunter plays neither, so its
+// rows decline both and need only prompts), the trade rows need trade (with it
+// off every request is declined and a row proves nothing), the status rows
+// need status.
+
+// partyInvitationRow is a row of table (a): whether the bot answers a direct
+// invitation (party) and an invitation into a party match room (room) with
+// yes.
+type partyInvitationRow struct {
+	row         errandRow
+	party, room bool
+}
+
 // (a) Does a bot on the errand accept a party invitation? Neither kind: a
 // direct invitation, answered by the persona, and an invitation into a party
 // match room are both declined on every errand (onErrand). A bot party's named
 // leader is no row: its join is accepted ahead of the persona (slotAnswer, D29).
 // Owner question 1 on #1092, answered 2026-12-15.
-func TestSpecErrandPartyInvitation(t *testing.T) {
-	for _, tc := range []struct {
-		row         errandRow
-		party, room bool
-	}{
-		{noErrand, true, true},
-		{trainerSelecting, false, false},
-		{trainerTalking, false, false},
-		{trainerListing, false, false},
-		{trainerCosting, false, false},
-		{trainerLearning, false, false},
-		{supplyWalking, false, false},
-		{supplyAtGate, false, false},
-		{supplyLeaving, false, false},
-		{storeOpening, false, false},
-		{shopWalking, false, false},
-		{shopSelecting, false, false},
-		{shopTalking, false, false},
-		{shopAsksSell, false, false},
-		{shopSelling, false, false},
-		{shopAsksBuy, false, false},
-		{shopBuying, false, false},
-		{hunterNoErrand, false, false},
-		{keeperWalking, false, false},
-		{keeperTalking, false, false},
-		{keeperListing, false, false},
-		{keeperLeaving, false, false},
-	} {
+func specErrandPartyInvitation(t *testing.T, rows []partyInvitationRow) {
+	for _, tc := range rows {
 		t.Run(tc.row.name, func(t *testing.T) {
 			reach := func() *spec {
 				cfg := tc.row.config(t)
@@ -238,8 +228,78 @@ func TestSpecErrandPartyInvitation(t *testing.T) {
 	}
 }
 
-// Features: kernel, training, shop, supplytrip, trip, store, trade.
+// Features: kernel, training, prompts, party, partyrooms.
 //
+// Table (a) for the trainer, and for a bot with no errand, which takes both
+// kinds (it holds the trainer's persona).
+func TestSpecErrandPartyInvitationTrainer(t *testing.T) {
+	specErrandPartyInvitation(t, []partyInvitationRow{
+		{noErrand, true, true},
+		{trainerSelecting, false, false},
+		{trainerTalking, false, false},
+		{trainerListing, false, false},
+		{trainerCosting, false, false},
+		{trainerLearning, false, false},
+	})
+}
+
+// Features: kernel, supplytrip, shop, trip, prompts, party, partyrooms.
+//
+// Table (a) for the supply trip.
+func TestSpecErrandPartyInvitationSupply(t *testing.T) {
+	specErrandPartyInvitation(t, []partyInvitationRow{
+		{supplyWalking, false, false},
+		{supplyAtGate, false, false},
+		{supplyLeaving, false, false},
+	})
+}
+
+// Features: kernel, store, prompts, party, partyrooms.
+//
+// Table (a) for the private store's opening.
+func TestSpecErrandPartyInvitationStore(t *testing.T) {
+	specErrandPartyInvitation(t, []partyInvitationRow{
+		{storeOpening, false, false},
+	})
+}
+
+// Features: kernel, shop, prompts, party, partyrooms.
+//
+// Table (a) for the shop visit.
+func TestSpecErrandPartyInvitationShop(t *testing.T) {
+	specErrandPartyInvitation(t, []partyInvitationRow{
+		{shopWalking, false, false},
+		{shopSelecting, false, false},
+		{shopTalking, false, false},
+		{shopAsksSell, false, false},
+		{shopSelling, false, false},
+		{shopAsksBuy, false, false},
+		{shopBuying, false, false},
+	})
+}
+
+// Features: kernel, trip, spots, prompts.
+//
+// Table (a) for the hunter, with no errand and on its gatekeeper trip: it plays
+// no party and no party room, so it declines what the other rows' bots are
+// asked, whatever its errand.
+func TestSpecErrandPartyInvitationHunter(t *testing.T) {
+	specErrandPartyInvitation(t, []partyInvitationRow{
+		{hunterNoErrand, false, false},
+		{keeperWalking, false, false},
+		{keeperTalking, false, false},
+		{keeperListing, false, false},
+		{keeperLeaving, false, false},
+	})
+}
+
+// tradeRequestRow is a row of table (b): whether the bot accepts a trade
+// request.
+type tradeRequestRow struct {
+	row    errandRow
+	accept bool
+}
+
 // (b) Does a bot on the errand answer a trade? It declines one on every errand,
 // a partner the persona exempts included (onErrand); the hand-over, the fare
 // and the crafting give belong to errands themselves and a valuables round's
@@ -247,33 +307,8 @@ func TestSpecErrandPartyInvitation(t *testing.T) {
 // #1092, answered 2026-12-15. An opening store is no row: the server delivers
 // no trade request to a bot managing a store or in store mode
 // (network/trade.go handleTradeRequest).
-func TestSpecErrandTradeRequest(t *testing.T) {
-	for _, tc := range []struct {
-		row    errandRow
-		accept bool
-	}{
-		{noErrand, true},
-		{trainerSelecting, false},
-		{trainerTalking, false},
-		{trainerListing, false},
-		{trainerCosting, false},
-		{trainerLearning, false},
-		{supplyWalking, false},
-		{supplyAtGate, false},
-		{supplyLeaving, false},
-		{shopWalking, false},
-		{shopSelecting, false},
-		{shopTalking, false},
-		{shopAsksSell, false},
-		{shopSelling, false},
-		{shopAsksBuy, false},
-		{shopBuying, false},
-		{hunterNoErrand, true},
-		{keeperWalking, false},
-		{keeperTalking, false},
-		{keeperListing, false},
-		{keeperLeaving, false},
-	} {
+func specErrandTradeRequest(t *testing.T, rows []tradeRequestRow) {
+	for _, tc := range rows {
 		t.Run(tc.row.name, func(t *testing.T) {
 			cfg := tc.row.config(t)
 			cfg.Persona.Trade.Exempt = func(*botclient.World, int32) bool { return true }
@@ -287,40 +322,73 @@ func TestSpecErrandTradeRequest(t *testing.T) {
 	}
 }
 
-// Features: kernel, training, shop, supplytrip, trip, store, status.
+// Features: kernel, training, trade.
 //
+// Table (b) for the trainer, and for a bot with no errand, which accepts.
+func TestSpecErrandTradeRequestTrainer(t *testing.T) {
+	specErrandTradeRequest(t, []tradeRequestRow{
+		{noErrand, true},
+		{trainerSelecting, false},
+		{trainerTalking, false},
+		{trainerListing, false},
+		{trainerCosting, false},
+		{trainerLearning, false},
+	})
+}
+
+// Features: kernel, supplytrip, shop, trip, trade.
+//
+// Table (b) for the supply trip.
+func TestSpecErrandTradeRequestSupply(t *testing.T) {
+	specErrandTradeRequest(t, []tradeRequestRow{
+		{supplyWalking, false},
+		{supplyAtGate, false},
+		{supplyLeaving, false},
+	})
+}
+
+// Features: kernel, shop, trade.
+//
+// Table (b) for the shop visit.
+func TestSpecErrandTradeRequestShop(t *testing.T) {
+	specErrandTradeRequest(t, []tradeRequestRow{
+		{shopWalking, false},
+		{shopSelecting, false},
+		{shopTalking, false},
+		{shopAsksSell, false},
+		{shopSelling, false},
+		{shopAsksBuy, false},
+		{shopBuying, false},
+	})
+}
+
+// Features: kernel, trip, spots, trade.
+//
+// Table (b) for the hunter, which accepts with no errand and declines on its
+// gatekeeper trip. With trade off every request is declined, so its rows are
+// tagged trade.
+func TestSpecErrandTradeRequestHunter(t *testing.T) {
+	specErrandTradeRequest(t, []tradeRequestRow{
+		{hunterNoErrand, true},
+		{keeperWalking, false},
+		{keeperTalking, false},
+		{keeperListing, false},
+		{keeperLeaving, false},
+	})
+}
+
+// errandStatusRow is a row of table (c): the errand Status().Errand reports.
+type errandStatusRow struct {
+	row    errandRow
+	errand string
+}
+
 // (c) Does the status report the errand? The trainer visit, the shop visit, the
 // supply trip, the store opening and the gatekeeper trip to a spot are, the
 // supply trip's own gatekeeper trip as "supply". Owner questions 3 and 5 on
 // #1092, answered 2026-12-15.
-func TestSpecErrandStatus(t *testing.T) {
-	for _, tc := range []struct {
-		row    errandRow
-		errand string
-	}{
-		{noErrand, ""},
-		{trainerSelecting, "train"},
-		{trainerTalking, "train"},
-		{trainerListing, "train"},
-		{trainerCosting, "train"},
-		{trainerLearning, "train"},
-		{supplyWalking, "supply"},
-		{supplyAtGate, "supply"},
-		{supplyLeaving, "supply"},
-		{storeOpening, "store"},
-		{shopWalking, "shop"},
-		{shopSelecting, "shop"},
-		{shopTalking, "shop"},
-		{shopAsksSell, "shop"},
-		{shopSelling, "shop"},
-		{shopAsksBuy, "shop"},
-		{shopBuying, "shop"},
-		{hunterNoErrand, ""},
-		{keeperWalking, "travel"},
-		{keeperTalking, "travel"},
-		{keeperListing, "travel"},
-		{keeperLeaving, "travel"},
-	} {
+func specErrandStatus(t *testing.T, rows []errandStatusRow) {
+	for _, tc := range rows {
 		t.Run(tc.row.name, func(t *testing.T) {
 			s := tc.row.reach(t, tc.row.config(t))
 			s.rulesFor(1500 * time.Millisecond) // a status is published once a second
@@ -329,6 +397,69 @@ func TestSpecErrandStatus(t *testing.T) {
 			}
 		})
 	}
+}
+
+// Features: kernel, training, status.
+//
+// Table (c) for the trainer, and for a bot with no errand.
+func TestSpecErrandStatusTrainer(t *testing.T) {
+	specErrandStatus(t, []errandStatusRow{
+		{noErrand, ""},
+		{trainerSelecting, "train"},
+		{trainerTalking, "train"},
+		{trainerListing, "train"},
+		{trainerCosting, "train"},
+		{trainerLearning, "train"},
+	})
+}
+
+// Features: kernel, supplytrip, shop, trip, status.
+//
+// Table (c) for the supply trip.
+func TestSpecErrandStatusSupply(t *testing.T) {
+	specErrandStatus(t, []errandStatusRow{
+		{supplyWalking, "supply"},
+		{supplyAtGate, "supply"},
+		{supplyLeaving, "supply"},
+	})
+}
+
+// Features: kernel, store, status.
+//
+// Table (c) for the private store's opening.
+func TestSpecErrandStatusStore(t *testing.T) {
+	specErrandStatus(t, []errandStatusRow{
+		{storeOpening, "store"},
+	})
+}
+
+// Features: kernel, shop, status.
+//
+// Table (c) for the shop visit.
+func TestSpecErrandStatusShop(t *testing.T) {
+	specErrandStatus(t, []errandStatusRow{
+		{shopWalking, "shop"},
+		{shopSelecting, "shop"},
+		{shopTalking, "shop"},
+		{shopAsksSell, "shop"},
+		{shopSelling, "shop"},
+		{shopAsksBuy, "shop"},
+		{shopBuying, "shop"},
+	})
+}
+
+// Features: kernel, trip, spots, status.
+//
+// Table (c) for the hunter: no errand, and the gatekeeper trip to its spot,
+// which the status shows as "travel".
+func TestSpecErrandStatusHunter(t *testing.T) {
+	specErrandStatus(t, []errandStatusRow{
+		{hunterNoErrand, ""},
+		{keeperWalking, "travel"},
+		{keeperTalking, "travel"},
+		{keeperListing, "travel"},
+		{keeperLeaving, "travel"},
+	})
 }
 
 // Features: kernel, training, shop, supplytrip, party.
@@ -458,7 +589,7 @@ func TestSpecErrandPartyCallLanding(t *testing.T) {
 
 // asMember reaches the row's state with navigation and then puts the bot in
 // the party of the leader, who stands at at. The bot declines an invitation on
-// an errand (TestSpecErrandPartyInvitation): it took this one before the
+// an errand (table (a), TestSpecErrandPartyInvitation...): it took this one before the
 // errand began, and the party window of joined is what the server sent then.
 func (r errandRow) asMember(t *testing.T, at botclient.Point) *spec {
 	t.Helper()
