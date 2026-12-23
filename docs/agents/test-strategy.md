@@ -26,7 +26,8 @@ no network, no wall clock, no build tags.
   PR CI sets it to the datapack of the pinned release (`internal/serverpin`), so these tests and
   the generated files they check gate every PR. Locally, set it when the change touches what they
   read, and rewrite a stale generated file with the test's `-update-*` flag.
-  Such a test reads its binary's shared load (`shippedDatapack`, or another value made by
+  Such a test reads its binary's shared load (`shippedDatapack`, `shippedSpots` for the spots,
+  whose neighbours `Datapack.Spots()` works out on every call, or another value made by
   `datapacktest.Once`) and never writes it; `datapack.Load` of its own costs tens of seconds under
   `-race`, so it takes a private copy only when it must write. The package's `TestMain`
   (`datapacktest.Main`) fails the binary on a write to a shared value.
@@ -34,9 +35,10 @@ no network, no wall clock, no build tags.
   milliseconds each and about 11 times that under `-race`: a fixture builds the few clusters its
   specs walk on, once per test binary where its tests run one after another (`flatNav`,
   `splitNav`). CI deals `internal/botclient`'s tests out over two processes (`GOTEST_SHARD`,
-  `.github/workflows/go.yml`; the slowest took 399 to 536 s), and a process that passes 600 s
-  there wants a cheaper fixture before another shard, as every shard builds its own fixtures
-  again.
+  `.github/workflows/go.yml`; the slowest took 399 to 536 s over three runs and 736 s on a slow
+  one), and a process that passes 600 s there wants a cheaper fixture before another shard, as
+  every shard builds its own fixtures again. `FixtureFlatNav` builds once per list of places, and
+  a fixture shared like that is only read.
 - **Fuzz targets** for decoders of server frames: a decoder consumes exactly `len(payload)` and
   a malformed frame is a decode error, never a panic or an allocation without bound. The bot logs
   and skips such a frame in the world, and ends the attempt with `errDecode` before it (D45).

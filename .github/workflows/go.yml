@@ -15,7 +15,10 @@ jobs:
   # database and no server stack. The e2e scenarios are not gated here.
   test:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    # The step's -timeout (20m, per test process, two at once) plus the setup,
+    # vet, benchmarks and cache steps, about 4 minutes on a slow runner, and
+    # margin.
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
         with:
@@ -101,8 +104,12 @@ jobs:
       # about 1.5 times: past 600 s for a process, look for a test or a
       # fixture that does heavy work (a navigation build, a datapack load)
       # before raising -timeout and the job's timeout-minutes.
+      # On a slow runner the slowest process took 736 s (job 158317145407,
+      # 693 s for the other; 13.5 minutes for the step), and the lanes that
+      # add specs to the package make it longer: -timeout 20m leaves it about
+      # 60 % of margin, which 15m (a 22 % margin) did not.
       - name: Test
-        run: .github/scripts/gotest.sh -race -timeout 15m -p 2 -- ./...
+        run: .github/scripts/gotest.sh -race -timeout 20m -p 2 -- ./...
         env:
           BOT_DATAPACK_XML: ${{ github.workspace }}/.acis-server/aCis_datapack/data/xml
           GOTEST_SHARD: ./internal/botclient=2
