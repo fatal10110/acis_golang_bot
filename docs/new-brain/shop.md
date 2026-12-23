@@ -28,7 +28,7 @@ Recovery), the books (by id), the Restock rows (class `Fits`, a shot only when `
 the Extra supplies. The list's supplies rows (the party's raise-scroll riders) follow them; the
 workshop, project, gear and chain tiers are the list's alone, sorted by tier then layer; the
 comfort tier is the shop's own rows (`comfortWants`, `Buffs.PotionRow`) and then the list's
-comfort rows, only when asked. Going through the list for the supplies tier would give usemeter,
+comfort rows, only when asked and `ShopPolicy.Comfort` is on (the present brain has no list comfort row; the persona switch is the shop's, so it gates the list's rows too). Going through the list for the supplies tier would give usemeter,
 shots, deathpenalty (layer order) instead of today's deathpenalty, shots, usemeter.
 
 Two orders the list gets wrong once its providers land; the lanes that port them choose their layer
@@ -50,7 +50,7 @@ Each is a field of `Hooks` with an off answer; the feature that owns it sets it 
 | `Unsaved` | project | the goal as it is |
 | `NextWeapon`, `ShadowNext` | gear, multisell | a zero Item: no next bow |
 | `WearsNext`, `FallsBack`, `KeepsForSet`, `Valuable` | gear, valuables | false: nothing but the shop's own keeps |
-| `PlannedDye`, `ExchangeKeeps`, `KeepsScroll`, `RaiseScroll` | dyes, multisell, enchant, party | false |
+| `PlannedDye`, `ExchangeKeeps` | dyes, multisell | false |
 
 `WearsNext` is gear's `wearsNext` (`upgrade` and not a spare jewelry piece, the junk test), the
 same function it gives loot's hook of the same name.
@@ -60,7 +60,7 @@ project, chain, workshop, crafting, the party's raise scrolls) and the keeps of 
 chain, the sale scrolls, the aside crafting items and the customer sale (`Provider.Keeps`, read by
 `Keeps`). `Uses` does **not** read the list: the present `uses` excludes the project's, the chain's
 and the sale's keeps (`project.go` reads it to ask "kept for something else"), so the keeps that are
-the shop's "use" are hooks (`PlannedDye`, `ExchangeKeeps`, `KeepsScroll`, `RaiseScroll`).
+the shop's "use" are hooks (`PlannedDye`, `ExchangeKeeps`), or the shop's own facts: the resurrection scrolls (`view.RaiseScroll`, a table, as the present `inKeepSet` reads one: kept in a party or not, so no party hook) and the enchant scrolls of a worn grade (`keepsScroll` over `botclient.EnchantScroll` and the worn items' `GearItem.Grade`: the present `keepsScroll` reads no feature either, so a persona without enchant keeps them too).
 `keepsOwn` (keeps but the customer sale's `demandKept`) is not here: the list cannot tell one
 provider's keep from another's, so the market lane that reads it either registers `demandKept` in a
 list of its own or gets a second keep function on the provider.
@@ -95,7 +95,7 @@ state (`v`, `step`, `sale`, `armed`, `nextAt`, `shunned`, `rounds`) is the visit
 ## Section 6 of `docs/new-brain.md` (the surface), as this lane leaves it
 
 Exported in `internal/botclient/surface_shop.go`: `shopList.ID`, `Products`, `Sells` (so
-`TravelMap.Shops()` can be ranged) and `crystalYield.Count` (for `Piece`). `buyRow` and `sellRow`
+`TravelMap.Shops()` can be ranged) and `crystalYield.Count` (for `Piece`) and the function `EnchantScroll` (the enchant scroll table's row, for the keep set). `buyRow` and `sellRow`
 are `botwire.BuyRow` and `SellRow`; `supply` is `usemeter.Supply`. Still unexported and read by
 the shop's later parts: `stepShare` and the gear types (`gearItem` fields are read through
 `GearItem.Part`, the gear slot is a copy of `slotOf` in `budget.go` until the gear package takes

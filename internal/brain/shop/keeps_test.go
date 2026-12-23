@@ -35,7 +35,7 @@ func TestKeepsLoadout(t *testing.T) {
 // TestKeepsSets checks each reason an item template is kept, and that Uses is
 // Keeps but for adena, Shop.Keep and what the list keeps.
 func TestKeepsSets(t *testing.T) {
-	const keptByList, planned, exchange, enchant, raise, hero = int32(6000), int32(6001), int32(6002), int32(6003), int32(6004), int32(6005)
+	const keptByList, planned, exchange, hero = int32(6000), int32(6001), int32(6002), int32(6005)
 	r := newRig(t, func(p *botclient.Persona) {
 		p.Shop.Keep = []int32{hero}
 		p.Potions = []int32{6010}
@@ -47,8 +47,6 @@ func TestKeepsSets(t *testing.T) {
 	h := r.s.Hooks()
 	h.PlannedDye = func(id int32) bool { return id == planned }
 	h.ExchangeKeeps = func(id int32) bool { return id == exchange }
-	h.KeepsScroll = func(id int32) bool { return id == enchant }
-	h.RaiseScroll = func(id int32) bool { return id == raise }
 	r.bag(adena(1), wielding(bow, 0x4000))
 	r.s.WantBook(6020)
 	r.tm.Shadows()[6030] = true
@@ -64,8 +62,8 @@ func TestKeepsSets(t *testing.T) {
 		{"the Scroll of Escape", soe, true, true},
 		{"the planned dye", planned, true, true},
 		{"the planned exchange", exchange, true, true},
-		{"an enchant scroll", enchant, true, true},
-		{"a resurrection scroll", raise, true, true},
+		{"a resurrection scroll, no hook set", 737, true, true},
+		{"the Blessed resurrection scroll", 3936, true, true},
 		{"Potions", 6010, true, true},
 		{"Shots", 6011, true, true},
 		{"a Restock item", lesser, true, true},
@@ -88,6 +86,44 @@ func TestKeepsSets(t *testing.T) {
 	r.p.Recover.LiftDeathPenalty = false
 	if r.s.Keeps(8594) {
 		t.Error("the Scroll: Recovery is kept with no death penalty to lift")
+	}
+}
+
+// TestKeepsScroll checks an enchant scroll is kept for a grade the bot wears, a
+// weapon scroll for the worn weapon's and an armor scroll for a worn armor piece's,
+// whatever the persona names (no hook is set).
+func TestKeepsScroll(t *testing.T) {
+	const (
+		weaponD, armorD, weaponC, armorC, blessedWeaponD, notAScroll = int32(955), int32(956), int32(951), int32(952), int32(6575), int32(6099)
+	)
+	tests := []struct {
+		name string
+		worn []botclient.Item
+		keep []int32
+	}{
+		{"nothing worn", nil, nil},
+		{"a D weapon", []botclient.Item{wielding(bowD, 0x4000)}, []int32{weaponD, blessedWeaponD}},
+		{"a C chest piece", []botclient.Item{wielding(chestC, 0x400)}, []int32{armorC}},
+		{"both", []botclient.Item{wielding(bowD, 0x4000), wielding(chestC, 0x400)}, []int32{weaponD, blessedWeaponD, armorC}},
+		{"no grade worn", []botclient.Item{wielding(bow, 0x4000)}, nil},
+		{"a D bow carried, not worn", []botclient.Item{stack(bowD, 1)}, nil},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			r := newRig(t, nil)
+			r.bag(tt.worn...)
+			for _, id := range []int32{weaponD, armorD, weaponC, armorC, blessedWeaponD, notAScroll} {
+				if got, want := r.s.Uses(id), slices.Contains(tt.keep, id); got != want {
+					t.Errorf("Uses(%d) = %v, want %v", id, got, want)
+				}
+			}
+		})
+	}
+	r := newRig(t, nil)
+	r.s.d.Travel = nil
+	r.bag(wielding(bowD, 0x4000))
+	if r.s.Uses(weaponD) {
+		t.Error("no travel map: an enchant scroll is kept")
 	}
 }
 

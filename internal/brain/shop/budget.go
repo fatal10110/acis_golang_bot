@@ -59,8 +59,9 @@ func asWants[R ~struct{ Item, Count int32 }](t needs.Tier, in []R) []needs.Want 
 // then the shots, the HP potion, Scrolls of Escape and cures, the arrows, the
 // reagents and the Extra supplies, then the rows the features above add to the
 // supplies tier of the needs list, the party's raise scrolls as riders), then
-// the list's workshop, project, gear and chain tiers, then, with comfort, the
-// comfort tier (comfortWants) and the list's comfort rows. The order inside a
+// the list's workshop, project, gear and chain tiers, then, with comfort asked
+// and ShopPolicy.Comfort on, the comfort tier (comfortWants) and the list's
+// comfort rows. The order inside a
 // tier past the supplies is the list's: by the provider's layer. Off: none.
 func (s *Shop) Wants(comfort bool) []needs.Want {
 	if !s.on() {
@@ -103,7 +104,7 @@ func (s *Shop) Wants(comfort bool) []needs.Want {
 			out = append(out, x)
 		}
 	}
-	if comfort {
+	if comfort && s.d.Persona.Shop.Comfort {
 		out = append(out, asWants(needs.TierComfort, s.comfortWants())...)
 		for _, x := range listed {
 			if x.Tier == needs.TierComfort {

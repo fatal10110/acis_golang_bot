@@ -57,30 +57,48 @@ func (s *Shop) Uses(id int32) bool {
 	if !s.on() {
 		return false
 	}
-	w, p, h := s.d.World, s.d.Persona, &s.d.Hooks
+	w, p := s.d.World, s.d.Persona
 	if _, shot := view.ShotTable(s.d.Travel)[id]; shot && s.d.Shots.Keeps(id) {
 		return true
 	}
 	return s.inKeepSet(id) || view.IsShadow(s.d.Travel, id) || slices.Contains(p.Potions, id) ||
 		slices.Contains(p.Shots, id) || s.books[id] || s.held[id] ||
 		slices.ContainsFunc(p.Shop.Restock, func(r botclient.Restock) bool { return r.Item == id }) ||
-		id == s.BowArrows() || id == s.NextBowArrows() || h.KeepsScroll != nil && h.KeepsScroll(id) ||
+		id == s.BowArrows() || id == s.NextBowArrows() || s.keepsScroll(id) ||
 		view.KeepsPvPItem(w, p, id) || s.UsesReagent(id) ||
 		slices.ContainsFunc(s.d.Meter.Supplies(), func(sup usemeter.Supply) bool { return sup.Item == id })
 }
 
 // inKeepSet reports whether template id is in the loadout's keep set: what the
 // bot buys beyond its trip targets and never sells. The Scroll of Escape is, the
-// trip home, the resurrection scrolls (Hooks.RaiseScroll), the build's buff
+// trip home, the resurrection scrolls (view.RaiseScroll), the build's buff
 // potion (GearClass.BuffPotion), the dyes of the symbols the bot draws next
 // until they are drawn (Hooks.PlannedDye), the Scroll: Recovery of its level
 // band, and the planned exchange's gear and crystals (Hooks.ExchangeKeeps).
 func (s *Shop) inKeepSet(id int32) bool {
 	h := &s.d.Hooks
-	return id == scrollOfEscape || h.RaiseScroll != nil && h.RaiseScroll(id) ||
+	return id == scrollOfEscape || view.RaiseScroll(id) ||
 		id != 0 && id == view.GearClass(s.build()).BuffPotion ||
 		h.PlannedDye != nil && h.PlannedDye(id) || view.KeepsRecovery(s.d.World, s.d.Persona, id) ||
 		h.ExchangeKeeps != nil && h.ExchangeKeeps(id)
+}
+
+// keepsScroll reports whether template id is an enchant scroll of a grade the bot
+// wears: a weapon scroll for its worn weapon's grade, an armor scroll for a worn
+// armor piece's. Those are not junk, whether or not the persona enchants (botclient's
+// keepsScroll reads no feature either).
+func (s *Shop) keepsScroll(id int32) bool {
+	weapon, grade, ok := botclient.EnchantScroll(id)
+	if !ok || s.d.Travel == nil {
+		return false
+	}
+	gear := s.d.Travel.Gear()
+	for _, it := range s.d.World.Inventory.Items {
+		if g, known := gear[it.TemplateID]; it.Equipped && known && g.Grade() == grade && (slotOf(it.BodySlot) == slotWeapon) == weapon {
+			return true
+		}
+	}
+	return false
 }
 
 // KeepsItem reports whether the bot keeps carried item it rather than sell, list

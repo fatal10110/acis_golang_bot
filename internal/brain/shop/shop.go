@@ -81,12 +81,6 @@ type Hooks struct {
 	// ExchangeKeeps reports whether template id is a piece or crystal of the
 	// planned exchange (multisell's exchangeKeeps): false.
 	ExchangeKeeps func(id int32) bool
-	// KeepsScroll reports whether template id is an enchant scroll of a grade the
-	// bot wears (enchant's keepsScroll): false.
-	KeepsScroll func(id int32) bool
-	// RaiseScroll reports whether template id is a resurrection scroll the party
-	// keeps (party's raiseScrolls): false.
-	RaiseScroll func(id int32) bool
 }
 
 // Deps is what New takes.

@@ -6,6 +6,7 @@ import (
 
 	"github.com/fatal10110/acis_golang_bot/internal/botclient"
 	"github.com/fatal10110/acis_golang_bot/internal/botwire"
+	"github.com/fatal10110/acis_golang_bot/internal/brain/buffs"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/deathpenalty"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/facts"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/needs"
@@ -39,16 +40,20 @@ const (
 	soulshot   = int32(1835)
 	spiritshot = int32(2509)
 	scroll     = int32(5000)
+	recovery   = int32(8594) // Scroll: Recovery of the first band
+	alacrity   = int32(5700) // the buff potion of the tests
+	chestC     = int32(6)    // a grade C chest piece, sold nowhere
 
-	energyStone = int32(5589)
-	spiritOre   = int32(3031)
-	crystalD    = int32(1458)
-	skillHeal   = int32(1401)
-	skillGroup  = int32(1402)
-	skillBlast  = int32(1234)
-	skillCubic  = int32(1279)
-	skillSummon = int32(1111)
-	skillNoCost = int32(1204)
+	energyStone   = int32(5589)
+	spiritOre     = int32(3031)
+	crystalD      = int32(1458)
+	skillHeal     = int32(1401)
+	skillGroup    = int32(1402)
+	skillBlast    = int32(1234)
+	skillCubic    = int32(1279)
+	skillSummon   = int32(1111)
+	skillNoCost   = int32(1204)
+	skillAlacrity = int32(2012)
 
 	fighterClass = int32(0)
 )
@@ -81,6 +86,8 @@ func datapackOf() *datapack.Datapack {
 				{ItemID: 1831, Price: 50},
 				{ItemID: soulshot, Price: 2},
 				{ItemID: spiritshot, Price: 2},
+				{ItemID: recovery, Price: 150},
+				{ItemID: alacrity, Price: 100},
 			}},
 			{ID: 5720, NPCID: 31075, Products: []datapack.Product{{ItemID: crystalD, Price: 100}}},
 		},
@@ -91,21 +98,24 @@ func datapackOf() *datapack.Datapack {
 			pants:      {ID: pants, Type: "Armor", BodyPart: "legs", Kind: "LIGHT", Price: 4970},
 			bow:        {ID: bow, Type: "Weapon", BodyPart: "lrhand", Kind: "BOW", Price: 12500},
 			bowD:       {ID: bowD, Type: "Weapon", BodyPart: "lrhand", Kind: "BOW", Grade: 1, Price: 300000},
+			chestC:     {ID: chestC, Type: "Armor", BodyPart: "chest", Kind: "LIGHT", Grade: 2, Price: 90000},
 			arrow:      {ID: arrow, Type: "EtcItem", BodyPart: "lhand", Kind: "ARROW", Price: 2},
 			arrowD:     {ID: arrowD, Type: "EtcItem", BodyPart: "lhand", Kind: "ARROW", Grade: 1, Price: 3},
 		},
 		EtcItems: map[int32]datapack.EtcItem{
 			soulshot:   {Kind: datapack.EtcSoulshot, Weight: 1, Sellable: true},
 			spiritshot: {Kind: datapack.EtcSpiritshot, Weight: 1, Sellable: true},
+			alacrity:   {Kind: datapack.EtcPotion, Weight: 4, Skills: []datapack.SkillRef{{ID: skillAlacrity, Level: 1}}},
 		},
-		Stackable: map[int32]bool{lesser: true, soe: true, arrow: true, arrowD: true, energyStone: true, spiritOre: true, dye: true, 1831: true, soulshot: true, spiritshot: true},
+		Stackable: map[int32]bool{recovery: true, alacrity: true, lesser: true, soe: true, arrow: true, arrowD: true, energyStone: true, spiritOre: true, dye: true, 1831: true, soulshot: true, spiritshot: true},
 		Skills: map[datapack.SkillRef]datapack.Skill{
-			{ID: skillBlast, Level: 1}:  {ItemConsumeID: energyStone, ItemConsumeCount: 3},
-			{ID: skillHeal, Level: 1}:   {ItemConsumeID: spiritOre, ItemConsumeCount: 1},
-			{ID: skillGroup, Level: 1}:  {ItemConsumeID: spiritOre, ItemConsumeCount: 4},
-			{ID: skillCubic, Level: 1}:  {ItemConsumeID: crystalD, ItemConsumeCount: 5},
-			{ID: skillNoCost, Level: 1}: {},
-			{ID: skillSummon, Level: 1}: {ItemConsumeID: crystalD, ItemConsumeCount: 1},
+			{ID: skillBlast, Level: 1}:    {ItemConsumeID: energyStone, ItemConsumeCount: 3},
+			{ID: skillHeal, Level: 1}:     {ItemConsumeID: spiritOre, ItemConsumeCount: 1},
+			{ID: skillGroup, Level: 1}:    {ItemConsumeID: spiritOre, ItemConsumeCount: 4},
+			{ID: skillCubic, Level: 1}:    {ItemConsumeID: crystalD, ItemConsumeCount: 5},
+			{ID: skillNoCost, Level: 1}:   {},
+			{ID: skillAlacrity, Level: 1}: {Type: "BUFF", Target: "SELF", Effects: []datapack.Effect{{Name: "Buff", StackType: "attack_time_down", StackOrder: 1, Time: 1200}}},
+			{ID: skillSummon, Level: 1}:   {ItemConsumeID: crystalD, ItemConsumeCount: 1},
 		},
 	}
 }
@@ -122,6 +132,7 @@ type rig struct {
 	shots *shots.Shots
 	dp    *deathpenalty.Deathpenalty
 	srv   *servitor.Servitor
+	buffs *buffs.Buffs
 	list  *needs.List
 	kit   botclient.ClassKit
 	s     *Shop
@@ -148,6 +159,10 @@ func newRig(t *testing.T, mod func(*botclient.Persona)) *rig {
 	r.meter.Hooks().Shots = r.shots.Meter
 	r.dp = deathpenalty.New(deathpenalty.Deps{World: w, Persona: &p, Travel: tm})
 	r.srv = servitor.New(servitor.Deps{World: w, Persona: &p, Travel: tm})
+	r.buffs = buffs.New(buffs.Deps{
+		World: w, Persona: &p, Cfg: &botclient.BrainConfig{Persona: p, Travel: tm}, Meter: r.meter,
+		Build: func() facts.Build { return facts.Build{Build: botclient.Build{Kit: r.kit}} },
+	})
 	r.rebuild()
 	return r
 }
@@ -156,7 +171,7 @@ func newRig(t *testing.T, mod func(*botclient.Persona)) *rig {
 func (r *rig) rebuild() {
 	r.s = New(Deps{
 		World: r.w, Persona: r.p, Travel: r.tm, Meter: r.meter, Shots: r.shots, Deathpenalty: r.dp,
-		Servitor: r.srv, Needs: r.list,
+		Servitor: r.srv, Buffs: r.buffs, Needs: r.list,
 		Build: func() facts.Build { return facts.Build{Build: botclient.Build{Kit: r.kit}} },
 	})
 }

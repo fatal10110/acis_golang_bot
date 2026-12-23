@@ -17,5 +17,13 @@ func (l shopList) Products() []datapack.Product { return l.products }
 // Sells reports whether the buylist sells item, and its base price.
 func (l shopList) Sells(item int32) (int32, bool) { return l.sells(item) }
 
+// EnchantScroll reports whether template id is an enchant scroll, and whether it
+// is a weapon scroll and its crystal grade (datapack.Item.Grade: 1 for D up to 5
+// for S), which the shop's keep set compares with the worn gear's.
+func EnchantScroll(id int32) (weapon bool, grade int32, ok bool) {
+	s, ok := enchantScrolls[id]
+	return s.weapon, s.grade, ok
+}
+
 // Count returns how many crystals the template crystallizes into, 0 for none.
 func (c crystalYield) Count() int32 { return c.count }

@@ -38,3 +38,16 @@ func TestShopListAccessors(t *testing.T) {
 		t.Errorf("Count of an absent template = %d, want 0", got)
 	}
 }
+
+func TestEnchantScroll(t *testing.T) {
+	for _, tt := range []struct {
+		id     int32
+		weapon bool
+		grade  int32
+		ok     bool
+	}{{955, true, scrollGradeD, true}, {956, false, scrollGradeD, true}, {6577, true, scrollGradeS, true}, {960, false, scrollGradeS, true}, {736, false, 0, false}} {
+		if weapon, grade, ok := EnchantScroll(tt.id); weapon != tt.weapon || grade != tt.grade || ok != tt.ok {
+			t.Errorf("EnchantScroll(%d) = %v, %d, %v, want %v, %d, %v", tt.id, weapon, grade, ok, tt.weapon, tt.grade, tt.ok)
+		}
+	}
+}
