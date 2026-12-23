@@ -382,7 +382,7 @@ func TestSpecClassChangeWaitsForPages(t *testing.T) {
 	s.want(30*time.Second, "classchange", botwire.ClientAction{ObjectID: classMasterID})
 }
 
-// Features: classchange.
+// Features: classchange, olympiad.
 //
 // A bot that plays Olympiad and is not noble asks the master for noblesse
 // before anything else, once: the page that answers has no link, so a visit
@@ -400,7 +400,7 @@ func TestSpecClassChangeNoble(t *testing.T) {
 	}
 }
 
-// Features: classchange.
+// Features: classchange, olympiad.
 //
 // Noblesse comes before the profession: after the become_noble page, a bot
 // with a profession due talks to the master again and goes on to the
@@ -417,7 +417,7 @@ func TestSpecClassChangeNobleBeforeProfession(t *testing.T) {
 	s.want(10*time.Second, "classchange", masterBypass("1stClass"))
 }
 
-// Features: classchange.
+// Features: classchange, olympiad.
 //
 // Noblesse is asked only by a bot that plays Olympiad, is not noble yet and
 // is not past its second profession unless the persona lets a third one
@@ -454,7 +454,7 @@ func TestSpecClassChangeNobleDue(t *testing.T) {
 	}
 }
 
-// Features: classchange.
+// Features: classchange, olympiad.
 //
 // A GM's //set class lands mid-visit (#883): the server hides the world for a
 // while, so the visit finds no master and sends nothing; the new class in

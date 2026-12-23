@@ -194,6 +194,10 @@ var derivedKinds = []derivedList{
 	// spots emits it when a spot is claimed after a landing: the trip's onward
 	// count ends.
 	{of: facts.SpotClaimed{}, names: []string{"onwardEnd"}},
+	// classchange emits it when the bot's class changed under its visit: the
+	// trainer's visit is due at once (training's trainClassChanged, which lands
+	// with training; a name no feature registered is dropped).
+	{of: facts.ClassChanged{}, names: []string{"trainClassChanged"}},
 	// orders emits it; the kernel's own handler takes it.
 	{of: facts.LogoutOrdered{}, names: []string{"logoutOrdered"}},
 }

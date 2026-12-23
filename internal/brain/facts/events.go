@@ -40,3 +40,10 @@ type LogoutOrdered struct {
 // landing: the path a gatekeeper trip was on ends. Spots emit it, the trip
 // handles it (travelTrip.onward, which five files outside travel.go wrote).
 type SpotClaimed struct{}
+
+// ClassChanged is the bot's class changed at a class master: the visit saw the
+// new class in UserInfo. Classchange emits it from its rule, and the trainer
+// takes it as its handler trainClassChanged (a trainer visit is due at once:
+// the new class learns its own skills there, even at the level the last visit
+// was at), which the present brain does by writing the trainer's fields.
+type ClassChanged struct{}
