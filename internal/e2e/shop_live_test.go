@@ -67,11 +67,12 @@ func liveMerchantBuySell(t *testing.T, group string, arm supplyArm) {
 		brain:   withTravel(travel),
 		session: arm.session,
 	})
-	// The first run of a fresh account may wait the shop's retry gap, five minutes,
-	// then: its starter junk makes a sell visit due at the first decision, which
-	// can run at the login point, before this recall, where no merchant is in reach,
-	// and a teleport does not reset the gap of a failed search (#1451). Both
-	// brains; the scenario's nine minutes cover it.
+	// A fresh account's starter junk makes a sell visit due at the first decision,
+	// which can run at the login point, before this recall, where no merchant is in
+	// reach: the search fails and sets the shop's retry gap, five minutes. The
+	// recall, a loading-screen teleport, ends the gap of a failed search (#1451),
+	// so the visit comes at the landing on either brain. The scenario's nine
+	// minutes stay as they were.
 	toGrocer(t, ctx, tg, gm, f)
 	from := f.seen()
 	if err := gm.Select(ctx, f.id); err != nil {

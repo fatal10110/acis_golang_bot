@@ -275,7 +275,7 @@ func (b *Brain) dropTownErrands(now time.Time) {
 	if t := &b.train; t.npc != 0 || t.v.active() || t.walk.active() {
 		t.reset()
 	}
-	b.shop.teleported(now)
+	b.shop.teleported(now, false)
 	if b.market.v.active() {
 		b.market.end(now, 0)
 	}
@@ -339,7 +339,8 @@ func (b *Brain) tripToLeaderTown(now time.Time) {
 // and the wait), leaderRecallDelay ago, the member out of town and not yet
 // landed, not on its leader's gatekeeper
 // trip (partyTrip) nor short of its fee (leaderWatch.broke), and it can
-// recall: a Scroll of Escape it may read (safeToEscape), else /unstuck the
+// recall: a Scroll of Escape it may read (safeToEscape) when its own escape town
+// (escapeTown) is the town the leader landed in, else /unstuck the
 // server has not refused and the escape breaker allows. A leader lying
 // dead in sight never got here: the bot sits by its body (byLeaderBody)
 // for its resurrection, and its restart in town is the teleport.
@@ -349,10 +350,17 @@ func (b *Brain) chaseRecall(now time.Time) (scroll bool, ok bool) {
 		now.Sub(v.lost) < leaderRecallDelay || b.inTown(now) {
 		return false, false
 	}
-	if _, town := b.townOf(v.landing); !town {
+	// The scroll lands at the restart point of the region the member stands in
+	// (restartpoint.Resolver.Town), so it is read to follow only when that town is
+	// the one its leader landed in; otherwise /unstuck, the way with no scroll, takes
+	// it to its own town, whence the leader's town is a gatekeeper trip away
+	// (tripToLeaderTown) (#1225).
+	town, ok := b.townOf(v.landing)
+	if !ok {
 		return false, false
 	}
-	if _, has := b.world.Inventory.ByTemplate(scrollOfEscape); has && b.safeToEscape(now) {
+	own := b.escapeTown(b.world.Self.Position(now))
+	if _, has := b.world.Inventory.ByTemplate(scrollOfEscape); has && own != nil && *own == town && b.safeToEscape(now) {
 		return true, true
 	}
 	return false, !v.refused && !b.escape.open(now)

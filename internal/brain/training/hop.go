@@ -116,6 +116,11 @@ func (h *trainerHop) searches() int {
 // driving reports whether a trip of the hop runs (Trip.Rule carries it).
 func (h *trainerHop) driving() bool { return h.phase == hopOut || h.phase == hopBack }
 
+// HopDriving reports whether the trainer hop's gatekeeper trip runs, out or back
+// (the present train.hop.driving): a trip the party's member leaves to the hop,
+// as it does the supply trip's and the arena's (party's ownTrip). Off: false.
+func (t *Training) HopDriving() bool { return t != nil && t.hop.driving() }
+
 // Teleported records that the bot's own teleport landed it, and gatekeeper
 // whether it was the trip's (Record.Gatekeeper, set before this handler runs: the
 // handler trainWarp).

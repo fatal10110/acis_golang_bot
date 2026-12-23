@@ -388,6 +388,16 @@ func (t *Trip) BeginFollow(gi int, d Destination) {
 	t.onward, t.follow = 0, true
 }
 
+// FollowTrip marks the trip under way as a member's, as its leader's trip: the trip
+// PlanPath planned to the town a player's party leader stands in (the party's
+// tripToLeaderTown), which rules "leader" and "follow" leave to rule "travel".
+// Nothing on a nil Trip or with none under way.
+func (t *Trip) FollowTrip() {
+	if t.Active() {
+		t.follow = true
+	}
+}
+
 // Valid reports whether gi is a gatekeeper of the travel map.
 func (t *Trip) Valid(gi int) bool {
 	return t.on() && t.d.Cfg.Travel != nil && gi >= 0 && gi < t.d.Cfg.Travel.Gates()

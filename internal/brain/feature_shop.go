@@ -64,7 +64,7 @@ func wireShop(b *Brain) {
 	}, botclient.NpcHtmlMessage{}, botclient.BuyList{}, botclient.SellList{}, botclient.ItemList{}, botclient.InventoryUpdate{})
 	handleKind(b, "shopWarp", func(e facts.OwnWarp, now time.Time) {
 		if !e.Fast {
-			s.Teleported(now)
+			s.Landed(now)
 		}
 	})
 	b.supplySent("shopSent", []botclient.ActionKind{

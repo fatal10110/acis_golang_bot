@@ -98,7 +98,8 @@ func (s *Spots) claimFar(here walk.NavPoint, now time.Time) bool {
 		}
 		s.endOnward()
 		s.leaveSpot()
-		v.idx, v.held, v.at, v.weight, v.farUnsafe = i, true, c.at, w, false
+		// A far spot fits the bot's level, not a lower trip's tier (claimSpot).
+		v.idx, v.held, v.at, v.weight, v.farUnsafe, v.tiered = i, true, c.at, w, false, false
 		s.logger().Info("spot: far walk", "maker", spots[i].Maker, "line", int(f.line), "char_level", s.w.Self.Level, "safe_level", safe)
 		return true
 	}

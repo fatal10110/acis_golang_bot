@@ -471,7 +471,7 @@ var spikeHandlers = map[string]spikeHandler{
 	},
 	"shopWarp": func(k *spike, r *spikeRecord) {
 		if k.ownWarp(r) {
-			k.b.shop.teleported(r.now)
+			k.b.shop.teleported(r.now, k.b.supplyTrip.active())
 		}
 	},
 	"shadowWarp": func(k *spike, r *spikeRecord) {

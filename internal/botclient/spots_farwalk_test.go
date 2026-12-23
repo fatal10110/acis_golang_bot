@@ -63,7 +63,11 @@ func TestClaimFar(t *testing.T) {
 			b.world.Self.move = StopAt(farFrom)
 			nearPolicy(b)
 			b.persona.Spots.FarWalk = tt.farWalk
+			b.spot.tiered = true // a lower trip's mark, to be cleared by a spot of the bot's level
 			b.ruleSpot(at(time.Second))
+			if tt.claim && b.spot.tiered {
+				t.Error("tiered still set after a far walk to a spot of the bot's level")
+			}
 			if b.spot.held != tt.claim || tt.claim && (b.spot.idx != 0 || Dist2D(b.spot.at, Point{X: 6500, Y: 500}) > spotSnap) {
 				t.Fatalf("held %v idx %d at %+v, want claim %v of the far spot", b.spot.held, b.spot.idx, b.spot.at, tt.claim)
 			}

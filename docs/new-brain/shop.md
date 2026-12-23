@@ -112,8 +112,9 @@ the item list and the inventory update, "shopWarp", sent hook "shopSent").
 
 The visit's own state is one unexported `visit` struct on the `Shop` (`v errand.Visit`, `step`,
 `next`, `talked`, `sell`, `lists`, `sellList`, `buyList`, `sale`, `asked`), reset as a whole by
-`end` and `Teleported`; `nextAt`, `armed`, `rounds`, `shunned` and the cached `towns` are the
-shop's and survive a reset (`books`, `held` and `unsellable` already were). The brain's goroutine
+`end` and `Teleported`; `nextAt`, `missAt` (the `nextAt` a search that found no merchant set:
+`Teleported` ends that wait and only that one, #1451), `armed`, `rounds`, `shunned` and the cached
+`towns` are the shop's and survive a reset (`books`, `held` and `unsellable` already were). The brain's goroutine
 owns all of it; no goroutine is added.
 
 ### What the visit sends and what bounds it
@@ -143,14 +144,16 @@ left out, without it the click bound would count talks alone.
   cached from `TravelMap.Towns()`), tested for a zone case and a circle case. The party lane
   replaces it with its own when it lands.
 - **Hooks the visit added** (each with its off answer, set by its owner later, none set here):
-  `LoadSendsHome` (supplytrip, row 19: false), `ShopGoal` (market, row 17: none), `MerchantGoal`
+  `LoadSendsHome` (supplytrip, row 19: false), `SupplyActive` (supplytrip's `Active`: false;
+  `Landed`, the handler `shopWarp`, keeps a miss's wait at the landing of a supply trip that goes on,
+  #1451), `ShopGoal` (market, row 17: none), `MerchantGoal`
   (multisell: the goal as it is), `NoteBuy` (crafting: nothing). `bagFull` is `view.BagFull`.
 - **Hooks the shop sets** (`Wire` and the entry): loot's `Keeps`, the death penalty's `Floor`,
   shots' `NextWeapon`, and inspect's `Shop` (`Active`), so an inspect's ItemList no longer ends
   a purchase.
 - **The errand.** `Errand(now)` is the shop as an `errand.Errand`: `Town` is true (the party's
   town hold counts it), `Drop` is `Teleported(now)`: no shun, the next visit due now, the rounds
-  kept. "shop" had its slot in `errandOrder`.
+  kept; it ends a miss's wait too (the trip it was a landing of is dropped with it). "shop" had its slot in `errandOrder`.
 - **A bought book** is the derived event `facts.BookBought`, emitted from the "shop" handler
   when `BooksArrived` is true (it runs on every ItemList and InventoryUpdate, a visit or not).
   Training will name `booksBought` for its handler, which resets the trainer's `doneLevel` and sets

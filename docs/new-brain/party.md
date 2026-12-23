@@ -1,0 +1,154 @@
+# The party's base: the lead, the slot, the players, the call and the channel (`internal/brain/party`)
+
+Notes of the `party-lead` lane (part of #1162, NB10, group 3). `internal/brain/party/` is the port of
+`internal/botclient/partylead.go`, `partyslot.go`, `partyplayers.go`, `partycall.go` and the command
+channel's rule of `channel.go`. The lane has **no entry** (no `feature_party.go`, no spec registration, so
+no tag becomes due): the entry is `party-entry`'s, the follow side `party-follow`'s (`follow.go`), the spot
+side `party-spots`'s (`spots.go`). Rule names and attribution are unchanged (`party`, `channel`:
+`FeatureParty`, after `announce`, before `shots`). The package starts no goroutine, sends no frame itself
+and reads no clock (the clock is the `now` of each call).
+
+## What is the same
+
+Every condition of the rule `party` (invite, oust, handover), the ends of an invitation (`InviteWait`,
+`InviteRetry`, the 164, the refusals by id and text), the join queue and its `freePlaces`, the slot's
+set, clearing and answers, the player-led-party rule, the players' join and invite me and the handover to a
+player, `partyCall`, `carryTrip` and the channel's asks. Each mutation sits on the same side of the
+pacer's `Allow` as before (the timeout of an invitation ends it before `Allow`; the queue pop and the
+`invitee` after it; the oust's `ousted` mark after it; the handover's `asked` and `at` after it). The
+white-box tests of the present brain (`party_lead_test.go`, `party_clear_test.go`, `party_command_test.go`,
+`party_players_test.go`, `channel_test.go`) are ported to package tests with the same assertions, driven by
+the events, the clock and a real `orders`, `spots` and `death`; the specs of `spec_party_lead_test.go` are
+untouched and stay on the present brain (all 31 are tagged `party`, which has no entry).
+
+## The retag
+
+None. No spec is edited, retagged or split; `TestBrainRegistration` passes with the party unregistered.
+
+## Hooks of the package
+
+| Hook | Set by | Off |
+| --- | --- | --- |
+| `StoreOpen` | the store (its `active`) | false; `Self.StoreType != 0` still reads "store" (a store left open by an earlier session) |
+| `WorkshopCall(now)` | the workshop (`workshops() && (ws.town \|\| ws.until.IsZero() \|\| huntOver(now))`) | false |
+| `ArenaTrip` | the arena trip (the one `pvp.Hooks.ArenaActive` reads) | false |
+| `Hunted` | playerhunting (`hunted`, `engaged`) | 0, 0: no hunt |
+| `FollowHooks`, `SpotsHooks` | the follow and the spot side | their own types, empty here |
+
+`Deps` holds `Orders`, `Spots`, `Death`, `Trip`, `Pvp`, `TownHops`, `Allow` and `React`. Each nil is the
+feature off: `Orders` nil makes `Withdraw`, `Reply` and the handover's withdrawal no-ops, `Spots` nil no
+reweigh and no leave, `Death` nil no reset, `Trip` nil no carry trip, `Pvp` nil no arena or duel, `TownHops`
+nil no town spell, `Allow` nil lets every frame through (the kernel's send checks the gate again), `React`
+nil does not bring the next decision forward. `FollowDeps` and `SpotsDeps` are embedded and empty: the
+lanes of the two sides add their dependencies in their files.
+
+## What the party sets (the entry's wire call)
+
+| Package | Hook | From |
+| --- | --- | --- |
+| orders | `ClearSlot`, `SetSlot`, `Unparty`, `HeardJoin`, `InviteMe` | the methods of the same names |
+| death | `ClearJoin(slot)` | `ClearJoin` (the slot, `PartyLeft` "timeout", the leave, the watch's reset) |
+| status | `CarryTrip`, `PartyCall(now)` | `CarryTrip`, `Call` |
+| status | `Stranded`, `Carried` | follow's (`Stranded`, `Carried` here answer false until `party-follow`) |
+| spots | `LogNoCarryTrip(now)` | spots': `LogNoCarryTrip` here is a no-op until `party-spots` |
+| orders | `DropPlans` | follow's (the defend plan; chained after partybuffer's) |
+| partybuffer | `PartyTrip`, `TownOf` | follow's |
+| orders | `DropWatch` | not the party's: it is a field of `orders.Hooks`, set by `wireDeath` to death's `ResetWatch` |
+
+`SetSlot` sets the slot, `PartyLeft` "" , a join's leader (`link.Leaders`), a lead's listed members
+(`link.Listed`) and the spot's reweigh, and clears no order: the orders drop their own standing order
+before the hook (the decision of #1410 round 1; `orders.go` `Command`). The maps are the process's contract
+(#1091): written as the present `setPartySlot` does, made when nil and set back on the link.
+
+## What the entry calls (handlers, sends)
+
+| Kernel name | Method | Note |
+| --- | --- | --- |
+| rule `party` | `Rule(now)` | pacing stated on it |
+| rule `channel` | `ChannelRule(now)` | pacing stated on it |
+| handler `partyLead` (early: SystemMessage, JoinParty, PartySmallWindowDelete, DeleteAll) | `LeadEvent(ev, now)` | before `Apply`: a dispersal counts the members it drops |
+| handler `slotParty` (fought: the four party windows) | `SlotEvent(ev, now)` | after `Apply` |
+| handler `spotJoin` (fought: PartySmallWindowAll) | `SpotJoin(ev, wasIn)` | `wasIn` is the party's state before `Apply`, which the entry reads before it (the present `brain.go` captures `inParty` the same way) |
+| send hook of ActAnswerParty | `AnswerSent(a)` | the present `b.partyAnswered`; see the choices |
+| `facts.BotParty` writer | none: `view.InBotParty(w, view.Slot(cfg))` | the entry writes the fact |
+| the pvp's channel mate | none: `World.Channel.Mate(id)` | pvp reads it directly (`pvp/fight.go`) |
+
+## Choices
+
+1. **`partyAnswered`**: `Party.AnswerSent(a)`, a method with one job, called from the entry's `sent` hook.
+   Follow's `leavePartySent` gets a method of its own in `follow.go`, so the two lanes never edit one
+   `switch`. (Orders' `Sent` clears the withdrawal on the answer and calls `DropWatch`: that part is
+   orders'.)
+2. **`logNoCarryTrip` and its two fields** (`noTrip`, `noTripAt`) are `party-spots`': the spec lane calls
+   those lines "spots lane" and `spots.Hooks.LogNoCarryTrip` is its hook. `spots.go` has the no-op method
+   so the shape is fixed; `carryTrip` is ported here (`CarryTrip`) because status reads it.
+3. **Panel orders off**. The present rows `command` and `reply` run for every persona, so a persona with
+   the party and no panel orders still withdraws and answers a join. Here the withdrawal and the reply
+   are the orders' (`Orders.Withdraw`, `Orders.Reply`, read by the orders' rule `command`): with no `Orders`
+   they are no-ops, and the handover of a join bot made leader sets `left` and sends nothing. The party
+   does not work around that. The decision, which `party-entry` owns the wiring of: the party **needs** the
+   orders; the entry either wires `orders` for `FeatureParty` or refuses a set with the party and no
+   orders. A persona with panel orders off and the party on is the present brain's only case that
+   differs, and it has no spec.
+4. **`hunting()`**: its ids (`hunted`, `engaged`) have no owner on the new brain (playerhunting), so
+   `Hooks.Hunted` gives them and the package keeps the rule on them (target or engaged, in sight, alive).
+5. **The arena trip and the store** are hooks (`ArenaTrip`, `StoreOpen`): the present `pvp.arena.active()`
+   and `store.active()` have no package yet. The workshop's town spell is one hook (`WorkshopCall`), the
+   rotating town bot's is `TownHops.TownSpell()` read directly.
+6. **The duel** is `Pvp.DuelRef(now).Phase != DuelIdle`, a challenge asked included, as the present
+   `duel(now).Phase != DuelIdle` (not `facts.Duel.Active`, which starts at the countdown).
+7. **`channelMate`** is `World.Channel.Mate`, which pvp reads; **`ChannelParty.Due`** stays botclient's
+   (a method of its type, shared with the present brain). The ask pacing (`ChannelAskGap`, `ChannelRetry`,
+   `ChannelRefresh`) is exported from botclient, not copied, so the two brains cannot drift.
+8. **Names the package copies**: `slotNames` and `slotLeader` (view's are unexported), as partybuffer did.
+   `inSlotParty`, `leading`, `partyNamed`, `slotted` are view's (`InBotParty`, `Leading`,
+   `PartyMateNamed`, `Slotted`); `slotAnswer` is `view.SlotAnswer`, read by the prompts.
+9. **Nil-safety beyond the present code**: the present brain dereferences the panel link in `setPartySlot`,
+   `oust` and `heardJoin`; the package answers a brain with no link (`cfg.Link()` nil) as one with no slot,
+   and a brain with no chat log as one that sends no join reply.
+10. **Writing the frames**: `Action.SetKind` and `SetPayload` with `botwire`'s encoders (as warehouse and
+    prompts do), so `botclient` needs no action constructor.
+
+## Exports added to botclient
+
+`surface_party.go`: `MsgLeftParty`, `MsgWrongTarget`, `MsgOnlyLeaderInvites`, `MsgPartyFull`,
+`MsgAlreadyInParty`, `MsgWaitingForReply`, `MsgNoSuchInvitee`, `MsgIgnoredBy`, `MsgBlockedEverything`,
+`MsgS1`, `InviteDetachedText`, `InviteJailedText`, `ReplyJoinPartyFull`, `ReplyJoinAskPrefix`,
+`UserCommandChannelList`, `ChannelAskGap`, `ChannelRetry`, `ChannelRefresh`, `ChatLog.JoinAllows` and
+`ClipChat`: names and wrappers, no logic (PQ11: allowed). The accessors of the channel and the link were
+there already.
+
+## Hand-off to party-follow and party-spots
+
+The base fixes the shape: `Party` holds `follow follow` and `side spotSide`, built in `New` by
+`newFollow(p, d.FollowDeps)` and `newSpotSide(p, d.SpotsDeps)`; `Hooks` embeds `FollowHooks` and
+`SpotsHooks`, `Deps` embeds `FollowDeps` and `SpotsDeps`. Each lane replaces the file's empty types and
+adds files of its own, and edits nothing else of the package: the follow side the member that follows (the
+trip it makes after its leader, the strand, the raise, `Stranded`, `Carried`, the defend plan's drop,
+`PartyTrip`, `TownOf`, `leavePartySent` as a method of its own), the spot side what the leader's party tells
+spots (`Crew`, `ClaimHunt`, `PartyExpRates`, `MemberDie`, `LogNoCarryTrip`). What the lead side exports
+and a side may call: `p.slot()`, `p.partyNamed`, `p.leading` is `view.Leading`, `p.ClearSlot`, the
+lead's `partyPlayers`.
+
+## Hand-off to party-entry
+
+- The kernel names are reserved (`events.go`): `partyLead`, `slotParty`, `spotJoin`; the entry reads
+  `wasIn` before `Apply` for `SpotJoin` and calls `AnswerSent` from its `sent` hook.
+- Deps from the kernel: `Orders`, `Spots`, `Death`, `Trip`, `Pvp`, `TownHops` (`peek` each), `Allow` the
+  pacer's gate check, `React` the kernel's `wakeBy(now + reactDelay)`.
+- The Hooks above, all off today for the features that do not exist yet (store, workshop, arena trip,
+  playerhunting).
+- Choice 3: wire the orders for the party or refuse the set.
+- The wiring test of the slot (the hooks set, `feature_partybuffer_test.go`'s form) is the entry's.
+
+## Stale after this change
+
+`docs/new-brain.md` is not edited (it would serialize the lanes): its upward-call counts for the party row
+(65) and the notes of section 5 that name the party as the future owner of the hooks above are done here.
+
+## Rewrite rate
+
+Present: `partylead.go` 546 (of which `LeadPolicy`, 66 lines, and `statusErrand` stay or move to the kernel's
+errand fact), `partyslot.go` 207, `partyplayers.go` 105, `partycall.go` 40, `channel.go` 188 (the model and
+`Due` stay). New: `party.go` 182, `lead.go` 338, `slot.go` 205, `players.go` 109, `call.go` 69, `channel.go`
+68, `follow.go` 31, `spots.go` 29, `doc.go` 37 (1,068 lines), and tests of about 1,300 lines.
