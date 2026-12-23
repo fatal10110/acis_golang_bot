@@ -262,9 +262,13 @@ func TestDeathBreakerShipped(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	spots, err := shippedSpots()
+	if err != nil {
+		t.Fatal(err)
+	}
 	travel := NewTravelMap(dp, DefaultSupplyConfig())
 	for _, breaker := range []bool{true, false} {
-		b := newSpotBrain(t, 1, dp.Spots()...)
+		b := newSpotBrain(t, 1, spots...)
 		b.cfg.Travel = travel
 		b.persona.Role = RoleDamage
 		if !breaker {

@@ -238,6 +238,10 @@ func TestPackFitShipped(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	spots, err := shippedSpots()
+	if err != nil {
+		t.Fatal(err)
+	}
 	m := NewTravelMap(dp, DefaultSupplyConfig())
 	tests := []struct {
 		maker   string
@@ -252,13 +256,13 @@ func TestPackFitShipped(t *testing.T) {
 		{"gludio32_1725_29m1", squire6, 0, true},
 		{"gludio32_1725_30m1", squire6, 0, false},
 	}
-	spots := make(map[string]datapack.Spot)
-	for _, s := range dp.Spots() {
-		spots[s.Maker] = s
+	byMaker := make(map[string]datapack.Spot)
+	for _, s := range spots {
+		byMaker[s.Maker] = s
 	}
 	for _, tt := range tests {
 		t.Run(tt.maker, func(t *testing.T) {
-			s, ok := spots[tt.maker]
+			s, ok := byMaker[tt.maker]
 			if !ok {
 				t.Fatalf("no spot %s", tt.maker)
 			}
