@@ -53,6 +53,9 @@ type marketBoard struct {
 	sources   map[int32][]WantPiece
 	stock     map[int32][]StockCount
 	nextID    int
+	// view is the board's view at its version (viewLocked), built once per
+	// version and shared read-only; nil before the first read.
+	view *MarketView
 }
 
 func newMarketBoard() marketBoard {
@@ -263,7 +266,10 @@ type MarketHandover struct {
 
 // MarketView is a copy of the board at version: the listings by claim
 // order, the demand by customer, the hand-overs by post order and the
-// roster by owner.
+// roster by owner. The registry builds one per version and every reader of
+// that version shares its slices and the slices inside them: a reader never
+// changes them (a slice of a view has no spare capacity, so an append
+// copies).
 type MarketView struct {
 	version   uint64
 	listings  []MarketListing
@@ -674,9 +680,11 @@ func (r *StoreRegistry) boardVersion(now time.Time) uint64 {
 	return r.board.version
 }
 
-// Snapshot copies the board at now when its version moved from since: a
-// brain keeps its view and passes its version, and copies only where a
-// market, trip, target or hand-over decision runs.
+// Snapshot is the board's view at now when its version moved from since: a
+// brain keeps its view and passes its version, and asks again only where a
+// market, trip, target or hand-over decision runs. The view is built once
+// per version and shared read-only by every brain that asks at that
+// version (#1475).
 func (r *StoreRegistry) Snapshot(since uint64, now time.Time) (MarketView, bool) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
@@ -684,11 +692,22 @@ func (r *StoreRegistry) Snapshot(since uint64, now time.Time) (MarketView, bool)
 	if r.board.version == since {
 		return MarketView{}, false
 	}
-	return r.viewLocked(), true
+	return *r.viewLocked(), true
 }
 
-// viewLocked is a copy of the board. r.mu must be held.
-func (r *StoreRegistry) viewLocked() MarketView {
+// viewLocked is the view of the board at its version, built on the first
+// call after the version moved. r.mu must be held; the view is never
+// changed after it is built, so it leaves the lock with its readers.
+func (r *StoreRegistry) viewLocked() *MarketView {
+	if r.board.view == nil || r.board.view.version != r.board.version {
+		v := r.buildViewLocked()
+		r.board.view = &v
+	}
+	return r.board.view
+}
+
+// buildViewLocked is a copy of the board. r.mu must be held.
+func (r *StoreRegistry) buildViewLocked() MarketView {
 	b := &r.board
 	v := MarketView{version: b.version}
 	for _, claim := range slices.Sorted(maps.Keys(b.listings)) {
@@ -715,6 +734,10 @@ func (r *StoreRegistry) viewLocked() MarketView {
 		v.claims = append(v.claims, c)
 	}
 	slices.SortFunc(v.claims, func(x, y wantClaim) int { return cmp.Or(cmp.Compare(x.item, y.item), cmp.Compare(x.bot, y.bot)) })
+	// No spare capacity: an append by a reader of the shared view copies
+	// instead of writing into the array the others read.
+	v.listings, v.demand, v.handovers = slices.Clip(v.listings), slices.Clip(v.demand), slices.Clip(v.handovers)
+	v.roster, v.wants, v.claims = slices.Clip(v.roster), slices.Clip(v.wants), slices.Clip(v.claims)
 	return v
 }
 
@@ -726,7 +749,7 @@ func (r *StoreRegistry) ledgerInput(now time.Time) ledgerInput {
 	defer r.mu.Unlock()
 	r.expireLocked(now)
 	b := &r.board
-	in := ledgerInput{MarketView: r.viewLocked(), stock: make(map[int32]int64)}
+	in := ledgerInput{MarketView: *r.viewLocked(), stock: make(map[int32]int64)}
 	for _, c := range slices.Sorted(maps.Keys(b.nextGrade)) {
 		for _, p := range b.nextGrade[c] {
 			in.grade = append(in.grade, marketGrade{customer: c, GradePiece: p})
