@@ -51,6 +51,13 @@ func liveTrainer(t *testing.T, group string, arm supplyArm) {
 	f := runTownBotOn(t, ctx, tg, account, arm, &botclient.HumanMystic, travel, func(p *botclient.Persona) {
 		// No merchant visits: the GM supplies the spellbook.
 		p.Shop = botclient.ShopPolicy{}
+		if arm.persona != nil {
+			// The Damage role's kit learns a mystic's attacks, not Heal
+			// (which is the Support role's): the scenario's subject is the
+			// trainer errand and Heal's levels, so the persona table pins
+			// the skill, as the class change scenario pins its symbols.
+			p.LearnSkills = map[int32][]int32{botclient.HumanMystic.ID: {skillHeal}}
+		}
 	})
 	t.Cleanup(func() { gmReset(t, gm, f) })
 

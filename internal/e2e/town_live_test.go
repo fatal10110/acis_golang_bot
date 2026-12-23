@@ -75,6 +75,11 @@ func liveTownErrands(t *testing.T, group string, arm supplyArm) {
 		brain:   withTravel(travel),
 		session: arm.session,
 	})
+	t.Cleanup(func() {
+		if t.Failed() {
+			t.Log(f.visits())
+		}
+	})
 	toGrocer(t, ctx, tg, gm, f)
 	from := f.seen()
 	// A refusal of the purchase fails the visit at once (#441).

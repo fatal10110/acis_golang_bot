@@ -53,6 +53,9 @@ func liveArrows(t *testing.T, group string, arm supplyArm) {
 	strip(t, ctx, tg, gm, items, account, &botclient.HumanFighter, stripEnd{at: tiWeapons, adena: gearAdena}, squiresSword, squiresShirt, squiresPants)
 	minArrows := arm.base().Shop.ArrowsMin
 	f = runTownBotOn(t, ctx, tg, account, arm, &botclient.HumanFighter, travel, func(p *botclient.Persona) {
+		if arm.persona != nil {
+			suppliesOff(p)
+		}
 		p.Gear.Classes = []botclient.GearClass{{Weapons: []string{"BOW"}, Armor: "LIGHT"}}
 		// No potions to restock. Jewelry stays wanted and the Newbie
 		// Guide walk stays on: the arrows of the carried bow are a

@@ -17,6 +17,17 @@ var (
 	armTownNewBrain = supplyArm{suffix: "n", persona: botclient.HunterTownPersona, session: brain.Session}
 )
 
+// suppliesOff keeps the supplies out of a scenario's budget when its subject is
+// another errand: the hunter's use meter sizes the shots, the potions and the
+// scrolls it buys (a Damage role fights, the default persona's Support role
+// uses few), and its trip to the grocer would spend the adena a gear or arrow
+// purchase is given. The scenario's own tuning follows. A persona default
+// (D6), as multisellErrands leaves the supplies.
+func suppliesOff(p *botclient.Persona) {
+	p.Supply = botclient.SupplyPolicy{}
+	p.Shop.Restock, p.Shop.Comfort = nil, false
+}
+
 // party is the persona of a scenario that plays partyPersona (DefaultPersona
 // without the errands that outrank its subject and without idle drift): the
 // scenario's own for the zero arm, the arm's persona with the same cut else.

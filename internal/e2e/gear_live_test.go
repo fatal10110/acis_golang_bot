@@ -165,10 +165,16 @@ func liveGearBuy(t *testing.T, group string, arm supplyArm) {
 		// No jewelry: from the trainer both bots visit first, the
 		// jewelry merchant stands nearest, and its visits took the
 		// scenario's time (on main d9410f0 too).
+		if arm.persona != nil {
+			suppliesOff(p)
+		}
 		p.Shop.Restock, p.Shop.SellAt = nil, 1
 		p.Gear.Jewelry = false
 	})
 	rogue := runTownBotOn(t, ctx, tg, rogueAcc, arm, &botclient.HumanFighter, travel, func(p *botclient.Persona) {
+		if arm.persona != nil {
+			suppliesOff(p)
+		}
 		p.Gear.Classes = []botclient.GearClass{{Weapons: []string{"DAGGER"}, Armor: "LIGHT"}}
 		p.Shop.Restock = nil
 		p.Gear.Jewelry = false
