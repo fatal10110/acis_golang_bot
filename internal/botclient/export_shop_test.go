@@ -25,6 +25,16 @@ func AddGear(m *TravelMap) {
 	m.arrows = indexArrows(arrowTemplates)
 }
 
+// SuppliesPart is the persona part of the shop and the supply trip
+// (suppliesPart): the hunter plus supplies is HuntingPart and this.
+var SuppliesPart = suppliesPart
+
+// AddReagents puts the reagent of each skill level of skills (the item one
+// cast consumes and its count) on m.
+func AddReagents(m *TravelMap, skills map[datapack.SkillRef]datapack.Skill) {
+	m.reagents = indexReagents(skills)
+}
+
 // SetWeights puts the weights of item templates on m.
 func SetWeights(m *TravelMap, weights map[int32]int32) { m.weights = weights }
 
