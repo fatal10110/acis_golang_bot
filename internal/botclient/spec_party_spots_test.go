@@ -609,39 +609,52 @@ func TestSpecPartyTripRegroupsAtTheLanding(t *testing.T) {
 	}
 }
 
+// Features: party, trip, spots.
+//
+// A leader of a bot party that carries none of its members, or a member of
+// another party, takes its gatekeeper trip to a spot of its party's band at
+// once and no carry trip (Status.CarryTrip).
+func TestSpecPartyNoCarryTrip(t *testing.T) {
+	for _, tt := range []struct {
+		name    string
+		carried string
+	}{
+		{name: "nobody carried"},
+		{name: "another party's member carried", carried: "Zed"},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			psCarryTrip(t, tt.carried, false)
+		})
+	}
+}
+
 // Features: party, trip, spots, trade.
 //
 // A leader of a bot party that carries a stranded member takes its gatekeeper
 // trip to a spot of its party's band as a carry trip (Status.CarryTrip, which
-// holds its organizer's no-spot timer); a member of another party carried, or
-// none, is no carry.
+// holds its organizer's no-spot timer), after the fare of its member (the
+// trade's, #970).
 func TestSpecPartyCarryTrip(t *testing.T) {
-	for _, tt := range []struct {
-		name    string
-		carried string
-		trip    bool
-	}{
-		{name: "nobody carried"},
-		{name: "its member carried", carried: "Abel", trip: true},
-		{name: "another party's member carried", carried: "Zed"},
-	} {
-		t.Run(tt.name, func(t *testing.T) {
-			claims := botclient.NewPartyClaims()
-			if tt.carried != "" {
-				botclient.CarryStranded(claims, tt.carried)
-			}
-			s := psTripLeaderOf(t, claims.Apply, psAbel(20))
-			fs := s.plPlay(15 * time.Second)
-			if got := s.d.Bot().Status().CarryTrip; got != tt.trip {
-				t.Fatalf("carry trip %v, want %v", got, tt.trip)
-			}
-			// A carry trip waits for the fare of its carried member (the
-			// trade's, #970): only the trip of a party that carries none
-			// walks to the gatekeeper at once.
-			if !tt.trip && fs.byRule("travel") == 0 {
-				t.Fatal("no frame of rule travel: the leader takes no trip")
-			}
-		})
+	psCarryTrip(t, "Abel", true)
+}
+
+// psCarryTrip plays a trip leader whose claims carry the stranded bot named
+// (none for ""), and checks whether its trip is a carry trip. A carry trip
+// waits for the fare of its carried member (the trade's, #970): only the trip
+// of a party that carries none walks to the gatekeeper at once.
+func psCarryTrip(t *testing.T, carried string, trip bool) {
+	t.Helper()
+	claims := botclient.NewPartyClaims()
+	if carried != "" {
+		botclient.CarryStranded(claims, carried)
+	}
+	s := psTripLeaderOf(t, claims.Apply, psAbel(20))
+	fs := s.plPlay(15 * time.Second)
+	if got := s.d.Bot().Status().CarryTrip; got != trip {
+		t.Fatalf("carry trip %v, want %v", got, trip)
+	}
+	if !trip && fs.byRule("travel") == 0 {
+		t.Fatal("no frame of rule travel: the leader takes no trip")
 	}
 }
 

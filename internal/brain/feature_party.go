@@ -58,12 +58,17 @@ func init() {
 }
 
 // visitor builds the NPC approach of an errand feature and keeps it, so that the
-// party, wired above every errand feature, sets its answers on each (SetParty).
-// The Newbie Guide's has none (it is picked by its own loop) and is built
-// directly.
+// party sets its answers on it (SetParty): the party's own wire sets them on the
+// visitors of the entries wired before it, and this sets them on one built by an
+// entry wired after it (a place after "party" in the layer order), whose party is
+// wired already. The Newbie Guide's has none (it is picked by its own loop) and
+// is built directly.
 func (b *Brain) visitor(c errand.Config) *errand.Visitor {
 	v := errand.NewVisitor(c)
 	b.visitors = append(b.visitors, v)
+	if pt, ok := b.parts.values["party"].(*party.Party); ok && b.parts.wired["party"] {
+		v.SetParty(pt)
+	}
 	return v
 }
 

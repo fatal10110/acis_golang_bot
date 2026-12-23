@@ -87,9 +87,8 @@ before the hook (the decision of #1410 round 1; `orders.go` `Command`). The maps
    are the orders' (`Orders.Withdraw`, `Orders.Reply`, read by the orders' rule `command`): with no `Orders`
    they are no-ops, and the handover of a join bot made leader sets `left` and sends nothing. The party
    does not work around that. The decision, which `party-entry` owns the wiring of: the party **needs** the
-   orders; the entry either wires `orders` for `FeatureParty` or refuses a set with the party and no
-   orders. A persona with panel orders off and the party on is the present brain's only case that
-   differs, and it has no spec.
+   orders; the entry decided otherwise: see "Panel orders off (choice 3)" below. A persona with panel orders
+   off and the party on is the present brain's only case that differs, and it has no spec.
 4. **`hunting()`**: its ids (`hunted`, `engaged`) have no owner on the new brain (playerhunting), so
    `Hooks.Hunted` gives them and the package keeps the rule on them (target or engaged, in sight, alive).
 5. **The arena trip and the store** are hooks (`ArenaTrip`, `StoreOpen`): the present `pvp.arena.active()`
@@ -204,13 +203,30 @@ farming no spot, a member its party carries), written in the entry over `view.Ca
 
 **Panel orders off (choice 3).** The entry does not refuse a set with the party and no panel orders. The
 orders' hooks are then nil, so a join, an invitation to the bot and a withdrawal are not heard and the bot
-sends no reply; the party's own rows still run. No spec covers a set like that.
+sends no reply, and a stranded member's withdrawal and a handover are not sent either; the party's own
+rows still run. Every party persona composes the hunting core, which names the panel orders. No spec
+covers a set like that.
 
-**The specs.** 161 `TestSpec` functions became due and are registered
-(`spec_brains_party_test.go`, `spec_brains_partyrooms_test.go`), the limits check on each. Two stay
-unregistered, retagged (comment only): `TestSpecPartyCarryTrip` gains `trade` (its member-carried row holds
-the leader's trip for the fare, which is the trade's) and `TestSpecStatus` gains `trade, market, workshop,
-crafting, valuables` (a status field of each: the carry trip, the earn hour and the demand's fields, the
-workshop's town spell and attacks, the crafter, the ledger). Six specs built the present brain with
-`newSpecOf(..., botclient.NewBrain|LoggingBrain)`; they build through `newSpecBuilt` and `newSpecLogged` (the
-builder, not an assertion).
+**The specs.** The specs due with the party are registered (`spec_brains_party_test.go`,
+`spec_brains_partyrooms_test.go`), the limits check on each. Retags and splits, the assertions unchanged:
+
+- `TestSpecPartyCarryTrip` split: its member-carried row holds the leader's trip for the fare, which is the
+  trade's, so it stays unregistered, tagged `trade`; the other two rows are `TestSpecPartyNoCarryTrip`
+  (registered), both over the helper `psCarryTrip`.
+- `TestSpecStatus` split: the 61 rows the brain covers stay in it (registered); the 14 whose histories need
+  an absent feature (the fare's hold: `CarryTrip`; `EarnHour`; the workshop's `PartyCall`, `HuntTargets`,
+  `Spoils`, `Attacks`; `SignsEvents`; the market's `Sells`, `Found`, `OrderKills`; `Crafter` twice;
+  `Ledger` twice) are `TestSpecStatusLater`, tagged `trade, market, workshop, crafting, valuables`. A
+  row is the later one's by its `later` field, and each spec plays the histories its rows name; the two
+  builders of `statusLife` and `statusKept` are `newSpecBuilt` (the builder, not an assertion).
+  `TestSpecStatusFields` reads the rows of both.
+- `TestSpecLateAnswerOfAGivenUpSegment`, `TestSpecLateBlockedCorrectionOfAGivenUpSegment` and
+  `TestSpecForeignBlockedCorrectionBeforeASegmentsAnswer` were tagged `walk`, which names a package, not a
+  feature, so no entry could make them due. Retagged `kernel` (comment only), registered here: `party` was
+  the tag they waited for.
+- Six specs built the present brain with `newSpecOf(..., botclient.NewBrain|LoggingBrain)`; they build
+  through `newSpecBuilt` and `newSpecLogged`.
+
+**The visitors of later entries.** `Brain.visitor` sets the party's answers itself when the party is wired
+already (an entry placed after `party` in the layer order), so the party's own loop is for the visitors of the
+entries below it. `TestPartyReachesAVisitorOfALaterEntry` wires one after the party.

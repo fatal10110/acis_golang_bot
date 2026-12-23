@@ -10,6 +10,7 @@ import (
 	"github.com/fatal10110/acis_golang_bot/internal/botclient"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/combat"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/death"
+	"github.com/fatal10110/acis_golang_bot/internal/brain/errand"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/farming"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/orders"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/party"
@@ -180,6 +181,56 @@ func TestPartyChainsWhatWasWired(t *testing.T) {
 	peek[*spots.Spots](b, "spots").Hooks().Left()
 	if drops != 1 || lefts != 1 {
 		t.Fatalf("the earlier DropPlans ran %d times and the earlier Left %d, want once each: the party's wire replaced them", drops, lefts)
+	}
+}
+
+// TestPartyReachesAVisitorOfALaterEntry: a visitor an entry wired after the party builds
+// through Brain.visitor gets the party's answers as it is built (the party's own wire has run
+// by then), as one wired before it does: a member of a player's party leaves no NPC out of its
+// leader's town to the later errand either.
+func TestPartyReachesAVisitorOfALaterEntry(t *testing.T) {
+	var before, after *errand.Visitor
+	var table []featureEntry
+	for _, e := range features() {
+		wire := e.wire
+		switch e.place {
+		case "training":
+			e.wire = func(b *Brain) {
+				wire(b)
+				before = b.visitor(errand.Config{})
+			}
+		case "partyrooms":
+			e.wire = func(b *Brain) {
+				wire(b)
+				after = b.visitor(errand.Config{})
+			}
+		}
+		table = append(table, e)
+	}
+	var cfg botclient.BrainConfig
+	cfg.AttachLink()
+	for _, f := range namesAll(t) {
+		cfg.Persona.Features |= 1 << f
+	}
+	cfg.Persona.Follow = botclient.FollowPolicy{MinDist: 50, MaxDist: 300}
+	w, _ := botclient.NewWorld(botclient.Self{ObjectID: self, Name: "Bot"}, t0)
+	b := newBrain(w, botclient.NewEvents(8), newRecorder(), newFakeClock(t0), cfg, layered(table))
+	if before == nil || after == nil {
+		t.Fatalf("the visitors were not built: before %v, after %v", before, after)
+	}
+	const leader = int32(0x10000009)
+	if err := b.events([]botclient.Event{
+		botclient.CharInfo{ObjectID: leader, Name: "Lead", Pos: botclient.Point{X: 100}},
+		botclient.PartySmallWindowAll{LeaderID: leader, Members: []botclient.PartyMember{{ObjectID: leader, Name: "Lead", HP: 100, MaxHP: 100}}},
+	}, t0); err != nil {
+		t.Fatal(err)
+	}
+	away := botclient.Point{X: 5000}
+	if before.SpawnWalk(t0)(away) {
+		t.Fatal("the visitor wired before the party walks out of its leader's town: the party is not in a player's party in this rig")
+	}
+	if after.SpawnWalk(t0)(away) {
+		t.Error("the visitor wired after the party walks to a spawn out of its leader's town: the party's answers did not reach it")
 	}
 }
 

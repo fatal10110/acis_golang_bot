@@ -19,7 +19,8 @@ func init() {
 		TestSpecFollowRecallsOnlyToItsOwnEscapeTown, TestSpecFollowRepathsPastTheRepathDistance,
 		TestSpecFollowStandsUpFirst, TestSpecFollowTakesAGatekeeperToItsLeadersTown,
 		TestSpecFollowTakesItsLeadersGatekeeperTrip, TestSpecFollowTakesItsSlotBehindTheLeader,
-		TestSpecFollowWakesForTheRepath, TestSpecLootTwoBotsTakeDifferentItems, TestSpecMemberFollowsLeader,
+		TestSpecFollowWakesForTheRepath, TestSpecForeignBlockedCorrectionBeforeASegmentsAnswer,
+		TestSpecLateAnswerOfAGivenUpSegment, TestSpecLateBlockedCorrectionOfAGivenUpSegment, TestSpecLootTwoBotsTakeDifferentItems, TestSpecMemberFollowsLeader,
 		TestSpecOrderBufferStaysBeforeRules, TestSpecOrderJoinTripBeforeFollowTrip,
 		TestSpecOrderLeaderWatchAfterApply, TestSpecOrderPartyEndAfterApply, TestSpecOrderPartyLeadBeforeApply,
 		TestSpecOrderPartyTripBeforeApply, TestSpecOrderPlayerTownBeforeRules, TestSpecOrderSlotPartyAfterApply,
@@ -43,7 +44,7 @@ func init() {
 		TestSpecPartyLeadJoinFull, TestSpecPartyLeadLeaversWaitToBeAskedAgain,
 		TestSpecPartyLeadOustsADroppedMember, TestSpecPartyLeadRefusedWaitsToBeAskedAgain,
 		TestSpecPartyLeadSkipsItselfAndItsMembers, TestSpecPartyLeadStopsWhenFull,
-		TestSpecPartyLeadWaitsOutItsOpenWindow, TestSpecPartyLeadWaitsOutItsOpenWindowForAPlayer,
+		TestSpecPartyLeadWaitsOutItsOpenWindow, TestSpecPartyLeadWaitsOutItsOpenWindowForAPlayer, TestSpecPartyNoCarryTrip,
 		TestSpecPartySlotAnswersInvitations, TestSpecPartySlotEndsInAPlayersParty, TestSpecPartySlotOrders,
 		TestSpecPartySlotRefusedWhileWhispered, TestSpecPartySlotReplacesTheStandingOrder,
 		TestSpecPartySpotFitsTheBand, TestSpecPartySpotMisfitMoves, TestSpecPartySpotOwnLevelFallback,
@@ -62,7 +63,7 @@ func init() {
 		TestSpecRestPartyLeaderHealerRunsDry, TestSpecRestPartyMember, TestSpecRestPartyPvP,
 		TestSpecRestPartyToggles, TestSpecRestPlainHitMeleePolicy, TestSpecRestStaleEngage,
 		TestSpecSessionDeathInPartyWaits, TestSpecShopWantsRaiseScrolls, TestSpecSoloHealerTrait,
-		TestSpecSpotTablePartyStay, TestSpecSwitchPartyOrders, TestSpecSwitchPartyWhisper,
+		TestSpecSpotTablePartyStay, TestSpecStatus, TestSpecSwitchPartyOrders, TestSpecSwitchPartyWhisper,
 	)
 }
 
