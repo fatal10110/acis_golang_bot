@@ -7,6 +7,7 @@ package botclient_test
 // compared raw with the encoder's bytes (see gearFrame).
 
 import (
+	"slices"
 	"testing"
 	"time"
 
@@ -423,4 +424,45 @@ func TestSpecEnchantWaitsForTheGear(t *testing.T) {
 		{State: botclient.ItemModified, Item: worn}, {State: botclient.ItemModified, Item: better},
 	}})
 	s.enchantWantExchange(enchantScrollA, scrollWeaponD, enchantWeapon)
+}
+
+// Features: enchant, shop.
+//
+// TestSpecEnchantKeepsTheScrollsOfTheGradeItWears has the shop's sale leave
+// out of the junk the enchant scrolls of a grade the bot wears: a weapon
+// scroll, plain or blessed, for a worn weapon of its grade, an armor scroll
+// for a worn armor piece of its grade. A scroll of another grade, or for a
+// kind the bot does not wear, or a weapon it carries and does not wear, is
+// junk like any other item.
+func TestSpecEnchantKeepsTheScrollsOfTheGradeItWears(t *testing.T) {
+	sword := botclient.Item{ObjectID: enchantSwordObj, TemplateID: enchantSword, Count: 1, Equipped: true, BodySlot: botclient.RightHandSlot}
+	mail := botclient.Item{ObjectID: enchantMailObj, TemplateID: enchantMail, Count: 1, Equipped: true, BodySlot: enchantFullArmorSlot}
+	spare := botclient.Item{ObjectID: enchantSwordObj, TemplateID: enchantSword, Count: 1, BodySlot: botclient.RightHandSlot}
+	scroll := func(tmpl int32) botclient.Item { return enchantScrolls(enchantScrollA, tmpl, 3) }
+	for _, tt := range []struct {
+		name  string
+		worn  []botclient.Item
+		scrap botclient.Item
+		kept  bool
+	}{
+		{"a D weapon scroll, a D weapon worn", []botclient.Item{sword}, scroll(scrollWeaponD), true},
+		{"a blessed D weapon scroll, a D weapon worn", []botclient.Item{sword}, scroll(scrollWeaponBlessedD), true},
+		{"a C weapon scroll, a D weapon worn", []botclient.Item{sword}, scroll(scrollWeaponC), false},
+		{"a D armor scroll, only a weapon worn", []botclient.Item{sword}, scroll(scrollArmorD), false},
+		{"a D armor scroll, a D armor worn", []botclient.Item{mail}, scroll(scrollArmorD), true},
+		{"a D weapon scroll, only an armor worn", []botclient.Item{mail}, scroll(scrollWeaponD), false},
+		{"a D weapon scroll, a D weapon carried", []botclient.Item{spare}, scroll(scrollWeaponD), false},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			listed := append(junk(5), tt.scrap)
+			sold := listed
+			if tt.kept {
+				sold = junk(5)
+			}
+			s := newSpec(t, gmShopConfig(t))
+			s.enter(me(1, 30, 0), botclient.ItemList{Items: append(slices.Concat(tt.worn, []botclient.Item{adena(5000), potions(20), spirits(100)}), listed...)},
+				botclient.SkillList{Skills: []botclient.KnownSkill{{ID: gearExpertise, Level: 1, Passive: true}}}, grocerInSight)
+			s.sells(listed, sold)
+		})
+	}
 }
