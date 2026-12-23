@@ -154,9 +154,6 @@ func (g *Gear) Hooks() *Hooks {
 // on reports whether g has a world and a persona to read.
 func (g *Gear) on() bool { return g != nil && g.d.World != nil && g.d.Persona != nil }
 
-// The world and the persona, once on has held.
-func (g *Gear) world() *botclient.World { return g.d.World }
-
 // travel is the travel map, nil for none.
 func (g *Gear) travel() *botclient.TravelMap {
 	if g.d.Cfg == nil {

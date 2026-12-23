@@ -3,8 +3,6 @@ package gear
 import (
 	"reflect"
 	"testing"
-
-	"github.com/fatal10110/acis_golang_bot/internal/botclient"
 )
 
 // TestNilReceivers calls each exported method of Gear on a nil receiver, with the zero
@@ -74,5 +72,4 @@ func TestOffDeps(t *testing.T) {
 	if g.Beats(1) || g.Worn() != (Worn{}) {
 		t.Error("a gear with no world beats or wears")
 	}
-	_ = botclient.SlotCount
 }

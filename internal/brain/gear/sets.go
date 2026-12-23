@@ -99,23 +99,17 @@ func (g *Gear) setStat(w *Worn) float64 {
 	return f * sum
 }
 
-// armorGain is what the armor (shield to feet) of arrangement to scores over from's,
-// both whole wardrobes the bot would end in (#944): with the model (valuer), the
-// value to adds over from, a complete set's skills counted on both sides, as a
-// fraction of the value of what the bot wears now, plus the StatWeights difference
-// (armorStat) as a tie-break (statTieBreak); without, that difference alone. It is
-// antisymmetric, the gain of from over to its negation, so a piece one arrangement
-// wears over another is never taken off for it again: a set bonus gained and one lost
-// weigh alike, and no piece weighs in an arrangement it does not end in.
-// The model is the one the bot picks its armor with (setValuer): valued against the
-// monsters of its spot once it has one (#1040).
-func (g *Gear) armorGain(to, from *Worn) float64 {
-	return g.armorGainBy(g.setValuer(), to, from, true)
-}
-
-// armorGainBy is armorGain valued by model v (nil for none: the StatWeights
-// difference alone), with the bonus of a set to completes counted only when sets is
-// set: what piece by piece upgrades gain without a set (bestSet's mix).
+// armorGainBy is what the armor (shield to feet) of arrangement to scores over from's,
+// both whole wardrobes the bot would end in (#944), valued by model v (nil for none: the
+// StatWeights difference alone): with the model, the value to adds over from, a complete
+// set's skills counted on both sides, as a fraction of the value of what the bot wears
+// now, plus the StatWeights difference (armorStat) as a tie-break (statTieBreak). The
+// bonus of a set to completes counts only when sets is set: what piece by piece upgrades
+// gain without a set (bestSet's mix). It is antisymmetric, the gain of from over to its
+// negation, so a piece one arrangement wears over another is never taken off for it
+// again: a set bonus gained and one lost weigh alike, and no piece weighs in an
+// arrangement it does not end in. The model the bot picks its armor with is setValuer's:
+// valued against the monsters of its spot once it has one (#1040).
 func (g *Gear) armorGainBy(v *gearModel, to, from *Worn, sets bool) float64 {
 	stat := g.armorStat(to, sets) - g.armorStat(from, true)
 	if v == nil {
