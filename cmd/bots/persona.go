@@ -152,10 +152,17 @@ var presets = []preset{
 		name: "hunter", help: "the hunting core alone, a damage dealer: claims a spot, fights, rests, loots, drinks its potions, dies and restarts, with no town errand, party or market; not for a night at home: it never buys, sells, stores or trains, so its shots and potions run out, an archer out of arrows cannot attack, a load too heavy to move is dropped on the ground, and it levels without learning a skill (needs -datapack)",
 		datapack: true, persona: botclient.HunterPersona,
 	}, farms, walks),
+	profile(preset{
+		name: presetHunterSupplies, help: "the hunter with the supplies, a damage dealer: the hunting core, and in town it buys its shots, potions and Scrolls of Escape before it sets off, sells its loot to the merchants, restocks, and goes home by a Scroll of Escape when its supplies run low; no trainer, gear, party or market (needs -datapack)",
+		datapack: true, persona: botclient.HunterSuppliesPersona,
+	}, farms, walks),
 }
 
 // presetWorkshop is the workshop preset's name (-persona, -workshops).
 const presetWorkshop = "workshop"
+
+// presetHunterSupplies is the hunter-supplies preset's name (-persona).
+const presetHunterSupplies = "hunter-supplies"
 
 // damagePersona is the farmer and merchant presets' persona: the default
 // one in the Damage role, which farms alone and takes its race's damage

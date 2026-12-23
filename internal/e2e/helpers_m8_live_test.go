@@ -89,18 +89,26 @@ var consumables = []int32{soulshotNG, soulshotD, healingPotion, lesserHealingPot
 // DefaultPersona.
 func runFieldFarmer(t *testing.T, ctx context.Context, tg *Target, account string, tune func(*botclient.Persona)) *farmer {
 	t.Helper()
+	return runFieldFarmerOn(t, ctx, tg, account, supplyArm{}, tune)
+}
+
+// runFieldFarmerOn is runFieldFarmer for a bot of arm: its persona (nil:
+// DefaultPersona) and its brain.
+func runFieldFarmerOn(t *testing.T, ctx context.Context, tg *Target, account string, arm supplyArm, tune func(*botclient.Persona)) *farmer {
+	t.Helper()
 	travel := travelMap(t, tg)
 	spots := spotRegistry(t, tg)
 	f := runWatched(t, ctx, tg, account, botSetup{
 		class: &botclient.HumanFighter,
 		persona: func() botclient.Persona {
-			p := botclient.DefaultPersona()
+			p := arm.base()
 			if tune != nil {
 				tune(&p)
 			}
 			return p
 		},
-		brain: func(cfg *botclient.BrainConfig) { cfg.Spots, cfg.Travel = spots, travel },
+		brain:   func(cfg *botclient.BrainConfig) { cfg.Spots, cfg.Travel = spots, travel },
+		session: arm.session,
 	})
 	t.Cleanup(func() {
 		if t.Failed() {

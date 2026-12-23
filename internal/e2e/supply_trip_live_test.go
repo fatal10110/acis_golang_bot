@@ -6,7 +6,40 @@ import (
 	"time"
 
 	"github.com/fatal10110/acis_golang_bot/internal/botclient"
+	"github.com/fatal10110/acis_golang_bot/internal/brain"
 )
+
+// supplyArm is how a supply scenario's bot plays: its persona and the brain
+// that runs it. The scenarios run on three arms (#1160): DefaultPersona on the
+// present brain (the zero arm: every feature there is, the scenario's own
+// tuning leaves the supplies), and the hunter with supplies
+// (botclient.HunterSuppliesPersona) on the present brain and on the new one,
+// the same persona and the same steps and assertions on both, so a difference
+// between the two is the brain's.
+type supplyArm struct {
+	// suffix is appended to the scenario's account group: an account of its
+	// own per arm.
+	suffix string
+	// persona is the arm's persona; nil plays DefaultPersona.
+	persona func() botclient.Persona
+	// session builds the brain of each session; nil is the present brain.
+	session botclient.SessionBrainFunc
+}
+
+// The arms of the supply scenarios.
+var (
+	armPresent        = supplyArm{}
+	armHunterPresent  = supplyArm{suffix: "h", persona: botclient.HunterSuppliesPersona}
+	armHunterNewBrain = supplyArm{suffix: "n", persona: botclient.HunterSuppliesPersona, session: brain.Session}
+)
+
+// base is the persona the scenario tunes.
+func (a supplyArm) base() botclient.Persona {
+	if a.persona == nil {
+		return botclient.DefaultPersona()
+	}
+	return a.persona()
+}
 
 // Supplies the scenarios seed (docs/items.md section 4, defaultSupplyPolicy):
 // tripAdena pays a trip's no-grade shots for a Squire's Sword (about 3300 at
@@ -32,14 +65,35 @@ const (
 // limit; it then farms, the scrolls kept, never sold back.
 func TestLiveTownPrep(t *testing.T) {
 	t.Parallel()
+	liveTownPrep(t, "tp", armPresent)
+}
+
+// TestLiveTownPrepHunterSupplies is TestLiveTownPrep for the hunter with
+// supplies on the present brain (#1160).
+func TestLiveTownPrepHunterSupplies(t *testing.T) {
+	t.Parallel()
+	liveTownPrep(t, "tp", armHunterPresent)
+}
+
+// TestLiveTownPrepNewBrain is TestLiveTownPrepHunterSupplies on the new brain
+// (internal/brain): the same persona, character, steps and assertions, a bot of
+// its own account.
+func TestLiveTownPrepNewBrain(t *testing.T) {
+	t.Parallel()
+	liveTownPrep(t, "tp", armHunterNewBrain)
+}
+
+// liveTownPrep is the scenario of TestLiveTownPrep for a bot of arm, an
+// account of the group beside the arm's suffix.
+func liveTownPrep(t *testing.T, group string, arm supplyArm) {
 	tg := Live(t, NeedGM, NeedDatapack)
 	alone(t, &newbieSpots)
 	ctx := scenarioCtx(t, 15*time.Minute)
 	_, items := townData(t, tg)
 	gm := enterGM(t, ctx, tg)
-	account, _ := tg.Account("tp", 1)
+	account, _ := tg.Account(group+arm.suffix, 1)
 	strip(t, ctx, tg, gm, with(items, consumables...), account, &botclient.HumanFighter, stripEnd{at: nearGrocer, adena: tripAdena}, squiresSword, squiresShirt, squiresPants)
-	f := runFieldFarmer(t, ctx, tg, account, func(p *botclient.Persona) {
+	f := runFieldFarmerOn(t, ctx, tg, account, arm, func(p *botclient.Persona) {
 		p.Potions = []int32{lesserHealingPotion}
 	})
 
@@ -70,10 +124,18 @@ func TestLiveTownPrep(t *testing.T) {
 	}
 	t.Logf("%s farms with %d shots, %d potions, %d scrolls (%d buys)", f.name,
 		f.carries(soulshotNG), f.carries(lesserHealingPotion), f.carries(scrollOfEscape), len(buys))
-	// Farming a while does not sell or read a scroll.
-	waitFor(t, ctx, "a minute of farming", func() bool { return time.Since(farmAt) > time.Minute })
-	if soldTemplate(f.watch.Seen(0), f.watch.Sent(), scrollOfEscape) || f.carries(scrollOfEscape) < escapes {
-		t.Errorf("%s kept %d Scrolls of Escape", f.name, f.carries(scrollOfEscape))
+	// Farming a while does not sell a scroll, and reads none outside a supply
+	// trip: the loot of a minute of kills can carry the bot into the weight
+	// limit's half-speed band, which sends it home by a scroll (a trip's rule
+	// is "supply", then "escape").
+	var tripSeen bool
+	waitFor(t, ctx, "a minute of farming", func() bool {
+		rule := f.bot.Status().Rule
+		tripSeen = tripSeen || rule == "supply" || rule == "escape"
+		return time.Since(farmAt) > time.Minute
+	})
+	if soldTemplate(f.watch.Seen(0), f.watch.Sent(), scrollOfEscape) || (f.carries(scrollOfEscape) < escapes && !tripSeen) {
+		t.Errorf("%s kept %d Scrolls of Escape (supply trip seen %v)", f.name, f.carries(scrollOfEscape), tripSeen)
 	}
 }
 
@@ -90,6 +152,27 @@ func TestLiveTownPrep(t *testing.T) {
 // before the trip or during the read.
 func TestLiveSupplyTrip(t *testing.T) {
 	t.Parallel()
+	liveSupplyTrip(t, "su", armPresent)
+}
+
+// TestLiveSupplyTripHunterSupplies is TestLiveSupplyTrip for the hunter with
+// supplies on the present brain (#1160).
+func TestLiveSupplyTripHunterSupplies(t *testing.T) {
+	t.Parallel()
+	liveSupplyTrip(t, "su", armHunterPresent)
+}
+
+// TestLiveSupplyTripNewBrain is TestLiveSupplyTripHunterSupplies on the new
+// brain (internal/brain): the same persona, character, steps and assertions, a
+// bot of its own account.
+func TestLiveSupplyTripNewBrain(t *testing.T) {
+	t.Parallel()
+	liveSupplyTrip(t, "su", armHunterNewBrain)
+}
+
+// liveSupplyTrip is the scenario of TestLiveSupplyTrip for a bot of arm, an
+// account of the group beside the arm's suffix.
+func liveSupplyTrip(t *testing.T, group string, arm supplyArm) {
 	tg := Live(t, NeedGM, NeedDatapack)
 	alone(t, &newbieSpots)
 	// Farming to the run-out trigger takes about ten minutes, then the
@@ -97,7 +180,7 @@ func TestLiveSupplyTrip(t *testing.T) {
 	ctx := scenarioCtx(t, 30*time.Minute)
 	_, items := townData(t, tg)
 	gm := enterGM(t, ctx, tg)
-	account, _ := tg.Account("su", 1)
+	account, _ := tg.Account(group+arm.suffix, 1)
 	start := time.Now()
 	strip(t, ctx, tg, gm, with(items, consumables...), account, &botclient.HumanFighter, stripEnd{
 		at:    tiToads,
@@ -105,7 +188,7 @@ func TestLiveSupplyTrip(t *testing.T) {
 		adena: tripAdena,
 		carry: map[int32]int32{lesserHealingPotion: tripPotions, scrollOfEscape: escapes, soulshotNG: lowShots},
 	}, squiresSword, squiresShirt, squiresPants)
-	f := runFieldFarmer(t, ctx, tg, account, func(p *botclient.Persona) {
+	f := runFieldFarmerOn(t, ctx, tg, account, arm, func(p *botclient.Persona) {
 		// Every value is a persona default (D6): at its spot the shop
 		// errand wants no supply until 1 % of its trip target is left,
 		// no gear and no sale, so the supply trip is what sends it home.

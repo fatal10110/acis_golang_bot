@@ -76,14 +76,16 @@ func TestBrainChoice(t *testing.T) {
 			t.Errorf("preset %s: constructor NewBrain %v, NewSession %v; want the present brain's", p.name, cfg.NewBrain != nil, cfg.NewSession != nil)
 		}
 	}
-	h, _ := findPreset("hunter")
-	var cfg botclient.BotConfig
-	h.withBrain(brainNew).forBrain(&cfg)
-	if cfg.NewSession == nil || cfg.NewBrain != nil {
-		t.Errorf("hunter with -brain new: NewBrain %v, NewSession %v; want the new brain's", cfg.NewBrain != nil, cfg.NewSession != nil)
-	}
-	if got := h.withBrain(brainNew).withBrain("").brainName; got != brainNew {
-		t.Errorf("an empty flag replaced the preset's brain with %q", got)
+	for _, name := range []string{"hunter", presetHunterSupplies} {
+		h, _ := findPreset(name)
+		var cfg botclient.BotConfig
+		h.withBrain(brainNew).forBrain(&cfg)
+		if cfg.NewSession == nil || cfg.NewBrain != nil {
+			t.Errorf("%s with -brain new: NewBrain %v, NewSession %v; want the new brain's", name, cfg.NewBrain != nil, cfg.NewSession != nil)
+		}
+		if got := h.withBrain(brainNew).withBrain("").brainName; got != brainNew {
+			t.Errorf("an empty flag replaced %s's brain with %q", name, got)
+		}
 	}
 }
 
@@ -100,7 +102,7 @@ func TestNewBrainPlaysTheHunter(t *testing.T) {
 	for _, p := range presets {
 		cfg := p.brain(s)
 		err := brain.Supports(cfg.Persona)
-		if p.name != "hunter" {
+		if p.name != "hunter" && p.name != presetHunterSupplies {
 			if !errors.Is(err, brain.ErrMissingFeature) {
 				t.Errorf("%s: Supports = %v, want ErrMissingFeature", p.name, err)
 			}
@@ -113,10 +115,10 @@ func TestNewBrainPlaysTheHunter(t *testing.T) {
 			continue
 		}
 		if err != nil {
-			t.Errorf("hunter: Supports = %v, want nil", err)
+			t.Errorf("%s: Supports = %v, want nil", p.name, err)
 		}
 		if err := checkBrain(p.withBrain(brainNew)); err != nil {
-			t.Errorf("hunter: checkBrain = %v, want nil", err)
+			t.Errorf("%s: checkBrain = %v, want nil", p.name, err)
 		}
 	}
 }
