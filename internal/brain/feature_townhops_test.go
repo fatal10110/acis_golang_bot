@@ -110,7 +110,7 @@ func TestTownHopsHooksReadTheRotation(t *testing.T) {
 // TestChainToSpot holds the shared hook: the one set before is called first and
 // the town hops' after it, a nil one is no hook, and neither is dropped.
 func TestChainToSpot(t *testing.T) {
-	now := time.Now()
+	now := t0
 	tests := []struct {
 		name     string
 		prev     bool

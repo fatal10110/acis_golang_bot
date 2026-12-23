@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/fatal10110/acis_golang_bot/internal/botclient"
+	"github.com/fatal10110/acis_golang_bot/internal/datapack"
 )
 
 // TestPlanHop checks when a due hop plans a trip, and which.
@@ -377,28 +378,25 @@ func TestInTown(t *testing.T) {
 	// The zone covers the home town's gatekeeper and reaches 6000 east of it,
 	// past the circle (#974).
 	zone := cuboid(t, 0, 8000, -500, 500)
+	// A town zone with no gatekeeper in it: a bot inside it is in no town.
+	empty := cuboid(t, -30000, -10000, -500, 500)
 	tests := []struct {
 		name  string
-		zones []int
+		zones []datapack.Zone
 		at    botclient.Point
 		want  bool
 	}{
 		{name: "at the gatekeeper", at: town, want: true},
 		{name: "inside the circle", at: botclient.Point{X: 2000 + botclient.StoreTownRadius}, want: true},
 		{name: "past the circle", at: botclient.Point{X: 2000 + botclient.StoreTownRadius + 1}},
-		{name: "past the circle in the zone", zones: []int{1}, at: botclient.Point{X: 7500}, want: true},
-		{name: "past the circle outside the zone", zones: []int{1}, at: botclient.Point{X: 7500, Y: 5000}},
-		{name: "in a zone that holds no town", zones: []int{1}, at: botclient.Point{X: -20000}},
+		{name: "past the circle in the zone", zones: []datapack.Zone{zone}, at: botclient.Point{X: 7500}, want: true},
+		{name: "past the circle outside the zone", zones: []datapack.Zone{zone}, at: botclient.Point{X: 7500, Y: 5000}},
+		{name: "in a zone that holds no town", zones: []datapack.Zone{zone, empty}, at: botclient.Point{X: -20000}},
 		{name: "by another town", at: botclient.Point{X: 95500 - 100}, want: true},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			var r *rig
-			if len(tt.zones) > 0 {
-				r = newRig(t, 0, zone)
-			} else {
-				r = newRig(t, 0)
-			}
+			r := newRig(t, 0, tt.zones...)
 			r.moveTo(tt.at)
 			if got := r.th.inTown(t0); got != tt.want {
 				t.Fatalf("inTown at %+v = %v, want %v", tt.at, got, tt.want)
