@@ -252,7 +252,11 @@ func TestEarnShipped(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	b := newSpotBrain(t, 5, dp.Spots()...)
+	spots, err := shippedSpots()
+	if err != nil {
+		t.Fatal(err)
+	}
+	b := newSpotBrain(t, 5, spots...)
 	b.cfg.Travel = NewTravelMap(dp, DefaultSupplyConfig())
 	b.persona.Role = RoleDamage
 	s := &b.world.Self

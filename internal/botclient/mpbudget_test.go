@@ -78,7 +78,11 @@ func loadBudgetData(t *testing.T, dir string) budgetData {
 	if err != nil {
 		t.Fatal(err)
 	}
-	d := budgetData{spots: dp.Spots(), travel: NewTravelMap(dp, DefaultSupplyConfig())}
+	spots, err := shippedSpots()
+	if err != nil {
+		t.Fatal(err)
+	}
+	d := budgetData{spots: spots, travel: NewTravelMap(dp, DefaultSupplyConfig())}
 	if d.templates, err = dataxml.LoadPlayerTemplates(filepath.Join(dir, "classes")); err != nil {
 		t.Fatal(err)
 	}

@@ -2,6 +2,7 @@ package botclient
 
 import (
 	"math/rand/v2"
+	"slices"
 	"testing"
 	"time"
 
@@ -28,6 +29,10 @@ func TestBrainRunAppliesQueuedEventsBeforeAWake(t *testing.T) {
 	if f := <-out; f[0] != opcode.GameClientLogout {
 		t.Fatalf("sent opcode %#x, want Logout", f[0])
 	}
+	// Run reads the time and resets its timer by the difference: an advance
+	// between the two would push the timer a whole timeout out, so the test
+	// advances once the timer is set again.
+	waitTimerSet(t, clock)
 	b.events.tryPut(LeaveWorld{})
 	clock.Advance(defaultLogoutTimeout + time.Second)
 	if err := <-errc; err != nil {
@@ -35,5 +40,20 @@ func TestBrainRunAppliesQueuedEventsBeforeAWake(t *testing.T) {
 	}
 	if s := reg.Collect(clock.Now()); s.Events != 1 || s.QueueDepth.Count != 1 {
 		t.Errorf("events %d, drains %d: want one drain of the queued event", s.Events, s.QueueDepth.Count)
+	}
+}
+
+// waitTimerSet blocks until a timer of clock is active: Run's, set for the
+// Logout's deadline after it sent the Logout.
+func waitTimerSet(t *testing.T, clock *fakeClock) {
+	t.Helper()
+	for {
+		clock.mu.Lock()
+		set := slices.ContainsFunc(clock.timers, func(tm *fakeTimer) bool { return tm.active })
+		clock.mu.Unlock()
+		if set {
+			return
+		}
+		<-clock.armed
 	}
 }

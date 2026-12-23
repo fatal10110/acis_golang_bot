@@ -3,7 +3,6 @@ package botclient_test
 import (
 	"bytes"
 	"errors"
-	"fmt"
 	"slices"
 	"testing"
 	"time"
@@ -25,20 +24,12 @@ func without(cfg botclient.BrainConfig, features ...botclient.Feature) botclient
 	return cfg
 }
 
-// flatNavs holds flatNav's builds, by their places.
-var flatNavs = map[string]*botclient.Nav{}
-
-// flatNav is botclient.FixtureFlatNav built once for each set of places: a
-// build takes seconds under -race, and the specs here play every case with
-// its feature in the set and out of it. No spec of this file runs in
-// parallel.
+// flatNav is botclient.FixtureFlatNav, which builds once for each set of
+// places: the specs here play every case with its feature in the set and out
+// of it.
 func flatNav(t *testing.T, places ...botclient.Point) *botclient.Nav {
 	t.Helper()
-	key := fmt.Sprint(places)
-	if flatNavs[key] == nil {
-		flatNavs[key] = botclient.FixtureFlatNav(t, places...)
-	}
-	return flatNavs[key]
+	return botclient.FixtureFlatNav(t, places...)
 }
 
 // switched is a spec of cfg that entered as a level 15 human mystic beside a
