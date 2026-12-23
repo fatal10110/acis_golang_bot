@@ -374,6 +374,38 @@ drift and town hops with no travel to a spot: the preset has neither unless a po
 workshop, party, duel, arena and siege scenarios (features the preset lacks); `TestLiveWeightOverload` and
 `TestLiveShotsByGrade` (the supplies' and shots' scenarios, not the town errands').
 
+The scenarios of the hunter in a party (#1162; `hunter-party`, `botclient.HunterPartyPersona`) are the
+`...HunterParty` (present brain) and `...NewBrain` (new brain) functions of the party scenarios, built as the town
+arms are (`armPartyPresent` and `armPartyNewBrain`, `internal/e2e/party_arms_live_test.go`; the account group beside
+the arm's suffix, `bpf` and `bpfh`, `bpfn`), the original test unchanged on its own persona:
+
+| Scenarios (`TestLive` and the suffixes `HunterParty`, `NewBrain`) | Needs | What it holds |
+| --- | --- | --- |
+| `BotPartyForms` | GM, datapack | #392 a leader and two mystics form a bot party and farm: the members follow the leader to its spot and each is paid exp |
+| `BotPartyRaise`, `BotPartyScrollRaise` | GM, datapack (Raise: class master); GM | #392, #943 a Cleric (a new character each run) or a member holding a Scroll of Resurrection raises the leader the GM killed, before its restart |
+| `BotPartyPlayers`, `PlayerPartyRecall`, `PartySwarmOneJoins` | GM; GM, datapack; login | the bots take a player's `join`, a GM's `invite me` out of the bot party, a player's party and its recall by Scroll of Escape (#941), and two bots of one swarm share the claims (#72); `PlayerPartyRecall` plays the group `ppr` on the arms, `pr` is the rooms' |
+| `BotPartyCrossTown` | GM, datapack | a Gludio healer joins a Gludin leader by invitation and takes the gatekeeper to it, the slot kept |
+| `PartyRoomJoin`, `PartyRoomInvite`, `PartyRoomGMFill` | GM | #438, #845 the party rooms: the bot lists the rooms and joins one, accepts a room invitation, two bots of one process fill a GM's room |
+| `PartyGMInviteLeave`, `WhisperCommands` | GM | #17, #19 a GM's invitation, `leave`, `invite me` and `follow` |
+| `Follow`, `FollowAcrossBand`, `FollowLedge`, `FollowMovingLeader` | GM | #18, #141, #147, #306 following a leader in and out of sight |
+| `BotPartyMixedNewLeader`, `BotPartyMixedPresentLeader` | GM, datapack | #1091 one bot party of both brains (accounts `mxa`, `mxb`): the leader on one brain and its two members on the other and the first, the claims between them one table, formed in the organizer's order, farming |
+
+What the arms change beside the persona, and why:
+
+- The members and followers play the Support role as `partyPersona` does (`supplyArm.member`) and the leader the
+  Damage role as `bpLeaderPersona` does (`supplyArm.leader`): the persona is the same on both brains, the role is
+  the scenario's. The scenarios' own tuning (the Cleric's class change build, `ResurrectWait`, the rooms' list
+  interval, the follow distances) follows it.
+- The supplies are off (`suppliesOff`) and the errands are cut as `partyPersona` cuts them: the subject is the
+  party, not the shop.
+- A scenario with no datapack runs the arm's bot with no spots and no travel map, as the zero arm does.
+- `TestLiveBotPartyLeaderDeath` and `TestLiveSupport` have arms too and gate nothing: #1375 fails on main at its
+  last step on the present brain, #950 is flaky beside other party scenarios.
+
+Not played on the preset, each with its reason: `TestLiveStrandedCarry` (the carry waits on the fares, group 4),
+`TestLiveStoreClosesOnFollow` (the store), the demand, the PvP and the workshop party scenarios (features the
+preset lacks).
+
 CharCreateFail 2 is exercised on the run that creates `e2ec6`'s character; later runs adopt it.
 
 ### Refusal checks

@@ -26,12 +26,12 @@ var (
 // already in game evicts the first (docs/e2e-live.md).
 func TestLiveNavSwim(t *testing.T) {
 	t.Parallel()
-	followAcross(t, "ws", swimShore, swimFar)
+	followAcross(t, armPresent, "ws", swimShore, swimFar)
 }
 
 // TestLiveNavSwimBack is TestLiveNavSwim the other way, from swimFar back
 // across the water to swimShore.
 func TestLiveNavSwimBack(t *testing.T) {
 	t.Parallel()
-	followAcross(t, "wr", swimFar, swimShore)
+	followAcross(t, armPresent, "wr", swimFar, swimShore)
 }

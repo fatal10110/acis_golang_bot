@@ -36,7 +36,14 @@ const (
 // digest when the test fails.
 func bpRun(t *testing.T, ctx context.Context, tg *Target, account string, class *botclient.StartingClass, persona func() botclient.Persona, brain func(*botclient.BrainConfig)) *farmer {
 	t.Helper()
-	f := runWatched(t, ctx, tg, account, botSetup{class: class, persona: persona, brain: brain})
+	return bpRunOn(t, ctx, tg, armPresent, account, class, persona, brain)
+}
+
+// bpRunOn is bpRun for a bot of arm: its brain (the persona is the caller's, from the arm's
+// leader and member personas).
+func bpRunOn(t *testing.T, ctx context.Context, tg *Target, arm supplyArm, account string, class *botclient.StartingClass, persona func() botclient.Persona, brain func(*botclient.BrainConfig)) *farmer {
+	t.Helper()
+	f := runWatched(t, ctx, tg, account, botSetup{class: class, persona: persona, brain: brain, session: arm.session})
 	t.Cleanup(func() {
 		if t.Failed() {
 			s := f.bot.Status()
@@ -138,18 +145,20 @@ func bpExpAll(fs ...*farmer) map[*farmer]int64 {
 	return m
 }
 
-// bpTrio runs a farming leader (a human fighter on the datapack's spots and
+// bpTrioOn runs a farming leader (a human fighter on the datapack's spots and
 // travel map, as the home bots have them: the fit counts the crew's healers)
 // and two human mystic Supports of accounts group 1-3, all of Talking
 // Island, recalls them to the GM at recoverGround (open ground about 4000
 // out of the village, where the dead restart) and forms the party.
-func bpTrio(t *testing.T, ctx context.Context, tg *Target, gm *GMClient, group string, leaderPersona func() botclient.Persona) (leader, m1, m2 *farmer) {
+// The group of the accounts is group and the arm's suffix, the members play the arm's member
+// persona.
+func bpTrioOn(t *testing.T, ctx context.Context, tg *Target, gm *GMClient, arm supplyArm, group string, leaderPersona func() botclient.Persona) (leader, m1, m2 *farmer) {
 	t.Helper()
 	spots, travel := spotRegistry(t, tg), travelMap(t, tg)
-	acc := func(n int) string { a, _ := tg.Account(group, n); return a }
-	leader = bpRun(t, ctx, tg, acc(1), &botclient.HumanFighter, leaderPersona, func(cfg *botclient.BrainConfig) { cfg.Spots, cfg.Travel = spots, travel })
-	m1 = bpRun(t, ctx, tg, acc(2), &botclient.HumanMystic, partyPersona, nil)
-	m2 = bpRun(t, ctx, tg, acc(3), &botclient.HumanMystic, partyPersona, nil)
+	acc := func(n int) string { a, _ := tg.Account(group+arm.suffix, n); return a }
+	leader = bpRunOn(t, ctx, tg, arm, acc(1), &botclient.HumanFighter, leaderPersona, func(cfg *botclient.BrainConfig) { cfg.Spots, cfg.Travel = spots, travel })
+	m1 = bpRunOn(t, ctx, tg, arm, acc(2), &botclient.HumanMystic, arm.member(), nil)
+	m2 = bpRunOn(t, ctx, tg, arm, acc(3), &botclient.HumanMystic, arm.member(), nil)
 	bpGather(t, ctx, tg, gm, leader, m1, m2)
 	bpForm(t, ctx, leader, m1, m2)
 	return leader, m1, m2
@@ -206,10 +215,30 @@ func bpRevived(t *testing.T, ctx context.Context, f *farmer, from int, bound tim
 // not.
 func TestLiveBotPartyForms(t *testing.T) {
 	t.Parallel()
+	liveBotPartyForms(t, armPresent)
+}
+
+// TestLiveBotPartyFormsHunterParty is TestLiveBotPartyForms for the hunter in a party on the
+// present brain (#1162): the leader and the members play its persona, the members in the Support
+// role.
+func TestLiveBotPartyFormsHunterParty(t *testing.T) {
+	t.Parallel()
+	liveBotPartyForms(t, armPartyPresent)
+}
+
+// TestLiveBotPartyFormsNewBrain is TestLiveBotPartyFormsHunterParty on the new brain
+// (internal/brain): the same personas, characters, steps and assertions.
+func TestLiveBotPartyFormsNewBrain(t *testing.T) {
+	t.Parallel()
+	liveBotPartyForms(t, armPartyNewBrain)
+}
+
+// liveBotPartyForms is the scenario of TestLiveBotPartyForms for the bots of arm.
+func liveBotPartyForms(t *testing.T, arm supplyArm) {
 	tg := Live(t, NeedGM, NeedDatapack)
 	ctx := scenarioCtx(t, 15*time.Minute)
 	gm := enterGM(t, ctx, tg)
-	leader, m1, m2 := bpTrio(t, ctx, tg, gm, "bpf", bpLeaderPersona)
+	leader, m1, m2 := bpTrioOn(t, ctx, tg, gm, arm, "bpf", arm.leader())
 
 	from := bpExpAll(leader, m1, m2)
 	bpGains(t, ctx, "the leader's kills paying every member exp", leader, from, leader, m1, m2)
@@ -229,11 +258,30 @@ func TestLiveBotPartyForms(t *testing.T) {
 // exp in the leader's party.
 func TestLiveBotPartyLeaderDeath(t *testing.T) {
 	t.Parallel()
+	liveBotPartyLeaderDeath(t, armPresent)
+}
+
+// TestLiveBotPartyLeaderDeathHunterParty is TestLiveBotPartyLeaderDeath for the hunter in a party
+// on the present brain (#1162). It fails on main on the present brain's last step (#1375) and
+// gates nothing.
+func TestLiveBotPartyLeaderDeathHunterParty(t *testing.T) {
+	t.Parallel()
+	liveBotPartyLeaderDeath(t, armPartyPresent)
+}
+
+// TestLiveBotPartyLeaderDeathNewBrain is TestLiveBotPartyLeaderDeathHunterParty on the new brain.
+func TestLiveBotPartyLeaderDeathNewBrain(t *testing.T) {
+	t.Parallel()
+	liveBotPartyLeaderDeath(t, armPartyNewBrain)
+}
+
+// liveBotPartyLeaderDeath is the scenario of TestLiveBotPartyLeaderDeath for the bots of arm.
+func liveBotPartyLeaderDeath(t *testing.T, arm supplyArm) {
 	tg := Live(t, NeedGM, NeedDatapack)
 	ctx := scenarioCtx(t, 25*time.Minute)
 	gm := enterGM(t, ctx, tg)
-	leader, m1, m2 := bpTrio(t, ctx, tg, gm, "bpd", func() botclient.Persona {
-		p := bpLeaderPersona()
+	leader, m1, m2 := bpTrioOn(t, ctx, tg, gm, arm, "bpd", func() botclient.Persona {
+		p := arm.leader()()
 		// No member can raise it: the restart need not wait the
 		// party's two minutes (a persona default, D6).
 		p.Recover.ResurrectWait = 10 * time.Second
@@ -267,6 +315,25 @@ func TestLiveBotPartyLeaderDeath(t *testing.T) {
 // run.
 func TestLiveBotPartyRaise(t *testing.T) {
 	t.Parallel()
+	liveBotPartyRaise(t, armPresent)
+}
+
+// TestLiveBotPartyRaiseHunterParty is TestLiveBotPartyRaise for the hunter in a party on the
+// present brain (#1162): the leader and the mate play its persona, the Cleric to be too, with the
+// class change's build the scenario names.
+func TestLiveBotPartyRaiseHunterParty(t *testing.T) {
+	t.Parallel()
+	liveBotPartyRaise(t, armPartyPresent)
+}
+
+// TestLiveBotPartyRaiseNewBrain is TestLiveBotPartyRaiseHunterParty on the new brain.
+func TestLiveBotPartyRaiseNewBrain(t *testing.T) {
+	t.Parallel()
+	liveBotPartyRaise(t, armPartyNewBrain)
+}
+
+// liveBotPartyRaise is the scenario of TestLiveBotPartyRaise for the bots of arm.
+func liveBotPartyRaise(t *testing.T, arm supplyArm) {
 	tg := Live(t, NeedGM, NeedDatapack)
 	alone(t, &townNPCs)
 	ctx := scenarioCtx(t, 25*time.Minute)
@@ -274,17 +341,17 @@ func TestLiveBotPartyRaise(t *testing.T) {
 	travel := travelMap(t, tg)
 	gm := enterGM(t, ctx, tg)
 
-	acc := func(n int) string { a, _ := tg.Account("bpr", n); return a }
-	leader := bpRun(t, ctx, tg, acc(1), &botclient.HumanFighter, func() botclient.Persona {
-		p := bpLeaderPersona()
+	acc := func(n int) string { a, _ := tg.Account("bpr"+arm.suffix, n); return a }
+	leader := bpRunOn(t, ctx, tg, arm, acc(1), &botclient.HumanFighter, func() botclient.Persona {
+		p := arm.leader()()
 		// The raise lands well inside it; a restart would end the
 		// scenario failed, not race the Cleric.
 		p.Recover.ResurrectWait = 5 * time.Minute
 		return p
 	}, nil)
-	mate := bpRun(t, ctx, tg, acc(2), &botclient.HumanMystic, partyPersona, nil)
-	cleric := bpRun(t, ctx, tg, freshAccount(tg, "bprc"), &botclient.HumanMystic, func() botclient.Persona {
-		p := partyPersona()
+	mate := bpRunOn(t, ctx, tg, arm, acc(2), &botclient.HumanMystic, arm.member(), nil)
+	cleric := bpRunOn(t, ctx, tg, arm, freshAccount(tg, "bprc"+arm.suffix), &botclient.HumanMystic, func() botclient.Persona {
+		p := arm.member()()
 		errandsOff(&p)
 		p.ClassChange = botclient.DefaultPersona().ClassChange
 		// The flow under test, not the branch choice (#328).
@@ -367,13 +434,31 @@ func needSpawn(t *testing.T, tg *Target, npc int32) {
 // it whispers "invite me" back (D3).
 func TestLiveBotPartyPlayers(t *testing.T) {
 	t.Parallel()
+	liveBotPartyPlayers(t, armPresent)
+}
+
+// TestLiveBotPartyPlayersHunterParty is TestLiveBotPartyPlayers for the hunter in a party on the
+// present brain (#1162).
+func TestLiveBotPartyPlayersHunterParty(t *testing.T) {
+	t.Parallel()
+	liveBotPartyPlayers(t, armPartyPresent)
+}
+
+// TestLiveBotPartyPlayersNewBrain is TestLiveBotPartyPlayersHunterParty on the new brain.
+func TestLiveBotPartyPlayersNewBrain(t *testing.T) {
+	t.Parallel()
+	liveBotPartyPlayers(t, armPartyNewBrain)
+}
+
+// liveBotPartyPlayers is the scenario of TestLiveBotPartyPlayers for the bots of arm.
+func liveBotPartyPlayers(t *testing.T, arm supplyArm) {
 	tg := Live(t, NeedGM)
 	ctx := scenarioCtx(t, 10*time.Minute)
 	gm := enterGM(t, ctx, tg)
-	acc := func(n int) string { a, _ := tg.Account("bpp", n); return a }
+	acc := func(n int) string { a, _ := tg.Account("bpp"+arm.suffix, n); return a }
 	player := enter(t, ctx, tg, acc(3), character(t, acc(3), &botclient.HumanFighter), nil)
-	leader := bpRun(t, ctx, tg, acc(1), &botclient.HumanFighter, bpLeaderPersona, nil)
-	member := bpRun(t, ctx, tg, acc(2), &botclient.HumanMystic, partyPersona, commandedBy(gm))
+	leader := bpRunOn(t, ctx, tg, arm, acc(1), &botclient.HumanFighter, arm.leader(), nil)
+	member := bpRunOn(t, ctx, tg, arm, acc(2), &botclient.HumanMystic, arm.member(), commandedBy(gm))
 	gmToOpenGround(t, ctx, gm)
 	recallClient(t, ctx, gm, player)
 	for _, f := range []*farmer{leader, member} {

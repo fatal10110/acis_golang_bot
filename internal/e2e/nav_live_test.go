@@ -50,7 +50,7 @@ var (
 // step the server took (runWatched).
 func TestLiveNavStepChain(t *testing.T) {
 	t.Parallel()
-	followAcross(t, "nw", hallSouth, gludinCentre)
+	followAcross(t, armPresent, "nw", hallSouth, gludinCentre)
 }
 
 // TestLiveNavDoor walks a bot through the clan hall's doors as the GM opens

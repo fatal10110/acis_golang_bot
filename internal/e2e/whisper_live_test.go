@@ -20,14 +20,32 @@ import (
 // (Authority.ask refuses a non-commander at once) (#19).
 func TestLiveWhisperCommands(t *testing.T) {
 	t.Parallel()
+	liveWhisperCommands(t, armPresent)
+}
+
+// TestLiveWhisperCommandsHunterParty is TestLiveWhisperCommands for the hunter in a party on the present brain (#1162).
+func TestLiveWhisperCommandsHunterParty(t *testing.T) {
+	t.Parallel()
+	liveWhisperCommands(t, armPartyPresent)
+}
+
+// TestLiveWhisperCommandsNewBrain is TestLiveWhisperCommandsHunterParty on the new brain (internal/brain): the same persona,
+// character, steps and assertions, a bot of an account of its own.
+func TestLiveWhisperCommandsNewBrain(t *testing.T) {
+	t.Parallel()
+	liveWhisperCommands(t, armPartyNewBrain)
+}
+
+// liveWhisperCommands is the scenario of TestLiveWhisperCommands for the bot of arm.
+func liveWhisperCommands(t *testing.T, arm supplyArm) {
 	tg := Live(t, NeedGM)
 	ctx := scenarioCtx(t, 6*time.Minute)
 	gm := enterGM(t, ctx, tg)
-	account, _ := tg.Account("wh", 1)
-	f := runWatched(t, ctx, tg, account, botSetup{persona: partyPersona, brain: commandedBy(gm)})
+	account, _ := tg.Account("wh"+arm.suffix, 1)
+	f := runWatched(t, ctx, tg, account, botSetup{persona: arm.member(), brain: commandedBy(gm), session: arm.session})
 	b := f.bot
 	name := botOnline(t, ctx, tg, b)
-	acc, _ := tg.Account("wh", 2)
+	acc, _ := tg.Account("wh"+arm.suffix, 2)
 	other := enter(t, ctx, tg, acc, character(t, acc, &botclient.HumanFighter), nil)
 	gmToOpenGround(t, ctx, gm)
 	recallBot(t, ctx, tg, gm, name)

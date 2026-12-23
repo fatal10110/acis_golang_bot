@@ -63,12 +63,30 @@ func inviteAfterErrand(t *testing.T, ctx context.Context, c *Client, b *botclien
 // in the village and stays in the party (#941).
 func TestLivePlayerPartyRecall(t *testing.T) {
 	t.Parallel()
+	livePlayerPartyRecall(t, armPresent)
+}
+
+// TestLivePlayerPartyRecallHunterParty is TestLivePlayerPartyRecall for the hunter in a party on the present brain (#1162).
+func TestLivePlayerPartyRecallHunterParty(t *testing.T) {
+	t.Parallel()
+	livePlayerPartyRecall(t, armPartyPresent)
+}
+
+// TestLivePlayerPartyRecallNewBrain is TestLivePlayerPartyRecallHunterParty on the new brain (internal/brain): the same persona,
+// character, steps and assertions, a bot of an account of its own.
+func TestLivePlayerPartyRecallNewBrain(t *testing.T) {
+	t.Parallel()
+	livePlayerPartyRecall(t, armPartyNewBrain)
+}
+
+// livePlayerPartyRecall is the scenario of TestLivePlayerPartyRecall for the bot of arm.
+func livePlayerPartyRecall(t *testing.T, arm supplyArm) {
 	tg := Live(t, NeedGM, NeedDatapack)
 	ctx := scenarioCtx(t, 10*time.Minute)
 	travel := travelMap(t, tg)
 	gm := enterGM(t, ctx, tg)
-	account, _ := tg.Account("pr", 1)
-	f := runWatched(t, ctx, tg, account, botSetup{persona: partyPersona, brain: withTravel(travel)})
+	account, _ := tg.Account(recallGroup(arm), 1)
+	f := runWatched(t, ctx, tg, account, botSetup{persona: arm.member(), brain: withTravel(travel), session: arm.session})
 	b, name := f.bot, f.name
 
 	field := func() {
@@ -122,4 +140,13 @@ func TestLivePlayerPartyRecall(t *testing.T) {
 		}
 	}
 	t.Logf("%s landed in the village at %v, still in the party", name, land)
+}
+
+// recallGroup is the account group of the scenario for arm: "pr" for the zero arm, as it was; the
+// rooms' scenarios hold the accounts of "pr" and a suffix, so the hunter's arms take another.
+func recallGroup(arm supplyArm) string {
+	if arm.suffix == "" {
+		return "pr"
+	}
+	return "ppr" + arm.suffix
 }
