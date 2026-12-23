@@ -149,10 +149,14 @@ func TestStarterShipped(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	spots, err := shippedSpots()
+	if err != nil {
+		t.Fatal(err)
+	}
 	travel := NewTravelMap(dp, DefaultSupplyConfig())
 	now := at(time.Second)
 	newMystic := func(level int32) *Brain {
-		b := newSpotBrain(t, level, dp.Spots()...)
+		b := newSpotBrain(t, level, spots...)
 		b.cfg.Travel = travel
 		b.persona.Role = RoleDamage
 		b.world.Self.ClassID = 49
