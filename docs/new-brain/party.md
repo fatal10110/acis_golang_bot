@@ -53,7 +53,7 @@ lanes of the two sides add their dependencies in their files.
 | spots | `LogNoCarryTrip(now)` | spots': `LogNoCarryTrip` here is a no-op until `party-spots` |
 | orders | `DropPlans` | follow's (the defend plan; chained after partybuffer's) |
 | partybuffer | `PartyTrip`, `TownOf` | follow's |
-| death | `DropWatch`, `Revived`... | not the party's: `DropWatch` is death's `ResetWatch`, set by `wireDeath` |
+| death | `DropWatch` | not the party's: it is death's `ResetWatch`, set by `wireDeath` |
 
 `SetSlot` sets the slot, `PartyLeft` "" , a join's leader (`link.Leaders`), a lead's listed members
 (`link.Listed`) and the spot's reweigh, and clears no order: the orders drop their own standing order
