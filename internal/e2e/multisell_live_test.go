@@ -157,10 +157,12 @@ func liveShadowRental(t *testing.T, group string, arm supplyArm) {
 		if arm.persona != nil {
 			// The hunter's Damage role rents no shadow weapon in this
 			// scenario's state on either brain (found live: the same persona
-			// in the Support role rents within a minute), most likely as
-			// the gear model values a permanent weapon by the role and finds
-			// an upgrade near (weaponNear). The scenario is the rental, so
-			// the arm plays the Support role, the default persona's.
+			// in the Support role rents within a minute). The cause is the
+			// gear model (#1479): buildOf reads TravelMap.gear only, so a
+			// shadow weapon is valued as bare hands and never beats a
+			// listed permanent weapon in the Damage role (weaponNear is
+			// false here). The scenario is the rental, so the arm plays the
+			// Support role, the default persona's.
 			p.Role = botclient.RoleSupport
 		}
 	})

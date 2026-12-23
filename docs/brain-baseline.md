@@ -124,7 +124,7 @@ Read: the errands add no byte and no allocation to a decision or a batch on eith
 2,909 B as the hunter's), and the batch costs what the supplies' did. A decision in a crowd of 30 costs about
 twice the supplies' on both brains in each of the three runs (the errands' rows read the crowd for the NPCs they
 visit, each of them before it finds there is nothing to do), and the new brain's stays between 1.2 and 1.3 times
-the present brain's, as for the other personas. A decision a second is still under 15 microseconds of one core. This does not
+the present brain's (the supplies' decision alone is 1.6 times). A decision a second is still under 15 microseconds of one core. This does not
 measure a visit (no travel map, so no merchant, trainer or keeper): that cost is the live scenarios' wall time,
 not a decision's. Nothing fails on these numbers; CI prints them.
 

@@ -311,6 +311,9 @@ Operational limits, not persona defaults; unit-tested with a fake target (`inter
 | `TestLiveTrainer` | GM, datapack | #21 a level 10 mystic visits its class trainer (the spellbook when asked), #39 Heal's level offered from level 14 learned after the level-up to 15 |
 | `TestLiveTrainerHunterTown`, `TestLiveTrainerNewBrain` | GM, datapack | #1161 `TestLiveTrainer` for the hunter with the town errands on both brains, in the account group `tr` (`tn` is `TestLiveTownStuck`'s); the persona's table pins Heal for the mystic, which the Damage role's kit does not learn |
 | `TestLiveMysticStart` | GM, datapack | #134 a low level human mystic at its start point (a level up after the recall starts its errand there, #241), whose legs and /unstuck recall the server keeps there (acis_golang#5412), gives its trainer walk up within minutes and stays off it |
+| `TestLiveMysticStartHunterTown`, `TestLiveMysticStartNewBrain` | GM, datapack | #1161 `TestLiveMysticStart` for the hunter with the town errands on both brains; Heal pinned in `LearnSkills` as in the trainer arms |
+| `TestLiveGradePenalty` | GM, datapack | #436 a level 1 fighter that logs in wearing D-grade boots over its starting set is held by the grade penalty (skill 4267 in its SkillList), takes the boots off, and its snapshot shows the penalty gone and its load |
+| `TestLiveGradePenaltyHunterTown`, `TestLiveGradePenaltyNewBrain` | GM, datapack | #1161 `TestLiveGradePenalty` for the hunter with the town errands on both brains |
 | `TestLiveGearWear` | GM, datapack | #79 shield, necklace and two rings worn, a better ring for the lesser, a two-handed sword worn and the shield taken off |
 | `TestLiveGearWearHunterTown`, `TestLiveGearWearNewBrain` | GM, datapack | #1161 `TestLiveGearWear` for the hunter with the town errands on both brains |
 | `TestLiveGearBuy` | GM, datapack | #40 a better piece bought and worn, the old one sold; #79 a rogue's table buys and wears a dagger |
@@ -319,7 +322,7 @@ Operational limits, not persona defaults; unit-tested with a fake target (`inter
 | `TestLiveArrowsHunterTown`, `TestLiveArrowsNewBrain` | GM, datapack | #1161 `TestLiveArrows` for the hunter with the town errands on both brains: the buying half as written, its supplies off; the assist order is the party feature's (`ErrNoPartyFeature`), so the archer is not told to assist and the GM's first hit on the wolf is left out, the archer's hunting core takes the wolf in its sight |
 | `TestLiveShotsByGrade` | GM, datapack | #169 a level 20 fighter with a no-grade Falchion, its shots and a D Saber but no D shots keeps the Falchion, no-grade shots on and spent; given D shots past its minimum it wears the Saber, D shots on and spent, no-grade ones off |
 | `TestLiveShadowRental` | GM, datapack | #891 a level 46 fighter with Expertise C and seeded adena rents a C shadow weapon from Graham (30084) in Giran, list 319463002, and wears it; the Short Sword it replaced stays carried |
-| `TestLiveShadowRentalHunterTown`, `TestLiveShadowRentalNewBrain` | GM, datapack | #1161 `TestLiveShadowRental` for the hunter with the town errands on both brains, in the Support role: the Damage role's hunter rents none in the scenario's state on either brain (the same persona in the Support role rents within a minute), most likely as the gear model values a permanent weapon by the role and finds an upgrade near (`weaponNear`) |
+| `TestLiveShadowRentalHunterTown`, `TestLiveShadowRentalNewBrain` | GM, datapack | #1161 `TestLiveShadowRental` for the hunter with the town errands on both brains, in the Support role: the Damage role's hunter rents none in the scenario's state on either brain (the same persona in the Support role rents within a minute), as the gear model values a shadow weapon as bare hands (`buildOf` reads `TravelMap.gear` only) and never prefers it to a listed permanent weapon in that role (#1479) |
 | `TestLiveDualExchange` | GM, datapack | #891 a level 46 Gladiator with Expertise C, two GM-given Crimson Swords and 54 Crystal D exchanges them at a Giran blacksmith (list 1001) for Crimson Sword*Crimson Sword and wears it |
 | `TestLiveDualExchangeHunterTown`, `TestLiveDualExchangeNewBrain` | GM, datapack | #1161 `TestLiveDualExchange` for the hunter with the town errands on both brains |
 | `TestLiveTownPrep` | GM, datapack | #170, #182 a farmer logged in next to the grocer with adena buys shots, Lesser Healing Potions and two Scrolls of Escape before it claims a spot, under 45 % load, and keeps the scrolls |
@@ -357,11 +360,13 @@ original test unchanged on its own persona. What the arms change beside the pers
   are the hunter-supplies ones above.
 - The preset has no town policy and names no Seven Signs members, so `TestLiveTownErrands` gives the arm the town
   persona's `Town` and idle drift, and `TestLiveSevenSignsJoin` names its member, as it does for the default one.
-- The Damage role's kit does not learn Heal (the Support role's), so `TestLiveTrainer` pins it in the arm's
-  `LearnSkills`; its line pins weapons by the account, so `TestLiveShadowRental` gives the arm `fighterGear`.
-- The assist order is the party feature's, which the preset lacks: `TestLiveArrows` plays its buying half and
-  the shots, and leaves the assist order and the GM's first hit on the wolf out (the archer's hunting core takes
-  the wolf in its sight).
+- The Damage role's kit does not learn Heal (the Support role's), so `TestLiveTrainer` and `TestLiveMysticStart`
+  pin it in the arm's `LearnSkills`.
+- The Damage role's hunter rents no shadow weapon (#1479, the gear model values a shadow weapon as bare hands), so
+  the `TestLiveShadowRental` arms play the Support role.
+- The assist order is the party feature's, which the preset lacks: the `TestLiveArrows` arms play the buying half
+  (the bow and its arrows bought, the bow worn only with arrows) and leave out the wolf, the shots and the assist
+  order; the shooting half waits on the party feature.
 
 Not played on the preset, each with its reason: `TestLiveTownIdle` and `TestLiveTownStuck` (the town persona's idle
 drift and town hops with no travel to a spot: the preset has neither unless a policy is given, and the
