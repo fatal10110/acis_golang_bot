@@ -203,6 +203,10 @@ var derivedKinds = []derivedList{
 	// for arrived; training's handler takes it (it is not written yet: the name is
 	// absent until then).
 	{of: facts.BookBought{}, names: []string{"booksBought"}},
+	// classchange emits it when the bot's class changed under its visit: the
+	// trainer's visit is due at once (training's trainClassChanged, which lands
+	// with training; a name no feature registered is dropped).
+	{of: facts.ClassChanged{}, names: []string{"trainClassChanged"}},
 	// orders emits it; the kernel's own handler takes it.
 	{of: facts.LogoutOrdered{}, names: []string{"logoutOrdered"}},
 }
