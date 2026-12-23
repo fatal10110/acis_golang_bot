@@ -94,8 +94,11 @@ jobs:
       # test that loads the datapack itself before raising -timeout and the
       # job's timeout-minutes with it.
       - name: Test
-        run: .github/scripts/gotest.sh -race -timeout 20m ./...
+        run: .github/scripts/gotest.sh -race -timeout 20m -- ./...
         env:
+          # internal/botclient's tests take longer than every other package's
+          # together: its tests are dealt out over 4 test processes.
+          GOTEST_SHARD: ./internal/botclient=4
           BOT_DATAPACK_XML: ${{ github.workspace }}/.acis-server/aCis_datapack/data/xml
           # It skips without the datapack and it checks the generated skill
           # table against it: the step fails when it did not run and pass.

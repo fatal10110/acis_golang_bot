@@ -6,13 +6,98 @@
 # go test's status, or with 1 when a top-level test named in GOTEST_MUST_PASS
 # (space separated) did not pass: a skipped test's output is dropped, so its
 # skip would otherwise go unseen.
+#
+# GOTEST_SHARD="<package>=<n>" splits that package's tests over n test
+# processes that run beside the other packages' (one package is one process,
+# and one of the CI job's packages takes longer than all the others together).
+# The flags then come first and the package patterns after a "--", so the
+# script can take the sharded package out of them:
+#   GOTEST_SHARD=./internal/botclient=4 gotest.sh -race -timeout 20m -- ./...
+# Every process gets the same flags. The tests of the sharded package are
+# listed by `go test -list` when the script runs and dealt out one by one, so
+# a test added later is in a shard without a change here, and the script
+# fails when a listed test did not start exactly once. The events of every
+# process are joined, so the summary, the counts and GOTEST_MUST_PASS see them
+# all, and the exit status is the first failing process's.
 set -uo pipefail
 
-events="$(mktemp)"
-trap 'rm -f "$events"' EXIT
+workdir="$(mktemp -d)"
+trap 'rm -rf "$workdir"' EXIT
+events="$workdir/events"
 
-go test -json "$@" >"$events"
-status=$?
+flags=() patterns=() split=0
+for arg in "$@"; do
+  if [ "$split" = 0 ] && [ "$arg" = -- ]; then
+    split=1
+  elif [ "$split" = 1 ]; then
+    patterns+=("$arg")
+  else
+    flags+=("$arg")
+  fi
+done
+
+if [ -z "${GOTEST_SHARD:-}" ]; then
+  go test -json "$@" >"$events"
+  status=$?
+else
+  shard_pkg="${GOTEST_SHARD%=*}"
+  shards="${GOTEST_SHARD##*=}"
+  if [ "$split" = 0 ] || [ "${#patterns[@]}" = 0 ] || [ "$shard_pkg" = "$GOTEST_SHARD" ] ||
+    ! [[ "$shards" =~ ^[1-9][0-9]*$ ]]; then
+    echo "gotest.sh: GOTEST_SHARD=<package>=<n> needs the flags, then --, then the package patterns" >&2
+    exit 2
+  fi
+  shard_pkg="$(go list "$shard_pkg")" || exit 2
+  mapfile -t rest < <(go list "${patterns[@]}" | grep -vxF "$shard_pkg")
+
+  pids=() names=()
+  if [ "${#rest[@]}" -gt 0 ]; then
+    go test -json "${flags[@]}" "${rest[@]}" >"$workdir/rest.json" &
+    pids+=($!) names+=(rest)
+  fi
+
+  # Test, Fuzz and Example lines only: `-list` also prints benchmarks and its
+  # own "ok" line, and TestMain is not listed.
+  go test "${flags[@]}" -list '.*' "$shard_pkg" >"$workdir/list.txt" || {
+    cat "$workdir/list.txt"
+    echo "gotest.sh: go test -list failed for $shard_pkg"
+    kill "${pids[@]}" 2>/dev/null
+    exit 1
+  }
+  grep -E '^(Test|Fuzz|Example)' "$workdir/list.txt" >"$workdir/tests.txt"
+  echo "$shard_pkg: $(wc -l <"$workdir/tests.txt") tests over $shards processes"
+  for ((k = 0; k < shards; k++)); do
+    # Dealt out by line, so the tests of one file land in different shards:
+    # one slow file does not make one slow shard.
+    awk -v n="$shards" -v k="$k" 'NR % n == k { printf "%s%s", sep, $0; sep = "|" }' "$workdir/tests.txt" >"$workdir/shard$k.txt"
+    [ -s "$workdir/shard$k.txt" ] || continue
+    go test -json "${flags[@]}" -run "^($(cat "$workdir/shard$k.txt"))\$" "$shard_pkg" >"$workdir/shard$k.json" &
+    pids+=($!) names+=("shard$k")
+  done
+
+  status=0
+  for pid in "${pids[@]}"; do
+    wait "$pid"
+    rc=$?
+    if [ "$rc" != 0 ] && [ "$status" = 0 ]; then status=$rc; fi
+  done
+  cat "$workdir"/*.json >"$events"
+
+  # Every listed test started in exactly one process.
+  problem="$(jq -nr --raw-input --slurpfile listed <(jq -R . "$workdir/tests.txt") --arg pkg "$shard_pkg" '
+    [inputs | fromjson? | select(.Action == "run" and .Package == $pkg and .Test != null and (.Test | contains("/") | not)) | .Test]
+    | group_by(.) as $runs
+    | ($listed - ($runs | map(.[0]))) as $missing
+    | ($runs | map(select(length > 1) | .[0])) as $twice
+    | (if ($missing | length) > 0 then "\($missing | length) listed tests did not start: \($missing[:5] | join(" "))" else empty end),
+      (if ($twice | length) > 0 then "\($twice | length) tests started twice: \($twice[:5] | join(" "))" else empty end)
+  ' "$events")"
+  if [ -n "$problem" ]; then
+    echo "$problem"
+    echo "gotest.sh: the shards of $shard_pkg did not run its tests exactly once"
+    status=1
+  fi
+fi
 
 # A line that is not a test event (a build error printed before the stream
 # started) is printed as it is. A passed or skipped test's output is dropped
