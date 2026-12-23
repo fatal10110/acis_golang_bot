@@ -85,5 +85,8 @@ func TestNilReceivers(t *testing.T) {
 	if a, ok := r.Approach(&live, t0); ok || a.Kind() != ActHold {
 		t.Errorf("a nil Visitor approached: %v %v", a.Kind(), ok)
 	}
+	if r.SpawnWalk(t0)(Point{}) {
+		t.Error("a nil Visitor walks to a spawn")
+	}
 	rec.GiveUp(Trip, StepStart, ReasonNone)
 }

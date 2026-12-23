@@ -29,14 +29,17 @@ func (c *fakeClock) NewTimer(time.Duration) botclient.Timer { panic("shop: a vis
 
 // visiting is the rig's shop with a visitor over a walker with no navigation,
 // and a recorder that writes to log.
-func (r *rig) visiting() *bytes.Buffer {
+func (r *rig) visiting() *bytes.Buffer { return r.visitingWith(nil) }
+
+// visitingWith is visiting with the party's answers for the visitor.
+func (r *rig) visitingWith(party errand.Party) *bytes.Buffer {
 	r.t.Helper()
 	var log bytes.Buffer
 	wk := walk.New(r.w, &fakeClock{now: t0}, nil, botmetrics.NewRegistry().NewBot(), nil, walk.Hooks{})
 	r.rebuild()
 	r.s.d.Visitor = errand.NewVisitor(errand.Config{
 		World: r.w, Walker: wk, Cfg: &botclient.BrainConfig{Persona: *r.p, Travel: r.tm},
-		AppearedAt: func() time.Time { return t0 },
+		AppearedAt: func() time.Time { return t0 }, Party: party,
 	})
 	r.s.d.Recorder = errand.NewRecorder(r.w, slog.New(slog.NewTextHandler(&log, nil)), nil)
 	return &log
@@ -272,9 +275,8 @@ func TestTeleported(t *testing.T) {
 	}
 }
 
-// TestEndShun checks a visit that gave up shuns its merchant, an armed one ends
-// with the next due at once, and a visit that leaves wants another merchant sells
-// is followed by one.
+// TestEndShun checks a visit that gave up shuns its merchant for errand.ShunFor
+// and waits retryGap, and an armed one ends with the next due at once.
 func TestEndShun(t *testing.T) {
 	r := newRig(t, nil)
 	r.bag(adena(100000))
