@@ -16,16 +16,44 @@ import (
 // opened, with adena coming in.
 func TestLiveMerchantBuySell(t *testing.T) {
 	t.Parallel()
+	liveMerchantBuySell(t, "m", armPresent)
+}
+
+// TestLiveMerchantBuySellHunterSupplies is TestLiveMerchantBuySell for the
+// hunter with supplies on the present brain (#1160).
+func TestLiveMerchantBuySellHunterSupplies(t *testing.T) {
+	t.Parallel()
+	liveMerchantBuySell(t, "m", armHunterPresent)
+}
+
+// TestLiveMerchantBuySellNewBrain is TestLiveMerchantBuySellHunterSupplies on
+// the new brain (internal/brain): the same persona, character, steps and
+// assertions, a bot of its own account.
+func TestLiveMerchantBuySellNewBrain(t *testing.T) {
+	t.Parallel()
+	liveMerchantBuySell(t, "m", armHunterNewBrain)
+}
+
+// liveMerchantBuySell is the scenario of TestLiveMerchantBuySell for a bot of
+// arm, an account of the group beside the arm's suffix.
+func liveMerchantBuySell(t *testing.T, group string, arm supplyArm) {
 	tg := Live(t, NeedGM, NeedDatapack)
 	alone(t, &townNPCs)
 	ctx := scenarioCtx(t, 9*time.Minute)
 	travel := travelMap(t, tg)
 	gm := enterGM(t, ctx, tg)
-	account, _ := tg.Account("m", 1)
+	account, _ := tg.Account(group+arm.suffix, 1)
 	f := runWatched(t, ctx, tg, account, botSetup{
 		class: &botclient.HumanFighter,
 		persona: func() botclient.Persona {
+			// The arms' persona with no idle drift, which the party scenarios'
+			// persona drops too: the bot moves only for what is asserted. The
+			// default arm's is partyPersona (no errand but the shop's, set below).
 			p := partyPersona()
+			if arm.persona != nil {
+				p = arm.persona()
+				p.IdleChance = 0
+			}
 			// A minimum it never reaches: every run buys, as far as its
 			// adena goes (the potions it bought before stay with it).
 			// Every value is a persona default (D6).
@@ -36,7 +64,8 @@ func TestLiveMerchantBuySell(t *testing.T) {
 			}
 			return p
 		},
-		brain: withTravel(travel),
+		brain:   withTravel(travel),
+		session: arm.session,
 	})
 	toGrocer(t, ctx, tg, gm, f)
 	from := f.seen()
