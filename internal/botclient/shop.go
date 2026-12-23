@@ -334,10 +334,12 @@ func (sh *shopVisit) end(now time.Time, shun bool) {
 // the town preparation gate (preparing) stays as it was. A search that found no
 // merchant waits shopRetry too, and the landing is a new place, a new search:
 // the teleport ends that wait, and only that one, not the wait of a visit that
-// ended or gave up (#1451).
-func (sh *shopVisit) teleported(now time.Time) {
+// ended or gave up (#1451), and not at the landing of a supply trip that goes
+// on (tripOn): the bot is only passing through, to the gatekeeper that takes it
+// to the town of its goal, and a visit on the way would come before the hop.
+func (sh *shopVisit) teleported(now time.Time, tripOn bool) {
 	if !sh.v.active() {
-		if !sh.missAt.IsZero() && sh.nextAt.Equal(sh.missAt) {
+		if !tripOn && !sh.missAt.IsZero() && sh.nextAt.Equal(sh.missAt) {
 			sh.nextAt = now
 		}
 		return

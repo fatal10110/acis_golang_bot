@@ -16,7 +16,7 @@ frame attribution are the present brain's.
 | the warp handler | `Warped(e, now, gk)`: the trip's end on the bot's own loading-screen teleport (`e.Fast` is none; the path's onward count is read from the trip), then `Arrival` for a landing |
 | the preparation gate | `Arm` (start unless a spot is held, death's `Hooks.Revived`, `Arrival`), `Start`, `Arrival`, `Preparing` (spots' hook; disarms lazily), `PrepArmed` (usemeter's and status's: a status must not open the gate), `ToSpot` (orders') |
 | the hooks of the trip below | `TripCause`, `Walks`, `SetGoal`, `SetWalk` (the trip's `SupplyCause`, `SupplyWalk`, `SetGoal`, `SetWalk`); `Active` (death's `TripActive`) |
-| the shop's | `LoadSendsHome` (D71 row 19) |
+| the shop's | `LoadSendsHome` (D71 row 19), `Active` (the shop's `SupplyActive`, #1451) |
 | the errand | `Errand(now)`: name "supply", `Town() == true`, no visits, `Drop` ends the trip and the gatekeeper trip it carries (`Trip.End(now, 0)`, no give-up) |
 
 Every exported method is nil-safe and called on nil in `nil_test.go` (reflection over the method

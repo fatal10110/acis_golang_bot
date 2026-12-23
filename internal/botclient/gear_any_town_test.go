@@ -202,11 +202,6 @@ func TestGearTownEscape(t *testing.T) {
 		t.Fatalf("trip goal = %v, want Giran", b.supplyTrip.goal)
 	}
 	b.world.Objects = map[int32]*Object{}
-	// The first decision searched for a merchant in reach and found none, which
-	// a landing ends the wait of (#1451): the Oren smith is within reach of the
-	// landing, and a visit there would come before the hop. The shop is kept
-	// out of this test, which is the trip's.
-	b.shop.nextAt = now.Add(time.Hour)
 	land := now.Add(21 * time.Second)
 	if err := b.handle([]Event{TeleportToLocation{ObjectID: selfID, Pos: Point{X: 5500}}}, land); err != nil {
 		t.Fatal(err)

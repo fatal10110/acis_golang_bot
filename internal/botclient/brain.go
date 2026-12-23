@@ -930,11 +930,14 @@ func (b *Brain) handle(batch []Event, now time.Time) error {
 					b.arenaTeleported(now, gk)
 					b.siegeTeleported()
 					b.tripTeleported(now)
-					b.shop.teleported(now)
 					b.shadowTeleported()
 					b.exchangeTeleported()
 					b.dyesTeleported()
-					if b.supplyTeleported(now, gk) {
+					// The shop reads whether the supply trip goes on from this
+					// landing (#1451), so it comes after the trip's own.
+					arrived := b.supplyTeleported(now, gk)
+					b.shop.teleported(now, b.supplyTrip.active())
+					if arrived {
 						b.townArrival()
 					}
 				}

@@ -100,3 +100,38 @@ func TestTeleportedKeepsShun(t *testing.T) {
 		t.Error("a visit started to a merchant that is still left alone")
 	}
 }
+
+// TestLandedKeepsSearchGapOnATrip checks the landing of a supply trip that goes
+// on keeps the wait of a search that found no merchant, and the landing with no
+// trip under way ends it (#1451). Teleported (the errand's drop) ends it either
+// way.
+func TestLandedKeepsSearchGapOnATrip(t *testing.T) {
+	later := t0.Add(time.Minute)
+	tests := []struct {
+		name     string
+		hook     func() bool
+		land     func(s *Shop, now time.Time)
+		wantNext time.Time
+	}{
+		{name: "no hook", land: (*Shop).Landed, wantNext: later},
+		{name: "no trip under way", hook: func() bool { return false }, land: (*Shop).Landed, wantNext: later},
+		{name: "a trip that goes on", hook: func() bool { return true }, land: (*Shop).Landed, wantNext: t0.Add(retryGap)},
+		{name: "a trip that goes on, the errand's drop", hook: func() bool { return true }, land: (*Shop).Teleported, wantNext: later},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			r := newRig(t, nil)
+			r.bag(adena(100000))
+			r.visiting()
+			r.p.Shop.Reach = 500
+			r.s.Hooks().SupplyActive = tt.hook
+			if r.s.start(t0) {
+				t.Fatal("a visit started with no merchant in reach")
+			}
+			tt.land(r.s, later)
+			if !r.s.nextAt.Equal(tt.wantNext) {
+				t.Errorf("nextAt %v, want %v", r.s.nextAt, tt.wantNext)
+			}
+		})
+	}
+}

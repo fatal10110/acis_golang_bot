@@ -90,6 +90,9 @@ type Hooks struct {
 	// which sheds the junk, so a visit sells what junk it has (supplytrip's
 	// loadSendsHome; D71 row 19): false.
 	LoadSendsHome func() bool
+	// SupplyActive reports whether a supply trip is under way (supplytrip's
+	// Active): after a landing that is one that goes on (#1451): false.
+	SupplyActive func() bool
 	// ShopGoal is the gear pieces the market's shop goal wants bought first
 	// (market's shopGoal; D71 row 17): none.
 	ShopGoal func() []int32

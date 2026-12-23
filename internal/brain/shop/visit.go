@@ -153,9 +153,23 @@ func (s *Shop) shun(npcID int32, until time.Time) {
 // was. A search that found no merchant waits retryGap too, and the landing is a
 // new place, a new search: the teleport ends that wait, and only that one, not
 // the wait of a visit that ended or gave up (#1451). Off: nothing.
-func (s *Shop) Teleported(now time.Time) {
+func (s *Shop) Teleported(now time.Time) { s.teleported(now, false) }
+
+// Landed is Teleported for the bot's own loading-screen teleport (the handler
+// shopWarp, after supplyWarp): the landing of a supply trip that goes on, to the
+// gatekeeper that takes the bot to the town of its goal, leaves the wait of a
+// search that found no merchant in place (Hooks.SupplyActive), as a visit on the
+// way would come before the hop (#1451). Off: nothing.
+func (s *Shop) Landed(now time.Time) {
+	if s == nil {
+		return
+	}
+	s.teleported(now, s.d.Hooks.SupplyActive != nil && s.d.Hooks.SupplyActive())
+}
+
+func (s *Shop) teleported(now time.Time, tripOn bool) {
 	if !s.Active() {
-		if s.missed() {
+		if s.missed() && !tripOn {
 			s.nextAt = now
 		}
 		return
