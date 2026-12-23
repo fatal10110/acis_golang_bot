@@ -10,6 +10,7 @@ package botclient_test
 
 import (
 	"cmp"
+	"reflect"
 	"slices"
 	"testing"
 	"time"
@@ -585,4 +586,305 @@ func TestSpecPartyLootAsideIsNotSold(t *testing.T) {
 			l.wantShop(5*time.Second, sale(tt.want...))
 		})
 	}
+}
+
+// plTown is where the board's town stands: the landing of the gatekeeper's
+// trip.
+var plTown = botclient.Point{X: botclient.TravelDest}
+
+// plBoardMember is a member of the workshop's party that, after its party
+// ended and its hand-over failed (the workshop out of sight), keeps the ore it
+// gained aside, and then runs out of potions: its supply trip walks to the
+// gatekeeper and lands in the town of board, with the workshop listed there
+// when listed. The potions' stack and the gatekeeper's are those of
+// arrivesByGatekeeper.
+func plBoardMember(t *testing.T, board *botclient.StoreRegistry, listed bool) (*logged, *botclient.GroundClaims) {
+	t.Helper()
+	const potion, coin int32 = 0x30000001, 0x30000002
+	ground := botclient.NewGroundClaims()
+	cfg := supplyConfig(t)
+	cfg.Ground, cfg.Market = ground, board
+	// A bot whose party leader is gone waits for it before its trip (rule
+	// leader); the party's end is the workshop's here, not a wait.
+	cfg.Persona.Recover.LeaderWait = 0
+	botclient.WithWorkshopRecipes(cfg.Travel)
+	l := newLogged(t, cfg)
+	self := me(0, 5, 0)
+	self.Pos, self.MaxLoad = botclient.GateFrom, 100000
+	near := leader
+	near.Pos = botclient.Point{X: botclient.GateFrom.X + 50}
+	l.enter(self, itemGained(coin, adenaTemplate, 5000), itemGained(potion, botclient.LesserPotion, 20), near,
+		botclient.PartySmallWindowAll{LeaderID: leaderID, Loot: botclient.LootFindersKeepers, Members: []botclient.PartyMember{leaderRow}})
+	l.plKeep(ground, 2*time.Second)
+	l.feed(plOre(3))
+	l.plKeep(ground, 2*time.Second)
+	l.feed(botclient.DeleteObject{ObjectID: leaderID}, botclient.PartySmallWindowDeleteAll{})
+	l.plPlay(10 * time.Second)
+	if aside := l.record("party loot: crafting items kept aside for a later hand-over"); aside["items"] != float64(1) {
+		t.Fatalf("kept aside %v, want the ore", aside)
+	}
+	l.feed(botclient.InventoryUpdate{Changes: []botclient.ItemChange{{State: botclient.ItemRemoved, Item: botclient.Item{ObjectID: potion, TemplateID: botclient.LesserPotion}}}})
+	l.asksGatekeeperList()
+	l.asksGatekeeperTown()
+	if listed {
+		botclient.BoardPublish(t, board, plTown, botclient.BoardWorkshopAt(leaderID, 5), l.now)
+	}
+	l.feed(botclient.TeleportToLocation{ObjectID: selfID, Pos: plTown})
+	return l, ground
+}
+
+// Features: party, trade, crafting, market, trip.
+//
+// A member whose hand-over did not settle posts what it keeps aside on the
+// market board at its next town visit, at price 0, naming its workshop as the
+// only crafter, when that workshop has a listing in that town: once per visit.
+// With no listing there is no post.
+func TestSpecPartyLootPostsTheKeptOre(t *testing.T) {
+	for _, listed := range []bool{true, false} {
+		t.Run(map[bool]string{true: "the workshop listed in the town", false: "no listing"}[listed], func(t *testing.T) {
+			board := botclient.NewStoreRegistry([]botclient.Point{plTown}, nil, 5, 150)
+			l, _ := plBoardMember(t, board, listed)
+			l.plPlay(20 * time.Second)
+			posts := board.CraftPosts(l.now)
+			if !listed {
+				if len(posts) != 0 {
+					t.Fatalf("posts %+v with no listing of the workshop", posts)
+				}
+				return
+			}
+			want := botclient.CraftPost{Customer: selfID, Crafters: []int32{leaderID}, Rows: []botclient.BoardRow{{Item: botclient.WorkshopOre, Count: 3}}, State: "posted"}
+			if len(posts) != 1 || !reflect.DeepEqual(posts[0], want) {
+				t.Fatalf("posts %+v, want %+v", posts, want)
+			}
+		})
+	}
+}
+
+// plBoardReady is a member that posted its kept ore on the board, whose
+// workshop stands ready beside it in town, with its trade request sent and the
+// trade open with its ore offered.
+func plBoardReady(t *testing.T) (*logged, *botclient.StoreRegistry) {
+	t.Helper()
+	board := botclient.NewStoreRegistry([]botclient.Point{plTown}, nil, 5, 150)
+	l, _ := plBoardMember(t, board, true)
+	l.plPlay(20 * time.Second)
+	if !board.StandReady(selfID, leaderID, plTown, l.now) {
+		t.Fatalf("no post to claim: %+v", board.CraftPosts(l.now))
+	}
+	standing := leader
+	standing.Pos = botclient.Point{X: plTown.X + 30}
+	l.feed(standing)
+	req := botwire.ClientTradeRequest{ObjectID: leaderID}
+	fs := l.plPlay(time.Minute)
+	if n, rules := fs.count(req), fs.rulesOf(req); n != 1 || rules[0] != "handover" {
+		t.Fatalf("%d trade requests by %v, want one by handover", n, rules)
+	}
+	l.feed(botclient.TradeStart{PartnerID: leaderID, Items: []botclient.TradeItem{plOreRow(3)}})
+	return l, board
+}
+
+// Features: party, trade, crafting, market, trip.
+//
+// The member's side of a posted crafting hand-over once its workshop stands
+// ready: one trade request to it (rule handover), one add of the row, its
+// confirm after the workshop's and within the trade's range; the settled trade
+// ends the keep (handed) and marks the post done.
+func TestSpecPartyLootBoardHandOverTrade(t *testing.T) {
+	l, board := plBoardReady(t)
+	l.want(5*time.Second, "prompt", botwire.ClientAddTradeItem{ObjectID: plOreObj, Count: 3})
+	l.feed(botclient.TradeOwnAdd{Item: plOreRow(3)})
+	if fs := l.plPlay(5 * time.Second); fs.count(botwire.ClientTradeDone{Confirm: true}) != 0 {
+		t.Fatal("the member confirmed before the workshop")
+	}
+	// The workshop confirms, standing out of range: the member waits for it.
+	l.feed(botclient.TeleportToLocation{ObjectID: leaderID, Pos: botclient.Point{X: plTown.X + 315}}, botclient.TradePressOtherOk{})
+	if fs := l.plPlay(5 * time.Second); fs.count(botwire.ClientTradeDone{Confirm: true}) != 0 {
+		t.Fatal("the member confirmed with its workshop out of range")
+	}
+	l.feed(botclient.TeleportToLocation{ObjectID: leaderID, Pos: botclient.Point{X: plTown.X + 30}})
+	l.want(5*time.Second, "prompt", botwire.ClientTradeDone{Confirm: true})
+	l.feed(botclient.TradePressOwnOk{}, botclient.SendTradeDone{Success: true},
+		botclient.InventoryUpdate{Changes: []botclient.ItemChange{{State: botclient.ItemRemoved, Item: botclient.Item{ObjectID: plOreObj, TemplateID: botclient.WorkshopOre, Count: 3}}}})
+	if why := l.record("party loot: crafting items no longer kept aside")["why"]; why != "handed" {
+		t.Fatalf("the keep ended for %v, want handed", why)
+	}
+	if posts := board.CraftPosts(l.now); len(posts) != 1 || posts[0].State != "done" {
+		t.Fatalf("posts %+v, want the post done", posts)
+	}
+}
+
+// Features: party, trade, crafting, market, trip.
+//
+// A member cancels a crafting hand-over's trade when its workshop offers
+// anything; the trade that does not settle leaves the keep standing and the
+// post ready, for the next try.
+func TestSpecPartyLootBoardHandOverCancels(t *testing.T) {
+	l, board := plBoardReady(t)
+	l.want(5*time.Second, "prompt", botwire.ClientAddTradeItem{ObjectID: plOreObj, Count: 3})
+	l.feed(botclient.TradeOtherAdd{Item: botclient.TradeItem{ObjectID: 900, TemplateID: adenaTemplate, Count: 1}})
+	l.want(5*time.Second, "prompt", botwire.ClientTradeDone{Confirm: false})
+	l.feed(botclient.SendTradeDone{})
+	if posts := board.CraftPosts(l.now); len(posts) != 1 || posts[0].State == "done" {
+		t.Fatalf("posts %+v after a trade that did not settle, want the post not done", posts)
+	}
+	if n := l.count("party loot: crafting items no longer kept aside"); n != 0 {
+		t.Fatalf("%d ends of the keep after a trade that did not settle, want none", n)
+	}
+}
+
+// plCrafter is a workshop on its town spell's sessions step over board, with
+// no keeper to look at and nothing to craft, so that its sessions start at once
+// and it claims a post that names it; the member that posts stands in sight at
+// the leader's place. weight is the weight of an ore, load how loaded the
+// workshop is of a capacity of 1000.
+func plCrafter(t *testing.T, board *botclient.StoreRegistry, weight, load int32) *logged {
+	t.Helper()
+	cfg := workshopConfig(nil)
+	cfg.Market, cfg.Stores = board, board
+	if weight > 0 {
+		botclient.SetWeights(cfg.Travel, map[int32]int32{botclient.WorkshopOre: weight, botclient.WorkshopGem: weight})
+	}
+	self := me(botclient.DwarvenFighterID, 20, 0)
+	self.Load, self.MaxLoad = load, 1000
+	l := newLogged(t, cfg)
+	l.skipsUndecoded = true
+	l.enter(workshopBurst(workshopBook(), nil, self, leader)...)
+	return l
+}
+
+// plBoardPost is the board of the town at the origin, the member's post of
+// rows for crafter on it.
+func plBoardPost(t *testing.T, crafter int32, rows ...botclient.BoardRow) *botclient.StoreRegistry {
+	t.Helper()
+	board := botclient.NewStoreRegistry([]botclient.Point{{}}, nil, 5, 150)
+	if !board.PostCraftRows(leaderID, crafter, botclient.Point{}, specStart, rows...) {
+		t.Fatal("the origin is in no town of the board")
+	}
+	return board
+}
+
+// Features: party, trade, crafting, workshop, market.
+//
+// A workshop in its sessions step claims a member's crafting hand-over that
+// names it and whose rows are all crafting items it can take without a load
+// past the half-speed band: the board shows it ready and the workshop opens no
+// store meanwhile. A post it cannot take stays posted: one naming another
+// workshop, one with a row that is no crafting item, one that would overload it.
+func TestSpecPartyLootWorkshopClaimsCraftHandOver(t *testing.T) {
+	ore, gem := botclient.BoardRow{Item: botclient.WorkshopOre, Count: 3}, botclient.BoardRow{Item: botclient.WorkshopGem, Count: 2}
+	for _, tt := range []struct {
+		name         string
+		crafter      int32
+		rows         []botclient.BoardRow
+		weight, load int32
+		claims       bool
+	}{
+		{name: "an ore", crafter: selfID, rows: []botclient.BoardRow{ore}, claims: true},
+		{name: "an ore and a gem", crafter: selfID, rows: []botclient.BoardRow{ore, gem}, claims: true},
+		{name: "a row that is no crafting item", crafter: selfID, rows: []botclient.BoardRow{ore, {Item: adenaTemplate, Count: 10}}},
+		{name: "a post naming another workshop", crafter: psTalbotID, rows: []botclient.BoardRow{ore}},
+		{name: "a load past the half-speed band", crafter: selfID, rows: []botclient.BoardRow{ore}, weight: 100, load: 500},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			board := plBoardPost(t, tt.crafter, tt.rows...)
+			l := plCrafter(t, board, tt.weight, tt.load)
+			fs := l.plPlay(time.Minute)
+			posts := board.CraftPosts(l.now)
+			if len(posts) != 1 || (posts[0].State == "ready") != tt.claims || (posts[0].State == "posted") == tt.claims {
+				t.Fatalf("posts %+v, want a claim %v", posts, tt.claims)
+			}
+			open := botwire.EncodeRequestActionUse(botwire.ActionDwarvenManufacture)
+			if opened := fs.countRaw(open) > 0; opened == tt.claims {
+				t.Fatalf("workshop opened a store: %v, want %v", opened, !tt.claims)
+			}
+		})
+	}
+}
+
+// plClaimed is a workshop (an ore weighs 100 of its 1000, and a gem too) that
+// claimed the member's post of three ore and two gems and stands ready, loaded
+// with load by the time the member asks for the trade, which it accepts, and
+// the trade open with nothing in it.
+func plClaimed(t *testing.T, load int32) (*logged, *botclient.StoreRegistry) {
+	t.Helper()
+	board := plBoardPost(t, selfID, botclient.BoardRow{Item: botclient.WorkshopOre, Count: 3}, botclient.BoardRow{Item: botclient.WorkshopGem, Count: 2})
+	l := plCrafter(t, board, 100, 0)
+	l.plPlay(time.Minute)
+	if posts := board.CraftPosts(l.now); len(posts) != 1 || posts[0].State != "ready" {
+		t.Fatalf("posts %+v, want ready", posts)
+	}
+	if load > 0 {
+		loaded := me(botclient.DwarvenFighterID, 20, 0)
+		loaded.Load, loaded.MaxLoad = load, 1000
+		l.feed(loaded)
+	}
+	l.feed(botclient.SendTradeRequest{SenderID: leaderID})
+	l.want(10*time.Second, "prompt", botwire.ClientAnswerTradeRequest{Accept: true})
+	l.feed(botclient.TradeStart{PartnerID: leaderID})
+	return l, board
+}
+
+// Features: party, trade, crafting, workshop, market.
+//
+// A workshop that claimed a crafting hand-over takes the rows of its post and
+// nothing else: it offers nothing, confirms once every row is in, once, and
+// the settled trade marks the post done; an item or a count the post does not
+// name, an offer of its own, or a load past the half-speed band cancels the
+// trade, and a member out of range is waited for.
+func TestSpecPartyLootWorkshopTakesCraftHandOver(t *testing.T) {
+	oreRow, gemRow := plOreRow(3), plGemRow(2)
+	confirm := botwire.ClientTradeDone{Confirm: true}
+	cancel := botwire.ClientTradeDone{Confirm: false}
+	t.Run("every row in", func(t *testing.T) {
+		l, board := plClaimed(t, 0)
+		l.feed(botclient.TradeOtherAdd{Item: oreRow})
+		if fs := l.plPlay(10 * time.Second); fs.count(confirm) != 0 {
+			t.Fatal("the workshop confirmed with a row missing")
+		}
+		l.feed(botclient.TradeOtherAdd{Item: gemRow})
+		l.want(10*time.Second, "prompt", confirm)
+		if fs := l.plPlay(20 * time.Second); fs.count(confirm) != 0 {
+			t.Fatal("the workshop confirmed twice")
+		}
+		l.feed(botclient.TradePressOwnOk{}, botclient.TradePressOtherOk{}, botclient.SendTradeDone{Success: true},
+			botclient.InventoryUpdate{Changes: []botclient.ItemChange{
+				{State: botclient.ItemAdded, Item: botclient.Item{ObjectID: plOreObj, TemplateID: botclient.WorkshopOre, Count: 3}},
+				{State: botclient.ItemAdded, Item: botclient.Item{ObjectID: plGemObj, TemplateID: botclient.WorkshopGem, Count: 2}},
+			}})
+		if posts := board.CraftPosts(l.now); len(posts) != 1 || posts[0].State != "done" {
+			t.Fatalf("posts %+v, want the post done", posts)
+		}
+	})
+	for _, tt := range []struct {
+		name string
+		play func(l *logged)
+	}{
+		{"an item the post does not name", func(l *logged) {
+			l.feed(botclient.TradeOtherAdd{Item: botclient.TradeItem{ObjectID: 900, TemplateID: adenaTemplate, Count: 10}})
+		}},
+		{"more of an item than the post names", func(l *logged) { l.feed(botclient.TradeOtherAdd{Item: plOreRow(4)}) }},
+		{"an offer of its own", func(l *logged) {
+			l.feed(botclient.TradeOwnAdd{Item: botclient.TradeItem{ObjectID: 901, TemplateID: adenaTemplate, Count: 1}})
+		}},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			l, _ := plClaimed(t, 0)
+			tt.play(l)
+			l.want(10*time.Second, "prompt", cancel)
+		})
+	}
+	t.Run("a load past the band", func(t *testing.T) {
+		l, _ := plClaimed(t, 300)
+		l.feed(botclient.TradeOtherAdd{Item: oreRow}, botclient.TradeOtherAdd{Item: gemRow})
+		l.want(10*time.Second, "prompt", cancel)
+	})
+	t.Run("the member out of range", func(t *testing.T) {
+		l, _ := plClaimed(t, 0)
+		l.feed(botclient.TeleportToLocation{ObjectID: leaderID, Pos: pfFar}, botclient.TradeOtherAdd{Item: oreRow}, botclient.TradeOtherAdd{Item: gemRow})
+		if fs := l.plPlay(10 * time.Second); fs.count(confirm) != 0 {
+			t.Fatal("the workshop confirmed with the member out of range")
+		}
+		l.feed(botclient.TeleportToLocation{ObjectID: leaderID, Pos: botclient.Point{X: 50}})
+		l.want(10*time.Second, "prompt", confirm)
+	})
 }
