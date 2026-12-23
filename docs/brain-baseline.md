@@ -79,6 +79,30 @@ is about 6 microseconds of one core. Nothing fails on these numbers; CI prints t
 common arm, so it is compared by each package's own benchmark, the present one through the driver's
 frame copy (88 B, 2 allocs) and the new one through a writer that counts.
 
+### One step, the hunter with the supplies on both brains (#1160)
+
+The same benchmarks with the hunter with supplies (`botclient.HunterSuppliesPersona`: the hunting core, the shop
+and the supply trip) beside the hunter, `-bench BenchmarkBrains -benchmem -count=3`, the middle of the three,
+go1.27.1 linux/amd64, AMD Ryzen 7 5800X (WSL), 2026-12-23. The load average was 2.5 at the start and 1.7 at the
+end, with one live e2e scenario running on the box, so the numbers are good to about 10 %, and a column pair is
+from one run. The sub-benchmarks are named `<persona>/<crowd>/<brain>` (`hunter/alone/present`,
+`supplies/crowd/new`, ...); the bot has no travel map, so the shop has no merchant to visit and a decision finds
+only the rows' own bookkeeping, as in the table above, and writes the same 0.099 frames a decision.
+
+| Step | Hunter, present | Hunter, new | Supplies, present | Supplies, new |
+| --- | --- | --- | --- | --- |
+| Decision, alone | 3,054 ns, 1,374 B, 16 allocs | 3,545 ns, 2,909 B, 12 allocs | 2,997 ns, 1,374 B, 16 allocs | 3,098 ns, 2,909 B, 12 allocs |
+| Decision, crowd of 30 | 3,543 ns, 1,374 B, 16 allocs | 3,349 ns, 2,909 B, 12 allocs | 3,325 ns, 1,374 B, 16 allocs | 3,336 ns, 2,909 B, 12 allocs |
+| Batch of 21 events, crowd of 30 | 3,949 ns, 352 B, 1 alloc | 4,325 ns, 352 B, 1 alloc | 3,952 ns, 352 B, 1 alloc | 4,304 ns, 352 B, 1 alloc |
+
+Read: the shop and the supply trip add nothing a decision or a batch pays for on either brain (the same bytes
+and allocations as the hunter's, a time inside the run-to-run spread of the three runs, which is 5 to 10 %: the
+hunter's present brain ran 2,978 to 3,151 ns alone). The new brain's decision stays between 0.95 and 1.2
+times the present brain's CPU through the driver and allocates 2.1 times the bytes in fewer objects, as for the
+hunter, and its batch costs about 1.1 times. This does not measure a visit or a trip (no travel map, so no
+merchant and no scroll): the cost of those is the live scenarios' wall time, not a decision's. Nothing fails on
+these numbers; CI prints them.
+
 ## The meter beside the brain (ME5)
 
 The meter is one `session meter` line per session. The brain's own figures are its `bot: died`
