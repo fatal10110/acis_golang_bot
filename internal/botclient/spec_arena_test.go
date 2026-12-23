@@ -6,9 +6,13 @@ package botclient_test
 // the specs bound it.
 
 import (
+	"strconv"
 	"testing"
 	"time"
 
+	"github.com/fatal10110/acis_golang/shared/model/location"
+	"github.com/fatal10110/acis_golang/shared/model/restart"
+	"github.com/fatal10110/acis_golang/shared/model/travel"
 	"github.com/fatal10110/acis_golang/shared/model/zone"
 	"github.com/fatal10110/acis_golang_bot/internal/botclient"
 	"github.com/fatal10110/acis_golang_bot/internal/botwire"
@@ -529,5 +533,202 @@ func TestSpecArenaPicksByRow(t *testing.T) {
 			first, _ := arenaSpecTrip(s, arenaSpecFirst+10*time.Minute)
 			arenaSpecWalksIn(s, first, tt.to)
 		})
+	}
+}
+
+// The ground of the arena trips by gatekeeper: the keeper at x 2000 takes the
+// bot to the town of a second keeper for arenaSpecFare, that one takes it
+// back for arenaSpecBack. The bot farms at x 700 with a reach of 4000.
+const (
+	arenaSpecFare   int32 = 1000
+	arenaSpecBack   int32 = 700
+	arenaSpecKeeper int32 = 0x20000019
+)
+
+// arenaSpecGateMap is the travel map of the gatekeeper trips: the keeper of
+// the specs' ground at (2000, 0) whose one destination is the landing next to
+// the second keeper at there, and that one's way back, with the arenas zones.
+func arenaSpecGateMap(there botclient.Point, arenas ...datapack.Zone) *botclient.TravelMap {
+	at := func(p botclient.Point) []datapack.Position { return []datapack.Position{{X: p.X, Y: p.Y}} }
+	tp := func(p botclient.Point, price int32) travel.Teleport {
+		return travel.Teleport{Kind: travel.KindStandard, PriceID: 57, PriceCount: int(price), Location: location.Location{X: int(p.X), Y: int(p.Y)}}
+	}
+	const second = botclient.GatekeeperNPC + 1
+	here := botclient.Point{X: 2000}
+	m := botclient.NewTravelMap(&datapack.Datapack{
+		NPCs: map[int32]datapack.NPC{
+			botclient.GatekeeperNPC: {ID: botclient.GatekeeperNPC, Type: "Gatekeeper"},
+			second:                  {ID: second, Type: "Gatekeeper"},
+		},
+		Spawnlist: &datapack.Spawnlist{Makers: []*datapack.Maker{{Name: "towns", Spawns: []datapack.Spawn{
+			{NPCID: botclient.GatekeeperNPC, Positions: at(here)},
+			{NPCID: second, Positions: at(there)},
+		}}}},
+		Teleports: travel.TeleportTable{
+			int(botclient.GatekeeperNPC): {tp(botclient.Point{X: there.X + 100, Y: there.Y}, arenaSpecFare)},
+			int(second):                  {tp(botclient.Point{X: here.X + 50}, arenaSpecBack)},
+		},
+		Restarts: &restart.Table{},
+	}, botclient.SupplyConfig{})
+	botclient.ArenaSpecZones(m, arenas...)
+	return m
+}
+
+// arenaSpecGateConfig is arenaSpecConfig over arenaSpecGateMap with the second
+// keeper at there: the bot reaches 4000 on foot and wanders no farther for a
+// spot.
+func arenaSpecGateConfig(t *testing.T, there botclient.Point, arena datapack.Zone) botclient.BrainConfig {
+	t.Helper()
+	cfg := arenaSpecConfig(t, arena)
+	cfg.Travel = arenaSpecGateMap(there, arena)
+	cfg.Persona.Spots.MaxTravel, cfg.Persona.Spots.Wander = 4000, 4000
+	return cfg
+}
+
+// arenaSpecGates plays the arena trip's gatekeeper leg of s as the server
+// answers it, all of the rule "arena": the leg to the keeper at (2000, 0), the clicks and the talk, the
+// request for the teleport list and the destination 0, and lands the bot at
+// landing.
+func arenaSpecGates(s *spec, landing botclient.Point) {
+	s.t.Helper()
+	var stand botclient.Point
+	deadline := s.now.Add(arenaSpecFirst + 10*time.Minute)
+	for {
+		rule, p := s.next(deadline.Sub(s.now))
+		if m, ok := p.(botwire.ClientMoveBackwardToLocation); ok && rule == "arena" {
+			stand = botclient.Point(m.To)
+			break
+		}
+	}
+	s.feed(botclient.StopMove{ObjectID: selfID, Pos: stand})
+	click := botwire.ClientAction{ObjectID: arenaSpecKeeper, Origin: botwire.Point{X: stand.X, Y: stand.Y}}
+	link := func(cmd string) botwire.ClientRequestBypassToServer {
+		return botwire.ClientRequestBypassToServer{Command: "npc_" + strconv.Itoa(int(arenaSpecKeeper)) + "_" + cmd}
+	}
+	s.want(10*time.Second, "arena", click)
+	s.feed(botclient.MyTargetSelected{ObjectID: arenaSpecKeeper})
+	s.want(10*time.Second, "arena", click)
+	s.feed(botclient.NpcHtmlMessage{ObjectID: arenaSpecKeeper, HTML: botclient.GatekeeperPage(arenaSpecKeeper)})
+	s.want(10*time.Second, "arena", link("teleport_request"))
+	s.feed(botclient.NpcHtmlMessage{ObjectID: arenaSpecKeeper, HTML: botclient.GatekeeperList(arenaSpecKeeper, 0)})
+	s.want(10*time.Second, "arena", link("teleport 0"))
+	s.feed(botclient.TeleportToLocation{ObjectID: selfID, Pos: landing})
+	if _, p := s.next(10 * time.Second); p != botwire.ClientPacket(botwire.ClientAppearing{}) {
+		s.t.Fatalf("frame after the teleport = %#v, want the appearing", p)
+	}
+	self := me(0, 20, 0)
+	self.Pos = landing
+	s.feed(self)
+}
+
+// arenaSpecGateSpec is a bot of cfg at its spot with the adena it carries and
+// the keeper in sight.
+func arenaSpecGateSpec(t *testing.T, cfg botclient.BrainConfig, adena int32) *spec {
+	t.Helper()
+	return arenaSpecAtSpot(t, cfg, me(0, 20, 0), itemGained(adenaStackID, adenaItem, adena),
+		botclient.NPCInfo{ObjectID: arenaSpecKeeper, NPCID: botclient.GatekeeperNPC, Pos: botclient.Point{X: 2000}})
+}
+
+// Features: arena, trip.
+//
+// An arena out of the bot's walking reach is gone to by the gatekeeper when its
+// adena pays the fare and the way back (#947): the bot takes the keeper's
+// teleport (the rule "travel"), lands next to the arena and walks to its
+// middle (the rule "arena"). One adena short of the way back, the trip is
+// skipped: no frame of the trip comes, whatever time passes, and the bot keeps
+// its spot.
+func TestSpecArenaByGatekeeperNeedsTheWayBack(t *testing.T) {
+	arena := arenaSpecBox(5700, 6700, -1000, 1000)
+	there := botclient.Point{X: 5300}
+	for _, tt := range []struct {
+		name  string
+		adena int32
+		trip  bool
+	}{
+		{name: "the fare and the way back", adena: arenaSpecFare + arenaSpecBack, trip: true},
+		{name: "one short of the way back", adena: arenaSpecFare + arenaSpecBack - 1},
+		{name: "the fare only", adena: arenaSpecFare},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			cfg := arenaSpecGateConfig(t, there, arena)
+			s := arenaSpecGateSpec(t, cfg, tt.adena)
+			if !tt.trip {
+				// The trip is due ten minutes in: skipped, it leaves the bot at
+				// its spot, which stays its own.
+				sent := s.played(arenaSpecFirst + 10*time.Minute)
+				if _, ok := cfg.Spots.Claim([]int{0}); ok {
+					t.Fatal("the spot was given back by a trip that was skipped")
+				}
+				for _, f := range append(sent, s.played(4*time.Hour)...) {
+					switch f.Rule {
+					case "arena", "arena leave", "arena fight", "travel":
+						t.Fatalf("frame of rule %q with no way back paid: %x", f.Rule, f.Frame)
+					}
+				}
+				return
+			}
+			arenaSpecGates(s, botclient.Point{X: there.X + 100})
+			first, _ := arenaSpecTrip(s, 5*time.Minute)
+			arenaSpecWalksIn(s, first, botclient.Point{X: 6200})
+		})
+	}
+}
+
+// Features: arena, pvp.
+//
+// A cast in flight when the stay is over is stopped with an Esc, once, while the
+// server still honours it, before the leave's stop move: the rule "arena leave"
+// writes the RequestTargetCancel, nothing more for the same cast, and the stop
+// move once the cast is over.
+func TestSpecArenaLeaveEscapesACastInFlight(t *testing.T) {
+	const windStrike int32 = 1177
+	cfg := arenaSpecConfig(t)
+	s := arenaSpecAtSpot(t, cfg, me(botclient.ClassHumanMystic, 20, 0), knows(windStrike), arenaSpecPlayer(arenaSpecOther, "Other", 1, 4300))
+	first, _ := arenaSpecTrip(s, arenaSpecFirst+10*time.Minute)
+	arenaSpecWalksIn(s, first, arenaSpecMiddle)
+	in := s.now
+	if acts := arenaSpecActs(s.played(20*time.Minute - 30*time.Second - s.now.Sub(in))); len(acts) != 0 {
+		t.Fatalf("a frame of rule %q before the stay's end: %x", acts[0].Rule, acts[0].Frame)
+	}
+	s.feed(botclient.MagicSkillUse{CasterID: selfID, TargetID: arenaSpecOther, SkillID: windStrike, Level: 1, HitTime: 90 * time.Second, Reuse: 8 * time.Second})
+	rule, p := arenaSpecNext(s, time.Minute)
+	if _, ok := p.(botwire.ClientRequestTargetCancel); rule != "arena leave" || !ok {
+		t.Fatalf("frame of rule %q %#v, want the Esc of the rule arena leave", rule, p)
+	}
+	// The cast goes on: the Esc is not written again for it.
+	if acts := arenaSpecActs(s.played(5 * time.Second)); len(acts) != 0 {
+		t.Fatalf("a frame of rule %q after the Esc, the cast still in flight: %x", acts[0].Rule, acts[0].Frame)
+	}
+	// The cast is cut short at the server.
+	s.feed(botclient.MagicSkillCanceled{CasterID: selfID})
+	rule, p = arenaSpecNext(s, time.Minute)
+	if _, ok := p.(botwire.ClientMoveBackwardToLocation); rule != "arena leave" || !ok {
+		t.Fatalf("frame of rule %q %#v, want the leave's stop move after the Esc", rule, p)
+	}
+}
+
+// Features: arena, rest.
+//
+// Between its sit and its stand levels the bot sits in the arena by the rule
+// "arena fight" (the rest rule has no cause yet) and holds there, fighting
+// nobody; once it is up to its stand levels it stands by the same rule and
+// then fights the player it saw.
+func TestSpecArenaSitsBelowItsStandLevelsAndStandsToFight(t *testing.T) {
+	s, _ := arenaSpecInside(t, arenaSpecConfig(t))
+	// The trip has seen the bot inside before it is weak.
+	s.played(5 * time.Second)
+	s.feed(vitals(60, 100), arenaSpecPlayer(arenaSpecOther, "Other", 0, 4300))
+	s.want(30*time.Second, "arena fight", sitToggle)
+	// The server's answer carries where the bot sits: the arena's middle.
+	s.feed(botclient.ChangeWaitType{ObjectID: selfID, Type: botclient.WaitSitting, Pos: arenaSpecMiddle})
+	if acts := arenaSpecActs(s.played(30 * time.Second)); len(acts) != 0 {
+		t.Fatalf("a frame of rule %q while sitting below the stand levels: %x", acts[0].Rule, acts[0].Frame)
+	}
+	s.feed(vitals(100, 100))
+	s.want(30*time.Second, "arena fight", sitToggle)
+	s.feed(botclient.ChangeWaitType{ObjectID: selfID, Type: botclient.WaitStanding, Pos: arenaSpecMiddle})
+	rule, p := arenaSpecNext(s, 30*time.Second)
+	if a, ok := p.(botwire.ClientAction); rule != "arena fight" || !ok || a.ObjectID != arenaSpecOther {
+		t.Fatalf("frame of rule %q %#v, want the selection of the player", rule, p)
 	}
 }
