@@ -1,0 +1,111 @@
+package shop
+
+import (
+	"slices"
+
+	"github.com/fatal10110/acis_golang_bot/internal/botclient"
+	"github.com/fatal10110/acis_golang_bot/internal/botwire"
+	"github.com/fatal10110/acis_golang_bot/internal/brain/usemeter"
+	"github.com/fatal10110/acis_golang_bot/internal/brain/view"
+)
+
+// Junk are the stacks the bot would sell (ShopPolicy SellAt), by object id: what
+// it carries unequipped, but for quest items, augmented items, what Keeps and the
+// persona's keep hook keep (KeepsItem), the templates a sell window left out, a
+// piece the gear errand wears next (Hooks.WearsNext), a weapon it falls back to
+// (Hooks.FallsBack), a piece of the set it buys towards (Hooks.KeepsForSet) and a
+// valuable (Hooks.Valuable); the piece it replaced otherwise is junk. Off: none.
+func (s *Shop) Junk() map[int32]Item {
+	out := make(map[int32]Item)
+	if !s.on() {
+		return out
+	}
+	h := &s.d.Hooks
+	for id, it := range s.d.World.Inventory.Items {
+		if it.Equipped || it.SubCategory == subCategoryQuest || it.Augmentation != 0 || s.KeepsItem(it) || s.unsellable[it.TemplateID] ||
+			h.WearsNext != nil && h.WearsNext(it) || h.FallsBack != nil && h.FallsBack(it) ||
+			h.KeepsForSet != nil && h.KeepsForSet(it) || h.Valuable != nil && h.Valuable(it) {
+			continue
+		}
+		out[id] = it
+	}
+	return out
+}
+
+// Keeps reports whether the bot keeps item template id rather than sell it:
+// adena, Shop.Keep, what it uses (Uses), and what a feature above keeps through
+// the needs list: the open recipe project's scroll and chain materials, which so
+// win over a valuable (D57 Q9), the workshop chain's materials, the recipe
+// scrolls kept for a sale to a workshop, the crafting items kept aside for a
+// party's workshop, and an item a buyer posts more for than a merchant pays
+// (DH6), which so waits for its customer sale. Off: false.
+func (s *Shop) Keeps(id int32) bool {
+	return s.on() && (id == adenaID || slices.Contains(s.d.Persona.Shop.Keep, id) || s.Uses(id) || s.d.Needs.Keeps(id))
+}
+
+// Uses reports whether the bot keeps item template id for its own use: Keeps but
+// adena, Shop.Keep and the list's keeps, which it keeps with no use of its own
+// (the half-speed stash deposits those). It is the keep set (the Scroll of
+// Escape, the resurrection scrolls, the build's buff potion, the dyes of the
+// symbols drawn next, the Scroll: Recovery of its level band, the planned
+// exchange's gear and crystals), the shots kept, shadow items, Potions, Shots,
+// the wanted and held spellbooks, the Restock items, the arrows of the bow wielded
+// and the one worn next, the enchant scrolls of a grade the bot wears, the PvP
+// cures and CP potions, the reagents of its skills and the supplies of the use
+// meter. Off: false.
+func (s *Shop) Uses(id int32) bool {
+	if !s.on() {
+		return false
+	}
+	w, p, h := s.d.World, s.d.Persona, &s.d.Hooks
+	if _, shot := view.ShotTable(s.d.Travel)[id]; shot && s.d.Shots.Keeps(id) {
+		return true
+	}
+	return s.inKeepSet(id) || view.IsShadow(s.d.Travel, id) || slices.Contains(p.Potions, id) ||
+		slices.Contains(p.Shots, id) || s.books[id] || s.held[id] ||
+		slices.ContainsFunc(p.Shop.Restock, func(r botclient.Restock) bool { return r.Item == id }) ||
+		id == s.BowArrows() || id == s.NextBowArrows() || h.KeepsScroll != nil && h.KeepsScroll(id) ||
+		view.KeepsPvPItem(w, p, id) || s.UsesReagent(id) ||
+		slices.ContainsFunc(s.d.Meter.Supplies(), func(sup usemeter.Supply) bool { return sup.Item == id })
+}
+
+// inKeepSet reports whether template id is in the loadout's keep set: what the
+// bot buys beyond its trip targets and never sells. The Scroll of Escape is, the
+// trip home, the resurrection scrolls (Hooks.RaiseScroll), the build's buff
+// potion (GearClass.BuffPotion), the dyes of the symbols the bot draws next
+// until they are drawn (Hooks.PlannedDye), the Scroll: Recovery of its level
+// band, and the planned exchange's gear and crystals (Hooks.ExchangeKeeps).
+func (s *Shop) inKeepSet(id int32) bool {
+	h := &s.d.Hooks
+	return id == scrollOfEscape || h.RaiseScroll != nil && h.RaiseScroll(id) ||
+		id != 0 && id == view.GearClass(s.build()).BuffPotion ||
+		h.PlannedDye != nil && h.PlannedDye(id) || view.KeepsRecovery(s.d.World, s.d.Persona, id) ||
+		h.ExchangeKeeps != nil && h.ExchangeKeeps(id)
+}
+
+// KeepsItem reports whether the bot keeps carried item it rather than sell, list
+// or offer it: its template is kept (Keeps) or the persona's keep hook keeps it
+// (Persona.Holds). It is loot's Hooks.Keeps, a superset of its own. Off: false.
+func (s *Shop) KeepsItem(it Item) bool {
+	return s.on() && (s.Keeps(it.TemplateID) || view.Hold(s.d.World, s.d.Persona, it).Keep)
+}
+
+// SellRows is the sale from window l: every junk stack it lists, whole. Junk it
+// leaves out is not sellable and stays junk no more (MarkUnsellable). Off: none.
+func (s *Shop) SellRows(l botwire.SellList) []botwire.SellRow {
+	if !s.on() {
+		return nil
+	}
+	junk := s.Junk()
+	var rows []botwire.SellRow
+	for _, it := range l.Items {
+		if j, ok := junk[it.ObjectID]; ok && len(rows) < maxRows {
+			rows = append(rows, botwire.SellRow{Object: it.ObjectID, Item: j.TemplateID, Count: it.Count})
+			delete(junk, it.ObjectID)
+		}
+	}
+	if len(rows) < maxRows {
+		s.MarkUnsellable(junk)
+	}
+	return rows
+}
