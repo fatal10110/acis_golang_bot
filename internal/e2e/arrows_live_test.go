@@ -21,6 +21,26 @@ import (
 // never reads NotEnoughArrows.
 func TestLiveArrows(t *testing.T) {
 	t.Parallel()
+	liveArrows(t, "ar", armPresent)
+}
+
+// TestLiveArrowsHunterTown is TestLiveArrows for the hunter with the town errands on the
+// present brain (#1161): its gear and shop errands buy a bow and its arrows.
+func TestLiveArrowsHunterTown(t *testing.T) {
+	t.Parallel()
+	liveArrows(t, "ar", armTownPresent)
+}
+
+// TestLiveArrowsNewBrain is TestLiveArrowsHunterTown on the new brain (internal/brain):
+// the same persona, character, steps and assertions, a bot of its own account.
+func TestLiveArrowsNewBrain(t *testing.T) {
+	t.Parallel()
+	liveArrows(t, "ar", armTownNewBrain)
+}
+
+// liveArrows is the scenario of TestLiveArrows for a bot of arm, an account of the group
+// beside the arm's suffix.
+func liveArrows(t *testing.T, group string, arm supplyArm) {
 	tg := Live(t, NeedGM, NeedDatapack)
 	alone(t, &newbieSpots)
 	ctx := scenarioCtx(t, 20*time.Minute)
@@ -28,11 +48,11 @@ func TestLiveArrows(t *testing.T) {
 	gm := enterGM(t, ctx, tg)
 	var f *farmer
 	t.Cleanup(func() { forgetKilled(gm, f) }) // after the archer stops, before the GM deletes
-	account, _ := tg.Account("ar", 1)
+	account, _ := tg.Account(group+arm.suffix, 1)
 	// Next to the weapon merchant, whose visit is the first.
 	strip(t, ctx, tg, gm, items, account, &botclient.HumanFighter, stripEnd{at: tiWeapons, adena: gearAdena}, squiresSword, squiresShirt, squiresPants)
-	minArrows := botclient.DefaultPersona().Shop.ArrowsMin
-	f = runTownBot(t, ctx, tg, account, &botclient.HumanFighter, travel, func(p *botclient.Persona) {
+	minArrows := arm.base().Shop.ArrowsMin
+	f = runTownBotOn(t, ctx, tg, account, arm, &botclient.HumanFighter, travel, func(p *botclient.Persona) {
 		p.Gear.Classes = []botclient.GearClass{{Weapons: []string{"BOW"}, Armor: "LIGHT"}}
 		// No potions to restock. Jewelry stays wanted and the Newbie
 		// Guide walk stays on: the arrows of the carried bow are a
@@ -122,26 +142,31 @@ func TestLiveArrows(t *testing.T) {
 	if _, _, err := f.watch.Await(sctx, from, charInfoOf(gm.Self.ObjectID)); err != nil {
 		t.Fatalf("%s never saw the GM: %v", f.name, err)
 	}
-	assist := botclient.Command{Kind: botclient.CommandAssist, Arg: gm.Self.Name}
-	var err error
-	for range 5 {
-		var answer <-chan error
-		if answer, err = f.bot.Command(assist); err == nil {
-			select {
-			case err = <-answer:
-			// A bot in session answers within a brain tick: the step
-			// shares the sight wait's EntryTimeout.
-			case <-sctx.Done():
-				err = fmt.Errorf("no answer: %w", sctx.Err())
+	// The assist order is the party feature's (ErrNoPartyFeature): a persona
+	// without it is not told to assist, and its hunting core takes the wolf
+	// the GM provokes as it takes any monster in its sight.
+	if base := arm.base(); base.Has(botclient.FeatureParty) {
+		assist := botclient.Command{Kind: botclient.CommandAssist, Arg: gm.Self.Name}
+		var err error
+		for range 5 {
+			var answer <-chan error
+			if answer, err = f.bot.Command(assist); err == nil {
+				select {
+				case err = <-answer:
+				// A bot in session answers within a brain tick: the step
+				// shares the sight wait's EntryTimeout.
+				case <-sctx.Done():
+					err = fmt.Errorf("no answer: %w", sctx.Err())
+				}
 			}
+			if !errors.Is(err, botclient.ErrNotInSight) {
+				break
+			}
+			time.Sleep(200 * time.Millisecond)
 		}
-		if !errors.Is(err, botclient.ErrNotInSight) {
-			break
+		if err != nil {
+			t.Fatalf("%s told %q: %v", f.name, assist, err)
 		}
-		time.Sleep(200 * time.Millisecond)
-	}
-	if err != nil {
-		t.Fatalf("%s told %q: %v", f.name, assist, err)
 	}
 	mob, err := gm.Spawn(ctx, wolf)
 	if err != nil {

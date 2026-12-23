@@ -22,13 +22,33 @@ import (
 // down to level 3, at the start and at the end.
 func TestLiveTrainer(t *testing.T) {
 	t.Parallel()
+	liveTrainer(t, "t", armPresent)
+}
+
+// TestLiveTrainerHunterTown is TestLiveTrainer for the hunter with the town errands on the
+// present brain (#1161): its trainer errand.
+func TestLiveTrainerHunterTown(t *testing.T) {
+	t.Parallel()
+	liveTrainer(t, "t", armTownPresent)
+}
+
+// TestLiveTrainerNewBrain is TestLiveTrainerHunterTown on the new brain (internal/brain):
+// the same persona, character, steps and assertions, a bot of its own account.
+func TestLiveTrainerNewBrain(t *testing.T) {
+	t.Parallel()
+	liveTrainer(t, "t", armTownNewBrain)
+}
+
+// liveTrainer is the scenario of TestLiveTrainer for a bot of arm, an account of the group
+// beside the arm's suffix.
+func liveTrainer(t *testing.T, group string, arm supplyArm) {
 	tg := Live(t, NeedGM, NeedDatapack)
 	alone(t, &townNPCs)
 	ctx := scenarioCtx(t, 20*time.Minute)
 	travel, _ := townData(t, tg)
 	gm := enterGM(t, ctx, tg)
-	account, _ := tg.Account("t", 1)
-	f := runTownBot(t, ctx, tg, account, &botclient.HumanMystic, travel, func(p *botclient.Persona) {
+	account, _ := tg.Account(group+arm.suffix, 1)
+	f := runTownBotOn(t, ctx, tg, account, arm, &botclient.HumanMystic, travel, func(p *botclient.Persona) {
 		// No merchant visits: the GM supplies the spellbook.
 		p.Shop = botclient.ShopPolicy{}
 	})

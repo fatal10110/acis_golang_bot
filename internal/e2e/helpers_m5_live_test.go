@@ -89,17 +89,25 @@ func townData(t *testing.T, tg *Target) (*botclient.TravelMap, map[int32]datapac
 // DefaultPersona without idle drift, adjusted by tune when set.
 func runTownBot(t *testing.T, ctx context.Context, tg *Target, account string, class *botclient.StartingClass, travel *botclient.TravelMap, tune func(*botclient.Persona)) *farmer {
 	t.Helper()
+	return runTownBotOn(t, ctx, tg, account, supplyArm{}, class, travel, tune)
+}
+
+// runTownBotOn is runTownBot for a bot of arm: its persona (nil: DefaultPersona)
+// and its brain.
+func runTownBotOn(t *testing.T, ctx context.Context, tg *Target, account string, arm supplyArm, class *botclient.StartingClass, travel *botclient.TravelMap, tune func(*botclient.Persona)) *farmer {
+	t.Helper()
 	f := runWatched(t, ctx, tg, account, botSetup{
 		class: class,
 		persona: func() botclient.Persona {
-			p := botclient.DefaultPersona()
+			p := arm.base()
 			p.IdleChance = 0
 			if tune != nil {
 				tune(&p)
 			}
 			return p
 		},
-		brain: withTravel(travel),
+		brain:   withTravel(travel),
+		session: arm.session,
 	})
 	t.Cleanup(func() {
 		if t.Failed() {

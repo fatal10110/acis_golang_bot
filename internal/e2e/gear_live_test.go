@@ -47,14 +47,34 @@ func fighterGear(p *botclient.Persona) {
 // takes the shield off.
 func TestLiveGearWear(t *testing.T) {
 	t.Parallel()
+	liveGearWear(t, "gw", armPresent)
+}
+
+// TestLiveGearWearHunterTown is TestLiveGearWear for the hunter with the town errands on the
+// present brain (#1161): its gear errand wears what it is given.
+func TestLiveGearWearHunterTown(t *testing.T) {
+	t.Parallel()
+	liveGearWear(t, "gw", armTownPresent)
+}
+
+// TestLiveGearWearNewBrain is TestLiveGearWearHunterTown on the new brain (internal/brain):
+// the same persona, character, steps and assertions, a bot of its own account.
+func TestLiveGearWearNewBrain(t *testing.T) {
+	t.Parallel()
+	liveGearWear(t, "gw", armTownNewBrain)
+}
+
+// liveGearWear is the scenario of TestLiveGearWear for a bot of arm, an account of the group
+// beside the arm's suffix.
+func liveGearWear(t *testing.T, group string, arm supplyArm) {
 	tg := Live(t, NeedGM, NeedDatapack)
 	alone(t, &townNPCs)
 	ctx := scenarioCtx(t, 15*time.Minute)
 	travel, items := townData(t, tg)
 	gm := enterGM(t, ctx, tg)
-	account, _ := tg.Account("gw", 1)
+	account, _ := tg.Account(group+arm.suffix, 1)
 	strip(t, ctx, tg, gm, items, account, &botclient.HumanFighter, stripEnd{}, squiresSword, squiresShirt, squiresPants)
-	f := runTownBot(t, ctx, tg, account, &botclient.HumanFighter, travel, func(p *botclient.Persona) {
+	f := runTownBotOn(t, ctx, tg, account, arm, &botclient.HumanFighter, travel, func(p *botclient.Persona) {
 		fighterGear(p)
 		// Wearing only: what it is given, never what it could buy or
 		// what other players leave on the town's ground.
@@ -106,13 +126,33 @@ func wears(t *testing.T, ctx context.Context, f *farmer, items map[int32]datapac
 // dagger and wears it.
 func TestLiveGearBuy(t *testing.T) {
 	t.Parallel()
+	liveGearBuy(t, "gb", armPresent)
+}
+
+// TestLiveGearBuyHunterTown is TestLiveGearBuy for the hunter with the town errands on the
+// present brain (#1161): its gear errand buys, wears and sells.
+func TestLiveGearBuyHunterTown(t *testing.T) {
+	t.Parallel()
+	liveGearBuy(t, "gb", armTownPresent)
+}
+
+// TestLiveGearBuyNewBrain is TestLiveGearBuyHunterTown on the new brain (internal/brain):
+// the same persona, character, steps and assertions, a bot of its own account.
+func TestLiveGearBuyNewBrain(t *testing.T) {
+	t.Parallel()
+	liveGearBuy(t, "gb", armTownNewBrain)
+}
+
+// liveGearBuy is the scenario of TestLiveGearBuy for a bot of arm, an account of the group
+// beside the arm's suffix.
+func liveGearBuy(t *testing.T, group string, arm supplyArm) {
 	tg := Live(t, NeedGM, NeedDatapack)
 	alone(t, &townNPCs)
 	ctx := scenarioCtx(t, 20*time.Minute)
 	travel, items := townData(t, tg)
 	gm := enterGM(t, ctx, tg)
-	buyerAcc, _ := tg.Account("gb", 1)
-	rogueAcc, _ := tg.Account("gb", 2)
+	buyerAcc, _ := tg.Account(group+arm.suffix, 1)
+	rogueAcc, _ := tg.Account(group+arm.suffix, 2)
 	// The buyer wears pieces a merchant buys back once they are replaced
 	// (live, 30000 adena buys it better armor before a better sword).
 	strip(t, ctx, tg, gm, items, buyerAcc, &botclient.HumanFighter, stripEnd{at: tiArmory, adena: gearAdena}, shortSword, shirt, pants)
@@ -120,7 +160,7 @@ func TestLiveGearBuy(t *testing.T) {
 	strip(t, ctx, tg, gm, items, rogueAcc, &botclient.HumanFighter, stripEnd{at: tiWeapons, adena: gearAdena}, squiresShirt, squiresPants)
 	starting := []int32{shortSword, shirt, pants}
 
-	buyer := runTownBot(t, ctx, tg, buyerAcc, &botclient.HumanFighter, travel, func(p *botclient.Persona) {
+	buyer := runTownBotOn(t, ctx, tg, buyerAcc, arm, &botclient.HumanFighter, travel, func(p *botclient.Persona) {
 		// Gear only, and the piece it takes off sold at the next visit.
 		// No jewelry: from the trainer both bots visit first, the
 		// jewelry merchant stands nearest, and its visits took the
@@ -128,7 +168,7 @@ func TestLiveGearBuy(t *testing.T) {
 		p.Shop.Restock, p.Shop.SellAt = nil, 1
 		p.Gear.Jewelry = false
 	})
-	rogue := runTownBot(t, ctx, tg, rogueAcc, &botclient.HumanFighter, travel, func(p *botclient.Persona) {
+	rogue := runTownBotOn(t, ctx, tg, rogueAcc, arm, &botclient.HumanFighter, travel, func(p *botclient.Persona) {
 		p.Gear.Classes = []botclient.GearClass{{Weapons: []string{"DAGGER"}, Armor: "LIGHT"}}
 		p.Shop.Restock = nil
 		p.Gear.Jewelry = false

@@ -21,10 +21,13 @@ const (
 	// PresetHunterSupplies is the hunter with the shop and the supply trip (#1160): it
 	// has no party feature either.
 	PresetHunterSupplies = "hunter-supplies"
+	// PresetHunterTown is the hunter with the supplies and the town errands (#1161):
+	// it has no party feature either.
+	PresetHunterTown = "hunter-town"
 )
 
 // weightPresets are the presets a weight names, in their text form's order.
-var weightPresets = []string{PresetCrafter, PresetFarmer, PresetHunter, PresetHunterSupplies, PresetMerchant, PresetPvP, PresetSupport, PresetTown, PresetWorkshop}
+var weightPresets = []string{PresetCrafter, PresetFarmer, PresetHunter, PresetHunterSupplies, PresetHunterTown, PresetMerchant, PresetPvP, PresetSupport, PresetTown, PresetWorkshop}
 
 // Role is a candidate's role in a bot party (composition.md, "Roles"): a healer (Candidate.healer),
 // else Support for one that plays it (Candidate.PlaysSupport), else Damage.

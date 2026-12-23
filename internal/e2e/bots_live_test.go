@@ -102,10 +102,15 @@ func startBot(t *testing.T, ctx context.Context, tg *Target, account string, set
 // Every one of them is a persona default (D6), not a safety limit.
 func partyPersona() botclient.Persona {
 	p := botclient.DefaultPersona()
+	cutErrands(&p)
+	return p
+}
+
+// cutErrands is partyPersona's cut over p.
+func cutErrands(p *botclient.Persona) {
 	p.LearnSkills, p.Trainers = map[int32][]int32{}, map[int32][]int32{}
 	p.Shop, p.Gear, p.Newbie = botclient.ShopPolicy{}, botclient.GearPolicy{Classes: []botclient.GearClass{}}, botclient.NewbiePolicy{}
 	p.IdleChance = 0
-	return p
 }
 
 // commandedBy makes the GM the bot's one commander (the -commanders

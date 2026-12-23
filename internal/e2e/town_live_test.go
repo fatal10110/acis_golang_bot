@@ -25,16 +25,44 @@ const hopAway = 50000
 // way to the gatekeeper (#122).
 func TestLiveTownErrands(t *testing.T) {
 	t.Parallel()
+	liveTownErrands(t, "tw", armPresent)
+}
+
+// TestLiveTownErrandsHunterTown is TestLiveTownErrands for the hunter with the town errands on the
+// present brain (#1161): the town hops are the scenario's own policy.
+func TestLiveTownErrandsHunterTown(t *testing.T) {
+	t.Parallel()
+	liveTownErrands(t, "tw", armTownPresent)
+}
+
+// TestLiveTownErrandsNewBrain is TestLiveTownErrandsHunterTown on the new brain (internal/brain):
+// the same persona, character, steps and assertions, a bot of its own account.
+func TestLiveTownErrandsNewBrain(t *testing.T) {
+	t.Parallel()
+	liveTownErrands(t, "tw", armTownNewBrain)
+}
+
+// liveTownErrands is the scenario of TestLiveTownErrands for a bot of arm, an account of the group
+// beside the arm's suffix.
+func liveTownErrands(t *testing.T, group string, arm supplyArm) {
 	tg := Live(t, NeedGM, NeedDatapack)
 	alone(t, &townNPCs)
 	ctx := scenarioCtx(t, 20*time.Minute)
 	travel := travelMap(t, tg)
 	gm := enterGM(t, ctx, tg)
-	account, _ := tg.Account("tw", 1)
+	account, _ := tg.Account(group+arm.suffix, 1)
 	f := runWatched(t, ctx, tg, account, botSetup{
 		class: &botclient.HumanFighter,
 		persona: func() botclient.Persona {
 			p := botclient.TownPersona()
+			if arm.persona != nil {
+				// The arms' persona has no town policy (the town hops need
+				// one, and idle drift to wait for them): the scenario gives it
+				// the town persona's, which it then shortens as below.
+				town := botclient.TownPersona()
+				p = arm.persona()
+				p.Town, p.IdleChance, p.IdleRadius, p.Emotes = town.Town, town.IdleChance, town.IdleRadius, town.Emotes
+			}
 			// Persona defaults (D6), shortened for a bounded run: a hop a
 			// minute after the bot's first decision, and a purchase every
 			// run that leaves the price of the island's cheapest town hop
@@ -44,7 +72,8 @@ func TestLiveTownErrands(t *testing.T) {
 			p.Shop.KeepAdena = 19000
 			return p
 		},
-		brain: withTravel(travel),
+		brain:   withTravel(travel),
+		session: arm.session,
 	})
 	toGrocer(t, ctx, tg, gm, f)
 	from := f.seen()
@@ -121,20 +150,41 @@ func (f *farmer) hopped(from int) (botclient.Point, bool) {
 // it asks the Newbie Guide (#32), which casts the newbie buffs on it.
 func TestLiveNewbieGuideBuffs(t *testing.T) {
 	t.Parallel()
+	liveNewbieGuideBuffs(t, "g", armPresent)
+}
+
+// TestLiveNewbieGuideBuffsHunterTown is TestLiveNewbieGuideBuffs for the hunter with the town errands on the
+// present brain (#1161): the persona's Newbie Guide policy.
+func TestLiveNewbieGuideBuffsHunterTown(t *testing.T) {
+	t.Parallel()
+	liveNewbieGuideBuffs(t, "g", armTownPresent)
+}
+
+// TestLiveNewbieGuideBuffsNewBrain is TestLiveNewbieGuideBuffsHunterTown on the new brain (internal/brain):
+// the same persona, character, steps and assertions, a bot of its own account.
+func TestLiveNewbieGuideBuffsNewBrain(t *testing.T) {
+	t.Parallel()
+	liveNewbieGuideBuffs(t, "g", armTownNewBrain)
+}
+
+// liveNewbieGuideBuffs is the scenario of TestLiveNewbieGuideBuffs for a bot of arm, an account of the group
+// beside the arm's suffix.
+func liveNewbieGuideBuffs(t *testing.T, group string, arm supplyArm) {
 	tg := Live(t, NeedGM, NeedDatapack)
 	alone(t, &townNPCs)
 	ctx := scenarioCtx(t, 10*time.Minute)
 	travel := travelMap(t, tg)
 	gm := enterGM(t, ctx, tg)
-	account, _ := tg.Account("g", 1)
+	account, _ := tg.Account(group+arm.suffix, 1)
 	f := runWatched(t, ctx, tg, account, botSetup{
 		class: &botclient.HumanFighter,
 		persona: func() botclient.Persona {
-			p := partyPersona()
-			p.Newbie = botclient.DefaultPersona().Newbie
+			p := arm.party()
+			p.Newbie = arm.base().Newbie
 			return p
 		},
-		brain: withTravel(travel),
+		brain:   withTravel(travel),
+		session: arm.session,
 	})
 	toTown(t, ctx, tg, gm, f)
 	if err := gm.Select(ctx, f.id); err != nil {
