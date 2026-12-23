@@ -81,9 +81,23 @@ func TestGearEntry(t *testing.T) {
 	if h := peek[*shots.Shots](on.b, "shots").Hooks(); h == nil || h.FallsBack == nil {
 		t.Error("shots' FallsBack is not the gear's (Wire)")
 	}
-	// The derived events the warehouse and the arrival emit reach the handlers.
+	// The derived events the warehouse and the arrival emit reach the handlers: an arrival makes
+	// the second set's withdrawal due, and a keeper with no private link makes it due again at
+	// once. A request queued ahead of the set's holds the queue, so the due flag stays set.
+	if g.FetchDue() {
+		t.Fatal("the withdrawal is due before any arrival")
+	}
 	on.b.emit(facts.TownArrived{}, t0)
-	on.b.emit(facts.SetFetchUnlinked{}, t0)
+	if !g.FetchDue() {
+		t.Error("a town arrival did not make the second set's withdrawal due (gearArrival)")
+	}
+	unlinked := entryRig(t, places, append(slices.Clone(features), botclient.FeatureGear)...)
+	ug := peek[*gear.Gear](unlinked.b, "gear")
+	peek[*warehouse.Warehouse](unlinked.b, "warehouse").Put(warehouse.SourceStash, botclient.WarehouseRequest{Look: true})
+	unlinked.b.emit(facts.SetFetchUnlinked{}, t0)
+	if !ug.FetchDue() {
+		t.Error("a keeper with no private link did not make the withdrawal due again (gearUnlinked)")
+	}
 
 	off := entryRig(t, places, features...)
 	if peek[*gear.Gear](off.b, "gear") != nil {

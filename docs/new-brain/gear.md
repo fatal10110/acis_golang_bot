@@ -214,9 +214,12 @@ dyes' `dyeDraws` value a symbol by the model's dyes and the model's `delta` of t
 weapon is charged with). They are nil-safe and held by `TestNilErrand`. `armorGain` with `setValuer` is not needed:
 `ruleGear` only uses `beatsBy` and `upgrade`.
 
+`Status.PaidTowns` is empty for a persona with no gear (the hook is not set): the organizer then seats a healer across
+towns by no list, as the present brain does with the purchase off.
+
 ## Specs
 
-Registered (`spec_brains_gear_test.go`): the 17 tagged `gear` alone and `GearSetsBySpot` (gear, spots), the
+Registered (`spec_brains_gear_test.go`): the 21 tagged `gear` alone and `GearSetsBySpot` (gear, spots), the
 `gear, combat` pair (`CastCoolHoldsTheBot`, `SwingLastsByHeldWeapon`), `ShopBowArrowsFirst` and
 `ShopPicksTheMerchantOfTheFirstWants` (shop, gear), `GroundLootTakesBetterGear` (loot, gear), `EscapeTownGearTrip` and
 `GearTownFare` (trip, supplytrip, gear) and `SupplyCauseOfFeature`. None is retagged or split. Not due, by the

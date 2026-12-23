@@ -21,6 +21,10 @@ func (g *Gear) Arrival() {
 	}
 }
 
+// FetchDue reports whether the second set's withdrawal is due: an arrival (Arrival) or a keeper
+// with no private link (Unlinked) made it so, and QueueSetFetch has not spent it. Off: false.
+func (g *Gear) FetchDue() bool { return g != nil && g.run.fetchDue }
+
 // Unlinked is the way back of a withdrawal that ended at a keeper with no private link
 // (facts.SetFetchUnlinked, the warehouse's Deps.Unlinked): the withdrawal is due again,
 // no look under way, and it is queued at once for the next unmarked keeper, as the
