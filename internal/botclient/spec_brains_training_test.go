@@ -22,7 +22,7 @@ func init() {
 		TestSpecToggleLearn,
 		TestSpecTrainerHop,
 		TestSpecTrainerHopNotTaken,
-		TestSpecTrainerGiveUpRecord,
+		TestSpecTrainerGiveUpRecord, TestSpecErrandGiveUpRecord,
 		TestSpecOrderKarmaFilterBeforeRules,
 		TestSpecErrandStatusTrainer,
 		TestSpecClassChangeTransfer,

@@ -13,7 +13,7 @@ func init() {
 		TestSpecPartyRoomInviteAccepted, TestSpecPartyRoomInviteAnsweredOnWaitingList,
 		TestSpecPartyRoomInviteDeclined, TestSpecPartyRoomInviteNoListTurn,
 		TestSpecPartyRoomInviteNoPartyInvitation, TestSpecPartyRoomInviteWhileAsked,
-		TestSpecPartyRoomListPacingAcrossBots, TestSpecPartyRoomListsOnItsCadence,
+		TestSpecPartyRoomListPacingAcrossBots, TestSpecPartyRoomListsNotOnErrand, TestSpecPartyRoomListsOnItsCadence,
 		TestSpecPartyRoomListsOnlyWhileFree, TestSpecPartyRoomPicksARoom, TestSpecPartyRoomRefusedJoin,
 		TestSpecPartyRoomStrandedFromFirstWakeListsAtOnce, TestSpecPartyRoomStrandedListsAtOnce,
 		TestSpecPartyRoomStrandedListsOnItsCadenceAfterwards,

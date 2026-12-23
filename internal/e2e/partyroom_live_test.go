@@ -57,6 +57,7 @@ func TestLivePartyRoomJoinNewBrain(t *testing.T) {
 // livePartyRoomJoin is the scenario of TestLivePartyRoomJoin for the bot of arm.
 func livePartyRoomJoin(t *testing.T, arm supplyArm) {
 	tg := Live(t, NeedGM)
+	alone(t, &partyRooms)
 	ctx := scenarioCtx(t, 6*time.Minute)
 	gm := enterGM(t, ctx, tg)
 	gmToOpenGround(t, ctx, gm)
@@ -190,6 +191,7 @@ func TestLivePartyRoomInviteNewBrain(t *testing.T) {
 // livePartyRoomInvite is the scenario of TestLivePartyRoomInvite for the bot of arm.
 func livePartyRoomInvite(t *testing.T, arm supplyArm) {
 	tg := Live(t, NeedGM)
+	alone(t, &partyRooms)
 	ctx := scenarioCtx(t, 6*time.Minute)
 	gm := enterGM(t, ctx, tg)
 	gmToOpenGround(t, ctx, gm)
@@ -271,6 +273,7 @@ func TestLivePartyRoomGMFillNewBrain(t *testing.T) {
 // livePartyRoomGMFill is the scenario of TestLivePartyRoomGMFill for the bot of arm.
 func livePartyRoomGMFill(t *testing.T, arm supplyArm) {
 	tg := Live(t, NeedGM)
+	alone(t, &partyRooms)
 	ctx := scenarioCtx(t, 7*time.Minute)
 	gm := enterGM(t, ctx, tg)
 	gmToOpenGround(t, ctx, gm)

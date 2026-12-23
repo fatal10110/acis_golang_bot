@@ -41,11 +41,11 @@ func liveWhisperCommands(t *testing.T, arm supplyArm) {
 	tg := Live(t, NeedGM)
 	ctx := scenarioCtx(t, 6*time.Minute)
 	gm := enterGM(t, ctx, tg)
-	account, _ := tg.Account("wh"+arm.suffix, 1)
+	account, _ := tg.Account(whisperGroup(arm), 1)
 	f := runWatched(t, ctx, tg, account, botSetup{persona: arm.member(), brain: commandedBy(gm), session: arm.session})
 	b := f.bot
 	name := botOnline(t, ctx, tg, b)
-	acc, _ := tg.Account("wh"+arm.suffix, 2)
+	acc, _ := tg.Account(whisperGroup(arm), 2)
 	other := enter(t, ctx, tg, acc, character(t, acc, &botclient.HumanFighter), nil)
 	gmToOpenGround(t, ctx, gm)
 	recallBot(t, ctx, tg, gm, name)
@@ -135,4 +135,14 @@ func walkOffBy(t *testing.T, ctx context.Context, c *Client, from botclient.Poin
 	if got := dist(c.Pos(), from); got < d {
 		t.Fatalf("%s walked %.0f off, geodata cut it short of %.0f", c.Self.Name, got, d)
 	}
+}
+
+// whisperGroup is the account group of the scenario for arm: "wh" for the zero arm, as it was; the
+// clan warehouse's scenarios hold the accounts of "wh" and a suffix, and a second login to an account
+// in game evicts the first, so the hunter's arms take another.
+func whisperGroup(arm supplyArm) string {
+	if arm.suffix == "" {
+		return "wh"
+	}
+	return "wp" + arm.suffix
 }

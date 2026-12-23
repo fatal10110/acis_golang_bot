@@ -233,6 +233,7 @@ func TestLiveSupportNewBrain(t *testing.T) {
 // liveSupport is the scenario of TestLiveSupport for the bot of arm.
 func liveSupport(t *testing.T, arm supplyArm) {
 	tg := Live(t, NeedGM)
+	alone(t, &supportField)
 	ctx := scenarioCtx(t, 12*time.Minute)
 	gm := enterGM(t, ctx, tg)
 	// The leader, the bot and the orc meet at the GM: a pooled GM stands

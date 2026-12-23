@@ -397,6 +397,10 @@ What the arms change beside the persona, and why:
 - The supplies are off (`suppliesOff`) and the errands are cut as `partyPersona` cuts them: the subject is the
   party, not the shop.
 - A scenario with no datapack runs the arm's bot with no spots and no travel map, as the zero arm does.
+- The three room scenarios run one at a time (the group `partyRooms`: the rooms are one list on the server), and
+  so do the three arms of `TestLiveSupport` (`supportField`: `GMClient.Spawn` takes any orc of its npc id in
+  reach, so two arms would fight for one). The whisper scenario's arms take the account group `wp` (`wh` is the
+  clan warehouse's: a second login evicts the first).
 - `TestLiveBotPartyLeaderDeath` and `TestLiveSupport` have arms too and gate nothing: #1375 fails on main at its
   last step on the present brain, #950 is flaky beside other party scenarios.
 
