@@ -61,3 +61,17 @@ type TownArrived struct{}
 // the new class learns its own skills there, even at the level the last visit
 // was at), which the present brain does by writing the trainer's fields.
 type ClassChanged struct{}
+
+// The warehouse emits one of these when a private request ended because the keeper it
+// went to has no private warehouse link, and the keeper is marked: the source whose
+// request it was (the recipe project's, the customer chain's, the second armor set's)
+// asks again at once, so its request runs at the next keeper. Each source handles its
+// own: the present ruleWarehouse's re-arm of proj.due, chain.due and gear.fetchDue.
+type (
+	// ProjectUnlinked is the recipe project's request ended so.
+	ProjectUnlinked struct{}
+	// ChainUnlinked is the customer chain's.
+	ChainUnlinked struct{}
+	// SetFetchUnlinked is the second armor set's fetch.
+	SetFetchUnlinked struct{}
+)
