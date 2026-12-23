@@ -20,7 +20,6 @@ const (
 	wantsEscape   int32 = 736  // Scroll of Escape
 	wantsAntidote int32 = 1831 // an Extra supply
 	wantsOre      int32 = 3031 // Spirit Ore, the reagent of the Major Heals
-	wantsStone    int32 = 5589 // Energy Stone
 	wantsRes      int32 = 737  // Scroll of Resurrection
 	wantsBlessed  int32 = 3936 // Blessed Scroll of Resurrection
 
@@ -81,9 +80,11 @@ type wantsRow struct {
 	// sells is what the grocer's list sells (wantsStock when nil), unspawned
 	// what a merchant with no spawn sells.
 	sells, unspawned []datapack.Product
-	cfg              func(*botclient.BrainConfig)
-	buys             []botwire.BuyRow
-	due              bool
+	// stock is the count of the potions the window has left; 0 is no limit.
+	stock int32
+	cfg   func(*botclient.BrainConfig)
+	buys  []botwire.BuyRow
+	due   bool
 }
 
 func (r wantsRow) config(t *testing.T) botclient.BrainConfig {
@@ -133,7 +134,13 @@ func (r wantsRow) atWindow(t *testing.T) *spec {
 	if sells == nil {
 		sells = wantsStock
 	}
-	s.feed(buyWindow(r.money(), grocerList, sells...))
+	window := buyWindow(r.money(), grocerList, sells...)
+	for i := range window.Items {
+		if window.Items[i].TemplateID == botclient.LesserPotion {
+			window.Items[i].Count = r.stock
+		}
+	}
+	s.feed(window)
 	return s
 }
 
@@ -217,6 +224,10 @@ func TestSpecShopWantsBudget(t *testing.T) {
 		{
 			name: "the comfort tier is left what the supplies leave", items: []botclient.Item{adena(3399), escapes(1)},
 			buys: []botwire.BuyRow{row(botclient.LesserPotion, 20)},
+		},
+		{
+			name: "the window's stock limits a row", items: []botclient.Item{adena(5000), escapes(2)}, stock: 7,
+			buys: []botwire.BuyRow{row(botclient.LesserPotion, 7)},
 		},
 		{
 			name: "the comfort tier off", items: []botclient.Item{adena(3400), escapes(1)},
@@ -521,4 +532,70 @@ func TestSpecShopWantsKeepSet(t *testing.T) {
 			s.sells(listed, sold)
 		})
 	}
+}
+
+// Features: shop, buffs.
+//
+// The comfort tier's buff potion: a trip's worth of the build's buff potion
+// (72 minutes of a 20-minute effect, 4 potions) from a spawned merchant, less
+// what the bot carries, after the potions; none with the comfort tier off.
+func TestSpecShopWantsBuffPotion(t *testing.T) {
+	sells := []datapack.Product{wantsStock[0], wantsStock[1], {ItemID: alacrity, Price: 1000}}
+	potion := func(cfg *botclient.BrainConfig) {
+		cfg.Persona.Gear.Classes = []botclient.GearClass{{Classes: []int32{0}, BuffPotion: alacrity}}
+		botclient.SetBuffPotions(cfg.Travel,
+			map[int32]datapack.EtcItem{alacrity: {Kind: datapack.EtcPotion, Skills: []datapack.SkillRef{{ID: alacritySkill, Level: 1}}}},
+			map[datapack.SkillRef]datapack.Skill{{ID: alacritySkill, Level: 1}: {Effects: []datapack.Effect{{Name: "Buff", StackType: "attack_time_down", StackOrder: 1, Time: 1200}}}})
+	}
+	drunk := stack(130, alacrity, 3)
+	wantsBuys(t, []wantsRow{
+		{
+			name: "a trip's worth after the potions", items: []botclient.Item{adena(20000), escapes(2)}, sells: sells, cfg: potion,
+			buys: []botwire.BuyRow{row(botclient.LesserPotion, 20), row(alacrity, 4)},
+		},
+		{
+			name: "less what it carries", items: []botclient.Item{adena(20000), escapes(2), drunk}, sells: sells, cfg: potion,
+			buys: []botwire.BuyRow{row(botclient.LesserPotion, 20), row(alacrity, 1)},
+		},
+		{
+			name: "the adena past the reserve", items: []botclient.Item{adena(4000), escapes(2)}, sells: sells, cfg: potion,
+			buys: []botwire.BuyRow{row(botclient.LesserPotion, 20), row(alacrity, 1)},
+		},
+		{
+			name: "the comfort tier off", items: []botclient.Item{adena(20000), escapes(2)}, sells: sells,
+			cfg:  func(cfg *botclient.BrainConfig) { potion(cfg); cfg.Persona.Shop.Comfort = false },
+			buys: []botwire.BuyRow{row(botclient.LesserPotion, 20)},
+		},
+	})
+}
+
+// partied is a party the bot is in, led by another.
+var partied = botclient.PartySmallWindowAll{LeaderID: abelID, Members: []botclient.PartyMember{member(abelID, "Abel")}}
+
+// Features: shop, party.
+//
+// The supplies tier's rider, the party's resurrection scrolls (RaiseScrolls):
+// bought with a purchase the potions or the Scrolls of Escape make due, never
+// a visit of their own, and only in a party.
+func TestSpecShopWantsRaiseScrolls(t *testing.T) {
+	sells := append(append([]datapack.Product(nil), wantsStock...), datapack.Product{ItemID: wantsRes, Price: 50})
+	inParty := []botclient.Event{partied}
+	wantsBuys(t, []wantsRow{
+		{
+			name: "in a party, with a purchase due", events: inParty, items: []botclient.Item{adena(5000), escapes(2)}, sells: sells,
+			buys: []botwire.BuyRow{row(botclient.LesserPotion, 20), row(wantsRes, 2)},
+		},
+		{
+			name: "in a party, less what it carries", events: inParty, items: []botclient.Item{adena(5000), escapes(2), stack(131, wantsRes, 1)}, sells: sells,
+			buys: []botwire.BuyRow{row(botclient.LesserPotion, 20), row(wantsRes, 1)},
+		},
+		{
+			name: "not in a party", items: []botclient.Item{adena(5000), escapes(2)}, sells: sells,
+			buys: []botwire.BuyRow{row(botclient.LesserPotion, 20)},
+		},
+	})
+	wantsDue(t, []wantsRow{
+		{name: "in a party, stocked: no visit for the scrolls alone", events: inParty, items: []botclient.Item{adena(5000), potions(20), escapes(2)}, sells: sells},
+		{name: "in a party, potions low", events: inParty, items: []botclient.Item{adena(5000), escapes(2)}, sells: sells, due: true},
+	})
 }
