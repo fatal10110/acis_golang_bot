@@ -1,7 +1,6 @@
 package warehouse
 
 import (
-	"log/slog"
 	"time"
 
 	"github.com/fatal10110/acis_golang_bot/internal/botclient"
@@ -189,7 +188,6 @@ type Deps struct {
 	// for the next keeper (the kernel emits the derived event of the source); nil
 	// tells none.
 	Unlinked func(s Source, now time.Time)
-	Log      *slog.Logger
 	Hooks    Hooks
 }
 

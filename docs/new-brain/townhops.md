@@ -44,10 +44,9 @@ and then `FarmNow`, and never overwrites. `chainToSpot` is tested with and witho
 - `TownSpell()` is the pure `rotates() && !farm`: the party's `partyCall` ("town spell",
   `partycall.go:18`) peeks it when that feature lands.
 - `FarmOver(now)` is the supply trip's rotation cause. The supply trip sits below this feature, so
-  this entry sets `supplytrip.Hooks.FarmOver`. The supply trip package is not on main when this
-  lands (#1439): the 3-line wire is not here, and whichever of the two PRs lands second adds it to
-  `wireTownHops` with its test (`peek[*supplytrip.SupplyTrip](b, "supplytrip").Hooks().FarmOver =
-  th.FarmOver`).
+  this entry sets `supplytrip.Hooks.FarmOver`. The wire is in `wireTownHops` (`peek[*supplytrip.SupplyTrip](b, "supplytrip").Hooks().FarmOver =
+  th.FarmOver`), landed with the warehouse (#1446; its test is `TestTownHopsFarmOverIsTheSupplyTrips`
+  and the registered spec `TestSpecSupplyCauseTownSpell`).
 
 ## Decisions
 

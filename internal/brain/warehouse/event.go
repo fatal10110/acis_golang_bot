@@ -66,7 +66,8 @@ func (w *Warehouse) Event(ev botclient.Event, now time.Time) {
 		w.timeouts = 0
 		w.trackContents()
 		if w.req.Private && w.depositing() {
-			// Only the valuables round and its off-round errand deposit privately.
+			// The valuables round, its off-round errand and the half-speed stash deposit
+			// privately; the counter counts them all, as the present brain does.
 			w.d.Metrics.ValuablesDeposited()
 		}
 		w.endTransaction(botclient.WarehouseDone, 0, now)

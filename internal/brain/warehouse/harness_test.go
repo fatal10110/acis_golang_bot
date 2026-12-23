@@ -22,8 +22,11 @@ const (
 	keeperA = int32(30001)
 	keeperB = int32(30002)
 	villag  = int32(30009)
-	objA    = int32(0x20000001)
-	objB    = int32(0x20000002)
+	grocer  = int32(30100)
+	// scroll is the Scroll of Escape, which the grocer sells.
+	scroll = int32(736)
+	objA   = int32(0x20000001)
+	objB   = int32(0x20000002)
 
 	skins  = int32(1867)
 	ore    = int32(1864)
@@ -78,15 +81,16 @@ func newRig(t testing.TB, items ...botclient.Item) *rig {
 // keeperMap is a travel map whose warehouse keepers stand at spawns, with the
 // weights of ore and skins.
 func keeperMap(spawns map[int32]Point) *botclient.TravelMap {
-	npcs := map[int32]datapack.NPC{villag: {ID: villag, Type: "Folk"}}
-	var list []datapack.Spawn
+	npcs := map[int32]datapack.NPC{villag: {ID: villag, Type: "Folk"}, grocer: {ID: grocer, Type: "Merchant"}}
+	list := []datapack.Spawn{{NPCID: grocer, Positions: []datapack.Position{{X: 1000}}}}
 	for id, at := range spawns {
 		npcs[id] = datapack.NPC{ID: id, Type: "WarehouseKeeper"}
 		list = append(list, datapack.Spawn{NPCID: id, Positions: []datapack.Position{{X: at.X, Y: at.Y}}})
 	}
 	return botclient.NewTravelMap(&datapack.Datapack{
 		NPCs:      npcs,
-		Items:     map[int32]datapack.Item{ore: {ID: ore, Weight: 10}, skins: {ID: skins, Weight: 50}, 736: {ID: 736, Weight: 5}},
+		Items:     map[int32]datapack.Item{ore: {ID: ore, Weight: 10}, skins: {ID: skins, Weight: 50}, scroll: {ID: scroll, Weight: 5}},
+		BuyLists:  []datapack.BuyList{{ID: 1, NPCID: grocer, Products: []datapack.Product{{ItemID: scroll, Price: 400}}}},
 		Restarts:  &restart.Table{},
 		Spawnlist: &datapack.Spawnlist{Makers: []*datapack.Maker{{Spawns: list}}},
 	}, botclient.SupplyConfig{})

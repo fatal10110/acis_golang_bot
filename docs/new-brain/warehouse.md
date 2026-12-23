@@ -135,9 +135,12 @@ nowhere on main yet"): the wire is in this change, and #1446's test is the regis
 - The crafter's cycle is two hooks (`Crafting`, `CrafterWant`), both off; the
   `Persona.Warehouse.Want` path is in the package.
 - Items 2 to 4 of #1449 are not this change's. Item 1 (`queueStash` has no spec) is
-  `spec_weightstash_test.go`, green on the present brain at its own commit. The row "never at a
-  spot" has no black-box spec (a bot that reached its spot has no arrival to stash at); the
-  package test `TestQueueStash` has the spot rows.
+  `spec_weightstash_test.go`, green on the present brain at its own commit. The three
+  gates of `queueStash` that no black-box spec can pin (the shop visit under way, the armed
+  preparation gate with a supply short, a bot back at the spot it reached; the shop and the
+  gate hold the warehouse's row behind theirs in the kernel, and a bot that reached its spot has
+  no arrival to stash at) are pinned in the package by `TestQueueStashGates`, over the real shop,
+  supply trip and spots; a spot only claimed, not reached, still stashes.
 
 ## Rewrite rate
 

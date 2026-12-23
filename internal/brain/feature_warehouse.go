@@ -56,7 +56,6 @@ func wireWarehouse(b *Brain) {
 					b.emit(facts.SetFetchUnlinked{}, now)
 				}
 			},
-			Log: b.log,
 		})
 	})
 	b.addErrand(w.Errand(b.clock.Now))
