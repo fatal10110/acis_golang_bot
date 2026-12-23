@@ -10,7 +10,8 @@ package botclient_test
 //     party by).
 //   - training, shop, supplytrip, store: TestSpecErrandStatusTrainer, ...Shop,
 //     ...Supply and ...Store, which read Status.Errand while their visits run
-//     (the hunter's, TestSpecErrandStatusHunter, registers with the trip).
+//     (the hunter's, TestSpecErrandStatusHunter, registers with the trip; the
+//     trainer's with training, spec_brains_training_test.go).
 func init() {
 	registerSpecs(
 		TestSpecStatusFields,

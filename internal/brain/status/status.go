@@ -47,7 +47,8 @@ type Hooks struct {
 	// effect, unlike the rotation's advance): false.
 	TownSpell func() bool
 	// Preparing reports whether the town preparation gate holds the bot
-	// (supplytrip's preparing) and TripActive whether its own gatekeeper trip
+	// (supplytrip's armed flag, read without opening the gate: the present
+	// b.prep.armed) and TripActive whether its own gatekeeper trip
 	// is planned or under way (trip's active): false.
 	Preparing, TripActive func() bool
 	// Errand is the first town errand of those that hold a visit or a trip

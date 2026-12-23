@@ -47,6 +47,14 @@ type SpotClaimed struct{}
 // trainer's doneLevel and again).
 type BookBought struct{}
 
+// TownArrived is a supply trip's arrival in town (a Scroll of Escape's landing, the
+// gatekeeper trip's last teleport, or the walk's end), once per arrival; a restart
+// arms the town preparation only. Supplytrip emits it; the features that start
+// their town work handle it: the warehouse's half-speed stash, the recipe project's
+// visit, the customer chain's withdrawal, the second armor set's fetch and the
+// hand-over's post (the present townArrival's writes).
+type TownArrived struct{}
+
 // ClassChanged is the bot's class changed at a class master: the visit saw the
 // new class in UserInfo. Classchange emits it from its rule, and the trainer
 // takes it as its handler trainClassChanged (a trainer visit is due at once:
