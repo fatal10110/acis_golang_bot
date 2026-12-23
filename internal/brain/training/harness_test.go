@@ -1,6 +1,8 @@
 package training
 
 import (
+	"bytes"
+	"log/slog"
 	"strconv"
 	"testing"
 	"time"
@@ -11,6 +13,8 @@ import (
 	"github.com/fatal10110/acis_golang_bot/internal/botwire"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/errand"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/facts"
+	"github.com/fatal10110/acis_golang_bot/internal/brain/spots"
+	"github.com/fatal10110/acis_golang_bot/internal/brain/trip"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/walk"
 )
 
@@ -47,6 +51,15 @@ type rig struct {
 	tr    *Training
 	build facts.Build
 	held  bool
+	// following is the orders' follow answer; log holds the errand's give-up
+	// lines and the visit's own.
+	following bool
+	log       bytes.Buffer
+	cfg       *botclient.BrainConfig
+	persona   *botclient.Persona
+	wk        *walk.Walker
+	// trip is the hop's gatekeeper trip, nil without one.
+	trip *trip.Trip
 }
 
 func newRig(t testing.TB, sp int32) *rig {
@@ -59,16 +72,31 @@ func newRig(t testing.TB, sp int32) *rig {
 	r := &rig{t: t, world: w}
 	r.build.Kit.Skills = []int32{skillHeal, skillMight}
 	r.build.Kit.Trainers = []int32{trainerNPC}
-	persona := &botclient.Persona{TrainerReach: 8000}
-	cfg := &botclient.BrainConfig{}
-	wk := walk.New(w, &fakeClock{now: t0}, nil, botmetrics.NewRegistry().NewBot(), nil, walk.Hooks{})
+	r.persona = &botclient.Persona{TrainerReach: 8000}
+	r.cfg = &botclient.BrainConfig{}
+	r.rebuild(nil, nil)
+	return r
+}
+
+// rebuild builds the Training over the rig's world: the walker on navigation n
+// (nil for none) and the trip and spots below it, which mk builds over the
+// walker (nil for none: no hop).
+func (r *rig) rebuild(n *botclient.Nav, mk func(wk *walk.Walker) (*trip.Trip, *spots.Spots)) {
+	r.wk = walk.New(r.world, &fakeClock{now: t0}, nil, botmetrics.NewRegistry().NewBot(), n, walk.Hooks{})
+	var tp *trip.Trip
+	var sp *spots.Spots
+	if mk != nil {
+		tp, sp = mk(r.wk)
+	}
+	r.trip = tp
+	log := slog.New(slog.NewTextHandler(&r.log, nil))
 	r.tr = New(Deps{
-		World: w, Persona: persona, Cfg: cfg, Build: func() facts.Build { return r.build },
-		Visitor:  errand.NewVisitor(errand.Config{World: w, Walker: wk, Cfg: cfg, AppearedAt: func() time.Time { return t0 }}),
-		Recorder: errand.NewRecorder(w, nil, nil), Walker: wk,
+		World: r.world, Persona: r.persona, Cfg: r.cfg, Build: func() facts.Build { return r.build },
+		Visitor:  errand.NewVisitor(errand.Config{World: r.world, Walker: r.wk, Cfg: r.cfg, AppearedAt: func() time.Time { return t0 }}),
+		Recorder: errand.NewRecorder(r.world, log, nil), Walker: r.wk, Trip: tp, Spots: sp,
+		Following: func() bool { return r.following }, Log: log,
 	})
 	r.tr.Hooks().Held = func() bool { return r.held }
-	return r
 }
 
 // rule is one decision at now, the frame it wrote told to the errand as the

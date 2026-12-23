@@ -34,7 +34,7 @@ sending nothing and shunning no one (`dropTownErrands`).
 | `b.shop.wantBook` | `shop.Shop.WantBook`, nil-safe |
 | `booksArrived` writing `doneLevel`, `again` | the derived event `facts.BookBought`, handler `booksBought` -> `Training.BooksBought` |
 | `classChanged` writing `doneLevel`, `needSP` | the derived event `facts.ClassChanged`, handler `trainClassChanged` -> `Training.ClassChanged` |
-| `hop.teleported(tr.step == tripGone)` | handler `trainWarp` of `facts.OwnWarp`, reading `Record.Gatekeeper` (set by `gatekeeperFlag`, which precedes it in the list); `OwnWarp.Gatekeeper` stays unfilled |
+| `hop.teleported(tr.step == tripGone)` | handler `trainWarp` of `facts.OwnWarp`, reading `Record.Gatekeeper` (set by `gatekeeperFlag`, which precedes it in the list) |
 | `planQuery`, `searchPath`, `ruleTravel`, `trip.goal/gk/dest/price/onward`, `trip.v.active()` | `Trip.PlanQuery`, `SearchPath`, `Rule`, `Goal`, `Gatekeeper`, `Dest`, `Price`, `Onward`, `Active`; a nil trip plans nothing, so no hop |
 | `navDistance` | `Spots.NavDistance` (nil-safe; false without spots, so no hop) |
 | `locate`, `locatePlace`, `walker().routes/talkGround/standPoint` | `Walker.Locate`, a local `locatePlace` over `Plan()` and `Nav().Hier.LocatePlace` as spots has it, local `routes` and `talkGround` over `Plan()` and `Nav()` after `Size()` (`talkGround` copies the planner by value, as before) |
@@ -42,10 +42,16 @@ sending nothing and shunning no one (`dropTownErrands`).
 
 Training sets no hook of a package below it. Its own hook is `Held`; the party sets it.
 
+Hand-off to party: the present `ownTrip` (`party_town.go`) also reads `!b.train.hop.driving()`, so a
+member's `endOwnVisits` spares the trip the hop drives. `Training` exports nothing that answers it, and
+the errand fact does not either (`Active` is `npc != 0`). When party lands it needs a nil-safe reader of
+the hop's driving state (an exported `Training.HopDriving`, false on nil), or a bot that joins a player's
+party mid-hop has its trip ended.
+
 ## Small additions to `internal/brain/errand`
 
 The trainer is the one errand that keeps a walk to a spawn apart from its visit, and the one that
-picks its NPC itself and moves the walk and the stand point for its hop. Four exports, each nil-safe
+picks its NPC itself and moves the walk and the stand point for its hop. Seven exports, each nil-safe
 and tested (`errand/trainer.go`, `trainer_test.go`):
 
 - `Visitor.WalkTo(v, now)`: `Approach` with no object first looks the template up and clicks it, which
