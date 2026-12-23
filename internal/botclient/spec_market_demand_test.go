@@ -7,7 +7,10 @@ package botclient_test
 // claims on it and the bot's own state decide.
 
 import (
+	"bytes"
+	"log/slog"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -69,7 +72,7 @@ func (s *spec) walksPast(x int32) {
 	}
 }
 
-// Features: market.
+// Features: market, spots.
 //
 // A Scavenger that sells recipe scrolls to a workshop hunts the scroll's want
 // at its price: the Turek spot that spoils it ranks over the band spot that
@@ -146,7 +149,7 @@ func spotWalks(frames []botclient.Sent) []int32 {
 	return out
 }
 
-// Features: market.
+// Features: market, spots.
 //
 // A Scavenger of level 34 takes the Turek spot, under its level window, for
 // the want: it keeps it past the outlevelled re-pick for the hold the demand
@@ -168,16 +171,20 @@ func TestSpecMarketDemandLowerHold(t *testing.T) {
 			t.Fatalf("claims %v at %s, want the bot's, renewed", got, at)
 		}
 	}
-	walks := spotWalks(s.played(5 * time.Minute))
+	// The claim is read within the 3 minutes it takes to lapse unrenewed
+	// (wantClaimTTL), the last renewal being at most a minute before the hold's end,
+	// so that a claim not given back is seen.
+	walks := spotWalks(s.played(90 * time.Second))
+	if got := botclient.BoardWantClaims(r, botclient.DemandScroll, s.now); len(got) != 0 {
+		t.Fatalf("claims %v 90 s after the hold, want them given back", got)
+	}
+	walks = append(walks, spotWalks(s.played(5*time.Minute))...)
 	if len(walks) == 0 || walks[0] >= demandTurekX-200 {
 		t.Fatalf("spot rule walks %v after the hold, want a walk off the Turek spot", walks)
 	}
-	if got := botclient.BoardWantClaims(r, botclient.DemandScroll, s.now); len(got) != 0 {
-		t.Fatalf("claims %v after the hold, want them given back", got)
-	}
 }
 
-// Features: market.
+// Features: market, spots.
 //
 // The workshop takes its want off the board: the bot at the Turek spot below
 // its level window, whose hold the want gave it, is walked off within a
@@ -190,16 +197,19 @@ func TestSpecMarketDemandWantWithdrawn(t *testing.T) {
 		t.Fatalf("spot rule walked to %v with the want on the board", walks)
 	}
 	botclient.BoardNoWants(r, botclient.DemandWorkshop)
-	walks := spotWalks(s.played(5 * time.Minute))
+	// Read within the claim's 3 minutes (wantClaimTTL), so that one not given
+	// back is seen.
+	walks := spotWalks(s.played(90 * time.Second))
+	if got := botclient.BoardWantClaims(r, botclient.DemandScroll, s.now); len(got) != 0 {
+		t.Fatalf("claims %v 90 s after the want left, want none", got)
+	}
+	walks = append(walks, spotWalks(s.played(5*time.Minute))...)
 	if len(walks) == 0 || walks[0] >= demandTurekX-200 {
 		t.Fatalf("spot rule walks %v after the want left, want a walk off the Turek spot", walks)
 	}
-	if got := botclient.BoardWantClaims(r, botclient.DemandScroll, s.now); len(got) != 0 {
-		t.Fatalf("claims %v after the want left, want none", got)
-	}
 }
 
-// Features: market.
+// Features: market, spots, status.
 //
 // The scroll comes into the bag at the Turek spot: the bot's claim turns
 // found, which fills the want's unit, so no other bot takes a claim on it and
@@ -245,7 +255,7 @@ func demandLead(s *spec, hunt *botclient.PartyHunt) {
 	s.feed(botclient.PartySmallWindowAll{LeaderID: selfID, Members: []botclient.PartyMember{m}})
 }
 
-// Features: market, party.
+// Features: market, party, spots.
 //
 // The leader of a demand party, handed the hunt on its lead, takes the hunt's
 // spot, the Turek one below its members' band, in place of its band's, and
@@ -270,12 +280,45 @@ func TestSpecMarketDemandParty(t *testing.T) {
 		}
 	}
 	demandLead(s, nil)
-	walks := spotWalks(s.played(5 * time.Minute))
+	// Read within the claim's 3 minutes (wantClaimTTL), the last renewal being
+	// at most a minute old, so that a claim not given back is seen.
+	walks := spotWalks(s.played(30 * time.Second))
+	if got := botclient.BoardWantClaims(r, botclient.DemandScroll, s.now); len(got) != 0 {
+		t.Fatalf("claims %v 30 s after the hunt is gone, want them given back", got)
+	}
+	walks = append(walks, spotWalks(s.played(5*time.Minute))...)
 	if len(walks) == 0 || walks[0] >= demandTurekX-200 {
 		t.Fatalf("spot rule walks %v with the hunt gone, want a walk off the Turek spot", walks)
 	}
+}
+
+// Features: market, party, spots.
+//
+// The leader of a demand party handed a hunt for a maker the spot registry
+// lacks does not take a spot for it: it says so in its log once, with the
+// reason, not again at its re-picks a minute on, and walks to its band's spot
+// with no claim on the hunt's want. (The other reasons for a refusal stay in
+// TestHuntSpotRefused, which sets the leader up past what frames can.)
+func TestSpecMarketDemandPartyRefused(t *testing.T) {
+	var logged bytes.Buffer
+	m := botclient.DemandTravel()
+	r := demandBoard(m)
+	s := newSpecOf(t, demandConfig(t, 32, r, m), botclient.LoggingBrain(slog.New(slog.NewTextHandler(&logged, nil))))
+	s.enter(demandSelf(34), knows(botclient.SkillSpoil, botclient.SkillSweeper), botclient.CharInfo{ObjectID: abelID, Name: "Abel", Pos: botclient.Point{X: 50}})
+	demandLead(s, &botclient.PartyHunt{NPC: botclient.DemandTurek, Level: 24, Spot: "gone", Items: []int32{botclient.DemandScroll}, Receiver: "Abel"})
+	s.walksPast(demandBandX)
+	walks := spotWalks(s.played(5 * time.Minute))
+	if len(walks) != 0 && walks[0] > demandBandX+200 {
+		t.Fatalf("spot rule walks %v, want none past the band's spot", walks)
+	}
 	if got := botclient.BoardWantClaims(r, botclient.DemandScroll, s.now); len(got) != 0 {
-		t.Fatalf("claims %v with the hunt gone, want them given back", got)
+		t.Fatalf("claims %v on the want of a hunt with no spot, want none", got)
+	}
+	if n := strings.Count(logged.String(), "hunt spot refused"); n != 1 {
+		t.Fatalf("%d refusals logged over five minutes, want 1:\n%s", n, logged.String())
+	}
+	if !strings.Contains(logged.String(), "no spot of the maker") {
+		t.Fatalf("the refusal does not say the maker has no spot:\n%s", logged.String())
 	}
 }
 
@@ -298,7 +341,7 @@ func demandWorkshop(t *testing.T, r *botclient.StoreRegistry, m *botclient.Trave
 	botclient.BoardLedger(r, s.now)
 }
 
-// Features: market, workshop.
+// Features: market, spots, workshop.
 //
 // A workshop that does not know the D soulshot's recipe, with the adena to pay
 // for its scroll, puts the want on the board itself; the Scavenger on the same

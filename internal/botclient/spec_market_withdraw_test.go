@@ -247,6 +247,10 @@ func TestSpecMarketChainWithdraw(t *testing.T) {
 			with: withdrawSetup{stored: []botclient.WarehouseItem{withdrawStoredX, withdrawStoredY}},
 		},
 		{
+			name: "a step short stops the run", want: []botwire.WarehouseRow{withdrawRowX},
+			with: withdrawSetup{stored: []botclient.WarehouseItem{withdrawStoredX, withdrawStoredZ}},
+		},
+		{
 			name: "the top step's fee is past the reserve", want: []botwire.WarehouseRow{withdrawRowX, withdrawRowY},
 			with: withdrawSetup{stored: withdrawStored, edit: fee},
 		},
