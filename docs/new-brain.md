@@ -355,7 +355,7 @@ trip: `botclient.HunterSuppliesPersona()`, the preset `hunter-supplies` (the par
 datapack, the Damage role, weight 0 in the bot parties), `TestNewAcceptsTheHunterSuppliesSet` and the same
 test for the preset. Neither preset names the new brain: it is reached by `-brain new`. Every spec whose tags
 the table covers runs on the new brain (`TestNewBrainSpecs`, registered by `TestBrainRegistration`, the
-limits check on each as on the present brain). 136 more carry a tag the table covers together with one of a
+limits check on each as on the present brain). 129 more carry a tag the table covers together with one of a
 feature the new brain does not have, and are not registered; each waits for the lane of the features it
 lacks, and none changed for the new brain. Each by the features it lacks (names without `TestSpec`):
 
@@ -363,45 +363,40 @@ lacks, and none changed for the new brain. Each by the features it lacks (names 
  `crafting`: `RestCrafter`.
  `demand`: `StatusOrders`.
  `duels`: `HunterDeclinesADuel`.
- `gear`: `CastCoolHoldsTheBot`, `EscapeTownGearTrip`, `GroundLootTakesBetterGear`, `ShopBowArrowsFirst`, `ShopPicksTheMerchantOfTheFirstWants`, `SwingLastsByHeldWeapon`.
+ `gear`: `CastCoolHoldsTheBot`, `EscapeTownGearTrip`, `GearSetsBySpot`, `GearTownFare`, `GroundLootTakesBetterGear`, `ShopBowArrowsFirst`, `ShopPicksTheMerchantOfTheFirstWants`, `SwingLastsByHeldWeapon`.
  `olympiad`: `ClassChangeGMSetClass`, `ClassChangeNoble`, `ClassChangeNobleBeforeProfession`, `ClassChangeNobleDue`, `OlympiadControlFlaggedAttackerOutsideAMatch`, `OlympiadFightsTheDrawnOpponent`.
- `party`: `BuffPotionMember`, `DeathRestartReason`, `DeathRestartRetryLogsOnce`, `ErrandPartyCallLanding`, `LootTwoBotsTakeDifferentItems`, `OrderJoinTripBeforeFollowTrip`, `OrderPlayerTownBeforeRules`, `OrderSpotJoinAfterApply`, `OrderSpotWeightAfterApply`, `PartyClaimInviteMe`, `PartyClaimInviteMeInvitation`, `PartyClaimKeptInParty`, `PartyClaimLeaderChange`, `PartyClaimOneLeaderPerBot`, `PartyClaimReleasedWhenPartyEnds`, `PartyDropJunkIsNotTraded`, `PartyDropLeftSaysWhy`, `PartyDropOnlyTheDeliberateOne`, `PartyDropOwnShedStaysDropped`, `PartyDropQueuedThenStay`, `PartyDropShedIsNotTradedBack`, `PartyDropTakenWhateverPolicy`, `PickOrderClaims`, `RestAndSupport`, `RestCauses`, `RestCommanderHit`, `RestLeaderEngages`, `RestLevelsMemberKeepsRow`, `RestPartyGap`, `RestPartyGapAssistsUncast`, `RestPartyGapCastsNothing`, `RestPartyGapPullsNothing`, `RestPartyGapSummonsNothing`, `RestPartyLeader`, `RestPartyLeaderHealerRunsDry`, `RestPartyMember`, `RestPartyPvP`, `RestPartyToggles`, `RestPlainHitMeleePolicy`, `RestStaleEngage`, `SessionDeathInPartyWaits`, `ShopWantsRaiseScrolls`, `SpotTablePartyStay`, `Status`, `SwitchPartyOrders`, `SwitchPartyWhisper`.
+ `party`: `BuffPotionMember`, `DeathRestartReason`, `DeathRestartRetryLogsOnce`, `ErrandHoldsInTown`, `ErrandPartyCall`, `ErrandPartyCallLanding`, `LootTwoBotsTakeDifferentItems`, `OrderJoinTripBeforeFollowTrip`, `OrderPlayerTownBeforeRules`, `OrderSpotJoinAfterApply`, `OrderSpotWeightAfterApply`, `PartyClaimInviteMe`, `PartyClaimInviteMeInvitation`, `PartyClaimKeptInParty`, `PartyClaimLeaderChange`, `PartyClaimOneLeaderPerBot`, `PartyClaimReleasedWhenPartyEnds`, `PartyDropJunkIsNotTraded`, `PartyDropLeftSaysWhy`, `PartyDropOnlyTheDeliberateOne`, `PartyDropOwnShedStaysDropped`, `PartyDropQueuedThenStay`, `PartyDropShedIsNotTradedBack`, `PartyDropTakenWhateverPolicy`, `PickOrderClaims`, `RestAndSupport`, `RestCauses`, `RestCommanderHit`, `RestLeaderEngages`, `RestLevelsMemberKeepsRow`, `RestPartyGap`, `RestPartyGapAssistsUncast`, `RestPartyGapCastsNothing`, `RestPartyGapPullsNothing`, `RestPartyGapSummonsNothing`, `RestPartyLeader`, `RestPartyLeaderHealerRunsDry`, `RestPartyMember`, `RestPartyPvP`, `RestPartyToggles`, `RestPlainHitMeleePolicy`, `RestStaleEngage`, `SessionDeathInPartyWaits`, `ShopWantsRaiseScrolls`, `SpotTablePartyStay`, `Status`, `SwitchPartyOrders`, `SwitchPartyWhisper`.
  `partybuffer`: `OrderBufferStaysBeforeRules`, `RestRebuffKeepsCombatRebuff`, `RestRebuffKeepsHeal`, `RestRebuffKeepsRows`, `RestRebuffLevel`, `RestRebuffMembers`, `RestRebuffPartyBuff`, `RestRebuffSongs`.
  `partyrooms`: `PartyRoomFill`, `PartyRoomGivesUpAndRetries`, `PartyRoomIgnoresOtherMessages`, `PartyRoomInviteAccepted`, `PartyRoomInviteAnsweredOnWaitingList`, `PartyRoomInviteDeclined`, `PartyRoomInviteNoListTurn`, `PartyRoomInviteNoPartyInvitation`, `PartyRoomInviteWhileAsked`, `PartyRoomRefusedJoin`.
  `playerhunting`: `HuntAttacksFlaggedAndKarmaPlayersOfItsTier`, `HuntAvoidsItsKillerForHalfAnHour`, `HuntHoldsBack`, `HuntNeedsItsModes`, `HuntPKModeTakesOneVictimAnHour`, `HuntPicksTheNearestPlayer`, `HuntTakesAWarEnemy`, `HuntWaitsForTheFightAndTheStandLevels`, `OrderPvPAfterApply`.
  `siege`: `GateHoldsWhenTheWriteIsLate`, `SiegeDeathsKeepTheBotInUntilTheFifth`, `SiegeDefenderFightsAttackers`, `SiegeFightsTheOtherSide`, `SiegeKeepsSpotsOutOfARunningBattlefield`, `SiegeLeavingBotFightsBack`, `SiegeListsKeepTheBypassGate`, `SiegeNeverFightsItsOwnSideBack`.
- `store`: `ErrandStatusStore`.
- `trade`: `ErrandTradeRequestHunter`, `ErrandTradeRequestShop`, `ErrandTradeRequestSupply`, `SessionPrompts`.
- `training`: `ClassChangeTransfer`, `ErrandStatusTrainer`, `OrderKarmaFilterBeforeRules`, `ShopBuysSpellbook`, `ShopSellsAnUnwantedSpellbook`, `ShopSellsTheSpellbookAfterTheLearn`, `ShopSpellbookNotBought`, `TrainerHop`, `TrainerHopNotTaken`.
+ `store`: `ErrandStatusStore`, `StateStore`.
+ `trade`: `ErrandTradeRequestHunter`, `ErrandTradeRequestShop`, `ErrandTradeRequestSupply`, `ErrandTradeRequestTrainer`, `SessionPrompts`.
  `workshop`: `SupplyCauseSpell`.
- `clan, crafting, duels, gear, party, partyrooms, project, sevensigns, store, training, warehouse, workshop`: `SwitchFeatureOff`.
+ `clan, crafting, duels, gear, party, partyrooms, project, sevensigns, store, warehouse, workshop`: `SwitchFeatureOff`.
  `crafting, market, store`: `SessionReleasesAtEachEnd`, `SessionRunReleasesBeforeItReturns`.
  `crafting, party`: `RestPartyCraftRest`.
- `duels, trade, training`: `StateDuel`.
+ `duels, trade`: `StateDuel`.
  `gear, warehouse`: `SupplyCauseOfFeature`.
  `party, partybuffer`: `RestPartyGapReachesNobody`.
  `party, partybuffer, valuables, walk`: `BrainMetrics`.
- `party, partyrooms`: `ErrandPartyInvitationShop`, `ErrandPartyInvitationSupply`.
+ `party, partyrooms`: `ErrandPartyInvitationShop`, `ErrandPartyInvitationSupply`, `ErrandPartyInvitationTrainer`.
  `party, partyrooms, store`: `ErrandPartyInvitationStore`.
- `party, partyrooms, training`: `ErrandPartyInvitationTrainer`.
- `party, trade, training`: `StateBotParty`.
- `party, training`: `ErrandHoldsInTown`, `ErrandPartyCall`.
+ `party, trade`: `StateBotParty`.
  `party, walk`: `ForeignBlockedCorrectionBeforeASegmentsAnswer`.
  `project, valuables, workshop`: `Inspection`.
- `store, training`: `StateStore`.
- `trade, training`: `ErrandTradeRequestTrainer`.
 
 The errand tables of `spec_errands_test.go` are one test for each errand (the trainer with the bot of no
 errand, the supply trip, the store, the shop, the hunter), so a row registers with its own errand's feature:
-`ErrandStatusShop` and `ErrandStatusSupply` are registered, `ErrandStatusTrainer` and `ErrandStatusStore` wait
-for `training` and `store`. The hunter's `ErrandPartyInvitationHunter` and `ErrandStatusHunter` are registered
+`ErrandStatusShop`, `ErrandStatusSupply` and `ErrandStatusTrainer` are registered, `ErrandStatusStore` waits
+for `store`. The hunter's `ErrandPartyInvitationHunter` and `ErrandStatusHunter` are registered
 with `trip` (`spec_brains_trip_test.go`); `ErrandTradeRequestHunter` waits for `trade`.
 
 The `walk` tag of `BrainMetrics` and `ForeignBlockedCorrectionBeforeASegmentsAnswer` names a package,
 not a feature (the walker is the kernel's): it is not a reason either spec is unregistered, `party`
 is, and the tag stays as written. The list is regenerated by reading the `Features:` lines against
-`brain.Tags()`, as `TestBrainRegistration` does; its numbers (236 registered by tags in a count of 615
-`TestSpec` functions, 136 unregistered with a tag the table covers) are the figures at the PR that wrote this.
+`brain.Tags()`, as `TestBrainRegistration` does; its numbers (250 registered by tags in a count of 621
+`TestSpec` functions, 129 unregistered with a tag the table covers) are the figures at the PR that wrote this.
 
 The seam of a session on the new brain is `botclient.SessionBrain` (the one method, `Run`) and
 `SessionBrainFunc`, the constructor that may refuse, set as `BotConfig.NewSession`; it wins over
@@ -1433,8 +1428,20 @@ row it did not use. The sources are `docs/new-brain/shop.md`, `supplytrip.md`, `
   is the exchange, then gear, then the dyes. The supplies tier is the shop's own rows in the present order
   (the death penalty, the books, Restock, shots, usemeter, arrows, reagents, Extra), and the comfort tier
   is gated by `ShopPolicy.Comfort`.
-- **`shop | training`**: a bought book is the derived event `facts.BookBought`; the name `booksBought` is
-  absent from the list until training lands.
+- **`shop | training`**: a bought book is the derived event `facts.BookBought`, which training handles
+  as `booksBought` (`Training.BooksBought`, resetting `doneLevel` and setting `again`); a class change is
+  `facts.ClassChanged`, handled as `trainClassChanged`.
+- **`training`'s reads up** (`docs/new-brain/training.md`): `trainHeld` (leading, carrying, spot farming,
+  stranded carry) is `Hooks.Held`, set by party, off is false; `townLeash` and `spawnWalk` are
+  `errand.Visitor.Leash` and `SpawnWalk` (the visitor's `Party`, nil: no leash, every spawn);
+  `inBotParty` is `view.InBotParty`; the gatekeeper hop's `teleported` is the handler `trainWarp` of
+  `facts.OwnWarp`, which follows `gatekeeperFlag` in the list; `Active` is `npc != 0` (the walk to a spawn
+  is no visit); the trainer is the one errand that keeps the walk to a spawn apart from its visit, so the
+  errand package has seven small exports for it (`Visitor.WalkTo`, `NewVisitOf`, `Visit.SetWalkAt`,
+  `Visit.SetStand`, `Visitor.Leash`, `TalkRange`, `TalkReach`) and the surface has `ToggleNeverCovered`.
+  Party's `ownTrip` also reads `!b.train.hop.driving()`, which the new package does not export: when
+  party lands it needs a nil-safe `Training.HopDriving`, or a bot that joins a player's party mid-hop has
+  its trip ended.
 - **The shop's `townOf`** is a private copy of party's (the town zone that holds the point and a
   gatekeeper, else the nearest town within `StoreTownRadius`), replaced when party lands.
 - **Section 6 additions** (`internal/botclient/surface_shop.go`): `shopList.ID`, `Products`, `Sells`,
