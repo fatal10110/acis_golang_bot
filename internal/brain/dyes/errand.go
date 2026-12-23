@@ -30,7 +30,7 @@ func (e dyesErrand) Visits() []*errand.Visit {
 	return []*errand.Visit{&e.d.v}
 }
 
-// Drop ends the visit as the party's endOwnVisits does (dyes.end): nothing is sent, no
+// Drop ends the visit as the present dropTownErrands does (dyes.end): nothing is sent, no
 // maker is shunned and the next visit is not held back (retryAt stays).
 func (e dyesErrand) Drop() {
 	if e.d.Active() {

@@ -54,8 +54,6 @@ is active from the scroll's UseItem to the settled inventory (`step != idle`: th
 - With the gear off, `PieceScore` answers 0 and the weapon is enchanted first, then armor in slot order, with
   no model: a persona with enchant and no gear is not in the present brain. With the combat off there is no
   attacker. With the store off nothing blocks.
-- The scroll's UseItem leaves `Object` unset (`useItemAction`), so the gear's own sent hook, which marks a
-  worn piece's UseItem by its object, never takes it.
 
 ## Rewrite rate
 

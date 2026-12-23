@@ -6,6 +6,8 @@ import (
 
 	"github.com/fatal10110/acis_golang_bot/internal/botclient"
 	"github.com/fatal10110/acis_golang_bot/internal/botwire"
+	"github.com/fatal10110/acis_golang_bot/internal/brain/combat"
+	"github.com/fatal10110/acis_golang_bot/internal/brain/gear"
 )
 
 // TestPlan holds what the rule enchants first and with which scroll: the weapon, then the
@@ -191,9 +193,9 @@ func TestBackOffs(t *testing.T) {
 	})
 }
 
-// TestFree holds when the rule starts nothing: in a fight, sitting, with an attacker
-// absent, a store open, a trade open, a gear UseItem awaiting its answer or out of town;
-// and the RetryAfter after an exchange that could not finish.
+// TestFree holds when the rule starts nothing: in a fight, sitting, dead, attacked, with a
+// store or a trade open, a gear UseItem awaiting its answer or out of town; and the
+// RetryAfter after an exchange that could not finish.
 func TestFree(t *testing.T) {
 	tests := []struct {
 		name  string
@@ -205,6 +207,20 @@ func TestFree(t *testing.T) {
 		{name: "sitting", setup: func(r *rig) { r.world.Self.Sitting = true }},
 		{name: "dead", setup: func(r *rig) { r.world.Self.HP = 0 }},
 		{name: "a store open", setup: func(r *rig) { r.store = true }},
+		{name: "a trade open", setup: func(r *rig) { r.world.Trade.PartnerID = 7 }},
+		{name: "attacked", setup: func(r *rig) {
+			r.e.d.Combat = combat.New(combat.Deps{World: r.world, Persona: r.e.d.Persona})
+			r.world.Apply(botclient.NPCInfo{ObjectID: 0x20000001, NPCID: 20001, Attackable: true, Pos: botclient.Point{X: 100}}, t0)
+			r.world.Attackers = map[int32]*botclient.Attacker{0x20000001: {Damage: 5, Last: at(time.Second)}}
+		}},
+		{name: "a gear UseItem awaited", setup: func(r *rig) {
+			g := gear.New(gear.Deps{World: r.world, Persona: r.e.d.Persona, Cfg: r.cfg})
+			var a botclient.Action
+			a.SetKind(botclient.ActUseItem)
+			a.SetObject(swordObj)
+			g.Sent(a, at(time.Second))
+			r.e.d.Gear = g
+		}},
 		{name: "out of town", setup: func(r *rig) {
 			r.world.Apply(botclient.TeleportToLocation{ObjectID: selfID, Pos: botclient.Point{X: 20000}, Fast: true}, t0)
 		}},

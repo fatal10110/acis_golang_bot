@@ -10,6 +10,7 @@ import (
 	"github.com/fatal10110/acis_golang_bot/internal/botwire"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/combat"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/gear"
+	"github.com/fatal10110/acis_golang_bot/internal/brain/view"
 )
 
 // Action, Item and Point are botclient's, named here for the signatures.
@@ -66,8 +67,8 @@ type Deps struct {
 	// Combat answers the bot's attackers; nil is the combat off, which has none.
 	Combat *combat.Combat
 	// Gear ranks the pieces (Worn, PieceScore) and holds the start while a gear UseItem
-	// awaits its answer (Until); nil is the gear off: nothing is ranked, so nothing is
-	// enchanted.
+	// awaits its answer (Until); nil is the gear off: nothing is ranked (PieceScore 0), so
+	// the weapon is enchanted first, then the armor in slot order.
 	Gear  *gear.Gear
 	Hooks Hooks
 	Log   *slog.Logger
@@ -234,7 +235,7 @@ func (e *Enchant) Rule(now time.Time) (Action, bool) {
 		return Action{}, false
 	}
 	e.scroll, e.target, e.level = scroll.TemplateID, target.ObjectID, target.Enchant
-	return useItemAction(scroll), true
+	return view.UseItemAction(scroll), true
 }
 
 // free reports whether the bot may start an enchant: in town, out of combat, standing,
@@ -249,16 +250,6 @@ func (e *Enchant) free(now time.Time) bool {
 // storeActive reports whether a private store is opening or open.
 func (e *Enchant) storeActive() bool {
 	return e.d.Hooks.StoreActive != nil && e.d.Hooks.StoreActive()
-}
-
-// useItemAction uses it: the scroll's UseItem. It leaves Object unset, so the gear's own
-// sent hook, which marks the UseItem of a worn piece by its object, does not take it.
-func useItemAction(it Item) Action {
-	var a Action
-	a.SetKind(botclient.ActUseItem)
-	a.SetPayload(botwire.EncodeUseItem(it.ObjectID))
-	a.SetItem(it.TemplateID)
-	return a
 }
 
 // capOf is the level the bot enchants worn item it up to, excluded: the safe level of its
@@ -278,7 +269,8 @@ func (e *Enchant) capOf(it Item) int {
 // piece (shield and jewelry included) whose next level adds the most score
 // (Gear.PieceScore: the model's value gain of the enchant gain, else StatWeights), the body
 // piece first on a tie. Plain and crystal scrolls go before blessed ones, each by template
-// id. With no gear (nil Gear, no travel map) there is no piece to rank.
+// id. With no travel map there is no piece to know and no plan; with no Gear the pieces
+// score 0 and go in slot order.
 func (e *Enchant) plan() (scroll, target Item, ok bool) {
 	if e.d.Cfg == nil || e.d.Cfg.Travel == nil {
 		return Item{}, Item{}, false

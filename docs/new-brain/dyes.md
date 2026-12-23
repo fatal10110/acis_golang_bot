@@ -39,7 +39,7 @@ and the exchange's); it ignores a correction in place (`OwnWarp.Fast`).
 
 The package reads nothing of the features above it, so it has no `Hooks`. The party reads the visit through
 `Errand()` (`Visits()` is the visit while it runs) and ends it with `Drop`, which is `dyes.end()`: nothing
-is sent, no maker is shunned and `retryAt` stays (`party_town.go` `endOwnVisits`, `townVisits`). The entry's
+is sent, no maker is shunned and `retryAt` stays (`party_town.go` `dropTownErrands`, `townVisits`). The entry's
 `Visitor` carries `Following` (orders) like the trainer's; the party's `Party` is set by that lane.
 
 ## Declared differences

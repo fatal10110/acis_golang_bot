@@ -223,16 +223,14 @@ func TestRemovesBeforeItDraws(t *testing.T) {
 	}
 }
 
-// TestBackOffs holds every way a visit ends for RetryAfter, and what it records: a refusal
-// at once, a silence after the reply timeout, a page without the Draw link, a window that
-// does not offer the symbol, and a maker that is not at its spawn.
+// TestBackOffs holds every way a visit ends for RetryAfter: a refusal at once, a silence
+// after the reply timeout, a page without the Draw link and a window that does not offer the
+// symbol. The give-ups it records are asserted by TestSpecDyesBacksOff.
 func TestBackOffs(t *testing.T) {
 	items := []botclient.Item{adena(rich), dye(200, dyeStr, 10), dye(201, dyeDex, 10)}
 	tests := []struct {
 		name  string
 		setup func(r *rig) (time.Time, func(now time.Time))
-		step  errand.Step
-		why   errand.Reason
 	}{}
 	refusals := []struct {
 		name string
@@ -242,11 +240,9 @@ func TestBackOffs(t *testing.T) {
 		tests = append(tests, struct {
 			name  string
 			setup func(r *rig) (time.Time, func(now time.Time))
-			step  errand.Step
-			why   errand.Reason
 		}{rf.name, func(r *rig) (time.Time, func(now time.Time)) {
 			return t0, func(now time.Time) { r.d.Refused(rf.id, now) }
-		}, errand.StepRequest, errand.ReasonRefused})
+		}})
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
