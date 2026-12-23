@@ -39,12 +39,13 @@ orders of `decide` and `send` (the spike tried 4 of 36 orders that matter, all o
 | Package | What it holds | Imports |
 | --- | --- | --- |
 | `internal/brain` | The kernel: `Run`, the loop, the event lists (section 4), the rule tables, the `decide` and `send` lists, the per-event record, the wiring of features and of the D71 interfaces (section 5), the constructor NB9 hands the session | every package below |
-| `internal/brain/<feature>` | One package for each FM4 feature, plus the always-on ones (below); one Go type holding that feature's state | the packages below it in the layer order, and the four base packages |
+| `internal/brain/<feature>` | One package for each FM4 feature, plus the always-on ones (below); one Go type holding that feature's state | the packages below it in the layer order, and the base packages |
 | `internal/brain/facts` | The fact types, the derived events and the per-event record's type: values, no behavior beyond reading them | `internal/botclient` only |
 | `internal/brain/kit` | What features take from today's kernel files: `holds[K]`, `alarm`, the build of a bot (a fact the kernel computes), the skill toggles, `stepState` | `botclient`, `facts` |
 | `internal/brain/view` | Functions with no state of their own that read the world model, the configuration, game data and facts: the calls the estimate below finds pure | `botclient`, `facts` |
 | `internal/brain/walk` | The walker and the escape breaker (`walker*.go`, `water_escape.go`, `escape.go`) | `botclient`, `facts`, `kit`, `view` |
 | `internal/brain/errand` | NB6's helpers: the approach to an NPC, the wait for an answer, `giveUp` (`visit.go`, `giveup.go`) and the errand interface | `botclient`, `facts`, `kit`, `view`, `walk` |
+| `internal/brain/needs` | NB7's list of what the bot wants (a want: row, tier, whole, keep, most, ingredient, rider, the feature that asked) and keeps, from providers the features register on wiring and the readers read when they decide (`needs.go`) | nothing |
 
 `internal/botclient` keeps what NB1 says (session, login, reader, world model, events,
 registries, configuration types, `Action`, the pacer). Nothing under `internal/brain` is imported
@@ -55,7 +56,7 @@ by `botclient`.
 A package imports only packages of a lower layer, and inside a layer only those before it.
 The layers are NB10's groups, so a group written later can call the groups already written:
 
-0. base: `facts`, `kit` and `view` below all, then `walk` and `errand`;
+0. base: `facts`, `kit` and `view` below all, then `walk` and `errand`, and `needs` (it imports no package);
 1. the hunting core and the always-on features;
 2. the party (ME2's first group, see "The order of the groups");
 3. the supplies;
