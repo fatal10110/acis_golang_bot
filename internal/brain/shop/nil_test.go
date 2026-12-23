@@ -4,6 +4,7 @@ import (
 	"reflect"
 	"testing"
 
+	"github.com/fatal10110/acis_golang_bot/internal/botclient"
 	"github.com/fatal10110/acis_golang_bot/internal/botwire"
 )
 
@@ -49,6 +50,16 @@ func TestNilReceivers(t *testing.T) {
 	if r, ok := s.ArrowRow(arrow); ok || r.Count != 0 {
 		t.Error("a nil Shop buys arrows")
 	}
+	if s.Active() || s.Rounds() != 0 || s.Errand(nil) != nil || s.Event(botclient.ItemList{}) {
+		t.Error("a nil Shop runs a visit")
+	}
+	if a, ok := s.Rule(t0); ok || a.Kind() != 0 {
+		t.Error("a nil Shop acts")
+	}
+	s.DueNow()
+	s.ArmedBow(Item{TemplateID: bow})
+	s.Teleported(t0)
+	s.Sent(botclient.Action{}, t0)
 	s.WantBook(1)
 	s.MarkUnsellable(map[int32]Item{1: {TemplateID: 2}})
 	s.Wire(nil, nil, nil)
