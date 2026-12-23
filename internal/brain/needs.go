@@ -28,7 +28,9 @@ func (b *Brain) needsList() *needs.List {
 // needsAdd registers the provider of the feature at place in the brain's list
 // on wiring: the provider's feature and layer are the place and its index in
 // the layer order, which the base package cannot see. A place not in the
-// layer order is a wiring bug and panics, as peek does.
+// layer order is a wiring bug and panics, as peek does. A Layer the caller
+// sets is replaced: a lane that needs another order inside a tier registers
+// with needsList().Add and its own Feature and Layer instead.
 func (b *Brain) needsAdd(place string, p needs.Provider) {
 	i := slices.Index(layerOrder, place)
 	if i < 0 {
