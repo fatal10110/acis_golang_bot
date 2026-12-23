@@ -19,6 +19,15 @@ reads the same value (#1360, #1092; NB5 and NB6 of `docs/new-brain.md`).
   features otherwise (shop and supplytrip are layer 2, dyes layer 3). A name with no place in the
   table panics at wiring: a new errand feature adds its name there with its entry.
 
+- Each name has a kind. `errandNamed` errands (the six above) are shown by the status
+  (`Status.Errand`). `errandCounted` errands count in the fact (`onErrand` holds the bot for them)
+  and the status does not name them: the Newbie Guide visit ("newbie"), the valuables round
+  ("valuables") and the arena ("arena"); they sit after the store and before the trip.
+  `errandGate` is the gatekeeper trip. An errand the present `onErrand` counts and `statusErrand`
+  does not (warehouse, market, gear, enchant, clan, craft and the like, as their features come)
+  takes `errandCounted`: showing it in `Status.Errand` would make `botparty/compose.go` hand that
+  leader no stranded bot, which the present brain does.
+
 ## The fact is computed when it is read
 
 `errandFact` is `errand.Fact(list)`, run on every read, not stored and refreshed. A rule that

@@ -25,6 +25,12 @@ const (
 	// errandNamed is an errand the status shows by its name (Hooks.Errand):
 	// the first of them under way is Status.Errand.
 	errandNamed errandKind = iota
+	// errandCounted is an errand that counts in the fact (onErrand holds the
+	// bot for it) and that the status does not name: the Newbie Guide visit,
+	// the valuables round, the arena. Status.Errand is "" for it, as the
+	// present statusErrand has it (the party leader then still hands the bot
+	// stranded members), and the Town veto is none of its business.
+	errandCounted
 	// errandGate is the gatekeeper trip. The status judges it itself (a
 	// leader's carry trip is none), and no town errand is up while it is
 	// (party_town.go townErrandUp): the travel rule runs below "follow", so
@@ -34,8 +40,8 @@ const (
 
 // errandOrder is the names of the errands in the order the lists keep them,
 // which is statusErrand's (the trainer, the class master, the shop, the
-// dyes, the supply trip, the store) and the gatekeeper trip last, with each
-// one's kind. A feature wires by layer, which ranks them otherwise, so the
+// dyes, the supply trip, the store), then the errands the status does not
+// name, and the gatekeeper trip last, with each one's kind. A feature wires by layer, which ranks them otherwise, so the
 // list is sorted by this, not by arrival.
 var errandOrder = []errandSlot{
 	{"train", errandNamed},
@@ -44,6 +50,9 @@ var errandOrder = []errandSlot{
 	{"dyes", errandNamed},
 	{"supply", errandNamed},
 	{"store", errandNamed},
+	{"newbie", errandCounted},
+	{"valuables", errandCounted},
+	{"arena", errandCounted},
 	{trip.ErrandName, errandGate},
 }
 

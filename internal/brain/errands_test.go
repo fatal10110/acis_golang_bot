@@ -104,6 +104,17 @@ func TestErrandListOrder(t *testing.T) {
 		t.Errorf("the trip alone: fact %+v, want travel and no town errand", f)
 	}
 
+	newbie := &fakeErrand{name: "newbie", npc: 9}
+	r.b.addErrand(newbie)
+	newbie.active = true
+	if got := r.b.statusErrandName(); got != "" {
+		t.Errorf("a Newbie visit: status errand %q, want none (counted, not named)", got)
+	}
+	if f := r.b.errandFact(); !f.Active || f.Name != "newbie" || f.Town || !slices.Contains(f.Visits, newbie.npc) {
+		t.Errorf("a Newbie visit under the trip: fact %+v, want active, newbie, its visit", f)
+	}
+	newbie.active = false
+
 	shop.active = true
 	f := r.b.errandFact()
 	if f.Name != "shop" || f.Town || !slices.Contains(f.Visits, shop.npc) {
@@ -118,7 +129,15 @@ func TestErrandListOrder(t *testing.T) {
 	if f, got := r.b.errandFact(), r.b.statusErrandName(); !f.Town || f.Name != "train" || got != "train" {
 		t.Errorf("train and shop, no trip: fact %+v, status %q, want a town errand, train first", f, got)
 	}
-	shop.active, train.active = false, false
+	newbie.active = true
+	if f, got := r.b.errandFact(), r.b.statusErrandName(); got != "train" || f.Name != "train" {
+		t.Errorf("train and a Newbie visit: fact %+v, status %q, want train first in both", f, got)
+	}
+	train.active = false
+	if got := r.b.statusErrandName(); got != "shop" {
+		t.Errorf("shop and a Newbie visit: status errand %q, want shop", got)
+	}
+	shop.active, newbie.active = false, false
 	if f := r.b.errandFact(); f.Active || f.Town {
 		t.Errorf("all over: fact %+v, want none", f)
 	}
