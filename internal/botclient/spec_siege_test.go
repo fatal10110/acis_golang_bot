@@ -573,3 +573,176 @@ func TestSpecSiegeNeverFightsItsOwnSideBack(t *testing.T) {
 		})
 	}
 }
+
+// siegeSpecFarmer is the bot of siegeSpecSelf at level 20, farming the spot at
+// x 700 of cfg once it has walked there with relation as its siege state: the
+// spots' registry holds it for the bot, which Claim shows.
+func siegeSpecFarmer(t *testing.T, cfg botclient.BrainConfig, relation int32) *spec {
+	t.Helper()
+	cfg.Spots = botclient.NewSpotRegistry([]datapack.Spot{spotAt("near", 700, 18, 22)}, 1)
+	s := newSpec(t, cfg)
+	self := siegeSpecSelf(0, 0)
+	self.Level = 20
+	s.enter(self)
+	s.walksToSpot(700)
+	s.feed(botclient.StopMove{ObjectID: selfID, Pos: botclient.Point{X: 700}})
+	s.played(time.Minute)
+	if relation != 0 {
+		self.Pos, self.Relation = botclient.Point{X: 700}, relation
+		s.feed(self)
+	}
+	return s
+}
+
+// Features: siege, spots.
+//
+// A walk that keeps off a battlefield the bot takes no part in goes round it:
+// a bot put out of a running battlefield that has its spot beyond it walks to
+// the spot by moves none of which crosses the battlefield.
+func TestSpecSiegeWalkGoesRoundARunningBattlefield(t *testing.T) {
+	cfg := siegeSpecConfig(t, false)
+	botclient.SiegeSpecZones(cfg.Travel, siegeSpecField(3000, 7000, int(siegeSpecCastle)))
+	cfg.Spots = botclient.NewSpotRegistry([]datapack.Spot{spotAt("beyond", 8000, 18, 22)}, 1)
+	s := newSpec(t, cfg)
+	self := siegeSpecSelf(3300, 0)
+	self.Level = 20
+	s.enter(self)
+	s.feed(siegeSpecEntered)
+	moves := siegeSpecMoves(s.played(30*time.Second), "siege leave")
+	if len(moves) == 0 {
+		t.Fatal("no walk out of the running battlefield")
+	}
+	s.feed(botclient.StopMove{ObjectID: selfID, Pos: botclient.Point{X: 2700}})
+	crosses := func(m botwire.ClientMoveBackwardToLocation) bool {
+		for i := 0; i <= 100; i++ {
+			x := m.Origin.X + (m.To.X-m.Origin.X)*int32(i)/100
+			y := m.Origin.Y + (m.To.Y-m.Origin.Y)*int32(i)/100
+			if x > 3000 && x < 7000 && y > -1000 && y < 1000 {
+				return true
+			}
+		}
+		return false
+	}
+	for range 40 {
+		rule, p := arenaSpecNext(s, 5*time.Minute)
+		m, ok := p.(botwire.ClientMoveBackwardToLocation)
+		if !ok || rule != "spot" {
+			t.Fatalf("frame of rule %q %#v, want the walk to the spot", rule, p)
+		}
+		if crosses(m) {
+			t.Fatalf("move %#v crosses the running battlefield", m)
+		}
+		s.feed(botclient.MoveToLocation{ObjectID: selfID, Origin: botclient.Point(m.Origin), Dest: botclient.Point(m.To)})
+		if d := m.To.X - 8000; d >= -150 && d <= 150 {
+			return
+		}
+	}
+	t.Fatal("the walk to the spot beyond the battlefield did not arrive")
+}
+
+// Features: siege, rest.
+//
+// A bot in a running battlefield it takes no part in, with no way out its
+// walker reaches, gives the walk up: it writes no move of the rule "siege
+// leave" and the rules after it run, the bot sits to rest.
+func TestSpecSiegeNoWayOutLetsTheLaterRulesRun(t *testing.T) {
+	cfg := siegeSpecConfig(t, false)
+	botclient.SiegeSpecZones(cfg.Travel, siegeSpecField(-21000, -19000, 34))
+	s := newSpec(t, cfg)
+	siegeSpecEnters(s, -20000, 0)
+	s.feed(siegeSpecEntered, vitals(10, 100))
+	var sat bool
+	for _, f := range s.played(2 * time.Minute) {
+		p, err := botwire.DecodeClientPacket(f.Frame)
+		if err != nil {
+			continue
+		}
+		switch p.(type) {
+		case botwire.ClientMoveBackwardToLocation:
+			if f.Rule == "siege leave" {
+				t.Fatalf("a move of rule siege leave with no way out: %x", f.Frame)
+			}
+		case botwire.ClientRequestActionUse:
+			sat = sat || f.Rule == "rest"
+		}
+	}
+	if !sat {
+		t.Fatal("the bot did not sit to rest once the walk out was given up")
+	}
+}
+
+// Features: siege, spots.
+//
+// A bot of Siege mode whose clan's castle has no battlefield on the map, or
+// whose battlefield no walk reaches, takes no part: it writes no frame of the
+// rule "siege" once it knows, and keeps its spot.
+func TestSpecSiegeTakesNoPartWithoutAWayToItsBattlefield(t *testing.T) {
+	for _, tt := range []struct {
+		name  string
+		field datapack.Zone
+	}{
+		{name: "no battlefield for the castle", field: siegeSpecField(7400, 9000, 34)},
+		{name: "no way into the battlefield", field: siegeSpecField(-21000, -19000, int(siegeSpecCastle))},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			cfg := siegeSpecConfig(t, true)
+			botclient.SiegeSpecZones(cfg.Travel, tt.field)
+			s := siegeSpecFarmer(t, cfg, botwire.UserRelationSiegeAttacker)
+			siegeSpecAnswering(s, false, func(c int32) []botwire.SiegeClan {
+				if c == siegeSpecCastle {
+					return []botwire.SiegeClan{siegeSpecOwnClan(0)}
+				}
+				return nil
+			}, siegeSpecCastle)
+			for _, f := range s.played(10 * time.Minute) {
+				if f.Rule == "siege" {
+					t.Fatalf("a frame of rule siege after the bot found it has no way to the battlefield: %x", f.Frame)
+				}
+			}
+		})
+	}
+}
+
+// Features: siege.
+//
+// A battlefield of a clan hall is left even by a bot that takes part in its
+// castle's siege: the bot, an attacker of castle 5 deep in its battlefield,
+// that is put into the clan hall's running battlefield walks out of it.
+func TestSpecSiegeTakingPartLeavesAClanHall(t *testing.T) {
+	s := siegeSpecTakingPart(t)
+	s.feed(botclient.TeleportToLocation{ObjectID: selfID, Pos: botclient.Point{X: 7700}})
+	s.feed(siegeSpecEntered)
+	moves := siegeSpecMoves(s.played(30*time.Second), "siege leave")
+	if len(moves) == 0 || moves[0].To.X >= 7400 {
+		t.Fatalf("moves %#v, want a walk out of the clan hall's battlefield", moves)
+	}
+}
+
+// Features: siege, party.
+//
+// A bot its party carries (it joined stranded, with no spot of its level in
+// reach) takes no part in a siege: it asks no list and walks into no
+// battlefield while the party leads it, and asks the lists once the party is
+// gone.
+func TestSpecSiegeCarriedBotAsksNoList(t *testing.T) {
+	cfg := siegeSpecConfig(t, true)
+	botclient.NewPartyClaims().Apply(&cfg)
+	cfg.Spots = botclient.NewSpotRegistry([]datapack.Spot{spotAt("high", 700, 70, 75)}, 1)
+	s := newSpec(t, cfg)
+	// A stranded bot lists the party rooms at once: a frame the suite has no
+	// decoder for.
+	s.skipsUndecoded = true
+	siegeSpecEnters(s, 700, 0)
+	s.played(time.Minute)
+	s.feed(botclient.PartySmallWindowAll{LeaderID: abelID, Members: []botclient.PartyMember{member(abelID, "Abel")}})
+	s.feed(siegeSpecSelf(700, botwire.UserRelationSiegeAttacker))
+	for _, f := range s.played(2 * time.Minute) {
+		if f.Rule == "siege" {
+			t.Fatalf("a frame of rule siege while the party carries the bot: %x", f.Frame)
+		}
+	}
+	s.feed(botclient.PartySmallWindowDeleteAll{})
+	if castle, _ := siegeSpecAsk(s, 10*time.Minute); castle != 1 {
+		t.Fatalf("asked castle %d once the party was gone, want 1", castle)
+	}
+}

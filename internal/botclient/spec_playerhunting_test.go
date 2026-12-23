@@ -466,3 +466,274 @@ func TestSpecChallengeAnswersAWhisperedDuel(t *testing.T) {
 		})
 	}
 }
+
+// huntSpecChallengesBy are the names the frames sent challenge to a duel by
+// RequestDuelStart with party as its party-duel flag.
+func huntSpecChallengesBy(sent []botclient.Sent, party bool, names ...string) []string {
+	var got []string
+	for _, f := range sent {
+		for _, name := range names {
+			if f.Rule == "challenge" && bytes.Equal(f.Frame, botwire.EncodeRequestDuelStart(name, party)) {
+				got = append(got, name)
+			}
+		}
+	}
+	return got
+}
+
+// huntSpecWhisper is the whispered "duel" of the player name.
+func huntSpecWhisper(id int32, name string) botclient.CreatureSay {
+	return botclient.CreatureSay{ObjectID: id, Type: botwire.ChatTell, Name: name, Text: "duel"}
+}
+
+// Features: playerhunting, duels, party.
+//
+// A bot that leads a party answers a stranger's whispered duel with a party
+// duel, when every member is in sight and could duel, and a party mate's with
+// a one-on-one duel: the server refuses a party duel within one party. With a
+// member under half HP, flagged or out of sight it challenges nobody.
+func TestSpecChallengeLeaderChallengesAPartyDuel(t *testing.T) {
+	mateInSight := duelSpecFoe(duelSpecMateID, duelSpecMate, 40)
+	flagged := mateInSight
+	flagged.PvPFlag = 1
+	for _, tt := range []struct {
+		name    string
+		row     botclient.PartyMember
+		sight   []botclient.Event
+		whisper string
+		id      int32
+		want    string
+		party   bool
+	}{
+		{name: "a stranger, every member ready", row: duelSpecMateRow(100, 100), sight: []botclient.Event{mateInSight}, whisper: huntSpecName, id: huntSpecFoe, want: huntSpecName, party: true},
+		{name: "a party mate", row: duelSpecMateRow(100, 100), sight: []botclient.Event{mateInSight}, whisper: duelSpecMate, id: duelSpecMateID, want: duelSpecMate},
+		{name: "a member under half HP", row: duelSpecMateRow(40, 100), sight: []botclient.Event{mateInSight}, whisper: huntSpecName, id: huntSpecFoe},
+		{name: "a member flagged", row: duelSpecMateRow(100, 100), sight: []botclient.Event{flagged}, whisper: huntSpecName, id: huntSpecFoe},
+		{name: "a member out of sight", row: duelSpecMateRow(100, 100), whisper: huntSpecName, id: huntSpecFoe},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			cfg := huntSpecChallengeConfig(t)
+			cfg.Spots = nil
+			s := newSpec(t, cfg)
+			s.skipsUndecoded = true
+			s.enter(append([]botclient.Event{huntSpecSelf(), huntSpecPlayer(huntSpecFoe, huntSpecName, 0, 0, 0)}, tt.sight...)...)
+			s.feed(botclient.PartySmallWindowAll{LeaderID: selfID, Members: []botclient.PartyMember{tt.row}})
+			s.feed(huntSpecWhisper(tt.id, tt.whisper))
+			sent := s.played(time.Minute)
+			got := huntSpecChallengesBy(sent, tt.party, huntSpecName, duelSpecMate)
+			if tt.want == "" {
+				if len(got) != 0 || len(huntSpecChallengesBy(sent, !tt.party, huntSpecName, duelSpecMate)) != 0 {
+					t.Fatalf("challenges %v, want none", got)
+				}
+				return
+			}
+			if len(got) != 1 || got[0] != tt.want {
+				t.Fatalf("challenges %v (party duel %v), want one of %q", got, tt.party, tt.want)
+			}
+		})
+	}
+}
+
+// Features: playerhunting, duels.
+//
+// A monster that attacks the bot, or an aggressive one near it, holds back its
+// own challenge, as it does its answer: any hit between a duellist and an NPC
+// would cancel the duel. A monster out of its aggro range holds nothing.
+func TestSpecChallengeWaitsForTheMonstersToClear(t *testing.T) {
+	const aggroRange = 200
+	for _, tt := range []struct {
+		name  string
+		x     int32
+		hit   bool
+		aggro bool
+		want  bool
+	}{
+		{name: "a monster attacking it", x: 30, hit: true},
+		{name: "an aggressive monster near", x: 400, aggro: true},
+		{name: "an aggressive monster out of range", x: 1500, aggro: true, want: true},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			cfg := huntSpecChallengeConfig(t)
+			if tt.aggro {
+				botclient.DuelSpecAggro(cfg.Travel, wolfNPC, aggroRange)
+			}
+			s := huntSpecChallengeAtSpot(t, cfg, huntSpecSelf(), wolf(wolfID, 700+tt.x), huntSpecChallengeAt(huntSpecFoe, huntSpecName, 0))
+			var got []string
+			if tt.hit {
+				// The monster keeps hitting for 30 seconds.
+				for range 15 {
+					s.feed(botclient.Attack{AttackerID: wolfID, Hits: []botclient.AttackHit{{TargetID: selfID, Damage: 3}}})
+					got = append(got, huntSpecChallenges(s.played(2*time.Second), huntSpecName)...)
+				}
+			} else {
+				got = huntSpecChallenges(s.played(2*time.Minute), huntSpecName)
+			}
+			if (len(got) > 0) != tt.want {
+				t.Fatalf("challenges %v, want one: %v", got, tt.want)
+			}
+		})
+	}
+}
+
+// Features: playerhunting, duels.
+//
+// A 1940 that follows the bot's own challenge, with nothing the bot's checks
+// explain, holds its own challenges for ten minutes: another player in sight
+// is not asked before, and is after.
+func TestSpecChallengeHeldBy1940ThenFree(t *testing.T) {
+	s := huntSpecChallengeAtSpot(t, huntSpecChallengeConfig(t), huntSpecSelf(), huntSpecChallengeAt(huntSpecFoe, huntSpecName, 0))
+	huntSpecChallengeWaits(s, huntSpecName, 30*time.Second)
+	s.feed(botclient.SystemMessage{ID: botclient.MsgUnableToRequestDuel})
+	held := s.now
+	s.feed(botclient.DeleteObject{ObjectID: huntSpecFoe})
+	s.played(4 * time.Minute)
+	s.feed(huntSpecChallengeAt(huntSpecOther, "Other", 0))
+	if got := huntSpecChallenges(s.played(held.Add(10*time.Minute-time.Second).Sub(s.now)), "Other"); len(got) != 0 {
+		t.Fatalf("challenges %v while the 1940 holds", got)
+	}
+	// The bot looks again at its next wake, up to five minutes on.
+	huntSpecChallengeWaits(s, "Other", 6*time.Minute)
+}
+
+// Features: playerhunting, duels.
+//
+// The hold of an unexplained 1940 ends where the bot has moved 2000 away from
+// the place it came at: a whispered duel is answered then, not before, though
+// ten minutes have not passed. One that comes where the bot stands is not.
+func TestSpecChallengeHeldBy1940EndsWhereTheBotMoved(t *testing.T) {
+	for _, tt := range []struct {
+		name string
+		move int32
+		want bool
+	}{
+		{name: "the bot stands where the 1940 came"},
+		{name: "the bot moved 1500", move: 1500},
+		{name: "the bot moved 2100", move: 2100, want: true},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			cfg := huntSpecChallengeConfig(t)
+			cfg.Spots = nil
+			s := newSpec(t, cfg)
+			s.skipsUndecoded = true
+			s.enter(huntSpecSelf())
+			s.feed(botclient.SystemMessage{ID: botclient.MsgUnableToRequestDuel})
+			if tt.move != 0 {
+				s.feed(botclient.MoveToLocation{ObjectID: selfID, Origin: botclient.Point{}, Dest: botclient.Point{X: tt.move}})
+				s.played(time.Duration(tt.move/100+2) * time.Second)
+				s.feed(botclient.StopMove{ObjectID: selfID, Pos: botclient.Point{X: tt.move}})
+			}
+			foe := huntSpecPlayer(huntSpecFoe, huntSpecName, 0, 0, 0)
+			foe.Pos = botclient.Point{X: tt.move, Y: 300}
+			s.feed(foe)
+			s.feed(huntSpecWhisper(huntSpecFoe, huntSpecName))
+			got := huntSpecChallenges(s.played(time.Minute), huntSpecName)
+			if (len(got) == 1) != tt.want || len(got) > 1 {
+				t.Fatalf("challenges %v, want one: %v", got, tt.want)
+			}
+		})
+	}
+}
+
+// Features: playerhunting, duels, rest.
+//
+// A whispered duel is answered when the challenge rule is reached within half a
+// minute of its reaction. A bot that sits to rest first, and stands up later
+// than that, drops it: the whisper is not answered once the bot is free.
+func TestSpecChallengeWhisperDroppedWhenReachedLate(t *testing.T) {
+	for _, tt := range []struct {
+		name    string
+		recover time.Duration
+		want    bool
+	}{
+		{name: "reached 10 seconds late", recover: 10 * time.Second, want: true},
+		{name: "reached 40 seconds late", recover: 40 * time.Second},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			cfg := huntSpecChallengeConfig(t)
+			cfg.Spots = nil
+			s := newSpec(t, cfg)
+			s.skipsUndecoded = true
+			s.enter(huntSpecSelf(), huntSpecPlayer(huntSpecFoe, huntSpecName, 0, 0, 0))
+			s.feed(vitals(10, 100))
+			s.sits()
+			s.feed(huntSpecWhisper(huntSpecFoe, huntSpecName))
+			s.played(tt.recover)
+			s.feed(vitals(100, 100))
+			s.stands()
+			got := huntSpecChallenges(s.played(time.Minute), huntSpecName)
+			if (len(got) == 1) != tt.want || len(got) > 1 {
+				t.Fatalf("challenges %v, want one: %v", got, tt.want)
+			}
+		})
+	}
+}
+
+// huntSpecSecondID is the object id of the second bot of the process.
+const huntSpecSecondID int32 = 0x10000040
+
+// huntSpecSecond is another bot of the process, over holds, farming its own
+// spot at x 700 with the players evs in sight, brought to the instant at.
+func huntSpecSecond(t *testing.T, holds *botclient.ChallengeHolds, at time.Time, evs ...botclient.Event) *spec {
+	t.Helper()
+	cfg := huntSpecChallengeConfig(t)
+	cfg.Challenges = holds
+	s := newSpec(t, cfg)
+	s.now = at
+	ui := huntSpecSelf()
+	ui.ObjectID, ui.Name = huntSpecSecondID, "bot2"
+	s.d.Enter(s.now, botclient.Self{ObjectID: huntSpecSecondID, Name: "bot2"}, ui)
+	s.sent = append(s.sent, s.d.Sent()...)
+	s.walksToSpot(700)
+	s.feed(botclient.StopMove{ObjectID: huntSpecSecondID, Pos: botclient.Point{X: 700}})
+	s.played(time.Minute)
+	s.feed(evs...)
+	return s
+}
+
+// Features: playerhunting, duels.
+//
+// The bots of one process share their challenges (#425): a player one bot
+// asked is asked by no other within half an hour, a player who declined one
+// bot's challenge by none for two hours, while a whispered duel is answered
+// by every bot it reaches.
+func TestSpecChallengeBotsShareTheirHolds(t *testing.T) {
+	for _, tt := range []struct {
+		name   string
+		shared bool
+		// after is how long after the first bot's challenge the second bot
+		// sees the player, and declined whether the player declined it.
+		after    time.Duration
+		declined bool
+		whisper  bool
+		want     bool
+	}{
+		{name: "shared, just asked", shared: true, after: time.Minute},
+		{name: "not shared, just asked", after: time.Minute, want: true},
+		{name: "shared, asked 31 minutes ago", shared: true, after: 31 * time.Minute, want: true},
+		{name: "shared, declined 31 minutes ago", shared: true, after: 31 * time.Minute, declined: true},
+		{name: "shared, declined two hours ago", shared: true, after: 2*time.Hour + time.Minute, declined: true, want: true},
+		{name: "shared, whispered just after", shared: true, after: time.Minute, whisper: true, want: true},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			var holds *botclient.ChallengeHolds
+			if tt.shared {
+				holds = botclient.NewChallengeHolds()
+			}
+			cfg := huntSpecChallengeConfig(t)
+			cfg.Challenges = holds
+			first := huntSpecChallengeAtSpot(t, cfg, huntSpecSelf(), huntSpecChallengeAt(huntSpecFoe, huntSpecName, 0))
+			huntSpecChallengeWaits(first, huntSpecName, 30*time.Second)
+			if tt.declined {
+				first.feed(botclient.SystemMessage{ID: botclient.MsgS1DeclinedYourDuel, Text: [2]string{huntSpecName}})
+			}
+			second := huntSpecSecond(t, holds, first.now.Add(tt.after), huntSpecChallengeAt(huntSpecFoe, huntSpecName, 0))
+			if tt.whisper {
+				second.feed(huntSpecWhisper(huntSpecFoe, huntSpecName))
+			}
+			got := huntSpecChallenges(second.played(10*time.Minute), huntSpecName)
+			if (len(got) > 0) != tt.want {
+				t.Fatalf("second bot's challenges %v, want one: %v", got, tt.want)
+			}
+		})
+	}
+}
