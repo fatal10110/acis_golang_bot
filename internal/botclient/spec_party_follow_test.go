@@ -362,7 +362,7 @@ func TestSpecFollowMatchesTheLeadersPace(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			lead := followLeader()
 			lead.Running = tc.leaderRuns
-			s := newSpecBeside(t, lead, tc.runs, tc.reported)
+			s := followSpecBeside(t, lead, tc.runs, tc.reported)
 			frames := s.followPlay(10*time.Second, true)
 			at := followToggles(frames)
 			if (len(at) > 0) != tc.toggles {
@@ -390,10 +390,10 @@ func TestSpecFollowMatchesTheLeadersPace(t *testing.T) {
 	}
 }
 
-// newSpecBeside is a member of the follow specs at its leader's side, running
+// followSpecBeside is a member of the follow specs at its leader's side, running
 // or walking by runs, the leader in sight or, with reported, out of it and
 // told where it stands.
-func newSpecBeside(t *testing.T, lead botclient.CharInfo, runs, reported bool) *spec {
+func followSpecBeside(t *testing.T, lead botclient.CharInfo, runs, reported bool) *spec {
 	t.Helper()
 	cfg := followSlot(specConfig(), 200)
 	cfg.Nav = botclient.FixtureNav(t)
@@ -436,7 +436,7 @@ func TestSpecFollowStandsUpFirst(t *testing.T) {
 func TestSpecFollowGoesToTheLastReport(t *testing.T) {
 	const radius = 200
 	lead := followLeader()
-	s := newSpecBeside(t, lead, true, false)
+	s := followSpecBeside(t, lead, true, false)
 	s.followPlay(20*time.Second, true)
 	s.feed(botclient.DeleteObject{ObjectID: leaderID})
 	if got := s.followPlay(20*time.Second, true); followWalks(got) != 0 {
@@ -544,8 +544,8 @@ func TestSpecFollowAssistsAndDefends(t *testing.T) {
 // Features: party.
 //
 // A damage member out of combat at its slot pulls a monster near its leader,
-// under rule "pull": the nearer of those within 600 of the leader, none
-// beyond that, none with the switch off and none for a support; a leader that
+// under rule "pull": the one nearest the bot, of those within 600 of the
+// leader, none beyond that, none with the switch off and none for a support; a leader that
 // has moved on is followed first.
 func TestSpecFollowPullsNearItsLeader(t *testing.T) {
 	for _, tc := range []struct {
@@ -558,6 +558,7 @@ func TestSpecFollowPullsNearItsLeader(t *testing.T) {
 	}{
 		{name: "a monster near the leader", foes: []botclient.NPCInfo{followFoeAt(followFoe, 400)}, pulls: followFoe},
 		{name: "the nearer of two", foes: []botclient.NPCInfo{followFoeAt(followOtherF, 550), followFoeAt(followFoe, 300)}, pulls: followFoe},
+		{name: "the nearer the bot, not the leader", foes: []botclient.NPCInfo{followFoeAt(followOtherF, 150), followFoeAt(followFoe, -300)}, pulls: followFoe},
 		{name: "a monster past the pull range", foes: []botclient.NPCInfo{followFoeAt(followFoe, 700)}},
 		{name: "the switch off", set: func(p *botclient.Persona) { p.Party.Pull = false }, foes: []botclient.NPCInfo{followFoeAt(followFoe, 400)}},
 		{name: "a support", set: func(p *botclient.Persona) { p.Role = botclient.RoleSupport }, foes: []botclient.NPCInfo{followFoeAt(followFoe, 400)}},
@@ -574,7 +575,7 @@ func TestSpecFollowPullsNearItsLeader(t *testing.T) {
 			if tc.leads != 0 {
 				s.feed(botclient.StopMove{ObjectID: leaderID, Pos: followAt(100+tc.leads, 0)})
 			}
-			s.feed(botclientEvents(tc.foes)...)
+			s.feed(followEvents(tc.foes)...)
 			frames := s.followPlay(30*time.Second, true)
 			if tc.pulls == 0 {
 				for _, f := range tc.foes {
@@ -600,8 +601,8 @@ func TestSpecFollowPullsNearItsLeader(t *testing.T) {
 	}
 }
 
-// botclientEvents is foes as the events that show them.
-func botclientEvents(foes []botclient.NPCInfo) []botclient.Event {
+// followEvents is foes as the events that show them.
+func followEvents(foes []botclient.NPCInfo) []botclient.Event {
 	out := make([]botclient.Event, len(foes))
 	for i, f := range foes {
 		out[i] = f
@@ -649,11 +650,35 @@ func followTripper(t *testing.T, adena int32, karma int32, slot botclient.Comman
 	return s
 }
 
+// followWantWithdraw fails the spec unless frames hold, by rule "command" and
+// within five seconds of from, a ClientRequestWithdrawParty (withdraws true),
+// or none at all (false).
+func followWantWithdraw(t *testing.T, frames []followFrame, from time.Time, withdraws bool) {
+	t.Helper()
+	var got bool
+	for _, f := range frames {
+		if _, ok := f.p.(botwire.ClientRequestWithdrawParty); !ok {
+			continue
+		}
+		got = true
+		if f.rule != "command" {
+			t.Fatalf("withdrew by rule %q, want command", f.rule)
+		}
+		if d := f.at.Sub(from); d < 0 || d > 5*time.Second {
+			t.Fatalf("withdrew %s after the leader's jump, want within 5s", d)
+		}
+	}
+	if got != withdraws {
+		t.Fatalf("withdrew from the party = %v, want %v", got, withdraws)
+	}
+}
+
 // Features: party, trip.
 //
 // A member of a bot party that cannot take its leader's gatekeeper trip, for
-// the fare or its karma, leaves the party at once, with no whisper to the
-// leader and no /unstuck, and plays on alone.
+// the fare or its karma, withdraws from the party within seconds of the
+// leader's jump, under rule "command", with no whisper to the leader and no
+// /unstuck, and plays on alone.
 func TestSpecFollowLeavesAPartyItCannotFollow(t *testing.T) {
 	join := botclient.Command{Kind: botclient.CommandJoin, Arg: leaderName}
 	for _, tc := range []struct {
@@ -664,10 +689,12 @@ func TestSpecFollowLeavesAPartyItCannotFollow(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			s := followTripper(t, tc.adena, tc.karma, join)
 			s.feed(botclient.TeleportToLocation{ObjectID: leaderID, Pos: botclient.Point{X: botclient.TravelDest}})
+			jump := s.now
 			frames := s.followPlay(10*time.Minute, false)
 			if _, clicked := followFirstOn(frames, followGatekeeper); clicked {
 				t.Fatal("clicked the gatekeeper, want the party left")
 			}
+			followWantWithdraw(t, frames, jump, true)
 			if got := s.d.Bot().Status().PartyLeft; got != "left" {
 				t.Fatalf("PartyLeft = %q, want left", got)
 			}
@@ -685,7 +712,8 @@ func TestSpecFollowLeavesAPartyItCannotFollow(t *testing.T) {
 //
 // A member of a player's party follows its leader through a gatekeeper when
 // its adena pays the fare; short of it, or with karma, it stays in the party,
-// whispers its leader once, and asks /unstuck once LeaderWait is over.
+// whispers its leader once, and asks /unstuck once LeaderWait from the
+// leader's jump is over, not before.
 func TestSpecFollowTakesItsLeadersGatekeeperTrip(t *testing.T) {
 	for _, tc := range []struct {
 		name  string
@@ -700,6 +728,8 @@ func TestSpecFollowTakesItsLeadersGatekeeperTrip(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			s := followTripper(t, tc.adena, tc.karma, botclient.Command{})
 			s.feed(botclient.TeleportToLocation{ObjectID: leaderID, Pos: botclient.Point{X: botclient.TravelDest}})
+			jump := s.now
+			wait := botclient.DefaultPersona().Recover.LeaderWait
 			frames := s.followPlay(time.Minute, false)
 			if f, ok := followFirstOn(frames, followGatekeeper); ok != tc.trip || ok && f.rule != "travel" {
 				t.Fatalf("clicked the gatekeeper = %v by rule %q, want %v by rule travel", ok, f.rule, tc.trip)
@@ -722,10 +752,19 @@ func TestSpecFollowTakesItsLeadersGatekeeperTrip(t *testing.T) {
 			if whispers != 1 {
 				t.Fatalf("%d whispers, want one", whispers)
 			}
-			later := s.followPlay(10*time.Minute, false)
+			before := s.followPlay(wait-s.now.Sub(jump)-time.Second, false)
 			var recalled bool
+			for _, f := range before {
+				if _, ok := f.p.(botwire.ClientRequestUserCommand); ok {
+					t.Fatalf("/unstuck %s after the leader's jump, want none before LeaderWait (%s)", f.at.Sub(jump), wait)
+				}
+			}
+			later := s.followPlay(time.Minute, false)
 			for _, f := range later {
 				if c, ok := f.p.(botwire.ClientRequestUserCommand); ok && c.ID == unstuck {
+					if d := f.at.Sub(jump); d < wait {
+						t.Fatalf("/unstuck %s after the leader's jump, want LeaderWait (%s) at least", d, wait)
+					}
 					recalled = true
 				}
 				if _, ok := f.p.(botwire.ClientSay2); ok {
@@ -736,7 +775,72 @@ func TestSpecFollowTakesItsLeadersGatekeeperTrip(t *testing.T) {
 				}
 			}
 			if !recalled {
-				t.Fatalf("no /unstuck past LeaderWait")
+				t.Fatalf("no /unstuck within a minute of LeaderWait (%s) from the jump", wait)
+			}
+		})
+	}
+}
+
+// Features: party, market.
+//
+// A member of a player's party on its market errand, a click on a sell store
+// in town spent, stops the errand when its leader leaves the town: the errand
+// shows no more in its status and the market writes no frame while the leader
+// is away, as it still does with the leader staying; once the leader is back
+// in town, the errand starts again and clicks the store. This is the stay
+// filter's doing: the market branch of dropTownErrands never runs (#1465),
+// so no row can show it, and none is written for it.
+func TestSpecFollowDropsTheMarketVisitWhenTheLeaderLeaves(t *testing.T) {
+	marketFrames := func(frames []followFrame) (walks, clicks int) {
+		for _, f := range frames {
+			if f.rule != "market" {
+				continue
+			}
+			switch p := f.p.(type) {
+			case botwire.ClientMoveBackwardToLocation:
+				walks++
+			case botwire.ClientAction:
+				if p.ObjectID == marketSeller {
+					clicks++
+				}
+			}
+		}
+		return walks, clicks
+	}
+	for _, leaves := range []bool{false, true} {
+		name := "the leader stays"
+		if leaves {
+			name = "the leader leaves"
+		}
+		t.Run(name, func(t *testing.T) {
+			s := marketBot(t, marketConfig(t), leader, marketStore(marketSeller, 300))
+			s.joined(botclient.Point{X: 50})
+			if _, clicks := marketFrames(s.followPlay(5*time.Second, true)); clicks == 0 {
+				t.Fatal("no click on the store before the leader moves, want the visit running")
+			}
+			if got := s.d.Bot().Status().Errand; got != "market" {
+				t.Fatalf("errand %q before the leader moves, want market", got)
+			}
+			if leaves {
+				away := botclient.Point{X: 40000}
+				s.feed(botclient.MoveToLocation{ObjectID: leaderID, Origin: away, Dest: away})
+			}
+			s.followPlay(3*time.Second, true)
+			errand := s.d.Bot().Status().Errand
+			walks, clicks := marketFrames(s.followPlay(20*time.Second, true))
+			if !leaves {
+				if errand != "market" || walks+clicks == 0 {
+					t.Fatalf("leader staying: errand %q and %d market frames, want the errand running", errand, walks+clicks)
+				}
+				return
+			}
+			if errand != "" || walks+clicks != 0 {
+				t.Fatalf("leader gone: errand %q and %d market frames, want none", errand, walks+clicks)
+			}
+			back := botclient.Point{X: 50}
+			s.feed(botclient.MoveToLocation{ObjectID: leaderID, Origin: back, Dest: back})
+			if _, clicks := marketFrames(s.followPlay(40*time.Second, true)); clicks == 0 {
+				t.Fatal("leader back in town: no click on the store, want the errand again")
 			}
 		})
 	}
@@ -791,6 +895,21 @@ func TestSpecFollowRecallsAfterItsLeader(t *testing.T) {
 			s.feed(botclient.TeleportToLocation{ObjectID: leaderID, Pos: tc.land}, botclient.DeleteObject{ObjectID: leaderID})
 			frames := s.followPlay(10*time.Second, false)
 			if tc.sits {
+				var stood bool
+				for _, f := range frames {
+					if use, ok := f.p.(botwire.ClientUseItem); ok && use.ObjectID == scrollObj {
+						t.Fatalf("read the scroll %s after the jump while seated, want the stand-up first", f.at.Sub(jump))
+					}
+					if f.p == botwire.ClientPacket(sitToggle) {
+						if f.rule != "leader" {
+							t.Fatalf("stand-up written by rule %q, want leader", f.rule)
+						}
+						stood = true
+					}
+				}
+				if !stood {
+					t.Fatal("no stand-up toggle while seated")
+				}
 				s.feed(waits(botclient.WaitStanding))
 				frames = append(frames, s.followPlay(15*time.Second, false)...)
 			}
@@ -862,9 +981,10 @@ func followAcross(t *testing.T, adena int32, slot botclient.Command, spot bool) 
 // A member whose leader stands by another town out of its reach takes the
 // gatekeeper there under rule "travel", as its leader's trip: a player's
 // party's member with the fare, a bot party's member with the fare and a way
-// back from there. A bot party's member short of the fare, or whose adena
-// leaves it no way back, leaves its party; a player's party's member short of
-// it follows on foot and stays.
+// back from there. A bot party's member short of the fare, or with no way
+// back from there, withdraws from its party (rule "command", within seconds);
+// a player's party's member short of the fare stays in its party where it
+// stands, writes no frame and does not withdraw.
 func TestSpecFollowTakesAGatekeeperToItsLeadersTown(t *testing.T) {
 	join := botclient.Command{Kind: botclient.CommandJoin, Arg: leaderName}
 	for _, tc := range []struct {
@@ -883,10 +1003,15 @@ func TestSpecFollowTakesAGatekeeperToItsLeadersTown(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			s := followAcross(t, tc.adena, tc.slot, tc.spot)
+			start := s.now
 			frames := s.followPlay(30*time.Second, false)
 			f, clicked := followFirstOn(frames, followGatekeeper)
 			if clicked != tc.trip || clicked && f.rule != "travel" {
 				t.Fatalf("clicked the gatekeeper = %v by rule %q, want %v by rule travel", clicked, f.rule, tc.trip)
+			}
+			followWantWithdraw(t, frames, start, tc.left)
+			if !tc.trip && !tc.left && followWalks(frames) != 0 {
+				t.Fatalf("%d walks, want the member held where it stands", followWalks(frames))
 			}
 			if left := s.d.Bot().Status().PartyLeft == "left"; left != tc.left {
 				t.Fatalf("left the party = %v, want %v", left, tc.left)

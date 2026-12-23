@@ -166,7 +166,7 @@ func TestSpecBufferRebuffsAMemberAfterItsDeath(t *testing.T) {
 		case botwire.ClientAction:
 			s.feed(botclient.MyTargetSelected{ObjectID: p.ObjectID})
 		case botwire.ClientRequestMagicSkillUse:
-			casts = append(casts, rule+":"+skillName(p.SkillID))
+			casts = append(casts, rule+":"+bufferSkillName(p.SkillID))
 			s.feed(answered(p.SkillID, bethID))
 			if p.SkillID == botclient.SkillHeal {
 				healed := beth
@@ -179,8 +179,8 @@ func TestSpecBufferRebuffsAMemberAfterItsDeath(t *testing.T) {
 	}
 }
 
-// skillName is the name of a skill of the buffer specs.
-func skillName(id int32) string {
+// bufferSkillName is the name of a skill of the buffer specs.
+func bufferSkillName(id int32) string {
 	switch id {
 	case botclient.SkillHeal:
 		return "heal"
