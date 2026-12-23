@@ -19,13 +19,3 @@ type follow struct{}
 
 // newFollow is the follow side of p.
 func newFollow(*Party, FollowDeps) follow { return follow{} }
-
-// Stranded reports a bot stranded where it stands (the present stranded; status'
-// Hooks.Stranded, which publishes it for a bot in no party), Carried one carried
-// by the party it joined stranded (the present partyStrand.carried; status'
-// Hooks.Carried, published for a bot in a party). Off: false, as is the value
-// until party-follow lands.
-func (p *Party) Stranded() bool { return false }
-
-// Carried is Stranded's other half: see there.
-func (p *Party) Carried() bool { return false }
