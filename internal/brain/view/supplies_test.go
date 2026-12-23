@@ -74,3 +74,13 @@ func TestShotStock(t *testing.T) {
 		}
 	}
 }
+
+// TestRaiseScroll checks the two resurrection scrolls are held, and no other
+// item is.
+func TestRaiseScroll(t *testing.T) {
+	for id, want := range map[int32]bool{737: true, 3936: true, 736: false, 8594: false, 0: false} {
+		if got := RaiseScroll(id); got != want {
+			t.Errorf("RaiseScroll(%d) = %v, want %v", id, got, want)
+		}
+	}
+}

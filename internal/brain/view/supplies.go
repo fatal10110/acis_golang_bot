@@ -1,6 +1,10 @@
 package view
 
-import "github.com/fatal10110/acis_golang_bot/internal/botclient"
+import (
+	"slices"
+
+	"github.com/fatal10110/acis_golang_bot/internal/botclient"
+)
 
 // recoveryScrolls are the Scroll: Recovery templates by character level band,
 // each lifting one death penalty level (item skill 2286, effect Recovery;
@@ -30,6 +34,17 @@ func RecoveryScroll(level int32) int32 {
 // Brain.keepsRecovery.
 func KeepsRecovery(w *botclient.World, p *botclient.Persona, id int32) bool {
 	return p.Recover.LiftDeathPenalty && id == RecoveryScroll(w.Self.Level)
+}
+
+// raiseScrolls are the resurrection scrolls (the Scroll of Resurrection and the
+// Blessed one) a bot keeps whether or not it is in a party. A second copy of
+// botclient's raiseScrolls.
+var raiseScrolls = [...]int32{737, 3936}
+
+// RaiseScroll reports whether template id is a resurrection scroll: the keep set
+// holds it, in a party or not (the present inKeepSet reads the table too).
+func RaiseScroll(id int32) bool {
+	return slices.Contains(raiseScrolls[:], id)
 }
 
 // ShotStock is the restock of the bot's class's shot kind
