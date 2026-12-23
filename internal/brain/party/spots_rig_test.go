@@ -1,6 +1,8 @@
 package party
 
 import (
+	"bytes"
+	"log/slog"
 	"testing"
 	"time"
 
@@ -10,11 +12,13 @@ import (
 
 	"github.com/fatal10110/acis_golang_bot/internal/botclient"
 	"github.com/fatal10110/acis_golang_bot/internal/botmetrics"
+	"github.com/fatal10110/acis_golang_bot/internal/brain/combat"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/death"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/errand"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/facts"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/kit"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/orders"
+	"github.com/fatal10110/acis_golang_bot/internal/brain/partybuffer"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/spots"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/status"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/trip"
@@ -64,6 +68,11 @@ func mapOf(restarts *restart.Table, gs ...gate) *botclient.TravelMap {
 
 // mapWith is mapOf with the class templates and skills of a leader's members.
 func mapWith(restarts *restart.Table, classes map[int32]datapack.Class, skills map[datapack.SkillRef]datapack.Skill, gs ...gate) *botclient.TravelMap {
+	return mapData(restarts, classes, skills, nil, gs...)
+}
+
+// mapData is mapWith with edit, when set, run on the datapack before the map is built from it.
+func mapData(restarts *restart.Table, classes map[int32]datapack.Class, skills map[datapack.SkillRef]datapack.Skill, edit func(*datapack.Datapack), gs ...gate) *botclient.TravelMap {
 	dp := &datapack.Datapack{
 		Classes: classes, Skills: skills,
 		NPCs: map[int32]datapack.NPC{}, Spawnlist: &datapack.Spawnlist{}, Teleports: travel.TeleportTable{}, Restarts: restarts,
@@ -83,6 +92,9 @@ func mapWith(restarts *restart.Table, classes map[int32]datapack.Class, skills m
 		dp.Teleports[int(g.npc)] = list
 	}
 	dp.Spawnlist.Makers = []*datapack.Maker{maker}
+	if edit != nil {
+		edit(dp)
+	}
 	return botclient.NewTravelMap(dp, botclient.DefaultSupplyConfig())
 }
 
@@ -115,11 +127,15 @@ type srig struct {
 	sp    *spots.Spots
 	tr    *trip.Trip
 	o     *orders.Orders
+	cb    *combat.Combat
+	pb    *partybuffer.PartyBuffer
 	d     *death.Death
 	p     *Party
 	arena bool
 	build kit.BuildCache
 	clock *fakeClock
+	// logs are the bot's records, at DEBUG.
+	logs bytes.Buffer
 }
 
 // newSRig is a level lvl bot at the origin carrying adena, with the travel map tm and
@@ -171,9 +187,15 @@ func newSRigWith(t *testing.T, sh spots.Hooks, lvl int32, adena int32, tm *botcl
 	})
 	r.d = death.New(death.Deps{World: w, Persona: pr, Cfg: cfg})
 	r.o = orders.New(orders.Deps{World: w, Persona: pr, Cfg: cfg, Allow: func(botclient.Action, time.Time) bool { return true }})
+	sit := &kit.SitStand{}
+	r.cb = combat.New(combat.Deps{World: w, Persona: pr, Travel: tm, Build: buildFact, Walker: r.wk, Stand: sit})
+	r.pb = partybuffer.New(partybuffer.Deps{World: w, Persona: pr, Cfg: cfg, Build: buildFact, Combat: r.cb, Orders: r.o, Walker: r.wk, Stand: sit})
 	r.p = New(Deps{
 		World: w, Persona: pr, Cfg: cfg, Orders: r.o, Spots: r.sp, Death: r.d, Trip: r.tr,
-		FollowDeps: FollowDeps{Walker: r.wk, Build: buildFact},
+		FollowDeps: FollowDeps{
+			Walker: r.wk, Build: buildFact, Combat: r.cb, PartyBuffer: r.pb, Stand: sit,
+			Log: slog.New(slog.NewTextHandler(&r.logs, &slog.HandlerOptions{Level: slog.LevelDebug})),
+		},
 	})
 	r.p.Hooks().ArenaTrip = func() bool { return r.arena }
 	return r
@@ -181,12 +203,11 @@ func newSRigWith(t *testing.T, sh spots.Hooks, lvl int32, adena int32, tm *botcl
 
 // window gives the bot a party window of the leader with the members rows, and a row
 // of the report of each member at its place.
-func (r *srig) window(leader int32, lvl int32, rows ...botclient.PartyMember) {
+func (r *srig) window(leader int32, rows ...botclient.PartyMember) {
 	r.t.Helper()
 	m := botclient.PartySmallWindowAll{LeaderID: leader, Loot: byTurn}
 	m.Members = append(m.Members, rows...)
 	r.w.Apply(m, t0)
-	_ = lvl
 }
 
 // report is the party window's report of member id at at.

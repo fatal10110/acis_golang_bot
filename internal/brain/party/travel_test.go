@@ -5,6 +5,9 @@ import (
 	"time"
 
 	"github.com/fatal10110/acis_golang_bot/internal/botclient"
+	"github.com/fatal10110/acis_golang_bot/internal/brain/kit"
+	"github.com/fatal10110/acis_golang_bot/internal/brain/supplytrip"
+	"github.com/fatal10110/acis_golang_bot/internal/brain/view"
 	"github.com/fatal10110/acis_golang_bot/internal/datapack"
 )
 
@@ -38,7 +41,7 @@ func memberRig(t *testing.T, adena int32, farms bool) *srig {
 	r := newSRig(t, 20, adena, mapOf(nil, tripGates()...), splitNav(t), spotAt("far", 8700, 0, 1, hi))
 	r.cfg.Persona.Travel.Gap = time.Minute
 	r.p.SetSlot(joinSlot("Leader"))
-	r.window(leadID, 0, row(leadID, "Leader", 25))
+	r.window(leadID, row(leadID, "Leader", 25))
 	r.w.Apply(botclient.CharInfo{ObjectID: leadID, Name: "Leader", Pos: Point{X: tripGate}, RunSpeed: 100, WalkSpeed: 50, Running: true}, t0)
 	return r
 }
@@ -223,7 +226,20 @@ func TestTripToBotLeader(t *testing.T) {
 		{name: "an arena trip", adena: tripFee, x: 9500, edit: func(r *srig) { r.arena = true }},
 		{name: "a lead slot", adena: tripFee, x: 9500, edit: func(r *srig) { r.p.SetSlot(leadSlot("Leader")) }},
 		{name: "within the gap of its last trip", adena: tripFee, x: 9500, edit: func(r *srig) { r.tr.End(at(-time.Second), 0) }},
-		{name: "the leader lost", adena: tripFee, x: 9500, edit: func(r *srig) { r.d.MarkBroke(); r.w.Party.Members[leadID].PosAt = time.Time{} }},
+		{name: "the fare back too", adena: tripFee + 900, x: 9500, edit: homeByTheFirstTown, trips: true},
+		{name: "one short of the fare back", adena: tripFee + 899, x: 9500, edit: homeByTheFirstTown, leaves: true},
+		{name: "no way back from its leader's town", adena: tripFee, x: 9500, edit: func(r *srig) {
+			r.cfg.Spots = botclient.NewSpotRegistry([]datapack.Spot{spotAt("far", 8700, 0, 1, 5)}, 1)
+		}, leaves: true},
+		{name: "the leader lost, still reported", adena: tripFee, x: 9500, edit: func(r *srig) {
+			// The leader's jump, seen by the watch the party window began.
+			r.d.Event(botclient.PartySmallWindowAll{}, t0)
+			r.d.Event(botclient.TeleportToLocation{ObjectID: leadID, Pos: Point{X: 9500}}, t0)
+			if r.d.Watch().Lost.IsZero() {
+				t.Fatal("the leader is not lost")
+			}
+		}},
+		{name: "a supply trip", adena: tripFee, x: 9500, edit: supplyTripOn},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			r := tripToBotRig(t, tt.adena, tt.x)
@@ -239,6 +255,30 @@ func TestTripToBotLeader(t *testing.T) {
 			}
 		})
 	}
+}
+
+// supplyTripOn starts a supply trip of the member, the leader in reach of it (a join
+// member reads its triggers beside its leader), then brings the bot back and reports the leader out of its reach.
+func supplyTripOn(r *srig) {
+	st := supplytrip.New(supplytrip.Deps{
+		World: r.w, Persona: &r.cfg.Persona, Cfg: r.cfg, Walker: r.wk, Spots: r.sp, Status: r.st,
+		Trip: r.tr, Death: r.d, Stand: (&kit.SitStand{}).Action,
+	})
+	st.Hooks().DemandFound = func() bool { return true }
+	r.p.follow.d.SupplyTrip = st
+	// A Scroll of Escape to read, so the trip lasts; out of town, the leader beside it.
+	adena := view.Adena(r.w)
+	r.w.Apply(botclient.ItemList{Items: []botclient.Item{
+		{ObjectID: 0x30000060, TemplateID: adenaTpl, Count: int32(adena)}, {ObjectID: 0x30000061, TemplateID: scrollOfEscape, Count: 1},
+	}}, t0)
+	r.w.Apply(botclient.StopMove{ObjectID: selfID, Pos: Point{X: 25000}}, t0)
+	r.report(leadID, Point{X: 25500}, t0)
+	st.Rule(at(time.Second))
+	if !st.Active() {
+		r.t.Fatal("the supply trip did not start")
+	}
+	r.w.Apply(botclient.StopMove{ObjectID: selfID, Pos: Point{}}, t0)
+	r.report(leadID, Point{X: 9500}, t0)
 }
 
 // TestRegrouping checks the leader landed from a gatekeeper trip with bot members holds at

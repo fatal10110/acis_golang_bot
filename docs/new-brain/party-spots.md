@@ -86,10 +86,17 @@ entry as the hook of the package that reads it:
 7. **Fares stay off.** `FareHold` is not set, `noTripUnpaid` is only a log reason, and the fare parts of
    the present `TestPartyCarryingLeader` stay with group 4.
 8. **Not ported as package tests**: `TestKillFalloff*` (the falloff is `botclient`'s own type, which
-   stays), the shipped-datapack healer test, and the wide-band and workshop-crew fixtures that need the
-   leader brain's squire builds (their rows are the specs of #1466, on the entry). The crew's
-   composition (`TestCrew`), the die time (`TestMemberDie`) and the exp rates (`TestPartyExpRates`) are
-   package tests.
+   stays), the shipped-datapack healer test, and the wide-band fixtures that need the leader brain's
+   squire builds (their rows are the specs of #1466, on the entry). Ported: the crew's composition
+   (`TestCrew`), the die time (`TestMemberDie`), the exp rates (`TestPartyExpRates`), the workshop
+   leader's hunt value (`TestWorkshopPartyHuntValue`), the no-carry-trip log (`TestLogNoCarryTrip`),
+   the gather and its buffer half (`TestGathering*`, `TestBufferGatherHold`) and the head back
+   (`TestHeadBackTick*`, `TestHeadBackLeaderChange`, `TestHeadBackLowerTrip`,
+   `TestHeadBackStarterTrip`).
+9. **Defensive guards.** `stranded()` also reads `Spots.Stuck()` and `Farm().Held/Beside`; the pick
+   clears its reason at its start (`spots/claim.go`), so no state reached through the exported
+   surface has a stale reason with either set. `TestStrandedHolds` pins the answer; the checks only
+   keep the answer right should a later pick leave a reason behind.
 
 ## Exports added outside the package
 

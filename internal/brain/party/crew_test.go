@@ -1,6 +1,8 @@
 package party
 
 import (
+	"math"
+	"strings"
 	"testing"
 	"time"
 
@@ -48,7 +50,7 @@ func leaderRig(t *testing.T, rows ...botclient.PartyMember) *srig {
 	skills := map[datapack.SkillRef]datapack.Skill{{ID: skillHeal, Level: 4}: healLevel4, {ID: skillChantLife, Level: 1}: chantLife1}
 	r := newSRig(t, 30, 0, mapWith(nil, classes, skills, strandGates(strandFare)...), nil, spotAt("near", 700, 0, 18, 40))
 	r.p.SetSlot(leadSlot("Abel Beth Cole"))
-	r.window(selfID, 0, rows...)
+	r.window(selfID, rows...)
 	return r
 }
 
@@ -180,8 +182,134 @@ func TestMemberDie(t *testing.T) {
 	}
 }
 
+// The hunt fixture's templates: Full Plate Armor, its recipe, the recipe's scroll, the ore it
+// takes and the far toads' template.
+const (
+	huntPlate       int32 = 356
+	huntPlateRcp    int32 = 9141
+	huntPlateScroll int32 = 2231
+	huntOre         int32 = 1864
+	huntToad        int32 = 20002
+	createItem      int32 = 172
+)
+
+// giantToad are the combat stats of a giant toad (npcs 20000-20999.xml).
+var giantToad = datapack.Combat{HP: 80, PAtk: 10.92, PDef: 48, AtkSpd: 247.42, Crit: 8, STR: 40, CON: 43, DEX: 30}
+
+// toadSpot is a spot of five level 5 giant toads of the template npc at x.
+func toadSpot(name string, x, npc int32) datapack.Spot {
+	s := spotAt(name, x, 0, 5, 5)
+	s.AggroLevel, s.Aggressive, s.AggroRange, s.ClanRange, s.RunSpeed, s.Area = 5, 5, 1000, 300, 99, 3.15e6
+	s.Mobs = []datapack.Mob{{NPCID: npc, Level: 5, Count: 5, Combat: giantToad}}
+	s.Monsters = s.Mobs
+	return s
+}
+
+// workshopRig is a level 6 squire at the origin playing the workshop with Create Item 1 and
+// the recipe of Full Plate Armor in its book, whose scroll the far toads drop in a DROP
+// category; with leads, it leads the party of Beth, a level 6 human fighter beside it.
+func workshopRig(t *testing.T, leads bool) *srig {
+	t.Helper()
+	recipes := map[int32]datapack.Recipe{huntPlateRcp: {
+		ID: huntPlateRcp, ScrollID: huntPlateScroll, Level: 1, SuccessRate: 100, Dwarven: true,
+		Materials: []datapack.Ingredient{{ItemID: huntOre, Count: 2}}, Product: datapack.Ingredient{ItemID: huntPlate, Count: 1},
+	}}
+	tm := mapData(nil, map[int32]datapack.Class{0: humanFighterTmpl}, nil, func(dp *datapack.Datapack) {
+		dp.Recipes = recipes
+		dp.Prices = map[int32]int32{huntPlate: 1_000_000, huntOre: 300}
+		dp.NPCs[huntToad] = datapack.NPC{Drops: []datapack.DropCategory{{
+			Kind: datapack.DropKindDrop, Chance: 70, Drops: []datapack.Drop{{ItemID: huntPlateScroll, Min: 1, Max: 3, Chance: 2}},
+		}}}
+	}, strandGates(strandFare)...)
+	hooks := spots.Hooks{
+		Profile: func() charmodel.Profile {
+			return charmodel.Profile{MaxHP: 221, PAtk: 6, PDef: 79, Evasion: 38, Accuracy: 38, PAtkSpd: 416}
+		},
+		WorkshopGear: func() map[int32]int64 { return map[int32]int64{huntPlate: 1} },
+	}
+	r := newSRigWith(t, hooks, 6, 0, tm, nil, toadSpot("near", 1000, 20000), toadSpot("far", 3000, huntToad))
+	r.cfg.Persona.Workshop = botclient.WorkshopPolicy{HuntMin: time.Hour, HuntMax: time.Hour, TownMin: time.Hour, TownMax: time.Hour, Reach: 8000}
+	r.w.Recipes = botclient.RecipeBook{DwarvenKnown: true, CommonKnown: true}
+	r.w.Skills[createItem] = botclient.KnownSkill{ID: createItem, Level: 1}
+	if leads {
+		r.p.SetSlot(leadSlot("Abel Beth Cole"))
+		r.window(selfID, classed(bethID, 6, 0, 0))
+		r.report(bethID, Point{X: 100}, t0)
+	}
+	return r
+}
+
+// TestWorkshopPartyHuntValue checks a workshop leader's hunt value (#1008): its hunt targets'
+// worth a kill over the party's kill time, with its fighter member killing faster than the
+// workshop alone, so the far toads that drop its recipe scroll are worth more an hour than to
+// a solo workshop, whose value stays the spots' HuntValues.
+func TestWorkshopPartyHuntValue(t *testing.T) {
+	cands := []spots.Cand{{I: 0}, {I: 1}}
+	now := at(time.Second)
+
+	solo := workshopRig(t, false)
+	if got, want := solo.p.ClaimHunt(cands, now)[1], solo.sp.HuntValues(cands, now)[1]; got != want || got <= 0 {
+		t.Fatalf("solo workshop value %v, want HuntValues' %v", got, want)
+	}
+
+	r := workshopRig(t, true)
+	s := r.sp.Spot(1)
+	alone, ok := r.sp.KillTime(s)
+	if !ok {
+		t.Fatal("no kill time alone at the far toads")
+	}
+	bd, c := r.p.side.build(), r.p.Crew(now)
+	party, ok := r.p.side.crewKill(s, &bd, c)
+	if !ok || party >= alone {
+		t.Fatalf("party kill time %v (%v), want under %v alone", party, ok, alone)
+	}
+	want := r.sp.HuntWants(now)
+	each := 0.70 * 0.02 * 2.0
+	if got, exp := r.p.ClaimHunt(cands, now)[1], each*want[huntPlateScroll]*3600/party; got <= 0 || math.Abs(got-exp) > 1e-6*exp {
+		t.Fatalf("party hunt value %v, want %v", got, exp)
+	}
+	// A bot of another preset leading a bot party values by its own kill time.
+	r.cfg.Persona.Workshop.TownMax = 0
+	if got, want := r.p.ClaimHunt(cands, now)[1], r.sp.HuntValues(cands, now)[1]; got != want {
+		t.Fatalf("a leader of another preset values %v, want HuntValues' %v", got, want)
+	}
+}
+
+// TestLogNoCarryTrip checks the level of each no-carry-trip line (#1045): INFO for a new
+// reason, DEBUG for the same one within NoSpotLogEvery, INFO again once NoSpotLogEvery
+// passed or the reason changed.
+func TestLogNoCarryTrip(t *testing.T) {
+	r := leaderRig(t, classed(abelID, 20, 0, 0))
+	steps := []struct {
+		at     time.Duration
+		unpaid bool
+		level  string
+		why    string
+	}{
+		{at: 0, level: "INFO", why: botclient.NoTripNone},
+		{at: time.Minute, level: "DEBUG", why: botclient.NoTripNone},
+		{at: spots.NoSpotLogEvery - time.Second, level: "DEBUG", why: botclient.NoTripNone},
+		{at: spots.NoSpotLogEvery, level: "INFO", why: botclient.NoTripNone},
+		{at: spots.NoSpotLogEvery + time.Minute, unpaid: true, level: "INFO", why: botclient.NoTripUnpaid},
+		{at: spots.NoSpotLogEvery + 2*time.Minute, unpaid: true, level: "DEBUG", why: botclient.NoTripUnpaid},
+		{at: spots.NoSpotLogEvery + 3*time.Minute, level: "INFO", why: botclient.NoTripNone},
+	}
+	for i, s := range steps {
+		now := at(s.at)
+		r.tr.Unpaid(time.Time{})
+		if s.unpaid {
+			r.tr.Unpaid(now.Add(time.Minute))
+		}
+		r.logs.Reset()
+		r.p.LogNoCarryTrip(now)
+		if want := "level=" + s.level + " msg=\"" + s.why + "\""; !strings.Contains(r.logs.String(), want) {
+			t.Fatalf("step %d (at %v): logged %q, want %q", i, s.at, r.logs.String(), want)
+		}
+	}
+}
+
 // knight30 is a level 30 human fighter in gear its level wears, as its UserInfo might carry it.
-func knight30(w *botclient.World) charmodel.Profile {
+func knight30() charmodel.Profile {
 	return charmodel.Profile{MaxHP: 2000, PAtk: 120, PAtkSpd: 416, Accuracy: 70, Evasion: 70, PDef: 300}
 }
 
@@ -199,11 +327,11 @@ func TestPartyExpRates(t *testing.T) {
 	blind := toads("blind", 4000, 10, 100)
 	blind.Mobs, blind.Monsters = []datapack.Mob{{NPCID: 20122, Level: 10, Count: 5, Exp: 100}}, []datapack.Mob{{NPCID: 20122, Level: 10, Count: 5, Exp: 100}}
 	sps := []datapack.Spot{toads("twice", 1000, 10, 200), toads("low", 2000, 10, 100), toads("broke", 3000, 10, 0), blind}
-	hooks := spots.Hooks{Profile: func() charmodel.Profile { return knight30(nil) }}
+	hooks := spots.Hooks{Profile: func() charmodel.Profile { return knight30() }}
 	newRate := func(rows ...botclient.PartyMember) *srig {
 		r := newSRigWith(t, hooks, 30, 0, mapOf(nil, strandGates(strandFare)...), nil, sps...)
 		r.p.SetSlot(leadSlot("Abel Beth Cole"))
-		r.window(selfID, 0, rows...)
+		r.window(selfID, rows...)
 		return r
 	}
 	cands := []spots.Cand{{I: 0}, {I: 1}, {I: 2}, {I: 3}}

@@ -118,9 +118,10 @@ moves there (#933, after #915; code `internal/botclient/partystrand.go`).
   not in `PartyMatchList`; the room's range, which the server enforces, is the player's band.
 - **Stay.** A living member of any party below its leader's level (by the party window) and not carried, whose
   leader is no GM it knows, leaves the party once the leader stands, in sight or at its last
-  `PartyMemberPosition`, where the member would be stranded: the travel-map town nearest the leader
-  (where a death there restarts it and its walk home ends) has no spot of its level within
-  `max(MaxTravel, Wander)` and no way back to one (`wayBack`) its adena pays. A bot party member
+  `PartyMemberPosition`, where the member would be stranded (#1225): its walk home ends at the
+  travel-map town nearest the leader, and a death there restarts it at the town of that place's
+  restart point (`escapeTown`), and either town with no spot of its level within
+  `max(MaxTravel, Wander)` and no way back to one (`wayBack`) its adena pays strands it. A bot party member
   clears its slot as `left`; any other withdraws (`RequestWithdrawParty`, one per party left, under
   the frame bucket). It joins that leader again neither by room nor by invitation (room or party)
   for 15 min (`partyStrandHold`). A member on its leader's gatekeeper trip is checked at the landing

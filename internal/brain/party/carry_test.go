@@ -1,10 +1,14 @@
 package party
 
 import (
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/fatal10110/acis_golang_bot/internal/botclient"
+	"github.com/fatal10110/acis_golang_bot/internal/brain/spots"
+	"github.com/fatal10110/acis_golang_bot/internal/charmodel"
+	"github.com/fatal10110/acis_golang_bot/internal/datapack"
 )
 
 // carryMember is strandMember's level 5 bot, broke, in the party of a level 20 Leader
@@ -36,7 +40,7 @@ func carryMember(t *testing.T, stranded, slot bool) *srig {
 // join is the party window of the Leader and the kernel's handler "partyEnd" after it.
 func (r *srig) join(now time.Time, wasIn bool) {
 	r.t.Helper()
-	r.window(leadID, 0, row(leadID, "Leader", 20), row(spMateID, "Mate", 5))
+	r.window(leadID, row(leadID, "Leader", 20), row(spMateID, "Mate", 5))
 	r.report(leadID, Point{X: farTownX - 1000}, now)
 	r.p.PartyEnd(wasIn, false, now)
 }
@@ -131,7 +135,7 @@ func TestCarriedLeaderIsNeverCarried(t *testing.T) {
 	r := carryMember(t, true, false)
 	r.end(at(3*time.Second), true)
 	r.p.CarryTick(at(10 * time.Second))
-	r.window(selfID, 0, row(spMateID, "Mate", 5))
+	r.window(selfID, row(spMateID, "Mate", 5))
 	r.p.PartyEnd(false, false, at(11*time.Second))
 	if r.p.Carried() || r.carriedBy("Bot") {
 		t.Fatal("a leader carried")
@@ -156,6 +160,42 @@ func TestStranded(t *testing.T) {
 	}
 }
 
+// TestStrandedHolds checks the states the stranding leaves alone: the bot holds a spot, or
+// the earning mode gave up on it and holds it in town (Spots.Stuck). Each is the pick's
+// own state after the reason "no spot" was the latest: the pick clears its reason at its
+// start (claim.go), so the checks of Held, Beside and Stuck in stranded() are defensive
+// and a row can only pin the answer.
+func TestStrandedHolds(t *testing.T) {
+	t.Run("a spot held", func(t *testing.T) {
+		r := carryMember(t, false, false)
+		r.sp.Rule(at(0))
+		if !r.sp.Farm().Held {
+			t.Fatal("the bot holds no spot of its level in reach")
+		}
+		r.end(at(3*time.Second), true)
+		if r.p.Stranded() {
+			t.Fatal("stranded holding a spot")
+		}
+	})
+	t.Run("given up on by the earning mode", func(t *testing.T) {
+		r := carryMember(t, true, false)
+		r.w.Self.DeathPenalty = 2
+		start := at(time.Hour)
+		r.sp.Rule(start)
+		if f := r.sp.Farm(); !f.Held || !f.Earning {
+			t.Fatalf("farm %+v, want an earning spot: the window of kills opened", f)
+		}
+		r.sp.Rule(start.Add(r.cfg.Persona.Spots.EarnGiveUp))
+		if !r.sp.Stuck() {
+			t.Fatal("the earning mode did not give up")
+		}
+		r.end(start.Add(r.cfg.Persona.Spots.EarnGiveUp), true)
+		if r.p.Stranded() {
+			t.Fatal("stranded where the earning mode gave up on it")
+		}
+	})
+}
+
 // TestPartyEndWakes checks the settle after a party ended wakes the brain: the head back
 // and the end of a carry wait PartyEndSettle, and the alarm is spent once it is past.
 func TestPartyEndWakes(t *testing.T) {
@@ -176,16 +216,22 @@ func TestPartyEndWakes(t *testing.T) {
 	}
 }
 
-// headBackRig is a level 20 bot at the origin of the split navigation, carrying adena,
-// whose party just ended with it a member: a gatekeeper at x 2000 takes it to x 9000
-// for 1000, across the wall, where the spot of its level is (x 8700); a spot of its
-// level it fails lies in reach.
-func headBackRig(t *testing.T, adena int32) (*srig, time.Time) {
+// headBackBase is a level 20 bot at the origin of the split navigation, carrying adena:
+// a gatekeeper at x 2000 takes it to x 9000 for 1000, across the wall, where the spot of
+// its level is (x 8700); a spot of its level it fails lies in reach.
+func headBackBase(t *testing.T, adena int32) *srig {
 	t.Helper()
 	gs := []gate{{npc: gkNear, at: Point{X: 2000}, dests: []gdest{{index: 2, at: Point{X: 9000}, price: 1000}}}}
 	r := newSRig(t, 20, adena, mapOf(nil, gs...), splitNav(t), spotAt("low", 1000, 0, 1, 5), spotAt("far", 8700, 0, 18, 21))
 	r.cfg.Persona.Spots.MaxTravel, r.cfg.Persona.Spots.Wander = 2000, 3000
-	r.window(leadID, 0, row(leadID, "Leader", 25))
+	return r
+}
+
+// headBackRig is headBackBase whose party just ended with it a member.
+func headBackRig(t *testing.T, adena int32) (*srig, time.Time) {
+	t.Helper()
+	r := headBackBase(t, adena)
+	r.window(leadID, row(leadID, "Leader", 25))
 	end := at(time.Second)
 	r.end(end, true)
 	return r, end
@@ -271,12 +317,135 @@ func TestHeadBackTick(t *testing.T) {
 	}
 }
 
-// TestHeadBackTickLeader checks a bot that led its party plans no way back: nothing arms it.
+// TestHeadBackTickLeader checks a bot that led its party plans no way back: the party's end
+// arms the head back for a member only (PartyEnd).
 func TestHeadBackTickLeader(t *testing.T) {
-	r, end := headBackRig(t, 1000)
-	r.p.side.strand.home = false
+	r := headBackBase(t, 1000)
+	r.window(selfID, row(spMateID, "Mate", 5))
+	end := at(time.Second)
+	r.end(end, false)
 	r.p.HeadBackTick(end.Add(time.Minute))
 	if r.tr.Active() {
 		t.Fatal("planned a trip for a party it led")
+	}
+}
+
+// TestHeadBackLeaderChange checks the party windows' reset on a leader change
+// (PartySmallWindowDeleteAll, then PartySmallWindowAll) sends no member home (#933): the
+// window back within the settle disarms the head back, so a party the bot then ends as
+// its leader plans none either.
+func TestHeadBackLeaderChange(t *testing.T) {
+	r, end := headBackRig(t, 1000)
+	r.window(leadID, row(leadID, "Leader", 25))
+	r.p.PartyEnd(false, false, end.Add(100*time.Millisecond))
+	// No tick between: a tick in the party disarms the head back by itself.
+	r.end(end.Add(2*time.Minute), false)
+	r.p.HeadBackTick(end.Add(3 * time.Minute))
+	if r.tr.Active() {
+		t.Fatal("a leader change sent the member home on a later party's end")
+	}
+}
+
+// strongPack is a pack of level lvl that fails a bot of the stats of weakProfile.
+func strongPack(sp datapack.Spot, lvl int) datapack.Spot {
+	mob := datapack.Mob{NPCID: 90001, Level: lvl, Count: 6, Combat: datapack.Combat{
+		HP: 150, PAtk: 4000, PDef: 20, MDef: 50, AtkSpd: 250, Crit: 4, STR: 40, CON: 43, DEX: 30, INT: 21, WIT: 20, MEN: 20,
+	}}
+	sp.Mobs, sp.Monsters = []datapack.Mob{mob}, []datapack.Mob{mob}
+	sp.Aggressive, sp.AggroRange, sp.Area = 6, 600, 4_000_000
+	return sp
+}
+
+// weakProfile is the stats of a bot the pack of strongPack fails.
+func weakProfile() charmodel.Profile {
+	return charmodel.Profile{MaxHP: 1000, PAtk: 300, PAtkSpd: 300, Accuracy: 100, Evasion: 30, PDef: 200}
+}
+
+// idleRig is a level 40 bot at the origin with 5000 adena and the stats the model judges a
+// fight by, on the split navigation (#1425), whose party of a level 50 leader just ended:
+// the spot "own" of its level in walking reach holds a pack that fails the model, and the
+// gatekeeper's destination at x 9000, 1000 adena, lies by spots past the wall under its
+// level window: "best" 15 levels under it, "nearer" 7 and "deep" 30.
+func idleRig(t *testing.T, edit func(r *srig)) (*srig, time.Time) {
+	t.Helper()
+	own := strongPack(spotAt("own", 700, 0, 38, 42), 40)
+	hooks := spots.Hooks{Profile: weakProfile}
+	r := newSRigWith(t, hooks, 40, 5000, mapOf(nil, tripGates()[0]), splitNav(t), own,
+		spotAt("nearer", 8800, 0, 30, 33), spotAt("best", 8600, 0, 22, 25), spotAt("deep", 9200, 0, 8, 10))
+	r.cfg.Persona.Spots.Margin = 5
+	if edit != nil {
+		edit(r)
+	}
+	r.window(leadID, row(leadID, "Leader", 50))
+	end := at(time.Second)
+	r.end(end, true)
+	return r, end
+}
+
+// TestHeadBackLowerTrip checks the member whose party ended (#933) among spots of its level
+// that fail the model (#1425): where nothing near fits it, it takes the lower trip at once,
+// and says why when it plans none: the fare, or no spot on the map that fits it by the model.
+func TestHeadBackLowerTrip(t *testing.T) {
+	short := func(r *srig) {
+		r.w.Apply(botclient.ItemList{Items: []botclient.Item{{ObjectID: 0x30000060, TemplateID: adenaTpl, Count: 999}}}, t0)
+	}
+	near := spotAt("near", 1000, 0, 3, 6)
+	tests := []struct {
+		name string
+		edit func(r *srig)
+		trip bool
+		log  string
+	}{
+		{name: "the fare carried", trip: true, log: "heading back"},
+		{name: "the fare short", edit: short, log: "no way back its adena pays"},
+		{name: "no spot fits it by the model", edit: func(r *srig) { r.cfg.Spots = botclient.NewSpotRegistry(r.cfg.Spots.Spots()[:1], 1) }, log: "none on the map fits it by the model"},
+		{name: "a lower spot in reach: no trip, and not the fare named", edit: func(r *srig) {
+			r.cfg.Spots = botclient.NewSpotRegistry(append(r.cfg.Spots.Spots(), near), 1)
+			short(r)
+		}, log: "a lower spot that fits is in reach"},
+		{name: "a spot of its level that fits near", edit: func(r *srig) { r.cfg.Persona.Spots.Margin = -1 }},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			r, end := idleRig(t, tt.edit)
+			r.p.HeadBackTick(end.Add(botclient.PartyEndSettle))
+			if got := r.tr.Active(); got != tt.trip {
+				t.Fatalf("trip %v, want %v (log %q)", got, tt.trip, r.logs.String())
+			}
+			if tt.log == "" && r.logs.Len() != 0 || !strings.Contains(r.logs.String(), tt.log) {
+				t.Fatalf("log %q, want %q", r.logs.String(), tt.log)
+			}
+		})
+	}
+}
+
+// TestHeadBackStarterTrip checks the member whose party ended plans the starter trip of a
+// pre-nuke mystic when only it can (#915): a level 1 orc mystic fits no spot by its melee,
+// its starter spot past Wander, and the gatekeeper takes it toward the spot for its fare.
+func TestHeadBackStarterTrip(t *testing.T) {
+	for _, tt := range []struct {
+		name  string
+		adena int32
+		trip  bool
+	}{
+		{name: "the fare carried", adena: 1000, trip: true},
+		{name: "the fare short", adena: 50},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			gs := []gate{{npc: gkNear, at: Point{X: 500}, dests: []gdest{{index: 0, at: Point{X: 7000}, price: 100}}}}
+			r := newSRigWith(t, spots.Hooks{Profile: weakProfile}, 1, tt.adena, mapOf(nil, gs...), splitNav(t), strongPack(spotAt("wolves", 7500, 0, 1, 3), 2))
+			r.w.Self.ClassID = 49
+			r.cfg.Persona.Role = botclient.RoleDamage
+			r.cfg.Persona.Spots.Margin = 5
+			r.cfg.Persona.Spots.MaxTravel, r.cfg.Persona.Spots.Wander, r.cfg.Persona.Spots.FarWalk = 2000, 3000, 0
+			r.w.Apply(botclient.EtcStatusUpdate{}, t0)
+			r.window(leadID, row(leadID, "Leader", 25))
+			end := at(time.Second)
+			r.end(end, true)
+			r.p.HeadBackTick(end.Add(botclient.PartyEndSettle))
+			if got := r.tr.Active(); got != tt.trip || tt.trip && r.tr.Dest().At().X != 7000 {
+				t.Fatalf("trip %v to %v, want %v to X 7000 (log %q)", got, r.tr.Dest().At(), tt.trip, r.logs.String())
+			}
+		})
 	}
 }

@@ -27,7 +27,7 @@ func strandMember(t *testing.T, adena int32, slot bool, leaderLevel int32, lead 
 	if slot {
 		r.p.SetSlot(joinSlot("Leader"))
 	}
-	r.window(leadID, 0, row(leadID, "Leader", leaderLevel), row(spMateID, "Mate", 5))
+	r.window(leadID, row(leadID, "Leader", leaderLevel), row(spMateID, "Mate", 5))
 	r.report(leadID, lead, at(time.Second))
 	return r
 }
@@ -133,7 +133,7 @@ func TestStrandTickRestartTown(t *testing.T) {
 			r := newSRig(t, 5, tt.adena, mapOf(table, gs...), nil, datapack.Spot{
 				Maker: "town", Center: datapack.Point{X: tt.spot.X, Y: tt.spot.Y}, MinLevel: 3, MaxLevel: 6, MaximumNPCs: 3,
 			})
-			r.window(leadID, 0, row(leadID, "Leader", 20), row(spMateID, "Mate", 5))
+			r.window(leadID, row(leadID, "Leader", 20), row(spMateID, "Mate", 5))
 			r.report(leadID, turek, at(time.Second))
 			if r.p.nearestTown(turek) == nil || *r.p.nearestTown(turek) != gludinGK || *r.tr.EscapeTown(turek) != gludioGK {
 				t.Fatalf("the Turek spot: nearest %v, restart %v; want Gludin and Gludio", r.p.nearestTown(turek), r.tr.EscapeTown(turek))
