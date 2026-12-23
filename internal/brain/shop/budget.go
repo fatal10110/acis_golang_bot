@@ -3,6 +3,7 @@ package shop
 import (
 	"slices"
 
+	"github.com/fatal10110/acis_golang_bot/internal/botclient"
 	"github.com/fatal10110/acis_golang_bot/internal/botwire"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/needs"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/usemeter"
@@ -186,53 +187,27 @@ func (s *Shop) Piece(id int32) bool {
 	return gear || m.Crystals()[id].Count() > 0
 }
 
-// gearSlot is the paperdoll slot a gear template fills (botclient's gearSlot,
-// which stays unexported): the first piece of a slot a visit buys is the only
-// one.
-type gearSlot uint8
+// gearSlot is the paperdoll slot a gear template fills: botclient's GearSlot
+// (the gear package takes the same one, so the shop keeps no copy of its table).
+type gearSlot = botclient.GearSlot
 
 const (
-	slotNone gearSlot = iota
-	slotWeapon
-	slotShield
-	slotBody
-	slotLegs
-	slotHead
-	slotGloves
-	slotFeet
-	slotNeck
-	slotEar
-	slotFinger
-	slotCount
+	slotNone   = botclient.SlotNone
+	slotWeapon = botclient.SlotWeapon
+	slotShield = botclient.SlotShield
+	slotBody   = botclient.SlotBody
+	slotLegs   = botclient.SlotLegs
+	slotHead   = botclient.SlotHead
+	slotGloves = botclient.SlotGloves
+	slotFeet   = botclient.SlotFeet
+	slotNeck   = botclient.SlotNeck
+	slotEar    = botclient.SlotEar
+	slotFinger = botclient.SlotFinger
+	slotCount  = botclient.SlotCount
 )
 
-// slotOf is the gear slot of body part mask part (item.go Slot on the server;
-// botclient's slotOf).
-func slotOf(part int32) gearSlot {
-	switch part {
-	case 0x0080, 0x4000: // right hand, both hands
-		return slotWeapon
-	case 0x0100:
-		return slotShield
-	case 0x0400, 0x8000: // chest, full armor
-		return slotBody
-	case 0x0800:
-		return slotLegs
-	case 0x0040:
-		return slotHead
-	case 0x0200:
-		return slotGloves
-	case 0x1000:
-		return slotFeet
-	case 0x0008:
-		return slotNeck
-	case 0x0002, 0x0004, 0x0006:
-		return slotEar
-	case 0x0010, 0x0020, 0x0030:
-		return slotFinger
-	}
-	return slotNone
-}
+// slotOf is the gear slot of body part mask part (botclient.SlotOf).
+func slotOf(part int32) gearSlot { return botclient.SlotOf(part) }
 
 // gearPart is the body part mask of wearable template id, if the travel map
 // knows it.

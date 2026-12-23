@@ -199,6 +199,13 @@ var derivedKinds = []derivedList{
 	// until then): the half-speed stash, the recipe project, the customer chain, the
 	// second armor set's fetch and the hand-over.
 	{of: facts.TownArrived{}, names: []string{"stashArrival", "projectArrival", "chainArrival", "gearArrival", "handoverArrival"}},
+	// the warehouse emits one of these from its rule when a private request of the
+	// source ended at a keeper with no private link (the keeper is marked): the
+	// source asks again for the next one (names absent until the features are
+	// written).
+	{of: facts.ProjectUnlinked{}, names: []string{"projectUnlinked"}},
+	{of: facts.ChainUnlinked{}, names: []string{"chainUnlinked"}},
+	{of: facts.SetFetchUnlinked{}, names: []string{"gearUnlinked"}},
 	// the shop emits it from its inventory handler when a spellbook a trainer asked
 	// for arrived; training's handler takes it.
 	{of: facts.BookBought{}, names: []string{"booksBought"}},
