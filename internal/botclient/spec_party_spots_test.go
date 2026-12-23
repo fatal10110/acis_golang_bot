@@ -231,8 +231,7 @@ func (fs plFrames) psWithdrawals() plFrames {
 // (the town nearest the leader has no spot of its level, and its adena does
 // not pay the fare back from there), withdraws once. Where the leader stands
 // by a town that farms, with the fare in hand, with no level above the bot's,
-// with no report yet, where the bot stands by the same town or while it is
-// dead, it stays.
+// with no report yet, or where the bot stands by the same town, it stays.
 func TestSpecPartyStrandWithdraws(t *testing.T) {
 	far := psStrandX(-1000)
 	near, stand := int32(3000), psStrandX(-500)
@@ -244,7 +243,6 @@ func TestSpecPartyStrandWithdraws(t *testing.T) {
 		reported *int32
 		stand    *int32
 		leaves   bool
-		dead     bool
 	}{
 		{name: "leader by a town of its level", back: botclient.StrandFare, level: psHigh, reported: &near},
 		{name: "fare back carried", adena: botclient.StrandFare, back: botclient.StrandFare, level: psHigh, reported: &far},
@@ -253,15 +251,11 @@ func TestSpecPartyStrandWithdraws(t *testing.T) {
 		{name: "leader not above its level", back: botclient.StrandFare, level: psLow, reported: &far},
 		{name: "leader not reported", back: botclient.StrandFare, level: psHigh},
 		{name: "the bot by the leader's town", back: -1, level: psHigh, reported: &far, stand: &stand},
-		{name: "dead", back: botclient.StrandFare, level: psHigh, reported: &far, dead: true},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			s := psMemberOf(t, psMemberConfig(t, tt.back), tt.adena, false, tt.level, tt.reported)
 			if tt.stand != nil {
 				s.feed(botclient.StopMove{ObjectID: selfID, Pos: botclient.Point{X: *tt.stand}})
-			}
-			if tt.dead {
-				s.feed(botclient.Die{ObjectID: selfID})
 			}
 			if !tt.leaves {
 				if fs := s.plPlay(10 * time.Second); len(fs.psWithdrawals()) != 0 {
@@ -303,19 +297,24 @@ func psStrandX(d int32) int32 { return botclient.StrandTownX + d }
 //
 // A bot of a bot party (under the join order) that is stranded where its
 // leader leads it clears its order as left, which the organizer reads to drop
-// it; one that carries the fare back keeps its order.
+// it; one that carries the fare back, or is dead, keeps its order.
 func TestSpecPartyStrandBotMemberClearsItsOrder(t *testing.T) {
 	far := psStrandX(-1000)
 	for _, tt := range []struct {
 		name  string
 		adena int32
+		dead  bool
 		left  bool
 	}{
 		{name: "short of the fare", left: true},
 		{name: "with the fare", adena: botclient.StrandFare},
+		{name: "dead, short of the fare", dead: true},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			s := psMemberOf(t, psMemberConfig(t, botclient.StrandFare), tt.adena, true, psHigh, &far)
+			if tt.dead {
+				s.feed(botclient.Die{ObjectID: selfID})
+			}
 			fs := s.plPlay(10 * time.Second)
 			if n := len(fs.psWithdrawals()); !tt.left && n != 0 {
 				t.Fatalf("%d withdrawals of a member that carries the fare, want none", n)
