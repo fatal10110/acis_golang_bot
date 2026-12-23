@@ -68,7 +68,8 @@ func (s *SupplyTrip) Arrival(now time.Time) {
 // again, once the targets are met, nothing short is sold within reach or paid by the
 // budget (a broke bot still goes and farms), or the shop errand ended a round since it
 // was armed: a visit over, so the budget spent what it may, or a search that found no
-// merchant within reach. It is spots' and status's Hooks.Preparing. Off: false.
+// merchant within reach. It is spots' Hooks.Preparing (status reads PrepArmed: a status must not open
+// the gate). Off: false.
 func (s *SupplyTrip) Preparing() bool {
 	if !s.on() {
 		return false

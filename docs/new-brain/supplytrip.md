@@ -13,8 +13,8 @@ frame attribution are the present brain's.
 | rule "escape" | `EscapeRule`, `Escaping` (combat's `Hooks.Escaping`: it clears `escapeAt` and turns the trip into a walk when the recall's hold ended, as the present one) |
 | rule "supply" | `Rule`: the trigger read (`due`, `triggers`), the scroll's read, the walk home, the gatekeeper trip through `Trip.Rule` (`gateHome`), `towardGoal`, `planTown`, `shunTown`, `onFoot` |
 | the sent hook | `Sent` (stamps `escapeAt` when a Scroll of Escape goes out while a trip is active; it does not change `Active`) |
-| the warp handler | `Warped(now, gk, onward)`: the trip's end on the bot's own loading-screen teleport, then `Arrival` for a landing |
-| the preparation gate | `Arm` (start unless a spot is held, death's `Hooks.Revived`, `Arrival`), `Start`, `Arrival`, `Preparing` (spots' and status's hook; disarms lazily), `PrepArmed` (usemeter's), `ToSpot` (orders') |
+| the warp handler | `Warped(e, now, gk)`: the trip's end on the bot's own loading-screen teleport (`e.Fast` is none; the path's onward count is read from the trip), then `Arrival` for a landing |
+| the preparation gate | `Arm` (start unless a spot is held, death's `Hooks.Revived`, `Arrival`), `Start`, `Arrival`, `Preparing` (spots' hook; disarms lazily), `PrepArmed` (usemeter's and status's: a status must not open the gate), `ToSpot` (orders') |
 | the hooks of the trip below | `TripCause`, `Walks`, `SetGoal`, `SetWalk` (the trip's `SupplyCause`, `SupplyWalk`, `SetGoal`, `SetWalk`); `Active` (death's `TripActive`) |
 | the shop's | `LoadSendsHome` (D71 row 19) |
 | the errand | `Errand(now)`: name "supply", `Town() == true`, no visits, `Drop` ends the trip and the gatekeeper trip it carries (`Trip.End(now, 0)`, no give-up) |

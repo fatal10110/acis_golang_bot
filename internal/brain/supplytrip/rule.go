@@ -7,6 +7,7 @@ import (
 	"github.com/fatal10110/acis_golang/shared/model/location"
 	"github.com/fatal10110/acis_golang_bot/internal/botclient"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/errand"
+	"github.com/fatal10110/acis_golang_bot/internal/brain/facts"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/trip"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/view"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/walk"
@@ -133,20 +134,23 @@ func (s *SupplyTrip) Sent(a botclient.Action, now time.Time) {
 	}
 }
 
-// Warped is the handler supplyWarp of the bot's own loading-screen teleport: the
+// Warped is the handler supplyWarp of the bot's own warp (the derived event OwnWarp):
+// a correction in place (Fast) is none, and the loading-screen teleport is the
 // recall's landing in town, the gatekeeper trip's last landing, or a teleport of
 // another cause (a restart, a GM) that took it elsewhere. gk reports that the travel
-// errand's trip was waiting for its teleport (Record.Gatekeeper), and onward how
-// many its path takes after it: a gatekeeper trip's landing on the way does not end
-// the trip, which plans its next teleport from there. A Scroll of Escape landing
-// short of the goal town goes on from there (walkHome, towardGoal) instead of
-// arriving. The landing of the Scroll of Escape that went out (escapeAt), or the
-// gatekeeper trip's, is the arrival in town (Arrival). A restart arms the gate
-// through its Revive instead. Off: nothing.
-func (s *SupplyTrip) Warped(now time.Time, gk bool, onward int) {
-	if !s.on() || !s.Active() {
+// errand's trip was waiting for its teleport (Record.Gatekeeper), and the trip's
+// Onward how many teleports its path takes after it: a gatekeeper trip's landing on
+// the way does not end the trip, which plans its next teleport from there. A Scroll
+// of Escape landing short of the goal town goes on from there (walkHome, towardGoal)
+// instead of arriving. The landing of the Scroll of Escape that went out (escapeAt),
+// or the gatekeeper trip's, is the arrival in town (Arrival). A restart arms the gate
+// through its Revive instead. It runs before the trip's own tripWarp, which ends the
+// trip and resets that count. Off: nothing.
+func (s *SupplyTrip) Warped(e facts.OwnWarp, now time.Time, gk bool) {
+	if !s.on() || !s.Active() || e.Fast {
 		return
 	}
+	onward := s.d.Trip.Onward()
 	if !s.gate && !s.escapeAt.IsZero() && s.goal != (Point{}) && botclient.Dist2D(s.d.World.Self.Position(now), s.goal) > botclient.StoreTownRadius {
 		s.escapeAt, s.walk = time.Time{}, true
 		return

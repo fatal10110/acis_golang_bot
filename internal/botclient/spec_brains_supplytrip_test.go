@@ -28,5 +28,6 @@ func init() {
 		TestSpecTownPrepLogin,
 		TestSpecTownPrepOrder,
 		TestSpecTownPrepRespawn,
+		TestSpecTownPrepStatus,
 	)
 }

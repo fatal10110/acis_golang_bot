@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/fatal10110/acis_golang_bot/internal/botclient"
+	"github.com/fatal10110/acis_golang_bot/internal/brain/facts"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/shop"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/trip"
 	"github.com/fatal10110/acis_golang_bot/internal/datapack"
@@ -129,35 +130,39 @@ func TestEscapingHold(t *testing.T) {
 	}
 }
 
-// TestWarped holds the supply trip's end on the bot's own teleport.
+// TestWarped holds the supply trip's end on the bot's own teleport: the path's onward
+// count is the trip's own, and a correction in place ends nothing.
 func TestWarped(t *testing.T) {
 	gate := botclient.Point{X: 90000}
 	tests := []struct {
 		name      string
 		setup     func(s *SupplyTrip)
+		fast      bool
 		gk        bool
 		onward    int
 		wantEnded bool
 		wantArr   int
 		wantWalk  bool
 	}{
-		{"the recall landed", func(s *SupplyTrip) { s.escapeAt = t0 }, false, 0, true, 1, false},
-		{"a teleport of another cause", func(s *SupplyTrip) {}, false, 0, true, 0, false},
-		{"the gatekeeper trip landed", func(s *SupplyTrip) { s.gate = true }, true, 0, true, 1, false},
-		{"a landing on the path's way", func(s *SupplyTrip) { s.gate = true }, true, 2, false, 0, false},
-		{"the gatekeeper's teleport of another trip", func(s *SupplyTrip) { s.gate = true }, false, 0, true, 0, false},
-		{"the recall short of the goal town", func(s *SupplyTrip) { s.escapeAt, s.goal = t0, gate }, false, 0, false, 0, true},
+		{"the recall landed", func(s *SupplyTrip) { s.escapeAt = t0 }, false, false, 0, true, 1, false},
+		{"a correction in place", func(s *SupplyTrip) { s.escapeAt = t0 }, true, false, 0, false, 0, false},
+		{"a teleport of another cause", func(s *SupplyTrip) {}, false, false, 0, true, 0, false},
+		{"the gatekeeper trip landed", func(s *SupplyTrip) { s.gate = true }, false, true, 0, true, 1, false},
+		{"a landing on the path's way", func(s *SupplyTrip) { s.gate = true }, false, true, 2, false, 0, false},
+		{"the gatekeeper's teleport of another trip", func(s *SupplyTrip) { s.gate = true }, false, false, 0, true, 0, false},
+		{"the recall short of the goal town", func(s *SupplyTrip) { s.escapeAt, s.goal = t0, gate }, false, false, 0, false, 0, true},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			s := rig(t)
+			e := newEnv(t, 0, Point{}, nil, nil)
+			s := e.s
 			var arrived, inTown int
-			s.d.Hooks = Hooks{}
 			s.d.Arrived = func(time.Time) { arrived++ }
 			s.d.Persona.Supply.InTown = func(*botclient.World) { inTown++ }
 			s.since = t0
+			e.tr.SetOnward(tc.onward)
 			tc.setup(s)
-			s.Warped(t0, tc.gk, tc.onward)
+			s.Warped(facts.OwnWarp{Fast: tc.fast}, t0, tc.gk)
 			if ended := !s.Active(); ended != tc.wantEnded {
 				t.Errorf("ended %v, want %v", ended, tc.wantEnded)
 			}
@@ -170,7 +175,7 @@ func TestWarped(t *testing.T) {
 		})
 	}
 	s := rig(t)
-	s.Warped(t0, true, 0)
+	s.Warped(facts.OwnWarp{}, t0, true)
 	if s.Active() || !s.endedAt.IsZero() {
 		t.Error("a teleport with no trip under way ends one")
 	}

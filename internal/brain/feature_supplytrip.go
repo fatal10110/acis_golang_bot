@@ -27,9 +27,9 @@ import (
 // start that arms the town preparation unless a spot is held. The derived event
 // TownArrived is the arrival the features that start their town work handle.
 //
-// It sets what the packages below read of it: combat's Escaping, spots' and
-// status's Preparing, usemeter's PrepArmed, orders' ToSpot (chained: townhops sets
-// it too), death's TripActive and Revived, the trip's goal town hooks and the shop's
+// It sets what the packages below read of it: combat's Escaping, spots'
+// Preparing, status's and usemeter's PrepArmed, orders' ToSpot (chained: townhops sets it
+// too), death's TripActive and Revived, the trip's goal town hooks and the shop's
 // LoadSendsHome. The hooks of the features above the supply trip (market, gear,
 // townhops, workshop, warehouse) are set by those features in their own wire calls
 // (peek[*supplytrip.SupplyTrip](b, "supplytrip").Hooks()); a nil one is that
@@ -61,11 +61,7 @@ func wireSupplyTrip(b *Brain) {
 	// Before tripWarp ends the gatekeeper trip: the supply trip reads the count of
 	// teleports the planned path takes after this one, which the trip keeps, and
 	// the flag gatekeeperFlag set.
-	handleKind(b, "supplyWarp", func(e facts.OwnWarp, now time.Time) {
-		if !e.Fast {
-			s.Warped(now, b.rec.Gatekeeper, tr.Onward())
-		}
-	})
+	handleKind(b, "supplyWarp", func(e facts.OwnWarp, now time.Time) { s.Warped(e, now, b.rec.Gatekeeper) })
 	b.supplySent("supplyTripSent", []botclient.ActionKind{botclient.ActUseItem}, s.Sent)
 
 	if h := peek[*combat.Combat](b, "combat").Hooks(); h != nil {
@@ -74,8 +70,10 @@ func wireSupplyTrip(b *Brain) {
 	if h := peek[*spots.Spots](b, "spots").Hooks(); h != nil {
 		h.Preparing = s.Preparing
 	}
+	// Status reads the flag as it is, as the present brain's spotWhy and statusErrand
+	// do: only the rule "spot" asks Preparing, which opens the gate.
 	if h := peek[*status.Status](b, "status").Hooks(); h != nil {
-		h.Preparing = s.Preparing
+		h.Preparing = s.PrepArmed
 	}
 	if h := peek[*usemeter.Meter](b, "usemeter").Hooks(); h != nil {
 		h.PrepArmed = s.PrepArmed
