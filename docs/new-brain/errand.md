@@ -50,7 +50,8 @@ for a town errand while its gatekeeper trip is up would freeze it. It holds for 
 own gatekeeper trip too, as `townErrandUp` has it (its `&& !trip` is global). A supply trip that
 reports `Town() == true` still reads false in the fact while its trip is up; the feature that adds
 the supply trip decides whether that is what it wants, and changes `errandFact` and this note
-together if not.
+together if not. The supply trip (#1160) reports `Town() == true`, so the veto stays as it
+is: it is the present `townErrandUp` (`&& !trip.v.active()`), and `errandFact` did not change.
 
 ## The trip as an errand
 
