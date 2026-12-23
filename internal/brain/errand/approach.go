@@ -83,9 +83,13 @@ func (r *Visitor) leash(now time.Time) Leash {
 	return r.c.Party.TownLeash(now)
 }
 
-// spawnWalk is the test of the spawns the bot may walk to, any without a
-// party.
-func (r *Visitor) spawnWalk(now time.Time) func(botclient.Point) bool {
+// SpawnWalk is the test of the spawns the bot may walk to, any without a
+// party: the shop's pick reads it too, which has no leash or follow check of
+// its own. A nil Visitor walks to none.
+func (r *Visitor) SpawnWalk(now time.Time) func(botclient.Point) bool {
+	if r == nil {
+		return func(botclient.Point) bool { return false }
+	}
 	if r.c.Party == nil {
 		return func(botclient.Point) bool { return true }
 	}
@@ -123,7 +127,7 @@ func (r *Visitor) Pick(npcs []int32, reach int32, now time.Time) (Visit, bool) {
 	if !best.Active() && r.mayWalkOut(leash) {
 		travel := r.c.Cfg.Travel
 		reachSq := int64(reach) * int64(reach)
-		walkable := r.spawnWalk(now)
+		walkable := r.SpawnWalk(now)
 		for _, npcID := range npcs {
 			for _, at := range travel.Spawns()[npcID] {
 				if d := horizontal2(from, at); d <= reachSq && d < bestDist && walkable(at) {

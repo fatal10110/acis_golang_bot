@@ -2,10 +2,10 @@
 
 Notes of the first shop lane (#1160, part of #1166 and #1332). The package is the port of
 `budget.go`, `reagents.go`, `arrows.go` and the keep block of `shop.go` (`junk`, `keeps`, `uses`,
-`keepsItem`, `sellRows`, `markUnsellable`, the book state). It has **no entry** in the feature
-table: an entry's tag would make the shop's specs due, and the visit lane owns the entry, the
-rule, the visit's state and the packets. The package sends no frame and starts no goroutine, so
-no pacing limit bounds it (the visit that spends its answers is bound by its own gates).
+`keepsItem`, `sellRows`, `markUnsellable`, the book state). The first lane left it with **no entry**
+(an entry's tag makes the shop's specs due); the visit lane (below) added the entry, the rule, the
+visit's state and the packets. The package starts no goroutine and sends no frame of its own: what
+`Rule` returns goes through the kernel's send, bound by the frame pacer.
 
 ## What the package answers
 
@@ -101,6 +101,72 @@ the shop's later parts: `stepShare` and the gear types (`gearItem` fields are re
 `GearItem.Part`, the gear slot is a copy of `slotOf` in `budget.go` until the gear package takes
 it), tracked on #1332.
 
+## The visit (`visit.go`, `errand.go`, `feature_shop.go`)
+
+The second lane of #1160: the port of `shopVisit`, `ruleShop`, `startShop`, `endShop`,
+`wantsElsewhere`, `shopEvent`, `saleTaken` and `sent`. The rule, the rows of the visit and the
+handlers keep their names and order (rule "shop", handler "shop" of the page, the two windows,
+the item list and the inventory update, "shopWarp", sent hook "shopSent").
+
+### State
+
+The visit's own state is one unexported `visit` struct on the `Shop` (`v errand.Visit`, `step`,
+`next`, `talked`, `sell`, `lists`, `sellList`, `buyList`, `sale`, `asked`), reset as a whole by
+`end` and `Teleported`; `nextAt`, `armed`, `rounds`, `shunned` and the cached `towns` are the
+shop's and survive a reset (`books`, `held` and `unsellable` already were). The brain's goroutine
+owns all of it; no goroutine is added.
+
+### What the visit sends and what bounds it
+
+Every action `Rule` returns goes through the kernel's one send: a click or a bypass through
+the frame pacer (`Action.Gate`: a bypass has its gate), buy and sell requests once per window
+the server opened (the server has no flood protector on them), the walk through the walker, a visit
+spending at most the approach's six clicks (`errand` `visitClicks`) and then shunning the merchant
+for `errand.ShunFor` (10 min). Visits are `retryGap` (5 min) apart, `replyTimeout` is 5 s: second
+copies of botclient's `shopRetry` and `shopReplyTimeout`. The sent hook reads
+`ActSelect, ActTalk, ActBypass, ActSellItem, ActBuyItem`: the select is the one the lane brief
+left out, without it the click bound would count talks alone.
+
+### Choices
+
+- **The pick.** `startShop` is ported as is, including its strict `<` ties over map ranges. A
+  visit picked has its template and spawn; the object id is found by the first `Approach`
+  (`NearestNPC` of the template nearest its spawn), in the same rule call, so `errand.Visit` needs
+  no constructor with an object. The pick of the in-sight NPCs is by wants, not `Visitor.Pick`'s
+  NPC list.
+- **The spawn walk.** `errand.Visitor.spawnWalk` is exported as `SpawnWalk` (nil-safe: a nil
+  Visitor walks to none), so the party's one seam, `errand.Config.Party`, is the only thing that
+  restricts the shop's spawns too (D71 row 5). The shop builds its own `Visitor` as the trip does;
+  the party's lane sets `Config.Party` on each.
+- **The town of a point.** `townOf` is a private copy of party's (the town zone that holds the
+  point and a gatekeeper, else the nearest town within `StoreTownRadius`; the towns are
+  cached from `TravelMap.Towns()`), tested for a zone case and a circle case. The party lane
+  replaces it with its own when it lands.
+- **Hooks the visit added** (each with its off answer, set by its owner later, none set here):
+  `LoadSendsHome` (supplytrip, row 19: false), `ShopGoal` (market, row 17: none), `MerchantGoal`
+  (multisell: the goal as it is), `NoteBuy` (crafting: nothing). `bagFull` is `view.BagFull`.
+- **Hooks the shop sets** (`Wire` and the entry): loot's `Keeps`, the death penalty's `Floor`,
+  shots' `NextWeapon`, and inspect's `Shop` (`Active`), so an inspect's ItemList no longer ends
+  a purchase.
+- **The errand.** `Errand(now)` is the shop as an `errand.Errand`: `Town` is true (the party's
+  town hold counts it), `Drop` is `Teleported(now)`: no shun, the next visit due now, the rounds
+  kept. "shop" had its slot in `errandOrder`.
+- **A bought book** is the derived event `facts.BookBought`, emitted from the "shop" handler
+  when `BooksArrived` is true (it runs on every ItemList and InventoryUpdate, a visit or not).
+  Training will name `booksBought` for its handler, which resets the trainer's `doneLevel` and sets
+  `again` (the present `booksArrived`' writes); the name is absent from the list until then.
+- **What the supply trip and the gear errand call down** (the accessors the visit adds):
+  `Active`, `Rounds`, `DueNow` (the town preparation's `nextAt` reset) and `ArmedBow(item)`
+  (arrows' `armedBow`).
+
+### Specs
+
+`spec_brains_shop_test.go` registers the 20 specs whose tags are now all on the new brain.
+`TestSpecShopDue` is split by its two rows that depend on the supply trip's `loadSendsHome`
+(the half-speed band and the load past `ReturnLoad`, with the two rows beside them): the rows moved,
+unchanged, to `TestSpecShopDueLoad` (`Features: shop, supplytrip`), so the present brain plays
+every row as before and the new brain plays them when the supply trip lands.
+
 ## Rewrite rate
 
 Present: `budget.go` 389, `reagents.go` 235, `arrows.go` 159, the keep block of `shop.go` about 120
@@ -108,3 +174,9 @@ Present: `budget.go` 389, `reagents.go` 235, `arrows.go` 159, the keep block of 
 `arrows.go` 76, `keeps.go` 111 and `doc.go` 32 (1,047 lines, the doc comments carried over), the
 tests 1,246 lines in `shop/` and 40 in `surface_shop_test.go`. About 2 hours of work, the porting
 rate of the earlier lanes.
+
+The visit lane: present `shop.go` visit part about 400 lines (lines 253-360, 383-660, 773-852 of
+862). New: `visit.go` 624 (comments carried over, the generic buylist helpers, `townOf` 45),
+`errand.go` 52, `feature_shop.go` 73, plus 20 lines in `shop.go`, a rename in `errand`, a derived
+event and its list row; tests 427 + 85 lines (`visit_test.go`, `feature_shop_test.go`) and a
+20-line registration file. About 3 hours of work.

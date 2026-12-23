@@ -40,3 +40,9 @@ type LogoutOrdered struct {
 // landing: the path a gatekeeper trip was on ends. Spots emit it, the trip
 // handles it (travelTrip.onward, which five files outside travel.go wrote).
 type SpotClaimed struct{}
+
+// BookBought is a spellbook the trainer asked for arrived in the bag: the
+// trainer's visit is due again for it, and one under way ends due again. The shop
+// emits it, training handles it (the present booksArrived's writes of the
+// trainer's doneLevel and again).
+type BookBought struct{}

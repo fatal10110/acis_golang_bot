@@ -1,10 +1,15 @@
 package shop
 
 import (
+	"time"
+
 	"github.com/fatal10110/acis_golang_bot/internal/botclient"
+	"github.com/fatal10110/acis_golang_bot/internal/botwire"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/buffs"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/deathpenalty"
+	"github.com/fatal10110/acis_golang_bot/internal/brain/errand"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/facts"
+	"github.com/fatal10110/acis_golang_bot/internal/brain/kit"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/loot"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/needs"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/servitor"
@@ -81,6 +86,19 @@ type Hooks struct {
 	// ExchangeKeeps reports whether template id is a piece or crystal of the
 	// planned exchange (multisell's exchangeKeeps): false.
 	ExchangeKeeps func(id int32) bool
+	// LoadSendsHome reports whether the load sends the bot home on a supply trip,
+	// which sheds the junk, so a visit sells what junk it has (supplytrip's
+	// loadSendsHome; D71 row 19): false.
+	LoadSendsHome func() bool
+	// ShopGoal is the gear pieces the market's shop goal wants bought first
+	// (market's shopGoal; D71 row 17): none.
+	ShopGoal func() []int32
+	// MerchantGoal narrows goal to the pieces the exchange's merchant sells
+	// (multisell's merchantGoal): goal as it is.
+	MerchantGoal func(goal []int32) []int32
+	// NoteBuy is told of the rows a purchase is about to ask for (crafting's
+	// noteShopBuy): nothing.
+	NoteBuy func(rows []botwire.BuyRow)
 }
 
 // Deps is what New takes.
@@ -103,7 +121,11 @@ type Deps struct {
 	Needs *needs.List
 	// Build is the kernel's build fact (the kit's skills); nil is the zero build.
 	Build func() facts.Build
-	Hooks Hooks
+	// Visitor takes the visit to its merchant's page, and Recorder records a
+	// give-up (errand's). Without a Visitor the shop starts no visit.
+	Visitor  *errand.Visitor
+	Recorder *errand.Recorder
+	Hooks    Hooks
 }
 
 // Shop is the shop of one bot: the spellbooks it waits for and holds, and the
@@ -116,6 +138,20 @@ type Shop struct {
 	books, held map[int32]bool
 	// unsellable are the item templates a sell window left out.
 	unsellable map[int32]bool
+
+	// vis is the visit under way (visit.go); nextAt is when the next may start,
+	// armed that the gear errand wore a bow the visit under way does not buy
+	// arrows for, and rounds counts the visits ended and the searches that found
+	// no merchant.
+	vis    visit
+	nextAt time.Time
+	armed  bool
+	rounds int
+	// shunned are the merchants, by template id, not at their spawn or whose page
+	// had none of the links the bot needed, until a time.
+	shunned kit.Holds[int32]
+	// towns are the travel map's towns, read on the first pick.
+	towns []botclient.Point
 }
 
 // New returns the shop of a bot.
