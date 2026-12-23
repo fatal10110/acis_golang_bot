@@ -4,8 +4,13 @@ import (
 	"testing"
 	"time"
 
+	"github.com/fatal10110/acis_golang/shared/model/location"
+	"github.com/fatal10110/acis_golang/shared/model/travel"
 	"github.com/fatal10110/acis_golang_bot/internal/botclient"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/pvp"
+	"github.com/fatal10110/acis_golang_bot/internal/brain/townhops"
+	"github.com/fatal10110/acis_golang_bot/internal/brain/trip"
+	"github.com/fatal10110/acis_golang_bot/internal/datapack"
 )
 
 // TestCall: why the preset holds the bot out of its farming phase, in the order of
@@ -91,5 +96,82 @@ func TestCallDuel(t *testing.T) {
 	}
 	if got := p.Call(at(2 * time.Second)); got != "duel" {
 		t.Errorf("Call = %q in a duel, want duel", got)
+	}
+}
+
+// travelMap is a travel map with one gatekeeper near the origin: the trip's gate.
+func travelMap() *botclient.TravelMap {
+	const keeper = int32(30006)
+	dp := &datapack.Datapack{
+		NPCs: map[int32]datapack.NPC{keeper: {ID: keeper, Type: "Gatekeeper"}},
+		Spawnlist: &datapack.Spawnlist{Makers: []*datapack.Maker{{Name: "towns", Spawns: []datapack.Spawn{
+			{NPCID: keeper, Positions: []datapack.Position{{X: 2000}}},
+		}}}},
+		Teleports: travel.TeleportTable{
+			int(keeper): {{Kind: travel.KindStandard, PriceID: 57, PriceCount: 100, Location: location.Location{X: 60000}}},
+		},
+	}
+	return botclient.NewTravelMap(dp, botclient.DefaultSupplyConfig())
+}
+
+// TestCarryTrip: the leader of a bot party carrying a stranded member on its own
+// gatekeeper trip carries a trip; each other bot does not (the present
+// TestStatusCarryTrip's carry rows).
+func TestCarryTrip(t *testing.T) {
+	dest := trip.Destination{}
+	tests := []struct {
+		name  string
+		slot  Command
+		win   botclient.PartySmallWindowAll
+		carry bool
+		begin func(*trip.Trip)
+		want  bool
+	}{
+		{"own trip, carrying a stranded member", leadSlot("Abel"), window(selfID, abelID), true, func(tr *trip.Trip) { tr.Begin(0, dest) }, true},
+		{"own trip, carrying nobody", leadSlot("Abel"), window(selfID, abelID), false, func(tr *trip.Trip) { tr.Begin(0, dest) }, false},
+		{"a follow trip", leadSlot("Abel"), window(selfID, abelID), true, func(tr *trip.Trip) { tr.BeginFollow(0, dest) }, false},
+		{"no trip", leadSlot("Abel"), window(selfID, abelID), true, func(*trip.Trip) {}, false},
+		{"not the leader", leadSlot("Abel"), window(abelID, abelID), true, func(tr *trip.Trip) { tr.Begin(0, dest) }, false},
+		{"leads a join slot's party", joinSlot("Abel Mate"), window(selfID, abelID), true, func(tr *trip.Trip) { tr.Begin(0, dest) }, false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			r := newRig(t)
+			r.cfg.Travel = travelMap()
+			tr := trip.New(trip.Deps{World: r.w, Persona: &r.cfg.Persona, Cfg: r.cfg})
+			r.p = New(Deps{World: r.w, Persona: &r.cfg.Persona, Cfg: r.cfg, Orders: r.o, Spots: r.spots, Death: r.death, Trip: tr})
+			r.slot(tt.slot)
+			r.w.Apply(tt.win, t0)
+			if tt.carry {
+				r.cfg.PartyClaims.Carry("Abel", true, 0)
+			}
+			tt.begin(tr)
+			if got := r.p.CarryTrip(); got != tt.want {
+				t.Errorf("CarryTrip = %v, want %v (trip active %v, follow %v)", got, tt.want, tr.Active(), tr.Follow())
+			}
+		})
+	}
+}
+
+// TestCallTownSpell: a rotating town bot in its town spell is called out of its
+// farming phase, one that does not rotate is not.
+func TestCallTownSpell(t *testing.T) {
+	for _, tt := range []struct {
+		name string
+		stay time.Duration
+		want string
+	}{
+		{"rotating, in its town spell", time.Hour, "town spell"},
+		{"never rotates", 0, ""},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			r := newRig(t)
+			r.cfg.Persona.Town = botclient.TownPolicy{HopMin: time.Hour, HopMax: time.Hour, StayMin: tt.stay, StayMax: tt.stay, FarmMin: time.Hour, FarmMax: time.Hour}
+			th := townhops.New(townhops.Deps{World: r.w, Persona: &r.cfg.Persona, Cfg: r.cfg})
+			r.p = New(Deps{World: r.w, Persona: &r.cfg.Persona, Cfg: r.cfg, Orders: r.o, TownHops: th})
+			if got := r.p.Call(at(time.Second)); got != tt.want {
+				t.Errorf("Call = %q, want %q", got, tt.want)
+			}
+		})
 	}
 }

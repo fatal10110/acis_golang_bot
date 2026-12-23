@@ -172,8 +172,7 @@ func TestInviteInsideOtherParty(t *testing.T) {
 	}
 }
 
-// TestInviteWaitsAfterOwnWindow: a lead bot leading a party with a full list invites
-// nobody, and one with a free place waits InviteWait after a 164.
+// TestInviteFullParty: a lead bot leading a party with a full list invites nobody.
 func TestInviteFullParty(t *testing.T) {
 	r := newRig(t)
 	r.slot(leadSlot("Abel Beth Cole Mate"))

@@ -92,8 +92,9 @@ type Deps struct {
 // call and the channel here, the follow side and the spot side in follow.go and
 // spots.go. The brain's goroutine owns it, and every value it keeps; the panel's
 // link maps it writes (the slot, the leaders, the listed members) are the
-// process's contract (#1091), written on this goroutine and read by the panel
-// through the link's own locking.
+// process's contract (#1091): the link has no lock on them, the brain's goroutine
+// is their only reader and writer, and the panel sees them through the published
+// status board, never by reading these fields.
 type Party struct {
 	w      *botclient.World
 	p      *botclient.Persona

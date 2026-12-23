@@ -143,7 +143,7 @@ func inviteRefused(m botclient.SystemMessage, invitee string) bool {
 // RequestOustPartyMember per decision, one RequestChangePartyLeader per
 // HandoverWait for at most HandoverFor, the withdrawal through the orders'
 // withdraw step; all under the frame bucket (Deps.Allow). The server gates none
-// of them beyond the frame flood limits (network/client_dispatch.go:147,152,324).
+// of them beyond the frame flood limits (gameserver/network/client_dispatch.go:188, 193 and 366).
 func (p *Party) Rule(now time.Time) (Action, bool) {
 	if !p.active() {
 		return Action{}, false
