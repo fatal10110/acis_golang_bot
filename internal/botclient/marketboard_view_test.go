@@ -147,6 +147,10 @@ func TestMarketBoardViewReadersLeaveIt(t *testing.T) {
 	b := newShotBrain(t, classHumanFight, false)
 	b.cfg.Market = r
 	b.persona.Market.MaxOverReference, b.persona.Market.ListingTTL = 150, 30*time.Minute
+	// A posted sale of a shot recipe behind an older post: handoverOrder
+	// moves it first, so it must sort a copy and not the view.
+	b.cfg.Travel.recipes = shotSaleRecipes()
+	r.PostHandoverFor(8, 20, 0, []int32{2}, 100, HandoverPostTTL, t0)
 	v, _ := r.Snapshot(0, t0)
 	held := viewCopy(v)
 
@@ -156,7 +160,9 @@ func TestMarketBoardViewReadersLeaveIt(t *testing.T) {
 		view.HuntTotals()
 		view.Listing(1, storeSell)
 		view.Listing(2, storeManufacture)
-		b.handoverOrder(view.handovers)
+		if ord := b.handoverOrder(view.handovers); len(ord) != len(view.handovers) || ord[0].recipe != 20 || view.handovers[0].recipe == 20 {
+			t.Errorf("handoverOrder gave %+v of %+v, want the shot sale first and the view in post order", ord, view.handovers)
+		}
 		b.boardListings(t0)
 		r.MarketReport(t0)
 		r.rebuildLedger(t0)

@@ -268,8 +268,9 @@ type MarketHandover struct {
 // order, the demand by customer, the hand-overs by post order and the
 // roster by owner. The registry builds one per version and every reader of
 // that version shares its slices and the slices inside them: a reader never
-// changes them (a slice of a view has no spare capacity, so an append
-// copies).
+// changes them. The view's own slices have no spare capacity, so an append
+// to one copies; the slices inside them (book, skip, crafters, rows, sell,
+// buy, craft) may have, so a reader clones one before it appends.
 type MarketView struct {
 	version   uint64
 	listings  []MarketListing
