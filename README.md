@@ -40,6 +40,7 @@ The bots are for gameplay, not load testing.
   | `workshop` | A dwarf outside any clan that hunts, and in town crafts and sells from its workshop store. |
   | `pvp` | Takes duels, fights flagged players and visits arenas. Never attacks innocent players unless told to. |
   | `hunter` | Only hunts: no town errands, party or market. It runs out of supplies, so it is not for leaving on overnight. |
+  | `hunter-supplies` | The hunter that also shops: buys its shots, potions and Scrolls of Escape, sells its loot and goes home by a scroll when it runs low. |
 
 - **Finds its own way.** Bots plan routes on their own copy of the server's map data and check
   every step with the server's own movement rules.
