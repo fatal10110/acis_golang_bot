@@ -58,10 +58,10 @@ The layers are NB10's groups, so a group written later can call the groups alrea
 
 0. base: `facts`, `kit` and `view` below all, then `walk` and `errand`, and `needs` (it imports no package);
 1. the hunting core and the always-on features;
-2. the party (ME2's first group, see "The order of the groups");
-3. the supplies;
-4. the market and trade;
-5. the other town errands;
+2. the supplies;
+3. the other town errands;
+4. the party (see "The order of the groups");
+5. the market and trade;
 6. the special features;
 7. the kernel.
 
@@ -70,9 +70,9 @@ single moves, run on the measurements):
 
 `view < walk < errand < combat < spots < rest < servitor < spoil < chat < inspect < outcome <
 orders < status < trip < usemeter < buffs < shots < pvp < death < farming < loot < corpse <
-deathpenalty < partyclaim < prompts < goal < idle < partybuffer < party < partyrooms < shop <
-supplytrip < trade < market < warehouse < gear < dyes < enchant < multisell < newbie < sevensigns <
-townhops < training < classchange < crafting < clan < valuables < workshop < project < store <
+deathpenalty < partyclaim < prompts < goal < idle < shop < supplytrip < warehouse < gear < dyes <
+enchant < multisell < newbie < sevensigns < townhops < training < classchange < partybuffer < party <
+partyrooms < trade < market < crafting < clan < valuables < workshop < project < store <
 duels < olympiad < playerhunting < partypvp < arena < siege < kernel`.
 
 The packages that the analyzer measures apart since #1281 (`deathpenalty`, `partyclaim`,
@@ -136,6 +136,8 @@ that builds a brain fails on it. A package of the five always-on ones (`status`,
 `wire` runs for every set, and it has no always part. Every other entry has a feature, and the
 table panics for one that has none. The kernel's own specs stay in `spec_brains_test.go`.
 
+From the groups of features on, each feature gets one note file in `docs/new-brain/` (`<name>.md`: what it holds and the choices behind it); the first is `errand.md`.
+
 ### The features
 
 One package for each of FM4's 48 features (`persona_parts.go`), and five that every brain holds
@@ -156,7 +158,7 @@ whose revised tag (section 2) names it, so a spec of two features counts in both
 | 0 | `view` | — | items, townnames, and 125 functions moved from others (section 5) | 222 | — | 0 |
 | 1 | `death` | death | death (but `deathpenalty.go`); `ruleDead` is `rules.go`'s | 910 | dead | 22 |
 | 1 | `deathpenalty` | death penalty | `deathpenalty.go` | 143 | recover | 7 |
-| 1 | `prompts` | prompts | `rulePrompt` of `rules.go` (the prompt answers of the kernel's files are it) | in kernel | prompt | 7 |
+| 1 | `prompts` | prompts | `rulePrompt` of `rules.go` (the prompt answers of the kernel's files are it) | in kernel | prompt | 11 |
 | 1 | `orders` | panel orders | command | 797 | command, stay | 9 |
 | 1 | `combat` | combat | combat, engage, cast, rotation, finisher, restraint, undead | 1,670 | critical, heal, outnumbered, attacked | 36 |
 | 1 | `pvp` | PvP guards | pvp, but the files of the six modes: the fight against players and `pvp_guards.go`, `pvp_karma.go` | 4,439 | guard | 9 |
@@ -168,34 +170,34 @@ whose revised tag (section 2) names it, so a spec of two features counts in both
 | 1 | `loot` | loot | loot, lootslots, weight | 1,478 | overweight, overweight hold, loot | 32 |
 | 1 | `rest` | rest | rest (`rules.go`'s `ruleRest`, `rest_levels.go`, `rest_party.go`, `rest_causes.go`) | 494 | rest | 53 |
 | 1 | `buffs` | buffs | buffpotion | 96 | rebuff, buffpotion | 9 |
-| 1 | `trip` | gatekeeper trip | travel, escape (`escape_town.go`), strand | 1,170 | travel | 13 |
-| 1 | `spots` | spots | spots, starter, earn, hunt, danger | 2,933 | spot | 22 |
+| 1 | `trip` | gatekeeper trip | travel, escape (`escape_town.go`), strand | 1,170 | travel | 16 |
+| 1 | `spots` | spots | spots, starter, earn, hunt, danger | 2,933 | spot | 25 |
 | 1 | `farming` | farming | farm | 153 | farm | 12 |
 | 1 | `goal` | goal | `ruleGoal` of `rules.go` | in kernel | goal | 4 |
 | 1 | `idle` | idle | `ruleIdle` of `rules.go` | in kernel | idle | 6 |
-| 1 | `status` | always on | status | 473 | — | 4 |
+| 1 | `status` | always on | status | 473 | — | 8 |
 | 1 | `inspect` | always on | inspect | 545 | — | 1 |
 | 1 | `outcome` | always on | outcome | 331 | — | 14 |
 | 1 | `usemeter` | always on | usemeter | 444 | — | 4 |
 | 1 | `partyclaim` | always on | `partyclaim.go` | 257 | — | 0 |
-| 2 | `party` | party | party (but `partyclaim.go`, `partymatch.go`, `party_buffer.go`), follow, channel, raise | 5,041 | raise, party, channel, assist, fare, craftgive, leader, pull, follow | 61 |
-| 2 | `partyrooms` | party rooms | `partymatch.go` | 472 | rooms | 1 |
-| 2 | `partybuffer` | party buffer | support, `party_buffer.go` | 863 | combat rebuff, buff reach | 10 |
-| 3 | `shop` | shop | shop, reagents, arrows | 1,645 | shop | 24 |
-| 3 | `supplytrip` | supply trip | supplytrip, townprep | 666 | escape, supply | 8 |
-| 4 | `market` | market | market, chain, customersale, demand | 3,457 | market | 1 |
-| 4 | `trade` | trade | trade, handover | 1,138 | handover | 9 |
-| 5 | `classchange` | class change | classchange | 248 | classchange | 0 |
-| 5 | `training` | training | trainer | 583 | train | 12 |
-| 5 | `gear` | gear | gear, ledger (`ledger_sources.go`) | 3,524 | gear | 4 |
-| 5 | `multisell` | multisell | multisell, shadow, exchange | 1,663 | shadow, exchange | 0 |
-| 5 | `dyes` | dyes | dyes | 547 | dyes | 0 |
-| 5 | `warehouse` | warehouse | warehouse | 1,014 | warehouse | 0 |
-| 5 | `enchant` | enchant | enchant | 335 | enchant | 0 |
-| 5 | `newbie` | newbie guide | newbie | 145 | newbie | 0 |
-| 5 | `sevensigns` | Seven Signs | sevensigns | 762 | signs | 2 |
-| 5 | `townhops` | town hops | town | 236 | — (planned by `travel`) | 0 |
-| 6 | `store` | store | store | 1,923 | store | 4 |
+| 4 | `party` | party | party (but `partyclaim.go`, `partymatch.go`, `party_buffer.go`), follow, channel, raise | 5,041 | raise, party, channel, assist, fare, craftgive, leader, pull, follow | 65 |
+| 4 | `partyrooms` | party rooms | `partymatch.go` | 472 | rooms | 4 |
+| 4 | `partybuffer` | party buffer | support, `party_buffer.go` | 863 | combat rebuff, buff reach | 10 |
+| 2 | `shop` | shop | shop, reagents, arrows | 1,645 | shop | 27 |
+| 2 | `supplytrip` | supply trip | supplytrip, townprep | 666 | escape, supply | 8 |
+| 5 | `market` | market | market, chain, customersale, demand | 3,457 | market | 1 |
+| 5 | `trade` | trade | trade, handover | 1,138 | handover | 12 |
+| 3 | `classchange` | class change | classchange | 248 | classchange | 0 |
+| 3 | `training` | training | trainer | 583 | train | 12 |
+| 3 | `gear` | gear | gear, ledger (`ledger_sources.go`) | 3,524 | gear | 4 |
+| 3 | `multisell` | multisell | multisell, shadow, exchange | 1,663 | shadow, exchange | 0 |
+| 3 | `dyes` | dyes | dyes | 547 | dyes | 0 |
+| 3 | `warehouse` | warehouse | warehouse | 1,014 | warehouse | 0 |
+| 3 | `enchant` | enchant | enchant | 335 | enchant | 0 |
+| 3 | `newbie` | newbie guide | newbie | 145 | newbie | 0 |
+| 3 | `sevensigns` | Seven Signs | sevensigns | 762 | signs | 2 |
+| 3 | `townhops` | town hops | town | 236 | — (planned by `travel`) | 0 |
+| 6 | `store` | store | store | 1,923 | store | 3 |
 | 6 | `valuables` | valuables | valuables, ads, whispers | 2,507 | valuables | 1 |
 | 6 | `clan` | clan member | clan | 486 | member | 0 |
 | 6 | `crafting` | crafting | craft, crystal, recipe | 3,273 | announce, recipe, craft | 2 |
@@ -207,7 +209,7 @@ whose revised tag (section 2) names it, so a spec of two features counts in both
 | 6 | `arena` | arena | `pvp_arena.go` | 436 | arena leave, arena fight, arena | 0 |
 | 6 | `siege` | siege | `pvp_siege.go` | 618 | siege leave, siege fight, siege | 0 |
 | 6 | `playerhunting` | player hunting | `pvp_finding.go` (the challenge is in it) | 436 | hunt, challenge | 0 |
-| 7 | `internal/brain` | — | kernel (`alarm.go`, `brain.go`, `build.go`, `holds.go`, `rules.go`), `hunter.go`, `decodeskip.go` | 3,835 | — | 34 |
+| 7 | `internal/brain` | — | kernel (`alarm.go`, `brain.go`, `build.go`, `holds.go`, `rules.go`), `hunter.go`, `decodeskip.go` | 3,835 | — | 45 |
 
 The play table has 75 rows; the store's table has 6 more, which repeat five of them and add
 `store`. The hunter's 19 features hold 27 of the 75 (`dead`, `prompt`, `command`, `critical`,
@@ -274,8 +276,8 @@ is `trip, supplytrip, gear`.
 The 37 `TestSpecOrder...` functions name the packages of their two features and run for a brain
 only when both are in its list (`brain-orders.md`); a pair whose two features are one package
 (`party lead` and `party window`) names it once, and the spec runs when that package is in the
-list. Counts by package are in section 1's table; by layer: kernel 34, base 2, the hunting core
-and the always-on 296, party 72, supplies 32, market and trade 10, town errands 18, special 8.
+list. Counts by package are in section 1's table; by layer: kernel 45, base 2, the hunting core
+and the always-on 310, supplies 35, town errands 18, party 79, market and trade 13, special 7.
 
 The revision is applied: every `TestSpec` function of the 60 spec files (261 specs) has one
 `// Features:` line of package names of section 1 in its doc comment, and `kernel` stands for
@@ -379,11 +381,16 @@ Each by the features it lacks (names without `TestSpec`):
 - `valuables`, `workshop`, `project`: `Inspection`.
 - `duels`, `trade`, `training`, `shop`: `StateDuel`.
 - `party`, `trade`, `training`, `shop`: `StateBotParty`.
-- `training`, `shop`, `supplytrip`, `store`: `ErrandStatus`.
+- `training`: `ErrandStatusTrainer`; `shop`: `ErrandStatusShop`; `supplytrip`: `ErrandStatusSupply`; `store`: `ErrandStatusStore`.
 - `walk`, `party`, `partybuffer`, `valuables`: `BrainMetrics`.
-- `training`, `shop`, `supplytrip`, `store`, `partyrooms`: `ErrandPartyInvitation`.
-- `training`, `shop`, `supplytrip`, `store`, `trade`: `ErrandTradeRequest`.
+- `party`, `partyrooms` with `training`, `shop`, `supplytrip` or `store`: `ErrandPartyInvitationTrainer`, `...Shop`, `...Supply`, `...Store`.
+- `trade` with `training`, `shop`, `supplytrip` or the hunter's `trip`: `ErrandTradeRequestTrainer`, `...Shop`, `...Supply`, `...Hunter`.
 - `training`, `shop`, `sevensigns`, `supplytrip`, `warehouse`, `townhops`, `gear`, `workshop`, `project`, `party`, `partyrooms`, `duels`, `store`, `crafting`, `clan`: `SwitchFeatureOff`.
+
+The errand tables of `spec_errands_test.go` are one test for each errand (the trainer with the bot of no
+errand, the supply trip, the store, the shop, the hunter), so a row registers with its own errand's feature.
+The hunter's `ErrandPartyInvitationHunter` and `ErrandStatusHunter` are registered with `trip`
+(`spec_brains_trip_test.go`); `ErrandTradeRequestHunter` waits for `trade`.
 
 The `walk` tag of `BrainMetrics` and `ForeignBlockedCorrectionBeforeASegmentsAnswer` names a package,
 not a feature (the walker is the kernel's): it is not a reason either spec is unregistered, `party`
@@ -416,7 +423,7 @@ gate for the process: the new walker takes `botclient.SwimOutGate()` (#1353).
 | The limits | The present pacer's code (`botclient`, NB9 exports it); every frame through the kernel's one `send`; the driver's check on every spec; the guard under the sender (NB9) | `spec_limits_test.go`, the driver's frame check |
 | How a session starts and ends | The kernel's `Run`: nil and the same four errors (exported by NB9), the releases (the rule table's stop column and the end list) before it returns, the first decision on entry | `spec_session_test.go` (13), `TestSpecFirstDecision*`; the specs that need a feature are not registered on the new brain, so the kernel alone: `internal/brain/contracts_test.go` (`contractProofs`: #1090) |
 | What the process reads | `status`, `inspect`, `outcome`, `usemeter` (always on); the metric names through the same `botmetrics.Bot`; the log records in the features that write them today (the death record in `death`, the trainer's give-up in `training`, ER1's line in `errand`) | `spec_process*_test.go` |
-| What an errand under way blocks | The errand fact (`facts.Errand`: which errand, under way, a town errand, its NPC visits), written by the errand interface of NB6 for every errand, read by the party, the trade, the status | `spec_errands_test.go` tables |
+| What an errand under way blocks | The errand fact (`facts.Errand`: which errand, under way, a town errand, its NPC visits), held by the kernel as the list of the errands (`internal/brain/errands.go`; NB6's interface, one implementation for every errand) and computed from it when read (`docs/new-brain/errand.md`), read by the party, the trade, the status | `spec_errands_test.go` tables |
 | Exclusive states (duel, private store, bot party) | Facts: `facts.Duel` (pvp), `facts.Store` (store), `facts.BotParty` (party), each with one definition | `TestSpecStateBotParty` and its kin; BT4e (#1092) adds the rest |
 
 ## 4. Events, decisions and sends (NB3, NB4 and the spike)
@@ -550,24 +557,31 @@ it, and leaves the choice to the M18 PR of `prompts`.
 
 ### The order of the groups
 
-NB10 says ME2 orders the groups, and ME2's table (`rule-decisions.md`) gives party, supplies,
-market and trade, town errands, the order section 1 uses. The upward places the layers leave
-between the four groups under each order (the places from the hunting core up into the four groups
-are counted too; they are the same under every order; the places of `view` and of the kernel are
-left out):
+NB10's list (and #1159's) is the order of the groups used here: supplies, town errands, party,
+market and trade. ME2's table (`rule-decisions.md`) ranks the groups by their
+decisions, party first, and is no order of layers. The upward places the layers leave between the
+four groups under each order (the places from the hunting core up into the four groups are counted
+too; they are the same under every order; the places of `view` and of the kernel are left out):
 
 | Order | Upward places |
 | --- | ---: |
 | supplies, town errands, market and trade, party (fewest) | 728 |
-| supplies, town errands, party, market and trade (NB10's list) | 737 |
-| party, supplies, market and trade, town errands (ME2's, used here) | 805 |
+| supplies, town errands, party, market and trade (NB10's list, used here) | 737 |
+| party, supplies, market and trade, town errands (ME2's) | 805 |
 | party, market and trade, town errands, supplies (most) | 859 |
 
-ME2's order costs 77 places more than the cheapest, each a fact, an event or an interface instead
-of a call; it builds first the group that most decisions run in (party, 28.9 % of the decisions of
-run 9b4abd0, against supplies 2.7 %). Which weighs more is the owner's choice: the design works
-either way, since a crossing is resolved by the layer order whatever it is, and changing the order
-moves rows between "down" and the up columns of the table below.
+NB10's order costs 9 places more than the cheapest and 68 fewer than ME2's, each place a fact, an
+event or an interface instead of a call. The choice is the document's own and the owner's to
+change: the design works either way, since a crossing is resolved by the layer order whatever it
+is. Changing the order moves rows between "down" and the up columns of the tables below; the
+import graph and the upward pairs of this document were counted under ME2's order and are not
+re-derived here: the first PR that writes a pair re-reads its row against the layers of section 1
+(an import of `party`, `partybuffer`, `trade` or `market` from `shop`, `supplytrip`, `training`,
+`warehouse`, `gear`, `enchant` or another town errand is now upward, and a pair of the other way
+round is now a call). The order inside each layer is the one the search found for the layers of
+ME2's order, kept as it was: a package's place inside a layer depends only on the pairs of that
+layer, which moving whole layers does not change (an assumption, not a new run: the search is no
+script of the repository).
 
 The packages the analyzer now measures apart take their place in the order by a search over single
 moves inside their layer, as the rest did: `deathpenalty` and `partyclaim` after `corpse`, then
@@ -1561,7 +1575,7 @@ No item is broken.
 - **NB5:** the D71 uses are the 34 of section 5 (36 with the two of `prompts`), and NB7's needs list is also the way features ask
   each other what the bot keeps.
 - **NB8:** `TravelMap` has 63 fields at `7e34b1b` (60 at `1390095`, not 59), and is not split.
-- **NB10:** the order of the groups is ME2's, with its cost stated (section 5).
+- **NB10:** the order of the groups is NB10's own (supplies, town errands, party, market and trade), with its cost stated (section 5).
 - **M18:** the sizes and the order of section 8. The issues are amended to this document after it
   merges (the amendment is part of #1148's acceptance).
 
