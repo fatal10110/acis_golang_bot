@@ -1,14 +1,19 @@
 package gear
 
 import (
+	"log/slog"
+
 	"github.com/fatal10110/acis_golang_bot/internal/botclient"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/facts"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/pvp"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/shop"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/shots"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/spots"
+	"github.com/fatal10110/acis_golang_bot/internal/brain/supplytrip"
+	"github.com/fatal10110/acis_golang_bot/internal/brain/trip"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/usemeter"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/view"
+	"github.com/fatal10110/acis_golang_bot/internal/brain/warehouse"
 )
 
 // Item is botclient's, named here for the signatures.
@@ -68,11 +73,10 @@ type Hooks struct {
 	// exchange state): none.
 	ExchangeRefused func() map[botclient.MultisellSource]bool
 	// Warehouse is the bot's own warehouse as the errand last knew it (the
-	// warehouse's private status). The warehouse is a package below gear, not on main
-	// yet, so no wire of a feature above sets it: gear's own entry fills it from the
-	// warehouse's status (or it becomes a Deps field then). Off, the zero status,
-	// which is unknown: no set piece is stored, and the second set's purchase is
-	// held while a set may be stored.
+	// warehouse's private status). The warehouse is a package below gear, so no wire of
+	// a feature above sets it: gear's own entry fills it from Warehouse.Private. Off, the
+	// zero status, which is unknown: no set piece is stored, and the second set's
+	// purchase is held while a set may be stored.
 	Warehouse func() botclient.WarehouseStatus
 	// OwnHold is the persona's own keep hook's answer for carried item it, never the
 	// clan member's hold that wraps it (clan's ownHold), and MemberInputs that
@@ -81,6 +85,22 @@ type Hooks struct {
 	// member inputs.
 	OwnHold      func(it Item) botclient.Hold
 	MemberInputs func() MemberInputs
+	// KeptOverShadow is the permanent weapon kept for the worn shadow weapon's
+	// expiry once it beats that one, and ShadowToWear the rented shadow weapon the
+	// errand wears, or the renewal carried for the expiry of the worn one
+	// (multisell's keptOverShadow and shadowToWear, shadow.go); each is asked with
+	// what the bot wears and answers the item the errand uses, the zero Item for
+	// none. nil: no rental, so none.
+	KeptOverShadow func(w *Worn) Item
+	ShadowToWear   func(w *Worn) Item
+	// MerchantGoal narrows goal to the pieces a merchant sells, a piece got at an
+	// exchange list standing for the gear ingredients merchants sell (multisell's
+	// merchantGoal, the shop's hook of the same name): nil, goal as it is.
+	MerchantGoal func(goal []int32) []int32
+	// MultisellTown is the town a trip with no gear goal paid goes to instead: a
+	// shadow rental due, then a planned exchange ready (multisell's multisellTown),
+	// and whether one is: nil, none.
+	MultisellTown func() (botclient.Point, bool)
 }
 
 // Deps is what New takes. A nil lower package is that feature off.
@@ -101,6 +121,15 @@ type Deps struct {
 	Pvp   *pvp.Pvp
 	Shop  *shop.Shop
 	Meter *usemeter.Meter
+	// Trip prices the any-town trip (the fares and the way back from a town, the
+	// town the trip starts at), SupplyTrip is asked whether the town preparation
+	// holds the bot and Warehouse is the second set's withdrawal's: each nil-safe,
+	// nil is that feature off (no town to go to, no gate, no withdrawal).
+	Trip       *trip.Trip
+	SupplyTrip *supplytrip.SupplyTrip
+	Warehouse  *warehouse.Warehouse
+	// Log warns of a take-off the guard holds (warnLoop); nil logs nothing.
+	Log   *slog.Logger
 	Hooks Hooks
 }
 
@@ -141,6 +170,10 @@ type Gear struct {
 	// against a harmless target (safeValuer), by planSlot.
 	spotModel [2]*spotModel
 	safeModel [2]*spotModel
+	// run is the errand's state (errand.go), towns the travel map's towns, read once
+	// (town.go).
+	run   errandState
+	towns []botclient.Point
 }
 
 // New is the gear of the bot in d.World.
