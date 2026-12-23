@@ -105,7 +105,7 @@ func (s *Spots) claimSpot(cands []Cand, now time.Time, here *walk.NavPoint) {
 				if own || unfit {
 					return
 				}
-			} else if s.claimLower(*here, now) || s.claimStarter(*here, now) || s.starterTrip(*here, now, onward) {
+			} else if s.claimLower(*here, now) || s.claimStarter(*here, now) || s.starterTrip(*here, now, onward) || s.lowerTrip(*here, now, onward) {
 				return
 			} else if (!v.held || v.earning) && s.claimEarn(*here, now) {
 				return
@@ -153,6 +153,25 @@ func (s *Spots) claimHuntSpot(here *walk.NavPoint, now time.Time) bool {
 
 func (s *Spots) starterTrip(here walk.NavPoint, now time.Time, onward int) bool {
 	return s.hooks.StarterTrip != nil && s.hooks.StarterTrip(here, now, onward)
+}
+
+// lowerTrip is the trip of a solo bot that fits no spot of its level by the model
+// and has none under its level window in walking reach (claimLower found none,
+// #1425): it holds no spot that fits, else it keeps it, and it takes the
+// gatekeeper only where no lower spot is within reach, so it never leaves one
+// for another (Hooks.LowerTrip plans it).
+func (s *Spots) lowerTrip(here walk.NavPoint, now time.Time, onward int) bool {
+	if s.hooks.LowerTrip == nil {
+		return false
+	}
+	defer s.closeFights(s.openFights(now))
+	v := &s.visit
+	// A bot holding a spot that fits it, of its level or under its level window (a
+	// fallback claimLower keeps), has one: lowerCands leaves out the spot it holds.
+	if v.held && (s.spotFits(s.spotAt(v.idx), now) || s.lowerFits(s.spotAt(v.idx), now)) || len(s.lowerCands(here, now)) > 0 {
+		return false
+	}
+	return s.hooks.LowerTrip(here, now, onward)
 }
 
 func (s *Spots) unpaidUntil() time.Time {

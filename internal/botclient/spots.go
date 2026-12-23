@@ -843,7 +843,7 @@ func (b *Brain) claimSpot(cands []spotCand, now time.Time, here *navPoint) {
 				if own || unfit {
 					return
 				}
-			} else if b.claimLower(*here, now) || b.claimStarter(*here, now) || b.starterTrip(*here, now, onward) {
+			} else if b.claimLower(*here, now) || b.claimStarter(*here, now) || b.starterTrip(*here, now, onward) || b.lowerTrip(*here, now, onward) {
 				return
 			} else if (!v.held || v.earning) && b.claimEarn(*here, now) {
 				return

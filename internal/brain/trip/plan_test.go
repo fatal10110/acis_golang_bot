@@ -412,3 +412,81 @@ func TestTripSearchNeedsItsParts(t *testing.T) {
 		t.Error("a starter trip with no spots planned one")
 	}
 }
+
+// lowerRig is a level 40 bot at the origin carrying adena, holding no spot,
+// with spots past the wall under its level window, by the destination at x
+// 9000: "nearer" 7 levels under it, "best" 15 and "deep" 30 (#1425).
+func lowerRig(t *testing.T, adena int32) *rig {
+	t.Helper()
+	r := newPlanRig(t, adena, []gate{roxxy()},
+		farmSpotAt("nearer", 8800, 0, 30, 33, 9), farmSpotAt("best", 8600, 0, 22, 25, 9), farmSpotAt("deep", 9200, 0, 8, 10, 9))
+	r.w.Self.Level = 40
+	return r
+}
+
+// TestTripLowerTrip ports the present brain's TestLowerTrip (#1425): a bot with
+// no spot of its level takes the gatekeeper to a spot under its level window,
+// the spots 11 to 20 levels under it first, then those further under, then the
+// nearer ones, each with room under its cap before one at its limit, within
+// the fare and the gap.
+func TestTripLowerTrip(t *testing.T) {
+	fill := func(r *rig, name string) {
+		for i := range r.cfg.Spots.Spots() {
+			if r.cfg.Spots.Spots()[i].Maker == name {
+				for r.cfg.Spots.HasRoomFor(i, 1) {
+					r.cfg.Spots.Claim([]int{i})
+				}
+			}
+		}
+	}
+	tests := []struct {
+		name  string
+		adena int32
+		setup func(r *rig)
+		// goal is the X of the spot the trip goes to, 0 for no trip.
+		goal int32
+	}{
+		{name: "the best tier first", adena: 5000, goal: 8600},
+		{name: "the best tier full: the deeper ones", adena: 5000, goal: 9200, setup: func(r *rig) { fill(r, "best") }},
+		{name: "the best tiers full: the nearer", adena: 5000, goal: 8800, setup: func(r *rig) { fill(r, "best"); fill(r, "deep") }},
+		{name: "every one full, within its limit with overflow", adena: 5000, goal: 8600, setup: func(r *rig) {
+			r.p.Spots.Overflow = true
+			fill(r, "best")
+			fill(r, "deep")
+			fill(r, "nearer")
+		}},
+		{name: "every one full, no overflow", adena: 5000, setup: func(r *rig) {
+			r.p.Spots.Overflow = false
+			fill(r, "best")
+			fill(r, "deep")
+			fill(r, "nearer")
+		}},
+		{name: "the fare short", adena: 999},
+		{name: "the fare over the persona's cap", adena: 5000, setup: func(r *rig) { r.p.Travel.MaxPrice = 999 }},
+		{name: "within the gap of the last trip", adena: 5000, setup: func(r *rig) { r.take().End(at(time.Second-time.Minute), 0) }},
+		{name: "a spot of its level that fits is no lower one", adena: 5000, setup: func(r *rig) {
+			r.cfg.Spots = botclient.NewSpotRegistry([]datapack.Spot{farmSpotAt("own", 8600, 0, 38, 42, 9)}, 1)
+		}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			r := lowerRig(t, tt.adena)
+			if tt.setup != nil {
+				tt.setup(r)
+			}
+			tr := r.take()
+			got := tr.LowerTrip(r.here(), at(time.Second), 0)
+			if got != (tt.goal != 0) || tr.Active() != got || got && (tr.Goal().X < tt.goal-100 || tr.Goal().X > tt.goal+100) {
+				t.Fatalf("LowerTrip = %v, active %v to %v, want a trip to X %d (0: none)", got, tr.Active(), tr.Goal(), tt.goal)
+			}
+		})
+	}
+	t.Run("the onward count is the trip's, kept", func(t *testing.T) {
+		r := lowerRig(t, 5000)
+		tr := r.take()
+		tr.End(at(-time.Second), 0)
+		if !tr.LowerTrip(r.here(), at(time.Second), 1) {
+			t.Error("a landing with a teleport onward waited out the gap")
+		}
+	})
+}

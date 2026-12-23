@@ -97,6 +97,11 @@ type Hooks struct {
 	// StarterTrip is the pre-nuke mystic's trip to a starter spot (trip, D71
 	// row 23), taking the onward count the bot had: false.
 	StarterTrip func(here walk.NavPoint, now time.Time, onward int) bool
+	// LowerTrip is the trip to a spot under the bot's level window that passes the
+	// model, for a bot whose spots of its level all fail it and that has none in
+	// walking reach (trip's LowerTrip, #1425), taking the onward count the bot had:
+	// false.
+	LowerTrip func(here walk.NavPoint, now time.Time, onward int) bool
 	// PlanTrip plans the gatekeeper trip when the pick found no spot (trip's
 	// planTrip); full is set for a leader that holds none of its band's. Nothing
 	// is planned. TripActive reports whether a trip is under way, Onward is the

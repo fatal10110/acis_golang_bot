@@ -1256,6 +1256,14 @@ A stranded bot gets three ways out, and the trips that stranded it keep its way 
   plans a gatekeeper trip to one (`starterTrip`). The trip's tiers carry the fit, so the starter
   spot is the goal. It runs after `claimStarter`, so a bot with a starter spot nearby never
   teleports away from it.
+- **Lower trips (#1425).** A solo bot that fits no spot of its level by the model, holds none that
+  fits and has no spot under its level window in walking reach (`claimLower` found none) plans a
+  gatekeeper trip to one that passes `lowerFits` (`lowerTrip`, after `starterTrip`): the spots
+  11 to 20 levels under it first (the outcome log of runs 091417a and a0f1252: the best exp an
+  hour, about 3 deaths an hour), then those further under, then the nearer ones (8 to 9 deaths an
+  hour), each with room under the cap before one at its limit; within `TravelPolicy.MaxPrice`
+  and the adena it carries, and the trip gap. `logNoSpot` prints how many spots each term of
+  the fit refused and the best own-level spot's kill, die and margin.
 - **Route-aware far walk.** A solo bot with no spot within Wander, no trip and no fallback walks
   to a fitting spot up to `SpotPolicy.FarWalk` (120,000) away, nearest first (`claimFar`). It
   does so only when the walker's route there (`Hierarchy.Route`) keeps every leg out of the aggro

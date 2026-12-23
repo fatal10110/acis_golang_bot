@@ -4,6 +4,8 @@ import (
 	"context"
 	"log/slog"
 	"time"
+
+	"github.com/fatal10110/acis_golang_bot/internal/datapack"
 )
 
 // Why a bot holds no spot (Status.NoSpot, #905).
@@ -66,18 +68,81 @@ func (b *Brain) logNoSpot(now time.Time, n int, here *navPoint) {
 		adena = it.Count
 	}
 	s := &b.world.Self
-	b.cfg.log.Log(context.Background(), level, v.why,
-		"char_level", s.Level, "class", s.ClassID, "adena", adena, "trip_max", b.persona.Travel.MaxPrice, "retry", v.retryAt.Sub(now))
+	attrs := []any{"char_level", s.Level, "class", s.ClassID, "adena", adena, "trip_max", b.persona.Travel.MaxPrice, "retry", v.retryAt.Sub(now)}
+	// The terms walk every spot of the map through the model: only for a line
+	// that is written at INFO, once per reason and noSpotLogEvery.
+	if level == slog.LevelInfo && here != nil {
+		attrs = append(attrs, b.noSpotTerms(now)...)
+	}
+	b.cfg.log.Log(context.Background(), level, v.why, attrs...)
 }
 
-// fitsNone reports whether no spot of the map fits the bot at now
-// (spotFitsBand with the levels spotCands seeks, fitBand), wherever it
-// lies: planTrip, which takes the same fit, finds no trip at any price.
+// noSpotTerms are the log attributes that say which term of the fit refuses
+// the spots (#1425): for the spots of the bot's level (SpotPolicy.Fits) and
+// for those under its level window (lowerFits' level test), how many there are
+// and how many each term refuses, counted apart, a spot refused by several
+// counted by each: packFits (the model, own_model), packBound.covers (a pack a
+// death taught it to pass over, own_covered) and deathBars (own_bars, the
+// repeated-death breaker). Of the spots of its level, the one the model
+// refuses least (the greatest die over margin times kill) with its kill, die
+// and margin: the term that holds the bot off its own level, in numbers.
+func (b *Brain) noSpotTerms(now time.Time) []any {
+	defer b.spot.closeFights(b.spot.openFights(now))
+	r, self := b.cfg.Spots, &b.world.Self
+	level := int(self.Level)
+	type terms struct{ spots, model, covered, bars int }
+	var own, lower terms
+	var best *datapack.Spot
+	var bestRatio, bestKill, bestDie, bestMargin float64
+	for i := range r.spots {
+		sp := &r.spots[i]
+		var t *terms
+		switch {
+		case !b.spotOpen(sp, now):
+			continue
+		case b.persona.Spots.Fits(sp, level):
+			t = &own
+		case sp.MaxLevel < level-b.persona.Spots.Above:
+			t = &lower
+		default:
+			continue
+		}
+		t.spots++
+		margin, kill, die, ok := b.packOdds(sp, now)
+		if ok && die < margin*kill {
+			t.model++
+		}
+		if b.spot.pack.covers(sp, level, self.RunSpeed, now) {
+			t.covered++
+		}
+		if b.deathBars(sp, now) {
+			t.bars++
+		}
+		if t == &own && ok && kill > 0 && margin > 0 {
+			if ratio := die / (margin * kill); best == nil || ratio > bestRatio {
+				best, bestRatio, bestKill, bestDie, bestMargin = sp, ratio, kill, die, margin
+			}
+		}
+	}
+	out := []any{
+		"own_spots", own.spots, "own_model", own.model, "own_covered", own.covered, "own_bars", own.bars,
+		"lower_spots", lower.spots, "lower_model", lower.model, "lower_covered", lower.covered, "lower_bars", lower.bars,
+	}
+	if best != nil {
+		out = append(out, "best_spot", best.Maker, "best_kill", bestKill, "best_die", bestDie, "best_margin", bestMargin)
+	}
+	return out
+}
+
+// fitsNone reports whether no spot of the map fits the bot at now (spotFitsBand
+// with the levels spotCands seeks, fitBand, or under its level window,
+// lowerFits, whose trip lowerTrip takes), wherever it lies: planTrip and
+// lowerTrip, which take the same fits, find no trip at any price.
 func (b *Brain) fitsNone(now time.Time) bool {
 	r := b.cfg.Spots
 	lo, hi, _ := b.fitBand()
 	for i := range r.spots {
-		if b.spotFitsBand(&r.spots[i], lo, hi, now) {
+		if b.spotFitsBand(&r.spots[i], lo, hi, now) || b.lowerFits(&r.spots[i], now) {
 			return false
 		}
 	}

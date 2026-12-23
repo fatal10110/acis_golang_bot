@@ -72,7 +72,7 @@ func TestTripEntry(t *testing.T) {
 		t.Error("the sent hook tripSent is not supplied")
 	}
 	h := peek[*spots.Spots](r.b, "spots").Hooks()
-	if h.PlanTrip == nil || h.StarterTrip == nil || h.TripActive == nil || h.Onward == nil || h.UnpaidUntil == nil || h.Claimed == nil {
+	if h.PlanTrip == nil || h.StarterTrip == nil || h.LowerTrip == nil || h.TripActive == nil || h.Onward == nil || h.UnpaidUntil == nil || h.Claimed == nil {
 		t.Errorf("the spots' trip hooks are not all set: %+v", h)
 	}
 	if peek[*status.Status](r.b, "status").Hooks().TripActive == nil {

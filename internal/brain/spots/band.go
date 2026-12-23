@@ -67,6 +67,13 @@ func (s *Spots) spotFitsBand(sp *datapack.Spot, lo, hi int, now time.Time) bool 
 		s.bandPackFits(sp, lo, hi, now) && !s.deathBars(sp, now)
 }
 
+// LowerFits reports whether sp fits the bot at now as a fallback under its level
+// window (claimLower; a lower trip's goal, #1425). False for a feature that is
+// off.
+func (s *Spots) LowerFits(sp *datapack.Spot, now time.Time) bool {
+	return s.active() && sp != nil && s.lowerFits(sp, now)
+}
+
 // lowerFits reports whether sp fits the bot at now as a fallback (claimLower):
 // its monsters all under its level window (SpotPolicy.Above), no pack a death
 // taught it to pass over, no pack too much for its stats (packFits) and

@@ -127,12 +127,13 @@ moves there (#933, after #915; code `internal/botclient/partystrand.go`).
   instead ([members](members.md#events)). A member by the same travel-map town as its leader stays:
   it is already there, and leaving would only churn through the local rooms.
 - **Head back.** A member whose party ended (dispersed, withdrawn, dismissed) and that stands where
-  no spot of its level lies within `max(MaxTravel, Wander)` plans its way back at once, while it
-  still carries the fare: the trip its spot pick would take (`planTrip`, else a pre-nuke mystic's
-  `starterTrip`), ahead of the errands that run before rule `spot` and could spend the fare. It
-  waits 2 s after the party's end (a leader change resets the windows too), and while dead,
-  fighting, in a bot party's join hold, or within the trip gap; with no trip its adena pays, its
-  spot pick goes on as any solo bot's.
+  no spot of its level that fits it by the model lies within `max(MaxTravel, Wander)` (a spot it
+  fails, as in Rune, does not count) plans its way back at once, while it still carries the fare:
+  the trip its spot pick would take (`planTrip`, else a pre-nuke mystic's `starterTrip`, else
+  `lowerTrip`, #1425), ahead of the errands that run before rule `spot` and could spend the fare.
+  It waits 2 s after the party's end (a leader change resets the windows too), and while dead,
+  fighting, in a bot party's join hold, or within the trip gap; with no trip, its spot pick goes on
+  as any solo bot's, and it logs whether the fare or the model refuses (no spot on the map fits it).
 
 ## Pacing
 

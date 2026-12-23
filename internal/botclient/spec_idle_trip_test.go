@@ -1,0 +1,133 @@
+package botclient_test
+
+import (
+	"testing"
+	"time"
+
+	"github.com/fatal10110/acis_golang_bot/internal/botclient"
+	"github.com/fatal10110/acis_golang_bot/internal/botwire"
+	"github.com/fatal10110/acis_golang_bot/internal/datapack"
+)
+
+// The specs of the idle bot's gatekeeper trip (#1425): a solo bot whose spots
+// of its level all fail the fight model, with none under its level window in
+// walking reach, takes the gatekeeper to one that fits.
+
+// idleOwnX is where the hunter's own-level spot lies, in walking reach.
+const idleOwnX int32 = 700
+
+// idleOwnSpot is a spot of the hunter's level a pack of hard-hitting aggressive
+// monsters holds: it fails the model whatever the hunter's margin is.
+func idleOwnSpot() datapack.Spot {
+	sp := spotAt("own", idleOwnX, 18, 22)
+	mob := gearSpotMob(90001, 4000)
+	sp.Mobs, sp.Monsters = []datapack.Mob{mob}, []datapack.Mob{mob}
+	sp.Aggressive, sp.AggroRange, sp.Area = 6, 600, 4_000_000
+	return sp
+}
+
+// idleConfig is the hunter on the ground of the trip with spots, its margin
+// set so the own-level spot fails the model and a spot with no aggressive
+// monster passes.
+func idleConfig(t *testing.T, spots ...datapack.Spot) botclient.BrainConfig {
+	cfg := hunterConfig(t)
+	cfg.Persona.Spots.Margin = 5
+	cfg.Spots = botclient.NewSpotRegistry(spots, 1)
+	cfg.Nav = botclient.SplitNav(t)
+	return cfg
+}
+
+// idle is the hunter with the stats the model judges a fight by and adena adena
+// under cfg.
+func idle(t *testing.T, cfg botclient.BrainConfig, adena int32) *spec {
+	t.Helper()
+	info := hunter()
+	info.MaxHP, info.HP, info.PAtk, info.PAtkSpd, info.PDef, info.MDef = 1000, 1000, 300, 300, 200, 100
+	info.Accuracy, info.Evasion, info.Critical, info.STR, info.DEX = 100, 30, 40, 40, 30
+	s := newSpec(t, cfg)
+	s.enter(info, itemGained(adenaObj, adenaID, adena))
+	return s
+}
+
+// travelled reports whether any frame of rule travel plays in d.
+func (s *spec) travelled(d time.Duration) bool {
+	s.t.Helper()
+	for _, f := range s.played(d) {
+		if f.Rule == "travel" {
+			return true
+		}
+	}
+	return false
+}
+
+// Features: trip, spots.
+//
+// A hunter whose only spot of its level fails the model, with none under its
+// level window in walking reach, takes the gatekeeper to a lower one past the
+// wall and, landed, walks to it.
+func TestSpecIdleTripToALowerSpot(t *testing.T) {
+	s := idle(t, idleConfig(t, idleOwnSpot(), spotAt("lower", farSpotX, 5, 8)), 5000)
+	s.reachesGatekeeper()
+	s.feed(botclient.TeleportToLocation{ObjectID: selfID, Pos: botclient.Point{X: landingX}})
+	s.want(5*time.Second, "", botwire.ClientAppearing{})
+	rule, p := s.next(20 * time.Second)
+	move, ok := p.(botwire.ClientMoveBackwardToLocation)
+	if rule != "spot" || !ok || move.To.X >= landingX || move.To.X < farSpotX-200 {
+		t.Fatalf("frame = rule %q %#v, want a walk to the lower spot", rule, p)
+	}
+}
+
+// Features: trip, spots.
+//
+// A lower spot in walking reach is walked to, never taken the gatekeeper past:
+// the trip is for a bot with none in reach.
+func TestSpecIdleTripNoTripWithALowerSpotInReach(t *testing.T) {
+	s := idle(t, idleConfig(t, idleOwnSpot(), spotAt("near", 1000, 3, 6), spotAt("lower", farSpotX, 5, 8)), 5000)
+	s.walksToSpot(1000)
+	s.feed(botclient.StopMove{ObjectID: selfID, Pos: botclient.Point{X: 1000}})
+	if s.travelled(4 * time.Minute) {
+		t.Fatal("travel frame with a lower spot in walking reach")
+	}
+}
+
+// Features: trip, spots.
+//
+// A bot that took the gatekeeper to a lower spot stays there: its own level's
+// spot still fails the model, so no trip leads back to it, and the bot asks the
+// gatekeeper for nothing more.
+func TestSpecIdleTripDoesNotLoop(t *testing.T) {
+	s := idle(t, idleConfig(t, idleOwnSpot(), spotAt("lower", farSpotX, 5, 8)), 5000)
+	s.reachesGatekeeper()
+	s.feed(botclient.TeleportToLocation{ObjectID: selfID, Pos: botclient.Point{X: landingX}})
+	s.want(5*time.Second, "", botwire.ClientAppearing{})
+	s.walksToSpot(farSpotX)
+	s.feed(botclient.StopMove{ObjectID: selfID, Pos: botclient.Point{X: farSpotX}})
+	if s.travelled(2 * time.Hour) {
+		t.Fatal("travel frame after the landing at the lower spot")
+	}
+}
+
+// Features: trip, spots.
+//
+// The trip stays inside the travel policy: with less adena than the fare, or a
+// fare over the persona's most a trip may cost, the bot does not go to the
+// gatekeeper.
+func TestSpecIdleTripStaysInThePolicy(t *testing.T) {
+	for _, tt := range []struct {
+		name     string
+		adena    int32
+		maxPrice int32
+	}{
+		{name: "adena short of the fare", adena: 500, maxPrice: 50000},
+		{name: "fare over the persona's cap", adena: 5000, maxPrice: 500},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			cfg := idleConfig(t, idleOwnSpot(), spotAt("lower", farSpotX, 5, 8))
+			cfg.Persona.Travel.MaxPrice = tt.maxPrice
+			s := idle(t, cfg, tt.adena)
+			if s.travelled(30 * time.Second) {
+				t.Fatal("travel frame with the fare out of reach")
+			}
+		})
+	}
+}

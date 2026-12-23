@@ -146,6 +146,65 @@ func (t *Trip) StarterTrip(here walk.NavPoint, now time.Time, onward int) bool {
 	return t.PlanPath(here, now, nil, 0, tiers...)
 }
 
+// How far under the bot's level a spot lies, level less its highest monster's,
+// decides which a lower trip takes first. The numbers are the outcome log of the
+// solo stays at levels 56 to 68 in the home runs 091417a and a0f1252 (#1425),
+// which grouped them by levels under the bot (a stay's own level is the bot's at
+// its start, not the spot's MaxLevel, so the buckets are near, not exact): 11 to
+// 20 levels under gave the best exp an hour at about 3 deaths an hour (5.0M and
+// 3.9M); 21 to 30 and beyond are safe (0.01 to 0.7 deaths an hour) and pay 1.2M
+// to 2.6M; 4 to 10 pay 1.4M to 2.3M at 8 to 9 deaths an hour. So the first tier
+// is lowerBest to lowerBestEnd levels under, then every spot further under, then
+// the nearer ones the lower fit still passes.
+const (
+	lowerBest    = 11
+	lowerBestEnd = 20
+)
+
+// LowerTrip is StarterTrip for a solo bot that fits no spot of its level by the
+// model, holds none that fits and has no spot under its level window in walking
+// reach (the spots' lower claim found none, #1425): the gatekeeper takes it to
+// one, so a bot in Rune or Goddard whose spots of its level all fail the model
+// does not stand idle till a party order. Its goal is a spot that passes the
+// lower fit with room for it under the cap, else, with SpotPolicy.Overflow,
+// within the spot's limit, as the lower claim takes it: the spots lowerBest to
+// lowerBestEnd levels under the bot first, then those further under, then the
+// nearer ones, each a search of its own, so the best tier comes first however
+// dearer its path (PlanQuery: the fare within TravelPolicy.MaxPrice and the adena
+// it carries, the gap since its last trip). It reports whether it planned a trip.
+//
+// onward is the trip's onward count before PlanTrip took it: a landing on the way
+// plans the next teleport at once. It is Hooks.LowerTrip of the spots (D71 row
+// 23).
+func (t *Trip) LowerTrip(here walk.NavPoint, now time.Time, onward int) bool {
+	if !t.on() || t.d.Spots == nil || t.d.Cfg.Spots == nil {
+		return false
+	}
+	defer t.d.Spots.CloseFights(t.d.Spots.OpenFights(now))
+	r := t.d.Cfg.Spots
+	t.onward = onward
+	level := int(t.d.World.Self.Level)
+	// The cheap checks go first: the model runs on a spot only of its tier.
+	tier := func(from, to int, room func(int) bool) func(int) bool {
+		return func(i int) bool {
+			sp := t.d.Spots.Spot(i)
+			under := level - sp.MaxLevel
+			return under >= from && under <= to && room(i) && t.d.Spots.LowerFits(sp, now)
+		}
+	}
+	bands := [][2]int{{lowerBest, lowerBestEnd}, {lowerBestEnd + 1, math.MaxInt}, {0, lowerBest - 1}}
+	var tiers []func(int) bool
+	for _, band := range bands {
+		tiers = append(tiers, tier(band[0], band[1], func(i int) bool { return r.HasRoomFor(i, 1) }))
+	}
+	if t.d.Persona.Spots.Overflow {
+		for _, band := range bands {
+			tiers = append(tiers, tier(band[0], band[1], func(i int) bool { return r.WithinLimit(i, 1) }))
+		}
+	}
+	return t.PlanPath(here, now, nil, 0, tiers...)
+}
+
 // PlanPath is PlanTrip's search, its goal a fitting spot that one of tiers
 // passes when towns is nil, each tier a search of its own in order, else a
 // landing in one of towns: a destination within within of it (StoreTownRadius
