@@ -633,8 +633,8 @@ func arenaSpecGateSpec(t *testing.T, cfg botclient.BrainConfig, adena int32) *sp
 //
 // An arena out of the bot's walking reach is gone to by the gatekeeper when its
 // adena pays the fare and the way back (#947): the bot takes the keeper's
-// teleport (the rule "travel"), lands next to the arena and walks to its
-// middle (the rule "arena"). One adena short of the way back, the trip is
+// teleport (the rule "arena", which runs the travel errand), lands next to the
+// arena and walks to its middle (the rule "arena" too). One adena short of the way back, the trip is
 // skipped: no frame of the trip comes, whatever time passes, and the bot keeps
 // its spot.
 func TestSpecArenaByGatekeeperNeedsTheWayBack(t *testing.T) {
@@ -674,6 +674,26 @@ func TestSpecArenaByGatekeeperNeedsTheWayBack(t *testing.T) {
 	}
 }
 
+// Features: arena, trip.
+//
+// An arena past the end of the walkable map, which the walker answers
+// unreachable, is gone to by the keeper's teleport all the same: the bot
+// takes the keeper's trip (the rule "arena"), lands within reach of the arena
+// and, the walk from the landing unreachable too, the trip ends there: no
+// second trip to the gatekeeper follows and no frame of the arena's rules.
+func TestSpecArenaOutOfTheMapTakesTheGateOnce(t *testing.T) {
+	there := botclient.Point{X: 7000}
+	cfg := arenaSpecGateConfig(t, there, arenaSpecBox(9100, 9900, -400, 400))
+	s := arenaSpecGateSpec(t, cfg, arenaSpecFare+arenaSpecBack)
+	arenaSpecGates(s, botclient.Point{X: there.X + 100})
+	for _, f := range s.played(30 * time.Minute) {
+		switch f.Rule {
+		case "arena", "arena leave", "arena fight", "travel":
+			t.Fatalf("frame of rule %q after the landing, the arena still out of reach: %x", f.Rule, f.Frame)
+		}
+	}
+}
+
 // Features: arena, pvp.
 //
 // A cast in flight when the stay is over is stopped with an Esc, once, while the
@@ -695,8 +715,9 @@ func TestSpecArenaLeaveEscapesACastInFlight(t *testing.T) {
 	if _, ok := p.(botwire.ClientRequestTargetCancel); rule != "arena leave" || !ok {
 		t.Fatalf("frame of rule %q %#v, want the Esc of the rule arena leave", rule, p)
 	}
-	// The cast goes on: the Esc is not written again for it.
-	if acts := arenaSpecActs(s.played(5 * time.Second)); len(acts) != 0 {
+	// The cast goes on, the 90 s of its hit time: the Esc is not written again
+	// for it, well past the pace of a repeat.
+	if acts := arenaSpecActs(s.played(20 * time.Second)); len(acts) != 0 {
 		t.Fatalf("a frame of rule %q after the Esc, the cast still in flight: %x", acts[0].Rule, acts[0].Frame)
 	}
 	// The cast is cut short at the server.
@@ -705,6 +726,25 @@ func TestSpecArenaLeaveEscapesACastInFlight(t *testing.T) {
 	if _, ok := p.(botwire.ClientMoveBackwardToLocation); rule != "arena leave" || !ok {
 		t.Fatalf("frame of rule %q %#v, want the leave's stop move after the Esc", rule, p)
 	}
+}
+
+// Features: arena, rest.
+//
+// Weak and near the arena's edge, the bot steps to the arena's middle before it
+// sits: the rule "arena fight" walks it there, and sits it once it stands in
+// the middle.
+func TestSpecArenaStepsInBeforeItSits(t *testing.T) {
+	s, _ := arenaSpecInside(t, arenaSpecConfig(t))
+	s.played(5 * time.Second)
+	// Moved to 50 from the arena's edge, below the stand levels.
+	s.feed(botclient.StopMove{ObjectID: selfID, Pos: botclient.Point{X: 3050}}, vitals(60, 100))
+	rule, p := arenaSpecNext(s, 30*time.Second)
+	m, ok := p.(botwire.ClientMoveBackwardToLocation)
+	if rule != "arena fight" || !ok || m.To.X < arenaSpecMiddle.X-100 || m.To.X > arenaSpecMiddle.X+100 {
+		t.Fatalf("frame of rule %q %#v, want a move to the arena's middle of the rule arena fight", rule, p)
+	}
+	s.feed(botclient.StopMove{ObjectID: selfID, Pos: botclient.Point(m.To)})
+	s.want(30*time.Second, "arena fight", sitToggle)
 }
 
 // Features: arena, rest.

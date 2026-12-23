@@ -576,10 +576,13 @@ func TestSpecSiegeNeverFightsItsOwnSideBack(t *testing.T) {
 
 // siegeSpecFarmer is the bot of siegeSpecSelf at level 20, farming the spot at
 // x 700 of cfg once it has walked there with relation as its siege state: the
-// spots' registry holds it for the bot, which Claim shows.
+// spots' registry (the one of cfg, else one of that spot) holds it for the
+// bot, which Claim shows.
 func siegeSpecFarmer(t *testing.T, cfg botclient.BrainConfig, relation int32) *spec {
 	t.Helper()
-	cfg.Spots = botclient.NewSpotRegistry([]datapack.Spot{spotAt("near", 700, 18, 22)}, 1)
+	if cfg.Spots == nil {
+		cfg.Spots = botclient.NewSpotRegistry([]datapack.Spot{spotAt("near", 700, 18, 22)}, 1)
+	}
 	s := newSpec(t, cfg)
 	self := siegeSpecSelf(0, 0)
 	self.Level = 20
@@ -687,6 +690,7 @@ func TestSpecSiegeTakesNoPartWithoutAWayToItsBattlefield(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			cfg := siegeSpecConfig(t, true)
 			botclient.SiegeSpecZones(cfg.Travel, tt.field)
+			cfg.Spots = botclient.NewSpotRegistry([]datapack.Spot{spotAt("near", 700, 18, 22)}, 1)
 			s := siegeSpecFarmer(t, cfg, botwire.UserRelationSiegeAttacker)
 			siegeSpecAnswering(s, false, func(c int32) []botwire.SiegeClan {
 				if c == siegeSpecCastle {
@@ -694,11 +698,21 @@ func TestSpecSiegeTakesNoPartWithoutAWayToItsBattlefield(t *testing.T) {
 				}
 				return nil
 			}, siegeSpecCastle)
-			for _, f := range s.played(10 * time.Minute) {
-				if f.Rule == "siege" {
-					t.Fatalf("a frame of rule siege after the bot found it has no way to the battlefield: %x", f.Frame)
+			check := func(sent []botclient.Sent) {
+				t.Helper()
+				for _, f := range sent {
+					if f.Rule == "siege" {
+						t.Fatalf("a frame of rule siege after the bot found it has no way to the battlefield: %x", f.Frame)
+					}
 				}
 			}
+			check(s.played(3 * time.Minute))
+			// The spot stays the bot's own (a bot with no siege state gives it up
+			// after about five minutes, as nothing spawns there).
+			if _, ok := cfg.Spots.Claim([]int{0}); ok {
+				t.Fatal("the spot was given back by a bot that found no way to the battlefield")
+			}
+			check(s.played(7 * time.Minute))
 		})
 	}
 }
