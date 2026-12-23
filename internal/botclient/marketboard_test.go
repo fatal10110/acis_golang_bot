@@ -76,11 +76,11 @@ func TestMarketBoardListings(t *testing.T) {
 			t.Fatalf("%s: listings %+v, want %+v", s.name, got, s.listing)
 		}
 	}
-	v := boardView(t, r, at(time.Minute))
-	v.listings[0].craft[0].fee = 1
+	// The view is shared and read-only (#1475): the rows a caller published
+	// are the caller's, the board holds its own.
 	craft.craft[0].fee = 2
 	if got := boardView(t, r, at(time.Minute)).listings[0].craft[0].fee; got != 100 {
-		t.Errorf("fee %d after writing the copy and the published rows, want the board's own 100", got)
+		t.Errorf("fee %d after writing the published rows, want the board's own 100", got)
 	}
 }
 

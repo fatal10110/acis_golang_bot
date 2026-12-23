@@ -100,8 +100,9 @@ func (b *Brain) startSale(now time.Time) bool {
 	return true
 }
 
-// readBoard is the brain's copy of the market board at now, copied again
-// only when the board's version moved (StoreRegistry.snapshot), its sell
+// readBoard is the brain's view of the market board at now, taken again
+// only when the board's version moved (StoreRegistry.Snapshot; the view is
+// shared with the other brains and read-only), its sell
 // listings then taken into the listing cache (boardListings); empty
 // without a board (Config.Market).
 func (b *Brain) readBoard(now time.Time) *MarketView {

@@ -210,10 +210,12 @@ func (v *gearModel) buildOf(m *botclient.TravelMap, w *botclient.Worn, sets bool
 	bd := v.build
 	bd.Dyes = dyes
 	v.worn, v.enchant = v.worn[:0], v.enchant[:0]
-	gear := m.Gear()
 	for _, it := range w {
-		if gi, ok := gear[it.TemplateID]; ok && it.TemplateID != 0 {
-			v.worn = append(v.worn, gi.Tmpl())
+		if it.TemplateID == 0 {
+			continue
+		}
+		if tmpl, ok := m.WornTemplate(it.TemplateID); ok {
+			v.worn = append(v.worn, tmpl)
 			v.enchant = append(v.enchant, int(it.Enchant))
 		}
 	}

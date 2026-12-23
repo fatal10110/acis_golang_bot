@@ -211,8 +211,11 @@ func (v *gearModel) buildOf(m *TravelMap, w *Worn, sets bool, dyes charmodel.Att
 	bd.Dyes = dyes
 	v.worn, v.enchant = v.worn[:0], v.enchant[:0]
 	for _, it := range w {
-		if g, ok := m.gear[it.TemplateID]; ok && it.TemplateID != 0 {
-			v.worn = append(v.worn, g.tmpl)
+		if it.TemplateID == 0 {
+			continue
+		}
+		if tmpl, ok := m.WornTemplate(it.TemplateID); ok {
+			v.worn = append(v.worn, tmpl)
 			v.enchant = append(v.enchant, int(it.Enchant))
 		}
 	}
@@ -469,8 +472,8 @@ func (b *Brain) reported() charmodel.Profile {
 	}
 	if m := b.cfg.Travel; m != nil {
 		w := b.rawWorn()
-		if g, ok := m.gear[w[slotWeapon].TemplateID]; ok {
-			worn := []datapack.Item{g.tmpl}
+		if tmpl, ok := m.WornTemplate(w[slotWeapon].TemplateID); ok {
+			worn := []datapack.Item{tmpl}
 			p.BowReuse, p.Dual, p.Weapon = charmodel.BowReuse(worn), charmodel.DualSwing(worn), charmodel.WeaponKind(worn)
 		}
 		p = b.withRates(m, &w, p)
@@ -538,8 +541,8 @@ func (b *Brain) withRates(m *TravelMap, w *Worn, p charmodel.Profile) charmodel.
 	slices.SortFunc(from.buffs[:buffs], compareSkillRefs)
 	if b.rates.from != from {
 		bd := charmodel.Build{Class: cl, Level: int(s.Level), Mage: charmodel.MageClass(m.classes, s.ClassID)}
-		if g, ok := m.gear[from.weapon]; ok {
-			bd.Worn = []datapack.Item{g.tmpl}
+		if tmpl, ok := m.WornTemplate(from.weapon); ok {
+			bd.Worn = []datapack.Item{tmpl}
 		}
 		for _, ref := range from.passives[:n] {
 			bd.Funcs = append(bd.Funcs, m.skills[ref].Funcs...)
