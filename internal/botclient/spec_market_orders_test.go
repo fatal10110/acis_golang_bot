@@ -20,7 +20,7 @@ import (
 )
 
 const (
-	// The slots of the worn gear: the body slots of MarketWornGear.
+	// The object ids of the store owners the specs list.
 	chainCrafter int32 = 0x10000070
 	chainSeller  int32 = 0x10000071
 	// chainMailPrice is what the stores of the specs list the mail at: under
