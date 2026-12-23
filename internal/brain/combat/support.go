@@ -78,6 +78,12 @@ func (c *Combat) Patients(now time.Time) []int32 {
 	return c.patients(now)
 }
 
+// MaySupport is maySupport for the features above (the party buffer's walk to a
+// member). Off: false.
+func (c *Combat) MaySupport(id int32, now time.Time) bool {
+	return c != nil && c.maySupport(id, now)
+}
+
 // maySupport reports whether the bot may heal or buff party member id at now:
 // in sight, alive and allowed by the support gate (supportAllowed).
 func (c *Combat) maySupport(id int32, now time.Time) bool {
