@@ -50,7 +50,8 @@ else
   shard_pkg="$(go list "$shard_pkg")" || exit 2
   mapfile -t rest < <(go list "${patterns[@]}" | grep -vxF "$shard_pkg")
 
-  pids=() names=() timer=()
+  pids=() names=() timer=() gomax=()
+  if [ -n "${GOTEST_SHARD_PROCS:-}" ]; then gomax=(env "GOMAXPROCS=$GOTEST_SHARD_PROCS"); fi
   if [ -n "${GOTEST_TIME:-}" ]; then timer=(/usr/bin/time -f "[time] %e s wall, %U s user, %S s sys, %M KB: %C"); fi
   if [ "${#rest[@]}" -gt 0 ]; then
     "${timer[@]}" go test -json "${flags[@]}" "${rest[@]}" >"$workdir/rest.json" &
@@ -72,7 +73,7 @@ else
     # one slow file does not make one slow shard.
     awk -v n="$shards" -v k="$k" 'NR % n == k { printf "%s%s", sep, $0; sep = "|" }' "$workdir/tests.txt" >"$workdir/shard$k.txt"
     [ -s "$workdir/shard$k.txt" ] || continue
-    "${timer[@]}" go test -json "${flags[@]}" -run "^($(cat "$workdir/shard$k.txt"))\$" "$shard_pkg" >"$workdir/shard$k.json" &
+    "${timer[@]}" "${gomax[@]}" go test -json "${flags[@]}" -run "^($(cat "$workdir/shard$k.txt"))\$" "$shard_pkg" >"$workdir/shard$k.json" &
     pids+=($!) names+=("shard$k")
   done
 
