@@ -9,7 +9,7 @@ import (
 	"github.com/fatal10110/acis_golang_bot/internal/botwire"
 )
 
-// Features: walk, party.
+// Features: kernel, party.
 //
 // The bot's process stalls with a walk segment unanswered (#1274), and the
 // second segment goes out after the watchdog gave the first up. The server
@@ -74,7 +74,7 @@ func halfway(a, b botclient.Point) botclient.Point {
 	return botclient.Point{X: (a.X + b.X) / 2, Y: (a.Y + b.Y) / 2, Z: (a.Z + b.Z) / 2}
 }
 
-// Features: walk, party, combat.
+// Features: kernel, party, combat.
 //
 // A party member follows its leader, a monster hits it and it attacks, then
 // the monster dies and the walk clicks again, all before the server answers

@@ -143,6 +143,9 @@ type Brain struct {
 	// errands are the errands the features hold, in errandOrder (errands.go);
 	// the errand fact is computed from them when read.
 	errands []errand.Errand
+	// visitors are the NPC approaches the errand features built (visitor in
+	// feature_party.go): the party sets its answers on each once it is wired.
+	visitors []*errand.Visitor
 
 	// rec is the record of the event being handled; the kernel resets it for
 	// each event.

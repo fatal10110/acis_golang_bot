@@ -43,7 +43,7 @@ func wireShop(b *Brain) {
 			Deathpenalty: peek[*deathpenalty.Deathpenalty](b, "deathpenalty"),
 			Buffs:        peek[*buffs.Buffs](b, "buffs"), Servitor: peek[*servitor.Servitor](b, "servitor"),
 			Needs: b.needsList(), Build: func() facts.Build { return b.built },
-			Visitor: errand.NewVisitor(errand.Config{
+			Visitor: b.visitor(errand.Config{
 				World: b.world, Walker: b.walker(), Cfg: &b.cfg, Stand: b.sitStand().Action,
 				AppearedAt: func() time.Time { return b.appearedAt },
 				Following:  func() bool { return or.Following() != 0 },

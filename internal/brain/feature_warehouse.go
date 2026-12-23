@@ -39,7 +39,7 @@ func wireWarehouse(b *Brain) {
 	w := valueOf(b, "warehouse", func() *warehouse.Warehouse {
 		return warehouse.New(warehouse.Deps{
 			World: b.world, Persona: &b.cfg.Persona, Cfg: &b.cfg,
-			Visitor: errand.NewVisitor(errand.Config{
+			Visitor: b.visitor(errand.Config{
 				World: b.world, Walker: b.walker(), Cfg: &b.cfg, Stand: b.sitStand().Action,
 				AppearedAt: func() time.Time { return b.appearedAt },
 				Following:  func() bool { return or.Following() != 0 },

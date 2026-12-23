@@ -9,6 +9,7 @@ import (
 	"errors"
 	"reflect"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -41,6 +42,9 @@ type statusRow struct {
 	to        string
 	is        any
 	changedBy string
+	// later is a row whose history needs a feature the new brain lacks
+	// (TestSpecStatusLater).
+	later bool
 }
 
 const (
@@ -126,7 +130,7 @@ var statusRows = []statusRow{
 	{field: "TownName", from: "town/far", was: "", to: "town/near", is: "Gludio", changedBy: "coming within reach of a town"},
 	{field: "InTown", from: "town/near", was: false, to: "town/inside", is: true, changedBy: "walking into its zone"},
 	{field: "PaidTowns", from: "paid/poor", was: []botclient.Point(nil), to: "paid/rich", is: []botclient.Point{{X: botclient.TravelDest}}, changedBy: "adena for the trip and back"},
-	{field: "CarryTrip", from: "carry/entered", was: false, to: "carry/trip", is: true, changedBy: "a carrying leader's gatekeeper trip"},
+	{field: "CarryTrip", from: "carry/entered", was: false, to: "carry/trip", is: true, changedBy: "a carrying leader's gatekeeper trip", later: true},
 
 	// The party.
 	{field: "Leader", from: "strand/stranded", was: "", to: "strand/carried", is: leaderName, changedBy: "a party window"},
@@ -134,7 +138,7 @@ var statusRows = []statusRow{
 	{field: "Members", from: "strand/stranded", was: []string(nil), to: "strand/carried", is: []string{leaderName}, changedBy: "a party window"},
 	{field: "SpotDrops", from: "lead/entered", was: []int32(nil), to: "lead/farming", is: []int32{botclient.HuntScroll}, changedBy: "a leader farming a spot"},
 	{field: "SpotSpoils", from: "lead/entered", was: []int32(nil), to: "lead/farming", is: []int32{botclient.HuntOre, botclient.HuntGem}, changedBy: "a leader farming a spot"},
-	{field: "EarnHour", read: func(st botclient.Status) any { return st.EarnHour > 0 }, from: "lead/entered", was: false, to: "lead/farming", is: true, changedBy: "holding a spot, read once a minute"},
+	{field: "EarnHour", read: func(st botclient.Status) any { return st.EarnHour > 0 }, from: "lead/entered", was: false, to: "lead/farming", is: true, changedBy: "holding a spot, read once a minute", later: true},
 	{field: "Heals", from: "buffer/entered", was: false, to: "buffer/learned", is: true, changedBy: "the heal in the skill list"},
 	{field: "Heals", from: "buffer/learned", was: true, to: "buffer/offline", is: true, changedBy: "nothing: kept between sessions"},
 	{
@@ -143,23 +147,23 @@ var statusRows = []statusRow{
 		changedBy: "a party without its buffs",
 	},
 	{field: "BuffsLapsed", from: "buffer/party", was: 0, to: "buffer/lapsed", is: 2, changedBy: "two buffs gone from a member"},
-	{field: "PartyCall", from: "workshop/noSpells", was: "", to: "workshop/town", is: "town spell", changedBy: "the preset's own schedule"},
+	{field: "PartyCall", from: "workshop/noSpells", was: "", to: "workshop/town", is: "town spell", changedBy: "the preset's own schedule", later: true},
 
 	// Demand hunts and crafting.
-	{field: "HuntTargets", from: "workshop/noSpells", was: []int32(nil), to: "workshop/town", is: []int32{botclient.HuntScroll}, changedBy: "playing the workshop"},
+	{field: "HuntTargets", from: "workshop/noSpells", was: []int32(nil), to: "workshop/town", is: []int32{botclient.HuntScroll}, changedBy: "playing the workshop", later: true},
 	{field: "HuntSpoils", from: "workshop/noSpells", was: false, to: "workshop/town", is: true, changedBy: "playing the workshop with its Spoil"},
-	{field: "Spoils", from: "workshop/entered", was: false, to: "workshop/town", is: true, changedBy: "a kit that spoils"},
-	{field: "Attacks", from: "workshop/town", was: true, to: "workshop/healer", is: false, changedBy: "the class: a healer holds back in a bot party"},
-	{field: "SignsEvents", from: "signs/entered", was: []string(nil), to: "signs/member", is: []string{"ssq_event"}, changedBy: "the priest taking its sign-up"},
-	{field: "Sells", from: "demand/noDemand", was: []int32(nil), to: "demand/wanted", is: []int32{statusHide}, changedBy: "a buyer's posted demand"},
-	{field: "Found", from: "demand/wanted", was: []int32(nil), to: "demand/found", is: []int32{statusHide}, changedBy: "the wanted item arriving"},
-	{field: "OrderKills", read: statusOrderNPCs, from: "demand/noLedger", was: []int32(nil), to: "demand/ledger", is: []int32{botclient.HuntToadNPC}, changedBy: "the ledger's first build"},
-	{field: "Crafter", read: statusCraftPhase, from: "crafter/noBoard", was: "", to: "crafter/idle", is: "idle", changedBy: "a crafter's persona and a craft board"},
-	{field: "Crafter", read: statusCraftPhase, from: "crafter/idle", was: "idle", to: "crafter/offline", is: "", changedBy: "the session's end"},
+	{field: "Spoils", from: "workshop/entered", was: false, to: "workshop/town", is: true, changedBy: "a kit that spoils", later: true},
+	{field: "Attacks", from: "workshop/town", was: true, to: "workshop/healer", is: false, changedBy: "the class: a healer holds back in a bot party", later: true},
+	{field: "SignsEvents", from: "signs/entered", was: []string(nil), to: "signs/member", is: []string{"ssq_event"}, changedBy: "the priest taking its sign-up", later: true},
+	{field: "Sells", from: "demand/noDemand", was: []int32(nil), to: "demand/wanted", is: []int32{statusHide}, changedBy: "a buyer's posted demand", later: true},
+	{field: "Found", from: "demand/wanted", was: []int32(nil), to: "demand/found", is: []int32{statusHide}, changedBy: "the wanted item arriving", later: true},
+	{field: "OrderKills", read: statusOrderNPCs, from: "demand/noLedger", was: []int32(nil), to: "demand/ledger", is: []int32{botclient.HuntToadNPC}, changedBy: "the ledger's first build", later: true},
+	{field: "Crafter", read: statusCraftPhase, from: "crafter/noBoard", was: "", to: "crafter/idle", is: "idle", changedBy: "a crafter's persona and a craft board", later: true},
+	{field: "Crafter", read: statusCraftPhase, from: "crafter/idle", was: "idle", to: "crafter/offline", is: "", changedBy: "the session's end", later: true},
 
 	// What the owner keeps across restarts.
-	{field: "Ledger", read: func(st botclient.Status) any { return len(st.Ledger) }, from: "kept/new", was: 0, to: "kept/held", is: 1, changedBy: "a valuable carried"},
-	{field: "Ledger", read: func(st botclient.Status) any { return len(st.Ledger) }, from: "kept/held", was: 1, to: "kept/offline", is: 1, changedBy: "nothing: kept between sessions"},
+	{field: "Ledger", read: func(st botclient.Status) any { return len(st.Ledger) }, from: "kept/new", was: 0, to: "kept/held", is: 1, changedBy: "a valuable carried", later: true},
+	{field: "Ledger", read: func(st botclient.Status) any { return len(st.Ledger) }, from: "kept/held", was: 1, to: "kept/offline", is: 1, changedBy: "nothing: kept between sessions", later: true},
 	{field: "Project", read: statusProject, from: "kept/new", was: statusRecipe, to: "kept/offline", is: statusRecipe, changedBy: "nothing: the Bot starts with the restored one"},
 }
 
@@ -219,33 +223,70 @@ func statusProject(st botclient.Status) any {
 	return st.Project.Recipe
 }
 
+// statusHistory is a play of the brain that takes the snapshots whose moments
+// start with its name.
+type statusHistory struct {
+	name string
+	play func(*testing.T, statusSeen)
+}
+
+var statusHistories = []statusHistory{
+	{"life", statusLife},
+	{"trainer", statusTrainer},
+	{"walk", statusWalk},
+	{"slot", statusSlot},
+	{"whisper", statusWhisper},
+	{"farm", statusFarm},
+	{"strand", statusStrand},
+	{"earn", statusEarn},
+	{"town", statusTownHistory},
+	{"paid", statusPaid},
+	{"carry", statusCarry},
+	{"lead", statusLead},
+	{"buffer", statusBuffer},
+	{"workshop", statusWorkshop},
+	{"signs", statusSigns},
+	{"demand", statusDemand},
+	{"crafter", statusCrafter},
+	{"kept", statusKept},
+	{"solo", statusSolo},
+}
+
+// momentOf is the history a moment belongs to.
+func momentOf(moment string) string {
+	name, _, _ := strings.Cut(moment, "/")
+	return name
+}
+
 // Features: status, kernel, party.
-func TestSpecStatus(t *testing.T) {
+//
+// The rows the party's brain covers (the rest are TestSpecStatusLater).
+func TestSpecStatus(t *testing.T) { playStatus(t, false) }
+
+// Features: status, kernel, party, trade, market, workshop, crafting, valuables.
+//
+// The rows whose histories need a feature the new brain lacks: the fare's hold
+// (CarryTrip), the workshop's party call, hunt targets, spoil and attacks, the
+// priest's sign-ups, the market's demand (Sells, Found, OrderKills), the
+// earn hour, the crafter and the valuables' ledger.
+func TestSpecStatusLater(t *testing.T) { playStatus(t, true) }
+
+// playStatus plays the histories the rows of one of the two specs read, and
+// checks the rows.
+func playStatus(t *testing.T, later bool) {
+	var rows []statusRow
+	used := map[string]bool{}
+	for _, r := range statusRows {
+		if r.later == later {
+			rows = append(rows, r)
+			used[momentOf(r.from)], used[momentOf(r.to)] = true, true
+		}
+	}
 	seen := statusSeen{}
-	for _, h := range []struct {
-		name string
-		play func(*testing.T, statusSeen)
-	}{
-		{"life", statusLife},
-		{"trainer", statusTrainer},
-		{"walk", statusWalk},
-		{"slot", statusSlot},
-		{"whisper", statusWhisper},
-		{"farm", statusFarm},
-		{"strand", statusStrand},
-		{"earn", statusEarn},
-		{"town", statusTownHistory},
-		{"paid", statusPaid},
-		{"carry", statusCarry},
-		{"lead", statusLead},
-		{"buffer", statusBuffer},
-		{"workshop", statusWorkshop},
-		{"signs", statusSigns},
-		{"demand", statusDemand},
-		{"crafter", statusCrafter},
-		{"kept", statusKept},
-		{"solo", statusSolo},
-	} {
+	for _, h := range statusHistories {
+		if !used[h.name] {
+			continue
+		}
 		if !t.Run("history/"+h.name, func(t *testing.T) { h.play(t, seen) }) {
 			t.Fatalf("history %s failed", h.name)
 		}
@@ -260,7 +301,7 @@ func TestSpecStatus(t *testing.T) {
 		}
 		return reflect.ValueOf(st).FieldByName(row.field).Interface()
 	}
-	for _, row := range statusRows {
+	for _, row := range rows {
 		t.Run(row.field+"/"+row.to, func(t *testing.T) {
 			if got := field(row, row.from); !reflect.DeepEqual(got, row.was) {
 				t.Errorf("%s at %s = %#v, want %#v", row.field, row.from, got, row.was)
@@ -275,7 +316,7 @@ func TestSpecStatus(t *testing.T) {
 // statusLife is one Bot's life: before its first session, a session, between
 // sessions and the next one.
 func statusLife(t *testing.T, seen statusSeen) {
-	s := newSpecOf(t, specConfig(), botclient.NewBrain, func(c *botclient.BotConfig) { c.Preset = "support" })
+	s := newSpecBuilt(t, specConfig(), specPlain, func(c *botclient.BotConfig) { c.Preset = "support" })
 	seen["life/new"] = s.d.Bot().Status()
 	self := me(10, 20, 0)
 	self.CP, self.MaxCP = 50, 60
@@ -637,7 +678,7 @@ func statusKept(t *testing.T, seen statusSeen) {
 	cfg := specConfig()
 	cfg.Persona.Valuables = botclient.DefaultValuablePolicy()
 	cfg.Travel = botclient.FixtureRound()
-	s := newSpecOf(t, cfg, botclient.NewBrain, func(c *botclient.BotConfig) { c.Project = &botclient.Project{Recipe: statusRecipe} })
+	s := newSpecBuilt(t, cfg, specPlain, func(c *botclient.BotConfig) { c.Project = &botclient.Project{Recipe: statusRecipe} })
 	seen["kept/new"] = s.d.Bot().Status()
 	s.enter(me(0, 20, 0), botclient.ItemList{Items: []botclient.Item{{
 		ObjectID: statusSword, TemplateID: botclient.ValuableSword, Count: 1, BodySlot: botclient.RightHandSlot,

@@ -30,12 +30,12 @@ func TestNewAcceptsTheHunterSet(t *testing.T) {
 		t.Errorf("Session(hunter) = %v, %v, want a brain", sb, err)
 	}
 
-	party := botclient.Persona{Features: 1 << botclient.FeatureParty}
-	if err := Supports(party); !errors.Is(err, ErrMissingFeature) {
-		t.Errorf("Supports(party) = %v, want ErrMissingFeature", err)
+	trade := botclient.Persona{Features: 1 << botclient.FeatureTrade}
+	if err := Supports(trade); !errors.Is(err, ErrMissingFeature) {
+		t.Errorf("Supports(trade) = %v, want ErrMissingFeature", err)
 	}
-	sb, err := Session(w, botclient.NewEvents(1), newRecorder(), newFakeClock(t0), botclient.BrainConfig{Persona: party})
+	sb, err := Session(w, botclient.NewEvents(1), newRecorder(), newFakeClock(t0), botclient.BrainConfig{Persona: trade})
 	if !errors.Is(err, ErrMissingFeature) || sb != nil {
-		t.Errorf("Session(party) = %v, %v, want no brain and ErrMissingFeature", sb, err)
+		t.Errorf("Session(trade) = %v, %v, want no brain and ErrMissingFeature", sb, err)
 	}
 }
