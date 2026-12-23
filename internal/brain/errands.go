@@ -27,7 +27,8 @@ const (
 	errandNamed errandKind = iota
 	// errandCounted is an errand that counts in the fact (onErrand holds the
 	// bot for it) and that the status does not name: the Newbie Guide visit,
-	// the valuables round, the arena. Status.Errand is "" for it, as the
+	// the valuables round, the arena, the warehouse, the gear errand, the
+	// enchant, the shadow rental and the exchange. Status.Errand is "" for it, as the
 	// present statusErrand has it (the party leader then still hands the bot
 	// stranded members), and the Town veto is none of its business.
 	errandCounted
@@ -53,6 +54,11 @@ var errandOrder = []errandSlot{
 	{"newbie", errandCounted},
 	{"valuables", errandCounted},
 	{"arena", errandCounted},
+	{"warehouse", errandCounted},
+	{"gear", errandCounted},
+	{"enchant", errandCounted},
+	{"shadow", errandCounted},
+	{"exchange", errandCounted},
 	{trip.ErrandName, errandGate},
 }
 

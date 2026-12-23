@@ -9,6 +9,7 @@ import (
 	"github.com/fatal10110/acis_golang_bot/internal/brain/rest"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/spots"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/status"
+	"github.com/fatal10110/acis_golang_bot/internal/brain/supplytrip"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/townhops"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/trip"
 )
@@ -20,7 +21,7 @@ import (
 // centre, the status's town spell and the town part of the orders' ToSpot, which
 // it chains behind the supply trip's. The supply trip's farmOver is wired the
 // other way: the supply trip sits below this feature, so this entry sets it
-// (supplytrip.Hooks.FarmOver) when that package is on main.
+// (supplytrip.Hooks.FarmOver, #1446): the trip's rotation cause.
 func init() {
 	register(featureEntry{place: "townhops", feature: botclient.FeatureTownHops, tags: []string{"townhops"}, wire: wireTownHops})
 }
@@ -50,6 +51,10 @@ func wireTownHops(b *Brain) {
 	}
 	if h := peek[*orders.Orders](b, "orders").Hooks(); h != nil {
 		h.ToSpot = chainToSpot(h.ToSpot, th.FarmNow)
+	}
+	// A nil supply trip is a persona with no supply trip: no hook to set.
+	if h := peek[*supplytrip.SupplyTrip](b, "supplytrip").Hooks(); h != nil {
+		h.FarmOver = th.FarmOver
 	}
 }
 
