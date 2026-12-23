@@ -68,7 +68,13 @@ type gdest struct {
 
 // mapOf is the travel map of gs, with the restart points of restarts when not nil.
 func mapOf(restarts *restart.Table, gs ...gate) *botclient.TravelMap {
+	return mapWith(restarts, nil, nil, gs...)
+}
+
+// mapWith is mapOf with the class templates and skills of a leader's members.
+func mapWith(restarts *restart.Table, classes map[int32]datapack.Class, skills map[datapack.SkillRef]datapack.Skill, gs ...gate) *botclient.TravelMap {
 	dp := &datapack.Datapack{
+		Classes: classes, Skills: skills,
 		NPCs: map[int32]datapack.NPC{}, Spawnlist: &datapack.Spawnlist{}, Teleports: travel.TeleportTable{}, Restarts: restarts,
 		InstantTeleports: travel.InstantTable{},
 	}
@@ -149,6 +155,12 @@ type srig struct {
 // the spot registry of sps, on the navigation nv (nil: none).
 func newSRig(t *testing.T, lvl int32, adena int32, tm *botclient.TravelMap, nv *botclient.Nav, sps ...datapack.Spot) *srig {
 	t.Helper()
+	return newSRigWith(t, spots.Hooks{}, lvl, adena, tm, nv, sps...)
+}
+
+// newSRigWith is newSRig with the hooks the spots below the party have set.
+func newSRigWith(t *testing.T, sh spots.Hooks, lvl int32, adena int32, tm *botclient.TravelMap, nv *botclient.Nav, sps ...datapack.Spot) *srig {
+	t.Helper()
 	w, _ := botclient.NewWorld(botclient.Self{ObjectID: selfID, Name: "Bot"}, t0)
 	w.Apply(botclient.UserInfo{ObjectID: selfID, Name: "Bot", RunSpeed: 100, WalkSpeed: 50, Running: true, HP: 100, MaxHP: 100}, t0)
 	w.Self.Level = lvl
@@ -178,7 +190,7 @@ func newSRig(t *testing.T, lvl int32, adena int32, tm *botclient.TravelMap, nv *
 	r.st = status.New(status.Deps{World: w, Persona: pr, Cfg: cfg})
 	r.wk = walk.New(w, r.clock, nil, botmetrics.NewRegistry().NewBot(), nv, walk.Hooks{Stand: stand})
 	buildFact := func() facts.Build { return r.build.Get(w.Self.ClassID, w.Self.Level, pr, cfg) }
-	r.sp = spots.New(spots.Deps{World: w, Persona: pr, Cfg: cfg, Walker: r.wk, Clock: r.clock, Build: buildFact})
+	r.sp = spots.New(spots.Deps{World: w, Persona: pr, Cfg: cfg, Walker: r.wk, Clock: r.clock, Build: buildFact, Hooks: sh})
 	r.tr = trip.New(trip.Deps{
 		World: w, Persona: pr, Cfg: cfg, Walker: r.wk, Status: r.st, Spots: r.sp,
 		Visitor: errand.NewVisitor(errand.Config{

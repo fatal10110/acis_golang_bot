@@ -99,4 +99,3 @@ func (s *spotSide) build() facts.Build {
 	}
 	return s.d.Build()
 }
-
