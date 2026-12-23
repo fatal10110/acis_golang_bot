@@ -75,11 +75,11 @@ func loadStarterSpots(t *testing.T) []datapack.Spot {
 	t.Helper()
 	path := filepath.FromSlash(starterSpotsFile)
 	if dir := os.Getenv("BOT_DATAPACK_XML"); dir != "" {
-		dp, err := shippedDatapack()
+		spots, err := shippedSpots()
 		if err != nil {
 			t.Fatalf("Load(%s): %v", dir, err)
 		}
-		want, err := json.MarshalIndent(starterSpots(dp.Spots()), "", "\t")
+		want, err := json.MarshalIndent(starterSpots(spots), "", "\t")
 		if err != nil {
 			t.Fatal(err)
 		}

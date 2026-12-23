@@ -35,6 +35,10 @@ func TestEarnSeedPotions(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	spots, err := shippedSpots()
+	if err != nil {
+		t.Fatal(err)
+	}
 	const lesserHealingPotion = 1060
 	tests := []struct {
 		name     string
@@ -50,7 +54,7 @@ func TestEarnSeedPotions(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			b := newSpotBrain(t, 5, dp.Spots()...)
+			b := newSpotBrain(t, 5, spots...)
 			b.cfg.Travel = NewTravelMap(dp, DefaultSupplyConfig())
 			b.persona.Role = RoleDamage
 			if !slices.Contains(b.persona.Potions, lesserHealingPotion) {

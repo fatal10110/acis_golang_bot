@@ -121,9 +121,13 @@ func TestPartyFitHealerShipped(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	spots, err := shippedSpots()
+	if err != nil {
+		t.Fatal(err)
+	}
 	m := NewTravelMap(dp, DefaultSupplyConfig())
 	var spot datapack.Spot
-	for _, s := range dp.Spots() {
+	for _, s := range spots {
 		if s.Maker == "gludio31_1625_10m1" {
 			spot = s
 		}
