@@ -174,6 +174,162 @@ func TestSpecSupplyCause(t *testing.T) {
 	}
 }
 
+// supplyBag is the bag of a supply trip's bot: its adena, 20 potions and
+// items.
+func supplyBag(items ...botclient.Item) botclient.ItemList {
+	bag := []botclient.Item{
+		{ObjectID: 0x30000002, TemplateID: 57, Count: 5000},
+		{ObjectID: 0x30000001, TemplateID: botclient.LesserPotion, Count: 20},
+	}
+	return botclient.ItemList{Items: append(bag, items...)}
+}
+
+// Features: supplytrip, shots, shop.
+//
+// TestSpecSupplyCauseShots: the soulshots of the weapon in the bot's hand
+// start a trip once they run out within ReturnMinutes of fighting, at the
+// rate of one a swing of the sword (40 a minute, 400 in ten): 399 do, 400 do
+// not; none carried is no cause (a bot that could not buy them farms
+// without).
+func TestSpecSupplyCauseShots(t *testing.T) {
+	tests := []struct {
+		name    string
+		wielded bool
+		shots   int32
+		noShop  bool
+		trips   bool
+	}{
+		{name: "none carried", wielded: true},
+		{name: "one", wielded: true, shots: 1, trips: true},
+		{name: "under ten minutes", wielded: true, shots: 399, trips: true},
+		{name: "ten minutes", wielded: true, shots: 400},
+		{name: "well over", wielded: true, shots: 700},
+		{name: "the sword in the bag", shots: 100},
+		{name: "under ten minutes, with no shop", wielded: true, shots: 399, noShop: true},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			cfg := supplyConfig(t)
+			if tc.noShop {
+				cfg = without(cfg, botclient.FeatureShop)
+			}
+			s := newSpec(t, cfg)
+			self := me(0, 5, 0)
+			self.Pos, self.MaxLoad = botclient.GateFrom, 100000
+			l := armedWith(tc.wielded, tc.shots)
+			l.Items = append(l.Items, supplyBag().Items...)
+			s.enter(self, l)
+			if got := len(byRule(s.timed(3*time.Minute), "supply")) > 0; got != tc.trips {
+				t.Fatalf("supply trip = %v, want %v", got, tc.trips)
+			}
+		})
+	}
+}
+
+// Features: supplytrip, shop.
+//
+// TestSpecSupplyCauseReagents: the reagent of a skill the bot knows starts a
+// trip once it carries some but fewer than ReagentCastsMin casts of it (19
+// Spirit Ore of the 20 of Major Heal do, 20 do not), and only when a spawned
+// merchant sells it; none carried is no cause.
+func TestSpecSupplyCauseReagents(t *testing.T) {
+	const merchant int32 = 30081
+	tests := []struct {
+		name    string
+		ore     int32
+		unsold  bool
+		noSkill bool
+		trips   bool
+	}{
+		{name: "none carried"},
+		{name: "one", ore: 1, trips: true},
+		{name: "under 20 casts", ore: 19, trips: true},
+		{name: "20 casts", ore: 20},
+		{name: "sold by no spawned merchant", ore: 19, unsold: true},
+		{name: "the skill unknown", ore: 19, noSkill: true},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			cfg := supplyConfig(t)
+			cfg.Spots = botclient.NewSpotRegistry([]datapack.Spot{{Maker: "s", Center: datapack.Point{X: botclient.GateFrom.X}, MinLevel: 58, MaxLevel: 62, MaximumNPCs: 9}}, 1)
+			sells := []datapack.Product{{ItemID: botclient.LesserPotion, Price: 103}, {ItemID: wantsOre, Price: 400}}
+			spawns := map[int32][]botclient.Point{merchant: {botclient.GateFrom}}
+			if tc.unsold {
+				spawns = nil
+			}
+			botclient.AddShops(cfg.Travel, spawns, datapack.BuyList{ID: 1, NPCID: merchant, Products: sells})
+			withReagents(&cfg)
+			s := newSpec(t, cfg)
+			self := me(classBishop, 60, 0)
+			self.Pos, self.MaxLoad = botclient.GateFrom, 100000
+			evs := []botclient.Event{self, supplyBag(stack(112, wantsOre, tc.ore))}
+			if !tc.noSkill {
+				evs = append(evs, knows(wantsMajorHeal))
+			}
+			s.enter(evs...)
+			if got := len(byRule(s.timed(3*time.Minute), "supply")) > 0; got != tc.trips {
+				t.Fatalf("supply trip = %v, want %v", got, tc.trips)
+			}
+		})
+	}
+}
+
+// Features: supplytrip, townhops, workshop, spots.
+//
+// TestSpecSupplyCauseSpell: the end of a spell sends a bot home on a supply
+// trip with nothing else due: a rotating town bot's farming spell, a
+// workshop's hunting spell, each at the check that follows it and not
+// before. The town bot's spell is a minute in town and five farming, the
+// workshop's five hunting.
+func TestSpecSupplyCauseSpell(t *testing.T) {
+	const farm = 5 * time.Minute
+	rotating := func(cfg *botclient.BrainConfig, spell time.Duration) {
+		cfg.Persona.Town, cfg.Persona.Newbie.MaxLevel = botclient.TownPersona().Town, 0
+		cfg.Persona.Town.StayMin, cfg.Persona.Town.StayMax = time.Minute, time.Minute
+		cfg.Persona.Town.FarmMin, cfg.Persona.Town.FarmMax = spell, spell
+	}
+	workshop := func(cfg *botclient.BrainConfig, spell time.Duration) {
+		cfg.Persona.Workshop = botclient.WorkshopPersona().Workshop
+		cfg.Persona.Workshop.HuntMin, cfg.Persona.Workshop.HuntMax = spell, spell
+		cfg.Persona.Workshop.TownMin, cfg.Persona.Workshop.TownMax = time.Hour, time.Hour
+	}
+	tests := []struct {
+		name string
+		edit func(*botclient.BrainConfig, time.Duration)
+		// from is where the spell starts.
+		from  time.Duration
+		spell time.Duration
+		trips bool
+	}{
+		{name: "a farming spell over", edit: rotating, from: time.Minute, spell: farm, trips: true},
+		{name: "a farming spell not over", edit: rotating, from: time.Minute, spell: time.Hour},
+		{name: "a hunting spell over", edit: workshop, spell: farm, trips: true},
+		{name: "a hunting spell not over", edit: workshop, spell: time.Hour},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			cfg := supplyConfig(t)
+			// The spot has no monster to kill: the bot holds it all the same.
+			cfg.Persona.Spots.Idle = 4 * time.Hour
+			tc.edit(&cfg, tc.spell)
+			s := newSpec(t, cfg)
+			self := me(0, 5, 0)
+			self.Pos, self.MaxLoad = botclient.GateFrom, 100000
+			s.enter(self, supplyBag())
+			frames := byRule(s.timed(farm+3*time.Minute), "supply")
+			if got := len(frames) > 0; got != tc.trips {
+				t.Fatalf("supply trip = %v, want %v: %v", got, tc.trips, frames)
+			}
+			if tc.trips {
+				over := tc.from + tc.spell
+				if at := frames[0].at; at < over || at > over+botclient.SupplyCheck+10*time.Second {
+					t.Errorf("the trip began %s in, want at the first check after the spell's end at %s", at, over)
+				}
+			}
+		})
+	}
+}
+
 // Features: supplytrip, trip, deathpenalty, gear, warehouse, shop.
 //
 // TestSpecSupplyCauseOfFeature: the causes that belong to another feature
@@ -218,9 +374,9 @@ func TestSpecSupplyCauseOfFeature(t *testing.T) {
 //
 // TestSpecSupplyScroll: a bot with a Scroll of Escape reads it once, by the
 // supply rule, within the check that finds its cause; every rule after the
-// read is held until the teleport, though a monster hits the bot while the
-// recall runs; the teleport ends the trip as an arrival in town, once, and
-// the bot sends no scroll after it.
+// read is held until the teleport, though a monster hits the bot in combat
+// while the recall runs and after its cast; the teleport ends the trip as an
+// arrival in town, once, and the bot sends no scroll after it.
 func TestSpecSupplyScroll(t *testing.T) {
 	arrivals := 0
 	cfg := supplyConfig(t)
@@ -234,19 +390,25 @@ func TestSpecSupplyScroll(t *testing.T) {
 	if late := s.now.Sub(gone); late > botclient.SupplyCheck+10*time.Second {
 		t.Fatalf("the scroll was read %s after the cause, want within a check", late)
 	}
-	// The recall runs, and a monster hits the bot while it does.
-	s.feed(recall, monster(supplyMob, supplyMobNPC, botclient.Point{X: botclient.GateFrom.X + 100}))
+	// The recall runs, and a monster hits the bot while it does: the bot is in
+	// combat, where rule "attacked" would answer each hit were it not held.
+	s.feed(recall, monster(supplyMob, supplyMobNPC, botclient.Point{X: botclient.GateFrom.X + 100}), botclient.AutoAttackStart{ObjectID: selfID})
+	hit := botclient.Attack{AttackerID: supplyMob, Hits: []botclient.AttackHit{{TargetID: selfID, Damage: 1}}}
 	var held []tripFrame
 	for range 4 {
-		s.feed(botclient.Attack{AttackerID: supplyMob, Hits: []botclient.AttackHit{{TargetID: selfID, Damage: 1}}})
+		s.feed(hit)
 		held = append(held, s.timed(4*time.Second)...)
 	}
 	if len(held) > 0 {
 		t.Fatalf("frames while the recall runs: %v, want every rule held", held)
 	}
+	// The cast ends at 20 s; the hold goes on past it, for the landing.
 	land := botclient.Point{X: botclient.TravelDest}
-	s.feed(botclient.Attack{AttackerID: supplyMob, Hits: []botclient.AttackHit{{TargetID: selfID, Damage: 1}}})
-	s.timed(5 * time.Second)
+	s.feed(hit)
+	held = append(held, s.timed(5*time.Second)...)
+	if len(held) > 0 {
+		t.Fatalf("frames in the wait after the recall's cast: %v, want every rule held", held)
+	}
 	s.feed(botclient.TeleportToLocation{ObjectID: selfID, Pos: land})
 	after := s.timed(20 * time.Minute)
 	if arrivals != 1 {
@@ -306,7 +468,7 @@ func TestSpecSupplyNoTeleport(t *testing.T) {
 // Features: supplytrip, combat, walk.
 //
 // TestSpecSupplySafeWait: a monster that keeps hitting the bot holds the
-// scroll back: none is read, though the monster is fought, until
+// scroll back: none is read, the bot being out of combat, until
 // Supply.SafeWait has passed since the trip began, and then the trip walks
 // instead. Once the monster has stopped hitting for a while the scroll is
 // read.
@@ -348,6 +510,30 @@ func TestSpecSupplySafeWait(t *testing.T) {
 				t.Fatalf("the trip walked %s after the cause, want after SafeWait (2m)", first.at)
 			}
 		})
+	}
+}
+
+// Features: supplytrip, combat.
+//
+// TestSpecSupplyInCombat: a bot in combat with the monster that hits it
+// answers the fight by rule "attacked" and reads no scroll, though the trip
+// is due and SafeWait has passed. (The walk SafeWait gives out the bot
+// out of combat is not seen in combat: recorded on #1160.)
+func TestSpecSupplyInCombat(t *testing.T) {
+	hit := botclient.Attack{AttackerID: supplyMob, Hits: []botclient.AttackHit{{TargetID: selfID, Damage: 1}}}
+	s := newSpec(t, supplyConfig(t))
+	s.runsOutOfPotions(supplyScroll(), monster(supplyMob, supplyMobNPC, botclient.Point{X: botclient.GateFrom.X + 100}))
+	s.feed(botclient.AutoAttackStart{ObjectID: selfID})
+	var frames []tripFrame
+	for range 45 {
+		s.feed(hit)
+		frames = append(frames, s.timed(3*time.Second)...)
+	}
+	if len(byRule(frames, "attacked")) == 0 {
+		t.Errorf("no frame of rule attacked in the fight: %v", frames)
+	}
+	if use := reads(frames, scrollEscapeObj); len(use) > 0 {
+		t.Errorf("the scroll was read in combat: %v", use)
 	}
 }
 
@@ -473,7 +659,10 @@ func (s *spec) timedWalking(d time.Duration) []tripFrame {
 // TestSpecSupplyGap: a trip that ended where it began, by a teleport that
 // took the bot elsewhere or a gatekeeper that never answered, starts no
 // other for supplyTripGap, though its cause still holds and the bot is back
-// at its spot; then the next check starts one.
+// at its spot; then the next check starts one. Only the teleport row holds
+// supplyTripGap: after the gatekeeper that never answered the travel errand
+// shuns its gatekeepers for a while, so that row holds the retry after a
+// failed gatekeeper trip, and passes with the gap removed.
 func TestSpecSupplyGap(t *testing.T) {
 	tests := []struct {
 		name string

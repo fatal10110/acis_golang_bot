@@ -28,8 +28,14 @@ func preparedRules(frames []tripFrame) []string {
 }
 
 // shopsFirst reports whether rules begin with the shop's frames: the gate
-// held the spot back. shopless is the spot's frames only: it was open.
+// held the spot back. shopThenSpot is the shop's frames and then the spot's:
+// the gate opened when the visit was over. shopless is the spot's frames
+// only: it was open.
 func shopsFirst(rules []string) bool { return len(rules) > 0 && rules[0] == "shop" }
+
+func shopThenSpot(rules []string) bool {
+	return len(rules) == 2 && rules[0] == "shop" && rules[1] == "spot"
+}
 
 func shopless(rules []string) bool { return len(rules) == 1 && rules[0] == "spot" }
 
@@ -42,7 +48,8 @@ func potionsTo(n int32) botclient.InventoryUpdate {
 //
 // TestSpecTownPrepLogin: a farmer that logs in short of a supply a
 // merchant in reach sells, and with the adena to pay it, shops first and
-// claims its spot only when the visit is over. One stocked up to its trip
+// claims its spot only when the visit is over (the shop frames, then the
+// spot: the gate opens on the end of the shop round). One stocked up to its trip
 // targets, one that cannot pay and one whose supply no merchant sells claim
 // their spot at once.
 func TestSpecTownPrepLogin(t *testing.T) {
@@ -53,7 +60,7 @@ func TestSpecTownPrepLogin(t *testing.T) {
 		noShops bool
 		opens   func([]string) bool
 	}{
-		{name: "short, sold in reach, paid", potions: 10, adena: 100000, opens: shopsFirst},
+		{name: "short, sold in reach, paid", potions: 10, adena: 100000, opens: shopThenSpot},
 		{name: "targets met", potions: 100, adena: 100000, opens: shopless},
 		{name: "broke", potions: 10, opens: shopless},
 		{name: "short of what no merchant sells", potions: 10, adena: 100000, noShops: true, opens: shopless},
