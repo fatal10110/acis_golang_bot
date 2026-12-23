@@ -92,8 +92,12 @@ func TestFarWalkClaimsTheNearestSafe(t *testing.T) {
 	if !ok {
 		t.Fatal("off the navigation")
 	}
+	s.visit.tiered = true // a lower trip's mark, to be cleared by a spot of the bot's level
 	if !s.claimFar(here, at(0)) {
 		t.Fatal("no far walk claimed")
+	}
+	if s.visit.tiered {
+		t.Error("tiered still set after a far walk to a spot of the bot's level")
 	}
 	if f := s.Farm(); !f.Held || f.Spot != 0 {
 		t.Errorf("farm %+v, want the far spot", f)
