@@ -22,15 +22,42 @@ import (
 // down to level 3, at the start and at the end.
 func TestLiveTrainer(t *testing.T) {
 	t.Parallel()
+	liveTrainer(t, "t", armPresent)
+}
+
+// TestLiveTrainerHunterTown is TestLiveTrainer for the hunter with the town errands on the
+// present brain (#1161): its trainer errand.
+func TestLiveTrainerHunterTown(t *testing.T) {
+	t.Parallel()
+	liveTrainer(t, "tr", armTownPresent)
+}
+
+// TestLiveTrainerNewBrain is TestLiveTrainerHunterTown on the new brain (internal/brain):
+// the same persona, character, steps and assertions, a bot of its own account.
+func TestLiveTrainerNewBrain(t *testing.T) {
+	t.Parallel()
+	liveTrainer(t, "tr", armTownNewBrain)
+}
+
+// liveTrainer is the scenario of TestLiveTrainer for a bot of arm, an account of the group
+// beside the arm's suffix.
+func liveTrainer(t *testing.T, group string, arm supplyArm) {
 	tg := Live(t, NeedGM, NeedDatapack)
 	alone(t, &townNPCs)
 	ctx := scenarioCtx(t, 20*time.Minute)
 	travel, _ := townData(t, tg)
 	gm := enterGM(t, ctx, tg)
-	account, _ := tg.Account("t", 1)
-	f := runTownBot(t, ctx, tg, account, &botclient.HumanMystic, travel, func(p *botclient.Persona) {
+	account, _ := tg.Account(group+arm.suffix, 1)
+	f := runTownBotOn(t, ctx, tg, account, arm, &botclient.HumanMystic, travel, func(p *botclient.Persona) {
 		// No merchant visits: the GM supplies the spellbook.
 		p.Shop = botclient.ShopPolicy{}
+		if arm.persona != nil {
+			// The Damage role's kit learns a mystic's attacks, not Heal
+			// (which is the Support role's): the scenario's subject is the
+			// trainer errand and Heal's levels, so the persona table pins
+			// the skill, as the class change scenario pins its symbols.
+			p.LearnSkills = map[int32][]int32{botclient.HumanMystic.ID: {skillHeal}}
+		}
 	})
 	t.Cleanup(func() { gmReset(t, gm, f) })
 
@@ -63,6 +90,11 @@ func TestLiveTrainer(t *testing.T) {
 			return fmt.Sprintf("no AcquireSkillList (rule %q)", rule)
 		case rule == "train":
 			return "the visit goes on"
+		case asked && skillLevel(f, skillHeal) < healAt1:
+			// The trainer asked for its book and the GM gave it: the bot's
+			// next visit learns the skill (a character that has never learned
+			// Heal, a fresh account, takes this way).
+			return fmt.Sprintf("waits to learn Heal after its book (level %d)", skillLevel(f, skillHeal))
 		}
 		return ""
 	})

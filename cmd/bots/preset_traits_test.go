@@ -18,7 +18,7 @@ func TestPresetTraits(t *testing.T) {
 	support := botregistry.Traits{SeatsHealer: true, PlaysSupport: true}
 	workshop := botregistry.Traits{KeepersOnly: true, ReceivesByTargets: true}
 	want := map[string]botregistry.Traits{
-		"farmer": {}, "support": support, "town": {}, "merchant": {}, "crafter": {}, "workshop": workshop, "pvp": {}, "hunter": {}, "hunter-supplies": {},
+		"farmer": {}, "support": support, "town": {}, "merchant": {}, "crafter": {}, "workshop": workshop, "pvp": {}, "hunter": {}, "hunter-supplies": {}, "hunter-town": {},
 	}
 	if len(want) != len(presets) {
 		t.Fatalf("%d presets in the catalog, %d here", len(presets), len(want))

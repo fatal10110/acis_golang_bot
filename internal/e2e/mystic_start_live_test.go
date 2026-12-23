@@ -26,16 +26,41 @@ const opMoveBackward = opcode.GameClientMoveBackwardToLocation
 // start is its own restart area.
 func TestLiveMysticStart(t *testing.T) {
 	t.Parallel()
+	liveMysticStart(t, "hm", armPresent)
+}
+
+// TestLiveMysticStartHunterTown is TestLiveMysticStart for the hunter with the town errands
+// on the present brain (#1161): its trainer errand from the start point.
+func TestLiveMysticStartHunterTown(t *testing.T) {
+	t.Parallel()
+	liveMysticStart(t, "hm", armTownPresent)
+}
+
+// TestLiveMysticStartNewBrain is TestLiveMysticStartHunterTown on the new brain
+// (internal/brain): the same persona, steps and assertions, a bot of its own account.
+func TestLiveMysticStartNewBrain(t *testing.T) {
+	t.Parallel()
+	liveMysticStart(t, "hm", armTownNewBrain)
+}
+
+// liveMysticStart is the scenario of TestLiveMysticStart for a bot of arm, an account of the
+// group beside the arm's suffix.
+func liveMysticStart(t *testing.T, group string, arm supplyArm) {
 	tg := Live(t, NeedGM, NeedDatapack)
 	alone(t, &townNPCs)
 	ctx := scenarioCtx(t, 15*time.Minute)
 	travel, _ := townData(t, tg)
 	gm := enterGM(t, ctx, tg)
-	account, _ := tg.Account("hm", 1)
-	f := runTownBot(t, ctx, tg, account, &botclient.HumanMystic, travel, func(p *botclient.Persona) {
+	account, _ := tg.Account(group+arm.suffix, 1)
+	f := runTownBotOn(t, ctx, tg, account, arm, &botclient.HumanMystic, travel, func(p *botclient.Persona) {
 		// No merchant or Newbie Guide visits: the trainer errand alone.
 		p.Shop = botclient.ShopPolicy{}
 		p.Newbie.MaxLevel = 0
+		if arm.persona != nil {
+			// The Damage role's kit learns a mystic's attacks, not Heal
+			// (TestLiveTrainer's arms pin it for the same reason).
+			p.LearnSkills = map[int32][]int32{botclient.HumanMystic.ID: {skillHeal}}
+		}
 	})
 	t.Cleanup(func() { gmReset(t, gm, f) })
 

@@ -156,6 +156,10 @@ var presets = []preset{
 		name: presetHunterSupplies, help: "the hunter with the supplies, a damage dealer: the hunting core, and in town it buys its shots, potions and Scrolls of Escape before it sets off, sells its loot to the merchants, restocks, and goes home by a Scroll of Escape when its supplies run low; no trainer, gear, party or market (needs -datapack)",
 		datapack: true, persona: botclient.HunterSuppliesPersona,
 	}, farms, walks),
+	profile(preset{
+		name: presetHunterTown, help: "the hunter with the supplies and the town errands, a damage dealer: the hunting core and the supplies, and in town it learns its skills from the trainers, wears and buys better gear, changes class and draws its dyes at the class master and the symbol maker, enchants its gear, rents a shadow weapon or exchanges for a dual one, asks the Newbie Guide, and stores at a warehouse; no gatekeeper hops (they need a town policy) and no Seven Signs sign-up (it needs named members), no clan, party or market (needs -datapack)",
+		datapack: true, persona: botclient.HunterTownPersona,
+	}, farms, walks),
 }
 
 // presetWorkshop is the workshop preset's name (-persona, -workshops).
@@ -163,6 +167,9 @@ const presetWorkshop = "workshop"
 
 // presetHunterSupplies is the hunter-supplies preset's name (-persona).
 const presetHunterSupplies = "hunter-supplies"
+
+// presetHunterTown is the hunter-town preset's name (-persona).
+const presetHunterTown = "hunter-town"
 
 // damagePersona is the farmer and merchant presets' persona: the default
 // one in the Damage role, which farms alone and takes its race's damage

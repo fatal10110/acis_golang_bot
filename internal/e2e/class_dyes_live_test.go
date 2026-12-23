@@ -36,6 +36,26 @@ const (
 // scenario.
 func TestLiveClassChangeDyes(t *testing.T) {
 	t.Parallel()
+	liveClassChangeDyes(t, "cd", armPresent)
+}
+
+// TestLiveClassChangeDyesHunterTown is TestLiveClassChangeDyes for the hunter with the town errands on the
+// present brain (#1161): its class change and dyes errands.
+func TestLiveClassChangeDyesHunterTown(t *testing.T) {
+	t.Parallel()
+	liveClassChangeDyes(t, "cd", armTownPresent)
+}
+
+// TestLiveClassChangeDyesNewBrain is TestLiveClassChangeDyesHunterTown on the new brain (internal/brain):
+// the same persona, character, steps and assertions, a bot of its own account.
+func TestLiveClassChangeDyesNewBrain(t *testing.T) {
+	t.Parallel()
+	liveClassChangeDyes(t, "cd", armTownNewBrain)
+}
+
+// liveClassChangeDyes is the scenario of TestLiveClassChangeDyes for a bot of arm, an account of the group
+// beside the arm's suffix.
+func liveClassChangeDyes(t *testing.T, group string, arm supplyArm) {
 	tg := Live(t, NeedGM, NeedDatapack)
 	alone(t, &townNPCs)
 	ctx := scenarioCtx(t, 30*time.Minute)
@@ -43,18 +63,18 @@ func TestLiveClassChangeDyes(t *testing.T) {
 	gm := enterGM(t, ctx, tg)
 	masterAt(t, ctx, gm)
 
-	account := freshAccount(tg, "cd")
+	account := freshAccount(tg, group+arm.suffix)
 	f := runWatched(t, ctx, tg, account, botSetup{
 		class: &botclient.HumanFighter,
 		persona: func() botclient.Persona {
-			p := botclient.DefaultPersona()
+			p := arm.base()
 			p.IdleChance = 0
 			errandsOff(&p)
-			p.ClassChange = botclient.DefaultPersona().ClassChange
+			p.ClassChange = arm.base().ClassChange
 			// The flow under test, not the branch choice (#328): the
 			// persona pins the line, Warrior then Gladiator.
 			p.ClassChange.Builds = map[int32]int32{botclient.HumanFighter.ID: classWarrior, classWarrior: classGladiator}
-			p.Dyes = botclient.DefaultPersona().Dyes
+			p.Dyes = arm.base().Dyes
 			// The flow under test, not the model's choice of symbols
 			// (dyeDraws): the persona table pins them.
 			p.Dyes.Symbols = map[int32][]int32{
@@ -63,7 +83,8 @@ func TestLiveClassChangeDyes(t *testing.T) {
 			}
 			return p
 		},
-		brain: withTravel(travel),
+		brain:   withTravel(travel),
+		session: arm.session,
 	})
 	t.Cleanup(func() {
 		if t.Failed() {
