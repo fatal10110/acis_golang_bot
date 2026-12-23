@@ -46,10 +46,13 @@ import (
 // onto the heap. A file built for another geodata cache, doors.xml, cluster
 // side or water is stale and refused, as is a corrupt one. Format 9 (#640)
 // keeps format 8's layout: it refuses the caches built before the default
-// covered cost rose from 10 to 100.
+// covered cost rose from 10 to 100. Format 10 (#1397) keeps it too: it
+// refuses the caches built before a crossing needed the step chain's floor
+// to be its landing (Planner.crossDry), which joined cells across a ledge
+// the chain refuses.
 const (
 	navMagic       = "ACISNAV\x00"
-	navVersion     = 9
+	navVersion     = 10
 	navHeaderSize  = 72
 	clusterRecSize = 12
 	nodeRecSize    = 28
