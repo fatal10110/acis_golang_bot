@@ -3,10 +3,10 @@
 // present brain's gear_model.go, gear_sets.go, gear_second.go,
 // gear_plan_cache.go, pvp_gear.go, the slot, score, beats and plan parts of
 // gear.go, and piecePrice, pieceCost, pieceSpend, planPieces, shopPlan and
-// shopGoal of market_listing.go. It has no entry yet: the errand (ruleGear, the
-// any-town trip, the second set's withdrawal) and the feature's registration are
-// the next lane's, and they live in this package, so they read what is here
-// without an export.
+// shopGoal of market_listing.go, and of the errand that wears the best carried piece
+// (ruleGear, with its take-off guard), the any-town trip (gear_town.go) and the second
+// set's withdrawal (setFetchRows, queueSetFetch). The entry is
+// internal/brain/feature_gear.go.
 //
 // What it answers, for the features above and the errand:
 //
@@ -21,8 +21,7 @@
 // What a feature above gives it that is not a want is a field of Hooks, each with
 // an off answer: the market's listings (the price hook; off is no market), the
 // exchange's offers and the clan member's hold. The bot's own warehouse is a
-// package below gear that is not on main yet: gear's own entry fills its hook from
-// the warehouse's status. Wire sets the hooks of the packages below that gear
+// package below gear: gear's own entry fills its hook from the warehouse's status. Wire sets the hooks of the packages below that gear
 // owns.
 //
 // The package starts no goroutine and sends no frame: it only reads the world

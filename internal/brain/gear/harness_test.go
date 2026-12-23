@@ -1,13 +1,19 @@
 package gear
 
 import (
+	"log/slog"
 	"slices"
 	"testing"
 	"time"
 
 	"github.com/fatal10110/acis_golang_bot/internal/botclient"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/facts"
+	"github.com/fatal10110/acis_golang_bot/internal/brain/shop"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/shots"
+	"github.com/fatal10110/acis_golang_bot/internal/brain/spots"
+	"github.com/fatal10110/acis_golang_bot/internal/brain/supplytrip"
+	"github.com/fatal10110/acis_golang_bot/internal/brain/trip"
+	"github.com/fatal10110/acis_golang_bot/internal/brain/warehouse"
 	"github.com/fatal10110/acis_golang_bot/internal/datapack"
 )
 
@@ -216,6 +222,16 @@ type rig struct {
 	hook Hooks
 	// shots is the shots package of a test that has one (withShots), nil otherwise.
 	shots *shots.Shots
+	// wh is the warehouse of a test that has one (withWarehouse), log the log of one
+	// that reads it (logged); nil otherwise.
+	wh  *warehouse.Warehouse
+	log *slog.Logger
+	// trip, shop and supply are the packages a test that needs them builds over the rig
+	// (withTrip, withShop, withSupply); nil otherwise, which is that feature off.
+	trip   *trip.Trip
+	shop   *shop.Shop
+	supply *supplytrip.SupplyTrip
+	spots  *spots.Spots
 }
 
 // newRig is a rig for a bot of class at level 20 wearing the class entry gc, with the
@@ -244,7 +260,8 @@ func newRigDP(t *testing.T, dp *datapack.Datapack, class int32, gc botclient.Gea
 // rebuild makes the gear again from the rig's fields, keeping its hooks.
 func (r *rig) rebuild() {
 	r.g = New(Deps{
-		World: r.w, Persona: r.p, Cfg: r.cfg, Hooks: r.hook, Shots: r.shots,
+		World: r.w, Persona: r.p, Cfg: r.cfg, Hooks: r.hook, Shots: r.shots, Warehouse: r.wh, Log: r.log,
+		Trip: r.trip, Shop: r.shop, SupplyTrip: r.supply, Spots: r.spots,
 		Build: func() facts.Build { return facts.Build{Build: botclient.Build{Kit: r.kit, Role: r.p.Role}} },
 	})
 }

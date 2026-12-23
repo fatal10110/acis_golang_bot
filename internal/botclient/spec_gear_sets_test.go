@@ -288,7 +288,7 @@ func TestSpecGearLoopRecorded(t *testing.T) {
 				cfg := specConfig()
 				cfg.Travel = botclient.GearLoopTravel()
 				var logs gearLogged
-				s := newSpecOf(t, cfg, botclient.LoggingBrain(slog.New(&logs)))
+				s := newSpecLogged(t, cfg, slog.New(&logs))
 				s.enter(me(tt.class, 20, 0), botclient.ItemList{Items: items},
 					botclient.SkillList{Skills: []botclient.KnownSkill{{ID: gearExpertise, Level: 1, Passive: true}}})
 				used := gearSetsWear(s, items, 2)

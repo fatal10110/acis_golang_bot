@@ -92,7 +92,7 @@ func TestSpecOrderPartyTripBeforeApply(t *testing.T) {
 	}
 }
 
-// Features: partybuffer, party.
+// Features: partybuffer.
 //
 // A kit buff that lapsed on a member is told by the list the member's new one
 // replaces.

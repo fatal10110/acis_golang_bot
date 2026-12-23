@@ -256,7 +256,7 @@ func member(id int32, name string) botclient.PartyMember {
 	return botclient.PartyMember{ObjectID: id, Name: name, HP: 100, MaxHP: 100, MP: 100, MaxMP: 100, Level: 15}
 }
 
-// Features: partybuffer, kernel.
+// Features: party, partybuffer, kernel.
 //
 // A buffer out of town with its bot party starts no errand that would take it
 // from them: that is read before the first rule.
