@@ -359,32 +359,32 @@ limits check on each as on the present brain). 129 more carry a tag the table co
 feature the new brain does not have, and are not registered; each waits for the lane of the features it
 lacks, and none changed for the new brain. Each by the features it lacks (names without `TestSpec`):
 
- `arena`: `ArenaAttackedFightsBackByItsOwnRule`, `ArenaDeathsKeepTheTripUntilTheFifth`, `ArenaDoesNotFightBelowItsStandLevels`, `ArenaFightsPlayersOfItsTierInside`, `ArenaFightsTheNearestPlayer`, `ArenaTripReleasesTheSpot`.
- `crafting`: `RestCrafter`.
- `demand`: `StatusOrders`.
- `duels`: `HunterDeclinesADuel`.
- `gear`: `CastCoolHoldsTheBot`, `EscapeTownGearTrip`, `GearSetsBySpot`, `GearTownFare`, `GroundLootTakesBetterGear`, `ShopBowArrowsFirst`, `ShopPicksTheMerchantOfTheFirstWants`, `SwingLastsByHeldWeapon`.
- `olympiad`: `ClassChangeGMSetClass`, `ClassChangeNoble`, `ClassChangeNobleBeforeProfession`, `ClassChangeNobleDue`, `OlympiadControlFlaggedAttackerOutsideAMatch`, `OlympiadFightsTheDrawnOpponent`.
- `party`: `BuffPotionMember`, `DeathRestartReason`, `DeathRestartRetryLogsOnce`, `ErrandHoldsInTown`, `ErrandPartyCall`, `ErrandPartyCallLanding`, `LootTwoBotsTakeDifferentItems`, `OrderJoinTripBeforeFollowTrip`, `OrderPlayerTownBeforeRules`, `OrderSpotJoinAfterApply`, `OrderSpotWeightAfterApply`, `PartyClaimInviteMe`, `PartyClaimInviteMeInvitation`, `PartyClaimKeptInParty`, `PartyClaimLeaderChange`, `PartyClaimOneLeaderPerBot`, `PartyClaimReleasedWhenPartyEnds`, `PartyDropJunkIsNotTraded`, `PartyDropLeftSaysWhy`, `PartyDropOnlyTheDeliberateOne`, `PartyDropOwnShedStaysDropped`, `PartyDropQueuedThenStay`, `PartyDropShedIsNotTradedBack`, `PartyDropTakenWhateverPolicy`, `PickOrderClaims`, `RestAndSupport`, `RestCauses`, `RestCommanderHit`, `RestLeaderEngages`, `RestLevelsMemberKeepsRow`, `RestPartyGap`, `RestPartyGapAssistsUncast`, `RestPartyGapCastsNothing`, `RestPartyGapPullsNothing`, `RestPartyGapSummonsNothing`, `RestPartyLeader`, `RestPartyLeaderHealerRunsDry`, `RestPartyMember`, `RestPartyPvP`, `RestPartyToggles`, `RestPlainHitMeleePolicy`, `RestStaleEngage`, `SessionDeathInPartyWaits`, `ShopWantsRaiseScrolls`, `SpotTablePartyStay`, `Status`, `SwitchPartyOrders`, `SwitchPartyWhisper`.
- `partybuffer`: `OrderBufferStaysBeforeRules`, `RestRebuffKeepsCombatRebuff`, `RestRebuffKeepsHeal`, `RestRebuffKeepsRows`, `RestRebuffLevel`, `RestRebuffMembers`, `RestRebuffPartyBuff`, `RestRebuffSongs`.
- `partyrooms`: `PartyRoomFill`, `PartyRoomGivesUpAndRetries`, `PartyRoomIgnoresOtherMessages`, `PartyRoomInviteAccepted`, `PartyRoomInviteAnsweredOnWaitingList`, `PartyRoomInviteDeclined`, `PartyRoomInviteNoListTurn`, `PartyRoomInviteNoPartyInvitation`, `PartyRoomInviteWhileAsked`, `PartyRoomRefusedJoin`.
- `playerhunting`: `HuntAttacksFlaggedAndKarmaPlayersOfItsTier`, `HuntAvoidsItsKillerForHalfAnHour`, `HuntHoldsBack`, `HuntNeedsItsModes`, `HuntPKModeTakesOneVictimAnHour`, `HuntPicksTheNearestPlayer`, `HuntTakesAWarEnemy`, `HuntWaitsForTheFightAndTheStandLevels`, `OrderPvPAfterApply`.
- `siege`: `GateHoldsWhenTheWriteIsLate`, `SiegeDeathsKeepTheBotInUntilTheFifth`, `SiegeDefenderFightsAttackers`, `SiegeFightsTheOtherSide`, `SiegeKeepsSpotsOutOfARunningBattlefield`, `SiegeLeavingBotFightsBack`, `SiegeListsKeepTheBypassGate`, `SiegeNeverFightsItsOwnSideBack`.
- `store`: `ErrandStatusStore`, `StateStore`.
- `trade`: `ErrandTradeRequestHunter`, `ErrandTradeRequestShop`, `ErrandTradeRequestSupply`, `ErrandTradeRequestTrainer`, `SessionPrompts`.
- `workshop`: `SupplyCauseSpell`.
- `clan, crafting, duels, gear, party, partyrooms, project, sevensigns, store, warehouse, workshop`: `SwitchFeatureOff`.
- `crafting, market, store`: `SessionReleasesAtEachEnd`, `SessionRunReleasesBeforeItReturns`.
- `crafting, party`: `RestPartyCraftRest`.
- `duels, trade`: `StateDuel`.
- `gear, warehouse`: `SupplyCauseOfFeature`.
- `party, partybuffer`: `RestPartyGapReachesNobody`.
- `party, partybuffer, valuables, walk`: `BrainMetrics`.
- `party, partyrooms`: `ErrandPartyInvitationShop`, `ErrandPartyInvitationSupply`, `ErrandPartyInvitationTrainer`.
- `party, partyrooms, store`: `ErrandPartyInvitationStore`.
- `party, trade`: `StateBotParty`.
- `party, walk`: `ForeignBlockedCorrectionBeforeASegmentsAnswer`.
- `project, valuables, workshop`: `Inspection`.
+- `arena`: `ArenaAttackedFightsBackByItsOwnRule`, `ArenaDeathsKeepTheTripUntilTheFifth`, `ArenaDoesNotFightBelowItsStandLevels`, `ArenaFightsPlayersOfItsTierInside`, `ArenaFightsTheNearestPlayer`, `ArenaTripReleasesTheSpot`.
+- `crafting`: `RestCrafter`.
+- `demand`: `StatusOrders`.
+- `duels`: `HunterDeclinesADuel`.
+- `gear`: `CastCoolHoldsTheBot`, `EscapeTownGearTrip`, `GearSetsBySpot`, `GearTownFare`, `GroundLootTakesBetterGear`, `ShopBowArrowsFirst`, `ShopPicksTheMerchantOfTheFirstWants`, `SwingLastsByHeldWeapon`.
+- `olympiad`: `ClassChangeGMSetClass`, `ClassChangeNoble`, `ClassChangeNobleBeforeProfession`, `ClassChangeNobleDue`, `OlympiadControlFlaggedAttackerOutsideAMatch`, `OlympiadFightsTheDrawnOpponent`.
+- `party`: `BuffPotionMember`, `DeathRestartReason`, `DeathRestartRetryLogsOnce`, `ErrandHoldsInTown`, `ErrandPartyCall`, `ErrandPartyCallLanding`, `LootTwoBotsTakeDifferentItems`, `OrderJoinTripBeforeFollowTrip`, `OrderPlayerTownBeforeRules`, `OrderSpotJoinAfterApply`, `OrderSpotWeightAfterApply`, `PartyClaimInviteMe`, `PartyClaimInviteMeInvitation`, `PartyClaimKeptInParty`, `PartyClaimLeaderChange`, `PartyClaimOneLeaderPerBot`, `PartyClaimReleasedWhenPartyEnds`, `PartyDropJunkIsNotTraded`, `PartyDropLeftSaysWhy`, `PartyDropOnlyTheDeliberateOne`, `PartyDropOwnShedStaysDropped`, `PartyDropQueuedThenStay`, `PartyDropShedIsNotTradedBack`, `PartyDropTakenWhateverPolicy`, `PickOrderClaims`, `RestAndSupport`, `RestCauses`, `RestCommanderHit`, `RestLeaderEngages`, `RestLevelsMemberKeepsRow`, `RestPartyGap`, `RestPartyGapAssistsUncast`, `RestPartyGapCastsNothing`, `RestPartyGapPullsNothing`, `RestPartyGapSummonsNothing`, `RestPartyLeader`, `RestPartyLeaderHealerRunsDry`, `RestPartyMember`, `RestPartyPvP`, `RestPartyToggles`, `RestPlainHitMeleePolicy`, `RestStaleEngage`, `SessionDeathInPartyWaits`, `ShopWantsRaiseScrolls`, `SpotTablePartyStay`, `Status`, `SwitchPartyOrders`, `SwitchPartyWhisper`.
+- `partybuffer`: `OrderBufferStaysBeforeRules`, `RestRebuffKeepsCombatRebuff`, `RestRebuffKeepsHeal`, `RestRebuffKeepsRows`, `RestRebuffLevel`, `RestRebuffMembers`, `RestRebuffPartyBuff`, `RestRebuffSongs`.
+- `partyrooms`: `PartyRoomFill`, `PartyRoomGivesUpAndRetries`, `PartyRoomIgnoresOtherMessages`, `PartyRoomInviteAccepted`, `PartyRoomInviteAnsweredOnWaitingList`, `PartyRoomInviteDeclined`, `PartyRoomInviteNoListTurn`, `PartyRoomInviteNoPartyInvitation`, `PartyRoomInviteWhileAsked`, `PartyRoomRefusedJoin`.
+- `playerhunting`: `HuntAttacksFlaggedAndKarmaPlayersOfItsTier`, `HuntAvoidsItsKillerForHalfAnHour`, `HuntHoldsBack`, `HuntNeedsItsModes`, `HuntPKModeTakesOneVictimAnHour`, `HuntPicksTheNearestPlayer`, `HuntTakesAWarEnemy`, `HuntWaitsForTheFightAndTheStandLevels`, `OrderPvPAfterApply`.
+- `siege`: `GateHoldsWhenTheWriteIsLate`, `SiegeDeathsKeepTheBotInUntilTheFifth`, `SiegeDefenderFightsAttackers`, `SiegeFightsTheOtherSide`, `SiegeKeepsSpotsOutOfARunningBattlefield`, `SiegeLeavingBotFightsBack`, `SiegeListsKeepTheBypassGate`, `SiegeNeverFightsItsOwnSideBack`.
+- `store`: `ErrandStatusStore`, `StateStore`.
+- `trade`: `ErrandTradeRequestHunter`, `ErrandTradeRequestShop`, `ErrandTradeRequestSupply`, `ErrandTradeRequestTrainer`, `SessionPrompts`.
+- `workshop`: `SupplyCauseSpell`.
+- `clan, crafting, duels, gear, party, partyrooms, project, sevensigns, store, warehouse, workshop`: `SwitchFeatureOff`.
+- `crafting, market, store`: `SessionReleasesAtEachEnd`, `SessionRunReleasesBeforeItReturns`.
+- `crafting, party`: `RestPartyCraftRest`.
+- `duels, trade`: `StateDuel`.
+- `gear, warehouse`: `SupplyCauseOfFeature`.
+- `party, partybuffer`: `RestPartyGapReachesNobody`.
+- `party, partybuffer, valuables, walk`: `BrainMetrics`.
+- `party, partyrooms`: `ErrandPartyInvitationShop`, `ErrandPartyInvitationSupply`, `ErrandPartyInvitationTrainer`.
+- `party, partyrooms, store`: `ErrandPartyInvitationStore`.
+- `party, trade`: `StateBotParty`.
+- `party, walk`: `ForeignBlockedCorrectionBeforeASegmentsAnswer`.
+- `project, valuables, workshop`: `Inspection`.
 
 The errand tables of `spec_errands_test.go` are one test for each errand (the trainer with the bot of no
 errand, the supply trip, the store, the shop, the hunter), so a row registers with its own errand's feature:
