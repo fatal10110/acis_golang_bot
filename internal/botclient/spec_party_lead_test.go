@@ -118,6 +118,17 @@ func (fs plFrames) rulesOf(want botwire.ClientPacket) []string {
 	return out
 }
 
+// byRule is how many of the frames the rule wrote.
+func (fs plFrames) byRule(rule string) int {
+	n := 0
+	for _, f := range fs {
+		if f.rule == rule {
+			n++
+		}
+	}
+	return n
+}
+
 // countRaw is how many of the frames are exactly the bytes raw.
 func (fs plFrames) countRaw(raw []byte) int {
 	n := 0
@@ -288,6 +299,25 @@ func TestSpecPartyLeadRefusedWaitsToBeAskedAgain(t *testing.T) {
 	plWantNames(t, "invited after the retry", fs.invited(), "Abel")
 	if gap := fs.invites()[0].at.Sub(refused); gap < 30*time.Second {
 		t.Errorf("asked again %s after the refusal, want 30 s or more", gap)
+	}
+}
+
+// Features: party.
+//
+// A member who declined the invitation in the server's answer is asked again
+// 30 s after it, the InviteRetry, and not after the invitation's wait.
+func TestSpecPartyLeadDeclinedWaitsToBeAskedAgain(t *testing.T) {
+	s := plLead(t, "Abel")
+	plWantNames(t, "invited", s.plPlay(10*time.Second).invited(), "Abel")
+	declined := s.now
+	s.feed(botclient.JoinParty{Response: 0})
+	if got := s.plPlay(25 * time.Second).invited(); len(got) != 0 {
+		t.Fatalf("invited %q within 25 s of a decline, want nobody", got)
+	}
+	fs := s.plPlay(15 * time.Second)
+	plWantNames(t, "invited after the retry", fs.invited(), "Abel")
+	if gap := fs.invites()[0].at.Sub(declined); gap < 30*time.Second {
+		t.Errorf("asked again %s after the decline, want 30 s or more", gap)
 	}
 }
 
@@ -642,6 +672,8 @@ func TestSpecPartyJoinLeaderHandsOverToPlayers(t *testing.T) {
 				}
 				if asked == nil {
 					firstAt = f.at
+				} else if gap := f.at.Sub(lastAt); gap < 4*time.Second {
+					t.Errorf("%s asked %s after the last ask, want HandoverWait (4 s) or more", name, gap)
 				}
 				asked, lastAt = append(asked, name), f.at
 			}
@@ -779,7 +811,9 @@ func TestSpecPartySlotOrders(t *testing.T) {
 // unasked).
 func TestSpecPartySlotReplacesTheStandingOrder(t *testing.T) {
 	t.Run("a standing order", func(t *testing.T) {
-		s := newSpec(t, specConfig())
+		cfg := specConfig()
+		cfg.Nav = botclient.FixtureNav(t)
+		s := newSpec(t, cfg)
 		s.enter(me(0, 20, 0), leader)
 		if err := s.command(botclient.Command{Kind: botclient.CommandFollow, Arg: leaderName}); err != nil {
 			t.Fatal(err)
@@ -788,12 +822,22 @@ func TestSpecPartySlotReplacesTheStandingOrder(t *testing.T) {
 		if got := s.d.Bot().Status().Order.Kind; got != botclient.CommandFollow {
 			t.Fatalf("standing order %v, want follow", got)
 		}
+		// The control: under the follow order the bot walks after its leader.
+		s.feed(botclient.MoveToLocation{ObjectID: leaderID, Origin: leader.Pos, Dest: botclient.Point{X: 1500}})
+		if n := s.plPlay(10 * time.Second).byRule("follow"); n == 0 {
+			t.Fatal("no walk of rule follow after the leader under the follow order, want one")
+		}
 		if err := s.command(botclient.Command{Kind: botclient.CommandLead, Arg: "Abel"}); err != nil {
 			t.Fatal(err)
 		}
 		s.plPlay(10 * time.Second)
 		if st := s.d.Bot().Status(); st.Order.Kind != 0 || st.Party != "lead Abel" {
 			t.Fatalf("status order %v party %q, want the standing order gone and the lead set", st.Order, st.Party)
+		}
+		// The order is gone in the session too: the leader walks off and the bot stays.
+		s.feed(botclient.MoveToLocation{ObjectID: leaderID, Origin: leader.Pos, Dest: botclient.Point{X: 3000}})
+		if n := s.plPlay(10 * time.Second).byRule("follow"); n != 0 {
+			t.Fatalf("%d walks of rule follow under the lead order, want none", n)
 		}
 	})
 	t.Run("the join queue of a cleared lead", func(t *testing.T) {
@@ -822,8 +866,8 @@ func TestSpecPartyUnparty(t *testing.T) {
 			t.Fatal(err)
 		}
 		fs := s.plPlay(10 * time.Second)
-		if n := fs.count(botwire.ClientRequestWithdrawParty{}); n != 1 {
-			t.Fatalf("%d withdrawals, want 1", n)
+		if got := fs.rulesOf(botwire.ClientRequestWithdrawParty{}); !slices.Equal(got, []string{"command"}) {
+			t.Fatalf("withdrawals by rules %q, want one, by rule command", got)
 		}
 		if st := s.d.Bot().Status(); st.Party != "" || st.PartyLeft != "" {
 			t.Fatalf("status party %q left %q, want both empty after an unparty", st.Party, st.PartyLeft)
@@ -834,8 +878,8 @@ func TestSpecPartyUnparty(t *testing.T) {
 		if err := s.command(unparty); err != nil {
 			t.Fatal(err)
 		}
-		if n := s.plPlay(10 * time.Second).count(botwire.ClientRequestWithdrawParty{}); n != 1 {
-			t.Fatalf("%d withdrawals, want 1", n)
+		if got := s.plPlay(10 * time.Second).rulesOf(botwire.ClientRequestWithdrawParty{}); !slices.Equal(got, []string{"command"}) {
+			t.Fatalf("withdrawals by rules %q, want one, by rule command", got)
 		}
 	})
 	t.Run("a player's party", func(t *testing.T) {
@@ -847,8 +891,8 @@ func TestSpecPartyUnparty(t *testing.T) {
 		if err := s.command(unparty); err != nil {
 			t.Fatal(err)
 		}
-		if n := s.plPlay(10 * time.Second).count(botwire.ClientRequestWithdrawParty{}); n != 0 {
-			t.Fatalf("%d withdrawals from a player's party, want none", n)
+		if got := s.plPlay(10 * time.Second).rulesOf(botwire.ClientRequestWithdrawParty{}); got != nil {
+			t.Fatalf("withdrawals by rules %q from a player's party, want none", got)
 		}
 	})
 	t.Run("no order", func(t *testing.T) {
@@ -859,8 +903,8 @@ func TestSpecPartyUnparty(t *testing.T) {
 		if err := s.command(unparty); err != nil {
 			t.Fatal(err)
 		}
-		if n := s.plPlay(10 * time.Second).count(botwire.ClientRequestWithdrawParty{}); n != 0 {
-			t.Fatalf("%d withdrawals with no order, want none", n)
+		if got := s.plPlay(10 * time.Second).rulesOf(botwire.ClientRequestWithdrawParty{}); got != nil {
+			t.Fatalf("withdrawals by rules %q with no order, want none", got)
 		}
 	})
 }
@@ -909,7 +953,7 @@ func TestSpecPartySlotEndsInAPlayersParty(t *testing.T) {
 		if n := fs.count(botwire.ClientRequestWithdrawParty{}); n != 0 {
 			t.Errorf("%d withdrawals from the stranger's party, want none", n)
 		}
-		if got := fs.invited(); len(got) > 1 {
+		if got := fs.invited(); len(got) > 0 {
 			t.Errorf("invited %q after joining the stranger's party, want nobody more", got)
 		}
 		if st := s.d.Bot().Status(); st.Party != "" || st.PartyLeft != "left" {
@@ -1039,8 +1083,12 @@ func TestSpecPartyInviteMeOnlyByASupportMember(t *testing.T) {
 			}
 			s.feed(plTell(strangerID, tc.from, "invite me"))
 			fs := s.plPlay(10 * time.Second)
-			if got := fs.count(botwire.ClientRequestWithdrawParty{}) == 1; got != tc.withdraw {
-				t.Errorf("withdrew = %v, want %v", got, tc.withdraw)
+			want := []string(nil)
+			if tc.withdraw {
+				want = []string{"command"}
+			}
+			if got := fs.rulesOf(botwire.ClientRequestWithdrawParty{}); !slices.Equal(got, want) {
+				t.Errorf("withdrawals by rules %q, want %q", got, want)
 			}
 			whispered := slices.Contains(fs.tells(), tc.from+": invite me")
 			if whispered != tc.whisper {
@@ -1178,6 +1226,35 @@ func TestSpecPartyChannelNewsOutsideAChannel(t *testing.T) {
 	for _, f := range s.plPlay(2 * time.Minute) {
 		if f.rule == "channel" {
 			t.Fatalf("asked %x with no channel open, want nothing", f.raw)
+		}
+	}
+}
+
+// Features: party, arena.
+//
+// In an arena the bot keeps its channel's lists fresh: once the overview and a
+// party's list are a minute old it asks for both again, by the rule channel,
+// and not before (the news of a party's new leader or a joined member is not
+// reported); the member lists outside an arena are asked for once.
+func TestSpecPartyChannelRefreshesInAnArena(t *testing.T) {
+	list := botwire.EncodeRequestExMPCCShowPartyMembersInfo(plBethID)
+	s, _ := arenaSpecInside(t, arenaSpecConfig(t))
+	s.feed(botclient.ExOpenMPCC{})
+	s.plPlay(10 * time.Second)
+	s.feed(plOverview(3, botclient.ChannelPartyRow{LeaderName: "Beth", LeaderID: plBethID, Count: 1}))
+	s.plPlay(5 * time.Second)
+	s.feed(botclient.ExMPCCShowPartyMemberInfo{Members: []botclient.ChannelMember{{ObjectID: plBethID}}})
+	early := s.plPlay(50 * time.Second)
+	if n := early.count(plOverviewAsk) + early.countRaw(list); n != 0 {
+		t.Fatalf("%d asks within 50 s of the lists, want none", n)
+	}
+	late := s.plPlay(20 * time.Second)
+	if late.count(plOverviewAsk) != 1 || late.countRaw(list) != 1 {
+		t.Fatalf("%d overview asks and %d asks for Beth's list in the next 20 s, want one each", late.count(plOverviewAsk), late.countRaw(list))
+	}
+	for _, f := range late {
+		if f.rule != "channel" {
+			t.Errorf("frame of rule %q, want only rule channel", f.rule)
 		}
 	}
 }
