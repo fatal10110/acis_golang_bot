@@ -15,5 +15,11 @@ func init() {
 		TestSpecHunterSpotWalksBack,
 		TestSpecPassesOverClaimedSpot,
 		TestSpecHunterSpotWaitsForTheFight,
+		TestSpecIdleTripToALowerSpot,
+		TestSpecIdleTripNoTripWithALowerSpotInReach,
+		TestSpecIdleTripDoesNotLoop,
+		TestSpecIdleTripStaysInThePolicy,
+		TestSpecIdleTripGivesBackTheHeldSpot,
+		TestSpecIdleTripClaimsTheTierItWentFor,
 	)
 }

@@ -146,6 +146,50 @@ func (t *Trip) StarterTrip(here walk.NavPoint, now time.Time, onward int) bool {
 	return t.PlanPath(here, now, nil, 0, tiers...)
 }
 
+// LowerTrip is StarterTrip for a solo bot that fits no spot of its level by the
+// model, holds none that fits and has no spot under its level window in walking
+// reach (the spots' lower claim found none, #1425): the gatekeeper takes it to
+// one, so a bot in Rune or Goddard whose spots of its level all fail the model
+// does not stand idle till a party order. Its goal is a spot that passes the
+// lower fit with room for it under the cap, else, with SpotPolicy.Overflow,
+// within the spot's limit, as the lower claim takes it: the tiers of
+// botclient.LowerTier (the spots 11 to 20 levels under the bot first, then those
+// further under, then the nearer ones; the outcome log it comes from is there),
+// each a search of its own, so the best tier comes first however
+// dearer its path (PlanQuery: the fare within TravelPolicy.MaxPrice and the adena
+// it carries, the gap since its last trip). It reports whether it planned a trip.
+//
+// onward is the trip's onward count before PlanTrip took it: a landing on the way
+// plans the next teleport at once. The lower claim after the landing ranks by the
+// same tiers, so it claims the goal's tier there and keeps to it (#1457). It is
+// Hooks.LowerTrip of the spots (D71 row 23).
+func (t *Trip) LowerTrip(here walk.NavPoint, now time.Time, onward int) bool {
+	if !t.on() || t.d.Spots == nil || t.d.Cfg.Spots == nil {
+		return false
+	}
+	defer t.d.Spots.CloseFights(t.d.Spots.OpenFights(now))
+	r := t.d.Cfg.Spots
+	t.onward = onward
+	level := int(t.d.World.Self.Level)
+	// The cheap checks go first: the model runs on a spot only of its tier.
+	tier := func(want int, room func(int) bool) func(int) bool {
+		return func(i int) bool {
+			sp := t.d.Spots.Spot(i)
+			return botclient.LowerTier(level, sp.MaxLevel) == want && room(i) && t.d.Spots.LowerFits(sp, now)
+		}
+	}
+	var tiers []func(int) bool
+	for want := range botclient.LowerTiers {
+		tiers = append(tiers, tier(want, func(i int) bool { return r.HasRoomFor(i, 1) }))
+	}
+	if t.d.Persona.Spots.Overflow {
+		for want := range botclient.LowerTiers {
+			tiers = append(tiers, tier(want, func(i int) bool { return r.WithinLimit(i, 1) }))
+		}
+	}
+	return t.PlanPath(here, now, nil, 0, tiers...)
+}
+
 // PlanPath is PlanTrip's search, its goal a fitting spot that one of tiers
 // passes when towns is nil, each tier a search of its own in order, else a
 // landing in one of towns: a destination within within of it (StoreTownRadius

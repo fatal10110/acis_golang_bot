@@ -36,7 +36,7 @@ func TestNilReceivers(t *testing.T) {
 	if a, ok := tr.Rule(t0); ok || a.Kind() != 0 {
 		t.Errorf("Rule of a nil Trip = %v %v, want no match", a.Kind(), ok)
 	}
-	if tr.PlanPath(zeroNav(), t0, nil, 0) || tr.StarterTrip(zeroNav(), t0, 0) {
+	if tr.PlanPath(zeroNav(), t0, nil, 0) || tr.StarterTrip(zeroNav(), t0, 0) || tr.LowerTrip(zeroNav(), t0, 0) {
 		t.Error("a nil Trip planned a trip")
 	}
 	if town := tr.EscapeTown(Point{}); town != nil || tr.TripStart() != nil {

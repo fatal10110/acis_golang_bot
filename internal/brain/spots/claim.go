@@ -7,6 +7,7 @@ import (
 	"slices"
 	"time"
 
+	"github.com/fatal10110/acis_golang_bot/internal/botclient"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/view"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/walk"
 	"github.com/fatal10110/acis_golang_bot/internal/datapack"
@@ -105,7 +106,12 @@ func (s *Spots) claimSpot(cands []Cand, now time.Time, here *walk.NavPoint) {
 				if own || unfit {
 					return
 				}
-			} else if s.claimLower(*here, now) || s.claimStarter(*here, now) || s.starterTrip(*here, now, onward) {
+			} else if s.claimLower(*here, now) || s.claimStarter(*here, now) {
+				return
+			} else if s.starterTrip(*here, now, onward) || s.lowerTrip(*here, now, onward) {
+				// A trip's bot gives back the spot it holds, as the planTrip branch
+				// above does: it neither blocks a place nor walks back.
+				s.leaveSpot()
 				return
 			} else if (!v.held || v.earning) && s.claimEarn(*here, now) {
 				return
@@ -133,6 +139,9 @@ func (s *Spots) claimSpot(cands []Cand, now time.Time, here *walk.NavPoint) {
 	s.endOnward()
 	s.leaveSpot()
 	lower := isLow(i)
+	if !lower {
+		v.tiered = false
+	}
 	v.idx, v.held, v.at, v.weight = i, true, candAt(all, i), w
 	if s.hooks.ClaimWantsAt == nil {
 		return
@@ -153,6 +162,42 @@ func (s *Spots) claimHuntSpot(here *walk.NavPoint, now time.Time) bool {
 
 func (s *Spots) starterTrip(here walk.NavPoint, now time.Time, onward int) bool {
 	return s.hooks.StarterTrip != nil && s.hooks.StarterTrip(here, now, onward)
+}
+
+// lowerTrip is the trip of a solo bot that fits no spot of its level by the model
+// and has none under its level window in walking reach (claimLower found none,
+// #1425): it holds no spot that fits, else it keeps it, and it takes the
+// gatekeeper only where no lower spot is within reach, so it never leaves one
+// for another (Hooks.LowerTrip plans it).
+func (s *Spots) lowerTrip(here walk.NavPoint, now time.Time, onward int) bool {
+	if s.hooks.LowerTrip == nil {
+		return false
+	}
+	defer s.closeFights(s.openFights(now))
+	v := &s.visit
+	// A bot holding a spot that fits it, of its level or under its level window (a
+	// fallback claimLower keeps), has one: lowerCands leaves out the spot it holds.
+	if v.held && (s.spotFits(s.spotAt(v.idx), now) || s.lowerFits(s.spotAt(v.idx), now)) || s.claimableLower(here, now) {
+		return false
+	}
+	if !s.hooks.LowerTrip(here, now, onward) {
+		return false
+	}
+	// The claim where it lands, and its later picks, keep to the tiers (#1457).
+	v.tiered = true
+	return true
+}
+
+// claimableLower reports whether a spot under the bot's level window that passes
+// the model (lowerCands) lies in walking reach with room for it as claimLower
+// takes one: under its cap, else with SpotPolicy.Overflow within its limit. A
+// reach whose lower spots are all full (Rune, many bots at one landing) leaves
+// the bot idle beside them, so it takes the trip to one with room.
+func (s *Spots) claimableLower(here walk.NavPoint, now time.Time) bool {
+	r, over := s.registry(), s.p.Spots.Overflow
+	return slices.ContainsFunc(s.lowerCands(here, now), func(c Cand) bool {
+		return r.HasRoomFor(c.I, 1) || over && r.WithinLimit(c.I, 1)
+	})
 }
 
 func (s *Spots) unpaidUntil() time.Time {
@@ -324,19 +369,26 @@ func (s *Spots) logNoBandSpot(now time.Time) {
 		"lo", lo, "hi", hi, "band", band, "spot", spot, "beside", v.beside, "retry", v.retryAt.Sub(now))
 }
 
-// claimLower is pickSpot's fallback for a bot with no spot of its level to claim
-// and no trip (#446): every spot of its level fails the model (packFits) or the
-// bot outlevelled them. It claims the spot under its level window that passes
-// the model (lowerCands) with the highest monsters, the nearest among those: a
-// monster more than 5 levels under its killer cuts its drop and spoil chances by
-// 18 % a level (server item/drop.go LevelPenaltyMultiplier), so the highest that
-// fits gives up least: it claims level by level (SpotRegistry.ClaimTiers), so an
-// empty spot is taken before a shared one only among spots of one level. With
-// every such spot full it shares, past its cap, the one its bots fill least
-// (SpotPolicy.Overflow). A bot holding a spot of its level that fits keeps it,
-// and one holding a spot under its level window that fits (a fallback, or the
-// spot it outlevelled) keeps it until a higher one that fits has room under its
-// cap. It reports whether the bot holds a fallback.
+// claimLower is pickSpot's fallback for a bot with no spot of its level to
+// claim and no trip (#446): every spot of its level fails the model
+// (packFits) or the bot outlevelled them. It claims the spot under its level
+// window that passes the model (lowerCands) with the highest monsters, the
+// nearest among those: a monster more than 5 levels under its killer cuts
+// its drop and spoil chances by 18 % a level (server item/drop.go
+// LevelPenaltyMultiplier), so the highest that fits gives up least: it
+// claims level by level (SpotRegistry.ClaimTiers), so an empty spot is
+// taken before a shared one only among spots of one level. With every such
+// spot full it shares, past its cap, the one its bots fill least
+// (SpotPolicy.Overflow). A bot holding a spot of its level that fits keeps
+// it, and one holding a spot under its level window that fits (a fallback,
+// or the spot it outlevelled) keeps it until a higher one that fits has
+// room under its cap. A bot that took a lower trip (lowerTrip, #1457) ranks
+// the spots by the trip's tiers (LowerTier) first, the highest monsters within
+// a tier, and shares past a cap in the first tier with one within its limit
+// (ClaimOverLower): it claims the tier it went for where it lands, and leaves a
+// held spot only for a better tier or a higher one of its own, never for a spot
+// 4 to 10 levels under it from one further under. That order lasts until it
+// claims a spot of its level. It reports whether the bot holds a fallback.
 func (s *Spots) claimLower(here walk.NavPoint, now time.Time) bool {
 	r, v, p := s.registry(), &s.visit, &s.p.Spots
 	if v.held && s.spotFits(s.spotAt(v.idx), now) {
@@ -346,8 +398,20 @@ func (s *Spots) claimLower(here walk.NavPoint, now time.Time) bool {
 	if len(cands) == 0 {
 		return false
 	}
+	// A bot that took a lower trip ranks by its tiers (LowerTier) first; another
+	// by the highest monsters.
+	level, tiered := int(s.w.Self.Level), v.tiered
+	tier := func(i int) int {
+		if !tiered {
+			return 0
+		}
+		return botclient.LowerTier(level, s.spotAt(i).MaxLevel)
+	}
 	beyond := func(c Cand) bool { return c.Line > float64(p.MaxTravel) }
 	slices.SortStableFunc(cands, func(x, y Cand) int {
+		if c := cmp.Compare(tier(x.I), tier(y.I)); c != 0 {
+			return c
+		}
 		if c := cmp.Compare(s.spotAt(y.I).MaxLevel, s.spotAt(x.I).MaxLevel); c != 0 {
 			return c
 		}
@@ -359,13 +423,14 @@ func (s *Spots) claimLower(here walk.NavPoint, now time.Time) bool {
 		}
 		return cmp.Compare(x.D, y.D)
 	})
-	// A held fallback that fits is left only for a higher one with room: never
-	// for one as high or lower, nor past a cap, so the bot does not hop between
-	// fallbacks.
+	// A held fallback that fits is left only for a better one with room: one of a
+	// better tier, or of its tier with higher monsters, never for one as good or
+	// worse, nor past a cap, so the bot does not hop between fallbacks, or climb
+	// back to the spots 4 to 10 levels under it from the tier a trip took it to.
 	keep := v.held && s.lowerFits(s.spotAt(v.idx), now)
 	order := make([]int, 0, len(cands))
 	for _, c := range cands {
-		if !keep || s.spotAt(c.I).MaxLevel > s.spotAt(v.idx).MaxLevel {
+		if !keep || tier(c.I) < tier(v.idx) || tier(c.I) == tier(v.idx) && s.spotAt(c.I).MaxLevel > s.spotAt(v.idx).MaxLevel {
 			order = append(order, c.I)
 		}
 	}
@@ -375,7 +440,11 @@ func (s *Spots) claimLower(here walk.NavPoint, now time.Time) bool {
 		return true
 	}
 	if !ok && p.Overflow {
-		i, ok = r.ClaimOverN(order, 1)
+		if tiered {
+			i, ok = r.ClaimOverLower(order, level)
+		} else {
+			i, ok = r.ClaimOverN(order, 1)
+		}
 	}
 	if !ok {
 		return false

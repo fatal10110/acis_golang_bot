@@ -239,17 +239,22 @@ func (b *Brain) carrying() bool {
 }
 
 // headBackTick plans, once its party ended with it a member
-// (partyStrand.home), the bot's way back to a spot of its level while it
-// still carries the fare: where it stands has no spot of its level near it
-// (spotNear), so it takes the trip its pick would (planTrip, else a
-// pre-nuke mystic's starterTrip) at once, before an errand of the rules
-// ahead of rule "spot" spends the fare. It waits partyEndSettle from the
-// party's end, and while the bot is dead or
+// (partyStrand.home), the bot's way back to a spot that fits it while it
+// still carries the fare: where it stands has no spot near it that the pick
+// would claim of its level (fitsNear: a spot of its level that fits by the
+// model, or a starter spot), so it takes the trip its pick would (planTrip,
+// else a pre-nuke mystic's starterTrip, else lowerTrip, #1425) at once, before
+// an errand of the rules ahead of rule "spot" spends the fare. A bot in Rune
+// whose spots of its level all fail the model is such a bot: spotNear, which
+// looks at the level alone, finds a spot there. A lower spot that fits, in
+// walking reach with room, is no trip's goal: the pick claims it
+// (claimLower), and lowerTrip plans none. It waits partyEndSettle from the party's
+// end, and while the bot is dead or
 // fighting, holds a party slot (a bot party's join hold may take it back),
 // or the trip gap since its last trip runs (TravelPolicy.Gap); in a party
 // again, on a trip or at a spot, it has nothing to do. One plan per party
-// end: with none its adena pays, the spot pick goes on as for any solo bot
-// (claimFar, logNoSpot).
+// end: with none its adena pays, or no spot on the map fitting it, the spot
+// pick goes on as for any solo bot (claimFar, logNoSpot).
 func (b *Brain) headBackTick(now time.Time) {
 	v, w, tr := &b.partyStrand, b.world, &b.trip
 	if !v.home {
@@ -269,7 +274,7 @@ func (b *Brain) headBackTick(now time.Time) {
 	if ok {
 		here, ok = b.ashore(here)
 	}
-	if !ok || b.spotNear(here.at) {
+	if !ok || b.fitsNear(here.at, now) {
 		return
 	}
 	b.planTrip(here, now, false)
@@ -277,10 +282,58 @@ func (b *Brain) headBackTick(now time.Time) {
 		b.starterTrip(here, now, 0)
 	}
 	if !tr.v.active() {
-		b.log.Info("party ended far from a spot of its level: no way back its adena pays",
+		b.lowerTrip(here, now, 0)
+	}
+	if !tr.v.active() {
+		// The fare is named only where it is what refuses: no spot fits the
+		// bot by the model, or a lower one in reach is left to the pick.
+		reason := "party ended far from a spot that fits it: no way back its adena pays"
+		switch {
+		case !b.fitsAnywhere(now):
+			reason = "party ended far from a spot that fits it: none on the map fits it by the model"
+		case b.claimableLower(here, now):
+			reason = "party ended far from a spot of its level: a lower spot that fits is in reach, the pick claims it"
+		}
+		b.log.Info(reason,
 			"char_level", w.Self.Level, "adena", b.adena(), "trip_max", b.persona.Travel.MaxPrice)
 		return
 	}
-	b.log.Info("party ended far from a spot of its level: heading back",
+	b.log.Info("party ended far from a spot that fits it: heading back",
 		"char_level", w.Self.Level, "adena", b.adena(), "trip_max", b.persona.Travel.MaxPrice)
+}
+
+// fitsNear reports whether a spot of the bot's level that fits it by the model
+// (spotFits), or for a pre-nuke mystic a starter spot (starterFits), lies
+// within max(MaxTravel, Wander) of at in straight line: spotNear asks the level
+// alone, so a bot standing among spots of its level it fails (Rune, #1425) is
+// not taken for one with a place to farm. A spot under its level window does
+// not count: the bot heads for one of its level first (headBackTick). Not
+// memoized: it runs once a party end.
+func (b *Brain) fitsNear(at Point, now time.Time) bool {
+	defer b.spot.closeFights(b.spot.openFights(now))
+	r, p := b.cfg.Spots, &b.persona.Spots
+	far := int64(max(p.MaxTravel, p.Wander))
+	starter := b.starterMode()
+	for i := range r.spots {
+		sp := &r.spots[i]
+		if horizontal2(at, Point{X: sp.Center.X, Y: sp.Center.Y}) <= far*far && (b.spotFits(sp, now) || starter && b.starterFits(sp, now)) {
+			return true
+		}
+	}
+	return false
+}
+
+// fitsAnywhere reports whether any spot of the map fits the bot at now as
+// fitsNear counts: when none does, no trip finds one, and it is the model, not
+// the fare, that leaves the bot where it stands.
+func (b *Brain) fitsAnywhere(now time.Time) bool {
+	defer b.spot.closeFights(b.spot.openFights(now))
+	starter := b.starterMode()
+	for i := range b.cfg.Spots.spots {
+		sp := &b.cfg.Spots.spots[i]
+		if starter && b.starterFits(sp, now) || b.spotFits(sp, now) || b.lowerFits(sp, now) {
+			return true
+		}
+	}
+	return false
 }

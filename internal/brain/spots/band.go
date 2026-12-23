@@ -67,6 +67,13 @@ func (s *Spots) spotFitsBand(sp *datapack.Spot, lo, hi int, now time.Time) bool 
 		s.bandPackFits(sp, lo, hi, now) && !s.deathBars(sp, now)
 }
 
+// LowerFits reports whether sp fits the bot at now as a fallback under its level
+// window (claimLower; a lower trip's goal, #1425). False for a feature that is
+// off.
+func (s *Spots) LowerFits(sp *datapack.Spot, now time.Time) bool {
+	return s.active() && sp != nil && s.lowerFits(sp, now)
+}
+
 // lowerFits reports whether sp fits the bot at now as a fallback (claimLower):
 // its monsters all under its level window (SpotPolicy.Above), no pack a death
 // taught it to pass over, no pack too much for its stats (packFits) and
@@ -227,8 +234,8 @@ func (s *Spots) outleveled() bool {
 // overRisk reports whether the pack of the spot the bot holds no longer fits
 // its stats (packFits), as when it took the spot before its stats came in or
 // its potions ran out: it looks for one that fits, of its level, else a trip,
-// else the highest under its level window (claimLower), and keeps the one it
-// holds with none.
+// else the highest under its level window (claimLower), else a trip to one
+// (lowerTrip), and keeps the one it holds with none.
 func (s *Spots) overRisk(now time.Time) bool {
 	v := &s.visit
 	return v.held && !s.packFits(s.spotAt(v.idx), now)

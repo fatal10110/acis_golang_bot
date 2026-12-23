@@ -1043,7 +1043,7 @@ them there:
   `ownWarp`, which nothing emitted, is the kernel's now (`walker()` registers it: the derived
   `OwnWarp` for the bot's own `TeleportToLocation`, so idle's anchor and the spot's arrival run too).
   A spot claimed after a landing is the derived event `facts.SpotClaimed`, emitted through spots'
-  `Hooks.Claimed` and handled by `onwardEnd`. The entry sets spots' `PlanTrip`, `StarterTrip` (D71 row
+  `Hooks.Claimed` and handled by `onwardEnd`. The entry sets spots' `PlanTrip`, `StarterTrip`, `LowerTrip` (D71 row
   23), `TripActive`, `Onward` and `UnpaidUntil` and status's `TripActive`. The trainer hop's
   `teleported(gatekeeper)` is no hook: training reads `Record.Gatekeeper` in its own handler of
   `OwnWarp`. Hand-off, set through `peek[*trip.Trip](b, "trip").Hooks()`, nil the feature off with the
@@ -1056,7 +1056,7 @@ them there:
   failed gives it back), `Begin` and `BeginFollow` (the party's join trip and the trip to a player
   leader's town; `leaderTownAt` is the party's), `End`, `Shun`/`Shunned`, `Fare()` (the leader's call
   record, reset with the trip), `Unpaid`/`UnpaidUntil` (a failed fare call; the party also calls
-  `Spots.RetryAt`), `RegroupUntil`/`EndRegroup`, `PlanTrip`, `StarterTrip`, `PlanPath`, `PlanQuery`
+  `Spots.RetryAt`), `RegroupUntil`/`EndRegroup`, `PlanTrip`, `StarterTrip`, `LowerTrip`, `PlanPath`, `PlanQuery`
   (the trainer hop's `Query{Landing, GateWalk, MaxHops, NoGap}`), `SearchPath`, `FarmsNear`, `WayBack`,
   `TownFare` (a copy of gear's, over the trip's own town table), `EscapeTown`, `TripStart`, `PlanGoal`
   and `WalkInstead`. Differences from the present brain: the visit's give-up on a refused follow trip
