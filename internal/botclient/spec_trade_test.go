@@ -7,9 +7,10 @@ package botclient_test
 // assert the frames the bot answers with and the rule that wrote them.
 //
 // The server's rules the specs hold the bot to (network/trade.go,
-// request/book.go): a request is answerable for 15 s, the first confirm is
-// refused beyond 150 units of the partner (the bot confirms within 120), and
-// a trade whose rows changed after a confirm is cancelled.
+// request/book.go): a request is answerable for 15 s, a first confirm beyond
+// 150 units of the partner cancels the whole trade (the bot confirms within
+// 120), and nothing can be added once either side confirmed (the server
+// refuses the add and keeps the trade open).
 
 import (
 	"testing"
@@ -347,7 +348,7 @@ func TestSpecTradeCancelForgotten(t *testing.T) {
 	}
 }
 
-// Features: trade.
+// Features: trade, rest.
 //
 // An open trade holds the bot (the rest it wants waits), and the server's
 // SendTradeDone, settled or not, ends the hold.

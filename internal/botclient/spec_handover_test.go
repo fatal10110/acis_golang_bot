@@ -33,6 +33,7 @@ const (
 	handCustomer int32 = 0x10000555
 	handStranger int32 = 0x10000556
 	handScrollID int32 = 0x30000f01
+	handProduct  int32 = 0x30000f02
 	handRule           = "handover"
 )
 
@@ -42,8 +43,9 @@ var handScroll = botclient.TradeItem{ObjectID: handScrollID, TemplateID: botclie
 
 // handCrafter is a workshop on its town spell's sessions step over board reg,
 // the helm's recipe unknown, with no keeper to look at and nothing to craft,
-// so the sessions start at once. The customer is in sight beside it.
-func handCrafter(t *testing.T, reg *botclient.StoreRegistry, edit func(*botclient.BrainConfig)) *logged {
+// so the sessions start at once. The customer is in sight beside it. It
+// carries items.
+func handCrafter(t *testing.T, reg *botclient.StoreRegistry, edit func(*botclient.BrainConfig), items ...botclient.Item) *logged {
 	t.Helper()
 	cfg := workshopConfig(nil)
 	cfg.Market, cfg.Stores = reg, reg
@@ -57,7 +59,7 @@ func handCrafter(t *testing.T, reg *botclient.StoreRegistry, edit func(*botclien
 	}
 	l := newLogged(t, cfg)
 	l.skipsUndecoded = true
-	l.enter(workshopBurst(book, nil,
+	l.enter(workshopBurst(book, items,
 		botclient.CharInfo{ObjectID: handCustomer, Name: "customer", Pos: botclient.Point{X: 30}, RunSpeed: 100, Running: true},
 		botclient.CharInfo{ObjectID: handStranger, Name: "stranger", Pos: botclient.Point{X: 40}, RunSpeed: 100, Running: true})...)
 	return l
@@ -107,7 +109,7 @@ func quitsWorkshop(frames []botclient.Sent) (string, bool) {
 	return "", false
 }
 
-// Features: trade, workshop, market.
+// Features: trade, workshop, market, store.
 //
 // A workshop in its sessions step claims a customer's hand-over that names it
 // and that it could register the scroll of: the board shows it claimed and
@@ -143,11 +145,11 @@ func TestSpecHandoverCrafterClaims(t *testing.T) {
 	}
 }
 
-// Features: trade, workshop, market.
+// Features: trade, workshop, market, store.
 //
 // A claimed workshop stands ready for the customer for two minutes and opens
-// no store meanwhile; past them it goes back to its sessions, the claim
-// standing until the board's window ends.
+// no store meanwhile; past them it goes back to its sessions and opens one
+// (rule store), the claim standing until the board's window ends.
 func TestSpecHandoverCrafterWaits(t *testing.T) {
 	reg := handBoard()
 	reg.PostHandoverFor(handCustomer, botclient.WorkshopHelmRcp, 0, []int32{selfID}, 0, botclient.HandoverPostTTL, specStart)
@@ -158,6 +160,9 @@ func TestSpecHandoverCrafterWaits(t *testing.T) {
 	rule, opened := opensWorkshop(l.raw(time.Minute))
 	if !opened || rule != "store" {
 		t.Fatalf("workshop opened %v by rule %q after the wait, want store", opened, rule)
+	}
+	if st := reg.HandoverStates(l.now); len(st) != 1 || st[0] != "ready" {
+		t.Fatalf("board %v, want the claim standing", st)
 	}
 }
 
@@ -200,13 +205,13 @@ func TestSpecHandoverClaimEndsTheStore(t *testing.T) {
 	}
 }
 
-// handoverReady plays a crafter claimed by the customer's post to standing
-// ready.
-func handoverReady(t *testing.T, edit func(*botclient.BrainConfig)) (*logged, *botclient.StoreRegistry) {
+// handoverReady plays a crafter (carrying items) claimed by the customer's post
+// to standing ready.
+func handoverReady(t *testing.T, edit func(*botclient.BrainConfig), items ...botclient.Item) (*logged, *botclient.StoreRegistry) {
 	t.Helper()
 	reg := handBoard()
 	reg.PostHandoverFor(handCustomer, botclient.WorkshopHelmRcp, 0, []int32{selfID}, 0, botclient.HandoverPostTTL, specStart)
-	l := handCrafter(t, reg, edit)
+	l := handCrafter(t, reg, edit, items...)
 	l.raw(10 * time.Second)
 	if st := reg.HandoverStates(l.now); len(st) != 1 || st[0] != "ready" {
 		t.Fatalf("board %v, want ready", st)
@@ -327,7 +332,7 @@ func TestSpecHandoverCrafterRetried(t *testing.T) {
 // Features: trade, workshop, market.
 //
 // A claim the customer never trades on ends when the board drops it: the
-// workshop records the give-up and goes back to its sessions.
+// workshop records the claim over, untraded, and the give-up.
 func TestSpecHandoverCrafterClaimExpires(t *testing.T) {
 	l, reg := handoverReady(t, nil)
 	l.raw(11 * time.Minute)
@@ -359,10 +364,10 @@ var saleRow = botclient.TradeItem{ObjectID: saleHeld, TemplateID: saleHide, Coun
 // saleAt is where the buyer stands ready: the supply trip's landing.
 var saleAt = botclient.Point{X: botclient.TravelDest}
 
-// saleHolder is a bot that landed in a board town holding the hide the
-// scripted buyer demands at salePays: its customer sale is posted. The
-// buyer claims it and stands ready, and is in sight.
-func saleHolder(t *testing.T) (*logged, *botclient.StoreRegistry) {
+// salePosted is a bot that landed in a board town holding the hide the
+// scripted buyer demands at salePays: its customer sale is posted, nobody
+// has claimed it.
+func salePosted(t *testing.T) (*logged, *botclient.StoreRegistry) {
 	t.Helper()
 	market := botclient.NewStoreRegistry([]botclient.Point{saleAt}, nil, 5, 150)
 	market.DemandPays(saleBuyer, saleHide, int64(salePays))
@@ -374,10 +379,29 @@ func saleHolder(t *testing.T) (*logged, *botclient.StoreRegistry) {
 	if st := market.HandoverStates(l.now); len(st) != 1 || st[0] != "posted" {
 		t.Fatalf("board %v, want the sale posted: %s", st, l.log.String())
 	}
-	if !market.StandReady(selfID, saleBuyer, saleAt, l.now) {
-		t.Fatalf("the buyer could not claim the sale: %s", l.log.String())
+	return l, market
+}
+
+// claimedAt has the scripted buyer claim the posted sale and stand ready at at.
+func (s *spec) claimedAt(market *botclient.StoreRegistry, at botclient.Point) {
+	s.t.Helper()
+	if !market.StandReady(selfID, saleBuyer, at, s.now) {
+		s.t.Fatal("the buyer could not claim the sale")
 	}
-	l.feed(botclient.CharInfo{ObjectID: saleBuyer, Name: "buyer", Pos: saleAt, RunSpeed: 100, Running: true})
+}
+
+// buyerSeen is the buyer coming into sight at at.
+func buyerSeen(at botclient.Point) botclient.CharInfo {
+	return botclient.CharInfo{ObjectID: saleBuyer, Name: "buyer", Pos: at, RunSpeed: 100, Running: true}
+}
+
+// saleHolder is salePosted with the buyer's claim, the buyer standing ready
+// in sight at the holder's landing.
+func saleHolder(t *testing.T) (*logged, *botclient.StoreRegistry) {
+	t.Helper()
+	l, market := salePosted(t)
+	l.claimedAt(market, saleAt)
+	l.feed(buyerSeen(saleAt))
 	return l, market
 }
 
@@ -398,7 +422,7 @@ func salePrice(count int32) botclient.TradeItem {
 	return botclient.TradeItem{ObjectID: 900, TemplateID: 57, Count: count}
 }
 
-// Features: trade, market.
+// Features: trade, market, supplytrip.
 //
 // A holder sells the hide to the buyer that claimed its post: it sends the one
 // trade request, adds nothing until the buyer's price row is in (one adena
@@ -428,7 +452,7 @@ func TestSpecHandoverSaleHolder(t *testing.T) {
 	l.tradeQuiet(2 * time.Minute) // no second request
 }
 
-// Features: trade, market.
+// Features: trade, market, supplytrip.
 //
 // A holder cancels a sale trade that is not the one it posted: a price below
 // the post's, the price in two rows or another item, the buyer's confirm before
@@ -478,7 +502,7 @@ func TestSpecHandoverSaleCancels(t *testing.T) {
 	})
 }
 
-// Features: trade, market.
+// Features: trade, market, supplytrip.
 //
 // A holder's one trade request that ends without a trade is a give-up, told
 // by its reason: unanswered after the server's 15 s, refused at once by the
@@ -511,13 +535,14 @@ func TestSpecHandoverSaleFailures(t *testing.T) {
 	}
 }
 
-// Features: trade, workshop, market.
+// Features: trade, workshop, market, store, crafting.
 //
 // A workshop that took the scroll keeps out of any store until the recipe is
 // registered: it learns the scroll (rule recipe), and once the server shows
-// the recipe in its book the next session is a workshop's, opened at once.
+// the recipe in its book the next session is a workshop's, opened at once
+// although a product it carries (the sword) would have the sell store first.
 func TestSpecHandoverCrafterRegisters(t *testing.T) {
-	l, _ := handoverReady(t, nil)
+	l, _ := handoverReady(t, nil, botclient.Item{ObjectID: handProduct, TemplateID: botclient.WorkshopSword, Count: 1})
 	l.handoverOpen()
 	l.feed(botclient.TradeOtherAdd{Item: handScroll})
 	l.want(10*time.Second, "prompt", botwire.ClientTradeDone{Confirm: true})
@@ -536,25 +561,16 @@ func TestSpecHandoverCrafterRegisters(t *testing.T) {
 	}
 }
 
-// Features: trade, market.
+// Features: trade, market, supplytrip.
 //
 // A holder's post nobody claims is given up when the board drops it (the sale
-// roster's window), the holder having held its turn meanwhile: no trade
-// request goes out to a buyer that never claimed.
+// roster's window): the holder holds its turn meanwhile, writing no frame and
+// no trade request to a buyer that never claimed.
 func TestSpecHandoverSaleUnclaimed(t *testing.T) {
-	market := botclient.NewStoreRegistry([]botclient.Point{saleAt}, nil, 5, 150)
-	market.DemandPays(saleBuyer, saleHide, int64(salePays))
-	cfg := supplyConfig(t)
-	cfg.Market = market
-	l := newLogged(t, cfg)
-	l.arrivesByGatekeeper(itemGained(saleHeld, saleHide, 1))
-	l.framesFor(20 * time.Second)
-	if st := market.HandoverStates(l.now); len(st) != 1 || st[0] != "posted" {
-		t.Fatalf("board %v, want the sale posted", st)
-	}
+	l, _ := salePosted(t)
 	for _, p := range l.framesFor(botclient.SaleRosterTTL + time.Minute) {
-		if _, asked := p.(botwire.ClientTradeRequest); asked {
-			t.Fatal("a trade request with no claim")
+		if _, beat := p.(botwire.ClientValidatePosition); !beat {
+			t.Fatalf("frame %#v while the sale is posted, want the position beat only", p)
 		}
 	}
 	rec := l.record("errand: gave up")
@@ -563,23 +579,15 @@ func TestSpecHandoverSaleUnclaimed(t *testing.T) {
 	}
 }
 
-// Features: trade, market.
+// Features: trade, market, supplytrip.
 //
 // A holder that no longer carries the item it posted drops the sale: the
-// buyer's claim brings no request, and the bot goes back to its trip.
+// buyer's claim brings no request.
 func TestSpecHandoverSaleItemGone(t *testing.T) {
-	market := botclient.NewStoreRegistry([]botclient.Point{saleAt}, nil, 5, 150)
-	market.DemandPays(saleBuyer, saleHide, int64(salePays))
-	cfg := supplyConfig(t)
-	cfg.Market = market
-	l := newLogged(t, cfg)
-	l.arrivesByGatekeeper(itemGained(saleHeld, saleHide, 1))
-	l.framesFor(20 * time.Second)
+	l, market := salePosted(t)
 	l.feed(botclient.InventoryUpdate{Changes: []botclient.ItemChange{{State: botclient.ItemRemoved, Item: botclient.Item{ObjectID: saleHeld, TemplateID: saleHide}}}})
-	if !market.StandReady(selfID, saleBuyer, saleAt, l.now) {
-		t.Fatal("the buyer could not claim the sale")
-	}
-	l.feed(botclient.CharInfo{ObjectID: saleBuyer, Name: "buyer", Pos: saleAt, RunSpeed: 100, Running: true})
+	l.claimedAt(market, saleAt)
+	l.feed(buyerSeen(saleAt))
 	for _, p := range l.framesFor(2 * time.Minute) {
 		if _, asked := p.(botwire.ClientTradeRequest); asked {
 			t.Fatal("a trade request for an item no longer carried")
@@ -590,22 +598,35 @@ func TestSpecHandoverSaleItemGone(t *testing.T) {
 	}
 }
 
-// Features: trade, market.
+// Features: trade, market, supplytrip.
 //
 // A claimed sale whose buyer is not in sight holds the holder's turn; the
 // request goes out once the buyer shows.
 func TestSpecHandoverSaleBuyerOutOfSight(t *testing.T) {
-	market := botclient.NewStoreRegistry([]botclient.Point{saleAt}, nil, 5, 150)
-	market.DemandPays(saleBuyer, saleHide, int64(salePays))
-	cfg := supplyConfig(t)
-	cfg.Market = market
-	l := newLogged(t, cfg)
-	l.arrivesByGatekeeper(itemGained(saleHeld, saleHide, 1))
-	l.framesFor(20 * time.Second)
-	if !market.StandReady(selfID, saleBuyer, saleAt, l.now) {
-		t.Fatal("the buyer could not claim the sale")
-	}
+	l, market := salePosted(t)
+	l.claimedAt(market, saleAt)
 	l.tradeQuiet(time.Minute)
-	l.feed(botclient.CharInfo{ObjectID: saleBuyer, Name: "buyer", Pos: saleAt, RunSpeed: 100, Running: true})
+	l.feed(buyerSeen(saleAt))
+	l.requests()
+}
+
+// Features: trade, market, supplytrip.
+//
+// A holder whose buyer stands ready farther than the trade's reach (100 units)
+// in the same town walks to where it stands (rule handover), the buyer out of
+// sight first and then in sight, and sends the one trade request only once the
+// walk is over.
+func TestSpecHandoverSaleWalks(t *testing.T) {
+	l, market := salePosted(t)
+	far := botclient.Point{X: saleAt.X + 400}
+	l.claimedAt(market, far)
+	rule, p := l.next(time.Minute)
+	mv, ok := p.(botwire.ClientMoveBackwardToLocation)
+	if !ok || rule != handRule {
+		t.Fatalf("first frame = rule %q %#v, want a walk by rule %q to the buyer's place", rule, p, handRule)
+	}
+	l.feed(botclient.MoveToLocation{ObjectID: selfID, Origin: botclient.Point(mv.Origin), Dest: botclient.Point(mv.To)})
+	l.feed(buyerSeen(far))
+	l.tradeQuiet(2 * time.Second) // 300 units off at its run speed: the walk is not over
 	l.requests()
 }
