@@ -76,7 +76,7 @@ func boughtBook(t *testing.T) *spec {
 	return s
 }
 
-// Features: shop.
+// Features: shop, training.
 //
 // A skill whose spellbook the bot lacks is not asked for: the book is bought
 // at a merchant selling it and the trainer visited again. The bought book is
@@ -93,7 +93,7 @@ func TestSpecShopBuysSpellbook(t *testing.T) {
 	s.sells(listed, junk(5))
 }
 
-// Features: shop.
+// Features: shop, training.
 //
 // Once a learn used the bought spellbook, another the bot loots is junk.
 func TestSpecShopSellsTheSpellbookAfterTheLearn(t *testing.T) {
@@ -129,7 +129,7 @@ func (s *spec) sells(listed, sold []botclient.Item) {
 	s.wantShop(5*time.Second, sale(sold...))
 }
 
-// Features: shop.
+// Features: shop, training.
 //
 // A spellbook the bot looted, or held until a learn used it, is junk like any
 // other once nothing wants it.
@@ -141,7 +141,7 @@ func TestSpecShopSellsAnUnwantedSpellbook(t *testing.T) {
 	s.sells(listed, listed)
 }
 
-// Features: shop.
+// Features: shop, training.
 //
 // With no book bought, or no merchant of it known, a wanted book makes no
 // visit; a book the bot carries already is learned with.

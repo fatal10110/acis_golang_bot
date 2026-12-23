@@ -512,7 +512,7 @@ func TestSpecShopGoesOnForWantsSoldElsewhere(t *testing.T) {
 	s.walks(10 * time.Second)
 }
 
-// Features: shop.
+// Features: shop, gear.
 //
 // Which merchant a due visit goes to: the nearest that sells a want of the
 // first tier wanted, the grocer's potions before a nearer armorer's gear
@@ -569,7 +569,7 @@ func TestSpecShopPicksTheMerchantOfTheFirstWants(t *testing.T) {
 	}
 }
 
-// Features: shop.
+// Features: shop, gear.
 //
 // An archer carrying a bow it keeps off for want of arrows goes for the
 // arrows first: to the grocer selling them, past a nearer armorer selling
