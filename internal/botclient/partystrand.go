@@ -64,19 +64,27 @@ type partyStrand struct {
 // changeLeader), which may come in two reads.
 const partyEndSettle = 2 * time.Second
 
-// strandsAt reports whether the bot left at at would be stranded: the town
-// nearest at, where its walk home ends and a death there restarts it, has
-// no spot of the bot's level near it (farmsNear) and no way back to one
-// (wayBack) the bot's adena pays. Without a travel map no place strands
-// it. The answer at a town is memoized at the bot's level (strandCache),
-// so an arbitrary at keys nothing.
+// strandsAt reports whether the bot left at at would be stranded: where its
+// walk home ends, the town nearest at, and where a death there restarts it,
+// the town of its restart point (escapeTown, #1225), each has a spot of the
+// bot's level near it (farmsNear) or a way back to one (wayBack) the bot's
+// adena pays; either with none strands it. Without a travel map no place
+// strands it. The answer at a town is memoized at the bot's level
+// (strandCache), so an arbitrary at keys nothing.
 func (b *Brain) strandsAt(at Point) bool {
-	town := b.nearestTown(at)
-	if town == nil {
+	walk, restart := b.nearestTown(at), b.escapeTown(at)
+	if walk == nil {
 		return false
 	}
-	back, ok := b.wayBack(*town)
-	return !ok || back > b.adena()
+	for _, town := range []*Point{walk, restart} {
+		if town == nil {
+			continue
+		}
+		if back, ok := b.wayBack(*town); !ok || back > b.adena() {
+			return true
+		}
+	}
+	return false
 }
 
 // adena is the adena the bot carries.
