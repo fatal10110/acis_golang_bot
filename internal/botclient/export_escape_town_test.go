@@ -3,8 +3,10 @@ package botclient
 import (
 	"bytes"
 	"context"
+	"fmt"
 	"os"
 	"path/filepath"
+	"sync"
 	"testing"
 
 	"github.com/fatal10110/acis_golang/shared/geo"
@@ -15,12 +17,40 @@ import (
 	"github.com/fatal10110/acis_golang_bot/internal/nav"
 )
 
+// flatNavs holds FixtureFlatNav's builds, by their places.
+var (
+	flatNavsMu sync.Mutex
+	flatNavs   = map[string]*Nav{}
+)
+
 // FixtureFlatNav is navigation over flat ground (height 0) on the map tiles
 // of places, its hierarchy built around each of them: for a spec at real
-// world coordinates.
+// world coordinates. A build takes seconds under -race, so it is made once
+// per test binary for each list of places, and the specs that ask for the
+// same list (the escape and the supply trip's walk to Gludin, the switch
+// specs' cases with their feature in the set and out of it) share it: a spec
+// only reads it. A spec that has to write it builds its own.
 func FixtureFlatNav(tb testing.TB, places ...Point) *Nav {
 	tb.Helper()
-	dir := tb.TempDir()
+	key := fmt.Sprint(places)
+	flatNavsMu.Lock()
+	defer flatNavsMu.Unlock()
+	if flatNavs[key] == nil {
+		flatNavs[key] = buildFlatNav(tb, places)
+	}
+	return flatNavs[key]
+}
+
+// buildFlatNav is one build of FixtureFlatNav. Its directory goes with the
+// build, not with the test that made it: the graph maps the file, which stays
+// mapped after the directory goes, for the specs after that test.
+func buildFlatNav(tb testing.TB, places []Point) *Nav {
+	tb.Helper()
+	dir, err := os.MkdirTemp("", "botnav")
+	if err != nil {
+		tb.Fatal(err)
+	}
+	defer os.RemoveAll(dir)
 	path, err := (&geotest.Terrain{}).WriteL2OFF(dir)
 	if err != nil {
 		tb.Fatal(err)
