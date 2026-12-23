@@ -275,7 +275,7 @@ func (b *Brain) dropTownErrands(now time.Time) {
 	if t := &b.train; t.npc != 0 || t.v.active() || t.walk.active() {
 		t.reset()
 	}
-	b.shop.teleported(now)
+	b.shop.teleported(now, false)
 	if b.market.v.active() {
 		b.market.end(now, 0)
 	}

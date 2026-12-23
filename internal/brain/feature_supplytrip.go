@@ -30,7 +30,7 @@ import (
 // It sets what the packages below read of it: combat's Escaping, spots'
 // Preparing, status's and usemeter's PrepArmed, orders' ToSpot (chained: townhops sets it
 // too), death's TripActive and Revived, the trip's goal town hooks and the shop's
-// LoadSendsHome. The hooks of the features above the supply trip (market, gear,
+// LoadSendsHome and SupplyActive. The hooks of the features above the supply trip (market, gear,
 // townhops, workshop, warehouse) are set by those features in their own wire calls
 // (peek[*supplytrip.SupplyTrip](b, "supplytrip").Hooks()); a nil one is that
 // feature off.
@@ -94,6 +94,6 @@ func wireSupplyTrip(b *Brain) {
 		h.SupplyCause, h.SupplyWalk, h.SetGoal, h.SetWalk = s.TripCause, s.Walks, s.SetGoal, s.SetWalk
 	}
 	if h := peek[*shop.Shop](b, "shop").Hooks(); h != nil {
-		h.LoadSendsHome = s.LoadSendsHome
+		h.LoadSendsHome, h.SupplyActive = s.LoadSendsHome, s.Active
 	}
 }

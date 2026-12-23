@@ -54,3 +54,94 @@ func TestShopTeleportedVisit(t *testing.T) {
 		})
 	}
 }
+
+// TestShopTeleportedSearchGap checks a loading-screen teleport ends the wait of
+// a search that found no merchant, and only that one: the wait of a visit that
+// ended or gave up stays, and the rounds are kept (#1451).
+func TestShopTeleportedSearchGap(t *testing.T) {
+	later := at(time.Minute)
+	tests := []struct {
+		name     string
+		setup    func(b *Brain)
+		wantNext time.Time
+	}{
+		{
+			name: "a search with no merchant in reach",
+			setup: func(b *Brain) {
+				b.persona.Shop.Reach = 500
+				if b.startShop(at(0)) {
+					t.Fatal("a visit started with no merchant in reach")
+				}
+			},
+			wantNext: later,
+		},
+		{
+			name: "a visit that gave up",
+			setup: func(b *Brain) {
+				if !b.startShop(at(0)) {
+					t.Fatal("no visit to give up")
+				}
+				b.endShop(at(0), true)
+			},
+			wantNext: at(shopRetry),
+		},
+		{
+			name: "a visit that ended",
+			setup: func(b *Brain) {
+				if !b.startShop(at(0)) {
+					t.Fatal("no visit to end")
+				}
+				b.shop.end(at(0), false)
+			},
+			wantNext: at(shopRetry),
+		},
+		{
+			name: "a search, then the town preparation's reset",
+			setup: func(b *Brain) {
+				b.persona.Shop.Reach = 500
+				b.startShop(at(0))
+				b.shop.nextAt = time.Time{}
+			},
+			wantNext: time.Time{},
+		},
+		{
+			name: "a search, then a teleport, then a search again",
+			setup: func(b *Brain) {
+				b.persona.Shop.Reach = 500
+				b.startShop(at(0))
+				b.shop.teleported(at(time.Second), false)
+				b.startShop(at(time.Second))
+			},
+			wantNext: later,
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			b := newShopBrain(t, adenaStack(5000), potionsOf(2), skin)
+			tt.setup(b)
+			rounds := b.shop.rounds
+			b.shop.teleported(later, false)
+			if b.shop.v.active() || !b.shop.nextAt.Equal(tt.wantNext) || b.shop.rounds != rounds {
+				t.Errorf("next %v rounds %d (was %d), want next %v and the rounds kept", b.shop.nextAt, b.shop.rounds, rounds, tt.wantNext)
+			}
+		})
+	}
+}
+
+// TestShopTeleportedOnATrip checks the landing of a supply trip that goes on
+// keeps the wait of a search that found no merchant (#1451).
+func TestShopTeleportedOnATrip(t *testing.T) {
+	b := newShopBrain(t, adenaStack(5000), potionsOf(2), skin)
+	b.persona.Shop.Reach = 500
+	if b.startShop(at(0)) {
+		t.Fatal("a visit started with no merchant in reach")
+	}
+	b.shop.teleported(at(time.Minute), true)
+	if want := at(shopRetry); !b.shop.nextAt.Equal(want) {
+		t.Errorf("next %v, want %v", b.shop.nextAt, want)
+	}
+	b.shop.teleported(at(time.Minute), false)
+	if want := at(time.Minute); !b.shop.nextAt.Equal(want) {
+		t.Errorf("next %v, want %v", b.shop.nextAt, want)
+	}
+}
