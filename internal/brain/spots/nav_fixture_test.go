@@ -5,6 +5,7 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"sync"
 	"testing"
 
 	"github.com/fatal10110/acis_golang/shared/geo/block"
@@ -19,16 +20,28 @@ import (
 // of the world origin (the fixture region's north-west corner), split by a wall
 // along region-local columns 512-515 that runs the whole region, so world X
 // 0-8191 and 8256-16383 (Y 0-8191) are two abstract SCCs no walk joins
-// (synthetic geodata, never real); a copy of botclient's split navigation.
+// (synthetic geodata, never real); a copy of botclient's split navigation,
+// built once per test binary: a build takes seconds under -race and the specs
+// of the package play it by the dozen. The tests run one after another and
+// none writes to it; a test that needs a hierarchy of its own (its counters,
+// its cache) makes one over the same graph.
 func splitNav(tb testing.TB) *botclient.Nav {
 	tb.Helper()
-	t := (&geotest.Terrain{}).Raise(512, 0, 515, block.RegionBlocksY*block.CellsY-1, geotest.Wall)
-	n, err := buildTestNav(t, navWindow(0, 0, 3, 1))
-	if err != nil {
-		tb.Fatal(err)
+	splitOnce.Do(func() {
+		t := (&geotest.Terrain{}).Raise(512, 0, 515, block.RegionBlocksY*block.CellsY-1, geotest.Wall)
+		splitShared, splitErr = buildTestNav(t, navWindow(0, 0, 3, 1))
+	})
+	if splitErr != nil {
+		tb.Fatal(splitErr)
 	}
-	return n
+	return splitShared
 }
+
+var (
+	splitOnce   sync.Once
+	splitShared *botclient.Nav
+	splitErr    error
+)
 
 // buildTestNav is the navigation over terrain t, its hierarchy built over
 // the clusters keys, with no water and no covered-ground cost.

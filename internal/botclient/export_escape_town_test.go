@@ -41,8 +41,11 @@ func FixtureFlatNav(tb testing.TB, places ...Point) *Nav {
 		tb.Fatal(err)
 	}
 	// worldCell is the width of a geodata cell, and around the clusters built
-	// about each place.
-	const worldCell, around = 16, 3
+	// about each place on each side: the cluster of the place and its eight
+	// neighbours, 12000 world units across, more than a spec walks from a
+	// place. A build takes time in the number of clusters, and with three
+	// these builds were the longest part of the package's run under -race.
+	const worldCell, around = 16, 1
 	e := engine.New()
 	tiles, keys := map[[2]int]bool{}, map[nav.ClusterKey]bool{}
 	for _, p := range places {
