@@ -13,7 +13,7 @@ Rule name and attribution (`signs`, a `karma` row that `stays`), every constant 
 12 hours, cycle 7 days, ten links a visit, the 10-minute shun), the pages and how the text tells
 them apart, the vote, the priest stop and its rest, the give-up records (`errand.Signs` at the
 same step and reason pairs). The specs of the group are registered for the new brain
-(`spec_brains_sevensigns_test.go`) and pass unchanged: eleven of the twelve the lane brief listed.
+(`spec_brains_sevensigns_test.go`) and pass unchanged: eleven of the twelve specs tagged `sevensigns`; the twelfth is retagged (next section).
 
 ## The one spec that is retagged: `TestSpecSignsFarms`
 
@@ -37,9 +37,10 @@ It sets what the packages below read of it, in its wire call:
 
 It has no `Hooks` of its own: it reads the CP stock of `pvp` (`CPShort`, `CPLack`, `CPUnits`) and
 the supply floor of `shop` (`Floor(TierSupplies)`), both below it. Either one off answers as that
-feature off: a bot with no pvp feature has no CP stock, so no priest stop is due; with no shop,
-the floor is 0 (the present brain reads the persona's `KeepAdena` whichever features are on; a
-persona that names sevensigns without shop is not a profile).
+feature off, by the design of section 1 (neither place has an always part, so each is built only
+when the persona names it): no pvp feature, no CP stock, so no priest stop is due; no shop, the
+floor is 0, where the present brain reads the persona's `KeepAdena` whichever features are on.
+That is not a measured equivalence: the specs and the live scenarios name every feature.
 
 `Brain.signsMode` is `view.SignsMode`; `Brain.tripChoose` is `multisell.Trip.Choose`.
 
@@ -79,4 +80,4 @@ Present: `sevensigns.go` 487, `sevensigns_priest.go` 275, `multisell_trip.go` 28
 New: `sevensigns.go` 494, `sevensigns_priest.go` 289, `doc.go` 32, `trip.go` 335, the entry 65
 (1215 lines), about 1.15 times; the extra is the nil-safe methods, the doc, the exported names
 and the dependencies the present brain read off `Brain`. Tests: 1172 lines (package, trip, entry)
-and the 12 specs unchanged.
+and the 11 registered specs unchanged (`TestSpecSignsFarms` retagged).
