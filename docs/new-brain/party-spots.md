@@ -68,17 +68,14 @@ entry as the hook of the package that reads it:
 
 ## Choices
 
-1. **#1476 (party-follow) is open, so the helpers it will define are not reused.** The lane's own
-   `nearestTown`, `mateAt`, `onFoot` and `locatePlace` are methods of `spotSide`, not of `Party`, so the
-   two lanes cannot redeclare each other; `SpotsDeps` names its fields as `FollowDeps` does (`Walker`,
-   `Log`, `Build`, `PartyBuffer`, `SupplyTrip`, `Training`), and a field of both is one value the entry
-   sets twice. When #1476 has merged, the entry (or a follow-up) drops the duplicates and the spot side
-   reads `p.follow.d`. `Trip.FollowTrip` and `Training.HopDriving` are the same text as #1476's, so the
-   merge of either is clean.
-2. **`Stranded` and `Carried`** moved from `follow.go`'s stubs to `strand.go` (the two stubs are deleted;
-   #1476 says it leaves them untouched for this lane).
-3. **`PartyTrip` and `TownOf`** are #1476's (`Trip.Follow() && Trip.Active()` and the town zone test);
-   nothing here needs them.
+1. **The follow side's helpers are reused** (#1476 merged first): `nearestTown`, `escapeTown`,
+   `mateAt`, `onFoot`, `playerLed`, `ownTrip` and `info` are `Party` methods of `town.go` and
+   `follow.go`; `SpotsDeps` is empty, because the spot side reads the follow side's `FollowDeps`
+   (`Walker`, `Log`, `Build`, `PartyBuffer`, `SupplyTrip`, `Training`), one wire call for both. A bot's
+   `Trip.FollowTrip` and `Training.HopDriving` are #1476's.
+2. **`Stranded` and `Carried`** moved from `follow.go`'s stubs to `strand.go` (the two stubs are deleted, as
+   party-follow's notes leave them to this lane).
+3. **`PartyTrip` and `TownOf`** are party-follow's; nothing here needs them.
 4. **The exact-time wake.** The present `wakeBy(t)` keeps the earliest time; here one `kit.Alarm` does
    the same, and the entry adds it to the kernel's wake sources as partybuffer's `Due`/`Spend` are.
 5. **`knownGM`** is `cfg.Authority.KnowsName` (nil Authority: false); `playerLed` reads
@@ -99,8 +96,7 @@ entry as the hook of the package that reads it:
 `botclient/surface_party_spots.go` (names and wrappers: `PartyStrandHold`, `PartyEndSettle`,
 `NoTripUnpaid`, `NoTripNone`, `KillFalloff.Share`, `GrantedLevel`, `HealOf`); `spots/export_party.go`
 (`EarnMargin`, `NoSpotLogEvery`, `Ashore`, `ClaimableLower`, `Stranding`, `RetryLeft`);
-`partybuffer/export_party.go` (`BuffReachRange`, `BufferMate`); `Trip.FollowTrip` and
-`Training.HopDriving` (one method each).
+`partybuffer/export_party.go` (`BuffReachRange`, `BufferMate`).
 
 ## Pacing
 

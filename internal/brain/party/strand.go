@@ -54,7 +54,7 @@ type strand struct {
 // none strands it. Without a travel map no place strands it, nor with no trip.
 func (s *spotSide) strandsAt(at Point) bool {
 	p := s.p
-	walk := s.nearestTown(at)
+	walk := p.nearestTown(at)
 	if walk == nil {
 		return false
 	}
@@ -100,20 +100,20 @@ func (p *Party) StrandTick(now time.Time) {
 	if m == nil || m.Name == "" || self.Level >= m.Level || s.knownGM(m.Name, now) {
 		return
 	}
-	lead, _, ok := s.mateAt(pt.LeaderID, now)
+	lead, _, ok := p.mateAt(pt.LeaderID, now)
 	if !ok {
 		return
 	}
 	// A member by the same town as its leader is already where the party takes it:
 	// leaving strands it no less, and would only churn through the local rooms; a
 	// party may yet carry it out.
-	if town, here := s.nearestTown(lead), s.nearestTown(self.Position(now)); town != nil && here != nil && *town == *here {
+	if town, here := p.nearestTown(lead), p.nearestTown(self.Position(now)); town != nil && here != nil && *town == *here {
 		return
 	}
 	if !s.strandsAt(lead) {
 		return
 	}
-	s.logger().Info("party: leaving, its leader leads it where it has no way back to a spot of its level",
+	p.info("party: leaving, its leader leads it where it has no way back to a spot of its level",
 		"leader", m.Name, "char_level", self.Level, "leader_level", m.Level, "adena", view.Adena(w))
 	v := &s.strand
 	v.left.Prune(now)
@@ -282,7 +282,7 @@ func (p *Party) HeadBackTick(now time.Time) {
 		return
 	}
 	v.home = false
-	walker := s.d.Walker
+	walker := p.follow.d.Walker
 	if walker == nil {
 		return
 	}
@@ -310,10 +310,10 @@ func (p *Party) HeadBackTick(now time.Time) {
 		case p.spots.ClaimableLower(here, now):
 			reason = "party ended far from a spot of its level: a lower spot that fits is in reach, the pick claims it"
 		}
-		s.logger().Info(reason, "char_level", w.Self.Level, "adena", view.Adena(w), "trip_max", p.p.Travel.MaxPrice)
+		p.info(reason, "char_level", w.Self.Level, "adena", view.Adena(w), "trip_max", p.p.Travel.MaxPrice)
 		return
 	}
-	s.logger().Info("party ended far from a spot that fits it: heading back",
+	p.info("party ended far from a spot that fits it: heading back",
 		"char_level", w.Self.Level, "adena", view.Adena(w), "trip_max", p.p.Travel.MaxPrice)
 }
 

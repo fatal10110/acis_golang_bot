@@ -3,10 +3,8 @@ package party
 import (
 	"time"
 
-	"github.com/fatal10110/acis_golang/shared/model/location"
 	"github.com/fatal10110/acis_golang_bot/internal/botclient"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/view"
-	"github.com/fatal10110/acis_golang_bot/internal/brain/walk"
 )
 
 // A bot party's gatekeeper trip (docs/parties/spots.md, "Gatekeeper trip"): the leader
@@ -27,13 +25,6 @@ import (
 func (p *Party) botJoinMember() bool {
 	slot := p.slot()
 	return slot.Kind == botclient.CommandJoin && view.InBotParty(p.w, slot) && !view.Leading(p.w)
-}
-
-// playerLed reports whether the bot follows the leader of a player's party.
-func (p *Party) playerLed() bool {
-	pt, s := &p.w.Party, &p.w.Self
-	return pt.In() && pt.LeaderID != s.ObjectID && p.p.Follow.MaxDist > 0 && p.orders.Followed() == pt.LeaderID &&
-		!view.InBotParty(p.w, p.slot())
 }
 
 // PartyTripEvent answers, ahead of the world's Apply, a join member's bot leader
@@ -99,18 +90,10 @@ func (p *Party) PartyTripEvent(ev botclient.Event, now time.Time) {
 // each turn, and PartyTripEvent's first step, so a leader jumping before the member's
 // next turn is followed. No NPC is shunned for it. Off: nothing.
 func (p *Party) EndJoinTrip(now time.Time) {
-	if p.active() && p.botJoinMember() && p.side.ownTrip() {
-		p.side.logger().Info("party: a bot party member ends its own gatekeeper trip")
+	if p.active() && p.botJoinMember() && p.ownTrip() {
+		p.info("party: a bot party member ends its own gatekeeper trip")
 		p.trip.End(now, 0)
 	}
-}
-
-// ownTrip reports whether a gatekeeper trip of the bot's own is on: neither its
-// leader's (Trip.Follow) nor one a rule above "follow" owns (a supply or arena trip).
-func (s *spotSide) ownTrip() bool {
-	p := s.p
-	return p.trip.Active() && !p.trip.Follow() && !s.d.SupplyTrip.Active() && !(p.hooks.ArenaTrip != nil && p.hooks.ArenaTrip()) &&
-		!s.d.Training.HopDriving()
 }
 
 // CannotFollow answers a member that cannot take its leader's gatekeeper trip (trip's
@@ -125,7 +108,7 @@ func (p *Party) CannotFollow(why string, fee int32) {
 		p.leaveParty(why, fee)
 		return
 	}
-	p.side.logger().Info("party trip: cannot follow the player leader", "why", why, "fee", fee)
+	p.info("party trip: cannot follow the player leader", "why", why, "fee", fee)
 	p.death.MarkBroke()
 }
 
@@ -134,7 +117,7 @@ func (p *Party) CannotFollow(why string, fee int32) {
 // and withdraws, and forgets its leader, so it neither whispers it nor casts /unstuck
 // for it (D29); it plays solo.
 func (p *Party) leaveParty(why string, fee int32) {
-	p.side.logger().Info("party trip: leaving the party", "why", why, "fee", fee)
+	p.info("party trip: leaving the party", "why", why, "fee", fee)
 	p.ClearSlot()
 	p.death.ResetWatch()
 }
@@ -213,23 +196,23 @@ func (p *Party) TripToBotLeader(now time.Time) {
 		return
 	}
 	s := &p.side
-	if p.cfg.Travel == nil || !p.botJoinMember() || p.trip.Follow() || s.d.SupplyTrip.Active() ||
+	if p.cfg.Travel == nil || !p.botJoinMember() || p.trip.Follow() || p.follow.d.SupplyTrip.Active() ||
 		p.hooks.ArenaTrip != nil && p.hooks.ArenaTrip() || s.strand.carried || !p.death.Watch().Lost.IsZero() {
 		return
 	}
-	at, seen, ok := s.mateAt(p.w.Party.LeaderID, now)
+	at, seen, ok := p.mateAt(p.w.Party.LeaderID, now)
 	if !ok || seen {
 		return
 	}
 	from := p.w.Self.Position(now)
-	if s.onFoot(from, at) {
+	if p.onFoot(from, at) {
 		return
 	}
-	t, near := s.nearestTown(at), s.nearestTown(from)
-	if t == nil || near == nil || *t == *near || s.onFoot(from, *t) {
+	t, near := p.nearestTown(at), p.nearestTown(from)
+	if t == nil || near == nil || *t == *near || p.onFoot(from, *t) {
 		return
 	}
-	walker := s.d.Walker
+	walker := p.follow.d.Walker
 	if walker == nil {
 		return
 	}
@@ -251,82 +234,5 @@ func (p *Party) TripToBotLeader(now time.Time) {
 		return
 	}
 	p.trip.FollowTrip()
-	s.logger().Info("party: taking a gatekeeper to the bot leader's town", "town", *t, "price", p.trip.Price())
-}
-
-// travelTowns are the travel map's towns, none without a map.
-func (s *spotSide) travelTowns() []Point {
-	if s.towns == nil && s.p.cfg.Travel != nil {
-		s.towns = s.p.cfg.Travel.Towns()
-	}
-	return s.towns
-}
-
-// nearestTown is the town of the travel map nearest to at, none without a travel map or
-// towns.
-func (s *spotSide) nearestTown(at Point) *Point {
-	towns := s.travelTowns()
-	var best *Point
-	for i := range towns {
-		if best == nil || botclient.Dist2D(at, towns[i]) < botclient.Dist2D(at, *best) {
-			best = &towns[i]
-		}
-	}
-	if best == nil {
-		return nil
-	}
-	t := *best
-	return &t
-}
-
-// mateAt is where party member id stands at now: in sight (seen), else where
-// PartyMemberPosition last reported it; ok false for neither.
-func (s *spotSide) mateAt(id int32, now time.Time) (at Point, seen, ok bool) {
-	if o := s.p.w.Objects[id]; o != nil {
-		return o.Position(now), true, true
-	}
-	if m := s.p.w.Party.Members[id]; m != nil && !m.PosAt.IsZero() {
-		return m.Pos, false, true
-	}
-	return Point{}, false, false
-}
-
-// onFoot reports whether the bot at at is in walking reach of town: both on the navigation,
-// in one SCC (Spots.NavDistance) and within Spots.MaxTravel in straight line, as the trip
-// search walks. Off the navigation the walker decides.
-func (s *spotSide) onFoot(at, town Point) bool {
-	w := s.d.Walker
-	if w == nil || w.Nav() == nil {
-		return true
-	}
-	from, ok := w.Locate(at)
-	if !ok {
-		return true
-	}
-	to, ok := s.locatePlace(town)
-	if !ok {
-		return true
-	}
-	reach := int64(s.p.p.Spots.MaxTravel)
-	if sqDist(at, town) > reach*reach {
-		return false
-	}
-	_, ok = s.p.spots.NavDistance(from, to)
-	return ok
-}
-
-// locatePlace is the walker's Locate for a static place, the same for every bot (a town's
-// gatekeeper): the hierarchy's place table answers it after the first time.
-func (s *spotSide) locatePlace(at Point) (walk.NavPoint, bool) {
-	w := s.d.Walker
-	cell, ok := w.Plan().Locate(location.Location{X: int(at.X), Y: int(at.Y), Z: int(at.Z)})
-	if !ok {
-		return walk.NavPoint{}, false
-	}
-	m, err := w.Nav().Hier.LocatePlace(cell)
-	if err != nil {
-		return walk.NavPoint{}, false
-	}
-	at.Z = int32(cell.Z)
-	return walk.NavPoint{At: at, M: m}, true
+	p.info("party: taking a gatekeeper to the bot leader's town", "town", *t, "price", p.trip.Price())
 }

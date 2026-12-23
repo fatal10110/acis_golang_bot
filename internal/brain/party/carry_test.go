@@ -36,7 +36,7 @@ func carryMember(t *testing.T, stranded, slot bool) *srig {
 // join is the party window of the Leader and the kernel's handler "partyEnd" after it.
 func (r *srig) join(now time.Time, wasIn bool) {
 	r.t.Helper()
-	r.window(leadID, 0, row(leadID, "Leader", 20), row(mateID2, "Mate", 5))
+	r.window(leadID, 0, row(leadID, "Leader", 20), row(spMateID, "Mate", 5))
 	r.report(leadID, Point{X: farTownX - 1000}, now)
 	r.p.PartyEnd(wasIn, false, now)
 }
@@ -131,7 +131,7 @@ func TestCarriedLeaderIsNeverCarried(t *testing.T) {
 	r := carryMember(t, true, false)
 	r.end(at(3*time.Second), true)
 	r.p.CarryTick(at(10 * time.Second))
-	r.window(selfID, 0, row(mateID2, "Mate", 5))
+	r.window(selfID, 0, row(spMateID, "Mate", 5))
 	r.p.PartyEnd(false, false, at(11*time.Second))
 	if r.p.Carried() || r.carriedBy("Bot") {
 		t.Fatal("a leader carried")

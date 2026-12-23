@@ -1,11 +1,9 @@
 package party
 
 import (
-	"sync"
 	"testing"
 	"time"
 
-	"github.com/fatal10110/acis_golang/shared/geo/block"
 	"github.com/fatal10110/acis_golang/shared/model/location"
 	"github.com/fatal10110/acis_golang/shared/model/restart"
 	"github.com/fatal10110/acis_golang/shared/model/travel"
@@ -22,7 +20,6 @@ import (
 	"github.com/fatal10110/acis_golang_bot/internal/brain/trip"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/walk"
 	"github.com/fatal10110/acis_golang_bot/internal/datapack"
-	"github.com/fatal10110/acis_golang_bot/internal/geo/geotest"
 )
 
 // The spot side's rig: the party as the kernel builds it over a real orders, spots,
@@ -33,7 +30,7 @@ import (
 // The cast of the spot side's tests.
 const (
 	leadID   = int32(0x100000c1)
-	mateID2  = int32(0x100000c2)
+	spMateID = int32(0x100000c2)
 	gkNear   = int32(30006)
 	gkFar    = int32(30059)
 	adenaTpl = int32(57)
@@ -45,12 +42,6 @@ const (
 	nearTownX = 4000
 	farTownX  = 40000
 )
-
-type fakeClock struct{ now time.Time }
-
-func (c *fakeClock) Now() time.Time { return c.now }
-
-func (c *fakeClock) NewTimer(time.Duration) botclient.Timer { panic("party: no timer") }
 
 // gate is a gatekeeper of the test travel map, taking the bot to each destination at
 // its price; index is its place in the list.
@@ -112,26 +103,6 @@ func strandGates(back int32) []gate {
 // spotAt is a spot centred at (x, y) for levels lo to hi.
 func spotAt(name string, x, y int32, lo, hi int) datapack.Spot {
 	return datapack.Spot{Maker: name, Center: datapack.Point{X: x, Y: y}, MinLevel: lo, MaxLevel: hi, MaximumNPCs: 9}
-}
-
-var (
-	splitOnce   sync.Once
-	splitShared *botclient.Nav
-	splitErr    error
-)
-
-// splitNav is the navigation split by a wall along region-local columns 512-515: world
-// X 0-8191 and 8256-16383 are two abstract SCCs no walk joins (synthetic geodata).
-func splitNav(tb testing.TB) *botclient.Nav {
-	tb.Helper()
-	splitOnce.Do(func() {
-		t := (&geotest.Terrain{}).Raise(512, 0, 515, block.RegionBlocksY*block.CellsY-1, geotest.Wall)
-		splitShared, splitErr = buildTestNav(t, navWindow(0, 0, 3, 1))
-	})
-	if splitErr != nil {
-		tb.Fatal(splitErr)
-	}
-	return splitShared
 }
 
 // srig is the spot side's rig.
@@ -202,7 +173,7 @@ func newSRigWith(t *testing.T, sh spots.Hooks, lvl int32, adena int32, tm *botcl
 	r.o = orders.New(orders.Deps{World: w, Persona: pr, Cfg: cfg, Allow: func(botclient.Action, time.Time) bool { return true }})
 	r.p = New(Deps{
 		World: w, Persona: pr, Cfg: cfg, Orders: r.o, Spots: r.sp, Death: r.d, Trip: r.tr,
-		SpotsDeps: SpotsDeps{Walker: r.wk, Build: buildFact},
+		FollowDeps: FollowDeps{Walker: r.wk, Build: buildFact},
 	})
 	r.p.Hooks().ArenaTrip = func() bool { return r.arena }
 	return r

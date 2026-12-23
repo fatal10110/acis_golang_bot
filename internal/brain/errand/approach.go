@@ -74,6 +74,15 @@ type Visitor struct {
 // NewVisitor is the visitor of the brain c describes.
 func NewVisitor(c Config) *Visitor { return &Visitor{c: c} }
 
+// SetParty sets the party's answers once the party is wired, after the visitor
+// was built (Config.Party is set at construction, before the party exists): the
+// kernel's wire call. A nil party, or a nil *party.Party in it, is the party off.
+func (r *Visitor) SetParty(p Party) {
+	if r != nil {
+		r.c.Party = p
+	}
+}
+
 // leash is where the bot stands toward its leader's town at now, none without
 // a party.
 func (r *Visitor) leash(now time.Time) Leash {

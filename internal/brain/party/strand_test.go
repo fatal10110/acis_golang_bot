@@ -27,7 +27,7 @@ func strandMember(t *testing.T, adena int32, slot bool, leaderLevel int32, lead 
 	if slot {
 		r.p.SetSlot(joinSlot("Leader"))
 	}
-	r.window(leadID, 0, row(leadID, "Leader", leaderLevel), row(mateID2, "Mate", 5))
+	r.window(leadID, 0, row(leadID, "Leader", leaderLevel), row(spMateID, "Mate", 5))
 	r.report(leadID, lead, at(time.Second))
 	return r
 }
@@ -103,15 +103,6 @@ func TestStrandTick(t *testing.T) {
 	}
 }
 
-// The places of #1225: the Turek spot is nearest Gludin, and its map region restarts
-// in Gludio.
-var (
-	turek       = Point{X: -63281, Y: 101365}
-	gludinGK    = Point{X: -80752, Y: 149776}
-	gludioGK    = Point{X: -12736, Y: 122816}
-	gludioSpawn = Point{X: -14288, Y: 122752}
-)
-
 // TestStrandTickRestartTown checks strandsAt judges where a death restarts the bot as
 // well as where its walk ends (#1225): the leader at the Turek spot, a level 5 bot of
 // the party, one spot of its level by one of the two towns, a gatekeeper either way for
@@ -142,10 +133,10 @@ func TestStrandTickRestartTown(t *testing.T) {
 			r := newSRig(t, 5, tt.adena, mapOf(table, gs...), nil, datapack.Spot{
 				Maker: "town", Center: datapack.Point{X: tt.spot.X, Y: tt.spot.Y}, MinLevel: 3, MaxLevel: 6, MaximumNPCs: 3,
 			})
-			r.window(leadID, 0, row(leadID, "Leader", 20), row(mateID2, "Mate", 5))
+			r.window(leadID, 0, row(leadID, "Leader", 20), row(spMateID, "Mate", 5))
 			r.report(leadID, turek, at(time.Second))
-			if r.p.side.nearestTown(turek) == nil || *r.p.side.nearestTown(turek) != gludinGK || *r.tr.EscapeTown(turek) != gludioGK {
-				t.Fatalf("the Turek spot: nearest %v, restart %v; want Gludin and Gludio", r.p.side.nearestTown(turek), r.tr.EscapeTown(turek))
+			if r.p.nearestTown(turek) == nil || *r.p.nearestTown(turek) != gludinGK || *r.tr.EscapeTown(turek) != gludioGK {
+				t.Fatalf("the Turek spot: nearest %v, restart %v; want Gludin and Gludio", r.p.nearestTown(turek), r.tr.EscapeTown(turek))
 			}
 			now := at(2 * time.Second)
 			r.p.StrandTick(now)

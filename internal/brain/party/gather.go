@@ -34,9 +34,9 @@ func (p *Party) Gathering(now time.Time) bool {
 	behind := s.holdSince(s.memberBehind(now), &s.gatherSince, now)
 	var due []partybuffer.Key
 	if slot := p.slot(); view.LeadsBotParty(p.w, slot) {
-		due = s.d.PartyBuffer.SlotBuffsDue(slot, now)
+		due = s.p.follow.d.PartyBuffer.SlotBuffsDue(slot, now)
 	}
-	return s.d.PartyBuffer.BuffHold(due, &s.buffSince, now) || behind
+	return s.p.follow.d.PartyBuffer.BuffHold(due, &s.buffSince, now) || behind
 }
 
 // GatherHold reports whether the leader holds for a bot member behind, at most
