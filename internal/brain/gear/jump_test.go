@@ -77,11 +77,14 @@ func TestWire(t *testing.T) {
 	st := shots.New(shots.Deps{World: r.w, Persona: r.p, Cfg: r.cfg})
 	r.g.Wire(sh, l, st)
 	it := r.w.Inventory.Items[311]
-	if h := sh.Hooks(); h.GearGoal == nil || h.JumpGoal == nil || h.Spend == nil || h.NextWeapon == nil || h.WearsNext == nil || h.FallsBack == nil || h.KeepsForSet == nil {
+	if h := sh.Hooks(); h.GearGoal == nil || h.ShopGoal == nil || h.JumpGoal == nil || h.Spend == nil || h.NextWeapon == nil || h.WearsNext == nil || h.FallsBack == nil || h.KeepsForSet == nil {
 		t.Fatalf("a shop hook of gear is unset: %+v", h)
 	}
 	if goal, _ := sh.Hooks().GearGoal(); len(goal) == 0 {
 		t.Error("the shop's gear goal is empty")
+	}
+	if goal := sh.Hooks().ShopGoal(); !slices.Equal(goal, r.g.ShopGoal()) {
+		t.Errorf("the shop's ShopGoal = %v, want gear's %v", goal, r.g.ShopGoal())
 	}
 	if got := sh.Hooks().Spend([]int32{strongTop}); got != 9000 {
 		t.Errorf("the shop's Spend = %d, want 9000", got)

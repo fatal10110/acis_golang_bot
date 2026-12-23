@@ -7,7 +7,7 @@ import (
 )
 
 // Wire sets the hooks of the packages below that gear owns, in full: the shop's
-// GearGoal, JumpGoal, Spend, NextWeapon, WearsNext (the one that spares no surplus
+// GearGoal, ShopGoal (the gear pieces the visit's merchant is picked by), JumpGoal, Spend, NextWeapon, WearsNext (the one that spares no surplus
 // jewelry, WearsKept), FallsBack and KeepsForSet, loot's BeatsWorn, WearsNext (every
 // upgrade) and KeepsForSet, and shots' FallsBack. The hooks of the town side (the
 // supply trip's GearPaid, the status's PaidTowns, the trip's GearTown) come from the
@@ -19,6 +19,7 @@ func (g *Gear) Wire(sh *shop.Shop, l *loot.Loot, st *shots.Shots) {
 	}
 	if h := sh.Hooks(); h != nil {
 		h.GearGoal = g.Goal
+		h.ShopGoal = g.ShopGoal
 		h.JumpGoal = g.Jump
 		h.Spend = g.Spend
 		h.NextWeapon = g.NextWeapon

@@ -20,8 +20,10 @@
 //
 // What a feature above gives it that is not a want is a field of Hooks, each with
 // an off answer: the market's listings (the price hook; off is no market), the
-// exchange's offers, the bot's own warehouse and the clan member's hold. Wire
-// sets the hooks of the packages below that gear owns.
+// exchange's offers and the clan member's hold. The bot's own warehouse is a
+// package below gear that is not on main yet: gear's own entry fills its hook from
+// the warehouse's status. Wire sets the hooks of the packages below that gear
+// owns.
 //
 // The package starts no goroutine and sends no frame: it only reads the world
 // and answers. A Gear is owned by the brain's goroutine, with the world it reads;

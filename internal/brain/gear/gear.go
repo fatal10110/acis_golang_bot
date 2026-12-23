@@ -40,17 +40,20 @@ type MemberInputs struct {
 }
 
 // Hooks are what gear reads from the features above it (docs/new-brain.md section
-// 5, the upward pairs of gear). Each is a fact of the feature that owns it, set by
-// that feature's wire and read when it is called, not when gear is wired: a feature
-// above is wired after it. A nil one is that feature off, and its comment gives the
+// 5, the upward pairs of gear), but Warehouse, which is of a package below. Each is
+// a fact of the feature that owns it, set by that feature's wire and read when it
+// is called, not when gear is wired: a feature above is wired after it. A nil one is that feature off, and its comment gives the
 // answer then. A hook that answers a snapshot (Listings, ExchangeRefused,
 // Warehouse, MemberInputs) is compared by value in the plan cache, so a change in
 // it plans again: a hook asked per template would hide the change.
 type Hooks struct {
 	// Listings are the market's prices and store-only pieces (market's listing
-	// cache): prices holds, per gear template, the cheapest live sell listing
-	// within the market's cap (or the held price of one gone less than the TTL),
-	// items the wearable templates a store lists that no merchant sells, sorted.
+	// cache): prices is the whole listing cache, the same map as shots'
+	// MarketPrices, every listed template and not the gear alone (the plan reads the
+	// shots' and materials' prices through the shots package, and a change in one
+	// of them plans again): the cheapest live sell listing within the market's cap
+	// (or the held price of one gone less than the TTL) per template, items the
+	// wearable templates a store lists that no merchant sells, sorted.
 	// nil: no market, so no piece has a market price and none is store-only: the
 	// plan ranks what merchants sell (Plan is ShopPlan).
 	Listings func() (prices map[int32]int64, items []int32)
@@ -65,8 +68,11 @@ type Hooks struct {
 	// exchange state): none.
 	ExchangeRefused func() map[botclient.MultisellSource]bool
 	// Warehouse is the bot's own warehouse as the errand last knew it (the
-	// warehouse's private status): the zero status, which is unknown: no set piece
-	// is stored, and the second set's purchase is held while a set may be stored.
+	// warehouse's private status). The warehouse is a package below gear, not on main
+	// yet, so no wire of a feature above sets it: gear's own entry fills it from the
+	// warehouse's status (or it becomes a Deps field then). Off, the zero status,
+	// which is unknown: no set piece is stored, and the second set's purchase is
+	// held while a set may be stored.
 	Warehouse func() botclient.WarehouseStatus
 	// OwnHold is the persona's own keep hook's answer for carried item it, never the
 	// clan member's hold that wraps it (clan's ownHold), and MemberInputs that

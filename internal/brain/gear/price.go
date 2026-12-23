@@ -87,7 +87,9 @@ func (g *Gear) storeOnly(id int32) bool { return g.travel().Cheapest()[id] <= 0 
 // (ShopGear), then the store-only ones listed (Hooks.Listings), then the pieces the
 // exchange lists make that no merchant sells nor store lists: for a class wielding
 // duals (view.DualsOn) the dual swords of list 1001 (DualGear), and the luxury lists'
-// (LuxuryGear). With no market and no exchange it is what merchants sell.
+// (LuxuryGear); those two are appended whatever the hooks say (as in the present
+// planPieces) and pieceCost drops them later as unpriced, so with no market and no
+// exchange the plan is what merchants sell.
 func (g *Gear) planPieces() []int32 {
 	m := g.travel()
 	_, items := g.listings()

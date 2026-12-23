@@ -151,6 +151,11 @@ func TestPlanCache(t *testing.T) {
 		}, change: func(r *rig) {
 			r.g.d.Hooks.Listings = func() (map[int32]int64, []int32) { return map[int32]int64{storeLegs: 2000}, []int32{storeLegs} }
 		}},
+		{name: "listing price of a shot or material", replan: true, setup: func(r *rig) {
+			r.g.d.Hooks.Listings = func() (map[int32]int64, []int32) { return map[int32]int64{storeLegs: 3000, 1835: 10}, nil }
+		}, change: func(r *rig) {
+			r.g.d.Hooks.Listings = func() (map[int32]int64, []int32) { return map[int32]int64{storeLegs: 3000, 1835: 8}, nil }
+		}},
 		{name: "exchange refused", replan: true, change: func(r *rig) {
 			r.g.d.Hooks.ExchangeRefused = func() map[botclient.MultisellSource]bool { return map[botclient.MultisellSource]bool{{}: true} }
 		}},
@@ -232,5 +237,7 @@ func TestPlanningFlag(t *testing.T) {
 	if last, ok := r.g.LastPlan(); !ok || !slices.Equal(last, ids) {
 		t.Errorf("LastPlan = %v, %v, want %v", last, ok, ids)
 	}
-	_ = asked
+	if asked {
+		t.Error("LastPlan answered during the first plan, before any was kept")
+	}
 }

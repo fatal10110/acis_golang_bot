@@ -66,8 +66,13 @@ callers, which use `armorGainBy` directly. The errand lane adds it if `ruleGear`
   `Gear` (`Refuse`, `Refused`), not in the errand's state, so the plan cache sees it.
 - **The price hooks.** A hook that answers a snapshot (`Listings`, `ExchangeRefused`, `Warehouse`,
   `MemberInputs`) is compared by value in the plan cache; a hook asked per template would hide a change.
-  Off: `Listings` nil is no market (no priced listing, no store-only piece: `PlanPieces` is `ShopGear`,
-  `ShopPlan` is `Plan`), `ExchangeOffer` nil is no exchange offer, `ViaExchange` nil is false, `Warehouse` nil
+  `Listings`' prices are the whole listing cache (shots and materials too, the map the shots' `MarketPrices`
+  reads): the plan reads a shot's price through `Shots.Backed` -> `Sourced`, and `TestPlanCache` has a row for a
+  change in a non-gear price alone. `Warehouse` is not a hook of a feature above: the warehouse is a package
+  below gear, so gear's entry fills it from the warehouse's status (or it becomes a `Deps` field).
+  Off: `Listings` nil is no market (no priced listing, no store-only piece: `ShopPlan` is `Plan`; `PlanPieces` is `ShopGear`
+  plus the dual and luxury lists' pieces, which are appended whatever the hooks say and dropped later as
+  unpriced), `ExchangeOffer` nil is no exchange offer, `ViaExchange` nil is false, `Warehouse` nil
   is the zero status, which is unknown (no set piece stored, the second set held while one may be stored),
   `MemberInputs` and `OwnHold` nil are the persona's own keep hook and no member inputs (the clan sets both).
 - **The shot side.** `shotIn`, `shotValues` and `carriedOnly` call `Shots.Backed`, `WeaponOf`, `Kinds`,
@@ -96,6 +101,9 @@ building the gear with `valueOf`. Not set here: supplytrip's `GearPaid`, status'
 `GearTown` (the town side, the `gear` lane), and shop's `ShadowNext`, `Valuable`, `PlannedDye`,
 `ExchangeKeeps`, `MerchantGoal` (other features').
 
+D71 row 17 (`shop | market | shopGoal`) is now `shop | gear`: `Wire` sets the shop's `ShopGoal` to
+`Gear.ShopGoal`, so the market's wire must not set it.
+
 ## Hand-off to the `gear` lane
 
 - The register of the wants (`Provider.Wants`) uses `Wants()` with an explicit `Layer` between the exchange
@@ -105,6 +113,11 @@ building the gear with `valueOf`. Not set here: supplytrip's `GearPaid`, status'
 - `ruleGear` reads `beatsBy`, `wearSet`, `upgrade`, `bowWaits` (`view.BowWaits`), `grade`, `WeaponRank` and the
   `refused` map through `Refuse`.
 - The errand's `gearStamp` reads `setSpot()`.
+- What the lanes after `gear` read down into this package, unexported here, so the `gear` lane (which owns
+  these files next) exports it before `dyes-enchant` and `multisell` start: enchant ranks by `pieceScore`
+  (`botclient/enchant.go`); dyes value draws by `valuer` (`dyes.go`, `dyeDraws`: the model for dyes);
+  multisell weighs a shadow weapon by `beatsAs` (dropped here without a port: it is `beatsAsBy` with `setValuer`,
+  for a gear item of its own, `shadow.go`), `pieceScore` and `shotValues`.
 
 ## Tests
 
@@ -116,5 +129,10 @@ the travel map, the level, the load, the clan, the listings, the exchange's refu
 hook, the member inputs, a caller writing the plan), `TestPlanningFlag`, `TestPlanBuysTheSet`,
 `TestKeepsForSet`, `TestRowSets`, `TestSecondSetBuy`, `TestStoredPieces`, `TestSetsUnknown`, `TestSpotMobs`,
 `TestValuerLasts`, `TestGradeAhead`, `TestPvPSide` (weight 0, pvp off, pvp on and the blend), `TestJump`,
-`TestWorthBefore`, `TestWire` and `TestNilReceivers`. The present white-box tests (`gear_*_test.go`) stay with
+`TestWorthBefore`, `TestWire` and `TestNilReceivers`; and, in `beats_cases_test.go` and `second_cases_test.go`, the ported
+branches with the most cases: `TestWornPairs`, `TestJewelryBeats` (`BeatsWorn`, `WearsKept` against `WearsNext`),
+`TestTwoHanded`, `TestTwoHandedShield`, `TestShotIn`, `TestShotValues` and `TestFallsBackWithShots` (a real `shots.Shots`,
+a shadow weapon), `TestSetSpotPick`, `TestSetValuer`, `TestSpareSetPiece`, `TestJumpArmor` and `TestHealerRole`. The
+spot a held visit leaves (`setSpot` reading `Spots.Farm()`) needs the spots rule to run, so those tests set `Gear.spot`,
+what the held branch stores; the held branch itself is the spec's. The present white-box tests (`gear_*_test.go`) stay with
 the present brain; the specs (`TestSpecGear...`) are registered by the entry's lane and play on both.

@@ -7,6 +7,7 @@ import (
 
 	"github.com/fatal10110/acis_golang_bot/internal/botclient"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/facts"
+	"github.com/fatal10110/acis_golang_bot/internal/brain/shots"
 	"github.com/fatal10110/acis_golang_bot/internal/datapack"
 )
 
@@ -40,6 +41,38 @@ const (
 	swordC      = int32(92204) // SWORD, P. Atk 140, grade C
 
 	setSkill = int32(92190)
+
+	// The pieces of beats_cases_test.go: jewelry pairs, a shield, a two-hander, a worn
+	// weapon of a type a class does not wield, weapons with room for shots, a shadow
+	// weapon and a caster's weapon; and a heal the support knows.
+	earHigh      = int32(92301) // ear pair, M. Def 13
+	earLow       = int32(92302) // ear pair, M. Def 9
+	earBest      = int32(92303) // ear pair, M. Def 20
+	ringHigh     = int32(92311) // ring pair, M. Def 11
+	ringLow      = int32(92312) // ring pair, M. Def 7
+	ringBest     = int32(92313) // ring pair, M. Def 18
+	shieldA      = int32(92321) // shield, P. Def 300
+	bigSword     = int32(92231) // BIGSWORD, both hands, P. Atk 62 (a little above swordB)
+	bluntA       = int32(92241) // BLUNT, P. Atk 30, a type the fighter does not wield
+	shotSword    = int32(92251) // SWORD, P. Atk 50, room for one shot of each kind
+	shotSwordD   = int32(92252) // SWORD grade D, P. Atk 50, room for shots
+	plainSwordB  = int32(92253) // SWORD, P. Atk 55, no room for shots
+	shadowSword  = int32(92261) // SWORD, P. Atk 80, a shadow weapon
+	spiritStaff  = int32(92271) // BLUNT grade D, M. Atk 40, room for spiritshots
+	healSkill    = int32(92195)
+	skillStrSet  = int32(92191) // the STR set: +4 STR, -1 CON
+	skillEvaSet  = int32(92192) // the evasion set: +4 evasion, +80 max HP
+	dRobeTop     = int32(92401) // MAGIC chest grade D, P. Def 60
+	dRobeBottom  = int32(92402) // MAGIC legs grade D, P. Def 30
+	dSetChest    = int32(92411) // MAGIC chest grade D of a set
+	dSetLegs     = int32(92412) // MAGIC legs grade D of the set
+	strChest     = int32(92121) // LIGHT chest of the STR set
+	strLegs      = int32(92122)
+	evaChest     = int32(92123) // LIGHT chest of the evasion set
+	evaLegs      = int32(92124)
+	soulshotNone = int32(1835) // Soulshot, no grade (a beginner's, never sourced)
+	soulshotD    = int32(1463) // Soulshot D
+	blessedD     = int32(3948) // Blessed Spiritshot D
 )
 
 // itemOf is the datapack item of an armor or weapon template.
@@ -70,6 +103,26 @@ func datapackOf() *datapack.Datapack {
 	}
 	sword := func(id int32, grade int, price int32, pAtk float64) datapack.Item {
 		return itemOf(id, "Weapon", "rhand", "SWORD", grade, price, datapack.Stats{PAtk: pAtk})
+	}
+	jewel := func(id int32, part string, mDef float64) datapack.Item {
+		return itemOf(id, "Armor", part, "", 0, 900, datapack.Stats{MDef: mDef})
+	}
+	arm := func(id int32, part, kind string, grade, shots int, price int32, st datapack.Stats) datapack.Item {
+		it := itemOf(id, "Weapon", part, kind, grade, price, st)
+		it.Soulshots, it.Spiritshots = shots, shots
+		return it
+	}
+	shadow := arm(shadowSword, "rhand", "SWORD", 0, 1, 100, datapack.Stats{PAtk: 80})
+	shadow.Duration = 120
+	light := func(id int32, part string) datapack.Item {
+		pDef := 40.0
+		if part == "legs" {
+			pDef = 25
+		}
+		return itemOf(id, "Armor", part, "LIGHT", 0, 2000, datapack.Stats{PDef: pDef})
+	}
+	dArmor := func(id int32, part string, pDef float64) datapack.Item {
+		return itemOf(id, "Armor", part, "MAGIC", 1, 8000, datapack.Stats{PDef: pDef})
 	}
 	return &datapack.Datapack{
 		Spawnlist: &datapack.Spawnlist{Makers: []*datapack.Maker{{
@@ -109,16 +162,44 @@ func datapackOf() *datapack.Datapack {
 			swordB:      sword(swordB, 0, 6000, 60),
 			swordD:      sword(swordD, 1, 30000, 90),
 			swordC:      sword(swordC, 2, 90000, 140),
+			strChest:    light(strChest, "chest"),
+			strLegs:     light(strLegs, "legs"),
+			evaChest:    light(evaChest, "chest"),
+			evaLegs:     light(evaLegs, "legs"),
+			dRobeTop:    dArmor(dRobeTop, "chest", 60),
+			dRobeBottom: dArmor(dRobeBottom, "legs", 30),
+			dSetChest:   dArmor(dSetChest, "chest", 50),
+			dSetLegs:    dArmor(dSetLegs, "legs", 25),
+			earHigh:     jewel(earHigh, "rear;lear", 13),
+			earLow:      jewel(earLow, "rear;lear", 9),
+			earBest:     jewel(earBest, "rear;lear", 20),
+			ringHigh:    jewel(ringHigh, "rfinger;lfinger", 11),
+			ringLow:     jewel(ringLow, "rfinger;lfinger", 7),
+			ringBest:    jewel(ringBest, "rfinger;lfinger", 18),
+			shieldA:     itemOf(shieldA, "Armor", "lhand", "", 0, 900, datapack.Stats{PDef: 300}),
+			bigSword:    arm(bigSword, "lrhand", "BIGSWORD", 0, 0, 100, datapack.Stats{PAtk: 62}),
+			bluntA:      arm(bluntA, "rhand", "BLUNT", 0, 0, 100, datapack.Stats{PAtk: 30}),
+			shotSword:   arm(shotSword, "rhand", "SWORD", 0, 1, 100, datapack.Stats{PAtk: 50}),
+			shotSwordD:  arm(shotSwordD, "rhand", "SWORD", 1, 1, 100, datapack.Stats{PAtk: 50}),
+			plainSwordB: arm(plainSwordB, "rhand", "SWORD", 0, 0, 100, datapack.Stats{PAtk: 55}),
+			shadowSword: shadow,
+			spiritStaff: arm(spiritStaff, "rhand", "BLUNT", 1, 1, 100, datapack.Stats{MAtk: 40}),
 		},
 		Classes: map[int32]datapack.Class{
 			fighter: classOf(fighter, -1, 40, 43, 30, 21, 11, 25, 4, 80),
 			mystic:  classOf(mystic, -1, 22, 27, 21, 41, 20, 39, 3, 54),
 		},
 		ArmorSets: map[int32]datapack.ArmorSet{
-			setChest: {Name: "Test Robe", Chest: setChest, Legs: setLegs, SkillID: setSkill},
+			setChest:  {Name: "Test Robe", Chest: setChest, Legs: setLegs, SkillID: setSkill},
+			strChest:  {Name: "STR Set", Chest: strChest, Legs: strLegs, SkillID: skillStrSet},
+			evaChest:  {Name: "Evasion Set", Chest: evaChest, Legs: evaLegs, SkillID: skillEvaSet},
+			dSetChest: {Name: "D Robe", Chest: dSetChest, Legs: dSetLegs, SkillID: setSkill},
 		},
 		Skills: map[datapack.SkillRef]datapack.Skill{
-			{ID: setSkill, Level: 1}: {OperateType: "PASSIVE", Funcs: []datapack.StatFunc{{Op: "add", Stat: "INT", Value: 4}}},
+			{ID: skillStrSet, Level: 1}: {OperateType: "PASSIVE", Funcs: []datapack.StatFunc{{Op: "add", Stat: "STR", Value: 4}, {Op: "sub", Stat: "CON", Value: 1}}},
+			{ID: skillEvaSet, Level: 1}: {OperateType: "PASSIVE", Funcs: []datapack.StatFunc{{Op: "add", Stat: "rEvas", Value: 4}, {Op: "add", Stat: "maxHp", Value: 80}}},
+			{ID: healSkill, Level: 1}:   {Type: "HEAL", Target: "ONE", Power: 100, MPConsume: 20, HitTime: time.Second, ReuseDelay: 2 * time.Second},
+			{ID: setSkill, Level: 1}:    {OperateType: "PASSIVE", Funcs: []datapack.StatFunc{{Op: "add", Stat: "INT", Value: 4}}},
 		},
 	}
 }
@@ -133,18 +214,27 @@ type rig struct {
 	kit  botclient.ClassKit
 	g    *Gear
 	hook Hooks
+	// shots is the shots package of a test that has one (withShots), nil otherwise.
+	shots *shots.Shots
 }
 
 // newRig is a rig for a bot of class at level 20 wearing the class entry gc, with the
 // gear policy of a bot that equips and buys everything its adena allows.
 func newRig(t *testing.T, class int32, gc botclient.GearClass, items ...botclient.Item) *rig {
 	t.Helper()
+	return newRigDP(t, datapackOf(), class, gc, items...)
+}
+
+// newRigDP is newRig over datapack dp, which a test edits from datapackOf's (the
+// merchant's list, a spot).
+func newRigDP(t *testing.T, dp *datapack.Datapack, class int32, gc botclient.GearClass, items ...botclient.Item) *rig {
+	t.Helper()
 	p := botclient.DefaultPersona()
 	p.Role = botclient.RoleDamage
 	p.Gear = botclient.GearPolicy{Equip: true, Jewelry: true, Buy: true, MaxGrade: 5, KeepAdena: 1000, SetBonus: 1}
 	w, _ := botclient.NewWorld(botclient.Self{ObjectID: selfID}, t0)
 	w.Self.ClassID, w.Self.Level = class, 20
-	tm := botclient.NewTravelMap(datapackOf(), botclient.DefaultSupplyConfig())
+	tm := botclient.NewTravelMap(dp, botclient.DefaultSupplyConfig())
 	r := &rig{t: t, w: w, p: &p, cfg: &botclient.BrainConfig{Persona: p, Travel: tm}, kit: botclient.ClassKit{Gear: gc}}
 	r.bag(items...)
 	r.rebuild()
@@ -154,7 +244,7 @@ func newRig(t *testing.T, class int32, gc botclient.GearClass, items ...botclien
 // rebuild makes the gear again from the rig's fields, keeping its hooks.
 func (r *rig) rebuild() {
 	r.g = New(Deps{
-		World: r.w, Persona: r.p, Cfg: r.cfg, Hooks: r.hook,
+		World: r.w, Persona: r.p, Cfg: r.cfg, Hooks: r.hook, Shots: r.shots,
 		Build: func() facts.Build { return facts.Build{Build: botclient.Build{Kit: r.kit, Role: r.p.Role}} },
 	})
 }
