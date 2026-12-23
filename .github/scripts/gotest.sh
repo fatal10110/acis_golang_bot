@@ -21,6 +21,14 @@
 # fails when a listed test did not start exactly once. The events of every
 # process are joined, so the summary, the counts and GOTEST_MUST_PASS see them
 # all, and the exit status is the first failing process's.
+#
+# GOTEST_RUNNER="<i>/<n>" (with GOTEST_SHARD) splits the run over n machines,
+# each running this script with its own i from 0: machine 0 runs the other
+# packages, and the shards are dealt out over the rest. Every machine works
+# out the same deal from the same list, so each test runs on exactly one as
+# long as every i of n runs. A test named in GOTEST_MUST_PASS is then one of
+# the sharded package's: it has to be in the list on every machine that has
+# the list, and to pass on the one it was dealt to.
 set -uo pipefail
 
 workdir="$(mktemp -d)"
@@ -38,6 +46,11 @@ for arg in "$@"; do
   fi
 done
 
+if [ -n "${GOTEST_RUNNER:-}" ] && [ -z "${GOTEST_SHARD:-}" ]; then
+  echo "gotest.sh: GOTEST_RUNNER needs GOTEST_SHARD" >&2
+  exit 2
+fi
+
 if [ -z "${GOTEST_SHARD:-}" ]; then
   go test -json "$@" >"$events"
   status=$?
@@ -49,35 +62,49 @@ else
     echo "gotest.sh: GOTEST_SHARD=<package>=<n> needs the flags, then --, then the package patterns" >&2
     exit 2
   fi
+  runner=0 runners=1
+  if [ -n "${GOTEST_RUNNER:-}" ]; then
+    runner="${GOTEST_RUNNER%/*}" runners="${GOTEST_RUNNER##*/}"
+    if ! [[ "$GOTEST_RUNNER" =~ ^(0|[1-9][0-9]*)/[1-9][0-9]*$ ]] || ((runners < 2 || runner >= runners || shards < runners - 1)); then
+      echo "gotest.sh: GOTEST_RUNNER=<i>/<n> needs 0 <= i < n, n of 2 or more, and a shard for each machine after the first" >&2
+      exit 2
+    fi
+  fi
   shard_pkg="$(go list "$shard_pkg")" || exit 2
   all="$(go list "${patterns[@]}")" || exit 2
   mapfile -t rest < <(grep -vxF "$shard_pkg" <<<"$all")
 
   pids=() gomax=()
   if [ -n "${GOTEST_SHARD_PROCS:-}" ]; then gomax=(env "GOMAXPROCS=$GOTEST_SHARD_PROCS"); fi
-  if [ "${#rest[@]}" -gt 0 ]; then
+  if [ "$runner" = 0 ] && [ "${#rest[@]}" -gt 0 ]; then
     go test -json "${flags[@]}" "${rest[@]}" >"$workdir/rest.json" &
     pids+=($!)
   fi
 
-  # Test, Fuzz and Example lines only: `-list` also prints benchmarks and its
-  # own "ok" line, and TestMain is not listed.
-  go test "${flags[@]}" -list '.*' "$shard_pkg" >"$workdir/list.txt" || {
-    cat "$workdir/list.txt"
-    echo "gotest.sh: go test -list failed for $shard_pkg"
-    kill "${pids[@]}" 2>/dev/null
-    exit 1
-  }
-  grep -E '^(Test|Fuzz|Example)' "$workdir/list.txt" >"$workdir/tests.txt"
-  echo "$shard_pkg: $(wc -l <"$workdir/tests.txt") tests over $shards processes"
-  for ((k = 0; k < shards; k++)); do
-    # Dealt out by line, so the tests of one file land in different shards:
-    # one slow file does not make one slow shard.
-    awk -v n="$shards" -v k="$k" 'NR % n == k { printf "%s%s", sep, $0; sep = "|" }' "$workdir/tests.txt" >"$workdir/shard$k.txt"
-    [ -s "$workdir/shard$k.txt" ] || continue
-    "${gomax[@]}" go test -json "${flags[@]}" -run "^($(cat "$workdir/shard$k.txt"))\$" "$shard_pkg" >"$workdir/shard$k.json" &
-    pids+=($!)
-  done
+  : >"$workdir/mine.txt"
+  if [ "$runner" != 0 ] || [ "$runners" = 1 ]; then
+    # Test, Fuzz and Example lines only: `-list` also prints benchmarks and its
+    # own "ok" line, and TestMain is not listed.
+    go test "${flags[@]}" -list '.*' "$shard_pkg" >"$workdir/list.txt" || {
+      cat "$workdir/list.txt"
+      echo "gotest.sh: go test -list failed for $shard_pkg"
+      kill "${pids[@]}" 2>/dev/null
+      exit 1
+    }
+    grep -E '^(Test|Fuzz|Example)' "$workdir/list.txt" >"$workdir/tests.txt"
+    echo "$shard_pkg: $(wc -l <"$workdir/tests.txt") tests over $shards processes"
+    for ((k = 0; k < shards; k++)); do
+      if ((runners > 1 && k % (runners - 1) != runner - 1)); then continue; fi
+      # Dealt out by line, so the tests of one file land in different shards:
+      # one slow file does not make one slow shard.
+      awk -v n="$shards" -v k="$k" 'NR % n == k' "$workdir/tests.txt" >"$workdir/shard$k.txt"
+      [ -s "$workdir/shard$k.txt" ] || continue
+      cat "$workdir/shard$k.txt" >>"$workdir/mine.txt"
+      "${gomax[@]}" go test -json "${flags[@]}" -run "^($(paste -sd '|' "$workdir/shard$k.txt"))\$" "$shard_pkg" >"$workdir/shard$k.json" &
+      pids+=($!)
+    done
+    if [ "$runners" -gt 1 ]; then echo "This machine ($GOTEST_RUNNER) runs $(wc -l <"$workdir/mine.txt") of them"; fi
+  fi
 
   status=0
   for pid in "${pids[@]}"; do
@@ -87,8 +114,8 @@ else
   done
   cat "$workdir"/*.json >"$events"
 
-  # Every listed test started in exactly one process.
-  problem="$(jq -nr --raw-input --slurpfile listed <(jq -R . "$workdir/tests.txt") --arg pkg "$shard_pkg" '
+  # Every test dealt to this machine started in exactly one process.
+  problem="$(jq -nr --raw-input --slurpfile listed <(jq -R . "$workdir/mine.txt") --arg pkg "$shard_pkg" '
     [inputs | fromjson? | select(.Action == "run" and .Package == $pkg and .Test != null and (.Test | contains("/") | not)) | .Test]
     | group_by(.) as $runs
     | ($listed - ($runs | map(.[0]))) as $missing
@@ -148,6 +175,12 @@ jq -nr --raw-input --argjson n 40 '
 # A test the caller counts on: a skip, a rename or a run that never reached it
 # fails here.
 for name in ${GOTEST_MUST_PASS:-}; do
+  if [ -n "${GOTEST_RUNNER:-}" ] && ! grep -qxF "$name" "$workdir/mine.txt"; then
+    if [ "$runner" = 0 ] || grep -qxF "$name" "$workdir/tests.txt"; then
+      printf '\nRequired test runs on another machine: %s\n' "$name"
+      continue
+    fi
+  fi
   if jq -en --raw-input --arg name "$name" \
     'any(inputs | fromjson?; .Test == $name and .Action == "pass")' "$events" >/dev/null; then
     printf '\nRequired test passed: %s\n' "$name"

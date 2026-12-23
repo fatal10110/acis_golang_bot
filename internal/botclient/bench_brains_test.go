@@ -12,7 +12,7 @@ import (
 )
 
 // The two brains side by side on one input (docs/composition.md section 8,
-// ME4; #1157): the hunter's persona, the same burst, the same batch, each
+// ME4; #1157): the hunter's persona and the hunter with supplies, the same burst, the same batch, each
 // stepped through the driver as the spec suite steps it, so each pays the
 // driver's copy of a frame alike. The new brain is brain.New's, the one a
 // session plays. CI runs them and prints them; nothing fails on a time. The
@@ -45,16 +45,25 @@ var cmpBrains = []struct {
 	}},
 }
 
-// cmpDriver is a hunter that entered healthy at cmpStart with mobs monsters in
-// sight, on the brain build makes.
-func cmpDriver(bm *testing.B, mobs int, build func(*botclient.World, *botclient.Events, botclient.Sender, botclient.Clock, botclient.BrainConfig) (botclient.Stepped, error)) *botclient.Driver {
+// cmpPersonas are the personas compared, by the name the benchmark prints: the
+// hunter's (#1157) and the hunter with supplies (#1160).
+var cmpPersonas = []struct {
+	name    string
+	persona func() botclient.Persona
+}{
+	{"hunter", botclient.HunterPersona},
+	{"supplies", botclient.HunterSuppliesPersona},
+}
+
+// cmpDriver is a bot of persona that entered healthy at cmpStart with mobs
+// monsters in sight, on the brain build makes.
+func cmpDriver(bm *testing.B, persona botclient.Persona, mobs int, build func(*botclient.World, *botclient.Events, botclient.Sender, botclient.Clock, botclient.BrainConfig) (botclient.Stepped, error)) *botclient.Driver {
 	bm.Helper()
 	rng := rand.New(rand.NewPCG(1, 2))
 	ch, err := botclient.NewCharacter(botnames.DefaultMarker, "bot1", rng)
 	if err != nil {
 		bm.Fatal(err)
 	}
-	persona := botclient.HunterPersona()
 	d, err := botclient.NewDriverOf(botclient.SessionConfig{}, "bot1", botclient.BotConfig{Character: ch, Brain: botclient.BrainConfig{Persona: persona}}, rng, cmpStart,
 		func(w *botclient.World, q *botclient.Events, out botclient.Sender, c botclient.Clock, cfg botclient.BrainConfig) botclient.Stepped {
 			s, err := build(w, q, out, c, cfg)
@@ -82,33 +91,36 @@ func cmpDriver(bm *testing.B, mobs int, build func(*botclient.World, *botclient.
 	return d
 }
 
-// BenchmarkBrainsDecision is one timer wake of the hunter on each brain. The
-// bot has no spot registry and no navigation, so a decision reads the table
-// and writes what the world gives it (frames/op).
+// BenchmarkBrainsDecision is one timer wake of the hunter, and of the hunter
+// with supplies, on each brain. The bot has no spot registry, no navigation and
+// no travel map (so no shop to visit), so a decision reads the table and writes
+// what the world gives it (frames/op).
 func BenchmarkBrainsDecision(bm *testing.B) {
-	for _, mobs := range []struct {
-		name string
-		n    int
-	}{{"alone", 0}, {"crowd", cmpCrowd}} {
-		for _, c := range cmpBrains {
-			bm.Run(mobs.name+"/"+c.name, func(bm *testing.B) {
-				d := cmpDriver(bm, mobs.n, c.build)
-				frames := 0
-				bm.ReportAllocs()
-				for bm.Loop() {
-					if _, err := d.Wake(d.Due()); err != nil {
-						bm.Fatal(err)
+	for _, p := range cmpPersonas {
+		for _, mobs := range []struct {
+			name string
+			n    int
+		}{{"alone", 0}, {"crowd", cmpCrowd}} {
+			for _, c := range cmpBrains {
+				bm.Run(p.name+"/"+mobs.name+"/"+c.name, func(bm *testing.B) {
+					d := cmpDriver(bm, p.persona(), mobs.n, c.build)
+					frames := 0
+					bm.ReportAllocs()
+					for bm.Loop() {
+						if _, err := d.Wake(d.Due()); err != nil {
+							bm.Fatal(err)
+						}
+						frames += len(d.Sent())
 					}
-					frames += len(d.Sent())
-				}
-				bm.ReportMetric(float64(frames)/float64(bm.N), "frames/op")
-			})
+					bm.ReportMetric(float64(frames)/float64(bm.N), "frames/op")
+				})
+			}
 		}
 	}
 }
 
-// BenchmarkBrainsBatch is one queue arm of the hunter on each brain over a
-// fight's batch: monsters moving and losing HP, swings at the bot and at each
+// BenchmarkBrainsBatch is one queue arm of the hunter, and of the hunter with
+// supplies, on each brain over a fight's batch: monsters moving and losing HP, swings at the bot and at each
 // other, and the bot's own vitals.
 func BenchmarkBrainsBatch(bm *testing.B) {
 	var batch []botclient.Event
@@ -128,21 +140,23 @@ func BenchmarkBrainsBatch(bm *testing.B) {
 		ObjectID: cmpSelfID, Set: botclient.StatusHP | botclient.StatusMaxHP | botclient.StatusMP | botclient.StatusMaxMP,
 		HP: 90, MaxHP: 100, MP: 80, MaxMP: 100,
 	})
-	for _, c := range cmpBrains {
-		bm.Run(c.name, func(bm *testing.B) {
-			d := cmpDriver(bm, cmpCrowd, c.build)
-			now := cmpStart
-			bm.ReportAllocs()
-			for bm.Loop() {
-				now = now.Add(100 * time.Millisecond)
-				if err := d.OffSchedule().Events(now, batch...); err != nil {
-					bm.Fatal(err)
+	for _, p := range cmpPersonas {
+		for _, c := range cmpBrains {
+			bm.Run(p.name+"/"+c.name, func(bm *testing.B) {
+				d := cmpDriver(bm, p.persona(), cmpCrowd, c.build)
+				now := cmpStart
+				bm.ReportAllocs()
+				for bm.Loop() {
+					now = now.Add(100 * time.Millisecond)
+					if err := d.OffSchedule().Events(now, batch...); err != nil {
+						bm.Fatal(err)
+					}
+					if ended, err := d.Ended(); ended {
+						bm.Fatalf("the session ended: %v", err)
+					}
+					d.Sent()
 				}
-				if ended, err := d.Ended(); ended {
-					bm.Fatalf("the session ended: %v", err)
-				}
-				d.Sent()
-			}
-		})
+			})
+		}
 	}
 }

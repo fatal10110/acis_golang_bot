@@ -10,12 +10,30 @@ on:
 permissions:
   contents: read
 
+# A push to a pull request stops the run of the head it replaces. A re-run
+# (run_attempt above 1) waits instead: it may be of an older head, and would
+# stop the current one's. Every push to main runs to the end: it saves the
+# caches.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' && github.run_attempt == 1 }}
+
 jobs:
   # The unit tier (docs/agents/test-strategy.md): its tests use no network, no
   # database and no server stack. The e2e scenarios are not gated here.
-  test:
+  # It is split over machines: the first runs build, vet, the benchmarks and
+  # every package but internal/botclient, the others that package's tests
+  # (GOTEST_RUNNER below). The required check is the job test, which needs them
+  # all.
+  unit:
+    name: unit (${{ matrix.runner }})
     runs-on: ubuntu-latest
-    # The step's -timeout (20m, per test process, two at once) plus the setup,
+    strategy:
+      fail-fast: false
+      matrix:
+        # One more botclient entry is one more machine for its shards.
+        runner: [packages, botclient-1, botclient-2]
+    # The step's -timeout (20m, per test process, run at once) plus the setup,
     # vet, benchmarks and cache steps, about 4 minutes on a slow runner, and
     # margin.
     timeout-minutes: 30
@@ -63,57 +81,51 @@ jobs:
           path: |
             ~/.cache/go-build
             ~/go/pkg/mod
-          key: go-${{ runner.os }}-test-${{ github.sha }}
-          restore-keys: go-${{ runner.os }}-test-
+          # Each machine keeps the builds and test results of its own part.
+          key: go-${{ runner.os }}-test-${{ matrix.runner }}-${{ github.sha }}
+          restore-keys: |
+            go-${{ runner.os }}-test-${{ matrix.runner }}-
+            go-${{ runner.os }}-test-
 
-      # main saves only the build cache entries its own run used, so the cache
-      # does not carry every earlier build forward and grow without bound. Go
-      # refreshes an entry's mtime when it uses one older than an hour, so
-      # backdating them all first marks every entry this run reads. Two hours
-      # stays well inside Go's own 5-day trim.
+      # main saves only the build cache entries its own run used.
       - name: Mark Go cache entries unused
         if: github.event_name == 'push'
-        run: |
-          mkdir -p ~/.cache/go-build
-          find ~/.cache/go-build -type f -name '*-[ad]' -exec touch -d '2 hours ago' {} +
-          touch "$RUNNER_TEMP/go-cache-start"
+        run: .github/scripts/gocache-prune.sh mark ~/.cache/go-build
 
       - name: Build
+        if: strategy.job-index == 0
         run: go build ./...
 
       - name: Vet
+        if: strategy.job-index == 0
         run: go vet ./...
 
       # gotest.sh keeps the log to package results and failing tests' output,
       # and ends it with the slowest packages and tests. Fuzz targets run
       # their seed corpus here; fuzzing itself is a local check
       # (docs/agents/verification.md).
-      # A test process stops at -timeout. internal/botclient holds the
-      # white-box tests, the specs and most datapack tests in one test binary,
-      # which loads the datapack once (internal/datapack/datapacktest): it took
-      # 717 s alone on a runner, 551 s after its navigation fixtures were cut
-      # (a build takes time in the number of clusters), against at most about
-      # 205 s for each of the packages beside it. GOTEST_SHARD deals its tests
-      # out over 2 processes, each at GOMAXPROCS 2 beside the others at -p 2:
-      # the slowest process took 399 to 536 s over three runs and the step
-      # about 9 minutes, 4 vCPUs. 3 shards at GOMAXPROCS 2 took 392 to 461 s
-      # each but the step as long; 3 or 4 at the default GOMAXPROCS took 500 to
-      # 580 s each, and shards at GOMAXPROCS 1 took 746 to 784 s: the runner
-      # has no cores to spare, so a shard costs its own fixtures again and a
-      # slow shard wants a cheaper test, not another shard. Runners differ by
-      # about 1.5 times: past 600 s for a process, look for a test or a
-      # fixture that does heavy work (a navigation build, a datapack load)
-      # before raising -timeout and the job's timeout-minutes.
-      # On a slow runner the slowest process took 736 s (job 158317145407,
-      # 693 s for the other; 13.5 minutes for the step), and the lanes that
-      # add specs to the package make it longer: -timeout 20m leaves it about
-      # 60 % of margin, which 15m (a 22 % margin) did not.
+      # internal/botclient holds the white-box tests, the specs and most
+      # datapack tests in one test binary, which takes longer than any other
+      # package by far, most of it in the race detector.
+      # GOTEST_SHARD deals its tests out over 4 processes and GOTEST_RUNNER
+      # those over the machines after the first, two each at GOMAXPROCS 2. On
+      # one machine beside the other packages a further shard does not help:
+      # 2 processes already use its 4 vCPUs, and each shard costs its own
+      # fixtures again (the datapack load, the navigation builds). The first
+      # run split like this took 184 to 302 s for a process, against 544 s on
+      # main with 2 processes on one machine.
+      # A test process stops at -timeout. Runners differ by about 1.5 times:
+      # past 600 s for a process, look for a test or a fixture that does heavy
+      # work (a navigation build, a datapack load) before raising -timeout and
+      # the job's timeout-minutes, and only then add a machine to the matrix
+      # (and a shard for each of its two processes).
       - name: Test
-        run: .github/scripts/gotest.sh -race -timeout 20m -p 2 -- ./...
+        run: .github/scripts/gotest.sh -race -timeout 20m -- ./...
         env:
           BOT_DATAPACK_XML: ${{ github.workspace }}/.acis-server/aCis_datapack/data/xml
-          GOTEST_SHARD: ./internal/botclient=2
+          GOTEST_SHARD: ./internal/botclient=4
           GOTEST_SHARD_PROCS: "2"
+          GOTEST_RUNNER: ${{ strategy.job-index }}/${{ strategy.job-total }}
           # It skips without the datapack and it checks the generated skill
           # table against it: the step fails when it did not run and pass.
           GOTEST_MUST_PASS: TestBehaviorRowsShipped
@@ -125,18 +137,12 @@ jobs:
       # drops the output of what passes. It stays above the cache clean-up, so
       # its build entries are kept.
       - name: Benchmarks
+        if: strategy.job-index == 0
         run: go test -run '^$' -bench '^BenchmarkStep' -benchmem -timeout 5m ./internal/botclient ./internal/brain
 
-      # Go skips writing an output it already holds byte for byte, so an
-      # action entry written this run can name an output file left backdated;
-      # keep the output of every kept entry before dropping the rest.
       - name: Drop Go cache entries this run did not use
         if: github.event_name == 'push'
-        run: |
-          cd ~/.cache/go-build
-          find . -type f -name '*-a' -newer "$RUNNER_TEMP/go-cache-start" \
-            -exec awk '{print substr($3, 1, 2) "/" $3 "-d"}' {} + | xargs -r touch -c
-          find . -type f -name '*-[ad]' ! -newer "$RUNNER_TEMP/go-cache-start" -delete
+        run: .github/scripts/gocache-prune.sh drop ~/.cache/go-build
 
       # Only main saves, so every branch can restore it.
       - name: Save Go cache
@@ -146,7 +152,20 @@ jobs:
           path: |
             ~/.cache/go-build
             ~/go/pkg/mod
-          key: go-${{ runner.os }}-test-${{ github.sha }}
+          key: go-${{ runner.os }}-test-${{ matrix.runner }}-${{ github.sha }}
+
+  # The check the ruleset requires. always(): a skipped job counts as passed,
+  # so it runs, and fails, when a unit job failed or was cancelled.
+  test:
+    needs: unit
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Every unit job passed
+        run: test "$UNIT" = success
+        env:
+          UNIT: ${{ needs.unit.result }}
 
   # The release ships a Windows build (release.yml): it must compile, and the
   # code that differs on Windows (the registry lock, the secret file's DACL
@@ -162,7 +181,7 @@ jobs:
       - uses: actions/setup-go@v5
         with:
           go-version-file: go.mod
-          # As in test: setup-go's go.sum-keyed cache is never refreshed.
+          # As in unit: setup-go's go.sum-keyed cache is never refreshed.
           cache: false
 
       - name: Build
@@ -233,7 +252,7 @@ jobs:
       - uses: actions/setup-go@v5
         with:
           go-version-file: go.mod
-          # As in test: setup-go's go.sum-keyed cache is never refreshed.
+          # As in unit: setup-go's go.sum-keyed cache is never refreshed.
           cache: false
 
       # golangci-lint-action keeps one cache entry per week and never updates
@@ -249,10 +268,20 @@ jobs:
           key: lint-${{ runner.os }}-${{ github.sha }}
           restore-keys: lint-${{ runner.os }}-
 
+      # As in unit: an unpruned cache grew by hundreds of MB a day and took
+      # longer to restore than the lint it saves.
+      - name: Mark lint cache entries unused
+        if: github.event_name == 'push'
+        run: .github/scripts/gocache-prune.sh mark ~/.cache/golangci-lint ~/.cache/go-build
+
       - uses: golangci/golangci-lint-action@v9
         with:
           version: v2.14
           skip-cache: true
+
+      - name: Drop lint cache entries this run did not use
+        if: github.event_name == 'push'
+        run: .github/scripts/gocache-prune.sh drop ~/.cache/golangci-lint ~/.cache/go-build
 
       - name: Save lint cache
         if: github.event_name == 'push'

@@ -11,6 +11,8 @@ const (
 	CraftProduct     = restProduct
 	CraftHighProduct = craftHighProduct
 	CraftHighRecipe  = craftHighRecipe
+	// CraftRecipeScroll is the scroll of RestRecipe, the Steel recipe.
+	CraftRecipeScroll = restRecipeScrollID
 )
 
 const (
@@ -40,9 +42,12 @@ func CraftOrderTravel() *TravelMap {
 const (
 	CraftCrystallizeSkill = skillCrystallize
 	CraftMsgCrystallized  = msgItemCrystallized
-	CraftWeapon           = czWeapon
-	CraftCrystals         = crystalD
-	CraftCrystalCount     = 1170
+	// CraftMsgCrystallizeLevelTooLow is the answer to a crystallize the skill's
+	// level does not allow.
+	CraftMsgCrystallizeLevelTooLow = msgCrystallizeLevelTooLow
+	CraftWeapon                    = czWeapon
+	CraftCrystals                  = crystalD
+	CraftCrystalCount              = 1170
 )
 
 // CraftCrystalTravel is CraftOrderTravel with the crystallize tests' gear: the
@@ -56,5 +61,13 @@ func CraftCrystalTravel() *TravelMap {
 	}
 	m.recipes[20] = shotRecipes[20]
 	m.craftItems = indexCraftItems(m.recipes)
+	return m
+}
+
+// CraftFarKeeperTravel is CraftOrderTravel with its warehouse keeper spawned
+// x east, out of sight of a bot at the origin.
+func CraftFarKeeperTravel(x int32) *TravelMap {
+	m := CraftOrderTravel()
+	m.spawns = map[int32][]Point{keeperNPC: {{X: x}}}
 	return m
 }

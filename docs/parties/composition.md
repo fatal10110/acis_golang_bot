@@ -61,10 +61,10 @@ ranks the free candidates by a weight instead of a preset filter. A candidate we
 weight times its role's factor (`Policy.Weights`, `botparty/weights.go`): the role is healer (a
 `support` bot with the [healer flag](#healer)), Support (any other `support` bot) or Damage (every
 other preset). The weights are the `-party-weights` flag and the `party_weights` panel setting (D6,
-applies on the next pass): space- or comma-separated `preset=weight` entries (`crafter`, `farmer`, `hunter`,
+applies on the next pass): space- or comma-separated `preset=weight` entries (`crafter`, `farmer`, `hunter`, `hunter-supplies`,
 `merchant`, `pvp`, `support`, `town`, `workshop`; 0 to 100; a preset left out weighs 0) and
 optional `role:damage`, `role:healer`, `role:support` factors (0 to 100; 1 when left out). The
-default is `farmer=1 merchant=1 pvp=1 support=1 workshop=1`: `town`, `crafter` and `hunter` weigh 0, and equal
+default is `farmer=1 merchant=1 pvp=1 support=1 workshop=1`: `town`, `crafter`, `hunter` and `hunter-supplies` weigh 0, and equal
 weights keep the level order below, so a pool of farmers and supports groups as before. A candidate
 that weighs 0 is never grouped (nor pinned, nor formed on the panel), and the next pass drops such
 a member and breaks an auto party it leads (`leader ineligible`), except a stranded one, which a
@@ -142,7 +142,7 @@ and its adena pays the trip to no town with a healerless Damage candidate of its
 
 A stranded candidate (`Status.Stranded`, #946: no spot of its level in walking reach, no trip its
 adena pays; [rooms, stranding](rooms.md#stranding)) is carried whatever its weight (a `town` bot
-weighs 0 by default; owner 2026-12-14, #1045); a `hunter` plays in no party and is not. It leads no group, and a group whose leader
+weighs 0 by default; owner 2026-12-14, #1045); a `hunter` or a `hunter-supplies` plays in no party and is not. It leads no group, and a group whose leader
 is above it *carries* it: at every pick of that group (healer, third member) it comes before any
 nearer candidate, and it may stand as far as `MaxSpread` (5, the party's exp band) below every bot
 member instead of `Band` (3), as long as the exp cutoff counts it. Step 2 takes such a candidate first, then a Support candidate, then a

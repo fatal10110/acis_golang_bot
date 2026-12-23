@@ -346,57 +346,57 @@ registers with the last of them, `project`, whose lane also moves its builder fr
 the request of no rule, the fresh and the stale answers and the answer at the session's end, on the
 model alone.
 
-### The hunter's set on the new brain (hunter-live, #1157)
+### The hunter's set on the new brain (hunter-live, #1157), with the supplies (supplies-live, #1160)
 
 `brain.New` accepts `botclient.HunterPersona()`, and the persona the hunter preset builds in `cmd/bots`
 (the parts, the travel map's item index, the party and authority hooks): `TestNewAcceptsTheHunterSet` and
-`TestNewBrainPlaysTheHunter`. Every spec whose tags the table covers runs on the new brain
-(`TestNewBrainSpecs`, registered by `TestBrainRegistration`, the limits check on each as on the present
-brain). 116 more carry a tag of a hunter feature together with one of a feature the new brain does not
-have, and are not registered; each waits for the lane of the features it lacks, and none changed for the new brain.
-Each by the features it lacks (names without `TestSpec`):
+`TestNewBrainPlaysTheHunter`. The hunter with supplies is the hunting core and the shop and the supply
+trip: `botclient.HunterSuppliesPersona()`, the preset `hunter-supplies` (the parts `farms` and `walks`, the
+datapack, the Damage role, weight 0 in the bot parties), `TestNewAcceptsTheHunterSuppliesSet` and the same
+test for the preset. Neither preset names the new brain: it is reached by `-brain new`. Every spec whose tags
+the table covers runs on the new brain (`TestNewBrainSpecs`, registered by `TestBrainRegistration`, the
+limits check on each as on the present brain). 129 more carry a tag the table covers together with one of a
+feature the new brain does not have, and are not registered; each waits for the lane of the features it
+lacks, and none changed for the new brain. Each by the features it lacks (names without `TestSpec`):
 
 - `arena`: `ArenaAttackedFightsBackByItsOwnRule`, `ArenaDeathsKeepTheTripUntilTheFifth`, `ArenaDoesNotFightBelowItsStandLevels`, `ArenaFightsPlayersOfItsTierInside`, `ArenaFightsTheNearestPlayer`, `ArenaTripReleasesTheSpot`.
 - `crafting`: `RestCrafter`.
 - `demand`: `StatusOrders`.
 - `duels`: `HunterDeclinesADuel`.
-- `gear`: `CastCoolHoldsTheBot`, `GroundLootTakesBetterGear`, `SwingLastsByHeldWeapon`.
-- `olympiad`: `OlympiadControlFlaggedAttackerOutsideAMatch`, `OlympiadFightsTheDrawnOpponent`.
-- `party`: `BuffPotionMember`, `DeathRestartReason`, `DeathRestartRetryLogsOnce`, `LootTwoBotsTakeDifferentItems`, `OrderJoinTripBeforeFollowTrip`, `OrderSpotJoinAfterApply`, `OrderSpotWeightAfterApply`, `PartyClaimInviteMe`, `PartyClaimInviteMeInvitation`, `PartyClaimKeptInParty`, `PartyClaimLeaderChange`, `PartyClaimOneLeaderPerBot`, `PartyClaimReleasedWhenPartyEnds`, `PartyDropJunkIsNotTraded`, `PartyDropLeftSaysWhy`, `PartyDropOnlyTheDeliberateOne`, `PartyDropOwnShedStaysDropped`, `PartyDropQueuedThenStay`, `PartyDropShedIsNotTradedBack`, `PartyDropTakenWhateverPolicy`, `PickOrderClaims`, `RestAndSupport`, `RestCauses`, `RestCommanderHit`, `RestLeaderEngages`, `RestLevelsMemberKeepsRow`, `RestPartyGap`, `RestPartyGapAssistsUncast`, `RestPartyGapCastsNothing`, `RestPartyGapPullsNothing`, `RestPartyGapSummonsNothing`, `RestPartyLeader`, `RestPartyLeaderHealerRunsDry`, `RestPartyMember`, `RestPartyPvP`, `RestPartyToggles`, `RestPlainHitMeleePolicy`, `RestStaleEngage`, `SessionDeathInPartyWaits`, `SpotTablePartyStay`, `Status`, `SwitchPartyOrders`, `SwitchPartyWhisper`.
-- `partybuffer`: `RestRebuffKeepsCombatRebuff`, `RestRebuffKeepsHeal`, `RestRebuffKeepsRows`, `RestRebuffLevel`, `RestRebuffMembers`, `RestRebuffPartyBuff`, `RestRebuffSongs`.
+- `gear`: `CastCoolHoldsTheBot`, `EscapeTownGearTrip`, `GearSetsBySpot`, `GearTownFare`, `GroundLootTakesBetterGear`, `ShopBowArrowsFirst`, `ShopPicksTheMerchantOfTheFirstWants`, `SwingLastsByHeldWeapon`.
+- `olympiad`: `ClassChangeGMSetClass`, `ClassChangeNoble`, `ClassChangeNobleBeforeProfession`, `ClassChangeNobleDue`, `OlympiadControlFlaggedAttackerOutsideAMatch`, `OlympiadFightsTheDrawnOpponent`.
+- `party`: `BuffPotionMember`, `DeathRestartReason`, `DeathRestartRetryLogsOnce`, `ErrandHoldsInTown`, `ErrandPartyCall`, `ErrandPartyCallLanding`, `LootTwoBotsTakeDifferentItems`, `OrderJoinTripBeforeFollowTrip`, `OrderPlayerTownBeforeRules`, `OrderSpotJoinAfterApply`, `OrderSpotWeightAfterApply`, `PartyClaimInviteMe`, `PartyClaimInviteMeInvitation`, `PartyClaimKeptInParty`, `PartyClaimLeaderChange`, `PartyClaimOneLeaderPerBot`, `PartyClaimReleasedWhenPartyEnds`, `PartyDropJunkIsNotTraded`, `PartyDropLeftSaysWhy`, `PartyDropOnlyTheDeliberateOne`, `PartyDropOwnShedStaysDropped`, `PartyDropQueuedThenStay`, `PartyDropShedIsNotTradedBack`, `PartyDropTakenWhateverPolicy`, `PickOrderClaims`, `RestAndSupport`, `RestCauses`, `RestCommanderHit`, `RestLeaderEngages`, `RestLevelsMemberKeepsRow`, `RestPartyGap`, `RestPartyGapAssistsUncast`, `RestPartyGapCastsNothing`, `RestPartyGapPullsNothing`, `RestPartyGapSummonsNothing`, `RestPartyLeader`, `RestPartyLeaderHealerRunsDry`, `RestPartyMember`, `RestPartyPvP`, `RestPartyToggles`, `RestPlainHitMeleePolicy`, `RestStaleEngage`, `SessionDeathInPartyWaits`, `ShopWantsRaiseScrolls`, `SpotTablePartyStay`, `Status`, `SwitchPartyOrders`, `SwitchPartyWhisper`.
+- `partybuffer`: `OrderBufferStaysBeforeRules`, `RestRebuffKeepsCombatRebuff`, `RestRebuffKeepsHeal`, `RestRebuffKeepsRows`, `RestRebuffLevel`, `RestRebuffMembers`, `RestRebuffPartyBuff`, `RestRebuffSongs`.
 - `partyrooms`: `PartyRoomFill`, `PartyRoomGivesUpAndRetries`, `PartyRoomIgnoresOtherMessages`, `PartyRoomInviteAccepted`, `PartyRoomInviteAnsweredOnWaitingList`, `PartyRoomInviteDeclined`, `PartyRoomInviteNoListTurn`, `PartyRoomInviteNoPartyInvitation`, `PartyRoomInviteWhileAsked`, `PartyRoomRefusedJoin`.
 - `playerhunting`: `HuntAttacksFlaggedAndKarmaPlayersOfItsTier`, `HuntAvoidsItsKillerForHalfAnHour`, `HuntHoldsBack`, `HuntNeedsItsModes`, `HuntPKModeTakesOneVictimAnHour`, `HuntPicksTheNearestPlayer`, `HuntTakesAWarEnemy`, `HuntWaitsForTheFightAndTheStandLevels`, `OrderPvPAfterApply`.
-- `siege`: `SiegeDeathsKeepTheBotInUntilTheFifth`, `SiegeDefenderFightsAttackers`, `SiegeFightsTheOtherSide`, `SiegeKeepsSpotsOutOfARunningBattlefield`, `SiegeLeavingBotFightsBack`, `SiegeNeverFightsItsOwnSideBack`.
-- `supplytrip`: `OrderGatekeeperFlagBeforeTripEnd`.
-- `townhops`: `TownHop`, `TownHopIdleDrift`, `TownHopRefused`, `TownRotation`, `TownRotationHop`, `TownRotationOrder`.
-- `trade`: `SessionPrompts`.
-- `training`: `OrderKarmaFilterBeforeRules`, `TrainerHop`, `TrainerHopNotTaken`.
-- `party`, `crafting`: `RestPartyCraftRest`.
-- `party`, `partybuffer`: `RestPartyGapReachesNobody`.
-- `supplytrip`, `gear`: `EscapeTownGearTrip`.
-- `supplytrip`, `party`: `ErrandPartyCallLanding`.
-- `walk`, `party`: `ForeignBlockedCorrectionBeforeASegmentsAnswer`.
-- `store`, `market`, `crafting`: `SessionReleasesAtEachEnd`, `SessionRunReleasesBeforeItReturns`.
-- `store`, `training`, `shop`: `StateStore`.
-- `valuables`, `workshop`, `project`: `Inspection`.
-- `duels`, `trade`, `training`, `shop`: `StateDuel`.
-- `party`, `trade`, `training`, `shop`: `StateBotParty`.
-- `training`: `ErrandStatusTrainer`; `shop`: `ErrandStatusShop`; `supplytrip`: `ErrandStatusSupply`; `store`: `ErrandStatusStore`.
-- `walk`, `party`, `partybuffer`, `valuables`: `BrainMetrics`.
-- `party`, `partyrooms` with `training`, `shop`, `supplytrip` or `store`: `ErrandPartyInvitationTrainer`, `...Shop`, `...Supply`, `...Store`.
-- `trade` with `training`, `shop`, `supplytrip` or the hunter's `trip`: `ErrandTradeRequestTrainer`, `...Shop`, `...Supply`, `...Hunter`.
-- `training`, `shop`, `sevensigns`, `supplytrip`, `warehouse`, `townhops`, `gear`, `workshop`, `project`, `party`, `partyrooms`, `duels`, `store`, `crafting`, `clan`: `SwitchFeatureOff`.
+- `siege`: `GateHoldsWhenTheWriteIsLate`, `SiegeDeathsKeepTheBotInUntilTheFifth`, `SiegeDefenderFightsAttackers`, `SiegeFightsTheOtherSide`, `SiegeKeepsSpotsOutOfARunningBattlefield`, `SiegeLeavingBotFightsBack`, `SiegeListsKeepTheBypassGate`, `SiegeNeverFightsItsOwnSideBack`.
+- `store`: `ErrandStatusStore`, `StateStore`.
+- `trade`: `ErrandTradeRequestHunter`, `ErrandTradeRequestShop`, `ErrandTradeRequestSupply`, `ErrandTradeRequestTrainer`, `SessionPrompts`.
+- `workshop`: `SupplyCauseSpell`.
+- `clan, crafting, duels, gear, party, partyrooms, project, sevensigns, store, warehouse, workshop`: `SwitchFeatureOff`.
+- `crafting, market, store`: `SessionReleasesAtEachEnd`, `SessionRunReleasesBeforeItReturns`.
+- `crafting, party`: `RestPartyCraftRest`.
+- `duels, trade`: `StateDuel`.
+- `gear, warehouse`: `SupplyCauseOfFeature`.
+- `party, partybuffer`: `RestPartyGapReachesNobody`.
+- `party, partybuffer, valuables, walk`: `BrainMetrics`.
+- `party, partyrooms`: `ErrandPartyInvitationShop`, `ErrandPartyInvitationSupply`, `ErrandPartyInvitationTrainer`.
+- `party, partyrooms, store`: `ErrandPartyInvitationStore`.
+- `party, trade`: `StateBotParty`.
+- `party, walk`: `ForeignBlockedCorrectionBeforeASegmentsAnswer`.
+- `project, valuables, workshop`: `Inspection`.
 
 The errand tables of `spec_errands_test.go` are one test for each errand (the trainer with the bot of no
-errand, the supply trip, the store, the shop, the hunter), so a row registers with its own errand's feature.
-The hunter's `ErrandPartyInvitationHunter` and `ErrandStatusHunter` are registered with `trip`
-(`spec_brains_trip_test.go`); `ErrandTradeRequestHunter` waits for `trade`.
+errand, the supply trip, the store, the shop, the hunter), so a row registers with its own errand's feature:
+`ErrandStatusShop`, `ErrandStatusSupply` and `ErrandStatusTrainer` are registered, `ErrandStatusStore` waits
+for `store`. The hunter's `ErrandPartyInvitationHunter` and `ErrandStatusHunter` are registered
+with `trip` (`spec_brains_trip_test.go`); `ErrandTradeRequestHunter` waits for `trade`.
 
 The `walk` tag of `BrainMetrics` and `ForeignBlockedCorrectionBeforeASegmentsAnswer` names a package,
 not a feature (the walker is the kernel's): it is not a reason either spec is unregistered, `party`
 is, and the tag stays as written. The list is regenerated by reading the `Features:` lines against
-`brain.Tags()`, as `TestBrainRegistration` does; its numbers (165 registered by tags in a count of 574
-`TestSpec` functions, 116 unregistered with a hunter tag) are the figures at the PR that wrote this.
+`brain.Tags()`, as `TestBrainRegistration` does; its numbers (250 registered by tags in a count of 621
+`TestSpec` functions, 129 unregistered with a tag the table covers) are the figures at the PR that wrote this.
 
 The seam of a session on the new brain is `botclient.SessionBrain` (the one method, `Run`) and
 `SessionBrainFunc`, the constructor that may refuse, set as `BotConfig.NewSession`; it wins over
@@ -1380,6 +1380,74 @@ goal and idle" are not in it.
 
 The 125 functions that move to `view`: `Brain.adena`, `Brain.affords`, `Brain.agreedDeal`, `Brain.arenaAt`, `Brain.bagFull`, `Brain.between`, `Brain.bookRoom`, `Brain.botLevels`, `Brain.bowEquipped`, `Brain.bowWaits`, `Brain.buffDue`, `Brain.buffDueWithin`, `Brain.buyListable`, `Brain.buyPrice`, `Brain.carried`, `Brain.carriedLoose`, `Brain.carrying`, `Brain.castReach`, `Brain.castReady`, `Brain.chatDelay`, `Brain.classOf`, `Brain.craftGiveFrom`, `Brain.craftLevel`, `Brain.craftStock`, `Brain.crafting`, `Brain.demandSettings`, `Brain.dualsOn`, `Brain.firstShotRate`, `Brain.fitBand`, `Brain.gatherHold`, `Brain.gearClass`, `Brain.gearFits`, `Brain.gearItem`, `Brain.giveUp`, `Brain.hold`, `Brain.huntLeads`, `Brain.huntReceiver`, `Brain.immobile`, `Brain.inBotParty`, `Brain.inTradeRange`, `Brain.inviteSent`, `Brain.isShadow`, `Brain.itemSaleOn`, `Brain.keepsPvPItem`, `Brain.keepsRecovery`, `Brain.keepsScroll`, `Brain.leader`, `Brain.leaderStands`, `Brain.leading`, `Brain.leadsBotMembers`, `Brain.leadsBotParty`, `Brain.leadsWide`, `Brain.learnable`, `Brain.learnableBy`, `Brain.liveServitor`, `Brain.loadFits`, `Brain.manufactureWork`, `Brain.mateRestrained`, `Brain.mayFlee`, `Brain.memberActive`, `Brain.memberShotGrades`, `Brain.merchantPays`, `Brain.missingItem`, `Brain.monsterOnly`, `Brain.nearestNPC`, `Brain.partyClaimEvent`, `Brain.partyHunt`, `Brain.partyMate`, `Brain.partyMateNamed`, `Brain.penaltyLog`, `Brain.projectScroll`, `Brain.projectShare`, `Brain.projectsOn`, `Brain.raiseScrollWants`, `Brain.rawWorn`, `Brain.reaches`, `Brain.reactDelay`, `Brain.reagentOf`, `Brain.recipeWorth`, `Brain.recoveryWants`, `Brain.releaseCraftBoard`, `Brain.releasePartyClaim`, `Brain.reported`, `Brain.restockOf`, `Brain.rotates`, `Brain.safeToEscape`, `Brain.sameArena`, `Brain.scrollSaleOn`, `Brain.shareLevel`, `Brain.shotStock`, `Brain.shotTable`, `Brain.shotWithoutCrystal`, `Brain.shotsFor`, `Brain.signsMode`, `Brain.skillAt`, `Brain.skillData`, `Brain.slotAnswer`, `Brain.slotted`, `Brain.slowed`, `Brain.soldNear`, `Brain.soldWithin`, `Brain.spell`, `Brain.spiritshotCharged`, `Brain.spotItems`, `Brain.spotNear`, `Brain.spotWeight`, `Brain.stepShares`, `Brain.summonAffords`, `Brain.summonFrom`, `Brain.summonLife`, `Brain.supplyCures`, `Brain.supplyPotion`, `Brain.takesDuels`, `Brain.tripChoose`, `Brain.tripCount`, `Brain.unarmedBow`, `Brain.unsaved`, `Brain.valuableUnit`, `Brain.valuablesByScore`, `Brain.vitals`, `Brain.weightCap`, `Brain.withdrawRows`, `Brain.workshopInput`, `Brain.workshopShot`, `Brain.workshops`.
 
+### Corrections to the tables above, from the lanes that landed (#1160, #1161)
+
+The tables above are the plan's; a lane that ported a feature found where they were wrong or have a
+row it did not use. The sources are `docs/new-brain/shop.md`, `supplytrip.md`, `townhops.md` and
+`errand.md`; the tables are left as they were written and this list is what reads over them.
+
+- **`party | supplytrip` (8 calls up, `Brain.onFoot`, `supplyTrip.active`, `townPrep.armed`) is not a
+  hook.** `slotMember`, `leaderTeleported`, `nearSlotLeader`, `inBotParty`, `leading` and `partyTrip` come
+  from below: the slot, `InBotParty` and `Leading` are `view`, the leader watch is `Death.Watch()`,
+  `partyTrip` is `Trip.Follow() && Trip.Active()`. The party lane has nothing to set for the supply trip.
+- **`loot | supplytrip` (`Brain.preparing`)** has no counterpart: the new loot package has no hook for
+  it, and nothing sets one.
+- **`spots | supplytrip` (`Brain.preparing`, `townPrep.armed`) and `usemeter | supplytrip`
+  (`townPrep.armed`)** are spots' `Preparing` hook and usemeter's `PrepArmed`, both set by the supply
+  trip's entry.
+- **`supplytrip | gear` (`Brain.towardGoal`)** is the supply trip package's own: it reads only the goal,
+  the trip and the walker. The goal town of each cause is the trip's hook.
+- **`supplytrip | store` and `walk | store` (`storeState.stoodAt`)** are the kernel's `Deps.StoodAt`,
+  refined by the store when it is on, not a hook.
+- **`supplytrip | townhops` (`Brain.farmOver`)** is a hook the supply trip has (`Hooks.FarmOver`) and
+  townhops sets (`th.FarmOver`). It is set nowhere on main yet: #1441 and #1439 each left the wire to
+  the other (`wireTownHops` is where it goes, with its test), and the gap is tracked (see Gaps below).
+- **`supplytrip | enchant`, `partybuffer | enchant`, `party | enchant` (`Brain.inTown`)**: `inTown` has
+  no home yet; the supply trip and townhops each hold a private copy of the zone-then-circle test, which
+  enchant's lane replaces.
+- **The arrival of the supply trip is the derived event `facts.TownArrived`**, with the reserved
+  hook names `stashArrival`, `projectArrival`, `chainArrival`, `gearArrival` and `handoverArrival` (rows
+  `supplytrip | trade`, `market`, `gear`, `project`); the hooks of the same rows are `DemandFound`,
+  `BuyCalled`, `DemandTripped`, `GearPaid`, `FarmOver`, `HuntOver`, `Stash` and `StashOpen`.
+- **Without the gatekeeper trip** (`Trip` nil) the supply trip sets its own walk flag and finds its start
+  town through `Status.NearestTown`. The warp handlers run `supplyWarp` before `tripWarp` and `shopWarp`
+  (the list asserted in `internal/brain/events_test.go`). `ToSpot` is chained: the supply trip and townhops
+  each save the hook they find and call it after their own. The errand veto of `Town` is kept (`errand.md`).
+- **D71 row 5 (`errand | party`, `Brain.spawnWalk`)**: `errand.Visitor.SpawnWalk` is exported and
+  `errand.Config.Party` is the one seam that restricts the shop's spawns too; the shop builds its own
+  `Visitor`, and the party lane sets `Config.Party` on each.
+- **D71 rows 15 to 19 and `shop | *` (rows 1326 to 1335 of the pairs)** are hooks of the shop, each with
+  its off answer: `LoadSendsHome` (supplytrip, row 19: false), `ShopGoal` (market, row 17: none),
+  `MerchantGoal` and `ExchangeKeeps` (multisell; row 18 `ShadowNext`), `JumpGoal` (gear), `GearGoal`,
+  `Spend`, `Unsaved`, `KeepsForSet`, `NextWeapon`, `WearsNext`, `FallsBack` (gear), `PlannedDye` (dyes),
+  `NoteBuy` (crafting), `MemberFees` (clan), `Valuable` and `ValuableFees` (valuables). `Uses` does not
+  read the needs list: the shop's keeps are the hooks `PlannedDye` and `ExchangeKeeps`, the resurrection
+  scrolls are `view.RaiseScroll` and the enchant scrolls `botclient.EnchantScroll`.
+- **Two tier orders the needs list gets wrong** once its providers land: the workshop tier's
+  `crystalGearWants` (crafting) must come before `workshopOre` (market), #981, and the gear tier's order
+  is the exchange, then gear, then the dyes. The supplies tier is the shop's own rows in the present order
+  (the death penalty, the books, Restock, shots, usemeter, arrows, reagents, Extra), and the comfort tier
+  is gated by `ShopPolicy.Comfort`.
+- **`shop | training`**: a bought book is the derived event `facts.BookBought`, which training handles
+  as `booksBought` (`Training.BooksBought`, resetting `doneLevel` and setting `again`); a class change is
+  `facts.ClassChanged`, handled as `trainClassChanged`.
+- **`training`'s reads up** (`docs/new-brain/training.md`): `trainHeld` (leading, carrying, spot farming,
+  stranded carry) is `Hooks.Held`, set by party, off is false; `townLeash` and `spawnWalk` are
+  `errand.Visitor.Leash` and `SpawnWalk` (the visitor's `Party`, nil: no leash, every spawn);
+  `inBotParty` is `view.InBotParty`; the gatekeeper hop's `teleported` is the handler `trainWarp` of
+  `facts.OwnWarp`, which follows `gatekeeperFlag` in the list; `Active` is `npc != 0` (the walk to a spawn
+  is no visit); the trainer is the one errand that keeps the walk to a spawn apart from its visit, so the
+  errand package has seven small exports for it (`Visitor.WalkTo`, `NewVisitOf`, `Visit.SetWalkAt`,
+  `Visit.SetStand`, `Visitor.Leash`, `TalkRange`, `TalkReach`) and the surface has `ToggleNeverCovered`.
+  Party's `ownTrip` also reads `!b.train.hop.driving()`, which the new package does not export: when
+  party lands it needs a nil-safe `Training.HopDriving`, or a bot that joins a player's party mid-hop has
+  its trip ended.
+- **The shop's `townOf`** is a private copy of party's (the town zone that holds the point and a
+  gatekeeper, else the nearest town within `StoreTownRadius`), replaced when party lands.
+- **Section 6 additions** (`internal/botclient/surface_shop.go`): `shopList.ID`, `Products`, `Sells`,
+  `crystalYield.Count` and the function `EnchantScroll`; `buyRow` and `sellRow` are `botwire.BuyRow` and
+  `SellRow`, `supply` is `usemeter.Supply`.
+
 ## 6. The surface of kept code (gate item 7, third point; #1151)
 
 ME1's Surface table (`brain-crossings.md`, "Surface", at `7e34b1b`) is the list, name by name:
@@ -1590,5 +1658,7 @@ No item is broken.
   them by hand, and an M18 PR that moves their code checks those rows.
 - **`decide`'s and `send`'s forms are untried;** the kernel's PR is their first test.
 - **The rewrite rate is assumed,** not measured; the hunter measures it.
+- **`supplytrip.Hooks.FarmOver` is wired nowhere** (#1446): townhops and the supply trip each left the 3-line wire to the other. It is no
+  effect on the hunter with supplies, which has no town hops.
 - **34 D71 interfaces** (36 with `prompts`') is more than an exception sounds like. The owner allowed them for this case
   (PQ14); the list says where facts or events did not fit by the estimate's rules.
