@@ -58,9 +58,9 @@ type featureEntry struct {
 var layerOrder = []string{
 	"view", "walk", "errand", "combat", "spots", "rest", "servitor", "spoil", "chat", "inspect", "outcome",
 	"orders", "status", "trip", "usemeter", "buffs", "shots", "pvp", "death", "farming", "loot", "corpse",
-	"deathpenalty", "partyclaim", "prompts", "goal", "idle", "partybuffer", "party", "partyrooms", "shop",
-	"supplytrip", "trade", "market", "warehouse", "gear", "dyes", "enchant", "multisell", "newbie", "sevensigns",
-	"townhops", "training", "classchange", "crafting", "clan", "valuables", "workshop", "project", "store",
+	"deathpenalty", "partyclaim", "prompts", "goal", "idle", "shop", "supplytrip", "warehouse", "gear", "dyes",
+	"enchant", "multisell", "newbie", "sevensigns", "townhops", "training", "classchange", "partybuffer", "party",
+	"partyrooms", "trade", "market", "crafting", "clan", "valuables", "workshop", "project", "store",
 	"duels", "olympiad", "playerhunting", "partypvp", "arena", "siege", "kernel",
 }
 
