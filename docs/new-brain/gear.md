@@ -1,12 +1,15 @@
-# The gear model, the sets and the plan (`internal/brain/gear`)
+# The gear errand, the gear model, the sets and the plan (`internal/brain/gear`)
+
+The second half of this file, "The errand lane", is the notes of the `gear` lane (the errand, the
+any-town trip, the second set's fetch, the entry). The first half is the notes of the first gear
+lane, which they follow.
 
 Notes of the first gear lane (#1161, #1332, `gear-core`). The package is the port of the present
 brain's `gear_model.go`, `gear_sets.go`, `gear_second.go`, `gear_plan_cache.go`, `pvp_gear.go`, the
 slot, score, beats and plan parts of `gear.go` and the price functions of `market_listing.go`
-(`piecePrice`, `pieceCost`, `pieceSpend`, `planPieces`, `shopPlan`, `shopGoal`). It has **no entry**
-(no `feature_gear.go`, no spec registration, so no tag becomes due): the errand, the any-town trip, the
-second set's withdrawal and the registration are the `gear` lane's, and they are files of this package,
-so they use what is here without an export. Rule names and attribution are unchanged (this lane has no
+(`piecePrice`, `pieceCost`, `pieceSpend`, `planPieces`, `shopPlan`, `shopGoal`). That lane had **no entry** (no `feature_gear.go`, no spec registration, so no tag became due): the errand,
+the any-town trip, the second set's withdrawal and the registration are the `gear` lane's, in the second half
+of this file, and they are files of this package, so they use what is here without an export. Rule names and attribution are unchanged (this lane has no
 rule). The package starts no goroutine, sends no frame and reads no clock.
 
 ## What the package answers
@@ -106,18 +109,8 @@ D71 row 17 (`shop | market | shopGoal`) is now `shop | gear`: `Wire` sets the sh
 
 ## Hand-off to the `gear` lane
 
-- The register of the wants (`Provider.Wants`) uses `Wants()` with an explicit `Layer` between the exchange
-  and the dyes (shop.md, "The tier order").
-- `setFetchRows` reads `rowSets`, `storedPieces`, `wearPool`, `bestSet`, `setValuer` and `fitsUnderSlow`
-  (`view.WeightBand(load, max) < view.SlowBand`), all in this package.
-- `ruleGear` reads `beatsBy`, `wearSet`, `upgrade`, `bowWaits` (`view.BowWaits`), `grade`, `WeaponRank` and the
-  `refused` map through `Refuse`.
-- The errand's `gearStamp` reads `setSpot()`.
-- What the lanes after `gear` read down into this package, unexported here, so the `gear` lane (which owns
-  these files next) exports it before `dyes-enchant` and `multisell` start: enchant ranks by `pieceScore`
-  (`botclient/enchant.go`); dyes value draws by `valuer` (`dyes.go`, `dyeDraws`: the model for dyes);
-  multisell weighs a shadow weapon by `beatsAs` (dropped here without a port: it is `beatsAsBy` with `setValuer`,
-  for a gear item of its own, `shadow.go`), `pieceScore` and `shotValues`.
+Answered in "The errand lane", below: the register of the wants, `setFetchRows`, `ruleGear`, the stamp,
+and the exports the lanes after `gear` read (`PieceScore`, `BeatsAs`, `ShotValues`, `ModelDyes`, `DyeGain`).
 
 ## Tests
 
@@ -136,3 +129,109 @@ a shadow weapon), `TestSetSpotPick`, `TestSetValuer`, `TestSpareSetPiece`, `Test
 spot a held visit leaves (`setSpot` reading `Spots.Farm()`) needs the spots rule to run, so those tests set `Gear.spot`,
 what the held branch stores; the held branch itself is the spec's. The present white-box tests (`gear_*_test.go`) stay with
 the present brain; the specs (`TestSpecGear...`) are registered by the entry's lane and play on both.
+
+# The errand lane (`gear`, #1161)
+
+The `gear` lane adds four files of the package, `errand.go`, `town.go`, `fetch.go` and `exports.go`, the
+entry `internal/brain/feature_gear.go` (place `gear`, feature `Gear`, tag `gear`) and the registration of
+the specs the table now covers (`spec_brains_gear_test.go`). It is a port of `ruleGear`, `gearState`'s
+errand fields, `gearStamp`, `tookOff`, `heldBack`, `warnLoop` and `sent` (`gear.go`), `gear_town.go` and
+`setFetchRows` and `queueSetFetch` (`gear_second.go`); the rule's name, its row and its attribution are
+unchanged, and the 30 specs it makes due pass unchanged on both brains (below).
+
+## The errand
+
+`Gear.Rule` is `ruleGear`; `Gear.Sent` is `gear.sent` (the hook `gearSent`, kind `ActUseItem`, arms the
+wait on a UseItem that carries an object, as the present test does; no other new-brain sender marks a
+UseItem with an object, so the hook claims nothing that is not the errand's); `Gear.Errand()` is the
+kernel's errand: name `gear` (`errandCounted`, the status does not name it), a town errand, no visit, `Drop`
+does nothing (the present `dropTownErrands` leaves it alone). `Active` is a UseItem in flight (`obj != 0`)
+and not the wait after it, as the present `errandRunning` has it. The errand's state is `errandState` on
+`Gear`; the `refused` map stays the model's (`Refuse`), since the plan cache reads it.
+
+**Pacing.** One UseItem in flight (`gearTimeout`, 5 s) through the frame pacer; the server has no flood
+gate on equipping (`client_ingame.go handleUseItem`: only the dice has one). A template is used at most
+twice more than it is worn (the retry once, then the refusal).
+
+**The take-off guard is ported exactly** (#1444, the owner's to decide): `gearStamp` has the class, the
+level, the spot and the inventory hash, no skills; `tookOff`, `heldBack` and `warnLoop` are the present
+bodies; `warnLoop` logs through `Deps.Log` (nil logs nothing). `TestTakeOffGuard` holds that a learned skill
+does not free the guard, so a change of #1444 changes that test too.
+
+**Exports for the readers of the wait.** `Until()` is the end of the last UseItem's wait (the party's
+`townStep` and the enchant start read `now.Before(gear.until)`; it stays set after the wait, as the field
+does) and `InFlight()` is the in-flight flag. `Refuse` is the errand's own write.
+
+**Hooks of the features above gear.** `Hooks.KeptOverShadow` and `Hooks.ShadowToWear` (multisell's
+`keptOverShadow` and `shadowToWear`, asked in that order after `overGrade`, off: the zero Item), `Hooks.MerchantGoal`
+(the exchange's `merchantGoal`, off: the goal as it is) and `Hooks.MultisellTown` (`multisellTown`, off: none) are
+fields the multisell lane sets; the rental and the exchange stay off here. `Hooks.Listings`, `ExchangeOffer`,
+`ViaExchange`, `ExchangeRefused`, `OwnHold` and `MemberInputs` stay for the market, multisell and the clan.
+
+**`HeldSwing`.** The world asks `SwingLength` (the errand's own gate and the PvP guards) for how the held
+weapon swings, and the present brain sets that in its constructor (`World.heldSwing = b.heldSwing`). The new
+brain set nothing, so a dual weapon's swing was a single hit's (`TestSpecSwingLastsByHeldWeapon` is the first spec
+to say so, being tagged gear). `Gear.HeldSwing` reads the raw worn weapon in the travel map's weapons and the entry gives
+it to the world, so a persona with no gear has the single swing as before; the combat and PvP lanes that make
+the swing a fact of their own move it. (#1463 is the follow-up: a source that does not depend on the persona naming gear, with the weapon table and `attackPeriod` of #1332.)
+
+## The any-town trip
+
+`GearTown` (the trip's `Hooks.GearTown`) and `GearPaid` (the supply trip's `Hooks.GearPaid`) are the two
+halves of `gearTown`; `PaidTowns` (the status's `Hooks.PaidTowns`) is `paidTowns`. `goalTown`, `tripTown`,
+`goalSellers` and `townSells` read what the trip owns through `Deps.Trip` (`TripStart`, `TownFare`,
+`WayBack`), the merchants through `TravelMap.Shops`, `Spawns` and `NpcSells`, and the floor through
+`Shop.Floor(needs.TierGear)`. With the trip off there is no town to start from: the goal town is the zero point
+and the adena alone decides. The present `gearTown` falls back to `multisellTown` when no goal is paid: that is
+`Hooks.MultisellTown`, off here. The towns list is read once (`Gear.towns`), as the present `b.towns`.
+
+## The second set's fetch
+
+`QueueSetFetch` is the warehouse's `Hooks.QueueSetFetch` (called from its rule while no request runs, after the
+stash's, the project's and the chain's, the order the warehouse notes keep); `Arrival` (`gearArrival`, the handler
+of `facts.TownArrived`) arms it and `Unlinked` (`gearUnlinked`, the handler of `facts.SetFetchUnlinked`) arms it
+and queues it again at once for the next keeper. It reads the warehouse (`Running`, `Ahead(SourceSet)`,
+`OpenDue`, `RetryAt`, `StartPrivate`), the shop (`Active`), the supply trip (`Preparing`) and the spots (`Farm`,
+held or beside and arrived, a copy of the warehouse's `atSpot`). The warehouse's known/unknown is read from one
+place, the status hook (`Hooks.Warehouse`, the entry sets `Warehouse.Private`), so the rows (`storedPieces`) and
+the look decision cannot disagree. The plan cache clones the status's contents when it keeps them, so the slices the
+warehouse writes in place cannot hide a change.
+
+## The register of the wants
+
+The entry registers the gear tier's wants with `needsList().Add` and `Layer: index("gear")`, not `needsAdd`
+(which replaces the layer with the place's index and is the dyes'). Today's order inside the tier is exchange,
+gear, dyes; the layer order gives gear < dyes < multisell, so **the multisell lane registers the exchange with a
+smaller Layer than gear's** (`slices.Index(layerOrder, "gear") - 1`, the same call) and the dyes use `needsAdd`.
+`TestGearNeeds` holds the three in that order with a stand-in exchange. The rows are plain wants of the gear tier
+(`Whole`, `Ingredient` and `Rider` unset, as `add(tierGear, gearWants())` has them).
+
+## What the later lanes read
+
+`PieceScore(w, gi, it)` (enchant ranks by it), `BeatsAs(it, gi, w, carried)` (multisell's `shadowWears`: `beatsAsBy`
+with the spot's model), `ShotValues` (multisell's shadow weighing) and `ModelDyes()` and `DyeGain(cur, henna)` (the
+dyes' `dyeDraws` value a symbol by the model's dyes and the model's `delta` of the raw worn set with the shot the
+weapon is charged with). They are nil-safe and held by `TestNilErrand`. `armorGain` with `setValuer` is not needed:
+`ruleGear` only uses `beatsBy` and `upgrade`.
+
+`Status.PaidTowns` is empty for a persona with no gear (the hook is not set): the organizer then seats a healer across
+towns by no list.
+
+## Specs
+
+Registered (`spec_brains_gear_test.go`): the 21 tagged `gear` alone and `GearSetsBySpot` (gear, spots), the
+`gear, combat` pair (`CastCoolHoldsTheBot`, `SwingLastsByHeldWeapon`), `ShopBowArrowsFirst` and
+`ShopPicksTheMerchantOfTheFirstWants` (shop, gear), `GroundLootTakesBetterGear` (loot, gear), `EscapeTownGearTrip` and
+`GearTownFare` (trip, supplytrip, gear) and `SupplyCauseOfFeature`. None is retagged or split. Not due, by the
+tag the table lacks: `GearLedgerPublishes...` (demand), `GearShadowKeep` and the `Exchange*`/`Shadow*` specs
+(multisell), `EnchantWaitsForTheGear` (enchant). One builder change, assertions untouched: `TestSpecGearLoopRecorded`
+built the present brain with `botclient.LoggingBrain`; it builds through `newSpecLogged`, which on the new brain
+sets the configuration's logger (as `newLogged` and the ground-pile specs do).
+
+## Tests
+
+`TestRule` (the gates, the order, the hooks of the rental), `TestRuleWaits` (the wait, the retry, the refusal),
+`TestRuleAnswer`, `TestRulePair`, `TestRuleOverGrade`, `TestTakeOffGuard`, `TestErrand`, `TestHeldSwing`,
+`TestNilErrand`, `TestGearTown`, `TestPaidTowns`, `TestSetFetchRows`, `TestQueueSetFetch`, `TestQueueSetFetchHolds`
+(package gear) and `TestGearEntry`, `TestGearNeeds` (package brain). The fares themselves are the trip's, held by
+`TestSpecGearTownFare` and `TestSpecEscapeTownGearTrip` on the new brain.
