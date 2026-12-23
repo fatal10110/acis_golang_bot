@@ -94,7 +94,6 @@ const (
 	GearLedgerBow       = strengthenedBow
 	GearLedgerBoneArrow = boneArrow
 	GearLedgerScrollW   = scrollWD
-	GearLedgerScrollA   = scrollAD
 	GearLedgerBlessedW  = blessedScrollWD
 	GearLedgerSwordD    = artisansSword
 )
