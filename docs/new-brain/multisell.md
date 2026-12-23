@@ -26,7 +26,7 @@ to `botclient.ExchangeBlockerNames()`. The 19 specs of the group are registered 
 `TestSpecShadowLogsRental` built the present brain with `botclient.LoggingBrain`. They build through
 `newSpecLogged` (as the gear lane's `TestSpecGearLoopRecorded` does), which sets the configuration's logger on
 the new brain. `msLogged` returns the logger in place of the builder; the assertions are the ones they had.
-Not due: `TestSpecCrystalCSupply...` of `spec_crafting_supply_test.go` (crafting, multisell, workshop):
+Not due: `TestSpecCrafterCrystalCExchange` of `spec_crafting_supply_test.go` (crafting, multisell, workshop):
 crafting and the workshop have no entry. No spec needs a market price: each exchange spec carries its
 crystals (`msDualReady`, `LuxuryCrystalC`) or expects `crystals_unpriced` with none anywhere, so the market's
 hook stays off in the registered specs and none waits for group 4.

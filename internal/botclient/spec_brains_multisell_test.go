@@ -8,7 +8,7 @@ package botclient_test
 // (TestSpecExchangeBlocked, TestSpecExchangeBlockedResting, TestSpecExchangeLogsTrade,
 // TestSpecShadowLogsRental) build through newSpecLogged, which on the new brain sets the
 // configuration's logger as the present one's LoggingBrain does; their assertions are
-// the ones they had. TestSpecCraftingSupply... (crafting, multisell, workshop) is not
+// the ones they had. TestSpecCrafterCrystalCExchange (crafting, multisell, workshop) is not
 // due: crafting and the workshop have no entry yet.
 func init() {
 	registerSpecs(
