@@ -419,7 +419,7 @@ func TestSpecSupplyScroll(t *testing.T) {
 	}
 }
 
-// Features: supplytrip, trip, walk.
+// Features: supplytrip, trip.
 //
 // TestSpecSupplyNoTeleport: a recall that takes the bot nowhere (it is held
 // for the cast and escapeRetry past it, or past the read when no cast
@@ -465,7 +465,7 @@ func TestSpecSupplyNoTeleport(t *testing.T) {
 	}
 }
 
-// Features: supplytrip, combat, walk.
+// Features: supplytrip, combat.
 //
 // TestSpecSupplySafeWait: a monster that keeps hitting the bot holds the
 // scroll back: none is read, the bot being out of combat, until
@@ -614,7 +614,7 @@ func (s *spec) gatekeeperTrip() botwire.ClientRequestBypassToServer {
 	return step(botwire.ClientRequestBypassToServer{}).(botwire.ClientRequestBypassToServer)
 }
 
-// Features: supplytrip, trip, walk.
+// Features: supplytrip, trip.
 //
 // TestSpecSupplyGatekeeper: a bot with no scroll whose town lies across a
 // wall walks to the gatekeeper, talks to it, opens its list and asks for
@@ -722,7 +722,7 @@ func walkingHome(t *testing.T) botclient.BrainConfig {
 	return cfg
 }
 
-// Features: supplytrip, walk, deathpenalty.
+// Features: supplytrip, deathpenalty.
 //
 // TestSpecSupplyWalk: a bot with a death penalty and no scroll walks to the
 // nearest town, whose merchant sells the Scroll: Recovery, by the supply
