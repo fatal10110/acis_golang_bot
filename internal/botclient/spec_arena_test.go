@@ -577,10 +577,10 @@ func arenaSpecGateMap(there botclient.Point, arenas ...datapack.Zone) *botclient
 // arenaSpecGateConfig is arenaSpecConfig over arenaSpecGateMap with the second
 // keeper at there: the bot reaches 4000 on foot and wanders no farther for a
 // spot.
-func arenaSpecGateConfig(t *testing.T, there botclient.Point, arena datapack.Zone) botclient.BrainConfig {
+func arenaSpecGateConfig(t *testing.T, there botclient.Point, arenas ...datapack.Zone) botclient.BrainConfig {
 	t.Helper()
-	cfg := arenaSpecConfig(t, arena)
-	cfg.Travel = arenaSpecGateMap(there, arena)
+	cfg := arenaSpecConfig(t, arenas...)
+	cfg.Travel = arenaSpecGateMap(there, arenas...)
 	cfg.Persona.Spots.MaxTravel, cfg.Persona.Spots.Wander = 4000, 4000
 	return cfg
 }
@@ -730,5 +730,36 @@ func TestSpecArenaSitsBelowItsStandLevelsAndStandsToFight(t *testing.T) {
 	rule, p := arenaSpecNext(s, 30*time.Second)
 	if a, ok := p.(botwire.ClientAction); rule != "arena fight" || !ok || a.ObjectID != arenaSpecOther {
 		t.Fatalf("frame of rule %q %#v, want the selection of the player", rule, p)
+	}
+}
+
+// Features: arena, trip.
+//
+// A mystic that casts at length goes for the deepest arena by gatekeeper when
+// that one is out of walking reach and its adena pays the fare and the way
+// back; short of them it walks to the nearest arena, in reach.
+func TestSpecArenaMysticTakesTheGateToTheDeepestArena(t *testing.T) {
+	near, deep := arenaSpecBox(2000, 3000, -500, 500), arenaSpecBox(5400, 7000, -1000, 1000)
+	there := botclient.Point{X: 5300}
+	for _, tt := range []struct {
+		name  string
+		adena int32
+		gate  bool
+	}{
+		{name: "the fare and the way back", adena: arenaSpecFare + arenaSpecBack, gate: true},
+		{name: "one short of the way back", adena: arenaSpecFare + arenaSpecBack - 1},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			s := arenaSpecAtSpot(t, arenaSpecGateConfig(t, there, near, deep), me(botclient.ClassHumanMystic, 20, 0),
+				itemGained(adenaStackID, adenaItem, tt.adena), botclient.NPCInfo{ObjectID: arenaSpecKeeper, NPCID: botclient.GatekeeperNPC, Pos: botclient.Point{X: 2000}})
+			if !tt.gate {
+				first, _ := arenaSpecTrip(s, arenaSpecFirst+10*time.Minute)
+				arenaSpecWalksIn(s, first, botclient.Point{X: 2500})
+				return
+			}
+			arenaSpecGates(s, botclient.Point{X: there.X + 100})
+			first, _ := arenaSpecTrip(s, 5*time.Minute)
+			arenaSpecWalksIn(s, first, botclient.Point{X: 6200})
+		})
 	}
 }
