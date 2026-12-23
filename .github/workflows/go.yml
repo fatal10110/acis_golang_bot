@@ -103,13 +103,15 @@ jobs:
       # their seed corpus here; fuzzing itself is a local check
       # (docs/agents/verification.md).
       # internal/botclient holds the white-box tests, the specs and most
-      # datapack tests in one test binary, which takes longer than all the
-      # other packages together, nearly all of it in the race detector.
+      # datapack tests in one test binary, which takes longer than any other
+      # package by far, most of it in the race detector.
       # GOTEST_SHARD deals its tests out over 4 processes and GOTEST_RUNNER
       # those over the machines after the first, two each at GOMAXPROCS 2. On
       # one machine beside the other packages a further shard does not help:
       # 2 processes already use its 4 vCPUs, and each shard costs its own
-      # fixtures again (the datapack load, the navigation builds).
+      # fixtures again (the datapack load, the navigation builds). The first
+      # run split like this took 184 to 302 s for a process, against 544 s on
+      # main with 2 processes on one machine.
       # A test process stops at -timeout. Runners differ by about 1.5 times:
       # past 600 s for a process, look for a test or a fixture that does heavy
       # work (a navigation build, a datapack load) before raising -timeout and
