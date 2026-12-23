@@ -43,7 +43,7 @@ gatekeeper at +17 s; a head that never recalled left the member walking).
 member's own escape town is the town the leader landed in; on a mismatch it answers `/unstuck`
 (`false, !Refused && !escape.Open`), and a leader that landed in no town stays `(false, false)`. The
 member lands in its own town; there `TownLeash` is `LeashLeft`, `TownTick` plans the gatekeeper trip to
-the leader's town (`tripToLeaderTown`), and rule `travel` takes it. Spot-first on the present brain
+the leader's town (`tripToLeaderTown`), and rule `travel` takes it. Spec first on the present brain
 (`spec_party_recall_town_test.go`: the two Gludin cases recall by `/unstuck` and, past the landing in
 Gludio, click the gatekeeper under rule `travel`), the same fix there (`party_town.go`) and here
 (`ChaseRecall`), proved on the new brain by `TestChaseRecallToItsOwnEscapeTown` (four cases on the Turek
