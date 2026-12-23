@@ -27,6 +27,11 @@ the party the join is a no-op and the bot visits the trainer. The filter itself 
 by `TestStays` over the slot, and the entry by `TestPartyBufferEntry`. The spec registers with the
 party feature.
 
+`TestSpecOrderBuffLapseBeforeApply` is retagged `partybuffer` (it was `partybuffer, party`; a comment, the
+assertions unchanged). It joins through the leader's invitation, the prompts' answer, and passes on the new
+brain with no party feature (review of #1467), so it registers now and holds `buffLapse` before `Apply`
+end to end.
+
 ## Hooks of the package
 
 | Hook | Set by | Off |
@@ -88,6 +93,23 @@ package's `(Target, Skill)` pair, which replaces the unexported `buffKey` of bot
   is a copy of `view`'s.
 - Combat gains `MaySupport`, exported for the walk's target pick; `botclient` gains
   `surface_partybuffer.go` (`PartySpelledPlayer`, a constant).
+
+## Hand-off to the party's entry
+
+Two differences from the present brain the party's entry must settle, since the assist plan lives
+here and row `assist` is the party's:
+
+- The present `leaderHit`, `buffsMembers`, `leaderEngaged` and `mateAt` run whatever the persona names
+  (`brain.go:966` and `:987`, no `Has(FeaturePartyBuffer)`), and row `assist` needs only `FeatureParty`.
+  Here the assist plan, `AssistTarget` and `LeaderEngaged` exist only with `FeaturePartyBuffer`: a
+  persona with the party and no party buffer keeps no assist plan, so row `assist` would assist nobody,
+  with no error. The party's entry either keeps the plan for `FeatureParty` alone (wiring the plan's
+  half of this package without the buffer's rows) or refuses that set.
+- With panel orders off, combat's `Hooks.Assist` stays nil, so a step on the leader's target goes on
+  any target; the "keeps the plan" decision above covers `AssistTarget` only. The party's entry decides
+  whether a brain with no orders sets `Hooks.Assist` itself (from `assisted()` and `Target()`).
+
+No code changes either in this PR.
 
 ## Stale after this change
 

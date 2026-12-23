@@ -20,6 +20,8 @@ func TestReachTarget(t *testing.T) {
 	tests := []struct {
 		name string
 		edit func(r *rig)
+		// now is when the walk is asked, 2 s for none.
+		now  time.Duration
 		want int32
 	}{
 		{name: "a stripped member out of sight at 1800", want: bethID},
@@ -38,6 +40,30 @@ func TestReachTarget(t *testing.T) {
 			r.kit.Buffs = []botclient.Buff{{Skill: shield, Party: true}}
 			r.w.Apply(botclient.CharInfo{ObjectID: bethID, Name: "Beth", Pos: Point{X: 1500}}, at(time.Second))
 		}, want: bethID},
+		{name: "a Party buff while a party skill is held", edit: func(r *rig) {
+			r.kit.Buffs = []botclient.Buff{{Skill: shield, Party: true}}
+			r.w.Apply(botclient.CharInfo{ObjectID: bethID, Name: "Beth", Pos: Point{X: 1500}}, at(time.Second))
+			r.c.Hooks().SupportAllowed = func(id int32, _ *botclient.Object, _ time.Time) bool { return id != abelID }
+		}},
+		{name: "buffs that are not ready", edit: func(r *rig) {
+			r.w.HoldSkill(might, at(time.Hour))
+			r.w.HoldSkill(shield, at(time.Hour))
+		}},
+		{name: "a buff not ready and one that is", edit: func(r *rig) { r.w.HoldSkill(might, at(time.Hour)) }, want: bethID},
+		// combat holds a skill sent for castTimeout (3 s); the retry holds it on.
+		{name: "buffs cast ten seconds ago", edit: func(r *rig) {
+			r.sent(castOf(might, bethID), at(time.Second))
+			r.sent(castOf(shield, bethID), at(time.Second))
+		}, now: 11 * time.Second},
+		{name: "buffs cast a retry ago", edit: func(r *rig) {
+			r.sent(castOf(might, bethID), at(time.Second))
+			r.sent(castOf(shield, bethID), at(time.Second))
+		}, now: time.Second + buffRetry, want: bethID},
+		{name: "a Party buff cast ten seconds ago", edit: func(r *rig) {
+			r.kit.Buffs = []botclient.Buff{{Skill: shield, Party: true}}
+			r.w.Apply(botclient.CharInfo{ObjectID: bethID, Name: "Beth", Pos: Point{X: 1500}}, at(time.Second))
+			r.sent(castOf(shield, selfID), at(time.Second))
+		}, now: 11 * time.Second},
 		{name: "a Party buff on a member in reach", edit: func(r *rig) {
 			r.kit.Buffs = []botclient.Buff{{Skill: shield, Party: true}}
 			r.w.Apply(botclient.CharInfo{ObjectID: bethID, Name: "Beth", Pos: Point{X: 900}}, at(time.Second))
@@ -51,7 +77,10 @@ func TestReachTarget(t *testing.T) {
 			if tt.edit != nil {
 				tt.edit(r)
 			}
-			if id, _, _ := r.f.reachTarget(at(2 * time.Second)); id != tt.want {
+			if tt.now == 0 {
+				tt.now = 2 * time.Second
+			}
+			if id, _, _ := r.f.reachTarget(at(tt.now)); id != tt.want {
 				t.Fatalf("reachTarget = %#x, want %#x", id, tt.want)
 			}
 		})
@@ -60,7 +89,7 @@ func TestReachTarget(t *testing.T) {
 
 // TestBuffReach: the row walks the buffer toward the due member, and nothing
 // that holds the buffer where it is lets it: combat, leading, an errand, the
-// party's trip, a rest the gap holds.
+// party's trip, an order to stay, follow or assist, a rest the gap holds.
 func TestBuffReach(t *testing.T) {
 	tests := []struct {
 		name string
@@ -78,6 +107,10 @@ func TestBuffReach(t *testing.T) {
 			r.spelled(bethID, at(time.Second))
 			r.reportBeth(1800, at(time.Second))
 		}},
+		{name: "told to stay", edit: func(r *rig) { r.order(botclient.CommandStay, abelID) }},
+		{name: "told to follow", edit: func(r *rig) { r.order(botclient.CommandFollow, abelID) }},
+		{name: "told to assist", edit: func(r *rig) { r.order(botclient.CommandAssist, abelID) }},
+		{name: "in a rest gap that withholds the MP rest", edit: func(r *rig) { r.restGap() }},
 		{name: "no walker", edit: func(r *rig) { r.f.walker = nil }},
 	}
 	for _, tt := range tests {
@@ -88,7 +121,7 @@ func TestBuffReach(t *testing.T) {
 			if tt.edit != nil {
 				tt.edit(r)
 			}
-			a, ok := r.f.BuffReach(at(2 * time.Second))
+			a, ok := r.f.BuffReach(at(12 * time.Second))
 			if tt.want == 0 && ok || tt.want != 0 && (!ok || a.Kind() != tt.want) {
 				t.Fatalf("BuffReach = %v %v, want kind %v", a.Kind(), ok, tt.want)
 			}

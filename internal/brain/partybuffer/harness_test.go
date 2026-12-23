@@ -11,6 +11,9 @@ import (
 	"github.com/fatal10110/acis_golang_bot/internal/brain/combat"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/facts"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/kit"
+	"github.com/fatal10110/acis_golang_bot/internal/brain/orders"
+	"github.com/fatal10110/acis_golang_bot/internal/brain/rest"
+	"github.com/fatal10110/acis_golang_bot/internal/brain/view"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/walk"
 	"github.com/fatal10110/acis_golang_bot/internal/datapack"
 )
@@ -77,6 +80,9 @@ type rig struct {
 	f      *PartyBuffer
 	reg    *botmetrics.Registry
 	errand bool
+	// thr is the build's thresholds: the heals' reserve alone, unless a test
+	// sets more.
+	thr botclient.Thresholds
 }
 
 // newRig is a rig whose kit buffs are ks and whose navigation is n (nil: none).
@@ -93,11 +99,11 @@ func newRig(t testing.TB, n *botclient.Nav, ks ...botclient.Buff) *rig {
 	p := botclient.DefaultPersona()
 	p.AssistMin, p.AssistMax = time.Second, 3*time.Second
 	tm := botclient.NewTravelMap(data(), botclient.DefaultSupplyConfig())
-	r := &rig{t: t, w: w, cfg: &botclient.BrainConfig{Persona: p, Travel: tm}, kit: botclient.ClassKit{Buffs: ks}, stand: &kit.SitStand{}, reg: botmetrics.NewRegistry()}
+	r := &rig{t: t, w: w, cfg: &botclient.BrainConfig{Persona: p, Travel: tm}, kit: botclient.ClassKit{Buffs: ks}, stand: &kit.SitStand{}, reg: botmetrics.NewRegistry(), thr: botclient.Thresholds{SitMP: 30}}
 	r.cfg.AttachLink()
 	w.Apply(botclient.SkillList{Skills: []botclient.KnownSkill{{ID: might, Level: 1}, {ID: shield, Level: 1}, {ID: selfOnly, Level: 1}}}, t0)
 	build := func() facts.Build {
-		return facts.Build{Build: botclient.Build{Kit: r.kit, Thresholds: botclient.Thresholds{SitMP: 30}}}
+		return facts.Build{Build: botclient.Build{Kit: r.kit, Thresholds: r.thr}}
 	}
 	bot := r.reg.NewBot()
 	wk := walk.New(w, &fakeClock{now: t0}, nil, bot, n, walk.Hooks{Stand: r.stand.Action})
@@ -153,3 +159,54 @@ func cast(a Action, ok bool) (skill, on int32) {
 
 // kitBuffs is the kit of Might and Shield on members.
 func kitBuffs() []botclient.Buff { return []botclient.Buff{{Skill: might}, {Skill: shield}} }
+
+// order puts a standing order of kind on the bot through a real Orders, as the
+// panel does: a follow or an assist names the player who, in sight, and
+// resolves at once.
+func (r *rig) order(kind botclient.CommandKind, who int32) {
+	r.t.Helper()
+	r.f.orders = orders.New(orders.Deps{World: r.w, Persona: &r.cfg.Persona, Cfg: r.cfg})
+	r.cfg.Link().Stand(botclient.Command{Kind: kind, Arg: r.w.Objects[who].Name}, who)
+	r.f.orders.Start(t0)
+	r.f.orders.Resolve(t0)
+}
+
+// restGap puts the bot in the rest gap of a member that stood with its leader,
+// through a real Rest: sitting for HP, the HP back above its sit level, Abel in
+// sight standing, then MP under its sit level. The gap holds an MP rest off
+// (Rest.Withheld) for 30 s from the member's stand at 10 s.
+func (r *rig) restGap() {
+	r.t.Helper()
+	r.cfg.Persona.Role, r.cfg.Persona.RestWithParty = botclient.RoleDamage, true
+	r.thr = botclient.Thresholds{SitHP: 40, StandHP: 90, SitMP: 30, StandMP: 90}
+	build := func() facts.Build { return facts.Build{Build: botclient.Build{Kit: r.kit, Thresholds: r.thr}} }
+	rs := rest.New(rest.Deps{
+		World: r.w, Persona: &r.cfg.Persona, Cfg: r.cfg, Build: build, Stand: r.stand, Combat: r.c,
+		Hooks: rest.Hooks{Slot: func() botclient.Command { return view.Slot(r.cfg) }},
+	})
+	r.f.rest = rs
+	r.w.Self.HP, r.w.Self.Sitting = 35, true
+	rs.Rule(at(3 * time.Second))
+	r.w.Self.HP = 60
+	rs.Rule(at(10 * time.Second))
+	r.w.Self.Sitting, r.w.Self.MP = false, 20
+	if !rs.Withheld(at(11 * time.Second)) {
+		r.t.Fatal("the rig's rest gap does not withhold the MP rest")
+	}
+}
+
+// sent tells combat and buffs that the cast a asked for went out at now, as the
+// kernel's sent list does.
+func (r *rig) sent(a Action, now time.Time) {
+	r.c.CastSent(a, now)
+	r.buffs.Sent(a, now)
+}
+
+// castOf is the cast of skill on target that went out.
+func castOf(skill, on int32) Action {
+	var a Action
+	a.SetKind(botclient.ActCast)
+	a.SetSkill(skill)
+	a.SetObject(on)
+	return a
+}

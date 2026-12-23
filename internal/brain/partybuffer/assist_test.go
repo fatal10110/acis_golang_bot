@@ -137,3 +137,37 @@ func TestDropPlan(t *testing.T) {
 		t.Fatal("the plan is left after Drop")
 	}
 }
+
+// TestCommanderAssist: under the panel's assist order the commander's hit is
+// the plan and the party leader's is not; the commander's hit is no engage of
+// the bot's party leader, and with the order gone the leader's hit is again the
+// plan.
+func TestCommanderAssist(t *testing.T) {
+	r := assistRig(t)
+	r.w.Apply(botclient.CharInfo{ObjectID: coleID, Name: "Cole", Pos: Point{X: 400}}, t0)
+	r.order(botclient.CommandAssist, coleID)
+	if r.f.assisted() != coleID {
+		t.Fatalf("assisted %#x under an assist order on Cole, want him", r.f.assisted())
+	}
+	r.f.LeaderHit(abelID, mob, at(time.Second))
+	if r.f.Target() != 0 {
+		t.Fatalf("plan on %#x from the party leader's hit under an order on the commander", r.f.Target())
+	}
+	r.f.LeaderHit(coleID, mob, at(time.Second))
+	if r.f.Target() != mob || r.f.AssistTarget(at(10*time.Second)) != mob {
+		t.Fatalf("plan on %#x, assist target %#x after the commander's hit, want the wolf", r.f.Target(), r.f.AssistTarget(at(10*time.Second)))
+	}
+	if r.f.LeaderEngaged(at(2 * time.Second)) {
+		t.Fatal("the commander's hit is an engage of the party's leader")
+	}
+
+	r.f.Drop()
+	r.f.orders = nil
+	if r.f.assisted() != abelID {
+		t.Fatalf("assisted %#x with no order, want the party leader", r.f.assisted())
+	}
+	r.f.LeaderHit(abelID, mob, at(3*time.Second))
+	if r.f.Target() != mob || !r.f.LeaderEngaged(at(4*time.Second)) {
+		t.Fatal("the leader's hit is no plan or no engage once the order is gone")
+	}
+}

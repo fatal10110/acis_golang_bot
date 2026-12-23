@@ -18,8 +18,9 @@ func (r *rig) fightWith() {
 }
 
 // TestCombatRebuff: in a long fight the buffer puts a kit buff on a member between
-// swings, but only when nothing hits it, it stands with MP over the heals'
-// reserve and is in a party whose kit it buffs.
+// swings, but only when nothing hits it, no cast is in flight or asked for and
+// not answered, it stands with MP over the heals' reserve and is in a party
+// whose kit it buffs.
 func TestCombatRebuff(t *testing.T) {
 	tests := []struct {
 		name string
@@ -35,6 +36,9 @@ func TestCombatRebuff(t *testing.T) {
 			r.w.Apply(botclient.NPCInfo{ObjectID: mob, NPCID: 20001, Attackable: true, Pos: Point{X: 100}}, t0)
 			r.w.HitBy(mob, 5, at(time.Second))
 		}},
+		{name: "a cast in flight", edit: func(r *rig) { r.w.Self.SetCoolEnd(at(time.Hour)) }},
+		{name: "a cast asked for and not answered", edit: func(r *rig) { r.c.CastSent(castOf(might, bethID), at(time.Second)) }},
+		{name: "a cast asked for and given up on", edit: func(r *rig) { r.c.CastSent(castOf(might, bethID), t0.Add(-time.Minute)) }, want: might},
 		{name: "in no party", edit: func(r *rig) { r.w.Party = botclient.Party{} }},
 		{name: "a kit that buffs no member", edit: func(r *rig) { r.kit.Buffs = []botclient.Buff{{Skill: selfOnly, Self: true}} }},
 	}
@@ -45,9 +49,16 @@ func TestCombatRebuff(t *testing.T) {
 			if tt.edit != nil {
 				tt.edit(r)
 			}
-			skill, on := cast(r.f.CombatRebuff(at(time.Second)))
+			a, ok := r.f.CombatRebuff(at(time.Second))
+			skill, on := cast(a, ok)
 			if skill != tt.want || tt.want != 0 && on != bethID {
 				t.Fatalf("CombatRebuff casts %d on %#x, want %d on Beth", skill, on, tt.want)
+			}
+			// A row that casts nothing must not match either: a match that casts
+			// nothing (combat waiting out the cast in flight) holds every row
+			// below it.
+			if tt.want == 0 && ok {
+				t.Fatalf("CombatRebuff matched with %v, want no match", a.Kind())
 			}
 		})
 	}

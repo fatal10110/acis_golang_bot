@@ -3,10 +3,13 @@ package brain
 import (
 	"slices"
 	"testing"
+	"time"
 
 	"github.com/fatal10110/acis_golang_bot/internal/botclient"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/buffs"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/combat"
+	"github.com/fatal10110/acis_golang_bot/internal/brain/errand"
+	"github.com/fatal10110/acis_golang_bot/internal/brain/facts"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/orders"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/partybuffer"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/rest"
@@ -104,5 +107,75 @@ func TestPartyBufferEntry(t *testing.T) {
 	}
 	if h := peek[*orders.Orders](off.b, "orders").Hooks(); h.AssistTarget != nil || h.DropPlans != nil {
 		t.Error("the orders' hooks of the party buffer are set with it off")
+	}
+}
+
+// TestPartyBufferDropPlans: the orders' DropPlans drops the assist plan a
+// leader's hit made, and still runs the hook set before the buffer's wire (the
+// party's chain after it).
+func TestPartyBufferDropPlans(t *testing.T) {
+	var table []featureEntry
+	var before int
+	for _, e := range features() {
+		switch e.place {
+		case "combat", "spots", "rest", "servitor", "usemeter", "outcome", "buffs", "orders", "partybuffer":
+		case "status":
+			// Wired after orders and before the buffer: the hook the buffer finds.
+			wire := e.wire
+			e.wire = func(b *Brain) {
+				wire(b)
+				peek[*orders.Orders](b, "orders").Hooks().DropPlans = func() { before++ }
+			}
+		default:
+			continue
+		}
+		table = append(table, e)
+	}
+	var cfg botclient.BrainConfig
+	for _, f := range []botclient.Feature{botclient.FeatureCombat, botclient.FeatureRest, botclient.FeatureBuffs, botclient.FeaturePanelOrders, botclient.FeaturePartyBuffer} {
+		cfg.Persona.Features |= 1 << f
+	}
+	cfg.Persona.AssistMin, cfg.Persona.AssistMax = time.Second, time.Second
+	cfg.AttachLink()
+	w, _ := botclient.NewWorld(botclient.Self{ObjectID: self, Name: "Bot"}, t0)
+	r := &rig{clock: newFakeClock(t0), out: newRecorder()}
+	r.b = newBrain(w, botclient.NewEvents(8), r.out, r.clock, cfg, layered(table))
+	pb := peek[*partybuffer.PartyBuffer](r.b, "partybuffer")
+	hooks := peek[*orders.Orders](r.b, "orders").Hooks()
+	if pb == nil || hooks.DropPlans == nil {
+		t.Fatal("the brain holds no party buffer or the orders' DropPlans is not set")
+	}
+	const leader, wolf = int32(0x10000009), int32(0x5001)
+	w.Apply(botclient.CharInfo{ObjectID: leader, Name: "Lead", Pos: botclient.Point{X: 100}}, t0)
+	w.Apply(botclient.NPCInfo{ObjectID: wolf, NPCID: 20001, Attackable: true, Pos: botclient.Point{X: 200}}, t0)
+	w.Apply(botclient.PartySmallWindowAll{LeaderID: leader, Members: []botclient.PartyMember{{ObjectID: leader, Name: "Lead", HP: 100, MaxHP: 100}}}, t0)
+	pb.LeaderHit(leader, wolf, t0)
+	if pb.Target() == 0 {
+		t.Fatal("the leader's hit makes no plan on this rig's world")
+	}
+	hooks.DropPlans()
+	if pb.Target() != 0 || before != 1 {
+		t.Fatalf("after DropPlans the plan is on %#x and the earlier hook ran %d times, want none and once", pb.Target(), before)
+	}
+}
+
+// TestPartyBufferOnErrand: the buffer's stay is held while an errand of the
+// kernel's list is under way: a buffer that would stay with its party starts
+// none, and once it is on one, the errand finishes.
+func TestPartyBufferOnErrand(t *testing.T) {
+	places := []string{"combat", "spots", "rest", "servitor", "usemeter", "outcome", "buffs", "orders", "status", "partybuffer"}
+	r := placesRig(t, places, botclient.FeatureCombat, botclient.FeatureRest, botclient.FeatureBuffs, botclient.FeaturePanelOrders, botclient.FeaturePartyBuffer)
+	b := r.b
+	b.cfg.AttachLink()
+	b.cfg.Link().SetParty(botclient.Command{Kind: botclient.CommandJoin, Arg: "Lead"})
+	b.world.Apply(botclient.PartySmallWindowAll{LeaderID: 0x10000009, Members: []botclient.PartyMember{{ObjectID: 0x10000009, Name: "Lead", HP: 100, MaxHP: 100}}}, t0)
+	b.built = facts.Build{Build: botclient.Build{Kit: botclient.ClassKit{Buffs: []botclient.Buff{{Skill: 1068}}}}}
+	peek[*partybuffer.PartyBuffer](b, "partybuffer").Hooks().TownOf = func(botclient.Point) (botclient.Point, bool) { return botclient.Point{}, false }
+	if got := b.rules.filters["bufferStays"](t0); got == nil {
+		t.Fatal("a buffer of a join party out of town stays with it on no errand: bufferStays holds nothing")
+	}
+	b.errands = []errand.Errand{&fakeErrand{name: "shop", active: true}}
+	if got := b.rules.filters["bufferStays"](t0); got != nil {
+		t.Fatalf("bufferStays = %v on an errand under way, want none", got)
 	}
 }
