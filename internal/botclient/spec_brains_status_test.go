@@ -8,8 +8,9 @@ package botclient_test
 //     errand and the party call).
 //   - demand: TestSpecStatusOrders (the demand fields the market plans a
 //     party by).
-//   - training, shop, supplytrip, trip, store: TestSpecErrandStatus, which
-//     reads Status.Errand while their visits run.
+//   - training, shop, supplytrip, store: TestSpecErrandStatusTrainer, ...Shop,
+//     ...Supply and ...Store, which read Status.Errand while their visits run
+//     (the hunter's, TestSpecErrandStatusHunter, registers with the trip).
 func init() {
 	registerSpecs(
 		TestSpecStatusFields,

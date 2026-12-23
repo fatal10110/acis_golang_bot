@@ -23,6 +23,7 @@ import (
 	"github.com/fatal10110/acis_golang_bot/internal/botclient"
 	"github.com/fatal10110/acis_golang_bot/internal/botmetrics"
 	"github.com/fatal10110/acis_golang_bot/internal/botnames"
+	"github.com/fatal10110/acis_golang_bot/internal/brain/errand"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/facts"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/kit"
 )
@@ -138,6 +139,10 @@ type Brain struct {
 	build   kit.BuildCache
 	built   facts.Build
 	builtOK bool
+
+	// errands are the errands the features hold, in errandOrder (errands.go);
+	// the errand fact is computed from them when read.
+	errands []errand.Errand
 
 	// rec is the record of the event being handled; the kernel resets it for
 	// each event.
@@ -277,6 +282,7 @@ func newBrain(w *botclient.World, q *botclient.Events, out botclient.Sender, clo
 		}
 	}
 	b.wire(table)
+	b.wireErrands()
 	b.linkRules()
 	b.linkSend()
 	b.listEvents()
