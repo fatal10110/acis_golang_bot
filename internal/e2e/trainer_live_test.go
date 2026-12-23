@@ -29,14 +29,14 @@ func TestLiveTrainer(t *testing.T) {
 // present brain (#1161): its trainer errand.
 func TestLiveTrainerHunterTown(t *testing.T) {
 	t.Parallel()
-	liveTrainer(t, "t", armTownPresent)
+	liveTrainer(t, "tr", armTownPresent)
 }
 
 // TestLiveTrainerNewBrain is TestLiveTrainerHunterTown on the new brain (internal/brain):
 // the same persona, character, steps and assertions, a bot of its own account.
 func TestLiveTrainerNewBrain(t *testing.T) {
 	t.Parallel()
-	liveTrainer(t, "t", armTownNewBrain)
+	liveTrainer(t, "tr", armTownNewBrain)
 }
 
 // liveTrainer is the scenario of TestLiveTrainer for a bot of arm, an account of the group

@@ -148,7 +148,9 @@ func liveArrows(t *testing.T, group string, arm supplyArm) {
 	// The assist order is the party feature's (ErrNoPartyFeature): a persona
 	// without it is not told to assist, and its hunting core takes the wolf
 	// the GM provokes as it takes any monster in its sight.
-	if base := arm.base(); base.Has(botclient.FeatureParty) {
+	base := arm.base()
+	party := base.Has(botclient.FeatureParty)
+	if party {
 		assist := botclient.Command{Kind: botclient.CommandAssist, Arg: gm.Self.Name}
 		var err error
 		for range 5 {
@@ -175,7 +177,12 @@ func liveArrows(t *testing.T, group string, arm supplyArm) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	gmProvoke(t, ctx, gm, mob)
+	if party {
+		gmProvoke(t, ctx, gm, mob)
+	}
+	// Without the party feature the archer is not told to assist: its hunting
+	// core takes the wolf in its sight on its own, so the GM's first hit, which
+	// would have the wolf fight the GM, is left out: the wolf fights the archer.
 	awaitDeath(t, ctx, gm, f, mob)
 
 	shots := 0

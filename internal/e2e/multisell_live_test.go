@@ -154,6 +154,12 @@ func liveShadowRental(t *testing.T, group string, arm supplyArm) {
 	f := runTownBotOn(t, ctx, tg, acc, arm, &botclient.HumanFighter, travel, func(p *botclient.Persona) {
 		multisellErrands(p)
 		p.Gear.Buy = false
+		if arm.persona != nil {
+			// The hunter's Damage role pins its line's weapons by the
+			// account (BranchWeapons): the rental weighs swords, as the
+			// default persona's fighter and the gear scenarios do.
+			fighterGear(p)
+		}
 	})
 	gmOn(t, ctx, gm, f, fmt.Sprintf("skill set %d 2", expertise))
 	t.Logf("%s at %v, wears %s", f.name, f.bot.Status().Position, wornNames(inventory(f.watch.Seen(0)), items))
