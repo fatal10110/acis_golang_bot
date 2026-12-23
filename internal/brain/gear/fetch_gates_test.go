@@ -65,8 +65,10 @@ func (r *rig) opened(now time.Time) time.Time {
 		case botclient.ActSelect:
 			r.told(botclient.MyTargetSelected{ObjectID: keeperObj}, now)
 		case botclient.ActTalk:
-			r.told(botclient.NpcHtmlMessage{ObjectID: keeperObj,
-				HTML: `<html><body><a action="bypass -h npc_` + itoa(keeperObj) + `_WithdrawP">w</a></body></html>`}, now)
+			r.told(botclient.NpcHtmlMessage{
+				ObjectID: keeperObj,
+				HTML:     `<html><body><a action="bypass -h npc_` + itoa(keeperObj) + `_WithdrawP">w</a></body></html>`,
+			}, now)
 		}
 		if !r.wh.OpenDue(now) {
 			if !r.wh.CancelPrivate() {
@@ -187,8 +189,10 @@ func (r *rig) farms(now time.Time, arrive bool) {
 	r.w.SetGround(nav.Engine)
 	r.w.Apply(botclient.StopMove{ObjectID: selfID, Pos: Point{X: 1000, Y: 2000}}, t0)
 	r.cfg.Spots = botclient.NewSpotRegistry(append(slices.Clone(r.cfg.Spots.Spots()),
-		datapack.Spot{Maker: "near", Center: datapack.Point{X: 2500, Y: 2000}, MinLevel: 18, MaxLevel: 22, MaximumNPCs: 3,
-			Monsters: []datapack.Mob{spotMob(90001, 0, 6)}}), 1)
+		datapack.Spot{
+			Maker: "near", Center: datapack.Point{X: 2500, Y: 2000}, MinLevel: 18, MaxLevel: 22, MaximumNPCs: 3,
+			Monsters: []datapack.Mob{spotMob(90001, 0, 6)},
+		}), 1)
 	wk := walk.New(r.w, &fakeClock{now: t0}, nil, botmetrics.NewRegistry().NewBot(), nav, walk.Hooks{})
 	r.spots = spots.New(spots.Deps{
 		World: r.w, Persona: r.p, Cfg: r.cfg, Walker: wk, Clock: &fakeClock{now: t0},

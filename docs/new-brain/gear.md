@@ -215,7 +215,7 @@ weapon is charged with). They are nil-safe and held by `TestNilErrand`. `armorGa
 `ruleGear` only uses `beatsBy` and `upgrade`.
 
 `Status.PaidTowns` is empty for a persona with no gear (the hook is not set): the organizer then seats a healer across
-towns by no list, as the present brain does with the purchase off.
+towns by no list.
 
 ## Specs
 
