@@ -10,11 +10,13 @@ on:
 permissions:
   contents: read
 
-# A push to a pull request stops the run of the head it replaces. Every push
-# to main runs to the end: it saves the caches.
+# A push to a pull request stops the run of the head it replaces. A re-run
+# (run_attempt above 1) waits instead: it may be of an older head, and would
+# stop the current one's. Every push to main runs to the end: it saves the
+# caches.
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' && github.run_attempt == 1 }}
 
 jobs:
   # The unit tier (docs/agents/test-strategy.md): its tests use no network, no
