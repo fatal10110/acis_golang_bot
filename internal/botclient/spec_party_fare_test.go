@@ -182,7 +182,7 @@ func (l *logged) count(msg string) int {
 	return strings.Count(l.log.String(), `"msg":"`+msg+`"`)
 }
 
-// Features: party, trade.
+// Features: party, trade, trip, spots.
 //
 // A fare, from its call to the trip: the leader calls the fare of the carried
 // member short of the trip's fees (what it lacks), holds its gatekeeper trip,
@@ -243,7 +243,8 @@ func (l *logged) records(msg string) []map[string]any {
 	return out
 }
 
-// gaveUps are the give-ups of the fare errand, each as step/reason, in order.
+// gaveUps are the give-ups of errand (fare, craftgive, crafthandover), each as
+// step/reason, in order.
 func (l *logged) gaveUps(errand string) []string {
 	l.t.Helper()
 	var out []string
@@ -265,7 +266,7 @@ func pfCarried(t *testing.T, adena int32, purse int64) (*logged, *botclient.Part
 	return pfLeader(t, claims, adena, specStart), claims
 }
 
-// Features: party, trade.
+// Features: party, trade, trip, spots.
 //
 // A leader calls, for the trip it holds, the fare each carried member lacks of
 // the trip's fees: its purse short of them by what it lacks; a member that
@@ -304,7 +305,7 @@ func TestSpecPartyFareCall(t *testing.T) {
 	}
 }
 
-// Features: party, trade.
+// Features: party, trade, trip, spots.
 //
 // A fare that fails ends the leader's trip and holds the next for ten minutes:
 // the party takes the far walk. Each failure leaves its give-up (the errand,
@@ -403,6 +404,10 @@ func TestSpecPartyFareReceiver(t *testing.T) {
 			if !claims.TakeFare("Abel", "bot1", selfID) {
 				t.Fatal("the leader cannot take Abel's debt")
 			}
+			// Once taken, the giver's request is accepted and a stranger's is
+			// still declined.
+			s.feed(botclient.SendTradeRequest{SenderID: psTalbotID})
+			s.want(5*time.Second, "prompt", botwire.ClientAnswerTradeRequest{Accept: false})
 			s.feed(botclient.SendTradeRequest{SenderID: selfID})
 			s.want(5*time.Second, "prompt", botwire.ClientAnswerTradeRequest{Accept: true})
 			s.feed(botclient.TradeStart{PartnerID: selfID}, botclient.TradeOtherAdd{Item: tt.row})
@@ -451,4 +456,60 @@ func TestSpecPartyFareGiverLeaves(t *testing.T) {
 	if failed, _, _, _ := claims.FareState(leaderName); !failed {
 		t.Fatal("the debt is not failed")
 	}
+}
+
+// pfFar is where a partner stands out of the trade's range (150 less the
+// margin of 30), a receiver that walked on after its leader.
+var pfFar = botclient.Point{X: 315}
+
+// Features: party, trade, trip, spots.
+//
+// A fare's trade confirms only within the trade's range, which the server
+// holds (a first confirm out of range cancels the whole trade,
+// network/trade.go): the giver whose receiver accepted and stands out of range
+// adds its row, walks to it and confirms once in range; the receiver confirms
+// after its giver's confirm only while the giver is in range.
+func TestSpecPartyFareTradeRange(t *testing.T) {
+	adenaRow := botclient.TradeItem{ObjectID: adenaObj, TemplateID: adenaID, Count: 5000}
+	confirm := botwire.ClientTradeDone{Confirm: true}
+	t.Run("the giver walks to its receiver", func(t *testing.T) {
+		l, _ := pfCarried(t, 5000, 0)
+		l.until(30*time.Second, botwire.ClientTradeRequest{ObjectID: psAbelID})
+		l.feed(botclient.TeleportToLocation{ObjectID: psAbelID, Pos: pfFar})
+		l.feed(botclient.TradeStart{PartnerID: psAbelID, Items: []botclient.TradeItem{adenaRow}})
+		l.want(5*time.Second, "prompt", botwire.ClientAddTradeItem{ObjectID: adenaObj, Count: int32(pfPrice)})
+		l.feed(botclient.TradeOwnAdd{Item: botclient.TradeItem{ObjectID: adenaObj, TemplateID: adenaID, Count: int32(pfPrice)}})
+		fs := l.plPlay(5 * time.Second)
+		if fs.count(confirm) != 0 {
+			t.Fatal("the giver confirmed with its receiver out of range")
+		}
+		var walked bool
+		for _, f := range fs {
+			if m, ok := f.pkt.(botwire.ClientMoveBackwardToLocation); ok && f.rule == "prompt" && int32(m.To.X) > 150 {
+				walked = true
+			}
+		}
+		if !walked {
+			t.Fatal("the giver did not walk to its receiver")
+		}
+		l.feed(botclient.StopMove{ObjectID: selfID, Pos: botclient.Point{X: 250}})
+		l.want(5*time.Second, "prompt", confirm)
+	})
+	t.Run("the receiver waits for the giver in range", func(t *testing.T) {
+		claims := botclient.NewPartyClaims()
+		s := pfAbel(t, claims, 10*time.Second)
+		claims.CallFareOf("Abel", psAbelID, "bot1", pfPrice, pfPrice)
+		if !claims.TakeFare("Abel", "bot1", selfID) {
+			t.Fatal("the leader cannot take Abel's debt")
+		}
+		s.feed(botclient.SendTradeRequest{SenderID: selfID})
+		s.want(5*time.Second, "prompt", botwire.ClientAnswerTradeRequest{Accept: true})
+		s.feed(botclient.TeleportToLocation{ObjectID: selfID, Pos: pfFar})
+		s.feed(botclient.TradeStart{PartnerID: selfID}, botclient.TradeOtherAdd{Item: botclient.TradeItem{ObjectID: 900, TemplateID: adenaID, Count: int32(pfPrice)}}, botclient.TradePressOtherOk{})
+		if fs := s.plPlay(10 * time.Second); fs.count(confirm) != 0 {
+			t.Fatal("the receiver confirmed with its giver out of range")
+		}
+		s.feed(botclient.TeleportToLocation{ObjectID: selfID, Pos: botclient.Point{}})
+		s.want(5*time.Second, "prompt", confirm)
+	})
 }
