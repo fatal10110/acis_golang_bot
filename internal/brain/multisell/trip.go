@@ -1,16 +1,19 @@
-// Package multisell holds the multisell trip driver of the new brain
-// (docs/new-brain.md sections 1 and 5; #1161): the port of botclient's
+// Package multisell is the multisell feature of the new brain (docs/new-brain.md
+// sections 1 and 5; #1161, docs/new-brain/multisell.md): the shadow weapon rental
+// and the gear exchange, two rules and two errands of one Multisell (multisell.go,
+// shadow.go, exchange.go, blocker.go, town.go), over the trip driver (this file).
+//
+// The trip driver is the port of botclient's
 // multisell_trip.go (docs/multisell.md section 5, MS2). From an NPC's open page
 // it takes the links down to a list, every MultiSellList page of the list's wire
 // id, then MultiSellChoose of rows matched by product and ingredients, each
 // confirmed before the next. The errand that runs it walks to the NPC, talks and
 // picks the rows and their amounts; the driver owns the wire side of the trip.
 //
-// The package has no feature entry: it is the helper the Seven Signs errand (the
-// priest stop) runs today, and the multisell feature (the shadow and exchange
-// errands of the present brain) will run too, which is why its exported names are
-// kept stable. It reads only lower layers (view, errand) and writes nothing of
-// the brain: the sent hook and the handlers that feed it are the errand's.
+// The Seven Signs errand (the priest stop) and the multisell feature (the shadow
+// rental and the exchange errands, multisell.go) run it; the entries and the
+// handlers that feed it are theirs. It reads only lower layers (view, errand) and
+// writes nothing of the brain.
 //
 // Pacing: the talk goes through the errand's interact path; the links through the
 // bypass gate (bypassGap above the server's ServerBypassTime); a MultiSellChoose

@@ -19,11 +19,11 @@ import (
 
 // msLogged is cfg counting the exchange blockers in a registry, and logging
 // at INFO into the buffer returned: a spec that reads what the bot said.
-func msLogged(cfg botclient.BrainConfig) (botclient.BrainConfig, *botmetrics.Registry, *bytes.Buffer, botclient.BrainFunc) {
+func msLogged(cfg botclient.BrainConfig) (botclient.BrainConfig, *botmetrics.Registry, *bytes.Buffer, *slog.Logger) {
 	reg := botmetrics.NewRegistryWithNames(botmetrics.Names{GiveUps: botclient.GiveUpNames(), ExchangeBlockers: botclient.ExchangeBlockerNames()})
 	cfg.Metrics = reg.NewBot()
 	var log bytes.Buffer
-	return cfg, reg, &log, botclient.LoggingBrain(slog.New(slog.NewTextHandler(&log, &slog.HandlerOptions{Level: slog.LevelInfo})))
+	return cfg, reg, &log, slog.New(slog.NewTextHandler(&log, &slog.HandlerOptions{Level: slog.LevelInfo}))
 }
 
 // msLines are the lines of log holding msg.
@@ -63,11 +63,11 @@ func TestSpecExchangeBlocked(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			cfg, reg, log, build := msLogged(msConfig(t, botclient.DualTravel()))
+			cfg, reg, log, logger := msLogged(msConfig(t, botclient.DualTravel()))
 			if tt.cfg != nil {
 				tt.cfg(&cfg)
 			}
-			s := newSpecOf(t, cfg, build)
+			s := newSpecLogged(t, cfg, logger)
 			evs := []botclient.Event{me(tt.class, botclient.DualLevel, 0), msExpertise(1), botclient.ItemList{Items: tt.items}}
 			if tt.smith {
 				evs = append(evs, botclient.NPCInfo{ObjectID: botclient.DualSmithObj, NPCID: botclient.DualSmithNPC, Pos: botclient.Point{X: 200}})
@@ -104,8 +104,8 @@ func TestSpecExchangeBlocked(t *testing.T) {
 // A visit that traded nothing leaves its rest: the next line names it
 // ("resting"), the blacksmith shunned and every ingredient still carried.
 func TestSpecExchangeBlockedResting(t *testing.T) {
-	cfg, reg, log, build := msLogged(msConfig(t, botclient.DualTravel()))
-	s := newSpecOf(t, cfg, build)
+	cfg, reg, log, logger := msLogged(msConfig(t, botclient.DualTravel()))
+	s := newSpecLogged(t, cfg, logger)
 	s.enter(me(2, botclient.DualLevel, 0), msExpertise(1), botclient.ItemList{Items: append(msDualReady(), botclient.DualCrystalStack(botclient.DualCrystals+1))},
 		botclient.NPCInfo{ObjectID: botclient.DualSmithObj, NPCID: botclient.DualSmithNPC, Pos: botclient.Point{X: 200}})
 	s.msWant("exchange", time.Minute, botwire.ClientAction{ObjectID: botclient.DualSmithObj})
@@ -128,8 +128,8 @@ func TestSpecExchangeBlockedResting(t *testing.T) {
 // (the inventory change) and not at the choice's send; the blacksmith's next
 // visit is not due, so no second line follows.
 func TestSpecExchangeLogsTrade(t *testing.T) {
-	cfg, _, log, build := msLogged(msConfig(t, botclient.DualTravel()))
-	s := newSpecOf(t, cfg, build)
+	cfg, _, log, logger := msLogged(msConfig(t, botclient.DualTravel()))
+	s := newSpecLogged(t, cfg, logger)
 	s.enter(me(2, botclient.DualLevel, 0), msExpertise(1), botclient.ItemList{Items: msDualReady()},
 		botclient.NPCInfo{ObjectID: botclient.DualSmithObj, NPCID: botclient.DualSmithNPC, Pos: botclient.Point{X: 200}})
 	s.msWant("exchange", time.Minute, botwire.ClientAction{ObjectID: botclient.DualSmithObj})
@@ -158,8 +158,8 @@ func TestSpecExchangeLogsTrade(t *testing.T) {
 //
 // A confirmed rental leaves one INFO line, at the server's confirmation.
 func TestSpecShadowLogsRental(t *testing.T) {
-	cfg, _, log, build := msLogged(msConfig(t, botclient.ShadowTravel()))
-	s := newSpecOf(t, cfg, build)
+	cfg, _, log, logger := msLogged(msConfig(t, botclient.ShadowTravel()))
+	s := newSpecLogged(t, cfg, logger)
 	s.enter(me(0, botclient.ShadowBand, 0), msExpertise(2), botclient.ItemList{Items: []botclient.Item{msAdena(200000), msWeapon(220, botclient.MultisellArtisansSword, true)}},
 		botclient.NPCInfo{ObjectID: botclient.ShadowMerchantObj, NPCID: botclient.ShadowMerchantNPC, Pos: botclient.Point{X: 200}})
 	s.msWant("shadow", time.Minute, botwire.ClientAction{ObjectID: botclient.ShadowMerchantObj})

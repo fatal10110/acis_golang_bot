@@ -59,8 +59,8 @@ func listing() *Trip {
 	return t
 }
 
-// shop is the list the answer tests trade on.
-var shop = botclient.MultiSellList{ListID: listID, Page: 1, Finished: true, Entries: []botclient.MultiSellEntry{
+// tradeList is the list the answer tests trade on.
+var tradeList = botclient.MultiSellList{ListID: listID, Page: 1, Finished: true, Entries: []botclient.MultiSellEntry{
 	row(33, cpPot, in(ancient, 240)), row(34, greater, in(ancient, 600)),
 }}
 
@@ -244,7 +244,7 @@ func TestAnswer(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			tr := listing()
-			tr.Page(shop)
+			tr.Page(tradeList)
 			tr.reopened = tt.reopened
 			tr.Sent(choice(34), t0)
 			if tr.Step() != Chose || tr.Chooses() != 1 {
