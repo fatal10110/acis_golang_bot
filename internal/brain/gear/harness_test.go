@@ -8,7 +8,10 @@ import (
 
 	"github.com/fatal10110/acis_golang_bot/internal/botclient"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/facts"
+	"github.com/fatal10110/acis_golang_bot/internal/brain/shop"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/shots"
+	"github.com/fatal10110/acis_golang_bot/internal/brain/supplytrip"
+	"github.com/fatal10110/acis_golang_bot/internal/brain/trip"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/warehouse"
 	"github.com/fatal10110/acis_golang_bot/internal/datapack"
 )
@@ -222,6 +225,11 @@ type rig struct {
 	// that reads it (logged); nil otherwise.
 	wh  *warehouse.Warehouse
 	log *slog.Logger
+	// trip, shop and supply are the packages a test that needs them builds over the rig
+	// (withTrip, withShop, withSupply); nil otherwise, which is that feature off.
+	trip   *trip.Trip
+	shop   *shop.Shop
+	supply *supplytrip.SupplyTrip
 }
 
 // newRig is a rig for a bot of class at level 20 wearing the class entry gc, with the
@@ -251,6 +259,7 @@ func newRigDP(t *testing.T, dp *datapack.Datapack, class int32, gc botclient.Gea
 func (r *rig) rebuild() {
 	r.g = New(Deps{
 		World: r.w, Persona: r.p, Cfg: r.cfg, Hooks: r.hook, Shots: r.shots, Warehouse: r.wh, Log: r.log,
+		Trip: r.trip, Shop: r.shop, SupplyTrip: r.supply,
 		Build: func() facts.Build { return facts.Build{Build: botclient.Build{Kit: r.kit, Role: r.p.Role}} },
 	})
 }
