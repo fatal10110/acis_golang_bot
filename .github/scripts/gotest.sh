@@ -13,6 +13,8 @@
 # The flags then come first and the package patterns after a "--", so the
 # script can take the sharded package out of them:
 #   GOTEST_SHARD=./internal/botclient=4 gotest.sh -race -timeout 20m -- ./...
+# GOTEST_SHARD_PROCS sets GOMAXPROCS of the shards' processes, so that shards
+# and the other packages' processes, which a -p flag bounds, fit the cores.
 # Every process gets the same flags. The tests of the sharded package are
 # listed by `go test -list` when the script runs and dealt out one by one, so
 # a test added later is in a shard without a change here, and the script
@@ -50,12 +52,11 @@ else
   shard_pkg="$(go list "$shard_pkg")" || exit 2
   mapfile -t rest < <(go list "${patterns[@]}" | grep -vxF "$shard_pkg")
 
-  pids=() names=() timer=() gomax=()
+  pids=() gomax=()
   if [ -n "${GOTEST_SHARD_PROCS:-}" ]; then gomax=(env "GOMAXPROCS=$GOTEST_SHARD_PROCS"); fi
-  if [ -n "${GOTEST_TIME:-}" ]; then timer=(/usr/bin/time -f "[time] %e s wall, %U s user, %S s sys, %M KB: %C"); fi
   if [ "${#rest[@]}" -gt 0 ]; then
-    "${timer[@]}" go test -json "${flags[@]}" "${rest[@]}" >"$workdir/rest.json" &
-    pids+=($!) names+=(rest)
+    go test -json "${flags[@]}" "${rest[@]}" >"$workdir/rest.json" &
+    pids+=($!)
   fi
 
   # Test, Fuzz and Example lines only: `-list` also prints benchmarks and its
@@ -73,8 +74,8 @@ else
     # one slow file does not make one slow shard.
     awk -v n="$shards" -v k="$k" 'NR % n == k { printf "%s%s", sep, $0; sep = "|" }' "$workdir/tests.txt" >"$workdir/shard$k.txt"
     [ -s "$workdir/shard$k.txt" ] || continue
-    "${timer[@]}" "${gomax[@]}" go test -json "${flags[@]}" -run "^($(cat "$workdir/shard$k.txt"))\$" "$shard_pkg" >"$workdir/shard$k.json" &
-    pids+=($!) names+=("shard$k")
+    "${gomax[@]}" go test -json "${flags[@]}" -run "^($(cat "$workdir/shard$k.txt"))\$" "$shard_pkg" >"$workdir/shard$k.json" &
+    pids+=($!)
   done
 
   status=0
@@ -125,8 +126,12 @@ jq -nrj --raw-input '
 # shows up as a jump.
 echo
 echo "Skipped tests: $(jq -n --raw-input '[inputs | fromjson? | select(.Action == "skip" and .Test != null)] | length' "$events")"
-# Subtests count as tests here, like the skipped ones above.
-echo "Tests run: $(jq -n --raw-input '[inputs | fromjson? | select((.Action == "pass" or .Action == "fail") and .Test != null)] | length' "$events")"
+# Subtests count as tests here, like the skipped ones above; the second count
+# is the top-level tests alone.
+jq -nr --raw-input '
+  [inputs | fromjson? | select((.Action == "pass" or .Action == "fail") and .Test != null)] as $ran
+  | "Tests run: \($ran | length) (\([$ran[] | select(.Test | contains("/") | not)] | length) top-level)"
+' "$events"
 
 # Subtests are left out, so a parent's time is not counted twice.
 echo
