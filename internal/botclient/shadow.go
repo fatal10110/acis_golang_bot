@@ -99,6 +99,18 @@ func indexShadowWeapons(items map[int32]datapack.Item) map[int32]GearItem {
 	return out
 }
 
+// WornTemplate is the template of item id as the gear model dresses a build
+// with it: a gear piece's, or a shadow weapon's (a mana Duration, kept apart
+// from the gear index which ranks permanent pieces), so a shadow weapon worn
+// is valued as the weapon it is, not as bare hands.
+func (t *TravelMap) WornTemplate(id int32) (datapack.Item, bool) {
+	if g, ok := t.gear[id]; ok {
+		return g.tmpl, true
+	}
+	g, ok := t.shadowWeapons[id]
+	return g.tmpl, ok
+}
+
 // isShadow reports whether template id is a shadow item.
 func (b *Brain) isShadow(id int32) bool {
 	return b.cfg.Travel != nil && b.cfg.Travel.shadows[id]

@@ -322,7 +322,7 @@ Operational limits, not persona defaults; unit-tested with a fake target (`inter
 | `TestLiveArrowsHunterTown`, `TestLiveArrowsNewBrain` | GM, datapack | #1161 `TestLiveArrows` for the hunter with the town errands on both brains: the buying half only (the bow and its arrows bought, the bow worn only with arrows), its supplies off; the shooting half (the wolf, the shots) waits on the assist order, which is the party feature's (`ErrNoPartyFeature`) |
 | `TestLiveShotsByGrade` | GM, datapack | #169 a level 20 fighter with a no-grade Falchion, its shots and a D Saber but no D shots keeps the Falchion, no-grade shots on and spent; given D shots past its minimum it wears the Saber, D shots on and spent, no-grade ones off |
 | `TestLiveShadowRental` | GM, datapack | #891 a level 46 fighter with Expertise C and seeded adena rents a C shadow weapon from Graham (30084) in Giran, list 319463002, and wears it; the Short Sword it replaced stays carried |
-| `TestLiveShadowRentalHunterTown`, `TestLiveShadowRentalNewBrain` | GM, datapack | #1161 `TestLiveShadowRental` for the hunter with the town errands on both brains, in the Support role: the Damage role's hunter rents none in the scenario's state on either brain (the same persona in the Support role rents within a minute), as the gear model values a shadow weapon as bare hands (`buildOf` reads `TravelMap.gear` only) and never prefers it to a listed permanent weapon in that role (#1479) |
+| `TestLiveShadowRentalHunterTown`, `TestLiveShadowRentalNewBrain` | GM, datapack | #1161 `TestLiveShadowRental` for the hunter with the town errands on both brains, playing the preset's Damage role: the gear model values a worn or rentable shadow weapon as the weapon it is (#1479), so it rents the better one over a listed permanent weapon |
 | `TestLiveDualExchange` | GM, datapack | #891 a level 46 Gladiator with Expertise C, two GM-given Crimson Swords and 54 Crystal D exchanges them at a Giran blacksmith (list 1001) for Crimson Sword*Crimson Sword and wears it |
 | `TestLiveDualExchangeHunterTown`, `TestLiveDualExchangeNewBrain` | GM, datapack | #1161 `TestLiveDualExchange` for the hunter with the town errands on both brains |
 | `TestLiveTownPrep` | GM, datapack | #170, #182 a farmer logged in next to the grocer with adena buys shots, Lesser Healing Potions and two Scrolls of Escape before it claims a spot, under 45 % load, and keeps the scrolls |
@@ -362,8 +362,6 @@ original test unchanged on its own persona. What the arms change beside the pers
   persona's `Town` and idle drift, and `TestLiveSevenSignsJoin` names its member, as it does for the default one.
 - The Damage role's kit does not learn Heal (the Support role's), so `TestLiveTrainer` and `TestLiveMysticStart`
   pin it in the arm's `LearnSkills`.
-- The Damage role's hunter rents no shadow weapon (#1479, the gear model values a shadow weapon as bare hands), so
-  the `TestLiveShadowRental` arms play the Support role.
 - The assist order is the party feature's, which the preset lacks: the `TestLiveArrows` arms play the buying half
   (the bow and its arrows bought, the bow worn only with arrows) and leave out the wolf, the shots and the assist
   order; the shooting half waits on the party feature.
