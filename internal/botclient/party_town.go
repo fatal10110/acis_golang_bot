@@ -338,8 +338,9 @@ func (b *Brain) tripToLeaderTown(now time.Time) {
 // a recall or a restart; a teleport into the field is left to the report
 // and the wait), leaderRecallDelay ago, the member out of town and not yet
 // landed, not on its leader's gatekeeper
-// trip (partyTrip) nor short of its fee (leaderWatch.broke), its own escape
-// town (escapeTown) the town the leader landed in, and it can recall: a Scroll of Escape it may read (safeToEscape), else /unstuck the
+// trip (partyTrip) nor short of its fee (leaderWatch.broke), and it can
+// recall: a Scroll of Escape it may read (safeToEscape) when its own escape town
+// (escapeTown) is the town the leader landed in, else /unstuck the
 // server has not refused and the escape breaker allows. A leader lying
 // dead in sight never got here: the bot sits by its body (byLeaderBody)
 // for its resurrection, and its restart in town is the teleport.
@@ -349,15 +350,17 @@ func (b *Brain) chaseRecall(now time.Time) (scroll bool, ok bool) {
 		now.Sub(v.lost) < leaderRecallDelay || b.inTown(now) {
 		return false, false
 	}
-	// Both the scroll and /unstuck are RECALL skills that land at the restart
-	// point of the region the member stands in (restartpoint.Resolver.Town), not
-	// at its leader's: a member whose own escape town is not the town the leader
-	// landed in follows by the leader's reports instead (#1225).
+	// The scroll lands at the restart point of the region the member stands in
+	// (restartpoint.Resolver.Town), so it is read to follow only when that town is
+	// the one its leader landed in; otherwise /unstuck, the way with no scroll, takes
+	// it to its own town, whence the leader's town is a gatekeeper trip away
+	// (tripToLeaderTown) (#1225).
 	town, ok := b.townOf(v.landing)
-	if own := b.escapeTown(b.world.Self.Position(now)); !ok || own == nil || *own != town {
+	if !ok {
 		return false, false
 	}
-	if _, has := b.world.Inventory.ByTemplate(scrollOfEscape); has && b.safeToEscape(now) {
+	own := b.escapeTown(b.world.Self.Position(now))
+	if _, has := b.world.Inventory.ByTemplate(scrollOfEscape); has && own != nil && *own == town && b.safeToEscape(now) {
 		return true, true
 	}
 	return false, !v.refused && !b.escape.open(now)

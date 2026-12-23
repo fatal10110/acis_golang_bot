@@ -26,22 +26,31 @@ walker, combat, orders, death, party buffer and trip (`follow_harness_test.go`).
 A member of a player's party out of town whose leader teleported away recalls after it
 (`ChaseRecall`). The present rule read its scroll whenever the leader landed in *some* town. The member's
 own scroll lands at the restart point of the region *it* stands in (the Turek spot is nearest Gludin, its
-region restarts in Gludio), so it only follows when its own escape town (`Trip.EscapeTown`) is the town
+region restarts in Gludio), so it reads the scroll to follow only when its own escape town (`Trip.EscapeTown`) is the town
 the leader landed in.
 
-The issue wanted the other case to take "the way it takes with no scroll", which is `/unstuck`. The server
+The issue wants the other case to take "the way it takes with no scroll", which is `/unstuck`. The server
 (read, not guessed): `/unstuck` casts skill 2099 or 2100 (`unstuck.Decide`), the Scroll of Escape casts
 2013; all three are `skillType RECALL` with no `recallType`, and the cast lands through
-`recallLivePlayer` -> `restartpoint.Resolver.Recall` for the caster. So `/unstuck` lands in the same
-restart town as the scroll, not in the leader's. **Decision: both recalls need the two towns to agree**;
-otherwise `ChaseRecall` answers neither (`false, false`), death's rule `leader` then waits as for any lost
-leader (`LeaderWait`, the whisper), and `LeaderReported` (the next 12 s `PartyMemberPosition`) makes rule
-`follow` walk, or `TownTick` plan the trip to the leader's town. Recorded on #1225. Spec first on the
-present brain (`spec_party_recall_town_test.go`, failed before the fix), the same fix there
-(`party_town.go`) and here (`ChaseRecall`), proved on the new brain by `TestChaseRecallToItsOwnEscapeTown`
-(four cases on the Turek spot). The present white-box `TestPlayerPartyLeaderRecall*` put the leader's landing
-in the town nearest the bot, which was the bug's setup; they land in `town` now and two cases assert the
-mismatch. The `strandsAt` half is party-spots' (#1225 stays open).
+`recallLivePlayer` -> `restartpoint.Resolver.Recall` for the caster. So `/unstuck` lands in the member's
+own restart town too, not in the leader's, and the first reading of this lane (neither recall on a
+mismatch) was wrong in the field: a member out of town has `TownLeash` none (`LeashNone`: it is in no
+town), so `TownTick` never plans `tripToLeaderTown` there, rule `follow` walks it to the leader's
+reports, and it never takes the gatekeeper (the Turek probe: main recalls at +2 s and is at the
+gatekeeper at +17 s; a head that never recalled left the member walking).
+
+**Decision (as #1225 asks): gate only the scroll.** `ChaseRecall` answers the scroll only when the
+member's own escape town is the town the leader landed in; on a mismatch it answers `/unstuck`
+(`false, !Refused && !escape.Open`), and a leader that landed in no town stays `(false, false)`. The
+member lands in its own town; there `TownLeash` is `LeashLeft`, `TownTick` plans the gatekeeper trip to
+the leader's town (`tripToLeaderTown`), and rule `travel` takes it. Spot-first on the present brain
+(`spec_party_recall_town_test.go`: the two Gludin cases recall by `/unstuck` and, past the landing in
+Gludio, click the gatekeeper under rule `travel`), the same fix there (`party_town.go`) and here
+(`ChaseRecall`), proved on the new brain by `TestChaseRecallToItsOwnEscapeTown` (four cases on the Turek
+spot) and, for what follows the landing, `TestTownTickTakesAGatekeeperToItsLeadersTown`. The present
+white-box `TestPlayerPartyLeaderRecall*` put the leader's landing in the town nearest the bot, which was
+the bug's setup; they land in `town` now and two cases assert the mismatch (`/unstuck`). The
+`strandsAt` half is party-spots' (#1225 stays open).
 
 Off answer: with no `Trip` the escape town is the nearest town (the trip's own fallback), none without a
 travel map (then `TownOf` finds no landing town either).

@@ -58,9 +58,9 @@ func TestPlayerPartyLeaderRecall(t *testing.T) {
 	}{
 		{name: "a scroll: reads it", self: field, items: []Item{soeStack(2)}, rule: "leader", want: ActUseItem, item: scrollOfEscape},
 		{name: "no scroll: /unstuck", self: field, rule: "leader", want: ActUserCommand},
-		// #1225: the scroll and /unstuck land the member in its own escape town.
-		{name: "a scroll, the leader in another town: waits", self: field, land: east, items: []Item{soeStack(2)}, rule: "leader", want: ActHold},
-		{name: "no scroll, the leader in another town: waits", self: field, land: east, rule: "leader", want: ActHold},
+		// #1225: the scroll lands the member in its own escape town, so it takes /unstuck.
+		{name: "a scroll, the leader in another town: /unstuck", self: field, land: east, items: []Item{soeStack(2)}, rule: "leader", want: ActUserCommand},
+		{name: "no scroll, the leader in another town: /unstuck", self: field, land: east, rule: "leader", want: ActUserCommand},
 		{name: "teleport to no town: waits", self: field, land: Point{X: 90000}, items: []Item{soeStack(2)}, rule: "leader", want: ActHold},
 		{name: "teleport to no town, no scroll: waits", self: field, land: Point{X: 90000}, rule: "leader", want: ActHold},
 		{

@@ -444,18 +444,20 @@ func (p *Party) locatePlace(at Point) (walk.NavPoint, bool) {
 // (the watch's Teleported, not seen since) to a town (Landing: a recall or a
 // restart; a teleport into the field is left to the report and the wait),
 // leaderRecallDelay ago, the member out of town and not yet landed, not on its
-// leader's gatekeeper trip (PartyTrip) nor short of its fee (Broke), its own escape
-// town (Trip.EscapeTown) the town the leader landed in, and it can recall: a Scroll
-// of Escape it may read (view.SafeToEscape), else /unstuck the server has not
-// refused and the escape breaker allows. A leader lying dead in sight never got
-// here: the bot sits by its body for its resurrection, and its restart in town is
-// the teleport.
+// leader's gatekeeper trip (PartyTrip) nor short of its fee (Broke), and it can
+// recall: a Scroll of Escape it may read (view.SafeToEscape) when its own escape
+// town (Trip.EscapeTown) is the town the leader landed in, else /unstuck the
+// server has not refused and the escape breaker allows. A leader lying dead in
+// sight never got here: the bot sits by its body for its resurrection, and its
+// restart in town is the teleport.
 //
-// The escape town is asked because the Scroll of Escape and /unstuck are both
-// RECALL skills the server lands at the restart point of the region the caller
-// stands in (restartpoint.Resolver.Town), not at the leader's: a member whose own
-// town is another follows by the leader's reports (LeaderReported) instead (#1225).
-// Off: neither.
+// The scroll is asked only on a match because it is a RECALL skill the server
+// lands at the restart point of the region the caller stands in
+// (restartpoint.Resolver.Town), not at the leader's. /unstuck lands there too, and
+// that is the point (#1225): a member of another town goes to its own town the way
+// it goes with no scroll, and from there TownTick plans the gatekeeper trip to the
+// leader's town (a member in the field has no town leash, so it would never plan
+// one). Off: neither.
 func (p *Party) ChaseRecall(now time.Time) (scroll, ok bool) {
 	if !p.playerLed() {
 		return false, false
@@ -465,10 +467,11 @@ func (p *Party) ChaseRecall(now time.Time) (scroll, ok bool) {
 		return false, false
 	}
 	town, ok := p.TownOf(v.Landing)
-	if own := p.escapeTown(p.w.Self.Position(now)); !ok || own == nil || *own != town {
+	if !ok {
 		return false, false
 	}
-	if _, has := p.w.Inventory.ByTemplate(scrollOfEscape); has && view.SafeToEscape(p.w, now) {
+	own := p.escapeTown(p.w.Self.Position(now))
+	if _, has := p.w.Inventory.ByTemplate(scrollOfEscape); has && own != nil && *own == town && view.SafeToEscape(p.w, now) {
 		return true, true
 	}
 	esc := p.follow.d.Escape

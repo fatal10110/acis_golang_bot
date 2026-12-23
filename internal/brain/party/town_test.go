@@ -172,9 +172,10 @@ func recallRig(t testing.TB, scroll bool, land Point) *frig {
 
 // TestChaseRecallToItsOwnEscapeTown (#1225): on the Turek spot, nearest Gludin and
 // restart town Gludio, the member recalls after a leader that landed in Gludio, by
-// scroll else /unstuck, and after one that landed in Gludin by neither: both recalls
-// are RECALL skills landing at the member's own restart town, so it follows by its
-// leader's reports instead.
+// scroll else /unstuck, and after one that landed in Gludin by /unstuck only: the
+// scroll is a RECALL skill landing at the member's own restart town, so it is not
+// read; /unstuck, the way with no scroll, takes the member to that town, whence
+// TownTick plans the gatekeeper trip to the leader's.
 func TestChaseRecallToItsOwnEscapeTown(t *testing.T) {
 	tests := []struct {
 		name         string
@@ -184,9 +185,9 @@ func TestChaseRecallToItsOwnEscapeTown(t *testing.T) {
 		wantRecalled bool
 	}{
 		{"a scroll, the leader lands in the restart town", true, gludioGK, true, true},
-		{"a scroll, the leader lands in the nearest town", true, gludinGK, false, false},
+		{"a scroll, the leader lands in the nearest town", true, gludinGK, false, true},
 		{"no scroll, the leader lands in the restart town", false, gludioGK, false, true},
-		{"no scroll, the leader lands in the nearest town", false, gludinGK, false, false},
+		{"no scroll, the leader lands in the nearest town", false, gludinGK, false, true},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {

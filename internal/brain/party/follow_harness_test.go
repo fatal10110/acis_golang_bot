@@ -77,6 +77,7 @@ type frig struct {
 type frigOpts struct {
 	travel *botclient.TravelMap
 	nav    bool
+	split  bool // the navigation of two walled-off halves (splitNav), for nav
 	trip   bool
 }
 
@@ -91,6 +92,9 @@ func newFrig(t testing.TB, opt frigOpts) *frig {
 	var n *botclient.Nav
 	if opt.nav {
 		n = openNav(t)
+		if opt.split {
+			n = splitNav(t)
+		}
 		w.SetGround(n.Engine)
 		w.SetWater(n.Water)
 	}
@@ -108,7 +112,7 @@ func newFrig(t testing.TB, opt frigOpts) *frig {
 	f.o = orders.New(orders.Deps{World: w, Persona: &cfg.Persona, Cfg: cfg})
 	f.death = death.New(death.Deps{World: w, Persona: &cfg.Persona, Cfg: cfg})
 	f.pb = partybuffer.New(partybuffer.Deps{World: w, Persona: &cfg.Persona, Cfg: cfg, Build: build, Combat: f.c, Orders: f.o, Walker: f.wk, Stand: f.stand})
-	sp := spots.New(spots.Deps{World: w, Persona: &cfg.Persona, Cfg: cfg})
+	sp := spots.New(spots.Deps{World: w, Persona: &cfg.Persona, Cfg: cfg, Walker: f.wk})
 	if opt.trip {
 		st := status.New(status.Deps{World: w, Persona: &cfg.Persona, Cfg: cfg})
 		f.trip = trip.New(trip.Deps{World: w, Persona: &cfg.Persona, Cfg: cfg, Walker: f.wk, Spots: sp, Status: st})
