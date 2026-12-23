@@ -26,6 +26,7 @@ func fetchRig(t *testing.T, known bool) *rig {
 	for _, id := range []int32{strChest, strLegs, evaChest, evaLegs} {
 		dp.BuyLists[0].Products = append(dp.BuyLists[0].Products, datapack.Product{ItemID: id, Price: 2000})
 	}
+	dp.BuyLists[0].Products = append(dp.BuyLists[0].Products, datapack.Product{ItemID: scrollOfEscape, Price: 100})
 	for id, weight := range map[int32]int32{strChest: 8000, strLegs: 4000, evaChest: 7000, evaLegs: 3500} {
 		it := dp.Items[id]
 		it.Weight = weight
