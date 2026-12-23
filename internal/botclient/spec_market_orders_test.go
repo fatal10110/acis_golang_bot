@@ -127,12 +127,11 @@ func chainCrafted(recipe, mp int32, made botclient.Item, gone ...botclient.Item)
 	}
 }
 
-// chainOrdering is chainBot carrying the chain's materials, its adena short of
+// chainHistory is chainBot carrying the chain's materials, its adena short of
 // the mail (a store's list gives it no purchase) and the mail's store in sight
 // at first: the list read, the store closed. The goal is still the mail, whose
-// price is held, and no store offers it. The crafter's workshop comes into
-// sight once the peek gap has passed and is clicked twice; its window is read.
-func chainOrdering(t *testing.T, cfg botclient.BrainConfig, money int32, mp int32) *spec {
+// price is held, and no store offers it.
+func chainHistory(t *testing.T, cfg botclient.BrainConfig, money int32) *spec {
 	t.Helper()
 	s := chainBot(t, cfg, money, []botclient.Item{chainCarriedX, chainCarriedY, chainCarriedZ}, marketStore(chainSeller, 80))
 	s.marketClicks(chainSeller)
@@ -140,6 +139,14 @@ func chainOrdering(t *testing.T, cfg botclient.BrainConfig, money int32, mp int3
 	closed := marketStore(chainSeller, 80)
 	closed.StoreType = 0
 	s.feed(closed)
+	return s
+}
+
+// chainOrdering is chainHistory then the crafter's workshop coming into sight
+// once the peek gap has passed, clicked twice, its window read with mp.
+func chainOrdering(t *testing.T, cfg botclient.BrainConfig, money int32, mp int32) *spec {
+	t.Helper()
+	s := chainHistory(t, cfg, money)
 	s.marketSilent(cfg.Persona.Market.PeekGap)
 	s.feed(chainWorkshop(80))
 	s.marketClicks(chainCrafter)

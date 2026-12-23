@@ -1,6 +1,11 @@
 package botclient
 
-import "github.com/fatal10110/acis_golang_bot/internal/datapack"
+import (
+	"testing"
+	"time"
+
+	"github.com/fatal10110/acis_golang_bot/internal/datapack"
+)
 
 // The market's seam: the reference prices a store's rows are capped by, and
 // the bounds of a store visit.
@@ -57,5 +62,52 @@ func MarketWornGear() []Item {
 		{ObjectID: 402, TemplateID: leatherShirt22, Count: 1, Equipped: true, BodySlot: partChest},
 		{ObjectID: 403, TemplateID: woodenGaiters, Count: 1, Equipped: true, BodySlot: partLegs},
 		{ObjectID: 404, TemplateID: leatherHelmet, Count: 1, Equipped: true, BodySlot: partHead},
+	}
+}
+
+// The market board's seam (spec_market_board_test.go): what other bots'
+// stores list on a registry, which no spec can claim and publish on its own
+// (a listing's rows are unexported).
+
+// BoardRow is a row of a listing: count units of item at price, wanted of them
+// still bought by a buy store.
+type BoardRow struct{ Item, Count, Price, Wanted int32 }
+
+// BoardSellStore is owner's sell store listing rows.
+func BoardSellStore(owner int32, rows ...BoardRow) MarketListing {
+	l := MarketListing{kind: storeSell, owner: owner, name: "seller"}
+	for _, r := range rows {
+		l.sell = append(l.sell, MarketSellRow{item: r.Item, count: r.Count, price: r.Price})
+	}
+	return l
+}
+
+// BoardBuyStore is owner's buy store listing rows.
+func BoardBuyStore(owner int32, rows ...BoardRow) MarketListing {
+	l := MarketListing{kind: storeBuy, owner: owner, name: "buyer"}
+	for _, r := range rows {
+		l.buy = append(l.buy, MarketBuyRow{item: r.Item, count: r.Count, price: r.Price, wanted: r.Wanted})
+	}
+	return l
+}
+
+// BoardWorkshop is owner's workshop listing recipes of the chain at its fees,
+// its crafter at Create Item 5 and 500 max MP.
+func BoardWorkshop(owner int32, recipes ...int32) MarketListing {
+	products := map[int32]int32{chainLow: chainA, chainMid: chainB, chainTop: salamanderMail}
+	l := MarketListing{kind: storeManufacture, owner: owner, name: "crafter", createItem: 5, maxMP: 500}
+	for _, r := range recipes {
+		l.craft = append(l.craft, MarketCraftRow{recipe: r, product: products[r], fee: allChainFee[r]})
+	}
+	return l
+}
+
+// BoardPublish claims the place at at on r for l, a workshop's when it is one,
+// and publishes it at now, as the bot that owns the store does.
+func BoardPublish(tb testing.TB, r *StoreRegistry, at Point, l MarketListing, now time.Time) {
+	tb.Helper()
+	claim, ok := r.Claim(at, l.kind == storeManufacture)
+	if !ok || !r.Publish(claim, l, now) {
+		tb.Fatalf("claim or publish of %#x at %v refused", l.owner, at)
 	}
 }
