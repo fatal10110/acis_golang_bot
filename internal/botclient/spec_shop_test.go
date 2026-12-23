@@ -240,7 +240,19 @@ func TestSpecShopVisit(t *testing.T) {
 //
 // When a visit starts: what is low, what the adena pays, what is junk, how
 // full the bag is and where a merchant is.
-func TestSpecShopDue(t *testing.T) {
+func TestSpecShopDue(t *testing.T) { shopDue(t, false) }
+
+// Features: shop, supplytrip.
+//
+// When a visit starts for the load: the half-speed band and the load past
+// ReturnLoad with enough to shed send the bot home to shed it, which the supply
+// trip decides (loadSendsHome), so a visit sells the junk under SellAt then. The
+// rows of TestSpecShopDue the supply trip's answer decides.
+func TestSpecShopDueLoad(t *testing.T) { shopDue(t, true) }
+
+// shopDue plays the rows of the visit's due table that the supply trip decides
+// (load) or that it does not.
+func shopDue(t *testing.T, trip bool) {
 	const (
 		none = iota
 		walk
@@ -268,6 +280,8 @@ func TestSpecShopDue(t *testing.T) {
 		cfg   func(*botclient.BrainConfig)
 		sight []botclient.Event
 		want  int
+		// load marks a row the supply trip's loadSendsHome decides.
+		load bool
 	}
 	beside := func(npcID int32) []botclient.Event {
 		return []botclient.Event{botclient.NPCInfo{ObjectID: grocerID, NPCID: npcID, Pos: botclient.Point{X: 200}}}
@@ -275,7 +289,7 @@ func TestSpecShopDue(t *testing.T) {
 	noReach := func(cfg *botclient.BrainConfig) { cfg.Persona.Shop.Reach = 0 }
 	load := func(name string, l, weight int32, want int) row {
 		self, cfg := loaded(l, weight)
-		return row{name: name, items: with(stocked, junk(1)...), self: self, cfg: cfg, want: want}
+		return row{name: name, items: with(stocked, junk(1)...), self: self, cfg: cfg, want: want, load: true}
 	}
 	rows := []row{
 		{name: "stocked", items: stocked},
@@ -308,6 +322,9 @@ func TestSpecShopDue(t *testing.T) {
 		{name: "in combat", items: []botclient.Item{adena(5000)}, sight: []botclient.Event{botclient.AutoAttackStart{ObjectID: selfID}}},
 	}
 	for _, tt := range rows {
+		if tt.load != trip {
+			continue
+		}
 		t.Run(tt.name, func(t *testing.T) {
 			cfg := shopConfig(t)
 			if tt.cfg != nil {
