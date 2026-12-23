@@ -189,7 +189,7 @@ var derivedKinds = []derivedList{
 	// The gatekeeper flag is read before tripWarp ends the trip.
 	{of: facts.OwnWarp{}, names: []string{
 		"anchor", "stayPause", "spotArrived", "gatekeeperFlag", "trainWarp", "arenaWarp", "siegeWarp", "supplyWarp",
-		"tripWarp", "shopWarp", "shadowWarp", "exchangeWarp",
+		"tripWarp", "shopWarp", "shadowWarp", "exchangeWarp", "dyesWarp",
 	}},
 	// spots emits it when a spot is claimed after a landing: the trip's onward
 	// count ends.
