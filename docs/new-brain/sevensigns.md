@@ -13,7 +13,7 @@ Rule name and attribution (`signs`, a `karma` row that `stays`), every constant 
 12 hours, cycle 7 days, ten links a visit, the 10-minute shun), the pages and how the text tells
 them apart, the vote, the priest stop and its rest, the give-up records (`errand.Signs` at the
 same step and reason pairs). The specs of the group are registered for the new brain
-(`spec_brains_sevensigns_test.go`) and pass unchanged: eleven of the twelve specs tagged `sevensigns`; the twelfth is retagged (next section).
+(`spec_brains_sevensigns_test.go`) and pass unchanged: twelve of the thirteen specs tagged `sevensigns`; the thirteenth is retagged (next section).
 
 ## The one spec that is retagged: `TestSpecSignsFarms`
 
@@ -80,4 +80,4 @@ Present: `sevensigns.go` 487, `sevensigns_priest.go` 275, `multisell_trip.go` 28
 New: `sevensigns.go` 494, `sevensigns_priest.go` 289, `doc.go` 32, `trip.go` 335, the entry 65
 (1215 lines), about 1.15 times; the extra is the nil-safe methods, the doc, the exported names
 and the dependencies the present brain read off `Brain`. Tests: 1172 lines (package, trip, entry)
-and the 11 registered specs unchanged (`TestSpecSignsFarms` retagged).
+and the 12 registered specs unchanged (`TestSpecSignsFarms` retagged).

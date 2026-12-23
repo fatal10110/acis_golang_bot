@@ -23,9 +23,6 @@ type (
 	Seal   = botclient.Seal
 )
 
-// ErrandName is the name of the rule.
-const ErrandName = "signs"
-
 // Seal stone templates (items/6300-6399.xml): 3, 5 and 10 contribution points;
 // dropped only by the monsters of the Seven Signs dungeons. Copies of
 // botclient's (sevensigns.go).
