@@ -454,11 +454,13 @@ server's pathfinder.
     The table routes one direction, town point to place. The other, from a lost place out to the
     places within 12,000 of it (494 routes, both ways): 239 were ok on the format 9 cache and are
     `ErrUnreachable` now, nearly all ways out of the halls' platforms (trainer 31329's spawn
-    (36528,-49024,-1104) to the Rune town point (43824,-47664,-800) among them). Their
-    plans went down the roofed ledge, the drop the step chain refuses at every cell of its run,
-    so a bot that planned them could not walk them. No route from the town into the 8 places
-    succeeded before either, so no bot stands on those platforms (the gatekeeper's landing keeps
-    its component) and no walk is lost by it. Rebuild: `bots navbuild` took 39 min with 2 workers beside a live run and two
+    (36528,-49024,-1104) to the Rune town point (43824,-47664,-800) among them). Those routes
+    were walkable: they passed the exact step-chain check, and `RouteOneWay` still finds them on
+    the new cache (the spawn to the town point: 11 points through (36856,-49560,-1128),
+    (37416,-48760,-1128) and (41048,-48168,-768)). They fail now because the platforms left the
+    town's component and `Hierarchy.Route` needs one component. It costs no walk: no route from
+    the town into the 8 places succeeded before either, so no bot stands on those platforms
+    (the gatekeeper's landing keeps its component). Rebuild: `bots navbuild` took 39 min with 2 workers beside a live run and two
     other jobs (the format 8 build took 11 min alone).
     `TestOwnerTrainerRoutes`, `TestOwnerTrainerHop` (the gatekeeper's hop to the halls still plans),
     `TestOwnerSignsGateRoutes`, `TestOwnerTownStuck` and `TestOwnerTownStranded` pass on the new cache. `TestOwnerTownDrops` fails
