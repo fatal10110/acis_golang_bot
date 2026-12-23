@@ -44,6 +44,19 @@ func stairsTerrain(roof bool) *geotest.Terrain {
 	return t
 }
 
+// closeLayersTerrain is a floor with a second layer closeGap over it from
+// column 90 on, on the same ground. A walker on the lower layer steps onto it
+// from column 89 or along it: the cell search lands on the upper layer (the
+// nearest at or below Z + 48), the chain floors on the lower one (16 from
+// Z + 16, the upper 24), and CanMove refuses the step, the upper layer
+// being no landing of the lower floor. No drop is involved: the refusal is a
+// climb of closeGap (the review of #1428).
+const closeGap = 40
+
+func closeLayersTerrain() *geotest.Terrain {
+	return (&geotest.Terrain{}).AddDeck(90, 0, 511, 511, closeGap)
+}
+
 // roofScene is one terrain, its engine and its hierarchy over the clusters of
 // side 32 holding columns 32-159 and rows 32-159, with a point of the high
 // ground and one of the low.
@@ -66,9 +79,10 @@ func buildRoofScene(t *testing.T, terrain *geotest.Terrain, high geotest.Point) 
 // nav build take is one the step chain walks. For each layer of each cell and
 // each direction, crossDry takes the step exactly where CanMove passes it onto
 // the layer the chain floors the next point on (Height at Z + 2*CellHeight).
-// The scenes hold roofed and plain drops, and roofed and plain stairs; the
-// test fails if none of the roofed ones is refused, so it cannot pass on
-// scenes that do not roof anything.
+// The scenes hold roofed and plain drops, roofed and plain stairs, and two
+// layers 40 apart (a climb the chain refuses, no drop at all); the test fails
+// if none of the refusing scenes is refused, so it cannot pass on scenes that
+// do not layer anything.
 func TestCrossDryFollowsTheChain(t *testing.T) {
 	scenes := []struct {
 		name    string
@@ -79,6 +93,7 @@ func TestCrossDryFollowsTheChain(t *testing.T) {
 		{"roofed ledge", ledgeTerrain(true), true},
 		{"plain stairs", stairsTerrain(false), false},
 		{"roofed stairs", stairsTerrain(true), true},
+		{"close layers", closeLayersTerrain(), true},
 	}
 	for _, sc := range scenes {
 		t.Run(sc.name, func(t *testing.T) {

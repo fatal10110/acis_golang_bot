@@ -190,7 +190,7 @@ var cardinals = [4]direction{
 // the neighbour d, exactly as CanMove takes it: n must allow d, and the walker
 // lands on the neighbour's layer nearest at or below c's floor plus
 // block.CellIgnoreHeight. So a step goes down any height and up at most 48,
-// and a drop only where the step chain floors the next point on that landing
+// and a step only where the step chain floors the next point on that landing
 // (chainLands). Unless the planner swims, a crossing neither leaves nor enters a cell whose
 // floor is in water. A swimmer's leg must pass the same CanMove (the swim
 // branch of resolvePathLocked), so the floor graph is its graph too.
@@ -216,7 +216,7 @@ func (p *Planner) crossDry(c Cell, n block.NSWE, d direction) (Cell, block.NSWE,
 	if !ok || (!p.swims() && p.Water.wet(nx, ny, h)) || (p.noDrops && dropCost(c.Z, h) > 0) {
 		return Cell{}, 0, false
 	}
-	if int(h) < int(c.Z) && !p.chainLands(c, h, nx, ny) {
+	if !p.chainLands(c, h, nx, ny) {
 		return Cell{}, 0, false
 	}
 	return Cell{X: nx, Y: ny, Z: h}, nn, true
@@ -228,10 +228,12 @@ func (p *Planner) crossDry(c Cell, n block.NSWE, d direction) (Cell, block.NSWE,
 // takes the step only when that layer is the landing it walks to (its last
 // check, landing == Height(target)). A layer over the ledge nearer to that
 // height than the landing, a roof over the foot of a drop, refuses the drop
-// for the chain whatever the cell search takes (#1397). A landing at or above
-// c's floor cannot differ from it, so the caller asks for drops only. A
-// swimmer's step out of water is no ground step: the server moves it straight
-// toward its target (swimStates), so nothing floors it.
+// for the chain whatever the cell search takes (#1397). So does a layer below
+// the landing: with layers at Z and Z+40 the cell search lands on Z+40 (at or
+// below Z+48) and the chain floors on Z (16 from Z+16, not 24), so a climb
+// onto the close layer is refused too. A swimmer's step out of water is no
+// ground step: the server moves it straight toward its target (swimStates),
+// so nothing floors it.
 func (p *Planner) chainLands(c Cell, h int16, nx, ny int) bool { // nx, ny: geodata cell
 	if p.swims() && p.Water.wet(c.X, c.Y, c.Z) {
 		return true

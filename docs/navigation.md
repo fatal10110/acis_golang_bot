@@ -411,9 +411,13 @@ server's pathfinder.
   walk over it ended in `unreachable: route budget`: `Planner.pull` refused each edge of the cell
   path, the replan avoided one edge and took its neighbour, and each replan re-ran every leg.
   `Planner.crossDry`, the one edge relation of the cell search, the build's SCCs, crossing edges and
-  edge costs, now takes a drop only where `chainLands`: `HeightNearest(x, y, Z + 2*CellHeight)`
-  is the landing. A landing at or above the floor cannot differ (a layer over the step is more
-  than 32 above Z + 16, the landing at most 32 from it), so only drops pay the extra lookup. A
+  edge costs, now takes a step only where `chainLands`: `HeightNearest(x, y, Z + 2*CellHeight)`
+  is the landing. Not only drops differ: a layer below the landing can be nearer to Z + 16 (layers
+  at Z and Z + 40: the cell search lands on Z + 40, the chain floors on Z, `CanMove` refuses), so
+  a climb onto a close layer is refused as well. The first form of the rule asked for drops only;
+  a probe over every crossing the build takes into a layered column of the owner's geodata
+  (217,131,843) found 51,377 climbs of that kind and no drop, and with the rule on every step it
+  finds none of 217,080,466 (the review of #1428). A
   swimmer's step out of water is exempt: the server moves it straight toward its target
   (`swimStates`). The halls are no longer in the town's SCC, so `walker.target` finds no cell of
   its SCC and the walk is `ErrUnreachable` at once, with no search: the errand shuns the trainer
@@ -422,7 +426,7 @@ server's pathfinder.
   SCCs joining the halls to the town and each walk flooding to its budget, so nav cache format 10
   refuses the caches built before (rebuild with `bots navbuild`, docs/home.md). Tests:
   `TestCrossDryFollowsTheChain` (`crossDry` against `CanMove` onto the chain's floor, over roofed
-  and plain ledges and stairs), `TestRoofedLedgeHasNoRoute`, `TestRoofedStairsSplitTheSCC`, and
+  and plain ledges and stairs and over two layers 40 apart), `TestRoofedLedgeHasNoRoute`, `TestRoofedStairsSplitTheSCC`, and
   `TestOwnerReachTable`, which writes which spots, gatekeepers, shops, trainers and warehouse
   keepers each town point reaches, to compare two caches.
   - **Measured on the owner's data** (`TestOwnerReachTable`, local only; the unchanged tree on the
@@ -438,13 +442,24 @@ server's pathfinder.
     | trainers | 215 | 3,829 / 3,703 | 192 / 192 | 6 | 0 |
     | warehouse keepers | 30 | 359 / 359 | 21 / 21 | 0 | 0 |
 
-    Every route that was ok is ok, and nothing joins that did not. The 8 places that left every
+    Every route from a town point that was ok is ok, and nothing joins that did not. The same
+    table on the build with the rule for drops only (the first form of this change) is identical
+    line by line. The 8 places that left every
     town point's SCC (21 of the 22; the 16 pairs with the two Rune town points ended
     `node budget exhausted` before) are the halls' trainers 31329, 31330, 31332, 31333, 31335 and 31337 and the
     two spots `rune14_2116_01m1` and `rune14_2116_01m2` (around (35000..35600,-49750,-700)): their
     cells were joined to the town only through the drops the step chain refuses, no walk reached
     them (the a0f1252 log's 87 failed walks). The halls' shops 31338 and 31339 and the other
-    trainers keep their routes. Nodes 804,748 (804,918 before), crossings 396,567 (396,607).
+    trainers keep their routes. Nodes 804,640 (804,918 before), crossings 396,568 (396,607).
+    The table routes one direction, town point to place. The other, from a lost place out to the
+    places within 12,000 of it (494 routes, both ways): 239 were ok on the format 9 cache and are
+    `ErrUnreachable` now, nearly all ways out of the halls' platforms (trainer 31329's spawn
+    (36528,-49024,-1104) to the Rune town point (43824,-47664,-800) among them). Their
+    plans went down the roofed ledge, the drop the step chain refuses at every cell of its run,
+    so a bot that planned them could not walk them. No route from the town into the 8 places
+    succeeded before either, so no bot stands on those platforms (the gatekeeper's landing keeps
+    its component) and no walk is lost by it. Rebuild: `bots navbuild` took 39 min with 2 workers beside a live run and two
+    other jobs (the format 8 build took 11 min alone).
     `TestOwnerTrainerRoutes`, `TestOwnerTrainerHop` (the gatekeeper's hop to the halls still plans),
     `TestOwnerSignsGateRoutes`, `TestOwnerTownStuck` and `TestOwnerTownStranded` pass on the new cache. `TestOwnerTownDrops` fails
     as it does on main's format 9 cache: the route from Teranu Mardui's town point to the spot
