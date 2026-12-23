@@ -150,12 +150,23 @@ func (s *Shop) shun(npcID int32, until time.Time) {
 // its own, so it is not shunned, and the next visit, to a merchant near the
 // landing, is due at once instead of retryGap later (#732). The drop ends no
 // round, the visit near the landing does: the town preparation gate stays as it
-// was. Off: nothing.
+// was. A search that found no merchant waits retryGap too, and the landing is a
+// new place, a new search: the teleport ends that wait, and only that one, not
+// the wait of a visit that ended or gave up (#1451). Off: nothing.
 func (s *Shop) Teleported(now time.Time) {
 	if !s.Active() {
+		if s.missed() {
+			s.nextAt = now
+		}
 		return
 	}
 	s.vis, s.nextAt, s.armed = visit{}, now, false
+}
+
+// missed reports whether the wait in force is the one a search that found no
+// merchant set, still unchanged.
+func (s *Shop) missed() bool {
+	return !s.missAt.IsZero() && s.nextAt.Equal(s.missAt)
 }
 
 // Sent records a packet of the visit that went out at now (the sent hook
@@ -486,6 +497,7 @@ func (s *Shop) start(now time.Time) bool {
 	}
 	if best.npcID == 0 {
 		s.nextAt = now.Add(retryGap)
+		s.missAt = s.nextAt
 		s.rounds++
 		return false
 	}

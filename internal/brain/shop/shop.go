@@ -142,9 +142,12 @@ type Shop struct {
 	// vis is the visit under way (visit.go); nextAt is when the next may start,
 	// armed that the gear errand wore a bow the visit under way does not buy
 	// arrows for, and rounds counts the visits ended and the searches that found
-	// no merchant.
+	// no merchant. missAt is the nextAt a search that found no merchant set: a
+	// teleport ends that wait (Teleported), unless another write has moved
+	// nextAt since, as an ended visit's does.
 	vis    visit
 	nextAt time.Time
+	missAt time.Time
 	armed  bool
 	rounds int
 	// shunned are the merchants, by template id, not at their spawn or whose page

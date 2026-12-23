@@ -20,6 +20,7 @@ func init() {
 		TestSpecShopKeepsWhatItsHookKeeps,
 		TestSpecShopGoesOnForWantsSoldElsewhere,
 		TestSpecShopTeleported,
+		TestSpecShopRetryAfterTeleport,
 		TestSpecShopSellerChoice,
 		TestSpecShopSellLinkCase,
 		TestSpecShopPageWithNothingToAsk,
