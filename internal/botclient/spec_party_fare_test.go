@@ -45,6 +45,7 @@ const (
 // pfAbelInSight is Abel as the leader sees it, pfLeaderInSight the leader as
 // Abel sees it.
 var (
+	pfTalbotInSight = botclient.CharInfo{ObjectID: psTalbotID, Name: "Talbot", Pos: botclient.Point{X: 20}, RunSpeed: 100, Running: true}
 	pfAbelInSight   = botclient.CharInfo{ObjectID: psAbelID, Name: "Abel", Pos: botclient.Point{X: pfAbelX}, RunSpeed: 100, Running: true}
 	pfLeaderInSight = botclient.CharInfo{ObjectID: selfID, Name: "bot1", RunSpeed: 100, Running: true}
 )
@@ -396,7 +397,7 @@ func TestSpecPartyFareReceiver(t *testing.T) {
 			claims.CallFareOf("Abel", psAbelID, "bot1", pfPrice, pfPrice)
 
 			// Nobody has taken the debt, or a player not of its party asks.
-			s.feed(botclient.SendTradeRequest{SenderID: psTalbotID})
+			s.feed(pfTalbotInSight, botclient.SendTradeRequest{SenderID: psTalbotID})
 			s.want(5*time.Second, "prompt", botwire.ClientAnswerTradeRequest{Accept: false})
 			s.feed(botclient.SendTradeRequest{SenderID: selfID})
 			s.want(5*time.Second, "prompt", botwire.ClientAnswerTradeRequest{Accept: false})
@@ -404,8 +405,8 @@ func TestSpecPartyFareReceiver(t *testing.T) {
 			if !claims.TakeFare("Abel", "bot1", selfID) {
 				t.Fatal("the leader cannot take Abel's debt")
 			}
-			// Once taken, the giver's request is accepted and a stranger's is
-			// still declined.
+			// Once taken, the giver's request is accepted and a stranger's,
+			// in sight, is still declined.
 			s.feed(botclient.SendTradeRequest{SenderID: psTalbotID})
 			s.want(5*time.Second, "prompt", botwire.ClientAnswerTradeRequest{Accept: false})
 			s.feed(botclient.SendTradeRequest{SenderID: selfID})
@@ -430,23 +431,40 @@ func TestSpecPartyFareReceiver(t *testing.T) {
 	}
 }
 
-// Features: party, trade.
-//
-// A giver whose party ends or that leaves it before its trade fails the debt:
-// the party's leader then falls back, and the giver asks no one for the trade.
-func TestSpecPartyFareGiverLeaves(t *testing.T) {
+// pfGiver is a level 20 bot of the party of Leader, with 9000 adena, edited by
+// edit before it enters and by after once it joined; Leader's fare of 800 of the
+// trip's 1000 is called at once, so that it is the first bot of the party with
+// adena to spare.
+func pfGiver(t *testing.T, edit func(*botclient.UserInfo), after func(*logged)) (*logged, *botclient.PartyClaims) {
+	t.Helper()
 	claims := botclient.NewPartyClaims()
 	cfg := specConfig()
 	claims.Apply(&cfg)
 	cfg.Spots = botclient.NewSpotRegistry([]datapack.Spot{{Maker: hereSpot, MinLevel: 18, MaxLevel: 22, MaximumNPCs: 3}}, 1)
 	cfg.Nav = botclient.FixtureNav(t)
 	l := newLogged(t, cfg)
-	l.enter(me(0, 20, 0), leader, itemGained(0x30000009, 57, 9000))
+	ui := me(0, 20, 0)
+	if edit != nil {
+		edit(&ui)
+	}
+	l.enter(ui, leader, itemGained(0x30000009, 57, 9000))
 	l.slot(botclient.CommandJoin, leaderName)
 	l.feed(botclient.AskJoinParty{Requester: leaderName})
 	l.want(10*time.Second, "prompt", botwire.ClientRequestAnswerJoinParty{Accept: true})
 	l.feed(joinedBy)
+	if after != nil {
+		after(l)
+	}
 	claims.CallFareOf(leaderName, leaderID, leaderName, 800, 1000)
+	return l, claims
+}
+
+// Features: party, trade.
+//
+// A giver whose party ends or that leaves it before its trade fails the debt:
+// the party's leader then falls back, and the giver asks no one for the trade.
+func TestSpecPartyFareGiverLeaves(t *testing.T) {
+	l, claims := pfGiver(t, nil, nil)
 	l.until(30*time.Second, botwire.ClientTradeRequest{ObjectID: leaderID})
 	l.feed(botclient.PartySmallWindowDeleteAll{})
 	l.plPlay(5 * time.Second)
@@ -455,6 +473,39 @@ func TestSpecPartyFareGiverLeaves(t *testing.T) {
 	}
 	if failed, _, _, _ := claims.FareState(leaderName); !failed {
 		t.Fatal("the debt is not failed")
+	}
+}
+
+// Features: party, trade.
+//
+// A bot takes the debt of its party's fare only when it can give it: with
+// adena to spare it asks the receiver to trade, while one with karma (the
+// server may refuse its trade), in a store, in combat or dead takes none, and
+// asks no one and leaves the debt for another giver.
+func TestSpecPartyFareGiverGates(t *testing.T) {
+	for _, tt := range []struct {
+		name  string
+		edit  func(*botclient.UserInfo)
+		after func(*logged)
+		gives bool
+	}{
+		{name: "adena to spare", gives: true},
+		{name: "karma", edit: func(ui *botclient.UserInfo) { ui.Karma = 5 }},
+		{name: "a store open", edit: func(ui *botclient.UserInfo) { ui.StoreType = 1 }},
+		{name: "in combat", after: func(l *logged) { l.feed(botclient.AutoAttackStart{ObjectID: selfID}) }},
+		{name: "dead", after: func(l *logged) { l.feed(botclient.Die{ObjectID: selfID}) }},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			l, claims := pfGiver(t, tt.edit, tt.after)
+			fs := l.plPlay(time.Minute)
+			if n := fs.count(botwire.ClientTradeRequest{ObjectID: leaderID}); (n > 0) != tt.gives {
+				t.Fatalf("%d trade requests to the receiver, want gives %v", n, tt.gives)
+			}
+			// The debt is left open for another giver unless the bot took it.
+			if open := claims.TakeFare(leaderName, leaderName, psTalbotID); open == tt.gives {
+				t.Fatalf("another giver takes the debt: %v, want %v", open, !tt.gives)
+			}
+		})
 	}
 }
 

@@ -592,13 +592,22 @@ func TestSpecPartyLootAsideIsNotSold(t *testing.T) {
 // trip.
 var plTown = botclient.Point{X: botclient.TravelDest}
 
+// plListed is a workshop listed on the board at a place.
+type plListed struct {
+	owner int32
+	at    botclient.Point
+}
+
+// plOtherTown is a second town of the board, far from plTown.
+var plOtherTown = botclient.Point{X: 50000}
+
 // plBoardMember is a member of the workshop's party that, after its party
 // ended and its hand-over failed (the workshop out of sight), keeps the ore it
 // gained aside, and then runs out of potions: its supply trip walks to the
 // gatekeeper and lands in the town of board, with the workshop listed there
-// when listed. The potions' stack and the gatekeeper's are those of
+// with the workshops of listed listed there. The potions' stack and the gatekeeper's are those of
 // arrivesByGatekeeper.
-func plBoardMember(t *testing.T, board *botclient.StoreRegistry, listed bool) (*logged, *botclient.GroundClaims) {
+func plBoardMember(t *testing.T, board *botclient.StoreRegistry, listed ...plListed) (*logged, *botclient.GroundClaims) {
 	t.Helper()
 	const potion, coin int32 = 0x30000001, 0x30000002
 	ground := botclient.NewGroundClaims()
@@ -626,8 +635,8 @@ func plBoardMember(t *testing.T, board *botclient.StoreRegistry, listed bool) (*
 	l.feed(botclient.InventoryUpdate{Changes: []botclient.ItemChange{{State: botclient.ItemRemoved, Item: botclient.Item{ObjectID: potion, TemplateID: botclient.LesserPotion}}}})
 	l.asksGatekeeperList()
 	l.asksGatekeeperTown()
-	if listed {
-		botclient.BoardPublish(t, board, plTown, botclient.BoardWorkshopAt(leaderID, 5), l.now)
+	for _, w := range listed {
+		botclient.BoardPublish(t, board, w.at, botclient.BoardWorkshopAt(w.owner, 5), l.now)
 	}
 	l.feed(botclient.TeleportToLocation{ObjectID: selfID, Pos: plTown})
 	return l, ground
@@ -637,18 +646,28 @@ func plBoardMember(t *testing.T, board *botclient.StoreRegistry, listed bool) (*
 //
 // A member whose hand-over did not settle posts what it keeps aside on the
 // market board at its next town visit, at price 0, naming its workshop as the
-// only crafter, when that workshop has a listing in that town: once per visit.
-// With no listing there is no post.
+// only crafter, when that workshop has a listing in that town. With no listing
+// of it there, a listing of another workshop there or its listing in another
+// town, there is no post.
 func TestSpecPartyLootPostsTheKeptOre(t *testing.T) {
-	for _, listed := range []bool{true, false} {
-		t.Run(map[bool]string{true: "the workshop listed in the town", false: "no listing"}[listed], func(t *testing.T) {
-			board := botclient.NewStoreRegistry([]botclient.Point{plTown}, nil, 5, 150)
-			l, _ := plBoardMember(t, board, listed)
+	for _, tt := range []struct {
+		name   string
+		listed []plListed
+		posts  bool
+	}{
+		{name: "the workshop listed in the town", listed: []plListed{{leaderID, plTown}}, posts: true},
+		{name: "no listing"},
+		{name: "another workshop listed in the town", listed: []plListed{{psTalbotID, plTown}}},
+		{name: "the workshop listed in another town", listed: []plListed{{leaderID, plOtherTown}}},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			board := botclient.NewStoreRegistry([]botclient.Point{plTown, plOtherTown}, nil, 5, 150)
+			l, _ := plBoardMember(t, board, tt.listed...)
 			l.plPlay(20 * time.Second)
 			posts := board.CraftPosts(l.now)
-			if !listed {
+			if !tt.posts {
 				if len(posts) != 0 {
-					t.Fatalf("posts %+v with no listing of the workshop", posts)
+					t.Fatalf("posts %+v, want none", posts)
 				}
 				return
 			}
@@ -666,7 +685,7 @@ func TestSpecPartyLootPostsTheKeptOre(t *testing.T) {
 func plBoardReady(t *testing.T) (*logged, *botclient.StoreRegistry) {
 	t.Helper()
 	board := botclient.NewStoreRegistry([]botclient.Point{plTown}, nil, 5, 150)
-	l, _ := plBoardMember(t, board, true)
+	l, _ := plBoardMember(t, board, plListed{leaderID, plTown})
 	l.plPlay(20 * time.Second)
 	if !board.StandReady(selfID, leaderID, plTown, l.now) {
 		t.Fatalf("no post to claim: %+v", board.CraftPosts(l.now))
@@ -887,4 +906,28 @@ func TestSpecPartyLootWorkshopTakesCraftHandOver(t *testing.T) {
 		l.feed(botclient.TeleportToLocation{ObjectID: leaderID, Pos: botclient.Point{X: 50}})
 		l.want(10*time.Second, "prompt", confirm)
 	})
+}
+
+// Features: party, trade, crafting, market, trip.
+//
+// A member's post stands only while it carries every row: once it holds less
+// than it posted (it spent some of the ore), it drops its hand-over and sends
+// the workshop no trade request.
+func TestSpecPartyLootBoardPostLapses(t *testing.T) {
+	board := botclient.NewStoreRegistry([]botclient.Point{plTown}, nil, 5, 150)
+	l, _ := plBoardMember(t, board, plListed{leaderID, plTown})
+	l.plPlay(20 * time.Second)
+	if posts := board.CraftPosts(l.now); len(posts) != 1 {
+		t.Fatalf("posts %+v, want one", posts)
+	}
+	l.feed(botclient.InventoryUpdate{Changes: []botclient.ItemChange{{State: botclient.ItemModified, Item: botclient.Item{ObjectID: plOreObj, TemplateID: botclient.WorkshopOre, Count: 2}}}})
+	if !board.StandReady(selfID, leaderID, plTown, l.now) {
+		t.Fatalf("no post to claim: %+v", board.CraftPosts(l.now))
+	}
+	standing := leader
+	standing.Pos = botclient.Point{X: plTown.X + 30}
+	l.feed(standing)
+	if fs := l.plPlay(time.Minute); fs.count(botwire.ClientTradeRequest{ObjectID: leaderID}) != 0 {
+		t.Fatal("the member asks for a trade of rows it no longer carries")
+	}
 }
