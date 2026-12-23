@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/fatal10110/acis_golang/shared/opcode"
 	"github.com/fatal10110/acis_golang_bot/internal/botclient"
 	"github.com/fatal10110/acis_golang_bot/internal/botwire"
 )
@@ -265,4 +266,39 @@ func TestSpecRecipeInCombat(t *testing.T) {
 	}
 	s.feed(botclient.AutoAttackStop{ObjectID: selfID})
 	s.gearWantRaw(recipeRule, time.Minute, botwire.EncodeRequestRecipeBookOpen(false))
+}
+
+// craftScrollWarehouseObj is the Steel recipe's scroll in the clan warehouse of
+// the plan's learn spec.
+const craftScrollWarehouseObj int32 = 0x10000402
+
+// Features: crafting.
+//
+// A crafter whose book lacks the Steel recipe, with the recipe's scroll in the
+// clan warehouse, plans to learn it: the withdrawal asks for the scroll, the
+// recipe errand uses it only once it is carried (the bot's book is read, so no
+// page is opened), and the page the server sends with the new recipe is the
+// crafter's book at its next plan.
+func TestSpecCrafterLearnsPlannedScroll(t *testing.T) {
+	cfg := craftConfig()
+	s := craftEnterOf(t, cfg, craftSelf(), []botclient.Event{
+		botclient.RecipeBookItemList{Dwarven: true, MaxMP: 100},
+		botclient.RecipeBookItemList{MaxMP: 100},
+	}, []botclient.Item{stack(100, adenaItem, 1000)})
+	list := botclient.WarehouseWithdrawList{Type: botclient.ClanWarehouse, Items: []botclient.WarehouseItem{{ObjectID: craftScrollWarehouseObj, TemplateID: botclient.CraftRecipeScroll, Count: 1}}}
+	s.craftVisit(craftWithdrawLink, list)
+	s.craftVisit(craftWithdrawLink, list)
+	s.craftRaw(craftWarehouseRule, craftWithin, botwire.EncodeWarehouseRequest(opcode.GameClientSendWarehouseWithdraw, []botwire.WarehouseRow{
+		{Object: craftScrollWarehouseObj, Item: botclient.CraftRecipeScroll, Count: 1},
+	}))
+	s.gearQuiet(recipeRule, 5*time.Second)
+	s.feed(itemGained(recipeScrollObj, botclient.CraftRecipeScroll, 1))
+	s.gearWantUse(recipeRule, time.Minute, recipeScrollObj)
+	s.feed(botclient.SystemMessage{ID: 851},
+		botclient.InventoryUpdate{Changes: []botclient.ItemChange{{State: botclient.ItemRemoved, Item: botclient.Item{ObjectID: recipeScrollObj, TemplateID: botclient.CraftRecipeScroll}}}},
+		botclient.RecipeBookItemList{Dwarven: true, MaxMP: 100, Recipes: []int32{craftRecipe}})
+	s.framesFor(10 * time.Second)
+	if st := s.d.Bot().Status().Crafter; st.Recipes != 1 {
+		t.Fatalf("crafter status = %+v, want the learned recipe in its book", st)
+	}
 }
