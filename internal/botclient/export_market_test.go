@@ -136,3 +136,71 @@ func MarketChainTownTravel() *TravelMap {
 func MarketChainSpots() *SpotRegistry {
 	return NewSpotRegistry([]datapack.Spot{testSpot("chain", 1500, 0, 13, 17, 9)}, 1)
 }
+
+// The demand hunt's seam (spec_market_demand_test.go): the scroll a workshop
+// wants, the spots that give it and the board that holds the want, which no
+// spec can build on its own (game data and the board's rows are unexported).
+
+// The demand hunt's cast: the Scavenger class, the D soulshot's recipe scroll
+// a workshop wants at DemandPrice, the Turek War Hound that spoils it, the
+// toad of the band spot worth 100 adena a kill, and the workshop's object id.
+const (
+	ClassScavenger            = classScavenger
+	LesserHealingPotion       = lesserHealingPotion
+	DemandScroll              = dhScroll
+	DemandTurek               = dhTurek
+	DemandBandMob             = dhBandMob
+	DemandWorkshop            = dhWorkshop
+	DemandPrice         int64 = dhPrice
+)
+
+// DemandTravel is the game data of the demand hunt: the recipe 20 of the D
+// soulshot sold as scroll 1804 at a reference price, the Turek War Hound's
+// spoil of it at 2.48 %, a band toad worth 100 adena a kill and a healing
+// potion.
+func DemandTravel() *TravelMap {
+	m := &TravelMap{heals: map[int32]PotionHeal{lesserHealingPotion: {total: 112, rate: 8}}}
+	m.recipes = map[int32]datapack.Recipe{dhRecipe: {
+		ID: dhRecipe, ScrollID: dhScroll, Level: 1, SuccessRate: 100, Dwarven: true,
+		Materials: []datapack.Ingredient{{ItemID: wsOre, Count: 2}}, Product: datapack.Ingredient{ItemID: dhShot, Count: 156},
+	}}
+	m.craftItems = indexCraftItems(m.recipes)
+	m.grades = map[int32]int{dhShot: 1}
+	m.prices = map[int32]int32{dhScroll: 15_000, dhShot: 1000}
+	m.drops = indexDrops(map[int32]datapack.NPC{dhTurek: dropsOf(datapack.DropKindSpoil, 100, dhScroll, 2.48, 1, 1)})
+	m.killValues = map[int32]float64{dhBandMob: 100, dhTurek: 1}
+	return m
+}
+
+// DemandSpots are the band spot at x 1000, of toads of level band that pay in
+// adena, and the Turek spot at x 3000, of level 24, that gives the scroll.
+func DemandSpots(band int) []datapack.Spot {
+	return []datapack.Spot{dhSpot("band", 1000, dhBandMob, band), dhSpot("turek", 3000, dhTurek, 24)}
+}
+
+// DemandBoard is a market board over m with no want on it.
+func DemandBoard(m *TravelMap) *StoreRegistry { return NewStoreRegistry(nil, m, 5, 150) }
+
+// BoardWant has owner want units of item at price on r, the ledger built at now.
+func BoardWant(r *StoreRegistry, owner, item int32, units int32, price int64, now time.Time) {
+	r.SetWants(owner, []WantPiece{{item: item, units: units, price: price}})
+	BoardLedger(r, now)
+}
+
+// BoardLedger builds the board's ledger at now, as the process's ledger
+// goroutine does every minute (RunLedger).
+func BoardLedger(r *StoreRegistry, now time.Time) { r.rebuildLedger(now) }
+
+// BoardClaimWant is bot's claim on the want of item on r at now, a find when
+// found; it reports whether the board took it (a want's claims are bounded).
+func BoardClaimWant(r *StoreRegistry, bot, item int32, found bool, now time.Time) bool {
+	return r.ClaimWant(bot, item, found, wantClaimTTL, now)
+}
+
+// BoardWantClaims are the bots claiming the want of item on r at now, sorted.
+func BoardWantClaims(r *StoreRegistry, item int32, now time.Time) []int32 {
+	return claimsOf(r, item, now)
+}
+
+// BoardNoWants takes owner's wants off r: the workshop wants nothing any more.
+func BoardNoWants(r *StoreRegistry, owner int32) { r.SetWants(owner, nil) }
