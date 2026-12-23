@@ -7,6 +7,7 @@ package botclient_test
 
 import (
 	"maps"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -15,6 +16,7 @@ import (
 	"github.com/fatal10110/acis_golang_bot/internal/botclient"
 	"github.com/fatal10110/acis_golang_bot/internal/botmetrics"
 	"github.com/fatal10110/acis_golang_bot/internal/botwire"
+	"github.com/fatal10110/acis_golang_bot/internal/datapack"
 )
 
 // The dye specs' cast: the Symbol Maker in sight, the adena stack, and the
@@ -570,4 +572,327 @@ func TestSpecDyesTeleported(t *testing.T) {
 		s.feed(botclient.TeleportToLocation{ObjectID: selfID, Pos: botclient.Point{X: 100}, Fast: true})
 		s.dyeWantRemoval(6)
 	})
+}
+
+const (
+	// dyeGearFloor is the adena the gear tier never spends, GearPolicy.KeepAdena
+	// of the default persona (the Shop's reserve is below it): a draw, or a
+	// purchase for one, only pays from the adena past it.
+	dyeGearFloor int32 = 10000
+	// dyeShotsBought is what the shop's visit spends on the 500 soulshots a
+	// bot of the dye tests is short of, at 8 each, before the gear tier.
+	dyeShotsBought int32 = 500 * 8
+)
+
+// dmItems are 20 of each dye of the model's symbols, as stacks of object
+// 400 plus the symbol: a symbol may be drawn into both slots.
+func dmItems(adena int32) []botclient.Item {
+	items := []botclient.Item{dyeAdena(adena)}
+	for _, id := range botclient.DyeModelSymbols() {
+		dye, _ := botclient.DyeModelSymbol(id)
+		items = append(items, dyeStack(400+id, dye, 20))
+	}
+	return items
+}
+
+// dmWindow is the draw window offering every symbol of the model's.
+func dmWindow(slots int32) botclient.HennaEquipList {
+	l := botclient.HennaEquipList{Adena: 1, MaxSlots: slots}
+	for _, id := range botclient.DyeModelSymbols() {
+		dye, price := botclient.DyeModelSymbol(id)
+		l.Symbols = append(l.Symbols, botclient.HennaRow{SymbolID: id, DyeID: dye, Dyes: 10, Price: price})
+	}
+	return l
+}
+
+// Features: dyes.
+//
+// TestSpecDyesDrawsWhatTheModelValues has a bot with no persona table draw
+// the symbols the character model values: of the symbols its class may use
+// that raise a stat its kit's dyes pay with, the one that adds most, a
+// wizard's INT ones and a knight's CON ones, one per free slot, only while
+// the adena past the gear's reserve pays its draw and the symbols before it.
+// A symbol worn counts towards the slots; a persona's table is the bot's
+// choice and the model leaves it alone.
+func TestSpecDyesDrawsWhatTheModelValues(t *testing.T) {
+	nuke := []botclient.KnownSkill{
+		{ID: botclient.GearModelSpellcraft, Level: 1, Passive: true},
+		{ID: botclient.GearModelWindStrike, Level: 1},
+	}
+	// The dyes are carried (dmItems), so a draw costs its price and the gear
+	// floor stays: the adena the bound is made of.
+	_, draw7 := botclient.DyeModelSymbol(7)
+	for _, tt := range []struct {
+		name   string
+		class  int32
+		role   botclient.Role
+		skills []botclient.KnownSkill
+		adena  int32
+		worn   []int32
+		table  map[int32][]int32
+		draws  []int32
+	}{
+		{name: "a wizard", class: 11, role: botclient.RoleDamage, skills: nuke, adena: 1000000, draws: []int32{7, 7}},
+		{name: "a wizard with a symbol worn", class: 11, role: botclient.RoleDamage, skills: nuke, adena: 1000000, worn: []int32{7}, draws: []int32{7}},
+		{name: "a wizard, adena for two draws", class: 11, role: botclient.RoleDamage, skills: nuke, adena: 2*draw7 + dyeGearFloor, draws: []int32{7, 7}},
+		{name: "a wizard, an adena short of two draws", class: 11, role: botclient.RoleDamage, skills: nuke, adena: 2*draw7 + dyeGearFloor - 1, draws: []int32{7}},
+		{name: "a wizard, adena for one draw", class: 11, role: botclient.RoleDamage, skills: nuke, adena: draw7 + dyeGearFloor, draws: []int32{7}},
+		{name: "a wizard, an adena short of one draw", class: 11, role: botclient.RoleDamage, skills: nuke, adena: draw7 + dyeGearFloor - 1},
+		// The knight's CON symbols: the gain of the model, not the cheapest or
+		// the lowest id, picks 16 for a damage dealer (3 for the support).
+		{name: "a knight in the damage role", class: 4, role: botclient.RoleDamage, adena: 1000000, draws: []int32{16, 16}},
+		{name: "a knight", class: 4, role: botclient.RoleSupport, adena: 1000000, draws: []int32{3, 3}},
+		{name: "a knight with the persona's table", class: 4, role: botclient.RoleSupport, adena: 1000000, table: map[int32][]int32{4: {1, 2}}, draws: []int32{1, 2}},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			cfg := specConfig()
+			cfg.Persona.Gear.Classes = nil
+			cfg.Persona.Role = tt.role
+			cfg.Persona.Dyes.Symbols = tt.table
+			if cfg.Persona.Gear.KeepAdena != dyeGearFloor {
+				t.Fatalf("the default persona's gear floor is %d, the specs' bounds are made of %d", cfg.Persona.Gear.KeepAdena, dyeGearFloor)
+			}
+			cfg.Travel = botclient.DyeModelTravel(botclient.Point{X: 5000})
+			s := newSpec(t, cfg)
+			self := me(tt.class, 20, 0)
+			hp, mp := botclient.GearModelVitals(tt.class, 20)
+			self.HP, self.MaxHP, self.MP, self.MaxMP, self.RunSpeed = hp, hp, mp, mp, 120
+			worn := slices.Clone(gmRobes())
+			info := botclient.HennaInfo{MaxSlots: 2}
+			for _, id := range tt.worn {
+				info.Worn = append(info.Worn, botclient.WornSymbol{SymbolID: id, Active: id})
+			}
+			s.enter(self, botclient.ItemList{Items: append(worn, dmItems(tt.adena)...)}, botclient.SkillList{Skills: tt.skills}, info,
+				botclient.NPCInfo{ObjectID: dyeMaker, NPCID: botclient.DyeMakerNPC, Pos: botclient.Point{X: 200}})
+			if len(tt.draws) == 0 {
+				s.gearQuiet(dyeRule, time.Minute)
+				return
+			}
+			s.dyeWantTalk(dyeWithin)
+			s.feed(dyePage(true))
+			s.dyeWantLink()
+			s.feed(dmWindow(2))
+			now, adena := tt.worn, tt.adena
+			for i, id := range tt.draws {
+				s.dyeWantDraw(id)
+				// The server takes the draw's price and ten of the dye.
+				dye, price := botclient.DyeModelSymbol(id)
+				now, adena = append(slices.Clone(now), id), adena-price
+				s.feed(dyeInfo(2, now...), dyeSpent(dyeStack(400+id, dye, 20-10*int32(i+1))), dyeSpent(dyeAdena(adena)))
+			}
+			s.gearQuiet(dyeRule, 10*time.Minute)
+		})
+	}
+}
+
+// dyeWalksTo answers the dye errand's legs as the server does until the bot
+// stands within near of at.
+func (s *spec) dyeWalksTo(at botclient.Point, near int32) {
+	s.t.Helper()
+	for range 50 {
+		f := s.gearFrame(dyeRule, dyeWithin)
+		p, err := botwire.DecodeClientPacket(f.Frame)
+		w, ok := p.(botwire.ClientMoveBackwardToLocation)
+		if err != nil || !ok {
+			s.t.Fatalf("frame of the dyes = %#v (%v), want a leg of the walk", p, err)
+		}
+		to := botclient.Point(w.To)
+		s.feed(botclient.MoveToLocation{ObjectID: selfID, Origin: botclient.Point(w.Origin), Dest: to})
+		if botclient.Dist2D(to, at) <= float64(near) {
+			s.feed(botclient.StopMove{ObjectID: selfID, Pos: to})
+			return
+		}
+	}
+	s.t.Fatalf("the bot did not come within %d of %v", near, at)
+}
+
+// Features: dyes.
+//
+// TestSpecDyesWalksToAMakerOutOfSight has a bot with the dyes and the fee to
+// draw, and no maker in sight, walk to the Symbol Maker's spawn within its
+// reach, leg by leg, and visit it once it comes in sight there: the click,
+// the page's Draw link and the draw.
+func TestSpecDyesWalksToAMakerOutOfSight(t *testing.T) {
+	spawn := botclient.Point{X: 5000}
+	items := []botclient.Item{dyeAdena(dyeRich), dyeStack(dyeStrObj, botclient.DyeStr, 10)}
+	cfg := dyeConfig()
+	cfg.Persona.Dyes.Reach = 6000
+	cfg.Nav = botclient.FixtureNav(t)
+	s := newSpec(t, cfg)
+	s.enter(me(1, 30, 0), botclient.ItemList{Items: items}, botclient.HennaInfo{MaxSlots: 2})
+	s.dyeWalksTo(spawn, 300)
+	s.feed(botclient.NPCInfo{ObjectID: dyeMaker, NPCID: botclient.DyeMakerNPC, Pos: spawn})
+	s.dyeToWindow(2, 1, 6)
+	s.dyeWantDraw(1)
+}
+
+// gmShopConfig is the shop specs' configuration (shopConfig) over game data
+// that holds the gear templates (the Artisan's Sword, the Salamander Mail),
+// the symbols of the dye tests, and a grocer that sells the dyes of their
+// table too.
+func gmShopConfig(t *testing.T) botclient.BrainConfig {
+	t.Helper()
+	cfg := shopConfig(t)
+	list := grocerBuyList
+	list.Products = append(slices.Clone(list.Products),
+		datapack.Product{ItemID: botclient.DyeStr, Price: botclient.DyePrice}, datapack.Product{ItemID: botclient.DyeDex, Price: botclient.DyePrice})
+	botclient.AddShops(cfg.Travel, map[int32][]botclient.Point{grocerNPC: {grocerSpawn}}, list)
+	botclient.AddGear(cfg.Travel)
+	botclient.AddDyes(cfg.Travel)
+	return cfg
+}
+
+// Features: dyes, shop.
+//
+// TestSpecDyesKeepsThePlannedDyesOutOfTheJunk has the shop's sale leave the
+// dyes of the symbols the bot is about to draw out of the junk it sells: the
+// dyes of its table while a slot is free, and sell them once the slots are
+// full, with the dyes of a symbol its table has no use for.
+func TestSpecDyesKeepsThePlannedDyesOutOfTheJunk(t *testing.T) {
+	str, dex := dyeStack(300, botclient.DyeStr, 10), dyeStack(301, botclient.DyeDex, 10)
+	other := dyeStack(302, botclient.DyeStr2, 10)
+	for _, tt := range []struct {
+		name  string
+		info  botclient.HennaInfo
+		dyes  []botclient.Item
+		keeps []botclient.Item
+	}{
+		{name: "the table's dyes, slots free", info: dyeInfo(2), dyes: []botclient.Item{str, dex}, keeps: []botclient.Item{str, dex}},
+		{name: "one slot free, the symbol drawn next", info: dyeInfo(2, 6), dyes: []botclient.Item{str, dex}, keeps: []botclient.Item{str}},
+		{name: "every slot taken", info: dyeInfo(2, 1, 6), dyes: []botclient.Item{str, dex}},
+		{name: "the dyes of a symbol not in the table", info: dyeInfo(2), dyes: []botclient.Item{other}},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			listed := append(junk(5), tt.dyes...)
+			var sold []botclient.Item
+			for _, it := range listed {
+				if !slices.ContainsFunc(tt.keeps, func(k botclient.Item) bool { return k.ObjectID == it.ObjectID }) {
+					sold = append(sold, it)
+				}
+			}
+			s := newSpec(t, gmShopConfig(t))
+			s.enter(me(1, 30, 0), carrying(append([]botclient.Item{adena(5000), potions(20), spirits(100)}, listed...)...), tt.info, grocerInSight)
+			s.sells(listed, sold)
+		})
+	}
+}
+
+// dyeBuys is what the shop buys of the dyes of the table (the Str and Dex
+// dyes) in a visit of a bot with the dye plan of a level 30 fighter, two free
+// slots and the adena, carrying the dyes: the grocer's buy window opened and
+// answered with sells.
+func dyeBuys(t *testing.T, adenaCount int32, carried []botclient.Item, sells []datapack.Product) []botwire.BuyRow {
+	t.Helper()
+	cfg := gmShopConfig(t)
+	list := grocerBuyList
+	list.Products = sells
+	botclient.AddShops(cfg.Travel, map[int32][]botclient.Point{grocerNPC: {grocerSpawn}}, list)
+	botclient.AddGear(cfg.Travel)
+	botclient.AddDyes(cfg.Travel)
+	scrap := junk(1)
+	s := newSpec(t, cfg)
+	s.enter(me(1, 30, 0), carrying(append([]botclient.Item{adena(adenaCount), potions(20), spirits(100)}, append(scrap, carried...)...)...), dyeInfo(2), grocerInSight)
+	click := botwire.ClientAction{ObjectID: grocerID}
+	// The visit sells its junk, then talks again to buy.
+	s.selectsMerchant()
+	s.talksToMerchant()
+	s.feed(merchantPage(grocerID, grocerList))
+	s.wantShop(5*time.Second, botwire.ClientRequestBypassToServer{Command: sellLink(grocerID)})
+	s.feed(sellWindow(scrap...))
+	s.wantShop(5*time.Second, sale(scrap...))
+	s.feed(botclient.InventoryUpdate{Changes: []botclient.ItemChange{{State: botclient.ItemRemoved, Item: scrap[0]}}},
+		botclient.NpcHtmlMessage{ObjectID: grocerID, HTML: `<html><body>Thank you.</body></html>`})
+	s.wantShop(5*time.Second, click)
+	s.feed(merchantPage(grocerID, grocerList))
+	s.wantShop(5*time.Second, botwire.ClientRequestBypassToServer{Command: buyLink(grocerID, grocerList)})
+	s.feed(buyWindow(int64(adenaCount), grocerList, sells...))
+	p, ok := s.shops(5 * time.Second).(botwire.ClientRequestBuyItem)
+	if !ok {
+		t.Fatalf("the shop's next frame is not a purchase")
+	}
+	var rows []botwire.BuyRow
+	for _, r := range p.Rows {
+		if r.Item == botclient.DyeStr || r.Item == botclient.DyeDex {
+			rows = append(rows, r)
+		}
+	}
+	return rows
+}
+
+// Features: dyes, shop.
+//
+// TestSpecDyesBoughtForTheSymbolsItPays has the shop buy the ten dyes of each
+// symbol of the table the bot draws next, only for a symbol the adena past
+// the gear's reserve pays in full, the draw's price and the dyes it lacks,
+// keeping the draw's fee for the Symbol Maker; a symbol is bought for with the
+// dyes it has in hand counted, and no dye is bought of a merchant that does
+// not sell it.
+func TestSpecDyesBoughtForTheSymbolsItPays(t *testing.T) {
+	// The adena a bot needs before the visit buys the dyes of n symbols: the
+	// soulshots the supplies tier buys first, the gear floor, and each
+	// symbol's ten dyes and draw.
+	const symbol = 10*botclient.DyePrice + 37000
+	const before = dyeShotsBought + dyeGearFloor
+	sells := append(slices.Clone(grocerBuyList.Products),
+		datapack.Product{ItemID: botclient.DyeStr, Price: botclient.DyePrice}, datapack.Product{ItemID: botclient.DyeDex, Price: botclient.DyePrice})
+	str, dex := []botwire.BuyRow{row(botclient.DyeStr, 10)}, []botwire.BuyRow{row(botclient.DyeDex, 10)}
+	for _, tt := range []struct {
+		name    string
+		adena   int32
+		carried []botclient.Item
+		sells   []datapack.Product
+		want    []botwire.BuyRow
+	}{
+		{name: "both symbols paid", adena: 2*symbol + before, sells: sells, want: append(slices.Clone(str), dex...)},
+		{name: "an adena short of the second", adena: 2*symbol + before - 1, sells: sells, want: str},
+		{name: "the first symbol alone", adena: symbol + before, sells: sells, want: str},
+		{name: "the second's dyes paid, not its draw", adena: 2*10*botclient.DyePrice + dyeGearFloor, sells: sells, want: str},
+		{name: "an adena short of the first", adena: symbol + before - 1, sells: sells},
+		{name: "the floor and the draw, the soulshots' adena short", adena: symbol + dyeGearFloor, sells: sells},
+		{
+			name: "the dyes of the first in hand", adena: symbol + 37000 + before, sells: sells,
+			carried: []botclient.Item{dyeStack(300, botclient.DyeStr, 10)}, want: dex,
+		},
+		{
+			name: "an adena short of the second, the first in hand", adena: symbol + 37000 + before - 1, sells: sells,
+			carried: []botclient.Item{dyeStack(300, botclient.DyeStr, 10)},
+		},
+		{name: "a dye the merchant does not sell", adena: 2*symbol + before, sells: grocerBuyList.Products},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			got := dyeBuys(t, tt.adena, tt.carried, tt.sells)
+			if !slices.Equal(got, tt.want) {
+				t.Fatalf("the shop buys the dyes %v, want %v", got, tt.want)
+			}
+		})
+	}
+}
+
+// Features: dyes, shop.
+//
+// TestSpecDyesMakeTheShopVisitDue has a bot that wants nothing else of the
+// shop (potions and shots in the bag, no junk) go to the grocer for the dyes
+// of the symbol it draws next only when the adena past the gear floor pays
+// that symbol's ten dyes and its draw: an adena less and the shop stays quiet.
+func TestSpecDyesMakeTheShopVisitDue(t *testing.T) {
+	const symbol = 10*botclient.DyePrice + 37000
+	for _, tt := range []struct {
+		name  string
+		adena int32
+		due   bool
+	}{
+		{"the floor and the first symbol", symbol + dyeGearFloor, true},
+		{"an adena short of it", symbol + dyeGearFloor - 1, false},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			s := newSpec(t, gmShopConfig(t))
+			// The 500 soulshots leave the supplies tier nothing to buy.
+			s.enter(me(1, 30, 0), carrying(adena(tt.adena), potions(20), spirits(100), stack(120, 1835, 500)), dyeInfo(2), grocerInSight)
+			if tt.due {
+				s.selectsMerchant()
+				return
+			}
+			s.gearQuiet("shop", 2*time.Minute)
+		})
+	}
 }
