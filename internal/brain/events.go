@@ -188,12 +188,17 @@ var derivedKinds = []derivedList{
 	// only behind a loading screen (OwnWarp.Fast), each handler reading it.
 	// The gatekeeper flag is read before tripWarp ends the trip.
 	{of: facts.OwnWarp{}, names: []string{
-		"anchor", "stayPause", "spotArrived", "gatekeeperFlag", "arenaWarp", "siegeWarp", "tripWarp",
-		"shopWarp", "shadowWarp", "exchangeWarp", "supplyWarp",
+		"anchor", "stayPause", "spotArrived", "gatekeeperFlag", "arenaWarp", "siegeWarp", "supplyWarp",
+		"tripWarp", "shopWarp", "shadowWarp", "exchangeWarp",
 	}},
 	// spots emits it when a spot is claimed after a landing: the trip's onward
 	// count ends.
 	{of: facts.SpotClaimed{}, names: []string{"onwardEnd"}},
+	// supplytrip emits it on a supply trip's arrival in town; the features that
+	// start their town work take it (they are not written yet: the names are absent
+	// until then): the half-speed stash, the recipe project, the customer chain, the
+	// second armor set's fetch and the hand-over.
+	{of: facts.TownArrived{}, names: []string{"stashArrival", "projectArrival", "chainArrival", "gearArrival", "handoverArrival"}},
 	// the shop emits it from its inventory handler when a spellbook a trainer asked
 	// for arrived; training's handler takes it (it is not written yet: the name is
 	// absent until then).
