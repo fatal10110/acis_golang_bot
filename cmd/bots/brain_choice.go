@@ -19,7 +19,7 @@ const (
 
 // addBrainFlag adds -brain, the one-run override of every preset's brain.
 func addBrainFlag(fs *flag.FlagSet, name *string) {
-	fs.StringVar(name, "brain", "", "the brain every bot plays for this run, over the preset's own: present or new. The new brain plays only the presets whose features it has (today the hunter and hunter-supplies); the others are refused at start. Default: each preset's own, which is the present brain for every preset")
+	fs.StringVar(name, "brain", "", "the brain every bot plays for this run, over the preset's own: present or new. The new brain plays only the presets whose features it has (today the hunter, hunter-supplies and hunter-town); the others are refused at start. Default: each preset's own, which is the present brain for every preset")
 }
 
 // validateBrain checks a -brain value: empty (each preset's own), present or

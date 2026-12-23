@@ -21,6 +21,26 @@ import (
 // never reads NotEnoughArrows.
 func TestLiveArrows(t *testing.T) {
 	t.Parallel()
+	liveArrows(t, "ar", armPresent)
+}
+
+// TestLiveArrowsHunterTown is TestLiveArrows for the hunter with the town errands on the
+// present brain (#1161): its gear and shop errands buy a bow and its arrows.
+func TestLiveArrowsHunterTown(t *testing.T) {
+	t.Parallel()
+	liveArrows(t, "ar", armTownPresent)
+}
+
+// TestLiveArrowsNewBrain is TestLiveArrowsHunterTown on the new brain (internal/brain):
+// the same persona, character, steps and assertions, a bot of its own account.
+func TestLiveArrowsNewBrain(t *testing.T) {
+	t.Parallel()
+	liveArrows(t, "ar", armTownNewBrain)
+}
+
+// liveArrows is the scenario of TestLiveArrows for a bot of arm, an account of the group
+// beside the arm's suffix.
+func liveArrows(t *testing.T, group string, arm supplyArm) {
 	tg := Live(t, NeedGM, NeedDatapack)
 	alone(t, &newbieSpots)
 	ctx := scenarioCtx(t, 20*time.Minute)
@@ -28,11 +48,14 @@ func TestLiveArrows(t *testing.T) {
 	gm := enterGM(t, ctx, tg)
 	var f *farmer
 	t.Cleanup(func() { forgetKilled(gm, f) }) // after the archer stops, before the GM deletes
-	account, _ := tg.Account("ar", 1)
+	account, _ := tg.Account(group+arm.suffix, 1)
 	// Next to the weapon merchant, whose visit is the first.
 	strip(t, ctx, tg, gm, items, account, &botclient.HumanFighter, stripEnd{at: tiWeapons, adena: gearAdena}, squiresSword, squiresShirt, squiresPants)
-	minArrows := botclient.DefaultPersona().Shop.ArrowsMin
-	f = runTownBot(t, ctx, tg, account, &botclient.HumanFighter, travel, func(p *botclient.Persona) {
+	minArrows := arm.base().Shop.ArrowsMin
+	f = runTownBotOn(t, ctx, tg, account, arm, &botclient.HumanFighter, travel, func(p *botclient.Persona) {
+		if arm.persona != nil {
+			suppliesOff(p)
+		}
 		p.Gear.Classes = []botclient.GearClass{{Weapons: []string{"BOW"}, Armor: "LIGHT"}}
 		// No potions to restock. Jewelry stays wanted and the Newbie
 		// Guide walk stays on: the arrows of the carried bow are a
@@ -109,6 +132,16 @@ func TestLiveArrows(t *testing.T) {
 		t.Errorf("%d RequestBuyItem: want the bow's and the arrows' at least", n)
 	}
 	armed := len(f.watch.Seen(0))
+	// The shooting half is told to assist the GM (the assist order is the party
+	// feature's, ErrNoPartyFeature) and the wolf it shoots is the GM's, hit
+	// first: a persona without the party feature plays the buying half, and the
+	// preset has no spot to hunt a wolf of its own (docs/e2e-live.md).
+	base := arm.base()
+	party := base.Has(botclient.FeatureParty)
+	if !party {
+		t.Logf("%s bought its bow and arrows; the shooting half needs the assist order, which its persona lacks", f.name)
+		return
+	}
 
 	// Out of the peace zone, where the GM is seen (//hide off): a bot
 	// assists only a player in its sight.

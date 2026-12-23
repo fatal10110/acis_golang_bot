@@ -43,17 +43,37 @@ func enchantRefused(w *Watch) RefusalCheck {
 // keeps the fourth.
 func TestLiveEnchantSafe(t *testing.T) {
 	t.Parallel()
+	liveEnchantSafe(t, "en", armPresent)
+}
+
+// TestLiveEnchantSafeHunterTown is TestLiveEnchantSafe for the hunter with the town errands on the
+// present brain (#1161): its enchant errand.
+func TestLiveEnchantSafeHunterTown(t *testing.T) {
+	t.Parallel()
+	liveEnchantSafe(t, "en", armTownPresent)
+}
+
+// TestLiveEnchantSafeNewBrain is TestLiveEnchantSafeHunterTown on the new brain (internal/brain):
+// the same persona, character, steps and assertions, a bot of its own account.
+func TestLiveEnchantSafeNewBrain(t *testing.T) {
+	t.Parallel()
+	liveEnchantSafe(t, "en", armTownNewBrain)
+}
+
+// liveEnchantSafe is the scenario of TestLiveEnchantSafe for a bot of arm, an account of the group
+// beside the arm's suffix.
+func liveEnchantSafe(t *testing.T, group string, arm supplyArm) {
 	tg := Live(t, NeedGM, NeedDatapack)
 	alone(t, &townNPCs)
 	ctx := scenarioCtx(t, 15*time.Minute)
 	travel, items := townData(t, tg)
 	gm := enterGM(t, ctx, tg)
-	account, _ := tg.Account("en", 1)
+	account, _ := tg.Account(group+arm.suffix, 1)
 	// Earlier runs' scrolls and shots go with the gear: the bot enchants
 	// with the four given only.
 	strip(t, ctx, tg, gm, with(items, enchantWeaponD, soulshotD), account, &botclient.HumanFighter,
 		stripEnd{level: 20, carry: map[int32]int32{saber: 1, soulshotD: 400}}, squiresShirt, squiresPants)
-	f := runTownBot(t, ctx, tg, account, &botclient.HumanFighter, travel, func(p *botclient.Persona) {
+	f := runTownBotOn(t, ctx, tg, account, arm, &botclient.HumanFighter, travel, func(p *botclient.Persona) {
 		fighterGear(p)
 		errandsOff(p)
 		// Wearing only what it is given, never buying or selling, nor
